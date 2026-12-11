@@ -1,0 +1,191 @@
+extends TestCase
+## Daily and weekly challenges (Challenges): the data file is sound and translated; periods turn at
+## 04:00 Riyadh and on Thursdays; a set is the same for the same player and period on any server
+## and differs between players; events count only where their filters say; a finished challenge
+## pays once; a daily one can be changed once a day; a save cannot mint stars.
+
+## 2026-12-10 (a Thursday) at 01:00 UTC (04:00 Riyadh): a day and a week start.
+const THU_RESET := 1797901200
+
+
+func _cat() -> Dictionary:
+	return Challenges.parse({"reset_hour_utc": 1, "daily_count": 2, "weekly_count": 1,
+		"daily": [
+			{"id": "a", "event": "kill", "count": 2, "reward": 50, "text": "t", "filter": {"weapon": "pistol"}},
+			{"id": "b", "event": "headshot", "count": 1, "reward": 40, "text": "t"},
+			{"id": "c", "event": "kill", "count": 1, "reward": 30, "text": "t", "filter": {"min_distance": 100}},
+			{"id": "d", "event": "match_won", "count": 1, "reward": 70, "text": "t", "filter": {"squad": true}}],
+		"weekly": [
+			{"id": "w", "event": "match_played", "count": 3, "reward": 150, "text": "t", "distinct": "map"},
+			{"id": "x", "event": "kill", "count": 2, "reward": 200, "text": "t", "filter": {"haboob": true}}]})
+
+
+func test_data_file_is_sound() -> void:
+	var f := FileAccess.open(Challenges.DATA, FileAccess.READ)
+	check(f != null, "data/challenges.json opens")
+	if f == null:
+		return
+	var raw: Variant = JSON.parse_string(f.get_as_text())
+	check_eq(Challenges.problems(raw), PackedStringArray(), "no problems in the data")
+	var c := Challenges.catalog()
+	check_eq(int(c["reset_hour_utc"]), 1, "days turn at 01:00 UTC (04:00 in Riyadh)")
+	check(int(c["daily_count"]) == 3 and int(c["weekly_count"]) == 5, "three daily, five weekly")
+	var cats := {}
+	var wf := FileAccess.open("res://data/weapons/catalog.json", FileAccess.READ)
+	for w: Dictionary in (JSON.parse_string(wf.get_as_text()) as Dictionary)["weapons"]:
+		cats[String(w["category"])] = true
+	var table := {}
+	var sf := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	while not sf.eof_reached():
+		var row := sf.get_csv_line()
+		if row.size() >= 3:
+			table[row[0]] = [row[1], row[2]]
+	var missing := []
+	var bad_weapons := []
+	for kind: String in Challenges.KINDS:
+		for def: Dictionary in c[kind]:
+			var k: String = def["text"]
+			if not table.has(k) or String(table[k][0]).is_empty() or String(table[k][1]).is_empty():
+				missing.append(k)
+			if (def["filter"] as Dictionary).has("weapon") and not cats.has(String(def["filter"]["weapon"])):
+				bad_weapons.append(def["id"])
+	check_eq(missing, [], "every challenge's text has English and Arabic")
+	check_eq(bad_weapons, [], "every weapon filter is a weapon category in the catalog")
+	for k: String in ["challenges.title", "challenges.daily", "challenges.weekly", "challenges.stars", "challenges.reroll", "challenges.resets_in", "challenges.done"]:
+		check(table.has(k), "%s is translated" % k)
+
+
+func test_bad_entries_are_dropped() -> void:
+	var c := Challenges.parse({"daily": [
+		{"id": "ok", "event": "kill", "count": 1, "reward": 10, "text": "t"},
+		{"id": "ok", "event": "kill", "count": 1, "reward": 10, "text": "t"},
+		{"id": "no_event", "event": "dance", "count": 1, "reward": 10, "text": "t"},
+		{"id": "greedy", "event": "kill", "count": 1, "reward": 999999, "text": "t"},
+		{"id": "zero", "event": "kill", "count": 0, "reward": 10, "text": "t"},
+		{"id": "odd_filter", "event": "kill", "count": 1, "reward": 10, "text": "t", "filter": {"admin": true}},
+		"junk"]})
+	check_eq((c["daily"] as Array).size(), 1, "only the sound entry is kept, once")
+	check(not Challenges.problems({"daily": [{"id": "ok", "event": "kill", "count": 1, "reward": 10, "text": "t"}, "junk"]}).is_empty(), "problems() names a dropped entry")
+	check_eq((Challenges.parse(null)["daily"] as Array).size(), 0, "a broken file: no challenges, no error")
+
+
+func test_periods_turn_at_four_in_riyadh_and_on_thursday() -> void:
+	var d := Challenges.day_of(THU_RESET, 1)
+	check_eq(Challenges.day_of(THU_RESET - 1, 1), d - 1, "03:59:59 Riyadh is still yesterday")
+	check_eq(Challenges.day_of(THU_RESET + 86399, 1), d, "a day later less a second: the same day")
+	var w := Challenges.week_of(THU_RESET, 1)
+	check_eq(Challenges.week_of(THU_RESET - 1, 1), w - 1, "Wednesday night: last week")
+	check_eq(Challenges.week_of(THU_RESET + 6 * 86400 + 86399, 1), w, "the next Wednesday night: this week")
+	check_eq(Challenges.week_of(THU_RESET + 7 * 86400, 1), w + 1, "the next Thursday 04:00: a new week")
+	check_eq(Challenges.seconds_left("daily", THU_RESET + 3600, 1), 86400 - 3600, "the daily countdown")
+	check_eq(Challenges.seconds_left("weekly", THU_RESET + 86400, 1), 6 * 86400, "the weekly countdown")
+
+
+func test_sets_are_the_same_on_any_server_and_differ_between_players() -> void:
+	var c := _cat()
+	var a1 := Challenges.pick(c["daily"], 2, "p1", "daily", 100)
+	check_eq(a1, Challenges.pick(c["daily"], 2, "p1", "daily", 100), "same player and day: the same set")
+	check_eq(a1.size(), 2, "two picked")
+	var differ := false
+	for i in 30:
+		if Challenges.pick(c["daily"], 2, "p%d" % i, "daily", 100) != a1:
+			differ = true
+	check(differ, "other players get other sets")
+	var days_differ := false
+	for d in range(101, 131):
+		if Challenges.pick(c["daily"], 2, "p1", "daily", d) != a1:
+			days_differ = true
+	check(days_differ, "other days give other sets")
+	check(not "a" in Challenges.pick(c["daily"], 4, "p1", "daily", 100, ["a"]), "an excluded one is never picked")
+
+
+func test_refresh_rolls_on_a_new_period_and_keeps_progress_within_it() -> void:
+	var c := _cat()
+	var s := Challenges.new_state()
+	check(Challenges.refresh(s, "p1", THU_RESET, c), "the first refresh rolls")
+	check(((s["daily"] as Array).size() == 2 and (s["weekly"] as Array).size() == 1), "two daily, one weekly")
+	(s["daily"][0] as Dictionary)["progress"] = 1
+	check(not Challenges.refresh(s, "p1", THU_RESET + 3600, c), "an hour later: nothing new")
+	check_eq(int(s["daily"][0]["progress"]), 1, "progress kept")
+	check(Challenges.refresh(s, "p1", THU_RESET + 86400, c), "the next day rolls")
+	check_eq(int(s["week"]), Challenges.week_of(THU_RESET, 1), "the week is the same")
+
+
+func test_filters() -> void:
+	var c := _cat()
+	var a: Dictionary = c["daily"][0]
+	check(Challenges.matches(a, {"kind": "kill", "weapon": "pistol"}), "a pistol kill counts")
+	check(not Challenges.matches(a, {"kind": "kill", "weapon": "sniper"}), "a sniper kill does not")
+	check(not Challenges.matches(a, {"kind": "headshot", "weapon": "pistol"}), "another event does not")
+	var far: Dictionary = c["daily"][2]
+	check(not Challenges.matches(far, {"kind": "kill", "distance": 99.0}), "99 m is not far enough")
+	check(Challenges.matches(far, {"kind": "kill", "distance": 140.0}), "140 m is")
+	var sq: Dictionary = c["daily"][3]
+	check(not Challenges.matches(sq, {"kind": "match_won"}), "a win with no friend on the team does not count")
+	check(Challenges.matches(sq, {"kind": "match_won", "squad": true}), "a win with the squad does")
+	var hard := Challenges.parse({"daily": [{"id": "h", "event": "story_won", "count": 1, "reward": 10, "text": "t", "filter": {"difficulty": ["hard", "veteran"]}}]})["daily"][0] as Dictionary
+	check(Challenges.matches(hard, {"kind": "story_won", "difficulty": "veteran"}), "a list of allowed values")
+	check(not Challenges.matches(hard, {"kind": "story_won", "difficulty": "easy"}), "a value outside the list")
+
+
+func test_finished_challenges_pay_once() -> void:
+	var c := _cat()
+	var s := Challenges.new_state()
+	s["day"] = 5
+	s["week"] = 0
+	s["daily"] = [{"id": "a", "progress": 0, "seen": [], "paid": false}]
+	s["weekly"] = [{"id": "w", "progress": 0, "seen": [], "paid": false}]
+	check_eq(Challenges.record(s, "p1", {"kind": "kill", "weapon": "pistol"}, c), [], "one of two: not yet")
+	check_eq(Challenges.record(s, "p1", {"kind": "kill", "weapon": "pistol"}, c), ["a"], "two of two: done")
+	check_eq(int(s["stars"]), 50, "paid 50 stars")
+	check_eq(Challenges.record(s, "p1", {"kind": "kill", "weapon": "pistol"}, c), [], "a third counts for nothing")
+	check_eq(int(s["stars"]), 50, "and pays nothing")
+	# The same challenge rolled again in the same period (a reroll, a restored save): the txn holds.
+	(s["daily"][0] as Dictionary)["paid"] = false
+	(s["daily"][0] as Dictionary)["progress"] = 1
+	Challenges.record(s, "p1", {"kind": "kill", "weapon": "pistol"}, c)
+	check_eq(int(s["stars"]), 50, "the same day's challenge never pays twice")
+	# Distinct: three cities, not three matches in one.
+	Challenges.record(s, "p1", {"kind": "match_played", "map": "riyadh"}, c)
+	Challenges.record(s, "p1", {"kind": "match_played", "map": "riyadh"}, c)
+	Challenges.record(s, "p1", {"kind": "match_played", "map": "cairo"}, c)
+	check_eq(int(s["weekly"][0]["progress"]), 2, "two cities so far, however many matches")
+	check_eq(Challenges.record(s, "p1", {"kind": "match_played", "map": "deira"}, c), ["w"], "the third city finishes it")
+	check_eq(int(s["stars"]), 200, "and pays 150 more")
+
+
+func test_one_free_change_a_day() -> void:
+	var c := _cat()
+	var s := Challenges.new_state()
+	Challenges.refresh(s, "p1", THU_RESET, c)
+	var before: String = s["daily"][1]["id"]
+	check(Challenges.reroll(s, 1, "p1", c), "the first change goes through")
+	check(String(s["daily"][1]["id"]) != before, "and gives another challenge")
+	var ids := [String(s["daily"][0]["id"]), String(s["daily"][1]["id"])]
+	check(ids[0] != ids[1], "never one already in the set")
+	check(not Challenges.reroll(s, 0, "p1", c), "a second change the same day is refused")
+	Challenges.refresh(s, "p1", THU_RESET + 86400, c)
+	(s["daily"][0] as Dictionary)["progress"] = 1
+	check(not Challenges.reroll(s, 0, "p1", c), "one with progress on it is not changed")
+	check(Challenges.reroll(s, 1, "p1", c), "the next day the change is back")
+	check(not Challenges.reroll(s, 9, "p1", c), "an index out of range is refused")
+
+
+func test_saves_cannot_mint_stars_and_clients_see_only_the_view() -> void:
+	var c := _cat()
+	var s := Challenges.new_state()
+	Challenges.refresh(s, "p1", THU_RESET, c)
+	var back := Challenges.from_dict(Challenges.to_dict(s))
+	check_eq(back, s, "saved and read back unchanged")
+	var bad := Challenges.from_dict({"stars": -500, "rerolls": -3, "daily": [{"id": "a", "progress": -9}, "junk", {"progress": 3}], "txns": [7, "ok"]})
+	check_eq(int(bad["stars"]), 0, "negative stars are none")
+	check_eq(int(bad["rerolls"]), 0, "negative rerolls are none")
+	check_eq((bad["daily"] as Array).size(), 1, "only the challenge with an id is kept")
+	check_eq(int(bad["daily"][0]["progress"]), 0, "negative progress is none")
+	check_eq(bad["txns"], ["ok"], "only text transaction ids are kept")
+	check_eq(Challenges.from_dict("nonsense"), Challenges.new_state(), "a broken save is an empty state")
+	var view := Challenges.to_client(s, THU_RESET + 60, c)
+	check(not view.has("txns"), "the client is not sent the transactions")
+	check_eq((view["daily"] as Array).size(), 2, "the client sees two daily")
+	check(view["daily"][0].has("text") and view["daily"][0].has("count") and view["daily"][0].has("reward"), "each with its text, target and reward")
+	check_eq(int(view["rerolls_left"]), 1, "and one free change left")

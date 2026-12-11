@@ -1022,3 +1022,35 @@ story.m12.l10,Jaber's last men are coming. This is everything he has left.,آخ�
 story.m12.l11,A little more. Don't give them the yard!,شوية كمان. ماتدّوش لهم الساحة!
 story.m12.l12,"It's done. The Consortium is gone, and Jaber's men have no one left to follow. It's over. The car is waiting, let's go home!",خلصت. الكونسورتيوم راح، ورجالة جابر مالهمش حد يمشوا وراه. انتهى الموضوع. العربية مستنية، يلا نرجع البيت!
 story.m12.l13,"Home. And then, finally, something to eat.",البيت. وبعدين، أخيرًا، أكل.
+challenges.title,Challenges,التحديات
+challenges.daily,Daily,اليومية
+challenges.weekly,Weekly,الأسبوعية
+challenges.stars,Warrior stars: %d,نجوم المحارب: %d
+challenges.reroll,Change,غيّر
+challenges.resets_in,New ones in %s,الجديدة بعد %s
+challenges.done,Done,خلصت
+challenge.d_pistol_kills,Get %d kills with a pistol,اقتل %d بالمسدس
+challenge.d_shotgun_kills,Get %d kills with a shotgun,اقتل %d بالشوزن
+challenge.d_smg_kills,Get %d kills with an SMG,اقتل %d بالرشاش الصغير
+challenge.d_headshots,Land %d headshots,اضرب %d طلقة في الراس
+challenge.d_story_hard,Win %d story mission on Hard or Veteran,خلّص %d مهمة قصة على صعب أو محترف
+challenge.d_revives,Revive %d teammates,اسند %d من زمايلك
+challenge.d_dom_flags,Capture %d flags in Domination,امسك %d أعلام في السيطرة
+challenge.d_hardpoint,Hold the hardpoint for %d seconds,امسك النقطة %d ثانية
+challenge.d_night_kills,Get %d kills at night,اقتل %d بالليل
+challenge.d_squad_win,Win %d match with a friend on your team,اكسب %d ماتش وصاحبك في فريقك
+challenge.d_squad_op_matches,Play %d combat operations with your squad,العب %d عمليات قتالية مع فرقتك
+challenge.d_falcon_spots,Spot %d enemies with your falcon,اكشف %d أعداء بالصقر
+challenge.d_tdm_win,Win %d team deathmatches,اكسب %d ماتشات فريق ضد فريق
+challenge.d_long_shots,Get %d kills from over 100 m,اقتل %d من أبعد من 100 متر
+challenge.w_last_squad,Be the last team standing %d times in a combat operation,خليك آخر فريق واقف %d مرات في العملية القتالية
+challenge.w_sniper_150,Get %d sniper kills from over 150 m,اقتل %d بالقناصة من أبعد من 150 متر
+challenge.w_four_cities,Play matches in %d different cities,العب ماتشات في %d مدن مختلفة
+challenge.w_haboob_kills,Get %d kills during a haboob,اقتل %d وقت الهبوب
+challenge.w_story_three,Win %d story missions,خلّص %d مهمات قصة
+challenge.w_squad_revives,Revive %d squadmates who are real players,اسند %d من زمايلك اللاعبين الحقيقيين
+challenge.w_squad_wins,Win %d matches with a friend on your team,اكسب %d ماتشات وصاحبك في فريقك
+challenge.w_caravans,Bring %d caravans home safe,وصّل %d قوافل بالسلامة
+challenge.w_rifle_kills,Get %d kills with an assault rifle,اقتل %d بالرشاش الهجومي
+challenge.w_headshots,Land %d headshots,اضرب %d طلقة في الراس
+challenge.w_all_modes,Play %d different modes,العب %d أوضاع مختلفة
