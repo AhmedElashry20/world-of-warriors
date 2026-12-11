@@ -13374,4 +13374,4 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 
 - Completed: a sandbag fighting position (the Blender model) outside each of the town's four gates, 9 m out from the wall and 7 m beside the road, its bent end towards the road and the town: cover for whoever holds a gate and for whoever comes at it. Solid on the server too (a trimesh of its own mesh), set on the ground's height. New view `gate_post` in tools/town_showcase.gd.
 - Files: scenes/maps/town_map.gd, tools/town_showcase.gd.
-- Tests: unit 578, 0 failed; op 61/61; match 45/45 twice, once 44/45 (one check failed once and passed on the two runs after it: a timing check, not this change's).
+- Tests: unit 578, 0 failed; op 61/61; match 45/45 twice, once 44/45 (one check failed on the first run and passed on the two after it; which one was not recorded).
