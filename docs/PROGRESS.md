@@ -13343,3 +13343,8 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Completed: the marksman rifle and every long gun of the owner's list (AK, M14, MP5, Mac-10, M700 and the rest) now sit at the hip as the carbine does: each by its grip at one place to the right and below the aim (`Viewmodel.classic_hip`, `CLASSIC_GRIP_AT`, `CLASSIC_HIP_ROT`), turned in and canted, both hands in sight, the butt off the bottom right corner, the shoulders leaning in after it (`CLASSIC_HIP_LEAN`). Fixed with it: the left hand was 5 to 15 cm short of the handguard on the marksman rifle, the M700 and the Mac-10 (it floated under the weapon); now within the arm's reach on all of them (tools/hold_shot.gd: 0.50 to 0.54 m for 0.55). The iron-sighted AK and M14 were held so close that the left hand filled the picture. The shotgun keeps its own hold.
 - Files: scenes/range/viewmodel.gd, tests/unit/test_long_gun_hold.gd.
 - Tests: unit 578, 0 failed. Integration match 45/45.
+
+## 2026-12-11 - The first Blender models in the repo
+
+- Completed: the sandbag fighting position, the Najdi mud gate and the souq stall made by tools/assets/blender/make_props.py are now committed through Git LFS with their textures and preview renders (docs/renders), now that the cloud copy can reach lfs.github.com. Credited in CREDITS.md. Not yet placed in a map.
+- Files: assets/models/{sandbag_wall_01,najdi_gate_01,souq_stall_01}/, docs/renders/, CREDITS.md.
