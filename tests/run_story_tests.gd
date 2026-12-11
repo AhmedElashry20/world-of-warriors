@@ -41,6 +41,8 @@ var _map := "riyadh"
 
 
 func _run() -> void:
+	# Every drop is laid out afresh by a match seed; 0 keeps the one fixed layout these checks count on.
+	root.get_node("GameState").cli["seed"] = "0"
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		_mission_id = args[0]

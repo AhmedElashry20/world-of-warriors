@@ -140,6 +140,8 @@ const PICKUP_LIFE := 90000
 ## Things placed in a combat operation (see _place_loot): at most, and of those along the streets.
 ## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
 const LOOT_MAX := 1800
+## The share of the loot places left bare each match (which ones, the match's seed).
+const LOOT_BARE := 0.18
 const LOOT_STREET := 60
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
@@ -379,6 +381,11 @@ const ZONE_KILLER := 0
 var match_mode := "ffa"
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
 var tdm: TdmMatch
+## Server: this match's own seed, drawn as the world is built (--wow-seed=N fixes it, for a test or
+## a replay). The plane's path, the loot, the circles, the airdrop and the bots' minds were seeded by
+## the round alone, so every match's first round was the same drop ("every time I land there it
+## should be different", the owner); now each mixes it in (round_seed).
+var match_seed := 0
 @export var address := "127.0.0.1"
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
@@ -620,6 +627,8 @@ func _ready() -> void:
 			time_of_day = sm.time_name if sm.time_name in TimeOfDay.NAMES else time_of_day
 	# A client builds the world once the server has told it which map is running.
 	if mode != "client":
+		# (The tests' worlds, with no screen and not a dedicated server, keep seed 0: the fixed layout.)
+		match_seed = int(GameState.cli.get("seed", 1 + randi() % 1000000007 if ui_enabled or is_server_only() else 0))
 		await _loading_screen()
 		_build_world()
 		await _hide_loading()
@@ -913,7 +922,7 @@ func _add_bot(id: int) -> void:
 	p.yaw = PI
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
-	_bots[id] = BotBrain.new(p, 9001 + id)
+	_bots[id] = BotBrain.new(p, 9001 + id if match_seed == 0 else hash([match_seed, 9001 + id]))
 	# One bot in four carries the marksman rifle.
 	if -id % 4 == 3 and weapon_datas.size() > 2:
 		p.loadout.choose_primary(2)
@@ -3550,10 +3559,21 @@ func _clear_empty_crates(at: Vector3) -> void:
 ## Server, combat operation: everyone starts the round high over the fighting area under a
 ## parachute, each team spread over the half of the area on its side, and steers down to where
 ## they want to land (as in PUBG's drop).
+## A seed for this match's round and use `k` (the plane, the loot, the circles, the airdrop): the
+## same on a re-run with the same --wow-seed, another every match.
+## Seed 0 (--wow-seed=0, the tests) keeps the fixed layout of before: the same every match.
+const FIXED_SEEDS := {3: 15485863, 7: 104729, 13: 7919, 5: 32452843}
+func round_seed(k: int) -> int:
+	var r := tdm.round if tdm else 0
+	if match_seed == 0:
+		return int(FIXED_SEEDS.get(k, 1)) * r + k
+	return hash([match_seed, r, k])
+
+
 func _drop_in() -> void:
 	var area := fight_area()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 15485863 * tdm.round + 3
+	rng.seed = round_seed(3)
 	# The plane's path: across the area in a direction of the round's, passing near its middle.
 	var dir2 := Vector2.from_angle(rng.randf() * TAU)
 	var mid := area.get_center() + dir2.orthogonal() * rng.randf_range(-0.15, 0.15) * area.size.length() * 0.5
@@ -3661,7 +3681,7 @@ func _place_loot() -> void:
 		for i in range(0, tw.size(), 2):
 			spots.append(tw[i])
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 104729 * tdm.round + 7
+	rng.seed = round_seed(7)
 	var area := fight_area().grow(-2.0)
 	var kinds := primary_choices()
 	var placed := 0
@@ -3671,6 +3691,10 @@ func _place_loot() -> void:
 		# Of a hundred places about 10 hold a vest, 10 a helmet, 6 a backpack (each of the three
 		# levels, LEVEL_ODDS), 4 a first-aid kit, 2 a syringe, 4 pills, 6 bandages, 9 ammunition,
 		# 10 a grenade (frag, smoke or flash), the rest (39) a gun.
+		# Some places left bare (LOOT_BARE of them, which ones the match's): the loot is not in the
+		# same rooms every drop.
+		if match_seed != 0 and rng.randf() < LOOT_BARE:
+			continue
 		var roll := rng.randf()
 		var kind: int = kinds[rng.randi() % kinds.size()]
 		for pair: Array in [[0.10, KIND_VEST], [0.20, KIND_HELMET], [0.26, KIND_BACKPACK], [0.30, KIND_MEDKIT], [0.32, KIND_SYRINGE],
@@ -5267,7 +5291,7 @@ func _tick_zone(dt: float, started: int) -> void:
 		_airdrop_clock = 0.0
 		airdrop_at = Vector3.INF
 	if started == TdmMatch.Phase.PLAYING or (zone == null and tdm.phase == TdmMatch.Phase.PLAYING):
-		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
+		zone = ShrinkingZone.new(fight_area(), round_seed(13))
 		for bid in _bots:
 			(_bots[bid] as BotBrain)._route = []
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
@@ -5306,7 +5330,7 @@ func _tick_airdrop(dt: float) -> void:
 		if _airdrop_clock < AIRDROP_AFTER:
 			return
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 32452843 * tdm.round + 5
+		rng.seed = round_seed(5)
 		var c := zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre
 		var r := (zone.next_radius if zone.state == ShrinkingZone.State.WAITING else zone.radius) * 0.6
 		var want := c + Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf())

@@ -17,6 +17,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Every drop is laid out afresh by a match seed; 0 keeps the one fixed layout these checks count on.
+	root.get_node("GameState").cli["seed"] = "0"
 	var port := 20000 + randi() % 20000
 	var args := OS.get_cmdline_user_args()
 	var map := args[0] if not args.is_empty() else "town"
