@@ -17,6 +17,8 @@ func _ready() -> void:
 	add_child(UIKit.full_rect(shade))
 	_pad = TouchControls.new()
 	_pad.editing = true
+	# Every button the match can show is laid out here, the talk button too.
+	_pad.can_talk = true
 	_pad.layout = Settings.touch_layout.duplicate()
 	add_child(_pad)
 	var title := UIKit.label("touch.edit_title", &"Heading")

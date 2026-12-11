@@ -11,6 +11,8 @@ signal pause_pressed
 signal map_pressed
 signal view_pressed
 signal bag_pressed
+## The talk button (push to talk): held (true), let go (false).
+signal talk_changed(held: bool)
 ## The whole map open: a finger dragged on it moves it, two fingers pinched zoom it (the change
 ## in their spread: > 1 apart, < 1 together, about `centre`).
 signal map_drag(relative: Vector2)
@@ -73,6 +75,7 @@ const BUTTONS := [
 	["lean_l", Vector2(0.22, 0.4), 26.0],
 	["lean_r", Vector2(0.3, 0.4), 26.0],
 	["bag", Vector2(0.575, 0.07), 26.0],
+	["talk", Vector2(0.06, 0.21), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
 ## left takes it from where it lands.
@@ -113,6 +116,23 @@ var grenade_ready := false
 var smoke := false
 ## ... or a stun grenade (the same button, a second tap; a third goes back to the frag).
 var flash := false
+
+## The talk button shows only when there is someone to talk to (set by the HUD); held, it is lit,
+## gold when the voice goes to the squad.
+var can_talk := false:
+	set(v):
+		if v != can_talk:
+			can_talk = v
+			if not v and talking:
+				talking = false
+				talk_changed.emit(false)
+			queue_redraw()
+var talking := false
+var squad_talk := false:
+	set(v):
+		if v != squad_talk:
+			squad_talk = v
+			queue_redraw()
 
 ## What the use button would do (Range.use_context): it shows only when there is something, with
 ## the owner's icon for it ("door": his hand on a handle); "" hides it.
@@ -340,6 +360,9 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					lean = 0 if lean > 0 else 1
 				"bag":
 					bag_pressed.emit()
+				"talk":
+					talking = true
+					talk_changed.emit(true)
 		elif map_rect.has_point(at):
 			_map_fingers[finger] = at
 		elif tap_handler.is_valid() and tap_handler.call(at):
@@ -363,6 +386,9 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			_tactical = false
 		elif _fingers.get(finger, "") == "look":
 			free_looking = false
+		elif _fingers.get(finger, "") == "talk":
+			talking = false
+			talk_changed.emit(false)
 		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
 			if grenade:
@@ -464,11 +490,13 @@ func _shows(name: String) -> bool:
 		return false
 	if name == "fire_l" and not Settings.touch_left_fire:
 		return false
+	if name == "talk" and not can_talk:
+		return false
 	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
 	# the stick still walks.
 	if map_rect.has_area() and not name in ["map", "pause"]:
 		return false
-	if driving and not name in ["use", "map", "pause", "view"]:
+	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
 	return shown.is_empty() or name in shown
 
@@ -515,9 +543,12 @@ func _draw() -> void:
 		if editing and _dragging.values().has(b[0]):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
 		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) \
-				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash))
-		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on).
-		draw_circle(c, r, Color(1, 0.5, 0.15, 0.45 * a) if on else fill)
+				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash)) \
+				or (b[0] == "talk" and talking)
+		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on;
+		# the talk button gold when it talks to the squad, as the squad's markers).
+		var lit := Color(0.91, 0.72, 0.29, 0.6 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.45 * a)
+		draw_circle(c, r, lit if on else fill)
 		draw_arc(c, r * 0.82, 0.0, TAU, 48, Color(1, 1, 1, 0.08 * a), r * 0.3, true)
 		draw_arc(c, r - 1.2 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.95 * a) if on else edge, 2.4 * s, true)
 		_symbol(b[0], c, r * 0.5, s)
@@ -541,7 +572,7 @@ func next_throwable() -> void:
 ## whose icon is missing, keeps the shape drawn below. The throwable's button shows the one chosen.
 const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_crouch",
 	"prone": "btn_prone", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
-	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory"}
+	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic"}
 var _button_icons := {}
 var _icon_regions := {}
 
@@ -589,6 +620,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
 		return
 	match kind:
+		"talk":
+			# A microphone: a rounded head on a stand.
+			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.7), Vector2(r * 0.44, r * 0.8)), col)
+			draw_arc(c + Vector2(0, r * 0.05), r * 0.42, 0.0, PI, 20, col, w * 0.8, true)
+			draw_line(c + Vector2(0, r * 0.47), c + Vector2(0, r * 0.8), col, w * 0.8, true)
 		"fire", "fire_l":
 			# A cartridge: pointed bullet on a case with a rim.
 			var tip := PackedVector2Array([c + Vector2(-r * 0.24, -r * 0.2), c + Vector2(-r * 0.2, -r * 0.55), c + Vector2(0, -r * 0.85),

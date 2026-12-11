@@ -675,6 +675,7 @@ func _ready() -> void:
 			touch.map_pressed.connect(func() -> void: _hud.toggle_map())
 			touch.view_pressed.connect(func() -> void: _hud.toggle_view())
 			touch.bag_pressed.connect(func() -> void: _hud.toggle_bag())
+			touch.talk_changed.connect(_touch_talk)
 			# The HUD's own tappable parts, and the whole map moved and zoomed by fingers.
 			touch.tap_handler = _hud.touch_tap
 			touch.map_drag.connect(func(rel: Vector2) -> void: _hud._minimap.drag_map(rel))
@@ -7377,3 +7378,29 @@ func _take_challenge(ev: Dictionary) -> void:
 	var done := GameState.challenge_event(ev)
 	if not done.is_empty():
 		challenges_finished.emit(done)
+
+
+## A phone's talk button held (or let go): the voice goes to the squad, the team or everyone
+## (VoiceMic.phone_channel). With voice chat off in Settings, it says where to turn it on.
+func _touch_talk(held: bool) -> void:
+	if voice_mic == null:
+		return
+	if held and not Settings.voice_mic:
+		_hud.message(tr("voice.mic_off"))
+		return
+	var my_team: int = tdm.team_of(multiplayer.get_unique_id()) if tdm and multiplayer.multiplayer_peer != null else -1
+	voice_mic.touch_talk(VoiceMic.phone_channel(not squad_mates.is_empty(), my_team >= 0) if held else -1)
+
+
+## Whether another person (not a bot) is in this match to hear the voice. (--wow-touch-talk
+## shows the talk button anyway, to try it with --wow-touch alone.)
+func has_people_to_hear() -> bool:
+	if GameState.cli.has("touch-talk"):
+		return true
+	if multiplayer.multiplayer_peer == null:
+		return false
+	var me := multiplayer.get_unique_id()
+	for id: int in players:
+		if id > 0 and id != me:
+			return true
+	return false

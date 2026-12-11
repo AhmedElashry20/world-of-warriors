@@ -653,6 +653,8 @@ func _process_timed(dt: float) -> void:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
 		session.touch.use_context = session.use_context()
+		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
+		session.touch.squad_talk = not session.squad_mates.is_empty()
 		if not session.touch.carry2.is_valid():
 			session.touch.carry2 = func() -> bool: return session.local_player != null and session.local_player.loadout.primary2 >= 0
 		if session.touch.weapon2 and not session.touch.carry2.call():

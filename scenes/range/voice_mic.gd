@@ -68,6 +68,14 @@ func _process(_dt: float) -> void:
 		feed(_capture.get_buffer(n), AudioServer.get_mix_rate())
 
 
+## Where a phone's talk button talks: to the squad when the player has squad mates, else to the
+## team, and to everyone in a match with no teams (free-for-all, where TEAM reaches nobody).
+static func phone_channel(has_squad: bool, has_team: bool) -> int:
+	if has_squad:
+		return VoiceCodec.SQUAD
+	return VoiceCodec.TEAM if has_team else VoiceCodec.ALL
+
+
 ## A phone's talk button: held (TEAM, ALL or SQUAD), let go (-1).
 func touch_talk(ch: int) -> void:
 	_touch_talking = ch >= 0

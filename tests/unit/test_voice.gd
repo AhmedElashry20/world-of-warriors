@@ -91,3 +91,47 @@ func test_mic_packets() -> void:
 	mic.feed(frames, 48000.0)
 	check(got.size() == 25, "let go: nothing more")
 	mic.free()
+
+
+## A phone's talk button: to the squad when there is one, else the team, else everyone.
+func test_phone_channel() -> void:
+	check_eq(VoiceMic.phone_channel(true, true), VoiceCodec.SQUAD, "with squad mates: the squad")
+	check_eq(VoiceMic.phone_channel(false, true), VoiceCodec.TEAM, "no squad: the team")
+	check_eq(VoiceMic.phone_channel(false, false), VoiceCodec.ALL, "no teams (free-for-all): everyone")
+
+
+## The talk button: hidden with nobody to hear; held it talks, let go it stops; it stays while
+## driving.
+func test_touch_talk_button() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	var said: Array = []
+	t.talk_changed.connect(func(held: bool) -> void: said.append(held))
+	var at := Vector2(1280 * 0.06, 720 * 0.21)
+	check(not t._shows("talk"), "nobody to hear: no talk button")
+	t._touch(0, at, true)
+	check(said.is_empty() and not t.talking, "a finger there does nothing then")
+	t._touch(0, at, false)
+	t.can_talk = true
+	t._touch(1, at, true)
+	check(t.talking and said == [true], "held: talking")
+	t._touch(1, at, false)
+	check(not t.talking and said == [true, false], "let go: stops")
+	t._touch(2, at, true)
+	t.can_talk = false
+	check(not t.talking and said == [true, false, true, false], "the last other person leaves mid-talk: it stops")
+	t._touch(2, at, false)
+	t.can_talk = true
+	t.driving = true
+	check(t._shows("talk"), "driving: still there")
+	t.free()
+
+
+## A phone's talk button sets the channel, and letting go clears it.
+func test_mic_touch_talk() -> void:
+	var mic := VoiceMic.new()
+	mic.touch_talk(VoiceCodec.SQUAD)
+	check(mic.channel == VoiceCodec.SQUAD and mic._touch_talking, "held on the phone: talking to the squad")
+	mic.touch_talk(-1)
+	check_eq(mic.channel, -1, "let go: not talking")
+	mic.free()

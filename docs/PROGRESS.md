@@ -13289,3 +13289,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Files: core/challenges.gd, autoload/game_state.gd, scenes/range/range.gd, scenes/range/story_director.gd, scenes/range/match_hud.gd, scenes/main_menu/main_menu.gd, localization/strings.csv, tests/unit/test_challenges.gd, tools/menu_showcase.gd (`--wow-menu-challenges`).
 - Tests: unit 564, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
 - Known gaps: the story screen doesn't show the finished line (the match HUD is hidden there); challenge state isn't on a server, so a player could edit the file.
+
+## 2026-12-11 - Phone talk button for voice chat
+
+- Completed: phones get a push-to-talk button (the mic icon, top left under the score). Held, it talks to the squad when you have squad mates, else your team, else everyone in a match with no teams (`VoiceMic.phone_channel`). It lights orange while talking, gold when it goes to the squad. It shows only when another person is in the match (`has_people_to_hear`), stays while driving, and appears in the touch layout editor so it can be moved. With voice chat off in Settings, holding it says where to turn it on (`voice.mic_off`). `--wow-touch-talk` shows it anyway, to try it with `--wow-touch`.
+- Files: scenes/range/touch_controls.gd, scenes/range/voice_mic.gd, scenes/range/range.gd, scenes/range/range_hud.gd, ui/touch_layout_editor.gd, localization/strings.csv, tests/unit/test_voice.gd.
+- Tests: unit 567, 0 failed. Integration net 146/146, match 45/45.
+- Manual: needs a real phone with a second player to hear it; the cloud copy has no microphone.

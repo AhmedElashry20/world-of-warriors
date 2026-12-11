@@ -666,7 +666,8 @@ tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F
 item.frag,Frag grenade,قنبلة شظايا
 item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
-settings.voice_mic,"Voice chat microphone (hold K: squad, Y: team, U: everyone)",مايك الكلام بالصوت (اضغط مع الاستمرار K: السكواد، Y: الفريق، U: الكل)
+settings.voice_mic,"Voice chat microphone (hold K: squad, Y: team, U: everyone; on a phone, hold the mic button)",مايك الكلام بالصوت (اضغط مع الاستمرار K: السكواد، Y: الفريق، U: الكل، وعلى الموبايل زرار المايك)
+voice.mic_off,Turn on the voice chat microphone in Settings to talk,شغّل مايك الكلام من الإعدادات علشان تتكلم
 prompt.job_take,Take a parcel to {item} (pay {n}),استلم طردًا لتوصيله إلى {item} (الأجر {n})
 prompt.job_deliver,Hand over the parcel,سلّم الطرد
 toast.job_taken,Take the parcel to {item}: {hours} hours,وصّل الطرد إلى {item} خلال {hours} ساعات
