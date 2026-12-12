@@ -3289,7 +3289,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					continue
 				# Jeddah: the rawasheen, wide wooden bays up two floors at a time, each house's
 				# painted its own colour (brown, green, teal, blue), on the floors above the ground.
-				if style == "hijazi" and f >= 1 and floors >= 2 \
+				if style == "hijazi" and f >= 1 and floors >= 2 and not kind in HijaziStyle.SACRED_KINDS \
 						and HijaziStyle.bay(self, st, i == longest, f, k, a + dir * t, dir, out, y0, floor_h, h, poly):
 					continue
 				# An open upstairs window is a real hole in the wall (see _extrude_open): nothing drawn.

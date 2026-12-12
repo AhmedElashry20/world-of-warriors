@@ -37,6 +37,7 @@ const FOOT_KINDS := ["footway", "pedestrian", "path", "steps", "living_street", 
 ## the fighting area's middle is chosen from the map's own houses, so the fight stays round the
 ## historic ones and not wherever the new houses come thickest.
 static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
+	_find_great_houses(data)
 	if data.get("infilled", false):
 		return 0
 	data["infilled"] = true
@@ -52,7 +53,10 @@ static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
 		var p := _poly(b["poly"])
 		if p.size() < 3:
 			continue
-		var grown := Geometry2D.offset_polygon(p, KEEP_OFF)
+		# (Places of worship are never entered and no roof is reached from beside them: the
+		# owner, Dec 12. Houses keep further off them, a lane's width all round.)
+		var off := SACRED_KEEP_OFF if String(b.get("kind", "")) in SACRED_KINDS else KEEP_OFF
+		var grown := Geometry2D.offset_polygon(p, off)
 		if grown.is_empty():
 			continue
 		polys.append(grown[0])
@@ -317,6 +321,41 @@ const BEAM := Color(0.27, 0.19, 0.12, 0.75)
 const COPING := Color(0.93, 0.91, 0.86)
 ## Of the window slots off a house's main wall, one in this many gets a roshan.
 const SIDE_ROSHAN := 3
+## Mosques and churches: closed, solid, no way in or up (the owner, Dec 12). Nothing of this
+## style's is drawn on them, built against them or set against their walls.
+const SACRED_KINDS := ["mosque", "worship"]
+## How far a new house keeps off one.
+const SACRED_KEEP_OFF := 4.0
+## How far a souq piece keeps off one.
+const SACRED_CLEAR := 2.5
+## The great houses' bare teak.
+const GREAT_WOOD := Color(0.29, 0.19, 0.11, 0.75)
+## Besides the named ones, one tall old house (four floors and more, from the map) in GREAT_SHARE.
+const GREAT_SHARE := 6
+## The great houses, by _house_key (filled before the facades are drawn; read from their threads).
+static var _great_houses := {}
+
+
+## The houses that get the tall rawasheen: the map's named houses and some of its other tall ones.
+static func _find_great_houses(data: Dictionary) -> void:
+	for b: Dictionary in data["buildings"]:
+		if String(b.get("kind", "")) != "house" or String(b.get("src", "")) == "gen":
+			continue
+		var named := String(b.get("name", "")) != "" or String(b.get("name_ar", "")) != ""
+		var poly := _poly(b["poly"])
+		var key := _house_key(poly)
+		if named or (int(b.get("levels", 1)) >= 4 and posmod(hash(key), GREAT_SHARE) == 0):
+			_great_houses[key] = true
+
+
+## A footprint's key whatever its winding, its first corner or a closing corner: its box's middle.
+static func _house_key(poly: PackedVector2Array) -> Vector2i:
+	var lo := poly[0]
+	var hi := poly[0]
+	for p in poly:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return Vector2i(roundi((lo.x + hi.x)), roundi((lo.y + hi.y)))
 
 
 ## One window slot of a hijazi house, floor f (1 up), at `at` on the wall: true when this draws it
@@ -328,6 +367,12 @@ static func bay(map: Node, st: SurfaceTool, main_wall: bool, f: int, k: int, at:
 		y0: float, floor_h: float, h: float, poly: PackedVector2Array) -> bool:
 	if k % 2 != 0:
 		return false
+	# A great house (Nasseef's, Matbouli's, Baeshen's...): one tall roshan from the first floor to
+	# under the roof on every second slot of every wall, in bare dark teak.
+	if _great_houses.has(_house_key(poly)):
+		if f == 1:
+			roshan(map, st, at, dir, out, y0 - 0.4, h - y0 - 0.2, GREAT_WOOD, 2.4 if main_wall else 2.0)
+		return true
 	var slot := hash(Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0)))
 	if not main_wall and posmod(slot, SIDE_ROSHAN) != 0:
 		return false
@@ -431,7 +476,7 @@ static func _flat_cap(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, 
 ## the roof's edge (the shurafat). None where the house next door stands against the wall.
 static func wall(map: Node, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float,
 		floors: int, floor_h: float, kind: String) -> void:
-	if kind == "mosque" or edge < 2.2:
+	if kind in SACRED_KINDS or edge < 2.2:
 		return
 	# The wall in pieces of about 3 m, each drawn where nothing stands against it.
 	var pieces := maxi(1, roundi(edge / 3.0))
@@ -513,6 +558,12 @@ static func souq(map: Node) -> Dictionary:
 	map.add_child(body)
 	var picks := {}
 	var shades: Array[Transform3D] = []
+	var sacred: Array[PackedVector2Array] = []
+	for b: Dictionary in data["buildings"]:
+		if String(b.get("kind", "")) in SACRED_KINDS:
+			var grown := Geometry2D.offset_polygon(_poly(b["poly"]), SACRED_CLEAR)
+			if not grown.is_empty():
+				sacred.append(grown[0])
 	# Where people go: the fighting area and a margin (nothing is seen further off from it).
 	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(80.0)
 	var counts := {"stalls": 0, "benches": 0, "water": 0, "goods": 0, "shades": 0}
@@ -550,11 +601,11 @@ static func souq(map: Node) -> Dictionary:
 				for side in ([1.0, -1.0] if is_souq else [flip]):
 					var hs := h if side > 0.0 else hash(h)
 					var model := _pick(is_souq, hs)
-					if model != "" and _place(map, body, picks, model, p, n * side, width):
+					if model != "" and _place(map, body, picks, model, p, n * side, width, sacred):
 						counts[_count_key(model)] += 1
 				# A shade across the souq every few metres, from wall to wall.
 				if is_souq and walked - last_shade >= SHADE_STEP:
-					var x := _shade(map, p, n, width)
+					var x := _shade(map, p, n, width, sacred)
 					if x != Transform3D():
 						shades.append(x)
 						counts["shades"] += 1
@@ -617,7 +668,8 @@ static func _pick(is_souq: bool, h: int) -> String:
 ## Sets `model` against the wall on side `o` of the street point p (its front to the street), when
 ## the wall is near enough, the middle of the lane stays clear, and no doorway, prop or other
 ## street is in the way. Its box goes on the shared body; true when placed.
-static func _place(map: Node, body: StaticBody3D, picks: Dictionary, model: String, p: Vector2, o: Vector2, width: float) -> bool:
+static func _place(map: Node, body: StaticBody3D, picks: Dictionary, model: String, p: Vector2, o: Vector2, width: float,
+		sacred: Array[PackedVector2Array]) -> bool:
 	var piece: Array = PIECES[model]
 	var depth: float = piece[0]
 	var reach_out := width * 0.5 + 3.0
@@ -631,7 +683,7 @@ static func _place(map: Node, body: StaticBody3D, picks: Dictionary, model: Stri
 	if front + far_side < CLEAR_WAY:
 		return false
 	var spot := p + o * (wall - depth * 0.5 - 0.08)
-	if map._in_building(spot):
+	if map._in_building(spot) or _in_any(spot, sacred) or _in_any(p + o * (wall + 0.3), sacred):
 		return false
 	var box: Vector3 = piece[1]
 	var reach := maxf(box.x, 1.0) * 0.5 + 0.4
@@ -694,7 +746,7 @@ static func _near_other_line(map: Node, spot: Vector2, own: Vector2, r: float) -
 
 ## A shade across the lane at p, from wall to wall (both within reach and both walls higher than
 ## it), its cloth SHADE_Y up; none: the identity.
-static func _shade(map: Node, p: Vector2, n: Vector2, width: float) -> Transform3D:
+static func _shade(map: Node, p: Vector2, n: Vector2, width: float, sacred: Array[PackedVector2Array]) -> Transform3D:
 	var reach := width * 0.5 + 2.0
 	var l := _wall_distance(map, p, n, reach)
 	var r := _wall_distance(map, p, -n, reach)
@@ -702,6 +754,8 @@ static func _shade(map: Node, p: Vector2, n: Vector2, width: float) -> Transform
 		return Transform3D()
 	var wl := p + n * (l + 0.3)
 	var wr := p - n * (r + 0.3)
+	if _in_any(wl, sacred) or _in_any(wr, sacred):
+		return Transform3D()
 	if map._height_at(wl) < SHADE_Y + 0.6 or map._height_at(wr) < SHADE_Y + 0.6:
 		return Transform3D()
 	var mid := (p + n * l + p - n * r) * 0.5
@@ -711,3 +765,10 @@ static func _shade(map: Node, p: Vector2, n: Vector2, width: float) -> Transform
 	var along := Vector3.UP.cross(across).normalized()
 	var basis := Basis(across * span, Vector3.UP, along * 2.6)
 	return Transform3D(basis, Vector3(mid.x, SHADE_Y, mid.y))
+
+
+static func _in_any(p: Vector2, polys: Array[PackedVector2Array]) -> bool:
+	for q in polys:
+		if Geometry2D.is_point_in_polygon(p, q):
+			return true
+	return false
