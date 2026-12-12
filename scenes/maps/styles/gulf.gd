@@ -195,3 +195,11 @@ static func coral(b: Dictionary) -> bool:
 ## whitewash.
 static func coral_wall() -> Material:
 	return MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.95, 0.87, 0.74), "plaster_stone_wall_02")
+
+
+## A grown building's wall finish ("look"): the towers' blue-grey glass curtain walls ("glass"),
+## else riyadh_city.gd's plasters (the same sets: nothing new on the phone).
+static func look(name: String, mat: Material) -> Material:
+	if name == "glass":
+		return MapKit.building("white_rough_plaster", 3.0, "1k", Color(0.68, 0.78, 0.84))
+	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)

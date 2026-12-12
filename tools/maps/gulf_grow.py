@@ -73,7 +73,7 @@ SETBACK = 2.0
 GAP = 2.0
 MOSQUE_CELL = 320.0
 LOOKS = {"block": ["cream", "white", "white", "cream", "stone"], "shops": ["cream", "stone", "white"],
-         "tower": ["white", "stone", "white", "cream"]}
+         "tower": ["glass", "glass", "white", "stone"]}
 
 
 def deira_bank(data):

@@ -290,7 +290,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_parked_cars")
 	_clutter()
 	_build_lap("_clutter")
-	if String(data.get("style", "")) == "hijazi":
+	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
+	if String(data.get("style", "")) in ["hijazi", "gulf"]:
 		props["souq"] = HijaziStyle.souq(self)
 		_build_lap("hijazi_souq")
 	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
@@ -1467,7 +1468,7 @@ func _buildings() -> void:
 			mat = mats["wall"]
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
-			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
 		elif style_gulf and kind == "house" and GulfStyle.coral(b):
 			mat = GulfStyle.coral_wall()

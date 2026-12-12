@@ -17,6 +17,10 @@ func _initialize() -> void:
 	_map = (load("res://scenes/maps/city_map.gd") as GDScript).new()
 	root.add_child(_map)
 	_map.build(city, false)
+	# (Or down a street by its name, "street:Gold Souk": from eye height at its point `which`.)
+	if model.begins_with("street:"):
+		_street_view(model.substr(7), which)
+		return
 	var mesh := MapKit.merged_mesh(model)
 	var spots: Array[Transform3D] = []
 	for mmi: MultiMeshInstance3D in _map.find_children("*", "MultiMeshInstance3D", true, false):
@@ -42,6 +46,30 @@ func _initialize() -> void:
 	_cam.transform = Transform3D(Basis.looking_at(at + Vector3(0, 1.5, 0) - eye), eye)
 	print("WHARF boat at %s, camera at %s" % [at, eye])
 	_cam.current = true
+	_light()
+
+
+func _street_view(name: String, which: int) -> void:
+	for st: Dictionary in _map.data["streets"]:
+		if String(st["name"]) != name:
+			continue
+		var pts: Array = st["pts"]
+		var i := clampi(which, 0, pts.size() - 2)
+		var a := Vector3(pts[i][0], 1.7, pts[i][1])
+		var b := Vector3(pts[i + 1][0], 1.7, pts[i + 1][1])
+		_cam = Camera3D.new()
+		root.add_child(_cam)
+		_cam.far = 2000.0
+		_cam.transform = Transform3D(Basis.looking_at(b - a + Vector3(0, 0.6, 0)), a)
+		_cam.current = true
+		print("WHARF street %s from %s" % [name, a])
+		_light()
+		return
+	print("WHARF no street ", name)
+	quit(1)
+
+
+func _light() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 35, 0)
 	sun.shadow_enabled = true
