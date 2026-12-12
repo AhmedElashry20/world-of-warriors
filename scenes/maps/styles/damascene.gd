@@ -35,8 +35,48 @@ static func materials(data: Dictionary) -> Dictionary:
 ## What the style adds once the buildings stand (CityMap.build, after _buildings): Beirut's tiled
 ## roofs, Damascus's covered souqs. Counts left as the map's metadata (for tests and tools).
 static func dress(map: CityMap) -> void:
+	close_worship(map)
 	map.set_meta("tiled_roofs", tiled_roofs(map))
 	map.set_meta("souq_vault_bays", souq_vaults(map))
+	_street_spots(map)
+
+
+## Churches are closed as the mosques are (the owner, Dec 12: "no going into mosques or
+## churches"). The mosques are closed by CityMap for every city; here every other place of worship
+## of the three cities joins them in the map's no_combat: Beirut's churches, cathedrals, chapel,
+## synagogue and the Hariri mausoleum (kind "worship"), Amman's one, and Amman's Byzantine church
+## at the citadel, drawn as a house (see closed). No shells fall on them and anyone found on one (its
+## roof, from the house next door or a parachute) is put down in the street outside
+## (CityMap.out_of_mosque). They are solid and never opened (city_map.gd asks closed before it opens
+## a house).
+const CLOSED_WORDS := ["church", "cathedral", "chapel", "synagogue", "كنيسة", "كاتدرائية", "كنيس"]
+static func closed(b: Dictionary) -> bool:
+	if String(b.get("kind", "")) == "worship":
+		return true
+	if String(b.get("kind", "")) == "mosque":
+		return false
+	var names := (String(b.get("name", "")) + " " + String(b.get("name_ar", ""))).to_lower()
+	for word: String in CLOSED_WORDS:
+		if names.contains(word):
+			return true
+	return false
+
+
+static func close_worship(map: CityMap) -> void:
+	var shut := 0
+	for b: Dictionary in map.data["buildings"]:
+		if not closed(b):
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		map.no_combat.append(poly)
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		map._no_combat_boxes.append(box.grow(0.01))
+		shut += 1
+	map.set_meta("closed_worship", shut)
 
 
 ## A camera place and the point it looks at, kept as the map's "levant_spots" meta for screenshot
@@ -45,6 +85,41 @@ static func _spot(map: CityMap, cam: Vector3, look: Vector3) -> void:
 	var spots: Array = map.get_meta("levant_spots", [])
 	spots.append([cam, look])
 	map.set_meta("levant_spots", spots)
+
+
+## A few views of Amman's and Beirut's shop streets (their awnings, balconies and cornices) near the
+## fighting area's middle: the longest wall of a tall block, from across the street.
+static func _street_spots(map: CityMap) -> void:
+	var city := String(map.data.get("city", ""))
+	if city not in ["Amman", "Beirut"]:
+		return
+	var centre := map.play_centre()
+	var picked := 0
+	var blocks: Array = map.data["buildings"].duplicate()
+	blocks.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return CityMap._centroid(CityMap._poly(x["poly"])).distance_to(centre) < CityMap._centroid(CityMap._poly(y["poly"])).distance_to(centre))
+	for b: Dictionary in blocks:
+		if picked >= 3 or String(b["kind"]) not in ["house", "commercial"] or float(b["height"]) < 9.0:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		var cc := CityMap._centroid(poly)
+		var best := -1
+		for i in poly.size():
+			if best < 0 or poly[i].distance_to(poly[(i + 1) % poly.size()]) > poly[best].distance_to(poly[(best + 1) % poly.size()]):
+				best = i
+		var p0 := poly[best]
+		var p1 := poly[(best + 1) % poly.size()]
+		if p0.distance_to(p1) < 12.0:
+			continue
+		var mid := (p0 + p1) * 0.5
+		var n := (p1 - p0).orthogonal().normalized()
+		if n.dot(mid - cc) < 0.0:
+			n = -n
+		if map._in_building(mid + n * 8.0):
+			continue
+		var along := (p1 - p0).normalized()
+		_spot(map, Vector3(mid.x + n.x * 9.0 - along.x * 6.0, 1.7, mid.y + n.y * 9.0 - along.y * 6.0), Vector3(mid.x, 5.0, mid.y))
+		picked += 1
 
 
 # --- Facades ----------------------------------------------------------------------------------
@@ -67,7 +142,7 @@ const TRIPLE_EDGE := 7.0
 const TRIPLE_R := 0.4
 const TRIPLE_COLUMN := 0.14
 const TRIPLE_SPRING := 1.3
-const TRIPLE_STONE := Color(0.8, 0.72, 0.6)
+const TRIPLE_STONE := Color(0.62, 0.55, 0.45)
 const TRIPLE_PAINTS := [Color(0.16, 0.34, 0.28, CityMap.PART_PAINT), Color(0.16, 0.27, 0.42, CityMap.PART_PAINT),
 	Color(0.4, 0.18, 0.13, CityMap.PART_PAINT), Color(0.82, 0.8, 0.74, CityMap.PART_PAINT)]
 
@@ -146,11 +221,164 @@ static func triple_arch(map: CityMap, st: SurfaceTool, glass_st: SurfaceTool, at
 	# The columns between the openings (white marble) and the jambs at the ends.
 	for x: float in [-pitch * 1.5 + TRIPLE_COLUMN * 0.5 - 0.05, -pitch * 0.5, pitch * 0.5, pitch * 1.5 - TRIPLE_COLUMN * 0.5 + 0.05]:
 		var w := TRIPLE_COLUMN * 0.5 if absf(x) < pitch else 0.1
-		map._merlon(st, p.call(x, (y0 + spring) * 0.5, 0.1), d3, o3, w, TRIPLE_SPRING * 0.5, 0.06, Color(0.88, 0.86, 0.82))
+		map._merlon(st, p.call(x, (y0 + spring) * 0.5, 0.1), d3, o3, w, TRIPLE_SPRING * 0.5, 0.06, Color(0.72, 0.7, 0.66))
 		map._merlon(st, p.call(x, spring + 0.05, 0.12), d3, o3, w + 0.04, 0.05, 0.08, stone)
 	# The sill, the length of the three, and a moulded cornice over the arches.
 	map._merlon(st, p.call(0.0, y0 - 0.06, 0.12), d3, o3, half + 0.06, 0.06, 0.12, stone)
 	map._merlon(st, p.call(0.0, spring + r + 0.2, 0.1), d3, o3, half + 0.04, 0.05, 0.08, stone)
+
+
+## Shops on the ground floor (CityMap._shopfront): Amman's downtown blocks of two floors or more,
+## Beirut's of three or more; none in old Damascus (its shops are the souqs').
+static func shops(map: CityMap, floors: int, kind: String, floor_h: float) -> bool:
+	if kind not in ["house", "commercial"] or floor_h < 2.9:
+		return false
+	match String(map.data.get("city", "")):
+		"Amman":
+			return floors >= 2
+		"Beirut":
+			return floors >= 3
+	return false
+
+
+## Beirut's balconies: a thin stone slab on two consoles with a wrought-iron railing (bars and a
+## band of rings), under one upper window in BEIRUT_BALCONY; the others none (the old houses have no
+## concrete balconies).
+const BEIRUT_BALCONY := 2
+const BEIRUT_IRON := Color(0.07, 0.075, 0.07)
+const BEIRUT_SLAB := Color(0.6, 0.55, 0.47)
+const BALCONY_OUT := 0.75
+const RAIL_H := 1.0
+const BAR_GAP := 0.14
+
+
+## A window's own dressing after its frame. True when it replaces the style's balcony there.
+static func window_extra(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float,
+		_height: float, f: int, floor_h: float, wh: int) -> bool:
+	if String(map.data.get("city", "")) != "Beirut":
+		return false
+	if f >= 1 and floor_h >= 2.8 and posmod(wh / 11, BEIRUT_BALCONY) == 0:
+		iron_balcony(map, st, at, dir, out, width + 0.6, f * floor_h)
+	return true
+
+
+## A Beirut balcony at a floor's level `y` under a window at `at`, `width` wide. Drawn only.
+static func iron_balcony(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var hw := width * 0.5
+	var ho := BALCONY_OUT * 0.5
+	var base := Vector3(at.x, y, at.y) + o3 * (0.03 + ho)
+	var slab := BEIRUT_SLAB
+	map._face(st, base + Vector3.UP * 0.12, Vector3.UP, o3, hw + 0.05, ho + 0.04, slab)
+	map._face(st, base, Vector3.DOWN, o3, hw + 0.05, ho + 0.04, slab.darkened(0.3))
+	map._face(st, base + o3 * (ho + 0.04) + Vector3.UP * 0.06, o3, Vector3.UP, hw + 0.05, 0.06, slab.darkened(0.05))
+	# Two carved consoles under it, deeper at the wall.
+	for side: float in [-0.75, 0.75]:
+		var c := base + d3 * side * hw - o3 * ho * 0.45 - Vector3.UP * 0.22
+		map._merlon(st, c, d3, o3, 0.07, 0.22, ho * 0.55, slab.darkened(0.12))
+	var top := 0.12 + RAIL_H
+	var front := base + o3 * (ho - 0.02)
+	var iron := BEIRUT_IRON
+	# The front: top rail, bottom rail, a band of rings near the top, bars (each drawn facing out and
+	# in, as one sees the far side through the near).
+	for n: Vector3 in [o3, -o3]:
+		map._face(st, front + Vector3.UP * top, n, Vector3.UP, hw, 0.03, iron)
+		map._face(st, front + Vector3.UP * 0.2, n, Vector3.UP, hw, 0.02, iron)
+		map._face(st, front + Vector3.UP * (top - 0.2), n, Vector3.UP, hw, 0.015, iron)
+	var bars := maxi(2, floori(width / BAR_GAP))
+	for k in bars + 1:
+		var x := -hw + width * k / bars
+		map._face(st, front + d3 * x + Vector3.UP * (0.12 + RAIL_H * 0.5), o3, Vector3.UP, 0.01, RAIL_H * 0.5, iron)
+		map._face(st, front + d3 * x + Vector3.UP * (0.12 + RAIL_H * 0.5), -o3, Vector3.UP, 0.01, RAIL_H * 0.5, iron)
+	# The rings between the band and the top rail: a small diamond between each two bars.
+	for k in bars:
+		var x := -hw + width * (k + 0.5) / bars
+		var c := front + d3 * x + Vector3.UP * (top - 0.1) + o3 * 0.005
+		var r := minf(0.06, width / bars * 0.4)
+		map._tri_facing(st, c + Vector3.UP * r, c + d3 * r, c - Vector3.UP * r, o3, iron)
+		map._tri_facing(st, c + Vector3.UP * r, c - Vector3.UP * r, c - d3 * r, o3, iron)
+	# The two ends: rails and bars.
+	for side: float in [-1.0, 1.0]:
+		var end := base + d3 * side * hw
+		map._face(st, end + Vector3.UP * top, d3 * side, Vector3.UP, ho, 0.03, iron)
+		map._face(st, end + Vector3.UP * top, -d3 * side, Vector3.UP, ho, 0.03, iron)
+		for k in 4:
+			var z := -ho + BALCONY_OUT * (k + 1) / 5.0
+			map._face(st, end + o3 * z + Vector3.UP * (0.12 + RAIL_H * 0.5), d3 * side, Vector3.UP, 0.01, RAIL_H * 0.5, iron)
+
+
+## A wall's own dressing after its windows: Amman's shops' striped awnings, Beirut's moulded cornice
+## under the roof and a string course over the ground floor.
+const AWNING_STRIPES := [[Color(0.16, 0.34, 0.22), Color(0.82, 0.8, 0.74)], [Color(0.5, 0.14, 0.12), Color(0.82, 0.8, 0.74)],
+	[Color(0.14, 0.24, 0.42), Color(0.8, 0.78, 0.72)], [Color(0.62, 0.46, 0.16), Color(0.36, 0.22, 0.12)]]
+const AWNING_OUT := 1.3
+const CORNICE := Color(0.5, 0.45, 0.38)
+static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float,
+		floors: int, floor_h: float, kind: String, shops_here: bool) -> void:
+	if kind in ["mosque", "worship"] or h < 3.0:
+		return
+	match String(map.data.get("city", "")):
+		"Amman":
+			if shops_here:
+				_awnings(map, st, a, dir, out, edge, floor_h)
+		"Beirut":
+			if floors >= 2 and edge >= 3.0:
+				_course(map, st, a, dir, out, edge, h - 0.25, 0.14, 0.22)
+				_course(map, st, a, dir, out, edge, floor_h - 0.05, 0.06, 0.1)
+
+
+## A stone band along the wall at height `y`, `out_by` proud, `half_h` half its height (broken where
+## a neighbour stands against the wall).
+static func _course(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y: float, out_by: float, half_h: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var pieces := maxi(1, roundi(edge / 4.0))
+	var piece := edge / pieces
+	for k in pieces:
+		var mid := a + dir * (k + 0.5) * piece
+		if map.beside_height(mid, out) > y - 0.2:
+			continue
+		var c := Vector3(mid.x, y, mid.y)
+		map._merlon(st, c, d3, o3, piece * 0.5, half_h, out_by, CORNICE)
+		map._face(st, c - Vector3.UP * half_h + o3 * out_by * 0.5, Vector3.DOWN, o3, piece * 0.5, out_by * 0.5, CORNICE.darkened(0.3))
+
+
+## Amman's shop awnings: striped canvas sloping out over each shop bay (as CityMap._shopfront lays
+## the bays out), its valance along the front.
+static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float) -> void:
+	var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+	var hi := minf(3.1, floor_h - 0.2)
+	var lo := hi - 0.6
+	for k in bays:
+		var t := (k + 0.5) / bays * edge
+		var at := a + dir * t
+		if map.beside_height(at, out) > lo - 0.1 or map._in_building(at + out * (AWNING_OUT + 0.2)):
+			continue
+		var width := edge / bays - 0.35
+		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), AWNING_STRIPES.size())
+		# (Every third shop none: rolled up, or never had one.)
+		if posmod(hb * 7 + k, 3) == 2:
+			continue
+		var cloth: Array = AWNING_STRIPES[hb]
+		var stripes := maxi(4, roundi(width / 0.35))
+		for p in stripes:
+			var col: Color = cloth[p % 2]
+			var x0 := -width * 0.5 + width * p / stripes
+			var x1 := x0 + width / stripes
+			var w0 := at + dir * x0
+			var w1 := at + dir * x1
+			var f0 := w0 + out * AWNING_OUT
+			var f1 := w1 + out * AWNING_OUT
+			var q: Array[Vector3] = [Vector3(w0.x, hi, w0.y), Vector3(w1.x, hi, w1.y), Vector3(f1.x, lo, f1.y), Vector3(f0.x, lo, f0.y)]
+			var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+			if n.y < 0.0:
+				n = -n
+			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], n, col)
+			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], -n, col.darkened(0.4))
+			# The valance's scallop: this stripe's own piece hanging along the front.
+			var fc := (f0 + f1) * 0.5 + out * 0.02
+			map._face(st, Vector3(fc.x, lo - 0.11, fc.y), Vector3(out.x, 0, out.y), Vector3.UP, width / stripes * 0.5, 0.11, col.darkened(0.1))
 
 
 # --- Damascus's covered souqs -------------------------------------------------------------------
