@@ -854,15 +854,30 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 	return Vector2(sin(TAU * BREATH_RATE * t), sin(TAU * BREATH_RATE * 0.5 * t + 1.0) * 0.6) * amp
 
 
+## A brake sends much of the blast out of its side ports: a smaller flash ahead.
+const BRAKE_FLASH := 0.7
+## A suppressor's weight at the muzzle: the jump up kept, and the kick back.
+const CAN_KICK := Vector2(0.9, 0.95)
+
+
+## The shares of the hands' kick kept with `mods` fitted: x to the side, y up, z back.
+static func kick_shares(mods: int) -> Vector3:
+	var can := mods & Attachments.SUPPRESSOR != 0
+	return Vector3(Attachments.kick_side(mods), Attachments.kick_up(mods) * (CAN_KICK.x if can else 1.0), CAN_KICK.y if can else 1.0)
+
+
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
 	_slide_kick = 1.0
 	var k := lerpf(1.0, 0.45, ads)
 	var hot := RecoilFeel.gain(_heat, ads)
 	_heat += 1.0
-	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k * lerpf(1.0, hot, 0.5)
+	# What is fitted shows in the hands too: a brake and a grip hold the muzzle down and steadier
+	# (as they do the aim, WeaponSim), a can's weight out front takes a little of the jump.
+	var share := kick_shares(_fitted if _fitted > 0 else 0)
+	_kick_vel += Vector3(randf_range(-0.6, 0.6) * share.x, deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0) * share.y, data.kick_back * randf_range(50.0, 62.0) * share.z) * k * lerpf(1.0, hot, 0.5)
 	var r := deg_to_rad(data.kick_rot)
-	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k * hot
+	_drift_vel += Vector3(r * randf_range(5.0, 8.0) * share.y, r * randf_range(-4.0, 4.0) * share.x, r * randf_range(-6.0, 6.0) * share.x) * k * hot
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	# Through a suppressor: no flash, only a wisp at the can's end.
 	_flash_t = 0.0 if _fitted > 0 and _fitted & Attachments.SUPPRESSOR else 0.05
@@ -870,7 +885,7 @@ func fire(data: WeaponData, ads: float) -> void:
 	_muzzle_puff()
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
-	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads)
+	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads) * (BRAKE_FLASH if _fitted > 0 and _fitted & Attachments.COMPENSATOR else 1.0)
 	# A pump gun throws its shell out on the pump stroke instead (see update_pose).
 	if _pump == null:
 		_eject()

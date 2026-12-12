@@ -13727,3 +13727,30 @@ carry the attachments (protocol change, with the lead).
   hits, kneel, vault) together: 4 to 80 m ~21 us a soldier (stages before them ~17), all near ~30 us (~22);
   20 soldiers ~0.1..0.15 ms a frame more.
 - Render: world-of-warriors-renders/soldiers/vault_before_after.jpg.
+
+## 2026-12-13 — Rounds into water, ricochets, pooled muzzle flashes
+
+**Completed**
+- A round into a city's river or sea stops on its face (it used to hit the bed under it): a white
+  column thrown up and falling back, a ring of mist, a plop (3 takes); no hole.
+- Rounds glancing off metal (70% at a graze, 12% square) or stone (45% / 4%) fly on: a short
+  slow streak skimming off the face, a few sparks, and a falling whine (4 synthesised takes,
+  heard within 70 m).
+- Everyone else's muzzle flashes come from a pool of 8 (each shot made and freed a node).
+- New sounds: 7 clips, about 100 KB imported.
+
+**Files changed**: `scenes/range/range_fx.gd`, `scenes/range/range.gd` (the water height),
+`tools/audio/import_cc0_foley.py` (parts by name), `tools/impact_preview.gd`,
+`tests/unit/test_impacts.gd`, `assets/audio/weapons/{impact_water,ricochet}_*`.
+
+## 2026-12-13 — The hands kick by what is fitted; holes by surface
+
+**Completed**
+- The first-person kick follows the attachments as the aim does: a brake (75%) and a grip (85%)
+  hold the gun down and steadier, a suppressor's weight takes a little of the jump (90%) and the
+  push (95%); a brake's flash ahead is smaller (most of the blast goes out of its ports).
+- Bullet holes by surface, one texture shared: stone craters as before, bare bright steel round a
+  dark pit on metal, a smaller dull pock in sand.
+
+**Files changed**: `scenes/range/viewmodel.gd` (kick_shares), `scenes/range/range_fx.gd`
+(hole_materials), `tools/impact_preview.gd` (holes.png), tests.

@@ -697,6 +697,9 @@ func _ready() -> void:
 		_fx = RangeFx.new()
 		add_child(_fx)
 		_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
+		# Rounds stop on a city's river or sea (whichever map is up when they fly).
+		_fx.water_height = func(x: float, z: float) -> float:
+			return (map as CityMap).water_surface_at(x, z) if map is CityMap else -INF
 		var amb := Ambience.new()
 		amb.session = self
 		add_child(amb)
