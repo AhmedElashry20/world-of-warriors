@@ -11,10 +11,10 @@ extends RefCounted
 
 
 ## Its flat roof terraces: lime-washed too, a light grey from the plane.
-const ROOF := Vector3(0.86, 0.86, 0.84)
+const ROOF := Vector3(0.88, 0.87, 0.84)
 
 
-static func _roofed(m: Material) -> Material:
+static func roofed(m: Material) -> Material:
 	if m is ShaderMaterial:
 		(m as ShaderMaterial).set_shader_parameter("roof_tint", ROOF)
 	return m
@@ -25,11 +25,11 @@ static func look(name: String, mat: Material) -> Material:
 	match name:
 		# The colonial render: smooth, cream-white, lime-washed half over (its relief kept).
 		"colonial":
-			return _roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.97, 0.9), "", 0.55))
+			return roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.97, 0.9), "", 0.55))
 		# Washed ochre or sand (Tripoli's Italian villas, some of Bab El Oued's blocks).
 		"ochre":
-			return _roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.86, 0.66), "", 0.15))
+			return roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.86, 0.66), "", 0.15))
 		# Bare concrete flats, grey-beige.
 		"concrete":
-			return _roofed(MapKit.building("concrete_wall_008", 2.4, "1k", Color(0.96, 0.93, 0.86)))
+			return roofed(MapKit.building("concrete_wall_008", 2.4, "1k", Color(0.96, 0.93, 0.86)))
 	return mat

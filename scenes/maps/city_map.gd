@@ -943,7 +943,9 @@ func _style_materials() -> Dictionary:
 			# had none, a flat white from close up, 2026-12-04.)
 			# (And the tint alone did not whiten it: the plaster's own colour is beige, brown in the
 			# shade. Lime-washed in the shader, MapKit.building's `whitewash`.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color.WHITE, "", 0.9),
+			# (Its roof terraces the style's light grey, not the walls' lime: from the plane they blew
+			# out to pure white in the sun, the lead's sweep, 2026-12-13.)
+			return {"wall": MaghrebiStyle.roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color.WHITE, "", 0.9)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
@@ -1063,7 +1065,7 @@ const SKY_COLOURS := {
 	"cairene": [Color(0.74, 0.62, 0.5), Color(0.66, 0.54, 0.43), Color(0.8, 0.72, 0.6), Color(0.64, 0.58, 0.52)],
 	"damascene": [Color(0.84, 0.8, 0.72), Color(0.76, 0.72, 0.66), Color(0.9, 0.88, 0.82), Color(0.68, 0.64, 0.58)],
 	"baghdadi": [Color(0.78, 0.66, 0.5), Color(0.7, 0.6, 0.46), Color(0.84, 0.76, 0.62), Color(0.64, 0.58, 0.5)],
-	"maghrebi": [Color(0.94, 0.93, 0.9), Color(0.88, 0.86, 0.82), Color(0.96, 0.94, 0.86), Color(0.8, 0.78, 0.74)],
+	"maghrebi": [Color(0.84, 0.82, 0.78), Color(0.79, 0.77, 0.73), Color(0.86, 0.84, 0.77), Color(0.72, 0.7, 0.66)],
 	"gulf": [Color(0.94, 0.91, 0.84), Color(0.88, 0.84, 0.76), Color(0.96, 0.95, 0.92), Color(0.8, 0.76, 0.7)],
 	"gulf_modern": [Color(0.92, 0.9, 0.86), Color(0.78, 0.8, 0.82), Color(0.66, 0.72, 0.78), Color(0.86, 0.82, 0.74)],
 }
@@ -1514,6 +1516,8 @@ func _proxy_ring(at: Vector2, r: float, y0: float, y1: float, sides: int) -> voi
 
 ## A wall material's colour from far off: its texture's mean times its tint, whitewashed as the
 ## shader does (linear).
+## The lime wash's own colour (building.gdshader's `lime`, before its relief and coats).
+const LIME := Color(0.82, 0.8, 0.76)
 static func _wall_mean(mat: Material) -> Color:
 	var sm := mat as ShaderMaterial
 	var tex: Texture2D = sm.get_shader_parameter("albedo_tex") if sm else null
@@ -1527,7 +1531,7 @@ static func _wall_mean(mat: Material) -> Color:
 		mean = Color(mean.r * t.r, mean.g * t.g, mean.b * t.b)
 	var wash: Variant = sm.get_shader_parameter("whitewash")
 	if wash is float and float(wash) > 0.0:
-		mean = mean.lerp(Color(0.9, 0.89, 0.86), clampf(float(wash), 0.0, 1.0))
+		mean = mean.lerp(LIME, clampf(float(wash), 0.0, 1.0))
 	# (And its colour taken down toward grey as the shader does, `chroma` in the shade and
 	# `chroma_sun` in the sun, half and half: Amman's grey-white limestone came out far off in the
 	# sandstone scan's own yellow, a tan city round the grey one near.)
@@ -4482,7 +4486,7 @@ const MOSQUE_BAY := 3.4
 ## and old Jeddah's (their minarets alone stand over the roofs).
 const FLAT_MOSQUES := ["najdi", "hijazi"]
 const MOSQUE_TRIM := {"najdi": Color(0.78, 0.66, 0.5), "cairene": Color(0.86, 0.8, 0.68), "damascene": Color(0.9, 0.88, 0.82),
-	"maghrebi": Color(0.93, 0.92, 0.88), "baghdadi": Color(0.8, 0.68, 0.5)}
+	"maghrebi": Color(0.85, 0.83, 0.79), "baghdadi": Color(0.8, 0.68, 0.5)}
 func _mosque_wall(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, style: String, portal: bool) -> void:
 	if h < 4.0 or edge < 3.0:
 		return
@@ -4707,7 +4711,7 @@ func _door_frame(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, widt
 			var q0 := base + (p0 - base) * 0.76
 			var q1 := base + (p1 - base) * 0.76
 			_quad_facing(st, none, q0, p0, p1, q1, o3, frame_col)
-			_quad_facing(st, none, base, q0, q1, base, o3, Color(0.95, 0.94, 0.9))
+			_quad_facing(st, none, base, q0, q1, base, o3, Color(0.86, 0.84, 0.8))
 
 
 ## A shut wooden door in its frame: upright planks in two tones with dark seams, two cross

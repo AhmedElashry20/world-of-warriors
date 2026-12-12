@@ -30,6 +30,7 @@ const VIEWS := {
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_low", "plane", "", [420.0, 260.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [70.0, 28.0]],
 		["decumanus", "street", "الديكومانوس الجنوبي", 0.5],
 		["daruj", "street", "شارع جامع الدروج", 0.4],
 		["shatt", "street", "طريق الشط", 0.5],
