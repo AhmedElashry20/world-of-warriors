@@ -495,6 +495,7 @@ static func _cloth() -> Material:
 	if not _lit.has("cloth"):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://scenes/maps/cloth.gdshader")
+		m.set_shader_parameter("bounce", InteriorLight.bounce(0.45))
 		_lit["cloth"] = m
 	return _lit["cloth"]
 
@@ -515,7 +516,7 @@ static func lit_inside(mat: Material) -> Material:
 	if not _lit.has(mat):
 		var m := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
 		m.emission_enabled = true
-		m.emission = m.albedo_color * BOUNCE
+		m.emission = m.albedo_color * InteriorLight.bounce(BOUNCE)
 		m.emission_texture = m.albedo_texture
 		# Colour times texture (the default adds the texture at full strength: a glow).
 		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY

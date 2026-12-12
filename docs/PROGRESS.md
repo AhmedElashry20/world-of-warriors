@@ -13446,3 +13446,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - The rifle scope (Viewmodel.build_scope) is one shared mesh of four materials, built once: anodised matte black, a sunshade lip, green coated lenses, knurled turret caps with a white index line, a ribbed magnification ring with its lever, a parallax knob, a rubber eyecup, rings with screws. It was eleven flat nodes for every scoped rifle in the match. tools/scope_preview.gd draws it alone.
 - Pictures: souq_sun_before_after.jpg (top: computer, Forward+, before left, after right; bottom: phone renderer), m14_scope_before_after.jpg (top before, bottom after).
 - Checks: unit tests 579, 0 failed; match 45/45; op 61/61. Lit on lavapipe (software Vulkan), not on a real GPU; not tried on a phone.
+
+## 2026-12-12 - Rooms lit from their door and windows on Forward+
+- Inside the open houses Forward+ lit the walls with the whole open sky plus the painted-in bounce light the phones need, so a room was as bright and even as the street, flat pink (wall 177 of 255).
+- building.gdshader `inside_sky`: the share of the sky's ambient light on the inside faces (vertex alpha 0), through AO; 0.4 on Forward+ (InteriorLight.INSIDE_SKY), 1 elsewhere. The painted bounce (building and cloth `bounce`, NajdiHouse.lit_inside) is 0.2 of itself on Forward+, which traces its own (SSIL). The wall is now about 120, darker away from the door and windows, which stand out.
+- env/interior_light.gd gathers this; it also makes the souq's probe. A probe over every house was tried first and lit nothing: 45 probes are rendered one after another before any applies.
+- The phones' renderer is unchanged.
+- Picture: house_rooms_before_after.jpg (Forward+, before left, after right).
+- Checks: unit tests 579, 0 failed; match 45/45; op 61/61. Lavapipe only.

@@ -166,6 +166,8 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 			m.set_shader_parameter({"diff": "albedo_tex", "nor_gl": "normal_tex", "rough": "rough_tex", "ao": "ao_tex"}[map], load(path))
 	m.set_shader_parameter("sand_tex", load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg")))
 	m.set_shader_parameter("metres", metres)
+	m.set_shader_parameter("bounce", InteriorLight.bounce(0.45))
+	m.set_shader_parameter("inside_sky", InteriorLight.inside_sky())
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("whitewash", whitewash)
 	m.set_shader_parameter("patch_shift", patch_shift)

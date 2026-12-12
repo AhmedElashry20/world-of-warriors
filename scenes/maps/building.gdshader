@@ -56,6 +56,10 @@ uniform vec3 grime_color : source_color = vec3(0.82, 0.72, 0.58);
 // Inside open houses (vertex alpha 0): light bounced in from the sunlit street and floor, which
 // the renderer does not trace, added as a share of the wall's own colour.
 uniform float bounce = 0.45;
+// Inside open houses: the share of the open sky's light that reaches the walls (through AO, which
+// takes only the ambient light). 1 where the renderer has no sky light to speak of indoors; less on
+// Forward+, which lit the rooms with the whole sky, as bright and even as the street (InteriorLight).
+uniform float inside_sky = 1.0;
 // Streaks run down the walls from each floor's sills and the roof's edge, where rain washed the
 // dust off the ledges (old Arab towns' walls are striped so): how dark, how far down they run in
 // a floor of `floor_height` metres, and how thin.
@@ -228,6 +232,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.0;
 	// Inside: the plaster a little lighter (lime-washed), and the bounce light.
 	float inside = 1.0 - COLOR.a;
+	AO *= mix(1.0, inside_sky, inside);
 	ALBEDO = mix(col, col * 1.25 + 0.06, inside);
 	EMISSION = ALBEDO * bounce * inside;
 }

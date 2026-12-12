@@ -26,12 +26,6 @@ const SOUQ_Z := 5.6
 const SOUQ_H := 3.5
 ## The width of each palm-frond mat on the souq's roof, one over each beam (1.5 m apart).
 const SOUQ_MAT := 1.1
-## The light that reaches the souq's shade from the sky between and round its mats (Forward+): the
-## sky's blue, so the mud plaster doesn't go orange, and its energy (the probe's colour comes in
-## far weaker than the sky's own: 1 left the shade black, 12 put it at about 70 of 255 under the
-## bars' 150, the compatibility renderer's 81 and 192).
-const SOUQ_SHADE := Color(0.27, 0.31, 0.37)
-const SOUQ_SHADE_ENERGY := 12.0
 
 static var _noise: FastNoiseLite
 
@@ -529,23 +523,10 @@ func _souq(batch: MeshBatch) -> void:
 		x += 2.6
 	if batch == null:
 		return
-	# (Quality.rich(), written out: Quality names the Settings autoload, which a test that loads the
-	# map from its own script cannot compile against.)
-	if not OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() == "forward_plus":
-		# Under the mats the light from the open sky is mostly shut out, so the shade there is
-		# dimmer than out in the street and the bars of sun stand out of it. Forward+ lit the whole
-		# souq with the full sky (shade 128 of 255 against 81 in the compatibility renderer, the bars
-		# lost in it, 2026-12-12): a probe over the souq gives it its own, dimmer, light.
-		var probe := ReflectionProbe.new()
-		probe.position = Vector3(mid, SOUQ_H * 0.5, 0.0)
-		probe.size = Vector3(length + 1.0, SOUQ_H + 0.6, SOUQ_Z * 2.0 + 2.4)
-		probe.update_mode = ReflectionProbe.UPDATE_ONCE
-		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-		probe.ambient_color = SOUQ_SHADE
-		probe.ambient_color_energy = SOUQ_SHADE_ENERGY
-		probe.intensity = 0.6
-		probe.blend_distance = 0.6
-		add_child(probe)
+	# Under the mats the light from the open sky is mostly shut out, so the shade there is dimmer
+	# than out in the street and the bars of sun stand out of it (Forward+ lit the whole souq with
+	# the full sky: shade 128 of 255 against 81 in the compatibility renderer, 2026-12-12).
+	InteriorLight.add(self, Transform3D(Basis(), Vector3(mid, SOUQ_H * 0.5, 0.0)), Vector3(length + 1.0, SOUQ_H + 0.6, SOUQ_Z * 2.0 + 2.4))
 	var wood_col := Color(0.62, 0.5, 0.38)
 	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE) -> void:
 		batch.add_box(mat, Transform3D(Basis(), centre), size, col)
