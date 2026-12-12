@@ -263,3 +263,24 @@ static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, ou
 		# The valance: a short hanging edge along the front.
 		var fc := at + out * (AWNING_OUT + 0.03)
 		map._face(st, Vector3(fc.x, lo - 0.1, fc.y), Vector3(out.x, 0, out.y), Vector3.UP, width * 0.5, 0.1, (AWNING_CLOTH[hb] as Color).darkened(0.15))
+
+
+## Each city's own street props (tools/assets/blender/props_cairene.py), added to what is set down
+## by the walls: [model, weight, half size of its solid box, turned, shadows], as CityMap.CLUTTER.
+## All stand with their long side along the wall and their front to the street; all are solid,
+## on the server too (the picks come from the same hash of the spot everywhere).
+const CLUTTER_OWN := {
+	OLD_CAIRO: [["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+	DOWNTOWN: [["cairene_kiosk", 4, Vector3(0.8, 1.12, 0.45), false, true],
+		["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+	KHARTOUM: [["cairene_zeer_stand", 8, Vector3(0.6, 0.88, 0.3), false, true],
+		["cairene_tea_stall", 6, Vector3(0.7, 0.25, 0.5), false, true]],
+}
+
+
+## The clutter sets [by the walls, by doorways] for this city: the shared ones plus its own.
+static func clutter_sets(map, wall: Array, door: Array) -> Array:
+	var own: Array = CLUTTER_OWN.get(_city(map), [])
+	if own.is_empty():
+		return [wall, door]
+	return [wall + own, door]

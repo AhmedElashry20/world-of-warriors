@@ -6961,6 +6961,9 @@ func _clutter() -> void:
 	body.set_meta("surface", 2)
 	add_child(body)
 	var solid := 0
+	var sets := [CLUTTER, DOOR_CLUTTER]
+	if String(data.get("style", "")) == "cairene":
+		sets = CaireneStyle.clutter_sets(self, CLUTTER, DOOR_CLUTTER)
 	for b: Dictionary in data["buildings"]:
 		var kind: String = b["kind"]
 		if kind in ["mosque", "worship", "fort", "roof", "public"]:
@@ -6998,7 +7001,7 @@ func _clutter() -> void:
 				var door := _door_distance(front)
 				if door < 1.3 or _in_a_car(front, 0.6) or not _room_for_body(front + out * 0.5):
 					continue
-				var set: Array = DOOR_CLUTTER if door < 3.0 else CLUTTER
+				var set: Array = sets[1] if door < 3.0 else sets[0]
 				var spec: Array = _weighted(set, hh / 101)
 				var half: Vector3 = spec[2]
 				var depth := maxf(half.z if not spec[3] else half.x, 0.2) if half != Vector3.ZERO else 0.25
