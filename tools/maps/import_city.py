@@ -23,6 +23,7 @@ Building kinds: house, mosque, fort, commercial, tower, public. Heights come fro
 (height, building:levels), else the footprint's estimate, else the district's style.
 """
 import gzip
+import hashlib
 import json
 import math
 import sys
@@ -72,7 +73,9 @@ CITIES = {
                 # left both at its edge.)
                 "focus": (33.3414, 44.3890),
                 # (Its own fighting area, metres each way: the 2 km city plays bigger than 4 v 4's.)
-                "play_half": 300},
+                "play_half": 300,
+                # (Its houses' floors and walls varied where the data gives none: vary_levels.)
+                "vary": "baghdad"},
     # Tripoli's old city (Libya), from the owner's own extract: the walled medina between the Red
     # Castle (As-Saraya Al-Hamra) and the harbour, the Arch of Marcus Aurelius, the Qaramanli and
     # Gurgi mosques, the clock tower's square, Souq Al-Mushir; whitewashed houses with green and
@@ -670,6 +673,67 @@ def public_name(tags):
             or tags.get("building") in PUBLIC_BUILDING or tags.get("office") == "government" or "government" in tags)
 
 
+def tagged_height(tags):
+    return bool(number(tags.get("height", "")) or number(tags.get("building:levels", "")))
+
+
+def _seg_dist(p, a, b):
+    ax, az, bx, bz = a[0], a[1], b[0], b[1]
+    dx, dz = bx - ax, bz - az
+    t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - az) * dz) / (dx * dx + dz * dz or 1.0)))
+    return math.hypot(p[0] - ax - t * dx, p[1] - az - t * dz)
+
+
+## Baghdad's floors and walls where the data gives none (2026-12-12): the import gave nine in ten
+## of its 10,890 houses the same two floors, a flat city from the plane. Old Rusafa round Al-Mutanabbi
+## and Al-Shorja is one to three floors of bare yellow brick (some plastered over since); past it the
+## blocks of the 1950s-80s, three to six floors of buff brick or cream plaster, the tallest on the
+## wide streets (Al-Rasheed, Al-Khulafa, King Ghazi, Haifa Street's towers are tagged already).
+## Each house its own from a hash of where it stands, so the same every import. "look" is the wall:
+## "old" (old yellow brick), "brick" (newer buff brick), "plaster" (cream plaster); CityMap reads it
+## through BaghdadiStyle.look. Returns counts for the log.
+def vary_baghdad(buildings, streets, focus):
+    wide = [s for s in streets if s["width"] >= 10.0 and s["kind"] not in ("footway", "pedestrian", "path", "steps")]
+    segs = [(s["pts"][i], s["pts"][i + 1]) for s in wide for i in range(len(s["pts"]) - 1)]
+    counts = {}
+    for bd in buildings:
+        if bd["kind"] not in ("house", "commercial"):
+            continue
+        c = centre(bd["poly"])
+        r = int(hashlib.md5(f"{c[0]:.1f},{c[1]:.1f}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        r2 = (r * 7919.0) % 1.0
+        a = area(bd["poly"])
+        core = math.hypot(c[0] - focus[0], c[1] - focus[1]) < 450.0
+        on_wide = a > 60.0 and any(_seg_dist(c, p, q) < 28.0 for p, q in segs
+                                   if min(p[0], q[0]) - 30 < c[0] < max(p[0], q[0]) + 30 and min(p[1], q[1]) - 30 < c[1] < max(p[1], q[1]) + 30)
+        if bd.get("_auto"):
+            if a < 35.0:
+                lv = 1 if r < 0.45 else 2
+            elif a < 120.0:
+                lv = 1 if r < 0.1 else (2 if r < 0.65 else 3)
+            elif a < 400.0:
+                lv = 2 if r < 0.4 else (3 if r < 0.8 else 4)
+            else:
+                lv = 3 + int(r * 3.0)
+            if on_wide:
+                lv += 1 if core else 1 + int(r2 * 3.0)
+            if core:
+                lv = min(lv, 3 if not on_wide else 4)
+            bd["levels"] = lv
+            bd["height"] = round(lv * LEVEL_H + 0.8, 1)
+        lv = bd["levels"]
+        if lv >= 5 or (a > 600.0 and not core):
+            look = "plaster" if r2 < 0.65 else "brick"
+        elif core:
+            look = "old" if r2 < 0.72 else ("plaster" if r2 < 0.9 else "brick")
+        else:
+            look = "old" if r2 < 0.35 else ("brick" if r2 < 0.7 else "plaster")
+        bd["look"] = look
+        counts[look] = counts.get(look, 0) + 1
+        counts[f"{lv}f"] = counts.get(f"{lv}f", 0) + 1
+    return counts
+
+
 def levels_for(tags, kind, style_levels, foot_area):
     h = number(tags.get("height", ""))
     lv = number(tags.get("building:levels", ""))
@@ -722,7 +786,7 @@ def main():
                 name, name_ar = "", ""
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
-                              "name": name, "name_ar": name_ar, "src": "osm"})
+                              "name": name, "name_ar": name_ar, "src": "osm", "_auto": not tagged_height(tags)})
         elif "highway" in tags and tags["highway"] in STREET_WIDTH and not underground(tags):
             w = number(tags.get("width", "")) or STREET_WIDTH[tags["highway"]]
             streets.append({"pts": pts, "width": w, "kind": tags["highway"], "name": name, "name_ar": name_ar})
@@ -854,7 +918,7 @@ def main():
             tags = {"height": est} if isinstance(est, (int, float)) and est > 0 else {}
             lv, h = levels_for(tags, "house", meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house",
-                              "name": "", "name_ar": "", "src": "ms"})
+                              "name": "", "name_ar": "", "src": "ms", "_auto": not tags})
             kept += 1
     if "clear_lanes" in meta:
         n_moved = clear_lanes(buildings, streets, meta["clear_lanes"])
@@ -863,6 +927,10 @@ def main():
     # The sea, from the coastline (Tripoli's harbour): OpenStreetMap maps it as a line, not a shape.
     for ring in sea_polygons(coasts, [fr.size()[0] / 2, fr.size()[1] / 2]):
         water.append({"poly": ring, "sea": True})
+    if meta.get("vary") == "baghdad":
+        print(f"{city}: {vary_baghdad(buildings, streets, fr.xz(*meta['focus']))}")
+    for bd in buildings:
+        bd.pop("_auto", None)
     out = {"play_half": meta["play_half"]} if "play_half" in meta else {}
     out.update({k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")})
     # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).

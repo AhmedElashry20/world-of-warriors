@@ -16,6 +16,7 @@ const VIEWS := {
 	"baghdad": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_low", "plane", "", [420.0, 260.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
 		["mutanabbi", "street", "Mutanabbi Street", 0.45],
 		["rasheed", "street", "Al Rasheed Street", 0.5],
 		["qishla", "building", "مبنى القشلة", 0.0],
@@ -90,6 +91,13 @@ func _run() -> void:
 		# (The player out of the view, under the camera: the minimap and the near range follow it.)
 		if me:
 			me.global_position = Vector3(at.x, 0.1, at.z)
+		# (From the plane the air as a player in the plane sees it: Range._clear_air thins the
+		# fog there, and these shots' player stands on the ground.)
+		var env: Environment = r.get("_env")
+		var fog := [env.fog_density, env.fog_height_density] if env else []
+		if env and v[1] == "plane":
+			env.fog_density *= float(r.get("AIR_CLEAR"))
+			env.fog_height_density *= float(r.get("AIR_CLEAR"))
 		# (The player's own camera, made current again when they land or respawn, kept out.)
 		var t := 0.0
 		while t < 1.5:
@@ -104,6 +112,9 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		if env:
+			env.fog_density = fog[0]
+			env.fog_height_density = fog[1]
 	print("SPOT done")
 	get_tree().quit()
 
