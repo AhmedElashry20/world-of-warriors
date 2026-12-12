@@ -13487,3 +13487,14 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - souq_stall_02 is the second kind: blue stripes, pomegranates and apples, cumin, sumac and
   cardamom. The town alternates the two along each row (TownMap.STALL_MODELS, one MultiMesh each).
 - 14,930 triangles each (was 10,956). Unit 579, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - Najdi benches on the square
+
+- The square's six benches were a painted park bench (red), out of place in a Najdi town. They are
+  now a plastered mud bench (dakka) made in make_props.py: a low back with three small stepped
+  crenellations as on the walls round the square, arm ends, a Sadu rug (drawn in code: chequered
+  edges, white diamonds, black bands) laid on the seat and over its front, two leaning back
+  cushions and a round arm pillow. najdi_bench_02 has an indigo rug; the ring alternates them.
+- Seat 0.45 m up, facing the same way as before, so the townsfolk sit on them as they did.
+  7,066 triangles each. tools/town_showcase.gd has a "bench" view.
+- Unit 579, match 45 checks: all pass.

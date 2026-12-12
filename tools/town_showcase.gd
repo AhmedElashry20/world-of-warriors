@@ -75,6 +75,8 @@ func _run() -> void:
 		["street", Vector3(0, 0, 44), Vector3(0, 3, 80)],
 		# A market stall from four metres, its counter and awning.
 		["stall", Vector3(5.5, 0, -10.5), Vector3(7.5, 1.3, -15)],
+		# A bench on the square's ring from three and a half metres in front of its seat.
+		["bench", Vector3(7.3, 0, 8.3), Vector3(4.1, 0.6, 9.7)],
 		["houses", Vector3(36, 0, -3), Vector3(36, 3, -14)],
 		["alley", Vector3(28, 0, 20.5), Vector3(60, 3, 20.5)],
 		["tower", Vector3(-11, 0, -9), Vector3(-23, 7, -23)],

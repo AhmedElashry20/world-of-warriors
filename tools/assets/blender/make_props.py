@@ -14,6 +14,8 @@ Props:
   souq_stall_01     a souq stall: palm-wood frame, striped cloth awning with a valance, plank counter,
                     crates of fruit, open sacks of spice, a basket of dates
   souq_stall_02     the same in other colours and goods (blue stripes, pomegranates, cumin)
+  najdi_bench_01    a plastered mud bench for the square with a Sadu rug and cushions
+  najdi_bench_02    the same with an indigo rug
 """
 import math
 import json
@@ -501,6 +503,132 @@ def make_souq_stall(variant=0):
     return join([frame, aw, g], f"souq_stall_0{variant + 1}")
 
 
+def sadu(name, field, accent):
+    """A Sadu weave (the Bedouin rug of Najd) as a picture: chequered borders, a field of `field`
+    with white diamonds outlined, black bands of small diamonds across it every 64 px."""
+    W_, H_ = 64, 256
+    img = bpy.data.images.new(name, width=W_, height=H_)
+    black, white = (0.05, 0.04, 0.035), (0.86, 0.82, 0.74)
+    px = []
+    for y in range(H_):
+        ym = y % 64
+        for x in range(W_):
+            if x < 5 or x > 58:
+                c = black if (y // 4 + (x > 58)) % 2 else white
+            elif x < 8 or x > 55:
+                c = accent
+            elif ym < 14:
+                c = white if abs((x % 12) - 6) + abs(ym - 7) <= 3 else black
+            else:
+                d = abs(x - 32) + abs(ym - 38)
+                c = white if 12 <= d <= 14 else accent if d < 6 or 20 <= d <= 21 else field
+            px += [*(v ** (1 / 2.2) for v in c), 1.0]
+    img.pixels = px
+    img.filepath_raw = os.path.join(bpy.app.tempdir, f"{name}.png")
+    img.file_format = "PNG"
+    img.save()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    nt.links.new(t.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    return m
+
+
+def make_najdi_bench(variant=0):
+    """A Najdi bench (dakka) for the square, in place of a painted park bench: a plastered mud seat
+    with a low back and arm ends, three small stepped crenellations on the back, a Sadu rug laid on
+    the seat and over its front edge, two leaning back cushions and a round arm pillow. The seat
+    (with the rug) is 0.45 m up and faces -Y (Godot's +Z), as the bench it replaces, so the
+    townsfolk sit on it the same way."""
+    mud = pbr("bench_mud", "najdi_mud_plaster", scale=0.5, tint=(0.92, 0.86, 0.8))
+    rug = sadu(f"bench_sadu{variant}", [(0.3, 0.025, 0.018), (0.035, 0.035, 0.09)][variant], [(0.55, 0.3, 0.05), (0.35, 0.03, 0.02)][variant])
+    pal = palette(f"bench_cloth{variant}", [(0.2, 0.02, 0.02), (0.04, 0.05, 0.13), (0.5, 0.3, 0.06), (0.25, 0.17, 0.08)])
+    L, D, SEAT = 1.7, 0.5, 0.43
+    parts = [box("seat", (L, D, SEAT), (0, 0, SEAT / 2), mud, 0.035),
+             box("back", (L + 0.28, 0.13, 0.72), (0, D / 2 + 0.065, 0.36), mud, 0.03)]
+    for sx in (-1, 1):
+        parts.append(box("arm", (0.14, D + 0.13, 0.56), (sx * (L / 2 + 0.07), 0.065, 0.28), mud, 0.05))
+    # Stepped crenellations on the back, as on the walls round the square.
+    for x in (-0.6, 0.0, 0.6):
+        parts.append(box("step_a", (0.26, 0.13, 0.08), (x, D / 2 + 0.065, 0.76), mud, 0.01))
+        parts.append(box("step_b", (0.14, 0.13, 0.08), (x, D / 2 + 0.065, 0.84), mud, 0.01))
+    body = join(parts, "bench_mud")
+    hand_made(body, 0.012)
+    thin(body, 0.07)
+    # The rug: along the seat from the back, round the front edge and down the front.
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    RW, top, R = 1.25, SEAT + 0.012, 0.035
+    flat, drop = D - 0.06, 0.2
+    arc = math.pi / 2 * R
+    total = flat + arc + drop
+    ns, nx = 16, 6
+    rows = []
+    for i in range(ns + 1):
+        s = total * i / ns
+        if s <= flat:
+            y, z = D / 2 - 0.04 - s, top
+        elif s <= flat + arc:
+            a = (s - flat) / R
+            y = D / 2 - 0.04 - flat - math.sin(a) * R
+            z = top - R + math.cos(a) * R
+        else:
+            y, z = D / 2 - 0.04 - flat - R, top - R - (s - flat - arc)
+        rows.append([bm.verts.new((-RW / 2 + RW * j / nx + 0.004 * math.sin(i * 1.7 + j), y - 0.004, z + 0.003 * math.sin(i + j * 2.1))) for j in range(nx + 1)])
+    for i in range(ns):
+        for j in range(nx):
+            f = bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+            for k, (a, b) in zip(f.loops, ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))):
+                k[uvl].uv = (a / nx, b / ns * total / 1.3)
+    me = bpy.data.meshes.new("rug")
+    bm.to_mesh(me)
+    bm.free()
+    r = bpy.data.objects.new("rug", me)
+    bpy.context.collection.objects.link(r)
+    me.materials.append(rug)
+    sol = r.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.008
+    bpy.context.view_layer.objects.active = r
+    bpy.ops.object.modifier_apply(modifier="sol")
+    # Cushions: two leaning on the back, a round pillow against the left arm.
+    soft = []
+    for k, x in enumerate((-0.4, 0.4)):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+        c = bpy.context.active_object
+        c.scale = (0.66, 0.12, 0.36)
+        bpy.ops.object.transform_apply(scale=True)
+        bev = c.modifiers.new("bev", "BEVEL")
+        bev.width = 0.05
+        bev.segments = 3
+        bpy.ops.object.modifier_apply(modifier="bev")
+        sub = c.modifiers.new("sub", "SUBSURF")
+        sub.subdivision_type = "SIMPLE"
+        sub.levels = 1
+        bpy.ops.object.modifier_apply(modifier="sub")
+        # Stuffed fuller in the middle, the seams pinched at the edges.
+        for v in c.data.vertices:
+            v.co.y *= 1.0 + 0.45 * (1.0 - min(1.0, abs(v.co.x) / 0.33) ** 2) * (1.0 - min(1.0, abs(v.co.z) / 0.18) ** 2)
+        c.rotation_euler = (math.radians(-14), 0, math.radians(3 if k else -2))
+        c.location = (x, D / 2 - 0.1, top + 0.19)
+        bpy.ops.object.transform_apply(location=True, rotation=True)
+        palette_uv(c, pal, k)
+        soft.append(c)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.09, depth=0.42, location=(-L / 2 + 0.11, 0.0, top + 0.09), rotation=(math.radians(90), 0, 0))
+    p = bpy.context.active_object
+    bev = p.modifiers.new("bev", "BEVEL")
+    bev.width = 0.03
+    bev.segments = 3
+    bpy.ops.object.modifier_apply(modifier="bev")
+    palette_uv(p, pal, 2)
+    soft.append(p)
+    cushions = join(soft, "bench_cushions")
+    bpy.ops.object.shade_smooth()
+    return join([body, r, cushions], f"najdi_bench_0{variant + 1}")
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -582,7 +710,8 @@ def main():
     stats = {}
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for pid, make in (("sandbag_wall_01", make_sandbag_wall), ("najdi_gate_01", make_najdi_gate),
-                      ("souq_stall_01", make_souq_stall), ("souq_stall_02", lambda: make_souq_stall(1))):
+                      ("souq_stall_01", make_souq_stall), ("souq_stall_02", lambda: make_souq_stall(1)),
+                      ("najdi_bench_01", make_najdi_bench), ("najdi_bench_02", lambda: make_najdi_bench(1))):
         if only and pid not in only:
             continue
         clear()

@@ -381,7 +381,7 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 	if batch:
 		for i in 6:
 			var a := float(i) / 6.0 * TAU + 0.4
-			MapKit.place_prop(self, "painted_wooden_bench", "", Vector3(sin(a) * 10.5, 0.0, cos(a) * 10.5), rad_to_deg(a) + 90.0, "none", server_only)
+			MapKit.place_prop(self, "najdi_bench_0%d" % (i % 2 + 1), "", Vector3(sin(a) * 10.5, 0.0, cos(a) * 10.5), rad_to_deg(a) + 90.0, "none", server_only)
 
 
 ## An open house's door on its hinge: a plank leaf with a collision box (layer 1, so it stops
