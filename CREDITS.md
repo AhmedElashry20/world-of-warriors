@@ -153,3 +153,13 @@ each city in tools/maps/footprints/); the creek and the Gulf are worked out from
 footprints and the OpenStreetMap streets and buildings credited above leave the ground open, and
 the streets past each district where the map has none follow the gaps between the footprints; the
 rest (where both are missing) is generated.
+
+Abu Dhabi (Qasr Al Hosn), Riyadh (Al-Olaya) and Jeddah (Al-Hamra), the "gulf_modern" style: the
+city round each real district was built for World of Warriors by tools/maps/gulf_modern_grow.py.
+Its streets (with their names), buildings (with their levels), mosques, shops, coastline and ponds
+are OpenStreetMap's (© OpenStreetMap contributors, ODbL 1.0; BBBike extracts of Abu Dhabi, Riyadh
+and Jeddah of 2026-12-12, kept cut to each city in tools/maps/osm_gulf/); where the map has no
+building, Microsoft Global ML Building Footprints (2026-02-03 release, ODbL 1.0: UnitedArabEmirates
+tile 123023301, KingdomofSaudiArabia tiles 122310111 and 123022032, kept cut to each city in
+tools/maps/footprints/). Heights the map lacks, the towers along Riyadh's and Jeddah's main roads
+and the mosques of the neighbourhoods with none on the map are made up.

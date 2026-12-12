@@ -349,6 +349,32 @@ static func shops(map: Node, poly: PackedVector2Array, floors: int, kind: String
 	return (data["gulf_shop_keys"] as Dictionary).has(_key(s / poly.size()))
 
 
+## The modern districts' shops (Abu Dhabi, Al-Olaya, Al-Hamra): the real district's blocks of three
+## floors or more all have them (CityMap._facade); a grown one only where gulf_modern_grow.py marked
+## it ("shops": a shop inside it on OpenStreetMap, or a block on a main road), not every tower and
+## villa block in the city.
+static func modern_shops(b: Dictionary) -> bool:
+	return String(b.get("src", "")) != "gen" or b.has("shops")
+
+
+## The same from the facade's outline: the grown buildings without shops, by their middle (kept in
+## the map's data at the first ask, before the facades are drawn on other threads).
+static func modern_shops_at(map: Node, poly: PackedVector2Array) -> bool:
+	var data: Dictionary = map.data
+	if not data.has("modern_no_shop_keys"):
+		var keys := {}
+		for b: Dictionary in data["buildings"]:
+			if not modern_shops(b):
+				keys[_key(_mid(b["poly"]))] = true
+		data["modern_no_shop_keys"] = keys
+	if poly.is_empty():
+		return false
+	var s := Vector2.ZERO
+	for q in poly:
+		s += q
+	return not (data["modern_no_shop_keys"] as Dictionary).has(_key(s / poly.size()))
+
+
 static func _mid(pts: Array) -> Vector2:
 	var s := Vector2.ZERO
 	for q: Array in pts:

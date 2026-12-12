@@ -211,8 +211,9 @@ static func load_data(city_name: String) -> Dictionary:
 	if parsed is Dictionary and city_name == "riyadh":
 		# (The land round the real district: scenes/maps/styles/riyadh_city.gd.)
 		load("res://scenes/maps/styles/riyadh_city.gd").grow(city_name, parsed)
-	elif parsed is Dictionary and String(parsed.get("style", "")) == "gulf":
-		# (The land and the creek round Al Fahidi and Deira: scenes/maps/styles/gulf.gd.)
+	elif parsed is Dictionary and String(parsed.get("style", "")) in ["gulf", "gulf_modern"]:
+		# (The land and the creek round Al Fahidi and Deira, and the real cities round Qasr Al Hosn,
+		# Al-Olaya and Al-Hamra: scenes/maps/styles/gulf.gd.)
 		GulfStyle.grow(city_name, parsed)
 	elif parsed is Dictionary and String(parsed.get("style", "")) == "cairene":
 		# (The real buildings round Al-Muizz, Downtown and the Arab Souq: styles/cairene.gd.)
@@ -255,6 +256,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	# (Which Gulf buildings have shops below, kept before the facades are drawn on other threads.)
 	if String(data.get("style", "")) == "gulf":
 		GulfStyle.shops(self, PackedVector2Array([Vector2.ZERO]), 2, "house", 3.0)
+	elif String(data.get("style", "")) == "gulf_modern":
+		GulfStyle.modern_shops_at(self, PackedVector2Array([Vector2.ZERO]))
 	_buildings()
 	_build_lap("_buildings")
 	if String(data.get("style", "")) == "damascene":
@@ -1577,6 +1580,7 @@ func _proxies() -> void:
 ## dome and a minaret. One mesh per (chunk, material) and one collision body for all of them.
 func _buildings() -> void:
 	var style_gulf := String(data.get("style", "")) == "gulf"
+	var style_modern := String(data.get("style", "")) == "gulf_modern"
 	var mats := _style_materials()
 	var tools := {}
 	var faces := PackedVector3Array()
@@ -1598,7 +1602,7 @@ func _buildings() -> void:
 			mat = mats["wall"]
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
-			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
 		elif style_gulf and kind == "house" and GulfStyle.coral(b):
 			mat = GulfStyle.coral_wall()
@@ -3401,7 +3405,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			continue
 		var count := floori((edge - 1.0) / float(w[3]))
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
-		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2) \
+		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2 and GulfStyle.modern_shops_at(self, poly)) \
 			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
 			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h)) \
 			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h))
@@ -3584,7 +3588,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 		if gulf:
 			if floor_h < 2.9 or not GulfStyle.shop_building(self, b):
 				continue
-		elif kind == "mosque" or floors < 3 or floor_h <= 3.2:
+		elif kind == "mosque" or floors < 3 or floor_h <= 3.2 or not GulfStyle.modern_shops(b):
 			continue
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
