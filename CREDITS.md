@@ -133,3 +133,15 @@ tools/assets/blender/props_damascene.py, with the CC0 Corrugated Iron and Rusty 
 above. Damascus's ablaq stone (assets/textures/damascus_ablaq) was made from the CC0 Large Sandstone
 Blocks 01 set credited above, and Beirut's red clay roof tiles (assets/textures/clay_roof_tiles) were
 drawn from code, both by tools/assets/make_damascene_textures.py.
+
+Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
+Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by
+tools/assets/blender/props_hijazi.py, with the CC0 texture sets credited above; the shop sign atlas
+(assets/ui/street/hijazi_sign_atlas.jpg) is the project's own street signs packed by
+tools/assets/hijazi_sign_atlas.py.
+
+## Map data
+
+| Data | Author | Source | License |
+|---|---|---|---|
+| Building outlines of Jeddah's Al-Balad (`data/maps_grow/jeddah_footprints.json`, by tools/maps/hijazi_footprints.py) | Microsoft (Global ML Building Footprints) | https://github.com/microsoft/GlobalMLBuildingFootprints | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
