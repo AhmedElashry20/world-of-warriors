@@ -1477,6 +1477,9 @@ func _buildings() -> void:
 			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
+		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
+		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
+			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
 		_proxy_key = key if kind != "roof" else ""
