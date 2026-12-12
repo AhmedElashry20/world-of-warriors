@@ -836,6 +836,10 @@ func out_of_mosque(at: Vector3) -> Vector3:
 func _style_materials() -> Dictionary:
 	match String(data.get("style", "najdi")):
 		"cairene":
+			# (Downtown Cairo and Khartoum have their own: styles/cairene.gd.)
+			var own := CaireneStyle.materials(self)
+			if not own.is_empty():
+				return own
 			# (Its plaster fallen off in patches over red brick, as old Cairo's walls are.)
 			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.89, 0.8), "red_brick_plaster_patch_02", 0.0, 0.025, Color(0.74, 0.66, 0.62)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "cobblestone_square"}
@@ -1888,7 +1892,7 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 	var count := floori((edge - 1.0) / float(w[3]))
 	var out: Array = []
 	for k in count:
-		if String(data.get("style", "")) in BAY_STYLES and k % 2 == 0:
+		if String(data.get("style", "")) in BAY_STYLES and k % 2 == 0 and CaireneStyle.bays(self):
 			continue
 		var t := (k + 0.5) / count * edge
 		# Not where a neighbour stands right outside this window (near a wall's end).
@@ -3202,7 +3206,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			continue
 		var count := floori((edge - 1.0) / float(w[3]))
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
-		var shops := style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2
+		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2) \
+			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h))
 		if shops:
 			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
@@ -3223,7 +3228,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					continue
 				# Cairo and Damascus: every other upper-floor window is a mashrabiya, a wooden
 				# lattice bay standing out from the wall.
-				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2:
+				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2 and CaireneStyle.bays(self):
 					if style == "baghdadi":
 						var sb := posmod(hash(Vector2i(roundi(poly[0].x), roundi(poly[0].y))), SHANASHEEL_COLOURS.size())
 						_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2), SHANASHEEL_COLOURS[sb], 1.6)
@@ -3255,6 +3260,9 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_opening(glass_st, wp, dir, out, float(w[0]), y0, float(w[1]), _glass_of(glass), glass_st != st, _window_number(wh))
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 				_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
+				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
+				if style == "cairene" and CaireneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
+					continue
 				# Balconies: a slab out under the window with a low wall round it, on upper floors of
 				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
 				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
@@ -3263,6 +3271,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# Cairo walls are dotted with them).
 				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
 					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
+		if style == "cairene":
+			CaireneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -4701,7 +4711,7 @@ func _streets() -> void:
 	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
-	var old := String(data.get("style", "")) in OLD_STYLES
+	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
 	marks.roughness = 0.6
@@ -4785,7 +4795,7 @@ var _street_grid := {}
 ## Whether a street is asphalt (as _streets draws it), and whether it gets pavements.
 func _asphalt(s: Dictionary) -> bool:
 	var kind: String = s["kind"]
-	var old := String(data.get("style", "")) in OLD_STYLES
+	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
 	var lane := kind in ["pedestrian", "footway", "steps", "living_street", "path"]
 	return main or (not old and not lane)

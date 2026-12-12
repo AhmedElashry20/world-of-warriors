@@ -1,0 +1,265 @@
+class_name CaireneStyle
+extends RefCounted
+## The Cairene style's three districts, each with its own look (they were drawn alike: the same worn
+## walls and wooden bays in a Khedivial downtown and in Khartoum as in Islamic Cairo). They share the Nile valley's plaster over brick,
+## and CityMap builds all three; this file says where they part:
+##   cairo           Al-Muizz Street, Islamic Cairo: worn plaster over red brick, wooden mashrabiya
+##                   bays, the ground floors under faded canvas awnings.
+##   cairo_downtown  Wust El-Balad's Khedivial blocks (1870s-1930s): smooth cream and ochre render
+##                   with no brick showing, a string course along each floor, a deep cornice under
+##                   the roof, a moulded hood over each window, wrought-iron balconies on most upper
+##                   windows (no mashrabiyas: these are Paris-style apartment blocks), shopfronts on
+##                   the ground floor, asphalt streets with pavements.
+##   khartoum        The Arab Souq's 1950s-70s blocks: dusty ochre and pink render worn to the
+##                   blocks, deep concrete sun hoods over the windows, a cantilevered concrete canopy
+##                   over the shops along the street (the souq's shaded walks), a painted band under
+##                   the parapet, no mashrabiyas, asphalt streets with pavements on sandy ground.
+## Everything here is drawn into the facades' openings mesh (CityMap._facade's `st`) as flat
+## rectangles, above head height or flush with the wall: nothing a body walks into, so the server
+## (which draws none of it) and its clients agree on where one can go.
+
+const OLD_CAIRO := "cairo"
+const DOWNTOWN := "cairo_downtown"
+const KHARTOUM := "khartoum"
+
+## Downtown's render: cream to ochre, picked per building by CityMap's own tint.
+const DOWNTOWN_STONE := Color(0.56, 0.5, 0.41)
+const DOWNTOWN_IRON := Color(0.06, 0.06, 0.06)
+## One upper window in this many has no balcony (the rest have one).
+const DOWNTOWN_BALCONY_SKIP := 3
+const BALCONY_OUT := 0.7
+const RAIL_H := 0.95
+const BAR_GAP := 0.13
+## Khartoum's concrete (sun hoods, canopies) and the painted bands under its parapets.
+const KHARTOUM_CONCRETE := Color(0.55, 0.5, 0.44)
+const KHARTOUM_BANDS := [Color(0.62, 0.22, 0.16), Color(0.16, 0.36, 0.5), Color(0.2, 0.42, 0.3), Color(0.82, 0.68, 0.36)]
+const HOOD_OUT := 0.55
+const CANOPY_OUT := 1.7
+## Awnings over Al-Muizz's ground floors.
+## Sun-faded canvas, one colour an awning (in bright bands side by side they read as flags):
+## brick red, ochre, olive, indigo, plain canvas.
+const AWNING_CLOTH := [Color(0.42, 0.17, 0.12), Color(0.55, 0.4, 0.18), Color(0.3, 0.32, 0.2),
+	Color(0.18, 0.2, 0.3), Color(0.56, 0.5, 0.4)]
+const AWNING_OUT := 1.2
+
+
+static func _city(map: CityMap) -> String:
+	return map.city if String(map.data.get("style", "")) == "cairene" else ""
+
+
+# --- Hooks CityMap calls ----------------------------------------------------------
+
+## The walls and ground for this district, or {} to keep the style's own (old Cairo's).
+static func materials(map: CityMap) -> Dictionary:
+	match _city(map):
+		DOWNTOWN:
+			# (Smooth render, no brick under it: grey_plaster_03 tinted to the cream of the
+			# Khedivial facades; its own relief keeps it from reading as flat paint.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.4, "1k", Color(1.0, 0.93, 0.8)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.94, 0.86)), "ground": "cobblestone_square"}
+		KHARTOUM:
+			# (Dusty ochre-pink render, fallen off here and there to the blocks under it; the town
+			# plaster's patch shift, fewer and smaller patches than old Cairo's.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.84, 0.7), "clay_block_wall", 0.0, 0.12, Color(0.9, 0.82, 0.74)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.86, 0.74)), "ground": "gravelly_sand"}
+	return {}
+
+
+## Whether this district's streets are the modern city's (asphalt but for the footways, with
+## pavements), though its style is an old one: Downtown Cairo and Khartoum's centre are.
+static func modern_streets(map: CityMap) -> bool:
+	return _city(map) in [DOWNTOWN, KHARTOUM]
+
+
+## Whether the upper floors get wooden mashrabiya bays: in Islamic Cairo only.
+static func bays(map: CityMap) -> bool:
+	var c := _city(map)
+	return c == "" or c == OLD_CAIRO
+
+
+## Whether a building's ground floor is shops (CityMap._shopfront), here.
+static func shops(map: CityMap, floors: int, kind: String, floor_h: float) -> bool:
+	if kind not in ["house", "commercial"] or floor_h < 2.9:
+		return false
+	match _city(map):
+		DOWNTOWN:
+			return floors >= 3
+		KHARTOUM:
+			return floors >= 2
+	return false
+
+
+## A window's own dressing after its frame (upper floors `f` >= 1 only). True when it replaces the
+## style's balcony and air conditioner there.
+static func window_extra(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float,
+		height: float, f: int, floor_h: float, wh: int) -> bool:
+	match _city(map):
+		DOWNTOWN:
+			_hood(map, st, at, dir, out, width + 0.36, y0 + height + 0.1, 0.2, 0.16, DOWNTOWN_STONE)
+			if f >= 1 and posmod(wh / 11, DOWNTOWN_BALCONY_SKIP) != 0 and floor_h >= 2.8:
+				_iron_balcony(map, st, at, dir, out, width + 0.5, f * floor_h)
+			elif f >= 1 and posmod(wh / 7, 2) == 0:
+				map._ac_unit(st, at + dir * (width * 0.25), dir, out, y0 - CityMap.AC_SIZE.y - 0.05)
+			return true
+		KHARTOUM:
+			_hood(map, st, at, dir, out, width + 0.3, y0 + height + 0.12, HOOD_OUT, 0.1, KHARTOUM_CONCRETE)
+			# Fins down both sides of every other window: the sun is low east and west.
+			if posmod(wh / 5, 2) == 0:
+				var o3 := Vector3(out.x, 0.0, out.y)
+				var d3 := Vector3(dir.x, 0.0, dir.y)
+				for side: float in [-1.0, 1.0]:
+					var c := Vector3(at.x, y0 + height * 0.5 + 0.06, at.y) + d3 * side * (width * 0.5 + 0.2) + o3 * (0.03 + HOOD_OUT * 0.5)
+					map._face(st, c, d3 * side, Vector3.UP, HOOD_OUT * 0.5, height * 0.5 + 0.06, KHARTOUM_CONCRETE.darkened(0.1))
+					map._face(st, c, -d3 * side, Vector3.UP, HOOD_OUT * 0.5, height * 0.5 + 0.06, KHARTOUM_CONCRETE.darkened(0.2))
+					map._face(st, c + o3 * HOOD_OUT * 0.5, o3, Vector3.UP, 0.04, height * 0.5 + 0.06, KHARTOUM_CONCRETE)
+			return false
+	return false
+
+
+## A wall's own dressing after its windows: string courses and cornice (Downtown), the shops'
+## canopy and the painted band (Khartoum), the shops' awnings (old Cairo).
+static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float,
+		floors: int, floor_h: float, kind: String, shops_here: bool) -> void:
+	if kind == "mosque" or h < 3.0:
+		return
+	match _city(map):
+		DOWNTOWN:
+			for f in range(1, floors):
+				_band(map, st, a, dir, out, edge, f * floor_h - 0.1, 0.22, 0.1, DOWNTOWN_STONE)
+			# The cornice: deep under the roof, its underside in its own shade.
+			_band(map, st, a, dir, out, edge, h - 0.55, 0.4, 0.42, DOWNTOWN_STONE.lightened(0.05))
+			if shops_here:
+				# The ground floor's heavier base course over the shops.
+				_band(map, st, a, dir, out, edge, floor_h - 0.3, 0.3, 0.16, DOWNTOWN_STONE.darkened(0.08))
+		KHARTOUM:
+			var hb := posmod(hash(Vector2i(roundi(a.x), roundi(a.y))), KHARTOUM_BANDS.size())
+			_band(map, st, a, dir, out, edge, h - 0.7, 0.45, 0.04, KHARTOUM_BANDS[hb])
+			_band(map, st, a, dir, out, edge, h - 0.18, 0.18, 0.14, KHARTOUM_CONCRETE)
+			if shops_here:
+				_canopy(map, st, a, dir, out, edge, minf(floor_h - 0.25, 3.2))
+		OLD_CAIRO:
+			# (Over the ground floor's own doors and windows: its shops are open wooden fronts,
+			# not the modern glass of CityMap._shopfront.)
+			if floors >= 2 and kind in ["house", "commercial"] and floor_h >= 2.9 and not map._in_building(a.lerp(a + dir * edge, 0.5) + out * 1.2):
+				_awnings(map, st, a, dir, out, edge, floor_h)
+
+
+# --- Pieces -------------------------------------------------------------------------
+
+## A slab standing `deep` out from the wall over `width` at height `y` (its underside), `thick`
+## thick: its top, its underside (darker) and its front edge.
+static func _hood(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float, deep: float,
+		thick: float, col: Color) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var c := Vector3(at.x, y, at.y) + o3 * (0.03 + deep * 0.5)
+	map._face(st, c + Vector3.UP * thick, Vector3.UP, o3, width * 0.5, deep * 0.5, col)
+	map._face(st, c, Vector3.DOWN, o3, width * 0.5, deep * 0.5, col.darkened(0.3))
+	map._face(st, c + o3 * deep * 0.5 + Vector3.UP * thick * 0.5, o3, Vector3.UP, width * 0.5, thick * 0.5, col.darkened(0.05))
+	if deep > 0.3:
+		for side: float in [-1.0, 1.0]:
+			map._face(st, c + d3 * side * width * 0.5 + Vector3.UP * thick * 0.5, d3 * side, Vector3.UP, deep * 0.5, thick * 0.5, col.darkened(0.12))
+
+
+## A moulding along the whole wall at height `y`, `tall` high and `deep` out, broken where a
+## neighbour stands against the wall (CityMap.beside_height), in pieces about 3 m long.
+static func _band(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y: float, tall: float,
+		deep: float, col: Color) -> void:
+	var pieces := maxi(1, roundi(edge / 3.0))
+	var piece := edge / pieces
+	var o3 := Vector3(out.x, 0.0, out.y)
+	for k in pieces:
+		var mid := a + dir * (k + 0.5) * piece
+		if map.beside_height(mid, out) > y - 0.1:
+			continue
+		var c := Vector3(mid.x, y, mid.y) + o3 * (0.03 + deep * 0.5)
+		map._face(st, c + o3 * deep * 0.5 + Vector3.UP * tall * 0.5, o3, Vector3.UP, piece * 0.5, tall * 0.5, col)
+		map._face(st, c + Vector3.UP * tall, Vector3.UP, o3, piece * 0.5, deep * 0.5, col.lightened(0.04))
+		map._face(st, c, Vector3.DOWN, o3, piece * 0.5, deep * 0.5, col.darkened(0.35))
+
+
+## A wrought-iron balcony at floor level `y`: a stone slab BALCONY_OUT out, an iron railing round its
+## three open sides (top rail, bottom rail, bars every BAR_GAP), the bars a little swelled in the middle.
+static func _iron_balcony(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var hw := width * 0.5
+	var ho := BALCONY_OUT * 0.5
+	var base := Vector3(at.x, y, at.y) + o3 * (0.03 + ho)
+	var slab := DOWNTOWN_STONE.darkened(0.04)
+	map._face(st, base + Vector3.UP * 0.14, Vector3.UP, o3, hw, ho, slab)
+	map._face(st, base, Vector3.DOWN, o3, hw, ho, slab.darkened(0.3))
+	map._face(st, base + o3 * ho + Vector3.UP * 0.07, o3, Vector3.UP, hw, 0.07, slab)
+	# Two stone consoles under it.
+	for side: float in [-0.7, 0.7]:
+		map._face(st, base + d3 * side * hw + o3 * 0.0 - Vector3.UP * 0.16, o3, Vector3.UP, 0.06, 0.16, slab.darkened(0.1))
+	var top := 0.14 + RAIL_H
+	var front := base + o3 * (ho - 0.02)
+	# The front's rails and bars (seen from the street: drawn facing out and in, as one sees the
+	# far side's through the near).
+	for n: Vector3 in [o3, -o3]:
+		map._face(st, front + Vector3.UP * top, n, Vector3.UP, hw, 0.025, DOWNTOWN_IRON)
+		map._face(st, front + Vector3.UP * 0.24, n, Vector3.UP, hw, 0.02, DOWNTOWN_IRON)
+	var bars := maxi(2, floori(width / BAR_GAP))
+	for k in bars + 1:
+		var x := -hw + width * k / bars
+		map._face(st, front + d3 * x + Vector3.UP * (0.14 + RAIL_H * 0.5), o3, Vector3.UP, 0.009, RAIL_H * 0.5, DOWNTOWN_IRON)
+	# The two ends: rails and three bars each.
+	for side: float in [-1.0, 1.0]:
+		var end := base + d3 * side * hw
+		map._face(st, end + Vector3.UP * top, d3 * side, Vector3.UP, ho, 0.025, DOWNTOWN_IRON)
+		for k in 3:
+			var z := -ho + BALCONY_OUT * (k + 1) / 4.0
+			map._face(st, end + o3 * z + Vector3.UP * (0.14 + RAIL_H * 0.5), d3 * side, Vector3.UP, 0.009, RAIL_H * 0.5, DOWNTOWN_IRON)
+
+
+## Khartoum's shop canopy: a concrete slab CANOPY_OUT deep along the whole wall at height `y`, broken
+## where a neighbour stands against it, its edge a deeper fascia.
+static func _canopy(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y: float) -> void:
+	var pieces := maxi(1, roundi(edge / 3.0))
+	var piece := edge / pieces
+	var o3 := Vector3(out.x, 0.0, out.y)
+	for k in pieces:
+		var mid := a + dir * (k + 0.5) * piece
+		if map.beside_height(mid, out) > y - 0.1:
+			continue
+		# Not out over another building (a lane narrower than the canopy).
+		if map._in_building(mid + out * (CANOPY_OUT + 0.2)):
+			continue
+		var c := Vector3(mid.x, y, mid.y) + o3 * (0.03 + CANOPY_OUT * 0.5)
+		map._face(st, c + Vector3.UP * 0.16, Vector3.UP, o3, piece * 0.5, CANOPY_OUT * 0.5, KHARTOUM_CONCRETE.darkened(0.15))
+		map._face(st, c, Vector3.DOWN, o3, piece * 0.5, CANOPY_OUT * 0.5, KHARTOUM_CONCRETE.darkened(0.4))
+		map._face(st, c + o3 * CANOPY_OUT * 0.5 + Vector3.UP * 0.05, o3, Vector3.UP, piece * 0.5, 0.25, KHARTOUM_CONCRETE)
+
+
+## Al-Muizz's shop awnings: a sloping cloth over each shop bay (as CityMap._shopfront lays them out),
+## from the wall at 3.1 m down to 2.55 m at AWNING_OUT, in three panels of one faded canvas colour
+## (the middle a shade lighter, where the cloth sags less and takes more sun).
+static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float) -> void:
+	var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+	var hi := minf(3.1, floor_h - 0.2)
+	var lo := hi - 0.55
+	for k in bays:
+		var t := (k + 0.5) / bays * edge
+		var at := a + dir * t
+		if map.beside_height(at, out) > lo - 0.1 or map._in_building(at + out * (AWNING_OUT + 0.2)):
+			continue
+		var width := edge / bays - 0.35
+		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), AWNING_CLOTH.size())
+		for p in 3:
+			var col: Color = (AWNING_CLOTH[hb] as Color).lightened(0.06 if p == 1 else 0.0)
+			var x0 := -width * 0.5 + width * p / 3.0
+			var x1 := x0 + width / 3.0
+			var w0 := at + dir * x0
+			var w1 := at + dir * x1
+			var f0 := w0 + out * AWNING_OUT
+			var f1 := w1 + out * AWNING_OUT
+			var q: Array[Vector3] = [Vector3(w0.x, hi, w0.y), Vector3(w1.x, hi, w1.y), Vector3(f1.x, lo, f1.y), Vector3(f0.x, lo, f0.y)]
+			var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+			if n.y < 0.0:
+				n = -n
+			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], n, col)
+			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], -n, col.darkened(0.35))
+		# The valance: a short hanging edge along the front.
+		var fc := at + out * (AWNING_OUT + 0.03)
+		map._face(st, Vector3(fc.x, lo - 0.1, fc.y), Vector3(out.x, 0, out.y), Vector3.UP, width * 0.5, 0.1, (AWNING_CLOTH[hb] as Color).darkened(0.15))
