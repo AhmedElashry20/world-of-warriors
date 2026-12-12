@@ -267,6 +267,12 @@ var _ads_tilt := 0.0
 ## Eye to the sight's point when aimed, for the weapon in the hands (the dip turns about that point).
 var _ads_eye := SIGHT_DISTANCE
 var _flash_t := 0.0
+## Where the left hand holds a vertical grip, from where it holds the handguard (the weapon's space).
+const GRIP_HAND := Vector3(0.0, -0.045, 0.0)
+## A pistol's suppressor and brake, of a rifle's.
+const PISTOL_CAN := 0.8
+## The attachments shown on the weapon in the hands (Attachments bits; -1 none fitted yet).
+var _fitted := -1
 ## The flash lighting the hands and rifle: an additive layer drawn over their meshes while the
 ## flash lasts (a real light stalls this GPU; see docs/DECISIONS.md).
 var _lit: Array[MeshInstance3D] = []
@@ -858,7 +864,8 @@ func fire(data: WeaponData, ads: float) -> void:
 	var r := deg_to_rad(data.kick_rot)
 	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k * hot
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
-	_flash_t = 0.05
+	# Through a suppressor: no flash, only a wisp at the can's end.
+	_flash_t = 0.0 if _fitted > 0 and _fitted & Attachments.SUPPRESSOR else 0.05
 	_smoke_t = SMOKE_AFTER
 	_muzzle_puff()
 	_flash.rotation.z = randf() * TAU
@@ -875,6 +882,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if player.loadout.held_index() != _held:
 		_held = player.loadout.held_index()
 		_use(_kit_index(_held, w.data))
+		_fitted = -1
+	if w.mods != _fitted:
+		fit_attachments(w.mods)
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
 	# Up in the hands: it settles with a small dip as the arms take its weight (it stopped dead).
@@ -1751,6 +1761,8 @@ const FORE_AHEAD := 0.03
 
 ## `scoped`: the red dot is swapped for a magnifying scope (the marksman rifle).
 func _build_rifle(scoped := false) -> void:
+	# (It has its own vertical foregrip: AttachmentModel adds none.)
+	_root.set_meta("own_grip", true)
 	var r := build_rifle(_root, RIFLE_LENGTH, false)
 	var b: AABB = r["body"]
 	var sc: AABB = r["scope"]
@@ -2720,6 +2732,28 @@ func _handle_spot() -> Vector3:
 	if _case_kind == "pistol":
 		return _mag_centre + Vector3(-0.01, 0.1, 0.05)
 	return _mag_centre + Vector3(-0.02, 0.12, 0.16)
+
+
+## Shows `mods` (Attachments) on the weapon in the hands (AttachmentModel): the can or the brake on
+## its muzzle (the flash and the tracers then start at their end), the grip under the handguard,
+## the longer magazine. Called when the weapon or its attachments change.
+func fit_attachments(mods: int) -> void:
+	_fitted = mods
+	var bare: Vector3 = _kits[_slot]["muzzle"] if _slot < _kits.size() else _muzzle
+	var fore: Vector3 = _kits[_slot]["fore"] if _slot < _kits.size() else _fore
+	var points := {"muzzle": bare}
+	# (No grip on a pistol, nor a second one on the rifle with its own; a pump gun's tube
+	# magazine is not lengthened. A pistol's can is a smaller one.)
+	if _case_kind != "pistol" and not _root.has_meta("own_grip"):
+		points["fore"] = fore
+	if _pump == null:
+		points["mag"] = _mag
+	AttachmentModel.fit(_root, mods, points, PISTOL_CAN if _case_kind == "pistol" else 1.0)
+	_dress(_root)
+	_muzzle = bare + Vector3(0, 0, -AttachmentModel.muzzle_reach(mods, PISTOL_CAN if _case_kind == "pistol" else 1.0))
+	_flash.position = _muzzle + Vector3(0, 0, -0.06)
+	# A vertical grip: the left hand comes down onto it.
+	_fore = fore + (GRIP_HAND if points.has("fore") and mods & Attachments.GRIP else Vector3.ZERO)
 
 
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
