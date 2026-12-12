@@ -810,6 +810,13 @@ func _process_timed(dt: float) -> void:
 	if ping >= 0:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
+	if Settings.perf_stats:
+		parts.append(Loc.fmt("range.perf", {
+			"ms": "%.1f" % ((Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0),
+			"dc": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			"k": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+			"mb": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+		}))
 	if session.line_silent() > session.WEAK_LINE:
 		parts.insert(0, tr("range.weak_line"))
 	_info.text = "  ·  ".join(parts)

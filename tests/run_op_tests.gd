@@ -298,7 +298,8 @@ func _run() -> void:
 	await _seconds(1.0)
 	check(absf(client.zone.radius - server.zone.radius) < 2.0 and client.zone.next_centre.distance_to(server.zone.next_centre) < 0.5,
 		"the client sees the same circle (radius %.1f / %.1f m)" % [client.zone.radius, server.zone.radius])
-	# One player far outside, one in the middle; the circle's first phase hurts 2 per second.
+	# One player far outside, one in the middle; the circle's first phase hurts 0.4 a second (PUBG's
+	# first circle), so four seconds of it.
 	var ids: Array = server.players.keys()
 	var out_p: Node = server.players[ids[0]]
 	var in_p: Node = server.players[ids[1]]
@@ -325,7 +326,7 @@ func _run() -> void:
 	server._shells.clear()
 	# (Their speed held at nothing too: in a city, pinned in place, the one inside fell faster each
 	# tick and was hurt by the landing once let go, "last hit by [0, "fall", 17.7]", Riyadh.)
-	for i in 90:
+	for i in 240:
 		out_p.global_position = Vector3(outside.x, 0.1, outside.y)
 		in_p.global_position = Vector3(z.centre.x, 0.1, z.centre.y)
 		out_p.velocity = Vector3.ZERO

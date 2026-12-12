@@ -64,6 +64,8 @@ var _banner_left := 0.0
 var _banner_style: StyleBoxFlat
 const ZONE_COLOR := Color(0.86, 0.42, 0.1, 0.88)
 const WANTED_COLOR := Color(0.72, 0.1, 0.08, 0.92)
+## Case Run's banner (the case's light, amber).
+const CASE_COLOR := Color(0.62, 0.42, 0.08, 0.92)
 var _zone_state := -1
 var _zone_clock := INF
 ## Combat operation: the card when your squad is out, over the game (place, kills, damage, time
@@ -244,6 +246,8 @@ func _ready() -> void:
 		session.challenges_finished.connect(_on_challenges)
 	if session.has_signal("bounty_said"):
 		session.bounty_said.connect(_on_bounty)
+	if session.has_signal("case_said"):
+		session.case_said.connect(_on_case)
 	visible = false
 
 
@@ -303,7 +307,11 @@ func _process_timed(dt: float) -> void:
 			_phase.text = Loc.fmt("match.next", {"s": secs})
 		_:
 			var z: ShrinkingZone = session.get("zone")
-			if op and z and z.state == ShrinkingZone.State.WAITING:
+			var me: NetPlayer = session.get("local_player")
+			if op and z and z.state == ShrinkingZone.State.WAITING and z.phase == 0 and me and (me.in_plane or me.freefall or me.chute):
+				# (Its wait runs from the last landing: ShrinkingZone.hold.)
+				_phase.text = Loc.fmt("match.zone_after_landing", {"s": ceili(maxf(z.clock, 0.0))})
+			elif op and z and z.state == ShrinkingZone.State.WAITING:
 				_phase.text = Loc.fmt("match.zone_wait", {"s": ceili(maxf(z.clock, 0.0))})
 			elif op and z and z.state == ShrinkingZone.State.SHRINKING:
 				_phase.text = tr("match.zone_closing")
@@ -313,6 +321,8 @@ func _process_timed(dt: float) -> void:
 				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "cp":
 				_phase.text = Loc.fmt("match.cp_goal", {"name": _landmark_name(), "n": m.limit()})
+			elif session.get("match_mode") == "case":
+				_phase.text = _case_line()
 			elif session.get("match_mode") == "hp":
 				_phase.text = Loc.fmt("match.hp_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "kc":
@@ -559,6 +569,31 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 
 ## Challenges finished in this match: a gold line each in the feed, with the stars they paid.
 ## The wanted hunt's news, in the banner under the score, red.
+func _on_case(text: String) -> void:
+	_banner_text.text = "▣  " + text
+	_banner_style.bg_color = CASE_COLOR
+	_banner_left = BANNER_TIME
+
+
+## Case Run's line under the score: who has the case and how far it is to bring it, or to go
+## for it (the player's own reckoning, from the state the server sent).
+func _case_line() -> String:
+	var c: CaseRun = session.get("case_run")
+	var me: NetPlayer = session.get("local_player")
+	if c == null or me == null or session.tdm == null:
+		return Loc.fmt("match.case_goal", {"n": CaseRun.LIMIT})
+	var mine: int = session.tdm.team_of(me.peer_id)
+	var p2 := Vector2(me.global_position.x, me.global_position.z)
+	if c.holder == me.peer_id and mine >= 0 and mine < 2:
+		return Loc.fmt("case.line_mine", {"m": roundi(p2.distance_to(c.homes[mine]))})
+	var to := roundi(p2.distance_to(Vector2(c.pos.x, c.pos.z)))
+	if c.holder == 0:
+		return Loc.fmt("case.line_free", {"m": to})
+	if session.tdm.team_of(c.holder) == mine:
+		return Loc.fmt("case.line_ours", {"m": to})
+	return Loc.fmt("case.line_theirs", {"m": to})
+
+
 func _on_bounty(text: String) -> void:
 	_banner_text.text = "◆  " + text
 	_banner_style.bg_color = WANTED_COLOR

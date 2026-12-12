@@ -66,7 +66,8 @@ const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
 const WATER_EVERY := 6
 ## A combat operation's round (seconds), and its lobby on a server (players gather, then bots fill).
-const OP_TIME := 1200.0
+## (25 minutes of circles from the last landing, ShrinkingZone.PHASES, plus the flight and the drop.)
+const OP_TIME := 1860.0
 const OP_LOBBY := 60.0
 ## Seconds a lost connection is shown before going back to the menu.
 const DROPPED_BACK := 3.0
@@ -141,7 +142,8 @@ const MATCH_RULES := "res://data/modes/tdm.tres"
 ## scored as Hardpoint but never moving.
 ## "story": a story mission (StoryDirector, StoryMission) against the bots it sends, with the
 ## player's team and checkpoints; --wow-story=<id> (default STORY_DEFAULT).
-const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp", "story"]
+## "case": World of Warriors' own Case Run (CaseRun): one case at the landmark, carried home for a point.
+const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp", "story", "case"]
 const STORY_DEFAULT := "m1_dirah_sunset"
 ## The mercenaries' uniform in a story (SoldierModel texture set `_team2`).
 const MERC_LOOK := 2
@@ -341,6 +343,8 @@ var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
 ## The wanted hunt's news for the HUD (MatchHud's banner), in the player's language.
 signal bounty_said(text: String)
+## Case Run: what happened to the case, said on this machine's screen (a line of text).
+signal case_said(text: String)
 ## Server: the "wanted" hunt (Bounty). Every side: who is wanted (0: nobody), where they were last
 ## shown, when (msec), and the seconds they had left then.
 var bounty := Bounty.new()
@@ -366,6 +370,10 @@ var _red_left := 0.0
 var dom: Domination
 ## Hardpoint's moving zone (null in other modes, and before play starts).
 var hardpoint: Hardpoint
+## Case Run (match_mode "case"): the case, on the server (decided) and on clients (as sent).
+var case_run: CaseRun
+var _case_sent := 0.0
+var _case_node: Node3D
 ## Server, a story match: the mission's director (null otherwise).
 var story: StoryDirector
 ## Clients, a story match: the mission as the server last told it (null otherwise), the place its
@@ -924,7 +932,7 @@ func _start_server() -> void:
 	_caravan_schedule()
 	_districts_load()
 	_place_compasses()
-	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
+	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story", "case"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
 	if match_mode == "story":
@@ -1110,7 +1118,8 @@ func _team_points(team: int) -> Array:
 	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[side]
 	if map is CityMap and not (map as CityMap).team_spawns[side].is_empty():
 		points = (map as CityMap).team_spawns[side]
-	if match_mode == "cp" and map is CityMap:
+	# (Case Run's homes as the control point's: as long a walk from the landmark on both sides.)
+	if match_mode in ["cp", "case"] and map is CityMap:
 		var near: Array = _cp_spawns()[side]
 		if near.size() >= 3:
 			points = near
@@ -2073,6 +2082,15 @@ func _run_bots(dt: float) -> void:
 			brain.objective_radius = 6.0
 		if story and story.mission and story.mission.state == StoryMission.State.PLAYING:
 			bot_patrol = story.steer(id, brain)
+		if case_run and tdm.phase == TdmMatch.Phase.PLAYING:
+			var cgoal := _case_goal(id, brain.body)
+			if cgoal != Vector3.INF:
+				brain.objective = cgoal
+				brain.objective_radius = 1.5
+				bot_patrol = PackedVector3Array([cgoal])
+				if brain._goal.distance_to(cgoal) > 4.0:
+					brain._route = []
+					brain._goal = cgoal
 		if hardpoint:
 			var hpos := hardpoint.position()
 			var goal := Vector3(hpos.x, 0.1, hpos.y)
@@ -2801,6 +2819,7 @@ func _server_tick(dt: float) -> void:
 		_tick_dom(dt, started)
 		_tick_hardpoint(dt, started)
 		_tick_bounty(dt, started)
+		_tick_case(dt, started)
 		if story and tdm.phase == TdmMatch.Phase.PLAYING:
 			story.tick(dt)
 			# --wow-story-auto: the briefing taken as read after a moment (videos, tests).
@@ -5437,6 +5456,9 @@ func _apply_mode_rules() -> void:
 		"hp", "cp":
 			tdm.kills_score = false
 			tdm.score_limit = HP_LIMIT
+		"case":
+			tdm.kills_score = false
+			tdm.score_limit = CaseRun.LIMIT
 		"story":
 			# No teams filled with bots, no clock: the mission sends whom it needs and ends itself.
 			tdm.rules = tdm.rules.duplicate()
@@ -5526,10 +5548,15 @@ func _tick_zone(dt: float, started: int) -> void:
 		if most >= 0:
 			_send_runs(most)
 		return
+	# (The first wait runs from the last landing: nobody aboard, falling or under a canopy.)
+	zone.hold = players.values().any(func(q: NetPlayer) -> bool:
+		return q.alive and (q.in_plane or q.freefall or q.chute))
 	zone.tick(dt)
+	# (The supply crate and the red zone count from the last landing too.)
 	_tick_airdrop(dt)
 	var t_red := Time.get_ticks_usec()
-	_tick_red_zone(dt)
+	if not zone.hold:
+		_tick_red_zone(dt)
 	cost["circle: red zone"] = int(cost.get("circle: red zone", 0)) + Time.get_ticks_usec() - t_red
 	var hurt := zone.damage_per_second() * dt
 	for id in players:
@@ -5546,7 +5573,8 @@ func _tick_airdrop(dt: float) -> void:
 	if _airdrop_done:
 		return
 	if _airdrop_left < 0.0:
-		_airdrop_clock += dt
+		# (Its clock runs from the last landing; a crate already coming down keeps falling.)
+		_airdrop_clock += 0.0 if zone.hold else dt
 		if _airdrop_clock < AIRDROP_AFTER:
 			return
 		var rng := RandomNumberGenerator.new()
@@ -7023,6 +7051,7 @@ func _process_timed(dt: float) -> void:
 		cost["client: interpolate"] = int(cost.get("client: interpolate", 0)) + Time.get_ticks_usec() - t3
 		cost["client: frames"] = int(cost.get("client: frames", 0)) + 1
 	_show_plane()
+	_show_case(dt)
 	_clear_air(dt)
 	if local_player:
 		local_player.ride_anchor = plane_position() if local_player.in_plane and not plane.is_empty() else Vector3.INF
@@ -7841,3 +7870,142 @@ func _tension_state() -> Dictionary:
 	return {"playing": tdm.phase == TdmMatch.Phase.PLAYING, "wanted_me": wanted_id != 0 and wanted_id == me,
 		"op": match_mode == "op", "standing": Array(up).reduce(func(a: int, b: int) -> int: return a + b, 0), "clock": tdm.clock,
 		"gap": tdm.scores[0] - tdm.scores[1], "limit": tdm.limit()}
+
+
+## Server, Case Run: a new case at the landmark when play starts; carried, dropped, brought home
+## (a point for the side, CaseRun.RUN_POINTS for the runner) or back to the landmark after lying
+## untouched; everyone told of each, and of the state once a second (a client joining late).
+func _tick_case(dt: float, started: int) -> void:
+	if match_mode != "case":
+		return
+	if started == TdmMatch.Phase.WARMUP:
+		case_run = null
+	if started == TdmMatch.Phase.PLAYING or (case_run == null and tdm.phase == TdmMatch.Phase.PLAYING):
+		var homes: Array[Vector2] = []
+		for side in 2:
+			var pts: Array = _team_points(side)
+			var c := Vector2.ZERO
+			for q: Vector3 in pts:
+				c += Vector2(q.x, q.z)
+			homes.append(c / maxf(pts.size(), 1.0))
+		case_run = CaseRun.new(landmark()["pos"], homes[0], homes[1])
+		_case_say("new", 0)
+	if case_run == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	var bodies: Array = []
+	for id: int in players:
+		var p: NetPlayer = players[id]
+		bodies.append([id, tdm.team_of(id), p.global_position, p.alive and not p.knocked])
+	var dropped_by := case_run.holder
+	var ev := case_run.tick(dt, bodies)
+	if ev.has("home"):
+		var who: int = ev["home"][0]
+		var earned := PackedInt32Array([0, 0])
+		earned[int(ev["home"][1])] = 1
+		tdm.add_points(earned)
+		tdm.add_score(who, CaseRun.RUN_POINTS)
+		_case_say("home", who)
+	elif ev.has("picked"):
+		_case_say("picked", int(ev["picked"]))
+	elif ev.has("dropped"):
+		# (Whoever downed the carrier stopped the run.)
+		var hit: Array = (players[dropped_by] as NetPlayer).get_meta("last_hit_by", [0]) if players.has(dropped_by) else [0]
+		var by := int(hit[0])
+		if by != 0 and players.has(by) and tdm.enemies(by, dropped_by):
+			tdm.add_score(by, CaseRun.STOP_POINTS)
+		_case_say("dropped", dropped_by)
+	elif ev.has("back"):
+		_case_say("back", 0)
+	elif ev.has("ping"):
+		# (The bots of the other side hear where the carrier is, as a shown wanted player.)
+		for bid: int in _bots:
+			if tdm.enemies(bid, case_run.holder):
+				(_bots[bid] as BotBrain).hear_report(case_run.pos, 400.0)
+	_case_sent -= dt
+	if _case_sent <= 0.0:
+		_case_sent = 1.0
+		_case_say("", 0)
+
+
+## Where a bot in Case Run goes: the case (lying anywhere), home (carrying it), beside the
+## carrier (a teammate has it), at the carrier (an enemy has it). INF: nothing to do.
+func _case_goal(id: int, body: NetPlayer) -> Vector3:
+	if not body.alive or body.knocked:
+		return Vector3.INF
+	var team := tdm.team_of(id)
+	if team < 0 or team > 1:
+		return Vector3.INF
+	if case_run.holder == id:
+		var h: Vector2 = case_run.homes[team]
+		return Vector3(h.x, 0.1, h.y)
+	if case_run.holder != 0 and players.has(case_run.holder):
+		var carrier: NetPlayer = players[case_run.holder]
+		if tdm.enemies(id, case_run.holder):
+			return carrier.global_position
+		# (Escorting: a few metres off the carrier, each bot to its own side.)
+		var off := Vector3(cos(id * 1.7), 0.0, sin(id * 1.7)) * 5.0
+		return carrier.global_position + off
+	return case_run.pos
+
+
+## Server: tells everyone the case's state and, with `kind`, what just happened ("new", "picked",
+## "dropped", "home", "back"; "" only the state).
+func _case_say(kind: String, who: int) -> void:
+	var a := case_run.to_array()
+	if multiplayer.multiplayer_peer == null:
+		_rpc_case(a, kind, who)
+	else:
+		_rpc_case.rpc(a, kind, who)
+
+
+@rpc("authority", "call_local", "unreliable_ordered")
+func _rpc_case(a: Array, kind: String, who: int) -> void:
+	if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+		case_run = CaseRun.from_array(a)
+	if kind == "" or _hud == null or tdm == null:
+		return
+	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var mine := tdm.team_of(me)
+	var ours := who != 0 and tdm.team_of(who) == mine
+	var text := ""
+	match kind:
+		"new":
+			text = Loc.fmt("case.new", {"name": String(landmark().get(Settings.language, landmark().get("ar", "")))})
+		"picked":
+			text = tr("case.you_have") if who == me else (Loc.fmt("case.ours_has", {"name": _hud._name_of(who)}) if ours else tr("case.theirs_has"))
+		"dropped":
+			text = tr("case.dropped")
+		"home":
+			text = tr("case.home_ours") if ours else tr("case.home_theirs")
+		"back":
+			text = tr("case.back")
+	if text != "":
+		case_said.emit(text)
+
+
+## Every side but a dedicated server: the case drawn where it is: on the ground, a locked case
+## under a pillar of light seen over the roofs; carried, on the carrier's back (the light stays,
+## shorter, so the carrier is seen coming).
+func _show_case(dt: float) -> void:
+	if is_server_only():
+		return
+	var on := case_run != null and match_mode == "case" and tdm != null and tdm.phase == TdmMatch.Phase.PLAYING
+	if not on:
+		if _case_node:
+			_case_node.visible = false
+		return
+	if _case_node == null:
+		_case_node = CaseModel.build()
+		add_child(_case_node)
+	_case_node.visible = true
+	var at := case_run.pos
+	var carried := case_run.holder != 0 and players.has(case_run.holder)
+	if carried:
+		var c: NetPlayer = players[case_run.holder]
+		at = c.global_position + c.global_transform.basis.z * 0.35 + Vector3.UP * 1.25
+		_case_node.global_position = at
+		_case_node.global_rotation = c.global_rotation
+	else:
+		_case_node.global_position = _case_node.global_position.lerp(at, minf(dt * 12.0, 1.0)) if _case_node.global_position.distance_to(at) < 3.0 else at
+		_case_node.rotation.y += dt * 0.8
+	CaseModel.set_beam(_case_node, 14.0 if carried else 60.0)

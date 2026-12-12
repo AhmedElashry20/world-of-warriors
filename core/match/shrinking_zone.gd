@@ -14,18 +14,29 @@ enum State { WAITING, SHRINKING, DONE }
 ## time across, so the first circle was closing on players still in the air, as PUBG's does not.
 ## Then on Nov 7, with 48 players and a 640 m area, the owner: "the zone is small and fast": a
 ## wait of 15-30 s and a close of 15-30 s after the first, about 4 minutes in all. Now about 14,
-## as PUBG Mobile's are long, a phase more and each closing slower.)
+## as PUBG Mobile's are long, a phase more and each closing slower. Dec 12: the first wait counts
+## from the last landing (`hold`). Then the owner, the same evening: "after 3 minutes, spread the
+## game over 25 minutes until the zone closes completely, like PUBG": eight phases, the first wait
+## 3 minutes and the last circle gone 25 minutes after the last landing (sum of the waits and
+## closes: 1500 s), the early circles slow and gentle, the late ones quick and hard.)
 const PHASES := [
-	[180.0, 90.0, 0.65, 1.0],
-	[120.0, 60.0, 0.6, 2.0],
-	[90.0, 50.0, 0.55, 4.0],
-	[70.0, 40.0, 0.5, 6.0],
-	[50.0, 30.0, 0.5, 9.0],
-	[40.0, 30.0, 0.0, 14.0],
+	[180.0, 240.0, 0.55, 0.4],
+	[150.0, 150.0, 0.6, 1.0],
+	[120.0, 110.0, 0.55, 2.0],
+	[100.0, 80.0, 0.55, 4.0],
+	[90.0, 60.0, 0.5, 6.0],
+	[70.0, 45.0, 0.5, 9.0],
+	[45.0, 30.0, 0.5, 12.0],
+	[15.0, 15.0, 0.0, 16.0],
 ]
 
 var state := State.WAITING
 var phase := 0
+## While true the first wait does not count down: set by the server while anyone is still aboard
+## the plane, falling or under a canopy (the owner, Dec 12: "why does the circle close before I
+## jump, why not as PUBG"). The first circle is shown from the start; its wait runs from the
+## landing of the last one down.
+var hold := false
 ## Seconds left in the current wait or close.
 var clock := 0.0
 ## The circle now (it moves while closing), where it was when this close began, and the next one.
@@ -53,6 +64,8 @@ func _init(area := Rect2(-180, -180, 360, 360), seed_value := 1) -> void:
 
 func tick(dt: float) -> void:
 	if state == State.DONE:
+		return
+	if hold and phase == 0 and state == State.WAITING:
 		return
 	clock -= dt
 	if state == State.SHRINKING:

@@ -109,3 +109,11 @@ func _shot(what: String) -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
 		int(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576])
+	# (How far the others are: soldiers are most of what a crowded view draws.)
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var bands := [0, 0, 0, 0, 0]
+		for n in get_tree().current_scene.find_children("*", "NetPlayer", true, false):
+			var d := cam.global_position.distance_to((n as Node3D).global_position)
+			bands[0 if d < 50.0 else 1 if d < 150.0 else 2 if d < 300.0 else 3 if d < 600.0 else 4] += 1
+		print("DROP others %s: under 50 m %d, 50-150 %d, 150-300 %d, 300-600 %d, beyond %d" % ([what] + bands))

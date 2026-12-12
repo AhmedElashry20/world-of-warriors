@@ -717,6 +717,24 @@ func _draw() -> void:
 		draw_arc(xf * to_pixel(Vector3(hp2.x, 0, hp2.y), _corner, _px), maxf(Hardpoint.RADIUS * per_m3, 6.0), 0.0, TAU, 40, hcol, 2.5)
 		var nx := hpz.next_position()
 		draw_arc(xf * to_pixel(Vector3(nx.x, 0, nx.y), _corner, _px), maxf(Hardpoint.RADIUS * per_m3, 6.0), 0.0, TAU, 40, Color(1, 1, 1, 0.35), 1.0)
+	# Case Run: each side's home (a ring in its colour) and the case (an amber diamond, with a
+	# ring when someone carries it: theirs red, ours blue-green).
+	var cr: CaseRun = session.get("case_run")
+	if cr:
+		var per_mc := scale_px / _px
+		var my_tc := tdm.team_of(me) if tdm else 0
+		for t in 2:
+			var hcp := xf * to_pixel(Vector3(cr.homes[t].x, 0, cr.homes[t].y), _corner, _px)
+			draw_arc(hcp, maxf(CaseRun.HOME_RADIUS * per_mc, 6.0), 0.0, TAU, 32, Color(FRIEND if t == my_tc else ENEMY, 0.85), 2.0)
+		var inner_c := Rect2(Vector2.ZERO, size).grow(-8.0)
+		var cp := xf * to_pixel(cr.pos, _corner, _px)
+		cp = Vector2(clampf(cp.x, inner_c.position.x, inner_c.end.x), clampf(cp.y, inner_c.position.y, inner_c.end.y))
+		var dia := PackedVector2Array([cp + Vector2(0, -6), cp + Vector2(6, 0), cp + Vector2(0, 6), cp + Vector2(-6, 0)])
+		draw_colored_polygon(dia, Color(0, 0, 0, 0.6))
+		draw_colored_polygon(PackedVector2Array([cp + Vector2(0, -4.5), cp + Vector2(4.5, 0), cp + Vector2(0, 4.5), cp + Vector2(-4.5, 0)]), Color(0.95, 0.72, 0.25))
+		if cr.holder != 0 and cr.holder != me:
+			var mine_c := tdm != null and not tdm.enemies(me, cr.holder)
+			draw_arc(cp, 9.0, 0.0, TAU, 20, FRIEND if mine_c else ENEMY, 2.0)
 	# The supply drop's landing place: a red square.
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF and z:

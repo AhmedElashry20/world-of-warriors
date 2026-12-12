@@ -97,6 +97,7 @@ func _ready() -> void:
 	_choice("settings.max_fps", fps_names, Settings.FPS_CHOICES.find(Settings.max_fps),
 			func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]))
 	_toggle("settings.shadows", Settings.shadows, "shadows")
+	_toggle("settings.perf_stats", Settings.perf_stats, "perf_stats")
 	_scale = _slider("settings.render_scale", 0.5, 1.0, 0.05, Settings.render_scale, "render_scale")
 	_fov = _slider("settings.fov", Settings.FOV_MIN, Settings.FOV_MAX, 1.0, Settings.fov, "fov")
 

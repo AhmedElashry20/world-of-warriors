@@ -41,6 +41,9 @@ var debug_team_size := 0
 var max_fps: int = 0
 var shadows: bool = true
 var screen_shake: bool = true
+## The game's cost shown in the top line during a match (frame time, draw calls, triangles,
+## video memory), so the numbers on a phone can be read off and reported.
+var perf_stats: bool = false
 ## Marks round the crosshair for enemies heard (direction only), for those without headphones.
 var sound_marks: bool = true
 const FPS_CHOICES: Array[int] = [0, 30, 60]
@@ -160,6 +163,7 @@ func load_settings() -> void:
 		max_fps = 0
 	shadows = cf.get_value("video", "shadows", shadows) == true
 	screen_shake = cf.get_value("video", "screen_shake", screen_shake) == true
+	perf_stats = cf.get_value("video", "perf_stats", perf_stats) == true
 	sound_marks = cf.get_value("audio", "sound_marks", sound_marks) == true
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
@@ -225,6 +229,7 @@ func save_settings() -> void:
 	cf.set_value("video", "max_fps", max_fps)
 	cf.set_value("video", "shadows", shadows)
 	cf.set_value("video", "screen_shake", screen_shake)
+	cf.set_value("video", "perf_stats", perf_stats)
 	cf.set_value("audio", "sound_marks", sound_marks)
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
@@ -318,6 +323,8 @@ func set_value(key: String, value: Variant) -> void:
 			shadows = bool(value)
 		"screen_shake":
 			screen_shake = bool(value)
+		"perf_stats":
+			perf_stats = bool(value)
 		"sound_marks":
 			sound_marks = bool(value)
 		"render_scale":

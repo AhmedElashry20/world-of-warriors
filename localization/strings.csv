@@ -260,6 +260,7 @@ range.players,Players: {n},اللاعبون: {n}
 range.ping,Ping: {ms} ms,البينج: {ms} ms
 range.weak_line,Weak connection,الاتصال ضعيف
 range.fps,{fps} FPS,{fps} إطار/ث
+range.perf,CPU {ms} ms · {dc} draws · {k}k tris · {mb} MB,معالج {ms} م.ث · {dc} رسمة · {k} ألف مثلث · {mb} م.ب
 range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · G للقنبلة (دوس مطوّل وسيب عشان ترمي) · B السلاح الأساسي · F التقاط سلاح / باب · Tab للنتائج · Esc للقائمة
 range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
@@ -315,6 +316,7 @@ match.zone_banner_closing,The circle is closing — get inside,الدايرة ب
 range.operation_in,Combat operation: {place},عملية قتالية: {place}
 match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
 match.zone_closing,The circle is closing,الدايرة بتقفل
+match.zone_after_landing,The circle closes {s} s after everyone lands,الدايرة هتقفل بعد ما الكل ينزل بـ {s} ث
 match.last_standing,Last team standing wins,آخر فريق عايش يكسب
 item.weapon,the weapon,السلاح
 item.vest,armour vest,درع واقي
@@ -365,6 +367,21 @@ mode.dom,Domination,سيطرة
 mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
 mode.cp,Landmark,المَعلم
+mode.case,Case Run,الحقيبة
+mode.case_line,"Grab the case at the landmark, carry it home",خد الحقيبة من المَعلم ووصّلها لبيتك
+match.case_goal,Bring the case home {n} times,وصّل الحقيبة لبيتك {n} مرات
+case.new,The case is at {name},الحقيبة عند {name}
+case.you_have,You have the case: take it home,الحقيبة معاك: وصّلها لبيتك
+case.ours_has,{name} has the case: cover them,الحقيبة مع {name}: احميه
+case.theirs_has,The enemy has the case: stop them,العدو خد الحقيبة: وقّفه
+case.dropped,The case is down: grab it,الحقيبة وقعت: خدها
+case.home_ours,Case brought home: a point for us,وصّلنا الحقيبة: نقطة لينا
+case.home_theirs,They brought the case home,العدو وصّل الحقيبة
+case.back,The case is back at the landmark,الحقيبة رجعت للمَعلم
+case.line_mine,Home in {m} m,البيت على بُعد {m} م
+case.line_free,The case is {m} m away,الحقيبة على بُعد {m} م
+case.line_ours,Our carrier is {m} m away,اللي شايل الحقيبة مننا على بُعد {m} م
+case.line_theirs,Enemy carrier {m} m away,اللي شايل الحقيبة من العدو على بُعد {m} م
 lobby.go,GO,انطلاق
 match.stage_kills,{n} kills,{n} قتلات
 tip.smoke,"A smoke grenade (the can beside the grenade button) hides you from the enemy's eyes, not from bullets.","قنبلة الدخان (العلبة جنب زرار القنبلة) بتخبيك عن عين العدو، مش عن الرصاص."
@@ -420,6 +437,7 @@ settings.max_fps,Frame rate,عدد الإطارات
 settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
+settings.perf_stats,Show performance numbers in a match,أرقام الأداء أثناء اللعب
 settings.touch_preset,Sensitivity,الحساسية
 settings.preset_low,Low,منخفضة
 settings.preset_medium,Medium,متوسطة

@@ -14,7 +14,7 @@ const MAP := {"riyadh": DIR + "map_riyadh_dirah.jpg", "jeddah": DIR + "map_jedda
 	"damascus": DIR + "map_damascus_old.jpg", "dubai": DIR + "map_dubai_fahidi.jpg", "abudhabi": DIR + "map_abudhabi_hosn.jpg",
 	"riyadh_olaya": DIR + "map_riyadh_olaya.jpg", "jeddah_hamra": DIR + "map_jeddah_hamra.jpg", "cairo_downtown": DIR + "map_cairo_downtown.jpg"}
 ## A lobby card's picture by its mode.
-const MODE := {"training": DIR + "mode_training.jpg", "op": DIR + "mode_battle.jpg", "team": DIR + "mode_team.jpg",
+const MODE := {"training": DIR + "mode_training.jpg", "op": DIR + "mode_battle.jpg", "team": DIR + "mode_team.jpg", "case": DIR + "mode_team.jpg",
 	"war": DIR + "mode_war.jpg", "story": DIR + "mode_story.jpg"}
 ## A radio speaker's face by their name key.
 const RADIO := {"story.who.salem": DIR + "radio_salem.jpg", "story.who.rashid": DIR + "radio_rashid.jpg",

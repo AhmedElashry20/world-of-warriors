@@ -36,12 +36,12 @@ func _ready() -> void:
 ## warrior's life and the side buttons (loadout, squad, challenges, every match) down the left; the
 ## modes down the right, the chosen map's card and a big Start at the bottom right. Left to right
 ## in both languages, as theirs are.
-const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
+const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["case", "mode.case"]]
 ## The owner's five modes, as the lobby's cards (id, title, one line under it): training; the
 ## battle (PUBG's: the plane, the drop, the circle); team against team (its kinds chosen under it:
-## TEAM_KINDS); the war of armies (not built yet: shown, locked); the story.
+## TEAM_KINDS); the case run (our sixth: one case, carried home); the war of armies (not built yet: shown, locked); the story.
 const LOBBY_CARDS := [["training", "mode.training", "mode.training_line"], ["op", "mode.battle", "mode.battle_line"],
-	["team", "mode.team", "mode.team_line"], ["war", "mode.war", "mode.war_line"], ["story", "mode.story", "mode.story_line"]]
+	["team", "mode.team", "mode.team_line"], ["case", "mode.case", "mode.case_line"], ["war", "mode.war", "mode.war_line"], ["story", "mode.story", "mode.story_line"]]
 const SQUAD_SIZES := [[1, "lobby.solo"], [2, "lobby.duo"], [4, "lobby.squad4"]]
 const TEAM_KINDS := [["tdm", "mode.tdm"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"]]
 var _chosen: Label
@@ -1041,7 +1041,7 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "art": art}
 	# A battle royale opens with the owner's video of the drop, a team mode with his lane fight, a
 	# story mission with his rooftop radio (each skippable), then loads.
-	var clip: String = {"op": "battle", "tdm": "tdm", "dom": "tdm", "kc": "tdm", "hp": "tdm", "cp": "tdm", "story": "story"}.get(match_mode, "")
+	var clip: String = {"op": "battle", "tdm": "tdm", "dom": "tdm", "kc": "tdm", "hp": "tdm", "cp": "tdm", "case": "tdm", "story": "story"}.get(match_mode, "")
 	if clip != "" and map != "range":
 		GameState.intro_clip = clip
 		GameState.after_intro = func() -> void: GameState.go_loading(GameState.RANGE, lines)

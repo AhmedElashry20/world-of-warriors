@@ -65,3 +65,17 @@ func test_bot_patrol_inside_circle() -> void:
 	check_eq(inside.size(), 2, "the two points within the circle are kept")
 	var none: PackedVector3Array = range_script._inside_circle(pts, Vector2(500, 500), 10.0)
 	check(none.size() == 1 and Vector2(none[0].x, none[0].z).is_equal_approx(Vector2(500, 500)), "none inside: they head for its centre")
+
+
+## The first wait holds while anyone is still in the air (the owner, Dec 12), and runs from the
+## landing; later waits are never held.
+func test_first_wait_holds_until_landing() -> void:
+	var z := ShrinkingZone.new(Rect2(0, 0, 300, 300), 3)
+	var full := z.clock
+	z.hold = true
+	for i in 2000:
+		z.tick(0.25)
+	check(z.state == ShrinkingZone.State.WAITING and is_equal_approx(z.clock, full), "held: still waiting, the clock untouched after 500 s")
+	z.hold = false
+	z.tick(10.0)
+	check_near(z.clock, full - 10.0, "let go: the wait counts down", 0.01)
