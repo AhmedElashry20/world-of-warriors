@@ -11,6 +11,7 @@ extends Node3D
 ## goes onto one either: the server puts anyone found on one down outside it, out_of_mosque).
 
 const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
+const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -210,6 +211,9 @@ static func load_data(city_name: String) -> Dictionary:
 	if parsed is Dictionary and city_name == "riyadh":
 		# (The land round the real district: scenes/maps/styles/riyadh_city.gd.)
 		load("res://scenes/maps/styles/riyadh_city.gd").grow(city_name, parsed)
+	elif parsed is Dictionary and String(parsed.get("style", "")) == "gulf":
+		# (The land and the creek round Al Fahidi and Deira: scenes/maps/styles/gulf.gd.)
+		GulfStyle.grow(city_name, parsed)
 	return parsed if parsed is Dictionary else {}
 
 
@@ -1183,6 +1187,8 @@ func _skyline(sky: Dictionary) -> void:
 	if sky.is_empty():
 		return
 	var keep_off := _own_bounds()
+	# (Nothing of the city round it stands in a creek drawn past the edge: styles/gulf.gd.)
+	var creek: bool = data.get("gulf_grown", false)
 	var colours: Array = SKY_COLOURS.get(String(data.get("style", "")), SKY_COLOURS["najdi"])
 	var blocks := {}
 	var tall := {}
@@ -1208,7 +1214,7 @@ func _skyline(sky: Dictionary) -> void:
 		var box := Rect2(poly[0], Vector2.ZERO)
 		for q in poly:
 			box = box.expand(q)
-		if box.intersects(keep_off):
+		if box.intersects(keep_off) or (creek and _in_water(mid)):
 			continue
 		var col := _sky_colour(colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())])
 		if mid.length() > SKY_TALL_REACH:
@@ -1241,7 +1247,7 @@ func _skyline(sky: Dictionary) -> void:
 			var room := (Vector2(cell, cell) - size) * 0.5 - Vector2(2.0, 2.0)
 			var mid := origin + Vector2((col_i + 0.5) * cell, (row + 0.5) * cell) + Vector2((r2 - 0.5) * 2.0 * room.x, (r3 - 0.5) * 2.0 * room.y)
 			var foot := Rect2(mid - size * 0.5, size)
-			if foot.intersects(keep_off):
+			if foot.intersects(keep_off) or (creek and _in_water(mid)):
 				continue
 			var top := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
 			top = maxf(snappedf(top, SKY_FLOOR), SKY_FLOOR)
@@ -1530,8 +1536,7 @@ func _buildings() -> void:
 		var towers_new := false
 		if st and kind == "fort" and not walled:
 			_fort(st, faces, poly, h)
-		if st and String(data.get("style", "")) == "gulf" and kind == "house" and foot > 50.0 and foot < 500.0 \
-				and posmod(int(c.x * 7.0 + c.y * 13.0), 3) == 0:
+		if st and String(data.get("style", "")) == "gulf" and kind == "house" and GulfStyle.wind_tower(b, c, foot):
 			_wind_tower(st, faces, poly, h)
 			towers_new = true
 		if not server_only:
@@ -3331,7 +3336,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			CaireneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
 		if style == "damascene":
 			DamasceneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
-		if i == longest and kind != "mosque" and not open_door:
+		if i == longest and kind != "mosque" and not open_door \
+				and not (style == "hijazi" and HijaziStyle.door(self, st, a + dir * (edge * 0.5), dir, out, edge, h, kind)):
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
 			_door_leaf(st, mid, dir, out)
