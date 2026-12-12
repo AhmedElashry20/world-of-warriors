@@ -1331,15 +1331,74 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		var pd := Vector3(a.x, y1, a.y)
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
-	var tri := Geometry2D.triangulate_polygon(ring)
 	var roof := col.darkened(0.08)
 	roof.a = c.a
+	# The roof's rim, SKY_RIM in from its edge (UV.x 0 at the edge, 1 inside it and over the rest):
+	# the shader paints the parapet's top and the shade inside it there (from the plane the roofs
+	# were flat boxes' tops). A footprint too small or too odd for it keeps a plain roof.
+	var inner := _sky_inset(ring, SKY_RIM)
+	var flat := ring if inner.is_empty() else inner
+	if not inner.is_empty():
+		for i in ring.size():
+			var j := (i + 1) % ring.size()
+			var oa := Vector3(ring[i].x, y1, ring[i].y)
+			var ob := Vector3(ring[j].x, y1, ring[j].y)
+			var ia := Vector3(inner[i].x, y1, inner[i].y)
+			var ib := Vector3(inner[j].x, y1, inner[j].y)
+			_sky_tri(st, [oa, ob, ib], [Vector2.ZERO, Vector2.ZERO, Vector2.RIGHT], Vector3.UP, roof, at)
+			_sky_tri(st, [oa, ib, ia], [Vector2.ZERO, Vector2.RIGHT, Vector2.RIGHT], Vector3.UP, roof, at)
+	var tri := Geometry2D.triangulate_polygon(flat)
+	var inside := Vector2.RIGHT
 	for k in range(0, tri.size() - 2, 3):
 		var ps: Array = []
 		for j in 3:
-			var q := ring[tri[k + j]]
+			var q := flat[tri[k + j]]
 			ps.append(Vector3(q.x, y1, q.y))
-		_sky_tri(st, ps, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3.UP, roof, at)
+		_sky_tri(st, ps, [inside, inside, inside], Vector3.UP, roof, at)
+
+
+## How wide a far roof's painted rim is (its parapet and the shade inside it), metres.
+const SKY_RIM := 1.0
+
+
+## `ring` (counter-clockwise) with every corner moved `w` in along its two edges' bisector, the same
+## corners in the same order; [] when that turns it inside out or makes it cross itself.
+static func _sky_inset(ring: PackedVector2Array, w: float) -> PackedVector2Array:
+	var n := ring.size()
+	if n < 3 or n > 64:
+		return PackedVector2Array()
+	var out := PackedVector2Array()
+	out.resize(n)
+	for i in n:
+		var a := ring[(i - 1 + n) % n]
+		var b := ring[i]
+		var c := ring[(i + 1) % n]
+		var d1 := (b - a).normalized()
+		var d2 := (c - b).normalized()
+		if d1 == Vector2.ZERO or d2 == Vector2.ZERO:
+			return PackedVector2Array()
+		# (Counter-clockwise: inside is to the left of each edge.)
+		var n1 := Vector2(-d1.y, d1.x)
+		var n2 := Vector2(-d2.y, d2.x)
+		var bis := (n1 + n2)
+		if bis.length() < 0.2:
+			return PackedVector2Array()
+		bis = bis.normalized()
+		var k := w / maxf(bis.dot(n1), 0.35)
+		out[i] = b + bis * k
+	if Geometry2D.is_polygon_clockwise(out) != Geometry2D.is_polygon_clockwise(ring):
+		return PackedVector2Array()
+	if absf(_area(out)) < absf(_area(ring)) * 0.25:
+		return PackedVector2Array()
+	for i in n:
+		var p1 := out[i]
+		var p2 := out[(i + 1) % n]
+		for j in range(i + 2, n):
+			if (j + 1) % n == i:
+				continue
+			if Geometry2D.segment_intersects_segment(p1, p2, out[j], out[(j + 1) % n]) != null:
+				return PackedVector2Array()
+	return out
 
 
 ## One triangle seen from the side `n` is on (Godot shows a, b, c from (c - a) x (b - a)'s side).

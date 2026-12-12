@@ -237,6 +237,13 @@ var look_free := Vector2.ZERO
 const PLANE_VIEW := 46.0
 ## How much of the plane's speed is kept on jumping out.
 const PLANE_CARRY := 0.25
+## Out of the door: a small leap up and out first (m/s), and how long the jump is shown (the body
+## upright at the ramp's edge tipping into the dive, the camera drawn back to show it and the
+## plane flying on).
+const EXIT_LEAP := 2.2
+const EXIT_SHOW := 1.6
+var _exit_seen := 0.0
+var _was_aboard := false
 ## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
 ## bleeding out (hp then counts down the bleeding) until a teammate revives or it runs out.
 var knocked := false
@@ -991,7 +998,7 @@ func leave_plane() -> void:
 	in_plane = false
 	freefall = true
 	chute = false
-	velocity = Vector3(velocity.x, 0.0, velocity.z) * PLANE_CARRY
+	velocity = Vector3(velocity.x, 0.0, velocity.z) * PLANE_CARRY + Vector3.UP * EXIT_LEAP
 
 
 ## How steeply the free fall dives for a look `p` (radians, down negative): 0 level, 1 down.
@@ -1267,8 +1274,15 @@ func _process_timed(dt: float) -> void:
 		elif _turn_step > 0.05 and _soldier._tactical:
 			_soldier.move_off = _turn_way
 		_soldier.side_bend = _lean_seen * LEAN_BEND * (1.0 - lie)
-	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
-	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
+	# Out of the plane's door (seen on anyone, from their state): upright at first, then tipping.
+	if _was_aboard and not in_plane and freefall:
+		_exit_seen = EXIT_SHOW
+		_dive_seen = 0.0
+	_was_aboard = in_plane
+	_exit_seen = maxf(0.0, _exit_seen - dt)
+	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens
+	# (just out of the door, slower: the step off the ramp is seen before the dive).
+	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * (0.9 if _exit_seen > 0.0 else 2.0))
 	# (The box position, as far as the body is tipped.)
 	if _soldier:
 		_soldier.fall = ease(_dive_seen, -1.6)
@@ -1803,6 +1817,9 @@ func _place_tpp_camera() -> void:
 	var eye := global_position + camera.position
 	# Further back for the drop, so the falling body (and over it the parachute) is in view.
 	var far := 2.6 if chute else (2.0 if freefall else 1.0)
+	# Just out of the door: further back, the jump and the plane flying on both in view.
+	if freefall and _exit_seen > 0.0:
+		far = lerpf(2.0, 4.0, ease(_exit_seen / EXIT_SHOW, 0.6))
 	# Looking up, the spot over the shoulder swings down only as far as TPP_UP_SWING; the view still
 	# turns up (it swung with the whole look: at 55 degrees up the camera was 0.3 m off the ground,
 	# the pack filling the screen; the owner's phone, Oct 31). Looking down it swings all the way.

@@ -216,13 +216,21 @@ const MEDKIT_HEAL := 60.0
 ## (260 m: room to fall free first, as in PUBG, before the parachute opens 80 m up.)
 const DROP_HEIGHT := 260.0
 ## The plane a combat operation's round starts in (PUBG's): its speed, how far past the area's
-## edges its path runs, and where a rider is carried (behind and above it, so a first-person view
-## sees it and the district below).
+## edges its path runs, and where a rider is carried: at its open rear ramp, so a jump is seen
+## leaving by the door (the owner, Dec 12: "the jump from the door, seen as he jumps"). It was
+## 38 m behind and 9 m over it, from the days of a first-person view aboard; the view aboard
+## is now the camera round the plane, and the body is hidden there till it jumps.
 const PLANE_SPEED := 32.0
 const PLANE_OVERRUN := 40.0
 ## Anyone still aboard is put out this far before the plane crosses the area's far edge.
 const PLANE_LAST_OUT := 60.0
-const PLANE_SEAT := Vector3(0.0, 9.0, 38.0)
+const PLANE_SEAT := Vector3(0.0, -2.3, 13.0)
+## A client's plane drawn by its rider's time (_show_plane): kept that long after the jump, the
+## last PLANE_LEAD_EASE seconds of it eased back.
+const PLANE_LEAD_KEEP := 5.0
+const PLANE_LEAD_EASE := 2.5
+var _plane_lead := Vector3.ZERO
+var _plane_lead_t := 0.0
 ## The operation's supply drop: seconds into play before it comes, and how long it falls.
 const AIRDROP_AFTER := 50.0
 const AIRDROP_FALL := 22.0
@@ -2688,7 +2696,9 @@ func _keep_out() -> void:
 	var city := map as CityMap
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p.alive and p.grounded and p.in_vehicle == 0:
+		# (Not aboard or in the air: `grounded` stays as it was at the start, and a rider over a
+		# mosque was put down in the street out of the plane, Dec 12.)
+		if p.alive and p.grounded and p.in_vehicle == 0 and not (p.in_plane or p.freefall or p.chute):
 			var to: Vector3 = city.out_of_mosque(p.global_position)
 			if to != Vector3.INF:
 				kept_out += 1
@@ -3725,6 +3735,38 @@ static func _plane_last_out(path: float) -> float:
 	return clampf((path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0), 0.05, 1.0)
 
 
+## High up (aboard, falling free, under the canopy), the ground's haze thinned: 250 m up the
+## streets below were seen through 300 m and more of the dust that hangs over a street, and the
+## whole city was milky (the owner, Dec 12: "the city from the plane realistic"). The air clears
+## from AIR_CLEAR_FROM to AIR_CLEAR_TO metres over the ground, down to AIR_CLEAR of the haze; the
+## haze as set (by the time of day, the weather, a haboob) is kept and given back on the ground.
+const AIR_CLEAR := 0.4
+const AIR_CLEAR_FROM := 25.0
+const AIR_CLEAR_TO := 160.0
+var _air_k := 0.0
+var _air_fog := [-1.0, -1.0]
+func _clear_air(dt: float) -> void:
+	if _env == null or local_player == null or is_server_only():
+		return
+	var p := local_player
+	var want := 0.0
+	if p.in_plane:
+		want = 1.0
+	elif p.freefall or p.chute:
+		want = smoothstep(AIR_CLEAR_FROM, AIR_CLEAR_TO, p.height_over_ground())
+	var was := _air_k
+	_air_k = move_toward(_air_k, want, dt * 0.5)
+	if _air_k <= 0.0:
+		if was > 0.0 and _air_fog[0] >= 0.0:
+			_env.fog_density = _air_fog[0]
+			_env.fog_height_density = _air_fog[1]
+		_air_fog = [_env.fog_density, _env.fog_height_density]
+		return
+	var k := lerpf(1.0, AIR_CLEAR, _air_k)
+	_env.fog_density = float(_air_fog[0]) * k
+	_env.fog_height_density = float(_air_fog[1]) * k
+
+
 ## Draws the plane where it is now (and takes it away when it has gone).
 func _show_plane() -> void:
 	if is_server_only():
@@ -3738,7 +3780,20 @@ func _show_plane() -> void:
 		_plane_node = PlaneModel.new()
 		add_child(_plane_node)
 	var vel: Vector3 = plane[1]
-	_plane_node.global_transform = Transform3D(Basis.looking_at(vel.normalized(), Vector3.UP), plane_position())
+	var turn := Basis.looking_at(vel.normalized(), Vector3.UP)
+	var at := plane_position()
+	# On a client the rider's own body runs ahead of the plane drawn by the server's time (its
+	# prediction, by the line's delay and the interpolation's): the jump would start metres in
+	# front of the door. So aboard, and for a few seconds after the jump, the plane is drawn by the
+	# rider's time, then eased back to the server's (where the others' jumps are seen).
+	if not multiplayer.is_server() and local_player:
+		if local_player.in_plane:
+			_plane_lead = local_player.global_position - turn * PLANE_SEAT - at
+			_plane_lead_t = PLANE_LEAD_KEEP
+		elif _plane_lead_t > 0.0:
+			_plane_lead_t -= get_process_delta_time()
+		at += _plane_lead * clampf(_plane_lead_t / PLANE_LEAD_EASE, 0.0, 1.0)
+	_plane_node.global_transform = Transform3D(turn, at)
 
 
 ## How far along its path the plane is (0 at the start, 1 leaving the area).
@@ -6968,6 +7023,7 @@ func _process_timed(dt: float) -> void:
 		cost["client: interpolate"] = int(cost.get("client: interpolate", 0)) + Time.get_ticks_usec() - t3
 		cost["client: frames"] = int(cost.get("client: frames", 0)) + 1
 	_show_plane()
+	_clear_air(dt)
 	if local_player:
 		local_player.ride_anchor = plane_position() if local_player.in_plane and not plane.is_empty() else Vector3.INF
 		# The plane's music aboard (a battle royale's ride), none once out (the fight is heard).
