@@ -13469,3 +13469,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - tools/slide_clip.gd renders a soldier stepping a way with a red mark where each foot came down
   ("old": the clips as cut), for a before/after GIF.
 - Unit 579, movement 95, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - Running sideways without the feet skidding across
+
+- Running straight to the side (2.2 m/s and up) the legs turned only 74 degrees (StrafeLegs.LEG_MAX
+  1.3), so the run's feet went 16 degrees off the way the body went and skidded across it at 0.55 to
+  1.1 m/s. The legs now turn up to 86 degrees (1.5): 0.1 to 0.35 m/s, the chest still turned back
+  square to the aim (TurnTwist); renders from in front look natural.
+- Unit 579, movement 95, match 45, op 61, net 146 checks: all pass.
