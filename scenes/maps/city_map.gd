@@ -7509,7 +7509,9 @@ func _parked_cars() -> void:
 					if absf(spot.x) > _half.x - 3.0 or absf(spot.y) > _half.y - 3.0 or _by_a_door(spot):
 						continue
 					var clear := true
-					for q: Vector2 in [spot + dir * 2.4, spot - dir * 2.4, spot + side * 1.1, spot - side * 1.1]:
+					# (Past a pickup's ends, 2.6 m from its middle: at 2.4 one stood its back corner in a
+					# house in Baghdad.)
+					for q: Vector2 in [spot + dir * 2.7, spot - dir * 2.7, spot + side * 1.1, spot - side * 1.1]:
 						if _in_building(q) or _in_a_car(q, 0.4):
 							clear = false
 							break

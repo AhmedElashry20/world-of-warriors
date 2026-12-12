@@ -66,10 +66,13 @@ CITIES = {
     # streets, Al-Shorja's souq and Al-Qishla by the Tigris, the river and the first of Al-Karkh across
     # it; yellow brick houses with shanasheel, the wooden bays of their upper floors ("baghdadi").
     "baghdad": {"city": "Baghdad", "city_ar": "بغداد", "district": "Al-Mutanabbi", "district_ar": "المتنبي",
-                "bbox": (33.3370, 44.3840, 33.3450, 44.3950), "style": "baghdadi", "levels": 2, "strict_names": True,
+                "bbox": (33.3324, 44.3783, 33.3504, 44.3998), "style": "baghdadi", "levels": 2, "strict_names": True,
+                # (2 km a side since 2026-12-12, the owner: the cities big; was 33.3370-33.3450, 44.3840-44.3950.)
                 # (The fighting round Al-Mutanabbi Street and Al-Qishla, not the densest square, which
                 # left both at its edge.)
-                "focus": (33.3414, 44.3890)},
+                "focus": (33.3414, 44.3890),
+                # (Its own fighting area, metres each way: the 2 km city plays bigger than 4 v 4's.)
+                "play_half": 300},
     # Tripoli's old city (Libya), from the owner's own extract: the walled medina between the Red
     # Castle (As-Saraya Al-Hamra) and the harbour, the Arch of Marcus Aurelius, the Qaramanli and
     # Gurgi mosques, the clock tower's square, Souq Al-Mushir; whitewashed houses with green and
@@ -114,6 +117,8 @@ STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link"
                 "unclassified": 7.0, "living_street": 5.0, "service": 5.0, "pedestrian": 6.0, "footway": 3.0,
                 "path": 2.5, "steps": 3.0, "track": 4.0, "cycleway": 2.5}
 LEVEL_H = 3.4
+# (m2) A building this big with others inside it is a compound's outline (see main).
+COMPOUND_OUTLINE = 20000.0
 
 
 def ground_kind(tags):
@@ -580,10 +585,34 @@ def number(v):
         return None
 
 
+# Houses of worship known by their names only (Baghdad maps churches, synagogues and shrines as plain
+# buildings, or a church's point as a place of worship without its religion): never houses to fight in.
+CHURCH_WORDS = ("church", "cathedral", "chapel", "synagogue", "monastery", "convent", "كنيسة", "كاتدرائية", "كنيس",
+                "معبد", "دير ", "التوراة")
+MOSQUE_WORDS = ("mosque", "جامع", "مسجد", "مرقد", "حضرة", "تكية")
+SHRINE_WORDS = ("shrine", "ضريح", "مقام ")
+
+
+def worship_by_name(tags):
+    """"mosque", "worship" or "" from a building's names alone (a church named as one, its religion
+    unmapped or mapped wrong)."""
+    names = " ".join(tags.get(k, "") for k in ("name", "name:en", "name:ar")).lower() + " "
+    worship_place = tags.get("amenity") == "place_of_worship"
+    if (worship_place and tags.get("religion") in ("christian", "jewish")) or any(w in names for w in CHURCH_WORDS):
+        return "worship"
+    if any(w in names for w in SHRINE_WORDS):
+        return "worship"
+    if (worship_place and tags.get("religion") == "muslim") or any(w in names for w in MOSQUE_WORDS):
+        return "mosque"
+    return ""
+
+
 def kind_of(tags):
     b = tags.get("building", "")
     if b in ("roof", "canopy"):
         return "roof"
+    if b in ("synagogue",) or (tags.get("amenity") == "place_of_worship" and tags.get("religion") in ("christian", "jewish")):
+        return "worship"
     if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
     if tags.get("name", "") in KNOWN_MOSQUES or tags.get("name:en", "") in KNOWN_MOSQUES or tags.get("name:ar", "") in KNOWN_MOSQUES:
@@ -687,6 +716,8 @@ def main():
                 tags = dict(tags, building="fort")
             poly = open_ring(pts)
             kind = kind_of(tags)
+            if kind in ("house", "public", "commercial") and worship_by_name(tags):
+                kind = worship_by_name(tags)
             if meta.get("strict_names") and not public_name(tags):
                 name, name_ar = "", ""
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
@@ -724,9 +755,12 @@ def main():
                 bd["name"] = tags.get("name:en", "") or ("" if arabic else nm)
                 bd["name_ar"] = tags.get("name:ar", "") or (nm if arabic else "")
                 # A place of worship's point makes its building a mosque (the Al-Shafi'i Mosque came
-                # in as a house: never a place to fight in).
+                # in as a house: never a place to fight in); a church's or a synagogue's, closed
+                # worship (Baghdad's Meskenta Church came in as a mosque, with a minaret).
                 if tags.get("amenity") == "place_of_worship" or nm in KNOWN_MOSQUES:
-                    bd["kind"] = "mosque"
+                    bd["kind"] = worship_by_name(tags) or "mosque"
+                elif worship_by_name(tags) and bd["kind"] not in ("mosque", "worship"):
+                    bd["kind"] = worship_by_name(tags)
                 break
     # Buildings mapped as multipolygon relations (big monuments: the Qalawun Complex, Al Fahidi
     # Fort, Qasr Al Hosn): the largest outer ring is the footprint.
@@ -769,6 +803,11 @@ def main():
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
                               "name": tags.get("name:en", "") if keep_name else "",
                               "name_ar": tags.get("name:ar", tags.get("name", "")) if keep_name else "", "src": "osm"})
+    # A building drawn round a whole compound (Baghdad's old Ministry of Defence: 127,000 m2 drawn
+    # as one house round 61 others, a 14 m block over them all): its own buildings stand, it goes.
+    outlines = [b for b in buildings if b["kind"] in ("house", "public", "commercial") and area(b["poly"]) > COMPOUND_OUTLINE
+                and sum(1 for o in buildings if o is not b and point_in(centre(o["poly"]), b["poly"])) >= 5]
+    buildings = [b for b in buildings if not any(b is o for o in outlines)]
     osm_polys = [b["poly"] for b in buildings]
     # Footpaths, service ways and walks mostly inside a building (a mall's passages, a covered
     # way): not streets one can walk along here.
@@ -786,6 +825,7 @@ def main():
         buildings = [b for b in buildings if b["kind"] in ("mosque", "worship") or not crossed_by_street(b["poly"], roads)]
         osm_polys = [b["poly"] for b in buildings]
     kept = dropped = on_road = 0
+    osm_centres = [centre(op) for op in osm_polys]
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:
         for line in f:
             feat = json.loads(line)
@@ -798,6 +838,13 @@ def main():
                 continue
             c = centre(poly)
             if any(point_in(c, op) for op in osm_polys):
+                dropped += 1
+                continue
+            # Nor one drawn over a mapped building, round it (Baghdad's Al-Jibah Ji Mosque, 82 m2,
+            # stood inside a 715 m2 footprint of its block: no street beside the mosque to be put
+            # down in).
+            xs, zs = [q[0] for q in poly], [q[1] for q in poly]
+            if any(min(xs) <= oc[0] <= max(xs) and min(zs) <= oc[1] <= max(zs) and point_in(oc, poly) for oc in osm_centres):
                 dropped += 1
                 continue
             if crossed_by_street(poly, streets):
@@ -816,7 +863,8 @@ def main():
     # The sea, from the coastline (Tripoli's harbour): OpenStreetMap maps it as a line, not a shape.
     for ring in sea_polygons(coasts, [fr.size()[0] / 2, fr.size()[1] / 2]):
         water.append({"poly": ring, "sea": True})
-    out = {k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")}
+    out = {"play_half": meta["play_half"]} if "play_half" in meta else {}
+    out.update({k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")})
     # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).
     if "focus" in meta:
         out["focus"] = fr.xz(*meta["focus"])

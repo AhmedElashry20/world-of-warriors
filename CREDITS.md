@@ -150,3 +150,10 @@ ODbL 1.0, kept cut to each city in tools/maps/footprints/), the creek and the Gu
 from where those footprints and the OpenStreetMap streets and buildings credited above leave the
 ground open, and the streets past each district follow the gaps between the footprints; the rest
 (where the footprints are missing) is generated.
+
+Baghdad (data/maps/baghdad.json, data/maps/baghdad_skyline.json): streets, names, landmarks and
+mapped buildings from OpenStreetMap, © OpenStreetMap contributors, under the Open Data Commons Open
+Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright), from the BBBike extract of
+Baghdad; the buildings OpenStreetMap lacks from Microsoft's Global ML Building Footprints
+(https://github.com/microsoft/GlobalMLBuildingFootprints, Iraq tile 122113313, ODbL 1.0). Both were
+put together for World of Warriors by tools/maps/import_city.py and tools/maps/skyline.py.
