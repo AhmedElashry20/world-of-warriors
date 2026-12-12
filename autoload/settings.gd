@@ -84,6 +84,8 @@ var touch_gyro: int = 0
 ## The lobby's choice for "Go": the match mode and the map (a city district, or the town).
 var lobby_mode: String = "tdm"
 var lobby_map: String = "riyadh"
+## The battle's squad: 1 alone, 2 a pair, 4 a squad.
+var lobby_squad: int = 4
 ## The squad the player plays with (Squads: a code shared with friends; "" for none). Sent to a team
 ## match's server so friends land on one team.
 var squad_code: String = ""
@@ -180,6 +182,9 @@ func load_settings() -> void:
 	touch_gyro = clampi(int(_num(cf.get_value("touch", "gyro", touch_gyro), touch_gyro)), 0, 2)
 	lobby_mode = String(cf.get_value("lobby", "mode", lobby_mode))
 	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
+	lobby_squad = int(cf.get_value("lobby", "squad", lobby_squad))
+	if not lobby_squad in [1, 2, 4]:
+		lobby_squad = 4
 	squad_code = Squads.clean(cf.get_value("lobby", "squad", ""))
 	loadout_primary = int(_num(cf.get_value("lobby", "primary", loadout_primary), loadout_primary))
 	story_done = String(cf.get_value("story", "done", story_done))
@@ -241,6 +246,7 @@ func save_settings() -> void:
 	cf.set_value("touch", "gyro", touch_gyro)
 	cf.set_value("lobby", "mode", lobby_mode)
 	cf.set_value("lobby", "map", lobby_map)
+	cf.set_value("lobby", "squad", lobby_squad)
 	cf.set_value("lobby", "squad", squad_code)
 	cf.set_value("lobby", "primary", loadout_primary)
 	if not story_done.is_empty():
@@ -356,6 +362,8 @@ func set_value(key: String, value: Variant) -> void:
 			lobby_mode = String(value)
 		"lobby_map":
 			lobby_map = String(value)
+		"lobby_squad":
+			lobby_squad = int(value) if int(value) in [1, 2, 4] else 4
 		"squad_code":
 			squad_code = Squads.clean(value)
 		"loadout_primary":

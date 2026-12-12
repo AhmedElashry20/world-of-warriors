@@ -447,6 +447,7 @@ func _run() -> void:
 			server._damage(server.ZONE_KILLER, null, p, 999.0, false)
 	await _frames(5)
 	check(m.phase == TdmMatch.Phase.RESULTS and m.winner == 0, "with team 1 all down, team 0 wins the round (phase %d, winner %d)" % [m.phase, m.winner])
+	check(m.place_of(1) == 2 and m.place_of(0) == 1, "the fallen team is second, the winners first (%d, %d)" % [m.place_of(1), m.place_of(0)])
 	# The next round: everyone back, a new circle.
 	var back := await _wait_until(func() -> bool:
 		return m.phase == TdmMatch.Phase.PLAYING and fallen.alive and server.zone != null, m.rules.results + m.rules.warmup + 5.0)

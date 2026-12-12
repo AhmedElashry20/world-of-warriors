@@ -69,6 +69,9 @@ const TEAM_SPAWN_TRIES := 24
 ## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
 ## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
 const SERVER_TEAM_OP := 50
+## A combat operation on a phone: bodies in all (squads of OP_SQUAD unless the lobby picks 1 or 2).
+const OP_DEVICE_BODIES := 32
+const OP_SQUAD := 4
 const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
 ## Players farther than FAR_PLAYER metres from a client go to it once in FAR_EVERY snapshots, a
@@ -1015,16 +1018,17 @@ func _deal_start_places() -> void:
 	var placed := [[], []]
 	for id in players:
 		var team := tdm.team_of(id)
-		var pts: Array = dealt[team] if team >= 0 else []
+		var side := team % 2 if team >= 0 else -1
+		var pts: Array = dealt[side] if side >= 0 else []
 		# (A story's own places, not the map's team points: a player who had joined before
 		# play started was dealt one of those, 200 m from the mission's start.)
 		if story or pts.is_empty():
 			(players[id] as NetPlayer).respawn(_team_spawn(team))
 			continue
-		var at := SpawnDeal.place_for(pts, next[team], placed[team], _spawn_room)
-		(placed[team] as Array).append(at)
+		var at := SpawnDeal.place_for(pts, next[side], placed[side], _spawn_room)
+		(placed[side] as Array).append(at)
 		(players[id] as NetPlayer).respawn(at)
-		next[team] += 1
+		next[side] += 1
 		if match_mode == "op":
 			(players[id] as NetPlayer).loadout.strip_primary()
 
@@ -1077,11 +1081,13 @@ func _team_spawn(team: int) -> Vector3:
 func _team_points(team: int) -> Array:
 	if team < 0:
 		return []
-	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
-	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
-		points = (map as CityMap).team_spawns[team]
+	# (A combat operation's many squads stand at the two sides' points before the plane: team % 2.)
+	var side := team % 2
+	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[side]
+	if map is CityMap and not (map as CityMap).team_spawns[side].is_empty():
+		points = (map as CityMap).team_spawns[side]
 	if match_mode == "cp" and map is CityMap:
-		var near: Array = _cp_spawns()[team]
+		var near: Array = _cp_spawns()[side]
 		if near.size() >= 3:
 			points = near
 	return points
@@ -1879,8 +1885,10 @@ func _bot_enemies(bot_id: int, cache := {}) -> Array:
 ## big map they meet in about the time they would in the town.
 func _push_patrol(patrol: PackedVector3Array, team: int) -> PackedVector3Array:
 	# (A bot with no team yet, -1, keeps its own patrol: 1 - team was index 2, 2026-12-12.)
-	if team < 0 or team > 1:
+	if team < 0:
 		return patrol
+	# (A combat operation's squads: the side its points are on.)
+	team = team % 2
 	var key := "%d_%d" % [team, patrol.size()]
 	if _push_cache.has(key):
 		return _push_cache[key]
@@ -5326,7 +5334,9 @@ func _apply_mode_rules() -> void:
 	var size := int(GameState.cli.get("team-size", Settings.debug_team_size))
 	if size <= 0 and is_server_only():
 		size = SERVER_TEAM_OP if match_mode == "op" else SERVER_TEAM
-	if size > 0 and match_mode != "story":
+	if match_mode == "op":
+		_apply_squads(size)
+	elif size > 0 and match_mode != "story":
 		tdm.rules = tdm.rules.duplicate()
 		tdm.rules.team_size = size
 	match match_mode:
@@ -5361,6 +5371,21 @@ func _apply_mode_rules() -> void:
 			tdm.score_limit = 1 << 30
 
 
+## A combat operation is many squads against each other (the owner, Dec 12: "اللعب بقا داخل الجيم
+## شوف هتلاقي فيه نقص كتير"; until then two teams of four on a phone): one alone, a pair or four, as
+## chosen in the lobby (GameState.net_launch "squad", or --wow-squad), each its own team, as many as
+## make OP_DEVICE_BODIES on a phone or two sides' worth (2 x size) on a server. `size` is the old
+## team size (both sides together: 2 x size bodies) when the server or [debug] sets one.
+func _apply_squads(size: int) -> void:
+	var squad := int(GameState.cli.get("squad", GameState.net_launch.get("squad", OP_SQUAD)))
+	squad = squad if squad in [1, 2, 4] else OP_SQUAD
+	var bodies := int(GameState.cli.get("op-bodies", size * 2 if size > 0 else OP_DEVICE_BODIES))
+	bodies = clampi(bodies, squad * 2, 100)
+	tdm.rules = tdm.rules.duplicate()
+	tdm.rules.team_size = squad
+	tdm.set_team_count(ceili(float(bodies) / squad))
+
+
 ## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
 ## round), closed tick by tick while playing; everyone alive outside it loses health.
 func _tick_zone(dt: float, started: int) -> void:
@@ -5384,10 +5409,31 @@ func _tick_zone(dt: float, started: int) -> void:
 	var t_kn := Time.get_ticks_usec()
 	_tick_knocked(dt)
 	cost["circle: knocked"] = int(cost.get("circle: knocked", 0)) + Time.get_ticks_usec() - t_kn
-	# The last team with anyone alive wins the round (nobody left: a draw).
+	# The last squad with anyone alive wins the round (nobody left: a draw); each squad that falls
+	# before gets its place (the squads still in, plus one), as a battle royale counts it.
 	var alive := alive_per_team()
-	if alive[0] == 0 or alive[1] == 0:
-		tdm.end_round(TdmMatch.DRAW if alive[0] == alive[1] else (0 if alive[0] > 0 else 1))
+	var left := 0
+	var last := TdmMatch.DRAW
+	for t in alive.size():
+		if alive[t] > 0:
+			left += 1
+			last = t
+	for t in alive.size():
+		if alive[t] == 0 and tdm.teams.values().has(t):
+			tdm.team_out(t, left)
+	if left <= 1:
+		tdm.end_round(last if left == 1 else TdmMatch.DRAW)
+		return
+	# (Out of time with squads still in: the one with the most standing; kills never decide it.)
+	if tdm.clock <= dt * 1.5:
+		var most := TdmMatch.DRAW
+		for t in alive.size():
+			if alive[t] > 0 and (most < 0 or alive[t] > alive[most]):
+				most = t
+		for t in alive.size():
+			if alive[t] > 0 and t != most:
+				tdm.team_out(t, 1)
+		tdm.end_round(most)
 		return
 	zone.tick(dt)
 	_tick_airdrop(dt)
@@ -5921,11 +5967,23 @@ func alive_per_team() -> PackedInt32Array:
 	var out := PackedInt32Array([0, 0])
 	if tdm == null:
 		return out
+	out.resize(maxi(tdm.team_count, 2))
 	for id in players:
 		var t := tdm.team_of(id)
+		if t >= out.size():
+			out.resize(t + 1)
 		if t >= 0 and (players[id] as NetPlayer).alive:
 			out[t] += 1
 	return out
+
+
+## Combat operation: how many squads still have someone alive.
+func squads_left() -> int:
+	var n := 0
+	for c in alive_per_team():
+		if c > 0:
+			n += 1
+	return n
 
 
 ## The fighting area (X/Z): a district's square, or the town's streets.
@@ -7637,5 +7695,5 @@ func _tension_state() -> Dictionary:
 	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
 	var up := alive_per_team()
 	return {"playing": tdm.phase == TdmMatch.Phase.PLAYING, "wanted_me": wanted_id != 0 and wanted_id == me,
-		"op": match_mode == "op", "standing": up[0] + up[1], "clock": tdm.clock,
+		"op": match_mode == "op", "standing": Array(up).reduce(func(a: int, b: int) -> int: return a + b, 0), "clock": tdm.clock,
 		"gap": tdm.scores[0] - tdm.scores[1], "limit": tdm.limit()}

@@ -42,6 +42,7 @@ const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["
 ## TEAM_KINDS); the war of armies (not built yet: shown, locked); the story.
 const LOBBY_CARDS := [["training", "mode.training", "mode.training_line"], ["op", "mode.battle", "mode.battle_line"],
 	["team", "mode.team", "mode.team_line"], ["war", "mode.war", "mode.war_line"], ["story", "mode.story", "mode.story_line"]]
+const SQUAD_SIZES := [[1, "lobby.solo"], [2, "lobby.duo"], [4, "lobby.squad4"]]
 const TEAM_KINDS := [["tdm", "mode.tdm"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"]]
 var _chosen: Label
 var _go: Button
@@ -490,6 +491,19 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 			k.button_pressed = _pick_kind == kind
 			k.add_theme_font_size_override("font_size", 15)
 			kinds.add_child(k)
+	# The battle: alone, a pair or a squad of four (the owner, Dec 12), before the city.
+	if _pick_tab == "op":
+		var sizes := UIKit.hbox(6)
+		body.add_child(sizes)
+		var sg := ButtonGroup.new()
+		for pair: Array in SQUAD_SIZES:
+			var n: int = pair[0]
+			var k := UIKit.button(pair[1], func() -> void: Settings.set_value("lobby_squad", n), &"Tab")
+			k.toggle_mode = true
+			k.button_group = sg
+			k.button_pressed = Settings.lobby_squad == n
+			k.add_theme_font_size_override("font_size", 15)
+			sizes.add_child(k)
 	# The story: its difficulty, before the mission.
 	if _pick_tab == "story":
 		var diff := UIKit.button("", func() -> void: pass, &"Small")
@@ -1006,7 +1020,7 @@ func _show_range() -> void:
 
 
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:
-	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777}
+	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777, "squad": Settings.lobby_squad}
 	var mode_key := "mode.tdm" if match_mode == "tdm" else ""
 	for pair: Array in LOBBY_MODES:
 		if pair[0] == match_mode:

@@ -252,14 +252,28 @@ func _process_timed(dt: float) -> void:
 	var op: bool = session.get("match_mode") == "op"
 	# A combat operation shows who is still standing on each side, not kills.
 	var counts: PackedInt32Array = session.alive_per_team() if op else m.scores
-	_ours.text = str(counts[mine])
-	_theirs.text = str(counts[1 - mine])
+	var ours: int = counts[mine] if mine < counts.size() else 0
+	var all_up := 0
+	var squads := 0
+	for c in counts:
+		all_up += c
+		squads += 1 if c > 0 else 0
+	# (A combat operation's many squads: everyone else standing is the second row.)
+	var theirs: int = all_up - ours if op else counts[1 - mine]
+	_ours.text = str(ours)
+	_theirs.text = str(theirs)
 	var secs := ceili(maxf(m.clock, 0.0))
 	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
-	# A combat operation's bars are out of the bigger side; the others out of the score to win.
-	_score = [counts[mine], counts[1 - mine], maxi(counts[0], counts[1]) if op else m.limit(), _clock.text]
+	# A combat operation's bars: the squad out of its size, the others out of all who are left; the
+	# other modes' out of the score to win.
+	_score = [ours, theirs, maxi(theirs, 1) if op else m.limit(), _clock.text]
+	if op:
+		_score.append(maxi(m.rules.team_size, 1))
 	var mine_stats: Array = m.stats.get(_me(), [0, 0, 0])
-	_left_line = Loc.fmt("match.left_kills", {"left": counts[0] + counts[1], "kills": mine_stats[0]}) if op else ""
+	if op and m.rules.team_size > 1:
+		_left_line = Loc.fmt("match.left_squads", {"left": all_up, "squads": squads, "kills": mine_stats[0]})
+	else:
+		_left_line = Loc.fmt("match.left_kills", {"left": all_up, "kills": mine_stats[0]}) if op else ""
 	_update_banner(dt, session.get("zone") if op and m.phase == TdmMatch.Phase.PLAYING else null)
 	_feed.offset_top = 112.0 * size.y / 720.0
 	_score_panel.queue_redraw()
@@ -492,7 +506,8 @@ func _draw_score() -> void:
 		var bx := at.x + 40.0 * s
 		var bar := Rect2(bx, y + 8.0 * s, bar_w, 6.0 * s)
 		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
-		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar_w * clampf(float(n) / maxf(float(_score[2]), 1.0), 0.0, 1.0), bar.size.y)), col)
+		var of: float = float(_score[4]) if k == 0 and _score.size() > 4 else float(_score[2])
+		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar_w * clampf(float(n) / maxf(of, 1.0), 0.0, 1.0), bar.size.y)), col)
 	# The score to win at the bars' end, the clock under them.
 	var cap := int(13 * s)
 	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))

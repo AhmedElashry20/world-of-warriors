@@ -40,6 +40,12 @@ var kills_score := true
 var score_limit := 0
 ## Matches played on this server (a new one starts after each results screen).
 var round := 1
+## How many teams play: TEAMS in the team modes; a combat operation's squads, each a team of
+## rules.team_size (one alone, a pair or four, as the player chose), many against each other
+## (set_team_count). The last squad with anyone standing wins; the others get their place.
+var team_count := TEAMS
+## Combat operation: team -> the place it finished (1 the last standing), set as each squad falls.
+var places := {}
 
 
 func _init(match_rules: MatchRules = null) -> void:
@@ -53,6 +59,8 @@ func _init(match_rules: MatchRules = null) -> void:
 func join(id: int, prefer := -1) -> int:
 	if teams.has(id):
 		return teams[id]
+	if team_count > TEAMS:
+		return _join_squad(id, prefer)
 	var h0 := _count(0, true)
 	var h1 := _count(1, true)
 	var team := 0 if h0 < h1 or (h0 == h1 and _count(0) <= _count(1)) else 1
@@ -61,6 +69,46 @@ func join(id: int, prefer := -1) -> int:
 	teams[id] = team
 	stats[id] = [0, 0, 0]
 	return team
+
+
+## Many squads: a squad mate's squad while it has room, else the first squad that already has
+## humans and room (as a game fills a squad with strangers), else the emptiest squad.
+func _join_squad(id: int, prefer: int) -> int:
+	var size := maxi(rules.team_size, 1)
+	var team := -1
+	if prefer >= 0 and prefer < team_count and _count(prefer, true) < size:
+		team = prefer
+	if team < 0:
+		for t in team_count:
+			var h := _count(t, true)
+			if h > 0 and h < size:
+				team = t
+				break
+	if team < 0:
+		for t in team_count:
+			if team < 0 or _count(t, true) < _count(team, true):
+				team = t
+	teams[id] = team
+	stats[id] = [0, 0, 0]
+	return team
+
+
+## Plays with `n` teams (at least TEAMS): a combat operation's squads.
+func set_team_count(n: int) -> void:
+	team_count = maxi(n, TEAMS)
+	scores.resize(team_count)
+	scores.fill(0)
+
+
+## Combat operation: `team` has nobody standing and `left` teams still have someone: its place.
+func team_out(team: int, left: int) -> void:
+	if team >= 0 and not places.has(team):
+		places[team] = left + 1
+
+
+## The place `team` finished, 0 while it is still in.
+func place_of(team: int) -> int:
+	return int(places.get(team, 0))
 
 
 func leave(id: int) -> void:
@@ -79,7 +127,7 @@ func balance_bots(next_bot_id: int) -> Dictionary:
 	var add: Array[int] = []
 	var remove: Array[int] = []
 	var size := rules.team_size if fill_bots else 0
-	for team in TEAMS:
+	for team in team_count:
 		var have := _count(team)
 		while have > size:
 			var bot := _a_bot(team, remove)
@@ -178,6 +226,8 @@ func end_round(team: int) -> void:
 	phase = Phase.RESULTS
 	clock = rules.results
 	winner = team
+	if team >= 0:
+		places[team] = 1
 
 
 func limit() -> int:
@@ -188,7 +238,7 @@ func limit() -> int:
 func add_points(earned: PackedInt32Array) -> bool:
 	if phase != Phase.PLAYING:
 		return false
-	for t in TEAMS:
+	for t in mini(team_count, earned.size()):
 		scores[t] += earned[t]
 	if scores[0] >= limit() or scores[1] >= limit():
 		_finish()
@@ -205,7 +255,8 @@ func from_array(a: Array) -> void:
 		return
 	phase = a[0]
 	clock = a[1]
-	scores = PackedInt32Array([a[2], a[3]])
+	scores[0] = a[2]
+	scores[1] = a[3]
 	winner = a[4]
 	round = a[5]
 
@@ -220,7 +271,9 @@ func _restart() -> void:
 	phase = Phase.WARMUP
 	clock = rules.warmup
 	scores = PackedInt32Array([0, 0])
+	scores.resize(team_count)
 	winner = DRAW
+	places = {}
 	round += 1
 	for id in stats:
 		stats[id] = [0, 0, 0]

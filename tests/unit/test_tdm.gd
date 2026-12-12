@@ -148,3 +148,34 @@ func test_match_xp_is_paid_once_per_match() -> void:
 	check(back.take_match_xp(a, 65.0, c) == -1, "nor after a save and a load")
 	check(back.take_match_xp(TdmMatch.match_txn("5f3a0001", 2), 65.0, c) >= 0, "the next round pays")
 	check(back.take_match_xp("", 65.0, c) == -1, "no id, no payment")
+
+
+## A combat operation of many squads (the owner, Dec 12): each squad its own team, squad mates
+## together, every other squad an enemy, and each squad's place as it falls.
+func test_many_squads() -> void:
+	var r := MatchRules.new()
+	r.team_size = 2
+	var m := TdmMatch.new(r)
+	m.set_team_count(6)
+	check_eq(m.scores.size(), 6, "a score for each squad")
+	var a := m.join(1)
+	var b := m.join(2)
+	check_eq(a, b, "a second player fills the first player's pair")
+	var c := m.join(3)
+	check(c != a, "a third goes to another squad: the pair is full")
+	var added: Array = m.balance_bots(-1)["added"]
+	check_eq(added.size(), 12 - 3, "bots make up every squad (6 pairs, 3 players)")
+	var per := {}
+	for id: int in m.teams:
+		per[m.teams[id]] = int(per.get(m.teams[id], 0)) + 1
+	check(per.size() == 6 and per.values().all(func(n: int) -> bool: return n == 2), "six squads of two")
+	check(m.enemies(1, 3) and not m.enemies(1, 2), "another squad is an enemy, a squad mate is not")
+	m.team_out(c, 4)
+	check_eq(m.place_of(c), 5, "a squad that falls with four still in finishes fifth")
+	m.team_out(c, 1)
+	check_eq(m.place_of(c), 5, "its place is kept")
+	m.phase = TdmMatch.Phase.PLAYING
+	m.end_round(a)
+	check(m.winner == a and m.place_of(a) == 1, "the last squad standing wins, first")
+	var solo := TdmMatch.new()
+	check_eq(solo.team_count, TdmMatch.TEAMS, "the team modes keep two teams")
