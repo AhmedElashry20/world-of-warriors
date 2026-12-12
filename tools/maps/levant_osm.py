@@ -33,7 +33,8 @@ from import_city import CITIES, Frame, point_in, public_name  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 MARGIN = 0.003  # degrees, about 300 m
 # The districts' bounds before they grew (Dec 12): their skyline files were made round these.
-OLD_BBOX = {"damascus": (33.5080, 36.3010, 33.5140, 36.3100), "beirut": (33.8930, 35.4990, 33.9010, 35.5100)}
+OLD_BBOX = {"damascus": (33.5080, 36.3010, 33.5140, 36.3100), "beirut": (33.8930, 35.4990, 33.9010, 35.5100),
+            "amman": (31.9480, 35.9300, 31.9560, 35.9410)}
 
 
 def reframe_skyline(city, new, size):

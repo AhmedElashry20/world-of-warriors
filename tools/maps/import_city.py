@@ -59,7 +59,10 @@ CITIES = {
     # between the Roman theatre and the hills, limestone houses stepping up the slopes (the
     # Levant's stone, as Damascus's).
     "amman": {"city": "Amman", "city_ar": "عمّان", "district": "Al-Balad", "district_ar": "وسط البلد",
-              "bbox": (31.9480, 35.9300, 31.9560, 35.9410), "style": "damascene", "levels": 3, "strict_names": True},
+              # (2 km by 1.45 km, Dec 12, was 1 km by 0.9: Al-Balad from the Jordan Museum to past
+              # the Roman Theater, and up to the Citadel; the fighting stays in the old centre.)
+              "bbox": (31.9450, 35.9250, 31.9580, 35.9460), "style": "damascene", "levels": 3, "strict_names": True,
+              "focus": (31.9520, 35.9355)},
     # Deira, Dubai (2026-10-29, from the owner's GCC extract): the gold and spice souqs by the
     # creek, close lanes of two- and three-floor Gulf shops and houses. (Kuwait's Al-Mubarakiya was
     # tried first: 164 buildings only, with the seat of government and a court in it; not kept.)

@@ -136,9 +136,10 @@ drawn from code, both by tools/assets/make_damascene_textures.py.
 Amman's and Beirut's buildings between the mapped ones come from Microsoft's Global ML Building
 Footprints (https://github.com/microsoft/GlobalMLBuildingFootprints), under the Open Data Commons
 Open Database License (ODbL) 1.0, added by tools/maps/levant_footprints.py (marked "ms" in
-data/maps/amman.json and beirut.json); Damascus's and Beirut's, imported again over their grown
+data/maps/amman.json and beirut.json); all three cities', imported again over their grown
 districts by tools/maps/levant_osm.py, the same way.
 The districts' streets, their names, buildings, walls, gates and landmarks are map data
 © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), under the Open Database
 License (ODbL) 1.0; Damascus's and Beirut's from the BBBike extracts of December 6, 2026
-(https://download.bbbike.org), by tools/maps/levant_osm.py and import_city.py.
+(https://download.bbbike.org), Amman's from a BBBike custom extract of December 12, 2026
+(https://extract.bbbike.org), by tools/maps/levant_osm.py and import_city.py.
