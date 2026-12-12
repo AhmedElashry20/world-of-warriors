@@ -852,3 +852,422 @@ static func door(map: Node, st: SurfaceTool, mid: Vector2, dir: Vector2, out: Ve
 		map._opening(st, mid + dir * side * 0.16 + out * 0.06, dir, out, 0.08, 1.15, 0.08, Color(0.12, 0.11, 0.1))
 	map._opening(st, mid + out * 0.05, dir, out, 0.07, 0.0, h_door, dark)
 	return true
+
+
+# --- The roofs ----------------------------------------------------------------
+# Called from CityMap.build after the souq (main thread), on the server too. Al-Balad from the plane
+# (the owner, 2026-12-12: from the plane the city looked like boxes): each flat roof its own finish
+# (lime-washed, grey cement, sun-bleached stone, a dark patch of tar here and there), and on it what
+# the old houses' roofs carry today: water tanks, the stair's room, split air-conditioners' outdoor
+# units, a dish, and on some a wooden lattice screen round a corner of the roof terrace, where the
+# family sat out of sight (the shared roof props leave Hijazi roofs bare: CityMap._roof_props).
+# Tanks, rooms and screens are solid (one collision body); the rest is drawn only. Drawn as one mesh
+# per ROOF_CELL square for the finish and one for the rest (two draw calls), no shadows, to ROOF_FAR.
+const ROOF_CELL := 240.0
+## The roofs' grain: the smooth grey plaster already in assets/textures (CC0: CREDITS.md), one
+## picture to 1 / ROOF_GRAIN_SCALE metres, its warm brown mean (CityMap.WALL_MEANS) lifted to a
+## light neutral grey by ROOF_LIFT, so each roof's own tone shows.
+const ROOF_GRAIN := "res://assets/textures/grey_plaster_03/grey_plaster_03_diff_1k.jpg"
+const ROOF_GRAIN_SCALE := 0.2
+const ROOF_LIFT := Color(1.25, 1.38, 1.6)
+const ROOF_FAR := 700.0
+const ROOF_REACH := 120.0
+## Each roof's finish (sRGB): lime-wash, cement grey, bleached coral stone, old grey, warm plaster.
+const ROOF_TONES := [Color(0.95, 0.92, 0.86), Color(0.72, 0.69, 0.63), Color(0.88, 0.8, 0.68), Color(0.6, 0.58, 0.54),
+	Color(0.92, 0.84, 0.72), Color(0.82, 0.8, 0.75), Color(0.78, 0.68, 0.57), Color(0.86, 0.86, 0.84)]
+const TAR := Color(0.27, 0.27, 0.28)
+## The roof finish stands this far in from the walls (inside the parapet) and this far over the roof.
+const SKIN_IN := 0.3
+const SKIN_UP := 0.03
+## The darker band along the parapet's foot.
+const EDGE_BAND := 0.45
+const AC_SIZE := Vector3(0.86, 0.62, 0.36)
+const AC_BODY := Color(0.88, 0.88, 0.86)
+const SCREEN_H := 2.1
+const SCREEN_THICK := 0.1
+const SCREEN_SHARE := 3
+
+
+static func roofs(map: Node) -> Dictionary:
+	var counts := {"roofs": 0, "tanks": 0, "rooms": 0, "ac": 0, "dishes": 0, "screens": 0, "cells": 0}
+	map._tint = Color.WHITE
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(ROOF_REACH)
+	var tools := {}
+	var mat: StandardMaterial3D = null
+	var skin_mat: StandardMaterial3D = null
+	if not map.server_only:
+		mat = StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.roughness = 0.85
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# The roofs' finish: the plaster's grain and stains laid from above (no UVs needed), its
+		# darkness lifted back so the roof keeps its own tone (ROOF_LIFT).
+		skin_mat = StandardMaterial3D.new()
+		skin_mat.vertex_color_use_as_albedo = true
+		skin_mat.vertex_color_is_srgb = true
+		skin_mat.albedo_texture = load(ROOF_GRAIN)
+		skin_mat.albedo_color = ROOF_LIFT
+		skin_mat.uv1_triplanar = true
+		skin_mat.uv1_world_triplanar = true
+		skin_mat.uv1_scale = Vector3.ONE * ROOF_GRAIN_SCALE
+		skin_mat.roughness = 1.0
+		skin_mat.metallic_specular = 0.25
+	# Kept clear: a roof stair's head and the places and ways the bots use on roofs (as the shared
+	# roof props keep them).
+	var heads: Array[Vector2] = []
+	var holes: Array[PackedVector2Array] = []
+	for rs: Dictionary in map.roof_stairs:
+		heads.append((rs["start"] as Vector2) + (rs["dir"] as Vector2) * float(rs["run"]))
+		holes.append(rs["hole"])
+	for hs: Dictionary in map.house_spots:
+		if not hs.get("roof", false):
+			continue
+		for q: Vector3 in [hs["to"]] + Array(hs["via"]):
+			if q.y > 1.0:
+				heads.append(Vector2(q.x, q.z))
+	var faces := PackedVector3Array()
+	for b: Dictionary in map.data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial"] or b.get("tiled", false):
+			continue
+		var h: float = b["height"]
+		if h < 4.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		var c := _centroid(poly)
+		if not area.has_point(c) or map._under_another(c, b):
+			continue
+		var foot := absf(map._area(poly))
+		if foot < 20.0:
+			continue
+		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
+		var st: SurfaceTool = null
+		if mat:
+			var key := Vector2i(floori(c.x / ROOF_CELL), floori(c.y / ROOF_CELL))
+			if not tools.has(key):
+				var pair: Array[SurfaceTool] = []
+				for m: Material in [skin_mat, mat]:
+					var t := SurfaceTool.new()
+					t.begin(Mesh.PRIMITIVE_TRIANGLES)
+					t.set_material(m)
+					pair.append(t)
+				tools[key] = pair
+			st = tools[key][1]
+			_skin(tools[key][0], poly, h, hh, holes)
+		counts["roofs"] += 1
+		var placed: Array[Vector2] = []
+		var reach := sqrt(foot) * 0.45
+		# The stair's room: on two roofs in three of three floors or more.
+		if int(b["levels"]) >= 3 and foot >= 60.0 and hh % 3 != 0:
+			var room: Array = map._stair_room_spot(poly, heads, b)
+			if not room.is_empty():
+				map._stair_room(st, faces, room[0], room[1], h)
+				counts["rooms"] += 1
+				var al: Vector2 = room[1]
+				placed.append(room[0])
+				placed.append((room[0] as Vector2) + al * 1.2)
+				placed.append((room[0] as Vector2) - al * 1.2)
+				placed.append((room[0] as Vector2) + Vector2(-al.y, al.x) * (CityMap.STAIR_ROOM.z * 0.5 + 0.9))
+		# Water tanks: one to three (bigger roofs more), on a few roofs none.
+		var want := 0 if hh % 6 == 0 else clampi(int(foot / 120.0) + 1, 1, 3)
+		var start := placed.size()
+		for k in want * 6:
+			if placed.size() - start >= want:
+				break
+			var at := c + Vector2.from_angle(float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0) * reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
+			if not _clear(map, at, poly, b, 1.4, placed, 2.0, heads, 3.0):
+				continue
+			placed.append(at)
+			var u := float(posmod(hh + k * 17, 100)) / 100.0
+			map._water_tank(st, faces, at, h, 0.5 + 0.3 * u, 1.0 + 0.5 * u, CityMap.TANK_COLOURS[posmod(hh / 3 + k, CityMap.TANK_COLOURS.size())])
+			counts["tanks"] += 1
+		# The longest wall's way: the units and the screen square to the house.
+		var along := Vector2.RIGHT
+		var best := 0.0
+		for i in poly.size():
+			var e := poly[(i + 1) % poly.size()] - poly[i]
+			if e.length() > best:
+				best = e.length()
+				along = e / best
+		# Split air-conditioners' outdoor units: one to four, drawn only.
+		var units := 1 + posmod(hh / 13, 3) + (1 if foot > 150.0 else 0)
+		var done := 0
+		for k in units * 5:
+			if done >= units:
+				break
+			var at := c + Vector2.from_angle(float(posmod(hh * 3 + k * 97, 360)) * PI / 180.0) * reach * (0.35 + 0.65 * float(posmod(hh / 3 + k * 41, 100)) / 100.0)
+			if not _clear(map, at, poly, b, 0.8, placed, 1.3, heads, 2.2):
+				continue
+			placed.append(at)
+			done += 1
+			if st:
+				_ac_unit(st, at, h, along if posmod(hh + k, 2) == 0 else Vector2(-along.y, along.x))
+			counts["ac"] += 1
+		# A dish on one roof in three.
+		if posmod(hh / 11, 3) == 0:
+			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
+			if _clear(map, dish_at, poly, b, 1.0, placed, 1.4, heads, 2.2):
+				placed.append(dish_at)
+				if st:
+					map._dish(st, dish_at, h)
+				counts["dishes"] += 1
+		# The terrace screen: on one roof in SCREEN_SHARE of three floors or more, along a wall
+		# other than the longest (the stair's room stands by that one).
+		if int(b["levels"]) >= 3 and posmod(hh / 17, SCREEN_SHARE) == 0:
+			if _screen(map, st, faces, poly, h, hh, placed, heads, b):
+				counts["screens"] += 1
+	if not faces.is_empty():
+		var body := StaticBody3D.new()
+		body.name = "HijaziRoofs"
+		body.set_meta("surface", 1)
+		map.add_child(body)
+		var shape := CollisionShape3D.new()
+		var trimesh := ConcavePolygonShape3D.new()
+		trimesh.set_faces(faces)
+		trimesh.backface_collision = true
+		shape.shape = trimesh
+		body.add_child(shape)
+	for key: Vector2i in tools:
+		for k in 2:
+			var mi := MeshInstance3D.new()
+			mi.name = "HijaziRoofs_%s_%d_%d" % [["skin", "props"][k], key.x, key.y]
+			mi.mesh = (tools[key][k] as SurfaceTool).commit()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = ROOF_FAR
+			map.add_child(mi)
+	counts["cells"] = tools.size()
+	return counts
+
+
+## Whether `at` is on this roof, `margin` from its walls, not under another building, and clear of
+## what is already placed and of the bots' ways.
+static func _clear(map: Node, at: Vector2, poly: PackedVector2Array, own: Dictionary, margin: float,
+		placed: Array[Vector2], apart: float, heads: Array[Vector2], head_apart: float) -> bool:
+	if not map._well_inside(at, poly, margin) or map._under_another(at, own):
+		return false
+	for p in placed:
+		if p.distance_to(at) < apart:
+			return false
+	for q in heads:
+		if q.distance_to(at) < head_apart:
+			return false
+	return true
+
+
+## The roof's finish: the footprint SKIN_IN in from the walls, SKIN_UP over the roof, round any
+## opening of a flight up to it; a dark patch of tar on one roof in three.
+static func _skin(st: SurfaceTool, poly: PackedVector2Array, h: float, hh: int, holes: Array[PackedVector2Array]) -> void:
+	var tone: Color = ROOF_TONES[posmod(hh / 5, ROOF_TONES.size())]
+	tone = tone.darkened(float(posmod(hh / 37, 10)) * 0.012)
+	var pieces: Array = Geometry2D.offset_polygon(poly, -SKIN_IN)
+	var inner: Array = Geometry2D.offset_polygon(poly, -SKIN_IN - EDGE_BAND)
+	var mine: Array[PackedVector2Array] = []
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for q in poly:
+		box = box.expand(q)
+	for hole in holes:
+		if box.has_point(hole[0]) and Geometry2D.is_point_in_polygon(_centroid(hole), poly):
+			mine.append(hole)
+	# The band along the parapet (where the dust and the rain's dirt lie), the roof inside it.
+	for layer: Array in [[pieces, tone.darkened(0.14), 0.0], [inner, tone, 0.008]]:
+		for piece: PackedVector2Array in layer[0]:
+			var parts: Array = [piece]
+			for hole in mine:
+				var next: Array = []
+				for p: PackedVector2Array in parts:
+					next.append_array(_minus(p, hole, 2))
+				parts = next
+			for p: PackedVector2Array in parts:
+				if p.size() >= 3:
+					_flat(st, p, h + SKIN_UP + float(layer[2]), layer[1])
+	if posmod(hh / 23, 3) == 0 and not pieces.is_empty():
+		var c := _centroid(poly)
+		var d := Vector2.from_angle(float(posmod(hh, 180)) * PI / 180.0)
+		var w := 1.2 + float(posmod(hh / 7, 20)) * 0.1
+		var patch := PackedVector2Array([c - d * w - d.orthogonal() * 0.8, c + d * w - d.orthogonal() * 0.8, c + d * w + d.orthogonal() * 0.8, c - d * w + d.orthogonal() * 0.8])
+		for hole in mine:
+			if not Geometry2D.intersect_polygons(patch, hole).is_empty():
+				return
+		var inside: Array = Geometry2D.intersect_polygons(patch, pieces[0])
+		for p: PackedVector2Array in inside:
+			_flat(st, p, h + SKIN_UP + 0.016, tone.lerp(TAR, 0.45))
+
+
+## `p` with `hole` cut out of it, as outlines with no holes of their own (Geometry2D's clipping
+## gives a hole wholly inside as a separate, clockwise outline): such a `p` is cut in two across the
+## hole first.
+static func _minus(p: PackedVector2Array, hole: PackedVector2Array, depth: int) -> Array:
+	var res: Array = Geometry2D.clip_polygons(p, hole)
+	var inner := false
+	for r: PackedVector2Array in res:
+		for r2: PackedVector2Array in res:
+			if r != r2 and Geometry2D.is_point_in_polygon(r[0], r2) and Geometry2D.is_point_in_polygon(_centroid(r), r2):
+				inner = true
+	if not inner:
+		return res
+	if depth <= 0:
+		return []
+	var c := _centroid(hole)
+	var far := 1000.0
+	var out: Array = []
+	for half: PackedVector2Array in [PackedVector2Array([c + Vector2(-far, -far), c + Vector2(0, -far), c + Vector2(0, far), c + Vector2(-far, far)]),
+			PackedVector2Array([c + Vector2(0, -far), c + Vector2(far, -far), c + Vector2(far, far), c + Vector2(0, far)])]:
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(p, half):
+			out.append_array(_minus(q, hole, depth - 1))
+	return out
+
+
+## A flat polygon facing up at `y`.
+static func _flat(st: SurfaceTool, p: PackedVector2Array, y: float, col: Color) -> void:
+	var idx := Geometry2D.triangulate_polygon(p)
+	if idx.is_empty():
+		p = p.duplicate()
+		p.reverse()
+		idx = Geometry2D.triangulate_polygon(p)
+	for i in range(0, idx.size(), 3):
+		var a := Vector3(p[idx[i]].x, y, p[idx[i]].y)
+		var b := Vector3(p[idx[i + 1]].x, y, p[idx[i + 1]].y)
+		var c := Vector3(p[idx[i + 2]].x, y, p[idx[i + 2]].y)
+		# Wound to face up (Godot's front face: (c - a) x (b - a) its way).
+		if (c - a).cross(b - a).y < 0.0:
+			var t := b
+			b = c
+			c = t
+		for v: Vector3 in [a, b, c]:
+			st.set_color(col)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+
+
+## A split air-conditioner's outdoor unit on a roof at `y`, its fan's face along `face`: a pale box
+## on two dark feet, the round grille dark on its face.
+static func _ac_unit(st: SurfaceTool, at: Vector2, y: float, face: Vector2) -> void:
+	var side := Vector2(face.y, -face.x)
+	var hx := AC_SIZE.x * 0.5
+	var hz := AC_SIZE.z * 0.5
+	var y0 := y + 0.12
+	var y1 := y0 + AC_SIZE.y
+	_box(st, at, side, face, hx, hz, y0, y1, AC_BODY)
+	for s: float in [-1.0, 1.0]:
+		_box(st, at + side * s * (hx - 0.1), side, face, 0.05, hz + 0.03, y, y0, Color(0.25, 0.25, 0.26))
+	# The grille: an octagon of dark on the face, a little out, and the hub.
+	var n3 := Vector3(face.x, 0.0, face.y)
+	var ctr := Vector3(at.x + face.x * (hz + 0.006) - side.x * 0.12, (y0 + y1) * 0.5, at.y + face.y * (hz + 0.006) - side.y * 0.12)
+	var s3 := Vector3(side.x, 0.0, side.y)
+	for k in 8:
+		var a0 := TAU * k / 8.0
+		var a1 := TAU * (k + 1) / 8.0
+		for v: Vector3 in [ctr, ctr + (s3 * cos(a1) + Vector3.UP * sin(a1)) * 0.24, ctr + (s3 * cos(a0) + Vector3.UP * sin(a0)) * 0.24]:
+			st.set_color(Color(0.18, 0.18, 0.19))
+			st.set_normal(n3)
+			st.add_vertex(v)
+
+
+## A box from `y0` to `y1`, `hx` along `side`, `hz` along `face`: its four sides and its top.
+static func _box(st: SurfaceTool, at: Vector2, side: Vector2, face: Vector2, hx: float, hz: float, y0: float, y1: float, col: Color) -> void:
+	var q := [at - side * hx - face * hz, at + side * hx - face * hz, at + side * hx + face * hz, at - side * hx + face * hz]
+	for i in 4:
+		var a: Vector2 = q[i]
+		var b: Vector2 = q[(i + 1) % 4]
+		var n := (b - a).orthogonal().normalized()
+		if n.dot((a + b) * 0.5 - at) < 0.0:
+			n = -n
+		var shade := col.darkened(0.06 * (i % 2))
+		for v: Vector3 in [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]:
+			st.set_color(shade)
+			st.set_normal(Vector3(n.x, 0.0, n.y))
+			st.add_vertex(v)
+	for v: Vector2 in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+		st.set_color(col.lightened(0.04))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(v.x, y1, v.y))
+
+
+## The terrace screen: a wooden lattice SCREEN_H high standing just inside the parapet along the
+## longest wall but one, as long as fits clear of the bots' ways and what stands on the roof (up to
+## 5 m); a thin solid box into `faces`. Whether one went up.
+static func _screen(map: Node, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, hh: int,
+		placed: Array[Vector2], heads: Array[Vector2], own: Dictionary) -> bool:
+	var n := poly.size()
+	var order: Array = range(n)
+	order.sort_custom(func(i: int, j: int) -> bool: return poly[i].distance_to(poly[(i + 1) % n]) > poly[j].distance_to(poly[(j + 1) % n]))
+	if n < 3:
+		return false
+	var i: int = order[1]
+	var a := poly[i]
+	var e := poly[(i + 1) % n] - a
+	var length := e.length()
+	if length < 3.6:
+		return false
+	var dir := e / length
+	var inward := Vector2(-dir.y, dir.x)
+	if not Geometry2D.is_point_in_polygon(a + dir * length * 0.5 + inward * 1.0, poly):
+		inward = -inward
+	var run := minf(length - 1.6, 5.0)
+	var mid := a + dir * length * (0.3 + 0.4 * float(posmod(hh / 29, 100)) / 100.0) + inward * (SKIN_IN + SCREEN_THICK * 0.5 + 0.05)
+	# Every metre of it on this roof, clear of the rest.
+	var steps := ceili(run)
+	for k in steps + 1:
+		var p := mid + dir * (-run * 0.5 + run * float(k) / steps)
+		if not map._well_inside(p, poly, SKIN_IN) or map._under_another(p, own):
+			return false
+		for q in placed:
+			if q.distance_to(p) < 1.6:
+				return false
+		for q in heads:
+			if q.distance_to(p) < 3.0:
+				return false
+	for k in steps + 1:
+		placed.append(mid + dir * (-run * 0.5 + run * float(k) / steps))
+	var y1 := h + SCREEN_H
+	var half := run * 0.5
+	var t := SCREEN_THICK * 0.5
+	var q4 := [mid - dir * half - inward * t, mid + dir * half - inward * t, mid + dir * half + inward * t, mid - dir * half + inward * t]
+	for j in 4:
+		var p0: Vector2 = q4[j]
+		var p1: Vector2 = q4[(j + 1) % 4]
+		faces.append_array(PackedVector3Array([Vector3(p0.x, h, p0.y), Vector3(p1.x, h, p1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, h, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y)]))
+	faces.append_array(PackedVector3Array([Vector3(q4[0].x, y1, q4[0].y), Vector3(q4[1].x, y1, q4[1].y), Vector3(q4[2].x, y1, q4[2].y),
+		Vector3(q4[0].x, y1, q4[0].y), Vector3(q4[2].x, y1, q4[2].y), Vector3(q4[3].x, y1, q4[3].y)]))
+	if st == null:
+		return true
+	var wood: Color = ROSHAN_PAINT[posmod(hh / 3, ROSHAN_PAINT.size())]
+	wood.a = 1.0
+	# The lattice: dark behind, the slats over it on both faces, a frame and a capping rail.
+	_box(st, mid, dir, inward, half, t * 0.6, h, y1, LATTICE_BACK)
+	for s: float in [-1.0, 1.0]:
+		var face := inward * s
+		var slats := maxi(2, roundi(run / 0.28))
+		for k in slats + 1:
+			var x := -half + run * float(k) / slats
+			_slat(st, mid + dir * x + face * t * 0.62, dir, face, 0.035, h + 0.1, y1 - 0.12, wood)
+		for y in range(1, 7):
+			_slat_across(st, mid + face * t * 0.66, dir, face, half, h + 0.1 + (SCREEN_H - 0.22) * y / 7.0, 0.03, wood)
+	for s: float in [-1.0, 1.0]:
+		_box(st, mid + dir * s * (half - 0.05), dir, inward, 0.06, t + 0.02, h, y1, wood.darkened(0.15))
+	_box(st, mid, dir, inward, half + 0.04, t + 0.03, y1 - 0.08, y1 + 0.04, wood.darkened(0.1))
+	return true
+
+
+## An upright slat `w` wide facing `face` from `y0` to `y1`.
+static func _slat(st: SurfaceTool, at: Vector2, dir: Vector2, face: Vector2, w: float, y0: float, y1: float, col: Color) -> void:
+	var l := at - dir * w * 0.5
+	var r := at + dir * w * 0.5
+	var n3 := Vector3(face.x, 0.0, face.y)
+	for v: Vector3 in [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y1, r.y), Vector3(l.x, y0, l.y), Vector3(r.x, y1, r.y), Vector3(l.x, y1, l.y)]:
+		st.set_color(col)
+		st.set_normal(n3)
+		st.add_vertex(v)
+
+
+## A level rail `half` either way of `at`, `w` high at `y`, facing `face`.
+static func _slat_across(st: SurfaceTool, at: Vector2, dir: Vector2, face: Vector2, half: float, y: float, w: float, col: Color) -> void:
+	var l := at - dir * half
+	var r := at + dir * half
+	var n3 := Vector3(face.x, 0.0, face.y)
+	for v: Vector3 in [Vector3(l.x, y, l.y), Vector3(r.x, y, r.y), Vector3(r.x, y + w, r.y), Vector3(l.x, y, l.y), Vector3(r.x, y + w, r.y), Vector3(l.x, y + w, l.y)]:
+		st.set_color(col)
+		st.set_normal(n3)
+		st.add_vertex(v)
