@@ -86,9 +86,20 @@ func _run() -> void:
 		# Standing right in front of a house wall (the rifle must not poke through it).
 		["wall_close", Vector3(30, 0, 5.2), Vector3(30, 1.5, 12)],
 	]
+	# --wow-town-only=square,street: just those views (a slow software renderer), no frame rates.
+	var only := String(GameState.cli.get("town-only", "")).split(",", false)
 	for v: Array in views:
+		if not only.is_empty() and not String(v[0]) in only:
+			continue
 		await _view(r, bot, v[1], v[2])
 		await _shot(v[0])
+	if not only.is_empty():
+		get_tree().process_frame.disconnect(keep_closed)
+		print("TOWN SHOTS DONE")
+		r.leave()
+		await _wait(0.5)
+		get_tree().quit()
+		return
 	# The nearest townsperson, from three metres.
 	var folk: Node = r.get("townsfolk")
 	if folk:

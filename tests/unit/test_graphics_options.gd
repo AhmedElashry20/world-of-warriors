@@ -54,6 +54,11 @@ func test_ambient_occlusion_by_tier() -> void:
 	Quality.apply(Quality.HIGH, vp, null, null, null, cam)
 	Quality.apply(Quality.ULTRA, vp, null, null, null, cam)
 	quad = cam.get_node_or_null(NodePath(AoOverlay.NODE)) as MeshInstance3D
+	if Quality.rich():
+		# Forward+ (the desktop, and the headless test run): the engine's own occlusion instead.
+		check(quad == null or not quad.visible, "Forward+: no overlay, the engine's ambient occlusion is used")
+		vp.free()
+		return
 	check(quad != null and quad.visible, "highest: the overlay is on the camera and shown")
 	var n := 0
 	for c in cam.get_children():
@@ -64,3 +69,16 @@ func test_ambient_occlusion_by_tier() -> void:
 	Quality.apply(Quality.LOW, vp, null, null, null, cam)
 	check(not quad.visible, "low: hidden again")
 	vp.free()
+
+
+func test_forward_plus_lighting() -> void:
+	check(Quality.rich_on("forward_plus", false), "the desktop on Forward+ has the engine's own light")
+	check(not Quality.rich_on("forward_plus", true), "a phone does not, whatever the renderer")
+	check(not Quality.rich_on("gl_compatibility", false), "a desktop that fell back to OpenGL does not")
+	var env := Environment.new()
+	Quality.apply_rich(Quality.ULTRA, env, true)
+	check(env.ssao_enabled and env.ssil_enabled and env.volumetric_fog_enabled and not env.sdfgi_enabled, "highest on Forward+: occlusion, near bounced light and lit haze (no SDFGI)")
+	Quality.apply_rich(Quality.LOW, env, true)
+	check(not (env.ssao_enabled or env.ssil_enabled or env.sdfgi_enabled or env.volumetric_fog_enabled), "low: none of them")
+	Quality.apply_rich(Quality.ULTRA, env, false)
+	check(not (env.ssao_enabled or env.sdfgi_enabled), "the compatibility renderer: none, whatever the tier")

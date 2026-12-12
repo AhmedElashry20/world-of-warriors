@@ -137,7 +137,10 @@ static func plain_shade() -> bool:
 
 
 static func plain_shade_on(rendering_method: String, mobile: bool) -> bool:
-	return mobile or rendering_method == "gl_compatibility"
+	# (Forward+ too, since it came on for the desktop on 2026-12-12: with the sky's light there the
+	# town's walls out of the sun were near black, side by side with the fill. Its ambient occlusion
+	# and screen-space bounce work over the fill, Quality.apply_rich.)
+	return mobile or rendering_method in ["gl_compatibility", "forward_plus"]
 
 
 ## Direction towards a point of a sky panorama (UV), matching Godot's panorama lookup (checked

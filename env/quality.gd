@@ -19,14 +19,84 @@ const NAMES: Array[String] = ["settings.gfx_low", "settings.gfx_medium", "settin
 ## copy it reads drew a white patch over the lower right of the view, where the rifle's sight is,
 ## on High and Highest. Turning off either one cleared it, as `tools/blob_probe.gd` measured. The
 ## shimmer was barely seen and cost about 0.9 ms.)
+## On the desktop renderer (Forward+, `rich()`), the tier also turns on the engine's own light:
+## ssao: ambient occlusion (in place of AoOverlay); ssil: light bounced off near walls and sand;
+## sdfgi: light bounced through the whole scene (off on every tier: measured 2026-12-12 on the town,
+## with it and the sky's light in place of the plain fill, walls out of the sun went nearly black,
+## the alley's a black slab; the fill and the stand-in bounce light stay); vfog: haze lit by the sun (volumetric fog);
+## ssr: screen-space reflections (wet streets after rain).
 const TIERS := [
-	{"scale": 0.75, "shadows": 40.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0, "ao": 0},
-	{"scale": 1.0, "shadows": 60.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 4.0, "far": 400.0, "ao": 0},
-	{"scale": 1.0, "shadows": 100.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": false, "lod": 1.5, "far": 600.0, "ao": 8},
+	{"scale": 0.75, "shadows": 40.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0, "ao": 0,
+		"ssao": false, "ssil": false, "sdfgi": false, "vfog": false, "ssr": false},
+	{"scale": 1.0, "shadows": 60.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 4.0, "far": 400.0, "ao": 0,
+		"ssao": true, "ssil": false, "sdfgi": false, "vfog": false, "ssr": false},
+	{"scale": 1.0, "shadows": 100.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": false, "lod": 1.5, "far": 600.0, "ao": 8,
+		"ssao": true, "ssil": true, "sdfgi": false, "vfog": true, "ssr": false},
 	# (Two cascades, not four, since 2026-10-29: the four cost 7-8 fps on Riyadh's main street at no
 	# difference to be seen, `tools/look_shot.gd` side by side; the view distance 900 → 700 m.)
-	{"scale": 1.0, "shadows": 160.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_4X, "glow": true, "haze": false, "lod": 1.0, "far": 700.0, "ao": 12},
+	{"scale": 1.0, "shadows": 160.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_4X, "glow": true, "haze": false, "lod": 1.0, "far": 700.0, "ao": 12,
+		"ssao": true, "ssil": true, "sdfgi": false, "vfog": true, "ssr": true},
 ]
+
+
+## Whether the engine's own ambient occlusion, bounced light and lit haze are there: the desktop
+## on Forward+ (since 2026-12-12). Phones stay on the compatibility renderer, which has none of
+## them, and so does a desktop whose Vulkan failed and that fell back to OpenGL.
+static func rich() -> bool:
+	return rich_on(RenderingServer.get_current_rendering_method(), OS.has_feature("mobile"))
+
+
+static func rich_on(rendering_method: String, mobile: bool) -> bool:
+	return not mobile and rendering_method == "forward_plus"
+
+
+## The share of the presets' haze Forward+ draws (apply_rich).
+const RICH_HAZE := 0.45
+## And the exposure it takes, to bring the sunlit walls back to the other renderer's.
+const RICH_EXPOSURE := 1.25
+
+
+## The engine's lighting effects of a tier on `env`, or all off (`is_rich` false).
+static func apply_rich(level: int, env: Environment, is_rich: bool) -> void:
+	var t := tier(level)
+	var off := Settings.perf_off
+	# Forward+ draws the distance and height haze in full (the compatibility renderer drew far less
+	# of it, and the presets were tuned there): at the presets' density the town's hills and far
+	# walls went pale grey (2026-12-12, side by side). Less of it there.
+	# It also lays the haze over the sky (paler: sRGB 73,92,115 against 35,51,90 overhead), and the
+	# sunlit walls came out a quarter darker (147 against 192) with the shade lighter: flat. Less haze
+	# on the sky, more exposure and contrast there.
+	if not env.has_meta("haze_base"):
+		env.set_meta("haze_base", [env.fog_density, env.fog_height_density, env.fog_sky_affect, env.tonemap_exposure, env.adjustment_contrast])
+	var base: Array = env.get_meta("haze_base")
+	env.fog_density = float(base[0]) * (RICH_HAZE if is_rich else 1.0)
+	env.fog_height_density = float(base[1]) * (RICH_HAZE if is_rich else 1.0)
+	env.fog_sky_affect = float(base[2]) * (0.25 if is_rich else 1.0)
+	env.tonemap_exposure = float(base[3]) * (RICH_EXPOSURE if is_rich else 1.0)
+	env.adjustment_contrast = float(base[4]) * (1.1 if is_rich else 1.0)
+	env.ssao_enabled = is_rich and t["ssao"] and not "ao" in off
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 1.8
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssil_enabled = is_rich and t["ssil"] and not "ssil" in off
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.9
+	env.sdfgi_enabled = is_rich and t["sdfgi"] and not "sdfgi" in off
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.25
+	env.sdfgi_bounce_feedback = 0.4
+	env.sdfgi_energy = 0.9
+	env.volumetric_fog_enabled = is_rich and t["vfog"] and not "vfog" in off
+	env.volumetric_fog_density = 0.002
+	env.volumetric_fog_albedo = env.fog_light_color
+	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_length = 140.0
+	env.volumetric_fog_sky_affect = 0.0
+	env.ssr_enabled = is_rich and t["ssr"] and not "ssr" in off
+	env.ssr_max_steps = 48
+	env.ssr_fade_out = 1.5
 
 
 ## Phones and tablets: the 3D scene is drawn at about MOBILE_WIDTH pixels across whatever the
@@ -62,10 +132,14 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 		RenderingServer.directional_shadow_atlas_set_size(2048 if "atlas" in off else t["atlas"], true)
 		if "soft" in off:
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	var is_rich := rich()
 	if env:
-		env.glow_enabled = t["glow"] and not "glow" in off
+		# (Forward+ blooms from Medium up: its glow costs little there.)
+		env.glow_enabled = (t["glow"] or (is_rich and level >= MEDIUM)) and not "glow" in off
+		apply_rich(level, env, is_rich)
 	if haze:
 		haze.visible = t["haze"] and not "haze" in off
 	if cam:
 		cam.far = minf(t["far"], 260.0) if "far" in off else t["far"]
-		AoOverlay.fit(cam, 0 if "ao" in off else int(t.get("ao", 0)))
+		# Forward+ has its own ambient occlusion (apply_rich); the overlay is for the other renderer.
+		AoOverlay.fit(cam, 0 if "ao" in off or is_rich else int(t.get("ao", 0)))

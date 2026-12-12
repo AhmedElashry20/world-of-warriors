@@ -13382,3 +13382,12 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - **Crouch walk:** going backwards crouched, the crouch walk clip played forwards (the feet stepped ahead while the body went back, "as if he slides"); it now plays backwards. Its pace now goes up to 2.6 times the clip's own, so at the crouched run (1.6 m/s) the planted foot keeps up (1.45 m/s before, tools/foot_slide.gd -- crouch).
 - **Prone button:** it was there, small, at the screen's rounded corner, its lying figure a thin line. Larger (38) and further in; every button's figure drawn at 55% of the button across (35% before), the lying one at 75%.
 - Checks: unit tests 579, 0 failed; movement 95/95; match 45/45. Not tried on a phone.
+
+## 2026-12-12 - Forward+ for the desktop: ready, not on yet
+- The owner said to turn on Forward+ for the desktop. The code is in: on Forward+ (Quality.rich(), never on a phone) each tier turns on the engine's own ambient occlusion (in place of AoOverlay), screen-space bounced light (High up), sun-lit volumetric haze (High up) and reflections (Highest), with less distance haze, more exposure and contrast to match the presets (Quality.apply_rich).
+- Measured in the cloud on Mesa's software Vulkan (lavapipe), town views at Highest, against the compatibility renderer:
+  - With the sky's light in place of the plain fill, and SDFGI, walls out of the sun went near black (the alley a black slab). The fill stays on Forward+ too (TimeOfDay.plain_shade_on), SDFGI off on every tier.
+  - Even so the picture came out flatter: the sky paler, the far hills grey, and inside the houses the hangings' colours washed out (deep blue to pale blue). Not better than what is there now.
+- So project.godot stays on gl_compatibility for now; `--rendering-method forward_plus` on the command line runs the Forward+ path. What is left: why the hangings wash out, the sky's colour, and a test on a real graphics card (the software renderer gives no frame rate worth reading).
+- tools/town_showcase.gd: `--wow-town-only=street,alley` takes just those views.
+- Checks: unit tests 579, 0 failed.

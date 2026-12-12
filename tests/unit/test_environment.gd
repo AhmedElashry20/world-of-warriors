@@ -111,7 +111,8 @@ func test_shade_fill_where() -> void:
 	check(TimeOfDay.plain_shade_on("gl_compatibility", false), "the desktop on the compatibility renderer fills the shade")
 	check(TimeOfDay.plain_shade_on("gl_compatibility", true), "a phone fills the shade")
 	check(TimeOfDay.plain_shade_on("forward_plus", true), "a phone fills the shade on any renderer")
-	check(not TimeOfDay.plain_shade_on("forward_plus", false), "a renderer whose sky lights the shade keeps the sky's light")
+	check(TimeOfDay.plain_shade_on("forward_plus", false), "Forward+ on the desktop fills the shade too (its sky left walls black)")
+	check(not TimeOfDay.plain_shade_on("mobile", false), "a renderer whose sky lights the shade keeps the sky's light")
 
 
 ## Noon's shade is filled brighter and cooler than the other times of day (the Riyadh door view,
