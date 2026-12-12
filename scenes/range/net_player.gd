@@ -273,6 +273,8 @@ var punch := Vector2.ZERO
 ## soldier falls away from the shot.
 var hit_dir := Vector3.ZERO
 var hit_at := 0
+## (The last hit was in the head: the body's hit_head clip then.)
+var hit_in_head := false
 ## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
 ## the hand going out to it (Range._note_door_push).
 var door_push_at := -100000
@@ -302,6 +304,16 @@ var _land_broken := false
 ## When the last roll began (ms; rolls_on_landing), and its running.
 var _roll_at := -100000
 var _land_at := -100000
+## The landing clip's strength for the last touch-down (land_clip_strength).
+var _land_clip_weight := 0.0
+## Running on from a landing the clip's knees give way to the run's steps: this much less at a run.
+const LAND_CLIP_RUN_CUT := 0.6
+
+
+## The landing clip's share (SoldierModel's jump) for a fall at `speed` m/s: a step down hardly,
+## a jump's own landing (about 3 m/s) most of it, a long fall all of it.
+static func land_clip_strength(speed: float) -> float:
+	return 0.0 if speed < 1.2 else clampf(remap(speed, 1.2, 6.0, 0.45, 1.0), 0.45, 1.0)
 var door_push_spot := Vector3.ZERO
 
 var _visual: Node3D
@@ -1361,6 +1373,7 @@ func _process_timed(dt: float) -> void:
 		elif _fall_seen > 0.0:
 			_land_amount = land_crush(_fall_seen)
 			_land_hard = hard_landing(_fall_seen)
+			_land_clip_weight = land_clip_strength(_fall_seen)
 			_land_broken = _fall_seen >= (cfg.fall_fracture_speed if cfg else 10.0)
 			_land_at = Time.get_ticks_msec()
 			if rolls_on_landing(_fall_seen, _speed, cfg.fall_fracture_speed if cfg else 10.0) and not riding:
@@ -1373,8 +1386,19 @@ func _process_timed(dt: float) -> void:
 		# which has its own poses.
 		# (By the jump's moment: leaving the ground and coming down fast the legs are long, pushing
 		# off and reaching for the ground; over the top they are drawn up most.)
-		if not freefall and not chute and not in_plane and not riding and lie < 0.1:
-			crouch = maxf(crouch, jump_tuck(vy) * _air)
+		# (With the jump's clips, SoldierModel.has_jump, the legs take its poses instead.)
+		var jumping := not freefall and not chute and not in_plane and not riding and lie < 0.1
+		if _soldier.has_jump():
+			_soldier.air = _air if jumping else 0.0
+			_soldier.air_rise = vy
+			# (Jumped from a run ahead: the stride kept in the air; sideways or back, the jump's own.)
+			if grounded:
+				_soldier.air_run = smoothstep(2.0, 4.5, _speed) * (1.0 - smoothstep(0.6, 1.2, absf(wrapf(_soldier.move_off, -PI, PI))))
+			_soldier.land_time = float(Time.get_ticks_msec() - _land_at) / 1000.0 if not riding and lie < 0.1 and roll_progress(_roll_seconds()) <= 0.0 else -1.0
+			_soldier.land_weight = _land_clip_weight * (1.0 - LAND_CLIP_RUN_CUT * smoothstep(1.5, 4.0, _speed))
+		if jumping:
+			if not _soldier.has_jump():
+				crouch = maxf(crouch, jump_tuck(vy) * _air)
 			_jump_pitch = lerpf(_jump_pitch, clampf(vy / 6.0, -1.0, 1.0) * JUMP_PITCH * _air, 1.0 - exp(-10.0 * dt))
 		else:
 			_jump_pitch = lerpf(_jump_pitch, 0.0, 1.0 - exp(-10.0 * dt))
@@ -1445,8 +1469,12 @@ func _process_timed(dt: float) -> void:
 		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:
 			var along := Basis(Vector3.UP, _yaw_seen).inverse() * hit_dir.normalized()
 			_soldier.flinch = Vector2(along.x, along.z) * SoldierModel.flinch_curve(hit_since)
+			_soldier.hit_back = along.z
 		else:
 			_soldier.flinch = Vector2.ZERO
+		# (The hit clips on the spine and head: standing, crouched or walking, not lying, riding or in the air.)
+		_soldier.hit_time = hit_since if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO and lie < 0.1 and not riding and _air < 0.5 else -1.0
+		_soldier.hit_head = hit_in_head
 		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
 		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
 		# (Stepping round on the spot: the sidestep at the pace the feet go round.)
