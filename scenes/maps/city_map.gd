@@ -274,6 +274,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_clutter")
 	_shop_signs()
 	_build_lap("_shop_signs")
+	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
+	if data.get("grown", false) and not server_only:
+		props.merge(load("res://scenes/maps/styles/riyadh_city.gd").dress(self))
+		_build_lap("riyadh_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
 		_grass_draw(_grass_job)
