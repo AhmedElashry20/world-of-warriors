@@ -257,6 +257,19 @@ var fall := 0.0
 ## where the elbows are drawn out to; the right foot's place (the left's mirrored) and where the
 ## knees are drawn to (his front: the ground's way when he is tipped).
 const FALL_ARCH := 0.3
+## Knocked down (`downed` 1, lying): the chest arched up off the ground on the forearms and the head
+## raised to look ahead, so a knocked body reads apart from one lying to shoot and from the dead.
+const DOWNED_ARCH := 0.35
+const DOWNED_HEAD_UP := 0.45
+var downed := 0.0
+var _downed_seen := 0.0
+
+
+
+## The back's bend and the head's pitch (x, y) `k` of the way (0..1, eased) to knocked down.
+static func downed_lift(bend: float, head_up: float, k: float) -> Vector2:
+	var dk := ease(clampf(k, 0.0, 1.0), -1.6)
+	return Vector2(lerpf(bend, DOWNED_ARCH, dk), head_up + DOWNED_HEAD_UP * dk)
 const FALL_RIGHT_HAND := Vector3(0.56, 1.6, -0.12)
 const FALL_RIGHT_ELBOW_POLE := Vector3(1.4, 1.3, 0.1)
 const FALL_RIGHT_FOOT := Vector3(0.25, 0.58, 0.32)
@@ -916,6 +929,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# Falling free: the chest arched back whatever the look.
 	if fall > 0.0:
 		_bend = lerpf(_bend, FALL_ARCH, fall)
+	# Knocked down: propped up off the ground, the head up looking ahead (not face down like the dead).
+	_downed_seen = move_toward(_downed_seen, clampf(downed, 0.0, 1.0) if lying_now else 0.0, sdt * 2.5)
+	if _downed_seen > 0.0:
+		var lift := downed_lift(_bend, _head.x, _downed_seen)
+		_bend = lift.x
+		_head.x = lift.y
 	_apply_twist()
 	_fall_pose()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the

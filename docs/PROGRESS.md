@@ -13721,3 +13721,15 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Cost, 20 soldiers 4 to 194 m: clips 0.385 -> 0.293 ms a frame, copy to NIMR 0.218 -> 0.172 ms: 0.60 ->
   0.47 ms (~22 % less). Near ones (all within 25 m) unchanged.
 - Tests: run_tests 607, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — A knocked-down soldier propped up, head raised
+- **Knocked down, the body is propped up on the forearm with the chest off the ground and the head up
+  looking ahead** (it lay face down, the helmet in the sand, like the dead): SoldierModel.downed (set by
+  NetPlayer while knocked and alive) eases the back's bend to DOWNED_ARCH and raises the head by
+  DOWNED_HEAD_UP (downed_lift), only lying. A knocked body now reads apart from one lying to shoot
+  (rifle in the hands, head on the sight) and from the dead (the ragdoll).
+- tools/knocked_shot.gd (`--wow-knocked-shots=<dir>`: lying to shoot, knocked still and knocked
+  crawling, from three sides) and its autoload hook; tests/unit/test_feel.gd (+1).
+- Cost: none measurable (two numbers in the bend already made each frame).
+- Tests: run_tests 608, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
+- Render: world-of-warriors-renders/soldiers/knocked_before_after.jpg.

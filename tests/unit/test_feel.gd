@@ -153,3 +153,10 @@ func test_far_soldiers_animated_less_often() -> void:
 	check(SoldierModel.anim_every(80.0 * 80.0) == 3 and SoldierModel.anim_every(200.0 * 200.0) == 4, "past 60 m every third, past 120 m every fourth")
 	for d: float in [10.0, 40.0, 80.0, 200.0]:
 		check(RigCopy.every_for(d) == SoldierModel.anim_every(d * d) or d < 25.0 and RigCopy.every_for(d) == 1, "the drawn body posed as often as its clips advance (%d m)" % d)
+
+
+func test_knocked_body_propped_up_head_raised() -> void:
+	check(SoldierModel.downed_lift(0.0, 0.0, 0.0) == Vector2.ZERO, "not knocked: the lying pose as it was")
+	var up := SoldierModel.downed_lift(0.0, 0.0, 1.0)
+	check(up.x > 0.2 and up.y > 0.3, "knocked: the chest arched up off the ground and the head up (%s)" % up)
+	check(SoldierModel.downed_lift(0.0, 0.0, 0.5).x < up.x, "eased in, not snapped")

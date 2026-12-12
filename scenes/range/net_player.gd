@@ -1363,6 +1363,7 @@ func _process_timed(dt: float) -> void:
 		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
 		crouch = maxf(crouch, _revive_seen)
 		_soldier.kneel = ease(_revive_seen, -1.6)
+		_soldier.downed = 1.0 if knocked and alive else 0.0
 		# Over a wall or up a ledge (not a dive through a window): the climb clip's legs and back.
 		if _soldier.has_vault():
 			var vt := 1.0 - vault_left / maxf(vault_total, 0.01) if vault_left > 0.0 and not vault_dive else -1.0
