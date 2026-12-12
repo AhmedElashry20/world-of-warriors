@@ -16,7 +16,9 @@ const MAPS := {"Mark_HeadMasked": "Mark_Head", "Mark_Helmet1": "Mark_Helmet1", "
 ## The two sides told apart at a glance (the owner's palette for ours: sand and tan over the
 ## olive cloth; the mercenaries in black, as his black-gear soldier). Only the cloth and kit are
 ## tinted, not the skin, eyes or lenses.
-const TEAM_TINT := {0: Color(1.25, 1.15, 0.88), 1: Color(0.45, 0.45, 0.48)}
+const TEAM_TINT := {0: Color(1.25, 1.15, 0.88), 1: Color(0.58, 0.57, 0.56)}
+## The cloth that wears the team's camouflage print in a team match (the rest takes TEAM_TINT).
+const CAMO := ["Mark_Kitel_1", "Mark_Pants_1"]
 const CLOTH := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_Plate_1", "Mark_Pouches_1", "Mark_Helmet1", "Mark_Gloves_1", "Mark_Boots_2"]
 
 static var _materials := {}
@@ -205,6 +207,12 @@ static func material(name: String, team := -1) -> Material:
 	var key := "%s|%d" % [name, team]
 	if _materials.has(key):
 		return _materials[key]
+	if team >= 0 and name in CAMO and (team == 0 or team == 1):
+		# The shirt and trousers in the team's camouflage print (tools/nimr_camo.py), untinted.
+		var printed := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
+		printed.albedo_texture = load(_sharp(TEX + name + "_albedo_team%d" % team))
+		_materials[key] = printed
+		return printed
 	if team >= 0 and name in CLOTH:
 		var tinted := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		tinted.albedo_color = TEAM_TINT.get(team, Color.WHITE)
@@ -222,7 +230,7 @@ static func material(name: String, team := -1) -> Material:
 		var base := String(MAPS.get(name, name))
 		var tex := func(kinds: Array) -> Texture2D:
 			for k: String in kinds:
-				var p := TEX + base + "_" + k + ".jpg"
+				var p := _sharp(TEX + base + "_" + k)
 				if ResourceLoader.exists(p):
 					return load(p)
 			return null
@@ -246,3 +254,13 @@ static func material(name: String, team := -1) -> Material:
 			m.roughness = 1.0
 	_materials[key] = m
 	return m
+
+
+## `stem`.jpg, or on the desktop its 2K copy `stem`_2k.jpg where there is one (the shirt,
+## trousers, plates and head: the model's own 2K maps). The 1K maps keep their names, as the FBX
+## points at them; the Android export leaves the 2K ones out.
+static func _sharp(stem: String) -> String:
+	var big := stem + "_2k.jpg"
+	if not OS.has_feature("mobile") and ResourceLoader.exists(big):
+		return big
+	return stem + ".jpg"
