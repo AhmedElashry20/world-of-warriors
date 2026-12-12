@@ -587,14 +587,14 @@ func _draw() -> void:
 	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
 	# The stick: where the thumb is, else resting at home so it is always there to find.
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
-	draw_circle(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
-	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 64, edge, 1.6 * s, true)
-	draw_circle(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.3 * a))
-	draw_arc(origin + move * STICK_RADIUS * s, 34.0 * s, 0.0, TAU, 40, Color(1, 1, 1, 0.55 * a), 1.6 * s, true)
+	_disc(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
+	_ring(origin, STICK_RADIUS * s, edge)
+	_disc(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.3 * a))
+	_ring(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.55 * a))
 	# Pushed far forward: running (a mark at the top of the ring).
 	# The run zone above the ring, lit while the thumb is in it.
 	var run_at := origin + Vector2(0, -STICK_RADIUS * s * (SPRINT_PAST + 0.25))
-	draw_arc(run_at, 16.0 * s, 0.0, TAU, 24, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
+	_ring(run_at, 16.0 * s, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a))
 	if _sprint:
 		draw_circle(run_at, 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
 	# The run lock, furthest on: a padlock shown while running, lit with the thumb over it; locked,
@@ -610,11 +610,17 @@ func _draw() -> void:
 		draw_arc(tac_at, 13.0 * s, 0.0, TAU, 24, Color(1, 0.45, 0.2, 0.95 * a) if _tactical else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 		if _tactical:
 			draw_circle(tac_at, 7.0 * s, Color(1, 0.45, 0.2, 0.95 * a))
+	# In passes, so the phone draws them in few calls: every disc and rim first (no picture between
+	# them), then every symbol (their pictures one atlas), then the names. Drawn button by button,
+	# each picture between two discs cost its own draw call: 66 for the buttons (2026-12-12).
+	var shown_now: Array = []
 	for b: Array in BUTTONS:
-		if not _shows(b[0]):
-			continue
-		var c := _centre(b)
-		var r: float = b[2] * s * Settings.touch_size * button_size(b[0])
+		if _shows(b[0]):
+			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0])])
+	for item: Array in shown_now:
+		var b: Array = item[0]
+		var c: Vector2 = item[1]
+		var r: float = item[2]
 		_btn_alpha = button_alpha(b[0])
 		var fill_b := Color(fill, fill.a * _btn_alpha)
 		var edge_b := Color(edge, edge.a * _btn_alpha)
@@ -626,14 +632,21 @@ func _draw() -> void:
 		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
 		# the talk button gold when it talks to the squad, as the squad's markers).
 		var lit := Color(0.91, 0.72, 0.29, 0.5 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.4 * a)
-		draw_circle(c, r, lit if on else fill_b)
-		draw_arc(c, r - 0.8 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b, 1.6 * s, true)
-		_symbol(b[0], c, r * 0.5, s)
-		_btn_alpha = 1.0
-		# Laying them out, each button's name under it, in the player's language (PUBG's editor).
-		if editing:
-			_caption(tr("touch.name_" + b[0]), c + Vector2(0, r + 16.0 * s), s)
+		_disc(c, r, lit if on else fill_b)
+		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
+	# Every picture into the atlas before any is drawn: the atlas sent to the screen once.
+	for item: Array in shown_now:
+		_icon_for((item[0] as Array)[0])
+	_flush_atlas()
+	for item: Array in shown_now:
+		var b: Array = item[0]
+		_btn_alpha = button_alpha(b[0])
+		_symbol(b[0], item[1], float(item[2]) * 0.5, s)
+	_btn_alpha = 1.0
+	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 	if editing:
+		for item: Array in shown_now:
+			_caption(tr("touch.name_" + (item[0] as Array)[0]), (item[1] as Vector2) + Vector2(0, float(item[2]) + 16.0 * s), s)
 		_caption(tr("touch.name_stick"), origin + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
 
 
@@ -694,7 +707,96 @@ func _icon_for(kind: String) -> Texture2D:
 		_button_icons[name] = tex
 		# The part of it the shape takes (the pictures have wide empty margins): drawn alone.
 		_icon_regions[name] = Rect2(tex.get_image().get_used_rect()) if tex else Rect2()
+		if tex:
+			_to_atlas(name, tex)
 	return _button_icons[name]
+
+
+## The buttons' pictures share one texture (an atlas), so they draw together: each picture's
+## shape (its used part, made at most ATLAS_CELL across) in its own cell of a square image.
+const ATLAS_SIDE := 1024
+const ATLAS_CELL := 160
+var _atlas_img: Image
+var _atlas_tex: ImageTexture
+var _atlas_used := 0
+var _atlas_dirty := false
+
+
+func _to_atlas(name: String, tex: Texture2D) -> void:
+	var per_row := ATLAS_SIDE / ATLAS_CELL
+	if _atlas_used >= per_row * per_row:
+		return
+	var img := tex.get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var used := img.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return
+	var shape := img.get_region(used)
+	var most := float(ATLAS_CELL - 4)
+	var k := minf(1.0, most / float(maxi(used.size.x, used.size.y)))
+	if k < 1.0:
+		shape.resize(maxi(1, roundi(used.size.x * k)), maxi(1, roundi(used.size.y * k)), Image.INTERPOLATE_LANCZOS)
+	_ensure_atlas()
+	var cell := Vector2i((_atlas_used % per_row) * ATLAS_CELL, (_atlas_used / per_row) * ATLAS_CELL) + Vector2i(2, 2)
+	_atlas_img.blit_rect(shape, Rect2i(Vector2i.ZERO, shape.get_size()), cell)
+	_atlas_used += 1
+	if _atlas_tex == null:
+		_atlas_tex = ImageTexture.create_from_image(_atlas_img)
+	else:
+		_atlas_dirty = true
+	_button_icons[name] = _atlas_tex
+	_icon_regions[name] = Rect2(cell, shape.get_size())
+
+
+## The atlas made, with its first two cells a soft-edged white disc and a thin white ring: the
+## buttons' discs and rims drawn from them are rectangles, which the phone draws together (a
+## circle drawn as a shape was a draw call each, two a button).
+func _ensure_atlas() -> void:
+	if _atlas_img != null:
+		return
+	_atlas_img = Image.create_empty(ATLAS_SIDE, ATLAS_SIDE, false, Image.FORMAT_RGBA8)
+	var side := ATLAS_CELL - 4
+	var half := side * 0.5
+	for y in side:
+		for x in side:
+			var d := Vector2(x + 0.5 - half, y + 0.5 - half).length()
+			var disc := clampf(half - d, 0.0, 1.0)
+			var ring := clampf(1.0 - absf(d - (half - RING_W * 0.5 - 0.5)) + RING_W * 0.5 - 0.5, 0.0, 1.0)
+			_atlas_img.set_pixel(x + 2, y + 2, Color(1, 1, 1, disc))
+			_atlas_img.set_pixel(ATLAS_CELL + x + 2, y + 2, Color(1, 1, 1, ring))
+	_atlas_used = 2
+	_disc_region = Rect2(2, 2, side, side)
+	_ring_region = Rect2(ATLAS_CELL + 2, 2, side, side)
+	_atlas_tex = ImageTexture.create_from_image(_atlas_img)
+
+
+## The ring's width in the atlas (pixels across 156): about the old rim's 1.6 px at a button's
+## size on a phone.
+const RING_W := 3.0
+var _disc_region: Rect2
+var _ring_region: Rect2
+
+
+func _disc(c: Vector2, r: float, col: Color) -> void:
+	_ensure_atlas()
+	_flush_atlas()
+	draw_texture_rect_region(_atlas_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _disc_region, col)
+
+
+func _ring(c: Vector2, r: float, col: Color) -> void:
+	_ensure_atlas()
+	_flush_atlas()
+	draw_texture_rect_region(_atlas_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _ring_region, col)
+
+
+func _flush_atlas() -> void:
+	if _atlas_dirty and _atlas_tex:
+		_atlas_tex.update(_atlas_img)
+		_atlas_dirty = false
 
 
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:

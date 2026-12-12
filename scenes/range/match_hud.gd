@@ -741,9 +741,18 @@ static func feed_style(mine: bool) -> StyleBoxFlat:
 
 ## The score at the top left: our number and bar (blue) over theirs (red), each bar the share of
 ## the score to win, and the clock under them.
+## The words of the operation's top bar, drawn after its boxes and bars (each word between two
+## boxes was its own draw call).
+var _top_later: Array[Callable] = []
+
+
 func _draw_score() -> void:
 	if not _op.is_empty():
+		_top_later.clear()
 		_draw_op_top()
+		for d: Callable in _top_later:
+			d.call()
+		_top_later.clear()
 		return
 	var s := size.y / 720.0
 	var font := UITheme.font(true)
@@ -849,12 +858,12 @@ func _draw_op_top() -> void:
 		c.draw_rect(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45))
 		var num := str(i + 1)
 		var nw := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s)).x
-		c.draw_string(bold, badge.position + Vector2((badge.size.x - nw) * 0.5, 15.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.08, 0.07, 0.05))
+		_top_later.append(c.draw_string.bind(bold, badge.position + Vector2((badge.size.x - nw) * 0.5, 15.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.08, 0.07, 0.05)))
 		var nx := badge.end.x + 7.0 * s
 		var name_col := Color(1, 1, 1, 0.95) if state != "down" else Color(1, 1, 1, 0.4)
 		if id == _me():
 			name_col = Color(GOLD, 0.95)
-		c.draw_string(font, Vector2(nx, r.position.y + 12.5 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - nx - 6.0 * s, int(12 * s), name_col)
+		_top_later.append(c.draw_string.bind(font, Vector2(nx, r.position.y + 12.5 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - nx - 6.0 * s, int(12 * s), name_col))
 		var bar := Rect2(nx, r.position.y + 17.0 * s, r.end.x - nx - 8.0 * s, 4.0 * s)
 		c.draw_rect(bar, Color(0, 0, 0, 0.5))
 		var col := Color(0.94, 0.93, 0.9)
@@ -902,9 +911,9 @@ func _draw_op_top() -> void:
 		_pill_light.corner_radius_top_right = 0 if not is_layout_rtl() else int(5 * s)
 		_pill_light.corner_radius_bottom_right = _pill_light.corner_radius_top_right
 		c.draw_style_box(_pill_light, tab)
-		c.draw_string(bold, tab.position + Vector2(7.0 * s, 21.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s), Color(0.1, 0.09, 0.07))
+		_top_later.append(c.draw_string.bind(bold, tab.position + Vector2(7.0 * s, 21.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s), Color(0.1, 0.09, 0.07)))
 		var word_x := tab.end.x + 6.0 * s if not is_layout_rtl() else pr.position.x + 8.0 * s
-		c.draw_string(font, Vector2(word_x, pr.position.y + 20.0 * s), pills[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color(1, 1, 1, 0.85))
+		_top_later.append(c.draw_string.bind(font, Vector2(word_x, pr.position.y + 20.0 * s), pills[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color(1, 1, 1, 0.85)))
 		px += widths[k] + 6.0 * s
 	var zone: Array = _op.get("zone", [])
 	if zone.is_empty():
@@ -931,7 +940,7 @@ func _draw_op_top() -> void:
 	var label := tr("hud.zone_held") if held else (clock if not closing else "%s  %s" % [clock, tr("hud.zone_closing")])
 	var lw := bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s)).x
 	var lx := icon_c.x + 12.0 * s if not is_layout_rtl() else icon_c.x - 12.0 * s - lw
-	c.draw_string(bold, Vector2(lx, zr.position.y + 18.0 * s), label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), accent)
+	_top_later.append(c.draw_string.bind(bold, Vector2(lx, zr.position.y + 18.0 * s), label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), accent))
 	# The track: the safe circle's edge at its end, a runner as far along as you are from it
 	# (all the way: inside), and the metres left when outside.
 	var track := Rect2(zr.position.x + 10.0 * s, zr.position.y + 25.0 * s, zr.size.x - 20.0 * s, 3.0 * s)
@@ -950,7 +959,7 @@ func _draw_op_top() -> void:
 		var m_text := tr("hud.metres").replace("%d", Loc.num(roundi(out)))
 		var mw := font.get_string_size(m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s)).x
 		var mx := zr.end.x - mw - 8.0 * s if not is_layout_rtl() else zr.position.x + 8.0 * s
-		c.draw_string(font, Vector2(mx, zr.position.y + 17.0 * s), m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1.0, 0.7, 0.45))
+		_top_later.append(c.draw_string.bind(font, Vector2(mx, zr.position.y + 17.0 * s), m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1.0, 0.7, 0.45)))
 
 
 func _minimap() -> Control:

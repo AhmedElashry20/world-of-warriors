@@ -93,6 +93,9 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, WIDTH, HEIGHT), Color(0, 0, 0, 0.22))
 	var first := int(ceil((h - SPAN * 0.5) / 5.0)) * 5
 	var deg := first
+	# The ticks first, the letters and numbers after: a line between two words broke the batch
+	# (each word its own draw call, 20 for the band before 2026-12-12).
+	var words: Array = []
 	while deg <= h + SPAN * 0.5:
 		var x := mid + (deg - h) * per_deg
 		var a := clampf(1.0 - absf(x - mid) / mid, 0.0, 1.0)
@@ -105,15 +108,17 @@ func _draw() -> void:
 			var size := 15 if d % 90 == 0 else 12
 			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var c := Color(1.0, 0.82, 0.45, a) if d == 0 else col
-			draw_string(font, Vector2(x - w * 0.5, 27), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+			words.append([Vector2(x - w * 0.5, 27), text, size, c])
 		elif d % 15 == 0:
 			draw_line(Vector2(x, 2), Vector2(x, 9), col, 1.5)
 			var num := Loc.num(d)
 			var w := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			draw_string(font, Vector2(x - w * 0.5, 25), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.6 * a))
+			words.append([Vector2(x - w * 0.5, 25), num, 11, Color(1, 1, 1, 0.6 * a)])
 		else:
 			draw_line(Vector2(x, 2), Vector2(x, 6), Color(1, 1, 1, 0.5 * a), 1.0)
 		deg += 5
+	for wd: Array in words:
+		draw_string(font, wd[0], wd[1], HORIZONTAL_ALIGNMENT_LEFT, -1, wd[2], wd[3])
 	# Objectives on the band at their bearing: Domination's flags (the holders' colours) and an
 	# operation's supply drop (red).
 	var marks: Array = []

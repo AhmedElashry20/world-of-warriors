@@ -9,6 +9,7 @@ var _dir := ""
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_dir = String(GameState.cli.get("ui-hud-shots", ""))
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
@@ -107,7 +108,48 @@ func _cost(r: Node) -> void:
 	print("UIHUD cost HUD hidden: dc %.0f objects %.0f process %.2f ms tex %.1f MB" % out[1])
 	print("UIHUD cost both hidden: dc %.0f objects %.0f process %.2f ms tex %.1f MB" % out[2])
 	print("UIHUD cost HUD = dc %+.0f objects %+.0f; touch buttons = dc %+.0f objects %+.0f" % [out[0][0] - out[1][0], out[0][1] - out[1][1], out[1][0] - out[2][0], out[1][1] - out[2][1]])
+	# Each part of the HUD alone (hidden in turn, all else shown): where its draw calls go.
 	for h: Node in huds:
 		(h as CanvasLayer).visible = true
 	for t: Node in tc:
 		(t as CanvasItem).visible = true
+	# The world held still while the parts are measured (bots and camera moving made the 3D
+	# draw calls swing by more than a HUD part costs).
+	get_tree().paused = true
+	for h: Node in huds:
+		await _explore(h, 0, "")
+	get_tree().paused = false
+	for h: Node in huds:
+		(h as CanvasLayer).visible = true
+	for t: Node in tc:
+		(t as CanvasItem).visible = true
+
+
+func _dc(frames: int) -> Array:
+	for i in 6:
+		await get_tree().process_frame
+	var dc := 0.0
+	var items := 0.0
+	for i in frames:
+		await RenderingServer.frame_post_draw
+		dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		items += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+	return [dc / frames, items / frames]
+
+
+## Hides each shown child of `node` in turn and prints what it costs; goes into the dear ones.
+func _explore(node: Node, depth: int, path: String) -> void:
+	var base := await _dc(20)
+	for c: Node in node.get_children():
+		if not (c is CanvasItem and (c as CanvasItem).visible):
+			continue
+		(c as CanvasItem).visible = false
+		var less := await _dc(20)
+		(c as CanvasItem).visible = true
+		var d: float = base[0] - less[0]
+		var o: float = base[1] - less[1]
+		var label := path + "/" + String(c.name) + "(" + c.get_class() + ((":" + String(c.get_script().resource_path.get_file())) if c.get_script() else "") + ")"
+		if d >= 4.0 or o >= 20.0:
+			print("UIHUD part %s: dc %+.0f objects %+.0f" % [label, d, o])
+			if depth < 4 and c.get_child_count() > 0:
+				await _explore(c, depth + 1, label)

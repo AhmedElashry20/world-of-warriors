@@ -88,6 +88,9 @@ static func health_color(share: float, msec: int) -> Color:
 
 ## A worn helmet or vest as a small line picture on dark glass, its level in the corner; the
 ## picture white while it is sound, amber then red as it wears out (PUBG's).
+var _later: Array[Callable] = []
+
+
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
 	draw_rect(box, Color(0.02, 0.03, 0.04, 0.5))
 	var col := Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
@@ -107,7 +110,7 @@ func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bol
 	# Wear: a thin line along the foot of the box.
 	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 2.0 * s), Vector2(box.size.x * left, 2.0 * s)), col)
 	var lfs := maxi(int(10 * s), 8)
-	draw_string(bold, box.position + Vector2(box.size.x - lfs * 0.62, lfs * 0.9), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.9))
+	_later.append(draw_string.bind(bold, box.position + Vector2(box.size.x - lfs * 0.62, lfs * 0.9), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.9)))
 
 
 ## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
@@ -211,6 +214,9 @@ func _draw() -> void:
 	var p: NetPlayer = session.local_player if session else null
 	if p == null or not p.alive or p.loadout == null:
 		return
+	# Words and small pictures are drawn after every box and bar (_later): one between two boxes
+	# broke the batch, each its own draw call (40 for the bar before 2026-12-12).
+	_later.clear()
 	var s := size.y / 720.0
 	var font := UITheme.font()
 	var bold := UITheme.font(true)
@@ -239,9 +245,9 @@ func _draw() -> void:
 		var big := int(22 * s)
 		var small := int(14 * s)
 		var at := r.position + Vector2(8, 35) * s
-		draw_string(bold, at, mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ammo_color(w.ammo, w.data.magazine) if held else Color(1, 1, 1, 0.6))
+		_later.append(draw_string.bind(bold, at, mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ammo_color(w.ammo, w.data.magazine) if held else Color(1, 1, 1, 0.6)))
 		at.x += bold.get_string_size(mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 2.0 * s
-		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))
+		_later.append(draw_string.bind(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45)))
 	_draw_streaks(Vector2(x0, y0), slot.y, s)
 	# The throwable held ready: a round chip with its count, a grenade or (lit) a smoke's cloud.
 	var kind: int = session.throwable() if session.has_method("throwable") else 0
@@ -256,21 +262,21 @@ func _draw() -> void:
 		if _flash_icon == null:
 			_flash_icon = load("res://assets/ui/icons/flashbang.png")
 		var side := CHIP * s * 0.5
-		draw_texture_rect(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph)
+		_later.append(draw_texture_rect.bind(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph))
 	elif smoke:
 		for p3: Vector3 in [Vector3(-7, 0, 5), Vector3(-2, -5, 6), Vector3(3, 0, 5)]:
 			draw_circle(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph)
 	else:
 		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
-	draw_string(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
+	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
 	# The meds carried, right of the throwable (PUBG's): bandages and first-aid kits, a cross and
 	# the counts.
 	var mx := x0 + width + 8.0 * s
 	var med := Color(0.86, 0.3, 0.28, 0.95 if l.bandages + l.kits > 0 else 0.35)
 	draw_rect(Rect2(Vector2(mx + 4.0 * s, y0 + slot.y * 0.5 - 9.0 * s), Vector2(6.0 * s, 18.0 * s)), med)
 	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
-	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
-	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7))
+	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
+	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7)))
 	# Syringes and pills, when carried: their pictures, small, with the count.
 	var sx := mx + 44.0 * s
 	for pair: Array in [[112, l.syringes], [113, l.pills]]:
@@ -278,8 +284,8 @@ func _draw() -> void:
 			continue
 		var file := HudNearby.picture_file(pair[0], 1)
 		if file != "":
-			draw_texture_rect(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false)
-		draw_string(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE)
+			_later.append(draw_texture_rect.bind(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false))
+		_later.append(draw_string.bind(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE))
 		sx += 40.0 * s
 	# Healing under way: its seconds over the crosshair, and a bar filling.
 	if l.heal_left > 0.0:
@@ -288,8 +294,8 @@ func _draw() -> void:
 		var fs := int(17 * s)
 		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		var hp_at := size * 0.5 + Vector2(-ts.x * 0.5, 90.0 * s)
-		draw_string_outline(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6))
-		draw_string(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.6, 0.95, 0.65))
+		_later.append(draw_string_outline.bind(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6)))
+		_later.append(draw_string.bind(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.6, 0.95, 0.65)))
 		var bw := 160.0 * s
 		var br := Rect2(size.x * 0.5 - bw * 0.5, hp_at.y + 8.0 * s, bw, 4.0 * s)
 		draw_rect(br, Color(0, 0, 0, 0.5))
@@ -324,7 +330,7 @@ func _draw() -> void:
 	var hp_text := str(ceili(p.hp))
 	var hp_fs := int(11 * s)
 	var htw := bold.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs).x
-	draw_string(bold, Vector2(back.end.x + 6.0 * s, back.get_center().y + 4.0 * s), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs, Color(1, 1, 1, 0.8))
+	_later.append(draw_string.bind(bold, Vector2(back.end.x + 6.0 * s, back.get_center().y + 4.0 * s), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs, Color(1, 1, 1, 0.8)))
 	# The vest and the helmet, at the bar's start.
 	var gx := back.position.x - 8.0 * s
 	for g: Array in [[p.helmet, p.helmet_level, "helmet"], [p.armor, p.armor_level, "vest"]]:
@@ -358,5 +364,8 @@ func _draw() -> void:
 		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		# (Close under the crosshair's right: further out it lay across a phone's buttons.)
 		var wp := size * 0.5 + Vector2(36 * s, 104 * s)
-		draw_string_outline(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6))
-		draw_string(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1])
+		_later.append(draw_string_outline.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6)))
+		_later.append(draw_string.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1]))
+	for d: Callable in _later:
+		d.call()
+	_later.clear()
