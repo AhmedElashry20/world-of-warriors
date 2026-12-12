@@ -13748,3 +13748,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - tools/death_shot.gd (`--wow-death-shots=<dir>[,run]`: a soldier killed standing, seen from the side as
   the ragdoll falls, 0 to 2.5 s) and its autoload hook: the fall checked, left as it is.
 - Tests: run_tests 609, city 517, movement 95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — The dead let go of the aim
+- **Killed, the arms drop at once** (they stayed held out ahead, stiff in the aim, for the first third
+  of a second, like a sleepwalker): Ragdoll.fall gives the arm bodies ARMS_DROP (2.2 m/s down) on top
+  of the body's velocity and the push. The body now crumples at the knees before it goes down
+  (world-of-warriors-renders/soldiers/death_before_after.jpg, tools/death_shot.gd).
+- Cost: none (one vector per arm body, once).
+- Tests: run_tests 610, city 517, movement 95, 0 failed.

@@ -74,13 +74,19 @@ static func build(skel: Skeleton3D) -> PhysicalBoneSimulator3D:
 	return sim
 
 
+## The arms' own start down (m/s) on top: limp, not held up.
+const ARMS_DROP := Vector3(0.0, -2.2, 0.0)
+
+
 ## Starts the fall: every body takes the soldier's `velocity` plus `push` (m/s) on the upper body.
 static func fall(sim: PhysicalBoneSimulator3D, velocity: Vector3, push: Vector3) -> void:
 	sim.active = true
 	sim.physical_bones_start_simulation()
 	for pb: PhysicalBone3D in sim.get_children():
 		var upper: bool = pb.bone_name in ["Bip01 Spine1", "Bip01 Head"]
-		pb.linear_velocity = velocity + (push if upper else push * 0.4)
+		# (The arms let go: dropped as the body goes, not held out ahead stiff in the aim.)
+		var arm: bool = pb.bone_name.contains("Arm") or pb.bone_name.contains("Forearm")
+		pb.linear_velocity = velocity + (push if upper else push * 0.4) + (ARMS_DROP if arm else Vector3.ZERO)
 
 
 static func stop(sim: PhysicalBoneSimulator3D) -> void:

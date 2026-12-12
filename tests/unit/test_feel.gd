@@ -168,3 +168,7 @@ func test_knocked_crawl_hand_pulls_in_step() -> void:
 	var back := SoldierModel.downed_stroke(PI * 1.5, 1.0)
 	check(ahead.z < -0.1 and back.z > 0.1, "reaches ahead, then pulls back (%s, %s)" % [ahead, back])
 	check(SoldierModel.downed_stroke(0.0, 1.0).y > 0.05 and SoldierModel.downed_stroke(PI, 1.0).y == 0.0, "lifted going ahead, on the ground pulling")
+
+
+func test_dead_arms_let_go() -> void:
+	check(Ragdoll.ARMS_DROP.y < -1.0 and is_zero_approx(Ragdoll.ARMS_DROP.x) and is_zero_approx(Ragdoll.ARMS_DROP.z), "killed, the arms start down (limp), not held out in the aim")
