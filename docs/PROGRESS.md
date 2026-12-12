@@ -13640,3 +13640,26 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   fading over 1.4 s; off in Settings > Sound.
 - **Churches as mosques** (the owner: "سوى مساجد او كنائس"): every house of worship is closed, kept out of the
   fighting, and anyone on one is put down outside it.
+
+### 2026-12-12 (night, feature/soldiers) — A real jump and landing
+- **The jump is motion-captured now** (it was a knee tuck on the walk: "sitting in the air"). Quaternius'
+  UAL clips (CC0) baked to the Rocketbox skeleton by `tools/bake_ual.gd`: jump_start, jump_loop, jump_land
+  (and, for the next parts, hit_chest, hit_head, hit_knockback, roll, lay_to_idle). SoldierModel holds poses
+  from them (push off, tuck, the floating loop, reaching down; a sprint stride for a running jump) in a
+  BlendSpace2D "air_pose" (x: the rise, y: from a standstill to a sprint), blended on the hips and legs only
+  ("air", the arms keep the weapon), the hips turned back toward the ready stance (JUMP_HIPS_KEEP) so the
+  head stays up.
+- **Landing**: the jump_land clip's knees are seeked to the time since touch-down (TimeSeek "land_seek",
+  legs only), strength by the fall speed (NetPlayer.land_clip_strength: none for a step down, ~0.5 for a
+  hop, full for a drop) and less when landing at a run (LAND_CLIP_RUN_CUT).
+- Files: scenes/range/soldier_model.gd, scenes/range/net_player.gd, tools/jump_shot.gd (side camera,
+  standing jump, crops of the body; `--wow-jump-shots=<dir> --wow-jump-side --wow-jump-stand`),
+  tools/animation/pose_strip.gd (any clip at any times side by side), tests/unit/test_feel.gd (+2 tests).
+- Tests: run_tests 603 tests, 0 failed; run_city_tests 516 checks, 0 failed; run_movement_tests 95 checks,
+  0 failed.
+- Cost (tools/animation/gait_cost.gd, 20 soldiers, two runs each): 4 to 80 m away 16-19 us a soldier a frame
+  (was 15-17), all 4 m away 23 us (was 20-22): about 3 us more each for the two extra blends. Clips on disk
+  +496 KB (8 files).
+- Render: world-of-warriors-renders/soldiers/jump_before_after.jpg.
+- Next: hit reactions from the clips (upper body), the fast landing's roll as a real roll, the knocked-down
+  get-up.

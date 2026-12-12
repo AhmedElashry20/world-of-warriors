@@ -102,3 +102,19 @@ func test_muzzle_puff_swells_and_fades() -> void:
 	check(born.y == 0.0 and young.y > 0.5, "unseen at the muzzle, shown a moment after (%.2f, %.2f)" % [born.y, young.y])
 	check(old.x > young.x * 1.5 and old.y < young.y * 0.2, "it swells and thins (%.2f m, %.2f)" % [old.x, old.y])
 	check(gone.y == 0.0, "gone by the end of its life")
+
+
+func test_landing_clip_bends_the_knees_then_lets_go() -> void:
+	check(SoldierModel.land_clip_weight(-1.0) == 0.0, "no landing: no landing clip")
+	var early := SoldierModel.land_clip_weight(0.05)
+	check(early > 0.8, "just touched down: the landing clip holds the legs (%.2f)" % early)
+	check(SoldierModel.land_clip_weight(2.0) == 0.0, "long after: the legs are the walk's again")
+	check(SoldierModel.land_clip_weight(0.7) < early, "and it fades before then")
+
+
+func test_landing_strength_by_the_fall() -> void:
+	check(NetPlayer.land_clip_strength(0.5) == 0.0, "a step down: no squat")
+	var hop := NetPlayer.land_clip_strength(3.0)
+	var drop := NetPlayer.land_clip_strength(8.0)
+	check(hop > 0.4 and hop < drop, "a jump's landing bends less than a drop (%.2f, %.2f)" % [hop, drop])
+	check(drop <= 1.0, "never past the clip")

@@ -25,7 +25,52 @@ const CLIPS := "res://assets/characters/animations/%s.fbx"
 ## step at.
 const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res",
 	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res",
-	"slide": "res://assets/characters/animations/ual/slide.res"}
+	"slide": "res://assets/characters/animations/ual/slide.res",
+	"jump_start": "res://assets/characters/animations/ual/jump_start.res",
+	"jump_air": "res://assets/characters/animations/ual/jump_loop.res",
+	"jump_land": "res://assets/characters/animations/ual/jump_land.res",
+	"hit_chest": "res://assets/characters/animations/ual/hit_chest.res",
+	"hit_head": "res://assets/characters/animations/ual/hit_head.res"}
+## Played once, not looped (the rest of UAL loop).
+const UAL_ONCE := ["jump_start", "jump_land", "hit_chest", "hit_head"]
+## A jump seen from outside (Quaternius's jump, UAL 1, CC0; until Dec 12 the knees were only drawn
+## up by a share of the crouch, the legs straight under a body standing in the air). In the air the
+## hips and legs take held poses cut from the clips, by how fast the body rises or falls: pushing
+## off (`jump_push`, the take-off JUMP_PUSH_AT s in), knees drawn right up over the top
+## (`jump_tuck`, JUMP_TUCK_AT s in), one leg let down coming down (the air loop) and both reaching
+## for the ground (`jump_down`, the landing's first frame). Jumping at a run the legs keep the
+## sprint's stride in the air instead (`jump_stride`, the sprint JUMP_STRIDE_AT s in: one leg
+## forward, one back, as a runner clears a ditch), reaching down again for the ground. The upper
+## body, the weapon and the hands stay as on the ground. Touching down, the landing clip's knees
+## take it.
+const JUMP_PUSH_AT := 0.15
+const JUMP_TUCK_AT := 0.3
+const JUMP_STRIDE_AT := 0.2
+## The body's rise (m/s) at which the push-off pose is all there is (a jump leaves at about 3.2),
+## and its fall at which the reaching pose is.
+const JUMP_RISE_FULL := 2.5
+## The air loop's place between the top and the reaching pose (of the fall's -1).
+const JUMP_AIR_AT := -0.55
+## How much of the held poses' own hip turn is kept (hips_toward).
+const JUMP_HIPS_KEEP := 0.35
+## The landing clip from LAND_CLIP_FROM s, at LAND_CLIP_RATE times its pace, for LAND_CLIP_SPAN s
+## of the game's time, eased out over its last LAND_CLIP_FADE.
+const LAND_CLIP_FROM := 0.06
+const LAND_CLIP_RATE := 1.35
+const LAND_CLIP_SPAN := 0.55
+const LAND_CLIP_FADE := 0.25
+## The bones the jump's poses (and the landing) move: the hips and the legs.
+const LEG_BONES := ["Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0",
+	"Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0"]
+## In a jump (set by NetPlayer): 0 on the ground .. 1 in the air (eased), the body's rise (m/s,
+## down negative) and how much of a run it was jumped from (0 on the spot .. 1 sprinting ahead).
+var air := 0.0
+var air_rise := 0.0
+var air_run := 0.0
+## Touching down: seconds since (negative: none under way) and how hard (0..1).
+var land_time := -1.0
+var land_weight := 0.0
+var _has_jump := false
 ## The armed soldier's tactical clips (100STYLE's Swat takes, Ian Mason, CC BY 4.0, cut and
 ## baked by tools/animation/style100.sh): library name -> file. A ready stance; a walk and a jog
 ## each ahead, back and to both sides (one gait cycle each, a set's clips as long as each other and
@@ -891,6 +936,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_crouch_walk(crouch * moving * CROUCH_DROP)
 	if _has_slide:
 		_tree.set("parameters/slide/blend_amount", slide)
+	_apply_jump(lying)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
 		# (Its turn and place are worked out in `rot` and `pos` and set once before the action reads
@@ -1656,8 +1702,13 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 	for clip: String in UAL:
 		if ResourceLoader.exists(UAL[clip]):
 			var baked: Animation = (load(UAL[clip]) as Animation).duplicate(true)
-			baked.loop_mode = Animation.LOOP_LINEAR
+			baked.loop_mode = Animation.LOOP_NONE if clip in UAL_ONCE else Animation.LOOP_LINEAR
 			lib.add_animation(clip, baked)
+	# The jump's held poses, cut from its clips.
+	if lib.has_animation("jump_start") and lib.has_animation("jump_land"):
+		lib.add_animation("jump_push", pose_at(lib.get_animation("jump_start"), JUMP_PUSH_AT))
+		lib.add_animation("jump_tuck", pose_at(lib.get_animation("jump_start"), JUMP_TUCK_AT))
+		lib.add_animation("jump_down", pose_at(lib.get_animation("jump_land"), 0.0))
 	for clip in paths:
 		var scene: Node = (load(paths[clip]) as PackedScene).instantiate()
 		var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
@@ -1666,7 +1717,27 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 		_strip_root_motion(anim)
 		lib.add_animation(clip, anim)
 		scene.free()
+	if lib.has_animation("jump_push") and lib.has_animation("sprint"):
+		lib.add_animation("jump_stride", pose_at(lib.get_animation("sprint"), JUMP_STRIDE_AT))
+		# (Their hips turned only JUMP_HIPS_KEEP of the way from the ready stance's: the jumps'
+		# own pitched the whole upper body over, the head looking down at the chest in the air.)
+		var stance := lib.get_animation("tac_idle") if lib.has_animation("tac_idle") else lib.get_animation("idle")
+		var ti := stance.find_track(NodePath("Skeleton3D:Bip01 Pelvis"), Animation.TYPE_ROTATION_3D)
+		if ti >= 0:
+			var rest := stance.rotation_track_interpolate(ti, 0.0)
+			for pose: String in ["jump_push", "jump_tuck", "jump_down", "jump_stride"]:
+				hips_toward(lib.get_animation(pose), rest, JUMP_HIPS_KEEP)
 	return lib
+
+
+## A held pose's hips turned back toward `rest` (keeping `keep` of their own turn).
+static func hips_toward(pose: Animation, rest: Quaternion, keep: float) -> void:
+	var t := pose.find_track(NodePath("Skeleton3D:Bip01 Pelvis"), Animation.TYPE_ROTATION_3D)
+	if t < 0:
+		return
+	for k in pose.track_get_key_count(t):
+		var q: Quaternion = pose.track_get_key_value(t, k)
+		pose.track_set_key_value(t, k, rest.slerp(q, keep))
 
 
 ## A looping clip turned `turn` of its cycle later (what it did at 0 it does at turn * length), its
@@ -1690,6 +1761,25 @@ static func phase_turned(anim: Animation, turn: float) -> Animation:
 				out.position_track_insert_key(t, at, anim.position_track_interpolate(t, from))
 			else:
 				out.rotation_track_insert_key(t, at, anim.rotation_track_interpolate(t, from))
+	return out
+
+
+## One moment of `anim` (at `at` s) as a clip of its own that holds it (a looping pose).
+static func pose_at(anim: Animation, at: float) -> Animation:
+	var out := Animation.new()
+	out.length = 0.5
+	out.loop_mode = Animation.LOOP_LINEAR
+	for t in anim.get_track_count():
+		var kind := anim.track_get_type(t)
+		if kind != Animation.TYPE_POSITION_3D and kind != Animation.TYPE_ROTATION_3D:
+			continue
+		var o := out.add_track(kind)
+		out.track_set_path(o, anim.track_get_path(t))
+		for k in [0.0, out.length]:
+			if kind == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(o, k, anim.position_track_interpolate(t, at))
+			else:
+				out.rotation_track_insert_key(o, k, anim.rotation_track_interpolate(t, at))
 	return out
 
 
@@ -2053,10 +2143,40 @@ func _build_tree() -> void:
 		bt.add_node("slide", AnimationNodeBlend2.new(), Vector2(600, 0))
 		bt.connect_node("slide", 0, "crouch")
 		bt.connect_node("slide", 1, "slide_clip")
-		bt.connect_node("output", 0, "slide")
 		_has_slide = true
-	else:
-		bt.connect_node("output", 0, "crouch")
+	var last := "slide" if _has_slide else "crouch"
+	# In the air: the jump's poses on the hips and legs, by the rise (JUMP_RISE_FULL); then the
+	# landing clip's knees, seeked to where the touch-down has got to.
+	if _player.has_animation("soldier/jump_air") and _player.has_animation("soldier/jump_stride"):
+		# (x: the rise, -1 falling fast .. 1 rising fast; y: from a standstill 0 .. a sprint 1.)
+		var air_pose := AnimationNodeBlendSpace2D.new()
+		for p: Array in [["jump_down", Vector2(-1.0, 0.0)], ["jump_air", Vector2(JUMP_AIR_AT, 0.0)],
+				["jump_tuck", Vector2(0.0, 0.0)], ["jump_push", Vector2(1.0, 0.0)],
+				["jump_down", Vector2(-1.0, 1.0)], ["jump_stride", Vector2(-0.3, 1.0)], ["jump_stride", Vector2(1.0, 1.0)]]:
+			var a := AnimationNodeAnimation.new()
+			a.animation = "soldier/" + p[0]
+			air_pose.add_blend_point(a, p[1], -1, StringName("%s_%d" % [p[0], air_pose.get_blend_point_count()]))
+		air_pose.min_space = Vector2(-1.0, 0.0)
+		air_pose.max_space = Vector2(1.0, 1.0)
+		bt.add_node("air_pose", air_pose, Vector2(600, 300))
+		var air_blend := AnimationNodeBlend2.new()
+		_legs_only(air_blend)
+		bt.add_node("air", air_blend, Vector2(800, 0))
+		bt.connect_node("air", 0, last)
+		bt.connect_node("air", 1, "air_pose")
+		var land_clip := AnimationNodeAnimation.new()
+		land_clip.animation = "soldier/jump_land"
+		bt.add_node("land_clip", land_clip, Vector2(800, 300))
+		bt.add_node("land_seek", AnimationNodeTimeSeek.new(), Vector2(900, 300))
+		bt.connect_node("land_seek", 0, "land_clip")
+		var land_blend := AnimationNodeBlend2.new()
+		_legs_only(land_blend)
+		bt.add_node("land", land_blend, Vector2(1000, 0))
+		bt.connect_node("land", 0, "air")
+		bt.connect_node("land", 1, "land_seek")
+		last = "land"
+		_has_jump = true
+	bt.connect_node("output", 0, last)
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
 	_player.get_parent().add_child(_tree)
@@ -2064,6 +2184,38 @@ func _build_tree() -> void:
 	if manual_animation:
 		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_tree.active = true
+
+
+## A blend that takes its second input only on the hips and legs (LEG_BONES).
+func _legs_only(blend: AnimationNodeBlend2) -> void:
+	blend.filter_enabled = true
+	for b: String in LEG_BONES:
+		blend.set_filter_path(NodePath("Skeleton3D:" + b), true)
+
+
+## Has the jump's clips (NetPlayer then leaves the knees to them, not to a share of the crouch).
+func has_jump() -> bool:
+	return _has_jump
+
+
+## How much of the landing clip shows `t` s after touching down (eased in at once, out at the end).
+static func land_clip_weight(t: float) -> float:
+	if t < 0.0 or t >= LAND_CLIP_SPAN:
+		return 0.0
+	return smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(LAND_CLIP_SPAN - LAND_CLIP_FADE, LAND_CLIP_SPAN, t))
+
+
+## The jump's state into the tree (from animate).
+func _apply_jump(lying: bool) -> void:
+	if not _has_jump:
+		return
+	var k := 0.0 if lying or fall > 0.0 else ease(clampf(air, 0.0, 1.0), -1.6) * (1.0 - slide)
+	_tree.set("parameters/air/blend_amount", k)
+	_tree.set("parameters/air_pose/blend_position", Vector2(clampf(air_rise / JUMP_RISE_FULL, -1.0, 1.0), clampf(air_run, 0.0, 1.0)))
+	var lw := land_clip_weight(land_time) * land_weight * (0.0 if lying else 1.0)
+	_tree.set("parameters/land/blend_amount", lw)
+	if lw > 0.0:
+		_tree.set("parameters/land_seek/seek_request", LAND_CLIP_FROM + land_time * LAND_CLIP_RATE)
 
 
 ## Killed: the body falls under physics with the soldier's `velocity` plus `push` (m/s), and
