@@ -17,6 +17,10 @@ func _run() -> void:
 		print("%s: built in %d ms, roof slabs %d, tiled roofs %d, souq vault bays %d, dress %.0f ms, buildings %d, roof tanks %d" % [c,
 			Time.get_ticks_msec() - t, int(m.get_meta("roof_slabs", -1)), int(m.get_meta("tiled_roofs", -1)), int(m.get_meta("souq_vault_bays", -1)),
 			float(m.build_times.get("_damascene_dress", -1.0)), (m.data["buildings"] as Array).size(), m.roof_tanks.size()])
+		print("  landmarks drawn as themselves: %s" % [m.get_meta("landmarks", [])])
+		for mi: Node in m.find_children("Landmark_*", "MeshInstance3D", false, false):
+			var mesh := (mi as MeshInstance3D).mesh
+			print("  %s: %d vertices, box %s" % [mi.name, mesh.surface_get_array_len(0) if mesh and mesh.get_surface_count() > 0 else 0, mesh.get_aabb() if mesh else AABB()])
 		print("  fighting area: centre %s, half %s, district half %s" % [m.play_centre(), m.play_half(), m._half])
 		await physics_frame
 		await physics_frame
