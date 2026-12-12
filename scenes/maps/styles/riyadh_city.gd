@@ -56,6 +56,7 @@ const DISH_FACING := 0.75 * PI  # (Godot's +Z turned to the south-west: the dish
 const TANKS_FAR := 300.0
 const DISHES_FAR := 200.0
 const ACS_FAR := 140.0
+const WALLS_FAR := 200.0
 
 
 static func dress(map: Node3D) -> Dictionary:
@@ -63,6 +64,8 @@ static func dress(map: Node3D) -> Dictionary:
 	var blue_tanks: Array[Transform3D] = []
 	var dishes: Array[Transform3D] = []
 	var acs: Array[Transform3D] = []
+	var walls: Array[Transform3D] = []
+	var gates: Array[Transform3D] = []
 	# (Only as far out as they are drawn from the fighting area's edge: nobody goes past it.)
 	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
 	for b: Dictionary in map.data["buildings"]:
@@ -75,6 +78,11 @@ static func dress(map: Node3D) -> Dictionary:
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
 			continue
+		# A building in or at the fighting area keeps its roof and ground clear: these have no
+		# collision (and are not built on the server), so nothing stands where bots and players walk.
+		var fought := false
+		for q in poly:
+			fought = fought or play.grow(PLAY_CLEAR).has_point(q)
 		var h := float(b.get("height", 3.5))
 		var levels := maxi(int(b.get("levels", 1)), 1)
 		var c := Vector2.ZERO
@@ -85,7 +93,7 @@ static func dress(map: Node3D) -> Dictionary:
 		var foot := absf(_area(poly))
 		var old := String(b["look"]) == "mud"
 		# Roofs: one tank on a small one, up to three on a block of flats; a mud house now and then.
-		var want := 0 if (old and hh % 5 < 2) else clampi(int(foot / 120.0) + 1, 1, 3)
+		var want := 0 if (fought or (old and hh % 5 < 2)) else clampi(int(foot / 120.0) + 1, 1, 3)
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
 		for k in want * 6:
@@ -106,7 +114,7 @@ static func dress(map: Node3D) -> Dictionary:
 			else:
 				tanks.append(xf)
 		# Half the roofs have a dish (a few of the old houses too), in a corner clear of the tanks.
-		if off < DISHES_FAR + 20.0 and hh / 13 % 2 == 0 and not (old and hh % 3 != 0):
+		if not fought and off < DISHES_FAR + 20.0 and hh / 13 % 2 == 0 and not (old and hh % 3 != 0):
 			for k in 6:
 				var at := c + Vector2.from_angle(float(posmod(hh / 5 + k * 97, 360)) * PI / 180.0) * reach * 0.8
 				if not map._well_inside(at, poly, 1.0):
@@ -117,9 +125,13 @@ static func dress(map: Node3D) -> Dictionary:
 				if clear:
 					dishes.append(Transform3D(Basis(Vector3.UP, DISH_FACING + float(posmod(hh, 21) - 10) / 100.0), Vector3(at.x, h, at.y)))
 					break
+		# A villa (two storeys in plaster or stone, on a lot of its own): a boundary wall round it with
+		# a steel gate on the side nearest its door.
+		if not fought and String(b["kind"]) == "house" and levels == 2 and not old and foot >= 120.0 and off < WALLS_FAR + 20.0:
+			_villa_wall(map, poly, walls, gates)
 		# Walls: window units at a window's height (above the shopfronts on a shop row), every few
 		# metres along an open wall (not where another building stands against it).
-		var low_floor := 1 if String(b["kind"]) == "commercial" else 0
+		var low_floor := 1 if String(b["kind"]) == "commercial" or fought else 0
 		if levels <= low_floor or off > ACS_FAR + 20.0:
 			continue
 		var storey := h / levels
@@ -149,7 +161,68 @@ static func dress(map: Node3D) -> Dictionary:
 	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR, false)
 	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR, false)
 	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR, false)
-	return {"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size()}
+	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR, false)
+	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR, false)
+	return {"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
+		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()}
+
+
+## A villa's boundary wall VILLA_YARD out from `poly`, in pieces of the 2 m model (stretched a little
+## to fit each side), none where another building stands; the gate (VILLA_GATE wide with its
+## pillars) in the middle of the side nearest a doorway, or of the longest side.
+const VILLA_YARD := 1.2
+const VILLA_GATE := 4.3
+## How far round the fighting area its buildings are left undressed below the upper floors (m).
+const PLAY_CLEAR := 4.0
+const WALL_PIECE := 2.0
+
+
+static func _villa_wall(map: Node3D, poly: PackedVector2Array, walls: Array[Transform3D], gates: Array[Transform3D]) -> void:
+	var rings := Geometry2D.offset_polygon(poly, VILLA_YARD, Geometry2D.JOIN_MITER)
+	if rings.is_empty():
+		return
+	var ring: PackedVector2Array = rings[0]
+	var n := ring.size()
+	var gate_side := -1
+	var best := INF
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		if a.distance_to(b) < VILLA_GATE + 1.0:
+			continue
+		var mid := (a + b) * 0.5
+		var score: float = minf(map._door_distance(mid), 60.0) * 100.0 - a.distance_to(b)
+		if score < best and not map._in_building(mid):
+			best = score
+			gate_side = i
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		var length := a.distance_to(b)
+		if length < 0.3:
+			continue
+		var dir := (b - a) / length
+		var turn := Basis(Vector3.UP, atan2(-dir.y, dir.x))
+		if i == gate_side:
+			var mid := (a + b) * 0.5
+			gates.append(Transform3D(turn, Vector3(mid.x, 0.0, mid.y)))
+			_wall_run(map, a, dir, length * 0.5 - VILLA_GATE * 0.5, turn, walls)
+			_wall_run(map, mid + dir * VILLA_GATE * 0.5, dir, length * 0.5 - VILLA_GATE * 0.5, turn, walls)
+		else:
+			_wall_run(map, a, dir, length, turn, walls)
+
+
+static func _wall_run(map: Node3D, from: Vector2, dir: Vector2, length: float, turn: Basis, walls: Array[Transform3D]) -> void:
+	if length < 0.3:
+		return
+	var pieces := maxi(ceili(length / WALL_PIECE - 0.2), 1)
+	var each := length / pieces
+	var basis := turn * Basis.from_scale(Vector3(each / WALL_PIECE, 1.0, 1.0))
+	for k in pieces:
+		var at := from + dir * each * (k + 0.5)
+		if map._in_building(at):
+			continue
+		walls.append(Transform3D(basis, Vector3(at.x, 0.0, at.y)))
 
 
 ## A polygon's signed area (positive when its corners run anticlockwise).
