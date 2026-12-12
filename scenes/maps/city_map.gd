@@ -16,6 +16,8 @@ const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
+## The props' squares in the modern Gulf cities (_instances).
+const MODERN_CHUNK := 250.0
 ## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
 ## many metres a side and material: twice CHUNK, a quarter of the draw calls (Riyadh's street view drew
 ## 85 of its 400 for them) and the same triangles, the same look.
@@ -442,6 +444,7 @@ func _facade_arrays(st: SurfaceTool) -> Array:
 
 func _process(_dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	_far_flat_by_height()
 	_process_timed(_dt)
 	FrameCost.add("city", frame_t0)
 
@@ -1141,8 +1144,31 @@ func set_view(d: float) -> void:
 	# (Far-off streets, shown from where the near ones stop: none when the near ones go all the way.)
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
-			(f[0] as GeometryInstance3D).visible = d > 0.0
+			(f[0] as GeometryInstance3D).visible = d > 0.0 and not _far_flat_low
 			(f[0] as GeometryInstance3D).visibility_range_begin = d * FLAT_REACH + float(f[1])
+
+
+## The far-off streets lie flat on the ground: from a player's eyes, past the near ones, they are
+## thinner than a pixel and behind the buildings, yet each square of them was a draw call (47 in
+## Al-Olaya's streets, 2026-12-12). Shown only with the camera FAR_FLAT_HIGH metres up or more
+## (the plane, the drop, a roof's view far off); hidden again on the way down.
+const FAR_FLAT_HIGH := 40.0
+var _far_flat_low := false
+
+
+func _far_flat_by_height() -> void:
+	if _far_flat.is_empty():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var low := cam.global_position.y < FAR_FLAT_HIGH
+	if low == _far_flat_low:
+		return
+	_far_flat_low = low
+	for f: Array in _far_flat:
+		if is_instance_valid(f[0]):
+			(f[0] as GeometryInstance3D).visible = detail_distance > 0.0 and not low
 
 
 ## The district's flat things with no visibility range of their own, up to FLAT_MOST across: [node,
@@ -6413,6 +6439,10 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## row of palms or a field of tufts is not one copy over and over.
 ## `colours`: each instance's colour, given (overrides `vary`).
 func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
+	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
+	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few.)
+	if cell == CHUNK and String(data.get("style", "")) == "gulf_modern":
+		cell = MODERN_CHUNK
 	var chunks := {}
 	var tints := {}
 	for i in xforms.size():
@@ -7575,13 +7605,17 @@ func _parked_cars() -> void:
 	# 5 m off was still drawn as the far shape.)
 	_instances(CarModel.sedan_model(), sedans, CAR_DETAIL, true, 0.0, sedan_cols, CAR_CELL)
 	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
-	_instances(CarModel.parked_mesh(), sedans, 160.0, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
-	_instances(CarModel.parked_pickup_mesh(), pickups, 160.0, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
+	# (The modern Gulf cities' long straight roads lined with cars: their far shapes to CAR_FAR_MODERN,
+	# a street view there drew 27 batches of them to 160 m.)
+	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) == "gulf_modern" else 160.0
+	_instances(CarModel.parked_mesh(), sedans, car_far, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
+	_instances(CarModel.parked_pickup_mesh(), pickups, car_far, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
 
 
 ## The real cars are drawn this near (metres); beyond, the light shapes.
 const CAR_DETAIL := 45.0
 const CAR_CELL := 20.0
+const CAR_FAR_MODERN := 110.0
 
 
 ## True when `p` is within `margin` of a parked car's footprint.

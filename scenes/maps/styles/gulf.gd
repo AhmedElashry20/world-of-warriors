@@ -39,6 +39,14 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	for i: Variant in g.get("real_shops", []):
 		if int(i) >= 0 and int(i) < own.size():
 			(own[int(i)] as Dictionary)["shops"] = 1
+	# (Modern districts: the owner's rule, no real business names anywhere. The district's towers,
+	# hotels and offices go nameless; mosques, the fort and the heritage houses keep theirs.)
+	if String(data.get("style", "")) == "gulf_modern":
+		for b: Dictionary in own:
+			if String(b["kind"]) in ["mosque", "fort", "public", "worship"] or String(b.get("name", "")) == "House of Artisans":
+				continue
+			b.erase("name")
+			b.erase("name_ar")
 	own.append_array(g["buildings"])
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
