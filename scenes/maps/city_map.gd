@@ -1042,7 +1042,7 @@ const WALL_MEANS := {
 const SKY_COLOURS := {
 	"najdi": [Color(0.86, 0.78, 0.66), Color(0.8, 0.72, 0.6), Color(0.9, 0.86, 0.78), Color(0.76, 0.66, 0.54)],
 	"hijazi": [Color(0.9, 0.87, 0.8), Color(0.82, 0.78, 0.7), Color(0.94, 0.92, 0.88), Color(0.74, 0.7, 0.64)],
-	"cairene": [Color(0.7, 0.58, 0.46), Color(0.62, 0.5, 0.4), Color(0.78, 0.7, 0.58), Color(0.6, 0.56, 0.5)],
+	"cairene": [Color(0.74, 0.62, 0.5), Color(0.66, 0.54, 0.43), Color(0.8, 0.72, 0.6), Color(0.64, 0.58, 0.52)],
 	"damascene": [Color(0.84, 0.8, 0.72), Color(0.76, 0.72, 0.66), Color(0.9, 0.88, 0.82), Color(0.68, 0.64, 0.58)],
 	"baghdadi": [Color(0.78, 0.66, 0.5), Color(0.7, 0.6, 0.46), Color(0.84, 0.76, 0.62), Color(0.64, 0.58, 0.5)],
 	"maghrebi": [Color(0.94, 0.93, 0.9), Color(0.88, 0.86, 0.82), Color(0.96, 0.94, 0.86), Color(0.8, 0.78, 0.74)],
@@ -1269,18 +1269,39 @@ func _skyline(sky: Dictionary) -> void:
 			var r1 := float(h & 1023) / 1023.0
 			var r2 := float((h >> 10) & 1023) / 1023.0
 			var r3 := float((h >> 20) & 1023) / 1023.0
-			var side := cell * sqrt(minf(share, 0.85)) * lerpf(0.86, 1.0, r1)
-			var size := Vector2(maxf(side * lerpf(0.8, 1.2, r2), 6.0), maxf(side * lerpf(1.2, 0.8, r2), 6.0)).min(Vector2(cell - 4.0, cell - 4.0))
-			var room := (Vector2(cell, cell) - size) * 0.5 - Vector2(2.0, 2.0)
-			var mid := origin + Vector2((col_i + 0.5) * cell, (row + 0.5) * cell) + Vector2((r2 - 0.5) * 2.0 * room.x, (r3 - 0.5) * 2.0 * room.y)
-			var foot := Rect2(mid - size * 0.5, size)
-			if foot.intersects(keep_off) or (creek and (_in_water(mid) or ring.has_point(mid))):
+			# A city block, not one box: the cell less its street (8-14 m), cut into lots (one to
+			# four: houses side by side), each its own height and colour, some left empty (a
+			# courtyard, a gap) as the cell is less built. From the plane the city round reads as
+			# streets of houses, not a grid of squares (the owner, Dec 12; cairene agent's note).
+			var street := lerpf(8.0, 14.0, r1)
+			var jit := Vector2((r2 - 0.5) * 4.0, (r3 - 0.5) * 4.0)
+			var block := Rect2(origin + Vector2(col_i * cell, row * cell) + Vector2(street, street) * 0.5 + jit, Vector2(cell - street, cell - street))
+			if block.intersects(keep_off) or (creek and (_in_water(block.get_center()) or ring.has_point(block.get_center()))):
 				continue
-			var top := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
-			top = maxf(snappedf(top, SKY_FLOOR), SKY_FLOOR)
-			var c0 := _sky_colour(colours[posmod(h, colours.size())])
-			var poly := PackedVector2Array([foot.position, Vector2(foot.end.x, foot.position.y), foot.end, Vector2(foot.position.x, foot.end.y)])
-			_sky_prism(put.call(blocks, mid), poly, 0.0, top, c0.darkened(r1 * 0.12))
+			var far_cell := block.get_center().length() > SKY_LOTS_REACH
+			var nx := 1 if far_cell else 1 + (h >> 4) % 2
+			var nz := 1 if far_cell else 1 + (h >> 7) % 2
+			var keep := clampf(share * 1.4, 0.5, 1.0)
+			var base_top := clampf(float(height[k]), SKY_FLOOR, 90.0)
+			var lots := 0
+			for ix in nx:
+				for iz in nz:
+					var hl := hash(Vector3i(col_i, row, ix * 7 + iz))
+					var q1 := float(hl & 1023) / 1023.0
+					var q2 := float((hl >> 10) & 1023) / 1023.0
+					if nx * nz > 1 and q1 > keep and not (lots == 0 and ix * nz + iz == nx * nz - 1):
+						continue
+					var lot := Rect2(block.position + Vector2(block.size.x * ix / nx, block.size.y * iz / nz), Vector2(block.size.x / nx, block.size.y / nz)).grow(-0.35)
+					if share < 0.3 and nx * nz == 1:
+						# (Sparse: a detached house in its plot.)
+						var side := cell * sqrt(maxf(share, 0.12)) * lerpf(0.8, 1.0, q2)
+						lot = Rect2(lot.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+					var top := clampf(base_top * lerpf(0.7, 1.35, q2), SKY_FLOOR, 90.0)
+					top = maxf(snappedf(top, SKY_FLOOR), SKY_FLOOR)
+					var c0 := _sky_colour(colours[posmod(hl, colours.size())])
+					var poly := PackedVector2Array([lot.position, Vector2(lot.end.x, lot.position.y), lot.end, Vector2(lot.position.x, lot.end.y)])
+					_sky_prism(put.call(blocks, lot.get_center()), poly, 0.0, top, c0.darkened(q1 * 0.1), SKY_BAY, SKY_FLOOR, Vector2.INF, 0.0, minf(lot.size.x, lot.size.y) >= SKY_RIM_MIN)
+					lots += 1
 			skyline_blocks += 1
 	_sky_meshes(blocks, "Skyline_%d", _sky_material("res://scenes/maps/skyline.gdshader"))
 	_sky_meshes(tall, "SkyTall_%d", _sky_material("res://scenes/maps/skyline_tall.gdshader"))
@@ -1328,7 +1349,7 @@ func _sky_mesh(st: SurfaceTool, node_name: String, mat: ShaderMaterial, shared :
 ## windows (UV: `bay` metres a bay across, `floor_h` a floor up from the ground; `bay` 0: no windows),
 ## its roof from above (flat). With `at` (UV2) a proxy's or far tower's point, `at_y` its height
 ## (COLOR.a, / 128). Into `st`.
-func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0) -> void:
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true) -> void:
 	var ring := poly.duplicate()
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
@@ -1361,7 +1382,7 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 	# The roof's rim, SKY_RIM in from its edge (UV.x 0 at the edge, 1 inside it and over the rest):
 	# the shader paints the parapet's top and the shade inside it there (from the plane the roofs
 	# were flat boxes' tops). A footprint too small or too odd for it keeps a plain roof.
-	var inner := _sky_inset(ring, SKY_RIM)
+	var inner := _sky_inset(ring, SKY_RIM) if rim else PackedVector2Array()
 	var flat := ring if inner.is_empty() else inner
 	if not inner.is_empty():
 		for i in ring.size():
@@ -1384,6 +1405,11 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 
 ## How wide a far roof's painted rim is (its parapet and the shade inside it), metres.
 const SKY_RIM := 1.0
+## A lot narrower than this keeps a plain roof (the rim's eight triangles saved where it would
+## not be seen); the city round is cut into lots out to SKY_LOTS_REACH from the middle, one block
+## a cell past it (seen only at the edge of the view).
+const SKY_RIM_MIN := 20.0
+const SKY_LOTS_REACH := 2300.0
 
 
 ## `ring` (counter-clockwise) with every corner moved `w` in along its two edges' bisector, the same
