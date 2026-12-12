@@ -13498,3 +13498,15 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Seat 0.45 m up, facing the same way as before, so the townsfolk sit on them as they did.
   7,066 triangles each. tools/town_showcase.gd has a "bench" view.
 - Unit 579, match 45 checks: all pass.
+
+## 2026-12-12 - Rug shop and sacks in the souqs
+
+- The covered souq's rug shop was three flat coloured boards on the wall and three square bars on
+  the ground. Now: a Sadu rug hung from a palm-wood rod on cords, sagging between them, with a
+  fringe of tassels (sadu_hanging_01 red, _02 indigo), and four rolled, tied Sadu rugs in other
+  colour ways (rolled_rugs_01). make_props.py's sadu() now puts several colour ways side by side
+  in one picture so rugs share a material.
+- The spice and grain displays were printed cement and compost bags ("CEMENT" on them). Now open
+  sacks of turmeric, paprika and cumin heaped above rolled rims (spice_sacks_01) and closed sacks
+  tied at the neck (grain_sacks_01), in the covered souq and in front of the square's stalls.
+- tools/town_showcase.gd has a "rug_shop" view. Unit 579, match 45, op 61 checks: all pass.

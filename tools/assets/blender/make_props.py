@@ -16,6 +16,10 @@ Props:
   souq_stall_02     the same in other colours and goods (blue stripes, pomegranates, cumin)
   najdi_bench_01    a plastered mud bench for the square with a Sadu rug and cushions
   najdi_bench_02    the same with an indigo rug
+  sadu_hanging_01   a Sadu rug hung on a wall from a rod, with tassels (red; _02 indigo)
+  rolled_rugs_01    four rolled and tied Sadu rugs for sale, three on the ground and one on top
+  spice_sacks_01    three open sacks of spice with heaped cones, for the fronts of shops
+  grain_sacks_01    three closed sacks of grain tied at the neck
 """
 import math
 import json
@@ -503,26 +507,28 @@ def make_souq_stall(variant=0):
     return join([frame, aw, g], f"souq_stall_0{variant + 1}")
 
 
-def sadu(name, field, accent):
-    """A Sadu weave (the Bedouin rug of Najd) as a picture: chequered borders, a field of `field`
-    with white diamonds outlined, black bands of small diamonds across it every 64 px."""
+def sadu(name, ways):
+    """A Sadu weave (the Bedouin rug of Najd) as a picture: chequered borders, a field with white
+    diamonds outlined, black bands of small diamonds across it every 64 px. One 64 px wide strip
+    for each (field, accent) colour way in `ways`, side by side, so several rugs share a material."""
     W_, H_ = 64, 256
-    img = bpy.data.images.new(name, width=W_, height=H_)
+    img = bpy.data.images.new(name, width=W_ * len(ways), height=H_)
     black, white = (0.05, 0.04, 0.035), (0.86, 0.82, 0.74)
     px = []
     for y in range(H_):
         ym = y % 64
-        for x in range(W_):
-            if x < 5 or x > 58:
-                c = black if (y // 4 + (x > 58)) % 2 else white
-            elif x < 8 or x > 55:
-                c = accent
-            elif ym < 14:
-                c = white if abs((x % 12) - 6) + abs(ym - 7) <= 3 else black
-            else:
-                d = abs(x - 32) + abs(ym - 38)
-                c = white if 12 <= d <= 14 else accent if d < 6 or 20 <= d <= 21 else field
-            px += [*(v ** (1 / 2.2) for v in c), 1.0]
+        for field, accent in ways:
+            for x in range(W_):
+                if x < 5 or x > 58:
+                    c = black if (y // 4 + (x > 58)) % 2 else white
+                elif x < 8 or x > 55:
+                    c = accent
+                elif ym < 14:
+                    c = white if abs((x % 12) - 6) + abs(ym - 7) <= 3 else black
+                else:
+                    d = abs(x - 32) + abs(ym - 38)
+                    c = white if 12 <= d <= 14 else accent if d < 6 or 20 <= d <= 21 else field
+                px += [*(v ** (1 / 2.2) for v in c), 1.0]
     img.pixels = px
     img.filepath_raw = os.path.join(bpy.app.tempdir, f"{name}.png")
     img.file_format = "PNG"
@@ -534,7 +540,122 @@ def sadu(name, field, accent):
     t.image = img
     nt.links.new(t.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
     nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    m["ways"] = len(ways)
     return m
+
+
+# Sadu colour ways: (field, accent), linear.
+SADU_RED = ((0.3, 0.025, 0.018), (0.55, 0.3, 0.05))
+SADU_INDIGO = ((0.035, 0.035, 0.09), (0.35, 0.03, 0.02))
+SADU_OCHRE = ((0.42, 0.22, 0.04), (0.06, 0.05, 0.04))
+SADU_BLACK = ((0.04, 0.035, 0.03), (0.4, 0.04, 0.03))
+
+
+def make_sadu_hanging(variant=0):
+    """A Sadu rug hung on a wall in the covered souq's rug shop: 1.2 x 1.6 m of cloth hanging from
+    a palm-wood rod on three cords, sagging a little between them, with a fringe of tassels at the
+    bottom. Faces -Y (Godot's +Z); its origin is under the middle of the fringe."""
+    rug = sadu(f"souq_sadu{variant}", [(SADU_RED, SADU_INDIGO)[variant]])
+    wood = pbr("rod_palm", "palm_trunk_bark", scale=0.7, tint=(0.62, 0.5, 0.38))
+    pal = palette("rug_cord", [(0.6, 0.5, 0.36), (0.05, 0.04, 0.035)])
+    RW, RH, BOT = 1.2, 1.6, 0.1
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    nx, nz = 8, 10
+    rows = []
+    for i in range(nz + 1):
+        z = BOT + RH * i / nz
+        row = []
+        for j in range(nx + 1):
+            x = -RW / 2 + RW * j / nx
+            # Hung from three points along the top: the cloth bellies out and sags between them.
+            hang = abs(math.sin(x / RW * 2 * math.pi)) * (i / nz) ** 3
+            row.append(bm.verts.new((x, -0.015 - 0.02 * hang - 0.01 * math.sin(i * 0.9 + j), z - 0.03 * hang)))
+        rows.append(row)
+    for i in range(nz):
+        for j in range(nx):
+            f = bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+            for k, (a, b) in zip(f.loops, ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))):
+                k[uvl].uv = (a / nx, b / nz * RH / 1.3)
+    me = bpy.data.meshes.new("cloth")
+    bm.to_mesh(me)
+    bm.free()
+    cloth = bpy.data.objects.new("cloth", me)
+    bpy.context.collection.objects.link(cloth)
+    me.materials.append(rug)
+    sol = cloth.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.01
+    bpy.context.view_layer.objects.active = cloth
+    bpy.ops.object.modifier_apply(modifier="sol")
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.025, depth=RW + 0.3, location=(0, -0.03, BOT + RH + 0.04), rotation=(0, math.radians(90), 0))
+    rod = bpy.context.active_object
+    cube_uv(rod, 0.5)
+    rod.data.materials.append(wood)
+    bits = []
+    # Cords from the rod to the wall pegs, and the tassels along the bottom edge.
+    for x in (-RW / 2 + 0.05, 0.0, RW / 2 - 0.05):
+        c = box("cord", (0.012, 0.012, 0.16), (x, -0.015, BOT + RH + 0.1), wood)
+        c.rotation_euler[0] = math.radians(-12)
+        palette_uv(c, pal, 0)
+        bits.append(c)
+    n = 24
+    for j in range(n):
+        x = -RW / 2 + 0.03 + (RW - 0.06) * j / (n - 1)
+        t = box("tassel", (0.014, 0.008, 0.09), (x, -0.016, BOT - 0.04), wood)
+        t.rotation_euler[1] = math.radians(4 * math.sin(j * 1.3))
+        palette_uv(t, pal, 1 if j % 3 == 0 else 0)
+        bits.append(t)
+    return join([cloth, rod, join(bits, "tassels")], f"sadu_hanging_0{variant + 1}")
+
+
+def make_rolled_rugs():
+    """Rugs for sale rolled up and tied, three side by side on the ground and one on top of them,
+    each roll a different Sadu colour way, their rolled ends darker. Rolls lie along Y (Godot's Z);
+    the bundle is 1.1 m wide."""
+    ways = [SADU_RED, SADU_INDIGO, SADU_OCHRE, SADU_BLACK]
+    rug = sadu("souq_rolls", ways)
+    pal = palette("roll_cord", [(0.6, 0.5, 0.36), (0.12, 0.05, 0.03)])
+    rolls = []
+    spots = [(-0.37, 0.13, 0.13, 0), (0.0, 0.14, 0.14, 1), (0.37, 0.125, 0.125, 2), (-0.18, 0.36, 0.12, 3)]
+    for k, (x, z, r, way) in enumerate(spots):
+        L = 0.8 - 0.06 * (k == 3)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=r, depth=L, location=(x + 0.02 * (k == 3), 0.02 * k, z), rotation=(math.radians(90), 0, math.radians(4 * (k - 1.5))))
+        o = bpy.context.active_object
+        # Round the side to the colour way's strip (u across the rug's width, v round the roll),
+        # and the two ends to the dark cell of the cord palette.
+        uv = o.data.uv_layers.active.data
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        ul = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            side = len(f.verts) == 4
+            for lp in f.loops:
+                co = lp.vert.co
+                if side:
+                    a = (math.atan2(co.x, co.z) / (2 * math.pi)) % 1.0
+                    lp[ul].uv = ((way + 0.05 + 0.9 * (co.y / L + 0.5)) / len(ways), a * 2 * math.pi * r / 1.3)
+                else:
+                    lp[ul].uv = (-1.0, -1.0)
+            f.material_index = 0 if side else 1
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.materials.append(rug)
+        o.data.materials.append(pal)
+        rolls.append(o)
+        for ty in (-L * 0.3, L * 0.3):
+            bpy.ops.mesh.primitive_torus_add(major_radius=r + 0.004, minor_radius=0.008, major_segments=16, minor_segments=4,
+                                             location=(x + 0.02 * (k == 3), 0.02 * k + ty, z), rotation=(math.radians(90), 0, 0))
+            t = bpy.context.active_object
+            palette_uv(t, pal, 0)
+            rolls.append(t)
+    o = join(rolls, "rolled_rugs_01")
+    # The ends: every cap face to the dark cord cell.
+    for p_ in o.data.polygons:
+        if o.data.materials[p_.material_index].name.startswith("roll_cord"):
+            for li in p_.loop_indices:
+                if o.data.uv_layers.active.data[li].uv[0] < 0:
+                    o.data.uv_layers.active.data[li].uv = (0.75, 0.5)
+    return o
 
 
 def make_najdi_bench(variant=0):
@@ -544,7 +665,7 @@ def make_najdi_bench(variant=0):
     (with the rug) is 0.45 m up and faces -Y (Godot's +Z), as the bench it replaces, so the
     townsfolk sit on it the same way."""
     mud = pbr("bench_mud", "najdi_mud_plaster", scale=0.5, tint=(0.92, 0.86, 0.8))
-    rug = sadu(f"bench_sadu{variant}", [(0.3, 0.025, 0.018), (0.035, 0.035, 0.09)][variant], [(0.55, 0.3, 0.05), (0.35, 0.03, 0.02)][variant])
+    rug = sadu(f"bench_sadu{variant}", [(SADU_RED, SADU_INDIGO)[variant]])
     pal = palette(f"bench_cloth{variant}", [(0.2, 0.02, 0.02), (0.04, 0.05, 0.13), (0.5, 0.3, 0.06), (0.25, 0.17, 0.08)])
     L, D, SEAT = 1.7, 0.5, 0.43
     parts = [box("seat", (L, D, SEAT), (0, 0, SEAT / 2), mud, 0.035),
@@ -629,6 +750,97 @@ def make_najdi_bench(variant=0):
     return join([body, r, cushions], f"najdi_bench_0{variant + 1}")
 
 
+def open_sack(x, y, r, h, sack, pal, cell, rng):
+    """A sack on the ground, open, its rim rolled down and its spice or grain heaped in a cone."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=r, depth=h, location=(0, 0, h / 2))
+    b = bpy.context.active_object
+    for v in b.data.vertices:
+        # Fuller low down where the load presses out, lumpy all round.
+        k = 1.0 + 0.1 * (1.0 - v.co.z / h) + 0.06 * math.sin(v.co.z * 23 + v.co.y * 11) * math.cos(v.co.x * 9)
+        v.co.x *= k
+        v.co.y *= k
+    cube_uv(b, 0.3)
+    b.data.materials.append(sack)
+    bpy.ops.mesh.primitive_torus_add(major_radius=r * 1.04, minor_radius=r * 0.18, major_segments=16, minor_segments=6, location=(0, 0, h - 0.01))
+    rim = bpy.context.active_object
+    cube_uv(rim, 0.3)
+    rim.data.materials.append(sack)
+    bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=r * 0.96, depth=r * 0.7, location=(0, 0, h + r * 0.3))
+    cone = bpy.context.active_object
+    cone.data.vertices[-1].co.z -= r * 0.12  # a heap, not a point (the apex vertex is last)
+    palette_uv(cone, pal, cell)
+    o = join([b, rim, cone], "open_sack")
+    o.rotation_euler[2] = rng.uniform(0, math.tau)
+    o.location = (x, y, 0)
+    return o
+
+
+def make_spice_sacks():
+    """Three open sacks of spice on the ground in front of a shop: turmeric, paprika and cumin heaped
+    above their rolled-down rims, and a scoop. Replaces the printed cement and compost bags that
+    stood in for spice sacks in the souqs."""
+    rng = random.Random(21)
+    sack = pbr("sack", "hessian_230", scale=0.6, tint=(0.88, 0.8, 0.64))
+    pal = palette("spice_heaps", [(0.75, 0.42, 0.02), (0.5, 0.06, 0.03), (0.35, 0.2, 0.08), (0.55, 0.5, 0.42)])
+    parts = [open_sack(-0.42, 0.02, 0.17, 0.42, sack, pal, 0, rng), open_sack(0.0, -0.04, 0.18, 0.46, sack, pal, 1, rng),
+             open_sack(0.41, 0.03, 0.16, 0.4, sack, pal, 2, rng)]
+    return join(parts, "spice_sacks_01")
+
+
+def make_grain_sacks():
+    """Closed sacks of grain or rice tied at the neck: two standing against each other and one
+    lying in front of them."""
+    rng = random.Random(5)
+    sack = pbr("sack", "hessian_230", scale=0.6, tint=(0.86, 0.78, 0.62))
+    rope = palette("sack_rope", [(0.5, 0.42, 0.3)])
+    parts = []
+
+    def closed(loc, rot, H):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+        o = bpy.context.active_object
+        o.scale = (0.4, 0.3, H)
+        bpy.ops.object.transform_apply(scale=True)
+        sub = o.modifiers.new("sub", "SUBSURF")
+        sub.levels = 3
+        bpy.ops.object.modifier_apply(modifier="sub")
+        # Subdivision rounds the box to an egg: square it back out at the sides and flatten the base
+        # where the load sits.
+        ext = [max(abs(v.co[i]) for v in o.data.vertices) for i in range(3)]
+        for v in o.data.vertices:
+            for i in range(2):
+                f = abs(v.co[i]) / ext[i]
+                v.co[i] = math.copysign(ext[i] * f ** 0.7, v.co[i]) * (0.2 / ext[0] if i == 0 else 0.15 / ext[1])
+            v.co.z = max(v.co.z / ext[2] * H / 2, -H / 2 * 0.86)
+        for v in o.data.vertices:
+            t = (v.co.z / H + 0.5)  # 0 at the bottom, 1 at the top
+            neck = 1.0 - 0.75 * max(0.0, t - 0.72) / 0.28  # gathered to a neck at the top
+            v.co.x *= neck * (1.0 + 0.08 * (1.0 - t))
+            v.co.y *= neck * (1.0 + 0.12 * (1.0 - t))
+            v.co.z += 0.012 * math.sin(v.co.x * 25 + v.co.y * 13)
+        cube_uv(o, 0.3)
+        o.data.materials.append(sack)
+        # The gathered cloth above the tie.
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.035, radius2=0.055, depth=0.06, location=(0, 0, H * 0.5 + 0.01))
+        tuft = bpy.context.active_object
+        cube_uv(tuft, 0.3)
+        tuft.data.materials.append(sack)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.055, minor_radius=0.012, major_segments=10, minor_segments=4, location=(0, 0, H * 0.32))
+        tie = bpy.context.active_object
+        palette_uv(tie, rope, 0)
+        s_ = join([o, tuft, tie], "sack")
+        s_.rotation_euler = rot
+        s_.location = loc
+        return s_
+
+    parts.append(closed((-0.24, 0.05, 0.31), (0, math.radians(6), math.radians(10)), 0.62))
+    parts.append(closed((0.2, 0.1, 0.3), (0, math.radians(-8), math.radians(-25)), 0.6))
+    parts.append(closed((0.0, -0.33, 0.15), (math.radians(90), 0, math.radians(80)), 0.6))
+    o = join(parts, "grain_sacks_01")
+    bpy.ops.object.shade_smooth()
+    thin(o, 0.35)
+    return o
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -711,7 +923,10 @@ def main():
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for pid, make in (("sandbag_wall_01", make_sandbag_wall), ("najdi_gate_01", make_najdi_gate),
                       ("souq_stall_01", make_souq_stall), ("souq_stall_02", lambda: make_souq_stall(1)),
-                      ("najdi_bench_01", make_najdi_bench), ("najdi_bench_02", lambda: make_najdi_bench(1))):
+                      ("najdi_bench_01", make_najdi_bench), ("najdi_bench_02", lambda: make_najdi_bench(1)),
+                      ("sadu_hanging_01", make_sadu_hanging), ("sadu_hanging_02", lambda: make_sadu_hanging(1)),
+                      ("rolled_rugs_01", make_rolled_rugs),
+                      ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks)):
         if only and pid not in only:
             continue
         clear()

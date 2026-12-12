@@ -349,7 +349,7 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 			# dates and lemons), set back so its counter's front is the collision box's.
 			stalls[posmod(side + roundi(off), 2)].append(Transform3D(basis, at + basis * STALL_SHIFT))
 			if rng.randf() < 0.6:
-				var bag := MapKit.mesh("cement_bag" if rng.randf() < 0.5 else "compost_bags")
+				var bag := MapKit.mesh("spice_sacks_01" if rng.randf() < 0.5 else "grain_sacks_01")
 				if bag:
 					var pos := at + basis * Vector3(rng.randf_range(-1.2, 1.2), 0.0, 1.0)
 					goods.get_or_add(bag, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
@@ -550,19 +550,20 @@ func _souq(batch: MeshBatch) -> void:
 		var to := minf(k + SOUQ_MAT * 0.5, length)
 		put.call(thatch, Vector3(SOUQ_X.x + (from + to) * 0.5, SOUQ_H + 0.31, 0), Vector3(to - from, 0.05, SOUQ_Z * 2.0 + 0.3))
 		k += 1.5
-	var cl := NajdiHouse._cloth()
 	var goods := {}
 	for dsp: Array in displays:
 		var at: Vector3 = dsp[0]
 		var sz: float = dsp[1]
 		match dsp[2]:
 			0:
-				# Sacks of grain and spice, open, with the heap showing.
-				for j in 3:
-					var bag := MapKit.mesh("compost_bags" if j == 1 else "cement_bag")
-					if bag:
-						var pos := at + Vector3(-0.45 + j * 0.45, 0.0, rng.randf_range(-0.1, 0.1))
-						goods.get_or_add(bag, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
+				# Open sacks of spice with the heaps showing, and closed sacks of grain beside them
+				# (made in Blender: tools/assets/blender/make_props.py).
+				var spice := MapKit.mesh("spice_sacks_01")
+				if spice:
+					goods.get_or_add(spice, []).append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.2, 0.2)), at + Vector3(-0.2, 0.0, 0.0)))
+				var grain := MapKit.mesh("grain_sacks_01")
+				if grain and rng.randf() < 0.6:
+					goods.get_or_add(grain, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3(0.75, 0.0, -sz * 0.15)))
 			1:
 				# A low table of pots and jugs.
 				put.call(NajdiHouse.wood, at + Vector3(0, 0.42, 0), Vector3(1.25, 0.06, 0.75), wood_col)
@@ -575,14 +576,15 @@ func _souq(batch: MeshBatch) -> void:
 						goods.get_or_add(m, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
 							at + Vector3(rng.randf_range(-0.5, 0.5), 0.45, rng.randf_range(-0.25, 0.25))))
 			_:
-				# Rolled rugs on the ground and one hung on the wall behind.
-				var cols := [Color(0.55, 0.12, 0.08), Color(0.18, 0.2, 0.35), Color(0.7, 0.5, 0.22)]
-				for j in 3:
-					put.call(cl, at + Vector3(-0.4 + j * 0.4, 0.13, 0), Vector3(0.26, 0.26, 0.75), cols[(j + int(at.x)) % 3])
-				var wall := Vector3(at.x, 0.0, sz * (SOUQ_Z + 0.37))
-				put.call(cl, wall + Vector3(0, 1.75, 0), Vector3(1.2, 1.6, 0.02), cols[int(at.x) % 3])
-				put.call(cl, wall + Vector3(0, 1.75, -sz * 0.006), Vector3(0.9, 1.3, 0.02), Color(0.72, 0.55, 0.28))
-				put.call(cl, wall + Vector3(0, 1.75, -sz * 0.012), Vector3(0.7, 1.1, 0.02), cols[(int(at.x) + 1) % 3])
+				# Rolled Sadu rugs tied on the ground, and one hung on the wall behind from its rod
+				# (made in Blender, tools/assets/blender/make_props.py), facing into the souq.
+				var rolls := MapKit.mesh("rolled_rugs_01")
+				if rolls:
+					goods.get_or_add(rolls, []).append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.1, 0.1)), at))
+				var hung := MapKit.mesh("sadu_hanging_0%d" % (posmod(int(at.x), 2) + 1))
+				if hung:
+					var wall := Vector3(at.x, 0.87, sz * (SOUQ_Z + 0.37) - sz * 0.01)
+					goods.get_or_add(hung, []).append(Transform3D(Basis(Vector3.UP, PI if sz > 0.0 else 0.0), wall))
 	for m: Mesh in goods:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
