@@ -12,6 +12,7 @@ extends Node3D
 
 const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
+const BaghdadiStyle := preload("res://scenes/maps/styles/baghdadi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -262,6 +263,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "damascene":
 		DamasceneStyle.dress(self)
 		_build_lap("_damascene_dress")
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.dress(self)
+		_build_lap("_baghdadi_dress")
 	# The grass worked out beside the rest (it reads the buildings and doorways, all known now; the
 	# buildings' index made here first, on this thread).
 	if not server_only:
@@ -927,9 +931,9 @@ func _style_materials() -> Dictionary:
 				"stone": MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), "ground": "cobblestone_square"}
 		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
 		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
+		# (Its own yellow bricks since 2026-12-12: styles/baghdadi.gd.)
 		"baghdadi":
-			return {"wall": MapKit.building("large_sandstone_blocks_01", 1.2, "1k", Color(0.98, 0.86, 0.62)),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.9, 0.78)), "ground": "cobblestone_square"}
+			return BaghdadiStyle.materials()
 		# Tripoli's old city: whitewash over the stone, renewed every year, paved lanes.
 		"maghrebi":
 			# (The smooth plaster, white: the rough white set is flaked with dark patches all over,
@@ -1084,6 +1088,9 @@ var _proxy_jobs := {}
 var _proxy_centres := {}
 var _proxy_key := ""
 var _proxy_colour := Color.WHITE
+## The roofs' colour against the walls' on the proxies and the city round (a style's darker flat
+## roofs: BaghdadiStyle.ROOF), as building.gdshader's roof_tint does on the buildings.
+var _sky_roof := Color.WHITE
 
 
 ## The file of the city round district `city_name` ({} when there is none).
@@ -1390,7 +1397,7 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		var pd := Vector3(a.x, y1, a.y)
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
-	var roof := col.darkened(0.08)
+	var roof := col.darkened(0.08) * Color(_sky_roof.r, _sky_roof.g, _sky_roof.b)
 	roof.a = c.a
 	# The roof's rim, SKY_RIM in from its edge (UV.x 0 at the edge, 1 inside it and over the rest):
 	# the shader paints the parapet's top and the shade inside it there (from the plane the roofs
@@ -1579,6 +1586,9 @@ func _proxies() -> void:
 ## dome and a minaret. One mesh per (chunk, material) and one collision body for all of them.
 func _buildings() -> void:
 	var style_gulf := String(data.get("style", "")) == "gulf"
+	var style_baghdadi := String(data.get("style", "")) == "baghdadi"
+	if style_baghdadi:
+		_sky_roof = Color(BaghdadiStyle.ROOF.x, BaghdadiStyle.ROOF.y, BaghdadiStyle.ROOF.z)
 	var mats := _style_materials()
 	var tools := {}
 	var faces := PackedVector3Array()
@@ -1600,7 +1610,10 @@ func _buildings() -> void:
 			mat = mats["wall"]
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
-			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+			if style_baghdadi:
+				mat = BaghdadiStyle.look(String(b["look"]), mat)
+			else:
+				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
 		elif style_gulf and kind == "house" and GulfStyle.coral(b):
 			mat = GulfStyle.coral_wall()
@@ -1608,6 +1621,9 @@ func _buildings() -> void:
 		_tint = _building_tint(c)
 		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
 		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
+			continue
+		# (And Baghdad's: Al-Qishla and Al-Mustansiriya, styles/baghdadi.gd.)
+		if style_baghdadi and BaghdadiStyle.landmark(self, b, poly, faces):
 			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
@@ -6128,7 +6144,8 @@ func _street_props() -> void:
 						continue
 					k += 1
 					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))
-					var is_palm := float(h % 100) / 100.0 < palm_share
+					# (No palm grows on a bridge over the river: a lamp there. They stood on Baghdad's.)
+					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot)
 					var basis := Basis(Vector3.UP, float(h % 628) / 100.0)
 					if is_palm:
 						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
@@ -7426,7 +7443,8 @@ func _clutter() -> void:
 		sets = CaireneStyle.clutter_sets(self, CLUTTER, DOOR_CLUTTER)
 	for b: Dictionary in data["buildings"]:
 		var kind: String = b["kind"]
-		if kind in ["mosque", "worship", "fort", "roof", "public"]:
+		# (A landmark's arcade is no place for an air conditioner: one hung in the Qishla's arches.)
+		if kind in ["mosque", "worship", "fort", "roof", "public", "landmark"]:
 			continue
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
@@ -7760,7 +7778,9 @@ func _parked_cars() -> void:
 					if absf(spot.x) > _half.x - 3.0 or absf(spot.y) > _half.y - 3.0 or _by_a_door(spot):
 						continue
 					var clear := true
-					for q: Vector2 in [spot + dir * 2.4, spot - dir * 2.4, spot + side * 1.1, spot - side * 1.1]:
+					# (Past a pickup's ends, 2.6 m from its middle: at 2.4 one stood its back corner in a
+					# house in Baghdad.)
+					for q: Vector2 in [spot + dir * 2.7, spot - dir * 2.7, spot + side * 1.1, spot - side * 1.1]:
 						if _in_building(q) or _in_a_car(q, 0.4):
 							clear = false
 							break

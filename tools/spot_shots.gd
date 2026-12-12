@@ -1,0 +1,179 @@
+extends Node
+## The same views of a city district every time, for before / after pictures and the draw-call
+## count from the plane:
+##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=baghdad --wow-spot-shots=<dir>[,tag]
+## Each view is placed by the map's own data, so it finds the same real place after a map is
+## imported again with other bounds: the fighting area's middle ("focus"), a named street (along it)
+## or a named building (from the street, at eye height). <tag>_<view>.png in <dir>, and one line per
+## view: "SPOT <view> draw_calls=… objects=… primitives=…", then "SPOT build …" with the map's
+## build times (ms) and its counts. The graphics tier is fixed (--wow-gfx=N, medium by default).
+
+## [name, kind, what, from]: kind "plane" (from `from` [back m, up m] off the focus, toward the
+## north-west, looking at it), "street" (on the named street, eye height, `from` = share of its
+## length, looking along it), "building" (the named building, from its nearest street point
+## 15-60 m off, eye height).
+const VIEWS := {
+	"baghdad": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_low", "plane", "", [420.0, 260.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["mutanabbi", "street", "Mutanabbi Street", 0.45],
+		["rasheed", "street", "Al Rasheed Street", 0.5],
+		["qishla", "building", "مبنى القشلة", 0.0],
+		["mustansiriya", "building", "المدرسة المستنصرية", 0.0],
+		["khulafa", "building", "جامع الخلفاء", 0.0],
+		["bridge", "street", "Shuhada Bridge", 0.15],
+		["bridge_side", "beside", "Shuhada Bridge", [0.5, 70.0, 5.0]],
+		["bridge_top", "beside", "Shuhada Bridge", [0.5, 40.0, 30.0]],
+	],
+}
+
+var _dir := ""
+var _tag := "now"
+
+
+func _ready() -> void:
+	var arg := String(GameState.cli.get("spot-shots", "")).split(",")
+	_dir = arg[0]
+	if arg.size() > 1:
+		_tag = arg[1]
+	DirAccess.make_dir_recursive_absolute(_dir)
+	Settings.auto_graphics = false
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", Quality.MEDIUM)), 0, 3)
+	Settings.changed.emit()
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	var city := r.map as CityMap
+	if city == null:
+		print("SPOT: not a city map")
+		get_tree().quit()
+		return
+	var waited := 0.0
+	while city.facades_pending and waited < 120.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	for layer in r.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).visible = false
+	var total := 0.0
+	for k: String in city.build_times:
+		total += float(city.build_times[k])
+	var kinds := {}
+	for b: Dictionary in city.data["buildings"]:
+		kinds[b["kind"]] = int(kinds.get(b["kind"], 0)) + 1
+	print("SPOT build total_ms=%d buildings=%d streets=%d kinds=%s size=%s" % [total, city.data["buildings"].size(), city.data["streets"].size(), kinds, city.data["size"]])
+	var slow: Array = city.build_times.keys()
+	slow.sort_custom(func(a: String, b: String) -> bool: return float(city.build_times[a]) > float(city.build_times[b]))
+	print("SPOT meta %s" % [city.get_meta_list().map(func(k: StringName) -> String: return "%s=%s" % [k, str(city.get_meta(k)).left(60)])])
+	print("SPOT build slowest %s" % [slow.slice(0, 6).map(func(k: String) -> String: return "%s=%d" % [k, city.build_times[k]])])
+	var cam := Camera3D.new()
+	cam.far = 4000.0
+	add_child(cam)
+	var me := r.local_player as Node3D
+	# (Its gun in hand kept out of the shots, as the kill camera does.)
+	if me and "camera_held" in me:
+		me.set("camera_held", true)
+	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
+	for v: Array in VIEWS.get(city.city, []):
+		var place := _place(city, v, focus)
+		if place.is_empty():
+			print("SPOT %s not found" % v[0])
+			continue
+		var at: Vector3 = place[0]
+		var look: Vector3 = place[1]
+		cam.near = 2.0 if v[1] == "plane" else 0.05
+		cam.global_position = at
+		cam.look_at(look)
+		cam.current = true
+		# (The player out of the view, under the camera: the minimap and the near range follow it.)
+		if me:
+			me.global_position = Vector3(at.x, 0.1, at.z)
+		# (From the plane the air as a player in the plane sees it: Range._clear_air thins the
+		# fog there, and these shots' player stands on the ground.)
+		var env: Environment = r.get("_env")
+		var fog := [env.fog_density, env.fog_height_density] if env else []
+		if env and v[1] == "plane":
+			env.fog_density *= float(r.get("AIR_CLEAR"))
+			env.fog_height_density *= float(r.get("AIR_CLEAR"))
+		# (The player's own camera, made current again when they land or respawn, kept out.)
+		var t := 0.0
+		while t < 1.5:
+			cam.current = true
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		cam.current = true
+		await get_tree().process_frame
+		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var ob := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
+		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		if env:
+			env.fog_density = fog[0]
+			env.fog_height_density = fog[1]
+	print("SPOT done")
+	get_tree().quit()
+
+
+func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
+	match String(v[1]):
+		"plane":
+			var off: Array = v[3]
+			var back := Vector2(-1.0, 1.0).normalized() * float(off[0])
+			return [Vector3(focus.x + back.x, float(off[1]), focus.y + back.y), Vector3(focus.x, 0.0, focus.y)]
+		"street":
+			var pts: Array = []
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) == v[2] or String(st["name_ar"]) == v[2]:
+					if pts.is_empty() or (st["pts"] as Array).size() > pts.size():
+						pts = st["pts"]
+			if pts.size() < 2:
+				return []
+			var i := clampi(int(float(v[3]) * (pts.size() - 1)), 0, pts.size() - 2)
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
+		# looking back at it: a bridge from the river bank.
+		"beside":
+			var pts: Array = []
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) == v[2] and (pts.is_empty() or (st["pts"] as Array).size() > pts.size()):
+					pts = st["pts"]
+			if pts.size() < 2:
+				return []
+			var arg: Array = v[3]
+			var at := float(arg[0]) * (pts.size() - 1)
+			var i := clampi(int(at), 0, pts.size() - 2)
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var m := a.lerp(b, at - i)
+			var side := (b - a).normalized().orthogonal() * float(arg[1])
+			return [Vector3(m.x + side.x, float(arg[2]), m.y + side.y), Vector3(m.x, 0.0, m.y)]
+		"building":
+			for bd: Dictionary in city.data["buildings"]:
+				if String(bd["name"]) != v[2] and String(bd["name_ar"]) != v[2]:
+					continue
+				var c := CityMap._centroid(CityMap._poly(bd["poly"]))
+				var best := Vector2.INF
+				for st: Dictionary in city.data["streets"]:
+					for q: Array in st["pts"]:
+						var p := Vector2(q[0], q[1])
+						var d := p.distance_to(c)
+						if d > 15.0 and d < 80.0 and (best == Vector2.INF or d < best.distance_to(c)):
+							best = p
+				if best == Vector2.INF:
+					return []
+				return [Vector3(best.x, 1.7, best.y), Vector3(c.x, 5.0, c.y)]
+	return []
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout

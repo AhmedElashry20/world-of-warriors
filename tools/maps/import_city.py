@@ -23,6 +23,7 @@ Building kinds: house, mosque, fort, commercial, tower, public. Heights come fro
 (height, building:levels), else the footprint's estimate, else the district's style.
 """
 import gzip
+import hashlib
 import json
 import math
 import sys
@@ -66,10 +67,15 @@ CITIES = {
     # streets, Al-Shorja's souq and Al-Qishla by the Tigris, the river and the first of Al-Karkh across
     # it; yellow brick houses with shanasheel, the wooden bays of their upper floors ("baghdadi").
     "baghdad": {"city": "Baghdad", "city_ar": "بغداد", "district": "Al-Mutanabbi", "district_ar": "المتنبي",
-                "bbox": (33.3370, 44.3840, 33.3450, 44.3950), "style": "baghdadi", "levels": 2, "strict_names": True,
+                "bbox": (33.3324, 44.3783, 33.3504, 44.3998), "style": "baghdadi", "levels": 2, "strict_names": True,
+                # (2 km a side since 2026-12-12, the owner: the cities big; was 33.3370-33.3450, 44.3840-44.3950.)
                 # (The fighting round Al-Mutanabbi Street and Al-Qishla, not the densest square, which
                 # left both at its edge.)
-                "focus": (33.3414, 44.3890)},
+                "focus": (33.3414, 44.3890),
+                # (Its own fighting area, metres each way: the 2 km city plays bigger than 4 v 4's.)
+                "play_half": 300,
+                # (Its houses' floors and walls varied where the data gives none: vary_levels.)
+                "vary": "baghdad"},
     # Tripoli's old city (Libya), from the owner's own extract: the walled medina between the Red
     # Castle (As-Saraya Al-Hamra) and the harbour, the Arch of Marcus Aurelius, the Qaramanli and
     # Gurgi mosques, the clock tower's square, Souq Al-Mushir; whitewashed houses with green and
@@ -114,6 +120,8 @@ STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link"
                 "unclassified": 7.0, "living_street": 5.0, "service": 5.0, "pedestrian": 6.0, "footway": 3.0,
                 "path": 2.5, "steps": 3.0, "track": 4.0, "cycleway": 2.5}
 LEVEL_H = 3.4
+# (m2) A building this big with others inside it is a compound's outline (see main).
+COMPOUND_OUTLINE = 20000.0
 
 
 def ground_kind(tags):
@@ -580,10 +588,34 @@ def number(v):
         return None
 
 
+# Houses of worship known by their names only (Baghdad maps churches, synagogues and shrines as plain
+# buildings, or a church's point as a place of worship without its religion): never houses to fight in.
+CHURCH_WORDS = ("church", "cathedral", "chapel", "synagogue", "monastery", "convent", "كنيسة", "كاتدرائية", "كنيس",
+                "معبد", "دير ", "التوراة")
+MOSQUE_WORDS = ("mosque", "جامع", "مسجد", "مرقد", "حضرة", "تكية")
+SHRINE_WORDS = ("shrine", "ضريح", "مقام ")
+
+
+def worship_by_name(tags):
+    """"mosque", "worship" or "" from a building's names alone (a church named as one, its religion
+    unmapped or mapped wrong)."""
+    names = " ".join(tags.get(k, "") for k in ("name", "name:en", "name:ar")).lower() + " "
+    worship_place = tags.get("amenity") == "place_of_worship"
+    if (worship_place and tags.get("religion") in ("christian", "jewish")) or any(w in names for w in CHURCH_WORDS):
+        return "worship"
+    if any(w in names for w in SHRINE_WORDS):
+        return "worship"
+    if (worship_place and tags.get("religion") == "muslim") or any(w in names for w in MOSQUE_WORDS):
+        return "mosque"
+    return ""
+
+
 def kind_of(tags):
     b = tags.get("building", "")
     if b in ("roof", "canopy"):
         return "roof"
+    if b in ("synagogue",) or (tags.get("amenity") == "place_of_worship" and tags.get("religion") in ("christian", "jewish")):
+        return "worship"
     if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
     if tags.get("name", "") in KNOWN_MOSQUES or tags.get("name:en", "") in KNOWN_MOSQUES or tags.get("name:ar", "") in KNOWN_MOSQUES:
@@ -641,6 +673,67 @@ def public_name(tags):
             or tags.get("building") in PUBLIC_BUILDING or tags.get("office") == "government" or "government" in tags)
 
 
+def tagged_height(tags):
+    return bool(number(tags.get("height", "")) or number(tags.get("building:levels", "")))
+
+
+def _seg_dist(p, a, b):
+    ax, az, bx, bz = a[0], a[1], b[0], b[1]
+    dx, dz = bx - ax, bz - az
+    t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - az) * dz) / (dx * dx + dz * dz or 1.0)))
+    return math.hypot(p[0] - ax - t * dx, p[1] - az - t * dz)
+
+
+## Baghdad's floors and walls where the data gives none (2026-12-12): the import gave nine in ten
+## of its 10,890 houses the same two floors, a flat city from the plane. Old Rusafa round Al-Mutanabbi
+## and Al-Shorja is one to three floors of bare yellow brick (some plastered over since); past it the
+## blocks of the 1950s-80s, three to six floors of buff brick or cream plaster, the tallest on the
+## wide streets (Al-Rasheed, Al-Khulafa, King Ghazi, Haifa Street's towers are tagged already).
+## Each house its own from a hash of where it stands, so the same every import. "look" is the wall:
+## "old" (old yellow brick), "brick" (newer buff brick), "plaster" (cream plaster); CityMap reads it
+## through BaghdadiStyle.look. Returns counts for the log.
+def vary_baghdad(buildings, streets, focus):
+    wide = [s for s in streets if s["width"] >= 10.0 and s["kind"] not in ("footway", "pedestrian", "path", "steps")]
+    segs = [(s["pts"][i], s["pts"][i + 1]) for s in wide for i in range(len(s["pts"]) - 1)]
+    counts = {}
+    for bd in buildings:
+        if bd["kind"] not in ("house", "commercial"):
+            continue
+        c = centre(bd["poly"])
+        r = int(hashlib.md5(f"{c[0]:.1f},{c[1]:.1f}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        r2 = (r * 7919.0) % 1.0
+        a = area(bd["poly"])
+        core = math.hypot(c[0] - focus[0], c[1] - focus[1]) < 450.0
+        on_wide = a > 60.0 and any(_seg_dist(c, p, q) < 28.0 for p, q in segs
+                                   if min(p[0], q[0]) - 30 < c[0] < max(p[0], q[0]) + 30 and min(p[1], q[1]) - 30 < c[1] < max(p[1], q[1]) + 30)
+        if bd.get("_auto"):
+            if a < 35.0:
+                lv = 1 if r < 0.45 else 2
+            elif a < 120.0:
+                lv = 1 if r < 0.1 else (2 if r < 0.65 else 3)
+            elif a < 400.0:
+                lv = 2 if r < 0.4 else (3 if r < 0.8 else 4)
+            else:
+                lv = 3 + int(r * 3.0)
+            if on_wide:
+                lv += 1 if core else 1 + int(r2 * 3.0)
+            if core:
+                lv = min(lv, 3 if not on_wide else 4)
+            bd["levels"] = lv
+            bd["height"] = round(lv * LEVEL_H + 0.8, 1)
+        lv = bd["levels"]
+        if lv >= 5 or (a > 600.0 and not core):
+            look = "plaster" if r2 < 0.65 else "brick"
+        elif core:
+            look = "old" if r2 < 0.72 else ("plaster" if r2 < 0.9 else "brick")
+        else:
+            look = "old" if r2 < 0.35 else ("brick" if r2 < 0.7 else "plaster")
+        bd["look"] = look
+        counts[look] = counts.get(look, 0) + 1
+        counts[f"{lv}f"] = counts.get(f"{lv}f", 0) + 1
+    return counts
+
+
 def levels_for(tags, kind, style_levels, foot_area):
     h = number(tags.get("height", ""))
     lv = number(tags.get("building:levels", ""))
@@ -687,11 +780,13 @@ def main():
                 tags = dict(tags, building="fort")
             poly = open_ring(pts)
             kind = kind_of(tags)
+            if kind in ("house", "public", "commercial") and worship_by_name(tags):
+                kind = worship_by_name(tags)
             if meta.get("strict_names") and not public_name(tags):
                 name, name_ar = "", ""
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
-                              "name": name, "name_ar": name_ar, "src": "osm"})
+                              "name": name, "name_ar": name_ar, "src": "osm", "_auto": not tagged_height(tags)})
         elif "highway" in tags and tags["highway"] in STREET_WIDTH and not underground(tags):
             w = number(tags.get("width", "")) or STREET_WIDTH[tags["highway"]]
             streets.append({"pts": pts, "width": w, "kind": tags["highway"], "name": name, "name_ar": name_ar})
@@ -724,9 +819,12 @@ def main():
                 bd["name"] = tags.get("name:en", "") or ("" if arabic else nm)
                 bd["name_ar"] = tags.get("name:ar", "") or (nm if arabic else "")
                 # A place of worship's point makes its building a mosque (the Al-Shafi'i Mosque came
-                # in as a house: never a place to fight in).
+                # in as a house: never a place to fight in); a church's or a synagogue's, closed
+                # worship (Baghdad's Meskenta Church came in as a mosque, with a minaret).
                 if tags.get("amenity") == "place_of_worship" or nm in KNOWN_MOSQUES:
-                    bd["kind"] = "mosque"
+                    bd["kind"] = worship_by_name(tags) or "mosque"
+                elif worship_by_name(tags) and bd["kind"] not in ("mosque", "worship"):
+                    bd["kind"] = worship_by_name(tags)
                 break
     # Buildings mapped as multipolygon relations (big monuments: the Qalawun Complex, Al Fahidi
     # Fort, Qasr Al Hosn): the largest outer ring is the footprint.
@@ -769,6 +867,11 @@ def main():
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
                               "name": tags.get("name:en", "") if keep_name else "",
                               "name_ar": tags.get("name:ar", tags.get("name", "")) if keep_name else "", "src": "osm"})
+    # A building drawn round a whole compound (Baghdad's old Ministry of Defence: 127,000 m2 drawn
+    # as one house round 61 others, a 14 m block over them all): its own buildings stand, it goes.
+    outlines = [b for b in buildings if b["kind"] in ("house", "public", "commercial") and area(b["poly"]) > COMPOUND_OUTLINE
+                and sum(1 for o in buildings if o is not b and point_in(centre(o["poly"]), b["poly"])) >= 5]
+    buildings = [b for b in buildings if not any(b is o for o in outlines)]
     osm_polys = [b["poly"] for b in buildings]
     # Footpaths, service ways and walks mostly inside a building (a mall's passages, a covered
     # way): not streets one can walk along here.
@@ -786,6 +889,7 @@ def main():
         buildings = [b for b in buildings if b["kind"] in ("mosque", "worship") or not crossed_by_street(b["poly"], roads)]
         osm_polys = [b["poly"] for b in buildings]
     kept = dropped = on_road = 0
+    osm_centres = [centre(op) for op in osm_polys]
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:
         for line in f:
             feat = json.loads(line)
@@ -800,6 +904,13 @@ def main():
             if any(point_in(c, op) for op in osm_polys):
                 dropped += 1
                 continue
+            # Nor one drawn over a mapped building, round it (Baghdad's Al-Jibah Ji Mosque, 82 m2,
+            # stood inside a 715 m2 footprint of its block: no street beside the mosque to be put
+            # down in).
+            xs, zs = [q[0] for q in poly], [q[1] for q in poly]
+            if any(min(xs) <= oc[0] <= max(xs) and min(zs) <= oc[1] <= max(zs) and point_in(oc, poly) for oc in osm_centres):
+                dropped += 1
+                continue
             if crossed_by_street(poly, streets):
                 on_road += 1
                 continue
@@ -807,7 +918,7 @@ def main():
             tags = {"height": est} if isinstance(est, (int, float)) and est > 0 else {}
             lv, h = levels_for(tags, "house", meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house",
-                              "name": "", "name_ar": "", "src": "ms"})
+                              "name": "", "name_ar": "", "src": "ms", "_auto": not tags})
             kept += 1
     if "clear_lanes" in meta:
         n_moved = clear_lanes(buildings, streets, meta["clear_lanes"])
@@ -816,7 +927,12 @@ def main():
     # The sea, from the coastline (Tripoli's harbour): OpenStreetMap maps it as a line, not a shape.
     for ring in sea_polygons(coasts, [fr.size()[0] / 2, fr.size()[1] / 2]):
         water.append({"poly": ring, "sea": True})
-    out = {k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")}
+    if meta.get("vary") == "baghdad":
+        print(f"{city}: {vary_baghdad(buildings, streets, fr.xz(*meta['focus']))}")
+    for bd in buildings:
+        bd.pop("_auto", None)
+    out = {"play_half": meta["play_half"]} if "play_half" in meta else {}
+    out.update({k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")})
     # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).
     if "focus" in meta:
         out["focus"] = fr.xz(*meta["focus"])

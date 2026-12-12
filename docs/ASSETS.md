@@ -114,6 +114,9 @@ Rule: every added asset records its source and licence in this file.
   corrugated_iron, dry_riverbed_rock and hessian_230, Poly Haven, CC0 (fetched from api.polyhaven.com,
   dl.polyhaven.org), for computers at the High and Ultra levels (`MapKit.sharpest`); phone builds
   leave every `*_2k.*` out.
+- 2026-12-12, brown_brick_02 (Rob Tuytel) and brick_wall_12 (Dimitrios Savva), 1K and 2K maps
+  (diffuse, normal GL, roughness, AO), Poly Haven, CC0 (api.polyhaven.com, dl.polyhaven.org): Baghdad's
+  old yellow brick and its newer buff brick (`scenes/maps/styles/baghdadi.gd`).
 - Poly Haven CC0 models for the market: ceramic_pot, ceramic_vase_01, ceramic_vase_03,
   brass_pot_01, jug_01, WoodenTable_02, painted_wooden_bench, folding_wooden_stool,
   old_military_crate, cement_bag, compost_bags, Lantern_01 (authors in the credits file).

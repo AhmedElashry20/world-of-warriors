@@ -35,6 +35,10 @@ uniform vec4 tint : source_color = vec4(1.0);
 // Najdi mud is a strong orange-brown; out of the sun, lit by a blue sky, a real wall of it reads as
 // beige, and no light colour can turn a 4:2:1 albedo beige (2026-12-04).
 uniform float chroma = 1.0;
+// The colour of the faces looking up, the roofs' (1: the wall's own). Baghdad's flat roofs are
+// grey cement and tar, darker than its yellow brick walls, and from the plane a city of brick roofs
+// read white (styles/baghdadi.gd).
+uniform vec3 roof_tint = vec3(1.0);
 // The same for a face the sun shines on (the sun's side of the wall keeps its warmth; `chroma` is
 // for faces turned from the sun, which only the sky and the pale ground light).
 uniform float chroma_sun = 1.0;
@@ -195,6 +199,7 @@ void fragment() {
 
 	// Sand settled on faces looking up, in patches.
 	float up = smoothstep(0.75, 0.95, world_normal.y);
+	col *= mix(vec3(1.0), roof_tint, up);
 	vec3 sand = texture(sand_tex, world_pos.xz / 2.5).rgb;
 	float settled = up * smoothstep(0.3, 0.7, noise) * 0.75;
 	col = mix(col, sand, settled);
