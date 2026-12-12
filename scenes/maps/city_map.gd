@@ -203,6 +203,9 @@ static func load_data(city_name: String) -> Dictionary:
 	if f == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary and city_name == "riyadh":
+		# (The land round the real district: scenes/maps/styles/riyadh_city.gd.)
+		load("res://scenes/maps/styles/riyadh_city.gd").grow(city_name, parsed)
 	return parsed if parsed is Dictionary else {}
 
 
