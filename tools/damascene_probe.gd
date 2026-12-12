@@ -14,8 +14,8 @@ func _run() -> void:
 		root.add_child(m)
 		var t := Time.get_ticks_msec()
 		m.build(c, false)
-		print("%s: built in %d ms, tiled roofs %d, souq vault bays %d, dress %.0f ms, buildings %d, roof tanks %d" % [c,
-			Time.get_ticks_msec() - t, int(m.get_meta("tiled_roofs", -1)), int(m.get_meta("souq_vault_bays", -1)),
+		print("%s: built in %d ms, roof slabs %d, tiled roofs %d, souq vault bays %d, dress %.0f ms, buildings %d, roof tanks %d" % [c,
+			Time.get_ticks_msec() - t, int(m.get_meta("roof_slabs", -1)), int(m.get_meta("tiled_roofs", -1)), int(m.get_meta("souq_vault_bays", -1)),
 			float(m.build_times.get("_damascene_dress", -1.0)), (m.data["buildings"] as Array).size(), m.roof_tanks.size()])
 		print("  fighting area: centre %s, half %s, district half %s" % [m.play_centre(), m.play_half(), m._half])
 		await physics_frame
