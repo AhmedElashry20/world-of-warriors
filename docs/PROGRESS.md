@@ -13754,3 +13754,50 @@ carry the attachments (protocol change, with the lead).
 
 **Files changed**: `scenes/range/viewmodel.gd` (kick_shares), `scenes/range/range_fx.gd`
 (hole_materials), `tools/impact_preview.gd` (holes.png), tests.
+
+### 2026-12-12 (night, feature/soldiers) — Far soldiers animated less often
+- **Three steps of animation distance instead of two**: a soldier's clips advance every frame within 25 m,
+  every other frame past 25 m (as before), every third past 60 m and every fourth past 120 m
+  (SoldierModel.anim_every); the drawn NIMR body is posed on the same frames (RigCopy.every_for, its
+  `turn` set to the soldier's id, so the copy never lags the clips). At 120 m a soldier is a few dozen
+  pixels tall on a phone; 15 poses a second there is not seen.
+- tools/animation/gait_cost.gd: a third spread, 20 soldiers 4 to 194 m (most of a match is far), and the
+  copy to the drawn bodies timed too.
+- Cost, 20 soldiers 4 to 194 m: clips 0.385 -> 0.293 ms a frame, copy to NIMR 0.218 -> 0.172 ms: 0.60 ->
+  0.47 ms (~22 % less). Near ones (all within 25 m) unchanged.
+- Tests: run_tests 607, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — A knocked-down soldier propped up, head raised
+- **Knocked down, the body is propped up on the forearm with the chest off the ground and the head up
+  looking ahead** (it lay face down, the helmet in the sand, like the dead): SoldierModel.downed (set by
+  NetPlayer while knocked and alive) eases the back's bend to DOWNED_ARCH and raises the head by
+  DOWNED_HEAD_UP (downed_lift), only lying. A knocked body now reads apart from one lying to shoot
+  (rifle in the hands, head on the sight) and from the dead (the ragdoll).
+- tools/knocked_shot.gd (`--wow-knocked-shots=<dir>`: lying to shoot, knocked still and knocked
+  crawling, from three sides) and its autoload hook; tests/unit/test_feel.gd (+1).
+- Cost: none measurable (two numbers in the bend already made each frame).
+- Tests: run_tests 608, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
+- Render: world-of-warriors-renders/soldiers/knocked_before_after.jpg.
+- (Same night) **Knocked and crawling, the free left hand reaches ahead lifted and pulls back on the
+  ground**, in step with the crawl's knees (SoldierModel.downed_stroke on WOUND_LEFT, ProneCrawl's phase);
+  the right hand stays on the wound. tools/knocked_shot.gd also takes the crawl from the side 0.35 s apart
+  (world-of-warriors-renders/soldiers/knocked_crawl_stroke.jpg). Tests: run_tests 609, city 517, movement
+  95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — Near soldiers' fingers posed every other frame
+- RigCopy: within FINGERS_WITHIN (8 m) the 30 finger bones are copied to NIMR every other frame (the
+  soldier's turn); the 22 body bones still every frame. Each finger keeps its turn on the hand, so a grip
+  only curls a frame late (no change seen in a close reload, action_preview).
+- Cost (gait_cost, 20 soldiers all 4 m, the same hour, two runs each): copy to NIMR 0.59 / 0.65 ->
+  0.49 / 0.53 ms a frame (~17 % less).
+- tools/death_shot.gd (`--wow-death-shots=<dir>[,run]`: a soldier killed standing, seen from the side as
+  the ragdoll falls, 0 to 2.5 s) and its autoload hook: the fall checked, left as it is.
+- Tests: run_tests 609, city 517, movement 95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — The dead let go of the aim
+- **Killed, the arms drop at once** (they stayed held out ahead, stiff in the aim, for the first third
+  of a second, like a sleepwalker): Ragdoll.fall gives the arm bodies ARMS_DROP (2.2 m/s down) on top
+  of the body's velocity and the push. The body now crumples at the knees before it goes down
+  (world-of-warriors-renders/soldiers/death_before_after.jpg, tools/death_shot.gd).
+- Cost: none (one vector per arm body, once).
+- Tests: run_tests 610, city 517, movement 95, 0 failed.

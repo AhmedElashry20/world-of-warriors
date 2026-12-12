@@ -146,3 +146,29 @@ func test_vault_clip_in_and_out_of_the_vault() -> void:
 	check(SoldierModel.vault_clip_weight(-1.0) == 0.0 and SoldierModel.vault_clip_weight(1.0) == 0.0, "not vaulting: none")
 	check(SoldierModel.vault_clip_weight(0.5) == 1.0, "over the top: all of it")
 	check(SoldierModel.vault_clip_weight(0.03) < 0.5 and SoldierModel.vault_clip_weight(0.95) < 0.5, "eased in from the run and out to the landing")
+
+
+func test_far_soldiers_animated_less_often() -> void:
+	check(SoldierModel.anim_every(10.0 * 10.0) == 1 and SoldierModel.anim_every(40.0 * 40.0) == 2, "near every frame, past 25 m every other")
+	check(SoldierModel.anim_every(80.0 * 80.0) == 3 and SoldierModel.anim_every(200.0 * 200.0) == 4, "past 60 m every third, past 120 m every fourth")
+	for d: float in [10.0, 40.0, 80.0, 200.0]:
+		check(RigCopy.every_for(d) == SoldierModel.anim_every(d * d) or d < 25.0 and RigCopy.every_for(d) == 1, "the drawn body posed as often as its clips advance (%d m)" % d)
+
+
+func test_knocked_body_propped_up_head_raised() -> void:
+	check(SoldierModel.downed_lift(0.0, 0.0, 0.0) == Vector2.ZERO, "not knocked: the lying pose as it was")
+	var up := SoldierModel.downed_lift(0.0, 0.0, 1.0)
+	check(up.x > 0.2 and up.y > 0.3, "knocked: the chest arched up off the ground and the head up (%s)" % up)
+	check(SoldierModel.downed_lift(0.0, 0.0, 0.5).x < up.x, "eased in, not snapped")
+
+
+func test_knocked_crawl_hand_pulls_in_step() -> void:
+	check(SoldierModel.downed_stroke(1.0, 0.0) == Vector3.ZERO, "still: the hand stays where it lies")
+	var ahead := SoldierModel.downed_stroke(PI * 0.5, 1.0)
+	var back := SoldierModel.downed_stroke(PI * 1.5, 1.0)
+	check(ahead.z < -0.1 and back.z > 0.1, "reaches ahead, then pulls back (%s, %s)" % [ahead, back])
+	check(SoldierModel.downed_stroke(0.0, 1.0).y > 0.05 and SoldierModel.downed_stroke(PI, 1.0).y == 0.0, "lifted going ahead, on the ground pulling")
+
+
+func test_dead_arms_let_go() -> void:
+	check(Ragdoll.ARMS_DROP.y < -1.0 and is_zero_approx(Ragdoll.ARMS_DROP.x) and is_zero_approx(Ragdoll.ARMS_DROP.z), "killed, the arms start down (limp), not held out in the aim")

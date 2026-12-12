@@ -257,6 +257,19 @@ var fall := 0.0
 ## where the elbows are drawn out to; the right foot's place (the left's mirrored) and where the
 ## knees are drawn to (his front: the ground's way when he is tipped).
 const FALL_ARCH := 0.3
+## Knocked down (`downed` 1, lying): the chest arched up off the ground on the forearms and the head
+## raised to look ahead, so a knocked body reads apart from one lying to shoot and from the dead.
+const DOWNED_ARCH := 0.35
+const DOWNED_HEAD_UP := 0.45
+var downed := 0.0
+var _downed_seen := 0.0
+
+
+
+## The back's bend and the head's pitch (x, y) `k` of the way (0..1, eased) to knocked down.
+static func downed_lift(bend: float, head_up: float, k: float) -> Vector2:
+	var dk := ease(clampf(k, 0.0, 1.0), -1.6)
+	return Vector2(lerpf(bend, DOWNED_ARCH, dk), head_up + DOWNED_HEAD_UP * dk)
 const FALL_RIGHT_HAND := Vector3(0.56, 1.6, -0.12)
 const FALL_RIGHT_ELBOW_POLE := Vector3(1.4, 1.3, 0.1)
 const FALL_RIGHT_FOOT := Vector3(0.25, 0.58, 0.32)
@@ -405,7 +418,23 @@ func _ready() -> void:
 ## frame by both frames' time, each body on its own turn, as RigCopy poses NIMR past EVERY_OTHER_FROM:
 ## at that distance no one sees a step's in-between, and the far bodies' clips cost half (the tactical
 ## walk and jog play eight clips in step, 70 % more than the old walks: tools/animation/gait_cost.gd).
+## Farther still, every third frame past ANIM_THIRD_FROM and every fourth past ANIM_QUARTER_FROM (a
+## soldier there is a few dozen pixels tall on a phone; most of a 100-player match is that far).
 const ANIM_HALF_FROM := 25.0
+const ANIM_THIRD_FROM := 60.0
+const ANIM_QUARTER_FROM := 120.0
+
+
+## Every how many frames a body this far from the eye (squared metres) is animated: 1 near, 2 past
+## ANIM_HALF_FROM, 3 past ANIM_THIRD_FROM, 4 past ANIM_QUARTER_FROM.
+static func anim_every(dist_sq: float) -> int:
+	if dist_sq > ANIM_QUARTER_FROM * ANIM_QUARTER_FROM:
+		return 4
+	if dist_sq > ANIM_THIRD_FROM * ANIM_THIRD_FROM:
+		return 3
+	if dist_sq > ANIM_HALF_FROM * ANIM_HALF_FROM:
+		return 2
+	return 1
 var _anim_lod := false
 var _anim_owed := 0.0
 ## For measuring (tools/animation/gait_cost.gd): the time spent advancing the clips (microseconds).
@@ -417,8 +446,8 @@ func _process(delta: float) -> void:
 		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
-	var far := cam != null and cam.global_position.distance_squared_to(global_position) > ANIM_HALF_FROM * ANIM_HALF_FROM
-	if far and (Engine.get_process_frames() + get_instance_id()) % 2 == 0:
+	var every := anim_every(cam.global_position.distance_squared_to(global_position)) if cam != null else 1
+	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
 	_tree.advance(_anim_owed)
@@ -449,6 +478,8 @@ func _wear_nimr(avatar: Node3D) -> void:
 		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR.)
 		mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
 	var copy := RigCopy.new()
+	# (Posed on the frames this body's clips advance: _process.)
+	copy.turn = get_instance_id()
 	add_child(copy)
 	var to: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
 	copy.setup(skeleton, to)
@@ -586,6 +617,15 @@ const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
 ## ground to drag the body (from the aim pivot, which lying stays level).
 const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
 const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
+## ... and crawling so, the left hand reaches ahead lifted and pulls back on the ground, in step
+## with the knees (ProneCrawl's phase): DOWNED_REACH each way, lifted DOWNED_HAND_LIFT going ahead.
+const DOWNED_REACH := 0.2
+const DOWNED_HAND_LIFT := 0.08
+
+
+## The left hand's move off WOUND_LEFT at crawl `phase` (radians), `amount` 0..1 of the crawl.
+static func downed_stroke(phase: float, amount: float) -> Vector3:
+	return Vector3(0.0, DOWNED_HAND_LIFT * maxf(cos(phase), 0.0), -DOWNED_REACH * sin(phase)) * clampf(amount, 0.0, 1.0)
 var _empty_handed := false
 var _on_lines := false
 var _wounded := false
@@ -898,6 +938,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# Falling free: the chest arched back whatever the look.
 	if fall > 0.0:
 		_bend = lerpf(_bend, FALL_ARCH, fall)
+	# Knocked down: propped up off the ground, the head up looking ahead (not face down like the dead).
+	_downed_seen = move_toward(_downed_seen, clampf(downed, 0.0, 1.0) if lying_now else 0.0, sdt * 2.5)
+	if _downed_seen > 0.0:
+		var lift := downed_lift(_bend, _head.x, _downed_seen)
+		_bend = lift.x
+		_head.x = lift.y
 	_apply_twist()
 	_fall_pose()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
@@ -1232,6 +1278,8 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	if _wounded and _prone_crawl_mod and _downed_seen > 0.0:
+		_left_target.position += downed_stroke(_prone_crawl_mod.phase, _prone_crawl_mod.amount * _downed_seen)
 	# Falling free: the hands up beside the head, the elbows out (the box position).
 	if fall > 0.0 and _empty_handed and not _on_lines and not _wounded:
 		var to_pivot := _aim_pivot.transform.affine_inverse()
