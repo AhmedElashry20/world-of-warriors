@@ -73,9 +73,13 @@ static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
 				continue
 			segs.append([a, b, clear, String(s.get("kind", ""))])
 			_index_seg(seg_cells, a, b, clear, segs.size() - 1)
+	var water := _water_rings(data)
+	# The real outlines first (Microsoft's footprints of the houses OpenStreetMap lacks), so the
+	# town keeps its own street fronts, yards and squares; the generated houses only fill what is
+	# still empty after them.
+	_real_footprints(data, buildings, segs, seg_cells, polys, taken, half, water)
 	var added := 0
 	var room := MAX_BUILDINGS - buildings.size()
-	var water := _water_rings(data)
 	for k in segs.size():
 		if added >= room:
 			break
@@ -110,7 +114,208 @@ static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
 					gap = 4.0
 				t += front + gap
 	added += _fill_blocks(buildings, segs, seg_cells, polys, taken, half, water, rng, room - added, centre)
+	_name_places(data, buildings)
 	return added
+
+
+## Al-Balad's real outlines (data/maps_grow/<city, lower case>_footprints.json: jeddah_footprints.json, from Microsoft's Global ML
+## Building Footprints by tools/maps/hijazi_footprints.py, ODbL 1.0): each one trimmed off the
+## streets (as far as a generated house keeps off them) and off the map's own buildings (touching
+## them, wall to wall, as the old town is built; a lane's width off a mosque), then added as a house
+## of the old town's height. One trimmed to less than MIN_KEPT of itself, or split in two, is left
+## out: it was a street or a yard more than a house. Returns how many were added.
+const REAL := "res://data/maps_grow/%s_footprints.json"
+const MIN_KEPT := 0.6
+const MIN_FOOT := 12.0
+## Kept off a building the map already has (touching it, not inside its wall).
+const TOUCH := 0.1
+## Landmarks the open map lacks, at their real spots (in the district's metres, the importer's frame):
+## the footprint holding `at` becomes that house, `levels` high, one of the great houses (tall
+## rawasheen). Nassif House (Bayt Nasseef, 21.4839 N 39.1878 E; OpenStreetMap's museum point of 2026-12-12
+## falls in the same outline): on Souq Al-Alawi, with its old
+## neem tree on the little square at its north side ("the house with the tree"), kept open.
+const LANDMARKS := {"jeddah": [{"at": Vector2(83.0, 177.0), "name": "Nassif House", "name_ar": "بيت نصيف",
+	"levels": 6, "tree": true}]}
+## Named places OpenStreetMap has as a point only (its extract of 2026-12-12), put on the house
+## that stands there (holding the point, or with a wall within PLACE_REACH m), whichever it is:
+## the map's, a real outline or one of ours. One of the great houses.
+const PLACES := {"jeddah": [
+	{"at": Vector2(-50.8, -185.7), "name": "Salloum Residence", "name_ar": "بيت سلوم"},
+	{"at": Vector2(44.5, 280.8), "name": "Tariq Abdulhakim Center", "name_ar": "مركز طارق عبدالحكيم"}]}
+const PLACE_REACH := 8.0
+## The tree: how far out from the house's north wall it stands (looked for in that range), the open
+## ground kept round it, and how far it keeps off a street's line (past the street's half width).
+const TREE_OUT := Vector2(3.5, 9.0)
+const TREE_CLEAR := 6.5
+const TREE_OFF_STREET := 1.2
+
+
+static func _real_footprints(data: Dictionary, buildings: Array, segs: Array, seg_cells: Dictionary,
+		polys: Array[PackedVector2Array], taken: Dictionary, half: Vector2, water: Array) -> int:
+	var f := FileAccess.open(REAL % String(data.get("city", "")).to_lower(), FileAccess.READ)
+	if f == null:
+		return 0
+	var g: Variant = JSON.parse_string(f.get_as_text())
+	if not g is Dictionary:
+		return 0
+	# What the outlines are trimmed against: the map's buildings (a mosque grown by a lane's width).
+	var solid: Array[PackedVector2Array] = []
+	var solid_cells := {}
+	for b: Dictionary in buildings:
+		var p := _poly(b["poly"])
+		if p.size() < 3:
+			continue
+		var grown := Geometry2D.offset_polygon(p, SACRED_KEEP_OFF if String(b.get("kind", "")) in SACRED_KINDS else TOUCH)
+		if grown.is_empty():
+			continue
+		solid.append(grown[0])
+		_index(solid_cells, grown[0], solid.size() - 1)
+	var added := 0
+	var marks: Array = LANDMARKS.get(String(data.get("city", "")).to_lower(), [])
+	for arr: Array in g.get("buildings", []):
+		if buildings.size() >= MAX_BUILDINGS:
+			break
+		var p := _poly(arr)
+		if p.size() < 3 or not _inside(p, half) or _in_water(p, water):
+			continue
+		var whole := absf(CityMap._area(p))
+		var cut := _trim(p, segs, seg_cells, solid, solid_cells)
+		if cut.is_empty():
+			continue
+		var foot := absf(CityMap._area(cut))
+		if foot < MIN_FOOT or foot < whole * MIN_KEPT:
+			continue
+		var c := _centroid(cut)
+		var levels: int = FLOORS[posmod(int(c.x * 7.0) * 31 + int(c.y * 13.0), FLOORS.size())]
+		if foot > 600.0:
+			levels += 1
+		var out: Array = []
+		for q in cut:
+			out.append([snappedf(q.x, 0.01), snappedf(q.y, 0.01)])
+		var b := {"poly": out, "levels": levels, "height": levels * LEVEL_H + 0.8,
+			"kind": "house", "name": "", "name_ar": "", "src": "ms"}
+		for m: Dictionary in marks:
+			if Geometry2D.is_point_in_polygon(m["at"], cut):
+				b["name"] = m["name"]
+				b["name_ar"] = m["name_ar"]
+				b["levels"] = m["levels"]
+				b["height"] = int(m["levels"]) * LEVEL_H + 0.8
+				_great_houses[_house_key(cut)] = true
+				if m.get("tree", false):
+					var spot := _tree_spot(cut, segs, solid, solid_cells)
+					if spot != Vector2.INF:
+						data["hijazi_tree"] = [spot.x, spot.y]
+						# Its square stays open: no generated house on it.
+						var clearing := _circle(spot, TREE_CLEAR)
+						polys.append(clearing)
+						_index(taken, clearing, polys.size() - 1)
+						solid.append(_circle(spot, 1.0))
+						_index(solid_cells, solid[solid.size() - 1], solid.size() - 1)
+		buildings.append(b)
+		added += 1
+		# The generated houses keep their lane's width off it, as off any of the map's.
+		var grown := Geometry2D.offset_polygon(cut, KEEP_OFF)
+		if not grown.is_empty():
+			polys.append(grown[0])
+			_index(taken, grown[0], polys.size() - 1)
+		# And the next outline touches it, not overlaps it.
+		var near := Geometry2D.offset_polygon(cut, TOUCH)
+		if not near.is_empty():
+			solid.append(near[0])
+			_index(solid_cells, near[0], solid.size() - 1)
+	return added
+
+
+## Where a landmark's tree stands: on open ground off the house's north wall (the side facing -z),
+## TREE_OUT from it, clear of every building and street; Vector2.INF when none is open.
+static func _tree_spot(house: PackedVector2Array, segs: Array, solid: Array[PackedVector2Array], solid_cells: Dictionary) -> Vector2:
+	var n := house.size()
+	var best := -1
+	var best_len := 0.0
+	var ccw := not Geometry2D.is_polygon_clockwise(house)
+	for i in n:
+		var a := house[i]
+		var b := house[(i + 1) % n]
+		var e := b - a
+		var out := Vector2(e.y, -e.x).normalized() if ccw else Vector2(-e.y, e.x).normalized()
+		# The wall that faces north most, of a fair length.
+		if out.y < -0.7 and e.length() > best_len:
+			best_len = e.length()
+			best = i
+	if best < 0:
+		return Vector2.INF
+	var a := house[best]
+	var b := house[(best + 1) % n]
+	var e := b - a
+	var out := Vector2(e.y, -e.x).normalized() if ccw else Vector2(-e.y, e.x).normalized()
+	var along := e.normalized()
+	var dist := TREE_OUT.x
+	while dist <= TREE_OUT.y:
+		for side: float in [0.0, -2.0, 2.0, -4.0, 4.0, -6.0, 6.0]:
+			var p := (a + b) * 0.5 + along * side + out * dist
+			if Geometry2D.intersect_polygons(_circle(p, 2.0), house).is_empty() and _tree_fits(p, segs, solid, solid_cells):
+				return p
+		dist += 0.5
+	return Vector2.INF
+
+
+static func _tree_fits(p: Vector2, segs: Array, solid: Array[PackedVector2Array], solid_cells: Dictionary) -> bool:
+	var ring := _circle(p, 1.6)
+	for key in _cells_of(ring):
+		for k: int in solid_cells.get(key, []):
+			if not Geometry2D.intersect_polygons(ring, solid[k]).is_empty():
+				return false
+	for sg: Array in segs:
+		var c := Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])
+		# (A lane's clear width is its half width and LANE_SIDE; a car street's has its pavement.)
+		if c.distance_to(p) < float(sg[2]) - LANE_SIDE + TREE_OFF_STREET:
+			return false
+	return true
+
+
+static func _circle(c: Vector2, r: float, sides := 12) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in sides:
+		var a := TAU * i / sides
+		out.append(c + Vector2(cos(a), sin(a)) * r)
+	return out
+
+
+## `p` with every street's way (as wide as a generated house keeps clear of it) and every solid
+## shape near it cut away; empty when nothing is left or it falls apart in more than one piece.
+static func _trim(p: PackedVector2Array, segs: Array, seg_cells: Dictionary, solid: Array[PackedVector2Array],
+		solid_cells: Dictionary) -> PackedVector2Array:
+	var cutters: Array[PackedVector2Array] = []
+	var seen := {}
+	for key in _cells_of(p):
+		for k: int in seg_cells.get(key, []):
+			if seen.has(k):
+				continue
+			seen[k] = true
+			var sg: Array = segs[k]
+			var a: Vector2 = sg[0]
+			var b: Vector2 = sg[1]
+			var r: float = sg[2]
+			var d := (b - a).normalized()
+			var n := Vector2(-d.y, d.x) * r
+			a -= d * r
+			b += d * r
+			cutters.append(PackedVector2Array([a + n, b + n, b - n, a - n]))
+	seen = {}
+	for key in _cells_of(p):
+		for k: int in solid_cells.get(key, []):
+			if not seen.has(k):
+				seen[k] = true
+				cutters.append(solid[k])
+	var cur := p
+	for cutter in cutters:
+		if Geometry2D.intersect_polygons(cur, cutter).is_empty():
+			continue
+		var parts := Geometry2D.clip_polygons(cur, cutter)
+		if parts.size() != 1:
+			return PackedVector2Array()
+		cur = parts[0]
+	return cur
 
 
 ## The blocks' insides, behind the houses on the streets: rows of houses with a lane between each
@@ -326,6 +531,8 @@ const SIDE_ROSHAN := 3
 const SACRED_KINDS := ["mosque", "worship"]
 ## How far a new house keeps off one.
 const SACRED_KEEP_OFF := 4.0
+## How far the landmark tree is drawn (it is seen over the roofs from the plane).
+const TREE_FAR := 700.0
 ## How far a souq piece keeps off one.
 const SACRED_CLEAR := 2.5
 ## The great houses' bare teak.
@@ -615,11 +822,36 @@ static func souq(map: Node) -> Dictionary:
 						last_shade = walked
 			carry = t - length
 			done += length
+	# A landmark's tree (Nassif House's neem): its trunk solid, its crown drawn.
+	var tree_at := Transform3D()
+	if data.has("hijazi_tree"):
+		var tp: Array = data["hijazi_tree"]
+		var y: float = map._height_at(Vector2(tp[0], tp[1])) if map.has_method("_height_at") else 0.0
+		tree_at = Transform3D(Basis(Vector3.UP, 0.6), Vector3(float(tp[0]), y, float(tp[1])))
+		var trunk := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.65
+		cyl.height = 4.6
+		trunk.shape = cyl
+		trunk.position = tree_at.origin + Vector3(0.0, 2.3, 0.0)
+		body.add_child(trunk)
+		counts["trees"] = 1
 	if map.server_only:
 		return counts
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	var no_tints: Array[Color] = []
+	var shops := _shopfronts(map, level)
+	counts["shop_bays"] = shops[0]
+	counts["shop_signs"] = shops[1]
+	var walls := _facades(map, level)
+	counts["wall_acs"] = walls[0]
+	counts["lanterns"] = walls[1]
+	if counts.has("trees"):
+		var tree_mesh := MapKit.merged_mesh("hijazi_neem_01")
+		if tree_mesh:
+			var one: Array[Transform3D] = [tree_at]
+			map._instances(tree_mesh, one, TREE_FAR, true, 0.0, no_tints, map.GRASS_CELL)
 	for m: String in picks:
 		var mesh := MapKit.merged_mesh(m)
 		if mesh == null:
@@ -1271,3 +1503,548 @@ static func _slat_across(st: SurfaceTool, at: Vector2, dir: Vector2, face: Vecto
 		st.set_color(col)
 		st.set_normal(n3)
 		st.add_vertex(v)
+
+
+
+# --- The shops ------------------------------------------------------------------------------------
+
+## Al-Balad's streets are lined with shops on the ground floor: a row of bays in the coral wall,
+## each closed by a painted steel roller shutter (green, blue, grey, rust) or rolled up over a dark
+## shop with its sign above. On every house wall facing a souq (Souq Al-Alawi, Qabil Street) or a
+## street a car or a crowd goes along, in the fighting area and a margin; walls of the mosques, the
+## fort and the great houses' doorways are left as they are. Drawn only (flat on the wall, no
+## collision, the same on every machine), shadows off, one mesh per SHOP_CELL for the shutters and
+## one for the signs (every sign is in one picture, SIGN_ATLAS).
+const SHOP_KINDS := ["primary", "secondary", "tertiary", "residential", "pedestrian", "living_street", "unclassified"]
+## How far a wall may stand from a shop street's edge, and the bays' measures (metres).
+const SHOP_REACH := 6.0
+const BAY_W := 3.0
+const BAY_H := 2.55
+## (Out from the wall far enough to stand in front of a ground-floor window's frame and shutters.)
+const BAY_OUT := 0.2
+## Of the shop walls, this share in a hundred has shops (the rest stay plain houses).
+const SHOP_WALLS := 70
+## Of the bays, this share in a hundred is shut (it is a city at war).
+const SHUT := 60
+const SHUTTER_TEX := "res://assets/textures/corrugated_iron/corrugated_iron_diff_1k.jpg"
+const SHUTTER_COLOURS := [Color(0.36, 0.52, 0.42), Color(0.3, 0.45, 0.58), Color(0.62, 0.62, 0.6),
+	Color(0.55, 0.36, 0.24), Color(0.75, 0.72, 0.62), Color(0.42, 0.5, 0.3)]
+const SHOP_DARK := Color(0.34, 0.29, 0.24)
+const COUNTER := Color(0.36, 0.25, 0.16)
+const SIGN_ATLAS := "res://assets/ui/street/hijazi_sign_atlas.jpg"
+## Each sign's place in SIGN_ATLAS and its width over its height (tools/assets/hijazi_sign_atlas.py).
+const SIGN_UV := [
+	Rect2(0.0039, 0.0039, 0.4590, 0.1777),
+	Rect2(0.5039, 0.0039, 0.4590, 0.1699),
+	Rect2(0.5039, 0.1777, 0.4590, 0.1572),
+	Rect2(0.0039, 0.1855, 0.4590, 0.1758),
+	Rect2(0.5039, 0.3389, 0.4590, 0.2725),
+	Rect2(0.0039, 0.3652, 0.4590, 0.2695),
+	Rect2(0.5039, 0.6152, 0.4590, 0.2510),
+	Rect2(0.0039, 0.6387, 0.4590, 0.1836),
+	Rect2(0.0039, 0.8262, 0.2930, 0.1699),
+	Rect2(0.5039, 0.8701, 0.4033, 0.1260),
+]
+const SIGN_ASPECT := [2.586, 2.695, 2.926, 2.612, 1.684, 1.701, 1.829, 2.498, 1.724, 3.2]
+## How far off the shops are drawn, by the graphics setting (they are a street's detail).
+const SHOP_FAR := [90.0, 120.0, 150.0, 180.0]
+## The shops' meshes, one each for the shutters and the signs per cell this wide (metres).
+const SHOP_CELL := 120.0
+## Kept off the middle of a house's longest wall (the town's own sign over its door hangs there).
+const DOOR_SIGN_CLEAR := 1.8
+
+
+## Returns [bays, signs].
+static func _shopfronts(map: Node, level: int) -> Array:
+	var data: Dictionary = map.data
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(60.0)
+	var segs: Array = []
+	var cells := {}
+	for st: Dictionary in data["streets"]:
+		var names := (String(st.get("name", "")) + " " + String(st.get("name_ar", ""))).to_lower()
+		var is_souq := SOUQ_WORDS.any(func(w: String) -> bool: return names.contains(w))
+		if not is_souq and not String(st.get("kind", "")) in SHOP_KINDS:
+			continue
+		var reach := float(st.get("width", 5.0)) * 0.5 + SHOP_REACH
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.5:
+				continue
+			segs.append([a, b, reach])
+			_index_seg(cells, a, b, reach, segs.size() - 1)
+	var tools := {}
+	var bays := 0
+	var signs := 0
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b.get("kind", ""))
+		if kind != "house" and kind != "commercial":
+			continue
+		if float(b["height"]) < 6.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(_centroid(poly)):
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for i in n:
+			var li := poly[i].distance_to(poly[(i + 1) % n])
+			if li > longest_len:
+				longest_len = li
+				longest = i
+		var door: int = map.door_edge(poly)
+		var great := _great_houses.has(_house_key(poly))
+		for i in n:
+			var a := poly[i]
+			var e := poly[(i + 1) % n] - a
+			var length := e.length()
+			if length < 2.4:
+				continue
+			var dir := e / length
+			var out := Vector2(dir.y, -dir.x)
+			var mid := a + e * 0.5
+			if map._in_building(mid + out * 1.2) or not _on_shop_street(mid + out * 0.5, segs, cells):
+				continue
+			var wh := posmod(hash(Vector2i(roundi(mid.x * 4.0), roundi(mid.y * 4.0))), 100)
+			if wh >= SHOP_WALLS:
+				continue
+			# The bays fill the wall, but on the doorway's wall and the longest (the town's own sign
+			# hangs over its middle) they keep to either side of the middle.
+			var spans: Array = [Vector2(0.3, length - 0.3)]
+			if i == door or i == longest:
+				var clear := DOOR_SIGN_CLEAR if not great else 2.6
+				spans = [Vector2(0.3, length * 0.5 - clear), Vector2(length * 0.5 + clear, length - 0.3)]
+			var places: Array = []
+			for span: Vector2 in spans:
+				var sl := span.y - span.x
+				if sl < 1.8:
+					continue
+				var count := maxi(1, floori(sl / BAY_W))
+				var bw := minf(sl / count - 0.3, 2.7)
+				for k in count:
+					places.append(Vector2(span.x + (k + 0.5) / count * sl, bw))
+			for place: Vector2 in places:
+				var t := place.x
+				var w := place.y
+				var at := a + dir * t
+				if map._in_building(at + out * 0.8):
+					continue
+				var key := Vector2i(floori(at.x / SHOP_CELL), floori(at.y / SHOP_CELL))
+				if not tools.has(key):
+					var t1 := SurfaceTool.new()
+					t1.begin(Mesh.PRIMITIVE_TRIANGLES)
+					var t2 := SurfaceTool.new()
+					t2.begin(Mesh.PRIMITIVE_TRIANGLES)
+					tools[key] = [t1, t2]
+				var st_shut: SurfaceTool = tools[key][0]
+				var st_sign: SurfaceTool = tools[key][1]
+				var h := posmod(hash(Vector2i(roundi(at.x * 7.0), roundi(at.y * 7.0))), 1000)
+				var shut := h % 100 < SHUT
+				var col: Color = SHUTTER_COLOURS[(h / 100) % SHUTTER_COLOURS.size()]
+				var base := Vector3(at.x, 0.0, at.y) + Vector3(out.x, 0.0, out.y) * BAY_OUT
+				var d3 := Vector3(dir.x, 0.0, dir.y)
+				var o3 := Vector3(out.x, 0.0, out.y)
+				# Its frame's two cheeks, from the wall out to the shutter.
+				var wall0 := Vector3(at.x, 0.0, at.y)
+				_flat_quad(st_shut, [wall0 - d3 * w * 0.5, base - d3 * w * 0.5, base - d3 * w * 0.5 + Vector3(0, BAY_H, 0), wall0 - d3 * w * 0.5 + Vector3(0, BAY_H, 0)], -d3, col.darkened(0.35))
+				_flat_quad(st_shut, [wall0 + d3 * w * 0.5, base + d3 * w * 0.5, base + d3 * w * 0.5 + Vector3(0, BAY_H, 0), wall0 + d3 * w * 0.5 + Vector3(0, BAY_H, 0)], d3, col.darkened(0.35))
+				if shut:
+					# The shutter: its slats across (the sheet's ridges turned level).
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H, o3, col,
+						Vector2(0.0, 0.0), Vector2(BAY_H * 0.8, w * 0.8), true)
+				else:
+					# Rolled up: the dark shop behind, the shutter's lowest slats showing at the top.
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H - 0.35, o3, SHOP_DARK,
+						Vector2(0.0, 0.0), Vector2(BAY_H * 0.8, w * 0.8), true)
+					# A counter across the front, as the shops of the souq set their goods on.
+					_box_on_wall(st_shut, base, d3, o3, w - 0.2, 0.4, 0.85, COUNTER)
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, BAY_H - 0.35, BAY_H, o3, col,
+						Vector2(0.0, 0.0), Vector2(0.3, w * 0.8), true)
+				# The roll's box over the bay.
+				_box_on_wall(st_shut, base + Vector3(0.0, BAY_H, 0.0), d3, o3, w + 0.1, 0.24, 0.2, col.darkened(0.25))
+				bays += 1
+				# A sign over an open shop, and over some shut ones (the shop is still there).
+				if not shut or h % 3 == 0:
+					var pick := (h / 7) % SIGN_UV.size()
+					var sw := minf(w, 2.6)
+					var sh := minf(sw / float(SIGN_ASPECT[pick]), 0.9)
+					sw = sh * float(SIGN_ASPECT[pick])
+					var top := BAY_H + 0.3 + sh
+					if top > float(b["height"]) / maxf(1.0, float(b["levels"])) + 0.2:
+						continue
+					var sb := base + o3 * 0.12
+					var uv: Rect2 = SIGN_UV[pick]
+					# (Its writing left to right as seen from the street: along the wall the other way
+					# round, a sign read backwards.)
+					var right := (-o3).cross(Vector3.UP)
+					var along := d3 if d3.dot(right) >= 0.0 else -d3
+					_wall_quad(st_sign, sb - along * sw * 0.5, sb + along * sw * 0.5, BAY_H + 0.28, BAY_H + 0.28 + sh, o3, Color.WHITE,
+						uv.position, uv.size, false, true)
+					signs += 1
+	if tools.is_empty():
+		return [bays, signs]
+	var shut_mat := StandardMaterial3D.new()
+	shut_mat.vertex_color_use_as_albedo = true
+	shut_mat.vertex_color_is_srgb = true
+	shut_mat.albedo_texture = load(SHUTTER_TEX)
+	shut_mat.roughness = 0.7
+	shut_mat.metallic = 0.3
+	var sign_mat := StandardMaterial3D.new()
+	sign_mat.albedo_texture = load(SIGN_ATLAS)
+	sign_mat.roughness = 0.85
+	for key: Vector2i in tools:
+		for j in 2:
+			var st: SurfaceTool = tools[key][j]
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.name = "HijaziShops_%s_%d_%d" % [["shutters", "signs"][j], key.x, key.y]
+			mi.mesh = st.commit()
+			if mi.mesh.get_surface_count() == 0:
+				mi.free()
+				continue
+			mi.material_override = shut_mat if j == 0 else sign_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (The range is measured from the middle of the mesh's box, a cell's middle: plus half
+			# the cell's diagonal, so a shop SHOP_FAR off is still drawn.)
+			mi.visibility_range_end = SHOP_FAR[level] + SHOP_CELL * 0.71
+			map.add_child(mi)
+	return [bays, signs]
+
+
+static func _on_shop_street(p: Vector2, segs: Array, cells: Dictionary) -> bool:
+	var key := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+	for k: int in cells.get(key, []):
+		var sg: Array = segs[k]
+		if Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1]).distance_to(p) < float(sg[2]):
+			return true
+	return false
+
+
+## A quad standing on a wall from `a` to `b` (on the ground), `y0` to `y1` high, facing `o`. Its
+## picture: from `uv0` over `uv_size`; `turned` lays the picture's x up the quad (the shutter's
+## ridges level), `flip_v` reads the picture top down (a sign).
+static func _wall_quad(st: SurfaceTool, a: Vector3, b: Vector3, y0: float, y1: float, o: Vector3, col: Color,
+		uv0: Vector2, uv_size: Vector2, turned: bool, flip_v := false) -> void:
+	var p := [a + Vector3(0, y0, 0), b + Vector3(0, y0, 0), b + Vector3(0, y1, 0), a + Vector3(0, y1, 0)]
+	var uv: Array[Vector2] = []
+	if turned:
+		uv = [uv0, uv0 + Vector2(0.0, uv_size.y), uv0 + uv_size, uv0 + Vector2(uv_size.x, 0.0)]
+	elif flip_v:
+		uv = [uv0 + Vector2(0.0, uv_size.y), uv0 + uv_size, uv0 + Vector2(uv_size.x, 0.0), uv0]
+	else:
+		uv = [uv0, uv0 + Vector2(uv_size.x, 0.0), uv0 + uv_size, uv0 + Vector2(0.0, uv_size.y)]
+	# Wound so the face looks out along `o` (Godot's front of a, b, c: (c - a) x (b - a)).
+	var good := ((p[1] - p[0]) as Vector3).cross((p[2] - p[0]) as Vector3).dot(o) > 0.0
+	var order := [0, 2, 1, 0, 3, 2] if good else [0, 1, 2, 0, 2, 3]
+	for idx: int in order:
+		st.set_color(col)
+		st.set_uv(uv[idx])
+		st.add_vertex(p[idx])
+
+
+## A small box against a wall: centred along it at `c` (its bottom), `w` long, `deep` out, `tall` high.
+static func _box_on_wall(st: SurfaceTool, c: Vector3, d: Vector3, o: Vector3, w: float, deep: float, tall: float, col: Color) -> void:
+	var a := c - d * w * 0.5
+	var b := c + d * w * 0.5
+	var f := o * deep
+	# Front, top, two ends (its back is the wall).
+	_wall_quad(st, a + f, b + f, 0.0, tall, o, col, Vector2.ZERO, Vector2(0.3, w * 0.8), true)
+	_flat_quad(st, [a + Vector3(0, tall, 0), b + Vector3(0, tall, 0), b + f + Vector3(0, tall, 0), a + f + Vector3(0, tall, 0)], Vector3.UP, col.lightened(0.1))
+	_flat_quad(st, [a, a + f, a + f + Vector3(0, tall, 0), a + Vector3(0, tall, 0)], -d, col)
+	_flat_quad(st, [b, b + f, b + f + Vector3(0, tall, 0), b + Vector3(0, tall, 0)], d, col)
+
+
+static func _flat_quad(st: SurfaceTool, p: Array, n: Vector3, col: Color) -> void:
+	var good := ((p[1] - p[0]) as Vector3).cross((p[2] - p[0]) as Vector3).dot(n) > 0.0
+	var order := [0, 2, 1, 0, 3, 2] if good else [0, 1, 2, 0, 2, 3]
+	for idx: int in order:
+		st.set_color(col)
+		st.set_uv(Vector2(0.01, 0.01))
+		st.add_vertex(p[idx])
+
+
+# --- The ways to the doors ------------------------------------------------------------------
+# A bot walks from the nearest street corner straight to a house's doorway; on Jeddah's wide
+# roads a pile of sandbags on the corner stood on that leg and stopped it. So no car and no cover
+# is put across a straight line from a doorway to the street corners a route joins it from.
+
+const DOOR_WAY_REACH := 40.0
+const DOOR_WAY_CORNERS := 2
+const DOOR_WAY_TRIES := 8
+## Half a car's width, a body's radius and a little room.
+const DOOR_WAY_CLEAR := 1.7
+
+
+static func on_a_door_way(map: Node, spot: Vector2, dir: Vector2) -> bool:
+	if not map.has_meta("hijazi_door_ways"):
+		map.set_meta("hijazi_door_ways", _door_ways(map))
+	var a := spot - dir * 2.6
+	var b := spot + dir * 2.6
+	for leg: Array in map.get_meta("hijazi_door_ways"):
+		var p: Vector2 = leg[0]
+		var q: Vector2 = leg[1]
+		if minf(p.x, q.x) > spot.x + 5.0 or maxf(p.x, q.x) < spot.x - 5.0 \
+				or minf(p.y, q.y) > spot.y + 5.0 or maxf(p.y, q.y) < spot.y - 5.0:
+			continue
+		if _segment_gap(a, b, p, q) < DOOR_WAY_CLEAR:
+			return true
+	return false
+
+
+static func _door_ways(map: Node) -> Array:
+	var corners := PackedVector2Array()
+	var seen := {}
+	for st: Dictionary in map.data["streets"]:
+		for pt: Array in st["pts"]:
+			var key := Vector2i(roundi(pt[0]), roundi(pt[1]))
+			if not seen.has(key):
+				seen[key] = true
+				corners.append(Vector2(pt[0], pt[1]))
+	var legs: Array = []
+	var doors := {}
+	for hs: Dictionary in map.house_spots:
+		var via: Array = hs.get("via", [])
+		if via.is_empty():
+			continue
+		var d := Vector2((via[0] as Vector3).x, (via[0] as Vector3).z)
+		var key := Vector2i(roundi(d.x * 2.0), roundi(d.y * 2.0))
+		if doors.has(key):
+			continue
+		doors[key] = true
+		var near: Array = []
+		for c: Vector2 in corners:
+			var dist := c.distance_to(d)
+			if dist < DOOR_WAY_REACH:
+				near.append([dist, c])
+		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		# (As the route joins the streets: the nearest corners walked to without a wall between.)
+		var found := 0
+		for i in mini(DOOR_WAY_TRIES, near.size()):
+			var c: Vector2 = near[i][1]
+			if map.clear_walk(Vector3(d.x, 0.1, d.y), Vector3(c.x, 0.1, c.y)):
+				legs.append([d, c])
+				found += 1
+				if found >= DOOR_WAY_CORNERS:
+					break
+	return legs
+
+
+static func _segment_gap(a: Vector2, b: Vector2, p: Vector2, q: Vector2) -> float:
+	if Geometry2D.segment_intersects_segment(a, b, p, q) != null:
+		return 0.0
+	return minf(minf(a.distance_to(Geometry2D.get_closest_point_to_segment(a, p, q)),
+		b.distance_to(Geometry2D.get_closest_point_to_segment(b, p, q))),
+		minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)),
+		q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))))
+
+
+# --- The houses' colours --------------------------------------------------------------------
+# Al-Balad is not one white: lime renewed on some houses, others cream or sand, the grey coral
+# stone of the ones left bare, a faded ochre or pink here and there (each house's own, by its
+# place; the plaster's texture keeps its patches over all of them).
+const HOUSE_TONES := [
+	[Color(1.0, 0.99, 0.97), 5], # fresh lime
+	[Color(0.98, 0.94, 0.85), 5], # cream
+	[Color(0.95, 0.88, 0.75), 4], # sand
+	[Color(0.84, 0.82, 0.78), 3], # grey coral stone
+	[Color(0.93, 0.83, 0.66), 2], # ochre
+	[Color(0.97, 0.87, 0.81), 1], # faded pink
+]
+
+
+static func house_tint(h: int) -> Color:
+	var total := 0
+	for t: Array in HOUSE_TONES:
+		total += int(t[1])
+	var pick := posmod(h, total)
+	var tone: Color = HOUSE_TONES[0][0]
+	for t: Array in HOUSE_TONES:
+		if pick < int(t[1]):
+			tone = t[0]
+			break
+		pick -= int(t[1])
+	# A little lighter or darker each, and never the full white (in the sun it burnt out).
+	var v := float(posmod(h / 97, 1000)) / 1000.0
+	return tone.darkened(0.04 + 0.14 * v)
+
+
+# --- The walls' own things ------------------------------------------------------------------
+# What hangs on Al-Balad's walls today: a window air conditioner under one window in a few (its
+# drip down the plaster), and a lantern on its bracket either side of a house's door in some.
+# Seen only, merged by FACADE_CELL with no shadows, drawn as near as the shops.
+
+const AC_SHARE := 5           # one window in AC_SHARE
+const AC_W := 0.66
+const AC_H := 0.44
+const AC_D := 0.5
+const AC_COL := Color(0.84, 0.83, 0.79)
+const AC_GRILLE := Color(0.36, 0.36, 0.34)
+const DRIP := Color(0.42, 0.37, 0.3)
+const LAMP_SHARE := 3         # lanterns at one door in LAMP_SHARE
+const LAMP_Y := 2.55
+const LAMP_IRON := Color(0.12, 0.11, 0.1)
+const LAMP_GLASS := Color(1.0, 0.86, 0.58)
+const FACADE_CELL := 120.0
+
+
+static func _facades(map: Node, level: int) -> Array:
+	var data: Dictionary = map.data
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(60.0)
+	var bay_at := {}
+	for bay: Array in map.bays:
+		var p: Vector2 = bay[0]
+		bay_at[Vector2i(floori(p.x / 2.0), floori(p.y / 2.0))] = true
+	var tools := {}
+	var acs := 0
+	var lamps := 0
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b.get("kind", ""))
+		if kind != "house" and kind != "commercial":
+			continue
+		var h := float(b["height"])
+		var levels := int(b.get("levels", 1))
+		if h < 6.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(_centroid(poly)):
+			continue
+		var great := _great_houses.has(_house_key(poly))
+		var n := poly.size()
+		var door_mid := _door_mid(poly)
+		var hk := hash(Vector2i(roundi(poly[0].x * 3.0), roundi(poly[0].y * 3.0)))
+		for i in n:
+			var a := poly[i]
+			var e := poly[(i + 1) % n] - a
+			var length := e.length()
+			if length < 2.4:
+				continue
+			var dir := e / length
+			var out := Vector2(dir.y, -dir.x)
+			var mid := a + e * 0.5
+			if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
+				out = -out
+			if map._in_building(mid + out * 1.2):
+				continue
+			var d3 := Vector3(dir.x, 0.0, dir.y)
+			var o3 := Vector3(out.x, 0.0, out.y)
+			var key := Vector2i(floori(mid.x / FACADE_CELL), floori(mid.y / FACADE_CELL))
+			# Window units: not on a great house, not where a roshan hangs.
+			if not great:
+				for wn: Array in map._upper_windows(poly, i, h, levels):
+					var t := float(wn[0])
+					var at := a + dir * t
+					var wh := hash(Vector2i(roundi(at.x * 4.0), roundi(at.y * 4.0)))
+					if posmod(wh, AC_SHARE) != 0:
+						continue
+					if _near_bay(bay_at, map.bays, at):
+						continue
+					var y := float(wn[1]) - AC_H - 0.06
+					if y < 3.0:
+						continue
+					var st := _facade_tool(tools, key)
+					var base := Vector3(at.x, y, at.y) + o3 * 0.02
+					_box_on_wall(st, base, d3, o3, AC_W, AC_D, AC_H, AC_COL.darkened(float(posmod(wh / 7, 20)) / 100.0))
+					# The grille on its front, and its drip down the wall under it.
+					var g := base + o3 * (AC_D + 0.01)
+					_wall_quad(st, g - d3 * AC_W * 0.4, g + d3 * AC_W * 0.4, 0.06, AC_H - 0.1, o3, AC_GRILLE,
+						Vector2(0.01, 0.01), Vector2.ZERO, false)
+					var drip_x := base + d3 * AC_W * 0.3 + o3 * 0.015
+					var drip_len := minf(1.6 + float(posmod(wh / 31, 12)) / 10.0, y - 0.4)
+					_wall_quad(st, drip_x - d3 * 0.05, drip_x + d3 * 0.05, -drip_len, 0.0, o3, DRIP,
+						Vector2(0.01, 0.01), Vector2.ZERO, false)
+					acs += 1
+			# Lanterns either side of the door (on the door's wall).
+			if Geometry2D.get_closest_point_to_segment(door_mid, a, poly[(i + 1) % n]).distance_to(door_mid) > 0.05:
+				continue
+			if posmod(hk, LAMP_SHARE) != 0 and not great:
+				continue
+			var t0 := (door_mid - a).dot(dir)
+			var off := DOOR_W * 0.5 + SURROUND + 0.4
+			if t0 - off < 0.4 or t0 + off > length - 0.4:
+				continue
+			var st2 := _facade_tool(tools, key)
+			for s: float in [-1.0, 1.0]:
+				var at2 := a + dir * (t0 + off * s)
+				_lantern(st2, Vector3(at2.x, LAMP_Y, at2.y) + o3 * 0.02, d3, o3)
+				lamps += 1
+	if tools.is_empty():
+		return [acs, lamps]
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.8
+	for key: Vector2i in tools:
+		var st: SurfaceTool = tools[key]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "HijaziFacades_%d_%d" % [key.x, key.y]
+		mi.mesh = st.commit()
+		if mi.mesh.get_surface_count() == 0:
+			mi.free()
+			continue
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = SHOP_FAR[level] + FACADE_CELL * 0.71
+		map.add_child(mi)
+	return [acs, lamps]
+
+
+static func _facade_tool(tools: Dictionary, key: Vector2i) -> SurfaceTool:
+	if not tools.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools[key] = st
+	return tools[key]
+
+
+static func _near_bay(bay_at: Dictionary, bays: Array, p: Vector2) -> bool:
+	var c := Vector2i(floori(p.x / 2.0), floori(p.y / 2.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			if bay_at.has(c + Vector2i(dx, dz)):
+				for bay: Array in bays:
+					if (bay[0] as Vector2).distance_to(p) < 1.6:
+						return true
+	return false
+
+
+## A wall lantern: an iron arm out from the wall, the lamp hanging from it (a glass box, an iron cap).
+static func _lantern(st: SurfaceTool, at: Vector3, d: Vector3, o: Vector3) -> void:
+	# The arm.
+	_box_on_wall(st, at + Vector3(0, 0.34, 0), d, o, 0.05, 0.36, 0.04, LAMP_IRON)
+	_box_on_wall(st, at + Vector3(0, 0.1, 0), d, o, 0.06, 0.05, 0.3, LAMP_IRON)
+	var c := at + o * 0.3
+	# The glass, its cap and its foot.
+	_box_on_wall(st, c - o * 0.09, d, o, 0.18, 0.18, 0.26, LAMP_GLASS)
+	_box_on_wall(st, c - o * 0.11 + Vector3(0, 0.26, 0), d, o, 0.22, 0.22, 0.06, LAMP_IRON)
+	_box_on_wall(st, c - o * 0.1 + Vector3(0, -0.03, 0), d, o, 0.2, 0.2, 0.03, LAMP_IRON)
+
+
+static func _name_places(data: Dictionary, buildings: Array) -> void:
+	for m: Dictionary in PLACES.get(String(data.get("city", "")).to_lower(), []):
+		var at: Vector2 = m["at"]
+		var best := {}
+		var best_d := PLACE_REACH
+		for b: Dictionary in buildings:
+			if String(b.get("kind", "")) != "house":
+				continue
+			var poly := _poly(b["poly"])
+			if poly.size() < 3:
+				continue
+			var d := 0.0
+			if not Geometry2D.is_point_in_polygon(at, poly):
+				d = INF
+				for i in poly.size():
+					d = minf(d, Geometry2D.get_closest_point_to_segment(at, poly[i], poly[(i + 1) % poly.size()]).distance_to(at))
+			if d < best_d:
+				best_d = d
+				best = b
+		if best.is_empty() or String(best.get("name", "")) != "" or String(best.get("name_ar", "")) != "":
+			continue
+		best["name"] = m["name"]
+		best["name_ar"] = m["name_ar"]
+		_great_houses[_house_key(_poly(best["poly"]))] = true

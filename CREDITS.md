@@ -168,3 +168,16 @@ Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright), from the 
 Baghdad; the buildings OpenStreetMap lacks from Microsoft's Global ML Building Footprints
 (https://github.com/microsoft/GlobalMLBuildingFootprints, Iraq tile 122113313, ODbL 1.0). Both were
 put together for World of Warriors by tools/maps/import_city.py and tools/maps/skyline.py.
+
+Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
+Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by
+tools/assets/blender/props_hijazi.py, with the CC0 texture sets credited above and the neem's leaves
+(assets/textures/neem_leaves) drawn by tools/assets/hijazi_leaf_texture.py; the shop sign atlas
+(assets/ui/street/hijazi_sign_atlas.jpg) is the project's own street signs packed by
+tools/assets/hijazi_sign_atlas.py.
+
+## Map data
+
+| Data | Author | Source | License |
+|---|---|---|---|
+| Building outlines of Jeddah's Al-Balad (`data/maps_grow/jeddah_footprints.json`, by tools/maps/hijazi_footprints.py) | Microsoft (Global ML Building Footprints) | https://github.com/microsoft/GlobalMLBuildingFootprints | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
