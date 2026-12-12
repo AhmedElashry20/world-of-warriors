@@ -24,6 +24,14 @@ const GOODS := ["ceramic_pot", "ceramic_vase_01", "ceramic_vase_03", "brass_pot_
 const SOUQ_X := Vector2(20.0, 44.0)
 const SOUQ_Z := 5.6
 const SOUQ_H := 3.5
+## The width of each palm-frond mat on the souq's roof, one over each beam (1.5 m apart).
+const SOUQ_MAT := 1.1
+## The light that reaches the souq's shade from the sky between and round its mats (Forward+): the
+## sky's blue, so the mud plaster doesn't go orange, and its energy (the probe's colour comes in
+## far weaker than the sky's own: 1 left the shade black, 12 put it at about 70 of 255 under the
+## bars' 150, the compatibility renderer's 81 and 192).
+const SOUQ_SHADE := Color(0.27, 0.31, 0.37)
+const SOUQ_SHADE_ENERGY := 12.0
 
 static var _noise: FastNoiseLite
 
@@ -521,6 +529,23 @@ func _souq(batch: MeshBatch) -> void:
 		x += 2.6
 	if batch == null:
 		return
+	# (Quality.rich(), written out: Quality names the Settings autoload, which a test that loads the
+	# map from its own script cannot compile against.)
+	if not OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() == "forward_plus":
+		# Under the mats the light from the open sky is mostly shut out, so the shade there is
+		# dimmer than out in the street and the bars of sun stand out of it. Forward+ lit the whole
+		# souq with the full sky (shade 128 of 255 against 81 in the compatibility renderer, the bars
+		# lost in it, 2026-12-12): a probe over the souq gives it its own, dimmer, light.
+		var probe := ReflectionProbe.new()
+		probe.position = Vector3(mid, SOUQ_H * 0.5, 0.0)
+		probe.size = Vector3(length + 1.0, SOUQ_H + 0.6, SOUQ_Z * 2.0 + 2.4)
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		probe.ambient_color = SOUQ_SHADE
+		probe.ambient_color_energy = SOUQ_SHADE_ENERGY
+		probe.intensity = 0.6
+		probe.blend_distance = 0.6
+		add_child(probe)
 	var wood_col := Color(0.62, 0.5, 0.38)
 	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE) -> void:
 		batch.add_box(mat, Transform3D(Basis(), centre), size, col)
@@ -533,9 +558,13 @@ func _souq(batch: MeshBatch) -> void:
 	var k := 0.0
 	while k <= length:
 		put.call(NajdiHouse.wood, Vector3(SOUQ_X.x + k, SOUQ_H + 0.22, 0), Vector3(0.14, 0.14, SOUQ_Z * 2.0 + 0.3), wood_col)
-		# A mat between this beam and the next, short of it: the gap lets a bar of sun in.
-		if k + 1.5 <= length + 0.01:
-			put.call(thatch, Vector3(SOUQ_X.x + k + 0.7, SOUQ_H + 0.3, 0), Vector3(1.25, 0.03, SOUQ_Z * 2.0 + 0.3))
+		# A mat laid over each beam, open halfway to the next: a hand's-breadth bar of sun falls in
+		# between. (2026-12-12: the mats were 1.25 m between the beams with a 10 cm slit, 3 cm thick;
+		# Forward+ drew the souq in flat shade with no sun at all, and the compatibility renderer
+		# only leaked dashes of light through the thin mats. 1.1 m on 5 cm leaves 40 cm open.)
+		var from := maxf(k - SOUQ_MAT * 0.5, 0.0)
+		var to := minf(k + SOUQ_MAT * 0.5, length)
+		put.call(thatch, Vector3(SOUQ_X.x + (from + to) * 0.5, SOUQ_H + 0.31, 0), Vector3(to - from, 0.05, SOUQ_Z * 2.0 + 0.3))
 		k += 1.5
 	var cl := NajdiHouse._cloth()
 	var goods := {}

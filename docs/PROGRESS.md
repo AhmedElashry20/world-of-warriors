@@ -13439,3 +13439,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - LootRing: a soft ring of light on the ground under each thing that can be picked up (not the airdrop crate or tags): its level's colour for gear, gold under a gun, pale under the rest; it breathes slowly and shows within 40 m. One shared material per colour, one quad per drawn pickup.
 - Picture: backpack_loot_before_after.jpg.
 - Checks: unit tests 579, 0 failed; op 61/61; tools/backpack_check.gd (drops and the page after). Not tried on a phone.
+
+## 2026-12-12 - Sun through the souq's roof; the M14's scope rebuilt
+- The covered souq: Forward+ drew it in one flat shade with no sun at all (shade 128 of 255 against the sunlit 175), and the compatibility renderer only leaked dashes of light through its 3 cm mats. Each mat now lies over a beam, 1.1 m wide and 5 cm thick, so a 40 cm bar of sun falls in between every 1.5 m (TownMap.SOUQ_MAT), on the ground, the goods and the house fronts.
+- Forward+ only: a reflection probe over the souq gives its shade its own dimmer sky light (SOUQ_SHADE, SOUQ_SHADE_ENERGY): shade about 60, bars about 145. The sun's shadow blur under Forward+ is 0.45 of the other renderer's (Quality.RICH_SHADOW_BLUR).
+- The rifle scope (Viewmodel.build_scope) is one shared mesh of four materials, built once: anodised matte black, a sunshade lip, green coated lenses, knurled turret caps with a white index line, a ribbed magnification ring with its lever, a parallax knob, a rubber eyecup, rings with screws. It was eleven flat nodes for every scoped rifle in the match. tools/scope_preview.gd draws it alone.
+- Pictures: souq_sun_before_after.jpg (top: computer, Forward+, before left, after right; bottom: phone renderer), m14_scope_before_after.jpg (top before, bottom after).
+- Checks: unit tests 579, 0 failed; match 45/45; op 61/61. Lit on lavapipe (software Vulkan), not on a real GPU; not tried on a phone.

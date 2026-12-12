@@ -2108,66 +2108,139 @@ static func _reticle_texture() -> ImageTexture:
 
 ## A magnifying rifle scope along -Z centred on `axis` (in `parent` space): tube, objective bell,
 ## eyepiece, turrets, two rings and lenses. Shared with the third-person soldiers. Returns its root.
+## The rifle scope, one mesh shared by every scoped gun (the viewmodel, the soldiers, carried and
+## lying guns). 2026-12-12: it was eleven flat black parts, a plain tube up close; now anodised
+## matte black with a little sheen, a sunshade lip on the objective, green-amber coated lenses that
+## take the sky, knurled turret caps with a white index mark, a ribbed magnification ring, a parallax
+## knob on the left, a rubber eyecup, and rings with their screws. Built once with SurfaceTool, four
+## materials in one MeshInstance3D (it was eleven nodes for each soldier's rifle).
 static func build_scope(parent: Node3D, axis: Vector3) -> Node3D:
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color("1c1d1e")
-	steel.metallic = 0.6
-	steel.roughness = 0.45
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.08, 0.12, 0.2)
-	glass.metallic = 1.0
-	glass.roughness = 0.05
 	var root := Node3D.new()
 	root.position = axis
 	parent.add_child(root)
-	var tube := func(radius_front: float, radius_back: float, length: float, z: float, mat: Material) -> void:
-		var mi := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = radius_front
-		c.bottom_radius = radius_back
-		c.height = length
-		c.radial_segments = 16
-		mi.mesh = c
-		mi.material_override = mat
-		mi.rotation.x = -PI * 0.5
-		mi.position.z = z
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-	var half := SCOPE_LENGTH * 0.5
-	tube.call(0.0155, 0.0155, SCOPE_LENGTH * 0.62, 0.0, steel)
-	# Objective bell at the front, eyepiece at the back, and their lenses.
-	tube.call(0.025, 0.0155, 0.05, -half + 0.05, steel)
-	tube.call(0.025, 0.025, 0.03, -half + 0.015, steel)
-	tube.call(0.0225, 0.0225, 0.002, -half, glass)
-	tube.call(0.019, 0.0155, 0.035, half - 0.06, steel)
-	tube.call(0.02, 0.02, 0.045, half - 0.022, steel)
-	tube.call(0.018, 0.018, 0.002, half, glass)
-	# Turrets on top and on the right, and the rings that hold it.
-	var turret := func(at: Vector3, rot: Vector3) -> void:
-		var mi := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = 0.011
-		c.bottom_radius = 0.011
-		c.height = 0.03
-		c.radial_segments = 12
-		mi.mesh = c
-		mi.material_override = steel
-		mi.position = at
-		mi.rotation = rot
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-	turret.call(Vector3(0.0, 0.02, -0.005), Vector3.ZERO)
-	turret.call(Vector3(0.02, 0.0, -0.005), Vector3(0.0, 0.0, PI * 0.5))
-	for z in [-0.07, 0.06]:
-		var ring := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.026, 0.03, 0.016)
-		ring.mesh = b
-		ring.material_override = steel
-		ring.position = Vector3(0.0, -0.016, z)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(ring)
+	var mi := MeshInstance3D.new()
+	mi.mesh = scope_mesh()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 	return root
+
+
+static var _scope_mesh: ArrayMesh
+
+
+static func scope_mesh() -> ArrayMesh:
+	if _scope_mesh:
+		return _scope_mesh
+	var body := StandardMaterial3D.new()
+	body.albedo_color = Color("17181a")
+	body.metallic = 0.35
+	body.roughness = 0.42
+	body.clearcoat_enabled = true
+	body.clearcoat = 0.25
+	body.clearcoat_roughness = 0.5
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color("101010")
+	rubber.roughness = 0.92
+	var lens := StandardMaterial3D.new()
+	# Multi-coated glass: dark, mirror-smooth, tinted so the sky comes back green and amber.
+	lens.albedo_color = Color(0.1, 0.26, 0.2)
+	lens.metallic = 0.75
+	lens.roughness = 0.04
+	lens.emission_enabled = true
+	lens.emission = Color(0.02, 0.05, 0.035)
+	lens.rim_enabled = true
+	lens.rim = 0.6
+	lens.rim_tint = 0.9
+	var mark := StandardMaterial3D.new()
+	mark.albedo_color = Color(0.86, 0.85, 0.8)
+	mark.roughness = 0.6
+	var parts := {body: [], rubber: [], lens: [], mark: []}
+	# A turned part along the scope's axis (z, the eyepiece towards +z).
+	var turned := func(mat: Material, r_front: float, r_back: float, length: float, z: float, sides := 32) -> void:
+		var c := CylinderMesh.new()
+		c.top_radius = r_front
+		c.bottom_radius = r_back
+		c.height = length
+		c.radial_segments = sides
+		c.rings = 1
+		parts[mat].append([c, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0, z))])
+	var piece := func(mat: Material, m: Mesh, xf: Transform3D) -> void:
+		parts[mat].append([m, xf])
+	# Ridges round a ring: `count` thin bars standing out of a cylinder of radius `r`, `length` long,
+	# along `along` (the ring's axis) through `centre`.
+	var ridges := func(mat: Material, centre: Vector3, along: Basis, r: float, length: float, count: int, depth: float) -> void:
+		var bar := BoxMesh.new()
+		bar.size = Vector3(depth, TAU * r / count * 0.45, length)
+		for i in count:
+			var ang := TAU * i / count
+			var local := Basis(Vector3.BACK, ang)
+			parts[mat].append([bar, Transform3D(along * local, centre + along * (local * Vector3(r, 0, 0)))])
+	var half := SCOPE_LENGTH * 0.5
+	# The main tube.
+	turned.call(body, 0.0155, 0.0155, SCOPE_LENGTH * 0.62, 0.0)
+	# Objective: bell, its barrel, a thin sunshade lip, and the lens on its face inside the lip's rim.
+	turned.call(body, 0.025, 0.0155, 0.05, -half + 0.05)
+	turned.call(body, 0.025, 0.025, 0.026, -half + 0.017)
+	turned.call(body, 0.0262, 0.0262, 0.006, -half + 0.001)
+	turned.call(lens, 0.0232, 0.0232, 0.001, -half - 0.0026)
+	# Eyepiece: the magnification ring with its ribs and a raised throw lever, the ocular housing,
+	# a rubber eyecup, the eye lens.
+	turned.call(body, 0.0172, 0.0172, 0.02, half - 0.095)
+	ridges.call(body, Vector3(0, 0, half - 0.095), Basis(), 0.0172, 0.018, 24, 0.0016)
+	var lever := BoxMesh.new()
+	lever.size = Vector3(0.004, 0.006, 0.012)
+	piece.call(body, lever, Transform3D(Basis(Vector3.BACK, -0.5), Vector3(0.008, 0.019, half - 0.095)))
+	turned.call(body, 0.019, 0.0155, 0.03, half - 0.07)
+	turned.call(body, 0.02, 0.019, 0.03, half - 0.04)
+	turned.call(rubber, 0.0205, 0.0205, 0.012, half - 0.019)
+	turned.call(rubber, 0.0215, 0.0205, 0.008, half - 0.009)
+	turned.call(lens, 0.0178, 0.0178, 0.001, half - 0.0044)
+	# The saddle in the middle, and its turrets: elevation on top, windage on the right, parallax on
+	# the left; each a base, a knurled cap and a white index line.
+	turned.call(body, 0.019, 0.019, 0.036, -0.005)
+	for t: Array in [[Basis(), Vector3(0, 0.021, -0.005)], [Basis(Vector3.BACK, -PI * 0.5), Vector3(0.021, 0, -0.005)], [Basis(Vector3.BACK, PI * 0.5), Vector3(-0.021, 0, -0.005)]]:
+		var bs: Basis = t[0]
+		var at: Vector3 = t[1]
+		var up := bs * Vector3.UP
+		var base := CylinderMesh.new()
+		base.top_radius = 0.0095
+		base.bottom_radius = 0.0105
+		base.height = 0.008
+		base.radial_segments = 24
+		piece.call(body, base, Transform3D(bs, at))
+		var cap := CylinderMesh.new()
+		cap.top_radius = 0.0118
+		cap.bottom_radius = 0.0118
+		cap.height = 0.014
+		cap.radial_segments = 24
+		piece.call(body, cap, Transform3D(bs, at + up * 0.011))
+		ridges.call(body, at + up * 0.011, bs * Basis(Vector3.RIGHT, PI * 0.5), 0.0118, 0.012, 20, 0.0014)
+		var line := BoxMesh.new()
+		line.size = Vector3(0.0012, 0.0008, 0.007)
+		piece.call(mark, line, Transform3D(bs, at + up * 0.0182 + bs * Vector3(0, 0, 0.0045)))
+	# Rings round the tube, split at the sides, a screw head each side of the top cap.
+	for z: float in [-0.07, 0.06]:
+		turned.call(body, 0.0185, 0.0185, 0.014, z, 24)
+		var foot := BoxMesh.new()
+		foot.size = Vector3(0.022, 0.016, 0.014)
+		piece.call(body, foot, Transform3D(Basis(), Vector3(0, -0.022, z)))
+		for sx: float in [-1.0, 1.0]:
+			var screw := CylinderMesh.new()
+			screw.top_radius = 0.0022
+			screw.bottom_radius = 0.0022
+			screw.height = 0.003
+			screw.radial_segments = 8
+			piece.call(body, screw, Transform3D(Basis(Vector3.BACK, sx * -PI * 0.5), Vector3(sx * 0.0195, 0.004, z)))
+	_scope_mesh = ArrayMesh.new()
+	for mat: Material in parts:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Array in parts[mat]:
+			var m: Mesh = p[0]
+			st.append_from(m, 0, p[1])
+		st.set_material(mat)
+		st.commit(_scope_mesh)
+	return _scope_mesh
 
 
 static func _glow_material() -> StandardMaterial3D:

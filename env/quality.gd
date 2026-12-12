@@ -57,6 +57,10 @@ const RICH_EXPOSURE := 1.12
 
 
 ## The engine's lighting effects of a tier on `env`, or all off (`is_rich` false).
+## The sun's shadow blur under Forward+, against the compatibility renderer's.
+const RICH_SHADOW_BLUR := 0.45
+
+
 static func apply_rich(level: int, env: Environment, is_rich: bool) -> void:
 	var t := tier(level)
 	var off := Settings.perf_off
@@ -133,6 +137,13 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 		if "soft" in off:
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 	var is_rich := rich()
+	if sun:
+		# Forward+ widens a blurred shadow edge by its shadow texel and filters it softly besides
+		# (soft_shadow_filter_quality 3): the bars of sun under the souq's mats came out as faint grey
+		# smears there, sharp in the compatibility renderer (2026-12-12, side by side). Half the blur.
+		if not sun.has_meta("blur_base"):
+			sun.set_meta("blur_base", sun.shadow_blur)
+		sun.shadow_blur = float(sun.get_meta("blur_base")) * (RICH_SHADOW_BLUR if is_rich else 1.0)
 	if env:
 		# (Forward+ blooms from Medium up: its glow costs little there.)
 		env.glow_enabled = (t["glow"] or (is_rich and level >= MEDIUM)) and not "glow" in off
