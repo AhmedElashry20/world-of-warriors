@@ -122,10 +122,12 @@ The sandbag fighting position, the Najdi mud gate and the souq stall
 Warriors by tools/assets/blender/make_props.py; their textures are copies of the CC0 sets credited
 above (Poly Haven).
 
-The Cairene districts' street props, a foul cart, a kiosk, a water-jar stand and a tea seller's
-corner (assets/models/cairene_foul_cart, cairene_kiosk, cairene_zeer_stand, cairene_tea_stall),
-were modelled in Blender for World of Warriors by tools/assets/blender/props_cairene.py, with the
-same CC0 texture sets.
+The Cairene districts' street props, a foul cart, a kiosk, a water-jar stand, a tea seller's
+corner, an Al-Muizz copper and lantern seller's table, a Downtown street seller's table and a
+Khartoum rakuba shade (assets/models/cairene_foul_cart, cairene_kiosk, cairene_zeer_stand,
+cairene_tea_stall, cairene_lantern_shop, cairene_vendor_table, cairene_rakuba), were modelled in
+Blender for World of Warriors by tools/assets/blender/props_cairene.py, with the same CC0 texture
+sets already credited in this file (no new texture added).
 
 Damascus, Amman and Beirut (scenes/maps/styles/damascene.gd): the iron vault over Damascus's
 covered souqs (assets/models/damascene_souq_vault) was modelled in Blender for World of Warriors by

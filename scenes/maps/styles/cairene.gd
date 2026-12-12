@@ -270,11 +270,14 @@ static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, ou
 ## All stand with their long side along the wall and their front to the street; all are solid,
 ## on the server too (the picks come from the same hash of the spot everywhere).
 const CLUTTER_OWN := {
-	OLD_CAIRO: [["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+	OLD_CAIRO: [["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true],
+		["cairene_lantern_shop", 4, Vector3(0.81, 1.15, 0.32), false, true]],
 	DOWNTOWN: [["cairene_kiosk", 4, Vector3(0.8, 1.12, 0.45), false, true],
-		["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+		["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true],
+		["cairene_vendor_table", 4, Vector3(0.6, 0.4, 0.32), false, true]],
 	KHARTOUM: [["cairene_zeer_stand", 8, Vector3(0.6, 0.88, 0.3), false, true],
-		["cairene_tea_stall", 6, Vector3(0.7, 0.25, 0.5), false, true]],
+		["cairene_tea_stall", 6, Vector3(0.7, 0.25, 0.5), false, true],
+		["cairene_rakuba", 3, Vector3(1.1, 1.1, 0.75), false, true]],
 }
 
 
@@ -297,3 +300,122 @@ static func close_worship(map, poly: PackedVector2Array) -> void:
 	for q in poly:
 		box = box.expand(q)
 	map._no_combat_boxes.append(box.grow(0.01))
+
+
+# --- From the air -------------------------------------------------------------------------------
+## The owner: "from the plane the city must look real, not boxes". Past the detail distance each
+## building is a proxy prism in the far mesh; these give the Cairene districts' proxies their real
+## colours and break up their flat roofs with what Cairo's and Khartoum's roofs carry. All of it
+## goes into the proxies' few chunk meshes (no draw call added), and none of it is on the server.
+
+## Roof rooms and stair rooms (a wall's colour, a little lighter), water tanks (black, white, blue
+## plastic), Old Cairo's bare column stubs left for the next floor.
+const FAR_TANKS := [Color(0.13, 0.13, 0.14), Color(0.86, 0.86, 0.83), Color(0.22, 0.38, 0.58), Color(0.16, 0.16, 0.17)]
+const FAR_ROOM := Vector3(2.6, 2.4, 2.6)
+const FAR_TANK := Vector3(1.1, 1.3, 1.1)
+const FAR_STUB := Vector3(0.45, 1.4, 0.45)
+
+
+## A building's proxy colour. The wall means are linear and vertex colours are read as sRGB
+## (vcol.gdshaderinc, since Dec 12), which drew every proxy a dark red-brown: converted here, then
+## each house a shade lighter or darker than the next, as no two plastered walls match.
+static func far_colour(map, mean: Color, c: Vector2) -> Color:
+	if _city(map) == "":
+		return mean
+	var col := mean.linear_to_srgb()
+	var hh := posmod(hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0))), 1000)
+	var shade := (float(hh % 100) / 100.0 - 0.5) * 0.18
+	col = Color(clampf(col.r + shade, 0.0, 1.0), clampf(col.g + shade, 0.0, 1.0), clampf(col.b + shade * 0.9, 0.0, 1.0))
+	# (Old Cairo's houses greyer and dustier than their plaster's mean: brick, soot, the dust of the
+	# roofs. Khartoum's a sandier tan.)
+	match _city(map):
+		OLD_CAIRO:
+			col = col.lerp(Color(0.55, 0.49, 0.42), 0.35)
+		KHARTOUM:
+			col = col.lerp(Color(0.70, 0.58, 0.45), 0.25)
+	# (A touch darker than the plaster's mean, so the blocks read against the pale ground from the
+	# plane: shade, dust and the soot of the city's air.)
+	return Color(col.r * 0.86, col.g * 0.86, col.b * 0.86)
+
+
+## What stands on a flat roof, as proxies: a roof room or the stair's room on blocks of three floors
+## or more (Downtown's rows of roof rooms on the bigger roofs), one to three water tanks, and on a
+## third of Old Cairo's houses the column stubs at the corners. Each part well inside the footprint.
+static func roof_far(map, poly: PackedVector2Array, h: float, kind: String, levels: int) -> void:
+	var city := _city(map)
+	if city == "" or map.server_only or kind not in ["house", "commercial"] or h < 4.0:
+		return
+	var foot := absf(CityMap._area(poly))
+	if foot < 40.0:
+		return
+	var c := CityMap._centroid(poly)
+	var hh := posmod(hash(Vector2i(roundi(c.x * 5.0), roundi(c.y * 5.0))), 1000003)
+	var wall: Color = map._proxy_colour
+	var keep: Color = wall
+	var dir := _long_dir(poly)
+	var side := Vector2(-dir.y, dir.x)
+	var reach := sqrt(foot) * 0.32
+	var placed: Array[Vector2] = []
+	# The room: Downtown's bigger roofs a long one, else the stair's room.
+	if levels >= 3 and foot >= 60.0:
+		var size := FAR_ROOM
+		if city == DOWNTOWN and foot >= 220.0:
+			size = Vector3(minf(sqrt(foot) * 0.6, 12.0), 2.6, 3.2)
+		var at := c + side * reach * (0.5 if hh % 2 == 0 else -0.5)
+		if _box_inside(poly, at, dir, size.x * 0.5 + 0.4, size.z * 0.5 + 0.4):
+			map._proxy_colour = wall.lightened(0.06)
+			map._proxy(_rect(at, dir, size.x * 0.5, size.z * 0.5), h, h + size.y, false)
+			placed.append(at)
+	# Water tanks.
+	var tanks := 1 + (hh / 7) % (3 if city != KHARTOUM else 2)
+	for k in tanks * 4:
+		if placed.size() >= tanks + (1 if levels >= 3 else 0):
+			break
+		var ang := float((hh / 11 + k * 97) % 360) * PI / 180.0
+		var at := c + Vector2.from_angle(ang) * reach * (0.4 + float((hh / 13 + k * 31) % 60) / 100.0)
+		var clear := true
+		for p in placed:
+			if p.distance_to(at) < 2.2:
+				clear = false
+		if not clear or not _box_inside(poly, at, dir, FAR_TANK.x * 0.5 + 0.3, FAR_TANK.z * 0.5 + 0.3):
+			continue
+		map._proxy_colour = FAR_TANKS[(hh / 17 + k) % FAR_TANKS.size()]
+		map._proxy(_rect(at, dir, FAR_TANK.x * 0.5, FAR_TANK.z * 0.5), h, h + FAR_TANK.y, false)
+		placed.append(at)
+	# Old Cairo: the bare concrete column stubs of a floor still to come.
+	if city == OLD_CAIRO and hh % 3 == 0 and foot >= 50.0:
+		map._proxy_colour = Color(0.58, 0.57, 0.54)
+		var inner := Geometry2D.offset_polygon(poly, -0.5)
+		if not inner.is_empty():
+			var ring: PackedVector2Array = inner[0]
+			var step := maxi(1, ring.size() / 4)
+			for i in range(0, ring.size(), step):
+				map._proxy(_rect(ring[i], dir, FAR_STUB.x * 0.5, FAR_STUB.z * 0.5), h, h + FAR_STUB.y, false)
+	map._proxy_colour = keep
+
+
+## The direction of a footprint's longest wall.
+static func _long_dir(poly: PackedVector2Array) -> Vector2:
+	var best := Vector2.RIGHT
+	var length := 0.0
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > length:
+			length = e.length()
+			best = e / length
+	return best
+
+
+## A rectangle round `at`, `along` half `hx` and across it half `hz`.
+static func _rect(at: Vector2, along: Vector2, hx: float, hz: float) -> PackedVector2Array:
+	var across := Vector2(-along.y, along.x)
+	return PackedVector2Array([at - along * hx - across * hz, at + along * hx - across * hz,
+		at + along * hx + across * hz, at - along * hx + across * hz])
+
+
+## True when all of that rectangle's corners and its middle are inside the footprint.
+static func _box_inside(poly: PackedVector2Array, at: Vector2, along: Vector2, hx: float, hz: float) -> bool:
+	for q in _rect(at, along, hx, hz) + PackedVector2Array([at]):
+		if not Geometry2D.is_point_in_polygon(q, poly):
+			return false
+	return true
