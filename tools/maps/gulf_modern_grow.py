@@ -65,6 +65,9 @@ LOOKS = {"block": ["cream", "white", "white", "cream", "stone"], "tower": ["glas
 FLOOR = 3.4
 POND_MIN = 300.0
 SEA_MARGIN = 1100.0
+# Landmarks seen from the plane past the district, by their OpenStreetMap place (node), drawn by
+# styles/gulf.gd: Jeddah's sea fountain off the corniche (King Fahd's Fountain, its jet up to 312 m).
+LANDMARKS = {"jeddah_hamra": [{"kind": "jet", "lat": 21.5156595, "lon": 39.1450461, "height": 260.0}]}
 
 
 def level_height(kind, levels):
@@ -403,6 +406,12 @@ def neighbourhood_mosques(data, built):
 
 # ---------------------------------------------------------------- main
 
+def landmarks(city):
+    lat0, lon0, kx, kz = gulf_real.frame(city)
+    return [{"kind": l["kind"], "at": [round((l["lon"] - lon0) * kx, 1), round(-(l["lat"] - lat0) * kz, 1)], "height": l["height"]}
+            for l in LANDMARKS.get(city, [])]
+
+
 def main():
     city = sys.argv[1]
     cfg = CITIES[city]
@@ -438,7 +447,8 @@ def main():
                      for g in wet],
            "street_corners": {}, "streets": streets, "buildings": built,
            "real_shops": gulf_osm.with_shops(osm, data["buildings"]),
-           "far": gulf_real.far_ring(half, fps, wet, sky.raw)}
+           "far": gulf_real.far_ring(half, fps, wet, sky.raw),
+           "landmarks": landmarks(city)}
     path = ROOT / f"data/maps_grow/{city}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

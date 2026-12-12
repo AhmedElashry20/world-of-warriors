@@ -69,3 +69,26 @@ func test_shops_where_the_city_has_them() -> void:
 			without += 1
 	check(with > 100 and without > 100, "riyadh_olaya: shops under some buildings (%d), not all (%d)" % [with, without])
 	c.free()
+
+
+## Al-Olaya's tallest tower ends in two horns and a bridge (GulfStyle.arch_top) up to ARCH_TOP,
+## solid to a ray from the side at the horns' height, open through the middle under the bridge.
+func test_arch_tower_top() -> void:
+	var c := CityMap.new()
+	c.build("riyadh_olaya", true)
+	check(c.data.has("arch_tower") and float(c.props.get("arch_top", 0.0)) == GulfStyle.ARCH_TOP, "riyadh_olaya: the arch tower's top is built (%s)" % c.props.get("arch_top", 0.0))
+	var b: Dictionary = c.data["buildings"][int(c.data.get("arch_tower", 0))]
+	check(float(b["height"]) < 200.0 and int(b["levels"]) == GulfStyle.ARCH_FROM, "riyadh_olaya: its body stops under the horns (%s m)" % b["height"])
+	c.free()
+
+
+## Jeddah's sea fountain off the corniche stands in the sea, past the grown city (seen from the plane).
+func test_sea_fountain() -> void:
+	var c := CityMap.new()
+	c.build("jeddah_hamra", true)
+	var marks: Array = c.data.get("modern_landmarks", [])
+	check(marks.size() == 1 and String(marks[0]["kind"]) == "jet", "jeddah_hamra: one sea fountain (%d)" % marks.size())
+	if not marks.is_empty():
+		var at := Vector2(marks[0]["at"][0], marks[0]["at"][1])
+		check(c._in_water(at), "jeddah_hamra: the fountain stands in the sea (%s)" % at)
+	c.free()

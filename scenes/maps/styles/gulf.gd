@@ -39,6 +39,15 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	for i: Variant in g.get("real_shops", []):
 		if int(i) >= 0 and int(i) < own.size():
 			(own[int(i)] as Dictionary)["shops"] = 1
+	# (Modern districts: the owner's rule, no real business names anywhere. The district's towers,
+	# hotels and offices go nameless; mosques, the fort and the heritage houses keep theirs.)
+	if String(data.get("style", "")) == "gulf_modern":
+		_arch_tower(city_name, own, data)
+		for b: Dictionary in own:
+			if String(b["kind"]) in ["mosque", "fort", "public", "worship"] or String(b.get("name", "")) == "House of Artisans":
+				continue
+			b.erase("name")
+			b.erase("name_ar")
 	own.append_array(g["buildings"])
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
@@ -46,6 +55,7 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["grown"] = true
 	data["gulf_grown"] = true
 	data["gulf_far"] = g.get("far", [])
+	data["modern_landmarks"] = g.get("landmarks", [])
 
 
 ## How far past the grown city the footprints' boxes stand in for the skyline's (gulf_real.RING).
@@ -488,6 +498,192 @@ static func gold_souk(map: Node3D) -> float:
 	mi.mesh = st.commit()
 	map.add_child(mi)
 	return total
+
+
+## Al-Olaya's tallest tower, its top open like a bottle opener (the owner, Dec 12: a city must look
+## like the real one from the plane; its name, a business's, is never shown). The map's outline is
+## the tower's lens-shaped plan; the body stands to ARCH_FROM metres and arch_top() draws the rest:
+## two horns rising to ARCH_TOP, the opening between them narrow at the bottom and widest under
+## the bridge across their tips. Picked by the tallest block in the district (the map gives 205 m).
+const ARCH_CITY := "riyadh_olaya"
+const ARCH_FROM := 54
+const ARCH_TOP := 302.0
+const ARCH_SLABS := 24
+
+
+static func _arch_tower(city_name: String, own: Array, data: Dictionary) -> void:
+	if city_name != ARCH_CITY:
+		return
+	var best := -1
+	for i in own.size():
+		var b: Dictionary = own[i]
+		if float(b.get("height", 0.0)) > 200.0 and (best < 0 or float(b["height"]) > float(own[best]["height"])):
+			best = i
+	if best < 0:
+		return
+	var b: Dictionary = own[best]
+	b["levels"] = ARCH_FROM
+	b["height"] = snappedf(0.9 + 3.3 * ARCH_FROM, 0.1)
+	b["look"] = "glass"
+	data["arch_tower"] = best
+
+
+## The arch tower's top (see _arch_tower): its mesh and a convex collision for each horn's slab.
+## Returns its height, 0 with none.
+static func arch_top(map: Node3D) -> float:
+	if not map.data.has("arch_tower"):
+		return 0.0
+	var b: Dictionary = map.data["buildings"][int(map.data["arch_tower"])]
+	var pts := PackedVector2Array()
+	for q: Array in b["poly"]:
+		pts.append(Vector2(q[0], q[1]))
+	# The plan's long axis (the farthest two corners) and its middle.
+	var a0 := pts[0]
+	var a1 := pts[1]
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			if pts[i].distance_squared_to(pts[j]) > a0.distance_squared_to(a1):
+				a0 = pts[i]
+				a1 = pts[j]
+	var mid := (a0 + a1) * 0.5
+	var u := (a1 - a0).normalized()
+	var v := u.orthogonal()
+	var half_len := a0.distance_to(a1) * 0.5
+	var depth := 0.0
+	for q in pts:
+		depth = maxf(depth, absf((q - mid).dot(v)))
+	var base := float(b["height"])
+	var top := ARCH_TOP - 4.0
+	var steps := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "ArchTowerTop"
+	map.add_child(body)
+	# (Dark silver glass, as the body's windows read from afar.)
+	var col := Color(0.46, 0.49, 0.53)
+	# Each horn's ring at a slab's level: from the opening's edge out to the tower's end and back,
+	# the lens's half depth at each point along it.
+	var ring := func(t: float, side: float) -> PackedVector3Array:
+		var y := lerpf(base, top, t)
+		var outer := half_len * (1.0 - 0.42 * t * t)
+		var inner := (half_len * 0.58 - 3.5) * sqrt(t)
+		var out := PackedVector3Array()
+		for k in steps + 1:
+			var s := lerpf(inner, outer, float(k) / steps)
+			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
+			out.append(_v(mid + u * s * side + v * d, y))
+		for k in range(steps, -1, -1):
+			var s := lerpf(inner, outer, float(k) / steps)
+			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
+			out.append(_v(mid + u * s * side - v * d, y))
+		return out
+	for side: float in [-1.0, 1.0]:
+		var prev: PackedVector3Array = ring.call(0.0, side)
+		for k in range(1, ARCH_SLABS + 1):
+			var cur: PackedVector3Array = ring.call(float(k) / ARCH_SLABS, side)
+			for i in prev.size():
+				var j := (i + 1) % prev.size()
+				_quad(st, prev[i], prev[j], cur[j], cur[i], col)
+			var hull := ConvexPolygonShape3D.new()
+			var all := PackedVector3Array(prev)
+			all.append_array(cur)
+			hull.points = all
+			var cs := CollisionShape3D.new()
+			cs.shape = hull
+			body.add_child(cs)
+			prev = cur
+		# The horn's flat tip.
+		for i in range(1, prev.size() - 1):
+			_quad(st, prev[0], prev[i], prev[i + 1], prev[i + 1], col)
+	# The bridge across the tips, under them.
+	var span := (half_len * 0.58 - 3.5) * 2.0 + 6.0
+	var yaw := atan2(u.x, u.y)
+	_box(st, _v(mid, top - 3.0), Vector3(depth * 0.9, 4.0, span), yaw, col.darkened(0.15))
+	var bridge := CollisionShape3D.new()
+	var bb := BoxShape3D.new()
+	bb.size = Vector3(depth * 0.9, 4.0, span)
+	bridge.shape = bb
+	bridge.transform = Transform3D(Basis(Vector3.UP, yaw), _v(mid, top - 3.0))
+	body.add_child(bridge)
+	if map.server_only:
+		return ARCH_TOP
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.metallic = 0.15
+	m.roughness = 0.3
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "ArchTowerTopMesh"
+	mi.mesh = st.commit()
+	map.add_child(mi)
+	return ARCH_TOP
+
+
+## The grown file's landmarks past the district (gulf_modern_grow.py LANDMARKS), clients only:
+## "jet", a sea fountain's jet (Jeddah's, off the corniche, the owner's "from the plane a real
+## city"): a white column of water rising `height` metres out of the sea, its crown breaking into
+## spray and the spray falling away down-wind as a wide veil. Two meshes, no collision (water).
+## Returns how many.
+const JET_WIND := Vector2(0.8, 0.6)
+static func landmarks(map: Node3D) -> int:
+	if map.server_only:
+		return 0
+	var n := 0
+	for l: Dictionary in map.data.get("modern_landmarks", []):
+		if String(l.get("kind", "")) != "jet":
+			continue
+		var at := Vector2(float(l["at"][0]), float(l["at"][1]))
+		var h := float(l["height"])
+		var jet := SurfaceTool.new()
+		jet.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# The column: thin and dense, widening a little as it rises (radius by height share).
+		_lathe(jet, at, [[0.0, 2.2], [0.25, 2.6], [0.6, 3.6], [0.85, 6.0], [0.95, 11.0], [1.0, 6.0]], h, Vector2.ZERO)
+		var veil := SurfaceTool.new()
+		veil.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# The spray: from the crown down to the sea, ever wider, carried down-wind as it falls.
+		_lathe(veil, at, [[0.0, 46.0], [0.3, 38.0], [0.6, 28.0], [0.82, 20.0], [0.95, 14.0], [1.0, 4.0]], h * 0.98, JET_WIND * h * 0.18)
+		for k in 2:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.97, 0.98, 1.0, 0.9 if k == 0 else 0.32)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.6
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.emission_enabled = true
+			m.emission = Color(0.35, 0.37, 0.4)
+			var st: SurfaceTool = jet if k == 0 else veil
+			st.set_material(m)
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.name = "SeaJet_%d_%d" % [n, k]
+			mi.mesh = st.commit()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			map.add_child(mi)
+		n += 1
+	return n
+
+
+## A surface of revolution round `at`: `profile` [height share, radius] from the bottom up, `h`
+## metres tall, each ring moved by `lean` times (1 - its height share) (spray carried down-wind).
+static func _lathe(st: SurfaceTool, at: Vector2, profile: Array, h: float, lean: Vector2) -> void:
+	var segs := 14
+	var rings: Array = []
+	for p: Array in profile:
+		var t := float(p[0])
+		var off := lean * (1.0 - t)
+		var ring := PackedVector3Array()
+		for j in segs:
+			var a := TAU * j / segs
+			ring.append(Vector3(at.x + off.x + cos(a) * float(p[1]), t * h, at.y + off.y + sin(a) * float(p[1])))
+		rings.append(ring)
+	for i in rings.size() - 1:
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		for j in segs:
+			var k := (j + 1) % segs
+			_quad(st, r0[j], r0[k], r1[k], r1[j], Color.WHITE)
 
 
 static func _v(p: Vector2, y: float) -> Vector3:
