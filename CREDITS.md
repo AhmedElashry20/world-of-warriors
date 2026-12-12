@@ -126,3 +126,10 @@ The Cairene districts' street props, a foul cart, a kiosk, a water-jar stand and
 corner (assets/models/cairene_foul_cart, cairene_kiosk, cairene_zeer_stand, cairene_tea_stall),
 were modelled in Blender for World of Warriors by tools/assets/blender/props_cairene.py, with the
 same CC0 texture sets.
+
+Damascus, Amman and Beirut (scenes/maps/styles/damascene.gd): the iron vault over Damascus's
+covered souqs (assets/models/damascene_souq_vault) was modelled in Blender for World of Warriors by
+tools/assets/blender/props_damascene.py, with the CC0 Corrugated Iron and Rusty Metal 02 sets credited
+above. Damascus's ablaq stone (assets/textures/damascus_ablaq) was made from the CC0 Large Sandstone
+Blocks 01 set credited above, and Beirut's red clay roof tiles (assets/textures/clay_roof_tiles) were
+drawn from code, both by tools/assets/make_damascene_textures.py.

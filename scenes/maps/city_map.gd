@@ -238,6 +238,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_ground")
 	_buildings()
 	_build_lap("_buildings")
+	if String(data.get("style", "")) == "damascene":
+		DamasceneStyle.dress(self)
+		_build_lap("_damascene_dress")
 	# The grass worked out beside the rest (it reads the buildings and doorways, all known now; the
 	# buildings' index made here first, on this thread).
 	if not server_only:
@@ -859,10 +862,8 @@ func _style_materials() -> Dictionary:
 			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.89, 0.8), "red_brick_plaster_patch_02", 0.0, 0.025, Color(0.74, 0.66, 0.62)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "cobblestone_square"}
 		"damascene":
-			# (grey_plaster_03 tinted to the beige: beige_wall_002 has no grain at all, a flat brown
-			# wall from close up, Damascus, 2026-12-04.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.92, 0.88, 0.78)),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.9, 0.88, 0.84)), "ground": "cobblestone_square"}
+			# (Each of Damascus, Amman and Beirut its own: scenes/maps/styles/damascene.gd.)
+			return DamasceneStyle.materials(data)
 		"gulf":
 			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.88, 0.85, 0.75)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
@@ -995,6 +996,7 @@ const WALL_MEANS := {
 	"beige_wall_002": Color(0.225, 0.157, 0.091), "white_rough_plaster": Color(0.492, 0.487, 0.451),
 	"red_brick_plaster_patch_02": Color(0.236, 0.126, 0.062), "concrete_wall_008": Color(0.264, 0.235, 0.161),
 	"large_sandstone_blocks_01": Color(0.297, 0.243, 0.147), "plaster_stone_wall_02": Color(0.293, 0.238, 0.177),
+	"damascus_ablaq": Color(0.333, 0.295, 0.225),
 }
 ## The walls' colours round each style's district: the modern city's, not the old quarter's.
 const SKY_COLOURS := {
@@ -3196,7 +3198,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 	var style := String(data.get("style", ""))
 	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
 	# Damascus: the mosques' and public buildings' walls in bands of dark and pale stone (ablaq).
-	if style == "damascene" and kind in ["mosque", "public", "worship"]:
+	# (Now in the stone itself where a city has it, DamasceneStyle.painted_ablaq.)
+	if style == "damascene" and kind in ["mosque", "public", "worship"] and DamasceneStyle.painted_ablaq(data):
 		for band in int(minf(h, 9.0) / 0.9):
 			var y := 0.45 + band * 0.9
 			for i in n:
@@ -3244,9 +3247,15 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# thousand faces looked into another building: tools/normals_probe.gd).
 				if beside_height(a + dir * t, out) > y0 - 0.3:
 					continue
+				# Damascus, Amman and Beirut each their own (scenes/maps/styles/damascene.gd): Beirut's
+				# triple arches, no wooden bays in Amman or Beirut.
+				var levant := DamasceneStyle.facade_window(self, st, glass_st, a, dir, out, edge, t, k, count, f, floors, floor_h, y0, h) \
+					if style == "damascene" else DamasceneStyle.KEEP
+				if levant == DamasceneStyle.DRAWN:
+					continue
 				# Cairo and Damascus: every other upper-floor window is a mashrabiya, a wooden
 				# lattice bay standing out from the wall.
-				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2 and CaireneStyle.bays(self):
+				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2 and CaireneStyle.bays(self) and levant != DamasceneStyle.PLAIN:
 					if style == "baghdadi":
 						var sb := posmod(hash(Vector2i(roundi(poly[0].x), roundi(poly[0].y))), SHANASHEEL_COLOURS.size())
 						_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2), SHANASHEEL_COLOURS[sb], 1.6)
@@ -5211,7 +5220,7 @@ func _roof_props() -> void:
 				heads.append(Vector2(q.x, q.z))
 	var faces := PackedVector3Array()
 	for b: Dictionary in data["buildings"]:
-		if String(b["kind"]) not in ["house", "commercial"]:
+		if String(b["kind"]) not in ["house", "commercial"] or b.get("tiled", false):
 			continue
 		var h: float = b["height"]
 		if h < 4.0:
