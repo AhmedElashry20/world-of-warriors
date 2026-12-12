@@ -10,6 +10,7 @@ extends Node3D
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out; no one
 ## goes onto one either: the server puts anyone found on one down outside it, out_of_mosque).
 
+const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -224,6 +225,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_vary_heights")
 	_play_centre = _focus_square() if data.has("focus") else _densest_square()
 	_build_lap("_play_centre")
+	# (Al-Balad's lanes lined with houses of its own, the fight kept where it was: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		HijaziStyle.infill(data, _play_centre)
+		_build_lap("hijazi_infill")
 	_index_water()
 	_build_lap("_index_water")
 	_ground()
