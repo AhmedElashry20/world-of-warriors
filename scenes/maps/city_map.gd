@@ -2786,6 +2786,8 @@ func _building_tint(c: Vector2) -> Color:
 	var w := float((h / 1000) % 1000) / 1000.0
 	if String(data.get("style", "")) == "gulf_modern":
 		return Color(1, 1, 1).lerp(Color(0.95, 0.88, 0.74), w * 0.8).darkened(v * 0.28)
+	if String(data.get("style", "")) == "hijazi":
+		return HijaziStyle.house_tint(h)
 	return Color(1.0 + 0.08 * (w - 0.5), 1.0, 1.0 - 0.14 * (w - 0.5)).darkened(0.2 * v)
 
 

@@ -835,6 +835,9 @@ static func souq(map: Node) -> Dictionary:
 	var shops := _shopfronts(map, level)
 	counts["shop_bays"] = shops[0]
 	counts["shop_signs"] = shops[1]
+	var walls := _facades(map, level)
+	counts["wall_acs"] = walls[0]
+	counts["lanterns"] = walls[1]
 	if counts.has("trees"):
 		var tree_mesh := MapKit.merged_mesh("hijazi_neem_01")
 		if tree_mesh:
@@ -1666,7 +1669,11 @@ static func _shopfronts(map: Node, level: int) -> Array:
 						continue
 					var sb := base + o3 * 0.12
 					var uv: Rect2 = SIGN_UV[pick]
-					_wall_quad(st_sign, sb - d3 * sw * 0.5, sb + d3 * sw * 0.5, BAY_H + 0.28, BAY_H + 0.28 + sh, o3, Color.WHITE,
+					# (Its writing left to right as seen from the street: along the wall the other way
+					# round, a sign read backwards.)
+					var right := (-o3).cross(Vector3.UP)
+					var along := d3 if d3.dot(right) >= 0.0 else -d3
+					_wall_quad(st_sign, sb - along * sw * 0.5, sb + along * sw * 0.5, BAY_H + 0.28, BAY_H + 0.28 + sh, o3, Color.WHITE,
 						uv.position, uv.size, false, true)
 					signs += 1
 	if tools.is_empty():
@@ -1824,3 +1831,185 @@ static func _segment_gap(a: Vector2, b: Vector2, p: Vector2, q: Vector2) -> floa
 		b.distance_to(Geometry2D.get_closest_point_to_segment(b, p, q))),
 		minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)),
 		q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))))
+
+
+# --- The houses' colours --------------------------------------------------------------------
+# Al-Balad is not one white: lime renewed on some houses, others cream or sand, the grey coral
+# stone of the ones left bare, a faded ochre or pink here and there (each house's own, by its
+# place; the plaster's texture keeps its patches over all of them).
+const HOUSE_TONES := [
+	[Color(1.0, 0.99, 0.97), 5], # fresh lime
+	[Color(0.98, 0.94, 0.85), 5], # cream
+	[Color(0.95, 0.88, 0.75), 4], # sand
+	[Color(0.84, 0.82, 0.78), 3], # grey coral stone
+	[Color(0.93, 0.83, 0.66), 2], # ochre
+	[Color(0.97, 0.87, 0.81), 1], # faded pink
+]
+
+
+static func house_tint(h: int) -> Color:
+	var total := 0
+	for t: Array in HOUSE_TONES:
+		total += int(t[1])
+	var pick := posmod(h, total)
+	var tone: Color = HOUSE_TONES[0][0]
+	for t: Array in HOUSE_TONES:
+		if pick < int(t[1]):
+			tone = t[0]
+			break
+		pick -= int(t[1])
+	# A little lighter or darker each, and never the full white (in the sun it burnt out).
+	var v := float(posmod(h / 97, 1000)) / 1000.0
+	return tone.darkened(0.04 + 0.14 * v)
+
+
+# --- The walls' own things ------------------------------------------------------------------
+# What hangs on Al-Balad's walls today: a window air conditioner under one window in a few (its
+# drip down the plaster), and a lantern on its bracket either side of a house's door in some.
+# Seen only, merged by FACADE_CELL with no shadows, drawn as near as the shops.
+
+const AC_SHARE := 5           # one window in AC_SHARE
+const AC_W := 0.66
+const AC_H := 0.44
+const AC_D := 0.5
+const AC_COL := Color(0.84, 0.83, 0.79)
+const AC_GRILLE := Color(0.36, 0.36, 0.34)
+const DRIP := Color(0.42, 0.37, 0.3)
+const LAMP_SHARE := 3         # lanterns at one door in LAMP_SHARE
+const LAMP_Y := 2.55
+const LAMP_IRON := Color(0.12, 0.11, 0.1)
+const LAMP_GLASS := Color(1.0, 0.86, 0.58)
+const FACADE_CELL := 120.0
+
+
+static func _facades(map: Node, level: int) -> Array:
+	var data: Dictionary = map.data
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(60.0)
+	var bay_at := {}
+	for bay: Array in map.bays:
+		var p: Vector2 = bay[0]
+		bay_at[Vector2i(floori(p.x / 2.0), floori(p.y / 2.0))] = true
+	var tools := {}
+	var acs := 0
+	var lamps := 0
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b.get("kind", ""))
+		if kind != "house" and kind != "commercial":
+			continue
+		var h := float(b["height"])
+		var levels := int(b.get("levels", 1))
+		if h < 6.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(_centroid(poly)):
+			continue
+		var great := _great_houses.has(_house_key(poly))
+		var n := poly.size()
+		var door_mid := _door_mid(poly)
+		var hk := hash(Vector2i(roundi(poly[0].x * 3.0), roundi(poly[0].y * 3.0)))
+		for i in n:
+			var a := poly[i]
+			var e := poly[(i + 1) % n] - a
+			var length := e.length()
+			if length < 2.4:
+				continue
+			var dir := e / length
+			var out := Vector2(dir.y, -dir.x)
+			var mid := a + e * 0.5
+			if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
+				out = -out
+			if map._in_building(mid + out * 1.2):
+				continue
+			var d3 := Vector3(dir.x, 0.0, dir.y)
+			var o3 := Vector3(out.x, 0.0, out.y)
+			var key := Vector2i(floori(mid.x / FACADE_CELL), floori(mid.y / FACADE_CELL))
+			# Window units: not on a great house, not where a roshan hangs.
+			if not great:
+				for wn: Array in map._upper_windows(poly, i, h, levels):
+					var t := float(wn[0])
+					var at := a + dir * t
+					var wh := hash(Vector2i(roundi(at.x * 4.0), roundi(at.y * 4.0)))
+					if posmod(wh, AC_SHARE) != 0:
+						continue
+					if _near_bay(bay_at, map.bays, at):
+						continue
+					var y := float(wn[1]) - AC_H - 0.06
+					if y < 3.0:
+						continue
+					var st := _facade_tool(tools, key)
+					var base := Vector3(at.x, y, at.y) + o3 * 0.02
+					_box_on_wall(st, base, d3, o3, AC_W, AC_D, AC_H, AC_COL.darkened(float(posmod(wh / 7, 20)) / 100.0))
+					# The grille on its front, and its drip down the wall under it.
+					var g := base + o3 * (AC_D + 0.01)
+					_wall_quad(st, g - d3 * AC_W * 0.4, g + d3 * AC_W * 0.4, 0.06, AC_H - 0.1, o3, AC_GRILLE,
+						Vector2(0.01, 0.01), Vector2.ZERO, false)
+					var drip_x := base + d3 * AC_W * 0.3 + o3 * 0.015
+					var drip_len := minf(1.6 + float(posmod(wh / 31, 12)) / 10.0, y - 0.4)
+					_wall_quad(st, drip_x - d3 * 0.05, drip_x + d3 * 0.05, -drip_len, 0.0, o3, DRIP,
+						Vector2(0.01, 0.01), Vector2.ZERO, false)
+					acs += 1
+			# Lanterns either side of the door (on the door's wall).
+			if Geometry2D.get_closest_point_to_segment(door_mid, a, poly[(i + 1) % n]).distance_to(door_mid) > 0.05:
+				continue
+			if posmod(hk, LAMP_SHARE) != 0 and not great:
+				continue
+			var t0 := (door_mid - a).dot(dir)
+			var off := DOOR_W * 0.5 + SURROUND + 0.4
+			if t0 - off < 0.4 or t0 + off > length - 0.4:
+				continue
+			var st2 := _facade_tool(tools, key)
+			for s: float in [-1.0, 1.0]:
+				var at2 := a + dir * (t0 + off * s)
+				_lantern(st2, Vector3(at2.x, LAMP_Y, at2.y) + o3 * 0.02, d3, o3)
+				lamps += 1
+	if tools.is_empty():
+		return [acs, lamps]
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.8
+	for key: Vector2i in tools:
+		var st: SurfaceTool = tools[key]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "HijaziFacades_%d_%d" % [key.x, key.y]
+		mi.mesh = st.commit()
+		if mi.mesh.get_surface_count() == 0:
+			mi.free()
+			continue
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = SHOP_FAR[level] + FACADE_CELL * 0.71
+		map.add_child(mi)
+	return [acs, lamps]
+
+
+static func _facade_tool(tools: Dictionary, key: Vector2i) -> SurfaceTool:
+	if not tools.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools[key] = st
+	return tools[key]
+
+
+static func _near_bay(bay_at: Dictionary, bays: Array, p: Vector2) -> bool:
+	var c := Vector2i(floori(p.x / 2.0), floori(p.y / 2.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			if bay_at.has(c + Vector2i(dx, dz)):
+				for bay: Array in bays:
+					if (bay[0] as Vector2).distance_to(p) < 1.6:
+						return true
+	return false
+
+
+## A wall lantern: an iron arm out from the wall, the lamp hanging from it (a glass box, an iron cap).
+static func _lantern(st: SurfaceTool, at: Vector3, d: Vector3, o: Vector3) -> void:
+	# The arm.
+	_box_on_wall(st, at + Vector3(0, 0.34, 0), d, o, 0.05, 0.36, 0.04, LAMP_IRON)
+	_box_on_wall(st, at + Vector3(0, 0.1, 0), d, o, 0.06, 0.05, 0.3, LAMP_IRON)
+	var c := at + o * 0.3
+	# The glass, its cap and its foot.
+	_box_on_wall(st, c - o * 0.09, d, o, 0.18, 0.18, 0.26, LAMP_GLASS)
+	_box_on_wall(st, c - o * 0.11 + Vector3(0, 0.26, 0), d, o, 0.22, 0.22, 0.06, LAMP_IRON)
+	_box_on_wall(st, c - o * 0.1 + Vector3(0, -0.03, 0), d, o, 0.2, 0.2, 0.03, LAMP_IRON)
