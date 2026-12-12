@@ -20,6 +20,7 @@ Props:
   rolled_rugs_01    four rolled and tied Sadu rugs for sale, three on the ground and one on top
   spice_sacks_01    three open sacks of spice with heaped cones, for the fronts of shops
   grain_sacks_01    three closed sacks of grain tied at the neck
+  najdi_well_01     the square's well: stone curb, palm posts and beam, pulley, rope and bucket
 """
 import math
 import json
@@ -841,6 +842,131 @@ def make_grain_sacks():
     return o
 
 
+def ring_of(name, profile, mats, seg=32, uv_size=1.0):
+    """A ring made by sweeping a 2D profile [(radius, z, material index), ...] round the Z axis:
+    each pair of profile points is a band of quads in the first point's material. UVs run round
+    the ring in metres (at that radius) and along the profile in metres."""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    rows = []
+    for i in range(seg + 1):
+        a = math.tau * i / seg
+        rows.append([bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)) if i < seg else None for r, z, _ in profile])
+    rows[seg] = rows[0]
+    along = [0.0]
+    for k in range(1, len(profile)):
+        along.append(along[-1] + math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]))
+    for i in range(seg):
+        for k in range(len(profile) - 1):
+            f = bm.faces.new((rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]))
+            f.material_index = profile[k][2]
+            for lp, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                lp[uvl].uv = (math.tau * ii / seg * max(profile[kk][0], 0.3) / uv_size, along[kk] / uv_size)
+    bm.normal_update()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    for m in mats:
+        me.materials.append(m)
+    return o
+
+
+def make_najdi_well():
+    """The well at the centre of the square: a round curb of mud-plastered stone with a coping of
+    cut stone, the shaft going down dark to the water, two palm-trunk posts with a beam across, a
+    wooden pulley wheel in a fork under it and a rope down to a leather bucket. The curb is 0.92 m
+    high and 1.42 m in radius (the map's collision cylinder: 1.35 x 0.95). Its origin is the
+    ground at the well's middle."""
+    plaster = pbr("well_plaster", "najdi_mud_plaster", scale=0.5, tint=(0.95, 0.9, 0.84))
+    stone = pbr("well_stone", "large_sandstone_blocks_01", scale=0.7, tint=(0.95, 0.85, 0.72))
+    shaft = pbr("well_shaft", "rock_face_03", scale=0.6, tint=(0.3, 0.27, 0.24))
+    palm = pbr("well_palm", "palm_trunk_bark", scale=0.7, tint=(0.66, 0.56, 0.44))
+    wood = pbr("well_wood", "weathered_brown_planks", scale=0.45, tint=(0.62, 0.5, 0.4))
+    water = plain("well_water", (0.01, 0.02, 0.025), 0.05)
+    pal = palette("well_rope", [(0.55, 0.46, 0.32), (0.22, 0.12, 0.06)])
+    # Profile from the bottom of the shaft, up the inside, over the coping and down the outside.
+    # The square's ground is level at 0 and would cover a deeper shaft, so the dark water stands
+    # just above it, under 0.8 m of shaft wall.
+    prof = [(1.02, 0.08, 2), (1.02, 0.84, 1), (1.0, 0.9, 1), (1.06, 0.95, 1), (1.4, 0.95, 1), (1.47, 0.9, 1),
+            (1.45, 0.84, 0), (1.42, 0.06, 0), (1.46, 0.0, 0)]
+    curb = ring_of("curb", prof, [stone, plaster, shaft], seg=36, uv_size=1.0)
+    bpy.ops.mesh.primitive_circle_add(vertices=36, radius=1.03, fill_type="NGON", location=(0, 0, 0.12))
+    w = bpy.context.active_object
+    w.data.materials.append(water)
+    parts = [curb, w]
+    for x in (-1.24, 1.24):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.1, depth=2.75, location=(x, 0, 0.95 + 2.75 / 2 - 0.05))
+        post = bpy.context.active_object
+        for v in post.data.vertices:
+            v.co.x += 0.015 * math.sin(v.co.z * 3.1)
+        cube_uv(post, 0.7)
+        post.data.materials.append(palm)
+        parts.append(post)
+    BEAM = 3.55
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.085, depth=2.95, location=(0, 0, BEAM), rotation=(0, math.radians(90), 0))
+    beam = bpy.context.active_object
+    cube_uv(beam, 0.7)
+    beam.data.materials.append(palm)
+    parts.append(beam)
+    # Rope lashings where the beam sits on the posts.
+    for x in (-1.24, 1.24):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.11, minor_radius=0.014, major_segments=12, minor_segments=4, location=(x, 0, BEAM - 0.05))
+        t = bpy.context.active_object
+        palette_uv(t, pal, 0)
+        parts.append(t)
+    # The pulley: a fork of two boards hung from the beam, an axle and a grooved wheel.
+    WZ = BEAM - 0.42
+    for y in (-0.07, 0.07):
+        parts.append(box("fork", (0.1, 0.03, 0.5), (0, y, BEAM - 0.2), wood, 0.005))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.018, depth=0.2, location=(0, 0, WZ), rotation=(math.radians(90), 0, 0))
+    ax = bpy.context.active_object
+    palette_uv(ax, pal, 1)
+    parts.append(ax)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.2, depth=0.08, location=(0, 0, WZ), rotation=(math.radians(90), 0, 0))
+    wheel = bpy.context.active_object
+    cube_uv(wheel, 0.4)
+    wheel.data.materials.append(wood)
+    parts.append(wheel)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.02, major_segments=20, minor_segments=4, location=(0, 0, WZ), rotation=(math.radians(90), 0, 0))
+    groove = bpy.context.active_object
+    palette_uv(groove, pal, 0)
+    parts.append(groove)
+    # The rope: over the wheel, one end down to the bucket hanging over the shaft, the other end
+    # down to a peg on the left post.
+    BZ = 1.55
+
+    def rope(a, b):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.01, depth=d.length, location=(a + b) / 2)
+        r = bpy.context.active_object
+        r.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        palette_uv(r, pal, 0)
+        return r
+
+    parts.append(rope((0.2, 0, WZ), (0.2, 0, BZ + 0.36)))
+    parts.append(rope((-0.2, 0, WZ), (-1.16, 0, 1.6)))
+    # The bucket: leather on a wooden hoop, its bail ropes meeting over it.
+    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.12, radius2=0.17, depth=0.26, location=(0.2, 0, BZ))
+    bk = bpy.context.active_object
+    for v in bk.data.vertices:
+        v.co.x *= 1.0 + 0.05 * math.sin(v.co.z * 30 + v.co.y * 20)
+    palette_uv(bk, pal, 1)
+    parts.append(bk)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.014, major_segments=14, minor_segments=4, location=(0.2, 0, BZ + 0.13))
+    hoop = bpy.context.active_object
+    cube_uv(hoop, 0.4)
+    hoop.data.materials.append(wood)
+    parts.append(hoop)
+    for a in (0, math.pi):
+        parts.append(rope((0.2 + math.cos(a) * 0.17, 0, BZ + 0.13), (0.2, 0, BZ + 0.36)))
+    o = join(parts, "najdi_well_01")
+    o["keep_origin"] = True
+    return o
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -926,12 +1052,14 @@ def main():
                       ("najdi_bench_01", make_najdi_bench), ("najdi_bench_02", lambda: make_najdi_bench(1)),
                       ("sadu_hanging_01", make_sadu_hanging), ("sadu_hanging_02", lambda: make_sadu_hanging(1)),
                       ("rolled_rugs_01", make_rolled_rugs),
-                      ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks)):
+                      ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks),
+                      ("najdi_well_01", make_najdi_well)):
         if only and pid not in only:
             continue
         clear()
         o = make()
-        ground_to_zero(o)
+        if not o.get("keep_origin"):
+            ground_to_zero(o)
         stats[pid] = export(o, pid)
         if RENDER:
             render(o, pid)

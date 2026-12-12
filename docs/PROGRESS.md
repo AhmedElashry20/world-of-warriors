@@ -13510,3 +13510,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   sacks of turmeric, paprika and cumin heaped above rolled rims (spice_sacks_01) and closed sacks
   tied at the neck (grain_sacks_01), in the covered souq and in front of the square's stalls.
 - tools/town_showcase.gd has a "rug_shop" view. Unit 579, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - The well in the square
+
+- The well was a plain grey cylinder, two square posts and a bar, with a black disc for water. Now
+  (najdi_well_01, make_props.py's make_najdi_well, built with a new ring_of() that sweeps a
+  profile round): a curb of cut stone with a plastered coping, the shaft wall going down to dark
+  water, two palm-trunk posts with a palm beam lashed on, a pulley wheel in a fork under the
+  beam, the rope over it to a leather bucket on a wooden hoop and its other end tied to a post.
+- 1,634 triangles; same size as the collision cylinder. tools/town_showcase.gd has a "well" view.
+- Unit 579, match 45, op 61 checks: all pass.

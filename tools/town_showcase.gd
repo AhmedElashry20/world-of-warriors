@@ -77,6 +77,8 @@ func _run() -> void:
 		["stall", Vector3(5.5, 0, -10.5), Vector3(7.5, 1.3, -15)],
 		# A bench on the square's ring from three and a half metres in front of its seat.
 		["bench", Vector3(7.3, 0, 8.3), Vector3(4.1, 0.6, 9.7)],
+		# The well at the middle of the square from four metres.
+		["well", Vector3(3.2, 0, 3.2), Vector3(0, 1.3, 0)],
 		# The rug shop in the covered souq: rolled rugs and one hung on the wall behind.
 		["rug_shop", Vector3(35.6, 0, 1.6), Vector3(37.5, 0.9, 5.6)],
 		["houses", Vector3(36, 0, -3), Vector3(36, 3, -14)],

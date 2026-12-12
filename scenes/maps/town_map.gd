@@ -605,7 +605,7 @@ func _souq(batch: MeshBatch) -> void:
 		lx += 6.0
 
 
-## Stone well at the centre of the square, with a wooden frame.
+## The well at the centre of the square: a stone curb, posts and a beam with a pulley.
 func _well(batch: MeshBatch) -> void:
 	var body := StaticBody3D.new()
 	body.set_meta("surface", 2)
@@ -619,30 +619,14 @@ func _well(batch: MeshBatch) -> void:
 	add_child(body)
 	if batch == null:
 		return
-	var ring := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 1.35
-	cm.bottom_radius = 1.4
-	cm.height = 0.95
-	cm.radial_segments = 24
-	ring.mesh = cm
-	ring.position.y = 0.475
-	ring.material_override = NajdiHouse.stone
-	add_child(ring)
-	var water := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.1
-	disc.bottom_radius = 1.1
-	disc.height = 0.02
-	water.mesh = disc
-	water.position.y = 0.9
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.05, 0.05, 0.05)
-	water.material_override = dark
-	add_child(water)
-	for px: float in [-1.2, 1.2]:
-		batch.add_box(NajdiHouse.wood, Transform3D(Basis(), Vector3(px, 1.3, 0)), Vector3(0.14, 2.6, 0.14))
-	batch.add_box(NajdiHouse.wood, Transform3D(Basis(), Vector3(0, 2.55, 0)), Vector3(2.6, 0.14, 0.14))
+	# The well made in Blender (tools/assets/blender/make_props.py): stone curb with a plastered
+	# coping, palm posts and beam, a pulley wheel, the rope and a leather bucket.
+	var m := MapKit.mesh("najdi_well_01")
+	if m:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.visibility_range_end = 220.0
+		body.add_child(mi)
 
 
 func _bounds() -> void:
