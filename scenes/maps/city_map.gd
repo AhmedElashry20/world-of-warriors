@@ -1473,6 +1473,8 @@ func _buildings() -> void:
 		_proxy_key = key if kind != "roof" else ""
 		var mean := _wall_mean(mat) if not server_only else Color.WHITE
 		_proxy_colour = Color(mean.r * _tint.r, mean.g * _tint.g, mean.b * _tint.b)
+		if String(data.get("style", "")) == "cairene":
+			_proxy_colour = CaireneStyle.far_colour(self, _proxy_colour, c)
 		var st: SurfaceTool = tools.get(key)
 		if st == null and not server_only:
 			st = SurfaceTool.new()
@@ -1528,6 +1530,8 @@ func _buildings() -> void:
 		elif not enter and not great:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
+		if String(data.get("style", "")) == "cairene":
+			CaireneStyle.roof_far(self, poly, h, kind, int(b["levels"]))
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
