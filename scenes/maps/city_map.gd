@@ -219,6 +219,12 @@ func build(city_name: String, dedicated: bool) -> void:
 		return
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
+	# A district's own fighting area ("play_half" in its map file, metres each way from the middle):
+	# a big city plays bigger than the 4 v 4 default (the owner, Dec 12: the cities big). Never
+	# smaller than the mode asked for (a combat operation's OP_HALF), and play_half() still keeps it
+	# inside the district.
+	if data.has("play_half"):
+		area_half = maxf(area_half, float(data["play_half"]))
 	_build_at = Time.get_ticks_usec()
 	# (A server's materials without their textures, while this builds: see MapKit.bare.)
 	MapKit.bare = dedicated
