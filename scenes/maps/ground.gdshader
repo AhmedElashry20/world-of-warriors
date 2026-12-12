@@ -123,7 +123,8 @@ void fragment() {
 
 	// Stains: small dark blots where a finer noise peaks.
 	float blot = texture(noise_tex, p / 5.3 + vec2(0.71, 0.29)).r;
-	float stain = smoothstep(0.66, 0.74, blot) * stain_amount;
+	// (Soft-edged: hard ones read as a camouflage print from above.)
+	float stain = smoothstep(0.64, 0.8, blot) * stain_amount;
 	col = mix(col, col * stain_color * 1.6, stain);
 
 	// Wet: darker, smoother; puddles where the ground is low (a broad noise and the set's own dark

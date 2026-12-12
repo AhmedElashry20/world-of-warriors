@@ -28,6 +28,13 @@ const VIEWS := {
 	],
 }
 
+## A city with no views of its own: from the plane high, at the jump, and low over the roofs.
+const DEFAULT_VIEWS := [
+	["plane_high", "plane", "", [700.0, 600.0]],
+	["plane_drop", "plane", "", [160.0, 200.0]],
+	["roofs", "plane", "", [90.0, 28.0]],
+]
+
 var _dir := ""
 var _tag := "now"
 
@@ -80,7 +87,7 @@ func _run() -> void:
 	if me and "camera_held" in me:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
-	for v: Array in VIEWS.get(city.city, []):
+	for v: Array in VIEWS.get(city.city, DEFAULT_VIEWS):
 		var place := _place(city, v, focus)
 		if place.is_empty():
 			print("SPOT %s not found" % v[0])
