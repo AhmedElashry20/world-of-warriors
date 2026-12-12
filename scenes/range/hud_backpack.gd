@@ -18,6 +18,13 @@ const WEAPON_PICTURES := {"assault_rifle": "wpn_assault_rifle", "rifle": "wpn_as
 const LEVEL_COLORS := {1: Color(0.82, 0.83, 0.85), 2: Color(0.36, 0.64, 1.0), 3: Color(0.74, 0.46, 1.0)}
 ## The things a backpack makes room for (Loadout.max_of), as they count toward its space.
 const SPACE := ["bandages", "kits", "syringes", "pills", "grenades", "smokes", "flashes"]
+## The gear column's places, in order; one with nothing in it is shown as an empty place with a
+## faint picture of what goes there (as PUBG's), so the player sees what is still missing.
+const SLOTS := ["gun1", "gun2", "pistol", "vest", "helmet", "pack"]
+const SLOT_PICTURES := {"gun1": "wpn_assault_rifle", "gun2": "wpn_assault_rifle", "vest": "vest_1", "helmet": "helmet_1", "pack": "backpack_s"}
+
+## Sent when it opens (true) or shuts (false), also when it shuts by itself (the player down).
+signal toggled(open: bool)
 
 
 ## The picture file for a row of contents(), "" for none.
@@ -66,7 +73,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.04, 0.72)
+	# Dark enough that the match's own bars under it do not read through the columns.
+	dim.color = Color(0.02, 0.03, 0.04, 0.88)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(dim))
 	var outer := UIKit.full_rect(UIKit.margin(28, 18, 28, 18))
@@ -129,9 +137,11 @@ func _column(parent: Control, title: String, share: float) -> VBoxContainer:
 func toggle() -> void:
 	visible = not visible
 	_seen = ""
-	_seen_ground = ""
+	# (Not "": with nothing in reach the signature is "", and the column would stay blank.)
+	_seen_ground = "-"
 	if session and session.get("touch") == null:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
+	toggled.emit(visible)
 
 
 func _process(_dt: float) -> void:
@@ -192,6 +202,37 @@ static func contents(lo: Loadout, armor: float, helmet: float, armor_level := 0,
 	return out
 
 
+## Which of SLOTS a row of contents() fills ("" for a thing in the bag).
+static func slot_of(it: Dictionary) -> String:
+	var where := String(it.get("where", ""))
+	if where == "gun":
+		var drop := String(it.get("drop", ""))
+		return drop if drop != "" else "pistol"
+	if where == "gear":
+		var icon := String(it.get("icon", ""))
+		for pair: Array in [["vest_", "vest"], ["helmet_", "helmet"], ["backpack_", "pack"]]:
+			if icon.begins_with(pair[0]):
+				return pair[1]
+	return ""
+
+
+## The gear column top to bottom: each of SLOTS with its row of `items`, or {"slot": name} alone
+## for an empty place (the pistol's place is left out when there is none, as it is never found).
+static func gear_column(items: Array) -> Array:
+	var by_slot := {}
+	for it: Dictionary in items:
+		var slot := slot_of(it)
+		if slot != "":
+			by_slot[slot] = it
+	var out := []
+	for slot: String in SLOTS:
+		if by_slot.has(slot):
+			out.append(by_slot[slot])
+		elif slot != "pistol":
+			out.append({"slot": slot})
+	return out
+
+
 func _fill(items: Array, lo: Loadout) -> void:
 	for box: VBoxContainer in [_bag, _gear]:
 		for c in box.get_children():
@@ -203,21 +244,25 @@ func _fill(items: Array, lo: Loadout) -> void:
 	_pack_label.text = Loc.fmt("bag.pack_level", {"n": lo.pack}) if lo.pack > 0 else tr("bag.no_pack")
 	var in_bag := 0
 	for it: Dictionary in items:
-		var where := String(it.get("where", "bag"))
+		if String(it.get("where", "bag")) != "bag":
+			continue
 		var row := _row(it)
-		if where == "bag":
-			in_bag += 1
-			# How full this thing is, under its name.
-			var fill := _bar(Color(1, 1, 1, 0.6), 4.0, float(it["max"]))
-			fill.value = float(it["count"])
-			(row.get_meta("text") as VBoxContainer).add_child(fill)
-			_bag.add_child(row)
-		else:
-			if it.has("condition"):
-				var cond := _bar(Color(0.45, 0.85, 0.45) if int(it["condition"]) > 40 else Color(0.95, 0.45, 0.3), 4.0)
-				cond.value = float(it["condition"])
-				(row.get_meta("text") as VBoxContainer).add_child(cond)
-			_gear.add_child(row)
+		in_bag += 1
+		# How full this thing is, under its name.
+		var fill := _bar(Color(1, 1, 1, 0.6), 4.0, float(it["max"]))
+		fill.value = float(it["count"])
+		(row.get_meta("text") as VBoxContainer).add_child(fill)
+		_bag.add_child(row)
+	for it: Dictionary in gear_column(items):
+		if it.has("slot"):
+			_gear.add_child(_empty_slot(String(it["slot"])))
+			continue
+		var row := _row(it)
+		if it.has("condition"):
+			var cond := _bar(Color(0.45, 0.85, 0.45) if int(it["condition"]) > 40 else Color(0.95, 0.45, 0.3), 4.0)
+			cond.value = float(it["condition"])
+			(row.get_meta("text") as VBoxContainer).add_child(cond)
+		_gear.add_child(row)
 	if in_bag == 0:
 		_bag.add_child(_empty("bag.empty"))
 
@@ -329,6 +374,29 @@ func _badge(level: int) -> Control:
 	l.modulate = level_color(level)
 	b.add_child(l)
 	return b
+
+
+## An empty gear place: a faint outline with a faint picture of what goes there and "Empty".
+func _empty_slot(slot: String) -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UITheme.box(Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.14), 4, 4))
+	var row := UIKit.hbox(10)
+	panel.add_child(row)
+	var pic := _Pic.new()
+	var file := ICONS + String(SLOT_PICTURES.get(slot, "")) + ".png"
+	if ResourceLoader.exists(file):
+		pic.texture = load(file)
+	pic.modulate = Color(1, 1, 1, 0.22)
+	pic.custom_minimum_size = Vector2(120, 44) if slot.begins_with("gun") else Vector2(70, 44)
+	row.add_child(pic)
+	var l := UIKit.label("bag.slot_empty", &"Body")
+	l.modulate = Color(1, 1, 1, 0.35)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var keep := Control.new()
+	keep.custom_minimum_size = Vector2(86, 40)
+	row.add_child(keep)
+	return panel
 
 
 func _empty(key: String) -> Control:

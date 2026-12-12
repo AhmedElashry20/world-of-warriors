@@ -880,8 +880,17 @@ func toggle_bag() -> void:
 	if _bag == null:
 		_bag = HudBackpack.new()
 		_bag.session = session
+		# The on-screen buttons step aside while it is open (as for pause), so a tap on "Take" or
+		# "Drop" does not also fire, aim or walk the soldier under it.
+		_bag.toggled.connect(func(_open: bool) -> void: _show_touch())
 		add_child(_bag)
 	_bag.toggle()
+
+
+## The on-screen controls are shown unless the pause panel, the results or the backpack is up.
+func _show_touch() -> void:
+	if session.touch:
+		session.touch.visible = not _pause.visible and not _results and not (_bag != null and _bag.visible)
 
 
 ## First or third person (V, or the eye button).
@@ -928,8 +937,7 @@ func _set_paused(on: bool) -> void:
 	_pause.visible = on
 	# With touch controls the pointer is a finger: nothing to capture.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _results or session.touch else Input.MOUSE_MODE_CAPTURED
-	if session.touch:
-		session.touch.visible = not on and not _results
+	_show_touch()
 	if on:
 		(_pause.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
 
@@ -941,8 +949,7 @@ func set_results(on: bool) -> void:
 		return
 	_results = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _pause.visible or session.touch else Input.MOUSE_MODE_CAPTURED
-	if session.touch:
-		session.touch.visible = not on and not _pause.visible
+	_show_touch()
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),

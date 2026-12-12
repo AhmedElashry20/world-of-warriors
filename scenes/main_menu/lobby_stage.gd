@@ -145,20 +145,41 @@ func _ready() -> void:
 ## camera eases in to the soldier, a little to the side so the panels leave him clear.
 var close := false
 var _close_t := 0.0
+## In the wardrobe, the part being dressed (as PUBG's wardrobe comes up to what you pick): the
+## camera eases to the head, the shirt, the trousers or the boots. Empty: the whole soldier.
+var focus := ""
+## Where the camera stands and what it looks at, for each part ("" is the wardrobe's whole view).
+const FOCUS := {"": [Vector3(0.0, 1.15, 3.3), Vector3(0.0, 1.0, 0.0)],
+	"head": [Vector3(0.0, 1.62, 1.55), Vector3(0.0, 1.55, 0.0)],
+	"top": [Vector3(0.0, 1.35, 2.2), Vector3(0.0, 1.25, 0.0)],
+	"pants": [Vector3(0.0, 0.85, 2.3), Vector3(0.0, 0.7, 0.0)],
+	"shoes": [Vector3(0.0, 0.45, 1.75), Vector3(0.0, 0.2, 0.0)]}
+var _look := Vector3(0.0, 1.25, 0.0)
 
 
 func _process(dt: float) -> void:
 	if count == 1 and _cam:
 		var want := 1.0 if close else 0.0
+		var to: Array = FOCUS.get(focus, FOCUS[""]) if close else [Vector3(0.0, 1.3, 4.6), Vector3(0.0, 1.25, 0.0)]
 		if _close_t != want:
 			_close_t = move_toward(_close_t, want, dt * 2.5)
-			var k := smoothstep(0.0, 1.0, _close_t)
-			_cam.position = Vector3(0.0, 1.3, 4.6).lerp(Vector3(0.0, 1.15, 3.3), k)
-			_cam.look_at(Vector3(0.0, 1.25, 0.0).lerp(Vector3(0.0, 1.0, 0.0), k))
+		if _cam.position.distance_to(to[0]) > 0.002 or _look.distance_to(to[1]) > 0.002:
+			# Eased: quick at first, settling (about a third of a second).
+			var k := 1.0 - exp(-dt * 6.0)
+			_cam.position = _cam.position.lerp(to[0], k)
+			_look = _look.lerp(to[1], k)
+			_cam.look_at(_look)
 	for s in soldiers:
 		if s.has_method("animate"):
 			# Standing at ease, the rifle at the low ready.
 			s.animate(0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+## Turns the lone soldier by a finger's drag across the screen (`px` pixels; a full turn is
+## about half the screen's width, as the phone shooters' wardrobes turn theirs).
+func spin(px: float) -> void:
+	if soldier:
+		soldier.rotation.y += px * 0.009
 
 
 ## Dresses the lone soldier in `o` (the wardrobe's choice, shown as it is picked).
