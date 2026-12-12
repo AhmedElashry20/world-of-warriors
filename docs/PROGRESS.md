@@ -13432,3 +13432,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Weapons checked in first person on Forward+: the M4, the M14 and the pistol already have detailed maps; the M14's scope is a plain tube (left for later).
 - Picture: soldier_camo_before_after.jpg (Forward+, before left, after right).
 - Checks: unit tests 579, 0 failed; match 45/45. Not tried on a phone.
+
+## 2026-12-12 - Backpack screen in three columns; a ring of light under loot
+- The owner asked about the loot and the backpack. The backpack was a short list over the game, with the vest's level and condition run together ("80 %level 2").
+- HudBackpack is now a full-screen page (as PUBG's inventory), three columns: on the ground in reach, each with Take (Range.request_pickup); in the bag, each count against what the backpack lets be carried ("5 / 10", Loadout.max_of) with a bar, and a bar for the bag's whole space at the top; the gear, the guns with their rounds and the helmet, vest and backpack with a level badge (1 grey, 2 blue, 3 purple) and a condition bar. A ✕ shuts it; Drop as before. contents() keeps its rows and adds where/count/max/level/condition.
+- LootRing: a soft ring of light on the ground under each thing that can be picked up (not the airdrop crate or tags): its level's colour for gear, gold under a gun, pale under the rest; it breathes slowly and shows within 40 m. One shared material per colour, one quad per drawn pickup.
+- Picture: backpack_loot_before_after.jpg.
+- Checks: unit tests 579, 0 failed; op 61/61; tools/backpack_check.gd (drops and the page after). Not tried on a phone.

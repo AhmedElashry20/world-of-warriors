@@ -617,6 +617,15 @@ hud.heal,Heal,علاج
 intro.skip,Tap to skip,اضغط للتخطّي
 bag.title,Backpack,الشنطة
 bag.drop,Drop,ارمي
+bag.ground,On the ground,على الأرض
+bag.items,In the bag,في الشنطة
+bag.gear,Gear,العتاد
+bag.take,Take,خد
+bag.space,Space,المساحة
+bag.none_near,Nothing in reach,مفيش حاجة جنبك
+bag.empty,Nothing in the bag yet,الشنطة فاضية
+bag.no_pack,No backpack,من غير شنطة ظهر
+bag.pack_level,Backpack Lv. {n},شنطة مستوى {n}
 hud.metres,%d m,%d م
 hud.kmh,%d km/h,%d كم/س
 settings.touch_real_icons,Realistic button icons,أيقونات أزرار واقعية

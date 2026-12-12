@@ -3864,6 +3864,11 @@ func _draw_pickup(pid: int, drop: bool) -> void:
 		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
+	# The ring of light under it (not the airdrop's crate or a tag), in its level's colour.
+	if kind != KIND_CRATE and kind != KIND_TAG0 and kind != KIND_TAG1:
+		var ring: MeshInstance3D = LootRing.make(pk["pos"], LootRing.color_for(kind >= 0 and kind < weapon_datas.size(), pickup_level(pk) if kind in LEVELED_KINDS else 0))
+		node.add_child(ring)
+		ring.global_position = pk["pos"] + Vector3(0, 0.03, 0)
 	pk["node"] = node
 	_pickups_drawn[pid] = true
 
