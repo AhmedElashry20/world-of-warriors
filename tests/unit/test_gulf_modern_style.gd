@@ -80,3 +80,15 @@ func test_arch_tower_top() -> void:
 	var b: Dictionary = c.data["buildings"][int(c.data.get("arch_tower", 0))]
 	check(float(b["height"]) < 200.0 and int(b["levels"]) == GulfStyle.ARCH_FROM, "riyadh_olaya: its body stops under the horns (%s m)" % b["height"])
 	c.free()
+
+
+## Jeddah's sea fountain off the corniche stands in the sea, past the grown city (seen from the plane).
+func test_sea_fountain() -> void:
+	var c := CityMap.new()
+	c.build("jeddah_hamra", true)
+	var marks: Array = c.data.get("modern_landmarks", [])
+	check(marks.size() == 1 and String(marks[0]["kind"]) == "jet", "jeddah_hamra: one sea fountain (%d)" % marks.size())
+	if not marks.is_empty():
+		var at := Vector2(marks[0]["at"][0], marks[0]["at"][1])
+		check(c._in_water(at), "jeddah_hamra: the fountain stands in the sea (%s)" % at)
+	c.free()

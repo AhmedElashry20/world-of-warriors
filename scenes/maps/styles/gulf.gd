@@ -55,6 +55,7 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["grown"] = true
 	data["gulf_grown"] = true
 	data["gulf_far"] = g.get("far", [])
+	data["modern_landmarks"] = g.get("landmarks", [])
 
 
 ## How far past the grown city the footprints' boxes stand in for the skyline's (gulf_real.RING).
@@ -619,6 +620,70 @@ static func arch_top(map: Node3D) -> float:
 	mi.mesh = st.commit()
 	map.add_child(mi)
 	return ARCH_TOP
+
+
+## The grown file's landmarks past the district (gulf_modern_grow.py LANDMARKS), clients only:
+## "jet", a sea fountain's jet (Jeddah's, off the corniche, the owner's "from the plane a real
+## city"): a white column of water rising `height` metres out of the sea, its crown breaking into
+## spray and the spray falling away down-wind as a wide veil. Two meshes, no collision (water).
+## Returns how many.
+const JET_WIND := Vector2(0.8, 0.6)
+static func landmarks(map: Node3D) -> int:
+	if map.server_only:
+		return 0
+	var n := 0
+	for l: Dictionary in map.data.get("modern_landmarks", []):
+		if String(l.get("kind", "")) != "jet":
+			continue
+		var at := Vector2(float(l["at"][0]), float(l["at"][1]))
+		var h := float(l["height"])
+		var jet := SurfaceTool.new()
+		jet.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# The column: thin and dense, widening a little as it rises (radius by height share).
+		_lathe(jet, at, [[0.0, 2.2], [0.25, 2.6], [0.6, 3.6], [0.85, 6.0], [0.95, 11.0], [1.0, 6.0]], h, Vector2.ZERO)
+		var veil := SurfaceTool.new()
+		veil.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# The spray: from the crown down to the sea, ever wider, carried down-wind as it falls.
+		_lathe(veil, at, [[0.0, 46.0], [0.3, 38.0], [0.6, 28.0], [0.82, 20.0], [0.95, 14.0], [1.0, 4.0]], h * 0.98, JET_WIND * h * 0.18)
+		for k in 2:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.97, 0.98, 1.0, 0.9 if k == 0 else 0.32)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.6
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.emission_enabled = true
+			m.emission = Color(0.35, 0.37, 0.4)
+			var st: SurfaceTool = jet if k == 0 else veil
+			st.set_material(m)
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.name = "SeaJet_%d_%d" % [n, k]
+			mi.mesh = st.commit()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			map.add_child(mi)
+		n += 1
+	return n
+
+
+## A surface of revolution round `at`: `profile` [height share, radius] from the bottom up, `h`
+## metres tall, each ring moved by `lean` times (1 - its height share) (spray carried down-wind).
+static func _lathe(st: SurfaceTool, at: Vector2, profile: Array, h: float, lean: Vector2) -> void:
+	var segs := 14
+	var rings: Array = []
+	for p: Array in profile:
+		var t := float(p[0])
+		var off := lean * (1.0 - t)
+		var ring := PackedVector3Array()
+		for j in segs:
+			var a := TAU * j / segs
+			ring.append(Vector3(at.x + off.x + cos(a) * float(p[1]), t * h, at.y + off.y + sin(a) * float(p[1])))
+		rings.append(ring)
+	for i in rings.size() - 1:
+		var r0: PackedVector3Array = rings[i]
+		var r1: PackedVector3Array = rings[i + 1]
+		for j in segs:
+			var k := (j + 1) % segs
+			_quad(st, r0[j], r0[k], r1[k], r1[j], Color.WHITE)
 
 
 static func _v(p: Vector2, y: float) -> Vector3:

@@ -329,6 +329,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	# (Al-Olaya's tower with the open top: styles/gulf.gd arch_top.)
 	if String(data.get("style", "")) == "gulf_modern":
 		props["arch_top"] = GulfStyle.arch_top(self)
+		props["landmarks"] = GulfStyle.landmarks(self)
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
