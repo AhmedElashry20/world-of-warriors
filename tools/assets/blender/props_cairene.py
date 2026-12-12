@@ -18,6 +18,12 @@ Props:
                         a small tin roof, a tin cup on a chain
   cairene_tea_stall     a Khartoum tea seller's corner: a low tin box for a table, a charcoal stove
                         with a kettle, a tray of glasses, jars of sugar and spice, low stools
+  cairene_lantern_shop  Al-Muizz's coppersmiths: a table of copper and brass, trays, a coffee pot,
+                        Ramadan lanterns of coloured glass hung on a pole frame over it
+  cairene_vendor_table  a Downtown street seller's table: piles of folded clothes, shoe boxes, a
+                        stand of socks, a faded beach umbrella on a pole in a tyre
+  cairene_rakuba        a Khartoum rakuba: a shade of rough poles and straw mats, a rope bed
+                        (angareeb) under it and a clay water jar on a stand
 """
 import json
 import math
@@ -487,6 +493,203 @@ def make_tea_stall():
     return o
 
 
+def wpole(a, b, r, mat, verts=7, uv=1.0):
+    """A round pole from a to b in a textured material (box-projected UVs)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    o = cyl(r, d.length, (a + b) / 2, verts=verts)
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    bpy.ops.object.transform_apply(location=True, rotation=True)
+    cube_uv(o, uv)
+    o.data.materials.append(mat)
+    return o
+
+
+def lantern(x, y, z, size, pal, frame_cell, glass_cell):
+    """A Ramadan lantern (فانوس) hung from (x, y, z): a six-sided body of coloured glass in a
+    brass frame, a pointed cap and a ring on top, a small cone under it. `size` is its height."""
+    s = size
+    glass = turned([(0.0, s * 0.18, 0), (s * 0.13, s * 0.2, 0), (s * 0.2, s * 0.42, 0), (s * 0.2, s * 0.62, 0),
+                    (s * 0.12, s * 0.74, 0), (0.0, s * 0.74, 0)], [], (x, y, z - s), 6)
+    palette_uv(glass, pal, glass_cell)
+    frame = turned([(0.0, 0.0, 0), (s * 0.03, 0.0, 0), (s * 0.13, s * 0.18, 0), (s * 0.22, s * 0.2, 0),
+                    (s * 0.22, s * 0.24, 0), (s * 0.15, s * 0.24, 0)], [], (x, y, z - s), 6)
+    palette_uv(frame, pal, frame_cell)
+    cap = turned([(s * 0.15, s * 0.72, 0), (s * 0.22, s * 0.74, 0), (s * 0.2, s * 0.78, 0), (s * 0.06, s * 0.92, 0),
+                  (s * 0.02, s * 0.96, 0), (0.0, s * 0.96, 0)], [], (x, y, z - s), 6)
+    palette_uv(cap, pal, frame_cell)
+    ring = rod((x, y, z - s * 0.04), (x, y, z), 0.006, pal, frame_cell, 4)
+    return [glass, frame, cap, ring]
+
+
+def make_lantern_shop():
+    """An Al-Muizz coppersmith's and lantern seller's front (النحاسين): a wooden table of hammered
+    copper and brass, trays standing on edge at the back, a coffee pot, bowls and jugs, and over
+    it a pole frame with Ramadan lanterns of coloured glass hanging from the cross bar, a big one in
+    the middle. 1.6 m wide, 0.7 m deep, 2.35 m high."""
+    wood = pbr("muizz_wood", "old_planks_02", scale=0.6, tint=(0.72, 0.6, 0.5))
+    copper = plain("muizz_copper", (0.6, 0.28, 0.13), 0.45, 0.6)
+    brass = plain("muizz_brass", (0.62, 0.45, 0.16), 0.42, 0.6)
+    pal = palette("muizz_glass", [(0.28, 0.2, 0.08), (0.7, 0.12, 0.08), (0.1, 0.32, 0.6), (0.12, 0.45, 0.2),
+                                  (0.85, 0.6, 0.12), (0.5, 0.15, 0.45), (0.3, 0.22, 0.15)])
+    parts = []
+    TZ = 0.78
+    # The table: a plank top on four legs, a shelf low down with more copper on it.
+    parts.append(box("top", (1.5, 0.6, 0.05), (0, 0.02, TZ), wood, 0.005))
+    parts.append(box("shelf", (1.4, 0.5, 0.03), (0, 0.04, 0.2), wood))
+    for x in (-0.7, 0.7):
+        for y in (-0.24, 0.28):
+            parts.append(box("leg", (0.05, 0.05, TZ), (x, y, TZ / 2), wood))
+    # Trays on edge at the back, leaning on the frame, and two lying flat at the front.
+    for k, (x, r) in enumerate(((-0.5, 0.24), (-0.18, 0.2), (0.2, 0.26), (0.52, 0.18))):
+        t = cyl(r, 0.012, (x, 0.27, TZ + 0.03 + r), (math.radians(80), 0, 0), 20)
+        t.data.materials.append(copper if k % 2 == 0 else brass)
+        parts.append(t)
+    for x, r in ((-0.4, 0.16), (0.45, 0.14)):
+        t = turned([(0.0, 0.0, 0), (r * 0.8, 0.0, 0), (r, 0.03, 0), (r * 0.96, 0.035, 0), (0.0, 0.01, 0)], [copper], (x, -0.12, TZ + 0.025), 18)
+        parts.append(t)
+    # A coffee pot (دلة) with its beak, two jugs and a bowl on the table, a big pot on the shelf.
+    dp = [(0.0, 0.0, 0), (0.08, 0.0, 0), (0.085, 0.1, 0), (0.05, 0.16, 0), (0.04, 0.2, 0), (0.06, 0.23, 0),
+          (0.035, 0.28, 0), (0.01, 0.31, 0), (0.0, 0.31, 0)]
+    parts.append(turned(dp, [brass], (0.0, -0.05, TZ + 0.025), 12))
+    parts.append(rod((0.05, -0.05, TZ + 0.19), (0.13, -0.05, TZ + 0.3), 0.012, pal, 0, 6))
+    jp = [(0.0, 0.0, 0), (0.06, 0.0, 0), (0.09, 0.08, 0), (0.07, 0.17, 0), (0.04, 0.22, 0), (0.05, 0.25, 0), (0.0, 0.25, 0)]
+    parts.append(turned(jp, [copper], (-0.15, -0.1, TZ + 0.025), 12))
+    parts.append(turned(jp, [brass], (0.18, -0.02, TZ + 0.025), 12))
+    parts.append(turned([(0.0, 0.0, 0), (0.06, 0.0, 0), (0.12, 0.07, 0), (0.11, 0.075, 0), (0.0, 0.02, 0)], [copper], (0.28, -0.17, TZ + 0.025), 14))
+    parts.append(turned([(0.0, 0.0, 0), (0.12, 0.0, 0), (0.18, 0.12, 0), (0.15, 0.25, 0), (0.1, 0.3, 0), (0.0, 0.3, 0)], [copper], (-0.35, 0.05, 0.215), 14))
+    parts.append(turned([(0.0, 0.0, 0), (0.1, 0.0, 0), (0.14, 0.1, 0), (0.0, 0.1, 0)], [brass], (0.35, 0.05, 0.215), 12))
+    # The frame for the lanterns: two posts behind the table and a bar between them.
+    for x in (-0.78, 0.78):
+        parts.append(box("post", (0.05, 0.05, 2.3), (x, 0.32, 1.15), wood))
+    parts.append(box("bar", (1.62, 0.05, 0.05), (0, 0.32, 2.27), wood))
+    parts.append(box("arm", (0.05, 0.5, 0.04), (-0.55, 0.08, 2.22), wood))
+    parts.append(box("arm", (0.05, 0.5, 0.04), (0.55, 0.08, 2.22), wood))
+    parts.append(box("front", (1.2, 0.04, 0.04), (0, -0.15, 2.22), wood))
+    # The lanterns hung from the front bar, a big one in the middle.
+    for x, sz, cell, drop in ((-0.48, 0.34, 1, 0.12), (-0.24, 0.28, 2, 0.05), (0.0, 0.5, 4, 0.1), (0.25, 0.3, 3, 0.04), (0.48, 0.34, 5, 0.12)):
+        parts.append(rod((x, -0.15, 2.2), (x, -0.15, 2.2 - drop), 0.004, pal, 0, 4))
+        parts += lantern(x, -0.15, 2.2 - drop, sz, pal, 0, cell)
+    # Two smaller ones from the back bar.
+    for x, cell in ((-0.36, 3), (0.36, 1)):
+        parts.append(rod((x, 0.32, 2.25), (x, 0.3, 2.06), 0.004, pal, 0, 4))
+        parts += lantern(x, 0.3, 2.06, 0.24, pal, 0, cell)
+    o = join(parts, "cairene_lantern_shop")
+    return o
+
+
+def make_vendor_table():
+    """A Downtown street seller's table (فرشة): a folding table with a cloth on it, piles of
+    folded T-shirts and jeans, shoe boxes stacked beside, a stand of hanging socks, all under a
+    big faded beach umbrella on a pole set in a weighted tyre. 1.2 m table, the umbrella 1.5 m
+    across at 2.2 m."""
+    wood = pbr("farsha_wood", "weathered_brown_planks", scale=0.6, tint=(0.75, 0.68, 0.6))
+    cloth = pbr("farsha_cloth", "terlenka", scale=1.4, tint=(0.75, 0.3, 0.25))
+    pal = palette("farsha_goods", [(0.08, 0.08, 0.09), (0.12, 0.22, 0.45), (0.62, 0.6, 0.55), (0.55, 0.1, 0.08),
+                                   (0.15, 0.35, 0.22), (0.75, 0.68, 0.35), (0.25, 0.3, 0.42), (0.55, 0.42, 0.3),
+                                   (0.8, 0.78, 0.72), (0.65, 0.22, 0.12), (0.4, 0.4, 0.42)])
+    parts = []
+    TZ = 0.74
+    # The table: a top on folding X legs, a cloth hanging over the front.
+    parts.append(box("top", (1.2, 0.62, 0.03), (0, 0.02, TZ), wood))
+    for x in (-0.5, 0.5):
+        parts.append(rod((x, -0.24, 0.0), (x, 0.28, TZ - 0.02), 0.015, pal, 10, 6))
+        parts.append(rod((x, 0.28, 0.0), (x, -0.24, TZ - 0.02), 0.015, pal, 10, 6))
+    parts.append(box("cloth", (1.24, 0.66, 0.008), (0, 0.02, TZ + 0.019), cloth))
+    parts.append(box("hang", (1.24, 0.008, 0.28), (0, -0.31, TZ - 0.12), cloth))
+    # Piles of folded clothes, each a few slabs of one colour on top of each other.
+    piles = ((-0.45, -0.12, 1, 5), (-0.2, -0.12, 3, 4), (0.05, -0.12, 0, 6), (0.3, -0.12, 4, 4),
+             (-0.4, 0.15, 6, 5), (-0.12, 0.15, 2, 3), (0.18, 0.15, 7, 5), (0.43, 0.15, 9, 4))
+    for i, (x, y, cell, n) in enumerate(piles):
+        for k in range(n):
+            parts.append(pbox((0.22, 0.2, 0.035), (x + 0.008 * ((k * 3 + i) % 3 - 1), y + 0.006 * ((k + i) % 3 - 1), TZ + 0.04 + 0.036 * k),
+                              pal, cell if k % 2 == 0 else (cell + 1) % 10, 0.04 * ((k + i) % 3 - 1)))
+    # Shoe boxes stacked on the ground at the left.
+    for k in range(5):
+        parts.append(pbox((0.32, 0.2, 0.12), (-0.78 + 0.02 * (k % 2), 0.05, 0.06 + 0.12 * k), pal, (8, 3, 5, 1, 8)[k], 0.05 * (k % 3 - 1)))
+    # A stand of hanging socks at the right: a pole with a cross bar and pairs dangling.
+    parts.append(rod((0.78, 0.1, 0.0), (0.78, 0.1, 1.55), 0.014, pal, 10, 6))
+    parts.append(rod((0.6, 0.1, 1.5), (0.96, 0.1, 1.5), 0.01, pal, 10, 6))
+    for k in range(6):
+        x = 0.63 + k * 0.065
+        parts.append(pbox((0.05, 0.015, 0.26), (x, 0.1, 1.36), pal, (0, 8, 1, 0, 2, 6)[k]))
+    base = cyl(0.14, 0.06, (0.78, 0.1, 0.03), verts=10)
+    palette_uv(base, pal, 0)
+    parts.append(base)
+    # The umbrella: a pole from a tyre at the back, the canopy tipped a little forwards.
+    PX, PY = -0.05, 0.2
+    tyre = turned([(0.12, 0.0, 0), (0.2, 0.02, 0), (0.22, 0.08, 0), (0.2, 0.14, 0), (0.12, 0.16, 0), (0.1, 0.08, 0), (0.12, 0.0, 0)], [], (PX, PY, 0.0), 12)
+    palette_uv(tyre, pal, 0)
+    parts.append(tyre)
+    top = Vector((PX, PY - 0.3, 2.25))
+    parts.append(rod((PX, PY, 0.05), tuple(top), 0.018, pal, 2, 6))
+    can = turned([(0.0, 0.0, 0), (0.78, -0.3, 0), (0.78, -0.4, 0), (0.74, -0.4, 0), (0.0, -0.06, 0)], [], (0, 0, 0), 12)
+    palette_uv(can, pal, 9)
+    can.rotation_euler = (math.radians(-10), 0, 0)
+    can.location = top + Vector((0, 0, 0.05))
+    bpy.ops.object.select_all(action="DESELECT")
+    can.select_set(True)
+    bpy.context.view_layer.objects.active = can
+    bpy.ops.object.transform_apply(location=True, rotation=True)
+    parts.append(can)
+    o = join(parts, "cairene_vendor_table")
+    return o
+
+
+def make_rakuba():
+    """A Khartoum rakuba (راكوبة): a shade of rough wooden poles with forked tops holding a flat
+    roof of straw mats over cross poles, against the wall; under it a rope bed (عنقريب) on turned
+    legs and a clay water jar on a little stand. 2.2 m wide, 1.5 m deep, 2.2 m high."""
+    pole = pbr("rakuba_pole", "old_planks_02", scale=1.2, tint=(0.6, 0.5, 0.4))
+    straw = pbr("rakuba_straw", "ThatchedRoof001A", scale=0.7, tint=(0.88, 0.78, 0.6))
+    wood = pbr("rakuba_wood", "weathered_brown_planks", scale=0.6, tint=(0.7, 0.55, 0.42))
+    pal = palette("rakuba_rope", [(0.55, 0.45, 0.3), (0.42, 0.34, 0.22), (0.66, 0.36, 0.22), (0.4, 0.22, 0.14), (0.3, 0.3, 0.3)])
+    parts = []
+    W, D, H = 2.2, 1.5, 2.1
+    # Four posts, a little crooked, the back two against the wall.
+    posts = ((-W / 2 + 0.08, -D / 2 + 0.08, 0.03), (W / 2 - 0.08, -D / 2 + 0.08, -0.04),
+             (-W / 2 + 0.08, D / 2 - 0.05, -0.02), (W / 2 - 0.08, D / 2 - 0.05, 0.02))
+    for x, y, lean in posts:
+        parts.append(wpole((x, y, 0.0), (x + lean, y + lean * 0.5, H), 0.05, pole))
+    # Beams across the tops, then the thin cross poles, then the mats.
+    for y in (-D / 2 + 0.08, D / 2 - 0.05):
+        parts.append(wpole((-W / 2 - 0.05, y, H - 0.02), (W / 2 + 0.05, y, H + 0.01), 0.045, pole))
+    for k in range(6):
+        x = -W / 2 + 0.15 + k * (W - 0.3) / 5
+        parts.append(wpole((x, -D / 2 - 0.08, H + 0.06), (x + 0.03, D / 2 + 0.02, H + 0.06), 0.025, pole))
+    for k, (x0, x1, y0, y1) in enumerate(((-W / 2 - 0.1, 0.05, -D / 2 - 0.12, D / 2 + 0.03), (-0.05, W / 2 + 0.1, -D / 2 - 0.08, D / 2 + 0.03))):
+        m = box("mat", (x1 - x0, y1 - y0, 0.04), ((x0 + x1) / 2, (y0 + y1) / 2, H + 0.1 + 0.015 * k), straw, 0.01, 0.015 * (1 - 2 * k))
+        parts.append(m)
+    # The rope bed: a frame of four rails on turned legs, a woven top.
+    BX, BY, BZ = -0.25, 0.05, 0.45
+    BL, BW = 1.85, 0.85
+    for dx in (-BL / 2 + 0.05, BL / 2 - 0.05):
+        for dy in (-BW / 2 + 0.05, BW / 2 - 0.05):
+            parts.append(turned([(0.03, 0.0, 0), (0.045, 0.12, 0), (0.035, 0.25, 0), (0.05, 0.38, 0), (0.04, BZ + 0.03, 0), (0.0, BZ + 0.03, 0)], [wood], (BX + dx, BY + dy, 0.0), 8))
+    for dy in (-BW / 2 + 0.05, BW / 2 - 0.05):
+        parts.append(box("rail", (BL, 0.06, 0.07), (BX, BY + dy, BZ), wood))
+    for dx in (-BL / 2 + 0.05, BL / 2 - 0.05):
+        parts.append(box("rail", (0.06, BW, 0.07), (BX + dx, BY, BZ), wood))
+    parts.append(pbox((BL - 0.12, BW - 0.12, 0.02), (BX, BY, BZ + 0.015), pal, 0))
+    for k in range(9):
+        parts.append(pbox((BL - 0.12, 0.015, 0.025), (BX, BY - BW / 2 + 0.1 + k * (BW - 0.2) / 8, BZ + 0.02), pal, 1))
+    # A folded blanket at one end of the bed.
+    parts.append(pbox((0.35, 0.6, 0.08), (BX - BL / 2 + 0.3, BY, BZ + 0.07), pal, 2, 0.05))
+    # The water jar on its stand by the right post, its lid and cup.
+    JX, JY = W / 2 - 0.35, D / 2 - 0.4
+    for a in range(3):
+        an = math.tau * a / 3
+        parts.append(rod((JX + math.cos(an) * 0.18, JY + math.sin(an) * 0.18, 0.0), (JX + math.cos(an) * 0.12, JY + math.sin(an) * 0.12, 0.35), 0.015, pal, 4))
+    jar = turned([(0.0, 0.0, 0), (0.1, 0.0, 0), (0.2, 0.08, 0), (0.24, 0.22, 0), (0.2, 0.4, 0), (0.12, 0.5, 0), (0.13, 0.53, 0), (0.0, 0.53, 0)], [], (JX, JY, 0.25), 14)
+    palette_uv(jar, pal, 2)
+    parts.append(jar)
+    cup = turned([(0.0, 0.0, 0), (0.04, 0.0, 0), (0.045, 0.08, 0), (0.0, 0.08, 0)], [], (JX + 0.05, JY, 0.78), 8)
+    palette_uv(cup, pal, 4)
+    parts.append(cup)
+    o = join(parts, "cairene_rakuba")
+    return o
+
+
 def palette_uv_ret(o, pal, cell):
     palette_uv(o, pal, cell)
     return o
@@ -568,7 +771,9 @@ def render(o, pid):
 
 
 PROPS = (("cairene_foul_cart", make_foul_cart), ("cairene_kiosk", make_kiosk),
-         ("cairene_zeer_stand", make_zeer_stand), ("cairene_tea_stall", make_tea_stall))
+         ("cairene_zeer_stand", make_zeer_stand), ("cairene_tea_stall", make_tea_stall),
+         ("cairene_lantern_shop", make_lantern_shop), ("cairene_vendor_table", make_vendor_table),
+         ("cairene_rakuba", make_rakuba))
 
 
 def main():

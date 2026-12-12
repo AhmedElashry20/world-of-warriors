@@ -270,11 +270,14 @@ static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, ou
 ## All stand with their long side along the wall and their front to the street; all are solid,
 ## on the server too (the picks come from the same hash of the spot everywhere).
 const CLUTTER_OWN := {
-	OLD_CAIRO: [["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+	OLD_CAIRO: [["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true],
+		["cairene_lantern_shop", 4, Vector3(0.81, 1.15, 0.32), false, true]],
 	DOWNTOWN: [["cairene_kiosk", 4, Vector3(0.8, 1.12, 0.45), false, true],
-		["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true]],
+		["cairene_foul_cart", 3, Vector3(0.85, 0.6, 0.42), false, true],
+		["cairene_vendor_table", 4, Vector3(0.6, 0.4, 0.32), false, true]],
 	KHARTOUM: [["cairene_zeer_stand", 8, Vector3(0.6, 0.88, 0.3), false, true],
-		["cairene_tea_stall", 6, Vector3(0.7, 0.25, 0.5), false, true]],
+		["cairene_tea_stall", 6, Vector3(0.7, 0.25, 0.5), false, true],
+		["cairene_rakuba", 3, Vector3(1.1, 1.1, 0.75), false, true]],
 }
 
 
