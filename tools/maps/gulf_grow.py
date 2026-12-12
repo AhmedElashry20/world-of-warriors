@@ -6,6 +6,9 @@ Deira's souqs) into big cities, the way tools/maps/riyadh_grow.py grows Riyadh:
 
 writes data/maps_grow/<city>.json, which scenes/maps/styles/gulf.gd adds to the district when it is
 loaded:
+  - OpenStreetMap's own Bur Dubai and Deira round the district (tools/maps/gulf_osm.py, cut once
+    with `--osm <osm.json>`): the real streets with their names, the real buildings, their mosques
+    and where the shops are; then
   - the real ground round the district (tools/maps/gulf_real.py): Microsoft's building footprints
     and the other district's own buildings and streets (Deira across the creek from Al Fahidi),
     streets along the gaps between the footprints, and the water: Dubai Creek, its mouth by
@@ -37,6 +40,7 @@ from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gulf_osm  # noqa: E402
 import gulf_real  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -438,6 +442,9 @@ def main():
     half = cfg["half"]
     if "--tile" in sys.argv:
         gulf_real.extract(city, half, sys.argv[sys.argv.index("--tile") + 1])
+    if "--osm" in sys.argv:
+        gulf_osm.cut(city, half, sys.argv[sys.argv.index("--osm") + 1])
+    osm = gulf_osm.load(city)
     rng = random.Random(SEED + sum(map(ord, city)))
     data = json.loads((ROOT / f"data/maps/{city}.json").read_text())
     rb = real_box(data)
@@ -448,10 +455,18 @@ def main():
     # Microsoft's footprints round the district, and the streets along their gaps; where they
     # are missing (the footprints are thin in places), the grid and its blocks as before.
     near, near_streets = gulf_real.neighbour(city, half, rb, wet, rng, LOOKS)
-    fp = near + gulf_real.buildings(city, half, fps, data, rb, wet, rng, cfg["towers"], level_height, LOOKS, near)
+    # OpenStreetMap's own streets and buildings next (tools/maps/gulf_osm.py: their names, the
+    # mosques, the shops), then Microsoft's footprints where the map has none.
+    osm_st = gulf_osm.streets(osm, half, rb, wet, real_streets + near_streets)
+    roads = real_streets + near_streets + osm_st
+    osm_b = gulf_osm.buildings(osm, half, data, rb, wet, near, rng, cfg["towers"], level_height, LOOKS, roads)
+    ms = gulf_osm.uncrossed(gulf_real.buildings(city, half, fps, data, rb, wet, rng, cfg["towers"], level_height, LOOKS, near + osm_b), roads)
+    for i in gulf_osm.with_shops(osm, ms):
+        ms[i]["shops"] = 1
+    fp = near + osm_b + ms
     dens = gulf_real.density(half, [b["poly"] for b in fp] + [b["poly"] for b in data["buildings"] if len(b["poly"]) >= 3])
     dense = lambda p: gulf_real.dense_at(dens, p)
-    gap = near_streets + gulf_real.gap_streets(half, fp + data["buildings"], wet, rb, real_streets, dens, near_streets)
+    gap = near_streets + osm_st + gulf_real.gap_streets(half, fp + data["buildings"], wet, rb, real_streets, dens, near_streets + osm_st)
     # Grid streets stay off the water (a quay's width), the buildings, the real district and the
     # ground the footprints hold.
     block = Mask(half)
@@ -496,6 +511,8 @@ def main():
                      for g in wet],
            "street_corners": {str(i): p for i, p in changed.items()},
            "streets": gen_streets, "buildings": built,
+           # The district's own buildings with a shop inside on OpenStreetMap (indices).
+           "real_shops": gulf_osm.with_shops(osm, data["buildings"]),
            # The city round it out to gulf_real.RING m, for the skyline: [x, z, width, depth, angle, height].
            "far": gulf_real.far_ring(half, fps, wet, json.loads((ROOT / f"data/maps/{city}_skyline.json").read_text()))}
     path = ROOT / f"data/maps_grow/{city}.json"
@@ -504,6 +521,9 @@ def main():
     kinds = {}
     for b in built:
         kinds[b["gulf"]] = kinds.get(b["gulf"], 0) + 1
+    print(f"{city} OpenStreetMap: {len(osm_st)} streets ({sum(1 for x in osm_st if x['name'] or x['name_ar'])} named), "
+          f"{len(osm_b)} buildings ({sum(1 for b in osm_b if b['kind'] == 'mosque')} mosques, {sum(1 for b in built if b.get('shops'))} with shops), "
+          f"{len(out['real_shops'])} of the district's own with shops; {len(ms)} Microsoft footprints")
     print(f"{city} grown: {len(built)} buildings ({len(fp)} footprints, {inner} inside the real district) {kinds}, "
           f"{nm} mosques, {len(gap)} gap streets + {len(grid)} grid streets, {len(changed)} real streets joined, "
           f"{len(wet)} waters ({sum(len(g.exterior.coords) for g in wet)} points), grid {math.degrees(ang):.0f} deg; "

@@ -180,7 +180,7 @@ def neighbour(city, half, rb, wet, rng, looks):
             if part.geom_type != "LineString" or part.length < 10:
                 continue
             streets.append({"pts": [[round(x, 2), round(z, 2)] for x, z in part.coords], "width": s["width"], "kind": s["kind"],
-                            "name": "", "name_ar": "", "src": "gen"})
+                            "name": s.get("name", ""), "name_ar": s.get("name_ar", ""), "src": "gen"})
     return out, streets
 
 

@@ -144,9 +144,12 @@ Dubai and Deira (scenes/maps/styles/gulf.gd): the creek's abra and trading dhow
 (assets/models/gulf_abra_01, gulf_dhow_01) were modelled in Blender for World of Warriors by
 tools/assets/blender/props_gulf.py, with the CC0 Weathered Brown Planks, Old Planks 02 and Hessian
 230 sets credited above. The ground round the two real districts was built for World of Warriors
-by tools/maps/gulf_grow.py and tools/maps/gulf_real.py: the buildings past each district are
-Microsoft Global ML Building Footprints (2026-02-03 release, UnitedArabEmirates tile 123023130,
-ODbL 1.0, kept cut to each city in tools/maps/footprints/), the creek and the Gulf are worked out
-from where those footprints and the OpenStreetMap streets and buildings credited above leave the
-ground open, and the streets past each district follow the gaps between the footprints; the rest
-(where the footprints are missing) is generated.
+by tools/maps/gulf_grow.py, tools/maps/gulf_osm.py and tools/maps/gulf_real.py: Bur Dubai's and
+Deira's streets (with their names), buildings, mosques and shops past each district are
+OpenStreetMap's (© OpenStreetMap contributors, ODbL 1.0; a BBBike extract of Dubai of 2026-12-12,
+kept cut to each city in tools/maps/osm_gulf/); where the map has no building, Microsoft Global ML
+Building Footprints (2026-02-03 release, UnitedArabEmirates tile 123023130, ODbL 1.0, kept cut to
+each city in tools/maps/footprints/); the creek and the Gulf are worked out from where those
+footprints and the OpenStreetMap streets and buildings credited above leave the ground open, and
+the streets past each district where the map has none follow the gaps between the footprints; the
+rest (where both are missing) is generated.

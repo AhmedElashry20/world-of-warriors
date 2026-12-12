@@ -56,7 +56,7 @@ func test_real_footprints_and_creek() -> void:
 		var fp := 0
 		var across := 0
 		for b: Dictionary in c.data["buildings"]:
-			fp += 1 if int(b.get("fp", 0)) == 1 else 0
+			fp += 1 if int(b.get("fp", 0)) in [1, 3] else 0
 			across += 1 if int(b.get("fp", 0)) == 2 else 0
 		check(fp > 300, "%s: footprints round the district (%d)" % [city, fp])
 		check(across > 30, "%s: the other district's buildings across the creek (%d)" % [city, across])
@@ -64,6 +64,46 @@ func test_real_footprints_and_creek() -> void:
 			check(c._in_water(at), "%s: water at %s" % [city, at])
 		for at: Vector2 in land[city]:
 			check(not c._in_water(at), "%s: Al Shindagha is land at %s" % [city, at])
+		c.free()
+
+
+## OpenStreetMap's own Bur Dubai and Deira round the districts (tools/maps/gulf_osm.py): the real
+## streets with their names, the real buildings, their mosques closed, their shops below; no
+## business's name anywhere (no brand in the game).
+func test_openstreetmap_ground() -> void:
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, true)
+		var osm := 0
+		var mosques := 0
+		var closed := 0
+		var shops := 0
+		var brands := 0
+		for b: Dictionary in c.data["buildings"]:
+			var names := (String(b.get("name", "")) + " " + String(b.get("name_ar", ""))).to_lower()
+			for w: String in ["bank", "hotel", "clinic", "mall", "بنك", "فندق", "مطعم"]:
+				if w in names:
+					brands += 1
+			if int(b.get("fp", 0)) != 3:
+				continue
+			osm += 1
+			shops += 1 if b.has("shops") and CityMap.GulfStyle.shop_building(c, b) else 0
+			if String(b["kind"]) == "mosque":
+				mosques += 1
+				var mid := CityMap.GulfStyle._mid(b["poly"])
+				for nc: PackedVector2Array in c.no_combat:
+					if Geometry2D.is_point_in_polygon(mid, nc):
+						closed += 1
+						break
+		var named := 0
+		for s: Dictionary in c.data["streets"]:
+			if s.has("osm") and String(s.get("name_ar", "")) != "":
+				named += 1
+		check(osm > 400, "%s: the map's own buildings (%d)" % [city, osm])
+		check(named > 100, "%s: the map's streets, named in Arabic (%d)" % [city, named])
+		check(mosques > 5 and closed == mosques, "%s: the map's mosques closed (%d of %d)" % [city, closed, mosques])
+		check(shops > 50, "%s: shops where the map has them (%d)" % [city, shops])
+		check(brands == 0, "%s: no business named (%d)" % [city, brands])
 		c.free()
 
 

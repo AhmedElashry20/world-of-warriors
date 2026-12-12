@@ -34,7 +34,12 @@ static func grow(city_name: String, data: Dictionary) -> void:
 		if i >= 0 and i < streets.size():
 			(streets[i] as Dictionary)["pts"] = corners[k]
 	streets.append_array(g["streets"])
-	(data["buildings"] as Array).append_array(g["buildings"])
+	# (The district's own buildings with a shop inside on OpenStreetMap: shops below, gulf_osm.py.)
+	var own: Array = data["buildings"]
+	for i: Variant in g.get("real_shops", []):
+		if int(i) >= 0 and int(i) < own.size():
+			(own[int(i)] as Dictionary)["shops"] = 1
+	own.append_array(g["buildings"])
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -314,7 +319,8 @@ static func shop_building(map: Node, b: Dictionary) -> bool:
 	if String(b.get("kind", "")) not in ["house", "commercial"] or int(b.get("levels", 1)) < 2:
 		return false
 	var kind := String(b.get("gulf", ""))
-	if kind == "coral":
+	# (A shop inside it on OpenStreetMap: shops below, even an old house's.)
+	if kind == "coral" and not b.has("shops"):
 		return false
 	if kind == "":
 		var r: Rect2 = HERITAGE.get(String(map.city), Rect2())
