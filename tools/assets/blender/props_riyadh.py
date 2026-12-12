@@ -17,6 +17,10 @@ Props:
   riyadh_dish_01        a satellite dish on a crossed-foot mast (all of them face south-west, at
                         the satellites, as on every roof in the city)
   riyadh_window_ac_01   a window air conditioner on two brackets, its back on the wall at Z = 0
+  riyadh_villa_wall_01  2 m of a villa's boundary wall in cream plaster: plinth, wall, coping, its
+                        middle at the origin along X (laid end to end round a villa)
+  riyadh_villa_gate_01  a villa's steel double gate between two plastered pillars, 3.2 m clear,
+                        its middle at the origin along X
 """
 import math
 import json
@@ -49,7 +53,7 @@ TINTS = {}
 
 
 def pbr(name, tex_set, scale=1.0, tint=None, res="1k"):
-    """A Principled material from a texture set (diff, nor_gl, rough), its UVs scaled."""
+    """A Principled material from a texture set's colour picture, its UVs scaled."""
     if tint:
         TINTS[name] = tint
     m = bpy.data.materials.new(name)
@@ -74,9 +78,8 @@ def pbr(name, tex_set, scale=1.0, tint=None, res="1k"):
     d = img("diff", True)
     if d:
         nt.links.new(d.outputs["Color"], bsdf.inputs["Base Color"])
-    r = img("rough", False)
-    if r:
-        nt.links.new(r.outputs["Color"], bsdf.inputs["Roughness"])
+    # (No roughness picture: Blender would export it as a new texture file for the phone to carry.)
+    bsdf.inputs["Roughness"].default_value = 0.9
     return m
 
 
@@ -360,11 +363,54 @@ def make_window_ac():
     return o
 
 
+VILLA_CREAM = (0.98, 0.88, 0.72)
+
+
+def make_villa_wall():
+    plaster = pbr("villa_plaster", "grey_plaster_03", tint=VILLA_CREAM)
+    parts = [box("plinth", (2.0, 0.3, 0.3), (0, 0, 0.15)),
+             box("wall", (2.0, 0.22, 2.3), (0, 0, 0.3 + 1.15)),
+             box("coping", (2.0, 0.32, 0.12), (0, 0, 2.66))]
+    for p in parts:
+        cube_uv(p, 2.0)
+        p.data.materials.clear()
+        p.data.materials.append(plaster)
+    return join(parts, "riyadh_villa_wall")
+
+
+def make_villa_gate():
+    plaster = pbr("villa_plaster", "grey_plaster_03", tint=VILLA_CREAM)
+    steel = palette("riyadh_gate_pal", [(0.025, 0.045, 0.035), (0.45, 0.34, 0.1)])
+    parts = []
+    for x in (-1.85, 1.85):
+        for p in (box("pillar", (0.5, 0.5, 2.9), (x, 0, 1.45)), box("cap", (0.62, 0.62, 0.14), (x, 0, 2.97))):
+            cube_uv(p, 2.0)
+            p.data.materials.clear()
+            p.data.materials.append(plaster)
+            parts.append(p)
+    # Two leaves: a frame, a sheet below, bars above, a gilded band and finials (as on the city's gates).
+    for side in (-1, 1):
+        cx = side * 0.8
+        frame = [box("f", (1.6, 0.06, 0.08), (cx, 0, 0.1)), box("f", (1.6, 0.06, 0.08), (cx, 0, 2.3)),
+                 box("f", (0.08, 0.06, 2.28), (cx - side * 0.76, 0, 1.2)), box("f", (0.08, 0.06, 2.28), (cx + side * 0.76, 0, 1.2)),
+                 box("sheet", (1.5, 0.03, 1.1), (cx, 0, 0.7))]
+        for p in frame:
+            palette_uv(p, steel, 0)
+        parts += frame
+        for k in range(7):
+            x = cx - 0.6 + k * 0.2
+            parts.append(palette_uv(box("bar", (0.035, 0.035, 1.05), (x, 0, 1.8)), steel, 0))
+            parts.append(palette_uv(box("tip", (0.07, 0.07, 0.1), (x, 0, 2.4)), steel, 1))
+        parts.append(palette_uv(box("band", (1.5, 0.05, 0.06), (cx, 0, 1.3)), steel, 1))
+    return join(parts, "riyadh_villa_gate")
+
+
 def main():
     stats = {}
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for pid, make in (("riyadh_roof_tank_01", make_roof_tank), ("riyadh_roof_tank_02", lambda: make_roof_tank(1)),
-                      ("riyadh_dish_01", make_dish), ("riyadh_window_ac_01", make_window_ac)):
+                      ("riyadh_dish_01", make_dish), ("riyadh_window_ac_01", make_window_ac),
+                      ("riyadh_villa_wall_01", make_villa_wall), ("riyadh_villa_gate_01", make_villa_gate)):
         if only and pid not in only:
             continue
         clear()
