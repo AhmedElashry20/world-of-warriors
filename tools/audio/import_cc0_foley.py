@@ -1,7 +1,7 @@
 """Prepare CC0 foley from OpenGameArt (and a few sounds made here) for the game's sky, jumps and
 footsteps. Presentation only.
 
-    python3 tools/audio/import_cc0_foley.py <downloads>
+    python3 tools/audio/import_cc0_foley.py <downloads> [steps|jumps|sky|impacts ...]
 
 <downloads> holds the packs as fetched from opengameart.org, each in its own folder (credits in
 CREDITS.md, "Engine, fonts and sounds"):
@@ -17,7 +17,8 @@ CREDITS.md, "Engine, fonts and sounds"):
 Each clip is mixed to mono, its silence trimmed, faded, normalised and written as 16-bit 44.1 kHz:
 footsteps as Ogg Vorbis into assets/audio/footsteps/ (the game decodes short Oggs once), one-shots
 and loops as WAV into assets/audio/world/. Made here from noise (no recording): the canopy's flutter
-and the transport plane's drone. Needs numpy and soundfile.
+and the transport plane's drone; and the ricochets' whine (into assets/audio/weapons/, with the
+rounds into water). Needs numpy and soundfile.
 """
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ import soundfile as sf
 ROOT = Path(__file__).resolve().parents[2]
 STEPS = ROOT / "assets" / "audio" / "footsteps"
 WORLD = ROOT / "assets" / "audio" / "world"
+WEAPONS = ROOT / "assets" / "audio" / "weapons"
 SR = 44100
 RNG = np.random.default_rng(20261212)
 
@@ -168,11 +170,46 @@ def sky(dl):
     write(WORLD / "plane_drone.wav", norm(loop_seam(lowpass(y, 5000.0)), -2.0), "WAV")
 
 
+def impacts(dl):
+    # A round into water: the three shortest splashes, their first 0.3 s, the low end thinned (a
+    # bullet's plop and spray, not a body going in).
+    for i, k in enumerate([9, 10, 6]):
+        y = trim(load(dl / "water/x" / f"splash_{k:02d}.ogg"), most=0.3)
+        write(WEAPONS / f"impact_water_{i + 1}.wav", norm(highpass(y, 260.0), -3.0), "WAV")
+    # Ricochets, made here (no recording): the tick of the round glancing off, then its whine as
+    # it tumbles away, a tone falling from 2.4-4 kHz to about a third of that with a fast warble
+    # (the tumble) and a little hiss, fading as it goes.
+    for i in range(4):
+        rng = np.random.default_rng(20261213 + i)
+        dur = rng.uniform(0.32, 0.6)
+        n = int(dur * SR)
+        t = np.arange(n) / SR
+        f0 = rng.uniform(2400.0, 4000.0)
+        f1 = f0 * rng.uniform(0.28, 0.42)
+        bend = rng.uniform(1.6, 2.6)
+        f = f1 + (f0 - f1) * (1.0 - t / dur) ** bend
+        f *= 1.0 + 0.025 * np.sin(2 * np.pi * rng.uniform(38.0, 60.0) * t)
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        env = np.minimum(t / 0.012, 1.0) * np.exp(-t / (dur * 0.42))
+        whine = (np.sin(phase) + 0.18 * np.sin(2 * phase + 1.1)) * env
+        hiss = highpass(RNG.standard_normal(n), 3000.0) * env * 0.05
+        tick = highpass(RNG.standard_normal(n), 1500.0) * np.exp(-t / 0.004) * 0.8
+        y = np.zeros(n + int(0.03 * SR))
+        y[:n] += tick
+        lag = int(rng.uniform(0.008, 0.02) * SR)
+        y[lag:lag + n] += (whine + hiss)[: len(y) - lag]
+        fade = int(0.03 * SR)
+        y[-fade:] *= np.linspace(1.0, 0.0, fade)
+        write(WEAPONS / f"ricochet_{i + 1}.wav", norm(y, -4.0), "WAV")
+
+
 def main():
+    # (Name parts after <downloads> to make only those: Vorbis encodes differ run to run, so a
+    # full run rewrites every footstep Ogg.)
     dl = Path(sys.argv[1])
-    steps(dl)
-    jumps(dl)
-    sky(dl)
+    parts = sys.argv[2:] or ["steps", "jumps", "sky", "impacts"]
+    for name in parts:
+        {"steps": steps, "jumps": jumps, "sky": sky, "impacts": impacts}[name](dl)
 
 
 if __name__ == "__main__":

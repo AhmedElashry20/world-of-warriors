@@ -13658,3 +13658,18 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 
 **Open**: no loot gives attachments yet; other players' suppressed shots need the shot message to
 carry the attachments (protocol change, with the lead).
+
+## 2026-12-13 — Rounds into water, ricochets, pooled muzzle flashes
+
+**Completed**
+- A round into a city's river or sea stops on its face (it used to hit the bed under it): a white
+  column thrown up and falling back, a ring of mist, a plop (3 takes); no hole.
+- Rounds glancing off metal (70% at a graze, 12% square) or stone (45% / 4%) fly on: a short
+  slow streak skimming off the face, a few sparks, and a falling whine (4 synthesised takes,
+  heard within 70 m).
+- Everyone else's muzzle flashes come from a pool of 8 (each shot made and freed a node).
+- New sounds: 7 clips, about 100 KB imported.
+
+**Files changed**: `scenes/range/range_fx.gd`, `scenes/range/range.gd` (the water height),
+`tools/audio/import_cc0_foley.py` (parts by name), `tools/impact_preview.gd`,
+`tests/unit/test_impacts.gd`, `assets/audio/weapons/{impact_water,ricochet}_*`.

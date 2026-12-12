@@ -3,7 +3,18 @@ extends Node3D
 ## Bullet presentation for everyone's shots: tracers, impact puffs, bullet holes, muzzle flashes
 ## and positional sound. Pooled so a long burst never allocates. Presentation only.
 
-enum Surface { NONE, SAND, CONCRETE, FLESH, METAL }
+enum Surface { NONE, SAND, CONCRETE, FLESH, METAL, WATER }
+## Rounds glancing off: below this |cos| between the round and the face it is a graze, and a graze
+## off metal or stone often flies on (a whine and a streak), a square hit rarely.
+const RICOCHET_GRAZE := 0.45
+const RICOCHET_ODDS := {Surface.METAL: Vector2(0.7, 0.12), Surface.CONCRETE: Vector2(0.45, 0.04)}
+## Heard this far off at most (the whine is a small sound; a voice for each far ricochet is wasted).
+const RICOCHET_HEARD := 70.0
+const RICOCHET_SPEED := 110.0
+## Muzzle flashes kept for others' shots (made once, not one node per shot).
+const MUZZLE_FLASHES := 8
+## The water's height at (x, z) where the map has raised water (-INF elsewhere): rounds stop on it.
+var water_height: Callable
 
 const TRACER_SPEED := 420.0
 const TRACER_LENGTH := 2.2
@@ -91,6 +102,8 @@ var _voice2d_i := 0
 ## Hit markers and kill confirms: on the UI bus, out of the room's reverb.
 var _ui_voice: AudioStreamPlayer
 var _flashes: Array = []
+var _muzzles: Array[MeshInstance3D] = []
+var _muzzle_i := 0
 ## Light thrown on the ground by muzzle flashes: [quad, time left].
 var _pools: Array = []
 var _sounds := {}
@@ -145,6 +158,16 @@ func _ready() -> void:
 		add_child(d)
 		_idle_hidden(d)
 		_dusts.append(d)
+	for i in MUZZLE_FLASHES:
+		var m := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.35, 0.35)
+		m.mesh = q
+		m.material_override = flash_material()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_muzzles.append(m)
 	_ball_mat = _streak_material(Color(1.6, 1.25, 0.7, 0.5))
 	_tracer_mat = _streak_material(Color(6.0, 1.2, 0.25, 1.0))
 	_glow_mat = _streak_material(Color(2.4, 0.3, 0.06, 0.5))
@@ -379,12 +402,88 @@ static func streak_alpha(tracer: bool, dark: float) -> float:
 func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 0) -> void:
 	var n: int = int(_rounds.get(shooter, 0)) + 1
 	_rounds[shooter] = n
+	# A round into the river or the sea stops on its face (the ray found the bed under it).
+	if hit != Surface.FLESH and water_height.is_valid():
+		var cut := water_cut(from, to, water_height)
+		if cut.is_finite():
+			to = cut
+			hit = Surface.WATER
+			normal = Vector3.UP
 	_tracer(from, to, is_tracer_round(n))
 	if hit != Surface.NONE:
 		impact(to, normal, hit)
+		if hit in RICOCHET_ODDS and randf() < ricochet_odds(to - from, normal, hit):
+			ricochet(to, to - from, normal)
+
+
+## Where the round from `from` to `to` meets the water's face, or Vector3.INF when it stays above
+## it (`height` gives the face at (x, z), -INF off the water). The end must be under the face and
+## the muzzle above it; the crossing is found by halving (ten steps: under a centimetre in 10 m).
+static func water_cut(from: Vector3, to: Vector3, height: Callable) -> Vector3:
+	var end: float = height.call(to.x, to.z)
+	if not (to.y < end) or not (from.y > float(height.call(from.x, from.z))):
+		return Vector3.INF
+	var lo := 0.0
+	var hi := 1.0
+	for i in 10:
+		var mid := (lo + hi) * 0.5
+		var p := from.lerp(to, mid)
+		if p.y > float(height.call(p.x, p.z)):
+			lo = mid
+		else:
+			hi = mid
+	var at := from.lerp(to, hi)
+	var face: float = height.call(at.x, at.z)
+	return Vector3(at.x, face if is_finite(face) else at.y, at.z)
+
+
+## The chance that a round coming along `dir` flies on off a face with `normal` of `hit`.
+static func ricochet_odds(dir: Vector3, normal: Vector3, hit: Surface) -> float:
+	if not hit in RICOCHET_ODDS or dir.length_squared() < 1e-6:
+		return 0.0
+	var odds: Vector2 = RICOCHET_ODDS[hit]
+	return odds.x if absf(dir.normalized().dot(normal)) < RICOCHET_GRAZE else odds.y
+
+
+## Which way a glancing round goes: off the face like a ball, but flatter (it skims), a little
+## off line (it tumbles).
+static func ricochet_dir(dir: Vector3, normal: Vector3, wobble := Vector3.ZERO) -> Vector3:
+	var d := dir.normalized()
+	if d.dot(normal) > 0.0:
+		normal = -normal
+	var out := d.bounce(normal)
+	out -= normal * out.dot(normal) * 0.6
+	return (out.normalized() + wobble * 0.25).normalized()
+
+
+## A round glancing off at `at`: a short streak flying on, a few sparks, and its whine.
+func ricochet(at: Vector3, dir: Vector3, normal: Vector3) -> void:
+	var wobble := Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1))
+	var away := ricochet_dir(dir, normal, wobble)
+	# (Slower than a round in flight, and short: a glancing round has lost most of its speed, and
+	# at the tracer's own pace it was gone before the next frame.)
+	_tracer(at, at + away * randf_range(5.0, 11.0), true, 0.0, RICOCHET_SPEED, 1.2)
+	var p := _puffs[_puff_i]
+	_puff_i = (_puff_i + 1) % _puffs.size()
+	p.global_position = at + normal * 0.03
+	p.direction = away
+	p.spread = 18.0
+	p.gravity = Vector3(0, -6.0, 0)
+	_setup_puff(p, 8, 0.18, Color(1.0, 0.85, 0.5, 1.0), 5.0, 10.0, SPARK_SIZE * 1.3, 2.5)
+	_emit(p)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(at) < RICOCHET_HEARD:
+		play_3d("ricochet_%d" % (randi() % 4 + 1), at, -5.0, 0.1)
 
 
 func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
+	# (A flying round the server put on the bed of the river: on its face.)
+	if hit == Surface.SAND and water_height.is_valid():
+		var face: float = water_height.call(at.x, at.z)
+		if at.y < face:
+			at.y = face
+			hit = Surface.WATER
+			normal = Vector3.UP
 	var p := _puffs[_puff_i]
 	_puff_i = (_puff_i + 1) % _puffs.size()
 	p.global_position = at + normal * 0.02
@@ -441,8 +540,27 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 			# CC0, the owner's download).
 			_setup_puff(p, 10, 0.16, Color(1.0, 0.82, 0.45, 1.0), 3.0, 8.0, SPARK_SIZE, 2.5)
 			play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
+		Surface.WATER:
+			# A thin white column thrown up and falling back, and a ring of mist low on the face.
+			p.direction = Vector3.UP
+			p.spread = 9.0
+			_setup_puff(p, 24, 0.8, lit(Color(0.9, 0.94, 0.98, 0.95), darkness), 3.5, 7.0, 0.42, 0.45)
+			p.gravity = Vector3(0, -9.8, 0)
+			p.damping_min = 0.5
+			p.damping_max = 1.5
+			var ring := _puffs[_puff_i]
+			_puff_i = (_puff_i + 1) % _puffs.size()
+			ring.global_position = at + Vector3(0, 0.03, 0)
+			ring.direction = Vector3.UP
+			ring.spread = 85.0
+			_setup_puff(ring, 10, 1.0, lit(Color(0.82, 0.88, 0.92, 0.6), darkness), 0.8, 2.0, 0.6, 0.35)
+			ring.gravity = Vector3(0, -1.0, 0)
+			ring.damping_min = 3.0
+			ring.damping_max = 5.0
+			_emit(ring)
+			play_3d("impact_water_%d" % (randi() % 3 + 1), at, -5.0, 0.08)
 	_emit(p)
-	if hit != Surface.FLESH:
+	if hit != Surface.FLESH and hit != Surface.WATER:
 		var h := _holes[_hole_i]
 		_hole_i = (_hole_i + 1) % _holes.size()
 		h.visible = true
@@ -791,13 +909,14 @@ static func _billow_texture() -> Texture2D:
 
 ## Muzzle flash at a world point (other players' rifles).
 func muzzle_flash(at: Vector3, facing: Vector3) -> void:
-	var m := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.35, 0.35)
-	m.mesh = q
-	m.material_override = flash_material()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	# (From the pool: until Dec 13 each shot of everyone else made and freed a node.)
+	var m := _muzzles[_muzzle_i]
+	_muzzle_i = (_muzzle_i + 1) % _muzzles.size()
+	for f: Array in _flashes:
+		if f[0] == m:
+			_flashes.erase(f)
+			break
+	m.visible = true
 	var cam := get_viewport().get_camera_3d()
 	var look := (cam.global_position - at).normalized() if cam else -facing
 	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
@@ -805,6 +924,7 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	# (Bigger at night: the flash stands out of the dark.)
 	m.scale = Vector3.ONE * lerpf(1.0, 1.6, darkness)
 	_flashes.append([m, 0.05])
+	played["muzzle_flash"] = played.get("muzzle_flash", 0) + 1
 	light_pool(at)
 
 
@@ -1212,7 +1332,7 @@ func _process_timed(dt: float) -> void:
 		if st == null:
 			continue
 		var t := _tracers[i]
-		st[2] += TRACER_SPEED * dt
+		st[2] += float(st[5]) * dt
 		var total: float = st[3]
 		if st[2] - TRACER_LENGTH > total:
 			t.visible = false
@@ -1233,11 +1353,16 @@ func _process_timed(dt: float) -> void:
 	for i in range(_flashes.size() - 1, -1, -1):
 		_flashes[i][1] -= dt
 		if _flashes[i][1] <= 0.0:
-			(_flashes[i][0] as Node).queue_free()
+			var f: Node3D = _flashes[i][0]
+			if f in _muzzles:
+				f.visible = false
+				f.scale = Vector3.ONE
+			else:
+				f.queue_free()
 			_flashes.remove_at(i)
 
 
-func _tracer(from: Vector3, to: Vector3, tracer := false) -> void:
+func _tracer(from: Vector3, to: Vector3, tracer := false, ahead := 1.5, speed := TRACER_SPEED, length := -1.0) -> void:
 	var total := from.distance_to(to)
 	var alpha := streak_alpha(tracer, darkness)
 	if total < 1.0 or alpha <= 0.01:
@@ -1253,7 +1378,7 @@ func _tracer(from: Vector3, to: Vector3, tracer := false) -> void:
 			var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
 			t.global_transform = Transform3D(Basis.looking_at(dir, up), from)
 			# Start a little ahead of the muzzle so it does not cover the sight.
-			_tracer_state[i] = [from, dir, 1.5, total, TRACER_ROUND_LENGTH if tracer else TRACER_LENGTH]
+			_tracer_state[i] = [from, dir, ahead, total, length if length > 0.0 else (TRACER_ROUND_LENGTH if tracer else TRACER_LENGTH), speed]
 			played["tracer" if tracer else "ball"] = played.get("tracer" if tracer else "ball", 0) + 1
 			return
 
