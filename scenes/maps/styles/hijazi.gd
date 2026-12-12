@@ -37,6 +37,7 @@ const FOOT_KINDS := ["footway", "pedestrian", "path", "steps", "living_street", 
 ## the fighting area's middle is chosen from the map's own houses, so the fight stays round the
 ## historic ones and not wherever the new houses come thickest.
 static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
+	_find_great_houses(data)
 	if data.get("infilled", false):
 		return 0
 	data["infilled"] = true
@@ -317,6 +318,34 @@ const BEAM := Color(0.27, 0.19, 0.12, 0.75)
 const COPING := Color(0.93, 0.91, 0.86)
 ## Of the window slots off a house's main wall, one in this many gets a roshan.
 const SIDE_ROSHAN := 3
+## The great houses' bare teak.
+const GREAT_WOOD := Color(0.29, 0.19, 0.11, 0.75)
+## Besides the named ones, one tall old house (four floors and more, from the map) in GREAT_SHARE.
+const GREAT_SHARE := 6
+## The great houses, by _house_key (filled before the facades are drawn; read from their threads).
+static var _great_houses := {}
+
+
+## The houses that get the tall rawasheen: the map's named houses and some of its other tall ones.
+static func _find_great_houses(data: Dictionary) -> void:
+	for b: Dictionary in data["buildings"]:
+		if String(b.get("kind", "")) != "house" or String(b.get("src", "")) == "gen":
+			continue
+		var named := String(b.get("name", "")) != "" or String(b.get("name_ar", "")) != ""
+		var poly := _poly(b["poly"])
+		var key := _house_key(poly)
+		if named or (int(b.get("levels", 1)) >= 4 and posmod(hash(key), GREAT_SHARE) == 0):
+			_great_houses[key] = true
+
+
+## A footprint's key whatever its winding, its first corner or a closing corner: its box's middle.
+static func _house_key(poly: PackedVector2Array) -> Vector2i:
+	var lo := poly[0]
+	var hi := poly[0]
+	for p in poly:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return Vector2i(roundi((lo.x + hi.x)), roundi((lo.y + hi.y)))
 
 
 ## One window slot of a hijazi house, floor f (1 up), at `at` on the wall: true when this draws it
@@ -328,6 +357,12 @@ static func bay(map: Node, st: SurfaceTool, main_wall: bool, f: int, k: int, at:
 		y0: float, floor_h: float, h: float, poly: PackedVector2Array) -> bool:
 	if k % 2 != 0:
 		return false
+	# A great house (Nasseef's, Matbouli's, Baeshen's...): one tall roshan from the first floor to
+	# under the roof on every second slot of every wall, in bare dark teak.
+	if _great_houses.has(_house_key(poly)):
+		if f == 1:
+			roshan(map, st, at, dir, out, y0 - 0.4, h - y0 - 0.2, GREAT_WOOD, 2.4 if main_wall else 2.0)
+		return true
 	var slot := hash(Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0)))
 	if not main_wall and posmod(slot, SIDE_ROSHAN) != 0:
 		return false
