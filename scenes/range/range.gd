@@ -277,6 +277,8 @@ const TAG_REACH := 1.4
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
+## Rising faster than this (m/s) on leaving the ground is a jump (its push-off is heard).
+const JUMP_HEARD_UP := 2.0
 const RUN_DUST_SPEED := 4.0
 ## Ticks an own grenade flies on the client before the server's copy must have arrived.
 const PREDICTED_GRENADE_TICKS := 90
@@ -694,6 +696,9 @@ func _ready() -> void:
 		amb.session = self
 		add_child(amb)
 		_fx.ambience = amb
+		var sky_audio := SkyAudio.new()
+		sky_audio.session = self
+		add_child(sky_audio)
 		add_child(AirFx.new())
 		_haze = HeatHaze.new()
 		add_child(_haze)
@@ -6599,8 +6604,11 @@ func _local_effects(res: Dictionary) -> void:
 		_note_ducks(origin, origin + dir * dist, local_player.peer_id)
 		if shot_i % per != 0:
 			continue
-		_fx.light_pool(vm.muzzle_global() if vm else origin)
-		_fx.gunshot(w.data.sound_kind(), Vector3.ZERO, true, w.data.sound_pitch)
+		# Through a suppressor (Attachments): no flash lighting the ground, the can's quiet take.
+		var canned := w.mods & Attachments.SUPPRESSOR != 0
+		if not canned:
+			_fx.light_pool(vm.muzzle_global() if vm else origin)
+		_fx.gunshot(w.data.sound_kind(), Vector3.ZERO, true, w.data.sound_pitch, canned)
 		if vm:
 			vm.fire(w.data, w.ads)
 		local_player.kick(deg_to_rad(w.data.camera_punch))
@@ -7158,17 +7166,25 @@ func _footsteps() -> void:
 	for id in players:
 		var p: NetPlayer = players[id]
 		var pos := p.global_position
-		# [last place, distance since the last step, fastest fall since leaving the ground]
-		var s: Array = _strides.get_or_add(id, [pos, 0.0, 0.0])
+		# [last place, distance since the last step, fastest fall since leaving the ground, on the
+		# ground last frame]
+		var s: Array = _strides.get_or_add(id, [pos, 0.0, 0.0, true])
 		var moved := Vector2(pos.x - s[0].x, pos.z - s[0].z).length()
 		s[0] = pos
+		var was_down: bool = s[3]
+		s[3] = p.grounded
 		if p.alive and not p.grounded:
+			# Pushing off in a jump (not walking off a ledge, nor a drop from the plane): the kit's rustle.
+			if was_down and p.velocity.y > JUMP_HEARD_UP and moved <= 2.0:
+				_fx.jump(pos, -6.0 if p != local_player else -14.0)
 			s[2] = maxf(s[2], -p.velocity.y)
 			continue
 		# Back on the ground after a jump, a drop or a dive: a thump and a cloud of sand.
 		if p.alive and s[2] > LANDING_FALL and moved <= 2.0:
 			var land_on := _ground_name(pos)
-			_fx.step(pos, land_on, 0.0 if p != local_player else -6.0, _indoors(pos))
+			var own_db := 0.0 if p != local_player else -6.0
+			_fx.step(pos, land_on, own_db, _indoors(pos))
+			_fx.land(pos, s[2], own_db - 2.0)
 			var land_dust := RangeFx.step_dust(land_on)
 			if land_dust > 0.0:
 				_fx.dust(pos, clampf(s[2] / 6.0, 0.8, 1.6) * (0.4 + 0.6 * land_dust), p.velocity, dust_light(pos))
@@ -7233,17 +7249,21 @@ func dust_light(pos: Vector3) -> float:
 	return day * (0.5 if shaded else 1.0)
 
 
-## What the ground under `pos` is for the ears and the dust: "stone" on a floor of stone or metal,
-## else on ground tagged sand what the city's ground grid says (road, gravel, grass, rock, water,
-## sand: the same query the movement rules use), "sand" elsewhere.
+## What the ground under `pos` is for the ears and the dust: "metal" on a metal floor, "stone" on
+## stone, else on ground tagged sand what the city's ground grid says (road, gravel, grass, rock,
+## water, sand: the same query the movement rules use), "sand" elsewhere. One ray down.
 func _ground_name(pos: Vector3) -> String:
-	if _ground_hard(pos):
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty() or not r["collider"]:
+		return "sand"
+	var surface: int = r["collider"].get_meta("surface", 1)
+	if surface == RangeFx.Surface.METAL:
+		return "metal"
+	if surface == RangeFx.Surface.CONCRETE:
 		return "stone"
-	if roads != null:
-		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
-		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		if not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.SAND:
-			return roads.surface_at(pos.x, pos.z)
+	if surface == RangeFx.Surface.SAND and roads != null:
+		return roads.surface_at(pos.x, pos.z)
 	return "sand"
 
 

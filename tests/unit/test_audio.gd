@@ -23,10 +23,14 @@ func test_every_chosen_sound_exists() -> void:
 		kinds[(load("res://data/weapons/%s.tres" % p) as WeaponData).sound_kind()] = true
 	for w in WeaponCatalog.weapons():
 		kinds[w.sound_kind()] = true
-	check_eq(kinds.keys().size(), 6, "six kinds of shot: %s" % str(kinds.keys()))
+	# Six kinds by category, and from 2026-12-12 a recording per family of model (AK-pattern rifle,
+	# machine pistol, .45, revolver, light machine gun, 7.62x51 rifle).
+	check_eq(kinds.keys().size(), 12, "twelve kinds of shot: %s" % str(kinds.keys()))
 	for kind: String in kinds:
 		for d in [0.0, 200.0]:
 			check(sounds.has(RangeFx.gunshot_sound(kind, d)), "%s at %.0f m has a recording" % [kind, d])
+		check(sounds.has(kind + "_sup"), "%s has a suppressed take" % kind)
+		check(AudioMix.data()["weapons"]["prefixes"].has(kind), "%s is routed as gunfire" % kind)
 	for i in 20:
 		for hard in [false, true]:
 			var name := RangeFx.step_sound(hard)
@@ -281,10 +285,11 @@ func test_weapons_bus() -> void:
 	var w := AudioServer.get_bus_index(AudioSetup.WEAPONS)
 	check(w > 0 and AudioServer.get_bus_send(w) == AudioSetup.SFX and AudioServer.get_bus_effect(w, 0) is AudioEffectCompressor, "a Weapons bus: a compressor, into SFX")
 	var sounds := RangeFx.load_sounds()
-	for kind in ["rifle", "pistol", "shotgun", "smg", "sniper", "dmr"]:
+	for kind in ["rifle", "pistol", "shotgun", "smg", "sniper", "dmr", "ak", "mp", "pistol45", "revolver", "lmg", "battle"]:
 		for d in [0.0, 200.0]:
 			var name := RangeFx.gunshot_sound(kind, d)
 			check_eq(AudioSetup.bus_for(name, false), AudioSetup.WEAPONS, "%s is gunfire" % name)
+		check_eq(AudioSetup.bus_for(kind + "_sup", false), AudioSetup.WEAPONS, "%s_sup is gunfire" % kind)
 	check_eq(AudioSetup.bus_for("explosion_close", false), AudioSetup.WEAPONS, "a blast is on Weapons")
 	check_eq(AudioSetup.bus_for("rifle_close", true), AudioSetup.MUFFLED, "gunfire behind a wall is muffled")
 	check_eq(AudioSetup.bus_for("footstep_gravel_1", false), AudioSetup.SFX, "a step is on SFX")
@@ -308,3 +313,58 @@ func test_room_from_data() -> void:
 	check(rv.room_size > AudioMix.num("room", "room_size_open"), "a room is bigger than the open air's tail")
 	AudioSetup.set_enclosure(0.0)
 	check(rv.wet == 0.0 and is_equal_approx(rv.room_size, AudioMix.num("room", "room_size_open")), "open air: dry, the short tail")
+
+
+## A shot through a suppressor (2026-12-12): its own quiet take, a near sound only.
+func test_suppressed_shot() -> void:
+	var near := RangeFx.suppressed_db(0.0)
+	var mid := RangeFx.suppressed_db(30.0)
+	check(near > mid, "quieter further off (%.1f dB at 0 m, %.1f at 30 m)" % [near, mid])
+	check(near <= -3.0, "our own suppressed shot plays well under an open one (%.1f dB against -1)" % near)
+	check(RangeFx.suppressed_db(AudioMix.num("weapons", "suppressed_reach_m", 60.0) + 1.0) == -INF, "not heard beyond its reach")
+	var sounds := RangeFx.load_sounds()
+	for kind in ["rifle", "ak", "pistol", "smg", "mp", "sniper", "shotgun", "lmg", "battle"]:
+		var st: AudioStream = sounds.get(kind + "_sup")
+		var open: AudioStream = sounds.get(kind + "_close")
+		check(st != null and open != null and st.get_length() < open.get_length(), "%s's suppressed take is shorter than its open one" % kind)
+
+
+## Each family of model sounds as itself (2026-12-12): the catalog's AK-pattern rifles, machine
+## pistols, revolvers and heavy pistols are not their category's template recording.
+func test_model_sounds() -> void:
+	var by_id := {}
+	for w in WeaponCatalog.weapons():
+		by_id[w.id] = w
+	check_eq((by_id["ar_01"] as WeaponData).sound_kind(), "ak", "an AK-pattern rifle")
+	check_eq((by_id["ar_02"] as WeaponData).sound_kind(), "rifle", "an M4-pattern rifle keeps the 5.56")
+	check_eq((by_id["smg_03"] as WeaponData).sound_kind(), "mp", "a Mac10-pattern machine pistol")
+	check_eq((by_id["smg_01"] as WeaponData).sound_kind(), "smg", "an MP5-pattern keeps the 9 mm")
+	check_eq((by_id["pst_01"] as WeaponData).sound_kind(), "pistol", "a 9 mm pistol")
+	check_eq((by_id["pst_02"] as WeaponData).sound_kind(), "pistol45", "a .45 pistol")
+	var heavy := by_id["pst_03"] as WeaponData
+	check(heavy.sound_kind() == "pistol45" and heavy.sound_pitch < 1.0, "a heavy pistol: the .45 played lower")
+	check_eq((by_id["pst_04"] as WeaponData).sound_kind(), "revolver", "a revolver")
+	check_eq((by_id["pst_05"] as WeaponData).sound_kind(), "mp", "a machine pistol")
+	check_eq((by_id["snp_01"] as WeaponData).sound_kind(), "sniper", "sniper rifles keep theirs")
+
+
+## The drop: its three loops loop, the dive roars louder and higher, the canopy flutters louder
+## pulled down fast, a hard landing past land_hard_fall, and each has its recording.
+func test_sky_audio() -> void:
+	for path: String in [SkyAudio.WIND, SkyAudio.FLAP, SkyAudio.DRONE]:
+		var s := load(path) as AudioStreamWAV
+		check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s loops" % path.get_file())
+	check(load(SkyAudio.OPEN) is AudioStreamWAV, "the parachute's crack loads")
+	check(AudioMix.sky_wind_db(30.0) > AudioMix.sky_wind_db(12.0) + 6.0, "a full dive is much louder than a slow fall")
+	check(AudioMix.sky_wind_pitch(30.0) > AudioMix.sky_wind_pitch(12.0), "and higher")
+	check(AudioMix.flap_db(7.0) > AudioMix.flap_db(2.4), "the canopy flutters louder sinking fast")
+	check_eq(AudioMix.landing_kind(4.0), "soft", "a jump lands soft")
+	check_eq(AudioMix.landing_kind(12.0), "hard", "a drop from a roof lands hard")
+	var sounds := RangeFx.load_sounds()
+	for i in 20:
+		check(sounds.has(RangeFx.landing_sound(4.0)) and sounds.has(RangeFx.landing_sound(12.0)), "landing recordings exist")
+	for n: String in ["jump_kit_1", "jump_kit_2"]:
+		check(sounds.has(n), "%s exists" % n)
+	check(RangeFx.STEP_GROUNDS.has("metal") and RangeFx.step_dust("metal") == 0.0, "a metal floor has its own steps, no dust")
+	check(String(RangeFx.step_sound_for("grass")[0]).begins_with("footstep_grass"), "grass has its own steps")
+	check(String(RangeFx.step_sound_for("water")[0]).begins_with("footstep_water"), "wading has its own steps")

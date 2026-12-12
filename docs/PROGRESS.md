@@ -13683,3 +13683,21 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Cost (gait_cost.gd, 3 runs each, median): 4 to 80 m 17.7 us a soldier (before 17.1), all near 25.7 us
   (23.8): within the machine's noise, at most ~2 us.
 - Render: world-of-warriors-renders/soldiers/hit_before_after.jpg.
+
+## 2026-12-13 — Weapon sounds per type, sky audio, attachments shown on the gun
+
+**Completed**
+- 12 gunshot kinds, near and far, each with a suppressed take (muffled, no far echo, no flash);
+  sky audio (cabin drone, flyover from the ground, free-fall wind by speed, chute open and flap);
+  jump and landing (light / hard); footsteps on grass, water and metal (61 clips, +1.44 MB).
+- Attachments drawn on the first-person gun: suppressor or compensator on the muzzle (the shot
+  and flash move to its end), vertical grip under the handguard (the hand moves to it), longer
+  magazine following the magazine's own curve and riding the reload. Procedural, merged per
+  material: +2 to +4 meshes on the gun in hand, no APK size change.
+
+**Files changed**: `scenes/range/{attachment_model,viewmodel,range_fx,sky_audio,range}.gd`,
+`core/audio_mix.gd`, `core/weapons/weapon_catalog.gd`, `data/audio/mix.json`,
+`tools/attachment_preview.gd`, `tools/audio/*`, `assets/audio/*`, tests.
+
+**Open**: no loot gives attachments yet; other players' suppressed shots need the shot message to
+carry the attachments (protocol change, with the lead).

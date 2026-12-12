@@ -852,6 +852,39 @@ func step(at: Vector3, ground: Variant, volume_db: float, indoor := false) -> vo
 	played[heard] = played.get(heard, 0) + 1
 
 
+## Landing after a fall at `fall` m/s (AudioMix.landing_kind): the body's thud on the ground,
+## heavier from a drop or a dive, with the step for the ground's own sound (Range._footsteps).
+func land(at: Vector3, fall: float, volume_db: float) -> void:
+	_body_sound(landing_sound(fall), at, volume_db, "land_" + AudioMix.landing_kind(fall))
+
+
+## Leaving the ground in a jump: the kit's rustle (vest, sling, mags) as the legs push off.
+func jump(at: Vector3, volume_db: float) -> void:
+	_body_sound("jump_kit_%d" % (1 + randi() % 2), at, volume_db, "jump")
+
+
+static func landing_sound(fall: float) -> String:
+	if AudioMix.landing_kind(fall) == "hard":
+		return "land_hard_%d" % (1 + randi() % 3)
+	return "land_%d" % (1 + randi() % 4)
+
+
+## A sound of the body (landing, jumping) on the steps' voices, so it never adds a voice.
+func _body_sound(name: String, at: Vector3, volume_db: float, heard: String) -> void:
+	var s: AudioStream = _sounds.get(name)
+	if s == null:
+		return
+	var v := _steps[_step_i]
+	_step_i = (_step_i + 1) % _steps.size()
+	v.stream = s
+	v.global_position = at
+	_through_walls(v, at)
+	v.volume_db = volume_db
+	v.pitch_scale = randf_range(0.94, 1.06)
+	v.play()
+	played[heard] = played.get(heard, 0) + 1
+
+
 ## Every sound in SOUND_DIRS by name (file name without extension); the short Ogg ones (the
 ## footsteps) decoded once into WAVs in memory (decoded_ogg).
 static func load_sounds() -> Dictionary:
@@ -868,8 +901,8 @@ static func load_sounds() -> Dictionary:
 
 ## A short Ogg Vorbis recording as a WAV of the same samples (16 bits, at the mix rate it is
 ## played at), decoded once and kept: every play() of an Ogg stream sets its decoder up again
-## (0.44 ms a footstep on this machine, against 3 us for a WAV), and a match plays the 43
-## footsteps (8 s of sound in all, about 1.4 MB as WAVs) dozens of times a second. Played back,
+## (0.44 ms a footstep on this machine, against 3 us for a WAV), and a match plays the 61
+## footsteps (12.5 s of sound in all, about 1.2 MB as WAVs) dozens of times a second. Played back,
 ## the WAV gives the Ogg's own samples to a 16-bit step, two frames (45 us) later. Looped or longer
 ## ones (OGG_AS_WAV_MOST seconds) are left as they are.
 const OGG_AS_WAV_MOST := 3.0
@@ -984,18 +1017,18 @@ static func step_sound(hard: bool, indoor := false) -> String:
 
 
 ## What a step sounds like on each ground (CLAUDE.md "Surfaces"): [recording prefix, how many, pitch,
-## dB]. The repo has recordings for stone (boots), sand and earth (gravel), concrete and snow, and
-## none for grass or a shallow's splash, so those reuse the closest: grass is the snow's soft crunch
-## played lower and quieter, gravel the gravel played higher and louder (small stones), rock the
-## concrete's clack a little lower, water the splash a long way up and quiet (a wader's slap).
+## dB]. Stone is boots, sand and earth gravel, gravel the gravel played higher and louder (small
+## stones), rock the concrete's clack a little lower. Grass, a shallow's wading and a metal floor
+## (a roof, a tank, a container) have their own CC0 recordings (tools/audio/import_cc0_foley.py).
 const STEP_GROUNDS := {
 	"stone": ["footstep_boots_%03d", 9, 1.0, 0.0],
 	"road": ["footstep_boots_%03d", 9, 1.0, 0.0],
 	"sand": ["footstep_gravel_%03d", 10, 1.0, 0.0],
 	"gravel": ["footstep_gravel_%03d", 10, 1.14, 1.5],
-	"grass": ["footstep_snow_%03d", 5, 0.8, -5.0],
+	"grass": ["footstep_grass_%03d", 6, 1.0, -3.0],
 	"rock": ["footstep_concrete_%03d", 5, 0.9, 0.0],
-	"water": ["splash_out", 0, 1.7, -11.0],
+	"water": ["footstep_water_%03d", 4, 1.0, -5.0],
+	"metal": ["footstep_metal_%03d", 8, 1.0, -1.0],
 }
 
 
@@ -1018,7 +1051,7 @@ static func step_sound_for(ground: String, indoor := false) -> Array:
 
 ## Whether a step on `ground` kicks up dust, and how much of a sand step's (0..1).
 static func step_dust(ground: String) -> float:
-	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0}.get(ground, 0.0) as float
+	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0, "metal": 0.0}.get(ground, 0.0) as float
 
 
 ## Sound's speed in air (m/s), and the distance from which its delay is played (nearer, it is under
@@ -1035,8 +1068,12 @@ static func sound_delay(distance: float) -> float:
 ## A gunshot of recording `kind` ("rifle", "pistol") played at `pitch`: our own in 2D, others'
 ## at the muzzle, with the far recording when the listener is beyond FAR_SHOT, and heard late by
 ## the time the sound takes to get here (PUBG's: a shot 200 m off is seen 0.6 s before it is heard,
-## after the crack of its bullet going by).
-func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
+## after the crack of its bullet going by). Through a suppressor (`suppressed`): the kind's
+## suppressed take, quieter, with no echo, and not heard at all beyond suppressed_reach_m.
+func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0, suppressed := false) -> void:
+	if suppressed:
+		_suppressed_shot(kind, at, own, pitch)
+		return
 	if own:
 		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
 		_echo(kind, 0.0, pitch)
@@ -1049,6 +1086,37 @@ func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))
 		return
 	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch)
+
+
+## The suppressed take of a shot of `kind` ("<kind>_sup"), the kind's close take if it has none.
+func suppressed_sound(kind: String) -> String:
+	var sup := kind + "_sup"
+	return sup if _sounds.has(sup) else gunshot_sound(kind, 0.0)
+
+
+## How loud a suppressed shot is heard (dB) from `distance` metres (0: our own); -INF beyond its
+## reach (AudioMix weapons.suppressed_*: the can keeps it a near sound).
+static func suppressed_db(distance: float) -> float:
+	var reach := AudioMix.num("weapons", "suppressed_reach_m", 60.0)
+	if distance > reach:
+		return -INF
+	var near := AudioMix.num("weapons", "suppressed_db", -6.0)
+	var far := AudioMix.num("weapons", "suppressed_far_db", -14.0)
+	return lerpf(near, far, clampf(distance / maxf(reach, 1.0), 0.0, 1.0))
+
+
+func _suppressed_shot(kind: String, at: Vector3, own: bool, pitch: float) -> void:
+	var sound := suppressed_sound(kind)
+	played["suppressed"] = played.get("suppressed", 0) + 1
+	if own:
+		play_2d(sound, suppressed_db(0.0), 0.04, pitch)
+		return
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(at) if cam else 0.0
+	var db := suppressed_db(d)
+	if db == -INF:
+		return
+	play_3d(sound, at, db, 0.04, pitch)
 
 
 ## A soldier's shout in the fight (VoiceLines, in Arabic: `key` in `speaker`'s voice): heard from
