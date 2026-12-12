@@ -146,3 +146,10 @@ func test_vault_clip_in_and_out_of_the_vault() -> void:
 	check(SoldierModel.vault_clip_weight(-1.0) == 0.0 and SoldierModel.vault_clip_weight(1.0) == 0.0, "not vaulting: none")
 	check(SoldierModel.vault_clip_weight(0.5) == 1.0, "over the top: all of it")
 	check(SoldierModel.vault_clip_weight(0.03) < 0.5 and SoldierModel.vault_clip_weight(0.95) < 0.5, "eased in from the run and out to the landing")
+
+
+func test_far_soldiers_animated_less_often() -> void:
+	check(SoldierModel.anim_every(10.0 * 10.0) == 1 and SoldierModel.anim_every(40.0 * 40.0) == 2, "near every frame, past 25 m every other")
+	check(SoldierModel.anim_every(80.0 * 80.0) == 3 and SoldierModel.anim_every(200.0 * 200.0) == 4, "past 60 m every third, past 120 m every fourth")
+	for d: float in [10.0, 40.0, 80.0, 200.0]:
+		check(RigCopy.every_for(d) == SoldierModel.anim_every(d * d) or d < 25.0 and RigCopy.every_for(d) == 1, "the drawn body posed as often as its clips advance (%d m)" % d)

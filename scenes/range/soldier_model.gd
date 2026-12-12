@@ -405,7 +405,23 @@ func _ready() -> void:
 ## frame by both frames' time, each body on its own turn, as RigCopy poses NIMR past EVERY_OTHER_FROM:
 ## at that distance no one sees a step's in-between, and the far bodies' clips cost half (the tactical
 ## walk and jog play eight clips in step, 70 % more than the old walks: tools/animation/gait_cost.gd).
+## Farther still, every third frame past ANIM_THIRD_FROM and every fourth past ANIM_QUARTER_FROM (a
+## soldier there is a few dozen pixels tall on a phone; most of a 100-player match is that far).
 const ANIM_HALF_FROM := 25.0
+const ANIM_THIRD_FROM := 60.0
+const ANIM_QUARTER_FROM := 120.0
+
+
+## Every how many frames a body this far from the eye (squared metres) is animated: 1 near, 2 past
+## ANIM_HALF_FROM, 3 past ANIM_THIRD_FROM, 4 past ANIM_QUARTER_FROM.
+static func anim_every(dist_sq: float) -> int:
+	if dist_sq > ANIM_QUARTER_FROM * ANIM_QUARTER_FROM:
+		return 4
+	if dist_sq > ANIM_THIRD_FROM * ANIM_THIRD_FROM:
+		return 3
+	if dist_sq > ANIM_HALF_FROM * ANIM_HALF_FROM:
+		return 2
+	return 1
 var _anim_lod := false
 var _anim_owed := 0.0
 ## For measuring (tools/animation/gait_cost.gd): the time spent advancing the clips (microseconds).
@@ -417,8 +433,8 @@ func _process(delta: float) -> void:
 		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
-	var far := cam != null and cam.global_position.distance_squared_to(global_position) > ANIM_HALF_FROM * ANIM_HALF_FROM
-	if far and (Engine.get_process_frames() + get_instance_id()) % 2 == 0:
+	var every := anim_every(cam.global_position.distance_squared_to(global_position)) if cam != null else 1
+	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
 	_tree.advance(_anim_owed)
@@ -449,6 +465,8 @@ func _wear_nimr(avatar: Node3D) -> void:
 		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR.)
 		mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
 	var copy := RigCopy.new()
+	# (Posed on the frames this body's clips advance: _process.)
+	copy.turn = get_instance_id()
 	add_child(copy)
 	var to: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
 	copy.setup(skeleton, to)

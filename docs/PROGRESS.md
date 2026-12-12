@@ -13709,3 +13709,15 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   hits, kneel, vault) together: 4 to 80 m ~21 us a soldier (stages before them ~17), all near ~30 us (~22);
   20 soldiers ~0.1..0.15 ms a frame more.
 - Render: world-of-warriors-renders/soldiers/vault_before_after.jpg.
+
+### 2026-12-12 (night, feature/soldiers) — Far soldiers animated less often
+- **Three steps of animation distance instead of two**: a soldier's clips advance every frame within 25 m,
+  every other frame past 25 m (as before), every third past 60 m and every fourth past 120 m
+  (SoldierModel.anim_every); the drawn NIMR body is posed on the same frames (RigCopy.every_for, its
+  `turn` set to the soldier's id, so the copy never lags the clips). At 120 m a soldier is a few dozen
+  pixels tall on a phone; 15 poses a second there is not seen.
+- tools/animation/gait_cost.gd: a third spread, 20 soldiers 4 to 194 m (most of a match is far), and the
+  copy to the drawn bodies timed too.
+- Cost, 20 soldiers 4 to 194 m: clips 0.385 -> 0.293 ms a frame, copy to NIMR 0.218 -> 0.172 ms: 0.60 ->
+  0.47 ms (~22 % less). Near ones (all within 25 m) unchanged.
+- Tests: run_tests 607, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.

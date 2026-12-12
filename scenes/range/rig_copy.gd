@@ -115,6 +115,23 @@ func setup(from: Skeleton3D, to: Skeleton3D, map: Array = MAP, aim: Dictionary =
 
 const FINGERS_WITHIN := 8.0
 const EVERY_OTHER_FROM := 22.0
+## Past these (m) every third and every fourth frame (as SoldierModel.anim_every advances the clips).
+const EVERY_THIRD_FROM := 60.0
+const EVERY_FOURTH_FROM := 120.0
+## Whose turn the frames are (SoldierModel sets its own id, so the body is posed on the frames its
+## clips advance); 0: this copy's own id.
+var turn := 0
+
+
+## Every how many frames a body `away` metres from the eye is posed.
+static func every_for(away: float) -> int:
+	if away > EVERY_FOURTH_FROM:
+		return 4
+	if away > EVERY_THIRD_FROM:
+		return 3
+	if away > EVERY_OTHER_FROM:
+		return 2
+	return 1
 static var _eye := Vector3.INF
 static var _eye_frame := -1
 ## The first pair that is a finger (they come last in the map); -1: none.
@@ -194,14 +211,16 @@ func _copy_now() -> void:
 		b.influence = a.influence
 	# How far the body is from the eye, looked up once a frame for every copy. Past FINGERS_WITHIN
 	# the fingers keep their last pose (30 of the 52 bones: nobody sees a finger move at ten
-	# metres); past EVERY_OTHER_FROM the body is posed every other frame (each body its own turn).
+	# metres); past EVERY_OTHER_FROM the body is posed every other frame (each body its own turn), every
+	# third past EVERY_THIRD_FROM and every fourth past EVERY_FOURTH_FROM.
 	var frame := Engine.get_process_frames()
 	if frame != _eye_frame:
 		_eye_frame = frame
 		var cam := dst.get_viewport().get_camera_3d() if dst.is_inside_tree() else null
 		_eye = cam.global_position if cam else Vector3.INF
 	var away := dst.global_position.distance_to(_eye) if _eye != Vector3.INF else 0.0
-	if away > EVERY_OTHER_FROM and (frame + get_instance_id()) % 2 == 0 and _posed_once:
+	var every := every_for(away)
+	if every > 1 and (frame + (turn if turn != 0 else get_instance_id())) % every != 0 and _posed_once:
 		return
 	_posed_once = true
 	var count := _pairs.size() if away <= FINGERS_WITHIN or _first_finger < 0 else _first_finger
