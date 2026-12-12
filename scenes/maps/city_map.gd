@@ -1542,6 +1542,10 @@ func _buildings() -> void:
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
+		# Damascus: thin courses of dark stone (ablaq) along the foot of the mosques', churches' and
+		# public buildings' walls, in their own stone (DamasceneStyle.paint_ablaq).
+		if st and kind in ["mosque", "public", "worship"] and not great and String(data.get("style", "")) == "damascene" and DamasceneStyle.painted_ablaq(data):
+			DamasceneStyle.paint_ablaq(self, st, poly, h)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
 		# every machine picks the same).
 		var foot := absf(_area(poly))
@@ -3240,19 +3244,6 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		longest = door
 	var style := String(data.get("style", ""))
 	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
-	# Damascus: the mosques' and public buildings' walls in bands of dark and pale stone (ablaq).
-	# (Now in the stone itself where a city has it, DamasceneStyle.painted_ablaq.)
-	if style == "damascene" and kind in ["mosque", "public", "worship"] and DamasceneStyle.painted_ablaq(data):
-		for band in int(minf(h, 9.0) / 0.9):
-			var y := 0.45 + band * 0.9
-			for i in n:
-				var a2 := poly[i]
-				var b2 := poly[(i + 1) % n]
-				var e2 := a2.distance_to(b2)
-				if e2 < 0.5:
-					continue
-				var d2 := (b2 - a2) / e2
-				_opening(st, (a2 + b2) * 0.5, d2, Vector2(d2.y, -d2.x), e2, y, 0.42, Color(0.22, 0.2, 0.19))
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -3962,7 +3953,8 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	var dc: Vector2 = at.call(L * 0.5, hall_d * 0.45)
 	if st:
 		_ring_wall(st, dc, 6.5, 6.5, 22.0, 28.0, 8)
-		_dome(st, dc, 6.5, 28.0)
+		# (Damascus's in lead: DamasceneStyle.LEAD_DOME.)
+		_dome(st, dc, 6.5, 28.0, DamasceneStyle.LEAD_DOME if String(data.get("style", "")) == "damascene" else Color.WHITE)
 		for j in 8:
 			var ang := TAU * (j + 0.5) / 8.0
 			var wp := dc + Vector2(cos(ang), sin(ang)) * 6.5
@@ -4026,12 +4018,12 @@ func _gable(st: SurfaceTool, faces: PackedVector3Array, a: Vector2, b: Vector2, 
 ## A dome of radius r standing on a circle at height y, with a finial: a half sphere of 6 rings of
 ## 16, lit smooth (each point's normal from the sphere's middle).
 const DOME_RINGS := 6
-func _dome(st: SurfaceTool, c: Vector2, r: float, y: float) -> void:
+func _dome(st: SurfaceTool, c: Vector2, r: float, y: float, col := Color.WHITE) -> void:
 	var outline: Array[Vector2] = []
 	for i in DOME_RINGS + 1:
 		var a := PI * 0.5 * i / DOME_RINGS
 		outline.append(Vector2(cos(a), sin(a)))
-	_revolve(st, c, outline, r, r, y, 16, Color.WHITE, outline)
+	_revolve(st, c, outline, r, r, y, 16, col, outline)
 	_finial(st, Vector3(c.x, y + r, c.y), 0.5)
 
 
