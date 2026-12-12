@@ -254,10 +254,12 @@ func _show_wardrobe() -> void:
 	# The lobby's own buttons step aside while it is open: only the soldier and the wardrobe.
 	_frame.visible = false
 	_stage.close = true
+	_stage.focus = _ward_slot
 	root.tree_exiting.connect(func() -> void:
 		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
 			_frame.visible = true
-			_stage.close = false)
+			_stage.close = false
+			_stage.focus = "")
 	var pad := UIKit.margin(26, 18)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(UIKit.full_rect(pad))
@@ -285,6 +287,7 @@ func _show_wardrobe() -> void:
 		var slot: String = row[0]
 		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
 			_ward_slot = slot
+			_stage.focus = slot
 			for i in icons:
 				i.set_selected(i.get_meta("slot") == slot)
 			_fill_wardrobe(choices, slot_title))
@@ -303,10 +306,24 @@ func _show_wardrobe() -> void:
 	back.custom_minimum_size.y = 64
 	lcol.add_child(back)
 
-	# The middle: the soldier.
+	# The middle: the soldier, turned by a finger dragged across him; a faint hint under him.
 	var mid := UIKit.spacer()
-	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.mouse_filter = Control.MOUSE_FILTER_STOP
+	mid.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventScreenDrag:
+			_stage.spin((e as InputEventScreenDrag).relative.x)
+		elif e is InputEventMouseMotion and (e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_stage.spin((e as InputEventMouseMotion).relative.x))
 	cols.add_child(mid)
+	var spin_hint := UIKit.label("wardrobe.spin_hint", &"Caption")
+	spin_hint.modulate.a = 0.7
+	spin_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spin_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	spin_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	spin_hint.offset_top = -46
+	spin_hint.offset_bottom = -22
+	spin_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(spin_hint)
 
 	# The right: the slot's choices, as colour cards.
 	var right := _glass_panel()

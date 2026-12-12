@@ -72,6 +72,9 @@ func _run() -> void:
 		for slot in Outfits.SLOTS:
 			menu._ward_slot = slot
 			menu._show_wardrobe()
+			# The trousers seen a little from the side: a finger's drag turns the soldier.
+			if slot == "pants":
+				menu._stage.spin(-90.0)
 			await get_tree().create_timer(0.8).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_wardrobe_%s.png" % slot))
