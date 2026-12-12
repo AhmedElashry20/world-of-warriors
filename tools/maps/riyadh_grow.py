@@ -45,6 +45,8 @@ AVENUE_W = 16.0
 SETBACK = 2.0
 GAP = 3.0
 MOSQUE_CELL = 320.0
+# The old town's middle and reach (x, z, metres): Najdi mud houses of one or two storeys there.
+OLD_TOWN = (-140.0, -220.0, 420.0)
 EDGE = 12.0
 
 
@@ -254,7 +256,6 @@ def dedupe(pts):
 def lots(data, streets, taken, rng, rb):
     """Buildings along the streets, both sides, until the frontage is used."""
     built = []
-    old = (rb[0] - 60, rb[1] - 60, rb[2] + 60, rb[3] + 60)
     for s in streets:
         if s["kind"] in ("footway", "path", "steps", "track", "pedestrian"):
             continue
@@ -280,7 +281,9 @@ def lots(data, streets, taken, rng, rb):
                     if rng.random() < 0.07:
                         t += rng.uniform(15, 30)
                         continue
-                    is_old = old[0] < mx < old[2] and old[1] < mz < old[3]
+                    # The old town: round the real district's dense lanes (its north-west), not the
+                    # whole of the real map (its east and south are modern Riyadh already).
+                    is_old = math.hypot(mx - OLD_TOWN[0], mz - OLD_TOWN[1]) < OLD_TOWN[2]
                     if wide and rng.random() < 0.55:
                         kind, front, depths, levels = "commercial", rng.uniform(22, 40), (14, 11), rng.choice([2, 2, 3])
                     elif is_old:
@@ -302,12 +305,50 @@ def lots(data, streets, taken, rng, rb):
                         poly = [p0, p1, p2, p3]
                         if taken.free(poly):
                             taken.poly(grow_poly(poly, GAP / 2 + 0.2))
-                            built.append({"poly": [[round(x, 2), round(z, 2)] for x, z in poly], "levels": levels,
-                                          "height": level_height(levels), "kind": kind, "name": "", "name_ar": "", "src": "gen"})
+                            for part, lv, look in split(poly, kind, levels, is_old, rng):
+                                built.append({"poly": [[round(x, 2), round(z, 2)] for x, z in part], "levels": lv,
+                                              "height": level_height(lv), "kind": kind, "name": "", "name_ar": "", "src": "gen", "look": look})
                             placed = True
                             break
                     t += (front + GAP) if placed else 6.0
     return built
+
+
+def look_of(kind, levels, is_old, rng):
+    """The wall finish: the old town mud plaster; further out modern Riyadh's cream and white
+    plaster villas, limestone-clad blocks and shop rows."""
+    r = rng.random()
+    if is_old:
+        return "mud" if r < 0.85 else "cream"
+    if kind == "commercial":
+        return "stone" if r < 0.6 else "cream"
+    if levels >= 3:
+        return "stone" if r < 0.45 else ("cream" if r < 0.85 else "white")
+    return "cream" if r < 0.5 else ("white" if r < 0.75 else "mud")
+
+
+def split(poly, kind, levels, is_old, rng):
+    """A shop row in two to four shops of their own height and finish (one long block of the same
+    height read as a barracks); anything else whole."""
+    if kind != "commercial":
+        return [(poly, levels, look_of(kind, levels, is_old, rng))]
+    p0, p1, p2, p3 = poly
+    front = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    n = max(1, min(4, int(front // 9)))
+    cuts = sorted(rng.uniform(0.2, 0.8) for _ in range(n - 1)) if n > 1 else []
+    # (Kept at least 6 m wide each: evenly spaced, nudged a little.)
+    cuts = [(i + 1) / n + (c - 0.5) * 0.25 / n for i, c in enumerate(cuts)]
+    ts = [0.0] + cuts + [1.0]
+    out = []
+    for i in range(len(ts) - 1):
+        a, b = ts[i], ts[i + 1]
+        q0 = (p0[0] + (p1[0] - p0[0]) * a, p0[1] + (p1[1] - p0[1]) * a)
+        q1 = (p0[0] + (p1[0] - p0[0]) * b, p0[1] + (p1[1] - p0[1]) * b)
+        q3 = (p3[0] + (p2[0] - p3[0]) * a, p3[1] + (p2[1] - p3[1]) * a)
+        q2 = (p3[0] + (p2[0] - p3[0]) * b, p3[1] + (p2[1] - p3[1]) * b)
+        lv = max(1, min(4, levels + rng.choice([-1, 0, 0, 1])))
+        out.append(([q0, q1, q2, q3], lv, look_of(kind, lv, is_old, rng)))
+    return out
 
 
 def mosques(data, built, rng):
@@ -331,6 +372,7 @@ def mosques(data, built, rng):
         if key in have:
             continue
         b["kind"] = "mosque"
+        b.pop("look", None)
         b["levels"] = 1
         b["height"] = 9.0
         n += 1

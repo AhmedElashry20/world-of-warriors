@@ -1418,6 +1418,9 @@ func _buildings() -> void:
 		# A walled fort is mud plaster like the houses round it, not cut stone.
 		if kind == "fort" and _fort_walls(poly).size() == 4:
 			mat = mats["wall"]
+		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
+		if b.has("look"):
+			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]

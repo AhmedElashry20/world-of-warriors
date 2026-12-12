@@ -29,3 +29,18 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
 	data["grown"] = true
+
+
+## The wall finish of a grown building ("look" in its entry): modern Riyadh's cream plaster on the
+## villas, white plaster, and the limestone cladding of its blocks and shop rows (sets already in
+## assets/textures, so nothing new on the phone). "mud" or an unknown look keeps `mat`, the
+## district's own Najdi mud plaster.
+static func look(name: String, mat: Material) -> Material:
+	match name:
+		"cream":
+			return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.9, 0.76))
+		"white":
+			return MapKit.building("white_rough_plaster", 1.8, "1k", Color(1.0, 0.95, 0.86))
+		"stone":
+			return MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
+	return mat
