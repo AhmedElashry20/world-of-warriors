@@ -1478,7 +1478,8 @@ func _buildings() -> void:
 					_extrude(st, faces, PackedVector2Array([at + Vector2(-q, -q), at + Vector2(q, -q), at + Vector2(q, q), at + Vector2(-q, q)]), 0.0, h - 0.3, false)
 					canopy_posts.append(at)
 			continue
-		var enter := kind == "house" and _enterable(poly, c)
+		var enter := kind == "house" and _enterable(poly, c) \
+				and not (String(data.get("style", "")) == "damascene" and DamasceneStyle.closed(b))
 		var door := door_edge(poly) if enter else -1
 		if enter:
 			# (Marked: inside it is indoors, whatever a ray up from the floor meets, see indoors.)

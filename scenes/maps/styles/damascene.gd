@@ -35,9 +35,48 @@ static func materials(data: Dictionary) -> Dictionary:
 ## What the style adds once the buildings stand (CityMap.build, after _buildings): Beirut's tiled
 ## roofs, Damascus's covered souqs. Counts left as the map's metadata (for tests and tools).
 static func dress(map: CityMap) -> void:
+	close_worship(map)
 	map.set_meta("tiled_roofs", tiled_roofs(map))
 	map.set_meta("souq_vault_bays", souq_vaults(map))
 	_street_spots(map)
+
+
+## Churches are closed as the mosques are (the owner, Dec 12: "no going into mosques or
+## churches"). The mosques are closed by CityMap for every city; here every other place of worship
+## of the three cities joins them in the map's no_combat: Beirut's churches, cathedrals, chapel,
+## synagogue and the Hariri mausoleum (kind "worship"), Amman's one, and Amman's Byzantine church
+## at the citadel, drawn as a house (see closed). No shells fall on them and anyone found on one (its
+## roof, from the house next door or a parachute) is put down in the street outside
+## (CityMap.out_of_mosque). They are solid and never opened (city_map.gd asks closed before it opens
+## a house).
+const CLOSED_WORDS := ["church", "cathedral", "chapel", "synagogue", "كنيسة", "كاتدرائية", "كنيس"]
+static func closed(b: Dictionary) -> bool:
+	if String(b.get("kind", "")) == "worship":
+		return true
+	if String(b.get("kind", "")) == "mosque":
+		return false
+	var names := (String(b.get("name", "")) + " " + String(b.get("name_ar", ""))).to_lower()
+	for word: String in CLOSED_WORDS:
+		if names.contains(word):
+			return true
+	return false
+
+
+static func close_worship(map: CityMap) -> void:
+	var shut := 0
+	for b: Dictionary in map.data["buildings"]:
+		if not closed(b):
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		map.no_combat.append(poly)
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		map._no_combat_boxes.append(box.grow(0.01))
+		shut += 1
+	map.set_meta("closed_worship", shut)
 
 
 ## A camera place and the point it looks at, kept as the map's "levant_spots" meta for screenshot
