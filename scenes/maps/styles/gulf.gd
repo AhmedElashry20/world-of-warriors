@@ -282,13 +282,199 @@ static func coral(b: Dictionary) -> bool:
 ## Their walls: sand-coloured gypsum plaster fallen off in patches over the coral stone under it
 ## (the sets Jeddah's Al-Balad already uses, so nothing new on the phone), warmer than Jeddah's
 ## whitewash.
+## (Smooth sand plaster now, the coral stone showing in a few worn places: the rough white set's
+## dark flakes all over read as a ruin, where Bastakiya's restored houses are a clean sand colour.)
 static func coral_wall() -> Material:
-	return MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.95, 0.87, 0.74), "plaster_stone_wall_02")
+	return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.86, 0.68), "plaster_stone_wall_02", 0.0, 0.18, Color(0.9, 0.84, 0.72))
 
 
 ## A grown building's wall finish ("look"): the towers' blue-grey glass curtain walls ("glass"),
 ## else riyadh_city.gd's plasters (the same sets: nothing new on the phone).
 static func look(name: String, mat: Material) -> Material:
+	# (Smooth, the newer towers' glass and cladding: the rough white set came out a grey rock.)
 	if name == "glass":
-		return MapKit.building("white_rough_plaster", 3.0, "1k", Color(0.68, 0.78, 0.84))
+		return MapKit.building("grey_plaster_03", 3.0, "1k", Color(0.74, 0.84, 0.9))
+	# (White paint, limed in the shader as Tripoli's: riyadh_city's rough white came out a grey,
+	# flaked rock across Deira.)
+	if name == "white":
+		return MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.98, 0.94), "", 0.7)
 	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)
+
+
+## Shops on the ground floor (CityMap._shopfront, _shopfront_signs: glass bays under a coloured
+## band, signs over about half, roller shutters over some), as Deira's streets and Bur Dubai's souq
+## have them nearly door to door (the owner, Dec 12: "when you land in a city, as if you were really
+## there"): every house or commercial building of two floors or more, but the old coral houses (the
+## generated ones, and Bastakiya's own, HERITAGE in Dubai's frame: lanes of courtyard houses and
+## museums, no shops).
+const HERITAGE := {"dubai": Rect2(20.0, -200.0, 300.0, 270.0)}
+
+
+static func shop_building(map: Node, b: Dictionary) -> bool:
+	if String(b.get("kind", "")) not in ["house", "commercial"] or int(b.get("levels", 1)) < 2:
+		return false
+	var kind := String(b.get("gulf", ""))
+	if kind == "coral":
+		return false
+	if kind == "":
+		var r: Rect2 = HERITAGE.get(String(map.city), Rect2())
+		if r.has_area() and r.has_point(_mid(b["poly"])):
+			return false
+	return true
+
+
+## The same from what CityMap._facade has (its outline, in either order): the buildings that
+## shop_building keeps, found by their outline's middle (kept on the map at the first ask).
+static func shops(map: Node, poly: PackedVector2Array, floors: int, kind: String, floor_h: float) -> bool:
+	if floors < 2 or floor_h < 2.9 or kind not in ["house", "commercial"]:
+		return false
+	# (In the map's data, not its meta: the facades are drawn on other threads, which may not
+	# touch the node itself. CityMap.build keeps them before.)
+	var data: Dictionary = map.data
+	if not data.has("gulf_shop_keys"):
+		var keys := {}
+		for b: Dictionary in data["buildings"]:
+			if shop_building(map, b):
+				keys[_key(_mid(b["poly"]))] = true
+		data["gulf_shop_keys"] = keys
+	var s := Vector2.ZERO
+	for q in poly:
+		s += q
+	return (data["gulf_shop_keys"] as Dictionary).has(_key(s / poly.size()))
+
+
+static func _mid(pts: Array) -> Vector2:
+	var s := Vector2.ZERO
+	for q: Array in pts:
+		s += Vector2(float(q[0]), float(q[1]))
+	return s / maxf(1.0, pts.size())
+
+
+static func _key(p: Vector2) -> String:
+	return "%d_%d" % [roundi(p.x * 4.0), roundi(p.y * 4.0)]
+
+
+## Deira's Gold Souk as it stands: its lanes ("Gold Souk" in the map) under a roof of dark timber
+## beams and pale panels on posts, a little over the shops' bands (GOLD_ROOF_Y), and a gateway at
+## each end of the main lane with its name over it in gold, سوق الذهب. Its roof is solid (a
+## parachute lands on it). Drawn on clients; the roof's collision everywhere. Returns the lanes' metres.
+const GOLD_ROOF_Y := 5.4
+const GOLD_SPAN := 7.0
+const GOLD_BEAM := 1.8
+static func gold_souk(map: Node3D) -> float:
+	var lanes: Array = []
+	for s: Dictionary in map.data["streets"]:
+		if String(s.get("name", "")) == "Gold Souk":
+			lanes.append(s["pts"])
+	if lanes.is_empty():
+		return 0.0
+	var body := StaticBody3D.new()
+	body.name = "GoldSoukRoof"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var timber := Color(0.27, 0.17, 0.1)
+	var panel := Color(0.86, 0.8, 0.68)
+	var total := 0.0
+	var longest: Array = []
+	for pts: Array in lanes:
+		if pts.size() > longest.size():
+			longest = pts
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var run := a.distance_to(b)
+			if run < 0.5:
+				continue
+			total += run
+			var d := (b - a) / run
+			var n := Vector2(-d.y, d.x)
+			var mid := (a + b) * 0.5
+			var yaw := atan2(d.x, d.y)
+			# The panels: a shallow ridge along the lane, a little longer than the run (no gaps at bends).
+			var half := GOLD_SPAN * 0.5
+			var a0 := a - d * 0.6
+			var b0 := b + d * 0.6
+			var ridge := GOLD_ROOF_Y + 0.7
+			_quad(st, _v(a0 + n * half, GOLD_ROOF_Y), _v(b0 + n * half, GOLD_ROOF_Y), _v(b0, ridge), _v(a0, ridge), panel)
+			_quad(st, _v(a0, ridge), _v(b0, ridge), _v(b0 - n * half, GOLD_ROOF_Y), _v(a0 - n * half, GOLD_ROOF_Y), panel)
+			# The beams across it and the posts under every other one.
+			var k := 0
+			var t := 0.0
+			while t <= run:
+				var p := a + d * t
+				_box(st, _v(p, ridge - 0.08), Vector3(GOLD_SPAN + 0.3, 0.22, 0.2), yaw, timber)
+				if k % 2 == 0:
+					for side: float in [-1.0, 1.0]:
+						var q := p + n * side * (half - 0.25)
+						if not map._in_building(q):
+							_box(st, _v(q, GOLD_ROOF_Y * 0.5), Vector3(0.22, GOLD_ROOF_Y, 0.22), yaw, timber)
+				k += 1
+				t += GOLD_BEAM
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(GOLD_SPAN, 0.3, run + 1.2)
+			shape.shape = box
+			shape.transform = Transform3D(Basis(Vector3.UP, yaw), _v(mid, GOLD_ROOF_Y + 0.4))
+			body.add_child(shape)
+	if map.server_only:
+		return total
+	# The gateways at the main lane's two ends.
+	for end in 2:
+		var p0 := Vector2(longest[0][0], longest[0][1]) if end == 0 else Vector2(longest[-1][0], longest[-1][1])
+		var p1 := Vector2(longest[1][0], longest[1][1]) if end == 0 else Vector2(longest[-2][0], longest[-2][1])
+		var d := (p1 - p0).normalized()
+		var n := Vector2(-d.y, d.x)
+		var yaw := atan2(d.x, d.y)
+		var gold := Color(0.78, 0.6, 0.24)
+		for side: float in [-1.0, 1.0]:
+			_box(st, _v(p0 + n * side * (GOLD_SPAN * 0.5), GOLD_ROOF_Y * 0.5 + 0.4), Vector3(0.7, GOLD_ROOF_Y + 0.8, 0.7), yaw, panel)
+		_box(st, _v(p0, GOLD_ROOF_Y + 1.1), Vector3(GOLD_SPAN + 1.2, 1.4, 0.6), yaw, timber)
+		_box(st, _v(p0 - d * 0.31, GOLD_ROOF_Y + 1.1), Vector3(GOLD_SPAN - 0.6, 1.05, 0.04), yaw, gold.darkened(0.55))
+		var label := Label3D.new()
+		label.text = "سوق الذهب"
+		label.font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+		label.font_size = 96
+		label.pixel_size = 0.0075
+		label.modulate = gold.lightened(0.2)
+		label.outline_size = 0
+		label.shaded = true
+		label.double_sided = false
+		# Facing out of the lane, just in front of the board.
+		label.transform = Transform3D(Basis(Vector3.UP, yaw + PI), _v(p0 - d * 0.36, GOLD_ROOF_Y + 1.1))
+		label.name = "GoldSoukGate_%d" % end
+		map.add_child(label)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.8
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "GoldSoukRoofMesh"
+	mi.mesh = st.commit()
+	map.add_child(mi)
+	return total
+
+
+static func _v(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	for v: Vector3 in [a, b, c, a, c, d]:
+		st.set_color(col)
+		st.add_vertex(v)
+
+
+## A box (its middle, its size across, up and along, turned `yaw` about the vertical).
+static func _box(st: SurfaceTool, at: Vector3, size: Vector3, yaw: float, col: Color) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var h := size * 0.5
+	var c: Array[Vector3] = []
+	for k in 8:
+		var o := Vector3(h.x if k & 1 else -h.x, h.y if k & 2 else -h.y, h.z if k & 4 else -h.z)
+		c.append(at + b * o)
+	for f: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		_quad(st, c[f[0]], c[f[1]], c[f[2]], c[f[3]], col)

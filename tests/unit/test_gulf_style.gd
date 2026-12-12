@@ -67,6 +67,32 @@ func test_real_footprints_and_creek() -> void:
 		c.free()
 
 
+## Shops below on Deira's streets and Bur Dubai's, none in Bastakiya's lanes; the Gold Souk's lanes
+## roofed over (a solid roof: a parachute lands on it).
+func test_shops_and_gold_souk() -> void:
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, true)
+		var shops := 0
+		var heritage := 0
+		var r: Rect2 = CityMap.GulfStyle.HERITAGE.get(city, Rect2())
+		for b: Dictionary in c.data["buildings"]:
+			if CityMap.GulfStyle.shop_building(c, b):
+				shops += 1
+				if String(b.get("src", "")) != "gen" and r.has_area() and r.has_point(CityMap.GulfStyle._mid(b["poly"])):
+					heritage += 1
+		check(shops > 300, "%s: buildings with shops below (%d)" % [city, shops])
+		check(heritage == 0, "%s: no shops in Bastakiya's lanes (%d)" % [city, heritage])
+		var roofed := float(c.props.get("gold_souk_m", 0.0))
+		if city == "deira":
+			check(roofed > 250.0, "deira: the Gold Souk roofed (%.0f m)" % roofed)
+			var roof := c.get_node_or_null("GoldSoukRoof")
+			check(roof != null and roof.get_child_count() > 8, "deira: its roof is solid")
+		else:
+			check(roofed == 0.0, "dubai: no Gold Souk")
+		c.free()
+
+
 func test_wind_towers() -> void:
 	var coral := {"gulf": "coral"}
 	var block := {"gulf": "block"}
