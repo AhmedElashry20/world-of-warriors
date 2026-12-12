@@ -140,3 +140,9 @@ func test_hit_delta_settles_on_the_rest() -> void:
 	check(d.rotation_track_interpolate(0, 0.3).is_equal_approx(rest), "settled: no turn added (the rest)")
 	var jerk := rest.inverse() * d.rotation_track_interpolate(0, 0.0)
 	check(is_equal_approx(jerk.get_angle(), 0.5), "at the hit: the clip's own turn from where it settles (%.2f)" % jerk.get_angle())
+
+
+func test_vault_clip_in_and_out_of_the_vault() -> void:
+	check(SoldierModel.vault_clip_weight(-1.0) == 0.0 and SoldierModel.vault_clip_weight(1.0) == 0.0, "not vaulting: none")
+	check(SoldierModel.vault_clip_weight(0.5) == 1.0, "over the top: all of it")
+	check(SoldierModel.vault_clip_weight(0.03) < 0.5 and SoldierModel.vault_clip_weight(0.95) < 0.5, "eased in from the run and out to the landing")

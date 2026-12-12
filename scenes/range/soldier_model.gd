@@ -31,7 +31,8 @@ const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk
 	"jump_land": "res://assets/characters/animations/ual/jump_land.res",
 	"hit_chest": "res://assets/characters/animations/ual/hit_chest.res",
 	"hit_head": "res://assets/characters/animations/ual/hit_head.res",
-	"kneel": "res://assets/characters/animations/ual/kneel.res"}
+	"kneel": "res://assets/characters/animations/ual/kneel.res",
+	"climb_up": "res://assets/characters/animations/ual/climb_up.res"}
 ## Played once, not looped (the rest of UAL loop).
 const UAL_ONCE := ["jump_start", "jump_land", "hit_chest", "hit_head"]
 ## A jump seen from outside (Quaternius's jump, UAL 1, CC0; until Dec 12 the knees were only drawn
@@ -940,6 +941,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_apply_jump(lying)
 	if _has_kneel:
 		_tree.set("parameters/kneel/blend_amount", clampf(kneel, 0.0, 1.0))
+	if _has_vault:
+		var vk := clampf(vault_weight, 0.0, 1.0) if vault_at >= 0.0 else 0.0
+		_tree.set("parameters/vault/blend_amount", vk)
+		if vk > 0.0:
+			_tree.set("parameters/vault_seek/seek_request", lerpf(VAULT_CLIP_FROM, VAULT_CLIP_TO, clampf(vault_at, 0.0, 1.0)))
 	_apply_hit()
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
@@ -1389,6 +1395,19 @@ const KNEEL_BONES := ["Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L 
 	"Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0",
 	"Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head"]
 var _has_kneel := false
+## Over a wall or up onto a ledge (set by NetPlayer, which moves the body along the vault's path): how
+## far through it (0..1, -1 not vaulting) and how much shows. Quaternius' ClimbUp_1m (UAL2, CC0), a
+## running hop over a 1 m wall, from VAULT_CLIP_FROM to VAULT_CLIP_TO s, on the legs and back
+## (VAULT_BONES: not the hips, whose height is the path's, nor the arms, on the weapon or the ledge):
+## the knees drawn up over the top and a stride out of it (they hung straight, walking in the air).
+var vault_at := -1.0
+var vault_weight := 0.0
+const VAULT_CLIP_FROM := 0.06
+const VAULT_CLIP_TO := 0.6
+const VAULT_BONES := ["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0",
+	"Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0",
+	"Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]
+var _has_vault := false
 var hit_time := -1.0
 var hit_back := 0.0
 var hit_head := false
@@ -2216,6 +2235,22 @@ func _build_tree() -> void:
 		bt.connect_node("kneel", 1, "kneel_pose")
 		last = "kneel"
 		_has_kneel = true
+	# Vaulting: the climb clip's legs and back, seeked along the vault.
+	if _player.has_animation("soldier/climb_up"):
+		var vc := AnimationNodeAnimation.new()
+		vc.animation = "soldier/climb_up"
+		bt.add_node("vault_clip", vc, Vector2(1000, 700))
+		bt.add_node("vault_seek", AnimationNodeTimeSeek.new(), Vector2(1100, 700))
+		bt.connect_node("vault_seek", 0, "vault_clip")
+		var vb := AnimationNodeBlend2.new()
+		vb.filter_enabled = true
+		for b: String in VAULT_BONES:
+			vb.set_filter_path(NodePath("Skeleton3D:" + b), true)
+		bt.add_node("vault", vb, Vector2(1200, 0))
+		bt.connect_node("vault", 0, last)
+		bt.connect_node("vault", 1, "vault_seek")
+		last = "vault"
+		_has_vault = true
 	# A hit: the clip's own jerk of the spine and head, added on top (delta_clip), seeked to the
 	# time since the hit.
 	if _player.has_animation("soldier/hit_chest") and _player.has_animation("soldier/hit_head"):
@@ -2257,6 +2292,19 @@ func _legs_only(blend: AnimationNodeBlend2) -> void:
 	blend.filter_enabled = true
 	for b: String in LEG_BONES:
 		blend.set_filter_path(NodePath("Skeleton3D:" + b), true)
+
+
+## Has the vault's clip (NetPlayer then gives it the vault's progress).
+func has_vault() -> bool:
+	return _has_vault
+
+
+## How much of the vault clip shows `t` (0..1) through a vault: in over the first tenth, out over the
+## last sixth (the walk takes the legs back as it lands).
+static func vault_clip_weight(t: float) -> float:
+	if t <= 0.0 or t >= 1.0:
+		return 0.0
+	return smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.84, 1.0, t))
 
 
 ## Has the jump's clips (NetPlayer then leaves the knees to them, not to a share of the crouch).
