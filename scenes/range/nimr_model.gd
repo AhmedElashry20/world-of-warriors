@@ -7,6 +7,9 @@ extends RefCounted
 ## textures/<material>_albedo / _normal / _roughness / _AO.
 
 const SCENE := "res://assets/characters/nimr/nimr.fbx"
+## The merged body with its levels of detail, baked by tools/bake_nimr_lods.gd (merging here at
+## run time would drop them: every soldier drew all ~61k triangles at any distance).
+const BAKED := "res://assets/characters/nimr/nimr_body_lod.res"
 const TEX := "res://assets/characters/nimr/textures/"
 ## The material names in the file, and the maps they use (several use another's).
 const MAPS := {"Mark_HeadMasked": "Mark_Head", "Mark_Helmet1": "Mark_Helmet1", "Mark_Plate_1": "Mark_Plate_1",
@@ -144,7 +147,9 @@ static func _merge(scene: Node3D) -> void:
 	if parts.is_empty():
 		return
 	if _merged == null:
-		_merged = _merged_mesh(parts)
+		_merged = load(BAKED) as ArrayMesh if ResourceLoader.exists(BAKED) else null
+		if _merged == null:
+			_merged = _merged_mesh(parts)
 	var one := MeshInstance3D.new()
 	one.name = "NimrBody"
 	one.mesh = _merged

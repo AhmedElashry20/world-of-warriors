@@ -1871,6 +1871,7 @@ func _build_visual() -> void:
 	# The local player sees only the first-person rifle; others see a soldier.
 	if not is_local:
 		_soldier = SoldierModel.new()
+		_soldier.set_meta("far", Quality.soldier_far(Settings.graphics))
 		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
 		_soldier.outfit = outfit

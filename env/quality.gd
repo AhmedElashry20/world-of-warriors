@@ -116,6 +116,17 @@ static func screen_factor() -> float:
 	return clampf(MOBILE_WIDTH / maxf(w, 1.0), 0.35, 1.0) / float(TIERS[LOW]["scale"]) if w > MOBILE_WIDTH else 1.0
 
 
+## How far another soldier is drawn on tier `level`: past the city's own view distance by 150 m (a
+## rooftop sniper still seen over the haze), then not at all. Sixty bodies were all drawn wherever
+## they were, the most of a crowded frame (tools/draw_cost.gd "here" after the drop, 2026-12-12).
+static func soldier_far(level: int) -> float:
+	return float(tier(level)["far"]) + 150.0
+
+
+## Past this a soldier's kit hangs off him unseen (the backpack, pouches, pads: each its own draw).
+const KIT_FAR := 90.0
+
+
 static func tier(level: int) -> Dictionary:
 	return TIERS[clampi(level, 0, TIERS.size() - 1)]
 

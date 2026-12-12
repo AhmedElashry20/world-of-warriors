@@ -397,8 +397,10 @@ func _wear_nimr(avatar: Node3D) -> void:
 	nimr.rotation.y = PI
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
 	Gear.wear(nimr)
+	var far := float(get_meta("far", 0.0))
 	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
-		mi.visibility_range_end = get_meta("far", 0.0)
+		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR.)
+		mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
 	var copy := RigCopy.new()
 	add_child(copy)
 	var to: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
