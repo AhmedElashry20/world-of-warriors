@@ -34,7 +34,10 @@ CITIES = {
     "cairo": {"city": "Cairo", "city_ar": "القاهرة", "district": "Al-Muizz Street", "district_ar": "شارع المعز",
               "bbox": (30.0440, 31.2565, 30.0545, 31.2665), "style": "cairene", "levels": 4},
     "damascus": {"city": "Damascus", "city_ar": "دمشق", "district": "Old City", "district_ar": "دمشق القديمة",
-                 "bbox": (33.5080, 36.3010, 33.5140, 36.3100), "style": "damascene", "levels": 2},
+                 # The whole walled Old City (2 km by 1.2 km, Dec 12, was its western third): Bab
+                 # al-Jabiya to Bab Sharqi, the Citadel to Bab Tuma; the fighting round the souks.
+                 "bbox": (33.5055, 36.2970, 33.5160, 36.3185), "style": "damascene", "levels": 2,
+                 "focus": (33.5108, 36.3060)},
     "dubai": {"city": "Dubai", "city_ar": "دبي", "district": "Al Fahidi", "district_ar": "الفهيدي",
               "bbox": (25.2610, 55.2950, 25.2660, 55.3020), "style": "gulf", "levels": 2},
     "abudhabi": {"city": "Abu Dhabi", "city_ar": "أبوظبي", "district": "Qasr Al Hosn", "district_ar": "قصر الحصن",
@@ -57,7 +60,10 @@ CITIES = {
     # between the Roman theatre and the hills, limestone houses stepping up the slopes (the
     # Levant's stone, as Damascus's).
     "amman": {"city": "Amman", "city_ar": "عمّان", "district": "Al-Balad", "district_ar": "وسط البلد",
-              "bbox": (31.9480, 35.9300, 31.9560, 35.9410), "style": "damascene", "levels": 3, "strict_names": True},
+              # (2 km by 1.45 km, Dec 12, was 1 km by 0.9: Al-Balad from the Jordan Museum to past
+              # the Roman Theater, and up to the Citadel; the fighting stays in the old centre.)
+              "bbox": (31.9450, 35.9250, 31.9580, 35.9460), "style": "damascene", "levels": 3, "strict_names": True,
+              "focus": (31.9520, 35.9355)},
     # Deira, Dubai (2026-10-29, from the owner's GCC extract): the gold and spice souqs by the
     # creek, close lanes of two- and three-floor Gulf shops and houses. (Kuwait's Al-Mubarakiya was
     # tried first: 164 buildings only, with the seat of government and a court in it; not kept.)
@@ -99,7 +105,8 @@ CITIES = {
     # Serail's hill, Martyrs' Square, the Roman baths, the souks; limestone blocks of four floors
     # on arcaded streets (drawn in Damascus's stone).
     "beirut": {"city": "Beirut", "city_ar": "بيروت", "district": "Downtown", "district_ar": "وسط البلد",
-               "bbox": (33.8930, 35.4990, 33.9010, 35.5100), "style": "damascene", "levels": 4, "strict_names": True,
+               # (2 km by 1.4 km, Dec 12, was 1 km by 0.9: Zokak el-Blat to Gemmayzeh and Saifi.)
+               "bbox": (33.8905, 35.4960, 33.9035, 35.5180), "style": "damascene", "levels": 4, "strict_names": True,
                "focus": (33.8966, 35.5046), "qibla": 164.0},
     # Khartoum's centre, from the owner's own extract: the grid of the Arab Souq south of the
     # Blue Nile, the Great Mosque's square, arcaded blocks of two to four floors (drawn in Cairo's
