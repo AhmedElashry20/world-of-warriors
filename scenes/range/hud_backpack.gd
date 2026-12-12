@@ -167,7 +167,7 @@ static func contents(lo: Loadout, armor: float, helmet: float, armor_level := 0,
 			continue
 		var w: WeaponSim = lo.weapons[index]
 		out.append({"name": w.data.name_key, "gun": w.data.icon_id(), "kind": w.data.category if w.data.category != "" else w.data.id,
-			"amount": "%d / %d" % [w.ammo, w.reserve], "drop": pair[0], "where": "gun"})
+			"amount": "%d / %d" % [w.ammo, w.reserve], "drop": pair[0], "where": "gun", "mods": w.mods})
 	if lo.weapons.size() > 1:
 		var pistol: WeaponSim = lo.weapons[1]
 		out.append({"name": pistol.data.name_key, "gun": pistol.data.icon_id(), "kind": "pistol", "amount": "%d / %d" % [pistol.ammo, pistol.reserve],
@@ -287,6 +287,21 @@ func _row(it: Dictionary, button: Control = null) -> Control:
 		amount.text_direction = Control.TEXT_DIRECTION_LTR
 		amount.modulate = Color(1, 1, 1, 0.85)
 		line.add_child(amount)
+	if is_gun and int(it.get("mods", 0)) != 0:
+		# The attachments on it, small, under the ammunition (HudNearby's pictures).
+		var fitted := UIKit.hbox(4)
+		for bit: int in [Attachments.SUPPRESSOR, Attachments.COMPENSATOR, Attachments.EXTENDED, Attachments.GRIP]:
+			var pic_file := HudNearby.picture_file(115, bit) if int(it["mods"]) & bit else ""
+			if pic_file == "":
+				continue
+			var icon := TextureRect.new()
+			icon.texture = load(pic_file)
+			icon.custom_minimum_size = Vector2(22, 22)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.tooltip_text = tr("item." + String(Attachments.IDS[bit]))
+			fitted.add_child(icon)
+		text.add_child(fitted)
 	panel.set_meta("text", text)
 	var what := String(it.get("drop", ""))
 	if button == null:

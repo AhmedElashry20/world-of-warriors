@@ -2239,43 +2239,8 @@ func _kit_visual(root: Node3D, kind: int, bit := 0) -> void:
 		add_box.call(Vector3(0.006, 0.003, 0.05), Vector3(0, 0.019, 0), Color(0.75, 0.12, 0.1))
 		return
 	if kind == KIND_ATTACH:
-		# The attachment itself (the parts fitted on the gun: AttachmentModel), lying on its side, a
-		# little larger than on the gun so it reads on the floor.
-		var k := 1.6
-		var part: Node3D = null
-		match bit:
-			Attachments.SUPPRESSOR:
-				part = AttachmentModel.suppressor(Vector3(0, 0.035, 0.08 * k), k)
-			Attachments.COMPENSATOR:
-				part = AttachmentModel.compensator(Vector3(0, 0.03, 0.03 * k), k)
-			Attachments.GRIP:
-				part = AttachmentModel.grip(Vector3.ZERO, k)
-				part.rotation.x = PI * 0.5
-				part.position.y = 0.025
-			_:
-				# An extended magazine: a long curved box mag with its base plate, on its side.
-				var body := Node3D.new()
-				for i in 3:
-					var seg := MeshInstance3D.new()
-					var bm := BoxMesh.new()
-					bm.size = Vector3(0.028, 0.085, 0.06)
-					seg.mesh = bm
-					seg.material_override = AttachmentModel.material("poly")
-					seg.position = Vector3(0, -0.08 * i, -0.012 * i * i)
-					seg.rotation.x = 0.12 * i
-					body.add_child(seg)
-				var plate := MeshInstance3D.new()
-				var pm := BoxMesh.new()
-				pm.size = Vector3(0.034, 0.01, 0.07)
-				plate.mesh = pm
-				plate.material_override = AttachmentModel.material("steel")
-				plate.position = Vector3(0, -0.205, -0.05)
-				plate.rotation.x = 0.3
-				body.add_child(plate)
-				body.rotation.z = PI * 0.5
-				body.position = Vector3(-0.1, 0.016, 0.0)
-				part = body
-		root.add_child(part)
+		# The attachment itself, lying on its side (AttachmentModel.on_floor).
+		root.add_child(AttachmentModel.on_floor(bit))
 		return
 	if kind in THROWABLE_KINDS:
 		# The grenade itself, lying on its side (the models the hands throw: GrenadeModel).

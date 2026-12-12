@@ -422,3 +422,49 @@ static func _relative(n: Node3D, top: Node3D) -> Transform3D:
 		t = n.transform * t
 		n = n.get_parent() as Node3D
 	return t
+
+
+## Attachment `bit` (Attachments) as it lies on the ground as loot.
+static func on_floor(bit: int) -> Node3D:
+	# The attachment itself (the parts fitted on the gun: AttachmentModel), lying on its side, a
+	# little larger than on the gun so it reads on the floor.
+	var k := 1.6
+	var part: Node3D = null
+	match bit:
+		Attachments.SUPPRESSOR:
+			part = suppressor(Vector3(0, 0.035, 0.08 * k), k)
+		Attachments.COMPENSATOR:
+			part = compensator(Vector3(0, 0.03, 0.03 * k), k)
+		Attachments.GRIP:
+			part = grip(Vector3.ZERO, k)
+			part.rotation.x = PI * 0.5
+			part.position.y = 0.025
+		_:
+			# An extended magazine: a long curved box mag with its base plate, on its side.
+			var body := Node3D.new()
+			# Four overlapping blocks along a gentle curve (a rifle magazine's), the bottom one last.
+			var at := Vector3.ZERO
+			var ang := 0.0
+			for i in 4:
+				var seg := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.028, 0.072, 0.06)
+				seg.mesh = bm
+				seg.material_override = material("poly")
+				seg.position = at
+				seg.rotation.x = ang
+				body.add_child(seg)
+				at += Vector3(0, -cos(ang), -sin(ang)) * 0.058
+				ang += 0.09
+			var plate := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.034, 0.01, 0.07)
+			plate.mesh = pm
+			plate.material_override = material("steel")
+			plate.position = at + Vector3(0, 0.03, 0)
+			plate.rotation.x = ang
+			body.add_child(plate)
+			body.rotation.z = PI * 0.5
+			body.position = Vector3(-0.1, 0.016, 0.0)
+			part = body
+	return part
