@@ -65,7 +65,9 @@ static func closed(b: Dictionary) -> bool:
 static func close_worship(map: CityMap) -> void:
 	var shut := 0
 	for b: Dictionary in map.data["buildings"]:
-		if not closed(b):
+		# (Kind "worship" is closed by CityMap itself since v12.1; only the churches drawn as
+		# something else, Amman's Byzantine church, are left to close here.)
+		if String(b.get("kind", "")) == "worship" or not closed(b):
 			continue
 		var poly := CityMap._poly(b["poly"])
 		if poly.size() < 3:
