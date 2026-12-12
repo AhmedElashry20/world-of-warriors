@@ -1,7 +1,7 @@
 """Builds World of Warriors' own props in Blender and exports them as glTF for Godot, with a preview
 render of each.
 
-    blender -b --python tools/assets/blender/make_props.py -- [--no-render] [--samples 48]
+    blender -b --python tools/assets/blender/make_props.py -- [--no-render] [--samples 48] [--only id,id]
 
 Every prop is made here from code, so it is ours (no third-party mesh) and can be rebuilt; its
 materials use the CC0 photo-scanned texture sets already in assets/textures (credited in
@@ -11,7 +11,9 @@ to docs/renders/<id>.png. Units are metres, Y up after export (Blender's Z up is
 Props:
   sandbag_wall_01   a curved fighting position of three courses of hessian sandbags (war mode cover)
   najdi_gate_01     a Najdi mud-wall section with a timber double door and stepped crenellations
-  souq_stall_01     a souq stall: palm-wood frame, hessian awning, crates of produce
+  souq_stall_01     a souq stall: palm-wood frame, striped cloth awning with a valance, plank counter,
+                    crates of fruit, open sacks of spice, a basket of dates
+  souq_stall_02     the same in other colours and goods (blue stripes, pomegranates, cumin)
 """
 import math
 import json
@@ -173,6 +175,42 @@ def join(objs, name):
     return o
 
 
+def palette(name, colours):
+    """One material for many small plain-coloured parts: a strip of colour cells (16 px each) in a
+    picture, each part's UVs set to its cell's middle (palette_uv), so they draw in one call."""
+    n = len(colours)
+    img = bpy.data.images.new(name, width=16 * n, height=16)
+    px = []
+    for y in range(16):
+        for i in range(n):
+            px += [*(c ** (1 / 2.2) for c in colours[i]), 1.0] * 16
+    img.pixels = px
+    img.filepath_raw = os.path.join(bpy.app.tempdir, f"{name}.png")
+    img.file_format = "PNG"
+    img.save()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    t.interpolation = "Closest"
+    nt.links.new(t.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.75
+    m["cells"] = n
+    return m
+
+
+def palette_uv(o, mat, cell):
+    """Every UV of `o` at the middle of `mat`'s colour cell `cell`, and `mat` its only material."""
+    n = mat["cells"]
+    if not o.data.uv_layers:
+        o.data.uv_layers.new()
+    for d in o.data.uv_layers.active.data:
+        d.uv = ((cell + 0.5) / n, 0.5)
+    o.data.materials.clear()
+    o.data.materials.append(mat)
+
+
 # --- Props --------------------------------------------------------------------------------------
 
 def sandbag(loc, yaw, mat, rng):
@@ -261,59 +299,206 @@ def make_najdi_gate():
     return join([mudpart, beam, doors, stud], "najdi_gate_01")
 
 
-def make_souq_stall():
-    rng = random.Random(3)
+def make_souq_stall(variant=0):
+    """A souq stall (Dec 12 rebuild): four palm-wood posts cut to the awning's slope and tied by top
+    rails, a striped cloth awning sagging between them with a scalloped valance hanging at the front,
+    a plank counter (boards with gaps, a shelf under it, side panels) and its goods tilted towards the
+    buyer: crates of fruit, open sacks of spice heaped in cones, a basket. `variant` 1: other cloth
+    colours and goods, so neighbouring stalls differ."""
+    rng = random.Random(3 + variant * 11)
     wood = pbr("stall_wood", "weathered_brown_planks", scale=0.45, tint=(0.72, 0.6, 0.48))
-    cloth = pbr("awning", "hessian_230", tint=(0.75, 0.42, 0.28))
+    palm = pbr("stall_palm", "palm_trunk_bark", scale=0.7, tint=(0.66, 0.56, 0.44))
+    stripes = [((0.72, 0.30, 0.20), (0.86, 0.78, 0.62)), ((0.22, 0.36, 0.52), (0.84, 0.80, 0.70))][variant]
+    cloth_a = pbr(f"awning_a{variant}", "hessian_230", tint=stripes[0])
+    cloth_b = pbr(f"awning_b{variant}", "hessian_230", tint=stripes[1])
+    fruit_cols = [[(0.85, 0.38, 0.05), (0.85, 0.75, 0.15)], [(0.55, 0.08, 0.06), (0.45, 0.62, 0.15)]][variant]
+    spice_cols = [[(0.78, 0.36, 0.05), (0.85, 0.6, 0.08), (0.6, 0.1, 0.05)],
+                  [(0.45, 0.3, 0.14), (0.45, 0.08, 0.1), (0.42, 0.5, 0.22)]][variant]
+    # Rope, basket, dates, two fruits, three spices: one material (palette cells 0..7).
+    pal = palette(f"stall_produce{variant}", [(0.55, 0.47, 0.34), (0.55, 0.42, 0.24), (0.25, 0.1, 0.04), *fruit_cols, *spice_cols])
+    W, D = 2.6, 1.6
+    H_FRONT, H_BACK = 2.25, 2.75  # the awning's height over the front and back posts
+
+    def awning_z(y):
+        # Front (y = -D/2) low, back high.
+        return H_FRONT + (y + D / 2) / D * (H_BACK - H_FRONT)
+
     parts = []
-    W, D, H = 2.6, 1.6, 2.4
     for x in (-W / 2, W / 2):
         for y in (-D / 2, D / 2):
-            parts.append(box("post", (0.09, 0.09, H), (x, y, H / 2), wood, 0.01))
-    parts.append(box("counter", (W, 0.7, 0.06), (0, -D / 2 + 0.35, 0.9), wood, 0.01))
-    parts.append(box("counter_front", (W, 0.04, 0.9), (0, -D / 2, 0.45), wood, 0.005))
+            h = awning_z(y)
+            post = box("post", (0.1, 0.1, h), (x, y, h / 2), palm, 0.015)
+            post.rotation_euler[2] = rng.uniform(-0.2, 0.2)
+            parts.append(post)
+    # Top rails: across the front and back, and along each side on the slope.
+    for y in (-D / 2, D / 2):
+        parts.append(box("rail", (W + 0.16, 0.07, 0.07), (0, y, awning_z(y) - 0.04), palm, 0.01))
+    for x in (-W / 2, W / 2):
+        L = math.hypot(D, H_BACK - H_FRONT)
+        r = box("side_rail", (0.07, L + 0.1, 0.07), (x, 0, (H_FRONT + H_BACK) / 2 - 0.04), palm, 0.01)
+        r.rotation_euler[0] = math.atan2(H_BACK - H_FRONT, D)
+        parts.append(r)
+    # Rope lashings where the rails meet the posts.
+    for x in (-W / 2, W / 2):
+        for y in (-D / 2, D / 2):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.07, minor_radius=0.012, location=(x, y, awning_z(y) - 0.1))
+            t = bpy.context.active_object
+            palette_uv(t, pal, 0)
+            parts.append(t)
+    # The counter: a top of three boards, a front of six upright boards with gaps, side panels,
+    # a shelf under it.
+    cy = -D / 2 + 0.38
+    for i in range(3):
+        parts.append(box("top", (W - 0.06, 0.225, 0.045), (0, cy - 0.235 + i * 0.235, 0.92), wood, 0.008))
+    nb = 9
+    bw = (W - 0.1) / nb
+    for i in range(nb):
+        b = box("front", (bw - 0.018, 0.035, 0.88), (-W / 2 + 0.05 + bw * (i + 0.5), -D / 2 - 0.02, 0.46), wood, 0.006)
+        b.rotation_euler[1] = rng.uniform(-0.01, 0.01)
+        parts.append(b)
+    parts.append(box("front_rail", (W, 0.05, 0.07), (0, -D / 2 - 0.05, 0.82), wood, 0.008))
+    parts.append(box("front_rail2", (W, 0.05, 0.07), (0, -D / 2 - 0.05, 0.14), wood, 0.008))
+    for x in (-W / 2 + 0.06, W / 2 - 0.06):
+        parts.append(box("side", (0.035, 0.74, 0.86), (x, cy, 0.46), wood, 0.006))
+    parts.append(box("shelf", (W - 0.12, 0.66, 0.035), (0, cy, 0.3), wood, 0.006))
     frame = join(parts, "stall_frame")
-    # The awning: a sloped sheet with a sag, its front edge scalloped.
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=24, y_subdivisions=10, size=1, location=(0, 0, 0))
-    aw = bpy.context.active_object
-    aw.scale = (W + 0.5, D + 0.8, 1)
-    bpy.ops.object.transform_apply(scale=True)
-    for v in aw.data.vertices:
-        x, y = v.co.x, v.co.y
-        sag = 0.08 * math.cos(x / (W + 0.5) * math.pi) * math.cos(y / (D + 0.8) * math.pi)
-        v.co.z = H + 0.15 + (y / (D + 0.8)) * 0.6 - sag
-        if y < -(D + 0.8) / 2 + 0.01:
-            v.co.z -= 0.06 * abs(math.sin(x * 6.0))
-    sol = aw.modifiers.new("thick", "SOLIDIFY")
-    sol.thickness = 0.01
-    bpy.ops.object.modifier_apply(modifier="thick")
-    cube_uv(aw, 0.8)
-    aw.data.materials.append(cloth)
-    aw.name = "stall_awning"
-    # Crates of produce on the counter: oranges and dates, simple spheres in the crates.
+
+    # The awning in stripes: a sheet over the rails, sagging between them, and a valance at the
+    # front hanging 0.28 m in scallops.
+    def sheet(name, x0, x1, mat):
+        nx, ny = 4, 14
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=nx, y_subdivisions=ny, size=1, location=(0, 0, 0))
+        g = bpy.context.active_object
+        g.name = name
+        for v in g.data.vertices:
+            u, w = v.co.x + 0.5, v.co.y + 0.5
+            x = x0 + (x1 - x0) * u
+            y = -D / 2 - 0.15 + (D + 0.3) * w
+            sag = 0.09 * math.sin(math.pi * min(max((y + D / 2) / D, 0), 1)) * (0.7 + 0.3 * math.cos(x / W * math.pi))
+            v.co = (x, y, awning_z(y) + 0.04 - sag + 0.012 * math.sin(x * 9 + y * 5))
+        sol = g.modifiers.new("thick", "SOLIDIFY")
+        sol.thickness = 0.008
+        bpy.ops.object.modifier_apply(modifier="thick")
+        cube_uv(g, 0.8)
+        g.data.materials.append(mat)
+        return g
+
+    def valance(name, x0, x1, mat):
+        nx, nz = 6, 3
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=nx, y_subdivisions=nz, size=1, location=(0, 0, 0))
+        g = bpy.context.active_object
+        g.name = name
+        top = awning_z(-D / 2 - 0.15) + 0.03
+        for v in g.data.vertices:
+            u, w = v.co.x + 0.5, v.co.y + 0.5  # w 1 at the top
+            x = x0 + (x1 - x0) * u
+            # Scallops: each stripe's lower edge curves down in the middle.
+            drop = 0.2 + 0.08 * math.sin(math.pi * u)
+            v.co = (x, -D / 2 - 0.16 - 0.01 * math.sin(u * math.pi), top - (1 - w) * drop)
+        sol = g.modifiers.new("thick", "SOLIDIFY")
+        sol.thickness = 0.008
+        bpy.ops.object.modifier_apply(modifier="thick")
+        cube_uv(g, 0.8)
+        g.data.materials.append(mat)
+        return g
+
+    cloths = []
+    n_str = 8
+    sw = (W + 0.4) / n_str
+    for i in range(n_str):
+        x0 = -(W + 0.4) / 2 + i * sw
+        mat = cloth_a if i % 2 == 0 else cloth_b
+        cloths.append(sheet(f"awn{i}", x0, x0 + sw, mat))
+        cloths.append(valance(f"val{i}", x0, x0 + sw, mat))
+    aw = join(cloths, "stall_awning")
+
+    # Goods on the counter, tilted a little towards the buyer.
     crate_wood = pbr("crate_wood", "old_planks_02", scale=0.6, tint=(0.78, 0.68, 0.55))
-    fruit = [plain("orange", (0.85, 0.38, 0.05), 0.45), plain("dates", (0.25, 0.1, 0.04), 0.35),
-             plain("lemon", (0.85, 0.75, 0.15), 0.45)]
-    crates = []
-    for i, x in enumerate((-0.85, 0.0, 0.85)):
-        crates.append(box(f"crate{i}", (0.6, 0.45, 0.18), (x, -D / 2 + 0.35, 1.02), crate_wood, 0.005))
-        # A heaped mound of fruit, piled higher in the middle, spilling to the crate's rim.
-        rad = 0.045 if i != 1 else 0.022
-        for k in range(60 if i != 1 else 140):
-            dx, dy = rng.uniform(-0.27, 0.27), rng.uniform(-0.19, 0.19)
-            mound = 0.09 * max(0.0, 1.0 - (dx / 0.3) ** 2 - (dy / 0.22) ** 2)
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=rad,
-                                                 location=(x + dx, -D / 2 + 0.35 + dy, 1.11 + rad * 0.6 + mound * rng.uniform(0.5, 1.0)))
-            s = bpy.context.active_object
-            if i == 1:
-                s.scale = (1.0, 1.0, 1.6)
-                s.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), 0)
+    sack = pbr("sack", "hessian_230", scale=0.6, tint=(0.88, 0.8, 0.64))
+    fruits = [3, 4]
+    spices = [5, 6, 7]
+    goods = []
+    tilt = math.radians(9)
+
+    def crate(x, fruit_mat, rad, n):
+        c = box("crate", (0.56, 0.4, 0.16), (0, 0, 0.08), crate_wood, 0.005)
+        items = [c]
+        for k in range(n):
+            dx, dy = rng.uniform(-0.25, 0.25), rng.uniform(-0.17, 0.17)
+            mound = 0.08 * max(0.0, 1.0 - (dx / 0.28) ** 2 - (dy / 0.2) ** 2)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rad,
+                                                  location=(dx, dy, 0.16 + rad * 0.6 + mound * rng.uniform(0.5, 1.0)))
+            sph = bpy.context.active_object
+            palette_uv(sph, pal, fruit_mat)
+            items.append(sph)
+        o = join(items, "crate_set")
+        o.rotation_euler[0] = -tilt
+        o.location = (x, cy - 0.08, 0.945)
+        return o
+
+    def spice_sack(x, y, mat, z=0.945):
+        # An open sack, its rim rolled down, its spice heaped in a cone above it.
+        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.12, depth=0.2, location=(0, 0, 0.1))
+        b = bpy.context.active_object
+        for v in b.data.vertices:
+            v.co.x *= 1.0 + 0.08 * math.sin(v.co.z * 20 + v.co.y * 9)
+            v.co.y *= 1.0 + 0.08 * math.cos(v.co.z * 17 + v.co.x * 7)
+        cube_uv(b, 0.6)
+        b.data.materials.append(sack)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.125, minor_radius=0.022, major_segments=14, minor_segments=6, location=(0, 0, 0.195))
+        rim = bpy.context.active_object
+        cube_uv(rim, 0.6)
+        rim.data.materials.append(sack)
+        bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.115, depth=0.11, location=(0, 0, 0.255))
+        cone = bpy.context.active_object
+        palette_uv(cone, pal, mat)
+        o = join([b, rim, cone], "spice")
+        o.location = (x, y, z)
+        return o
+
+    def round_basket(x, y, z, fill):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.17, depth=0.12, location=(0, 0, 0.06))
+        b = bpy.context.active_object
+        palette_uv(b, pal, 1)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.015, major_segments=16, minor_segments=5, location=(0, 0, 0.12))
+        rim = bpy.context.active_object
+        palette_uv(rim, pal, 1)
+        items = [b, rim]
+        for k in range(26):
+            a, r = rng.uniform(0, math.tau), 0.14 * math.sqrt(rng.random())
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.018, location=(math.cos(a) * r, math.sin(a) * r, 0.13 + 0.03 * (1 - r / 0.14)))
+            d = bpy.context.active_object
+            d.scale = (1.0, 1.0, 1.7)
+            d.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), 0)
             bpy.ops.object.transform_apply(rotation=True, scale=True)
-            s.data.materials.append(fruit[i])
-            crates.append(s)
-    goods = join(crates, "stall_goods")
-    thin(goods, 0.35)
-    return join([frame, aw, goods], "souq_stall_01")
+            palette_uv(d, pal, fill)
+            items.append(d)
+        o = join(items, "basket")
+        o.location = (x, y, z)
+        return o
+
+    goods.append(crate(-0.9, fruits[0], 0.042, 46))
+    goods.append(crate(0.9, fruits[1], 0.04, 50))
+    for i, x in enumerate((-0.3, 0.0, 0.3)):
+        goods.append(spice_sack(x, cy - 0.12, spices[i]))
+    goods.append(round_basket(0.0, cy + 0.22, 0.945, 2))
+    # Under the counter on the shelf: two closed sacks.
+    for x in (-0.7, 0.6):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, cy, 0.53))
+        sk = bpy.context.active_object
+        sk.scale = (0.32, 0.26, 0.42)
+        bpy.ops.object.transform_apply(scale=True)
+        sub = sk.modifiers.new("sub", "SUBSURF")
+        sub.levels = 2
+        bpy.ops.object.modifier_apply(modifier="sub")
+        for v in sk.data.vertices:
+            v.co.z += 0.03 * math.sin(v.co.x * 15)
+        cube_uv(sk, 0.6)
+        sk.data.materials.append(sack)
+        goods.append(sk)
+    g = join(goods, "stall_goods")
+    thin(g, 0.45)
+    return join([frame, aw, g], f"souq_stall_0{variant + 1}")
 
 
 # --- Export and preview -------------------------------------------------------------------------
@@ -395,8 +580,11 @@ def render(o, pid):
 
 def main():
     stats = {}
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for pid, make in (("sandbag_wall_01", make_sandbag_wall), ("najdi_gate_01", make_najdi_gate),
-                      ("souq_stall_01", make_souq_stall)):
+                      ("souq_stall_01", make_souq_stall), ("souq_stall_02", lambda: make_souq_stall(1))):
+        if only and pid not in only:
+            continue
         clear()
         o = make()
         ground_to_zero(o)

@@ -16,8 +16,9 @@ const WATCHTOWER := Vector2(-23.0, -23.0)
 const RESERVED := [[-28.0, -17.5, -28.0, -17.5]]
 ## The market's stalls (tools/assets/blender/make_props.py): its counter's front is 0.8 m before
 ## its middle, the collision box's 0.6 m.
-const STALL_MODEL := "souq_stall_01"
-const STALL_SHIFT := Vector3(0.0, 0.0, -0.2)
+## Two looks (souq_stall_02 in other cloth and goods), every other stall.
+const STALL_MODELS := ["souq_stall_01", "souq_stall_02"]
+const STALL_SHIFT := Vector3(0.0, 0.0, -0.27)
 const GOODS := ["ceramic_pot", "ceramic_vase_01", "ceramic_vase_03", "brass_pot_01", "jug_01"]
 ## The covered souq: the east-west street from x = SOUQ_X.x to SOUQ_X.y, roofed between the house
 ## fronts (|z| < SOUQ_Z) at SOUQ_H.
@@ -327,8 +328,8 @@ func _wall_loopholes(batch: MeshBatch, centre: Vector3, length: float, horizonta
 ## Stalls around the square (the souq stall model, one MultiMesh for all sixteen), with sacks
 ## before some of them. The collision is a box over each counter, the same on the server.
 func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
-	var stall_mesh: Mesh = MapKit.mesh(STALL_MODEL) if batch else null
-	var stalls: Array[Transform3D] = []
+	var stall_meshes: Array = STALL_MODELS.map(func(m: String) -> Mesh: return MapKit.mesh(m)) if batch else []
+	var stalls: Array = [[], []]
 	# Sacks on the ground: transforms per mesh, drawn as one MultiMesh per kind.
 	var goods := {}
 	for side in 4:
@@ -346,19 +347,21 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 				continue
 			# The stall made in Blender (posts, counter, a sagging hessian awning, crates of oranges,
 			# dates and lemons), set back so its counter's front is the collision box's.
-			stalls.append(Transform3D(basis, at + basis * STALL_SHIFT))
+			stalls[posmod(side + roundi(off), 2)].append(Transform3D(basis, at + basis * STALL_SHIFT))
 			if rng.randf() < 0.6:
 				var bag := MapKit.mesh("cement_bag" if rng.randf() < 0.5 else "compost_bags")
 				if bag:
 					var pos := at + basis * Vector3(rng.randf_range(-1.2, 1.2), 0.0, 1.0)
 					goods.get_or_add(bag, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
-	if stall_mesh:
+	for v in stall_meshes.size():
+		if stall_meshes[v] == null or (stalls[v] as Array).is_empty():
+			continue
 		var smm := MultiMesh.new()
 		smm.transform_format = MultiMesh.TRANSFORM_3D
-		smm.mesh = stall_mesh
-		smm.instance_count = stalls.size()
-		for k in stalls.size():
-			smm.set_instance_transform(k, stalls[k])
+		smm.mesh = stall_meshes[v]
+		smm.instance_count = (stalls[v] as Array).size()
+		for k in smm.instance_count:
+			smm.set_instance_transform(k, stalls[v][k])
 		var smi := MultiMeshInstance3D.new()
 		smi.multimesh = smm
 		add_child(smi)

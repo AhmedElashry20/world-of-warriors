@@ -13477,3 +13477,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   1.1 m/s. The legs now turn up to 86 degrees (1.5): 0.1 to 0.35 m/s, the chest still turned back
   square to the aim (TurnTwist); renders from in front look natural.
 - Unit 579, movement 95, match 45, op 61, net 146 checks: all pass.
+
+## 2026-12-12 - Souq stalls rebuilt in Blender, two kinds
+
+- The old stall's awning floated above its posts. make_props.py's make_souq_stall now builds palm
+  posts cut to the awning's slope, rails and rope lashings, a counter of boards with gaps and a
+  shelf, a striped awning sheet that sags with scalloped edges, and goods: tilted fruit crates,
+  spice sacks with heaped cones and a basket of dates (one small palette texture, no mipmaps).
+- souq_stall_02 is the second kind: blue stripes, pomegranates and apples, cumin, sumac and
+  cardamom. The town alternates the two along each row (TownMap.STALL_MODELS, one MultiMesh each).
+- 14,930 triangles each (was 10,956). Unit 579, match 45, op 61 checks: all pass.
