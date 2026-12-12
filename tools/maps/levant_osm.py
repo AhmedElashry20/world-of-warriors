@@ -21,6 +21,7 @@ Five passes over import_city's map:
 ODbL 1.0: "© OpenStreetMap contributors", in CREDITS.md and the map's credits.
 """
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -120,7 +121,8 @@ def clip(src, dst, bbox):
 
 
 # The landmarks damascene.gd draws as themselves (its LANDMARKS), in these two cities.
-LANDMARKS = ("The Egg", "Bab ash-Sharqi", "Bab Touma", "Jupiter Temple", "Eastern Temple Gate")
+LANDMARKS = ("The Egg", "Bab ash-Sharqi", "Bab Touma", "Jupiter Temple", "Eastern Temple Gate", "Roman Arch",
+             "Roman Arch pier", "Marjeh Column", "Martyrs' Monument")
 GATE_GAP = 5.0  # metres of wall taken out either side of a gate's point
 
 
@@ -168,6 +170,67 @@ def open_at_gates(walls, gates, blocks=()):
         if len(piece) >= 2:
             out.append(dict(w, pts=piece))
     return out
+
+
+# Monuments OSM has only as a point (a statue, a column, an arch over a street), put in as a small
+# footprint of their own that the game draws as itself (scenes/maps/styles/damascene.gd): their OSM
+# name, the landmark's name and the footprint's half size (metres). The Roman arch over Straight
+# Street is put in as its two piers, either side of the street (the street left open between them).
+POINT_MONUMENTS = {
+    "Roman Gate": ("Roman Arch", 0.0),
+    "نصب ساحة المرجة": ("Marjeh Column", 1.9),
+    "Martyr's Monument": ("Martyrs' Monument", 3.2),
+}
+ARCH_PIER = (0.9, 1.3)
+
+
+def monuments(elements, data, fr):
+    """The POINT_MONUMENTS of `elements` as buildings of `data` (local frame `fr`), where no building
+    stands already."""
+    added = []
+    for el in elements:
+        tags = el.get("tags", {})
+        name = tags.get("name:en") or tags.get("name", "")
+        if el["type"] != "node" or name not in POINT_MONUMENTS or not fr.inside(el["lat"], el["lon"]):
+            continue
+        label, half = POINT_MONUMENTS[name]
+        p = fr.xz(el["lat"], el["lon"])
+        if half > 0.0:
+            feet = [[(p, label, [[p[0] - half, p[1] - half], [p[0] + half, p[1] - half],
+                                 [p[0] + half, p[1] + half], [p[0] - half, p[1] + half]])]]
+        else:
+            # Across the nearest street: a pier either side, beyond its edge.
+            best = None
+            for st in data["streets"]:
+                for a, b in zip(st["pts"], st["pts"][1:]):
+                    dx, dz = b[0] - a[0], b[1] - a[1]
+                    ln = math.hypot(dx, dz)
+                    if ln < 0.05:
+                        continue
+                    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ln / ln))
+                    q = [a[0] + dx * t, a[1] + dz * t]
+                    d = math.hypot(p[0] - q[0], p[1] - q[1])
+                    if best is None or d < best[0]:
+                        best = (d, q, (dx / ln, dz / ln), float(st["width"]))
+            _, q, (ux, uz), w = best
+            nx, nz = -uz, ux
+            gap = max(2.2, min(3.2, w / 2)) + ARCH_PIER[0]
+            feet = [[]]
+            for sgn, pier in ((1, label), (-1, label + " pier")):
+                c = (q[0] + nx * gap * sgn, q[1] + nz * gap * sgn)
+                hx, hz = ARCH_PIER
+                feet[0].append((c, pier, [[round(c[0] + nx * i * hx + ux * j * hz, 2), round(c[1] + nz * i * hx + uz * j * hz, 2)]
+                                          for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
+        for c, lab, poly in feet[0]:
+            if any(point_in(q, b["poly"]) for b in data["buildings"] if b.get("src") != "ms" for q in poly + [list(c)]):
+                print(f"  {lab}: a building stands there, left out")
+                break
+        else:
+            for c, lab, poly in feet[0]:
+                data["buildings"].append({"poly": poly, "levels": 1, "height": 6.0, "kind": "public", "name": lab,
+                                          "src": "osm"})
+                added.append(lab)
+    return added
 
 
 CHURCH_WORDS = ("church", "cathedral", "chapel", "monastery", "syriac", "orthodox", "catholic", "maronite",
@@ -221,6 +284,7 @@ def main():
         label = (b.get("name", "") + " " + b.get("name_ar", "")).lower()
         if b["kind"] == "mosque" and (any(w in label for w in CHURCH_WORDS) or label.startswith(("saint ", "st. ", "st "))):
             b["kind"] = "worship"
+    marks = monuments(elements, data, Frame(meta["bbox"]))
     # The city wall open at its gates (OSM draws it through them: Damascus's eastern wall ran on
     # into Bab Sharqi's passage, across the end of Straight Street).
     landmarks = [b["poly"] for b in data["buildings"] if b.get("name") in LANDMARKS]
@@ -246,7 +310,7 @@ def main():
                 break
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{city}: {len(data['buildings'])} buildings ({made} with shops), {len(data['streets'])} streets, "
-          f"{scrubbed} business names taken off, {len(shops)} shops mapped")
+          f"{scrubbed} business names taken off, {len(shops)} shops mapped, monuments {marks}")
 
 
 if __name__ == "__main__":
