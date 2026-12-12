@@ -45,8 +45,16 @@ AVENUE_W = 16.0
 SETBACK = 2.0
 GAP = 3.0
 MOSQUE_CELL = 320.0
-# The old town's middle and reach (x, z, metres): Najdi mud houses of one or two storeys there.
-OLD_TOWN = (-140.0, -220.0, 420.0)
+# How much of a lot's street is old mud houses: most by the real old town (the fighting area), fewer
+# going out (Riyadh's newer quarters ring Al-Dirah), so the blocks seen from the fighting area mix
+# old and new. (share by the fighting area's edge, share far out, metres between)
+OLD_SHARE = (0.6, 0.08, 280.0)
+
+
+def old_share(x, z):
+    d = math.hypot(max(abs(x - FOCUS[0]) - PLAY, 0.0), max(abs(z - FOCUS[1]) - PLAY, 0.0))
+    t = min(max((d - 30.0) / OLD_SHARE[2], 0.0), 1.0)
+    return OLD_SHARE[0] + (OLD_SHARE[1] - OLD_SHARE[0]) * t
 EDGE = 12.0
 
 
@@ -283,7 +291,7 @@ def lots(data, streets, taken, rng, rb):
                         continue
                     # The old town: round the real district's dense lanes (its north-west), not the
                     # whole of the real map (its east and south are modern Riyadh already).
-                    is_old = math.hypot(mx - OLD_TOWN[0], mz - OLD_TOWN[1]) < OLD_TOWN[2]
+                    is_old = rng.random() < old_share(mx, mz)
                     if wide and rng.random() < 0.55:
                         kind, front, depths, levels = "commercial", rng.uniform(22, 40), (14, 11), rng.choice([2, 2, 3])
                     elif is_old:
