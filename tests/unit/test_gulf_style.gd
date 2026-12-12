@@ -1,0 +1,63 @@
+extends TestCase
+## The Gulf districts grown round Dubai Creek (scenes/maps/styles/gulf.gd, data/maps_grow/dubai.json
+## and deira.json from tools/maps/gulf_grow.py): bigger than the real district, the fighting area
+## where it was, the creek drawn in, nothing standing in it, its mosques closed like every other.
+
+
+func test_grown_round_the_creek() -> void:
+	for city: String in ["dubai", "deira"]:
+		var real := CityMap.load_data(city)
+		var c := CityMap.new()
+		c.build(city, true)
+		var size: Array = c.data["size"]
+		check(c.data.get("gulf_grown", false), "%s: grown" % city)
+		check(float(size[0]) >= 1600.0 and float(size[1]) >= 1300.0, "%s: at least 1.6 x 1.3 km (%s)" % [city, size])
+		check(not real.is_empty() and c.data["buildings"].size() > 1000, "%s: over 1000 buildings (%d)" % [city, c.data["buildings"].size()])
+		var focus: Array = c.data["focus"]
+		check(c.play_centre().distance_to(Vector2(focus[0], focus[1])) < 60.0, "%s: the fighting area stays at its focus (%s)" % [city, c.play_centre()])
+		check(not c._deep_water.is_empty(), "%s: the creek is water (%d rings kept)" % [city, c._deep_water.size()])
+		check(not c._in_water(c.play_centre()), "%s: the fighting area's middle is dry" % city)
+		var wet := 0
+		var gen := 0
+		var mosques := 0
+		var closed := 0
+		for b: Dictionary in c.data["buildings"]:
+			if String(b.get("src", "")) != "gen":
+				continue
+			gen += 1
+			var p: Array = b["poly"]
+			var mid := Vector2.ZERO
+			for q: Array in p:
+				mid += Vector2(q[0], q[1])
+			mid /= p.size()
+			if c._in_water(mid):
+				wet += 1
+			if b["kind"] == "mosque":
+				mosques += 1
+				for nc: PackedVector2Array in c.no_combat:
+					if Geometry2D.is_point_in_polygon(mid, nc):
+						closed += 1
+						break
+		check(gen > 500, "%s: generated buildings (%d)" % [city, gen])
+		check(wet == 0, "%s: none stands in the creek (%d)" % [city, wet])
+		check(mosques > 0 and closed == mosques, "%s: every new mosque closed to fighting (%d of %d)" % [city, closed, mosques])
+		c.free()
+
+
+func test_wind_towers() -> void:
+	var coral := {"gulf": "coral"}
+	var block := {"gulf": "block"}
+	var real := {}
+	var on := 0
+	for i in 40:
+		var at := Vector2(i * 3.7, i * 1.3)
+		check(not GulfStyle_.wind_tower(block, at, 120.0), "no wind tower on a block")
+		on += 1 if GulfStyle_.wind_tower(coral, at, 120.0) else 0
+		if GulfStyle_.wind_tower(real, at, 30.0):
+			check(false, "no wind tower on a hut of 30 m²")
+	check(on > 8 and on < 32, "about half the coral houses have one (%d of 40)" % on)
+	check(GulfStyle_.coral(coral) and not GulfStyle_.coral(block), "coral walls on coral houses only")
+	check(GulfStyle_.coral({"levels": 2}) and not GulfStyle_.coral({"levels": 5}), "and on the real map's low houses")
+
+
+const GulfStyle_ := preload("res://scenes/maps/styles/gulf.gd")

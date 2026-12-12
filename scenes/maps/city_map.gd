@@ -293,6 +293,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "hijazi":
 		props["souq"] = HijaziStyle.souq(self)
 		_build_lap("hijazi_souq")
+	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
+	if String(data.get("style", "")) == "gulf":
+		props["boats"] = GulfStyle.boats(self)
+		_build_lap("gulf_boats")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
@@ -1441,6 +1445,7 @@ func _proxies() -> void:
 ## Every footprint extruded to its height, with a parapet round flat roofs; mosques also get a
 ## dome and a minaret. One mesh per (chunk, material) and one collision body for all of them.
 func _buildings() -> void:
+	var style_gulf := String(data.get("style", "")) == "gulf"
 	var mats := _style_materials()
 	var tools := {}
 	var faces := PackedVector3Array()
@@ -1463,6 +1468,9 @@ func _buildings() -> void:
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
 			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
+		elif style_gulf and kind == "house" and GulfStyle.coral(b):
+			mat = GulfStyle.coral_wall()
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
