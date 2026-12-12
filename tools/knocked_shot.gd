@@ -3,7 +3,8 @@ extends Node
 ## angle, still and crawling, for a look at how a knocked body reads:
 ##   godot --path . -- --wow-host --wow-bots=0 --wow-knocked-shots=<dir>
 ## <state>_<view>.png and <state>_<view>_body.png (cut round the body); states prone, knocked,
-## crawl (knocked, moving forward), views side, front, back.
+## crawl (knocked, moving forward), views side, front, back; then stroke_<0..3>_body.png, the crawl
+## from the side 0.35 s apart.
 
 const STATES := ["prone", "knocked", "crawl"]
 const VIEWS := {"side": Vector3(-3.2, 1.2, 0.0), "front": Vector3(-1.8, 1.4, -2.6), "back": Vector3(1.6, 1.8, 2.6)}
@@ -58,5 +59,17 @@ func _run() -> void:
 			var y := clampi(int(at.y) - side / 2, 0, img.get_height() - side)
 			img.get_region(Rect2i(x, y, side, side)).save_png(_dir.path_join("%s_%s_body.png" % [st, v]))
 		print("KNOCKED %s: knocked %s prone %s alive %s" % [st, me.knocked, me.prone, me.alive])
+	# The crawl from the side, four moments 0.35 s apart (the hand's stroke).
+	_state = "crawl"
+	for i in 4:
+		await get_tree().create_timer(0.35).timeout
+		var base := me.global_position
+		cam.global_position = base + VIEWS["side"]
+		cam.look_at(base + Vector3(0.0, 0.25, 0.0))
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var at := cam.unproject_position(base + Vector3(0.0, 0.25, 0.0)) * Vector2(img.get_size()) / get_viewport().get_visible_rect().size
+		var side := mini(img.get_height(), 460)
+		img.get_region(Rect2i(clampi(int(at.x) - side / 2, 0, img.get_width() - side), clampi(int(at.y) - side / 2, 0, img.get_height() - side), side, side)).save_png(_dir.path_join("stroke_%d_body.png" % i))
 	print("KNOCKED DONE")
 	get_tree().quit()

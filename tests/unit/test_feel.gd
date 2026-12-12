@@ -160,3 +160,11 @@ func test_knocked_body_propped_up_head_raised() -> void:
 	var up := SoldierModel.downed_lift(0.0, 0.0, 1.0)
 	check(up.x > 0.2 and up.y > 0.3, "knocked: the chest arched up off the ground and the head up (%s)" % up)
 	check(SoldierModel.downed_lift(0.0, 0.0, 0.5).x < up.x, "eased in, not snapped")
+
+
+func test_knocked_crawl_hand_pulls_in_step() -> void:
+	check(SoldierModel.downed_stroke(1.0, 0.0) == Vector3.ZERO, "still: the hand stays where it lies")
+	var ahead := SoldierModel.downed_stroke(PI * 0.5, 1.0)
+	var back := SoldierModel.downed_stroke(PI * 1.5, 1.0)
+	check(ahead.z < -0.1 and back.z > 0.1, "reaches ahead, then pulls back (%s, %s)" % [ahead, back])
+	check(SoldierModel.downed_stroke(0.0, 1.0).y > 0.05 and SoldierModel.downed_stroke(PI, 1.0).y == 0.0, "lifted going ahead, on the ground pulling")

@@ -617,6 +617,15 @@ const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
 ## ground to drag the body (from the aim pivot, which lying stays level).
 const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
 const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
+## ... and crawling so, the left hand reaches ahead lifted and pulls back on the ground, in step
+## with the knees (ProneCrawl's phase): DOWNED_REACH each way, lifted DOWNED_HAND_LIFT going ahead.
+const DOWNED_REACH := 0.2
+const DOWNED_HAND_LIFT := 0.08
+
+
+## The left hand's move off WOUND_LEFT at crawl `phase` (radians), `amount` 0..1 of the crawl.
+static func downed_stroke(phase: float, amount: float) -> Vector3:
+	return Vector3(0.0, DOWNED_HAND_LIFT * maxf(cos(phase), 0.0), -DOWNED_REACH * sin(phase)) * clampf(amount, 0.0, 1.0)
 var _empty_handed := false
 var _on_lines := false
 var _wounded := false
@@ -1269,6 +1278,8 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	if _wounded and _prone_crawl_mod and _downed_seen > 0.0:
+		_left_target.position += downed_stroke(_prone_crawl_mod.phase, _prone_crawl_mod.amount * _downed_seen)
 	# Falling free: the hands up beside the head, the elbows out (the box position).
 	if fall > 0.0 and _empty_handed and not _on_lines and not _wounded:
 		var to_pivot := _aim_pivot.transform.affine_inverse()

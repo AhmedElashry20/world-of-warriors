@@ -13733,3 +13733,8 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Cost: none measurable (two numbers in the bend already made each frame).
 - Tests: run_tests 608, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
 - Render: world-of-warriors-renders/soldiers/knocked_before_after.jpg.
+- (Same night) **Knocked and crawling, the free left hand reaches ahead lifted and pulls back on the
+  ground**, in step with the crawl's knees (SoldierModel.downed_stroke on WOUND_LEFT, ProneCrawl's phase);
+  the right hand stays on the wound. tools/knocked_shot.gd also takes the crawl from the side 0.35 s apart
+  (world-of-warriors-renders/soldiers/knocked_crawl_stroke.jpg). Tests: run_tests 609, city 517, movement
+  95, 0 failed.
