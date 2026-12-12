@@ -367,6 +367,9 @@ static func bay(map: Node, st: SurfaceTool, main_wall: bool, f: int, k: int, at:
 		y0: float, floor_h: float, h: float, poly: PackedVector2Array) -> bool:
 	if k % 2 != 0:
 		return false
+	# Over the main door the carved doorway's fanlight rises into the first floor: a plain window there.
+	if main_wall and f == 1 and at.distance_to(_door_mid(poly)) < DOOR_W * 0.5 + 1.3:
+		return false
 	# A great house (Nasseef's, Matbouli's, Baeshen's...): one tall roshan from the first floor to
 	# under the roof on every second slot of every wall, in bare dark teak.
 	if _great_houses.has(_house_key(poly)):
@@ -772,3 +775,80 @@ static func _in_any(p: Vector2, polys: Array[PackedVector2Array]) -> bool:
 		if Geometry2D.is_point_in_polygon(p, q):
 			return true
 	return false
+
+
+# --- Doors --------------------------------------------------------------------
+# Al-Balad's doorways: a tall double door of carved teak, its leaves in raised panels, under a
+# lattice fanlight in a shallow arch, the whole set in a white plaster frame with a cornice.
+# Drawn only (the house's wall stays solid as before; an open door is the shared one).
+
+const DOOR_W := 1.6
+const DOOR_H := 2.45
+const FAN_H := 0.5
+const SURROUND := 0.24
+const PLASTER := Color(0.95, 0.94, 0.9)
+const DOOR_PAINT := [Color(0.33, 0.21, 0.12, 0.75), Color(0.27, 0.17, 0.1, 0.75), Color(0.17, 0.31, 0.22, 0.5),
+	Color(0.16, 0.33, 0.36, 0.5), Color(0.35, 0.25, 0.16, 0.75)]
+
+
+## The middle of the footprint's longest wall (where CityMap puts a house's door).
+static func _door_mid(poly: PackedVector2Array) -> Vector2:
+	var best := -1.0
+	var mid := poly[0]
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var l := a.distance_squared_to(b)
+		if l > best:
+			best = l
+			mid = (a + b) * 0.5
+	return mid
+
+
+## A house's closed front door at `mid`; true when drawn (CityMap then draws no door of its own).
+static func door(map: Node, st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, kind: String) -> bool:
+	if kind != "house" or edge < DOOR_W + 2.0 * SURROUND + 0.8 or h < 4.5:
+		return false
+	var h_door := minf(DOOR_H, h - FAN_H - 1.2)
+	var wood: Color = DOOR_PAINT[posmod(hash(Vector2i(roundi(mid.x * 2.0), roundi(mid.y * 2.0))), DOOR_PAINT.size())]
+	var dark := wood.darkened(0.4)
+	var light := wood.lightened(0.14)
+	var half := DOOR_W * 0.5
+	var top := h_door + FAN_H
+	# The plaster frame: two jambs, a header and a cornice over it, standing out from the wall.
+	for side: float in [-1.0, 1.0]:
+		map._opening(st, mid + dir * side * (half + SURROUND * 0.5) + out * 0.05, dir, out, SURROUND, 0.0, top + 0.22, PLASTER)
+	map._opening(st, mid + out * 0.05, dir, out, DOOR_W + SURROUND * 2.0, top, 0.22, PLASTER)
+	map._opening(st, mid + out * 0.08, dir, out, DOOR_W + SURROUND * 2.0 + 0.16, top + 0.22, 0.1, dark)
+	# The spandrels round the fanlight's arch, plaster too.
+	map._opening(st, mid + out * 0.02, dir, out, DOOR_W, h_door, FAN_H, PLASTER)
+	# The fanlight: a segmental arch of lattice over a dark inside, in bands narrowing to its crown.
+	var bands := 5
+	for b in bands:
+		var y := h_door + FAN_H * float(b) / bands
+		var t := (float(b) + 0.5) / bands
+		var w := DOOR_W * sqrt(maxf(0.0, 1.0 - t * t * 0.85))
+		map._opening(st, mid + out * 0.03, dir, out, w, y, FAN_H / bands + 0.005, LATTICE_BACK)
+	for bar in 7:
+		var x := -half + DOOR_W * (bar + 1) / 8.0
+		var t := absf(x) / half
+		var bar_h := FAN_H * sqrt(maxf(0.0, 1.0 - t * t)) * 0.95
+		map._opening(st, mid + out * 0.04 + dir * x, dir, out, 0.04, h_door, bar_h, wood)
+	map._opening(st, mid + out * 0.04, dir, out, DOOR_W, h_door + FAN_H * 0.45, 0.04, wood)
+	map._opening(st, mid + out * 0.045, dir, out, DOOR_W + 0.04, h_door - 0.06, 0.12, light)
+	# The two leaves: a ground of the wood, raised panels on it in three tiers, a stile between.
+	map._opening(st, mid + out * 0.02, dir, out, DOOR_W, 0.0, h_door, wood)
+	var tiers := [[0.18, 0.62], [0.95, 0.75], [1.85, h_door - 1.85 - 0.18]]
+	for side: float in [-1.0, 1.0]:
+		var c := mid + dir * side * half * 0.5
+		for tier: Array in tiers:
+			var y0: float = tier[0]
+			var th: float = tier[1]
+			if th < 0.2:
+				continue
+			map._opening(st, c + out * 0.035, dir, out, half - 0.22, y0, th, dark)
+			map._opening(st, c + out * 0.045, dir, out, half - 0.34, y0 + 0.06, th - 0.12, light)
+		# The knocker, an iron ring by the meeting stiles.
+		map._opening(st, mid + dir * side * 0.16 + out * 0.06, dir, out, 0.08, 1.15, 0.08, Color(0.12, 0.11, 0.1))
+	map._opening(st, mid + out * 0.05, dir, out, 0.07, 0.0, h_door, dark)
+	return true
