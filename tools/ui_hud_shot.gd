@@ -1,0 +1,113 @@
+extends Node
+## The match HUD as a phone player sees it, for the UI work (pictures and the HUD's own cost):
+##   godot --path . --resolution 1600x720 -- --wow-host --wow-bots=6 --wow-map=riyadh --wow-match=op --wow-touch --wow-ui-hud-shots=<dir>
+## hud_street.png (on the ground, a few kills in the feed, a hit taken), hud_map.png (the map open),
+## hud_bag.png (the backpack open). Prints "UIHUD cost": draw calls, 2D items, video memory and the
+## frame's CPU time with the HUD shown and hidden, averaged over 60 frames each.
+
+var _dir := ""
+
+
+func _ready() -> void:
+	_dir = String(GameState.cli.get("ui-hud-shots", ""))
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null or r.get("tdm") == null or r.tdm.phase != TdmMatch.Phase.PLAYING:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	await get_tree().create_timer(2.0).timeout
+	var me: NetPlayer = r.local_player
+	var view := [0.0, -0.05]
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		f.yaw = view[0]
+		f.pitch = view[1]
+		return f
+	# Down in the street, looking along it.
+	var area: Rect2 = r.fight_area()
+	var stand := Vector3(area.get_center().x, 0.0, area.get_center().y)
+	var hit: Dictionary = r.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(stand + Vector3(0, 400, 0), stand + Vector3(0, -50, 0)))
+	if hit:
+		stand = hit["position"] + Vector3(0, 0.1, 0)
+	for i in 60:
+		me.in_plane = false
+		me.freefall = false
+		me.chute = false
+		me.global_position = stand
+		me.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+	# A few lines in the feed and a hit taken, as in a real fight.
+	var ids: Array = r.players.keys()
+	var mine: int = r.multiplayer.get_unique_id()
+	var others: Array = ids.filter(func(i: int) -> bool: return i != mine)
+	if others.size() >= 3:
+		r.kill_feed.emit(mine, others[0], true)
+		r.kill_feed.emit(others[1], others[2], false)
+		r.kill_feed.emit(others[0] if others.size() < 4 else others[3], mine if false else others[1], false)
+	me.armor = 72.0
+	me.armor_level = 2
+	me.helmet = 34.0
+	me.helmet_level = 1
+	me.loadout.boost = Loadout.BOOST_MAX * 0.6
+	await get_tree().create_timer(1.0).timeout
+	me.hp = me.hp * 0.62
+	await get_tree().create_timer(0.2).timeout
+	await _save("hud_street.png")
+	await _cost(r)
+	var hud: Node = r.find_children("*", "RangeHud", true, false)[0] if r.find_children("*", "RangeHud", true, false).size() > 0 else null
+	if hud:
+		hud.toggle_map()
+		await get_tree().create_timer(0.8).timeout
+		await _save("hud_map.png")
+		hud.toggle_map()
+		await get_tree().create_timer(0.4).timeout
+		hud.toggle_bag()
+		await get_tree().create_timer(0.8).timeout
+		await _save("hud_bag.png")
+		hud.toggle_bag()
+	print("UIHUD DONE")
+	get_tree().quit()
+
+
+func _save(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_dir.path_join(name))
+
+
+## Averages over 60 frames of the draw calls, 2D items drawn and CPU frame time, HUD on then off.
+func _cost(r: Node) -> void:
+	var huds: Array = r.find_children("*", "RangeHud", true, false)
+	var tc: Array = r.find_children("*", "TouchControls", true, false)
+	var out := {}
+	# 0: all shown, 1: the HUD hidden (the touch buttons shown), 2: both hidden.
+	for shown in [0, 1, 2]:
+		for h: Node in huds:
+			(h as CanvasLayer).visible = shown == 0
+		for t: Node in tc:
+			(t as CanvasItem).visible = shown < 2
+		for i in 20:
+			await get_tree().process_frame
+		var dc := 0.0
+		var items := 0.0
+		var cpu := 0.0
+		for i in 60:
+			await RenderingServer.frame_post_draw
+			dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			items += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+			cpu += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		out[shown] = [dc / 60.0, items / 60.0, cpu / 60.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0]
+	print("UIHUD cost all shown: dc %.0f objects %.0f process %.2f ms tex %.1f MB" % out[0])
+	print("UIHUD cost HUD hidden: dc %.0f objects %.0f process %.2f ms tex %.1f MB" % out[1])
+	print("UIHUD cost both hidden: dc %.0f objects %.0f process %.2f ms tex %.1f MB" % out[2])
+	print("UIHUD cost HUD = dc %+.0f objects %+.0f; touch buttons = dc %+.0f objects %+.0f" % [out[0][0] - out[1][0], out[0][1] - out[1][1], out[1][0] - out[2][0], out[1][1] - out[2][1]])
+	for h: Node in huds:
+		(h as CanvasLayer).visible = true
+	for t: Node in tc:
+		(t as CanvasItem).visible = true

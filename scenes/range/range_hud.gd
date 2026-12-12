@@ -130,6 +130,10 @@ func _ready() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(col)
 	_info = UIKit.label("", &"Caption", false)
+	_info.add_theme_font_size_override("font_size", 11)
+	_info.add_theme_color_override("font_color", Color(1, 1, 1, 0.62))
+	_info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	_info.add_theme_constant_override("outline_size", 3)
 	col.add_child(_info)
 	# The notices on the right of the screen, ending at the minimap's left edge, not across its
 	# middle (the owner, Nov 16: "the writing in the middle of the screen should be on the right").
@@ -805,12 +809,18 @@ func _process_timed(dt: float) -> void:
 	if _refresh > 0.0:
 		return
 	_refresh = 0.5
-	var parts: PackedStringArray = [tr(session.status), Loc.fmt("range.players", {"n": session.players.size()})]
+	# A small grey line in the corner, as the phone shooters keep it: the link's state only when it
+	# is not plainly connected, the ping, and the frame rate and costs only with the performance
+	# counter on (it read "connected · players: 60 · 3 FPS" in white over the minimap).
+	var parts: PackedStringArray = []
+	if session.status != "range.connected":
+		parts.append(tr(session.status))
 	var ping: int = session.ping_ms()
 	if ping >= 0:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
-	parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
 	if Settings.perf_stats:
+		parts.append(Loc.fmt("range.players", {"n": session.players.size()}))
+		parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
 		parts.append(Loc.fmt("range.perf", {
 			"ms": "%.1f" % ((Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0),
 			"dc": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
