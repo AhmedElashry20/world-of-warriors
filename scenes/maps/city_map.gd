@@ -1630,6 +1630,9 @@ func _buildings() -> void:
 		# A walled fort is mud plaster like the houses round it, not cut stone.
 		if kind == "fort" and _fort_walls(poly).size() == 4:
 			mat = mats["wall"]
+			# (Abu Dhabi's Qasr Al Hosn is coral stone and sea-shell lime, limed white: styles/gulf.gd.)
+			if style_modern:
+				mat = GulfStyle.fort_lime()
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
 			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
@@ -3869,7 +3872,8 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 		if -out.x > west:
 			west = -out.x
 			gate_k = k
-	var mud := Color(0.93, 0.86, 0.76)
+	var limed := String(data.get("style", "")) == "gulf_modern"
+	var mud := Color(0.93, 0.86, 0.76) if not limed else GulfStyle.FORT_LIME
 	var dark := Color(0.16, 0.12, 0.09)
 	var fc := _centroid(poly)
 	for k in 4:
@@ -3933,6 +3937,11 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 				var v := p0.lerp(p1, t)
 				if k == gate_k and absf(t - 0.5) * e2 < 2.4:
 					continue
+				# (Najd's triangular vents; the Gulf's coral forts have none, only the slits.)
+				if limed:
+					if j % 3 == 1:
+						_opening(st, v + out * (0.03 - 0.35 * 0.5), d, out, 0.22, wall_h * 0.45, 0.9, dark)
+					continue
 				var vo := v + out * (0.03 - 0.35 * (wall_h - 1.2) / wall_h)
 				var l := vo - d * 0.18
 				var r := vo + d * 0.18
@@ -3961,12 +3970,29 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 	var od := (ob - oa).normalized()
 	var oin := -Vector2(od.y, -od.x)
 	var m := oa.lerp(ob, 0.5) + oin * (FORT_WALL + 3.0)
-	var sq := PackedVector2Array([m - od * 3.0 - oin * 3.0, m + od * 3.0 - oin * 3.0, m + od * 3.0 + oin * 3.0, m - od * 3.0 + oin * 3.0])
+	# (Qasr Al Hosn grew round its first round watchtower, about 1760, the oldest building in Abu
+	# Dhabi: a round tower standing over the walls, and the inner palace's two floors by it.)
+	if limed:
+		m = oa.lerp(ob, 0.5) + oin * (FORT_WALL + 5.0)
+		_round_tower(st, faces, m, 5.0, 4.3, wall_h + 9.0)
+		var wring := PackedVector2Array()
+		for j in 16:
+			wring.append(m + Vector2.from_angle(TAU * j / 16.0) * 5.0)
+		_fort_shapes.append([wring, wall_h + 9.0])
+		if st:
+			for f in 3:
+				var y := wall_h + 1.0 + f * 2.6
+				for i in 4:
+					var rad := Vector2.from_angle(TAU * (i + 0.5 * f) / 4.0)
+					_opening(st, m + rad * (5.0 - 0.7 * y / (wall_h + 9.0)), rad.orthogonal(), rad, 0.35, y, 0.9, dark)
+	var half_sq := 5.0 if limed else 3.0
+	var sq := PackedVector2Array([m - od * half_sq - oin * half_sq, m + od * half_sq - oin * half_sq, m + od * half_sq + oin * half_sq, m - od * half_sq + oin * half_sq])
 	if Geometry2D.is_polygon_clockwise(sq):
 		sq.reverse()
-	_extrude(st, faces, sq, 0.0, wall_h + 8.0, false)
-	_fort_shapes.append([sq, wall_h + 8.0])
-	if st:
+	if not limed:
+		_extrude(st, faces, sq, 0.0, wall_h + 8.0, false)
+		_fort_shapes.append([sq, wall_h + 8.0])
+	if st and not limed:
 		_crenellate(st, sq, wall_h + 8.0)
 		for f in 3:
 			for i in 4:
@@ -3981,24 +4007,31 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 	var lin := -Vector2(ld.y, -ld.x)
 	var r0 := la.lerp(lb, 0.2) + lin * FORT_WALL
 	var r1 := la.lerp(lb, 0.8) + lin * FORT_WALL
-	var rooms := PackedVector2Array([r0, r1, r1 + lin * 4.0, r0 + lin * 4.0])
+	# (Qasr Al Hosn's inner palace: two floors, deeper, crenellated, by its old tower.)
+	var room_d := 7.0 if limed else 4.0
+	var room_h := 7.2 if limed else 3.6
+	var rooms := PackedVector2Array([r0, r1, r1 + lin * room_d, r0 + lin * room_d])
 	if Geometry2D.is_polygon_clockwise(rooms):
 		rooms.reverse()
-	_extrude(st, faces, rooms, 0.0, 3.6, true)
-	_fort_shapes.append([rooms, 3.6 + PARAPET])
+	_extrude(st, faces, rooms, 0.0, room_h, true)
+	_fort_shapes.append([rooms, room_h + PARAPET])
+	if st and limed:
+		_crenellate(st, rooms, room_h + PARAPET)
 	# Places in the courtyard for bots (see house_spots): just inside the gate, the middle, and in
 	# front of the rooms; reached from the street through the gate.
 	var gate_out := gmid + gout * 1.5
 	var gate_in := gmid - gout * (FORT_WALL + 1.2)
 	var yard := _centroid(poly)
-	for spot: Vector2 in [gmid - gout * (FORT_WALL + 5.0) + gd * 4.0, yard, yard.lerp(r0.lerp(r1, 0.5) + lin * 6.0, 0.7)]:
+	for spot: Vector2 in [gmid - gout * (FORT_WALL + 5.0) + gd * 4.0, yard, yard.lerp(r0.lerp(r1, 0.5) + lin * (room_d + 2.0), 0.7)]:
 		if Geometry2D.is_point_in_polygon(spot, sq) or Geometry2D.is_point_in_polygon(spot, rooms) or not Geometry2D.is_point_in_polygon(spot, poly):
 			continue
 		house_spots.append({"to": Vector3(spot.x, 0.1, spot.y), "via": [Vector3(gate_out.x, 0.1, gate_out.y), Vector3(gate_in.x, 0.1, gate_in.y)]})
 	if st:
 		var e3 := r0.distance_to(r1)
 		for j in floori(e3 / 3.0):
-			_opening(st, r0.lerp(r1, (j + 0.5) / floori(e3 / 3.0)) + lin * 4.0, ld, -lin, 1.1, 0.0, 2.2, dark)
+			_opening(st, r0.lerp(r1, (j + 0.5) / floori(e3 / 3.0)) + lin * room_d, ld, -lin, 1.1, 0.0, 2.2, dark)
+			if limed:
+				_opening(st, r0.lerp(r1, (j + 0.5) / floori(e3 / 3.0)) + lin * room_d, ld, -lin, 0.9, 4.1, 1.6, dark)
 	return true
 
 

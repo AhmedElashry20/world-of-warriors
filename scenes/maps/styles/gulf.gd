@@ -299,6 +299,16 @@ static func coral(b: Dictionary) -> bool:
 ## whitewash.
 ## (Smooth sand plaster now, the coral stone showing in a few worn places: the rough white set's
 ## dark flakes all over read as a ruin, where Bastakiya's restored houses are a clean sand colour.)
+## Qasr Al Hosn's walls: limed white over the coral stone, a little warm (CityMap._walled_fort).
+const FORT_LIME := Color(0.95, 0.93, 0.89)
+
+
+## Its wall: the white lime over coral stone, the stone showing through in patches (coral_wall's
+## set, limed: that one alone came out a brown mud fort).
+static func fort_lime() -> Material:
+	return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.9, 0.88, 0.83), "plaster_stone_wall_02", 0.55, 0.18, Color(0.93, 0.88, 0.78))
+
+
 static func coral_wall() -> Material:
 	return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.86, 0.68), "plaster_stone_wall_02", 0.0, 0.18, Color(0.9, 0.84, 0.72))
 
