@@ -825,12 +825,14 @@ static func _face(st: SurfaceTool, faces: PackedVector3Array, a: Vector3, b: Vec
 
 ## The landmarks drawn as themselves, not as their footprints raised into boxes (the owner, Dec 12:
 ## landing in a city should feel like being there): Amman's Roman Theater, the Temple of Hercules
-## on the citadel and the Nymphaeum downtown, Beirut's Egg. CityMap._buildings asks here first for
-## every building of the style; true means the landmark is drawn here (its faces into the map's
+## on the citadel and the Nymphaeum downtown, Beirut's Egg, Damascus's Bab Sharqi and Bab Touma and
+## the Temple of Jupiter's gateways. CityMap._buildings asks here first for every building of the
+## style; true means the landmark is drawn here (its faces into the map's
 ## collision now, its mesh kept in the map's "landmark_meshes" for dress to add) and not as a box.
 ## Its footprint stays in the map's data (no one is put down inside it, the map shows it), it is
 ## not opened, and it has no far proxy: one mesh each, drawn at any distance (seen from the plane).
-const LANDMARKS := ["Roman Theater", "Temple of Hercules", "Nymphaeum", "The Egg"]
+const LANDMARKS := ["Roman Theater", "Temple of Hercules", "Nymphaeum", "The Egg", "Bab ash-Sharqi", "Bab Touma", "Jupiter Temple",
+	"Eastern Temple Gate"]
 static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
 	var name := String(b.get("name", ""))
 	# (On a dedicated server too, without its mesh: the same faces stop feet and shots there.)
@@ -841,6 +843,10 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat := "stone"
+	# (Damascus's gates and the temple's columns in the warm cream of their limestone, whatever the
+	# footprint's own tint: its grey made the Roman gate look like concrete.)
+	if name in ["Bab ash-Sharqi", "Bab Touma", "Jupiter Temple", "Eastern Temple Gate"]:
+		map._tint = Color(1.0, 0.96, 0.88)
 	match name:
 		"Roman Theater":
 			if not _theatre(map, st, faces, poly):
@@ -852,6 +858,18 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 		"The Egg":
 			_egg(map, st, faces, poly)
 			mat = "concrete"
+		"Bab ash-Sharqi":
+			_bab_sharqi(map, st, faces, poly)
+			mat = "limestone"
+		"Bab Touma":
+			_bab_touma(map, st, faces, poly)
+			mat = "limestone"
+		"Jupiter Temple":
+			_propylaeum(map, st, faces, poly, true)
+			mat = "limestone"
+		"Eastern Temple Gate":
+			_propylaeum(map, st, faces, poly, false)
+			mat = "limestone"
 	if st:
 		var list: Array = map.get_meta("landmark_meshes", [])
 		list.append([name, st, mat])
@@ -867,7 +885,7 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 
 
 ## The landmarks' meshes added (CityMap.build, after _buildings): in the style's stone, the Egg in
-## bare concrete. They cast shadows (a few large shapes; the shade under the theatre's tiers is
+## bare concrete, Damascus's Roman and Ayyubid gates in plain limestone (not the ablaq's courses). They cast shadows (a few large shapes; the shade under the theatre's tiers is
 ## half of how it looks).
 static func landmark_meshes(map: CityMap) -> void:
 	if map.server_only or MapKit.bare:
@@ -878,7 +896,13 @@ static func landmark_meshes(map: CityMap) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Landmark_" + String(e[0]).validate_node_name().replace(" ", "_")
 		mi.mesh = st.commit()
-		mi.material_override = stone if e[2] == "stone" else MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.92, 0.9))
+		match String(e[2]):
+			"stone":
+				mi.material_override = stone
+			"limestone":
+				mi.material_override = MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.94, 0.87), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65)
+			_:
+				mi.material_override = MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.92, 0.9))
 		map.add_child(mi)
 	map.remove_meta("landmark_meshes")
 
@@ -1300,3 +1324,143 @@ static func _egg(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly:
 		var t0 := PI * j / around
 		var t1 := PI * (j + 1) / around
 		map._quad_facing(st, faces, pt.call(0.0, t0, 0.92), pt.call(0.0, t0, 1.0), pt.call(0.0, t1, 1.0), pt.call(0.0, t1, 0.92), _v3(-u, 0.0), _lc(map, 0.7))
+
+
+## A gate block (a city gate, a Roman arch): the rectangle round `c` (`hu` either way along `u`,
+## its face; `hv` either way across, its depth, the way one walks through), `h` high, with arched
+## passages right through it: each [offset along u, half width, spring height] (a round arch on
+## it). Its piers, the faces over the arches, the arches' undersides, its top and a cornice, drawn
+## and into `faces`; nothing in a passage below its arch.
+static func _arched_gate(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, c: Vector2, u: Vector2, hu: float, hv: float,
+		h: float, arches: Array, col: Color) -> void:
+	var v := Vector2(-u.y, u.x)
+	arches.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var x := -hu
+	var segs := 12
+	for a: Array in arches:
+		var o := float(a[0])
+		var w := float(a[1])
+		var s := float(a[2])
+		if o - w - x > 0.05:
+			_lm_box(map, st, faces, c + u * ((x + o - w) * 0.5), u, (o - w - x) * 0.5, hv, 0.0, h, col)
+		x = o + w
+		var dark := Color(col.r * 0.72, col.g * 0.72, col.b * 0.72)
+		for k in segs:
+			var t0 := PI - PI * k / segs
+			var t1 := PI - PI * (k + 1) / segs
+			var p0 := Vector2(o + w * cos(t0), s + w * sin(t0))
+			var p1 := Vector2(o + w * cos(t1), s + w * sin(t1))
+			for side: float in [-1.0, 1.0]:
+				var e := c + v * (hv * side)
+				map._quad_facing(st, faces, _v3(e + u * p0.x, p0.y), _v3(e + u * p1.x, p1.y), _v3(e + u * p1.x, h), _v3(e + u * p0.x, h),
+					_v3(v * side, 0.0), col)
+			# The arch's underside, facing in and down to its middle.
+			var mid := (p0 + p1) * 0.5
+			var inw := (Vector2(o, s) - mid).normalized()
+			map._quad_facing(st, faces, _v3(c + u * p0.x - v * hv, p0.y), _v3(c + u * p1.x - v * hv, p1.y), _v3(c + u * p1.x + v * hv, p1.y),
+				_v3(c + u * p0.x + v * hv, p0.y), Vector3(u.x * inw.x, inw.y, u.y * inw.x), dark)
+		# Its top over the arch.
+		map._quad_facing(st, faces, _v3(c + u * (o - w) - v * hv, h), _v3(c + u * (o + w) - v * hv, h), _v3(c + u * (o + w) + v * hv, h),
+			_v3(c + u * (o - w) + v * hv, h), Vector3.UP, col)
+	if hu - x > 0.05:
+		_lm_box(map, st, faces, c + u * ((x + hu) * 0.5), u, (hu - x) * 0.5, hv, 0.0, h, col)
+	# The cornice: a band standing out a little round the top.
+	_lm_box(map, st, faces, c, u, hu + 0.25, hv + 0.25, h, h + 0.55, Color(col.r * 0.9, col.g * 0.9, col.b * 0.9))
+
+
+## Merlons along both faces of a gate's top (the Ayyubid gates' battlements).
+static func _merlons(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, c: Vector2, u: Vector2, hu: float, hv: float, y: float, col: Color) -> void:
+	var v := Vector2(-u.y, u.x)
+	var n := maxi(2, floori(hu * 2.0 / 1.7))
+	for i in n:
+		var x := -hu + 0.45 + i * (hu * 2.0 - 0.9) / maxf(1.0, n - 1)
+		for side: float in [-1.0, 1.0]:
+			_lm_box(map, st, faces, c + u * x + v * (hv - 0.3) * side, u, 0.42, 0.3, y, y + 1.0, col)
+
+
+## The nearest street to `p`: [the closest point on its centre line, its direction there, its width].
+static func _nearest_street(map: CityMap, p: Vector2) -> Array:
+	var best := INF
+	var out := [p, Vector2.RIGHT, 6.0]
+	for s: Dictionary in map.data["streets"]:
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.05:
+				continue
+			var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+			if p.distance_to(q) < best:
+				best = p.distance_to(q)
+				out = [q, (b - a).normalized(), float(s["width"])]
+	return out
+
+
+## Damascus's Bab Sharqi, the East Gate where Straight Street ends (Roman, 2nd century): three round
+## arches through a block of dressed stone, the middle one high and wide over the street, a lower
+## one either side. The footprint is the gate; the middle arch is put on the street's line.
+static func _bab_sharqi(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var u: Vector2 = rect["axis"]
+	var half: Vector2 = rect["half"]
+	var o := clampf((_nearest_street(map, c)[0] as Vector2 - c).dot(u), -half.x + 7.5, half.x - 7.5)
+	_arched_gate(map, st, faces, c, u, half.x, maxf(half.y, 2.6), 11.5,
+		[[o, 2.7, 6.2], [o - 6.3, 1.45, 3.7], [o + 6.3, 1.45, 3.7]], _lc(map, 0.95))
+
+
+## Damascus's Bab Touma (Thomas's Gate, Ayyubid, 1227): a tall square block of stone with one
+## round-arched passage through it and battlements along its top.
+static func _bab_touma(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var u: Vector2 = rect["axis"]
+	var half: Vector2 = rect["half"]
+	# (The passage the short way through, as through a wall.)
+	var hu := clampf(half.x, 5.0, 9.0)
+	var hv := clampf(half.y, 2.5, 5.0)
+	var o := clampf((_nearest_street(map, c)[0] as Vector2 - c).dot(u), -hu + 3.5, hu - 3.5)
+	_arched_gate(map, st, faces, c, u, hu, hv, 11.0, [[o, 2.1, 4.2]], _lc(map, 0.93))
+	_merlons(map, st, faces, c, u, hu, hv, 11.55, _lc(map, 0.9))
+
+
+## The Temple of Jupiter's gateways (Roman, 1st to 3rd century): what stands is a row of tall
+## Corinthian columns carrying their beam, the middle of it bent up into an arch, where Souq
+## al-Hamidiyya ends before the Umayyad Mosque (its west propylaeum); a few columns of its east
+## gate by Bab Jairun. Drawn across the street that runs through them, the street left open.
+const COLUMN_H := 12.5
+static func _propylaeum(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, arched: bool) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var half: Vector2 = rect["half"]
+	var near: Array = _nearest_street(map, c)
+	# (The row across the street; on its line when it runs within the footprint.)
+	var d: Vector2 = near[1]
+	var u := d.orthogonal()
+	var along := (near[0] as Vector2 - c).dot(u)
+	var reach := maxf(half.x, half.y)
+	var mid := c + u * (along if absf(along) < reach else 0.0)
+	var gap := clampf(float(near[2]) * 0.5 + 0.4, 2.6, 4.2)
+	var col := _lc(map, 0.97)
+	var spots: Array[float] = []
+	var x := gap
+	var count := 3 if arched else 2
+	for i in count:
+		spots.append(-x)
+		spots.append(x)
+		x += 3.4
+	var top := COLUMN_H
+	for s in spots:
+		var p := mid + u * s
+		_lm_box(map, st, faces, p, u, 0.95, 0.95, 0.0, 0.9, _lc(map, 0.9))
+		_lm_column(map, st, faces, p, 0.62, 0.9, top - 0.9, col)
+		# The capital: a block wider than the shaft.
+		_lm_box(map, st, faces, p, u, 0.9, 0.9, top - 0.9, top, _lc(map, 0.88))
+	# The beam on each side's columns, and over the middle the arch rising from it.
+	var outer := x - 3.4
+	for side: float in [-1.0, 1.0]:
+		_lm_box(map, st, faces, mid + u * (side * (gap + outer) * 0.5), u, (outer - gap) * 0.5 + 1.0, 1.0, top, top + 1.6, _lc(map, 0.86))
+	if arched:
+		_arched_gate(map, st, faces, mid, u, gap + 1.0, 1.0, top + gap + 2.4, [[0.0, gap, top]], _lc(map, 0.86))
+	else:
+		_lm_box(map, st, faces, mid, u, gap + 1.0, 1.0, top, top + 1.6, _lc(map, 0.86))

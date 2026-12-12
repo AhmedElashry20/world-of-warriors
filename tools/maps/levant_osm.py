@@ -9,7 +9,9 @@ makes the map as for any district. What the old map had by hand stays: its play_
 
 (osm.json and relations.json from osm_xml_to_json.py; the tile is Microsoft's footprints.)
 
-Four passes over import_city's map:
+Five passes over import_city's map:
+  * the city wall is opened where it runs through a gate, and no Microsoft footprint is left over
+    a landmark the game draws as itself;
   * a church that came in as a mosque (its place-of-worship point) is a church, closed too;
   * a villa or mansion OSM marks as a castle is a public building, not a fort;
   * names a business carries (a hotel, a pharmacy, a bakery, a café) are taken off its building,
@@ -117,6 +119,57 @@ def clip(src, dst, bbox):
     return kept
 
 
+# The landmarks damascene.gd draws as themselves (its LANDMARKS), in these two cities.
+LANDMARKS = ("The Egg", "Bab ash-Sharqi", "Bab Touma", "Jupiter Temple", "Eastern Temple Gate")
+GATE_GAP = 5.0  # metres of wall taken out either side of a gate's point
+
+
+def edge_distance(p, poly):
+    best = float("inf")
+    for i in range(len(poly)):
+        ax, az = poly[i]
+        bx, bz = poly[(i + 1) % len(poly)]
+        dx, dz = bx - ax, bz - az
+        t = 0.0 if dx == dz == 0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - az) * dz) / (dx * dx + dz * dz)))
+        best = min(best, ((p[0] - ax - dx * t) ** 2 + (p[1] - az - dz * t) ** 2) ** 0.5)
+    return best
+
+
+def open_at_gates(walls, gates, blocks=()):
+    """The walls without the stretches within GATE_GAP of a gate's point or inside a gate's own
+    building (`blocks`, drawn as itself in the game: Bab Sharqi)."""
+    def cut(p):
+        return any((p[0] - g[0]) ** 2 + (p[1] - g[1]) ** 2 < GATE_GAP ** 2 for g in gates) or any(
+            point_in(p, b) or edge_distance(p, b) < 2.0 for b in blocks)
+
+    out = []
+    for w in walls:
+        pts = w["pts"]
+        piece = []
+        for i in range(len(pts) - 1):
+            ax, az = pts[i]
+            bx, bz = pts[i + 1]
+            n = max(1, int(((bx - ax) ** 2 + (bz - az) ** 2) ** 0.5 / 0.5))
+            for k in range(n + (1 if i == len(pts) - 2 else 0)):
+                p = [round(ax + (bx - ax) * k / n, 2), round(az + (bz - az) * k / n, 2)]
+                if cut(p):
+                    if len(piece) >= 2:
+                        out.append(dict(w, pts=piece))
+                    piece = []
+                elif k == 0 or not piece:
+                    piece.append(p)
+                elif k == n:
+                    piece.append(p)
+                else:
+                    # (Points along a straight run kept only at its ends and where it is cut.)
+                    nxt = [ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n]
+                    if cut(nxt):
+                        piece.append(p)
+        if len(piece) >= 2:
+            out.append(dict(w, pts=piece))
+    return out
+
+
 def main():
     city, osm_path, rel_path, tile = sys.argv[1:5]
     meta = CITIES[city]
@@ -163,6 +216,14 @@ def main():
         label = (b.get("name", "") + " " + b.get("name_ar", "")).lower()
         if b["kind"] == "mosque" and any(w in label for w in ("church", "cathedral", "chapel", "كنيسة", "كاتدرائية", "كنيس")):
             b["kind"] = "worship"
+    # The city wall open at its gates (OSM draws it through them: Damascus's eastern wall ran on
+    # into Bab Sharqi's passage, across the end of Straight Street).
+    landmarks = [b["poly"] for b in data["buildings"] if b.get("name") in LANDMARKS]
+    data["walls"] = open_at_gates(data.get("walls", []), [g["at"] for g in data.get("gates", [])], landmarks)
+    # Microsoft's footprints over a landmark (its outline traced from above as a house: one stood
+    # in Bab Sharqi's arches) go: the landmark is drawn as itself there.
+    data["buildings"] = [b for b in data["buildings"] if not (b.get("src") == "ms" and any(
+        any(point_in(q, lp) for q in b["poly"]) or any(point_in(q, b["poly"]) for q in lp) for lp in landmarks))]
     # A shop mapped inside a house: the house is a shop's.
     fr = Frame(meta["bbox"])
     shops = [fr.xz(el["lat"], el["lon"]) for el in elements
