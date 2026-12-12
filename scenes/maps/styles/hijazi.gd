@@ -1749,3 +1749,78 @@ static func _flat_quad(st: SurfaceTool, p: Array, n: Vector3, col: Color) -> voi
 		st.set_color(col)
 		st.set_uv(Vector2(0.01, 0.01))
 		st.add_vertex(p[idx])
+
+
+# --- The ways to the doors ------------------------------------------------------------------
+# A bot walks from the nearest street corner straight to a house's doorway; on Jeddah's wide
+# roads a pile of sandbags on the corner stood on that leg and stopped it. So no car and no cover
+# is put across a straight line from a doorway to the street corners a route joins it from.
+
+const DOOR_WAY_REACH := 40.0
+const DOOR_WAY_CORNERS := 2
+const DOOR_WAY_TRIES := 8
+## Half a car's width, a body's radius and a little room.
+const DOOR_WAY_CLEAR := 1.7
+
+
+static func on_a_door_way(map: Node, spot: Vector2, dir: Vector2) -> bool:
+	if not map.has_meta("hijazi_door_ways"):
+		map.set_meta("hijazi_door_ways", _door_ways(map))
+	var a := spot - dir * 2.6
+	var b := spot + dir * 2.6
+	for leg: Array in map.get_meta("hijazi_door_ways"):
+		var p: Vector2 = leg[0]
+		var q: Vector2 = leg[1]
+		if minf(p.x, q.x) > spot.x + 5.0 or maxf(p.x, q.x) < spot.x - 5.0 \
+				or minf(p.y, q.y) > spot.y + 5.0 or maxf(p.y, q.y) < spot.y - 5.0:
+			continue
+		if _segment_gap(a, b, p, q) < DOOR_WAY_CLEAR:
+			return true
+	return false
+
+
+static func _door_ways(map: Node) -> Array:
+	var corners := PackedVector2Array()
+	var seen := {}
+	for st: Dictionary in map.data["streets"]:
+		for pt: Array in st["pts"]:
+			var key := Vector2i(roundi(pt[0]), roundi(pt[1]))
+			if not seen.has(key):
+				seen[key] = true
+				corners.append(Vector2(pt[0], pt[1]))
+	var legs: Array = []
+	var doors := {}
+	for hs: Dictionary in map.house_spots:
+		var via: Array = hs.get("via", [])
+		if via.is_empty():
+			continue
+		var d := Vector2((via[0] as Vector3).x, (via[0] as Vector3).z)
+		var key := Vector2i(roundi(d.x * 2.0), roundi(d.y * 2.0))
+		if doors.has(key):
+			continue
+		doors[key] = true
+		var near: Array = []
+		for c: Vector2 in corners:
+			var dist := c.distance_to(d)
+			if dist < DOOR_WAY_REACH:
+				near.append([dist, c])
+		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		# (As the route joins the streets: the nearest corners walked to without a wall between.)
+		var found := 0
+		for i in mini(DOOR_WAY_TRIES, near.size()):
+			var c: Vector2 = near[i][1]
+			if map.clear_walk(Vector3(d.x, 0.1, d.y), Vector3(c.x, 0.1, c.y)):
+				legs.append([d, c])
+				found += 1
+				if found >= DOOR_WAY_CORNERS:
+					break
+	return legs
+
+
+static func _segment_gap(a: Vector2, b: Vector2, p: Vector2, q: Vector2) -> float:
+	if Geometry2D.segment_intersects_segment(a, b, p, q) != null:
+		return 0.0
+	return minf(minf(a.distance_to(Geometry2D.get_closest_point_to_segment(a, p, q)),
+		b.distance_to(Geometry2D.get_closest_point_to_segment(b, p, q))),
+		minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)),
+		q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))))

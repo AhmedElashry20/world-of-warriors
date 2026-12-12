@@ -7255,6 +7255,8 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 				continue
 			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
 			var turn := float(posmod(h / 11, 628)) / 100.0
+			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
+				continue
 			var basis := Basis(Vector3.UP, turn)
 			for piece: Array in group["pieces"]:
 				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
@@ -7439,6 +7441,8 @@ func _parked_cars() -> void:
 					if h % 100 >= 40:
 						continue
 					if absf(spot.x) > _half.x - 3.0 or absf(spot.y) > _half.y - 3.0 or _by_a_door(spot):
+						continue
+					if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, dir):
 						continue
 					var clear := true
 					for q: Vector2 in [spot + dir * 2.4, spot - dir * 2.4, spot + side * 1.1, spot - side * 1.1]:
