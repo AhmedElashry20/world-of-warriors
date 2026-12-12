@@ -19,6 +19,9 @@ extends RefCounted
 ## (which draws none of it) and its clients agree on where one can go.
 
 const OLD_CAIRO := "cairo"
+## The land round each district (the real buildings round it and the streets between them, from
+## tools/maps/cairene_grow.py), added when it is loaded: the owner, Dec 12, wants the cities big.
+const GROW := "res://data/maps_grow/%s.json"
 const DOWNTOWN := "cairo_downtown"
 const KHARTOUM := "khartoum"
 
@@ -41,6 +44,28 @@ const CANOPY_OUT := 1.7
 const AWNING_CLOTH := [Color(0.42, 0.17, 0.12), Color(0.55, 0.4, 0.18), Color(0.3, 0.32, 0.2),
 	Color(0.18, 0.2, 0.3), Color(0.56, 0.5, 0.4)]
 const AWNING_OUT := 1.2
+
+
+## Adds the land round the district to its map file's `data` (as the gulf's GulfStyle.grow, without
+## water: the Nile's banks are left open ground). The fighting area stays where it was ("focus").
+static func grow(city_name: String, data: Dictionary) -> void:
+	var f := FileAccess.open(GROW % city_name, FileAccess.READ)
+	if f == null or data.is_empty():
+		return
+	var g: Variant = JSON.parse_string(f.get_as_text())
+	if not g is Dictionary:
+		return
+	var streets: Array = data["streets"]
+	var corners: Dictionary = g.get("street_corners", {})
+	for k: String in corners:
+		var i := int(k)
+		if i >= 0 and i < streets.size():
+			(streets[i] as Dictionary)["pts"] = corners[k]
+	streets.append_array(g["streets"])
+	(data["buildings"] as Array).append_array(g["buildings"])
+	data["size"] = g["size"]
+	data["focus"] = g["focus"]
+	data["grown"] = true
 
 
 static func _city(map: CityMap) -> String:
