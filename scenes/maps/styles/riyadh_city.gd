@@ -69,6 +69,7 @@ static func dress(map: Node3D) -> Dictionary:
 	# (Only as far out as they are drawn from the fighting area's edge: nobody goes past it.)
 	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
 	var tops := _roof_tops(map, play)
+	tops.merge(_shop_rows(map, play))
 	for b: Dictionary in map.data["buildings"]:
 		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -158,6 +159,109 @@ static func dress(map: Node3D) -> Dictionary:
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR, false)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
 		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
+
+
+## The shop rows (the shops of the grown streets, and the real commercial centres: Al-Muaiqiliyah,
+## Al Thameer, Bin Sulayman, Swaigah) in the fighting area, as Al-Dirah's and Al-Batha's are at
+## street level: their ground floor (in front of its windows) a row of bays SHOP_BAY wide, each behind a metal roller
+## shutter (Poly Haven's Rollershutter Window 01 and Door, CC0, stretched to the bay), a shop's
+## board (the owner's sign pictures) over one bay in two. On the walls that face open ground,
+## not over a doorway. Drawn only (no collision, no shadows); one multimesh a model or picture
+## by the 100 m chunk.
+const SHOP_BAY := 3.6
+const SHOP_FAR := 160.0
+const SHUTTER_MODELS := ["res://assets/models/rollershutter_window_01/rollershutter_window_01_lite.res",
+	"res://assets/models/rollershutter_door/rollershutter_door_lite.res"]
+const SHUTTER_SIZES := [Vector2(2.1, 1.85), Vector2(1.08, 2.4)]
+const SHOP_SIGN_DIR := "res://assets/ui/street/sign_%02d.jpg"
+const SHOP_SIGNS := 10
+
+
+static func _is_shop_row(b: Dictionary) -> bool:
+	if String(b["kind"]) == "commercial":
+		return String(b.get("src", "")) == "gen"
+	if String(b["kind"]) != "house":
+		return false
+	return String(b.get("name", "")).contains("Commercial") or String(b.get("name_ar", "")).contains("التجاري")
+
+
+static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
+	var shutters: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
+	var signs := {}
+	var bays := 0
+	for b: Dictionary in map.data["buildings"]:
+		if not _is_shop_row(b):
+			continue
+		var poly: PackedVector2Array = map._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		var levels := maxi(int(b.get("levels", 1)), 1)
+		var storey := float(b.get("height", 3.5)) / levels
+		if storey < 3.0:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for i in n:
+			var len_i := poly[i].distance_to(poly[(i + 1) % n])
+			if len_i > longest_len:
+				longest_len = len_i
+				longest = i
+		var shut_top := minf(2.3, storey - 0.9)
+		for i in n:
+			var a := poly[i]
+			var edge := poly[(i + 1) % n].distance_to(a)
+			if edge < SHOP_BAY + 0.6:
+				continue
+			var dir := (poly[(i + 1) % n] - a) / edge
+			var out := Vector2(dir.y, -dir.x)
+			var mid := a + dir * edge * 0.5
+			if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
+				out = -out
+			if not play.has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 3.0):
+				continue
+			var count := floori((edge - 0.6) / SHOP_BAY)
+			var bay := (edge - 0.6) / count
+			var face := atan2(out.x, out.y)
+			for k in count:
+				var t := 0.3 + (k + 0.5) * bay
+				# (The facade's door, in the middle of the longest wall, and its sign stay clear.)
+				if i == longest and absf(t - edge * 0.5) < bay * 0.5 + 0.9:
+					continue
+				var at := a + dir * t
+				if map._by_a_door(at + out * 0.6):
+					continue
+				var hh := posmod(hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0))), 1000)
+				var model := hh % 3 / 2
+				var size: Vector2 = SHUTTER_SIZES[model]
+				var sb := Basis(Vector3.UP, face) * Basis.from_scale(Vector3((bay - 0.4) / size.x, (shut_top - 0.05) / size.y, 1.0))
+				(shutters[model] as Array[Transform3D]).append(Transform3D(sb, Vector3(at.x + out.x * 0.2, 0.05, at.y + out.y * 0.2)))
+				bays += 1
+				if hh / 3 % 2 != 0:
+					continue
+				var pick := hh / 6 % SHOP_SIGNS + 1
+				var tex: Texture2D = load(SHOP_SIGN_DIR % pick)
+				var height := minf(0.85, storey - shut_top - 0.35)
+				var width := minf(height * tex.get_width() / tex.get_height(), bay - 0.3)
+				height = width * tex.get_height() / tex.get_width()
+				var sat := Vector3(at.x + out.x * 0.22, shut_top + 0.2 + height * 0.5, at.y + out.y * 0.22)
+				var xf := Transform3D(Basis(Vector3.UP, face) * Basis.from_scale(Vector3(width, height, 1.0)), sat)
+				(signs.get_or_add(pick, [] as Array[Transform3D]) as Array[Transform3D]).append(xf)
+	for model in SHUTTER_MODELS.size():
+		if not (shutters[model] as Array).is_empty() and ResourceLoader.exists(SHUTTER_MODELS[model]):
+			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR, false)
+	var hung := 0
+	for pick: int in signs:
+		var q := QuadMesh.new()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(SHOP_SIGN_DIR % pick)
+		m.roughness = 0.85
+		q.material = m
+		map._instances(q, signs[pick], SHOP_FAR, false)
+		hung += (signs[pick] as Array).size()
+	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung}
 
 
 ## A villa's boundary wall VILLA_YARD out from `poly`, in pieces of the 2 m model (stretched a little
