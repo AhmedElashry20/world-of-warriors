@@ -13701,3 +13701,29 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 
 **Open**: no loot gives attachments yet; other players' suppressed shots need the shot message to
 carry the attachments (protocol change, with the lead).
+
+### 2026-12-12 (night, feature/soldiers) — Reviving on both knees; the landing roll tried
+- **The reviver kneels on both knees, bent over the teammate** (it was the crouch on one knee, upright,
+  the hands reaching down): Quaternius' Fixing_Kneeling (UAL1, CC0) held 2 s in (kneel.res: that pose
+  alone, 17 KB, cut by the new tools/animation/pose_cut.gd), on the hips, legs and back (KNEEL_BONES),
+  by NetPlayer's _revive_seen (eased); the hands stay on the teammate (the "revive" arm action).
+- tools/revive_shot.gd: `side` after the file for a view from the reviver's side.
+  Render: world-of-warriors-renders/soldiers/revive_before_after.jpg.
+- **The landing roll from UAL1's Roll was tried and left out**: it is a dive roll; its legs and back on the
+  somersault (seeked along it, or held balled up, or the jump's tuck) all looked worse than the crouch's
+  tuck (world-of-warriors-renders/soldiers/roll_tried.jpg). tools/roll_shot.gd (`--wow-roll-shots=<dir>`,
+  autoload hook) kept for the next try: a parachute landing roll clip.
+- Tests: run_tests 605, 0 failed; run_city_tests 516, 0 failed; run_movement_tests 95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — Legs tuck over the wall in a vault
+- **Vaulting over a low wall now tucks the knees up over it and strides out** (the legs hung nearly straight
+  while the body went over): Quaternius' ClimbUp_1m (UAL2, CC0, climb_up.res 41 KB) on the legs and back
+  only (VAULT_BONES; the arms keep the vault's hand on the ledge and the weapon), seeked 0.06..0.6 s along
+  NetPlayer's vault progress, weighted in and out by SoldierModel.vault_clip_weight (not on a dive).
+- tools/vault_shot.gd (`--wow-vault-shots=<dir>`: a vault held at 10..85 %, seen from the side) and its
+  autoload hook; tests/unit/test_feel.gd (+1).
+- Tests: run_tests 606, 0 failed; run_city_tests 517, 0 failed; run_movement_tests 95, 0 failed.
+- Cost (gait_cost.gd): the vault ~1..3 us a soldier (within noise). All four soldier parts tonight (jump,
+  hits, kneel, vault) together: 4 to 80 m ~21 us a soldier (stages before them ~17), all near ~30 us (~22);
+  20 soldiers ~0.1..0.15 ms a frame more.
+- Render: world-of-warriors-renders/soldiers/vault_before_after.jpg.

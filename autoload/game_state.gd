@@ -244,6 +244,14 @@ func _ready() -> void:
 			var hit_shot: Node = load("res://tools/hit_shot.gd").new()
 			hit_shot.name = "HitShot"
 			add_child.call_deferred(hit_shot)
+		if cli.has("roll-shots"):
+			var roll_shot: Node = load("res://tools/roll_shot.gd").new()
+			roll_shot.name = "RollShot"
+			add_child.call_deferred(roll_shot)
+		if cli.has("vault-shots"):
+			var vault_shot: Node = load("res://tools/vault_shot.gd").new()
+			vault_shot.name = "VaultShot"
+			add_child.call_deferred(vault_shot)
 		if cli.has("inside-watch"):
 			var watch: Node = load("res://tools/inside_watch.gd").new()
 			watch.name = "InsideWatch"
