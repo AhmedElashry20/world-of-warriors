@@ -3,6 +3,7 @@ extends SceneTree
 ## speed: slower, the body slides forward over its feet; faster, it skates):
 ##   godot --headless --path . --script res://tools/foot_slide.gd [-- civilian [woman]] [-- way=<degrees>]
 ## natural: each clip at its own pace. aimed: the rifle up.
+## speeds=<a,b,...>: only these speeds (m/s).
 ## way=<degrees>: the soldier going that way off its facing (+ to its left; 180 backwards), its legs
 ## as the body turns them (SoldierModel.legs_for), the foot's travel measured along that way.
 func _initialize() -> void:
@@ -11,6 +12,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
+	# "nophase": the tactical clips as cut (SoldierModel.phase_fix off).
+	if OS.get_cmdline_user_args().has("nophase"):
+		(load("res://scenes/range/soldier_model.gd") as GDScript).set("phase_fix", false)
 	var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
 	# "civilian" (and "woman"): a townsperson, walking and fleeing, instead of the soldier.
 	var civilian := OS.get_cmdline_user_args().has("civilian")
@@ -49,6 +53,10 @@ func _run() -> void:
 	var speeds := [1.0, 1.2, 1.4, 3.4, 3.6] if civilian else ([1.0, 1.5, 1.9, 2.2] if crouched else ([1.0, 1.38, 2.0, 3.0] if backward else [1.38, 1.6, 3.27, 3.8, 4.82, 5.6]))
 	if not is_nan(way):
 		speeds = [0.8, 1.12, 1.6, 2.2, 2.66, 3.8]
+	# "speeds=a,b": these speeds (m/s) instead.
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("speeds="):
+			speeds = Array(a.substr(7).split(",")).map(func(v: String) -> float: return float(v))
 	# "natural": each clip at its own pace (the gait speeds the soldier has): what its feet really do.
 	if OS.get_cmdline_user_args().has("natural"):
 		speeds = s._gait.duplicate() if not crouched else [s._crouch_walk_speed]
