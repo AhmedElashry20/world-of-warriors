@@ -56,6 +56,10 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
+## ... and beyond this one, on the ground, at a sixth (moving) and a twelfth (thinking): with 100 in
+## a match their fights far from every player only need to come out right, not look smooth (100
+## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
+const VERY_FAR_BOT := 140.0
 const PROTOCOL := 34
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
@@ -72,7 +76,10 @@ const TEAM_SPAWN_TRIES := 24
 ## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
 const SERVER_TEAM_OP := 50
 ## A combat operation on a phone: bodies in all (squads of OP_SQUAD unless the lobby picks 1 or 2).
-const OP_DEVICE_BODIES := 32
+## 60 (Dec 12; 32 before): with the bots far from every player stepped at a sixth (VERY_FAR_BOT),
+## 60 cost the server's tick 5.4 ms on the measuring machine, less than 32 did before. A server's
+## match is 100 (SERVER_TEAM_OP each side's worth), the owner's aim ("زي بابجي كده فيه ١٠٠ لاعب").
+const OP_DEVICE_BODIES := 60
 const OP_SQUAD := 4
 const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
@@ -1987,11 +1994,13 @@ func _run_bots(dt: float) -> void:
 		# players are spread over the whole map.)
 		var far := not all_near and _far_from(brain.body.global_position, humans)
 		var aloft := brain.body.freefall or brain.body.chute or brain.body.in_plane
-		var every := (BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES
+		var very_far := far and not aloft and _far_from(brain.body.global_position, humans, VERY_FAR_BOT)
+		var every := BOT_MOVES_VERY_FAR if very_far else ((BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES)
+		var thinks := BOT_THINKS_VERY_FAR if very_far else ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
 		if (_tick + id) % every != 0:
 			continue
 		var step := dt * every
-		if (_tick + id) % ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS) != 0 and _bot_last.has(id) and brain.body.alive:
+		if (_tick + id) % thinks != 0 and _bot_last.has(id) and brain.body.alive:
 			var again := _bot_last[id] as NetInput
 			var kept := NetInput.new()
 			kept.move = again.move
@@ -2111,7 +2120,7 @@ func _run_bots(dt: float) -> void:
 		var t_think := Time.get_ticks_usec()
 		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
 		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
-		var thought := dt * ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
+		var thought := dt * thinks
 		# A caravan's guard: keeping its post beside its camel (straight to it, no waiting there:
 		# between waits on patrol they fell behind), hurrying when it has fallen back; fighting
 		# only who has attacked the caravan.
@@ -2348,9 +2357,9 @@ static func _inside_circle(pts: PackedVector3Array, c: Vector2, r: float) -> Pac
 
 
 ## Further than FAR_BOT metres from all of `humans` (none: far).
-static func _far_from(at: Vector3, humans: PackedVector3Array) -> bool:
+static func _far_from(at: Vector3, humans: PackedVector3Array, beyond := FAR_BOT) -> bool:
 	for h in humans:
-		if h.distance_squared_to(at) < FAR_BOT * FAR_BOT:
+		if h.distance_squared_to(at) < beyond * beyond:
 			return false
 	return true
 
@@ -2656,6 +2665,8 @@ const BOT_THINKS_FAR := 6
 ## seven of eight still coming down after 70 s over Riyadh.
 const BOT_MOVES_FAR_AIR := 2
 const BOT_THINKS_FAR_AIR := 4
+const BOT_MOVES_VERY_FAR := 6
+const BOT_THINKS_VERY_FAR := 12
 ## Each bot's last decision (its input), kept between its thinking ticks.
 var _bot_last := {}
 ## --wow-cost-probe: microseconds spent in each part of the server's tick, summed (cost_probe.gd).

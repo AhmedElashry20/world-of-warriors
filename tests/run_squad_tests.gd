@@ -18,6 +18,7 @@ func _run() -> void:
 	root.get_node("GameState").cli["seed"] = "0"
 	root.get_node("GameState").cli["op-lobby"] = "3"
 	root.get_node("GameState").cli["squad"] = "2"
+	root.get_node("GameState").cli["op-bodies"] = "32"
 	var args := OS.get_cmdline_user_args()
 	var map := args[0] if not args.is_empty() else "town"
 	var vp := SubViewport.new()
