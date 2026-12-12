@@ -5930,7 +5930,7 @@ func _street_props() -> void:
 	props = {"palms": palms.size(), "lamps": lamps.size()}
 	if server_only:
 		return
-	_instances(_palm_mesh(), palms, 250.0, true, 0.22)
+	_draw_palms(palms)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.
 	var pool_xf: Array[Transform3D] = []
@@ -6217,6 +6217,22 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 		if not shadows:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+
+
+## The street palms as the date palm models (tools/assets/blender/make_props.py): the tall one
+## and the leaning one with dates, chosen by each palm's place (the same on every machine). With
+## the models missing, the drawn palm (_palm_mesh) stands in.
+func _draw_palms(palms: Array[Transform3D]) -> void:
+	var models: Array[Mesh] = [MapKit.mesh("date_palm_01"), MapKit.mesh("date_palm_02")]
+	if models.has(null):
+		_instances(_palm_mesh(), palms, 250.0, true, 0.22)
+		return
+	var sets: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
+	for x in palms:
+		var h := hash(Vector2i(roundi(x.origin.x * 3.0), roundi(x.origin.z * 3.0)))
+		(sets[1 if h % 3 == 0 else 0] as Array[Transform3D]).append(x)
+	for k in 2:
+		_instances(models[k], sets[k], 250.0, true)
 
 
 ## A date palm about 7 m tall. The trunk narrows upwards and leans a little, wrapped in a bark of

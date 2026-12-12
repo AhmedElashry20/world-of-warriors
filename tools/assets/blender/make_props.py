@@ -25,6 +25,7 @@ Props:
   najdi_door_01..03 a Najdi house door leaf painted in bands of triangles, iron studs and ring
   najdi_window_s01/s02, l01/l02  closed windows, small and large: frame, shutters, vents above
   najdi_spout_01    a palm-trunk rain spout
+  date_palm_01..03  date palms: tall, leaning with dates, and young (alpha-cut frond cards)
 """
 import math
 import json
@@ -1253,6 +1254,166 @@ def make_najdi_spout():
     return o
 
 
+def frond_mat(name, look):
+    """A double-sided alpha-cut material from a frond picture (tools/assets/make_frond_texture.py)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(os.path.join(TEX, "date_palm_frond", f"date_palm_frond_{look}_1k.png"), check_existing=True)
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = 0.7
+    m.blend_method = "CLIP"
+    m.alpha_threshold = 0.5
+    m.use_backface_culling = False
+    return m
+
+
+def frond(bm, uv, origin, yaw, elev, length, droop, width, fold, segs=8):
+    """One frond as a strip of quads along its rachis: it leaves `origin` heading `yaw` at `elev`
+    above the horizontal and bends down by `droop` radians over its length. Three vertices across:
+    the two edges stand `fold` above the rachis, as a date palm's leaflets rise in a V."""
+    d_side = Vector((math.cos(yaw + math.pi / 2), math.sin(yaw + math.pi / 2), 0.0))
+    p = Vector(origin)
+    rows = []
+    for i in range(segs + 1):
+        t = i / segs
+        a = elev - droop * t * t
+        fwd = Vector((math.cos(yaw) * math.cos(a), math.sin(yaw) * math.cos(a), math.sin(a)))
+        up = fwd.cross(d_side).normalized()
+        if up.z < 0:
+            up = -up
+        w = width * (0.35 + 0.65 * min(1.0, t * 3.0))  # narrow at the stalk
+        row = [bm.verts.new(p + d_side * (w * 0.5 * k) + up * (fold * w * abs(k))) for k in (-1, 0, 1)]
+        rows.append((row, t))
+        p = p + fwd * (length / segs)
+    for i in range(segs):
+        (r0, t0), (r1, t1) = rows[i], rows[i + 1]
+        for j in range(2):
+            f = bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
+            for loop, (u, v) in zip(f.loops, ((j * 0.5, t0), ((j + 1) * 0.5, t0), ((j + 1) * 0.5, t1), (j * 0.5, t1))):
+                loop[uv].uv = (u, v)
+
+
+def make_date_palm(variant=0):
+    """A date palm (nakhla): a ringed trunk of old leaf bases rising with a slight curve, a crown of
+    grey-green fronds (the young ones upright, the old ones arching out and down), a skirt of dead
+    straw-brown fronds hanging under them, and in the fruiting variants bunches of dates.
+    variant 0: 8.5 m, nearly straight; 1: 6 m, leaning, with dates; 2: a young palm 3 m high with a
+    stump of a trunk, fronds from low down, no dead skirt. Origin at the foot of the trunk."""
+    rng = random.Random(41 + variant * 17)
+    height, lean, r0 = [(8.5, 0.35, 0.26), (6.0, 0.9, 0.24), (0.45, 0.0, 0.3)][variant]
+    bark = pbr(f"palm_bark{variant}", "palm_trunk_bark", tint=(0.82, 0.76, 0.68))
+    bark.node_tree.nodes.remove([n for n in bark.node_tree.nodes if n.type == "TEX_IMAGE" and "rough" in n.image.name][0])
+    bark.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
+    live = frond_mat("frond_live", "live")
+    dry = frond_mat("frond_dry", "dry")
+    lean_dir = rng.uniform(0, math.tau)
+    top = Vector((math.cos(lean_dir) * lean, math.sin(lean_dir) * lean, height))
+
+    def axis(t):  # a quadratic curve: straight up at the foot, leaning more towards the top
+        return Vector((top.x * t * t, top.y * t * t, height * t))
+
+    # Trunk: rings every ~0.55 m, 10 sides, wider at the foot and swelling under the crown.
+    sides = 10
+    rings = max(3, int(height / 0.55))
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.verify()
+    ring_v = []
+    for i in range(rings + 1):
+        t = i / rings
+        c = axis(t)
+        r = r0 * (1.0 + 0.25 * max(0.0, 0.15 - t) / 0.15 - 0.12 * t + 0.18 * max(0.0, t - 0.9) / 0.1)
+        ring_v.append([bm.verts.new(c + Vector((math.cos(a) * r, math.sin(a) * r, 0)))
+                       for a in (k * math.tau / sides for k in range(sides))])
+    circ = math.tau * r0
+    for i in range(rings):
+        for k in range(sides):
+            k1 = (k + 1) % sides
+            f = bm.faces.new((ring_v[i][k], ring_v[i][k1], ring_v[i + 1][k1], ring_v[i + 1][k]))
+            for loop, (u, v) in zip(f.loops, ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))):
+                loop[uvl].uv = (u / sides * circ / 0.55, v * (height / rings) / 0.55)
+    bm.faces.new(ring_v[-1][::-1])
+    me = bpy.data.meshes.new("trunk")
+    bm.to_mesh(me)
+    bm.free()
+    trunk = bpy.data.objects.new("trunk", me)
+    bpy.context.collection.objects.link(trunk)
+    trunk.data.materials.append(bark)
+    bpy.context.view_layer.objects.active = trunk
+    trunk.select_set(True)
+    bpy.ops.object.shade_smooth()
+
+    # Crown: live fronds by the golden angle, the youngest (innermost) upright and short.
+    crown = axis(1.0) + Vector((0, 0, 0.1))
+    n_live = [34, 30, 22][variant]
+    flen = [3.4, 3.0, 2.6][variant]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.verify()
+    golden = math.pi * (3 - math.sqrt(5))
+    for i in range(n_live):
+        k = i / (n_live - 1)  # 0 youngest .. 1 oldest
+        yaw = i * golden + rng.uniform(-0.1, 0.1)
+        elev = math.radians(78 - 95 * k + rng.uniform(-6, 6))
+        length = flen * (0.6 + 0.4 * min(1.0, k * 2.5)) * rng.uniform(0.9, 1.08)
+        droop = math.radians(15 + 55 * k)
+        base = crown + Vector((math.cos(yaw) * 0.12, math.sin(yaw) * 0.12, -0.25 * k))
+        frond(bm, uvl, base, yaw, elev, length, droop, 1.15, 0.22)
+    me = bpy.data.meshes.new("live")
+    bm.to_mesh(me)
+    bm.free()
+    live_o = bpy.data.objects.new("live", me)
+    bpy.context.collection.objects.link(live_o)
+    live_o.data.materials.append(live)
+
+    # Skirt of dead fronds hanging against the trunk under the crown.
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.verify()
+    n_dry = [10, 8, 0][variant]
+    for i in range(n_dry):
+        yaw = i * math.tau / n_dry + rng.uniform(-0.2, 0.2)
+        base = crown + Vector((math.cos(yaw) * 0.2, math.sin(yaw) * 0.2, -0.35))
+        frond(bm, uvl, base, yaw, math.radians(rng.uniform(-62, -48)), flen * rng.uniform(0.55, 0.75),
+              math.radians(rng.uniform(15, 30)), 0.8, 0.1, segs=5)
+    parts = [trunk, live_o]
+    if n_dry:
+        me = bpy.data.meshes.new("dry")
+        bm.to_mesh(me)
+        dry_o = bpy.data.objects.new("dry", me)
+        bpy.context.collection.objects.link(dry_o)
+        dry_o.data.materials.append(dry)
+        parts.append(dry_o)
+    bm.free()
+
+    if variant == 1:
+        # Bunches of dates on long orange stalks, hanging out over the old fronds.
+        cols = palette("dates_pal", [(0.75, 0.42, 0.08), (0.55, 0.2, 0.05), (0.8, 0.55, 0.15)])
+        for b in range(4):
+            yaw = b * math.tau / 4 + 0.4
+            out = Vector((math.cos(yaw), math.sin(yaw), 0))
+            stalk = box(f"stalk{b}", (0.03, 0.03, 0.7), (0, 0, 0), cols)
+            stalk.rotation_euler = (0, math.radians(55), yaw)
+            stalk.location = crown + out * 0.4 + Vector((0, 0, -0.35))
+            bpy.ops.object.select_all(action="DESELECT")
+            stalk.select_set(True)
+            bpy.context.view_layer.objects.active = stalk
+            bpy.ops.object.transform_apply(location=True, rotation=True)
+            palette_uv(stalk, cols, 2)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=crown + out * 0.72 + Vector((0, 0, -0.85)))
+            bunch = bpy.context.active_object
+            bunch.scale = (0.2, 0.2, 0.36)
+            bpy.ops.object.transform_apply(scale=True)
+            for v in bunch.data.vertices:  # lumpy: the dates stand out of the bunch
+                v.co += v.normal * rng.uniform(-0.02, 0.035)
+            palette_uv(bunch, cols, b % 2)
+            parts += [stalk, bunch]
+    o = join(parts, f"date_palm_0{variant + 1}")
+    o["png"] = True  # keep the frond pictures' transparency
+    return o
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -1272,7 +1433,7 @@ def export(o, pid):
     o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f"{pid}.gltf"), export_format="GLTF_SEPARATE",
                               export_texture_dir="textures", use_selection=True, export_yup=True,
-                              export_apply=True, export_image_format="JPEG")
+                              export_apply=True, export_image_format="AUTO" if o.get("png") else "JPEG")
     tint_gltf(os.path.join(folder, f"{pid}.gltf"))
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"{pid}: exported, {tris} triangles")
@@ -1344,7 +1505,9 @@ def main():
                       ("najdi_door_03", lambda: make_najdi_door(2)),
                       ("najdi_window_s01", lambda: make_najdi_window(False)), ("najdi_window_s02", lambda: make_najdi_window(False, 1)),
                       ("najdi_window_l01", lambda: make_najdi_window(True)), ("najdi_window_l02", lambda: make_najdi_window(True, 1)),
-                      ("najdi_spout_01", make_najdi_spout)):
+                      ("najdi_spout_01", make_najdi_spout),
+                      ("date_palm_01", make_date_palm), ("date_palm_02", lambda: make_date_palm(1)),
+                      ("date_palm_03", lambda: make_date_palm(2))):
         if only and pid not in only:
             continue
         clear()

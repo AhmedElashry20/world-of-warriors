@@ -1,0 +1,333 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.0.44",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "date_palm_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "palm_bark0",
+   "normalTexture": {
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.8500000238418579,
+    "baseColorFactor": [
+     0.82,
+     0.76,
+     0.68,
+     1.0
+    ]
+   }
+  },
+  {
+   "alphaCutoff": 0.5,
+   "alphaMode": "MASK",
+   "doubleSided": true,
+   "name": "frond_live",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 2
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.699999988079071
+   }
+  },
+  {
+   "alphaCutoff": 0.5,
+   "alphaMode": "MASK",
+   "doubleSided": true,
+   "name": "frond_dry",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 3
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.699999988079071
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "trunk",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 8,
+      "NORMAL": 9,
+      "TEXCOORD_0": 10
+     },
+     "indices": 11,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  },
+  {
+   "sampler": 0,
+   "source": 3
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "palm_trunk_bark_nor_gl_1k",
+   "uri": "../../textures/palm_trunk_bark/palm_trunk_bark_nor_gl_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "palm_trunk_bark_diff_1k",
+   "uri": "../../textures/palm_trunk_bark/palm_trunk_bark_diff_1k.jpg"
+  },
+  {
+   "mimeType": "image/png",
+   "name": "date_palm_frond_live_1k",
+   "uri": "../../textures/date_palm_frond/date_palm_frond_live_1k.png"
+  },
+  {
+   "mimeType": "image/png",
+   "name": "date_palm_frond_dry_1k",
+   "uri": "../../textures/date_palm_frond/date_palm_frond_dry_1k.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 186,
+   "max": [
+    0.32499998807907104,
+    8.5,
+    0.3090933561325073
+   ],
+   "min": [
+    -0.5322703123092651,
+    0,
+    -0.5000615119934082
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 186,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 186,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 924,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 2176,
+   "max": [
+    3.1867990493774414,
+    11.112524032592773,
+    3.54875111579895
+   ],
+   "min": [
+    -3.726609706878662,
+    6.461080074310303,
+    -3.6566555500030518
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 2176,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 2176,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 3264,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 400,
+   "max": [
+    1.0756468772888184,
+    8.268254280090332,
+    1.2912561893463135
+   ],
+   "min": [
+    -1.7131304740905762,
+    5.931713581085205,
+    -1.6746041774749756
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 400,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 400,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5123,
+   "count": 600,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 2232,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2232,
+   "byteOffset": 2232,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1488,
+   "byteOffset": 4464,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1848,
+   "byteOffset": 5952,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 26112,
+   "byteOffset": 7800,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 26112,
+   "byteOffset": 33912,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 17408,
+   "byteOffset": 60024,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 6528,
+   "byteOffset": 77432,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4800,
+   "byteOffset": 83960,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4800,
+   "byteOffset": 88760,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 3200,
+   "byteOffset": 93560,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1200,
+   "byteOffset": 96760,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 97960,
+   "uri": "date_palm_01.bin"
+  }
+ ]
+}

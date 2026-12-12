@@ -97,6 +97,10 @@ func _run() -> void:
 		["gate_post", Vector3(1.5, 0, 92), Vector3(7, 0.5, 87)],
 		# Outside the wall, towards the hills at the map edge (rock on their slopes).
 		["hills", Vector3(-20, 0, 92), Vector3(-60, 5, 128)],
+		# The palm grove west of the town: from the open ground, from afar, and from among the palms.
+		["grove", Vector3(-80, 0, 16), Vector3(-95, 5, 30)],
+		["grove_far", Vector3(-122, 0, 64), Vector3(-95, 4, 30)],
+		["grove_under", Vector3(-92, 0, 25), Vector3(-98, 7, 34)],
 		# Standing right in front of a house wall (the rifle must not poke through it).
 		["wall_close", Vector3(30, 0, 5.2), Vector3(30, 1.5, 12)],
 	]

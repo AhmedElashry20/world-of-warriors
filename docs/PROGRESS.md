@@ -13568,3 +13568,12 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - make_props.py now applies a kept-origin model's transform before export: a join keeps its first
   part's origin, which had put the windows 5 cm inside the wall.
 - Unit 579, match 45, op 61, net 146, movement 95 checks: all pass.
+
+## 2026-12-12 — Date palms (town groves and every city's street palms)
+- Three date palms made in Blender from code (tools/assets/blender/make_props.py: date_palm_01 tall,
+  02 leaning with dates, 03 young), fronds as alpha-cut cards from our own drawn frond pictures
+  (tools/assets/make_frond_texture.py: live grey-green and dry straw-brown, broad leaflets so they hold
+  up in the far mipmaps). 1,596 / 1,696 / 772 triangles.
+- Town: seven palm groves outside the walls in place of the quiver trees; one MultiMesh per model,
+  trunks solid on the server. Cities: the street palms use the models (tall two in three, leaning
+  with dates one in three); the drawn palm stays as the fallback.

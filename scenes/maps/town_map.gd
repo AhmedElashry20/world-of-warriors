@@ -779,12 +779,49 @@ func _scatter() -> void:
 			placed += 1
 
 
-## Quiver trees outside the walls. They collide, so they are built on the server too.
+## Palm groves outside the walls, as round a Najdi town's wells and gardens: a loose clump of
+## date palms at each spot, tall ones, leaning ones with dates and young ones low down
+## (tools/assets/blender/make_props.py). The trunks are solid, so the collision is built on the
+## server too; the palms are drawn as one MultiMesh per model on clients.
+const GROVES := [Vector3(-95, 0, 30), Vector3(92, 0, -60), Vector3(40, 0, 96), Vector3(-60, 0, -98), Vector3(100, 0, 70), Vector3(-100, 0, -40), Vector3(-30, 0, 100)]
+const PALM_MODELS := ["date_palm_01", "date_palm_02", "date_palm_03"]
+
+
 func _trees() -> void:
-	var spots := [Vector3(-95, 0, 30), Vector3(92, 0, -60), Vector3(40, 0, 96), Vector3(-60, 0, -98), Vector3(100, 0, 70)]
-	for i in spots.size():
-		var p: Vector3 = spots[i]
-		MapKit.place_prop(self, "quiver_tree_01", "", Vector3(p.x, height_at(p.x, p.z), p.z), i * 71.0, "cyl", server_only)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED + 9
+	var xforms: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Transform3D]]
+	for g: Vector3 in GROVES:
+		var n := rng.randi_range(5, 8)
+		var spots: Array[Vector2] = []
+		var tries := 0
+		while spots.size() < n and tries < 60:
+			tries += 1
+			var q := Vector2(g.x, g.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 9.0)
+			if maxf(absf(q.x), absf(q.y)) < WALL + 6.0 or maxf(absf(q.x), absf(q.y)) > HALF - 4.0:
+				continue
+			var crowded := false
+			for o in spots:
+				crowded = crowded or o.distance_to(q) < 3.2
+			if crowded:
+				continue
+			spots.append(q)
+			var kind := 2 if spots.size() % 4 == 0 else (1 if rng.randf() < 0.35 else 0)
+			var p := Vector3(q.x, height_at(q.x, q.y) - 0.05, q.y)
+			var s := rng.randf_range(0.85, 1.15)
+			(xforms[kind] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), p))
+			if kind != 2:
+				MapKit.place_prop(self, PALM_MODELS[kind], "", p, 0.0, "cyl", true)
+	if server_only:
+		return
+	for k in 3:
+		var m := MapKit.mesh(PALM_MODELS[k])
+		if m == null or (xforms[k] as Array).is_empty():
+			continue
+		var mmi := _multi(m, null, (xforms[k] as Array).size())
+		for i in (xforms[k] as Array).size():
+			mmi.multimesh.set_instance_transform(i, xforms[k][i])
+		mmi.visibility_range_end = 260.0
 
 
 ## A sandbag fighting position outside each gate (tools/assets/blender/make_props.py), 9 m out
