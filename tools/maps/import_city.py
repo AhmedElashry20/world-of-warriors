@@ -88,11 +88,12 @@ CITIES = {
                 # arcaded avenues south of it and the harbour.)
                 # (The clock tower's square and Souq Al-Mushir, inside the walls by the castle.)
                 # (Since 2026-12-12 the middle of the medina, the fighting area all of it with the castle; was
-                # 32.8966, 13.1788, its east half.)
-                "focus": (32.8970, 13.1770), "play_half": 300, "wall_gaps": True,
+                # 32.8966, 13.1788, its east half. Moved 2026-12-12 to halfway between the Arch of
+                # Marcus Aurelius and the Red Castle, both 80 m and more inside the fighting area.)
+                "focus": (32.8981, 13.1781), "play_half": 300, "wall_gaps": True,
                 # (The medina, as a circle round its middle (lat, lon, metres), and the floors of the
                 # Italian quarter's blocks outside it: vary_maghrebi.)
-                "vary": "maghrebi", "medina": (32.8978, 13.1762, 430.0), "city_levels": (3, 5),
+                "vary": "maghrebi", "medina": (32.8981, 13.1781, 430.0), "city_levels": (3, 5),
                 # (Its lanes are drawn as lines between houses drawn to their walls: see clear_lanes.)
                 "clear_lanes": 1.4},
     # The Casbah of Algiers, from the owner's own extract: the lower Casbah round the Ketchaoua
@@ -105,8 +106,8 @@ CITIES = {
                 # Casbah up the hill, Bab El Oued's French blocks to the north-west, the lower town's
                 # boulevards and the harbour.)
                 # (Since 2026-12-12 the Casbah's middle, upper and lower Casbah both in the fighting area; was
-                # 36.7860, 3.0608, by the harbour's ramps.)
-                "focus": (36.7856, 3.0590), "clear_lanes": 1.4, "play_half": 300, "compound_outline": 1500.0, "wall_gaps": True,
+                # 36.7860, 3.0608, by the harbour's ramps; 50 m east since, Martyrs' Square 50 m inside.)
+                "focus": (36.7856, 3.0596), "clear_lanes": 1.4, "play_half": 300, "compound_outline": 1500.0, "wall_gaps": True,
                 # (Its white houses three floors over the lanes; the French blocks round it five to seven.)
                 "vary": "maghrebi", "medina": (36.7853, 3.0592, 380.0), "medina_levels": (2, 4), "city_levels": (5, 7),
                 # (The way to Mecca from here; the style's own is Tripoli's.)
@@ -598,8 +599,8 @@ def edge_distance(q, poly):
     return best
 
 
-def crossed_by_street(poly, streets):
-    """True when a street or lane runs more than 2 m through `poly`'s inside, deeper than 1.5 m:
+def crossed_by_street(poly, streets, depth=1.5):
+    """True when a street or lane runs more than 2 m through `poly`'s inside, deeper than `depth`:
     a footprint drawn over a road, or two houses merged across a lane by the machine-learned
     outlines; either would block a street the map says is open."""
     xs = [p[0] for p in poly]
@@ -622,7 +623,7 @@ def crossed_by_street(poly, streets):
                 q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
                 # Deep inside only: a street line a metre or two over a footprint's edge is the
                 # two sources not lining up exactly, not a building on the road.
-                if point_in(q, poly) and edge_distance(q, poly) > 1.5:
+                if point_in(q, poly) and edge_distance(q, poly) > depth:
                     inside += d / n
         if inside > 2.0:
             return True
@@ -1071,7 +1072,9 @@ def main():
             if any(min(xs) <= oc[0] <= max(xs) and min(zs) <= oc[1] <= max(zs) and point_in(oc, poly) for oc in osm_centres):
                 dropped += 1
                 continue
-            if crossed_by_street(poly, streets):
+            # (Deeper than 0.8 m for these: a 3.5 m wide outline lying along a Tripoli street, its
+            # line down the middle, was never 1.5 m inside and stood on the carriageway.)
+            if crossed_by_street(poly, streets, 0.8):
                 on_road += 1
                 continue
             est = feat.get("properties", {}).get("height", -1)

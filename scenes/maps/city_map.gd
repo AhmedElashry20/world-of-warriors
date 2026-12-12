@@ -2290,6 +2290,12 @@ static func _rug_texture() -> ImageTexture:
 ## ground floor (through the doorway), and with an upper floor a spot a metre inside an upstairs
 ## window (through the doorway and up the stair).
 func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, levels: int, h: float, to_roof := {}) -> void:
+	# None in a house the fighting area's invisible edge runs through (a Tripoli house's stair stood
+	# across it, and the way up stopped at the edge halfway).
+	for p in poly:
+		var rel := p - _play_centre
+		if absf(rel.x) > play_half().x - 0.6 or absf(rel.y) > play_half().y - 0.6:
+			return
 	var a := poly[door]
 	var b := poly[(door + 1) % poly.size()]
 	var mid := (a + b) * 0.5
@@ -5348,6 +5354,9 @@ func _alley_arches() -> void:
 			if not ok or _height_at(m + out * (gap + 0.25)) < ARCH_TOP + 0.6:
 				continue
 			var mid := m + out * gap * 0.5
+			# (Nor where a third footprint reaches into the lane: one in Tripoli's medina stood inside it.)
+			if _in_building(mid):
+				continue
 			var far := true
 			for other: Vector2 in alley_arches:
 				if other.distance_to(mid) < ARCH_APART:
