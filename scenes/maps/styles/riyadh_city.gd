@@ -68,6 +68,7 @@ static func dress(map: Node3D) -> Dictionary:
 	var gates: Array[Transform3D] = []
 	# (Only as far out as they are drawn from the fighting area's edge: nobody goes past it.)
 	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
+	var tops := _roof_tops(map, play)
 	for b: Dictionary in map.data["buildings"]:
 		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -92,27 +93,19 @@ static func dress(map: Node3D) -> Dictionary:
 		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 1000000)
 		var foot := absf(_area(poly))
 		var old := String(b["look"]) == "mud"
-		# Roofs: one tank on a small one, up to three on a block of flats; a mud house now and then.
-		var want := 0 if (fought or (old and hh % 5 < 2)) else clampi(int(foot / 120.0) + 1, 1, 3)
+		# Roofs: the tanks where _tank_spots puts them (the far roofs draw the same ones simply).
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
-		for k in want * 6:
-			if placed.size() >= want:
-				break
-			var at := c + Vector2.from_angle(float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0) * reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
-			if not map._well_inside(at, poly, 1.5):
-				continue
-			var clear := true
-			for p0 in placed:
-				clear = clear and p0.distance_to(at) >= 2.2
-			if not clear:
-				continue
-			placed.append(at)
-			var xf := Transform3D(Basis(Vector3.UP, float(posmod(hh + k * 37, 628)) / 100.0), Vector3(at.x, h, at.y))
-			if posmod(hh / 3 + k, 3) == 0:
-				blue_tanks.append(xf)
-			else:
-				tanks.append(xf)
+		if not fought:
+			for sp: Array in _tank_spots(map, poly, c, hh, foot, old):
+				var at: Vector2 = sp[0]
+				var k: int = sp[2]
+				placed.append(at)
+				var xf := Transform3D(Basis(Vector3.UP, float(posmod(hh + k * 37, 628)) / 100.0), Vector3(at.x, h, at.y))
+				if sp[1]:
+					blue_tanks.append(xf)
+				else:
+					tanks.append(xf)
 		# Half the roofs have a dish (a few of the old houses too), in a corner clear of the tanks.
 		if not fought and off < DISHES_FAR + 20.0 and hh / 13 % 2 == 0 and not (old and hh % 3 != 0):
 			for k in 6:
@@ -163,8 +156,8 @@ static func dress(map: Node3D) -> Dictionary:
 	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR, false)
 	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR, false)
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR, false)
-	return {"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
-		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()}
+	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
+		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
 
 
 ## A villa's boundary wall VILLA_YARD out from `poly`, in pieces of the 2 m model (stretched a little
@@ -239,3 +232,241 @@ static func _area(poly: PackedVector2Array) -> float:
 static func _distance(r: Rect2, p: Vector2) -> float:
 	var d := Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0), maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0))
 	return d.length()
+
+
+## The district's roofs as the plane sees them (the owner, Dec 12: "from the plane realistic, not
+## boxes"): a sun-bleached roof coat over each flat roof, its colour by the building's finish and
+## varied house to house (the walls' plaster seen from 260 m up read as dark brown boxes), an old
+## house's courtyard, and on the grown roofs outside the fighting area a stair head, air conditioning
+## units and the water tanks drawn simply (the near tanks, props_riyadh.py's, stand round them).
+## One mesh per ROOF_CHUNK square for all of it (one draw each, no shadows): drawn as far as the
+## camera sees. Left open where the stairs come up through an open house's roof; not on the mosques,
+## the fort or a canopy; nothing standing on a roof in or at the fighting area (no collision).
+const ROOF_CHUNK := 400.0
+const ROOF_UP := 0.05
+## Roof coats by finish ("look"; "" for the real district's), each varied a little house to house.
+const ROOF_COATS := {
+	"mud": Color(0.82, 0.7, 0.55), "cream": Color(0.9, 0.84, 0.74), "white": Color(0.94, 0.93, 0.9),
+	"stone": Color(0.86, 0.8, 0.7), "": Color(0.84, 0.74, 0.6)}
+const CONCRETE := Color(0.76, 0.76, 0.74)
+const YARD := Color(0.6, 0.5, 0.39)
+const TANK_WHITE := Color(0.85, 0.85, 0.83)
+const TANK_BLUE := Color(0.16, 0.34, 0.64)
+const AC_GREY := Color(0.8, 0.8, 0.79)
+
+
+static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
+	# (The openings the stairs up to the roof come through, left open in the coat.)
+	var holes: Array[PackedVector2Array] = []
+	for rs: Dictionary in map.roof_stairs:
+		if rs.has("hole"):
+			holes.append(rs["hole"])
+	var tools := {}
+	var mat: Material = MapKit.building("grey_plaster_03", 2.0, "1k")
+	var counts := {"riyadh_roof_coats": 0, "riyadh_stair_heads": 0, "riyadh_roof_acs": 0, "riyadh_far_tanks": 0}
+	for b: Dictionary in map.data["buildings"]:
+		var kind := String(b["kind"])
+		if kind in ["mosque", "fort", "roof", "worship"]:
+			continue
+		var poly: PackedVector2Array = map._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var fought := false
+		for q in poly:
+			fought = fought or play.grow(PLAY_CLEAR).has_point(q)
+		var inner := Geometry2D.offset_polygon(poly, -0.25)
+		if inner.size() != 1 or inner[0].size() < 3:
+			continue
+		var tops: Array = [inner[0]]
+		var bounds := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			bounds = bounds.expand(q)
+		var cut := true
+		for hole in holes:
+			if not bounds.has_point(hole[0]):
+				continue
+			var next: Array = []
+			for t: PackedVector2Array in tops:
+				for piece: PackedVector2Array in Geometry2D.clip_polygons(t, Geometry2D.offset_polygon(hole, 0.1)[0]):
+					# (A hole wholly inside comes back as a hole: not drawn round, the coat left off.)
+					if Geometry2D.is_polygon_clockwise(piece):
+						cut = false
+					else:
+						next.append(piece)
+			tops = next
+		if not cut:
+			continue
+		var h := float(b.get("height", 3.5))
+		var levels := maxi(int(b.get("levels", 1)), 1)
+		var c := Vector2.ZERO
+		for q in poly:
+			c += q
+		c /= poly.size()
+		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 1000000)
+		var foot := absf(_area(poly))
+		var finish := String(b.get("look", ""))
+		var old := finish == "mud" or finish == ""
+		var key := Vector2i(floori(c.x / ROOF_CHUNK), floori(c.y / ROOF_CHUNK))
+		var st: SurfaceTool = tools.get(key)
+		if st == null:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_material(mat)
+			tools[key] = st
+		# The coat: the finish's colour, lighter or darker by up to 8%; a bare concrete roof now and
+		# then on a new building.
+		var coat: Color = ROOF_COATS.get(finish, ROOF_COATS[""])
+		if not old and hh % 7 == 0:
+			coat = CONCRETE
+		coat = coat * (0.92 + float(hh / 11 % 17) / 100.0)
+		coat.a = 1.0
+		var y := h + ROOF_UP
+		for top: PackedVector2Array in tops:
+			var tris := Geometry2D.triangulate_polygon(top)
+			for t in range(0, tris.size(), 3):
+				_tri(st, Vector3(top[tris[t]].x, y, top[tris[t]].y), Vector3(top[tris[t + 1]].x, y, top[tris[t + 1]].y), Vector3(top[tris[t + 2]].x, y, top[tris[t + 2]].y), Vector3.UP, coat)
+		counts["riyadh_roof_coats"] += 1
+		# An old house round a courtyard: its yard open to the sky, the ground's colour seen down
+		# in it (from the plane), in the middle of a big enough roof.
+		var side := sqrt(foot)
+		if old and not fought and foot >= 140.0 and hh % 3 != 0:
+			var r := side * 0.17
+			var sq := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r)])
+			var all_in := true
+			for q in sq:
+				all_in = all_in and map._well_inside(q, poly, 2.0)
+			if all_in:
+				_box(st, Vector3(c.x, y, c.y), Vector3(r, 0.01, r), 0.0, YARD, false)
+		if fought:
+			continue
+		# The tanks, simply: the near ones (dress) stand round these, as far as they are drawn.
+		var spots: Array = []
+		if b.has("look") and kind in ["house", "commercial"]:
+			spots = _tank_spots(map, poly, c, hh, foot, String(b["look"]) == "mud")
+		for sp: Array in spots:
+			var at: Vector2 = sp[0]
+			if sp[1]:
+				_prism(st, Vector3(at.x, h + 0.5, at.y), 0.76, 0.95, TANK_BLUE)
+			else:
+				_prism(st, Vector3(at.x, h + 0.62, at.y), 0.6, 1.3, TANK_WHITE)
+			counts["riyadh_far_tanks"] += 1
+		# A stair head on a roof of two storeys or more (the roof is reached from inside), on a
+		# corner of the roof; air conditioning units in a row on a newer one.
+		var turn := float(posmod(hh, 4)) * PI * 0.5 + _edge_angle(poly)
+		var across := Vector2.from_angle(turn)
+		var along := across.orthogonal()
+		if levels >= 2 and hh % 5 < 3 and side > 7.0:
+			var at := c + across * (side * 0.3) + along * (side * 0.22)
+			if map._well_inside(at, poly, 1.8) and _clear_of(at, spots, 2.6):
+				var wall := coat * Color(0.93, 0.91, 0.9)
+				_box(st, Vector3(at.x, h, at.y), Vector3(1.3, 2.4, 1.1), -turn, wall, true)
+				counts["riyadh_stair_heads"] += 1
+		if not old and side > 6.0:
+			var n := clampi(int(foot / 90.0), 1, 4)
+			for k in n:
+				var at := c - across * (side * 0.28) + along * (float(k) - (n - 1) * 0.5) * 1.3
+				if map._well_inside(at, poly, 0.9) and _clear_of(at, spots, 1.6):
+					_box(st, Vector3(at.x, h, at.y), Vector3(0.45, 0.65, 0.35), -turn, AC_GREY * (0.95 + float((hh + k) % 9) / 100.0), true)
+					counts["riyadh_roof_acs"] += 1
+	for key: Vector2i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "RiyadhRoofs_%d_%d" % [key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+	counts["riyadh_roof_meshes"] = tools.size()
+	return counts
+
+
+## Where a grown roof's water tanks stand: [spot, blue, k] each. One on a small roof, up to three on
+## a block of flats, now and then none on an old mud house (dress and the far roofs both).
+static func _tank_spots(map: Node3D, poly: PackedVector2Array, c: Vector2, hh: int, foot: float, old: bool) -> Array:
+	var want := 0 if (old and hh % 5 < 2) else clampi(int(foot / 120.0) + 1, 1, 3)
+	var reach := sqrt(foot) * 0.4
+	var out: Array = []
+	for k in want * 6:
+		if out.size() >= want:
+			break
+		var at := c + Vector2.from_angle(float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0) * reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
+		if not map._well_inside(at, poly, 1.5):
+			continue
+		var clear := true
+		for o: Array in out:
+			clear = clear and (o[0] as Vector2).distance_to(at) >= 2.2
+		if clear:
+			out.append([at, posmod(hh / 3 + k, 3) == 0, k])
+	return out
+
+
+## True when `at` is `d` or more from every tank spot in `spots`.
+static func _clear_of(at: Vector2, spots: Array, d: float) -> bool:
+	for sp: Array in spots:
+		if (sp[0] as Vector2).distance_to(at) < d:
+			return false
+	return true
+
+
+## The direction of a footprint's longest wall (radians, from +x towards +z).
+static func _edge_angle(poly: PackedVector2Array) -> float:
+	var best := 0.0
+	var angle := 0.0
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > best:
+			best = e.length()
+			angle = e.angle()
+	return angle
+
+
+## One triangle facing `n` (wound for it: Godot's front faces).
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = c
+		c = t
+	for v: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## A box standing on `base` (half its width and depth in x and z, its full height in y), turned by
+## `yaw`; its four sides only with `sides` (else a flat patch, its top).
+static func _box(st: SurfaceTool, base: Vector3, size: Vector3, yaw: float, col: Color, sides: bool) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	var x := bs * Vector3(size.x, 0.0, 0.0)
+	var z := bs * Vector3(0.0, 0.0, size.z)
+	var up := Vector3(0.0, size.y, 0.0)
+	var corners: Array[Vector3] = [base - x - z, base + x - z, base + x + z, base - x + z]
+	_tri(st, corners[0] + up, corners[1] + up, corners[2] + up, Vector3.UP, col)
+	_tri(st, corners[0] + up, corners[2] + up, corners[3] + up, Vector3.UP, col)
+	if not sides:
+		return
+	var shade := col * Color(0.9, 0.9, 0.9)
+	for i in 4:
+		var a := corners[i]
+		var b := corners[(i + 1) % 4]
+		var n := ((a + b) * 0.5 - base)
+		n.y = 0.0
+		n = n.normalized()
+		_tri(st, a, b, b + up, n, shade)
+		_tri(st, a, b + up, a + up, n, shade)
+
+
+## A six-sided drum standing on `base`, radius `r` and `tall` high (a far tank).
+static func _prism(st: SurfaceTool, base: Vector3, r: float, tall: float, col: Color) -> void:
+	var up := Vector3(0.0, tall, 0.0)
+	var side := col * Color(0.9, 0.9, 0.9)
+	var ring: Array[Vector3] = []
+	for i in 6:
+		var a := TAU * i / 6.0
+		ring.append(base + Vector3(cos(a), 0.0, sin(a)) * r)
+	for i in 6:
+		var a := ring[i]
+		var b := ring[(i + 1) % 6]
+		var n := ((a + b) * 0.5 - base).normalized()
+		_tri(st, a, b, b + up, n, side)
+		_tri(st, a, b + up, a + up, n, side)
+		_tri(st, base + up, a + up, b + up, Vector3.UP, col)
