@@ -26,6 +26,28 @@ const VIEWS := {
 		["bridge_side", "beside", "Shuhada Bridge", [0.5, 70.0, 5.0]],
 		["bridge_top", "beside", "Shuhada Bridge", [0.5, 40.0, 30.0]],
 	],
+	"tripoli": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_low", "plane", "", [420.0, 260.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["decumanus", "street", "الديكومانوس الجنوبي", 0.5],
+		["daruj", "street", "شارع جامع الدروج", 0.4],
+		["shatt", "street", "طريق الشط", 0.5],
+		["castle", "building", "السراي الحمراء", 0.0],
+		["arch", "building", "قوس ماركوس أوريليوس", 0.0],
+		["karamanli", "building", "جامع أحمد باشا القره مانللي", 0.0],
+		["gurgi", "building", "جامع قرجي", 0.0],
+	],
+	"algiers": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_low", "plane", "", [420.0, 260.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["hamidouche", "street", "نهج سيدي إدريس حميدوش", 0.5],
+		["arbadji", "street", "نهج عبد الرحمان عربجي", 0.5],
+		["ketchaoua", "building", "جامع كتشاوة", 0.0],
+		["ahmed_pacha", "building", "دار أحمد باشا", 0.0],
+		["martyrs", "building", "Place des Martyrs", 0.0],
+	],
 }
 
 ## A city with no views of its own: from the plane high, at the jump, and low over the roofs.
