@@ -23,6 +23,8 @@ const VIEWS := {
 		["mustansiriya", "building", "المدرسة المستنصرية", 0.0],
 		["khulafa", "building", "جامع الخلفاء", 0.0],
 		["bridge", "street", "Shuhada Bridge", 0.15],
+		["bridge_side", "beside", "Shuhada Bridge", [0.5, 70.0, 5.0]],
+		["bridge_top", "beside", "Shuhada Bridge", [0.5, 40.0, 30.0]],
 	],
 }
 
@@ -68,6 +70,7 @@ func _run() -> void:
 	print("SPOT build total_ms=%d buildings=%d streets=%d kinds=%s size=%s" % [total, city.data["buildings"].size(), city.data["streets"].size(), kinds, city.data["size"]])
 	var slow: Array = city.build_times.keys()
 	slow.sort_custom(func(a: String, b: String) -> bool: return float(city.build_times[a]) > float(city.build_times[b]))
+	print("SPOT meta %s" % [city.get_meta_list().map(func(k: StringName) -> String: return "%s=%s" % [k, str(city.get_meta(k)).left(60)])])
 	print("SPOT build slowest %s" % [slow.slice(0, 6).map(func(k: String) -> String: return "%s=%d" % [k, city.build_times[k]])])
 	var cam := Camera3D.new()
 	cam.far = 4000.0
@@ -137,6 +140,23 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
+		# looking back at it: a bridge from the river bank.
+		"beside":
+			var pts: Array = []
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) == v[2] and (pts.is_empty() or (st["pts"] as Array).size() > pts.size()):
+					pts = st["pts"]
+			if pts.size() < 2:
+				return []
+			var arg: Array = v[3]
+			var at := float(arg[0]) * (pts.size() - 1)
+			var i := clampi(int(at), 0, pts.size() - 2)
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var m := a.lerp(b, at - i)
+			var side := (b - a).normalized().orthogonal() * float(arg[1])
+			return [Vector3(m.x + side.x, float(arg[2]), m.y + side.y), Vector3(m.x, 0.0, m.y)]
 		"building":
 			for bd: Dictionary in city.data["buildings"]:
 				if String(bd["name"]) != v[2] and String(bd["name_ar"]) != v[2]:

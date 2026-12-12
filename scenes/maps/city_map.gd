@@ -261,6 +261,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "damascene":
 		DamasceneStyle.dress(self)
 		_build_lap("_damascene_dress")
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.dress(self)
+		_build_lap("_baghdadi_dress")
 	# The grass worked out beside the rest (it reads the buildings and doorways, all known now; the
 	# buildings' index made here first, on this thread).
 	if not server_only:
@@ -1616,6 +1619,9 @@ func _buildings() -> void:
 		_tint = _building_tint(c)
 		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
 		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
+			continue
+		# (And Baghdad's: Al-Qishla and Al-Mustansiriya, styles/baghdadi.gd.)
+		if style_baghdadi and BaghdadiStyle.landmark(self, b, poly, faces):
 			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
@@ -6136,7 +6142,8 @@ func _street_props() -> void:
 						continue
 					k += 1
 					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))
-					var is_palm := float(h % 100) / 100.0 < palm_share
+					# (No palm grows on a bridge over the river: a lamp there. They stood on Baghdad's.)
+					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot)
 					var basis := Basis(Vector3.UP, float(h % 628) / 100.0)
 					if is_palm:
 						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
