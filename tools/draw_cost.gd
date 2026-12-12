@@ -63,12 +63,16 @@ func _run() -> void:
 	print("DRAW %s: all %d draw calls, %d objects, %dk primitives (%d kinds)" % [_where, base[0], base[1], base[2] / 1000, kinds.size()])
 	var rows: Array = []
 	for k: String in kinds:
-		var list: Array = kinds[k]
+		# (Things come and go in a match: those freed since the count are left out.)
+		var list: Array = (kinds[k] as Array).filter(func(x: Object) -> bool: return is_instance_valid(x))
+		if list.is_empty():
+			continue
 		for g: GeometryInstance3D in list:
 			g.visible = false
 		var hid := await _sample()
 		for g: GeometryInstance3D in list:
 			g.visible = true
+		list = list.filter(func(x: Object) -> bool: return is_instance_valid(x))
 		var shadowed := list.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var no_shadow := [0, 0, 0]
 		if not shadowed.is_empty():
@@ -78,7 +82,8 @@ func _run() -> void:
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			no_shadow = await _sample()
 			for i in shadowed.size():
-				(shadowed[i] as GeometryInstance3D).cast_shadow = was[i]
+				if is_instance_valid(shadowed[i]):
+					(shadowed[i] as GeometryInstance3D).cast_shadow = was[i]
 		var dc: int = base[0] - hid[0]
 		if dc <= 0 and base[2] - hid[2] <= 0:
 			continue
