@@ -116,8 +116,9 @@ func test_the_city_round_the_district() -> void:
 					top = maxf(top, t[j].y)
 	check(c.skyline_blocks > 2000 and c.skyline_towers.has("InterContinental"), "Amman: %d blocks round the district, its tall buildings by name (%s)" % [c.skyline_blocks, ", ".join(c.skyline_towers)])
 	check(turned == 0 and on_own == 0, "every face lit on its seen side (%d not), none over the district's own buildings (%d corners)" % [turned, on_own])
-	# (Cairo's is the most of the 16, 54 thousand triangles: its landuse filled where OSM has few buildings.)
-	check(tris < 60000 and meshes <= CityMap.SKY_SLICES and top < 200.0, "%d triangles, the blocks in %d meshes, the highest near one %.0f m" % [tris, meshes, top])
+	# (Cairo's is the most of the 16, 54 thousand triangles: its landuse filled where OSM has few
+	# buildings; 74 thousand since the roofs' painted rims, Dec 12, two more for each roof edge.)
+	check(tris < 80000 and meshes <= CityMap.SKY_SLICES and top < 200.0, "%d triangles, the blocks in %d meshes, the highest near one %.0f m" % [tris, meshes, top])
 	c.free()
 	# Far: Burj Khalifa from Deira, 9 km off, drawn pulled in.
 	var d := CityMap.new()
