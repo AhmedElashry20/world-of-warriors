@@ -10,6 +10,8 @@ uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotrop
 uniform sampler2D town_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D town_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float town_radius = 0.0;
+// The town set's average brightness (linear), round which its contrast is raised.
+uniform float town_mean = 0.2;
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_rock = false;
@@ -43,9 +45,16 @@ void fragment() {
 		float edge = town_radius + (macro - 0.5) * 14.0;
 		float t = 1.0 - smoothstep(edge - 6.0, edge + 2.0, d);
 		vec2 tuv = world_pos.xz / 3.0;
-		vec3 town = texture(town_albedo, tuv).rgb * 1.05;
-		col = mix(col, mix(town, col, 0.25), t);
-		nrm = mix(nrm, texture(town_normal, tuv).rgb, t);
+		// A second, larger and turned sampling over it, so the 3 m tile does not repeat to the eye
+		// down a street, and the large-scale noise lightening and darkening it in patches.
+		vec2 tuv2 = mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * world_pos.xz / 7.3 + vec2(0.21, 0.53);
+		vec3 town = mix(texture(town_albedo, tuv).rgb, texture(town_albedo, tuv2).rgb, 0.35);
+		// Its grit and cracks drawn a third stronger (from eye height, at a grazing angle, the
+		// filtered texture went flat), and patches lighter and darker over the street.
+		float lum = dot(town, vec3(0.3, 0.59, 0.11));
+		town = max(mix(vec3(lum), town, 1.1) + (town - vec3(town_mean)) * 0.35, vec3(0.0)) * (0.9 + 0.22 * macro) * vec3(0.86, 0.82, 0.76);
+		col = mix(col, mix(town, col, 0.12), t);
+		nrm = mix(nrm, mix(texture(town_normal, tuv).rgb, texture(town_normal, tuv2).rgb, 0.4), t);
 		rough = mix(rough, 0.95, t);
 	}
 	if (use_rock) {

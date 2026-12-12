@@ -79,7 +79,9 @@ func build(dedicated: bool) -> void:
 		]
 		NajdiHouse.stone = MapKit.pbr("large_sandstone_blocks_01", 1.6)
 		NajdiHouse.wood = _wood_material()
-	MapKit.build_terrain(self, HALF, height_at, server_only, MapKit.terrain_material("dirt", WALL - 2.0))
+	# The streets: cracked dry earth with grit and pebbles (dry_ground_rocks; a flat brown "dirt"
+	# until 2026-12-12, which read as a smooth floor from eye height).
+	MapKit.build_terrain(self, HALF, height_at, server_only, MapKit.terrain_material("dry_ground_rocks", WALL - 2.0))
 	if not server_only:
 		MapKit.apron(self, Vector2(HALF, HALF), height_at, MapKit.terrain_material())
 	var rng := RandomNumberGenerator.new()
