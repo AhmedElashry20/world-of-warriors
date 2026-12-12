@@ -114,7 +114,8 @@ static func valid(slot: String, choice: String) -> bool:
 static func clean(o: Variant) -> Dictionary:
 	var out := {}
 	for slot in SLOTS:
-		var c := String((o as Dictionary).get(slot, "default")) if o is Dictionary else "default"
+		var v: Variant = (o as Dictionary).get(slot, "default") if o is Dictionary else "default"
+		var c: String = String(v) if (v is String or v is StringName) else "default"
 		out[slot] = c if valid(slot, c) else "default"
 	return out
 

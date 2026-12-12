@@ -138,11 +138,11 @@ func _run() -> void:
 			var told := [false]
 			client.mosque_closed.connect(func() -> void: told[0] = true)
 			var before: int = server.kept_out
-			var put := await _wait_until(func() -> bool:
-				if server.kept_out == before:
-					me.global_position = roof
-					me.velocity = Vector3.ZERO
-				return server.kept_out > before, 3.0)
+			# (Put up there once and left to settle: held in the air every frame it never stands, and
+			# since Dec 12, Riyadh fighting 800 m across, the first roof found is a mosque's dome.)
+			me.global_position = roof
+			me.velocity = Vector3.ZERO
+			var put := await _wait_until(func() -> bool: return server.kept_out > before, 8.0)
 			await _seconds(0.5)
 			var at: Vector3 = me.global_position
 			check(put and not city.in_no_combat(at) and at.y < 0.5, "a player on a mosque's roof (%.1f m up) is put down in the street outside it (%s, %.1f m up)" % [roof.y, Vector2(at.x, at.z).snapped(Vector2.ONE * 0.1), at.y])

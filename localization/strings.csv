@@ -407,7 +407,7 @@ range.vehicle_in,Drive [{key}],اركب العربية [{key}]
 range.vehicle_out,Get out [{key}],انزل [{key}]
 range.vehicle_ride,Ride [{key}],اركب جنب السواق [{key}]
 range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا: قصف جاي — ادخل تحت سقف!
-range.mosque_closed,"No one goes into the mosques: you are back in the street.",المساجد ممنوع الدخول فيها: رجعناك للشارع.
+range.mosque_closed,"No one goes into mosques or churches: you are back in the street.",المساجد والكنايس ممنوع الدخول فيها: رجعناك للشارع.
 settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار
 settings.touch_aim_sensitivity,Aiming look speed,حساسية التنشين

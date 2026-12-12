@@ -61,7 +61,7 @@ with ufw when ufw is there, and (re)starts `world-of-warriors.service`. Then the
 ## The export preset (export_presets.cfg is kept out of git: it holds the signing settings)
 
     [preset.2]  name="Linux Server"  platform="Linux"  dedicated_server=false  custom_features="dedicated"
-    include_filter="localization/*.translation, data/maps/*.json, data/story/*.json, data/online/*.json, data/world/*.json"
+    include_filter="localization/*.translation, data/maps/*.json, data/maps_grow/*.json, data/story/*.json, data/online/*.json, data/world/*.json"
     exclude_filter="tests/*, tools/*, docs/*, reference/*, builds/*, unity/*, unreal/*, refs/*, backend/*, *.jpg, *.jpeg, *.png, *.webp, *.hdr, *.exr, *.wav, *.ogg, *.mp3, *.mp4, *.ogv, *.ttf, *.otf"
     export_path="builds/server/world_of_warriors_server.x86_64"   binary_format/embed_pck=false
 
