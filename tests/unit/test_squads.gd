@@ -75,3 +75,22 @@ func test_no_code_plays_as_before() -> void:
 	n.join(1, 7)
 	n.join(2, -3)
 	check(n.team_of(1) in [0, 1] and n.team_of(2) in [0, 1], "a team out of range is ignored")
+
+
+## The squad on the end card: yours first then by number, and the star on the most kills (nobody's
+## when nobody killed).
+func test_end_card_squad() -> void:
+	var m := TdmMatch.new(_rules())
+	m.rules = m.rules.duplicate()
+	m.rules.team_size = 4
+	for pair: Array in [[5, 2], [-3, 2], [-1, 2], [-2, 4]]:
+		m.teams[pair[0]] = pair[1]
+		m.stats[pair[0]] = [0, 0, 0]
+	var ids := MatchHud.squad_order(m, 5)
+	check_eq(ids, [5, -1, -3], "you first, then your squad by number")
+	check_eq(MatchHud.squad_best(m, ids), 0, "no kills: no star")
+	m.stats[-3][0] = 4
+	m.stats[5][0] = 2
+	check_eq(MatchHud.squad_best(m, ids), -3, "the star on the most kills")
+	m.stats[5][0] = 4
+	check_eq(MatchHud.squad_best(m, ids), 5, "a tie: the first in squad order")

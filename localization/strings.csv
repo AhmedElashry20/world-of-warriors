@@ -1290,3 +1290,6 @@ op.distance,Distance,المسافة
 op.metres,{n} m,{n} م
 op.km,{n} km,{n} كم
 op.watch,Spectate,اتفرج
+touch.button_size,Size,الحجم
+touch.button_alpha,See-through,الشفافية
+op.squad_kills,{n} kills,{n} قتلات

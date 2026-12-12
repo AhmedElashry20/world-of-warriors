@@ -88,6 +88,17 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_touch_editor.png"))
+		# One button picked, as a finger on it does: the fire button made bigger, the jump one fainter.
+		ed._pad._touch(0, ed._pad._centre(TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "jump")[0]), true)
+		ed._pad._touch(0, Vector2.ZERO, false)
+		ed._alpha.value = 0.45
+		ed._pad._touch(0, ed._pad._centre(TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "fire")[0]), true)
+		ed._pad._touch(0, Vector2.ZERO, false)
+		ed._size.value = 1.3
+		await get_tree().create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_touch_editor_tune.png"))
+		print("MENU touch tune: fire size %.2f, jump alpha %.2f" % [ed._pad.button_size("fire"), ed._pad.button_alpha("jump")])
 		ed._pad.layout["jump"] = Vector2(0.5, 0.5)
 		ed._pad.queue_redraw()
 		ed._leave()

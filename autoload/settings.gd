@@ -111,6 +111,10 @@ const TOUCH_PRESETS := {
 var touch_fire_sensitivity: float = 0.85
 ## Buttons the player moved (TouchLayoutEditor): name -> centre as a share of the screen.
 var touch_layout: Dictionary = {}
+## One button's size ("size:<name>") and see-through ("alpha:<name>") in the layout, within these.
+const BUTTON_SIZE_MIN := 0.5
+const BUTTON_SIZE_MAX := 1.6
+const BUTTON_ALPHA_MIN := 0.2
 
 
 func _ready() -> void:
@@ -402,6 +406,12 @@ func _layout(v: Variant) -> Dictionary:
 			var p: Variant = v[k]
 			if k is String and p is Vector2 and p.x >= 0.0 and p.x <= 1.0 and p.y >= 0.0 and p.y <= 1.0:
 				out[k] = p
+			# Each button's own size and see-through (the layout editor's sliders, as PUBG's).
+			elif k is String and (p is float or p is int) and is_finite(float(p)):
+				if String(k).begins_with("size:"):
+					out[k] = clampf(float(p), BUTTON_SIZE_MIN, BUTTON_SIZE_MAX)
+				elif String(k).begins_with("alpha:"):
+					out[k] = clampf(float(p), BUTTON_ALPHA_MIN, 1.0)
 	return out
 
 

@@ -84,7 +84,9 @@ var _zone_clock := INF
 const GOLD := Color(1.0, 0.8, 0.3)
 var _run_panel: CenterContainer
 var _run_place: Label
+var _run_of: Label
 var _run_line: Label
+var _run_squad: VBoxContainer
 var _run_tiles: HBoxContainer
 var _run_watch: Button
 var _run_hidden := false
@@ -456,25 +458,46 @@ func _build_run_card() -> void:
 	_run_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_run_panel.visible = false
 	add_child(UIKit.full_rect(_run_panel))
+	# The game darkened behind the card (PUBG's end screen dims the world, so the card reads).
+	_run_panel.draw.connect(func() -> void:
+		_run_panel.draw_rect(Rect2(Vector2.ZERO, _run_panel.size), Color(0.02, 0.025, 0.03, 0.62)))
 	var panel := UIKit.panel()
 	_run_panel.add_child(panel)
 	var box := UIKit.vbox(8)
-	box.custom_minimum_size.x = 560
+	box.custom_minimum_size.x = 600
 	panel.add_child(box)
+	# The place as PUBG writes it: "#7" big, "/16" small beside it (left to right in both languages).
+	var rank := UIKit.hbox(4)
+	rank.alignment = BoxContainer.ALIGNMENT_CENTER
+	rank.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	box.add_child(rank)
 	_run_place = UIKit.label("", &"Heading", false)
-	_run_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_run_place.add_theme_font_size_override("font_size", 64)
-	box.add_child(_run_place)
+	_run_place.add_theme_font_size_override("font_size", 72)
+	_run_place.text_direction = Control.TEXT_DIRECTION_LTR
+	rank.add_child(_run_place)
+	_run_of = UIKit.label("", &"Heading", false)
+	_run_of.add_theme_font_size_override("font_size", 30)
+	_run_of.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_run_of.text_direction = Control.TEXT_DIRECTION_LTR
+	# On the big number's baseline, not under it.
+	var of_box := UIKit.margin(0, 0, 0, 16)
+	of_box.size_flags_vertical = Control.SIZE_SHRINK_END
+	of_box.add_child(_run_of)
+	rank.add_child(of_box)
 	_run_line = UIKit.label("", &"Body", false)
 	_run_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_run_line)
 	_run_tiles = UIKit.hbox(10)
 	_run_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(_run_tiles)
+	# The squad, one row each in its colour: kills and the squad's best marked.
+	_run_squad = UIKit.vbox(4)
+	box.add_child(_run_squad)
 	var buttons := UIKit.hbox(12)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(buttons)
-	_run_watch = UIKit.button("op.watch", func() -> void: _run_hidden = true)
+	_run_watch = UIKit.button("op.watch", func() -> void: _run_hidden = true, &"Primary")
+	_run_watch.custom_minimum_size = Vector2(170, 48)
 	buttons.add_child(_run_watch)
 	buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
 
@@ -483,11 +506,61 @@ func _build_run_card() -> void:
 func _fill_run(card: Dictionary, place: Label, line: Label, tiles: HBoxContainer) -> void:
 	var size: int = session.tdm.rules.team_size if session.tdm else 1
 	var won := int(card["place"]) == 1
-	place.text = Loc.fmt("op.place", {"place": card["place"]})
+	place.text = "#" + Loc.num(int(card["place"]))
 	place.add_theme_color_override("font_color", GOLD if won else Color(0.95, 0.95, 0.92))
-	var of := Loc.fmt("op.of_squads" if size > 1 else "op.of_solo", {"of": card["of"]})
-	line.text = op_title(card, size) if won else (tr("op.out_squad" if size > 1 else "op.out_solo") + "  ·  " + of)
+	if place == _run_place:
+		_run_of.text = "/" + Loc.num(int(card["of"]))
+	line.text = op_title(card, size) if won else tr("op.out_squad" if size > 1 else "op.out_solo")
 	_fill_tiles(tiles, card)
+	if place == _run_place and session.tdm:
+		_fill_squad(_run_squad, session.tdm)
+
+
+## The squad's rows on the card: number in its colour, name (yours gold), kills, and a star on
+## the one with the most (none when nobody killed). Solo: no rows.
+func _fill_squad(list: VBoxContainer, m: TdmMatch) -> void:
+	for c in list.get_children():
+		c.queue_free()
+	var ids := squad_order(m, _me())
+	list.visible = ids.size() > 1
+	if not list.visible:
+		return
+	var best := squad_best(m, ids)
+	for i in ids.size():
+		var id: int = ids[i]
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", UITheme.box(Color(0.06, 0.07, 0.08, 0.7), Color(0, 0, 0, 0), 6, 6))
+		list.add_child(row)
+		var h := UIKit.hbox(10)
+		row.add_child(h)
+		var num := UIKit.label(Loc.num(i + 1), &"Heading", false)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num.custom_minimum_size = Vector2(30, 0)
+		num.add_theme_font_size_override("font_size", 18)
+		num.add_theme_color_override("font_color", Color(0.08, 0.07, 0.05))
+		num.add_theme_stylebox_override("normal", UITheme.box(SLOT_COLORS[i % SLOT_COLORS.size()], Color(0, 0, 0, 0), 4, 2))
+		h.add_child(num)
+		var name := UIKit.label(display_name(id) + ("  ★" if id == best else ""), &"Body", false)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if id == _me():
+			name.add_theme_color_override("font_color", GOLD)
+		h.add_child(name)
+		var st: Array = m.stats.get(id, [0, 0, 0])
+		var k := UIKit.label(Loc.fmt("op.squad_kills", {"n": int(st[0])}), &"Body", false)
+		k.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+		h.add_child(k)
+
+
+## Who in the squad killed the most (ties: the first in squad order); 0 when nobody killed.
+static func squad_best(m: TdmMatch, ids: Array) -> int:
+	var best := 0
+	var most := 0
+	for id: int in ids:
+		var k := int((m.stats.get(id, [0]) as Array)[0])
+		if k > most:
+			most = k
+			best = id
+	return best
 
 
 ## The title for a combat operation's card: the win in its own words, or "#n of m".

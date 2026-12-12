@@ -104,6 +104,10 @@ var shown: Array = []
 var editing := false
 var layout: Dictionary = {}
 var _dragging := {}
+## Laying out: the button last touched, whose size and see-through the editor's sliders set.
+signal picked_changed(name: String)
+var picked := ""
+var _btn_alpha := 1.0
 ## Movement, -1..1 each (y forward is negative, as the move_forward action).
 var move := Vector2.ZERO
 var aiming := false
@@ -323,6 +327,10 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			var hit := _button_at(at)
 			if hit != "":
 				_dragging[finger] = hit
+				if hit != picked:
+					picked = hit
+					picked_changed.emit(hit)
+				queue_redraw()
 		else:
 			_dragging.erase(finger)
 		return
@@ -511,15 +519,32 @@ func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
-		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * 1.15:
+		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * 1.15:
 			return b[0]
 	return ""
 
 
 ## Where button `b` sits on screen: where the player put it, else its place in BUTTONS.
 func _centre(b: Array) -> Vector2:
-	var share: Vector2 = layout.get(b[0], Settings.touch_layout.get(b[0], b[1]))
+	var share: Vector2 = _laid(b[0], b[1])
 	return Vector2(size.x * share.x, size.y * share.y)
+
+
+## A value of the layout: the one being laid out; else, in play, the one saved. (Laying out, the
+## default layout is `layout` emptied: the saved places must not show through it.)
+func _laid(key: String, fallback: Variant) -> Variant:
+	if layout.has(key):
+		return layout[key]
+	return fallback if editing else Settings.touch_layout.get(key, fallback)
+
+
+## One button's own size (1 as laid out at first) and see-through (1: as the setting for all).
+func button_size(name: String) -> float:
+	return float(_laid("size:" + name, 1.0))
+
+
+func button_alpha(name: String) -> float:
+	return float(_laid("alpha:" + name, 1.0))
 
 
 func _shows(name: String) -> bool:
@@ -589,8 +614,11 @@ func _draw() -> void:
 		if not _shows(b[0]):
 			continue
 		var c := _centre(b)
-		var r: float = b[2] * s * Settings.touch_size
-		if editing and _dragging.values().has(b[0]):
+		var r: float = b[2] * s * Settings.touch_size * button_size(b[0])
+		_btn_alpha = button_alpha(b[0])
+		var fill_b := Color(fill, fill.a * _btn_alpha)
+		var edge_b := Color(edge, edge.a * _btn_alpha)
+		if editing and (_dragging.values().has(b[0]) or b[0] == picked):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
 		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) \
 				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash)) \
@@ -598,9 +626,10 @@ func _draw() -> void:
 		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
 		# the talk button gold when it talks to the squad, as the squad's markers).
 		var lit := Color(0.91, 0.72, 0.29, 0.5 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.4 * a)
-		draw_circle(c, r, lit if on else fill)
-		draw_arc(c, r - 0.8 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.9 * a) if on else edge, 1.6 * s, true)
+		draw_circle(c, r, lit if on else fill_b)
+		draw_arc(c, r - 0.8 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b, 1.6 * s, true)
 		_symbol(b[0], c, r * 0.5, s)
+		_btn_alpha = 1.0
 		# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 		if editing:
 			_caption(tr("touch.name_" + b[0]), c + Vector2(0, r + 16.0 * s), s)
@@ -669,17 +698,17 @@ func _icon_for(kind: String) -> Texture2D:
 
 
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
-	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity)
+	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity * _btn_alpha)
 	var w := 3.2 * s
 	var icon := _icon_for(kind)
 	if icon:
 		var real := Settings.touch_icon_style == 2 and _button_icons.has("real:" + _icon_name(kind))
 		var line := not real and Settings.touch_icon_style == 0 and _button_icons.has("line:" + _icon_name(kind))
 		if real:
-			col = Color(1, 1, 1, Settings.touch_opacity)
+			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
 		elif line:
 			# A soft light grey, as the phone shooters draw their line icons.
-			col = Color(0.93, 0.93, 0.9, 0.92 * Settings.touch_opacity)
+			col = Color(0.93, 0.93, 0.9, 0.92 * Settings.touch_opacity * _btn_alpha)
 		# The shape fitted into 55% of the button across (the big fire button's 40%; `r` is half the
 		# button's radius): at 35% (before 2026-12-12) the owner could not make out the figures on his
 		# phone.
