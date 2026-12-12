@@ -78,6 +78,11 @@ static func dress(map: Node3D) -> Dictionary:
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
 			continue
+		# A building in or at the fighting area keeps its roof and ground clear: these have no
+		# collision (and are not built on the server), so nothing stands where bots and players walk.
+		var fought := false
+		for q in poly:
+			fought = fought or play.grow(PLAY_CLEAR).has_point(q)
 		var h := float(b.get("height", 3.5))
 		var levels := maxi(int(b.get("levels", 1)), 1)
 		var c := Vector2.ZERO
@@ -88,7 +93,7 @@ static func dress(map: Node3D) -> Dictionary:
 		var foot := absf(_area(poly))
 		var old := String(b["look"]) == "mud"
 		# Roofs: one tank on a small one, up to three on a block of flats; a mud house now and then.
-		var want := 0 if (old and hh % 5 < 2) else clampi(int(foot / 120.0) + 1, 1, 3)
+		var want := 0 if (fought or (old and hh % 5 < 2)) else clampi(int(foot / 120.0) + 1, 1, 3)
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
 		for k in want * 6:
@@ -109,7 +114,7 @@ static func dress(map: Node3D) -> Dictionary:
 			else:
 				tanks.append(xf)
 		# Half the roofs have a dish (a few of the old houses too), in a corner clear of the tanks.
-		if off < DISHES_FAR + 20.0 and hh / 13 % 2 == 0 and not (old and hh % 3 != 0):
+		if not fought and off < DISHES_FAR + 20.0 and hh / 13 % 2 == 0 and not (old and hh % 3 != 0):
 			for k in 6:
 				var at := c + Vector2.from_angle(float(posmod(hh / 5 + k * 97, 360)) * PI / 180.0) * reach * 0.8
 				if not map._well_inside(at, poly, 1.0):
@@ -122,11 +127,11 @@ static func dress(map: Node3D) -> Dictionary:
 					break
 		# A villa (two storeys in plaster or stone, on a lot of its own): a boundary wall round it with
 		# a steel gate on the side nearest its door.
-		if String(b["kind"]) == "house" and levels == 2 and not old and foot >= 120.0 and off < WALLS_FAR + 20.0:
+		if not fought and String(b["kind"]) == "house" and levels == 2 and not old and foot >= 120.0 and off < WALLS_FAR + 20.0:
 			_villa_wall(map, poly, walls, gates)
 		# Walls: window units at a window's height (above the shopfronts on a shop row), every few
 		# metres along an open wall (not where another building stands against it).
-		var low_floor := 1 if String(b["kind"]) == "commercial" else 0
+		var low_floor := 1 if String(b["kind"]) == "commercial" or fought else 0
 		if levels <= low_floor or off > ACS_FAR + 20.0:
 			continue
 		var storey := h / levels
@@ -167,6 +172,8 @@ static func dress(map: Node3D) -> Dictionary:
 ## pillars) in the middle of the side nearest a doorway, or of the longest side.
 const VILLA_YARD := 1.2
 const VILLA_GATE := 4.3
+## How far round the fighting area its buildings are left undressed below the upper floors (m).
+const PLAY_CLEAR := 4.0
 const WALL_PIECE := 2.0
 
 

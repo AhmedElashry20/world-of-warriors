@@ -86,6 +86,9 @@ const MATCH_MAP_DIR := "res://assets/ui/match_maps/%s.png"
 ## This district's match map: [picture (an Image), the map's rectangle in it (pixels), the same
 ## rectangle in the world (x east, z south, metres)], or [] when there is none.
 func match_map() -> Array:
+	# (A grown district's new streets are not on the real map's picture: imaged from the heights.)
+	if data.get("grown", false):
+		return []
 	var m: Array = MATCH_MAPS.get(city, [])
 	if m.is_empty() or not ResourceLoader.exists(MATCH_MAP_DIR % m[0]):
 		return []
