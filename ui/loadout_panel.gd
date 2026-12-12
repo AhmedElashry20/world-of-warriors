@@ -46,7 +46,7 @@ func _row(index: int, d: WeaponData, best: Array, group: ButtonGroup) -> Control
 	b.toggle_mode = true
 	b.button_group = group
 	b.button_pressed = Settings.loadout_primary == index
-	b.custom_minimum_size = Vector2(0, 100)
+	b.custom_minimum_size = Vector2(580, 100)
 	b.toggled.connect(func(on: bool) -> void:
 		if on:
 			Settings.set_value("loadout_primary", index))
@@ -58,7 +58,7 @@ func _row(index: int, d: WeaponData, best: Array, group: ButtonGroup) -> Control
 	m.add_child(row)
 	var icon := Control.new()
 	# The weapon's photograph in its colours (the owner, Dec 12: realistic, not a white shape).
-	icon.custom_minimum_size = Vector2(190, 72)
+	icon.custom_minimum_size = Vector2(230, 84)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.draw.connect(func() -> void:
@@ -71,7 +71,6 @@ func _row(index: int, d: WeaponData, best: Array, group: ButtonGroup) -> Control
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
-	col.add_child(UIKit.label(d.name_key, &"Body"))
 	# Handed down (Lineage): its engraving.
 	var rec: Dictionary = Lineage.heirloom_for(GameState.character, d.id) if GameState.character else {}
 	if not rec.is_empty():

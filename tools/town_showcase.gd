@@ -106,6 +106,15 @@ func _run() -> void:
 	]
 	# --wow-town-only=square,street: just those views (a slow software renderer), no frame rates.
 	var only := String(GameState.cli.get("town-only", "")).split(",", false)
+	# --wow-town-clean: no HUD, no touch buttons, no weapon in the hands (the lobby's map card).
+	if GameState.cli.has("town-clean"):
+		for layer in r.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		var me := r.local_player as NetPlayer
+		# (After the frame's own processing, which shows it again each frame.)
+		RenderingServer.frame_pre_draw.connect(func() -> void:
+			if is_instance_valid(me) and me.viewmodel:
+				me.viewmodel.visible = false)
 	for v: Array in views:
 		if not only.is_empty() and not String(v[0]) in only:
 			continue

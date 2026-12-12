@@ -262,7 +262,8 @@ func _row(it: Dictionary, button: Control = null) -> Control:
 		pic.gun = it["gun"]
 	elif it.has("icon") and ResourceLoader.exists(ICONS + String(it["icon"]) + ".png"):
 		pic.texture = load(ICONS + String(it["icon"]) + ".png")
-	pic.custom_minimum_size = Vector2(70, 44)
+	var is_gun := String(it.get("where", "")) == "gun"
+	pic.custom_minimum_size = Vector2(120, 44) if is_gun else Vector2(70, 44)
 	row.add_child(pic)
 	var text := UIKit.vbox(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -270,7 +271,8 @@ func _row(it: Dictionary, button: Control = null) -> Control:
 	row.add_child(text)
 	var line := UIKit.hbox(8)
 	text.add_child(line)
-	var name := UIKit.label(String(it["name"]), &"Body")
+	# (A weapon goes by its picture alone, no name: the owner, Dec 12.)
+	var name := UIKit.label("" if is_gun else String(it["name"]), &"Body")
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true
 	if level > 0:

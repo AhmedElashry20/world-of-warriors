@@ -38,6 +38,8 @@ var _values := {}
 var _gfx: OptionButton
 var _auto: CheckButton
 var _pages: Array[VBoxContainer] = []
+## Set before it enters the tree: the categories down the side (the lobby's full-screen settings).
+var side_list := false
 var _tabs: Array[Button] = []
 ## The page rows are being added to.
 var _page: VBoxContainer
@@ -54,20 +56,36 @@ func _ready() -> void:
 	back.custom_minimum_size.x = 110
 	head.add_child(back)
 	add_child(head)
-	# The tabs.
-	var bar := UIKit.hbox(8)
-	add_child(bar)
+	# The tabs: a row on top, or (side_list, the lobby's full screen: as PUBG Mobile's settings) a
+	# column of categories down the side with the page beside it, the page alone scrolling.
+	var bar: BoxContainer = UIKit.vbox(6) if side_list else UIKit.hbox(8)
+	var holder: VBoxContainer = self
+	if side_list:
+		var body := UIKit.hbox(14)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		add_child(body)
+		var list_panel := PanelContainer.new()
+		list_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.06), 8, 8))
+		list_panel.custom_minimum_size.x = 200
+		body.add_child(list_panel)
+		list_panel.add_child(bar)
+		holder = UIKit.vbox(0)
+		var page_scroll := in_scroll(holder, 0.0)
+		page_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(page_scroll)
+	else:
+		add_child(bar)
 	var group := ButtonGroup.new()
 	for i in TABS.size():
 		var b := UIKit.button(TABS[i], func() -> void: show_tab(i), &"Tab")
 		b.toggle_mode = true
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 46
+		b.custom_minimum_size.y = 52 if side_list else 46
 		bar.add_child(b)
 		_tabs.append(b)
 		var page := UIKit.vbox(8)
-		add_child(page)
+		holder.add_child(page)
 		_pages.append(page)
 
 	# The picture: quality, its automatic lowering, frame rate, shadows, sharpness, field of view.

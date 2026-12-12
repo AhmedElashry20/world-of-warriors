@@ -255,9 +255,22 @@ func _ready() -> void:
 	box.add_child(leave)
 	# Primary weapon for the next life (or now, just after a spawn): one button per choice.
 	box.add_child(UIKit.label("range.primary", &"Caption"))
+	# Pictures, not names (the owner, Dec 12): two to a line.
+	var guns := GridContainer.new()
+	guns.columns = 2
+	guns.add_theme_constant_override("h_separation", 8)
+	guns.add_theme_constant_override("v_separation", 8)
+	box.add_child(guns)
 	for index: int in session.primary_choices():
 		var data: WeaponData = session.weapon_datas[index]
-		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
+		var b := UIKit.button("", func() -> void: session.choose_primary(index), &"Ghost")
+		b.custom_minimum_size = Vector2(150, 62)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.draw.connect(func() -> void:
+			var r := Rect2(Vector2(10, 6), b.size - Vector2(20, 12))
+			if not WeaponIcon.draw_picture(b, data.icon_id(), r, 1.0, true):
+				WeaponIcon.draw(b, data.icon_id(), r, Color(1, 1, 1, 0.85)))
+		guns.add_child(b)
 	_credits = UIKit.label("", &"Caption", false)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_credits.visible = false
@@ -410,9 +423,18 @@ func _show_place(dt: float) -> void:
 	_place.suppressed = _pause.visible
 
 
+## What a pickup is called in the prompt: its item name, or for any weapon only "the weapon" (no
+## weapon names anywhere: the owner, Dec 12).
+func _pickup_word(kind: int) -> String:
+	var key: String = session.pickup_name_key(kind)
+	return "item.weapon" if key.begins_with("weapon.") else key
+
+
 func _on_primary(index: int, now: bool) -> void:
-	var name := tr(session.weapon_datas[index].name_key)
-	_center.text = name if now else Loc.fmt("range.next_primary", {"w": name})
+	# (No weapon names: the bar shows its picture now; for the next life, a line.)
+	if now:
+		return
+	_center.text = tr("range.next_primary")
 	_notice_t = 2.0
 
 
@@ -466,8 +488,9 @@ func _killer_card(p: NetPlayer) -> String:
 	if kid == 0 or not session.players.has(kid):
 		return ""
 	var k: NetPlayer = session.players[kid]
-	var gun := tr("item.mortar") if session.get("killed_by_mortar") else (tr(k.weapon.data.name_key) if k.weapon else "")
-	return Loc.fmt("range.killed_by", {"name": _name_of(kid), "gun": gun, "m": roundi(k.global_position.distance_to(p.global_position)), "hp": roundi(k.hp)})
+	if session.get("killed_by_mortar"):
+		return Loc.fmt("range.killed_by_mortar", {"name": _name_of(kid), "m": roundi(k.global_position.distance_to(p.global_position))})
+	return Loc.fmt("range.killed_by", {"name": _name_of(kid), "m": roundi(k.global_position.distance_to(p.global_position)), "hp": roundi(k.hp)})
 
 
 ## Next to a knocked-down teammate: what to do, or how far the revive has got.
@@ -708,7 +731,7 @@ func _process_timed(dt: float) -> void:
 		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
 		var reach: Dictionary = session.pickup_in_reach()
 		var key := _key("F")
-		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.pickup_name_key(int(reach["kind"])))}) if not reach.is_empty() else ""
+		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(_pickup_word(int(reach["kind"])))}) if not reach.is_empty() else ""
 		# Driving: how to get out; by a free car: how to get in.
 		if p.in_vehicle != 0:
 			_prompt.text = Loc.fmt("range.vehicle_out", {"key": key})

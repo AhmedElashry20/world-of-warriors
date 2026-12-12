@@ -101,9 +101,7 @@ func _build_lineage(col: Control, ch: CharacterData, cfg: BalanceConfig) -> void
 	if not ch.heirlooms.is_empty():
 		col.add_child(UIKit.label("sheet.heirlooms", &"Eyebrow"))
 		for h: Dictionary in ch.heirlooms:
-			var path := "res://data/weapons/%s.tres" % h.get("weapon", "")
-			var gun: String = tr((load(path) as WeaponData).name_key) if String(h.get("weapon", "")) != "" and ResourceLoader.exists(path) else ""
-			var l := UIKit.label(gun + "  —  " + Loc.fmt("lineage.engraving", Lineage.engraving(h)), &"Caption", false)
+			var l := UIKit.label("·  " + Loc.fmt("lineage.engraving", Lineage.engraving(h)), &"Caption", false)
 			l.add_theme_color_override("font_color", UITheme.ACCENT)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.text_direction = Control.TEXT_DIRECTION_INHERITED

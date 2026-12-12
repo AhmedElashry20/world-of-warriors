@@ -109,5 +109,6 @@ func _draw() -> void:
 				tail = Loc.fmt("item.level", {"n": level})
 		if tail != "":
 			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.62), tail, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
-		var name := tr(session.pickup_name_key(kind))
+		# (A weapon: its picture says what it is; the owner wanted no weapon names, Dec 12.)
+		var name := "" if kind >= 0 and kind < datas.size() else tr(session.pickup_name_key(kind))
 		draw_string(font, Vector2(icon_r.end.x + 8.0 * s, top + ROW_H * s * 0.62), name, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - icon_r.end.x - 64.0 * s, int(14 * s), Color.WHITE)

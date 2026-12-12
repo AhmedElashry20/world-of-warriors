@@ -273,7 +273,7 @@ weapon.pistol,Pistol,مسدس
 weapon.dmr,Marksman rifle,بندقية قنص
 weapon.shotgun,Shotgun,بندقية خرطوش
 range.primary,Primary weapon,السلاح الأساسي
-range.next_primary,Next life: {w},في الحياة الجاية: {w}
+range.next_primary,Your pick is ready for the next life,اختيارك جاهز للحياة الجاية
 range.host_town,Host the town,استضافة البلدة
 range.loading,Loading the map…,جارٍ تحميل الخريطة…
 range.host_tdm,Team match in the town (4 v 4),مباراة فرق في البلدة (٤ ضد ٤)
@@ -315,6 +315,7 @@ range.operation_in,Combat operation: {place},عملية قتالية: {place}
 match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
 match.zone_closing,The circle is closing,الدايرة بتقفل
 match.last_standing,Last team standing wins,آخر فريق عايش يكسب
+item.weapon,the weapon,السلاح
 item.vest,armour vest,درع واقي
 item.medkit,first-aid kit,شنطة إسعاف
 range.watching,"Watching {name} (fire: next teammate)","بتتفرج على {name} (ضرب النار: الزميل اللي بعده)"
@@ -332,7 +333,8 @@ range.uav_theirs,Enemy UAV up,طيارة استطلاع للعدو فوقك
 match.dom_goal,"Hold the flags: first to {n} points","امسك الأعلام: أول فريق يوصل {n} نقطة"
 range.host_dom,Domination,سيطرة على الأعلام
 range.dom_in,Domination: {place},سيطرة: {place}
-range.killed_by,"Killed by {name} — {gun}, {m} m — {hp} health left","قتلك {name} — {gun}، من {m} م — باقي له {hp} صحة"
+range.killed_by,"Killed by {name} from {m} m — {hp} health left","قتلك {name} من {m} م — باقي له {hp} صحة"
+range.killed_by_mortar,"Shelled by {name} from {m} m","قصفك {name} من {m} م"
 item.tag,dog tag,الشارة
 range.kill_confirmed,+1  Kill confirmed,+1  قتلة متأكدة
 range.kill_denied,Kill denied,منعت القتلة
@@ -375,6 +377,10 @@ lobby.life,The warrior's life,حياة المحارب
 lobby.all_matches,All online matches,كل مباريات الأونلاين
 lobby.map_next,Cities ▸,المدن ◂
 lobby.cities,Choose the city,اختار المدينة
+lobby.change,Change ▾,تغيير ▾
+lobby.pick_title,Mode and city,الطور والمدينة
+lobby.range,The range,ميدان الرماية
+lobby.all_matches_short,Matches,المباريات
 lobby.modes,Modes,الأطوار
 lobby.new_warrior,New warrior,محارب جديد
 lobby.level,Level {n},المستوى {n}

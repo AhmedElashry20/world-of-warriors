@@ -49,6 +49,19 @@ func _run() -> void:
 		await _wait(0.4)
 		await _shot("pause_credits")
 		hud._set_paused(false)
+	# The lobby's card (--wow-city-preview): the arrival view again, with no HUD, no touch buttons
+	# and no weapon in the hands (a held camera hides the viewmodel), then out.
+	if GameState.cli.has("city-preview"):
+		var me := r.local_player as NetPlayer
+		me.camera_held = true
+		for layer in r.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		if hud:
+			hud.visible = false
+		await _wait(0.6)
+		await _shot("preview")
+		get_tree().quit()
+		return
 	await _wait(0.5)
 	var size: Array = city.data["size"]
 	var half := Vector2(size[0], size[1]) * 0.5
@@ -422,3 +435,6 @@ func _wait(s: float) -> void:
 func _shot(shot_name: String) -> void:
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(_dir.path_join(shot_name + ".png"))
+	# A picture for the lobby's city card only (--wow-city-preview): the first street view, then out.
+	if GameState.cli.has("city-preview") and shot_name.begins_with("street_0"):
+		get_tree().quit()
