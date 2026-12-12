@@ -10,6 +10,7 @@ extends Node3D
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out; no one
 ## goes onto one either: the server puts anyone found on one down outside it, out_of_mosque).
 
+const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -224,6 +225,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_vary_heights")
 	_play_centre = _focus_square() if data.has("focus") else _densest_square()
 	_build_lap("_play_centre")
+	# (Al-Balad's lanes lined with houses of its own, the fight kept where it was: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		HijaziStyle.infill(data, _play_centre)
+		_build_lap("hijazi_infill")
 	_index_water()
 	_build_lap("_index_water")
 	_ground()
@@ -269,6 +274,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_parked_cars")
 	_clutter()
 	_build_lap("_clutter")
+	if String(data.get("style", "")) == "hijazi":
+		props["souq"] = HijaziStyle.souq(self)
+		_build_lap("hijazi_souq")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	if not server_only:
@@ -3232,11 +3240,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					continue
 				# Jeddah: the rawasheen, wide wooden bays up two floors at a time, each house's
 				# painted its own colour (brown, green, teal, blue), on the floors above the ground.
-				if style == "hijazi" and f >= 1 and f % 2 == 1 and k % 2 == 0 and floors >= 2:
-					var hb := posmod(hash(Vector2i(roundi(poly[0].x), roundi(poly[0].y))), ROSHAN_COLOURS.size())
-					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.4, minf(floor_h * 2.0 - 0.5, h - y0 - 0.2), ROSHAN_COLOURS[hb], 2.0)
-					continue
-				if style == "hijazi" and f >= 2 and f % 2 == 0 and k % 2 == 0:
+				if style == "hijazi" and f >= 1 and floors >= 2 \
+						and HijaziStyle.bay(self, st, i == longest, f, k, a + dir * t, dir, out, y0, floor_h, h, poly):
 					continue
 				# An open upstairs window is a real hole in the wall (see _extrude_open): nothing drawn.
 				if open_upper and f == 1 and i != longest:
@@ -3263,6 +3268,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# Cairo walls are dotted with them).
 				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
 					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
+		if style == "hijazi":
+			HijaziStyle.wall(self, st, a, dir, out, edge, h, floors, floor_h, kind)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
