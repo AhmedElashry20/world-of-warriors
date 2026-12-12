@@ -42,6 +42,8 @@ import fetch_city  # noqa: E402
 from import_city import CITIES, LEVEL_H, Frame, area, centre, crossed_by_street, levels_for, open_ring, point_in  # noqa: E402
 
 GROW_HALF = 950.0
+# (Khartoum reaches 200 m further, to take in the Blue Nile's bank north of the Arab Souq.)
+GROW_HALF_CITY = {"khartoum": 1150.0}
 # The fighting area's middle as the game put it before the growth (CityMap._densest_square on the
 # real map), kept: the grown streets would pull the densest square away from the old quarter.
 FOCUS = {"cairo": [158.2, 19.65], "cairo_downtown": [-38.15, -197.45], "khartoum": [183.9, -122.15]}
@@ -383,6 +385,10 @@ def trace_regions(mask, G, min_area=200):
         ring = [[float(px) - G, float(py) - G] for px, py in pts]
         ring = rdp(ring + [ring[0]], 1.0)[:-1]
         if len(ring) >= 3:
+            # (Started at its shortest side: the game's CityMap._water_ring drops an outline whose
+            # closing side is long, the cut of a river at the box, unless both ends sit on its edge.)
+            i = min(range(len(ring)), key=lambda k: math.dist(ring[k - 1], ring[k]))
+            ring = ring[i:] + ring[:i]
             out.append([[round(q[0], 2), round(q[1], 2)] for q in ring])
     holes = np.asarray(img) == 0
     if holes.any():
@@ -430,7 +436,7 @@ def main():
     fr = Frame(meta["bbox"])
     src = json.load(open(ROOT / f"data/maps/{city}.json", encoding="utf-8"))
     hw, hh = src["size"][0] / 2, src["size"][1] / 2
-    G = GROW_HALF
+    G = GROW_HALF_CITY.get(city, GROW_HALF)
     own = src["buildings"]
     streets = src["streets"]
     own_b = Buckets()
