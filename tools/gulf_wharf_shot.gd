@@ -1,6 +1,6 @@
 extends SceneTree
 ## A picture of Dubai Creek's moored boats (styles/gulf.gd boats()) from a little way off:
-##   godot --path . --resolution 1280x720 --script res://tools/gulf_wharf_shot.gd -- <city> <out.png> [which boat] [model]
+##   godot --path . --resolution 1280x720 --script res://tools/gulf_wharf_shot.gd -- <city> <out.png> [which boat] [model | "street:Name" | "at:ex,ey,ez,tx,ty,tz"]
 
 var _map: Node3D
 var _out := ""
@@ -20,6 +20,17 @@ func _initialize() -> void:
 	# (Or down a street by its name, "street:Gold Souk": from eye height at its point `which`.)
 	if model.begins_with("street:"):
 		_street_view(model.substr(7), which)
+		return
+	# (Or from any point at any point, "at:ex,ey,ez,tx,ty,tz": a landmark from the air.)
+	if model.begins_with("at:"):
+		var q := model.substr(3).split(",")
+		var eye := Vector3(float(q[0]), float(q[1]), float(q[2]))
+		_cam = Camera3D.new()
+		root.add_child(_cam)
+		_cam.far = 4000.0
+		_cam.transform = Transform3D(Basis.looking_at(Vector3(float(q[3]), float(q[4]), float(q[5])) - eye), eye)
+		_cam.current = true
+		_light()
 		return
 	var mesh := MapKit.merged_mesh(model)
 	var spots: Array[Transform3D] = []
