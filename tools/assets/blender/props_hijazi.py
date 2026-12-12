@@ -351,12 +351,13 @@ def make_zeer():
 
 def make_neem():
     """An old neem: a thick trunk leaning a little, four boughs out of it, and a wide crown of
-    lumpy leaf clumps (bumpy spheres, flat green: leaves at this size read as their mass)."""
+    lumpy leaf clumps (bumpy spheres, smooth, under a texture of small leaflets)."""
     import random
     rnd = random.Random(7)
     bark = pbr("neem_bark", "palm_trunk_bark", scale=1.2, tint=(0.55, 0.5, 0.45))
-    leaf = plain("neem_leaf", (0.075, 0.15, 0.04), rough=0.9)
-    leaf_dark = plain("neem_leaf_dark", (0.05, 0.1, 0.03), rough=0.95)
+    # (The leaves our own: tools/assets/hijazi_leaf_texture.py. Flat green read as plastic, Dec 12.)
+    leaf = pbr("neem_leaf", "neem_leaves", scale=1.0, tint=(0.74, 0.8, 0.7))
+    leaf_dark = pbr("neem_leaf_dark", "neem_leaves", scale=1.0, tint=(0.5, 0.56, 0.48))
     parts = []
     trunk = cylinder("trunk", 0.5, 4.6, (0.0, 0.0, 2.3), bark, verts=10, rot=(0.06, 0.03, 0.0))
     bm = bmesh.new()
@@ -397,6 +398,8 @@ def make_neem():
             w = v.co + Vector(c) + Vector((k * 3.1, 0.0, 0.0))
             v.co += v.normal * (noise.noise(w * 0.9) * 0.35 + noise.noise(w * 2.7) * 0.12) * r
         cube_uv(o, 2.0)
+        for poly in o.data.polygons:
+            poly.use_smooth = True
         o.data.materials.append(leaf if k % 3 else leaf_dark)
         parts.append(o)
     return join(parts, "hijazi_neem_01")

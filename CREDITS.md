@@ -136,7 +136,8 @@ drawn from code, both by tools/assets/make_damascene_textures.py.
 
 Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
 Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by
-tools/assets/blender/props_hijazi.py, with the CC0 texture sets credited above; the shop sign atlas
+tools/assets/blender/props_hijazi.py, with the CC0 texture sets credited above and the neem's leaves
+(assets/textures/neem_leaves) drawn by tools/assets/hijazi_leaf_texture.py; the shop sign atlas
 (assets/ui/street/hijazi_sign_atlas.jpg) is the project's own street signs packed by
 tools/assets/hijazi_sign_atlas.py.
 
