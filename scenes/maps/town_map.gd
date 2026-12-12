@@ -73,8 +73,10 @@ func build(dedicated: bool) -> void:
 	if not server_only:
 		batch = MeshBatch.new()
 		NajdiHouse.plaster = [
-			MapKit.building("clay_plaster", 2.2, "2k"),
-			MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.86, 0.72)),
+			# Old houses show what is under the plaster where it has fallen off: mud bricks under the
+			# clay, rubble stone under the grey (2026-12-12; flat plaster everywhere before).
+			MapKit.building("clay_plaster", 2.2, "2k", Color.WHITE, "clay_block_wall", 0.0, 0.03, Color(0.86, 0.78, 0.68)),
+			MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.86, 0.72), "plaster_stone_wall_02", 0.0, 0.12, Color(0.9, 0.84, 0.74)),
 			MapKit.building("beige_wall_002", 2.0, "1k", Color(0.93, 0.82, 0.66)),
 		]
 		NajdiHouse.stone = MapKit.pbr("large_sandstone_blocks_01", 1.6)
