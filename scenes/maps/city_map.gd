@@ -1548,6 +1548,8 @@ func _buildings() -> void:
 			_no_combat_boxes.append(mbox.grow(0.01))
 			if kind == "mosque" and not server_only and not great:
 				_mosque_top(st, poly, h)
+		elif kind == "worship" and String(data.get("style", "")) == "cairene":
+			CaireneStyle.close_worship(self, poly)
 	var body := StaticBody3D.new()
 	body.set_meta("surface", 2)
 	add_child(body)
