@@ -13454,3 +13454,18 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - The phones' renderer is unchanged.
 - Picture: house_rooms_before_after.jpg (Forward+, before left, after right).
 - Checks: unit tests 579, 0 failed; match 45/45; op 61/61. Lavapipe only.
+
+## 2026-12-12 - Diagonal steps without the feet sliding
+
+- Measured the planted foot under the soldier every way he can step (tools/foot_slide.gd -- way=<deg>):
+  forward and to the right at a walk the foot went back at 0.49 m/s under a body at 0.8, and drifted
+  0.16 to 0.32 m/s across: he shuffled.
+- The cause: the tactical clips blended for a diagonal did not start on the same foot. The jog to the
+  right is the jog to the left mirrored, so its right foot was down where the jog ahead has its left;
+  the backpedals were a fifth of a step early. Each such clip is now turned round its cycle when
+  loaded (SoldierModel.TACTICAL_PHASE, phase_turned) so its feet land with the clip ahead's.
+- After: forward-right 0.75 of 0.8 m/s with 0.07 across; every way within about 15% (the back-left
+  slow walk is the furthest left, 0.62 to 0.68 of 0.8).
+- tools/slide_clip.gd renders a soldier stepping a way with a red mark where each foot came down
+  ("old": the clips as cut), for a before/after GIF.
+- Unit 579, movement 95, match 45, op 61 checks: all pass.

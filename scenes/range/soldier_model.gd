@@ -39,6 +39,17 @@ const TACTICAL := {"tac_idle": "swat_idle", "tac_walk": "swat_walk", "tac_walk_b
 	"tac_jog_back": "swat_run_back", "tac_jog_left": "swat_run_left", "tac_jog_right": "swat_run_right"}
 ## (100STYLE's crouched takes are a hunched walk at standing height, not the game's crouch: not used.)
 const TACTICAL_DIR := "res://assets/characters/animations/style100/%s.res"
+## How far round (of its cycle) each tactical clip is turned so its feet land with the clip ahead's
+## (the left planted at the start, the right halfway). The cut cycles did not all start on the same
+## foot: the jog to the right is the left's mirror, its right foot down where the jog ahead has its
+## left, and the backpedals came a fifth of a step early; blended for a diagonal, the two clips' feet
+## then pulled against each other and the planted foot slid (tools/foot_slide.gd -- way=-45: the foot
+## at 0.49 m/s under a body at 0.8, drifting across at 0.16; the owner, Dec 12: "as if he slides").
+## Measured by matching which foot is planted through each clip to the clip ahead's.
+const TACTICAL_PHASE := {"tac_walk_back": 0.219,
+	"tac_jog_back": 0.188, "tac_jog_left": -0.078, "tac_jog_right": 0.297}
+## Off: the clips as cut, for a before/after (tools/slide_clip.gd's "old"; set before any model).
+static var phase_fix := true
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
 const CIVILIAN := {
@@ -1584,7 +1595,8 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 	for clip: String in TACTICAL:
 		var file := TACTICAL_DIR % TACTICAL[clip]
 		if ResourceLoader.exists(file):
-			lib.add_animation(clip, (load(file) as Animation).duplicate(true))
+			var baked: Animation = load(file)
+			lib.add_animation(clip, phase_turned(baked, TACTICAL_PHASE[clip]) if phase_fix and TACTICAL_PHASE.has(clip) else baked.duplicate(true))
 	for clip: String in UAL:
 		if ResourceLoader.exists(UAL[clip]):
 			var baked: Animation = (load(UAL[clip]) as Animation).duplicate(true)
@@ -1599,6 +1611,30 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 		lib.add_animation(clip, anim)
 		scene.free()
 	return lib
+
+
+## A looping clip turned `turn` of its cycle later (what it did at 0 it does at turn * length), its
+## position and rotation tracks resampled at its own step; its meta kept.
+static func phase_turned(anim: Animation, turn: float) -> Animation:
+	var out := anim.duplicate(true) as Animation
+	var length := anim.length
+	var step := anim.step if anim.step > 0.0 else 1.0 / 30.0
+	var n := maxi(roundi(length / step), 1)
+	var shift := wrapf(turn, 0.0, 1.0) * length
+	for t in out.get_track_count():
+		var kind := out.track_get_type(t)
+		if kind != Animation.TYPE_POSITION_3D and kind != Animation.TYPE_ROTATION_3D:
+			continue
+		while out.track_get_key_count(t) > 0:
+			out.track_remove_key(t, 0)
+		for i in n + 1:
+			var at := length * i / n
+			var from := fposmod(at - shift, length)
+			if kind == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(t, at, anim.position_track_interpolate(t, from))
+			else:
+				out.rotation_track_insert_key(t, at, anim.rotation_track_interpolate(t, from))
+	return out
 
 
 ## The walk, run and sprint speeds of a library's clips, as measured when loaded (each clip's meta
