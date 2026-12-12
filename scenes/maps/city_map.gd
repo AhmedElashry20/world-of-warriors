@@ -203,6 +203,8 @@ var night := false
 var _towers: Array = []
 ## The street network as a graph (nodes at the streets' corners, links along them), for routes.
 var _graph := AStar3D.new()
+## The street graph and the open ground's lattice, for the bots (route_open).
+var _open_graph: AStar3D = null
 
 
 static func load_data(city_name: String) -> Dictionary:
@@ -6821,10 +6823,6 @@ func _waypoints() -> void:
 	team_spawns = ends
 
 
-## Corners of two streets this close (metres) with open ground between are linked (_build_graph).
-const JOIN_GAP := 6.0
-
-
 ## Nodes where the streets bend or meet (corners closer than a metre are one node), linked along
 ## each street, so a route follows the streets round the blocks.
 func _build_graph() -> void:
@@ -6839,6 +6837,7 @@ func _build_graph() -> void:
 	# Each street segment clipped to the fighting area (a road crossing it with no corner inside
 	# must still be in the graph); the cut ends become nodes at the edge.
 	var lim := play_half() - Vector2.ONE
+	var segs: Array[Vector2i] = []
 	for s: Dictionary in data["streets"]:
 		var pts: Array = s["pts"]
 		for i in pts.size() - 1:
@@ -6849,30 +6848,28 @@ func _build_graph() -> void:
 			var ib: int = add.call(seg[1] + _play_centre)
 			if ia != ib:
 				_graph.connect_points(ia, ib)
-	# Two lines of one road (a boulevard drawn as two one-way lines 4 m apart, as in Algiers) meet
-	# only far off: corners within JOIN_GAP of each other, with open ground and no city wall between,
-	# are linked too (a route from one side went 450 m round to the other, 4.4 m away).
-	var cells := {}
+				segs.append(Vector2i(ia, ib))
+	_join_streets(segs, add)
+	_keep_biggest()
+	# The bots' own copy, with the open ground's lattice added (see _open_lattice, route_open).
+	_open_graph = AStar3D.new()
 	for id in _graph.get_point_ids():
-		var p := _graph.get_point_position(id)
-		var key := Vector2i(floori(p.x / JOIN_GAP), floori(p.z / JOIN_GAP))
-		if not cells.has(key):
-			cells[key] = []
-		cells[key].append(id)
+		_open_graph.add_point(id, _graph.get_point_position(id))
 	for id in _graph.get_point_ids():
-		var p := _graph.get_point_position(id)
-		var key := Vector2i(floori(p.x / JOIN_GAP), floori(p.z / JOIN_GAP))
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
-				for o: int in cells.get(key + Vector2i(dx, dz), []):
-					if o <= id or _graph.are_points_connected(id, o):
-						continue
-					var q := _graph.get_point_position(o)
-					if p.distance_to(q) < JOIN_GAP and clear_walk(p, q) \
-							and not _near_wall(Vector2(p.x, p.z), Vector2(q.x, q.z), 1.3):
-						_graph.connect_points(id, o)
-	# Only the biggest connected network is used: a lane cut off at the district's edge would
-	# leave a route nowhere to go.
+		for m in _graph.get_point_connections(id):
+			if m > id:
+				_open_graph.connect_points(id, m)
+	var streets_graph := _graph
+	_graph = _open_graph
+	if LATTICE_ON:
+		_open_lattice(add)
+	_keep_biggest()
+	_graph = streets_graph
+
+
+## Only the biggest connected network is used: a lane cut off at the district's edge would leave a
+## route nowhere to go.
+func _keep_biggest() -> void:
 	var comp := {}
 	var biggest := -1
 	var biggest_size := 0
@@ -6897,6 +6894,198 @@ func _build_graph() -> void:
 		_graph.set_point_disabled(id, comp[id] != biggest)
 
 
+## Streets that meet on the ground without a shared corner in the map's data, joined: two that
+## cross get a node where they cross, and a street that ends JOIN_GAP m or less short of another
+## (a lane stopping at a square's edge, two corners a few metres apart) is linked across where
+## the walk is clear. (Riyadh's real streets met in few shared corners: a bot 120 m from the
+## case was sent 700 m round, and never got there.)
+const JOIN_GAP := 14.0
+const JOIN_CELL := 40.0
+func _join_streets(segs: Array[Vector2i], add: Callable) -> void:
+	var pos := func(id: int) -> Vector2:
+		var v := _graph.get_point_position(id)
+		return Vector2(v.x, v.z)
+	var grid := {}
+	for k in segs.size():
+		var a: Vector2 = pos.call(segs[k].x)
+		var b: Vector2 = pos.call(segs[k].y)
+		var lo := Vector2i(floori((minf(a.x, b.x) - JOIN_GAP) / JOIN_CELL), floori((minf(a.y, b.y) - JOIN_GAP) / JOIN_CELL))
+		var hi := Vector2i(floori((maxf(a.x, b.x) + JOIN_GAP) / JOIN_CELL), floori((maxf(a.y, b.y) + JOIN_GAP) / JOIN_CELL))
+		for cx in range(lo.x, hi.x + 1):
+			for cy in range(lo.y, hi.y + 1):
+				var key := Vector2i(cx, cy)
+				if not grid.has(key):
+					grid[key] = []
+				grid[key].append(k)
+	# Crossings.
+	var seen := {}
+	for key in grid:
+		var list: Array = grid[key]
+		for i in list.size():
+			for j in range(i + 1, list.size()):
+				var p: int = list[i]
+				var q: int = list[j]
+				var pair := Vector2i(mini(p, q), maxi(p, q))
+				if seen.has(pair):
+					continue
+				seen[pair] = true
+				var s1 := segs[p]
+				var s2 := segs[q]
+				if s1.x == s2.x or s1.x == s2.y or s1.y == s2.x or s1.y == s2.y:
+					continue
+				var a1: Vector2 = pos.call(s1.x)
+				var b1: Vector2 = pos.call(s1.y)
+				var a2: Vector2 = pos.call(s2.x)
+				var b2: Vector2 = pos.call(s2.y)
+				var x: Variant = Geometry2D.segment_intersects_segment(a1, b1, a2, b2)
+				if x == null:
+					continue
+				var n: int = add.call(x as Vector2)
+				for e in [s1.x, s1.y, s2.x, s2.y]:
+					if e != n:
+						_graph.connect_points(n, e)
+	# Ends short of another street.
+	for id in _graph.get_point_ids():
+		if _graph.get_point_connections(id).size() > 1:
+			continue
+		var here: Vector2 = pos.call(id)
+		var key := Vector2i(floori(here.x / JOIN_CELL), floori(here.y / JOIN_CELL))
+		var best := Vector2.INF
+		var best_seg := -1
+		for k: int in grid.get(key, []):
+			var sg := segs[k]
+			if sg.x == id or sg.y == id:
+				continue
+			var c := Geometry2D.get_closest_point_to_segment(here, pos.call(sg.x), pos.call(sg.y))
+			if c.distance_to(here) < 1.0 or c.distance_to(here) > JOIN_GAP:
+				continue
+			if best == Vector2.INF or c.distance_to(here) < best.distance_to(here):
+				if clear_walk(Vector3(here.x, 0.1, here.y), Vector3(c.x, 0.1, c.y)):
+					best = c
+					best_seg = k
+		if best_seg < 0:
+			continue
+		var n: int = add.call(best)
+		if n != id:
+			_graph.connect_points(id, n)
+		for e in [segs[best_seg].x, segs[best_seg].y]:
+			if e != n:
+				_graph.connect_points(n, e)
+	# Across open ground (a square, a car park): street corners in sight of each other within
+	# OPEN_LINK m are linked, the OPEN_NEAREST nearest of each, so a way may cut across the open
+	# instead of going round it on the streets (Riyadh's Masmak square: bots on its south side
+	# were sent 700 m round to its north side).
+	if not OPEN_ON:
+		return
+	var cells := {}
+	var ids := _graph.get_point_ids()
+	for id in ids:
+		var at: Vector2 = pos.call(id)
+		var key := Vector2i(floori(at.x / OPEN_LINK), floori(at.y / OPEN_LINK))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(id)
+	for id in ids:
+		var at: Vector2 = pos.call(id)
+		var key := Vector2i(floori(at.x / OPEN_LINK), floori(at.y / OPEN_LINK))
+		var near: Array = []
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for m: int in cells.get(key + Vector2i(dx, dy), []):
+					if m == id:
+						continue
+					var dd := at.distance_squared_to(pos.call(m))
+					if dd < OPEN_LINK * OPEN_LINK and dd > 4.0:
+						near.append([dd, m])
+		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		var made := 0
+		for pair: Array in near:
+			if made >= OPEN_NEAREST:
+				break
+			var m: int = pair[1]
+			if _graph.are_points_connected(id, m):
+				made += 1
+				continue
+			var to: Vector2 = pos.call(m)
+			if _clear_line(at, to, OPEN_LINK + 1.0):
+				_graph.connect_points(id, m)
+				made += 1
+
+
+
+## Squares and open ground crossed by a lattice: a point every LATTICE m where the ground round it
+## is open, linked to its neighbours and to the street corners near it in a clear line, so a way
+## crosses a square instead of going round it (Riyadh's Masmak square is 80 m across, with streets
+## only round its edges: bots on its south side were sent 700 m round to its north side).
+const LATTICE := 16.0
+const LATTICE_ON := true
+func _open_lattice(add: Callable) -> void:
+	var half := play_half() - Vector2(4, 4)
+	var nx := floori(half.x * 2.0 / LATTICE)
+	var ny := floori(half.y * 2.0 / LATTICE)
+	var cell := {}
+	for i in nx + 1:
+		for j in ny + 1:
+			var p := _play_centre - half + Vector2(i, j) * LATTICE
+			var open := not _in_building(p)
+			for k in 8:
+				if not open:
+					break
+				open = not _in_building(p + Vector2.from_angle(TAU * k / 8.0) * LATTICE * 0.45)
+			if open:
+				cell[Vector2i(i, j)] = p
+	if cell.is_empty():
+		return
+	var made := {}
+	for key: Vector2i in cell:
+		made[key] = add.call(cell[key])
+		# (The streets first where they serve: across the open only where going round is long.)
+		_graph.set_point_weight_scale(made[key], LATTICE_WEIGHT)
+	for key: Vector2i in cell:
+		for step in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+			if cell.has(key + step) and _wide_clear(cell[key], cell[key + step], LATTICE * 1.5):
+				_graph.connect_points(made[key], made[key + step])
+	# Each lattice point to the street corners within reach.
+	var near_cells := {}
+	for id in _graph.get_point_ids():
+		var v := _graph.get_point_position(id)
+		var c := Vector2i(floori(v.x / LATTICE), floori(v.z / LATTICE))
+		if not near_cells.has(c):
+			near_cells[c] = []
+		near_cells[c].append(id)
+	for key: Vector2i in cell:
+		var p: Vector2 = cell[key]
+		var c := Vector2i(floori(p.x / LATTICE), floori(p.y / LATTICE))
+		var linked := 0
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for id: int in near_cells.get(c + Vector2i(dx, dy), []):
+					if linked >= 4 or id == made[key] or _graph.are_points_connected(id, made[key]):
+						continue
+					var v := _graph.get_point_position(id)
+					if Vector2(v.x, v.z).distance_to(p) < LATTICE * 1.3 and _wide_clear(p, Vector2(v.x, v.z), LATTICE * 1.4):
+						_graph.connect_points(made[key], id)
+						linked += 1
+
+
+const LATTICE_WEIGHT := 1.6
+## A body's width clear along a-b: the line and its two sides LATTICE_SIDE m off it clear of
+## footprints, and no market canopy's post within LATTICE_SIDE m of it (a line only clear down its
+## middle passed a wall's corner a body caught on).
+const LATTICE_SIDE := 0.7
+func _wide_clear(a: Vector2, b: Vector2, longest: float) -> bool:
+	var n := (b - a).orthogonal().normalized() * LATTICE_SIDE
+	if not (_clear_line(a, b, longest) and _clear_line(a + n, b + n, longest) and _clear_line(a - n, b - n, longest)):
+		return false
+	for post in canopy_posts:
+		if post.distance_to(Geometry2D.get_closest_point_to_segment(post, a, b)) < LATTICE_SIDE + 0.3:
+			return false
+	return true
+
+
+const OPEN_LINK := 45.0
+const OPEN_NEAREST := 6
+const OPEN_ON := false
 ## The part of segment a-b inside the rectangle +-lim (Liang-Barsky); empty when outside.
 static func _clip(a: Vector2, b: Vector2, lim: Vector2) -> Array:
 	var t0 := 0.0
@@ -6976,6 +7165,18 @@ func route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	if not into.is_empty() and (into["to"] as Vector3).distance_to(to) >= 0.5:
 		return route(from, into["to"], depth + 1) + [to]
 	return _street_route(from, to, depth)
+
+
+## As route, also across squares and open ground (the bots' ways: see _open_lattice). Houses'
+## and forts' ways in are the streets' (made before the lattice).
+func route_open(from: Vector3, to: Vector3) -> Array:
+	if _open_graph == null:
+		return route(from, to)
+	var streets_graph := _graph
+	_graph = _open_graph
+	var way := route(from, to)
+	_graph = streets_graph
+	return way
 
 
 ## Along the street graph from `from` to `to`, joining it where each can walk to it.

@@ -1957,7 +1957,7 @@ func _run_bots(dt: float) -> void:
 	elif map is CityMap:
 		# The streets, and the places inside the open houses (a bot may go and hold one).
 		patrol = (map as CityMap).bot_patrol()
-		route = (map as CityMap).route
+		route = (map as CityMap).route_open
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		if smoke_between(from, to):
 			return false
@@ -1999,7 +1999,7 @@ func _run_bots(dt: float) -> void:
 			if d > 0.0:
 				brain.sight_scale = minf(bots_air, HaboobSim.sight(d, AiSenses.SIGHT_RANGE) / AiSenses.SIGHT_RANGE)
 				brain.hear_scale = bots_hearing * HaboobSim.hearing(d)
-		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
+		brain.hurry = match_mode in ["dom", "op", "hp", "cp", "case"]
 		var ps: _Peer = _peers[id]
 		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks
 		# every BOT_THINKS, keeping its last decision between; far from every player, the _FAR ones
@@ -7888,7 +7888,15 @@ func _tick_case(dt: float, started: int) -> void:
 			for q: Vector3 in pts:
 				c += Vector2(q.x, q.z)
 			homes.append(c / maxf(pts.size(), 1.0))
-		case_run = CaseRun.new(landmark()["pos"], homes[0], homes[1])
+		# (On the open street point nearest the landmark: its middle can be inside it, as
+		# Riyadh's, Al-Masmak, where nobody could reach it.)
+		var at: Vector2 = landmark()["pos"]
+		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
+		var best := Vector2.INF
+		for q in pts:
+			if best == Vector2.INF or Vector2(q.x, q.z).distance_to(at) < best.distance_to(at):
+				best = Vector2(q.x, q.z)
+		case_run = CaseRun.new(best if best != Vector2.INF else at, homes[0], homes[1])
 		_case_say("new", 0)
 	if case_run == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
@@ -8009,3 +8017,7 @@ func _show_case(dt: float) -> void:
 		_case_node.global_position = _case_node.global_position.lerp(at, minf(dt * 12.0, 1.0)) if _case_node.global_position.distance_to(at) < 3.0 else at
 		_case_node.rotation.y += dt * 0.8
 	CaseModel.set_beam(_case_node, 14.0 if carried else 60.0)
+	# Your own carry stays out of your own first-person view, its light too (you'd stand inside it);
+	# the banner and the minimap say you have it.
+	if carried and case_run.holder == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+		_case_node.visible = false

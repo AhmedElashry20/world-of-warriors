@@ -63,6 +63,15 @@ static func grow(city_name: String, data: Dictionary) -> void:
 			(streets[i] as Dictionary)["pts"] = corners[k]
 	streets.append_array(g["streets"])
 	(data["buildings"] as Array).append_array(g["buildings"])
+	# (The Nile banks and the gardens round the grown square, from OpenStreetMap.)
+	for key: String in ["water", "grounds"]:
+		var extra: Array = g.get(key, [])
+		if extra.is_empty():
+			continue
+		if data.get(key) is Array:
+			(data[key] as Array).append_array(extra)
+		else:
+			data[key] = extra
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
 	data["grown"] = true

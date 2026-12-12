@@ -477,6 +477,20 @@ func _ready() -> void:
 static var slide_usec := 0
 
 
+## move_and_slide over `dt` (it moves by the physics tick's time: a bot far from everyone, stepped
+## every few ticks with a few ticks' dt, went a third or a sixth of its speed, 5 m/s on its
+## velocity and under 1 m/s over the ground, and Riyadh's Hardpoint bots never reached the zone).
+func _slide(dt: float) -> void:
+	var tick := get_physics_process_delta_time()
+	var k := dt / tick if tick > 0.0 else 1.0
+	if absf(k - 1.0) < 0.001:
+		move_and_slide()
+		return
+	velocity *= k
+	move_and_slide()
+	velocity /= k
+
+
 ## One fixed tick from one input frame: movement, then the weapon. Used by the server and by
 ## client prediction. Returns the weapon step result (shots are aim angles in radians).
 func simulate(input: NetInput, dt: float) -> Dictionary:
@@ -515,7 +529,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		crawl.buttons = NetInput.PRONE
 		velocity = FpsMovement.step_velocity(velocity, crawl, grounded, dt, cfg, _gravity, 1.0) * Vector3(0.5, 1.0, 0.5)
 		prone = true
-		move_and_slide()
+		_slide(dt)
 		grounded = is_on_floor()
 		return {"shots": []}
 	if in_vehicle != 0:
@@ -546,7 +560,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, lerpf(FALL_GLIDE, FALL_GLIDE_DIVING, steep)), 12.0 * dt)
 			var down := move_toward(velocity.y, -lerpf(FALL_SLOW, FALL_FAST, steep), 20.0 * dt)
 			velocity = Vector3(across.x, down, across.y)
-			move_and_slide()
+			_slide(dt)
 			grounded = is_on_floor()
 			if grounded:
 				freefall = false
@@ -561,7 +575,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		# The stick forward comes down faster (CHUTE_FALL_FAST), back slower (CHUTE_FALL_SLOW).
 		var sink := lerpf(CHUTE_FALL, CHUTE_FALL_FAST, clampf(-input.move.y, 0.0, 1.0)) if input.move.y < 0.0 else lerpf(CHUTE_FALL, CHUTE_FALL_SLOW, clampf(input.move.y, 0.0, 1.0))
 		velocity = Vector3(across.x, chute_down(velocity.y, sink, below, _gravity, dt), across.y)
-		move_and_slide()
+		_slide(dt)
 		grounded = is_on_floor()
 		if grounded:
 			chute = false
@@ -612,7 +626,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
 	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
 	var t_slide := Time.get_ticks_usec()
-	move_and_slide()
+	_slide(dt)
 	slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0

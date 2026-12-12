@@ -80,8 +80,27 @@ func _run() -> void:
 	me.global_position = server._team_spawn(team)
 	server.bots_passive = false
 	server.bots_hold_fire = true
-	var reached := await _wait_until(func() -> bool: return cr.holder != 0 and cr.holder != me.peer_id, 60.0)
-	check(reached, "a bot goes and picks it up")
+	var tick := [0]
+	var reached := await _wait_until(func() -> bool:
+		tick[0] += 1
+		if OS.has_environment("CASE_TRACE") and tick[0] % 300 == 0 and server._bots.has(-2):
+			var b: Variant = server._bots[-2]
+			var bp: Vector3 = server.players[-2].global_position
+			print("TRACE t %d s: bot -2 at (%.1f, %.1f, %.1f) state %d route %d next %s target %s vel %s" % [tick[0] / 60, bp.x, bp.y, bp.z, b.state, b._route.size(), str(b._route[0]) if not b._route.is_empty() else "-", b.target != null, server.players[-2].velocity])
+			if tick[0] == 300 and server.map is CityMap:
+				var w: Array = (server.map as CityMap).route_open(bp, cr.pos)
+				var txt := ""
+				for q: Vector3 in w:
+					txt += " (%.0f,%.0f)" % [q.x, q.z]
+				print("TRACE route to case:" + txt)
+		return cr.holder != 0 and cr.holder != me.peer_id, 60.0)
+	var why := ""
+	for id in server.players:
+		if id < 0 and server._bots.has(id):
+			var b: Variant = server._bots[id]
+			var bp: Vector3 = server.players[id].global_position
+			why += "\n      bot %d at (%.0f, %.0f) %.0f m off, goal (%.0f, %.0f), route %d, objective (%.0f, %.0f), state %d, alive %s" % [id, bp.x, bp.z, Vector2(bp.x - cr.pos.x, bp.z - cr.pos.z).length(), b._goal.x, b._goal.z, b._route.size(), b.objective.x, b.objective.z, b.state, server.players[id].alive]
+	check(reached, "a bot goes and picks it up" + ("" if reached else why))
 	_finish()
 
 
