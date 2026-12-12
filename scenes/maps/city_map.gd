@@ -214,6 +214,9 @@ static func load_data(city_name: String) -> Dictionary:
 	elif parsed is Dictionary and String(parsed.get("style", "")) == "gulf":
 		# (The land and the creek round Al Fahidi and Deira: scenes/maps/styles/gulf.gd.)
 		GulfStyle.grow(city_name, parsed)
+	elif parsed is Dictionary and String(parsed.get("style", "")) == "cairene":
+		# (The real buildings round Al-Muizz, Downtown and the Arab Souq: styles/cairene.gd.)
+		CaireneStyle.grow(city_name, parsed)
 	return parsed if parsed is Dictionary else {}
 
 
