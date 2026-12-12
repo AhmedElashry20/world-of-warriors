@@ -2,6 +2,7 @@ extends Node
 ## The drop as the player sees himself (from behind and above: NetPlayer._place_tpp_camera) in a
 ## combat operation: out of the plane, falling free, under the canopy:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=cairo --wow-match=op --wow-drop-shots=<dir>[,name]
+## drop_<name>_aboard.png (the view aboard), _door_1 and _door_2 (0.35 and 0.9 s out of the door),
 ## drop_<name>_free_1.png and _free_2.png (1.5 and 3.5 s after leaving the plane, looking down a
 ## little), drop_<name>_chute.png (2 s under the canopy). The graphics tier is fixed for the run.
 
@@ -50,6 +51,7 @@ func _run() -> void:
 		waited += get_process_delta_time()
 	print("DROP in the plane: %s after %.1f s" % [me.in_plane, waited])
 	await get_tree().create_timer(3.0).timeout
+	await _shot("aboard")
 	jump[0] = true
 	waited = 0.0
 	while not me.freefall and waited < 20.0:
@@ -57,7 +59,12 @@ func _run() -> void:
 		waited += get_process_delta_time()
 	jump[0] = false
 	print("DROP falling free: %s" % me.freefall)
-	await get_tree().create_timer(1.5).timeout
+	# The jump out of the door (NetPlayer.EXIT_SHOW): stepping off, then tipping into the dive.
+	await get_tree().create_timer(0.35).timeout
+	await _shot("door_1")
+	await get_tree().create_timer(0.55).timeout
+	await _shot("door_2")
+	await get_tree().create_timer(0.6).timeout
 	await _shot("free_1")
 	await get_tree().create_timer(2.0).timeout
 	await _shot("free_2")
@@ -83,10 +90,22 @@ func _run() -> void:
 	print("DROP touchdown: %.2f m/s down, %.2f m/s across (landed: %s)" % [-last.y, Vector2(last.x, last.z).length(), not me.chute])
 	await _shot("landed")
 	print("DROP DONE")
+	# (--wow-drop-cost: then what each kind of thing costs the renderer where it landed, as
+	# tools/draw_cost.gd's "here", which quits.)
+	if GameState.cli.has("drop-cost"):
+		GameState.cli["draw-cost"] = "here"
+		GameState.cli["cost-after"] = 1.0
+		add_child(load("res://tools/draw_cost.gd").new())
+		return
 	get_tree().quit()
 
 
 func _shot(what: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("drop_%s_%s.png" % [_name, what]))
-	print("DROP shot %s" % what)
+	print("DROP shot %s: %d draw calls, %dk primitives, %d objects, video memory %d MB, static memory %d MB" % [what,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+		int(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576])

@@ -65,6 +65,72 @@ void vertex() {
 #endif
 }
 
+float sky_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(sky_hash(i), sky_hash(i + vec2(1.0, 0.0)), f.x), mix(sky_hash(i + vec2(0.0, 1.0)), sky_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// A roof seen from above (the plane, a high roof): the flat colour alone read as plain boxes (the
+// owner, Dec 12: "the city from the plane realistic, not squares"). Painted on, nothing drawn: on a
+// ROOF_CELL grid in the world, each cell by its hash holds a water tank (white, black, blue or
+// cream, as CityMap.TANK_COLOURS; about 2.4 m across, a pair or a big one), an air-conditioning unit
+// (about 1.8 by 1.2 m) or a dish, each with the shadow it casts
+// to the sun's side; weather stains over the whole roof; each building its own shade. Finer than a
+// pixel the things fade to the colour they average to (no shimmer from the air).
+const float ROOF_CELL = 6.0;
+vec3 sky_roof(vec3 col, vec2 p, float seed, float rim) {
+	float fw = length(fwidth(p));
+	vec3 c = col * (0.9 + 0.2 * sky_hash(vec2(seed, seed * 1.7)));
+	// Stains and patching: a slow mottle and a finer grain.
+	float stain = sky_noise(p * 0.14 + seed) * 0.65 + sky_noise(p * 0.6 - seed) * 0.35;
+	c *= mix(0.86, 1.06, stain);
+	vec2 g = p / ROOF_CELL;
+	vec2 cell = floor(g);
+	float h = sky_hash(cell + seed * 0.013);
+	vec2 jit = vec2(sky_hash(cell + 3.1), sky_hash(cell + 7.7)) - 0.5;
+	vec2 q = fract(g) - 0.5 - jit * 0.3;
+	vec2 sh = q - vec2(0.07, 0.05);
+	vec3 thing = c;
+	float cover = 0.0;
+	float shade = 0.0;
+	float aa = clamp(fw / ROOF_CELL, 0.004, 0.2);
+	if (h < 0.24) {
+		// A tank on its stand.
+		float k = floor(sky_hash(cell + 11.0) * 4.0);
+		vec3 tc = k < 1.0 ? vec3(0.82, 0.82, 0.8) : (k < 2.0 ? vec3(0.03, 0.03, 0.035) : (k < 3.0 ? vec3(0.04, 0.13, 0.33) : vec3(0.7, 0.63, 0.47)));
+		cover = 1.0 - smoothstep(0.2 - aa, 0.2 + aa, length(q));
+		shade = 1.0 - smoothstep(0.21 - aa, 0.21 + aa, length(sh));
+		thing = tc * (0.85 + 0.25 * smoothstep(0.18, 0.0, length(q + vec2(0.05, 0.05))));
+	} else if (h < 0.38) {
+		// An air-conditioning unit, grey.
+		vec2 b = abs(q) - vec2(0.15, 0.1);
+		float d = max(b.x, b.y);
+		cover = 1.0 - smoothstep(-aa, aa, d);
+		vec2 bs = abs(sh) - vec2(0.15, 0.1);
+		shade = 1.0 - smoothstep(-aa, aa, max(bs.x, bs.y));
+		thing = vec3(0.5, 0.5, 0.48) * (0.9 + 0.2 * step(0.0, q.y));
+	} else if (h < 0.43) {
+		// A satellite dish, small and pale.
+		cover = 1.0 - smoothstep(0.08 - aa, 0.08 + aa, length(q));
+		shade = 1.0 - smoothstep(0.08 - aa, 0.08 + aa, length(sh - vec2(0.03, 0.02)));
+		thing = vec3(0.75);
+	}
+	// Nothing stands on the parapet or in the shade by it (UV.x: 0 at the roof's edge, 1 in).
+	cover *= step(0.98, rim);
+	shade *= step(0.98, rim);
+	vec3 lit = mix(c * mix(1.0, 0.55, shade * (1.0 - cover)), thing, cover);
+	// From high up, a pixel holds several cells: their average (a little darker, a little busier).
+	float avg = 0.24 * 0.1 + 0.14 * 0.03 + 0.05 * 0.01;
+	vec3 far = c * (1.0 - avg - 0.04);
+	vec3 roof = mix(lit, far, smoothstep(1.5, 4.0, fw));
+	// The parapet's top (the outer quarter of the rim) lighter, the shade inside it darker.
+	float top = 1.0 - step(0.3, rim);
+	float inner = mix(0.72, 1.0, smoothstep(0.3, 1.0, rim));
+	return roof * mix(inner, 1.12, top);
+}
+
 // The wall's (or roof's) albedo, emission, roughness and specular at a point: colour `col`, `uv`
 // its bays and floors, `fw` their change across a pixel, `up` how much it faces up.
 void sky_wall(vec3 col, vec2 uv, vec2 fw, float up, out vec3 albedo, out vec3 emit, out float rough, out float spec) {
@@ -78,7 +144,10 @@ void sky_wall(vec3 col, vec2 uv, vec2 fw, float up, out vec3 albedo, out vec3 em
 	float lit = step(sky_hash(id), lit_share) * (0.55 + 0.45 * sky_hash(id + 17.0));
 	m = mix(m, share, blur) * step(up, 0.5);
 	lit = mix(lit, lit_share * 0.78, blur);
-	albedo = mix(col * mix(1.0, 0.75, wet), glass, m);
+	// A roof painted with its tanks and units; a wall darker at its foot, where the street's shade
+	// and dust are (floors counted from the ground: the lowest half floor).
+	vec3 base = up > 0.5 ? sky_roof(col, sky_world.xz, seed, uv.x) : col * mix(0.78, 1.0, smoothstep(0.0, 0.7, uv.y));
+	albedo = mix(base * mix(1.0, 0.75, wet), glass, m);
 	rough = mix(mix(0.92, 0.45, wet * step(0.5, up)), 0.3, m);
 	spec = mix(0.3, 0.6, m);
 	emit = lamp * lamp_energy * night * lit * m;
