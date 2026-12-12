@@ -1,299 +1,299 @@
 {
-	"asset":{
-		"generator":"Khronos glTF Blender I/O v4.0.44",
-		"version":"2.0"
-	},
-	"extensionsUsed":[
-		"KHR_texture_transform"
-	],
-	"extensionsRequired":[
-		"KHR_texture_transform"
-	],
-	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
-	"nodes":[
-		{
-			"mesh":0,
-			"name":"grain_sacks_01"
-		}
-	],
-	"materials":[
-		{
-			"doubleSided":true,
-			"name":"sack",
-			"normalTexture":{
-				"extensions":{
-					"KHR_texture_transform":{
-						"offset":[
-							0,
-							0.3999999761581421
-						],
-						"scale":[
-							0.6000000238418579,
-							0.6000000238418579
-						]
-					}
-				},
-				"index":0
-			},
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"extensions":{
-						"KHR_texture_transform":{
-							"offset":[
-								0,
-								0.3999999761581421
-							],
-							"scale":[
-								0.6000000238418579,
-								0.6000000238418579
-							]
-						}
-					},
-					"index":1
-				},
-				"metallicFactor":0,
-				"metallicRoughnessTexture":{
-					"extensions":{
-						"KHR_texture_transform":{
-							"offset":[
-								0,
-								0.3999999761581421
-							],
-							"scale":[
-								0.6000000238418579,
-								0.6000000238418579
-							]
-						}
-					},
-					"index":2
-				},
-				"baseColorFactor":[
-					0.86,
-					0.78,
-					0.62,
-					1.0
-				]
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"sack_rope",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":3
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.75
-			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"Cube",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2
-					},
-					"indices":3,
-					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":4,
-						"NORMAL":5,
-						"TEXCOORD_0":6
-					},
-					"indices":7,
-					"material":1
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":1,
-			"source":3
-		}
-	],
-	"images":[
-		{
-			"mimeType":"image/jpeg",
-			"name":"hessian_230_nor_gl_1k",
-			"uri":"textures/hessian_230_nor_gl_1k.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"hessian_230_diff_1k",
-			"uri":"textures/hessian_230_diff_1k.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"hessian_230_rough_1k",
-			"uri":"textures/hessian_230_rough_1k.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"sack_rope",
-			"uri":"textures/sack_rope.jpg"
-		}
-	],
-	"accessors":[
-		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":677,
-			"max":[
-				0.42147672176361084,
-				0.7275608777999878,
-				0.5449506044387817
-			],
-			"min":[
-				-0.45649147033691406,
-				0.05421534180641174,
-				-0.28757256269454956
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":677,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":677,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":3,
-			"componentType":5123,
-			"count":2304,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":4,
-			"componentType":5126,
-			"count":80,
-			"max":[
-				0.24299101531505585,
-				0.5894535779953003,
-				0.42730191349983215
-			],
-			"min":[
-				-0.28519725799560547,
-				0.15028972923755646,
-				-0.17770832777023315
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":80,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":80,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":7,
-			"componentType":5123,
-			"count":480,
-			"type":"SCALAR"
-		}
-	],
-	"bufferViews":[
-		{
-			"buffer":0,
-			"byteLength":8124,
-			"byteOffset":0,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":8124,
-			"byteOffset":8124,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":5416,
-			"byteOffset":16248,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":4608,
-			"byteOffset":21664,
-			"target":34963
-		},
-		{
-			"buffer":0,
-			"byteLength":960,
-			"byteOffset":26272,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":960,
-			"byteOffset":27232,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":640,
-			"byteOffset":28192,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":960,
-			"byteOffset":28832,
-			"target":34963
-		}
-	],
-	"samplers":[
-		{
-			"magFilter":9729,
-			"minFilter":9987
-		},
-		{
-			"magFilter":9728,
-			"minFilter":9984
-		}
-	],
-	"buffers":[
-		{
-			"byteLength":29792,
-			"uri":"grain_sacks_01.bin"
-		}
-	]
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.0.44",
+  "version": "2.0"
+ },
+ "extensionsUsed": [
+  "KHR_texture_transform"
+ ],
+ "extensionsRequired": [
+  "KHR_texture_transform"
+ ],
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "grain_sacks_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "sack",
+   "normalTexture": {
+    "extensions": {
+     "KHR_texture_transform": {
+      "offset": [
+       0,
+       0.3999999761581421
+      ],
+      "scale": [
+       0.6000000238418579,
+       0.6000000238418579
+      ]
+     }
+    },
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "extensions": {
+      "KHR_texture_transform": {
+       "offset": [
+        0,
+        0.3999999761581421
+       ],
+       "scale": [
+        0.6000000238418579,
+        0.6000000238418579
+       ]
+      }
+     },
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "extensions": {
+      "KHR_texture_transform": {
+       "offset": [
+        0,
+        0.3999999761581421
+       ],
+       "scale": [
+        0.6000000238418579,
+        0.6000000238418579
+       ]
+      }
+     },
+     "index": 2
+    },
+    "baseColorFactor": [
+     0.86,
+     0.78,
+     0.62,
+     1.0
+    ]
+   }
+  },
+  {
+   "doubleSided": true,
+   "name": "sack_rope",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 3
+    },
+    "metallicFactor": 0,
+    "roughnessFactor": 0.75
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Cube",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  },
+  {
+   "sampler": 1,
+   "source": 3
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "hessian_230_nor_gl_1k",
+   "uri": "../../textures/hessian_230/hessian_230_nor_gl_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "hessian_230_diff_1k",
+   "uri": "../../textures/hessian_230/hessian_230_diff_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "hessian_230_rough_1k",
+   "uri": "../../textures/hessian_230/hessian_230_rough_1k_gltf.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "sack_rope",
+   "uri": "textures/sack_rope.jpg"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 677,
+   "max": [
+    0.42147672176361084,
+    0.7275608777999878,
+    0.5449506044387817
+   ],
+   "min": [
+    -0.45649147033691406,
+    0.05421534180641174,
+    -0.28757256269454956
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 677,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 677,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 2304,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 80,
+   "max": [
+    0.24299101531505585,
+    0.5894535779953003,
+    0.42730191349983215
+   ],
+   "min": [
+    -0.28519725799560547,
+    0.15028972923755646,
+    -0.17770832777023315
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 80,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 80,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 480,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 8124,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 8124,
+   "byteOffset": 8124,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 5416,
+   "byteOffset": 16248,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4608,
+   "byteOffset": 21664,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 960,
+   "byteOffset": 26272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 960,
+   "byteOffset": 27232,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 640,
+   "byteOffset": 28192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 960,
+   "byteOffset": 28832,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  },
+  {
+   "magFilter": 9728,
+   "minFilter": 9984
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 29792,
+   "uri": "grain_sacks_01.bin"
+  }
+ ]
 }

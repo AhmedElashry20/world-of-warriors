@@ -28,6 +28,7 @@ import json
 import os
 import random
 import sys
+from pathlib import Path
 
 import bpy
 import bmesh
@@ -1136,6 +1137,10 @@ def main():
         stats[pid] = export(o, pid)
         if RENDER:
             render(o, pid)
+    # Blender copies each texture into every prop's folder; point them at one shared copy instead.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import share_model_textures
+    share_model_textures.share(set(stats))
     print("done", stats)
 
 

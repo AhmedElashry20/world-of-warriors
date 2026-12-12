@@ -13530,3 +13530,14 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - 3,316 triangles, drawn through the souq's goods MultiMesh like the other wares. The unused
   GOODS list was removed. tools/town_showcase.gd has a "coffee" view.
 - Unit 579, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - One shared copy of each prop texture
+
+- Blender's glTF export copied every texture into each prop's own folder, so the hessian, palm
+  bark, plank, plaster and stone sets were in the game up to seven times, and those copies were
+  imported lossless without mipmaps (shimmering at a distance, about three times the memory).
+  tools/assets/share_model_textures.py now points the props' glTF files at one copy under
+  assets/textures/ (the glTF metal-rough versions of roughness maps sit beside the source map as
+  *_rough_1k_gltf.jpg), and make_props.py runs it after every export. fix_texture_imports.py then
+  gives those copies VRAM compression and mipmaps. 73 copies removed; the phone APK shrinks.
+- Unit 579, match 45, op 61 checks: all pass.
