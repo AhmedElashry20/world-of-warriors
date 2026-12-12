@@ -83,6 +83,12 @@ func _run() -> void:
 		["rug_shop", Vector3(35.6, 0, 1.6), Vector3(37.5, 0.9, 5.6)],
 		# A coffee seller's table in the covered souq.
 		["coffee", Vector3(40.6, 0, -2.6), Vector3(39.7, 0.4, -5.3)],
+		# Painted doors along the main street, near and in a row.
+		["door_red", Vector3(62.1, 0, 2.4), Vector3(62.1, 1.25, 6.0)],
+		["door_blue", Vector3(-60.9, 0, -2.4), Vector3(-60.9, 1.25, -6.0)],
+		["door_faded", Vector3(-46.9, 0, 2.4), Vector3(-46.9, 1.25, 6.0)],
+		["door_open", Vector3(-23.6, 0, -2.2), Vector3(-24.6, 1.2, -8.0)],
+		["doors_row", Vector3(-14, 0, 1.5), Vector3(-60, 1.5, 5.0)],
 		["houses", Vector3(36, 0, -3), Vector3(36, 3, -14)],
 		["alley", Vector3(28, 0, 20.5), Vector3(60, 3, 20.5)],
 		["tower", Vector3(-11, 0, -9), Vector3(-23, 7, -23)],

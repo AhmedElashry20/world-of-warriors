@@ -47,6 +47,12 @@ var _door_leaves: MultiMeshInstance3D
 var _door_rings: MultiMeshInstance3D
 var _leaf_local := Transform3D.IDENTITY
 var _ring_local: Array[Transform3D] = []
+## Painted Najdi door models (make_props.py); a door's is chosen from its place.
+const DOOR_MODELS := ["najdi_door_01", "najdi_door_02", "najdi_door_03"]
+## With the door models: door i of doors_list is instance [1] of multimesh [0].
+var _door_slots: Array = []
+## Closed houses' doors, by model: Array of Transform3D (the leaf's middle).
+var _closed_doors := {}
 ## Walled yards behind houses: {"at": Transform3D (the house's), "w", "d", "depth", "gate_x"}.
 var yards: Array = []
 
@@ -161,8 +167,13 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 				# The ground behind this row: an alley before the next row's fronts (their doors open
 				# onto it, so it keeps 3 m), or the open ground before the town wall.
 				var behind := 16.0 if z0 + 16.0 + 9.0 < TOWN else TOWN - z0
+				var door_models := batch != null and MapKit.mesh(DOOR_MODELS[0]) != null
 				for house: Array in row:
+					house[1]["door_model"] = door_models
 					NajdiHouse.build(self, batch, house[0], house[1])
+					if door_models and not house[1]["open"]:
+						var leaf_at := (house[0] as Transform3D) * Vector3(house[1]["door_x"], 1.12, float(house[1]["d"]) * 0.5 + 0.035)
+						_closed_doors.get_or_add(door_variant(leaf_at), []).append(Transform3D((house[0] as Transform3D).basis, leaf_at))
 					var hspec: Dictionary = house[1]
 					var depth := minf(behind - float(hspec["d"]) - 3.0, 5.0)
 					# Three houses in five have a yard (from the place, not the random stream).
@@ -403,6 +414,9 @@ func _add_door(at: Transform3D, spec: Dictionary, drawn: bool) -> void:
 ## another: 45 doors cost two draws instead of 135. A door that swings moves its instances.
 func _draw_doors() -> void:
 	var leaf_w := NajdiHouse.DOOR_W - 0.08
+	_leaf_local = Transform3D(Basis.IDENTITY, Vector3(leaf_w * 0.5, 1.12, 0))
+	if _draw_door_models():
+		return
 	var leaf := BoxMesh.new()
 	leaf.size = Vector3(leaf_w, 2.24, 0.07)
 	var ring := TorusMesh.new()
@@ -414,11 +428,50 @@ func _draw_doors() -> void:
 	_door_leaves = _multi(leaf, NajdiHouse.lit_inside(NajdiHouse.wood), doors_list.size())
 	_door_rings = _multi(ring, NajdiHouse.stone, doors_list.size() * 2)
 	_door_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_leaf_local = Transform3D(Basis.IDENTITY, Vector3(leaf_w * 0.5, 1.12, 0))
 	for side: float in [-1.0, 1.0]:
 		_ring_local.append(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(leaf_w - 0.15, 1.05, side * 0.05)))
 	for i in doors_list.size():
 		_place_door_mesh(i)
+
+
+## The painted door models: closed houses' doors in one multimesh per model, the doors that open
+## in another per model (their materials lit as indoors, since that face is seen inside). False
+## when the models are missing (the plain leaves and rings are drawn instead).
+func _draw_door_models() -> bool:
+	var models: Array[Mesh] = []
+	for n: String in DOOR_MODELS:
+		var m := MapKit.mesh(n)
+		if m == null:
+			return false
+		models.append(m)
+	for v: int in _closed_doors:
+		var mi := _multi(models[v], null, (_closed_doors[v] as Array).size())
+		for k in mi.multimesh.instance_count:
+			mi.multimesh.set_instance_transform(k, _closed_doors[v][k])
+		mi.visibility_range_end = 160.0
+	var by_model := {}
+	_door_slots.resize(doors_list.size())
+	for i in doors_list.size():
+		var v := door_variant((doors_list[i]["pivot"] as Node3D).position)
+		var list: Array = by_model.get_or_add(v, [])
+		_door_slots[i] = [v, list.size()]
+		list.append(i)
+	var multis := {}
+	for v: int in by_model:
+		var lit := models[v].duplicate() as Mesh
+		if lit is ArrayMesh:
+			for s in lit.get_surface_count():
+				(lit as ArrayMesh).surface_set_material(s, NajdiHouse.lit_inside(lit.surface_get_material(s)))
+		multis[v] = _multi(lit, null, (by_model[v] as Array).size()).multimesh
+	for i in doors_list.size():
+		_door_slots[i][0] = multis[_door_slots[i][0]]
+		_place_door_mesh(i)
+	return true
+
+
+## Which door model goes at `p` (the same on every machine).
+static func door_variant(p: Vector3) -> int:
+	return posmod(int(round(p.x * 13.0 + p.z * 7.0)), DOOR_MODELS.size())
 
 
 func _multi(mesh: Mesh, mat: Material, count: int) -> MultiMeshInstance3D:
@@ -439,9 +492,12 @@ func _place_door_mesh(i: int) -> void:
 
 ## Draws door `i`'s leaf and rings turned to `yaw` on its hinge (the doors only turn about Y).
 func _show_door(i: int, yaw: float) -> void:
+	var at := Transform3D(Basis(Vector3.UP, yaw), (doors_list[i]["pivot"] as Node3D).position)
+	if not _door_slots.is_empty():
+		(_door_slots[i][0] as MultiMesh).set_instance_transform(_door_slots[i][1], at * _leaf_local)
+		return
 	if _door_leaves == null:
 		return
-	var at := Transform3D(Basis(Vector3.UP, yaw), (doors_list[i]["pivot"] as Node3D).position)
 	_door_leaves.multimesh.set_instance_transform(i, at * _leaf_local)
 	for k in 2:
 		_door_rings.multimesh.set_instance_transform(i * 2 + k, at * _ring_local[k])

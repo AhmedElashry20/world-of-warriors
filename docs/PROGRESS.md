@@ -13541,3 +13541,17 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   *_rough_1k_gltf.jpg), and make_props.py runs it after every export. fix_texture_imports.py then
   gives those copies VRAM compression and mipmaps. 73 copies removed; the phone APK shrinks.
 - Unit 579, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - Painted Najdi doors
+
+- Every house door was a flat brown box with a square knob. Now three door models
+  (najdi_door_01..03, make_props.py's make_najdi_door and door_paint): five planks painted
+  outside in bands of saw-tooth triangles between white lines, a panel of diamonds and one of
+  chevrons, the paint flaked in patches and scuffed at the bottom; three rows of iron studs and an
+  iron ring knocker, with battens and a second ring inside. Red-green-ochre, indigo-red-white
+  and a sun-faded set; 1,112 triangles each.
+- Closed houses draw their door from a multimesh per model; the doors that open use the same
+  models (lit as indoors), one multimesh per model, swinging as before. A door's model comes
+  from its place (TownMap.door_variant), so every machine shows the same one.
+- tools/town_showcase.gd has door_red, door_blue, door_faded, door_open and doors_row views.
+- Unit 579, match 45, op 61, net 146, movement 95 checks: all pass.

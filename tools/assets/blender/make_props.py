@@ -22,6 +22,7 @@ Props:
   grain_sacks_01    three closed sacks of grain tied at the neck
   najdi_well_01     the square's well: stone curb, palm posts and beam, pulley, rope and bucket
   coffee_table_01   a coffee seller's low table: brass coffee pots, a tray of cups, an incense burner
+  najdi_door_01..03 a Najdi house door leaf painted in bands of triangles, iron studs and ring
 """
 import math
 import json
@@ -1041,6 +1042,140 @@ def make_coffee_table():
     return join([table, g], "coffee_table_01")
 
 
+def door_paint(name, colours, seed, wear):
+    """The painted face of a Najdi door as a picture (256 x 512, the leaf's proportions): five
+    planks of dark wood, painted in bands of saw-tooth triangles between white lines, with a
+    panel of diamonds above the middle and one of chevrons below it; the paint worn through in patches and along the
+    bottom where feet kick it. `colours` are the paints (linear), `wear` 0..1."""
+    W_, H_ = 256, 512
+    rng = random.Random(seed)
+    base = (0.15, 0.085, 0.045)
+    white = (0.45, 0.42, 0.36)
+    # Coarse value noise (8 px cells, smoothly blended) decides where the paint has flaked off.
+    cells = {(i, j): rng.random() for i in range(W_ // 8 + 2) for j in range(H_ // 8 + 2)}
+
+    def noise(x, y):
+        i, j, fx, fy = x // 8, y // 8, (x % 8) / 8.0, (y % 8) / 8.0
+        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+        a = cells[(i, j)] * (1 - fx) + cells[(i + 1, j)] * fx
+        b = cells[(i, j + 1)] * (1 - fx) + cells[(i + 1, j + 1)] * fx
+        return a * (1 - fy) + b * fy
+
+    teeth = ((24, 54), (236, 264), (452, 486))
+    upper, lower = (300, 420), (84, 204)
+    img = bpy.data.images.new(name, width=W_, height=H_)
+    px = []
+    for y in range(H_):
+        for x in range(W_):
+            plank = min(x * 5 // W_, 4)
+            grain = 0.86 + 0.1 * math.sin(x * 0.7 + plank * 2.3 + math.sin(y * 0.031 + plank) * 2.0) + 0.06 * ((plank * 37) % 5) / 5
+            c = tuple(v * grain for v in base)
+            paint = None
+            for y0, y1 in teeth:
+                if y0 - 4 <= y < y0 or y1 <= y < y1 + 4:
+                    paint = white
+                elif y0 <= y < y1:
+                    t = (x % 32) / 32.0
+                    up = abs(t - 0.5) * 2.0 < (y - y0) / (y1 - y0)
+                    k = (x // 32) % len(colours)
+                    paint = colours[k] if up else colours[(k + 1) % len(colours)]
+            inside = 14 <= x < W_ - 14
+            for y0, y1 in (upper, lower):
+                if (y0 - 5 <= y < y0 or y1 <= y < y1 + 5) and inside:
+                    paint = white
+            if upper[0] <= y < upper[1] and inside:
+                cx, cy = (x - 14) % 38 - 19, (y - upper[0]) % 40 - 20
+                dd = abs(cx) / 19 + abs(cy) / 20
+                k = ((x - 14) // 38 + (y - upper[0]) // 40) % len(colours)
+                paint = white if 0.78 < dd < 0.9 else colours[k] if dd <= 0.78 else colours[(k + 2) % len(colours)]
+            elif lower[0] <= y < lower[1] and inside:
+                # Chevrons stacked up the lower panel.
+                v = y - lower[0] + abs((x - 14) % 40 - 20)
+                paint = white if v % 15 < 2 else colours[(v // 15) % len(colours)]
+            if 14 <= x < 18 or W_ - 18 <= x < W_ - 14:
+                if 58 <= y < 80 or 208 <= y < 232 or 268 <= y < 296 or 424 <= y < 448:
+                    paint = white
+            if x % (W_ // 5) < 2 and x > 2:
+                c = tuple(v * 0.35 for v in c)
+                paint = None
+            if paint:
+                # Flaked where the noise is high (more with wear), and scuffed near the bottom.
+                n = noise(x, y) + 0.15 * noise(x * 3 % W_, y * 3 % H_) + max(0.0, 0.3 - y / 200.0)
+                if n < 1.0 - 0.4 * wear:
+                    fade = 0.15 + 0.3 * wear
+                    c = tuple((pv * (1 - fade) + cv * fade) * (0.8 + 0.2 * grain) for pv, cv in zip(paint, c))
+            px += [*(max(v, 0.0) ** (1 / 2.2) for v in c), 1.0]
+    img.pixels = px
+    img.filepath_raw = os.path.join(bpy.app.tempdir, f"{name}.png")
+    img.file_format = "PNG"
+    img.save()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    nt.links.new(t.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
+    return m
+
+
+# Door paints (linear): red, green, ochre; indigo, red, white; and a sun-faded set.
+DOOR_PAINTS = (
+    ((0.22, 0.025, 0.016), (0.025, 0.085, 0.04), (0.3, 0.19, 0.025)),
+    ((0.018, 0.04, 0.14), (0.22, 0.025, 0.016), (0.34, 0.31, 0.26)),
+    ((0.22, 0.09, 0.05), (0.09, 0.15, 0.13), (0.33, 0.24, 0.09)),
+)
+
+
+def make_najdi_door(variant=0):
+    """The leaf of a Najdi house door, 1.07 x 2.24 m: planks painted outside in bands of triangles
+    and a panel of diamonds, three rows of iron studs, an iron ring knocker on the latch side; three
+    battens and a second ring inside. Its origin is the middle of the leaf (the house places it
+    there, closed or swung open on its hinge at -X); the painted face looks -Y (Godot's +Z)."""
+    W, T, H = 1.07, 0.06, 2.24
+    paint = door_paint(f"najdi_door_paint{variant}", DOOR_PAINTS[variant], 30 + variant, (0.3, 0.45, 1.0)[variant])
+    wood = pbr(f"door_wood{variant}", "weathered_brown_planks", scale=0.6, tint=(0.5, 0.36, 0.26))
+    iron = plain("door_iron", (0.05, 0.045, 0.04), 0.45, 0.85)
+    leaf = box("leaf", (W, T, H), (0, 0, 0), paint, 0.006)
+    leaf.data.materials.append(wood)
+    bm = bmesh.new()
+    bm.from_mesh(leaf.data)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if f.normal.y < -0.9:
+            for loop in f.loops:
+                loop[uv].uv = (loop.vert.co.x / W + 0.5, loop.vert.co.z / H + 0.5)
+        else:
+            f.material_index = 1
+    bm.to_mesh(leaf.data)
+    bm.free()
+    parts = [leaf]
+    for z in (-0.82, 0.0, 0.82):
+        parts.append(box("batten", (W - 0.08, 0.03, 0.12), (0, T / 2 + 0.015, z), wood, 0.004))
+        for k in range(6):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=3, radius=0.017,
+                                                 location=((k + 0.5) / 6 * (W - 0.12) - (W - 0.12) / 2, -T / 2, z))
+            st = bpy.context.active_object
+            st.scale = (1, 0.55, 1)
+            st.data.materials.append(iron)
+            parts.append(st)
+    for side in (-1, 1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.05, minor_radius=0.008, major_segments=12, minor_segments=4,
+                                         location=(W / 2 - 0.15, side * (T / 2 + (0.012 if side < 0 else 0.045)), -0.07),
+                                         rotation=(math.radians(90), 0, 0))
+        ring = bpy.context.active_object
+        ring.data.materials.append(iron)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.03, depth=0.012,
+                                            location=(W / 2 - 0.15, side * (T / 2 + (0.004 if side < 0 else 0.034)), -0.02),
+                                            rotation=(math.radians(90), 0, 0))
+        plate = bpy.context.active_object
+        plate.data.materials.append(iron)
+        parts += [ring, plate]
+    o = join(parts, f"najdi_door_0{variant + 1}")
+    o["keep_origin"] = True
+    return o
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -1127,7 +1262,9 @@ def main():
                       ("sadu_hanging_01", make_sadu_hanging), ("sadu_hanging_02", lambda: make_sadu_hanging(1)),
                       ("rolled_rugs_01", make_rolled_rugs),
                       ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks),
-                      ("najdi_well_01", make_najdi_well), ("coffee_table_01", make_coffee_table)):
+                      ("najdi_well_01", make_najdi_well), ("coffee_table_01", make_coffee_table),
+                      ("najdi_door_01", make_najdi_door), ("najdi_door_02", lambda: make_najdi_door(1)),
+                      ("najdi_door_03", lambda: make_najdi_door(2))):
         if only and pid not in only:
             continue
         clear()

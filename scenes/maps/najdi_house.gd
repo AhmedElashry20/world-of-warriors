@@ -143,11 +143,12 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 				var y := fl * FLOOR_H + (2.2 if small else 1.75)
 				var size := Vector2(0.55, 0.55) if small else Vector2(0.75, 1.05)
 				_window(put, face, t * along, y, size, w, d)
-	# Door (closed; an open house's stands open inside) with a beam lintel.
-	if not open:
+	# Door (closed; an open house's stands open inside) with a beam lintel. With "door_model" the
+	# map draws a painted door model there instead of the plain leaf and knob.
+	if not open and not spec.get("door_model", false):
 		put.call(wood, Vector3(dx, 1.12, d * 0.5 + 0.03), Vector3(1.15, 2.24, 0.08), Color(0.78, 0.72, 0.66), MeshBatch.FRONT | MeshBatch.BOTTOM)
+		put.call(wood, Vector3(dx + 0.36, 1.1, d * 0.5 + 0.08), Vector3(0.06, 0.06, 0.06), Color(0.25, 0.22, 0.2))
 	put.call(wood, Vector3(dx, 2.38, d * 0.5 + 0.08), Vector3(1.75, 0.18, 0.22))
-	put.call(wood, Vector3(dx + 0.36, 1.1, d * 0.5 + 0.08), Vector3(0.06, 0.06, 0.06), Color(0.25, 0.22, 0.2))
 	# Rain spouts at roof level.
 	for sx: float in [-0.3, 0.3]:
 		put.call(wood, Vector3(w * sx, h + 0.05, d * 0.5 + 0.35), Vector3(0.14, 0.14, 0.75))
