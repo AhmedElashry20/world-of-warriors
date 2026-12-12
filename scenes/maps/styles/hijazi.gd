@@ -114,6 +114,7 @@ static func infill(data: Dictionary, centre := Vector2.ZERO) -> int:
 					gap = 4.0
 				t += front + gap
 	added += _fill_blocks(buildings, segs, seg_cells, polys, taken, half, water, rng, room - added, centre)
+	_name_places(data, buildings)
 	return added
 
 
@@ -130,10 +131,18 @@ const MIN_FOOT := 12.0
 const TOUCH := 0.1
 ## Landmarks the open map lacks, at their real spots (in the district's metres, the importer's frame):
 ## the footprint holding `at` becomes that house, `levels` high, one of the great houses (tall
-## rawasheen). Nassif House (Bayt Nasseef, 21.4839 N 39.1878 E): on Souq Al-Alawi, with its old
+## rawasheen). Nassif House (Bayt Nasseef, 21.4839 N 39.1878 E; OpenStreetMap's museum point of 2026-12-12
+## falls in the same outline): on Souq Al-Alawi, with its old
 ## neem tree on the little square at its north side ("the house with the tree"), kept open.
 const LANDMARKS := {"jeddah": [{"at": Vector2(83.0, 177.0), "name": "Nassif House", "name_ar": "بيت نصيف",
 	"levels": 6, "tree": true}]}
+## Named places OpenStreetMap has as a point only (its extract of 2026-12-12), put on the house
+## that stands there (holding the point, or with a wall within PLACE_REACH m), whichever it is:
+## the map's, a real outline or one of ours. One of the great houses.
+const PLACES := {"jeddah": [
+	{"at": Vector2(-50.8, -185.7), "name": "Salloum Residence", "name_ar": "بيت سلوم"},
+	{"at": Vector2(44.5, 280.8), "name": "Tariq Abdulhakim Center", "name_ar": "مركز طارق عبدالحكيم"}]}
+const PLACE_REACH := 8.0
 ## The tree: how far out from the house's north wall it stands (looked for in that range), the open
 ## ground kept round it, and how far it keeps off a street's line (past the street's half width).
 const TREE_OUT := Vector2(3.5, 9.0)
@@ -2013,3 +2022,29 @@ static func _lantern(st: SurfaceTool, at: Vector3, d: Vector3, o: Vector3) -> vo
 	_box_on_wall(st, c - o * 0.09, d, o, 0.18, 0.18, 0.26, LAMP_GLASS)
 	_box_on_wall(st, c - o * 0.11 + Vector3(0, 0.26, 0), d, o, 0.22, 0.22, 0.06, LAMP_IRON)
 	_box_on_wall(st, c - o * 0.1 + Vector3(0, -0.03, 0), d, o, 0.2, 0.2, 0.03, LAMP_IRON)
+
+
+static func _name_places(data: Dictionary, buildings: Array) -> void:
+	for m: Dictionary in PLACES.get(String(data.get("city", "")).to_lower(), []):
+		var at: Vector2 = m["at"]
+		var best := {}
+		var best_d := PLACE_REACH
+		for b: Dictionary in buildings:
+			if String(b.get("kind", "")) != "house":
+				continue
+			var poly := _poly(b["poly"])
+			if poly.size() < 3:
+				continue
+			var d := 0.0
+			if not Geometry2D.is_point_in_polygon(at, poly):
+				d = INF
+				for i in poly.size():
+					d = minf(d, Geometry2D.get_closest_point_to_segment(at, poly[i], poly[(i + 1) % poly.size()]).distance_to(at))
+			if d < best_d:
+				best_d = d
+				best = b
+		if best.is_empty() or String(best.get("name", "")) != "" or String(best.get("name_ar", "")) != "":
+			continue
+		best["name"] = m["name"]
+		best["name_ar"] = m["name_ar"]
+		_great_houses[_house_key(_poly(best["poly"]))] = true
