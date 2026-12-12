@@ -49,3 +49,16 @@ func test_the_sounds_are_there() -> void:
 	for i in 4:
 		var s: AudioStream = sounds.get("ricochet_%d" % (i + 1))
 		check(s != null and s.get_length() > 0.3 and s.get_length() < 0.7, "ricochet %d, a short whine" % (i + 1))
+
+
+func test_holes_by_surface() -> void:
+	var stone := StandardMaterial3D.new()
+	stone.albedo_texture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var mats := RangeFx.hole_materials(stone)
+	check(mats[RangeFx.Surface.CONCRETE] == stone, "stone keeps the crater as drawn")
+	var metal: StandardMaterial3D = mats[RangeFx.Surface.METAL]
+	var sand: StandardMaterial3D = mats[RangeFx.Surface.SAND]
+	check(metal.metallic > 0.2 and metal.albedo_color.v > 1.0, "metal: bright bare steel")
+	check(sand.albedo_color.v < 0.85, "sand: a dull pock")
+	check(metal.albedo_texture == stone.albedo_texture and sand.albedo_texture == stone.albedo_texture, "one texture shared")
+	check(RangeFx.HOLE_SAND < 1.0, "smaller in sand")

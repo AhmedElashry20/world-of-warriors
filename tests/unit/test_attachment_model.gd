@@ -64,3 +64,15 @@ func test_refit_replaces() -> void:
 	check_near(AttachmentModel.muzzle_reach(Attachments.COMPENSATOR), AttachmentModel.COMP_LENGTH, "a brake's length", 0.0001)
 	check_near(AttachmentModel.muzzle_reach(Attachments.GRIP), 0.0, "a grip leaves the muzzle where it was", 0.0001)
 	root.free()
+
+
+func test_the_hands_kick_less_with_a_brake_or_grip() -> void:
+	var bare := Viewmodel.kick_shares(0)
+	check_eq(bare, Vector3.ONE, "bare: the whole kick")
+	var brake := Viewmodel.kick_shares(Attachments.COMPENSATOR)
+	check(brake.y < 1.0 and brake.x < 1.0, "a brake: less up and less aside")
+	check_near(brake.y, Attachments.kick_up(Attachments.COMPENSATOR), "as much less as the aim kicks", 0.0001)
+	var grip := Viewmodel.kick_shares(Attachments.COMPENSATOR | Attachments.GRIP)
+	check(grip.y < brake.y, "a grip on top: less up again")
+	var can := Viewmodel.kick_shares(Attachments.SUPPRESSOR)
+	check(can.y < 1.0 and can.z < 1.0 and can.x == 1.0, "a can's weight: a little less jump and push, the same aside")

@@ -13673,3 +13673,15 @@ carry the attachments (protocol change, with the lead).
 **Files changed**: `scenes/range/range_fx.gd`, `scenes/range/range.gd` (the water height),
 `tools/audio/import_cc0_foley.py` (parts by name), `tools/impact_preview.gd`,
 `tests/unit/test_impacts.gd`, `assets/audio/weapons/{impact_water,ricochet}_*`.
+
+## 2026-12-13 — The hands kick by what is fitted; holes by surface
+
+**Completed**
+- The first-person kick follows the attachments as the aim does: a brake (75%) and a grip (85%)
+  hold the gun down and steadier, a suppressor's weight takes a little of the jump (90%) and the
+  push (95%); a brake's flash ahead is smaller (most of the blast goes out of its ports).
+- Bullet holes by surface, one texture shared: stone craters as before, bare bright steel round a
+  dark pit on metal, a smaller dull pock in sand.
+
+**Files changed**: `scenes/range/viewmodel.gd` (kick_shares), `scenes/range/range_fx.gd`
+(hole_materials), `tools/impact_preview.gd` (holes.png), tests.

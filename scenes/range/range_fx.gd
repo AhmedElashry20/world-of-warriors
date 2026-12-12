@@ -90,6 +90,9 @@ var _ball_mat: StandardMaterial3D
 var _tracer_mat: StandardMaterial3D
 var _glow_mat: StandardMaterial3D
 var _holes: Array[MeshInstance3D] = []
+## The hole's look by what it is in: stone, and the same crater tinted for metal (bright, bare
+## steel round a dark pit) and sand (a dull pock, no pale ring), sharing the one texture.
+var _hole_mats := {}
 var _hole_i := 0
 var _puffs: Array[CPUParticles3D] = []
 var _puff_i := 0
@@ -192,6 +195,7 @@ func _ready() -> void:
 		_tracers.append(t)
 		_tracer_state.append(null)
 	var hole_mat := _hole_material()
+	_hole_mats = hole_materials(hole_mat)
 	for i in MAX_HOLES:
 		var h := MeshInstance3D.new()
 		var q := QuadMesh.new()
@@ -567,8 +571,9 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		var up := Vector3.UP if absf(normal.y) < 0.95 else Vector3.FORWARD
 		h.global_transform = Transform3D(Basis.looking_at(-normal, up), at + normal * 0.004)
 		h.rotate_object_local(Vector3.FORWARD, randf() * TAU)
-		# Each its own size (a ricochet's graze, a full hit).
-		h.scale = Vector3.ONE * randf_range(0.75, 1.3)
+		h.material_override = _hole_mats.get(hit, _hole_mats.get(Surface.CONCRETE))
+		# Each its own size (a ricochet's graze, a full hit); smaller in sand, which closes over.
+		h.scale = Vector3.ONE * randf_range(0.75, 1.3) * (HOLE_SAND if hit == Surface.SAND else 1.0)
 
 
 ## The flash lights the ground under a muzzle for a moment: a soft additive disc on the ground
@@ -1438,6 +1443,21 @@ static var _swells := {}
 ## (lighter than the wall), chips flung out of it, and a normal map so the sun catches the
 ## crater's lip. Drawn once (64 px, a fixed seed). The owner, Nov 27 ("the game is weak"): a burst
 ## into a mud wall left a few 6 cm grey smudges that could hardly be seen at eight metres.
+const HOLE_SAND := 0.6
+
+
+## The stone hole's material and its tinted copies, by surface (Surface -> material).
+static func hole_materials(stone: StandardMaterial3D) -> Dictionary:
+	var metal := stone.duplicate() as StandardMaterial3D
+	metal.albedo_color = Color(1.8, 1.85, 1.95)
+	metal.metallic = 0.3
+	metal.roughness = 0.35
+	var sand := stone.duplicate() as StandardMaterial3D
+	sand.albedo_color = Color(0.78, 0.62, 0.45, 0.85)
+	sand.normal_scale = 0.5
+	return {Surface.CONCRETE: stone, Surface.METAL: metal, Surface.SAND: sand}
+
+
 func _hole_material() -> StandardMaterial3D:
 	const N := 64
 	var rng := RandomNumberGenerator.new()

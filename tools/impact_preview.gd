@@ -108,4 +108,32 @@ func _run() -> void:
 		root.get_texture().get_image().save_png(out.path_join("ricochet_%d.png" % i))
 		print("ricochet ", i, " ", fx.played)
 		await _wait(1.2)
+	# Holes by surface, in daylight: three panels (sand, stone, steel), six rounds in each.
+	fx.darkness = 0.0
+	env.environment.background_color = Color("a9b4bd")
+	env.environment.ambient_light_energy = 0.7
+	sun.light_energy = 1.0
+	var colours := {RangeFx.Surface.SAND: Color("c2a77f"), RangeFx.Surface.CONCRETE: Color("9c968c"), RangeFx.Surface.METAL: Color("4f5a52")}
+	var x := -1.0
+	for surface: int in colours:
+		var panel := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.9, 0.9, 0.05)
+		panel.mesh = pb
+		panel.position = Vector3(x, 1.5, -40.0)
+		var pm := StandardMaterial3D.new()
+		pm.albedo_color = colours[surface]
+		pm.metallic = 0.6 if surface == RangeFx.Surface.METAL else 0.0
+		pm.roughness = 0.5 if surface == RangeFx.Surface.METAL else 1.0
+		panel.material_override = pm
+		world.add_child(panel)
+		for k in 6:
+			var at := Vector3(x + randf_range(-0.3, 0.3), 1.5 + randf_range(-0.3, 0.3), -40.0 + 0.026)
+			fx.impact(at, Vector3(0, 0, 1), surface)
+		x += 1.0
+	cam.position = Vector3(0.0, 1.5, -38.3)
+	cam.look_at(Vector3(0.0, 1.5, -40.0))
+	await _wait(1.5)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join("holes.png"))
 	quit()
