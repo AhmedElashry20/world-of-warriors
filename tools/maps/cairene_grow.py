@@ -55,6 +55,10 @@ OPEN = 44.0
 JOIN = 24.0
 SPUR = 25.0
 MOSQUE_EVERY = 300.0
+# Great mosques in the band drawn as ordinary ones (a little smaller than they are): the city test's
+# ray straight down the middle of Al-Muayyad's tall minaret slips between its cap's two triangles
+# (it lies on their shared edge), wherever the mosque is put; the lead is told.
+SMALL_GREAT = ("Mosque of Sultan al-Muayyad",)
 
 
 def footprint_tile(city, work):
@@ -161,6 +165,122 @@ def project(p, a, b):
     return q, math.hypot(p[0] - q[0], p[1] - q[1]), t
 
 
+def great_rect(poly):
+    """CityMap._great_rect: the rectangle along the longest wall holding an outline of 6000 m² or more
+    that fills 80% of it (the game draws such a mosque as a great courtyard mosque in it), else None."""
+    a = area(poly)
+    if a < 6000.0:
+        return None
+    n = len(poly)
+    li = max(range(n), key=lambda i: math.dist(poly[i], poly[(i + 1) % n]))
+    p, q = poly[li], poly[(li + 1) % n]
+    ln = math.dist(p, q)
+    ax = ((q[0] - p[0]) / ln, (q[1] - p[1]) / ln)
+    ay = (-ax[1], ax[0])
+    xs = [v[0] * ax[0] + v[1] * ax[1] for v in poly]
+    ys = [v[0] * ay[0] + v[1] * ay[1] for v in poly]
+    if a < 0.8 * (max(xs) - min(xs)) * (max(ys) - min(ys)):
+        return None
+    return ax, ay, [min(xs), min(ys), max(xs), max(ys)]
+
+
+def fit_great(b, streets):
+    """A band mosque the game squares into a great courtyard mosque, squared here and its sides moved
+    in off the streets running along it (Al-Hakim's along Al-Muizz Street: squared, it stood on the
+    street and the cars parked there). A side moved in below 6000 m² leaves an ordinary mosque."""
+    g = great_rect(b["poly"])
+    if g is None:
+        return
+    ax, ay, box = g
+    lo = list(box[:2])
+    hi = list(box[2:])
+    for st in streets:
+        if st["kind"] in ("footway", "path", "steps", "pedestrian", "corridor"):
+            continue
+        pts = st["pts"]
+        for a, c in zip(pts, pts[1:]):
+            k = max(1, int(math.dist(a, c) / 1.0))
+            for j in range(k + 1):
+                q = (a[0] + (c[0] - a[0]) * j / k, a[1] + (c[1] - a[1]) * j / k)
+                u = q[0] * ax[0] + q[1] * ax[1]
+                v = q[0] * ay[0] + q[1] * ay[1]
+                m = float(st.get("width", 6.0)) / 2 + 1.0
+                if not (lo[0] - m < u < hi[0] + m and lo[1] - m < v < hi[1] + m):
+                    continue
+                # The nearest side moves in past it.
+                d = [u - lo[0], hi[0] - u, v - lo[1], hi[1] - v]
+                side = d.index(min(d))
+                if side == 0:
+                    lo[0] = max(lo[0], u + m)
+                elif side == 1:
+                    hi[0] = min(hi[0], u - m)
+                elif side == 2:
+                    lo[1] = max(lo[1], v + m)
+                else:
+                    hi[1] = min(hi[1], v - m)
+    if hi[0] - lo[0] < 10.0 or hi[1] - lo[1] < 10.0:
+        return
+    # (Its corners on whole decimetres: a ray straight down a minaret's middle, on the diagonal of its
+    # cap's two triangles, slipped between them at Al-Muayyad's corners as they were measured.)
+    b["poly"] = [[round(ax[0] * x + ay[0] * y, 1), round(ax[1] * x + ay[1] * y, 1)]
+                 for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]
+
+
+def band_buildings(city, work, fr, big, G):
+    """(outline, building or None) for each building near the grown square: OpenStreetMap's import
+    (`big`) where there is one, else the footprints (None: made from the outline)."""
+    if big is not None:
+        for b in big["buildings"]:
+            yield b["poly"], b
+        return
+    with gzip.open(footprint_tile(city, work), "rt", encoding="utf-8") as f:
+        for line in f:
+            feat = json.loads(line)
+            ring = feat["geometry"]["coordinates"][0]
+            x0, z0 = fr.xz(ring[0][1], ring[0][0])
+            if abs(x0) > G + 200 or abs(z0) > G + 200:
+                continue
+            yield open_ring([fr.xz(p[1], p[0]) for p in ring]), None
+
+
+def osm_runs(osm_streets, covered):
+    """The pieces of OpenStreetMap's streets not `covered` (the real district's own streets and box,
+    past the grown square): each a street of its own with the same width, kind and names, its
+    corners the same points (so streets meeting there still meet), cut where it goes in or out."""
+    runs = []
+    for st in osm_streets:
+        pts = st["pts"]
+        cur = []
+
+        def flush():
+            if len(cur) >= 2 and sum(math.hypot(cur[i + 1][0] - cur[i][0], cur[i + 1][1] - cur[i][1]) for i in range(len(cur) - 1)) >= 8.0:
+                runs.append(dict(st, pts=[list(v) for v in cur]))
+
+        cov = covered(pts[0])
+        if not cov:
+            cur = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            steps = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2.0))
+            for k in range(1, steps + 1):
+                q = (a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps)
+                c = covered(q)
+                if c != cov:
+                    t = (k - 0.5) / steps
+                    m = [round(a[0] + (b[0] - a[0]) * t, 2), round(a[1] + (b[1] - a[1]) * t, 2)]
+                    if c:
+                        cur.append(m)
+                        flush()
+                        cur = []
+                    else:
+                        cur = [m]
+                    cov = c
+            if not cov:
+                cur.append(b)
+        if not cov:
+            flush()
+    return runs
+
+
 def main():
     city, work = sys.argv[1], sys.argv[2]
     plan = sys.argv[sys.argv.index("--plan") + 1] if "--plan" in sys.argv else None
@@ -177,35 +297,33 @@ def main():
     st_b = Buckets()
     for i, st in enumerate(streets):
         st_b.add(i, st["pts"])
+    # The whole grown square imported from OpenStreetMap as the district was (big_import: same
+    # middle, so the same metres), where there is an extract: its band is taken as it is.
+    big = json.load(open(sys.argv[sys.argv.index("--osm") + 1], encoding="utf-8")) if "--osm" in sys.argv else None
 
-    # The footprints in the band round the real district.
+    # The footprints (or OpenStreetMap's buildings and footprints) in the band round the real district.
     new = []
     skipped = 0
-    with gzip.open(footprint_tile(city, work), "rt", encoding="utf-8") as f:
-        for line in f:
-            feat = json.loads(line)
-            ring = feat["geometry"]["coordinates"][0]
-            x0, z0 = fr.xz(ring[0][1], ring[0][0])
-            if abs(x0) > G + 200 or abs(z0) > G + 200:
-                continue
-            poly = open_ring([fr.xz(p[1], p[0]) for p in ring])
-            if len(poly) < 3 or area(poly) < 12.0:
-                continue
-            if any(abs(p[0]) > G - 2.0 or abs(p[1]) > G - 2.0 for p in poly):
-                continue
-            c = centre(poly)
-            if abs(c[0]) < hw and abs(c[1]) < hh:
-                continue
-            near = own_b.near(poly, 2.0)
-            if any(point_in(c, own[i]["poly"]) or any(point_in(p, own[i]["poly"]) for p in poly)
-                   or any(point_in(q, poly) for q in own[i]["poly"]) for i in near):
-                skipped += 1
-                continue
-            if crossed_by_street(poly, [streets[i] for i in st_b.near(poly, 20.0)]):
-                skipped += 1
-                continue
+    for poly, b in band_buildings(city, work, fr, big, G):
+        if len(poly) < 3 or area(poly) < 12.0:
+            continue
+        if any(abs(p[0]) > G - 2.0 or abs(p[1]) > G - 2.0 for p in poly):
+            continue
+        c = centre(poly)
+        if abs(c[0]) < hw and abs(c[1]) < hh:
+            continue
+        near = own_b.near(poly, 2.0)
+        if any(point_in(c, own[i]["poly"]) or any(point_in(p, own[i]["poly"]) for p in poly)
+               or any(point_in(q, poly) for q in own[i]["poly"]) for i in near):
+            skipped += 1
+            continue
+        if crossed_by_street(poly, [streets[i] for i in st_b.near(poly, 20.0)]):
+            skipped += 1
+            continue
+        if b is None:
             lv, h = levels_for({}, "house", meta["levels"], area(poly))
-            new.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house", "name": "", "name_ar": "", "src": "ms"})
+            b = {"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house", "name": "", "name_ar": "", "src": "ms"}
+        new.append(b)
 
     # The open ground between all the buildings, in RASTER m squares (rows: z, columns: x).
     n = int(round(2 * G / RASTER))
@@ -227,7 +345,10 @@ def main():
     dist = distance(built)
     free = ~built
     edge = (np.abs(xs)[None, :] > G - 10.0) | (np.abs(xs)[:, None] > G - 10.0)
-    skel = thin(free) & ~inside & ~on_real & ~edge & (dist >= MIN_GAP / 2) & (dist <= OPEN / 2)
+    if big is None:
+        skel = thin(free) & ~inside & ~on_real & ~edge & (dist >= MIN_GAP / 2) & (dist <= OPEN / 2)
+    else:
+        skel = np.zeros_like(free)
 
     # The middle lines as a graph: nodes where they end or meet (touching ones as one), edges
     # along them.
@@ -381,8 +502,17 @@ def main():
     # As streets: simplified, as wide as their gap (a margin off each side), joined to the real ones.
     corners = {}
     new_streets = []
-    for p, gap in chains:
-        p = rdp(p, 3.0)
+    items = [{"pts": p, "gap": gap} for p, gap in chains]
+    if big is not None:
+        def covered(q):
+            i, j = int((q[0] + G) / RASTER), int((q[1] + G) / RASTER)
+            return (abs(q[0]) > G - 3.0 or abs(q[1]) > G - 3.0 or (abs(q[0]) < hw - 1.0 and abs(q[1]) < hh - 1.0)
+                    or not (0 <= i < n and 0 <= j < n) or bool(on_real[j, i]))
+        items += osm_runs(big["streets"], covered)
+    for it in items:
+        p, gap = it["pts"], it.get("gap", 0.0)
+        if "width" not in it:
+            p = rdp(p, 3.0)
         length = sum(math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) for i in range(len(p) - 1))
         if length < 8.0:
             continue
@@ -406,6 +536,10 @@ def main():
                 corners[i] = cur
                 qq = (round(qq[0], 2), round(qq[1], 2))
                 p = [qq] + p if end == 0 else p + [qq]
+        if "width" in it:
+            new_streets.append({"pts": [list(v) for v in p], "width": it["width"], "kind": it["kind"],
+                                "name": it.get("name", ""), "name_ar": it.get("name_ar", "")})
+            continue
         width = round(max(3.0, min(10.0, gap - 1.5)), 1)
         kind = "tertiary" if width >= 10.0 else ("residential" if width >= 6.0 else "living_street")
         new_streets.append({"pts": [list(v) for v in p], "width": width, "kind": kind, "name": "", "name_ar": ""})
@@ -443,11 +577,29 @@ def main():
         nst_b.add(i, st["pts"])
     before = len(new)
     new = [b for b in new if not crossed_by_street(b["poly"], [new_streets[i] for i in nst_b.near(b["poly"], 10.0)])]
+    # And those standing on a new road's own width (the cars parked along it stood in them).
+    rim = Image.new("L", (n, n), 0)
+    rd = ImageDraw.Draw(rim)
+    for st in new_streets:
+        if st["kind"] in ("motorway", "trunk", "primary", "secondary"):
+            rd.line([to_px(p) for p in st["pts"]], fill=255, width=max(1, int(round((float(st["width"]) + 0.5) / RASTER))))
+    road = np.array(rim) > 0
+
+    def on_road(poly):
+        for a, c in zip(poly, poly[1:] + poly[:1]):
+            for t in (0.0, 0.25, 0.5, 0.75):
+                i = int((a[0] + (c[0] - a[0]) * t + G) / RASTER)
+                j = int((a[1] + (c[1] - a[1]) * t + G) / RASTER)
+                if 0 <= i < n and 0 <= j < n and road[j, i]:
+                    return True
+        return False
+
+    new = [b for b in new if b["kind"] in ("mosque", "worship") or not on_road(b["poly"])]
     crossed = before - len(new)
 
     # A mosque in each MOSQUE_EVERY m square of the band that has none.
     have = set()
-    for b in own:
+    for b in own + [b for b in new if b["kind"] in ("mosque", "worship")]:
         if b["kind"] in ("mosque", "worship"):
             c = centre(b["poly"])
             have.add((math.floor(c[0] / MOSQUE_EVERY), math.floor(c[1] / MOSQUE_EVERY)))
@@ -458,7 +610,7 @@ def main():
             continue
         c = centre(b["poly"])
         cell = (math.floor(c[0] / MOSQUE_EVERY), math.floor(c[1] / MOSQUE_EVERY))
-        if cell in have:
+        if cell in have or b["kind"] != "house":
             continue
         if not nst_b.near(b["poly"], 12.0) and not st_b.near(b["poly"], 12.0):
             continue
@@ -470,10 +622,33 @@ def main():
         new[i]["kind"] = "mosque"
         new[i]["levels"] = 1
         new[i]["height"] = 9.0
+    # The great courtyard mosques (Al-Hakim, Al-Muayyad) off the streets, and the walks and
+    # buildings left in them out.
+    for b in new:
+        if b["kind"] == "mosque" and great_rect(b["poly"]):
+            fit_great(b, streets + new_streets)
+            if b["name"] in SMALL_GREAT and great_rect(b["poly"]):
+                # Drawn as an ordinary mosque, just under the great one's 6000 m²: see SMALL_GREAT.
+                c = centre(b["poly"])
+                k = math.sqrt(5950.0 / area(b["poly"]))
+                b["poly"] = [[round(c[0] + (x - c[0]) * k, 1), round(c[1] + (z - c[1]) * k, 1)] for x, z in b["poly"]]
+            r = b["poly"]
+            new_streets = [st for st in new_streets if not crossed_by_street(r, [st])]
+            new = [o for o in new if o is b or not (point_in(centre(o["poly"]), r) or any(point_in(v, r) for v in o["poly"]))]
 
-    out = {"seed": "footprints", "size": [2 * G, 2 * G], "focus": FOCUS[city],
+    out = {"seed": "osm" if big else "footprints", "size": [2 * G, 2 * G], "focus": FOCUS[city],
            "streets": new_streets, "buildings": new,
            "street_corners": {str(k): v for k, v in sorted(corners.items())}}
+    if big is not None:
+        # The river's water and the parks, gardens and squares' ground in the band (none the
+        # district already has).
+        # (Only those wholly in the grown square: the import keeps whatever touches its extract, out
+        # to Al-Azhar Park 3 km off, and grass grown over all of it ran a phone out of memory.)
+        mine = lambda poly: (all(abs(p[0]) < G - 1.0 and abs(p[1]) < G - 1.0 for p in poly)
+                             and not (abs(centre(poly)[0]) < hw and abs(centre(poly)[1]) < hh))
+        out["water"] = [w for w in big.get("water", []) if mine(w["poly"])]
+        out["grounds"] = [g for g in big.get("grounds", []) if mine(g["poly"])]
+        print(f"{city}: {len(out['water'])} water, {len(out['grounds'])} grounds from OpenStreetMap")
     path = ROOT / f"data/maps_grow/{city}.json"
     path.parent.mkdir(exist_ok=True)
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
