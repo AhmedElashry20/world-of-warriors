@@ -38,6 +38,7 @@ static func dress(map: CityMap) -> void:
 	close_worship(map)
 	map.set_meta("tiled_roofs", tiled_roofs(map))
 	map.set_meta("souq_vault_bays", souq_vaults(map))
+	map.set_meta("roof_slabs", roof_slabs(map))
 	_street_spots(map)
 
 
@@ -594,6 +595,107 @@ static func tiled_roofs(map: CityMap) -> int:
 		mi.name = "TiledRoofs_%d_%d" % [key.x, key.y]
 		mi.mesh = st.commit()
 		mi.material_override = mat
+		map.add_child(mi)
+	return made
+
+
+## The flat roofs as the Levant's are from the air (the owner, Dec 12: the city seen from the plane
+## should not read as boxes): a concrete slab, not the wall's stone carried over the top, each roof
+## its own shade, from new pale grey and lime white to weathered grey, sun-warmed buff and here and
+## there black tar. Drawn only (the roof under it is what stops feet and rays), 3 cm over it and
+## 0.3 m in from the walls (the parapet's top showing round it from above), cast no shadow. In
+## meshes of ROOF_SLAB_CELL metres a side with no range of their own: past the detail distance
+## they lie on the plain far prisms (CityMap._proxy) as their roofs, so the far city is varied too.
+## Not on a tiled or open roof (a stair comes up through it), a dome or a canopy. A handful of draw
+## calls for the district (its roofs ~ 1,500 in Amman, ~ 6,000 triangles).
+const ROOF_SLAB_CELL := 400.0
+const ROOF_SLAB_IN := 0.3
+const ROOF_SLAB_UP := 0.03
+## Shades (sRGB, times the concrete): [colour, share out of 100]; each city leans its own way.
+const ROOF_SHADES := {
+	"Amman": [[Color(1.0, 1.0, 1.0), 30], [Color(0.74, 0.74, 0.73), 28], [Color(0.55, 0.55, 0.54), 20], [Color(0.92, 0.82, 0.66), 14], [Color(0.24, 0.24, 0.24), 8]],
+	"Beirut": [[Color(0.95, 0.93, 0.9), 28], [Color(0.7, 0.68, 0.64), 26], [Color(0.95, 0.84, 0.66), 22], [Color(0.5, 0.48, 0.45), 16], [Color(0.24, 0.23, 0.22), 8]],
+	"Damascus": [[Color(0.92, 0.86, 0.74), 30], [Color(0.72, 0.67, 0.58), 28], [Color(0.98, 0.96, 0.92), 18], [Color(0.52, 0.48, 0.42), 16], [Color(0.26, 0.24, 0.22), 8]],
+}
+static func roof_slabs(map: CityMap) -> int:
+	if map.server_only or MapKit.bare:
+		return 0
+	var shades: Array = ROOF_SHADES.get(String(map.data.get("city", "")), ROOF_SHADES["Damascus"])
+	# (A stair up to the roof comes through a hole in it: those roofs keep theirs.)
+	var holes: Array[PackedVector2Array] = []
+	for rs: Dictionary in map.roof_stairs:
+		if rs.has("hole"):
+			holes.append(rs["hole"])
+	var cells := {}
+	var made := 0
+	for b: Dictionary in map.data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial", "public"] or b.get("tiled", false):
+			continue
+		var h := float(b["height"])
+		if h < 3.0:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var c := CityMap._centroid(poly)
+		if map._under_another(c, b):
+			continue
+		if holes.any(func(hole: PackedVector2Array) -> bool: return hole.size() > 0 and Geometry2D.is_point_in_polygon(CityMap._centroid(hole), poly)):
+			continue
+		var inner := PackedVector2Array()
+		for p: PackedVector2Array in Geometry2D.offset_polygon(poly, -ROOF_SLAB_IN):
+			if absf(CityMap._area(p)) > absf(CityMap._area(inner)):
+				inner = p
+		if inner.size() < 3 or absf(CityMap._area(inner)) < 6.0:
+			continue
+		if Geometry2D.is_polygon_clockwise(inner):
+			inner.reverse()
+		var tri := Geometry2D.triangulate_polygon(inner)
+		if tri.is_empty():
+			continue
+		var hh := posmod(hash(Vector2i(roundi(c.x * 5.0), roundi(c.y * 5.0))), 100000)
+		var pick := hh % 100
+		var shade: Color = shades[0][0]
+		for e: Array in shades:
+			if pick < int(e[1]):
+				shade = e[0]
+				break
+			pick -= int(e[1])
+		# (And a little of its own on top: no two the same.)
+		shade = shade.darkened(0.06 * float((hh / 100) % 10) / 10.0)
+		shade.a = 1.0
+		var key := Vector2i(floori(c.x / ROOF_SLAB_CELL), floori(c.y / ROOF_SLAB_CELL))
+		var st: SurfaceTool = cells.get(key)
+		if st == null:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			cells[key] = st
+		var y := h + ROOF_SLAB_UP
+		for k in range(0, tri.size(), 3):
+			# (Wound to face up: Godot draws a triangle from the side its corners run clockwise,
+			# which seen from above is (b - a) x (c - a) pointing down. Whichever way round the
+			# triangulation came out, each is put that way: wound the other way, none showed.)
+			var order: Array[int] = [tri[k], tri[k + 1], tri[k + 2]]
+			var a2 := inner[order[0]]
+			if (inner[order[1]] - a2).cross(inner[order[2]] - a2) < 0.0:
+				order = [tri[k], tri[k + 2], tri[k + 1]]
+			for i: int in order:
+				st.set_color(shade)
+				st.set_normal(Vector3.UP)
+				st.set_uv(inner[i])
+				st.add_vertex(Vector3(inner[i].x, y, inner[i].y))
+		made += 1
+	if made == 0:
+		return 0
+	var mat := MapKit.building("concrete_wall_008", 3.0, "1k", Color.WHITE)
+	for key: Vector2i in cells:
+		var mi := MeshInstance3D.new()
+		mi.name = "RoofSlabs_%d_%d" % [key.x, key.y]
+		mi.mesh = (cells[key] as SurfaceTool).commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
 	return made
 

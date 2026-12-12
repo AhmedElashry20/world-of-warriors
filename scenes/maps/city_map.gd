@@ -1456,6 +1456,15 @@ static func _wall_mean(mat: Material) -> Color:
 	var wash: Variant = sm.get_shader_parameter("whitewash")
 	if wash is float and float(wash) > 0.0:
 		mean = mean.lerp(Color(0.9, 0.89, 0.86), clampf(float(wash), 0.0, 1.0))
+	# (And its colour taken down toward grey as the shader does, `chroma` in the shade and
+	# `chroma_sun` in the sun, half and half: Amman's grey-white limestone came out far off in the
+	# sandstone scan's own yellow, a tan city round the grey one near.)
+	var ch: Variant = sm.get_shader_parameter("chroma")
+	var ch_sun: Variant = sm.get_shader_parameter("chroma_sun")
+	if (ch is float and float(ch) != 1.0) or (ch_sun is float and float(ch_sun) != 1.0):
+		var keep := ((float(ch) if ch is float else 1.0) + (float(ch_sun) if ch_sun is float else 1.0)) * 0.5
+		var grey := mean.r * 0.3 + mean.g * 0.59 + mean.b * 0.11
+		mean = Color(grey, grey, grey).lerp(mean, keep)
 	return mean
 
 

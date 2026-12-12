@@ -133,3 +133,7 @@ tools/assets/blender/props_damascene.py, with the CC0 Corrugated Iron and Rusty 
 above. Damascus's ablaq stone (assets/textures/damascus_ablaq) was made from the CC0 Large Sandstone
 Blocks 01 set credited above, and Beirut's red clay roof tiles (assets/textures/clay_roof_tiles) were
 drawn from code, both by tools/assets/make_damascene_textures.py.
+Amman's and Beirut's buildings between the mapped ones come from Microsoft's Global ML Building
+Footprints (https://github.com/microsoft/GlobalMLBuildingFootprints), under the Open Data Commons
+Open Database License (ODbL) 1.0, added by tools/maps/levant_footprints.py (marked "ms" in
+data/maps/amman.json and beirut.json).
