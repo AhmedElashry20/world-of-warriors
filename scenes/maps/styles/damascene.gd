@@ -40,6 +40,7 @@ static func dress(map: CityMap) -> void:
 	map.set_meta("souq_vault_bays", souq_vaults(map))
 	map.set_meta("roof_slabs", roof_slabs(map))
 	landmark_meshes(map)
+	map.set_meta("lane_wires", lane_wires(map))
 	_street_spots(map)
 
 
@@ -1464,3 +1465,186 @@ static func _propylaeum(map: CityMap, st: SurfaceTool, faces: PackedVector3Array
 		_arched_gate(map, st, faces, mid, u, gap + 1.0, 1.0, top + gap + 2.4, [[0.0, gap, top]], _lc(map, 0.86))
 	else:
 		_lm_box(map, st, faces, mid, u, gap + 1.0, 1.0, top, top + 1.6, _lc(map, 0.86))
+
+
+# --- Wires and lanterns over the lanes --------------------------------------------------------
+
+## The wires strung across the lanes from wall to wall, sagging, and an iron lantern on a bracket
+## here and there: the Old City's lanes and Beirut's streets (its bundles of generator cables) look
+## bare without them. Every WIRE_STEP along a street up to WIRE_MAX_SPAN wide between its walls
+## (not the covered souqs, nor a mosque, church, fort or landmark), one to WIRES_BY_CITY wires
+## under the lower roof. Drawn only, no collision; in WIRE_CELL squares seen to WIRE_SEEN (none from
+## the plane), the lanterns' glass in the street lamps' glass (lit at night with theirs).
+const WIRE_STEP := 9.0
+const WIRE_MAX_SPAN := 18.0
+const WIRE_CELL := 80.0
+const WIRE_SEEN := 140.0
+const WIRE_SEGS := 6
+const WIRE_R := 0.022
+const WIRE_LOW := 3.8
+const WIRE_COL := Color(0.045, 0.045, 0.045)
+const WIRES_BY_CITY := {"Damascus": 2, "Beirut": 4, "Amman": 1}
+const LANTERN_EVERY := 3
+const LANTERN_Y := 3.5
+const IRON := Color(0.06, 0.06, 0.055)
+const NO_WIRES_KINDS := ["mosque", "worship", "fort"]
+static func lane_wires(map: CityMap) -> int:
+	if map.server_only or MapKit.bare:
+		return 0
+	var most := int(WIRES_BY_CITY.get(String(map.data.get("city", "")), 1))
+	var cells := {}
+	var made := 0
+	var spots: Array = []
+	for s: Dictionary in map.data["streets"]:
+		var w := float(s["width"])
+		if w > WIRE_MAX_SPAN or String(s.get("kind", "")) == "steps":
+			continue
+		var name := String(s.get("name", ""))
+		if VAULT_NAMES.any(func(v: String) -> bool: return name.contains(v)):
+			continue
+		var pts: Array = s["pts"]
+		var carry := 4.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.5:
+				continue
+			var dir := (b - a) / d
+			var n := dir.orthogonal()
+			var t := carry
+			while t < d:
+				var p := a + dir * t
+				t += WIRE_STEP
+				if absf(p.x) > map._half.x or absf(p.y) > map._half.y or map._in_building(p):
+					continue
+				var l := _wall_hit(map, p, n, w * 0.5 + 4.0)
+				var r := _wall_hit(map, p, -n, w * 0.5 + 4.0)
+				if l.is_empty() or r.is_empty():
+					continue
+				var pa: Vector2 = l[0]
+				var pb: Vector2 = r[0]
+				var span := pa.distance_to(pb)
+				var top := minf(float(l[1]), float(r[1])) - 0.5
+				if span < 2.0 or span > WIRE_MAX_SPAN or top < WIRE_LOW:
+					continue
+				var hh := posmod(hash(Vector2i(roundi(p.x * 4.0), roundi(p.y * 4.0))), 1000000)
+				var key := Vector2i(floori(p.x / WIRE_CELL), floori(p.y / WIRE_CELL))
+				if not cells.has(key):
+					var iron := SurfaceTool.new()
+					iron.begin(Mesh.PRIMITIVE_TRIANGLES)
+					var glass := SurfaceTool.new()
+					glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+					cells[key] = [iron, glass, 0]
+				var cell: Array = cells[key]
+				for k in 1 + hh % most:
+					var y0 := minf(top, WIRE_LOW + 0.3 + float((hh / (7 + k)) % 28) / 10.0)
+					var y1 := clampf(y0 + float((hh / (13 + k)) % 11) / 10.0 - 0.5, WIRE_LOW, top)
+					# (A bundle's wires a hand apart along the lane, not one on another.)
+					var off := dir * (0.12 * float(k))
+					_wire(cell[0], _v3(pa + off, y0), _v3(pb + off, y1), 0.2 + span * 0.035 + 0.12 * float(k))
+				if (hh / 31) % LANTERN_EVERY == 0:
+					var at := pa if (hh / 3) % 2 == 0 else pb
+					_lantern(cell[0], cell[1], at, (p - at).normalized())
+					cell[2] = int(cell[2]) + 1
+				spots.append([p, dir])
+				made += 1
+			carry = t - d
+	# (Where they hang, the lane's point and its way, for screenshot tools.)
+	map.set_meta("lane_wire_spots", spots)
+	if made == 0:
+		return 0
+	if CityMap._lamp_glow == null:
+		CityMap._lamp_mesh()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.8
+	for key: Vector2i in cells:
+		var cell: Array = cells[key]
+		var mesh := (cell[0] as SurfaceTool).commit()
+		mesh.surface_set_material(0, mat)
+		if int(cell[2]) > 0:
+			(cell[1] as SurfaceTool).commit(mesh)
+			mesh.surface_set_material(1, CityMap._lamp_glow)
+		var mi := MeshInstance3D.new()
+		mi.name = "LaneWires_%d_%d" % [key.x, key.y]
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = WIRE_SEEN
+		map.add_child(mi)
+	return made
+
+
+## Where a lane's wall is, out from `p` along `n` within `reach`: [the point on its face, the
+## building's height], or [] (none, or not one to hang a wire on).
+static func _wall_hit(map: CityMap, p: Vector2, n: Vector2, reach: float) -> Array:
+	var s := 0.4
+	while s <= reach:
+		var q := p + n * s
+		for e: Array in map._near(q):
+			if not Geometry2D.is_point_in_polygon(q, e[1]):
+				continue
+			var b: Dictionary = e[2]
+			if String(b["kind"]) in NO_WIRES_KINDS or String(b.get("name", "")) in LANDMARKS or closed(b):
+				return []
+			# (Back to the face, by halves.)
+			var lo := s - 0.4
+			var hi := s
+			for i in 4:
+				var mid := (lo + hi) * 0.5
+				if Geometry2D.is_point_in_polygon(p + n * mid, e[1]):
+					hi = mid
+				else:
+					lo = mid
+			return [p + n * (lo - 0.03), float(b["height"])]
+		s += 0.4
+	return []
+
+
+## One wire from `a` to `b`, sagging by `sag` in its middle: WIRE_SEGS lengths, each two thin strips
+## crossed (one flat, one upright), so it shows from the side and from below.
+static func _wire(st: SurfaceTool, a: Vector3, b: Vector3, sag: float) -> void:
+	var side := (b - a).cross(Vector3.UP).normalized() * WIRE_R
+	var up := Vector3.UP * WIRE_R
+	var prev := a
+	for j in range(1, WIRE_SEGS + 1):
+		var u := float(j) / float(WIRE_SEGS)
+		var q := a.lerp(b, u) - Vector3(0.0, sag * 4.0 * u * (1.0 - u), 0.0)
+		_strip(st, prev - side, prev + side, q + side, q - side, Vector3.UP, WIRE_COL)
+		_strip(st, prev - up, prev + up, q + up, q - up, side.normalized(), WIRE_COL)
+		prev = q
+	return
+
+
+static func _strip(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+	for v: Vector3 in [a, b, c, a, c, d]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## An iron lantern on a bracket from the wall at `at`, `out` into the lane: the arm, a rod down, the
+## cap and the glass under it.
+static func _lantern(iron: SurfaceTool, glass: SurfaceTool, at: Vector2, out: Vector2) -> void:
+	var y := LANTERN_Y
+	var tip := at + out * 0.6
+	_box(iron, (at + tip) * 0.5, out, 0.3, 0.03, y + 0.5, y + 0.56, IRON)
+	_box(iron, at + out * 0.08, out, 0.06, 0.06, y + 0.2, y + 0.62, IRON)
+	_box(iron, tip, out, 0.015, 0.015, y + 0.3, y + 0.5, IRON)
+	_box(iron, tip, out, 0.16, 0.16, y + 0.22, y + 0.3, IRON)
+	_box(glass, tip, out, 0.11, 0.11, y - 0.1, y + 0.22, Color.WHITE)
+	_box(iron, tip, out, 0.13, 0.13, y - 0.16, y - 0.1, IRON)
+
+
+## A box `hu` by `hv` (half sizes) round `c`, `u` its long way, from y0 to y1, all six sides.
+static func _box(st: SurfaceTool, c: Vector2, u: Vector2, hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
+	var v := Vector2(-u.y, u.x)
+	var k: Array[Vector2] = [c - u * hu - v * hv, c + u * hu - v * hv, c + u * hu + v * hv, c - u * hu + v * hv]
+	for i in 4:
+		var a := k[i]
+		var b := k[(i + 1) % 4]
+		var o := ((a + b) * 0.5 - c).normalized()
+		_strip(st, _v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(o.x, 0.0, o.y), col)
+	_strip(st, _v3(k[0], y1), _v3(k[1], y1), _v3(k[2], y1), _v3(k[3], y1), Vector3.UP, col)
+	_strip(st, _v3(k[0], y0), _v3(k[1], y0), _v3(k[2], y0), _v3(k[3], y0), Vector3.DOWN, col)
