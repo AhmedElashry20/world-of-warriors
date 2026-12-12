@@ -284,3 +284,16 @@ static func clutter_sets(map, wall: Array, door: Array) -> Array:
 	if own.is_empty():
 		return [wall, door]
 	return [wall + own, door]
+
+
+## Churches are closed as the mosques are (the owner, Dec 12: "no going into mosques or
+## churches"): already solid with no way in, their footprints go into the map's no_combat, so no
+## shells fall on them and anyone found on one (its roof, its tower, from a parachute) is put down
+## in the street outside (CityMap.out_of_mosque). Downtown Cairo's two cathedrals; no dome or
+## minaret is added.
+static func close_worship(map, poly: PackedVector2Array) -> void:
+	map.no_combat.append(poly)
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for q in poly:
+		box = box.expand(q)
+	map._no_combat_boxes.append(box.grow(0.01))
