@@ -1,6 +1,6 @@
 extends RefCounted
 ## Riyadh grown past its real district (the owner, Dec 12: "the cities big, not small"): the
-## generated land round Al-Dirah (data/maps_grow/riyadh.json, made by tools/maps/riyadh_grow.py)
+## land round Al-Dirah (data/maps_grow/riyadh.json: the real city round it, made by tools/maps/riyadh_real.py)
 ## added to the real map when it is loaded, so everything that builds a district (houses, doors,
 ## rooms, sidewalks, props, the skyline kept off it) builds the new streets and blocks as well.
 ## The fighting area stays where the real map had it ("focus").
