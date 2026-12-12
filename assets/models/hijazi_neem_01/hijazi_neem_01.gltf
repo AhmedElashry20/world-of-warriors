@@ -1,0 +1,370 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.0.44",
+  "version": "2.0"
+ },
+ "extensionsUsed": [
+  "KHR_texture_transform"
+ ],
+ "extensionsRequired": [
+  "KHR_texture_transform"
+ ],
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "hijazi_neem_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "neem_bark",
+   "normalTexture": {
+    "extensions": {
+     "KHR_texture_transform": {
+      "offset": [
+       0,
+       -0.20000004768371582
+      ],
+      "scale": [
+       1.2000000476837158,
+       1.2000000476837158
+      ]
+     }
+    },
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "extensions": {
+      "KHR_texture_transform": {
+       "offset": [
+        0,
+        -0.20000004768371582
+       ],
+       "scale": [
+        1.2000000476837158,
+        1.2000000476837158
+       ]
+      }
+     },
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "extensions": {
+      "KHR_texture_transform": {
+       "offset": [
+        0,
+        -0.20000004768371582
+       ],
+       "scale": [
+        1.2000000476837158,
+        1.2000000476837158
+       ]
+      }
+     },
+     "index": 2
+    },
+    "baseColorFactor": [
+     0.55,
+     0.5,
+     0.45,
+     1.0
+    ]
+   }
+  },
+  {
+   "doubleSided": true,
+   "name": "neem_leaf_dark",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.05000000074505806,
+     0.10000000149011612,
+     0.029999999329447746,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.949999988079071
+   }
+  },
+  {
+   "doubleSided": true,
+   "name": "neem_leaf",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.07500000298023224,
+     0.15000000596046448,
+     0.03999999910593033,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.8999999761581421
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Cylinder",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 8,
+      "NORMAL": 9,
+      "TEXCOORD_0": 10
+     },
+     "indices": 11,
+     "material": 2
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "palm_trunk_bark_nor_gl_1k",
+   "uri": "../../textures/palm_trunk_bark/palm_trunk_bark_nor_gl_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "palm_trunk_bark_diff_1k",
+   "uri": "../../textures/palm_trunk_bark/palm_trunk_bark_diff_1k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "palm_trunk_bark_rough_1k",
+   "uri": "../../textures/palm_trunk_bark/palm_trunk_bark_rough_1k_gltf.jpg"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 228,
+   "max": [
+    2.424332618713379,
+    7.283088207244873,
+    2.1743323802948
+   ],
+   "min": [
+    -2.1243326663970947,
+    0.43319106101989746,
+    -2.3743326663970947
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 228,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 228,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 396,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 4800,
+   "max": [
+    4.126383304595947,
+    11.890098571777344,
+    4.882033348083496
+   ],
+   "min": [
+    -5.551305294036865,
+    6.598261833190918,
+    -4.6667046546936035
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 4800,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 4800,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 4800,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 8640,
+   "max": [
+    5.564010143280029,
+    9.90982723236084,
+    5.621819972991943
+   ],
+   "min": [
+    -4.9960432052612305,
+    6.210464000701904,
+    -5.188625812530518
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 8640,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 8640,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5123,
+   "count": 8640,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 2736,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2736,
+   "byteOffset": 2736,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1824,
+   "byteOffset": 5472,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 792,
+   "byteOffset": 7296,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 57600,
+   "byteOffset": 8088,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 57600,
+   "byteOffset": 65688,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 38400,
+   "byteOffset": 123288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 9600,
+   "byteOffset": 161688,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 103680,
+   "byteOffset": 171288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 103680,
+   "byteOffset": 274968,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 69120,
+   "byteOffset": 378648,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 17280,
+   "byteOffset": 447768,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 465048,
+   "uri": "hijazi_neem_01.bin"
+  }
+ ]
+}

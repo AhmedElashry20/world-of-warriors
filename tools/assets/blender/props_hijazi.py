@@ -14,6 +14,8 @@ Props:
   hijazi_shade_01   a cloth shade strung across a souq lane on ropes, sagging, 1 m wide per unit
                     along the lane and spanning 1 m across it (scaled in the game to the lane)
   hijazi_zeer_01    a public water stand (zeer): three clay jars in a teak rack, a tin cup on a chain
+  hijazi_neem_01    the old neem tree on the little square by Nassif House (the "house with the tree"):
+                    a thick leaning trunk, four boughs and a wide crown of leaf clumps, about 12 m
 """
 import math
 import json
@@ -347,10 +349,64 @@ def make_zeer():
     return join(parts, "hijazi_zeer_01")
 
 
+def make_neem():
+    """An old neem: a thick trunk leaning a little, four boughs out of it, and a wide crown of
+    lumpy leaf clumps (bumpy spheres, flat green: leaves at this size read as their mass)."""
+    import random
+    rnd = random.Random(7)
+    bark = pbr("neem_bark", "palm_trunk_bark", scale=1.2, tint=(0.55, 0.5, 0.45))
+    leaf = plain("neem_leaf", (0.075, 0.15, 0.04), rough=0.9)
+    leaf_dark = plain("neem_leaf_dark", (0.05, 0.1, 0.03), rough=0.95)
+    parts = []
+    trunk = cylinder("trunk", 0.5, 4.6, (0.0, 0.0, 2.3), bark, verts=10, rot=(0.06, 0.03, 0.0))
+    bm = bmesh.new()
+    bm.from_mesh(trunk.data)
+    for v in bm.verts:
+        # Wider at the foot, a little narrower up top.
+        k = 1.35 - 0.3 * (v.co.z + 2.3) / 4.6
+        v.co.x *= k
+        v.co.y *= k
+    bm.to_mesh(trunk.data)
+    bm.free()
+    parts.append(trunk)
+    tips = []
+    for i in range(4):
+        a = i * math.pi / 2 + 0.4
+        tilt = 0.75
+        length = 3.4
+        base = Vector((0.15, 0.1, 4.2))
+        d = Vector((math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)))
+        mid = base + d * (length / 2)
+        rot = d.to_track_quat("Z", "Y").to_euler()
+        parts.append(cylinder("bough", 0.18, length, tuple(mid), bark, verts=7, rot=tuple(rot)))
+        tips.append(base + d * length)
+    from mathutils import noise
+    clumps = [(Vector((0.1, 0.0, 9.4)), 2.6)]
+    for t in tips:
+        clumps.append((t + Vector((0.0, 0.0, 1.0)), 2.1))
+    for i in range(9):
+        a = i * math.tau / 9 + 0.2
+        rr = 4.0 + rnd.uniform(-0.5, 0.4)
+        clumps.append((Vector((math.cos(a) * rr, math.sin(a) * rr, 7.4 + rnd.uniform(-0.3, 0.7))), 1.5 + rnd.uniform(0.0, 0.4)))
+    for k, (c, r) in enumerate(clumps):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=tuple(c))
+        o = bpy.context.active_object
+        o.scale = (1.0, 1.0, 0.7)
+        bpy.ops.object.transform_apply(scale=True)
+        for v in o.data.vertices:
+            w = v.co + Vector(c) + Vector((k * 3.1, 0.0, 0.0))
+            v.co += v.normal * (noise.noise(w * 0.9) * 0.35 + noise.noise(w * 2.7) * 0.12) * r
+        cube_uv(o, 2.0)
+        o.data.materials.append(leaf if k % 3 else leaf_dark)
+        parts.append(o)
+    return join(parts, "hijazi_neem_01")
+
+
 def main():
     stats = {}
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
-    for pid, make in (("hijazi_kursi_01", make_kursi), ("hijazi_shade_01", make_shade), ("hijazi_zeer_01", make_zeer)):
+    for pid, make in (("hijazi_kursi_01", make_kursi), ("hijazi_shade_01", make_shade), ("hijazi_zeer_01", make_zeer),
+                      ("hijazi_neem_01", make_neem)):
         if only and pid not in only:
             continue
         clear()
