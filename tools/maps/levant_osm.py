@@ -170,6 +170,10 @@ def open_at_gates(walls, gates, blocks=()):
     return out
 
 
+CHURCH_WORDS = ("church", "cathedral", "chapel", "monastery", "syriac", "orthodox", "catholic", "maronite",
+                "armenian", "كنيسة", "كاتدرائية", "كنيس", "دير", "يوحنا")
+
+
 def main():
     city, osm_path, rel_path, tile = sys.argv[1:5]
     meta = CITIES[city]
@@ -211,10 +215,11 @@ def main():
         if b["kind"] == "fort" and any(w in label for w in ("villa", "house", "فيلا", "منزل")):
             b["kind"] = "public"
     # A church OSM gives as a place of worship's point (import_city makes those mosques): a church
-    # (Damascus's Mariamite Cathedral had a minaret), closed as the mosques are.
+    # (Damascus's Mariamite Cathedral had a minaret; so had Saint John of Damascus, the Syriac
+    # church's hall and the Lazarist Fathers' monastery), closed as the mosques are.
     for b in data["buildings"]:
         label = (b.get("name", "") + " " + b.get("name_ar", "")).lower()
-        if b["kind"] == "mosque" and any(w in label for w in ("church", "cathedral", "chapel", "كنيسة", "كاتدرائية", "كنيس")):
+        if b["kind"] == "mosque" and (any(w in label for w in CHURCH_WORDS) or label.startswith(("saint ", "st. ", "st "))):
             b["kind"] = "worship"
     # The city wall open at its gates (OSM draws it through them: Damascus's eastern wall ran on
     # into Bab Sharqi's passage, across the end of Straight Street).
