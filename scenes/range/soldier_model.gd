@@ -30,7 +30,8 @@ const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk
 	"jump_air": "res://assets/characters/animations/ual/jump_loop.res",
 	"jump_land": "res://assets/characters/animations/ual/jump_land.res",
 	"hit_chest": "res://assets/characters/animations/ual/hit_chest.res",
-	"hit_head": "res://assets/characters/animations/ual/hit_head.res"}
+	"hit_head": "res://assets/characters/animations/ual/hit_head.res",
+	"kneel": "res://assets/characters/animations/ual/kneel.res"}
 ## Played once, not looped (the rest of UAL loop).
 const UAL_ONCE := ["jump_start", "jump_land", "hit_chest", "hit_head"]
 ## A jump seen from outside (Quaternius's jump, UAL 1, CC0; until Dec 12 the knees were only drawn
@@ -937,6 +938,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	if _has_slide:
 		_tree.set("parameters/slide/blend_amount", slide)
 	_apply_jump(lying)
+	if _has_kneel:
+		_tree.set("parameters/kneel/blend_amount", clampf(kneel, 0.0, 1.0))
 	_apply_hit()
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
@@ -1377,6 +1380,15 @@ const FLINCH_HEAD := 0.25
 ## (0..1). Quaternius' hit_chest and hit_head clips (motion capture) jerk the spine, neck and head
 ## by their own motion (added on top of what the body is doing, HIT_BONES only, so the legs keep
 ## walking and the hands keep the weapon); from behind the chest's played backwards (bent forward).
+## Kneeling over a teammate to revive them (set by NetPlayer, 0..1): both knees down and the back bent
+## over, as Quaternius' Fixing_Kneeling (UAL1, CC0) is held 2 s in, on the hips, legs and back
+## (the hands stay on the teammate: the "revive" arm action). Until Dec 12 it was the crouch on one knee.
+## (kneel.res is that held pose alone, cut by tools/animation/pose_cut.gd.)
+var kneel := 0.0
+const KNEEL_BONES := ["Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L Toe0",
+	"Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0",
+	"Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head"]
+var _has_kneel := false
 var hit_time := -1.0
 var hit_back := 0.0
 var hit_head := false
@@ -2190,6 +2202,20 @@ func _build_tree() -> void:
 		bt.connect_node("land", 1, "land_seek")
 		last = "land"
 		_has_jump = true
+	# Kneeling to revive: the held kneel on the hips, legs and back.
+	if _player.has_animation("soldier/kneel"):
+		var kp := AnimationNodeAnimation.new()
+		kp.animation = "soldier/kneel"
+		bt.add_node("kneel_pose", kp, Vector2(1000, 600))
+		var kb := AnimationNodeBlend2.new()
+		kb.filter_enabled = true
+		for b: String in KNEEL_BONES:
+			kb.set_filter_path(NodePath("Skeleton3D:" + b), true)
+		bt.add_node("kneel", kb, Vector2(1100, 0))
+		bt.connect_node("kneel", 0, last)
+		bt.connect_node("kneel", 1, "kneel_pose")
+		last = "kneel"
+		_has_kneel = true
 	# A hit: the clip's own jerk of the spine and head, added on top (delta_clip), seeked to the
 	# time since the hit.
 	if _player.has_animation("soldier/hit_chest") and _player.has_animation("soldier/hit_head"):

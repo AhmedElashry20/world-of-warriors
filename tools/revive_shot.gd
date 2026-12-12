@@ -2,7 +2,7 @@ extends SceneTree
 ## A teammate reviving a knocked one, as a third player sees the two bodies (both NetPlayers, the
 ## real body pipeline): the knocked one lying, the reviver kneeling over them (reviving_at kept fresh
 ## as Range._note_revivers does while the revive goes up), from the side:
-##   godot --path . --resolution 960x540 --script res://tools/revive_shot.gd -- <out.png>
+##   godot --path . --resolution 960x540 --script res://tools/revive_shot.gd -- <out.png> [side]
 
 
 func _initialize() -> void:
@@ -47,6 +47,10 @@ func _run() -> void:
 	cam.fov = 45
 	cam.position = Vector3(-0.6, 1.4, 3.0)
 	cam.look_at(Vector3(0.0, 0.4, -0.4))
+	# ("side" after the file: from the reviver's side, the kneel plain to see.)
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "side":
+		cam.position = Vector3(2.4, 1.0, 1.4)
+		cam.look_at(Vector3(0.0, 0.4, -0.5))
 	for i in 30:
 		await process_frame
 	down.set_stance(FpsMovement.PRONE)

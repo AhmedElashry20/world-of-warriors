@@ -1348,6 +1348,7 @@ func _process_timed(dt: float) -> void:
 		# Reviving a teammate: down on a knee over them, the hands on their chest (Range._note_revivers).
 		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
 		crouch = maxf(crouch, _revive_seen)
+		_soldier.kneel = ease(_revive_seen, -1.6)
 		# Taking something off the ground: bent down for it.
 		crouch = maxf(crouch, PICK_BEND * pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0))
 		# Down from a height: the knees take it, deeper the harder the fall, and the body comes back

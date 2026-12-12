@@ -13683,3 +13683,16 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Cost (gait_cost.gd, 3 runs each, median): 4 to 80 m 17.7 us a soldier (before 17.1), all near 25.7 us
   (23.8): within the machine's noise, at most ~2 us.
 - Render: world-of-warriors-renders/soldiers/hit_before_after.jpg.
+
+### 2026-12-12 (night, feature/soldiers) — Reviving on both knees; the landing roll tried
+- **The reviver kneels on both knees, bent over the teammate** (it was the crouch on one knee, upright,
+  the hands reaching down): Quaternius' Fixing_Kneeling (UAL1, CC0) held 2 s in (kneel.res: that pose
+  alone, 17 KB, cut by the new tools/animation/pose_cut.gd), on the hips, legs and back (KNEEL_BONES),
+  by NetPlayer's _revive_seen (eased); the hands stay on the teammate (the "revive" arm action).
+- tools/revive_shot.gd: `side` after the file for a view from the reviver's side.
+  Render: world-of-warriors-renders/soldiers/revive_before_after.jpg.
+- **The landing roll from UAL1's Roll was tried and left out**: it is a dive roll; its legs and back on the
+  somersault (seeked along it, or held balled up, or the jump's tuck) all looked worse than the crouch's
+  tuck (world-of-warriors-renders/soldiers/roll_tried.jpg). tools/roll_shot.gd (`--wow-roll-shots=<dir>`,
+  autoload hook) kept for the next try: a parachute landing roll clip.
+- Tests: run_tests 605, 0 failed; run_city_tests 516, 0 failed; run_movement_tests 95, 0 failed.
