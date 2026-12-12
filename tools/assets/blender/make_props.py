@@ -21,6 +21,7 @@ Props:
   spice_sacks_01    three open sacks of spice with heaped cones, for the fronts of shops
   grain_sacks_01    three closed sacks of grain tied at the neck
   najdi_well_01     the square's well: stone curb, palm posts and beam, pulley, rope and bucket
+  coffee_table_01   a coffee seller's low table: brass coffee pots, a tray of cups, an incense burner
 """
 import math
 import json
@@ -99,12 +100,13 @@ def pbr(name, tex_set, scale=1.0, tint=None, res="1k"):
     return m
 
 
-def plain(name, colour, rough=0.8):
+def plain(name, colour, rough=0.8, metal=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*colour, 1.0)
     b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
     return m
 
 
@@ -967,6 +969,77 @@ def make_najdi_well():
     return o
 
 
+def dallah(x, y, scale, brass, rot):
+    """An Arabic coffee pot (dallah): a lathe-turned brass body with a waist, a domed lid with a
+    finial, a long beaked spout and a handle."""
+    s_ = scale
+    prof = [(0.0, 0.0, 0), (0.068, 0.0, 0), (0.085, 0.05, 0), (0.07, 0.1, 0), (0.042, 0.14, 0), (0.06, 0.165, 0),
+            (0.05, 0.19, 0), (0.034, 0.215, 0), (0.044, 0.225, 0), (0.03, 0.26, 0), (0.008, 0.3, 0), (0.014, 0.315, 0), (0.0, 0.33, 0)]
+    body = ring_of("dallah", [(r * s_, z * s_, k) for r, z, k in prof], [brass], seg=16, uv_size=0.2)
+    # The spout rises from the belly in a long beak.
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.022 * s_, radius2=0.008 * s_, depth=0.2 * s_,
+                                    location=(0.1 * s_, 0, 0.17 * s_), rotation=(0, math.radians(38), 0))
+    sp = bpy.context.active_object
+    sp.data.materials.append(brass)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.06 * s_, minor_radius=0.007 * s_, major_segments=12, minor_segments=4,
+                                     location=(-0.07 * s_, 0, 0.16 * s_), rotation=(math.radians(90), 0, 0))
+    h = bpy.context.active_object
+    h.data.materials.append(brass)
+    o = join([body, sp, h], "dallah")
+    o.rotation_euler[2] = rot
+    o.location = (x, y, 0)
+    bpy.ops.object.transform_apply(location=True, rotation=True)
+    return o
+
+
+def make_coffee_table():
+    """A coffee seller's low table in the souq: a palm-wood top on four turned legs with a low
+    stretcher, three brass coffee pots of different sizes, a round brass tray of small cups and a
+    clay incense burner. Replaces a table of bare boxes."""
+    rng = random.Random(9)
+    wood = pbr("ctable_wood", "weathered_brown_planks", scale=0.45, tint=(0.6, 0.45, 0.32))
+    brass = plain("brass", (0.62, 0.42, 0.14), 0.32, 1.0)
+    pal = palette("coffee_bits", [(0.88, 0.85, 0.78), (0.45, 0.2, 0.1), (0.08, 0.06, 0.05)])
+    W, D, H = 1.25, 0.75, 0.45
+    parts = [box("top", (W, D, 0.05), (0, 0, H - 0.025), wood, 0.01)]
+    for x in (-W / 2 + 0.07, W / 2 - 0.07):
+        for y in (-D / 2 + 0.07, D / 2 - 0.07):
+            leg = ring_of("leg", [(0.0, 0.0, 0), (0.03, 0.0, 0), (0.035, 0.03, 0), (0.025, 0.08, 0), (0.038, 0.2, 0),
+                                  (0.025, 0.32, 0), (0.035, 0.38, 0), (0.035, H - 0.05, 0), (0.0, H - 0.05, 0)], [wood], seg=8, uv_size=0.5)
+            leg.location = (x, y, 0)
+            parts.append(leg)
+    for y in (-D / 2 + 0.07, D / 2 - 0.07):
+        parts.append(box("stretcher", (W - 0.14, 0.03, 0.04), (0, y, 0.12), wood, 0.004))
+    table = join(parts, "table")
+    goods = [dallah(-0.38, 0.12, 1.25, brass, 0.4), dallah(-0.1, 0.18, 1.0, brass, -0.3), dallah(0.36, -0.15, 0.85, brass, 2.6)]
+    # The tray, raised a little on its foot, and the cups on it.
+    tray = ring_of("tray", [(0.0, 0.0, 0), (0.18, 0.0, 0), (0.19, 0.02, 0), (0.2, 0.025, 0), (0.18, 0.012, 0), (0.0, 0.012, 0)], [brass], seg=20, uv_size=0.3)
+    tray.location = (0.12, 0.1, 0)
+    goods.append(tray)
+    for k in range(7):
+        a = k / 7 * math.tau + rng.uniform(-0.15, 0.15)
+        r = 0.11 if k else 0.0
+        cup = ring_of("cup", [(0.0, 0.0, 0), (0.017, 0.0, 0), (0.022, 0.035, 0), (0.026, 0.045, 0), (0.02, 0.045, 0), (0.0, 0.03, 0)], [pal], seg=10)
+        palette_uv(cup, pal, 0)
+        cup.location = (0.12 + math.cos(a) * r, 0.1 + math.sin(a) * r, 0.013)
+        goods.append(cup)
+    # A clay incense burner (mabkhara): a stepped foot, a square body flaring to a bowl.
+    mb = ring_of("mabkhara", [(0.0, 0.0, 0), (0.05, 0.0, 0), (0.05, 0.02, 0), (0.03, 0.03, 0), (0.035, 0.1, 0), (0.06, 0.14, 0),
+                              (0.055, 0.15, 0), (0.0, 0.13, 0)], [pal], seg=4, uv_size=0.3)
+    palette_uv(mb, pal, 1)
+    mb.rotation_euler[2] = math.radians(45)
+    mb.location = (0.42, 0.18, 0)
+    goods.append(mb)
+    g = join(goods, "goods")
+    bpy.ops.object.shade_smooth()
+    g.location.z = H
+    bpy.ops.object.select_all(action="DESELECT")
+    g.select_set(True)
+    bpy.context.view_layer.objects.active = g
+    bpy.ops.object.transform_apply(location=True)
+    return join([table, g], "coffee_table_01")
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -1053,7 +1126,7 @@ def main():
                       ("sadu_hanging_01", make_sadu_hanging), ("sadu_hanging_02", lambda: make_sadu_hanging(1)),
                       ("rolled_rugs_01", make_rolled_rugs),
                       ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks),
-                      ("najdi_well_01", make_najdi_well)):
+                      ("najdi_well_01", make_najdi_well), ("coffee_table_01", make_coffee_table)):
         if only and pid not in only:
             continue
         clear()

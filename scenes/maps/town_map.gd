@@ -19,7 +19,6 @@ const RESERVED := [[-28.0, -17.5, -28.0, -17.5]]
 ## Two looks (souq_stall_02 in other cloth and goods), every other stall.
 const STALL_MODELS := ["souq_stall_01", "souq_stall_02"]
 const STALL_SHIFT := Vector3(0.0, 0.0, -0.27)
-const GOODS := ["ceramic_pot", "ceramic_vase_01", "ceramic_vase_03", "brass_pot_01", "jug_01"]
 ## The covered souq: the east-west street from x = SOUQ_X.x to SOUQ_X.y, roofed between the house
 ## fronts (|z| < SOUQ_Z) at SOUQ_H.
 const SOUQ_X := Vector2(20.0, 44.0)
@@ -565,16 +564,11 @@ func _souq(batch: MeshBatch) -> void:
 				if grain and rng.randf() < 0.6:
 					goods.get_or_add(grain, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3(0.75, 0.0, -sz * 0.15)))
 			1:
-				# A low table of pots and jugs.
-				put.call(NajdiHouse.wood, at + Vector3(0, 0.42, 0), Vector3(1.25, 0.06, 0.75), wood_col)
-				for lx: float in [-0.55, 0.55]:
-					for lz: float in [-0.3, 0.3]:
-						put.call(NajdiHouse.wood, at + Vector3(lx, 0.2, lz), Vector3(0.06, 0.4, 0.06), wood_col)
-				for j in rng.randi_range(3, 5):
-					var m := MapKit.mesh(GOODS[rng.randi() % GOODS.size()])
-					if m:
-						goods.get_or_add(m, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
-							at + Vector3(rng.randf_range(-0.5, 0.5), 0.45, rng.randf_range(-0.25, 0.25))))
+				# A coffee seller's low table: brass coffee pots, a tray of cups and an incense burner
+				# (made in Blender: tools/assets/blender/make_props.py), its front to the street.
+				var table := MapKit.mesh("coffee_table_01")
+				if table:
+					goods.get_or_add(table, []).append(Transform3D(Basis(Vector3.UP, PI if sz < 0.0 else 0.0), at))
 			_:
 				# Rolled Sadu rugs tied on the ground, and one hung on the wall behind from its rod
 				# (made in Blender, tools/assets/blender/make_props.py), facing into the souq.

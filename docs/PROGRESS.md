@@ -13520,3 +13520,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   beam, the rope over it to a leather bucket on a wooden hoop and its other end tied to a post.
 - 1,634 triangles; same size as the collision cylinder. tools/town_showcase.gd has a "well" view.
 - Unit 579, match 45, op 61 checks: all pass.
+
+## 2026-12-12 - Coffee sellers' tables in the souq
+
+- The souq's "table" displays were a flat box with a few grey pots. Now coffee_table_01
+  (make_props.py's make_coffee_table): a low wooden table on turned legs with stretchers, three
+  brass dallahs of different sizes, a round tray with seven small cups and an incense burner.
+  Brass is a metallic material (plain() takes a metal value now).
+- 3,316 triangles, drawn through the souq's goods MultiMesh like the other wares. The unused
+  GOODS list was removed. tools/town_showcase.gd has a "coffee" view.
+- Unit 579, match 45, op 61 checks: all pass.
