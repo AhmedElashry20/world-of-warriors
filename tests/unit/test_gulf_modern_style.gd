@@ -1,0 +1,71 @@
+extends TestCase
+## The modern Gulf districts (Abu Dhabi's Qasr Al Hosn, Riyadh's Al-Olaya, Jeddah's Al-Hamra) grown
+## from OpenStreetMap and Microsoft's footprints (tools/maps/gulf_modern_grow.py, data/maps_grow/):
+## big, the fighting area where it was, real streets with their names, the sea where the coast is,
+## nothing standing in it, and every mosque closed to fighting.
+
+const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
+const CITIES := {
+	"abudhabi": {"centre": Vector2(-106.55, -86.9), "sea": Vector2(-1100.0, -412.0)},
+	"riyadh_olaya": {"centre": Vector2(-256.2, -117.45), "sea": null},
+	"jeddah_hamra": {"centre": Vector2(-297.75, -232.7), "sea": Vector2(-1000.0, -100.0)},
+}
+
+
+func test_grown_from_the_real_city() -> void:
+	for city: String in CITIES:
+		var c := CityMap.new()
+		c.build(city, true)
+		var size: Array = c.data["size"]
+		check(c.data.get("gulf_grown", false), "%s: grown" % city)
+		check(float(size[0]) >= 2000.0 and float(size[1]) >= 2000.0, "%s: at least 2 x 2 km (%s)" % [city, size])
+		check(c.data["buildings"].size() > 1000, "%s: over 1000 buildings (%d)" % [city, c.data["buildings"].size()])
+		check(c.play_centre().distance_to(CITIES[city]["centre"]) < 1.0, "%s: the fighting area stays where it was (%s)" % [city, c.play_centre()])
+		check(not c._in_water(c.play_centre()), "%s: the fighting area's middle is dry" % city)
+		if CITIES[city]["sea"] != null:
+			check(c._in_water(CITIES[city]["sea"]), "%s: the sea off the coast" % city)
+		var named := 0
+		for s: Dictionary in c.data["streets"]:
+			named += 1 if String(s.get("name_ar", s.get("name", ""))) != "" else 0
+		check(named > 40, "%s: streets with their names (%d)" % [city, named])
+		var wet := 0
+		var mosques := 0
+		var closed := 0
+		var real := 0
+		for b: Dictionary in c.data["buildings"]:
+			if String(b.get("src", "")) != "gen":
+				continue
+			real += 1 if int(b.get("fp", 0)) in [1, 3] else 0
+			var mid := Vector2.ZERO
+			for q: Array in b["poly"]:
+				mid += Vector2(q[0], q[1])
+			mid /= (b["poly"] as Array).size()
+			if c._in_water(mid):
+				wet += 1
+			if b["kind"] == "mosque":
+				mosques += 1
+				for nc: PackedVector2Array in c.no_combat:
+					if Geometry2D.is_point_in_polygon(mid, nc):
+						closed += 1
+						break
+		check(real > 500, "%s: real buildings round the district (%d)" % [city, real])
+		check(wet == 0, "%s: none stands in the water (%d)" % [city, wet])
+		check(mosques > 5 and closed == mosques, "%s: every mosque closed to fighting (%d of %d)" % [city, closed, mosques])
+		c.free()
+
+
+## Shops only under the buildings the map or the main roads give them (GulfStyle.modern_shops).
+func test_shops_where_the_city_has_them() -> void:
+	var c := CityMap.new()
+	c.build("riyadh_olaya", true)
+	var with := 0
+	var without := 0
+	for b: Dictionary in c.data["buildings"]:
+		if String(b.get("src", "")) != "gen":
+			continue
+		if GulfStyle.modern_shops(b):
+			with += 1
+		else:
+			without += 1
+	check(with > 100 and without > 100, "riyadh_olaya: shops under some buildings (%d), not all (%d)" % [with, without])
+	c.free()

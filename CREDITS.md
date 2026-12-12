@@ -181,3 +181,13 @@ tools/assets/hijazi_sign_atlas.py.
 | Data | Author | Source | License |
 |---|---|---|---|
 | Building outlines of Jeddah's Al-Balad (`data/maps_grow/jeddah_footprints.json`, by tools/maps/hijazi_footprints.py) | Microsoft (Global ML Building Footprints) | https://github.com/microsoft/GlobalMLBuildingFootprints | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+
+Abu Dhabi (Qasr Al Hosn), Riyadh (Al-Olaya) and Jeddah (Al-Hamra), the "gulf_modern" style: the
+city round each real district was built for World of Warriors by tools/maps/gulf_modern_grow.py.
+Its streets (with their names), buildings (with their levels), mosques, shops, coastline and ponds
+are OpenStreetMap's (© OpenStreetMap contributors, ODbL 1.0; BBBike extracts of Abu Dhabi, Riyadh
+and Jeddah of 2026-12-12, kept cut to each city in tools/maps/osm_gulf/); where the map has no
+building, Microsoft Global ML Building Footprints (2026-02-03 release, ODbL 1.0: UnitedArabEmirates
+tile 123023301, KingdomofSaudiArabia tiles 122310111 and 123022032, kept cut to each city in
+tools/maps/footprints/). Heights the map lacks, the towers along Riyadh's and Jeddah's main roads
+and the mosques of the neighbourhoods with none on the map are made up.
