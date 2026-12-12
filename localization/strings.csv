@@ -1208,3 +1208,41 @@ wardrobe.c_maroon,Maroon,عنابي
 wardrobe.c_black,Black,أسود
 wardrobe.c_brown,Brown,بني
 wardrobe.c_tan,Tan,بيج
+touch.exit,Exit,خروج
+touch.saved,Layout saved,اتحفظ ترتيب الأزرار
+touch.reset_note,Back to the default layout. Press Save to keep it,رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت
+touch.unsaved,Save the changes before you leave?,تحفظ التعديلات قبل ما تخرج؟
+touch.save_exit,Save and exit,حفظ وخروج
+touch.discard,Exit without saving,خروج بدون حفظ
+touch.stay,Stay,رجوع للتعديل
+touch.name_stick,Move,التحرك
+touch.name_fire,Fire,إطلاق
+touch.name_fire_l,Left fire,إطلاق يسار
+touch.name_aim,Aim,تصويب
+touch.name_jump,Jump,قفز
+touch.name_crouch,Crouch,انحناء
+touch.name_prone,Prone,انبطاح
+touch.name_reload,Reload,تعبئة
+touch.name_grenade,Throw,رمي
+touch.name_smoke,Throwable,نوع القنبلة
+touch.name_swap,Switch weapon,تبديل السلاح
+touch.name_use,Use,استخدام
+touch.name_heal,Heal,علاج
+touch.name_boost,Boost,منشّط
+touch.name_falcon,Falcon,الصقر
+touch.name_pause,Settings,الإعدادات
+touch.name_map,Map,الخريطة
+touch.name_view,View,المنظور
+touch.name_look,Free look,نظرة حرة
+touch.name_lean_l,Lean left,ميل يسار
+touch.name_lean_r,Lean right,ميل يمين
+touch.name_bag,Backpack,الشنطة
+touch.name_talk,Mic,الميكروفون
+settings.touch_icon_style,Button icons,شكل أيقونات الأزرار
+settings.icons_line,Thin lines,خطوط رفيعة
+settings.icons_flat,Flat,مصمتة
+settings.icons_real,Realistic,واقعية
+credit.osm,"© OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright)",© مساهمو OpenStreetMap، برخصة ODbL 1.0 (openstreetmap.org/copyright)
+credit.footprints,"Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0",مخططات المباني: Microsoft Global ML Building Footprints، برخصة ODbL 1.0
+credit.osm_short,Map data © OpenStreetMap contributors,بيانات الخريطة © مساهمو OpenStreetMap
+settings.sound_marks,Show the direction of enemy footsteps and shots,اتجاه خطوات وضرب الأعداء حوالين النيشان

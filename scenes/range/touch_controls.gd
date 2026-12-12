@@ -17,6 +17,8 @@ signal talk_changed(held: bool)
 ## in their spread: > 1 apart, < 1 together, about `centre`).
 signal map_drag(relative: Vector2)
 signal map_pinch(ratio: float, centre: Vector2)
+## A short tap on the open map, with no drag or pinch (a marker set there, or taken off).
+signal map_tap(at: Vector2)
 
 ## A tap that is not on a button and not the stick: the HUD's own tappable parts (a weapon slot,
 ## the grenade, the minimap) get first look; it returns true when it took the tap.
@@ -29,6 +31,11 @@ var map_rect := Rect2():
 			map_rect = r
 			queue_redraw()
 var _map_fingers := {}
+## Each map finger's [where it went down, when (ms), whether it moved or pinched]: a tap is one
+## that did neither and was let go soon.
+var _map_down := {}
+const TAP_SLOP := 14.0
+const TAP_MS := 450
 ## Driving a car: only the stick (to drive), the use button (to get out), the map, the view and
 ## pause are shown (as PUBG's driving screen drops the weapon buttons).
 var driving := false:
@@ -383,6 +390,11 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					talk_changed.emit(true)
 		elif map_rect.has_point(at):
 			_map_fingers[finger] = at
+			_map_down[finger] = [at, Time.get_ticks_msec(), _map_fingers.size() > 1]
+			# A second finger makes it a pinch for both.
+			for f: int in _map_down:
+				if _map_fingers.size() > 1:
+					(_map_down[f] as Array)[2] = true
 		elif tap_handler.is_valid() and tap_handler.call(at):
 			pass
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
@@ -414,6 +426,11 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				grenade_ready = false
 		_fingers.erase(finger)
 		_drag_us.erase(finger)
+		if _map_down.has(finger):
+			var went: Array = _map_down[finger]
+			if not went[2] and Time.get_ticks_msec() - int(went[1]) < TAP_MS and at.distance_to(went[0]) < TAP_SLOP:
+				map_tap.emit(at)
+			_map_down.erase(finger)
 		_map_fingers.erase(finger)
 	queue_redraw()
 
@@ -428,6 +445,8 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 	if _map_fingers.has(finger):
 		var before: Vector2 = _map_fingers[finger]
 		_map_fingers[finger] = at
+		if _map_down.has(finger) and at.distance_to((_map_down[finger] as Array)[0]) >= TAP_SLOP:
+			(_map_down[finger] as Array)[2] = true
 		var others: Array = _map_fingers.keys().filter(func(f: int) -> bool: return f != finger)
 		if others.is_empty():
 			map_drag.emit(relative)
@@ -540,7 +559,7 @@ func _draw() -> void:
 	var s := _scale()
 	var a := Settings.touch_opacity
 	var edge := Color(1, 1, 1, 0.38 * a)
-	var fill := Color(0.05, 0.06, 0.07, 0.22 * a)
+	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
 	# The stick: where the thumb is, else resting at home so it is always there to find.
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
 	draw_circle(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
@@ -582,6 +601,19 @@ func _draw() -> void:
 		draw_circle(c, r, lit if on else fill)
 		draw_arc(c, r - 0.8 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.9 * a) if on else edge, 1.6 * s, true)
 		_symbol(b[0], c, r * 0.5, s)
+		# Laying them out, each button's name under it, in the player's language (PUBG's editor).
+		if editing:
+			_caption(tr("touch.name_" + b[0]), c + Vector2(0, r + 16.0 * s), s)
+	if editing:
+		_caption(tr("touch.name_stick"), origin + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
+
+
+func _caption(text: String, at: Vector2, s: float) -> void:
+	var font := get_theme_default_font()
+	var fs := int(round(14.0 * s))
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_rect(Rect2(at + Vector2(-w * 0.5 - 6.0, -fs - 2.0), Vector2(w + 12.0, fs + 8.0)), Color(0, 0, 0, 0.45))
+	draw_string(font, at + Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.93, 0.88))
 
 
 ## The buttons' symbols, drawn smooth (antialiased) and filled where a shape reads better than
@@ -619,13 +651,16 @@ func _icon_for(kind: String) -> Texture2D:
 	var name := _icon_name(kind)
 	if name == "":
 		return null
-	# The owner's realistic icons when chosen in the settings (and there is one), drawn in their
-	# own colours; else his flat white ones.
+	# The thin line pictures (the default), the owner's flat white ones or his realistic ones, as
+	# chosen in the settings; a style without this picture falls back to his flat one.
 	var real := "res://assets/ui/icons_real/%s.png" % name
-	if Settings.touch_real_icons and ResourceLoader.exists(real):
+	var line := "res://assets/ui/icons_line/%s.png" % name
+	if Settings.touch_icon_style == 2 and ResourceLoader.exists(real):
 		name = "real:" + name
+	elif Settings.touch_icon_style == 0 and ResourceLoader.exists(line):
+		name = "line:" + name
 	if not _button_icons.has(name):
-		var path := real if name.begins_with("real:") else "res://assets/ui/icons/%s.png" % name
+		var path := real if name.begins_with("real:") else (line if name.begins_with("line:") else "res://assets/ui/icons/%s.png" % name)
 		var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 		_button_icons[name] = tex
 		# The part of it the shape takes (the pictures have wide empty margins): drawn alone.
@@ -638,13 +673,17 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 	var w := 3.2 * s
 	var icon := _icon_for(kind)
 	if icon:
-		var real := Settings.touch_real_icons and _button_icons.has("real:" + _icon_name(kind))
+		var real := Settings.touch_icon_style == 2 and _button_icons.has("real:" + _icon_name(kind))
+		var line := not real and Settings.touch_icon_style == 0 and _button_icons.has("line:" + _icon_name(kind))
 		if real:
 			col = Color(1, 1, 1, Settings.touch_opacity)
+		elif line:
+			# A soft light grey, as the phone shooters draw their line icons.
+			col = Color(0.93, 0.93, 0.9, 0.92 * Settings.touch_opacity)
 		# The shape fitted into 55% of the button across (the big fire button's 40%; `r` is half the
 		# button's radius): at 35% (before 2026-12-12) the owner could not make out the figures on his
 		# phone.
-		var region: Rect2 = _icon_regions.get(("real:" if real else "") + _icon_name(kind), Rect2())
+		var region: Rect2 = _icon_regions.get(("real:" if real else ("line:" if line else "")) + _icon_name(kind), Rect2())
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
 		# (The lying figure is long and flat: it takes 75% across, to be seen.)

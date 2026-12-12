@@ -34,6 +34,11 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 	r._button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	r._button.pressed.connect(func() -> void: r.pressed.emit())
 	r._button.draw.connect(r._draw_icon)
+	UIKit.press_feel(r._button, 0.9)
+	r._button.pressed.connect(func() -> void:
+		var gs: Node = r.get_tree().root.get_node_or_null("GameState") if r.is_inside_tree() else null
+		if gs:
+			gs.ui_sound("click"))
 	r.add_child(r._button)
 	var cap := Label.new()
 	cap.text = caption_key

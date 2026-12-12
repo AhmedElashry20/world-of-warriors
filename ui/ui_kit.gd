@@ -26,7 +26,45 @@ static func button(text: String, on_press: Callable, variation: StringName = &""
 		var gs: Node = b.get_tree().root.get_node_or_null("GameState") if b.is_inside_tree() else null
 		if gs:
 			gs.ui_sound(sound))
+	press_feel(b)
 	return b
+
+
+## A press you feel: the button sinks a little under the finger and springs back when let go, as
+## the phone shooters' buttons do. (Scale only: the containers place and size it.)
+static func press_feel(b: Control, sink := 0.94) -> void:
+	b.resized.connect(func() -> void: b.pivot_offset = b.size * 0.5)
+	b.pivot_offset = b.size * 0.5
+	var tween_to := func(to: float, time: float, spring: bool) -> void:
+		if not b.is_inside_tree():
+			return
+		var old: Tween = b.get_meta(&"press_tween", null)
+		if old and old.is_valid():
+			old.kill()
+		var t := b.create_tween()
+		if spring:
+			t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			t.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(b, "scale", Vector2.ONE * to, time)
+		b.set_meta(&"press_tween", t)
+	if b is BaseButton:
+		(b as BaseButton).button_down.connect(func() -> void: tween_to.call(sink, 0.07, false))
+		(b as BaseButton).button_up.connect(func() -> void: tween_to.call(1.0, 0.22, true))
+
+
+## A panel coming in: fades up from clear and rises a few pixels, quickly (0.2 s).
+static func fade_in(c: CanvasItem, rise := 14.0) -> void:
+	if not c.is_inside_tree():
+		return
+	c.modulate.a = 0.0
+	var t := c.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(c, "modulate:a", 1.0, 0.2)
+	if c is Control and rise > 0.0 and not (c.get_parent() is Container):
+		var ctl := c as Control
+		var y := ctl.position.y
+		ctl.position.y = y + rise
+		t.tween_property(ctl, "position:y", y, 0.22)
 
 
 static func vbox(sep: int = 10) -> VBoxContainer:

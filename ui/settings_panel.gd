@@ -108,6 +108,7 @@ func _ready() -> void:
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
 	_slider("settings.music_volume", 0.0, 1.0, 0.05, Settings.music_volume, "music_volume")
 	_toggle("settings.voice_mic", Settings.voice_mic, "voice_mic")
+	_toggle("settings.sound_marks", Settings.sound_marks, "sound_marks")
 
 	# The controls: the mouse, and on touch screens the phone's own.
 	_page = _pages[CONTROLS]
@@ -138,16 +139,10 @@ func _ready() -> void:
 		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
 		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
 		_toggle("settings.touch_left_fire", Settings.touch_left_fire, "touch_left_fire")
-		_toggle("settings.touch_real_icons", Settings.touch_real_icons, "touch_real_icons")
+		_choice("settings.touch_icon_style", ["settings.icons_line", "settings.icons_flat", "settings.icons_real"], Settings.touch_icon_style,
+				func(i: int) -> void: Settings.set_value("touch_icon_style", i))
 		_toggle("settings.touch_more_buttons", Settings.touch_more_buttons, "touch_more_buttons")
-		var edit := UIKit.button("touch.edit", func() -> void:
-			var ed := TouchLayoutEditor.new()
-			# Over everything on screen (the menu or the match).
-			var layer := CanvasLayer.new()
-			layer.layer = 120
-			get_tree().root.add_child(layer)
-			layer.add_child(ed)
-			ed.closed.connect(layer.queue_free))
+		var edit := UIKit.button("touch.edit", func() -> void: open_touch_editor())
 		edit.custom_minimum_size.y = 54
 		_page.add_child(edit)
 
@@ -255,3 +250,35 @@ func _refresh_values() -> void:
 				lb.text = Loc.num(sl.value) + "°"
 			_:
 				lb.text = Loc.pct(sl.value * 100.0, 0)
+
+
+## The phone buttons' layout editor, over everything on screen (the menu or the match), as a screen
+## of its own: the menu or pause screen that holds these settings is hidden while the editor is up,
+## so only the buttons show over the game (or the lobby) behind, and comes back when it closes.
+func open_touch_editor() -> TouchLayoutEditor:
+	var ed := TouchLayoutEditor.new()
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	get_tree().root.add_child(layer)
+	layer.add_child(ed)
+	# Everything on that screen but a 3D view (the lobby's scene stays behind, as the match does).
+	var hidden: Array[CanvasItem] = []
+	for part in _screen_root().get_children():
+		if part is CanvasItem and not part is SubViewportContainer and (part as CanvasItem).visible:
+			(part as CanvasItem).visible = false
+			hidden.append(part)
+	ed.closed.connect(func() -> void:
+		for part in hidden:
+			if is_instance_valid(part):
+				part.visible = true
+		layer.queue_free())
+	return ed
+
+
+## The whole screen these settings sit on: the top Control under a CanvasLayer (or the window).
+func _screen_root() -> CanvasItem:
+	var node: Node = self
+	while node.get_parent() != null and not (node.get_parent() is CanvasLayer) \
+			and node.get_parent() != get_tree().root and node.get_parent() is CanvasItem:
+		node = node.get_parent()
+	return node as CanvasItem

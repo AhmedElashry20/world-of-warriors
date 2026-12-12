@@ -59,6 +59,22 @@ var full := false
 const MAP_ZOOM_MAX := 5.0
 var map_zoom := 1.0
 var map_pan := Vector2.ZERO
+## The whole map's last drawing transform (image pixels to this control), for a tap's world point.
+var _full_xf := Transform2D.IDENTITY
+## The map as seen from straight above (the owner, Dec 12: "شكل الخريطه تكون نفس الواقع"): once the
+## district is built, an orthographic camera high over it renders the real streets, roofs, palms
+## and cars into the image (0: to do, 1: rendering, 2: done), then the buildings' shadows are laid
+## over it from their heights on a worker.
+var _aerial := 0
+var _shaded := false
+## The district's map data comes from OpenStreetMap (its credit stays on the whole map).
+var _credit := false
+## The streets (CityMap.minimap_roads) in image pixels: [points, width in metres].
+var _roads: Array = []
+const WAYPOINT := Color(0.36, 0.9, 0.56)
+## Mouse: where the left button went down on the open map, and whether it has dragged since.
+var _mouse_down := Vector2.INF
+var _mouse_moved := false
 
 
 func _ready() -> void:
@@ -113,6 +129,48 @@ func _input(event: InputEvent) -> void:
 			zoom_map(1.15, event.position - global_position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_map(1.0 / 1.15, event.position - global_position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_mouse_down = event.position
+			_mouse_moved = false
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _mouse_down != Vector2.INF:
+		if not _mouse_moved:
+			tap_map(event.position - global_position)
+		_mouse_down = Vector2.INF
+	elif event is InputEventMouseMotion and _mouse_down != Vector2.INF and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if _mouse_moved or event.position.distance_to(_mouse_down) > 8.0:
+			_mouse_moved = true
+			drag_map(event.relative)
+
+
+## A tap on the open map at `at` (a point in this control): the marker set there, or taken off
+## when the tap lands on it.
+func tap_map(at: Vector2) -> void:
+	if not full or _tex == null or session == null or not Rect2(Vector2.ZERO, size).has_point(at):
+		return
+	var now: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF
+	if now != Vector3.INF and (_full_xf * to_pixel(now, _corner, _px)).distance_to(at) < 26.0:
+		session.set("waypoint", Vector3.INF)
+	else:
+		var px := _full_xf.affine_inverse() * at
+		session.set("waypoint", Vector3(_corner.x + px.x * _px, 0.0, _corner.y + px.y * _px))
+	var gs := get_tree().root.get_node_or_null("GameState")
+	if gs and gs.has_method("ui_sound"):
+		gs.ui_sound("click")
+	queue_redraw()
+
+
+## A map pin: a disc on a point, its tip at `tip`.
+static func draw_pin(ci: CanvasItem, tip: Vector2, r: float, col: Color) -> void:
+	var c := tip - Vector2(0, r * 1.9)
+	var body := PackedVector2Array([tip])
+	for k in 25:
+		var a := deg_to_rad(30.0 - k * 10.0)
+		body.append(c + Vector2(cos(a), sin(a)) * r)
+	var outline := body.duplicate()
+	outline.append(tip)
+	ci.draw_colored_polygon(body, col)
+	ci.draw_polyline(outline, Color(0, 0, 0, 0.75), 1.6, true)
+	ci.draw_circle(c, r * 0.38, Color(0.05, 0.08, 0.06, 0.9))
 
 
 static func shade(h: float) -> Color:
@@ -147,6 +205,10 @@ func _process_timed(_dt: float) -> void:
 	var map: Node = session.get("map") if session else null
 	if map and map != _for_map and p:
 		_for_map = map
+		_aerial = 0
+		_shaded = false
+		_credit = false
+		_roads = []
 		# A big map (a city district) gives the area a player can see from inside its fighting
 		# area, imaged with coarser pixels, about 900 a side at most.
 		var area := Rect2(-EXTENT, -EXTENT, EXTENT * 2.0, EXTENT * 2.0)
@@ -177,6 +239,7 @@ func _process_timed(_dt: float) -> void:
 			# the main thread; cut and scaled on the worker), else the heights.
 			var mm: Array = map.call("match_map") if map.has_method("match_map") else []
 			_osm = not mm.is_empty()
+			_credit = true
 			if mm.is_empty():
 				_task = WorkerThreadPool.add_task(_make_from_data.bind(map, _corner, _px, _side), false, "minimap")
 			else:
@@ -189,7 +252,147 @@ func _process_timed(_dt: float) -> void:
 			_tex = ImageTexture.create_from_image(_img)
 	if _img and not _todo.is_empty():
 		_build_rows()
+	if map and _aerial == 0 and _task < 0 and map.get("facades_pending") != true:
+		_take_aerial(map)
+	# The buildings' shadows over the picture from above: a district's heights from its data, the
+	# town's from the rays once they are all cast.
+	if _aerial == 2 and not _shaded and _task < 0 and (map.has_method("minimap_heights") or _todo.is_empty()):
+		_shaded = true
+		var hs := PackedFloat32Array() if map.has_method("minimap_heights") else _heights.duplicate()
+		_task = WorkerThreadPool.add_task(_shade.bind(_img.duplicate(), hs, map if hs.is_empty() else null, _corner, _px, _side, _sun_step(map)), false, "minimap shadows")
 	queue_redraw()
+
+
+## Renders the map from straight above (see _aerial) into the image, then the streets' lines.
+func _take_aerial(map: Node) -> void:
+	_aerial = 1
+	await get_tree().create_timer(1.0).timeout
+	if map != _for_map or not is_instance_valid(map) or not session:
+		_aerial = 0
+		return
+	var res := clampi(_side, 256, 1024)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(res, res)
+	vp.world_3d = (session as Node3D).get_world_3d()
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.size = _side * _px
+	var mid := _corner + Vector2.ONE * (_side * _px * 0.5)
+	# High over the tallest tower, looking straight down: north (-z) up, east (+x) right.
+	cam.position = Vector3(mid.x, 420.0, mid.y)
+	cam.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	cam.near = 1.0
+	cam.far = 520.0
+	# The world's light and colour without the haze (from 420 m up it would cover everything).
+	var env_src: Environment = vp.world_3d.environment if vp.world_3d.environment else vp.world_3d.fallback_environment
+	if env_src:
+		var env: Environment = env_src.duplicate()
+		env.fog_enabled = false
+		env.volumetric_fog_enabled = false
+		env.ssr_enabled = false
+		env.glow_enabled = false
+		if map.get("night") == true:
+			env.tonemap_exposure *= 2.4
+		cam.environment = env
+	vp.add_child(cam)
+	add_child(vp)
+	cam.make_current()
+	# Every building in full (no far proxies) for this one picture.
+	var was := -1.0
+	if map.has_method("set_view") and map.get("detail_distance") != null:
+		was = float(map.get("detail_distance"))
+		map.call("set_view", 0.0)
+	# Smoke, dust and sparks are left out (from above a fire's column lies across whole streets).
+	var hid: Array[Node3D] = []
+	for n in (session as Node).find_children("*", "GeometryInstance3D", true, false):
+		if (n is GPUParticles3D or n is CPUParticles3D) and (n as Node3D).visible:
+			(n as Node3D).visible = false
+			hid.append(n)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for n in hid:
+		if is_instance_valid(n):
+			n.visible = true
+	var img := vp.get_texture().get_image()
+	if was >= 0.0 and is_instance_valid(map):
+		map.call("set_view", was)
+	vp.queue_free()
+	if map != _for_map or img == null or img.is_empty():
+		_aerial = 0
+		return
+	img.convert(Image.FORMAT_RGB8)
+	if img.get_width() != _side:
+		img.resize(_side, _side, Image.INTERPOLATE_CUBIC)
+	# A touch of contrast and warmth: a photo from a plane, not a flat render.
+	img.adjust_bcs(0.98, 1.14, 1.06)
+	_img = img
+	_tex = ImageTexture.create_from_image(_img)
+	# The names on the owner's match map are gone: the minimap turns with the view again.
+	_osm = false
+	_aerial = 2
+	if map.has_method("minimap_roads"):
+		_roads = []
+		for r: Array in map.call("minimap_roads"):
+			var pts := PackedVector2Array()
+			var box := Rect2((r[0][0] - _corner) / _px, Vector2.ZERO)
+			for q: Vector2 in r[0]:
+				pts.append((q - _corner) / _px)
+				box = box.expand(pts[pts.size() - 1])
+			_roads.append([pts, float(r[1]), box.grow(float(r[1]) / _px + 2.0)])
+
+
+## The step (image pixels, one of 8 ways) the buildings' shadows fall along, and how far the light
+## drops for each step (metres): from the scene's sun, else the afternoon's.
+func _sun_step(map: Node) -> Array:
+	var dir := Vector3(-0.5, -0.7, -0.5)
+	for n in (session as Node).find_children("*", "DirectionalLight3D", true, false):
+		if (n as DirectionalLight3D).visible:
+			dir = -(n as DirectionalLight3D).global_basis.z
+			break
+	var flat := Vector2(dir.x, dir.z)
+	if flat.length() < 0.05:
+		return [Vector2i(1, 1), 100.0]
+	var step := Vector2i(roundi(flat.normalized().x), roundi(flat.normalized().y))
+	var metres := Vector2(step).length() * _px
+	var elev := atan2(-dir.y, flat.length())
+	return [step, metres * tan(clampf(elev, 0.35, 1.3))]
+
+
+## Worker thread: shadows laid over `img` from the heights `hs` (or the district `map`'s, read
+## here): a pixel is in shadow when something on its sun side stands higher than the light reaching
+## it. The shadow-casting height is carried along the sun's way, one pass.
+func _shade(img: Image, hs: PackedFloat32Array, map: Node, corner: Vector2, px: float, side: int, sun: Array) -> void:
+	if map != null:
+		hs = map.call("minimap_heights", corner, px, side)
+	if hs.size() != side * side:
+		_made = null
+		return
+	var step: Vector2i = sun[0]
+	var drop: float = sun[1]
+	var reach := PackedFloat32Array()
+	reach.resize(side * side)
+	var data := img.get_data()
+	var ys := range(side) if step.y >= 0 else range(side - 1, -1, -1)
+	var xs := range(side) if step.x >= 0 else range(side - 1, -1, -1)
+	for y: int in ys:
+		for x: int in xs:
+			var k := y * side + x
+			var h := maxf(hs[k], 0.0)
+			var sx := x - step.x
+			var sy := y - step.y
+			var lit := -1000.0
+			if sx >= 0 and sx < side and sy >= 0 and sy < side:
+				lit = reach[sy * side + sx] - drop
+			reach[k] = maxf(h, lit)
+			if lit > h + 0.3:
+				data[k * 3] = int(data[k * 3] * 0.6)
+				data[k * 3 + 1] = int(data[k * 3 + 1] * 0.62)
+				data[k * 3 + 2] = int(data[k * 3 + 2] * 0.7)
+	_made = Image.create_from_data(side, side, false, Image.FORMAT_RGB8, data)
 
 
 func _exit_tree() -> void:
@@ -257,13 +460,15 @@ func _build_rows() -> void:
 			var hit := space.intersect_ray(q)
 			var h: float = (hit["position"] as Vector3).y if not hit.is_empty() else -10.0
 			_heights[y * _side + x] = h
-			_img.set_pixel(x, y, shade(h))
+			if _aerial < 2:
+				_img.set_pixel(x, y, shade(h))
 		_done[y] = 1
-		_outline_row(y)
-		if y > 0:
-			_outline_row(y - 1)
+		if _aerial < 2:
+			_outline_row(y)
+			if y > 0:
+				_outline_row(y - 1)
 	var now := Time.get_ticks_msec()
-	if _todo.is_empty() or now - _refreshed > REFRESH_MS:
+	if _aerial < 2 and (_todo.is_empty() or now - _refreshed > REFRESH_MS):
 		_refreshed = now
 		_tex.update(_img)
 
@@ -321,14 +526,36 @@ func _draw() -> void:
 		centre = xf * to_pixel(where, _corner, _px)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)
-	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
+	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.97 if _aerial == 2 else 0.9))
+	# The streets drawn over it (the owner: "تحديد الطرق"): a pale line along each, thicker for
+	# the wide ones, the same width on screen whatever the zoom.
+	# (On the whole map only: the minimap is redrawn every frame on the phone, and the picture from
+	# above already shows the streets at that size.)
+	if full and not _roads.is_empty():
+		var seen := xf.affine_inverse() * Rect2(Vector2.ZERO, size)
+		# Each street at its own width (as a map app over a photo), never thinner than 2.5 screen
+		# pixels; the wide ones edged and with a gold middle line.
+		var per_px := xf.get_scale().x
+		for r: Array in _roads:
+			if not (r[2] as Rect2).intersects(seen):
+				continue
+			var wide := float(r[1]) >= 10.0
+			var w := maxf(float(r[1]) / _px * 0.8, 2.5 / per_px)
+			if wide:
+				draw_polyline(r[0], Color(0.12, 0.1, 0.08, 0.45), w + 2.0 / per_px, true)
+			draw_polyline(r[0], Color(0.97, 0.94, 0.86, 0.62 if wide else 0.5), w, true)
+			if wide:
+				draw_polyline(r[0], Color(0.98, 0.78, 0.36, 0.8), 1.5 / per_px, true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	if full and _osm:
+	if full:
+		_full_xf = xf
+	if full and _credit:
 		var font := UITheme.font()
 		var fs := int(maxf(11.0, size.y / 60.0))
+		var credit := tr("credit.osm_short")
 		var at := Vector2(8.0, size.y - 8.0)
-		draw_string(font, at + Vector2(1, 1), OSM_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
-		draw_string(font, at, OSM_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
+		draw_string(font, at + Vector2(1, 1), credit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
+		draw_string(font, at, credit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
 	# The owner's map icons (white on clear, tinted): `angle` turns one from pointing up.
 	var icon := func(name: String, world: Vector3, px: float, col: Color, angle := 0.0) -> bool:
 		var tex := _map_icon(name)
@@ -534,6 +761,27 @@ func _draw() -> void:
 			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
+	# The player's own marker: a pin where they tapped (held at the minimap's edge when off it),
+	# with the distance on the whole map.
+	var wp: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF
+	if wp != Vector3.INF:
+		var wsp := xf * to_pixel(wp, _corner, _px)
+		var inner_w := Rect2(Vector2.ZERO, size).grow(-12.0)
+		if not inner_w.has_point(wsp):
+			var mid_w := size * 0.5
+			var dir_w := wsp - mid_w
+			var kw := minf(absf(inner_w.size.x * 0.5 / maxf(absf(dir_w.x), 0.001)), absf(inner_w.size.y * 0.5 / maxf(absf(dir_w.y), 0.001)))
+			wsp = mid_w + dir_w * minf(kw, 1.0)
+		var pr := 8.0 if full else 5.5
+		draw_pin(self, wsp, pr, WAYPOINT)
+		if full:
+			var dist := Vector2(wp.x - where.x, wp.z - where.z).length()
+			var font_w := UITheme.font()
+			var label := tr("hud.metres").replace("%d", Loc.num(roundi(dist)))
+			var tw := font_w.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			var lp := wsp + Vector2(-tw * 0.5, -pr * 3.2)
+			draw_rect(Rect2(lp + Vector2(-5, -14), Vector2(tw + 10, 19)), Color(0, 0, 0, 0.6))
+			draw_string(font_w, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.95))
 	# Lost: no arrow; a dashed ring round the last place he was sure of, and the map darker.
 	if lost_now:
 		var r := 16.0 * (1.6 if full else 1.0)

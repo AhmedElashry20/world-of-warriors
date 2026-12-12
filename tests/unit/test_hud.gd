@@ -92,6 +92,37 @@ func test_map_fingers_and_hud_taps() -> void:
 	t.free()
 
 
+## A short tap on the open map (no drag, no second finger) sets a marker; a drag or a pinch does not.
+func test_map_tap() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.map_rect = Rect2(700, 50, 560, 560)
+	var taps: Array = []
+	t.map_tap.connect(func(at: Vector2) -> void: taps.append(at))
+	t._touch(3, Vector2(900, 300), true)
+	t._touch(3, Vector2(903, 302), false)
+	check(taps.size() == 1 and taps[0] == Vector2(903, 302), "a tap on the map: one marker where it was let go")
+	t._touch(3, Vector2(900, 300), true)
+	t._drag(3, Vector2(960, 300), Vector2(60, 0))
+	t._touch(3, Vector2(960, 300), false)
+	check(taps.size() == 1, "a drag is not a tap")
+	t._touch(3, Vector2(900, 300), true)
+	t._touch(4, Vector2(1000, 300), true)
+	t._touch(4, Vector2(1000, 300), false)
+	t._touch(3, Vector2(900, 300), false)
+	check(taps.size() == 1, "two fingers (a pinch) are not a tap")
+	t.free()
+
+
+## Enemies heard round the crosshair: a mark's direction is the view's (ahead at 0, right at 90).
+func test_sound_mark_direction() -> void:
+	check_near(HudCompass.gunfire_offset(0.0, Vector2(0, -10)), 0.0, "ahead (north, facing north)", 0.01)
+	check_near(HudCompass.gunfire_offset(0.0, Vector2(10, 0)), 90.0, "to the right (east)", 0.01)
+	check_near(HudCompass.gunfire_offset(90.0, Vector2(0, 10)), 90.0, "facing east, a sound south is to the right", 0.01)
+	var heard: Dictionary = load("res://scenes/range/range.gd").STEPS_HEARD
+	check(float(heard[2.0]) > float(heard[-14.0]), "a sprint is heard further than a crawl")
+
+
 ## The results' stage puts the best in the middle, the next either side (left to right).
 func test_stage_order() -> void:
 	check_eq(MatchHud.stage_order([1]), [1], "one: alone")

@@ -768,6 +768,18 @@ func minimap_area() -> Rect2:
 	return Rect2(_play_centre - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
+## The district's streets for the map: [points (PackedVector2Array, x east, z south), width in metres].
+func minimap_roads() -> Array:
+	var out: Array = []
+	for st: Dictionary in data["streets"]:
+		var pts := PackedVector2Array()
+		for q: Array in st["pts"]:
+			pts.append(Vector2(q[0], q[1]))
+		if pts.size() >= 2:
+			out.append([pts, float(st.get("width", 6.0))])
+	return out
+
+
 ## True when `at` stands inside a mosque's footprint.
 func in_no_combat(at: Vector3) -> bool:
 	return _mosque_at(Vector2(at.x, at.z)) >= 0
@@ -1526,13 +1538,15 @@ func _buildings() -> void:
 				_facade_jobs[key_w] = []
 			(_facade_jobs[key_w] as Array).append([poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door,
 				not walled and not great, _towers[_towers.size() - 1] if towers_new else []])
-		if kind == "mosque":
+		# Every house of worship, a church as a mosque (the owner, Dec 12: "سوى مساجد او كنائس"):
+		# closed, no fighting there and no one on it (out_of_mosque puts them down outside).
+		if kind == "mosque" or kind == "worship":
 			no_combat.append(poly)
 			var mbox := Rect2(poly[0], Vector2.ZERO)
 			for mq in poly:
 				mbox = mbox.expand(mq)
 			_no_combat_boxes.append(mbox.grow(0.01))
-			if not server_only and not great:
+			if kind == "mosque" and not server_only and not great:
 				_mosque_top(st, poly, h)
 	var body := StaticBody3D.new()
 	body.set_meta("surface", 2)

@@ -13602,3 +13602,41 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   client (protocol 33); bots dressed by their id, the same on every machine.
 
 **Test results** (Godot 4.7.2, cloud): unit 584 tests, 0 failed (new: `tests/unit/test_outfits.gd`).
+
+## 2026-12-12 — Polish for v12: Arabic everywhere, line icons, the layout editor's bar, the lobby
+
+**Completed** (the owner: "عاوز v12 يكون أفجر من بابجي"; "اي مكان فيه كتابه تكون بالعربي")
+- The Arabic font is the project's default font (`gui/theme/custom_font`) and carries the symbols
+  font (DejaVu Sans) as its fallback from its import, so every text has its glyphs from the first
+  frame, the dropdowns' own windows included. The maps' credits read in Arabic (the sources' and
+  licences' own names kept). `tests/unit/test_text_glyphs.gd` checks every string's characters.
+- The phone buttons' new look: thin line pictures (`assets/ui/icons_line`, traced from the owner's
+  flat icons), soft grey on a darker disc. Settings > Controls > "شكل أيقونات الأزرار" picks thin
+  lines, the owner's flat ones or his realistic ones.
+- The layout editor: a bar at the top (Save, Default layout, Exit, as PUBG's editor), a note when
+  saved, each button's Arabic name under it, and a question on Exit when the changes are not saved.
+- The pause panel has no weapon list any more ("وش فيدتها"): weapons come from the ground and the
+  loadout.
+- Buttons sink under the finger and spring back; panels fade in; the round icons click.
+- The lobby's backdrop: the fort's wall and gate at sunset (Poly Haven sky), sandbags, ammunition,
+  the pickup, a lit lantern and drifting dust.
+
+### 2026-12-12 (later) — The map from above, the marker, the editor's own screen, sounds round the crosshair
+- **The map looks like the place** (the owner: "شكل الخريطه تكون نفس الواقع"): once a district is built, an
+  orthographic camera 420 m over it renders the real roofs, streets, palms and cars into the map's image
+  (HudMinimap._take_aerial; smoke and dust left out, the haze off), then the buildings' shadows are laid over
+  it on a worker from their heights, along the scene's own sun (one pass, the casting height carried along
+  the light). The OpenStreetMap credit stays.
+- **Roads marked**: every street drawn over the picture at its own width (CityMap.minimap_roads), the wide
+  ones edged with a gold middle line; the same width on screen at any zoom.
+- **A marker**: a tap on the open map (touch: a short tap with no drag or pinch, TouchControls.map_tap;
+  mouse: a click) sets the player's own marker (Range.waypoint), a tap on it takes it off. Shown as a green
+  pin on the map (with the distance), the minimap (held at its edge) and the compass (with the distance).
+  The mouse now drags the open map too.
+- **The layout editor is its own screen**: opened from the settings (SettingsPanel.open_touch_editor), the
+  menu or pause screen behind is hidden while it is up, so only the buttons show over the lobby or the game.
+- **Enemies heard, round the crosshair** (the owner chose: never on the map, the direction alone): a short
+  white arc for steps (heard 32 m sprinting down to 6 m crawling), amber with a chevron for a shot (120 m),
+  fading over 1.4 s; off in Settings > Sound.
+- **Churches as mosques** (the owner: "سوى مساجد او كنائس"): every house of worship is closed, kept out of the
+  fighting, and anyone on one is put down outside it.

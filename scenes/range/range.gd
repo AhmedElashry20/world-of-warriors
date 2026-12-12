@@ -325,6 +325,9 @@ signal bounty_said(text: String)
 ## shown, when (msec), and the seconds they had left then.
 var bounty := Bounty.new()
 var wanted_id := 0
+## The player's own marker, set by a tap on the open map (Vector3.INF: none); shown on the map,
+## the minimap and the compass, with the distance to it.
+var waypoint := Vector3.INF
 var wanted_at := Vector3.INF
 var wanted_seen := 0
 var wanted_left := 0.0
@@ -448,6 +451,14 @@ var hurt_at := 0
 var hurt_marks: Array = []
 ## When each player's gunfire was last heard here (msec): the minimap shows them for a moment.
 var shot_seen := {}
+## Sounds the local player hears from enemies, for the marks round the crosshair (the owner, Dec
+## 12: footsteps never show on the map; the direction alone, for those playing without headphones):
+## id -> [when (ms), where, 0 a step or 1 a shot, loudness 0..1].
+var sound_marks := {}
+## How far an enemy's steps are heard, by how they move (sprinting, walking, crouched, prone), and
+## a shot.
+const STEPS_HEARD := {2.0: 32.0, -3.0: 22.0, -8.0: 12.0, -14.0: 6.0}
+const SHOT_HEARD := 120.0
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
 ## Largest distance between an own predicted grenade and the server's copy when it arrived (m).
@@ -698,6 +709,7 @@ func _ready() -> void:
 			touch.tap_handler = _hud.touch_tap
 			touch.map_drag.connect(func(rel: Vector2) -> void: _hud._minimap.drag_map(rel))
 			touch.map_pinch.connect(func(ratio: float, at: Vector2) -> void: _hud._minimap.zoom_map(ratio, at - _hud._minimap.global_position))
+			touch.map_tap.connect(func(at: Vector2) -> void: _hud._minimap.tap_map(at - _hud._minimap.global_position))
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -6388,6 +6400,7 @@ func _note_ducks(origin: Vector3, end: Vector3, shooter: int) -> void:
 func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
 	if loud:
 		shot_seen[shooter] = Time.get_ticks_msec()
+		_heard(shooter, origin, 1, SHOT_HEARD)
 	if _fx == null:
 		return
 	var p: NetPlayer = players.get(shooter)
@@ -6944,7 +6957,28 @@ func _footsteps() -> void:
 		# under the camera, well inside the steps' unit size, where the 3D voice boosts them.)
 		if p == local_player:
 			db -= 18.0
+		else:
+			_heard(id, pos, 0, float(STEPS_HEARD.get(db, 20.0)))
 		_fx.step(pos, on, db, indoor)
+
+
+## An enemy's sound at `at` heard by the local player within `reach` metres: kept for the marks
+## round the crosshair (direction only; never on the map).
+func _heard(id: int, at: Vector3, kind: int, reach: float) -> void:
+	var me := local_player
+	if me == null or not me.alive or id == multiplayer.get_unique_id():
+		return
+	var mine := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	if tdm and not tdm.enemies(mine, id):
+		return
+	var d := Vector2(at.x - me.global_position.x, at.z - me.global_position.z).length()
+	if d > reach or d < 1.5:
+		return
+	var was: Array = sound_marks.get(id, [])
+	# A shot outranks steps heard in the same moment.
+	if not was.is_empty() and int(was[2]) == 1 and kind == 0 and Time.get_ticks_msec() - int(was[0]) < 600:
+		return
+	sound_marks[id] = [Time.get_ticks_msec(), at, kind, clampf(1.15 - d / reach, 0.3, 1.0)]
 
 
 ## Inside a house (CityMap.indoors); only a city district has them.

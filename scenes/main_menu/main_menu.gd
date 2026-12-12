@@ -119,6 +119,7 @@ func _build() -> void:
 	art.add_child(UIKit.full_rect(_map_card))
 	art.add_child(OwnerArt.shade(0.9))
 	var open := Button.new()
+	UIKit.press_feel(open, 0.97)
 	open.flat = true
 	open.focus_mode = Control.FOCUS_NONE
 	open.pressed.connect(_show_picker)
@@ -183,6 +184,10 @@ func _build() -> void:
 	_content.custom_minimum_size.x = 460
 	_content.visible = false
 	over.add_child(_content)
+	# Every panel opened here comes in softly (fade and a short rise).
+	_content.visibility_changed.connect(func() -> void:
+		if _content.visible:
+			UIKit.fade_in(_content, 0.0))
 	# A command-line launch can leave this scene before the deferred call runs.
 	(func() -> void: if _go.is_inside_tree(): _go.grab_focus()).call_deferred()
 
@@ -244,6 +249,7 @@ func _show_wardrobe() -> void:
 	_wardrobe = root
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(root))
+	UIKit.fade_in(root, 0.0)
 	# The lobby's own buttons step aside while it is open: only the soldier and the wardrobe.
 	_frame.visible = false
 	_stage.close = true
@@ -335,6 +341,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 	var worn := String(Settings.outfit.get(_ward_slot, "default"))
 	for choice: String in Outfits.choices(_ward_slot):
 		var b := Button.new()
+		UIKit.press_feel(b, 0.97)
 		b.custom_minimum_size = Vector2(120, 112)
 		b.focus_mode = Control.FOCUS_NONE
 		var sb := StyleBoxFlat.new()
@@ -423,6 +430,7 @@ func _show_picker() -> void:
 	var root := Control.new()
 	_picker = root
 	add_child(UIKit.full_rect(root))
+	UIKit.fade_in(root, 0.0)
 	var dim := ColorRect.new()
 	dim.color = Color(0.04, 0.045, 0.05, 0.95)
 	root.add_child(UIKit.full_rect(dim))
@@ -549,6 +557,7 @@ func _show_cities() -> void:
 ## chosen now; greyed when `locked`.
 func _pick_card(picture: String, name_text: String, sub: String, selected: bool, on_press: Callable, locked := false) -> Button:
 	var b := Button.new()
+	UIKit.press_feel(b, 0.97)
 	b.custom_minimum_size = Vector2(0, 150)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
@@ -622,6 +631,7 @@ var _team_kinds: HBoxContainer
 func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	var id: String = card[0]
 	var b := Button.new()
+	UIKit.press_feel(b, 0.97)
 	# (The war, not built yet, is not chosen: a tap plays its video, the owner's column entering a
 	# city, then comes back to the lobby.)
 	b.toggle_mode = id != "war"

@@ -150,6 +150,17 @@ func _draw() -> void:
 		var mx := mid + off * per_deg
 		var tw := font.get_string_size(mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(font, Vector2(mx - tw * 0.5, HEIGHT - 4), mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, mk[2])
+	# The player's own map marker: a pin at its bearing (at the band's edge when behind), the
+	# distance under it.
+	var wp: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF
+	if wp != Vector3.INF:
+		var to_w := Vector2(wp.x - p.global_position.x, wp.z - p.global_position.z)
+		var off_w := wrapf(rad_to_deg(atan2(to_w.x, -to_w.y)) - h, -180.0, 180.0)
+		var wx := mid + clampf(off_w, -SPAN * 0.5, SPAN * 0.5) * per_deg
+		HudMinimap.draw_pin(self, Vector2(wx, HEIGHT - 2), 5.5, HudMinimap.WAYPOINT)
+		var dl := tr("hud.metres").replace("%d", Loc.num(roundi(to_w.length())))
+		var dw := font.get_string_size(dl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_string(font, Vector2(wx - dw * 0.5, HEIGHT + 31), dl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, HudMinimap.WAYPOINT)
 	_draw_gunfire(p, h, mid, per_deg)
 	# The heading itself, under a marker in the middle.
 	draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))

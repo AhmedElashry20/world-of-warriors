@@ -156,6 +156,9 @@ func _ready() -> void:
 	# Text drawn outside a themed Control (HUD draw_string, 3D labels) used Godot's built-in font,
 	# which has no Arabic: on a phone with no system font to borrow from, that read as boxes.
 	ThemeDB.fallback_font = UITheme.font()
+	# Every list that scrolls follows the finger (the owner, Dec 12: "any place that scrolls, by
+	# hand, not only by the bar at the side").
+	get_tree().node_added.connect(_on_node_added)
 	if cli.has("intro-shot"):
 		intro_clip = String(cli.get("intro-clip", "opening"))
 		go_to.call_deferred(INTRO)
@@ -337,6 +340,10 @@ func _ready() -> void:
 			var review: Node = load("res://tools/feel_review.gd").new()
 			review.name = "FeelReview"
 			add_child.call_deferred(review)
+		if cli.has("map-shots"):
+			var ms: Node = load("res://tools/map_shot.gd").new()
+			ms.name = "MapShot"
+			add_child.call_deferred(ms)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
@@ -732,3 +739,30 @@ func _save_challenges() -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	DirAccess.rename_absolute(tmp, path)
+
+
+## A control put inside a scrolling list lets a finger's drag through to the list (it still takes
+## its own presses): buttons, rows and pictures pass the drag on; fields, sliders and the like keep
+## it. The list starts to follow past 12 px, so a tap is still a tap.
+func _on_node_added(n: Node) -> void:
+	if n is ScrollContainer:
+		var sc := n as ScrollContainer
+		if sc.scroll_deadzone < 12:
+			sc.scroll_deadzone = 12
+	elif n is Control:
+		_drag_through.call_deferred(n)
+
+
+func _drag_through(c: Control) -> void:
+	if not is_instance_valid(c) or c.mouse_filter != Control.MOUSE_FILTER_STOP:
+		return
+	if c is LineEdit or c is TextEdit or c is Range or c is ScrollBar or c is ScrollContainer or c is TouchControls:
+		return
+	var up := c.get_parent()
+	while up != null:
+		if up is ScrollContainer:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		if up is Viewport:
+			return
+		up = up.get_parent()

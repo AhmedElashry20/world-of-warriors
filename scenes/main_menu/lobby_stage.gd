@@ -30,13 +30,19 @@ func _ready() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("1b2235")
-	sky_mat.sky_horizon_color = Color("c8805a")
-	sky_mat.ground_horizon_color = Color("8a5a3e")
-	sky_mat.ground_bottom_color = Color("2a1d17")
+	# The real sky at sunset (Poly Haven's industrial_sunset_puresky, CC0), as the battle's.
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	var hdr: Texture2D = load("res://assets/hdri/industrial_sunset_puresky_1k.hdr")
+	if hdr:
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = hdr
+		pano.energy_multiplier = 0.9
+		sky.sky_material = pano
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color("1b2235")
+		sky_mat.sky_horizon_color = Color("c8805a")
+		sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.55
@@ -52,7 +58,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-14), deg_to_rad(-130), 0)
 	sun.light_color = Color("ffb27a")
-	sun.light_energy = 1.2
+	sun.light_energy = 1.6
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	var fill := DirectionalLight3D.new()
@@ -61,30 +67,45 @@ func _ready() -> void:
 	fill.light_energy = 0.45
 	world.add_child(fill)
 
-	# Sand underfoot, a plastered mud-brick wall with its crenellations behind (the cities' own
-	# textures), date palms over it, crates by it.
-	_box(world, Vector3(40, 0.2, 40), Vector3(0, -0.1, 0), MapKit.pbr("gravelly_sand", 3.0))
-	var mud := MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.84, 0.7))
-	_box(world, Vector3(18, 3.2, 0.7), Vector3(0, 1.6, -4.5), mud)
-	for i in 16:
-		_box(world, Vector3(0.55, 0.55, 0.7), Vector3(-8.6 + i * 1.15, 3.45, -4.5), mud)
-	var door := StandardMaterial3D.new()
-	door.albedo_color = Color("4a2e1d")
-	door.roughness = 0.8
-	_box(world, Vector3(1.5, 2.4, 0.2), Vector3(3.4, 1.2, -4.1), door)
+	# An outpost at the day's end (the owner, Dec 12: better than PUBG's lobby): sand underfoot, the
+	# fort's wall and its gate behind, a sandbag post and stacked ammunition on one side, the pickup
+	# on the other, palms over the wall, a lantern lit, dust drifting in the low sun.
+	_box(world, Vector3(60, 0.2, 60), Vector3(0, -0.1, 0), MapKit.pbr("gravelly_sand", 3.0))
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thin_gate_01", Vector3(1.5, 0, -17.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_01", Vector3(-9.5, 0, -17.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -17.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-14.0, 0, -24.0), 0.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-3.1, 0, -2.4), 18.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-4.6, 0, -1.2), 70.0)
+	_part(world, "old_military_crate", "old_military_crate_a", Vector3(2.5, 0, -2.6), -20.0)
+	_part(world, "ammo_box", "", Vector3(1.9, 0, -1.7), 25.0)
+	_part(world, "ammo_box", "", Vector3(2.15, 0.0, -2.05), -10.0)
+	_part(world, "metal_jerrycan", "", Vector3(-2.0, 0, -1.6), 40.0)
+	_part(world, "Barrel_01", "", Vector3(4.4, 0, -6.6), 0.0)
+	_part(world, "barrel_03", "", Vector3(3.7, 0, -6.9), 30.0)
+	var pick: PackedScene = load(CarModel.PICKUP_SCENE)
+	if pick:
+		var car: Node3D = pick.instantiate()
+		car.position = Vector3(6.6, 0, -4.2)
+		car.rotation.y = deg_to_rad(-120)
+		world.add_child(car)
 	var palm := CityMap._palm_mesh()
-	for at: Vector3 in [Vector3(-4.6, 0, -6.5), Vector3(5.4, 0, -7.2), Vector3(1.8, 0, -9.0)]:
+	for at: Vector3 in [Vector3(-4.6, 0, -20.5), Vector3(5.4, 0, -21.2), Vector3(-15.0, 0, -21.5), Vector3(13.5, 0, -22.0), Vector3(-1.0, 0, -23.0)]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = palm
 		mi.position = at
 		mi.rotation.y = at.x
 		world.add_child(mi)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("6b4a2e")
-	wood.roughness = 0.9
-	_box(world, Vector3(1.0, 0.8, 0.8), Vector3(-2.6, 0.4, -3.2), wood)
-	_box(world, Vector3(0.8, 0.6, 0.8), Vector3(-1.7, 0.3, -3.5), wood)
-	_box(world, Vector3(0.7, 0.7, 0.7), Vector3(-2.5, 1.15, -3.25), wood)
+	# The lantern on the crate, lit warm.
+	_part(world, "Lantern_01", "", Vector3(1.45, 0.0, -2.0), 0.0)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(1.45, 0.35, -1.9)
+	glow.light_color = Color("ffb35c")
+	glow.light_energy = 1.6
+	glow.omni_range = 3.0
+	world.add_child(glow)
+	# Dust in the air, slow, lit by the sun.
+	world.add_child(_dust())
 
 	for i in count:
 		var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
@@ -156,6 +177,55 @@ func gap_share() -> float:
 	var aspect := size.x / maxf(size.y, 1.0) if size.y > 0.0 else custom_minimum_size.x / maxf(custom_minimum_size.y, 1.0)
 	var half_w := tan(deg_to_rad(_cam.fov) * 0.5) * aspect * _cam.position.z
 	return LINE_GAP / (2.0 * half_w)
+
+
+func _part(parent: Node3D, model: String, node_name: String, at: Vector3, yaw_deg: float) -> void:
+	var m: Mesh = MapKit.merged_mesh(model) if node_name == "" else MapKit.mesh(model, node_name)
+	if m == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.position = at
+	mi.rotation.y = deg_to_rad(yaw_deg)
+	parent.add_child(mi)
+
+
+func _dust() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 90
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.visibility_aabb = AABB(Vector3(-8, -1, -8), Vector3(16, 6, 12))
+	p.position = Vector3(0, 1.4, -2.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(6, 1.4, 3)
+	pm.direction = Vector3(1, 0.15, 0)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.08
+	pm.initial_velocity_max = 0.25
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 0.85, 0.6, 0.0))
+	fade.set_color(1, Color(1, 0.85, 0.6, 0.0))
+	fade.add_point(0.3, Color(1, 0.85, 0.6, 0.55))
+	fade.add_point(0.7, Color(1, 0.85, 0.6, 0.55))
+	var gt := GradientTexture1D.new()
+	gt.gradient = fade
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.018, 0.018)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	q.material = mat
+	p.draw_pass_1 = q
+	return p
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:

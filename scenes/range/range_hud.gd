@@ -249,33 +249,17 @@ func _ready() -> void:
 		s.closed.connect(func() -> void:
 			sc.queue_free()
 			box.get_parent().visible = true), &"Ghost"))
-	# Leaving: plain to see, in red (the owner looked for it), before the long list of weapons.
+	# Leaving: plain to see, in red (the owner looked for it).
 	var leave := UIKit.button("range.leave" if in_range else "range.leave_match", func() -> void: session.leave(), &"Primary")
 	leave.self_modulate = Color(1.0, 0.45, 0.4)
 	box.add_child(leave)
-	# Primary weapon for the next life (or now, just after a spawn): one button per choice.
-	box.add_child(UIKit.label("range.primary", &"Caption"))
-	# Pictures, not names (the owner, Dec 12): two to a line.
-	var guns := GridContainer.new()
-	guns.columns = 2
-	guns.add_theme_constant_override("h_separation", 8)
-	guns.add_theme_constant_override("v_separation", 8)
-	box.add_child(guns)
-	for index: int in session.primary_choices():
-		var data: WeaponData = session.weapon_datas[index]
-		var b := UIKit.button("", func() -> void: session.choose_primary(index), &"Ghost")
-		b.custom_minimum_size = Vector2(150, 62)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.draw.connect(func() -> void:
-			var r := Rect2(Vector2(10, 6), b.size - Vector2(20, 12))
-			if not WeaponIcon.draw_picture(b, data.icon_id(), r, 1.0, true):
-				WeaponIcon.draw(b, data.icon_id(), r, Color(1, 1, 1, 0.85)))
-		guns.add_child(b)
+	# (No list of weapons here any more, the owner, Dec 12: "what use is it". Guns come from the
+	# ground and the loadout.)
 	_credits = UIKit.label("", &"Caption", false)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_credits.visible = false
 	box.add_child(_credits)
-	page.add_child(SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 620.0)))
+	page.add_child(SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 440.0)))
 	# "Pick up" when a weapon on the ground is in reach.
 	_prompt = UIKit.label("", &"Body", false)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,13 +394,13 @@ func _show_place(dt: float) -> void:
 		# (A story mission's own card says where it is, in the same corner.)
 		if session.get("story_view") != null:
 			_place_t = 0.0
-			_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
+			_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(_credit_lines(city.data.get("credits", [])))})
 			_credits.visible = true
 			return
 		# (the city as the name, the district under it: "الرياض" / "الديرة")
 		var parts := city.title(arabic).split(" — ")
 		_place.play([parts[0], parts[1] if parts.size() > 1 else "", tr("range.place_caption")])
-		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
+		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(_credit_lines(city.data.get("credits", [])))})
 		_credits.visible = true
 		_place_t = 0.0
 	# Not over the pause panel.
@@ -425,6 +409,20 @@ func _show_place(dt: float) -> void:
 
 ## What a pickup is called in the prompt: its item name, or for any weapon only "the weapon" (no
 ## weapon names anywhere: the owner, Dec 12).
+## The maps' credits in the player's language (the licences' names and the sources' own names
+## stay as they are written).
+func _credit_lines(lines: Array) -> Array:
+	var out := []
+	for l: String in lines:
+		if l.contains("OpenStreetMap"):
+			out.append(tr("credit.osm"))
+		elif l.contains("Microsoft"):
+			out.append(tr("credit.footprints"))
+		else:
+			out.append(l)
+	return out
+
+
 func _pickup_word(kind: int) -> String:
 	var key: String = session.pickup_name_key(kind)
 	return "item.weapon" if key.begins_with("weapon.") else key
@@ -932,6 +930,40 @@ func set_results(on: bool) -> void:
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),
 ## growing clockwise (PI / 2 to the right, PI behind).
+## Enemies heard (Range.sound_marks): a short arc on a ring round the crosshair at the sound's
+## direction, the view's own (0 ahead, at the top), fading over SOUND_MARK_TIME; white for steps,
+## amber for shots, with a small chevron for a shot. Never where they are: the direction only. Off
+## with Settings.sound_marks.
+const SOUND_MARK_TIME := 1.4
+func _draw_sound_marks(p: NetPlayer, c: Vector2, s: float) -> void:
+	if not Settings.sound_marks or session.get("sound_marks") == null:
+		return
+	var h := HudCompass.heading(p.camera.global_basis)
+	var now := Time.get_ticks_msec()
+	for id: int in (session.sound_marks as Dictionary).keys():
+		var m: Array = session.sound_marks[id]
+		var age := (now - int(m[0])) / 1000.0
+		if age >= SOUND_MARK_TIME:
+			session.sound_marks.erase(id)
+			continue
+		var at: Vector3 = m[1]
+		var off := HudCompass.gunfire_offset(h, Vector2(at.x - p.global_position.x, at.z - p.global_position.z))
+		var ang := deg_to_rad(off) - PI * 0.5
+		var a := (1.0 - age / SOUND_MARK_TIME) * float(m[3])
+		var shot := int(m[2]) == 1
+		var col := Color(1.0, 0.72, 0.28, 0.95 * a) if shot else Color(0.93, 0.97, 1.0, 0.95 * a)
+		var r := 112.0 * s
+		var half := 0.2 if shot else 0.17
+		var w := (7.0 if shot else 6.0) * s
+		_crosshair.draw_arc(c, r, ang - half - 0.02, ang + half + 0.02, 16, Color(0, 0, 0, 0.55 * a), w + 3.0, true)
+		_crosshair.draw_arc(c, r, ang - half, ang + half, 16, col, w, true)
+		if shot:
+			var out := Vector2.from_angle(ang)
+			var side := out.orthogonal()
+			_crosshair.draw_colored_polygon(PackedVector2Array([c + out * (r + 16.0 * s), c + out * (r + 7.0 * s) + side * 7.0 * s,
+				c + out * (r + 7.0 * s) - side * 7.0 * s]), col)
+
+
 static func hurt_angle(cam: Transform3D, from: Vector3) -> float:
 	var to: Vector3 = cam.basis.inverse() * (from - cam.origin)
 	return atan2(to.x, -to.z)
@@ -983,6 +1015,7 @@ func _draw_overlay() -> void:
 			var side := out.orthogonal()
 			_crosshair.draw_colored_polygon(PackedVector2Array([c + out * (r + 22.0 * s), c + out * (r + 6.0 * s) + side * 11.0 * s,
 				c + out * (r + 6.0 * s) - side * 11.0 * s]), col)
+		_draw_sound_marks(p, c, s)
 	# (Nothing of the player's own aim over a killcam's replay.)
 	if p == null or _pause.visible or not p.alive or p.camera_held:
 		return

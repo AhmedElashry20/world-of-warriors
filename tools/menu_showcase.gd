@@ -78,6 +78,25 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	# The phone buttons' layout editor (--wow-menu-touch-editor): as opened, then with one button
+	# moved and Exit pressed (the question about saving).
+	if GameState.cli.has("menu-touch-editor"):
+		# Opened from the settings' controls page, as a player does.
+		menu._show_settings()
+		await get_tree().create_timer(0.4).timeout
+		var ed: TouchLayoutEditor = (menu.find_children("*", "SettingsPanel", true, false)[0] as SettingsPanel).open_touch_editor()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_touch_editor.png"))
+		ed._pad.layout["jump"] = Vector2(0.5, 0.5)
+		ed._pad.queue_redraw()
+		ed._leave()
+		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_touch_editor_leave.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The loadout panel over the lobby.
 	if GameState.cli.has("menu-loadout"):
 		menu._show_loadout()
