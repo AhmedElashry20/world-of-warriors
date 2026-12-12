@@ -79,11 +79,13 @@ static func has(id: String) -> bool:
 ## tools/weapon_icons.gd), fitted into `rect` keeping its shape; `alpha` fades it (a slot not held).
 ## False when there is no picture for `id` (then `draw` gives the silhouette).
 static var _pictures := {}
-static func draw_picture(canvas: CanvasItem, id: String, rect: Rect2, alpha := 1.0) -> bool:
-	if not _pictures.has(id):
-		var path := "res://assets/ui/weapons/%s.png" % id
-		_pictures[id] = load(path) if ResourceLoader.exists(path) else null
-	var tex: Texture2D = _pictures[id]
+static func draw_picture(canvas: CanvasItem, id: String, rect: Rect2, alpha := 1.0, colour := false) -> bool:
+	# The HUD's light-grey copy, or (colour) the photograph itself, as the loadout shows it.
+	var key := ("color/" if colour else "") + id
+	if not _pictures.has(key):
+		var path := "res://assets/ui/weapons/%s.png" % key
+		_pictures[key] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _pictures[key]
 	if tex == null:
 		return false
 	var k := minf(rect.size.x / tex.get_width(), rect.size.y / tex.get_height())

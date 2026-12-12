@@ -22,6 +22,13 @@ static func in_scroll(panel: Control, height: float) -> ScrollContainer:
 	sc.add_child(panel)
 	return sc
 
+## The pages, in the tabs' order (the owner, Dec 12: the settings and their list to look better;
+## one long list of 30 rows became four short pages).
+const TABS := ["settings.tab_display", "settings.tab_sound", "settings.tab_controls", "settings.tab_general"]
+enum { DISPLAY, SOUND, CONTROLS, GENERAL }
+## The page last open: the settings open on it again.
+static var last_tab := DISPLAY
+
 var _sens: HSlider
 var _fov: HSlider
 var _scale: HSlider
@@ -29,148 +36,165 @@ var _vol: HSlider
 ## Every slider's value label: setting -> [slider, label].
 var _values := {}
 var _gfx: OptionButton
-var _auto: CheckBox
+var _auto: CheckButton
+var _pages: Array[VBoxContainer] = []
+var _tabs: Array[Button] = []
+## The page rows are being added to.
+var _page: VBoxContainer
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14)
-	add_child(UIKit.label("settings.title", &"Heading"))
+	add_theme_constant_override("separation", 12)
+	# The title, and the way back at its other end.
+	var head := UIKit.hbox(12)
+	var title := UIKit.label("settings.title", &"Heading")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var back := UIKit.button("common.back", func() -> void: closed.emit(), &"Small")
+	back.custom_minimum_size.x = 110
+	head.add_child(back)
+	add_child(head)
+	# The tabs.
+	var bar := UIKit.hbox(8)
+	add_child(bar)
+	var group := ButtonGroup.new()
+	for i in TABS.size():
+		var b := UIKit.button(TABS[i], func() -> void: show_tab(i), &"Tab")
+		b.toggle_mode = true
+		b.button_group = group
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 46
+		bar.add_child(b)
+		_tabs.append(b)
+		var page := UIKit.vbox(8)
+		add_child(page)
+		_pages.append(page)
 
-	var lang_row := _row("settings.language")
-	var lang := OptionButton.new()
-	lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	lang.add_item("العربية", 0)
-	lang.add_item("English", 1)
-	lang.selected = 0 if Settings.language == "ar" else 1
-	lang.item_selected.connect(func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"))
-	lang_row.add_child(lang)
-
-	var gfx_row := _row("settings.graphics")
-	var gfx := OptionButton.new()
-	for key in Quality.NAMES:
-		gfx.add_item(key)
-	gfx.selected = Settings.graphics
-	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
-	gfx_row.add_child(gfx)
+	# The picture: quality, its automatic lowering, frame rate, shadows, sharpness, field of view.
+	_page = _pages[DISPLAY]
+	var gfx := _choice("settings.graphics", Quality.NAMES, Settings.graphics, func(i: int) -> void: Settings.set_value("graphics", i))
 	_gfx = gfx
-	# Frame-rate cap, shadows and explosion shake (as Call of Duty Mobile's graphics page).
-	var fps_row := _row("settings.max_fps")
-	var fps := OptionButton.new()
-	for n: int in Settings.FPS_CHOICES:
-		fps.add_item(tr("settings.fps_none") if n == 0 else str(n))
-	fps.selected = Settings.FPS_CHOICES.find(Settings.max_fps)
-	fps.item_selected.connect(func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]))
-	fps_row.add_child(fps)
-	for pair: Array in [["settings.shadows", "shadows", Settings.shadows], ["settings.screen_shake", "screen_shake", Settings.screen_shake]]:
-		var cb := CheckButton.new()
-		cb.text = tr(pair[0])
-		cb.button_pressed = pair[2]
-		var key: String = pair[1]
-		cb.toggled.connect(func(on: bool) -> void: Settings.set_value(key, on))
-		add_child(cb)
-
-	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
-	_fov = _slider("settings.fov", Settings.FOV_MIN, Settings.FOV_MAX, 1.0, Settings.fov, "fov")
+	_auto = _toggle("settings.gfx_auto", Settings.auto_graphics, "auto_graphics")
+	var fps_names: Array = Settings.FPS_CHOICES.map(func(n: int) -> String: return tr("settings.fps_none") if n == 0 else str(n))
+	_choice("settings.max_fps", fps_names, Settings.FPS_CHOICES.find(Settings.max_fps),
+			func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]))
+	_toggle("settings.shadows", Settings.shadows, "shadows")
 	_scale = _slider("settings.render_scale", 0.5, 1.0, 0.05, Settings.render_scale, "render_scale")
+	_fov = _slider("settings.fov", Settings.FOV_MIN, Settings.FOV_MAX, 1.0, Settings.fov, "fov")
+
+	# The sound, and voice chat's microphone (hold Y: team, U: everyone; turning it on asks the
+	# device for leave).
+	_page = _pages[SOUND]
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
 	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
 	_slider("settings.music_volume", 0.0, 1.0, 0.05, Settings.music_volume, "music_volume")
-	# Voice chat's microphone (hold Y: team, U: everyone); turning it on asks the device for leave.
-	var mic := CheckButton.new()
-	mic.text = tr("settings.voice_mic")
-	mic.button_pressed = Settings.voice_mic
-	mic.toggled.connect(func(on: bool) -> void: Settings.set_value("voice_mic", on))
-	add_child(mic)
-	# Phone controls, on touch screens.
+	_toggle("settings.voice_mic", Settings.voice_mic, "voice_mic")
+
+	# The controls: the mouse, and on touch screens the phone's own.
+	_page = _pages[CONTROLS]
+	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
+	_toggle("settings.invert_y", Settings.invert_y, "invert_y")
 	if TouchControls.wanted():
-		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")
-		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
-		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
-		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
 		# Sensitivity presets: low / medium / high set the four look sliders below; "custom" when
 		# they have been moved by hand.
-		var pr_row := _row("settings.touch_preset")
-		var pr := OptionButton.new()
 		var names := ["low", "medium", "high", "custom"]
-		for n: String in names:
-			pr.add_item(tr("settings.preset_" + n))
+		var pr := _choice("settings.touch_preset", names.map(func(n: String) -> String: return tr("settings.preset_" + n)), names.find(Settings.touch_preset()),
+				func(i: int) -> void:
+					Settings.apply_touch_preset(names[i])
+					for pair: Array in [["touch_look_sensitivity", Settings.touch_look_sensitivity], ["touch_aim_sensitivity", Settings.touch_aim_sensitivity],
+							["touch_turn_accel", Settings.touch_turn_accel], ["touch_fire_sensitivity", Settings.touch_fire_sensitivity]]:
+						if _values.has(pair[0]):
+							(_values[pair[0]][0] as HSlider).set_value_no_signal(pair[1])
+					_refresh_values())
 		pr.set_item_disabled(3, true)
-		pr.selected = names.find(Settings.touch_preset())
-		pr.item_selected.connect(func(i: int) -> void:
-			Settings.apply_touch_preset(names[i])
-			for pair: Array in [["touch_look_sensitivity", Settings.touch_look_sensitivity], ["touch_aim_sensitivity", Settings.touch_aim_sensitivity],
-					["touch_turn_accel", Settings.touch_turn_accel], ["touch_fire_sensitivity", Settings.touch_fire_sensitivity]]:
-				if _values.has(pair[0]):
-					(_values[pair[0]][0] as HSlider).set_value_no_signal(pair[1])
-			_refresh_values())
-		pr_row.add_child(pr)
-		var fm_row := _row("settings.touch_fire_mode")
-		var fm := OptionButton.new()
-		for key in ["settings.fire_advanced", "settings.fire_simple", "settings.fire_ads"]:
-			fm.add_item(key)
-		fm.selected = Settings.touch_fire_mode
-		fm.item_selected.connect(func(i: int) -> void: Settings.set_value("touch_fire_mode", i))
-		fm_row.add_child(fm)
-		var gy_row := _row("settings.touch_gyro")
-		var gy := OptionButton.new()
-		for key in ["settings.gyro_off", "settings.gyro_aim", "settings.gyro_always"]:
-			gy.add_item(key)
-		gy.selected = Settings.touch_gyro
-		gy.item_selected.connect(func(i: int) -> void: Settings.set_value("touch_gyro", i))
-		gy_row.add_child(gy)
-		_slider("settings.touch_gyro_sensitivity", 0.3, 3.0, 0.1, Settings.touch_gyro_sensitivity, "touch_gyro_sensitivity")
+		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")
+		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
 		_slider("settings.touch_turn_accel", 0.0, 1.0, 0.05, Settings.touch_turn_accel, "touch_turn_accel")
 		_slider("settings.touch_fire_sensitivity", 0.3, 1.5, 0.05, Settings.touch_fire_sensitivity, "touch_fire_sensitivity")
-		var lf := CheckButton.new()
-		lf.text = tr("settings.touch_left_fire")
-		lf.button_pressed = Settings.touch_left_fire
-		lf.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_left_fire", on))
-		add_child(lf)
-		var ri := CheckButton.new()
-		ri.text = tr("settings.touch_real_icons")
-		ri.button_pressed = Settings.touch_real_icons
-		ri.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_real_icons", on))
-		add_child(ri)
-		var mb := CheckButton.new()
-		mb.text = tr("settings.touch_more_buttons")
-		mb.button_pressed = Settings.touch_more_buttons
-		mb.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_more_buttons", on))
-		add_child(mb)
-		add_child(UIKit.button("touch.edit", func() -> void:
+		_choice("settings.touch_fire_mode", ["settings.fire_advanced", "settings.fire_simple", "settings.fire_ads"], Settings.touch_fire_mode,
+				func(i: int) -> void: Settings.set_value("touch_fire_mode", i))
+		_choice("settings.touch_gyro", ["settings.gyro_off", "settings.gyro_aim", "settings.gyro_always"], Settings.touch_gyro,
+				func(i: int) -> void: Settings.set_value("touch_gyro", i))
+		_slider("settings.touch_gyro_sensitivity", 0.3, 3.0, 0.1, Settings.touch_gyro_sensitivity, "touch_gyro_sensitivity")
+		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
+		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
+		_toggle("settings.touch_left_fire", Settings.touch_left_fire, "touch_left_fire")
+		_toggle("settings.touch_real_icons", Settings.touch_real_icons, "touch_real_icons")
+		_toggle("settings.touch_more_buttons", Settings.touch_more_buttons, "touch_more_buttons")
+		var edit := UIKit.button("touch.edit", func() -> void:
 			var ed := TouchLayoutEditor.new()
 			# Over everything on screen (the menu or the match).
 			var layer := CanvasLayer.new()
 			layer.layer = 120
 			get_tree().root.add_child(layer)
 			layer.add_child(ed)
-			ed.closed.connect(layer.queue_free)))
+			ed.closed.connect(layer.queue_free))
+		edit.custom_minimum_size.y = 54
+		_page.add_child(edit)
 
-	var auto := CheckBox.new()
-	auto.text = "settings.gfx_auto"
-	auto.button_pressed = Settings.auto_graphics
-	auto.toggled.connect(func(on: bool) -> void: Settings.set_value("auto_graphics", on))
-	add_child(auto)
-	_auto = auto
+	# The rest: the language, and the shake of explosions.
+	_page = _pages[GENERAL]
+	_choice("settings.language", ["العربية", "English"], 0 if Settings.language == "ar" else 1,
+			func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"), false)
+	_toggle("settings.screen_shake", Settings.screen_shake, "screen_shake")
 
-	var inv := CheckBox.new()
-	inv.text = "settings.invert_y"
-	inv.button_pressed = Settings.invert_y
-	inv.toggled.connect(func(on: bool) -> void: Settings.set_value("invert_y", on))
-	add_child(inv)
-
-	add_child(UIKit.button("common.back", func() -> void: closed.emit(), &"Ghost"))
+	show_tab(last_tab)
 	Settings.changed.connect(_refresh_values)
 	_refresh_values()
 
 
+## Shows page `i` and lights its tab.
+func show_tab(i: int) -> void:
+	last_tab = clampi(i, 0, _pages.size() - 1)
+	for k in _pages.size():
+		_pages[k].visible = k == last_tab
+		_tabs[k].set_pressed_no_signal(k == last_tab)
+
+
+## One setting's card on the page being built: its name at the start, an HBox to put its control
+## in after it.
 func _row(key: String) -> HBoxContainer:
-	var row := UIKit.hbox(12)
+	var card := UIKit.panel(&"SettingRow")
+	card.custom_minimum_size.y = 58
+	_page.add_child(card)
+	var row := UIKit.hbox(14)
+	card.add_child(row)
 	var l := UIKit.label(key)
-	l.custom_minimum_size.x = 190
+	l.custom_minimum_size.x = 230
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(l)
-	add_child(row)
 	return row
+
+
+## An on/off setting: its name, the switch at the row's end.
+func _toggle(key: String, value: bool, setting: String) -> CheckButton:
+	var row := _row(key)
+	(row.get_child(0) as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cb := CheckButton.new()
+	cb.button_pressed = value
+	cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cb.toggled.connect(func(on: bool) -> void: Settings.set_value(setting, on))
+	row.add_child(cb)
+	return cb
+
+
+## A setting of a few choices: its name, the list at the row's end.
+func _choice(key: String, items: Array, selected: int, on_pick: Callable, translate := true) -> OptionButton:
+	var row := _row(key)
+	(row.get_child(0) as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ob := OptionButton.new()
+	if not translate:
+		ob.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	for it: String in items:
+		ob.add_item(it)
+	ob.selected = selected
+	ob.custom_minimum_size.x = 200
+	ob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ob.item_selected.connect(on_pick)
+	row.add_child(ob)
+	return ob
 
 
 func _slider(key: String, lo: float, hi: float, step: float, value: float, setting: String) -> HSlider:
@@ -180,14 +204,16 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 	s.max_value = hi
 	s.step = step
 	s.value = value
-	s.custom_minimum_size.x = 180
+	s.custom_minimum_size = Vector2(180, 30)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.drag_ended.connect(func(_changed: bool) -> void: Settings.set_value(setting, s.value))
 	s.value_changed.connect(func(_v: float) -> void: _refresh_values())
 	row.add_child(s)
 	var v := UIKit.label("", &"Value", false)
-	v.custom_minimum_size.x = 56
+	v.custom_minimum_size.x = 64
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(v)
 	# (Each label its own: one shared by every volume slider showed the master volume beside the
 	# last one added.)

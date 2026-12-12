@@ -10,7 +10,7 @@ textures, animations or sounds have been bought or downloaded yet.
 | Noise sand texture | PBR material sets (albedo, normal, roughness) per surface | materials in `test_world.gd` |
 | Procedural sky | HDRI skies for day/dusk/night | `_build_environment()` |
 
-Licensed in the repo: IBM Plex Sans Arabic (SIL OFL 1.1, `assets/fonts/OFL-IBMPlexSansArabic.txt`).
+Licensed in the repo: IBM Plex Sans Arabic (SIL OFL 1.1, `assets/fonts/OFL-IBMPlexSansArabic.txt`); DejaVu Sans, the fallback for the symbols IBM Plex lacks (arrows, ✕, ⚠: they showed as boxes on phones; Bitstream Vera / DejaVu licence, `assets/fonts/LICENSE-DejaVu.txt`).
 
 ## Temporary CC0 assets (owner-approved 2026-10-20)
 

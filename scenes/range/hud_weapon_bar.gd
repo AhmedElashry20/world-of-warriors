@@ -175,19 +175,17 @@ func _draw() -> void:
 		draw_rect(r, Color(0.05, 0.06, 0.07, 0.62 if held else 0.42))
 		if held:
 			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
-		# The weapon's picture at the right of the slot, under its name (as PUBG's slots; the owner
-		# wanted it realistic); its silhouette where there is no picture.
-		var pic := Rect2(r.position + Vector2(slot.x - 102.0 * s, 15.0 * s), Vector2(98, 36) * s)
+		# The weapon's picture filling the right of the slot (as PUBG's slots; the owner wanted it
+		# realistic and its name gone, Dec 12); its silhouette where there is no picture.
+		var pic := Rect2(r.position + Vector2(slot.x - 114.0 * s, 4.0 * s), Vector2(110, 46) * s)
 		if not WeaponIcon.draw_picture(self, w.data.icon_id(), pic, 1.0 if held else 0.55):
-			WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 66.0 * s, 20.0 * s), Vector2(58, 24) * s), Color(1, 1, 1, 0.8 if held else 0.45))
-		var name := tr(w.data.name_key)
-		draw_string(font, r.position + Vector2(8, 16) * s, name, HORIZONTAL_ALIGNMENT_LEFT, slot.x - 16.0 * s, int(13 * s), Color(1, 1, 1, 0.85 if held else 0.55))
+			WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 74.0 * s, 15.0 * s), Vector2(66, 26) * s), Color(1, 1, 1, 0.8 if held else 0.45))
 		var mag := str(w.ammo)
 		# (A left-to-right mark first: on its own "/120" has no direction, and Arabic shows it "120/".)
 		var rest := "\u200E/%d" % w.reserve
 		var big := int(22 * s)
 		var small := int(14 * s)
-		var at := r.position + Vector2(8, 40) * s
+		var at := r.position + Vector2(8, 35) * s
 		draw_string(bold, at, mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ammo_color(w.ammo, w.data.magazine) if held else Color(1, 1, 1, 0.6))
 		at.x += bold.get_string_size(mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 2.0 * s
 		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))

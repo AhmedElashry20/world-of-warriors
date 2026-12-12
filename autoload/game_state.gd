@@ -153,6 +153,9 @@ func _ready() -> void:
 	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
+	# Text drawn outside a themed Control (HUD draw_string, 3D labels) used Godot's built-in font,
+	# which has no Arabic: on a phone with no system font to borrow from, that read as boxes.
+	ThemeDB.fallback_font = UITheme.font()
 	if cli.has("intro-shot"):
 		intro_clip = String(cli.get("intro-clip", "opening"))
 		go_to.call_deferred(INTRO)

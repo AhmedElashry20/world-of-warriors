@@ -478,9 +478,21 @@ func _reviving(p: NetPlayer) -> String:
 	for id in session.players:
 		var m: NetPlayer = session.players[id]
 		if m != p and m.alive and m.knocked and tdm.team_of(id) == tdm.team_of(p.peer_id) and m.global_position.distance_to(p.global_position) < session.REVIVE_REACH:
-			var key := "✋" if session.touch else "F"
-			return Loc.fmt("range.revive", {"key": key, "name": _name_of(id), "p": roundi(m.revive * 100.0)})
+			return _touch_clean(Loc.fmt("range.revive", {"key": _key("F"), "name": _name_of(id), "p": roundi(m.revive * 100.0)}))
 	return ""
+
+
+## The key to name in a prompt: none on a phone, where the screen's own button (with its picture)
+## is the one to press, and a symbol for it showed as a box on phones with no font for it.
+func _key(desktop: String) -> String:
+	return "" if session.touch else desktop
+
+
+## A prompt written for a key, with the empty key's brackets and gaps taken out on a phone.
+func _touch_clean(text: String) -> String:
+	if not session.touch:
+		return text
+	return text.replace(" []", "").replace("[]", "").replace("  ", " ").strip_edges()
 
 
 ## A player's name as the scoreboard shows it.
@@ -695,7 +707,7 @@ func _process_timed(dt: float) -> void:
 		_ammo.modulate = Color(1, 0.45, 0.35) if w.ammo <= 5 else Color.WHITE
 		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
 		var reach: Dictionary = session.pickup_in_reach()
-		var key := "✋" if session.touch else "F"
+		var key := _key("F")
 		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.pickup_name_key(int(reach["kind"])))}) if not reach.is_empty() else ""
 		# Driving: how to get out; by a free car: how to get in.
 		if p.in_vehicle != 0:
@@ -705,19 +717,20 @@ func _process_timed(dt: float) -> void:
 			_prompt.text = Loc.fmt("range.vehicle_in" if session.vehicle_in_reach().driver == 0 else "range.vehicle_ride", {"key": key})
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
-			_prompt.text = Loc.fmt("range.plane_jump", {"key": "⬆" if session.touch else "Space"})
+			_prompt.text = Loc.fmt("range.plane_jump", {"key": _key("Space")})
 		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
 		elif p.freefall:
 			var below := p.height_over_ground()
 			_prompt.text = Loc.fmt("range.freefall", {"h": roundi(below), "v": roundi(p.velocity.length() * 3.6)})
 			if below <= NetPlayer.CHUTE_EARLIEST:
-				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": "⬆" if session.touch else "Space"})
+				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": _key("Space")})
 		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
 			if not door.is_empty():
 				_prompt.text = Loc.fmt("range.door_close" if door["open"] else "range.door_open", {"key": key})
-		# The weapon in the hands, and what it is doing.
-		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
+		_prompt.text = _touch_clean(_prompt.text)
+		# What the weapon in the hands is doing (its name was noise: the bar shows its picture).
+		_state.text = tr("range.reloading") if w.is_reloading() else ""
 		_hp_bar.value = p.hp
 		_armor_bar.value = p.armor
 		_armor_bar.visible = p.armor > 0.0

@@ -109,6 +109,10 @@ pause.save,Save,حفظ
 pause.character,Character,الشخصية
 pause.save_quit,Save and return to menu,احفظ وارجع للقائمة
 settings.title,Settings,الإعدادات
+settings.tab_display,Display,الصورة
+settings.tab_sound,Sound,الصوت
+settings.tab_controls,Controls,التحكم
+settings.tab_general,General,عام
 settings.language,Language,اللغة
 settings.graphics,Graphics,الرسوميات
 settings.gfx_low,Low,منخفضة
@@ -369,7 +373,8 @@ tip.lean,Lean out from cover to shoot and show less of yourself.,ميل من و�
 tip.revive,Stand by a knocked-down teammate to bring them back.,اقف جنب زميلك اللي وقع عشان ترجعه.
 lobby.life,The warrior's life,حياة المحارب
 lobby.all_matches,All online matches,كل مباريات الأونلاين
-lobby.map_next,Map ▸,الخريطة ◂
+lobby.map_next,Cities ▸,المدن ◂
+lobby.cities,Choose the city,اختار المدينة
 lobby.modes,Modes,الأطوار
 lobby.new_warrior,New warrior,محارب جديد
 lobby.level,Level {n},المستوى {n}

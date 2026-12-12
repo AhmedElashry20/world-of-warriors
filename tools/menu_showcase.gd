@@ -22,6 +22,10 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	if GameState.cli.has("menu-settings"):
 		menu._show_settings()
+		# A page of the settings (--wow-menu-settings-tab=0..3: picture, sound, controls, general).
+		if GameState.cli.has("menu-settings-tab"):
+			for sp: SettingsPanel in menu.find_children("*", "SettingsPanel", true, false):
+				sp.show_tab(int(GameState.cli["menu-settings-tab"]))
 		await get_tree().create_timer(0.8).timeout
 		# (Twice: the first frames lay the panel out, and the end moves as it grows.)
 		for k in 2:
@@ -44,6 +48,15 @@ func _run() -> void:
 		await get_tree().create_timer(0.6).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_squad.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
+	# The cities to pick from (--wow-menu-cities).
+	if GameState.cli.has("menu-cities"):
+		menu._show_cities()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_cities.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return

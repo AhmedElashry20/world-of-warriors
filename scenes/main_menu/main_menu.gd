@@ -32,10 +32,11 @@ func _ready() -> void:
 		show_tutorial.call_deferred()
 
 
-## The lobby (as Call of Duty Mobile's and PUBG Mobile's): the soldier standing in the middle of a
-## lit place; the profile top left, settings and language top right; the modes down the right;
-## the chosen mode and map, and a big "Go", bottom left; the warrior's life (new / continue) and
-## the full online list on the left. Laid out left to right in both languages, as theirs are.
+## The lobby (laid out as the big phone shooters' lobbies are, in our own art): the soldier standing
+## in the middle of a lit place; the profile top left, settings and language top right; the
+## warrior's life and the side buttons (loadout, squad, challenges, every match) down the left; the
+## modes down the right, the chosen map's card and a big Start at the bottom right. Left to right
+## in both languages, as theirs are.
 const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
 ## The owner's five modes, as the lobby's cards (id, title, one line under it): training; the
 ## battle (PUBG's: the plane, the drop, the circle); team against team (its kinds chosen under it:
@@ -52,19 +53,38 @@ func _build() -> void:
 	# A shade at the left and the bottom, so the writing reads over the scene.
 	var shade := MenuShade.new()
 	add_child(UIKit.full_rect(shade))
-	var frame := UIKit.full_rect(UIKit.margin(28, 22))
+	var frame := UIKit.full_rect(UIKit.margin(26, 18))
 	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	add_child(frame)
-	var cols := UIKit.hbox(24)
-	frame.add_child(cols)
+	var root := UIKit.vbox(12)
+	frame.add_child(root)
 
-	# The left: profile, the warrior's life, the version; "Go" at the bottom.
+	# The top bar (as PUBG Mobile's and Call of Duty Mobile's): the player at the left; how to play,
+	# settings, the language at the right.
+	var top := UIKit.hbox(10)
+	root.add_child(top)
+	top.add_child(_profile_card())
+	top.add_child(UIKit.spacer())
+	var tools := UIKit.hbox(8)
+	top.add_child(tools)
+	tools.add_child(UIKit.button("menu.how_to_play", show_tutorial, &"Ghost"))
+	tools.add_child(UIKit.button("menu.settings", _show_settings, &"Ghost"))
+	_lang = UIKit.button("", _toggle_language, &"Ghost")
+	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	tools.add_child(_lang)
+	if OS.has_feature("pc"):
+		tools.add_child(UIKit.button("menu.quit", func() -> void: get_tree().quit(), &"Ghost"))
+
+	var cols := UIKit.hbox(24)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(cols)
+
+	# The left: the game's name, the warrior's life (new / continue), the side buttons.
 	var left := UIKit.vbox(10)
-	left.custom_minimum_size.x = 330
+	left.custom_minimum_size.x = 300
 	cols.add_child(left)
-	left.add_child(_profile_card())
 	var title := UIKit.label("game.title", &"Title")
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 38)
 	left.add_child(title)
 	left.add_child(UIKit.label("lobby.life", &"Eyebrow"))
 	var life := UIKit.hbox(8)
@@ -75,57 +95,31 @@ func _build() -> void:
 	_continue = UIKit.button("menu.continue", func() -> void: _show_slots("load"))
 	_continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	life.add_child(_continue)
-	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
-	left.add_child(UIKit.button("lobby.loadout", _show_loadout, &"Ghost"))
-	left.add_child(UIKit.button("lobby.squad", _show_squad, &"Ghost"))
-	left.add_child(UIKit.button("challenges.title", _show_challenges, &"Ghost"))
+	for pair: Array in [["lobby.loadout", _show_loadout], ["lobby.squad", _show_squad], ["challenges.title", _show_challenges], ["lobby.all_matches", _show_range]]:
+		var side := UIKit.button(pair[0], pair[1], &"Ghost")
+		side.custom_minimum_size.y = 50
+		left.add_child(side)
 	left.add_child(UIKit.spacer())
-	# The chosen map's card (the owner's pictures), over its name, as the shooters show the map.
-	_map_card = TextureRect.new()
-	_map_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_map_card.custom_minimum_size = Vector2(300, 130)
-	_map_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(_map_card)
-	_chosen = UIKit.label("", &"Body", false)
-	_chosen.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_chosen.add_theme_constant_override("outline_size", 5)
-	var pick := UIKit.hbox(8)
-	pick.add_child(_chosen)
-	_map_btn = UIKit.button("lobby.map_next", _next_map, &"Ghost")
-	pick.add_child(_map_btn)
-	# The story's difficulty (data/difficulty.json), remembered in the Settings and sent with Start.
-	_diff_btn = UIKit.button("lobby.difficulty", func() -> void: Settings.set_value("story_difficulty", DifficultyLevels.next_id(Settings.story_difficulty)), &"Ghost")
-	_diff_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_diff_btn.text = Loc.fmt("lobby.difficulty", {"level": tr(DifficultyLevels.name_key(Settings.story_difficulty))})
-	pick.add_child(_diff_btn)
-	left.add_child(pick)
-	_go = UIKit.button("lobby.go", _go_now, &"Primary")
-	_go.custom_minimum_size = Vector2(300, 74)
-	_go.add_theme_font_size_override("font_size", 32)
-	left.add_child(_go)
+	left.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
 
 	# The middle is the soldier.
 	cols.add_child(UIKit.spacer())
 
-	# The right: settings and language at the top, the modes under them, the version at the foot.
-	var right := UIKit.vbox(8)
-	right.custom_minimum_size.x = 310
+	# The right: the modes, the chosen map's card and the big Start under it, Start always at the
+	# bottom right (the owner, Dec 12: the Start went off the screen under the map's picture; the
+	# modes now scroll if a screen is too short for them, never Start).
+	var right := UIKit.vbox(10)
+	right.custom_minimum_size.x = 390
 	cols.add_child(right)
-	var tools := UIKit.hbox(8)
-	tools.alignment = BoxContainer.ALIGNMENT_END
-	right.add_child(tools)
-	tools.add_child(UIKit.button("menu.how_to_play", show_tutorial, &"Ghost"))
-	tools.add_child(UIKit.button("menu.settings", _show_settings, &"Ghost"))
-	_lang = UIKit.button("", _toggle_language, &"Ghost")
-	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	tools.add_child(_lang)
-	if OS.has_feature("pc"):
-		tools.add_child(UIKit.button("menu.quit", func() -> void: get_tree().quit(), &"Ghost"))
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 30
-	right.add_child(gap)
 	right.add_child(UIKit.label("lobby.modes", &"Eyebrow"))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(scroll)
+	var modes := UIKit.vbox(6)
+	modes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(modes)
 	var group := ButtonGroup.new()
 	# Team against team: which kind, right under its card while it is chosen.
 	_team_kinds = UIKit.hbox(4)
@@ -136,15 +130,87 @@ func _build() -> void:
 		k.toggle_mode = true
 		k.button_group = kinds
 		k.button_pressed = Settings.lobby_mode == kind
-		k.add_theme_font_size_override("font_size", 13)
+		k.add_theme_font_size_override("font_size", 14)
 		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_team_kinds.add_child(k)
 	for card: Array in LOBBY_CARDS:
-		right.add_child(_mode_card(card, group))
+		modes.add_child(_mode_card(card, group))
 		if card[0] == "team":
-			right.add_child(_team_kinds)
-	right.add_child(UIKit.spacer())
-	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · Milestone B", &"Caption", false))
+			modes.add_child(_team_kinds)
+	_drags_scroll.call_deferred(modes)
+
+	# The chosen map's card (the owner's pictures), its name and the map / difficulty buttons on it.
+	var map_box := PanelContainer.new()
+	var frame_sb := UITheme.box(Color(0.1, 0.11, 0.12, 0.9), Color(UITheme.ACCENT, 0.55), 8, 0)
+	frame_sb.content_margin_top = 0
+	frame_sb.content_margin_bottom = 0
+	map_box.add_theme_stylebox_override("panel", frame_sb)
+	map_box.custom_minimum_size = Vector2(390, 112)
+	map_box.clip_contents = true
+	right.add_child(map_box)
+	_map_card = TextureRect.new()
+	_map_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_map_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var art := Control.new()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_box.add_child(art)
+	art.add_child(UIKit.full_rect(_map_card))
+	art.add_child(OwnerArt.shade(0.9))
+	# The whole card is a button: it opens the cities to choose from (the owner, Dec 12: the city's
+	# name only on the lobby, all of them on their own screen to look through and pick).
+	var open := Button.new()
+	open.flat = true
+	open.focus_mode = Control.FOCUS_NONE
+	open.pressed.connect(func() -> void:
+		if Settings.lobby_mode == "story":
+			_next_map()
+		elif Settings.lobby_mode != "training":
+			_show_cities())
+	map_box.add_child(open)
+	var on_pad := UIKit.margin(12, 8)
+	on_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_box.add_child(on_pad)
+	var on_card := UIKit.vbox(0)
+	on_card.alignment = BoxContainer.ALIGNMENT_END
+	on_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	on_pad.add_child(on_card)
+	_chosen = UIKit.label("", &"Body", false)
+	_chosen.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_chosen.add_theme_constant_override("outline_size", 6)
+	_chosen.add_theme_font_override("font", UITheme.font(true))
+	_chosen.add_theme_font_size_override("font_size", 24)
+	_chosen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	on_card.add_child(_chosen)
+	_chosen_sub = UIKit.label("", &"Caption", false)
+	_chosen_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_chosen_sub.add_theme_constant_override("outline_size", 5)
+	_chosen_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	on_card.add_child(_chosen_sub)
+	var pick := UIKit.hbox(8)
+	pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# (Arabic: the name and the buttons at the card's right, where the eye starts.)
+	if Loc.is_rtl():
+		_chosen.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_chosen_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pick.alignment = BoxContainer.ALIGNMENT_END
+	on_card.add_child(pick)
+	_map_btn = UIKit.button("lobby.map_next", func() -> void:
+		if Settings.lobby_mode == "story":
+			_next_map()
+		else:
+			_show_cities(), &"Small")
+	pick.add_child(_map_btn)
+	# The story's difficulty (data/difficulty.json), remembered in the Settings and sent with Start.
+	_diff_btn = UIKit.button("lobby.difficulty", func() -> void: Settings.set_value("story_difficulty", DifficultyLevels.next_id(Settings.story_difficulty)), &"Small")
+	_diff_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_diff_btn.text = Loc.fmt("lobby.difficulty", {"level": tr(DifficultyLevels.name_key(Settings.story_difficulty))})
+	pick.add_child(_diff_btn)
+	_go = UIKit.button("lobby.go", _go_now, &"Primary")
+	_go.custom_minimum_size = Vector2(390, 78)
+	_go.add_theme_font_size_override("font_size", 34)
+	right.add_child(_go)
+
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
 	# pushed the modes off the screen.
 	var over := CenterContainer.new()
@@ -202,6 +268,116 @@ func _show_loadout() -> void:
 var _map_btn: Button
 var _diff_btn: Button
 var _map_card: TextureRect
+var _chosen_sub: Label
+var _picker: Control
+
+
+## A map's picture for its card: the owner's, else our render of it (assets/ui/art/map_<id>.jpg).
+static func map_picture(map: String) -> String:
+	var own := String(OwnerArt.MAP.get(map, ""))
+	if own != "" and ResourceLoader.exists(own):
+		return own
+	var ours := OwnerArt.DIR + "map_%s.jpg" % map
+	return ours if ResourceLoader.exists(ours) else ""
+
+
+## The maps to play on: the walled town, then the cities.
+static func maps() -> Array:
+	return ["town"] + CityMap.CITIES
+
+
+## A map's city and its district, as [city, district] in the language shown ("" for the town's).
+static func city_names(map: String) -> Array:
+	if map == "town":
+		return [TranslationServer.translate("lobby.town"), ""]
+	var data := CityMap.load_data(map)
+	if data.is_empty():
+		return [map, ""]
+	var ar := TranslationServer.get_locale().begins_with("ar")
+	return [String(data["city_ar" if ar else "city"]), String(data["district_ar" if ar else "district"])]
+
+
+## The cities to look through and pick from, over the whole lobby: a card for each, its picture,
+## its city and district; the one picked lit. Picking one sets the lobby's map and closes it.
+func _show_cities() -> void:
+	if is_instance_valid(_picker):
+		_picker.queue_free()
+	var root := Control.new()
+	_picker = root
+	add_child(UIKit.full_rect(root))
+	var dim := ColorRect.new()
+	dim.color = Color(0.04, 0.045, 0.05, 0.94)
+	root.add_child(UIKit.full_rect(dim))
+	var pad := UIKit.margin(36, 22)
+	root.add_child(UIKit.full_rect(pad))
+	var col := UIKit.vbox(14)
+	pad.add_child(col)
+	var head := UIKit.hbox(12)
+	col.add_child(head)
+	var title := UIKit.label("lobby.cities", &"Heading")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var back := UIKit.button("common.back", func() -> void: root.queue_free(), &"Small")
+	back.custom_minimum_size.x = 120
+	head.add_child(back)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+	for map: String in maps():
+		grid.add_child(_city_card(map, root))
+	_drags_scroll.call_deferred(grid)
+
+
+func _city_card(map: String, picker: Control) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 160)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	var art := OwnerArt.cover(map_picture(map))
+	if art:
+		b.add_child(art)
+	b.add_child(OwnerArt.shade(0.92))
+	if map == Settings.lobby_map:
+		var frame := Panel.new()
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color("e2b04a")
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(8)
+		frame.add_theme_stylebox_override("panel", sb)
+		b.add_child(UIKit.full_rect(frame))
+	var pad := UIKit.margin(12, 8)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(UIKit.full_rect(pad))
+	var box := UIKit.vbox(0)
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(box)
+	var names := city_names(map)
+	var city := UIKit.label(names[0], &"Body", false)
+	city.add_theme_font_override("font", UITheme.font(true))
+	city.add_theme_font_size_override("font_size", 22)
+	var district := UIKit.label(names[1], &"Caption", false)
+	for l: Label in [city, district]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("outline_size", 5)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(l)
+	district.visible = names[1] != ""
+	b.pressed.connect(func() -> void:
+		Settings.set_value("lobby_map", map)
+		picker.queue_free())
+	return b
 
 
 func _next_map() -> void:
@@ -210,8 +386,8 @@ func _next_map() -> void:
 		var open := StoryMission.open_ids(Settings.story_done.split(",", false))
 		Settings.set_value("lobby_story", open[(open.find(_story_choice()) + 1) % open.size()])
 		return
-	var maps: Array = ["town"] + CityMap.CITIES
-	Settings.set_value("lobby_map", maps[(maps.find(Settings.lobby_map) + 1) % maps.size()])
+	var all := maps()
+	Settings.set_value("lobby_map", all[(all.find(Settings.lobby_map) + 1) % all.size()])
 
 
 func _go_now() -> void:
@@ -239,7 +415,7 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	b.toggle_mode = id != "war"
 	if id != "war":
 		b.button_group = group
-	b.custom_minimum_size = Vector2(250, 64)
+	b.custom_minimum_size = Vector2(250, 60)
 	b.button_pressed = _card_of(Settings.lobby_mode) == id
 	b.clip_contents = true
 	# The owner's picture for the mode behind its words (its middle band), dimmed unless chosen
@@ -334,7 +510,10 @@ func _refresh() -> void:
 		if pair[0] == Settings.lobby_mode:
 			mode_key = pair[1]
 	# A story has its own map (its first mission: Riyadh).
-	_chosen.text = "%s · %s" % [tr(mode_key), _story_title()] if Settings.lobby_mode == "story" else "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
+	# The city's name only (and its district under it); the mode is lit in the list above.
+	var names := city_names(Settings.lobby_map)
+	_chosen.text = _story_title() if Settings.lobby_mode == "story" else String(names[0])
+	_chosen_sub.text = tr(mode_key) if Settings.lobby_mode == "story" else String(names[1])
 	if _map_btn:
 		_map_btn.text = tr("lobby.mission_next") if Settings.lobby_mode == "story" else tr("lobby.map_next")
 		# Training is on the range: no map to choose.
@@ -344,6 +523,7 @@ func _refresh() -> void:
 		_diff_btn.text = Loc.fmt("lobby.difficulty", {"level": tr(DifficultyLevels.name_key(Settings.story_difficulty))})
 	if Settings.lobby_mode == "training":
 		_chosen.text = tr("mode.training")
+		_chosen_sub.text = ""
 	if _map_card:
 		var card_map := Settings.lobby_map
 		if Settings.lobby_mode == "story":
@@ -354,7 +534,6 @@ func _refresh() -> void:
 		if Settings.lobby_mode == "training":
 			card = OwnerArt.MODE["training"]
 		_map_card.texture = load(card) if card != "" and ResourceLoader.exists(card) else null
-		_map_card.visible = _map_card.texture != null
 	if _team_kinds:
 		_team_kinds.visible = _card_of(Settings.lobby_mode) == "team"
 	var any_ok := false

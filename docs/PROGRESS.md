@@ -13577,3 +13577,9 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Town: seven palm groves outside the walls in place of the quiver trees; one MultiMesh per model,
   trunks solid on the server. Cities: the street palms use the models (tall two in three, leaning
   with dates one in three); the drawn palm stays as the fallback.
+
+## Dec 12: the look of the menus, Arabic without boxes, the lobby
+- **Boxes in the names:** IBM Plex Sans Arabic has no arrows, ✕, ⚠ or ✋; a phone has no system font to borrow them from, so they read as boxes. DejaVu Sans is now its fallback, `ThemeDB.fallback_font` is our font (text drawn outside the theme used Godot's, with no Arabic), and the touch prompts name no key (the screen's own button, with its picture, is the one to press).
+- **Weapons:** no names on the HUD's weapon slots (the picture fills the slot); the loadout shows the weapons' colour photographs; a new shotgun picture modelled in Blender (`tools/assets/blender/make_shotgun_icon.py`, copies by `tools/assets/weapon_icon_copies.py`).
+- **Buttons and settings:** rounded buttons with a soft shadow, bold words; settings in four tabs (picture, sound, controls, general), one card per setting, drawn on/off switches and slider knobs.
+- **Lobby:** the top bar (player, how to play, settings, language), side buttons at the left, the modes at the right (they scroll on a short screen), the city's card and a big Start always at the bottom right (Start had gone off the screen under the map's picture). The card names the city only; a tap opens every city with its picture to pick from.
