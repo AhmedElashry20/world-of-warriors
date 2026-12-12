@@ -658,6 +658,7 @@ bag.take,Take,خد
 bag.space,Space,المساحة
 bag.none_near,Nothing in reach,مفيش حاجة جنبك
 bag.empty,Nothing in the bag yet,الشنطة فاضية
+bag.slot_empty,Empty,فاضي
 bag.no_pack,No backpack,من غير شنطة ظهر
 bag.pack_level,Backpack Lv. {n},شنطة مستوى {n}
 hud.metres,%d m,%d م
