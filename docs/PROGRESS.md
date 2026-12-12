@@ -13555,3 +13555,16 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   from its place (TownMap.door_variant), so every machine shows the same one.
 - tools/town_showcase.gd has door_red, door_blue, door_faded, door_open and doors_row views.
 - Unit 579, match 45, op 61, net 146, movement 95 checks: all pass.
+
+## 2026-12-12 - Shuttered windows and palm-trunk spouts
+
+- A closed house's windows were a black pane in a frame of four boxes; now window models
+  (najdi_window_s01/s02 small, l01/l02 large): a timber frame with a sill, plank shutters with
+  battens (one leaf or two), washed teal or bare, and a row of small triangular vents above.
+  86 and 123 triangles: a town has hundreds of them. The rain spouts are a hollowed half palm
+  trunk tipped down (najdi_spout_01, 44 triangles) instead of a square beam.
+- NajdiHouse.build hands the window and spout places to the map ("window_out", "spout_out");
+  TownMap draws one multimesh per model, gone beyond 120 m.
+- make_props.py now applies a kept-origin model's transform before export: a join keeps its first
+  part's origin, which had put the windows 5 cm inside the wall.
+- Unit 579, match 45, op 61, net 146, movement 95 checks: all pass.

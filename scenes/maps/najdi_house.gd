@@ -126,6 +126,10 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	# open house's are openings (framed, with a lattice).
 	for win: Array in windows:
 		_window(put, win[0], win[1], win[2] * FLOOR_H + (WIN_SILL + WIN_TOP) * 0.5, Vector2(WIN_W, WIN_TOP - WIN_SILL), w, d, true)
+	# With "window_out" / "spout_out" (arrays) the map draws models for the closed windows and
+	# the rain spouts: their house-local transforms are appended there instead of boxes drawn.
+	var out_windows = spec.get("window_out")
+	var out_spouts = spec.get("spout_out")
 	var shared: Array = spec.get("shared", []) if not open else [0, 1, 2, 3]
 	for face in 4:
 		if face in shared:
@@ -142,7 +146,11 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 				var small := fl == 0
 				var y := fl * FLOOR_H + (2.2 if small else 1.75)
 				var size := Vector2(0.55, 0.55) if small else Vector2(0.75, 1.05)
-				_window(put, face, t * along, y, size, w, d)
+				if out_windows != null:
+					# The map draws a window model here: [large, house-local transform].
+					out_windows.append([not small, Transform3D(Basis(Vector3.UP, FACE_YAW[face]), _face_point(face, t * along, y, w, d))])
+				else:
+					_window(put, face, t * along, y, size, w, d)
 	# Door (closed; an open house's stands open inside) with a beam lintel. With "door_model" the
 	# map draws a painted door model there instead of the plain leaf and knob.
 	if not open and not spec.get("door_model", false):
@@ -151,6 +159,10 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	put.call(wood, Vector3(dx, 2.38, d * 0.5 + 0.08), Vector3(1.75, 0.18, 0.22))
 	# Rain spouts at roof level.
 	for sx: float in [-0.3, 0.3]:
+		if out_spouts != null:
+			out_spouts.append(Transform3D(Basis.IDENTITY, Vector3(w * sx, h + 0.05, d * 0.5)))
+			out_spouts.append(Transform3D(Basis(Vector3.UP, PI), Vector3(w * sx, h + 0.05, -d * 0.5)))
+			continue
 		put.call(wood, Vector3(w * sx, h + 0.05, d * 0.5 + 0.35), Vector3(0.14, 0.14, 0.75))
 		put.call(wood, Vector3(w * sx, h + 0.05, -d * 0.5 - 0.35), Vector3(0.14, 0.14, 0.75))
 	# Outside stair on the -X side, rising towards +Z, with a solid stringer wall.
@@ -526,6 +538,18 @@ static func lit_inside(mat: Material) -> Material:
 
 
 ## `open`: an opening through the wall (no dark glass) with a wooden lattice in the middle of it.
+## Turn about Y that brings a model's +Z onto wall face `face` (0: +Z, 1: +X, 2: -Z, 3: -X).
+const FACE_YAW := [0.0, PI * 0.5, PI, -PI * 0.5]
+
+
+## The point on wall face `face`, `offset` along it, at height `y` (house-local).
+static func _face_point(face: int, offset: float, y: float, w: float, d: float) -> Vector3:
+	var normal := [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][face] as Vector3
+	var side := [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK][face] as Vector3
+	var depth := d * 0.5 if face % 2 == 0 else w * 0.5
+	return normal * depth + side * offset + Vector3(0, y, 0)
+
+
 static func _window(put: Callable, face: int, offset: float, y: float, size: Vector2, w: float, d: float, open := false) -> void:
 	# face 0: +Z, 1: +X, 2: -Z, 3: -X
 	var normal := [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][face] as Vector3

@@ -53,6 +53,10 @@ const DOOR_MODELS := ["najdi_door_01", "najdi_door_02", "najdi_door_03"]
 var _door_slots: Array = []
 ## Closed houses' doors, by model: Array of Transform3D (the leaf's middle).
 var _closed_doors := {}
+## Window and rain-spout models (make_props.py) and where they go: model name -> Array of Transform3D.
+const WINDOW_MODELS := [["najdi_window_s01", "najdi_window_s02"], ["najdi_window_l01", "najdi_window_l02"]]
+const SPOUT_MODEL := "najdi_spout_01"
+var _facade := {}
 ## Walled yards behind houses: {"at": Transform3D (the house's), "w", "d", "depth", "gate_x"}.
 var yards: Array = []
 
@@ -109,6 +113,7 @@ func build(dedicated: bool) -> void:
 	if batch:
 		batch.commit(self, 260.0)
 		_draw_doors()
+		_draw_facade()
 		_scatter()
 		MapKit.grass(self, SEED + 2, 5000, 125.0, height_at, func(x: float, z: float) -> float:
 			return 0.0 if maxf(absf(x), absf(z)) < WALL + 3.0 else 0.4 + _noise.get_noise_2d(x * 3.0, z * 3.0))
@@ -168,9 +173,15 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 				# onto it, so it keeps 3 m), or the open ground before the town wall.
 				var behind := 16.0 if z0 + 16.0 + 9.0 < TOWN else TOWN - z0
 				var door_models := batch != null and MapKit.mesh(DOOR_MODELS[0]) != null
+				var facade_models := batch != null and MapKit.mesh(WINDOW_MODELS[0][0]) != null
 				for house: Array in row:
 					house[1]["door_model"] = door_models
+					if facade_models:
+						house[1]["window_out"] = []
+						house[1]["spout_out"] = []
 					NajdiHouse.build(self, batch, house[0], house[1])
+					if facade_models:
+						_collect_facade(house[0], house[1])
 					if door_models and not house[1]["open"]:
 						var leaf_at := (house[0] as Transform3D) * Vector3(house[1]["door_x"], 1.12, float(house[1]["d"]) * 0.5 + 0.035)
 						_closed_doors.get_or_add(door_variant(leaf_at), []).append(Transform3D((house[0] as Transform3D).basis, leaf_at))
@@ -467,6 +478,32 @@ func _draw_door_models() -> bool:
 		_door_slots[i][0] = multis[_door_slots[i][0]]
 		_place_door_mesh(i)
 	return true
+
+
+## A house's window and spout places (from NajdiHouse.build) into _facade, in town space. A
+## house's closed windows share one of the two shutter washes, chosen from its place.
+func _collect_facade(at: Transform3D, spec: Dictionary) -> void:
+	var wash := posmod(int(round(at.origin.x * 5.0 + at.origin.z * 3.0)), 2)
+	for win: Array in spec["window_out"]:
+		var model: String = WINDOW_MODELS[1 if win[0] else 0][wash]
+		_facade.get_or_add(model, []).append(at * (win[1] as Transform3D))
+	for t: Transform3D in spec["spout_out"]:
+		_facade.get_or_add(SPOUT_MODEL, []).append(at * t)
+	spec.erase("window_out")
+	spec.erase("spout_out")
+
+
+## The windows and spouts: one multimesh per model, gone beyond 120 m.
+func _draw_facade() -> void:
+	for model: String in _facade:
+		var m := MapKit.mesh(model)
+		if m == null:
+			continue
+		var mi := _multi(m, null, (_facade[model] as Array).size())
+		for k in mi.multimesh.instance_count:
+			mi.multimesh.set_instance_transform(k, _facade[model][k])
+		mi.visibility_range_end = 120.0
+	_facade.clear()
 
 
 ## Which door model goes at `p` (the same on every machine).

@@ -23,6 +23,8 @@ Props:
   najdi_well_01     the square's well: stone curb, palm posts and beam, pulley, rope and bucket
   coffee_table_01   a coffee seller's low table: brass coffee pots, a tray of cups, an incense burner
   najdi_door_01..03 a Najdi house door leaf painted in bands of triangles, iron studs and ring
+  najdi_window_s01/s02, l01/l02  closed windows, small and large: frame, shutters, vents above
+  najdi_spout_01    a palm-trunk rain spout
 """
 import math
 import json
@@ -1176,6 +1178,81 @@ def make_najdi_door(variant=0):
     return o
 
 
+def make_najdi_window(large, variant=0):
+    """A closed window of a Najdi house, its origin the middle of the opening on the wall's face,
+    looking -Y (Godot's +Z): a timber frame standing 10 cm out with a sill, shutters of planks
+    (two leaves on a large window, one on a small) washed teal or left bare, and above the frame a
+    row of small triangular vents cut into the plaster. Plain boxes, about 100 triangles: a town
+    has hundreds of these."""
+    w, h = (0.75, 1.05) if large else (0.55, 0.55)
+    f = 0.09
+    frame = pbr("win_frame", "weathered_brown_planks", scale=0.5, tint=(0.55, 0.42, 0.3))
+    leaf_m = pbr(f"win_leaf{variant}", "weathered_brown_planks", scale=0.8,
+                 tint=((0.42, 0.62, 0.58), (0.62, 0.48, 0.34))[variant])
+    pal = palette("win_bits", [(0.015, 0.012, 0.01), (0.05, 0.045, 0.04)])
+    parts = [
+        box("top", (w + 2 * f, 0.1, f), (0, -0.05, h / 2 + f / 2), frame),
+        box("bottom", (w + 2 * f + 0.06, 0.13, f * 0.8), (0, -0.065, -h / 2 - f * 0.4), frame),
+        box("left", (f, 0.1, h), (-w / 2 - f / 2, -0.05, 0), frame),
+        box("right", (f, 0.1, h), (w / 2 + f / 2, -0.05, 0), frame),
+    ]
+    leaves = 2 if large else 1
+    lw = w / leaves
+    for k in range(leaves):
+        x = -w / 2 + lw * (k + 0.5)
+        parts.append(box("leaf", (lw - 0.012, 0.03, h - 0.012), (x, -0.025, 0), leaf_m))
+        # A batten across each leaf near its top and bottom.
+        for z in (-h / 2 + 0.12, h / 2 - 0.12):
+            parts.append(box("batten", (lw - 0.06, 0.02, 0.07), (x, -0.05, z), leaf_m))
+    # Vents: dark triangles, point up, just proud of the wall.
+    n = 3 if large else 2
+    for k in range(n):
+        x = (k - (n - 1) / 2) * 0.2
+        bm = bmesh.new()
+        z0 = h / 2 + f + 0.1
+        vs = [bm.verts.new((x - 0.065, -0.004, z0)), bm.verts.new((x + 0.065, -0.004, z0)), bm.verts.new((x, -0.004, z0 + 0.15))]
+        bm.faces.new(vs)
+        me = bpy.data.meshes.new("vent")
+        bm.to_mesh(me)
+        bm.free()
+        tri = bpy.data.objects.new("vent", me)
+        bpy.context.collection.objects.link(tri)
+        palette_uv(tri, pal, 0)
+        parts.append(tri)
+    o = join(parts, f"najdi_window_{'l' if large else 's'}0{variant + 1}")
+    o["keep_origin"] = True
+    return o
+
+
+def make_najdi_spout():
+    """A rain spout (marzam) of a Najdi roof: half a palm trunk hollowed into a trough, 0.8 m out
+    from the wall at roof level and tipped down a little, resting on a short block. Its origin is
+    where the trough meets the wall's face; it reaches -Y (Godot's +Z)."""
+    bark = pbr("spout_bark", "palm_trunk_bark", scale=0.6, tint=(0.6, 0.5, 0.4))
+    inner = plain("spout_inner", (0.12, 0.08, 0.05), 0.9)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.085, depth=0.85, location=(0, -0.375, 0), rotation=(math.radians(90), 0, 0))
+    o = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    # Keep the lower half and hollow it: drop the top verts, then give it a wall.
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.01], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    sol = o.modifiers.new("sol", "SOLIDIFY")
+    sol.thickness = 0.025
+    sol.material_offset = 1
+    o.data.materials.append(bark)
+    o.data.materials.append(inner)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="sol")
+    cube_uv(o, 0.6)
+    o.rotation_euler[0] = math.radians(-6)
+    bpy.ops.object.transform_apply(rotation=True)
+    o = join([o], "najdi_spout_01")
+    o["keep_origin"] = True
+    return o
+
+
 # --- Export and preview -------------------------------------------------------------------------
 
 def ground_to_zero(o):
@@ -1264,13 +1341,22 @@ def main():
                       ("spice_sacks_01", make_spice_sacks), ("grain_sacks_01", make_grain_sacks),
                       ("najdi_well_01", make_najdi_well), ("coffee_table_01", make_coffee_table),
                       ("najdi_door_01", make_najdi_door), ("najdi_door_02", lambda: make_najdi_door(1)),
-                      ("najdi_door_03", lambda: make_najdi_door(2))):
+                      ("najdi_door_03", lambda: make_najdi_door(2)),
+                      ("najdi_window_s01", lambda: make_najdi_window(False)), ("najdi_window_s02", lambda: make_najdi_window(False, 1)),
+                      ("najdi_window_l01", lambda: make_najdi_window(True)), ("najdi_window_l02", lambda: make_najdi_window(True, 1)),
+                      ("najdi_spout_01", make_najdi_spout)):
         if only and pid not in only:
             continue
         clear()
         o = make()
         if not o.get("keep_origin"):
             ground_to_zero(o)
+        else:
+            # A join keeps its first part's origin; the mesh must be in the model's own space.
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         stats[pid] = export(o, pid)
         if RENDER:
             render(o, pid)
