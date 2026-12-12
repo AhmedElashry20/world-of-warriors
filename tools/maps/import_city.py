@@ -26,6 +26,7 @@ import gzip
 import hashlib
 import json
 import math
+import re
 import sys
 
 CITIES = {
@@ -87,9 +88,18 @@ CITIES = {
     # Gurgi mosques, the clock tower's square, Souq Al-Mushir; whitewashed houses with green and
     # blue doors and shutters ("maghrebi").
     "tripoli": {"city": "Tripoli", "city_ar": "طرابلس", "district": "Old City", "district_ar": "المدينة القديمة",
-                "bbox": (32.8930, 13.1740, 32.9010, 13.1840), "style": "maghrebi", "levels": 2, "strict_names": True,
+                "bbox": (32.8840, 13.1650, 32.9020, 13.1870), "style": "maghrebi", "levels": 2, "strict_names": True,
+                # (2 km a side since 2026-12-12, the owner: the cities big; was 32.8930-32.9010,
+                # 13.1740-13.1840. Now the whole medina, Martyrs' Square, the Italian quarter's
+                # arcaded avenues south of it and the harbour.)
                 # (The clock tower's square and Souq Al-Mushir, inside the walls by the castle.)
-                "focus": (32.8966, 13.1788),
+                # (Since 2026-12-12 the middle of the medina, the fighting area all of it with the castle; was
+                # 32.8966, 13.1788, its east half. Moved 2026-12-12 to halfway between the Arch of
+                # Marcus Aurelius and the Red Castle, both 80 m and more inside the fighting area.)
+                "focus": (32.8981, 13.1781), "play_half": 300, "wall_gaps": True,
+                # (The medina, as a circle round its middle (lat, lon, metres), and the floors of the
+                # Italian quarter's blocks outside it: vary_maghrebi.)
+                "vary": "maghrebi", "medina": (32.8981, 13.1781, 430.0), "city_levels": (3, 5),
                 # (Its lanes are drawn as lines between houses drawn to their walls: see clear_lanes.)
                 "clear_lanes": 1.4},
     # The Casbah of Algiers, from the owner's own extract: the lower Casbah round the Ketchaoua
@@ -97,8 +107,15 @@ CITIES = {
     # the harbour; white houses on lanes of steps (the ground here is flat), their roof terraces
     # reached from inside (two floors: a taller open house has no flight to its roof yet).
     "algiers": {"city": "Algiers", "city_ar": "الجزائر", "district": "Casbah", "district_ar": "القصبة",
-                "bbox": (36.7820, 3.0560, 36.7900, 3.0660), "style": "maghrebi", "levels": 2, "strict_names": True,
-                "focus": (36.7860, 3.0608), "clear_lanes": 1.4,
+                "bbox": (36.7760, 3.0450, 36.7940, 3.0680), "style": "maghrebi", "levels": 2, "strict_names": True,
+                # (2 km a side since 2026-12-12; was 36.7820-36.7900, 3.0560-3.0660. Now the whole
+                # Casbah up the hill, Bab El Oued's French blocks to the north-west, the lower town's
+                # boulevards and the harbour.)
+                # (Since 2026-12-12 the Casbah's middle, upper and lower Casbah both in the fighting area; was
+                # 36.7860, 3.0608, by the harbour's ramps; 50 m east since, Martyrs' Square 50 m inside.)
+                "focus": (36.7856, 3.0596), "clear_lanes": 1.4, "play_half": 300, "compound_outline": 1500.0, "wall_gaps": True,
+                # (Its white houses three floors over the lanes; the French blocks round it five to seven.)
+                "vary": "maghrebi", "medina": (36.7853, 3.0592, 380.0), "medina_levels": (2, 4), "city_levels": (5, 7),
                 # (The way to Mecca from here; the style's own is Tripoli's.)
                 "qibla": 105.0},
     # Beirut's centre, from the owner's own extract: Nejmeh Square and its clock tower, the Grand
@@ -424,19 +441,27 @@ def sea_polygons(coasts, half):
         return abs(q[0]) <= hx and abs(q[1]) <= hz
 
     out = []
+    # (Each stretch of a run inside the box, since 2026-12-12: Tripoli's coast leaves the 2 km box
+    # by the medina and comes back in along the harbour; the longest stretch alone left the harbour
+    # dry land. Each stretch's sea side is a ring; where there are several, the sea is where they
+    # all agree, their intersection (shapely).)
+    stretches = []
     for run in runs:
-        # The longest stretch of it inside the box, with the points just outside at each end
-        # pulled onto the edge.
-        best, cur = [], []
+        cur = []
         for q in run + [None]:
             if q is not None and inside(q):
                 cur.append(q)
             else:
-                if len(cur) > len(best):
-                    best = cur
+                if len(cur) >= 2:
+                    stretches.append(cur)
                 cur = []
-        if len(best) < 2:
-            continue
+    if len(stretches) > 1:
+        try:
+            import shapely.geometry as sg  # noqa: F401
+        except ImportError:
+            stretches = [max(stretches, key=len)]
+    rings = []
+    for best in stretches:
         pts = [[min(max(q[0], -hx), hx), min(max(q[1], -hz), hz)] for q in best]
         # Its two ends carried straight to the nearest edge (the coast leaves the box between two
         # of its points: closed from the last point inside, the sea stopped short of the edge, and
@@ -457,8 +482,32 @@ def sea_polygons(coasts, half):
         probe = [(pts[m][0] + pts[m - 1][0]) / 2 - dz / n * 4.0, (pts[m][1] + pts[m - 1][1]) / 2 + dx / n * 4.0]
         for ring in ways_round:
             if len(ring) >= 3 and point_in(probe, ring):
-                out.append([[round(q[0], 2), round(q[1], 2)] for q in ring])
+                rings.append(ring)
                 break
+    if len(stretches) > 1:
+        # The box cut along every stretch into faces; a face is sea when it lies on the right hand
+        # of the stretch nearest it.
+        import shapely.geometry as sg
+        import shapely.ops as so
+        box = sg.box(-hx, -hz, hx, hz)
+        # (The whole runs cut by the box: each piece then ends on its edge.)
+        lines = []
+        for run in runs:
+            cut = sg.LineString(run).intersection(box)
+            lines += [g for g in getattr(cut, "geoms", [cut]) if g.geom_type == "LineString"]
+        segs = [(ln.coords[i], ln.coords[i + 1]) for ln in lines for i in range(len(ln.coords) - 1)]
+        rings = []
+        for face in so.polygonize(so.unary_union(lines + [box.exterior])):
+            if face.area < 50.0:
+                continue
+            c = face.representative_point()
+            best = min(segs, key=lambda ab: sg.LineString(ab).distance(c))
+            (ax, az), (bx, bz) = best
+            # Right of (dx, dz) in [x east, z south] is (-dz, dx): the cross product's sign.
+            if (bx - ax) * (c.y - az) - (bz - az) * (c.x - ax) > 0:
+                rings.append(list(face.exterior.coords)[:-1])
+    for ring in rings:
+        out.append([[round(q[0], 2), round(q[1], 2)] for q in ring])
     return out
 
 
@@ -557,8 +606,8 @@ def edge_distance(q, poly):
     return best
 
 
-def crossed_by_street(poly, streets):
-    """True when a street or lane runs more than 2 m through `poly`'s inside, deeper than 1.5 m:
+def crossed_by_street(poly, streets, depth=1.5):
+    """True when a street or lane runs more than 2 m through `poly`'s inside, deeper than `depth`:
     a footprint drawn over a road, or two houses merged across a lane by the machine-learned
     outlines; either would block a street the map says is open."""
     xs = [p[0] for p in poly]
@@ -581,7 +630,7 @@ def crossed_by_street(poly, streets):
                 q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
                 # Deep inside only: a street line a metre or two over a footprint's edge is the
                 # two sources not lining up exactly, not a building on the road.
-                if point_in(q, poly) and edge_distance(q, poly) > 1.5:
+                if point_in(q, poly) and edge_distance(q, poly) > depth:
                     inside += d / n
         if inside > 2.0:
             return True
@@ -608,7 +657,9 @@ def worship_by_name(tags):
     unmapped or mapped wrong)."""
     names = " ".join(tags.get(k, "") for k in ("name", "name:en", "name:ar")).lower() + " "
     worship_place = tags.get("amenity") == "place_of_worship"
-    if (worship_place and tags.get("religion") in ("christian", "jewish")) or any(w in names for w in CHURCH_WORDS):
+    # ("دير" a word of its own: Algiers' Ali Ait Idir hospital, آيت أيدير, came in as a church.)
+    if (worship_place and tags.get("religion") in ("christian", "jewish")) or any(w in names for w in CHURCH_WORDS if w != "دير ") \
+            or re.search(r"(^|\s)دير\s", names):
         return "worship"
     if any(w in names for w in SHRINE_WORDS):
         return "worship"
@@ -739,6 +790,113 @@ def vary_baghdad(buildings, streets, focus):
         counts[look] = counts.get(look, 0) + 1
         counts[f"{lv}f"] = counts.get(f"{lv}f", 0) + 1
     return counts
+
+
+## The Maghreb's floors and walls where the data gives none (2026-12-12), as vary_baghdad: inside the
+## medina (Tripoli's old city, the Casbah of Algiers) close-packed whitewashed houses round their
+## courtyards, `medina_levels` floors; outside it the colonial city, Tripoli's Italian quarter and
+## Algiers' French blocks, `city_levels` floors on their streets, more on the wide avenues, and since
+## the 1970s concrete flats among them. "look": "white" (the medina's lime-wash), "colonial" (the
+## blocks' smooth cream-white render), "ochre" (the same render washed ochre or sand, one in five),
+## "concrete" (bare grey-beige concrete flats); CityMap reads it through MaghrebiStyle.look.
+def vary_maghrebi(buildings, streets, centre_xz, radius, medina_levels, city_levels):
+    wide = [s for s in streets if s["width"] >= 10.0 and s["kind"] not in ("footway", "pedestrian", "path", "steps")]
+    segs = [(s["pts"][i], s["pts"][i + 1]) for s in wide for i in range(len(s["pts"]) - 1)]
+    counts = {}
+    m_lo, m_hi = medina_levels
+    c_lo, c_hi = city_levels
+    for bd in buildings:
+        if bd["kind"] not in ("house", "commercial"):
+            continue
+        c = centre(bd["poly"])
+        r = int(hashlib.md5(f"{c[0]:.1f},{c[1]:.1f}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        r2 = (r * 7919.0) % 1.0
+        a = area(bd["poly"])
+        medina = math.hypot(c[0] - centre_xz[0], c[1] - centre_xz[1]) < radius
+        on_wide = a > 80.0 and any(_seg_dist(c, p, q) < 26.0 for p, q in segs
+                                   if min(p[0], q[0]) - 30 < c[0] < max(p[0], q[0]) + 30 and min(p[1], q[1]) - 30 < c[1] < max(p[1], q[1]) + 30)
+        if bd.get("_auto"):
+            if medina:
+                lv = m_lo if (a < 45.0 or r < 0.3) else (m_hi if (a > 220.0 and r > 0.55) else (m_lo + m_hi) // 2 + (1 if r > 0.8 else 0))
+                lv = max(m_lo, min(m_hi, lv))
+            elif a < 50.0:
+                lv = 1 if r < 0.5 else 2
+            elif a < 150.0:
+                lv = 2 + int(r * 2.0)
+            else:
+                lv = c_lo + int(r * (c_hi - c_lo + 1))
+                if on_wide:
+                    lv += 1
+            bd["levels"] = lv
+            bd["height"] = round(lv * LEVEL_H + 0.8, 1)
+        lv = bd["levels"]
+        if medina:
+            look = "white" if r2 < 0.88 else "ochre"
+        elif lv >= c_hi + 1 or (a > 900.0 and r2 > 0.5):
+            look = "concrete" if r2 < 0.6 else "colonial"
+        elif lv >= 3:
+            look = "colonial" if r2 < 0.72 else ("ochre" if r2 < 0.9 else "concrete")
+        else:
+            look = "white" if r2 < 0.6 else ("ochre" if r2 < 0.85 else "colonial")
+        bd["look"] = look
+        counts[look] = counts.get(look, 0) + 1
+        counts[f"{lv}f"] = counts.get(f"{lv}f", 0) + 1
+    return counts
+
+
+def _cross_t(a, b, c, d):
+    """Where segment c-d crosses segment a-b, as the fraction along a-b, or None."""
+    r = (b[0] - a[0], b[1] - a[1])
+    q = (d[0] - c[0], d[1] - c[1])
+    den = r[0] * q[1] - r[1] * q[0]
+    if abs(den) < 1e-9:
+        return None
+    t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den
+    u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+    return t if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0 else None
+
+
+## A city wall opened where a street goes through it or along it (2026-12-12, Tripoli's medina:
+## its wall is breached by a dozen streets and gates, the map names two, and Sidi Omran Street runs
+## on the wall's own line; drawn whole it shut the lanes and stood across that street's carriageway,
+## and a player walking them stopped at a blank wall). The wall is walked a metre at a time; where it
+## stands on a street (within its half-width and a metre), it is open. The pieces between stay.
+def wall_gaps(walls, streets):
+    segs = []
+    for st in streets:
+        sp = st["pts"]
+        for k in range(len(sp) - 1):
+            a, b = sp[k], sp[k + 1]
+            r = st["width"] / 2.0 + 1.0
+            segs.append((a, b, r, min(a[0], b[0]) - r, max(a[0], b[0]) + r, min(a[1], b[1]) - r, max(a[1], b[1]) + r))
+
+    def on_street(q):
+        return any(x0 <= q[0] <= x1 and z0 <= q[1] <= z1 and _seg_dist(q, a, b) < r for a, b, r, x0, x1, z0, z1 in segs)
+    out = []
+    for w in walls:
+        pts = w["pts"]
+        piece = []
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            n = max(1, int(math.dist(a, b)))
+            for j in range(n + (1 if i == len(pts) - 2 else 0)):
+                f = j / n
+                q = [round(a[0] + f * (b[0] - a[0]), 2), round(a[1] + f * (b[1] - a[1]), 2)]
+                if on_street(q):
+                    if len(piece) >= 2 and math.dist(piece[0], piece[-1]) >= 2.0:
+                        out.append(dict(w, pts=piece))
+                    piece = []
+                else:
+                    # (Corners kept, the straight runs between them two points.)
+                    if len(piece) >= 2 and j > 0:
+                        piece[-1] = q
+                    else:
+                        piece.append(q)
+            if piece and i < len(pts) - 2:
+                piece.append(list(b)) if not on_street(b) else None
+        if len(piece) >= 2 and math.dist(piece[0], piece[-1]) >= 2.0:
+            out.append(dict(w, pts=piece))
+    return out
 
 
 def levels_for(tags, kind, style_levels, foot_area):
@@ -876,7 +1034,10 @@ def main():
                               "name_ar": tags.get("name:ar", tags.get("name", "")) if keep_name else "", "src": "osm"})
     # A building drawn round a whole compound (Baghdad's old Ministry of Defence: 127,000 m2 drawn
     # as one house round 61 others, a 14 m block over them all): its own buildings stand, it goes.
-    outlines = [b for b in buildings if b["kind"] in ("house", "public", "commercial") and area(b["poly"]) > COMPOUND_OUTLINE
+    # (Algiers' Palace of the Rais, Bastion 23: a 3,400 m2 "fort" drawn round its nine houses, the way
+    # along its terrace inside it; a city's own "compound_outline" for such smaller ones.)
+    outline_min = meta.get("compound_outline", COMPOUND_OUTLINE)
+    outlines = [b for b in buildings if b["kind"] in ("house", "public", "commercial", "fort") and area(b["poly"]) > outline_min
                 and sum(1 for o in buildings if o is not b and point_in(centre(o["poly"]), b["poly"])) >= 5]
     buildings = [b for b in buildings if not any(b is o for o in outlines)]
     osm_polys = [b["poly"] for b in buildings]
@@ -918,7 +1079,9 @@ def main():
             if any(min(xs) <= oc[0] <= max(xs) and min(zs) <= oc[1] <= max(zs) and point_in(oc, poly) for oc in osm_centres):
                 dropped += 1
                 continue
-            if crossed_by_street(poly, streets):
+            # (Deeper than 0.8 m for these: a 3.5 m wide outline lying along a Tripoli street, its
+            # line down the middle, was never 1.5 m inside and stood on the carriageway.)
+            if crossed_by_street(poly, streets, 0.8):
                 on_road += 1
                 continue
             est = feat.get("properties", {}).get("height", -1)
@@ -934,8 +1097,19 @@ def main():
     # The sea, from the coastline (Tripoli's harbour): OpenStreetMap maps it as a line, not a shape.
     for ring in sea_polygons(coasts, [fr.size()[0] / 2, fr.size()[1] / 2]):
         water.append({"poly": ring, "sea": True})
+    # Only buildings standing in the box (a way with one corner in it comes whole: Tripoli's first
+    # building stood 50 m past the map's edge, off its ground and out of its collision).
+    hx, hz = fr.size()[0] / 2, fr.size()[1] / 2
+    buildings = [b for b in buildings if abs(centre(b["poly"])[0]) <= hx and abs(centre(b["poly"])[1]) <= hz]
+    if meta.get("wall_gaps"):
+        n0 = len(walls)
+        walls = wall_gaps(walls, [st for st in streets if st["kind"] not in ("footway", "path", "steps", "cycleway")])
+        print(f"{city}: walls opened where streets cross them, {n0} -> {len(walls)} pieces")
     if meta.get("vary") == "baghdad":
         print(f"{city}: {vary_baghdad(buildings, streets, fr.xz(*meta['focus']))}")
+    elif meta.get("vary") == "maghrebi":
+        lat, lon, r = meta["medina"]
+        print(f"{city}: {vary_maghrebi(buildings, streets, fr.xz(lat, lon), r, meta.get('medina_levels', (1, 3)), meta['city_levels'])}")
     for bd in buildings:
         bd.pop("_auto", None)
     out = {"play_half": meta["play_half"]} if "play_half" in meta else {}

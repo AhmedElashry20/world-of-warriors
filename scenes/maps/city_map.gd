@@ -13,6 +13,7 @@ extends Node3D
 const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
 const BaghdadiStyle := preload("res://scenes/maps/styles/baghdadi.gd")
+const MaghrebiStyle := preload("res://scenes/maps/styles/maghrebi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -1646,6 +1647,9 @@ func _buildings() -> void:
 		if b.has("look"):
 			if style_baghdadi:
 				mat = BaghdadiStyle.look(String(b["look"]), mat)
+			elif String(data.get("style", "")) == "maghrebi":
+				# (Tripoli's and Algiers' colonial blocks round the medina: styles/maghrebi.gd.)
+				mat = MaghrebiStyle.look(String(b["look"]), mat)
 			else:
 				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
@@ -1937,7 +1941,9 @@ func door_edge(poly: PackedVector2Array) -> int:
 		# Nor another footprint reaching inside, just behind the doorway, nor a city wall in front.
 		if _in_other_building(mid - out * 0.4, poly) or _in_other_building(mid - out * 1.2, poly):
 			continue
-		if _near_wall(mid + out * 0.2, mid + out * 3.1, 1.3):
+		# (From 1.2 m inside too: Algiers' Casbah wall runs 1.4 m inside a 42 m house front drawn
+		# over it, and its face stood 0.4 m behind the doorway.)
+		if _near_wall(mid - out * 1.2, mid + out * 3.1, 1.3):
 			continue
 		# The house deep enough behind the doorway to step in, and the street in front inside the
 		# fighting area (not up against its invisible edge).
@@ -2318,6 +2324,12 @@ static func _rug_texture() -> ImageTexture:
 ## ground floor (through the doorway), and with an upper floor a spot a metre inside an upstairs
 ## window (through the doorway and up the stair).
 func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, levels: int, h: float, to_roof := {}) -> void:
+	# None in a house the fighting area's invisible edge runs through (a Tripoli house's stair stood
+	# across it, and the way up stopped at the edge halfway).
+	for p in poly:
+		var rel := p - _play_centre
+		if absf(rel.x) > play_half().x - 0.6 or absf(rel.y) > play_half().y - 0.6:
+			return
 	var a := poly[door]
 	var b := poly[(door + 1) % poly.size()]
 	var mid := (a + b) * 0.5
@@ -5378,6 +5390,9 @@ func _alley_arches() -> void:
 			if not ok or _height_at(m + out * (gap + 0.25)) < ARCH_TOP + 0.6:
 				continue
 			var mid := m + out * gap * 0.5
+			# (Nor where a third footprint reaches into the lane: one in Tripoli's medina stood inside it.)
+			if _in_building(mid):
+				continue
 			var far := true
 			for other: Vector2 in alley_arches:
 				if other.distance_to(mid) < ARCH_APART:
