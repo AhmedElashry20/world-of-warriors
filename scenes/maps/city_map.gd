@@ -215,6 +215,9 @@ static func load_data(city_name: String) -> Dictionary:
 	elif parsed is Dictionary and String(parsed.get("style", "")) == "gulf":
 		# (The land and the creek round Al Fahidi and Deira: scenes/maps/styles/gulf.gd.)
 		GulfStyle.grow(city_name, parsed)
+	elif parsed is Dictionary and String(parsed.get("style", "")) == "cairene":
+		# (The real buildings round Al-Muizz, Downtown and the Arab Souq: styles/cairene.gd.)
+		CaireneStyle.grow(city_name, parsed)
 	return parsed if parsed is Dictionary else {}
 
 
@@ -250,6 +253,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_index_water")
 	_ground()
 	_build_lap("_ground")
+	# (Which Gulf buildings have shops below, kept before the facades are drawn on other threads.)
+	if String(data.get("style", "")) == "gulf":
+		GulfStyle.shops(self, PackedVector2Array([Vector2.ZERO]), 2, "house", 3.0)
 	_buildings()
 	_build_lap("_buildings")
 	if String(data.get("style", "")) == "damascene":
@@ -312,6 +318,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "gulf":
 		props["boats"] = GulfStyle.boats(self)
 		_build_lap("gulf_boats")
+		props["gold_souk_m"] = GulfStyle.gold_souk(self)
+		props.merge(GulfStyle.quays(self))
+		_build_lap("gulf_quays")
+		_build_lap("gulf_gold_souk")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
@@ -906,7 +916,8 @@ func _style_materials() -> Dictionary:
 			# (Each of Damascus, Amman and Beirut its own: scenes/maps/styles/damascene.gd.)
 			return DamasceneStyle.materials(data)
 		"gulf":
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.88, 0.85, 0.75)),
+			# (Deira's and Bur Dubai's blocks painted a light cream: the darker tint read brown in the shade.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.93, 0.84)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
 		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
 		# under it, paved lanes.
@@ -1603,6 +1614,9 @@ func _buildings() -> void:
 			mat = GulfStyle.coral_wall()
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
+		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
+		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
+			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
 		_proxy_key = key if kind != "roof" else ""
@@ -3399,7 +3413,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
 		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2) \
 			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
-			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h))
+			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h)) \
+			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h))
 		if shops:
 			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
@@ -3565,15 +3580,21 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 	shop_signs_hung = 0
 	shop_shutters_down = 0
 	shutter_bays.clear()
-	if String(data.get("style", "")) != "gulf_modern":
+	# (And Dubai's and Deira's shop streets: styles/gulf.gd shop_building.)
+	var gulf := String(data.get("style", "")) == "gulf"
+	if String(data.get("style", "")) != "gulf_modern" and not gulf:
 		return
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
+	var texs := {}
 	for b: Dictionary in data["buildings"]:
 		var kind := String(b["kind"])
 		var h: float = b["height"]
 		var floors := clampi(int(b["levels"]), 1, 40)
 		var floor_h := h / floors
-		if kind == "mosque" or floors < 3 or floor_h <= 3.2:
+		if gulf:
+			if floor_h < 2.9 or not GulfStyle.shop_building(self, b):
+				continue
+		elif kind == "mosque" or floors < 3 or floor_h <= 3.2:
 			continue
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
@@ -3616,7 +3637,10 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				if hh % 2 != 0:
 					continue
 				var pick := hh / 2 % SIGNS + 1
-				var tex: Texture2D = load(SIGN_DIR % pick)
+				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
+				if not texs.has(pick):
+					texs[pick] = load(SIGN_DIR % pick)
+				var tex: Texture2D = texs[pick]
 				var height := 0.8
 				var width := minf(height * tex.get_width() / tex.get_height(), edge / bays - 0.6)
 				height = width * tex.get_height() / tex.get_width()

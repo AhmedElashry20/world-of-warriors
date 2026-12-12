@@ -39,6 +39,7 @@ static func dress(map: CityMap) -> void:
 	map.set_meta("tiled_roofs", tiled_roofs(map))
 	map.set_meta("souq_vault_bays", souq_vaults(map))
 	map.set_meta("roof_slabs", roof_slabs(map))
+	landmark_meshes(map)
 	_street_spots(map)
 
 
@@ -818,3 +819,482 @@ static func _face(st: SurfaceTool, faces: PackedVector3Array, a: Vector3, b: Vec
 		# (Under the eaves: one tile's middle, a plain terracotta, not the pattern seen from below.)
 		return Vector2(0.0625, 0.6) if flat_uv else Vector2.ZERO
 	_tri_uv(st, faces, a, b, c, n, col, uv)
+
+
+## The landmarks drawn as themselves, not as their footprints raised into boxes (the owner, Dec 12:
+## landing in a city should feel like being there): Amman's Roman Theater, the Temple of Hercules
+## on the citadel and the Nymphaeum downtown, Beirut's Egg. CityMap._buildings asks here first for
+## every building of the style; true means the landmark is drawn here (its faces into the map's
+## collision now, its mesh kept in the map's "landmark_meshes" for dress to add) and not as a box.
+## Its footprint stays in the map's data (no one is put down inside it, the map shows it), it is
+## not opened, and it has no far proxy: one mesh each, drawn at any distance (seen from the plane).
+const LANDMARKS := ["Roman Theater", "Temple of Hercules", "Nymphaeum", "The Egg"]
+static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	var name := String(b.get("name", ""))
+	# (On a dedicated server too, without its mesh: the same faces stop feet and shots there.)
+	if not name in LANDMARKS:
+		return false
+	var st: SurfaceTool = null
+	if not map.server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat := "stone"
+	match name:
+		"Roman Theater":
+			if not _theatre(map, st, faces, poly):
+				return false
+		"Temple of Hercules":
+			_temple(map, st, faces, poly)
+		"Nymphaeum":
+			_nymphaeum(map, st, faces, poly)
+		"The Egg":
+			_egg(map, st, faces, poly)
+			mat = "concrete"
+	if st:
+		var list: Array = map.get_meta("landmark_meshes", [])
+		list.append([name, st, mat])
+		map.set_meta("landmark_meshes", list)
+	# (Its kind changed so that nothing meant for a house's roof or front is put on it later: the
+	# roof slabs, water tanks, shop signs and arches all took the theatre for a five-storey house.)
+	b["kind"] = "landmark"
+	b["levels"] = 1
+	var done: Array = map.get_meta("landmarks", [])
+	done.append(name)
+	map.set_meta("landmarks", done)
+	return true
+
+
+## The landmarks' meshes added (CityMap.build, after _buildings): in the style's stone, the Egg in
+## bare concrete. They cast shadows (a few large shapes; the shade under the theatre's tiers is
+## half of how it looks).
+static func landmark_meshes(map: CityMap) -> void:
+	if map.server_only or MapKit.bare:
+		return
+	var stone: Material = materials(map.data)["stone"]
+	for e: Array in map.get_meta("landmark_meshes", []):
+		var st: SurfaceTool = e[1]
+		var mi := MeshInstance3D.new()
+		mi.name = "Landmark_" + String(e[0]).validate_node_name().replace(" ", "_")
+		mi.mesh = st.commit()
+		mi.material_override = stone if e[2] == "stone" else MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.92, 0.9))
+		map.add_child(mi)
+	map.remove_meta("landmark_meshes")
+
+
+## The building's own tint times `k` (each landmark a little weathered, row by row).
+static func _lc(map: CityMap, k: float) -> Color:
+	return Color(map._tint.r * k, map._tint.g * k, map._tint.b * k, 1.0)
+
+
+## A triangle drawn only, facing `n` (as CityMap._quad draws: colour and normal, no UV).
+static func _lm_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	if st == null:
+		return
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = c
+		c = t
+	for q: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n.normalized())
+		st.add_vertex(q)
+
+
+static func _v3(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+## An upright box: its foot the rectangle round `c` (`hu` either way along `u`, `hv` across), from
+## y0 to y1, its four sides and its top. Drawn into `st` (when given) and into `faces`.
+static func _lm_box(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, c: Vector2, u: Vector2, hu: float, hv: float,
+		y0: float, y1: float, col: Color) -> void:
+	var v := Vector2(-u.y, u.x)
+	var k: Array[Vector2] = [c - u * hu - v * hv, c + u * hu - v * hv, c + u * hu + v * hv, c - u * hu + v * hv]
+	for i in 4:
+		var a := k[i]
+		var b := k[(i + 1) % 4]
+		var out := ((a + b) * 0.5 - c).normalized()
+		map._quad_facing(st, faces, _v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y), col)
+	map._quad_facing(st, faces, _v3(k[0], y1), _v3(k[1], y1), _v3(k[2], y1), _v3(k[3], y1), Vector3.UP, col)
+
+
+## A round column (eight-sided) of radius `r` at `at` from y0 to y1, its top cut flat: drawn, and a
+## square post of its width for collision.
+static func _lm_column(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, at: Vector2, r: float, y0: float, y1: float, col: Color) -> void:
+	var none := PackedVector3Array()
+	var ring: Array[Vector2] = []
+	for i in 8:
+		var t := TAU * (float(i) + 0.5) / 8.0
+		ring.append(at + Vector2(cos(t), sin(t)) * r)
+	for i in 8:
+		var a := ring[i]
+		var b := ring[(i + 1) % 8]
+		var out := ((a + b) * 0.5 - at).normalized()
+		map._quad_facing(st, none, _v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y), col)
+	for i in range(1, 7):
+		_lm_tri(st, _v3(ring[0], y1), _v3(ring[i], y1), _v3(ring[i + 1], y1), Vector3.UP, col)
+	_lm_box(map, null, faces, at, Vector2.RIGHT, r * 0.92, r * 0.92, y0, y1, col)
+
+
+## The longest straight side of `poly`: the run of its edges within 10 degrees of one another that
+## spans furthest, as [from, to].
+static func _straight_side(poly: PackedVector2Array) -> Array[Vector2]:
+	var n := poly.size()
+	var best: Array[Vector2] = [poly[0], poly[1 % n]]
+	var best_len := 0.0
+	for i in n:
+		var d := (poly[(i + 1) % n] - poly[i]).normalized()
+		var j := i
+		for _k in n - 1:
+			var nxt := (j + 1) % n
+			if (poly[(nxt + 1) % n] - poly[nxt]).normalized().dot(d) < cos(deg_to_rad(10.0)):
+				break
+			j = nxt
+		var end := poly[(j + 1) % n]
+		if poly[i].distance_to(end) > best_len:
+			best_len = poly[i].distance_to(end)
+			best = [poly[i], end]
+	return best
+
+
+## How far `p` is from the nearest street's centre line.
+static func _street_distance(map: CityMap, p: Vector2) -> float:
+	var best := INF
+	for s: Dictionary in map.data["streets"]:
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)))
+	return best
+
+
+## Amman's Roman Theater (2nd century, for some 6,000): a half circle of stone tiers rising from the
+## orchestra, in three bands parted by wider walks, the stage across the open side and the stage
+## building's wall behind it with its three doors. The footprint's straight side is the stage
+## building's front; the orchestra's centre is fitted to its curve. Tiers THEATRE_RISE high and
+## THEATRE_RUN deep, walked up on a slope through their middles (a step of half a metre is no
+## step for a soldier).
+const THEATRE_RISE := 0.5
+const THEATRE_RUN := 0.8
+const THEATRE_SEGS := 48
+static func _theatre(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> bool:
+	var side := _straight_side(poly)
+	var u := (side[1] - side[0]).normalized()
+	var m := (side[0] + side[1]) * 0.5
+	var nv := Vector2(-u.y, u.x)
+	if (CityMap._centroid(poly) - m).dot(nv) < 0.0:
+		nv = -nv
+	var depth := 0.0
+	for p in poly:
+		depth = maxf(depth, (p - m).dot(nv))
+	# (The orchestra's centre on the axis where the curve's points are most nearly one distance.)
+	var best_s := 0.0
+	var best_var := INF
+	var radius := 0.0
+	for k in int(depth / 0.25):
+		var s := k * 0.25
+		var o := m + nv * s
+		var ds: Array[float] = []
+		for p in poly:
+			if (p - m).dot(nv) > depth * 0.3:
+				ds.append(p.distance_to(o))
+		if ds.size() < 4:
+			return false
+		var mean := 0.0
+		for d in ds:
+			mean += d
+		mean /= ds.size()
+		var vr := 0.0
+		for d in ds:
+			vr += (d - mean) * (d - mean)
+		if vr < best_var:
+			best_var = vr
+			best_s = s
+			radius = mean
+	if radius < 15.0 or best_s < 4.0:
+		return false
+	var o := m + nv * best_s
+	var r_orch := radius * 0.3
+	var none := PackedVector3Array()
+	var dir := func(t: float) -> Vector2: return u * cos(t) + nv * sin(t)
+	# The tiers: [inner radius, outer radius, top].
+	var rows: Array = []
+	var count := int((radius - 0.6 - r_orch - 3.2) / THEATRE_RUN)
+	var band := ceili(count / 3.0)
+	var r := r_orch
+	var h := 0.0
+	for i in count:
+		var w := THEATRE_RUN + (1.6 if i == band - 1 or i == 2 * band - 1 else 0.0)
+		h += THEATRE_RISE
+		rows.append([r, r + w, h])
+		r += w
+	var top := h
+	var r_back := radius
+	for g in THEATRE_SEGS:
+		var t0 := PI * g / THEATRE_SEGS
+		var t1 := PI * (g + 1) / THEATRE_SEGS
+		var d0: Vector2 = dir.call(t0)
+		var d1: Vector2 = dir.call(t1)
+		var dm: Vector2 = dir.call((t0 + t1) * 0.5)
+		# (The stairs up between the wedges of seats, every eighth: a paler stone, a band of it.)
+		var aisle := g % 8 == 0
+		for i in rows.size():
+			var row: Array = rows[i]
+			var ri: float = row[0]
+			var ro: float = row[1]
+			var y: float = row[2]
+			var k := 0.86 + 0.08 * float((i * 7 + g * 3) % 5) / 4.0
+			if aisle:
+				k = 1.02
+			var col := _lc(map, k)
+			map._quad_facing(st, none, _v3(o + d0 * ri, y), _v3(o + d0 * ro, y), _v3(o + d1 * ro, y), _v3(o + d1 * ri, y), Vector3.UP, col)
+			# (The risers darker than the seats: the rings that make the tiers read from the air.)
+			map._quad_facing(st, none, _v3(o + d0 * ri, y - THEATRE_RISE), _v3(o + d1 * ri, y - THEATRE_RISE), _v3(o + d1 * ri, y), _v3(o + d0 * ri, y),
+				_v3(-dm, 0.0), _lc(map, k * 0.55))
+		# The walk round the top, the parapet's inner face and the curved outer wall.
+		var col_top := _lc(map, 0.92)
+		map._quad_facing(st, none, _v3(o + d0 * r, top), _v3(o + d0 * r_back, top), _v3(o + d1 * r_back, top), _v3(o + d1 * r, top), Vector3.UP, col_top)
+		map._quad_facing(st, none, _v3(o + d0 * (r_back - 0.5), top), _v3(o + d1 * (r_back - 0.5), top), _v3(o + d1 * (r_back - 0.5), top + 1.0),
+			_v3(o + d0 * (r_back - 0.5), top + 1.0), _v3(-dm, 0.0), col_top)
+		map._quad_facing(st, none, _v3(o + d0 * (r_back - 0.5), top + 1.0), _v3(o + d1 * (r_back - 0.5), top + 1.0), _v3(o + d1 * r_back, top + 1.0),
+			_v3(o + d0 * r_back, top + 1.0), Vector3.UP, col_top)
+		map._quad_facing(st, none, _v3(o + d0 * r_back, 0.0), _v3(o + d1 * r_back, 0.0), _v3(o + d1 * r_back, top + 1.0), _v3(o + d0 * r_back, top + 1.0),
+			_v3(dm, 0.0), _lc(map, 0.84))
+		# Collision: up through the tiers' middles, the walk, the parapet and the wall.
+		var prof: Array[Vector2] = [Vector2(r_orch, 0.0)]
+		for row: Array in rows:
+			prof.append(Vector2((float(row[0]) + float(row[1])) * 0.5, float(row[2])))
+		prof.append(Vector2(r_back - 0.5, top))
+		prof.append(Vector2(r_back - 0.5, top + 1.0))
+		prof.append(Vector2(r_back, top + 1.0))
+		prof.append(Vector2(r_back, 0.0))
+		for j in prof.size() - 1:
+			var a := prof[j]
+			var b := prof[j + 1]
+			var q := [_v3(o + d0 * a.x, a.y), _v3(o + d1 * a.x, a.y), _v3(o + d1 * b.x, b.y), _v3(o + d0 * b.x, b.y)]
+			faces.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+	# The two ends of the half circle: each tier's side face, stepped, toward the stage.
+	for t: float in [0.0, PI]:
+		var d: Vector2 = dir.call(t)
+		var out := -nv
+		var steps: Array = rows.duplicate()
+		steps.append([r, r_back, top + 1.0])
+		for row: Array in steps:
+			var ri: float = row[0]
+			var ro: float = row[1]
+			var y: float = row[2]
+			map._quad_facing(st, faces, _v3(o + d * ri, 0.0), _v3(o + d * ro, 0.0), _v3(o + d * ro, y), _v3(o + d * ri, y), _v3(out, 0.0), _lc(map, 0.84))
+	# The stage: a platform from the orchestra's edge to the stage building, and that building's wall
+	# (two storeys of it standing, as in Amman), pierced by its three doors.
+	var half_stage := minf(radius, m.distance_to(side[0]) - 1.0)
+	var stage_front := best_s - r_orch * 0.35
+	var wall_in := 2.5
+	var stage_c := m + nv * ((stage_front + wall_in) * 0.5)
+	_lm_box(map, st, faces, stage_c, u, half_stage, (stage_front - wall_in) * 0.5, 0.0, 1.3, _lc(map, 0.9))
+	var doors := [-half_stage * 0.45, 0.0, half_stage * 0.45]
+	var door_w := 1.6
+	var x := -half_stage
+	for dx: float in doors + [half_stage + door_w]:
+		var x1 := dx - door_w
+		if x1 > x:
+			_lm_box(map, st, faces, m + nv * (wall_in * 0.5) + u * ((x + x1) * 0.5), u, (x1 - x) * 0.5, wall_in * 0.5, 0.0, 9.0, _lc(map, 0.88))
+		x = dx + door_w
+	for dx: float in doors:
+		_lm_box(map, st, faces, m + nv * (wall_in * 0.5) + u * dx, u, door_w, wall_in * 0.5, 4.2, 9.0, _lc(map, 0.88))
+	# (Columns before it on the stage, a row of them, some whole.)
+	var n_col := int(half_stage * 2.0 / 6.0)
+	for i in n_col + 1:
+		var at := m + nv * (wall_in + 1.6) + u * (-half_stage + 2.0 + i * (half_stage * 2.0 - 4.0) / maxf(1.0, n_col))
+		var hh := 7.0 if posmod(i * 37 + 11, 5) < 3 else 2.2 + float(posmod(i * 13, 4))
+		_lm_column(map, st, faces, at, 0.45, 1.3, 1.3 + hh, _lc(map, 0.95))
+	return true
+
+
+## The Temple of Hercules on Amman's citadel (2nd century): a podium a man and a half high (its
+## footprint), steps up to it at the end toward the fighting, and of its colonnade the stumps all round and, at the far corner,
+## three columns standing their full height under a piece of their architrave.
+static func _temple(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var u: Vector2 = rect["axis"]
+	var half: Vector2 = rect["half"] - Vector2(0.5, 0.5)
+	var v := Vector2(-u.y, u.x)
+	if (map.play_centre() - c).dot(u) > 0.0:
+		u = -u
+		v = -v
+	# (u now points away from the fighting: the steps at -u, before the podium, which is the
+	# footprint itself raised.)
+	var steps_len := 4.0
+	var podium := 3.2
+	map._extrude(st, faces, poly, 0.0, podium, false)
+	var pc := c
+	var phu := half.x
+	var n_steps := 8
+	var none := PackedVector3Array()
+	var sw := half.y * 0.6
+	for i in n_steps:
+		var x0 := -half.x - steps_len + i * steps_len / n_steps
+		var y1 := podium * (i + 1) / n_steps
+		_lm_box(map, st, none, c + u * (x0 + steps_len / n_steps * 0.5), u, steps_len / n_steps * 0.5, sw, 0.0, y1, _lc(map, 0.95))
+	# (Walked up as a slope.)
+	var s0 := c + u * (-half.x - steps_len)
+	var s1 := c + u * (-half.x)
+	faces.append_array([_v3(s0 - v * sw, 0.0), _v3(s0 + v * sw, 0.0), _v3(s1 + v * sw, podium),
+		_v3(s0 - v * sw, 0.0), _v3(s1 + v * sw, podium), _v3(s1 - v * sw, podium)])
+	# The colonnade, inset from the podium's edge.
+	var inset := 1.6
+	var lu := phu - inset
+	var lv := half.y - inset
+	var nu := maxi(2, roundi(lu * 2.0 / 4.4))
+	var nvv := maxi(2, roundi(lv * 2.0 / 4.4))
+	var spots: Array[Vector2] = []
+	for i in nu + 1:
+		spots.append(pc + u * (-lu + i * lu * 2.0 / nu) - v * lv)
+		spots.append(pc + u * (-lu + i * lu * 2.0 / nu) + v * lv)
+	for j in range(1, nvv):
+		spots.append(pc + u * (-lu) + v * (-lv + j * lv * 2.0 / nvv))
+		spots.append(pc + u * lu + v * (-lv + j * lv * 2.0 / nvv))
+	var standing: Array[Vector2] = [pc + u * lu + v * lv, pc + u * (lu - lu * 2.0 / nu) + v * lv, pc + u * (lu - lu * 4.0 / nu) + v * lv]
+	for p in spots:
+		var tall := standing.any(func(q: Vector2) -> bool: return q.distance_to(p) < 0.1)
+		_lm_box(map, st, faces, p, u, 0.95, 0.95, podium, podium + 0.45, _lc(map, 0.92))
+		var hh := 10.5 if tall else 0.5 + 0.35 * float(posmod(roundi(p.x * 3.0 + p.y * 7.0), 6))
+		_lm_column(map, st, faces, p, 0.75, podium + 0.45, podium + 0.45 + hh, _lc(map, 0.97))
+		if tall:
+			_lm_box(map, st, faces, p, u, 1.0, 1.0, podium + 0.45 + hh, podium + 0.45 + hh + 1.1, _lc(map, 0.9))
+	var top := podium + 0.45 + 10.5 + 1.1
+	var a_mid := (standing[0] + standing[2]) * 0.5
+	_lm_box(map, st, faces, a_mid, u, standing[0].distance_to(standing[2]) * 0.5 + 1.0, 0.9, top, top + 1.3, _lc(map, 0.86))
+	# (Drums of the fallen columns lying on the podium: cover on the open top.)
+	for i in 3:
+		var p := pc + u * (-lu * 0.4 + i * lu * 0.5) + v * (lv * (0.35 if i % 2 == 0 else -0.3))
+		_lm_box(map, st, faces, p, u.rotated(0.6 * i + 0.3), 0.8, 0.75, podium, podium + 1.5, _lc(map, 0.9))
+
+
+## Amman's Nymphaeum (191 AD), the great fountain downtown: what stands of its two-storey wall of
+## niches, a half dome's apse in the middle and a niche either side on each storey between columns,
+## its ledges, the wall returning at both ends, columns before it (some broken off) and the low
+## wall of the pool along the street, open in the middle.
+static func _nymphaeum(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var u: Vector2 = rect["axis"]
+	var half: Vector2 = rect["half"] - Vector2(0.4, 0.4)
+	var v := Vector2(-u.y, u.x)
+	# The front is the long side nearer a street; the wall stands along the other.
+	if _street_distance(map, c + v * half.y) < _street_distance(map, c - v * half.y):
+		v = -v
+	var thick := 2.4
+	var wall_h := 13.0
+	var back := c - v * (half.y - thick * 0.5)
+	var hu := half.x - 1.0
+	_lm_box(map, st, faces, back, u, hu, thick * 0.5, 0.0, wall_h, _lc(map, 0.9))
+	var face := c - v * (half.y - thick)
+	var none := PackedVector3Array()
+	var dark := Color(0.28, 0.25, 0.22)
+	# The niches: dark recesses, a round head on each (the centre one an apse of 9 m).
+	var niches: Array = [[0.0, 3.8, 0.0, 9.0]]
+	for sgn: float in [-1.0, 1.0]:
+		niches.append([sgn * hu * 0.55, 1.6, 0.6, 4.6])
+		niches.append([sgn * hu * 0.55, 1.3, 7.6, 3.4])
+		niches.append([sgn * hu * 0.85, 1.2, 1.0, 3.8])
+	for nn: Array in niches:
+		var nx: float = nn[0]
+		var nw: float = nn[1]
+		var y0: float = nn[2]
+		var nh: float = nn[3]
+		var p := face + v * 0.03 + u * nx
+		var a := p - u * nw
+		var b := p + u * nw
+		map._quad_facing(st, none, _v3(a, y0), _v3(b, y0), _v3(b, y0 + nh), _v3(a, y0 + nh), _v3(v, 0.0), dark)
+		var segs := 8
+		for i in segs:
+			var t0 := PI * i / segs
+			var t1 := PI * (i + 1) / segs
+			var q0 := Vector3(p.x, y0 + nh, p.y) + _v3(u * cos(t0) * nw, sin(t0) * nw)
+			var q1 := Vector3(p.x, y0 + nh, p.y) + _v3(u * cos(t1) * nw, sin(t1) * nw)
+			_lm_tri(st, _v3(p, y0 + nh), q0, q1, _v3(v, 0.0), dark)
+		# Pilasters either side of each.
+		for sgn: float in [-1.0, 1.0]:
+			_lm_box(map, st, none, face + v * 0.25 + u * (nx + sgn * (nw + 0.45)), u, 0.4, 0.25, y0, y0 + nh + nw * 0.6, _lc(map, 0.96))
+	# The ledges between the storeys and the cornice.
+	_lm_box(map, st, faces, face + v * 0.4, u, hu, 0.4, 6.9, 7.5, _lc(map, 0.98))
+	_lm_box(map, st, faces, face + v * 0.4, u, hu, 0.4, wall_h - 0.7, wall_h, _lc(map, 0.98))
+	# The wall returning at each end toward the street.
+	for sgn: float in [-1.0, 1.0]:
+		_lm_box(map, st, faces, face + v * 3.0 + u * sgn * (hu - 1.2), u, 1.2, 3.0, 0.0, 10.0, _lc(map, 0.88))
+	# The columns before it, four whole and two broken.
+	var n_col := 6
+	for i in n_col:
+		var at := face + v * 4.2 + u * (-hu + 3.6 + i * (hu * 2.0 - 7.2) / (n_col - 1))
+		var hh := 7.4 if i in [0, 2, 3, 5] else (2.4 if i == 1 else 3.6)
+		_lm_box(map, st, faces, at, u, 0.7, 0.7, 0.0, 0.5, _lc(map, 0.92))
+		_lm_column(map, st, faces, at, 0.5, 0.5, 0.5 + hh, _lc(map, 0.97))
+		if hh > 7.0:
+			_lm_box(map, st, faces, at, u, 0.75, 0.75, 0.5 + hh, 0.5 + hh + 0.7, _lc(map, 0.9))
+	# The pool's low wall along the front, open in the middle.
+	var front := c + v * (half.y - 0.4)
+	for sgn: float in [-1.0, 1.0]:
+		var mid := front + u * sgn * (hu * 0.5 + 1.25)
+		_lm_box(map, st, faces, mid, u, hu * 0.5 - 1.25, 0.35, 0.0, 0.8, _lc(map, 0.9))
+
+
+## Beirut's Egg (the 1960s cinema of the City Center, never finished, its shell scarred by the war):
+## a long shell of bare concrete rising from a plinth, round at one end and cut open at the other.
+static func _egg(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> void:
+	var rect := min_rect(poly)
+	var c: Vector2 = rect["centre"]
+	var u: Vector2 = rect["axis"]
+	var half: Vector2 = rect["half"] - Vector2(0.3, 0.3)
+	var v := Vector2(-u.y, u.x)
+	# The open end is the wider: u from it toward the round end.
+	var span := func(end: float) -> float:
+		var lo := INF
+		var hi := -INF
+		for p in poly:
+			var q := p - c
+			if absf(q.dot(u) - end * half.x) < 3.0:
+				lo = minf(lo, q.dot(v))
+				hi = maxf(hi, q.dot(v))
+		return hi - lo if hi > lo else 0.0
+	if float(span.call(1.0)) > float(span.call(-1.0)):
+		u = -u
+		v = -v
+	var plinth := 3.0
+	_lm_box(map, st, faces, c, u, half.x, half.y, 0.0, plinth, _lc(map, 0.75))
+	var h_max := 13.0
+	var along := 14
+	var around := 14
+	var none := PackedVector3Array()
+	var pt := func(s: float, th: float, scale: float) -> Vector3:
+		var f := sqrt(maxf(0.0, 1.0 - pow(s, 2.4)))
+		var w := half.y * f * scale
+		var p := c + u * (-half.x + s * half.x * 2.0) + v * (cos(th) * w)
+		return Vector3(p.x, plinth + sin(th) * h_max * f * scale, p.y)
+	for i in along:
+		var s0 := float(i) / along
+		var s1 := float(i + 1) / along
+		for j in around:
+			var t0 := PI * j / around
+			var t1 := PI * (j + 1) / around
+			var k := 0.8 + 0.12 * float(posmod(i * 5 + j * 3, 4)) / 3.0
+			var a: Vector3 = pt.call(s0, t0, 1.0)
+			var b: Vector3 = pt.call(s1, t0, 1.0)
+			var cc: Vector3 = pt.call(s1, t1, 1.0)
+			var d: Vector3 = pt.call(s0, t1, 1.0)
+			var mid: Vector3 = pt.call((s0 + s1) * 0.5, (t0 + t1) * 0.5, 1.0)
+			var axis_pt := Vector3(mid.x, plinth, mid.z)
+			var out := (mid - axis_pt).normalized()
+			map._quad_facing(st, faces, a, b, cc, d, out, _lc(map, k))
+			# Its inside, seen through the open end: darker.
+			var ai: Vector3 = pt.call(s0, t0, 0.92)
+			var bi: Vector3 = pt.call(s1, t0, 0.92)
+			var ci: Vector3 = pt.call(s1, t1, 0.92)
+			var di: Vector3 = pt.call(s0, t1, 0.92)
+			map._quad_facing(st, none, ai, bi, ci, di, -out, _lc(map, 0.45))
+	# The rim of the open end.
+	for j in around:
+		var t0 := PI * j / around
+		var t1 := PI * (j + 1) / around
+		map._quad_facing(st, faces, pt.call(0.0, t0, 0.92), pt.call(0.0, t0, 1.0), pt.call(0.0, t1, 1.0), pt.call(0.0, t1, 0.92), _v3(-u, 0.0), _lc(map, 0.7))

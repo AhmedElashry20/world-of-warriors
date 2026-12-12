@@ -59,7 +59,8 @@ AVENUE_W = 18.0
 SETBACK = 2.0
 GAP = 2.0
 MOSQUE_CELL = 320.0
-LOOKS = {"block": ["cream", "white", "white", "cream", "stone"], "shops": ["cream", "stone", "white"],
+# (Painted render, cream and white, as Deira's and Bur Dubai's blocks are: no bare sandstone.)
+LOOKS = {"block": ["cream", "white", "white", "cream", "cream"], "shops": ["cream", "white", "white"],
          "tower": ["glass", "glass", "white", "stone"]}
 
 
