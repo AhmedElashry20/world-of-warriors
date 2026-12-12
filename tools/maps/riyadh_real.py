@@ -52,6 +52,18 @@ SHRINK = 0.2
 SPUR = 26.0
 # How far a new street's end may be carried on to meet a real one.
 REACH_REAL = 14.0
+# The real streets round the district (OpenStreetMap, riyadh_osm.py), their names kept; only the
+# runs RUN_MIN long or more outside the real district and its streets.
+OSM = Path(__file__).resolve().parent / "data" / "riyadh_osm.json.gz"
+RUN_MIN = 12.0
+# A house the real street map runs through (the footprints and the street map a few metres apart):
+# left out when the street's carriageway covers more than this of it.
+OSM_OVER = 0.08
+# (Measured on the street less this much each side: the kerb and pavement a house may stand to.)
+OSM_MARGIN = 1.5
+# The footprints (traced from imagery) sit this far from the street map here: moved onto it (the
+# shift that leaves the fewest street points inside a footprint, 24% to 17%).
+FOOT_SHIFT = (0.0, 3.0)
 
 
 def area(poly):
@@ -507,6 +519,60 @@ def reach_real(gen, real_streets):
         g["pts"] = [[round(a, 2), round(b, 2)] for a, b in pts]
 
 
+def trim(piece, mask):
+    """A four-cornered house cut back from one side until `mask` covers none of it: the side that
+    loses least; None when what is left is too small (under PIECE_MIN or half the house)."""
+    if len(piece) != 4:
+        return None
+    o = piece[0]
+    ux, uz = piece[1][0] - o[0], piece[1][1] - o[1]
+    lu = math.hypot(ux, uz)
+    vx, vz = piece[3][0] - o[0], piece[3][1] - o[1]
+    lv = math.hypot(vx, vz)
+    if lu < 1.0 or lv < 1.0:
+        return None
+    ux, uz, vx, vz = ux / lu, uz / lu, vx / lv, vz / lv
+
+    def rect(u0, u1, v0, v1):
+        c = lambda s, t: (o[0] + ux * s + vx * t, o[1] + uz * s + vz * t)
+        return [c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1)]
+
+    best = None
+    for side in range(4):
+        lo, hi = 0.0, (lu if side < 2 else lv) - 2.0
+        if hi <= 0.0:
+            continue
+
+        def cut(t):
+            return rect(t if side == 0 else 0.0, lu - t if side == 1 else lu,
+                        t if side == 2 else 0.0, lv - t if side == 3 else lv)
+        if covered(mask, cut(hi)) > 0.0:
+            continue
+        for _ in range(8):
+            mid = (lo + hi) / 2.0
+            if covered(mask, cut(mid)) > 0.0:
+                lo = mid
+            else:
+                hi = mid
+        r = cut(hi)
+        a = area(r)
+        if best is None or a > best[0]:
+            best = (a, r)
+    if best is None or best[0] < PIECE_MIN or best[0] < 0.5 * lu * lv:
+        return None
+    return best[1]
+
+
+def inside(p, poly):
+    x, z = p
+    c = False
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        if (a[1] > z) != (b[1] > z) and x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]:
+            c = not c
+    return c
+
+
 # ------------------------------------------------------------------ what each building is
 
 def street_near(c, wide_mask):
@@ -556,6 +622,81 @@ def covered(mask, poly):
     return float(np.count_nonzero(mask.array()[y0:y1, x0:x1][own])) / n if n else 1.0
 
 
+def load_osm():
+    with gzip.open(OSM, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def osm_streets(data, osm):
+    """The real map's streets outside the real district: cut where they run into it or along one
+    of its streets (each cut end carried a step on into the real street it meets)."""
+    hx, hz = data["size"][0] / 2.0, data["size"][1] / 2.0
+    real = G.Mask()
+    for st in data["streets"]:
+        real.line(st["pts"], float(st["width"]) + 2.0)
+    arr = real.array()
+
+    def on_real(p):
+        x, y = real.px(p)
+        return 0 <= int(y) < real.h and 0 <= int(x) < real.w and arr[int(y), int(x)] > 0
+
+    def out_of_reach(p):
+        return abs(p[0]) > G.HALF[0] - G.EDGE or abs(p[1]) > G.HALF[1] - G.EDGE
+
+    def cut(p):
+        return (abs(p[0]) < hx and abs(p[1]) < hz) or out_of_reach(p) or on_real(p)
+
+    out = []
+    for st in osm["streets"]:
+        pts = st["pts"]
+        samples = []
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            n = max(1, int(math.dist(a, b) / 2.0) + 1)
+            for k in range(n):
+                t = k / n
+                samples.append(((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), k == 0))
+        samples.append((tuple(pts[-1]), True))
+        gone = [cut(p) for p, _ in samples]
+        i = 0
+        while i < len(samples):
+            if gone[i]:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(samples) and not gone[j + 1]:
+                j += 1
+            lo, hi = i, j
+            if i > 0 and on_real(samples[i - 1][0]):
+                lo = i - 1
+            if j + 1 < len(samples) and on_real(samples[j + 1][0]):
+                hi = j + 1
+            run = [samples[k][0] for k in range(lo, hi + 1) if k in (lo, hi) or samples[k][1]]
+            run = G.dedupe(run)
+            if len(run) >= 2 and sum(math.dist(run[k], run[k + 1]) for k in range(len(run) - 1)) >= RUN_MIN:
+                kind = st["kind"]
+                out.append({"pts": [[round(x, 2), round(z, 2)] for x, z in run], "width": float(st["width"]),
+                            "kind": "residential" if kind == "living_street" else kind,
+                            "name": st["name"], "name_ar": st["name_ar"], "src": "osm"})
+            i = j + 1
+    return out
+
+
+def osm_places(data, osm):
+    """The real map's mosques and public buildings round the district, as it draws them."""
+    hx, hz = data["size"][0] / 2.0, data["size"][1] / 2.0
+    out = []
+    for pl in osm["places"]:
+        poly = pl["poly"]
+        if any(abs(x) < hx + 5 and abs(z) < hz + 5 for x, z in poly) or \
+                any(abs(x) > G.HALF[0] - G.EDGE or abs(z) > G.HALF[1] - G.EDGE for x, z in poly):
+            continue
+        if G.in_play(G.centre(poly)) or area(poly) < 30.0:
+            continue
+        out.append(pl)
+    return out
+
+
 def main():
     rng = random.Random(SEED)
     data = json.loads(G.SRC.read_text())
@@ -565,6 +706,9 @@ def main():
     k = G.PLAY + G.KEEP_OFF
     keep = [(fx - k, fz - k), (fx + k, fz - k), (fx + k, fz + k), (fx - k, fz + k)]
     real_streets = json.loads(json.dumps(data["streets"]))
+    osm = load_osm()
+    osm_gen = osm_streets(data, osm)
+    places = osm_places(data, osm)
 
     taken = G.Mask()
     for b in data["buildings"]:
@@ -579,7 +723,7 @@ def main():
     # The real buildings round it: whole, or cut into houses; what overlaps the real map is left out.
     shapes = []
     for poly in prints:
-        poly = [tuple(p) for p in poly]
+        poly = [(x + FOOT_SHIFT[0], z + FOOT_SHIFT[1]) for x, z in poly]
         if area(poly) < 20.0 or G.in_play(G.centre(poly)):
             continue
         for piece, whole_block in pieces(poly, rng):
@@ -600,11 +744,17 @@ def main():
         if s["kind"] in ("footway", "path", "steps", "track", "pedestrian"):
             continue
         grid.line(s["pts"], float(s["width"]) + 2.0)
+    for st in osm_gen:
+        grid.line(st["pts"], float(st["width"]) + 2.0)
+    for pl in places:
+        grid.poly(pl["poly"])
     for w in data.get("walls", []):
         grid.line(w["pts"], 4.0)
     grid.poly(keep)
-    gen_streets = streets(grid, real_streets)
-    G.join_to_real(gen_streets, real_streets)
+    traced = streets(grid, real_streets + osm_gen)
+    G.join_to_real(osm_gen, real_streets)
+    G.join_to_real(traced, real_streets + osm_gen)
+    gen_streets = osm_gen + traced
 
     # Shops face the wide streets: the ground within 8 m of one.
     shop = Grid()
@@ -622,12 +772,36 @@ def main():
     road = G.Mask()
     wide = G.Mask()
     for s in gen_streets:
-        road.line(s["pts"], float(s["width"]))
+        if s["src"] != "osm":
+            road.line(s["pts"], float(s["width"]))
         if float(s["width"]) >= SHOP_STREET:
             wide.line(s["pts"], float(s["width"]) + 1.0)
+    real_road = G.Mask()
+    osm_road = G.Mask()
+    for st in osm_gen:
+        osm_road.line(st["pts"], float(st["width"]) + 0.5)
+        real_road.line(st["pts"], max(3.0, float(st["width"]) - OSM_MARGIN * 2.0))
+    place_mask = G.Mask()
+    for pl in places:
+        place_mask.poly(pl["poly"])
+        place_mask.line(pl["poly"] + [pl["poly"][0]], 3.0)
     built = []
+    dropped = {}
+    for pl in places:
+        kind = pl["kind"] if pl["kind"] in ("mosque", "house", "commercial", "fort", "public", "worship") else "house"
+        b = {"poly": [[round(x, 2), round(z, 2)] for x, z in pl["poly"]], "levels": pl["levels"], "height": pl["height"],
+             "kind": kind, "name": pl["name"], "name_ar": pl["name_ar"], "src": "osm"}
+        if kind in ("house", "commercial"):
+            b["look"] = G.look_of(kind, pl["levels"], False, rng)
+        built.append(b)
     for piece, whole_block in shapes:
-        if covered(road, piece) > 0.12 or covered(wide, piece) > 0.0:
+        if covered(real_road, piece) > OSM_OVER:
+            # A house the real street runs into: its end on the street cut back to the kerb.
+            piece = trim(piece, osm_road) or piece
+        why = ("road" if covered(road, piece) > 0.12 else "wide" if covered(wide, piece) > 0.0 else
+               "osm" if covered(real_road, piece) > OSM_OVER else "place" if covered(place_mask, piece) > 0.0 else "")
+        if why:
+            dropped[why] = dropped.get(why, 0) + 1
             continue
         # A shop row on a wide street most often, now and then on a neighbourhood one (the corner
         # grocery, the barber).
@@ -635,7 +809,15 @@ def main():
         for part, kind, lv, look in dress(piece, whole_block, front, rng):
             built.append({"poly": [[round(x, 2), round(z, 2)] for x, z in part], "levels": lv,
                           "height": G.level_height(lv), "kind": kind, "name": "", "name_ar": "", "src": "gen", "look": look})
+    # The real map's mosques mapped as a point: the house there is the mosque, with its name.
+    for pt in osm["points"]:
+        for bd in built:
+            if bd["kind"] == "house" and bd["src"] == "gen" and inside(pt["at"], bd["poly"]):
+                bd.update({"kind": "mosque", "levels": 1, "height": 9.0, "name": pt["name"], "name_ar": pt["name_ar"]})
+                bd.pop("look", None)
+                break
     nm = G.mosques(data, built, rng)
+    print("left out:", dropped)
 
     changed = {i: s["pts"] for i, s in enumerate(real_streets) if s["pts"] != data["streets"][i]["pts"]}
     out = {"size": [G.HALF[0] * 2, G.HALF[1] * 2], "focus": [fx, fz], "seed": SEED,
@@ -646,7 +828,8 @@ def main():
     kinds = {}
     for b in built:
         kinds[b["kind"]] = kinds.get(b["kind"], 0) + 1
-    print(f"riyadh real: {len(built)} buildings {kinds}, {nm} mosques, {len(gen_streets)} streets, "
+    print(f"riyadh real: {len(built)} buildings {kinds}, {nm} mosques, {len(gen_streets)} streets ({len(osm_gen)} real, "
+          f"{sum(1 for x in osm_gen if x['name_ar'] or x['name'])} named), {len(places)} real places, "
           f"{len(changed)} real streets joined; {G.OUT.relative_to(ROOT)} {G.OUT.stat().st_size // 1024} KB")
     if "--plan" in sys.argv:
         G.plan(data, real_streets, gen_streets, built, sys.argv[sys.argv.index("--plan") + 1])
