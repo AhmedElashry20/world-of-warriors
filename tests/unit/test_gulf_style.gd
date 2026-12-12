@@ -90,6 +90,10 @@ func test_shops_and_gold_souk() -> void:
 			check(roof != null and roof.get_child_count() > 8, "deira: its roof is solid")
 		else:
 			check(roofed == 0.0, "dubai: no Gold Souk")
+		check(float(c.props.get("quay_m", 0.0)) > 800.0 and int(c.props.get("cargo", 0)) > 50,
+			"%s: quays along the creek (%.0f m, %d bollards, %d cargo)" % [city, c.props.get("quay_m", 0.0), c.props.get("bollards", 0), c.props.get("cargo", 0)])
+		var cargo := c.get_node_or_null("CreekCargo")
+		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)), "%s: the cargo is solid" % city)
 		c.free()
 
 

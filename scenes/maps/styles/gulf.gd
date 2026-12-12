@@ -478,3 +478,109 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, yaw: float, col: C
 		c.append(at + b * o)
 	for f: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
 		_quad(st, c[f[0]], c[f[1]], c[f[2]], c[f[3]], col)
+
+
+## Dubai Creek's wharves where the boats are (BOATS_REACH of the fighting area): the bank faced
+## with a concrete quay wall down into the water, a paved strip along its top, black bollards and
+## tyre fenders, and the dhows' cargo stacked on the quay by them (cartons, sacks, crates; solid,
+## cover to fight from), as the Deira wharf is loaded every day. Not where a street meets the bank
+## (a bridge's foot) nor in a building. Clients draw it; the cargo's collision everywhere.
+## Returns the counts.
+const QUAY_STEP := 9.0
+const QUAY_TOP := 2.2
+const CARGO_SHARE := 3
+static func quays(map: Node3D) -> Dictionary:
+	var counts := {"quay_m": 0.0, "bollards": 0, "cargo": 0}
+	if not map.data.get("gulf_grown", false):
+		return counts
+	var centre: Vector2 = map._play_centre
+	var segs := _street_segments(map, centre, BOATS_REACH + 60.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "CreekCargo"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var concrete := Color(0.5, 0.48, 0.45)
+	var paving := Color(0.47, 0.45, 0.42)
+	var black := Color(0.1, 0.1, 0.1)
+	var cargo_cols := [Color(0.72, 0.58, 0.4), Color(0.85, 0.82, 0.74), Color(0.3, 0.42, 0.6), Color(0.62, 0.3, 0.2), Color(0.46, 0.5, 0.36)]
+	var k := 0
+	for e: Array in map._deep_water:
+		var ring: PackedVector2Array = e[1]
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var length := a.distance_to(b)
+			if length < 1.0 or (a.distance_to(centre) > BOATS_REACH and b.distance_to(centre) > BOATS_REACH):
+				continue
+			var d := (b - a) / length
+			var n := Vector2(-d.y, d.x)
+			# (n toward the land.)
+			if map._in_water((a + b) * 0.5 + n * 4.0):
+				n = -n
+			var t := 0.0
+			while t < length - 0.5:
+				var t1 := minf(t + QUAY_STEP, length)
+				var p0 := a + d * t
+				var p1 := a + d * t1
+				var mid := (p0 + p1) * 0.5
+				t = t1
+				if _near_street(segs, mid, 3.0) or map._in_building(mid + n * 1.5) or map._in_water(mid + n * 3.0):
+					continue
+				k += 1
+				counts["quay_m"] += p0.distance_to(p1)
+				# The wall's face down into the water, and its coping.
+				var w0 := p0 - n * 0.25
+				var w1 := p1 - n * 0.25
+				_quad(st, _v(w0, -1.6), _v(w1, -1.6), _v(w1, 0.08), _v(w0, 0.08), concrete.darkened(0.25))
+				_quad(st, _v(w0, 0.08), _v(w1, 0.08), _v(p1 + n * 0.3, 0.08), _v(p0 + n * 0.3, 0.08), concrete)
+				_quad(st, _v(p0 + n * 0.3, 0.05), _v(p1 + n * 0.3, 0.05), _v(p1 + n * QUAY_TOP, 0.05), _v(p0 + n * QUAY_TOP, 0.05), paving)
+				# A bollard each step and a tyre on the face below it.
+				var yaw := atan2(d.x, d.y)
+				_box(st, _v(p0 + n * 0.55, 0.38), Vector3(0.34, 0.6, 0.34), yaw, black)
+				_box(st, _v(p0 + n * 0.55, 0.7), Vector3(0.48, 0.08, 0.48), yaw, black)
+				_box(st, _v(p0 - n * 0.36, -0.35), Vector3(0.75, 0.75, 0.22), yaw, black.lightened(0.05))
+				counts["bollards"] += 1
+				# Cargo now and then, a few steps up the quay.
+				if k % CARGO_SHARE != 0:
+					continue
+				var c0 := mid + n * (QUAY_TOP + 1.6)
+				if map._in_building(c0) or _near_street(segs, c0, 1.5) or map._in_water(c0):
+					continue
+				var hh := posmod(hash(Vector2i(roundi(c0.x), roundi(c0.y))), 997)
+				var rows := 2 + hh % 2
+				for r in rows:
+					var cc: Color = cargo_cols[(hh / 7 + r) % cargo_cols.size()]
+					var size := Vector3(1.3, 0.9, 1.1) if (hh + r) % 2 == 0 else Vector3(1.1, 0.7, 1.4)
+					var at := c0 + d * (float(r) - (rows - 1) * 0.5) * 1.45
+					var stack := 1 + (hh / 3 + r) % 3
+					for s in stack:
+						_box(st, _v(at, size.y * (s + 0.5)), size * Vector3(1.0 - s * 0.06, 1.0, 1.0 - s * 0.06), yaw + (s % 2) * 0.12, cc.darkened(s * 0.06))
+					var shape := CollisionShape3D.new()
+					var box := BoxShape3D.new()
+					box.size = Vector3(size.x, size.y * stack, size.z)
+					shape.shape = box
+					shape.transform = Transform3D(Basis(Vector3.UP, yaw), _v(at, size.y * stack * 0.5))
+					body.add_child(shape)
+					counts["cargo"] += 1
+	if map.server_only or k == 0:
+		return counts
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.9
+	st.set_material(m)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "CreekQuays"
+	mi.mesh = st.commit()
+	map.add_child(mi)
+	return counts
+
+
+static func _near_street(segs: Array, p: Vector2, margin: float) -> bool:
+	for s: Array in segs:
+		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		if p.distance_to(q) < float(s[2]) * 0.5 + margin:
+			return true
+	return false

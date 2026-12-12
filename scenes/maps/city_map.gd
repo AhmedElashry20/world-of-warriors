@@ -309,6 +309,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		props["boats"] = GulfStyle.boats(self)
 		_build_lap("gulf_boats")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
+		props.merge(GulfStyle.quays(self))
+		_build_lap("gulf_quays")
 		_build_lap("gulf_gold_souk")
 	_shop_signs()
 	_build_lap("_shop_signs")
