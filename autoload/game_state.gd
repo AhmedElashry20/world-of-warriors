@@ -308,6 +308,10 @@ func _ready() -> void:
 			var feel: Node = load("res://tools/feel_clip.gd").new()
 			feel.name = "FeelClip"
 			add_child.call_deferred(feel)
+		if cli.has("case-shots"):
+			var case_shot: Node = load("res://tools/case_shot.gd").new()
+			case_shot.name = "CaseShot"
+			add_child.call_deferred(case_shot)
 		if cli.has("bot-shots"):
 			var bots: Node = load("res://tools/bot_shot.gd").new()
 			bots.name = "BotShot"

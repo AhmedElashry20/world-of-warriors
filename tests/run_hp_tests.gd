@@ -80,7 +80,17 @@ func _run() -> void:
 	server.bots_hold_fire = true
 	# (Two held-fire teams that meet fight on and nobody dies: a bot with an objective runs for it
 	# under fire, and breaks a close stand-off off after a few seconds, so they still get there.)
+	var tick := [0]
 	var reached := await _wait_until(func() -> bool:
+		tick[0] += 1
+		if OS.has_environment("HP_TRACE") and tick[0] % 180 == 0:
+			var line := "TRACE t %d" % (tick[0] / 60)
+			for id in [-2, -4, -6]:
+				if server._bots.has(id):
+					var bp: Vector3 = server.players[id].global_position
+					var o: Node = server.players[id]
+					line += " | %d (%.0f,%.0f) s%d r%d j%d v%.1f st%.0f w%s cr%s next %s clear %s hurry %s" % [id, bp.x, bp.z, server._bots[id].state, server._bots[id]._route.size(), server._bots[id].replans, Vector2(o.velocity.x, o.velocity.z).length(), o.stamina, o.winded, o.get("crouching"), str(server._bots[id]._route[0]) if not server._bots[id]._route.is_empty() else "-", (server.map as CityMap).clear_walk(bp, server._bots[id]._route[0]) if server.map is CityMap and not server._bots[id]._route.is_empty() else "-", server._bots[id].hurry]
+			print(line)
 		for id in server.players:
 			var o: Node = server.players[id]
 			if id < 0 and o.alive and Vector2(o.global_position.x, o.global_position.z).distance_to(next) < Hardpoint.RADIUS:
@@ -90,7 +100,18 @@ func _run() -> void:
 	for id in server.players:
 		if id < 0:
 			nearest = minf(nearest, Vector2(server.players[id].global_position.x, server.players[id].global_position.z).distance_to(next))
-	check(reached, "bots make their way to the new zone (nearest bot %.0f m)" % nearest)
+	var why := "\n      zone at (%.0f, %.0f)" % [next.x, next.y]
+	if not reached:
+		for id in server.players:
+			if id < 0 and server._bots.has(id):
+				var b: Variant = server._bots[id]
+				var bp: Vector3 = server.players[id].global_position
+				var w := ""
+				if server.map is CityMap:
+					for q: Vector3 in (server.map as CityMap).route_open(bp, Vector3(next.x, 0.1, next.y)):
+						w += " (%.0f,%.0f)" % [q.x, q.z]
+				why += "\n      bot %d at (%.0f, %.0f) state %d route %d way%s" % [id, bp.x, bp.z, b.state, b._route.size(), w]
+	check(reached, "bots make their way to the new zone (nearest bot %.0f m)" % nearest + ("" if reached else why))
 	_finish()
 
 

@@ -897,6 +897,11 @@ func _walk_route(c: Node, spot: Dictionary) -> Vector3:
 		f.yaw = atan2(-flat.x, -flat.y)
 		walker2.simulate(f, DT)
 	var at: Vector3 = walker2.global_position
+	if OS.has_environment("WALK_TRACE"):
+		var txt := ""
+		for q: Vector3 in way:
+			txt += " (%.1f,%.1f)" % [q.x, q.z]
+		print("WALK from (%.1f,%.1f) way%s -> at (%.1f,%.1f) wi %d" % [begin.x, begin.z, txt, at.x, at.z, wi2])
 	walker2.queue_free()
 	return at
 
