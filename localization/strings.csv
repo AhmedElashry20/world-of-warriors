@@ -403,6 +403,10 @@ lobby.modes,Modes,الأطوار
 lobby.new_warrior,New warrior,محارب جديد
 lobby.level,Level {n},المستوى {n}
 lobby.town,The town,البلدة
+lobby.map_hint,Tap a city on the map,دوس على مدينة في الخريطة
+lobby.districts_1,One area,منطقة واحدة
+lobby.districts_2,Two areas,منطقتين
+lobby.districts_n,{n} areas,{n} مناطق
 lobby.loadout,Loadout,العتاد
 loadout.title,Loadout,العتاد
 loadout.hint,"The long gun you start a match with (the pistol is always the second). In a combat operation everyone starts empty-handed and finds theirs.","السلاح الطويل اللي بتبدأ بيه المباراة (المسدس دايمًا التاني). في العملية القتالية الكل بيبدأ من غير سلاح وبيلاقي سلاحه."

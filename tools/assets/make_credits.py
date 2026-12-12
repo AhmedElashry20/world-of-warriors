@@ -18,6 +18,7 @@ FIXED = [
     ("The Free Firearm Sound Library (gunshot recordings)", "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
      "https://opengameart.org/content/the-free-firearm-sound-library", "CC0 1.0"),
     ("Impact Sounds (footsteps)", "Kenney", "https://kenney.nl/assets/impact-sounds", "CC0 1.0"),
+    ("Natural Earth 1:50m (the region map of the city picker, `assets/ui/region/region.jpg`, drawn by `tools/maps/region_map.py`)", "Tom Patterson, Nathaniel Vaughn Kelso and contributors", "https://www.naturalearthdata.com", "Public domain"),
     ("IBM Plex Sans Arabic (font)", "IBM Corp.", "https://github.com/IBM/plex", "SIL Open Font License 1.1"),
 ]
 

@@ -431,9 +431,16 @@ func _show_picker() -> void:
 	var root := Control.new()
 	_picker = root
 	add_child(UIKit.full_rect(root))
+	# The lobby's scene stops drawing under it (it is covered: every draw call it saves is the
+	# phone's).
+	if is_instance_valid(_stage):
+		_stage.visible = false
+		root.tree_exiting.connect(func() -> void:
+			if is_instance_valid(_stage):
+				_stage.visible = true)
 	UIKit.fade_in(root, 0.0)
 	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.045, 0.05, 0.95)
+	dim.color = Color(0.04, 0.045, 0.05, 0.97)
 	root.add_child(UIKit.full_rect(dim))
 	var pad := UIKit.margin(30, 18)
 	root.add_child(UIKit.full_rect(pad))
@@ -516,6 +523,10 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 			show_diff.call())
 		diff.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		body.add_child(diff)
+	# The battle and team against team: the cities on a map of the region (the owner, Dec 12).
+	if _pick_tab in ["op", "team"]:
+		_fill_region(body, root)
+		return
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 14
@@ -560,6 +571,75 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 					Settings.set_value("lobby_mode", _pick_kind if _pick_tab == "team" else _pick_tab)
 					root.queue_free()))
 	_drags_scroll.call_deferred(grid)
+
+
+## The cities as a map of the region (the owner, Dec 12: "instead of the cities as squares, a
+## map, and he picks the place"): the map with a pin per city; beside it the chosen city's
+## districts as cards with their pictures, a tap on one plays there.
+func _fill_region(body: VBoxContainer, root: Control) -> void:
+	var row := UIKit.hbox(12)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(row)
+	var map := RegionMap.new()
+	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var frame := PanelContainer.new()
+	var frame_sb := UITheme.box(Color(0.03, 0.04, 0.05, 1.0), Color(1, 1, 1, 0.14), 8, 0)
+	frame.add_theme_stylebox_override("panel", frame_sb)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_stretch_ratio = 2.6
+	frame.clip_contents = true
+	frame.add_child(map)
+	row.add_child(frame)
+	var side := UIKit.vbox(6)
+	side.custom_minimum_size.x = 330
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(side)
+	map.set_maps(maps(), city_names)
+	map.city_picked.connect(func(city: String) -> void: _fill_districts(side, map, city, root))
+	var now := RegionMap.city_of(Settings.lobby_map)
+	if not map.cities.has(now):
+		now = String(map.cities.keys()[0]) if not map.cities.is_empty() else ""
+	map.pick(now, false)
+
+
+## The districts of `city` beside the map.
+func _fill_districts(side: VBoxContainer, map: RegionMap, city: String, root: Control) -> void:
+	for c in side.get_children():
+		c.queue_free()
+	if not map.cities.has(city):
+		side.add_child(UIKit.label("lobby.map_hint", &"Caption"))
+		return
+	var ids: Array = map.cities[city]["maps"]
+	var title := UIKit.label(String(map.cities[city]["name"]), &"Heading", false)
+	side.add_child(title)
+	var n := ids.size()
+	var count := tr("lobby.districts_1") if n == 1 else (tr("lobby.districts_2") if n == 2 else Loc.fmt("lobby.districts_n", {"n": n}))
+	var sub := UIKit.label(count + "  ·  " + tr("lobby.map_hint"), &"Caption", false)
+	sub.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	side.add_child(sub)
+	if Loc.is_rtl():
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(scroll)
+	var list := UIKit.vbox(8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for map_id: String in ids:
+		var names := city_names(map_id)
+		var on := Settings.lobby_map == map_id and _card_of(Settings.lobby_mode) == _pick_tab
+		var card := _pick_card(map_picture(map_id), String(names[1]) if String(names[1]) != "" else String(names[0]), String(names[0]) if String(names[1]) != "" else "", on, func() -> void:
+			Settings.set_value("lobby_map", map_id)
+			Settings.set_value("lobby_mode", _pick_kind if _pick_tab == "team" else _pick_tab)
+			root.queue_free())
+		card.custom_minimum_size.y = 128 if n > 2 else 160
+		list.add_child(card)
+	UIKit.fade_in(list, 8.0)
+	_drags_scroll.call_deferred(list)
 
 
 ## (The tools' and old callers' name for the picker.)
