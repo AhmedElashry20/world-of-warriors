@@ -58,7 +58,8 @@ func test_a_badly_closed_bank_does_not_flood_the_district() -> void:
 	b.free()
 	var t := CityMap.new()
 	t.build("tripoli", true)
-	check(t._deep_water.size() == 2, "Tripoli keeps its lake and sea (%d)" % t._deep_water.size())
+	# (3 since 2026-12-12: the bigger district takes in the harbour, its own piece of sea by the moles.)
+	check(t._deep_water.size() == 3, "Tripoli keeps its lake, sea and harbour (%d)" % t._deep_water.size())
 	t.free()
 
 

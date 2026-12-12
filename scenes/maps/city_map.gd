@@ -13,6 +13,7 @@ extends Node3D
 const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
 const BaghdadiStyle := preload("res://scenes/maps/styles/baghdadi.gd")
+const MaghrebiStyle := preload("res://scenes/maps/styles/maghrebi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
@@ -1610,6 +1611,9 @@ func _buildings() -> void:
 		if b.has("look"):
 			if style_baghdadi:
 				mat = BaghdadiStyle.look(String(b["look"]), mat)
+			elif String(data.get("style", "")) == "maghrebi":
+				# (Tripoli's and Algiers' colonial blocks round the medina: styles/maghrebi.gd.)
+				mat = MaghrebiStyle.look(String(b["look"]), mat)
 			else:
 				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
@@ -1901,7 +1905,9 @@ func door_edge(poly: PackedVector2Array) -> int:
 		# Nor another footprint reaching inside, just behind the doorway, nor a city wall in front.
 		if _in_other_building(mid - out * 0.4, poly) or _in_other_building(mid - out * 1.2, poly):
 			continue
-		if _near_wall(mid + out * 0.2, mid + out * 3.1, 1.3):
+		# (From 1.2 m inside too: Algiers' Casbah wall runs 1.4 m inside a 42 m house front drawn
+		# over it, and its face stood 0.4 m behind the doorway.)
+		if _near_wall(mid - out * 1.2, mid + out * 3.1, 1.3):
 			continue
 		# The house deep enough behind the doorway to step in, and the street in front inside the
 		# fighting area (not up against its invisible edge).
@@ -6815,6 +6821,10 @@ func _waypoints() -> void:
 	team_spawns = ends
 
 
+## Corners of two streets this close (metres) with open ground between are linked (_build_graph).
+const JOIN_GAP := 6.0
+
+
 ## Nodes where the streets bend or meet (corners closer than a metre are one node), linked along
 ## each street, so a route follows the streets round the blocks.
 func _build_graph() -> void:
@@ -6839,6 +6849,28 @@ func _build_graph() -> void:
 			var ib: int = add.call(seg[1] + _play_centre)
 			if ia != ib:
 				_graph.connect_points(ia, ib)
+	# Two lines of one road (a boulevard drawn as two one-way lines 4 m apart, as in Algiers) meet
+	# only far off: corners within JOIN_GAP of each other, with open ground and no city wall between,
+	# are linked too (a route from one side went 450 m round to the other, 4.4 m away).
+	var cells := {}
+	for id in _graph.get_point_ids():
+		var p := _graph.get_point_position(id)
+		var key := Vector2i(floori(p.x / JOIN_GAP), floori(p.z / JOIN_GAP))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(id)
+	for id in _graph.get_point_ids():
+		var p := _graph.get_point_position(id)
+		var key := Vector2i(floori(p.x / JOIN_GAP), floori(p.z / JOIN_GAP))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for o: int in cells.get(key + Vector2i(dx, dz), []):
+					if o <= id or _graph.are_points_connected(id, o):
+						continue
+					var q := _graph.get_point_position(o)
+					if p.distance_to(q) < JOIN_GAP and clear_walk(p, q) \
+							and not _near_wall(Vector2(p.x, p.z), Vector2(q.x, q.z), 1.3):
+						_graph.connect_points(id, o)
 	# Only the biggest connected network is used: a lane cut off at the district's edge would
 	# leave a route nowhere to go.
 	var comp := {}
