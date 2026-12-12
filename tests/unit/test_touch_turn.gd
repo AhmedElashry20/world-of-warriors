@@ -141,3 +141,31 @@ func test_peek_buttons() -> void:
 	check(tc.buttons() & (NetInput.LEAN_LEFT | NetInput.LEAN_RIGHT) == 0, "right tapped again: upright")
 	Settings.touch_more_buttons = false
 	tc.free()
+
+
+## The layout editor's own size and see-through per button: kept within bounds when saved, a bigger
+## button is hit further out, and laying out shows the default places (not the saved ones) once
+## the layout is emptied.
+func test_button_size_and_alpha() -> void:
+	var saved: Dictionary = Settings.touch_layout.duplicate()
+	var kept := Settings._layout({"fire": Vector2(0.8, 0.6), "size:fire": 9.0, "alpha:jump": 0.01, "size:aim": "big", "alpha:fire": 0.6})
+	check_eq(kept["size:fire"], Settings.BUTTON_SIZE_MAX, "a size past the most is kept at the most")
+	check_eq(kept["alpha:jump"], Settings.BUTTON_ALPHA_MIN, "a see-through under the least is kept at the least")
+	check(not kept.has("size:aim"), "a size that is not a number is dropped")
+	check_eq(kept["alpha:fire"], 0.6, "a see-through in range is kept")
+	var tc := TouchControls.new()
+	tc.size = Vector2(1280, 720)
+	var fire: Array = TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "fire")[0]
+	var edge: float = float(fire[2]) * Settings.touch_size * 1.3
+	var out := tc._centre(fire) + Vector2(0, edge)
+	check(tc._button_at(out) != "fire", "at its usual size a touch that far off misses the fire button")
+	tc.layout["size:fire"] = 1.4
+	check_eq(tc._button_at(out), "fire", "made bigger, the same touch lands on it")
+	Settings.touch_layout = {"jump": Vector2(0.1, 0.1)}
+	tc.layout = {}
+	var jump: Array = TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "jump")[0]
+	check_eq(tc._centre(jump), Vector2(1280.0 * 0.1, 720.0 * 0.1), "in play the saved place is used")
+	tc.editing = true
+	check_eq(tc._centre(jump), Vector2(1280.0 * jump[1].x, 720.0 * jump[1].y), "laying out with the layout emptied: the default place")
+	tc.free()
+	Settings.touch_layout = saved

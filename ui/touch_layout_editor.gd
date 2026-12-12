@@ -12,6 +12,13 @@ var _saved: Dictionary
 var _note: Label
 var _note_t := 0.0
 var _ask: Control
+## The button picked (tapped or dragged): its name and two sliders, its size and its see-through.
+var _tune: Control
+var _tune_name: Label
+var _size: HSlider
+var _alpha: HSlider
+var _size_v: Label
+var _alpha_v: Label
 
 
 func _ready() -> void:
@@ -51,6 +58,7 @@ func _ready() -> void:
 	row.add_child(save)
 	var reset := UIKit.button("touch.default", func() -> void:
 		_pad.layout = {}
+		_on_picked(_pad.picked)
 		_pad.queue_redraw()
 		_say("touch.reset_note"))
 	reset.custom_minimum_size = Vector2(150, 46)
@@ -61,6 +69,8 @@ func _ready() -> void:
 	var hint := UIKit.label("touch.edit_title", &"Caption")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
+	_build_tune(col)
+	_pad.picked_changed.connect(_on_picked)
 	_note = UIKit.label("", &"Body", false)
 	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -70,6 +80,68 @@ func _ready() -> void:
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_note.visible = false
 	add_child(_note)
+
+
+## Under the bar: the picked button's name, then its size and its see-through, each a slider
+## with its value (as PUBG's editor, which sizes and fades one button at a time).
+func _build_tune(col: VBoxContainer) -> void:
+	_tune = UIKit.vbox(4)
+	_tune.visible = false
+	col.add_child(_tune)
+	_tune_name = UIKit.label("", &"Body", false)
+	_tune_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tune_name.add_theme_color_override("font_color", UITheme.ACCENT)
+	_tune.add_child(_tune_name)
+	var made := _tune_row("touch.button_size", Settings.BUTTON_SIZE_MIN, Settings.BUTTON_SIZE_MAX, "size:")
+	_size = made[0]
+	_size_v = made[1]
+	made = _tune_row("touch.button_alpha", Settings.BUTTON_ALPHA_MIN, 1.0, "alpha:")
+	_alpha = made[0]
+	_alpha_v = made[1]
+
+
+func _tune_row(key: String, lo: float, hi: float, prefix: String) -> Array:
+	var row := UIKit.hbox(10)
+	_tune.add_child(row)
+	var name := UIKit.label(key, &"Caption")
+	name.custom_minimum_size.x = 96
+	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = 0.05
+	s.custom_minimum_size = Vector2(300, 30)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(s)
+	var v := UIKit.label("", &"Value", false)
+	v.custom_minimum_size.x = 64
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(v)
+	s.value_changed.connect(func(x: float) -> void:
+		v.text = "%d%%" % roundi(x * 100.0)
+		if _pad.picked == "":
+			return
+		# At 100% the key goes: a button never touched and one put back read the same.
+		if is_equal_approx(x, 1.0):
+			_pad.layout.erase(prefix + _pad.picked)
+		else:
+			_pad.layout[prefix + _pad.picked] = x
+		_pad.queue_redraw())
+	return [s, v]
+
+
+func _on_picked(button: String) -> void:
+	_tune.visible = button != ""
+	if button == "":
+		return
+	_tune_name.text = tr("touch.name_" + button)
+	_size.set_value_no_signal(_pad.button_size(button))
+	_alpha.set_value_no_signal(_pad.button_alpha(button))
+	_size_v.text = "%d%%" % roundi(_size.value * 100.0)
+	_alpha_v.text = "%d%%" % roundi(_alpha.value * 100.0)
 
 
 func _process(delta: float) -> void:
