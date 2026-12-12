@@ -97,6 +97,16 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	# The mode and city picker on the drop's tab, with the squad sizes (--wow-menu-picker).
+	if GameState.cli.has("menu-picker"):
+		Settings.lobby_mode = "op"
+		menu._show_picker()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_picker_squads.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The loadout panel over the lobby.
 	if GameState.cli.has("menu-loadout"):
 		menu._show_loadout()

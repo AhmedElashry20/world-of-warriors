@@ -1250,3 +1250,17 @@ settings.sound_marks,Show the direction of enemy footsteps and shots,اتجاه 
 lobby.solo,Solo,فردي
 lobby.duo,Duo,ثنائي
 lobby.squad4,Squad of four,فريق ٤
+op.place,#{place},المركز {place}
+op.of_squads,of {of} squads,من {of} فرقة
+op.of_solo,of {of} players,من {of} لاعب
+op.won_squad,"Last squad standing, the city is yours!",آخر فرقة واقفة، المدينة ليكم!
+op.won_solo,"Last one standing, the city is yours!",آخر واحد واقف، المدينة ليك!
+op.out_squad,Your squad is out,فرقتك خرجت
+op.out_solo,You're out,خرجت من الماتش
+op.kills,Kills,قتلات
+op.damage,Damage,الضرر
+op.alive,Survived,وقت البقاء
+op.distance,Distance,المسافة
+op.metres,{n} m,{n} م
+op.km,{n} km,{n} كم
+op.watch,Spectate,اتفرج

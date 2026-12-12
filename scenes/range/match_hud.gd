@@ -66,6 +66,17 @@ const ZONE_COLOR := Color(0.86, 0.42, 0.1, 0.88)
 const WANTED_COLOR := Color(0.72, 0.1, 0.08, 0.92)
 var _zone_state := -1
 var _zone_clock := INF
+## Combat operation: the card when your squad is out, over the game (place, kills, damage, time
+## alive, distance), until Spectate; and at the end the same tiles on the results.
+const GOLD := Color(1.0, 0.8, 0.3)
+var _run_panel: CenterContainer
+var _run_place: Label
+var _run_line: Label
+var _run_tiles: HBoxContainer
+var _run_watch: Button
+var _run_hidden := false
+var _board_tiles: HBoxContainer
+var _board_cols: HBoxContainer
 
 
 func _ready() -> void:
@@ -198,7 +209,12 @@ func _ready() -> void:
 	_stage_names = UIKit.hbox(0)
 	_stage_names.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stage_names.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_board_tiles = UIKit.hbox(10)
+	_board_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+	_board_tiles.visible = false
+	box.add_child(_board_tiles)
 	var cols := UIKit.hbox(36)
+	_board_cols = cols
 	box.add_child(cols)
 	for team_color in [FRIEND, ENEMY]:
 		var col := UIKit.vbox(6)
@@ -220,6 +236,9 @@ func _ready() -> void:
 	_board_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(_board_buttons)
 	_board_buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
+	_build_run_card()
+	if session.has_signal("run_card_came"):
+		session.run_card_came.connect(func(_card: Dictionary) -> void: _run_hidden = false)
 	session.kill_feed.connect(_on_kill)
 	if session.has_signal("challenges_finished"):
 		session.challenges_finished.connect(_on_challenges)
@@ -348,6 +367,16 @@ func _process_timed(dt: float) -> void:
 	_show_ending(results, m, mine, dt)
 	var show_board := results or Input.is_action_pressed("scoreboard")
 	_board.visible = show_board
+	# A combat operation's card: from when your squad is out until Spectate, while play goes on.
+	var card: Dictionary = session.get("my_run") if op and session.get("my_run") is Dictionary else {}
+	if m.phase == TdmMatch.Phase.WARMUP and not card.is_empty():
+		session.set("my_run", {})
+		card = {}
+	_run_panel.visible = op and not card.is_empty() and not _run_hidden and m.phase == TdmMatch.Phase.PLAYING and not show_board
+	_run_panel.mouse_filter = Control.MOUSE_FILTER_PASS if _run_panel.visible else Control.MOUSE_FILTER_IGNORE
+	if _run_panel.visible and _run_panel.get_meta("card", {}) != card:
+		_run_panel.set_meta("card", card)
+		_fill_run(card, _run_place, _run_line, _run_tiles)
 	# The results screen takes taps and clicks (its button), the on-screen controls step aside.
 	_board.mouse_filter = Control.MOUSE_FILTER_PASS if results else Control.MOUSE_FILTER_IGNORE
 	var hud: Node = session.get("_hud")
@@ -389,6 +418,78 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 		if ResourceLoader.exists(path):
 			_ending.texture = load(path)
 			_ending.visible = true
+
+
+## The card over the game when your squad is out: your place big, out of how many, what came of
+## it, the four tiles, and Spectate or the way back to the menu.
+func _build_run_card() -> void:
+	_run_panel = CenterContainer.new()
+	_run_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_run_panel.visible = false
+	add_child(UIKit.full_rect(_run_panel))
+	var panel := UIKit.panel()
+	_run_panel.add_child(panel)
+	var box := UIKit.vbox(8)
+	box.custom_minimum_size.x = 560
+	panel.add_child(box)
+	_run_place = UIKit.label("", &"Heading", false)
+	_run_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_run_place.add_theme_font_size_override("font_size", 64)
+	box.add_child(_run_place)
+	_run_line = UIKit.label("", &"Body", false)
+	_run_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_run_line)
+	_run_tiles = UIKit.hbox(10)
+	_run_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(_run_tiles)
+	var buttons := UIKit.hbox(12)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(buttons)
+	_run_watch = UIKit.button("op.watch", func() -> void: _run_hidden = true)
+	buttons.add_child(_run_watch)
+	buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
+
+
+## The card's place line ("#3") and what came of it (out, of how many; or the win).
+func _fill_run(card: Dictionary, place: Label, line: Label, tiles: HBoxContainer) -> void:
+	var size: int = session.tdm.rules.team_size if session.tdm else 1
+	var won := int(card["place"]) == 1
+	place.text = Loc.fmt("op.place", {"place": card["place"]})
+	place.add_theme_color_override("font_color", GOLD if won else Color(0.95, 0.95, 0.92))
+	var of := Loc.fmt("op.of_squads" if size > 1 else "op.of_solo", {"of": card["of"]})
+	line.text = op_title(card, size) if won else (tr("op.out_squad" if size > 1 else "op.out_solo") + "  ·  " + of)
+	_fill_tiles(tiles, card)
+
+
+## The title for a combat operation's card: the win in its own words, or "#n of m".
+static func op_title(card: Dictionary, team_size: int) -> String:
+	if int(card["place"]) == 1:
+		return TranslationServer.translate("op.won_squad" if team_size > 1 else "op.won_solo")
+	return Loc.fmt("op.place", {"place": card["place"]})
+
+
+## Four tiles: kills, damage, time alive (m:ss), distance (metres, or km from 1 km).
+func _fill_tiles(tiles: HBoxContainer, card: Dictionary) -> void:
+	for c in tiles.get_children():
+		c.queue_free()
+	var secs := int(card["seconds"])
+	var metres := int(card["metres"])
+	var dist := Loc.fmt("op.km", {"n": snappedf(metres / 1000.0, 0.1)}) if metres >= 1000 else Loc.fmt("op.metres", {"n": metres})
+	for t: Array in [["op.kills", Loc.num(int(card["kills"]))], ["op.damage", Loc.num(int(card["damage"]))],
+			["op.alive", Loc.num(secs / 60) + ":" + Loc.num(secs % 60).lpad(2, Loc.num(0))], ["op.distance", dist]]:
+		var tile := UIKit.panel()
+		tile.custom_minimum_size = Vector2(124, 0)
+		var col := UIKit.vbox(0)
+		tile.add_child(col)
+		var v := UIKit.label(t[1], &"Heading", false)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_theme_font_size_override("font_size", 30)
+		col.add_child(v)
+		var k := UIKit.label(t[0], &"Caption")
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		k.modulate.a = 0.7
+		col.add_child(k)
+		tiles.add_child(tile)
 
 
 ## The name shown for a player: "You", "Player n" (numbered by joining order) or "BOT n".
@@ -607,13 +708,24 @@ static func team_state(alive: bool, knocked: bool, hp: float) -> String:
 
 func _fill_board(m: TdmMatch, mine: int) -> void:
 	var at_end := m.phase == TdmMatch.Phase.RESULTS
-	if at_end:
+	# A combat operation's end: your place and your run, not two sides' lists.
+	var card: Dictionary = session.get("my_run") if session.get("match_mode") == "op" and session.get("my_run") is Dictionary else {}
+	var op_end := at_end and not card.is_empty()
+	_board_tiles.visible = op_end
+	_board_cols.visible = not op_end
+	if op_end:
+		_board_title.text = op_title(card, m.rules.team_size)
+		_board_title.add_theme_color_override("font_color", GOLD if int(card["place"]) == 1 else Color(0.92, 0.92, 0.9))
+		if _board_tiles.get_meta("card", {}) != card:
+			_board_tiles.set_meta("card", card)
+			_fill_tiles(_board_tiles, card)
+	elif at_end:
 		_board_title.text = tr("match.draw" if m.winner == TdmMatch.DRAW else ("match.victory" if m.winner == mine else "match.defeat"))
 		_board_title.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85) if m.winner == TdmMatch.DRAW else (Color(1.0, 0.8, 0.3) if m.winner == mine else ENEMY))
 	else:
 		_board_title.text = tr("match.title")
 		_board_title.remove_theme_color_override("font_color")
-	_board_me.visible = at_end and m.stats.has(_me())
+	_board_me.visible = at_end and m.stats.has(_me()) and not op_end
 	if _board_me.visible:
 		var st: Array = m.stats[_me()]
 		_board_me.text = Loc.fmt("match.you_did", {"k": st[0], "d": st[1], "s": st[2]})
@@ -631,7 +743,9 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			var best: int = all[0]
 			var place := all.find(_me()) + 1
 			var line := Loc.fmt("match.best", {"name": display_name(best), "n": m.stats[best][2]})
-			if place > 0 and best != _me():
+			if op_end:
+				line = Loc.fmt("op.of_squads" if m.rules.team_size > 1 else "op.of_solo", {"of": card["of"]})
+			elif place > 0 and best != _me():
 				line += "   ·   " + Loc.fmt("match.your_place", {"place": place, "of": all.size(), "n": m.stats[_me()][2]})
 			var xp: int = session.get("last_match_xp")
 			if xp >= 0:

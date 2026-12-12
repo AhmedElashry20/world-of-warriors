@@ -324,6 +324,10 @@ func _ready() -> void:
 			var ns: Node = load("res://tools/net_size_probe.gd").new()
 			ns.name = "NetSizeProbe"
 			add_child.call_deferred(ns)
+		if cli.has("op-card-shots"):
+			var op_card: Node = load("res://tools/op_card_shot.gd").new()
+			op_card.name = "OpCardShot"
+			add_child.call_deferred(op_card)
 		if cli.has("op-loot-shots"):
 			var op_loot: Node = load("res://tools/op_loot_shot.gd").new()
 			op_loot.name = "OpLootShot"

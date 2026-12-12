@@ -53,6 +53,14 @@ func _run() -> void:
 			mate = id
 	check(mate != 0 and not m.enemies(me, mate), "the player has a squad mate, who is no enemy")
 	check(server.squads_left() == 16, "16 squads standing (%d)" % server.squads_left())
+	# The player hurts an enemy (counted for the card at the end).
+	await _frames(3)
+	var foe := 0
+	for id: int in m.teams:
+		if m.enemies(me, id) and server.players.has(id):
+			foe = id
+			break
+	server._damage(me, server.players[me], server.players[foe], 30.0, false)
 	# Squads fall one by one: each gets its place; the player's squad is left last.
 	var order: Array[int] = []
 	for t in m.team_count:
@@ -76,6 +84,15 @@ func _run() -> void:
 			break
 	check(placed_ok, "each squad that falls gets its place, 16th first")
 	check(m.phase == TdmMatch.Phase.RESULTS and m.winner == m.team_of(me) and m.place_of(m.team_of(me)) == 1, "the last squad standing wins (phase %d, winner %d, mine %d)" % [m.phase, m.winner, m.team_of(me)])
+	var card: Dictionary = server.my_run
+	check(not card.is_empty() and card["place"] == 1 and card["of"] == 16 and card["damage"] >= 25 and card["seconds"] > 0,
+		"the winner's card: first of 16, the damage dealt and the time alive (%s)" % str(card))
+	await _frames(30)
+	var hud: Node = server.find_child("MatchHud", true, false)
+	if hud == null:
+		for n in server.find_children("*", "MatchHud", true, false):
+			hud = n
+	check(hud == null or (hud._board_tiles.visible and hud._board_tiles.get_child_count() == 4), "the results show the card's four tiles (hud %s)" % [hud != null])
 	_finish()
 
 

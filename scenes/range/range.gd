@@ -49,12 +49,14 @@ signal caravan_news(kind: String, who: int)
 signal caravan_paid_here(kind: String, xp: int)
 ## Team match: someone was killed (for the kill feed); what with is in last_kill_with.
 signal kill_feed(killer: int, victim: int, head: bool)
+## Combat operation: this player's card came (my_run): their squad is out, or won.
+signal run_card_came(card: Dictionary)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
 signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 33
+const PROTOCOL := 34
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -476,6 +478,13 @@ var _tick := 0
 ## The plane: [from, velocity, the tick it set off, the tick it leaves the area] ([] none). Sent to
 ## clients with the match state.
 var plane: Array = []
+## Combat operation, server: each one's run this round, for the card their squad gets when it is
+## out or wins: [damage dealt to enemies, metres on foot or wheels, seconds alive in play, last x,
+## last z]; and how many squads the round started with.
+var _runs := {}
+var _squads_in_round := 0
+## Client: this player's card ({place, of, kills, damage, seconds, metres}; empty until it comes).
+var my_run := {}
 ## Each bot's share of the plane's path at which it jumps.
 var _bot_jump := {}
 var _plane_node: Node3D
@@ -3190,7 +3199,11 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
 				v.armor_level = 0
+	var hp_before := v.hp
 	v.hp = maxf(v.hp - dmg, 0.0)
+	# (A combat operation counts the damage each deals to enemies, for the card at the end.)
+	if match_mode == "op" and attacker and attacker_id != v.peer_id and _runs.has(attacker_id) and tdm and tdm.enemies(attacker_id, v.peer_id):
+		_runs[attacker_id][0] += hp_before - v.hp
 	# A hard hit from a weapon (not the head) opens a wound that bleeds (Wow::Wounds::OnHit).
 	if attacker_id != ZONE_KILLER and v.hp > 0.0:
 		v.bleed_rate = (v.cfg if v.cfg else cfg).bleed_after_hit(v.bleed_rate, dmg, head, legs or arm)
@@ -5402,6 +5415,11 @@ func _tick_zone(dt: float, started: int) -> void:
 		zone = ShrinkingZone.new(fight_area(), round_seed(13))
 		for bid in _bots:
 			(_bots[bid] as BotBrain)._route = []
+		_runs = {}
+		var in_round := {}
+		for t: int in tdm.teams.values():
+			in_round[t] = true
+		_squads_in_round = in_round.size()
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		plane = []
 		return
@@ -5409,6 +5427,7 @@ func _tick_zone(dt: float, started: int) -> void:
 	var t_kn := Time.get_ticks_usec()
 	_tick_knocked(dt)
 	cost["circle: knocked"] = int(cost.get("circle: knocked", 0)) + Time.get_ticks_usec() - t_kn
+	_tick_runs(dt)
 	# The last squad with anyone alive wins the round (nobody left: a draw); each squad that falls
 	# before gets its place (the squads still in, plus one), as a battle royale counts it.
 	var alive := alive_per_team()
@@ -5419,10 +5438,13 @@ func _tick_zone(dt: float, started: int) -> void:
 			left += 1
 			last = t
 	for t in alive.size():
-		if alive[t] == 0 and tdm.teams.values().has(t):
+		if alive[t] == 0 and tdm.place_of(t) == 0 and tdm.teams.values().has(t):
 			tdm.team_out(t, left)
+			_send_runs(t)
 	if left <= 1:
 		tdm.end_round(last if left == 1 else TdmMatch.DRAW)
+		if left == 1:
+			_send_runs(last)
 		return
 	# (Out of time with squads still in: the one with the most standing; kills never decide it.)
 	if tdm.clock <= dt * 1.5:
@@ -5433,7 +5455,10 @@ func _tick_zone(dt: float, started: int) -> void:
 		for t in alive.size():
 			if alive[t] > 0 and t != most:
 				tdm.team_out(t, 1)
+				_send_runs(t)
 		tdm.end_round(most)
+		if most >= 0:
+			_send_runs(most)
 		return
 	zone.tick(dt)
 	_tick_airdrop(dt)
@@ -5975,6 +6000,58 @@ func alive_per_team() -> PackedInt32Array:
 		if t >= 0 and (players[id] as NetPlayer).alive:
 			out[t] += 1
 	return out
+
+
+## Server, combat operation: each one standing gets their seconds in play, and their metres on the
+## ground (on foot or on wheels: not aboard the plane, falling or under the canopy; a jump of more
+## than a fast car's step is a respawn or a teleport, not counted).
+func _tick_runs(dt: float) -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		if not p.alive:
+			continue
+		var at := p.global_position
+		var r: Array = _runs.get(id, [])
+		if r.is_empty():
+			r = [0.0, 0.0, 0.0, at.x, at.z]
+			_runs[id] = r
+		r[2] += dt
+		if not (p.in_plane or p.freefall or p.chute):
+			var step := Vector2(at.x - float(r[3]), at.z - float(r[4])).length()
+			if step < 45.0 * dt + 0.5:
+				r[1] += step
+		r[3] = at.x
+		r[4] = at.z
+
+
+## Server, combat operation: the cards of a squad that is out (or won), one to each of its people.
+func _send_runs(team: int) -> void:
+	var place := tdm.place_of(team)
+	if place <= 0:
+		return
+	for id: int in tdm.teams:
+		if tdm.teams[id] != team or id <= 0:
+			continue
+		var r: Array = _runs.get(id, [0.0, 0.0, 0.0, 0.0, 0.0])
+		var st: Array = tdm.stats.get(id, [0, 0, 0])
+		var card := [place, maxi(_squads_in_round, place), int(st[0]), roundi(r[0]), roundi(r[2]), roundi(r[1])]
+		if multiplayer.has_multiplayer_peer() and id == multiplayer.get_unique_id():
+			_rpc_run_card(card)
+		elif multiplayer.has_multiplayer_peer() and multiplayer.get_peers().has(id):
+			_rpc_run_card.rpc_id(id, card)
+
+
+## Client: this player's card from the server (or the host's own, called directly).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_run_card(card: Array) -> void:
+	if card.size() != 6:
+		return
+	for v: Variant in card:
+		if not (v is int):
+			return
+	my_run = {"place": clampi(card[0], 1, 100), "of": clampi(card[1], 1, 100), "kills": maxi(card[2], 0),
+		"damage": maxi(card[3], 0), "seconds": maxi(card[4], 0), "metres": maxi(card[5], 0)}
+	run_card_came.emit(my_run)
 
 
 ## Combat operation: how many squads still have someone alive.
