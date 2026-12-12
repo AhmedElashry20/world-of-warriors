@@ -54,6 +54,17 @@ var _score_panel: Control
 var _score := [0, 0, 1, ""]
 ## A combat operation (as PUBG): players left and your kills beside the clock ("" otherwise).
 var _left_line := ""
+## A combat operation's top of the screen, as PUBG Mobile lays it (the owner, Dec 12: "like PUBG"):
+## the squad down the start side, each with a coloured number and a health bar; beside the minimap
+## two small boxes, players alive and your kills; under them the circle's clock with a runner on a
+## track showing how far you are from the safe circle. Filled each tick, drawn by _draw_op_top.
+var _op := {}
+## PUBG's squad colours by place in the squad (1 yellow, 2 orange, 3 blue, 4 green).
+const SLOT_COLORS := [Color("f2c230"), Color("f08a2c"), Color("4aa3e8"), Color("5ec46a")]
+var _pill_style: StyleBoxFlat
+var _pill_light: StyleBoxFlat
+var _row_style: StyleBoxFlat
+var _minimap_node: Control
 ## The circle's warning banner (as PUBG's "the play area shrinks in 1:05"), and how long it stays.
 const BANNER_TIME := 4.0
 const BANNER_MARKS := [60, 30, 10]
@@ -299,6 +310,14 @@ func _process_timed(dt: float) -> void:
 		_left_line = Loc.fmt("match.left_kills", {"left": all_up, "kills": mine_stats[0]}) if op else ""
 	_update_banner(dt, session.get("zone") if op and m.phase == TdmMatch.Phase.PLAYING else null)
 	_feed.offset_top = 112.0 * size.y / 720.0
+	if op:
+		_fill_op(m, all_up, int(mine_stats[0]))
+		# The kill feed under the squad's list, on the same side.
+		var rows: int = (_op["squad"] as Array).size()
+		_feed.offset_top = (44.0 + rows * 30.0 + 8.0) * size.y / 720.0
+	else:
+		_op = {}
+	_phase.visible = not op or m.phase != TdmMatch.Phase.PLAYING
 	_score_panel.queue_redraw()
 	match m.phase:
 		TdmMatch.Phase.WARMUP:
@@ -533,8 +552,7 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	if m == null:
 		return
 	var mine := m.team_of(_me())
-	var row := UIKit.hbox(8)
-	row.set_meta("left", FEED_TIME)
+	var row := UIKit.hbox(6)
 	# Killer, what it was made with, victim (a headshot marked after the weapon); right to left
 	# in Arabic, the muzzle pointing at the victim.
 	var rtl := TranslationServer.get_locale().begins_with("ar")
@@ -560,7 +578,15 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 		mark.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 		row.add_child(mark)
 	row.add_child(_feed_name(victim, m.team_of(victim) == mine))
-	_feed.add_child(row)
+	# Each line on its own small dark strip (as the phone shooters' feeds), so it reads over sand
+	# and sky alike without a thick outline on every letter. Your own kills on a gold-edged one.
+	var strip := PanelContainer.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	strip.add_theme_stylebox_override("panel", feed_style(killer == _me() and killer != victim))
+	strip.set_meta("left", FEED_TIME)
+	strip.add_child(row)
+	_feed.add_child(strip)
 	while _feed.get_child_count() > FEED_MAX:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
@@ -619,15 +645,33 @@ func _on_challenges(ids: Array) -> void:
 
 func _feed_name(id: int, friend: bool) -> Label:
 	var l := UIKit.label(display_name(id), &"Caption", false)
-	l.add_theme_color_override("font_color", FRIEND if friend else ENEMY)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", GOLD if id == _me() else (FRIEND.lightened(0.25) if friend else Color(1.0, 0.62, 0.55)))
 	return l
+
+
+## A kill feed line's strip: dark glass, rounded; edged in gold for your own kill.
+static func feed_style(mine: bool) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.02, 0.03, 0.04, 0.42)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 1
+	st.content_margin_bottom = 1
+	if mine:
+		st.border_color = Color(GOLD, 0.8)
+		st.border_width_left = 2
+		st.border_width_right = 2
+	return st
 
 
 ## The score at the top left: our number and bar (blue) over theirs (red), each bar the share of
 ## the score to win, and the clock under them.
 func _draw_score() -> void:
+	if not _op.is_empty():
+		_draw_op_top()
+		return
 	var s := size.y / 720.0
 	var font := UITheme.font(true)
 	var at := Vector2(20, 42) * s
@@ -654,6 +698,193 @@ func _draw_score() -> void:
 		_score_panel.draw_string_outline(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
 		_score_panel.draw_string(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45))
 	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
+
+
+## A combat operation's top of the screen, from this tick's state: the squad (you first, then
+## your mates by joining order), players alive, your kills, and the circle's clock and how far
+## you are from safety.
+## A battle's squad in its slots (me first, then by id; four at most): the order of the list at
+## the top and of the numbered markers on the map.
+static func squad_order(m: TdmMatch, me: int) -> Array:
+	var mine := m.team_of(me)
+	if mine < 0 or m.rules.team_size <= 1:
+		return []
+	var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == mine)
+	ids.sort_custom(func(a: int, b: int) -> bool:
+		if a == me or b == me:
+			return a == me
+		return absi(a) < absi(b))
+	return ids.slice(0, 4)
+
+
+func _fill_op(m: TdmMatch, alive: int, kills: int) -> void:
+	var squad: Array = []
+	var mine := m.team_of(_me())
+	if mine >= 0 and m.rules.team_size > 1:
+		for id: int in squad_order(m, _me()):
+			var p: NetPlayer = session.players.get(id)
+			if p:
+				squad.append([id, team_state(p.alive, p.knocked, p.hp), clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)])
+	_op["squad"] = squad
+	_op["alive"] = alive
+	_op["kills"] = kills
+	var z: ShrinkingZone = session.get("zone")
+	var me: NetPlayer = session.get("local_player")
+	_op["zone"] = []
+	if z and me and m.phase == TdmMatch.Phase.PLAYING:
+		var at := Vector2(me.global_position.x, me.global_position.z)
+		# Outside the circle it closes to (the one now while it closes): metres to its edge.
+		var target_c := z.next_centre if z.state == ShrinkingZone.State.WAITING else z.centre
+		var target_r := z.next_radius if z.state == ShrinkingZone.State.WAITING else z.radius
+		var out := maxf(at.distance_to(target_c) - target_r, 0.0)
+		var held := z.hold and z.phase == 0 and z.state == ShrinkingZone.State.WAITING
+		_op["zone"] = [int(z.state), ceili(maxf(z.clock, 0.0)), out, held, not z.contains(at)]
+
+
+## Draws the combat operation's top (see _op). The squad sits on the side away from the minimap.
+func _draw_op_top() -> void:
+	var s := size.y / 720.0
+	var c := _score_panel
+	var font := UITheme.font()
+	var bold := UITheme.font(true)
+	if _pill_style == null:
+		_pill_style = StyleBoxFlat.new()
+		_pill_style.bg_color = Color(0.02, 0.03, 0.04, 0.5)
+		_pill_style.set_corner_radius_all(int(5 * s))
+		_pill_light = StyleBoxFlat.new()
+		_pill_light.bg_color = Color(0.95, 0.93, 0.88, 0.88)
+		_pill_light.corner_radius_top_left = int(5 * s)
+		_pill_light.corner_radius_bottom_left = int(5 * s)
+		_row_style = StyleBoxFlat.new()
+		_row_style.bg_color = Color(0.02, 0.03, 0.04, 0.34)
+		_row_style.set_corner_radius_all(int(4 * s))
+	var mm := _minimap()
+	var mm_rect := mm.get_global_rect() if mm and mm.visible else Rect2(size.x - 210.0 * s, 46.0 * s, 190.0 * s, 190.0 * s)
+	var map_right := mm_rect.get_center().x > size.x * 0.5
+	# The squad: a row each, a numbered square in the slot's colour, the name, the health bar.
+	var squad: Array = _op.get("squad", [])
+	var row_w := 190.0 * s
+	var sx := 20.0 * s if map_right else size.x - 20.0 * s - row_w
+	for i in squad.size():
+		var id: int = squad[i][0]
+		var state: String = squad[i][1]
+		var share: float = squad[i][2]
+		var r := Rect2(sx, (44.0 + i * 30.0) * s, row_w, 26.0 * s)
+		c.draw_style_box(_row_style, r)
+		var slot_col: Color = SLOT_COLORS[i % SLOT_COLORS.size()]
+		var badge := Rect2(r.position + Vector2(3, 3) * s, Vector2(20, 20) * s)
+		c.draw_rect(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45))
+		var num := str(i + 1)
+		var nw := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s)).x
+		c.draw_string(bold, badge.position + Vector2((badge.size.x - nw) * 0.5, 15.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.08, 0.07, 0.05))
+		var nx := badge.end.x + 7.0 * s
+		var name_col := Color(1, 1, 1, 0.95) if state != "down" else Color(1, 1, 1, 0.4)
+		if id == _me():
+			name_col = Color(GOLD, 0.95)
+		c.draw_string(font, Vector2(nx, r.position.y + 12.5 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - nx - 6.0 * s, int(12 * s), name_col)
+		var bar := Rect2(nx, r.position.y + 17.0 * s, r.end.x - nx - 8.0 * s, 4.0 * s)
+		c.draw_rect(bar, Color(0, 0, 0, 0.5))
+		var col := Color(0.94, 0.93, 0.9)
+		match state:
+			"low":
+				col = Color(0.95, 0.3, 0.25)
+			"knocked":
+				col = Color(1.0, 0.25, 0.2, 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008))
+				share = maxf(share, 0.25)
+			"down":
+				col = Color(0.5, 0.5, 0.5)
+				share = 0.0
+		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), col)
+		if state == "knocked":
+			# A small cross: this one can still be picked up.
+			var cx := Vector2(r.end.x - 14.0 * s, r.position.y + 7.0 * s)
+			c.draw_rect(Rect2(cx - Vector2(1.5, 5) * s, Vector2(3, 10) * s), Color(1, 0.3, 0.25))
+			c.draw_rect(Rect2(cx - Vector2(5, 1.5) * s, Vector2(10, 3) * s), Color(1, 0.3, 0.25))
+	# Beside the minimap, towards the middle: alive, then your kills (number on a light tab, the
+	# word on the dark), and under them the circle's clock.
+	var gap := 10.0 * s
+	var pill_h := 30.0 * s
+	var pills := [[str(_op.get("alive", 0)), tr("hud.alive")], [str(_op.get("kills", 0)), tr("hud.kills")]]
+	var widths: Array[float] = []
+	var total := 0.0
+	for pl: Array in pills:
+		var w := bold.get_string_size(pl[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s)).x + font.get_string_size(pl[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s)).x + 30.0 * s
+		w = maxf(w, 74.0 * s)
+		widths.append(w)
+		total += w
+	total += 6.0 * s
+	var px := mm_rect.position.x - gap - total if map_right else mm_rect.end.x + gap
+	var py := mm_rect.position.y
+	for k in pills.size():
+		var pr := Rect2(px, py, widths[k], pill_h)
+		c.draw_style_box(_pill_style, pr)
+		var num: String = pills[k][0]
+		var num_w := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s)).x + 14.0 * s
+		var tab := Rect2(pr.position, Vector2(num_w, pill_h))
+		# (The light tab on the number's side: the start of reading.)
+		if is_layout_rtl():
+			tab.position.x = pr.end.x - num_w
+		_pill_light.corner_radius_top_left = int(5 * s) if not is_layout_rtl() else 0
+		_pill_light.corner_radius_bottom_left = _pill_light.corner_radius_top_left
+		_pill_light.corner_radius_top_right = 0 if not is_layout_rtl() else int(5 * s)
+		_pill_light.corner_radius_bottom_right = _pill_light.corner_radius_top_right
+		c.draw_style_box(_pill_light, tab)
+		c.draw_string(bold, tab.position + Vector2(7.0 * s, 21.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s), Color(0.1, 0.09, 0.07))
+		var word_x := tab.end.x + 6.0 * s if not is_layout_rtl() else pr.position.x + 8.0 * s
+		c.draw_string(font, Vector2(word_x, pr.position.y + 20.0 * s), pills[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color(1, 1, 1, 0.85))
+		px += widths[k] + 6.0 * s
+	var zone: Array = _op.get("zone", [])
+	if zone.is_empty():
+		return
+	var zx := mm_rect.position.x - gap - total if map_right else mm_rect.end.x + gap
+	var zr := Rect2(zx, py + pill_h + 6.0 * s, total, 34.0 * s)
+	c.draw_style_box(_pill_style, zr)
+	var state_z: int = zone[0]
+	var secs: int = zone[1]
+	var out: float = zone[2]
+	var held: bool = zone[3]
+	var outside: bool = zone[4]
+	var closing := state_z == ShrinkingZone.State.SHRINKING
+	var clock := "%d:%02d" % [secs / 60, secs % 60]
+	var accent := Color(1.0, 0.55, 0.2) if closing or outside else Color(1, 1, 1, 0.92)
+	# A stopwatch, then the clock, then (closing) the word for it.
+	var icon_c := zr.position + Vector2(14.0 * s, 13.0 * s)
+	if is_layout_rtl():
+		icon_c.x = zr.end.x - 14.0 * s
+	c.draw_arc(icon_c, 6.0 * s, 0.0, TAU, 20, accent, 1.6 * s, true)
+	c.draw_line(icon_c, icon_c + Vector2(0, -4.0) * s, accent, 1.4 * s)
+	c.draw_line(icon_c, icon_c + Vector2(3.0, 0) * s, accent, 1.4 * s)
+	c.draw_rect(Rect2(icon_c + Vector2(-1.5, -9.5) * s, Vector2(3, 2) * s), accent)
+	var label := tr("hud.zone_held") if held else (clock if not closing else "%s  %s" % [clock, tr("hud.zone_closing")])
+	var lw := bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s)).x
+	var lx := icon_c.x + 12.0 * s if not is_layout_rtl() else icon_c.x - 12.0 * s - lw
+	c.draw_string(bold, Vector2(lx, zr.position.y + 18.0 * s), label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), accent)
+	# The track: the safe circle's edge at its end, a runner as far along as you are from it
+	# (all the way: inside), and the metres left when outside.
+	var track := Rect2(zr.position.x + 10.0 * s, zr.position.y + 25.0 * s, zr.size.x - 20.0 * s, 3.0 * s)
+	c.draw_rect(track, Color(1, 1, 1, 0.22))
+	var share := clampf(1.0 - out / 400.0, 0.04, 1.0)
+	var fill := Rect2(track.position, Vector2(track.size.x * share, track.size.y))
+	if is_layout_rtl():
+		fill.position.x = track.end.x - fill.size.x
+	c.draw_rect(fill, Color(1, 1, 1, 0.85) if out <= 0.0 else Color(1.0, 0.55, 0.2, 0.9))
+	var edge_x := track.end.x if not is_layout_rtl() else track.position.x
+	c.draw_rect(Rect2(edge_x - 1.0 * s, track.position.y - 3.0 * s, 2.0 * s, 9.0 * s), Color(0.55, 0.78, 1.0))
+	var runner_x := fill.end.x if not is_layout_rtl() else fill.position.x
+	c.draw_circle(Vector2(runner_x, track.get_center().y), 4.0 * s, Color(0, 0, 0, 0.6))
+	c.draw_circle(Vector2(runner_x, track.get_center().y), 3.0 * s, Color.WHITE)
+	if out > 0.0:
+		var m_text := tr("hud.metres").replace("%d", Loc.num(roundi(out)))
+		var mw := font.get_string_size(m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s)).x
+		var mx := zr.end.x - mw - 8.0 * s if not is_layout_rtl() else zr.position.x + 8.0 * s
+		c.draw_string(font, Vector2(mx, zr.position.y + 17.0 * s), m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1.0, 0.7, 0.45))
+
+
+func _minimap() -> Control:
+	if _minimap_node == null or not is_instance_valid(_minimap_node):
+		var found := get_parent().find_children("*", "HudMinimap", false, false) if get_parent() else []
+		_minimap_node = found[0] if not found.is_empty() else null
+	return _minimap_node
 
 
 ## The circle's banner: shown BANNER_TIME seconds when the wait before it closes passes a mark in

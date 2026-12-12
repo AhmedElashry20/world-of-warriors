@@ -53,8 +53,61 @@ func _process(_dt: float) -> void:
 	FrameCost.add("weapon bar", frame_t0)
 
 
-func _process_timed(_dt: float) -> void:
+func _process_timed(dt: float) -> void:
+	# The health just lost stays as a red stretch a moment, then runs down to the bar (PUBG's).
+	var p: NetPlayer = session.local_player if session else null
+	if p:
+		if p.hp >= _trail_hp or not p.alive:
+			_trail_hp = p.hp
+			_trail_wait = TRAIL_WAIT
+		else:
+			_trail_wait -= dt
+			if _trail_wait <= 0.0:
+				_trail_hp = maxf(p.hp, _trail_hp - TRAIL_SPEED * dt)
 	queue_redraw()
+
+
+## The health bar's red trail: the health it showed, how long it waits before running down, and
+## how fast (health a second).
+var _trail_hp := NetPlayer.MAX_HP
+var _trail_wait := 0.0
+const TRAIL_WAIT := 0.45
+const TRAIL_SPEED := 40.0
+var _bar_back: StyleBoxFlat
+var _bar_fill: StyleBoxFlat
+
+
+## The health bar's colour: white, amber under half, red (beating) under a quarter.
+static func health_color(share: float, msec: int) -> Color:
+	if share < 0.25:
+		return Color("ee4b3c").lerp(Color("ff8a7a"), 0.5 + 0.5 * sin(msec * 0.01))
+	if share < 0.5:
+		return Color("f2c14e")
+	return Color("eeeae0")
+
+
+## A worn helmet or vest as a small line picture on dark glass, its level in the corner; the
+## picture white while it is sound, amber then red as it wears out (PUBG's).
+func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
+	draw_rect(box, Color(0.02, 0.03, 0.04, 0.5))
+	var col := Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
+	var c := box.get_center() + Vector2(0, 1.0 * s)
+	var w := 1.4 * s
+	if kind == "helmet":
+		# A dome with a brim.
+		draw_arc(c + Vector2(0, 2.0 * s), 6.5 * s, PI, TAU, 14, col, w, true)
+		draw_line(c + Vector2(-8.5, 2.0) * s, c + Vector2(8.5, 2.0) * s, col, w, true)
+	else:
+		# A vest: shoulders, neck cut and the body.
+		var pts := PackedVector2Array([
+			c + Vector2(-3, -7) * s, c + Vector2(-6, -6) * s, c + Vector2(-6, 7) * s, c + Vector2(6, 7) * s,
+			c + Vector2(6, -6) * s, c + Vector2(3, -7) * s, c + Vector2(0, -3) * s, c + Vector2(-3, -7) * s])
+		draw_polyline(pts, col, w, true)
+		draw_line(c + Vector2(-6, 1) * s, c + Vector2(6, 1) * s, col, w * 0.8, true)
+	# Wear: a thin line along the foot of the box.
+	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 2.0 * s), Vector2(box.size.x * left, 2.0 * s)), col)
+	var lfs := maxi(int(10 * s), 8)
+	draw_string(bold, box.position + Vector2(box.size.x - lfs * 0.62, lfs * 0.9), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.9))
 
 
 ## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
@@ -241,25 +294,61 @@ func _draw() -> void:
 		var br := Rect2(size.x * 0.5 - bw * 0.5, hp_at.y + 8.0 * s, bw, 4.0 * s)
 		draw_rect(br, Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(br.position, Vector2(bw * (1.0 - l.heal_left / total), br.size.y)), Color(0.6, 0.95, 0.65))
-	# Health under the slots, then the vest and the helmet as thinner lines.
-	var hy := y0 + slot.y + 8.0 * s
+	# Health under the slots (as PUBG's: a rounded bar, the health just lost red a moment, amber
+	# under half, red under a quarter); the vest and the helmet as small pictures at its start with
+	# their level, coloured by what is left of them; breath and the pills' boost as thin lines
+	# under it (the boost in PUBG's four parts).
+	var hy := y0 + slot.y + 7.0 * s
 	var hw := slot.x * shown.size() + GAP * s * (shown.size() - 1)
-	var bars: Array = [[p.hp / NetPlayer.MAX_HP, Color("e9e4d8"), HEALTH_H]]
-	if p.armor > 0.0:
-		bars.append([p.armor / 100.0, Color("7f9fb8"), 3.0])
-	if p.helmet > 0.0:
-		bars.append([p.helmet / 100.0, Color("a8a070"), 3.0])
+	if _bar_back == null:
+		_bar_back = StyleBoxFlat.new()
+		_bar_back.bg_color = Color(0.02, 0.02, 0.03, 0.55)
+		_bar_back.border_color = Color(1, 1, 1, 0.16)
+		_bar_back.set_border_width_all(1)
+		_bar_fill = StyleBoxFlat.new()
+	var hh := HEALTH_H * s + 2.0 * s
+	var radius := int(hh * 0.5)
+	_bar_back.set_corner_radius_all(radius)
+	_bar_fill.set_corner_radius_all(radius)
+	var back := Rect2(x0, hy, hw, hh)
+	draw_style_box(_bar_back, back.grow(1.0 * s))
+	var share := clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)
+	var trail := clampf(_trail_hp / NetPlayer.MAX_HP, 0.0, 1.0)
+	if trail > share + 0.002:
+		_bar_fill.bg_color = Color(0.9, 0.2, 0.15, 0.85)
+		draw_style_box(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * trail, hh), hh)))
+	if share > 0.0:
+		_bar_fill.bg_color = health_color(share, Time.get_ticks_msec())
+		draw_style_box(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * share, hh), hh)))
+	# The number on the bar's end, small.
+	var hp_text := str(ceili(p.hp))
+	var hp_fs := int(11 * s)
+	var htw := bold.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs).x
+	draw_string(bold, Vector2(back.end.x + 6.0 * s, back.get_center().y + 4.0 * s), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs, Color(1, 1, 1, 0.8))
+	# The vest and the helmet, at the bar's start.
+	var gx := back.position.x - 8.0 * s
+	for g: Array in [[p.helmet, p.helmet_level, "helmet"], [p.armor, p.armor_level, "vest"]]:
+		if float(g[0]) <= 0.0:
+			continue
+		# (Small enough to sit in the gap under the slots, centred on the bar.)
+		var side := 18.0 * s
+		var box := Rect2(Vector2(gx - side, back.get_center().y - side * 0.5), Vector2(side, side))
+		_draw_gear(box, String(g[2]), NetPlayer.level_of(int(g[1])), clampf(float(g[0]) / 100.0, 0.0, 1.0), s * 0.8, bold)
+		gx -= side + 4.0 * s
+	hy += hh + 3.0 * s
 	# Breath, a thin pale line, while it is not full (red when run dry).
 	if p.stamina < p.cfg.fight_stamina - 0.5:
-		bars.append([p.stamina / p.cfg.fight_stamina, Color("e8b4a6") if p.winded else Color("d8cf9c"), 2.0])
-	# The pills' energy (PUBG's boost bar), orange.
+		draw_rect(Rect2(x0, hy, hw, 2.0 * s), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(x0, hy, hw * clampf(p.stamina / p.cfg.fight_stamina, 0.0, 1.0), 2.0 * s), Color("e8b4a6") if p.winded else Color("d8cf9c"))
+		hy += 4.0 * s
 	if l.boost > 0.0:
-		bars.append([l.boost / Loadout.BOOST_MAX, Color("e8a33a"), 3.0])
-	for b: Array in bars:
-		var h: float = b[2] * s
-		draw_rect(Rect2(x0, hy, hw, h), Color(0, 0, 0, 0.45))
-		draw_rect(Rect2(x0, hy, hw * clampf(b[0], 0.0, 1.0), h), b[1])
-		hy += h + 2.0 * s
+		var parts := 4
+		var pw := (hw - (parts - 1) * 3.0 * s) / parts
+		var b := clampf(l.boost / Loadout.BOOST_MAX, 0.0, 1.0) * parts
+		for k in parts:
+			var pr := Rect2(x0 + k * (pw + 3.0 * s), hy, pw, 3.0 * s)
+			draw_rect(pr, Color(0, 0, 0, 0.45))
+			draw_rect(Rect2(pr.position, Vector2(pw * clampf(b - k, 0.0, 1.0), pr.size.y)), Color("f0a53a"))
 	# Low ammo / reloading, right of the crosshair (the owner, Nov 16: "the writing in the middle of
 	# the screen should be on the right").
 	var word := ammo_word(p.weapon)

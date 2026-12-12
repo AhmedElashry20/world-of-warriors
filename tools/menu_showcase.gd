@@ -100,10 +100,31 @@ func _run() -> void:
 	# The mode and city picker on the drop's tab, with the squad sizes (--wow-menu-picker).
 	if GameState.cli.has("menu-picker"):
 		Settings.lobby_mode = "op"
+		await RenderingServer.frame_post_draw
+		print("MENU lobby cost: dc %d objects %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 		menu._show_picker()
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_picker_squads.png"))
+		# The region map: the cost of the screen, then a city picked on it (flown in).
+		await RenderingServer.frame_post_draw
+		print("MENU picker open: dc %d objects %d tex %.1f MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
+		var rmaps := menu.find_children("*", "RegionMap", true, false)
+		if not rmaps.is_empty():
+			var rm: RegionMap = rmaps[0]
+			var info := func() -> Array:
+				return [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0]
+			await RenderingServer.frame_post_draw
+			print("MENU picker cost: dc %d objects %d tex %.1f MB" % info.call())
+			rm.pick(String(GameState.cli.get("menu-picker-city", "Damascus")))
+			await get_tree().create_timer(1.0).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_picker_city.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return

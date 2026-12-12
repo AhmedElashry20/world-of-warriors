@@ -160,6 +160,58 @@ func tap_map(at: Vector2) -> void:
 
 
 ## A map pin: a disc on a point, its tip at `tip`.
+## The whole map's grid (as PUBG's): a faint line every 100 m (200 m when it is far out), lettered
+## along the top and numbered down the side, and a scale bar at the foot.
+func _draw_grid(xf: Transform2D, per_m: float) -> void:
+	var step := 100.0 if per_m * 100.0 >= 70.0 else 200.0
+	var inv := xf.affine_inverse()
+	var tl := _world_of(inv * Vector2.ZERO)
+	var br := _world_of(inv * size)
+	var font := UITheme.font(true)
+	# (Dark lines: the map from above is pale sand and roofs.)
+	var line := Color(0.12, 0.1, 0.08, 0.3)
+	var ink := Color(1, 1, 1, 0.92)
+	var halo := Color(0, 0, 0, 0.75)
+	var k0 := floori(minf(tl.x, br.x) / step)
+	var k1 := ceili(maxf(tl.x, br.x) / step)
+	for k in range(k0, k1 + 1):
+		var x := (xf * to_pixel(Vector3(k * step, 0, 0), _corner, _px)).x
+		if x > 0.0 and x < size.x:
+			draw_line(Vector2(x, 0), Vector2(x, size.y), line, 1.0)
+		var lx := (xf * to_pixel(Vector3((k + 0.5) * step, 0, 0), _corner, _px)).x
+		if lx > 10.0 and lx < size.x - 10.0:
+			var letter := String.chr(65 + posmod(k - floori(_corner.x / step), 26))
+			draw_string_outline(font, Vector2(lx - 4.0, 18.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, halo)
+			draw_string(font, Vector2(lx - 4.0, 18.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ink)
+	k0 = floori(minf(tl.y, br.y) / step)
+	k1 = ceili(maxf(tl.y, br.y) / step)
+	for k in range(k0, k1 + 1):
+		var y := (xf * to_pixel(Vector3(0, 0, k * step), _corner, _px)).y
+		if y > 0.0 and y < size.y:
+			draw_line(Vector2(0, y), Vector2(size.x, y), line, 1.0)
+		var ly := (xf * to_pixel(Vector3(0, 0, (k + 0.5) * step), _corner, _px)).y
+		if ly > 24.0 and ly < size.y - 10.0:
+			var row_n := str(posmod(k - floori(_corner.y / step), 99) + 1)
+			draw_string_outline(font, Vector2(6.0, ly + 5.0), row_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, halo)
+			draw_string(font, Vector2(6.0, ly + 5.0), row_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ink)
+	# The scale: one grid step long, at the bottom right.
+	var bar := step * per_m
+	var b0 := Vector2(size.x - 14.0 - bar, size.y - 14.0)
+	draw_line(b0, b0 + Vector2(bar, 0), Color(0, 0, 0, 0.6), 4.0)
+	draw_line(b0, b0 + Vector2(bar, 0), Color(1, 1, 1, 0.9), 2.0)
+	for e: float in [0.0, bar]:
+		draw_line(b0 + Vector2(e, -5), b0 + Vector2(e, 0), Color(1, 1, 1, 0.9), 2.0)
+	var txt := tr("hud.metres").replace("%d", Loc.num(roundi(step)))
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_string_outline(font, b0 + Vector2(bar * 0.5 - tw * 0.5, -9.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, halo)
+	draw_string(font, b0 + Vector2(bar * 0.5 - tw * 0.5, -9.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+
+
+## The world point (x, z in metres) under an image pixel.
+func _world_of(px: Vector2) -> Vector2:
+	return _corner + px * _px
+
+
 static func draw_pin(ci: CanvasItem, tip: Vector2, r: float, col: Color) -> void:
 	var c := tip - Vector2(0, r * 1.9)
 	var body := PackedVector2Array([tip])
@@ -549,6 +601,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if full:
 		_full_xf = xf
+		_draw_grid(xf, scale_px / _px)
 	if full and _credit:
 		var font := UITheme.font()
 		var fs := int(maxf(11.0, size.y / 60.0))
@@ -576,9 +629,31 @@ func _draw() -> void:
 	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}
 	var now := Time.get_ticks_msec()
+	# A battle's squad: each teammate a disc in their slot's colour (the list at the top's), with
+	# its number on the whole map (as PUBG's).
+	var slots: Array = MatchHud.squad_order(tdm, me) if tdm and session.get("match_mode") == "op" else []
 	for id in session.players:
 		var o: NetPlayer = session.players[id]
 		if o == p or not o.alive:
+			continue
+		var slot := slots.find(id)
+		if slot > 0:
+			var sp := xf * to_pixel(o.global_position, _corner, _px)
+			if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
+				var sc: Color = MatchHud.SLOT_COLORS[slot % MatchHud.SLOT_COLORS.size()]
+				if o.knocked:
+					sc = Color(0.55, 0.55, 0.55)
+				var sr := 8.0 if full else 5.0
+				draw_circle(sp, sr + 1.5, Color(0, 0, 0, 0.7))
+				draw_circle(sp, sr, sc)
+				if full:
+					var nf := UITheme.font(true)
+					var num := str(slot + 1)
+					var nw := nf.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+					draw_string(nf, sp + Vector2(-nw * 0.5, 4.5), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.08, 0.08, 0.08))
+				if o.knocked:
+					draw_line(sp + Vector2(-3, 0), sp + Vector2(3, 0), Color(0.95, 0.2, 0.15), 2.0)
+					draw_line(sp + Vector2(0, -3), sp + Vector2(0, 3), Color(0.95, 0.2, 0.15), 2.0)
 			continue
 		if tdm and tdm.team_of(id) == tdm.team_of(me) and tdm.team_of(me) >= 0:
 			# A teammate (the downed one's own icon while knocked down, in amber).
@@ -668,9 +743,24 @@ func _draw() -> void:
 	var z: ShrinkingZone = session.get("zone")
 	if z:
 		var per_m := scale_px / _px
-		draw_arc(xf * to_pixel(Vector3(z.centre.x, 0, z.centre.y), _corner, _px), z.radius * per_m, 0.0, TAU, 96, Color(0.45, 0.7, 1.0, 0.9), 2.0)
+		var zc := xf * to_pixel(Vector3(z.centre.x, 0, z.centre.y), _corner, _px)
+		var zr := z.radius * per_m
+		# Outside the circle tinted blue (PUBG's), as one wide ring reaching past the corners.
+		if full:
+			var reach := (size.length() + zc.distance_to(size * 0.5)) * 1.1
+			if zr < reach:
+				draw_arc(zc, zr + reach * 0.5, 0.0, TAU, 96, Color(0.2, 0.42, 0.95, 0.2), reach)
+		draw_arc(zc, zr, 0.0, TAU, 96, Color(0.45, 0.7, 1.0, 0.9), 2.0)
+		var nc := xf * to_pixel(Vector3(z.next_centre.x, 0, z.next_centre.y), _corner, _px)
+		var nr := z.next_radius * per_m
 		if z.state == ShrinkingZone.State.WAITING:
-			draw_arc(xf * to_pixel(Vector3(z.next_centre.x, 0, z.next_centre.y), _corner, _px), z.next_radius * per_m, 0.0, TAU, 96, Color(1, 1, 1, 0.85), 1.5)
+			draw_arc(nc, nr, 0.0, TAU, 96, Color(1, 1, 1, 0.85), 1.5)
+		# Outside the next circle: a dashed line from the player to its nearest edge.
+		if full and z.state != ShrinkingZone.State.DONE:
+			var me_sp := xf * to_pixel(where, _corner, _px)
+			var off := me_sp - nc
+			if off.length() > nr + 2.0:
+				draw_dashed_line(me_sp, nc + off.normalized() * nr, Color(1, 1, 1, 0.75), 2.0, 7.0)
 	# The plane at a combat operation's start (PUBG's): its path dashed across the map, and where it
 	# is now as a small arrow.
 	var pl: Array = session.get("plane") if session.get("plane") != null else []

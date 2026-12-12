@@ -340,6 +340,10 @@ func _ready() -> void:
 			var op_card: Node = load("res://tools/op_card_shot.gd").new()
 			op_card.name = "OpCardShot"
 			add_child.call_deferred(op_card)
+		if cli.has("ui-hud-shots"):
+			var ui_hud: Node = load("res://tools/ui_hud_shot.gd").new()
+			ui_hud.name = "UiHudShot"
+			add_child.call_deferred(ui_hud)
 		if cli.has("op-loot-shots"):
 			var op_loot: Node = load("res://tools/op_loot_shot.gd").new()
 			op_loot.name = "OpLootShot"

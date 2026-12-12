@@ -35,7 +35,7 @@ var _scale: HSlider
 var _vol: HSlider
 ## Every slider's value label: setting -> [slider, label].
 var _values := {}
-var _gfx: OptionButton
+var _gfx: Array[Button] = []
 var _auto: CheckButton
 var _pages: Array[VBoxContainer] = []
 ## Set before it enters the tree: the categories down the side (the lobby's full-screen settings).
@@ -90,12 +90,13 @@ func _ready() -> void:
 
 	# The picture: quality, its automatic lowering, frame rate, shadows, sharpness, field of view.
 	_page = _pages[DISPLAY]
-	var gfx := _choice("settings.graphics", Quality.NAMES, Settings.graphics, func(i: int) -> void: Settings.set_value("graphics", i))
-	_gfx = gfx
+	# The quality and the frame rate as rows of tiles, every choice in sight (as PUBG Mobile's
+	# graphics page), not lists to open.
+	_gfx = _tiles("settings.graphics", Quality.NAMES, Settings.graphics, func(i: int) -> void: Settings.set_value("graphics", i))
 	_auto = _toggle("settings.gfx_auto", Settings.auto_graphics, "auto_graphics")
 	var fps_names: Array = Settings.FPS_CHOICES.map(func(n: int) -> String: return tr("settings.fps_none") if n == 0 else str(n))
-	_choice("settings.max_fps", fps_names, Settings.FPS_CHOICES.find(Settings.max_fps),
-			func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]))
+	_tiles("settings.max_fps", fps_names, Settings.FPS_CHOICES.find(Settings.max_fps),
+			func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]), false)
 	_toggle("settings.shadows", Settings.shadows, "shadows")
 	_toggle("settings.perf_stats", Settings.perf_stats, "perf_stats")
 	_scale = _slider("settings.render_scale", 0.5, 1.0, 0.05, Settings.render_scale, "render_scale")
@@ -149,7 +150,8 @@ func _ready() -> void:
 
 	# The rest: the language, and the shake of explosions.
 	_page = _pages[GENERAL]
-	_choice("settings.language", ["العربية", "English"], 0 if Settings.language == "ar" else 1,
+	# (Each language in its own words, so it reads whichever is on now.)
+	_tiles("settings.language", ["العربية", "English"], 0 if Settings.language == "ar" else 1,
 			func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"), false)
 	_toggle("settings.screen_shake", Settings.screen_shake, "screen_shake")
 
@@ -211,6 +213,31 @@ func _choice(key: String, items: Array, selected: int, on_pick: Callable, transl
 	return ob
 
 
+## A setting of a few choices as a row of tiles under its name, the chosen one lit.
+func _tiles(key: String, items: Array, selected: int, on_pick: Callable, translate := true) -> Array[Button]:
+	var card := UIKit.panel(&"SettingRow")
+	_page.add_child(card)
+	var col := UIKit.vbox(8)
+	card.add_child(col)
+	col.add_child(UIKit.label(key))
+	var row := UIKit.hbox(8)
+	col.add_child(row)
+	var group := ButtonGroup.new()
+	var out: Array[Button] = []
+	for i in items.size():
+		var b := UIKit.button(String(items[i]), func() -> void: on_pick.call(i), &"Tab")
+		if not translate:
+			b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == selected
+		b.custom_minimum_size = Vector2(120, 50)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+		out.append(b)
+	return out
+
+
 func _slider(key: String, lo: float, hi: float, step: float, value: float, setting: String) -> HSlider:
 	var row := _row(key)
 	var s := HSlider.new()
@@ -237,8 +264,8 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 
 func _refresh_values() -> void:
 	# The tier and the auto box can change from a match (AutoQuality lowers the tier).
-	if _gfx and _gfx.selected != Settings.graphics:
-		_gfx.select(Settings.graphics)
+	for k in _gfx.size():
+		_gfx[k].set_pressed_no_signal(k == Settings.graphics)
 	if _auto:
 		_auto.set_pressed_no_signal(Settings.auto_graphics)
 	for setting: String in _values:

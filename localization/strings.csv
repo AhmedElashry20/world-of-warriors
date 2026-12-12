@@ -403,6 +403,10 @@ lobby.modes,Modes,الأطوار
 lobby.new_warrior,New warrior,محارب جديد
 lobby.level,Level {n},المستوى {n}
 lobby.town,The town,البلدة
+lobby.map_hint,Tap a city on the map,دوس على مدينة في الخريطة
+lobby.districts_1,One area,منطقة واحدة
+lobby.districts_2,Two areas,منطقتين
+lobby.districts_n,{n} areas,{n} مناطق
 lobby.loadout,Loadout,العتاد
 loadout.title,Loadout,العتاد
 loadout.hint,"The long gun you start a match with (the pistol is always the second). In a combat operation everyone starts empty-handed and finds theirs.","السلاح الطويل اللي بتبدأ بيه المباراة (المسدس دايمًا التاني). في العملية القتالية الكل بيبدأ من غير سلاح وبيلاقي سلاحه."
@@ -657,6 +661,10 @@ bag.empty,Nothing in the bag yet,الشنطة فاضية
 bag.no_pack,No backpack,من غير شنطة ظهر
 bag.pack_level,Backpack Lv. {n},شنطة مستوى {n}
 hud.metres,%d m,%d م
+hud.alive,Alive,عايش
+hud.kills,Kills,قتل
+hud.zone_held,After landing,بعد النزول
+hud.zone_closing,Closing,بتقفل
 hud.kmh,%d km/h,%d كم/س
 settings.touch_real_icons,Realistic button icons,أيقونات أزرار واقعية
 settings.touch_more_buttons,More buttons on screen (map; swap; view; peek),أزرار أكتر على الشاشة (الخريطة، تبديل السلاح، الكاميرا، الميل)
