@@ -431,13 +431,7 @@ func _show_picker() -> void:
 	var root := Control.new()
 	_picker = root
 	add_child(UIKit.full_rect(root))
-	# The lobby's scene stops drawing under it (it is covered: every draw call it saves is the
-	# phone's).
-	if is_instance_valid(_stage):
-		_stage.visible = false
-		root.tree_exiting.connect(func() -> void:
-			if is_instance_valid(_stage):
-				_stage.visible = true)
+	_cover_stage(root)
 	UIKit.fade_in(root, 0.0)
 	var dim := ColorRect.new()
 	dim.color = Color(0.04, 0.045, 0.05, 0.97)
@@ -640,6 +634,23 @@ func _fill_districts(side: VBoxContainer, map: RegionMap, city: String, root: Co
 		list.add_child(card)
 	UIKit.fade_in(list, 8.0)
 	_drags_scroll.call_deferred(list)
+
+
+## The lobby's 3D scene stops drawing while a full screen (the picker, the settings) covers it,
+## and comes back when that closes: every draw call it saves is the phone's.
+func _cover_stage(screen: Control) -> void:
+	# (The lobby's own buttons and words too: they only showed faintly through.)
+	var under: Array[CanvasItem] = []
+	for c: CanvasItem in [_stage, _frame]:
+		if is_instance_valid(c):
+			c.visible = false
+			under.append(c)
+	screen.tree_exiting.connect(func() -> void:
+		if is_instance_valid(_picker) and _picker != screen and not _picker.is_queued_for_deletion():
+			return
+		for c: CanvasItem in under:
+			if is_instance_valid(c):
+				c.visible = true)
 
 
 ## (The tools' and old callers' name for the picker.)
@@ -919,8 +930,9 @@ func _show_settings() -> void:
 	var root := Control.new()
 	_picker = root
 	add_child(UIKit.full_rect(root))
+	_cover_stage(root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.035, 0.04, 0.9)
+	dim.color = Color(0.03, 0.035, 0.04, 0.97)
 	root.add_child(UIKit.full_rect(dim))
 	var pad := UIKit.margin(30, 18)
 	root.add_child(UIKit.full_rect(pad))

@@ -703,16 +703,25 @@ func _draw_score() -> void:
 ## A combat operation's top of the screen, from this tick's state: the squad (you first, then
 ## your mates by joining order), players alive, your kills, and the circle's clock and how far
 ## you are from safety.
+## A battle's squad in its slots (me first, then by id; four at most): the order of the list at
+## the top and of the numbered markers on the map.
+static func squad_order(m: TdmMatch, me: int) -> Array:
+	var mine := m.team_of(me)
+	if mine < 0 or m.rules.team_size <= 1:
+		return []
+	var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == mine)
+	ids.sort_custom(func(a: int, b: int) -> bool:
+		if a == me or b == me:
+			return a == me
+		return absi(a) < absi(b))
+	return ids.slice(0, 4)
+
+
 func _fill_op(m: TdmMatch, alive: int, kills: int) -> void:
 	var squad: Array = []
 	var mine := m.team_of(_me())
 	if mine >= 0 and m.rules.team_size > 1:
-		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == mine)
-		ids.sort_custom(func(a: int, b: int) -> bool:
-			if a == _me() or b == _me():
-				return a == _me()
-			return absi(a) < absi(b))
-		for id: int in ids.slice(0, 4):
+		for id: int in squad_order(m, _me()):
 			var p: NetPlayer = session.players.get(id)
 			if p:
 				squad.append([id, team_state(p.alive, p.knocked, p.hp), clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)])
