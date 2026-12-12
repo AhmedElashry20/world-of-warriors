@@ -7216,7 +7216,8 @@ func _clutter() -> void:
 		sets = CaireneStyle.clutter_sets(self, CLUTTER, DOOR_CLUTTER)
 	for b: Dictionary in data["buildings"]:
 		var kind: String = b["kind"]
-		if kind in ["mosque", "worship", "fort", "roof", "public"]:
+		# (A landmark's arcade is no place for an air conditioner: one hung in the Qishla's arches.)
+		if kind in ["mosque", "worship", "fort", "roof", "public", "landmark"]:
 			continue
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
