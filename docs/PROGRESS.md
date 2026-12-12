@@ -13663,3 +13663,23 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Render: world-of-warriors-renders/soldiers/jump_before_after.jpg.
 - Next: hit reactions from the clips (upper body), the fast landing's roll as a real roll, the knocked-down
   get-up.
+
+### 2026-12-12 (night, feature/soldiers) — Hit reactions from motion capture
+- **A hit jerks the body as a person's would** (it was a quarter-second nod of the spine): Quaternius'
+  hit_chest and hit_head clips (UAL1, CC0) are turned into additive clips (SoldierModel.delta_clip: each
+  frame's turn from where the clip settles, put on the skeleton's rest, as AnimationMixer adds) and added
+  on the spine, neck and head only (AnimationNodeAdd2 filtered to HIT_BONES), seeked to the time since the
+  hit. So the legs keep walking and the hands keep the weapon wherever the body is.
+- Shot from the front: the chest arches back, head up; from the side half of it; from behind the clip
+  played backwards (bent forward, head down); in the head: the head snaps back (and a little chest).
+  Not while lying, riding or in the air. The procedural flinch keeps its twist (the side push) and 40% of
+  its bend (FLINCH_WITH_CLIPS).
+- Head or body: NetPlayer.hit_in_head, from Hitscan.hit_pose (the predicted hit's "head", and for the
+  server's shot the shot's line against the body's pose).
+- Files: scenes/range/soldier_model.gd, scenes/range/net_player.gd, scenes/range/range.gd,
+  tools/hit_shot.gd (`--wow-hit-shots=<dir>`: a standing soldier hit from the front, behind and in the
+  head, seen from the side at 0..320 ms), autoload/game_state.gd (its hook), tests/unit/test_feel.gd (+2).
+- Tests: run_tests 605 tests, 0 failed; run_city_tests 516 checks, 0 failed; run_movement_tests 95, 0 failed.
+- Cost (gait_cost.gd, 3 runs each, median): 4 to 80 m 17.7 us a soldier (before 17.1), all near 25.7 us
+  (23.8): within the machine's noise, at most ~2 us.
+- Render: world-of-warriors-renders/soldiers/hit_before_after.jpg.

@@ -6586,6 +6586,7 @@ func _local_effects(res: Dictionary) -> void:
 				normal = -dir
 				p.hit_dir = dir
 				p.hit_at = Time.get_ticks_msec()
+				p.hit_in_head = bool(h.get("head", false))
 		for t in _targets:
 			if t[2]:
 				var h := Hitscan.hit_player(origin, dir, t[0], false, dist)
@@ -6643,6 +6644,9 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		if hit != p and end.distance_to(hit.global_position + Vector3(0, 1.0, 0)) < 1.2:
 			hit.hit_dir = (end - origin).normalized()
 			hit.hit_at = Time.get_ticks_msec()
+			# (In the head? The shot's line against the body's pose, as the server saw it.)
+			var hp := Hitscan.hit_pose(origin, hit.hit_dir, hit.global_position, hit.stance(), hit.yaw, hit.lean, origin.distance_to(end) + 0.5)
+			hit.hit_in_head = bool(hp.get("head", false))
 	if local_player and end.distance_to(local_player.global_position + Vector3(0, 1.0, 0)) < 1.5:
 		_note_hurt(origin)
 		# Hit on our own body: the red at the screen edges says it, not a blood puff in our face.

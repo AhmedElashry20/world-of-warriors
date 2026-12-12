@@ -118,3 +118,25 @@ func test_landing_strength_by_the_fall() -> void:
 	var drop := NetPlayer.land_clip_strength(8.0)
 	check(hop > 0.4 and hop < drop, "a jump's landing bends less than a drop (%.2f, %.2f)" % [hop, drop])
 	check(drop <= 1.0, "never past the clip")
+
+
+func test_hit_clip_in_at_once_and_out_with_the_clip() -> void:
+	check(SoldierModel.hit_clip_weight(-1.0, 0.33) == 0.0, "no hit: nothing")
+	check(SoldierModel.hit_clip_weight(0.05, 0.33) == 1.0, "just hit: all of the clip's jerk")
+	check(SoldierModel.hit_clip_weight(0.4, 0.33) == 0.0, "the clip over: nothing")
+
+
+func test_hit_delta_settles_on_the_rest() -> void:
+	var a := Animation.new()
+	a.length = 0.3
+	var t := a.add_track(Animation.TYPE_ROTATION_3D)
+	a.track_set_path(t, NodePath("Skeleton3D:Bip01 Spine"))
+	var settled := Quaternion(Vector3.UP, 0.2)
+	a.rotation_track_insert_key(t, 0.0, Quaternion(Vector3.RIGHT, -0.5) * settled)
+	a.rotation_track_insert_key(t, 0.3, settled)
+	var rest := Quaternion(Vector3.FORWARD, 0.7)
+	var d := SoldierModel.delta_clip(a, {"Bip01 Spine": rest, "Bip01 Head": rest})
+	check(d.get_track_count() == 1, "only the bones the clip has")
+	check(d.rotation_track_interpolate(0, 0.3).is_equal_approx(rest), "settled: no turn added (the rest)")
+	var jerk := rest.inverse() * d.rotation_track_interpolate(0, 0.0)
+	check(is_equal_approx(jerk.get_angle(), 0.5), "at the hit: the clip's own turn from where it settles (%.2f)" % jerk.get_angle())

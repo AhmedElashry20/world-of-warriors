@@ -273,6 +273,8 @@ var punch := Vector2.ZERO
 ## soldier falls away from the shot.
 var hit_dir := Vector3.ZERO
 var hit_at := 0
+## (The last hit was in the head: the body's hit_head clip then.)
+var hit_in_head := false
 ## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
 ## the hand going out to it (Range._note_door_push).
 var door_push_at := -100000
@@ -1453,8 +1455,12 @@ func _process_timed(dt: float) -> void:
 		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:
 			var along := Basis(Vector3.UP, _yaw_seen).inverse() * hit_dir.normalized()
 			_soldier.flinch = Vector2(along.x, along.z) * SoldierModel.flinch_curve(hit_since)
+			_soldier.hit_back = along.z
 		else:
 			_soldier.flinch = Vector2.ZERO
+		# (The hit clips on the spine and head: standing, crouched or walking, not lying, riding or in the air.)
+		_soldier.hit_time = hit_since if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO and lie < 0.1 and not riding and _air < 0.5 else -1.0
+		_soldier.hit_head = hit_in_head
 		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
 		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
 		# (Stepping round on the spot: the sidestep at the pace the feet go round.)

@@ -873,7 +873,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_bend += kick_rot * 0.35 * (0.0 if lying_now else 1.0)
 	# Hit: the chest knocked back and turned away from the bullet, the head thrown with it.
 	if not lying_now:
-		_bend += flinch.y * FLINCH_BEND
+		_bend += flinch.y * FLINCH_BEND * (FLINCH_WITH_CLIPS if _has_hit else 1.0)
 	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
 	# no cheek on a stock, and the body square to the target, not bladed.
 	var long_gun := _slot != 1
@@ -937,6 +937,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	if _has_slide:
 		_tree.set("parameters/slide/blend_amount", slide)
 	_apply_jump(lying)
+	_apply_hit()
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
 		# (Its turn and place are worked out in `rot` and `pos` and set once before the action reads
@@ -1127,7 +1128,7 @@ func _apply_twist() -> void:
 	_twist_mod.head_yaw = _blade - (_clip_head - _clip_chest * CHEST_SQUARE) + _glance()
 	_twist_mod.bend = _bend
 	_twist_mod.side = side_bend
-	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
+	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD * (FLINCH_WITH_CLIPS if _has_hit else 1.0) + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
 	_twist_mod.head_roll = _head.y
 
 
@@ -1371,6 +1372,19 @@ var flinch := Vector2.ZERO
 const FLINCH_BEND := 0.3
 const FLINCH_TWIST := 0.35
 const FLINCH_HEAD := 0.25
+## Hit, as the clips play it (set by NetPlayer): seconds since the hit (-1 none), the push along the
+## body (+ backwards: shot from the front; - shot from behind), a hit in the head, and how hard
+## (0..1). Quaternius' hit_chest and hit_head clips (motion capture) jerk the spine, neck and head
+## by their own motion (added on top of what the body is doing, HIT_BONES only, so the legs keep
+## walking and the hands keep the weapon); from behind the chest's played backwards (bent forward).
+var hit_time := -1.0
+var hit_back := 0.0
+var hit_head := false
+var hit_power := 1.0
+const HIT_BONES := ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 Neck", "Bip01 Head"]
+## (With the clips the procedural flinch keeps this much of its bend and head nod; its twist stays.)
+const FLINCH_WITH_CLIPS := 0.4
+var _has_hit := false
 
 
 ## How much of a hit's jerk shows `t` seconds after it: at once, gone over about a quarter second.
@@ -2176,6 +2190,32 @@ func _build_tree() -> void:
 		bt.connect_node("land", 1, "land_seek")
 		last = "land"
 		_has_jump = true
+	# A hit: the clip's own jerk of the spine and head, added on top (delta_clip), seeked to the
+	# time since the hit.
+	if _player.has_animation("soldier/hit_chest") and _player.has_animation("soldier/hit_head"):
+		for k: String in ["hit_chest", "hit_head"]:
+			var add_name := "soldier/" + k + "_add"
+			if not _player.has_animation(add_name):
+				var rests := {}
+				for b: String in HIT_BONES:
+					var bi := skeleton.find_bone(b)
+					if bi >= 0:
+						rests[b] = skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
+				_player.get_animation_library("soldier").add_animation(k + "_add", delta_clip(_player.get_animation("soldier/" + k), rests))
+			var clip := AnimationNodeAnimation.new()
+			clip.animation = add_name
+			bt.add_node(k + "_clip", clip, Vector2(1100, 300))
+			bt.add_node(k + "_seek", AnimationNodeTimeSeek.new(), Vector2(1200, 300))
+			bt.connect_node(k + "_seek", 0, k + "_clip")
+			var add := AnimationNodeAdd2.new()
+			add.filter_enabled = true
+			for b: String in HIT_BONES:
+				add.set_filter_path(NodePath("Skeleton3D:" + b), true)
+			bt.add_node(k, add, Vector2(1300, 0))
+			bt.connect_node(k, 0, last)
+			bt.connect_node(k, 1, k + "_seek")
+			last = k
+		_has_hit = true
 	bt.connect_node("output", 0, last)
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
@@ -2203,6 +2243,58 @@ static func land_clip_weight(t: float) -> float:
 	if t < 0.0 or t >= LAND_CLIP_SPAN:
 		return 0.0
 	return smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(LAND_CLIP_SPAN - LAND_CLIP_FADE, LAND_CLIP_SPAN, t))
+
+
+## An additive copy of a hit clip: on each of `rests`' bones (name: its rest rotation), the turn
+## from the clip's last frame (where the jerk has settled) to each frame, put on the rest, as the
+## tree adds it (AnimationMixer: rest^-1 * key): so added, the body is turned by the clip's own
+## motion from wherever it is, not pulled to the clip's pose.
+static func delta_clip(anim: Animation, rests: Dictionary) -> Animation:
+	var out := Animation.new()
+	out.length = anim.length
+	out.loop_mode = Animation.LOOP_NONE
+	for b: String in rests:
+		var t := anim.find_track(NodePath("Skeleton3D:" + b), Animation.TYPE_ROTATION_3D)
+		if t < 0:
+			continue
+		var settled := anim.rotation_track_interpolate(t, anim.length)
+		var o := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(o, anim.track_get_path(t))
+		for k in anim.track_get_key_count(t):
+			var q: Quaternion = anim.track_get_key_value(t, k)
+			out.rotation_track_insert_key(o, anim.track_get_key_time(t, k), ((rests[b] as Quaternion) * settled.inverse() * q).normalized())
+	return out
+
+
+## How much of a hit clip shows `t` seconds after the hit: in over HIT_IN (the clips start at the
+## jerk's height), all of it while it plays (the clip itself settles), none after.
+const HIT_IN := 0.03
+static func hit_clip_weight(t: float, length: float) -> float:
+	if t < 0.0 or t >= length:
+		return 0.0
+	return minf(t / HIT_IN, 1.0)
+
+
+## The hit's state into the tree (from animate).
+func _apply_hit() -> void:
+	if not _has_hit:
+		return
+	var chest := _player.get_animation("soldier/hit_chest_add").length
+	var head := _player.get_animation("soldier/hit_head_add").length
+	var w := clampf(hit_power, 0.0, 1.0)
+	# (From the front all the chest's jerk, from the side half, from behind it played backwards.)
+	var along := clampf(hit_back, -1.0, 1.0)
+	var chest_k := hit_clip_weight(hit_time, chest) * w * (0.5 + 0.5 * along if along >= 0.0 else along * 0.6)
+	var head_k := hit_clip_weight(hit_time, head) * w if hit_head else 0.0
+	if hit_head:
+		chest_k *= 0.4
+	_tree.set("parameters/hit_chest/add_amount", chest_k)
+	_tree.set("parameters/hit_head/add_amount", head_k)
+	if hit_time >= 0.0:
+		if hit_time < chest:
+			_tree.set("parameters/hit_chest_seek/seek_request", hit_time)
+		if hit_time < head:
+			_tree.set("parameters/hit_head_seek/seek_request", hit_time)
 
 
 ## The jump's state into the tree (from animate).
