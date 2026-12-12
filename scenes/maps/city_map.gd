@@ -204,6 +204,9 @@ static func load_data(city_name: String) -> Dictionary:
 	if f == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary and city_name == "riyadh":
+		# (The land round the real district: scenes/maps/styles/riyadh_city.gd.)
+		load("res://scenes/maps/styles/riyadh_city.gd").grow(city_name, parsed)
 	return parsed if parsed is Dictionary else {}
 
 
@@ -279,6 +282,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("hijazi_souq")
 	_shop_signs()
 	_build_lap("_shop_signs")
+	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
+	if data.get("grown", false) and not server_only:
+		props.merge(load("res://scenes/maps/styles/riyadh_city.gd").dress(self))
+		_build_lap("riyadh_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
 		_grass_draw(_grass_job)
@@ -1423,6 +1430,9 @@ func _buildings() -> void:
 		# A walled fort is mud plaster like the houses round it, not cut stone.
 		if kind == "fort" and _fort_walls(poly).size() == 4:
 			mat = mats["wall"]
+		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
+		if b.has("look"):
+			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
