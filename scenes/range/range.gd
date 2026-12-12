@@ -211,8 +211,13 @@ const LEVEL_ODDS := [0.55, 0.88]
 ## is the player's for good (item.compass on his character): at night he does not lose his way.
 const KIND_COMPASS := 114
 const COMPASSES := 3
+## A weapon attachment (Attachments: a suppressor, a compensator, an extended magazine, a vertical
+## grip), its bit in the pickup's "reserve". Taken, it goes on a carried long gun that has that slot
+## free (the one in the hands first); none free: left lying (PUBG's).
+const KIND_ATTACH := 115
+const ATTACH_BITS := [Attachments.SUPPRESSOR, Attachments.COMPENSATOR, Attachments.EXTENDED, Attachments.GRIP]
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH,
-	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS, KIND_COMPASS]
+	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS, KIND_COMPASS, KIND_ATTACH]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 ## (260 m: room to fall free first, as in PUBG, before the parachute opens 80 m up.)
@@ -2197,7 +2202,7 @@ func _run_bots(dt: float) -> void:
 
 ## A vest (olive plates front and back with straps) or a first-aid kit (a white case with a red
 ## crescent), lying flat; built from boxes.
-func _kit_visual(root: Node3D, kind: int) -> void:
+func _kit_visual(root: Node3D, kind: int, bit := 0) -> void:
 	var add_box := func(size: Vector3, at: Vector3, col: Color) -> void:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -2232,6 +2237,45 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		var lid := disc.call(0.035, 0.006, Vector3(0, 0.03, -0.034), Color(0.72, 0.56, 0.25), 0.9) as MeshInstance3D
 		lid.rotation.x = PI * 0.5 - 0.35
 		add_box.call(Vector3(0.006, 0.003, 0.05), Vector3(0, 0.019, 0), Color(0.75, 0.12, 0.1))
+		return
+	if kind == KIND_ATTACH:
+		# The attachment itself (the parts fitted on the gun: AttachmentModel), lying on its side, a
+		# little larger than on the gun so it reads on the floor.
+		var k := 1.6
+		var part: Node3D = null
+		match bit:
+			Attachments.SUPPRESSOR:
+				part = AttachmentModel.suppressor(Vector3(0, 0.035, 0.08 * k), k)
+			Attachments.COMPENSATOR:
+				part = AttachmentModel.compensator(Vector3(0, 0.03, 0.03 * k), k)
+			Attachments.GRIP:
+				part = AttachmentModel.grip(Vector3.ZERO, k)
+				part.rotation.x = PI * 0.5
+				part.position.y = 0.025
+			_:
+				# An extended magazine: a long curved box mag with its base plate, on its side.
+				var body := Node3D.new()
+				for i in 3:
+					var seg := MeshInstance3D.new()
+					var bm := BoxMesh.new()
+					bm.size = Vector3(0.028, 0.085, 0.06)
+					seg.mesh = bm
+					seg.material_override = AttachmentModel.material("poly")
+					seg.position = Vector3(0, -0.08 * i, -0.012 * i * i)
+					seg.rotation.x = 0.12 * i
+					body.add_child(seg)
+				var plate := MeshInstance3D.new()
+				var pm := BoxMesh.new()
+				pm.size = Vector3(0.034, 0.01, 0.07)
+				plate.mesh = pm
+				plate.material_override = AttachmentModel.material("steel")
+				plate.position = Vector3(0, -0.205, -0.05)
+				plate.rotation.x = 0.3
+				body.add_child(plate)
+				body.rotation.z = PI * 0.5
+				body.position = Vector3(-0.1, 0.016, 0.0)
+				part = body
+		root.add_child(part)
 		return
 	if kind in THROWABLE_KINDS:
 		# The grenade itself, lying on its side (the models the hands throw: GrenadeModel).
@@ -3490,6 +3534,15 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	var pk: Dictionary = _pickups[best]
 	if int(pk["kind"]) == KIND_AMMO:
 		return _take_ammo(p, best)
+	if int(pk["kind"]) == KIND_ATTACH:
+		var w := attach_target(p.loadout, int(pk["reserve"]))
+		if w == null:
+			return false
+		w.mods = Attachments.fit(w.mods, int(pk["reserve"]))
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		_clear_empty_crates(pk["pos"])
+		return true
 	if int(pk["kind"]) == KIND_COMPASS:
 		# One is enough: a second is left for someone else.
 		if p.get_meta("compass", false):
@@ -3878,7 +3931,8 @@ func _place_loot() -> void:
 			continue
 		# Of a hundred places about 10 hold a vest, 10 a helmet, 6 a backpack (each of the three
 		# levels, LEVEL_ODDS), 4 a first-aid kit, 2 a syringe, 4 pills, 6 bandages, 9 ammunition,
-		# 10 a grenade (frag, smoke or flash), the rest (39) a gun.
+		# 10 a grenade (frag, smoke or flash), 6 an attachment (each of the four alike), the rest (33)
+		# a gun.
 		# Some places left bare (LOOT_BARE of them, which ones the match's): the loot is not in the
 		# same rooms every drop.
 		if match_seed != 0 and rng.randf() < LOOT_BARE:
@@ -3886,11 +3940,23 @@ func _place_loot() -> void:
 		var roll := rng.randf()
 		var kind: int = kinds[rng.randi() % kinds.size()]
 		for pair: Array in [[0.10, KIND_VEST], [0.20, KIND_HELMET], [0.26, KIND_BACKPACK], [0.30, KIND_MEDKIT], [0.32, KIND_SYRINGE],
-				[0.36, KIND_PILLS], [0.42, KIND_BANDAGE], [0.51, KIND_AMMO], [0.55, KIND_FRAG], [0.58, KIND_SMOKE], [0.61, KIND_FLASH]]:
+				[0.36, KIND_PILLS], [0.42, KIND_BANDAGE], [0.51, KIND_AMMO], [0.55, KIND_FRAG], [0.58, KIND_SMOKE], [0.61, KIND_FLASH],
+				[0.67, KIND_ATTACH]]:
 			if roll < float(pair[0]):
 				kind = pair[1]
 				break
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
+		if kind == KIND_ATTACH:
+			var bit: int = ATTACH_BITS[rng.randi() % ATTACH_BITS.size()]
+			var apid := _next_pickup
+			_next_pickup += 1
+			var ayaw := rng.randf() * TAU
+			var apos := Vector3(at.x, at.y - 0.05, at.z)
+			_add_pickup(apid, kind, 0, bit, apos, ayaw)
+			_pickups[apid]["loot"] = true
+			laid.append([apid, kind, 0, bit, apos, ayaw])
+			placed += 1
+			continue
 		if kind in LEVELED_KINDS:
 			var lr := rng.randf()
 			var lv := 1 if lr < float(LEVEL_ODDS[0]) else (2 if lr < float(LEVEL_ODDS[1]) else 3)
@@ -4034,7 +4100,7 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 func _draw_pickup(pid: int, drop: bool) -> void:
 	var pk: Dictionary = _pickups[pid]
 	var kind: int = pk["kind"]
-	var node := _pickup_visual(kind, NetPlayer.level_of(pk["reserve"]) if kind in LEVELED_KINDS else 0)
+	var node := _pickup_visual(kind, NetPlayer.level_of(pk["reserve"]) if kind in LEVELED_KINDS else (int(pk["reserve"]) if kind == KIND_ATTACH else 0))
 	var rest: Vector3 = pk["pos"] + Vector3(0, 0.05, 0)
 	# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
 	# its side too, a vest stood on its edge and a helmet on its rim.)
@@ -4127,7 +4193,7 @@ func _pickup_visual(kind: int, level := 0) -> Node3D:
 	if GearModel.build_pickup(root, kind, level):
 		return root
 	if kind in ITEM_KINDS:
-		_kit_visual(root, kind)
+		_kit_visual(root, kind, level)
 		return root
 	var data := weapon_datas[kind]
 	if data.id == "shotgun" or data.model == "Shotgun":
@@ -4192,7 +4258,9 @@ func _rpc_pickup_remove(pid: int) -> void:
 
 
 ## The name (string key) of what a pickup of `kind` is: a weapon, a vest or a first-aid kit.
-func pickup_name_key(kind: int) -> String:
+func pickup_name_key(kind: int, bit := 0) -> String:
+	if kind == KIND_ATTACH:
+		return "item." + String(Attachments.IDS.get(bit, "attachment"))
 	if kind == KIND_VEST:
 		return "item.vest"
 	if kind == KIND_MEDKIT:
@@ -4222,6 +4290,23 @@ func pickup_name_key(kind: int) -> String:
 	if kind == KIND_COMPASS:
 		return "item.compass"
 	return weapon_datas[kind].name_key
+
+
+## The carried long gun attachment `bit` would go on: the one in the hands, else the other, when
+## that slot is free on it (a muzzle on a gun with neither muzzle); null when none has it free.
+static func attach_target(lo: Loadout, bit: int) -> WeaponSim:
+	var order: Array[int] = []
+	var held := lo.held_index()
+	if held != 1 or lo.weapons.size() == 1:
+		order.append(held)
+	for i: int in [lo.primary, lo.primary2]:
+		if i >= 0 and i != 1 and not i in order:
+			order.append(i)
+	var slot_bits := Attachments.MUZZLE if bit & Attachments.MUZZLE else bit
+	for i in order:
+		if i < lo.weapons.size() and lo.weapons[i].mods & slot_bits == 0:
+			return lo.weapons[i]
+	return null
 
 
 ## The level of a pickup (a row of pickups_in_reach or a _pickups entry): 1..3 for a vest, a

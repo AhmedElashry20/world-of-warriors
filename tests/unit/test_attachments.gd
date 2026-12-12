@@ -52,3 +52,31 @@ func test_fitting() -> void:
 	var old := WeaponSim.new(load("res://data/weapons/rifle.tres"))
 	old.from_array(w.to_array().slice(0, 10))
 	check_eq(old.mods, 0, "an older array without them reads as none")
+
+
+func test_attachment_loot() -> void:
+	var range_script: GDScript = load("res://scenes/range/range.gd")
+	var datas := [load("res://data/weapons/rifle.tres"), load("res://data/weapons/pistol.tres"), load("res://data/weapons/dmr.tres")]
+	var lo := Loadout.new(datas)
+	lo.primary = 0
+	lo.slot = 0
+	var w: WeaponSim = range_script.attach_target(lo, Attachments.SUPPRESSOR)
+	check(w == lo.weapons[0], "a suppressor found goes on the long gun in the hands")
+	w.mods = Attachments.fit(w.mods, Attachments.SUPPRESSOR)
+	check(range_script.attach_target(lo, Attachments.COMPENSATOR) == null, "a compensator: the only long gun's muzzle is taken, it stays lying")
+	check(range_script.attach_target(lo, Attachments.GRIP) == lo.weapons[0], "a grip still fits it")
+	lo.primary2 = 2
+	check(range_script.attach_target(lo, Attachments.COMPENSATOR) == lo.weapons[2], "with a second long gun: on that one")
+	lo.slot = 1
+	check(range_script.attach_target(lo, Attachments.EXTENDED) == lo.weapons[0], "the pistol in the hands: on the first long gun")
+	# Swapping guns: the attachments go over to the gun taken.
+	lo.slot = 0
+	lo.weapons[0].mods = Attachments.SUPPRESSOR | Attachments.GRIP
+	lo.primary2 = -1
+	lo.weapons[2].mods = 0
+	lo.weapons[0].ammo = 0
+	lo.weapons[0].reserve = 0
+	var dropped := lo.take(2, 10, 20)
+	check_eq(int(dropped[0]), 0, "the rifle is dropped for the marksman rifle")
+	check_eq(lo.weapons[2].mods, Attachments.SUPPRESSOR | Attachments.GRIP, "its suppressor and grip are on the gun taken")
+	check_eq(lo.weapons[0].mods, 0, "the gun dropped keeps none")

@@ -530,15 +530,22 @@ func take(kind: int, ammo: int, reserve: int) -> Array:
 		into = 2
 	var was := primary2 if into == 2 else primary
 	var dropped := [-1, 0, 0]
+	# The attachments go over to the gun taken (PUBG's: they move to the new one); none else.
+	var moved := 0
 	if was >= 0:
 		var old := weapons[was]
 		dropped = [was, old.ammo, old.reserve]
 		old.reload_left = 0.0
+		moved = old.mods
+		if was != kind:
+			old.mods = 0
 	if into == 2:
 		primary2 = kind
 	else:
 		primary = kind
 	var w := weapons[kind]
+	if was != kind:
+		w.mods = moved
 	w.refill()
 	w.ammo = clampi(ammo, 0, w.magazine())
 	w.reserve = maxi(reserve, 0)

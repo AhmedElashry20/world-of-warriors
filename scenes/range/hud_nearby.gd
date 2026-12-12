@@ -62,6 +62,10 @@ static func row_at(y: float, s: float) -> int:
 ## The picture's file for an item of `kind` at `level` (1-3; 0 taken as 1), "" for none (a gun:
 ## its own model's picture, WeaponIcon). The kinds are Range's.
 static func picture_file(kind: int, level: int) -> String:
+	if kind == 115:
+		# An attachment: `level` is its bit (Attachments).
+		var an: String = {1: "item_suppressor", 2: "item_suppressor", 4: "item_mag_extended", 8: "item_foregrip"}.get(level, "")
+		return PICTURES + an + ".png" if an != "" and ResourceLoader.exists(PICTURES + an + ".png") else ""
 	var lv := clampi(level, 1, 3)
 	var name: String = {
 		100: "item_vest_%d" % lv, 104: "item_helmet_%d" % lv, 111: "item_backpack_%s" % ["s", "m", "l"][lv - 1],
@@ -100,7 +104,7 @@ func _draw() -> void:
 			tail = "%d" % (int(it["ammo"]) + int(it["reserve"]))
 		else:
 			var level: int = session.pickup_level(it) if session.has_method("pickup_level") else 0
-			var file := picture_file(kind, level)
+			var file := picture_file(kind, int(it.get("reserve", 0)) if kind == 115 else level)
 			if file != "":
 				# (Square pictures: drawn square, in the middle of the box.)
 				var side := icon_r.size.y
@@ -110,5 +114,5 @@ func _draw() -> void:
 		if tail != "":
 			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.62), tail, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
 		# (A weapon: its picture says what it is; the owner wanted no weapon names, Dec 12.)
-		var name := "" if kind >= 0 and kind < datas.size() else tr(session.pickup_name_key(kind))
+		var name := "" if kind >= 0 and kind < datas.size() else tr(session.pickup_name_key(kind, int(it.get("reserve", 0))))
 		draw_string(font, Vector2(icon_r.end.x + 8.0 * s, top + ROW_H * s * 0.62), name, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - icon_r.end.x - 64.0 * s, int(14 * s), Color.WHITE)
