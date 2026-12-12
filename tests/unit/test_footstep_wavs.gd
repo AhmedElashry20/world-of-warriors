@@ -17,7 +17,7 @@ func test_every_footstep_plays_from_a_wav_as_long_as_its_recording() -> void:
 		var ogg: AudioStream = load("res://assets/audio/footsteps/%s.ogg" % name)
 		all_wav = all_wav and s is AudioStreamWAV and (s as AudioStreamWAV).format == AudioStreamWAV.FORMAT_16_BITS \
 				and absf(s.get_length() - ogg.get_length()) < 0.01
-	check_eq(steps, 43, "the 43 footsteps")
+	check_eq(steps, 61, "the 61 footsteps (43, then grass, wading and metal: 18 more)")
 	check(all_wav, "each a 16-bit WAV as long as its recording")
 	check(RangeFx.load_sounds()["footstep_gravel_000"] == sounds["footstep_gravel_000"], "decoded once, the same WAV after")
 

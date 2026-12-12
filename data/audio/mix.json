@@ -67,11 +67,20 @@
       "smg",
       "sniper",
       "dmr",
+      "ak",
+      "mp",
+      "pistol45",
+      "revolver",
+      "lmg",
+      "battle",
       "explosion",
       "muzzle",
       "mortar",
       "grenade"
-    ]
+    ],
+    "suppressed_db": -6.0,
+    "suppressed_far_db": -14.0,
+    "suppressed_reach_m": 60.0
   },
   "room": {
     "wet_max": 0.28,
@@ -81,5 +90,24 @@
     "damping_inside": 0.4,
     "ambience_cutoff_open": 20000.0,
     "ambience_cutoff_inside": 900.0
+  },
+  "sky": {
+    "fall_slow": 10.0,
+    "fall_fast": 30.0,
+    "wind_db_slow": -16.0,
+    "wind_db_fast": -3.0,
+    "wind_pitch_slow": 0.88,
+    "wind_pitch_fast": 1.18,
+    "chute_wind_db": -22.0,
+    "flap_db_slow": -12.0,
+    "flap_db_fast": -5.0,
+    "chute_sink_slow": 2.4,
+    "chute_sink_fast": 7.0,
+    "cabin_db": -9.0,
+    "flyover_db": 4.0,
+    "flyover_unit": 120.0,
+    "flyover_max": 2600.0,
+    "chute_open_reach": 160.0,
+    "land_hard_fall": 7.0
   }
 }

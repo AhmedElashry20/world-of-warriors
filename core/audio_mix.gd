@@ -112,3 +112,31 @@ static func blast_ring_db(distance: float) -> float:
 	if distance >= r:
 		return -INF
 	return lerpf(num("blast", "ring_db_near", -1.0), num("blast", "ring_db_far", -20.0), clampf(distance / r, 0.0, 1.0))
+
+
+## 0..1 of the way from a slow fall to a full dive for a free fall of `speed` m/s (down).
+static func fall_share(speed: float) -> float:
+	var lo := num("sky", "fall_slow", 10.0)
+	var hi := num("sky", "fall_fast", 30.0)
+	return clampf((speed - lo) / maxf(hi - lo, 0.01), 0.0, 1.0)
+
+
+## The rushing air in a free fall of `speed` m/s: its level (dB) and pitch (a dive roars higher).
+static func sky_wind_db(speed: float) -> float:
+	return lerpf(num("sky", "wind_db_slow", -16.0), num("sky", "wind_db_fast", -3.0), fall_share(speed))
+
+
+static func sky_wind_pitch(speed: float) -> float:
+	return lerpf(num("sky", "wind_pitch_slow", 0.88), num("sky", "wind_pitch_fast", 1.18), fall_share(speed))
+
+
+## The canopy's flutter under an open parachute sinking at `sink` m/s: louder pulled down fast.
+static func flap_db(sink: float) -> float:
+	var lo := num("sky", "chute_sink_slow", 2.4)
+	var hi := num("sky", "chute_sink_fast", 7.0)
+	return lerpf(num("sky", "flap_db_slow", -12.0), num("sky", "flap_db_fast", -5.0), clampf((sink - lo) / maxf(hi - lo, 0.01), 0.0, 1.0))
+
+
+## A landing after falling at `speed` m/s: "hard" (a heavy thud, a grunt of kit) or "soft".
+static func landing_kind(speed: float) -> String:
+	return "hard" if speed >= num("sky", "land_hard_fall", 7.0) else "soft"

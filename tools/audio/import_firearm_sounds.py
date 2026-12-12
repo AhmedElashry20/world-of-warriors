@@ -1,6 +1,9 @@
 """Prepare recorded gunshots from The Free Firearm Sound Library (CC0) for the game.
 
-    python3 tools/audio/import_firearm_sounds.py "<path>/Prepared SFX Library"
+    python3 tools/audio/import_firearm_sounds.py "<path>/Prepared SFX Library" [name ...]
+
+(With names, only those clips are written; the suppressed takes "<kind>_sup" are made from the
+close takes.)
 
 Each source file (96 kHz, 24-bit stereo) holds one shot with seconds of silence and echo around
 it. For every entry in CLIPS this finds the shot's onset, keeps a short lead-in and the tail
@@ -35,7 +38,33 @@ CLIPS = {
     "sniper_far": ("Tikka", "W_24P.wav", 3.0),
     "dmr_close": ("SKS", "U_14P.wav", 1.7),
     "dmr_far": ("SKS", "U_19P.wav", 2.6),
+    # 2026-12-12: a recording per family of model, so the guns in the hands no longer share one
+    # voice per category: the AK-pattern rifles their own 7.62x39 rifle, the machine pistols a
+    # 7.62x25 sub-machine gun (faster, drier), the big-bore pistol a .45, the light machine gun the
+    # 7.62x39 rifle played lower and heavier (LOW below), the marksman rifles with the long-action
+    # model a full-power 7.62x54 bolt rifle.
+    "ak_close": ("AK-47", "C_28P.wav", 1.6),
+    "ak_far": ("AK-47", "C_31P.wav", 2.5),
+    "mp_close": ("PPSh", "P_30P.wav", 1.2),
+    "mp_far": ("PPSh", "P_16P.wav", 2.2),
+    "pistol45_close": ("1911", "A_42P.wav", 1.4),
+    "pistol45_far": ("1911", "A_34P.wav", 2.3),
+    "lmg_close": ("AK-47", "C_28P.wav", 1.8),
+    "lmg_far": ("AK-47", "C_31P.wav", 2.7),
+    "battle_close": ("Mosin Nagant", "M_21P.wav", 1.9),
+    "battle_far": ("Mosin Nagant", "M_26P.wav", 2.8),
+    "revolver_close": ("Smith & Wesson 642", "V_27P.wav", 1.5),
+    "revolver_far": ("Smith & Wesson 642", "V_22P.wav", 2.4),
 }
+# Clips played lower (a heavier gun on the same cartridge family): our name -> speed (< 1 lower).
+LOW = {"lmg_close": 0.9, "lmg_far": 0.9}
+# Suppressed takes (Attachments.SUPPRESSOR), made from each kind's close take: what is left of a
+# shot through a can is the low thump of the gas and the action's clack, about 20 dB under the
+# open shot, with a short tail (the supersonic crack of the bullet is a separate sound, "crack_*",
+# heard by whoever it passes). our name -> the close take it is made from.
+SUPPRESSED = {k + "_sup": k + "_close" for k in
+              ["rifle", "pistol", "shotgun", "smg", "sniper", "dmr", "ak", "mp", "pistol45", "revolver", "lmg", "battle"]}
+SUP_KEEP = 0.7
 LEAD = 0.004
 
 
@@ -81,24 +110,73 @@ def shots_in(x):
     return count
 
 
+def slower(x, speed):
+    """`x` played at `speed` (< 1: lower and longer), by linear interpolation (the clip is already
+    band-limited under 0.45 of the rate, so slowing it adds no alias)."""
+    n = int(len(x) / speed)
+    return np.interp(np.arange(n) * speed, np.arange(len(x)), x)
+
+
+def highpass(x, rate, cutoff):
+    return x - lowpass(x, rate, cutoff, taps=255)
+
+
+def suppressed(y):
+    """A suppressed shot from an open close take `y` (48 kHz mono, onset at LEAD)."""
+    body = lowpass(lowpass(y, SR, 900.0, taps=511), SR, 1400.0, taps=255)
+    tick = highpass(y, SR, 2500.0)
+    n = len(body)
+    t = np.arange(n) / SR
+    # The thump decays fast (the can soaks up the tail); the action's tick only for its first
+    # few milliseconds.
+    env = np.exp(-np.maximum(t - 0.01, 0.0) / 0.09)
+    tick_env = np.clip(1.0 - (t - 0.004) / 0.012, 0.0, 1.0)
+    out = body * env + 0.18 * tick * tick_env
+    out = out[: int(SUP_KEEP * SR)]
+    fade = int(len(out) * 0.4)
+    out[-fade:] *= np.linspace(1.0, 0.0, fade) ** 2
+    # About 20 dB under an open shot's peak once played (normalised lower here; the game plays it
+    # at its own level too).
+    return out * (10 ** (-8 / 20) / np.abs(out).max())
+
+
+def write(name, y):
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(y, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+
+
 def main():
     lib = Path(sys.argv[1])
+    only = set(sys.argv[2:])
     OUT.mkdir(parents=True, exist_ok=True)
+    closes = {}
     for name, (folder, file, keep) in CLIPS.items():
+        if only and name not in only and name not in SUPPRESSED.values():
+            continue
         x, rate = read_wav(lib / folder / file)
         x = resample(x, rate)
+        if name in LOW:
+            x = slower(x, LOW[name])
         onset = int(np.flatnonzero(np.abs(x) > 0.05 * np.abs(x).max())[0])
         start = max(onset - int(LEAD * SR), 0)
         y = x[start:start + int(keep * SR)].copy()
         fade = int(len(y) * 0.35)
         y[-fade:] *= np.linspace(1.0, 0.0, fade) ** 2
         y *= 10 ** (-1 / 20) / np.abs(y).max()
-        with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(SR)
-            w.writeframes((y * 32767).astype("<i2").tobytes())
+        closes[name] = y
+        if only and name not in only:
+            continue
+        write(name, y)
         print(f"{name}: {len(y) / SR:.2f} s from {folder}/{file}, shots in clip: {shots_in(y)}")
+    for name, src in SUPPRESSED.items():
+        if only and name not in only:
+            continue
+        y = suppressed(closes[src])
+        write(name, y)
+        print(f"{name}: {len(y) / SR:.2f} s, suppressed from {src}, shots in clip: {shots_in(y)}")
 
 
 if __name__ == "__main__":

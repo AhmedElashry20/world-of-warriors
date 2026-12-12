@@ -21,6 +21,17 @@ const CATEGORY_MODEL := {"lmg": "LMG"}
 const MODELS := ["AK47", "MP5", "M14", "M700", "1911", "Mac10", "Tec9", "carbine", "Shotgun", "LMG"]
 ## Handling the templates are tuned for: a weapon handling better aims and steadies faster.
 const HANDLING := 70.0
+## A model's own recording where its family sounds unlike its category's template (the gun in the
+## hands should sound like the one drawn): the AK-pattern rifles a 7.62x39 rifle, the machine pistols
+## a fast 7.62x25 sub-machine gun, the big-bore pistol a .45, the light machine gun the heavier
+## 7.62 played lower, the 7.62x51 rifles (marksman and battle rifles on the long-action model) a
+## full-power 7.62x54 bolt rifle (sniper rifles keep the sniper's). The recordings:
+## tools/audio/import_firearm_sounds.py.
+const MODEL_SOUND := {"AK47": "ak", "Mac10": "mp", "Tec9": "mp", "1911": "pistol45", "LMG": "lmg", "M14": "battle"}
+## A pistol row's recording by what the owner's list says it is like (its "like" words): a 9 mm
+## the 9 mm pistol, a revolver the .38 revolver, a heavy one the .45 played lower; any other the
+## model's.
+const PISTOL_LIKE := [["9مم", "pistol", 1.0], ["ريفولفر", "revolver", 1.0], ["ثقيل", "pistol45", 0.9]]
 
 static var _entries: Array = []
 
@@ -90,7 +101,22 @@ static func make_data(e: Dictionary) -> WeaponData:
 		t.sound = "sniper"
 		t.automatic = false
 		t.ads_fov_factor = 0.22
+	else:
+		sound_of(e, t)
 	return t
+
+
+## Puts row `e`'s own recording (and pitch) on `t` where its model or its "like" words call for one.
+static func sound_of(e: Dictionary, t: WeaponData) -> void:
+	if String(e["category"]) == "pistol" and not t.automatic:
+		var like := String(e.get("like", ""))
+		for rule: Array in PISTOL_LIKE:
+			if like.contains(String(rule[0])):
+				t.sound = String(rule[1])
+				t.sound_pitch = float(rule[2])
+				return
+	if MODEL_SOUND.has(t.model):
+		t.sound = String(MODEL_SOUND[t.model])
 
 
 ## The playable rows as weapons.
