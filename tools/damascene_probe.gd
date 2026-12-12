@@ -17,6 +17,7 @@ func _run() -> void:
 		print("%s: built in %d ms, tiled roofs %d, souq vault bays %d, dress %.0f ms, buildings %d, roof tanks %d" % [c,
 			Time.get_ticks_msec() - t, int(m.get_meta("tiled_roofs", -1)), int(m.get_meta("souq_vault_bays", -1)),
 			float(m.build_times.get("_damascene_dress", -1.0)), (m.data["buildings"] as Array).size(), m.roof_tanks.size()])
+		print("  fighting area: centre %s, half %s, district half %s" % [m.play_centre(), m.play_half(), m._half])
 		m.queue_free()
 		await process_frame
 	quit()

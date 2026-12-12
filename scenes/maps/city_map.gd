@@ -3234,7 +3234,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		var count := floori((edge - 1.0) / float(w[3]))
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
 		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2) \
-			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h))
+			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
+			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h))
 		if shops:
 			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
@@ -3293,6 +3294,9 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
 				if style == "cairene" and CaireneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
 					continue
+				# (Beirut's and Amman's own: styles/damascene.gd.)
+				if style == "damascene" and DamasceneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
+					continue
 				# Balconies: a slab out under the window with a low wall round it, on upper floors of
 				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
 				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
@@ -3305,6 +3309,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			HijaziStyle.wall(self, st, a, dir, out, edge, h, floors, floor_h, kind)
 		if style == "cairene":
 			CaireneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
+		if style == "damascene":
+			DamasceneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
