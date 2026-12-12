@@ -154,7 +154,7 @@ def pieces(poly, rng):
         long = max(us) - min(us)
         if fill > 0.8 and long > 36.0:
             # A long row (shops, flats) in buildings of their own, 14-26 m each.
-            return [(p, a >= 700.0) for p in row_cut(poly, ux, uz, vx, vz, rng)]
+            return [(p, area(p) >= 700.0) for p in row_cut(poly, ux, uz, vx, vz, rng)]
         # A near-rectangle is its box (the tracer's wobble off); a shape with a narrow slot in it
         # (a doorway would open into a slit) is its box when it nearly fills it, else left out.
         if fill >= 0.8:
@@ -523,7 +523,8 @@ def dress(poly, whole_block, shop_front, rng):
     if shop_front and rng.random() < 0.6 and a >= 60:
         kind, levels = "commercial", rng.choice([2, 2, 3])
     elif whole_block:
-        kind, levels = "house", rng.choice([3, 3, 4, 4])
+        # Flats: a row of them stepped, not one height (2 to 5 floors, as the real blocks are).
+        kind, levels = "house", rng.choice([2, 3, 3, 4, 4, 5])
     elif is_old:
         kind, levels = "house", rng.choice([1, 2, 2, 2])
     elif a > 260:
