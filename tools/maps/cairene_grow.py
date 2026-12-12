@@ -281,6 +281,148 @@ def osm_runs(osm_streets, covered):
     return runs
 
 
+
+RIVER_WATER = ("river", "canal", "oxbow", "riverbank")
+
+
+def clip_box(poly, half):
+    """A polygon cut to the square |x|, |z| <= half (Sutherland-Hodgman), or [] if nothing is left."""
+    def cut(pts, inside, meet):
+        res = []
+        for i, q in enumerate(pts):
+            p0 = pts[i - 1]
+            if inside(q):
+                if not inside(p0):
+                    res.append(meet(p0, q))
+                res.append(q)
+            elif inside(p0):
+                res.append(meet(p0, q))
+        return res
+
+    def at_x(x):
+        return lambda a, b: [x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])]
+
+    def at_z(z):
+        return lambda a, b: [a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]), z]
+
+    pts = [list(q) for q in poly]
+    for inside, meet in ((lambda q: q[0] <= half, at_x(half)), (lambda q: q[0] >= -half, at_x(-half)),
+                         (lambda q: q[1] <= half, at_z(half)), (lambda q: q[1] >= -half, at_z(-half))):
+        if not pts:
+            return []
+        pts = cut(pts, inside, meet)
+    return [[round(q[0], 2), round(q[1], 2)] for q in pts] if len(pts) >= 3 else []
+
+
+def join_rings(chains):
+    """Member ways of a multipolygon joined end to end into rings; a chain the extract left open is
+    closed with a straight line (its ends lie far off, where the extract stops)."""
+    chains = [list(c) for c in chains if len(c) >= 2]
+    rings = []
+    while chains:
+        ring = chains.pop(0)
+        grew = True
+        while grew and math.dist(ring[0], ring[-1]) > 1.0:
+            grew = False
+            for i, c in enumerate(chains):
+                if math.dist(ring[-1], c[0]) <= 1.0:
+                    ring += c[1:]
+                elif math.dist(ring[-1], c[-1]) <= 1.0:
+                    ring += c[::-1][1:]
+                elif math.dist(ring[0], c[-1]) <= 1.0:
+                    ring = c[:-1] + ring
+                elif math.dist(ring[0], c[0]) <= 1.0:
+                    ring = c[::-1][:-1] + ring
+                else:
+                    continue
+                chains.pop(i)
+                grew = True
+                break
+        if math.dist(ring[0], ring[-1]) > 1.0:
+            print(f"  river ring left open by the extract, closed across {math.dist(ring[0], ring[-1]):.0f} m")
+        rings.append(ring)
+    return rings
+
+
+def trace_regions(mask, G, min_area=200):
+    """The outlines (pixel edges, 1 m) of each region of a water mask over the square, holes ignored
+    (reported): a river cut to the square, islands taken out where they reach its edge."""
+    img = Image.fromarray(mask).copy()
+    h, w = mask.shape
+    out, label = [], 2
+    while True:
+        hits = np.argwhere(np.asarray(img) == 255)
+        if len(hits) == 0 or label > 250:
+            break
+        r0, c0 = hits[0]
+        ImageDraw.floodfill(img, (int(c0), int(r0)), label)
+        reg = np.asarray(img) == label
+        label += 1
+        if reg.sum() < min_area:
+            continue
+        def on(c, r):
+            return 0 <= r < h and 0 <= c < w and reg[r, c]
+        # Walk the pixel edges with the water on the left (y down: left of (dx, dy) is (dy, -dx)).
+        x, y, dx, dy = c0 + 1, r0, -1, 0
+        start = (x, y, dx, dy)
+        pts = []
+        while True:
+            lx, ly = dy, -dx
+            rx, ry = -dy, dx
+            al = on(int(math.floor(x + 0.5 * (dx + lx))), int(math.floor(y + 0.5 * (dy + ly))))
+            ar = on(int(math.floor(x + 0.5 * (dx + rx))), int(math.floor(y + 0.5 * (dy + ry))))
+            if not al:
+                dx, dy = lx, ly
+                pts.append((x, y))
+            elif ar:
+                dx, dy = rx, ry
+                pts.append((x, y))
+            x, y = x + dx, y + dy
+            if (x, y, dx, dy) == start or len(pts) > 200000:
+                break
+        ring = [[float(px) - G, float(py) - G] for px, py in pts]
+        ring = rdp(ring + [ring[0]], 1.0)[:-1]
+        if len(ring) >= 3:
+            out.append([[round(q[0], 2), round(q[1], 2)] for q in ring])
+    holes = np.asarray(img) == 0
+    if holes.any():
+        bg = Image.fromarray(np.where(holes, 255, 0).astype(np.uint8)).copy()
+        for c, r in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+            if np.asarray(bg)[r, c] == 255:
+                ImageDraw.floodfill(bg, (c, r), 1)
+        n = int((np.asarray(bg) == 255).sum())
+        if n:
+            print(f"  {n} m² of land enclosed by the river (an island inside the square) drawn as water")
+    return out
+
+
+def river_water(rel_path, fr, G):
+    """The rivers of an OpenStreetMap extract (natural=water multipolygons of a river or canal) cut to the
+    grown square: drawn on a 1 m mask (islands taken out) and traced back to outlines. The import
+    drops a river whose outline the extract leaves open."""
+    rels = json.load(open(rel_path, encoding="utf-8"))["elements"]
+    n = int(2 * G)
+    img = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(img)
+    P = lambda q: (q[0] + G, q[1] + G)
+    found = 0
+    for role in ("outer", "inner"):
+        for r in rels:
+            t = r.get("tags", {})
+            if not (t.get("water") in RIVER_WATER or t.get("waterway") == "riverbank"):
+                continue
+            chains = [[fr.xz(g["lat"], g["lon"]) for g in m.get("geometry", [])]
+                      for m in r["members"] if m.get("type") == "way" and m.get("role", "outer") in ((role,) if role == "inner" else ("outer", ""))]
+            for ring in join_rings(chains):
+                if len(ring) >= 3:
+                    d.polygon([P(q) for q in ring], fill=255 if role == "outer" else 0)
+                    found += role == "outer"
+    if not found:
+        return [], None
+    mask = np.asarray(img).copy()
+    return trace_regions(mask, G), mask
+
+
 def main():
     city, work = sys.argv[1], sys.argv[2]
     plan = sys.argv[sys.argv.index("--plan") + 1] if "--plan" in sys.argv else None
@@ -644,10 +786,25 @@ def main():
         # district already has).
         # (Only those wholly in the grown square: the import keeps whatever touches its extract, out
         # to Al-Azhar Park 3 km off, and grass grown over all of it ran a phone out of memory.)
-        mine = lambda poly: (all(abs(p[0]) < G - 1.0 and abs(p[1]) < G - 1.0 for p in poly)
-                             and not (abs(centre(poly)[0]) < hw and abs(centre(poly)[1]) < hh))
-        out["water"] = [w for w in big.get("water", []) if mine(w["poly"])]
-        out["grounds"] = [g for g in big.get("grounds", []) if mine(g["poly"])]
+        # (Each cut to the grown square, and only where its centre lies outside the district: a
+        # river crossing the square's edge was dropped whole before, the Nile at Downtown and Khartoum.)
+        def mine(items):
+            kept = []
+            for it in items:
+                poly = clip_box(it["poly"], G)
+                if poly and area(poly) >= 20.0 and not (abs(centre(poly)[0]) < hw and abs(centre(poly)[1]) < hh):
+                    kept.append(dict(it, poly=poly))
+            return kept
+
+        water = mine(big.get("water", []))
+        if "--water-rel" in sys.argv:
+            rivers, rmask = river_water(sys.argv[sys.argv.index("--water-rel") + 1], fr, G)
+            if rivers:
+                inside = lambda q: rmask[min(int(2 * G) - 1, max(0, int(q[1] + G))), min(int(2 * G) - 1, max(0, int(q[0] + G)))] > 0
+                water = [w for w in water if not inside(centre(w["poly"]))] + [{"poly": r} for r in rivers]
+                print(f"{city}: river {sum(area(r) for r in rivers) / 1e4:.1f} ha in {len(rivers)} pieces")
+        out["water"] = water
+        out["grounds"] = mine(big.get("grounds", []))
         print(f"{city}: {len(out['water'])} water, {len(out['grounds'])} grounds from OpenStreetMap")
     path = ROOT / f"data/maps_grow/{city}.json"
     path.parent.mkdir(exist_ok=True)
