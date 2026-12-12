@@ -272,6 +272,13 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("_water")
 		_skyline(_sky_data)
 		_build_lap("_skyline")
+		# (The Gulf cities' streets seen from the plane: styles/gulf.gd far_streets.)
+		if data.get("gulf_grown", false):
+			_far_flat = GulfStyle.far_streets(self)
+			for f: Array in _far_flat:
+				(f[0] as Node).set_meta("sky", true)
+			set_view(detail_distance)
+			_build_lap("gulf_far_streets")
 		_proxies()
 		_build_lap("_proxies")
 	# (On the server too: the curb's ramps are walked on.)
@@ -293,11 +300,17 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_parked_cars")
 	_clutter()
 	_build_lap("_clutter")
-	if String(data.get("style", "")) == "hijazi":
+	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
+	if String(data.get("style", "")) in ["hijazi", "gulf"]:
 		props["souq"] = HijaziStyle.souq(self)
 		_build_lap("hijazi_souq")
-		props["roofs"] = HijaziStyle.roofs(self)
-		_build_lap("hijazi_roofs")
+		if String(data.get("style", "")) == "hijazi":
+			props["roofs"] = HijaziStyle.roofs(self)
+			_build_lap("hijazi_roofs")
+	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
+	if String(data.get("style", "")) == "gulf":
+		props["boats"] = GulfStyle.boats(self)
+		_build_lap("gulf_boats")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
@@ -1111,11 +1124,18 @@ func set_view(d: float) -> void:
 	for f: Array in _flat_nodes:
 		if is_instance_valid(f[0]):
 			(f[0] as GeometryInstance3D).visibility_range_end = d * FLAT_REACH + float(f[1]) if d > 0.0 else 0.0
+	# (Far-off streets, shown from where the near ones stop: none when the near ones go all the way.)
+	for f: Array in _far_flat:
+		if is_instance_valid(f[0]):
+			(f[0] as GeometryInstance3D).visible = d > 0.0
+			(f[0] as GeometryInstance3D).visibility_range_begin = d * FLAT_REACH + float(f[1])
 
 
 ## The district's flat things with no visibility range of their own, up to FLAT_MOST across: [node,
 ## half its size across].
 var _flat_nodes: Array = []
+## The far-off streets (styles/gulf.gd far_streets): [node, half its size across].
+var _far_flat: Array = []
 func _flat_meshes() -> Array:
 	var detail := {}
 	for n in _detail_nodes:
@@ -1229,6 +1249,11 @@ func _skyline(sky: Dictionary) -> void:
 		for gx in range(floori((box.position.x - origin.x) / cell), floori((box.end.x - origin.x) / cell) + 1):
 			for gz in range(floori((box.position.y - origin.y) / cell), floori((box.end.y - origin.y) / cell) + 1):
 				taken[Vector2i(gx, gz)] = true
+	# (Round a grown Gulf city, Microsoft's footprints stand in for the grid's blocks out to
+	# GulfStyle.FAR_RING: styles/gulf.gd far_ring.)
+	var ring := GulfStyle.far_rect(self) if creek else Rect2()
+	if creek:
+		skyline_blocks += GulfStyle.far_ring(self, put, blocks, colours, taken, sky)
 	var cols := int(sky["cols"])
 	var rows := int(sky["rows"])
 	var built: Array = sky["built"]
@@ -1249,7 +1274,7 @@ func _skyline(sky: Dictionary) -> void:
 			var room := (Vector2(cell, cell) - size) * 0.5 - Vector2(2.0, 2.0)
 			var mid := origin + Vector2((col_i + 0.5) * cell, (row + 0.5) * cell) + Vector2((r2 - 0.5) * 2.0 * room.x, (r3 - 0.5) * 2.0 * room.y)
 			var foot := Rect2(mid - size * 0.5, size)
-			if foot.intersects(keep_off) or (creek and _in_water(mid)):
+			if foot.intersects(keep_off) or (creek and (_in_water(mid) or ring.has_point(mid))):
 				continue
 			var top := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
 			top = maxf(snappedf(top, SKY_FLOOR), SKY_FLOOR)
@@ -1514,6 +1539,7 @@ func _proxies() -> void:
 ## Every footprint extruded to its height, with a parapet round flat roofs; mosques also get a
 ## dome and a minaret. One mesh per (chunk, material) and one collision body for all of them.
 func _buildings() -> void:
+	var style_gulf := String(data.get("style", "")) == "gulf"
 	var mats := _style_materials()
 	var tools := {}
 	var faces := PackedVector3Array()
@@ -1535,7 +1561,10 @@ func _buildings() -> void:
 			mat = mats["wall"]
 		# (A grown district's own wall finishes: scenes/maps/styles/riyadh_city.gd.)
 		if b.has("look"):
-			mat = load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+			mat = GulfStyle.look(String(b["look"]), mat) if style_gulf else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
+		elif style_gulf and kind == "house" and GulfStyle.coral(b):
+			mat = GulfStyle.coral_wall()
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]

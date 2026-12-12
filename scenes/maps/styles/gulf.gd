@@ -40,6 +40,95 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["focus"] = g["focus"]
 	data["grown"] = true
 	data["gulf_grown"] = true
+	data["gulf_far"] = g.get("far", [])
+
+
+## How far past the grown city the footprints' boxes stand in for the skyline's (gulf_real.RING).
+const FAR_RING := 700.0
+
+
+## The skyline's squares the city round the grown one takes (no block of the importer's grid there).
+static func far_rect(map: Node) -> Rect2:
+	var size: Array = map.data["size"]
+	var half := Vector2(float(size[0]), float(size[1])) * 0.5 + Vector2(FAR_RING, FAR_RING)
+	return Rect2(-half, half * 2.0)
+
+
+## The city round the grown one, out to FAR_RING metres (the owner, Dec 12: from the plane a real
+## city, not squares): each Microsoft footprint there as its turned box, its height from the
+## importer's grid, in the skyline's own meshes (`put` picks the slice's SurfaceTool). The boxes
+## standing in a tall building's square (`taken`) or in the water are left out. Returns how many.
+static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Array, taken: Dictionary, sky: Dictionary) -> int:
+	var cell := float(sky["cell"])
+	var origin := Vector2(sky["origin"][0], sky["origin"][1])
+	var n := 0
+	for f: Array in map.data.get("gulf_far", []):
+		var mid := Vector2(float(f[0]), float(f[1]))
+		if taken.has(Vector2i(floori((mid.x - origin.x) / cell), floori((mid.y - origin.y) / cell))) or map._in_water(mid):
+			continue
+		var u := Vector2.from_angle(float(f[4]))
+		var v := Vector2(-u.y, u.x)
+		var hu := u * float(f[2]) * 0.5
+		var hv := v * float(f[3]) * 0.5
+		var poly := PackedVector2Array([mid - hu - hv, mid + hu - hv, mid + hu + hv, mid - hu + hv])
+		var h := hash(Vector2i(int(mid.x), int(mid.y)))
+		var col: Color = map._sky_colour(colours[posmod(h, colours.size())])
+		var top := maxf(snappedf(float(f[5]), map.SKY_FLOOR), map.SKY_FLOOR)
+		map._sky_prism(put.call(chunks, mid), poly, 0.0, top, col.darkened(float(h & 255) / 255.0 * 0.12))
+		n += 1
+	return n
+
+
+## The streets seen from far off (from the plane, the owner Dec 12): every street of the grown city
+## as a plain flat strip, in FLAT_CHUNK squares like the near streets (CityMap._streets), each
+## shown from where its near one stops (CityMap.set_view sets their range): the near ones end
+## at twice the detail distance and the city was boxes on bare sand past that. One material,
+## vertex colours, lifted with the distance as the water is (no flicker on the ground far off).
+## Clients only.
+static func far_streets(map: Node) -> Array:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/maps/far_street.gdshader")
+	var tools := {}
+	var road := Color(0.33, 0.32, 0.31)
+	var paved := Color(0.6, 0.55, 0.48)
+	for s: Dictionary in map.data["streets"]:
+		var kind := String(s["kind"])
+		if kind in ["footway", "path", "steps", "track", "cycleway"]:
+			continue
+		var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
+		var col := road if main or kind in ["residential", "service", "unclassified"] else paved
+		var pts: Array = s["pts"]
+		var hw := float(s["width"]) * 0.5
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.5 or map._in_water(a.lerp(b, 0.5)):
+				continue
+			var key := Vector2i(floori(a.x / map.FLAT_CHUNK), floori(a.y / map.FLAT_CHUNK))
+			var st: SurfaceTool = tools.get(key)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_material(mat)
+				tools[key] = st
+			var side := (b - a).normalized().orthogonal() * hw
+			# (A little longer at each end: the joints between pieces show no gap.)
+			var along := (b - a).normalized() * minf(hw, 3.0)
+			var q := [a - along - side, b + along - side, b + along + side, a - along + side]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(Vector3.UP)
+				st.set_color(col)
+				st.add_vertex(Vector3(q[k].x, 0.02, q[k].y))
+	var out: Array = []
+	for key: Vector2i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "FarStreets_%d_%d" % [key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+		var ab := mi.get_aabb()
+		out.append([mi, maxf(ab.size.x, ab.size.z) * 0.5])
+	return out
 
 
 ## Whether a house of `foot` m² standing at `c` carries a wind tower (barjeel): half the coral
@@ -53,3 +142,153 @@ static func wind_tower(b: Dictionary, c: Vector2, foot: float) -> bool:
 	if kind != "":
 		return false
 	return posmod(int(c.x * 7.0 + c.y * 13.0), 3) == 0
+
+
+## The creek's boats (props_gulf.py's models): abras moored bow-on to the bank side by side in
+## rows, and trading dhows tied up along it, one or two abreast, as at the Deira and Bur Dubai
+## wharves. On the deep water near the fighting area, never under a street (the floating bridge)
+## or on another boat. Drawn as instances, presentation only (no collision: they float out in
+## the water a swimmer reaches only at the bank), on clients. Returns the counts.
+const BOATS := {
+	# length, beam, draught (the mesh's keel under its waterline)
+	"gulf_abra_01": [10.0, 2.6, 0.62],
+	"gulf_dhow_01": [20.0, 5.6, 1.68],
+}
+## How far out from the fighting area's middle the wharves are lined (m), the spacing of the
+## moorings along the bank, and the most of each.
+const BOATS_REACH := 520.0
+const BOATS_STEP := 34.0
+const BOATS_MAX := {"gulf_abra_01": 60, "gulf_dhow_01": 26}
+## How far each is drawn (m): big, seen across the creek.
+const BOATS_FAR := [220.0, 300.0, 420.0, 520.0]
+
+
+static func boats(map: Node3D) -> Dictionary:
+	var counts := {"abras": 0, "dhows": 0}
+	if map.server_only or not map.data.get("gulf_grown", false):
+		return counts
+	var centre: Vector2 = map._play_centre
+	var picks := {"gulf_abra_01": [] as Array[Transform3D], "gulf_dhow_01": [] as Array[Transform3D]}
+	var taken: Array[PackedVector2Array] = []
+	var segs := _street_segments(map, centre, BOATS_REACH + 60.0)
+	var surface := CityMap.water_level_at(100.0)
+	var turn := 0
+	for e: Array in map._deep_water:
+		var ring: PackedVector2Array = e[1]
+		var carry := 0.0
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var length := a.distance_to(b)
+			if length < 1.0:
+				continue
+			var d := (b - a) / length
+			var t := BOATS_STEP - carry
+			while t < length:
+				var q := a + d * t
+				t += BOATS_STEP
+				if q.distance_to(centre) > BOATS_REACH:
+					continue
+				var n := Vector2(-d.y, d.x)
+				if not map._in_water(q + n * 6.0):
+					n = -n
+				if not map._in_water(q + n * 6.0):
+					continue
+				turn += 1
+				if turn % 3 != 0:
+					# A row of abras, bow to the bank.
+					var abra_l: float = BOATS["gulf_abra_01"][0]
+					for k in 5:
+						var at: Vector2 = q + d * (float(k) - 2.0) * 3.1 + n * (abra_l * 0.5 + 1.2)
+						_moor(map, picks, taken, segs, "gulf_abra_01", at, -n, surface)
+				else:
+					# A dhow along the bank, and now and then a second tied up outside it.
+					var dhow_b: float = BOATS["gulf_dhow_01"][1]
+					var at: Vector2 = q + n * (dhow_b * 0.5 + 1.5)
+					if _moor(map, picks, taken, segs, "gulf_dhow_01", at, d, surface) and turn % 2 == 0:
+						_moor(map, picks, taken, segs, "gulf_dhow_01", at + n * (dhow_b + 0.6), -d, surface)
+			carry = length - (t - BOATS_STEP)
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var no_tints: Array[Color] = []
+	for m: String in picks:
+		var xforms: Array[Transform3D] = picks[m]
+		if xforms.is_empty():
+			continue
+		var mesh := MapKit.merged_mesh(m)
+		if mesh == null:
+			push_warning("GulfStyle: boat model missing: %s" % m)
+			continue
+		map._instances(mesh, xforms, BOATS_FAR[level], level >= 2, 0.0, no_tints)
+	counts["abras"] = (picks["gulf_abra_01"] as Array).size()
+	counts["dhows"] = (picks["gulf_dhow_01"] as Array).size()
+	return counts
+
+
+## A boat of `model` with its middle at `at` and its bow toward `dir`, when the whole hull is on
+## deep water, clear of the other boats and of any street over the water. True when moored.
+static func _moor(map: Node3D, picks: Dictionary, taken: Array[PackedVector2Array], segs: Array, model: String, at: Vector2, dir: Vector2, surface: float) -> bool:
+	var spec: Array = BOATS[model]
+	if (picks[model] as Array).size() >= int(BOATS_MAX[model]):
+		return false
+	var half_l: float = spec[0] * 0.5
+	var half_b: float = spec[1] * 0.5
+	var side := Vector2(-dir.y, dir.x)
+	for p in [at, at + dir * half_l, at - dir * half_l, at + side * half_b + dir * half_l * 0.6, at - side * half_b + dir * half_l * 0.6,
+			at + side * half_b - dir * half_l * 0.6, at - side * half_b - dir * half_l * 0.6]:
+		if not map._in_water(p):
+			return false
+	# (Its outline a little inside the hull, so the abras' rows lie side by side.)
+	var hl := half_l - 0.1
+	var hb := half_b - 0.15
+	var hull := PackedVector2Array([at - dir * hl - side * hb, at + dir * hl - side * hb, at + dir * hl + side * hb, at - dir * hl + side * hb])
+	for o: PackedVector2Array in taken:
+		if o[0].distance_to(at) < 30.0 and not Geometry2D.intersect_polygons(o, hull).is_empty():
+			return false
+	for s: Array in segs:
+		if Geometry2D.get_closest_point_to_segment(at, s[0], s[1]).distance_to(at) < half_l + float(s[2]) * 0.5 + 2.0:
+			return false
+	taken.append(hull)
+	var angle := atan2(-dir.y, dir.x)
+	var hash_tilt := float(posmod(int(at.x * 13.0 + at.y * 7.0), 7) - 3) * 0.004
+	var basis := Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, hash_tilt)
+	(picks[model] as Array).append(Transform3D(basis, Vector3(at.x, surface - float(spec[2]), at.y)))
+	return true
+
+
+## The streets near the fighting area as [a, b, width] segments (a bridge's deck over the creek).
+static func _street_segments(map: Node3D, centre: Vector2, reach: float) -> Array:
+	var out: Array = []
+	for s: Dictionary in map.data["streets"]:
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(centre) > reach and b.distance_to(centre) > reach:
+				continue
+			out.append([a, b, float(s["width"])])
+	return out
+
+
+## Whether a house is one of the old coral-stone ones: the generated coral houses, and the real
+## map's low houses (two floors at most: Bastakiya's and old Deira's).
+static func coral(b: Dictionary) -> bool:
+	var kind := String(b.get("gulf", ""))
+	if kind != "":
+		return kind == "coral"
+	return int(b.get("levels", 1)) <= 2
+
+
+## Their walls: sand-coloured gypsum plaster fallen off in patches over the coral stone under it
+## (the sets Jeddah's Al-Balad already uses, so nothing new on the phone), warmer than Jeddah's
+## whitewash.
+static func coral_wall() -> Material:
+	return MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.95, 0.87, 0.74), "plaster_stone_wall_02")
+
+
+## A grown building's wall finish ("look"): the towers' blue-grey glass curtain walls ("glass"),
+## else riyadh_city.gd's plasters (the same sets: nothing new on the phone).
+static func look(name: String, mat: Material) -> Material:
+	if name == "glass":
+		return MapKit.building("white_rough_plaster", 3.0, "1k", Color(0.68, 0.78, 0.84))
+	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)

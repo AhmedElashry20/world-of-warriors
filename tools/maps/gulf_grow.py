@@ -6,22 +6,24 @@ Deira's souqs) into big cities, the way tools/maps/riyadh_grow.py grows Riyadh:
 
 writes data/maps_grow/<city>.json, which scenes/maps/styles/gulf.gd adds to the district when it is
 loaded:
-  - water: Dubai Creek (and, north of Deira, the Gulf). Inside the real district it is drawn from
-    the corniche roads (Al Corniche Street and Baniyas Road in Deira, the Al Seef side in Al Fahidi);
-    past it, from the empty band the importer's skyline grid holds where the water is
-    (data/maps/<city>_skyline.json "built" == 0), joined to the part inside. The importer's own
-    outline was cut by the district's box and dropped by the map as a flood, so there was none.
+  - the real ground round the district (tools/maps/gulf_real.py): Microsoft's building footprints
+    and the other district's own buildings and streets (Deira across the creek from Al Fahidi),
+    streets along the gaps between the footprints, and the water: Dubai Creek, its mouth by
+    Infinity Bridge and the Gulf, worked out from where nothing stands (Al Shindagha's land and
+    the creek's narrows by Al Ras drawn by hand). The importer's own outline was cut by the
+    district's box and dropped by the map as a flood, so there was none.
   - the district's own gaps filled (a lot along a real street where nothing stands, and the
     insides of the blocks): the old coral-stone houses round the fighting area's middle, the
     1970s-90s blocks of three to seven floors elsewhere.
-  - land round the real district: a street grid (turned to the district's own streets) cut at
+  - where the footprints are missing: a street grid (turned to the district's own streets) cut at
     the water and the real buildings and joined to the real streets where it crosses them, lined
     with blocks, shop rows on the wide streets, and towers in the outer band (Dubai's newer
     city); a mosque in each 320 m square that has none.
 Every building is a map building (src "gen", "gulf": coral | block | shops | tower, "look" for
 the plaster). Chosen by a fixed seed: the same file every run.
 
-Needs numpy, Pillow and shapely (pip install shapely).
+Needs numpy, Pillow, shapely, scipy and scikit-image (pip install shapely scipy scikit-image).
+The first run for a city takes `--tile <Microsoft tile .csv.gz>` (see gulf_real.py).
 """
 import json
 import math
@@ -34,6 +36,9 @@ from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gulf_real  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SEED = 971
 
@@ -42,26 +47,8 @@ SEED = 971
 # how many generated buildings at most, and the creek's bank inside the real district (the
 # corniche road, set back) closed round the water side.
 CITIES = {
-    "dubai": {
-        "half": (800.0, 650.0), "focus": (-52.35, -16.35), "coral": 260.0, "towers": 160.0, "max": 1900, "sky": True,
-        "bank": [[[-900, -240], [-360, -212], [-120, -210], [-40, -216], [20, -242], [360, -256], [520, -240],
-                  [680, -140], [820, 40], [930, 240], [1040, 200], [960, -20], [840, -220], [640, -400],
-                  [360, -520], [0, -560], [-360, -560], [-900, -500]]],
-    },
-    "deira": {
-        "half": (1000.0, 850.0), "focus": (-273.65, 257.85), "coral": 170.0, "towers": 150.0, "max": 2200, "sky": False,
-        # Deira's skyline grid is empty east of the district too (land with nothing imported), so
-        # its water is drawn by hand: the creek's mouth west of the corniche, open water past it,
-        # and the creek's bend south of the district, ~200 m wide, to the box's east side.
-        "bank": [[[-604.2, 283.4], [-591.1, 283.4], [-579.3, 279.9], [-568.3, 274.5], [-548.4, 259.9], [-486.1, 198.9],
-                  [-461.4, 165.1], [-463.4, 156.1], [-440.4, 110.7], [-430.2, 85.3], [-416.6, 43.3], [-406.9, 0.2],
-                  [-401.2, -43.4], [-399.5, -83.9], [-400.9, -121.1], [-404.1, -150.8], [-414, -172], [-516, -182],
-                  [-516, -375.5], [-560, -415], [-700, -400], [-740, -260], [-760, 0], [-720, 240]]],
-        "more": [[[-760, 0], [-720, 240], [-640, 290], [-640, 500], [-700, 640], [-1100, 640], [-1100, -900],
-                  [-700, -900], [-560, -415], [-700, -400], [-740, -260]],
-                 [[-640, 500], [-680, 600], [-400, 640], [0, 650], [500, 660], [820, 640], [1100, 620], [1100, 470],
-                  [860, 490], [760, 470], [600, 500], [300, 496], [0, 498], [-300, 495]]],
-    },
+    "dubai": {"half": (800.0, 650.0), "focus": (-52.35, -16.35), "coral": 260.0, "towers": 160.0, "max": 1900},
+    "deira": {"half": (1000.0, 850.0), "focus": (-273.65, 257.85), "coral": 170.0, "towers": 150.0, "max": 2200},
 }
 PLAY = 180.0
 CELL = 1.0
@@ -73,18 +60,7 @@ SETBACK = 2.0
 GAP = 2.0
 MOSQUE_CELL = 320.0
 LOOKS = {"block": ["cream", "white", "white", "cream", "stone"], "shops": ["cream", "stone", "white"],
-         "tower": ["white", "stone", "white", "cream"]}
-
-
-def deira_bank(data):
-    """The creek's mouth west of Deira: Al Corniche Street and Baniyas Road set back 14 m on the
-    water side, round the houses standing west of the corniche at its north end."""
-    cor = sorted([p for s in data["streets"] if s["name"] == "Al Corniche Street" for p in s["pts"]], key=lambda p: p[1])
-    ban = sorted([p for s in data["streets"] if s["name"] == "Baniyas Road" for p in s["pts"] if 150 < p[1] <= 300],
-                 key=lambda p: p[1])
-    bank = [[p[0] - 14, p[1]] for p in cor if -172 <= p[1]] + [[p[0] - 12, p[1] + 9] for p in ban]
-    bank = [[-516, -182], [-414, -172]] + bank
-    return [bank[::-1] + [[-640, 290], [-900, 240], [-900, -400], [-516, -375.5]]]
+         "tower": ["glass", "glass", "white", "stone"]}
 
 
 def level_height(kind, levels):
@@ -197,47 +173,6 @@ def real_box(data):
     return (-w / 2, -h / 2, w / 2, h / 2)
 
 
-# --- Water ----------------------------------------------------------------------
-
-def water(city, data, cfg):
-    """The creek (and the sea): the hand bank inside the real district, the skyline grid's empty
-    band past it, joined; the real buildings kept dry."""
-    sky = json.loads((ROOT / f"data/maps/{city}_skyline.json").read_text())
-    half = cfg["half"]
-    rb = box(*real_box(data))
-    banks = cfg["bank"] or deira_bank(data)
-    inside = unary_union([Polygon(b).buffer(0) for b in banks + cfg.get("more", [])])
-    win = box(-half[0] - 300, -half[1] - 300, half[0] + 300, half[1] + 300)
-    if not cfg["sky"]:
-        dry = unary_union([Polygon(b["poly"]).buffer(6) for b in data["buildings"] if len(b["poly"]) >= 3])
-        wet = inside.intersection(win).difference(dry)
-        parts = list(wet.geoms) if hasattr(wet, "geoms") else [wet]
-        return [Polygon(g.exterior).simplify(3) for g in parts if g.area > 20000]
-    cell = sky["cell"]
-    o = sky["origin"]
-    cols, rows = sky["cols"], sky["rows"]
-    empty = []
-    for r in range(rows):
-        for k in range(cols):
-            if sky["built"][r * cols + k] < 0.04:
-                x, y = o[0] + k * cell, o[1] + r * cell
-                empty.append(box(x, y, x + cell, y + cell))
-    outside = unary_union(empty).intersection(win).difference(rb.buffer(30))
-    allw = unary_union([outside, inside.intersection(win)])
-    parts = list(allw.geoms) if hasattr(allw, "geoms") else [allw]
-    keep = [g for g in parts if g.intersects(inside) or g.area > 400000]
-    dry = unary_union([Polygon(b["poly"]).buffer(6) for b in data["buildings"] if len(b["poly"]) >= 3])
-    wet = unary_union(keep).buffer(12).buffer(-12).difference(dry)
-    parts = list(wet.geoms) if hasattr(wet, "geoms") else [wet]
-    out = []
-    for g in parts:
-        if g.area < 60000 or not g.intersects(box(-half[0], -half[1], half[0], half[1])):
-            continue
-        g = Polygon(g.exterior).simplify(5)
-        out.append(g)
-    return out
-
-
 # --- Streets --------------------------------------------------------------------
 
 def street_angle(data):
@@ -256,7 +191,7 @@ def street_angle(data):
     return math.radians(int(np.argmax(sm)))
 
 
-def grid_streets(data, cfg, block, rng, ang):
+def grid_streets(data, cfg, block, rng, ang, skip=lambda p: False):
     """A grid turned by `ang` on the land past the real district, cut at whatever `block` holds."""
     half = cfg["half"]
     ca, sa = math.cos(ang), math.sin(ang)
@@ -276,7 +211,7 @@ def grid_streets(data, cfg, block, rng, ang):
             while t <= reach:
                 p = to_w(c, t) if axis == "u" else to_w(t, c)
                 inside = abs(p[0]) < half[0] - EDGE - 4 and abs(p[1]) < half[1] - EDGE - 4
-                if inside and not block.taken_at(p, width / 2 + 3):
+                if inside and not block.taken_at(p, width / 2 + 3) and not skip(p):
                     cur.append(t)
                 else:
                     if cur:
@@ -368,7 +303,7 @@ def in_real(p, rb, m=0.0):
     return rb[0] - m < p[0] < rb[2] + m and rb[1] - m < p[1] < rb[3] + m
 
 
-def lots(streets, taken, cfg, rng, rb, room, real):
+def lots(streets, taken, cfg, rng, rb, room, real, skip=lambda p: False):
     built = []
     for s in streets:
         if len(built) >= room:
@@ -391,7 +326,7 @@ def lots(streets, taken, cfg, rng, rb, room, real):
                 t = 2.0 + rng.random() * 3.0
                 while t < ln - 8.0 and len(built) < room:
                     mx, mz = a[0] + ux * t, a[1] + uz * t
-                    if real != in_real((mx, mz), rb, -5.0):
+                    if real != in_real((mx, mz), rb, -5.0) or (not real and skip((mx, mz))):
                         t += 8.0
                         continue
                     if not real and rng.random() < 0.06:
@@ -420,7 +355,7 @@ def lots(streets, taken, cfg, rng, rb, room, real):
     return built
 
 
-def fill_blocks(taken, cfg, rng, rb, room, ang, real=True, skip=None):
+def fill_blocks(taken, cfg, rng, rb, room, ang, real=True, skip=None, dense=lambda p: False):
     """The real district's block insides: rows of lots with a sikka (lane) between each two rows,
     turned to the district's streets; the nearest the fighting area's middle first."""
     built = []
@@ -439,7 +374,7 @@ def fill_blocks(taken, cfg, rng, rb, room, ang, real=True, skip=None):
     for mx, mz in tiles:
         if len(built) >= room:
             break
-        if skip and in_real((mx, mz), skip, tile / 2):
+        if (skip and in_real((mx, mz), skip, tile / 2)) or dense((mx, mz)):
             continue
         kind = kind_at((mx, mz), cfg, real, False, rng)
         if kind == "shops":
@@ -477,7 +412,11 @@ def mosques(data, built):
         c = centre(b["poly"])
         key = (math.floor(c[0] / MOSQUE_CELL), math.floor(c[1] / MOSQUE_CELL))
         a = area(b["poly"])
-        if a > 220 and (key not in by_cell or a > area(by_cell[key]["poly"])):
+        # (A plain, near-rectangular one: a mosque's hall, not a courtyard block bent round.)
+        g = Polygon(b["poly"])
+        if g.area < 0.88 * g.convex_hull.area:
+            continue
+        if 220 < a < 900 and (key not in by_cell or a > area(by_cell[key]["poly"])):
             by_cell[key] = b
     n = 0
     for key, b in sorted(by_cell.items()):
@@ -495,23 +434,37 @@ def mosques(data, built):
 def main():
     city = sys.argv[1]
     cfg = CITIES[city]
+    half = cfg["half"]
+    if "--tile" in sys.argv:
+        gulf_real.extract(city, half, sys.argv[sys.argv.index("--tile") + 1])
     rng = random.Random(SEED + sum(map(ord, city)))
     data = json.loads((ROOT / f"data/maps/{city}.json").read_text())
-    half = cfg["half"]
     rb = real_box(data)
-    wet = water(city, data, cfg)
+    fps = gulf_real.footprints(city)
+    wet = gulf_real.water(city, half, fps)
     ang = street_angle(data)
-    # Grid streets stay off the water (a quay's width), the real buildings and the real district.
+    real_streets = json.loads(json.dumps(data["streets"]))
+    # Microsoft's footprints round the district, and the streets along their gaps; where they
+    # are missing (the footprints are thin in places), the grid and its blocks as before.
+    near, near_streets = gulf_real.neighbour(city, half, rb, wet, rng, LOOKS)
+    fp = near + gulf_real.buildings(city, half, fps, data, rb, wet, rng, cfg["towers"], level_height, LOOKS, near)
+    dens = gulf_real.density(half, [b["poly"] for b in fp] + [b["poly"] for b in data["buildings"] if len(b["poly"]) >= 3])
+    dense = lambda p: gulf_real.dense_at(dens, p)
+    gap = near_streets + gulf_real.gap_streets(half, fp + data["buildings"], wet, rb, real_streets, dens, near_streets)
+    # Grid streets stay off the water (a quay's width), the buildings, the real district and the
+    # ground the footprints hold.
     block = Mask(half)
     for g in wet:
         block.poly(list(g.buffer(14).exterior.coords))
-    for b in data["buildings"]:
+    for b in data["buildings"] + fp:
         block.poly(b["poly"])
         block.line(b["poly"] + [b["poly"][0]], 14.0)
+    for s in gap:
+        block.line(s["pts"], s["width"] + 30.0)
     block.poly([(rb[0] - 10, rb[1] - 10), (rb[2] + 10, rb[1] - 10), (rb[2] + 10, rb[3] + 10), (rb[0] - 10, rb[3] + 10)])
-    gen_streets = grid_streets(data, cfg, block, rng, ang)
-    real_streets = json.loads(json.dumps(data["streets"]))
-    join_to_real(gen_streets, real_streets)
+    grid = grid_streets(data, cfg, block, rng, ang, dense)
+    gen_streets = gap + grid
+    join_to_real(grid, real_streets)
     taken = Mask(half)
     for g in wet:
         taken.poly(list(g.buffer(8).exterior.coords))
@@ -519,18 +472,21 @@ def main():
     for b in data["buildings"]:
         taken.poly(b["poly"])
         taken.line(b["poly"] + [b["poly"][0]], 2 * 3.5)
+    for b in fp:
+        taken.poly(grow_poly(b["poly"], GAP))
     for s in real_streets + gen_streets:
         foot = s["kind"] in ("footway", "pedestrian", "path", "steps")
         taken.line(s["pts"], float(s["width"]) + (1.0 if foot else 2 * SETBACK))
     room = cfg["max"]
-    # The real district first (its own streets' gaps, then its blocks' insides), then the land round it.
+    # The real district first (its own streets' gaps, then its blocks' insides), then the land
+    # round it the footprints leave empty.
     built = lots(real_streets, taken, cfg, rng, rb, room, True)
     built += fill_blocks(taken, cfg, rng, rb, room - len(built), ang)
     inner = len(built)
-    built += lots(real_streets + gen_streets, taken, cfg, rng, rb, room - len(built), False)
-    # The grid blocks' insides: back rows behind the street fronts.
+    built += lots(real_streets + gen_streets, taken, cfg, rng, rb, room - len(built), False, dense)
     whole = (-half[0] + EDGE, -half[1] + EDGE, half[0] - EDGE, half[1] - EDGE)
-    built += fill_blocks(taken, cfg, rng, whole, room - len(built), ang, False, rb)
+    built += fill_blocks(taken, cfg, rng, whole, room - len(built), ang, False, rb, dense)
+    built = fp + built
     nm = mosques(data, built)
     changed = {i: s["pts"] for i, s in enumerate(real_streets) if s["pts"] != data["streets"][i]["pts"]}
     out = {"size": [half[0] * 2, half[1] * 2], "focus": list(cfg["focus"]), "seed": SEED,
@@ -538,17 +494,19 @@ def main():
            "water": [{"poly": [[round(x, 1), round(z, 1)] for x, z in list(g.segmentize(40.0).exterior.coords)[:-1]], "creek": True}
                      for g in wet],
            "street_corners": {str(i): p for i, p in changed.items()},
-           "streets": gen_streets, "buildings": built}
+           "streets": gen_streets, "buildings": built,
+           # The city round it out to gulf_real.RING m, for the skyline: [x, z, width, depth, angle, height].
+           "far": gulf_real.far_ring(half, fps, wet, json.loads((ROOT / f"data/maps/{city}_skyline.json").read_text()))}
     path = ROOT / f"data/maps_grow/{city}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     kinds = {}
     for b in built:
         kinds[b["gulf"]] = kinds.get(b["gulf"], 0) + 1
-    print(f"{city} grown: {len(built)} buildings ({inner} inside the real district) {kinds}, {nm} mosques, "
-          f"{len(gen_streets)} streets, {len(changed)} real streets joined, {len(wet)} waters "
-          f"({sum(len(g.exterior.coords) for g in wet)} points), grid {math.degrees(ang):.0f} deg; "
-          f"{path.relative_to(ROOT)} {path.stat().st_size // 1024} KB")
+    print(f"{city} grown: {len(built)} buildings ({len(fp)} footprints, {inner} inside the real district) {kinds}, "
+          f"{nm} mosques, {len(gap)} gap streets + {len(grid)} grid streets, {len(changed)} real streets joined, "
+          f"{len(wet)} waters ({sum(len(g.exterior.coords) for g in wet)} points), grid {math.degrees(ang):.0f} deg; "
+          f"{len(out['far'])} far boxes; {path.relative_to(ROOT)} {path.stat().st_size // 1024} KB")
     if "--plan" in sys.argv:
         plan(cfg, data, real_streets, gen_streets, built, wet, sys.argv[sys.argv.index("--plan") + 1])
 

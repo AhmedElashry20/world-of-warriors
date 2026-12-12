@@ -137,3 +137,14 @@ Amman's and Beirut's buildings between the mapped ones come from Microsoft's Glo
 Footprints (https://github.com/microsoft/GlobalMLBuildingFootprints), under the Open Data Commons
 Open Database License (ODbL) 1.0, added by tools/maps/levant_footprints.py (marked "ms" in
 data/maps/amman.json and beirut.json).
+
+Dubai and Deira (scenes/maps/styles/gulf.gd): the creek's abra and trading dhow
+(assets/models/gulf_abra_01, gulf_dhow_01) were modelled in Blender for World of Warriors by
+tools/assets/blender/props_gulf.py, with the CC0 Weathered Brown Planks, Old Planks 02 and Hessian
+230 sets credited above. The ground round the two real districts was built for World of Warriors
+by tools/maps/gulf_grow.py and tools/maps/gulf_real.py: the buildings past each district are
+Microsoft Global ML Building Footprints (2026-02-03 release, UnitedArabEmirates tile 123023130,
+ODbL 1.0, kept cut to each city in tools/maps/footprints/), the creek and the Gulf are worked out
+from where those footprints and the OpenStreetMap streets and buildings credited above leave the
+ground open, and the streets past each district follow the gaps between the footprints; the rest
+(where the footprints are missing) is generated.
