@@ -53,7 +53,7 @@ static func rich_on(rendering_method: String, mobile: bool) -> bool:
 ## The share of the presets' haze Forward+ draws (apply_rich).
 const RICH_HAZE := 0.45
 ## And the exposure it takes, to bring the sunlit walls back to the other renderer's.
-const RICH_EXPOSURE := 1.25
+const RICH_EXPOSURE := 1.12
 
 
 ## The engine's lighting effects of a tier on `env`, or all off (`is_rich` false).
@@ -71,7 +71,7 @@ static func apply_rich(level: int, env: Environment, is_rich: bool) -> void:
 	var base: Array = env.get_meta("haze_base")
 	env.fog_density = float(base[0]) * (RICH_HAZE if is_rich else 1.0)
 	env.fog_height_density = float(base[1]) * (RICH_HAZE if is_rich else 1.0)
-	env.fog_sky_affect = float(base[2]) * (0.25 if is_rich else 1.0)
+	env.fog_sky_affect = float(base[2]) * (0.0 if is_rich else 1.0)
 	env.tonemap_exposure = float(base[3]) * (RICH_EXPOSURE if is_rich else 1.0)
 	env.adjustment_contrast = float(base[4]) * (1.1 if is_rich else 1.0)
 	env.ssao_enabled = is_rich and t["ssao"] and not "ao" in off
@@ -81,7 +81,7 @@ static func apply_rich(level: int, env: Environment, is_rich: bool) -> void:
 	env.ssao_detail = 0.6
 	env.ssil_enabled = is_rich and t["ssil"] and not "ssil" in off
 	env.ssil_radius = 4.0
-	env.ssil_intensity = 0.9
+	env.ssil_intensity = 0.5
 	env.sdfgi_enabled = is_rich and t["sdfgi"] and not "sdfgi" in off
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_cascades = 4

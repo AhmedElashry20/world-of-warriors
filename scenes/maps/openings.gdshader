@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/vcol.gdshaderinc"
 // The windows, doors, shutters and wooden bays on the walls (CityMap._facade). Their vertex colour's
 // alpha tells the part (CityMap.PART_*), the colour itself its stain or paint:
 //   wood (0.75): the grain of a scanned set of old planks (Poly Haven's Old Planks 02, laid in world
@@ -135,7 +136,7 @@ vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec
 
 void fragment() {
 	float part = COLOR.a;
-	vec3 col = COLOR.rgb;
+	vec3 col = vcol(COLOR.rgb);
 	float rough = 0.35;
 	float spec = 0.7;
 	if (part < 0.37) {

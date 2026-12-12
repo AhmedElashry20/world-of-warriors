@@ -78,6 +78,7 @@ static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
 			# The paint: grey, coloured by the instance.
 			mat.albedo_texture = load(grey_path)
 			mat.vertex_color_use_as_albedo = true
+			mat.vertex_color_is_srgb = true
 			mat.metallic = 0.35
 			mat.roughness = 0.35
 		st.commit(mesh)
@@ -128,6 +129,7 @@ static func _paint_by_instance(root: Node3D) -> void:
 		var m := mi.material_override as StandardMaterial3D
 		if m and m.albedo_color == Color.WHITE and m.metallic < 0.5:
 			m.vertex_color_use_as_albedo = true
+			m.vertex_color_is_srgb = true
 
 
 ## A pickup truck (our own, as the sedan): nose and cab in paint, dark glass, an open bed with a
@@ -290,7 +292,7 @@ static func plain(m: StandardMaterial3D) -> bool:
 			and m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and m.cull_mode == BaseMaterial3D.CULL_BACK \
 			and m.diffuse_mode == BaseMaterial3D.DIFFUSE_BURLEY and m.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX \
 			and m.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and m.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY \
-			and is_equal_approx(m.metallic_specular, 0.5) and not m.vertex_color_is_srgb and not m.use_point_size \
+			and is_equal_approx(m.metallic_specular, 0.5) and not m.use_point_size \
 			and m.uv1_scale == Vector3.ONE and m.uv1_offset == Vector3.ZERO and not m.uv1_triplanar \
 			and m.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED and not m.grow and not m.disable_receive_shadows \
 			and not m.disable_ambient_light and not m.disable_fog and not m.disable_specular_occlusion \

@@ -107,6 +107,7 @@ static func puff_material(darkness := 0.0) -> StandardMaterial3D:
 	mat.albedo_texture = _soft
 	mat.albedo_color = tone(darkness)
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	mat.distance_fade_min_distance = NEAR_CLEAR

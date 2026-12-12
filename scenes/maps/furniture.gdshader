@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/vcol.gdshaderinc"
 // The open houses' furniture (cushions and rugs): the vertex and instance colour over an optional
 // weave texture, and the light bounced in from the sunlit street and floor, which the renderer
 // does not trace, added as a share of the colour (as the walls inside get: building.gdshader's
@@ -10,7 +11,7 @@ uniform float bounce = 0.9;
 global uniform float daylight;
 
 void fragment() {
-	vec3 c = texture(weave, UV).rgb * COLOR.rgb;
+	vec3 c = texture(weave, UV).rgb * vcol(COLOR.rgb);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
 	EMISSION = c * bounce * daylight;

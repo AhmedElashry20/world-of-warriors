@@ -667,6 +667,7 @@ static func burst_material(additive: bool, near_fade: bool) -> StandardMaterial3
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.billboard_keep_scale = true
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.albedo_texture = _soft_texture() if additive else _billow_texture()
 	if additive:
 		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -1221,6 +1222,7 @@ static func puff_material() -> StandardMaterial3D:
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.billboard_keep_scale = true
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	# A soft lumpy blot, not a hard square (the hits were little coloured tiles) nor a disc.
 	mat.albedo_texture = _billow_texture()
 	return mat

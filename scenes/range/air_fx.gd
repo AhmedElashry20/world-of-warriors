@@ -97,6 +97,7 @@ func _emitter(amount: int, life: float, box: Vector3, size: Vector2, color: Colo
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	p.material_override = m
 	# (The engine goes by the sheets' flat boxes as they lie unturned: SmokeCloud.)
 	p.extra_cull_margin = maxf(size.x, size.y)

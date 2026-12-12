@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scenes/maps/vcol.gdshaderinc"
 // Dry grass tufts, swaying a little in the wind. Alpha scissor, so no sorting cost.
 
 uniform sampler2D tuft : source_color, filter_linear_mipmap, repeat_disable;
@@ -11,7 +12,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 varying vec3 own;
 
 void vertex() {
-	own = COLOR.rgb;
+	own = vcol(COLOR.rgb);
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float bend = (1.0 - UV.y) * (1.0 - UV.y);
 	VERTEX.x += sin(TIME * 1.7 + wp.x * 0.35 + wp.z * 0.2) * sway * bend;

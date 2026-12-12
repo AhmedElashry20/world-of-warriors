@@ -4842,6 +4842,7 @@ func _sidewalks() -> void:
 		paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
+		kerb.vertex_color_is_srgb = true
 		kerb.roughness = 0.85
 		# (Seen from either side: the kerb's faces are thin and turned by _quad_facing.)
 		kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -5167,6 +5168,7 @@ func _roof_props() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
 		m.roughness = 0.6
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		st.set_material(m)
@@ -6228,6 +6230,7 @@ static func _palm_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var trunk := StandardMaterial3D.new()
 	trunk.vertex_color_use_as_albedo = true
+	trunk.vertex_color_is_srgb = true
 	trunk.roughness = 0.95
 	# The cut frond bases of a date palm's trunk (palm_trunk_bark, Gemini, made tiling by
 	# tools/assets/make_pbr_set.py; docs/ASSETS.md), its relief from the normal map; the drawn
@@ -6277,6 +6280,7 @@ static func _palm_mesh() -> ArrayMesh:
 	var frond_mat := StandardMaterial3D.new()
 	frond_mat.albedo_texture = _frond_texture()
 	frond_mat.vertex_color_use_as_albedo = true
+	frond_mat.vertex_color_is_srgb = true
 	frond_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	frond_mat.alpha_scissor_threshold = 0.35
 	frond_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -7171,6 +7175,7 @@ func _jersey_mesh() -> ArrayMesh:
 	_jersey.surface_set_material(0, MapKit.pbr("concrete_wall_008", 2.0, "1k", Color(0.82, 0.8, 0.76)))
 	var band_mat := StandardMaterial3D.new()
 	band_mat.vertex_color_use_as_albedo = true
+	band_mat.vertex_color_is_srgb = true
 	band_mat.roughness = 0.7
 	bands.set_material(band_mat)
 	bands.commit(_jersey)

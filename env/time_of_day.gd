@@ -28,8 +28,8 @@ const PRESETS := {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
-		"shade_color": Color(0.6, 0.67, 0.76),
-		"sky_saturation": 0.9, "sky_haze": 0.3,
+		"shade_color": Color(0.63, 0.65, 0.8),
+		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6,
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
 	# pure sky). The noon panorama above is a South African desert with mountains on its horizon,
@@ -38,7 +38,7 @@ const PRESETS := {
 		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
-		"shade_color": Color(0.6, 0.67, 0.76),
+		"shade_color": Color(0.63, 0.65, 0.8),
 		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42,
 	},
 	"sunset": {
@@ -204,6 +204,7 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sky_mat.set_shader_parameter("saturation", p.get("sky_saturation", 1.0))
 	sky_mat.set_shader_parameter("haze_amount", p.get("sky_haze", 0.0))
 	sky_mat.set_shader_parameter("haze_color", p["fog"])
+	sky_mat.set_shader_parameter("land_haze", float(p.get("land_haze", 0.0)))
 	if float(p.get("clouds", 0.0)) > 0.0:
 		sky_mat.set_shader_parameter("cloud_noise", cloud_noise())
 		sky_mat.set_shader_parameter("cloud_amount", p["clouds"])

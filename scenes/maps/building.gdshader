@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/vcol.gdshaderinc"
 // Plastered walls of the old town. The texture is projected along the face's main axis (the
 // buildings are axis-aligned boxes, so one sample per map is enough, which keeps it cheap on
 // phones), with the normal map turned into that frame. On top: each house's own tint (vertex
@@ -104,12 +105,12 @@ void fragment() {
 		second = smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.6) + vec2(0.52, 0.11)).r) * second_look;
 		plaster = mix(plaster, texture(albedo_tex, uv2).rgb, second);
 	}
-	vec3 col = plaster * tint.rgb * COLOR.rgb;
+	vec3 col = plaster * tint.rgb * vcol(COLOR.rgb);
 	// Whitewash: the plaster's own colour taken out and lifted to lime white, its relief (its light
 	// and dark) kept faintly; the house's own tint still shifts it a little.
 	if (whitewash > 0.0) {
 		float relief = dot(texture(albedo_tex, uv).rgb, vec3(0.3, 0.59, 0.11));
-		vec3 lime = vec3(0.9, 0.89, 0.86) * (0.86 + 0.28 * relief) * mix(vec3(1.0), COLOR.rgb, 0.5);
+		vec3 lime = vec3(0.9, 0.89, 0.86) * (0.86 + 0.28 * relief) * mix(vec3(1.0), vcol(COLOR.rgb), 0.5);
 		// Not one flat white (on the phone the walls read as bare untextured boxes): brushed on in
 		// coats, lighter and greyer over a few metres, and worn thin in patches where the plaster
 		// under it shows through, warmer and darker.
@@ -148,7 +149,7 @@ void fragment() {
 	if (worn > 0.0) {
 		brick = mix(brick, texture(brick_tex, buv2).rgb, bsecond);
 	}
-	col = mix(col, brick * tint.rgb * COLOR.rgb * brick_tint, bare);
+	col = mix(col, brick * tint.rgb * vcol(COLOR.rgb) * brick_tint, bare);
 	col *= 1.0 - rim * 0.09;
 	float lit = smoothstep(0.0, 0.5, dot(world_normal, sun_toward));
 	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, mix(1.0, mix(chroma, chroma_sun, lit), COLOR.a));

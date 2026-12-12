@@ -134,7 +134,9 @@ func test_shade_fill_strength() -> void:
 func test_noon_shade_reads_beige() -> void:
 	for preset: String in ["noon", "noon_city"]:
 		var p: Dictionary = TimeOfDay.PRESETS[preset]
-		check(TimeOfDay.shade_color(preset) == Color(0.6, 0.67, 0.76), "%s: the shade's fill is the sky's blue-grey" % preset)
+		# (Less green and a little bluer than 0.6, 0.67, 0.76 on 2026-12-12: the town's beige walls in
+		# shade read olive, sRGB 91,82,52.)
+		check(TimeOfDay.shade_color(preset) == Color(0.63, 0.65, 0.8), "%s: the shade's fill is the sky's blue-grey" % preset)
 		check(is_equal_approx(TimeOfDay.shade_energy(preset), 3.0), "%s: shade energy 3.0" % preset)
 		check(is_equal_approx(float(p["bounce"]), 0.24), "%s: bounce 0.24" % preset)
 		var bc: Color = p["bounce_color"]

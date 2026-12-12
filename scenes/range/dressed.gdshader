@@ -6,6 +6,7 @@ shader_type spatial;
 // Cloth colours are in the vertex colour; the other parts' vertex colour is white.
 // Every texture is sampled and the results weighted, so no texture is read inside a branch.
 render_mode cull_disabled;
+#include "res://scenes/maps/vcol.gdshaderinc"
 
 uniform sampler2D body_albedo : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D body_normal : hint_normal, filter_linear_mipmap_anisotropic;
@@ -35,7 +36,7 @@ void fragment() {
 	vec4 hair_c = texture(hair, UV);
 	vec3 skin = texture(body_albedo, UV).rgb * w_body + texture(head_albedo, UV).rgb * w_head + hair_c.rgb * w_hair;
 	vec3 cloth = mix(vec3(1.0), texture(pattern, UV).rgb, w_pattern) * w_cloth;
-	ALBEDO = (skin + cloth) * COLOR.rgb;
+	ALBEDO = (skin + cloth) * vcol(COLOR.rgb);
 	if (w_hair > 0.5 && hair_c.a < 0.4) {
 		discard;
 	}

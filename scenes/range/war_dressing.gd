@@ -182,6 +182,7 @@ static func _quad(size: float, tex: Texture2D, additive: bool) -> QuadMesh:
 	# one not born yet is drawn as a black disc (docs/DECISIONS.md).
 	mat.billboard_keep_scale = true
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.albedo_texture = tex
 	# Seen through the haze like everything else far off.
 	mat.disable_fog = false

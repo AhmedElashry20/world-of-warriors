@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/vcol.gdshaderinc"
 // Windows with a light behind them: by day as the other window glass (vertex colour, glossy); at
 // night (`night` 1) a warm glow, dimmer towards the window's edges and brighter in a band where a
 // curtain is drawn back, each window as bright as its vertex alpha (one in four lit, at different
@@ -8,7 +9,7 @@ uniform vec3 glow : source_color = vec3(1.0, 0.62, 0.3);
 uniform float energy = 1.1;
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = vcol(COLOR.rgb);
 	ROUGHNESS = 0.35;
 	SPECULAR = 0.7;
 	vec2 c = UV - vec2(0.5);

@@ -8,6 +8,7 @@ shader_type spatial;
 // specular 0.5, emission times its energy. The body is painted by the instance's colour
 // (vertex_color_use_as_albedo).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+#include "res://scenes/maps/vcol.gdshaderinc"
 
 const int PARTS = 8;
 uniform vec3 albedos[PARTS] : source_color;
@@ -24,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	vec3 p = params[part];
-	ALBEDO = p.z > 0.5 ? albedos[part] * COLOR.rgb : albedos[part];
+	ALBEDO = p.z > 0.5 ? albedos[part] * vcol(COLOR.rgb) : albedos[part];
 	METALLIC = p.x;
 	ROUGHNESS = p.y;
 	SPECULAR = 0.5;

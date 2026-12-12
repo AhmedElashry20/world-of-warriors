@@ -718,5 +718,6 @@ func _wood_material() -> StandardMaterial3D:
 	# Weathered planks, tinted by vertex colour (dark window glass, door shade).
 	var m := MapKit.pbr("old_planks_02", 1.2).duplicate() as StandardMaterial3D
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.albedo_color = Color(0.85, 0.74, 0.6)
 	return m

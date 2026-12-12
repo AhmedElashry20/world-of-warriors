@@ -48,6 +48,7 @@ func _initialize() -> void:
 				var mat := qm.surface_get_material(k)
 				if mat is StandardMaterial3D and "vertex_colour" in mat.resource_name:
 					(mat as StandardMaterial3D).vertex_color_use_as_albedo = true
+					(mat as StandardMaterial3D).vertex_color_is_srgb = true
 		files += 1
 		for mi in scene.find_children("*", "MeshInstance3D", true, false):
 			var m: Mesh = (mi as MeshInstance3D).mesh

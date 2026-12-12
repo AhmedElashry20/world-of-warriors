@@ -24,6 +24,7 @@ static func build() -> Node3D:
 	if _cloth == null:
 		_cloth = StandardMaterial3D.new()
 		_cloth.vertex_color_use_as_albedo = true
+		_cloth.vertex_color_is_srgb = true
 		_cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_cloth.roughness = 0.85
 		_lines = StandardMaterial3D.new()

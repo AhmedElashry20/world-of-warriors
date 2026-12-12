@@ -90,6 +90,7 @@ static func sprite_mesh(size: Vector2, additive: bool, lit: bool = false) -> Qua
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.albedo_texture = soft_texture()
 	if additive:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD

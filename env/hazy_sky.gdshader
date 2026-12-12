@@ -6,6 +6,8 @@ shader_type sky;
 
 uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
 uniform float energy = 1.0;
+// Forward+ only: how much deeper the panorama is drawn there (see sky()).
+uniform float sky_gamma = 1.45;
 uniform float saturation : hint_range(0.0, 1.0) = 0.6;
 uniform vec3 haze_color : source_color = vec3(0.85, 0.8, 0.72);
 uniform float haze_amount : hint_range(0.0, 1.0) = 0.6;
@@ -20,9 +22,19 @@ uniform float lift = 1.6;
 uniform sampler2D cloud_noise : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform float cloud_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_scale = 0.22;
+// Land on the panorama's horizon (the noon desert's mountains): far off, it is seen through miles
+// of dusty air, so its darkest parts are drawn towards the haze at the sky's low brightness (the
+// mountains stood as black cut-outs behind the town, 2026-12-12). 0: the land as it is.
+uniform float land_haze : hint_range(0.0, 1.0) = 0.0;
 
 void sky() {
-	vec3 c = texture(panorama, SKY_COORDS).rgb * energy;
+	vec3 c = texture(panorama, SKY_COORDS).rgb;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// The skies were tuned on the compatibility renderer, which draws the panorama a good deal deeper
+	// (sRGB 66,103,178 overhead at noon against 124,165,209 on Forward+, 2026-12-12): matched here.
+	c = pow(c, vec3(sky_gamma));
+#endif
+	c *= energy;
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	// Dust scatters light: the greyer the sky, the brighter (a pale sky, not a dark grey one).
 	vec3 grey = mix(vec3(lum) * lift, c, saturation);
@@ -47,5 +59,13 @@ void sky() {
 	vec3 haze = haze_color * max(lum, 0.05) * lift / max(dot(haze_color, vec3(0.2126, 0.7152, 0.0722)), 0.01);
 	// The sun's disc and glow (far brighter than the sky) stay as they are.
 	float bright = smoothstep(4.0, 12.0, lum);
-	COLOR = mix(mix(grey, haze, low * haze_amount), c, bright);
+	vec3 col = mix(mix(grey, haze, low * haze_amount), c, bright);
+	if (land_haze > 0.0) {
+		// Land is darker than the sky above it; only the band just over (and under) the horizon.
+		float dark = 1.0 - smoothstep(0.08 * energy, 0.3 * energy, lum);
+		float band = 1.0 - smoothstep(0.02, 0.2, up);
+		vec3 far = haze_color * 0.42 * energy * lift;
+		col = mix(col, far, dark * band * land_haze);
+	}
+	COLOR = col;
 }
