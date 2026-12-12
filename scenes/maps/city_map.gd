@@ -296,6 +296,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "hijazi":
 		props["souq"] = HijaziStyle.souq(self)
 		_build_lap("hijazi_souq")
+		props["roofs"] = HijaziStyle.roofs(self)
+		_build_lap("hijazi_roofs")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
