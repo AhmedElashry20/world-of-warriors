@@ -45,7 +45,9 @@ const MAX_PILLS := 5
 const PILL_TIME := 2.0
 const PILL_BOOST := 40.0
 const BOOST_MAX := 100.0
-const BOOST_DRAIN := 0.6
+## (0.6 until 2026-12-12: the owner's phone test, "the energy runs out"; a pill now lasts some
+## 2 min 15 s, as PUBG's energy drink.)
+const BOOST_DRAIN := 0.3
 const BOOST_REGEN := 0.5
 const BOOST_FAST := 60.0
 const BOOST_SPEED := 1.06

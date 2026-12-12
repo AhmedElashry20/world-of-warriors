@@ -13375,3 +13375,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Completed: a sandbag fighting position (the Blender model) outside each of the town's four gates, 9 m out from the wall and 7 m beside the road, its bent end towards the road and the town: cover for whoever holds a gate and for whoever comes at it. Solid on the server too (a trimesh of its own mesh), set on the ground's height. New view `gate_post` in tools/town_showcase.gd.
 - Files: scenes/maps/town_map.gd, tools/town_showcase.gd.
 - Tests: unit 578, 0 failed; op 61/61; match 45/45 twice, once 44/45 (one check failed on the first run and passed on the two after it; which one was not recorded).
+
+## 2026-12-12 - The owner's first phone test: breath, crouch walk, prone button
+- **Breath:** a sprint in a fight ran dry in about 6 s ("the player tires very fast"). The fight now has its own rates (BalanceConfig.fight_sprint_per_sec 2.5, fight_jump_cost 4, fight_regen_per_sec 18 after 0.8 s): about 40 s of sprint on a road, 32 s on sand, back in full in some 6 s, as in PUBG, Warzone and Call of Duty Mobile. The Life mode keeps its own rates.
+- **Energy (pills):** ran down at 0.6 a second; now 0.3, so a pill's 40 lasts some 2 min 15 s.
+- **Crouch walk:** going backwards crouched, the crouch walk clip played forwards (the feet stepped ahead while the body went back, "as if he slides"); it now plays backwards. Its pace now goes up to 2.6 times the clip's own, so at the crouched run (1.6 m/s) the planted foot keeps up (1.45 m/s before, tools/foot_slide.gd -- crouch).
+- **Prone button:** it was there, small, at the screen's rounded corner, its lying figure a thin line. Larger (38) and further in; every button's figure drawn at 55% of the button across (35% before), the lying one at 75%.
+- Checks: unit tests 579, 0 failed; movement 95/95; match 45/45. Not tried on a phone.

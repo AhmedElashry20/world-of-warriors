@@ -923,18 +923,18 @@ func _step_stamina(dt: float, was_grounded: bool) -> void:
 	if swimming:
 		spent += cfg.swim_stamina_per_sec * (1.0 if Vector2(velocity.x, velocity.z).length() > 0.3 else cfg.swim_tread_share) * dt
 	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
-		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
+		spent += cfg.fight_sprint_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
 	if was_grounded and velocity.y > 2.0:
-		spent += cfg.jump_stamina_cost
+		spent += cfg.fight_jump_cost
 	if spent > 0.0:
 		stamina = maxf(stamina - spent, 0.0)
-		_stamina_wait = cfg.stamina_regen_delay
+		_stamina_wait = cfg.fight_regen_delay
 		if stamina <= 0.0:
 			winded = true
 		return
 	_stamina_wait = maxf(_stamina_wait - dt, 0.0)
 	if _stamina_wait <= 0.0:
-		stamina = minf(stamina + cfg.stamina_regen_per_sec * (1.5 if loadout.boost > 0.0 else 1.0) * dt, most)
+		stamina = minf(stamina + cfg.fight_regen_per_sec * (1.5 if loadout.boost > 0.0 else 1.0) * dt, most)
 
 
 func _step_tactical(input: NetInput, dt: float) -> void:

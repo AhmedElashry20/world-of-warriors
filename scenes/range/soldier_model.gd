@@ -817,7 +817,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	if _crouch_walk_speed > 0.0:
 		_tree.set("parameters/crouch/blend_amount", crouch)
 		_tree.set("parameters/crouch_move/blend_amount", moving)
-		_tree.set("parameters/crouch_rate/scale", clampf(speed / _crouch_walk_speed, 0.6, 2.2))
+		# (Backwards, the crouch walk played backwards, as the walk is: it played ahead while the
+		# body went back, and up to 2.6 times its pace: at 2.2 the crouched run of 1.6 m/s left the
+		# feet at 1.45, the owner's phone test, Dec 12: "the legs stay still, as if he slides".)
+		var crouch_rate := clampf(speed / _crouch_walk_speed, 0.6, 2.6)
+		_tree.set("parameters/crouch_rate/scale", -crouch_rate if backward else crouch_rate)
 	else:
 		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
 		_crouch_walk(crouch * moving * CROUCH_DROP)

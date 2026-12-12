@@ -118,11 +118,19 @@ extends Resource
 @export var wound_arm_kick: float = 1.3
 ## Breath in a fight (the online game): the most a soldier has (the Life mode's base with the
 ## attributes' start, 70 + 6 x 5), spent sprinting and jumping at the Life mode's rates
-## (sprint_stamina_per_sec, jump_stamina_cost, by the ground's effort: sand costs more) and coming
-## back after stamina_regen_delay at stamina_regen_per_sec (half as fast again with the pills'
+## (fight_sprint_per_sec, fight_jump_cost, by the ground's effort: sand costs more) and coming
+## back after fight_regen_delay at fight_regen_per_sec (half as fast again with the pills'
 ## energy). Run dry, no sprint until it is back to fight_stamina_back; below fight_stamina_shaky the
 ## aim shakes (fight_stamina_aim on the cone).
 @export var fight_stamina: float = 100.0
+## The fight's own rates (since 2026-12-12; the Life mode keeps sprint_stamina_per_sec and the
+## rest): the owner tried the phone build and the breath ran out in some 6 s of sprint ("the
+## player tires very fast"). As in PUBG, Warzone and Call of Duty Mobile, a sprint now runs long:
+## about 40 s on a road (fight_sprint_per_sec), 32 s on sand, and comes back whole in some 6 s.
+@export var fight_sprint_per_sec: float = 2.5
+@export var fight_jump_cost: float = 4.0
+@export var fight_regen_per_sec: float = 18.0
+@export var fight_regen_delay: float = 0.8
 @export var fight_stamina_back: float = 25.0
 @export var fight_stamina_shaky: float = 20.0
 @export var fight_stamina_aim: float = 1.15

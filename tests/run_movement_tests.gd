@@ -373,7 +373,12 @@ func _run() -> void:
 	# carries it; standing, it comes back after the pause.
 	var runner := await _player(Vector3(-80, 0.1, 60))
 	_hold(runner, Vector2(0, -1), NetInput.SPRINT, 2.0)
-	check(runner.stamina < cfg.fight_stamina - 20.0 and not runner.winded, "2 s of sprint spends breath (%.0f left)" % runner.stamina)
+	check(runner.stamina < cfg.fight_stamina - 3.0 and runner.stamina > cfg.fight_stamina - 8.0 and not runner.winded, "2 s of sprint spends a little breath (%.0f left)" % runner.stamina)
+	# (A sprint now lasts some 40 s: worked out from the 2 s spent, and the rest run down from a
+	# little left, the floor here being shorter than 40 s of sprint.)
+	var lasts: float = cfg.fight_stamina / maxf((cfg.fight_stamina - runner.stamina) / 2.0, 0.01)
+	check(lasts > 30.0, "a sprint on the flat lasts over 30 s (%.0f s)" % lasts)
+	runner.stamina = 6.0
 	var waited := 0.0
 	while not runner.winded and waited < 10.0:
 		_hold(runner, Vector2(0, -1), NetInput.SPRINT, 0.25)

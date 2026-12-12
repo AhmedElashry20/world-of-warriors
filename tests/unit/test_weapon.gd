@@ -648,7 +648,7 @@ func test_pills_and_energy() -> void:
 	var back := 0.0
 	for i in 100:
 		back += l.step_boost(0.1)
-	check(absf(back - Loadout.BOOST_REGEN * 10.0) < 1e-6 and absf(l.boost - (90.0 - Loadout.BOOST_DRAIN * 10.0)) < 1e-6, "10 s: 5 health back, the energy down by 6")
+	check(absf(back - Loadout.BOOST_REGEN * 10.0) < 1e-6 and absf(l.boost - (90.0 - Loadout.BOOST_DRAIN * 10.0)) < 1e-6, "10 s: 5 health back, the energy down by 3")
 	l.boost = 0.05
 	check(l.step_boost(1.0) <= Loadout.BOOST_REGEN * 1.0 and l.boost == 0.0, "running out: no more than it had")
 	check(is_equal_approx(l.step_boost(1.0), 0.0), "none: nothing")

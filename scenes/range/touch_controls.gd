@@ -59,7 +59,9 @@ const BUTTONS := [
 	["aim", Vector2(0.945, 0.4), 42.0],
 	["jump", Vector2(0.95, 0.76), 40.0],
 	["crouch", Vector2(0.815, 0.9), 35.0],
-	["prone", Vector2(0.905, 0.92), 32.0],
+	# (Larger and off the corner since 2026-12-12: the owner's phone test, "there is no prone button";
+	# it was there, small, its lying figure a thin line at the screen's rounded corner.)
+	["prone", Vector2(0.9, 0.895), 38.0],
 	["reload", Vector2(0.725, 0.9), 33.0],
 	["grenade", Vector2(0.735, 0.72), 30.0],
 	["smoke", Vector2(0.695, 0.6), 22.0],
@@ -639,11 +641,14 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		var real := Settings.touch_real_icons and _button_icons.has("real:" + _icon_name(kind))
 		if real:
 			col = Color(1, 1, 1, Settings.touch_opacity)
-		# The shape fitted into 70% of the button across (the big fire button's 50%).
+		# The shape fitted into 55% of the button across (the big fire button's 40%; `r` is half the
+		# button's radius): at 35% (before 2026-12-12) the owner could not make out the figures on his
+		# phone.
 		var region: Rect2 = _icon_regions.get(("real:" if real else "") + _icon_name(kind), Rect2())
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
-		var fit := r * 2.0 * (0.5 if kind == "fire" else 0.7) / maxf(region.size.x, region.size.y)
+		# (The lying figure is long and flat: it takes 75% across, to be seen.)
+		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else 1.1)) / maxf(region.size.x, region.size.y)
 		var size := region.size * fit
 		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
 		return
