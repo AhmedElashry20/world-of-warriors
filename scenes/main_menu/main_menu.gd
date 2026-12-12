@@ -48,11 +48,14 @@ var _go: Button
 
 
 func _build() -> void:
-	add_child(UIKit.full_rect(LobbyStage.new()))
+	_stage = LobbyStage.new()
+	_stage.outfit = Settings.outfit
+	add_child(UIKit.full_rect(_stage))
 	# A shade at the left and the bottom, so the writing reads over the scene.
 	var shade := MenuShade.new()
 	add_child(UIKit.full_rect(shade))
 	var frame := UIKit.full_rect(UIKit.margin(26, 18))
+	_frame = frame
 	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	add_child(frame)
 	var root := UIKit.vbox(12)
@@ -166,7 +169,7 @@ func _build() -> void:
 	right.add_child(UIKit.spacer())
 	var icons := UIKit.hbox(16)
 	right.add_child(icons)
-	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["squad", "lobby.squad", _show_squad],
+	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["squad", "lobby.squad", _show_squad],
 			["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
 		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
@@ -223,6 +226,151 @@ func _show_loadout() -> void:
 	var p := LoadoutPanel.new()
 	p.closed.connect(func() -> void: _content.visible = false)
 	_content.add_child(p)
+
+
+var _stage: LobbyStage
+var _frame: Control
+var _wardrobe: Control
+var _ward_slot := "top"
+
+
+## The wardrobe (the owner, Dec 12: "اللاعب بيلبس وعنده لبس"; as the big phone shooters' own):
+## the soldier stays in the middle, wearing each choice as it is touched; the four slots down
+## the left, their choices on the right. Kept as soon as chosen (the settings).
+func _show_wardrobe() -> void:
+	if is_instance_valid(_wardrobe):
+		_wardrobe.queue_free()
+	var root := Control.new()
+	_wardrobe = root
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(root))
+	# The lobby's own buttons step aside while it is open: only the soldier and the wardrobe.
+	_frame.visible = false
+	_stage.close = true
+	root.tree_exiting.connect(func() -> void:
+		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
+			_frame.visible = true
+			_stage.close = false)
+	var pad := UIKit.margin(26, 18)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(UIKit.full_rect(pad))
+	pad.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	var cols := UIKit.hbox(16)
+	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(cols)
+
+	# The left: the title, the slots as round icons, back.
+	var left := _glass_panel()
+	left.custom_minimum_size.x = 230
+	cols.add_child(left)
+	var lcol := UIKit.vbox(14)
+	left.add_child(lcol)
+	lcol.add_child(UIKit.label("wardrobe.title", &"Heading"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 14)
+	lcol.add_child(grid)
+	var choices := GridContainer.new()
+	var slot_title := UIKit.label("", &"Eyebrow")
+	var icons: Array[RoundIcon] = []
+	for row: Array in [["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"]]:
+		var slot: String = row[0]
+		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
+			_ward_slot = slot
+			for i in icons:
+				i.set_selected(i.get_meta("slot") == slot)
+			_fill_wardrobe(choices, slot_title))
+		icon.set_meta("slot", slot)
+		icon.set_selected(slot == _ward_slot)
+		icons.append(icon)
+		grid.add_child(icon)
+	lcol.add_child(UIKit.spacer())
+	var reset := UIKit.button("wardrobe.reset", func() -> void:
+		Settings.outfit = Outfits.clean({})
+		Settings.save_settings()
+		_stage.dress(Settings.outfit)
+		_fill_wardrobe(choices, slot_title), &"Small")
+	lcol.add_child(reset)
+	var back := UIKit.button("common.back", func() -> void: root.queue_free(), &"Primary")
+	back.custom_minimum_size.y = 64
+	lcol.add_child(back)
+
+	# The middle: the soldier.
+	var mid := UIKit.spacer()
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cols.add_child(mid)
+
+	# The right: the slot's choices, as colour cards.
+	var right := _glass_panel()
+	right.custom_minimum_size.x = 420
+	cols.add_child(right)
+	var rcol := UIKit.vbox(10)
+	right.add_child(rcol)
+	rcol.add_child(slot_title)
+	choices.columns = 3
+	choices.add_theme_constant_override("h_separation", 10)
+	choices.add_theme_constant_override("v_separation", 10)
+	rcol.add_child(SettingsPanel.in_scroll(choices, 0.0))
+	_fill_wardrobe(choices, slot_title)
+
+
+func _glass_panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.07, 0.82)
+	sb.border_color = Color(1, 1, 1, 0.14)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(16)
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+## The cards of the chosen slot: a swatch of the colour over its name, the worn one ringed.
+func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
+	slot_title.text = tr("wardrobe.slot_" + _ward_slot)
+	for c in choices.get_children():
+		c.queue_free()
+	var worn := String(Settings.outfit.get(_ward_slot, "default"))
+	for choice: String in Outfits.choices(_ward_slot):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(120, 112)
+		b.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
+		sb.set_corner_radius_all(10)
+		sb.border_color = Color("e0b35a") if choice == worn else Color(1, 1, 1, 0.12)
+		sb.set_border_width_all(3 if choice == worn else 1)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		var slot := _ward_slot
+		var swatch_col := Outfits.swatch(slot, choice)
+		var stops := Outfits.stops(slot, choice)
+		b.draw.connect(func() -> void:
+			var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 58))
+			if stops.size() == 4:
+				# The four tones as bands, as the cloth's own print reads.
+				for k in 4:
+					b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), Color(String(stops[k])))
+			else:
+				# The uniform as it comes: its own colour.
+				b.draw_rect(r, swatch_col)
+			b.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0))
+		var name_l := UIKit.label(Outfits.label_key(choice), &"Caption")
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		name_l.offset_top = -38.0
+		name_l.offset_bottom = -8.0
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(name_l)
+		b.pressed.connect(func() -> void:
+			Settings.outfit[slot] = choice
+			Settings.outfit = Outfits.clean(Settings.outfit)
+			Settings.save_settings()
+			_stage.dress(Settings.outfit)
+			_fill_wardrobe(choices, slot_title))
+		choices.add_child(b)
 
 
 var _map_btn: Button

@@ -13585,3 +13585,20 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - **Lobby:** the top bar (player, how to play, settings, language), side buttons at the left, the modes at the right (they scroll on a short screen), the city's card and a big Start always at the bottom right (Start had gone off the screen under the map's picture). The card names the city only; a tap opens every city with its picture to pick from.
 
 - Dec 12 (later): the lobby as the big phone shooters' lobbies, in our own art: Start big and yellow at the bottom left with one card above it that says what will be played ("mode – city"); a tap on it opens the modes and the cities on one screen (the modes as tabs, the cities as picture cards, the team kinds as chips, the story's missions and difficulty). Round thin-ringed icons with a word under each (help, settings, language, loadout, squad, challenges, matches). Settings over the whole screen with the categories down the side. No weapon names anywhere (backpack, nearby list, pick-up prompt, next weapon, death card, loadout, heirlooms): pictures only. Clean pictures of seven more cities and the town for their cards (tools: --wow-city-preview, --wow-town-clean).
+
+## 2026-12-12 — The wardrobe; the city districts merged (v12)
+
+**Completed**
+- The four district branches (Hijazi, Riyadh, Cairene, Damascene) merged into the shared code; a map
+  file's `play_half` (metres each way) widens the mode's fighting area for that city: Cairo 320,
+  downtown Cairo and Khartoum 300.
+- The wardrobe (the owner: "اللاعب بيلبس وعنده لبس"): a lobby icon opens it; the soldier comes
+  closer and wears each choice as it is touched. Four slots (shirt, trousers, boots, helmet),
+  camos (desert, woodland, night, urban, snow) and plain colours, our own print
+  (`assets/characters/nimr/textures/print_blobs.png`, made from noise). One shader
+  (`scenes/range/outfit.gdshader`) recolours NIMR's own garments, so no choice adds a texture to
+  the download. Worn whenever no team colours the soldier (the lobby, the battle, the free matches);
+  team matches keep the team camo. Sent to the server before the hello and passed on to every
+  client (protocol 33); bots dressed by their id, the same on every machine.
+
+**Test results** (Godot 4.7.2, cloud): unit 584 tests, 0 failed (new: `tests/unit/test_outfits.gd`).

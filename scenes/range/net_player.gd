@@ -1186,6 +1186,7 @@ func _process_timed(dt: float) -> void:
 			_soldier = SoldierModel.new()
 			_soldier.manner = SoldierModel.manner_for(peer_id)
 			_soldier.team = team
+			_soldier.outfit = outfit
 			_visual.add_child(_soldier)
 	# (Again every half second while so: a helmet or a vest put on adds meshes.)
 	if shadow_only != _shadow_only or (shadow_only and Engine.get_process_frames() % 30 == 0):
@@ -1203,6 +1204,7 @@ func _process_timed(dt: float) -> void:
 		_soldier = SoldierModel.new()
 		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
+		_soldier.outfit = outfit
 		_visual.add_child(_soldier)
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
 	# The drop is always watched from behind (PUBG's): the body falling, then the parachute.
@@ -1211,6 +1213,7 @@ func _process_timed(dt: float) -> void:
 		_soldier = SoldierModel.new()
 		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
+		_soldier.outfit = outfit
 		_visual.add_child(_soldier)
 	var tpp_want := 1.0 if (third_person or dropping) and alive and weapon.ads < 0.4 and not camera_held else 0.0
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
@@ -1841,6 +1844,7 @@ func set_third_person(on: bool) -> void:
 		_soldier = SoldierModel.new()
 		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
+		_soldier.outfit = outfit
 		_visual.add_child(_soldier)
 
 
@@ -1852,6 +1856,7 @@ func _build_visual() -> void:
 		_soldier = SoldierModel.new()
 		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
+		_soldier.outfit = outfit
 		_visual.add_child(_soldier)
 
 
@@ -1901,6 +1906,15 @@ func set_team(t: int) -> void:
 	team = t
 	if _soldier:
 		_soldier.set_team(t if look < 0 else look)
+
+
+## What this player wears outside team matches (Outfits; Range sets it: the local player's own
+## from the settings, the others' as the server passed them on, bots' by their id).
+var outfit := {}
+func set_outfit(o: Dictionary) -> void:
+	outfit = Outfits.clean(o)
+	if _soldier:
+		_soldier.set_outfit(outfit)
 
 
 ## The uniform worn, when it is not the team's (-1: the team's): a story's mercenaries wear their

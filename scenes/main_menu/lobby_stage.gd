@@ -9,6 +9,8 @@ var soldier: Node3D
 ## end screen puts the squad on a stage), their team's uniform, and all of them.
 var count := 1
 var team := 0
+## The player's own clothes (Outfits), worn by a lone soldier (the lobby); empty: the team's.
+var outfit := {}
 var soldiers: Array[Node3D] = []
 var _view: SubViewport
 ## Metres between soldiers in a line-up.
@@ -86,7 +88,9 @@ func _ready() -> void:
 
 	for i in count:
 		var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
-		s.set("team", team)
+		s.set("team", -1 if count == 1 and not outfit.is_empty() else team)
+		if count == 1 and not outfit.is_empty():
+			s.set_outfit(outfit)
 		world.add_child(s)
 		# Facing the camera (the model faces -Z), a little turned; side by side, LINE_GAP apart.
 		s.position.x = (i - (count - 1) * 0.5) * LINE_GAP
@@ -116,11 +120,32 @@ func _ready() -> void:
 	_cam.current = true
 
 
-func _process(_dt: float) -> void:
+## The wardrobe's closer look (as the phone shooters' wardrobes come up to the soldier): the
+## camera eases in to the soldier, a little to the side so the panels leave him clear.
+var close := false
+var _close_t := 0.0
+
+
+func _process(dt: float) -> void:
+	if count == 1 and _cam:
+		var want := 1.0 if close else 0.0
+		if _close_t != want:
+			_close_t = move_toward(_close_t, want, dt * 2.5)
+			var k := smoothstep(0.0, 1.0, _close_t)
+			_cam.position = Vector3(0.0, 1.3, 4.6).lerp(Vector3(0.0, 1.15, 3.3), k)
+			_cam.look_at(Vector3(0.0, 1.25, 0.0).lerp(Vector3(0.0, 1.0, 0.0), k))
 	for s in soldiers:
 		if s.has_method("animate"):
 			# Standing at ease, the rifle at the low ready.
 			s.animate(0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+## Dresses the lone soldier in `o` (the wardrobe's choice, shown as it is picked).
+func dress(o: Dictionary) -> void:
+	outfit = o
+	if soldier:
+		soldier.set("team", -1)
+		soldier.set_outfit(o)
 
 
 ## The share of this view's width between two soldiers of a line-up (to put their names under

@@ -182,6 +182,7 @@ func _begin() -> void:
 		# (Worn as they wear it: a story's mercenaries in their own uniform.)
 		var p: NetPlayer = session.players.get(id)
 		g.set_team(p.look if p and p.look >= 0 else (tdm.team_of(id) if tdm else -1))
+		g.set_outfit(p.outfit if p else {})
 		g.visible = true
 		_ghosts[id] = g
 	_hide_players(true)

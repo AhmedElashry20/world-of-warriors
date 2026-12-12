@@ -276,6 +276,12 @@ var _dropped: RigidBody3D
 var _rifle_rest := Transform3D.IDENTITY
 ## Uniform part ("body", "helmet", "equipment") -> its materials, so the team camo can be swapped.
 var _uniform := {}
+## What the soldier wears when no team colours him (Outfits; empty: the uniform as it comes).
+var outfit := {}
+## The surfaces that can be dressed (body, helmet): [MeshInstance3D, surface, part, standard
+## material, outfit material or null].
+var _dressable: Array = []
+const OUTFIT_SHADER := preload("res://scenes/range/outfit.gdshader")
 
 
 ## A soldier's manner from a seed (his peer id: the same on every machine, so everyone sees him the
@@ -386,6 +392,7 @@ func _wear_nimr(avatar: Node3D) -> void:
 	nimr = NimrModel.instantiate()
 	add_child(nimr)
 	NimrModel.set_team(nimr, team)
+	_dress_outfit()
 	# It faces +Z, as the Rocketbox avatar does.
 	nimr.rotation.y = PI
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
@@ -429,6 +436,7 @@ func set_kit(helmet: int, vest: int, pack: int) -> void:
 		NimrModel.set_team(nimr, team)
 	else:
 		NimrModel.set_kit(nimr, team, helmet, vest)
+	_dress_outfit()
 	for piece: Node3D in nimr.find_children("backpack", "Node3D", true, false):
 		piece.visible = pack != 0
 		# (A bigger pack for each level: about 0.5, 0.6 and 0.72 m.)
@@ -452,6 +460,49 @@ func set_team(t: int) -> void:
 	for part in _uniform:
 		for mat: StandardMaterial3D in _uniform[part]:
 			mat.albedo_texture = _albedo(part)
+	_dress_outfit()
+
+
+## Dresses the soldier in the outfit `o` (Outfits.clean's slots); worn whenever no team colours
+## him (team < 0).
+func set_outfit(o: Dictionary) -> void:
+	outfit = Outfits.clean(o)
+	if nimr:
+		# (Back to the team's colours and the kit first: a choice set back to "default".)
+		if _kit[0] < 0:
+			NimrModel.set_team(nimr, team)
+		else:
+			NimrModel.set_kit(nimr, team, _kit[0], _kit[1])
+	_dress_outfit()
+
+
+func _dress_outfit() -> void:
+	var tex := DIR % avatar_name
+	var wear := team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit) \
+			and ResourceLoader.exists(tex + "body_regions.png")
+	if nimr and team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit):
+		NimrModel.dress(nimr, outfit)
+	for d: Array in _dressable:
+		var mi: MeshInstance3D = d[0]
+		# (Under NIMR the Rocketbox body is hidden: not dressed.)
+		if not wear or nimr != null:
+			mi.set_surface_override_material(d[1], d[3])
+			continue
+		var part: String = d[2]
+		if d[4] == null:
+			var sm := ShaderMaterial.new()
+			sm.shader = OUTFIT_SHADER
+			sm.set_shader_parameter("albedo_tex", load(tex + "%s_albedo.jpg" % part))
+			sm.set_shader_parameter("normal_tex", load(tex + "%s_normal.png" % part))
+			sm.set_shader_parameter("rough_tex", load(tex + "%s_rough.jpg" % part))
+			if part == "body":
+				sm.set_shader_parameter("region_tex", load(tex + "body_regions.png"))
+			else:
+				sm.set_shader_parameter("use_regions", false)
+				sm.set_shader_parameter("cloth_range", Vector2(0.125, 0.709))
+			d[4] = sm
+		Outfits.apply(d[4], outfit, part == "body")
+		mi.set_surface_override_material(d[1], d[4])
 
 
 func _albedo(part: String) -> Texture2D:
@@ -1570,6 +1621,9 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 		mat.roughness = 1.0
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mi.set_surface_override_material(s, mat)
+		if part == "body" or part == "helmet":
+			_dressable.append([mi, s, part, mat, null])
+	_dress_outfit()
 
 
 func _invisible() -> StandardMaterial3D:

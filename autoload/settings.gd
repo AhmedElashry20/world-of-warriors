@@ -58,6 +58,8 @@ var touch_opacity: float = 0.75
 var touch_aim_sensitivity: float = 0.55
 ## How far a drag turns the view on a phone (1: LOOK_PER_PIXEL per pixel at 720 px height).
 var touch_look_sensitivity: float = 0.55
+## What the soldier wears outside team matches (Outfits: top, pants, shoes, head).
+var outfit := {"top": "default", "pants": "default", "shoes": "default", "head": "default"}
 var touch_left_fire: bool = true
 ## The on-screen buttons' icons: the owner's flat white ones (PUBG's look) or his realistic ones.
 var touch_real_icons: bool = false
@@ -175,6 +177,10 @@ func load_settings() -> void:
 	story_done = String(cf.get_value("story", "done", story_done))
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	story_difficulty = DifficultyLevels.normalize(cf.get_value("story", "difficulty", story_difficulty))
+	var worn := {}
+	for slot in Outfits.SLOTS:
+		worn[slot] = cf.get_value("outfit", slot, "default")
+	outfit = Outfits.clean(worn)
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
 
@@ -235,6 +241,8 @@ func save_settings() -> void:
 		cf.set_value("story", "difficulty", story_difficulty)
 	cf.set_value("touch", "gyro_sensitivity", touch_gyro_sensitivity)
 	cf.set_value("touch", "fire_sensitivity", touch_fire_sensitivity)
+	for slot in Outfits.SLOTS:
+		cf.set_value("outfit", slot, String(outfit.get(slot, "default")))
 	cf.save(PATH)
 
 

@@ -60,6 +60,24 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	# The wardrobe, dressed in --wow-outfit=top,pants,shoes,head (--wow-menu-wardrobe): one
+	# picture a slot.
+	if GameState.cli.has("menu-wardrobe"):
+		var worn := String(GameState.cli.get("outfit", "")).split(",")
+		var o := {}
+		for i in mini(worn.size(), Outfits.SLOTS.size()):
+			o[Outfits.SLOTS[i]] = worn[i]
+		Settings.outfit = Outfits.clean(o)
+		menu._stage.dress(Settings.outfit)
+		for slot in Outfits.SLOTS:
+			menu._ward_slot = slot
+			menu._show_wardrobe()
+			await get_tree().create_timer(0.8).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_wardrobe_%s.png" % slot))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The loadout panel over the lobby.
 	if GameState.cli.has("menu-loadout"):
 		menu._show_loadout()

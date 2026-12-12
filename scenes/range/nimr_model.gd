@@ -102,6 +102,21 @@ static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
 				mi.set_surface_override_material(s, mine)
 
 
+## Dresses NIMR under `node` in the wardrobe's outfit `o` (Outfits): the shirt, trousers, boots
+## and helmet in their chosen colours over whatever set_team / set_kit put on (a part taken off
+## by the kit stays off).
+static func dress(node: Node3D, o: Dictionary) -> void:
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s)
+			var name := String(src.resource_name) if src else ""
+			if not Outfits.NIMR_SLOTS.has(name) or mi.get_surface_override_material(s) == _clear and _clear != null:
+				continue
+			var m := Outfits.nimr_material(name, material(name) as StandardMaterial3D, o)
+			if m:
+				mi.set_surface_override_material(s, m)
+
+
 ## For measuring only (Settings.perf_off "nimr_parts"): the 23 parts on their 11 Skins, as in the file.
 static var as_file := false
 ## The parts merged (built once, shared by every NIMR).

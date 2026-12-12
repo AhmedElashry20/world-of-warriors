@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 32
+const PROTOCOL := 33
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -2409,6 +2409,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_peers.erase(id)
+	_outfits.erase(id)
 	var had_squad := _squads.has(id)
 	_squads.erase(id)
 	if had_squad:
@@ -2447,6 +2448,9 @@ func _rpc_hello(version: Variant) -> void:
 		_balance_bots()
 		if _squads.has(id):
 			_send_squad_mates()
+	if _outfits.has(id):
+		ps.player.set_outfit(_outfits[id])
+	_send_outfits()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
 	# (Its table at the next snapshot, not up to a second later.)
 	_board_phase = -1
@@ -2484,6 +2488,60 @@ func _rpc_squad(code: Variant) -> void:
 	var clean := Squads.clean(code)
 	if clean != "":
 		_squads[id] = clean
+
+
+## Peer id -> what that player wears (Outfits): on the server as each client sent it, on a
+## client as the server passed them on.
+var _outfits := {}
+
+
+## Server: a client's outfit (Outfits.pack), sent just before its hello (or again later).
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_outfit(packed: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var ps: _Peer = _peers.get(id)
+	if ps == null:
+		return
+	_outfits[id] = Outfits.unpack(packed)
+	if ps.player != null:
+		ps.player.set_outfit(_outfits[id])
+		_send_outfits()
+
+
+## Server: everyone's outfit to every client (on a join; a few bytes a player). The host's own
+## player, if it plays, too.
+func _send_outfits() -> void:
+	var ids := PackedInt32Array()
+	var flat := PackedInt32Array()
+	for id: int in players:
+		var p: NetPlayer = players[id]
+		if id < 0 or p == null or Outfits.is_default(p.outfit):
+			continue
+		ids.append(id)
+		flat.append_array(Outfits.pack(p.outfit))
+	for id: int in _peers:
+		var ps: _Peer = _peers[id]
+		if ps != null and ps.player != null and id != multiplayer.get_unique_id():
+			_rpc_outfits.rpc_id(id, ids, flat)
+
+
+## Client: the server's word on what the others wear (_send_outfits).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_outfits(ids: Variant, flat: Variant) -> void:
+	if typeof(ids) != TYPE_PACKED_INT32_ARRAY or typeof(flat) != TYPE_PACKED_INT32_ARRAY:
+		return
+	var n := Outfits.SLOTS.size()
+	if (flat as PackedInt32Array).size() != (ids as PackedInt32Array).size() * n or (ids as PackedInt32Array).size() > 128:
+		return
+	for i in (ids as PackedInt32Array).size():
+		var id: int = (ids as PackedInt32Array)[i]
+		var o := Outfits.unpack((flat as PackedInt32Array).slice(i * n, i * n + n))
+		_outfits[id] = o
+		var p: NetPlayer = players.get(id)
+		if p and not p.is_local:
+			p.set_outfit(o)
 
 
 ## This machine's squad mates (peer ids, Squads), as the server last told it: marked apart on the
@@ -5913,6 +5971,9 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
+	# Their clothes (the wardrobe): the player's own, a bot's by its id, another's as the server
+	# passed them on (_rpc_outfits; the uniform as it comes until then).
+	p.set_outfit(Settings.outfit if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
 	if local:
 		local_player = p
 		if _fx and p.camera:
@@ -5997,6 +6058,9 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 	var squad := Squads.clean(Settings.squad_code)
 	if squad != "":
 		_rpc_squad.rpc_id(1, squad)
+	# What this player wears (the wardrobe), before the hello that spawns him.
+	if not Outfits.is_default(Settings.outfit):
+		_rpc_outfit.rpc_id(1, Outfits.pack(Settings.outfit))
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 

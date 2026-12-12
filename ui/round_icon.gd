@@ -3,7 +3,7 @@ extends VBoxContainer
 ## A lobby icon (the owner, Dec 12: the big phone shooters' icons are easy on the eye): a round
 ## button with a thin light ring over a dark glass disc, a simple line drawing in it (our own:
 ## drawn here, no picture files), and a small caption under it. `kind` picks the drawing:
-## gear, help, globe, bag, squad, trophy, list, shirt, power.
+## gear, help, globe, bag, squad, trophy, list, shirt, pants, boot, helmet, power.
 
 signal pressed
 
@@ -11,6 +11,14 @@ var kind := "gear"
 var _button: Button
 var caption: Label
 const SIZE := 54.0
+## Ringed in gold: the one chosen of a row (the wardrobe's slot).
+var selected := false
+
+
+func set_selected(on: bool) -> void:
+	selected = on
+	if _button:
+		_button.queue_redraw()
 
 
 static func make(icon_kind: String, caption_key: String, on_press: Callable) -> RoundIcon:
@@ -45,7 +53,7 @@ func _draw_icon() -> void:
 	var rad := minf(b.size.x, b.size.y) * 0.5 - 1.5
 	var hover := b.is_hovered() or b.button_pressed
 	b.draw_circle(c, rad, Color(0.04, 0.05, 0.06, 0.55 if not hover else 0.72))
-	b.draw_arc(c, rad, 0.0, TAU, 48, Color(1, 1, 1, 0.55 if not hover else 0.9), 1.6, true)
+	b.draw_arc(c, rad, 0.0, TAU, 48, Color("e0b35a") if selected else Color(1, 1, 1, 0.55 if not hover else 0.9), 2.4 if selected else 1.6, true)
 	var ink := Color(1, 1, 1, 0.92)
 	var w := 2.0
 	var u := rad * 0.5  # the drawing's unit: half the ring's radius
@@ -105,6 +113,28 @@ func _draw_icon() -> void:
 				c + Vector2(u * 0.5, -u * 0.18), c + Vector2(u * 0.7, -u * 0.05), c + Vector2(u * 0.95, -u * 0.45),
 				c + Vector2(u * 0.32, -u * 0.8), c + Vector2(0, -u * 0.5), c + Vector2(-u * 0.32, -u * 0.8)])
 			b.draw_polyline(pts, ink, w, true)
+		"pants":
+			var pts := PackedVector2Array([
+				c + Vector2(-u * 0.6, -u * 0.85), c + Vector2(u * 0.6, -u * 0.85), c + Vector2(u * 0.75, u * 0.9),
+				c + Vector2(u * 0.22, u * 0.9), c + Vector2(0, -u * 0.2), c + Vector2(-u * 0.22, u * 0.9),
+				c + Vector2(-u * 0.75, u * 0.9), c + Vector2(-u * 0.6, -u * 0.85)])
+			b.draw_polyline(pts, ink, w, true)
+			b.draw_line(c + Vector2(-u * 0.6, -u * 0.6), c + Vector2(u * 0.6, -u * 0.6), ink, w * 0.8, true)
+		"boot":
+			var pts := PackedVector2Array([
+				c + Vector2(-u * 0.55, -u * 0.85), c + Vector2(u * 0.05, -u * 0.85), c + Vector2(u * 0.05, u * 0.15),
+				c + Vector2(u * 0.85, u * 0.4), c + Vector2(u * 0.9, u * 0.75), c + Vector2(-u * 0.6, u * 0.75),
+				c + Vector2(-u * 0.55, -u * 0.85)])
+			b.draw_polyline(pts, ink, w, true)
+			b.draw_line(c + Vector2(-u * 0.6, u * 0.55), c + Vector2(u * 0.9, u * 0.55), ink, w * 0.8, true)
+			for k in 3:
+				var y := -u * 0.55 + k * u * 0.3
+				b.draw_line(c + Vector2(-u * 0.2, y), c + Vector2(u * 0.05, y), ink, w * 0.7, true)
+		"helmet":
+			b.draw_arc(c + Vector2(0, u * 0.25), u * 0.85, PI, TAU, 24, ink, w, true)
+			b.draw_line(c + Vector2(-u * 1.0, u * 0.25), c + Vector2(u * 1.0, u * 0.25), ink, w, true)
+			b.draw_line(c + Vector2(-u * 0.55, u * 0.25), c + Vector2(-u * 0.55, u * 0.7), ink, w * 0.8, true)
+			b.draw_line(c + Vector2(u * 0.55, u * 0.25), c + Vector2(u * 0.55, u * 0.7), ink, w * 0.8, true)
 		"power":
 			b.draw_arc(c, u * 0.8, -PI * 0.32, PI * 1.32, 24, ink, w, true)
 			b.draw_line(c + Vector2(0, -u * 1.0), c + Vector2(0, -u * 0.1), ink, w, true)

@@ -1189,3 +1189,22 @@ squad.code_hint,Friend's code,كود صاحبك
 squad.join,Join,انضم
 squad.bad_code,That is not a squad code: six letters and numbers.,ده مش كود سكواد: ستة حروف وأرقام.
 squad.leave,Leave the squad,اخرج من السكواد
+wardrobe.title,Wardrobe,الخزانة
+wardrobe.slot_top,Top,القميص
+wardrobe.slot_pants,Trousers,البنطال
+wardrobe.slot_shoes,Boots,الحذاء
+wardrobe.slot_head,Helmet,الخوذة
+wardrobe.reset,Back to the issued uniform,الرجوع للزي الأصلي
+wardrobe.c_default,As issued,الأصلي
+wardrobe.c_desert,Desert,صحراوي
+wardrobe.c_woodland,Woodland,غابات
+wardrobe.c_night,Night,ليلي
+wardrobe.c_olive,Olive,زيتي
+wardrobe.c_navy,Navy,كحلي
+wardrobe.c_urban,Urban,حضري
+wardrobe.c_sand,Sand,رملي
+wardrobe.c_snow,Snow,ثلجي
+wardrobe.c_maroon,Maroon,عنابي
+wardrobe.c_black,Black,أسود
+wardrobe.c_brown,Brown,بني
+wardrobe.c_tan,Tan,بيج
