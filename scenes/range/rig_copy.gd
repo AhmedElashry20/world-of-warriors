@@ -137,6 +137,7 @@ static var _eye_frame := -1
 ## The first pair that is a finger (they come last in the map); -1: none.
 var _first_finger := -1
 var _posed_once := false
+var _fingers_once := false
 
 
 func _prepare() -> void:
@@ -223,7 +224,11 @@ func _copy_now() -> void:
 	if every > 1 and (frame + (turn if turn != 0 else get_instance_id())) % every != 0 and _posed_once:
 		return
 	_posed_once = true
-	var count := _pairs.size() if away <= FINGERS_WITHIN or _first_finger < 0 else _first_finger
+	# (Near, the fingers every other frame too: each keeps its turn on the hand, which is posed every
+	# frame, and a grip's curl a frame late is not seen.)
+	var fingers := away <= FINGERS_WITHIN and (frame + (turn if turn != 0 else get_instance_id())) % 2 == 0
+	var count := _pairs.size() if fingers or _first_finger < 0 or not _fingers_once else _first_finger
+	_fingers_once = _fingers_once or fingers
 	for i in count:
 		var pair: Array = _pairs[i]
 		var want := _to_dst * (src.get_bone_global_pose(pair[0]).basis.orthonormalized() * _k[i])

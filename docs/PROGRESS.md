@@ -13738,3 +13738,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   the right hand stays on the wound. tools/knocked_shot.gd also takes the crawl from the side 0.35 s apart
   (world-of-warriors-renders/soldiers/knocked_crawl_stroke.jpg). Tests: run_tests 609, city 517, movement
   95, 0 failed.
+
+### 2026-12-12 (night, feature/soldiers) — Near soldiers' fingers posed every other frame
+- RigCopy: within FINGERS_WITHIN (8 m) the 30 finger bones are copied to NIMR every other frame (the
+  soldier's turn); the 22 body bones still every frame. Each finger keeps its turn on the hand, so a grip
+  only curls a frame late (no change seen in a close reload, action_preview).
+- Cost (gait_cost, 20 soldiers all 4 m, the same hour, two runs each): copy to NIMR 0.59 / 0.65 ->
+  0.49 / 0.53 ms a frame (~17 % less).
+- tools/death_shot.gd (`--wow-death-shots=<dir>[,run]`: a soldier killed standing, seen from the side as
+  the ragdoll falls, 0 to 2.5 s) and its autoload hook: the fall checked, left as it is.
+- Tests: run_tests 609, city 517, movement 95, 0 failed.
