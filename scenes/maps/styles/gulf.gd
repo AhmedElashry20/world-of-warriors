@@ -40,6 +40,95 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["focus"] = g["focus"]
 	data["grown"] = true
 	data["gulf_grown"] = true
+	data["gulf_far"] = g.get("far", [])
+
+
+## How far past the grown city the footprints' boxes stand in for the skyline's (gulf_real.RING).
+const FAR_RING := 700.0
+
+
+## The skyline's squares the city round the grown one takes (no block of the importer's grid there).
+static func far_rect(map: Node) -> Rect2:
+	var size: Array = map.data["size"]
+	var half := Vector2(float(size[0]), float(size[1])) * 0.5 + Vector2(FAR_RING, FAR_RING)
+	return Rect2(-half, half * 2.0)
+
+
+## The city round the grown one, out to FAR_RING metres (the owner, Dec 12: from the plane a real
+## city, not squares): each Microsoft footprint there as its turned box, its height from the
+## importer's grid, in the skyline's own meshes (`put` picks the slice's SurfaceTool). The boxes
+## standing in a tall building's square (`taken`) or in the water are left out. Returns how many.
+static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Array, taken: Dictionary, sky: Dictionary) -> int:
+	var cell := float(sky["cell"])
+	var origin := Vector2(sky["origin"][0], sky["origin"][1])
+	var n := 0
+	for f: Array in map.data.get("gulf_far", []):
+		var mid := Vector2(float(f[0]), float(f[1]))
+		if taken.has(Vector2i(floori((mid.x - origin.x) / cell), floori((mid.y - origin.y) / cell))) or map._in_water(mid):
+			continue
+		var u := Vector2.from_angle(float(f[4]))
+		var v := Vector2(-u.y, u.x)
+		var hu := u * float(f[2]) * 0.5
+		var hv := v * float(f[3]) * 0.5
+		var poly := PackedVector2Array([mid - hu - hv, mid + hu - hv, mid + hu + hv, mid - hu + hv])
+		var h := hash(Vector2i(int(mid.x), int(mid.y)))
+		var col: Color = map._sky_colour(colours[posmod(h, colours.size())])
+		var top := maxf(snappedf(float(f[5]), map.SKY_FLOOR), map.SKY_FLOOR)
+		map._sky_prism(put.call(chunks, mid), poly, 0.0, top, col.darkened(float(h & 255) / 255.0 * 0.12))
+		n += 1
+	return n
+
+
+## The streets seen from far off (from the plane, the owner Dec 12): every street of the grown city
+## as a plain flat strip, in FLAT_CHUNK squares like the near streets (CityMap._streets), each
+## shown from where its near one stops (CityMap.set_view sets their range): the near ones end
+## at twice the detail distance and the city was boxes on bare sand past that. One material,
+## vertex colours, lifted with the distance as the water is (no flicker on the ground far off).
+## Clients only.
+static func far_streets(map: Node) -> Array:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/maps/far_street.gdshader")
+	var tools := {}
+	var road := Color(0.33, 0.32, 0.31)
+	var paved := Color(0.6, 0.55, 0.48)
+	for s: Dictionary in map.data["streets"]:
+		var kind := String(s["kind"])
+		if kind in ["footway", "path", "steps", "track", "cycleway"]:
+			continue
+		var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
+		var col := road if main or kind in ["residential", "service", "unclassified"] else paved
+		var pts: Array = s["pts"]
+		var hw := float(s["width"]) * 0.5
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.5 or map._in_water(a.lerp(b, 0.5)):
+				continue
+			var key := Vector2i(floori(a.x / map.FLAT_CHUNK), floori(a.y / map.FLAT_CHUNK))
+			var st: SurfaceTool = tools.get(key)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_material(mat)
+				tools[key] = st
+			var side := (b - a).normalized().orthogonal() * hw
+			# (A little longer at each end: the joints between pieces show no gap.)
+			var along := (b - a).normalized() * minf(hw, 3.0)
+			var q := [a - along - side, b + along - side, b + along + side, a - along + side]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(Vector3.UP)
+				st.set_color(col)
+				st.add_vertex(Vector3(q[k].x, 0.02, q[k].y))
+	var out: Array = []
+	for key: Vector2i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "FarStreets_%d_%d" % [key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+		var ab := mi.get_aabb()
+		out.append([mi, maxf(ab.size.x, ab.size.z) * 0.5])
+	return out
 
 
 ## Whether a house of `foot` m² standing at `c` carries a wind tower (barjeel): half the coral

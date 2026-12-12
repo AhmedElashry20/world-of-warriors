@@ -137,5 +137,10 @@ drawn from code, both by tools/assets/make_damascene_textures.py.
 Dubai and Deira (scenes/maps/styles/gulf.gd): the creek's abra and trading dhow
 (assets/models/gulf_abra_01, gulf_dhow_01) were modelled in Blender for World of Warriors by
 tools/assets/blender/props_gulf.py, with the CC0 Weathered Brown Planks, Old Planks 02 and Hessian
-230 sets credited above. The land and water round the two real districts were generated for World
-of Warriors by tools/maps/gulf_grow.py, round the OpenStreetMap streets and buildings credited above.
+230 sets credited above. The ground round the two real districts was built for World of Warriors
+by tools/maps/gulf_grow.py and tools/maps/gulf_real.py: the buildings past each district are
+Microsoft Global ML Building Footprints (2026-02-03 release, UnitedArabEmirates tile 123023130,
+ODbL 1.0, kept cut to each city in tools/maps/footprints/), the creek and the Gulf are worked out
+from where those footprints and the OpenStreetMap streets and buildings credited above leave the
+ground open, and the streets past each district follow the gaps between the footprints; the rest
+(where the footprints are missing) is generated.

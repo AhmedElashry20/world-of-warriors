@@ -44,6 +44,29 @@ func test_grown_round_the_creek() -> void:
 		c.free()
 
 
+## The ground round the districts from Microsoft's building footprints (tools/maps/gulf_real.py):
+## their shapes past the district, the other district's buildings across the creek, and the water
+## worked out from where nothing stands, the creek running through where it narrows by Al Ras.
+func test_real_footprints_and_creek() -> void:
+	var land := {"dubai": [], "deira": [Vector2(-920.0, 150.0)]}
+	var wet := {"dubai": [Vector2(-399.0, -228.0), Vector2(300.0, -330.0)], "deira": [Vector2(-600.0, 705.0), Vector2(-700.0, -300.0)]}
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, true)
+		var fp := 0
+		var across := 0
+		for b: Dictionary in c.data["buildings"]:
+			fp += 1 if int(b.get("fp", 0)) == 1 else 0
+			across += 1 if int(b.get("fp", 0)) == 2 else 0
+		check(fp > 300, "%s: footprints round the district (%d)" % [city, fp])
+		check(across > 30, "%s: the other district's buildings across the creek (%d)" % [city, across])
+		for at: Vector2 in wet[city]:
+			check(c._in_water(at), "%s: water at %s" % [city, at])
+		for at: Vector2 in land[city]:
+			check(not c._in_water(at), "%s: Al Shindagha is land at %s" % [city, at])
+		c.free()
+
+
 func test_wind_towers() -> void:
 	var coral := {"gulf": "coral"}
 	var block := {"gulf": "block"}

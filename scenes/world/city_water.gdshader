@@ -59,8 +59,11 @@ void fragment() {
 
 	// How far from the bank (metres): far where there is no rectangle.
 	float d = shore_reach;
-	if (shore_rect.z > 0.0) {
-		vec2 sd = texture(shore_tex, clamp((world_pos.xz - shore_rect.xy) / shore_rect.zw, 0.0, 1.0)).rg * shore_reach;
+	// (Past the rectangle the water is deep, as the vertex shader has it: the map's edge, clamped,
+	// was drawn on out to the horizon, straight lines of foam and a pale patch across Dubai's creek.)
+	vec2 at = (world_pos.xz - shore_rect.xy) / max(shore_rect.zw, vec2(0.001));
+	if (shore_rect.z > 0.0 && at.x >= 0.0 && at.y >= 0.0 && at.x <= 1.0 && at.y <= 1.0) {
+		vec2 sd = texture(shore_tex, at).rg * shore_reach;
 		d = sd.r;
 	}
 	float depth = smoothstep(0.3, shore_reach * 0.4, d);
