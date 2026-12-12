@@ -21,6 +21,24 @@ The script is plain `sh` (no Python): `servers.json` keeps one server per line f
 Debian container: two servers listening (7801, 7811); the Riyadh one killed (exit 137) was started again 5 s later
 and listened again, the other untouched.
 
+## Oracle Cloud (or any fresh Linux machine), on the machine itself
+
+The server pack alone, no export template, so it works on ARM (Ampere) machines too:
+
+    godot --headless --path . --export-pack "Linux Server" builds/server/world_of_warriors_server.pck
+
+(About 78 MB: the Linux Server preset leaves out every picture, sound, font and video, which a server
+never loads; tried 2026-12-12, nine servers loaded with no script error and a client joined.) Then on the
+machine:
+
+    curl -fsSL https://raw.githubusercontent.com/AhmedElashry20/world-of-warriors/main/tools/server/oracle_setup.sh -o setup.sh
+    sudo bash setup.sh <the .pck's path on the machine, or an https link to it>
+
+It installs Godot's own runtime for the CPU, opens the UDP ports in the machine's firewall (iptables or
+firewalld), and runs the servers as `world-of-warriors.service`. In the Oracle console the subnet's
+Security List needs an ingress rule too: source 0.0.0.0/0, UDP, ports 7801-7851. Under 4 GB of memory
+only the first two servers run.
+
 ## Deploy (from the Mac)
 
     sh tools/server/deploy.sh user@host --dry-run    # what it will do
@@ -44,7 +62,7 @@ with ufw when ufw is there, and (re)starts `world-of-warriors.service`. Then the
 
     [preset.2]  name="Linux Server"  platform="Linux"  dedicated_server=false  custom_features="dedicated"
     include_filter="localization/*.translation, data/maps/*.json, data/story/*.json, data/online/*.json, data/world/*.json"
-    exclude_filter="tests/*, tools/*, docs/*, reference/*, builds/*, *_2k.jpg, *_2k.png, *_2k.hdr, *.mp4, *.ogv"
+    exclude_filter="tests/*, tools/*, docs/*, reference/*, builds/*, unity/*, unreal/*, refs/*, backend/*, *.jpg, *.jpeg, *.png, *.webp, *.hdr, *.exr, *.wav, *.ogg, *.mp3, *.mp4, *.ogv, *.ttf, *.otf"
     export_path="builds/server/world_of_warriors_server.x86_64"   binary_format/embed_pck=false
 
 The phone presets' include_filter needs `data/online/*.json` too (the server list).

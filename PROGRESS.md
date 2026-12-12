@@ -22,3 +22,11 @@
 - Both renderers: the noon desert's far mountains (part of the sky panorama) were black cut-outs; the sky shader now draws the land on the horizon through haze (land_haze 0.6). Noon shade fill is a little bluer and less green, so beige walls in shade no longer read olive.
 - Picture: world-of-warriors-renders/progress-2026-12-11/forward_plus_on_before_after.jpg (left: the old look, right: Forward+ now; street, alley, inside a house).
 - Checks: unit 579 with 0 failed; match 45/45; movement 95/95; a compatibility render of the town still matches. Forward+ was only seen on the cloud's software Vulkan, not on a real graphics card.
+
+## 2026-12-12 - Server pack for the owner's Oracle Cloud machine; bot spawn fix
+
+- The owner has a free Oracle Cloud machine for a trial online server. New: tools/server/oracle_setup.sh, run on the machine with sudo. It takes the server pack (a path or an https link), installs Godot 4.7.2's own runtime for the machine's CPU (ARM or x86), opens the UDP ports in its firewall, and starts the servers as a systemd service. run_servers.sh can now run a plain Godot runtime with a pack (WOW_BIN, WOW_PACK), so ARM machines need no export template.
+- The Linux Server preset now leaves out pictures, sounds, fonts and video: the pack is 78 MB (630 MB with them).
+- Fixed: on the Riyadh operation's server, a bot placed before its team was set (team -1) made _team_spawn and _push_patrol index past their arrays, about two script errors a second. It now spawns like a free-for-all bot and keeps its own patrol.
+- Tried here: nine servers from the pack, no script errors; run_servers.sh with WOW_BIN and WOW_PACK; a client joined the Damascus team match on the pack's server. Not tried: the setup script on a real Oracle machine (needs the owner's machine).
+- Checks: unit 579 with 0 failed; operation 61/61; net 146/146.

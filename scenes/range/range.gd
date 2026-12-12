@@ -1034,6 +1034,10 @@ func _team_spawn(team: int) -> Vector3:
 	if story:
 		return story.spawn_for(team)
 	var points: Array = _team_points(team)
+	# (Someone not on a team yet, team -1, has no points: on the Riyadh operation's server a bot was
+	# placed before its team was set, and points[0] stopped the script, 2026-12-12.)
+	if points.is_empty():
+		return _ffa_spawn(-1)
 	# (A sample of them, not all: hundreds in an operation's area, each weighed against everyone.)
 	if points.size() > TEAM_SPAWN_TRIES:
 		points = points.duplicate()
@@ -1862,6 +1866,9 @@ func _bot_enemies(bot_id: int, cache := {}) -> Array:
 ## team's (cached per team): the teams push towards each other instead of wandering, so on a
 ## big map they meet in about the time they would in the town.
 func _push_patrol(patrol: PackedVector3Array, team: int) -> PackedVector3Array:
+	# (A bot with no team yet, -1, keeps its own patrol: 1 - team was index 2, 2026-12-12.)
+	if team < 0 or team > 1:
+		return patrol
 	var key := "%d_%d" % [team, patrol.size()]
 	if _push_cache.has(key):
 		return _push_cache[key]
