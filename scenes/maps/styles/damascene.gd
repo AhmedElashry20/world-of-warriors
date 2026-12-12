@@ -565,7 +565,9 @@ static func tiled_roofs(map: CityMap) -> int:
 		made += 1
 		if made % 30 == 7:
 			_spot(map, Vector3(c.x + 16.0, 9.0, c.y + 12.0), Vector3(c.x, float(b["height"]) * 0.7, c.y))
-		var key := Vector2i(floori(c.x / CityMap.CHUNK), floori(c.y / CityMap.CHUNK))
+		# (In the roof slabs' big cells: Beirut's grown district had 75 roof meshes, each drawn
+		# twice with its shadow; a few big ones cost a phone far less.)
+		var key := Vector2i(floori(c.x / ROOF_SLAB_CELL), floori(c.y / ROOF_SLAB_CELL))
 		var st: SurfaceTool = chunks.get(key)
 		if st == null and not map.server_only:
 			st = SurfaceTool.new()

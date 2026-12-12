@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Imports Beirut's or Damascus's district again from a newer OpenStreetMap extract (the BBBike
+extracts of 2026-12-06), so its streets carry their real names and its buildings OSM's newer
+footprints. The extract covers the whole city, so its ways and relations are first cut to the
+district's box (with a margin, so a street running out of it keeps its line), then import_city.py
+makes the map as for any district. What the old map had by hand stays: its play_half.
+
+    python3 -I tools/maps/levant_osm.py <city> <osm.json> <relations.json> <tile.csv.gz>
+
+(osm.json and relations.json from osm_xml_to_json.py; the tile is Microsoft's footprints.)
+
+Four passes over import_city's map:
+  * a church that came in as a mosque (its place-of-worship point) is a church, closed too;
+  * a villa or mansion OSM marks as a castle is a public building, not a fort;
+  * names a business carries (a hotel, a pharmacy, a bakery, a café) are taken off its building,
+    as public_name() would in a modern district: no real shop's or brand's name in the game;
+  * a building with a shop mapped inside it (shop=*, OSM) is a "commercial" one, so the street's
+    real shops get the style's shop fronts and signs (made-up words, no brands).
+ODbL 1.0: "© OpenStreetMap contributors", in CREDITS.md and the map's credits.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from import_city import CITIES, Frame, point_in, public_name  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+MARGIN = 0.003  # degrees, about 300 m
+# The districts' bounds before they grew (Dec 12): their skyline files were made round these.
+OLD_BBOX = {"damascus": (33.5080, 36.3010, 33.5140, 36.3100), "beirut": (33.8930, 35.4990, 33.9010, 35.5100)}
+
+
+def reframe_skyline(city, new, size):
+    """The skyline file (the rest of the city round the district, skyline.py) moved to the grown
+    district's frame: its squares and tall buildings shifted, and those now inside the district
+    (its own buildings stand there now) taken out. Done once: only while the map is the old size."""
+    path = ROOT / "data" / "maps" / f"{city}_skyline.json"
+    if city not in OLD_BBOX or not path.exists():
+        return
+    old = Frame(OLD_BBOX[city])
+    sky = json.loads(path.read_text(encoding="utf-8"))
+    sx = new.kx / old.kx
+    dx = (old.lon0 - new.lon0) * new.kx
+    dz = -(new.lat0 - old.lat0) * new.kz
+
+    def move(p):
+        return [round(p[0] * sx + dx, 1), round(p[1] + dz, 1)]
+
+    hw, hh = size[0] / 2, size[1] / 2
+    cell = float(sky["cell"])
+    sky["origin"] = move(sky["origin"])
+    ox, oz = sky["origin"]
+    cleared = 0
+    for r in range(int(sky["rows"])):
+        for c in range(int(sky["cols"])):
+            x0, z0 = ox + c * cell, oz + r * cell
+            if x0 < hw and x0 + cell > -hw and z0 < hh and z0 + cell > -hh:
+                i = r * int(sky["cols"]) + c
+                if sky["built"][i] or sky["height"][i]:
+                    cleared += 1
+                sky["built"][i] = 0
+                sky["height"][i] = 0
+    tall = []
+    for t in sky.get("tall", []):
+        t["poly"] = [move(q) for q in t["poly"]]
+        cx = sum(q[0] for q in t["poly"]) / len(t["poly"])
+        cz = sum(q[1] for q in t["poly"]) / len(t["poly"])
+        if not (abs(cx) < hw and abs(cz) < hh):
+            tall.append(t)
+    gone = len(sky.get("tall", [])) - len(tall)
+    sky["tall"] = tall
+    path.write_text(json.dumps(sky, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{city}_skyline: moved {dx:.1f}, {dz:.1f} m; {cleared} squares and {gone} tall buildings now in the district")
+
+
+def move_on_world_map(city, bbox):
+    """districts.json's middle of the district (districts_index.py's), for this district only."""
+    path = ROOT / "data" / "world" / "districts.json"
+    if not path.exists():
+        return
+    data = json.loads(path.read_text(encoding="utf-8"))
+    s, w, n, e = bbox
+    for row in data["districts"]:
+        if row.get("key") == city:
+            row["at"] = [round((s + n) / 2, 5), round((w + e) / 2, 5)]
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def clip(src, dst, bbox):
+    """A building with a corner in the box (as Overpass gives a box's), anything else with a
+    point within the margin of it."""
+    data = json.load(open(src, encoding="utf-8"))
+
+    def near(geom, m):
+        s, w, n, e = bbox
+        return any(s - m <= p["lat"] <= n + m and w - m <= p["lon"] <= e + m for p in geom)
+
+    def margin(tags):
+        return 0.0 if "building" in tags or tags.get("historic") in ("fort", "castle") else MARGIN
+
+    kept = []
+    for el in data.get("elements", []):
+        tags = el.get("tags", {})
+        if el["type"] == "node":
+            if near([el], MARGIN):
+                kept.append(el)
+        elif el["type"] == "way":
+            if el.get("geometry") and near(el["geometry"], margin(tags)):
+                kept.append(el)
+        elif any(m.get("geometry") and near(m["geometry"], margin(tags)) for m in el.get("members", [])):
+            kept.append(el)
+    data["elements"] = kept
+    json.dump(data, open(dst, "w", encoding="utf-8"))
+    return kept
+
+
+def main():
+    city, osm_path, rel_path, tile = sys.argv[1:5]
+    meta = CITIES[city]
+    path = ROOT / "data" / "maps" / f"{city}.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    if city in OLD_BBOX and [round(v) for v in old["size"]] == [round(v) for v in Frame(OLD_BBOX[city]).size()] \
+            and tuple(meta["bbox"]) != OLD_BBOX[city]:
+        reframe_skyline(city, Frame(meta["bbox"]), Frame(meta["bbox"]).size())
+        move_on_world_map(city, meta["bbox"])
+    with tempfile.TemporaryDirectory() as tmp:
+        osm, rel, out = Path(tmp, "osm.json"), Path(tmp, "rel.json"), Path(tmp, "out.json")
+        elements = clip(osm_path, osm, meta["bbox"])
+        clip(rel_path, rel, meta["bbox"])
+        subprocess.run([sys.executable, "-I", str(ROOT / "tools/maps/import_city.py"), city, str(osm), tile, str(out), str(rel)],
+                       check=True)
+        data = json.loads(out.read_text(encoding="utf-8"))
+    if "play_half" in old:
+        data = {"play_half": old["play_half"], **data}
+    if "focus" in old and "focus" not in data:
+        data["focus"] = old["focus"]
+    # A business's name off its building (no real shop names), unless a public place has it too.
+    business, public = set(), set()
+    for el in elements:
+        tags = el.get("tags", {})
+        names = {tags.get(k, "") for k in ("name", "name:en", "name:ar")} - {""}
+        if not names:
+            continue
+        (public if public_name(tags) else business).update(names)
+    business -= public
+    scrubbed = 0
+    for b in data["buildings"]:
+        if b.get("name") in business or b.get("name_ar") in business:
+            b["name"], b["name_ar"] = "", ""
+            scrubbed += 1
+    # A mansion OSM marks as a castle (Beirut's Sursock palaces, historic=castle): a fine house,
+    # not a fort with a courtyard to fight in.
+    for b in data["buildings"]:
+        label = (b.get("name", "") + " " + b.get("name_ar", "")).lower()
+        if b["kind"] == "fort" and any(w in label for w in ("villa", "house", "فيلا", "منزل")):
+            b["kind"] = "public"
+    # A church OSM gives as a place of worship's point (import_city makes those mosques): a church
+    # (Damascus's Mariamite Cathedral had a minaret), closed as the mosques are.
+    for b in data["buildings"]:
+        label = (b.get("name", "") + " " + b.get("name_ar", "")).lower()
+        if b["kind"] == "mosque" and any(w in label for w in ("church", "cathedral", "chapel", "كنيسة", "كاتدرائية", "كنيس")):
+            b["kind"] = "worship"
+    # A shop mapped inside a house: the house is a shop's.
+    fr = Frame(meta["bbox"])
+    shops = [fr.xz(el["lat"], el["lon"]) for el in elements
+             if el["type"] == "node" and "shop" in el.get("tags", {}) and fr.inside(el["lat"], el["lon"])]
+    made = 0
+    for b in data["buildings"]:
+        if b["kind"] != "house":
+            continue
+        xs = [q[0] for q in b["poly"]]
+        zs = [q[1] for q in b["poly"]]
+        for p in shops:
+            if min(xs) <= p[0] <= max(xs) and min(zs) <= p[1] <= max(zs) and point_in(p, b["poly"]):
+                b["kind"] = "commercial"
+                made += 1
+                break
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{city}: {len(data['buildings'])} buildings ({made} with shops), {len(data['streets'])} streets, "
+          f"{scrubbed} business names taken off, {len(shops)} shops mapped")
+
+
+if __name__ == "__main__":
+    main()
