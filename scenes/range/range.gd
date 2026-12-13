@@ -983,6 +983,10 @@ func _add_bot(id: int) -> void:
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
 	_bots[id] = BotBrain.new(p, 9001 + id if match_seed == 0 else hash([match_seed, 9001 + id]))
+	# The match's bot level (Settings, or --wow-bots-level): most bots weak, a few better.
+	var level := String(GameState.cli.get("bots-level", Settings.bot_difficulty))
+	var roll := float(hash([match_seed, id, "skill"]) % 1000) / 1000.0
+	(_bots[id] as BotBrain).skill = BotBrain.skill_for(level, roll)
 	# One bot in four carries the marksman rifle.
 	if -id % 4 == 3 and weapon_datas.size() > 2:
 		p.loadout.choose_primary(2)
@@ -7385,6 +7389,78 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 
 
+## Aim assist on touch (AimAssist, Settings.aim_assist): the nearest enemy to the crosshair that
+## can be seen slows the look, and aiming down the sights draws the aim onto them. Returns the look
+## to use; the pull turns _look_yaw and _look_pitch here.
+var _assist_ads := false
+var assist_target: NetPlayer = null
+func _aim_assist(look: Vector2, ads: bool) -> Vector2:
+	var began := ads and not _assist_ads
+	_assist_ads = ads
+	assist_target = null
+	var lp := local_player
+	if not Settings.aim_assist or lp == null or not lp.alive or lp.in_vehicle != 0 or lp.in_plane or lp.freefall or lp.chute:
+		return look
+	var me_id := lp.peer_id
+	var eye := lp.eye_position()
+	var best: NetPlayer = null
+	var best_off := Vector2.INF
+	var best_d := 0.0
+	for id: int in players:
+		var p: NetPlayer = players[id]
+		if p == lp or not p.alive or (tdm and tdm.team_of(id) == tdm.team_of(me_id)):
+			continue
+		var to := p.global_position + Vector3(0.0, p.eye_height() - 0.35, 0.0) - eye
+		var d := to.length()
+		if d < 0.5 or d > AimAssist.REACH:
+			continue
+		var off := Vector2(wrapf(atan2(-to.x, -to.z) - _look_yaw, -PI, PI), atan2(to.y, Vector2(to.x, to.z).length()) - _look_pitch)
+		if off.length() < maxf(2.0 * AimAssist.radius(d), AimAssist.SNAP_WITHIN) and off.length() < best_off.length():
+			best = p
+			best_off = off
+			best_d = d
+	if best == null:
+		return look
+	var chest := best.global_position + Vector3(0.0, best.eye_height() - 0.35, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(eye, chest)
+	q.exclude = [lp.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var blocked: bool = not hit.is_empty() and hit["collider"] != best and not (hit["collider"] is Node and best.is_ancestor_of(hit["collider"]))
+	if blocked or smoke_between(eye, chest):
+		return look
+	assist_target = best
+	var pulled := AimAssist.pull(best_off, best_d, began, ads, _tick_dt())
+	_look_yaw += pulled.x
+	_look_pitch = clampf(_look_pitch + pulled.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+	return look * AimAssist.slow_factor(best_off.length(), best_d)
+
+
+## True when the middle of the screen is on an enemy in sight (not a teammate), up to
+## CROSSHAIR_REACH metres: the crosshair turns red then (RangeHud).
+const CROSSHAIR_REACH := 300.0
+func enemy_under_crosshair() -> bool:
+	var lp := local_player
+	if lp == null or not lp.alive or lp.camera == null:
+		return false
+	var from := lp.camera.global_position
+	var to := from - lp.camera.global_basis.z * CROSSHAIR_REACH
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.exclude = [lp.get_rid()]
+	q.collide_with_areas = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not hit["collider"] is Node:
+		return false
+	var n: Node = hit["collider"]
+	while n != null and not n is NetPlayer:
+		n = n.get_parent()
+	if n == null or n == lp or not (n as NetPlayer).alive:
+		return false
+	var id := (n as NetPlayer).peer_id
+	if tdm and tdm.team_of(id) == tdm.team_of(lp.peer_id):
+		return false
+	return not smoke_between(from, hit["position"])
+
+
 func _sample_input() -> NetInput:
 	_follow_pickup()
 	if input_source.is_valid():
@@ -7393,14 +7469,16 @@ func _sample_input() -> NetInput:
 	if touch:
 		if touch.visible:
 			free_look += touch.take_free_look() if _free_look_allowed() else Vector2.ZERO
+			touch.scoped = local_player != null and local_player.weapon.data.scope
 			var look := touch.take_look()
-			_look_yaw += look.x
-			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 			f.move = touch.move
 			f.buttons = touch.buttons()
 			f.buttons |= NetInput.SMOKE if touch.smoke else 0
 			f.buttons |= NetInput.FLASH if touch.flash else 0
-			f.buttons = auto_trigger(f.buttons)
+			f.buttons = auto_trigger(f.buttons) | NetInput.TOUCH
+			look = _aim_assist(look, f.buttons & NetInput.AIM != 0)
+			_look_yaw += look.x
+			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 		f.yaw = wrapf(_look_yaw, -PI, PI)
 		f.pitch = _look_pitch
 		return f

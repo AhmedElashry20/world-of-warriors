@@ -111,6 +111,9 @@ var _btn_alpha := 1.0
 ## Movement, -1..1 each (y forward is negative, as the move_forward action).
 var move := Vector2.ZERO
 var aiming := false
+## The weapon held has a magnifying scope (set by the range each tick): aimed in, the look turns
+## by the scope's own setting (Settings.touch_scope_sensitivity) in place of the sights'.
+var scoped := false
 var crouching := false
 var proning := false
 var firing := false
@@ -483,7 +486,7 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 		var k := LOOK_PER_PIXEL / _scale() * Settings.touch_look_sensitivity
 		# Slower while aiming, as the phone shooters' "ADS sensitivity".
 		if aiming:
-			k *= Settings.touch_aim_sensitivity
+			k *= Settings.touch_scope_sensitivity if scoped else Settings.touch_aim_sensitivity
 		# And while firing, its own share (to hold the recoil down with the thumb).
 		if firing:
 			k *= Settings.touch_fire_sensitivity

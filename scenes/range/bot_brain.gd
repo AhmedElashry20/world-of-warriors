@@ -150,9 +150,54 @@ var _cover_lean := 0
 ## Leaning out now (-1 left, 1 right, 0 not).
 var _lean_now := 0
 var _aim_error := Vector2.ZERO
+## The wander of the aim on top of _aim_error (sway_for), drifting to a new goal every SWAY_EVERY s.
+var _sway := Vector2.ZERO
+var _sway_goal := Vector2.ZERO
+var _sway_left := 0.0
+const SWAY_EVERY := 0.25
+## This contact's reaction time (reaction_for), and whether it is fought carelessly.
+var _react := 0.75
+var careless := false
 ## How good a shot (1: as before). Lower: the first aim further off, closing slower, and a slower
 ## reaction (a story's mercenaries, as console campaigns make their enemies easier than players).
 var skill := 1.0
+
+
+## A match bot's skill at a difficulty (Settings.bot_difficulty), from `roll` (0..1, one per bot):
+## as PUBG Mobile's bots, most are weak and a few (the top share) better. Hard is as the bots were
+## before the levels (1.0) and a little more.
+const LEVEL_SKILL := {
+	"easy": [0.8, Vector2(0.5, 0.65), Vector2(0.7, 0.9)],
+	"normal": [0.7, Vector2(0.65, 0.85), Vector2(0.9, 1.05)],
+	"hard": [0.6, Vector2(0.9, 1.05), Vector2(1.1, 1.3)],
+}
+static func skill_for(difficulty: String, roll: float) -> float:
+	var lv: Array = LEVEL_SKILL.get(difficulty, LEVEL_SKILL["easy"])
+	var r := clampf(roll, 0.0, 1.0) if is_finite(roll) else 0.0
+	var weak: float = lv[0]
+	if r < weak:
+		var w: Vector2 = lv[1]
+		return lerpf(w.x, w.y, r / weak)
+	var g: Vector2 = lv[2]
+	return lerpf(g.x, g.y, (r - weak) / (1.0 - weak))
+
+
+## Seconds from first seeing someone to the first shot (as PUBG Mobile's bots, about 0.4-0.8 s;
+## a weaker bot a little slower, a better one quicker).
+static func reaction_for(skill_now: float, roll: float) -> float:
+	return lerpf(0.4, 0.8, clampf(roll, 0.0, 1.0)) * clampf(1.15 - 0.35 * skill_now, 0.7, 1.1)
+
+
+## How far off (radians, one standard deviation) the aim keeps wandering while the bot holds a
+## target: more the further it is, and when either of them is moving; less for a better shot.
+static func sway_for(dist: float, target_speed: float, own_speed: float, skill_now: float) -> float:
+	return (0.004 + dist * 0.00015 + target_speed * 0.008 + own_speed * 0.012) / maxf(skill_now, 0.1)
+
+
+## The chance a bot fights a contact carelessly: no cover, reloading where it stands (a weak bot
+## does, as PUBG Mobile's do; from skill 0.9 up none does).
+static func careless_chance(skill_now: float) -> float:
+	return clampf(0.9 - skill_now, 0.0, 0.6)
 var _yaw := 0.0
 var _pitch := 0.0
 var _look_around := 0.0
@@ -478,6 +523,8 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 			_seen_for = 0.0
 			var spread := (0.08 + best_d * 0.0025) / skill
 			_aim_error = Vector2(_rng.randfn(0.0, spread), _rng.randfn(0.0, spread * 0.6))
+			_react = reaction_for(skill, _rng.randf())
+			careless = _rng.randf() < careless_chance(skill)
 			_crouch = best_d > 20.0 and _rng.randf() < 0.4
 		target = best
 		last_known = best.global_position
@@ -665,11 +712,19 @@ func _fight(dt: float) -> int:
 	_aim_error *= exp(-1.0 * dt * skill)
 	var w := body.weapon
 	var dist := body.global_position.distance_to(last_known)
+	# The aim never settles dead on: it wanders, more far off and on the move.
+	_sway_left -= dt
+	if _sway_left <= 0.0:
+		_sway_left = SWAY_EVERY
+		var t_speed := Vector2(target.velocity.x, target.velocity.z).length() if target else 0.0
+		var sd := sway_for(dist, t_speed, Vector2(body.velocity.x, body.velocity.z).length(), skill)
+		_sway_goal = Vector2(_rng.randfn(0.0, sd), _rng.randfn(0.0, sd * 0.7))
+	_sway = _sway.lerp(_sway_goal, 1.0 - exp(-6.0 * dt))
 	if dist > 14.0:
 		buttons |= NetInput.AIM
 	if w.ammo == 0 or (w.ammo < 8 and (not _visible or _hiding)):
 		return buttons | NetInput.RELOAD
-	if not _visible or _seen_for < REACTION / skill or w.is_reloading() or _hiding or _blind_left > 0.0:
+	if not _visible or _seen_for < _react or w.is_reloading() or _hiding or _blind_left > 0.0:
 		return buttons
 	# Fire only roughly on target: bursts, then a pause for the recoil to settle.
 	var on_target := absf(wrapf(_yaw - _desired_yaw(), -PI, PI)) < 0.08
@@ -678,6 +733,9 @@ func _fight(dt: float) -> int:
 	elif on_target:
 		if _fire_left <= 0.0:
 			_fire_left = _rng.randf_range(0.18, 0.45) if dist > 25.0 else _rng.randf_range(0.3, 0.7)
+			# The first shots of a burst go wide, and close in as it holds on.
+			var kick := (0.012 + dist * 0.0006) / maxf(skill, 0.1)
+			_aim_error += Vector2(_rng.randfn(0.0, kick), _rng.randfn(0.0, kick * 0.6))
 		_fire_left -= dt
 		buttons |= NetInput.FIRE
 		if _fire_left <= 0.0:
@@ -715,7 +773,9 @@ func _combat_step(dt: float) -> Vector3:
 	if _cover_check <= 0.0:
 		_cover_check = 2.5
 		# Keep the cover while it still hides us from where the player is; else look again.
-		if _cover == Vector3.INF or not _covers(_cover):
+		if careless:
+			_cover = Vector3.INF
+		elif _cover == Vector3.INF or not _covers(_cover):
 			_cover = _find_cover() if d > NEAR else Vector3.INF
 			_cover_lean = _cover_kind(_cover) if _cover != Vector3.INF and _cover_kind(_cover) != 2 else 0
 	_lean_now = 0
@@ -813,8 +873,8 @@ func _aim_point() -> Vector3:
 		var flight := chest.distance_to(body.eye_position()) / speed
 		chest += Vector3(target.velocity.x, 0.0, target.velocity.z) * flight + Vector3(0.0, 0.5 * 9.8 * flight * flight, 0.0)
 	var to := chest - body.eye_position()
-	var yaw := atan2(-to.x, -to.z) + _aim_error.x
-	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y
+	var yaw := atan2(-to.x, -to.z) + _aim_error.x + _sway.x
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y + _sway.y
 	return body.eye_position() + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 10.0
 
 

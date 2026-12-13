@@ -61,6 +61,9 @@ var voice_mic: bool = false
 var touch_size: float = 1.0
 var touch_opacity: float = 0.75
 var touch_aim_sensitivity: float = 0.55
+## Aimed in through a magnifying scope (TouchControls.scoped): its own share, as the phone shooters'
+## scope sensitivity.
+var touch_scope_sensitivity: float = 0.45
 ## How far a drag turns the view on a phone (1: LOOK_PER_PIXEL per pixel at 720 px height).
 var touch_look_sensitivity: float = 0.55
 ## What the soldier wears outside team matches (Outfits: top, pants, shoes, head).
@@ -100,6 +103,13 @@ var story_done: String = ""
 var lobby_story: String = ""
 ## The difficulty level of the story (DifficultyLevels id): sent with Start, the server checks it.
 var story_difficulty: String = "normal"
+## How good the bots of a match are (BotBrain.skill_for): "easy" (the default, as PUBG Mobile's
+## early matches), "normal" or "hard".
+var bot_difficulty: String = "easy"
+const BOT_LEVELS := ["easy", "normal", "hard"]
+## Aim assist on touch (NetPlayer.aim_assist_turn): the look slows over an enemy and aiming down
+## the sights draws it a little onto them.
+var aim_assist: bool = true
 var touch_gyro_sensitivity: float = 1.0
 ## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
 ## speed while aiming, the turn acceleration and the look speed while firing, set together.
@@ -178,6 +188,7 @@ func load_settings() -> void:
 	touch_size = clampf(_num(cf.get_value("touch", "size", touch_size), touch_size), 0.7, 1.4)
 	touch_opacity = clampf(_num(cf.get_value("touch", "opacity", touch_opacity), touch_opacity), 0.3, 1.0)
 	touch_aim_sensitivity = clampf(_num(cf.get_value("touch", "aim_sensitivity", touch_aim_sensitivity), touch_aim_sensitivity), 0.2, 1.0)
+	touch_scope_sensitivity = clampf(_num(cf.get_value("touch", "scope_sensitivity", touch_scope_sensitivity), touch_scope_sensitivity), 0.1, 1.0)
 	touch_left_fire = cf.get_value("touch", "left_fire", touch_left_fire) == true
 	touch_real_icons = cf.get_value("touch", "real_icons", touch_real_icons) == true
 	touch_icon_style = clampi(int(_num(cf.get_value("touch", "icon_style", 2 if touch_real_icons else 0), 0)), 0, 2)
@@ -198,6 +209,10 @@ func load_settings() -> void:
 	story_done = String(cf.get_value("story", "done", story_done))
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	story_difficulty = DifficultyLevels.normalize(cf.get_value("story", "difficulty", story_difficulty))
+	bot_difficulty = String(cf.get_value("match", "bots", bot_difficulty))
+	if not bot_difficulty in BOT_LEVELS:
+		bot_difficulty = "easy"
+	aim_assist = bool(cf.get_value("touch", "aim_assist", aim_assist))
 	var worn := {}
 	for slot in Outfits.SLOTS:
 		worn[slot] = cf.get_value("outfit", slot, "default")
@@ -244,6 +259,7 @@ func save_settings() -> void:
 	cf.set_value("touch", "size", touch_size)
 	cf.set_value("touch", "opacity", touch_opacity)
 	cf.set_value("touch", "aim_sensitivity", touch_aim_sensitivity)
+	cf.set_value("touch", "scope_sensitivity", touch_scope_sensitivity)
 	cf.set_value("touch", "left_fire", touch_left_fire)
 	cf.set_value("touch", "real_icons", touch_real_icons)
 	cf.set_value("touch", "icon_style", touch_icon_style)
@@ -253,6 +269,8 @@ func save_settings() -> void:
 	cf.set_value("touch", "turn_accel", touch_turn_accel)
 	cf.set_value("touch", "fire_mode", touch_fire_mode)
 	cf.set_value("touch", "gyro", touch_gyro)
+	cf.set_value("touch", "aim_assist", aim_assist)
+	cf.set_value("match", "bots", bot_difficulty)
 	cf.set_value("lobby", "mode", lobby_mode)
 	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("lobby", "squad", lobby_squad)
@@ -351,6 +369,8 @@ func set_value(key: String, value: Variant) -> void:
 			touch_opacity = clampf(float(value), 0.3, 1.0)
 		"touch_aim_sensitivity":
 			touch_aim_sensitivity = clampf(float(value), 0.2, 1.0)
+		"touch_scope_sensitivity":
+			touch_scope_sensitivity = clampf(float(value), 0.1, 1.0)
 		"touch_left_fire":
 			touch_left_fire = bool(value)
 		"touch_real_icons":
@@ -387,6 +407,10 @@ func set_value(key: String, value: Variant) -> void:
 			story_difficulty = DifficultyLevels.normalize(value)
 		"touch_gyro":
 			touch_gyro = clampi(int(value), 0, 2)
+		"bot_difficulty":
+			bot_difficulty = String(value) if String(value) in BOT_LEVELS else "easy"
+		"aim_assist":
+			aim_assist = bool(value)
 		"touch_gyro_sensitivity":
 			touch_gyro_sensitivity = clampf(float(value), 0.3, 3.0)
 		"touch_fire_sensitivity":

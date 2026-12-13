@@ -1300,3 +1300,9 @@ touch.button_size,Size,الحجم
 touch.button_alpha,See-through,الشفافية
 op.squad_kills,{n} kills,{n} قتلات
 wardrobe.spin_hint,Drag to turn your soldier,اسحب عشان تلف الجندي
+settings.bot_difficulty,Bot level,مستوى البوتات
+settings.bots_easy,Easy,سهل
+settings.bots_normal,Normal,عادي
+settings.bots_hard,Hard,صعب
+settings.aim_assist,Aim assist,مساعدة التنشين
+settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب

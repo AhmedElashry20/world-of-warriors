@@ -117,6 +117,7 @@ func _ready() -> void:
 	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
 	_toggle("settings.invert_y", Settings.invert_y, "invert_y")
 	if TouchControls.wanted():
+		_toggle("settings.aim_assist", Settings.aim_assist, "aim_assist")
 		# Sensitivity presets: low / medium / high set the four look sliders below; "custom" when
 		# they have been moved by hand.
 		var names := ["low", "medium", "high", "custom"]
@@ -131,6 +132,7 @@ func _ready() -> void:
 		pr.set_item_disabled(3, true)
 		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")
 		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
+		_slider("settings.touch_scope_sensitivity", 0.1, 1.0, 0.05, Settings.touch_scope_sensitivity, "touch_scope_sensitivity")
 		_slider("settings.touch_turn_accel", 0.0, 1.0, 0.05, Settings.touch_turn_accel, "touch_turn_accel")
 		_slider("settings.touch_fire_sensitivity", 0.3, 1.5, 0.05, Settings.touch_fire_sensitivity, "touch_fire_sensitivity")
 		_choice("settings.touch_fire_mode", ["settings.fire_advanced", "settings.fire_simple", "settings.fire_ads"], Settings.touch_fire_mode,
@@ -154,6 +156,10 @@ func _ready() -> void:
 	_tiles("settings.language", ["العربية", "English"], 0 if Settings.language == "ar" else 1,
 			func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"), false)
 	_toggle("settings.screen_shake", Settings.screen_shake, "screen_shake")
+	# How good the bots of a match are (easy by default, as PUBG Mobile's first matches).
+	_tiles("settings.bot_difficulty", ["settings.bots_easy", "settings.bots_normal", "settings.bots_hard"],
+			Settings.BOT_LEVELS.find(Settings.bot_difficulty),
+			func(i: int) -> void: Settings.set_value("bot_difficulty", Settings.BOT_LEVELS[i]))
 
 	show_tab(last_tab)
 	Settings.changed.connect(_refresh_values)

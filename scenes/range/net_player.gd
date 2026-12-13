@@ -534,8 +534,10 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if tired:
 			tired.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
 			input = tired
-	loadout.kick_factor = cfg.wound_arm_kick if arm_wound else 1.0
-	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0)
+	var thumb := input.has(NetInput.TOUCH)
+	loadout.kick_factor = (cfg.wound_arm_kick if arm_wound else 1.0) * (TOUCH_KICK if thumb else 1.0)
+	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0) \
+			* (TOUCH_SPREAD if thumb else 1.0)
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
@@ -1901,6 +1903,9 @@ func _place_tpp_camera() -> void:
 ## player through the wall from inside (the owner's phone, Dec 13: "you see the houses from inside";
 ## tools/tpp_wall_check.gd: Damascus 17 of 5616 views by its walls). It stops HOUSE_MARGIN short of
 ## the first footprint along the way.
+## On a touch screen (NetInput.TOUCH) the kick is this share of a mouse's, and the spread this.
+const TOUCH_KICK := 0.65
+const TOUCH_SPREAD := 0.8
 const HOUSE_MARGIN := 0.35
 const HOUSE_STEP := 0.15
 

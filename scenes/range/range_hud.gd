@@ -1050,6 +1050,12 @@ func _draw_overlay() -> void:
 	_draw_grenade_warnings(p, c)
 	# Crosshair gap shows the real spread cone; it fades out while aiming down sights.
 	var vis := (1.0 - (p.viewmodel.aim_shown if p.viewmodel else p.weapon.ads)) * (0.0 if p.sprinting else 1.0)
+	# Over an enemy the crosshair turns red (and a red dot shows aimed in, through a red dot too).
+	var on_enemy: bool = session.has_method("enemy_under_crosshair") and session.enemy_under_crosshair()
+	var mark := Color(1.0, 0.18, 0.12, 0.95) if on_enemy else Color(1, 1, 1, 0.9)
+	if on_enemy and vis <= 0.02 and not (p.weapon.data.scope and p.viewmodel and p.viewmodel.aim_shown > SCOPE_IN):
+		_crosshair.draw_circle(c, 3.5, Color(0, 0, 0, 0.5))
+		_crosshair.draw_circle(c, 2.2, mark)
 	if vis > 0.02 and p.camera:
 		var across := size.x if p.camera.keep_aspect == Camera3D.KEEP_WIDTH else size.y
 		var focal := (across * 0.5) / tan(deg_to_rad(p.camera.fov) * 0.5)
@@ -1057,7 +1063,7 @@ func _draw_overlay() -> void:
 		var arm := 9.0
 		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(0, 0, 0, 0.5 * vis), 3.0)
-			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(1, 1, 1, 0.9 * vis), 1.5)
+			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(mark.r, mark.g, mark.b, mark.a * vis), 2.0 if on_enemy else 1.5)
 	if _hit_t > 0.0:
 		var t := _hit_t / HITMARK_TIME
 		var col := Color(1.0, 0.25, 0.2, t) if _hit_kill else (Color(1.0, 0.85, 0.3, t) if _hit_head else Color(1, 1, 1, t))

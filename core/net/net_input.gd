@@ -36,7 +36,10 @@ const TAC_SPRINT := 131072
 const BOOST := 262144
 ## Pressed: release the falcon at where the look meets the world (FalconSim; docs/IDEAS.md 1).
 const FALCON := 524288
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST | FALCON
+## Played on a touch screen: the weapon kicks and spreads less (NetPlayer.TOUCH_KICK, TOUCH_SPREAD),
+## as mobile shooters ease them for a thumb against a mouse.
+const TOUCH := 1048576
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST | FALCON | TOUCH
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 
