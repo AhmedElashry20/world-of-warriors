@@ -139,9 +139,9 @@ The sandbag fighting position, the Najdi mud gate and the souq stall
 Warriors by tools/assets/blender/make_props.py; their textures are copies of the CC0 sets credited
 above (Poly Haven).
 
-The lean buttons' pictures (assets/ui/icons_line and assets/ui/icons, btn_peek_left.png and
-btn_peek_right.png: a soldier leaning to one side under a curved arrow) were drawn for World of
-Warriors by tools/ui/make_lean_icons.py.
+The stance buttons' pictures (assets/ui/icons_line and assets/ui/icons: btn_peek_left.png and
+btn_peek_right.png, a soldier leaning to one side under a curved arrow; btn_kneel.png, down on one
+knee; btn_lie.png, lying flat) were drawn for World of Warriors by tools/ui/make_stance_icons.py.
 
 The Cairene districts' street props, a foul cart, a kiosk, a water-jar stand, a tea seller's
 corner, an Al-Muizz copper and lantern seller's table, a Downtown street seller's table and a

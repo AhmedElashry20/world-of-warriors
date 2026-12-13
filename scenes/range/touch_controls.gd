@@ -632,8 +632,9 @@ func _draw() -> void:
 		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
 		# the talk button gold when it talks to the squad, as the squad's markers).
 		var lit := Color(0.91, 0.72, 0.29, 0.5 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.4 * a)
-		# A lean stays on after the finger lifts: its disc lit deeper, so it shows it is still held.
-		if on and b[0] in ["lean_l", "lean_r"]:
+		# A stance (a lean, down on one knee, lying) stays on after the finger lifts: its disc lit
+		# deeper, so it shows it is still held.
+		if on and b[0] in STANCES:
 			lit = Color(0.95, 0.45, 0.1, 0.72 * a)
 		_disc(c, r, lit if on else fill_b)
 		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
@@ -644,7 +645,8 @@ func _draw() -> void:
 	for item: Array in shown_now:
 		var b: Array = item[0]
 		_btn_alpha = button_alpha(b[0])
-		_btn_held = (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0)
+		_btn_held = (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) \
+				or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning)
 		_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
 	_btn_held = false
@@ -679,10 +681,12 @@ func next_throwable() -> void:
 
 ## The owner's icons for the buttons (white on clear, assets/ui/icons); a button with none, or
 ## whose icon is missing, keeps the shape drawn below. The throwable's button shows the one chosen.
-const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_crouch",
-	"prone": "btn_prone", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
+const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_kneel",
+	"prone": "btn_lie", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
 	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic",
 	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right"}
+## The realistic style keeps the owner's own stance pictures (it has none drawn here).
+const REAL_NAMES := {"btn_kneel": "btn_crouch", "btn_lie": "btn_prone"}
 var _button_icons := {}
 var _icon_regions := {}
 
@@ -701,7 +705,7 @@ func _icon_for(kind: String) -> Texture2D:
 		return null
 	# The thin line pictures (the default), the owner's flat white ones or his realistic ones, as
 	# chosen in the settings; a style without this picture falls back to his flat one.
-	var real := "res://assets/ui/icons_real/%s.png" % name
+	var real := "res://assets/ui/icons_real/%s.png" % String(REAL_NAMES.get(name, name))
 	var line := "res://assets/ui/icons_line/%s.png" % name
 	if Settings.touch_icon_style == 2 and ResourceLoader.exists(real):
 		name = "real:" + name
@@ -805,7 +809,9 @@ func _flush_atlas() -> void:
 		_atlas_dirty = false
 
 
-## Whether the button being drawn is held on (a lean): its picture is lit full, not only its disc.
+## The buttons that stay on once pressed (stances): lit deeper while on, the picture full white.
+const STANCES := ["lean_l", "lean_r", "crouch", "prone"]
+## Whether the button being drawn is a stance held on: its picture is lit full, not only its disc.
 var _btn_held := false
 
 
@@ -828,7 +834,7 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
 		# (The lying figure is long and flat: it takes 75% across, to be seen.)
-		# A lean held on: its soldier full white on the deep orange disc, so it reads as held at a glance.
+		# A stance held on: its soldier full white on the deep orange disc, so it reads as held at a glance.
 		if _btn_held:
 			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
 		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else (1.25 if kind in ["lean_l", "lean_r"] else 1.1))) / maxf(region.size.x, region.size.y)

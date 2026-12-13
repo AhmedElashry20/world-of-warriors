@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The lean (peek) buttons' pictures, made here (no outside art): a soldier in a helmet standing
-with his body bent hard to one side from the hips, and a curved arrow over him the way he leans. Two styles as the
+"""The stance buttons' pictures, made here (no outside art), one soldier in a helmet drawn the same
+way in each: leaning (his body bent hard to one side from the hips, a curved arrow over him the way
+he leans; the lean buttons), down on one knee with the rifle up (crouch) and lying flat aiming
+(prone). Two styles as the
 other button pictures: the thin outline (assets/ui/icons_line) and the flat white (assets/ui/icons),
 each 256 px, white on clear; the left one is the right one mirrored.
 
-    python3 tools/ui/make_lean_icons.py <repo root>
+    python3 tools/ui/make_stance_icons.py <repo root>
 """
 import math
 import sys
@@ -70,20 +72,72 @@ def arrow() -> Image.Image:
     return m
 
 
+def limb(d: ImageDraw.ImageDraw, pts: list, w: float) -> None:
+    """A thick bent limb through the points, with round joints and ends."""
+    for p, q in zip(pts, pts[1:]):
+        d.line([p, q], fill=255, width=int(w))
+    for p in pts:
+        d.ellipse((p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2), fill=255)
+
+
+def helmet(d: ImageDraw.ImageDraw, c: tuple, face: int = 1) -> None:
+    """A head in a helmet: a dome, and a brim out over the face (face 1: right)."""
+    d.ellipse((c[0] - 78, c[1] - 82, c[0] + 78, c[1] + 82), fill=255)
+    d.polygon([(c[0] - 95 * face, c[1] - 8), (c[0] + 100 * face, c[1] - 8), (c[0] + 100 * face, c[1] + 20), (c[0] - 95 * face, c[1] + 20)], fill=255)
+
+
+def kneeling() -> Image.Image:
+    """Down on one knee, facing right, the rifle up at the shoulder: the crouch button."""
+    m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(m)
+    # The body, a little forward into the rifle: back rounded, chest flat.
+    d.polygon([(270, 420), (340, 330), (510, 320), (570, 420), (530, 620), (420, 660), (300, 640), (275, 520)], fill=255)
+    helmet(d, (470, 230))
+    # The front leg: thigh out level to the knee, shin down to the foot.
+    limb(d, [(470, 610), (650, 630), (660, 870)], 130)
+    d.polygon([(600, 840), (770, 845), (780, 905), (600, 905)], fill=255)
+    # The back leg: knee on the ground, shin lying back to the toes.
+    limb(d, [(370, 610), (390, 855), (170, 880)], 130)
+    # The arms bent up to the rifle, held to the shoulder and out to the right.
+    limb(d, [(470, 410), (570, 495), (670, 425)], 84)
+    d.polygon([(500, 395), (920, 355), (922, 395), (505, 437)], fill=255)
+    d.polygon([(640, 400), (680, 397), (688, 470), (650, 474)], fill=255)
+    return m
+
+
+def lying() -> Image.Image:
+    """Lying flat on the front, facing right, propped on the elbows aiming: the prone button."""
+    m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(m)
+    # The legs stretched back to the left, a little apart, and the body rising to the shoulders.
+    limb(d, [(430, 590), (250, 600), (60, 590)], 84)
+    limb(d, [(430, 630), (250, 670), (80, 700)], 80)
+    d.polygon([(400, 560), (640, 500), (700, 560), (640, 650), (400, 670)], fill=255)
+    helmet(d, (760, 470))
+    # The elbow on the ground and the forearm up to the rifle, held out ahead.
+    limb(d, [(610, 560), (650, 665), (780, 590)], 72)
+    d.polygon([(700, 525), (1000, 505), (1002, 540), (705, 562)], fill=255)
+    return m
+
+
 def outline(mask: Image.Image) -> Image.Image:
     """The shape's edge alone, LINE wide (the shape less itself shrunk)."""
     inner = mask.filter(ImageFilter.MinFilter(LINE | 1))
     return ImageChops.subtract(mask, inner)
 
 
-def make(style: str) -> Image.Image:
-    soldier = silhouette()
-    a = arrow()
+def make(style: str, figure: str = "lean") -> Image.Image:
+    if figure == "kneel":
+        soldier, solid = kneeling(), None
+    elif figure == "lie":
+        soldier, solid = lying(), None
+    else:
+        soldier, solid = silhouette(), arrow()
     if style == "line":
         # The arrow stays solid (a thin band): drawn round its edge it doubled into clutter.
-        parts = [outline(soldier), a]
+        parts = [outline(soldier)] + ([solid] if solid else [])
     else:
-        parts = [soldier, a]
+        parts = [soldier] + ([solid] if solid else [])
     alpha = parts[0]
     for p in parts[1:]:
         alpha = ImageChops.lighter(alpha, p)
@@ -106,7 +160,9 @@ def main() -> None:
         out = root / "assets" / "ui" / folder
         right.save(out / "btn_peek_right.png")
         left.save(out / "btn_peek_left.png")
-        print("made", out / "btn_peek_right.png", out / "btn_peek_left.png")
+        make(style, "kneel").save(out / "btn_kneel.png")
+        make(style, "lie").save(out / "btn_lie.png")
+        print("made", out, "btn_peek_right, btn_peek_left, btn_kneel, btn_lie")
 
 
 if __name__ == "__main__":
