@@ -203,13 +203,22 @@ def impacts(dl):
         write(WEAPONS / f"ricochet_{i + 1}.wav", norm(y, -4.0), "WAV")
 
 
+def cars(dl):
+    # Car doors (looneybits' "Car door SFX", CC0): opening (the handle and the latch letting go)
+    # and closing (the slam), as a seat is taken or left.
+    y = trim(load(dl / "cardoor" / "door_opening.wav"), tail_fade=0.2, most=0.9)
+    write(WORLD / "car_door_open.wav", norm(y, -2.0), "WAV")
+    y = trim(load(dl / "cardoor" / "door_closing.wav"), tail_fade=0.2, most=0.8)
+    write(WORLD / "car_door_close.wav", norm(y, -2.0), "WAV")
+
+
 def main():
     # (Name parts after <downloads> to make only those: Vorbis encodes differ run to run, so a
     # full run rewrites every footstep Ogg.)
     dl = Path(sys.argv[1])
     parts = sys.argv[2:] or ["steps", "jumps", "sky", "impacts"]
     for name in parts:
-        {"steps": steps, "jumps": jumps, "sky": sky, "impacts": impacts}[name](dl)
+        {"steps": steps, "jumps": jumps, "sky": sky, "impacts": impacts, "cars": cars}[name](dl)
 
 
 if __name__ == "__main__":
