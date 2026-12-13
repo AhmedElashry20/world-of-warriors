@@ -212,3 +212,14 @@ func test_weapon_put_away_hands_go_over_the_shoulder_into_the_guard() -> void:
 	check((end[0] as Vector3).is_equal_approx(SoldierModel.FIST_RIGHT) and (end[1] as Vector3).is_equal_approx(SoldierModel.FIST_LEFT), "into the guard")
 	check((mid[0] as Vector3).z > 0.1, "the right hand back over the shoulder on the way (%s)" % mid[0])
 	check(SoldierModel.FIST_RIGHT.y > 0.1 and SoldierModel.FIST_LEFT.y > 0.1, "the guard up at the chin, above the aim pivot")
+
+
+func test_swimming_treads_still_and_strokes_moving() -> void:
+	check(SoldierModel.swim_stroke(0.0) == 0.0 and SoldierModel.swim_stroke(1.2) == 1.0, "still: treading water; at a swim: the stroke")
+	check(SoldierModel.swim_sink(0.0, 0.0) == 0.0, "out of the water: not sunk")
+	var tread := SoldierModel.swim_sink(1.0, 0.0)
+	var stroke := SoldierModel.swim_sink(1.0, 1.2)
+	check(tread > 0.8 and tread < 1.3, "treading: in to the shoulders (%.2f m)" % tread)
+	check(stroke > 0.4 and stroke < tread, "swimming: lying along the surface, less deep (%.2f m)" % stroke)
+	check(SoldierModel.swim_sink(0.5, 0.0) < tread * 0.6, "going in: eased, not dropped")
+	check(ResourceLoader.exists(SoldierModel.UAL["swim"]) and ResourceLoader.exists(SoldierModel.UAL["tread"]), "the swim clips baked")
