@@ -6006,6 +6006,9 @@ func _water() -> void:
 ## seas' own sides are. Without the city's grid (a server, a district standing alone) nothing.
 const SEA_GAP_LOOK := 300.0
 const SEA_GAP_BUILT := 0.25
+## A gap this narrow or less is a mole or pier reaching the edge (Algiers' port: three on its east
+## side, each a 4 km line of sand across the sea from the plane): sea past it whatever is built there.
+const SEA_GAP_PIER := 200.0
 var sea_gaps_filled := 0
 func _sea_gaps(runs: Array) -> void:
 	if runs.is_empty() or _sky_data.is_empty():
@@ -6030,14 +6033,16 @@ func _sea_gaps(runs: Array) -> void:
 		for k in range(1, list.size()):
 			var g0 := float(list[k - 1][1])
 			var g1 := float(list[k][0])
-			if g1 - g0 < 1.0 or _built_past(side, g0, g1) >= SEA_GAP_BUILT:
+			if g1 - g0 < 1.0 or (g1 - g0 > SEA_GAP_PIER and _built_past(side, g0, g1) >= SEA_GAP_BUILT):
 				continue
 			var out := [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)][side] as Vector2
 			var at := func(t: float) -> Vector2:
 				return Vector2(-_half.x if side == 0 else _half.x, t) if side < 2 \
 					else Vector2(t, -_half.y if side == 2 else _half.y)
-			var a: Vector2 = at.call(g0)
-			var b: Vector2 = at.call(g1)
+			# (A little into the seas on either side: edge to edge, a hairline of sand showed
+			# down each join from the plane.)
+			var a: Vector2 = at.call(g0 - 2.0)
+			var b: Vector2 = at.call(g1 + 2.0)
 			var y := minf(float(list[k - 1][2]), float(list[k][2]))
 			var a3 := Vector3(a.x, y, a.y)
 			var b3 := Vector3(b.x, y, b.y)
