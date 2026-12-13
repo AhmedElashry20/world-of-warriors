@@ -255,3 +255,9 @@ func test_out_of_the_fight_buttons() -> void:
 	t.editing = false
 	check(t._shows("fire"), "back in the fight: the buttons are back")
 	t.free()
+
+
+func test_pause_list_height() -> void:
+	check(is_equal_approx(RangeHud.pause_height(300.0, 720.0), 300.0), "the pause list as tall as its buttons")
+	check(is_equal_approx(RangeHud.pause_height(900.0, 720.0), 612.0), "up to 85% of the screen, then it scrolls")
+	check(RangeHud.PAUSE_DIM.a > 0.4, "the game behind is dimmed")

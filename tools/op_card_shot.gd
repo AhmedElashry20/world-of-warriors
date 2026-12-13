@@ -21,6 +21,10 @@ func _run() -> void:
 	var m: TdmMatch = r.tdm
 	var me: int = r.multiplayer.get_unique_id()
 	m.stats[me][0] = 6
+	# (As in a match: the card comes when you are down for good.)
+	if GameState.cli.has("op-card-dead"):
+		r._damage(r.ZONE_KILLER, null, r.local_player, 9999.0, false)
+		await get_tree().create_timer(1.0).timeout
 	r._rpc_run_card([7, 16, 6, 1340, 754, 2350])
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
