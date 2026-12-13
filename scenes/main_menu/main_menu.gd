@@ -912,7 +912,8 @@ func _clear() -> VBoxContainer:
 	# district, is).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = minf(get_viewport().get_visible_rect().size.y * 0.82, 640.0)
+	# (Ending above the round buttons along the lobby's foot: at 82% it ran over them.)
+	scroll.custom_minimum_size.y = minf(get_viewport().get_visible_rect().size.y * 0.7, 640.0)
 	_content.add_child(scroll)
 	var box := UIKit.vbox(10)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1096,26 +1097,25 @@ func _squad_copy() -> void:
 func _show_range() -> void:
 	_mode = ""
 	var box := _clear()
-	box.add_child(UIKit.label("range.title", &"Heading"))
+	# Every place as a card with its picture and its modes under it (PUBG Mobile's mode screen):
+	# it was a test page, the address of this computer on top and a bare line of text a city.
+	box.add_child(UIKit.label("lobby.all_matches", &"Heading"))
+	box.add_child(match_card("town", tr("lobby.town")))
+	for city: String in CityMap.CITIES:
+		if CityMap.load_data(city).is_empty():
+			continue
+		box.add_child(match_card(city, _map_name(city)))
+	# Playing over this computer's network (two windows, or two devices at home) at the foot.
+	box.add_child(UIKit.label("range.lan", &"Eyebrow"))
 	var cap := UIKit.label("range.menu_hint", &"Caption")
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(cap)
-	box.add_child(UIKit.button("range.host_tdm", func() -> void: _launch_range("host", "", "town", "tdm"), &"Primary"))
-	# The town in the other modes too.
-	box.add_child(_mode_row("town"))
-	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town")))
-	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
-	# Real Arab city districts: a team match (bots fill the teams) in each one, by its real name.
-	box.add_child(UIKit.label("range.cities", &"Caption"))
-	var arabic := TranslationServer.get_locale().begins_with("ar")
-	# Each district by its real name, then a row with every mode in it.
-	for city: String in CityMap.CITIES:
-		var data := CityMap.load_data(city)
-		if data.is_empty():
-			continue
-		var label := "%s — %s" % [data["city_ar"], data["district_ar"]] if arabic else "%s — %s" % [data["city"], data["district"]]
-		box.add_child(UIKit.label(label, &"Body", false))
-		box.add_child(_mode_row(city))
+	var hosts := UIKit.hbox(8)
+	box.add_child(hosts)
+	for b: Button in [UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town"), &"Ghost"),
+			UIKit.button("range.host", func() -> void: _launch_range("host", ""), &"Ghost")]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hosts.add_child(b)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()
@@ -1126,6 +1126,44 @@ func _show_range() -> void:
 	row.add_child(addr)
 	row.add_child(UIKit.button("range.join", func() -> void: _launch_range("client", addr.text.strip_edges())))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## The picture band's height on a place's card (px).
+const CARD_ART_H := 70.0
+
+
+## A place's card in the match list: its picture (the owner's, else a dark band) with its name over
+## the foot of it, and a button a mode under it (the team match lit).
+func match_card(map: String, title: String) -> PanelContainer:
+	var card := UIKit.panel(&"SettingRow")
+	card.name = "Card_" + map
+	var col := UIKit.vbox(8)
+	card.add_child(col)
+	var band := Control.new()
+	band.custom_minimum_size.y = CARD_ART_H
+	band.clip_contents = true
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(band)
+	var art := OwnerArt.cover(String(OwnerArt.MAP.get(map, OwnerArt.LOADING if map == "town" else "")))
+	if art:
+		band.add_child(art)
+	else:
+		var plain := ColorRect.new()
+		plain.color = Color(0.16, 0.13, 0.09)
+		plain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(UIKit.full_rect(plain))
+	band.add_child(OwnerArt.shade(0.85))
+	var name_l := UIKit.label(title, &"Heading", false)
+	name_l.add_theme_font_size_override("font_size", 20)
+	name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	name_l.offset_top = -32.0
+	name_l.offset_left = 12.0
+	name_l.offset_right = -12.0
+	name_l.offset_bottom = -4.0
+	name_l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	band.add_child(name_l)
+	col.add_child(_mode_row(map))
+	return card
 
 
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:
