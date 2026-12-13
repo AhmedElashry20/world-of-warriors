@@ -7190,6 +7190,7 @@ func _process_timed(dt: float) -> void:
 	_shells_falling()
 	if _fx:
 		_footsteps()
+		_punches()
 	_face_after_spawn()
 	if local_player:
 		if local_player.alive and not _was_alive:
@@ -7264,6 +7265,30 @@ static func open_facing(space: PhysicsDirectSpaceState3D, eye: Vector3, want: fl
 
 ## A step sound each stride for everyone on the ground: sand or stone from the ground under
 ## them, quieter crouched or walking, louder sprinting; our own steps quieter still.
+## Client: each player's punches heard (RangeFx.punch): a new one is the time left of a punch
+## (Loadout.punch_left) gone up since the last frame; on a body in reach, its thump too.
+var _punch_seen := {}
+func _punches() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var left := p.loadout.punch_left if p.loadout.holstered and p.alive else 0.0
+		var before: float = _punch_seen.get(id, 0.0)
+		_punch_seen[id] = left
+		if left <= before + 0.05:
+			continue
+		var eye := p.eye_position()
+		var look := Hitscan.direction(p.yaw, p.pitch)
+		var on := Vector3.INF
+		for qid in players:
+			var q: NetPlayer = players[qid]
+			if q == p or not q.alive:
+				continue
+			var body := q.eye_position() - Vector3(0.0, 0.35 if q.stance() == 0 else 0.15, 0.0)
+			if RangeFx.punch_lands(eye, look, body) and (not on.is_finite() or eye.distance_to(body) < eye.distance_to(on)):
+				on = body
+		_fx.punch(eye + look * 0.6, p == local_player, on)
+
+
 func _footsteps() -> void:
 	for id in players:
 		var p: NetPlayer = players[id]

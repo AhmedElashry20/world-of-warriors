@@ -64,6 +64,25 @@ var driver: int:
 ## rising with the speed; idling while someone sits at the wheel, silent with nobody.
 const ENGINE := "res://assets/audio/world/engine_loop.wav"
 var _engine: AudioStreamPlayer3D
+## The car's other sounds (clients; RangeFx.play_3d for the one-offs): a door at each seat taken or
+## left, the starter as a driver gets in, the tyres squealing under hard braking at speed, and the
+## crunch of a crash (the speed gone at a wall). Worked out from the speed and the seats as they
+## change (the server's, or as it sends them), so nothing new goes over the network.
+const SKID := "res://assets/audio/world/car_skid.wav"
+## A crash: from at least CRASH_SPEED (m/s), the speed cut to CRASH_LEFT of it or less, faster than
+## CRASH_DECEL (m/s per s: braking is BRAKE).
+const CRASH_SPEED := 6.0
+const CRASH_LEFT := 0.35
+const CRASH_DECEL := 30.0
+## Squealing: slowing faster than SKID_DECEL while above SKID_SPEED; full at SKID_FULL more.
+const SKID_DECEL := 9.0
+const SKID_SPEED := 4.0
+const SKID_FULL := 8.0
+var _skid: AudioStreamPlayer3D
+var _skid_level := 0.0
+var _heard_speed := 0.0
+var _heard_at := 0
+var _heard_seats: Array = [0, 0, 0, 0]
 ## Client: where the server last put it, eased towards.
 var _target := Transform3D.IDENTITY
 var _has_target := false
@@ -108,6 +127,66 @@ func dress(paint: Color) -> void:
 	_engine.max_distance = 70.0
 	_engine.position = Vector3(0.0, 0.6, -HALF_LENGTH * 0.6)
 	add_child(_engine)
+
+
+## How hard a change of speed from `prev` to `now` over `dt` seconds was a crash (0: none; up to 1).
+static func crash_strength(prev: float, now: float, dt: float) -> float:
+	var a := absf(prev)
+	var b := absf(now)
+	if a < CRASH_SPEED or b > a * CRASH_LEFT or (a - b) / maxf(dt, 0.001) < CRASH_DECEL:
+		return 0.0
+	return clampf((a - b) / TOP_SPEED * 1.2, 0.3, 1.0)
+
+
+## How loud the tyres squeal (0..1) slowing from `prev` to `now` over `dt` seconds.
+static func skid_level(prev: float, now: float, dt: float) -> float:
+	var b := absf(now)
+	var decel := (absf(prev) - b) / maxf(dt, 0.001)
+	if b < SKID_SPEED or decel < SKID_DECEL:
+		return 0.0
+	return clampf((decel - SKID_DECEL) / SKID_FULL, 0.25, 1.0) * clampf(b / 10.0, 0.3, 1.0)
+
+
+## The seats from `before` to `after`: [doors (one each seat taken or left), the driver got in].
+static func seat_changes(before: Array, after: Array) -> Array:
+	var doors := 0
+	for i in mini(before.size(), after.size()):
+		if int(before[i]) != int(after[i]):
+			doors += 1 if int(before[i]) == 0 or int(after[i]) == 0 else 2
+	var starts := before.size() > 0 and after.size() > 0 and int(before[0]) == 0 and int(after[0]) != 0
+	return [doors, starts]
+
+
+## The car's sounds for what changed since last heard (see SKID).
+func _listen(fx: RangeFx) -> void:
+	var now := Time.get_ticks_msec()
+	if _heard_at == 0:
+		# First seen (a car already driven, or with people in it, as we join): nothing to hear.
+		_heard_speed = speed
+		_heard_seats = seats.duplicate()
+		_heard_at = now
+		return
+	if speed != _heard_speed:
+		# (Over a quarter second at most: a car at a steady speed sends the same one for a while.)
+		var dt := clampf(float(now - _heard_at) / 1000.0, 1.0 / 60.0, 0.25)
+		var hit := crash_strength(_heard_speed, speed, dt)
+		if hit > 0.0:
+			fx.play_3d("car_crash_%d" % (randi() % 3 + 1), global_position + Vector3(0, 0.6, 0), lerpf(-8.0, 2.0, hit), 0.06)
+		_skid_level = maxf(_skid_level, skid_level(_heard_speed, speed, dt))
+		_heard_speed = speed
+		_heard_at = now
+	if seats != _heard_seats:
+		var ch := seat_changes(_heard_seats, seats)
+		var at := global_position + Vector3(0, 0.8, 0)
+		for i in mini(int(ch[0]), 2):
+			# Opened and shut: the latch, then the slam a moment after.
+			fx.play_3d("car_door_open", at, -6.0, 0.05)
+			get_tree().create_timer(0.45 + 0.15 * i).timeout.connect(func() -> void:
+				if is_instance_valid(fx):
+					fx.play_3d("car_door_close", at, -3.0, 0.05))
+		if ch[1]:
+			fx.play_3d("car_start", global_position + Vector3(0.0, 0.6, -HALF_LENGTH * 0.6), -4.0, 0.02)
+		_heard_seats = seats.duplicate()
 
 
 ## The engine's pitch for a speed (idle at a standstill, about 2.4 times faster flat out) and its
@@ -263,6 +342,26 @@ func _process_timed(dt: float) -> void:
 			_engine.stop()
 		_engine.pitch_scale = engine_pitch(speed)
 		_engine.volume_db = engine_db(speed)
+		var fx: Variant = get_parent().get("_fx")
+		if fx is RangeFx:
+			_listen(fx)
+		# The squeal held while the car keeps slowing hard, dying away within a quarter second.
+		if _skid_level > 0.02:
+			if _skid == null:
+				_skid = AudioStreamPlayer3D.new()
+				_skid.stream = load(SKID)
+				_skid.bus = AudioSetup.SFX
+				_skid.unit_size = 10.0
+				_skid.max_distance = 80.0
+				_skid.position = Vector3(0.0, 0.3, HALF_LENGTH * 0.5)
+				add_child(_skid)
+			if not _skid.playing:
+				_skid.play()
+			_skid.volume_db = linear_to_db(_skid_level) - 4.0
+			_skid.pitch_scale = 0.9 + 0.2 * clampf(absf(speed) / TOP_SPEED, 0.0, 1.0)
+		elif _skid and _skid.playing:
+			_skid.stop()
+		_skid_level = move_toward(_skid_level, 0.0, dt * 4.0)
 	# (A client whose server went away keeps a closed peer until it leaves: asking it is_server() raised
 	# an engine error every frame for every car, 335 in the NET suite.)
 	if _has_target and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
