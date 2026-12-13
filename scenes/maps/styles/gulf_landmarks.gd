@@ -19,6 +19,10 @@ const FIXES := [
 	# (Its name is a business's, so it is never given: the owner's rule, no real brand names.)
 	{"city": "riyadh_olaya", "at": Vector2(-110.0, -92.0),
 		"levels": 99, "height": 302.0, "view": "kingdom", "view_off": 330.0, "look_y": 130.0, "look": "kingdom"},
+	# (Abu Dhabi's tallest, on the corniche, 2013: 324 m and 72 storeys; the map gave 95 storeys.
+	# A developer's tower, so nameless too.)
+	{"city": "abudhabi", "at": Vector2(-441.0, -258.0),
+		"levels": 72, "height": 324.0, "view": "tower", "view_off": 300.0, "look_y": 150.0, "look": "slant"},
 ]
 const VIEW_OFF := 45.0
 ## Past this, a view from afar (_far_view).
@@ -156,6 +160,8 @@ static func _touch(a: PackedVector2Array, b: PackedVector2Array) -> bool:
 static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
 	if String(b.get("gulf_landmark", "")) == "kingdom":
 		return _kingdom(map, b, poly, faces)
+	if String(b.get("gulf_landmark", "")) == "slant":
+		return _slant(map, b, poly, faces)
 	if String(b.get("gulf_landmark", "")) != "cultural":
 		return false
 	var st: SurfaceTool = null
@@ -294,6 +300,66 @@ static func _kingdom(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 		var w := across * thick * 0.1
 		var bridge := PackedVector2Array([c0 - w, c1 - w, c1 + w, c0 + w])
 		map._extrude(st, faces, bridge, h - 12.0, h - 6.0, false)
+		var list: Array = map.get_meta("gulf_landmark_meshes", [])
+		list.append([st, "glass"])
+		map.set_meta("gulf_landmark_meshes", list)
+	map._tint = keep
+	b["kind"] = "landmark"
+	return true
+
+
+## Abu Dhabi's corniche tower: dark sea-green glass a storey a band, every fourth a paler line
+## where its floors show, the body narrowing a little toward the top, and its crown cut on a slant
+## (SLANT_CROWN metres, high on the sea side, falling to the land) so from the beach and the
+## plane it reads as itself, not as one more box.
+const SLANT_CROWN := 70.0
+const SLANT_TAPER := 0.9
+const SLANT_FLOOR := 4.5
+const SLANT_A := Color(0.08, 0.17, 0.19)
+const SLANT_B := Color(0.3, 0.38, 0.39)
+
+
+static func _slant(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	var h := float(b["height"])
+	var mid := CityMap._centroid(poly)
+	# The crown falls from the sea side (north: z falls northward) to the land, so it shows side on
+	# from along the beach and the corniche road.
+	var high := Vector2(0.0, -1.0)
+	var reach := 0.0
+	for q in poly:
+		reach = maxf(reach, absf((q - mid).dot(high)))
+	var st: SurfaceTool = null
+	if not map.server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var keep: Color = map._tint
+	var y := 0.0
+	var k := 0
+	while y < h - 0.01:
+		var y1 := minf(y + SLANT_FLOOR, h)
+		var t := (y + y1) * 0.5 / h
+		var scale := lerpf(1.0, SLANT_TAPER, t)
+		var piece := PackedVector2Array()
+		for q in poly:
+			piece.append(mid + (q - mid) * scale)
+		# (In the crown: only the part above the slant's line at this height stays.)
+		var from := h - SLANT_CROWN
+		if y1 > from:
+			var f := (y - from) / SLANT_CROWN
+			# The cut runs from the land edge (f 0) to the sea edge (f 1).
+			var cut := lerpf(-reach - 1.0, reach, clampf(f, 0.0, 1.0))
+			var side := high.orthogonal() * (reach * 3.0)
+			var keep_half := PackedVector2Array([mid + high * cut - side, mid + high * cut + side, mid + high * (reach * 2.0) + side, mid + high * (reach * 2.0) - side])
+			var cut_pieces := Geometry2D.intersect_polygons(piece, keep_half)
+			map._tint = SLANT_B if k % 4 == 0 else SLANT_A
+			for c: PackedVector2Array in cut_pieces:
+				map._extrude(st, faces, c, y, y1, false)
+		else:
+			map._tint = SLANT_B if k % 4 == 0 else SLANT_A
+			map._extrude(st, faces, piece, y, y1, false)
+		y = y1
+		k += 1
+	if st:
 		var list: Array = map.get_meta("gulf_landmark_meshes", [])
 		list.append([st, "glass"])
 		map.set_meta("gulf_landmark_meshes", list)

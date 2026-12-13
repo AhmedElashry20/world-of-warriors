@@ -168,7 +168,7 @@ func test_cultural_foundation() -> void:
 		var marked: Array = []
 		var artisans := 0.0
 		for b: Dictionary in c.data["buildings"]:
-			if b.has("gulf_landmark"):
+			if String(b.get("gulf_landmark", "")) == "cultural":
 				marked.append(b)
 			if String(b.get("name", "")) == "House of Artisans":
 				artisans = float(b["height"])
@@ -211,6 +211,34 @@ func test_kingdom_centre() -> void:
 			check(c._in_building(mid), "its outline counts as a building")
 		var spots: Dictionary = c.get_meta("walk_spots", {})
 		check(spots.has("kingdom"), "a view of it from afar")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+
+
+## Abu Dhabi's tallest, on the corniche: 324 m and its real 72 storeys (the map gave 95), dark
+## glass, its crown cut on a slant; nameless (a developer's), solid on the server.
+func test_corniche_tower() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("abudhabi", server)
+		var tower: Dictionary = {}
+		for b: Dictionary in c.data["buildings"]:
+			if String(b.get("gulf_landmark", "")) == "slant":
+				tower = b
+		check(not tower.is_empty() and String(tower["kind"]) == "landmark" and float(tower["height"]) == 324.0 and int(tower["levels"]) == 72, "the corniche tower found, 324 m, 72 storeys")
+		check(not tower.is_empty() and not tower.has("name"), "nameless")
+		if not tower.is_empty():
+			var mid := CityMap._centroid(CityMap._poly(tower["poly"]))
+			check(c._in_building(mid), "its outline counts as a building")
+		var spots: Dictionary = c.get_meta("walk_spots", {})
+		check(spots.has("tower"), "a view of it from the beach")
+		if not server:
+			var tall := 0.0
+			for m: MeshInstance3D in c.find_children("GulfLandmark_*", "MeshInstance3D", false, false):
+				tall = maxf(tall, m.get_aabb().end.y)
+			check(tall > 320.0, "drawn up to its crown (%.0f m)" % tall)
 		if c._facade_task >= 0:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1

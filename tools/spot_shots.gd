@@ -72,6 +72,7 @@ const VIEWS := {
 		["cultural", "walk", "cultural", 0],
 		["cultural_air", "walk", "cultural_air", 0],
 		["artisans", "walk", "artisans", 0],
+		["tower", "walk", "tower", 0],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],
