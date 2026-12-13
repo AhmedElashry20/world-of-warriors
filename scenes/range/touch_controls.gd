@@ -44,6 +44,18 @@ var driving := false:
 			driving = on
 			queue_redraw()
 
+## Out of the fight (down for good, watching a teammate or the killer): only pause, the map and
+## the mic stay (as PUBG's spectator screen); no stick and no weapon buttons.
+var out := false:
+	set(on):
+		if on != out:
+			out = on
+			_stick_finger = -1
+			move = Vector2.ZERO
+			firing = false
+			aiming = false
+			queue_redraw()
+
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
 ## Turning by swipe speed (the phone shooters' "acceleration" turning): a drag slower than
@@ -202,6 +214,8 @@ var can_boost := true:
 ## The extras (map, swap, view, free look, the peeks) shown only with Settings.touch_more_buttons:
 ## the minimap opens the map and the weapon bar swaps (range_hud.touch_tap).
 const EXTRAS := ["map", "swap", "view", "look", "lean_l", "lean_r"]
+## The buttons left while out of the fight (see `out`).
+const OUT_BUTTONS := ["pause", "map", "talk"]
 var _heal := false
 var _use := false
 var _sprint := false
@@ -421,7 +435,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					(_map_down[f] as Array)[2] = true
 		elif tap_handler.is_valid() and tap_handler.call(at):
 			pass
-		elif at.x < size.x * 0.45 and _stick_finger < 0:
+		elif at.x < size.x * 0.45 and _stick_finger < 0 and not out:
 			# Touching the stick again ends a run lock.
 			run_locked = false
 			_stick_finger = finger
@@ -587,6 +601,8 @@ func _shows(name: String) -> bool:
 	# the stick still walks.
 	if map_rect.has_area() and not editing:
 		return false
+	if out and not editing and not name in OUT_BUTTONS:
+		return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
 	return shown.is_empty() or name in shown
@@ -601,7 +617,14 @@ func _draw() -> void:
 	var a := Settings.touch_opacity
 	var edge := Color(1, 1, 1, 0.38 * a)
 	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
-	# The stick: where the thumb is, else resting at home so it is always there to find.
+	# The stick: where the thumb is, else resting at home so it is always there to find (not while
+	# out of the fight: nothing to walk).
+	if not out or editing:
+		_draw_stick(s, a, edge, fill)
+	_draw_buttons(s, a, edge, fill)
+
+
+func _draw_stick(s: float, a: float, edge: Color, fill: Color) -> void:
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
 	_disc(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
 	_ring(origin, STICK_RADIUS * s, edge)
@@ -626,6 +649,9 @@ func _draw() -> void:
 		draw_arc(tac_at, 13.0 * s, 0.0, TAU, 24, Color(1, 0.45, 0.2, 0.95 * a) if _tactical else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 		if _tactical:
 			draw_circle(tac_at, 7.0 * s, Color(1, 0.45, 0.2, 0.95 * a))
+
+
+func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 	# In passes, so the phone draws them in few calls: every disc and rim first (no picture between
 	# them), then every symbol (their pictures one atlas), then the names. Drawn button by button,
 	# each picture between two discs cost its own draw call: 66 for the buttons (2026-12-12).
@@ -675,7 +701,8 @@ func _draw() -> void:
 	if editing:
 		for item: Array in shown_now:
 			_caption(tr("touch.name_" + (item[0] as Array)[0]), (item[1] as Vector2) + Vector2(0, float(item[2]) + 16.0 * s), s)
-		_caption(tr("touch.name_stick"), origin + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
+		var home := Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
+		_caption(tr("touch.name_stick"), (_stick_origin if _stick_finger >= 0 else home) + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
 
 
 func _caption(text: String, at: Vector2, s: float) -> void:

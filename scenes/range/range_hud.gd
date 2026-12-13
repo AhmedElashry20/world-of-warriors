@@ -572,7 +572,9 @@ func _place_notes() -> void:
 	var s := view.y / 720.0
 	var w := minf(NOTES_WIDTH * s, view.x * 0.3)
 	var right := view.x - 20.0 * s
-	var top := 60.0 * s
+	# No minimap (out of the fight, or hidden): under the kills/alive pills and the zone box at the
+	# top (MatchHud, offset 56 and two rows), not across them.
+	var top := 128.0 * s
 	if _minimap and _minimap.visible and not _minimap.full:
 		if session.touch:
 			right = _minimap.position.x - 14.0 * s
@@ -715,6 +717,8 @@ func _process_timed(dt: float) -> void:
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
+		# Down for good (watching a teammate or the killer): only pause, the map and the mic.
+		session.touch.out = session.local_player == null or not session.local_player.alive
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
