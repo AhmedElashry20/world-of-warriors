@@ -329,6 +329,33 @@ static func look(name: String, mat: Material) -> Material:
 	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)
 
 
+## Bur Dubai's and Deira's roofs from the plane (the owner, Dec 12: "realistic, not boxes"; the
+## Najdi coats made the old town one brown slab): mostly whitewashed, the rest bare grey concrete,
+## light bitumen sheet and now and then a sandy old one (_roof_tops then makes each a little
+## lighter or darker than the next). `hh` is the building's hash, `old` an old house (more of the sandy and limed ones).
+const ROOF_WHITE := Color(1.0, 0.99, 0.96)
+const ROOF_CONCRETE := Color(0.84, 0.84, 0.82)
+const ROOF_SHEET := Color(0.72, 0.72, 0.72)
+const ROOF_SAND := Color(0.95, 0.88, 0.76)
+## The far roofs (the city round, CityMap._sky_prism): lifted this far from their walls' colour to
+## ROOF_WHITE.
+const FAR_ROOF_LIFT := 0.55
+
+
+static func roof_coat(hh: int, old: bool) -> Color:
+	var pick := posmod(hh / 13, 20)
+	var coat := ROOF_WHITE
+	if old:
+		coat = ROOF_SAND if pick < 7 else ROOF_WHITE
+	elif pick < 5:
+		coat = ROOF_CONCRETE
+	elif pick < 7:
+		coat = ROOF_SHEET
+	elif pick < 9:
+		coat = ROOF_SAND
+	return coat
+
+
 ## Shops on the ground floor (CityMap._shopfront, _shopfront_signs: glass bays under a coloured
 ## band, signs over about half, roller shutters over some), as Deira's streets and Bur Dubai's souq
 ## have them nearly door to door (the owner, Dec 12: "when you land in a city, as if you were really
@@ -336,6 +363,11 @@ static func look(name: String, mat: Material) -> Material:
 ## generated ones, and Bastakiya's own, HERITAGE in Dubai's frame: lanes of courtyard houses and
 ## museums, no shops).
 const HERITAGE := {"dubai": Rect2(20.0, -200.0, 300.0, 270.0)}
+
+
+## The shop signs (CityMap.SIGN_DIR) not hung in Dubai: sign 9 names its fabric shop for Riyadh
+## (one in ten of Deira's shops said Riyadh over the door).
+const NOT_SIGNS := [9]
 
 
 static func shop_building(map: Node, b: Dictionary) -> bool:
@@ -511,6 +543,184 @@ static func gold_souk(map: Node3D) -> float:
 	mi.mesh = st.commit()
 	map.add_child(mi)
 	return total
+
+
+## Deira's Spice Souk as it stands, off the creek by the old souk's abra station: the lanes of Old
+## Baladiya Street (the map's footway of that name) under a shade of palm-frond slats on timber,
+## light coming through in stripes; open sacks of spices rolled down at the rim in front of the
+## shops (red chilli, turmeric, cumin, dried limes, saffron's orange, cinnamon, frankincense), two
+## rows deep against the wall, baskets on top, brass lanterns hanging from every other beam, a
+## board at the lane's ends "سوق التوابل". All of it ours (drawn here), no brand. The sacks are
+## solid; the shade is a roof to land on, as the Gold Souk's.
+const SPICE_LANE := "Old Baladiya Street"
+const SPICE_ROOF_Y := 4.6
+const SPICE_SPAN := 6.4
+const SPICE_BEAM := 2.4
+const SPICE_STEP := 3.2
+const SPICE_FAR := 220.0
+const SPICES := [Color(0.62, 0.1, 0.06), Color(0.86, 0.62, 0.08), Color(0.48, 0.32, 0.16),
+	Color(0.36, 0.3, 0.14), Color(0.88, 0.4, 0.08), Color(0.55, 0.28, 0.14), Color(0.86, 0.8, 0.62),
+	Color(0.2, 0.32, 0.12)]
+const BURLAP := Color(0.62, 0.5, 0.33)
+
+
+static func spice_souk(map: Node3D) -> Dictionary:
+	var lanes: Array = []
+	for s: Dictionary in map.data["streets"]:
+		if String(s.get("name", "")) == SPICE_LANE and String(s.get("kind", "")) == "footway":
+			lanes.append(s["pts"])
+	if lanes.is_empty():
+		return {}
+	var body := StaticBody3D.new()
+	body.name = "SpiceSouk"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var roof := SurfaceTool.new()
+	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var goods := SurfaceTool.new()
+	goods.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var timber := Color(0.3, 0.19, 0.11)
+	var frond := Color(0.72, 0.6, 0.4)
+	var brass := Color(0.7, 0.52, 0.2)
+	var total := 0.0
+	var sacks := 0
+	var lanterns := 0
+	var longest: Array = []
+	for pts: Array in lanes:
+		if pts.size() > longest.size():
+			longest = pts
+		var carry := 0.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var run := a.distance_to(b)
+			if run < 0.5:
+				continue
+			total += run
+			var d := (b - a) / run
+			var n := Vector2(-d.y, d.x)
+			var yaw := atan2(d.x, d.y)
+			var half := SPICE_SPAN * 0.5
+			# The shade: slats of fronds across the lane, a hand's width apart, on two purlins.
+			var a0 := a - d * 0.5
+			var b0 := b + d * 0.5
+			var t := 0.0
+			while t < run + 1.0:
+				var p := a0 + d * t
+				_box(roof, _v(p, SPICE_ROOF_Y + 0.18), Vector3(SPICE_SPAN, 0.05, 0.22), yaw, frond * (0.9 + float(posmod(roundi(t * 7.0), 5)) * 0.04))
+				t += 0.36
+			for side: float in [-1.0, 1.0]:
+				var q0 := a0 + n * side * (half - 0.6)
+				var q1 := b0 + n * side * (half - 0.6)
+				_box(roof, _v((q0 + q1) * 0.5, SPICE_ROOF_Y + 0.08), Vector3(0.16, 0.16, a0.distance_to(b0)), yaw, timber)
+			# The beams across, posts under every other one, a lantern from the others.
+			var k := 0
+			t = 0.0
+			while t <= run:
+				var p := a + d * t
+				_box(roof, _v(p, SPICE_ROOF_Y - 0.05), Vector3(SPICE_SPAN + 0.3, 0.2, 0.18), yaw, timber)
+				if k % 2 == 0:
+					for side: float in [-1.0, 1.0]:
+						var q := p + n * side * (half - 0.25)
+						if not map._in_building(q):
+							_box(roof, _v(q, SPICE_ROOF_Y * 0.5), Vector3(0.2, SPICE_ROOF_Y, 0.2), yaw, timber)
+				else:
+					_box(goods, _v(p, SPICE_ROOF_Y - 0.55), Vector3(0.02, 0.8, 0.02), yaw, brass.darkened(0.5))
+					var l := Vector3(p.x, SPICE_ROOF_Y - 1.2, p.y)
+					_tube(goods, l, l + Vector3.UP * 0.3, 0.12, 0.16, brass)
+					_tube(goods, l + Vector3.UP * 0.3, l + Vector3.UP * 0.42, 0.16, 0.04, brass.darkened(0.2))
+					lanterns += 1
+				k += 1
+				t += SPICE_BEAM
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(SPICE_SPAN, 0.3, run + 1.0)
+			shape.shape = box
+			shape.transform = Transform3D(Basis(Vector3.UP, yaw), _v((a + b) * 0.5, SPICE_ROOF_Y + 0.2))
+			body.add_child(shape)
+			# The sacks against the shop fronts: where a wall stands within reach of the lane.
+			t = carry
+			while t < run:
+				var p := a + d * t
+				for side: float in [-1.0, 1.0]:
+					var wall := -1.0
+					var o := 1.2
+					while o <= 4.5:
+						if map._in_building(p + n * side * o):
+							wall = o
+							break
+						o += 0.25
+					if wall < 0.0:
+						continue
+					var h := posmod(hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0)) + Vector2i(int(side), 0)), 1000)
+					var back := p + n * side * (wall - 0.45)
+					var front := p + n * side * (wall - 1.0)
+					for row in 2:
+						var line := back if row == 0 else front
+						var count := 4 if row == 0 else 3
+						for j in count:
+							var at := line + d * (float(j) - (count - 1) * 0.5) * 0.66
+							_sack(goods, at, 0.28, 0.62 if row == 0 else 0.48, SPICES[(h + j * 3 + row * 5) % SPICES.size()])
+							sacks += 1
+					# A basket on the back row now and then.
+					if h % 3 == 0:
+						var bk := Vector3(back.x, 0.66, back.y)
+						_tube(goods, bk, bk + Vector3.UP * 0.18, 0.18, 0.26, Color(0.56, 0.42, 0.24))
+					_solid(body, (back + front) * 0.5, Vector3(1.3, 0.7, 2.7), yaw, 0.35)
+				t += SPICE_STEP
+			carry = t - run
+	if map.server_only:
+		return {"spice_souk_m": total, "spice_sacks": sacks}
+	# The boards at the main lane's two ends.
+	var font: Font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	for end in 2:
+		var p0 := Vector2(longest[0][0], longest[0][1]) if end == 0 else Vector2(longest[-1][0], longest[-1][1])
+		var p1 := Vector2(longest[1][0], longest[1][1]) if end == 0 else Vector2(longest[-2][0], longest[-2][1])
+		var d := (p1 - p0).normalized()
+		var yaw := atan2(d.x, d.y)
+		_box(roof, _v(p0, SPICE_ROOF_Y + 0.9), Vector3(SPICE_SPAN + 0.8, 1.2, 0.4), yaw, timber)
+		_box(roof, _v(p0 - d * 0.21, SPICE_ROOF_Y + 0.9), Vector3(SPICE_SPAN - 0.8, 0.9, 0.04), yaw, Color(0.14, 0.24, 0.2))
+		var label := Label3D.new()
+		label.text = "سوق التوابل\nSpice Souk"
+		label.font = font
+		label.font_size = 64
+		label.pixel_size = 0.0072
+		label.line_spacing = -18.0
+		label.modulate = Color(0.95, 0.85, 0.6)
+		label.outline_size = 0
+		label.shaded = true
+		label.double_sided = false
+		label.visibility_range_end = 90.0
+		label.transform = Transform3D(Basis(Vector3.UP, yaw + PI), _v(p0 - d * 0.25, SPICE_ROOF_Y + 0.9))
+		label.name = "SpiceSoukBoard_%d" % end
+		map.add_child(label)
+	for pair: Array in [[roof, "SpiceSoukRoof", true], [goods, "SpiceSoukGoods", false]]:
+		var st: SurfaceTool = pair[0]
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = 0.85
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(m)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = pair[1]
+		mi.mesh = st.commit()
+		mi.visibility_range_end = SPICE_FAR
+		# (The shade's slats cast the souk's stripes of sun; the goods under it none to speak of.)
+		if not pair[2]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 70.0
+		map.add_child(mi)
+	return {"spice_souk_m": total, "spice_sacks": sacks, "spice_lanterns": lanterns}
+
+
+## An open sack of spice at `at`: jute, its rim rolled down, a heap of the spice standing in it.
+static func _sack(st: SurfaceTool, at: Vector2, r: float, h: float, spice: Color) -> void:
+	var g := Vector3(at.x, 0.0, at.y)
+	_tube(st, g, g + Vector3.UP * h, r * 0.92, r, BURLAP)
+	_tube(st, g + Vector3.UP * (h - 0.08), g + Vector3.UP * (h + 0.02), r + 0.06, r + 0.06, BURLAP.darkened(0.15))
+	_tube(st, g + Vector3.UP * (h - 0.02), g + Vector3.UP * (h + 0.16), r * 0.98, 0.04, spice)
 
 
 ## The grown file's landmarks past the district (gulf_modern_grow.py LANDMARKS), clients only:
@@ -720,8 +930,8 @@ const LANE_CARS := 40.0
 ## All of it ours (drawn from code), no brands. Clients draw it in DRESS_CELL squares, each one
 ## mesh (one draw) with the opaque parts and one with the stains, none past DRESS_FAR.
 const DRESS_REACH := 30.0
-const DRESS_CELL := 120.0
-const DRESS_FAR := 170.0
+const DRESS_CELL := 240.0
+const DRESS_FAR := 250.0
 const DRESS_BIN_STEP := 42.0
 const DRESS_PLATE_STEP := 130.0
 const AWNING_SHARE := 55
