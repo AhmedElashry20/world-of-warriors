@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The real map round Al-Dirah from OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0) for
-riyadh_real.py: its streets with their names, its mosques and its public buildings with theirs,
+riyadh_real.py: its streets with their names, its mosques and its public buildings with theirs, its squares, parks and car parks,
 in the district's frame (import_city.py's), out to REACH:
 
     python3 -I tools/maps/osm_xml_to_json.py Riyadh.osm <dir>
@@ -33,7 +33,7 @@ def near(p):
 def main():
     fr = IC.Frame(IC.CITIES["riyadh"]["bbox"])
     osm = json.load(open(sys.argv[1], encoding="utf-8"))
-    streets, places, points = [], [], []
+    streets, places, points, opens = [], [], [], []
     for el in osm.get("elements", []):
         tags = el.get("tags", {})
         name, name_ar = tags.get("name:en", ""), tags.get("name:ar", tags.get("name", ""))
@@ -50,6 +50,11 @@ def main():
         if not any(near(p) for p in pts):
             continue
         hw = tags.get("highway", "")
+        closed = len(pts) >= 4 and pts[0] == pts[-1] and "building" not in tags
+        square = tags.get("place") == "square" or (hw == "pedestrian" and tags.get("area") == "yes") \
+            or tags.get("leisure") in ("park", "garden", "playground") or tags.get("landuse") == "cemetery"
+        if closed and (square or tags.get("amenity") == "parking"):
+            opens.append({"poly": IC.open_ring(pts), "kind": "square" if square else "parking"})
         if hw in KINDS and not IC.underground(tags) and tags.get("area") != "yes" and tags.get("bridge", "no") == "no":
             w = IC.number(tags.get("width", "")) or IC.STREET_WIDTH.get(hw, LINK_WIDTH)
             streets.append({"pts": pts, "width": w, "kind": hw, "name": name, "name_ar": name_ar,
@@ -64,10 +69,10 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(OUT, "wt", encoding="utf-8") as f:
         json.dump({"credit": "© OpenStreetMap contributors, ODbL 1.0", "streets": streets, "places": places,
-                   "points": points}, f, ensure_ascii=False, separators=(",", ":"))
+                   "points": points, "open": opens}, f, ensure_ascii=False, separators=(",", ":"))
     named = sum(1 for s in streets if s["name_ar"] or s["name"])
     print(f"riyadh osm: {len(streets)} streets ({named} named), {len(places)} buildings "
-          f"({sum(1 for p in places if p['kind'] == 'mosque')} mosques), {len(points)} mosque points; "
+          f"({sum(1 for p in places if p['kind'] == 'mosque')} mosques), {len(points)} mosque points, {len(opens)} squares and car parks; "
           f"{OUT.stat().st_size // 1024} KB")
 
 

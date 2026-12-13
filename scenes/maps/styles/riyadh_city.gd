@@ -28,6 +28,7 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	(data["buildings"] as Array).append_array(g["buildings"])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
+	data["lots"] = g.get("lots", {})
 	data["grown"] = true
 
 
@@ -70,6 +71,7 @@ static func dress(map: Node3D) -> Dictionary:
 	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
 	var tops := _roof_tops(map, play)
 	tops.merge(_shop_rows(map, play))
+	tops.merge(_lots(map))
 	for b: Dictionary in map.data["buildings"]:
 		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -262,6 +264,92 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 		map._instances(q, signs[pick], SHOP_FAR, false)
 		hung += (signs[pick] as Array).size()
 	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung}
+
+
+## The open lots (data "lots", tools/maps/riyadh_lots.py) as Riyadh's vacant lots are: patches of
+## packed stony ground (dry_ground_rocks) and tyre tracks (dirt) on the sand, heaps of broken block
+## and concrete; past the fighting area a low block wall round a lot and a pickup or two parked on
+## it. One mesh for the ground, one for the tracks, one for the block and concrete, the pickups by
+## the 400 m chunk; drawn only, no shadows (in the fighting area all of it lies flat).
+const LOT_PATCH_Y := 0.05
+const LOT_TRACK_Y := 0.07
+const LOT_TRACK := 0.42
+const LOT_TRACK_GAP := 1.6
+const LOT_WALL := Vector2(0.2, 1.1)
+const LOT_FAR := 450.0
+const RUBBLE_SHADES := [Color(0.5, 0.47, 0.43), Color(0.56, 0.52, 0.46), Color(0.44, 0.4, 0.36), Color(0.6, 0.57, 0.52)]
+const BLOCK_WALL := Color(0.62, 0.58, 0.52)
+
+
+static func _lots(map: Node3D) -> Dictionary:
+	var lots: Dictionary = map.data.get("lots", {})
+	if lots.is_empty():
+		return {}
+	var ground := SurfaceTool.new()
+	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: Array in lots.get("patches", []):
+		var poly := PackedVector2Array()
+		for q: Array in ring:
+			poly.append(Vector2(q[0], q[1]))
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, tris.size(), 3):
+			for k in [0, 2, 1]:
+				var v := poly[tris[t + k]]
+				ground.set_normal(Vector3.UP)
+				ground.add_vertex(Vector3(v.x, LOT_PATCH_Y, v.y))
+	var ruts := SurfaceTool.new()
+	ruts.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for way: Array in lots.get("tracks", []):
+		for side: float in [-0.5, 0.5]:
+			for i in way.size() - 1:
+				var a := Vector2(way[i][0], way[i][1])
+				var b := Vector2(way[i + 1][0], way[i + 1][1])
+				if a.distance_to(b) < 0.05:
+					continue
+				var across := (b - a).normalized().orthogonal()
+				var mid := across * side * LOT_TRACK_GAP
+				var h := across * LOT_TRACK * 0.5
+				var quad := [a + mid - h, b + mid - h, b + mid + h, a + mid + h]
+				for k in [0, 2, 1, 0, 3, 2]:
+					var v: Vector2 = quad[k]
+					ruts.set_normal(Vector3.UP)
+					ruts.add_vertex(Vector3(v.x, LOT_TRACK_Y, v.y))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: Array in lots.get("rubble", []):
+		_box(st, Vector3(r[0], 0.0, r[1]), Vector3(r[2], r[3], r[4]), r[5], RUBBLE_SHADES[int(r[6]) % RUBBLE_SHADES.size()], true)
+	for w: Array in lots.get("walls", []):
+		var a := Vector2(w[0], w[1])
+		var b := Vector2(w[2], w[3])
+		var mid := (a + b) * 0.5
+		var yaw := -(b - a).angle()
+		_box(st, Vector3(mid.x, 0.0, mid.y), Vector3(a.distance_to(b) + LOT_WALL.x, LOT_WALL.y, LOT_WALL.x), yaw, BLOCK_WALL, true)
+	var parts := [[ground, MapKit.ground("dry_ground_rocks", 3.0, "1k", Color(0.92, 0.88, 0.82))],
+		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.78, 0.72, 0.64))], [st, null]]
+	for part: Array in parts:
+		var tool: SurfaceTool = part[0]
+		var mesh := tool.commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if part[1] != null:
+			mi.material_override = part[1]
+		else:
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.95
+			mi.material_override = m
+		map.add_child(mi)
+	var pickups: Array[Transform3D] = []
+	for p: Array in lots.get("pickups", []):
+		pickups.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(p[0], 0.0, p[1])))
+	if not pickups.is_empty():
+		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, false, 0.0, [] as Array[Color], ROOF_CHUNK)
+	return {"riyadh_lot_patches": (lots.get("patches", []) as Array).size(), "riyadh_lot_tracks": (lots.get("tracks", []) as Array).size(),
+		"riyadh_lot_rubble": (lots.get("rubble", []) as Array).size(), "riyadh_lot_walls": (lots.get("walls", []) as Array).size(),
+		"riyadh_lot_pickups": pickups.size()}
 
 
 ## A villa's boundary wall VILLA_YARD out from `poly`, in pieces of the 2 m model (stretched a little
