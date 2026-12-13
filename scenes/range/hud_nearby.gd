@@ -83,8 +83,13 @@ static func _picture(path: String) -> Texture2D:
 	return _pics[path]
 
 
-## A level's colour, as PUBG Mobile marks its gear: 1 plain, 2 blue, 3 purple (0: none).
-const LEVEL_COLORS := [Color(1, 1, 1, 0.0), Color(0.82, 0.82, 0.8), Color("4a8fe0"), Color("a66ad8")]
+## A level's colour, as PUBG Mobile marks its gear: 1 plain, 2 blue, 3 purple (0: none). The
+## bag's colours (HudBackpack.LEVEL_COLORS), so a helmet is the same blue on the ground and in the bag.
+static func level_color(level: int) -> Color:
+	if level < 1 or level > 3:
+		return Color(1, 1, 1, 0.0)
+	return HudBackpack.level_color(level)
+
 ## The picture's tile at a row's start (px at 720 px).
 const TILE_W := 70.0
 ## The space between two rows (px at 720 px).
@@ -101,9 +106,9 @@ static func row_rect(i: int, w: float, s: float) -> Rect2:
 
 ## The tile behind an item's picture: dark, in its level's colour from level 2 (as PUBG's loot).
 static func tile_color(level: int) -> Color:
-	if level < 2 or level >= LEVEL_COLORS.size():
+	if level < 2 or level > 3:
 		return Color(1, 1, 1, 0.07)
-	return Color(LEVEL_COLORS[level], 0.32)
+	return Color(level_color(level), 0.32)
 
 
 func _draw() -> void:
@@ -140,7 +145,7 @@ func _draw() -> void:
 		_tile_box.bg_color = tile_color(level)
 		draw_style_box(_tile_box, tile)
 		if level >= 2:
-			draw_rect(Rect2(tile.position.x + 4.0 * s, tile.end.y - 2.5 * s, tile.size.x - 8.0 * s, 2.0 * s), LEVEL_COLORS[level])
+			draw_rect(Rect2(tile.position.x + 4.0 * s, tile.end.y - 2.5 * s, tile.size.x - 8.0 * s, 2.0 * s), level_color(level))
 		var tail := ""
 		var icon_r := tile.grow(-2.0 * s)
 		if is_gun:
@@ -158,7 +163,7 @@ func _draw() -> void:
 		var mid := row.position.y + row.size.y * 0.5
 		var tail_fs := int(14 * s)
 		var tail_w := bold.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1, tail_fs).x if tail != "" else 0.0
-		var tail_col: Color = Color(1, 0.84, 0.42) if level < 2 else LEVEL_COLORS[level].lightened(0.25)
+		var tail_col: Color = Color(1, 0.84, 0.42) if level < 2 else level_color(level).lightened(0.25)
 		var text_lo := tile.end.x + 9.0 * s
 		var text_hi := row.end.x - 9.0 * s
 		if rtl:

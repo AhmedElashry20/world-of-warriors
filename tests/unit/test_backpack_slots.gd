@@ -39,3 +39,19 @@ func test_ground_rows() -> void:
 class _Gun:
 	func icon_id() -> String:
 		return "rifle_x"
+
+
+## A gun picture is square with the gun in a thin band across it: the bag draws only that band,
+## so a rifle fills its slot (fitted whole it came out 42 px long in a 120 px slot).
+func test_picture_drawn_without_its_clear_edge() -> void:
+	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(8, 100, 240, 70), Color(0.5, 0.5, 0.5, 1))
+	var tex := ImageTexture.create_from_image(img)
+	var used := HudBackpack.used_rect(tex)
+	check(used.size.x >= 240.0 and used.size.y <= 76.0, "only the band (%s)" % used)
+	var rifle: Texture2D = load(HudBackpack.picture_of({"kind": "rifle"}))
+	var r := HudBackpack.used_rect(rifle)
+	check(r.size.x / r.size.y > 2.5, "the rifle's picture is long, not square (%s)" % r)
+	var full := Image.create(16, 16, false, Image.FORMAT_RGB8)
+	check(HudBackpack.used_rect(ImageTexture.create_from_image(full)).size == Vector2(16, 16), "a picture with no clear edge is drawn whole")
