@@ -350,8 +350,14 @@ func build(city_name: String, dedicated: bool) -> void:
 			_build_lap("hijazi_roofs")
 	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
 	if String(data.get("style", "")) == "gulf":
+		# (The abra stations first: the moored boats keep off their pontoons.)
+		props["abra_stations"] = GulfStyle.abra_stations(self)
+		_build_lap("gulf_abra_stations")
 		props["boats"] = GulfStyle.boats(self)
 		_build_lap("gulf_boats")
+		# (Al Fahidi Fort's danjal, courtyard, cannons, flag and paved square: styles/gulf.gd.)
+		props.merge(GulfStyle.fahidi(self))
+		_build_lap("gulf_fahidi")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
@@ -375,7 +381,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("gulf_street_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
-		_grass_draw(_grass_job)
+		_grass_draw(_unpaved(_grass_job))
 		_build_lap("_grass")
 	_bounds()
 	_build_lap("_bounds")
@@ -6492,9 +6498,22 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var xforms := _grass_points(_grass_density())
+	var xforms := _unpaved(_grass_points(_grass_density()))
 	_grass_draw(xforms)
 	return xforms
+
+
+## The tufts not on a paved square (GulfStyle.fahidi's slabs, known only once it is built: the
+## points are worked out on a worker thread before).
+func _unpaved(xforms: Array[Transform3D]) -> Array[Transform3D]:
+	var paved: Dictionary = get_meta("paved_tiles", {})
+	if paved.is_empty():
+		return xforms
+	var kept: Array[Transform3D] = []
+	for xf in xforms:
+		if not paved.has(Vector2i(floori(xf.origin.x / GulfStyle.PAVE_STEP), floori(xf.origin.z / GulfStyle.PAVE_STEP))):
+			kept.append(xf)
+	return kept
 
 
 ## How much of the open ground grows grass in a style of old city (the tufts' share of it).
