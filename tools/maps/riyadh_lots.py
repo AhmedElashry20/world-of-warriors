@@ -178,12 +178,12 @@ def add(grown, data):
             return x + rng.uniform(-0.8, 0.8), z + rng.uniform(-0.8, 0.8), int(depth[r, c])
 
         # Packed ground where cars stand: a few stony patches.
-        for _ in range(max(1, min(6, int(a / 1500)))):
+        for _ in range(max(2, min(10, int(a / 1000)))):
             p = pick(4)
             if p is None:
                 break
             x, z, dd = p
-            rad = min(dd * RES - 1.5, rng.uniform(6.0, 15.0))
+            rad = min(dd * RES - 1.5, rng.uniform(8.0, 20.0))
             if rad < 4.0:
                 continue
             stretch = rng.uniform(0.55, 1.0)
@@ -197,7 +197,7 @@ def add(grown, data):
             patches.append(ring)
         # Tyre tracks in from the lot's edge (its shallowest cells: by the street).
         edge = cells[d <= 1]
-        for _ in range(max(1, min(4, int(a / 2500)))):
+        for _ in range(max(2, min(7, int(a / 1500)))):
             if len(edge) == 0:
                 break
             r, c = edge[rng.randrange(len(edge))]
@@ -213,15 +213,15 @@ def add(grown, data):
             if all(ok(x, z) for x, z in way[1:]):
                 tracks.append([[r2(x), r2(z)] for x, z in way])
         # Heaps of broken block and concrete (not on a car park).
-        for _ in range(0 if car_park else max(1, min(5, int(a / 2200)))):
+        for _ in range(0 if car_park else max(2, min(8, int(a / 1500)))):
             p = pick(3)
             if p is None:
                 break
             x, z, _ = p
             low = fought
-            for _ in range(rng.randint(7, 14)):
+            for _ in range(rng.randint(10, 18)):
                 ang, dist = rng.uniform(0, math.tau), rng.uniform(0.0, 2.6)
-                sx, sz = rng.uniform(0.3, 0.9), rng.uniform(0.25, 0.7)
+                sx, sz = (rng.uniform(0.3, 0.9), rng.uniform(0.25, 0.7)) if low else (rng.uniform(0.4, 1.2), rng.uniform(0.35, 1.0))
                 sy = rng.uniform(0.12, RUBBLE_LOW) if low else rng.uniform(0.2, 0.75)
                 rubble.append([r2(x + math.cos(ang) * dist), r2(z + math.sin(ang) * dist), r2(sx), r2(sy), r2(sz),
                                r2(rng.uniform(0, math.pi)), rng.randrange(4)])
@@ -249,7 +249,7 @@ def add(grown, data):
                 if len(run) >= 2:
                     walls.append([r2(run[0][0]), r2(run[0][1]), r2(run[-1][0]), r2(run[-1][1])])
         here = []
-        for _ in range(rng.choice([2, 3, 4] if car_park else [0, 1, 1, 2])):
+        for _ in range(rng.choice([4, 5, 6, 7] if car_park else [1, 2, 2, 3])):
             for _try in range(12):
                 p = pick(4)
                 if p and all(math.dist(p, q) >= PICKUP_GAP for q in here):

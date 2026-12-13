@@ -273,12 +273,81 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 ## the 400 m chunk; drawn only, no shadows (in the fighting area all of it lies flat).
 const LOT_PATCH_Y := 0.05
 const LOT_TRACK_Y := 0.07
-const LOT_TRACK := 0.42
-const LOT_TRACK_GAP := 1.6
+const LOT_TRACK := 0.62
+const LOT_TRACK_GAP := 1.75
 const LOT_WALL := Vector2(0.2, 1.1)
-const LOT_FAR := 450.0
+const LOT_FAR := 900.0
+const PICKUP_PAINTS := [Color(0.93, 0.93, 0.9), Color(0.28, 0.29, 0.3), Color(0.5, 0.12, 0.1), Color(0.14, 0.2, 0.34), Color(0.62, 0.6, 0.56), Color(0.72, 0.64, 0.5)]
 const RUBBLE_SHADES := [Color(0.5, 0.47, 0.43), Color(0.56, 0.52, 0.46), Color(0.44, 0.4, 0.36), Color(0.6, 0.57, 0.52)]
 const BLOCK_WALL := Color(0.62, 0.58, 0.52)
+
+
+## A stony patch as the sand itself a little greyer and darker, fading out to the ground round
+## its rim: the ring from the data smoothed to PATCH_SIDES points, each nudged in or out (the same
+## on every machine), then a solid middle, a half-faded band and a rim at nothing.
+const PATCH_SIDES := 28
+const PATCH_RINGS := [[0.0, 0.85], [0.55, 0.75], [0.85, 0.38], [1.2, 0.0]]
+const PATCH_TINT := Color(0.74, 0.72, 0.7)
+
+
+static func _soft_patch(st: SurfaceTool, ring: Array) -> void:
+	var pts: Array[Vector2] = []
+	for q: Array in ring:
+		pts.append(Vector2(q[0], q[1]))
+	var n := pts.size()
+	if n < 3:
+		return
+	var centre := Vector2.ZERO
+	for p in pts:
+		centre += p
+	centre /= n
+	var seed := absi(hash(Vector2i(roundi(centre.x), roundi(centre.y))))
+	var edge: Array[Vector2] = []
+	for i in PATCH_SIDES:
+		var f := float(i) / PATCH_SIDES * n
+		var k := int(f)
+		var p := pts[k % n].cubic_interpolate(pts[(k + 1) % n], pts[(k - 1 + n) % n], pts[(k + 2) % n], f - k)
+		var wobble := 0.82 + 0.3 * float((seed / (i + 1) + i * 7919) % 100) / 100.0
+		edge.append(centre + (p - centre) * wobble)
+	var rings: Array = []
+	for r: Array in PATCH_RINGS:
+		var line: Array[Vector3] = []
+		for e in edge:
+			var v := centre + (e - centre) * float(r[0])
+			line.append(Vector3(v.x, LOT_PATCH_Y, v.y))
+		rings.append([line, Color(1.0, 1.0, 1.0, float(r[1]))])
+	for j in rings.size() - 1:
+		var inner: Array = rings[j]
+		var outer: Array = rings[j + 1]
+		for i in PATCH_SIDES:
+			var i2 := (i + 1) % PATCH_SIDES
+			var a: Vector3 = inner[0][i]
+			var b: Vector3 = inner[0][i2]
+			var c: Vector3 = outer[0][i2]
+			var d: Vector3 = outer[0][i]
+			var quad := [[a, inner[1]], [b, inner[1]], [c, outer[1]], [d, outer[1]]]
+			var order := [0, 2, 1, 0, 3, 2]
+			# Wound as the track strips are (seen from above), whichever way the ring runs.
+			var flat_a := Vector2(a.x, a.z)
+			if (Vector2(c.x, c.z) - flat_a).cross(Vector2(b.x, b.z) - flat_a) < 0.0:
+				order = [0, 1, 2, 0, 2, 3]
+			for o: int in order:
+				st.set_color(quad[o][1])
+				st.set_normal(Vector3.UP)
+				st.add_vertex(quad[o][0])
+
+
+static func _patch_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_1k.jpg"))
+	m.albedo_color = PATCH_TINT
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 3.0
+	m.roughness = 1.0
+	return m
 
 
 static func _lots(map: Node3D) -> Dictionary:
@@ -288,15 +357,7 @@ static func _lots(map: Node3D) -> Dictionary:
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ring: Array in lots.get("patches", []):
-		var poly := PackedVector2Array()
-		for q: Array in ring:
-			poly.append(Vector2(q[0], q[1]))
-		var tris := Geometry2D.triangulate_polygon(poly)
-		for t in range(0, tris.size(), 3):
-			for k in [0, 2, 1]:
-				var v := poly[tris[t + k]]
-				ground.set_normal(Vector3.UP)
-				ground.add_vertex(Vector3(v.x, LOT_PATCH_Y, v.y))
+		_soft_patch(ground, ring)
 	var ruts := SurfaceTool.new()
 	ruts.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for way: Array in lots.get("tracks", []):
@@ -324,8 +385,8 @@ static func _lots(map: Node3D) -> Dictionary:
 		var mid := (a + b) * 0.5
 		var yaw := -(b - a).angle()
 		_box(st, Vector3(mid.x, 0.0, mid.y), Vector3(a.distance_to(b) + LOT_WALL.x, LOT_WALL.y, LOT_WALL.x), yaw, BLOCK_WALL, true)
-	var parts := [[ground, MapKit.ground("dry_ground_rocks", 3.0, "1k", Color(0.92, 0.88, 0.82))],
-		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.78, 0.72, 0.64))], [st, null]]
+	var parts := [[ground, _patch_material()],
+		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.48, 0.4, 0.32))], [st, null]]
 	for part: Array in parts:
 		var tool: SurfaceTool = part[0]
 		var mesh := tool.commit()
@@ -343,10 +404,12 @@ static func _lots(map: Node3D) -> Dictionary:
 			mi.material_override = m
 		map.add_child(mi)
 	var pickups: Array[Transform3D] = []
+	var paints: Array[Color] = []
 	for p: Array in lots.get("pickups", []):
 		pickups.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(p[0], 0.0, p[1])))
+		paints.append(PICKUP_PAINTS[absi(hash(Vector2i(roundi(p[0]), roundi(p[1])))) % PICKUP_PAINTS.size()])
 	if not pickups.is_empty():
-		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, false, 0.0, [] as Array[Color], ROOF_CHUNK)
+		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, true, 0.0, paints, ROOF_CHUNK)
 	return {"riyadh_lot_patches": (lots.get("patches", []) as Array).size(), "riyadh_lot_tracks": (lots.get("tracks", []) as Array).size(),
 		"riyadh_lot_rubble": (lots.get("rubble", []) as Array).size(), "riyadh_lot_walls": (lots.get("walls", []) as Array).size(),
 		"riyadh_lot_pickups": pickups.size()}
