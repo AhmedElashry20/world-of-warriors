@@ -118,7 +118,9 @@ void fragment() {
 	// and dark) kept faintly; the house's own tint still shifts it a little.
 	if (whitewash > 0.0) {
 		float relief = dot(texture(albedo_tex, uv).rgb, vec3(0.3, 0.59, 0.11));
-		vec3 lime = vec3(0.9, 0.89, 0.86) * (0.86 + 0.28 * relief) * mix(vec3(1.0), vcol(COLOR.rgb), 0.5);
+		// (A warm off-white of about 0.8, not 0.9: in the sun Tripoli's walls burned out to pure white,
+		// no relief left, 2026-12-13. LIME in city_map.gd's far colour must match.)
+		vec3 lime = vec3(0.82, 0.8, 0.76) * (0.86 + 0.28 * relief) * mix(vec3(1.0), vcol(COLOR.rgb), 0.5);
 		// Not one flat white (on the phone the walls read as bare untextured boxes): brushed on in
 		// coats, lighter and greyer over a few metres, and worn thin in patches where the plaster
 		// under it shows through, warmer and darker.
@@ -126,6 +128,8 @@ void fragment() {
 		lime *= 0.9 + 0.16 * smoothstep(0.3, 0.7, coat);
 		float thin = smoothstep(0.58, 0.74, texture(wear_tex, uv * metres / (wear_metres * 0.8) + vec2(0.71, 0.29)).r);
 		lime = mix(lime, lime * vec3(0.86, 0.8, 0.7), thin * 0.42);
+		// Never above 0.86 (the brightest coat on the lightest relief reached 0.95).
+		lime = min(lime, vec3(0.86, 0.84, 0.8));
 		col = mix(col, lime, whitewash);
 	}
 	// Large-scale variation from the same texture, for the dust edges and patches.
@@ -194,6 +198,14 @@ void fragment() {
 	float reach = grime_height * (0.6 + 0.8 * noise) * (1.0 - 0.45 * whitewash);
 	float base = (1.0 - smoothstep(0.0, reach, world_pos.y - ground_y)) * wall;
 	col = mix(col, col * grime_color * 1.1, base * 0.9 * (1.0 - 0.55 * whitewash));
+	// On lime-washed walls a faint age gradient over the lowest metre and a half or so: splashes and
+	// the street's dust soaked into the lime, warm grey, uneven along the wall (the wear noise), above
+	// the painted skirting and the dust band. (Same pass, no extra draw.)
+	if (whitewash > 0.0) {
+		float age_reach = 1.3 + 0.9 * texture(wear_tex, vec2(along * 0.09, 0.31)).r + 0.4 * noise;
+		float age = 1.0 - smoothstep(0.0, age_reach, world_pos.y - ground_y);
+		col = mix(col, col * vec3(0.86, 0.82, 0.76), age * age * 0.55 * whitewash * wall * COLOR.a);
+	}
 	// And a soft contact shadow in the last half metre.
 	col *= 1.0 - (1.0 - smoothstep(0.0, 0.5, world_pos.y)) * contact * wall * COLOR.a;
 
