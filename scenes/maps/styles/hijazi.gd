@@ -538,15 +538,30 @@ static var _roshan_tools := {}
 ## cream (brick_tint over the shader's grey 0.88), so they read as a soft coral-limestone mottling; the
 ## faces looking up a warm grey (ROOF, roof_tint; the proxies' far roofs the same, CityMap._sky_roof).
 const PATCH_METRES := 4.2
-const PATCH_SHIFT := 0.045
+const PATCH_SHIFT := 0.07
 ## How far a patch goes to the stone (building.gdshader's `worn`, 1: all the way): the rest is the
 ## plaster's, so a patch's edge is a soft shift of shade, not a hard line.
-const PATCH_DEPTH := 0.6
+const PATCH_DEPTH := 0.45
 const CORAL := Vector3(1.2, 1.22, 1.2)
-## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink).
-const CREAM := Color(0.97, 0.94, 0.84)
+## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink;
+## and Color(0.97, 0.94, 0.84) on the lime-washed plaster still read a cold lilac grey under the
+## sky, 2026-12-13).
+const CREAM := Color(1.12, 1.0, 0.76)
 const ROOF := Vector3(0.8, 0.78, 0.74)
 static var _walled := {}
+## The walls' plaster (Ahmed on his phone, v14, Dec 13: graphics 4/10; the walls a grey-and-white
+## camouflage print): the smooth plaster (grey_plaster_03) lime-washed part way (building.gdshader's
+## `whitewash`, its relief kept) to the warm cream of Al-Balad's lime, not the rough white set, whose
+## scan is flaked with dark patches all over. 1k, as the lead's rule (the 2k sets were twice the
+## memory and upload on the phone for no difference at street level).
+const LIME := 0.3
+
+
+## Jeddah's walls, stone and ground (CityMap._style_materials).
+static func materials() -> Dictionary:
+	return {"wall": walled(MapKit.building("grey_plaster_03", 2.0, "1k", CREAM, "plaster_stone_wall_02", LIME), true),
+		"stone": walled(MapKit.building("plaster_stone_wall_02", 2.1, "1k", Color(0.95, 0.92, 0.86)), false),
+		"ground": "cobblestone_square"}
 ## The walls the shops were put on (by _wall_key of the wall's middle): no footing, pipe or
 ## litter in front of their bays.
 static var _shop_walls := {}
@@ -2136,6 +2151,9 @@ static func _facades(map: Node, level: int) -> Array:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.8
+	# (Both faces drawn, as the roof props' material: the same shader then, one compile fewer on the
+	# phone, where each new one is a hitch the first time it comes into view; 2026-12-13.)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
 		st.generate_normals()

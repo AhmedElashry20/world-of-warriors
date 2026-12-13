@@ -1133,8 +1133,7 @@ func _style_materials() -> Dictionary:
 		# under it, paved lanes.
 		"hijazi":
 			# (Its patches and roofs toned: HijaziStyle.walled.)
-			return {"wall": HijaziStyle.walled(MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"), true),
-				"stone": HijaziStyle.walled(MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), false), "ground": "cobblestone_square"}
+			return HijaziStyle.materials()
 		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
 		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
 		# (Its own yellow bricks since 2026-12-12: styles/baghdadi.gd.)
