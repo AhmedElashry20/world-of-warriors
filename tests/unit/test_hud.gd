@@ -341,3 +341,16 @@ func test_kill_feed_clear_of_left_fire() -> void:
 	var top: float = fire_l[1].y * 720.0 - float(fire_l[2])
 	var feed_top := MatchHud.SQUAD_TOP + 4 * MatchHud.SQUAD_STEP + 8.0
 	check(top - 6.0 >= feed_top + 3 * 26.0 + 2 * 2.0, "three feed rows under a squad of four end above the left fire button (%s vs %s)" % [feed_top + 82.0, top])
+
+
+## The spectate and killer card sits at the screen's foot (PUBG Mobile's spectate bar), not over
+## the middle where the one watched is; the weapon bar is down while fallen so it has the foot.
+func test_watch_card_at_the_foot() -> void:
+	check(HudWatch.BOTTOM + HudWatch.HEIGHT <= 160.0, "the card within the screen's lowest 160 px (%s)" % (HudWatch.BOTTOM + HudWatch.HEIGHT))
+	var w := HudWatch.new()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(w)
+	if not w.is_node_ready():
+		w._ready()
+	check(is_equal_approx(w.offset_bottom, -HudWatch.BOTTOM) and w.offset_top < w.offset_bottom, "anchored to the foot")
+	w.free()

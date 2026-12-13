@@ -12,6 +12,9 @@ extends Control
 
 const EVERY := 0.2
 const WIDTH := 520.0
+## The card's height and its gap from the screen's foot (px).
+const HEIGHT := 130.0
+const BOTTOM := 18.0
 
 var session: Node
 var _t := 0.0
@@ -36,11 +39,12 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	offset_left = -WIDTH * 0.5
 	offset_right = WIDTH * 0.5
-	# (Above the weapon bar, which stays up after a fall.)
-	offset_top = -306.0
-	offset_bottom = -176.0
+	# At the screen's foot as PUBG's (it sat in the middle, over the one watched; the weapon bar
+	# and the touch buttons are down while fallen, so the foot is free).
+	offset_top = -(BOTTOM + HEIGHT)
+	offset_bottom = -BOTTOM
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.05, 0.06, 0.07, 0.78), Color(1, 1, 1, 0.1), 8, 10))
+	_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.04, 0.05, 0.66), Color(1, 1, 1, 0.08), 8, 10))
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(_panel))
 	var col := UIKit.vbox(4)
