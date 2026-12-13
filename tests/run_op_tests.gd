@@ -550,6 +550,20 @@ func _run() -> void:
 		var stocked := await _wait_until(func() -> bool: return kitter.loadout.bandages > 0 or kitter.loadout.kits > 0, 12.0)
 		physics_frame.disconnect(calm)
 		check(stocked, "with nothing to heal with, it goes for the nearest bandages or first-aid kit (%d bandages, %d kits)" % [kitter.loadout.bandages, kitter.loadout.kits])
+		# Then a grip lying 6 m off that fits its gun: it goes and fits it (as PUBG's bots kit out).
+		var fit_gun: WeaponSim = server.attach_target(kitter.loadout, Attachments.GRIP)
+		if fit_gun != null:
+			var grip_at: Vector3 = put.call(kitter.global_position.x - 6.0, kitter.global_position.z) + Vector3(0, -0.05, 0)
+			var gpid: int = server._next_pickup
+			server._next_pickup += 1
+			server._add_pickup(gpid, server.KIND_ATTACH, 0, Attachments.GRIP, grip_at, 0.0)
+			server._rpc_pickup_add.rpc(gpid, server.KIND_ATTACH, 0, Attachments.GRIP, grip_at, 0.0)
+			physics_frame.connect(calm)
+			var fitted := await _wait_until(func() -> bool: return fit_gun.mods & Attachments.GRIP != 0, 12.0)
+			physics_frame.disconnect(calm)
+			check(fitted, "a grip lying near that fits its gun: it goes and fits it (mods %d, the grip still there %s)" % [fit_gun.mods, server._pickups.has(gpid)])
+		else:
+			check(false, "the bot's gun takes a grip (none of its guns had room)")
 		server.bots_hold_fire = held_fire
 		server.bots_passive = passive
 	_finish()

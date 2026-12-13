@@ -2334,7 +2334,8 @@ const ARMOUR_REACH := 25.0
 
 
 ## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear, or bandages or a
-## first-aid kit when it has none, inside the circle and in clear view (INF: none).
+## first-aid kit when it has none, or an attachment that fits one of its guns, inside the circle
+## and in clear view (INF: none).
 func _armour_near(p: NetPlayer) -> Vector3:
 	var best := Vector3.INF
 	for pid: int in _pickups_near(p.global_position, ARMOUR_REACH):
@@ -2344,7 +2345,8 @@ func _armour_near(p: NetPlayer) -> Vector3:
 		var lv := pickup_level(_pickups[pid])
 		var lacks := (kind == KIND_VEST and gear_better(lv, 100.0, p.armor_level, p.armor) and p.armor_level < lv) \
 			or (kind == KIND_HELMET and gear_better(lv, 100.0, p.helmet_level, p.helmet) and p.helmet_level < lv) \
-			or ((kind == KIND_BANDAGE or kind == KIND_MEDKIT) and p.loadout.bandages == 0 and p.loadout.kits == 0)
+			or ((kind == KIND_BANDAGE or kind == KIND_MEDKIT) and p.loadout.bandages == 0 and p.loadout.kits == 0) \
+			or (kind == KIND_ATTACH and attach_target(p.loadout, int(_pickups[pid]["reserve"])) != null)
 		if not lacks:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
@@ -3661,7 +3663,8 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 ## Server: anyone standing on an ammo box takes it (as PUBG's walking over ammo), each tick.
 ## As PUBG's auto pick-up, also: a vest or helmet better than the one worn, and a long gun when a
 ## long-gun slot is free (the first has nothing to fire, or there is no second) and it is not the
-## same gun as one carried; bandages and first-aid kits while there is room for them. With both
+## same gun as one carried; bandages and first-aid kits while there is room for them; an attachment
+## that fits a gun carried, where that gun has nothing in its place (Dec 13). With both
 ## slots full a gun is still taken only with USE (it would leave one on the ground).
 func _walk_over_ammo() -> void:
 	# (Each player over what lies in their own cells: going through each thing near anyone and then
@@ -3676,7 +3679,7 @@ func _walk_over_ammo() -> void:
 			var kind := int(_pickups[pid]["kind"])
 			var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
 			if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun \
-					and kind != KIND_BACKPACK and kind != KIND_SYRINGE and kind != KIND_PILLS:
+					and kind != KIND_BACKPACK and kind != KIND_SYRINGE and kind != KIND_PILLS and kind != KIND_ATTACH:
 				continue
 			var at: Vector3 = _pickups[pid]["pos"]
 			if Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() >= AMMO_REACH \
