@@ -2,7 +2,7 @@ extends Node
 ## The match HUD as a phone player sees it, for the UI work (pictures and the HUD's own cost):
 ##   godot --path . --resolution 1600x720 -- --wow-host --wow-bots=6 --wow-map=riyadh --wow-match=op --wow-touch --wow-ui-hud-shots=<dir>
 ## hud_street.png (on the ground, a few kills in the feed, a hit taken), hud_map.png (the map open),
-## hud_bag.png (the backpack open); --wow-ui-lean: hud_lean.png (the extra buttons, a lean, kneeling and the fists held). Prints "UIHUD cost": draw calls, 2D items, video memory and the
+## hud_bag.png (the backpack open), hud_bag_ground.png (with things on the ground in reach); --wow-ui-lean: hud_lean.png (the extra buttons, a lean, kneeling and the fists held). Prints "UIHUD cost": draw calls, 2D items, video memory and the
 ## frame's CPU time with the HUD shown and hidden, averaged over 60 frames each.
 
 var _dir := ""
@@ -115,6 +115,29 @@ func _run() -> void:
 		hud.toggle_bag()
 		await get_tree().create_timer(0.8).timeout
 		await _save("hud_bag.png")
+		# The backpack alone: what it costs open (the world held still).
+		var bags: Array = r.find_children("*", "HudBackpack", true, false)
+		if not bags.is_empty():
+			get_tree().paused = true
+			var with_b: Array = await _dc(30)
+			(bags[0] as CanvasItem).visible = false
+			# (The HUD it hides drawn again, as when it is shut.)
+			var root_was: float = hud._root.modulate.a
+			hud._root.modulate.a = 1.0
+			var without_b: Array = await _dc(30)
+			hud._root.modulate.a = root_was
+			(bags[0] as CanvasItem).visible = true
+			get_tree().paused = false
+			print("UIHUD backpack: frame dc open %.0f, shut %.0f (%+.0f); objects %+.0f" % [with_b[0], without_b[0], with_b[0] - without_b[0], with_b[1] - without_b[1]])
+		# A few things on the ground at the feet (a gun, a backpack, a vest, bandages), as after a
+		# fight: the ground column with its "Take" buttons (hud_bag_ground.png).
+		var feet := me.global_position + Vector3(0.4, 0.0, -0.4)
+		r._drop_pickup(0, 30, 60, feet)
+		r._drop_pickup(111, 2, 0, feet)  # a backpack (Range KIND_BACKPACK), level 2
+		r._drop_pickup(100, 3, 0, feet)  # a vest (KIND_VEST), level 3
+		r._drop_pickup(107, 5, 0, feet)  # bandages (KIND_BANDAGE)
+		await get_tree().create_timer(0.8).timeout
+		await _save("hud_bag_ground.png")
 		hud.toggle_bag()
 		await _watch_shots(r)
 	print("UIHUD DONE")
