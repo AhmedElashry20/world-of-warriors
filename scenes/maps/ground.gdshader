@@ -34,6 +34,10 @@ const float RING_CELL = 0.55;
 
 global uniform float wet;
 global uniform float rain;
+// The foot of the walls (CityMap.make_contact_map): the buildings' outlines in a grey map over the
+// district, blurred by its mipmaps; contact_rect = (x0, z0, 1/width, 1/depth), z 0 with none.
+global uniform sampler2D contact_map : filter_linear_mipmap, repeat_disable;
+global uniform vec4 contact_rect;
 
 varying vec3 world_pos;
 
@@ -126,6 +130,16 @@ void fragment() {
 	// (Soft-edged: hard ones read as a camouflage print from above.)
 	float stain = smoothstep(0.64, 0.8, blot) * stain_amount;
 	col = mix(col, col * stain_color * 1.6, stain);
+
+	// The shade along the foot of each wall: dark close in (a metre or two), a softer falloff out
+	// to some six metres.
+	if (contact_rect.z > 0.0) {
+		vec2 cuv = (p - contact_rect.xy) * contact_rect.zw;
+		if (cuv.x > 0.0 && cuv.y > 0.0 && cuv.x < 1.0 && cuv.y < 1.0) {
+			float c = clamp(textureLod(contact_map, cuv, 1.5).r * 2.6 + textureLod(contact_map, cuv, 3.4).r * 5.5, 0.0, 1.0);
+			col *= 1.0 - 0.5 * c * c * (3.0 - 2.0 * c);
+		}
+	}
 
 	// Wet: darker, smoother; puddles where the ground is low (a broad noise and the set's own dark
 	// texels), darker still and flat, ringed by the rain near the eye.

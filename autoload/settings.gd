@@ -90,7 +90,9 @@ var touch_fire_mode: int = 0
 ## the view turns for a turn of the phone (1: as far as the phone).
 var touch_gyro: int = 0
 ## The lobby's choice for "Go": the match mode and the map (a city district, or the town).
-var lobby_mode: String = "tdm"
+## (Battle first, Dec 13: v14 started in a team match, where nothing lies on the ground, and the
+## owner found no loot. A setting saved before that is moved to battle once, see "battle_first".)
+var lobby_mode: String = "op"
 var lobby_map: String = "riyadh"
 ## The battle's squad: 1 alone, 2 a pair, 4 a squad.
 var lobby_squad: int = 4
@@ -203,6 +205,8 @@ func load_settings() -> void:
 	touch_fire_mode = clampi(int(_num(cf.get_value("touch", "fire_mode", touch_fire_mode), touch_fire_mode)), 0, 2)
 	touch_gyro = clampi(int(_num(cf.get_value("touch", "gyro", touch_gyro), touch_gyro)), 0, 2)
 	lobby_mode = String(cf.get_value("lobby", "mode", lobby_mode))
+	if not cf.has_section_key("lobby", "battle_first"):
+		lobby_mode = "op"
 	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
 	lobby_squad = int(cf.get_value("lobby", "squad", lobby_squad))
 	if not lobby_squad in [1, 2, 4]:
@@ -276,6 +280,7 @@ func save_settings() -> void:
 	cf.set_value("touch", "aim_assist", aim_assist)
 	cf.set_value("match", "bots", bot_difficulty)
 	cf.set_value("lobby", "mode", lobby_mode)
+	cf.set_value("lobby", "battle_first", true)
 	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("lobby", "squad", lobby_squad)
 	cf.set_value("lobby", "squad", squad_code)

@@ -119,6 +119,7 @@ var scoped := false
 var crouching := false
 var proning := false
 var firing := false
+var _fire_tap := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
 ## The weapon put away (the "fists" button; NetInput.HOLSTER). The swap button or a weapon slot
@@ -271,8 +272,11 @@ func take_free_look() -> Vector2:
 ## NetInput buttons for this tick; jump and reload count once per press.
 func buttons() -> int:
 	var b := 0
-	if firing:
+	# (A quick tap, down and up between two ticks, still fires once: v14 lost those, and the
+	# button felt dead, the owner, Dec 13.)
+	if firing or _fire_tap:
 		b |= NetInput.FIRE
+	_fire_tap = false
 	# ADS fire: the fire button aims down the sights as it fires.
 	if aiming or (firing and Settings.touch_fire_mode == 2):
 		b |= NetInput.AIM
@@ -354,6 +358,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 						grenade = true
 					else:
 						firing = true
+						_fire_tap = true
 				"aim":
 					aiming = not aiming
 				"crouch":

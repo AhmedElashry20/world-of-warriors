@@ -285,6 +285,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_make_occluders()
 		_build_lap("_occluders")
+		make_contact_map()
+		_build_lap("_contact_map")
 	if String(data.get("style", "")) == "gulf_modern":
 		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
@@ -524,6 +526,53 @@ func _make_occluders() -> void:
 var occluders_made := 0
 
 
+## The ground darkened along the foot of every wall (the shade a wall gives the street by it: the
+## phone's renderer has no ambient occlusion, and the buildings stood on the paving as if pasted;
+## graphics 4/10, the owner, Dec 13). The buildings' outlines are drawn into a CONTACT_PX-metre
+## grey map over the district, its mipmaps blur them, and the ground shader (ground.gdshader,
+## global `contact_map`, `contact_rect`) darkens by it. No draw call of its own.
+const CONTACT_PX := 1.0
+const CONTACT_MAX := 4096
+var _contact_polys: Array[PackedVector2Array] = []
+var contact_map_size := Vector2i.ZERO
+func make_contact_map() -> void:
+	if _contact_polys.is_empty():
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
+		return
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for poly in _contact_polys:
+		for v in poly:
+			lo = lo.min(v)
+			hi = hi.max(v)
+	lo -= Vector2(16, 16)
+	hi += Vector2(16, 16)
+	var px := maxf(CONTACT_PX, maxf(hi.x - lo.x, hi.y - lo.y) / CONTACT_MAX)
+	var w := mini(ceili((hi.x - lo.x) / px), CONTACT_MAX)
+	var h := mini(ceili((hi.y - lo.y) / px), CONTACT_MAX)
+	var bytes := PackedByteArray()
+	bytes.resize(w * h)
+	for poly in _contact_polys:
+		var n := poly.size()
+		for i in n:
+			var a := (poly[i] - lo) / px
+			var b := (poly[(i + 1) % n] - lo) / px
+			var steps := maxi(1, ceili(a.distance_to(b) * 2.0))
+			for k in steps + 1:
+				var q := a.lerp(b, float(k) / steps)
+				var x := int(q.x)
+				var y := int(q.y)
+				if x >= 0 and y >= 0 and x < w and y < h:
+					bytes[y * w + x] = 255
+	_contact_polys.clear()
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, bytes)
+	img.generate_mipmaps()
+	RenderingServer.global_shader_parameter_set("contact_map", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("contact_rect", Vector4(lo.x, lo.y, 1.0 / (w * px), 1.0 / (h * px)))
+	contact_map_size = Vector2i(w, h)
+	print("[city] contact map %dx%d at %.1f m/px" % [w, h, px])
+
+
 ## The facades' levels of detail made (tools/facade_size_probe.gd): meshes with them, levels, their
 ## index bytes, and the triangles were every mesh drawn at its coarsest.
 var facade_lod_stats := {}
@@ -619,6 +668,8 @@ func _process_timed(_dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if contact_map_size != Vector2i.ZERO:
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
 	if _facade_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_facade_task)
 		_facade_task = -1
@@ -1889,6 +1940,8 @@ func _buildings() -> void:
 			var cell: PackedVector2Array = _door_grid.get(dk, PackedVector2Array())
 			cell.append(front)
 			_door_grid[dk] = cell
+		if not server_only:
+			_contact_polys.append(poly)
 		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
 		var great := kind == "mosque" and _great_mosque(st, faces, poly)
 		if walled:
