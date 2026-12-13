@@ -285,6 +285,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_make_occluders()
 		_build_lap("_occluders")
+		make_contact_map()
+		_build_lap("_contact_map")
 	if String(data.get("style", "")) == "gulf_modern":
 		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
@@ -355,6 +357,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (Tripoli's corniche and its old harbour where a player lands: styles/maghrebi.gd.)
+	if String(data.get("style", "")) == "maghrebi":
+		props["seafront"] = MaghrebiStyle.seafront(self)
+		_build_lap("maghrebi_seafront")
 	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
@@ -368,8 +374,14 @@ func build(city_name: String, dedicated: bool) -> void:
 			_build_lap("hijazi_roofs")
 	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
 	if String(data.get("style", "")) == "gulf":
+		# (The abra stations first: the moored boats keep off their pontoons.)
+		props["abra_stations"] = GulfStyle.abra_stations(self)
+		_build_lap("gulf_abra_stations")
 		props["boats"] = GulfStyle.boats(self)
 		_build_lap("gulf_boats")
+		# (Al Fahidi Fort's danjal, courtyard, cannons, flag and paved square: styles/gulf.gd.)
+		props.merge(GulfStyle.fahidi(self))
+		_build_lap("gulf_fahidi")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
@@ -404,7 +416,7 @@ func build(city_name: String, dedicated: bool) -> void:
 				if not paved.has(Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))):
 					kept.append(x)
 			_grass_job = kept
-		_grass_draw(_grass_job)
+		_grass_draw(_unpaved(_grass_job))
 		_build_lap("_grass")
 	_bounds()
 	_build_lap("_bounds")
@@ -524,6 +536,53 @@ func _make_occluders() -> void:
 var occluders_made := 0
 
 
+## The ground darkened along the foot of every wall (the shade a wall gives the street by it: the
+## phone's renderer has no ambient occlusion, and the buildings stood on the paving as if pasted;
+## graphics 4/10, the owner, Dec 13). The buildings' outlines are drawn into a CONTACT_PX-metre
+## grey map over the district, its mipmaps blur them, and the ground shader (ground.gdshader,
+## global `contact_map`, `contact_rect`) darkens by it. No draw call of its own.
+const CONTACT_PX := 1.0
+const CONTACT_MAX := 4096
+var _contact_polys: Array[PackedVector2Array] = []
+var contact_map_size := Vector2i.ZERO
+func make_contact_map() -> void:
+	if _contact_polys.is_empty():
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
+		return
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for poly in _contact_polys:
+		for v in poly:
+			lo = lo.min(v)
+			hi = hi.max(v)
+	lo -= Vector2(16, 16)
+	hi += Vector2(16, 16)
+	var px := maxf(CONTACT_PX, maxf(hi.x - lo.x, hi.y - lo.y) / CONTACT_MAX)
+	var w := mini(ceili((hi.x - lo.x) / px), CONTACT_MAX)
+	var h := mini(ceili((hi.y - lo.y) / px), CONTACT_MAX)
+	var bytes := PackedByteArray()
+	bytes.resize(w * h)
+	for poly in _contact_polys:
+		var n := poly.size()
+		for i in n:
+			var a := (poly[i] - lo) / px
+			var b := (poly[(i + 1) % n] - lo) / px
+			var steps := maxi(1, ceili(a.distance_to(b) * 2.0))
+			for k in steps + 1:
+				var q := a.lerp(b, float(k) / steps)
+				var x := int(q.x)
+				var y := int(q.y)
+				if x >= 0 and y >= 0 and x < w and y < h:
+					bytes[y * w + x] = 255
+	_contact_polys.clear()
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, bytes)
+	img.generate_mipmaps()
+	RenderingServer.global_shader_parameter_set("contact_map", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("contact_rect", Vector4(lo.x, lo.y, 1.0 / (w * px), 1.0 / (h * px)))
+	contact_map_size = Vector2i(w, h)
+	print("[city] contact map %dx%d at %.1f m/px" % [w, h, px])
+
+
 ## The facades' levels of detail made (tools/facade_size_probe.gd): meshes with them, levels, their
 ## index bytes, and the triangles were every mesh drawn at its coarsest.
 var facade_lod_stats := {}
@@ -619,6 +678,8 @@ func _process_timed(_dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if contact_map_size != Vector2i.ZERO:
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
 	if _facade_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_facade_task)
 		_facade_task = -1
@@ -1895,6 +1956,8 @@ func _buildings() -> void:
 			var cell: PackedVector2Array = _door_grid.get(dk, PackedVector2Array())
 			cell.append(front)
 			_door_grid[dk] = cell
+		if not server_only:
+			_contact_polys.append(poly)
 		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
 		var great := kind == "mosque" and _great_mosque(st, faces, poly)
 		if walled:
@@ -5297,6 +5360,9 @@ const CURB_TOP := 0.18
 const CURB_GREY := Color(0.72, 0.71, 0.68)
 const CURB_BLACK := Color(0.1, 0.1, 0.1)
 const CURB_YELLOW := Color(0.86, 0.68, 0.12)
+## The Maghreb's are painted black and white (Tripoli, Algiers).
+const CURB_WHITE := Color(0.9, 0.9, 0.87)
+var _curb_light := CURB_YELLOW
 ## Pieces of pavement laid (for the tests).
 var sidewalk_pieces: Array = []
 var _street_segs: Array = []
@@ -5374,6 +5440,7 @@ func _sidewalks() -> void:
 	# seen from further, and the whole of Olaya's came to 370 thousand triangles. In CHUNK squares,
 	# each drawn only when in view.
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	_curb_light = CURB_WHITE if String(data.get("style", "")) == "maghrebi" else CURB_YELLOW
 	var chunks := {}
 	var faces := PackedVector3Array()
 	var none := PackedVector3Array()
@@ -5382,9 +5449,11 @@ func _sidewalks() -> void:
 		k += 1
 		var s: Dictionary = data["streets"][e[3]]
 		var kind: String = s["kind"]
-		if not _asphalt(s) or kind.begins_with("motorway") or kind.begins_with("trunk") or kind.ends_with("_link"):
+		# (Tripoli's corniche, a trunk road, walked along: its kerbs too, black and white.)
+		var maghrebi_trunk := kind == "trunk" and String(data.get("style", "")) == "maghrebi"
+		if not _asphalt(s) or kind.begins_with("motorway") or (kind.begins_with("trunk") and not maghrebi_trunk) or kind.ends_with("_link"):
 			continue
-		var painted := kind in ["primary", "secondary"]
+		var painted := kind in ["primary", "secondary"] or maghrebi_trunk
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		if not area.has_point((a + b) * 0.5):
@@ -6062,7 +6131,7 @@ func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Ar
 		var m1 := minf(m + 1.0, run)
 		var col := CURB_GREY
 		if painted:
-			col = CURB_YELLOW if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
+			col = _curb_light if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
 		var e0 := i0 + dir * m
 		var e1 := i0 + dir * m1
 		var f0 := c0 + dir * m
@@ -6615,9 +6684,22 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var xforms := _grass_points(_grass_density())
+	var xforms := _unpaved(_grass_points(_grass_density()))
 	_grass_draw(xforms)
 	return xforms
+
+
+## The tufts not on a paved square (GulfStyle.fahidi's slabs, known only once it is built: the
+## points are worked out on a worker thread before).
+func _unpaved(xforms: Array[Transform3D]) -> Array[Transform3D]:
+	var paved: Dictionary = get_meta("paved_tiles", {})
+	if paved.is_empty():
+		return xforms
+	var kept: Array[Transform3D] = []
+	for xf in xforms:
+		if not paved.has(Vector2i(floori(xf.origin.x / GulfStyle.PAVE_STEP), floori(xf.origin.z / GulfStyle.PAVE_STEP))):
+			kept.append(xf)
+	return kept
 
 
 ## How much of the open ground grows grass in a style of old city (the tufts' share of it).
@@ -8218,6 +8300,10 @@ func _sandbag_mesh() -> ArrayMesh:
 ## the streets' lines, clear of doorways, cars and the props already set down.
 func _open_square(p: Vector2) -> bool:
 	if _in_building(p) or _near_street_line(p, COVER_OFF_STREET) or _by_a_door(p) or _in_a_car(p, 3.0):
+		return false
+	# (Not afloat: sandbags and barrels stood out on Tripoli's old harbour, its water no building.)
+	if _in_water(p) or _in_water(p + Vector2(COVER_OPEN, 0.0)) or _in_water(p - Vector2(COVER_OPEN, 0.0)) \
+			or _in_water(p + Vector2(0.0, COVER_OPEN)) or _in_water(p - Vector2(0.0, COVER_OPEN)):
 		return false
 	for k in 8:
 		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * COVER_OPEN):

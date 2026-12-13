@@ -147,6 +147,24 @@ func test_shops_and_gold_souk() -> void:
 				if c._in_building(at) or c._in_water(at) or c._on_street(at) or c._by_a_door(at):
 					astray += 1
 		check(astray == 0, "%s: no bin in a building, the water, a street or a doorway (%d)" % [city, astray])
+		# The abra stations on the creek: a deck out over the water and a ramp up to it, solid.
+		var stations := int(c.props.get("abra_stations", 0))
+		var decks := c.get_node_or_null("AbraStations")
+		check(stations >= 1, "%s: abra stations on the creek (%d)" % [city, stations])
+		check(decks != null and decks.get_child_count() == stations * 2, "%s: each station's deck and ramp are solid" % city)
+		if decks:
+			var dry := 0
+			for k in decks.get_child_count() / 2:
+				var deck: CollisionShape3D = decks.get_child(k * 2)
+				if not c._in_water(Vector2(deck.position.x, deck.position.z)):
+					dry += 1
+			check(dry == 0, "%s: every station's deck stands out over the water (%d not)" % [city, dry])
+		# Al Fahidi Fort (Bur Dubai): its danjal, the museum's courtyard and the paved square.
+		if city == "dubai":
+			check(int(c.props.get("danjal", 0)) >= 40, "dubai: the fort's danjal (%d)" % c.props.get("danjal", 0))
+			var court := c.get_node_or_null("FahidiCourtyard")
+			check(court != null and court.get_child_count() == 6, "dubai: the courtyard's boats, hut, well and the gate's cannons are solid")
+			check(float(c.props.get("paved_m2", 0.0)) > 800.0, "dubai: the square round the fort is paved (%.0f m2)" % c.props.get("paved_m2", 0.0))
 		c.free()
 
 

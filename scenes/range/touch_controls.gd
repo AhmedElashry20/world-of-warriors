@@ -119,6 +119,7 @@ var scoped := false
 var crouching := false
 var proning := false
 var firing := false
+var _fire_tap := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
 ## The weapon put away (the "fists" button; NetInput.HOLSTER). The swap button or a weapon slot
@@ -271,8 +272,11 @@ func take_free_look() -> Vector2:
 ## NetInput buttons for this tick; jump and reload count once per press.
 func buttons() -> int:
 	var b := 0
-	if firing:
+	# (A quick tap, down and up between two ticks, still fires once: v14 lost those, and the
+	# button felt dead, the owner, Dec 13.)
+	if firing or _fire_tap:
 		b |= NetInput.FIRE
+	_fire_tap = false
 	# ADS fire: the fire button aims down the sights as it fires.
 	if aiming or (firing and Settings.touch_fire_mode == 2):
 		b |= NetInput.AIM
@@ -354,6 +358,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 						grenade = true
 					else:
 						firing = true
+						_fire_tap = true
 				"aim":
 					aiming = not aiming
 				"crouch":
@@ -572,7 +577,7 @@ func _shows(name: String) -> bool:
 		return false
 	# Laying them out, every button is there to move.
 	if not editing:
-		if name in EXTRAS and not Settings.touch_more_buttons and not (name == "map" and map_rect.has_area()):
+		if name in EXTRAS and not Settings.touch_more_buttons:
 			return false
 		if name == "heal" and not can_heal:
 			return false
@@ -583,9 +588,9 @@ func _shows(name: String) -> bool:
 			return false
 		if name == "falcon" and falcon_rest > 0.0:
 			return false
-	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
+	# The whole map open: no buttons over it (its own bar has the close button, as PUBG's);
 	# the stick still walks.
-	if map_rect.has_area() and not name in ["map", "pause"]:
+	if map_rect.has_area() and not editing:
 		return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false

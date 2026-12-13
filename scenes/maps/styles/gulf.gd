@@ -262,6 +262,10 @@ static func _moor(map: Node3D, picks: Dictionary, taken: Array[PackedVector2Arra
 	for s: Array in segs:
 		if Geometry2D.get_closest_point_to_segment(at, s[0], s[1]).distance_to(at) < half_l + float(s[2]) * 0.5 + 2.0:
 			return false
+	# (Not over an abra station's pontoon: abra_stations, built first.)
+	for deck: PackedVector2Array in map.get_meta("abra_decks", []):
+		if deck[0].distance_to(at) < 40.0 and not Geometry2D.intersect_polygons(deck, hull).is_empty():
+			return false
 	taken.append(hull)
 	var angle := atan2(-dir.y, dir.x)
 	var hash_tilt := float(posmod(int(at.x * 13.0 + at.y * 7.0), 7) - 3) * 0.004
@@ -1091,3 +1095,569 @@ static func _blot(st: SurfaceTool, at: Vector2, y: float, dir: Vector2, along: f
 		st.set_color(col)
 		st.set_uv(uv[k])
 		st.add_vertex(_v(c[k], y))
+
+
+## Al Fahidi Fort (about 1787, Dubai Museum since 1971) dressed as itself: the danjal (the
+## timber beam ends that stand out of a Gulf fort's towers and walls under the crenellations),
+## the museum's courtyard (a dhow up on trestles, a barasti hut of palm fronds with its frond
+## wind tower, water jars, a bench), two old cannons on timber carriages by the gate, the flag
+## over the inner tower, its name plate by the gate, and the paved square round it (the square
+## was bare earth, its stones none, and the tufts of grass with it). The fort's walls and towers
+## are CityMap._walled_fort's; this adds to them. Collision for the boat, the hut and the cannons
+## on the server too. Returns the counts.
+const FAHIDI := "Al Fahidi Fort"
+## The square's slabs (m), how far out from the fort's walls it is paved (m), and how far the
+## dress is drawn (m).
+const PAVE_STEP := 1.5
+const PAVE_REACH := 18.0
+const FAHIDI_FAR := 260.0
+const FAHIDI_DHOW_SCALE := 0.55
+static func fahidi(map: Node3D) -> Dictionary:
+	var counts := {"danjal": 0, "paved_m2": 0.0, "pieces": 0}
+	var fort: Dictionary = {}
+	for b: Dictionary in map.data["buildings"]:
+		if String(b.get("name", "")) == FAHIDI and String(b.get("kind", "")) == "fort":
+			fort = b
+			break
+	if fort.is_empty():
+		return counts
+	var poly := CityMap._poly(fort["poly"])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	var long := CityMap._fort_walls(poly)
+	if long.size() != 4:
+		return counts
+	var n := poly.size()
+	var fc := CityMap._centroid(poly)
+	var wall_h := minf(float(fort["height"]), 9.5)
+	# The towers as _walled_fort finds them: the outline's points between the long walls.
+	var towers: Array = []
+	for k in 4:
+		var pts := PackedVector2Array()
+		var i := (long[k] + 1) % n
+		while true:
+			pts.append(poly[i])
+			if i == long[(k + 1) % 4]:
+				break
+			i = (i + 1) % n
+		var c := CityMap._centroid(pts)
+		var r := 0.0
+		for q in pts:
+			r += q.distance_to(c) / pts.size()
+		towers.append([c, clampf(r, 2.2, 4.0)])
+	# The walls: [a, b, along, out] with `out` away from the courtyard; the gate's the one facing
+	# furthest west, as there.
+	var walls: Array = []
+	var gate_k := 0
+	var west := -INF
+	for k in 4:
+		var a := poly[long[k]]
+		var b := poly[(long[k] + 1) % n]
+		var d := (b - a).normalized()
+		var out := Vector2(d.y, -d.x)
+		if out.dot((a + b) * 0.5 - fc) < 0.0:
+			out = -out
+		walls.append([a, b, d, out])
+		if -out.x > west:
+			west = -out.x
+			gate_k = k
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "FahidiCourtyard"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var timber := Color(0.33, 0.22, 0.13)
+	var dark_timber := Color(0.22, 0.15, 0.09)
+	# The danjal: a ring of beam ends round each tower under its top, and a row along each wall.
+	for t: Array in towers:
+		var c: Vector2 = t[0]
+		var r := float(t[1])
+		var top := wall_h + 4.5
+		var y := wall_h + 2.7
+		var rad := lerpf(r + 0.3, r * 0.85, y / top)
+		for j in 10:
+			var dir := Vector2.from_angle(TAU * (j + 0.25) / 10.0)
+			_box(st, _v(c + dir * (rad + 0.3), y), Vector3(0.13, 0.13, 0.9), atan2(dir.x, dir.y), timber)
+			counts["danjal"] += 1
+	for w: Array in walls:
+		var a: Vector2 = w[0]
+		var b: Vector2 = w[1]
+		var d: Vector2 = w[2]
+		var out: Vector2 = w[3]
+		var e := a.distance_to(b)
+		var y := wall_h - 0.9
+		var lean := 0.35 * y / wall_h
+		for j in floori(e / 2.4):
+			var p := a.lerp(b, (j + 0.5) / floori(e / 2.4))
+			if p.distance_to(a) < 3.5 or p.distance_to(b) < 3.5:
+				continue
+			_box(st, _v(p - out * lean + out * 0.32, y), Vector3(0.12, 0.12, 0.8), atan2(out.x, out.y), timber)
+			counts["danjal"] += 1
+	# The gate's wall: its middle, along and out.
+	var gw: Array = walls[gate_k]
+	var gd: Vector2 = gw[2]
+	var gout: Vector2 = gw[3]
+	var gmid: Vector2 = ((gw[0] as Vector2) - gd).lerp((gw[1] as Vector2) + gd, 0.5)
+	# Two cannons on their carriages either side of the gate, pointing out over the square.
+	for s: float in [-1.0, 1.0]:
+		var at := gmid + gout * 3.2 + gd * s * 3.6
+		_cannon(st, body, at, gout)
+		counts["pieces"] += 1
+	# The name plate by the gate: timber board on the wall, the name in Arabic over English.
+	var plate_at := gmid + gd * 2.6 + gout * 0.15
+	_box(st, _v(plate_at, 2.5), Vector3(1.9, 0.75, 0.06), atan2(gout.x, gout.y), dark_timber)
+	var label := Label3D.new()
+	label.name = "FahidiPlate"
+	label.text = "حصن الفهيدي\nAl Fahidi Fort"
+	label.font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	label.font_size = 40
+	label.line_spacing = -10.0
+	label.pixel_size = 0.0042
+	label.modulate = Color(0.95, 0.88, 0.7)
+	label.outline_size = 0
+	label.shaded = false
+	label.double_sided = false
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	label.visibility_range_end = 45.0
+	label.transform = Transform3D(Basis(Vector3.UP, atan2(gout.x, gout.y)), _v(plate_at + gout * 0.05, 2.5))
+	if not map.server_only:
+		map.add_child(label)
+	else:
+		label.free()
+	# The museum's courtyard. The dhow up on trestles along the wall to the gate's left, inside.
+	var sw: Array = walls[(gate_k + 1) % 4]
+	var sd: Vector2 = sw[2]
+	var sin_: Vector2 = -(sw[3] as Vector2)
+	var dhow_at: Vector2 = ((sw[0] as Vector2) + (sw[1] as Vector2)) * 0.5 + sin_ * (CityMap.FORT_WALL + 3.4)
+	var dl: float = float(BOATS["gulf_dhow_01"][0]) * FAHIDI_DHOW_SCALE
+	var db: float = float(BOATS["gulf_dhow_01"][1]) * FAHIDI_DHOW_SCALE
+	for j in 3:
+		var tp := dhow_at + sd * (float(j) - 1.0) * dl * 0.3
+		_box(st, _v(tp, 0.45), Vector3(db * 0.9, 0.9, 0.35), atan2(sd.x, sd.y), timber)
+	var dhow_xf := Transform3D(Basis(Vector3.UP, atan2(-sd.y, sd.x)).scaled(Vector3.ONE * FAHIDI_DHOW_SCALE), _v(dhow_at, 0.85))
+	_solid(body, dhow_at, Vector3(db, 2.4, dl * 0.9), atan2(sd.x, sd.y), 0.85 + 1.2)
+	counts["pieces"] += 1
+	# The barasti hut against the wall to the gate's right: palm-frond walls on a timber frame, a
+	# low pitched roof, a frond wind tower on it, its doorway toward the courtyard.
+	var hw: Array = walls[(gate_k + 3) % 4]
+	var hd: Vector2 = hw[2]
+	var hin: Vector2 = -(hw[3] as Vector2)
+	var hut_at: Vector2 = ((hw[0] as Vector2) + (hw[1] as Vector2)) * 0.5 + hin * (CityMap.FORT_WALL + 2.4)
+	_barasti(st, hut_at, hd, hin)
+	_solid(body, hut_at, Vector3(4.2, 2.7, 3.2), atan2(hin.x, hin.y), 1.35)
+	counts["pieces"] += 1
+	# Water jars by the hut and a timber bench along the gate's wall, inside.
+	for j in 5:
+		var jp := hut_at + hd * (2.9 + (j % 3) * 0.75) + hin * (0.5 + (j / 3) * 0.8)
+		_jar(st, jp, 0.32, 0.85, Color(0.62, 0.42, 0.28).darkened(0.08 * (j % 2)))
+		counts["pieces"] += 1
+	# An abra up on blocks across the courtyard, and the old well (a round kerb, a timber frame
+	# with its pulley over it).
+	var abra_at := fc + gd * 5.5 - gout * 2.0
+	for j in 2:
+		_box(st, _v(abra_at + gout * (float(j) - 0.5) * 5.0, 0.3), Vector3(2.4, 0.6, 0.4), atan2(gout.x, gout.y), Color(0.42, 0.4, 0.37))
+	var abra_xf := Transform3D(Basis(Vector3.UP, atan2(-gout.y, gout.x)), _v(abra_at, 0.6))
+	_solid(body, abra_at, Vector3(2.6, 1.6, 9.5), atan2(gout.x, gout.y), 1.2)
+	counts["pieces"] += 1
+	var well_at := fc - gd * 5.5 + gout * 3.0
+	var wring := Geometry2D.convex_hull(PackedVector2Array(range(12).map(func(j: int) -> Vector2: return well_at + Vector2.from_angle(TAU * j / 12.0) * 1.0)))
+	for i in wring.size() - 1:
+		var a := wring[i]
+		var b := wring[i + 1]
+		var rad := (((a + b) * 0.5) - well_at).normalized()
+		_box(st, _v((a + b) * 0.5, 0.4), Vector3(a.distance_to(b) + 0.06, 0.8, 0.26), atan2(rad.x, rad.y), Color(0.6, 0.53, 0.43).darkened(0.05 * (i % 2)))
+	_quad(st, _v(well_at + Vector2(-0.8, -0.8), 0.6), _v(well_at + Vector2(-0.8, 0.8), 0.6), _v(well_at + Vector2(0.8, 0.8), 0.6), _v(well_at + Vector2(0.8, -0.8), 0.6), Color(0.05, 0.05, 0.06))
+	for s: float in [-1.0, 1.0]:
+		_box(st, _v(well_at + gd * s * 1.05, 1.3), Vector3(0.14, 2.6, 0.14), 0.0, timber)
+	_box(st, _v(well_at, 2.55), Vector3(0.12, 0.12, 2.3), atan2(gd.x, gd.y), timber)
+	_tube(st, _v(well_at - gd * 0.12, 2.35), _v(well_at + gd * 0.12, 2.35), 0.18, 0.18, dark_timber)
+	_solid(body, well_at, Vector3(2.1, 0.8, 2.1), 0.0, 0.4)
+	counts["pieces"] += 1
+	var bench_at := gmid - gout * (CityMap.FORT_WALL + 1.0) + gd * 6.0
+	_box(st, _v(bench_at, 0.42), Vector3(3.2, 0.08, 0.6), atan2(gout.x, gout.y), timber)
+	for s: float in [-1.3, 1.3]:
+		_box(st, _v(bench_at + gd * s, 0.2), Vector3(0.12, 0.4, 0.5), atan2(gout.x, gout.y), dark_timber)
+	# The flag over the inner tower across from the gate (_walled_fort's square watchtower).
+	var ow: Array = walls[(gate_k + 2) % 4]
+	var oin: Vector2 = -(ow[3] as Vector2)
+	var tower_m: Vector2 = ((ow[0] as Vector2) + (ow[1] as Vector2)) * 0.5 + oin * (CityMap.FORT_WALL + 3.0)
+	_flag(st, tower_m, wall_h + 8.0, ow[2])
+	# The square round it: stone slabs where it was bare earth, out to PAVE_REACH from the walls,
+	# not on the streets, the houses, the towers or inside the fort.
+	var segs := _street_segments(map, fc, 140.0)
+	var lo := fc - Vector2(80, 80)
+	var tiles := {}
+	var stone := Color(0.6, 0.53, 0.43)
+	var grout := Color(0.4, 0.35, 0.29)
+	for ix in int(160.0 / PAVE_STEP):
+		for iz in int(160.0 / PAVE_STEP):
+			var key := Vector2i(floori(lo.x / PAVE_STEP) + ix, floori(lo.y / PAVE_STEP) + iz)
+			var q := (Vector2(key) + Vector2(0.5, 0.5)) * PAVE_STEP
+			if Geometry2D.is_point_in_polygon(q, poly):
+				continue
+			var near := INF
+			for i in n:
+				near = minf(near, Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % n]).distance_to(q))
+			if near > PAVE_REACH:
+				continue
+			var in_tower := false
+			for t: Array in towers:
+				if q.distance_to(t[0]) < float(t[1]) + 0.6:
+					in_tower = true
+			if in_tower or map._in_building(q) or map._near_building(q, 0.4) or _near_street(segs, q, 0.6) or map._in_water(q):
+				continue
+			tiles[key] = true
+			var h0 := posmod(hash(key), 97)
+			var c0 := (Vector2(key)) * PAVE_STEP
+			var c1 := c0 + Vector2(PAVE_STEP, PAVE_STEP)
+			var g := 0.05
+			_quad(st, Vector3(c0.x, 0.025, c0.y), Vector3(c0.x, 0.025, c1.y), Vector3(c1.x, 0.025, c1.y), Vector3(c1.x, 0.025, c0.y), grout)
+			_quad(st, Vector3(c0.x + g, 0.04, c0.y + g), Vector3(c0.x + g, 0.04, c1.y - g), Vector3(c1.x - g, 0.04, c1.y - g), Vector3(c1.x - g, 0.04, c0.y + g),
+				stone.darkened(float(h0 % 7) * 0.018).lightened(float(h0 % 3) * 0.02))
+	counts["paved_m2"] = tiles.size() * PAVE_STEP * PAVE_STEP
+	map.set_meta("paved_tiles", tiles)
+	if map.server_only:
+		return counts
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "FahidiDress"
+	mi.mesh = st.commit()
+	mi.visibility_range_end = FAHIDI_FAR
+	map.add_child(mi)
+	var dhow := MapKit.merged_mesh("gulf_dhow_01")
+	if dhow:
+		var dm := MeshInstance3D.new()
+		dm.name = "FahidiDhow"
+		dm.mesh = dhow
+		dm.transform = dhow_xf
+		dm.visibility_range_end = FAHIDI_FAR * 0.6
+		map.add_child(dm)
+	var abra := MapKit.merged_mesh("gulf_abra_01")
+	if abra:
+		var am := MeshInstance3D.new()
+		am.name = "FahidiAbra"
+		am.mesh = abra
+		am.transform = abra_xf
+		am.visibility_range_end = FAHIDI_FAR * 0.5
+		map.add_child(am)
+	return counts
+
+
+## A solid box for the courtyard's things: `size` (across, up, along `yaw`), its middle `mid_y` up.
+static func _solid(body: StaticBody3D, at: Vector2, size: Vector3, yaw: float, mid_y: float) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.transform = Transform3D(Basis(Vector3.UP, yaw), _v(at, mid_y))
+	body.add_child(shape)
+
+
+## An old cannon on its timber carriage at `at`, its muzzle toward `dir`.
+static func _cannon(st: SurfaceTool, body: StaticBody3D, at: Vector2, dir: Vector2) -> void:
+	var yaw := atan2(dir.x, dir.y)
+	var side := Vector2(-dir.y, dir.x)
+	var wood := Color(0.36, 0.24, 0.14)
+	var iron := Color(0.12, 0.12, 0.12)
+	_box(st, _v(at, 0.45), Vector3(0.62, 0.36, 1.6), yaw, wood)
+	for s: float in [-1.0, 1.0]:
+		for f: float in [-0.5, 0.5]:
+			_wheel(st, at + side * s * 0.38 + dir * f, side, 0.34, wood.darkened(0.25))
+	# The barrel, its breech a little down (an octagon in two lengths, the muzzle narrower).
+	var b0 := Vector3(at.x, 0.8, at.y) - Vector3(dir.x, 0.0, dir.y) * 0.75
+	var b1 := Vector3(at.x, 0.92, at.y) + Vector3(dir.x, 0.0, dir.y) * 1.25
+	_tube(st, b0, b0.lerp(b1, 0.55), 0.19, 0.16, iron)
+	_tube(st, b0.lerp(b1, 0.55), b1, 0.15, 0.13, iron)
+	_solid(body, at, Vector3(0.9, 1.1, 2.2), yaw, 0.55)
+
+
+## A wheel of `r` at `at` on the axle `axle` (an octagon of a slab).
+static func _wheel(st: SurfaceTool, at: Vector2, axle: Vector2, r: float, col: Color) -> void:
+	var a3 := Vector3(axle.x, 0.0, axle.y).normalized()
+	var c := Vector3(at.x, r, at.y)
+	_tube(st, c - a3 * 0.05, c + a3 * 0.05, r, r, col)
+
+
+## An eight-sided tube from `a` to `b`, radius `ra` to `rb`, with its ends closed.
+static func _tube(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, col: Color) -> void:
+	var ax := (b - a).normalized()
+	var u := ax.cross(Vector3.UP)
+	if u.length() < 0.01:
+		u = ax.cross(Vector3.RIGHT)
+	u = u.normalized()
+	var v := ax.cross(u).normalized()
+	var ring_a: Array[Vector3] = []
+	var ring_b: Array[Vector3] = []
+	for j in 8:
+		var ang := TAU * j / 8.0
+		var off := u * cos(ang) + v * sin(ang)
+		ring_a.append(a + off * ra)
+		ring_b.append(b + off * rb)
+	for j in 8:
+		var k := (j + 1) % 8
+		_quad(st, ring_a[j], ring_a[k], ring_b[k], ring_b[j], col)
+		for v3: Vector3 in [a, ring_a[k], ring_a[j], b, ring_b[j], ring_b[k]]:
+			st.set_color(col.darkened(0.15))
+			st.add_vertex(v3)
+
+
+## A water jar: a fat eight-sided pot narrowing to its neck.
+static func _jar(st: SurfaceTool, at: Vector2, r: float, h: float, col: Color) -> void:
+	var g := Vector3(at.x, 0.0, at.y)
+	_tube(st, g, g + Vector3.UP * h * 0.45, r * 0.65, r, col)
+	_tube(st, g + Vector3.UP * h * 0.45, g + Vector3.UP * h * 0.85, r, r * 0.4, col)
+	_tube(st, g + Vector3.UP * h * 0.85, g + Vector3.UP * h, r * 0.35, r * 0.42, col.darkened(0.1))
+
+
+## A barasti hut at `at`: 4 m along `along`, 3 m deep toward `inward` (its doorway on that side).
+static func _barasti(st: SurfaceTool, at: Vector2, along: Vector2, inward: Vector2) -> void:
+	var frond := Color(0.6, 0.5, 0.33)
+	var rib := Color(0.42, 0.33, 0.2)
+	var yaw := atan2(along.x, along.y)
+	var hl := 2.0
+	var hd := 1.5
+	var wall_h := 2.3
+	var c := [at - along * hl - inward * hd, at + along * hl - inward * hd, at + along * hl + inward * hd, at - along * hl + inward * hd]
+	for i in 4:
+		var a: Vector2 = c[i]
+		var b: Vector2 = c[(i + 1) % 4]
+		_quad(st, _v(a, 0.0), _v(b, 0.0), _v(b, wall_h), _v(a, wall_h), frond.darkened(0.04 * i))
+		# The frond bundles' ribs, upright every 0.4 m, outside.
+		var e := a.distance_to(b)
+		var o := (((a + b) * 0.5) - at).normalized()
+		for j in floori(e / 0.4):
+			var p := a.lerp(b, (j + 0.5) / floori(e / 0.4)) + o * 0.04
+			_box(st, _v(p, wall_h * 0.5), Vector3(0.05, wall_h, 0.05), yaw, rib)
+	# Its doorway, on the courtyard side.
+	var door := at + inward * (hd + 0.02)
+	_quad(st, _v(door - along * 0.5, 0.0), _v(door + along * 0.5, 0.0), _v(door + along * 0.5, 1.9), _v(door - along * 0.5, 1.9), Color(0.1, 0.08, 0.06))
+	# The roof: two slopes up to a ridge along it, overhanging.
+	var ridge_h := wall_h + 0.9
+	var r0 := at - along * (hl + 0.3)
+	var r1 := at + along * (hl + 0.3)
+	for s: float in [-1.0, 1.0]:
+		var e0 := r0 + inward * s * (hd + 0.35)
+		var e1 := r1 + inward * s * (hd + 0.35)
+		_quad(st, _v(e0, wall_h - 0.1), _v(e1, wall_h - 0.1), _v(r1, ridge_h), _v(r0, ridge_h), frond.darkened(0.12))
+	# The gable ends.
+	for e: Vector2 in [r0, r1]:
+		var a := e - inward * (hd + 0.35)
+		var b := e + inward * (hd + 0.35)
+		for v3: Vector3 in [_v(a, wall_h - 0.1), _v(b, wall_h - 0.1), _v(e, ridge_h)]:
+			st.set_color(frond.darkened(0.06))
+			st.add_vertex(v3)
+	# The frond wind tower over one end: a square shaft open on four sides at the top.
+	var wt := at - along * 1.1
+	_box(st, _v(wt, ridge_h + 0.9), Vector3(1.1, 1.8, 1.1), yaw, frond)
+	_box(st, _v(wt, ridge_h + 1.9), Vector3(1.25, 0.12, 1.25), yaw, rib)
+	for s: float in [-1.0, 1.0]:
+		_box(st, _v(wt + along * s * 0.56, ridge_h + 1.25), Vector3(0.7, 0.8, 0.04), yaw, Color(0.12, 0.1, 0.08))
+		_box(st, _v(wt + inward * s * 0.56, ridge_h + 1.25), Vector3(0.04, 0.8, 0.7), yaw, Color(0.12, 0.1, 0.08))
+
+
+## A flagpole on the tower at `at` (its roof `roof` up) with the national flag flying along
+## `along`: the red band at the hoist, then green, white and black.
+static func _flag(st: SurfaceTool, at: Vector2, roof: float, along: Vector2) -> void:
+	var pole_h := 6.0
+	_box(st, _v(at, roof + pole_h * 0.5), Vector3(0.1, pole_h, 0.1), 0.0, Color(0.88, 0.88, 0.86))
+	var top := roof + pole_h - 0.1
+	var fl := 2.4
+	var fh := 1.2
+	var p0 := at + along * 0.06
+	var bands := [[0.0, 0.25, 0.0, 1.0, Color(0.78, 0.1, 0.12)],
+		[0.25, 1.0, 2.0 / 3.0, 1.0, Color(0.0, 0.45, 0.22)],
+		[0.25, 1.0, 1.0 / 3.0, 2.0 / 3.0, Color(0.96, 0.96, 0.95)],
+		[0.25, 1.0, 0.0, 1.0 / 3.0, Color(0.06, 0.06, 0.06)]]
+	for bnd: Array in bands:
+		# (A little sag along it, as in a light wind.)
+		var a := p0 + along * fl * float(bnd[0])
+		var b := p0 + along * fl * float(bnd[1])
+		var y0 := top - fh + fh * float(bnd[2])
+		var y1 := top - fh + fh * float(bnd[3])
+		var sa := 0.12 * float(bnd[0])
+		var sb := 0.12 * float(bnd[1])
+		_quad(st, _v(a, y0 - sa), _v(b, y0 - sb), _v(b, y1 - sb), _v(a, y1 - sa), bnd[4])
+
+
+## The abra stations on Dubai Creek, where OpenStreetMap has them (gulf_real.frame's metres per
+## city): a timber pontoon out from the quay where the abras come alongside, a shade over it on
+## timber posts with its fascia and crenels, benches, fenders and mooring posts, and the station's
+## name on its fascia (Arabic over English). The deck is solid (on the server too: a fight can go
+## out onto it); the rest is drawn on clients. Within ABRA_REACH of the fighting area.
+const ABRA_STATIONS := {
+	"dubai": [[-549.2, -131.9, "محطة عبرة بر دبي", "Bur Dubai Abra Station"],
+		[-327.0, -165.0, "محطة عبرة السوق القديم", "Old Souk Abra Station"],
+		[-51.4, -402.3, "محطة عبرة سوق ديرة القديم", "Deira Old Souk Abra Station"]],
+	"deira": [[-252.7, 537.3, "محطة عبرة سوق ديرة القديم", "Deira Old Souk Abra Station"],
+		[-528.3, 774.6, "محطة عبرة السوق القديم", "Old Souk Abra Station"]],
+}
+const ABRA_REACH := 600.0
+const ABRA_DECK := Vector2(13.0, 6.5)
+const ABRA_FAR := 320.0
+const ABRA_RAMP := 2.2
+const ABRA_RAMP_W := 4.0
+static func abra_stations(map: Node3D) -> int:
+	var list: Array = ABRA_STATIONS.get(String(map.city), [])
+	var decks: Array[PackedVector2Array] = []
+	map.set_meta("abra_decks", decks)
+	if list.is_empty() or not map.data.get("gulf_grown", false):
+		return 0
+	var centre: Vector2 = map._play_centre
+	var font: Font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	var body := StaticBody3D.new()
+	body.name = "AbraStations"
+	body.set_meta("surface", 1)
+	map.add_child(body)
+	var surface := CityMap.water_level_at(100.0)
+	var made := 0
+	for s: Array in list:
+		var p := Vector2(float(s[0]), float(s[1]))
+		if p.distance_to(centre) > ABRA_REACH:
+			continue
+		# The bank nearest the station's point, and which way the water is.
+		var best := INF
+		var q := Vector2.ZERO
+		var d := Vector2.ZERO
+		for e: Array in map._deep_water:
+			var ring: PackedVector2Array = e[1]
+			for i in ring.size():
+				var a := ring[i]
+				var b := ring[(i + 1) % ring.size()]
+				if a.distance_to(b) < 4.0:
+					continue
+				var c := Geometry2D.get_closest_point_to_segment(p, a, b)
+				if c.distance_to(p) < best:
+					best = c.distance_to(p)
+					q = c
+					d = (b - a).normalized()
+		if best > 80.0:
+			continue
+		var w := Vector2(-d.y, d.x)
+		if not map._in_water(q + w * 4.0):
+			w = -w
+		if not map._in_water(q + w * 4.0):
+			continue
+		var yaw := atan2(w.x, w.y)
+		var hl := ABRA_DECK.x * 0.5
+		var mid := q + w * (ABRA_DECK.y * 0.5 - 0.6)
+		var deck := PackedVector2Array([mid - d * hl - w * ABRA_DECK.y * 0.5, mid + d * hl - w * ABRA_DECK.y * 0.5,
+			mid + d * hl + w * ABRA_DECK.y * 0.5, mid - d * hl + w * ABRA_DECK.y * 0.5])
+		decks.append(deck)
+		# (Its deck over the drawn water, a ramp up to it from the quay.)
+		var top := surface + 0.3
+		_solid(body, mid, Vector3(ABRA_DECK.x, top - (surface - 0.4), ABRA_DECK.y), yaw, (top + surface - 0.4) * 0.5)
+		var r0 := q - w * (0.6 + ABRA_RAMP)
+		var r1 := q - w * 0.6
+		var slope := atan2(top - 0.06, ABRA_RAMP)
+		var ramp := CollisionShape3D.new()
+		var rbox := BoxShape3D.new()
+		rbox.size = Vector3(ABRA_RAMP_W, 0.2, ABRA_RAMP / cos(slope) + 0.1)
+		ramp.shape = rbox
+		ramp.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -slope), _v((r0 + r1) * 0.5, (top + 0.06) * 0.5 - 0.1))
+		body.add_child(ramp)
+		made += 1
+		if map.server_only:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var plank := Color(0.5, 0.36, 0.22)
+		var dark := Color(0.2, 0.14, 0.09)
+		var cream := Color(0.82, 0.74, 0.6)
+		# The pontoon under the deck, the deck's planks across it, and the fenders round its water
+		# sides.
+		_box(st, _v(mid, (top + surface - 0.45) * 0.5 - 0.06), Vector3(ABRA_DECK.x, top - surface + 0.3, ABRA_DECK.y), yaw, Color(0.24, 0.24, 0.25))
+		var planks := int(ABRA_DECK.x / 0.3)
+		for j in planks:
+			var pp := mid + d * (-hl + (j + 0.5) * ABRA_DECK.x / planks)
+			_box(st, _v(pp, top), Vector3(ABRA_DECK.x / planks - 0.03, 0.05, ABRA_DECK.y), yaw, plank.darkened(float(posmod(j * 7, 5)) * 0.04))
+		for e: Array in [[w, ABRA_DECK.y * 0.5, ABRA_DECK.x], [d, hl, ABRA_DECK.y], [-d, hl, ABRA_DECK.y]]:
+			var o: Vector2 = e[0]
+			_box(st, _v(mid + o * (float(e[1]) + 0.12), top - 0.25), Vector3(float(e[2]), 0.4, 0.22), atan2(o.x, o.y), Color(0.08, 0.08, 0.08))
+		# The ramp: planks up from the quay, its sides closed.
+		var rh := d * ABRA_RAMP_W * 0.5
+		_quad(st, _v(r0 - rh, 0.06), _v(r0 + rh, 0.06), _v(r1 + rh, top + 0.02), _v(r1 - rh, top + 0.02), plank.darkened(0.08))
+		for sgn: float in [-1.0, 1.0]:
+			var e0 := r0 + rh * sgn
+			var e1 := r1 + rh * sgn
+			_quad(st, _v(e0, 0.0), _v(e1, 0.0), _v(e1, top + 0.02), _v(e0, 0.06), dark)
+			_box(st, _v(e1 - w * 0.05, top + 0.5), Vector3(0.1, 1.0, 0.1), yaw, dark)
+		# Mooring posts along the water edge.
+		for j in 4:
+			var mp := mid + w * (ABRA_DECK.y * 0.5 - 0.25) + d * (-hl + 1.0 + j * (ABRA_DECK.x - 2.0) / 3.0)
+			_box(st, _v(mp, top + 0.35), Vector3(0.22, 0.7, 0.22), yaw, dark)
+		# The shade: six timber posts and a flat roof, cream fascia with a band of crenels on top.
+		var roof_y := 3.3
+		for sx: float in [-1.0, 0.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var pp := mid + d * sx * (hl - 0.7) + w * sz * (ABRA_DECK.y * 0.5 - 0.7)
+				_box(st, _v(pp, top + (roof_y - top) * 0.5), Vector3(0.22, roof_y - top, 0.22), yaw, plank.darkened(0.15))
+		_box(st, _v(mid, roof_y + 0.12), Vector3(ABRA_DECK.x + 0.6, 0.24, ABRA_DECK.y + 0.6), yaw, cream.darkened(0.08))
+		for e: Array in [[w, ABRA_DECK.y * 0.5 + 0.3, ABRA_DECK.x + 0.6], [-w, ABRA_DECK.y * 0.5 + 0.3, ABRA_DECK.x + 0.6],
+				[d, hl + 0.3, ABRA_DECK.y + 0.6], [-d, hl + 0.3, ABRA_DECK.y + 0.6]]:
+			var o: Vector2 = e[0]
+			var along := Vector2(-o.y, o.x)
+			var fp: Vector2 = mid + o * float(e[1])
+			_box(st, _v(fp, roof_y + 0.45), Vector3(float(e[2]), 0.7, 0.12), atan2(o.x, o.y), cream)
+			_box(st, _v(fp + o * 0.02, roof_y + 0.25), Vector3(float(e[2]), 0.12, 0.12), atan2(o.x, o.y), plank)
+			var nc := int(float(e[2]) / 1.6)
+			for j in nc:
+				var cp := fp + along * (-float(e[2]) * 0.5 + (j + 0.5) * float(e[2]) / nc)
+				_box(st, _v(cp, roof_y + 0.92), Vector3(0.5, 0.25, 0.12), atan2(o.x, o.y), cream.darkened(0.06))
+		# Two benches along the land side.
+		for sx: float in [-1.0, 1.0]:
+			var bp := mid - w * (ABRA_DECK.y * 0.5 - 1.0) + d * sx * 3.0
+			_box(st, _v(bp, top + 0.45), Vector3(2.8, 0.07, 0.5), yaw, plank.lightened(0.08))
+			_box(st, _v(bp - w * 0.22, top + 0.75), Vector3(2.8, 0.5, 0.06), yaw, plank.lightened(0.08))
+			for f: float in [-1.1, 1.1]:
+				_box(st, _v(bp + d * f, top + 0.22), Vector3(0.08, 0.44, 0.45), yaw, dark)
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.88
+		m.vertex_color_is_srgb = true
+		st.set_material(m)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "AbraStation_%d" % made
+		mi.mesh = st.commit()
+		mi.visibility_range_end = ABRA_FAR
+		# (Seen across the creek, not stood under: no shadow passes for it.)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+		# Two abras alongside the deck's front, waiting for passengers.
+		var abra_mesh := MapKit.merged_mesh("gulf_abra_01")
+		if abra_mesh:
+			var beam: float = BOATS["gulf_abra_01"][1]
+			var alongside: Array[Transform3D] = []
+			for sx: float in [-1.0, 1.0]:
+				var ap := mid + w * (ABRA_DECK.y * 0.5 + beam * 0.5 + 0.35) + d * sx * 3.0
+				if map._in_water(ap + d * 4.5) and map._in_water(ap - d * 4.5) and map._in_water(ap + w * beam):
+					var bow := d * sx
+					alongside.append(Transform3D(Basis(Vector3.UP, atan2(-bow.y, bow.x)), _v(ap, surface - float(BOATS["gulf_abra_01"][2]))))
+			if not alongside.is_empty():
+				var no_tints: Array[Color] = []
+				map._instances(abra_mesh, alongside, ABRA_FAR * 0.6, false, 0.0, no_tints)
+		# Its name on the land side's fascia.
+		var label := Label3D.new()
+		label.name = "AbraStationName_%d" % made
+		label.text = String(s[2]) + "\n" + String(s[3])
+		label.font = font
+		label.font_size = 48
+		label.line_spacing = -12.0
+		label.pixel_size = 0.0052
+		label.modulate = Color(0.32, 0.2, 0.1)
+		label.outline_size = 0
+		label.shaded = false
+		label.double_sided = false
+		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		label.visibility_range_end = 90.0
+		var face := mid - w * (ABRA_DECK.y * 0.5 + 0.38)
+		label.transform = Transform3D(Basis(Vector3.UP, atan2(-w.x, -w.y)), _v(face, roof_y + 0.48))
+		map.add_child(label)
+	return made

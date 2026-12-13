@@ -1547,18 +1547,19 @@ static func _propylaeum(map: CityMap, st: SurfaceTool, faces: PackedVector3Array
 ## here and there: the Old City's lanes and Beirut's streets (its bundles of generator cables) look
 ## bare without them. Every WIRE_STEP along a street up to WIRE_MAX_SPAN wide between its walls
 ## (not the covered souqs, nor a mosque, church, fort or landmark), one to WIRES_BY_CITY wires
-## under the lower roof. Drawn only, no collision; in WIRE_CELL squares seen to WIRE_SEEN (none from
+## under the lower roof. Drawn only, no collision; in WIRE_CELL squares seen to WIRE_SEEN past their square (none from
 ## the plane), the lanterns' glass in the street lamps' glass (lit at night with theirs).
 const WIRE_STEP := 9.0
 const WIRE_MAX_SPAN := 18.0
-const WIRE_CELL := 80.0
-const WIRE_SEEN := 140.0
+const WIRE_CELL := 160.0
+const WIRE_SEEN := 100.0
 const WIRE_SEGS := 6
 const WIRE_R := 0.022
 const WIRE_LOW := 3.8
 const WIRE_COL := Color(0.045, 0.045, 0.045)
 const WIRES_BY_CITY := {"Damascus": 2, "Beirut": 4, "Amman": 1}
 const LANTERN_EVERY := 3
+const LANTERN_CITIES := ["Damascus"]
 const LANTERN_Y := 3.5
 const IRON := Color(0.06, 0.06, 0.055)
 const NO_WIRES_KINDS := ["mosque", "worship", "fort"]
@@ -1566,6 +1567,9 @@ static func lane_wires(map: CityMap) -> int:
 	if map.server_only or MapKit.bare:
 		return 0
 	var most := int(WIRES_BY_CITY.get(String(map.data.get("city", "")), 1))
+	# (Iron lanterns on brackets are the Old City's: Beirut and Amman have street lamps, and a
+	# lantern's glass is a second batch for each square of wires.)
+	var lanterns := String(map.data.get("city", "")) in LANTERN_CITIES
 	var cells := {}
 	var made := 0
 	var spots: Array = []
@@ -1617,7 +1621,7 @@ static func lane_wires(map: CityMap) -> int:
 					# (A bundle's wires a hand apart along the lane, not one on another.)
 					var off := dir * (0.12 * float(k))
 					_wire(cell[0], _v3(pa + off, y0), _v3(pb + off, y1), 0.2 + span * 0.035 + 0.12 * float(k))
-				if (hh / 31) % LANTERN_EVERY == 0:
+				if lanterns and (hh / 31) % LANTERN_EVERY == 0:
 					var at := pa if (hh / 3) % 2 == 0 else pb
 					_lantern(cell[0], cell[1], at, (p - at).normalized())
 					cell[2] = int(cell[2]) + 1
@@ -1645,7 +1649,9 @@ static func lane_wires(map: CityMap) -> int:
 		mi.name = "LaneWires_%d_%d" % [key.x, key.y]
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = WIRE_SEEN
+		# (To WIRE_SEEN past the edge of its square, measured to its middle: in 80 m squares a
+		# street view in Beirut drew nine batches of wires.)
+		mi.visibility_range_end = WIRE_SEEN + WIRE_CELL * 0.71
 		map.add_child(mi)
 	return made
 
@@ -1869,7 +1875,11 @@ const SIGN_UV := [
 ]
 const SIGN_ASPECT := [2.586, 2.695, 2.926, 2.612, 1.684, 1.701, 1.829, 2.498, 1.724, 3.2]
 const SOUQ_SIGNS := [0, 1, 2, 3, 4, 5, 6, 7, 9]
-const SOUQ_CELL := 160.0
+## The same signs with a plain white patch in the empty corner by the last one (our own: the
+## atlas above, the patch painted in), which the painted parts sample at SOUQ_WHITE_UV.
+const SOUQ_ATLAS := "res://assets/models/damascene_signs/levant_sign_atlas.jpg"
+const SOUQ_WHITE_UV := Vector2(0.4, 0.923)
+const SOUQ_CELL := 240.0
 const SOUQ_SEEN := [90.0, 120.0, 150.0, 180.0]
 ## Kept off the middle of a house's door wall and its longest (its door or the town's sign there).
 const SOUQ_DOOR_CLEAR := 1.8
@@ -1879,7 +1889,7 @@ const SOUQ_DOOR_CLEAR := 1.8
 static func souq_shops(map: CityMap) -> Dictionary:
 	var counts := {"bays": 0, "open": 0, "signs": 0, "goods": 0, "lanterns": 0, "glass_signs": 0}
 	var city := String(map.data.get("city", ""))
-	if map.server_only or MapKit.bare or not city in ["Damascus", "Amman"]:
+	if map.server_only or MapKit.bare or not city in ["Damascus", "Amman", "Beirut"]:
 		return counts
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
@@ -1976,25 +1986,25 @@ static func souq_shops(map: CityMap) -> Dictionary:
 						counts["lanterns"] = int(counts["lanterns"]) + 1
 	if cells.is_empty():
 		return counts
-	var solid := StandardMaterial3D.new()
-	solid.vertex_color_use_as_albedo = true
-	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
-	solid.roughness = 0.85
-	var sign_mat := StandardMaterial3D.new()
-	sign_mat.albedo_texture = load(SIGN_ATLAS)
-	sign_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	sign_mat.roughness = 0.85
+	# The painted parts and the signs in one material (the signs' atlas with a white patch the
+	# painted parts sample, their vertex colour over it): one batch a cell less.
+	var shop_mat := StandardMaterial3D.new()
+	shop_mat.albedo_texture = load(SOUQ_ATLAS)
+	shop_mat.vertex_color_use_as_albedo = true
+	shop_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shop_mat.roughness = 0.85
 	if CityMap._lamp_glow == null:
 		CityMap._lamp_mesh()
 	for key: Vector2i in cells:
 		var cell: Array = cells[key]
 		var mesh := ArrayMesh.new()
 		var mats: Array[Material] = []
-		for j in 3:
-			if int(cell[3 + j]) == 0:
-				continue
-			(cell[j] as SurfaceTool).commit(mesh)
-			mats.append([solid, sign_mat, CityMap._lamp_glow][j])
+		if int(cell[3]) + int(cell[4]) > 0:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _painted_and_signs(cell[0], int(cell[3]) > 0, cell[1], int(cell[4]) > 0))
+			mats.append(shop_mat)
+		if int(cell[5]) > 0:
+			(cell[2] as SurfaceTool).commit(mesh)
+			mats.append(CityMap._lamp_glow)
 		if mesh.get_surface_count() == 0:
 			continue
 		for j in mats.size():
@@ -2006,6 +2016,42 @@ static func souq_shops(map: CityMap) -> Dictionary:
 		mi.visibility_range_end = float(SOUQ_SEEN[level]) + SOUQ_CELL * 0.71
 		map.add_child(mi)
 	return counts
+
+
+## The painted parts' triangles (colour, no UV) and the signs' (UV, no colour) as one surface's
+## arrays: the painted ones given SOUQ_WHITE_UV, the signs white.
+static func _painted_and_signs(painted: SurfaceTool, has_painted: bool, signs: SurfaceTool, has_signs: bool) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var uvs := PackedVector2Array()
+	if has_painted:
+		var a := painted.commit_to_arrays()
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		verts.append_array(v)
+		normals.append_array(a[Mesh.ARRAY_NORMAL])
+		colours.append_array(a[Mesh.ARRAY_COLOR])
+		var white := PackedVector2Array()
+		white.resize(v.size())
+		white.fill(SOUQ_WHITE_UV)
+		uvs.append_array(white)
+	if has_signs:
+		var a := signs.commit_to_arrays()
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		verts.append_array(v)
+		normals.append_array(a[Mesh.ARRAY_NORMAL])
+		uvs.append_array(a[Mesh.ARRAY_TEX_UV])
+		var white := PackedColorArray()
+		white.resize(v.size())
+		white.fill(Color.WHITE)
+		colours.append_array(white)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	return arrays
 
 
 ## The shop street a wall's foot at `p` is on: [its share, whether a souq] (the best of those in
@@ -2216,9 +2262,9 @@ const TAXI_YELLOW := Color(0.95, 0.76, 0.1)
 const TAXI_SHARE := 20
 ## The real cars drawn in LANE_CAR_CELL squares; their light shapes to LANE_CAR_FAR metres, in
 ## LANE_CAR_FAR_CELL squares (the lanes are narrow and walled: seen far only down their length).
-const LANE_CAR_CELL := 40.0
-const LANE_CAR_FAR := 120.0
-const LANE_CAR_FAR_CELL := 80.0
+const LANE_CAR_CELL := 60.0
+const LANE_CAR_FAR := 90.0
+const LANE_CAR_FAR_CELL := 120.0
 
 
 ## Parks cars along Damascus's and Amman's streets narrower than CityMap's own (it parks only from
@@ -2227,7 +2273,7 @@ const LANE_CAR_FAR_CELL := 80.0
 ## real sedan and pickup near, the light shapes far). Returns how many.
 static func lane_cars(map: CityMap) -> int:
 	var city := String(map.data.get("city", ""))
-	if not city in ["Damascus", "Amman"]:
+	if not city in ["Damascus", "Amman", "Beirut"]:
 		return 0
 	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(40.0)
 	var body := StaticBody3D.new()
@@ -2289,7 +2335,7 @@ static func lane_cars(map: CityMap) -> int:
 				map.cars.append([spot, dir, half.x, half.y])
 				var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if (h / 400) % 3 == 0 else 0.0))
 				var xf := Transform3D(basis, Vector3(spot.x, 0.0, spot.y))
-				var paint: Color = TAXI_YELLOW if hash(h) % 100 < TAXI_SHARE and not pickup else LANE_PAINTS[(h / 11) % LANE_PAINTS.size()]
+				var paint: Color = TAXI_YELLOW if city != "Beirut" and hash(h) % 100 < TAXI_SHARE and not pickup else LANE_PAINTS[(h / 11) % LANE_PAINTS.size()]
 				if pickup:
 					pickups.append(xf)
 					pickup_cols.append(paint)

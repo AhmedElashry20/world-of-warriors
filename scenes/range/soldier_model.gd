@@ -463,6 +463,9 @@ func _process(delta: float) -> void:
 	var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
 	_far_shadows(d2)
 	var every := anim_every(d2)
+	# (Behind the eye and not at its elbow: as the farthest, only its shadow can be seen. Dec 13.)
+	if cam != null and d2 > 100.0 and (global_position - cam.global_position).dot(-cam.global_basis.z) < 0.0:
+		every = maxi(every, 5)
 	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()

@@ -1175,8 +1175,42 @@ func kick(strength: float) -> void:
 
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	# Others' bodies far off or behind the camera are posed less often (their time added up): with
+	# 60 in a combat operation the bodies took 11-13 ms of every frame on the cloud machine, Dec 13,
+	# twice that and more on a phone, and the frame waited on them (the owner's stutter in every city).
+	if not is_local and _visual != null and alive and not _down:
+		_vis_dt += dt
+		var every := pose_every()
+		if every > 1 and (Engine.get_process_frames() + peer_id) % every != 0:
+			FrameCost.add("players", frame_t0)
+			return
+		dt = _vis_dt
+	_vis_dt = 0.0
 	_process_timed(dt)
 	FrameCost.add("players", frame_t0)
+
+
+## Time gathered while a far body was not posed.
+var _vis_dt := 0.0
+## How many frames a far body waits between poses (POSE_NEAR in full; then by the camera's distance,
+## behind it as though far).
+const POSE_NEAR := 35.0
+const POSE_STEPS := [[80.0, 2], [160.0, 3], [INF, 5]]
+func pose_every() -> int:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return 1
+	var to := global_position - cam.global_position
+	var d := to.length()
+	if d < POSE_NEAR:
+		return 1
+	# (Behind the camera: as the farthest; its shadow may still be seen, a pose a sixth of a second old.)
+	if to.dot(-cam.global_basis.z) < 0.0:
+		return int(POSE_STEPS[-1][1])
+	for step: Array in POSE_STEPS:
+		if d < float(step[0]):
+			return int(step[1])
+	return 1
 
 
 func _process_timed(dt: float) -> void:

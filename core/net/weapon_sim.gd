@@ -77,6 +77,10 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	var out := {"shots": [], "fired": 0, "pellets": data.pellets, "reload_started": false, "reload_done": false, "dry": false}
 	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time, 0.01))
 	sprint_out = data.sprint_out_time if sprinting else maxf(sprint_out - dt, 0.0)
+	# The trigger pulled out of a run: the gun comes up at once (a sixth of the wait), so the first
+	# touch of the fire button shoots (it felt dead, the owner, Dec 13). The same for bots.
+	if input.has(NetInput.FIRE) and not sprinting:
+		sprint_out = minf(sprint_out, data.sprint_out_time / 6.0)
 	bloom = move_toward(bloom, 0.0, data.spread_recovery * dt)
 
 	if reload_left > 0.0 and data.reload_per_round and ammo > 0 and input.has(NetInput.FIRE) and cooldown <= 0.0:
