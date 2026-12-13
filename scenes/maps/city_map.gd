@@ -1983,7 +1983,10 @@ func _buildings() -> void:
 		elif great:
 			great_mosques.append(poly)
 		elif not enter and not great:
-			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+			# (An old Bur Dubai or Deira house round an open courtyard, past the fighting area: the
+			# roof left open over it, styles/gulf.gd.)
+			var court := GulfStyle.court_for(self, b, poly) if style_gulf and kind == "house" else Vector3.ZERO
+			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship", court)
 			if not server_only and not kind in ["mosque", "worship", "fort"]:
 				_occluder_walls(poly, h)
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
@@ -2049,7 +2052,7 @@ func _buildings() -> void:
 ## Walls round `poly` (counter-clockwise seen from above, in X/Z) from y0 to y1, a flat roof
 ## and, with `parapet`, a low wall standing round the roof's edge. Faces go into the mesh (when
 ## `st` is given) and into `faces` for collision.
-func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y0: float, y1: float, parapet: bool) -> void:
+func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y0: float, y1: float, parapet: bool, court := Vector3.ZERO) -> void:
 	var top := y1 + (PARAPET if parapet else 0.0)
 	var n := poly.size()
 	for i in n:
@@ -2064,7 +2067,29 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 		var p2 := Vector3(a.x, top, a.y)
 		var p3 := Vector3(b.x, top, b.y)
 		_quad(st, faces, p0, p1, p2, p3)
-	var tris := Geometry2D.triangulate_polygon(poly)
+	if court.z > 0.0:
+		# (Its roof round a courtyard's opening, GulfStyle.court_for: the pieces about it.)
+		var whole := poly.duplicate()
+		if Geometry2D.is_polygon_clockwise(whole):
+			whole.reverse()
+		GulfStyle.court_faces(faces, court, y1)
+		for piece: PackedVector2Array in GulfStyle.cut_well([whole], Vector2(court.x, court.y), court.z):
+			var pt := Geometry2D.triangulate_polygon(piece)
+			for k in range(0, pt.size(), 3):
+				var a := Vector3(piece[pt[k]].x, y1, piece[pt[k]].y)
+				var b := Vector3(piece[pt[k + 1]].x, y1, piece[pt[k + 1]].y)
+				var cc := Vector3(piece[pt[k + 2]].x, y1, piece[pt[k + 2]].y)
+				if (b - a).cross(cc - a).y > 0.0:
+					var t := b
+					b = cc
+					cc = t
+				faces.append_array(PackedVector3Array([a, b, cc]))
+				if st:
+					for v: Vector3 in [a, b, cc]:
+						st.set_color(_tint)
+						st.set_normal(Vector3.UP)
+						st.add_vertex(v)
+	var tris := Geometry2D.triangulate_polygon(poly) if court.z <= 0.0 else PackedInt32Array()
 	for k in range(0, tris.size(), 3):
 		# (Wound to face up: it faced down, so standing on a roof the owner saw the street 15 m
 		# under his feet, Nov 1; measured: every roof triangle of Deira's houses faced down.)
@@ -5870,7 +5895,7 @@ func _roof_props() -> void:
 			var rad := reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
 			var at := c + Vector2.from_angle(ang) * rad
 			# (Not where another building's footprint overlaps this roof: under its upper floors.)
-			if not _well_inside(at, poly, 1.4) or _under_another(at, b):
+			if not _well_inside(at, poly, 1.4) or _under_another(at, b) or GulfStyle.in_court(b, at, 1.0):
 				continue
 			var clear := true
 			for p0 in placed:
@@ -5888,7 +5913,7 @@ func _roof_props() -> void:
 			_water_tank(st, faces, at, h, r, tall, TANK_COLOURS[posmod(hh / 3 + k, TANK_COLOURS.size())])
 		if st and posmod(hh / 11, 3) == 0:
 			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
-			if _well_inside(dish_at, poly, 1.0):
+			if _well_inside(dish_at, poly, 1.0) and not GulfStyle.in_court(b, dish_at, 1.0):
 				_dish(st, dish_at, h)
 	if not faces.is_empty():
 		var body := StaticBody3D.new()

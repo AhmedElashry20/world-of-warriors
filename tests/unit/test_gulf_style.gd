@@ -150,6 +150,18 @@ func test_shops_and_gold_souk() -> void:
 					if CityMap.GulfStyle.shop_building(c, b):
 						museum_shops += 1
 			check(museum_shops == 0, "deira: no shops in the museum")
+			# Old houses' courtyards past the fighting area: open wells in their roofs, none where
+			# anyone fights.
+			var courts := 0
+			var in_play := 0
+			var play := Rect2(c._play_centre - c.play_half(), c.play_half() * 2.0)
+			for b: Dictionary in c.data["buildings"]:
+				if b.has("court"):
+					courts += 1
+					var cc := Vector2(b["court_c"][0], b["court_c"][1])
+					in_play += 1 if play.has_point(cc) or b.has("look") else 0
+			check(courts >= 100, "deira: courtyards open in old roofs (%d)" % courts)
+			check(in_play == 0, "deira: no courtyard where anyone fights (%d)" % in_play)
 		else:
 			check(roofed == 0.0, "dubai: no Gold Souk")
 		check(float(c.props.get("quay_m", 0.0)) > 800.0 and int(c.props.get("cargo", 0)) > 50,
