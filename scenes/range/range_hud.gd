@@ -56,6 +56,9 @@ var _bag: HudBackpack
 var _white: ColorRect
 var _center: Label
 var _pause: Control
+var _pause_box: VBoxContainer
+var _pause_scroll: ScrollContainer
+const PAUSE_DIM := Color(0.0, 0.0, 0.0, 0.55)
 var _crosshair: Control
 var _refresh := 0.0
 var _hit_t := 0.0
@@ -237,6 +240,11 @@ func _ready() -> void:
 	_pause = UIKit.full_rect(UIKit.margin(0))
 	_pause.visible = false
 	root.add_child(_pause)
+	# The game dimmed behind it (as PUBG Mobile's menus over a match): the HUD and the teammates'
+	# names stayed bright around the panel and over it.
+	var dim := ColorRect.new()
+	dim.color = PAUSE_DIM
+	_pause.add_child(dim)
 	var center := CenterContainer.new()
 	_pause.add_child(center)
 	var panel := UIKit.panel()
@@ -254,7 +262,8 @@ func _ready() -> void:
 		box.get_parent().visible = false
 		var s := SettingsPanel.new()
 		var sc := SettingsPanel.in_scroll(s, get_viewport().get_visible_rect().size.y * 0.8)
-		sc.custom_minimum_size.x = 520
+		# (Wide enough for the four categories with their pictures: the last was cut at 520.)
+		sc.custom_minimum_size.x = 640
 		page.add_child(sc)
 		s.closed.connect(func() -> void:
 			sc.queue_free()
@@ -269,7 +278,9 @@ func _ready() -> void:
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_credits.visible = false
 	box.add_child(_credits)
-	page.add_child(SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 440.0)))
+	_pause_box = box
+	_pause_scroll = SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 440.0))
+	page.add_child(_pause_scroll)
 	# "Pick up" when a weapon on the ground is in reach.
 	_prompt = UIKit.label("", &"Body", false)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -961,9 +972,45 @@ func touch_tap(at: Vector2) -> bool:
 	return false
 
 
+func _fit_pause() -> void:
+	if not is_instance_valid(_pause_box):
+		return
+	# (Added up by hand: a wrapped label's own minimum is measured at whatever width it had last,
+	# a sliver while hidden, which made the panel as tall as the screen.)
+	var w := maxf(_pause_box.size.x, _pause_box.custom_minimum_size.x)
+	var h := 0.0
+	var shown := 0
+	for c: Control in _pause_box.get_children():
+		if not c.visible:
+			continue
+		shown += 1
+		if c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			var l := c as Label
+			var font := l.get_theme_font("font")
+			var fs := l.get_theme_font_size("font_size")
+			var th := font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y
+			var lines := maxf(roundf(th / font.get_height(fs)), 1.0)
+			h += th + lines * l.get_theme_constant("line_spacing")
+		else:
+			h += c.get_combined_minimum_size().y
+	h += maxf(shown - 1, 0) * _pause_box.get_theme_constant("separation")
+	_pause_scroll.custom_minimum_size.y = pause_height(h + 4.0, get_viewport().get_visible_rect().size.y)
+
+
+## The pause list's height: what it holds, up to 85% of the screen (it scrolls past that).
+static func pause_height(content: float, view_h: float) -> float:
+	return minf(content, view_h * 0.85)
+
+
 ## The game keeps running while paused: it is online, so the world cannot stop.
 func _set_paused(on: bool) -> void:
 	_pause.visible = on
+	if on:
+		# Over everything of the HUD (the match's pills and the teammates' names were added after it),
+		# and the panel as tall as what it holds (it had an empty half under the buttons).
+		_root.move_child(_pause, -1)
+		# (Measured once laid out: the credits' wrapped lines are only known at their real width.)
+		_fit_pause.call_deferred()
 	# With touch controls the pointer is a finger: nothing to capture.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _results or session.touch else Input.MOUSE_MODE_CAPTURED
 	_show_touch()
