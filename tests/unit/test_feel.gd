@@ -194,3 +194,21 @@ func test_nimr_eyes_and_lenses_apart_near_only() -> void:
 		check((d.get("lods", []) as Array).size() > 0, "the body keeps its levels of detail split off")
 	check(SoldierModel.DETAIL_FAR < SoldierModel.SHADOW_FROM, "the eyes go before the shadow")
 	n.free()
+
+
+func test_punch_thrown_from_the_hips() -> void:
+	check(SoldierModel.action_turn("punch", 0.0) == 0.0 and SoldierModel.action_lean("punch", 0.0) == 0.0, "in the guard: the chest square")
+	check(SoldierModel.action_turn("punch", 1.0) > 0.2 and SoldierModel.action_turn("punch_l", 1.0) < -0.2, "the right punch turns the chest left (the right shoulder ahead), the left one right")
+	check(SoldierModel.action_lean("punch_l", 1.0) < -0.05, "leaning in over the front foot")
+	check(SoldierModel.action_turn("reload", 1.0) == 0.0 and SoldierModel.action_lean("reload", 1.0) == 0.0, "other moves unturned")
+
+
+func test_weapon_put_away_hands_go_over_the_shoulder_into_the_guard() -> void:
+	var pivot := Vector3(0.0, 1.4, 0.0)
+	var start := SoldierModel.stow_hands(0.0)
+	var mid := SoldierModel.stow_hands(0.5)
+	var end := SoldierModel.stow_hands(1.0)
+	check((start[0] as Vector3).is_equal_approx(SoldierModel.RIGHT_HAND - pivot) and (start[1] as Vector3).is_equal_approx(SoldierModel.LEFT_HAND - pivot), "from the grip")
+	check((end[0] as Vector3).is_equal_approx(SoldierModel.FIST_RIGHT) and (end[1] as Vector3).is_equal_approx(SoldierModel.FIST_LEFT), "into the guard")
+	check((mid[0] as Vector3).z > 0.1, "the right hand back over the shoulder on the way (%s)" % mid[0])
+	check(SoldierModel.FIST_RIGHT.y > 0.1 and SoldierModel.FIST_LEFT.y > 0.1, "the guard up at the chin, above the aim pivot")
