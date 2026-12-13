@@ -271,11 +271,22 @@ func _run() -> void:
 			env.fog_density *= float(r.get("AIR_CLEAR"))
 			env.fog_height_density *= float(r.get("AIR_CLEAR"))
 		# (The player's own camera, made current again when they land or respawn, kept out.)
+		# (The time the renderer took for the view, CPU and GPU side, averaged over the frames after
+		# the first second: on software GL a stand-in for what the view asks of a phone's GPU.)
+		var vp := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
 		var t := 0.0
+		var cpu_ms := 0.0
+		var gpu_ms := 0.0
+		var timed := 0
 		while t < 1.5:
 			cam.current = true
 			await get_tree().process_frame
 			t += get_process_delta_time()
+			if t > 1.0:
+				cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+				gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+				timed += 1
 		cam.current = true
 		await get_tree().process_frame
 		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -284,6 +295,8 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		if timed > 0:
+			print("SPOT %s render_ms cpu=%.1f gpu=%.1f" % [v[0], cpu_ms / timed, gpu_ms / timed])
 		# (WOW_SPOT_BREAKDOWN=1: which nodes those draw calls come from, roughly: every visible
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
@@ -298,6 +311,8 @@ func _run() -> void:
 func _breakdown(cam: Camera3D, view: String) -> void:
 	var planes := cam.get_frustum()
 	var groups := {}
+	# (And the triangles each group sends, its meshes' full detail: where a view's primitives go.)
+	var tris := {}
 	var stack: Array[Node] = [get_tree().root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -340,14 +355,48 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 				if want != "" and want in k2:
 					print("SPOT %s list %s size=%s at=%s dist=%d" % [view, k2, box.size.snapped(Vector3.ONE), box.get_center().snapped(Vector3.ONE), int(cam.global_position.distance_to(box.get_center()))])
 				groups[k2] = int(groups.get(k2, 0)) + 1
+				tris[k2] = int(tris.get(k2, 0)) + _surface_tris(mesh, i) * _copies(g)
 			continue
 		groups[key] = int(groups.get(key, 0)) + surf
+		var gm: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+		for i in (gm.get_surface_count() if gm else 0):
+			tris[key] = int(tris.get(key, 0)) + _surface_tris(gm, i) * _copies(g)
 	var keys := groups.keys()
 	keys.sort_custom(func(a, b): return groups[a] > groups[b])
 	var parts: Array[String] = []
 	for k in keys.slice(0, int(OS.get_environment("WOW_SPOT_BREAKDOWN_N")) if OS.get_environment("WOW_SPOT_BREAKDOWN_N") != "" else 18):
 		parts.append("%s=%d" % [k, groups[k]])
 	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
+	var tkeys := tris.keys()
+	tkeys.sort_custom(func(a, b): return tris[a] > tris[b])
+	var tparts: Array[String] = []
+	var total := 0
+	for k in tkeys:
+		total += int(tris[k])
+	for k in tkeys.slice(0, 14):
+		tparts.append("%s=%dk" % [k, int(tris[k]) / 1000])
+	print("SPOT %s tris %dk: %s" % [view, total / 1000, ", ".join(tparts)])
+
+
+## A mesh surface's triangles (its full detail, before any LOD).
+static func _surface_tris(mesh: Mesh, i: int) -> int:
+	if mesh is ArrayMesh:
+		var am := mesh as ArrayMesh
+		var n := am.surface_get_array_index_len(i)
+		return (n if n > 0 else am.surface_get_array_len(i)) / 3
+	if mesh is PrimitiveMesh:
+		var arr := (mesh as PrimitiveMesh).get_mesh_arrays()
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		return idx.size() / 3 if idx.size() > 0 else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return 0
+
+
+## How many times a geometry draws its mesh (a multimesh's visible instances).
+static func _copies(g: GeometryInstance3D) -> int:
+	if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+		var mm := (g as MultiMeshInstance3D).multimesh
+		return mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+	return 1
 
 
 func _mat_name(m: Material) -> String:

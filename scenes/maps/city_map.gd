@@ -608,8 +608,10 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
-			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach.)
-			if String(data.get("style", "")) in ["gulf", "najdi"]:
+			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach. And Tripoli's and
+			# Algiers': their shutters, balcony rails and grilles were the most triangles of every
+			# street view on the low tier, 110-300 thousand, most of them past 200 m, Dec 13.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "maghrebi"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
@@ -6078,6 +6080,9 @@ func _water() -> void:
 	mat.set_shader_parameter("ripples", FX.water_material().get_shader_parameter("ripples"))
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.tigris(mat)
+	# (The Mediterranean's blue: styles/maghrebi.gd.)
+	elif String(data.get("style", "")) == "maghrebi":
+		MaghrebiStyle.sea(mat)
 	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
 	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
 	var open_mat: Material = mat.duplicate()
@@ -6096,6 +6101,8 @@ func _water() -> void:
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if String(data.get("style", "")) == "baghdadi":
 			BaghdadiStyle.tigris(still)
+		elif String(data.get("style", "")) == "maghrebi":
+			MaghrebiStyle.sea(still)
 		open_mat = still
 	# Each sea's sides along the district's edge: [a, b, surface height, material] (_sea_gaps).
 	var sea_runs: Array = []
