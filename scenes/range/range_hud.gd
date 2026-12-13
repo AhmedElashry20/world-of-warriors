@@ -48,6 +48,7 @@ var _hp_bar: ProgressBar
 var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
+var _map_frame: HudMapFrame
 var _weapon_bar: HudWeaponBar
 var _bag: HudBackpack
 var _white: ColorRect
@@ -339,6 +340,11 @@ func _ready() -> void:
 	root.add_child(watch)
 	var minimap := HudMinimap.new()
 	minimap.session = session
+	# The whole map's frame (the game dimmed, the bar over it), under the map itself.
+	_map_frame = HudMapFrame.new()
+	_map_frame.session = session
+	_map_frame.minimap = minimap
+	root.add_child(_map_frame)
 	root.add_child(minimap)
 	_minimap = minimap
 	_where = UIKit.label("", &"Caption", false)
@@ -927,6 +933,8 @@ func touch_tap(at: Vector2) -> bool:
 	var t: TouchControls = session.touch
 	if t == null:
 		return false
+	if _map_frame and _map_frame.tap_at(at):
+		return true
 	if _minimap and _minimap.visible and not _minimap.full and _minimap.get_global_rect().has_point(at):
 		toggle_map()
 		return true

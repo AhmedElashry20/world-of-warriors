@@ -667,6 +667,11 @@ hud.alive,Alive,عايش
 hud.kills,Kills,قتل
 hud.zone_held,After landing,بعد النزول
 hud.zone_closing,Closing,بتقفل
+hud.map_title,Map,الخريطة
+hud.map_inside,Inside the safe circle,انت جوه الأمان
+hud.map_to_safety,%d m to safety,%d م للأمان
+hud.map_unmark,Remove marker,شيل العلامة
+hud.zone_done,Last circle,آخر دايرة
 hud.kmh,%d km/h,%d كم/س
 settings.touch_real_icons,Realistic button icons,أيقونات أزرار واقعية
 settings.touch_more_buttons,More buttons on screen (map; swap; view; peek),أزرار أكتر على الشاشة (الخريطة، تبديل السلاح، الكاميرا، الميل)

@@ -577,7 +577,7 @@ func _shows(name: String) -> bool:
 		return false
 	# Laying them out, every button is there to move.
 	if not editing:
-		if name in EXTRAS and not Settings.touch_more_buttons and not (name == "map" and map_rect.has_area()):
+		if name in EXTRAS and not Settings.touch_more_buttons:
 			return false
 		if name == "heal" and not can_heal:
 			return false
@@ -588,9 +588,9 @@ func _shows(name: String) -> bool:
 			return false
 		if name == "falcon" and falcon_rest > 0.0:
 			return false
-	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
+	# The whole map open: no buttons over it (its own bar has the close button, as PUBG's);
 	# the stick still walks.
-	if map_rect.has_area() and not name in ["map", "pause"]:
+	if map_rect.has_area() and not editing:
 		return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
