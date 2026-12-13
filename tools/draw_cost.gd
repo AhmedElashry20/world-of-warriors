@@ -60,6 +60,7 @@ func _run() -> void:
 			kinds[k] = []
 		(kinds[k] as Array).append(g)
 	var base := await _sample()
+	_census(kinds)
 	print("DRAW %s: all %d draw calls, %d objects, %dk primitives (%d kinds)" % [_where, base[0], base[1], base[2] / 1000, kinds.size()])
 	var rows: Array = []
 	for k: String in kinds:
@@ -132,3 +133,19 @@ func _kind(n: Node) -> String:
 	var scr: Script = p.get_script() if p else null
 	var cls: String = String(scr.get_global_name()) if scr else ""
 	return "%s/%s%s" % [cls if cls != "" else parent.rstrip("0123456789@"), nm, " (multi)" if n is MultiMeshInstance3D else ""]
+
+
+## Every kind with how many of its nodes are drawn and how many of those stand in the camera's view
+## (by their boxes): what the hide-and-measure rows miss when things move between samples.
+func _census(kinds: Dictionary) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var rows: Array = []
+	for k: String in kinds:
+		var seen := 0
+		for g in kinds[k]:
+			if is_instance_valid(g) and cam and cam.is_position_in_frustum((g as GeometryInstance3D).global_transform * (g as GeometryInstance3D).get_aabb().get_center()):
+				seen += 1
+		rows.append([k, (kinds[k] as Array).size(), seen])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	for row: Array in rows.slice(0, 40):
+		print("DRAW census %s | %d nodes | %d in view" % row)

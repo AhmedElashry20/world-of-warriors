@@ -122,6 +122,8 @@ static func dress(node: Node3D, o: Dictionary) -> void:
 
 ## For measuring only (Settings.perf_off "nimr_parts"): the 23 parts on their 11 Skins, as in the file.
 static var as_file := false
+## The merged body's lod_bias: its mesh is in centimetres, drawn at 1/100 by the skeleton.
+const LOD_BIAS := 0.01
 ## The parts merged (built once, shared by every NIMR).
 static var _merged: ArrayMesh
 
@@ -153,6 +155,9 @@ static func _merge(scene: Node3D) -> void:
 	var one := MeshInstance3D.new()
 	one.name = "NimrBody"
 	one.mesh = _merged
+	# The body is in centimetres (the skeleton scales it to metres), so its levels of detail were
+	# picked as if it stood 182 m tall: ~64k triangles even 300 m away. Picked at its real size now.
+	one.lod_bias = LOD_BIAS
 	one.skin = parts[0].skin
 	parts[0].get_parent().add_child(one)
 	one.skeleton = one.get_path_to(parts[0].get_node(parts[0].skeleton))

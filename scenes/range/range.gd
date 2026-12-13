@@ -6266,6 +6266,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 			roads = (map as CityMap).ground_grid()
 		p.ground_at = roads.surface_at
 		p.water_at = (map as CityMap).in_deep_water
+		p.house_at = (map as CityMap)._in_building
 	p.drop_home = fight_area().get_center()
 	p.show_kit = match_mode == "op"
 	if _fx:
