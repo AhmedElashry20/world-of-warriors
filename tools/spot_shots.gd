@@ -72,6 +72,17 @@ const VIEWS := {
 		["castle_far", "orbit", "السراي الحمراء", [200.0, 160.0, 25.0]],
 		["karamanli", "building", "جامع أحمد باشا القره مانللي", 0.0],
 		["gurgi", "building", "جامع قرجي", 0.0],
+		# (The corniche where the medina meets the sea: along Beach Road, and from its land side.)
+		["corniche", "street", "Beach Road", 0.72],
+		["corniche2", "street", "Beach Road", 0.79],
+		["corniche_side", "beside", "Beach Road", [0.705, 24.0, 1.7]],
+		["corniche_sea", "beside", "Beach Road", [0.74, -30.0, 1.7]],
+		# (On the promenade by the sea wall, along it; from the rocks; the old harbour's quay.)
+		["seawall", "point", "", [300.0, -684.0, 1.7, 230.0, -766.0]],
+		["seawall2", "point", "", [380.0, -656.0, 1.7, 440.0, -705.0]],
+		["seawall_rocks", "point", "", [262.0, -738.0, 3.0, 300.0, -690.0]],
+		["harbour", "point", "", [430.0, -560.0, 1.7, 380.0, -505.0]],
+		["harbour_boats", "point", "", [468.0, -549.0, 2.2, 505.0, -515.0]],
 	],
 	"algiers": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -85,6 +96,11 @@ const VIEWS := {
 		["martyrs", "orbit", "Place des Martyrs", [10.0, 42.0, 1.7]],
 		["martyrs2", "orbit", "Place des Martyrs", [100.0, 38.0, 1.7]],
 		["martyrs3", "orbit", "Place des Martyrs", [280.0, 38.0, 1.7]],
+		# (The boulevards round the Casbah where a player lands too.)
+		["victory", "street", "Victory Boulevard", 0.5],
+		["rampe", "street", "Rampe Louni Arezki", 0.5],
+		["hahad", "street", "Hahad Abderezzak Boulevard", 0.5],
+		["bouzrima", "street", "Ahmed Bouzrima Street", 0.5],
 	],
 	"cairo_downtown": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
@@ -178,6 +194,8 @@ func _run() -> void:
 	var slow: Array = city.build_times.keys()
 	slow.sort_custom(func(a: String, b: String) -> bool: return float(city.build_times[a]) > float(city.build_times[b]))
 	print("SPOT meta %s" % [city.get_meta_list().map(func(k: StringName) -> String: return "%s=%s" % [k, str(city.get_meta(k)).left(60)])])
+	if city.props.has("seafront"):
+		print("SPOT seafront %s" % [city.props["seafront"]])
 	print("SPOT build slowest %s" % [slow.slice(0, 6).map(func(k: String) -> String: return "%s=%d" % [k, city.build_times[k]])])
 	var cam := Camera3D.new()
 	cam.far = 4000.0
@@ -430,6 +448,11 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var look := m + dir.orthogonal() * float(arg[1]) * 12.0 + dir * 6.0
 			var from := m - dir.orthogonal() * float(arg[1]) * 2.0 - dir * 6.0
 			return [Vector3(from.x, 1.7, from.y), Vector3(look.x, 2.6, look.y)]
+		# From a point of the map ([x, z, metres up, look x, look z]), looking at another at 1.5 m:
+		# a place no street or building names (a bank of the sea).
+		"point":
+			var arg: Array = v[3]
+			return [Vector3(float(arg[0]), float(arg[2]), float(arg[1])), Vector3(float(arg[3]), 1.5, float(arg[4]))]
 		# Round a named building ([degrees round, metres off, metres up]), looking at its middle.
 		"orbit":
 			for bd: Dictionary in city.data["buildings"]:
