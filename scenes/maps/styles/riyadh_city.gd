@@ -273,10 +273,11 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 ## the 400 m chunk; drawn only, no shadows (in the fighting area all of it lies flat).
 const LOT_PATCH_Y := 0.05
 const LOT_TRACK_Y := 0.07
-const LOT_TRACK := 0.42
-const LOT_TRACK_GAP := 1.6
+const LOT_TRACK := 0.62
+const LOT_TRACK_GAP := 1.75
 const LOT_WALL := Vector2(0.2, 1.1)
-const LOT_FAR := 450.0
+const LOT_FAR := 900.0
+const PICKUP_PAINTS := [Color(0.93, 0.93, 0.9), Color(0.28, 0.29, 0.3), Color(0.5, 0.12, 0.1), Color(0.14, 0.2, 0.34), Color(0.62, 0.6, 0.56), Color(0.72, 0.64, 0.5)]
 const RUBBLE_SHADES := [Color(0.5, 0.47, 0.43), Color(0.56, 0.52, 0.46), Color(0.44, 0.4, 0.36), Color(0.6, 0.57, 0.52)]
 const BLOCK_WALL := Color(0.62, 0.58, 0.52)
 
@@ -293,8 +294,15 @@ static func _lots(map: Node3D) -> Dictionary:
 			poly.append(Vector2(q[0], q[1]))
 		var tris := Geometry2D.triangulate_polygon(poly)
 		for t in range(0, tris.size(), 3):
-			for k in [0, 2, 1]:
-				var v := poly[tris[t + k]]
+			var a := poly[tris[t]]
+			var b := poly[tris[t + 1]]
+			var c := poly[tris[t + 2]]
+			# Wound as the track strips are (seen from above), whichever way the ring runs.
+			if (b - a).cross(c - a) < 0.0:
+				var swap := b
+				b = c
+				c = swap
+			for v: Vector2 in [a, b, c]:
 				ground.set_normal(Vector3.UP)
 				ground.add_vertex(Vector3(v.x, LOT_PATCH_Y, v.y))
 	var ruts := SurfaceTool.new()
@@ -324,8 +332,8 @@ static func _lots(map: Node3D) -> Dictionary:
 		var mid := (a + b) * 0.5
 		var yaw := -(b - a).angle()
 		_box(st, Vector3(mid.x, 0.0, mid.y), Vector3(a.distance_to(b) + LOT_WALL.x, LOT_WALL.y, LOT_WALL.x), yaw, BLOCK_WALL, true)
-	var parts := [[ground, MapKit.ground("dry_ground_rocks", 3.0, "1k", Color(0.92, 0.88, 0.82))],
-		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.78, 0.72, 0.64))], [st, null]]
+	var parts := [[ground, MapKit.ground("dry_ground_rocks", 3.0, "1k", Color(0.6, 0.57, 0.54))],
+		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.48, 0.4, 0.32))], [st, null]]
 	for part: Array in parts:
 		var tool: SurfaceTool = part[0]
 		var mesh := tool.commit()
@@ -343,10 +351,12 @@ static func _lots(map: Node3D) -> Dictionary:
 			mi.material_override = m
 		map.add_child(mi)
 	var pickups: Array[Transform3D] = []
+	var paints: Array[Color] = []
 	for p: Array in lots.get("pickups", []):
 		pickups.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(p[0], 0.0, p[1])))
+		paints.append(PICKUP_PAINTS[absi(hash(Vector2i(roundi(p[0]), roundi(p[1])))) % PICKUP_PAINTS.size()])
 	if not pickups.is_empty():
-		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, false, 0.0, [] as Array[Color], ROOF_CHUNK)
+		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, true, 0.0, paints, ROOF_CHUNK)
 	return {"riyadh_lot_patches": (lots.get("patches", []) as Array).size(), "riyadh_lot_tracks": (lots.get("tracks", []) as Array).size(),
 		"riyadh_lot_rubble": (lots.get("rubble", []) as Array).size(), "riyadh_lot_walls": (lots.get("walls", []) as Array).size(),
 		"riyadh_lot_pickups": pickups.size()}
