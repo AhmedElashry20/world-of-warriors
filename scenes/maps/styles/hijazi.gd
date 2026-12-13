@@ -522,6 +522,15 @@ static func _centroid(poly: PackedVector2Array) -> Vector2:
 const ROSHAN_PAINT := [Color(0.34, 0.22, 0.13, 0.75), Color(0.3, 0.2, 0.12, 0.75), Color(0.18, 0.32, 0.23, 0.5),
 	Color(0.15, 0.35, 0.37, 0.5), Color(0.19, 0.27, 0.42, 0.5), Color(0.86, 0.84, 0.78, 0.5)]
 const LATTICE_BACK := Color(0.07, 0.05, 0.04)
+## The rawasheen's work (roshan's _roshan_work) in meshes of their own, per DETAIL_CELL square, drawn to
+## DETAIL_FAR (by the graphics tier) from the square's edge, with no shadow; past it the roshan's shape
+## alone, its body in the lattice's mean shade (wood toward LATTICE_BACK by ROSHAN_FAR_SHADE).
+const DETAIL_CELL := 80.0
+const DETAIL_FAR := [90.0, 120.0, 150.0, 180.0]
+const ROSHAN_FAR_SHADE := 0.55
+static var _detail_lock := Mutex.new()
+## Each map's (by its instance id) {DETAIL_CELL square: SurfaceTool} while its facades are drawn.
+static var _roshan_tools := {}
 const BEAM := Color(0.27, 0.19, 0.12, 0.75)
 const COPING := Color(0.93, 0.91, 0.86)
 ## Of the window slots off a house's main wall, one in this many gets a roshan.
@@ -606,9 +615,54 @@ static func roshan(map: Node, st: SurfaceTool, at: Vector2, dir: Vector2, out: V
 	var crown := 0.38
 	var body0 := y0 + apron
 	var body_h := height - apron - crown
+	# Its shape, in the house's own facade mesh (drawn far, with a shadow): the body in the lattice's
+	# mean shade, the apron, the crown and its cornice, the sides and the caps, 14 triangles.
+	map._opening(st, front, dir, out, width, body0, body_h, wood.lerp(LATTICE_BACK, ROSHAN_FAR_SHADE))
+	map._opening(st, front, dir, out, width, y0, apron, wood)
+	map._opening(st, front, dir, out, width, body0 + body_h, crown, wood)
+	map._opening(st, front + out * 0.08, dir, out, width + 0.2, y0 + height - 0.12, 0.12, wood.lightened(0.1))
+	for side: float in [-1.0, 1.0]:
+		var side_edge := at + dir * side * width * 0.5
+		var side_facing := dir * side
+		map._opening(st, side_edge + out * depth * 0.5, Vector2(-side_facing.y, side_facing.x), side_facing, depth, y0, height, wood)
+	for y: float in [y0, y0 + height]:
+		_flat_cap(st, at, dir, out, width, depth, y, 1.0 if y > y0 else -1.0, wood)
+	# Its work (about 130 triangles: the lattice's bars, the apron's slats, the brackets, the crest)
+	# in a mesh of its own per DETAIL_CELL, near only and no shadow (Jeddah's roofs view drew 1.7
+	# million triangles, a third of them the rawasheen's bars across the town).
+	var work := work_tool(map, at, st)
+	_roshan_work(map, work, at, dir, out, y0, height, wood, dark, width, depth, front, apron, body0, body_h)
+	if work != st:
+		_detail_lock.unlock()
+
+
+## The near-only work's SurfaceTool (the rawasheen's work, the copings' teeth, the windows' frames) for the DETAIL_CELL square holding `at`, with _detail_lock held
+## (the caller unlocks it once drawn, when this is not `st`); `st` itself where the map keeps no work
+## apart (built with no roofs(), as a tool's or a test's map can be).
+static func work_tool(map: Node, at: Vector2, st: SurfaceTool) -> SurfaceTool:
+	_detail_lock.lock()
+	var tools: Variant = _roshan_tools.get(map.get_instance_id(), null)
+	if not tools is Dictionary:
+		_detail_lock.unlock()
+		return st
+	var key := Vector2i(floori(at.x / DETAIL_CELL), floori(at.y / DETAIL_CELL))
+	if not (tools as Dictionary).has(key):
+		var made := SurfaceTool.new()
+		made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		(tools as Dictionary)[key] = made
+	return (tools as Dictionary)[key]
+
+
+## Done drawing into what work_tool gave (when that was not the caller's own `st`).
+static func work_done() -> void:
+	_detail_lock.unlock()
+
+
+static func _roshan_work(map: Node, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float,
+		wood: Color, dark: Color, width: float, depth: float, front: Vector2, apron: float, body0: float, body_h: float) -> void:
 	# The body: dark behind, the lattice's bars over it (upright and across), a sash rail at the
 	# middle where the lower lights open.
-	map._opening(st, front, dir, out, width, body0, body_h, LATTICE_BACK)
+	map._opening(st, front + out * 0.006, dir, out, width, body0, body_h, LATTICE_BACK)
 	var uprights := maxi(3, roundi(width / 0.32))
 	for u in uprights + 1:
 		var x := -width * 0.5 + width * float(u) / uprights
@@ -617,27 +671,20 @@ static func roshan(map: Node, st: SurfaceTool, at: Vector2, dir: Vector2, out: V
 	for r in rails + 1:
 		map._opening(st, front + out * 0.02, dir, out, width, body0 + body_h * float(r) / rails - 0.02, 0.04 if r % rails != 0 else 0.09, wood)
 	map._opening(st, front + out * 0.03, dir, out, width + 0.04, body0 + body_h * 0.48, 0.09, dark)
-	# The apron: slats on a panel, a moulding over it.
-	map._opening(st, front, dir, out, width, y0, apron, wood)
+	# The apron's slats on its panel, a moulding over it.
 	for s in 4:
 		map._opening(st, front + out * 0.015, dir, out, width - 0.24, y0 + 0.12 + s * 0.13, 0.06, dark)
 	map._opening(st, front + out * 0.05, dir, out, width + 0.1, body0 - 0.08, 0.1, wood.lightened(0.12))
-	# The crown: a deep fascia, a cornice standing proud over it, and its crest.
-	map._opening(st, front, dir, out, width, body0 + body_h, crown, wood)
-	map._opening(st, front + out * 0.08, dir, out, width + 0.2, y0 + height - 0.12, 0.12, wood.lightened(0.1))
+	# The crown's crest over its cornice.
 	_crest(st, front + out * 0.08, dir, out, width + 0.1, y0 + height, wood.lightened(0.1))
 	# The sides: lattice too (dark with two bars), the same height.
 	for side: float in [-1.0, 1.0]:
 		var edge := at + dir * side * width * 0.5
 		var facing := dir * side
 		var along := Vector2(-facing.y, facing.x)
-		map._opening(st, edge + out * depth * 0.5, along, facing, depth, y0, height, wood)
 		map._opening(st, edge + out * depth * 0.5 + facing * 0.01, along, facing, depth - 0.12, body0, body_h, LATTICE_BACK)
 		for r in 3:
 			map._opening(st, edge + out * depth * 0.5 + facing * 0.02, along, facing, depth - 0.1, body0 + body_h * (r + 1) / 4.0, 0.04, wood)
-	# Top and bottom.
-	for y: float in [y0, y0 + height]:
-		_flat_cap(st, at, dir, out, width, depth, y, 1.0 if y > y0 else -1.0, wood)
 	# Three brackets carrying it, each a stepped corbel out from the wall.
 	for x: float in [-0.38, 0.0, 0.38]:
 		var foot := at + dir * x * width
@@ -703,7 +750,11 @@ static func wall(map: Node, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vect
 			continue
 		# The coping: a band, then its teeth (stepped, two to a metre).
 		map._opening(st, mid - out * 0.01, dir, out, piece + 0.02, h - 0.22, 0.22, COPING)
-		_crenels(st, mid + out * 0.02, dir, out, piece, h, COPING)
+		# (Its teeth near only, with the rawasheen's work: from afar the band alone.)
+		var work := work_tool(map, mid, st)
+		_crenels(work, mid + out * 0.02, dir, out, piece, h, COPING)
+		if work != st:
+			_detail_lock.unlock()
 
 
 static func _crenels(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float, col: Color) -> void:
@@ -1103,6 +1154,9 @@ const ROOF_GRAIN := "res://assets/textures/grey_plaster_03/grey_plaster_03_diff_
 const ROOF_GRAIN_SCALE := 0.2
 const ROOF_LIFT := Color(1.25, 1.38, 1.6)
 const ROOF_FAR := 700.0
+## The tanks, rooms, units and dishes on the roofs drawn to here only (from a ROOF_CELL's middle): past
+## it they are a pixel or two (Jeddah's roofs view drew 260 thousand of their triangles).
+const ROOF_PROPS_FAR := 420.0
 const ROOF_REACH := 120.0
 ## Each roof's finish (sRGB): lime-wash, cement grey, bleached coral stone, old grey, warm plaster.
 const ROOF_TONES := [Color(0.95, 0.92, 0.86), Color(0.72, 0.69, 0.63), Color(0.88, 0.8, 0.68), Color(0.6, 0.58, 0.54),
@@ -1267,10 +1321,46 @@ static func roofs(map: Node) -> Dictionary:
 			mi.name = "HijaziRoofs_%s_%d_%d" % [["skin", "props"][k], key.x, key.y]
 			mi.mesh = (tools[key][k] as SurfaceTool).commit()
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = ROOF_FAR
+			mi.visibility_range_end = ROOF_FAR if k == 0 else ROOF_PROPS_FAR
 			map.add_child(mi)
 	counts["cells"] = tools.size()
+	# (The rawasheen's work, drawn with the facades on worker threads, put in once they are done.)
+	if not map.server_only:
+		_detail_lock.lock()
+		# (A map freed before its facades were drawn, as a test's can be, leaves its tools here.)
+		for id: int in _roshan_tools.keys():
+			if not is_instance_id_valid(id):
+				_roshan_tools.erase(id)
+		_roshan_tools[map.get_instance_id()] = {}
+		_detail_lock.unlock()
+		map.facades_done.connect(func() -> void: _roshan_meshes(map), CONNECT_ONE_SHOT)
 	return counts
+
+
+## The rawasheen's work's meshes, one per DETAIL_CELL square (after the facades, main thread).
+static func _roshan_meshes(map: Node) -> void:
+	_detail_lock.lock()
+	var tools: Dictionary = _roshan_tools.get(map.get_instance_id(), {})
+	_roshan_tools.erase(map.get_instance_id())
+	_detail_lock.unlock()
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var made := 0
+	for key: Vector2i in tools:
+		var st: SurfaceTool = tools[key]
+		st.index()
+		var mesh := st.commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		mesh.surface_set_material(0, map._openings_material())
+		var mi := MeshInstance3D.new()
+		mi.name = "HijaziRoshanWork_%d_%d" % [key.x, key.y]
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = float(DETAIL_FAR[level]) + DETAIL_CELL * 0.71
+		map.add_child(mi)
+		made += 1
+	map.set_meta("hijazi_roshan_cells", made)
 
 
 ## Whether `at` is on this roof, `margin` from its walls, not under another building, and clear of
