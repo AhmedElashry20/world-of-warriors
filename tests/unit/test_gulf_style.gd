@@ -257,6 +257,31 @@ func test_abra_crossing() -> void:
 	var way := PackedVector2Array([Vector2.ZERO, Vector2(100, 0), Vector2(100, 100)])
 	var p: Array = cross.at_share(way, 200.0, 0.75)
 	check((p[0] as Vector2).distance_to(Vector2(100, 50)) < 0.01 and (p[1] as Vector2).is_equal_approx(Vector2(0, 1)), "a bent way followed leg by leg")
+	# The white water behind: none while it waits at a station, a full wake mid-creek; the arms of
+	# the V whiter than the water between them, all fading out at the far end.
+	check(cross.pace(1.0, length, 0, 3) < 0.01, "no wake while an abra waits")
+	var go: float = cross.pace(cross.WAIT + crossing_s * 0.5, length, 0, 3)
+	check(go > 0.8, "a full wake mid-creek (%.2f)" % go)
+	var mesh: ArrayMesh = cross.wake_mesh()
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var cols: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var arm := 0.0
+	var gap := 0.0
+	var tail := 0.0
+	for i in verts.size():
+		var v := verts[i]
+		check(v.x <= 0.001 and v.x >= -cross.WAKE_LONG - 0.001, "the wake behind the stern")
+		var half: float = lerpf(cross.WAKE_STERN, cross.WAKE_END, -v.x / cross.WAKE_LONG)
+		var across := absf(v.z) / half
+		if v.x < -cross.WAKE_LONG * 0.2 and v.x > -cross.WAKE_LONG * 0.5:
+			if absf(across - 0.93) < 0.02:
+				arm = maxf(arm, cols[i].x)
+			elif absf(across - 0.7) < 0.02:
+				gap = maxf(gap, cols[i].x)
+		if v.x < -cross.WAKE_LONG + 0.01:
+			tail = maxf(tail, cols[i].x)
+	check(arm > 0.3 and arm > gap * 2.0 and tail < 0.01, "the arms of the V whiter, fading out (%.2f/%.2f/%.2f)" % [arm, gap, tail])
 
 
 ## The towers round the creek in Dubai's white concrete and glass, not the old town's sand: of

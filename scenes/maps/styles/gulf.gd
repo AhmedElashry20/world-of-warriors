@@ -2101,6 +2101,8 @@ static func crossings(map: Node3D) -> int:
 	node.set("per_route", ABRA_CROSSERS)
 	node.set("surface", CityMap.water_level_at(100.0) - float(BOATS["gulf_abra_01"][2]))
 	node.set("boat_mesh", mesh)
+	node.set("water", CityMap.water_level_at(100.0))
+	node.set("half_length", float(BOATS["gulf_abra_01"][0]) * 0.5)
 	node.visibility_range_end = BOATS_FAR[level]
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	map.add_child(node)
