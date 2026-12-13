@@ -203,7 +203,8 @@ put together for World of Warriors by tools/maps/import_city.py and tools/maps/s
 The shop lots along Al-Rasheed Street that the map leaves empty are made up by
 tools/maps/baghdad_rasheed.py; its shop signs, banners and street plates
 (assets/ui/street/baghdad_sign_atlas.png, made-up shop names, no brands) were drawn for World of
-Warriors by tools/assets/baghdad_sign_atlas.py in IBM Plex Sans Arabic (credited above).
+Warriors by tools/assets/baghdad_sign_atlas.py in IBM Plex Sans Arabic (credited above), and so were
+Mutanabbi Street's bookshop signs and banners and the books on its stalls (made-up names and titles).
 
 Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
 Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by
