@@ -51,3 +51,20 @@ func test_nimr_material() -> void:
 	check(Outfits.nimr_material("Mark_Pants_1", base, o) == null, "the trousers as they come")
 	check(Outfits.nimr_material("Mark_Plate_1", base, o) == null, "the plates are not a garment of the wardrobe")
 	check(Outfits.nimr_material("Mark_Kitel_1", base, o) == Outfits.nimr_material("Mark_Kitel_1", base, o), "one material for everyone in it")
+
+
+func test_nimr_cloth_and_gear_take_the_light() -> void:
+	var shirt := NimrModel.material("Mark_Kitel_1") as StandardMaterial3D
+	check(shirt.normal_scale > 1.0, "the shirt's weave and folds read deeper than the flat map")
+	check(shirt.rim_enabled and shirt.rim > 0.0, "the cloth has a sheen at its edges")
+	check(shirt.metallic_specular < 0.5, "cloth shines less than the default")
+	check(shirt.ao_light_affect > 0.0, "folds keep some shade in the sun")
+	var mask := NimrModel.material("Mark_HeadMasked") as StandardMaterial3D
+	check(not mask.rim_enabled, "the face mask no sheen (it read as a yellow face)")
+	var pouch := NimrModel.material("Mark_Pouches_1") as StandardMaterial3D
+	check(pouch.metallic_texture != null and pouch.metallic == 1.0, "the pouches' buckles are metal")
+	var boots := NimrModel.material("Mark_Boots_2") as StandardMaterial3D
+	check(boots.roughness < 0.8, "the boots' leather less matt than cloth")
+	var dressed: ShaderMaterial = Outfits.nimr_material("Mark_Kitel_1", shirt, Outfits.clean({"top": "woodland"}))
+	check_eq(float(dressed.get_shader_parameter("normal_depth")), shirt.normal_scale, "a wardrobe shirt's weave as deep")
+	check_eq(float(dressed.get_shader_parameter("rim")), shirt.rim, "a wardrobe shirt with the same sheen")

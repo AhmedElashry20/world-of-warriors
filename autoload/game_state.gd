@@ -268,6 +268,10 @@ func _ready() -> void:
 			var fists_shot: Node = load("res://tools/fists_shot.gd").new()
 			fists_shot.name = "FistsShot"
 			add_child.call_deferred(fists_shot)
+		if cli.has("kit-shots"):
+			var kit_shot: Node = load("res://tools/kit_shot.gd").new()
+			kit_shot.name = "KitShot"
+			add_child.call_deferred(kit_shot)
 		if cli.has("lod-shots"):
 			var lod_shot: Node = load("res://tools/lod_look_shot.gd").new()
 			lod_shot.name = "LodShot"

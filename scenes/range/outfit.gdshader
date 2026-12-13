@@ -10,6 +10,13 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float roughness = 1.0;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap, repeat_disable;
+// How the cloth takes the light, as NimrModel.LOOK gives its plain material: the normal map's
+// depth, how much it shines, its sheen at the edges and how much shade its folds keep in the sun.
+uniform float normal_depth = 1.0;
+uniform float specular = 0.5;
+uniform float rim = 0.0;
+uniform float rim_tint = 0.5;
+uniform float ao_light = 0.0;
 // 0: the gradient map above (the Rocketbox uniform's grey print); 1: a print laid over a plain
 // cloth (NIMR's olive garments, one material each): our own blobs (print_blobs.png) pick one of
 // the four stops, the cloth's own brightness shades it (folds, seams, pockets). `print_amount`
@@ -99,5 +106,10 @@ void fragment() {
 		ALBEDO = to_linear(outc);
 	}
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_depth;
+	SPECULAR = specular;
+	RIM = rim;
+	RIM_TINT = rim_tint;
+	AO_LIGHT_AFFECT = ao_light;
 	ROUGHNESS = texture(rough_tex, UV).r * roughness;
 }
