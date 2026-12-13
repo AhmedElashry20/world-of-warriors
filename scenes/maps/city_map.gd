@@ -321,6 +321,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_street_props")
 	_parked_cars()
 	_build_lap("_parked_cars")
+	# (Damascus's and Amman's narrower streets lined with cars too: styles/damascene.gd lane_cars.)
+	if String(data.get("style", "")) == "damascene":
+		props["lane_cars"] = DamasceneStyle.lane_cars(self)
+		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
 	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)

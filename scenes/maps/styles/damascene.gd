@@ -2190,3 +2190,125 @@ static func _sign(cell: Array, c: Vector2, dir: Vector2, out: Vector2, w: float,
 		st.set_normal(n)
 		st.set_uv(uvs[k])
 		st.add_vertex(vs[k])
+
+
+# ---------------------------------------------------------------------------------------------
+# Cars parked in the narrower streets
+
+## The kinds of street a car is parked in when narrower than the city's own parked streets (12 m):
+## Damascus's ten-metre Straight Street and King Faisal Street, the seven-metre lanes of Saruja and
+## Amman's hill streets, all lined with cars in life. None in a souq, a footway or a pedestrian lane.
+const LANE_CAR_KINDS := ["primary", "secondary", "tertiary", "residential", "unclassified",
+	"primary_link", "secondary_link", "tertiary_link"]
+const LANE_CAR_MIN_W := 7.0
+## One side of the street only (picked by a hash of the street), a car every LANE_CAR_STEP metres
+## where a hash says so (LANE_CAR_SHARE in a hundred): one lane left free to pass.
+const LANE_CAR_STEP := 6.5
+const LANE_CAR_SHARE := 42
+## Kept this far inside the street's edge (its middle): the wheels by the kerb or the wall.
+const LANE_CAR_IN := 1.2
+## Paints as the Levant's streets have them: many white, silver and beige, a few dark, and the
+## yellow taxis (about one car in five).
+const LANE_PAINTS := [Color(0.9, 0.9, 0.88), Color(0.9, 0.9, 0.88), Color(0.68, 0.69, 0.7), Color(0.78, 0.73, 0.6),
+	Color(0.13, 0.13, 0.14), Color(0.42, 0.44, 0.46), Color(0.45, 0.14, 0.12), Color(0.22, 0.3, 0.42),
+	Color(0.36, 0.4, 0.32)]
+const TAXI_YELLOW := Color(0.95, 0.76, 0.1)
+const TAXI_SHARE := 20
+## The real cars drawn in LANE_CAR_CELL squares; their light shapes to LANE_CAR_FAR metres, in
+## LANE_CAR_FAR_CELL squares (the lanes are narrow and walled: seen far only down their length).
+const LANE_CAR_CELL := 40.0
+const LANE_CAR_FAR := 120.0
+const LANE_CAR_FAR_CELL := 80.0
+
+
+## Parks cars along Damascus's and Amman's streets narrower than CityMap's own (it parks only from
+## 12 m): on one side, at the kerb, clear of doors, walls, lamps, other cars and the souqs. Solid
+## (a box each, on the server too), so built the same everywhere; drawn as CityMap's cars are (the
+## real sedan and pickup near, the light shapes far). Returns how many.
+static func lane_cars(map: CityMap) -> int:
+	var city := String(map.data.get("city", ""))
+	if not city in ["Damascus", "Amman"]:
+		return 0
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(40.0)
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 4)
+	map.add_child(body)
+	var sedans: Array[Transform3D] = []
+	var pickups: Array[Transform3D] = []
+	var sedan_cols: Array[Color] = []
+	var pickup_cols: Array[Color] = []
+	var count := 0
+	for s: Dictionary in map.data["streets"]:
+		var w := float(s.get("width", 0.0))
+		if w < LANE_CAR_MIN_W or w >= 12.0 or not String(s.get("kind", "")) in LANE_CAR_KINDS:
+			continue
+		var names := (String(s.get("name", "")) + " " + String(s.get("name_ar", ""))).to_lower()
+		if SOUQ_WORDS.any(func(word: String) -> bool: return names.contains(word)):
+			continue
+		var pts: Array = s["pts"]
+		if pts.size() < 2:
+			continue
+		var sh := hash(Vector2i(roundi(float(pts[0][0]) * 2.0), roundi(float(pts[0][1]) * 2.0)))
+		var sgn := 1.0 if sh % 2 == 0 else -1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 9.0 or not area.has_point((a + b) * 0.5):
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(dir.y, -dir.x) * sgn
+			var t := 4.5
+			while t < d - 4.5:
+				var spot := a + dir * t + side * (w * 0.5 - LANE_CAR_IN)
+				t += LANE_CAR_STEP
+				var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
+				if h % 100 >= LANE_CAR_SHARE or not area.has_point(spot) or map._by_a_door(spot):
+					continue
+				var pickup := (h / 100) % 5 == 0
+				var half := Vector2(2.6 if pickup else 2.3, 0.95)
+				var clear := true
+				# (No doorway along its length either: in the seven-metre lanes the doors open
+				# straight onto the street, and a car 2.4 m on from one still stood before it.)
+				for k in range(-2, 3):
+					if map._door_distance(spot + dir * (half.x + 0.4) * float(k) * 0.5) < 1.6:
+						clear = false
+						break
+				for q: Vector2 in [spot + dir * (half.x + 0.3), spot - dir * (half.x + 0.3), spot + side * 1.05,
+						spot - side * 1.05, spot + side * 1.05 + dir * half.x, spot + side * 1.05 - dir * half.x]:
+					if map._in_building(q) or map._in_a_car(q, 0.4):
+						clear = false
+						break
+				if clear:
+					for q: Vector2 in map._props_grid.get(Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0)), []):
+						if q.distance_to(spot) < 3.0:
+							clear = false
+							break
+				if not clear:
+					continue
+				map.cars.append([spot, dir, half.x, half.y])
+				var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if (h / 400) % 3 == 0 else 0.0))
+				var xf := Transform3D(basis, Vector3(spot.x, 0.0, spot.y))
+				var paint: Color = TAXI_YELLOW if hash(h) % 100 < TAXI_SHARE and not pickup else LANE_PAINTS[(h / 11) % LANE_PAINTS.size()]
+				if pickup:
+					pickups.append(xf)
+					pickup_cols.append(paint)
+				else:
+					sedans.append(xf)
+					sedan_cols.append(paint)
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(1.9, 1.45, half.x * 2.0)
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.72, spot.y))
+				body.add_child(col)
+				count += 1
+	if map.server_only or count == 0:
+		return count
+	# (In bigger squares than CityMap's own cars, LANE_CAR_CELL and LANE_CAR_FAR_CELL: with its 20 m
+	# squares, cars in lanes behind the houses cost a street view in Amman's souq 30 batches.)
+	map._instances(CarModel.sedan_model(), sedans, CityMap.CAR_DETAIL, true, 0.0, sedan_cols, LANE_CAR_CELL)
+	map._instances(CarModel.pickup_model(), pickups, CityMap.CAR_DETAIL, true, 0.0, pickup_cols, LANE_CAR_CELL)
+	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR, true, 0.0, sedan_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
+	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR, true, 0.0, pickup_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
+	return count
