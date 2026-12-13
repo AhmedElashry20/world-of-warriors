@@ -71,17 +71,6 @@ func test_shops_where_the_city_has_them() -> void:
 	c.free()
 
 
-## Al-Olaya's tallest tower ends in two horns and a bridge (GulfStyle.arch_top) up to ARCH_TOP,
-## solid to a ray from the side at the horns' height, open through the middle under the bridge.
-func test_arch_tower_top() -> void:
-	var c := CityMap.new()
-	c.build("riyadh_olaya", true)
-	check(c.data.has("arch_tower") and float(c.props.get("arch_top", 0.0)) == GulfStyle.ARCH_TOP, "riyadh_olaya: the arch tower's top is built (%s)" % c.props.get("arch_top", 0.0))
-	var b: Dictionary = c.data["buildings"][int(c.data.get("arch_tower", 0))]
-	check(float(b["height"]) < 200.0 and int(b["levels"]) == GulfStyle.ARCH_FROM, "riyadh_olaya: its body stops under the horns (%s m)" % b["height"])
-	c.free()
-
-
 ## Jeddah's sea fountain off the corniche stands in the sea, past the grown city (seen from the plane).
 func test_sea_fountain() -> void:
 	var c := CityMap.new()
@@ -179,7 +168,7 @@ func test_cultural_foundation() -> void:
 		var marked: Array = []
 		var artisans := 0.0
 		for b: Dictionary in c.data["buildings"]:
-			if b.has("gulf_landmark"):
+			if String(b.get("gulf_landmark", "")) == "cultural":
 				marked.append(b)
 			if String(b.get("name", "")) == "House of Artisans":
 				artisans = float(b["height"])
@@ -191,8 +180,65 @@ func test_cultural_foundation() -> void:
 		check(c._in_building(mid), "its outline counts as a building")
 		var meshes := c.find_children("GulfLandmark_*", "MeshInstance3D", false, false)
 		check(meshes.is_empty() == server, "drawn on clients only (%d)" % meshes.size())
+		check(c.find_children("ArchTower*", "", false, false).is_empty(), "no second top of the old kind")
 		var spots: Dictionary = c.get_meta("walk_spots", {})
 		check(spots.has("cultural") and not c._in_building((spots["cultural"][0] as Array)[0]), "a view from open ground")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+
+
+## Riyadh's Kingdom Centre at its 302 m, drawn as itself (the opening and the bridge), not as the
+## 205 m box the map gave; solid up to its crown on the server too.
+func test_kingdom_centre() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("riyadh_olaya", server)
+		var tower: Dictionary = {}
+		for b: Dictionary in c.data["buildings"]:
+			if String(b.get("gulf_landmark", "")) == "kingdom":
+				tower = b
+		check(not tower.is_empty() and String(tower["kind"]) == "landmark" and float(tower["height"]) == 302.0, "Kingdom Centre found, 302 m")
+		check(not tower.has("name") and not tower.has("name_ar"), "nameless (a business's name)")
+		var meshes := c.find_children("GulfLandmark_*", "MeshInstance3D", false, false)
+		check(meshes.is_empty() == server, "drawn on clients only (%d)" % meshes.size())
+		if not server and not meshes.is_empty():
+			var box := (meshes[0] as MeshInstance3D).get_aabb()
+			check(box.size.y > 300.0 and box.size.x < 120.0 and box.size.z < 120.0, "the tower alone, not its podium (%s)" % box)
+		if not tower.is_empty():
+			var mid := CityMap._centroid(CityMap._poly(tower["poly"]))
+			check(c._in_building(mid), "its outline counts as a building")
+		var spots: Dictionary = c.get_meta("walk_spots", {})
+		check(spots.has("kingdom"), "a view of it from afar")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+
+
+## Abu Dhabi's tallest, on the corniche: 324 m and its real 72 storeys (the map gave 95), dark
+## glass, its crown cut on a slant; nameless (a developer's), solid on the server.
+func test_corniche_tower() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("abudhabi", server)
+		var tower: Dictionary = {}
+		for b: Dictionary in c.data["buildings"]:
+			if String(b.get("gulf_landmark", "")) == "slant":
+				tower = b
+		check(not tower.is_empty() and String(tower["kind"]) == "landmark" and float(tower["height"]) == 324.0 and int(tower["levels"]) == 72, "the corniche tower found, 324 m, 72 storeys")
+		check(not tower.is_empty() and not tower.has("name"), "nameless")
+		if not tower.is_empty():
+			var mid := CityMap._centroid(CityMap._poly(tower["poly"]))
+			check(c._in_building(mid), "its outline counts as a building")
+		var spots: Dictionary = c.get_meta("walk_spots", {})
+		check(spots.has("tower"), "a view of it from the beach")
+		if not server:
+			var tall := 0.0
+			for m: MeshInstance3D in c.find_children("GulfLandmark_*", "MeshInstance3D", false, false):
+				tall = maxf(tall, m.get_aabb().end.y)
+			check(tall > 320.0, "drawn up to its crown (%.0f m)" % tall)
 		if c._facade_task >= 0:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1

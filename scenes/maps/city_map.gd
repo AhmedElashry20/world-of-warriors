@@ -374,9 +374,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
 		_build_lap("gulf_gold_souk")
-	# (Al-Olaya's tower with the open top: styles/gulf.gd arch_top.)
+	# (Al-Olaya's Kingdom Centre with its open top is styles/gulf_landmarks.gd's.)
 	if String(data.get("style", "")) == "gulf_modern":
-		props["arch_top"] = GulfStyle.arch_top(self)
 		props["landmarks"] = GulfStyle.landmarks(self)
 		# (Its streets' plates, lights, bins and litter where a player lands: styles/gulf_street.gd.)
 		props.merge(load("res://scenes/maps/styles/gulf_street.gd").dress(self))
