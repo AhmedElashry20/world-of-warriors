@@ -305,3 +305,12 @@ func test_drop_buttons() -> void:
 	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST + 50.0) == "", "too high for the canopy: no word")
 	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST - 10.0) != "", "low enough: open the parachute")
 	check(RangeHud.drop_word("plane", 0.0) != "" and RangeHud.drop_word("chute", 0.0) == "", "jump aboard, nothing under the canopy")
+
+
+func test_kill_feed_weapon_pictures() -> void:
+	for id in ["rifle", "dmr", "shotgun", "pistol"]:
+		check(MatchHud.feed_has_picture(id), "the feed shows the %s's own picture" % id)
+	check(not MatchHud.feed_has_picture("grenade") and WeaponIcon.has("grenade"), "a grenade keeps its drawn shape")
+	check(not MatchHud.feed_has_picture(""), "nothing known: no picture")
+	for d: WeaponData in WeaponCatalog.weapons():
+		check(MatchHud.feed_has_picture(d.icon_id()), "every catalogue weapon has a feed picture (%s)" % d.id)
