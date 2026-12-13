@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import riyadh_grow as G  # noqa: E402
+import riyadh_lots  # noqa: E402
 
 ROOT = G.ROOT
 FOOTPRINTS = ROOT / "tools/maps/data/riyadh_footprints.json.gz"
@@ -823,6 +824,7 @@ def main():
     out = {"size": [G.HALF[0] * 2, G.HALF[1] * 2], "focus": [fx, fz], "seed": SEED,
            "street_corners": {str(i): p for i, p in changed.items()},
            "streets": gen_streets, "buildings": built}
+    riyadh_lots.add(out, data)
     G.OUT.parent.mkdir(parents=True, exist_ok=True)
     G.OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     kinds = {}
