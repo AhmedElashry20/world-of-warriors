@@ -172,3 +172,25 @@ func test_knocked_crawl_hand_pulls_in_step() -> void:
 
 func test_dead_arms_let_go() -> void:
 	check(Ragdoll.ARMS_DROP.y < -1.0 and is_zero_approx(Ragdoll.ARMS_DROP.x) and is_zero_approx(Ragdoll.ARMS_DROP.z), "killed, the arms start down (limp), not held out in the aim")
+
+
+func test_far_soldiers_cast_no_shadow() -> void:
+	check(not SoldierModel.shadow_off(20.0 * 20.0, false), "near: his shadow")
+	check(SoldierModel.shadow_off(45.0 * 45.0, false), "far: none (a few pixels of it, a whole body drawn again)")
+	var edge := SoldierModel.SHADOW_FROM - 1.0
+	check(not SoldierModel.shadow_off(edge * edge, false) and SoldierModel.shadow_off(edge * edge, true), "held either side of the edge (no flicker walking along it)")
+
+
+func test_nimr_eyes_and_lenses_apart_near_only() -> void:
+	var n := NimrModel.instantiate()
+	var body := n.find_child("NimrBody", true, false) as MeshInstance3D
+	var detail := n.find_child("NimrDetail", true, false) as MeshInstance3D
+	check(body != null and detail != null, "the body and its small detail apart")
+	if body and detail:
+		check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 10, "all 10 surfaces, none lost")
+		check(detail.mesh.get_surface_count() == 2, "only the eyes and the lenses in the detail")
+		check(is_equal_approx(body.lod_bias, NimrModel.LOD_BIAS) and is_equal_approx(detail.lod_bias, NimrModel.LOD_BIAS), "levels of detail by his real size (the file is in cm)")
+		var d := RenderingServer.mesh_get_surface(body.mesh.get_rid(), 0)
+		check((d.get("lods", []) as Array).size() > 0, "the body keeps its levels of detail split off")
+	check(SoldierModel.DETAIL_FAR < SoldierModel.SHADOW_FROM, "the eyes go before the shadow")
+	n.free()

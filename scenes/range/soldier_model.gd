@@ -423,6 +423,20 @@ func _ready() -> void:
 const ANIM_HALF_FROM := 25.0
 const ANIM_THIRD_FROM := 60.0
 const ANIM_QUARTER_FROM := 120.0
+## The face's eyes and the glasses' lenses (NimrModel.DETAIL) are drawn only this near (m).
+const DETAIL_FAR := 30.0
+## Past this (m) the body and its kit cast no shadow (a shadow pass draw each, for a smudge a few
+## pixels long); back on nearer than SHADOW_FROM - SHADOW_HYSTERESIS.
+const SHADOW_FROM := 38.0
+const SHADOW_HYSTERESIS := 3.0
+var _shadow_casters: Array[GeometryInstance3D] = []
+var _shadows_off := false
+
+
+## Whether a body this far (squared metres) off casts no shadow, given whether it cast none so far.
+static func shadow_off(dist_sq: float, was_off: bool) -> bool:
+	var edge := SHADOW_FROM - (SHADOW_HYSTERESIS if was_off else 0.0)
+	return dist_sq > edge * edge
 
 
 ## Every how many frames a body this far from the eye (squared metres) is animated: 1 near, 2 past
@@ -446,13 +460,28 @@ func _process(delta: float) -> void:
 		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
-	var every := anim_every(cam.global_position.distance_squared_to(global_position)) if cam != null else 1
+	var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
+	_far_shadows(d2)
+	var every := anim_every(d2)
 	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
 	_tree.advance(_anim_owed)
 	anim_usec += Time.get_ticks_usec() - t0
 	_anim_owed = 0.0
+
+
+## Past SHADOW_FROM the body and its kit stop casting shadows (as they were nearer); a body whose
+## shadow alone is drawn (one's own, seen from the eyes: NetPlayer's "cast_was") is left alone.
+func _far_shadows(dist_sq: float) -> void:
+	var off := shadow_off(dist_sq, _shadows_off)
+	if off == _shadows_off or _shadow_casters.is_empty():
+		return
+	_shadows_off = off
+	for g: GeometryInstance3D in _shadow_casters:
+		if not is_instance_valid(g) or g.has_meta("cast_was"):
+			continue
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if off else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 ## Soldiers are drawn as the owner's character NIMR (NimrModel); the Rocketbox body under it still
@@ -474,9 +503,16 @@ func _wear_nimr(avatar: Node3D) -> void:
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
 	Gear.wear(nimr)
 	var far := float(get_meta("far", 0.0))
+	_shadow_casters.clear()
 	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
-		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR.)
-		mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR; the eyes and
+		# the lenses nearer still: DETAIL_FAR.)
+		if mi.name == "NimrDetail":
+			mi.visibility_range_end = minf(far, DETAIL_FAR) if far > 0.0 else DETAIL_FAR
+		else:
+			mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_shadow_casters.append(mi)
 	var copy := RigCopy.new()
 	# (Posed on the frames this body's clips advance: _process.)
 	copy.turn = get_instance_id()
