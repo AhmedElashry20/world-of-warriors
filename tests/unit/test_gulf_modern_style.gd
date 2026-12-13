@@ -168,3 +168,32 @@ func test_plaza() -> void:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1
 		c.free()
+
+
+## Abu Dhabi's Cultural Foundation (and its wing) drawn low and as itself, not as flats eight
+## storeys high; the House of Artisans two storeys. Its walls solid on the server too.
+func test_cultural_foundation() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("abudhabi", server)
+		var marked: Array = []
+		var artisans := 0.0
+		for b: Dictionary in c.data["buildings"]:
+			if b.has("gulf_landmark"):
+				marked.append(b)
+			if String(b.get("name", "")) == "House of Artisans":
+				artisans = float(b["height"])
+		check(marked.size() >= 2, "foundation and its wing marked (%d)" % marked.size())
+		var low := marked.all(func(b: Dictionary) -> bool: return String(b["kind"]) == "landmark" and float(b["height"]) < 15.0)
+		check(low, "drawn as itself, under 15 m")
+		check(artisans > 0.0 and artisans < 10.0, "House of Artisans two storeys (%.1f m)" % artisans)
+		var mid := CityMap._centroid(CityMap._poly((marked[0] as Dictionary)["poly"])) if not marked.is_empty() else Vector2.ZERO
+		check(c._in_building(mid), "its outline counts as a building")
+		var meshes := c.find_children("GulfLandmark_*", "MeshInstance3D", false, false)
+		check(meshes.is_empty() == server, "drawn on clients only (%d)" % meshes.size())
+		var spots: Dictionary = c.get_meta("walk_spots", {})
+		check(spots.has("cultural") and not c._in_building((spots["cultural"][0] as Array)[0]), "a view from open ground")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()

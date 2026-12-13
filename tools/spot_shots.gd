@@ -67,6 +67,9 @@ const VIEWS := {
 		["plaza_0", "walk", "plaza", 10],
 		["plaza_1", "walk", "plaza", 60],
 		["plaza_air", "walk", "plaza_air", 30],
+		["cultural", "walk", "cultural", 0],
+		["cultural_air", "walk", "cultural_air", 0],
+		["artisans", "walk", "artisans", 0],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],
@@ -154,8 +157,8 @@ func _run() -> void:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
 	for v: Array in VIEWS.get(city.city, DEFAULT_VIEWS):
-		# (WOW_SPOT_ONLY=<text>: only the views whose names start with it.)
-		if OS.get_environment("WOW_SPOT_ONLY") != "" and not String(v[0]).begins_with(OS.get_environment("WOW_SPOT_ONLY")):
+		# (WOW_SPOT_ONLY=<text>[,<text>...]: only the views whose names start with one of them.)
+		if OS.get_environment("WOW_SPOT_ONLY") != "" and not Array(OS.get_environment("WOW_SPOT_ONLY").split(",")).any(func(o: String) -> bool: return String(v[0]).begins_with(o)):
 			continue
 		var place := _place(city, v, focus)
 		if place.is_empty():

@@ -247,6 +247,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_at = Time.get_ticks_usec()
 	# (A server's materials without their textures, while this builds: see MapKit.bare.)
 	MapKit.bare = dedicated
+	# (Modern Gulf landmarks at their real heights, before anything is built from them.)
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").fix(self)
+		_build_lap("gulf_landmarks")
 	_square_great_mosques()
 	_build_lap("_square_great_mosques")
 	_vary_heights()
@@ -268,6 +272,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		GulfStyle.modern_shops_at(self, PackedVector2Array([Vector2.ZERO]))
 	_buildings()
 	_build_lap("_buildings")
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
 		DamasceneStyle.dress(self)
 		_build_lap("_damascene_dress")
@@ -1705,6 +1711,9 @@ func _buildings() -> void:
 			continue
 		# (And Tripoli's: the Arch of Marcus Aurelius, styles/maghrebi.gd.)
 		if String(data.get("style", "")) == "maghrebi" and MaghrebiStyle.landmark(self, b, poly, faces):
+			continue
+		# (And Abu Dhabi's: the Cultural Foundation, styles/gulf_landmarks.gd.)
+		if style_modern and b.has("gulf_landmark") and load("res://scenes/maps/styles/gulf_landmarks.gd").landmark(self, b, poly, faces):
 			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
