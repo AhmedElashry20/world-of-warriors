@@ -64,22 +64,23 @@ func _run() -> void:
 	var rows: Array = []
 	for k: String in kinds:
 		# (Things come and go in a match: those freed since the count are left out.)
-		var list: Array = (kinds[k] as Array).filter(func(x: Object) -> bool: return is_instance_valid(x))
+		var list: Array = (kinds[k] as Array).filter(func(x) -> bool: return is_instance_valid(x))
 		if list.is_empty():
 			continue
-		for g: GeometryInstance3D in list:
-			g.visible = false
+		for g in list:
+			(g as GeometryInstance3D).visible = false
 		var hid := await _sample()
-		for g: GeometryInstance3D in list:
-			g.visible = true
-		list = list.filter(func(x: Object) -> bool: return is_instance_valid(x))
-		var shadowed := list.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		for g in list:
+			if is_instance_valid(g):
+				(g as GeometryInstance3D).visible = true
+		list = list.filter(func(x) -> bool: return is_instance_valid(x))
+		var shadowed := list.filter(func(g) -> bool: return is_instance_valid(g) and (g as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var no_shadow := [0, 0, 0]
 		if not shadowed.is_empty():
 			var was := []
-			for g: GeometryInstance3D in shadowed:
-				was.append(g.cast_shadow)
-				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for g in shadowed:
+				was.append((g as GeometryInstance3D).cast_shadow)
+				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			no_shadow = await _sample()
 			for i in shadowed.size():
 				if is_instance_valid(shadowed[i]):
