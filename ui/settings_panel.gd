@@ -15,12 +15,16 @@ static func in_scroll(panel: Control, height: float) -> ScrollContainer:
 	# A finger's drag scrolls it even when it starts on a slider or a button (past 12 px), and the
 	# bar is wide enough to take with a thumb.
 	sc.scroll_deadzone = 12
-	sc.get_v_scroll_bar().custom_minimum_size.x = 18
+	sc.get_v_scroll_bar().custom_minimum_size.x = UITheme.SCROLL_BAR_W
 	sc.custom_minimum_size = Vector2(0, height)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(panel)
 	return sc
+
+## The width of a row's name and its hint line: 230 wrapped most hints onto a second line (the
+## slider took the rest of a wide row).
+const NAME_W := 340
 
 ## The pages, in the tabs' order (the owner, Dec 12: the settings and their list to look better;
 ## one long list of 30 rows became four short pages).
@@ -257,7 +261,7 @@ func _row(key: String) -> HBoxContainer:
 	var row := UIKit.hbox(14)
 	card.add_child(row)
 	var l := UIKit.label(key)
-	l.custom_minimum_size.x = 230
+	l.custom_minimum_size.x = NAME_W
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(l)
@@ -272,7 +276,7 @@ func _row(key: String) -> HBoxContainer:
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		names.add_child(hl)
 		row.add_child(names)
-		names.custom_minimum_size.x = 230
+		names.custom_minimum_size.x = NAME_W
 		l.custom_minimum_size.x = 0
 		row.set_meta("name_box", names)
 	return row
@@ -349,8 +353,8 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 	s.drag_ended.connect(func(_changed: bool) -> void: Settings.set_value(setting, s.value))
 	s.value_changed.connect(func(_v: float) -> void: _refresh_values())
 	row.add_child(s)
-	var v := UIKit.label("", &"Value", false)
-	v.custom_minimum_size.x = 64
+	var v := UIKit.label("", &"ValuePill", false)
+	v.custom_minimum_size.x = 72
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(v)

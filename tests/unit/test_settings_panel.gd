@@ -31,3 +31,17 @@ func test_icons_hints_and_reset() -> void:
 	Settings.set_value("shadows", saved[0])
 	Settings.set_value("fov", saved[1])
 	Settings.set_value("master_volume", saved[2])
+
+
+## The list's scroll bar is a thin gold line that keeps its lane (Godot's grey 18 px block drew
+## over the rows' edge), and a slider's number sits in its own small box.
+func test_thin_scroll_bar_and_value_box() -> void:
+	var theme := UITheme.get_theme()
+	var grab := theme.get_stylebox("grabber", "VScrollBar") as StyleBoxFlat
+	check(grab != null, "the bar's grabber is a drawn box")
+	var drawn := UITheme.SCROLL_BAR_W + grab.expand_margin_left + grab.expand_margin_right
+	check(is_equal_approx(drawn, UITheme.SCROLL_LINE), "only a line of it is drawn (%s px)" % drawn)
+	var lane := theme.get_stylebox("scroll", "VScrollBar").get_minimum_size().x
+	check(lane >= UITheme.SCROLL_BAR_W, "and the bar keeps a lane a thumb can take (%s px)" % lane)
+	check(theme.has_stylebox("normal", "ValuePill"), "a slider's number has its box")
+	check(SettingsPanel.NAME_W >= 320, "names and their help lines get room for one line")
