@@ -30,6 +30,10 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["focus"] = g["focus"]
 	data["lots"] = g.get("lots", {})
 	data["palm_cell"] = PALM_CELL
+	# Riyadh's parked cars: white above all, then silver, pearl, beige and black, hardly a bright
+	# one; and pickups (the Hilux and its like) one car in three, not one in four.
+	data["car_paints"] = CAR_PAINTS
+	data["pickup_in"] = 3
 	data["grown"] = true
 
 
@@ -62,6 +66,9 @@ const TANKS_FAR := 300.0
 const PROP_CELL := 200.0
 ## The street palms' squares (CityMap._draw_palms): every avenue of the grown city has them.
 const PALM_CELL := 250.0
+const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9, 0.89, 0.85),
+	Color(0.72, 0.73, 0.74), Color(0.72, 0.73, 0.74), Color(0.82, 0.77, 0.66), Color(0.1, 0.1, 0.11),
+	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
 const PROP_REACH := 140.0
 const NO_TINTS: Array[Color] = []
 const DISHES_FAR := 200.0
@@ -86,6 +93,7 @@ static func dress(map: Node3D) -> Dictionary:
 	tops.merge(_lots(map))
 	if najdi:
 		tops.merge(_streets().dress(map, play))
+		tops.merge(_streets().signs(map, play))
 	for b: Dictionary in map.data["buildings"]:
 		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -164,7 +172,7 @@ static func dress(map: Node3D) -> Dictionary:
 				var at := a + dir * (1.5 + s * 3.0 + 0.75)
 				for f in range(low_floor, levels):
 					var r := posmod(hh + i * 131 + s * 17 + f * 7, 100)
-					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)):
+					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)) or not _clear_of_signs(map, at):
 						continue
 					acs.append(Transform3D(Basis(Vector3.UP, face), Vector3(at.x, f * storey + 1.05 + float(r % 3) * 0.15, at.y)))
 	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
@@ -175,6 +183,17 @@ static func dress(map: Node3D) -> Dictionary:
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
 		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
+
+
+## Whether `at` on a wall is clear of the blue street-name plates (riyadh_streets.gd's signs).
+static func _clear_of_signs(map: Node3D, at: Vector2) -> bool:
+	var grid: Dictionary = map.get_meta("riyadh_sign_spots", {})
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for q: Vector2 in grid.get(Vector2i(floori(at.x / 4.0) + dx, floori(at.y / 4.0) + dy), PackedVector2Array()):
+				if q.distance_to(at) < 2.0:
+					return false
+	return true
 
 
 ## The shop rows (the shops of the grown streets, and the real commercial centres: Al-Muaiqiliyah,

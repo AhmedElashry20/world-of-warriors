@@ -8246,6 +8246,11 @@ func _parked_cars() -> void:
 	var pickup_cols: Array[Color] = []
 	var paints := [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.7, 0.71, 0.72), Color(0.12, 0.12, 0.13),
 		Color(0.8, 0.74, 0.6), Color(0.45, 0.47, 0.5), Color(0.5, 0.12, 0.1), Color(0.2, 0.26, 0.38)]
+	# (A city may bring its own street's paints and share of pickups, data "car_paints" and
+	# "pickup_in": one car in that many is a pickup.)
+	if data.has("car_paints"):
+		paints = data["car_paints"]
+	var pickup_in := int(data.get("pickup_in", 4))
 	# (Baghdad's own: white and silver, the orange taxis, BaghdadiStyle.CAR_PAINTS.)
 	if String(data.get("style", "")) == "baghdadi":
 		paints = BaghdadiStyle.CAR_PAINTS
@@ -8307,7 +8312,7 @@ func _parked_cars() -> void:
 							clear = false
 					if not clear:
 						continue
-					var pickup := (h / 100) % 4 == 0
+					var pickup := (h / 100) % pickup_in == 0
 					var half := Vector2(2.6 if pickup else 2.3, 0.95)
 					cars.append([spot, dir, half.x, half.y])
 					var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if sgn < 0.0 and (h / 400) % 2 == 0 else 0.0))
