@@ -26,6 +26,20 @@ static func in_scroll(panel: Control, height: float) -> ScrollContainer:
 ## one long list of 30 rows became four short pages).
 const TABS := ["settings.tab_display", "settings.tab_sound", "settings.tab_controls", "settings.tab_general"]
 enum { DISPLAY, SOUND, CONTROLS, GENERAL }
+## Each tab's picture (thin line icons, as the touch buttons), as PUBG Mobile's settings list.
+const TAB_ICONS := ["btn_view", "btn_mic", "btn_aim", "btn_settings"]
+## The settings each page's "back to default" puts back (the phone buttons' layout has its own
+## reset in its editor; the language is left as chosen).
+const PAGE_SETTINGS := [
+	["graphics", "auto_graphics", "max_fps", "shadows", "perf_stats", "ping_shown", "render_scale", "fov"],
+	["master_volume", "sfx_volume", "ambience_volume", "music_volume", "voice_mic", "sound_marks"],
+	["mouse_sensitivity", "invert_y", "aim_assist", "touch_look_sensitivity", "touch_aim_sensitivity",
+			"touch_scope_sensitivity", "touch_turn_accel", "touch_fire_sensitivity", "touch_fire_mode", "touch_gyro",
+			"touch_gyro_sensitivity", "touch_size", "touch_opacity", "touch_left_fire", "touch_icon_style", "touch_more_buttons"],
+	["screen_shake", "bot_difficulty"],
+]
+## How long the reset button waits for its second press.
+const RESET_WAIT := 3.0
 ## The page last open: the settings open on it again.
 static var last_tab := DISPLAY
 
@@ -47,6 +61,20 @@ var _page: VBoxContainer
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 12)
+	_build()
+	Settings.changed.connect(_refresh_values)
+
+
+## Builds the form (again after a page's reset, so every control shows the values put back).
+func _build() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_values.clear()
+	_gfx.clear()
+	_pages.clear()
+	_tabs.clear()
+	_auto = null
 	# The title, and the way back at its other end.
 	var head := UIKit.hbox(12)
 	var title := UIKit.label("settings.title", &"Heading")
@@ -82,6 +110,9 @@ func _ready() -> void:
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 52 if side_list else 46
+		b.icon = load("res://assets/ui/icons_line/%s.png" % TAB_ICONS[i])
+		b.add_theme_constant_override("icon_max_width", 32 if side_list else 24)
+		b.add_theme_constant_override("h_separation", 10)
 		bar.add_child(b)
 		_tabs.append(b)
 		var page := UIKit.vbox(8)
@@ -162,9 +193,51 @@ func _ready() -> void:
 			Settings.BOT_LEVELS.find(Settings.bot_difficulty),
 			func(i: int) -> void: Settings.set_value("bot_difficulty", Settings.BOT_LEVELS[i]))
 
+	for k in _pages.size():
+		_page = _pages[k]
+		_reset_button(k)
 	show_tab(last_tab)
-	Settings.changed.connect(_refresh_values)
 	_refresh_values()
+
+
+## The page's "back to default" at its foot: the first press asks (the label turns to "sure?"), a
+## second within RESET_WAIT puts the page's settings back.
+func _reset_button(k: int) -> Button:
+	var b := UIKit.button("settings.reset_page", func() -> void: pass, &"Small")
+	b.name = "Reset"
+	b.custom_minimum_size = Vector2(220, 46)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END if is_layout_rtl() else Control.SIZE_SHRINK_BEGIN
+	var armed := [0.0]
+	b.pressed.connect(func() -> void:
+		var now := Time.get_ticks_msec() / 1000.0
+		if armed[0] > 0.0 and now - armed[0] <= RESET_WAIT:
+			reset_page(k)
+			return
+		armed[0] = now
+		b.text = "settings.reset_sure"
+		if not b.is_inside_tree():
+			return
+		b.get_tree().create_timer(RESET_WAIT).timeout.connect(func() -> void:
+			if is_instance_valid(b):
+				b.text = "settings.reset_page"))
+	_page.add_child(b)
+	return b
+
+
+## Puts page `k`'s settings back to how the game ships them, and builds the form again.
+func reset_page(k: int) -> void:
+	var fresh: Node = (Settings.get_script() as GDScript).new()
+	for key: String in PAGE_SETTINGS[k]:
+		if key in fresh:
+			Settings.set_value(key, fresh.get(key))
+	fresh.free()
+	_build()
+
+
+## The setting's help line, when the strings have one ("settings.x_hint").
+static func hint_key(key: String) -> String:
+	var h := key + "_hint"
+	return h if String(TranslationServer.translate(h)) != h else ""
 
 
 ## Shows page `i` and lights its tab.
@@ -188,13 +261,27 @@ func _row(key: String) -> HBoxContainer:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(l)
+	# A short line under the name on what it does (as PUBG Mobile's settings), muted.
+	var h := hint_key(key)
+	if h != "":
+		var names := UIKit.vbox(2)
+		names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.remove_child(l)
+		names.add_child(l)
+		var hl := UIKit.label(h, &"Caption")
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		names.add_child(hl)
+		row.add_child(names)
+		names.custom_minimum_size.x = 230
+		l.custom_minimum_size.x = 0
+		row.set_meta("name_box", names)
 	return row
 
 
 ## An on/off setting: its name, the switch at the row's end.
 func _toggle(key: String, value: bool, setting: String) -> CheckButton:
 	var row := _row(key)
-	(row.get_child(0) as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(row.get_child(0) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cb := CheckButton.new()
 	cb.button_pressed = value
 	cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -206,7 +293,7 @@ func _toggle(key: String, value: bool, setting: String) -> CheckButton:
 ## A setting of a few choices: its name, the list at the row's end.
 func _choice(key: String, items: Array, selected: int, on_pick: Callable, translate := true) -> OptionButton:
 	var row := _row(key)
-	(row.get_child(0) as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(row.get_child(0) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ob := OptionButton.new()
 	if not translate:
 		ob.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -227,6 +314,10 @@ func _tiles(key: String, items: Array, selected: int, on_pick: Callable, transla
 	var col := UIKit.vbox(8)
 	card.add_child(col)
 	col.add_child(UIKit.label(key))
+	if hint_key(key) != "":
+		var hl := UIKit.label(hint_key(key), &"Caption")
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(hl)
 	var row := UIKit.hbox(8)
 	col.add_child(row)
 	var group := ButtonGroup.new()
