@@ -2015,11 +2015,73 @@ const ABRA_STATIONS := {
 	"deira": [[-252.7, 537.3, "محطة عبرة سوق ديرة القديم", "Deira Old Souk Abra Station"],
 		[-528.3, 774.6, "محطة عبرة السوق القديم", "Old Souk Abra Station"]],
 }
+## The crossings (the abras' own routes across the creek, a dirham a ride): between two stations,
+## by their English names, as they run.
+const ABRA_ROUTES := [["Old Souk Abra Station", "Deira Old Souk Abra Station"],
+	["Bur Dubai Abra Station", "Deira Old Souk Abra Station"]]
+## Abras on each crossing at once.
+const ABRA_CROSSERS := 3
 const ABRA_REACH := 600.0
 const ABRA_DECK := Vector2(13.0, 6.5)
 const ABRA_FAR := 320.0
 const ABRA_RAMP := 2.2
 const ABRA_RAMP_W := 4.0
+## Abras crossing the creek between the stations (abra_stations, built first): each route checked
+## to run over water all the way (a bend of the creek between: none), ABRA_CROSSERS on it, moved
+## by gulf_abra_crossing.gd in one multimesh. Clients only. Returns how many.
+static func crossings(map: Node3D) -> int:
+	var docks: Dictionary = map.get_meta("abra_docks", {})
+	if map.server_only or docks.is_empty():
+		return 0
+	var routes: Array = []
+	for pair: Array in ABRA_ROUTES:
+		if not docks.has(pair[0]) or not docks.has(pair[1]):
+			continue
+		var a: Vector2 = docks[pair[0]][0]
+		var b: Vector2 = docks[pair[1]][0]
+		# Straight across, or round a bend: by one turning point out in the creek, the nearest to
+		# the straight line that keeps both legs on the water.
+		var way := PackedVector2Array()
+		if _wet_line(map, a, b):
+			way = PackedVector2Array([a, b])
+		else:
+			var mid := (a + b) * 0.5
+			var across := (b - a).normalized().orthogonal()
+			for k in range(1, 16):
+				for sgn: float in [1.0, -1.0]:
+					var turn_at := mid + across * sgn * float(k) * 15.0
+					if way.is_empty() and map._in_water(turn_at) and _wet_line(map, a, turn_at) and _wet_line(map, turn_at, b):
+						way = PackedVector2Array([a, turn_at, b])
+		if not way.is_empty():
+			routes.append(way)
+	if routes.is_empty():
+		return 0
+	var mesh := MapKit.merged_mesh("gulf_abra_01")
+	if mesh == null:
+		return 0
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var node := MultiMeshInstance3D.new()
+	node.name = "AbraCrossings"
+	node.set_script(load("res://scenes/maps/styles/gulf_abra_crossing.gd"))
+	node.set("routes", routes)
+	node.set("per_route", ABRA_CROSSERS)
+	node.set("surface", CityMap.water_level_at(100.0) - float(BOATS["gulf_abra_01"][2]))
+	node.set("boat_mesh", mesh)
+	node.visibility_range_end = BOATS_FAR[level]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map.add_child(node)
+	return routes.size() * ABRA_CROSSERS
+
+
+static func _wet_line(map: Node3D, a: Vector2, b: Vector2) -> bool:
+	var steps := maxi(4, int(a.distance_to(b) / 6.0))
+	for k in range(1, steps):
+		if not map._in_water(a.lerp(b, float(k) / float(steps))):
+			return false
+	return true
+
+
 static func abra_stations(map: Node3D) -> int:
 	var list: Array = ABRA_STATIONS.get(String(map.city), [])
 	var decks: Array[PackedVector2Array] = []
@@ -2067,6 +2129,10 @@ static func abra_stations(map: Node3D) -> int:
 		var deck := PackedVector2Array([mid - d * hl - w * ABRA_DECK.y * 0.5, mid + d * hl - w * ABRA_DECK.y * 0.5,
 			mid + d * hl + w * ABRA_DECK.y * 0.5, mid - d * hl + w * ABRA_DECK.y * 0.5])
 		decks.append(deck)
+		# (Where an abra ties up to cross from here: off the deck's water side; crossings.)
+		var docks: Dictionary = map.get_meta("abra_docks", {})
+		docks[String(s[3])] = [mid + w * (ABRA_DECK.y * 0.5 + 1.8), d]
+		map.set_meta("abra_docks", docks)
 		# (Its deck over the drawn water, a ramp up to it from the quay.)
 		var top := surface + 0.3
 		_solid(body, mid, Vector3(ABRA_DECK.x, top - (surface - 0.4), ABRA_DECK.y), yaw, (top + surface - 0.4) * 0.5)

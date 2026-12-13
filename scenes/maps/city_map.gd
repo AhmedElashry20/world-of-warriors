@@ -379,6 +379,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		props["abra_stations"] = GulfStyle.abra_stations(self)
 		_build_lap("gulf_abra_stations")
 		props["boats"] = GulfStyle.boats(self)
+		# (And abras crossing between the stations, moving.)
+		props["abra_crossers"] = GulfStyle.crossings(self)
 		_build_lap("gulf_boats")
 		# (Al Fahidi Fort's danjal, courtyard, cannons, flag and paved square: styles/gulf.gd.)
 		props.merge(GulfStyle.fahidi(self))
