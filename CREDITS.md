@@ -183,6 +183,10 @@ Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright), from the 
 Baghdad; the buildings OpenStreetMap lacks from Microsoft's Global ML Building Footprints
 (https://github.com/microsoft/GlobalMLBuildingFootprints, Iraq tile 122113313, ODbL 1.0). Both were
 put together for World of Warriors by tools/maps/import_city.py and tools/maps/skyline.py.
+The shop lots along Al-Rasheed Street that the map leaves empty are made up by
+tools/maps/baghdad_rasheed.py; its shop signs, banners and street plates
+(assets/ui/street/baghdad_sign_atlas.png, made-up shop names, no brands) were drawn for World of
+Warriors by tools/assets/baghdad_sign_atlas.py in IBM Plex Sans Arabic (credited above).
 
 Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
 Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by

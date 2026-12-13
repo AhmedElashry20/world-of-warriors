@@ -19,6 +19,11 @@ const VIEWS := {
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["mutanabbi", "street", "Mutanabbi Street", 0.45],
 		["rasheed", "street", "Al Rasheed Street", 0.5],
+		["rasheed_a", "street", "Al Rasheed Street", 0.03],
+		["rasheed_b", "street", "Al Rasheed Street", 0.11],
+		["rasheed_c", "street", "Al Rasheed Street", 0.19],
+		["rasheed_shops_l", "facade", "Al Rasheed Street", [0.08, 1.0]],
+		["rasheed_shops_r", "facade", "Al Rasheed Street", [0.15, -1.0]],
 		["qishla", "building", "مبنى القشلة", 0.0],
 		["mustansiriya", "building", "المدرسة المستنصرية", 0.0],
 		["khulafa", "building", "جامع الخلفاء", 0.0],
@@ -272,6 +277,25 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var m := a.lerp(b, at - i)
 			var side := (b - a).normalized().orthogonal() * float(arg[1])
 			return [Vector3(m.x + side.x, float(arg[2]), m.y + side.y), Vector3(m.x, 0.0, m.y)]
+		# From the middle of a named street (`from` [share, side +1 / -1]), at eye height, looking
+		# across at the fronts on that side half-way along: a street's shops.
+		"facade":
+			var pts: Array = []
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) == v[2] and (pts.is_empty() or (st["pts"] as Array).size() > pts.size()):
+					pts = st["pts"]
+			if pts.size() < 2:
+				return []
+			var arg: Array = v[3]
+			var at := float(arg[0]) * (pts.size() - 1)
+			var i := clampi(int(at), 0, pts.size() - 2)
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var m := a.lerp(b, at - i)
+			var dir := (b - a).normalized()
+			var look := m + dir.orthogonal() * float(arg[1]) * 12.0 + dir * 6.0
+			var from := m - dir.orthogonal() * float(arg[1]) * 2.0 - dir * 6.0
+			return [Vector3(from.x, 1.7, from.y), Vector3(look.x, 2.6, look.y)]
 		# Round a named building ([degrees round, metres off, metres up]), looking at its middle.
 		"orbit":
 			for bd: Dictionary in city.data["buildings"]:

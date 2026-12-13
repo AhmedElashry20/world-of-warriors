@@ -274,6 +274,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.dress(self)
 		_build_lap("_baghdadi_dress")
+		BaghdadiStyle.rasheed(self)
+		_build_lap("_baghdadi_rasheed")
 	if String(data.get("style", "")) == "maghrebi":
 		MaghrebiStyle.dress(self)
 		_build_lap("_maghrebi_dress")
@@ -3482,7 +3484,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2 and GulfStyle.modern_shops_at(self, poly)) \
 			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
 			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h)) \
-			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h))
+			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h)) \
+			or (style == "baghdadi" and BaghdadiStyle.shops(self, poly, floors, kind, floor_h))
 		if shops:
 			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
@@ -3654,7 +3657,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 	shutter_bays.clear()
 	# (And Dubai's and Deira's shop streets: styles/gulf.gd shop_building.)
 	var gulf := String(data.get("style", "")) == "gulf"
-	if String(data.get("style", "")) != "gulf_modern" and not gulf:
+	# (Baghdad's Al-Rasheed: its shutters here, its signs on the arcades, BaghdadiStyle.rasheed.)
+	var baghdad := String(data.get("style", "")) == "baghdadi"
+	if String(data.get("style", "")) != "gulf_modern" and not gulf and not baghdad:
 		return
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
 	var texs := {}
@@ -3663,7 +3668,10 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 		var h: float = b["height"]
 		var floors := clampi(int(b["levels"]), 1, 40)
 		var floor_h := h / floors
-		if gulf:
+		if baghdad:
+			if floors < 2 or floor_h < 2.9 or not BaghdadiStyle.shop_building(self, b):
+				continue
+		elif gulf:
 			if floor_h < 2.9 or not GulfStyle.shop_building(self, b):
 				continue
 		elif kind == "mosque" or floors < 3 or floor_h <= 3.2 or not GulfStyle.modern_shops(b):
@@ -3706,7 +3714,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				var sb := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3((edge / bays - 0.35) / size.x, (glass_top - 0.12) / size.y, 1.0))
 				shutter_bays.append([model, Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)), DistrictMemory.cell_of(Vector3(at2.x, 0.0, at2.y)), shut_h])
 				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
-				if hh % 2 != 0:
+				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
 				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
@@ -6336,6 +6344,7 @@ func _street_props() -> void:
 		if float(st["width"]) < 9.0 or String(st["kind"]) in ["footway", "path", "steps"]:
 			continue
 		var pts: Array = st["pts"]
+		var no_palm := style == "baghdadi" and BaghdadiStyle.no_palms(st)
 		var carry := 7.0
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
@@ -6356,7 +6365,7 @@ func _street_props() -> void:
 					k += 1
 					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))
 					# (No palm grows on a bridge over the river: a lamp there. They stood on Baghdad's.)
-					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot)
+					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot) and not no_palm
 					var basis := Basis(Vector3.UP, float(h % 628) / 100.0)
 					if is_palm:
 						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
@@ -8029,6 +8038,9 @@ func _parked_cars() -> void:
 	var pickup_cols: Array[Color] = []
 	var paints := [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.7, 0.71, 0.72), Color(0.12, 0.12, 0.13),
 		Color(0.8, 0.74, 0.6), Color(0.45, 0.47, 0.5), Color(0.5, 0.12, 0.1), Color(0.2, 0.26, 0.38)]
+	# (Baghdad's own: white and silver, the orange taxis, BaghdadiStyle.CAR_PAINTS.)
+	if String(data.get("style", "")) == "baghdadi":
+		paints = BaghdadiStyle.CAR_PAINTS
 	for st: Dictionary in data["streets"]:
 		var w := float(st["width"])
 		if w < 12.0 or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"]:
