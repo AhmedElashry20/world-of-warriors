@@ -211,3 +211,6 @@ carry the names of those OpenStreetMap streets (© OpenStreetMap contributors, O
 Plex Sans Arabic (SIL OFL 1.1, credited above); the plates, traffic lights, bins, hydrants, cabinets,
 bus shelters and litter beside them (scenes/maps/styles/gulf_street.gd) are the project's own,
 drawn in code.
+The corniches of Abu Dhabi and Jeddah (scenes/maps/styles/gulf_corniche.gd) follow those cities'
+OpenStreetMap corniche roads; their lawns, promenades, lamps, benches, beach shades, loungers and
+kiosks are the project's own, drawn in code, and their palms the project's date palms.

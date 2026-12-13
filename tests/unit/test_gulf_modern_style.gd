@@ -121,3 +121,24 @@ func test_street_things() -> void:
 	s.build("abudhabi", true)
 	check(s.find_children("Street*", "MeshInstance3D", false, false).is_empty(), "abudhabi: none on the server")
 	s.free()
+
+
+## Abu Dhabi's and Jeddah's corniches: a lawn, a promenade with its palms and lamps, the beach's
+## shades, between the road and the sea; none on the server, none in Al-Olaya (no corniche).
+func test_corniche() -> void:
+	for city: String in ["abudhabi", "jeddah_hamra"]:
+		var c := CityMap.new()
+		c.build(city, false)
+		var p := c.props
+		print("  %s corniche: %s" % [city, {"m": p.get("corniche_m"), "palms": p.get("corniche_palms"), "lamps": p.get("corniche_lamps"), "benches": p.get("corniche_benches"), "shades": p.get("corniche_shades"), "kiosks": p.get("corniche_kiosks")}])
+		check(int(p.get("corniche_m", 0)) >= 400 and int(p.get("corniche_palms", 0)) >= 20 and int(p.get("corniche_lamps", 0)) >= 10,
+			"%s: a corniche (%d m, %d palms, %d lamps)" % [city, p.get("corniche_m", 0), p.get("corniche_palms", 0), p.get("corniche_lamps", 0)])
+		check(not c.find_children("Corniche*", "MeshInstance3D", false, false).is_empty(), "%s: drawn" % city)
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+	var s := CityMap.new()
+	s.build("abudhabi", true)
+	check(s.find_children("Corniche*", "MeshInstance3D", false, false).is_empty(), "abudhabi: no corniche on the server")
+	s.free()

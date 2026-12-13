@@ -157,7 +157,7 @@ static func dress(map: Node3D) -> Dictionary:
 ## Adds `parts` ([arrays, the colour for vertices with none, the UV for those with none]) as one
 ## mesh per TILE square, each drawn to FAR from its middle: a range is measured from the middle of
 ## what a mesh holds, and one mesh for the whole area went out of sight at its edges.
-static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void:
+static func _add(map: Node3D, parts: Array, name: String, mat: Material, far := FAR, tile := TILE) -> void:
 	var tiles := {}
 	for part: Array in parts:
 		var arrays: Array = part[0]
@@ -170,7 +170,7 @@ static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void
 		for i in range(0, count - 2, 3):
 			var j := [ix[i], ix[i + 1], ix[i + 2]] if not ix.is_empty() else [i, i + 1, i + 2]
 			var mid := (vs[j[0]] + vs[j[1]] + vs[j[2]]) / 3.0
-			var key := Vector2i(floori(mid.x / TILE), floori(mid.z / TILE))
+			var key := Vector2i(floori(mid.x / tile), floori(mid.z / tile))
 			if not tiles.has(key):
 				tiles[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
 			# (Packed arrays are copied out of an Array: filled here and put back.)
@@ -200,7 +200,7 @@ static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void
 		mi.name = "%s_%d_%d" % [name, key.x, key.y]
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = FAR
+		mi.visibility_range_end = far
 		mi.visibility_range_end_margin = 10.0
 		map.add_child(mi)
 
