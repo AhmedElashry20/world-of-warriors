@@ -1115,10 +1115,12 @@ func _ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(_half.x * 2.0 + 40.0, _half.y * 2.0 + 40.0)
 	mi.mesh = plane
-	var ground := _style_materials()["ground"] as String
-	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground.)
-	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
-		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
+	var mats := _style_materials()
+	var ground := mats["ground"] as String
+	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground. A
+	# style may give its own tint and sand: "ground_tint", "ground_sand".)
+	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", mats.get("ground_tint", Color.WHITE),
+		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else 0.4), 0.2)
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -5351,7 +5353,10 @@ func _sidewalks() -> void:
 	var paving: Material = null
 	var kerb: StandardMaterial3D = null
 	if not server_only:
-		paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+		# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
+		paving = CaireneStyle.sidewalk(self) if String(data.get("style", "")) == "cairene" else null
+		if paving == null:
+			paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.vertex_color_is_srgb = true
