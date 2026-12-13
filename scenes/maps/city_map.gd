@@ -1529,6 +1529,9 @@ func _skyline(sky: Dictionary) -> void:
 		if box.intersects(keep_off) or (creek and _in_water(mid)):
 			continue
 		var col := _sky_colour(colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())])
+		# (Dubai's towers round the creek in glass and white concrete, not the old town's sand.)
+		if creek:
+			col = _sky_colour(GulfStyle.tower_colour(mid))
 		if mid.length() > SKY_TALL_REACH:
 			var angle := float(t["height"]) / mid.length()
 			if angle >= SKY_FAR_ANGLE:

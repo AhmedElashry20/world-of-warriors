@@ -55,6 +55,23 @@ static func grow(city_name: String, data: Dictionary) -> void:
 			b["gulf"] = "museum"
 			b.erase("shops")
 			b["name_ar"] = "متحف بلدية دبي"
+	# (The towers of eight storeys and up, Dec 13: half of them stood in the old town's sand and
+	# brown plasters, dark from across the creek, nothing like Dubai's white concrete and glass.
+	# Three in five of the sandy ones now white, one in four glass, the rest as they were; the
+	# district's own (no finish) white or glass. Chosen by place.)
+	if String(data.get("style", "")) == "gulf":
+		for b: Dictionary in own:
+			if int(b.get("levels", 1)) < TOWER_LEVELS or String(b.get("gulf", "")) in ["museum", "coral"] or String(b["kind"]) not in ["house", "commercial"]:
+				continue
+			var look := String(b.get("look", ""))
+			if look not in ["", "cream", "stone"]:
+				continue
+			var first: Array = (b["poly"] as Array)[0]
+			var pick := posmod(hash(Vector2i(roundi(float(first[0]) * 3.0), roundi(float(first[1]) * 3.0))), 20)
+			if pick < 12:
+				b["look"] = "white"
+			elif pick < 17 or look == "":
+				b["look"] = "glass"
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -79,6 +96,20 @@ static func far_rect(map: Node) -> Rect2:
 ## city, not squares): each Microsoft footprint there as its turned box, its height from the
 ## importer's grid, in the skyline's own meshes (`put` picks the slice's SurfaceTool). The boxes
 ## standing in a tall building's square (`taken`) or in the water are left out. Returns how many.
+## The towers round the creek (Deira's and Bur Dubai's skyline, Dec 13: the far ones stood dark
+## sand-brown, nothing like Dubai's): white and pale grey concrete, silver and blue-green glass,
+## now and then a beige stone; chosen by place. A far block FAR_TOWER_H or taller is a tower.
+const TOWER_COLOURS := [Color(0.9, 0.89, 0.86), Color(0.9, 0.89, 0.86), Color(0.78, 0.79, 0.8),
+	Color(0.64, 0.7, 0.74), Color(0.64, 0.7, 0.74), Color(0.42, 0.56, 0.62), Color(0.34, 0.45, 0.56),
+	Color(0.86, 0.8, 0.7)]
+const FAR_TOWER_H := 28.0
+const TOWER_LEVELS := 8
+
+
+static func tower_colour(at: Vector2) -> Color:
+	return TOWER_COLOURS[posmod(hash(Vector2i(roundi(at.x), roundi(at.y))), TOWER_COLOURS.size())]
+
+
 static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Array, taken: Dictionary, sky: Dictionary) -> int:
 	var cell := float(sky["cell"])
 	var origin := Vector2(sky["origin"][0], sky["origin"][1])
@@ -95,6 +126,8 @@ static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Arra
 		var h := hash(Vector2i(int(mid.x), int(mid.y)))
 		var col: Color = map._sky_colour(colours[posmod(h, colours.size())])
 		var top := maxf(snappedf(float(f[5]), map.SKY_FLOOR), map.SKY_FLOOR)
+		if top >= FAR_TOWER_H:
+			col = map._sky_colour(tower_colour(mid))
 		map._sky_prism(put.call(chunks, mid), poly, 0.0, top, col.darkened(float(h & 255) / 255.0 * 0.12))
 		n += 1
 	return n

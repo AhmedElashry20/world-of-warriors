@@ -257,3 +257,19 @@ func test_abra_crossing() -> void:
 	var way := PackedVector2Array([Vector2.ZERO, Vector2(100, 0), Vector2(100, 100)])
 	var p: Array = cross.at_share(way, 200.0, 0.75)
 	check((p[0] as Vector2).distance_to(Vector2(100, 50)) < 0.01 and (p[1] as Vector2).is_equal_approx(Vector2(0, 1)), "a bent way followed leg by leg")
+
+
+## The towers round the creek in Dubai's white concrete and glass, not the old town's sand: of
+## eight storeys and up, most white or glass.
+func test_towers_white_and_glass() -> void:
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, true)
+		var towers := 0
+		var light := 0
+		for b: Dictionary in c.data["buildings"]:
+			if int(b.get("levels", 1)) >= CityMap.GulfStyle.TOWER_LEVELS and String(b["kind"]) in ["house", "commercial"]:
+				towers += 1
+				light += 1 if String(b.get("look", "")) in ["white", "glass"] else 0
+		check(towers > 20 and light >= towers * 0.75, "%s: towers white or glass (%d of %d)" % [city, light, towers])
+		c.free()
