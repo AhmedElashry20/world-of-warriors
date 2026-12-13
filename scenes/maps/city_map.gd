@@ -397,6 +397,8 @@ func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()
 	_lit_material()
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.warm(self)
 	_facade_keys = _facade_jobs.keys()
 	_facade_made.resize(_facade_keys.size())
 	facades_pending = true
@@ -5936,6 +5938,8 @@ func _water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scenes/world/city_water.gdshader")
 	mat.set_shader_parameter("ripples", FX.water_material().get_shader_parameter("ripples"))
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.tigris(mat)
 	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
 	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
 	var open_mat: Material = mat.duplicate()
@@ -5952,6 +5956,8 @@ func _water() -> void:
 		still.emission_enabled = true
 		still.emission = Color(0.05, 0.16, 0.2)
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if String(data.get("style", "")) == "baghdadi":
+			BaghdadiStyle.tigris(still)
 		open_mat = still
 	# Each sea's sides along the district's edge: [a, b, surface height, material] (_sea_gaps).
 	var sea_runs: Array = []
