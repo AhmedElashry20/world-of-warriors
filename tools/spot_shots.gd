@@ -51,7 +51,10 @@ const VIEWS := {
 		["arbadji", "street", "نهج عبد الرحمان عربجي", 0.5],
 		["ketchaoua", "building", "جامع كتشاوة", 0.0],
 		["ahmed_pacha", "building", "دار أحمد باشا", 0.0],
-		["martyrs", "building", "Place des Martyrs", 0.0],
+		# (Across the square at the metro's pavilion: a "building" view stood on its wall's corner.)
+		["martyrs", "orbit", "Place des Martyrs", [10.0, 42.0, 1.7]],
+		["martyrs2", "orbit", "Place des Martyrs", [100.0, 38.0, 1.7]],
+		["martyrs3", "orbit", "Place des Martyrs", [280.0, 38.0, 1.7]],
 	],
 }
 
