@@ -3,8 +3,8 @@ extends RefCounted
 ## The Levant's three districts, all of style "damascene" (Damascus's old city, Amman's Al-Balad,
 ## Beirut's centre), each given its own look here (city_map.gd calls in by data.style):
 ##  * Damascus: plaster fallen off in patches over the stone under it, the monuments (mosques, the
-##    Azm Palace, public buildings) in "ablaq", white limestone and black basalt courses in turn
-##    (damascus_ablaq, tools/assets/make_damascene_textures.py).
+##    Azm Palace, public buildings) in cream limestone with "ablaq" at the foot of their walls, a
+##    few thin courses of warm basalt grey (paint_ablaq); the Umayyad Mosque's dome in lead.
 ##  * Amman: everything in white limestone ashlar (the city's building law still asks for it), its
 ##    blocks smaller.
 ##  * Beirut: ochre sandstone and plaster, and red Marseille-tile hip roofs on the low old blocks
@@ -23,13 +23,13 @@ static func materials(data: Dictionary) -> Dictionary:
 			# Old ochre plaster, fallen off in patches over the sandstone (Ramleh stone) under it.
 			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.86, 0.66), "large_sandstone_blocks_01", 0.0, 0.03, Color(0.95, 0.85, 0.7)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.88, 0.72)), "ground": "cobblestone_square"}
-	# Damascus (and any other district of the style).
-	var ablaq := MapKit.building("damascus_ablaq", 2.6, "1k", Color(0.97, 0.96, 0.93))
-	# (Without the shader's second, turned look at the stone: turned, its courses ran slanting.)
-	if not MapKit.bare:
-		ablaq.set_shader_parameter("second_look", 0.0)
+	# Damascus (and any other district of the style): the monuments in plain cream limestone, their
+	# ablaq only a few thin courses of warm basalt grey along the foot of their walls (paint_ablaq).
+	# (The stone was all ablaq till Dec 13, damascus_ablaq: from the roofs and the plane every
+	# mosque, dome and the city walls read as zebra stripes.)
 	return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.92, 0.88, 0.78), "large_sandstone_blocks_01", 0.0, 0.02, Color(0.92, 0.9, 0.86)),
-		"stone": ablaq, "ground": "cobblestone_square"}
+		"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7),
+		"ground": "cobblestone_square"}
 
 
 ## What the style adds once the buildings stand (CityMap.build, after _buildings): Beirut's tiled
@@ -129,10 +129,44 @@ static func _street_spots(map: CityMap) -> void:
 
 # --- Facades ----------------------------------------------------------------------------------
 
-## Whether the monuments' ablaq is painted on as bands (CityMap._facade): not in these three any
-## more. Damascus's is in its stone (damascus_ablaq); Amman and Beirut have none.
-static func painted_ablaq(_data: Dictionary) -> bool:
-	return false
+## Whether the monuments' ablaq is painted on as courses (CityMap._buildings, paint_ablaq): in Damascus.
+## Amman and Beirut have none.
+static func painted_ablaq(data: Dictionary) -> bool:
+	return String(data.get("city", "")) == "Damascus"
+
+
+## The ablaq's courses: the foot of a mosque's, church's or public building's walls, as on the
+## Umayyad Mosque's gates and the Azm Palace (a few thin dark courses in the pale stone, not whole
+## walls). [foot of the course, its height] in metres.
+const ABLAQ_COURSES := [[0.55, 0.24], [1.25, 0.24], [1.95, 0.24]]
+## Warm basalt grey (times the limestone under it: about a third as light, not black).
+const ABLAQ_GREY := Color(0.53, 0.5, 0.46)
+## The Umayyad Mosque's dome: lead sheet, a plain slightly blue grey (CityMap._great_mosque).
+const LEAD_DOME := Color(0.6, 0.64, 0.7)
+
+
+## Paints the ablaq courses on a building's walls that face the street (CityMap._buildings's, with
+## painted_ablaq): quads in the wall's own mesh and stone (no draw call more), the vertex colour
+## darkening the limestone; a little nearer the wall than its windows and doors (the facades', at
+## 3 cm) so those stay in front of them.
+static func paint_ablaq(map: CityMap, st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var e := a.distance_to(b)
+		if e < 1.5:
+			continue
+		var d := (b - a) / e
+		var out := Vector2(d.y, -d.x)
+		var mid := (a + b) * 0.5
+		# (None against the house next door.)
+		if map._in_building(mid + out * 1.2):
+			continue
+		for c: Array in ABLAQ_COURSES:
+			if float(c[0]) + float(c[1]) > h - 0.5:
+				break
+			map._opening_at(st, mid + out * 0.015, d, out, e, c[0], c[1], ABLAQ_GREY)
 
 
 ## What CityMap._facade does with a window place (facade_window's answer): as it would (a wooden
