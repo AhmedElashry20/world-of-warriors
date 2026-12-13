@@ -314,3 +314,14 @@ func test_kill_feed_weapon_pictures() -> void:
 	check(not MatchHud.feed_has_picture(""), "nothing known: no picture")
 	for d: WeaponData in WeaponCatalog.weapons():
 		check(MatchHud.feed_has_picture(d.icon_id()), "every catalogue weapon has a feed picture (%s)" % d.id)
+
+
+## The squad's rows top-left read at a glance (PUBG Mobile's): a name size that is easy to read,
+## rows that keep apart, and the kill feed under the last row.
+func test_squad_rows_readable() -> void:
+	check(MatchHud.SQUAD_NAME_FS >= 14, "names at %d px" % MatchHud.SQUAD_NAME_FS)
+	var s := 1.5
+	var a := MatchHud.squad_row(0, 20.0, s)
+	var b := MatchHud.squad_row(1, 20.0, s)
+	check(b.position.y > a.end.y, "a gap between two rows")
+	check(a.size.y >= 28.0 * s, "a row tall enough for the name and its bar (%s)" % a.size.y)
