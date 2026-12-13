@@ -3552,8 +3552,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
 				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
 					_balcony(st, wp, dir, out, float(w[0]) + 0.6, f * floor_h)
-				# A split air conditioner's outdoor unit under about one window in three (Gulf and
-				# Cairo walls are dotted with them).
+				# A split air conditioner's outdoor unit under about one window in three (Gulf, Cairo, Baghdad
+				# and Levant walls are dotted with them).
 				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
 					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
 		if style == "hijazi":
@@ -3770,7 +3770,7 @@ func _balcony(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: f
 
 ## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
 ## depth), off-white, its fan grille darker on the right of its face.
-const AC_STYLES := ["gulf_modern", "gulf", "cairene", "baghdadi"]
+const AC_STYLES := ["gulf_modern", "gulf", "cairene", "baghdadi", "damascene"]
 const AC_SIZE := Vector3(0.85, 0.58, 0.28)
 const AC_BODY := Color(0.86, 0.86, 0.83)
 const AC_GRILLE := Color(0.42, 0.43, 0.43)
