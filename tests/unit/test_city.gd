@@ -200,7 +200,7 @@ func test_proxies_past_the_detail_distance() -> void:
 	check(is_equal_approx(cam.far, CityMap.SKY_SEEN) and ranged and is_equal_approx(float(c._proxy_mat.get_shader_parameter("detail")), 400.0),
 		"Medium's 400 m: the camera sees %.0f m, the district's own buildings in full to 400 m, their proxies beyond" % cam.far)
 	var flat_ok := c._flat_nodes.all(func(f: Array) -> bool: return (f[0] as GeometryInstance3D).visibility_range_end >= 400.0 * CityMap.FLAT_REACH)
-	check(c._flat_nodes.size() > 100 and flat_ok, "its %d flat things (streets, pavements, lines) to twice that past their edge" % c._flat_nodes.size())
+	check(c._flat_nodes.size() > 10 and flat_ok, "its %d flat things (streets, pavements, lines) to twice that past their edge" % c._flat_nodes.size())
 	c.set_view(0.0)
 	check(c._detail_nodes.all(func(n: GeometryInstance3D) -> bool: return n.visibility_range_end == 0.0)
 		and c._flat_nodes.all(func(f: Array) -> bool: return (f[0] as GeometryInstance3D).visibility_range_end == 0.0), "and with no detail distance, all in full, no proxies")

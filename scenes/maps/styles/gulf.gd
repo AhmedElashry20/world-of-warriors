@@ -42,7 +42,6 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	# (Modern districts: the owner's rule, no real business names anywhere. The district's towers,
 	# hotels and offices go nameless; mosques, the fort and the heritage houses keep theirs.)
 	if String(data.get("style", "")) == "gulf_modern":
-		_arch_tower(city_name, own, data)
 		for b: Dictionary in own:
 			if String(b["kind"]) in ["mosque", "fort", "public", "worship"] or String(b.get("name", "")) == "House of Artisans":
 				continue
@@ -510,128 +509,6 @@ static func gold_souk(map: Node3D) -> float:
 	return total
 
 
-## Al-Olaya's tallest tower, its top open like a bottle opener (the owner, Dec 12: a city must look
-## like the real one from the plane; its name, a business's, is never shown). The map's outline is
-## the tower's lens-shaped plan; the body stands to ARCH_FROM metres and arch_top() draws the rest:
-## two horns rising to ARCH_TOP, the opening between them narrow at the bottom and widest under
-## the bridge across their tips. Picked by the tallest block in the district (the map gives 205 m).
-const ARCH_CITY := "riyadh_olaya"
-const ARCH_FROM := 54
-const ARCH_TOP := 302.0
-const ARCH_SLABS := 24
-
-
-static func _arch_tower(city_name: String, own: Array, data: Dictionary) -> void:
-	if city_name != ARCH_CITY:
-		return
-	var best := -1
-	for i in own.size():
-		var b: Dictionary = own[i]
-		if float(b.get("height", 0.0)) > 200.0 and (best < 0 or float(b["height"]) > float(own[best]["height"])):
-			best = i
-	if best < 0:
-		return
-	var b: Dictionary = own[best]
-	b["levels"] = ARCH_FROM
-	b["height"] = snappedf(0.9 + 3.3 * ARCH_FROM, 0.1)
-	b["look"] = "glass"
-	data["arch_tower"] = best
-
-
-## The arch tower's top (see _arch_tower): its mesh and a convex collision for each horn's slab.
-## Returns its height, 0 with none.
-static func arch_top(map: Node3D) -> float:
-	if not map.data.has("arch_tower"):
-		return 0.0
-	var b: Dictionary = map.data["buildings"][int(map.data["arch_tower"])]
-	var pts := PackedVector2Array()
-	for q: Array in b["poly"]:
-		pts.append(Vector2(q[0], q[1]))
-	# The plan's long axis (the farthest two corners) and its middle.
-	var a0 := pts[0]
-	var a1 := pts[1]
-	for i in pts.size():
-		for j in range(i + 1, pts.size()):
-			if pts[i].distance_squared_to(pts[j]) > a0.distance_squared_to(a1):
-				a0 = pts[i]
-				a1 = pts[j]
-	var mid := (a0 + a1) * 0.5
-	var u := (a1 - a0).normalized()
-	var v := u.orthogonal()
-	var half_len := a0.distance_to(a1) * 0.5
-	var depth := 0.0
-	for q in pts:
-		depth = maxf(depth, absf((q - mid).dot(v)))
-	var base := float(b["height"])
-	var top := ARCH_TOP - 4.0
-	var steps := 8
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body := StaticBody3D.new()
-	body.name = "ArchTowerTop"
-	map.add_child(body)
-	# (Dark silver glass, as the body's windows read from afar.)
-	var col := Color(0.46, 0.49, 0.53)
-	# Each horn's ring at a slab's level: from the opening's edge out to the tower's end and back,
-	# the lens's half depth at each point along it.
-	var ring := func(t: float, side: float) -> PackedVector3Array:
-		var y := lerpf(base, top, t)
-		var outer := half_len * (1.0 - 0.42 * t * t)
-		var inner := (half_len * 0.58 - 3.5) * sqrt(t)
-		var out := PackedVector3Array()
-		for k in steps + 1:
-			var s := lerpf(inner, outer, float(k) / steps)
-			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
-			out.append(_v(mid + u * s * side + v * d, y))
-		for k in range(steps, -1, -1):
-			var s := lerpf(inner, outer, float(k) / steps)
-			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
-			out.append(_v(mid + u * s * side - v * d, y))
-		return out
-	for side: float in [-1.0, 1.0]:
-		var prev: PackedVector3Array = ring.call(0.0, side)
-		for k in range(1, ARCH_SLABS + 1):
-			var cur: PackedVector3Array = ring.call(float(k) / ARCH_SLABS, side)
-			for i in prev.size():
-				var j := (i + 1) % prev.size()
-				_quad(st, prev[i], prev[j], cur[j], cur[i], col)
-			var hull := ConvexPolygonShape3D.new()
-			var all := PackedVector3Array(prev)
-			all.append_array(cur)
-			hull.points = all
-			var cs := CollisionShape3D.new()
-			cs.shape = hull
-			body.add_child(cs)
-			prev = cur
-		# The horn's flat tip.
-		for i in range(1, prev.size() - 1):
-			_quad(st, prev[0], prev[i], prev[i + 1], prev[i + 1], col)
-	# The bridge across the tips, under them.
-	var span := (half_len * 0.58 - 3.5) * 2.0 + 6.0
-	var yaw := atan2(u.x, u.y)
-	_box(st, _v(mid, top - 3.0), Vector3(depth * 0.9, 4.0, span), yaw, col.darkened(0.15))
-	var bridge := CollisionShape3D.new()
-	var bb := BoxShape3D.new()
-	bb.size = Vector3(depth * 0.9, 4.0, span)
-	bridge.shape = bb
-	bridge.transform = Transform3D(Basis(Vector3.UP, yaw), _v(mid, top - 3.0))
-	body.add_child(bridge)
-	if map.server_only:
-		return ARCH_TOP
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.metallic = 0.15
-	m.roughness = 0.3
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st.set_material(m)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "ArchTowerTopMesh"
-	mi.mesh = st.commit()
-	map.add_child(mi)
-	return ARCH_TOP
-
-
 ## The grown file's landmarks past the district (gulf_modern_grow.py LANDMARKS), clients only:
 ## "jet", a sea fountain's jet (Jeddah's, off the corniche, the owner's "from the plane a real
 ## city"): a white column of water rising `height` metres out of the sea, its crown breaking into
@@ -822,3 +699,395 @@ static func _near_street(segs: Array, p: Vector2, margin: float) -> bool:
 		if p.distance_to(q) < float(s[2]) * 0.5 + margin:
 			return true
 	return false
+
+
+## How far past the fighting area Deira's and Bur Dubai's lanes (7 to 12 m) have cars parked along
+## them (CityMap._parked_cars, one side, half up on the kerb).
+const LANE_CARS := 40.0
+
+## The street at ground level where a player lands (the lead, Dec 13: "street-level realism"), round
+## the fighting area (DRESS_REACH past it): what Deira's and Bur Dubai's streets have on them.
+##  - Fabric sun shades over the shops' bays (faded greens, blues, maroon, sand; some striped).
+##  - The municipality's green bins on the pavement, flattened cartons and a bag of rubbish by them
+##    (the bins solid: cover, on the server too).
+##  - Street-name plates on poles where a named street starts and every DRESS_PLATE_STEP metres,
+##    the map's own names (Arabic over English), the city's blue plates.
+##  - Wear: oil stains where cars stand, sand blown along the kerbs and the walls' feet, litter.
+## All of it ours (drawn from code), no brands. Clients draw it in DRESS_CELL squares, each one
+## mesh (one draw) with the opaque parts and one with the stains, none past DRESS_FAR.
+const DRESS_REACH := 30.0
+const DRESS_CELL := 120.0
+const DRESS_FAR := 170.0
+const DRESS_BIN_STEP := 42.0
+const DRESS_PLATE_STEP := 130.0
+const AWNING_SHARE := 55
+const AWNING_COLOURS := [Color(0.18, 0.42, 0.3), Color(0.16, 0.3, 0.5), Color(0.5, 0.16, 0.14), Color(0.78, 0.7, 0.52),
+	Color(0.82, 0.5, 0.16), Color(0.32, 0.5, 0.56), Color(0.62, 0.62, 0.6)]
+static func street_dress(map: Node3D) -> Dictionary:
+	var counts := {"awnings": 0, "bins": 0, "plates": 0, "stains": 0}
+	if not map.data.get("gulf_grown", false):
+		return counts
+	var area := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0).grow(DRESS_REACH)
+	var client: bool = not map.server_only
+	var chunks := {}
+	var body := StaticBody3D.new()
+	body.name = "GulfStreetBins"
+	# (Plastic: a dull knock, no sparks.)
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	# The bins first (solid: on the server too), then what only clients draw.
+	var kerbs := _kerb_index(map)
+	var si := -1
+	for s: Dictionary in map.data["streets"]:
+		si += 1
+		var w := float(s["width"])
+		if w < 5.0 or String(s["kind"]) in ["footway", "path", "steps", "motorway", "trunk"]:
+			continue
+		var pts: Array = s["pts"]
+		var carry := 9.0 + float(posmod(si * 7, 20))
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.5:
+				continue
+			var dir := (b - a) / d
+			var t := carry
+			while t < d:
+				var sgn := 1.0 if int(t / DRESS_BIN_STEP + si) % 2 == 0 else -1.0
+				var out := Vector2(dir.y, -dir.x) * sgn
+				var spot := a + dir * t + out * (w * 0.5 + 0.95)
+				t += DRESS_BIN_STEP
+				if not area.has_point(spot) or not _bin_room(map, spot, dir, out):
+					continue
+				var y := _kerb_y(kerbs, spot)
+				var yaw := atan2(-out.x, -out.y)
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(1.3, 1.2, 1.05)
+				shape.shape = box
+				shape.transform = Transform3D(Basis(Vector3.UP, yaw), _v(spot, y + 0.6))
+				body.add_child(shape)
+				map._prop_spots.append(spot)
+				var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+				for gx in range(-1, 2):
+					for gz in range(-1, 2):
+						var k2 := key + Vector2i(gx, gz)
+						if not map._props_grid.has(k2):
+							map._props_grid[k2] = []
+						(map._props_grid[k2] as Array).append(spot)
+				counts["bins"] += 1
+				if client:
+					_bin(_dress_st(chunks, spot, 0), spot, y, dir, out, posmod(hash(key), 1000))
+			carry = t - d
+	if not client:
+		return counts
+	counts["awnings"] = _awnings(map, chunks, area)
+	counts["plates"] = _plates(map, chunks, area, kerbs)
+	counts["stains"] = _wear(map, chunks, area)
+	var solid := StandardMaterial3D.new()
+	solid.vertex_color_use_as_albedo = true
+	solid.roughness = 0.88
+	# (The shades' fabric is one sheet, seen from above and below.)
+	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var stain := StandardMaterial3D.new()
+	stain.vertex_color_use_as_albedo = true
+	stain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stain.albedo_texture = RangeFx._soft_texture()
+	stain.roughness = 1.0
+	stain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for key: Vector2i in chunks:
+		for kind in 2:
+			var st: SurfaceTool = (chunks[key] as Array)[kind]
+			if st == null:
+				continue
+			st.set_material(solid if kind == 0 else stain)
+			if kind == 0:
+				st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.name = "GulfDress_%d_%d_%d" % [key.x, key.y, kind]
+			mi.mesh = st.commit()
+			mi.visibility_range_end = DRESS_FAR
+			mi.visibility_range_end_margin = 8.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			# (No shadows: the shades' and bins' cost a street view 5 to 7 draw calls, and the sun
+			# straight over the Gulf's streets most of the day casts them small.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (Measured from the square's middle: its things are up to DRESS_CELL * 0.7 nearer.)
+			mi.position = Vector3.ZERO
+			map.add_child(mi)
+	return counts
+
+
+## The chunk's SurfaceTool for the opaque things (0) or the stains (1), begun when first asked.
+static func _dress_st(chunks: Dictionary, at: Vector2, kind: int) -> SurfaceTool:
+	var key := Vector2i(floori(at.x / DRESS_CELL), floori(at.y / DRESS_CELL))
+	if not chunks.has(key):
+		chunks[key] = [null, null]
+	var pair: Array = chunks[key]
+	if pair[kind] == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		pair[kind] = st
+	return pair[kind]
+
+
+## Room for a bin on the pavement at `spot`: off buildings, doorways, cars, the street (a crossing
+## street's) and the other props, a body's room beside it.
+static func _bin_room(map: Node3D, spot: Vector2, dir: Vector2, out: Vector2) -> bool:
+	for q: Vector2 in [spot, spot + dir * 0.8, spot - dir * 0.8, spot + out * 0.6, spot - out * 0.6, spot + dir * 1.9]:
+		if map._in_building(q) or map._in_water(q):
+			return false
+	if map._on_street(spot) or map._by_a_door(spot) or map._in_a_car(spot, 1.0):
+		return false
+	for q: Vector2 in map._props_grid.get(Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0)), []):
+		if q.distance_to(spot) < 2.5:
+			return false
+	return true
+
+
+## The pavement's pieces (CityMap.sidewalk_pieces) by 10 m cell, for _kerb_y.
+static func _kerb_index(map: Node3D) -> Dictionary:
+	var cells := {}
+	for p: Array in map.sidewalk_pieces:
+		var a: Vector2 = p[0]
+		var b: Vector2 = p[1]
+		var reach := float(p[3]) + float(p[4]) + 1.0
+		var lo := Vector2i(floori((minf(a.x, b.x) - reach) / 10.0), floori((minf(a.y, b.y) - reach) / 10.0))
+		var hi := Vector2i(floori((maxf(a.x, b.x) + reach) / 10.0), floori((maxf(a.y, b.y) + reach) / 10.0))
+		for cx in range(lo.x, hi.x + 1):
+			for cy in range(lo.y, hi.y + 1):
+				var k := Vector2i(cx, cy)
+				if not cells.has(k):
+					cells[k] = []
+				(cells[k] as Array).append(p)
+	return cells
+
+
+## The ground's height at `p`: the pavement's top where a piece of it is, else the street's.
+static func _kerb_y(cells: Dictionary, p: Vector2) -> float:
+	for piece: Array in cells.get(Vector2i(floori(p.x / 10.0), floori(p.y / 10.0)), []):
+		var a: Vector2 = piece[0]
+		var b: Vector2 = piece[1]
+		var out: Vector2 = piece[2]
+		var half := float(piece[3])
+		var along := (b - a).normalized()
+		var t := (p - a).dot(along)
+		var off := (p - a).dot(out)
+		if t >= -0.2 and t <= a.distance_to(b) + 0.2 and off >= half and off <= half + float(piece[4]):
+			return CityMap.CURB_H
+	return 0.02
+
+
+## A municipality bin (green, a white band, its lid, two wheels), facing the street, with cartons
+## flattened against it and a black bag of rubbish beside it.
+static func _bin(st: SurfaceTool, at: Vector2, y: float, dir: Vector2, out: Vector2, h: int) -> void:
+	var yaw := atan2(dir.x, dir.y)
+	var green := Color(0.16, 0.38, 0.2).darkened(float(h % 5) * 0.03)
+	_box(st, _v(at, y + 0.58), Vector3(1.05, 1.0, 1.28), yaw, green)
+	_box(st, _v(at, y + 0.72), Vector3(1.07, 0.1, 1.3), yaw, Color(0.86, 0.86, 0.82))
+	_box(st, _v(at - out * 0.04, y + 1.12), Vector3(1.15, 0.07, 1.36), yaw + float(h % 7 - 3) * 0.01, green.darkened(0.25))
+	for side: float in [-0.4, 0.4]:
+		_box(st, _v(at + dir * side + out * 0.42, y + 0.1), Vector3(0.1, 0.2, 0.2), yaw, Color(0.06, 0.06, 0.06))
+	var card := Color(0.6, 0.48, 0.32)
+	if h % 3 != 0:
+		_box(st, _v(at + dir * 1.05 - out * 0.15, y + 0.42), Vector3(0.06, 0.8, 0.7), yaw + 0.25, card)
+		_box(st, _v(at + dir * 1.18 - out * 0.05, y + 0.32), Vector3(0.05, 0.6, 0.55), yaw - 0.2, card.lightened(0.08))
+	if h % 2 == 0:
+		_box(st, _v(at - dir * 1.0 + out * 0.1, y + 0.22), Vector3(0.55, 0.42, 0.5), yaw + 0.4, Color(0.05, 0.05, 0.06))
+
+
+## Sun shades over the shops' bays, as CityMap._shopfront_signs lays the bays out: a sloping sheet
+## from above the sign board out over the pavement, a hem along its front. Returns how many.
+static func _awnings(map: Node3D, chunks: Dictionary, area: Rect2) -> int:
+	var n := 0
+	for b: Dictionary in map.data["buildings"]:
+		var hgt: float = b["height"]
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := hgt / floors
+		if floor_h < 2.9 or floors < 2 or not shop_building(map, b):
+			continue
+		var poly: PackedVector2Array = CityMap._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var count := poly.size()
+		var longest := 0
+		for i in count:
+			if poly[i].distance_to(poly[(i + 1) % count]) > poly[longest].distance_to(poly[(longest + 1) % count]):
+				longest = i
+		var glass_top := minf(2.9, floor_h - 0.75)
+		var y0 := glass_top + 1.0
+		for i in count:
+			var a := poly[i]
+			var bb := poly[(i + 1) % count]
+			var edge := bb.distance_to(a)
+			if edge < 2.2:
+				continue
+			var dir := (bb - a) / edge
+			var out := Vector2(dir.y, -dir.x)
+			var mid := (a + bb) * 0.5
+			if not area.has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 1.6):
+				continue
+			var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+			for k in bays:
+				var t := (k + 0.5) / bays * edge
+				if i == longest and absf(t - edge * 0.5) < CityMap.SHOP_BAY * 0.5 + 0.4:
+					continue
+				var at := a + dir * t
+				var h := posmod(hash(Vector2i(roundi(at.x * 10.0), roundi(at.y * 10.0))), 10000)
+				if h % 100 >= AWNING_SHARE:
+					continue
+				var half := (edge / bays - 0.4) * 0.5
+				var deep := 1.1 + float(h % 4) * 0.1
+				var col: Color = AWNING_COLOURS[(h / 100) % AWNING_COLOURS.size()]
+				col = col.lerp(Color(0.8, 0.76, 0.66), float(h / 7 % 30) / 100.0)
+				var striped := (h / 1000) % 3 == 0
+				var st := _dress_st(chunks, at, 0)
+				var strips := 5 if striped else 1
+				for s in strips:
+					var u0 := -half + 2.0 * half * s / strips
+					var u1 := -half + 2.0 * half * (s + 1) / strips
+					var c := col if s % 2 == 0 else Color(0.9, 0.88, 0.82)
+					var w0 := at + dir * u0 + out * 0.05
+					var w1 := at + dir * u1 + out * 0.05
+					_quad(st, _v(w0, y0), _v(w1, y0), _v(w1 + out * deep, y0 - 0.38), _v(w0 + out * deep, y0 - 0.38), c)
+					_quad(st, _v(w0 + out * deep, y0 - 0.38), _v(w1 + out * deep, y0 - 0.38), _v(w1 + out * deep, y0 - 0.62), _v(w0 + out * deep, y0 - 0.62), c.darkened(0.12))
+				# Its two arms back to the wall.
+				for u: float in [-half + 0.05, half - 0.05]:
+					var p := at + dir * u
+					_quad(st, _v(p + out * 0.05, y0 - 0.02), _v(p + out * 0.05, y0 - 0.06), _v(p + out * deep, y0 - 0.44), _v(p + out * deep, y0 - 0.4), Color(0.2, 0.2, 0.2))
+				n += 1
+	return n
+
+
+## The blue street-name plates: on a pole on the pavement where each named street starts (within
+## the area) and then every DRESS_PLATE_STEP metres, the name in Arabic over its English, facing
+## the street. Returns how many.
+static func _plates(map: Node3D, chunks: Dictionary, area: Rect2, kerbs: Dictionary) -> int:
+	var n := 0
+	var font: Font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	var blue := Color(0.08, 0.22, 0.48)
+	for s: Dictionary in map.data["streets"]:
+		var ar := String(s.get("name_ar", "")).replace(char(0x200f), "").strip_edges()
+		var en := String(s.get("name", "")).strip_edges()
+		if ar == "" or String(s["kind"]) in ["motorway", "trunk", "steps", "path"]:
+			continue
+		var w := float(s["width"])
+		var pts: Array = s["pts"]
+		var walked := 0.0
+		var next := 6.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.5:
+				continue
+			var dir := (b - a) / d
+			while next < walked + d:
+				var at := a + dir * (next - walked)
+				next += DRESS_PLATE_STEP
+				if not area.has_point(at):
+					continue
+				for sgn: float in [1.0, -1.0]:
+					var out := Vector2(dir.y, -dir.x) * sgn
+					var spot := at + out * (w * 0.5 + 0.5)
+					if map._in_building(spot) or map._in_building(spot + out * 0.4) or map._by_a_door(spot) or map._in_a_car(spot, 0.6) or map._in_water(spot):
+						continue
+					var y := _kerb_y(kerbs, spot)
+					var yaw := atan2(dir.x, dir.y)
+					var st := _dress_st(chunks, spot, 0)
+					_box(st, _v(spot, y + 1.4), Vector3(0.07, 2.8, 0.07), yaw, Color(0.5, 0.5, 0.48))
+					var long := maxi(ar.length(), int(en.length() * 0.55))
+					var plate_w := clampf(0.25 + long * 0.11, 0.9, 2.6)
+					var face := spot - out * 0.05
+					_box(st, _v(face, y + 2.45), Vector3(0.04, 0.5, plate_w), yaw, Color(0.92, 0.92, 0.9))
+					_box(st, _v(face - out * 0.005, y + 2.45), Vector3(0.042, 0.44, plate_w - 0.06), yaw, blue)
+					var label := Label3D.new()
+					label.text = ar if en == "" else ar + "\n" + en
+					label.font = font
+					label.font_size = 40
+					label.line_spacing = -10.0
+					label.pixel_size = 0.0045 if en == "" else 0.0036
+					label.modulate = Color(0.97, 0.97, 0.95)
+					label.outline_size = 0
+					label.shaded = false
+					label.double_sided = false
+					label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					label.visibility_range_end = 45.0
+					label.width = plate_w / label.pixel_size
+					label.autowrap_mode = TextServer.AUTOWRAP_OFF
+					var to_street := -out
+					label.transform = Transform3D(Basis(Vector3.UP, atan2(to_street.x, to_street.y)), _v(face - out * 0.03, y + 2.45))
+					label.name = "StreetPlate_%d" % n
+					map.add_child(label)
+					n += 1
+					break
+			walked += d
+	return n
+
+
+## Oil stains where cars stand and drip, sand blown along the kerbs and the walls' feet, and litter
+## (paper, plastic) by the walls. Returns how many stains and drifts.
+static func _wear(map: Node3D, chunks: Dictionary, area: Rect2) -> int:
+	var n := 0
+	var si := -1
+	for s: Dictionary in map.data["streets"]:
+		si += 1
+		var w := float(s["width"])
+		if w < 5.0 or String(s["kind"]) in ["footway", "path", "steps"]:
+			continue
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 1.0 or not (area.has_point(a) or area.has_point(b)):
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(dir.y, -dir.x)
+			var t := 2.0
+			while t < d:
+				var at := a + dir * t
+				t += 5.0
+				var h := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), 100000)
+				if not area.has_point(at):
+					continue
+				# A stain, nearer the kerbs than the middle (where cars stand).
+				if h % 100 < 45:
+					var across := (float(h / 100 % 100) / 100.0 - 0.5) * 2.0
+					across = signf(across) * pow(absf(across), 0.5) * (w * 0.5 - 0.8)
+					var r := 0.5 + float(h / 10000 % 10) * 0.12
+					_blot(_dress_st(chunks, at, 1), at + side * across, 0.045, dir, r, r * (0.6 + float(h % 7) * 0.08), Color(0.04, 0.04, 0.04, 0.32 + float(h % 5) * 0.04))
+					n += 1
+				# Sand along a kerb.
+				if (h / 3) % 100 < 30:
+					var sg := 1.0 if (h / 7) % 2 == 0 else -1.0
+					var p := at + side * sg * (w * 0.5 - 0.35)
+					if not map._in_building(p):
+						_blot(_dress_st(chunks, p, 1), p, 0.05, dir, 2.4, 0.55, Color(0.8, 0.7, 0.52, 0.55))
+						n += 1
+				# Litter at the wall's foot past the pavement.
+				if (h / 11) % 100 < 22:
+					var sg := 1.0 if (h / 13) % 2 == 0 else -1.0
+					var p := at + side * sg * (w * 0.5 + 1.4)
+					if not map._in_building(p) and not map._on_street(p):
+						var st := _dress_st(chunks, p, 0)
+						for k in 3:
+							var q := p + dir * (float(k) - 1.0) * 0.4 + side * sg * float((h / (17 + k)) % 5) * 0.08
+							var col: Color = [Color(0.92, 0.92, 0.88), Color(0.3, 0.5, 0.7), Color(0.75, 0.2, 0.15), Color(0.85, 0.8, 0.6)][(h / (3 + k)) % 4]
+							_box(st, _v(q, 0.2), Vector3(0.18, 0.02, 0.12 + k * 0.04), float(h % 628) / 100.0 + k, col)
+	return n
+
+
+## A flat soft blot on the ground (a stain, a drift), along `dir`.
+static func _blot(st: SurfaceTool, at: Vector2, y: float, dir: Vector2, along: float, across: float, col: Color) -> void:
+	var u := dir * along
+	var v := Vector2(dir.y, -dir.x) * across
+	var c := [at - u - v, at + u - v, at + u + v, at - u + v]
+	var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_color(col)
+		st.set_uv(uv[k])
+		st.add_vertex(_v(c[k], y))

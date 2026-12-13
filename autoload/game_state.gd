@@ -172,6 +172,10 @@ func _ready() -> void:
 		var tut: Node = load("res://tools/tutorial_shot.gd").new()
 		tut.name = "TutorialShot"
 		add_child.call_deferred(tut)
+	if cli.has("ui-part-cost"):
+		var part_cost: Node = load("res://tools/ui_part_cost.gd").new()
+		part_cost.name = "UiPartCost"
+		add_child.call_deferred(part_cost)
 	if cli.has("menu-shots"):
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
@@ -260,6 +264,10 @@ func _ready() -> void:
 			var knocked_shot: Node = load("res://tools/knocked_shot.gd").new()
 			knocked_shot.name = "KnockedShot"
 			add_child.call_deferred(knocked_shot)
+		if cli.has("fists-shots"):
+			var fists_shot: Node = load("res://tools/fists_shot.gd").new()
+			fists_shot.name = "FistsShot"
+			add_child.call_deferred(fists_shot)
 		if cli.has("lod-shots"):
 			var lod_shot: Node = load("res://tools/lod_look_shot.gd").new()
 			lod_shot.name = "LodShot"

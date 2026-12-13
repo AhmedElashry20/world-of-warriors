@@ -32,6 +32,11 @@ func _run() -> void:
 		var me: NetPlayer = r.local_player
 		var at: Vector3 = STREET[0]
 		var yaw := deg_to_rad(float(STREET[1]))
+		# (--wow-draw-at=x,z,yaw: another city's street.)
+		var at_cli := String(GameState.cli.get("draw-at", "")).split(",")
+		if at_cli.size() == 3:
+			at = Vector3(float(at_cli[0]), 0.1, float(at_cli[1]))
+			yaw = deg_to_rad(float(at_cli[2]))
 		if _where == "cover":
 			var city := r.map as CityMap
 			var near: Vector2 = city.cover_spots[0]
@@ -130,6 +135,20 @@ func _kind(n: Node) -> String:
 	var p := n.get_parent()
 	var parent: String = String(p.name) if p else ""
 	var nm: String = String(n.name).rstrip("0123456789_@").split("_")[0]
+	# (An unnamed mesh: by what it is drawn with, --wow-draw-split.)
+	if GameState.cli.has("draw-split") and n is MeshInstance3D and String(n.name).begins_with("@"):
+		var mesh := (n as MeshInstance3D).mesh
+		var mat: Material = (n as MeshInstance3D).material_override
+		if mat == null and mesh and mesh.get_surface_count() > 0:
+			mat = mesh.surface_get_material(0)
+		var how := "none"
+		if mat is BaseMaterial3D:
+			var bm := mat as BaseMaterial3D
+			how = bm.albedo_texture.resource_path.get_file() if bm.albedo_texture and bm.albedo_texture.resource_path != "" else ("vc" if bm.vertex_color_use_as_albedo else "col %s" % bm.albedo_color.to_html(false))
+			how += " t%d" % bm.transparency
+		elif mat is ShaderMaterial:
+			how = "shader " + ((mat as ShaderMaterial).shader.resource_path.get_file() if (mat as ShaderMaterial).shader else "")
+		nm = "mesh[%s s%d r%d]" % [how, mesh.get_surface_count() if mesh else 0, int((n as MeshInstance3D).visibility_range_end)]
 	var scr: Script = p.get_script() if p else null
 	var cls: String = String(scr.get_global_name()) if scr else ""
 	return "%s/%s%s" % [cls if cls != "" else parent.rstrip("0123456789@"), nm, " (multi)" if n is MultiMeshInstance3D else ""]

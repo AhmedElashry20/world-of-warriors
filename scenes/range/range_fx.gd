@@ -412,6 +412,36 @@ const PELLET_HOLE := 0.55
 const PELLET_PUFF := 0.5
 
 
+## Whether a punch thrown from `eye` along `look` lands on a body whose middle is at `body` (the
+## sounds' guess, each client its own, from what it draws: the server's Range._server_punch decides
+## the damage with the same reach and cone, a little leeway here for the bodies' easing).
+static func punch_lands(eye: Vector3, look: Vector3, body: Vector3) -> bool:
+	var to := body - eye
+	var d := to.length()
+	return d > 0.01 and d <= Loadout.PUNCH_REACH + 0.3 and look.dot(to / d) >= Loadout.PUNCH_CONE - 0.05
+
+
+## A punch thrown (the swish of the arm) and, when it lands on `on` (a body's middle; Vector3.INF:
+## none), the thump a moment later as the fist arrives. `own`: ours, heard in the head.
+func punch(at: Vector3, own: bool, on := Vector3.INF) -> void:
+	var swish := "punch_swish_%d" % (randi() % 3 + 1)
+	if own:
+		play_2d(swish, -9.0, 0.08)
+	else:
+		play_3d(swish, at, -8.0, 0.08)
+	if on.is_finite():
+		var hit := "punch_hit_%d" % (randi() % 4 + 1)
+		get_tree().create_timer(PUNCH_HIT_AFTER).timeout.connect(func() -> void:
+			if own:
+				play_2d(hit, -3.0, 0.06)
+			else:
+				play_3d(hit, on, -2.0, 0.06))
+
+
+## When a punch's fist arrives (s after it is thrown: the reach of NetPlayer.punch_reach).
+const PUNCH_HIT_AFTER := 0.12
+
+
 ## Whether pellet `pellet` of a shot (0: the first) is heard hitting.
 static func pellet_heard(pellet: int) -> bool:
 	return pellet == 0 or pellet == PELLET_HEARD

@@ -13781,6 +13781,27 @@ carry the attachments (protocol change, with the lead).
 `scenes/range/killcam.gd`, `scenes/range/viewmodel.gd`, `tools/shotgun_probe.gd`,
 `tools/recoil_strip.gd`, tests. Tests: run_tests 632, city 519, audio 20, 0 failed.
 
+## 2026-12-13 — The cars' sounds, the fists' sounds
+
+**Completed**
+- Cars (Vehicle._listen, from the speed and the seats as they change, nothing new on the network):
+  a door opening and shutting for each seat taken or left (looneybits' recordings, CC0); the
+  starter and the engine catching as a driver gets in; the tyres squealing under hard braking above
+  4 m/s (a loop on its own voice, made only when a car first skids, dying away in a quarter second);
+  a crash at a wall (from 6 m/s, the speed cut to a third or less, faster than braking can), louder
+  the faster, three takes. A car first seen (joining with it driven or full) makes no sound.
+- Fists: each punch's swish (ours in the head, others' where they stand) and, when it lands on a
+  body in reach in front (RangeFx.punch_lands, the server's reach and cone), its thump 0.12 s after.
+- The starter, squeal, crashes, swishes and thumps synthesised by tools/audio/make_vehicle_sounds.py.
+- Numbers: draw calls none; voices: the one-offs on RangeFx's pooled voices, plus one squeal voice
+  per car that has skidded; imported size +231 KB (14 files); unit tests 649, city 519, audio 20,
+  net 146, killcam 11, 0 failed.
+
+**Files changed**: `scenes/range/vehicle.gd`, `scenes/range/range_fx.gd` (punch, punch_lands),
+`scenes/range/range.gd` (_punches), `tools/audio/make_vehicle_sounds.py`,
+`tools/audio/import_cc0_foley.py` (cars), `assets/audio/world/car_*`, `assets/audio/weapons/punch_*`,
+`tests/unit/test_vehicle_sounds.gd`, CREDITS.md, docs/ASSETS.md.
+
 ### 2026-12-12 (night, feature/soldiers) — Far soldiers animated less often
 - **Three steps of animation distance instead of two**: a soldier's clips advance every frame within 25 m,
   every other frame past 25 m (as before), every third past 60 m and every fourth past 120 m

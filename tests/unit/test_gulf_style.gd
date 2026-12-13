@@ -134,6 +134,19 @@ func test_shops_and_gold_souk() -> void:
 			"%s: quays along the creek (%.0f m, %d bollards, %d cargo)" % [city, c.props.get("quay_m", 0.0), c.props.get("bollards", 0), c.props.get("cargo", 0)])
 		var cargo := c.get_node_or_null("CreekCargo")
 		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)), "%s: the cargo is solid" % city)
+		# The street at ground level (street_dress): the municipality's bins on the pavements, solid
+		# (on the server too), none in a building, the water, a street or a doorway.
+		var dress: Dictionary = c.props.get("street_dress", {})
+		var bins := c.get_node_or_null("GulfStreetBins")
+		check(int(dress.get("bins", 0)) >= 15, "%s: bins along the streets (%d)" % [city, dress.get("bins", 0)])
+		check(bins != null and bins.get_child_count() == int(dress.get("bins", 0)), "%s: the bins are solid" % city)
+		var astray := 0
+		if bins:
+			for shape: CollisionShape3D in bins.get_children():
+				var at := Vector2(shape.position.x, shape.position.z)
+				if c._in_building(at) or c._in_water(at) or c._on_street(at) or c._by_a_door(at):
+					astray += 1
+		check(astray == 0, "%s: no bin in a building, the water, a street or a doorway (%d)" % [city, astray])
 		c.free()
 
 
