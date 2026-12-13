@@ -16,20 +16,34 @@ static func materials(data: Dictionary) -> Dictionary:
 	match String(data.get("city", "")):
 		"Amman":
 			# (chroma 0.55: the sandstone scan's yellow taken down toward the city's grey-white.)
-			return {"wall": MapKit.building("large_sandstone_blocks_01", 1.25, "1k", Color(1.0, 0.98, 0.93), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.55, 0.7),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.99, 0.95), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65),
+			return {"wall": _aged(MapKit.building("large_sandstone_blocks_01", 1.25, "1k", Color(1.0, 0.98, 0.93), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.55, 0.7), 0.75, 0.35),
+				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.99, 0.95), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65), 0.75, 0.3),
 				"ground": "cobblestone_square"}
 		"Beirut":
-			# Old ochre plaster, fallen off in patches over the sandstone (Ramleh stone) under it.
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.86, 0.66), "large_sandstone_blocks_01", 0.0, 0.03, Color(0.95, 0.85, 0.7)),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.88, 0.72)), "ground": "cobblestone_square"}
+			# Old ochre plaster, fallen off here and there over the sandstone (Ramleh stone) under it.
+			# (Till Dec 13 the patches took a third of every wall and read as camouflage, and the
+			# plaster a strong orange: fewer patches now, the plaster a paler ochre, greyer in shade.)
+			return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.88, 0.72), "large_sandstone_blocks_01", 0.0, 0.14, Color(0.93, 0.84, 0.7), 0.8, 0.95), 0.75, 0.45),
+				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square"}
 	# Damascus (and any other district of the style): the monuments in plain cream limestone, their
 	# ablaq only a few thin courses of warm basalt grey along the foot of their walls (paint_ablaq).
 	# (The stone was all ablaq till Dec 13, damascus_ablaq: from the roofs and the plane every
-	# mosque, dome and the city walls read as zebra stripes.)
-	return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.92, 0.88, 0.78), "large_sandstone_blocks_01", 0.0, 0.02, Color(0.92, 0.9, 0.86)),
-		"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7),
+	# mosque, dome and the city walls read as zebra stripes.) The houses' plaster has fewer bare
+	# patches than before (Dec 13: they read as camouflage) and is greyer out of the sun.
+	return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.89, 0.8), "large_sandstone_blocks_01", 0.0, 0.12, Color(0.92, 0.9, 0.86), 0.75, 0.9), 0.75, 0.45),
+		"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7), 0.75, 0.35),
 		"ground": "cobblestone_square"}
+
+
+## The walls aged: their stone's relief darker in its joints out of the sun (ao, 0.5 by default)
+## and the streaks from each floor's sills and the roof's edge darker (0.3 by default), so an old
+## Levant street reads as old stone and plaster, not a clean print of one (the owner rated the
+## graphics 4 of 10, Dec 13). Same draw calls, same textures.
+static func _aged(m: ShaderMaterial, ao: float, streaks: float) -> ShaderMaterial:
+	if m and m.shader and m.shader.resource_path.ends_with("building.gdshader"):
+		m.set_shader_parameter("ao_strength", ao)
+		m.set_shader_parameter("streaks", streaks)
+	return m
 
 
 ## What the style adds once the buildings stand (CityMap.build, after _buildings): Beirut's tiled
