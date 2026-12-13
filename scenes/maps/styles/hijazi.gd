@@ -531,6 +531,41 @@ const ROSHAN_FAR_SHADE := 0.55
 static var _detail_lock := Mutex.new()
 ## Each map's (by its instance id) {DETAIL_CELL square: SurfaceTool} while its facades are drawn.
 static var _roshan_tools := {}
+## The walls' material (CityMap._style_materials) toned for Al-Balad (the lead's look, 2026-12-13: the
+## coral stone through the plaster read as a pink camouflage print, big hard blotches, and the flat
+## roofs burned out to pure white in the sun): the patches where the plaster is off smaller
+## (wear_metres, building.gdshader's 11 m), fewer, and the stone under them lifted toward the plaster's
+## cream (brick_tint over the shader's grey 0.88), so they read as a soft coral-limestone mottling; the
+## faces looking up a warm grey (ROOF, roof_tint; the proxies' far roofs the same, CityMap._sky_roof).
+const PATCH_METRES := 4.2
+const PATCH_SHIFT := 0.045
+## How far a patch goes to the stone (building.gdshader's `worn`, 1: all the way): the rest is the
+## plaster's, so a patch's edge is a soft shift of shade, not a hard line.
+const PATCH_DEPTH := 0.6
+const CORAL := Vector3(1.2, 1.22, 1.2)
+## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink).
+const CREAM := Color(0.97, 0.94, 0.84)
+const ROOF := Vector3(0.8, 0.78, 0.74)
+static var _walled := {}
+static func walled(m: Material, plastered: bool) -> Material:
+	if not m is ShaderMaterial or MapKit.bare:
+		return m
+	# (Its own copy, made once: MapKit keeps one material for every user of the same set, and the
+	# buildings' meshes are one per chunk and material.)
+	if _walled.has(m):
+		return _walled[m]
+	var own := (m as ShaderMaterial).duplicate() as ShaderMaterial
+	_walled[m] = own
+	own.set_shader_parameter("roof_tint", ROOF)
+	if plastered:
+		own.set_shader_parameter("tint", CREAM)
+		own.set_shader_parameter("wear_metres", PATCH_METRES)
+		own.set_shader_parameter("patch_shift", PATCH_SHIFT)
+		own.set_shader_parameter("brick_tint", CORAL)
+		own.set_shader_parameter("worn", PATCH_DEPTH)
+	return own
+
+
 const BEAM := Color(0.27, 0.19, 0.12, 0.75)
 const COPING := Color(0.93, 0.91, 0.86)
 ## Of the window slots off a house's main wall, one in this many gets a roshan.
@@ -1152,7 +1187,7 @@ const ROOF_CELL := 240.0
 ## light neutral grey by ROOF_LIFT, so each roof's own tone shows.
 const ROOF_GRAIN := "res://assets/textures/grey_plaster_03/grey_plaster_03_diff_1k.jpg"
 const ROOF_GRAIN_SCALE := 0.2
-const ROOF_LIFT := Color(1.25, 1.38, 1.6)
+const ROOF_LIFT := Color(1.08, 1.2, 1.42)
 const ROOF_FAR := 700.0
 ## The tanks, rooms, units and dishes on the roofs drawn to here only (from a ROOF_CELL's middle): past
 ## it they are a pixel or two (Jeddah's roofs view drew 260 thousand of their triangles).
