@@ -844,6 +844,10 @@ func _process_timed(dt: float) -> void:
 		var reach: Dictionary = session.pickup_in_reach()
 		var key := _key("F")
 		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(_pickup_word(int(reach["kind"])))}) if not reach.is_empty() else ""
+		# On a phone the nearby list beside it says it with pictures, and a tap on its row takes it
+		# (PUBG Mobile shows no words in the middle for it).
+		if session.touch and not reach.is_empty():
+			_prompt.text = ""
 		# Driving: how to get out; by a free car: how to get in.
 		if p.in_vehicle != 0:
 			_prompt.text = Loc.fmt("range.vehicle_out", {"key": key})
