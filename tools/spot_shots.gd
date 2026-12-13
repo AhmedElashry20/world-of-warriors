@@ -36,6 +36,10 @@ const VIEWS := {
 		["shatt", "street", "طريق الشط", 0.5],
 		["castle", "building", "السراي الحمراء", 0.0],
 		["arch", "building", "قوس ماركوس أوريليوس", 0.0],
+		["arch_up", "orbit", "قوس ماركوس أوريليوس", [250.0, 18.0, 12.0]],
+		["arch_thru", "orbit", "قوس ماركوس أوريليوس", [243.0, 20.0, 1.7]],
+		["arch_thru2", "orbit", "قوس ماركوس أوريليوس", [153.0, 20.0, 1.7]],
+		["castle_far", "orbit", "السراي الحمراء", [200.0, 160.0, 25.0]],
 		["karamanli", "building", "جامع أحمد باشا القره مانللي", 0.0],
 		["gurgi", "building", "جامع قرجي", 0.0],
 	],
@@ -104,6 +108,9 @@ func _run() -> void:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
 	for v: Array in VIEWS.get(city.city, []):
+		# (WOW_SPOT_ONLY=<text>: only the views whose names start with it.)
+		if OS.get_environment("WOW_SPOT_ONLY") != "" and not String(v[0]).begins_with(OS.get_environment("WOW_SPOT_ONLY")):
+			continue
 		var place := _place(city, v, focus)
 		if place.is_empty():
 			print("SPOT %s not found" % v[0])
@@ -258,6 +265,16 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var m := a.lerp(b, at - i)
 			var side := (b - a).normalized().orthogonal() * float(arg[1])
 			return [Vector3(m.x + side.x, float(arg[2]), m.y + side.y), Vector3(m.x, 0.0, m.y)]
+		# Round a named building ([degrees round, metres off, metres up]), looking at its middle.
+		"orbit":
+			for bd: Dictionary in city.data["buildings"]:
+				if String(bd["name"]) != v[2] and String(bd["name_ar"]) != v[2]:
+					continue
+				var c := CityMap._centroid(CityMap._poly(bd["poly"]))
+				var arg: Array = v[3]
+				var off := Vector2.from_angle(deg_to_rad(float(arg[0]))) * float(arg[1])
+				return [Vector3(c.x + off.x, float(arg[2]), c.y + off.y), Vector3(c.x, 4.0, c.y)]
+			return []
 		"building":
 			for bd: Dictionary in city.data["buildings"]:
 				if String(bd["name"]) != v[2] and String(bd["name_ar"]) != v[2]:
