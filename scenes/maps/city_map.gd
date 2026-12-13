@@ -5911,6 +5911,8 @@ func _water() -> void:
 		still.emission = Color(0.05, 0.16, 0.2)
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
 		open_mat = still
+	# Each sea's sides along the district's edge: [a, b, surface height, material] (_sea_gaps).
+	var sea_runs: Array = []
 	for w: Dictionary in data["water"]:
 		var poly := _water_ring(w)
 		if poly.size() < 3:
@@ -5973,6 +5975,7 @@ func _water() -> void:
 				var b := poly[(i + 1) % poly.size()]
 				if not (_on_edge(a) and _on_edge(b)):
 					continue
+				sea_runs.append([a, b, water_y + (WATER_RISE if raised else 0.0), body_mat])
 				var ao := a + _edge_out(a) * SEA_OUT
 				var bo := b + _edge_out(b) * SEA_OUT
 				# (Each of the two triangles once, wound to be seen from above: they were drawn both
@@ -5992,6 +5995,109 @@ func _water() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+	_sea_gaps(sea_runs)
+
+
+## The sea past the district's edge between two seas that meet one side of it with land between
+## (Tripoli: the medina's north tip reaches the edge between the harbour and the western sea, and
+## each sea carried out only its own sides, so a strip of desert 500 m wide ran 2.5 km out to sea
+## from the plane, 2026-12-13). Where the city round the district (_sky_data's grid) has next to
+## nothing built in the SEA_GAP_LOOK metres past such a gap, the gap is sea too, carried out as the
+## seas' own sides are. Without the city's grid (a server, a district standing alone) nothing.
+const SEA_GAP_LOOK := 300.0
+const SEA_GAP_BUILT := 0.25
+var sea_gaps_filled := 0
+func _sea_gaps(runs: Array) -> void:
+	if runs.is_empty() or _sky_data.is_empty():
+		return
+	# Per side of the box (0 west, 1 east, 2 north, 3 south): [from, to, height, material] along it.
+	var by_side := [[], [], [], []]
+	for r: Array in runs:
+		var a: Vector2 = r[0]
+		var b: Vector2 = r[1]
+		for side in 4:
+			var on_a := _on_side(a, side)
+			if on_a and _on_side(b, side):
+				var ta := a.y if side < 2 else a.x
+				var tb := b.y if side < 2 else b.x
+				by_side[side].append([minf(ta, tb), maxf(ta, tb), r[2], r[3]])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat: Material = null
+	for side in 4:
+		var list: Array = by_side[side]
+		list.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+		for k in range(1, list.size()):
+			var g0 := float(list[k - 1][1])
+			var g1 := float(list[k][0])
+			if g1 - g0 < 1.0 or _built_past(side, g0, g1) >= SEA_GAP_BUILT:
+				continue
+			var out := [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)][side] as Vector2
+			var at := func(t: float) -> Vector2:
+				return Vector2(-_half.x if side == 0 else _half.x, t) if side < 2 \
+					else Vector2(t, -_half.y if side == 2 else _half.y)
+			var a: Vector2 = at.call(g0)
+			var b: Vector2 = at.call(g1)
+			var y := minf(float(list[k - 1][2]), float(list[k][2]))
+			var a3 := Vector3(a.x, y, a.y)
+			var b3 := Vector3(b.x, y, b.y)
+			var ao := a + out * SEA_OUT
+			var bo := b + out * SEA_OUT
+			var ao3 := Vector3(ao.x, SEA_FAR_Y, ao.y)
+			var bo3 := Vector3(bo.x, SEA_FAR_Y, bo.y)
+			for tri: Array in [[a3, ao3, bo3], [a3, bo3, b3]]:
+				if (tri[2] - tri[0]).cross(tri[1] - tri[0]).y < 0.0:
+					tri = [tri[0], tri[2], tri[1]]
+				for v: Vector3 in tri:
+					st.set_normal(Vector3.UP)
+					st.set_color(Color.BLACK)
+					st.add_vertex(v)
+			if mat == null:
+				mat = list[k - 1][3]
+			sea_gaps_filled += 1
+	if mat == null:
+		return
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Whether `p` lies on one side of the district's box (0 west, 1 east, 2 north, 3 south).
+func _on_side(p: Vector2, side: int) -> bool:
+	match side:
+		0: return absf(p.x + _half.x) < 0.5
+		1: return absf(p.x - _half.x) < 0.5
+		2: return absf(p.y + _half.y) < 0.5
+		_: return absf(p.y - _half.y) < 0.5
+
+
+## The share of the city grid's squares just past one side of the box, from `t0` to `t1` along it
+## and SEA_GAP_LOOK out, that have buildings (SKY_MIN_BUILT or more).
+func _built_past(side: int, t0: float, t1: float) -> float:
+	var cell := float(_sky_data["cell"])
+	var origin := Vector2(_sky_data["origin"][0], _sky_data["origin"][1])
+	var cols := int(_sky_data["cols"])
+	var rows := int(_sky_data["rows"])
+	var built: Array = _sky_data["built"]
+	var seen := 0
+	var with := 0
+	var t := t0 + cell * 0.5
+	while t < t1:
+		var d := cell * 0.5
+		while d < SEA_GAP_LOOK:
+			var p := Vector2(-_half.x - d, t) if side == 0 else (Vector2(_half.x + d, t) if side == 1 \
+				else (Vector2(t, -_half.y - d) if side == 2 else Vector2(t, _half.y + d)))
+			var c := floori((p.x - origin.x) / cell)
+			var r := floori((p.y - origin.y) / cell)
+			if c >= 0 and r >= 0 and c < cols and r < rows:
+				seen += 1
+				if float(built[r * cols + c]) >= SKY_MIN_BUILT:
+					with += 1
+			d += cell
+		t += cell
+	return 1.0 if seen == 0 else float(with) / float(seen)
 
 
 ## How far from the bank (metres) the water is as deep as it gets, and the size of a texel of the
@@ -6184,7 +6290,9 @@ func _tessellate_shore(tri: PackedVector2Array, cpu: Dictionary) -> PackedVector
 	return out
 
 
-const SEA_OUT := 2500.0
+## As far as the ground round the district (SKY_GROUND): from the plane the sea stopped 2.5 km out
+## and a band of desert showed past it under the haze (Tripoli, 2026-12-13).
+const SEA_OUT := SKY_GROUND
 const SEA_FAR_Y := 6.0
 
 
