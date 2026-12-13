@@ -50,6 +50,16 @@ static func dress(map: Node3D) -> Dictionary:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var palms: Array[Transform3D] = []
+	# (The water within LOOK of any corniche, cut up once: see STREET.wet_tiles.)
+	var line := PackedVector2Array()
+	for s: Dictionary in map.data["streets"]:
+		if is_corniche(s):
+			for q: Array in s["pts"]:
+				line.append(Vector2(q[0], q[1]))
+	if line.is_empty():
+		return counts
+	var reach := CityMap._ring_box(line)
+	var water := STREET.wet_tiles(map, reach.grow(LOOK + 40.0))
 	# (Every 150 m of promenade, [where, the road's way, the sea's]: for the showcase's views.)
 	var walks: Array = []
 	var si := -1
@@ -68,7 +78,7 @@ static func dress(map: Node3D) -> Dictionary:
 				walked += d
 				continue
 			var dir := (b - a) / d
-			var sea := _sea_side(map, a.lerp(b, 0.5), dir, half)
+			var sea := _sea_side(water, a.lerp(b, 0.5), dir, half)
 			if sea == Vector2.ZERO:
 				walked += d
 				continue
@@ -77,7 +87,7 @@ static func dress(map: Node3D) -> Dictionary:
 				var len := minf(STEP, d - t)
 				var at := a + dir * (t + len * 0.5)
 				var m := walked + t
-				var room := _room(map, at, sea, half, si)
+				var room := _room(map, water, at, sea, half, si)
 				if room > 6.0:
 					counts["corniche_m"] += len
 					_piece(map, st, at, dir, sea, half, room, len, m, counts, palms)
@@ -106,14 +116,14 @@ static func dress(map: Node3D) -> Dictionary:
 
 ## Which way the sea lies from the road at `p` (its edge `half` out): the side whose water is
 ## nearer, within LOOK; ZERO with none on either side.
-static func _sea_side(map: Node3D, p: Vector2, dir: Vector2, half: float) -> Vector2:
+static func _sea_side(water: Dictionary, p: Vector2, dir: Vector2, half: float) -> Vector2:
 	var best := Vector2.ZERO
 	var near := LOOK
 	for side: float in [1.0, -1.0]:
 		var n := dir.orthogonal() * side
 		var r := half
 		while r < near:
-			if map._in_water(p + n * r):
+			if STREET.wet(water, p + n * r):
 				near = r
 				best = n
 				break
@@ -123,11 +133,11 @@ static func _sea_side(map: Node3D, p: Vector2, dir: Vector2, half: float) -> Vec
 
 ## How far from the road's edge the open ground goes toward the sea: to the water, or to the first
 ## building or other street.
-static func _room(map: Node3D, at: Vector2, sea: Vector2, half: float, si: int) -> float:
+static func _room(map: Node3D, water: Dictionary, at: Vector2, sea: Vector2, half: float, si: int) -> float:
 	var r := 1.0
 	while r < LOOK:
 		var q := at + sea * (half + r)
-		if map._in_water(q) or map._in_building(q) or _other_street(map, q, si):
+		if STREET.wet(water, q) or map._in_building(q) or _other_street(map, q, si):
 			return r - 1.5
 		r += 1.5
 	return LOOK
