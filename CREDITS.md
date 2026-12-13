@@ -217,3 +217,8 @@ building, Microsoft Global ML Building Footprints (2026-02-03 release, ODbL 1.0:
 tile 123023301, KingdomofSaudiArabia tiles 122310111 and 123022032, kept cut to each city in
 tools/maps/footprints/). Heights the map lacks, the towers along Riyadh's and Jeddah's main roads
 and the mosques of the neighbourhoods with none on the map are made up.
+Their street-name plates (assets/textures/street_signs/, by tools/maps/gulf_street_signs.py)
+carry the names of those OpenStreetMap streets (© OpenStreetMap contributors, ODbL 1.0) set in IBM
+Plex Sans Arabic (SIL OFL 1.1, credited above); the plates, traffic lights, bins, hydrants, cabinets,
+bus shelters and litter beside them (scenes/maps/styles/gulf_street.gd) are the project's own,
+drawn in code.

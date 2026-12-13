@@ -352,6 +352,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "gulf_modern":
 		props["arch_top"] = GulfStyle.arch_top(self)
 		props["landmarks"] = GulfStyle.landmarks(self)
+		# (Its streets' plates, lights, bins and litter where a player lands: styles/gulf_street.gd.)
+		props.merge(load("res://scenes/maps/styles/gulf_street.gd").dress(self))
+		_build_lap("gulf_street")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
