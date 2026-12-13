@@ -549,6 +549,7 @@ static func _distance(r: Rect2, p: Vector2) -> float:
 ## camera sees. Left open where the stairs come up through an open house's roof; not on the mosques,
 ## the fort or a canopy; nothing standing on a roof in or at the fighting area (no collision).
 const ROOF_CHUNK := 400.0
+const GULF_ROOF_CHUNK := 1000.0
 const ROOF_UP := 0.05
 ## Roof coats by finish ("look"; "" for the real district's), each varied a little house to house.
 const ROOF_COATS := {
@@ -570,6 +571,11 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 	var tools := {}
 	var mat: Material = MapKit.building("grey_plaster_03", 2.0, "1k")
 	var counts := {"riyadh_roof_coats": 0, "riyadh_stair_heads": 0, "riyadh_roof_acs": 0, "riyadh_far_tanks": 0}
+	# (Bur Dubai and Deira: old town all the way round the creek, a roof chunk in every 400 m square
+	# of it, 12 of them in a Deira lane's view, each a draw call. In GULF_ROOF_CHUNK squares, 3 or 4.)
+	var gulf := String(map.data.get("style", "")) == "gulf"
+	var chunk := GULF_ROOF_CHUNK if gulf else ROOF_CHUNK
+	var gulf_style: Script = load("res://scenes/maps/styles/gulf.gd") if gulf else null
 	for b: Dictionary in map.data["buildings"]:
 		var kind := String(b["kind"])
 		if kind in ["mosque", "fort", "roof", "worship"]:
@@ -614,7 +620,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var foot := absf(_area(poly))
 		var finish := String(b.get("look", ""))
 		var old := finish == "mud" or finish == ""
-		var key := Vector2i(floori(c.x / ROOF_CHUNK), floori(c.y / ROOF_CHUNK))
+		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
 		var st: SurfaceTool = tools.get(key)
 		if st == null:
 			st = SurfaceTool.new()
@@ -626,6 +632,9 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var coat: Color = ROOF_COATS.get(finish, ROOF_COATS[""])
 		if not old and hh % 7 == 0:
 			coat = CONCRETE
+		# (Bur Dubai's and Deira's roofs: whitewash, concrete and bitumen sheet, styles/gulf.gd.)
+		if gulf:
+			coat = gulf_style.roof_coat(hh, old)
 		coat = coat * (0.92 + float(hh / 11 % 17) / 100.0)
 		coat.a = 1.0
 		var y := h + ROOF_UP

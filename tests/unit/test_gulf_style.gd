@@ -128,6 +128,17 @@ func test_shops_and_gold_souk() -> void:
 			check(roofed > 250.0, "deira: the Gold Souk roofed (%.0f m)" % roofed)
 			var roof := c.get_node_or_null("GoldSoukRoof")
 			check(roof != null and roof.get_child_count() > 8, "deira: its roof is solid")
+			# The Spice Souk: its lane shaded, sacks in front of the shops, solid and in no building.
+			check(float(c.props.get("spice_souk_m", 0.0)) > 60.0, "deira: the Spice Souk shaded (%.0f m)" % c.props.get("spice_souk_m", 0.0))
+			check(int(c.props.get("spice_sacks", 0)) >= 20, "deira: sacks of spices (%d)" % c.props.get("spice_sacks", 0))
+			var spice := c.get_node_or_null("SpiceSouk")
+			check(spice != null and spice.get_child_count() > 8, "deira: the souk's shade and sacks are solid")
+			var walled := 0
+			if spice:
+				for shape: CollisionShape3D in spice.get_children():
+					if shape.position.y < 1.0 and c._in_building(Vector2(shape.position.x, shape.position.z)):
+						walled += 1
+			check(walled == 0, "deira: no sacks in a building (%d)" % walled)
 		else:
 			check(roofed == 0.0, "dubai: no Gold Souk")
 		check(float(c.props.get("quay_m", 0.0)) > 800.0 and int(c.props.get("cargo", 0)) > 50,
@@ -166,6 +177,18 @@ func test_shops_and_gold_souk() -> void:
 			check(court != null and court.get_child_count() == 6, "dubai: the courtyard's boats, hut, well and the gate's cannons are solid")
 			check(float(c.props.get("paved_m2", 0.0)) > 800.0, "dubai: the square round the fort is paved (%.0f m2)" % c.props.get("paved_m2", 0.0))
 		c.free()
+
+
+func test_roof_coats() -> void:
+	# Bur Dubai's and Deira's roofs from the plane: light, mostly whitewash, not one brown.
+	var white := 0
+	for hh in 400:
+		var col: Color = GulfStyle_.roof_coat(hh * 97, hh % 4 == 0)
+		check(col.get_luminance() > 0.6, "a light roof (%s)" % col)
+		white += 1 if col == GulfStyle_.ROOF_WHITE else 0
+	check(white > 150 and white < 360, "mostly whitewashed, some not (%d of 400)" % white)
+	# (No shop in Dubai with Riyadh over its door.)
+	check(9 in GulfStyle_.NOT_SIGNS, "the Riyadh fabric shop's sign not hung")
 
 
 func test_wind_towers() -> void:

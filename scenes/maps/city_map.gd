@@ -25,7 +25,8 @@ const MODERN_CHUNK := 250.0
 ## The walls' squares in Bur Dubai and Deira: their close-packed blocks in seven plasters, in 100 m
 ## squares, drew 58 batches of walls in a street view (tools/draw_cost.gd, Dec 13). (The walls
 ## only: the facades' meshes keep their squares, their levels of detail chosen by a mesh's size.)
-const GULF_WALL_CHUNK := 200.0
+## 300 m since Dec 13 evening: a Bur Dubai lane's view 390 -> 366 draw calls, the same triangles.
+const GULF_WALL_CHUNK := 300.0
 func _wall_chunk() -> float:
 	return GULF_WALL_CHUNK if String(data.get("style", "")) == "gulf" else CHUNK
 ## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
@@ -359,6 +360,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		props.merge(GulfStyle.fahidi(self))
 		_build_lap("gulf_fahidi")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
+		props.merge(GulfStyle.spice_souk(self))
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
 		_build_lap("gulf_gold_souk")
@@ -1154,6 +1156,9 @@ var _proxy_colour := Color.WHITE
 ## The roofs' colour against the walls' on the proxies and the city round (a style's darker flat
 ## roofs: BaghdadiStyle.ROOF), as building.gdshader's roof_tint does on the buildings.
 var _sky_roof := Color.WHITE
+## How far the far roofs are lifted to whitewash (Bur Dubai and Deira, as their near ones are:
+## GulfStyle.roof_coat); 0 elsewhere.
+var _sky_roof_lift := 0.0
 
 
 ## The file of the city round district `city_name` ({} when there is none).
@@ -1496,6 +1501,8 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
 	var roof := col.darkened(0.08) * Color(_sky_roof.r, _sky_roof.g, _sky_roof.b)
+	if _sky_roof_lift > 0.0:
+		roof = roof.lerp(GulfStyle.ROOF_WHITE, _sky_roof_lift)
 	roof.a = c.a
 	# The roof's rim, SKY_RIM in from its edge (UV.x 0 at the edge, 1 inside it and over the rest):
 	# the shader paints the parapet's top and the shade inside it there (from the plane the roofs
@@ -1691,6 +1698,8 @@ func _buildings() -> void:
 		_sky_roof = Color(BaghdadiStyle.ROOF.x, BaghdadiStyle.ROOF.y, BaghdadiStyle.ROOF.z)
 	if String(data.get("style", "")) == "hijazi":
 		_sky_roof = Color(HijaziStyle.ROOF.x, HijaziStyle.ROOF.y, HijaziStyle.ROOF.z)
+	if style_gulf:
+		_sky_roof_lift = GulfStyle.FAR_ROOF_LIFT
 	var style_modern := String(data.get("style", "")) == "gulf_modern"
 	var mats := _style_materials()
 	var tools := {}
@@ -3784,6 +3793,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
+				# (Bur Dubai and Deira: not the sign with Riyadh in its name, GulfStyle.NOT_SIGNS.)
+				if gulf and pick in GulfStyle.NOT_SIGNS:
+					pick = pick % SIGNS + 1
 				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
 				if not texs.has(pick):
 					texs[pick] = load(SIGN_DIR % pick)
