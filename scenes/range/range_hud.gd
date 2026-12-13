@@ -93,6 +93,9 @@ var _breath: Label  # (through a scope: how to steady it, steadied, out of breat
 var _place: CornerCaption
 ## A short message under the place title (such as the graphics being lowered), faded out.
 var _message: Label
+## The messages' and wound notes' panels (PUBG's notices: dark glass, a band in the tone's colour).
+var _message_box: PanelContainer
+var _wound_box: PanelContainer
 var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
@@ -307,7 +310,8 @@ func _ready() -> void:
 	_wound.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42))
 	_wound.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_wound.add_theme_constant_override("outline_size", 5)
-	_wound.visible = false
+	_wound_box = note_box(_wound, "warn")
+	_wound_box.visible = false
 	# PUBG's "nearby" list on the phone: tap what to take.
 	var nearby := HudNearby.new()
 	nearby.session = session
@@ -334,8 +338,9 @@ func _ready() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_message.add_theme_constant_override("outline_size", 6)
-	_message.modulate.a = 0.0
-	_notes.add_child(_message)
+	_message_box = note_box(_message, "")
+	_message_box.modulate.a = 0.0
+	_notes.add_child(_message_box)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -388,9 +393,9 @@ func _ready() -> void:
 	session.uav_started.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
-		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
+		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs"), "good" if team == mine else "warn"))
 	session.falcon_released.connect(_on_falcon)
-	session.compass_found.connect(func() -> void: message(tr("range.compass_found")))
+	session.compass_found.connect(func() -> void: message(tr("range.compass_found"), "good"))
 	session.caravan_changed.connect(func(state: int) -> void:
 		if state == CaravanSim.State.MOVING:
 			message(tr("range.caravan_out"))
@@ -399,18 +404,18 @@ func _ready() -> void:
 	session.caravan_news.connect(func(kind: String, who: int) -> void:
 		var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 		if kind == "raided":
-			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)})))
+			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)}), "good" if who == me else ""))
 	session.caravan_paid_here.connect(func(kind: String, xp: int) -> void:
-		message(Loc.fmt("range.caravan_paid_" + kind, {"xp": xp})))
+		message(Loc.fmt("range.caravan_paid_" + kind, {"xp": xp}), "good"))
 	session.haboob_changed.connect(func(on: bool) -> void:
 		if on:
-			message(tr("range.haboob_coming")))
-	session.red_zone_started.connect(func() -> void: message(tr("range.red_zone")))
+			message(tr("range.haboob_coming"), "warn"))
+	session.red_zone_started.connect(func() -> void: message(tr("range.red_zone"), "warn"))
 	session.mosque_closed.connect(func() -> void: message(tr("range.mosque_closed")))
 	session.mortar_called.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
-		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs")))
+		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs"), "good" if team == mine else "warn"))
 	session.primary_chosen.connect(_on_primary)
 	# Blinded by a stun grenade: white over everything (the pause panel stays above it).
 	_white = ColorRect.new()
@@ -489,9 +494,9 @@ func _on_hit(head: bool, killed: bool) -> void:
 		_last_kill = now
 		_popup("+%d" % (150 if head else 100) + ("  " + tr("range.headshot") if head else ""))
 		if _multi >= 2:
-			message(tr("range.double_kill") if _multi == 2 else Loc.fmt("range.multi_kill", {"n": _multi}))
+			message(tr("range.double_kill") if _multi == 2 else Loc.fmt("range.multi_kill", {"n": _multi}), "good")
 		elif _streak >= 3:
-			message(Loc.fmt("range.streak", {"n": _streak}))
+			message(Loc.fmt("range.streak", {"n": _streak}), "good")
 
 
 ## A score popup just under the crosshair that rises and fades.
@@ -511,10 +516,66 @@ func _popup(text: String) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-## Shows `text` under the place title for a few seconds.
-func message(text: String) -> void:
+## Shows `text` in the notices' corner for a few seconds, on a panel whose band and words take
+## the tone's colour: "warn" (danger near you: red), "good" (yours: gold), "" (news: white).
+func message(text: String, tone := "") -> void:
 	_message.text = text
 	_message_t = MESSAGE_TIME
+	_tone_box(_message_box, tone)
+	_fit_note(_message)
+
+
+## Notice tones (PUBG's notices: a red band for danger, gold for your own feats).
+const TONES := {"warn": Color("ee4b3c"), "good": Color("e8b13a"), "": Color(1, 1, 1, 0.55)}
+const NOTE_PAD := Vector2(12, 6)
+const NOTE_BAND := 3
+
+
+## The panel a notice sits on: dark glass, rounded, a band in the tone's colour on the right (the
+## words are right-aligned, both in Arabic and English), hugging its words.
+static func note_box(label: Label, tone: String) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.04, 0.05, 0.62)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = NOTE_PAD.x
+	sb.content_margin_right = NOTE_PAD.x + NOTE_BAND
+	sb.content_margin_top = NOTE_PAD.y
+	sb.content_margin_bottom = NOTE_PAD.y
+	box.add_theme_stylebox_override("panel", sb)
+	if label.get_parent():
+		label.get_parent().remove_child(label)
+	box.add_child(label)
+	_tone_box(box, tone)
+	return box
+
+
+static func _tone_box(box: PanelContainer, tone: String) -> void:
+	var sb := box.get_theme_stylebox("panel") as StyleBoxFlat
+	var col: Color = TONES.get(tone, TONES[""])
+	sb.border_width_right = NOTE_BAND
+	sb.border_color = col
+	var label := box.get_child(0) as Label
+	label.add_theme_color_override("font_color", Color(1, 1, 1) if tone == "" else col.lerp(Color.WHITE, 0.35))
+
+
+## A notice's width: its words' if they fit on one line, else the corner's (then they wrap).
+func _fit_note(label: Label) -> void:
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var s := view.y / 720.0
+	var most := minf(NOTES_WIDTH * s, view.x * 0.3) - (NOTE_PAD.x * 2.0 + NOTE_BAND)
+	label.custom_minimum_size.x = note_width(label, most)
+
+
+static func note_width(label: Label, most: float) -> float:
+	var font := label.get_theme_font("font")
+	var fs := label.get_theme_font_size("font_size")
+	var widest := 0.0
+	for line in label.text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	return minf(ceilf(widest) + 2.0, most)
 
 
 ## Down: who killed you, with what, from how far, and the health they have left (as Call of
@@ -577,8 +638,8 @@ const NOTES_WIDTH := 300.0
 func _place_notes() -> void:
 	if _notes == null:
 		return
-	if _wound.get_parent() == null:
-		_notes.add_child(_wound)
+	if _wound_box.get_parent() == null:
+		_notes.add_child(_wound_box)
 	var view := get_viewport().get_visible_rect().size
 	var s := view.y / 720.0
 	var w := minf(NOTES_WIDTH * s, view.x * 0.3)
@@ -593,8 +654,8 @@ func _place_notes() -> void:
 		else:
 			right = _minimap.position.x + _minimap.size.x
 			top = _minimap.position.y + _minimap.size.y + 12.0 * s
-	for l: Label in [_message, _wound]:
-		l.custom_minimum_size.x = w
+	_fit_note(_message)
+	_fit_note(_wound)
 	_notes.size = Vector2(w, 0.0)
 	_notes.reset_size()
 	_notes.position = Vector2(right - w, top)
@@ -632,9 +693,9 @@ func _on_falcon(owner_id: int, team: int) -> void:
 	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 	if owner_id == me:
 		_falcon_back = Time.get_ticks_msec() + int(FalconSim.COOLDOWN * 1000.0)
-		message(tr("range.falcon_out"))
+		message(tr("range.falcon_out"), "good")
 	elif tdm == null or team != tdm.team_of(me):
-		message(tr("range.falcon_theirs"))
+		message(tr("range.falcon_theirs"), "warn")
 
 
 ## The town that remembers (DistrictMemory): entering a quarter, its mood if it is not calm (or
@@ -684,7 +745,7 @@ func _check_lost(dt: float) -> void:
 		_lost = want
 		if want >= 0.8 and not _lost_said:
 			_lost_said = true
-			message(tr("range.lost_night"))
+			message(tr("range.lost_night"), "warn")
 		elif want <= 0.2 and _lost_said:
 			_lost_said = false
 			message(tr("range.found_light"))
@@ -741,7 +802,8 @@ func _process_timed(dt: float) -> void:
 		if session.touch.weapon2 and not session.touch.carry2.call():
 			session.touch.weapon2 = false
 	_message_t = maxf(_message_t - dt, 0.0)
-	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
+	_message_box.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
+	_message_box.visible = _message_box.modulate.a > 0.0
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
 	var aimed: NetPlayer = session.local_player
 	var scoped := aimed != null and aimed.alive and aimed.weapon.data.scope and aimed.viewmodel != null and aimed.viewmodel.aim_shown > SCOPE_IN
@@ -758,7 +820,7 @@ func _process_timed(dt: float) -> void:
 	if aimed != null and aimed.alive and aimed.arm_wound:
 		notes.append(tr("hud.arm_wound"))
 	_wound.text = "\n".join(notes)
-	_wound.visible = not notes.is_empty() and not scoped
+	_wound_box.visible = not notes.is_empty() and not scoped
 	_hint_t += dt
 	_place_hint()
 	_place_notes()
