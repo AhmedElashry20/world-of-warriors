@@ -58,8 +58,16 @@ static func look(name: String, mat: Material) -> Material:
 ## Only on the grown buildings (they stand outside the fighting area: seen, never reached, so drawn
 ## as instances with no collision), on clients. Returns the counts (the map keeps them in `props`).
 const DISH_FACING := 0.75 * PI  # (Godot's +Z turned to the south-west: the dish looks at the sky there.)
-## How far each is drawn (m).
-const TANKS_FAR := 300.0
+## How far each is drawn (m). (The roofs further out carry their tanks simply, _roof_tops' prisms:
+## the models, 704 triangles each, went out 440 m, a third of a phone's frame on Al-Batha
+## (2026-12-13, low tier). Now they stop where the prisms take over, and so do the dishes and units.)
+const TANKS_FAR := 110.0
+## The buildings dressed: as far out as anything of theirs is drawn (the villa walls).
+const DRESS_FAR := 200.0
+## The tanks, dishes and window units in NEAR_CELL squares, each drawn NEAR_REACH further (a
+## corner of the square): their ranges are short, so a square's must be.
+const NEAR_CELL := 100.0
+const NEAR_REACH := 71.0
 ## The roof and wall props, the shutters and the signs in PROP_CELL squares (one draw a square for
 ## each kind: in 100 m ones a long street's view came to five or six of each); a square's range is
 ## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
@@ -71,8 +79,8 @@ const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9
 	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
 const PROP_REACH := 140.0
 const NO_TINTS: Array[Color] = []
-const DISHES_FAR := 200.0
-const ACS_FAR := 140.0
+const DISHES_FAR := 110.0
+const ACS_FAR := 80.0
 const WALLS_FAR := 200.0
 
 
@@ -99,7 +107,7 @@ static func dress(map: Node3D) -> Dictionary:
 			continue
 		var first: Array = (b["poly"] as Array)[0]
 		var off := _distance(play, Vector2(first[0], first[1]))
-		if off > TANKS_FAR + 20.0:
+		if off > DRESS_FAR + 20.0:
 			continue
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
@@ -121,7 +129,7 @@ static func dress(map: Node3D) -> Dictionary:
 		# Roofs: the tanks where _tank_spots puts them (the far roofs draw the same ones simply).
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
-		if not fought:
+		if not fought and off < TANKS_FAR + 20.0:
 			for sp: Array in _tank_spots(map, poly, c, hh, foot, old):
 				var at: Vector2 = sp[0]
 				var k: int = sp[2]
@@ -175,10 +183,10 @@ static func dress(map: Node3D) -> Dictionary:
 					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)) or not _clear_of_signs(map, at):
 						continue
 					acs.append(Transform3D(Basis(Vector3.UP, face), Vector3(at.x, f * storey + 1.05 + float(r % 3) * 0.15, at.y)))
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
