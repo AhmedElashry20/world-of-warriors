@@ -652,6 +652,10 @@ const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
 ## can no longer fire), the right hand pressed to the wound at the chest, the left out ahead on the
 ## ground to drag the body (from the aim pivot, which lying stays level).
 const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
+## The weapon put away (Loadout.holstered): the fists up before the chin, the left a little ahead,
+## as a boxer's guard (from the aim pivot).
+const FIST_RIGHT := Vector3(0.13, 0.08, -0.3)
+const FIST_LEFT := Vector3(-0.11, 0.12, -0.36)
 const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
 ## ... and crawling so, the left hand reaches ahead lifted and pulls back on the ground, in step
 ## with the knees (ProneCrawl's phase): DOWNED_REACH each way, lifted DOWNED_HAND_LIFT going ahead.
@@ -665,24 +669,27 @@ static func downed_stroke(phase: float, amount: float) -> Vector3:
 var _empty_handed := false
 var _on_lines := false
 var _wounded := false
+var _fists := false
 
 
-func set_empty_handed(on: bool, lines := false, wounded := false) -> void:
-	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded):
+func set_empty_handed(on: bool, lines := false, wounded := false, fists := false) -> void:
+	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded and fists == _fists):
 		return
 	_empty_handed = on
 	_on_lines = lines
 	_wounded = wounded
+	_fists = fists and on
 	if _grip:
-		# (Under the canopy the hands are on its lines, closed; falling and down they are open.)
-		_grip.right = 0.0 if on and not lines else 1.0
+		# (Under the canopy the hands are on its lines, closed; falling and down they are open; the
+		# fists closed.)
+		_grip.right = 0.0 if on and not lines and not _fists else 1.0
 		_grip.left = _grip.right
 	if on:
 		for n: Node3D in [_rifle, _pistol, _shotgun]:
 			if n:
 				n.visible = false
-		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else SPREAD_RIGHT)
-		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else SPREAD_LEFT)
+		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else (FIST_RIGHT if _fists else SPREAD_RIGHT))
+		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else (FIST_LEFT if _fists else SPREAD_LEFT))
 	else:
 		var keep := _held
 		_held = -99
@@ -1291,6 +1298,10 @@ const ACTION_HANDS := {
 	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
 	# Reviving, on a knee (lowered by ARMS_CROUCH_DROP): both hands down on the teammate's chest ahead.
 	"revive": [Vector3(0.07, 0.92, -0.58), Vector3(-0.09, 0.92, -0.54)],
+	# A punch with the weapon put away (Loadout.punch_*): the right fist out at the face ahead, or the
+	# left (the other hand stays up in the guard).
+	"punch": [Vector3(0.05, 1.5, -0.64), Vector3()],
+	"punch_l": [Vector3(), Vector3(-0.04, 1.52, -0.66)],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -1306,7 +1317,7 @@ const ARMS_CROUCH_DROP := 0.5
 static func action_hands(arm: String, crouch: float) -> Array:
 	var hands: Array = ACTION_HANDS[arm]
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(crouch, 0.0, 1.0), 0.0) if arm != "climb" else Vector3()
-	return [hands[0] - drop, hands[1] - drop if hands[1] != Vector3() else Vector3()]
+	return [hands[0] - drop if hands[0] != Vector3() else Vector3(), hands[1] - drop if hands[1] != Vector3() else Vector3()]
 
 
 func _apply_action() -> void:
@@ -1385,7 +1396,8 @@ func _apply_action() -> void:
 		var stab := minf(fmod(Time.get_ticks_msec() / 1000.0, 5.0), 1.0)
 		right += Vector3(-0.03, -0.05, 0.02) * stab
 	var to_pivot := _aim_pivot.transform.affine_inverse()
-	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
+	if hands[0] != Vector3():
+		_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
 		_left_target.position = _left_rest.lerp(to_pivot * left, _arm_amount)
 

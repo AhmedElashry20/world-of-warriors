@@ -154,6 +154,9 @@ var _aim_error := Vector2.ZERO
 var _sway := Vector2.ZERO
 var _sway_goal := Vector2.ZERO
 var _sway_left := 0.0
+## The first shots' miss (a burst's start), gone in about a third of a second (KICK_SETTLE 1/s).
+var _kick := Vector2.ZERO
+const KICK_SETTLE := 7.0
 const SWAY_EVERY := 0.25
 ## This contact's reaction time (reaction_for), and whether it is fought carelessly.
 var _react := 0.75
@@ -168,8 +171,8 @@ var skill := 1.0
 ## before the levels (1.0) and a little more.
 const LEVEL_SKILL := {
 	"easy": [0.8, Vector2(0.5, 0.65), Vector2(0.7, 0.9)],
-	"normal": [0.7, Vector2(0.65, 0.85), Vector2(0.9, 1.05)],
-	"hard": [0.6, Vector2(0.9, 1.05), Vector2(1.1, 1.3)],
+	"normal": [0.7, Vector2(0.55, 0.75), Vector2(0.8, 0.95)],
+	"hard": [0.6, Vector2(0.8, 0.95), Vector2(1.0, 1.15)],
 }
 static func skill_for(difficulty: String, roll: float) -> float:
 	var lv: Array = LEVEL_SKILL.get(difficulty, LEVEL_SKILL["easy"])
@@ -191,7 +194,10 @@ static func reaction_for(skill_now: float, roll: float) -> float:
 ## How far off (radians, one standard deviation) the aim keeps wandering while the bot holds a
 ## target: more the further it is, and when either of them is moving; less for a better shot.
 static func sway_for(dist: float, target_speed: float, own_speed: float, skill_now: float) -> float:
-	return (0.004 + dist * 0.00015 + target_speed * 0.008 + own_speed * 0.012) / maxf(skill_now, 0.1)
+	# (Over the skill squared: a strong bot is nearly as steady as before the levels, a weak one
+	# wanders off the body past 30 m.)
+	var k := maxf(skill_now, 0.1)
+	return (0.002 + dist * 0.00008 + target_speed * 0.008 + own_speed * 0.012) / (k * k)
 
 
 ## The chance a bot fights a contact carelessly: no cover, reloading where it stands (a weak bot
@@ -720,6 +726,7 @@ func _fight(dt: float) -> int:
 		var sd := sway_for(dist, t_speed, Vector2(body.velocity.x, body.velocity.z).length(), skill)
 		_sway_goal = Vector2(_rng.randfn(0.0, sd), _rng.randfn(0.0, sd * 0.7))
 	_sway = _sway.lerp(_sway_goal, 1.0 - exp(-6.0 * dt))
+	_kick *= exp(-KICK_SETTLE * dt)
 	if dist > 14.0:
 		buttons |= NetInput.AIM
 	if w.ammo == 0 or (w.ammo < 8 and (not _visible or _hiding)):
@@ -734,8 +741,8 @@ func _fight(dt: float) -> int:
 		if _fire_left <= 0.0:
 			_fire_left = _rng.randf_range(0.18, 0.45) if dist > 25.0 else _rng.randf_range(0.3, 0.7)
 			# The first shots of a burst go wide, and close in as it holds on.
-			var kick := (0.012 + dist * 0.0006) / maxf(skill, 0.1)
-			_aim_error += Vector2(_rng.randfn(0.0, kick), _rng.randfn(0.0, kick * 0.6))
+			var kick := (0.003 + dist * 0.00006) / maxf(skill * skill, 0.01)
+			_kick = Vector2(_rng.randfn(0.0, kick), _rng.randfn(0.0, kick * 0.6))
 		_fire_left -= dt
 		buttons |= NetInput.FIRE
 		if _fire_left <= 0.0:
@@ -873,8 +880,8 @@ func _aim_point() -> Vector3:
 		var flight := chest.distance_to(body.eye_position()) / speed
 		chest += Vector3(target.velocity.x, 0.0, target.velocity.z) * flight + Vector3(0.0, 0.5 * 9.8 * flight * flight, 0.0)
 	var to := chest - body.eye_position()
-	var yaw := atan2(-to.x, -to.z) + _aim_error.x + _sway.x
-	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y + _sway.y
+	var yaw := atan2(-to.x, -to.z) + _aim_error.x + _sway.x + _kick.x
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y + _sway.y + _kick.y
 	return body.eye_position() + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 10.0
 
 

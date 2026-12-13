@@ -39,6 +39,11 @@ func _run() -> void:
 	# the bot 25 m north of them, looking their way.
 	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
 	var brain: Variant = _server._bots[-1]
+	# These checks are about how a bot fights, not how well: a steady shot (skill 1, as hard bots
+	# are), not the match's rolled one (an easy bot misses most shots past 20 m, and the checks
+	# below flaked on the roll). The levels have their own test (run_bot_ttk_tests).
+	brain.skill = 1.0
+	brain.careless = false
 	# The server gives each brain its light and air every tick, from its time of day (AiSenses, the
 	# Unreal rules' sight: less far and less wide at night, less far in rain).
 	var day_time: String = _server.time_of_day
@@ -271,6 +276,10 @@ func _run() -> void:
 	physics_frame.disconnect(keep3)
 	wall2.queue_free()
 	brain.body.loadout.grenades = 2
+	# The smoke from the check above still hangs between them (it lasts in real time): clear it,
+	# or the bot cannot see the player through it.
+	_server.smokes.clear()
+	_client.smokes.clear()
 
 	# A bullet that flies: a bot holding the DMR (slowed to 100 m/s here: 0.6 s, 1.8 m of fall over
 	# 60 m) lifts its aim for the fall and hits the player 60 m off (aimed straight, it fell short).
@@ -280,6 +289,11 @@ func _run() -> void:
 	slow.bullet_speed = 100.0
 	held.data = slow
 	held.ammo = slow.magazine
+	# (A steady shot for this check, as hard bots are: it is about the lift for the fall, not the
+	# easy level's wandering aim, which misses a body 60 m off most of the time.)
+	var kept_skill: float = brain.skill
+	brain.skill = 1.0
+	brain.careless = false
 	brain.state = 0
 	brain.target = null
 	brain._blind_left = 0.0
@@ -306,6 +320,7 @@ func _run() -> void:
 	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)
 	check(struck, "a bot with a DMR 60 m off hits the player, its aim lifted for the fall (%s)" % str(me.get_meta("last_hit_by", "no hit")))
 	physics_frame.disconnect(pin)
+	brain.skill = kept_skill
 	held.data = kept_data
 	held.ammo = kept_data.magazine
 
@@ -587,6 +602,8 @@ func _aim_assist_checks() -> void:
 	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.5, 45)
 	bot.global_position = Vector3(-50, RangeMap.height_at(-50, 25) + 0.5, 25)
 	bot.crouching = false
+	_server.smokes.clear()
+	_client.smokes.clear()
 	await _seconds(0.6)
 	var lp: Node3D = _client.local_player
 	var shown: Node3D = _client.players[-1]

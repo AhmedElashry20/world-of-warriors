@@ -1254,6 +1254,7 @@ touch.name_reload,Reload,تعبئة
 touch.name_grenade,Throw,رمي
 touch.name_smoke,Throwable,نوع القنبلة
 touch.name_swap,Switch weapon,تبديل السلاح
+touch.name_fists,Fists (weapon away),إيدك (نزّل السلاح)
 touch.name_use,Use,استخدام
 touch.name_heal,Heal,علاج
 touch.name_boost,Boost,منشّط

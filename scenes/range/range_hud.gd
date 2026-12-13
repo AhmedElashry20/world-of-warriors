@@ -930,6 +930,7 @@ func touch_tap(at: Vector2) -> bool:
 	if hit >= 0:
 		var lo: Loadout = session.local_player.loadout if session.local_player else null
 		t.secondary = hit == 1
+		t.holster = false
 		t.weapon2 = hit != 1 and lo != null and hit == lo.primary2 and lo.primary2 != lo.primary
 		return true
 	return false

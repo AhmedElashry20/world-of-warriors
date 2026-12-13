@@ -466,6 +466,8 @@ func _follow_pickup() -> void:
 				touch.secondary = lo.slot == 1
 				touch.weapon2 = lo.slot == 2
 		_carry_seen = now
+## The weapon put away from the keyboard (NetInput.HOLSTER).
+var _holster_on := false
 ## The primary weapon last chosen here (catalog index).
 var chosen_primary := 0
 var _loadout_applied := false
@@ -2984,7 +2986,39 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		cost["body: shots"] = int(cost.get("body: shots", 0)) + Time.get_ticks_usec() - t_shots
 	if res.has("throw"):
 		_server_throw(p, f, res["throw"], throw_kind(res))
+	if res.get("punch", false):
+		_server_punch(p)
 	return res
+
+
+## A punch thrown (Loadout.punch_*; the weapon put away): the nearest other player square in front
+## within reach and in sight, not a teammate, takes Loadout.PUNCH_DAMAGE (a hit on the body, which a
+## vest eases). Returns the one hit, or null.
+func _server_punch(p: NetPlayer) -> NetPlayer:
+	var eye := p.eye_position()
+	var look := Hitscan.direction(p.yaw, p.pitch)
+	var best: NetPlayer = null
+	var best_d := Loadout.PUNCH_REACH
+	for id: int in players:
+		var q: NetPlayer = players[id]
+		if q == p or not q.alive or (tdm and tdm.team_of(id) == tdm.team_of(p.peer_id)):
+			continue
+		# The body's middle (lower lying or crouched: its eye less a little).
+		var body := q.eye_position() - Vector3(0.0, 0.35 if q.stance() == 0 else 0.15, 0.0)
+		var to := body - eye
+		var d := to.length()
+		if d > best_d or d < 0.01 or look.dot(to / d) < Loadout.PUNCH_CONE:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(eye, body)
+		ray.exclude = [p.get_rid(), q.get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			continue
+		best = q
+		best_d = d
+	if best:
+		var killed := _damage(p.peer_id, p, best, Loadout.PUNCH_DAMAGE, false, "fists")
+		_notify_hit(p.peer_id, false, killed)
+	return best
 
 
 ## One bullet (or pellet). `loud`: it carries the shot's sound and flash (the first pellet);
@@ -7550,6 +7584,13 @@ func _sample_input() -> NetInput:
 			_weapon_slot = {0: 2 if carry2 else 1, 2: 1, 1: 0}[_weapon_slot]
 		if _weapon_slot == 2 and not carry2:
 			_weapon_slot = 0
+		# The weapon put away (the fists up) with its key; any weapon key draws one again.
+		if Input.is_action_just_pressed("holster"):
+			_holster_on = not _holster_on
+		elif Input.is_action_just_pressed("weapon_primary") or Input.is_action_just_pressed("weapon_secondary") \
+				or Input.is_action_just_pressed("weapon_third") or Input.is_action_just_pressed("weapon_switch"):
+			_holster_on = false
+		f.buttons |= NetInput.HOLSTER if _holster_on else 0
 		f.buttons |= NetInput.SECONDARY if _weapon_slot == 1 else 0
 		f.buttons |= NetInput.WEAPON2 if _weapon_slot == 2 else 0
 		f.buttons |= NetInput.GRENADE if Input.is_action_pressed("grenade") else 0

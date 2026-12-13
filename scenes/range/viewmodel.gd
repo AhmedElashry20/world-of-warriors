@@ -33,13 +33,16 @@ const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
 ## the bottom edge on the owner's phone; tools/hold_shot.gd, kit 0, at 1230x540: the grip now at
 ## 0.83 across, just under the edge, the glove's knuckles and the trigger finger in, the weapon
 ## 10.4 % of the screen, 7.5 % before.)
-const CARBINE_HIP_OFFSET := Vector3(0.169, -0.033, -0.291)
+const CARBINE_HIP_OFFSET := Vector3(0.135, -0.05, -0.27)
 ## The shoulders go out after it, to the right and a little up, so the left hand reaches its place
 ## under the handguard (0.548 m from its shoulder, the arm reaching 0.55; short of it, the hand
 ## slides back with every sway of the rifle).
-const CARBINE_HIP_LEAN := Vector3(0.07, 0.03, -0.15)
+const CARBINE_HIP_LEAN := Vector3(0.04, 0.03, -0.15)
 ## The carbine's turn at the hip (HIP_ROT's: the others').
-const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
+## Since Dec 13 (the owner: "the first-person view feels as if the player comes from the side")
+## pointed nearly along the look, as PUBG Mobile's first-person view holds it: at 0.33 rad turned
+## in the muzzle crossed the screen to its left half and the rifle seemed to come from the right.
+const CARBINE_HIP_ROT := Vector3(0.04, 0.08, 0.08)
 ## The other long guns built from the pack (the marksman rifle and the owner's list: AK, MP5, M700
 ## and the rest) held the same way since Dec 11: the right wrist on the grip at CLASSIC_GRIP_AT
 ## (eye space, whatever the weapon's sights; classic_hip), turned in and canted, the butt off the
@@ -47,13 +50,13 @@ const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
 ## HIP_OFFSET: the marksman rifle's left hand 6 cm short of its handguard, 0.61 m from its shoulder
 ## for an arm of 0.55, floating under it; an iron-sighted AK or M14 so close that the left hand
 ## filled the picture and the rest of the rifle went off its bottom.)
-const CLASSIC_GRIP_AT := Vector3(0.207, -0.175, -0.387)
-const CLASSIC_HIP_ROT := Vector3(0.1, 0.3, 0.2)
+const CLASSIC_GRIP_AT := Vector3(0.175, -0.19, -0.37)
+const CLASSIC_HIP_ROT := Vector3(0.04, 0.08, 0.08)
 ## Their shoulders at the hip, after them (from SHOULDERS + LONG_GUN_LEAN).
 const CLASSIC_HIP_LEAN := Vector3(0.07, 0.04, -0.15)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
-const HIP_ROT := Vector3(0.04, 0.19, 0.1)
+const HIP_ROT := Vector3(0.02, 0.07, 0.06)
 ## Sprinting: the rifle carried across the body, canted (SPRINT_ROT.z) and turned in (SPRINT_ROT.y,
 ## of which 0.3 is used), the muzzle a little down. (Until Nov 21 lower and pointed further down,
 ## (0.05, -0.06, 0.05) and x -0.35: on the owner's phone only the sight's ring showed at the bottom,
@@ -735,6 +738,56 @@ static func crawl_hand(phase: float, crawl: float) -> float:
 	return crawl * smoothstep(0.0, 0.5, sin(TAU * phase))
 
 
+## Fists (the weapon put away): up in a guard before the chin, the left a little ahead; a punch
+## throws one out at the face ahead and back (NetPlayer.punch_reach), the hands closed.
+const FIST_RATE := 3.5
+const FIST_GUARD_R := Vector3(0.16, -0.18, -0.36)
+const FIST_GUARD_L := Vector3(-0.15, -0.15, -0.42)
+const FIST_PUNCH_R := Vector3(0.08, -0.11, -0.56)
+const FIST_PUNCH_L := Vector3(-0.08, -0.1, -0.58)
+## Below the view while coming up (m).
+const FIST_DROP := 0.35
+const FIST_FINGERS := Vector3(0.0, 0.15, -1.0)
+## The palms turned down and in (the backs of the hands and the knuckles seen, as a boxer's guard):
+## (Found on the render, tools/fp_shot.gd: these two signs show the backs of the hands.)
+const FIST_X_R := Vector3(0.5, 0.85, 0.0)
+const FIST_X_L := Vector3(0.5, -0.85, 0.0)
+const FIST_CURL := 1.6
+const FIST_THUMB := 1.0
+var _fists := 0.0
+var _fist_hid := false
+
+
+func _fist_hands(player: NetPlayer) -> void:
+	var on := _fists > 0.5
+	if on != _fist_hid:
+		_fist_hid = on
+		_root.visible = not on and not _med_hid
+	if _grip_pose and _grip_pose.hands.size() > 1:
+		var c := smoothstep(0.5, 0.7, _fists)
+		_grip_pose.hands[0]["curl"] = lerpf(FINGER_CURL, FIST_CURL, c)
+		_grip_pose.hands[0]["thumb_curl"] = lerpf(THUMB_CURL, FIST_THUMB, c)
+		_grip_pose.hands[1]["curl"] = lerpf(float(_grip_pose.hands[1]["curl"]), FIST_CURL, c)
+		_grip_pose.hands[1]["thumb_curl"] = lerpf(float(_grip_pose.hands[1]["thumb_curl"]), FIST_THUMB, c)
+	if not on:
+		return
+	# (Kept out of view also if a weapon came into the hands meanwhile: one picked up.)
+	_root.visible = false
+	var lo := player.loadout
+	var reach := NetPlayer.punch_reach(1.0 - lo.punch_left / Loadout.PUNCH_TIME) if lo.punch_left > 0.0 else 0.0
+	var drop := Vector3(0.0, -FIST_DROP * (1.0 - smoothstep(0.5, 1.0, _fists)), 0.0)
+	var r := FIST_GUARD_R + drop
+	var l := FIST_GUARD_L + drop
+	if lo.punch_side == 0:
+		r = r.lerp(FIST_PUNCH_R, reach)
+	else:
+		l = l.lerp(FIST_PUNCH_L, reach)
+	var inv := transform.affine_inverse()
+	var b := transform.basis.inverse()
+	_right_target.transform = Transform3D(_hand_basis(b * FIST_FINGERS, b * FIST_X_R).orthonormalized(), inv * r)
+	_left_target.transform = Transform3D(_hand_basis(b * FIST_FINGERS, b * FIST_X_L).orthonormalized(), within_reach(inv * l, true))
+
+
 func _crawl_hand() -> void:
 	var k := ease(crawl_hand(_crawl_phase, _crawl), -1.6)
 	if k <= 0.0:
@@ -957,7 +1010,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 			draw = maxf(draw, down)
 	if med_away != _med_hid:
 		_med_hid = med_away
-		_root.visible = not med_away
+		_root.visible = not med_away and not _fist_hid
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# Knocked down: the weapon put away (it stayed up, ready, though it cannot fire); the crawl's
@@ -969,6 +1022,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# Reviving a teammate: the weapon down out of the way, the hands on them below the view.
 	_revive_fp = move_toward(_revive_fp, 1.0 if player.reviving() else 0.0, dt * 4.0)
 	draw = maxf(draw, _revive_fp)
+	# The weapon put away (Loadout.holstered): it goes down and out of view, then the fists come up
+	# (_fist_hands); drawn again, the reverse.
+	_fists = move_toward(_fists, 1.0 if player.loadout.holstered else 0.0, dt * FIST_RATE)
+	draw = maxf(draw, smoothstep(0.0, 0.5, _fists))
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
 	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
@@ -1220,6 +1277,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_crawl_hand()
 	_med_hands(player)
 	_bandage_hands(player)
+	_fist_hands(player)
 	place_arms()
 
 	_flash_t -= dt

@@ -73,6 +73,8 @@ const BUTTONS := [
 	["grenade", Vector2(0.735, 0.72), 30.0],
 	["smoke", Vector2(0.695, 0.6), 22.0],
 	["swap", Vector2(0.78, 0.47), 30.0],
+	# The weapon put away, the fists up (the fire button then punches): PUBG's holster.
+	["fists", Vector2(0.78, 0.355), 24.0],
 	["use", Vector2(0.655, 0.72), 30.0],
 	["heal", Vector2(0.6, 0.6), 26.0],
 	["boost", Vector2(0.6, 0.475), 22.0],
@@ -119,6 +121,9 @@ var proning := false
 var firing := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
+## The weapon put away (the "fists" button; NetInput.HOLSTER). The swap button or a weapon slot
+## tapped draws it again.
+var holster := false
 ## The second long gun in the hands (when `secondary` is not set).
 var weapon2 := false
 ## Whether a second long gun is carried (set by the HUD).
@@ -288,6 +293,8 @@ func buttons() -> int:
 	if _falcon:
 		b |= NetInput.FALCON
 	_falcon = false
+	if holster:
+		b |= NetInput.HOLSTER
 	if secondary:
 		b |= NetInput.SECONDARY
 	elif weapon2:
@@ -365,17 +372,23 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_boost = true
 				"falcon":
 					_falcon = true
+				"fists":
+					holster = not holster
 				"swap":
-					# Round the weapons carried: the first long gun, the second, the pistol.
-					var two: bool = carry2.call() if carry2.is_valid() else false
-					if secondary:
-						secondary = false
-						weapon2 = false
-					elif weapon2 or not two:
-						weapon2 = false
-						secondary = true
+					# Drawn again from the fists: the weapon that was put away comes back out.
+					if holster:
+						holster = false
 					else:
-						weapon2 = true
+						# Round the weapons carried: the first long gun, the second, the pistol.
+						var two: bool = carry2.call() if carry2.is_valid() else false
+						if secondary:
+							secondary = false
+							weapon2 = false
+						elif weapon2 or not two:
+							weapon2 = false
+							secondary = true
+						else:
+							weapon2 = true
 				"grenade":
 					grenade_ready = not grenade_ready
 				"smoke":
@@ -629,7 +642,7 @@ func _draw() -> void:
 		var edge_b := Color(edge, edge.a * _btn_alpha)
 		if editing and (_dragging.values().has(b[0]) or b[0] == picked):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
-		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) \
+		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) or (b[0] == "fists" and holster) \
 				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash)) \
 				or (b[0] == "talk" and talking)
 		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
@@ -886,6 +899,15 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_circle(c + Vector2(-r * 0.6, -r * 0.05), r * 0.2, col)
 			draw_line(c + Vector2(-r * 0.38, r * 0.12), c + Vector2(r * 0.8, r * 0.22), col, w * 1.3, true)
 			draw_line(c + Vector2(-r * 0.3, r * 0.14), c + Vector2(-r * 0.45, r * 0.45), col, w, true)
+		"fists":
+			# A closed fist seen from the front: four knuckles over the folded fingers, the thumb across.
+			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.42), Vector2(r * 1.0, r * 0.84)), col, false, w, true)
+			for k in 3:
+				var kx := -r * 0.5 + (k + 1) * r * 0.25
+				draw_line(c + Vector2(kx, -r * 0.42), c + Vector2(kx, -r * 0.05), col, w * 0.8, true)
+			draw_line(c + Vector2(-r * 0.5, r * 0.12), c + Vector2(r * 0.2, r * 0.12), col, w, true)
+			draw_line(c + Vector2(-r * 0.3, r * 0.42), c + Vector2(-r * 0.3, r * 0.72), col, w, true)
+			draw_line(c + Vector2(r * 0.3, r * 0.42), c + Vector2(r * 0.3, r * 0.72), col, w, true)
 		"use":
 			# An open hand: the palm, four fingers and the thumb.
 			draw_circle(c + Vector2(0, r * 0.28), r * 0.36, col)
