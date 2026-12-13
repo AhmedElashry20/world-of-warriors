@@ -1171,9 +1171,14 @@ func respawn(at: Vector3) -> void:
 	history.clear()
 
 
-## Client: visual kick for one of our own shots.
+## Client: visual kick for one of our own shots (the camera only; the aim's recoil is WeaponSim's).
+## SHOT_KICK turns a weapon's camera_punch into the spring's push: at 9 a rifle's shot moved the
+## view 0.1 degree at most, too little to feel; now about 0.27 (the owner, Dec 13: the fire button felt weak).
+const SHOT_KICK := 30.0
+
+
 func kick(strength: float) -> void:
-	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * 9.0
+	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * SHOT_KICK
 
 
 func _process(dt: float) -> void:
