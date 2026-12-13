@@ -22,6 +22,12 @@ const DATA := "res://data/maps/%s.json"
 const CHUNK := 100.0
 ## The props' squares in the modern Gulf cities (_instances).
 const MODERN_CHUNK := 250.0
+## The walls' squares in Bur Dubai and Deira: their close-packed blocks in seven plasters, in 100 m
+## squares, drew 58 batches of walls in a street view (tools/draw_cost.gd, Dec 13). (The walls
+## only: the facades' meshes keep their squares, their levels of detail chosen by a mesh's size.)
+const GULF_WALL_CHUNK := 200.0
+func _wall_chunk() -> float:
+	return GULF_WALL_CHUNK if String(data.get("style", "")) == "gulf" else CHUNK
 ## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
 ## many metres a side and material: twice CHUNK, a quarter of the draw calls (Riyadh's street view drew
 ## 85 of its 400 for them) and the same triangles, the same look.
@@ -348,6 +354,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	if data.get("grown", false) and not server_only:
 		props.merge(load("res://scenes/maps/styles/riyadh_city.gd").dress(self))
 		_build_lap("riyadh_dress")
+	# (Bur Dubai's and Deira's streets where a player lands: shades, bins, name plates, wear.)
+	if String(data.get("style", "")) == "gulf":
+		props["street_dress"] = GulfStyle.street_dress(self)
+		_build_lap("gulf_street_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
 		_grass_draw(_grass_job)
@@ -488,6 +498,11 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+			# (Bur Dubai's and Deira's windows end nearer: _facade_reach.)
+			if String(data.get("style", "")) == "gulf":
+				_near_facades.append(mi)
+				mi.visibility_range_end = _facade_reach(detail_distance)
+				continue
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:
 				mi.visibility_range_end = detail_distance
@@ -1101,6 +1116,14 @@ var _haze_mats: Array[ShaderMaterial] = []
 var _proxy_mat: ShaderMaterial
 ## The district's own buildings' meshes (chunks, facades): their visibility ends at detail_distance.
 var _detail_nodes: Array[GeometryInstance3D] = []
+## Bur Dubai's and Deira's windows, doors and shutters (the facades' meshes): drawn to
+## GULF_FACADE_REACH metres, their walls on to detail_distance. Down the old towns' streets a window
+## past that is a pixel or two; their facades' squares cost about 90 draw calls of a street view, a
+## third of them past it (tools/draw_cost.gd, Dec 13).
+var _near_facades: Array[GeometryInstance3D] = []
+const GULF_FACADE_REACH := 200.0
+func _facade_reach(d: float) -> float:
+	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
 var _proxy_jobs := {}
@@ -1156,6 +1179,9 @@ func set_view(d: float) -> void:
 	for n in _detail_nodes:
 		if is_instance_valid(n):
 			n.visibility_range_end = d
+	for n in _near_facades:
+		if is_instance_valid(n):
+			n.visibility_range_end = _facade_reach(d)
 	if _proxy_mat:
 		_proxy_mat.set_shader_parameter("detail", d)
 	if d > 0.0 and _flat_nodes.is_empty():
@@ -1684,7 +1710,8 @@ func _buildings() -> void:
 		# (And Tripoli's: the Arch of Marcus Aurelius, styles/maghrebi.gd.)
 		if String(data.get("style", "")) == "maghrebi" and MaghrebiStyle.landmark(self, b, poly, faces):
 			continue
-		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
+		var wc := _wall_chunk()
+		var key := "%d_%d_%s" % [floori(c.x / wc), floori(c.y / wc), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
 		_proxy_key = key if kind != "roof" else ""
 		var mean := _wall_mean(mat) if not server_only else Color.WHITE
@@ -6640,8 +6667,9 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## `colours`: each instance's colour, given (overrides `vary`).
 func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
 	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
-	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few.)
-	if cell == CHUNK and String(data.get("style", "")) == "gulf_modern":
+	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few. Bur
+	# Dubai's and Deira's palm-lined streets the same: 51 draw calls of palm trunks in one view.)
+	if cell == CHUNK and String(data.get("style", "")) in ["gulf_modern", "gulf"]:
 		cell = MODERN_CHUNK
 	var chunks := {}
 	var tints := {}
@@ -8029,9 +8057,17 @@ func _parked_cars() -> void:
 	var pickup_cols: Array[Color] = []
 	var paints := [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.7, 0.71, 0.72), Color(0.12, 0.12, 0.13),
 		Color(0.8, 0.74, 0.6), Color(0.45, 0.47, 0.5), Color(0.5, 0.12, 0.1), Color(0.2, 0.26, 0.38)]
+	# (Deira's and Bur Dubai's lanes, 7 to 12 m, are lined with cars too, one side, half up on the
+	# kerb: GulfStyle.LANE_CARS, round the fighting area only.)
+	var gulf_lanes := String(data.get("style", "")) == "gulf"
+	var lane_area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(GulfStyle.LANE_CARS)
+	var si := -1
 	for st: Dictionary in data["streets"]:
+		si += 1
 		var w := float(st["width"])
-		if w < 12.0 or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"]:
+		var lane := gulf_lanes and w >= 7.0 and w < 12.0
+		if (w < 12.0 and not lane) or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"] \
+				or (lane and String(st["kind"]) == "service"):
 			continue
 		var pts: Array = st["pts"]
 		for i in pts.size() - 1:
@@ -8040,12 +8076,14 @@ func _parked_cars() -> void:
 			var d := a.distance_to(b)
 			if d < 8.0:
 				continue
+			if lane and not (lane_area.has_point(a) or lane_area.has_point(b)):
+				continue
 			var dir := (b - a) / d
 			var side := Vector2(dir.y, -dir.x)
 			var t := 4.0
 			while t < d - 4.0:
-				for sgn: float in [-1.0, 1.0]:
-					var spot := a + dir * t + side * sgn * (w * 0.5 - 1.15)
+				for sgn: float in ([1.0 if si % 2 == 0 else -1.0] if lane else [-1.0, 1.0]):
+					var spot := a + dir * t + side * sgn * (w * 0.5 - (0.85 if lane else 1.15))
 					var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
 					if h % 100 >= 40:
 						continue

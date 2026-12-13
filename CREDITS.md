@@ -175,7 +175,11 @@ Building Footprints (2026-02-03 release, UnitedArabEmirates tile 123023130, ODbL
 each city in tools/maps/footprints/); the creek and the Gulf are worked out from where those
 footprints and the OpenStreetMap streets and buildings credited above leave the ground open, and
 the streets past each district where the map has none follow the gaps between the footprints; the
-rest (where both are missing) is generated.
+rest (where both are missing) is generated. The streets' dress where a player lands (the shops'
+fabric shades, the municipality's bins, the cartons and bags by them, the street-name plates,
+the oil stains, sand and litter) is drawn by code for World of Warriors (styles/gulf.gd
+street_dress), no model or picture of anyone's; the plates' names are OpenStreetMap's credited
+above, set in IBM Plex Sans Arabic (credited above).
 
 Baghdad (data/maps/baghdad.json, data/maps/baghdad_skyline.json): streets, names, landmarks and
 mapped buildings from OpenStreetMap, © OpenStreetMap contributors, under the Open Data Commons Open
