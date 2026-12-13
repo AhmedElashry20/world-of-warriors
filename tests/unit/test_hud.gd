@@ -235,3 +235,23 @@ func test_nearby_pictures() -> void:
 	for kind in [101, 106, 107, 108, 109, 110, 112, 113]:
 		check(HudNearby.picture_file(kind, 0) != "", "kind %d has a picture" % kind)
 	check_eq(HudNearby.picture_file(0, 0), "", "a gun: its own model's picture instead")
+
+
+## Out of the fight (watching after a fall): only pause, the map and the mic; no stick to take.
+func test_out_of_the_fight_buttons() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.can_talk = true
+	t.out = true
+	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).map(func(b: Array) -> String: return b[0])
+	check(not "fire" in seen and not "aim" in seen and not "jump" in seen and not "crouch" in seen, "no weapon or stance buttons while watching (%s)" % [seen])
+	check("pause" in seen, "pause stays")
+	t._touch(1, Vector2(200, 500), true)
+	check(t._stick_finger < 0 and t.move == Vector2.ZERO, "a thumb on the left takes no stick")
+	t._touch(1, Vector2(200, 500), false)
+	t.editing = true
+	check(t._shows("fire"), "laying the buttons out, they are all there")
+	t.out = false
+	t.editing = false
+	check(t._shows("fire"), "back in the fight: the buttons are back")
+	t.free()
