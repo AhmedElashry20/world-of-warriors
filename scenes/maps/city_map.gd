@@ -274,6 +274,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.dress(self)
 		_build_lap("_baghdadi_dress")
+	if String(data.get("style", "")) == "maghrebi":
+		MaghrebiStyle.dress(self)
+		_build_lap("_maghrebi_dress")
 	# The grass worked out beside the rest (it reads the buildings and doorways, all known now; the
 	# buildings' index made here first, on this thread).
 	if not server_only:
@@ -1661,6 +1664,9 @@ func _buildings() -> void:
 				mat = MaghrebiStyle.look(String(b["look"]), mat)
 			else:
 				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
+		# (Tripoli's Red Castle in its own plaster: styles/maghrebi.gd.)
+		elif kind == "fort" and String(data.get("style", "")) == "maghrebi":
+			mat = MaghrebiStyle.castle(b, mat)
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
 		elif style_gulf and kind == "house" and GulfStyle.coral(b):
 			mat = GulfStyle.coral_wall()
@@ -1671,6 +1677,9 @@ func _buildings() -> void:
 			continue
 		# (And Baghdad's: Al-Qishla and Al-Mustansiriya, styles/baghdadi.gd.)
 		if style_baghdadi and BaghdadiStyle.landmark(self, b, poly, faces):
+			continue
+		# (And Tripoli's: the Arch of Marcus Aurelius, styles/maghrebi.gd.)
+		if String(data.get("style", "")) == "maghrebi" and MaghrebiStyle.landmark(self, b, poly, faces):
 			continue
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)

@@ -1058,6 +1058,20 @@ def main():
         osm_polys = [b["poly"] for b in buildings]
     kept = dropped = on_road = 0
     osm_centres = [centre(op) for op in osm_polys]
+    named_shapes = []
+    try:
+        import shapely.geometry as sg
+        for b in buildings:
+            if b.get("name") or b.get("name_ar"):
+                shp = sg.Polygon(b["poly"]).buffer(0)
+                named_shapes.append((shp.bounds, shp))
+    except ImportError:
+        pass
+
+    def over_half(poly, shp):
+        p = sg.Polygon(poly).buffer(0)
+        cut = p.intersection(shp).area
+        return cut > 0.25 * min(p.area, shp.area)
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:
         for line in f:
             feat = json.loads(line)
@@ -1077,6 +1091,11 @@ def main():
             # down in).
             xs, zs = [q[0] for q in poly], [q[1] for q in poly]
             if any(min(xs) <= oc[0] <= max(xs) and min(zs) <= oc[1] <= max(zs) and point_in(oc, poly) for oc in osm_centres):
+                dropped += 1
+                continue
+            # Nor one half over a named landmark (Tripoli's Arch of Marcus Aurelius had a 122 m2
+            # outline over half of it, a house standing in its arches).
+            if named_shapes and any(min(xs) < nb[2] and max(xs) > nb[0] and min(zs) < nb[3] and max(zs) > nb[1] and over_half(poly, ns) for nb, ns in named_shapes):
                 dropped += 1
                 continue
             # (Deeper than 0.8 m for these: a 3.5 m wide outline lying along a Tripoli street, its
