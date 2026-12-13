@@ -3721,6 +3721,11 @@ func _openings_material() -> ShaderMaterial:
 						var suffix := "tex" if map == "diff" else map
 						_openings.set_shader_parameter("%s_%s" % [prefix, suffix], load(dpath))
 		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
+		# (Bur Dubai's and Deira's shop glass on every street: the rooms behind lit at 0.6 read as
+		# bright white empty houses seen from the street, the owner, Dec 13. styles/gulf.gd.)
+		if String(data.get("style", "")) == "gulf":
+			_openings.set_shader_parameter("inside_light", GulfStyle.INSIDE_LIGHT)
+			_openings.set_shader_parameter("shop_goods", 1.0)
 	return _openings
 
 
@@ -3916,7 +3921,17 @@ var shop_shutters_down := 0
 ## [model, its place, its quarter, its number 0-99]; how many in a hundred are shut by the
 ## quarter's mood (all where it has turned hostile, few where it is at peace).
 var shutter_bays: Array = []
-var _shutter_mm: Array[MultiMesh] = [null, null]
+## (One multimesh a model and SHUTTER_CELL square, drawn to SHUTTER_RANGE from its middle: one a
+## model over the whole fighting area was drawn whole whenever any of it was in view, every
+## shutter in the district, 540 thousand triangles a frame in Deira, 240 thousand in Bur Dubai,
+## the owner's stutter there, Dec 13.) Vector3i(model, cell x, cell z) -> MultiMesh.
+const SHUTTER_CELL := 128.0
+const SHUTTER_RANGE := 150.0
+var _shutter_mm: Dictionary = {}
+
+
+static func _shutter_key(model: int, at: Vector3) -> Vector3i:
+	return Vector3i(model, floori(at.x / SHUTTER_CELL), floori(at.z / SHUTTER_CELL))
 const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly": 12}
 
 
@@ -3924,17 +3939,16 @@ const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly
 ## Vector2i) -> String; none: every quarter calm). The shut ones are the multimeshes' first
 ## instances, the rest not drawn. Returns how many are down.
 func set_shutters(mood_of := Callable()) -> int:
-	var lists: Array = [[], []]
+	var lists := {}
+	shop_shutters_down = 0
 	for b: Array in shutter_bays:
 		var mood: String = mood_of.call(b[2]) if mood_of.is_valid() else "calm"
 		if int(b[3]) < int(SHUT_BY_MOOD.get(mood, SHUT_SHARE)):
-			(lists[b[0]] as Array).append(b[1])
-	shop_shutters_down = (lists[0] as Array).size() + (lists[1] as Array).size()
-	for m in _shutter_mm.size():
-		var mm := _shutter_mm[m]
-		if mm == null:
-			continue
-		var list: Array = lists[m]
+			(lists.get_or_add(_shutter_key(b[0], (b[1] as Transform3D).origin), []) as Array).append(b[1])
+			shop_shutters_down += 1
+	for key: Vector3i in _shutter_mm:
+		var mm: MultiMesh = _shutter_mm[key]
+		var list: Array = lists.get(key, [])
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		mm.visible_instance_count = list.size()
@@ -4026,20 +4040,28 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 				shop_signs_hung += 1
 	if not server_only:
-		# One multimesh a model over every bay it could cover; set_shutters says which are down.
-		for model in SHUTTERS.size():
-			var path: String = SHUTTERS[model][0]
-			var n := shutter_bays.filter(func(b: Array) -> bool: return b[0] == model).size()
-			if n == 0 or not ResourceLoader.exists(path):
+		# One multimesh a model and square over every bay it could cover, drawn near only;
+		# set_shutters says which are down.
+		_shutter_mm.clear()
+		var counts := {}
+		for b: Array in shutter_bays:
+			var key := _shutter_key(b[0], (b[1] as Transform3D).origin)
+			counts[key] = int(counts.get(key, 0)) + 1
+		for key: Vector3i in counts:
+			var path: String = SHUTTERS[key.x][0]
+			if not ResourceLoader.exists(path):
 				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = load(path)
-			mm.instance_count = n
+			mm.instance_count = counts[key]
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
+			mi.visibility_range_end = SHUTTER_RANGE
 			add_child(mi)
-			_shutter_mm[model] = mm
+			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
+			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
+			_shutter_mm[key] = mm
 	set_shutters()
 
 

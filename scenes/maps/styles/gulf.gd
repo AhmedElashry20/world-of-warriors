@@ -679,6 +679,13 @@ const HERITAGE := {"dubai": Rect2(20.0, -200.0, 300.0, 270.0)}
 const NOT_SIGNS := [9]
 
 
+## How bright the rooms behind the windows and the shop glass are by day (openings.gdshader's
+## inside_light, 0.6 elsewhere): from the sunlit street a shop or a flat behind glass is dim, and
+## at 0.6 the shop rows' rooms read as bright white empty houses, open to the street (the owner,
+## Dec 13: "some houses show from the inside").
+const INSIDE_LIGHT := 0.32
+
+
 static func shop_building(map: Node, b: Dictionary) -> bool:
 	if String(b.get("kind", "")) not in ["house", "commercial"] or int(b.get("levels", 1)) < 2:
 		return false
