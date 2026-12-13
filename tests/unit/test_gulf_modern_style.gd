@@ -92,3 +92,32 @@ func test_sea_fountain() -> void:
 		var at := Vector2(marks[0]["at"][0], marks[0]["at"][1])
 		check(c._in_water(at), "jeddah_hamra: the fountain stands in the sea (%s)" % at)
 	c.free()
+
+
+## Where a player lands in the three modern districts (styles/gulf_street.gd): the real streets'
+## name plates, traffic lights, bins, hydrants, cabinets, shelters and litter, in two meshes; none
+## of it in a building, and the plates' streets among the district's own.
+func test_street_things() -> void:
+	for city: String in ["riyadh_olaya", "abudhabi", "jeddah_hamra"]:
+		var c := CityMap.new()
+		c.build(city, false)
+		var p := c.props
+		print("  %s street things: %s" % [city, {"plates": p.get("plates"), "lights": p.get("lights"), "bins": p.get("bins"), "hydrants": p.get("hydrants"), "cabinets": p.get("cabinets"), "shelters": p.get("shelters"), "litter": p.get("litter")}])
+		check(int(p.get("plates", 0)) >= 4 and int(p.get("bins", 0)) >= 10 and int(p.get("litter", 0)) >= 100,
+			"%s: street plates (%d), bins (%d) and litter (%d) where a player lands" % [city, p.get("plates", 0), p.get("bins", 0), p.get("litter", 0)])
+		var meshes := c.find_children("Street*", "MeshInstance3D", false, false)
+		check(not meshes.is_empty() and meshes.size() <= 40, "%s: in %d meshes" % [city, meshes.size()])
+		# (In squares: a range is measured from the middle of a mesh, so none may span the area.)
+		var widest := 0.0
+		for m: MeshInstance3D in meshes:
+			var box := m.mesh.get_aabb()
+			widest = maxf(widest, maxf(box.size.x, box.size.z))
+		check(widest <= 135.0, "%s: no square wider than %.0f m" % [city, widest])
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+	var s := CityMap.new()
+	s.build("abudhabi", true)
+	check(s.find_children("Street*", "MeshInstance3D", false, false).is_empty(), "abudhabi: none on the server")
+	s.free()

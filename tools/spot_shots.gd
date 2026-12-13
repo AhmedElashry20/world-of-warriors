@@ -53,6 +53,36 @@ const VIEWS := {
 		["ahmed_pacha", "building", "دار أحمد باشا", 0.0],
 		["martyrs", "building", "Place des Martyrs", 0.0],
 	],
+	"riyadh_olaya": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
+	],
+	"abudhabi": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
+	],
+	"jeddah_hamra": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
+	],
 }
 
 ## A city with no views of its own: from the plane high, at the jump, and low over the roofs.
@@ -255,6 +285,47 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# Where a player lands: the `from`-th widest street within 220 m of the play centre, from
+		# its point nearest the centre (a grown city's named streets run far out of the play area).
+		"near":
+			var pc := city.play_centre()
+			var found: Array = []
+			for st: Dictionary in city.data["streets"]:
+				var sp: Array = st["pts"]
+				var best := -1
+				var bd := INF
+				for j in sp.size() - 1:
+					var d := Vector2(sp[j][0], sp[j][1]).distance_to(pc)
+					if d < bd:
+						bd = d
+						best = j
+				if best >= 0 and bd < 220.0:
+					found.append([float(st.get("width", 7.0)), bd, sp, best])
+			found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0] or (x[0] == y[0] and x[1] < y[1]))
+			var k := int(v[3])
+			if k >= found.size():
+				return []
+			var sp2: Array = found[k][2]
+			var j2: int = found[k][3]
+			var a := Vector2(sp2[j2][0], sp2[j2][1])
+			var b := Vector2(sp2[j2 + 1][0], sp2[j2 + 1][1])
+			var side := (b - a).normalized().orthogonal() * float(found[k][0]) * 0.35
+			return [Vector3(a.x + side.x, 1.7, a.y + side.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# By one of the things the map noted (`what` "plates" or "lights" of its "street_spots",
+		# styles/gulf_street.gd: [where, the street's way]), the `from`-th, from 7 m up the street.
+		"thing":
+			var all: Dictionary = city.get_meta("street_spots", {})
+			var list: Array = all.get(v[2], [])
+			if int(v[3]) >= list.size():
+				return []
+			var p: Vector2 = list[int(v[3])][0]
+			var d: Vector2 = list[int(v[3])][1]
+			var eye := p - d * 7.0 - d.orthogonal() * 1.5
+			if (list[int(v[3])] as Array).size() > 2:
+				# (From the street it stands by: up it 6 m, halfway out from its middle.)
+				var c: Vector2 = list[int(v[3])][2]
+				eye = c - d * 6.0 + (p - c) * 0.5
+			return [Vector3(eye.x, 1.7, eye.y), Vector3(p.x, 2.4, p.y)]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.
 		"beside":

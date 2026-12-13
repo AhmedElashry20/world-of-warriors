@@ -1,0 +1,29 @@
+{
+ "cols": 4,
+ "rows": 6,
+ "white": 22,
+ "cells": {
+  "Abi Al Mafakher Al Hamawi|شارع أبي المفاخر الحموي": 0,
+  "Abi Nezar Al Jammal|أبي نزار الجمال": 1,
+  "Al Demeshqi|الدمشقي": 2,
+  "Al Harbee|الحربي": 3,
+  "Al Olaya Street|شارع العليا": 4,
+  "Al Olaya|العليا": 5,
+  "Al Orouba|العروبة": 6,
+  "Al Safwa|شارع الصفوي": 7,
+  "Al Thumama Valley|وادي الثمامة": 8,
+  "Al Uaroba Branch Road|طريق العروبة الفرعي": 9,
+  "Al Uaroba Road|طريق العروبة": 10,
+  "Haneefa Valley|وادي حنيفة": 11,
+  "Hauta Bin Tamim Street|شارع حوطة بني تميم": 12,
+  "Hilal Bin Omaya|شارع هلال بن أمية": 13,
+  "Ibn Ayas Al Kinani|شارع ابن إياس الكناني": 14,
+  "Ibn Sahim|ابن سحيم": 15,
+  "King Fahad Branch Road|طريق الملك فهد الفرعي": 16,
+  "King Fahd Road|طريق الملك فهد": 17,
+  "Methfer Al Sawadi|شارع مظفر السوادي": 18,
+  "No. 94|رقم 94": 19,
+  "Sayedat Al Roasa|سيدة الرؤساء": 20,
+  "Wadi Al Awsat|وادي الأوسط": 21
+ }
+}
