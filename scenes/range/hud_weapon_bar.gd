@@ -118,6 +118,8 @@ func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bol
 ## amber when earned on this life.
 var _streak_tex := {}
 var _flash_icon: Texture2D
+## The bandage's and the first-aid kit's pictures for the meds chip.
+var _med_icons: Array[Texture2D] = []
 func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 	var tdm: Variant = session.get("tdm")
 	if tdm == null:
@@ -269,16 +271,25 @@ func _draw() -> void:
 	else:
 		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
 	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
-	# The meds carried, right of the throwable (PUBG's): bandages and first-aid kits, a cross and
-	# the counts.
-	var mx := x0 + width + 8.0 * s
-	var med := Color(0.86, 0.3, 0.28, 0.95 if l.bandages + l.kits > 0 else 0.35)
-	draw_rect(Rect2(Vector2(mx + 4.0 * s, y0 + slot.y * 0.5 - 9.0 * s), Vector2(6.0 * s, 18.0 * s)), med)
-	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
-	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
-	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7)))
+	# The meds carried, right of the throwable, as a round chip like it (PUBG's): the bandage's
+	# picture (the kit's when only kits are left) and its count, the kits' count in a small badge
+	# on its rim. (A red cross with "3" over "+1" beside it read as a sum.)
+	var mc := Vector2(x0 + width + 8.0 * s + CHIP * s * 0.5, cc.y)
+	var has_meds := l.bandages + l.kits > 0
+	draw_circle(mc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
+	draw_arc(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	var only_kits := l.bandages <= 0 and l.kits > 0
+	if _med_icons.is_empty():
+		_med_icons = [load("res://assets/ui/icons/bandage.png"), load("res://assets/ui/icons/first_aid.png")]
+	var mside := CHIP * s * 0.5
+	_later.append(draw_texture_rect.bind(_med_icons[1 if only_kits else 0], Rect2(mc - Vector2(mside * 0.62, mside * 0.6), Vector2(mside, mside)), false, Color(1, 1, 1, 0.9 if has_meds else 0.3)))
+	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
+	if l.kits > 0 and not only_kits:
+		var kb := mc + Vector2(CHIP * 0.32, -CHIP * 0.3) * s
+		draw_circle(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95))
+		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(11 * s), Color.WHITE))
 	# Syringes and pills, when carried: their pictures, small, with the count.
-	var sx := mx + 44.0 * s
+	var sx := mc.x + CHIP * s * 0.5 + 8.0 * s
 	for pair: Array in [[112, l.syringes], [113, l.pills]]:
 		if int(pair[1]) <= 0:
 			continue

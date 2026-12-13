@@ -61,6 +61,10 @@ func _run() -> void:
 	me.helmet = 34.0
 	me.helmet_level = 1
 	me.loadout.boost = Loadout.BOOST_MAX * 0.6
+	# (Some meds carried: --wow-ui-meds, for the meds chip by the throwable.)
+	if GameState.cli.has("ui-meds"):
+		me.loadout.bandages = 4
+		me.loadout.kits = 1
 	await get_tree().create_timer(1.0).timeout
 	me.hp = me.hp * 0.62
 	await get_tree().create_timer(0.2).timeout
