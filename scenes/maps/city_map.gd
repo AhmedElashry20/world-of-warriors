@@ -1707,6 +1707,9 @@ func _proxy_ring(at: Vector2, r: float, y0: float, y1: float, sides: int) -> voi
 const LIME := Color(0.82, 0.8, 0.76)
 static func _wall_mean(mat: Material) -> Color:
 	var sm := mat as ShaderMaterial
+	# (A wall drawn by its shader alone gives its own: GulfStyle.glass_wall.)
+	if sm and sm.get_shader_parameter("far_mean") is Color:
+		return sm.get_shader_parameter("far_mean")
 	var tex: Texture2D = sm.get_shader_parameter("albedo_tex") if sm else null
 	if tex == null:
 		return Color(0.25, 0.2, 0.15)
@@ -1917,7 +1920,9 @@ func _buildings() -> void:
 		if st and String(data.get("style", "")) == "gulf" and kind == "house" and GulfStyle.wind_tower(b, c, foot):
 			_wind_tower(st, faces, poly, h)
 			towers_new = true
-		if not server_only:
+		# (The modern districts' glass towers: their curtain walls are the wall's shader alone,
+		# styles/gulf_glass.gdshader, no windows' geometry.)
+		if not server_only and not (style_modern and not enter and GulfStyle.curtain(b)):
 			# The windows, doors and the like are drawn later on worker threads (see
 			# _start_facades): about 9 of Cairo's 12 s of building.
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]

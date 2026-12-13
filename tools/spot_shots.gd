@@ -142,6 +142,7 @@ const VIEWS := {
 		["cultural_air", "walk", "cultural_air", 0],
 		["artisans", "walk", "artisans", 0],
 		["tower", "walk", "tower", 0],
+		["glass_near", "point", "", [420.0, 30.0, 40.0, 565.0, 110.0, -99.0]],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],
@@ -270,6 +271,10 @@ func _run() -> void:
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
 			_breakdown(cam, String(v[0]))
+		# (WOW_SPOT_ABLATE=1: what each kind of mesh really costs in this view: hidden one kind at a
+		# time, the frame's primitives and draw calls measured again.)
+		if OS.get_environment("WOW_SPOT_ABLATE") == "1":
+			await _ablate(String(v[0]), pr, dc)
 		if env:
 			env.fog_density = fog[0]
 			env.fog_height_density = fog[1]
@@ -280,6 +285,10 @@ func _run() -> void:
 func _breakdown(cam: Camera3D, view: String) -> void:
 	var planes := cam.get_frustum()
 	var groups := {}
+	# (WOW_SPOT_TRIS=1: the same groups by their triangles, at full detail, multimeshes times their
+	# instances: an upper bound on what each sends, to see where the primitives come from.)
+	var tris := {}
+	var count_tris := OS.get_environment("WOW_SPOT_TRIS") == "1"
 	var stack: Array[Node] = [get_tree().root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -322,14 +331,82 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 				if want != "" and want in k2:
 					print("SPOT %s list %s size=%s at=%s dist=%d" % [view, k2, box.size.snapped(Vector3.ONE), box.get_center().snapped(Vector3.ONE), int(cam.global_position.distance_to(box.get_center()))])
 				groups[k2] = int(groups.get(k2, 0)) + 1
+				if count_tris and mesh:
+					tris[k2] = int(tris.get(k2, 0)) + _tris(mesh, i) * (((g as MultiMeshInstance3D).multimesh.visible_instance_count if (g as MultiMeshInstance3D).multimesh.visible_instance_count >= 0 else (g as MultiMeshInstance3D).multimesh.instance_count) if g is MultiMeshInstance3D else 1)
 			continue
 		groups[key] = int(groups.get(key, 0)) + surf
+		if count_tris:
+			var mesh2: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+			var many := 1
+			if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+				var mm := (g as MultiMeshInstance3D).multimesh
+				many = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			for i in (mesh2.get_surface_count() if mesh2 else 0):
+				tris[key] = int(tris.get(key, 0)) + _tris(mesh2, i) * many
 	var keys := groups.keys()
 	keys.sort_custom(func(a, b): return groups[a] > groups[b])
 	var parts: Array[String] = []
 	for k in keys.slice(0, int(OS.get_environment("WOW_SPOT_BREAKDOWN_N")) if OS.get_environment("WOW_SPOT_BREAKDOWN_N") != "" else 18):
 		parts.append("%s=%d" % [k, groups[k]])
 	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
+	if count_tris:
+		var tk := tris.keys()
+		tk.sort_custom(func(a, b): return tris[a] > tris[b])
+		var tp: Array[String] = []
+		for k in tk.slice(0, 18):
+			tp.append("%s=%dk" % [k, int(tris[k]) / 1000])
+		print("SPOT %s triangles %s" % [view, ", ".join(tp)])
+
+
+func _ablate(view: String, pr0: int, dc0: int) -> void:
+	var kinds := {}
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var g := n as GeometryInstance3D
+		if g == null or not g.visible:
+			continue
+		var key := String(n.name).rstrip("0123456789-_")
+		if String(n.name).begins_with("@") and n.get_parent().name == "Map":
+			var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+			var m: Material = g.material_override
+			if m == null and mesh and mesh.get_surface_count() > 0:
+				m = (g as MeshInstance3D).get_active_material(0) if g is MeshInstance3D else mesh.surface_get_material(0)
+			key = "Map:%s" % _mat_name(m)
+		elif n.get_parent().name != "Map":
+			key = "%s/%s" % [n.get_parent().name.rstrip("0123456789-_"), key]
+		if not kinds.has(key):
+			kinds[key] = []
+		(kinds[key] as Array).append(g)
+	var rows: Array = []
+	for key: String in kinds:
+		for g: GeometryInstance3D in kinds[key]:
+			g.visible = false
+		for f in 3:
+			await RenderingServer.frame_post_draw
+		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		for g: GeometryInstance3D in kinds[key]:
+			g.visible = true
+		if pr0 - pr > 5000 or dc0 - dc > 3:
+			rows.append([key, pr0 - pr, dc0 - dc])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	var parts: Array[String] = []
+	for r in rows.slice(0, 22):
+		parts.append("%s=%dk/%d" % [r[0], int(r[1]) / 1000, r[2]])
+	print("SPOT %s ablate (primitives k/draw calls) %s" % [view, ", ".join(parts)])
+
+
+func _tris(mesh: Mesh, i: int) -> int:
+	if mesh is ArrayMesh:
+		var am := mesh as ArrayMesh
+		var n := am.surface_get_array_index_len(i)
+		return (n if n > 0 else am.surface_get_array_len(i)) / 3
+	var a := mesh.surface_get_arrays(i)
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	return (idx.size() if idx.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 
 
 func _mat_name(m: Material) -> String:
@@ -353,6 +430,10 @@ func _mat_name(m: Material) -> String:
 
 func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 	match String(v[1]):
+		# (kind "point": `from` [x, y, z, look x, y, z] as it stands.)
+		"point":
+			var p: Array = v[3]
+			return [Vector3(p[0], p[1], p[2]), Vector3(p[3], p[4], p[5])]
 		"plane":
 			var off: Array = v[3]
 			var back := Vector2(-1.0, 1.0).normalized() * float(off[0])
