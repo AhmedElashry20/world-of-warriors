@@ -662,6 +662,10 @@ bag.empty,Nothing in the bag yet,الشنطة فاضية
 bag.slot_empty,Empty,فاضي
 bag.no_pack,No backpack,من غير شنطة ظهر
 bag.pack_level,Backpack Lv. {n},شنطة مستوى {n}
+bag.none_near_hint,Walk up to anything on the ground and it shows here,قرّب من أي حاجة على الأرض وهتظهر هنا
+bag.empty_hint,What you take from the ground goes in here,اللي تاخده من على الأرض بيتحط هنا
+bag.weapons,Weapons,السلاح
+bag.protection,Protection,الحماية
 hud.metres,%d m,%d م
 hud.alive,Alive,عايش
 hud.kills,Kills,قتل
