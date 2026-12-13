@@ -26,6 +26,19 @@ const DOWNTOWN := "cairo_downtown"
 const KHARTOUM := "khartoum"
 
 ## Downtown's render: cream to ochre, picked per building by CityMap's own tint.
+## How far from a player's eyes the windows, shutters, bays and balconies (the facades' meshes) are
+## drawn, by the tier's view distance `d` (CityMap._facade_reach): downtown's were the most of every
+## street view on the low tier, up to a million triangles of the 0.6-0.8 million drawn down Talaat
+## Harb and Maamari (Dec 13), drawn to the whole 260 m where past 180 m a window is a few pixels.
+## The boulevards are wider than Baghdad's lanes, so they end later. The walls go on to d.
+const FACADE_REACH_MIN := 180.0
+const FACADE_REACH_PART := 0.6
+static func facade_reach(d: float) -> float:
+	if d <= 0.0:
+		return FACADE_REACH_MIN * 2.0
+	return minf(d, maxf(FACADE_REACH_MIN, d * FACADE_REACH_PART))
+
+
 const DOWNTOWN_STONE := Color(0.56, 0.5, 0.41)
 const DOWNTOWN_IRON := Color(0.06, 0.06, 0.06)
 ## One upper window in this many has no balcony (the rest have one).

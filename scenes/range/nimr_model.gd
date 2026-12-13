@@ -266,6 +266,10 @@ const LOOK := {
 	"Mark_Boots_2": {"normal": 1.3, "spec": 0.5, "rim": 0.15, "tint": 0.3, "rough": 0.55},
 }
 const AO_LIGHT := 0.35
+## A little of the cloth's own colour given back as the light bounced up off the sunlit street and
+## walls (outfit.gdshader shade_lift): out of the sun the olive trousers and boots read near black
+## against walls in the same shade (Dec 13).
+const SHADE_LIFT := 0.12
 
 
 static func material(name: String, team := -1) -> Material:
@@ -276,11 +280,14 @@ static func material(name: String, team := -1) -> Material:
 		# The shirt and trousers in the team's camouflage print (tools/nimr_camo.py), untinted.
 		var printed := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		printed.albedo_texture = load(_sharp(TEX + name + "_albedo_team%d" % team))
+		if printed.emission_enabled:
+			printed.emission_texture = printed.albedo_texture
 		_materials[key] = printed
 		return printed
 	if team >= 0 and name in CLOTH:
 		var tinted := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		tinted.albedo_color = TEAM_TINT.get(team, Color.WHITE)
+		tinted.emission = tinted.albedo_color
 		_materials[key] = tinted
 		return tinted
 	if team >= 0:
@@ -300,6 +307,11 @@ static func material(name: String, team := -1) -> Material:
 					return load(p)
 			return null
 		m.albedo_texture = tex.call(["albedo"])
+		if m.albedo_texture:
+			m.emission_enabled = true
+			m.emission = Color.WHITE
+			m.emission_texture = m.albedo_texture
+			m.emission_energy_multiplier = SHADE_LIFT
 		var n: Texture2D = tex.call(["normal"])
 		if n:
 			m.normal_enabled = true

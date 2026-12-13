@@ -411,8 +411,10 @@ func _process_timed(dt: float) -> void:
 	# The results screen takes taps and clicks (its button), the on-screen controls step aside.
 	_board.mouse_filter = Control.MOUSE_FILTER_PASS if results else Control.MOUSE_FILTER_IGNORE
 	var hud: Node = session.get("_hud")
+	# (The out card too, as PUBG's: its own buttons only, the on-screen controls gone and the
+	# pointer free for them; the pause, map and talk buttons sat over it.)
 	if hud and hud.has_method("set_results"):
-		hud.set_results(results)
+		hud.set_results(results or _run_panel.visible)
 	_refresh -= dt
 	if show_board and _refresh <= 0.0:
 		_refresh = 0.5

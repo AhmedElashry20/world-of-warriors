@@ -255,3 +255,26 @@ func test_out_of_the_fight_buttons() -> void:
 	t.editing = false
 	check(t._shows("fire"), "back in the fight: the buttons are back")
 	t.free()
+
+
+func test_pause_list_height() -> void:
+	check(is_equal_approx(RangeHud.pause_height(300.0, 720.0), 300.0), "the pause list as tall as its buttons")
+	check(is_equal_approx(RangeHud.pause_height(900.0, 720.0), 612.0), "up to 85% of the screen, then it scrolls")
+	check(RangeHud.PAUSE_DIM.a > 0.4, "the game behind is dimmed")
+
+
+func test_notice_panels() -> void:
+	var l := Label.new()
+	l.text = "short"
+	var box := RangeHud.note_box(l, "warn")
+	check(l.get_parent() == box, "the words sit on the panel")
+	var sb := box.get_theme_stylebox("panel") as StyleBoxFlat
+	check(sb.bg_color.a > 0.4, "dark glass under the words")
+	check(sb.border_width_right == RangeHud.NOTE_BAND and sb.border_color == RangeHud.TONES["warn"], "a red band for danger")
+	RangeHud._tone_box(box, "good")
+	check(sb.border_color == RangeHud.TONES["good"], "a gold band for your own feats")
+	var narrow := RangeHud.note_width(l, 300.0)
+	check(narrow > 0.0 and narrow < 120.0, "a short notice hugs its words")
+	l.text = "a much longer notice than the corner can hold on one line, so it wraps onto a second line and more"
+	check(is_equal_approx(RangeHud.note_width(l, 300.0), 300.0), "a long one takes the corner's width and wraps")
+	box.free()
