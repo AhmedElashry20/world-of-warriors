@@ -3520,7 +3520,11 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_opening(lit, wp, dir, out, float(w[0]), y0, float(w[1]), lit_glass, true)
 				else:
 					_opening(glass_st, wp, dir, out, float(w[0]), y0, float(w[1]), _glass_of(glass), glass_st != st, _window_number(wh))
-				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# (Jeddah's frames near only, with its rawasheen's work: HijaziStyle.work_tool.)
+				var frame_st: SurfaceTool = HijaziStyle.work_tool(self, wp, st) if style == "hijazi" else st
+				_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				if frame_st != st:
+					HijaziStyle.work_done()
 				_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
 				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
 				if style == "cairene" and CaireneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
