@@ -97,6 +97,18 @@ func _process(dt: float) -> void:
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():
 			_r = cur
 			print("HITCH start")
+			# --wow-hitch-walk: the host's player walks on, turning slowly (for the own camera's
+			# evenness, reported as "own camera"); --wow-hitch-fps=N caps the frame rate there (a
+			# phone's 40-50 against the 60 steps a second).
+			if GameState.cli.has("hitch-walk"):
+				var t0 := Time.get_ticks_msec()
+				_r.set("input_source", func() -> NetInput:
+					var f := NetInput.new()
+					f.move = Vector2(0, -1)
+					f.yaw = (Time.get_ticks_msec() - t0) / 1000.0 * 0.4
+					return f)
+			if GameState.cli.has("hitch-fps"):
+				Engine.max_fps = int(GameState.cli["hitch-fps"])
 			# --wow-gfx=N: measure that graphics tier (0 low .. 3 ultra); the saved settings stay.
 			if GameState.cli.has("gfx"):
 				Settings.graphics = clampi(int(GameState.cli["gfx"]), 0, 3)
@@ -411,6 +423,18 @@ func _process(dt: float) -> void:
 			me15.global_position = Vector3(at15.x, me15.global_position.y, at15.z)
 			_r.set("_look_yaw", atan2(-n16.x, -n16.z))
 			_r.set("_look_pitch", -0.1)
+	# --wow-hitch-at=x,z,yaw: the host's player stands there (yaw in degrees), seen in third person
+	# (to look at the third-person camera by a given wall; tools/tpp_wall_check.gd prints such spots).
+	if GameState.cli.has("hitch-at") and _t >= 1.0:
+		var me17: NetPlayer = _r.get("local_player")
+		var at17 := String(GameState.cli["hitch-at"]).split(",")
+		if me17 and at17.size() >= 3:
+			me17.global_position = Vector3(float(at17[0]), me17.global_position.y, float(at17[1]))
+			me17.velocity = Vector3.ZERO
+			if not me17.third_person:
+				me17.set_third_person(true)
+			_r.set("_look_yaw", deg_to_rad(float(at17[2])))
+			_r.set("_look_pitch", -0.05)
 	# --wow-hitch-palm=<s>: from that time the host's player stands 7 m from the palm nearest it
 	# (on its street side), looking at its crown, with grass about (to look at the plants).
 	if GameState.cli.has("hitch-palm") and _t >= float(GameState.cli["hitch-palm"]):
@@ -568,6 +592,9 @@ func _sample_motion() -> void:
 		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
 			others.append(pl.get("_soldier"))
 	_measure("players and bots", others, _motion_dt)
+	var me: Node3D = _r.get("local_player")
+	if GameState.cli.has("hitch-walk") and me and me.get("camera") is Camera3D and bool(me.get("alive")) and not bool(me.get("in_plane")):
+		_measure("own camera", [me.get("camera")], _motion_dt)
 
 
 ## The same measure on the players' and bots' bodies themselves, tick by tick (not as drawn): what
