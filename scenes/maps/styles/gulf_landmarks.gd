@@ -1,0 +1,209 @@
+extends RefCounted
+## Modern Gulf landmarks as they really stand, put right on the map's data before it is built
+## (city_map.gd, first thing for the "gulf_modern" style). The open map gives a building it has
+## no height for a guessed one: Abu Dhabi's Cultural Foundation, a long low building of two and
+## three storeys beside Qasr Al Hosn (1981), came out eight storeys high, and the House of
+## Artisans in the fort's grounds the same.
+##
+## Each fix: the building named `name` in `city` gets `levels` storeys, `height` metres, and, where
+## given, `name_ar`; with `look`, it (and its wings) is drawn as itself (landmark). Its showcase
+## view (meta "walk_spots"[`view`], set by dress): from up to VIEW_OFF metres out in front of its
+## longest side, looking at it.
+
+const FIXES := [
+	{"city": "abudhabi", "name": "Abu Dhabi Cultural Foundation", "name_ar": "المجمع الثقافي",
+		"levels": 3, "height": 13.5, "view": "cultural", "look": "cultural"},
+	{"city": "abudhabi", "name": "House of Artisans", "name_ar": "بيت الحرفيين",
+		"levels": 2, "height": 8.0, "view": "artisans"},
+]
+const VIEW_OFF := 45.0
+## How near another outline's wall comes for a wing (touching, give or take the map's gaps).
+const WING_GAP := 4.0
+## The Cultural Foundation's front: bays BAY m wide along every wall; a round-arched arcade below
+## (ARCADE_W wide, springing at ARCADE_SPRING), the floors over it with a tall round-arched
+## window to a bay; a cornice over the arcade and a band under the parapet. White plaster.
+const BAY := 4.5
+const ARCADE_W := 3.2
+const ARCADE_SPRING := 2.7
+const CORNICE_Y := 4.8
+const WINDOW_W := 1.15
+const WINDOWS := [[5.7, 2.0], [9.4, 2.0]]
+const WHITE := Color(0.82, 0.8, 0.75)
+## The shade in an arch (the arcade's depth, a window's glass in shadow).
+const SHADE := Color(0.2, 0.19, 0.18)
+const GLASS := Color(0.2, 0.24, 0.27)
+
+
+## Puts the city's landmarks right. Returns how many were changed.
+static func fix(map: Node3D) -> int:
+	var data: Dictionary = map.data
+	var city := String(map.city)
+	var n := 0
+	for f: Dictionary in FIXES:
+		if String(f["city"]) != city:
+			continue
+		for b: Dictionary in data["buildings"]:
+			if String(b.get("name", "")) != String(f["name"]):
+				continue
+			b["levels"] = int(f["levels"])
+			b["height"] = float(f["height"])
+			# (A house's height is not varied again: CityMap._vary_heights.)
+			b["varied"] = true
+			if f.has("name_ar"):
+				b["name_ar"] = f["name_ar"]
+			if f.has("look"):
+				b["gulf_landmark"] = f["look"]
+				# (Its wings: the map's other public buildings it touches, drawn the same.)
+				var own := CityMap._poly(b["poly"])
+				for w: Dictionary in data["buildings"]:
+					if w != b and String(w["kind"]) == "public" and _touch(own, CityMap._poly(w["poly"])):
+						w["levels"] = b["levels"]
+						w["height"] = b["height"]
+						w["gulf_landmark"] = f["look"]
+			b["gulf_view"] = f["view"]
+			n += 1
+			break
+	return n
+
+
+## [where, the way to the building, across] in front of the outline's longest side, on open ground
+## (stepped back toward the building till off every building, after they are all built); empty
+## with none.
+static func _view(map: CityMap, poly: PackedVector2Array) -> Array:
+	if poly.size() < 3:
+		return []
+	var mid := CityMap._centroid(poly)
+	var best := -1.0
+	var side := Vector2.ZERO
+	var at := Vector2.ZERO
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > best:
+			best = e.length()
+			side = e.normalized()
+			at = poly[i] + e * 0.5
+	var out := side.orthogonal()
+	if out.dot(at - mid) < 0.0:
+		out = -out
+	var r := VIEW_OFF
+	while r > 8.0:
+		var p := at + out * r
+		if not map._in_building(p) and not map._in_building(p + side * 1.5) and not map._in_building(p - side * 1.5):
+			return [p, -out, side]
+		r -= 3.0
+	return []
+
+
+static func _touch(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	var grown := Geometry2D.offset_polygon(a, WING_GAP)
+	return not grown.is_empty() and not Geometry2D.intersect_polygons(grown[0], b).is_empty()
+
+
+## Draws a building fix marked "gulf_landmark" as itself (CityMap._buildings asks here first, as
+## for Baghdad's landmarks): walls into the map's collision, its mesh kept for dress. True when
+## drawn here; its kind becomes "landmark" (no flats' fronts, shops, signs or roof tanks, not
+## opened).
+static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	if String(b.get("gulf_landmark", "")) != "cultural":
+		return false
+	var st: SurfaceTool = null
+	if not map.server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var keep: Color = map._tint
+	map._tint = WHITE
+	var h := float(b["height"])
+	map._extrude(st, faces, poly, 0.0, h, true)
+	if st:
+		var p := poly.duplicate()
+		if Geometry2D.is_polygon_clockwise(p):
+			p.reverse()
+		for i in p.size():
+			var a := p[i]
+			var e := p[(i + 1) % p.size()]
+			var length := a.distance_to(e)
+			var dir := (e - a) / maxf(length, 0.001)
+			var out := Vector2(dir.y, -dir.x)
+			if Geometry2D.is_point_in_polygon((a + e) * 0.5 + out * 0.3, p):
+				out = -out
+			_band(map, st, a, e, out, CORNICE_Y, 0.4, 0.3)
+			_band(map, st, a, e, out, h - 0.7, 0.5, 0.22)
+			if length < BAY:
+				continue
+			var bays := floori(length / BAY)
+			var pad := (length - bays * BAY) * 0.5
+			for k in bays:
+				var at := a + dir * (pad + (k + 0.5) * BAY)
+				_arch(st, at, dir, out, ARCADE_W, 0.0, ARCADE_SPRING, SHADE)
+				for w: Array in WINDOWS:
+					if float(w[0]) + float(w[1]) + WINDOW_W * 0.5 < h - 0.9:
+						_arch(st, at, dir, out, WINDOW_W, float(w[0]), float(w[1]), GLASS)
+		var list: Array = map.get_meta("gulf_landmark_meshes", [])
+		list.append(st)
+		map.set_meta("gulf_landmark_meshes", list)
+	map._tint = keep
+	b["kind"] = "landmark"
+	return true
+
+
+## The landmarks' meshes added (after CityMap._buildings), white plaster.
+static func dress(map: CityMap) -> int:
+	var spots: Dictionary = map.get_meta("walk_spots", {})
+	for b: Dictionary in map.data["buildings"]:
+		if b.has("gulf_view"):
+			var view := _view(map, CityMap._poly(b["poly"]))
+			if not view.is_empty():
+				spots[b["gulf_view"]] = [view]
+	map.set_meta("walk_spots", spots)
+	var list: Array = map.get_meta("gulf_landmark_meshes", [])
+	if map.has_meta("gulf_landmark_meshes"):
+		map.remove_meta("gulf_landmark_meshes")
+	if map.server_only or list.is_empty():
+		return 0
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.85
+	var n := 0
+	for st: SurfaceTool in list:
+		var mi := MeshInstance3D.new()
+		mi.name = "GulfLandmark_%d" % n
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		map.add_child(mi)
+		n += 1
+	return n
+
+
+## A round-arched opening on a wall, centred at `at`, `w` wide, its foot at y0 and springing
+## `rise` over it: drawn a little out of the wall in `col`.
+static func _arch(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, w: float, y0: float, rise: float, col: Color) -> void:
+	var pts: Array[Vector2] = [Vector2(-w * 0.5, y0), Vector2(w * 0.5, y0)]
+	for j in range(0, 9):
+		var t := PI * j / 8.0
+		pts.append(Vector2(cos(t) * w * 0.5, y0 + rise + sin(t) * w * 0.5))
+	var base := at + out * 0.04
+	var n3 := Vector3(out.x, 0.0, out.y)
+	var to3 := func(q: Vector2) -> Vector3:
+		var g := base + dir * q.x
+		return Vector3(g.x, q.y, g.y)
+	var mid: Vector3 = to3.call(Vector2(0.0, y0 + rise * 0.5))
+	for j in pts.size():
+		var tri: Array[Vector3] = [mid, to3.call(pts[j]), to3.call(pts[(j + 1) % pts.size()])]
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(n3) > 0.0:
+			tri = [tri[0], tri[2], tri[1]]
+		for v in tri:
+			st.set_color(col)
+			st.set_normal(n3)
+			st.add_vertex(v)
+
+
+## A band standing `by` metres out of the wall a-e (outside `out`), `tall` high from `y`.
+static func _band(map: CityMap, st: SurfaceTool, a: Vector2, e: Vector2, out: Vector2, y: float, tall: float, by: float) -> void:
+	var none := PackedVector3Array()
+	var a2 := a + out * by
+	var e2 := e + out * by
+	var o3 := Vector3(out.x, 0.0, out.y)
+	map._quad_facing(st, none, Vector3(a2.x, y, a2.y), Vector3(e2.x, y, e2.y), Vector3(e2.x, y + tall, e2.y), Vector3(a2.x, y + tall, a2.y), o3, Color(1, 1, 1))
+	map._quad_facing(st, none, Vector3(a.x, y + tall, a.y), Vector3(e.x, y + tall, e.y), Vector3(e2.x, y + tall, e2.y), Vector3(a2.x, y + tall, a2.y), Vector3.UP, Color(1, 1, 1))
+	map._quad_facing(st, none, Vector3(a.x, y, a.y), Vector3(e.x, y, e.y), Vector3(e2.x, y, e2.y), Vector3(a2.x, y, a2.y), Vector3.DOWN, Color(0.7, 0.7, 0.7))

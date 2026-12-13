@@ -121,3 +121,79 @@ func test_street_things() -> void:
 	s.build("abudhabi", true)
 	check(s.find_children("Street*", "MeshInstance3D", false, false).is_empty(), "abudhabi: none on the server")
 	s.free()
+
+
+## Abu Dhabi's and Jeddah's corniches: a lawn, a promenade with its palms and lamps, the beach's
+## shades, between the road and the sea; none on the server, none in Al-Olaya (no corniche).
+func test_corniche() -> void:
+	for city: String in ["abudhabi", "jeddah_hamra"]:
+		var c := CityMap.new()
+		c.build(city, false)
+		var p := c.props
+		print("  %s corniche: %s" % [city, {"m": p.get("corniche_m"), "palms": p.get("corniche_palms"), "lamps": p.get("corniche_lamps"), "benches": p.get("corniche_benches"), "shades": p.get("corniche_shades"), "kiosks": p.get("corniche_kiosks")}])
+		check(int(p.get("corniche_m", 0)) >= 400 and int(p.get("corniche_palms", 0)) >= 20 and int(p.get("corniche_lamps", 0)) >= 10,
+			"%s: a corniche (%d m, %d palms, %d lamps)" % [city, p.get("corniche_m", 0), p.get("corniche_palms", 0), p.get("corniche_lamps", 0)])
+		check(not c.find_children("Corniche*", "MeshInstance3D", false, false).is_empty(), "%s: drawn" % city)
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+	var s := CityMap.new()
+	s.build("abudhabi", true)
+	check(s.find_children("Corniche*", "MeshInstance3D", false, false).is_empty(), "abudhabi: no corniche on the server")
+	s.free()
+
+
+## Qasr Al Hosn's plaza: paved round the fort, lawn beds with palms, the palms solid on the
+## server as well, none on a street or in a building.
+func test_plaza() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("abudhabi", server)
+		var p := c.props
+		print("  abudhabi plaza (server %s): %s" % [server, {"m2": p.get("plaza_m2"), "palms": p.get("plaza_palms")}])
+		check(int(p.get("plaza_m2", 0)) >= 8000 and int(p.get("plaza_palms", 0)) >= 15,
+			"plaza round the fort (%d m2, %d palms)" % [p.get("plaza_m2", 0), p.get("plaza_palms", 0)])
+		var body := c.get_node_or_null("PlazaPalms")
+		check(body != null and body.get_child_count() == int(p.get("plaza_palms", -1)), "each palm solid")
+		var bad := 0
+		if body:
+			for col: CollisionShape3D in body.get_children():
+				var q := Vector2(col.position.x, col.position.z)
+				if c._in_building(q) or c._on_street(q):
+					bad += 1
+		check(bad == 0, "no palm on a street or in a building (%d)" % bad)
+		check((c.find_children("Plaza*", "MeshInstance3D", false, false).is_empty()) == server, "drawn on clients only")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+
+
+## Abu Dhabi's Cultural Foundation (and its wing) drawn low and as itself, not as flats eight
+## storeys high; the House of Artisans two storeys. Its walls solid on the server too.
+func test_cultural_foundation() -> void:
+	for server: bool in [false, true]:
+		var c := CityMap.new()
+		c.build("abudhabi", server)
+		var marked: Array = []
+		var artisans := 0.0
+		for b: Dictionary in c.data["buildings"]:
+			if b.has("gulf_landmark"):
+				marked.append(b)
+			if String(b.get("name", "")) == "House of Artisans":
+				artisans = float(b["height"])
+		check(marked.size() >= 2, "foundation and its wing marked (%d)" % marked.size())
+		var low := marked.all(func(b: Dictionary) -> bool: return String(b["kind"]) == "landmark" and float(b["height"]) < 15.0)
+		check(low, "drawn as itself, under 15 m")
+		check(artisans > 0.0 and artisans < 10.0, "House of Artisans two storeys (%.1f m)" % artisans)
+		var mid := CityMap._centroid(CityMap._poly((marked[0] as Dictionary)["poly"])) if not marked.is_empty() else Vector2.ZERO
+		check(c._in_building(mid), "its outline counts as a building")
+		var meshes := c.find_children("GulfLandmark_*", "MeshInstance3D", false, false)
+		check(meshes.is_empty() == server, "drawn on clients only (%d)" % meshes.size())
+		var spots: Dictionary = c.get_meta("walk_spots", {})
+		check(spots.has("cultural") and not c._in_building((spots["cultural"][0] as Array)[0]), "a view from open ground")
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()

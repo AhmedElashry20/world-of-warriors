@@ -107,6 +107,15 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"abudhabi": [
+		["plaza_0", "walk", "plaza", 10],
+		["plaza_1", "walk", "plaza", 60],
+		["plaza_air", "walk", "plaza_air", 30],
+		["cultural", "walk", "cultural", 0],
+		["cultural_air", "walk", "cultural_air", 0],
+		["artisans", "walk", "artisans", 0],
+		["corniche_0", "walk", "corniche", 3],
+		["corniche_1", "walk", "corniche", 14],
+		["corniche_air", "walk", "corniche_air", 6],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -117,6 +126,9 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"jeddah_hamra": [
+		["corniche_0", "walk", "corniche", 3],
+		["corniche_1", "walk", "corniche", 14],
+		["corniche_air", "walk", "corniche_air", 6],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -188,8 +200,8 @@ func _run() -> void:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
 	for v: Array in VIEWS.get(city.city, DEFAULT_VIEWS):
-		# (WOW_SPOT_ONLY=<text>: only the views whose names start with it.)
-		if OS.get_environment("WOW_SPOT_ONLY") != "" and not String(v[0]).begins_with(OS.get_environment("WOW_SPOT_ONLY")):
+		# (WOW_SPOT_ONLY=<text>[,<text>...]: only the views whose names start with one of them.)
+		if OS.get_environment("WOW_SPOT_ONLY") != "" and not Array(OS.get_environment("WOW_SPOT_ONLY").split(",")).any(func(o: String) -> bool: return String(v[0]).begins_with(o)):
 			continue
 		var place := _place(city, v, focus)
 		if place.is_empty():
@@ -286,7 +298,7 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 	var keys := groups.keys()
 	keys.sort_custom(func(a, b): return groups[a] > groups[b])
 	var parts: Array[String] = []
-	for k in keys.slice(0, 18):
+	for k in keys.slice(0, int(OS.get_environment("WOW_SPOT_BREAKDOWN_N")) if OS.get_environment("WOW_SPOT_BREAKDOWN_N") != "" else 18):
 		parts.append("%s=%d" % [k, groups[k]])
 	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
 
@@ -394,6 +406,25 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 				var c: Vector2 = list[int(v[3])][2]
 				eye = c - d * 6.0 + (p - c) * 0.5
 			return [Vector3(eye.x, 1.7, eye.y), Vector3(p.x, 2.4, p.y)]
+		# Along one of the map's noted walks (its "walk_spots" `what` list of [where, way, sea]: the
+		# corniche's promenade, styles/gulf_corniche.gd), the `from`-th: down it at eye height, or
+		# (`what` ending "_air") from 70 m up behind the road, out over it to the sea.
+		"walk":
+			var all: Dictionary = city.get_meta("walk_spots", {})
+			var air := String(v[2]).ends_with("_air")
+			var list: Array = all.get(String(v[2]).trim_suffix("_air"), [])
+			if list.is_empty():
+				return []
+			var e: Array = list[clampi(int(v[3]), 0, list.size() - 1)]
+			var p: Vector2 = e[0]
+			var d: Vector2 = e[1]
+			var sea: Vector2 = e[2]
+			if air:
+				var eye := p - sea * 130.0 - d * 60.0
+				var at := p + sea * 40.0 + d * 40.0
+				return [Vector3(eye.x, 75.0, eye.y), Vector3(at.x, 0.0, at.y)]
+			var to := p + d * 30.0 + sea * 2.0
+			return [Vector3(p.x, 1.7, p.y), Vector3(to.x, 1.6, to.y)]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.
 		"beside":

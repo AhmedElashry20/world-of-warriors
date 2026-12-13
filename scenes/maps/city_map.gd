@@ -253,6 +253,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_at = Time.get_ticks_usec()
 	# (A server's materials without their textures, while this builds: see MapKit.bare.)
 	MapKit.bare = dedicated
+	# (Modern Gulf landmarks at their real heights, before anything is built from them.)
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").fix(self)
+		_build_lap("gulf_landmarks")
 	_square_great_mosques()
 	_build_lap("_square_great_mosques")
 	_vary_heights()
@@ -276,6 +280,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		MaghrebiStyle.prepare(self)
 	_buildings()
 	_build_lap("_buildings")
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
 		DamasceneStyle.dress(self)
 		_build_lap("_damascene_dress")
@@ -327,7 +333,14 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_lane_lines()
 		_build_lap("_lane_lines")
+	# (Qasr Al Hosn's paved plaza and palm beds, styles/gulf_plaza.gd: before the street palms,
+	# which its palms join, one multimesh.)
+	var plaza := {}
+	if String(data.get("style", "")) == "gulf_modern":
+		plaza = load("res://scenes/maps/styles/gulf_plaza.gd").dress(self)
+		_build_lap("gulf_plaza")
 	_street_props()
+	props.merge(plaza)
 	_build_lap("_street_props")
 	_parked_cars()
 	_build_lap("_parked_cars")
@@ -363,6 +376,9 @@ func build(city_name: String, dedicated: bool) -> void:
 		# (Its streets' plates, lights, bins and litter where a player lands: styles/gulf_street.gd.)
 		props.merge(load("res://scenes/maps/styles/gulf_street.gd").dress(self))
 		_build_lap("gulf_street")
+		# (The corniche, between its road and the sea: styles/gulf_corniche.gd.)
+		props.merge(load("res://scenes/maps/styles/gulf_corniche.gd").dress(self))
+		_build_lap("gulf_corniche")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
@@ -375,6 +391,15 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("gulf_street_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
+		# (No tufts through a paved plaza: styles/gulf_plaza.gd's cells.)
+		if has_meta("plaza_cells"):
+			var paved: Dictionary = get_meta("plaza_cells")
+			var cell: float = load("res://scenes/maps/styles/gulf_plaza.gd").CELL
+			var kept: Array[Transform3D] = []
+			for x in _grass_job:
+				if not paved.has(Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))):
+					kept.append(x)
+			_grass_job = kept
 		_grass_draw(_grass_job)
 		_build_lap("_grass")
 	_bounds()
@@ -1733,6 +1758,9 @@ func _buildings() -> void:
 			continue
 		# (And Tripoli's: the Arch of Marcus Aurelius, styles/maghrebi.gd.)
 		if String(data.get("style", "")) == "maghrebi" and MaghrebiStyle.landmark(self, b, poly, faces):
+			continue
+		# (And Abu Dhabi's: the Cultural Foundation, styles/gulf_landmarks.gd.)
+		if style_modern and b.has("gulf_landmark") and load("res://scenes/maps/styles/gulf_landmarks.gd").landmark(self, b, poly, faces):
 			continue
 		var wc := _wall_chunk()
 		var key := "%d_%d_%s" % [floori(c.x / wc), floori(c.y / wc), mat.get_instance_id()]
@@ -6459,6 +6487,10 @@ func _street_props() -> void:
 	props = {"palms": palms.size(), "lamps": lamps.size()}
 	if server_only:
 		return
+	# (With any a style laid out before, in the same multimeshes: styles/gulf_plaza.gd.)
+	var more: Array = get_meta("more_palms", [])
+	for x: Transform3D in more:
+		palms.append(x)
 	_draw_palms(palms)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.
