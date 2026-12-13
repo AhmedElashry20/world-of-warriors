@@ -1302,6 +1302,7 @@ func _process_timed(dt: float) -> void:
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
+		_hands_away()
 		return
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
@@ -1905,6 +1906,15 @@ func _between_steps() -> Vector3:
 	var now := tick + Engine.get_physics_interpolation_fraction()
 	var a := clampf((now - float(_step_cur[1])) / span, 0.0, 1.0)
 	return (_step_prev[0] as Vector3).lerp(_step_cur[0], a) - pos
+
+
+## The own rifle and med in hand go with the life: down, the per-frame update stops early, and
+## they stayed drawn on the death screen behind the killer's card (v16).
+func _hands_away() -> void:
+	if viewmodel:
+		viewmodel.visible = false
+	if med_view and med_view.is_node_ready():
+		med_view.update_med("", 0.0)
 
 
 func _set_down(down: bool) -> void:
