@@ -54,6 +54,8 @@ const VIEWS := {
 		["martyrs", "building", "Place des Martyrs", 0.0],
 	],
 	"riyadh_olaya": [
+		["kingdom", "walk", "kingdom", 0],
+		["kingdom_air", "walk", "kingdom_air", 0],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -356,7 +358,9 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 				var at := p + sea * 40.0 + d * 40.0
 				return [Vector3(eye.x, 75.0, eye.y), Vector3(at.x, 0.0, at.y)]
 			var to := p + d * 30.0 + sea * 2.0
-			return [Vector3(p.x, 1.7, p.y), Vector3(to.x, 1.6, to.y)]
+			# (A tall landmark's view looks up at it: its fourth, the height looked at 30 m out.)
+			var up := float(e[3]) if e.size() > 3 else 1.6
+			return [Vector3(p.x, 1.7, p.y), Vector3(to.x, up, to.y)]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.
 		"beside":

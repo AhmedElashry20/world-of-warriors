@@ -217,3 +217,4 @@ kiosks are the project's own, drawn in code, and their palms the project's date 
 The grounds round Qasr Al Hosn (scenes/maps/styles/gulf_plaza.gd), its paved plaza and lawn
 beds, are the project's own, drawn in code on the open ground OpenStreetMap leaves round the fort.
 - Abu Dhabi Cultural Foundation and House of Artisans heights put right by hand from their real buildings (styles/gulf_landmarks.gd), outlines © OpenStreetMap contributors (ODbL).
+- Al-Olaya's tallest tower (Riyadh) drawn by hand to its real 302 m, its opening and sky bridge (styles/gulf_landmarks.gd), outline © OpenStreetMap contributors (ODbL).

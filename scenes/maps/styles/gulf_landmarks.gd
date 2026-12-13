@@ -15,8 +15,14 @@ const FIXES := [
 		"levels": 3, "height": 13.5, "view": "cultural", "look": "cultural"},
 	{"city": "abudhabi", "name": "House of Artisans", "name_ar": "بيت الحرفيين",
 		"levels": 2, "height": 8.0, "view": "artisans"},
+	# (Kingdom Centre, 2002: 302 m, the map's outline at 24.7114 N 46.6744 E gave 205 m, no name.)
+	# (Its name is a business's, so it is never given: the owner's rule, no real brand names.)
+	{"city": "riyadh_olaya", "at": Vector2(-110.0, -92.0),
+		"levels": 99, "height": 302.0, "view": "kingdom", "view_off": 330.0, "look_y": 130.0, "look": "kingdom"},
 ]
 const VIEW_OFF := 45.0
+## Past this, a view from afar (_far_view).
+const FAR_VIEW := 120.0
 ## How near another outline's wall comes for a wing (touching, give or take the map's gaps).
 const WING_GAP := 4.0
 ## The Cultural Foundation's front: bays BAY m wide along every wall; a round-arched arcade below
@@ -42,8 +48,21 @@ static func fix(map: Node3D) -> int:
 	for f: Dictionary in FIXES:
 		if String(f["city"]) != city:
 			continue
+		# (By a point: the smallest outline holding it, a tower over its podium.)
+		var pick: Dictionary = {}
+		if f.has("at"):
+			var least := INF
+			for b: Dictionary in data["buildings"]:
+				var p := CityMap._poly(b["poly"])
+				if p.size() >= 3 and Geometry2D.is_point_in_polygon(f["at"], p) and absf(CityMap._area(p)) < least:
+					least = absf(CityMap._area(p))
+					pick = b
 		for b: Dictionary in data["buildings"]:
-			if String(b.get("name", "")) != String(f["name"]):
+			if f.has("at"):
+				if b != pick:
+					continue
+				pass
+			elif String(b.get("name", "")) != String(f["name"]):
 				continue
 			b["levels"] = int(f["levels"])
 			b["height"] = float(f["height"])
@@ -56,11 +75,11 @@ static func fix(map: Node3D) -> int:
 				# (Its wings: the map's other public buildings it touches, drawn the same.)
 				var own := CityMap._poly(b["poly"])
 				for w: Dictionary in data["buildings"]:
-					if w != b and String(w["kind"]) == "public" and _touch(own, CityMap._poly(w["poly"])):
+					if f["look"] == "cultural" and w != b and String(w["kind"]) == "public" and _touch(own, CityMap._poly(w["poly"])):
 						w["levels"] = b["levels"]
 						w["height"] = b["height"]
 						w["gulf_landmark"] = f["look"]
-			b["gulf_view"] = f["view"]
+			b["gulf_view"] = [f["view"], float(f.get("view_off", VIEW_OFF)), float(f.get("look_y", 1.6))]
 			n += 1
 			break
 	return n
@@ -69,7 +88,7 @@ static func fix(map: Node3D) -> int:
 ## [where, the way to the building, across] in front of the outline's longest side, on open ground
 ## (stepped back toward the building till off every building, after they are all built); empty
 ## with none.
-static func _view(map: CityMap, poly: PackedVector2Array) -> Array:
+static func _view(map: CityMap, poly: PackedVector2Array, off: float, look_y: float) -> Array:
 	if poly.size() < 3:
 		return []
 	var mid := CityMap._centroid(poly)
@@ -85,12 +104,43 @@ static func _view(map: CityMap, poly: PackedVector2Array) -> Array:
 	var out := side.orthogonal()
 	if out.dot(at - mid) < 0.0:
 		out = -out
-	var r := VIEW_OFF
+	if off > FAR_VIEW:
+		return _far_view(map, poly, mid, off, look_y)
+	var r := off
 	while r > 8.0:
 		var p := at + out * r
-		if not map._in_building(p) and not map._in_building(p + side * 1.5) and not map._in_building(p - side * 1.5):
-			return [p, -out, side]
+		if not map._in_building(p) and not map._in_building(p + side * 1.5) and not map._in_building(p - side * 1.5) \
+				and not map._on_street(p):
+			# (Its fourth: the height looked at 30 m out, on the line to look_y over the wall.)
+			return [p, -out, side, 1.7 + (look_y - 1.7) * 30.0 / r]
 		r -= 3.0
+	return []
+
+
+## A tower's view from afar: the open spot (off any building) at `off` metres or less, whose line
+## to the tower crosses no building, looking down a road at it; searched round the tower every
+## 10 degrees. Empty with none.
+static func _far_view(map: CityMap, poly: PackedVector2Array, mid: Vector2, off: float, look_y: float) -> Array:
+	var r := off
+	while r >= off * 0.5:
+		for k in 36:
+			var d := Vector2.from_angle(TAU * k / 36.0)
+			var p := mid + d * r
+			if map._in_building(p) or map._in_building(p + d.orthogonal() * 2.0) or map._in_building(p - d.orthogonal() * 2.0):
+				continue
+			var clear := true
+			var s := 4.0
+			while s < r:
+				var q := p - d * s
+				if Geometry2D.is_point_in_polygon(q, poly):
+					break
+				if map._in_building(q):
+					clear = false
+					break
+				s += 4.0
+			if clear:
+				return [p, -d, d.orthogonal(), 1.7 + (look_y - 1.7) * 30.0 / r]
+		r -= 25.0
 	return []
 
 
@@ -104,6 +154,8 @@ static func _touch(a: PackedVector2Array, b: PackedVector2Array) -> bool:
 ## drawn here; its kind becomes "landmark" (no flats' fronts, shops, signs or roof tanks, not
 ## opened).
 static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	if String(b.get("gulf_landmark", "")) == "kingdom":
+		return _kingdom(map, b, poly, faces)
 	if String(b.get("gulf_landmark", "")) != "cultural":
 		return false
 	var st: SurfaceTool = null
@@ -139,7 +191,7 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 					if float(w[0]) + float(w[1]) + WINDOW_W * 0.5 < h - 0.9:
 						_arch(st, at, dir, out, WINDOW_W, float(w[0]), float(w[1]), GLASS)
 		var list: Array = map.get_meta("gulf_landmark_meshes", [])
-		list.append(st)
+		list.append([st, "plaster"])
 		map.set_meta("gulf_landmark_meshes", list)
 	map._tint = keep
 	b["kind"] = "landmark"
@@ -151,28 +203,118 @@ static func dress(map: CityMap) -> int:
 	var spots: Dictionary = map.get_meta("walk_spots", {})
 	for b: Dictionary in map.data["buildings"]:
 		if b.has("gulf_view"):
-			var view := _view(map, CityMap._poly(b["poly"]))
+			var v: Array = b["gulf_view"]
+			var view := _view(map, CityMap._poly(b["poly"]), float(v[1]), float(v[2]))
 			if not view.is_empty():
-				spots[b["gulf_view"]] = [view]
+				spots[v[0]] = [view]
 	map.set_meta("walk_spots", spots)
 	var list: Array = map.get_meta("gulf_landmark_meshes", [])
 	if map.has_meta("gulf_landmark_meshes"):
 		map.remove_meta("gulf_landmark_meshes")
 	if map.server_only or list.is_empty():
 		return 0
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.85
+	var plaster := StandardMaterial3D.new()
+	plaster.vertex_color_use_as_albedo = true
+	plaster.vertex_color_is_srgb = true
+	plaster.roughness = 0.85
+	var glass := StandardMaterial3D.new()
+	glass.vertex_color_use_as_albedo = true
+	glass.vertex_color_is_srgb = true
+	glass.metallic = 0.55
+	glass.roughness = 0.18
+	glass.metallic_specular = 0.7
 	var n := 0
-	for st: SurfaceTool in list:
+	for e: Array in list:
 		var mi := MeshInstance3D.new()
 		mi.name = "GulfLandmark_%d" % n
-		mi.mesh = st.commit()
-		mi.material_override = mat
+		mi.mesh = (e[0] as SurfaceTool).commit()
+		mi.material_override = glass if e[1] == "glass" else plaster
 		map.add_child(mi)
 		n += 1
 	return n
+
+
+## Kingdom Centre's tower: the map's outline (an ellipse's lens) rising GLASS_STEP metres a slice,
+## each slice the outline cut to the tower's outer width along its long axis (narrowing toward the
+## top, KINGDOM_TOP of the base's width at the crown) less the opening (from KINGDOM_HOLE of the
+## height up, widening as a parabola to the crown), and the sky bridge across the opening's top.
+## Silver-blue glass, a lighter band at every few floors.
+const KINGDOM_TOP := 0.72
+const KINGDOM_HOLE := 0.6
+## The opening's half width at the crown, as a share of the tower's there.
+const KINGDOM_HOLE_W := 0.8
+const GLASS_STEP := 4.0
+const GLASS_A := Color(0.26, 0.33, 0.4)
+const GLASS_B := Color(0.4, 0.47, 0.53)
+const BRIDGE := Color(0.62, 0.66, 0.68)
+
+
+static func _kingdom(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	var h := float(b["height"])
+	var mid := CityMap._centroid(poly)
+	# The long axis: the way the outline reaches furthest from its middle.
+	var axis := Vector2.RIGHT
+	var far := 0.0
+	for q in poly:
+		if q.distance_to(mid) > far:
+			far = q.distance_to(mid)
+			axis = (q - mid).normalized()
+	var across := axis.orthogonal()
+	var half := 0.0
+	var thick := 0.0
+	for q in poly:
+		half = maxf(half, absf((q - mid).dot(axis)))
+		thick = maxf(thick, absf((q - mid).dot(across)))
+	var st: SurfaceTool = null
+	if not map.server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var keep: Color = map._tint
+	var y := 0.0
+	var k := 0
+	while y < h - 0.01:
+		var y1 := minf(y + GLASS_STEP, h)
+		var t := (y + y1) * 0.5 / h
+		var outer := half * (1.0 - (1.0 - KINGDOM_TOP) * t * t)
+		var hole := 0.0
+		if t > KINGDOM_HOLE:
+			hole = half * KINGDOM_TOP * KINGDOM_HOLE_W * sqrt((t - KINGDOM_HOLE) / (1.0 - KINGDOM_HOLE))
+		map._tint = GLASS_B if k % 3 == 0 else GLASS_A
+		for piece in _slice(poly, mid, axis, across, thick, outer, hole):
+			# (Solid all the way up: a parachute can come down on its horns.)
+			map._extrude(st, faces, piece, y, y1, false)
+		y = y1
+		k += 1
+	# The sky bridge: across the opening a little under the crown, a fifth of the tower's thickness.
+	if st:
+		map._tint = BRIDGE
+		var bh := half * KINGDOM_TOP
+		var c0 := mid - axis * bh
+		var c1 := mid + axis * bh
+		var w := across * thick * 0.1
+		var bridge := PackedVector2Array([c0 - w, c1 - w, c1 + w, c0 + w])
+		map._extrude(st, faces, bridge, h - 12.0, h - 6.0, false)
+		var list: Array = map.get_meta("gulf_landmark_meshes", [])
+		list.append([st, "glass"])
+		map.set_meta("gulf_landmark_meshes", list)
+	map._tint = keep
+	b["kind"] = "landmark"
+	return true
+
+
+## The outline cut to |along the axis| <= outer, less |along| < hole: one piece or two.
+static func _slice(poly: PackedVector2Array, mid: Vector2, axis: Vector2, across: Vector2, thick: float, outer: float, hole: float) -> Array:
+	var w := across * (thick + 5.0)
+	var band := PackedVector2Array([mid - axis * outer - w, mid + axis * outer - w, mid + axis * outer + w, mid - axis * outer + w])
+	var out: Array = []
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(poly, band):
+		if hole <= 0.0:
+			out.append(piece)
+			continue
+		var gap := PackedVector2Array([mid - axis * hole - w, mid + axis * hole - w, mid + axis * hole + w, mid - axis * hole + w])
+		# (A strip across a lens cuts it in two, with no holes.)
+		out.append_array(Geometry2D.clip_polygons(piece, gap))
+	return out
 
 
 ## A round-arched opening on a wall, centred at `at`, `w` wide, its foot at y0 and springing
