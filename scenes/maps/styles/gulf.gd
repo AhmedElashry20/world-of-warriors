@@ -319,9 +319,10 @@ static func coral_wall() -> Material:
 ## A grown building's wall finish ("look"): the towers' blue-grey glass curtain walls ("glass"),
 ## else riyadh_city.gd's plasters (the same sets: nothing new on the phone).
 static func look(name: String, mat: Material) -> Material:
-	# (Smooth, the newer towers' glass and cladding: the rough white set came out a grey rock.)
+	# (The glass towers' curtain walls, drawn by the shader: the tinted plaster they had came out
+	# beige in the sun, the owner rating the look 4/10, Dec 13. The server has no looks.)
 	if name == "glass":
-		return MapKit.building("grey_plaster_03", 3.0, "1k", Color(0.74, 0.84, 0.9))
+		return glass_wall() if not MapKit.bare else MapKit.building("grey_plaster_03", 3.0, "1k", Color(0.74, 0.84, 0.9))
 	# (White paint, limed in the shader as Tripoli's: riyadh_city's rough white came out a grey,
 	# flaked rock across Deira.)
 	if name == "white":
@@ -354,6 +355,23 @@ static func roof_coat(hh: int, old: bool) -> Color:
 	elif pick < 9:
 		coat = ROOF_SAND
 	return coat
+
+
+## The glass towers' wall (gulf_glass.gdshader), one material for them all; its mean colour for
+## the far proxies (CityMap._wall_mean reads "far_mean").
+static var _glass: ShaderMaterial
+static func glass_wall() -> ShaderMaterial:
+	if _glass == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = load("res://scenes/maps/styles/gulf_glass.gdshader")
+		_glass.set_shader_parameter("far_mean", Color(0.2, 0.27, 0.3))
+	return _glass
+
+
+## A glass tower drawn by its wall alone, no windows' geometry (CityMap._buildings skips its facade
+## job): six storeys and up of the "glass" look, not one a player goes into.
+static func curtain(b: Dictionary) -> bool:
+	return String(b.get("look", "")) == "glass" and int(b.get("levels", 0)) >= 6
 
 
 ## Shops on the ground floor (CityMap._shopfront, _shopfront_signs: glass bays under a coloured

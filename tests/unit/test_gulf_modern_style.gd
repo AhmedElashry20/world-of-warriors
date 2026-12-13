@@ -243,3 +243,36 @@ func test_corniche_tower() -> void:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1
 		c.free()
+
+
+## The glass towers (the owner's low-end phone, Dec 13: the openings were most of a street view's
+## triangles): their curtain wall the shader's alone, no window geometry, its mean colour far off.
+func test_glass_curtain_towers() -> void:
+	var c := CityMap.new()
+	c.build("abudhabi", false)
+	var curtains := 0
+	for b: Dictionary in c.data["buildings"]:
+		curtains += 1 if GulfStyle.curtain(b) else 0
+	check(curtains > 100, "Abu Dhabi's glass towers drawn as curtain walls (%d)" % curtains)
+	check(not GulfStyle.curtain({"look": "glass", "levels": 3}), "a low glass building keeps its windows")
+	check(not GulfStyle.curtain({"look": "white", "levels": 20}), "a white tower keeps its windows")
+	var mat := GulfStyle.glass_wall()
+	check(mat.shader.resource_path.ends_with("gulf_glass.gdshader"), "the glass look is the curtain shader")
+	var mean := CityMap._wall_mean(mat)
+	check(mean.b > mean.r and mean.v < 0.5, "far off its own dark blue-green, not a plaster's (%s)" % mean)
+	var tall := 0.0
+	var stack: Array[Node] = [c]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(i) == mat:
+				tall = maxf(tall, mi.get_aabb().end.y)
+	check(tall > 200.0, "the tallest glass tower's walls drawn with it (%.0f m)" % tall)
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()
