@@ -439,32 +439,6 @@ func _eject() -> void:
 
 
 func _build_cases() -> void:
-	# Brass as it is: warm, polished on the body, a little duller at the dark rim (they read as
-	# plain yellow sticks before: one six-sided cylinder each).
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("b98d3e")
-	brass.metallic = 0.95
-	brass.roughness = 0.22
-	var rim := StandardMaterial3D.new()
-	rim.albedo_color = Color("6e5228")
-	rim.metallic = 0.9
-	rim.roughness = 0.4
-	var hull := StandardMaterial3D.new()
-	hull.albedo_color = Color("8a1f1a")
-	hull.roughness = 0.55
-	var cyl := func(parent: Node3D, r_top: float, r_bottom: float, h: float, z: float, m: Material) -> void:
-		var mi := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = r_top
-		c.bottom_radius = r_bottom
-		c.height = h
-		c.radial_segments = 10
-		c.rings = 1
-		mi.mesh = c
-		mi.material_override = m
-		mi.position = Vector3(0, z, 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
 	for i in CASES:
 		var node := Node3D.new()
 		node.top_level = true
@@ -472,25 +446,86 @@ func _build_cases() -> void:
 		add_child(node)
 		# One body per kind, the one in use shown: a rifle case, a pistol case, a shotgun shell.
 		for kind: String in ["rifle", "pistol", "shell"]:
-			var k := Node3D.new()
-			k.name = kind
-			node.add_child(k)
-			match kind:
-				"rifle":
-					# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim
-					# at its base.
-					cyl.call(k, 0.0047, 0.0049, 0.034, -0.004, brass)
-					cyl.call(k, 0.0032, 0.0047, 0.004, 0.015, brass)
-					cyl.call(k, 0.0032, 0.0032, 0.006, 0.020, brass)
-					cyl.call(k, 0.0049, 0.0049, 0.0016, -0.0218, rim)
-				"pistol":
-					# A straight 9 mm case (19 mm) with its rim.
-					cyl.call(k, 0.0048, 0.0049, 0.0175, 0.0008, brass)
-					cyl.call(k, 0.0049, 0.0049, 0.0015, -0.0087, rim)
-				"shell":
-					cyl.call(k, 0.0105, 0.0105, 0.055, 0.0, hull)
-					cyl.call(k, 0.011, 0.011, 0.014, -0.034, brass)
+			var mi := MeshInstance3D.new()
+			mi.name = kind
+			mi.mesh = case_mesh(kind)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(mi)
 		_cases.append({"node": node, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "life": 0.0})
+
+
+static var _case_meshes := {}
+
+
+## A spent case of `kind` ("rifle", "pistol" or "shell"), its axis along +Y, as one mesh: brass
+## and its darker rim one surface (the rim by vertex colour), a shell's plastic hull a second. Each
+## case was four or two meshes (a draw call each, sixteen cases in the air in a long burst).
+static func case_mesh(kind: String) -> ArrayMesh:
+	if _case_meshes.has(kind):
+		return _case_meshes[kind]
+	# Brass as it is: warm, polished on the body, the rim darker (they read as plain yellow sticks
+	# before: one six-sided cylinder each).
+	var brass_col := Color("b98d3e")
+	var rim_col := Color("6e5228")
+	var brass := SurfaceTool.new()
+	brass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := SurfaceTool.new()
+	hull.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cyl := func(st: SurfaceTool, r_top: float, r_bottom: float, h: float, z: float, col: Color) -> void:
+		var c := CylinderMesh.new()
+		c.top_radius = r_top
+		c.bottom_radius = r_bottom
+		c.height = h
+		c.radial_segments = 10
+		c.rings = 1
+		var arr := c.get_mesh_arrays()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in idx:
+			st.set_color(col)
+			st.set_normal(nrm[i])
+			st.add_vertex(v[i] + Vector3(0, z, 0))
+	match kind:
+		"rifle":
+			# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim at its
+			# base.
+			cyl.call(brass, 0.0047, 0.0049, 0.034, -0.004, brass_col)
+			cyl.call(brass, 0.0032, 0.0047, 0.004, 0.015, brass_col)
+			cyl.call(brass, 0.0032, 0.0032, 0.006, 0.020, brass_col)
+			# The mouth, dark inside (it read as a solid rod end on).
+			cyl.call(brass, 0.0027, 0.0027, 0.0004, 0.0232, Color("2a2116"))
+			cyl.call(brass, 0.0049, 0.0049, 0.0016, -0.0218, rim_col)
+		"pistol":
+			# A straight 9 mm case (19 mm) with its rim and its dark mouth.
+			cyl.call(brass, 0.0048, 0.0049, 0.0175, 0.0008, brass_col)
+			cyl.call(brass, 0.0041, 0.0041, 0.0004, 0.0097, Color("2a2116"))
+			cyl.call(brass, 0.0049, 0.0049, 0.0015, -0.0087, rim_col)
+		"shell":
+			# A spent shell: the plastic hull, its crimp opened out a little at the mouth, the
+			# brass head with its rim.
+			cyl.call(hull, 0.0105, 0.0105, 0.05, 0.0025, Color("8a1f1a"))
+			cyl.call(hull, 0.0112, 0.0105, 0.005, 0.030, Color("7a1b17"))
+			cyl.call(brass, 0.011, 0.011, 0.014, -0.034, brass_col)
+			cyl.call(brass, 0.0118, 0.0118, 0.0015, -0.0408, rim_col)
+	var mesh := ArrayMesh.new()
+	var bm := StandardMaterial3D.new()
+	bm.vertex_color_use_as_albedo = true
+	# (The colours are written as picked: sRGB, as an albedo colour is.)
+	bm.vertex_color_is_srgb = true
+	bm.metallic = 0.95
+	bm.roughness = 0.24
+	brass.set_material(bm)
+	brass.commit(mesh)
+	if kind == "shell":
+		var hm := StandardMaterial3D.new()
+		hm.vertex_color_use_as_albedo = true
+		hm.vertex_color_is_srgb = true
+		hm.roughness = 0.55
+		hull.set_material(hm)
+		hull.commit(mesh)
+	_case_meshes[kind] = mesh
+	return mesh
 
 
 func _step_cases(dt: float) -> void:

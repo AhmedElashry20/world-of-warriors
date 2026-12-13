@@ -6656,7 +6656,7 @@ func _local_effects(res: Dictionary) -> void:
 					surface = RangeFx.Surface.CONCRETE
 					normal = -dir
 		var vm := local_player.viewmodel
-		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal, local_player.peer_id)
+		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal, local_player.peer_id, shot_i % per)
 		_note_ducks(origin, origin + dir * dist, local_player.peer_id)
 		if shot_i % per != 0:
 			continue
@@ -6689,6 +6689,10 @@ func _note_ducks(origin: Vector3, end: Vector3, shooter: int) -> void:
 		var gap := (origin + seg * t).distance_to(head)
 		if t > 0.05 and t < 0.98 and gap < NetPlayer.DUCK_NEAR and gap > 0.25:
 			o.duck_at = Time.get_ticks_msec()
+
+
+## Each other shooter's pellets of the shot last seen, counted (`_show_remote_shot`).
+var _pellets_seen := {}
 
 
 func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
@@ -6728,7 +6732,10 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 				_hud.suppressed()
 			local_player.kick(deg_to_rad(0.6))
 	_note_ducks(origin, end, shooter)
-	_fx.shot(muzzle, end, surface, normal, shooter)
+	# A shotgun's pellets after its first (the quiet ones) count on from it (RangeFx.shot).
+	var pellet := 0 if loud else int(_pellets_seen.get(shooter, 0)) + 1
+	_pellets_seen[shooter] = pellet
+	_fx.shot(muzzle, end, surface, normal, shooter, pellet)
 	if loud:
 		_fx.muzzle_flash(muzzle, (end - origin).normalized())
 		var data := weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)]

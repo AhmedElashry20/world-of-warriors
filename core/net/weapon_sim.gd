@@ -117,14 +117,12 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		var ang := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * cone
 		var aim := Vector2(input.yaw + deg_to_rad(recoil.y) + cos(ang) * r, input.pitch + deg_to_rad(recoil.x) + sin(ang) * r)
-		# Pellets: each its own way round the aim (the same on both machines: seeded).
-		for k in data.pellets:
-			if data.pellets == 1:
-				out["shots"].append(aim)
-				continue
-			var pa := rng.randf() * TAU
-			var pr := sqrt(rng.randf()) * deg_to_rad(data.pellet_spread)
-			out["shots"].append(aim + Vector2(cos(pa), sin(pa)) * pr)
+		# Pellets: in the weapon's pattern round the aim (the same on both machines: seeded).
+		if data.pellets == 1:
+			out["shots"].append(aim)
+		else:
+			for off: Vector2 in pellet_pattern(data.pellets, deg_to_rad(data.pellet_spread), rng):
+				out["shots"].append(aim + off)
 		out["fired"] += 1
 		ammo -= 1
 		burst += 1
@@ -146,6 +144,32 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	# The aim only settles once the trigger is released, so a held burst keeps climbing.
 	if not trigger:
 		recoil = recoil.lerp(Vector2.ZERO, 1.0 - exp(-data.recoil_recovery * dt))
+	return out
+
+
+## Pellets keep to a pattern, as in PUBG and Call of Duty (a shotgun's spread was eight pellets
+## each anywhere in the cone: some shots bunched them all to one side and missed a body square in
+## front, others left a hole in the middle). One pellet goes near the aim, PELLET_CENTRE of the
+## spread at most, and the rest spread evenly round a ring PELLET_RING of the spread out, each
+## nudged a little (PELLET_NUDGE of its share of the ring, either way) and the ring turned any way
+## round, so a shot is never the same picture twice but always reads as a ring with its middle.
+const PELLET_CENTRE := 0.18
+const PELLET_RING := Vector2(0.62, 1.0)
+const PELLET_NUDGE := 0.3
+
+
+## The offsets (yaw, pitch, radians) of `n` pellets from the aim, `spread` the cone's half angle,
+## from `rng` (seeded by the shot, so the server and every client draw the same pattern).
+static func pellet_pattern(n: int, spread: float, rng: RandomNumberGenerator) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var a0 := rng.randf() * TAU
+	out.append(Vector2(cos(a0), sin(a0)) * rng.randf() * PELLET_CENTRE * spread)
+	var ring := n - 1
+	var turn := rng.randf() * TAU
+	for k in ring:
+		var a := turn + (float(k) + rng.randf_range(-PELLET_NUDGE, PELLET_NUDGE)) * TAU / float(ring)
+		var r := rng.randf_range(PELLET_RING.x, PELLET_RING.y) * spread
+		out.append(Vector2(cos(a), sin(a)) * r)
 	return out
 
 

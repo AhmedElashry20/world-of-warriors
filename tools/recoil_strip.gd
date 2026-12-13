@@ -1,7 +1,8 @@
 extends SceneTree
 ## The first-person rifle firing a burst (10 a second, half a second) and settling, through the
 ## real Viewmodel.update_pose with a real NetPlayer standing still:
-##   godot --path . --resolution 640x360 --script res://tools/recoil_strip.gd -- <out.png>
+##   godot --path . --resolution 640x360 --script res://tools/recoil_strip.gd -- <out.png> [shotgun]
+## (With "shotgun": the pump gun, one shot at the start.)
 ## The weapon's offset from its hip pose printed each 1/30 s (the numbers are the check: the
 ## pictures it also saves show the stand-in player's own body before the camera).
 
@@ -14,6 +15,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
+	var pump := OS.get_cmdline_user_args().has("shotgun")
+	var data: WeaponData = load("res://data/weapons/shotgun.tres" if pump else "res://data/weapons/rifle.tres")
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
@@ -28,7 +31,7 @@ func _run() -> void:
 	sun.rotation = Vector3(deg_to_rad(-45), deg_to_rad(-30), 0)
 	world.add_child(sun)
 	var player: Node = load("res://scenes/range/net_player.gd").new()
-	player.setup(80, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+	player.setup(80, BalanceConfig.new(), data, false)
 	world.add_child(player)
 	player.grounded = true
 	var cam := Camera3D.new()
@@ -38,7 +41,6 @@ func _run() -> void:
 	cam.current = true
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
-	var data: WeaponData = load("res://data/weapons/rifle.tres")
 	var dt := 1.0 / 60.0
 	for i in 30:
 		vm.update_pose(player, dt)
@@ -46,7 +48,7 @@ func _run() -> void:
 	var shots: Array[Image] = []
 	for f in 46:
 		# A shot every 6 frames (10 a second) for the first 30.
-		if f < 30 and f % 6 == 0:
+		if (f == 0) if pump else (f < 30 and f % 6 == 0):
 			vm.fire(data, 0.0)
 		vm.update_pose(player, dt)
 		if f % 2 == 0:

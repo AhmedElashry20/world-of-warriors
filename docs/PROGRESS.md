@@ -13755,6 +13755,32 @@ carry the attachments (protocol change, with the lead).
 **Files changed**: `scenes/range/viewmodel.gd` (kick_shares), `scenes/range/range_fx.gd`
 (hole_materials), `tools/impact_preview.gd` (holes.png), tests.
 
+## 2026-12-13 — The shotgun's pattern, quieter pellets, one-piece spent cases
+
+**Completed**
+- A shotgun's pellets keep to a pattern (WeaponSim.pellet_pattern), as PUBG's and Call of Duty's:
+  one within 18% of the spread from the aim, the rest evenly round a ring 62–100% of the spread
+  out, the ring turned and each pellet nudged by the shot's seed (the same on the server and every
+  client). They were each anywhere in the cone: some shots bunched to one side, some left the
+  middle empty.
+- Pellets after the first draw no streak, glance off nothing, leave smaller holes (55%) and half
+  the dust, and only one more of them is heard hitting (RangeFx.shot `pellet`, PELLET_HEARD); the
+  same for other players' shots and the killcam's replay. The puff pool 16 -> 24 (eight pellets in
+  a body took the whole pool).
+- Spent cases one mesh each (Viewmodel.case_mesh): brass and its rim one surface by vertex colour,
+  a shell's hull a second; a dark mouth on the cases. A rifle case was four draw calls, a pistol
+  case and a shell two.
+- Cloud numbers (tools/shotgun_probe.gd, the shotgun at the hip, three shots at a wall 8 m off):
+  at rest 12 draw calls, 12,668 primitives (same); the most in the half second after a shot
+  54 -> 45 draw calls, 13,020 -> 12,818 primitives; hit sounds over three shots 25 -> 6; streaks
+  25 -> 3. Renders: world-of-warriors-renders/weapons/part5-shotgun/.
+- The model (procedural pump gun), the pump stroke throwing the shell and the shell-at-a-time
+  reload were already in; tools/recoil_strip.gd takes `shotgun` (one shot, the kick traced).
+
+**Files changed**: `core/net/weapon_sim.gd`, `scenes/range/range_fx.gd`, `scenes/range/range.gd`,
+`scenes/range/killcam.gd`, `scenes/range/viewmodel.gd`, `tools/shotgun_probe.gd`,
+`tools/recoil_strip.gd`, tests. Tests: run_tests 632, city 519, audio 20, 0 failed.
+
 ### 2026-12-12 (night, feature/soldiers) — Far soldiers animated less often
 - **Three steps of animation distance instead of two**: a soldier's clips advance every frame within 25 m,
   every other frame past 25 m (as before), every third past 60 m and every fourth past 120 m

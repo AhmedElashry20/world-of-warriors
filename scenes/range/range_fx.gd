@@ -39,7 +39,7 @@ const DARKNESS := {"morning": 0.1, "noon": 0.0, "sunset": 0.45, "night": 1.0, "r
 ## phone), so they take no light and stood pale in the dark.
 const NIGHT_LIGHT := Color(0.42, 0.45, 0.54)
 const MAX_HOLES := 64
-const MAX_PUFFS := 16
+const MAX_PUFFS := 24
 const MAX_VOICES_3D := 12
 const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
@@ -403,8 +403,24 @@ static func streak_alpha(tracer: bool, dark: float) -> float:
 
 ## A bullet from `from` to `to`. `hit` says what it struck. `shooter`: whose round it is (any key,
 ## the same for the same gun), for the tracer rounds.
-func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 0) -> void:
-	var n: int = int(_rounds.get(shooter, 0)) + 1
+## A shotgun's pellets after its first (`pellet` 1 and on) draw no streak, glance off nothing and
+## leave smaller holes and puffs, and only one of them (PELLET_HEARD) is heard besides the first:
+## eight streaks, eight hits' dust and eight thuds a shot took eight of the twelve voices that
+## carry everyone's gunshots, and the streaks hid the pattern in a cone of lines.
+const PELLET_HEARD := 4
+const PELLET_HOLE := 0.55
+const PELLET_PUFF := 0.5
+
+
+## Whether pellet `pellet` of a shot (0: the first) is heard hitting.
+static func pellet_heard(pellet: int) -> bool:
+	return pellet == 0 or pellet == PELLET_HEARD
+
+
+## One round's flight from `from` to `to` and its hit (`hit` NONE: it hit nothing); `pellet` its
+## place among a shotgun shot's pellets (0: the first, or any other round).
+func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 0, pellet := 0) -> void:
+	var n: int = int(_rounds.get(shooter, 0)) + (1 if pellet == 0 else 0)
 	_rounds[shooter] = n
 	# A round into the river or the sea stops on its face (the ray found the bed under it).
 	if hit != Surface.FLESH and water_height.is_valid():
@@ -413,10 +429,11 @@ func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 
 			to = cut
 			hit = Surface.WATER
 			normal = Vector3.UP
-	_tracer(from, to, is_tracer_round(n))
+	if pellet == 0:
+		_tracer(from, to, is_tracer_round(n))
 	if hit != Surface.NONE:
-		impact(to, normal, hit)
-		if hit in RICOCHET_ODDS and randf() < ricochet_odds(to - from, normal, hit):
+		impact(to, normal, hit, pellet)
+		if pellet == 0 and hit in RICOCHET_ODDS and randf() < ricochet_odds(to - from, normal, hit):
 			ricochet(to, to - from, normal)
 
 
@@ -480,7 +497,8 @@ func ricochet(at: Vector3, dir: Vector3, normal: Vector3) -> void:
 		play_3d("ricochet_%d" % (randi() % 4 + 1), at, -5.0, 0.1)
 
 
-func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
+func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
+	var heard := pellet_heard(pellet)
 	# (A flying round the server put on the bed of the river: on its face.)
 	if hit == Surface.SAND and water_height.is_valid():
 		var face: float = water_height.call(at.x, at.z)
@@ -501,14 +519,14 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 			p.gravity = Vector3(0, -2.0, 0)
 			p.damping_min = 7.0
 			p.damping_max = 12.0
-			play_3d("impact_sand_%d" % (randi() % 2 + 1), at, -6.0)
+			if heard: play_3d("impact_sand_%d" % (randi() % 2 + 1), at, -6.0)
 		Surface.CONCRETE:
 			# Dust blown out of the wall along the way the round came.
 			_setup_puff(p, 10, 0.5, lit(Color(0.7, 0.68, 0.64, 0.8), darkness), 2.0, 5.0, 0.28, 0.35)
 			p.gravity = Vector3(0, -1.5, 0)
 			p.damping_min = 10.0
 			p.damping_max = 16.0
-			play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
+			if heard: play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
 		Surface.FLESH:
 			# Back out of the wound toward the shooter: a small quick spray.
 			_setup_puff(p, 10, 0.35, lit(BLOOD_FRONT, darkness), 0.6, 1.8, BLOOD_FRONT_SIZE, 0.6)
@@ -526,24 +544,27 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 			exit.damping_min = 3.0
 			exit.damping_max = 5.0
 			_emit(exit)
-			# A faint cloud left hanging behind the body where the round came out.
-			var cloud := _puffs[_puff_i]
-			_puff_i = (_puff_i + 1) % _puffs.size()
-			cloud.global_position = at - normal * 0.2
-			cloud.direction = -normal
-			cloud.spread = 30.0
-			_setup_puff(cloud, 4, 0.6, lit(BLOOD_CLOUD, darkness), 0.3, 1.0, BLOOD_CLOUD_SIZE, 0.5)
-			cloud.gravity = Vector3(0, -0.6, 0)
-			cloud.damping_min = 2.0
-			cloud.damping_max = 3.0
-			_emit(cloud)
-			play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
+			# A faint cloud left hanging behind the body where the round came out (a shotgun's
+			# first pellet only: eight pellets' three puffs each took the whole pool, the shot's
+			# own first puffs among them).
+			if pellet == 0:
+				var cloud := _puffs[_puff_i]
+				_puff_i = (_puff_i + 1) % _puffs.size()
+				cloud.global_position = at - normal * 0.2
+				cloud.direction = -normal
+				cloud.spread = 30.0
+				_setup_puff(cloud, 4, 0.6, lit(BLOOD_CLOUD, darkness), 0.3, 1.0, BLOOD_CLOUD_SIZE, 0.5)
+				cloud.gravity = Vector3(0, -0.6, 0)
+				cloud.damping_min = 2.0
+				cloud.damping_max = 3.0
+				_emit(cloud)
+			if heard: play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
 		Surface.METAL:
 			# Sparks: few, small, bright, quick, falling, burning out as they go (a car's body,
 			# a barrel). The clinks and thuds are recordings (BMacZero's "metal impact sounds",
 			# CC0, the owner's download).
 			_setup_puff(p, 10, 0.16, Color(1.0, 0.82, 0.45, 1.0), 3.0, 8.0, SPARK_SIZE, 2.5)
-			play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
+			if heard: play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
 		Surface.WATER:
 			# A thin white column thrown up and falling back, and a ring of mist low on the face.
 			p.direction = Vector3.UP
@@ -562,7 +583,9 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 			ring.damping_min = 3.0
 			ring.damping_max = 5.0
 			_emit(ring)
-			play_3d("impact_water_%d" % (randi() % 3 + 1), at, -5.0, 0.08)
+			if heard: play_3d("impact_water_%d" % (randi() % 3 + 1), at, -5.0, 0.08)
+	if pellet > 0:
+		p.amount = maxi(int(p.amount * PELLET_PUFF), 3)
 	_emit(p)
 	if hit != Surface.FLESH and hit != Surface.WATER:
 		var h := _holes[_hole_i]
@@ -573,7 +596,7 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		h.rotate_object_local(Vector3.FORWARD, randf() * TAU)
 		h.material_override = _hole_mats.get(hit, _hole_mats.get(Surface.CONCRETE))
 		# Each its own size (a ricochet's graze, a full hit); smaller in sand, which closes over.
-		h.scale = Vector3.ONE * randf_range(0.75, 1.3) * (HOLE_SAND if hit == Surface.SAND else 1.0)
+		h.scale = Vector3.ONE * randf_range(0.75, 1.3) * (HOLE_SAND if hit == Surface.SAND else 1.0) * (PELLET_HOLE if pellet > 0 else 1.0)
 
 
 ## The flash lights the ground under a muzzle for a moment: a soft additive disc on the ground
