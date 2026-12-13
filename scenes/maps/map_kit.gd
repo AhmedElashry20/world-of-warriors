@@ -322,7 +322,46 @@ static func merged_mesh(model: String, skip: Array = [], centre := false) -> Arr
 	var lift := Transform3D(Basis.IDENTITY, Vector3(-mid.x, -low if low != INF else 0.0, -mid.z))
 	_merge_parts(out, parts, lift)
 	root.free()
+	out = lighten(out)
 	_mesh_cache[key] = out
+	return out
+
+
+## Scanned props carry far more triangles than a street needs: a jerrycan 20,022, a cardboard box
+## 16,952, a military crate 20,952 (Poly Haven, measured Dec 13), drawn in full at every distance
+## in every multimesh (Cairo's street views: the cairene pass). Each surface over LIGHT_FROM
+## triangles is simplified (meshoptimizer, through ImporterMesh) to its coarsest level whose error
+## is within LIGHT_ERROR of the mesh's size (a few millimetres on a jerrycan), and keeps the coarser
+## levels as its LODs for the renderer to pick further off.
+const LIGHT_FROM := 1500
+const LIGHT_ERROR := 0.005
+static func lighten(mesh: ArrayMesh) -> ArrayMesh:
+	var heavy := false
+	for s in mesh.get_surface_count():
+		var idx: Variant = mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
+		heavy = heavy or (idx is PackedInt32Array and (idx as PackedInt32Array).size() / 3 > LIGHT_FROM)
+	if not heavy or mesh.get_blend_shape_count() > 0:
+		return mesh
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var mat := mesh.surface_get_material(s)
+		var lods := {}
+		var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+		if idx is PackedInt32Array and (idx as PackedInt32Array).size() / 3 > LIGHT_FROM and mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+			var im := ImporterMesh.new()
+			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			im.generate_lods(25.0, 60.0, [])
+			var base := -1
+			for l in im.get_surface_lod_count(0):
+				if im.get_surface_lod_size(0, l) <= LIGHT_ERROR:
+					base = l
+			if base >= 0:
+				arrays[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(0, base)
+			for l in range(base + 1, im.get_surface_lod_count(0)):
+				lods[im.get_surface_lod_size(0, l)] = im.get_surface_lod_indices(0, l)
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(s), arrays, [], lods)
+		out.surface_set_material(out.get_surface_count() - 1, mat)
 	return out
 
 
