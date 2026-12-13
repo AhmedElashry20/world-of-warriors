@@ -8,6 +8,23 @@ var session: Node
 ## The teammate watched (0: none).
 var watching := 0
 var _was_firing := false
+## Steps asked for by the HUD's ‹ and › (HudWatch), taken on the next frame.
+var _asked := 0
+
+
+## Moves to another teammate: 1 the next, -1 the one before.
+func cycle(step: int) -> void:
+	_asked += step
+
+
+## The teammate `step` places on from `now` in `mates` (the first when `now` is not among them).
+static func next_in(mates: Array, now: int, step: int) -> int:
+	if mates.is_empty():
+		return 0
+	var i := mates.find(now)
+	if i < 0:
+		return mates[0]
+	return mates[posmod(i + step, mates.size())]
 
 
 func _ready() -> void:
@@ -19,6 +36,7 @@ func _process(dt: float) -> void:
 	var tdm: TdmMatch = session.get("tdm") if session else null
 	var on: bool = me != null and not me.alive and tdm != null and session.get("match_mode") == "op" and tdm.phase == TdmMatch.Phase.PLAYING
 	if not on:
+		_asked = 0
 		if current and me and me.camera:
 			me.camera.make_current()
 		watching = 0
@@ -28,9 +46,13 @@ func _process(dt: float) -> void:
 		watching = 0
 		return
 	var firing := Input.is_action_pressed("attack")
-	if not mates.has(watching) or (firing and not _was_firing):
-		var i := mates.find(watching)
-		watching = mates[(i + 1) % mates.size()]
+	if not mates.has(watching):
+		watching = next_in(mates, watching, 1)
+	elif firing and not _was_firing:
+		watching = next_in(mates, watching, 1)
+	elif _asked != 0:
+		watching = next_in(mates, watching, _asked)
+	_asked = 0
 	_was_firing = firing
 	var t: NetPlayer = session.players[watching]
 	var facing := Basis(Vector3.UP, t.yaw)

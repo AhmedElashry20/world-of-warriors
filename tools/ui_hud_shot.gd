@@ -11,6 +11,9 @@ var _dir := ""
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_dir = String(GameState.cli.get("ui-hud-shots", ""))
+	# --wow-ui-perf: the performance box on for this run (not saved).
+	if GameState.cli.has("ui-perf"):
+		Settings.perf_stats = true
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
@@ -59,6 +62,12 @@ func _run() -> void:
 	me.hp = me.hp * 0.62
 	await get_tree().create_timer(0.2).timeout
 	await _save("hud_street.png")
+	# --wow-ui-cards-only: only the cards after a fall (no costs, map or bag).
+	if GameState.cli.has("ui-cards-only"):
+		await _watch_shots(r)
+		print("UIHUD DONE")
+		get_tree().quit()
+		return
 	await _cost(r)
 	var hud: Node = r.find_children("*", "RangeHud", true, false)[0] if r.find_children("*", "RangeHud", true, false).size() > 0 else null
 	if hud:
@@ -71,8 +80,54 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await _save("hud_bag.png")
 		hud.toggle_bag()
+		await _watch_shots(r)
 	print("UIHUD DONE")
 	get_tree().quit()
+
+
+## After a fall: the card watching a teammate (hud_watch.png), then the killer's card as a match
+## with respawns shows it (hud_killer.png, the teammate camera held off).
+func _watch_shots(r: Node) -> void:
+	var me: NetPlayer = r.local_player
+	r.bots_passive = true
+	var mate := 0
+	var enemy := 0
+	for id in r.players:
+		if id == me.peer_id:
+			continue
+		if r.tdm.team_of(id) == r.tdm.team_of(me.peer_id):
+			mate = id if mate == 0 else mate
+		elif enemy == 0:
+			enemy = id
+	for i in 60:
+		me.alive = false
+		await get_tree().process_frame
+		if r.spectate and r.spectate.watching != 0:
+			break
+	if r.spectate and r.spectate.watching == 0:
+		r.spectate.watching = mate
+	await _card_shot(r, "hud_watch.png")
+	if r.spectate:
+		r.spectate.process_mode = Node.PROCESS_MODE_DISABLED
+		r.spectate.watching = 0
+		if me.camera:
+			me.camera.make_current()
+	r.killed_by = enemy
+	await _card_shot(r, "hud_killer.png")
+
+
+## The card made to look now (the match's own update may stand the player up between frames).
+func _card_shot(r: Node, name: String) -> void:
+	var hw: Array = r.find_children("*", "HudWatch", true, false)
+	for i in 10:
+		r.local_player.alive = false
+		await get_tree().process_frame
+	r.local_player.alive = false
+	if not hw.is_empty():
+		(hw[0] as HudWatch)._t = 0.0
+		(hw[0] as HudWatch)._process(1.0)
+		print("UIHUD card %s: %s" % [name, (hw[0] as HudWatch).showing])
+	await _save(name)
 
 
 func _save(name: String) -> void:
