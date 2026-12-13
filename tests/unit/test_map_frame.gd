@@ -55,3 +55,18 @@ class _Hud:
 class _Session:
 	extends Node
 	var waypoint := Vector3.INF
+
+
+## The open map sits in one dark card with its bar (PUBG's frame), kept on the screen, and the
+## compass goes away under it.
+func test_card_round_bar_and_map() -> void:
+	var map_r := Rect2(934, 58, 650, 650)
+	var card := HudMapFrame.card_rect(map_r)
+	var bar := HudMapFrame.bar_rect(map_r)
+	check(card.encloses(map_r) and card.encloses(bar), "the card holds the bar and the map (%s)" % card)
+	check(card.position.y >= 0.0 and card.end.x <= 1600.0, "inside a 1600 px screen")
+	var compass := HudCompass.new()
+	compass.under_map = true
+	compass._process_timed(0.0)
+	check(not compass.visible, "no compass while the map is open")
+	compass.free()

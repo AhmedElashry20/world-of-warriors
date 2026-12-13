@@ -15,6 +15,10 @@ const WARN := Color(1.0, 0.55, 0.2)
 const FS := 15
 const BAR_BG := Color(0.07, 0.08, 0.1, 0.86)
 const CHIP_BG := Color(1, 1, 1, 0.12)
+## The card round the bar and the map, and its rim.
+const CARD_BG := Color(0.04, 0.05, 0.06, 0.92)
+const CARD_RIM := Color(1, 1, 1, 0.14)
+const CARD_PAD := 5.0
 const FS_SMALL := 14
 
 var session: Node
@@ -36,6 +40,12 @@ func _ready() -> void:
 ## The bar over the map (this control's coordinates), from the map's place on screen.
 static func bar_rect(map_rect: Rect2) -> Rect2:
 	return Rect2(map_rect.position.x, map_rect.position.y - BAR_H - GAP, map_rect.size.x, BAR_H)
+
+
+## The dark card round the bar and the map (this control's coordinates), from the map's place.
+static func card_rect(map_rect: Rect2) -> Rect2:
+	var bar := bar_rect(map_rect)
+	return Rect2(bar.position, Vector2(map_rect.size.x, map_rect.end.y - bar.position.y)).grow(CARD_PAD)
 
 
 ## What the zone part of the bar says: [text, colour] for the circle's state, the seconds on its
@@ -124,6 +134,11 @@ func _draw() -> void:
 	# The game dimmed behind (the map covers its own square).
 	draw_rect(screen, DIM)
 	var bar := bar_rect(map_r)
+	# One dark card under the bar and the map, with a thin light rim (PUBG's map sits in a frame;
+	# it lay bare on the game, its edge lost in a bright street).
+	var card := card_rect(map_r)
+	_box(card, CARD_BG)
+	draw_rect(card, CARD_RIM, false, 1.0)
 	_box(bar, BAR_BG)
 	draw_rect(Rect2(bar.position.x, bar.end.y - 1.0, bar.size.x, 1.0), Color(1, 1, 1, 0.1))
 	var rtl := is_layout_rtl()
