@@ -37,8 +37,8 @@ const CABINET := Color(0.66, 0.67, 0.66)
 const LITTER := [Color(0.92, 0.92, 0.9), Color(0.85, 0.86, 0.88), Color(0.22, 0.42, 0.7), Color(0.75, 0.2, 0.16), Color(0.9, 0.82, 0.55)]
 const STUFF_FAR := 180.0
 const WEAR_FAR := 140.0
-const CHUNK := 200.0
-const REACH := 140.0
+const CHUNK := 400.0
+const REACH := 283.0
 const OIL := Color(0.1, 0.09, 0.08)
 const SAND := Color(0.86, 0.73, 0.55)
 

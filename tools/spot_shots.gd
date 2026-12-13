@@ -96,6 +96,15 @@ const VIEWS := {
 		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
 		["wasem", "near", "Wasem Hassn Street", 0.0],
 	],
+	"riyadh": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["batha_s", "street", "Al Batha", 0.3],
+		["batha_m", "street", "Al Batha", 0.55],
+		["batha_n", "street", "Al Batha", 0.8],
+		["turki", "street", "Imam Turki bin Abdullah Street", 0.5],
+		["thahira", "street", "Al Thahira", 0.5],
+		["soweilem", "street", "Al Soweilem", 0.5],
+	],
 	"riyadh_olaya": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],

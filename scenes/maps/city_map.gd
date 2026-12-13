@@ -27,11 +27,13 @@ const MODERN_CHUNK := 250.0
 ## only: the facades' meshes keep their squares, their levels of detail chosen by a mesh's size.)
 const GULF_WALL_CHUNK := 200.0
 func _wall_chunk() -> float:
-	return GULF_WALL_CHUNK if String(data.get("style", "")) == "gulf" else CHUNK
+	# (And Riyadh's: its grown blocks in four or five plasters drew 38 batches of walls down
+	# Al-Batha, Dec 13.)
+	return GULF_WALL_CHUNK if String(data.get("style", "")) in ["gulf", "najdi"] else CHUNK
 ## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
-## many metres a side and material: twice CHUNK, a quarter of the draw calls (Riyadh's street view drew
-## 85 of its 400 for them) and the same triangles, the same look.
-const FLAT_CHUNK := 200.0
+## many metres a side and material: six times CHUNK (Riyadh's street view drew 85 of its 400 for
+## them at 200 m; Al-Batha 30 fewer again at 600, Dec 13) and the same triangles, the same look.
+const FLAT_CHUNK := 600.0
 ## Grass is batched in cells this wide (metres) and drawn this far by graphics level.
 const GRASS_CELL := 20.0
 const GRASS_FAR := [35.0, 50.0, 70.0, 70.0]
@@ -280,6 +282,9 @@ func build(city_name: String, dedicated: bool) -> void:
 		MaghrebiStyle.prepare(self)
 	_buildings()
 	_build_lap("_buildings")
+	if not server_only:
+		_make_occluders()
+		_build_lap("_occluders")
 	if String(data.get("style", "")) == "gulf_modern":
 		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
@@ -458,6 +463,66 @@ func _facades_for(i: int) -> void:
 	_facade_made[i] = [_facade_arrays(sw), _facade_arrays(lit), _facade_arrays(glass)]
 
 
+## Occlusion culling (the project's rendering/occlusion_culling): the solid buildings' walls, a
+## little inside them, as occluders, so what a street's houses hide is not drawn at all. Down a
+## long street most of a district is behind the houses on either side: Al-Batha's views drew
+## 456-516 batches, most of them chunks of ground, walls, windows and parked cars that could not
+## be seen (Dec 13). Only the shut buildings (none a player can walk into: from inside an open
+## house its own walls would hide the street through its door) and only 4 m high or more. One
+## occluder a CHUNK square; the renderer tests each object's box against them on the CPU.
+const OCCLUDE_FROM := 4.0
+const OCCLUDE_IN := 0.3
+var _occ_verts := {}
+var _occ_idx := {}
+func _occluder_walls(poly: PackedVector2Array, h: float) -> void:
+	if h < OCCLUDE_FROM or poly.size() < 3:
+		return
+	var inner := Geometry2D.offset_polygon(poly, -OCCLUDE_IN)
+	if inner.is_empty() or (inner[0] as PackedVector2Array).size() < 3:
+		return
+	var ring: PackedVector2Array = inner[0]
+	var c := _centroid(ring)
+	var key := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+	var verts: PackedVector3Array = _occ_verts.get(key, PackedVector3Array())
+	var idx: PackedInt32Array = _occ_idx.get(key, PackedInt32Array())
+	var top := h - OCCLUDE_IN
+	var n := ring.size()
+	var base := verts.size()
+	for p: Vector2 in ring:
+		verts.append(Vector3(p.x, 0.0, p.y))
+		verts.append(Vector3(p.x, top, p.y))
+	for i in n:
+		var j := (i + 1) % n
+		var a0 := base + i * 2
+		var b0 := base + j * 2
+		idx.append_array([a0, b0, b0 + 1, a0, b0 + 1, a0 + 1])
+	# (And the roof, from the air: what a flat roof hides below it is nothing, but from the plane a
+	# block of roofs hides the streets' far side.)
+	var tri := Geometry2D.triangulate_polygon(ring)
+	if not tri.is_empty():
+		var rb := verts.size()
+		for p: Vector2 in ring:
+			verts.append(Vector3(p.x, top, p.y))
+		for t in tri:
+			idx.append(rb + t)
+	_occ_verts[key] = verts
+	_occ_idx[key] = idx
+
+
+func _make_occluders() -> void:
+	for key: Vector2i in _occ_verts:
+		var occ := ArrayOccluder3D.new()
+		occ.set_arrays(_occ_verts[key], _occ_idx[key])
+		var oi := OccluderInstance3D.new()
+		oi.name = "Occluder_%d_%d" % [key.x, key.y]
+		oi.occluder = occ
+		add_child(oi)
+	occluders_made = _occ_verts.size()
+	_occ_verts.clear()
+	_occ_idx.clear()
+var occluders_made := 0
+
+
 ## The facades' levels of detail made (tools/facade_size_probe.gd): meshes with them, levels, their
 ## index bytes, and the triangles were every mesh drawn at its coarsest.
 var facade_lod_stats := {}
@@ -538,8 +603,8 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
-			# (Bur Dubai's and Deira's windows end nearer: _facade_reach.)
-			if String(data.get("style", "")) == "gulf":
+			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach.)
+			if String(data.get("style", "")) in ["gulf", "najdi"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
@@ -1162,7 +1227,11 @@ var _detail_nodes: Array[GeometryInstance3D] = []
 ## third of them past it (tools/draw_cost.gd, Dec 13).
 var _near_facades: Array[GeometryInstance3D] = []
 const GULF_FACADE_REACH := 200.0
+## (From the plane, the drop or a roof far up, FAR_FLAT_HIGH and over, the windows go on to d:
+## seen from above, a town of bare blocks.)
 func _facade_reach(d: float) -> float:
+	if not _far_flat_low:
+		return d
 	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
@@ -1252,7 +1321,7 @@ const FLAT_REACH_LOW := 1.0
 
 func _far_flat_by_height() -> void:
 	var maghrebi := String(data.get("style", "")) == "maghrebi"
-	if _far_flat.is_empty() and not maghrebi:
+	if _far_flat.is_empty() and not maghrebi and _near_facades.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -1261,6 +1330,9 @@ func _far_flat_by_height() -> void:
 	if low == _far_flat_low:
 		return
 	_far_flat_low = low
+	for n in _near_facades:
+		if is_instance_valid(n):
+			n.visibility_range_end = _facade_reach(detail_distance)
 	if maghrebi and not _flat_nodes.is_empty():
 		set_view(detail_distance)
 	for f: Array in _far_flat:
@@ -1824,6 +1896,8 @@ func _buildings() -> void:
 			great_mosques.append(poly)
 		elif not enter and not great:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+			if not server_only and not kind in ["mosque", "worship", "fort"]:
+				_occluder_walls(poly, h)
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
 		if String(data.get("style", "")) == "cairene":
 			CaireneStyle.roof_far(self, poly, h, kind, int(b["levels"]))
@@ -7753,24 +7827,55 @@ func _shop_signs() -> void:
 		sign_spots.append([at, out])
 		signs_hung += 1
 	_shopfront_signs(by_sign)
-	for pick: int in by_sign:
-		var q := QuadMesh.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(SIGN_DIR % pick)
-		m.roughness = 0.85
-		q.material = m
-		var xs: Array = by_sign[pick]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = q
-		mm.instance_count = xs.size()
-		for k in xs.size():
-			mm.set_instance_transform(k, xs[k])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
+	# (No visibility range, as before: the camera's far plane ends them.)
+	_atlas_signs(by_sign, 0.0, SIGN_CELL, "ShopSigns")
+
+
+## The signs (SIGN_DIR's pictures by their number, 1 to SIGNS: [their places, a unit quad each]) as
+## one mesh a cell `cell` metres across, every picture from the one atlas the Jeddah shops use
+## (HijaziStyle.SIGN_ATLAS): a picture each was a draw call each, for each cell (Riyadh's
+## Al-Batha drew 27 of them in one street view, Dec 13). Drawn to `far` metres from the cell's
+## middle (0: as far as the camera sees). Named `prefix`_x_z.
+const SIGN_CELL := 600.0
+func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) -> void:
+	var quad := QuadMesh.new()
+	var arr := quad.get_mesh_arrays()
+	var qv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var quv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var qi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var tools := {}
+	var counts := {}
+	for pick: int in by_pick:
+		var uv: Rect2 = HijaziStyle.SIGN_UV[(pick - 1) % HijaziStyle.SIGN_UV.size()]
+		for x: Transform3D in by_pick[pick]:
+			var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
+			if not tools.has(key):
+				var st0 := SurfaceTool.new()
+				st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[key] = st0
+				counts[key] = 0
+			var st: SurfaceTool = tools[key]
+			var base: int = counts[key]
+			var nrm := x.basis.z.normalized()
+			for k in qv.size():
+				st.set_normal(nrm)
+				st.set_uv(uv.position + quv[k] * uv.size)
+				st.add_vertex(x * qv[k])
+			for k in qi:
+				st.add_index(base + k)
+			counts[key] = base + qv.size()
+	if tools.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(HijaziStyle.SIGN_ATLAS)
+	m.roughness = 0.85
+	for key: Vector2i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "%s_%d_%d" % [prefix, key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# (No visibility range: it is measured from this node, at the map's middle, not from each
-		# sign: the far ones were never drawn.)
+		mi.visibility_range_end = far
 		add_child(mi)
 
 
@@ -8233,7 +8338,7 @@ func _parked_cars() -> void:
 	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
 	# (The modern Gulf cities' long straight roads lined with cars: their far shapes to CAR_FAR_MODERN,
 	# a street view there drew 27 batches of them to 160 m.)
-	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) == "gulf_modern" else 160.0
+	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] else 160.0
 	_instances(CarModel.parked_mesh(), sedans, car_far, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
 	_instances(CarModel.parked_pickup_mesh(), pickups, car_far, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
 

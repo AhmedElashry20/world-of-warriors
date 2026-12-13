@@ -307,13 +307,9 @@ static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictiona
 			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	var hung := 0
 	for pick: int in signs:
-		var q := QuadMesh.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(SHOP_SIGN_DIR % pick)
-		m.roughness = 0.85
-		q.material = m
-		map._instances(q, signs[pick], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 		hung += (signs[pick] as Array).size()
+	# (All in one picture: one draw call a cell, not one for each of the ten pictures.)
+	map._atlas_signs(signs, SHOP_FAR + PROP_REACH, PROP_CELL, "RiyadhShopSigns")
 	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung, "riyadh_street_shop_walls": street_bays}
 
 
