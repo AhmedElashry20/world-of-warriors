@@ -198,7 +198,8 @@ func test_fewer_buttons_by_default() -> void:
 	t.grenade_ready = true
 	check(t._shows("heal") and t._shows("falcon") and t._shows("smoke"), "hurt with a bandage, the falcon ready, a grenade in hand: they show")
 	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).size()
-	check(seen <= 14, "at most 14 buttons on screen (%d)" % seen)
+	# (15 since Dec 13: the fists, the weapon put away, as the owner asked.)
+	check(seen <= 15, "at most 15 buttons on screen (%d)" % seen)
 	t.map_rect = Rect2(0, 0, 400, 400)
 	check(t._shows("map"), "the open map keeps its own button to close it")
 	t.map_rect = Rect2()

@@ -124,6 +124,27 @@ static func dress(node: Node3D, o: Dictionary) -> void:
 static var as_file := false
 ## The parts merged (built once, shared by every NIMR).
 static var _merged: ArrayMesh
+## The merged body split in two (built once): the small surfaces of the face, the eyes and the
+## glasses' lenses (DETAIL), drawn only near (NimrDetail: SoldierModel.DETAIL_FAR), and the rest
+## (NimrBody). Far off each was a draw call of its own for a few pixels.
+const DETAIL := ["Mark_Eye", "Mark_SunGlusses_Glus"]
+## The file is in centimetres (the body 182 units tall) under a 0.01 scale: its levels of detail were
+## picked as if he stood 182 m tall (some 64k triangles at 300 m). Scaled back here.
+const LOD_BIAS := 0.01
+static var _main_part: ArrayMesh
+static var _detail_part: ArrayMesh
+
+
+## `mesh` without the surfaces whose material is (`keep` false) or is not (`keep` true) in `names`;
+## each kept surface with its levels of detail and material.
+static func surfaces_of(mesh: ArrayMesh, names: Array, keep: bool) -> ArrayMesh:
+	var out := mesh.duplicate() as ArrayMesh
+	for s in range(out.get_surface_count() - 1, -1, -1):
+		var mat := out.surface_get_material(s)
+		var named := mat != null and String(mat.resource_name) in names
+		if named != keep:
+			out.surface_remove(s)
+	return out
 
 
 static func instantiate() -> Node3D:
@@ -150,12 +171,17 @@ static func _merge(scene: Node3D) -> void:
 		_merged = load(BAKED) as ArrayMesh if ResourceLoader.exists(BAKED) else null
 		if _merged == null:
 			_merged = _merged_mesh(parts)
-	var one := MeshInstance3D.new()
-	one.name = "NimrBody"
-	one.mesh = _merged
-	one.skin = parts[0].skin
-	parts[0].get_parent().add_child(one)
-	one.skeleton = one.get_path_to(parts[0].get_node(parts[0].skeleton))
+	if _main_part == null:
+		_main_part = surfaces_of(_merged, DETAIL, false)
+		_detail_part = surfaces_of(_merged, DETAIL, true)
+	for k in 2:
+		var one := MeshInstance3D.new()
+		one.name = "NimrBody" if k == 0 else "NimrDetail"
+		one.mesh = _main_part if k == 0 else _detail_part
+		one.skin = parts[0].skin
+		one.lod_bias = LOD_BIAS
+		parts[0].get_parent().add_child(one)
+		one.skeleton = one.get_path_to(parts[0].get_node(parts[0].skeleton))
 	for mi in parts:
 		mi.get_parent().remove_child(mi)
 		mi.free()

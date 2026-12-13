@@ -423,6 +423,20 @@ func _ready() -> void:
 const ANIM_HALF_FROM := 25.0
 const ANIM_THIRD_FROM := 60.0
 const ANIM_QUARTER_FROM := 120.0
+## The face's eyes and the glasses' lenses (NimrModel.DETAIL) are drawn only this near (m).
+const DETAIL_FAR := 30.0
+## Past this (m) the body and its kit cast no shadow (a shadow pass draw each, for a smudge a few
+## pixels long); back on nearer than SHADOW_FROM - SHADOW_HYSTERESIS.
+const SHADOW_FROM := 38.0
+const SHADOW_HYSTERESIS := 3.0
+var _shadow_casters: Array[GeometryInstance3D] = []
+var _shadows_off := false
+
+
+## Whether a body this far (squared metres) off casts no shadow, given whether it cast none so far.
+static func shadow_off(dist_sq: float, was_off: bool) -> bool:
+	var edge := SHADOW_FROM - (SHADOW_HYSTERESIS if was_off else 0.0)
+	return dist_sq > edge * edge
 
 
 ## Every how many frames a body this far from the eye (squared metres) is animated: 1 near, 2 past
@@ -446,13 +460,28 @@ func _process(delta: float) -> void:
 		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
-	var every := anim_every(cam.global_position.distance_squared_to(global_position)) if cam != null else 1
+	var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
+	_far_shadows(d2)
+	var every := anim_every(d2)
 	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
 	_tree.advance(_anim_owed)
 	anim_usec += Time.get_ticks_usec() - t0
 	_anim_owed = 0.0
+
+
+## Past SHADOW_FROM the body and its kit stop casting shadows (as they were nearer); a body whose
+## shadow alone is drawn (one's own, seen from the eyes: NetPlayer's "cast_was") is left alone.
+func _far_shadows(dist_sq: float) -> void:
+	var off := shadow_off(dist_sq, _shadows_off)
+	if off == _shadows_off or _shadow_casters.is_empty():
+		return
+	_shadows_off = off
+	for g: GeometryInstance3D in _shadow_casters:
+		if not is_instance_valid(g) or g.has_meta("cast_was"):
+			continue
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if off else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 ## Soldiers are drawn as the owner's character NIMR (NimrModel); the Rocketbox body under it still
@@ -474,9 +503,16 @@ func _wear_nimr(avatar: Node3D) -> void:
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
 	Gear.wear(nimr)
 	var far := float(get_meta("far", 0.0))
+	_shadow_casters.clear()
 	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
-		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR.)
-		mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+		# (The body as far as the soldier is drawn; his kit only near: Quality.KIT_FAR; the eyes and
+		# the lenses nearer still: DETAIL_FAR.)
+		if mi.name == "NimrDetail":
+			mi.visibility_range_end = minf(far, DETAIL_FAR) if far > 0.0 else DETAIL_FAR
+		else:
+			mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_shadow_casters.append(mi)
 	var copy := RigCopy.new()
 	# (Posed on the frames this body's clips advance: _process.)
 	copy.turn = get_instance_id()
@@ -616,6 +652,10 @@ const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
 ## can no longer fire), the right hand pressed to the wound at the chest, the left out ahead on the
 ## ground to drag the body (from the aim pivot, which lying stays level).
 const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
+## The weapon put away (Loadout.holstered): the fists up before the chin, the left a little ahead,
+## as a boxer's guard (from the aim pivot).
+const FIST_RIGHT := Vector3(0.13, 0.08, -0.3)
+const FIST_LEFT := Vector3(-0.11, 0.12, -0.36)
 const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
 ## ... and crawling so, the left hand reaches ahead lifted and pulls back on the ground, in step
 ## with the knees (ProneCrawl's phase): DOWNED_REACH each way, lifted DOWNED_HAND_LIFT going ahead.
@@ -629,24 +669,27 @@ static func downed_stroke(phase: float, amount: float) -> Vector3:
 var _empty_handed := false
 var _on_lines := false
 var _wounded := false
+var _fists := false
 
 
-func set_empty_handed(on: bool, lines := false, wounded := false) -> void:
-	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded):
+func set_empty_handed(on: bool, lines := false, wounded := false, fists := false) -> void:
+	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded and fists == _fists):
 		return
 	_empty_handed = on
 	_on_lines = lines
 	_wounded = wounded
+	_fists = fists and on
 	if _grip:
-		# (Under the canopy the hands are on its lines, closed; falling and down they are open.)
-		_grip.right = 0.0 if on and not lines else 1.0
+		# (Under the canopy the hands are on its lines, closed; falling and down they are open; the
+		# fists closed.)
+		_grip.right = 0.0 if on and not lines and not _fists else 1.0
 		_grip.left = _grip.right
 	if on:
 		for n: Node3D in [_rifle, _pistol, _shotgun]:
 			if n:
 				n.visible = false
-		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else SPREAD_RIGHT)
-		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else SPREAD_LEFT)
+		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else (FIST_RIGHT if _fists else SPREAD_RIGHT))
+		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else (FIST_LEFT if _fists else SPREAD_LEFT))
 	else:
 		var keep := _held
 		_held = -99
@@ -1255,6 +1298,10 @@ const ACTION_HANDS := {
 	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
 	# Reviving, on a knee (lowered by ARMS_CROUCH_DROP): both hands down on the teammate's chest ahead.
 	"revive": [Vector3(0.07, 0.92, -0.58), Vector3(-0.09, 0.92, -0.54)],
+	# A punch with the weapon put away (Loadout.punch_*): the right fist out at the face ahead, or the
+	# left (the other hand stays up in the guard).
+	"punch": [Vector3(0.05, 1.5, -0.64), Vector3()],
+	"punch_l": [Vector3(), Vector3(-0.04, 1.52, -0.66)],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -1270,7 +1317,7 @@ const ARMS_CROUCH_DROP := 0.5
 static func action_hands(arm: String, crouch: float) -> Array:
 	var hands: Array = ACTION_HANDS[arm]
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(crouch, 0.0, 1.0), 0.0) if arm != "climb" else Vector3()
-	return [hands[0] - drop, hands[1] - drop if hands[1] != Vector3() else Vector3()]
+	return [hands[0] - drop if hands[0] != Vector3() else Vector3(), hands[1] - drop if hands[1] != Vector3() else Vector3()]
 
 
 func _apply_action() -> void:
@@ -1349,7 +1396,8 @@ func _apply_action() -> void:
 		var stab := minf(fmod(Time.get_ticks_msec() / 1000.0, 5.0), 1.0)
 		right += Vector3(-0.03, -0.05, 0.02) * stab
 	var to_pivot := _aim_pivot.transform.affine_inverse()
-	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
+	if hands[0] != Vector3():
+		_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
 		_left_target.position = _left_rest.lerp(to_pivot * left, _arm_amount)
 

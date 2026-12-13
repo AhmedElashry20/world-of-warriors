@@ -1,0 +1,16 @@
+{
+ "cols": 4,
+ "rows": 3,
+ "white": 9,
+ "cells": {
+  "Al Abhar Street|شارع الأبهَر": 0,
+  "Al Basmah Street|شارع البَسمة": 1,
+  "Al Hisn Street|شارع الحِصن": 2,
+  "Freej Al 'Teebat Street|شارع فريج العتيبات": 3,
+  "Freej Al Hawamil Street|شارع فريج الهوامل": 4,
+  "Freej Al Mazaree' Street|شارع فريج المزاريع": 5,
+  "Hamdan Bin Mohammed Street|شارع حمدان بن محمد": 6,
+  "Khalifa Bin Zayed The First Street|شارع خليفة بن زايد الأول": 7,
+  "Qroun At Tufouh Street|شارع قُرُون الطُّفُوح": 8
+ }
+}

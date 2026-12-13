@@ -272,6 +272,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		GulfStyle.shops(self, PackedVector2Array([Vector2.ZERO]), 2, "house", 3.0)
 	elif String(data.get("style", "")) == "gulf_modern":
 		GulfStyle.modern_shops_at(self, PackedVector2Array([Vector2.ZERO]))
+	elif String(data.get("style", "")) == "maghrebi":
+		MaghrebiStyle.prepare(self)
 	_buildings()
 	_build_lap("_buildings")
 	if String(data.get("style", "")) == "damascene":
@@ -280,6 +282,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.dress(self)
 		_build_lap("_baghdadi_dress")
+		BaghdadiStyle.rasheed(self)
+		_build_lap("_baghdadi_rasheed")
 	if String(data.get("style", "")) == "maghrebi":
 		MaghrebiStyle.dress(self)
 		_build_lap("_maghrebi_dress")
@@ -327,8 +331,16 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_street_props")
 	_parked_cars()
 	_build_lap("_parked_cars")
+	# (Damascus's and Amman's narrower streets lined with cars too: styles/damascene.gd lane_cars.)
+	if String(data.get("style", "")) == "damascene":
+		props["lane_cars"] = DamasceneStyle.lane_cars(self)
+		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
+	if String(data.get("style", "")) == "cairene":
+		props["street_life"] = CaireneStyle.street_life(self)
+		_build_lap("cairene_street_life")
 	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
 	if String(data.get("style", "")) in ["hijazi", "gulf"]:
 		props["souq"] = HijaziStyle.souq(self)
@@ -348,6 +360,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "gulf_modern":
 		props["arch_top"] = GulfStyle.arch_top(self)
 		props["landmarks"] = GulfStyle.landmarks(self)
+		# (Its streets' plates, lights, bins and litter where a player lands: styles/gulf_street.gd.)
+		props.merge(load("res://scenes/maps/styles/gulf_street.gd").dress(self))
+		_build_lap("gulf_street")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
@@ -1186,9 +1201,10 @@ func set_view(d: float) -> void:
 		_proxy_mat.set_shader_parameter("detail", d)
 	if d > 0.0 and _flat_nodes.is_empty():
 		_flat_nodes = _flat_meshes()
+	var reach := FLAT_REACH_LOW if _far_flat_low and String(data.get("style", "")) == "maghrebi" else FLAT_REACH
 	for f: Array in _flat_nodes:
 		if is_instance_valid(f[0]):
-			(f[0] as GeometryInstance3D).visibility_range_end = d * FLAT_REACH + float(f[1]) if d > 0.0 else 0.0
+			(f[0] as GeometryInstance3D).visibility_range_end = d * reach + float(f[1]) if d > 0.0 else 0.0
 	# (Far-off streets, shown from where the near ones stop: none when the near ones go all the way.)
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
@@ -1202,10 +1218,16 @@ func set_view(d: float) -> void:
 ## (the plane, the drop, a roof's view far off); hidden again on the way down.
 const FAR_FLAT_HIGH := 40.0
 var _far_flat_low := false
+## Tripoli's and Algiers' squares look a long way over the town and the bay: from a player's eyes
+## (under FAR_FLAT_HIGH) their streets' and grounds' squares are drawn to the detail distance once
+## past their nearest edge, not twice (Martyrs' Square drew 42 squares of paving and 23 of asphalt,
+## thinner than a pixel past the houses). From the plane, twice again.
+const FLAT_REACH_LOW := 1.0
 
 
 func _far_flat_by_height() -> void:
-	if _far_flat.is_empty():
+	var maghrebi := String(data.get("style", "")) == "maghrebi"
+	if _far_flat.is_empty() and not maghrebi:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -1214,6 +1236,8 @@ func _far_flat_by_height() -> void:
 	if low == _far_flat_low:
 		return
 	_far_flat_low = low
+	if maghrebi and not _flat_nodes.is_empty():
+		set_view(detail_distance)
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
 			(f[0] as GeometryInstance3D).visible = detail_distance > 0.0 and not low
@@ -3509,8 +3533,12 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2 and GulfStyle.modern_shops_at(self, poly)) \
 			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
 			or (style == "damascene" and DamasceneStyle.shops(self, floors, kind, floor_h)) \
-			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h))
-		if shops:
+			or (style == "gulf" and GulfStyle.shops(self, poly, floors, kind, floor_h)) \
+			or (style == "baghdadi" and BaghdadiStyle.shops(self, poly, floors, kind, floor_h)) \
+			or (style == "maghrebi" and MaghrebiStyle.shops(self, poly, kind, floor_h))
+		if shops and style == "maghrebi":
+			MaghrebiStyle.shopfront(self, st, a, dir, out, edge, floor_h, i == longest and not open_door)
+		elif shops:
 			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
 			if shops and f == 0:
@@ -3575,12 +3603,15 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# (Beirut's and Amman's own: styles/damascene.gd.)
 				if style == "damascene" and DamasceneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
 					continue
+				# (Tripoli's and Algiers' own: styles/maghrebi.gd.)
+				if style == "maghrebi" and MaghrebiStyle.window_extra(self, st, poly, kind, wp, dir, out, float(w[0]), y0, f, floor_h, wh):
+					continue
 				# Balconies: a slab out under the window with a low wall round it, on upper floors of
 				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
 				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
 					_balcony(st, wp, dir, out, float(w[0]) + 0.6, f * floor_h)
-				# A split air conditioner's outdoor unit under about one window in three (Gulf and
-				# Cairo walls are dotted with them).
+				# A split air conditioner's outdoor unit under about one window in three (Gulf, Cairo, Baghdad
+				# and Levant walls are dotted with them).
 				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
 					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
 		if style == "hijazi":
@@ -3589,6 +3620,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			CaireneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
 		if style == "damascene":
 			DamasceneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
+		if style == "maghrebi":
+			MaghrebiStyle.wall_extra(self, st, a, dir, out, edge, h, kind, i == longest and kind != "mosque")
 		if i == longest and kind != "mosque" and not open_door \
 				and not (style == "hijazi" and HijaziStyle.door(self, st, a + dir * (edge * 0.5), dir, out, edge, h, kind)):
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
@@ -3679,9 +3712,15 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 	shop_signs_hung = 0
 	shop_shutters_down = 0
 	shutter_bays.clear()
+	# (Tripoli's and Algiers' shops: styles/maghrebi.gd.)
+	if String(data.get("style", "")) == "maghrebi":
+		shop_signs_hung = MaghrebiStyle.shop_signs(self, by_sign)
+		return
 	# (And Dubai's and Deira's shop streets: styles/gulf.gd shop_building.)
 	var gulf := String(data.get("style", "")) == "gulf"
-	if String(data.get("style", "")) != "gulf_modern" and not gulf:
+	# (Baghdad's Al-Rasheed: its shutters here, its signs on the arcades, BaghdadiStyle.rasheed.)
+	var baghdad := String(data.get("style", "")) == "baghdadi"
+	if String(data.get("style", "")) != "gulf_modern" and not gulf and not baghdad:
 		return
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
 	var texs := {}
@@ -3690,7 +3729,10 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 		var h: float = b["height"]
 		var floors := clampi(int(b["levels"]), 1, 40)
 		var floor_h := h / floors
-		if gulf:
+		if baghdad:
+			if floors < 2 or floor_h < 2.9 or not BaghdadiStyle.shop_building(self, b):
+				continue
+		elif gulf:
 			if floor_h < 2.9 or not GulfStyle.shop_building(self, b):
 				continue
 		elif kind == "mosque" or floors < 3 or floor_h <= 3.2 or not GulfStyle.modern_shops(b):
@@ -3733,7 +3775,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				var sb := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3((edge / bays - 0.35) / size.x, (glass_top - 0.12) / size.y, 1.0))
 				shutter_bays.append([model, Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)), DistrictMemory.cell_of(Vector3(at2.x, 0.0, at2.y)), shut_h])
 				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
-				if hh % 2 != 0:
+				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
 				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
@@ -3797,7 +3839,7 @@ func _balcony(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: f
 
 ## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
 ## depth), off-white, its fan grille darker on the right of its face.
-const AC_STYLES := ["gulf_modern", "gulf", "cairene", "baghdadi"]
+const AC_STYLES := ["gulf_modern", "gulf", "cairene", "baghdadi", "damascene"]
 const AC_SIZE := Vector3(0.85, 0.58, 0.28)
 const AC_BODY := Color(0.86, 0.86, 0.83)
 const AC_GRILLE := Color(0.42, 0.43, 0.43)
@@ -6353,6 +6395,8 @@ func _street_props() -> void:
 	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
 	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3, "baghdadi": 0.5, "maghrebi": 0.35}.get(style, 0.4) as float
+	if style == "cairene":
+		palm_share = CaireneStyle.palm_share(self, palm_share)
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var body := StaticBody3D.new()
@@ -6363,6 +6407,7 @@ func _street_props() -> void:
 		if float(st["width"]) < 9.0 or String(st["kind"]) in ["footway", "path", "steps"]:
 			continue
 		var pts: Array = st["pts"]
+		var no_palm := style == "baghdadi" and BaghdadiStyle.no_palms(st)
 		var carry := 7.0
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
@@ -6383,7 +6428,7 @@ func _street_props() -> void:
 					k += 1
 					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))
 					# (No palm grows on a bridge over the river: a lamp there. They stood on Baghdad's.)
-					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot)
+					var is_palm := float(h % 100) / 100.0 < palm_share and not _in_water(spot) and not no_palm
 					var basis := Basis(Vector3.UP, float(h % 628) / 100.0)
 					if is_palm:
 						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
@@ -6720,8 +6765,15 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	for x in palms:
 		var h := hash(Vector2i(roundi(x.origin.x * 3.0), roundi(x.origin.z * 3.0)))
 		(sets[1 if h % 3 == 0 else 0] as Array[Transform3D]).append(x)
+	# (Tripoli's and Algiers' squares look a long way across the town, past palms in 100 m squares of
+	# five materials each: 42 batches of palms from Martyrs' Square. In 200 m squares, drawn to 300 m.)
+	# (A grown city may draw them in bigger squares, data "palm_cell": fewer draws down its long
+	# avenues; each square then reaches further, as its range is measured to its middle.)
+	var maghrebi := String(data.get("style", "")) == "maghrebi"
+	var cell := float(data.get("palm_cell", CHUNK * 2.0 if maghrebi else CHUNK))
+	var reach := 300.0 if maghrebi else 250.0 + (cell - CHUNK) * 0.7
 	for k in 2:
-		_instances(models[k], sets[k], 250.0, true)
+		_instances(models[k], sets[k], reach, true, 0.0, [] as Array[Color], cell)
 
 
 ## A date palm about 7 m tall. The trunk narrows upwards and leans a little, wrapped in a bark of
@@ -8062,12 +8114,23 @@ func _parked_cars() -> void:
 	var gulf_lanes := String(data.get("style", "")) == "gulf"
 	var lane_area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(GulfStyle.LANE_CARS)
 	var si := -1
+	# (Baghdad's own: white and silver, the orange taxis, BaghdadiStyle.CAR_PAINTS.)
+	if String(data.get("style", "")) == "baghdadi":
+		paints = BaghdadiStyle.CAR_PAINTS
+	# (Tripoli's and Algiers' small cars, parked along the narrower streets of the old towns too:
+	# white, silver and grey, a dark blue, a faded red; Algiers' yellow taxis.)
+	var narrowest := 12.0
+	if String(data.get("style", "")) == "maghrebi":
+		narrowest = MaghrebiStyle.CAR_STREET
+		paints = MaghrebiStyle.car_paints(String(data.get("city", "")))
 	for st: Dictionary in data["streets"]:
 		si += 1
 		var w := float(st["width"])
-		var lane := gulf_lanes and w >= 7.0 and w < 12.0
-		if (w < 12.0 and not lane) or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"] \
-				or (lane and String(st["kind"]) == "service"):
+		var gulf_lane := gulf_lanes and w >= 7.0 and w < 12.0
+		var hijazi_lane := String(data.get("style", "")) == "hijazi" and w < 12.0 and HijaziStyle.parks_on(st)
+		var lane := gulf_lane or hijazi_lane
+		if (w < narrowest and not lane) or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"] \
+				or (gulf_lane and String(st["kind"]) == "service"):
 			continue
 		var pts: Array = st["pts"]
 		for i in pts.size() - 1:
@@ -8076,14 +8139,16 @@ func _parked_cars() -> void:
 			var d := a.distance_to(b)
 			if d < 8.0:
 				continue
-			if lane and not (lane_area.has_point(a) or lane_area.has_point(b)):
+			if gulf_lane and not (lane_area.has_point(a) or lane_area.has_point(b)):
 				continue
 			var dir := (b - a) / d
 			var side := Vector2(dir.y, -dir.x)
 			var t := 4.0
 			while t < d - 4.0:
-				for sgn: float in ([1.0 if si % 2 == 0 else -1.0] if lane else [-1.0, 1.0]):
-					var spot := a + dir * t + side * sgn * (w * 0.5 - (0.85 if lane else 1.15))
+				for sgn: float in ([1.0 if si % 2 == 0 else -1.0] if gulf_lane else [-1.0, 1.0]):
+					if hijazi_lane and sgn < 0.0:
+						continue
+					var spot := a + dir * t + side * sgn * (w * 0.5 - (0.85 if gulf_lane else 1.15))
 					var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
 					if h % 100 >= 40:
 						continue

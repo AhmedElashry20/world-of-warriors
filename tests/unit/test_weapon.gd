@@ -827,3 +827,36 @@ func test_arm_hits_and_shaky_aim() -> void:
 	l.kits = 1
 	l.hp_now = 100.0
 	check_eq(l.heal_choice(), "kit", "a kit mends it, at full health")
+
+
+## A shotgun's pellets keep to a pattern: one near the aim, the rest round a ring with no big gap,
+## turned and nudged from shot to shot, the same on every machine for the same seed.
+func test_pellet_pattern() -> void:
+	var spread := deg_to_rad(3.2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var a := WeaponSim.pellet_pattern(8, spread, rng)
+	rng.seed = 77
+	var b := WeaponSim.pellet_pattern(8, spread, rng)
+	check_eq(a, b, "the same seed, the same pattern")
+	check_eq(a.size(), 8, "eight pellets")
+	var worst_gap := 0.0
+	var ok := true
+	for seed in 200:
+		rng.seed = seed
+		var p := WeaponSim.pellet_pattern(8, spread, rng)
+		ok = ok and p[0].length() <= WeaponSim.PELLET_CENTRE * spread + 1e-6
+		var angles: Array[float] = []
+		for k in range(1, 8):
+			var r: float = p[k].length() / spread
+			ok = ok and r >= WeaponSim.PELLET_RING.x - 1e-4 and r <= WeaponSim.PELLET_RING.y + 1e-4
+			angles.append(fposmod(p[k].angle(), TAU))
+		angles.sort()
+		for i in angles.size():
+			var next: float = angles[(i + 1) % angles.size()] + (TAU if i == angles.size() - 1 else 0.0)
+			worst_gap = maxf(worst_gap, next - angles[i])
+	check(ok, "one pellet by the aim, the rest on the ring")
+	check(worst_gap < TAU / 7.0 * 1.65, "no hole in the ring wider than %.0f degrees (%.0f)" % [rad_to_deg(TAU / 7.0 * 1.65), rad_to_deg(worst_gap)])
+	rng.seed = 78
+	var c := WeaponSim.pellet_pattern(8, spread, rng)
+	check(c[1].distance_to(a[1]) > 1e-4, "another shot, the ring turned another way")

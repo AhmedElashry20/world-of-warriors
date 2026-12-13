@@ -39,6 +39,11 @@ func _run() -> void:
 	# the bot 25 m north of them, looking their way.
 	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
 	var brain: Variant = _server._bots[-1]
+	# These checks are about how a bot fights, not how well: a steady shot (skill 1, as hard bots
+	# are), not the match's rolled one (an easy bot misses most shots past 20 m, and the checks
+	# below flaked on the roll). The levels have their own test (run_bot_ttk_tests).
+	brain.skill = 1.0
+	brain.careless = false
 	# The server gives each brain its light and air every tick, from its time of day (AiSenses, the
 	# Unreal rules' sight: less far and less wide at night, less far in rain).
 	var day_time: String = _server.time_of_day
@@ -271,6 +276,10 @@ func _run() -> void:
 	physics_frame.disconnect(keep3)
 	wall2.queue_free()
 	brain.body.loadout.grenades = 2
+	# The smoke from the check above still hangs between them (it lasts in real time): clear it,
+	# or the bot cannot see the player through it.
+	_server.smokes.clear()
+	_client.smokes.clear()
 
 	# A bullet that flies: a bot holding the DMR (slowed to 100 m/s here: 0.6 s, 1.8 m of fall over
 	# 60 m) lifts its aim for the fall and hits the player 60 m off (aimed straight, it fell short).
@@ -280,6 +289,11 @@ func _run() -> void:
 	slow.bullet_speed = 100.0
 	held.data = slow
 	held.ammo = slow.magazine
+	# (A steady shot for this check, as hard bots are: it is about the lift for the fall, not the
+	# easy level's wandering aim, which misses a body 60 m off most of the time.)
+	var kept_skill: float = brain.skill
+	brain.skill = 1.0
+	brain.careless = false
 	brain.state = 0
 	brain.target = null
 	brain._blind_left = 0.0
@@ -306,6 +320,7 @@ func _run() -> void:
 	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)
 	check(struck, "a bot with a DMR 60 m off hits the player, its aim lifted for the fall (%s)" % str(me.get_meta("last_hit_by", "no hit")))
 	physics_frame.disconnect(pin)
+	brain.skill = kept_skill
 	held.data = kept_data
 	held.ammo = kept_data.magazine
 
@@ -572,7 +587,61 @@ func _run() -> void:
 	physics_frame.disconnect(keep_push)
 	_server.bots_oblivious = false
 	_server.bots_objective = Vector3.INF
+	await _aim_assist_checks()
 	_finish()
+
+
+## Aim assist and the red crosshair on the client (Range._aim_assist, enemy_under_crosshair): the
+## bot stood still 20 m in front of the player, its brain stopped.
+func _aim_assist_checks() -> void:
+	var brain: Variant = _server._bots.get(-1)
+	_server._bots.erase(-1)
+	await _wait_until(func() -> bool: return _client.local_player.alive and _server.players[-1].alive, 6.0)
+	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
+	var bot: Node3D = _server.players[-1]
+	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.5, 45)
+	bot.global_position = Vector3(-50, RangeMap.height_at(-50, 25) + 0.5, 25)
+	bot.crouching = false
+	_server.smokes.clear()
+	_client.smokes.clear()
+	await _seconds(0.6)
+	var lp: Node3D = _client.local_player
+	var shown: Node3D = _client.players[-1]
+	var to: Vector3 = shown.global_position + Vector3(0, shown.eye_height() - 0.35, 0) - lp.eye_position()
+	var yaw0 := atan2(-to.x, -to.z)
+	var pitch0 := atan2(to.y, Vector2(to.x, to.z).length())
+	var settings: Node = root.get_node("Settings")
+	var was: bool = settings.aim_assist
+	settings.aim_assist = true
+	# On the bot: a swipe turns at under half its speed.
+	_client._look_yaw = yaw0
+	_client._look_pitch = pitch0
+	_client._assist_ads = false
+	var look: Vector2 = _client._aim_assist(Vector2(0.02, 0.0), false)
+	check(absf(look.x - 0.02 * AimAssist.SLOW) < 0.0005, "a swipe over the bot turns at %.2f of its speed" % (look.x / 0.02))
+	# 3 degrees off it, aiming in draws the aim half way onto it.
+	_client._look_yaw = yaw0 + 0.05
+	_client._assist_ads = false
+	_client._aim_assist(Vector2.ZERO, true)
+	var left := absf(wrapf(_client._look_yaw - yaw0, -PI, PI))
+	check(left < 0.03, "aiming in 0.05 rad off the bot draws the aim to %.3f rad off" % left)
+	# Turned off in the settings: nothing.
+	settings.aim_assist = false
+	_client._look_yaw = yaw0
+	look = _client._aim_assist(Vector2(0.02, 0.0), false)
+	check(is_equal_approx(look.x, 0.02), "with aim assist off, the swipe is whole")
+	settings.aim_assist = was
+	# The crosshair is red on the bot, not beside it.
+	# (The client's look comes from this test's input: _aim.)
+	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.2, 0)
+	var red := await _wait_until(func() -> bool: return _client.enemy_under_crosshair(), 1.5)
+	check(red, "the middle of the screen on the bot: the crosshair is red")
+	_aim = func() -> Vector3: return shown.global_position + Vector3(8, 1.2, 0)
+	var off := await _wait_until(func() -> bool: return not _client.enemy_under_crosshair(), 1.5)
+	check(off, "turned away from it: not red")
+	_aim = Callable()
+	if brain:
+		_server._bots[-1] = brain
 
 
 var _ticks := 0

@@ -349,6 +349,8 @@ var _smooth := Vector3.ZERO
 ## when the server steps them, every tick or every other tick for far bots, while frames come at
 ## another rate: their model is drawn between the last two steps, one step behind ([position,
 ## time in physics ticks] of each).
+## This frame's _between_steps (the model, and the own camera, drawn between the last two steps).
+var _between := Vector3.ZERO
 var _step_prev := [Vector3.ZERO, 0.0]
 var _step_cur := [Vector3.ZERO, 0.0]
 var _step_lag := Vector3.ZERO
@@ -416,6 +418,9 @@ var road_at: Callable
 var ground_at: Callable
 ## Whether a place (x, z) is deep water (a map with a river: CityMap.in_deep_water); unset, none is.
 var water_at: Callable
+## Set by the Range on a city map: whether a place (x, z) is inside a house's footprint
+## (CityMap._in_building). The third-person camera stays out of them (tpp_reach).
+var house_at: Callable
 ## In deep water: swimming (CLAUDE.md section 4), set by simulate from where the body is.
 var swimming := false
 ## Set by the Range: the fighting area's middle (x, z). Falling or under the parachute with no
@@ -529,8 +534,10 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if tired:
 			tired.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
 			input = tired
-	loadout.kick_factor = cfg.wound_arm_kick if arm_wound else 1.0
-	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0)
+	var thumb := input.has(NetInput.TOUCH)
+	loadout.kick_factor = (cfg.wound_arm_kick if arm_wound else 1.0) * (TOUCH_KICK if thumb else 1.0)
+	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0) \
+			* (TOUCH_SPREAD if thumb else 1.0)
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
@@ -632,7 +639,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			hurt *= cfg.wound_leg_speed
 			if FpsMovement.is_sprinting(input):
 				hurt *= cfg.run_speed / maxf(cfg.sprint_speed, 0.01)
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed() * (HOLSTER_SPEED if loadout.holstered else 1.0), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
@@ -1184,6 +1191,7 @@ func _process_timed(dt: float) -> void:
 				on_sound.call("pills_shake", global_position + Vector3(0, 1.4, 0))
 	if _visual == null:
 		return
+	_between = _between_steps()
 	_show_canopy()
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
 	# Down into a crouch and back up eased (quick to start, settling in), as a body does: it moved
@@ -1257,7 +1265,7 @@ func _process_timed(dt: float) -> void:
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
 	# Down onto the knees, then tipped forward onto the chest (ProneDrop, the same move the eye makes).
 	var lie := ProneDrop.tip(prone_view)
-	_visual.position = _smooth + _between_steps() + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
+	_visual.position = _smooth + _between + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
@@ -1414,7 +1422,9 @@ func _process_timed(dt: float) -> void:
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
-			_soldier.set_empty_handed(freefall or chute or in_plane or knocked, chute, knocked)
+			var air_or_down := freefall or chute or in_plane or knocked
+			# (The weapon put away: the fists up, the trigger punching: Loadout.holstered.)
+			_soldier.set_empty_handed(air_or_down or loadout.holstered, chute, knocked, loadout.holstered and not air_or_down)
 		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
 		# (A shotgun of the owner's list is the shotgun in the hands, pumped and loaded as it is: it
 		# was drawn as the carbine.)
@@ -1425,7 +1435,7 @@ func _process_timed(dt: float) -> void:
 		# The weapons carried and not in the hands (CarriedGuns): the long guns down the back, the
 		# pistol in its holster. With nothing in the hands (falling, under the canopy, down, in a
 		# seat) all of them are carried.
-		var hands_empty := freefall or chute or in_plane or knocked or (riding and not at_mounted_gun())
+		var hands_empty := freefall or chute or in_plane or knocked or (riding and not at_mounted_gun()) or (loadout.holstered and not riding)
 		var carried := CarriedGuns.places(loadout.slot, loadout.primary, loadout.primary2, loadout.weapons.size() > 1, hands_empty)
 		_soldier.set_carried(_carried_weapon(carried["right"], true), _carried_weapon(carried["left"], true), _carried_weapon(carried["holster"], false))
 		_soldier.set_action(_arm_action(), _arm_amount())
@@ -1527,7 +1537,7 @@ func _process_timed(dt: float) -> void:
 		var b := Basis(Vector3.UP, yaw)
 		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
 		var rolled_view := sin(PI * roll_progress(_roll_seconds()))
-		camera.position = _smooth + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0) + aside + b * feel["offset"]
+		camera.position = _smooth + _between + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone) - ROLL_VIEW_PITCH * rolled_view, yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
@@ -1816,11 +1826,14 @@ static func hurt_punch(damage: float, along: Vector3) -> Vector2:
 ## in the frame, a step was put a tick late whenever a frame ran two ticks, and the model drawn
 ## between steps jumped: 5.7-12.6% of frames (`--wow-hitch`, Riyadh, 6 bots, 50-60 fps) against
 ## 0.2% in the bodies' own steps. A jump of more than a few metres (a respawn) is not eased.
+## The own body too, on a server and a client alike, and its camera with it: stepped 60 times a
+## second and drawn at whatever the screen ran, the view moved one step on some frames and two on
+## others (the owner's phone, Dec 13: "the movement stutters, all the time").
 func _physics_process(_dt: float) -> void:
 	# (A closed peer still counts as one: asking it is_server() raised an engine error each tick.)
-	if is_local or not multiplayer.has_multiplayer_peer() \
+	if not is_local and (not multiplayer.has_multiplayer_peer() \
 			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
-			or not multiplayer.is_server():
+			or not multiplayer.is_server()):
 		return
 	var pos := global_position
 	if not pos.is_equal_approx(_step_cur[0]):
@@ -1833,7 +1846,7 @@ func _physics_process(_dt: float) -> void:
 ## Where the model is drawn relative to the body: between its last two steps (see
 ## _physics_process), by the time since the last tick.
 func _between_steps() -> Vector3:
-	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+	if not is_local and (not multiplayer.has_multiplayer_peer() or not multiplayer.is_server()):
 		return Vector3.ZERO
 	var tick := float(Engine.get_physics_frames())
 	var pos := global_position
@@ -1881,9 +1894,37 @@ func _place_tpp_camera() -> void:
 	if reach < 0.01:
 		return
 	var dir := want / reach
-	var out := clear_reach(get_world_3d().direct_space_state, eye, dir, reach, [get_rid()])
+	var out := tpp_reach(get_world_3d().direct_space_state, eye, dir, reach, [get_rid()], house_at)
 	_tpp_close = _tpp > 0.5 and out < 0.6
 	camera.position += dir * out
+
+
+## How far the third-person camera may go from `eye` along `dir` (up to `reach`): clear_reach, and
+## then not into a house the player is not in. Through an open house's doorway or a wall with no
+## collision behind it, the rays met nothing and the camera stood in the room, looking at the
+## player through the wall from inside (the owner's phone, Dec 13: "you see the houses from inside";
+## tools/tpp_wall_check.gd: Damascus 17 of 5616 views by its walls). It stops HOUSE_MARGIN short of
+## the first footprint along the way.
+## On a touch screen (NetInput.TOUCH) the kick is this share of a mouse's, and the spread this.
+const TOUCH_KICK := 0.65
+## Empty hands (the weapon put away: Loadout.holstered) run this much faster (PUBG's fists).
+const HOLSTER_SPEED := 1.06
+const TOUCH_SPREAD := 0.8
+const HOUSE_MARGIN := 0.35
+const HOUSE_STEP := 0.15
+
+
+static func tpp_reach(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vector3, reach: float, exclude: Array[RID], house: Callable) -> float:
+	var out := clear_reach(space, eye, dir, reach, exclude)
+	if not house.is_valid() or bool(house.call(Vector2(eye.x, eye.z))):
+		return out
+	var t := HOUSE_STEP
+	while t <= out + HOUSE_MARGIN:
+		var q := eye + dir * t
+		if bool(house.call(Vector2(q.x, q.z))):
+			return clampf(t - HOUSE_MARGIN, 0.0, out)
+		t += HOUSE_STEP
+	return out
 
 
 ## How far a camera may go from `eye` along `dir` (up to `reach`) without entering a wall: five
@@ -1929,6 +1970,8 @@ func _build_visual() -> void:
 
 ## What the arms are doing instead of holding the weapon, for the third-person model.
 func _arm_action() -> String:
+	if loadout.holstered and loadout.punch_left > 0.0:
+		return "punch_l" if loadout.punch_side == 1 else "punch"
 	if vault_left > 0.0 and not vault_dive and vault_total > FpsMovement.VAULT_TIME:
 		return "climb"
 	if loadout.cook > 0.0:
@@ -1948,6 +1991,8 @@ func _arm_action() -> String:
 
 func _arm_amount() -> float:
 	match _arm_action():
+		"punch", "punch_l":
+			return punch_reach(1.0 - loadout.punch_left / Loadout.PUNCH_TIME)
 		"climb":
 			# Hands up at once, let go as the body comes over the edge.
 			return clampf(vault_left / vault_total * 2.5, 0.0, 1.0)
@@ -1965,6 +2010,17 @@ func _arm_amount() -> float:
 			var total := Loadout.use_time(loadout.heal_kind)
 			return clampf(minf(total - loadout.heal_left, loadout.heal_left) * 4.0, 0.0, 1.0)
 	return 0.0
+
+
+## How far out a punch is (0 in the guard .. 1 at full reach) `t` of the way through it (0..1):
+## out fast over the first third, held a moment, back over the rest.
+static func punch_reach(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	if t < 0.3:
+		return ease(t / 0.3, 0.5)
+	if t < 0.4:
+		return 1.0
+	return 1.0 - smoothstep(0.4, 1.0, t)
 
 
 func set_team(t: int) -> void:

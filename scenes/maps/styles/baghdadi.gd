@@ -542,3 +542,458 @@ static func _post(map: CityMap, st: SurfaceTool, p: Vector2, dir: Vector2, r: fl
 		var q1 := k[(i + 1) % 4]
 		var o := ((q0 + q1) * 0.5 - p).normalized()
 		map._quad_facing(st, none, Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), Vector3(o.x, 0.0, o.y), STEEL)
+
+
+# --- Al-Rasheed Street ------------------------------------------------------------
+
+## Al-Rasheed Street (2026-12-13), where players land: Baghdad's first modern street (1916), a row of
+## yellow-brick buildings two to four floors high with their shops under an arcade, the floor above
+## on a line of columns over the pavement; signs on the arcade's beam, generator cables slung across
+## the street from side to side, cloth banners, the street's blue name plates, boxes and crates out
+## in front of the shops, and lamps, no palms, along it. tools/maps/baghdad_rasheed.py filled its
+## empty frontage with such buildings ("rasheed": each one's street front); the shops (shutters,
+## glass and the painted band) are CityMap's (_shopfront, _shopfront_signs), through shops() and
+## shop_building() below; the rest is drawn here (rasheed()), in four draws for the whole street:
+## the arcades, the signs and banners (one picture, tools/assets/baghdad_sign_atlas.py), the cables
+## and the boxes.
+const RASHEED := ["Al Rasheed Street", "Rasheed Street"]
+## The arcade: its columns this far out from the shops' fronts and this thick, about this far
+## apart; its floor (the slab and the beam its signs hang on) and the parapet on top.
+const ARCADE_OUT := 2.55
+const COLUMN_W := 0.44
+const COLUMN_STEP := 3.4
+const BEAM_DOWN := 0.6
+const SLAB_T := 0.35
+const PARAPET := 0.95
+## Signs: the atlas's grid (cells of 4 : 1, COLS x ROWS), how many are shop signs, the banners'
+## row (two cells each) and the plates' row.
+const SIGN_ATLAS := "res://assets/ui/street/baghdad_sign_atlas.png"
+const ATLAS_COLS := 4
+const ATLAS_ROWS := 8
+const SHOP_SIGNS := 24
+## Cables over the street: a crossing about this often, at these heights, sagging this much.
+const CABLE_STEP := 11.0
+const CABLE_SAG := 0.7
+const CABLE_R := 0.018
+const CABLE := Color(0.06, 0.06, 0.06)
+## The street's detail (signs, cables, boxes) this far round the fighting area; the arcades all along.
+const DETAIL_MARGIN := 80.0
+## The cars parked on Baghdad's streets: most white or silver, the orange-and-white taxis (one paint
+## for the instance: orange), a few dark ones; the Gulf's sand colour left out.
+const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.72, 0.73, 0.74),
+	Color(0.92, 0.48, 0.12), Color(0.92, 0.48, 0.12), Color(0.14, 0.14, 0.15), Color(0.48, 0.12, 0.1), Color(0.22, 0.28, 0.4)]
+
+
+## No palms along Al-Rasheed (lamps): it has none, and they cost a street view some thirty draws.
+static func no_palms(st: Dictionary) -> bool:
+	return String(st["name"]) in RASHEED
+
+
+## The streets' lines, [a, b] segments, kept in the map's data at the first ask.
+static func _rasheed_segs(map: Node) -> Array:
+	var data: Dictionary = map.data
+	if not data.has("rasheed_segs"):
+		var segs := []
+		for s: Dictionary in data["streets"]:
+			if String(s["name"]) in RASHEED:
+				var pts: Array = s["pts"]
+				for i in pts.size() - 1:
+					segs.append([Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1])])
+		data["rasheed_segs"] = segs
+	return data["rasheed_segs"]
+
+
+static func _to_rasheed(map: Node, p: Vector2) -> float:
+	var best := INF
+	for seg: Array in _rasheed_segs(map):
+		var q := Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])
+		best = minf(best, q.distance_squared_to(p))
+	return sqrt(best)
+
+
+## A building with shops on its ground floor: one of the street's own row, or a house or block of
+## two floors or more on it (its middle within 18 m of the street's line).
+static func shop_building(map: Node, b: Dictionary) -> bool:
+	if b.has("rasheed"):
+		return true
+	if String(b.get("kind", "")) not in ["house", "commercial"] or int(b.get("levels", 1)) < 2:
+		return false
+	var s := Vector2.ZERO
+	var pts: Array = b["poly"]
+	for q: Array in pts:
+		s += Vector2(q[0], q[1])
+	return _to_rasheed(map, s / maxf(1.0, pts.size())) < 18.0
+
+
+## The same from the facade's outline (CityMap._facade, on other threads: the answers are kept in
+## the map's data before, at the first ask from the main one).
+static func shops(map: Node, poly: PackedVector2Array, floors: int, kind: String, floor_h: float) -> bool:
+	if floors < 2 or floor_h < 2.9 or kind not in ["house", "commercial"]:
+		return false
+	var data: Dictionary = map.data
+	if not data.has("rasheed_shop_keys"):
+		_shop_keys(map)
+	var s := Vector2.ZERO
+	for q in poly:
+		s += q
+	return (data["rasheed_shop_keys"] as Dictionary).has(_key(s / poly.size()))
+
+
+static func _shop_keys(map: Node) -> void:
+	var keys := {}
+	for b: Dictionary in map.data["buildings"]:
+		if shop_building(map, b):
+			var s := Vector2.ZERO
+			for q: Array in b["poly"]:
+				s += Vector2(q[0], q[1])
+			keys[_key(s / maxf(1.0, (b["poly"] as Array).size()))] = true
+	map.data["rasheed_shop_keys"] = keys
+
+
+static func _key(p: Vector2) -> String:
+	return "%d_%d" % [roundi(p.x * 4.0), roundi(p.y * 4.0)]
+
+
+static func _hash01(p: Vector2, salt: int) -> float:
+	return float(posmod(hash(Vector2i(roundi(p.x * 10.0) + salt * 7919, roundi(p.y * 10.0))), 10000)) / 10000.0
+
+
+## The atlas cell `k` (0..) as a UV rectangle; `span` cells wide.
+static func _cell(k: int, span := 1) -> Rect2:
+	return Rect2(float(k % ATLAS_COLS) / ATLAS_COLS, float(k / ATLAS_COLS) / ATLAS_ROWS, float(span) / ATLAS_COLS, 1.0 / ATLAS_ROWS)
+
+
+## A flat picture from the atlas, its middle at `c`, facing `n` (horizontal), w x h, both sides
+## readable (its back drawn mirrored the right way round).
+static func _picture(st: SurfaceTool, c: Vector3, n: Vector3, w: float, h: float, uv: Rect2, both := false) -> void:
+	# (The viewer's right, facing the picture against `n`.)
+	var right := Vector3.UP.cross(n).normalized()
+	for side: int in ([1, -1] if both else [1]):
+		var nn := n * side
+		var r := right * side
+		var p0 := c - r * w * 0.5 - Vector3.UP * h * 0.5 + nn * 0.01
+		var p1 := c + r * w * 0.5 - Vector3.UP * h * 0.5 + nn * 0.01
+		var p2 := c + r * w * 0.5 + Vector3.UP * h * 0.5 + nn * 0.01
+		var p3 := c - r * w * 0.5 + Vector3.UP * h * 0.5 + nn * 0.01
+		var uvs := [Vector2(uv.position.x, uv.end.y), Vector2(uv.end.x, uv.end.y), Vector2(uv.end.x, uv.position.y), Vector2(uv.position.x, uv.position.y)]
+		var ps := [p0, p1, p2, p3]
+		var order: Array = [0, 1, 2, 0, 2, 3] if (p1 - p0).cross(p2 - p0).dot(nn) < 0.0 else [0, 2, 1, 0, 3, 2]
+		for k: int in order:
+			st.set_normal(nn)
+			st.set_uv(uvs[k])
+			st.add_vertex(ps[k])
+
+
+## The street: arcades (collision on the server too), then the rest on clients.
+static func rasheed(map: CityMap) -> void:
+	map._tint = Color.WHITE
+	var faces := PackedVector3Array()
+	var body := StaticBody3D.new()
+	body.name = "RasheedArcades"
+	map.add_child(body)
+	var client := not map.server_only and not MapKit.bare
+	var arc: SurfaceTool = null
+	var signs: SurfaceTool = null
+	var stuff: SurfaceTool = null
+	if client:
+		arc = SurfaceTool.new()
+		arc.begin(Mesh.PRIMITIVE_TRIANGLES)
+		signs = SurfaceTool.new()
+		signs.begin(Mesh.PRIMITIVE_TRIANGLES)
+		stuff = SurfaceTool.new()
+		stuff.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var detail := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(DETAIL_MARGIN)
+	var fronts := []
+	var columns := 0
+	for b: Dictionary in map.data["buildings"]:
+		if not b.has("rasheed"):
+			continue
+		var f: Array = b["rasheed"]
+		var a := Vector2(f[0][0], f[0][1])
+		var e := Vector2(f[1][0], f[1][1])
+		var poly := map._poly(b["poly"])
+		var c := map._centroid(poly)
+		var edge := a.distance_to(e)
+		if edge < 3.0:
+			continue
+		var dir := (e - a) / edge
+		var out := Vector2(-dir.y, dir.x)
+		if out.dot(a - c) < 0.0:
+			out = -out
+		var floor_h: float = float(b["height"]) / maxi(1, int(b["levels"]))
+		fronts.append([a, e, dir, out, floor_h, detail.has_point((a + e) * 0.5)])
+		columns += _arcade(map, arc, faces, body, a, e, dir, out, floor_h)
+	if faces.size() > 0:
+		var shape := CollisionShape3D.new()
+		var tri := ConcavePolygonShape3D.new()
+		tri.set_faces(faces)
+		shape.shape = tri
+		body.add_child(shape)
+	map.set_meta("rasheed", {"fronts": fronts.size(), "columns": columns})
+	if not client:
+		return
+	var hung := 0
+	for fr: Array in fronts:
+		if fr[5]:
+			hung += _beam_signs(signs, fr)
+			_shop_stuff(map, stuff, fr)
+	var cables := _cables(map, stuff, signs, detail)
+	map.set_meta("rasheed", {"fronts": fronts.size(), "columns": columns, "signs": hung, "cables": cables})
+	var sign_mat := StandardMaterial3D.new()
+	sign_mat.albedo_texture = load(SIGN_ATLAS)
+	sign_mat.roughness = 0.85
+	sign_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.roughness = 0.9
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for e: Array in [[arc, old_brick(), "RasheedArcade", 0.0], [signs, sign_mat, "RasheedSigns", 220.0], [stuff, paint, "RasheedStuff", 140.0]]:
+		var mesh := (e[0] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = e[2]
+		mi.mesh = mesh
+		mi.material_override = e[1]
+		if float(e[3]) > 0.0:
+			mi.visibility_range_end = e[3]
+		if e[2] != "RasheedArcade":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+
+
+## One building's arcade along its street front a..e: columns ARCADE_OUT out, the slab over them
+## at the first floor's level, a beam down along its front for the signs, a parapet round its top.
+## Returns how many columns.
+static func _arcade(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, body: StaticBody3D, a: Vector2, e: Vector2,
+		dir: Vector2, out: Vector2, floor_h: float) -> int:
+	var none := PackedVector3Array()
+	var edge := a.distance_to(e)
+	var slab0 := floor_h + 0.05
+	var slab1 := slab0 + SLAB_T
+	var beam0 := slab0 - BEAM_DOWN
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var col_c := Color(1.0, 0.98, 0.94)
+	var slab_c := Color(0.9, 0.87, 0.82)
+	var f0 := a + out * (ARCADE_OUT + COLUMN_W * 0.5 + 0.05)
+	var f1 := e + out * (ARCADE_OUT + COLUMN_W * 0.5 + 0.05)
+	var v := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+	# The slab: its underside (the arcade's ceiling, darker), top, front and its two ends.
+	if st:
+		map._quad_facing(st, none, v.call(a, slab0), v.call(e, slab0), v.call(f1, slab0), v.call(f0, slab0), Vector3.DOWN, slab_c * 0.62)
+		map._quad_facing(st, none, v.call(a, slab1), v.call(e, slab1), v.call(f1, slab1), v.call(f0, slab1), Vector3.UP, slab_c)
+		for p: Array in [[a, f0, -d3], [e, f1, d3]]:
+			map._quad_facing(st, none, v.call(p[0], slab0), v.call(p[1], slab0), v.call(p[1], slab1 + PARAPET), v.call(p[0], slab1 + PARAPET), p[2], slab_c)
+	# The beam along the front, down from the slab (the signs on its face), and the parapet up from
+	# it: one face out to the street, one in.
+	var b0 := f0
+	var b1 := f1
+	var bi0 := f0 - out * 0.3
+	var bi1 := f1 - out * 0.3
+	map._quad_facing(st, faces, v.call(b0, beam0), v.call(b1, beam0), v.call(b1, slab1 + PARAPET), v.call(b0, slab1 + PARAPET), o3, col_c)
+	if st:
+		map._quad_facing(st, none, v.call(bi0, beam0), v.call(bi1, beam0), v.call(bi1, slab0), v.call(bi0, slab0), -o3, slab_c * 0.7)
+		map._quad_facing(st, none, v.call(b0, beam0), v.call(b1, beam0), v.call(bi1, beam0), v.call(bi0, beam0), Vector3.DOWN, slab_c * 0.62)
+		map._quad_facing(st, none, v.call(bi0, slab1), v.call(bi1, slab1), v.call(bi1, slab1 + PARAPET), v.call(bi0, slab1 + PARAPET), -o3, slab_c)
+		map._quad_facing(st, none, v.call(b0, slab1 + PARAPET), v.call(b1, slab1 + PARAPET), v.call(bi1, slab1 + PARAPET), v.call(bi0, slab1 + PARAPET), Vector3.UP, slab_c)
+	# The columns: square brick piers, a collision box each.
+	var n := maxi(1, roundi((edge - COLUMN_W) / COLUMN_STEP))
+	var count := 0
+	for k in n + 1:
+		var t := COLUMN_W * 0.5 + 0.1 + (edge - COLUMN_W - 0.2) * float(k) / float(n)
+		var p := a + dir * t + out * ARCADE_OUT
+		# (Not on a crossing street or out in the road where the street bends.)
+		if _to_rasheed(map, p) < 7.3:
+			continue
+		count += 1
+		_box(map, st, none, p, dir, COLUMN_W * 0.5, COLUMN_W * 0.5, 0.0, beam0, col_c)
+		if st:
+			# Its foot: a darker plinth, the dirt of the street on it.
+			_box(map, st, none, p, dir, COLUMN_W * 0.5 + 0.03, COLUMN_W * 0.5 + 0.03, 0.0, 0.45, col_c * 0.72)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(COLUMN_W, beam0, COLUMN_W)
+		shape.shape = box
+		shape.transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)), Vector3(p.x, beam0 * 0.5, p.y))
+		body.add_child(shape)
+		map._prop_spots.append(p)
+		var key := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+		for gx in range(-1, 2):
+			for gz in range(-1, 2):
+				var kk := key + Vector2i(gx, gz)
+				if not map._props_grid.has(kk):
+					map._props_grid[kk] = []
+				(map._props_grid[kk] as Array).append(p)
+	return count
+
+
+## The shops' signs on the arcade's beam, one between each pair of columns, now and then none.
+static func _beam_signs(st: SurfaceTool, fr: Array) -> int:
+	var a: Vector2 = fr[0]
+	var e: Vector2 = fr[1]
+	var dir: Vector2 = fr[2]
+	var out: Vector2 = fr[3]
+	var floor_h: float = fr[4]
+	var edge := a.distance_to(e)
+	var n := maxi(1, roundi((edge - COLUMN_W) / COLUMN_STEP))
+	var gap := (edge - COLUMN_W - 0.2) / n
+	var y := floor_h + 0.05 - BEAM_DOWN * 0.5
+	var hung := 0
+	for k in n:
+		var t := COLUMN_W * 0.5 + 0.1 + gap * (k + 0.5)
+		var p := a + dir * t + out * (ARCADE_OUT + COLUMN_W + 0.08)
+		var r := _hash01(p, 3)
+		if r < 0.18:
+			continue
+		var w := minf(gap - COLUMN_W - 0.15, 2.6)
+		if w < 1.2:
+			continue
+		var pick := int(_hash01(p, 5) * SHOP_SIGNS) % SHOP_SIGNS
+		_picture(st, Vector3(p.x, y, p.y), Vector3(out.x, 0.0, out.y), w, minf(w * 0.25, BEAM_DOWN - 0.04), _cell(pick))
+		hung += 1
+	# A street-name plate on one building in four, at the arcade's end.
+	if _hash01(a, 9) < 0.25:
+		var p := a + dir * 0.9 + out * (ARCADE_OUT + COLUMN_W + 0.09)
+		_picture(st, Vector3(p.x, floor_h + SLAB_T + 0.55, p.y), Vector3(out.x, 0.0, out.y), 0.8, 0.2, _cell(ATLAS_COLS * (ATLAS_ROWS - 1) + (0 if _hash01(a, 4) < 0.7 else 1)))
+	return hung
+
+
+## Out in front of the shops under the arcade: cardboard boxes stacked by a door, plastic crates,
+## a bench of the tea house, rubbish bags at a column's foot.
+static func _shop_stuff(map: CityMap, st: SurfaceTool, fr: Array) -> void:
+	var a: Vector2 = fr[0]
+	var e: Vector2 = fr[1]
+	var dir: Vector2 = fr[2]
+	var out: Vector2 = fr[3]
+	var edge := a.distance_to(e)
+	var t := 1.2
+	while t < edge - 1.0:
+		var p := a + dir * t
+		var r := _hash01(p, 11)
+		t += 1.6 + r * 2.5
+		if r > 0.55:
+			continue
+		var at := p + out * (0.45 + r * 0.6)
+		var kind := int(_hash01(p, 13) * 5.0)
+		match kind:
+			0, 1:
+				# Cardboard boxes, one to three.
+				var y := 0.0
+				for i in 1 + int(r * 5.0) % 3:
+					var s := 0.32 + _hash01(at, i) * 0.22
+					_box(map, st, PackedVector3Array(), at + dir * (_hash01(at, i + 4) - 0.5) * 0.15, dir.rotated(_hash01(at, i + 7) * 0.4 - 0.2), s, s * 0.8, y, y + s * 1.2,
+						Color(0.62, 0.47, 0.3) * (0.85 + 0.3 * _hash01(at, i + 2)))
+					y += s * 1.2
+			2:
+				# Plastic crates, red or blue, two stacked.
+				var colr := Color(0.7, 0.12, 0.1) if r < 0.3 else Color(0.12, 0.3, 0.62)
+				_box(map, st, PackedVector3Array(), at, dir, 0.28, 0.2, 0.0, 0.3, colr)
+				_box(map, st, PackedVector3Array(), at, dir.rotated(0.15), 0.28, 0.2, 0.3, 0.6, colr * 0.9)
+			3:
+				# The tea house's long wooden bench against the shop front.
+				var bp := a + dir * t + out * 0.35
+				_box(map, st, PackedVector3Array(), bp, dir, 0.9, 0.18, 0.38, 0.45, Color(0.42, 0.28, 0.16))
+				for s: float in [-0.75, 0.75]:
+					_box(map, st, PackedVector3Array(), bp + dir * s, dir, 0.04, 0.15, 0.0, 0.38, Color(0.3, 0.2, 0.12))
+			_:
+				# Rubbish bags, black, slumped together.
+				for i in 2 + int(r * 10.0) % 2:
+					var q := at + dir * (i * 0.42 - 0.3) + out * (_hash01(at, i) * 0.3)
+					_bag(st, q, 0.24 + _hash01(q, 2) * 0.08)
+
+
+## A slumped rubbish bag: a squat eight-sided lump with a knot.
+static func _bag(st: SurfaceTool, c: Vector2, r: float) -> void:
+	var col := Color(0.07, 0.07, 0.08)
+	var top := Vector3(c.x, r * 1.5, c.y)
+	var mid_y := r * 0.55
+	var ring: Array[Vector3] = []
+	for i in 8:
+		var ang := TAU * i / 8.0
+		ring.append(Vector3(c.x + cos(ang) * r, mid_y, c.y + sin(ang) * r * 0.85))
+	for i in 8:
+		var p := ring[i]
+		var q := ring[(i + 1) % 8]
+		var n := ((p + q) * 0.5 - Vector3(c.x, mid_y, c.y)).normalized()
+		_paint_tri(st, p, q, top, (n + Vector3.UP).normalized(), col)
+		_paint_tri(st, Vector3(p.x, 0.0, p.z), Vector3(q.x, 0.0, q.z), q, n, col)
+		_paint_tri(st, Vector3(p.x, 0.0, p.z), q, p, n, col)
+
+
+## Generator cables slung across the street from one side's buildings to the other's, sagging, two
+## or three at each crossing, and now and then a cloth banner on ropes between them. Returns how
+## many cables.
+static func _cables(map: CityMap, st: SurfaceTool, signs: SurfaceTool, detail: Rect2) -> int:
+	var count := 0
+	var banners := 0
+	for s: Dictionary in map.data["streets"]:
+		if String(s["name"]) != "Al Rasheed Street":
+			continue
+		var pts: Array = s["pts"]
+		var carry := 4.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 1.0:
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(-dir.y, dir.x)
+			var t := carry
+			while t < d:
+				var m := a + dir * t
+				t += CABLE_STEP
+				if not detail.has_point(m):
+					continue
+				# From the walls on both sides (or 11 m out where nothing stands near).
+				var ends: Array[Vector2] = []
+				for sgn: float in [-1.0, 1.0]:
+					var reach := 11.0
+					for k in range(7, 17):
+						if map._in_building(m + side * sgn * float(k)):
+							reach = float(k) - 0.3
+							break
+					ends.append(m + side * sgn * reach)
+				var r := _hash01(m, 21)
+				for j in 2 + int(r * 3.0) % 2:
+					var off := dir * (j * 0.6 - 0.5)
+					var y0 := 5.6 + _hash01(m, 22 + j) * 1.6
+					var y1 := 5.6 + _hash01(m, 30 + j) * 1.6
+					_cable(st, Vector3(ends[0].x + off.x, y0, ends[0].y + off.y), Vector3(ends[1].x + off.x * 2.0, y1, ends[1].y + off.y * 2.0), CABLE_SAG * (0.7 + r))
+					count += 1
+				# A banner on every fifth crossing or so, under the cables.
+				if r > 0.8 and signs:
+					var c := (ends[0] + ends[1]) * 0.5
+					var y := 5.0
+					var w := minf(8.0, ends[0].distance_to(ends[1]) - 6.0)
+					if w > 4.0:
+						var n3 := Vector3(dir.x, 0.0, dir.y)
+						_picture(signs, Vector3(c.x, y, c.y), n3, w, w / 8.0, _cell(ATLAS_COLS * (ATLAS_ROWS - 2) + 2 * (banners % 2), 2), true)
+						banners += 1
+						for sgn: float in [-1.0, 1.0]:
+							var corner := c + side * sgn * w * 0.5
+							for dy: float in [w / 16.0, -w / 16.0]:
+								var wall := ends[0] if sgn < 0.0 else ends[1]
+								_cable(st, Vector3(corner.x, y + dy, corner.y), Vector3(wall.x, y + dy + 0.4, wall.y), 0.15)
+			carry = t - d
+	return count
+
+
+## One cable from p to q sagging `sag` at its middle: a thin strip in eight pieces, drawn twice
+## across (seen from any side).
+static func _cable(st: SurfaceTool, p: Vector3, q: Vector3, sag: float) -> void:
+	var along := (q - p).normalized()
+	var flat := Vector3(along.x, 0.0, along.z).normalized()
+	var across := Vector3(-flat.z, 0.0, flat.x)
+	var pts: Array[Vector3] = []
+	for k in 9:
+		var f := k / 8.0
+		pts.append(p.lerp(q, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f))
+	for w: Vector3 in [across * CABLE_R, Vector3.UP * CABLE_R]:
+		for k in 8:
+			var a := pts[k]
+			var b := pts[k + 1]
+			var n := w.cross(b - a).normalized()
+			_paint_tri(st, a - w, b - w, b + w, n, CABLE)
+			_paint_tri(st, a - w, b + w, a + w, n, CABLE)
