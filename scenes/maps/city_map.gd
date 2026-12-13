@@ -665,8 +665,8 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1 or _gfx_level() == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
-			# (Bur Dubai's, Deira's, Riyadh's and Baghdad's windows end nearer: _facade_reach.)
-			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi"]:
+			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
