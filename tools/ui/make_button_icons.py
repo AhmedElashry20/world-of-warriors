@@ -2,11 +2,13 @@
 """The stance buttons' pictures, made here (no outside art), one soldier in a helmet drawn the same
 way in each: leaning (his body bent hard to one side from the hips, a curved arrow over him the way
 he leans; the lean buttons), down on one knee with the rifle up (crouch) and lying flat aiming
-(prone). Two styles as the
+(prone); and a closed fist (the fists button: the weapon put away). Also the extra buttons that
+had only shapes drawn in code: an eye (first or third person view), an eye in a turning arrow
+(free look), an energy drink can (boost) and a falcon seen from below. Two styles as the
 other button pictures: the thin outline (assets/ui/icons_line) and the flat white (assets/ui/icons),
 each 256 px, white on clear; the left one is the right one mirrored.
 
-    python3 tools/ui/make_stance_icons.py <repo root>
+    python3 tools/ui/make_button_icons.py <repo root>
 """
 import math
 import sys
@@ -120,6 +122,92 @@ def lying() -> Image.Image:
     return m
 
 
+def fist() -> tuple:
+    """A closed fist seen from the back of the hand, knuckles up, the wrist below: the shape, and
+    the lines between the fingers and round the thumb (cut out of the flat one, drawn in the thin)."""
+    m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(m)
+    # Four knuckles in a slight arch, the folded fingers under them, the back of the hand.
+    for i, (x, y) in enumerate([(300, 300), (430, 260), (560, 270), (680, 320)]):
+        d.rounded_rectangle((x - 70, y - 20, x + 70, y + 250), 70, fill=255)
+    d.rounded_rectangle((240, 380, 760, 700), 90, fill=255)
+    # The thumb folded across the front of the fingers, from the left.
+    d.rounded_rectangle((170, 450, 560, 590), 70, fill=255)
+    # The wrist and the cuff of the sleeve.
+    d.rectangle((340, 650, 660, 900), fill=255)
+    d.rounded_rectangle((300, 820, 700, 930), 30, fill=255)
+    lines = Image.new("L", (BIG, BIG), 0)
+    e = ImageDraw.Draw(lines)
+    for x, y0 in [(365, 280), (495, 265), (620, 295)]:
+        e.line([(x, y0 + 40), (x, 440)], fill=255, width=LINE)
+    e.rounded_rectangle((170, 450, 560, 590), 70, outline=255, width=LINE)
+    e.line([(340, 815), (660, 815)], fill=255, width=LINE)
+    return m, lines
+
+
+def eye(m: Image.Image, cx: float, cy: float, w: float, h: float) -> None:
+    """An eye: a pointed almond (two arcs) with a round pupil, cut out of the mask's white."""
+    d = ImageDraw.Draw(m)
+    # The almond: the part shared by two big circles, one above and one below.
+    r = (w * w / 4 + h * h / 4) / h
+    top = Image.new("L", m.size, 0)
+    ImageDraw.Draw(top).ellipse((cx - r, cy + h / 2 - 2 * r, cx + r, cy + h / 2), fill=255)
+    bot = Image.new("L", m.size, 0)
+    ImageDraw.Draw(bot).ellipse((cx - r, cy - h / 2, cx + r, cy - h / 2 + 2 * r), fill=255)
+    m.paste(ImageChops.lighter(m, ImageChops.darker(top, bot)))
+    d.ellipse((cx - h * 0.3, cy - h * 0.3, cx + h * 0.3, cy + h * 0.3), fill=0)
+    d.ellipse((cx - h * 0.15, cy - h * 0.15, cx + h * 0.15, cy + h * 0.15), fill=255)
+
+
+def view_eye() -> Image.Image:
+    """The view button: an eye over a small soldier's head and shoulders (seen from behind)."""
+    m = Image.new("L", (BIG, BIG), 0)
+    eye(m, 512, 380, 820, 420)
+    d = ImageDraw.Draw(m)
+    d.ellipse((440, 640, 584, 784), fill=255)
+    d.pieslice((330, 780, 694, 1060), 180, 360, fill=255)
+    return m
+
+
+def look_eye() -> tuple:
+    """The free look button: an eye, and an arrow turning round it (kept apart: drawn solid)."""
+    m = Image.new("L", (BIG, BIG), 0)
+    eye(m, 512, 512, 560, 290)
+    arrow_m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(arrow_m)
+    d.arc((90, 90, 934, 934), 200, 490, fill=255, width=64)
+    a1 = math.radians(130)
+    end = (512 + 390 * math.cos(a1), 512 + 390 * math.sin(a1))
+    t = math.radians(130 + 90)
+    fwd = (math.cos(t), math.sin(t))
+    side = (-fwd[1], fwd[0])
+    d.polygon([(end[0] + fwd[0] * 130, end[1] + fwd[1] * 130), (end[0] + side[0] * 95, end[1] + side[1] * 95),
+               (end[0] - side[0] * 95, end[1] - side[1] * 95)], fill=255)
+    return m, arrow_m
+
+
+def can() -> Image.Image:
+    """The boost button: an energy drink can, a lightning bolt cut out of its side."""
+    m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(m)
+    d.rounded_rectangle((330, 200, 694, 900), 70, fill=255)
+    d.rectangle((370, 150, 654, 230), fill=255)
+    d.rounded_rectangle((350, 120, 674, 170), 20, fill=255)
+    d.polygon([(560, 330), (420, 580), (510, 580), (460, 780), (610, 500), (520, 500), (580, 330)], fill=0)
+    return m
+
+
+def falcon() -> Image.Image:
+    """The falcon button: the bird seen from below, long pointed wings swept back."""
+    m = Image.new("L", (BIG, BIG), 0)
+    d = ImageDraw.Draw(m)
+    pts = [(0, -0.42), (0.12, -0.2), (0.45, -0.22), (0.98, 0.08), (0.4, 0.06), (0.12, 0.12), (0.16, 0.5),
+           (-0.16, 0.5), (-0.12, 0.12), (-0.4, 0.06), (-0.98, 0.08), (-0.45, -0.22), (-0.12, -0.2)]
+    d.polygon([(512 + x * 470, 512 + y * 470) for x, y in pts], fill=255)
+    # Thickened, so the thin wings stay whole at a button's size.
+    return m.filter(ImageFilter.MaxFilter(31))
+
+
 def outline(mask: Image.Image) -> Image.Image:
     """The shape's edge alone, LINE wide (the shape less itself shrunk)."""
     inner = mask.filter(ImageFilter.MinFilter(LINE | 1))
@@ -131,6 +219,21 @@ def make(style: str, figure: str = "lean") -> Image.Image:
         soldier, solid = kneeling(), None
     elif figure == "lie":
         soldier, solid = lying(), None
+    elif figure == "look":
+        shape, turn = look_eye()
+        return _square(ImageChops.lighter(outline(shape) if style == "line" else shape, turn))
+    elif figure == "falcon":
+        # Too slender to draw round its edge: filled in both styles (as the arrows).
+        return _square(falcon())
+    elif figure in ("view", "boost"):
+        # Flat shapes with holes (the pupil, the bolt): the thin style draws their edges.
+        shape = view_eye() if figure == "view" else can()
+        return _square(outline(shape) if style == "line" else shape)
+    elif figure == "fist":
+        shape, lines = fist()
+        if style == "line":
+            return _square(ImageChops.lighter(outline(shape), lines))
+        return _square(ImageChops.subtract(shape, lines.filter(ImageFilter.MaxFilter(9))))
     else:
         soldier, solid = silhouette(), arrow()
     if style == "line":
@@ -141,7 +244,12 @@ def make(style: str, figure: str = "lean") -> Image.Image:
     alpha = parts[0]
     for p in parts[1:]:
         alpha = ImageChops.lighter(alpha, p)
-    # Centred in the square, with the same margin as the other button pictures.
+    return _square(alpha)
+
+
+def _square(alpha: Image.Image) -> Image.Image:
+    """White, the given shape as its alpha, centred in the square with the same margin as the
+    other button pictures, made OUT across."""
     box = alpha.getbbox()
     side = max(box[2] - box[0], box[3] - box[1])
     pad = int(side * 0.06)
@@ -162,7 +270,10 @@ def main() -> None:
         left.save(out / "btn_peek_left.png")
         make(style, "kneel").save(out / "btn_kneel.png")
         make(style, "lie").save(out / "btn_lie.png")
-        print("made", out, "btn_peek_right, btn_peek_left, btn_kneel, btn_lie")
+        make(style, "fist").save(out / "btn_fist.png")
+        for fig in ("view", "look", "boost", "falcon"):
+            make(style, fig).save(out / ("btn_%s.png" % fig))
+        print("made", out, "btn_peek_right, btn_peek_left, btn_kneel, btn_lie, btn_fist, btn_view, btn_look, btn_boost, btn_falcon")
 
 
 if __name__ == "__main__":

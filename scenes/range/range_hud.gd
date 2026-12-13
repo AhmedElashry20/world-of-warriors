@@ -99,6 +99,7 @@ var _where_t := 0.0
 
 var _notice_pad: Control
 var _perf: HudPerf
+var _ping: HudPing
 ## The corner where the messages and the wound notes are (_place_notes).
 var _notes: VBoxContainer
 
@@ -327,6 +328,11 @@ func _ready() -> void:
 	# The performance box (Settings.perf_stats), over everything else in its corner.
 	_perf = HudPerf.new()
 	root.add_child(_perf)
+	# The ping beside it (Settings.ping_shown): signal bars and ms, as PUBG Mobile.
+	_ping = HudPing.new()
+	_ping.session = session
+	_ping.perf = _perf
+	root.add_child(_ping)
 	# After a fall: the teammate watched, or who did it (HudWatch).
 	var watch := HudWatch.new()
 	watch.session = session
@@ -827,7 +833,8 @@ func _process_timed(dt: float) -> void:
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
 	var ping: int = session.ping_ms()
-	if ping >= 0:
+	# (The ping has its own box when that is shown, HudPing.)
+	if ping >= 0 and not Settings.ping_shown:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
 	if session.line_silent() > session.WEAK_LINE:

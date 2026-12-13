@@ -658,12 +658,17 @@ func _draw() -> void:
 	for item: Array in shown_now:
 		_icon_for((item[0] as Array)[0])
 	_flush_atlas()
-	for item: Array in shown_now:
-		var b: Array = item[0]
-		_btn_alpha = button_alpha(b[0])
-		_btn_held = (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) \
-				or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning)
-		_symbol(b[0], item[1], float(item[2]) * 0.5, s)
+	# The pictures first, all from the atlas (one draw), then the few shapes drawn by hand: drawn
+	# in turn, each shape between two pictures broke the batch (33 draw calls with the extras).
+	for pictures: bool in [true, false]:
+		for item: Array in shown_now:
+			var b: Array = item[0]
+			if (_icon_for(b[0]) != null) != pictures:
+				continue
+			_btn_alpha = button_alpha(b[0])
+			_btn_held = (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) \
+					or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning) or (b[0] == "fists" and holster)
+			_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
 	_btn_held = false
 	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
@@ -700,7 +705,8 @@ func next_throwable() -> void:
 const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_kneel",
 	"prone": "btn_lie", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
 	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic",
-	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right"}
+	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right", "fists": "btn_fist",
+	"view": "btn_view", "look": "btn_look", "boost": "btn_boost", "falcon": "btn_falcon"}
 ## The realistic style keeps the owner's own stance pictures (it has none drawn here).
 const REAL_NAMES := {"btn_kneel": "btn_crouch", "btn_lie": "btn_prone"}
 var _button_icons := {}
@@ -825,8 +831,9 @@ func _flush_atlas() -> void:
 		_atlas_dirty = false
 
 
-## The buttons that stay on once pressed (stances): lit deeper while on, the picture full white.
-const STANCES := ["lean_l", "lean_r", "crouch", "prone"]
+## The buttons that stay on once pressed (stances, and the weapon put away): lit deeper while on,
+## the picture full white.
+const STANCES := ["lean_l", "lean_r", "crouch", "prone", "fists"]
 ## Whether the button being drawn is a stance held on: its picture is lit full, not only its disc.
 var _btn_held := false
 
@@ -854,8 +861,13 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if _btn_held:
 			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
 		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else (1.25 if kind in ["lean_l", "lean_r"] else 1.1))) / maxf(region.size.x, region.size.y)
+		# The falcon resting: faint, its button filling back round as the rest runs out.
+		if kind == "falcon" and falcon_rest > 0.0:
+			col = Color(col, col.a * 0.4)
 		var size := region.size * fit
 		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
+		if kind == "falcon" and falcon_rest > 0.0:
+			draw_arc(c, r * 1.84, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - falcon_rest), 40, Color(1.0, 0.75, 0.3, col.a * 2.5), w, true)
 		return
 	match kind:
 		"talk":
@@ -919,7 +931,7 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_line(c + Vector2(-r * 0.38, r * 0.12), c + Vector2(r * 0.8, r * 0.22), col, w * 1.3, true)
 			draw_line(c + Vector2(-r * 0.3, r * 0.14), c + Vector2(-r * 0.45, r * 0.45), col, w, true)
 		"fists":
-			# A closed fist seen from the front: four knuckles over the folded fingers, the thumb across.
+			# (Only if its picture is missing.) A closed fist seen from the front: four knuckles over the folded fingers, the thumb across.
 			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.42), Vector2(r * 1.0, r * 0.84)), col, false, w, true)
 			for k in 3:
 				var kx := -r * 0.5 + (k + 1) * r * 0.25
