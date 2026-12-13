@@ -138,11 +138,89 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		# (WOW_SPOT_BREAKDOWN=1: which nodes those draw calls come from, roughly: every visible
+		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
+		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
+			_breakdown(cam, String(v[0]))
 		if env:
 			env.fog_density = fog[0]
 			env.fog_height_density = fog[1]
 	print("SPOT done")
 	get_tree().quit()
+
+
+func _breakdown(cam: Camera3D, view: String) -> void:
+	var planes := cam.get_frustum()
+	var groups := {}
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var g := n as GeometryInstance3D
+		if g == null or not g.is_visible_in_tree():
+			continue
+		var box := g.global_transform * g.get_aabb()
+		var inside := true
+		for pl: Plane in planes:
+			var far := box.get_support(-pl.normal)
+			if pl.is_point_over(far):
+				inside = false
+				break
+		if not inside:
+			continue
+		var d := cam.global_position.distance_to(box.get_center())
+		if g.visibility_range_end > 0.0 and d > g.visibility_range_end + g.visibility_range_end_margin:
+			continue
+		if g.visibility_range_begin > 0.0 and d < g.visibility_range_begin:
+			continue
+		var surf := 1
+		if g is MeshInstance3D and (g as MeshInstance3D).mesh:
+			surf = (g as MeshInstance3D).mesh.get_surface_count()
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh:
+			surf = (g as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+		var key := "%s/%s" % [n.get_parent().name, String(n.name).rstrip("0123456789")]
+		# (The map's own meshes are unnamed, one per chunk and material: told by their material.)
+		if String(n.name).begins_with("@") and n.get_parent().name == "Map":
+			var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+			for i in (mesh.get_surface_count() if mesh else 0):
+				var m: Material = g.material_override
+				if m == null and g is MeshInstance3D:
+					m = (g as MeshInstance3D).get_active_material(i)
+				if m == null:
+					m = mesh.surface_get_material(i)
+				var k2 := "Map:%s" % _mat_name(m)
+				var want := OS.get_environment("WOW_SPOT_LIST")
+				if want != "" and want in k2:
+					print("SPOT %s list %s size=%s at=%s dist=%d" % [view, k2, box.size.snapped(Vector3.ONE), box.get_center().snapped(Vector3.ONE), int(cam.global_position.distance_to(box.get_center()))])
+				groups[k2] = int(groups.get(k2, 0)) + 1
+			continue
+		groups[key] = int(groups.get(key, 0)) + surf
+	var keys := groups.keys()
+	keys.sort_custom(func(a, b): return groups[a] > groups[b])
+	var parts: Array[String] = []
+	for k in keys.slice(0, 18):
+		parts.append("%s=%d" % [k, groups[k]])
+	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
+
+
+func _mat_name(m: Material) -> String:
+	if m == null:
+		return "none"
+	if m.resource_name != "":
+		return m.resource_name
+	if m is StandardMaterial3D:
+		var t := (m as StandardMaterial3D).albedo_texture
+		return "std:" + (t.resource_path.get_file() if t else (m as StandardMaterial3D).albedo_color.to_html(false))
+	if m is ShaderMaterial:
+		var sm := m as ShaderMaterial
+		var nm := sm.shader.resource_path.get_file() if sm.shader else "shader"
+		for pn in ["albedo_tex", "albedo", "tex", "wall_tex"]:
+			var t = sm.get_shader_parameter(pn)
+			if t is Texture2D:
+				return nm + ":" + (t as Texture2D).resource_path.get_file()
+		return nm
+	return m.get_class()
 
 
 func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
