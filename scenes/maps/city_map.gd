@@ -660,7 +660,9 @@ func _process_timed(_dt: float) -> void:
 			mi.mesh = mesh
 			# The glass and the lit windows' glow lie flat on the walls, 3 to 5 cm out: their
 			# shadows cannot be seen, and every shadow cascade drew them again.
-			if k >= 1:
+			# (On low graphics the frames and shutters too: set into the walls, their shadows are a
+			# few centimetres and every cascade drew the whole chunk again.)
+			if k >= 1 or _gfx_level() == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach.)
@@ -3635,6 +3637,11 @@ static func _window_number(wh: int) -> float:
 	return float(posmod(wh / 5, 16))
 
 
+func _gfx_level() -> int:
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	return clampi(int(settings.graphics) if settings else 1, 0, 3)
+
+
 func _openings_material() -> ShaderMaterial:
 	if _openings == null:
 		_openings = ShaderMaterial.new()
@@ -5738,6 +5745,9 @@ func _arch(st: SurfaceTool, faces: PackedVector3Array, from: Vector2, to: Vector
 		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), up)
 
 
+## How far off the roof props (tanks, stair rooms, dishes) are drawn by graphics level, from their
+## CHUNK cell's centre-ish (the range is to the mesh's box); their shadows from medium up.
+const ROOF_PROPS_FAR := [260.0, 360.0, 480.0, 600.0]
 func _roof_props() -> void:
 	roof_tanks.clear()
 	stair_rooms.clear()
@@ -5746,16 +5756,16 @@ func _roof_props() -> void:
 		return
 	_tint = Color.WHITE
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ROOF_PROPS_REACH)
-	var st: SurfaceTool = null
+	# One mesh per CHUNK cell (was one for the whole city, with shadows: drawn whole in every
+	# shadow cascade wherever one stood); each drawn to ROOF_PROPS_FAR by graphics level.
+	var tools := {}
+	var m: StandardMaterial3D = null
 	if not server_only:
-		st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var m := StandardMaterial3D.new()
+		m = StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		m.roughness = 0.6
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		st.set_material(m)
 	# Kept clear: a roof stair's head, and the places and ways the bots use on roofs.
 	var heads: Array = []
 	for rs: Dictionary in roof_stairs:
@@ -5788,6 +5798,15 @@ func _roof_props() -> void:
 			continue
 		var foot := absf(_area(poly))
 		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
+		var st: SurfaceTool = null
+		if m:
+			var cell := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+			if not tools.has(cell):
+				var t := SurfaceTool.new()
+				t.begin(Mesh.PRIMITIVE_TRIANGLES)
+				t.set_material(m)
+				tools[cell] = [t, 0]
+			st = tools[cell][0]
 		# A quarter of the roofs have none; bigger roofs more (up to four).
 		if foot < 30.0:
 			continue
@@ -5845,9 +5864,22 @@ func _roof_props() -> void:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
-	if st and not (roof_tanks.is_empty() and stair_rooms.is_empty()):
+	if tools.is_empty() or (roof_tanks.is_empty() and stair_rooms.is_empty()):
+		return
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	for cell: Vector2i in tools:
+		var mesh: ArrayMesh = (tools[cell][0] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = mesh
+		mi.name = "RoofProps_%d_%d" % [cell.x, cell.y]
+		mi.visibility_range_end = ROOF_PROPS_FAR[level]
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if level == 0:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
 

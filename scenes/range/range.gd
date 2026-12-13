@@ -915,9 +915,117 @@ func _warm_view() -> void:
 		cam.rotation = Vector3(-0.08, TAU * i / WARM_TURNS, 0.0)
 		for f in 2:
 			await RenderingServer.frame_post_draw
+	await _warm_materials(cam)
 	cam.queue_free()
 	if before and is_instance_valid(before):
 		before.current = true
+
+
+## And every other look of the map's things (each material with each kind of mesh: plain or many
+## at once, its vertex layout, shadows or none), WARM_BATCH at a time, small, in front of the
+## warm-up camera: the look round shows only what is near the start, and the phone's renderer
+## (gl_compatibility) builds a shader the first time it draws it; met later, at a landing spot or
+## round a corner, each one froze the game for a moment (the owner: most cities stutter).
+const WARM_BATCH := 40
+func _warm_materials(cam: Camera3D) -> void:
+	var looks := warm_looks(map)
+	if looks.is_empty():
+		return
+	var rig := Node3D.new()
+	add_child(rig)
+	rig.global_transform = cam.global_transform
+	var t0 := Time.get_ticks_msec()
+	var at := 0
+	while at < looks.size():
+		for c in rig.get_children():
+			c.queue_free()
+		var n := mini(WARM_BATCH, looks.size() - at)
+		for k in n:
+			var look: Dictionary = looks[at + k]
+			var node: GeometryInstance3D
+			var mesh: Mesh = look["mesh"]
+			if look["multi"]:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = look["colors"]
+				mm.use_custom_data = look["custom"]
+				mm.mesh = mesh
+				mm.instance_count = 1
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				node = mmi
+			else:
+				var mi := MeshInstance3D.new()
+				mi.mesh = mesh
+				node = mi
+			if look["material"]:
+				node.material_override = look["material"]
+			node.cast_shadow = look["shadow"]
+			# Eight across, five up, three metres off, each in a 0.35 m box.
+			var aabb := mesh.get_aabb()
+			var size := maxf(maxf(aabb.size.x, aabb.size.y), maxf(aabb.size.z, 0.001))
+			var sc := 0.35 / size
+			var cell := Vector3(float(k % 8) - 3.5, float(k / 8) - 2.0, 0.0) * 0.42 + Vector3(0.0, 0.0, -3.0)
+			node.transform = Transform3D(Basis.from_scale(Vector3.ONE * sc), cell - (aabb.get_center() * sc))
+			rig.add_child(node)
+		for f in 2:
+			await RenderingServer.frame_post_draw
+		at += n
+	rig.queue_free()
+	print("[range:%s] warmed %d looks in %d ms" % [mode, looks.size(), Time.get_ticks_msec() - t0])
+
+
+## The map's looks for _warm_materials: one per material, kind of mesh (plain, or a MultiMesh with
+## or without colours and custom data), vertex layout and shadow setting; skinned meshes and
+## things that are not meshes left out. [{mesh, material (or null: the mesh's own), multi, colors,
+## custom, shadow}].
+static func warm_looks(root: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if root == null:
+		return out
+	var seen := {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mesh: Mesh = null
+		var multi := false
+		var colors := false
+		var custom := false
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.skin or mi.get_parent() is Skeleton3D or mi.is_inside_tree() and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D:
+				continue
+			mesh = mi.mesh
+		elif n is MultiMeshInstance3D:
+			var mm := (n as MultiMeshInstance3D).multimesh
+			if mm == null:
+				continue
+			mesh = mm.mesh
+			multi = true
+			colors = mm.use_colors
+			custom = mm.use_custom_data
+		if mesh == null or not (mesh is ArrayMesh or mesh is PrimitiveMesh):
+			continue
+		var gi := n as GeometryInstance3D
+		var shadow := gi.cast_shadow
+		for si in mesh.get_surface_count():
+			var mat: Material = gi.material_override
+			if mat == null and n is MeshInstance3D:
+				mat = (n as MeshInstance3D).get_surface_override_material(si)
+			if mat == null:
+				mat = mesh.surface_get_material(si)
+			var fmt := 0
+			if mesh is ArrayMesh:
+				fmt = (mesh as ArrayMesh).surface_get_format(si) & (Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1)
+			var key := [mat.get_instance_id() if mat else 0, multi, colors, custom, fmt, shadow]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			# (A mesh of many surfaces is drawn whole with this one's material on all of them.)
+			out.append({"mesh": mesh, "material": mat,
+				"multi": multi, "colors": colors, "custom": custom, "shadow": shadow})
+	return out
 
 
 func _set_status(key: String) -> void:
