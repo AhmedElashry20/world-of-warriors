@@ -355,6 +355,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (Tripoli's corniche and its old harbour where a player lands: styles/maghrebi.gd.)
+	if String(data.get("style", "")) == "maghrebi":
+		props["seafront"] = MaghrebiStyle.seafront(self)
+		_build_lap("maghrebi_seafront")
 	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
@@ -5288,6 +5292,9 @@ const CURB_TOP := 0.18
 const CURB_GREY := Color(0.72, 0.71, 0.68)
 const CURB_BLACK := Color(0.1, 0.1, 0.1)
 const CURB_YELLOW := Color(0.86, 0.68, 0.12)
+## The Maghreb's are painted black and white (Tripoli, Algiers).
+const CURB_WHITE := Color(0.9, 0.9, 0.87)
+var _curb_light := CURB_YELLOW
 ## Pieces of pavement laid (for the tests).
 var sidewalk_pieces: Array = []
 var _street_segs: Array = []
@@ -5362,6 +5369,7 @@ func _sidewalks() -> void:
 	# seen from further, and the whole of Olaya's came to 370 thousand triangles. In CHUNK squares,
 	# each drawn only when in view.
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	_curb_light = CURB_WHITE if String(data.get("style", "")) == "maghrebi" else CURB_YELLOW
 	var chunks := {}
 	var faces := PackedVector3Array()
 	var none := PackedVector3Array()
@@ -5370,9 +5378,11 @@ func _sidewalks() -> void:
 		k += 1
 		var s: Dictionary = data["streets"][e[3]]
 		var kind: String = s["kind"]
-		if not _asphalt(s) or kind.begins_with("motorway") or kind.begins_with("trunk") or kind.ends_with("_link"):
+		# (Tripoli's corniche, a trunk road, walked along: its kerbs too, black and white.)
+		var maghrebi_trunk := kind == "trunk" and String(data.get("style", "")) == "maghrebi"
+		if not _asphalt(s) or kind.begins_with("motorway") or (kind.begins_with("trunk") and not maghrebi_trunk) or kind.ends_with("_link"):
 			continue
-		var painted := kind in ["primary", "secondary"]
+		var painted := kind in ["primary", "secondary"] or maghrebi_trunk
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		if not area.has_point((a + b) * 0.5):
@@ -6050,7 +6060,7 @@ func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Ar
 		var m1 := minf(m + 1.0, run)
 		var col := CURB_GREY
 		if painted:
-			col = CURB_YELLOW if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
+			col = _curb_light if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
 		var e0 := i0 + dir * m
 		var e1 := i0 + dir * m1
 		var f0 := c0 + dir * m
@@ -8206,6 +8216,10 @@ func _sandbag_mesh() -> ArrayMesh:
 ## the streets' lines, clear of doorways, cars and the props already set down.
 func _open_square(p: Vector2) -> bool:
 	if _in_building(p) or _near_street_line(p, COVER_OFF_STREET) or _by_a_door(p) or _in_a_car(p, 3.0):
+		return false
+	# (Not afloat: sandbags and barrels stood out on Tripoli's old harbour, its water no building.)
+	if _in_water(p) or _in_water(p + Vector2(COVER_OPEN, 0.0)) or _in_water(p - Vector2(COVER_OPEN, 0.0)) \
+			or _in_water(p + Vector2(0.0, COVER_OPEN)) or _in_water(p - Vector2(0.0, COVER_OPEN)):
 		return false
 	for k in 8:
 		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * COVER_OPEN):
