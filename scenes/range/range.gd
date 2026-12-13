@@ -155,8 +155,8 @@ const PICKUP_LIFE := 90000
 ## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
 const LOOT_MAX := 2200
 ## The share of the loot places left bare each match (which ones, the match's seed).
-const LOOT_BARE := 0.18
-const LOOT_STREET := 320
+const LOOT_BARE := 0.10
+const LOOT_STREET := 600
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
 ## ... within how far a model is kept at all, and how many are built in one go (each 0.3 s).
@@ -230,7 +230,7 @@ const DROP_HEIGHT := 260.0
 const PLANE_SPEED := 32.0
 const PLANE_OVERRUN := 40.0
 ## Anyone still aboard is put out this far before the plane crosses the area's far edge.
-const PLANE_LAST_OUT := 60.0
+const PLANE_LAST_OUT := 170.0
 const PLANE_SEAT := Vector3(0.0, -2.3, 13.0)
 ## A client's plane drawn by its rider's time (_show_plane): kept that long after the jump, the
 ## last PLANE_LEAD_EASE seconds of it eased back.
@@ -2300,9 +2300,9 @@ func _run_bots(dt: float) -> void:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
 		# Pushing against a shut door: open it (as a player would with F).
-		if f.move != Vector2.ZERO and brain.is_blocked() and map is TownMap:
-			var door := (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
-			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:
+		if f.move != Vector2.ZERO and brain.is_blocked() and _door_map():
+			var door: int = _door_map().door_near(brain.body.global_position, DOOR_REACH)
+			if door >= 0 and not _door_map().doors_list[door]["open"]:
 				_server_set_door(door, true)
 		if bots_passive:
 			f.buttons = 0
@@ -2656,11 +2656,13 @@ func _rpc_hello(version: Variant) -> void:
 		var pk: Dictionary = _pickups[pid]
 		lying.append([pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], pk["yaw"]])
 	_send_pickups(lying, id)
-	# Doors shut so far (the client's town was built with every door open).
-	if map is TownMap:
-		for i in (map as TownMap).doors_list.size():
-			if not (map as TownMap).doors_list[i]["open"]:
-				_rpc_door.rpc_id(id, i, false)
+	# Doors as they stand now (a client's town was built with every door open, a city's shut).
+	var dm: Variant = _door_map()
+	if dm:
+		for i in (dm.doors_list as Array).size():
+			var shut_at_first: bool = map is CityMap
+			if bool(dm.doors_list[i]["open"]) == shut_at_first:
+				_rpc_door.rpc_id(id, i, shut_at_first)
 	# A haboob already on its way; a caravan on the road.
 	if haboob:
 		_rpc_haboob.rpc_id(id, haboob.to_array())
@@ -3994,7 +3996,9 @@ func _tick_plane() -> void:
 
 ## The share of the plane's path (`path` metres) at which anyone still aboard is put out.
 static func _plane_last_out(path: float) -> float:
-	return clampf((path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0), 0.05, 1.0)
+	# (A quarter of the way across at most: over the small town the path is short.)
+	var margin := minf(PLANE_LAST_OUT, maxf(path - PLANE_OVERRUN * 2.0, 0.0) * 0.25)
+	return clampf((path - PLANE_OVERRUN - margin) / maxf(path, 1.0), 0.05, 1.0)
 
 
 ## High up (aboard, falling free, under the canopy), the ground's haze thinned: 250 m up the
@@ -4174,17 +4178,24 @@ func _place_loot() -> void:
 
 # --- Doors -------------------------------------------------------------------
 
+## The map with doors that open and shut (TownMap's, or a city district's open houses': both
+## have doors_list, door_near, door_middle and set_door), or null.
+func _door_map() -> Variant:
+	if map is TownMap or (map is CityMap and not (map as CityMap).doors_list.is_empty()):
+		return map
+	return null
+
 ## Server: `p` pressed USE by a door: it opens or shuts (not shut on someone in the doorway).
 func _server_use_door(p: NetPlayer) -> void:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town == null:
 		return
-	var i := town.door_near(p.global_position, DOOR_REACH)
+	var i: int = town.door_near(p.global_position, DOOR_REACH)
 	if i < 0:
 		return
 	var open := not bool(town.doors_list[i]["open"])
 	if not open:
-		var mid := town.door_middle(i)
+		var mid: Vector3 = town.door_middle(i)
 		for id in players:
 			var o: NetPlayer = players[id]
 			if o.alive and Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length() < DOOR_CLEAR:
@@ -4193,7 +4204,7 @@ func _server_use_door(p: NetPlayer) -> void:
 
 
 func _server_set_door(i: int, open: bool) -> void:
-	(map as TownMap).set_door(i, open, not is_server_only())
+	_door_map().set_door(i, open, not is_server_only())
 	_door_sound(i, open)
 	_note_door_push(i)
 	_rpc_door.rpc(i, open)
@@ -4201,7 +4212,7 @@ func _server_set_door(i: int, open: bool) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_door(i: int, open: bool) -> void:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town:
 		town.set_door(i, open, true)
 		_door_sound(i, open)
@@ -4255,7 +4266,7 @@ func _note_pick(at: Vector3) -> void:
 func _note_door_push(i: int) -> void:
 	if is_server_only():
 		return
-	var mid := (map as TownMap).door_middle(i)
+	var mid: Vector3 = _door_map().door_middle(i)
 	var best: NetPlayer = null
 	var best_d := DOOR_REACH + 0.4
 	for id in players:
@@ -4272,15 +4283,15 @@ func _note_door_push(i: int) -> void:
 ## The hinge creak or the thud, at the doorway (only where something is drawn and heard).
 func _door_sound(i: int, open: bool) -> void:
 	if _fx and not is_server_only():
-		_fx.play_3d("door_open" if open else "door_shut", (map as TownMap).door_middle(i) + Vector3(0, 1.2, 0), -2.0, 0.06)
+		_fx.play_3d("door_open" if open else "door_shut", (_door_map().door_middle(i) as Vector3) + Vector3(0, 1.2, 0), -2.0, 0.06)
 
 
 ## The door the local player could open or shut, as {"i", "open"} (empty: none in reach).
 func door_in_reach() -> Dictionary:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town == null or local_player == null or not local_player.alive:
 		return {}
-	var i := town.door_near(local_player.global_position, DOOR_REACH)
+	var i: int = town.door_near(local_player.global_position, DOOR_REACH)
 	return {} if i < 0 else {"i": i, "open": town.doors_list[i]["open"]}
 
 
@@ -4331,6 +4342,19 @@ func _draw_near_pickups() -> void:
 			built += 1
 			if built >= PICKUP_BUILDS:
 				return
+
+
+## The places of the loot lying within `reach` of `at` (the map's gold dots), at most LOOT_DOTS.
+const LOOT_DOTS := 40
+func loot_near(at: Vector3, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for pid: int in _pickups_near(at, reach):
+		var pk: Dictionary = _pickups.get(pid, {})
+		if pk.get("loot", false) and _flat_distance(pk["pos"], at) < reach:
+			out.append(pk["pos"])
+			if out.size() >= LOOT_DOTS:
+				break
+	return out
 
 
 static func _pickup_cell(at: Vector3) -> Vector2i:
@@ -4601,10 +4625,12 @@ func use_context() -> String:
 		var car: Vehicle = vehicles[vid]
 		if car.free_seat() >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + car.half_length() * 0.5:
 			return "car"
-	if map is TownMap and (map as TownMap).door_near(p.global_position, DOOR_REACH) >= 0:
-		return "door"
+	# (A knocked teammate before a door: a city's houses have doors now, and one by a doorway
+	# showed the door's button where the revive's was wanted.)
 	if tdm and _knocked_mate_near(p, REVIVE_REACH) != Vector3.INF:
 		return "revive"
+	if _door_map() and int(_door_map().door_near(p.global_position, DOOR_REACH)) >= 0:
+		return "door"
 	return ""
 
 

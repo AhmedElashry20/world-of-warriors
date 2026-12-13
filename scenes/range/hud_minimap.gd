@@ -77,6 +77,10 @@ var _mouse_down := Vector2.INF
 var _mouse_moved := false
 
 
+## Loot drawn on the map round the player in a battle: within this many metres, in this colour.
+const LOOT_SHOWN := 70.0
+const LOOT_DOT := Color(1.0, 0.82, 0.35, 0.95)
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
@@ -627,6 +631,15 @@ func _draw() -> void:
 		if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
 			draw_circle(sp, r + 1.5, Color(0, 0, 0, 0.6))
 			draw_circle(sp, r, col)
+	# A battle's loot near us: small gold dots (the owner, Dec 13, found no loot on his phone; on
+	# landing the nearest things were often out of sight round a corner or in a house).
+	if session.get("match_mode") == "op" and not p.get("in_plane") and session.has_method("loot_near"):
+		var lr := 3.0 if full else 2.2
+		for lp: Vector3 in session.loot_near(p.global_position, LOOT_SHOWN):
+			var lsp := xf * to_pixel(lp, _corner, _px)
+			if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(lsp):
+				draw_circle(lsp, lr + 1.0, Color(0, 0, 0, 0.5))
+				draw_circle(lsp, lr, LOOT_DOT)
 	var tdm: TdmMatch = session.get("tdm")
 	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}

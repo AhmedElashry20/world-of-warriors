@@ -32,6 +32,15 @@ func _run() -> void:
 		var c: Node3D = city_script.new()
 		root.add_child(c)
 		c.build(name, true)
+		# A door in every open house's doorway, shut at first (a body cannot walk through it); then
+		# open, as the walks in below need them (in a match a player or a bot opens it, F or a push).
+		var doors: Array = c.doors_list
+		var mid0: Vector3 = c.door_middle(0) if not doors.is_empty() else Vector3.INF
+		check(doors.size() == (c.entered as Array).size() and doors.all(func(d: Dictionary) -> bool: return not d["open"]),
+			"%s: %d doors, one for each open house (%d), every one shut" % [name, doors.size(), (c.entered as Array).size()])
+		check(doors.is_empty() or c.door_near(mid0 + Vector3(0.9, 0.0, 0.0), 1.8) >= 0, "%s: a door is found from beside its doorway" % name)
+		for i in doors.size():
+			c.set_door(i, true)
 		await physics_frame
 		await physics_frame
 		var space := c.get_world_3d().direct_space_state

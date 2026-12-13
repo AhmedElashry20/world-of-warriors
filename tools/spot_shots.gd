@@ -14,6 +14,17 @@ extends Node
 ## looking along it), "building" (the named building, from its nearest street point
 ## 15-60 m off, eye height).
 const VIEWS := {
+	# (Where a player lands, at eye height, and the gulf agent's hollow building, Dec 13: the owner
+	# saw houses from inside and stutter in Dubai.)
+	"dubai": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_a", "point", "", [-8.25, 1.7, 1.01, 35.35, 1.7, -3.98]],
+		["street_b", "point", "", [-37.87, 1.7, -31.58, 53.79, 1.7, -36.96]],
+		["street_c", "point", "", [46.26, 1.7, 49.26, -26.59, 1.7, 62.65]],
+		["street_d", "point", "", [-4.25, 1.7, 29.95, -8.25, 1.7, 1.01]],
+		["hollow", "point", "", [-30.0, 1.7, -100.0, 0.0, 1.7, -100.0]],
+		["hollow_b", "point", "", [-30.0, 1.7, -100.0, -30.0, 1.7, -70.0]],
+	],
 	"damascus": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],

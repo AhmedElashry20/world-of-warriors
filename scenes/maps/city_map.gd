@@ -144,6 +144,16 @@ var _props_grid := {}
 var _wall_segs: Array = []
 ## In front of each open house's doorway: no palm or lamp here.
 var _door_fronts := PackedVector2Array()
+## The open houses' doors that swing (as TownMap's: the same calls from the range): each
+## {"pivot", "open", "base_yaw", "mid"}, shut at first (PUBG's houses; the owner's phone, Dec 13:
+## "no houses open"). Index i is the same on every machine (the build is the same).
+var doors_list: Array = []
+## [doorway's middle, along the wall, out to the street] for each, until _hang_doors.
+var _doors_to_hang: Array = []
+## doors_list's indices by DOOR_CELL cells of their middles (door_near).
+var _door_cells := {}
+## The drawn leaves: one multimesh, a leaf an instance (door i is instance i).
+var _door_leaves: MultiMeshInstance3D
 ## The same by DOOR_CELL cells (see _door_distance).
 var _door_grid := {}
 ## The parked cars by CAR_GRID cells (see _in_a_car); made for this many cars.
@@ -1979,6 +1989,7 @@ func _buildings() -> void:
 			var dd := (db - da).normalized()
 			var front := (da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2
 			_door_fronts.append(front)
+			_doors_to_hang.append([(da + db) * 0.5, dd, Vector2(dd.y, -dd.x)])
 			# (Taken out, added to and put back: a packed array is a value, and appending to the one
 			# the dictionary handed out left every cell empty.)
 			var dk := Vector2i(floori(front.x / DOOR_CELL), floori(front.y / DOOR_CELL))
@@ -2051,6 +2062,7 @@ func _buildings() -> void:
 	shape.shape = trimesh
 	body.add_child(shape)
 	_proxy_key = ""
+	_hang_doors()
 	for key: String in tools:
 		var st: SurfaceTool = tools[key]
 		var mi := MeshInstance3D.new()
@@ -3916,7 +3928,15 @@ var shop_shutters_down := 0
 ## [model, its place, its quarter, its number 0-99]; how many in a hundred are shut by the
 ## quarter's mood (all where it has turned hostile, few where it is at peace).
 var shutter_bays: Array = []
-var _shutter_mm: Array[MultiMesh] = [null, null]
+## The shutters' multimeshes, one a model and SHUTTER_CELL square: [model, multimesh, cell].
+## (It was one a model over the whole district, every shutter drawn whatever was in view: in
+## Bur Dubai 240 k triangles of shutters a street view, a share of its stutter.)
+var _shutter_mm: Array = []
+const SHUTTER_CELL := 48.0
+## Past this the shutters are not drawn (a bay's shutter is a few pixels there).
+const SHUTTER_FAR := 80.0
+static func _shutter_cell(t: Transform3D) -> Vector2i:
+	return Vector2i(floori(t.origin.x / SHUTTER_CELL), floori(t.origin.z / SHUTTER_CELL))
 const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly": 12}
 
 
@@ -3924,17 +3944,16 @@ const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly
 ## Vector2i) -> String; none: every quarter calm). The shut ones are the multimeshes' first
 ## instances, the rest not drawn. Returns how many are down.
 func set_shutters(mood_of := Callable()) -> int:
-	var lists: Array = [[], []]
+	var lists := {}
+	shop_shutters_down = 0
 	for b: Array in shutter_bays:
 		var mood: String = mood_of.call(b[2]) if mood_of.is_valid() else "calm"
 		if int(b[3]) < int(SHUT_BY_MOOD.get(mood, SHUT_SHARE)):
-			(lists[b[0]] as Array).append(b[1])
-	shop_shutters_down = (lists[0] as Array).size() + (lists[1] as Array).size()
-	for m in _shutter_mm.size():
-		var mm := _shutter_mm[m]
-		if mm == null:
-			continue
-		var list: Array = lists[m]
+			(lists.get_or_add([b[0], _shutter_cell(b[1])], []) as Array).append(b[1])
+			shop_shutters_down += 1
+	for e: Array in _shutter_mm:
+		var mm: MultiMesh = e[1]
+		var list: Array = lists.get([e[0], e[2]], [])
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		mm.visible_instance_count = list.size()
@@ -4027,19 +4046,29 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				shop_signs_hung += 1
 	if not server_only:
 		# One multimesh a model over every bay it could cover; set_shutters says which are down.
-		for model in SHUTTERS.size():
-			var path: String = SHUTTERS[model][0]
-			var n := shutter_bays.filter(func(b: Array) -> bool: return b[0] == model).size()
-			if n == 0 or not ResourceLoader.exists(path):
+		_shutter_mm.clear()
+		var counts := {}
+		for b: Array in shutter_bays:
+			var k := [b[0], _shutter_cell(b[1])]
+			counts[k] = int(counts.get(k, 0)) + 1
+		var meshes := {}
+		for k: Array in counts:
+			var path: String = SHUTTERS[k[0]][0]
+			if not ResourceLoader.exists(path):
 				continue
+			if not meshes.has(path):
+				meshes[path] = load(path)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = load(path)
-			mm.instance_count = n
+			mm.mesh = meshes[path]
+			mm.instance_count = counts[k]
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
+			mi.visibility_range_end = SHUTTER_FAR
+			mi.visibility_range_end_margin = 6.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			add_child(mi)
-			_shutter_mm[model] = mm
+			_shutter_mm.append([k[0], mm, k[1]])
 	set_shutters()
 
 
@@ -5034,13 +5063,160 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 	# Swung 100 degrees in: from the hinge, mostly inwards and a little back along the wall; its
 	# front (the street's side when shut) now faces across the doorway, seen from the street.
 	var leaf := (-out).rotated(deg_to_rad(10.0))
-	_door_slab(st, hinge, leaf, 1.15, 2.25, wood, dir)
+	# (In the fighting area the door swings: _hang_doors draws its leaf.)
+	if not SWINGING_DOORS:
+		_door_slab(st, hinge, leaf, 1.15, 2.25, wood, dir)
 	_door_frame(st, mid, dir, out, 1.2, 2.3)
 
 
 ## Wood for doors: the leaves and frames (old towns' doors are dark, weathered timber).
 const DOOR_WOOD := Color(0.36, 0.24, 0.13, PART_WOOD)
 const DOOR_FRAME := Color(0.27, 0.18, 0.1, PART_WOOD)
+
+
+## The swinging doors: a leaf on its hinge in each open house's doorway, shut, with a collision box
+## (layer 1: it stops people, bots and bullets) that turns with it. The leaf drawn in the facade
+## swung back inside (_door_leaf) is left out: this one is drawn instead (one multimesh).
+const SWING_LEAF := Vector3(1.12, 2.24, 0.07)
+const SWINGING_DOORS := true
+## How far an open door stands swung in (from shut, about the hinge, into the house).
+const SWING_OPEN := deg_to_rad(100.0)
+func _hang_doors() -> void:
+	for spec: Array in _doors_to_hang:
+		var mid: Vector2 = spec[0]
+		var dir: Vector2 = spec[1]
+		var hinge := mid - dir * 0.56
+		var pivot := Node3D.new()
+		pivot.position = Vector3(hinge.x, 0.0, hinge.y)
+		var base_yaw := atan2(-dir.y, dir.x)
+		pivot.rotation.y = base_yaw
+		add_child(pivot)
+		var body := StaticBody3D.new()
+		body.set_meta("surface", 2)
+		pivot.add_child(body)
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = SWING_LEAF
+		col.shape = box
+		col.position = Vector3(SWING_LEAF.x * 0.5, SWING_LEAF.y * 0.5 + 0.02, 0.0)
+		body.add_child(col)
+		var i := doors_list.size()
+		doors_list.append({"pivot": pivot, "open": false, "base_yaw": base_yaw, "mid": Vector3(mid.x, 0.0, mid.y)})
+		var cell := Vector2i(floori(mid.x / DOOR_CELL), floori(mid.y / DOOR_CELL))
+		(_door_cells.get_or_add(cell, []) as Array).append(i)
+	_doors_to_hang.clear()
+	if server_only or doors_list.is_empty():
+		return
+	var leaf := _swing_mesh()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = leaf
+	mm.instance_count = doors_list.size()
+	_door_leaves = MultiMeshInstance3D.new()
+	_door_leaves.multimesh = mm
+	_door_leaves.material_override = _swing_material()
+	_door_leaves.visibility_range_end = 140.0
+	add_child(_door_leaves)
+	for i in doors_list.size():
+		_show_swing(i, (doors_list[i]["pivot"] as Node3D).rotation.y)
+
+
+## A leaf: a slab SWING_LEAF in size about its middle, each broad face carrying the whole
+## picture (a box's faces each get a sixth of it), its edges a sliver of it.
+static func _swing_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := SWING_LEAF * 0.5
+	# [normal, right, up, half sizes along them, uv rect]
+	var faces := [
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP, Vector2(h.x, h.y), h.z, Rect2(0, 0, 1, 1)],
+		[Vector3.FORWARD, Vector3.LEFT, Vector3.UP, Vector2(h.x, h.y), h.z, Rect2(0, 0, 1, 1)],
+		[Vector3.RIGHT, Vector3.FORWARD, Vector3.UP, Vector2(h.z, h.y), h.x, Rect2(0, 0, 0.05, 1)],
+		[Vector3.LEFT, Vector3.BACK, Vector3.UP, Vector2(h.z, h.y), h.x, Rect2(0, 0, 0.05, 1)],
+		[Vector3.UP, Vector3.RIGHT, Vector3.FORWARD, Vector2(h.x, h.z), h.y, Rect2(0, 0, 1, 0.03)],
+		[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK, Vector2(h.x, h.z), h.y, Rect2(0, 0, 1, 0.03)],
+	]
+	for f: Array in faces:
+		var n: Vector3 = f[0]
+		var r: Vector3 = f[1]
+		var u: Vector3 = f[2]
+		var hs: Vector2 = f[3]
+		var c: Vector3 = n * float(f[4])
+		var uv: Rect2 = f[5]
+		var corners := [
+			[c - r * hs.x - u * hs.y, Vector2(uv.position.x, uv.end.y)],
+			[c + r * hs.x - u * hs.y, uv.end],
+			[c + r * hs.x + u * hs.y, Vector2(uv.end.x, uv.position.y)],
+			[c - r * hs.x + u * hs.y, uv.position],
+		]
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.set_uv(corners[k][1])
+			st.add_vertex(corners[k][0])
+	st.generate_tangents()
+	return st.commit()
+
+
+## The leaves' wood: the Najdi towns' painted door panel, elsewhere old planks.
+func _swing_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.85
+	# (Both faces drawn whatever the winding: a leaf is seen from the street and from the room.)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var set_name := "najdi_door_planks" if String(data.get("style", "")) in DOOR_PANEL_STYLES else "old_planks_02"
+	var path := MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "diff", "2k"])
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+		m.albedo_color = Color(1, 1, 1) if set_name == "najdi_door_planks" else Color(0.72, 0.56, 0.42)
+	else:
+		m.albedo_color = Color(DOOR_WOOD.r, DOOR_WOOD.g, DOOR_WOOD.b)
+	return m
+
+
+func _show_swing(i: int, yaw: float) -> void:
+	if _door_leaves == null:
+		return
+	var at := Transform3D(Basis(Vector3.UP, yaw), (doors_list[i]["pivot"] as Node3D).position)
+	_door_leaves.multimesh.set_instance_transform(i, at * Transform3D(Basis.IDENTITY, Vector3(SWING_LEAF.x * 0.5, SWING_LEAF.y * 0.5 + 0.02, 0.0)))
+
+
+## Opens or shuts door `i` (TownMap.set_door's call): the collision turns at once, `animate`
+## swings the drawn leaf there.
+func set_door(i: int, open: bool, animate := false) -> void:
+	if i < 0 or i >= doors_list.size():
+		return
+	var door: Dictionary = doors_list[i]
+	door["open"] = open
+	var pivot: Node3D = door["pivot"]
+	var target: float = float(door["base_yaw"]) - (SWING_OPEN if open else 0.0)
+	var from := pivot.rotation.y
+	pivot.rotation.y = target
+	if animate and _door_leaves:
+		var tw := pivot.create_tween()
+		tw.tween_method(func(y: float) -> void: _show_swing(i, y), from, target, 0.35).set_trans(Tween.TRANS_SINE)
+	else:
+		_show_swing(i, target)
+
+
+## The door whose doorway is nearest `at` within `reach` metres (-1: none).
+func door_near(at: Vector3, reach: float) -> int:
+	var best := -1
+	var best_d := reach
+	var c := Vector2i(floori(at.x / DOOR_CELL), floori(at.z / DOOR_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in _door_cells.get(c + Vector2i(dx, dz), []):
+				var mid: Vector3 = doors_list[i]["mid"]
+				var dd := Vector2(mid.x - at.x, mid.z - at.z).length()
+				if dd < best_d and absf(mid.y - at.y) < 1.5:
+					best = i
+					best_d = dd
+	return best
+
+
+## The middle of door `i`'s doorway (on the ground).
+func door_middle(i: int) -> Vector3:
+	return doors_list[i]["mid"]
 
 
 ## A doorway's wooden frame: jambs and a head standing DOOR_DEPTH out with their inside faces, and
@@ -7374,7 +7550,8 @@ func _barriers() -> void:
 	barrier_pieces = xforms.size()
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
-	_instances(barrier, xforms, 220.0, level >= 1)
+	# (220 m: Bur Dubai's edge barriers were 78-174 k triangles of a street view.)
+	_instances(barrier, xforms, 130.0, level >= 1)
 
 
 ## Points every 12 m along the streets (inside the district, clear of buildings), and each

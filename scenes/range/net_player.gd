@@ -1588,6 +1588,14 @@ func _process_timed(dt: float) -> void:
 		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
 		var rolled_view := sin(PI * roll_progress(_roll_seconds()))
 		camera.position = _smooth + _between + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0) + aside + b * feel["offset"]
+		# Not through a wall: lying down the eye is PRONE_EYE_AHEAD out in front of the body and
+		# leaning LEAN_OFFSET aside, both past the body's RADIUS, so face down at a wall or leaning
+		# into one the eye was beyond it, in the house, and its walls (drawn from outside only) were
+		# not there: the room and the windows standing in the air (the owner's phone, Dec 13: "some
+		# houses show from inside"; tools/tpp_wall_check.gd's FP lines).
+		var base := _smooth + _between + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0)
+		var none: Array[RID] = [get_rid()]
+		camera.position = base + eye_out(get_world_3d().direct_space_state, global_position + base, camera.position - base, none, house_at)
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone) - ROLL_VIEW_PITCH * rolled_view, yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
@@ -1984,6 +1992,32 @@ static func tpp_reach(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vecto
 			return clampf(t - HOUSE_MARGIN, 0.0, out)
 		t += HOUSE_STEP
 	return out
+
+
+## The first-person eye's offset `off` from the body's middle at the eye's height `centre`, cut short
+## of a wall (EYE_WALL before it) or of a house the body is not in (HOUSE_MARGIN before its
+## footprint).
+const EYE_WALL := 0.12
+static func eye_out(space: PhysicsDirectSpaceState3D, centre: Vector3, off: Vector3, exclude: Array[RID], house: Callable) -> Vector3:
+	var reach := off.length()
+	if reach < 0.01:
+		return off
+	var dir := off / reach
+	var q := PhysicsRayQueryParameters3D.create(centre, centre + dir * (reach + EYE_WALL), 1)
+	q.exclude = exclude
+	var hit := space.intersect_ray(q)
+	var got := reach
+	if not hit.is_empty():
+		got = clampf(centre.distance_to(hit["position"]) - EYE_WALL, 0.0, reach)
+	if house.is_valid() and not bool(house.call(Vector2(centre.x, centre.z))):
+		var t := HOUSE_STEP * 0.5
+		while t <= got + HOUSE_MARGIN:
+			var p := centre + dir * t
+			if bool(house.call(Vector2(p.x, p.z))):
+				got = clampf(t - HOUSE_MARGIN, 0.0, got)
+				break
+			t += HOUSE_STEP * 0.5
+	return dir * got
 
 
 ## How far a camera may go from `eye` along `dir` (up to `reach`) without entering a wall: five
