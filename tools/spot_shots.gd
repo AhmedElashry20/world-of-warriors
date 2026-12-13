@@ -26,6 +26,17 @@ const VIEWS := {
 		["qeimarieh", "street", "Al-Qeimarieh Street", 0.5],
 		["qurawi", "street", "Al Qurawi Street", 0.5],
 	],
+	"beirut": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["foch", "street", "Foch", 0.5],
+		["emir_bechir", "street", "Emir Béchir", 0.5],
+		["capucins", "street", "Capucins", 0.5],
+		["syria", "street", "Syria Street", 0.5],
+		["abu_nasr", "street", "Souq Abu Nasr", 0.5],
+		["banques", "street", "Banques", 0.5],
+	],
 	"amman": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
