@@ -317,7 +317,14 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_lane_lines()
 		_build_lap("_lane_lines")
+	# (Qasr Al Hosn's paved plaza and palm beds, styles/gulf_plaza.gd: before the street palms,
+	# which its palms join, one multimesh.)
+	var plaza := {}
+	if String(data.get("style", "")) == "gulf_modern":
+		plaza = load("res://scenes/maps/styles/gulf_plaza.gd").dress(self)
+		_build_lap("gulf_plaza")
 	_street_props()
+	props.merge(plaza)
 	_build_lap("_street_props")
 	_parked_cars()
 	_build_lap("_parked_cars")
@@ -356,6 +363,15 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("riyadh_dress")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
+		# (No tufts through a paved plaza: styles/gulf_plaza.gd's cells.)
+		if has_meta("plaza_cells"):
+			var paved: Dictionary = get_meta("plaza_cells")
+			var cell: float = load("res://scenes/maps/styles/gulf_plaza.gd").CELL
+			var kept: Array[Transform3D] = []
+			for x in _grass_job:
+				if not paved.has(Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))):
+					kept.append(x)
+			_grass_job = kept
 		_grass_draw(_grass_job)
 		_build_lap("_grass")
 	_bounds()
@@ -6393,6 +6409,10 @@ func _street_props() -> void:
 	props = {"palms": palms.size(), "lamps": lamps.size()}
 	if server_only:
 		return
+	# (With any a style laid out before, in the same multimeshes: styles/gulf_plaza.gd.)
+	var more: Array = get_meta("more_palms", [])
+	for x: Transform3D in more:
+		palms.append(x)
 	_draw_palms(palms)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.

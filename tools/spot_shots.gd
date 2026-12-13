@@ -64,6 +64,9 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"abudhabi": [
+		["plaza_0", "walk", "plaza", 10],
+		["plaza_1", "walk", "plaza", 60],
+		["plaza_air", "walk", "plaza_air", 30],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],
@@ -249,7 +252,7 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 	var keys := groups.keys()
 	keys.sort_custom(func(a, b): return groups[a] > groups[b])
 	var parts: Array[String] = []
-	for k in keys.slice(0, 18):
+	for k in keys.slice(0, int(OS.get_environment("WOW_SPOT_BREAKDOWN_N")) if OS.get_environment("WOW_SPOT_BREAKDOWN_N") != "" else 18):
 		parts.append("%s=%d" % [k, groups[k]])
 	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
 

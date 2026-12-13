@@ -214,3 +214,5 @@ drawn in code.
 The corniches of Abu Dhabi and Jeddah (scenes/maps/styles/gulf_corniche.gd) follow those cities'
 OpenStreetMap corniche roads; their lawns, promenades, lamps, benches, beach shades, loungers and
 kiosks are the project's own, drawn in code, and their palms the project's date palms.
+The grounds round Qasr Al Hosn (scenes/maps/styles/gulf_plaza.gd), its paved plaza and lawn
+beds, are the project's own, drawn in code on the open ground OpenStreetMap leaves round the fort.
