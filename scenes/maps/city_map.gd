@@ -6739,9 +6739,13 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 		(sets[1 if h % 3 == 0 else 0] as Array[Transform3D]).append(x)
 	# (Tripoli's and Algiers' squares look a long way across the town, past palms in 100 m squares of
 	# five materials each: 42 batches of palms from Martyrs' Square. In 200 m squares, drawn to 300 m.)
+	# (A grown city may draw them in bigger squares, data "palm_cell": fewer draws down its long
+	# avenues; each square then reaches further, as its range is measured to its middle.)
 	var maghrebi := String(data.get("style", "")) == "maghrebi"
+	var cell := float(data.get("palm_cell", CHUNK * 2.0 if maghrebi else CHUNK))
+	var reach := 300.0 if maghrebi else 250.0 + (cell - CHUNK) * 0.7
 	for k in 2:
-		_instances(models[k], sets[k], 300.0 if maghrebi else 250.0, true, 0.0, [], CHUNK * 2.0 if maghrebi else CHUNK)
+		_instances(models[k], sets[k], reach, true, 0.0, [] as Array[Color], cell)
 
 
 ## A date palm about 7 m tall. The trunk narrows upwards and leans a little, wrapped in a bark of

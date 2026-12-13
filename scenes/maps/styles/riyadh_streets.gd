@@ -1,0 +1,398 @@
+extends RefCounted
+## Riyadh's main streets at eye level (the owner, Dec 13: "keep developing"; the lead's round: the
+## streets of Al-Batha and the Dirah where a player comes down). Called from riyadh_city.gd's dress,
+## client only, after the city's own streets, sidewalks, lamps, palms and parked cars:
+##  - pavements with a kerb along the main streets past where the city lays its own (it lays them
+##    only in and just round the fighting area), so Al-Batha and the avenues round it have them too;
+##  - the city's green bins and grey electricity cabinets on the pavements of the main streets, a
+##    little litter round them and along the walls (all of it outside the fighting area: none has
+##    collision, and in the fighting area only what lies flat may stand where people walk);
+##  - wear: oil stains in the parking lanes and blown sand along the edges of the streets and lanes
+##    (flat, so in the fighting area too).
+## Everything is merged into a few meshes per FLAT_CHUNK square (one draw each), none with shadows.
+
+const RC := preload("res://scenes/maps/styles/riyadh_city.gd")
+
+## A main street: this wide (m) or more, asphalt, not a motorway, trunk road or slip road.
+const MAIN_W := 12.0
+## How far past the fighting area the outer pavements, bins and cabinets reach (m).
+const OUTER_REACH := 300.0
+## The city's own pavements reach this far past the fighting area (CityMap._sidewalks).
+const CITY_WALKS := 40.0
+const WALK_W := [2.5, 1.5]
+## The narrowest strip worth a kerb (m): less, and the street is left as it is.
+const MIN_WALK := 0.6
+## A service road that runs alongside a main street this close (m) has the pavement past it.
+const SERVICE_REACH := 12.0
+const PIECE := 3.0
+const KERB_H := 0.14
+const KERB := Color(0.72, 0.71, 0.68)
+const WALK_EDGE := Color(0.6, 0.57, 0.52)
+## One bin (or now and then a cabinet) every BIN_GAP metres of pavement, clear of lamps and palms.
+const BIN_GAP := 34.0
+const BIN_CLEAR := 2.5
+const BIN_GREEN := Color(0.15, 0.34, 0.2)
+const BIN_LID := Color(0.1, 0.24, 0.14)
+const CABINET := Color(0.66, 0.67, 0.66)
+const LITTER := [Color(0.92, 0.92, 0.9), Color(0.85, 0.86, 0.88), Color(0.22, 0.42, 0.7), Color(0.75, 0.2, 0.16), Color(0.9, 0.82, 0.55)]
+const STUFF_FAR := 180.0
+const WEAR_FAR := 140.0
+const CHUNK := 200.0
+const REACH := 140.0
+const OIL := Color(0.1, 0.09, 0.08)
+const SAND := Color(0.86, 0.73, 0.55)
+
+
+static func dress(map: Node3D, play: Rect2) -> Dictionary:
+	var walk_mat: Material = MapKit.ground(map.paving_set(), 1.2 * float(CityMap.PAVING_SCALE[map.paving_set()]), "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+	var walks := {}
+	var solid := {}
+	var wear := {}
+	var counts := {"riyadh_outer_walks": 0, "riyadh_bins": 0, "riyadh_cabinets": 0, "riyadh_litter": 0, "riyadh_oil_stains": 0, "riyadh_sand_drifts": 0}
+	var inner := play.grow(CITY_WALKS)
+	var outer := play.grow(OUTER_REACH)
+	var segs: Array = map._street_segs
+	# Where bins can stand: [spot, along, out] on the pavements outside the fighting area.
+	var spots: Array = []
+	for wp: Array in map.sidewalk_pieces:
+		var a: Vector2 = wp[0]
+		var b: Vector2 = wp[1]
+		var out: Vector2 = wp[2]
+		if float(wp[4]) >= 1.5 and float(wp[3]) * 2.0 >= MAIN_W:
+			spots.append([(a + b) * 0.5 + out * (float(wp[3]) + float(wp[4]) - 0.55), (b - a).normalized(), out])
+	var k := -1
+	for e: Array in segs:
+		k += 1
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		var half: float = e[2]
+		var s: Dictionary = map.data["streets"][e[3]]
+		var d := a.distance_to(b)
+		var dir := (b - a) / d
+		var mid_seg := (a + b) * 0.5
+		if not outer.has_point(mid_seg):
+			continue
+		var main := _main(map, s, half)
+		# Wear on every street near enough to be seen at eye level: oil in the parking lanes of the
+		# main ones, sand blown along the edges of all of them.
+		if play.grow(WEAR_FAR).has_point(mid_seg):
+			var w: SurfaceTool = _tool(wear, mid_seg)
+			counts["riyadh_oil_stains"] += _oil(map, w, a, dir, d, half, k) if main else 0
+			counts["riyadh_sand_drifts"] += _sand(map, w, a, dir, d, half, k)
+		if not main or inner.has_point(mid_seg):
+			continue
+		var top: SurfaceTool = _tool(walks, mid_seg, walk_mat)
+		var kerb: SurfaceTool = _tool(solid, mid_seg)
+		for side: float in [-1.0, 1.0]:
+			var out := dir.orthogonal() * side
+			var t := 0.0
+			while t < d - 0.5:
+				var t1 := minf(t + PIECE, d)
+				var mid := a + dir * ((t + t1) * 0.5)
+				# As wide as the ground allows up to the widest pavement, measured at both ends and the
+				# middle. Al-Batha is two carriageways with a service road either side: the pavement
+				# runs past the service road, and between a carriageway and its service road it is a
+				# raised strip.
+				var start := 0.0
+				var w := WALK_W[0] as float
+				for end_t: float in [t + 0.2, (t + t1) * 0.5, t1 - 0.2]:
+					var band := _band(map, a + dir * end_t, out, half, k)
+					start = maxf(start, band.x)
+					w = minf(w, band.y)
+				w = floorf(w * 4.0) / 4.0 - 0.1 if w < WALK_W[0] else w
+				if w >= MIN_WALK:
+					_walk(top, kerb, a + dir * t, a + dir * t1, out, half + start, w)
+					counts["riyadh_outer_walks"] += 1
+					if w >= 2.0:
+						spots.append([mid + out * (half + start + w - 0.55), dir, out])
+				t = t1
+	# The bins, cabinets and litter, outside the fighting area and clear of lamps, palms and doors.
+	var taken: Array[Vector2] = []
+	for sp: Array in spots:
+		var at: Vector2 = sp[0]
+		var dir: Vector2 = sp[1]
+		var out: Vector2 = sp[2]
+		if play.grow(2.0).has_point(at) or not outer.has_point(at):
+			continue
+		var cell := Vector2i(floori(at.x / BIN_GAP), floori(at.y / BIN_GAP))
+		var h := posmod(hash(cell), 1000)
+		if h % 3 == 2 or not _clear(at, taken, BIN_GAP * 0.6) or not _clear(at, map.lamp_spots, BIN_CLEAR) or not _clear(at, map.palm_spots, BIN_CLEAR):
+			continue
+		if map._by_a_door(at) or map._in_building(at + out * 0.5) or map._in_building(at - out * 0.5):
+			continue
+		taken.append(at)
+		var st: SurfaceTool = _tool(solid, at)
+		var yaw := -dir.angle()
+		var base := Vector3(at.x, KERB_H, at.y)
+		if h % 7 == 0:
+			RC._box(st, base, Vector3(0.45, 1.3, 0.2), yaw, CABINET, true)
+			RC._box(st, base + Vector3(0, 1.3, 0), Vector3(0.48, 0.04, 0.23), yaw, CABINET * Color(0.85, 0.85, 0.85), true)
+			counts["riyadh_cabinets"] += 1
+		else:
+			# A 1100-litre wheelie bin: its body on four small wheels, its lid a shade darker.
+			RC._box(st, base + Vector3(0, 0.12, 0), Vector3(0.62, 0.95, 0.5), yaw, BIN_GREEN, true)
+			RC._box(st, base + Vector3(0, 1.07, 0), Vector3(0.66, 0.06, 0.55), yaw, BIN_LID, true)
+			for c: Vector2 in [Vector2(-0.5, -0.38), Vector2(0.5, -0.38), Vector2(-0.5, 0.38), Vector2(0.5, 0.38)]:
+				var wv := Vector2(c.x, c.y).rotated(-yaw)
+				RC._box(st, base + Vector3(wv.x, 0.0, wv.y), Vector3(0.06, 0.12, 0.06), yaw, Color(0.12, 0.12, 0.12), true)
+			counts["riyadh_bins"] += 1
+		# Litter round it and a little along the pavement.
+		for i in 3 + h % 4:
+			var p := at + dir * (float(posmod(h * (i + 3), 50)) / 10.0 - 2.5) + out * (float(posmod(h / (i + 1), 13)) / 10.0 - 0.9)
+			if map._in_building(p):
+				continue
+			var col: Color = LITTER[(h + i) % LITTER.size()]
+			RC._box(st, Vector3(p.x, KERB_H + 0.01, p.y), Vector3(0.08 + float(i % 3) * 0.05, 0.01, 0.06 + float(i % 2) * 0.05), float(posmod(h * 7 + i * 41, 314)) / 100.0, col, false)
+			counts["riyadh_litter"] += 1
+	_commit(map, walks, null, STUFF_FAR + REACH)
+	_commit(map, solid, _vertex_material(false), STUFF_FAR + REACH)
+	_commit(map, wear, _vertex_material(true), WEAR_FAR + REACH)
+	return counts
+
+
+## The pavement beside a street's edge at `p` on the side `out`: where it starts (m past the edge,
+## past a service road that runs alongside) and how wide the open ground is there (up to the
+## widest pavement), before a building or another street.
+static func _band(map: Node3D, p: Vector2, out: Vector2, half: float, k: int) -> Vector2:
+	var start := 0.0
+	var d := 0.25
+	while d <= SERVICE_REACH + WALK_W[0]:
+		var q := p + out * (half + d)
+		if map._in_building(q):
+			break
+		var on := _street_at(map, q, k)
+		if on >= 0:
+			if d - start >= MIN_WALK or d > SERVICE_REACH or String(map.data["streets"][on]["kind"]) != "service":
+				break
+			start = d + 0.25
+		elif d - start >= WALK_W[0]:
+			return Vector2(start, WALK_W[0])
+		d += 0.25
+	return Vector2(start, maxf(d - 0.25 - start, 0.0))
+
+
+## The street (its index in the data) at `p`, or -1; not counting segment `skip`.
+static func _street_at(map: Node3D, p: Vector2, skip: int) -> int:
+	for j: int in map._street_grid.get(Vector2i(floori(p.x / CityMap.GRID), floori(p.y / CityMap.GRID)), []):
+		if j == skip:
+			continue
+		var e: Array = map._street_segs[j]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < float(e[2]):
+			return int(e[3])
+	return -1
+
+
+## Whether the street a segment belongs to is a main one (see MAIN_W).
+static func _main(map: Node3D, s: Dictionary, half: float) -> bool:
+	var kind := String(s["kind"])
+	return half * 2.0 >= MAIN_W and map._asphalt(s) and not kind.begins_with("motorway") and not kind.begins_with("trunk") and not kind.ends_with("_link")
+
+
+## Whether a wall's middle `mid`, facing `out`, looks onto a main street across open ground (a shop
+## row's ground floor in Riyadh: Al-Batha's, Imam Turki's, the avenues').
+static func faces_main(map: Node3D, mid: Vector2, out: Vector2) -> bool:
+	for dd: float in [2.0, 5.0, 8.0, 11.0, 14.0, 17.0, 20.0]:
+		var p := mid + out * dd
+		if map._in_building(p):
+			return false
+		var on := _street_at(map, p, -1)
+		if on < 0:
+			continue
+		if String(map.data["streets"][on]["kind"]) != "service":
+			return _main_at(map, p)
+	return false
+
+
+## Whether the street under `p` is a main one, by its segment's own width.
+static func _main_at(map: Node3D, p: Vector2) -> bool:
+	for j: int in map._street_grid.get(Vector2i(floori(p.x / CityMap.GRID), floori(p.y / CityMap.GRID)), []):
+		var e: Array = map._street_segs[j]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < float(e[2]):
+			return _main(map, map.data["streets"][e[3]], float(e[2]))
+	return false
+
+
+## A piece of pavement from `a` to `b` on the side `out`: its paving at kerb height, the kerb's face
+## to the road and the pavement's outer edge (seen, not walked on: nobody goes out here).
+static func _walk(top: SurfaceTool, kerb: SurfaceTool, a: Vector2, b: Vector2, out: Vector2, half: float, w: float) -> void:
+	var i0 := a + out * half
+	var i1 := b + out * half
+	var o0 := a + out * (half + w)
+	var o1 := b + out * (half + w)
+	var v := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+	for tri: Array in [[i0, i1, o1], [i0, o1, o0]]:
+		var p0: Vector3 = v.call(tri[0], KERB_H)
+		var p1: Vector3 = v.call(tri[1], KERB_H)
+		var p2: Vector3 = v.call(tri[2], KERB_H)
+		if (p1 - p0).cross(p2 - p0).dot(Vector3.UP) > 0.0:
+			var t := p1
+			p1 = p2
+			p2 = t
+		for p: Vector3 in [p0, p1, p2]:
+			top.set_normal(Vector3.UP)
+			top.add_vertex(p)
+	var n_in := Vector3(-out.x, 0.0, -out.y)
+	RC._tri(kerb, v.call(i0, 0.0), v.call(i1, 0.0), v.call(i1, KERB_H), n_in, KERB)
+	RC._tri(kerb, v.call(i0, 0.0), v.call(i1, KERB_H), v.call(i0, KERB_H), n_in, KERB)
+	var n_out := Vector3(out.x, 0.0, out.y)
+	RC._tri(kerb, v.call(o0, 0.0), v.call(o1, 0.0), v.call(o1, KERB_H), n_out, WALK_EDGE)
+	RC._tri(kerb, v.call(o0, 0.0), v.call(o1, KERB_H), v.call(o0, KERB_H), n_out, WALK_EDGE)
+
+
+## Oil stains in the parking lanes of a main street (where the parked cars stand, a metre or two in
+## from each kerb): soft dark blobs now and then. Returns how many.
+static func _oil(map: Node3D, w: SurfaceTool, a: Vector2, dir: Vector2, d: float, half: float, k: int) -> int:
+	var n := 0
+	var t := 4.0
+	var i := 0
+	while t < d - 2.0:
+		var h := posmod(hash(Vector2i(k, i)), 10000)
+		var side := 1.0 if h % 2 == 0 else -1.0
+		var at := a + dir * t + dir.orthogonal() * side * (half - 1.4 - float(h % 9) / 10.0)
+		if not map._on_street(at, -1) or map._in_building(at):
+			t += 6.0
+			i += 1
+			continue
+		_blob(w, at, 0.5 + float(h / 10 % 9) / 10.0, 0.6 + float(h / 100 % 4) / 10.0, float(h % 314) / 100.0, Color(OIL, 0.3 + float(h / 7 % 3) / 10.0), 0.022)
+		n += 1
+		t += 7.0 + float(h % 15)
+		i += 1
+	return n
+
+
+## Sand blown along a street's edges: soft strips a little over the edge, a few metres long, with
+## gaps (the old lanes of the Dirah, the residential streets, the avenues' kerbs alike).
+static func _sand(map: Node3D, w: SurfaceTool, a: Vector2, dir: Vector2, d: float, half: float, k: int) -> int:
+	var n := 0
+	for side: float in [-1.0, 1.0]:
+		var out := dir.orthogonal() * side
+		var t := 0.0
+		var i := 0
+		while t < d - 1.0:
+			var h := posmod(hash(Vector2i(k * 2 + int(side > 0.0), i)), 10000)
+			var length := minf(2.0 + float(h % 50) / 10.0, d - t)
+			if h % 5 < 3 and length > 1.2:
+				var c := a + dir * (t + length * 0.5) + out * (half - 0.15)
+				if not map._on_street(c + out * 0.9, k) and not map._in_building(c - out * 0.6):
+					_strip(w, a + dir * t + out * (half - 0.15), dir, length, out, 0.45 + float(h / 50 % 6) / 10.0, Color(SAND, 0.4 + float(h / 300 % 3) / 10.0))
+					n += 1
+			t += length + 0.5 + float(h / 7 % 40) / 10.0
+			i += 1
+	return n
+
+
+## A soft blob: a solid middle fading to nothing at an irregular rim (ten points), lying at `y`.
+static func _blob(st: SurfaceTool, at: Vector2, rx: float, rz: float, turn: float, col: Color, y: float) -> void:
+	var rim: Array[Vector2] = []
+	for i in 10:
+		var ang := TAU * i / 10.0
+		var r := 1.0 + 0.25 * sin(ang * 3.0 + turn * 5.0)
+		rim.append(at + Vector2(cos(ang) * rx * r, sin(ang) * rz * r).rotated(turn))
+	var clear := Color(col, 0.0)
+	for i in 10:
+		var p0 := at
+		var p1 := rim[i]
+		var p2 := rim[(i + 1) % 10]
+		var mid0 := at.lerp(p1, 0.55)
+		var mid1 := at.lerp(p2, 0.55)
+		_flat(st, [[p0, col], [mid0, col], [mid1, col]], y)
+		_flat(st, [[mid0, col], [p1, clear], [p2, clear]], y)
+		_flat(st, [[mid0, col], [p2, clear], [mid1, col]], y)
+
+
+## A soft strip from `a` along `dir`, `length` long and `width` across (centred on a, out to both
+## sides): solid along its middle, fading at its sides and ends.
+static func _strip(st: SurfaceTool, a: Vector2, dir: Vector2, length: float, out: Vector2, width: float, col: Color) -> void:
+	var clear := Color(col, 0.0)
+	var e := minf(0.8, length * 0.3)
+	var hw := width * 0.5
+	var rows := [[0.0, clear], [e, col], [length - e, col], [length, clear]]
+	for r in 3:
+		var t0: float = rows[r][0]
+		var t1: float = rows[r + 1][0]
+		var c0: Color = rows[r][1]
+		var c1: Color = rows[r + 1][1]
+		var pts := [[-hw, false], [0.0, true], [hw, false]]
+		for j in 2:
+			var s0: float = pts[j][0]
+			var s1: float = pts[j + 1][0]
+			var q00 := a + dir * t0 + out * s0
+			var q01 := a + dir * t0 + out * s1
+			var q10 := a + dir * t1 + out * s0
+			var q11 := a + dir * t1 + out * s1
+			var k00: Color = c0 if pts[j][1] else clear
+			var k01: Color = c0 if pts[j + 1][1] else clear
+			var k10: Color = c1 if pts[j][1] else clear
+			var k11: Color = c1 if pts[j + 1][1] else clear
+			_flat(st, [[q00, k00], [q10, k10], [q11, k11]], 0.02)
+			_flat(st, [[q00, k00], [q11, k11], [q01, k01]], 0.02)
+
+
+## One flat triangle of coloured points at height `y`, wound to face up.
+static func _flat(st: SurfaceTool, tri: Array, y: float) -> void:
+	var p0: Vector2 = tri[0][0]
+	var p1: Vector2 = tri[1][0]
+	var p2: Vector2 = tri[2][0]
+	var order := [0, 1, 2]
+	# (Godot's front faces: seen from above, (p2 - p0) x (p1 - p0) up; see _lots' track strips.)
+	if (p2 - p0).cross(p1 - p0) < 0.0:
+		order = [0, 2, 1]
+	for o: int in order:
+		var q: Vector2 = tri[o][0]
+		st.set_color(tri[o][1])
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(q.x, y, q.y))
+
+
+static func _clear(at: Vector2, others: Variant, d: float) -> bool:
+	for o: Vector2 in others:
+		if o.distance_to(at) < d:
+			return false
+	return true
+
+
+static func _tool(tools: Dictionary, at: Vector2, mat: Material = null) -> SurfaceTool:
+	var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
+	if not tools.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if mat:
+			st.set_material(mat)
+		tools[key] = st
+	return tools[key]
+
+
+static func _vertex_material(see_through: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.9
+	if see_through:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 1.0
+	return m
+
+
+static func _commit(map: Node3D, tools: Dictionary, mat: Material, far: float) -> void:
+	for key: Vector2i in tools:
+		var mesh := (tools[key] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0 or mesh.surface_get_array_len(0) == 0:
+			continue
+		# (Set at the square's middle, the mesh moved back by as much: a mesh's visible range is
+		# measured to where it stands, and these would all stand at the map's middle.)
+		var centre := Vector3((float(key.x) + 0.5) * CHUNK, 0.0, (float(key.y) + 0.5) * CHUNK)
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i] -= centre
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var moved := ArrayMesh.new()
+		moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		moved.surface_set_material(0, mesh.surface_get_material(0))
+		var mi := MeshInstance3D.new()
+		mi.mesh = moved
+		mi.position = centre
+		if mat:
+			mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = far
+		map.add_child(mi)
