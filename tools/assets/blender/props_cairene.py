@@ -24,6 +24,17 @@ Props:
                         stand of socks, a faded beach umbrella on a pole in a tyre
   cairene_rakuba        a Khartoum rakuba: a shade of rough poles and straw mats, a rope bed
                         (angareeb) under it and a clay water jar on a stand
+
+Downtown's street life (one shared palette strip, cairene_street, so the game merges them):
+  cairene_taxi          the old black-and-white Cairo taxi, a boxy 1970s saloon with no make
+  cairene_microbus      a white microbus with a blue stripe and a loaded roof rack, no make
+  cairene_scooter       a red delivery scooter on its stand with a box on the back
+  cairene_bin           the big green steel rubbish container, lid half open, bags round it
+  cairene_trash         a heap of rubbish bags, boxes and bottles against a wall
+  cairene_fruit_stand   a greengrocer's three steps of crates out on the pavement
+  cairene_clothes_rack  a clothes shop's rail of shirts and galabeyas out front
+  cairene_plastics      a household shop's stacks of buckets and basins, brooms
+  cairene_cafe          an ahwa's two tin tables, cane chairs, tea glasses and a water pipe
 """
 import json
 import math
@@ -695,6 +706,330 @@ def palette_uv_ret(o, pal, cell):
     return o
 
 
+# --- Downtown street life (Dec 13): one shared palette, merged by CaireneStyle.street_life -------
+
+# Every street-life prop is painted from this one strip, so the game can merge all of them near
+# each other into one mesh with one material (one draw call a 50 m square). The cells, in order:
+STREET_COLOURS = [
+    (0.018, 0.018, 0.02),   # 0 car black
+    (0.78, 0.78, 0.75),     # 1 white paint
+    (0.42, 0.43, 0.44),     # 2 grey metal
+    (0.035, 0.05, 0.06),    # 3 dark glass
+    (0.025, 0.025, 0.025),  # 4 tyre
+    (0.55, 0.03, 0.02),     # 5 red lamp
+    (0.8, 0.42, 0.04),      # 6 amber lamp
+    (0.88, 0.88, 0.82),     # 7 headlamp
+    (0.04, 0.16, 0.42),     # 8 microbus stripe blue
+    (0.028, 0.12, 0.05),    # 9 bin green
+    (0.014, 0.06, 0.025),   # 10 bin green, shade
+    (0.015, 0.015, 0.017),  # 11 rubbish bag black
+    (0.07, 0.13, 0.32),     # 12 rubbish bag blue
+    (0.42, 0.28, 0.14),     # 13 cardboard
+    (0.42, 0.56, 0.6),      # 14 plastic bottle
+    (0.33, 0.19, 0.08),     # 15 wood
+    (0.16, 0.09, 0.045),    # 16 dark wood
+    (0.78, 0.3, 0.02),      # 17 oranges
+    (0.5, 0.04, 0.02),      # 18 tomatoes
+    (0.78, 0.58, 0.07),     # 19 bananas
+    (0.1, 0.32, 0.05),      # 20 greens
+    (0.48, 0.05, 0.04),     # 21 red plastic crate
+    (0.05, 0.14, 0.38),     # 22 blue plastic crate
+    (0.48, 0.4, 0.28),      # 23 cloth beige
+    (0.05, 0.07, 0.16),     # 24 cloth navy
+    (0.42, 0.07, 0.11),     # 25 cloth maroon
+    (0.72, 0.7, 0.64),      # 26 cloth white
+    (0.46, 0.3, 0.13),      # 27 cane chair
+    (0.55, 0.53, 0.5),      # 28 tin table top
+    (0.32, 0.1, 0.04),      # 29 tea
+    (0.52, 0.37, 0.1),      # 30 brass
+    (0.42, 0.03, 0.03),     # 31 scooter red
+    (0.05, 0.04, 0.035),    # 32 seat
+    (0.28, 0.13, 0.06),     # 33 rust
+    (0.6, 0.45, 0.04),      # 34 yellow plastic
+    (0.5, 0.12, 0.22),      # 35 pink plastic
+    (0.07, 0.3, 0.32),      # 36 teal plastic
+    (0.6, 0.6, 0.58),       # 37 plate grey-white
+]
+_STREET_PAL = None
+
+
+def street_pal():
+    """The street-life palette (made once a scene: clear() empties the scene's data)."""
+    global _STREET_PAL
+    try:
+        alive = _STREET_PAL is not None and _STREET_PAL.name in bpy.data.materials
+    except ReferenceError:
+        alive = False
+    if not alive:
+        _STREET_PAL = palette("cairene_street", STREET_COLOURS)
+    return _STREET_PAL
+
+
+def sb(size, loc, cell, bevel=0.0, rot_z=0.0, rot=None):
+    """A box in one street palette cell, bevelled, turned about Z (or by `rot`, XYZ radians)."""
+    o = box("s", size, loc, None, bevel, rot_z)
+    if rot is not None:
+        o.rotation_euler = rot
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.transform_apply(rotation=True)
+    palette_uv(o, street_pal(), cell)
+    return o
+
+
+def sc(r, depth, loc, cell, rot=(0, 0, 0), verts=10, r2=None):
+    """A cylinder (a cone when r2 is given) in one street palette cell."""
+    if r2 is None:
+        o = cyl(r, depth, loc, rot, verts)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=depth, location=loc, rotation=rot)
+        o = bpy.context.active_object
+    palette_uv(o, street_pal(), cell)
+    return o
+
+
+def sblob(r, loc, cell, scale=(1, 1, 1), subdiv=1):
+    """A lumpy round thing (a fruit, a rubbish bag): an icosphere, squashed."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=r, location=loc)
+    o = bpy.context.active_object
+    o.scale = scale
+    bpy.ops.object.transform_apply(scale=True)
+    for f in o.data.polygons:
+        f.use_smooth = True
+    palette_uv(o, street_pal(), cell)
+    return o
+
+
+def srod(a, b, r, cell, verts=5):
+    return rod(a, b, r, street_pal(), cell, verts)
+
+
+def car_wheels(xs, half_w, r, width, parts):
+    """Four wheels (tyre and a grey hub) at x in `xs`, either side at y = ±half_w."""
+    for x in xs:
+        for y in (-half_w, half_w):
+            parts.append(sc(r, width, (x, y, r), 4, (math.radians(90), 0, 0), 12))
+            parts.append(sc(r * 0.55, width + 0.02, (x, y, r), 2, (math.radians(90), 0, 0), 8))
+
+
+def make_taxi():
+    """Cairo's old black-and-white taxi: a small boxy 1970s saloon (no make), painted black with
+    white doors and wings, a white box on the roof (no words), chrome bumpers, a plain plate.
+    4.1 m long (along X, its nose to +X), 1.62 m wide, 1.45 m high."""
+    p = []
+    L, W = 4.1, 1.62
+    p.append(sb((L, W, 0.58), (0, 0, 0.55), 0, 0.05))
+    # The doors and front wings white (a panel either side, proud of the black body).
+    for y in (-W / 2 - 0.004, W / 2 + 0.004):
+        p.append(sb((2.15, 0.01, 0.42), (0.05, y, 0.6), 1))
+        p.append(sb((0.75, 0.01, 0.3), (1.6, y, 0.62), 1))
+    # The cabin: glass all round under a black roof, its pillars black.
+    p.append(sb((2.05, W - 0.16, 0.44), (-0.15, 0, 1.06), 3, 0.03))
+    p.append(sb((1.95, W - 0.14, 0.06), (-0.15, 0, 1.31), 0, 0.02))
+    for x in (-1.12, -0.15, 0.82):
+        for y in (-(W - 0.16) / 2 - 0.004, (W - 0.16) / 2 + 0.004):
+            p.append(sb((0.08, 0.012, 0.44), (x, y, 1.06), 0))
+    # The bonnet and boot a little lower than the wings' line, the taxi box on the roof.
+    p.append(sb((0.5, 0.2, 0.13), (-0.1, 0, 1.41), 1, 0.01))
+    # Bumpers, lamps and plates.
+    for x, lamp in ((L / 2 + 0.04, 7), (-L / 2 - 0.04, 5)):
+        p.append(sb((0.1, W + 0.04, 0.12), (x, 0, 0.36), 2, 0.02))
+        for y in (-0.58, 0.58):
+            p.append(sb((0.04, 0.26, 0.14), (x - 0.03 * (1 if x > 0 else -1), y, 0.6), lamp))
+        p.append(sb((0.02, 0.42, 0.13), (x + 0.05 * (1 if x > 0 else -1), 0, 0.5), 37))
+    p.append(sb((0.03, 0.6, 0.12), (L / 2 + 0.01, 0, 0.66), 2))   # the grille
+    car_wheels((1.28, -1.25), W / 2 - 0.08, 0.3, 0.2, p)
+    return join(p, "cairene_taxi")
+
+
+def make_microbus():
+    """Cairo's white microbus (no make): a tall box van with a sliding side door, a blue stripe
+    along it, tinted windows all round and a roof rack with bags tied on. 4.7 m long, 1.75 m
+    wide, 2.15 m high with the load."""
+    p = []
+    L, W = 4.7, 1.75
+    p.append(sb((L, W, 1.6), (0, 0, 1.06), 1, 0.08))
+    # The windscreen leaning back over the short nose, the windows along both sides and the back.
+    p.append(sb((0.06, W - 0.16, 0.6), (L / 2 - 0.05, 0, 1.45), 3, 0.0, 0.0, (0, math.radians(-12), 0)))
+    for y in (-W / 2 - 0.004, W / 2 + 0.004):
+        p.append(sb((3.6, 0.012, 0.5), (-0.35, y, 1.5), 3))
+        p.append(sb((L - 0.2, 0.012, 0.1), (0, y, 1.0), 8))
+        p.append(sb((0.9, 0.012, 0.012), (-0.1, y, 0.72), 0))   # the sliding door's rail
+    p.append(sb((0.012, W - 0.3, 0.5), (-L / 2 - 0.004, 0, 1.5), 3))
+    for x, lamp in ((L / 2 + 0.04, 7), (-L / 2 - 0.04, 5)):
+        p.append(sb((0.1, W + 0.04, 0.16), (x, 0, 0.42), 2, 0.02))
+        for y in (-0.66, 0.66):
+            p.append(sb((0.04, 0.24, 0.16), (x - 0.03 * (1 if x > 0 else -1), y, 0.72), lamp))
+        p.append(sb((0.02, 0.42, 0.13), (x + 0.05 * (1 if x > 0 else -1), 0, 0.56), 37))
+    # The roof rack, and two bags and a box on it.
+    for y in (-0.7, 0.7):
+        p.append(srod((-1.9, y, 1.92), (1.4, y, 1.92), 0.015, 2))
+    for x in (-1.6, -0.6, 0.4, 1.3):
+        p.append(srod((x, -0.7, 1.92), (x, 0.7, 1.92), 0.012, 2))
+    p.append(sblob(0.32, (-1.1, 0.1, 2.02), 12, (1.3, 1.0, 0.55)))
+    p.append(sb((0.6, 0.5, 0.3), (0.2, -0.15, 2.07), 13, 0.01, 0.2))
+    p.append(sblob(0.28, (0.9, 0.3, 2.0), 23, (1.2, 0.9, 0.5)))
+    car_wheels((1.55, -1.5), W / 2 - 0.1, 0.32, 0.22, p)
+    return join(p, "cairene_microbus")
+
+
+def make_scooter():
+    """A red delivery scooter on its stand: two small wheels, a step-through body, a black seat, a
+    box on the back. 1.8 m long, 0.65 m wide, 1.15 m high."""
+    p = []
+    for x in (0.62, -0.6):
+        p.append(sc(0.24, 0.11, (x, 0, 0.24), 4, (math.radians(90), 0, 0), 12))
+        p.append(sc(0.13, 0.13, (x, 0, 0.24), 2, (math.radians(90), 0, 0), 8))
+    p.append(sb((0.9, 0.34, 0.32), (-0.25, 0, 0.55), 31, 0.06))
+    p.append(sb((0.36, 0.3, 0.1), (0.2, 0, 0.36), 31, 0.02))
+    p.append(sb((0.62, 0.3, 0.1), (-0.3, 0, 0.77), 32, 0.03))
+    p.append(sb((0.16, 0.4, 0.62), (0.52, 0, 0.66), 31, 0.04, 0, (0, math.radians(-14), 0)))
+    p.append(srod((0.62, 0, 0.24), (0.55, 0, 0.98), 0.025, 2))
+    p.append(srod((0.55, -0.3, 1.0), (0.55, 0.3, 1.0), 0.018, 0))
+    p.append(sb((0.08, 0.14, 0.1), (0.64, 0, 0.92), 7))
+    p.append(sb((0.42, 0.42, 0.36), (-0.78, 0, 0.98), 1, 0.03))
+    return join(p, "cairene_scooter")
+
+
+def make_bin():
+    """The district's big green steel rubbish container on wheels, its lid half open, bags heaped on
+    it and round it. 1.5 m wide, 1.15 m deep, 1.4 m high."""
+    p = []
+    p.append(sb((1.3, 0.95, 0.95), (0, 0, 0.66), 9, 0.03))
+    p.append(sb((1.36, 1.0, 0.06), (0, 0, 1.15), 10, 0.01))
+    for x in (-0.55, 0.55):
+        for y in (-0.38, 0.38):
+            p.append(sc(0.08, 0.06, (x, y, 0.09), 4, (math.radians(90), 0, 0), 8))
+    lid = sb((1.32, 1.0, 0.04), (0, 0.22, 1.35), 10, 0.0, 0.0, (math.radians(-38), 0, 0))
+    p.append(lid)
+    # The bags it will not take: on top under the lid, and spilt on the ground in front.
+    p.append(sblob(0.3, (-0.25, -0.1, 1.28), 11, (1.2, 1.0, 0.7)))
+    p.append(sblob(0.26, (0.28, -0.2, 1.24), 12, (1.0, 1.1, 0.75)))
+    for x, y, r, cell in ((-0.55, -0.62, 0.27, 11), (-0.05, -0.68, 0.24, 11), (0.45, -0.62, 0.26, 12), (0.7, -0.3, 0.22, 11)):
+        p.append(sblob(r, (x, y, r * 0.7), cell, (1.15, 1.0, 0.8)))
+    p.append(sb((0.4, 0.3, 0.22), (0.15, -0.45, 0.11), 13, 0.0, 0.5))
+    return join(p, "cairene_bin")
+
+
+def make_trash():
+    """A heap of rubbish against a wall: black and blue bags, flattened and torn boxes, plastic
+    bottles. 1.6 m wide, 1.0 m deep, about 0.6 m high. Nothing in it is solid."""
+    p = []
+    for x, y, r, cell in ((-0.5, 0.15, 0.3, 11), (0.05, 0.2, 0.34, 11), (0.5, 0.1, 0.28, 12), (-0.2, -0.2, 0.25, 11),
+                          (0.3, -0.25, 0.22, 11), (0.68, -0.25, 0.18, 12)):
+        p.append(sblob(r, (x, y, r * 0.65), cell, (1.15, 1.0, 0.78)))
+    p.append(sb((0.55, 0.4, 0.02), (-0.45, -0.32, 0.03), 13, 0.0, 0.4))
+    p.append(sb((0.36, 0.28, 0.24), (0.7, 0.25, 0.14), 13, 0.0, -0.3))
+    for x, y, a in ((-0.1, -0.42, 0.3), (0.15, -0.46, 1.6), (-0.65, -0.15, 2.4)):
+        p.append(sc(0.04, 0.26, (x, y, 0.04), 14, (math.radians(90), 0, a), 6))
+    return join(p, "cairene_trash")
+
+
+def crate(x, y, z, cell, fruit, p, w=0.5, d=0.34):
+    """A crate of fruit: its sides, a bed of the fruit's colour, and a few fruits on top."""
+    p.append(sb((w, d, 0.2), (x, y, z + 0.1), cell, 0.01))
+    p.append(sb((w - 0.04, d - 0.04, 0.02), (x, y, z + 0.2), fruit))
+    for k in range(5):
+        fx = x - w * 0.3 + (k % 3) * w * 0.3
+        fy = y - d * 0.18 + (k // 3) * d * 0.36
+        p.append(sblob(0.055, (fx, fy, z + 0.24), fruit, (1, 1, 0.9), 0))
+
+
+def make_fruit_stand():
+    """A greengrocer's stand out on the pavement: three wooden steps of crates of oranges,
+    tomatoes, bananas and greens, under a bare bulb on a stick. 1.6 m wide, 0.95 m deep."""
+    p = []
+    for k, (h, y) in enumerate(((0.35, -0.22), (0.62, 0.05), (0.88, 0.3))):
+        p.append(sb((1.6, 0.3, 0.04), (0, y, h), 15, 0.005))
+        for x in (-0.76, 0.76):
+            p.append(sb((0.05, 0.05, h), (x, y, h / 2), 16))
+        cells = ((21, 17), (15, 18), (22, 19), (15, 20), (21, 18), (22, 17))
+        for j in range(3):
+            c, f = cells[(k * 3 + j) % len(cells)]
+            crate(-0.52 + j * 0.52, y, h + 0.02, c, f, p, 0.48, 0.28)
+    p.append(srod((0.78, 0.3, 0.0), (0.78, 0.3, 1.9), 0.015, 16))
+    p.append(srod((0.78, 0.3, 1.9), (0.3, 0.05, 1.9), 0.01, 16))
+    p.append(sblob(0.04, (0.3, 0.05, 1.84), 7, (1, 1, 1.2), 1))
+    return join(p, "cairene_fruit_stand")
+
+
+def make_clothes_rack():
+    """A clothes shop's rail out on the pavement: two steel posts and a bar, shirts, trousers and
+    galabeyas on hangers, a stool. 1.6 m wide, 0.6 m deep, 1.8 m high."""
+    p = []
+    for x in (-0.78, 0.78):
+        p.append(srod((x, 0, 0.0), (x, 0, 1.75), 0.016, 2))
+        p.append(srod((x, -0.28, 0.01), (x, 0.28, 0.01), 0.016, 2))
+    p.append(srod((-0.8, 0, 1.75), (0.8, 0, 1.75), 0.014, 2))
+    cells = (23, 24, 25, 26, 24, 12, 23, 25, 26, 20, 24)
+    for k, cell in enumerate(cells):
+        x = -0.68 + k * 0.136
+        long = k % 3 == 1
+        h = 1.25 if long else 0.7
+        p.append(sb((0.05, 0.46, h), (x, 0, 1.72 - h / 2), cell, 0.01, 0.0))
+    p.append(sb((0.3, 0.3, 0.42), (0.55, -0.45, 0.21), 34, 0.02))
+    return join(p, "cairene_clothes_rack")
+
+
+def make_plastics():
+    """A household shop's plastics out front: stacks of coloured buckets and basins, jerrycans,
+    brooms leaning on the wall. 1.3 m wide, 0.65 m deep."""
+    p = []
+    cells = (35, 22, 34, 36, 21)
+    for k in range(4):
+        x = -0.48 + k * 0.32
+        for j in range(3 + k % 2):
+            p.append(sc(0.14, 0.24, (x, -0.05, 0.12 + j * 0.1), cells[(k + j) % 5], (0, 0, 0), 10, 0.11))
+    for k in range(2):
+        p.append(sc(0.27, 0.1, (-0.3 + k * 0.6, -0.2, 0.05 + 0.0), cells[(k + 2) % 5], (0, 0, 0), 12, 0.22))
+    p.append(sb((0.26, 0.14, 0.36), (0.5, 0.18, 0.18), 34, 0.03))
+    for k in range(3):
+        a = (-0.55 + k * 0.08, 0.26, 0.0)
+        b = (-0.5 + k * 0.1, 0.3, 1.25)
+        p.append(srod(a, b, 0.012, 15))
+        p.append(sb((0.22, 0.05, 0.12), (a[0], 0.26, 0.06), cells[k], 0.0))
+    return join(p, "cairene_plastics")
+
+
+def chair(x, y, a, p):
+    """A street café's cane chair: seat, four legs, a back of three slats."""
+    ca, sa = math.cos(a), math.sin(a)
+
+    def at(u, v, z):
+        return (x + u * ca - v * sa, y + u * sa + v * ca, z)
+    p.append(sb((0.4, 0.4, 0.04), at(0, 0, 0.44), 27, 0.0, a))
+    for u in (-0.17, 0.17):
+        for v in (-0.17, 0.17):
+            p.append(srod(at(u, v, 0.0), at(u, v, 0.44), 0.014, 16))
+    for u in (-0.17, 0.0, 0.17):
+        p.append(srod(at(u, 0.18, 0.44), at(u * 0.95, 0.22, 0.88), 0.012, 27))
+    p.append(srod(at(-0.19, 0.22, 0.88), at(0.19, 0.22, 0.88), 0.014, 16))
+
+
+def make_cafe():
+    """An ahwa's tables out on the pavement: two small tin-topped tables, five cane chairs, tea
+    glasses and a backgammon board, a water pipe. 2.6 m wide, 1.4 m deep. Nothing in it is solid."""
+    p = []
+    for tx in (-0.65, 0.65):
+        p.append(sb((0.55, 0.55, 0.03), (tx, -0.05, 0.62), 28, 0.005))
+        for u in (-0.23, 0.23):
+            for v in (-0.23, 0.23):
+                p.append(srod((tx + u, -0.05 + v, 0.0), (tx + u, -0.05 + v, 0.62), 0.013, 33))
+        for k in range(3):
+            p.append(sc(0.025, 0.08, (tx - 0.1 + k * 0.1, -0.1 + (k % 2) * 0.12, 0.68), 29, (0, 0, 0), 6))
+    p.append(sb((0.36, 0.22, 0.03), (0.65, 0.05, 0.65), 16))
+    for x, y, a in ((-1.05, -0.1, math.radians(90)), (-0.65, 0.4, math.radians(180)), (-0.25, -0.5, math.radians(-15)),
+                    (0.65, 0.42, math.radians(170)), (1.08, -0.15, math.radians(-95))):
+        chair(x, y, a, p)
+    # The water pipe beside the second table: a glass base, a brass stem and bowl, the hose.
+    p.append(sblob(0.11, (1.0, 0.45, 0.12), 3, (1, 1, 1.1), 1))
+    p.append(srod((1.0, 0.45, 0.2), (1.0, 0.45, 0.68), 0.016, 30))
+    p.append(sc(0.06, 0.07, (1.0, 0.45, 0.72), 30, (0, 0, 0), 8, 0.04))
+    p.append(srod((1.0, 0.45, 0.45), (0.8, 0.2, 0.55), 0.01, 32))
+    return join(p, "cairene_cafe")
+
+
 # --- Export and preview (copied from make_props.py) ---------------------------------------------
 
 def ground_to_zero(o):
@@ -773,7 +1108,10 @@ def render(o, pid):
 PROPS = (("cairene_foul_cart", make_foul_cart), ("cairene_kiosk", make_kiosk),
          ("cairene_zeer_stand", make_zeer_stand), ("cairene_tea_stall", make_tea_stall),
          ("cairene_lantern_shop", make_lantern_shop), ("cairene_vendor_table", make_vendor_table),
-         ("cairene_rakuba", make_rakuba))
+         ("cairene_rakuba", make_rakuba),
+         ("cairene_taxi", make_taxi), ("cairene_microbus", make_microbus), ("cairene_scooter", make_scooter),
+         ("cairene_bin", make_bin), ("cairene_trash", make_trash), ("cairene_fruit_stand", make_fruit_stand),
+         ("cairene_clothes_rack", make_clothes_rack), ("cairene_plastics", make_plastics), ("cairene_cafe", make_cafe))
 
 
 def main():

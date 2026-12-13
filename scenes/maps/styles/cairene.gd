@@ -30,6 +30,10 @@ const DOWNTOWN_STONE := Color(0.56, 0.5, 0.41)
 const DOWNTOWN_IRON := Color(0.06, 0.06, 0.06)
 ## One upper window in this many has no balcony (the rest have one).
 const DOWNTOWN_BALCONY_SKIP := 3
+const DOWNTOWN_GRIME := Color(0.27, 0.23, 0.18)
+## Cairo's street name plates: blue enamel with a white rim (no words on ours).
+const PLATE_BLUE := Color(0.06, 0.16, 0.42)
+const PLATE_RIM := Color(0.85, 0.85, 0.82)
 const BALCONY_OUT := 0.7
 const RAIL_H := 0.95
 const BAR_GAP := 0.13
@@ -105,6 +109,13 @@ static func modern_streets(map: CityMap) -> bool:
 	return _city(map) in [DOWNTOWN, KHARTOUM]
 
 
+## The share of the wide streets' tree spots that get a palm (the rest a lamp): Downtown's
+## streets are lamp-lined, with only a palm here and there (and fewer palms, fewer draw calls at
+## street level). `share` is the style's own.
+static func palm_share(map: CityMap, share: float) -> float:
+	return 0.08 if _city(map) == DOWNTOWN else share
+
+
 ## Whether the upper floors get wooden mashrabiya bays: in Islamic Cairo only.
 static func bays(map: CityMap) -> bool:
 	var c := _city(map)
@@ -165,6 +176,10 @@ static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, 
 			if shops_here:
 				# The ground floor's heavier base course over the shops.
 				_band(map, st, a, dir, out, edge, floor_h - 0.3, 0.3, 0.16, DOWNTOWN_STONE.darkened(0.08))
+			# The foot of the wall darkened by the street's dust and the mop water (under the shop
+			# glass only its sill), and the street's blue name plates near the corners.
+			_band(map, st, a, dir, out, edge, 0.0, 0.1 if shops_here else 0.5, 0.012, DOWNTOWN_GRIME)
+			_plates(map, st, a, dir, out, edge, floor_h + 0.35 if shops_here else 2.75)
 		KHARTOUM:
 			var hb := posmod(hash(Vector2i(roundi(a.x), roundi(a.y))), KHARTOUM_BANDS.size())
 			_band(map, st, a, dir, out, edge, h - 0.7, 0.45, 0.04, KHARTOUM_BANDS[hb])
@@ -210,6 +225,21 @@ static func _band(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: 
 		map._face(st, c + o3 * deep * 0.5 + Vector3.UP * tall * 0.5, o3, Vector3.UP, piece * 0.5, tall * 0.5, col)
 		map._face(st, c + Vector3.UP * tall, Vector3.UP, o3, piece * 0.5, deep * 0.5, col.lightened(0.04))
 		map._face(st, c, Vector3.DOWN, o3, piece * 0.5, deep * 0.5, col.darkened(0.35))
+
+
+## A street's name plate near each end of a wall 6 m or longer (about half of them), at height `y`,
+## where no neighbour stands against the wall there.
+static func _plates(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y: float) -> void:
+	if edge < 6.0 or posmod(hash(Vector2i(roundi(a.x * 3.0), roundi(a.y * 3.0))), 2) == 1:
+		return
+	var o3 := Vector3(out.x, 0.0, out.y)
+	for t: float in [0.9, edge - 0.9]:
+		var at := a + dir * t
+		if map.beside_height(at, out) > y - 0.3:
+			continue
+		var c := Vector3(at.x, y, at.y) + o3 * 0.03
+		map._face(st, c, o3, Vector3.UP, 0.3, 0.17, PLATE_RIM)
+		map._face(st, c + o3 * 0.006, o3, Vector3.UP, 0.27, 0.14, PLATE_BLUE)
 
 
 ## A wrought-iron balcony at floor level `y`: a stone slab BALCONY_OUT out, an iron railing round its
@@ -453,3 +483,285 @@ static func _box_inside(poly: PackedVector2Array, at: Vector2, along: Vector2, h
 		if not Geometry2D.is_point_in_polygon(q, poly):
 			return false
 	return true
+
+
+# --- Downtown's street life (Dec 13) -------------------------------------------------------
+
+## Downtown's ground floors lived in (the lead, Dec 13: a street-level realism pass where a player
+## lands): goods out in front of the shops, an ahwa's tables, the big green rubbish containers and
+## heaps of bags by the walls, and the old black-and-white taxis, microbuses and scooters parked in
+## the narrower streets that CityMap._parked_cars leaves empty (it parks only on 12 m or wider) and
+## between its cars on the wide ones. All of it is painted from one palette strip
+## (tools/assets/blender/props_cairene.py, STREET_COLOURS), so everything in a LIFE_CHUNK square is
+## merged into one mesh with one material: one draw call a square, however much stands in it.
+## Only in the fighting area and LIFE_MARGIN round it. Built the same on every machine (picked by
+## hashes of the spots); the solid ones get a box each, on the server too.
+const LIFE_CHUNK := 40.0
+const LIFE_MARGIN := 40.0
+## How far off a square is drawn by graphics level (low, medium, high, ultra), from its middle
+## (a little of the square's size added); shadows from high up.
+const LIFE_FAR := [40.0, 50.0, 65.0, 80.0]
+## Out in front of a shop bay (about one in GOODS_SHARE hundred): [model, weight, half size of its
+## solid box (zero: none, chairs and tables one steps round), its depth from the wall].
+const SHOP_GOODS := [
+	["cairene_fruit_stand", 4, Vector3(0.8, 0.5, 0.42), 0.45],
+	["cairene_clothes_rack", 4, Vector3(0.8, 0.88, 0.3), 0.35],
+	["cairene_plastics", 3, Vector3.ZERO, 0.4],
+	["cairene_cafe", 3, Vector3.ZERO, 0.75],
+]
+const GOODS_SHARE := 62
+## By a building's corner on a street (about one wall end in BIN_SHARE hundred): the container,
+## and a heap of bags beside it most times; elsewhere along the walls a heap now and then.
+const BIN_SHARE := 22
+const BIN_HALF := Vector3(0.68, 0.6, 0.5)
+const TRASH_SHARE := 14
+## Parked: [model, weight, half length, half width, half height, out from the kerb's line].
+const LIFE_CARS := [
+	["cairene_taxi", 6, 2.15, 0.84, 0.72, 0.95],
+	["cairene_microbus", 2, 2.45, 0.9, 1.05, 1.0],
+	["cairene_scooter", 3, 0.95, 0.35, 0.55, 0.55],
+]
+## In a 6.5-12 m street, a slot every LANE_STEP metres on one side (which side by the street),
+## taken about LANE_SHARE % of the time; on the wider streets between _parked_cars' slots.
+const LANE_STEP := 6.5
+const LANE_SHARE := 45
+const WIDE_SHARE := 30
+
+
+static func street_life(map: CityMap) -> Dictionary:
+	var counts := {"goods": 0, "cafes": 0, "bins": 0, "trash": 0, "taxis": 0, "microbuses": 0, "scooters": 0, "chunks": 0}
+	if _city(map) != DOWNTOWN:
+		return counts
+	var data: Dictionary = map.data
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(LIFE_MARGIN)
+	var body := StaticBody3D.new()
+	body.name = "CaireneStreetLife"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var car_body := StaticBody3D.new()
+	car_body.name = "CaireneParked"
+	car_body.set_meta("surface", 4)
+	map.add_child(car_body)
+	var picks := {}
+	# The shops' goods and the bins and heaps, by the walls.
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b["kind"])
+		if kind not in ["house", "commercial"]:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(poly[0]):
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var h := float(b["height"])
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := h / floors
+		var shops_here := shops(map, floors, kind, floor_h)
+		var longest := 0
+		var longest_len := 0.0
+		for i in poly.size():
+			var l := poly[i].distance_to(poly[(i + 1) % poly.size()])
+			if l > longest_len:
+				longest_len = l
+				longest = i
+		for i in poly.size():
+			var a := poly[i]
+			var e := poly[(i + 1) % poly.size()] - a
+			var edge := e.length()
+			if edge < 2.2:
+				continue
+			var dir := e / edge
+			var out := Vector2(dir.y, -dir.x)
+			if map._in_building(a + dir * edge * 0.5 + out * 1.2):
+				continue
+			# A bin at one end of the wall now and then (the street corner's), a heap beside it.
+			if edge >= 5.0:
+				var at := a + dir * 1.0
+				var hb := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
+				if posmod(hb, 100) < BIN_SHARE and _set_by_wall(map, body, picks, "cairene_bin", at, dir, out, BIN_HALF, BIN_HALF.z, hb):
+					counts["bins"] += 1
+					if posmod(hb / 100, 3) != 0 and _set_by_wall(map, body, picks, "cairene_trash", at + dir * 1.75, dir, out, Vector3.ZERO, 0.5, hb / 7):
+						counts["trash"] += 1
+			if shops_here:
+				var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+				for k in bays:
+					var t := (k + 0.5) / bays * edge
+					if i == longest and absf(t - edge * 0.5) < CityMap.SHOP_BAY * 0.5 + 0.4:
+						continue
+					var at := a + dir * t
+					var hh := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
+					if posmod(hh, 100) >= GOODS_SHARE:
+						continue
+					var spec: Array = CityMap._weighted(SHOP_GOODS, hh / 100)
+					if _set_by_wall(map, body, picks, spec[0], at, dir, out, spec[2], float(spec[3]), hh):
+						counts["cafes" if spec[0] == "cairene_cafe" else "goods"] += 1
+			else:
+				# Along a plain wall a heap of bags now and then.
+				var t := 2.5
+				while t < edge - 2.0:
+					var at := a + dir * t
+					t += 6.0
+					var hh := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
+					if posmod(hh, 100) < TRASH_SHARE and _set_by_wall(map, body, picks, "cairene_trash", at, dir, out, Vector3.ZERO, 0.5, hh):
+						counts["trash"] += 1
+	# The cars, after the goods (a stall keeps its pavement; a car keeps off a doorway).
+	var mine: Array = []
+	for st: Dictionary in data["streets"]:
+		var w := float(st["width"])
+		if w < 6.5 or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street", "service", "motorway", "trunk", "cycleway", "track"]:
+			continue
+		var wide := w >= 12.0
+		var pts: Array = st["pts"]
+		var street_side := 1.0 if posmod(hash(String(st.get("name", "")) + str(pts[0])), 2) == 0 else -1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 9.0 or not (area.has_point(a) or area.has_point(b)):
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(dir.y, -dir.x)
+			# (On the wide streets halfway between _parked_cars' slots: it parks from 4 m every 12.)
+			var t := 10.0 if wide else 4.0
+			var step := 12.0 if wide else LANE_STEP
+			while t < d - 4.0:
+				for sgn: float in ([-1.0, 1.0] if wide else [street_side]):
+					var base := a + dir * t
+					var h := hash(Vector2i(roundi(base.x * 4.0 + sgn), roundi(base.y * 4.0)))
+					if posmod(h, 100) >= (WIDE_SHARE if wide else LANE_SHARE):
+						continue
+					var spec: Array = CityMap._weighted(LIFE_CARS, h / 100)
+					var spot := base + side * sgn * (w * 0.5 - float(spec[5]))
+					if _park(map, car_body, picks, mine, spec, spot, dir, h):
+						counts[{"cairene_taxi": "taxis", "cairene_microbus": "microbuses", "cairene_scooter": "scooters"}[spec[0]]] += 1
+				t += step
+	map.cars.append_array(mine)
+	if map.server_only:
+		return counts
+	counts["chunks"] = _merge_life(map, picks)
+	return counts
+
+
+## Sets `model` against the wall at `at` (its front to the street, `depth` its depth), when there
+## is room: not in a building at any corner, clear of doorways (1.2 m), cars, other props, water,
+## and with room for a body to pass in front. A solid one gets its box. True when it was set.
+static func _set_by_wall(map: CityMap, body: StaticBody3D, picks: Dictionary, model: String, at: Vector2, dir: Vector2,
+		out: Vector2, half: Vector3, depth: float, hh: int) -> bool:
+	var along := half.x if half != Vector3.ZERO else (1.3 if model == "cairene_cafe" else 0.8)
+	var spot := at + out * (depth + 0.08)
+	for q: Vector2 in [spot + dir * along + out * depth, spot - dir * along + out * depth, spot + dir * along - out * (depth - 0.05),
+			spot - dir * along - out * (depth - 0.05), spot]:
+		if map._in_building(q) or map._in_water(q):
+			return false
+	if map._door_distance(spot) < along + 1.0 or map._in_a_car(spot, 1.0) or map._by_a_prop(spot, along + 0.6):
+		return false
+	if not map._room_for_body(spot + out * (depth + 1.0)):
+		return false
+	var yaw := atan2(out.x, out.y) + (float(posmod(hh / 11, 30)) - 15.0) * 0.004
+	_pick_life(picks, model, Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, 0.0, spot.y)))
+	_hold(map, spot, half != Vector3.ZERO)
+	if half != Vector3.ZERO:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = half * 2.0
+		col.shape = box
+		col.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, half.y, spot.y))
+		body.add_child(col)
+	return true
+
+
+## Parks `spec`'s car at `spot` along `dir` when it fits: its corners and ends out of the buildings
+## and the water, clear of the cars already parked (theirs and ours) and the props, not before a
+## doorway. Adds it to `mine` (as CityMap.cars has them) and its box to `body`.
+static func _park(map: CityMap, body: StaticBody3D, picks: Dictionary, mine: Array, spec: Array, spot: Vector2, dir: Vector2, h: int) -> bool:
+	var hl := float(spec[2])
+	var hw := float(spec[3])
+	var side := Vector2(dir.y, -dir.x)
+	for q: Vector2 in [spot + dir * (hl + 0.3), spot - dir * (hl + 0.3), spot + side * (hw + 0.2), spot - side * (hw + 0.2),
+			spot + dir * hl + side * hw, spot + dir * hl - side * hw, spot - dir * hl + side * hw, spot - dir * hl - side * hw]:
+		if map._in_building(q) or map._in_water(q) or map._in_a_car(q, 0.4):
+			return false
+		for c: Array in mine:
+			var to: Vector2 = q - (c[0] as Vector2)
+			if to.length() < 6.0 and absf(to.dot(c[1])) < float(c[2]) + 0.5 and absf(to.cross(c[1])) < float(c[3]) + 0.4:
+				return false
+	if map._by_a_door(spot) or map._by_a_prop(spot, hl + 0.5):
+		return false
+	var heading := atan2(-dir.y, dir.x) + (PI if posmod(h / 7, 2) == 0 else 0.0)
+	var basis := Basis(Vector3.UP, heading)
+	_pick_life(picks, spec[0], Transform3D(basis, Vector3(spot.x, 0.0, spot.y)))
+	mine.append([spot, dir, hl, hw])
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(hl * 2.0, float(spec[4]) * 2.0, hw * 2.0)
+	col.shape = box
+	col.transform = Transform3D(basis, Vector3(spot.x, float(spec[4]), spot.y))
+	body.add_child(col)
+	return true
+
+
+static func _pick_life(picks: Dictionary, model: String, xf: Transform3D) -> void:
+	if not picks.has(model):
+		picks[model] = []
+	(picks[model] as Array).append(xf)
+
+
+## A spot taken, as CityMap._clutter keeps its own (so spawns, cover and other props keep off it).
+static func _hold(map: CityMap, spot: Vector2, solid: bool) -> void:
+	map._prop_spots.append(spot)
+	map.clutter_spots.append([spot, solid])
+	var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			var k2 := key + Vector2i(gx, gz)
+			if not map._props_grid.has(k2):
+				map._props_grid[k2] = []
+			(map._props_grid[k2] as Array).append(spot)
+
+
+## Every pick merged by LIFE_CHUNK squares into one mesh each, in the first model's palette
+## material (they all share the strip). Returns how many squares.
+static func _merge_life(map: CityMap, picks: Dictionary) -> int:
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	if settings and "clutter" in settings.perf_off:
+		return 0
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var meshes := {}
+	var mat: Material = null
+	for m: String in picks:
+		var mesh := MapKit.merged_mesh(m)
+		if mesh == null or mesh.get_surface_count() == 0:
+			push_warning("CaireneStyle: street model missing: %s" % m)
+			continue
+		meshes[m] = mesh
+		if mat == null:
+			mat = mesh.surface_get_material(0)
+	var chunks := {}
+	for m: String in meshes:
+		for xf: Transform3D in picks[m]:
+			var key := Vector2i(floori(xf.origin.x / LIFE_CHUNK), floori(xf.origin.z / LIFE_CHUNK))
+			if not chunks.has(key):
+				chunks[key] = []
+			(chunks[key] as Array).append([m, xf])
+	var far: float = LIFE_FAR[level] + LIFE_CHUNK * 0.35
+	for key: Vector2i in chunks:
+		var centre := Vector3((key.x + 0.5) * LIFE_CHUNK, 0.0, (key.y + 0.5) * LIFE_CHUNK)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Array in chunks[key]:
+			var xf: Transform3D = p[1]
+			xf.origin -= centre
+			var mesh: ArrayMesh = meshes[p[0]]
+			for s in mesh.get_surface_count():
+				st.append_from(mesh, s, xf)
+		var out := st.commit()
+		out.surface_set_material(0, mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "CaireneLife_%d_%d" % [key.x, key.y]
+		mi.mesh = out
+		mi.position = centre
+		mi.visibility_range_end = far
+		if level < 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+	return chunks.size()

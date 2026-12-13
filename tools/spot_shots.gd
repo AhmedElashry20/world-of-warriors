@@ -10,7 +10,8 @@ extends Node
 
 ## [name, kind, what, from]: kind "plane" (from `from` [back m, up m] off the focus, toward the
 ## north-west, looking at it), "street" (on the named street, eye height, `from` = share of its
-## length, looking along it), "building" (the named building, from its nearest street point
+## length, looking along it), "near" (on the named street's piece nearest the focus, eye height,
+## looking along it), "building" (the named building, from its nearest street point
 ## 15-60 m off, eye height).
 const VIEWS := {
 	"baghdad": [
@@ -57,6 +58,16 @@ const VIEWS := {
 		["ketchaoua", "building", "جامع كتشاوة", 0.0],
 		["ahmed_pacha", "building", "دار أحمد باشا", 0.0],
 		["martyrs", "building", "Place des Martyrs", 0.0],
+	],
+	"cairo_downtown": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["merit", "near", "Merit Pasha Street", 0.0],
+		["champollion", "near", "Champollion Street", 0.0],
+		["kasr_el_nil", "near", "Kasr El Nil Street", 0.0],
+		["talaat_harb", "near", "Talaat Harb Street", 0.0],
+		["bassiouni", "near", "Mahmoud Bassiouni Street", 0.0],
+		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
+		["wasem", "near", "Wasem Hassn Street", 0.0],
 	],
 }
 
@@ -259,6 +270,30 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var i := clampi(int(float(v[3]) * (pts.size() - 1)), 0, pts.size() - 2)
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# On the named street where it comes nearest the fighting area's middle, eye height, looking
+		# along it (where a player lands; "street" takes the longest piece of that name, often
+		# outside the fighting area).
+		"near":
+			var best: Array = []
+			var best_d := INF
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) != v[2] and String(st["name_ar"]) != v[2]:
+					continue
+				var sp: Array = st["pts"]
+				for k in sp.size() - 1:
+					var a := Vector2(sp[k][0], sp[k][1])
+					var b := Vector2(sp[k + 1][0], sp[k + 1][1])
+					if a.distance_to(b) < 12.0:
+						continue
+					var d := a.lerp(b, 0.5).distance_to(focus)
+					if d < best_d:
+						best_d = d
+						best = [a, b]
+			if best.is_empty():
+				return []
+			var a: Vector2 = best[0]
+			var b: Vector2 = best[1]
 			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.

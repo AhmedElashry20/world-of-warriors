@@ -325,6 +325,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_parked_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
+	if String(data.get("style", "")) == "cairene":
+		props["street_life"] = CaireneStyle.street_life(self)
+		_build_lap("cairene_street_life")
 	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
 	if String(data.get("style", "")) in ["hijazi", "gulf"]:
 		props["souq"] = HijaziStyle.souq(self)
@@ -6334,6 +6338,8 @@ func _street_props() -> void:
 	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
 	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3, "baghdadi": 0.5, "maghrebi": 0.35}.get(style, 0.4) as float
+	if style == "cairene":
+		palm_share = CaireneStyle.palm_share(self, palm_share)
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var body := StaticBody3D.new()

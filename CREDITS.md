@@ -146,6 +146,13 @@ cairene_tea_stall, cairene_lantern_shop, cairene_vendor_table, cairene_rakuba), 
 Blender for World of Warriors by tools/assets/blender/props_cairene.py, with the same CC0 texture
 sets already credited in this file (no new texture added).
 
+Downtown Cairo's street life, a black-and-white taxi, a white microbus, a scooter, a street bin, a
+trash pile, a fruit stand, a clothes rack, a plastics seller's stack and an ahwa's chairs and tables
+(assets/models/cairene_taxi, cairene_microbus, cairene_scooter, cairene_bin, cairene_trash,
+cairene_fruit_stand, cairene_clothes_rack, cairene_plastics, cairene_cafe), are original models
+made in Blender for World of Warriors by tools/assets/blender/props_cairene.py; their one texture
+(cairene_street.jpg) is a flat colour palette the same script paints. No brand names or logos.
+
 Damascus, Amman and Beirut (scenes/maps/styles/damascene.gd): the iron vault over Damascus's
 covered souqs (assets/models/damascene_souq_vault) was modelled in Blender for World of Warriors by
 tools/assets/blender/props_damascene.py, with the CC0 Corrugated Iron and Rusty Metal 02 sets credited
