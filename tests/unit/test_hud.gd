@@ -201,7 +201,7 @@ func test_fewer_buttons_by_default() -> void:
 	# (15 since Dec 13: the fists, the weapon put away, as the owner asked.)
 	check(seen <= 15, "at most 15 buttons on screen (%d)" % seen)
 	t.map_rect = Rect2(0, 0, 400, 400)
-	check(t._shows("map"), "the open map keeps its own button to close it")
+	check(not t._shows("map") and not t._shows("pause") and not t._shows("fire"), "no buttons over the open map (its bar has the close button)")
 	t.map_rect = Rect2()
 	t.editing = true
 	t.can_heal = false

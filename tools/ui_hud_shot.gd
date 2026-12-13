@@ -94,8 +94,22 @@ func _run() -> void:
 	var hud: Node = r.find_children("*", "RangeHud", true, false)[0] if r.find_children("*", "RangeHud", true, false).size() > 0 else null
 	if hud:
 		hud.toggle_map()
+		# A marker set a little way off, as a player would (its button shows on the bar).
+		r.set("waypoint", me.global_position + Vector3(60, 0, -40))
 		await get_tree().create_timer(0.8).timeout
 		await _save("hud_map.png")
+		# The map's frame alone (the dim and the bar), the world held still.
+		var frames: Array = r.find_children("*", "HudMapFrame", true, false)
+		if not frames.is_empty():
+			get_tree().paused = true
+			var with_f: Array = await _dc(30)
+			(frames[0] as CanvasItem).visible = false
+			(frames[0] as CanvasItem).set_process(false)
+			var without_f: Array = await _dc(30)
+			(frames[0] as CanvasItem).set_process(true)
+			get_tree().paused = false
+			print("UIHUD map frame: dc %+.0f objects %+.0f" % [with_f[0] - without_f[0], with_f[1] - without_f[1]])
+		r.set("waypoint", Vector3.INF)
 		hud.toggle_map()
 		await get_tree().create_timer(0.4).timeout
 		hud.toggle_bag()
