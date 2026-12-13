@@ -56,6 +56,29 @@ var out := false:
 			aiming = false
 			queue_redraw()
 
+## The drop (PUBG's): "plane" aboard, "fall" falling free, "chute" under the canopy, "" on the
+## ground. Then only the drop's buttons show (DROP_BUTTONS): no weapons, no stances; aboard, no
+## stick either. The jump button grows and wears `drop_word` under it ("Jump", "Open the
+## parachute"), lit gold; with no word (falling, too high to open) it is hidden.
+var dropping := "":
+	set(on):
+		if on != dropping:
+			dropping = on
+			firing = false
+			aiming = false
+			if on == "plane":
+				_stick_finger = -1
+				move = Vector2.ZERO
+			queue_redraw()
+var drop_word := "":
+	set(w):
+		if w != drop_word:
+			drop_word = w
+			queue_redraw()
+const DROP_BUTTONS := ["jump", "map", "pause", "look", "talk", "view"]
+## The jump button's size while it is the drop's (as PUBG's big Jump).
+const DROP_JUMP_SIZE := 1.45
+
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
 ## Turning by swipe speed (the phone shooters' "acceleration" turning): a drag slower than
@@ -440,7 +463,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					(_map_down[f] as Array)[2] = true
 		elif tap_handler.is_valid() and tap_handler.call(at):
 			pass
-		elif at.x < size.x * 0.45 and _stick_finger < 0 and not out:
+		elif at.x < size.x * 0.45 and _stick_finger < 0 and not out and dropping != "plane":
 			# Touching the stick again ends a run lock.
 			run_locked = false
 			_stick_finger = finger
@@ -554,7 +577,7 @@ func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
-		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * 1.15:
+		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * drop_size(b[0]) * 1.15:
 			return b[0]
 	return ""
 
@@ -576,6 +599,11 @@ func _laid(key: String, fallback: Variant) -> Variant:
 ## One button's own size (1 as laid out at first) and see-through (1: as the setting for all).
 func button_size(name: String) -> float:
 	return float(_laid("size:" + name, 1.0))
+
+
+## A button's size for the drop: the jump button big while it is the way out or the canopy.
+func drop_size(name: String) -> float:
+	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and drop_word != "" and not editing else 1.0
 
 
 func button_alpha(name: String) -> float:
@@ -608,6 +636,11 @@ func _shows(name: String) -> bool:
 		return false
 	if out and not editing and not name in OUT_BUTTONS:
 		return false
+	if dropping != "" and not editing:
+		if not name in DROP_BUTTONS:
+			return false
+		if name == "jump" and drop_word == "":
+			return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
 	return shown.is_empty() or name in shown
@@ -624,7 +657,7 @@ func _draw() -> void:
 	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
 	# The stick: where the thumb is, else resting at home so it is always there to find (not while
 	# out of the fight: nothing to walk).
-	if not out or editing:
+	if (not out and dropping != "plane") or editing:
 		_draw_stick(s, a, edge, fill)
 	_draw_buttons(s, a, edge, fill)
 
@@ -663,7 +696,7 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 	var shown_now: Array = []
 	for b: Array in BUTTONS:
 		if _shows(b[0]):
-			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0])])
+			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0]) * drop_size(b[0])])
 	for item: Array in shown_now:
 		var b: Array = item[0]
 		var c: Vector2 = item[1]
@@ -683,6 +716,10 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 		# deeper, so it shows it is still held.
 		if on and b[0] in STANCES:
 			lit = Color(0.95, 0.45, 0.1, 0.72 * a)
+		# The drop's jump: gold, the one thing to press (PUBG's Jump).
+		if drop_size(b[0]) > 1.0:
+			on = true
+			lit = Color(0.91, 0.69, 0.23, 0.82 * a)
 		_disc(c, r, lit if on else fill_b)
 		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
 	# Every picture into the atlas before any is drawn: the atlas sent to the screen once.
@@ -702,6 +739,10 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 			_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
 	_btn_held = false
+	# The drop's word under the big jump button.
+	for item: Array in shown_now:
+		if drop_size((item[0] as Array)[0]) > 1.0:
+			_caption(drop_word, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
 	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 	if editing:
 		for item: Array in shown_now:
@@ -710,12 +751,14 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 		_caption(tr("touch.name_stick"), (_stick_origin if _stick_finger >= 0 else home) + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
 
 
-func _caption(text: String, at: Vector2, s: float) -> void:
+func _caption(text: String, at: Vector2, s: float, big := false) -> void:
 	var font := get_theme_default_font()
-	var fs := int(round(14.0 * s))
+	var fs := int(round((17.0 if big else 14.0) * s))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_rect(Rect2(at + Vector2(-w * 0.5 - 6.0, -fs - 2.0), Vector2(w + 12.0, fs + 8.0)), Color(0, 0, 0, 0.45))
-	draw_string(font, at + Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.93, 0.88))
+	# (Kept on screen: the jump button sits near the right edge.)
+	var x := minf(at.x - w * 0.5, size.x - w - 12.0 * s)
+	draw_rect(Rect2(Vector2(x - 6.0, at.y - fs - 2.0), Vector2(w + 12.0, fs + 8.0)), Color(0, 0, 0, 0.55 if big else 0.45))
+	draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.86, 0.5) if big else Color(0.95, 0.93, 0.88))
 
 
 ## The buttons' symbols, drawn smooth (antialiased) and filled where a shape reads better than

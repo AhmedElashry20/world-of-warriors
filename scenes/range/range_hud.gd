@@ -785,12 +785,19 @@ func _process_timed(dt: float) -> void:
 	# Under the open backpack the HUD is not drawn (it was dimmed to nothing anyway; a fully clear
 	# item is skipped by the renderer, which saves its draw calls). Back with the pause panel.
 	_root.modulate.a = 0.0 if _bag != null and _bag.visible and not _pause.visible else 1.0
+	# In the drop nothing is in the hands (PUBG's): no weapon slots or health under them. (The
+	# overlay stays: it draws the height meter.)
+	_weapon_bar.visible = not _results and drop_state(session.local_player) == ""
 	# Fingers on the open map move and zoom it rather than turn the view.
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
 		# Down for good (watching a teammate or the killer): only pause, the map and the mic.
 		session.touch.out = session.local_player == null or not session.local_player.alive
+		# The drop (PUBG's): only its buttons, the jump big and gold with its word.
+		var drop := drop_state(session.local_player)
+		session.touch.dropping = drop
+		session.touch.drop_word = drop_word(drop, session.local_player.height_over_ground() if drop == "fall" else 0.0)
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -845,12 +852,16 @@ func _process_timed(dt: float) -> void:
 			_prompt.text = Loc.fmt("range.vehicle_in" if session.vehicle_in_reach().driver == 0 else "range.vehicle_ride", {"key": key})
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
-			_prompt.text = Loc.fmt("range.plane_jump", {"key": _key("Space")})
+			# (On a phone the big Jump button says it.)
+			_prompt.text = "" if session.touch else Loc.fmt("range.plane_jump", {"key": _key("Space")})
 		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
 		elif p.freefall:
 			var below := p.height_over_ground()
 			_prompt.text = Loc.fmt("range.freefall", {"h": roundi(below), "v": roundi(p.velocity.length() * 3.6)})
-			if below <= NetPlayer.CHUTE_EARLIEST:
+			# (On a phone the height meter shows how high and how fast, the big button the canopy.)
+			if session.touch:
+				_prompt.text = tr("range.freefall_tip")
+			elif below <= NetPlayer.CHUTE_EARLIEST:
 				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": _key("Space")})
 		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
@@ -1092,6 +1103,29 @@ func set_results(on: bool) -> void:
 	# out card's dim, the height meter still counting after the fall).
 	_weapon_bar.visible = not on
 	_crosshair.visible = not on
+
+
+## Where the player is in the drop: "plane" aboard, "fall" falling free, "chute" under the canopy,
+## "" on the ground (or no player).
+static func drop_state(p: NetPlayer) -> String:
+	if p == null or not p.alive:
+		return ""
+	if p.in_plane:
+		return "plane"
+	if p.freefall:
+		return "fall"
+	if p.chute:
+		return "chute"
+	return ""
+
+
+## The word under the drop's big button: jump aboard, open the parachute once low enough to.
+static func drop_word(state: String, below: float) -> String:
+	if state == "plane":
+		return TranslationServer.translate("touch.drop_jump")
+	if state == "fall" and below <= NetPlayer.CHUTE_EARLIEST:
+		return TranslationServer.translate("touch.drop_chute")
+	return ""
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),

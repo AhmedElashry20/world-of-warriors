@@ -53,8 +53,12 @@ func _run() -> void:
 	var mine: int = r.multiplayer.get_unique_id()
 	var others: Array = ids.filter(func(i: int) -> bool: return i != mine)
 	if others.size() >= 3:
+		# (Each with what it was made with, as the game sends it.)
+		r.last_kill_with = "rifle"
 		r.kill_feed.emit(mine, others[0], true)
+		r.last_kill_with = "shotgun"
 		r.kill_feed.emit(others[1], others[2], false)
+		r.last_kill_with = "grenade"
 		r.kill_feed.emit(others[0] if others.size() < 4 else others[3], mine if false else others[1], false)
 	me.armor = 72.0
 	me.armor_level = 2

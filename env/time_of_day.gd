@@ -27,8 +27,8 @@ const PRESETS := {
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
-		"shade_color": Color(0.63, 0.65, 0.8),
+		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
+		"shade_color": Color(0.76, 0.72, 0.72),
 		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6,
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
@@ -37,8 +37,8 @@ const PRESETS := {
 	"noon_city": {
 		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
-		"shade_color": Color(0.63, 0.65, 0.8),
+		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
+		"shade_color": Color(0.76, 0.72, 0.72),
 		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42,
 	},
 	"sunset": {

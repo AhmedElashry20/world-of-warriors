@@ -278,3 +278,39 @@ func test_notice_panels() -> void:
 	l.text = "a much longer notice than the corner can hold on one line, so it wraps onto a second line and more"
 	check(is_equal_approx(RangeHud.note_width(l, 300.0), 300.0), "a long one takes the corner's width and wraps")
 	box.free()
+
+
+func test_drop_buttons() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.dropping = "plane"
+	t.drop_word = "Jump"
+	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).map(func(b: Array) -> String: return b[0])
+	check("jump" in seen and "pause" in seen, "aboard: the jump and the settings (%s)" % [seen])
+	check(not "fire" in seen and not "crouch" in seen and not "grenade" in seen and not "reload" in seen, "aboard: no weapon or stance buttons")
+	check(t.drop_size("jump") > 1.2 and is_equal_approx(t.drop_size("map"), 1.0), "the jump button big")
+	t._touch(1, Vector2(200, 500), true)
+	check(t._stick_finger < 0, "aboard: no stick")
+	t._touch(1, Vector2(200, 500), false)
+	t.dropping = "fall"
+	t.drop_word = ""
+	check(not t._shows("jump"), "falling too high to open the canopy: no jump button")
+	t._touch(2, Vector2(200, 500), true)
+	check(t._stick_finger == 2, "falling: the stick steers")
+	t._touch(2, Vector2(200, 500), false)
+	t.dropping = ""
+	check(t._shows("fire") and is_equal_approx(t.drop_size("jump"), 1.0), "on the ground: every button back, the jump its size")
+	t.free()
+	check(RangeHud.drop_state(null) == "", "no player: no drop")
+	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST + 50.0) == "", "too high for the canopy: no word")
+	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST - 10.0) != "", "low enough: open the parachute")
+	check(RangeHud.drop_word("plane", 0.0) != "" and RangeHud.drop_word("chute", 0.0) == "", "jump aboard, nothing under the canopy")
+
+
+func test_kill_feed_weapon_pictures() -> void:
+	for id in ["rifle", "dmr", "shotgun", "pistol"]:
+		check(MatchHud.feed_has_picture(id), "the feed shows the %s's own picture" % id)
+	check(not MatchHud.feed_has_picture("grenade") and WeaponIcon.has("grenade"), "a grenade keeps its drawn shape")
+	check(not MatchHud.feed_has_picture(""), "nothing known: no picture")
+	for d: WeaponData in WeaponCatalog.weapons():
+		check(MatchHud.feed_has_picture(d.icon_id()), "every catalogue weapon has a feed picture (%s)" % d.id)

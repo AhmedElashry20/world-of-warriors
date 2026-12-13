@@ -641,12 +641,9 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 			with = d.icon_id()
 			break
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2(46, 20) if WeaponIcon.has(with) else Vector2(14, 20)
+	icon.custom_minimum_size = Vector2(52, 22) if feed_has_picture(with) else (Vector2(46, 20) if WeaponIcon.has(with) else Vector2(14, 20))
 	icon.draw.connect(func() -> void:
-		if WeaponIcon.has(with):
-			WeaponIcon.draw(icon, with, Rect2(Vector2.ZERO, icon.size), Color(1, 1, 1, 0.92), rtl)
-		else:
-			icon.draw_circle(icon.size * 0.5, 4.0, Color(1, 1, 1, 0.8)))
+		feed_icon(icon, with, rtl))
 	row.add_child(icon)
 	if head:
 		var mark := UIKit.label("◎", &"Caption", false)
@@ -723,6 +720,26 @@ func _feed_name(id: int, friend: bool) -> Label:
 	l.add_theme_font_size_override("font_size", 13)
 	l.add_theme_color_override("font_color", GOLD if id == _me() else (FRIEND.lightened(0.25) if friend else Color(1.0, 0.62, 0.55)))
 	return l
+
+
+## The kill feed's weapon: its picture (the weapon slots' light copy, as PUBG's feed shows the
+## gun), muzzle towards the victim (mirrored right to left in Arabic); else the drawn silhouette
+## (the grenade, the car, a fall...); else a dot.
+static func feed_icon(canvas: Control, with: String, flip: bool) -> void:
+	var box := Rect2(Vector2.ZERO, canvas.size)
+	if feed_has_picture(with):
+		if flip:
+			canvas.draw_set_transform(Vector2(canvas.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+		WeaponIcon.draw_picture(canvas, with, box, 0.95)
+		canvas.draw_set_transform(Vector2.ZERO)
+	elif WeaponIcon.has(with):
+		WeaponIcon.draw(canvas, with, box, Color(1, 1, 1, 0.92), flip)
+	else:
+		canvas.draw_circle(canvas.size * 0.5, 4.0, Color(1, 1, 1, 0.8))
+
+
+static func feed_has_picture(with: String) -> bool:
+	return with != "" and ResourceLoader.exists("res://assets/ui/weapons/%s.png" % with)
 
 
 ## A kill feed line's strip: dark glass, rounded; edged in gold for your own kill.
