@@ -6692,8 +6692,11 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	for x in palms:
 		var h := hash(Vector2i(roundi(x.origin.x * 3.0), roundi(x.origin.z * 3.0)))
 		(sets[1 if h % 3 == 0 else 0] as Array[Transform3D]).append(x)
+	# (A grown city may draw them in bigger squares, data "palm_cell": fewer draws down its long
+	# avenues; each square then reaches further, as its range is measured to its middle.)
+	var cell := float(data.get("palm_cell", CHUNK))
 	for k in 2:
-		_instances(models[k], sets[k], 250.0, true)
+		_instances(models[k], sets[k], 250.0 + (cell - CHUNK) * 0.7, true, 0.0, [] as Array[Color], cell)
 
 
 ## A date palm about 7 m tall. The trunk narrows upwards and leans a little, wrapped in a bark of
