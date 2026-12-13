@@ -547,6 +547,9 @@ const CORAL := Vector3(1.2, 1.22, 1.2)
 const CREAM := Color(0.97, 0.94, 0.84)
 const ROOF := Vector3(0.8, 0.78, 0.74)
 static var _walled := {}
+## The walls the shops were put on (by _wall_key of the wall's middle): no footing, pipe or
+## litter in front of their bays.
+static var _shop_walls := {}
 static func walled(m: Material, plastered: bool) -> Material:
 	if not m is ShaderMaterial or MapKit.bare:
 		return m
@@ -933,6 +936,7 @@ static func souq(map: Node) -> Dictionary:
 	var walls := _facades(map, level)
 	counts["wall_acs"] = walls[0]
 	counts["lanterns"] = walls[1]
+	counts["street_things"] = walls[2]
 	if counts.has("trees"):
 		var tree_mesh := MapKit.merged_mesh("hijazi_neem_01")
 		if tree_mesh:
@@ -1702,6 +1706,7 @@ static func _shopfronts(map: Node, level: int) -> Array:
 	var tools := {}
 	var bays := 0
 	var signs := 0
+	_shop_walls.clear()
 	for b: Dictionary in data["buildings"]:
 		var kind := String(b.get("kind", ""))
 		if kind != "house" and kind != "commercial":
@@ -1737,6 +1742,7 @@ static func _shopfronts(map: Node, level: int) -> Array:
 			var wh := posmod(hash(Vector2i(roundi(mid.x * 4.0), roundi(mid.y * 4.0))), 100)
 			if wh >= SHOP_WALLS:
 				continue
+			_shop_walls[_wall_key(mid)] = true
 			# The bays fill the wall, but on the doorway's wall and the longest (the town's own sign
 			# hangs over its middle) they keep to either side of the middle.
 			var spans: Array = [Vector2(0.3, length - 0.3)]
@@ -2026,6 +2032,7 @@ static func _facades(map: Node, level: int) -> Array:
 	var tools := {}
 	var acs := 0
 	var lamps := 0
+	var street := 0
 	for b: Dictionary in data["buildings"]:
 		var kind := String(b.get("kind", ""))
 		if kind != "house" and kind != "commercial":
@@ -2082,6 +2089,15 @@ static func _facades(map: Node, level: int) -> Array:
 					_wall_quad(st, drip_x - d3 * 0.05, drip_x + d3 * 0.05, -drip_len, 0.0, o3, DRIP,
 						Vector2(0.01, 0.01), Vector2.ZERO, false)
 					acs += 1
+			# The street's own things at eye height: a stone footing, lamps on arms with their
+			# cables across the lane, drain pipes, meter boxes, ground-floor coolers and what is
+			# left out by the door.
+			var on_door := Geometry2D.get_closest_point_to_segment(door_mid, a, poly[(i + 1) % n]).distance_to(door_mid) <= 0.05
+			var t_door := (door_mid - a).dot(dir) if on_door else -100.0
+			var shop := _shop_walls.has(_wall_key(mid))
+			var wk := posmod(hash(Vector2i(roundi(mid.x * 5.0), roundi(mid.y * 5.0))), 1000)
+			var st3 := _facade_tool(tools, key)
+			street += _street_things(map, st3, a, dir, out, length, h, t_door, shop, wk, bay_at, great)
 			# Lanterns either side of the door (on the door's wall).
 			if Geometry2D.get_closest_point_to_segment(door_mid, a, poly[(i + 1) % n]).distance_to(door_mid) > 0.05:
 				continue
@@ -2097,7 +2113,7 @@ static func _facades(map: Node, level: int) -> Array:
 				_lantern(st2, Vector3(at2.x, LAMP_Y, at2.y) + o3 * 0.02, d3, o3)
 				lamps += 1
 	if tools.is_empty():
-		return [acs, lamps]
+		return [acs, lamps, street]
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
@@ -2115,7 +2131,7 @@ static func _facades(map: Node, level: int) -> Array:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = SHOP_FAR[level] + FACADE_CELL * 0.71
 		map.add_child(mi)
-	return [acs, lamps]
+	return [acs, lamps, street]
 
 
 static func _facade_tool(tools: Dictionary, key: Vector2i) -> SurfaceTool:
@@ -2173,3 +2189,215 @@ static func _name_places(data: Dictionary, buildings: Array) -> void:
 		best["name"] = m["name"]
 		best["name_ar"] = m["name_ar"]
 		_great_houses[_house_key(_poly(best["poly"]))] = true
+
+
+# --- The lanes at eye height -----------------------------------------------------------------
+# What a player who lands in Al Balad sees at arm's length: the houses stand on a stone footing,
+# lamps hang from iron arms between the ground floor and the first, black cables run across the
+# lane from them, drain pipes come down from the roofs, every door has its electricity meter and
+# its gas bottle or crates by it, and some ground floors have a cooler with its drip. All of it
+# in the walls' own merged meshes (no draw call of its own), no shadow, our own shapes.
+
+const FOOT_H := 0.32
+const FOOT_DEEP := 0.07
+const FOOT_COL := Color(0.4, 0.35, 0.28)
+const STREET_LAMP_Y := 3.05
+const STREET_LAMP_SHARE := 3          # a lamp on one wall in STREET_LAMP_SHARE (not a door's wall)
+const STREET_LAMP_MIN := 6.0
+const CABLE := Color(0.06, 0.06, 0.06)
+const CABLE_REACH := 11.0
+const CABLE_SEGS := 8
+const PIPE_SHARE := 3
+const PIPE_COLS := [Color(0.55, 0.54, 0.5), Color(0.26, 0.25, 0.23), Color(0.55, 0.5, 0.42)]
+const METER_COL := Color(0.72, 0.72, 0.68)
+const COOLER_SHARE := 5
+const LITTER_SHARE := 2               # by one door in LITTER_SHARE
+const GAS_COLS := [Color(0.62, 0.13, 0.1), Color(0.18, 0.3, 0.55), Color(0.6, 0.6, 0.58)]
+const CRATE_COLS := [Color(0.15, 0.35, 0.6), Color(0.62, 0.18, 0.14), Color(0.2, 0.45, 0.28), Color(0.85, 0.85, 0.82)]
+const CARTON := Color(0.6, 0.46, 0.3)
+
+
+static func _wall_key(mid: Vector2) -> Vector2i:
+	return Vector2i(roundi(mid.x * 4.0), roundi(mid.y * 4.0))
+
+
+## One wall's street things; returns how many were put on it.
+static func _street_things(map: Node, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, length: float,
+		h: float, t_door: float, shop: bool, wk: int, bay_at: Dictionary, great: bool) -> int:
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var a3 := Vector3(a.x, 0.0, a.y)
+	var put := 0
+	var door_half := DOOR_W * 0.5 + SURROUND + 0.05
+	# The footing, along the wall but not across the door or a shop's bays.
+	if not shop:
+		var spans: Array = [Vector2(0.0, length)]
+		if t_door > -50.0:
+			spans = [Vector2(0.0, t_door - door_half), Vector2(t_door + door_half, length)]
+		var tall := FOOT_H + float(wk % 7) * 0.02
+		for sp: Vector2 in spans:
+			if sp.y - sp.x < 0.3:
+				continue
+			var c := a3 + d3 * (sp.x + sp.y) * 0.5
+			_box_on_wall(st, c, d3, o3, sp.y - sp.x, FOOT_DEEP, tall, FOOT_COL.darkened(float(wk % 5) * 0.03))
+		put += 1
+	# A lamp on an arm, and its cable across the lane to the house over the way.
+	if t_door < -50.0 and length >= STREET_LAMP_MIN and wk % STREET_LAMP_SHARE == 0:
+		for share: float in [0.5, 0.3, 0.7]:
+			var t := length * share
+			var at := a + dir * t
+			if _near_bay(bay_at, map.bays, at):
+				continue
+			var base := Vector3(at.x, STREET_LAMP_Y, at.y) + o3 * 0.02
+			_street_lamp(st, base, d3, o3)
+			put += 1
+			_cable_across(map, st, at, out, d3, STREET_LAMP_Y + 0.55, wk)
+			break
+	elif length >= 4.0 and wk % 2 == 1 and not great:
+		# A bare cable over the lane from a wall without a lamp.
+		var at2 := a + dir * length * (0.25 + float(wk % 50) / 100.0)
+		if not _near_bay(bay_at, map.bays, at2):
+			_cable_across(map, st, at2, out, d3, 4.5 + float(wk % 9) * 0.1, wk)
+			put += 1
+	# A drain pipe down from the roof by one corner.
+	if length >= 4.0 and (wk / 3) % PIPE_SHARE == 0:
+		var tp := 0.3 if (wk / 9) % 2 == 0 else length - 0.3
+		var atp := a + dir * tp
+		if not _near_bay(bay_at, map.bays, atp) and not shop:
+			var col: Color = PIPE_COLS[(wk / 17) % PIPE_COLS.size()]
+			var pb := Vector3(atp.x, 0.0, atp.y) + o3 * 0.03
+			_box_on_wall(st, pb + Vector3(0, 0.3, 0), d3, o3, 0.1, 0.1, h - 0.4, col)
+			# Its foot turned out over the ground, and the dark stain where it runs out.
+			_box_on_wall(st, pb + Vector3(0, 0.12, 0), d3, o3, 0.1, 0.32, 0.18, col.darkened(0.1))
+			_ground_stain(st, Vector3(atp.x, 0.012, atp.y) + o3 * 0.6, d3, o3, 0.35, 0.55)
+			put += 1
+	# By the door: the meter box with its pipe up the wall, and a gas bottle, crates or a carton.
+	if t_door > -50.0:
+		var side := 1.0 if wk % 2 == 0 else -1.0
+		var tm := t_door + side * (door_half + 0.75)
+		if tm > 0.3 and tm < length - 0.3:
+			var mb := a3 + d3 * tm + o3 * 0.02
+			_box_on_wall(st, mb + Vector3(0, 1.25, 0), d3, o3, 0.36, 0.15, 0.5, METER_COL)
+			_wall_quad(st, mb - d3 * 0.12 + o3 * 0.155 + Vector3(0, 0, 0), mb + d3 * 0.12 + o3 * 0.155, 1.4, 1.62, o3,
+				Color(0.2, 0.22, 0.24), Vector2(0.01, 0.01), Vector2.ZERO, false)
+			_box_on_wall(st, mb + Vector3(0, 1.75, 0), d3, o3, 0.05, 0.05, maxf(h - 2.2, 0.5), METER_COL.darkened(0.45))
+			put += 1
+		if not shop and (wk / 5) % LITTER_SHARE == 0:
+			var tl := t_door - side * (door_half + 0.8)
+			if tl > 0.5 and tl < length - 0.5:
+				put += _litter(st, a3 + d3 * tl + o3 * 0.03, d3, o3, wk)
+	# A cooler on a ground floor, its drip down the wall and on the ground.
+	elif not shop and length >= 4.5 and (wk / 7) % COOLER_SHARE == 0:
+		var tc := length * 0.4
+		var cb := a3 + d3 * tc + o3 * 0.02
+		var y := 2.1
+		_box_on_wall(st, cb + Vector3(0, y, 0), d3, o3, 0.82, 0.34, 0.58, AC_COL.darkened(float(wk % 15) / 100.0))
+		var g := cb + o3 * 0.355
+		_wall_quad(st, g - d3 * 0.3, g + d3 * 0.12, y + 0.08, y + 0.5, o3, AC_GRILLE, Vector2(0.01, 0.01), Vector2.ZERO, false)
+		_box_on_wall(st, cb + Vector3(0, y - 0.08, 0), d3, o3, 0.9, 0.4, 0.04, LAMP_IRON)
+		var dx := cb + d3 * 0.3 + o3 * 0.01
+		_wall_quad(st, dx - d3 * 0.06, dx + d3 * 0.06, 0.0, y - 0.1, o3, DRIP, Vector2(0.01, 0.01), Vector2.ZERO, false)
+		_ground_stain(st, Vector3(dx.x, 0.012, dx.z) + o3 * 0.35, d3, o3, 0.4, 0.5)
+		put += 1
+	return put
+
+
+## An iron arm with a brace, out from the wall, and the lamp hanging from its end.
+static func _street_lamp(st: SurfaceTool, at: Vector3, d: Vector3, o: Vector3) -> void:
+	_box_on_wall(st, at + Vector3(0, 0.5, 0), d, o, 0.05, 0.85, 0.05, LAMP_IRON)
+	_box_on_wall(st, at - Vector3(0, 0.05, 0), d, o, 0.12, 0.04, 0.65, LAMP_IRON)
+	# The brace, a slant from low on the wall to the arm's middle (a thin strip each side).
+	for s: float in [-0.022, 0.022]:
+		var p0 := at + d * s + Vector3(0, 0.05, 0)
+		var p1 := at + d * s + o * 0.5 + Vector3(0, 0.5, 0)
+		_flat_quad(st, [p0, p0 + Vector3(0, 0.05, 0), p1 + Vector3(0, 0.05, 0), p1], d * signf(s), LAMP_IRON)
+	var c := at + o * 0.78
+	_box_on_wall(st, c + Vector3(0, 0.38, 0) - o * 0.015, d, o, 0.03, 0.03, 0.12, LAMP_IRON)
+	_box_on_wall(st, c + Vector3(0, 0.3, 0) - o * 0.15, d, o, 0.3, 0.3, 0.08, LAMP_IRON)
+	_box_on_wall(st, c - o * 0.12, d, o, 0.24, 0.24, 0.3, LAMP_GLASS)
+	_box_on_wall(st, c - o * 0.13 + Vector3(0, -0.04, 0), d, o, 0.26, 0.26, 0.04, LAMP_IRON)
+
+
+## A sagging black cable from the wall at `at` straight across to the first house over the way
+## (none if the lane is wider than CABLE_REACH: the roads have none).
+static func _cable_across(map: Node, st: SurfaceTool, at: Vector2, out: Vector2, d: Vector3, y: float, wk: int) -> void:
+	var far := -1.0
+	var s := 1.5
+	while s <= CABLE_REACH:
+		if map._in_building(at + out * s):
+			far = s - 0.1
+			break
+		s += 0.4
+	if far < 2.0:
+		return
+	var y2 := y - 0.25 + float(wk % 5) * 0.1
+	var sag := 0.25 + far * 0.04
+	var slant := d * (float(wk % 11) - 5.0) * 0.15
+	var p0 := Vector3(at.x, y, at.y)
+	var p1 := Vector3(at.x + out.x * far, y2, at.y + out.y * far) + slant
+	var prev := p0
+	for k in range(1, CABLE_SEGS + 1):
+		var f := float(k) / CABLE_SEGS
+		var p := p0.lerp(p1, f) - Vector3(0, sag * 4.0 * f * (1.0 - f), 0)
+		var side := (p - prev).cross(Vector3.UP).normalized() * 0.018
+		_flat_quad(st, [prev - side, p - side, p + side, prev + side], Vector3.DOWN, CABLE)
+		_flat_quad(st, [prev - Vector3(0, 0.018, 0), p - Vector3(0, 0.018, 0), p + Vector3(0, 0.018, 0), prev + Vector3(0, 0.018, 0)], side.normalized(), CABLE)
+		prev = p
+
+
+## A dark damp patch on the ground (a flat quad just over it).
+static func _ground_stain(st: SurfaceTool, c: Vector3, d: Vector3, o: Vector3, w: float, deep: float) -> void:
+	var col := Color(0.28, 0.25, 0.21, 1.0)
+	var hw := d * w * 0.5
+	var hd := o * deep * 0.5
+	_flat_quad(st, [c - hw - hd, c + hw - hd, c + hw * 0.7 + hd, c - hw * 0.7 + hd], Vector3.UP, col)
+
+
+## What waits by a door: a gas bottle, a stack of plastic crates or a carton or two.
+static func _litter(st: SurfaceTool, at: Vector3, d: Vector3, o: Vector3, wk: int) -> int:
+	match (wk / 11) % 3:
+		0:
+			var col: Color = GAS_COLS[(wk / 13) % GAS_COLS.size()]
+			_cylinder(st, at + o * 0.18, 0.15, 0.58, 8, col)
+			_cylinder(st, at + o * 0.18 + Vector3(0, 0.58, 0), 0.06, 0.1, 6, Color(0.5, 0.48, 0.42))
+			if wk % 3 == 0:
+				_cylinder(st, at + o * 0.18 + d * 0.36, 0.15, 0.58, 8, col.darkened(0.15))
+		1:
+			var n := 1 + wk % 3
+			for k in n:
+				var col2: Color = CRATE_COLS[(wk / 7 + k) % CRATE_COLS.size()]
+				_box_on_wall(st, at + Vector3(0, k * 0.29, 0) + d * (0.03 * (k % 2)), d, o, 0.52, 0.36, 0.28, col2)
+		_:
+			_box_on_wall(st, at, d, o, 0.46, 0.4, 0.36, CARTON)
+			if wk % 2 == 0:
+				_box_on_wall(st, at + d * 0.5, d, o, 0.36, 0.32, 0.26, CARTON.darkened(0.12))
+	return 1
+
+
+## A standing cylinder (its side and top; the bottom is on the ground).
+static func _cylinder(st: SurfaceTool, c: Vector3, r: float, tall: float, sides: int, col: Color) -> void:
+	for k in sides:
+		var a0 := TAU * k / sides
+		var a1 := TAU * (k + 1) / sides
+		var p0 := c + Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := c + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		var n := Vector3(cos((a0 + a1) * 0.5), 0, sin((a0 + a1) * 0.5))
+		var shade := col.darkened(0.12 * absf(sin(a0)))
+		_flat_quad(st, [p0, p1, p1 + Vector3(0, tall, 0), p0 + Vector3(0, tall, 0)], n, shade)
+		var tri: Array[Vector3] = [c + Vector3(0, tall, 0), p1 + Vector3(0, tall, 0), p0 + Vector3(0, tall, 0)]
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(Vector3.UP) > 0.0:
+			tri = [tri[0], tri[2], tri[1]]
+		for v: Vector3 in tri:
+			st.set_color(col.lightened(0.08))
+			st.set_uv(Vector2(0.01, 0.01))
+			st.add_vertex(v)
+
+
+## Parked cars in Al Balad's own lanes too (the town parks one side of a 7 m lane, the other
+## side kept for passing), not only on the wide roads.
+const PARK_KINDS := ["residential", "unclassified", "tertiary", "living_street"]
+const PARK_MIN_W := 7.0
+
+
+static func parks_on(street: Dictionary) -> bool:
+	return String(street.get("kind", "")) in PARK_KINDS and float(street.get("width", 0.0)) >= PARK_MIN_W

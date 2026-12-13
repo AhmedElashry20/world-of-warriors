@@ -8056,7 +8056,8 @@ func _parked_cars() -> void:
 		paints = BaghdadiStyle.CAR_PAINTS
 	for st: Dictionary in data["streets"]:
 		var w := float(st["width"])
-		if w < 12.0 or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"]:
+		var lane := String(data.get("style", "")) == "hijazi" and w < 12.0 and HijaziStyle.parks_on(st)
+		if (w < 12.0 and not lane) or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"]:
 			continue
 		var pts: Array = st["pts"]
 		for i in pts.size() - 1:
@@ -8070,6 +8071,8 @@ func _parked_cars() -> void:
 			var t := 4.0
 			while t < d - 4.0:
 				for sgn: float in [-1.0, 1.0]:
+					if lane and sgn < 0.0:
+						continue
 					var spot := a + dir * t + side * sgn * (w * 0.5 - 1.15)
 					var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
 					if h % 100 >= 40:
