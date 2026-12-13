@@ -363,6 +363,163 @@ static func roof_coat(hh: int, old: bool) -> Color:
 	return coat
 
 
+## An old house's courtyard (Bastakiya's and Deira's houses round an open yard, a palm or a neem
+## in it, Dec 13): a square well cut out of the roof, COURT_SIDE of the roof's side, its walls down
+## COURT_DEEP to a sunlit sand floor, so from the plane it reads as a yard with depth and shade, not
+## a dark patch painted on the roof. Old houses outside the fighting area only (nobody walks there).
+const COURT_SIDE := 0.36
+const COURT_DEEP := 3.2
+const COURT_FLOOR := Color(0.86, 0.76, 0.6)
+const COURT_TREE := Color(0.3, 0.42, 0.2)
+const COURT_TRUNK := Color(0.36, 0.28, 0.2)
+
+
+## Half the courtyard's side, or 0 for a roof that gets none.
+static func court_well(map: Node3D, poly: PackedVector2Array, c: Vector2, foot: float, hh: int) -> float:
+	if foot < 110.0 or hh % 4 == 0:
+		return 0.0
+	var r := sqrt(foot) * COURT_SIDE * 0.5
+	for q: Vector2 in [c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r)]:
+		if not map._well_inside(q, poly, 2.0):
+			return 0.0
+	return r
+
+
+## Whether a house gets a courtyard, decided as its walls go up (CityMap._buildings): an old house
+## (no finish of the grown town's) wholly past the fighting area, chosen by place. Kept on the
+## building (court, court_c) for its roof's coat (riyadh_city._roof_tops); (x, z, half side), or 0.
+static func court_for(map: Node3D, b: Dictionary, poly: PackedVector2Array) -> Vector3:
+	if b.has("look") or b.has("gulf") or poly.size() < 4 or float(b.get("height", 0.0)) < 6.0:
+		return Vector3.ZERO
+	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0).grow(4.0)
+	var c := Vector2.ZERO
+	for q in poly:
+		if play.has_point(q):
+			return Vector3.ZERO
+		c += q
+	c /= poly.size()
+	var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 1000000)
+	var r := court_well(map, poly, c, absf(_area2(poly)), hh)
+	if r <= 0.0:
+		return Vector3.ZERO
+	b["court"] = r
+	b["court_c"] = [c.x, c.y]
+	return Vector3(c.x, c.y, r)
+
+
+## How far down a courtyard's floor is under its roof (deeper in a taller house, a light well).
+static func court_depth(h: float) -> float:
+	return minf(clampf(h * 0.45, COURT_DEEP, 7.0), h - 0.4)
+
+
+## The courtyard's floor and walls for collision (a ray from the sky stops on its floor).
+static func court_faces(faces: PackedVector3Array, court: Vector3, y1: float) -> void:
+	var low := y1 - court_depth(y1)
+	var r := court.z
+	var p := [Vector2(court.x - r, court.y - r), Vector2(court.x + r, court.y - r), Vector2(court.x + r, court.y + r), Vector2(court.x - r, court.y + r)]
+	faces.append_array(PackedVector3Array([Vector3(p[0].x, low, p[0].y), Vector3(p[2].x, low, p[2].y), Vector3(p[1].x, low, p[1].y),
+		Vector3(p[0].x, low, p[0].y), Vector3(p[3].x, low, p[3].y), Vector3(p[2].x, low, p[2].y)]))
+	for i in 4:
+		var a: Vector2 = p[i]
+		var b: Vector2 = p[(i + 1) % 4]
+		faces.append_array(PackedVector3Array([Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3(b.x, low, b.y),
+			Vector3(a.x, y1, a.y), Vector3(b.x, low, b.y), Vector3(a.x, low, a.y)]))
+
+
+## Whether `at` is over a house's courtyard (court_for), `margin` round it.
+static func in_court(b: Dictionary, at: Vector2, margin: float) -> bool:
+	if not b.has("court"):
+		return false
+	var r := float(b["court"]) + margin
+	return absf(at.x - float(b["court_c"][0])) < r and absf(at.y - float(b["court_c"][1])) < r
+
+
+static func _area2(poly: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in poly.size():
+		a += poly[i].cross(poly[(i + 1) % poly.size()])
+	return a * 0.5
+
+
+## The roof's pieces with the well (2r square at c) cut out: the parts left, right, in front and
+## behind it, each a plain polygon (a hole can't be triangulated).
+static func cut_well(tops: Array, c: Vector2, r: float) -> Array:
+	var big := 1000.0
+	var strips: Array[PackedVector2Array] = [
+		_rect(c.x - big, c.y - big, c.x - r, c.y + big), _rect(c.x + r, c.y - big, c.x + big, c.y + big),
+		_rect(c.x - r, c.y - big, c.x + r, c.y - r), _rect(c.x - r, c.y + r, c.x + r, c.y + big)]
+	var out: Array = []
+	for top: PackedVector2Array in tops:
+		for strip in strips:
+			for piece: PackedVector2Array in Geometry2D.intersect_polygons(top, strip):
+				if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
+					out.append(piece)
+	return out
+
+
+static func _rect(x0: float, z0: float, x1: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+
+## The well's four walls (facing in, a little darker than the roof), its floor, and a tree in the
+## middle on most (a round crown on a trunk, a few triangles).
+static func court_walls(st: SurfaceTool, c: Vector2, r: float, y: float, h: float, coat: Color) -> void:
+	var low := y - court_depth(h)
+	var wall := coat * Color(0.86, 0.84, 0.8)
+	wall.a = 1.0
+	var p := [Vector2(c.x - r, c.y - r), Vector2(c.x + r, c.y - r), Vector2(c.x + r, c.y + r), Vector2(c.x - r, c.y + r)]
+	for i in 4:
+		var a: Vector2 = p[i]
+		var b: Vector2 = p[(i + 1) % 4]
+		var n3 := c - (a + b) * 0.5
+		var n := Vector3(n3.x, 0.0, n3.y).normalized()
+		_court_tri(st, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, low, b.y), n, wall)
+		_court_tri(st, Vector3(a.x, y, a.y), Vector3(b.x, low, b.y), Vector3(a.x, low, a.y), n, wall)
+	_court_tri(st, Vector3(p[0].x, low, p[0].y), Vector3(p[1].x, low, p[1].y), Vector3(p[2].x, low, p[2].y), Vector3.UP, COURT_FLOOR)
+	_court_tri(st, Vector3(p[0].x, low, p[0].y), Vector3(p[2].x, low, p[2].y), Vector3(p[3].x, low, p[3].y), Vector3.UP, COURT_FLOOR)
+	if r < 1.6 or int(c.x * 3.0 + c.y * 5.0) % 3 == 0:
+		return
+	# A crown (a neem or a sidr in the yard): a rounded eight-sided dome, widest a third of the way
+	# up, its top a little over the roof, a trunk under it.
+	var crown := minf(r * 0.8, 2.8)
+	var base_y := low + (y - low) * 0.4
+	var tall := y + 0.8 - base_y
+	var at := Vector3(c.x, 0.0, c.y)
+	_court_tri(st, at + Vector3(-0.15, low, 0.0), at + Vector3(0.15, low, 0.0), at + Vector3(0.0, base_y, 0.0), Vector3.FORWARD, COURT_TRUNK)
+	_court_tri(st, at + Vector3(0.0, low, -0.15), at + Vector3(0.0, low, 0.15), at + Vector3(0.0, base_y, 0.0), Vector3.RIGHT, COURT_TRUNK)
+	var rings := [[0.0, 0.55], [0.35, 1.0], [0.72, 0.72], [1.0, 0.0]]
+	for i in rings.size() - 1:
+		for k in 8:
+			var a0 := TAU * float(k) / 8.0
+			var a1 := TAU * float(k + 1) / 8.0
+			var p0 := _ring_pt(at, a0, crown * rings[i][1], base_y + tall * rings[i][0])
+			var p1 := _ring_pt(at, a1, crown * rings[i][1], base_y + tall * rings[i][0])
+			var q0 := _ring_pt(at, a0, crown * rings[i + 1][1], base_y + tall * rings[i + 1][0])
+			var q1 := _ring_pt(at, a1, crown * rings[i + 1][1], base_y + tall * rings[i + 1][0])
+			var mid := (p0 + p1 + q0 + q1) * 0.25
+			var n := (mid - Vector3(c.x, base_y + tall * 0.35, c.y)).normalized()
+			var col := COURT_TREE * (0.8 + 0.08 * float((k + i) % 3) + 0.1 * float(i))
+			_court_tri(st, p0, p1, q1, n, col)
+			if rings[i + 1][1] > 0.0:
+				_court_tri(st, p0, q1, q0, n, col)
+
+
+static func _ring_pt(at: Vector3, ang: float, rad: float, y: float) -> Vector3:
+	return Vector3(at.x + cos(ang) * rad, y, at.z + sin(ang) * rad)
+
+
+static func _court_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = c
+		c = t
+	col.a = 1.0
+	for v: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
 ## Shops on the ground floor (CityMap._shopfront, _shopfront_signs: glass bays under a coloured
 ## band, signs over about half, roller shutters over some), as Deira's streets and Bur Dubai's souq
 ## have them nearly door to door (the owner, Dec 12: "when you land in a city, as if you were really

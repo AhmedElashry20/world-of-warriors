@@ -653,6 +653,13 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		coat = coat * (0.92 + float(hh / 11 % 17) / 100.0)
 		coat.a = 1.0
 		var y := h + ROOF_UP
+		# (Bur Dubai's and Deira's courtyards: open wells cut into the roof, styles/gulf.gd.)
+		var well := float(b.get("court", 0.0)) if gulf else 0.0
+		var well_c := c
+		if well > 0.0:
+			well_c = Vector2(b["court_c"][0], b["court_c"][1])
+			tops = gulf_style.cut_well(tops, well_c, well)
+			counts["gulf_court_wells"] = int(counts.get("gulf_court_wells", 0)) + 1
 		for top: PackedVector2Array in tops:
 			var tris := Geometry2D.triangulate_polygon(top)
 			for t in range(0, tris.size(), 3):
@@ -661,7 +668,9 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		# An old house round a courtyard: its yard open to the sky, the ground's colour seen down
 		# in it (from the plane), in the middle of a big enough roof.
 		var side := sqrt(foot)
-		if old and not fought and foot >= 140.0 and hh % 3 != 0:
+		if well > 0.0:
+			gulf_style.court_walls(st, well_c, well, y, h, coat)
+		elif old and not fought and not gulf and foot >= 140.0 and hh % 3 != 0:
 			var r := side * 0.17
 			var sq := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r)])
 			var all_in := true
@@ -689,7 +698,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var along := across.orthogonal()
 		if levels >= 2 and hh % 5 < 3 and side > 7.0:
 			var at := c + across * (side * 0.3) + along * (side * 0.22)
-			if map._well_inside(at, poly, 1.8) and _clear_of(at, spots, 2.6):
+			if map._well_inside(at, poly, 1.8) and _clear_of(at, spots, 2.6) and not (well > 0.0 and gulf_style.in_court(b, at, 0.8)):
 				var wall := coat * Color(0.93, 0.91, 0.9)
 				_box(st, Vector3(at.x, h, at.y), Vector3(1.3, 2.4, 1.1), -turn, wall, true)
 				counts["riyadh_stair_heads"] += 1
@@ -697,7 +706,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 			var n := clampi(int(foot / 90.0), 1, 4)
 			for k in n:
 				var at := c - across * (side * 0.28) + along * (float(k) - (n - 1) * 0.5) * 1.3
-				if map._well_inside(at, poly, 0.9) and _clear_of(at, spots, 1.6):
+				if map._well_inside(at, poly, 0.9) and _clear_of(at, spots, 1.6) and not (well > 0.0 and gulf_style.in_court(b, at, 0.8)):
 					_box(st, Vector3(at.x, h, at.y), Vector3(0.45, 0.65, 0.35), -turn, AC_GREY * (0.95 + float((hh + k) % 9) / 100.0), true)
 					counts["riyadh_roof_acs"] += 1
 	for key: Vector2i in tools:
