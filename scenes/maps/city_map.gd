@@ -670,8 +670,9 @@ func _process_timed(_dt: float) -> void:
 			add_child(mi)
 			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
 			# And Tripoli's and Algiers': their shutters, balcony rails and grilles were the most
-			# triangles of every street view on the low tier, 110-300 thousand, Dec 13.)
-			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene", "maghrebi"]:
+			# triangles of every street view on the low tier, 110-300 thousand, Dec 13. Cairo's,
+			# downtown's and Khartoum's too: up to a million in a downtown street view.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene", "maghrebi", "cairene"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
@@ -1308,6 +1309,8 @@ func _facade_reach(d: float) -> float:
 	# (Baghdad's own reach, by the tier's view distance: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		return BaghdadiStyle.facade_reach(d)
+	if String(data.get("style", "")) == "cairene":
+		return CaireneStyle.facade_reach(d)
 	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
