@@ -705,7 +705,8 @@ func next_throwable() -> void:
 const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_kneel",
 	"prone": "btn_lie", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
 	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic",
-	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right", "fists": "btn_fist"}
+	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right", "fists": "btn_fist",
+	"view": "btn_view", "look": "btn_look", "boost": "btn_boost", "falcon": "btn_falcon"}
 ## The realistic style keeps the owner's own stance pictures (it has none drawn here).
 const REAL_NAMES := {"btn_kneel": "btn_crouch", "btn_lie": "btn_prone"}
 var _button_icons := {}
@@ -860,8 +861,13 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if _btn_held:
 			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
 		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else (1.25 if kind in ["lean_l", "lean_r"] else 1.1))) / maxf(region.size.x, region.size.y)
+		# The falcon resting: faint, its button filling back round as the rest runs out.
+		if kind == "falcon" and falcon_rest > 0.0:
+			col = Color(col, col.a * 0.4)
 		var size := region.size * fit
 		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
+		if kind == "falcon" and falcon_rest > 0.0:
+			draw_arc(c, r * 1.84, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - falcon_rest), 40, Color(1.0, 0.75, 0.3, col.a * 2.5), w, true)
 		return
 	match kind:
 		"talk":

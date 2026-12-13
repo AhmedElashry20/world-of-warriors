@@ -141,7 +141,8 @@ above (Poly Haven).
 
 The stance buttons' pictures (assets/ui/icons_line and assets/ui/icons: btn_peek_left.png and
 btn_peek_right.png, a soldier leaning to one side under a curved arrow; btn_kneel.png, down on one
-knee; btn_lie.png, lying flat; btn_fist.png, a closed fist) were drawn for World of Warriors by tools/ui/make_button_icons.py.
+knee; btn_lie.png, lying flat; btn_fist.png, a closed fist; btn_view.png, btn_look.png, btn_boost.png and btn_falcon.png, an eye, an eye in a
+turning arrow, an energy drink can and a falcon) were drawn for World of Warriors by tools/ui/make_button_icons.py.
 
 The Cairene districts' street props, a foul cart, a kiosk, a water-jar stand, a tea seller's
 corner, an Al-Muizz copper and lantern seller's table, a Downtown street seller's table and a
