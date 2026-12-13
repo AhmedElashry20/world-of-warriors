@@ -27,6 +27,10 @@ func test_presets_build_from_the_main_environment() -> void:
 	check(float(noon.get_shader_parameter("saturation")) >= 0.85 and float(noon.get_shader_parameter("haze_amount")) > 0.1 \
 			and float(noon.get_shader_parameter("haze_amount")) < 0.4, "the noon sky its own blue, a little haze low down")
 	check(float(noon.get_shader_parameter("land_haze")) > 0.3, "the noon desert's far mountains behind haze, not black (2026-12-12)")
+	# From the plane the flat ground's square edge stood out against the dark panorama under the
+	# horizon (every city, 2026-12-13): under the horizon the sky is the fog's colour.
+	check(is_equal_approx(float(noon.get_shader_parameter("ground_haze")), 1.0) \
+			and float(noon.get_shader_parameter("ground_energy")) > 1.0, "the far ground fades into the haze from the plane")
 	for t: String in ["morning", "noon", "noon_city", "sunset"]:
 		check(float(TimeOfDay.PRESETS[t]["fog_density"]) <= 0.0025, "%s: thin haze, far walls seen" % t)
 	# The resource on disk is not changed by a preset.

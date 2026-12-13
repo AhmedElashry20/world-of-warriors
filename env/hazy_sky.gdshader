@@ -26,6 +26,20 @@ uniform float cloud_scale = 0.22;
 // of dusty air, so its darkest parts are drawn towards the haze at the sky's low brightness (the
 // mountains stood as black cut-outs behind the town, 2026-12-12). 0: the land as it is.
 uniform float land_haze : hint_range(0.0, 1.0) = 0.0;
+// The sky under the horizon as the far ground is seen through the scene's fog: the fog's own colour
+// (`haze_color`, its energy `ground_energy`) with the sun's glow through it (`ground_scatter`, the
+// environment's fog_sun_scatter), up to `ground_band` over the horizon. From the plane the flat
+// ground's square edge stood out against the darker panorama under the horizon (every city's
+// plane_high view, 2026-12-13). Only in the view, not in the sky's light (AT_CUBEMAP_PASS): the
+// light from below stays the panorama's. 0: the panorama as it is.
+uniform float ground_haze : hint_range(0.0, 1.0) = 0.0;
+uniform float ground_energy = 1.0;
+// How far the fog's colour is drawn to its own grey there: the fogged ground takes some of the sky's
+// colour too (aerial perspective). With ground_energy matched by eye on the plane's view (the ground
+// at the haze's edge 217,209,196 sRGB on the compatibility renderer, the phones').
+uniform float ground_grey : hint_range(-1.0, 1.0) = 0.0;
+uniform float ground_scatter = 0.0;
+uniform float ground_band = 0.05;
 
 void sky() {
 	vec3 c = texture(panorama, SKY_COORDS).rgb;
@@ -66,6 +80,14 @@ void sky() {
 		float band = 1.0 - smoothstep(0.02, 0.2, up);
 		vec3 far = haze_color * 0.42 * energy * lift;
 		col = mix(col, far, dark * band * land_haze);
+	}
+	if (ground_haze > 0.0 && !AT_CUBEMAP_PASS) {
+		float under = 1.0 - smoothstep(-0.01, ground_band, EYEDIR.y);
+		vec3 ground = mix(haze_color, vec3(dot(haze_color, vec3(0.2126, 0.7152, 0.0722))), ground_grey) * ground_energy;
+		if (LIGHT0_ENABLED) {
+			ground += LIGHT0_COLOR * LIGHT0_ENERGY * ground_scatter * pow(max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0), 8.0);
+		}
+		col = mix(col, ground, under * ground_haze);
 	}
 	COLOR = col;
 }

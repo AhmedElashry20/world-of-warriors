@@ -227,6 +227,11 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	env.fog_light_color = p["fog"]
 	env.fog_density = p["fog_density"]
 	env.fog_sun_scatter = p["scatter"]
+	# Under the horizon the sky is the far ground in the fog (hazy_sky.gdshader ground_haze).
+	sky_mat.set_shader_parameter("ground_haze", 1.0)
+	sky_mat.set_shader_parameter("ground_energy", env.fog_light_energy * 1.2)
+	sky_mat.set_shader_parameter("ground_grey", -0.2)
+	sky_mat.set_shader_parameter("ground_scatter", env.fog_sun_scatter)
 	sun.basis = Basis.looking_at(-panorama_direction(p["sun_uv"]))
 	sun.light_color = p["sun_color"]
 	sun.light_energy = p["sun"]
