@@ -6933,7 +6933,9 @@ func _build_graph() -> void:
 			if ia != ib:
 				_graph.connect_points(ia, ib)
 				segs.append(Vector2i(ia, ib))
+	_build_lap("waypoints: graph streets")
 	_join_streets(segs, add)
+	_build_lap("waypoints: graph joins")
 	_keep_biggest()
 	# The bots' own copy, with the open ground's lattice added (see _open_lattice, route_open).
 	_open_graph = AStar3D.new()
@@ -6947,6 +6949,7 @@ func _build_graph() -> void:
 	_graph = _open_graph
 	if LATTICE_ON:
 		_open_lattice(add)
+	_build_lap("waypoints: graph lattice")
 	_keep_biggest()
 	_graph = streets_graph
 
@@ -7125,11 +7128,7 @@ func _open_lattice(add: Callable) -> void:
 		made[key] = add.call(cell[key])
 		# (The streets first where they serve: across the open only where going round is long.)
 		_graph.set_point_weight_scale(made[key], LATTICE_WEIGHT)
-	for key: Vector2i in cell:
-		for step in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
-			if cell.has(key + step) and _wide_clear(cell[key], cell[key + step], LATTICE * 1.5):
-				_graph.connect_points(made[key], made[key + step])
-	# Each lattice point to the street corners within reach.
+	# The street corners (and lattice points) by LATTICE cell, for the links to them below.
 	var near_cells := {}
 	for id in _graph.get_point_ids():
 		var v := _graph.get_point_position(id)
@@ -7137,19 +7136,77 @@ func _open_lattice(add: Callable) -> void:
 		if not near_cells.has(c):
 			near_cells[c] = []
 		near_cells[c].append(id)
-	for key: Vector2i in cell:
-		var p: Vector2 = cell[key]
-		var c := Vector2i(floori(p.x / LATTICE), floori(p.y / LATTICE))
+	# The clear-line tests (nearly all of the lattice's time: Riyadh's took 1.7 s) run on worker
+	# threads, each point's on its own, reading only the map; the links are then made here, in the
+	# same order as one by one, so the graph is the same.
+	_near(Vector2.ZERO)
+	_in_a_car(Vector2.ZERO, 0.0)
+	_lat_keys = cell.keys()
+	_lat_cell = cell
+	_lat_made = made
+	_lat_near = near_cells
+	_lat_pos = {}
+	for id in _graph.get_point_ids():
+		var v := _graph.get_point_position(id)
+		_lat_pos[id] = Vector2(v.x, v.z)
+	_lat_out = []
+	_lat_out.resize(_lat_keys.size())
+	var task := WorkerThreadPool.add_group_task(_lattice_tests_for, _lat_keys.size(), -1, true, "lattice")
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for i in _lat_keys.size():
+		var key: Vector2i = _lat_keys[i]
+		var ok: Array = (_lat_out[i] as Array)[0]
+		for s in LATTICE_STEPS.size():
+			if ok[s]:
+				_graph.connect_points(made[key], made[key + LATTICE_STEPS[s]])
+	# Each lattice point to the street corners within reach.
+	for i in _lat_keys.size():
+		var key: Vector2i = _lat_keys[i]
 		var linked := 0
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				for id: int in near_cells.get(c + Vector2i(dx, dy), []):
-					if linked >= 4 or id == made[key] or _graph.are_points_connected(id, made[key]):
-						continue
-					var v := _graph.get_point_position(id)
-					if Vector2(v.x, v.z).distance_to(p) < LATTICE * 1.3 and _wide_clear(p, Vector2(v.x, v.z), LATTICE * 1.4):
-						_graph.connect_points(made[key], id)
-						linked += 1
+		for cand: Array in (_lat_out[i] as Array)[1]:
+			var id: int = cand[0]
+			if linked >= 4 or _graph.are_points_connected(id, made[key]):
+				continue
+			if cand[1]:
+				_graph.connect_points(made[key], id)
+				linked += 1
+	_lat_keys = []
+	_lat_cell = {}
+	_lat_made = {}
+	_lat_near = {}
+	_lat_pos = {}
+	_lat_out = []
+
+
+const LATTICE_STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
+var _lat_keys: Array = []
+var _lat_cell := {}
+var _lat_made := {}
+var _lat_near := {}
+var _lat_pos := {}
+var _lat_out: Array = []
+
+
+## One lattice point's tests, on a worker thread: [the 4 steps' links clear, [[street point, its
+## link clear], ...] for every point near enough, in the order they are looked at].
+func _lattice_tests_for(i: int) -> void:
+	var key: Vector2i = _lat_keys[i]
+	var p: Vector2 = _lat_cell[key]
+	var ok := []
+	for step: Vector2i in LATTICE_STEPS:
+		ok.append(_lat_cell.has(key + step) and _wide_clear(p, _lat_cell[key + step], LATTICE * 1.5))
+	var mine: int = _lat_made[key]
+	var cands := []
+	var c := Vector2i(floori(p.x / LATTICE), floori(p.y / LATTICE))
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			for id: int in _lat_near.get(c + Vector2i(dx, dy), []):
+				if id == mine:
+					continue
+				var v: Vector2 = _lat_pos[id]
+				if v.distance_to(p) < LATTICE * 1.3:
+					cands.append([id, _wide_clear(p, v, LATTICE * 1.4)])
+	_lat_out[i] = [ok, cands]
 
 
 const LATTICE_WEIGHT := 1.6
