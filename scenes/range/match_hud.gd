@@ -393,6 +393,7 @@ func _process_timed(dt: float) -> void:
 				name_label.set_meta("at", spot)
 				var map: Node = session.get("map")
 				name_label.text = (map as CityMap).place_name(spot, TranslationServer.get_locale().begins_with("ar")) if map is CityMap else ""
+	_fit_feed()
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)
@@ -851,6 +852,39 @@ func _fill_op(m: TdmMatch, alive: int, kills: int) -> void:
 
 
 ## Draws the combat operation's top (see _op). The squad sits on the side away from the minimap.
+## How many of the kill feed's newest rows (`heights`, oldest first, `gap` apart) fit between
+## `top` and `floor`; at least one.
+static func feed_rows_fitting(heights: Array, gap: float, top: float, floor: float) -> int:
+	var y := top
+	var n := 0
+	for i in range(heights.size() - 1, -1, -1):
+		y += float(heights[i]) + (gap if n > 0 else 0.0)
+		if y > floor and n > 0:
+			break
+		n += 1
+	return n
+
+
+## On a phone, the kill feed's oldest rows hide while the list would run over the left fire button
+## under it (its third row reached the button's top; five went over half of it). Shown again as
+## the newer ones fade out.
+func _fit_feed() -> void:
+	var kids := _feed.get_children()
+	var floor := INF
+	var t: Object = session.get("touch") if session else null
+	if t != null and t.has_method("button_rect"):
+		var b: Rect2 = t.button_rect("fire_l")
+		var fx := _feed.get_global_rect()
+		if b.size.x > 0.0 and b.position.x < fx.position.x + 330.0 * size.y / 720.0 and b.end.x > fx.position.x:
+			floor = b.position.y - 6.0 * size.y / 720.0
+	var heights := []
+	for k: Control in kids:
+		heights.append(k.get_combined_minimum_size().y)
+	var n := feed_rows_fitting(heights, float(_feed.get_theme_constant("separation")), _feed.get_global_rect().position.y, floor) if floor < INF else kids.size()
+	for i in kids.size():
+		(kids[i] as Control).visible = i >= kids.size() - n
+
+
 ## The squad's row `i`, from `x`, on a screen `s` times 720 px high.
 static func squad_row(i: int, x: float, s: float) -> Rect2:
 	return Rect2(x, (SQUAD_TOP + i * SQUAD_STEP) * s, SQUAD_ROW_W * s, SQUAD_ROW_H * s)

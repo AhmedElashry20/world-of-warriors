@@ -325,3 +325,19 @@ func test_squad_rows_readable() -> void:
 	var b := MatchHud.squad_row(1, 20.0, s)
 	check(b.position.y > a.end.y, "a gap between two rows")
 	check(a.size.y >= 28.0 * s, "a row tall enough for the name and its bar (%s)" % a.size.y)
+
+
+## The kill feed stops short of the left fire button under it: the oldest rows hide while the
+## newest fit, at least one always shows; the button sits low enough for three rows under a full
+## squad.
+func test_kill_feed_clear_of_left_fire() -> void:
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0], 2.0, 184.0, 400.0) == 3, "all three where there is room")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0, 26.0, 26.0], 2.0, 184.0, 270.0) == 3, "only the newest three above the button")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0], 2.0, 184.0, 190.0) == 1, "the newest always")
+	var fire_l: Array = []
+	for b: Array in TouchControls.BUTTONS:
+		if b[0] == "fire_l":
+			fire_l = b
+	var top: float = fire_l[1].y * 720.0 - float(fire_l[2])
+	var feed_top := MatchHud.SQUAD_TOP + 4 * MatchHud.SQUAD_STEP + 8.0
+	check(top - 6.0 >= feed_top + 3 * 26.0 + 2 * 2.0, "three feed rows under a squad of four end above the left fire button (%s vs %s)" % [feed_top + 82.0, top])
