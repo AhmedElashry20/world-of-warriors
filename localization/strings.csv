@@ -1329,3 +1329,14 @@ watch.switch,Arrows to switch teammate,الأسهم عشان تغيّر الزم
 watch.killed_by,Killed by,اللي قتلك
 watch.killer_line,{m} m away · {hp} health left,على بعد {m} م · باقي له {hp} صحة
 watch.back_soon,Back in a moment,راجع خلال لحظات
+settings.reset_page,Back to default,رجّع الافتراضي
+settings.reset_sure,Press again to confirm,دوس تاني للتأكيد
+settings.render_scale_hint,"Lower is faster, but the picture is less sharp",الأقل أسرع، بس الصورة أقل وضوح
+settings.fov_hint,"Wider shows more around you, narrower is a little faster",الأوسع بيوريك أكتر حواليك، والأضيق أسرع شوية
+settings.shadows_hint,Off makes the game faster on weak phones,قفلها بيسرّع اللعبة على الموبايلات الضعيفة
+settings.max_fps_hint,"Higher is smoother, but warms the phone and uses more battery",الأعلى أنعم، بس بيسخّن الموبايل ويصرف بطارية أكتر
+settings.perf_stats_hint,A small box in the corner with the frames per second,مربع صغير في الركن فيه عدد الفريمات
+settings.ping_shown_hint,Your connection speed in the top corner,سرعة اتصالك فوق في الركن
+settings.aim_assist_hint,The aim slows a little as it passes over an enemy,النيشان بيبطّأ شوية لما يعدّي على عدو
+settings.touch_gyro_hint,Move the phone to aim,حرّك الموبايل علشان تنشّن
+settings.bot_difficulty_hint,"Bots match your strength, this only changes how smart they play",البوتات قوتها زي قوتك، ده بيغيّر بس ذكاؤهم في اللعب
