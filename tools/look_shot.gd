@@ -7,7 +7,11 @@ extends Node
 ## look_<name>_door.png 5 m from a shut house's door, look_<name>_cover.png 5 m from the nearest cover group, look_<name>_map.png the whole map open.
 
 const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
-	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
+	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]],
+	# Bur Dubai: down Ali bin Abi Talib Street by the fighting area, and along Al Fahidi Street.
+	"dubai": [["street", Vector3(-48.5, 0.1, 67.8), 98.6], ["lane", Vector3(-18.7, 0.1, 73.2), -79.7]],
+	# Deira's souqs: Old Baladiya Street, and Sikkat Al Khail Road.
+	"deira": [["street", Vector3(-334.8, 0.1, 294.1), 42.3], ["lane", Vector3(-332.8, 0.1, 320.4), -29.8]]}
 
 var _dir := ""
 var _name := "now"
