@@ -379,6 +379,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		props["abra_stations"] = GulfStyle.abra_stations(self)
 		_build_lap("gulf_abra_stations")
 		props["boats"] = GulfStyle.boats(self)
+		# (And abras crossing between the stations, moving.)
+		props["abra_crossers"] = GulfStyle.crossings(self)
 		_build_lap("gulf_boats")
 		# (Al Fahidi Fort's danjal, courtyard, cannons, flag and paved square: styles/gulf.gd.)
 		props.merge(GulfStyle.fahidi(self))
@@ -1530,6 +1532,9 @@ func _skyline(sky: Dictionary) -> void:
 		if box.intersects(keep_off) or (creek and _in_water(mid)):
 			continue
 		var col := _sky_colour(colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())])
+		# (Dubai's towers round the creek in glass and white concrete, not the old town's sand.)
+		if creek:
+			col = _sky_colour(GulfStyle.tower_colour(mid))
 		if mid.length() > SKY_TALL_REACH:
 			var angle := float(t["height"]) / mid.length()
 			if angle >= SKY_FAR_ANGLE:

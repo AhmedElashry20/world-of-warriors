@@ -231,3 +231,45 @@ func test_wind_towers() -> void:
 
 
 const GulfStyle_ := preload("res://scenes/maps/styles/gulf.gd")
+
+
+## The abras crossing the creek: each waits at a station, crosses, waits at the other and comes
+## back; boats on one route never at the same point, and a bent way followed leg by leg.
+func test_abra_crossing() -> void:
+	var cross: Script = load("res://scenes/maps/styles/gulf_abra_crossing.gd")
+	var length := 300.0
+	var crossing_s: float = length / cross.SPEED
+	var cycle: float = 2.0 * (crossing_s + cross.WAIT)
+	var start: Vector2 = cross.along(0.0, length, 0, 3)
+	check(start == Vector2(0.0, 0.0), "an abra starts waiting at its station")
+	var mid: Vector2 = cross.along(cross.WAIT + crossing_s * 0.5, length, 0, 3)
+	check(mid.x > 0.4 and mid.x < 0.6 and mid.y == 0.0, "half way over half way through its crossing (%.2f)" % mid.x)
+	var there: Vector2 = cross.along(cross.WAIT + crossing_s + 1.0, length, 0, 3)
+	check(there == Vector2(1.0, 1.0), "then waiting at the other station")
+	var again: Vector2 = cross.along(cycle + 1.0, length, 0, 3)
+	check(again == Vector2(0.0, 0.0), "and back where it started a cycle on")
+	var apart := 0
+	for t in range(0, int(cycle), 7):
+		var a: Vector2 = cross.along(float(t), length, 0, 3)
+		var b: Vector2 = cross.along(float(t), length, 1, 3)
+		apart += 1 if absf(a.x - b.x) > 0.05 or a.y != b.y else 0
+	check(apart >= int(cycle / 7.0) - 1, "two abras on a route never together (%d)" % apart)
+	var way := PackedVector2Array([Vector2.ZERO, Vector2(100, 0), Vector2(100, 100)])
+	var p: Array = cross.at_share(way, 200.0, 0.75)
+	check((p[0] as Vector2).distance_to(Vector2(100, 50)) < 0.01 and (p[1] as Vector2).is_equal_approx(Vector2(0, 1)), "a bent way followed leg by leg")
+
+
+## The towers round the creek in Dubai's white concrete and glass, not the old town's sand: of
+## eight storeys and up, most white or glass.
+func test_towers_white_and_glass() -> void:
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, true)
+		var towers := 0
+		var light := 0
+		for b: Dictionary in c.data["buildings"]:
+			if int(b.get("levels", 1)) >= CityMap.GulfStyle.TOWER_LEVELS and String(b["kind"]) in ["house", "commercial"]:
+				towers += 1
+				light += 1 if String(b.get("look", "")) in ["white", "glass"] else 0
+		check(towers > 20 and light >= towers * 0.75, "%s: towers white or glass (%d of %d)" % [city, light, towers])
+		c.free()

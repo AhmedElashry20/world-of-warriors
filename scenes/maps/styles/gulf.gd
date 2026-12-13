@@ -55,6 +55,23 @@ static func grow(city_name: String, data: Dictionary) -> void:
 			b["gulf"] = "museum"
 			b.erase("shops")
 			b["name_ar"] = "متحف بلدية دبي"
+	# (The towers of eight storeys and up, Dec 13: half of them stood in the old town's sand and
+	# brown plasters, dark from across the creek, nothing like Dubai's white concrete and glass.
+	# Three in five of the sandy ones now white, one in four glass, the rest as they were; the
+	# district's own (no finish) white or glass. Chosen by place.)
+	if String(data.get("style", "")) == "gulf":
+		for b: Dictionary in own:
+			if int(b.get("levels", 1)) < TOWER_LEVELS or String(b.get("gulf", "")) in ["museum", "coral"] or String(b["kind"]) not in ["house", "commercial"]:
+				continue
+			var look := String(b.get("look", ""))
+			if look not in ["", "cream", "stone"]:
+				continue
+			var first: Array = (b["poly"] as Array)[0]
+			var pick := posmod(hash(Vector2i(roundi(float(first[0]) * 3.0), roundi(float(first[1]) * 3.0))), 20)
+			if pick < 12:
+				b["look"] = "white"
+			elif pick < 17 or look == "":
+				b["look"] = "glass"
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -79,6 +96,20 @@ static func far_rect(map: Node) -> Rect2:
 ## city, not squares): each Microsoft footprint there as its turned box, its height from the
 ## importer's grid, in the skyline's own meshes (`put` picks the slice's SurfaceTool). The boxes
 ## standing in a tall building's square (`taken`) or in the water are left out. Returns how many.
+## The towers round the creek (Deira's and Bur Dubai's skyline, Dec 13: the far ones stood dark
+## sand-brown, nothing like Dubai's): white and pale grey concrete, silver and blue-green glass,
+## now and then a beige stone; chosen by place. A far block FAR_TOWER_H or taller is a tower.
+const TOWER_COLOURS := [Color(0.9, 0.89, 0.86), Color(0.9, 0.89, 0.86), Color(0.78, 0.79, 0.8),
+	Color(0.64, 0.7, 0.74), Color(0.64, 0.7, 0.74), Color(0.42, 0.56, 0.62), Color(0.34, 0.45, 0.56),
+	Color(0.86, 0.8, 0.7)]
+const FAR_TOWER_H := 28.0
+const TOWER_LEVELS := 8
+
+
+static func tower_colour(at: Vector2) -> Color:
+	return TOWER_COLOURS[posmod(hash(Vector2i(roundi(at.x), roundi(at.y))), TOWER_COLOURS.size())]
+
+
 static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Array, taken: Dictionary, sky: Dictionary) -> int:
 	var cell := float(sky["cell"])
 	var origin := Vector2(sky["origin"][0], sky["origin"][1])
@@ -95,6 +126,8 @@ static func far_ring(map: Node, put: Callable, chunks: Dictionary, colours: Arra
 		var h := hash(Vector2i(int(mid.x), int(mid.y)))
 		var col: Color = map._sky_colour(colours[posmod(h, colours.size())])
 		var top := maxf(snappedf(float(f[5]), map.SKY_FLOOR), map.SKY_FLOOR)
+		if top >= FAR_TOWER_H:
+			col = map._sky_colour(tower_colour(mid))
 		map._sky_prism(put.call(chunks, mid), poly, 0.0, top, col.darkened(float(h & 255) / 255.0 * 0.12))
 		n += 1
 	return n
@@ -2015,11 +2048,73 @@ const ABRA_STATIONS := {
 	"deira": [[-252.7, 537.3, "محطة عبرة سوق ديرة القديم", "Deira Old Souk Abra Station"],
 		[-528.3, 774.6, "محطة عبرة السوق القديم", "Old Souk Abra Station"]],
 }
+## The crossings (the abras' own routes across the creek, a dirham a ride): between two stations,
+## by their English names, as they run.
+const ABRA_ROUTES := [["Old Souk Abra Station", "Deira Old Souk Abra Station"],
+	["Bur Dubai Abra Station", "Deira Old Souk Abra Station"]]
+## Abras on each crossing at once.
+const ABRA_CROSSERS := 3
 const ABRA_REACH := 600.0
 const ABRA_DECK := Vector2(13.0, 6.5)
 const ABRA_FAR := 320.0
 const ABRA_RAMP := 2.2
 const ABRA_RAMP_W := 4.0
+## Abras crossing the creek between the stations (abra_stations, built first): each route checked
+## to run over water all the way (a bend of the creek between: none), ABRA_CROSSERS on it, moved
+## by gulf_abra_crossing.gd in one multimesh. Clients only. Returns how many.
+static func crossings(map: Node3D) -> int:
+	var docks: Dictionary = map.get_meta("abra_docks", {})
+	if map.server_only or docks.is_empty():
+		return 0
+	var routes: Array = []
+	for pair: Array in ABRA_ROUTES:
+		if not docks.has(pair[0]) or not docks.has(pair[1]):
+			continue
+		var a: Vector2 = docks[pair[0]][0]
+		var b: Vector2 = docks[pair[1]][0]
+		# Straight across, or round a bend: by one turning point out in the creek, the nearest to
+		# the straight line that keeps both legs on the water.
+		var way := PackedVector2Array()
+		if _wet_line(map, a, b):
+			way = PackedVector2Array([a, b])
+		else:
+			var mid := (a + b) * 0.5
+			var across := (b - a).normalized().orthogonal()
+			for k in range(1, 16):
+				for sgn: float in [1.0, -1.0]:
+					var turn_at := mid + across * sgn * float(k) * 15.0
+					if way.is_empty() and map._in_water(turn_at) and _wet_line(map, a, turn_at) and _wet_line(map, turn_at, b):
+						way = PackedVector2Array([a, turn_at, b])
+		if not way.is_empty():
+			routes.append(way)
+	if routes.is_empty():
+		return 0
+	var mesh := MapKit.merged_mesh("gulf_abra_01")
+	if mesh == null:
+		return 0
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var node := MultiMeshInstance3D.new()
+	node.name = "AbraCrossings"
+	node.set_script(load("res://scenes/maps/styles/gulf_abra_crossing.gd"))
+	node.set("routes", routes)
+	node.set("per_route", ABRA_CROSSERS)
+	node.set("surface", CityMap.water_level_at(100.0) - float(BOATS["gulf_abra_01"][2]))
+	node.set("boat_mesh", mesh)
+	node.visibility_range_end = BOATS_FAR[level]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if level >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map.add_child(node)
+	return routes.size() * ABRA_CROSSERS
+
+
+static func _wet_line(map: Node3D, a: Vector2, b: Vector2) -> bool:
+	var steps := maxi(4, int(a.distance_to(b) / 6.0))
+	for k in range(1, steps):
+		if not map._in_water(a.lerp(b, float(k) / float(steps))):
+			return false
+	return true
+
+
 static func abra_stations(map: Node3D) -> int:
 	var list: Array = ABRA_STATIONS.get(String(map.city), [])
 	var decks: Array[PackedVector2Array] = []
@@ -2067,6 +2162,10 @@ static func abra_stations(map: Node3D) -> int:
 		var deck := PackedVector2Array([mid - d * hl - w * ABRA_DECK.y * 0.5, mid + d * hl - w * ABRA_DECK.y * 0.5,
 			mid + d * hl + w * ABRA_DECK.y * 0.5, mid - d * hl + w * ABRA_DECK.y * 0.5])
 		decks.append(deck)
+		# (Where an abra ties up to cross from here: off the deck's water side; crossings.)
+		var docks: Dictionary = map.get_meta("abra_docks", {})
+		docks[String(s[3])] = [mid + w * (ABRA_DECK.y * 0.5 + 1.8), d]
+		map.set_meta("abra_docks", docks)
 		# (Its deck over the drawn water, a ramp up to it from the quay.)
 		var top := surface + 0.3
 		_solid(body, mid, Vector3(ABRA_DECK.x, top - (surface - 0.4), ABRA_DECK.y), yaw, (top + surface - 0.4) * 0.5)
