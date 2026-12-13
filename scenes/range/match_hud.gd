@@ -61,6 +61,14 @@ var _left_line := ""
 var _op := {}
 ## PUBG's squad colours by place in the squad (1 yellow, 2 orange, 3 blue, 4 green).
 const SLOT_COLORS := [Color("f2c230"), Color("f08a2c"), Color("4aa3e8"), Color("5ec46a")]
+## The squad's rows top-left (px at 720 px): where the first starts, a row's height, the step
+## from one to the next, the width; the names at NAME_FS (PUBG Mobile's are easy to read at a
+## glance; 12 px were not).
+const SQUAD_TOP := 44.0
+const SQUAD_ROW_H := 30.0
+const SQUAD_STEP := 33.0
+const SQUAD_ROW_W := 200.0
+const SQUAD_NAME_FS := 14
 var _pill_style: StyleBoxFlat
 var _pill_light: StyleBoxFlat
 var _row_style: StyleBoxFlat
@@ -316,7 +324,7 @@ func _process_timed(dt: float) -> void:
 		_fill_op(m, all_up, int(mine_stats[0]))
 		# The kill feed under the squad's list, on the same side.
 		var rows: int = (_op["squad"] as Array).size()
-		_feed.offset_top = (44.0 + rows * 30.0 + 8.0) * size.y / 720.0
+		_feed.offset_top = (SQUAD_TOP + rows * SQUAD_STEP + 8.0) * size.y / 720.0
 	else:
 		_op = {}
 	_phase.visible = not op or m.phase != TdmMatch.Phase.PLAYING
@@ -385,6 +393,7 @@ func _process_timed(dt: float) -> void:
 				name_label.set_meta("at", spot)
 				var map: Node = session.get("map")
 				name_label.text = (map as CityMap).place_name(spot, TranslationServer.get_locale().begins_with("ar")) if map is CityMap else ""
+	_fit_feed()
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)
@@ -843,6 +852,44 @@ func _fill_op(m: TdmMatch, alive: int, kills: int) -> void:
 
 
 ## Draws the combat operation's top (see _op). The squad sits on the side away from the minimap.
+## How many of the kill feed's newest rows (`heights`, oldest first, `gap` apart) fit between
+## `top` and `floor`; at least one.
+static func feed_rows_fitting(heights: Array, gap: float, top: float, floor: float) -> int:
+	var y := top
+	var n := 0
+	for i in range(heights.size() - 1, -1, -1):
+		y += float(heights[i]) + (gap if n > 0 else 0.0)
+		if y > floor and n > 0:
+			break
+		n += 1
+	return n
+
+
+## On a phone, the kill feed's oldest rows hide while the list would run over the left fire button
+## under it (its third row reached the button's top; five went over half of it). Shown again as
+## the newer ones fade out.
+func _fit_feed() -> void:
+	var kids := _feed.get_children()
+	var floor := INF
+	var t: Object = session.get("touch") if session else null
+	if t != null and t.has_method("button_rect"):
+		var b: Rect2 = t.button_rect("fire_l")
+		var fx := _feed.get_global_rect()
+		if b.size.x > 0.0 and b.position.x < fx.position.x + 330.0 * size.y / 720.0 and b.end.x > fx.position.x:
+			floor = b.position.y - 6.0 * size.y / 720.0
+	var heights := []
+	for k: Control in kids:
+		heights.append(k.get_combined_minimum_size().y)
+	var n := feed_rows_fitting(heights, float(_feed.get_theme_constant("separation")), _feed.get_global_rect().position.y, floor) if floor < INF else kids.size()
+	for i in kids.size():
+		(kids[i] as Control).visible = i >= kids.size() - n
+
+
+## The squad's row `i`, from `x`, on a screen `s` times 720 px high.
+static func squad_row(i: int, x: float, s: float) -> Rect2:
+	return Rect2(x, (SQUAD_TOP + i * SQUAD_STEP) * s, SQUAD_ROW_W * s, SQUAD_ROW_H * s)
+
+
 func _draw_op_top() -> void:
 	var s := size.y / 720.0
 	var c := _score_panel
@@ -864,27 +911,31 @@ func _draw_op_top() -> void:
 	var map_right := mm_rect.get_center().x > size.x * 0.5
 	# The squad: a row each, a numbered square in the slot's colour, the name, the health bar.
 	var squad: Array = _op.get("squad", [])
-	var row_w := 190.0 * s
+	var row_w := SQUAD_ROW_W * s
 	var sx := 20.0 * s if map_right else size.x - 20.0 * s - row_w
 	for i in squad.size():
 		var id: int = squad[i][0]
 		var state: String = squad[i][1]
 		var share: float = squad[i][2]
-		var r := Rect2(sx, (44.0 + i * 30.0) * s, row_w, 26.0 * s)
+		var r := squad_row(i, sx, s)
 		c.draw_style_box(_row_style, r)
 		var slot_col: Color = SLOT_COLORS[i % SLOT_COLORS.size()]
-		var badge := Rect2(r.position + Vector2(3, 3) * s, Vector2(20, 20) * s)
+		var badge := Rect2(r.position + Vector2(3, 3) * s, Vector2(r.size.y - 6.0 * s, r.size.y - 6.0 * s))
 		c.draw_rect(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45))
 		var num := str(i + 1)
-		var nw := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s)).x
-		_top_later.append(c.draw_string.bind(bold, badge.position + Vector2((badge.size.x - nw) * 0.5, 15.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.08, 0.07, 0.05)))
+		var nfs := int(15 * s)
+		var nw := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+		_top_later.append(c.draw_string.bind(bold, badge.position + Vector2((badge.size.x - nw) * 0.5, badge.size.y * 0.5 + nfs * 0.36), num, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs, Color(0.08, 0.07, 0.05)))
 		var nx := badge.end.x + 7.0 * s
 		var name_col := Color(1, 1, 1, 0.95) if state != "down" else Color(1, 1, 1, 0.4)
 		if id == _me():
 			name_col = Color(GOLD, 0.95)
-		_top_later.append(c.draw_string.bind(font, Vector2(nx, r.position.y + 12.5 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - nx - 6.0 * s, int(12 * s), name_col))
-		var bar := Rect2(nx, r.position.y + 17.0 * s, r.end.x - nx - 8.0 * s, 4.0 * s)
-		c.draw_rect(bar, Color(0, 0, 0, 0.5))
+		var name_end := r.end.x - (24.0 if state == "knocked" else 6.0) * s
+		_top_later.append(c.draw_string.bind(font, Vector2(nx, r.position.y + 15.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, name_end - nx, int(SQUAD_NAME_FS * s), name_col))
+		# The health bar under the name: a dark groove with a faint rim, the health white in it.
+		var bar := Rect2(nx, r.position.y + 20.0 * s, r.end.x - nx - 8.0 * s, 5.0 * s)
+		c.draw_rect(bar.grow(1.0 * s), Color(1, 1, 1, 0.1))
+		c.draw_rect(bar, Color(0, 0, 0, 0.6))
 		var col := Color(0.94, 0.93, 0.9)
 		match state:
 			"low":
@@ -898,7 +949,7 @@ func _draw_op_top() -> void:
 		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), col)
 		if state == "knocked":
 			# A small cross: this one can still be picked up.
-			var cx := Vector2(r.end.x - 14.0 * s, r.position.y + 7.0 * s)
+			var cx := Vector2(r.end.x - 14.0 * s, r.position.y + 9.0 * s)
 			c.draw_rect(Rect2(cx - Vector2(1.5, 5) * s, Vector2(3, 10) * s), Color(1, 0.3, 0.25))
 			c.draw_rect(Rect2(cx - Vector2(5, 1.5) * s, Vector2(10, 3) * s), Color(1, 0.3, 0.25))
 	# Beside the minimap, towards the middle: alive, then your kills (number on a light tab, the

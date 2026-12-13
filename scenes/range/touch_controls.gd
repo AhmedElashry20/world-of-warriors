@@ -97,7 +97,8 @@ const STICK_RADIUS := 95.0
 ## minimap and compass. Sizes and opacity follow Settings.touch_size / touch_opacity.
 const BUTTONS := [
 	["fire", Vector2(0.86, 0.6), 70.0],
-	["fire_l", Vector2(0.11, 0.38), 44.0],
+	# (Lower since part 29: at 0.38 the kill feed under the squad list ran over it.)
+	["fire_l", Vector2(0.11, 0.44), 44.0],
 	["aim", Vector2(0.945, 0.4), 42.0],
 	["jump", Vector2(0.95, 0.76), 40.0],
 	["crouch", Vector2(0.815, 0.9), 35.0],
@@ -580,6 +581,19 @@ func _button_at(at: Vector2) -> String:
 		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * drop_size(b[0]) * 1.15:
 			return b[0]
 	return ""
+
+
+## The square round button `name` takes on screen (global), or an empty rect while it is hidden.
+## (The kill feed stops short of the left fire button.)
+func button_rect(name: String) -> Rect2:
+	if not is_visible_in_tree() or not _shows(name):
+		return Rect2()
+	for b: Array in BUTTONS:
+		if b[0] == name:
+			var r := float(b[2]) * _scale() * Settings.touch_size * button_size(name) * drop_size(name)
+			var c := get_global_transform() * _centre(b)
+			return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+	return Rect2()
 
 
 ## Where button `b` sits on screen: where the player put it, else its place in BUTTONS.

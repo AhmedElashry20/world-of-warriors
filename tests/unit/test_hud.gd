@@ -314,3 +314,56 @@ func test_kill_feed_weapon_pictures() -> void:
 	check(not MatchHud.feed_has_picture(""), "nothing known: no picture")
 	for d: WeaponData in WeaponCatalog.weapons():
 		check(MatchHud.feed_has_picture(d.icon_id()), "every catalogue weapon has a feed picture (%s)" % d.id)
+
+
+## The squad's rows top-left read at a glance (PUBG Mobile's): a name size that is easy to read,
+## rows that keep apart, and the kill feed under the last row.
+func test_squad_rows_readable() -> void:
+	check(MatchHud.SQUAD_NAME_FS >= 14, "names at %d px" % MatchHud.SQUAD_NAME_FS)
+	var s := 1.5
+	var a := MatchHud.squad_row(0, 20.0, s)
+	var b := MatchHud.squad_row(1, 20.0, s)
+	check(b.position.y > a.end.y, "a gap between two rows")
+	check(a.size.y >= 28.0 * s, "a row tall enough for the name and its bar (%s)" % a.size.y)
+
+
+## The kill feed stops short of the left fire button under it: the oldest rows hide while the
+## newest fit, at least one always shows; the button sits low enough for three rows under a full
+## squad.
+func test_kill_feed_clear_of_left_fire() -> void:
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0], 2.0, 184.0, 400.0) == 3, "all three where there is room")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0, 26.0, 26.0], 2.0, 184.0, 270.0) == 3, "only the newest three above the button")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0], 2.0, 184.0, 190.0) == 1, "the newest always")
+	var fire_l: Array = []
+	for b: Array in TouchControls.BUTTONS:
+		if b[0] == "fire_l":
+			fire_l = b
+	var top: float = fire_l[1].y * 720.0 - float(fire_l[2])
+	var feed_top := MatchHud.SQUAD_TOP + 4 * MatchHud.SQUAD_STEP + 8.0
+	check(top - 6.0 >= feed_top + 3 * 26.0 + 2 * 2.0, "three feed rows under a squad of four end above the left fire button (%s vs %s)" % [feed_top + 82.0, top])
+
+
+## The spectate and killer card sits at the screen's foot (PUBG Mobile's spectate bar), not over
+## the middle where the one watched is; the weapon bar is down while fallen so it has the foot.
+func test_watch_card_at_the_foot() -> void:
+	check(HudWatch.BOTTOM + HudWatch.HEIGHT <= 160.0, "the card within the screen's lowest 160 px (%s)" % (HudWatch.BOTTOM + HudWatch.HEIGHT))
+	var w := HudWatch.new()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(w)
+	if not w.is_node_ready():
+		w._ready()
+	check(is_equal_approx(w.offset_bottom, -HudWatch.BOTTOM) and w.offset_top < w.offset_bottom, "anchored to the foot")
+	w.free()
+
+
+## The big notice (out, knocked, outside the circle, a kill) sits on the notices' panel, its band
+## red while down or outside, gold for a kill.
+func test_center_notice_tone() -> void:
+	var p := NetPlayer.new()
+	p.alive = true
+	check(RangeHud.center_tone(p, "x", false) == "", "a plain line: plain")
+	check(RangeHud.center_tone(p, "x", true) == "warn", "outside the circle: red")
+	check(RangeHud.center_tone(p, TranslationServer.translate("range.kill"), false) == "good", "a kill: gold")
+	p.alive = false
+	check(RangeHud.center_tone(p, "x", false) == "warn", "out: red")
+	p.free()
