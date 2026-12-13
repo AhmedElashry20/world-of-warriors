@@ -511,6 +511,7 @@ story.again,Play again,العب تاني
 story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths},الوقت {time}   ·   الإسقاطات {kills}   ·   السقطات {deaths}
 range.freefall,{h} m · {v} km/h — look down to dive,{h} م · {v} كم/س — بص لتحت عشان تنزل أسرع
 range.chute_open,Open the parachute [{key}],افتح الباراشوت [{key}]
+range.freefall_tip,Look down to dive,بص لتحت عشان تنزل أسرع
 story.m3.title,Noon in Al-Balad,ظهر في البلد
 story.m3.brief1,"Jeddah, the old town. The stores in Cairo held the mercenaries' papers: their next shipment comes in through Jeddah.",جدة، البلد القديمة. المخازن في القاهرة كان فيها أوراق المرتزقة: الشحنة الجاية داخلة من جدة.
 story.m3.brief2,"Their paymaster keeps his records in one of the merchants' houses, the Matbouli house.",أمين فلوسهم شايل سجلاته في واحد من بيوت التجار، بيت المتبولي.
@@ -1277,6 +1278,8 @@ touch.name_lean_l,Lean left,ميل يسار
 touch.name_lean_r,Lean right,ميل يمين
 touch.name_bag,Backpack,الشنطة
 touch.name_talk,Mic,الميكروفون
+touch.drop_jump,Jump,اقفز
+touch.drop_chute,Open the parachute,افتح الباراشوت
 settings.touch_icon_style,Button icons,شكل أيقونات الأزرار
 settings.icons_line,Thin lines,خطوط رفيعة
 settings.icons_flat,Flat,مصمتة
