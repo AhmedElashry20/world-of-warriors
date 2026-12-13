@@ -915,6 +915,10 @@ def levels_for(tags, kind, style_levels, foot_area):
         return 1, 6.0
     if kind == "fort":
         return 2, 10.0
+    # (A metro station's building with no height is its entrance pavilion, the platforms below
+    # ground: Place des Martyrs' in Algiers stood a 14 m block in the middle of the square.)
+    if tags.get("building") == "train_station" and tags.get("station") != "train" and foot_area < 2000:
+        return 1, 4.0
     # Bigger footprints in a district stand taller (shops and blocks round the old core).
     lv = style_levels + (1 if foot_area > 600 else 0) + (1 if foot_area > 1500 else 0)
     return lv, lv * LEVEL_H + 0.8
