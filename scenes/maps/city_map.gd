@@ -940,8 +940,9 @@ func _style_materials() -> Dictionary:
 		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
 		# under it, paved lanes.
 		"hijazi":
-			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"),
-				"stone": MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), "ground": "cobblestone_square"}
+			# (Its patches and roofs toned: HijaziStyle.walled.)
+			return {"wall": HijaziStyle.walled(MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"), true),
+				"stone": HijaziStyle.walled(MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), false), "ground": "cobblestone_square"}
 		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
 		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
 		# (Its own yellow bricks since 2026-12-12: styles/baghdadi.gd.)
@@ -1629,6 +1630,8 @@ func _buildings() -> void:
 	var style_baghdadi := String(data.get("style", "")) == "baghdadi"
 	if style_baghdadi:
 		_sky_roof = Color(BaghdadiStyle.ROOF.x, BaghdadiStyle.ROOF.y, BaghdadiStyle.ROOF.z)
+	if String(data.get("style", "")) == "hijazi":
+		_sky_roof = Color(HijaziStyle.ROOF.x, HijaziStyle.ROOF.y, HijaziStyle.ROOF.z)
 	var style_modern := String(data.get("style", "")) == "gulf_modern"
 	var mats := _style_materials()
 	var tools := {}
