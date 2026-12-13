@@ -153,10 +153,10 @@ const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 ## Things placed in a combat operation (see _place_loot): at most, and of those along the streets.
 ## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
-const LOOT_MAX := 1800
+const LOOT_MAX := 2200
 ## The share of the loot places left bare each match (which ones, the match's seed).
 const LOOT_BARE := 0.18
-const LOOT_STREET := 60
+const LOOT_STREET := 320
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
 ## ... within how far a model is kept at all, and how many are built in one go (each 0.3 s).
@@ -3268,6 +3268,41 @@ func crosshair_on_enemy() -> bool:
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
+## Bots are exactly as strong as the player they fight (the owner, Dec 13: "البوت قوته تكون نفس
+## قوتي، انا ضعيف هو ضعيف، انا قوي هو قوي"). Same health, same rules of every gun; on top, a bot's
+## shot at a player hurts at most what the player's own best loaded gun would (damage a second),
+## and a player's shot at a bot meets no better vest or helmet than the player's own. How hard the
+## bots are (Settings.bot_difficulty) is only in how they play: reaction, aim, awareness
+## (BotBrain.skill), never in their numbers.
+const PARITY_FLOOR := 0.45
+
+
+## The damage a second of `l`'s best gun with rounds left (0: none).
+static func gun_power(l: Loadout) -> float:
+	var best := 0.0
+	if l == null:
+		return best
+	for w: WeaponSim in l.weapons:
+		if w == null or w.data == null or w.ammo + w.reserve <= 0:
+			continue
+		best = maxf(best, w.data.damage * float(w.data.pellets) / maxf(w.data.fire_interval(), 0.01))
+	return best
+
+
+## What a bot's hit on a player is worth: the player's best gun over the bot's (at most 1; with
+## no gun the player still gets hurt, PARITY_FLOOR).
+static func parity_factor(bot: Loadout, human: Loadout) -> float:
+	var b := gun_power(bot)
+	if b <= 0.0:
+		return 1.0
+	return clampf(gun_power(human) / b, PARITY_FLOOR, 1.0)
+
+
+## The level index (0-based) of a worn vest or helmet, -1 for none.
+static func gear_cap(left: float, level: int) -> int:
+	return NetPlayer.level_of(level) - 1 if left > 0.0 else -1
+
+
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
@@ -3275,6 +3310,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A story at a level: what a mercenary's hit does to the player (1.0 at Normal).
 	if story and attacker_id != ZONE_KILLER:
 		dmg *= story.damage_factor(attacker_id, v.peer_id)
+	# Bots as strong as the player they fight (parity_factor): a bot's shot at a player hurts no
+	# more than the player's own best gun would.
+	var parity := story == null and attacker != null and attacker_id != ZONE_KILLER and attacker_id != v.peer_id
+	var bot_shoots := parity and _bots.has(attacker_id) and not _bots.has(v.peer_id)
+	var shot_at_bot := parity and _bots.has(v.peer_id) and not _bots.has(attacker_id)
+	if bot_shoots:
+		dmg *= parity_factor(attacker.loadout, v.loadout)
 	# Whoever hurts a caravan's guard is its enemy.
 	if caravan and attacker and _caravan_guards.has(v.peer_id) and not _caravan_guards.has(attacker_id):
 		_caravan_hostile[attacker_id] = true
@@ -3286,13 +3328,16 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		# (Each level its own share and wear: NetPlayer.VEST_SHARES; worn out, it is gone.)
 		if head and v.helmet > 0.0:
 			var hl := NetPlayer.level_of(v.helmet_level) - 1
-			dmg *= 1.0 - float(NetPlayer.HELMET_SHARES[hl])
+			# (A bot's helmet keeps off no more than the shooting player's own would.)
+			var hk := mini(hl, gear_cap(attacker.helmet, attacker.helmet_level)) if shot_at_bot else hl
+			dmg *= 1.0 - (float(NetPlayer.HELMET_SHARES[hk]) if hk >= 0 else 0.0)
 			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
 			if v.helmet <= 0.0:
 				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
 			var al := NetPlayer.level_of(v.armor_level) - 1
-			dmg *= 1.0 - float(NetPlayer.VEST_SHARES[al])
+			var ak := mini(al, gear_cap(attacker.armor, attacker.armor_level)) if shot_at_bot else al
+			dmg *= 1.0 - (float(NetPlayer.VEST_SHARES[ak]) if ak >= 0 else 0.0)
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
 				v.armor_level = 0
@@ -3920,12 +3965,19 @@ func _place_loot() -> void:
 					spots.append(hs["to"])
 			else:
 				spots.append(hs["to"])
+		# Street spots spread over the whole fighting area (they were the first 60 waypoints in it,
+		# all in one corner; the owner found no loot in the street, Dec 13).
 		var w: PackedVector3Array = (map as CityMap).waypoints
-		var street := 0
-		for i in range(0, w.size(), 7):
-			if street < LOOT_STREET and fight_area().grow(-2.0).has_point(Vector2(w[i].x, w[i].z)):
-				spots.append(w[i])
-				street += 1
+		var fa := fight_area().grow(-2.0)
+		var inside: Array[Vector3] = []
+		for i in w.size():
+			if fa.has_point(Vector2(w[i].x, w[i].z)):
+				inside.append(w[i])
+		var every := maxf(1.0, float(inside.size()) / LOOT_STREET)
+		var f := 0.0
+		while int(f) < inside.size():
+			spots.append(inside[int(f)])
+			f += every
 	elif map is TownMap:
 		var tw: PackedVector3Array = (map as TownMap).waypoints
 		for i in range(0, tw.size(), 2):
@@ -7190,6 +7242,7 @@ func _process_timed(dt: float) -> void:
 	_shells_falling()
 	if _fx:
 		_footsteps()
+		_punches()
 	_face_after_spawn()
 	if local_player:
 		if local_player.alive and not _was_alive:
@@ -7264,6 +7317,30 @@ static func open_facing(space: PhysicsDirectSpaceState3D, eye: Vector3, want: fl
 
 ## A step sound each stride for everyone on the ground: sand or stone from the ground under
 ## them, quieter crouched or walking, louder sprinting; our own steps quieter still.
+## Client: each player's punches heard (RangeFx.punch): a new one is the time left of a punch
+## (Loadout.punch_left) gone up since the last frame; on a body in reach, its thump too.
+var _punch_seen := {}
+func _punches() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var left := p.loadout.punch_left if p.loadout.holstered and p.alive else 0.0
+		var before: float = _punch_seen.get(id, 0.0)
+		_punch_seen[id] = left
+		if left <= before + 0.05:
+			continue
+		var eye := p.eye_position()
+		var look := Hitscan.direction(p.yaw, p.pitch)
+		var on := Vector3.INF
+		for qid in players:
+			var q: NetPlayer = players[qid]
+			if q == p or not q.alive:
+				continue
+			var body := q.eye_position() - Vector3(0.0, 0.35 if q.stance() == 0 else 0.15, 0.0)
+			if RangeFx.punch_lands(eye, look, body) and (not on.is_finite() or eye.distance_to(body) < eye.distance_to(on)):
+				on = body
+		_fx.punch(eye + look * 0.6, p == local_player, on)
+
+
 func _footsteps() -> void:
 	for id in players:
 		var p: NetPlayer = players[id]

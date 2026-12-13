@@ -48,6 +48,7 @@ var _hp_bar: ProgressBar
 var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
+var _map_frame: HudMapFrame
 var _weapon_bar: HudWeaponBar
 var _bag: HudBackpack
 var _white: ColorRect
@@ -99,6 +100,7 @@ var _where_t := 0.0
 
 var _notice_pad: Control
 var _perf: HudPerf
+var _ping: HudPing
 ## The corner where the messages and the wound notes are (_place_notes).
 var _notes: VBoxContainer
 
@@ -327,12 +329,22 @@ func _ready() -> void:
 	# The performance box (Settings.perf_stats), over everything else in its corner.
 	_perf = HudPerf.new()
 	root.add_child(_perf)
+	# The ping beside it (Settings.ping_shown): signal bars and ms, as PUBG Mobile.
+	_ping = HudPing.new()
+	_ping.session = session
+	_ping.perf = _perf
+	root.add_child(_ping)
 	# After a fall: the teammate watched, or who did it (HudWatch).
 	var watch := HudWatch.new()
 	watch.session = session
 	root.add_child(watch)
 	var minimap := HudMinimap.new()
 	minimap.session = session
+	# The whole map's frame (the game dimmed, the bar over it), under the map itself.
+	_map_frame = HudMapFrame.new()
+	_map_frame.session = session
+	_map_frame.minimap = minimap
+	root.add_child(_map_frame)
 	root.add_child(minimap)
 	_minimap = minimap
 	_where = UIKit.label("", &"Caption", false)
@@ -452,7 +464,7 @@ func _on_hit(head: bool, killed: bool) -> void:
 	_hit_t = HITMARK_TIME
 	_hit_head = head
 	_hit_kill = killed
-	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -3.0 if killed else -6.0)
+	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
 		_center.text = tr("range.kill")
 		_notice_t = 1.2
@@ -827,7 +839,8 @@ func _process_timed(dt: float) -> void:
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
 	var ping: int = session.ping_ms()
-	if ping >= 0:
+	# (The ping has its own box when that is shown, HudPing.)
+	if ping >= 0 and not Settings.ping_shown:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
 	if session.line_silent() > session.WEAK_LINE:
@@ -920,6 +933,8 @@ func touch_tap(at: Vector2) -> bool:
 	var t: TouchControls = session.touch
 	if t == null:
 		return false
+	if _map_frame and _map_frame.tap_at(at):
+		return true
 	if _minimap and _minimap.visible and not _minimap.full and _minimap.get_global_rect().has_point(at):
 		toggle_map()
 		return true
@@ -1071,9 +1086,11 @@ func _draw_overlay() -> void:
 	if _hit_t > 0.0:
 		var t := _hit_t / HITMARK_TIME
 		var col := Color(1.0, 0.25, 0.2, t) if _hit_kill else (Color(1.0, 0.85, 0.3, t) if _hit_head else Color(1, 1, 1, t))
-		var inner := 6.0 + (1.0 - t) * 4.0
-		var outer := inner + (13.0 if _hit_kill else 9.0)
-		var width := 3.0 if _hit_kill or _hit_head else 2.0
+		# (Larger on a phone's screen: at 2400x1080 the v14 marks were too small to feel, Dec 13.)
+		var k := maxf(1.0, _crosshair.size.y / 720.0) * (1.35 if DisplayServer.is_touchscreen_available() else 1.0)
+		var inner := (6.0 + (1.0 - t) * 4.0) * k
+		var outer := inner + (13.0 if _hit_kill else 9.0) * k
+		var width := (3.0 if _hit_kill or _hit_head else 2.0) * k
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var n := d.normalized()
 			_crosshair.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, 0.4 * t), width + 2.0)

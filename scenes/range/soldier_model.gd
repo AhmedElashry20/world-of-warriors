@@ -463,6 +463,9 @@ func _process(delta: float) -> void:
 	var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
 	_far_shadows(d2)
 	var every := anim_every(d2)
+	# (Behind the eye and not at its elbow: as the farthest, only its shadow can be seen. Dec 13.)
+	if cam != null and d2 > 100.0 and (global_position - cam.global_position).dot(-cam.global_basis.z) < 0.0:
+		every = maxi(every, 5)
 	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
@@ -653,9 +656,24 @@ const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
 ## ground to drag the body (from the aim pivot, which lying stays level).
 const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
 ## The weapon put away (Loadout.holstered): the fists up before the chin, the left a little ahead,
-## as a boxer's guard (from the aim pivot).
-const FIST_RIGHT := Vector3(0.13, 0.08, -0.3)
-const FIST_LEFT := Vector3(-0.11, 0.12, -0.36)
+## as a boxer's guard (from the aim pivot): up at the chin, the elbows in (they sat at the chest).
+const FIST_RIGHT := Vector3(0.12, 0.14, -0.3)
+const FIST_LEFT := Vector3(-0.1, 0.17, -0.36)
+## Putting the weapon away for the fists (STOW_TIME s): the right hand goes back over the right
+## shoulder (STOW_REACH at the middle, as slinging the weapon onto the back) while both come from the
+## grip up into the guard (the hands jumped from the weapon to the guard at once).
+const STOW_TIME := 0.45
+const STOW_REACH := Vector3(0.1, 0.02, 0.38)
+var _stow := 0.0
+
+
+## The hands' places putting the weapon away, `t` of the way (0..1): [right, left], from the aim
+## pivot, from the grip to the guard, the right hand out over the shoulder on the way.
+static func stow_hands(t: float) -> Array:
+	t = clampf(t, 0.0, 1.0)
+	var k := smoothstep(0.0, 1.0, t)
+	var pivot := Vector3(0.0, 1.4, 0.0)
+	return [(RIGHT_HAND - pivot).lerp(FIST_RIGHT, k) + STOW_REACH * sin(PI * t), (LEFT_HAND - pivot).lerp(FIST_LEFT, k)]
 const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
 ## ... and crawling so, the left hand reaches ahead lifted and pulls back on the ground, in step
 ## with the knees (ProneCrawl's phase): DOWNED_REACH each way, lifted DOWNED_HAND_LIFT going ahead.
@@ -670,11 +688,18 @@ var _empty_handed := false
 var _on_lines := false
 var _wounded := false
 var _fists := false
+## How far up the guard is (0..1), raised over 1 / GUARD_RATE s; the share of the look's pitch the
+## fists follow.
+var _guard_seen := 0.0
+const GUARD_RATE := 6.0
+const GUARD_PITCH := 0.5
 
 
 func set_empty_handed(on: bool, lines := false, wounded := false, fists := false) -> void:
 	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded and fists == _fists):
 		return
+	# (From the weapon in the hands to the fists: put away over STOW_TIME.)
+	_stow = 1.0 if on and fists and not _empty_handed and not lines and not wounded else (_stow if on and fists else 0.0)
 	_empty_handed = on
 	_on_lines = lines
 	_wounded = wounded
@@ -1046,9 +1071,13 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# `counter_tilt` keeps it level when the whole model lies down (prone). Sliding, the body
 		# leans back near the ground: the rifle comes down to its chest.
 		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0) - _clip_drop, 0.0)
-		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
+		# The fists up (the weapon put away) are held as a raised weapon is: not at the low ready (it
+		# pitched them down to the belly), following half the look's pitch.
+		_guard_seen = move_toward(_guard_seen, 1.0 if _fists and _empty_handed else 0.0, get_process_delta_time() * GUARD_RATE)
+		var up := maxf(ease(raised, -1.8), ease(_guard_seen, -1.6))
+		var low := -LOW_READY * (1.0 - up)
 		var low_ready := LOW_READY + (float(manner["carry"]) if not manner.is_empty() else 0.0)
-		rot.x = lerpf(-low_ready, pitch, ease(raised, -1.8)) + counter_tilt
+		rot.x = lerpf(-low_ready, pitch * lerpf(1.0, GUARD_PITCH, _guard_seen), up) + counter_tilt
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
 		var pos := shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
@@ -1224,7 +1253,7 @@ func _apply_twist() -> void:
 	# (A tactical clip's own chest turn squared back, CHEST_SQUARE of it, and its head to the aim.)
 	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST + action_turn(_arm, _arm_amount) - _clip_chest * CHEST_SQUARE
 	_twist_mod.head_yaw = _blade - (_clip_head - _clip_chest * CHEST_SQUARE) + _glance()
-	_twist_mod.bend = _bend
+	_twist_mod.bend = _bend + action_lean(_arm, _arm_amount)
 	_twist_mod.side = side_bend
 	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD * (FLINCH_WITH_CLIPS if _has_hit else 1.0) + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
 	_twist_mod.head_roll = _head.y
@@ -1269,6 +1298,24 @@ static func action_turn(arm: String, amount: float) -> float:
 			return COOK_TURN * ease(clampf(amount, 0.0, 1.0), -1.6)
 		"throw":
 			return THROW_TURN * ease(clampf(amount, 0.0, 1.0), -1.6)
+		"punch":
+			return PUNCH_TURN * clampf(amount, 0.0, 1.0)
+		"punch_l":
+			return -PUNCH_TURN * clampf(amount, 0.0, 1.0)
+	return 0.0
+
+
+## A punch is thrown from the hips: the chest turns into it (the punching shoulder forward,
+## PUNCH_TURN radians at full reach) and leans in over the front foot (PUNCH_LEAN); the arm alone
+## shot out from a square chest, like a piston.
+const PUNCH_TURN := 0.38
+const PUNCH_LEAN := 0.14
+
+
+## The spine's lean for move `arm` `amount` of the way (radians, back +).
+static func action_lean(arm: String, amount: float) -> float:
+	if arm == "punch" or arm == "punch_l":
+		return -PUNCH_LEAN * clampf(amount, 0.0, 1.0)
 	return 0.0
 
 
@@ -1300,8 +1347,8 @@ const ACTION_HANDS := {
 	"revive": [Vector3(0.07, 0.92, -0.58), Vector3(-0.09, 0.92, -0.54)],
 	# A punch with the weapon put away (Loadout.punch_*): the right fist out at the face ahead, or the
 	# left (the other hand stays up in the guard).
-	"punch": [Vector3(0.05, 1.5, -0.64), Vector3()],
-	"punch_l": [Vector3(), Vector3(-0.04, 1.52, -0.66)],
+	"punch": [Vector3(0.05, 1.55, -0.66), Vector3()],
+	"punch_l": [Vector3(), Vector3(-0.04, 1.56, -0.68)],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -1325,6 +1372,11 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	if _stow > 0.0:
+		_stow = maxf(_stow - get_process_delta_time() / STOW_TIME, 0.0)
+		var st := stow_hands(1.0 - _stow)
+		_right_target.position = st[0]
+		_left_target.position = st[1]
 	if _wounded and _prone_crawl_mod and _downed_seen > 0.0:
 		_left_target.position += downed_stroke(_prone_crawl_mod.phase, _prone_crawl_mod.amount * _downed_seen)
 	# Falling free: the hands up beside the head, the elbows out (the box position).

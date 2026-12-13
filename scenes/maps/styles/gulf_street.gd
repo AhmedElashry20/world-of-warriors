@@ -24,6 +24,9 @@ const LITTER_EVERY := 2.6
 const REACH := 30.0
 ## Drawn in squares this many metres a side, each to FAR (m) from its middle.
 const TILE := 120.0
+const WET_TILE := 100.0
+## The play area's water while dress runs (wet_tiles).
+static var _water := {}
 const FAR := 160.0
 
 const POLE := Color(0.42, 0.44, 0.46)
@@ -42,6 +45,7 @@ static func dress(map: Node3D) -> Dictionary:
 	map._index_streets()
 	var pc: Vector2 = map.play_centre()
 	var area := Rect2(pc - map.play_half(), map.play_half() * 2.0).grow(REACH)
+	_water = wet_tiles(map, area.grow(2.0))
 	var stuff := SurfaceTool.new()
 	stuff.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var plates := SurfaceTool.new()
@@ -157,7 +161,7 @@ static func dress(map: Node3D) -> Dictionary:
 ## Adds `parts` ([arrays, the colour for vertices with none, the UV for those with none]) as one
 ## mesh per TILE square, each drawn to FAR from its middle: a range is measured from the middle of
 ## what a mesh holds, and one mesh for the whole area went out of sight at its edges.
-static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void:
+static func _add(map: Node3D, parts: Array, name: String, mat: Material, far := FAR, tile := TILE) -> void:
 	var tiles := {}
 	for part: Array in parts:
 		var arrays: Array = part[0]
@@ -170,7 +174,7 @@ static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void
 		for i in range(0, count - 2, 3):
 			var j := [ix[i], ix[i + 1], ix[i + 2]] if not ix.is_empty() else [i, i + 1, i + 2]
 			var mid := (vs[j[0]] + vs[j[1]] + vs[j[2]]) / 3.0
-			var key := Vector2i(floori(mid.x / TILE), floori(mid.z / TILE))
+			var key := Vector2i(floori(mid.x / tile), floori(mid.z / tile))
 			if not tiles.has(key):
 				tiles[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
 			# (Packed arrays are copied out of an Array: filled here and put back.)
@@ -179,6 +183,8 @@ static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void
 			var tn: PackedVector3Array = t[1]
 			var tc: PackedColorArray = t[2]
 			var tu: PackedVector2Array = t[3]
+			# (Let go of the Array's copies first, or each append copies the whole array.)
+			t.fill(null)
 			for k: int in j:
 				tv.append(vs[k])
 				tn.append(ns[k])
@@ -200,9 +206,39 @@ static func _add(map: Node3D, parts: Array, name: String, mat: Material) -> void
 		mi.name = "%s_%d_%d" % [name, key.x, key.y]
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = FAR
+		mi.visibility_range_end = far
 		mi.visibility_range_end_margin = 10.0
 		map.add_child(mi)
+
+
+## The map's deep water within `area`, cut into `tile` metre squares: {square: [[box, piece], ...]}.
+## A sea outline can run to thousands of points; tested at every probe, it is most of a step's time.
+static func wet_tiles(map: Node3D, area: Rect2, tile := WET_TILE) -> Dictionary:
+	var tiles := {}
+	for e: Array in map._deep_water:
+		var box: Rect2 = e[0]
+		if not box.intersects(area):
+			continue
+		var cut := box.intersection(area)
+		for x in range(floori(cut.position.x / tile), ceili(cut.end.x / tile)):
+			for y in range(floori(cut.position.y / tile), ceili(cut.end.y / tile)):
+				var o := Vector2(x, y) * tile
+				var square := PackedVector2Array([o, o + Vector2(tile, 0), o + Vector2(tile, tile), o + Vector2(0, tile)])
+				# (Outlines without holes: their pieces in a square have none either.)
+				for piece: PackedVector2Array in Geometry2D.intersect_polygons(e[1], square):
+					var key := Vector2i(x, y)
+					if not tiles.has(key):
+						tiles[key] = []
+					(tiles[key] as Array).append([CityMap._ring_box(piece), piece])
+	return tiles
+
+
+## Whether `p` is in the water of `wet_tiles` (built with the same `tile`).
+static func wet(tiles: Dictionary, p: Vector2, tile := WET_TILE) -> bool:
+	for e: Array in tiles.get(Vector2i(floori(p.x / tile), floori(p.y / tile)), []):
+		if (e[0] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
 
 
 ## True once every `every` metres along a street walked in `step` metre steps.
@@ -225,7 +261,7 @@ static func _clear(map: Node3D, p: Vector2, r: float, street: int, walk: bool) -
 		return false
 	if map._by_a_door(p) or map._in_a_car(p, r) or map._by_a_prop(p, r + 0.6):
 		return false
-	if map._in_water(p):
+	if wet(_water, p):
 		return false
 	if walk:
 		return not map._on_street(p)

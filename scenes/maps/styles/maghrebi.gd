@@ -719,3 +719,600 @@ static func car_paints(city: String) -> Array:
 		list.append(Color(0.92, 0.74, 0.14))
 		list.append(Color(0.92, 0.74, 0.14))
 	return list
+
+
+# --- The seafront where a player lands (Tripoli's corniche and its old harbour)
+
+## Each bank of the water inside the fighting area (and SEA_REACH past it), in pieces SEA_STEP long:
+## the open sea's faced with a sea wall, its coping and a painted iron railing, broken rocks piled
+## in the water below, and a paved promenade behind it with benches toward the sea, lamps, bins and
+## now and then a tea kiosk with plastic tables; a closed harbour's (smaller than HARBOUR_AREA) with
+## a stone quay, iron bollards, crates and nets, and wooden fishing boats moored bow-in. Not where a
+## street meets the bank or a house stands on it. Solid where it stands up (railing, benches,
+## kiosks, lamps, boats) on the server too; drawn in FLAT_CHUNK squares, SEA_FAR off at most.
+const SEA_REACH := 30.0
+const SEA_STEP := 3.0
+const SEA_FAR := 520.0
+const PROMENADE_W := 5.0
+const COPING_W := 0.7
+const COPING_Y := 0.35
+const HARBOUR_AREA := 200000.0
+const WATER_MIN := 5000.0
+const SEA_WALL := Color(0.48, 0.46, 0.42)
+const COPING := Color(0.72, 0.7, 0.65)
+const PAVING := [Color(0.58, 0.54, 0.47), Color(0.5, 0.33, 0.27)]
+const TILE := 1.5
+const PAVING_BAND := Color(0.44, 0.31, 0.24)
+const RAIL_POST := Color(0.84, 0.84, 0.81)
+const RAIL_BAR := Color(0.12, 0.4, 0.55)
+const ROCKS := [Color(0.4, 0.38, 0.35), Color(0.47, 0.44, 0.4), Color(0.33, 0.31, 0.29), Color(0.52, 0.49, 0.44), Color(0.38, 0.34, 0.29)]
+const LAMP_IRON := Color(0.1, 0.16, 0.13)
+const BENCH_WOOD := Color(0.5, 0.33, 0.2)
+const BIN_GREEN := Color(0.18, 0.36, 0.25)
+const KIOSK_PAINT := [[Color(0.92, 0.9, 0.84), Color(0.14, 0.42, 0.6)], [Color(0.9, 0.86, 0.74), Color(0.2, 0.45, 0.3)],
+	[Color(0.95, 0.93, 0.88), Color(0.62, 0.18, 0.14)]]
+const PLASTIC := [Color(0.94, 0.94, 0.92), Color(0.75, 0.15, 0.12), Color(0.16, 0.32, 0.62), Color(0.94, 0.94, 0.92)]
+const QUAY_STONE := Color(0.55, 0.5, 0.42)
+const QUAY_PAVING := Color(0.5, 0.46, 0.4)
+const BOLLARD := Color(0.12, 0.1, 0.09)
+## Fishing boats: [hull, band along the gunwale, trim], as Tripoli's are painted.
+const BOAT_PAINT := [[Color(0.93, 0.93, 0.9), Color(0.14, 0.4, 0.66), Color(0.75, 0.16, 0.12)],
+	[Color(0.16, 0.38, 0.62), Color(0.93, 0.93, 0.9), Color(0.85, 0.65, 0.15)],
+	[Color(0.93, 0.93, 0.9), Color(0.2, 0.5, 0.3), Color(0.14, 0.4, 0.66)],
+	[Color(0.85, 0.3, 0.18), Color(0.93, 0.93, 0.9), Color(0.14, 0.3, 0.55)],
+	[Color(0.93, 0.9, 0.82), Color(0.75, 0.16, 0.12), Color(0.2, 0.2, 0.2)]]
+const BOAT_WOOD := Color(0.55, 0.4, 0.26)
+const NETS := [Color(0.2, 0.36, 0.22), Color(0.85, 0.42, 0.12), Color(0.2, 0.3, 0.55)]
+
+
+static func seafront(map: CityMap) -> Dictionary:
+	var counts := {"wall_m": 0.0, "quay_m": 0.0, "benches": 0, "lamps": 0, "kiosks": 0, "boats": 0, "rocks": 0, "paved_m": 0.0, "trees": 0}
+	var segs: Array = CityMap.GulfStyle._street_segments(map, map._play_centre, map.area_half * 1.5 + 80.0)
+	var body := StaticBody3D.new()
+	body.name = "Seafront"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var tools := {}
+	var reach := map.area_half + SEA_REACH
+	for e: Array in map._deep_water:
+		var ring: PackedVector2Array = e[1]
+		var area := absf(_ring_area(ring))
+		# (A fountain's basin or a pond is no harbour: Algiers' square has one.)
+		if area < WATER_MIN:
+			continue
+		var harbour := area < HARBOUR_AREA
+		var carry := 0.0
+		var k := 0
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var length := a.distance_to(b)
+			if length < 0.5:
+				continue
+			var d := (b - a) / length
+			var t := -carry
+			while t + SEA_STEP <= length:
+				var p0 := a + d * maxf(t, 0.0)
+				var p1 := a + d * (t + SEA_STEP)
+				t += SEA_STEP
+				var mid := (p0 + p1) * 0.5
+				if absf(mid.x - map._play_centre.x) > reach or absf(mid.y - map._play_centre.y) > reach:
+					continue
+				var n := Vector2(-d.y, d.x)
+				if map._in_water(mid + n * 2.0):
+					n = -n
+				if map._in_water(mid + n * 2.0) or not map._in_water(mid - n * 2.0):
+					continue
+				if CityMap.GulfStyle._near_street(segs, mid + n * 1.5, 0.5) or map._in_building(mid + n * 1.5):
+					continue
+				k += 1
+				var hp := posmod(hash(Vector2i(roundi(mid.x * 2.0), roundi(mid.y * 2.0))), 1000003)
+				var key := Vector2i(floori(mid.x / CityMap.FLAT_CHUNK), floori(mid.y / CityMap.FLAT_CHUNK))
+				var st: SurfaceTool = null
+				if not map.server_only:
+					if not tools.has(key):
+						var s2 := SurfaceTool.new()
+						s2.begin(Mesh.PRIMITIVE_TRIANGLES)
+						tools[key] = s2
+					st = tools[key]
+				if harbour:
+					_quay_piece(map, st, body, p0, p1, d, n, k, hp, counts)
+				else:
+					_sea_piece(map, st, body, segs, p0, p1, d, n, k, hp, counts)
+			carry = length - t
+	_boulevards(map, tools, body, segs, counts)
+	if map.server_only:
+		return counts
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.88
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for key: Vector2i in tools:
+		var st: SurfaceTool = tools[key]
+		st.set_material(m)
+		var mi := MeshInstance3D.new()
+		mi.name = "Seafront_%d_%d" % [key.x, key.y]
+		mi.mesh = st.commit()
+		mi.visibility_range_end = SEA_FAR
+		map.add_child(mi)
+	return counts
+
+
+static func _ring_area(ring: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
+
+
+static func _v3(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+static func _solid(body: StaticBody3D, at: Vector3, size: Vector3, yaw: float) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	body.add_child(shape)
+
+
+## A piece of the open sea's bank: the wall, its coping and railing, the rocks, the promenade.
+static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: Array, p0: Vector2, p1: Vector2,
+		d: Vector2, n: Vector2, k: int, hp: int, counts: Dictionary) -> void:
+	var mid := (p0 + p1) * 0.5
+	var d3 := Vector3(d.x, 0.0, d.y)
+	var n3 := Vector3(n.x, 0.0, n.y)
+	var yaw := atan2(d.x, d.y)
+	counts["wall_m"] += SEA_STEP
+	# The railing, solid along the coping (a little past the piece's ends, so no gap is left).
+	_solid(body, _v3(mid + n * (COPING_W * 0.5), 0.75), Vector3(0.3, 1.5, SEA_STEP + 0.1), yaw)
+	# How deep the promenade can be here: short of a street or a house behind it.
+	var w := PROMENADE_W
+	while w > 1.5 and (CityMap.GulfStyle._near_street(segs, mid + n * (COPING_W + w), 0.2) or map._in_building(mid + n * (COPING_W + w))):
+		w -= 0.5
+	# Benches toward the sea, a lamp, a bin (solid where they stand).
+	var back := COPING_W + w
+	if k % 8 == 0 and w >= 3.0:
+		_solid(body, _v3(mid + n * (COPING_W + 1.6), 0.45), Vector3(1.9, 0.9, 0.6), yaw + PI * 0.5)
+		counts["benches"] += 1
+	if k % 10 == 5:
+		_solid(body, _v3(mid + n * (back - 0.35), 2.0), Vector3(0.2, 4.0, 0.2), yaw)
+		counts["lamps"] += 1
+	var kiosk := k % 40 == 20 and w >= 4.0
+	var kc := mid + n * (back + 1.6)
+	if kiosk and (map._in_building(kc) or CityMap.GulfStyle._near_street(segs, kc, 1.6) or map._in_water(kc)):
+		kiosk = false
+	if kiosk:
+		_solid(body, _v3(kc, 1.35), Vector3(2.6, 2.7, 2.6), yaw)
+		counts["kiosks"] += 1
+	if st == null:
+		return
+	# The wall's face into the water, the coping's top and its land-side lip.
+	var w0 := p0 - n * 0.05
+	var w1 := p1 - n * 0.05
+	map._tri(st, _v3(w0, -1.4), _v3(w1, -1.4), _v3(w1, COPING_Y), SEA_WALL.darkened(0.1))
+	map._tri(st, _v3(w0, -1.4), _v3(w1, COPING_Y), _v3(w0, COPING_Y), SEA_WALL.darkened(0.1))
+	var c0 := p0 + n * COPING_W
+	var c1 := p1 + n * COPING_W
+	map._tri(st, _v3(w0, COPING_Y), _v3(w1, COPING_Y), _v3(c1, COPING_Y), COPING)
+	map._tri(st, _v3(w0, COPING_Y), _v3(c1, COPING_Y), _v3(c0, COPING_Y), COPING)
+	map._tri(st, _v3(c0, COPING_Y), _v3(c1, COPING_Y), _v3(c1, 0.0), SEA_WALL)
+	map._tri(st, _v3(c0, COPING_Y), _v3(c1, 0.0), _v3(c0, 0.0), SEA_WALL)
+	# The railing: white posts every 1.5 m, two blue bars.
+	var rail := mid + n * (COPING_W * 0.4)
+	for s: float in [-0.75, 0.75]:
+		_box(map, st, _v3(rail + d * s, COPING_Y), d3, n3, Vector3(0.06, 1.0, 0.06), RAIL_POST)
+	_box(map, st, _v3(rail, COPING_Y + 0.95), d3, n3, Vector3(SEA_STEP, 0.06, 0.07), RAIL_BAR)
+	_box(map, st, _v3(rail, COPING_Y + 0.5), d3, n3, Vector3(SEA_STEP, 0.04, 0.04), RAIL_BAR)
+	# The promenade's paving (a darker band along its back), a little over the ground.
+	# (In squares TILE across, two tones by turns, as the corniche's are laid.)
+	var y := 0.05
+	var rows := maxi(1, roundi((w - 0.4) / TILE))
+	var across := (w - 0.4) / rows
+	for j in 2:
+		var u0 := c0.lerp(c1, j * 0.5)
+		var u1 := c0.lerp(c1, (j + 1) * 0.5)
+		for r in rows:
+			var pv: Color = PAVING[(k * 2 + j + r) % 2]
+			var e0 := n * (r * across)
+			var e1 := n * ((r + 1) * across)
+			map._tri(st, _v3(u0 + e0, y), _v3(u1 + e0, y), _v3(u1 + e1, y), pv)
+			map._tri(st, _v3(u0 + e0, y), _v3(u1 + e1, y), _v3(u0 + e1, y), pv)
+	map._tri(st, _v3(c0 + n * (w - 0.4), y), _v3(c1 + n * (w - 0.4), y), _v3(c1 + n * w, y), PAVING_BAND)
+	map._tri(st, _v3(c0 + n * (w - 0.4), y), _v3(c1 + n * w, y), _v3(c0 + n * w, y), PAVING_BAND)
+	# Broken rocks heaped in the water below the wall.
+	for r in 3 + hp % 2:
+		var rr := posmod(hash(Vector3i(hp, r, 11)), 1000000)
+		var at := mid + d * ((float(rr % 100) / 100.0 - 0.5) * SEA_STEP) - n * (0.6 + float((rr / 100) % 26) / 10.0)
+		_rock(map, st, at, 0.4 + float((rr / 3000) % 55) / 100.0, rr)
+		counts["rocks"] += 1
+	if k % 8 == 0 and w >= 3.0:
+		_bench(map, st, mid + n * (COPING_W + 1.6), d3, n3)
+	if k % 10 == 5:
+		_post_lamp(map, st, mid + n * (back - 0.35), d3, -n3)
+	if k % 6 == 3:
+		var bin := mid + d * 1.0 + n * (back - 0.35)
+		_box(map, st, _v3(bin, y), d3, n3, Vector3(0.45, 0.8, 0.45), BIN_GREEN)
+		_box(map, st, _v3(bin, y + 0.8), d3, n3, Vector3(0.5, 0.06, 0.5), BIN_GREEN.darkened(0.3))
+		if (hp / 7) % 3 == 0:
+			_bag(map, st, _v3(bin + n * 0.5 + d * 0.2, y), 0.22, Color(0.1, 0.1, 0.1))
+	if kiosk:
+		_kiosk(map, st, kc, d3, n3, hp)
+		# Its plastic tables out on the promenade toward the sea.
+		for j in 2:
+			var tc := mid + d * (float(j) * 2.6 - 1.3 + 0.0) + n * (COPING_W + w * 0.5)
+			_table(map, st, tc, d3, n3, hp + j * 31, j == 0)
+
+
+## A broken rock in the water: a squat, uneven eight-sided lump, its top `r` up out of the water.
+static func _rock(map: CityMap, st: SurfaceTool, at: Vector2, r: float, rr: int) -> void:
+	var col: Color = ROCKS[rr % ROCKS.size()]
+	var turn := float(rr % 628) / 100.0
+	var low: Array[Vector3] = []
+	var high: Array[Vector3] = []
+	for s in 8:
+		var ang := turn + TAU * s / 8.0
+		var k := 0.75 + float((rr / (s + 2)) % 50) / 100.0
+		low.append(Vector3(at.x + cos(ang) * r * k * 1.2, -0.6, at.y + sin(ang) * r * k * 1.2))
+		high.append(Vector3(at.x + cos(ang + 0.3) * r * k * 0.7, r * 0.55 + float((rr / (s + 5)) % 20) / 100.0, at.y + sin(ang + 0.3) * r * k * 0.7))
+	var tip := Vector3(at.x, r * 0.75, at.y)
+	for s in 8:
+		var t := (s + 1) % 8
+		map._tri(st, low[s], high[s], high[t], col)
+		map._tri(st, low[s], high[t], low[t], col.darkened(0.08))
+		map._tri(st, high[s], tip, high[t], col.lightened(0.07))
+
+
+## A bench: two iron ends, a wooden seat and back, its back to the land (`n3` toward the land).
+static func _bench(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3) -> void:
+	var c := _v3(at, 0.05)
+	for s: float in [-0.85, 0.85]:
+		_box(map, st, c + d3 * s, d3, n3, Vector3(0.07, 0.45, 0.5), LAMP_IRON)
+		_box(map, st, c + d3 * s + n3 * 0.22, d3, n3, Vector3(0.07, 0.85, 0.07), LAMP_IRON)
+	for j in 3:
+		_box(map, st, c + Vector3.UP * 0.43 + n3 * (-0.16 + j * 0.15), d3, n3, Vector3(1.9, 0.04, 0.12), BENCH_WOOD.darkened(j * 0.05))
+	for j in 2:
+		_box(map, st, c + Vector3.UP * (0.6 + j * 0.18) + n3 * 0.25, d3, n3, Vector3(1.9, 0.12, 0.04), BENCH_WOOD)
+
+
+## A promenade lamp: a dark green post, its crook over the walk (`out3`) and a lantern on it.
+static func _post_lamp(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, out3: Vector3) -> void:
+	var c := _v3(at, 0.05)
+	_box(map, st, c, d3, out3, Vector3(0.32, 0.4, 0.32), LAMP_IRON)
+	_box(map, st, c, d3, out3, Vector3(0.12, 4.0, 0.12), LAMP_IRON)
+	_box(map, st, c + Vector3.UP * 3.9 + out3 * 0.35, d3, out3, Vector3(0.06, 0.06, 0.75), LAMP_IRON)
+	var head := c + Vector3.UP * 3.45 + out3 * 0.7
+	_box(map, st, head, d3, out3, Vector3(0.3, 0.4, 0.3), Color(0.95, 0.88, 0.62))
+	_box(map, st, head + Vector3.UP * 0.4, d3, out3, Vector3(0.4, 0.08, 0.4), LAMP_IRON)
+
+
+## A tea kiosk: a painted box with its hatch open toward the sea (`n3` toward the land), a flat roof
+## over, the trim along its top and a blank sign band.
+static func _kiosk(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3, hp: int) -> void:
+	var paint: Array = KIOSK_PAINT[hp % KIOSK_PAINT.size()]
+	var c := _v3(at, 0.0)
+	_box(map, st, c, d3, n3, Vector3(2.6, 2.7, 2.6), paint[0])
+	_box(map, st, c + Vector3.UP * 2.7, d3, n3, Vector3(3.3, 0.14, 3.3), paint[1])
+	_box(map, st, c + Vector3.UP * 2.2, d3, n3, Vector3(2.66, 0.45, 2.66), paint[1])
+	# The hatch: the dark inside, the counter, the flap propped up over it.
+	var face := c - n3 * 1.31
+	map._face(st, face + Vector3.UP * 1.45, -n3, Vector3.UP, 0.95, 0.5, DARK_INSIDE)
+	_box(map, st, face + Vector3.UP * 0.92 - n3 * 0.15, d3, n3, Vector3(2.0, 0.06, 0.32), paint[1].lightened(0.2))
+	_box(map, st, face + Vector3.UP * 2.05 - n3 * 0.35, d3, n3, Vector3(2.0, 0.05, 0.7), paint[1])
+	# A cooler and a stack of crates by it.
+	_box(map, st, c + d3 * 1.75 - n3 * 0.6, d3, n3, Vector3(0.7, 0.85, 0.6), Color(0.85, 0.85, 0.85))
+	_box(map, st, c - d3 * 1.7 - n3 * 0.3, d3, n3, Vector3(0.5, 0.3, 0.4), Color(0.2, 0.45, 0.25))
+	_box(map, st, c - d3 * 1.7 - n3 * 0.3 + Vector3.UP * 0.3, d3, n3, Vector3(0.5, 0.3, 0.4), Color(0.75, 0.2, 0.15))
+
+
+## A plastic table with its chairs round it, and now and then a sunshade over it.
+static func _table(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3, hp: int, shade: bool) -> void:
+	var col: Color = PLASTIC[hp % PLASTIC.size()]
+	var c := _v3(at, 0.05)
+	_box(map, st, c, d3, n3, Vector3(0.08, 0.7, 0.08), col.darkened(0.1))
+	_box(map, st, c + Vector3.UP * 0.7, d3, n3, Vector3(0.8, 0.04, 0.8), col)
+	for s in 3 + hp % 2:
+		var ang := TAU * s / 4.0 + 0.3
+		var u := d3 * cos(ang) + n3 * sin(ang)
+		var v := Vector3.UP.cross(u)
+		var ch := c + u * 0.7
+		var cc: Color = PLASTIC[(hp / 3 + s) % PLASTIC.size()]
+		_box(map, st, ch, v, u, Vector3(0.42, 0.42, 0.42), cc)
+		_box(map, st, ch + Vector3.UP * 0.42 + u * 0.19, v, u, Vector3(0.42, 0.42, 0.05), cc)
+	if shade:
+		var top := c + Vector3.UP * 2.3
+		_box(map, st, c, d3, n3, Vector3(0.04, 2.3, 0.04), Color(0.8, 0.8, 0.78))
+		var cloth: Color = [Color(0.85, 0.2, 0.15), Color(0.95, 0.95, 0.92), Color(0.15, 0.4, 0.7)][hp % 3]
+		for s in 8:
+			var a0 := TAU * s / 8.0
+			var a1 := TAU * (s + 1) / 8.0
+			var e0 := c + Vector3(cos(a0) * 1.2, 1.95, sin(a0) * 1.2)
+			var e1 := c + Vector3(cos(a1) * 1.2, 1.95, sin(a1) * 1.2)
+			map._tri(st, top, e0, e1, cloth if s % 2 == 0 else Color(0.95, 0.95, 0.92))
+
+
+## A piece of the closed harbour's bank: the quay's wall and paving, a bollard, crates and nets, and
+## the fishing boats moored bow-in to it.
+static func _quay_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, p0: Vector2, p1: Vector2,
+		d: Vector2, n: Vector2, k: int, hp: int, counts: Dictionary) -> void:
+	var mid := (p0 + p1) * 0.5
+	var d3 := Vector3(d.x, 0.0, d.y)
+	var n3 := Vector3(n.x, 0.0, n.y)
+	var yaw := atan2(d.x, d.y)
+	counts["quay_m"] += SEA_STEP
+	var boat := hp % 5 != 0
+	var length := 5.0 + float(hp % 17) / 10.0
+	var bc := mid - n * (length * 0.5 + 0.5)
+	var surface := CityMap.water_level_at(100.0)
+	if boat and not map._in_water(bc - n * (length * 0.5 + 0.5)):
+		boat = false
+	if boat:
+		_solid(body, _v3(bc, surface + 0.1), Vector3(1.9, 0.9, length * 0.9), yaw + PI * 0.5)
+		counts["boats"] += 1
+	if k % 3 == 0:
+		_solid(body, _v3(mid + n * 0.5, 0.35), Vector3(0.4, 0.7, 0.4), yaw)
+	var crates := k % 7 == 3 and not map._in_building(mid + n * 3.0)
+	if crates:
+		_solid(body, _v3(mid + n * 2.6, 0.4), Vector3(1.6, 0.8, 1.1), yaw)
+	if st == null:
+		return
+	var w0 := p0 - n * 0.05
+	var w1 := p1 - n * 0.05
+	var top := 0.3
+	map._tri(st, _v3(w0, -1.4), _v3(w1, -1.4), _v3(w1, top), QUAY_STONE.darkened(0.2))
+	map._tri(st, _v3(w0, -1.4), _v3(w1, top), _v3(w0, top), QUAY_STONE.darkened(0.2))
+	var c0 := p0 + n * 0.6
+	var c1 := p1 + n * 0.6
+	map._tri(st, _v3(w0, top), _v3(w1, top), _v3(c1, top), QUAY_STONE)
+	map._tri(st, _v3(w0, top), _v3(c1, top), _v3(c0, top), QUAY_STONE)
+	map._tri(st, _v3(c0, top), _v3(c1, top), _v3(c1, 0.05), QUAY_STONE.darkened(0.1))
+	map._tri(st, _v3(c0, top), _v3(c1, 0.05), _v3(c0, 0.05), QUAY_STONE.darkened(0.1))
+	var q := 3.5
+	if map._in_building(mid + n * q) or map._in_building(mid + n * 2.0):
+		q = 1.5
+	map._tri(st, _v3(c0, 0.05), _v3(c1, 0.05), _v3(c1 + n * q, 0.05), QUAY_PAVING.lightened(0.04 * (k % 2)))
+	map._tri(st, _v3(c0, 0.05), _v3(c1 + n * q, 0.05), _v3(c0 + n * q, 0.05), QUAY_PAVING.lightened(0.04 * (k % 2)))
+	if k % 3 == 0:
+		_box(map, st, _v3(mid + n * 0.35, top), d3, n3, Vector3(0.26, 0.45, 0.26), BOLLARD)
+		_box(map, st, _v3(mid + n * 0.35, top + 0.45), d3, n3, Vector3(0.38, 0.07, 0.38), BOLLARD)
+		_box(map, st, _v3(p0.lerp(p1, 0.3) - n * 0.12, -0.6), d3, n3, Vector3(0.7, 0.7, 0.18), Color(0.08, 0.08, 0.08))
+	if crates:
+		var cc := mid + n * 2.6
+		for j in 3:
+			var col: Color = [Color(0.16, 0.36, 0.62), Color(0.2, 0.5, 0.3), Color(0.85, 0.85, 0.82)][(hp + j) % 3]
+			_box(map, st, _v3(cc + d * (float(j) - 1.0) * 0.52, 0.05), d3, n3, Vector3(0.5, 0.3, 0.38), col)
+			if j != 1:
+				_box(map, st, _v3(cc + d * (float(j) - 1.0) * 0.52, 0.35), d3, n3, Vector3(0.5, 0.3, 0.38), col.darkened(0.1))
+		_bag(map, st, _v3(cc + n * 0.8, 0.05), 0.42, NETS[hp % NETS.size()])
+	if boat:
+		_boat(map, st, bc, -n3, d3, length, surface, hp)
+
+
+## A wooden fishing boat afloat, its bow toward `fwd`: the hull's two sides (its painted band along
+## the gunwale), the transom, the floor and thwarts inside, now and then a small wheelhouse aft,
+## an outboard on the stern and its nets in the bottom.
+static func _boat(map: CityMap, st: SurfaceTool, at: Vector2, fwd: Vector3, side: Vector3, length: float, surface: float, hp: int) -> void:
+	var paint: Array = BOAT_PAINT[hp % BOAT_PAINT.size()]
+	var beam := 0.85 + float(hp % 7) / 40.0
+	var c := _v3(at, surface)
+	# Sections from the stern (u -0.5) to the bow (u 0.5): [u, half beam, gunwale up, keel up].
+	var secs := [[-0.5, 0.82, 0.5, -0.18], [-0.3, 0.98, 0.45, -0.32], [0.0, 1.0, 0.45, -0.36], [0.25, 0.85, 0.5, -0.3], [0.42, 0.45, 0.62, -0.12], [0.5, 0.0, 0.75, 0.15]]
+	var pts: Array = []
+	for s: Array in secs:
+		var o := c + fwd * float(s[0]) * length
+		var hb := float(s[1]) * beam
+		var gun := float(s[2])
+		var keel := float(s[3])
+		pts.append([o + Vector3.UP * gun, o + Vector3.UP * (gun - 0.16), o + Vector3.UP * (keel + 0.22), o + Vector3.UP * keel, side, hb])
+	for i in pts.size() - 1:
+		var A: Array = pts[i]
+		var B: Array = pts[i + 1]
+		for sgn: float in [-1.0, 1.0]:
+			var sa: Vector3 = side * sgn * float(A[5])
+			var sb: Vector3 = side * sgn * float(B[5])
+			var a0: Vector3 = A[0] + sa
+			var a1: Vector3 = A[1] + sa
+			var a2: Vector3 = A[2] + sa * 0.7
+			var a3: Vector3 = A[3]
+			var b0: Vector3 = B[0] + sb
+			var b1: Vector3 = B[1] + sb
+			var b2: Vector3 = B[2] + sb * 0.7
+			var b3: Vector3 = B[3]
+			map._tri(st, a0, b0, b1, paint[1])
+			map._tri(st, a0, b1, a1, paint[1])
+			map._tri(st, a1, b1, b2, paint[0])
+			map._tri(st, a1, b2, a2, paint[0])
+			map._tri(st, a2, b2, b3, paint[0].darkened(0.25))
+			map._tri(st, a2, b3, a3, paint[0].darkened(0.25))
+			# The gunwale's trim along the top.
+			map._tri(st, a0 + Vector3.UP * 0.05, b0 + Vector3.UP * 0.05, b0, paint[2])
+			map._tri(st, a0 + Vector3.UP * 0.05, b0, a0, paint[2])
+	# The transom, the floor inside (its planks' wood), two thwarts.
+	var S: Array = pts[0]
+	var hs := float(S[5])
+	map._tri(st, S[0] - side * hs, S[0] + side * hs, S[2] + side * hs * 0.7, paint[1])
+	map._tri(st, S[0] - side * hs, S[2] + side * hs * 0.7, S[2] - side * hs * 0.7, paint[1])
+	map._tri(st, S[2] - side * hs * 0.7, S[2] + side * hs * 0.7, S[3], paint[0].darkened(0.25))
+	var floor_y := surface + 0.02
+	var f0 := c + fwd * (-0.48 * length)
+	var f1 := c + fwd * (0.36 * length)
+	map._tri(st, Vector3(f0.x, floor_y, f0.z) - side * beam * 0.75, Vector3(f1.x, floor_y, f1.z) - side * beam * 0.6, Vector3(f1.x, floor_y, f1.z) + side * beam * 0.6, BOAT_WOOD)
+	map._tri(st, Vector3(f0.x, floor_y, f0.z) - side * beam * 0.75, Vector3(f1.x, floor_y, f1.z) + side * beam * 0.6, Vector3(f0.x, floor_y, f0.z) + side * beam * 0.75, BOAT_WOOD)
+	for u: float in [-0.15, 0.15]:
+		_box(map, st, c + fwd * u * length + Vector3.UP * 0.3, fwd, side, Vector3(0.22, 0.05, beam * 1.9), BOAT_WOOD.lightened(0.1))
+	# An outboard on the transom, or a little wheelhouse aft.
+	if hp % 3 == 0:
+		var wh := c + fwd * (-0.3 * length) + Vector3.UP * 0.05
+		_box(map, st, wh, side, fwd, Vector3(beam * 1.4, 1.5, 1.1), paint[0])
+		_box(map, st, wh + Vector3.UP * 1.5, side, fwd, Vector3(beam * 1.6, 0.08, 1.4), paint[1])
+		map._face(st, wh + Vector3.UP * 1.1 + fwd * 0.56, fwd, Vector3.UP, beam * 0.55, 0.22, Color(0.1, 0.14, 0.18))
+	else:
+		var ob := c + fwd * (-0.5 * length - 0.12)
+		_box(map, st, ob - Vector3.UP * 0.5, side, fwd, Vector3(0.12, 0.9, 0.16), Color(0.15, 0.15, 0.15))
+		_box(map, st, ob + Vector3.UP * 0.4, side, fwd, Vector3(0.32, 0.45, 0.42), [Color(0.12, 0.12, 0.12), Color(0.9, 0.9, 0.88), Color(0.8, 0.45, 0.1)][hp % 3])
+	if hp % 2 == 0:
+		_bag(map, st, c + fwd * (0.18 * length) + Vector3.UP * 0.02, 0.35, NETS[(hp / 5) % NETS.size()])
+
+
+# --- The wide streets' sides where a player lands (Algiers' boulevards, Tripoli's avenues)
+
+## Along each side of a street BOULEVARD_W wide or more (not a lane), in the fighting area, in pieces
+## SEA_STEP long: the bare ground between the road and the houses paved (stone tiles, two tones by
+## turns, up to BOULEVARD_DEEP), and where it is ROW_ROOM deep a row of street trees (the ficus and
+## plane trees of Algiers' and Tripoli's French and Italian streets) in square pits TREE_STEP apart,
+## their trunks solid; not before a door, a car or where another street comes in.
+const BOULEVARD_W := 10.0
+const BOULEVARD_DEEP := 9.0
+const ROW_ROOM := 3.0
+const TREE_STEP := 9.0
+const SIDE_PAVING := [Color(0.5, 0.48, 0.44), Color(0.44, 0.42, 0.39)]
+const TREE_BARK := Color(0.3, 0.25, 0.2)
+const TREE_LEAVES := [Color(0.2, 0.32, 0.14), Color(0.25, 0.36, 0.15), Color(0.17, 0.28, 0.12)]
+const TREE_PIT := Color(0.24, 0.19, 0.14)
+const LANES := ["pedestrian", "footway", "steps", "living_street", "path", "service", "track"]
+
+
+static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all_segs: Array, counts: Dictionary) -> void:
+	# (Footways drawn along a boulevard's sides, as OpenStreetMap has some, do not stop its paving.)
+	var segs: Array = []
+	for s: Dictionary in map.data["streets"]:
+		if String(s["kind"]) in ["footway", "path", "steps", "track"]:
+			continue
+		var sp: Array = s["pts"]
+		for i in sp.size() - 1:
+			var a := Vector2(sp[i][0], sp[i][1])
+			var b := Vector2(sp[i + 1][0], sp[i + 1][1])
+			if _in_area(map, a) or _in_area(map, b):
+				segs.append([a, b, float(s["width"])])
+	for s: Dictionary in map.data["streets"]:
+		var width := float(s["width"])
+		if width < BOULEVARD_W or String(s["kind"]) in LANES:
+			continue
+		var pts: Array = s["pts"]
+		var run := 0.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var length := a.distance_to(b)
+			if length < 1.0:
+				continue
+			var d := (b - a) / length
+			var t := 0.0
+			while t + SEA_STEP <= length + 0.01:
+				var mid := a + d * (t + SEA_STEP * 0.5)
+				var p0 := a + d * t
+				var p1 := a + d * minf(t + SEA_STEP, length)
+				t += SEA_STEP
+				run += SEA_STEP
+				if not _in_area(map, mid):
+					continue
+				for side: float in [-1.0, 1.0]:
+					var n := Vector2(-d.y, d.x) * side
+					_side_piece(map, tools, body, segs, p0, p1, d, n, width * 0.5, run, counts)
+
+
+static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, segs: Array, p0: Vector2, p1: Vector2,
+		d: Vector2, n: Vector2, half: float, run: float, counts: Dictionary) -> void:
+	var mid := (p0 + p1) * 0.5
+	var edge := mid + n * (half + 0.1)
+	if map._in_water(edge) or map._in_building(edge):
+		return
+	# How deep the ground is to the houses (or another street, or the water).
+	var deep := 0.0
+	while deep < BOULEVARD_DEEP:
+		var q := edge + n * (deep + 0.5)
+		if map._in_building(q) or map._in_water(q) or CityMap.GulfStyle._near_street(segs, q, 0.0):
+			break
+		deep += 0.5
+	if deep < 1.0:
+		return
+	var hp := posmod(hash(Vector2i(roundi(mid.x * 2.0 + n.x * 7.0), roundi(mid.y * 2.0 + n.y * 7.0))), 1000003)
+	var tree := deep >= ROW_ROOM and fposmod(run, TREE_STEP) < SEA_STEP - 0.01
+	var tc := edge + n * 1.1
+	if tree and (map._by_a_door(tc) or map._in_a_car(tc, 1.0) or map._door_distance(tc + n * 1.5) < 2.0):
+		tree = false
+	if tree:
+		_solid(body, Vector3(tc.x, 1.5, tc.y), Vector3(0.4, 3.0, 0.4), 0.0)
+		counts["trees"] += 1
+	counts["paved_m"] += SEA_STEP
+	if map.server_only:
+		return
+	var key := Vector2i(floori(mid.x / CityMap.FLAT_CHUNK), floori(mid.y / CityMap.FLAT_CHUNK))
+	if not tools.has(key):
+		var s2 := SurfaceTool.new()
+		s2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools[key] = s2
+	var st: SurfaceTool = tools[key]
+	# The paving from the road's edge to the houses (a little short of the walls, under their steps).
+	var e0 := p0 + n * (half + 0.1)
+	var e1 := p1 + n * (half + 0.1)
+	var y := 0.045
+	var rows := maxi(1, roundi(deep / TILE))
+	var across := deep / rows
+	for r in rows:
+		var col: Color = SIDE_PAVING[(roundi(run / SEA_STEP) + r) % 2]
+		var f0 := n * (r * across)
+		var f1 := n * ((r + 1) * across)
+		map._tri(st, _v3(e0 + f0, y), _v3(e1 + f0, y), _v3(e1 + f1, y), col)
+		map._tri(st, _v3(e0 + f0, y), _v3(e1 + f1, y), _v3(e0 + f1, y), col)
+	if tree:
+		_street_tree(map, st, tc, hp)
+
+
+## A street tree: its square pit, a leaning trunk forking into two limbs, and three clumps of leaves.
+static func _street_tree(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
+	var d3 := Vector3(1.0, 0.0, 0.0)
+	var o3 := Vector3(0.0, 0.0, 1.0)
+	_box(map, st, _v3(at, 0.0), d3, o3, Vector3(1.2, 0.06, 1.2), TREE_PIT)
+	_box(map, st, _v3(at, 0.0), d3, o3, Vector3(1.3, 0.1, 0.08), SIDE_PAVING[1].darkened(0.2))
+	var tall := 4.6 + float(hp % 25) / 10.0
+	var lean := Vector3(float(hp % 7 - 3), 0.0, float((hp / 7) % 7 - 3)) * 0.04
+	var foot := _v3(at, 0.0)
+	var fork := foot + Vector3.UP * tall * 0.45 + lean * tall
+	_limb(map, st, foot, fork, 0.18, 0.14, TREE_BARK)
+	var leaves: Color = TREE_LEAVES[hp % TREE_LEAVES.size()]
+	var spread := 1.15 + float((hp / 11) % 8) / 10.0
+	for k in 3:
+		var ang := float(hp % 628) / 100.0 + TAU * k / 3.0
+		var top := fork + Vector3(cos(ang) * spread * 0.55, tall * 0.35, sin(ang) * spread * 0.55)
+		if k < 2:
+			_limb(map, st, fork, top, 0.12, 0.07, TREE_BARK)
+		_clump(map, st, top + Vector3.UP * 0.4, spread * (0.95 + 0.1 * k), leaves.lightened(0.05 * k))
+
+
+## A limb from `a` to `b`, six-sided, `r0` thick at its foot and `r1` at its end.
+static func _limb(map: CityMap, st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.FORWARD if absf(axis.z) < 0.9 else Vector3.RIGHT).normalized()
+	var v := axis.cross(u)
+	for s in 6:
+		var a0 := TAU * s / 6.0
+		var a1 := TAU * (s + 1) / 6.0
+		var c0 := u * cos(a0) + v * sin(a0)
+		var c1 := u * cos(a1) + v * sin(a1)
+		map._tri(st, a + c0 * r0, a + c1 * r0, b + c1 * r1, col)
+		map._tri(st, a + c0 * r0, b + c1 * r1, b + c0 * r1, col.darkened(0.05))
+
+
+## A clump of leaves round `c`, `r` across: an eight-sided lump, flatter underneath.
+static func _clump(map: CityMap, st: SurfaceTool, c: Vector3, r: float, col: Color) -> void:
+	var mid: Array[Vector3] = []
+	var low: Array[Vector3] = []
+	for s in 8:
+		var ang := TAU * s / 8.0
+		var k := 0.85 + 0.15 * float((s * 37) % 5) / 4.0
+		mid.append(c + Vector3(cos(ang) * r * k, 0.0, sin(ang) * r * k))
+		low.append(c + Vector3(cos(ang + 0.39) * r * 0.6, -r * 0.45, sin(ang + 0.39) * r * 0.6))
+	var top := c + Vector3.UP * r * 0.75
+	var under := c - Vector3.UP * r * 0.55
+	for s in 8:
+		var t := (s + 1) % 8
+		map._tri(st, top, mid[t], mid[s], col.lightened(0.08))
+		map._tri(st, mid[s], mid[t], low[s], col)
+		map._tri(st, mid[t], low[t], low[s], col.darkened(0.08))
+		map._tri(st, low[s], low[t], under, col.darkened(0.2))

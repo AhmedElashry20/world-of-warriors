@@ -245,10 +245,12 @@ func _process_timed(_dt: float) -> void:
 	if full:
 		# The right half of the screen (as the owner asked for on the phone), so the stick on the
 		# left still works with the map open.
+		# (Under the bar of HudMapFrame: the quarter, the circle, close.)
 		var area := get_parent_area_size()
-		var side := minf(area.y * 0.92, area.x * 0.5 - 16.0)
+		var top := HudMapFrame.BAR_H + HudMapFrame.GAP + 10.0
+		var side := minf(area.y - top - 12.0, area.x * 0.5 - 16.0)
 		size = Vector2(side, side)
-		position = Vector2(area.x - side - 16.0, (area.y - side) * 0.5)
+		position = Vector2(area.x - side - 16.0, top + (area.y - top - 12.0 - side) * 0.5)
 	else:
 		size = Vector2(SIZE, SIZE)
 		position.y = 46.0

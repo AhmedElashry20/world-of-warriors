@@ -42,7 +42,6 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	# (Modern districts: the owner's rule, no real business names anywhere. The district's towers,
 	# hotels and offices go nameless; mosques, the fort and the heritage houses keep theirs.)
 	if String(data.get("style", "")) == "gulf_modern":
-		_arch_tower(city_name, own, data)
 		for b: Dictionary in own:
 			if String(b["kind"]) in ["mosque", "fort", "public", "worship"] or String(b.get("name", "")) == "House of Artisans":
 				continue
@@ -722,128 +721,6 @@ static func _sack(st: SurfaceTool, at: Vector2, r: float, h: float, spice: Color
 	_tube(st, g, g + Vector3.UP * h, r * 0.92, r, BURLAP)
 	_tube(st, g + Vector3.UP * (h - 0.08), g + Vector3.UP * (h + 0.02), r + 0.06, r + 0.06, BURLAP.darkened(0.15))
 	_tube(st, g + Vector3.UP * (h - 0.02), g + Vector3.UP * (h + 0.16), r * 0.98, 0.04, spice)
-
-
-## Al-Olaya's tallest tower, its top open like a bottle opener (the owner, Dec 12: a city must look
-## like the real one from the plane; its name, a business's, is never shown). The map's outline is
-## the tower's lens-shaped plan; the body stands to ARCH_FROM metres and arch_top() draws the rest:
-## two horns rising to ARCH_TOP, the opening between them narrow at the bottom and widest under
-## the bridge across their tips. Picked by the tallest block in the district (the map gives 205 m).
-const ARCH_CITY := "riyadh_olaya"
-const ARCH_FROM := 54
-const ARCH_TOP := 302.0
-const ARCH_SLABS := 24
-
-
-static func _arch_tower(city_name: String, own: Array, data: Dictionary) -> void:
-	if city_name != ARCH_CITY:
-		return
-	var best := -1
-	for i in own.size():
-		var b: Dictionary = own[i]
-		if float(b.get("height", 0.0)) > 200.0 and (best < 0 or float(b["height"]) > float(own[best]["height"])):
-			best = i
-	if best < 0:
-		return
-	var b: Dictionary = own[best]
-	b["levels"] = ARCH_FROM
-	b["height"] = snappedf(0.9 + 3.3 * ARCH_FROM, 0.1)
-	b["look"] = "glass"
-	data["arch_tower"] = best
-
-
-## The arch tower's top (see _arch_tower): its mesh and a convex collision for each horn's slab.
-## Returns its height, 0 with none.
-static func arch_top(map: Node3D) -> float:
-	if not map.data.has("arch_tower"):
-		return 0.0
-	var b: Dictionary = map.data["buildings"][int(map.data["arch_tower"])]
-	var pts := PackedVector2Array()
-	for q: Array in b["poly"]:
-		pts.append(Vector2(q[0], q[1]))
-	# The plan's long axis (the farthest two corners) and its middle.
-	var a0 := pts[0]
-	var a1 := pts[1]
-	for i in pts.size():
-		for j in range(i + 1, pts.size()):
-			if pts[i].distance_squared_to(pts[j]) > a0.distance_squared_to(a1):
-				a0 = pts[i]
-				a1 = pts[j]
-	var mid := (a0 + a1) * 0.5
-	var u := (a1 - a0).normalized()
-	var v := u.orthogonal()
-	var half_len := a0.distance_to(a1) * 0.5
-	var depth := 0.0
-	for q in pts:
-		depth = maxf(depth, absf((q - mid).dot(v)))
-	var base := float(b["height"])
-	var top := ARCH_TOP - 4.0
-	var steps := 8
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body := StaticBody3D.new()
-	body.name = "ArchTowerTop"
-	map.add_child(body)
-	# (Dark silver glass, as the body's windows read from afar.)
-	var col := Color(0.46, 0.49, 0.53)
-	# Each horn's ring at a slab's level: from the opening's edge out to the tower's end and back,
-	# the lens's half depth at each point along it.
-	var ring := func(t: float, side: float) -> PackedVector3Array:
-		var y := lerpf(base, top, t)
-		var outer := half_len * (1.0 - 0.42 * t * t)
-		var inner := (half_len * 0.58 - 3.5) * sqrt(t)
-		var out := PackedVector3Array()
-		for k in steps + 1:
-			var s := lerpf(inner, outer, float(k) / steps)
-			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
-			out.append(_v(mid + u * s * side + v * d, y))
-		for k in range(steps, -1, -1):
-			var s := lerpf(inner, outer, float(k) / steps)
-			var d := depth * sqrt(maxf(0.0, 1.0 - pow(s / half_len, 2.0))) * (1.0 - 0.25 * t)
-			out.append(_v(mid + u * s * side - v * d, y))
-		return out
-	for side: float in [-1.0, 1.0]:
-		var prev: PackedVector3Array = ring.call(0.0, side)
-		for k in range(1, ARCH_SLABS + 1):
-			var cur: PackedVector3Array = ring.call(float(k) / ARCH_SLABS, side)
-			for i in prev.size():
-				var j := (i + 1) % prev.size()
-				_quad(st, prev[i], prev[j], cur[j], cur[i], col)
-			var hull := ConvexPolygonShape3D.new()
-			var all := PackedVector3Array(prev)
-			all.append_array(cur)
-			hull.points = all
-			var cs := CollisionShape3D.new()
-			cs.shape = hull
-			body.add_child(cs)
-			prev = cur
-		# The horn's flat tip.
-		for i in range(1, prev.size() - 1):
-			_quad(st, prev[0], prev[i], prev[i + 1], prev[i + 1], col)
-	# The bridge across the tips, under them.
-	var span := (half_len * 0.58 - 3.5) * 2.0 + 6.0
-	var yaw := atan2(u.x, u.y)
-	_box(st, _v(mid, top - 3.0), Vector3(depth * 0.9, 4.0, span), yaw, col.darkened(0.15))
-	var bridge := CollisionShape3D.new()
-	var bb := BoxShape3D.new()
-	bb.size = Vector3(depth * 0.9, 4.0, span)
-	bridge.shape = bb
-	bridge.transform = Transform3D(Basis(Vector3.UP, yaw), _v(mid, top - 3.0))
-	body.add_child(bridge)
-	if map.server_only:
-		return ARCH_TOP
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.metallic = 0.15
-	m.roughness = 0.3
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st.set_material(m)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "ArchTowerTopMesh"
-	mi.mesh = st.commit()
-	map.add_child(mi)
-	return ARCH_TOP
 
 
 ## The grown file's landmarks past the district (gulf_modern_grow.py LANDMARKS), clients only:
