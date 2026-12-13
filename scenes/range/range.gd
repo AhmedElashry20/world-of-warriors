@@ -3019,7 +3019,30 @@ func _server_tick(dt: float) -> void:
 
 
 ## Simulates one input frame on the server and resolves any shots it fired.
+## Server: which human players fire from a touch screen (their last input's NetInput.TOUCH), by
+## peer. Bots fire as they do (bot_input): the owner's rule, Dec 13: "a bot's strength is my
+## strength" (the same weapon's damage, rate and recoil). On a touch screen a player's kick and
+## spread are NetPlayer.TOUCH_KICK and TOUCH_SPREAD of a mouse's, and the bots kicked a mouse's
+## full kick: a third more than the player they fought.
+var _touch_humans := {}
+
+
+## Server: a bot's input `f` as it is stepped: with NetInput.TOUCH when a human player fires from a
+## touch screen (`touch_humans`: by peer, whether each does), so its weapon kicks and spreads as
+## theirs; without it when all of them use a mouse.
+static func bot_input(f: NetInput, touch_humans: Dictionary) -> NetInput:
+	if true in touch_humans.values():
+		f.buttons |= NetInput.TOUCH
+	else:
+		f.buttons &= ~NetInput.TOUCH
+	return f
+
+
 func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
+	if _bots.has(p.peer_id):
+		bot_input(f, _touch_humans)
+	else:
+		_touch_humans[p.peer_id] = f.has(NetInput.TOUCH)
 	# Driving: the stick drives the car (forward throttle, back brake / reverse, sideways steer);
 	# USE gets out. No moving on foot nor shooting.
 	if p.in_vehicle != 0 and vehicles.has(p.in_vehicle):
@@ -6496,6 +6519,7 @@ func _despawn(id: int) -> void:
 	if p:
 		players.erase(id)
 		_history.erase(id)
+		_touch_humans.erase(id)
 		p.queue_free()
 
 

@@ -94,13 +94,33 @@ static func materials(map: CityMap) -> Dictionary:
 			# (Smooth render, no brick under it: grey_plaster_03 tinted to the cream of the
 			# Khedivial facades; its own relief keeps it from reading as flat paint.)
 			return {"wall": MapKit.building("grey_plaster_03", 2.4, "1k", Color(1.0, 0.93, 0.8)),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.94, 0.86)), "ground": "cobblestone_square"}
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.94, 0.86)),
+				# (The lots between the blocks packed grey-brown dirt, as Downtown's car parks and
+				# empty plots are: the pale sanded cobbles read white from the street and the plane.)
+				"ground": "dirt", "ground_tint": Color(0.8, 0.77, 0.73), "ground_sand": 0.12}
 		KHARTOUM:
 			# (Dusty ochre-pink render, fallen off here and there to the blocks under it; the town
 			# plaster's patch shift, fewer and smaller patches than old Cairo's.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.84, 0.7), "clay_block_wall", 0.0, 0.12, Color(0.9, 0.82, 0.74)),
-				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.86, 0.74)), "ground": "gravelly_sand"}
+			# (Fewer patches than before, their blocks nearer the render's colour: on the phone they
+			# read as dark blotches.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.85, 0.72), "clay_block_wall", 0.0, 0.18, Color(0.94, 0.84, 0.75)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.86, 0.74)),
+				# (Its open ground the town's gravel sand: brown_mud_dry tried, 2026-12-13, read
+				# greyer and paler from the street; the footways have the mud: sidewalk.)
+				"ground": "gravelly_sand"}
 	return {}
+
+
+## The footways' material, here, or null for the town's own (CityMap._sidewalks): on the phone the
+## sanded cobbles read near white beside the roads. Downtown's pavements are grey stone, swept,
+## with little sand; Khartoum's are mostly bare reddish-brown earth inside the kerbs.
+static func sidewalk(map: CityMap) -> Material:
+	match _city(map):
+		DOWNTOWN:
+			return MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.84, 0.82, 0.78), 0.1, 0.3, Color(0.32, 0.29, 0.26), 0.5)
+		KHARTOUM:
+			return MapKit.ground("brown_mud_dry", 3.0, "1k", Color(1.0, 0.95, 0.9), 0.15, 0.25)
+	return null
 
 
 ## Whether this district's streets are the modern city's (asphalt but for the footways, with

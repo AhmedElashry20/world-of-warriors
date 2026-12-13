@@ -423,6 +423,9 @@ var water_at: Callable
 var house_at: Callable
 ## In deep water: swimming (CLAUDE.md section 4), set by simulate from where the body is.
 var swimming := false
+## Into and out of the water, the body's swim eased over SWIM_IN_TIME s (SoldierModel.swim).
+var _swim_seen := 0.0
+const SWIM_IN_TIME := 0.5
 ## Set by the Range: the fighting area's middle (x, z). Falling or under the parachute with no
 ## ground below (past the map's edge), the body drifts back towards it at full glide (the owner,
 ## Oct 31: the last one put out of the plane fell past the ground's edge and never landed).
@@ -1168,9 +1171,14 @@ func respawn(at: Vector3) -> void:
 	history.clear()
 
 
-## Client: visual kick for one of our own shots.
+## Client: visual kick for one of our own shots (the camera only; the aim's recoil is WeaponSim's).
+## SHOT_KICK turns a weapon's camera_punch into the spring's push: at 9 a rifle's shot moved the
+## view 0.1 degree at most, too little to feel; now about 0.27 (the owner, Dec 13: the fire button felt weak).
+const SHOT_KICK := 30.0
+
+
 func kick(strength: float) -> void:
-	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * 9.0
+	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * SHOT_KICK
 
 
 func _process(dt: float) -> void:
@@ -1298,8 +1306,14 @@ func _process_timed(dt: float) -> void:
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
 	# Down onto the knees, then tipped forward onto the chest (ProneDrop, the same move the eye makes).
-	var lie := ProneDrop.tip(prone_view)
-	_visual.position = _smooth + _between + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
+	# Swimming the body is not laid down but on the swim clips (SoldierModel.swim), sunk to the
+	# shoulders in the water (it lay flat on the bed, crawling).
+	# (Others' swimming read from the water under them, as range.gd's splashes do: presentation.)
+	var wet := swimming or (not is_local and water_at.is_valid() and bool(water_at.call(global_position.x, global_position.z)))
+	_swim_seen = move_toward(_swim_seen, 1.0 if wet and alive and not (in_plane or freefall or chute) else 0.0, dt / SWIM_IN_TIME)
+	var lie := ProneDrop.tip(prone_view) * (1.0 - _swim_seen)
+	_visual.position = _smooth + _between + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie) \
+			+ Vector3(0.0, -SoldierModel.swim_sink(_swim_seen, _speed), 0.0)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
@@ -1406,6 +1420,7 @@ func _process_timed(dt: float) -> void:
 		crouch = maxf(crouch, _revive_seen)
 		_soldier.kneel = ease(_revive_seen, -1.6)
 		_soldier.downed = 1.0 if knocked and alive else 0.0
+		_soldier.swim = ease(_swim_seen, -1.6)
 		# Over a wall or up a ledge (not a dive through a window): the climb clip's legs and back.
 		if _soldier.has_vault():
 			var vt := 1.0 - vault_left / maxf(vault_total, 0.01) if vault_left > 0.0 and not vault_dive else -1.0
@@ -1456,7 +1471,7 @@ func _process_timed(dt: float) -> void:
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
-			var air_or_down := freefall or chute or in_plane or knocked
+			var air_or_down := freefall or chute or in_plane or knocked or _swim_seen > 0.5
 			# (The weapon put away: the fists up, the trigger punching: Loadout.holstered.)
 			_soldier.set_empty_handed(air_or_down or loadout.holstered, chute, knocked, loadout.holstered and not air_or_down)
 		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
@@ -1469,7 +1484,7 @@ func _process_timed(dt: float) -> void:
 		# The weapons carried and not in the hands (CarriedGuns): the long guns down the back, the
 		# pistol in its holster. With nothing in the hands (falling, under the canopy, down, in a
 		# seat) all of them are carried.
-		var hands_empty := freefall or chute or in_plane or knocked or (riding and not at_mounted_gun()) or (loadout.holstered and not riding)
+		var hands_empty := freefall or chute or in_plane or knocked or _swim_seen > 0.5 or (riding and not at_mounted_gun()) or (loadout.holstered and not riding)
 		var carried := CarriedGuns.places(loadout.slot, loadout.primary, loadout.primary2, loadout.weapons.size() > 1, hands_empty)
 		_soldier.set_carried(_carried_weapon(carried["right"], true), _carried_weapon(carried["left"], true), _carried_weapon(carried["holster"], false))
 		_soldier.set_action(_arm_action(), _arm_amount())

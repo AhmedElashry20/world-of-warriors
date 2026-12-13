@@ -30,6 +30,16 @@ static func old_brick() -> Material:
 
 ## Its flat roofs, grey cement and tar sealing over the brick, under the dust.
 const ROOF := Vector3(0.62, 0.62, 0.64)
+## How far from a player's eyes Baghdad's windows, doors and shutters (the facades' meshes) are
+## drawn, by the tier's view distance `d` (CityMap._facade_reach): its 10,931 houses' windows were
+## 629k triangles within 260 m of Mutanabbi Street, drawn to the low tier's whole 260 m, where down
+## the narrow lanes a window past 140 m is a pixel behind the houses (Dec 13). The walls go on to d.
+const FACADE_REACH_MIN := 140.0
+const FACADE_REACH_PART := 0.55
+static func facade_reach(d: float) -> float:
+	if d <= 0.0:
+		return FACADE_REACH_MIN * 2.0
+	return minf(d, maxf(FACADE_REACH_MIN, d * FACADE_REACH_PART))
 
 
 ## A brick wall keeps its courses level: no second look (the shader blends in, here and there, a
@@ -756,7 +766,11 @@ static func rasheed(map: CityMap) -> void:
 	# The Tigris's quay round the fighting area (it collides on the server too).
 	var bank := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(BANK_MARGIN)
 	var runs := _quay_runs(map, bank)
-	var quay_m := quay(map, bank_st, body, runs)
+	var walk_st: SurfaceTool = null
+	if client:
+		walk_st = SurfaceTool.new()
+		walk_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quay_m := quay(map, bank_st, body, runs, walk_st, arc)
 	map.set_meta("rasheed", {"fronts": fronts.size(), "columns": columns, "quay_m": roundi(quay_m)})
 	if not client:
 		return
@@ -779,7 +793,12 @@ static func rasheed(map: CityMap) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.roughness = 0.9
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for e: Array in [[arc, old_brick(), "RasheedArcade", 0.0], [signs, sign_mat, "RasheedSigns", 0.0], [stuff, paint, "RasheedStuff", 0.0], [bank_st, paint, "TigrisBank", 0.0]]:
+	# (The quay's walk in the pavements' paving: the same material as CityMap._sidewalks', one more
+	# draw call where it is in view.)
+	var walk_mat := MapKit.ground(map.paving_set(), 1.2 * float(CityMap.PAVING_SCALE[map.paving_set()]), "1k",
+		paving_tint(Color(0.93, 0.9, 0.84)), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+	for e: Array in [[arc, old_brick(), "RasheedArcade", 0.0], [signs, sign_mat, "RasheedSigns", 0.0], [stuff, paint, "RasheedStuff", 0.0], [bank_st, paint, "TigrisBank", 0.0],
+			[walk_st, walk_mat, "TigrisWalk", 0.0]]:
 		var mesh := (e[0] as SurfaceTool).commit()
 		if mesh.get_surface_count() == 0:
 			continue
@@ -789,7 +808,7 @@ static func rasheed(map: CityMap) -> void:
 		mi.material_override = e[1]
 		if float(e[3]) > 0.0:
 			mi.visibility_range_end = e[3]
-		if e[2] != "RasheedArcade" and e[2] != "TigrisBank":
+		if e[2] not in ["RasheedArcade", "TigrisBank"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
 
@@ -1056,22 +1075,49 @@ const BRIDGE_CLEAR := 12.0
 const BANK_MARGIN := 80.0
 const STONE := Color(0.4, 0.35, 0.27)
 const IRON := Color(0.1, 0.22, 0.2)
-## The Tigris's own colour (city_water.gdshader): a muddy olive green, not the sea's blue.
-const TIGRIS_DEEP := Color(0.07, 0.1, 0.06)
-const TIGRIS_SHALLOW := Color(0.24, 0.26, 0.15)
-const TIGRIS_BANK := Color(0.33, 0.31, 0.2)
+## The Tigris's own colour (city_water.gdshader): a muddy olive brown, not the sea's blue. Seen
+## low from the corniche it was a flat green lawn (Dec 13, graphics 4/10): water at a low angle is
+## the sky's mirror, pale blue-grey over the silt, with the sun's glint on its ripples.
+const TIGRIS_DEEP := Color(0.08, 0.09, 0.06)
+const TIGRIS_SHALLOW := Color(0.22, 0.23, 0.15)
+const TIGRIS_BANK := Color(0.31, 0.28, 0.19)
+const TIGRIS_SKY := Color(0.3, 0.35, 0.38)
+const TIGRIS_MIRROR := 0.45
+const TIGRIS_GLOSS := 0.2
+const TIGRIS_GLINT := 0.1
 
 
 ## The river's water in the Tigris's colours (CityMap._water: the shader, or on a phone the still
-## water's colour).
+## water: silt brown under a glossy top that takes the sky's light at a low angle, no glow of its own
+## to wash it out).
 static func tigris(mat: Material) -> void:
 	if mat is ShaderMaterial:
 		(mat as ShaderMaterial).set_shader_parameter("deep", TIGRIS_DEEP)
 		(mat as ShaderMaterial).set_shader_parameter("shallow", TIGRIS_SHALLOW)
 		(mat as ShaderMaterial).set_shader_parameter("bank", TIGRIS_BANK)
+		(mat as ShaderMaterial).set_shader_parameter("sky_tint", TIGRIS_SKY)
+		(mat as ShaderMaterial).set_shader_parameter("sky_mirror", TIGRIS_MIRROR)
+		(mat as ShaderMaterial).set_shader_parameter("gloss", TIGRIS_GLOSS)
+		(mat as ShaderMaterial).set_shader_parameter("spec_grazing", TIGRIS_GLINT)
 	elif mat is StandardMaterial3D:
-		(mat as StandardMaterial3D).albedo_color = Color(0.17, 0.2, 0.12)
-		(mat as StandardMaterial3D).emission = Color(0.07, 0.09, 0.05)
+		var still := mat as StandardMaterial3D
+		still.albedo_color = Color(0.14, 0.15, 0.1)
+		still.roughness = 0.3
+		still.metallic_specular = 0.22
+		still.emission = Color(0.04, 0.045, 0.03)
+
+
+## Baghdad's open ground and paving (CityMap._ground, _streets, _sidewalks): the cobbles' scan at its
+## own brightness read as white stone in the sun (the square by Al-Qishla, Dec 13): dimmed to the
+## dusty buff-grey of the city's worn paving, with more of the dust's stains and sand in the joints.
+const GROUND_TINT := Color(0.66, 0.6, 0.51)
+const PAVE_DIM := Color(0.8, 0.77, 0.72)
+static func ground(set_name: String) -> Material:
+	return MapKit.ground(set_name, 3.0, "1k", GROUND_TINT, 0.55, 0.45, Color(0.3, 0.27, 0.23), 1.0)
+
+
+static func paving_tint(c: Color) -> Color:
+	return Color(c.r * PAVE_DIM.r, c.g * PAVE_DIM.g, c.b * PAVE_DIM.b)
 
 
 ## Segments of the named streets, kept in the map's data under `key`.
@@ -1388,8 +1434,15 @@ static func _quay_runs(map: CityMap, rect: Rect2) -> Array:
 
 ## The quay's wall and railing (collision on the server too) along the runs, gaps for the steps.
 ## Returns its length in metres.
-static func quay(map: CityMap, st: SurfaceTool, body: StaticBody3D, runs: Array) -> float:
+static func quay(map: CityMap, st: SurfaceTool, body: StaticBody3D, runs: Array, walk: SurfaceTool = null, wall: SurfaceTool = null) -> float:
 	var none := PackedVector3Array()
+	# (The walk in the pavements' own paving and the wall in the old brick, when given: flat paint
+	# read as a grey-lilac strip and a cardboard wall, Dec 13.)
+	if walk == null:
+		walk = st
+	if wall == null:
+		wall = st
+	var brick := Color(0.9, 0.9, 0.9, 1.0)
 	var total := 0.0
 	var walked := 0.0
 	for run: Array in runs:
@@ -1405,8 +1458,8 @@ static func quay(map: CityMap, st: SurfaceTool, body: StaticBody3D, runs: Array)
 			var k1 := b + out * QUAY_IN
 			var j0 := a - out * (QUAY_OUT - 0.1)
 			var j1 := b - out * (QUAY_OUT - 0.1)
-			map._quad_facing(st, none, Vector3(k0.x, QUAY_WALK, k0.y), Vector3(k1.x, QUAY_WALK, k1.y), Vector3(j1.x, QUAY_WALK, j1.y), Vector3(j0.x, QUAY_WALK, j0.y), Vector3.UP, Color(0.28, 0.25, 0.2))
-			map._quad_facing(st, none, Vector3(k0.x, 0.0, k0.y), Vector3(k1.x, 0.0, k1.y), Vector3(k1.x, QUAY_WALK, k1.y), Vector3(k0.x, QUAY_WALK, k0.y), Vector3(out.x, 0.0, out.y), STONE * 0.7)
+			map._quad_facing(walk, none, Vector3(k0.x, QUAY_WALK, k0.y), Vector3(k1.x, QUAY_WALK, k1.y), Vector3(j1.x, QUAY_WALK, j1.y), Vector3(j0.x, QUAY_WALK, j0.y), Vector3.UP, Color(0.28, 0.25, 0.2))
+			map._quad_facing(wall, none, Vector3(k0.x, 0.0, k0.y), Vector3(k1.x, 0.0, k1.y), Vector3(k1.x, QUAY_WALK, k1.y), Vector3(k0.x, QUAY_WALK, k0.y), Vector3(out.x, 0.0, out.y), brick * 0.75 if wall != st else STONE * 0.7)
 		if body:
 			var wshape := CollisionShape3D.new()
 			var wbox := BoxShape3D.new()
@@ -1432,7 +1485,7 @@ static func quay(map: CityMap, st: SurfaceTool, body: StaticBody3D, runs: Array)
 			var mid := (p0 + p1) * 0.5
 			total += piece
 			# The stone wall: its top, both faces, a darker band where the water washed it.
-			_box(map, st, none, mid, dir, piece * 0.5, 0.18, 0.0, QUAY_WALK + QUAY_WALL, STONE * (0.9 + 0.15 * _hash01(mid, 71)))
+			_box(map, wall, none, mid, dir, piece * 0.5, 0.18, 0.0, QUAY_WALK + QUAY_WALL, (brick if wall != st else STONE) * (0.9 + 0.15 * _hash01(mid, 71)))
 			if st:
 				var w0 := p0 - out * 0.19
 				var w1 := p1 - out * 0.19

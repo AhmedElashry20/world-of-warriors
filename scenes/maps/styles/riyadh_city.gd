@@ -25,6 +25,7 @@ static func grow(city_name: String, data: Dictionary) -> void:
 		if i >= 0 and i < streets.size():
 			(streets[i] as Dictionary)["pts"] = corners[k]
 	streets.append_array(g["streets"])
+	_modern_walls(data["buildings"])
 	(data["buildings"] as Array).append_array(g["buildings"])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -37,19 +38,64 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["grown"] = true
 
 
+## Old Riyadh's heart, Al-Masmak to the Imam Turki mosque: its houses keep the Najdi mud plaster
+## (the Qasr al-Hukm quarter is built so today). Past it, Al-Batha, Imam Turki Street's east end and
+## the rest are 1970s and 80s concrete under cream or white paint and limestone cladding, and the
+## real map's houses there take those finishes too (the owner, Dec 13, played v14: "the graphics a
+## little weak"; the whole fighting area had come out one orange mud, Al-Batha's blocks included).
+const OLD_HEART := Vector2(-78.0, -53.0)
+const OLD_HEART_R := 330.0
+## Their shares, out of 100: cream, white, then stone.
+const MODERN_SHARES := [55, 80]
+
+
+static func _modern_walls(buildings: Array) -> void:
+	for b: Dictionary in buildings:
+		if b.has("look") or String(b.get("kind", "")) not in ["house", "commercial"]:
+			continue
+		var c := Vector2.ZERO
+		for q: Array in b["poly"]:
+			c += Vector2(q[0], q[1])
+		c /= (b["poly"] as Array).size()
+		if c.distance_to(OLD_HEART) < OLD_HEART_R and int(b.get("levels", 1)) < 4:
+			continue
+		var r := posmod(hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0))), 100)
+		b["look"] = "cream" if r < MODERN_SHARES[0] else ("white" if r < MODERN_SHARES[1] else "stone")
+		b["painted"] = true
+
+
 ## The wall finish of a grown building ("look" in its entry): modern Riyadh's cream plaster on the
 ## villas, white plaster, and the limestone cladding of its blocks and shop rows (sets already in
 ## assets/textures, so nothing new on the phone). "mud" or an unknown look keeps `mat`, the
 ## district's own Najdi mud plaster.
 static func look(name: String, mat: Material) -> Material:
+	if _looks.has(name):
+		return _looks[name]
+	var m: Material = null
 	match name:
 		"cream":
-			return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.9, 0.76))
+			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.9, 0.76))
 		"white":
-			return MapKit.building("white_rough_plaster", 1.8, "1k", Color(1.0, 0.95, 0.86))
+			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 1.0, 0.97))
 		"stone":
-			return MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
-	return mat
+			m = MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
+	if m == null:
+		return mat
+	# Forty years of sun and the odd rain on painted concrete: dark runs under every sill and ledge,
+	# longer than on the mud, the street's dust higher up the wall and a deeper shadow where it meets
+	# the pavement. (A copy of MapKit's material with its own settings: the same shader, nothing more
+	# to compile on the phone and no triangle more.)
+	m = m.duplicate()
+	(m as ShaderMaterial).set_shader_parameter("streaks", 0.3 if name == "stone" else 0.5)
+	(m as ShaderMaterial).set_shader_parameter("streak_run", 2.4)
+	(m as ShaderMaterial).set_shader_parameter("grime_height", 1.6)
+	(m as ShaderMaterial).set_shader_parameter("contact", 0.32)
+	(m as ShaderMaterial).set_shader_parameter("ao_strength", 0.7)
+	_looks[name] = m
+	return m
+
+
+static var _looks := {}
 
 
 ## What a grown roof and wall carry in modern Riyadh: water tanks on steel stands (white with a blue
@@ -58,8 +104,16 @@ static func look(name: String, mat: Material) -> Material:
 ## Only on the grown buildings (they stand outside the fighting area: seen, never reached, so drawn
 ## as instances with no collision), on clients. Returns the counts (the map keeps them in `props`).
 const DISH_FACING := 0.75 * PI  # (Godot's +Z turned to the south-west: the dish looks at the sky there.)
-## How far each is drawn (m).
-const TANKS_FAR := 300.0
+## How far each is drawn (m). (The roofs further out carry their tanks simply, _roof_tops' prisms:
+## the models, 704 triangles each, went out 440 m, a third of a phone's frame on Al-Batha
+## (2026-12-13, low tier). Now they stop where the prisms take over, and so do the dishes and units.)
+const TANKS_FAR := 110.0
+## The buildings dressed: as far out as anything of theirs is drawn (the villa walls).
+const DRESS_FAR := 200.0
+## The tanks, dishes and window units in NEAR_CELL squares, each drawn NEAR_REACH further (a
+## corner of the square): their ranges are short, so a square's must be.
+const NEAR_CELL := 100.0
+const NEAR_REACH := 71.0
 ## The roof and wall props, the shutters and the signs in PROP_CELL squares (one draw a square for
 ## each kind: in 100 m ones a long street's view came to five or six of each); a square's range is
 ## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
@@ -71,8 +125,8 @@ const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9
 	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
 const PROP_REACH := 140.0
 const NO_TINTS: Array[Color] = []
-const DISHES_FAR := 200.0
-const ACS_FAR := 140.0
+const DISHES_FAR := 110.0
+const ACS_FAR := 80.0
 const WALLS_FAR := 200.0
 
 
@@ -95,11 +149,14 @@ static func dress(map: Node3D) -> Dictionary:
 		tops.merge(_streets().dress(map, play))
 		tops.merge(_streets().signs(map, play))
 	for b: Dictionary in map.data["buildings"]:
-		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
+		# (The grown buildings only: the real map's, painted modern since Dec 13 (_modern_walls), keep
+		# their roofs and walls as they were, the far roofs' simple tanks aside. Their units and tanks
+		# put 7% back on Al-Batha's frame.)
+		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"] or b.has("painted"):
 			continue
 		var first: Array = (b["poly"] as Array)[0]
 		var off := _distance(play, Vector2(first[0], first[1]))
-		if off > TANKS_FAR + 20.0:
+		if off > DRESS_FAR + 20.0:
 			continue
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
@@ -121,7 +178,7 @@ static func dress(map: Node3D) -> Dictionary:
 		# Roofs: the tanks where _tank_spots puts them (the far roofs draw the same ones simply).
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
-		if not fought:
+		if not fought and off < TANKS_FAR + 20.0:
 			for sp: Array in _tank_spots(map, poly, c, hh, foot, old):
 				var at: Vector2 = sp[0]
 				var k: int = sp[2]
@@ -175,14 +232,36 @@ static func dress(map: Node3D) -> Dictionary:
 					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)) or not _clear_of_signs(map, at):
 						continue
 					acs.append(Transform3D(Basis(Vector3.UP, face), Vector3(at.x, f * storey + 1.05 + float(r % 3) * 0.15, at.y)))
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(_lodded("riyadh_roof_tank_01"), tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_dish_01"), dishes, DISHES_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_window_ac_01"), acs, ACS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
 		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
+
+
+## A roof or wall model merged (MapKit.merged_mesh) with its simpler versions made again: the
+## merging keeps only the full one, and the window unit's 168 triangles were drawn as such 150 m
+## away. With them, the squares away from the camera take the simpler ones (the low tier the
+## simplest soonest). Cached.
+static func _lodded(model: String) -> Mesh:
+	if _lods.has(model):
+		return _lods[model]
+	var full := MapKit.merged_mesh(model)
+	if full == null:
+		return null
+	var im := ImporterMesh.new()
+	for s in full.get_surface_count():
+		im.add_surface(full.surface_get_primitive_type(s), full.surface_get_arrays(s), [], {}, full.surface_get_material(s))
+	im.generate_lods(25.0, 60.0, [])
+	var out: Mesh = im.get_mesh()
+	_lods[model] = out
+	return out
+
+
+static var _lods := {}
 
 
 ## Whether `at` on a wall is clear of the blue street-name plates (riyadh_streets.gd's signs).

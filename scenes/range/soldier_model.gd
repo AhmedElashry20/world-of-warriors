@@ -32,7 +32,8 @@ const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk
 	"hit_chest": "res://assets/characters/animations/ual/hit_chest.res",
 	"hit_head": "res://assets/characters/animations/ual/hit_head.res",
 	"kneel": "res://assets/characters/animations/ual/kneel.res",
-	"climb_up": "res://assets/characters/animations/ual/climb_up.res"}
+	"climb_up": "res://assets/characters/animations/ual/climb_up.res",
+	"swim": "res://assets/characters/animations/ual/swim.res", "tread": "res://assets/characters/animations/ual/tread.res"}
 ## Played once, not looped (the rest of UAL loop).
 const UAL_ONCE := ["jump_start", "jump_land", "hit_chest", "hit_head"]
 ## A jump seen from outside (Quaternius's jump, UAL 1, CC0; until Dec 12 the knees were only drawn
@@ -1055,6 +1056,15 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_apply_jump(lying)
 	if _has_kneel:
 		_tree.set("parameters/kneel/blend_amount", clampf(kneel, 0.0, 1.0))
+	if _has_swim:
+		var sw := clampf(swim, 0.0, 1.0)
+		_tree.set("parameters/swim/blend_amount", sw)
+		if sw > 0.0:
+			_swim_move = move_toward(_swim_move, swim_stroke(speed), sdt * 3.0)
+			_tree.set("parameters/swim_move/blend_amount", _swim_move)
+			_tree.set("parameters/swim_rate/scale", clampf(speed / SWIM_CLIP_SPEED, 0.7, 1.6))
+		if _ik:
+			_ik.influence = 1.0 - sw
 	if _has_vault:
 		var vk := clampf(vault_weight, 0.0, 1.0) if vault_at >= 0.0 else 0.0
 		_tree.set("parameters/vault/blend_amount", vk)
@@ -1303,6 +1313,20 @@ static func action_turn(arm: String, amount: float) -> float:
 		"punch_l":
 			return -PUNCH_TURN * clampf(amount, 0.0, 1.0)
 	return 0.0
+
+
+## How far the body is sunk swimming `amount` of the way in (0..1) at `speed` (m/s): to the
+## shoulders treading water (TREAD_SINK), to the back's top in the stroke (STROKE_SINK). The water
+## is drawn CityMap.WATER_RISE over the bed the feet stand on; the bed hides what is under it.
+const TREAD_SINK := 1.0
+const STROKE_SINK := 0.8
+static func swim_sink(amount: float, speed: float) -> float:
+	return lerpf(TREAD_SINK, STROKE_SINK, swim_stroke(speed)) * ease(clampf(amount, 0.0, 1.0), -1.6)
+
+
+## How much of the stroke (against the tread) at swimming speed `speed` (m/s).
+static func swim_stroke(speed: float) -> float:
+	return smoothstep(SWIM_MOVE_FROM.x, SWIM_MOVE_FROM.y, speed)
 
 
 ## A punch is thrown from the hips: the chest turns into it (the punching shoulder forward,
@@ -1556,6 +1580,15 @@ const VAULT_BONES := ["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L 
 	"Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0",
 	"Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]
 var _has_vault := false
+var _has_swim := false
+## In deep water (0..1, eased by the body: NetPlayer): the swim clips over everything, the weapon put
+## away and the hands' IK let go. The stroke plays at its own pace times the swimming speed over
+## SWIM_CLIP_SPEED (the clip's own travel, m/s), from the tread (still) to the stroke (moving) over
+## SWIM_MOVE_FROM m/s.
+var swim := 0.0
+const SWIM_CLIP_SPEED := 0.62
+const SWIM_MOVE_FROM := Vector2(0.08, 0.3)
+var _swim_move := 0.0
 var hit_time := -1.0
 var hit_back := 0.0
 var hit_head := false
@@ -2399,6 +2432,25 @@ func _build_tree() -> void:
 		bt.connect_node("vault", 1, "vault_seek")
 		last = "vault"
 		_has_vault = true
+	# Swimming: the whole body on the swim clips, treading water still and the stroke moving (the
+	# crawl's lying pose was used in deep water, the body flat on the bed).
+	if _player.has_animation("soldier/swim") and _player.has_animation("soldier/tread"):
+		var sc := AnimationNodeAnimation.new()
+		sc.animation = "soldier/swim"
+		var tc := AnimationNodeAnimation.new()
+		tc.animation = "soldier/tread"
+		bt.add_node("swim_stroke", sc, Vector2(1200, 800))
+		bt.add_node("swim_tread", tc, Vector2(1200, 900))
+		bt.add_node("swim_rate", AnimationNodeTimeScale.new(), Vector2(1300, 800))
+		bt.connect_node("swim_rate", 0, "swim_stroke")
+		bt.add_node("swim_move", AnimationNodeBlend2.new(), Vector2(1400, 850))
+		bt.connect_node("swim_move", 0, "swim_tread")
+		bt.connect_node("swim_move", 1, "swim_rate")
+		bt.add_node("swim", AnimationNodeBlend2.new(), Vector2(1300, 0))
+		bt.connect_node("swim", 0, last)
+		bt.connect_node("swim", 1, "swim_move")
+		last = "swim"
+		_has_swim = true
 	# A hit: the clip's own jerk of the spine and head, added on top (delta_clip), seeked to the
 	# time since the hit.
 	if _player.has_animation("soldier/hit_chest") and _player.has_animation("soldier/hit_head"):

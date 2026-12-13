@@ -668,8 +668,10 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1 or _gfx_level() == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
-			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach.)
-			if String(data.get("style", "")) in ["gulf", "najdi"]:
+			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
+			# And Tripoli's and Algiers': their shutters, balcony rails and grilles were the most
+			# triangles of every street view on the low tier, 110-300 thousand, Dec 13.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene", "maghrebi"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
@@ -1131,8 +1133,7 @@ func _style_materials() -> Dictionary:
 		# under it, paved lanes.
 		"hijazi":
 			# (Its patches and roofs toned: HijaziStyle.walled.)
-			return {"wall": HijaziStyle.walled(MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"), true),
-				"stone": HijaziStyle.walled(MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), false), "ground": "cobblestone_square"}
+			return HijaziStyle.materials()
 		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
 		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
 		# (Its own yellow bricks since 2026-12-12: styles/baghdadi.gd.)
@@ -1181,10 +1182,15 @@ func _ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(_half.x * 2.0 + 40.0, _half.y * 2.0 + 40.0)
 	mi.mesh = plane
-	var ground := _style_materials()["ground"] as String
-	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground.)
-	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
-		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
+	var mats := _style_materials()
+	var ground := mats["ground"] as String
+	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground. A
+	# style may give its own tint and sand: "ground_tint", "ground_sand".)
+	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", mats.get("ground_tint", Color.WHITE),
+		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else 0.4), 0.2)
+	# (Baghdad's dusty paving: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		mi.material_override = BaghdadiStyle.ground(ground)
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -1299,6 +1305,9 @@ const GULF_FACADE_REACH := 200.0
 func _facade_reach(d: float) -> float:
 	if not _far_flat_low:
 		return d
+	# (Baghdad's own reach, by the tier's view distance: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		return BaghdadiStyle.facade_reach(d)
 	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
@@ -1778,6 +1787,9 @@ func _proxy_ring(at: Vector2, r: float, y0: float, y1: float, sides: int) -> voi
 const LIME := Color(0.82, 0.8, 0.76)
 static func _wall_mean(mat: Material) -> Color:
 	var sm := mat as ShaderMaterial
+	# (A wall drawn by its shader alone gives its own: GulfStyle.glass_wall.)
+	if sm and sm.get_shader_parameter("far_mean") is Color:
+		return sm.get_shader_parameter("far_mean")
 	var tex: Texture2D = sm.get_shader_parameter("albedo_tex") if sm else null
 	if tex == null:
 		return Color(0.25, 0.2, 0.15)
@@ -1995,7 +2007,9 @@ func _buildings() -> void:
 		if st and String(data.get("style", "")) == "gulf" and kind == "house" and GulfStyle.wind_tower(b, c, foot):
 			_wind_tower(st, faces, poly, h)
 			towers_new = true
-		if not server_only:
+		# (The modern districts' glass towers: their curtain walls are the wall's shader alone,
+		# styles/gulf_glass.gdshader, no windows' geometry.)
+		if not server_only and not (style_modern and not enter and GulfStyle.curtain(b)):
 			# The windows, doors and the like are drawn later on worker threads (see
 			# _start_facades): about 9 of Cairo's 12 s of building.
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
@@ -5318,7 +5332,10 @@ func _walls() -> void:
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
-	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
+	var paved_tint := Color(0.85, 0.8, 0.72)
+	if String(data.get("style", "")) == "baghdadi":
+		paved_tint = BaghdadiStyle.paving_tint(paved_tint)
+	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
@@ -5462,7 +5479,13 @@ func _sidewalks() -> void:
 	var paving: Material = null
 	var kerb: StandardMaterial3D = null
 	if not server_only:
-		paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+		# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
+		paving = CaireneStyle.sidewalk(self) if String(data.get("style", "")) == "cairene" else null
+		if paving == null:
+			var walk_tint := Color(0.93, 0.9, 0.84)
+			if String(data.get("style", "")) == "baghdadi":
+				walk_tint = BaghdadiStyle.paving_tint(walk_tint)
+			paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", walk_tint, 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.vertex_color_is_srgb = true
@@ -6207,6 +6230,9 @@ func _water() -> void:
 	mat.set_shader_parameter("ripples", FX.water_material().get_shader_parameter("ripples"))
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.tigris(mat)
+	# (The Mediterranean's blue: styles/maghrebi.gd.)
+	elif String(data.get("style", "")) == "maghrebi":
+		MaghrebiStyle.sea(mat)
 	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
 	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
 	var open_mat: Material = mat.duplicate()
@@ -6225,6 +6251,8 @@ func _water() -> void:
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if String(data.get("style", "")) == "baghdadi":
 			BaghdadiStyle.tigris(still)
+		elif String(data.get("style", "")) == "maghrebi":
+			MaghrebiStyle.sea(still)
 		open_mat = still
 	# Each sea's sides along the district's edge: [a, b, surface height, material] (_sea_gaps).
 	var sea_runs: Array = []

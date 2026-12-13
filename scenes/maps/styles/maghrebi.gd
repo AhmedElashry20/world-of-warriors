@@ -738,22 +738,22 @@ const COPING_W := 0.7
 const COPING_Y := 0.35
 const HARBOUR_AREA := 200000.0
 const WATER_MIN := 5000.0
-const SEA_WALL := Color(0.48, 0.46, 0.42)
-const COPING := Color(0.72, 0.7, 0.65)
-const PAVING := [Color(0.58, 0.54, 0.47), Color(0.5, 0.33, 0.27)]
+const SEA_WALL := Color(0.48, 0.46, 0.42, 0.6)
+const COPING := Color(0.72, 0.7, 0.65, 0.6)
+const PAVING := [Color(0.53, 0.5, 0.44, 0.8), Color(0.47, 0.31, 0.26, 0.8)]
 const TILE := 1.5
-const PAVING_BAND := Color(0.44, 0.31, 0.24)
+const PAVING_BAND := Color(0.44, 0.31, 0.24, 0.8)
 const RAIL_POST := Color(0.84, 0.84, 0.81)
 const RAIL_BAR := Color(0.12, 0.4, 0.55)
-const ROCKS := [Color(0.4, 0.38, 0.35), Color(0.47, 0.44, 0.4), Color(0.33, 0.31, 0.29), Color(0.52, 0.49, 0.44), Color(0.38, 0.34, 0.29)]
+const ROCKS := [Color(0.4, 0.38, 0.35, 0.4), Color(0.47, 0.44, 0.4, 0.4), Color(0.33, 0.31, 0.29, 0.4), Color(0.52, 0.49, 0.44, 0.4), Color(0.38, 0.34, 0.29, 0.4)]
 const LAMP_IRON := Color(0.1, 0.16, 0.13)
-const BENCH_WOOD := Color(0.5, 0.33, 0.2)
+const BENCH_WOOD := Color(0.5, 0.33, 0.2, 0.2)
 const BIN_GREEN := Color(0.18, 0.36, 0.25)
 const KIOSK_PAINT := [[Color(0.92, 0.9, 0.84), Color(0.14, 0.42, 0.6)], [Color(0.9, 0.86, 0.74), Color(0.2, 0.45, 0.3)],
 	[Color(0.95, 0.93, 0.88), Color(0.62, 0.18, 0.14)]]
 const PLASTIC := [Color(0.94, 0.94, 0.92), Color(0.75, 0.15, 0.12), Color(0.16, 0.32, 0.62), Color(0.94, 0.94, 0.92)]
-const QUAY_STONE := Color(0.55, 0.5, 0.42)
-const QUAY_PAVING := Color(0.5, 0.46, 0.4)
+const QUAY_STONE := Color(0.55, 0.5, 0.42, 0.6)
+const QUAY_PAVING := Color(0.43, 0.41, 0.37, 0.8)
 const BOLLARD := Color(0.12, 0.1, 0.09)
 ## Fishing boats: [hull, band along the gunwale, trim], as Tripoli's are painted.
 const BOAT_PAINT := [[Color(0.93, 0.93, 0.9), Color(0.14, 0.4, 0.66), Color(0.75, 0.16, 0.12)],
@@ -761,7 +761,7 @@ const BOAT_PAINT := [[Color(0.93, 0.93, 0.9), Color(0.14, 0.4, 0.66), Color(0.75
 	[Color(0.93, 0.93, 0.9), Color(0.2, 0.5, 0.3), Color(0.14, 0.4, 0.66)],
 	[Color(0.85, 0.3, 0.18), Color(0.93, 0.93, 0.9), Color(0.14, 0.3, 0.55)],
 	[Color(0.93, 0.9, 0.82), Color(0.75, 0.16, 0.12), Color(0.2, 0.2, 0.2)]]
-const BOAT_WOOD := Color(0.55, 0.4, 0.26)
+const BOAT_WOOD := Color(0.55, 0.4, 0.26, 0.2)
 const NETS := [Color(0.2, 0.36, 0.22), Color(0.85, 0.42, 0.12), Color(0.2, 0.3, 0.55)]
 
 
@@ -823,20 +823,73 @@ static func seafront(map: CityMap) -> Dictionary:
 	_boulevards(map, tools, body, segs, counts)
 	if map.server_only:
 		return counts
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.88
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := seafront_material()
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
 		st.set_material(m)
 		var mi := MeshInstance3D.new()
 		mi.name = "Seafront_%d_%d" % [key.x, key.y]
 		mi.mesh = st.commit()
-		mi.visibility_range_end = SEA_FAR
+		# (To the tier's detail distance, as the houses' windows: on a phone's low tier 260 m, not
+		# 520; the plane's view as far as the others' details.)
+		mi.visibility_range_end = minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
+		map._detail_nodes.append(mi)
 		map.add_child(mi)
 	return counts
+
+
+## The seafront's and boulevards' material (maghrebi_seafront.gdshader): the parts' own colours, and
+## where the vertex alpha says paving, masonry, rock or wood a scanned set's detail and relief over
+## them (each set CC0, Poly Haven: docs/ASSETS.md). Plain vertex colour in the bare test maps.
+const SEAFRONT_SETS := {"paving": ["concrete_wall_008", Vector3(0.266, 0.236, 0.162)],
+	"stone": ["large_sandstone_blocks_01", Vector3(0.289, 0.235, 0.139)],
+	"rock": ["rock_face_03", Vector3(0.226, 0.141, 0.081)], "wood": ["old_planks_02", Vector3(0.121, 0.09, 0.062)]}
+static var _seafront_mat: Material
+static func seafront_material() -> Material:
+	if _seafront_mat and not MapKit.bare:
+		return _seafront_mat
+	if MapKit.bare:
+		var plain := StandardMaterial3D.new()
+		plain.vertex_color_use_as_albedo = true
+		plain.vertex_color_is_srgb = true
+		plain.roughness = 0.88
+		plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return plain
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/maps/maghrebi_seafront.gdshader")
+	for part: String in SEAFRONT_SETS:
+		var set_name: String = SEAFRONT_SETS[part][0]
+		m.set_shader_parameter(part + "_tex", load(MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "diff", "1k"])))
+		m.set_shader_parameter(part + "_nor", load(MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "nor_gl", "1k"])))
+		m.set_shader_parameter(part + "_mean", SEAFRONT_SETS[part][1])
+	# (The relief off on the low tier, and on again when the player raises it.)
+	var loop := Engine.get_main_loop() as SceneTree
+	var settings: Node = loop.root.get_node_or_null("Settings") if loop else null
+	if settings:
+		var tier := func() -> void: m.set_shader_parameter("fine", int(settings.get("graphics")) > Quality.LOW)
+		tier.call()
+		settings.connect("changed", tier)
+	_seafront_mat = m
+	return m
+
+
+## The Mediterranean off Tripoli's corniche and Algiers' port: clear blue, turquoise over the shallows
+## by the wall, not the Gulf's green-grey the cities' water had (the owner, Dec 13: 4/10 on the look).
+## On a phone the still water (CityMap._water's plain material) gets the same blue.
+const SEA_DEEP := Color(0.02, 0.15, 0.27)
+const SEA_SHALLOW := Color(0.07, 0.42, 0.5)
+const SEA_BANK := Color(0.14, 0.47, 0.5)
+static func sea(mat: Material) -> void:
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("deep", SEA_DEEP)
+		(mat as ShaderMaterial).set_shader_parameter("shallow", SEA_SHALLOW)
+		(mat as ShaderMaterial).set_shader_parameter("bank", SEA_BANK)
+	elif mat is StandardMaterial3D:
+		var still := mat as StandardMaterial3D
+		still.albedo_color = Color(0.06, 0.3, 0.45)
+		still.emission = Color(0.03, 0.15, 0.24)
+		still.roughness = 0.18
+		still.metallic_specular = 0.6
 
 
 static func _ring_area(ring: PackedVector2Array) -> float:
@@ -1170,7 +1223,7 @@ const BOULEVARD_W := 10.0
 const BOULEVARD_DEEP := 9.0
 const ROW_ROOM := 3.0
 const TREE_STEP := 9.0
-const SIDE_PAVING := [Color(0.5, 0.48, 0.44), Color(0.44, 0.42, 0.39)]
+const SIDE_PAVING := [Color(0.5, 0.48, 0.44, 0.8), Color(0.44, 0.42, 0.39, 0.8)]
 const TREE_BARK := Color(0.3, 0.25, 0.2)
 const TREE_LEAVES := [Color(0.2, 0.32, 0.14), Color(0.25, 0.36, 0.15), Color(0.17, 0.28, 0.12)]
 const TREE_PIT := Color(0.24, 0.19, 0.14)
@@ -1299,6 +1352,24 @@ static func _limb(map: CityMap, st: SurfaceTool, a: Vector3, b: Vector3, r0: flo
 		map._tri(st, a + c0 * r0, b + c1 * r1, b + c0 * r1, col.darkened(0.05))
 
 
+## One triangle of a crown, its corners' normals pointing out from `c` (flattened a little upward),
+## wound so its front faces out the same way (wound the other way the outside was drawn as its back,
+## the normals turned inward: pale grey crowns, Dec 13).
+static func _leafy(map: CityMap, st: SurfaceTool, c: Vector3, corners: Array, col: Color) -> void:
+	var a: Vector3 = corners[0]
+	var b: Vector3 = corners[1]
+	var d: Vector3 = corners[2]
+	if (b - a).cross(d - a).dot((a + b + d) / 3.0 - c) > 0.0:
+		var t := b
+		b = d
+		d = t
+	var tc := map._tinted(col)
+	for v: Vector3 in [a, b, d]:
+		st.set_color(tc)
+		st.set_normal(((v - c) * Vector3(1.0, 1.4, 1.0) + Vector3.UP * 0.1).normalized())
+		st.add_vertex(v)
+
+
 ## A clump of leaves round `c`, `r` across: an eight-sided lump, flatter underneath.
 static func _clump(map: CityMap, st: SurfaceTool, c: Vector3, r: float, col: Color) -> void:
 	var mid: Array[Vector3] = []
@@ -1310,9 +1381,11 @@ static func _clump(map: CityMap, st: SurfaceTool, c: Vector3, r: float, col: Col
 		low.append(c + Vector3(cos(ang + 0.39) * r * 0.6, -r * 0.45, sin(ang + 0.39) * r * 0.6))
 	var top := c + Vector3.UP * r * 0.75
 	var under := c - Vector3.UP * r * 0.55
+	# (Smooth: each corner's normal out from the crown's middle, so it is lit round as a mass of leaves,
+	# not in the eight flat facets of a cut stone, Dec 13.)
 	for s in 8:
 		var t := (s + 1) % 8
-		map._tri(st, top, mid[t], mid[s], col.lightened(0.08))
-		map._tri(st, mid[s], mid[t], low[s], col)
-		map._tri(st, mid[t], low[t], low[s], col.darkened(0.08))
-		map._tri(st, low[s], low[t], under, col.darkened(0.2))
+		_leafy(map, st, c, [top, mid[t], mid[s]], col.lightened(0.08))
+		_leafy(map, st, c, [mid[s], mid[t], low[s]], col)
+		_leafy(map, st, c, [mid[t], low[t], low[s]], col.darkened(0.08))
+		_leafy(map, st, c, [low[s], low[t], under], col.darkened(0.2))
