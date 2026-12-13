@@ -410,6 +410,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "gulf":
 		props["street_dress"] = GulfStyle.street_dress(self)
 		_build_lap("gulf_street_dress")
+		# (The lanes between the houses paved, not bare sand: GulfStyle.sikkas.)
+		props["sikka_m2"] = GulfStyle.sikkas(self)
+		_build_lap("gulf_sikkas")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
 		# (No tufts through a paved plaza: styles/gulf_plaza.gd's cells.)

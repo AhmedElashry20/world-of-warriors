@@ -315,6 +315,100 @@ static func _moor(map: Node3D, picks: Dictionary, taken: Array[PackedVector2Arra
 
 
 ## The streets near the fighting area as [a, b, width] segments (a bridge's deck over the creek).
+## The lanes between the houses where a player lands (sikkas): paved as Deira's and Bur Dubai's
+## are, not the bare sand the ground showed between the walls (and grass in it, Dec 13). Every open
+## PAVE_STEP square within SIKKA_REACH of the fighting area, off the streets (their edges run under
+## them), the buildings and the water, in the streets' own paving (one material, one draw); laid
+## in runs along each row. No tufts on them (paved_tiles, with the Fahidi square's). Clients only.
+const SIKKA_REACH := 30.0
+const SIKKA_Y := 0.012
+
+
+static func sikkas(map: Node3D) -> int:
+	if map.server_only or not map.data.get("gulf_grown", false):
+		return 0
+	map._index_streets()
+	var paved: Dictionary = map.get_meta("paved_tiles", {})
+	var area := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0).grow(SIKKA_REACH)
+	var lo := Vector2i(floori(area.position.x / PAVE_STEP), floori(area.position.y / PAVE_STEP))
+	var hi := Vector2i(ceili(area.end.x / PAVE_STEP), ceili(area.end.y / PAVE_STEP))
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	var laid := 0
+	for z in range(lo.y, hi.y):
+		# (A run's first cell, or none: the cells' numbers go negative west of the origin.)
+		var none := lo.x - 1
+		var run_from := none
+		for x in range(lo.x, hi.x + 1):
+			var key := Vector2i(x, z)
+			var open := x < hi.x and not paved.has(key) and _sikka_cell(map, key)
+			if open:
+				paved[key] = true
+				laid += 1
+				if run_from == none:
+					run_from = x
+				continue
+			if run_from != none:
+				var x0 := float(run_from) * PAVE_STEP
+				var x1 := float(x) * PAVE_STEP
+				var z0 := float(z) * PAVE_STEP
+				var z1 := z0 + PAVE_STEP
+				var i := v.size()
+				v.append_array([Vector3(x0, SIKKA_Y, z0), Vector3(x1, SIKKA_Y, z0), Vector3(x1, SIKKA_Y, z1), Vector3(x0, SIKKA_Y, z1)])
+				# (Clockwise from above: Godot's front.)
+				ix.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
+				run_from = none
+	map.set_meta("paved_tiles", paved)
+	if v.is_empty():
+		return 0
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.UP)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	# (The streets' paving, the same material: CityMap._streets.)
+	var set_name: String = map.paving_set()
+	mesh.surface_set_material(0, MapKit.ground(set_name, 2.0 * float(CityMap.PAVING_SCALE[set_name]), "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0))
+	var mi := MeshInstance3D.new()
+	mi.name = "Sikkas"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	map.add_child(mi)
+	return roundi(laid * PAVE_STEP * PAVE_STEP)
+
+
+## A cell to pave: its middle open, or (a cell over a wall's foot) any corner of it, so no sand and
+## tufts are left along the walls (the paving runs on under the wall, out of sight).
+static func _sikka_cell(map: Node3D, key: Vector2i) -> bool:
+	var at := Vector2(key) * PAVE_STEP
+	var mid := at + Vector2(0.5, 0.5) * PAVE_STEP
+	if _sikka_open(map, mid):
+		return true
+	if not map._in_building(mid):
+		return false
+	for c: Vector2 in [Vector2(0.05, 0.05), Vector2(0.95, 0.05), Vector2(0.05, 0.95), Vector2(0.95, 0.95)]:
+		if _sikka_open(map, at + c * PAVE_STEP):
+			return true
+	return false
+
+
+## Open ground for a lane's paving: not in a building or the water, and not well inside a street
+## (within a street's last 0.6 m the paving runs on under its edge, no sand left between).
+static func _sikka_open(map: Node3D, p: Vector2) -> bool:
+	if map._in_building(p) or map._in_water(p):
+		return false
+	for k: int in map._street_grid.get(Vector2i(floori(p.x / CityMap.GRID), floori(p.y / CityMap.GRID)), []):
+		var e: Array = map._street_segs[k]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < float(e[2]) - 0.6:
+			return false
+	return true
+
+
 static func _street_segments(map: Node3D, centre: Vector2, reach: float) -> Array:
 	var out: Array = []
 	for s: Dictionary in map.data["streets"]:

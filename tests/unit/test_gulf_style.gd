@@ -298,3 +298,41 @@ func test_towers_white_and_glass() -> void:
 				light += 1 if String(b.get("look", "")) in ["white", "glass"] else 0
 		check(towers > 20 and light >= towers * 0.75, "%s: towers white or glass (%d of %d)" % [city, light, towers])
 		c.free()
+
+
+## The lanes between the houses where a player lands paved (GulfStyle.sikkas), not bare sand with
+## grass in it: thousands of square metres of them in each district, in one mesh, none of it in a
+## building or the water, no tufts on them; nothing on the server.
+func test_sikkas() -> void:
+	for city: String in ["dubai", "deira"]:
+		var c := CityMap.new()
+		c.build(city, false)
+		var m2 := int(c.props.get("sikka_m2", 0))
+		var mi: MeshInstance3D = c.get_node_or_null("Sikkas")
+		print("  %s sikkas: %d m2, %d triangles" % [city, m2, (mi.mesh.surface_get_array_index_len(0) / 3) if mi else 0])
+		check(m2 >= 15000 and mi != null, "%s: the lanes paved (%d m2)" % [city, m2])
+		var wrong := 0
+		if mi:
+			var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for k in range(0, v.size(), 4):
+				# (A run's first square: some of it open ground, a wall's foot at most under a house.)
+				var at := Vector2(v[k].x, v[k].z)
+				var out := false
+				for f: Vector2 in [Vector2(0.05, 0.05), Vector2(0.5, 0.5), Vector2(0.95, 0.05), Vector2(0.05, 0.95), Vector2(0.95, 0.95)]:
+					var p := at + f * CityMap.GulfStyle.PAVE_STEP
+					out = out or not (c._in_building(p) or c._in_water(p))
+				wrong += 0 if out else 1
+		check(wrong == 0, "%s: none of it inside a house or the water (%d)" % [city, wrong])
+		var play := Rect2(c._play_centre - c.play_half(), c.play_half() * 2.0)
+		var tufts := 0
+		for x: Transform3D in c._unpaved(c._grass_job):
+			tufts += 1 if play.has_point(Vector2(x.origin.x, x.origin.z)) else 0
+		check(tufts == 0, "%s: no grass on the paving where anyone fights (%d)" % [city, tufts])
+		if c._facade_task >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+			c._facade_task = -1
+		c.free()
+	var s := CityMap.new()
+	s.build("deira", true)
+	check(s.get_node_or_null("Sikkas") == null, "deira: no paving on the server")
+	s.free()
