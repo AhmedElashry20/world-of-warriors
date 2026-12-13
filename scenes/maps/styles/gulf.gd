@@ -48,6 +48,13 @@ static func grow(city_name: String, data: Dictionary) -> void:
 			b.erase("name")
 			b.erase("name_ar")
 	own.append_array(g["buildings"])
+	# (Deira's Municipality Museum as it is: whitewashed, no shops under it; municipality().)
+	for b: Dictionary in own:
+		if String(b.get("name", "")) == MUSEUM:
+			b["look"] = "white"
+			b["gulf"] = "museum"
+			b.erase("shops")
+			b["name_ar"] = "متحف بلدية دبي"
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -375,7 +382,7 @@ static func shop_building(map: Node, b: Dictionary) -> bool:
 		return false
 	var kind := String(b.get("gulf", ""))
 	# (A shop inside it on OpenStreetMap: shops below, even an old house's.)
-	if kind == "coral" and not b.has("shops"):
+	if kind in ["coral", "museum"] and not b.has("shops"):
 		return false
 	if kind == "":
 		var r: Rect2 = HERITAGE.get(String(map.city), Rect2())
@@ -713,6 +720,131 @@ static func spice_souk(map: Node3D) -> Dictionary:
 			mi.visibility_range_end = 70.0
 		map.add_child(mi)
 	return {"spice_souk_m": total, "spice_sacks": sacks, "spice_lanterns": lanterns}
+
+
+## Deira's Municipality Museum (1957, at the Spice Souk's creek end) drawn as itself: a long
+## whitewashed house of two floors with the wooden verandah all along its front upstairs, on
+## timber posts down to the street, a teak balustrade round it and the roof's eaves over it, green
+## shutters on the upper windows behind, a plaque by the door. The front is the long wall nearest
+## the souk's lane. The deck and posts are solid.
+const MUSEUM := "Dubai Municipality Museum"
+const MUSEUM_DEPTH := 2.2
+const MUSEUM_POST := 2.3
+
+
+static func municipality(map: Node3D) -> Dictionary:
+	var poly := PackedVector2Array()
+	var h := 0.0
+	for b: Dictionary in map.data["buildings"]:
+		if String(b.get("name", "")) == MUSEUM:
+			poly = map._poly(b["poly"])
+			h = float(b["height"])
+			break
+	if poly.size() < 4:
+		return {}
+	var lane: Array = []
+	for st0: Dictionary in map.data["streets"]:
+		if String(st0.get("name", "")) == SPICE_LANE:
+			lane.append_array(st0["pts"])
+	var c := CityMap._centroid(poly)
+	# The front: of the long walls, the one whose middle is nearest the lane (or the first).
+	var best := -1
+	var best_d := INF
+	var longest := 0.0
+	for i in poly.size():
+		longest = maxf(longest, poly[i].distance_to(poly[(i + 1) % poly.size()]))
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		if a.distance_to(b) < longest * 0.8:
+			continue
+		var m := (a + b) * 0.5
+		var d := INF
+		for q: Array in lane:
+			d = minf(d, m.distance_to(Vector2(q[0], q[1])))
+		if best < 0 or d < best_d:
+			best = i
+			best_d = d
+	var a := poly[best]
+	var b := poly[(best + 1) % poly.size()]
+	var along := (b - a).normalized()
+	var out := Vector2(-along.y, along.x)
+	if out.dot((a + b) * 0.5 - c) < 0.0:
+		out = -out
+	var yaw := atan2(along.x, along.y)
+	var run := a.distance_to(b)
+	var floor_y := h * 0.5
+	var teak := Color(0.36, 0.22, 0.12)
+	var white := Color(0.95, 0.94, 0.9)
+	var shutter := Color(0.2, 0.36, 0.3)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "MuseumVerandah"
+	map.add_child(body)
+	var mid := (a + b) * 0.5 + out * (MUSEUM_DEPTH * 0.5)
+	# The deck, its fascia, and the eaves over it.
+	_box(st, _v(mid, floor_y - 0.1), Vector3(MUSEUM_DEPTH, 0.22, run), yaw, teak.darkened(0.15))
+	_box(st, _v(mid + out * (MUSEUM_DEPTH * 0.5), floor_y - 0.2), Vector3(0.06, 0.36, run), yaw, white)
+	_box(st, _v(mid + out * 0.2, h + 0.12), Vector3(MUSEUM_DEPTH + 0.8, 0.12, run + 0.6), yaw, white.darkened(0.08))
+	_solid(body, mid, Vector3(MUSEUM_DEPTH, 0.22, run), yaw, floor_y - 0.1)
+	# The posts, street to eaves, and the balustrade between them.
+	var n := maxi(int(run / MUSEUM_POST), 2)
+	var posts := 0
+	for k in n + 1:
+		var p := a + along * (run * float(k) / n) + out * (MUSEUM_DEPTH - 0.12)
+		_box(st, _v(p, (h + 0.1) * 0.5), Vector3(0.2, h + 0.1, 0.2), yaw, teak)
+		_solid(body, p, Vector3(0.24, h, 0.24), yaw, h * 0.5)
+		posts += 1
+	var rail := mid + out * (MUSEUM_DEPTH * 0.5 - 0.12)
+	_box(st, _v(rail, floor_y + 0.95), Vector3(0.1, 0.08, run), yaw, teak)
+	_box(st, _v(rail, floor_y + 0.12), Vector3(0.08, 0.06, run), yaw, teak)
+	var t := 0.15
+	while t < run:
+		var p := a + along * t + out * (MUSEUM_DEPTH - 0.12)
+		_box(st, _v(p, floor_y + 0.53), Vector3(0.05, 0.8, 0.05), yaw, teak.lightened(0.08))
+		t += 0.16
+	# The ends of the verandah railed too.
+	for e: Vector2 in [a, b]:
+		var em := e + out * (MUSEUM_DEPTH * 0.5)
+		_box(st, _v(em, floor_y + 0.95), Vector3(MUSEUM_DEPTH, 0.08, 0.1), yaw, teak)
+	# Green shutters, folded open either side of the upper windows (the facade's own windows sit
+	# along the wall at the floor's bays).
+	var bays := maxi(int(run / 3.0), 1)
+	for k in bays:
+		var w := a + along * (run * (float(k) + 0.5) / bays) + out * 0.06
+		for side: float in [-1.0, 1.0]:
+			_box(st, _v(w + along * side * 0.85, floor_y + 1.6), Vector3(0.04, 1.4, 0.5), yaw, shutter)
+	st.set_material(_museum_material())
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "MuseumVerandahMesh"
+	mi.mesh = st.commit()
+	mi.visibility_range_end = 320.0
+	map.add_child(mi)
+	var label := Label3D.new()
+	label.text = "متحف بلدية دبي\nDubai Municipality Museum"
+	label.font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	label.font_size = 40
+	label.pixel_size = 0.006
+	label.modulate = Color(0.25, 0.2, 0.15)
+	label.outline_size = 0
+	label.shaded = true
+	label.double_sided = false
+	label.visibility_range_end = 45.0
+	label.name = "MuseumPlaque"
+	var door := (a + b) * 0.5 + along * 2.2 + out * 0.04
+	label.transform = Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), _v(door, 2.4))
+	map.add_child(label)
+	return {"museum_posts": posts}
+
+
+static func _museum_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.8
+	return m
 
 
 ## An open sack of spice at `at`: jute, its rim rolled down, a heap of the spice standing in it.

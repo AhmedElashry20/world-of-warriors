@@ -385,6 +385,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("gulf_fahidi")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
 		props.merge(GulfStyle.spice_souk(self))
+		props.merge(GulfStyle.municipality(self))
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
 		_build_lap("gulf_gold_souk")
