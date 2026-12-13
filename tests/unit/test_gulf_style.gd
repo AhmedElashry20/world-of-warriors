@@ -139,6 +139,17 @@ func test_shops_and_gold_souk() -> void:
 					if shape.position.y < 1.0 and c._in_building(Vector2(shape.position.x, shape.position.z)):
 						walled += 1
 			check(walled == 0, "deira: no sacks in a building (%d)" % walled)
+			# The Municipality Museum: whitewashed, no shopfronts, its teak verandah on posts and solid.
+			check(int(c.props.get("museum_posts", 0)) >= 8, "deira: the museum's verandah posts (%d)" % c.props.get("museum_posts", 0))
+			var verandah := c.get_node_or_null("MuseumVerandah")
+			check(verandah != null and verandah.get_child_count() >= 8, "deira: the museum's verandah is solid")
+			var museum_shops := 0
+			for b: Dictionary in c.data["buildings"]:
+				if String(b.get("name", "")) == CityMap.GulfStyle.MUSEUM:
+					check(String(b.get("gulf", "")) == "museum", "deira: the museum dressed as itself")
+					if CityMap.GulfStyle.shop_building(c, b):
+						museum_shops += 1
+			check(museum_shops == 0, "deira: no shops in the museum")
 		else:
 			check(roofed == 0.0, "dubai: no Gold Souk")
 		check(float(c.props.get("quay_m", 0.0)) > 800.0 and int(c.props.get("cargo", 0)) > 50,
