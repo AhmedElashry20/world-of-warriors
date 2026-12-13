@@ -665,8 +665,8 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1 or _gfx_level() == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
-			# (Bur Dubai's, Deira's and Riyadh's windows end nearer: _facade_reach.)
-			if String(data.get("style", "")) in ["gulf", "najdi"]:
+			# (Bur Dubai's, Deira's, Riyadh's and Baghdad's windows end nearer: _facade_reach.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi"]:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
@@ -1184,6 +1184,9 @@ func _ground() -> void:
 	# style may give its own tint and sand: "ground_tint", "ground_sand".)
 	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", mats.get("ground_tint", Color.WHITE),
 		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else 0.4), 0.2)
+	# (Baghdad's dusty paving: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		mi.material_override = BaghdadiStyle.ground(ground)
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -1298,6 +1301,9 @@ const GULF_FACADE_REACH := 200.0
 func _facade_reach(d: float) -> float:
 	if not _far_flat_low:
 		return d
+	# (Baghdad's own reach, by the tier's view distance: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		return BaghdadiStyle.facade_reach(d)
 	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
@@ -5282,7 +5288,10 @@ func _walls() -> void:
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
-	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
+	var paved_tint := Color(0.85, 0.8, 0.72)
+	if String(data.get("style", "")) == "baghdadi":
+		paved_tint = BaghdadiStyle.paving_tint(paved_tint)
+	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
@@ -5429,7 +5438,10 @@ func _sidewalks() -> void:
 		# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
 		paving = CaireneStyle.sidewalk(self) if String(data.get("style", "")) == "cairene" else null
 		if paving == null:
-			paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+			var walk_tint := Color(0.93, 0.9, 0.84)
+			if String(data.get("style", "")) == "baghdadi":
+				walk_tint = BaghdadiStyle.paving_tint(walk_tint)
+			paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", walk_tint, 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.vertex_color_is_srgb = true
