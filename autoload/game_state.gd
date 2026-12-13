@@ -260,6 +260,10 @@ func _ready() -> void:
 			var knocked_shot: Node = load("res://tools/knocked_shot.gd").new()
 			knocked_shot.name = "KnockedShot"
 			add_child.call_deferred(knocked_shot)
+		if cli.has("swim-shots"):
+			var swim_shot: Node = load("res://tools/swim_shot.gd").new()
+			swim_shot.name = "SwimShot"
+			add_child.call_deferred(swim_shot)
 		if cli.has("fists-shots"):
 			var fists_shot: Node = load("res://tools/fists_shot.gd").new()
 			fists_shot.name = "FistsShot"
