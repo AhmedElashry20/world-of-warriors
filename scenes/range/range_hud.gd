@@ -1026,6 +1026,10 @@ func set_results(on: bool) -> void:
 	_results = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _pause.visible or session.touch else Input.MOUSE_MODE_CAPTURED
 	_show_touch()
+	# The weapons, the health and the drop's height meter step aside too (they showed through the
+	# out card's dim, the height meter still counting after the fall).
+	_weapon_bar.visible = not on
+	_crosshair.visible = not on
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),
