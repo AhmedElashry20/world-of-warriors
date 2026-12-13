@@ -29,6 +29,7 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
 	data["lots"] = g.get("lots", {})
+	data["palm_cell"] = PALM_CELL
 	data["grown"] = true
 
 
@@ -55,6 +56,14 @@ static func look(name: String, mat: Material) -> Material:
 const DISH_FACING := 0.75 * PI  # (Godot's +Z turned to the south-west: the dish looks at the sky there.)
 ## How far each is drawn (m).
 const TANKS_FAR := 300.0
+## The roof and wall props, the shutters and the signs in PROP_CELL squares (one draw a square for
+## each kind: in 100 m ones a long street's view came to five or six of each); a square's range is
+## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
+const PROP_CELL := 200.0
+## The street palms' squares (CityMap._draw_palms): every avenue of the grown city has them.
+const PALM_CELL := 250.0
+const PROP_REACH := 140.0
+const NO_TINTS: Array[Color] = []
 const DISHES_FAR := 200.0
 const ACS_FAR := 140.0
 const WALLS_FAR := 200.0
@@ -70,8 +79,13 @@ static func dress(map: Node3D) -> Dictionary:
 	# (Only as far out as they are drawn from the fighting area's edge: nobody goes past it.)
 	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
 	var tops := _roof_tops(map, play)
-	tops.merge(_shop_rows(map, play))
+	# (The street shops and the street dressing are Riyadh's own: the other grown districts, Al-Olaya,
+	# Dubai, Jeddah and the rest, are dressed here for their roofs and walls only.)
+	var najdi := String(map.data.get("style", "")) == "najdi"
+	tops.merge(_shop_rows(map, play, najdi))
 	tops.merge(_lots(map))
+	if najdi:
+		tops.merge(_streets().dress(map, play))
 	for b: Dictionary in map.data["buildings"]:
 		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -127,7 +141,7 @@ static func dress(map: Node3D) -> Dictionary:
 			_villa_wall(map, poly, walls, gates)
 		# Walls: window units at a window's height (above the shopfronts on a shop row), every few
 		# metres along an open wall (not where another building stands against it).
-		var low_floor := 1 if String(b["kind"]) == "commercial" or fought else 0
+		var low_floor := 1 if String(b["kind"]) == "commercial" or fought or (najdi and _shop_front(map, poly)) else 0
 		if levels <= low_floor or off > ACS_FAR + 20.0:
 			continue
 		var storey := h / levels
@@ -153,12 +167,12 @@ static func dress(map: Node3D) -> Dictionary:
 					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)):
 						continue
 					acs.append(Transform3D(Basis(Vector3.UP, face), Vector3(at.x, f * storey + 1.05 + float(r % 3) * 0.15, at.y)))
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR, false)
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR, false)
-	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR, false)
-	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR, false)
-	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR, false)
-	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR, false)
+	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
 		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
 
@@ -179,6 +193,25 @@ const SHOP_SIGN_DIR := "res://assets/ui/street/sign_%02d.jpg"
 const SHOP_SIGNS := 10
 
 
+## Whether any of a building's walls has shops (looks onto a main street): its ground floor then
+## keeps clear of window units.
+static func _shop_front(map: Node3D, poly: PackedVector2Array) -> bool:
+	var rs := _streets()
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var e := poly[(i + 1) % n] - a
+		if e.length() < SHOP_BAY + 0.6:
+			continue
+		var out := Vector2(e.y, -e.x).normalized()
+		var mid := a + e * 0.5
+		if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
+			out = -out
+		if rs.faces_main(map, mid, out):
+			return true
+	return false
+
+
 static func _is_shop_row(b: Dictionary) -> bool:
 	if String(b["kind"]) == "commercial":
 		return String(b.get("src", "")) == "gen"
@@ -187,12 +220,26 @@ static func _is_shop_row(b: Dictionary) -> bool:
 	return String(b.get("name", "")).contains("Commercial") or String(b.get("name_ar", "")).contains("التجاري")
 
 
-static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
+static func _streets() -> GDScript:
+	return load("res://scenes/maps/styles/riyadh_streets.gd")
+
+
+## Shops on the ground floor: all round a shop row (as before), and on any house or block's walls
+## that look onto a main street (Al-Batha, Imam Turki, the avenues), out to SHOP_REACH past the
+## fighting area (flat against the wall: nothing to walk into).
+const SHOP_REACH := 220.0
+
+
+static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictionary:
 	var shutters: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
 	var signs := {}
 	var bays := 0
+	var street_bays := 0
+	var area := play.grow(SHOP_REACH)
+	var rs := _streets()
 	for b: Dictionary in map.data["buildings"]:
-		if not _is_shop_row(b):
+		var whole := _is_shop_row(b)
+		if not whole and (not street_shops or String(b["kind"]) not in ["house", "commercial"]):
 			continue
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
@@ -222,8 +269,12 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 			var mid := a + dir * edge * 0.5
 			if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
 				out = -out
-			if not play.has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 3.0):
+			if not (play if whole else area).has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 3.0):
 				continue
+			if not whole and not rs.faces_main(map, mid, out):
+				continue
+			if not whole:
+				street_bays += 1
 			var count := floori((edge - 0.6) / SHOP_BAY)
 			var bay := (edge - 0.6) / count
 			var face := atan2(out.x, out.y)
@@ -253,7 +304,7 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 				(signs.get_or_add(pick, [] as Array[Transform3D]) as Array[Transform3D]).append(xf)
 	for model in SHUTTER_MODELS.size():
 		if not (shutters[model] as Array).is_empty() and ResourceLoader.exists(SHUTTER_MODELS[model]):
-			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR, false)
+			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	var hung := 0
 	for pick: int in signs:
 		var q := QuadMesh.new()
@@ -261,9 +312,9 @@ static func _shop_rows(map: Node3D, play: Rect2) -> Dictionary:
 		m.albedo_texture = load(SHOP_SIGN_DIR % pick)
 		m.roughness = 0.85
 		q.material = m
-		map._instances(q, signs[pick], SHOP_FAR, false)
+		map._instances(q, signs[pick], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 		hung += (signs[pick] as Array).size()
-	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung}
+	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung, "riyadh_street_shop_walls": street_bays}
 
 
 ## The open lots (data "lots", tools/maps/riyadh_lots.py) as Riyadh's vacant lots are: patches of

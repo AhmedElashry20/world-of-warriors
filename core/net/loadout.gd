@@ -113,6 +113,18 @@ var throw_left := 0.0
 ## A gun mounted on a vehicle the player stands at (a technical's machine gun or rockets): in the
 ## hands instead of their own while there (Vehicle.gun; null: their own).
 var mounted: WeaponSim = null
+## The weapon put away (NetInput.HOLSTER): empty hands, the fists up. The trigger then punches:
+## one every PUNCH_TIME, left and right in turn (PUBG's fists). Drawn again, the weapon takes its
+## equip_time to come up.
+var holstered := false
+var punch_left := 0.0
+var punch_side := 0
+const PUNCH_TIME := 0.5
+## A punch's damage and reach (from the eye to the body hit, m), and how square in front it must be
+## (the cosine of the widest angle off the look).
+const PUNCH_DAMAGE := 16.0
+const PUNCH_REACH := 1.7
+const PUNCH_CONE := 0.7
 
 
 func _init(datas: Array = []) -> void:
@@ -309,6 +321,17 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		slot = wanted
 		equip_left = current().data.equip_time
 		switched = true
+	var want_fists := input.has(NetInput.HOLSTER)
+	if want_fists != holstered:
+		holstered = want_fists
+		var w := current()
+		w.reload_left = 0.0
+		w.ads = 0.0
+		w.burst = 0
+		if not holstered:
+			equip_left = w.data.equip_time
+		switched = true
+	punch_left = maxf(punch_left - dt, 0.0)
 	var healed := _step_heal(input, dt, sprinting)
 	current().aim_factor = aim_factor
 	current().kick_factor = kick_factor
@@ -340,7 +363,19 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		current().reload_left = 0.0
 		pulled = true
 	var out: Dictionary
-	if is_busy():
+	var punched := false
+	if holstered and not is_busy():
+		# Empty hands: the weapon (put away) only settles; the trigger throws a punch.
+		var away := NetInput.new()
+		away.yaw = input.yaw
+		away.pitch = input.pitch
+		away.buttons = input.buttons & ~(NetInput.FIRE | NetInput.AIM | NetInput.RELOAD)
+		out = current().step(away, dt, speed, grounded, sprinting, run_speed, seed_base)
+		if input.has(NetInput.FIRE) and punch_left <= 0.0:
+			punch_left = PUNCH_TIME
+			punch_side = 1 - punch_side
+			punched = true
+	elif is_busy():
 		equip_left = maxf(equip_left - dt, 0.0)
 		# Drawing or throwing: the weapon only settles (spread, recoil); trigger, aim and reload wait.
 		var held := NetInput.new()
@@ -362,16 +397,18 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		out["throw_flash"] = cook_flash
 	if pulled:
 		out["pin"] = true
+	if punched:
+		out["punch"] = true
 	return out
 
 
 ## The fields to_array() sends before the carried weapons.
-const FIXED := 20
+const FIXED := 23
 
 
 func to_array() -> Array:
 	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind, flashes, cook_flash,
-		syringes, pills, boost, pack]
+		syringes, pills, boost, pack, holstered, punch_left, punch_side]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
@@ -408,6 +445,9 @@ func from_array(a: Array) -> void:
 	pills = int(a[17])
 	boost = float(a[18])
 	pack = int(a[19])
+	holstered = bool(a[20])
+	punch_left = float(a[21])
+	punch_side = int(a[22])
 
 
 ## Another player's hands as BriefState reads them: what their body shows, not what they carry:
@@ -424,6 +464,10 @@ func from_brief(a: Array) -> void:
 	throw_left = a[7]
 	cook_smoke = int(a[8]) & 1 != 0
 	cook_flash = int(a[8]) & 2 != 0
+	# (The fists: put away, which hand, and how far into a punch in 16ths: BriefState.)
+	holstered = int(a[8]) & 4 != 0
+	punch_side = 1 if int(a[8]) & 8 != 0 else 0
+	punch_left = float((int(a[8]) >> 4) & 15) / 15.0 * PUNCH_TIME
 	pack = int(a[12])
 	var held := weapons[held_index()]
 	held.reload_left = a[9]

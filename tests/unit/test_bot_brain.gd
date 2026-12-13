@@ -94,3 +94,33 @@ func test_a_solid_wall_that_no_lean_beats_is_no_firing_cover() -> void:
 	bot._clear = _wall
 	check_eq(bot._cover_kind(Vector3(5, 0, 0)), 0, "blocked every way, it cannot shoot from there: no cover")
 	bot.body.free()
+
+
+func test_match_bots_at_each_level_are_mostly_weak_with_a_few_better() -> void:
+	for level: String in ["easy", "normal", "hard"]:
+		var skills: Array[float] = []
+		for i in 100:
+			skills.append(BotBrain.skill_for(level, (i + 0.5) / 100.0))
+		var weak: Array = (BotBrain.LEVEL_SKILL[level] as Array)
+		var cut: float = (weak[1] as Vector2).y
+		var under := skills.filter(func(v: float) -> bool: return v <= cut + 0.0001).size()
+		check(under >= 55 and under < 100, "%s: most bots weak, some better (%d of 100 weak)" % [level, under])
+	check(BotBrain.skill_for("easy", 0.5) < BotBrain.skill_for("normal", 0.5), "an easy bot is worse than a normal one")
+	check(BotBrain.skill_for("normal", 0.5) < BotBrain.skill_for("hard", 0.5), "and a normal one than a hard one")
+	check(BotBrain.skill_for("hard", 0.5) >= 0.9, "hard is about the bots of before (skill 1)")
+	check_eq(BotBrain.skill_for("nonsense", 0.5), BotBrain.skill_for("easy", 0.5), "an unknown level is easy")
+	check(is_finite(BotBrain.skill_for("easy", NAN)), "a roll that is no number still gives a skill")
+
+
+func test_a_bot_reacts_in_about_half_a_second_and_its_aim_wanders_more_far_off_and_moving() -> void:
+	for roll: float in [0.0, 0.5, 1.0]:
+		var t := BotBrain.reaction_for(0.45, roll)
+		check(t >= 0.39 and t <= 0.85, "a weak bot reacts in 0.4-0.8 s (%.2f)" % t)
+	check(BotBrain.reaction_for(1.2, 0.5) < BotBrain.reaction_for(0.45, 0.5), "a better bot reacts sooner")
+	var near := BotBrain.sway_for(20.0, 0.0, 0.0, 0.5)
+	check(BotBrain.sway_for(50.0, 0.0, 0.0, 0.5) > near, "the aim wanders more at 50 m than 20")
+	check(BotBrain.sway_for(20.0, 5.0, 0.0, 0.5) > near, "and when the target runs")
+	check(BotBrain.sway_for(20.0, 0.0, 5.0, 0.5) > near, "and when the bot itself moves")
+	check(BotBrain.sway_for(20.0, 0.0, 0.0, 1.0) < near, "and less for a better shot")
+	check(BotBrain.careless_chance(0.45) > 0.3, "a weak bot often fights in the open")
+	check_eq(BotBrain.careless_chance(1.0), 0.0, "a bot as good as before always looks for cover")

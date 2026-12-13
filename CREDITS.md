@@ -150,6 +150,13 @@ cairene_tea_stall, cairene_lantern_shop, cairene_vendor_table, cairene_rakuba), 
 Blender for World of Warriors by tools/assets/blender/props_cairene.py, with the same CC0 texture
 sets already credited in this file (no new texture added).
 
+Downtown Cairo's street life, a black-and-white taxi, a white microbus, a scooter, a street bin, a
+trash pile, a fruit stand, a clothes rack, a plastics seller's stack and an ahwa's chairs and tables
+(assets/models/cairene_taxi, cairene_microbus, cairene_scooter, cairene_bin, cairene_trash,
+cairene_fruit_stand, cairene_clothes_rack, cairene_plastics, cairene_cafe), are original models
+made in Blender for World of Warriors by tools/assets/blender/props_cairene.py; their one texture
+(cairene_street.jpg) is a flat colour palette the same script paints. No brand names or logos.
+
 Damascus, Amman and Beirut (scenes/maps/styles/damascene.gd): the iron vault over Damascus's
 covered souqs (assets/models/damascene_souq_vault) was modelled in Blender for World of Warriors by
 tools/assets/blender/props_damascene.py, with the CC0 Corrugated Iron and Rusty Metal 02 sets credited
@@ -187,6 +194,10 @@ Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright), from the 
 Baghdad; the buildings OpenStreetMap lacks from Microsoft's Global ML Building Footprints
 (https://github.com/microsoft/GlobalMLBuildingFootprints, Iraq tile 122113313, ODbL 1.0). Both were
 put together for World of Warriors by tools/maps/import_city.py and tools/maps/skyline.py.
+The shop lots along Al-Rasheed Street that the map leaves empty are made up by
+tools/maps/baghdad_rasheed.py; its shop signs, banners and street plates
+(assets/ui/street/baghdad_sign_atlas.png, made-up shop names, no brands) were drawn for World of
+Warriors by tools/assets/baghdad_sign_atlas.py in IBM Plex Sans Arabic (credited above).
 
 Jeddah's Al-Balad (scenes/maps/styles/hijazi.gd): its props, the rawasheen and the neem tree before
 Nassif House (assets/models/hijazi_*), were modelled in Blender for World of Warriors by
@@ -210,3 +221,8 @@ building, Microsoft Global ML Building Footprints (2026-02-03 release, ODbL 1.0:
 tile 123023301, KingdomofSaudiArabia tiles 122310111 and 123022032, kept cut to each city in
 tools/maps/footprints/). Heights the map lacks, the towers along Riyadh's and Jeddah's main roads
 and the mosques of the neighbourhoods with none on the map are made up.
+Their street-name plates (assets/textures/street_signs/, by tools/maps/gulf_street_signs.py)
+carry the names of those OpenStreetMap streets (© OpenStreetMap contributors, ODbL 1.0) set in IBM
+Plex Sans Arabic (SIL OFL 1.1, credited above); the plates, traffic lights, bins, hydrants, cabinets,
+bus shelters and litter beside them (scenes/maps/styles/gulf_street.gd) are the project's own,
+drawn in code.

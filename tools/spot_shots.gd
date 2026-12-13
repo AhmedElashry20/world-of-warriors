@@ -10,15 +10,45 @@ extends Node
 
 ## [name, kind, what, from]: kind "plane" (from `from` [back m, up m] off the focus, toward the
 ## north-west, looking at it), "street" (on the named street, eye height, `from` = share of its
-## length, looking along it), "building" (the named building, from its nearest street point
+## length, looking along it), "near" (on the named street's piece nearest the focus, eye height,
+## looking along it), "building" (the named building, from its nearest street point
 ## 15-60 m off, eye height).
 const VIEWS := {
+	"damascus": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["hamidiyya", "street", "Souq al-Hamidiyya", 0.5],
+		["midhat", "street", "Souq Medhat Pasha", 0.5],
+		["asronieh", "street", "Al-Asronieh Street", 0.5],
+		["bein_assourain", "street", "Bein Assourain Lane", 0.5],
+		["via_recta", "street", "Souq Madhat - Basha Street - Via Recta", 0.4],
+		["qeimarieh", "street", "Al-Qeimarieh Street", 0.5],
+		["qurawi", "street", "Al Qurawi Street", 0.5],
+	],
+	"amman": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["faisal", "street", "King Faisal Street", 0.5],
+		["souq", "street", "Souq", 0.5],
+		["king_ghazi", "street", "King Ghazi Street", 0.5],
+		["hashem_khair", "street", "Hashem Khair Street", 0.5],
+		["prince_mohammad", "street", "Prince Mohammad Street", 0.4],
+		["hashimi", "street", "Al Hashimi Street", 0.5],
+		["mudarraj", "street", "Al-Mudarraj Street", 0.5],
+	],
 	"baghdad": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_low", "plane", "", [420.0, 260.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["mutanabbi", "street", "Mutanabbi Street", 0.45],
 		["rasheed", "street", "Al Rasheed Street", 0.5],
+		["rasheed_a", "street", "Al Rasheed Street", 0.03],
+		["rasheed_b", "street", "Al Rasheed Street", 0.11],
+		["rasheed_c", "street", "Al Rasheed Street", 0.19],
+		["rasheed_shops_l", "facade", "Al Rasheed Street", [0.08, 1.0]],
+		["rasheed_shops_r", "facade", "Al Rasheed Street", [0.15, -1.0]],
 		["qishla", "building", "مبنى القشلة", 0.0],
 		["mustansiriya", "building", "المدرسة المستنصرية", 0.0],
 		["khulafa", "building", "جامع الخلفاء", 0.0],
@@ -51,7 +81,50 @@ const VIEWS := {
 		["arbadji", "street", "نهج عبد الرحمان عربجي", 0.5],
 		["ketchaoua", "building", "جامع كتشاوة", 0.0],
 		["ahmed_pacha", "building", "دار أحمد باشا", 0.0],
-		["martyrs", "building", "Place des Martyrs", 0.0],
+		# (Across the square at the metro's pavilion: a "building" view stood on its wall's corner.)
+		["martyrs", "orbit", "Place des Martyrs", [10.0, 42.0, 1.7]],
+		["martyrs2", "orbit", "Place des Martyrs", [100.0, 38.0, 1.7]],
+		["martyrs3", "orbit", "Place des Martyrs", [280.0, 38.0, 1.7]],
+	],
+	"cairo_downtown": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["merit", "near", "Merit Pasha Street", 0.0],
+		["champollion", "near", "Champollion Street", 0.0],
+		["kasr_el_nil", "near", "Kasr El Nil Street", 0.0],
+		["talaat_harb", "near", "Talaat Harb Street", 0.0],
+		["bassiouni", "near", "Mahmoud Bassiouni Street", 0.0],
+		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
+		["wasem", "near", "Wasem Hassn Street", 0.0],
+	],
+	"riyadh_olaya": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
+	],
+	"abudhabi": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
+	],
+	"jeddah_hamra": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_0", "near", "", 0],
+		["street_1", "near", "", 1],
+		["street_2", "near", "", 3],
+		["plate_0", "thing", "plates", 0],
+		["plate_1", "thing", "plates", 5],
+		["light_0", "thing", "lights", 0],
 	],
 }
 
@@ -255,6 +328,72 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# On the named street where it comes nearest the fighting area's middle, eye height, looking
+		# along it (where a player lands; "street" takes the longest piece of that name, often
+		# outside the fighting area).
+		# Or, with no name (`from` an index), where a player lands: the `from`-th widest street
+		# within 220 m of the play centre, from its point nearest the centre.
+		"near":
+			if String(v[2]) != "":
+				var best: Array = []
+				var best_d := INF
+				for st: Dictionary in city.data["streets"]:
+					if String(st["name"]) != v[2] and String(st["name_ar"]) != v[2]:
+						continue
+					var sp: Array = st["pts"]
+					for k in sp.size() - 1:
+						var a := Vector2(sp[k][0], sp[k][1])
+						var b := Vector2(sp[k + 1][0], sp[k + 1][1])
+						if a.distance_to(b) < 12.0:
+							continue
+						var d := a.lerp(b, 0.5).distance_to(focus)
+						if d < best_d:
+							best_d = d
+							best = [a, b]
+				if best.is_empty():
+					return []
+				var a: Vector2 = best[0]
+				var b: Vector2 = best[1]
+				return [Vector3(a.x, 1.7, a.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+			else:
+				var pc := city.play_centre()
+				var found: Array = []
+				for st: Dictionary in city.data["streets"]:
+					var sp: Array = st["pts"]
+					var best := -1
+					var bd := INF
+					for j in sp.size() - 1:
+						var d := Vector2(sp[j][0], sp[j][1]).distance_to(pc)
+						if d < bd:
+							bd = d
+							best = j
+					if best >= 0 and bd < 220.0:
+						found.append([float(st.get("width", 7.0)), bd, sp, best])
+				found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0] or (x[0] == y[0] and x[1] < y[1]))
+				var k := int(v[3])
+				if k >= found.size():
+					return []
+				var sp2: Array = found[k][2]
+				var j2: int = found[k][3]
+				var a := Vector2(sp2[j2][0], sp2[j2][1])
+				var b := Vector2(sp2[j2 + 1][0], sp2[j2 + 1][1])
+				var side := (b - a).normalized().orthogonal() * float(found[k][0]) * 0.35
+				return [Vector3(a.x + side.x, 1.7, a.y + side.y), Vector3(b.x, 1.9, b.y) + Vector3(b.x - a.x, 0, b.y - a.y).normalized() * 30.0]
+		# By one of the things the map noted (`what` "plates" or "lights" of its "street_spots",
+		# styles/gulf_street.gd: [where, the street's way]), the `from`-th, from 7 m up the street.
+		"thing":
+			var all: Dictionary = city.get_meta("street_spots", {})
+			var list: Array = all.get(v[2], [])
+			if int(v[3]) >= list.size():
+				return []
+			var p: Vector2 = list[int(v[3])][0]
+			var d: Vector2 = list[int(v[3])][1]
+			var eye := p - d * 7.0 - d.orthogonal() * 1.5
+			if (list[int(v[3])] as Array).size() > 2:
+				# (From the street it stands by: up it 6 m, halfway out from its middle.)
+				var c: Vector2 = list[int(v[3])][2]
+				eye = c - d * 6.0 + (p - c) * 0.5
+			return [Vector3(eye.x, 1.7, eye.y), Vector3(p.x, 2.4, p.y)]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.
 		"beside":
@@ -272,6 +411,25 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var m := a.lerp(b, at - i)
 			var side := (b - a).normalized().orthogonal() * float(arg[1])
 			return [Vector3(m.x + side.x, float(arg[2]), m.y + side.y), Vector3(m.x, 0.0, m.y)]
+		# From the middle of a named street (`from` [share, side +1 / -1]), at eye height, looking
+		# across at the fronts on that side half-way along: a street's shops.
+		"facade":
+			var pts: Array = []
+			for st: Dictionary in city.data["streets"]:
+				if String(st["name"]) == v[2] and (pts.is_empty() or (st["pts"] as Array).size() > pts.size()):
+					pts = st["pts"]
+			if pts.size() < 2:
+				return []
+			var arg: Array = v[3]
+			var at := float(arg[0]) * (pts.size() - 1)
+			var i := clampi(int(at), 0, pts.size() - 2)
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var m := a.lerp(b, at - i)
+			var dir := (b - a).normalized()
+			var look := m + dir.orthogonal() * float(arg[1]) * 12.0 + dir * 6.0
+			var from := m - dir.orthogonal() * float(arg[1]) * 2.0 - dir * 6.0
+			return [Vector3(from.x, 1.7, from.y), Vector3(look.x, 2.6, look.y)]
 		# Round a named building ([degrees round, metres off, metres up]), looking at its middle.
 		"orbit":
 			for bd: Dictionary in city.data["buildings"]:

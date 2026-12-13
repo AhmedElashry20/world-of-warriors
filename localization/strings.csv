@@ -1254,6 +1254,7 @@ touch.name_reload,Reload,تعبئة
 touch.name_grenade,Throw,رمي
 touch.name_smoke,Throwable,نوع القنبلة
 touch.name_swap,Switch weapon,تبديل السلاح
+touch.name_fists,Fists (weapon away),إيدك (نزّل السلاح)
 touch.name_use,Use,استخدام
 touch.name_heal,Heal,علاج
 touch.name_boost,Boost,منشّط
@@ -1300,6 +1301,12 @@ touch.button_size,Size,الحجم
 touch.button_alpha,See-through,الشفافية
 op.squad_kills,{n} kills,{n} قتلات
 wardrobe.spin_hint,Drag to turn your soldier,اسحب عشان تلف الجندي
+settings.bot_difficulty,Bot level,مستوى البوتات
+settings.bots_easy,Easy,سهل
+settings.bots_normal,Normal,عادي
+settings.bots_hard,Hard,صعب
+settings.aim_assist,Aim assist,مساعدة التنشين
+settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب
 perf.fps,FPS,فريم
 perf.ms,ms,مللي
 perf.worst,worst,أبطأ

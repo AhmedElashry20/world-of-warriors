@@ -41,6 +41,7 @@ static func dress(map: CityMap) -> void:
 	map.set_meta("roof_slabs", roof_slabs(map))
 	landmark_meshes(map)
 	map.set_meta("lane_wires", lane_wires(map))
+	map.set_meta("souq_shops", souq_shops(map))
 	_street_spots(map)
 
 
@@ -1812,3 +1813,502 @@ static func _figure(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, at
 		_lm_column(map, st, faces, hand, 0.11, y.call(1.2), y.call(1.27), col)
 	else:
 		_lm_box(map, st, faces, at - s * (0.3 * h / 3.0), s, 0.06 * h / 3.0, 0.07 * h / 3.0, y.call(0.5), y.call(0.79), col)
+
+
+# --- The souqs' shops -----------------------------------------------------------------------------
+
+## Damascus's and Amman's shops at the street: the souqs (Souq al-Hamidiyya, Medhat Pasha's, Amman's
+## Souq) lined with small shops in the ground floor of the old houses, fewer along the busy streets
+## and fewer still in the lanes. Each bay a steel roller shutter painted and worn (down, it is a city
+## at war), or rolled up over the shop: a dark room with shelves of goods, sacks of spice, crates of
+## fruit or cloth hung out in front of some, a sign over it (the project's own signs, no brands).
+## Amman's newer blocks keep their glass shopfronts (CityMap._shopfront): signs over half their bays
+## and goods out in front of some. Iron lanterns between the souqs' shops. Drawn only (no collision,
+## the same on every machine), shadows off, one mesh a SOUQ_CELL with three surfaces (the painted
+## things, the signs, the lanterns' glass).
+const SOUQ_WORDS := ["souq", "souk", "سوق"]
+## Of the walls facing such a street, this share in a hundred has shops.
+const SOUQ_SHARE := 85
+const BUSY_SHARE := 35
+const LANE_SHARE := 12
+const BUSY_KINDS := ["primary", "secondary", "tertiary", "pedestrian", "living_street", "unclassified"]
+const LANE_KINDS := ["residential", "service"]
+## How far a wall may stand from the street's edge; the bays' measures (metres).
+const SOUQ_REACH := 5.0
+const SOUQ_BAY_W := 2.8
+const SOUQ_BAY_H := 2.5
+## (Out from the wall in front of a ground-floor window's frame and shutters.)
+const SOUQ_OUT := 0.22
+## Of the bays, this share in a hundred is shut.
+const SOUQ_SHUT := 55
+## Their paint, faded by the sun (the clean colours read as plastic toys from the street).
+const SOUQ_PAINT := [Color(0.4, 0.45, 0.41), Color(0.38, 0.42, 0.46), Color(0.5, 0.5, 0.48), Color(0.46, 0.37, 0.31),
+	Color(0.58, 0.56, 0.51), Color(0.43, 0.45, 0.37), Color(0.33, 0.35, 0.38)]
+const SOUQ_BACK := Color(0.13, 0.11, 0.09)
+const SOUQ_WOOD := Color(0.4, 0.28, 0.17)
+## The goods on the shelves and in the sacks: spices (sumac red, turmeric, cumin, za'atar green,
+## pepper), dried fruit, cloth, tins.
+const SOUQ_GOODS := [Color(0.55, 0.12, 0.1), Color(0.85, 0.6, 0.12), Color(0.5, 0.33, 0.16), Color(0.35, 0.4, 0.15),
+	Color(0.2, 0.16, 0.13), Color(0.75, 0.45, 0.25), Color(0.25, 0.35, 0.6), Color(0.8, 0.78, 0.7), Color(0.6, 0.2, 0.35)]
+const SOUQ_SACK := Color(0.66, 0.57, 0.42)
+const SOUQ_CARDBOARD := Color(0.55, 0.42, 0.28)
+## The signs: the project's own street signs in one picture (tools/assets/hijazi_sign_atlas.py, which
+## prints these places and shapes; Jeddah's shops use it too), all but the one that names Riyadh.
+const SIGN_ATLAS := "res://assets/ui/street/hijazi_sign_atlas.jpg"
+const SIGN_UV := [
+	Rect2(0.0039, 0.0039, 0.4590, 0.1777),
+	Rect2(0.5039, 0.0039, 0.4590, 0.1699),
+	Rect2(0.5039, 0.1777, 0.4590, 0.1572),
+	Rect2(0.0039, 0.1855, 0.4590, 0.1758),
+	Rect2(0.5039, 0.3389, 0.4590, 0.2725),
+	Rect2(0.0039, 0.3652, 0.4590, 0.2695),
+	Rect2(0.5039, 0.6152, 0.4590, 0.2510),
+	Rect2(0.0039, 0.6387, 0.4590, 0.1836),
+	Rect2(0.0039, 0.8262, 0.2930, 0.1699),
+	Rect2(0.5039, 0.8701, 0.4033, 0.1260),
+]
+const SIGN_ASPECT := [2.586, 2.695, 2.926, 2.612, 1.684, 1.701, 1.829, 2.498, 1.724, 3.2]
+const SOUQ_SIGNS := [0, 1, 2, 3, 4, 5, 6, 7, 9]
+const SOUQ_CELL := 160.0
+const SOUQ_SEEN := [90.0, 120.0, 150.0, 180.0]
+## Kept off the middle of a house's door wall and its longest (its door or the town's sign there).
+const SOUQ_DOOR_CLEAR := 1.8
+
+
+## Draws them; {bays, open, signs, goods, lanterns, glass_signs} (the map's meta "souq_shops").
+static func souq_shops(map: CityMap) -> Dictionary:
+	var counts := {"bays": 0, "open": 0, "signs": 0, "goods": 0, "lanterns": 0, "glass_signs": 0}
+	var city := String(map.data.get("city", ""))
+	if map.server_only or MapKit.bare or not city in ["Damascus", "Amman"]:
+		return counts
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(60.0)
+	# The shop streets' pieces, [a, b, reach, share, souq], found by 30 m cells.
+	var segs: Array = []
+	var grid := {}
+	for s: Dictionary in map.data["streets"]:
+		var kind := String(s.get("kind", ""))
+		var names := (String(s.get("name", "")) + " " + String(s.get("name_ar", ""))).to_lower()
+		var souq := SOUQ_WORDS.any(func(w: String) -> bool: return names.contains(w))
+		var share := SOUQ_SHARE if souq else (BUSY_SHARE if kind in BUSY_KINDS else (LANE_SHARE if kind in LANE_KINDS else 0))
+		if share == 0:
+			continue
+		var reach := float(s.get("width", 5.0)) * 0.5 + SOUQ_REACH
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.3 or not area.grow(reach).has_point((a + b) * 0.5):
+				continue
+			segs.append([a, b, reach, share, souq])
+			var box := Rect2(a, Vector2.ZERO).expand(b).grow(reach)
+			for gx in range(floori(box.position.x / 30.0), floori(box.end.x / 30.0) + 1):
+				for gz in range(floori(box.position.y / 30.0), floori(box.end.y / 30.0) + 1):
+					grid.get_or_add(Vector2i(gx, gz), []).append(segs.size() - 1)
+	var cells := {}
+	for b: Dictionary in map.data["buildings"]:
+		var kind := String(b.get("kind", ""))
+		if kind != "house" and kind != "commercial":
+			continue
+		if closed(b) or String(b.get("name", "")) in LANDMARKS:
+			continue
+		var h := float(b["height"])
+		if h < 4.5:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(CityMap._centroid(poly)):
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := h / floors
+		var glass := shops(map, floors, kind, floor_h)
+		if not glass and floor_h < SOUQ_BAY_H + 0.4:
+			continue
+		var n := poly.size()
+		var longest := 0
+		for i in n:
+			if poly[i].distance_to(poly[(i + 1) % n]) > poly[longest].distance_to(poly[(longest + 1) % n]):
+				longest = i
+		var door := map.door_edge(poly) if b.get("entered", false) else -1
+		for i in n:
+			var a := poly[i]
+			var e := poly[(i + 1) % n] - a
+			var length := e.length()
+			if length < 2.4:
+				continue
+			var dir := e / length
+			var out := Vector2(dir.y, -dir.x)
+			var mid := a + e * 0.5
+			if map._in_building(mid + out * 1.2):
+				continue
+			var street := _shop_street(mid + out * 0.5, segs, grid)
+			if glass:
+				_glass_shop_signs(map, cells, a, dir, out, length, floor_h, i == longest or i == door, street, counts)
+				continue
+			if street.is_empty():
+				continue
+			var wh := posmod(hash(Vector2i(roundi(mid.x * 4.0), roundi(mid.y * 4.0))), 100)
+			if wh >= int(street[0]):
+				continue
+			var spans: Array = [Vector2(0.3, length - 0.3)]
+			if i == longest or i == door:
+				spans = [Vector2(0.3, length * 0.5 - SOUQ_DOOR_CLEAR), Vector2(length * 0.5 + SOUQ_DOOR_CLEAR, length - 0.3)]
+			for span: Vector2 in spans:
+				var sl := span.y - span.x
+				if sl < 1.8:
+					continue
+				var count := maxi(1, floori(sl / SOUQ_BAY_W))
+				var bw := minf(sl / count - 0.3, 2.6)
+				for k in count:
+					var at := a + dir * (span.x + (k + 0.5) / count * sl)
+					if map._in_building(at + out * 0.8):
+						continue
+					var cell := _souq_cell(cells, at)
+					_souq_bay(cell, at, dir, out, bw, floor_h, bool(street[1]), counts)
+					# An iron lantern on the wall between two of the souq's shops, every other gap.
+					if bool(street[1]) and k + 1 < count and k % 2 == 0 and h > 4.6:
+						var gap := a + dir * (span.x + float(k + 1) / count * sl)
+						_lantern(cell[0], cell[2], gap + out * 0.03, out)
+						cell[3] = int(cell[3]) + 1
+						cell[5] = int(cell[5]) + 1
+						counts["lanterns"] = int(counts["lanterns"]) + 1
+	if cells.is_empty():
+		return counts
+	var solid := StandardMaterial3D.new()
+	solid.vertex_color_use_as_albedo = true
+	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+	solid.roughness = 0.85
+	var sign_mat := StandardMaterial3D.new()
+	sign_mat.albedo_texture = load(SIGN_ATLAS)
+	sign_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sign_mat.roughness = 0.85
+	if CityMap._lamp_glow == null:
+		CityMap._lamp_mesh()
+	for key: Vector2i in cells:
+		var cell: Array = cells[key]
+		var mesh := ArrayMesh.new()
+		var mats: Array[Material] = []
+		for j in 3:
+			if int(cell[3 + j]) == 0:
+				continue
+			(cell[j] as SurfaceTool).commit(mesh)
+			mats.append([solid, sign_mat, CityMap._lamp_glow][j])
+		if mesh.get_surface_count() == 0:
+			continue
+		for j in mats.size():
+			mesh.surface_set_material(j, mats[j])
+		var mi := MeshInstance3D.new()
+		mi.name = "SouqShops_%d_%d" % [key.x, key.y]
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = float(SOUQ_SEEN[level]) + SOUQ_CELL * 0.71
+		map.add_child(mi)
+	return counts
+
+
+## The shop street a wall's foot at `p` is on: [its share, whether a souq] (the best of those in
+## reach), or [].
+static func _shop_street(p: Vector2, segs: Array, grid: Dictionary) -> Array:
+	var best: Array = []
+	for k: int in grid.get(Vector2i(floori(p.x / 30.0), floori(p.y / 30.0)), []):
+		var sg: Array = segs[k]
+		if Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1]).distance_to(p) < float(sg[2]):
+			if best.is_empty() or int(sg[3]) > int(best[0]):
+				best = [sg[3], sg[4]]
+	return best
+
+
+## The cell's [painted, signs, glass, painted count, sign count, glass count].
+static func _souq_cell(cells: Dictionary, at: Vector2) -> Array:
+	var key := Vector2i(floori(at.x / SOUQ_CELL), floori(at.y / SOUQ_CELL))
+	if not cells.has(key):
+		var row: Array = []
+		for j in 3:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			row.append(st)
+		row.append_array([0, 0, 0])
+		cells[key] = row
+	return cells[key]
+
+
+## One shop `w` wide at `at` on the wall (`dir` along it, `out` from it).
+static func _souq_bay(cell: Array, at: Vector2, dir: Vector2, out: Vector2, w: float, floor_h: float, souq: bool, counts: Dictionary) -> void:
+	var st: SurfaceTool = cell[0]
+	cell[3] = int(cell[3]) + 1
+	var hh := posmod(hash(Vector2i(roundi(at.x * 7.0), roundi(at.y * 7.0))), 1000000)
+	var shut := hh % 100 < SOUQ_SHUT
+	var paint: Color = SOUQ_PAINT[(hh / 100) % SOUQ_PAINT.size()]
+	var base := at + out * SOUQ_OUT
+	var top := SOUQ_BAY_H
+	# Its frame: the cheeks from the wall out to the shutter's line, and the lintel.
+	for s: float in [-1.0, 1.0]:
+		var c: Vector2 = at + dir * (w * 0.5 * s)
+		_strip(st, _v3(c + out * 0.03, 0.0), _v3(c + out * SOUQ_OUT, 0.0), _v3(c + out * SOUQ_OUT, top), _v3(c + out * 0.03, top),
+			Vector3(dir.x * s, 0.0, dir.y * s), paint.darkened(0.4))
+	_box(st, base + out * 0.04 + dir * 0.0, dir, w * 0.5 + 0.06, 0.12, top, top + 0.22, paint.darkened(0.25))
+	if shut:
+		# The shutter: its slats a hand high, every other a little darker, dirtier at the foot (on a
+		# sheet of the darker one behind them, so no light shows between two slats).
+		_face_out(st, base - out * 0.01, dir, out, w, 0.0, top, paint.darkened(0.2))
+		var slats := floori(top / 0.16)
+		for j in slats:
+			var y0 := j * top / slats
+			# (Each slat its own wear, a little lighter or darker; the street's dirt up the lowest.)
+			var col: Color = paint.darkened(0.1 if j % 2 == 0 else 0.0)
+			col = col.lightened(float((hh / (31 + j)) % 7) * 0.02).darkened(float((hh / (37 + j)) % 5) * 0.03)
+			if j < 3:
+				col = col.lerp(Color(0.3, 0.26, 0.2), 0.45 - 0.13 * j)
+			_face_out(st, base, dir, out, w, y0, y0 + top / slats, col)
+		# A padlock's hasp at the foot of the middle.
+		_box(st, base + out * 0.02, dir, 0.05, 0.02, 0.18, 0.3, Color(0.15, 0.14, 0.12))
+		# Some with the street's litter before them: a flattened box, a crate.
+		if (hh / 7) % 4 == 0:
+			_box(st, base + out * 0.5 + dir * (w * 0.2), dir.rotated(0.3), 0.35, 0.25, 0.0, 0.025, SOUQ_CARDBOARD)
+			counts["goods"] = int(counts["goods"]) + 1
+	else:
+		counts["open"] = int(counts["open"]) + 1
+		# The shop: dark behind, its ceiling, the shutter rolled up under the lintel.
+		_face_out(st, at + out * 0.03, dir, out, w, 0.0, top - 0.25, SOUQ_BACK)
+		_strip(st, _v3(at + out * 0.03 - dir * w * 0.5, top - 0.25), _v3(at + out * 0.03 + dir * w * 0.5, top - 0.25),
+			_v3(base + dir * w * 0.5, top - 0.25), _v3(base - dir * w * 0.5, top - 0.25), Vector3.DOWN, SOUQ_BACK.lightened(0.1))
+		_face_out(st, base, dir, out, w, top - 0.25, top, paint)
+		# Shelves of goods on the back wall.
+		for sy: float in [0.75, 1.3, 1.85]:
+			_box(st, at + out * 0.12, dir, w * 0.5 - 0.08, 0.09, sy - 0.03, sy, SOUQ_WOOD)
+			var x := -w * 0.5 + 0.12
+			var g := 0
+			while x < w * 0.5 - 0.25:
+				var gw := 0.12 + float((hh / (3 + g)) % 5) * 0.04
+				var gh := 0.14 + float((hh / (5 + g)) % 4) * 0.06
+				_box(st, at + out * 0.12 + dir * (x + gw * 0.5), dir, gw * 0.5 - 0.01, 0.07, sy, minf(sy + gh, sy + 0.5), SOUQ_GOODS[(hh / (11 + g)) % SOUQ_GOODS.size()])
+				x += gw + 0.03
+				g += 1
+		# Out in front of most of the souq's open shops and a few others: the goods.
+		var wares := (hh / 13) % 10
+		if wares < (7 if souq else 2):
+			counts["goods"] = int(counts["goods"]) + 1
+			match wares % 3:
+				0:
+					# Open sacks of spice, in a row.
+					var sacks := maxi(2, floori(w / 0.5))
+					for j in sacks:
+						var c := base + out * 0.25 + dir * (-w * 0.5 + (j + 0.5) * w / sacks)
+						_box(st, c, dir, 0.17, 0.17, 0.0, 0.42, SOUQ_SACK)
+						_box(st, c, dir, 0.15, 0.15, 0.42, 0.47, SOUQ_GOODS[(hh / (17 + j)) % SOUQ_GOODS.size()])
+				1:
+					# Crates of fruit, two high at one end.
+					var crates := maxi(2, floori(w / 0.6))
+					for j in crates:
+						var c := base + out * 0.25 + dir * (-w * 0.5 + (j + 0.5) * w / crates)
+						var y := 0.0
+						for z in 1 + (j + hh) % 2:
+							_box(st, c, dir, 0.24, 0.17, y, y + 0.26, SOUQ_WOOD.lightened(0.15))
+							_box(st, c, dir, 0.21, 0.14, y + 0.26, y + 0.3, SOUQ_GOODS[(hh / (19 + j + z)) % 6])
+							y += 0.3
+				_:
+					# Cloth and clothes hung out on a rail over the door.
+					var rail := base + out * 0.2
+					_box(st, rail, dir, w * 0.5 - 0.05, 0.015, top - 0.3, top - 0.27, Color(0.2, 0.2, 0.2))
+					var pieces := maxi(3, floori(w / 0.38))
+					for j in pieces:
+						var c := rail + dir * (-w * 0.5 + (j + 0.5) * w / pieces)
+						_face_out(st, c + out * 0.01 * float(j % 2), dir, out, w / pieces - 0.04, top - 1.25 - 0.1 * float((hh / (23 + j)) % 3), top - 0.3,
+							SOUQ_GOODS[(hh / (29 + j)) % SOUQ_GOODS.size()])
+	# A sign over an open shop and over some shut ones (the shop is still there).
+	if not shut or hh % 3 == 0:
+		var pick: int = SOUQ_SIGNS[(hh / 37) % SOUQ_SIGNS.size()]
+		var room := minf(0.85, floor_h - top - 0.45)
+		if room >= 0.35:
+			_sign(cell, base + out * 0.08, dir, out, minf(w, 2.6), room, top + 0.26, pick)
+			counts["signs"] = int(counts["signs"]) + 1
+	counts["bays"] = int(counts["bays"]) + 1
+
+
+## Signs over half the bays of a newer block's glass shopfront (laid out as CityMap._shopfront lays
+## its bays: over each bay's coloured band), and the goods out before some on a shop street.
+static func _glass_shop_signs(map: CityMap, cells: Dictionary, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float,
+		door_wall: bool, street: Array, counts: Dictionary) -> void:
+	if edge < 2.2:
+		return
+	var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+	var glass_top := minf(2.9, floor_h - 0.75)
+	for k in bays:
+		var t := (k + 0.5) / bays * edge
+		if door_wall and absf(t - edge * 0.5) < CityMap.SHOP_BAY * 0.5 + 0.4:
+			continue
+		var at := a + dir * t
+		var width := edge / bays - 0.35
+		var hh := posmod(hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0))), 1000000)
+		if map._in_building(at + out * 0.8):
+			continue
+		var cell := _souq_cell(cells, at)
+		if hh % 2 == 0:
+			var pick: int = SOUQ_SIGNS[(hh / 7) % SOUQ_SIGNS.size()]
+			_sign(cell, at + out * 0.06, dir, out, width - 0.2, 0.56, glass_top + 0.2, pick)
+			counts["glass_signs"] = int(counts["glass_signs"]) + 1
+		# Goods out on the pavement before one shop in four on a shop street.
+		if not street.is_empty() and (hh / 11) % 4 == 0:
+			var st: SurfaceTool = cell[0]
+			cell[3] = int(cell[3]) + 1
+			var c := at + out * 0.45
+			var n := maxi(2, floori(width / 0.55))
+			for j in n:
+				var p := c + dir * (-width * 0.5 + (j + 0.5) * width / n)
+				_box(st, p, dir, 0.22, 0.16, 0.0, 0.3, SOUQ_WOOD.lightened(0.15))
+				_box(st, p, dir, 0.19, 0.13, 0.3, 0.34, SOUQ_GOODS[(hh / (19 + j)) % 6])
+			counts["goods"] = int(counts["goods"]) + 1
+
+
+## A flat face on the wall's side, `w` wide round `c`, from y0 to y1, facing `out`.
+static func _face_out(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, w: float, y0: float, y1: float, col: Color) -> void:
+	_strip(st, _v3(c - dir * w * 0.5, y0), _v3(c + dir * w * 0.5, y0), _v3(c + dir * w * 0.5, y1), _v3(c - dir * w * 0.5, y1),
+		Vector3(out.x, 0.0, out.y), col)
+
+
+## Sign `pick` of the picture, at most `w` wide and `hmax` high from `y0`, on the wall at `c`; its
+## writing reads left to right from the street.
+static func _sign(cell: Array, c: Vector2, dir: Vector2, out: Vector2, w: float, hmax: float, y0: float, pick: int) -> void:
+	var st: SurfaceTool = cell[1]
+	cell[4] = int(cell[4]) + 1
+	var uv: Rect2 = SIGN_UV[pick]
+	var aspect := float(SIGN_ASPECT[pick])
+	var sh := minf(hmax, w / aspect)
+	var sw := sh * aspect
+	# (Its writing left to right as seen from the street, looking at the wall: that one's right.)
+	var right := Vector2(out.y, -out.x)
+	var along := dir if dir.dot(right) >= 0.0 else -dir
+	var l := c - along * sw * 0.5
+	var r := c + along * sw * 0.5
+	var n := Vector3(out.x, 0.0, out.y)
+	var vs := [_v3(l, y0), _v3(r, y0), _v3(r, y0 + sh), _v3(l, y0), _v3(r, y0 + sh), _v3(l, y0 + sh)]
+	var uvs := [Vector2(uv.position.x, uv.end.y), uv.end, Vector2(uv.end.x, uv.position.y), Vector2(uv.position.x, uv.end.y),
+		Vector2(uv.end.x, uv.position.y), uv.position]
+	for k in 6:
+		st.set_normal(n)
+		st.set_uv(uvs[k])
+		st.add_vertex(vs[k])
+
+
+# ---------------------------------------------------------------------------------------------
+# Cars parked in the narrower streets
+
+## The kinds of street a car is parked in when narrower than the city's own parked streets (12 m):
+## Damascus's ten-metre Straight Street and King Faisal Street, the seven-metre lanes of Saruja and
+## Amman's hill streets, all lined with cars in life. None in a souq, a footway or a pedestrian lane.
+const LANE_CAR_KINDS := ["primary", "secondary", "tertiary", "residential", "unclassified",
+	"primary_link", "secondary_link", "tertiary_link"]
+const LANE_CAR_MIN_W := 7.0
+## One side of the street only (picked by a hash of the street), a car every LANE_CAR_STEP metres
+## where a hash says so (LANE_CAR_SHARE in a hundred): one lane left free to pass.
+const LANE_CAR_STEP := 6.5
+const LANE_CAR_SHARE := 42
+## Kept this far inside the street's edge (its middle): the wheels by the kerb or the wall.
+const LANE_CAR_IN := 1.2
+## Paints as the Levant's streets have them: many white, silver and beige, a few dark, and the
+## yellow taxis (about one car in five).
+const LANE_PAINTS := [Color(0.9, 0.9, 0.88), Color(0.9, 0.9, 0.88), Color(0.68, 0.69, 0.7), Color(0.78, 0.73, 0.6),
+	Color(0.13, 0.13, 0.14), Color(0.42, 0.44, 0.46), Color(0.45, 0.14, 0.12), Color(0.22, 0.3, 0.42),
+	Color(0.36, 0.4, 0.32)]
+const TAXI_YELLOW := Color(0.95, 0.76, 0.1)
+const TAXI_SHARE := 20
+## The real cars drawn in LANE_CAR_CELL squares; their light shapes to LANE_CAR_FAR metres, in
+## LANE_CAR_FAR_CELL squares (the lanes are narrow and walled: seen far only down their length).
+const LANE_CAR_CELL := 40.0
+const LANE_CAR_FAR := 120.0
+const LANE_CAR_FAR_CELL := 80.0
+
+
+## Parks cars along Damascus's and Amman's streets narrower than CityMap's own (it parks only from
+## 12 m): on one side, at the kerb, clear of doors, walls, lamps, other cars and the souqs. Solid
+## (a box each, on the server too), so built the same everywhere; drawn as CityMap's cars are (the
+## real sedan and pickup near, the light shapes far). Returns how many.
+static func lane_cars(map: CityMap) -> int:
+	var city := String(map.data.get("city", ""))
+	if not city in ["Damascus", "Amman"]:
+		return 0
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(40.0)
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 4)
+	map.add_child(body)
+	var sedans: Array[Transform3D] = []
+	var pickups: Array[Transform3D] = []
+	var sedan_cols: Array[Color] = []
+	var pickup_cols: Array[Color] = []
+	var count := 0
+	for s: Dictionary in map.data["streets"]:
+		var w := float(s.get("width", 0.0))
+		if w < LANE_CAR_MIN_W or w >= 12.0 or not String(s.get("kind", "")) in LANE_CAR_KINDS:
+			continue
+		var names := (String(s.get("name", "")) + " " + String(s.get("name_ar", ""))).to_lower()
+		if SOUQ_WORDS.any(func(word: String) -> bool: return names.contains(word)):
+			continue
+		var pts: Array = s["pts"]
+		if pts.size() < 2:
+			continue
+		var sh := hash(Vector2i(roundi(float(pts[0][0]) * 2.0), roundi(float(pts[0][1]) * 2.0)))
+		var sgn := 1.0 if sh % 2 == 0 else -1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 9.0 or not area.has_point((a + b) * 0.5):
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(dir.y, -dir.x) * sgn
+			var t := 4.5
+			while t < d - 4.5:
+				var spot := a + dir * t + side * (w * 0.5 - LANE_CAR_IN)
+				t += LANE_CAR_STEP
+				var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
+				if h % 100 >= LANE_CAR_SHARE or not area.has_point(spot) or map._by_a_door(spot):
+					continue
+				var pickup := (h / 100) % 5 == 0
+				var half := Vector2(2.6 if pickup else 2.3, 0.95)
+				var clear := true
+				# (No doorway along its length either: in the seven-metre lanes the doors open
+				# straight onto the street, and a car 2.4 m on from one still stood before it.)
+				for k in range(-2, 3):
+					if map._door_distance(spot + dir * (half.x + 0.4) * float(k) * 0.5) < 1.6:
+						clear = false
+						break
+				for q: Vector2 in [spot + dir * (half.x + 0.3), spot - dir * (half.x + 0.3), spot + side * 1.05,
+						spot - side * 1.05, spot + side * 1.05 + dir * half.x, spot + side * 1.05 - dir * half.x]:
+					if map._in_building(q) or map._in_a_car(q, 0.4):
+						clear = false
+						break
+				if clear:
+					for q: Vector2 in map._props_grid.get(Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0)), []):
+						if q.distance_to(spot) < 3.0:
+							clear = false
+							break
+				if not clear:
+					continue
+				map.cars.append([spot, dir, half.x, half.y])
+				var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if (h / 400) % 3 == 0 else 0.0))
+				var xf := Transform3D(basis, Vector3(spot.x, 0.0, spot.y))
+				var paint: Color = TAXI_YELLOW if hash(h) % 100 < TAXI_SHARE and not pickup else LANE_PAINTS[(h / 11) % LANE_PAINTS.size()]
+				if pickup:
+					pickups.append(xf)
+					pickup_cols.append(paint)
+				else:
+					sedans.append(xf)
+					sedan_cols.append(paint)
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(1.9, 1.45, half.x * 2.0)
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.72, spot.y))
+				body.add_child(col)
+				count += 1
+	if map.server_only or count == 0:
+		return count
+	# (In bigger squares than CityMap's own cars, LANE_CAR_CELL and LANE_CAR_FAR_CELL: with its 20 m
+	# squares, cars in lanes behind the houses cost a street view in Amman's souq 30 batches.)
+	map._instances(CarModel.sedan_model(), sedans, CityMap.CAR_DETAIL, true, 0.0, sedan_cols, LANE_CAR_CELL)
+	map._instances(CarModel.pickup_model(), pickups, CityMap.CAR_DETAIL, true, 0.0, pickup_cols, LANE_CAR_CELL)
+	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR, true, 0.0, sedan_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
+	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR, true, 0.0, pickup_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
+	return count

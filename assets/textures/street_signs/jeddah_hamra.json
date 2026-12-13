@@ -1,0 +1,15 @@
+{
+ "cols": 4,
+ "rows": 3,
+ "white": 8,
+ "cells": {
+  "Al Andalus Road|طريق الأندلس": 0,
+  "Al Hamra Street|شارع الحمرا": 1,
+  "Prince Abdulmajed Square|ميدان الأمير عبد المجيد": 2,
+  "al Corniche Road|طريق الكورنيش": 3,
+  "|Al Hamra Street شارع الحمرا": 4,
+  "|Nasif": 5,
+  "|al Basatin Basatin": 6,
+  "|al Rubu Al Arabiyyah": 7
+ }
+}

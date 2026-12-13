@@ -1,6 +1,7 @@
 extends TestCase
 ## NIMR's 23 skinned parts are drawn as one mesh, a surface per material, on one Skin
-## (NimrModel._merge): nothing of the model lost.
+## (NimrModel._merge), split in two (the body, and the eyes and lenses drawn only near): nothing of
+## the model lost.
 
 
 func test_parts_merged() -> void:
@@ -19,15 +20,19 @@ func test_parts_merged() -> void:
 			tris += (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
 			names[String(mi.mesh.surface_get_material(s).resource_name)] = true
 	check(parts.size() == 23, "the file: 23 parts (%d)" % parts.size())
-	check(merged.size() == 1, "merged: one mesh (%d)" % merged.size())
+	check(merged.size() == 2, "merged: the body and its near detail (%d)" % merged.size())
 	var m: Mesh = (merged[0] as MeshInstance3D).mesh
-	check(m.get_surface_count() == names.size(), "a surface per material: %d of %d" % [m.get_surface_count(), names.size()])
+	var surfaces := 0
 	var m_verts := 0
 	var m_tris := 0
-	for s in m.get_surface_count():
-		m_verts += (m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		m_tris += (m.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
-		names.erase(String(m.surface_get_material(s).resource_name))
+	for one_mi: MeshInstance3D in merged:
+		var mm := one_mi.mesh
+		surfaces += mm.get_surface_count()
+		for s in mm.get_surface_count():
+			m_verts += (mm.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			m_tris += (mm.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+			names.erase(String(mm.surface_get_material(s).resource_name))
+	check(surfaces == parts_names(parts), "a surface per material: %d" % surfaces)
 	check(m_verts == verts and m_tris == tris, "every vertex and triangle kept: %d/%d, %d/%d" % [m_verts, verts, m_tris, tris])
 	check(names.is_empty(), "every material kept (missing: %s)" % [names.keys()])
 	var mi := merged[0] as MeshInstance3D
@@ -37,3 +42,11 @@ func test_parts_merged() -> void:
 	file.free()
 	one.free()
 	again.free()
+
+
+static func parts_names(parts: Array) -> int:
+	var names := {}
+	for mi: MeshInstance3D in parts:
+		for s in mi.mesh.get_surface_count():
+			names[String(mi.mesh.surface_get_material(s).resource_name)] = true
+	return names.size()

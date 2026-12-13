@@ -61,6 +61,11 @@ const SHAPES := {
 		[Vector2(0.18, 0.4), Vector2(0.7, 0.36), Vector2(0.88, 0.5), Vector2(0.7, 0.64), Vector2(0.18, 0.6)],
 		[Vector2(0.06, 0.3), Vector2(0.2, 0.4), Vector2(0.2, 0.6), Vector2(0.06, 0.7)],
 	],
+	# A punch (the weapon put away): a fist side-on, knuckles to the right, and the forearm.
+	"fists": [
+		[Vector2(0.44, 0.28), Vector2(0.86, 0.26), Vector2(0.96, 0.36), Vector2(0.96, 0.62), Vector2(0.86, 0.72), Vector2(0.5, 0.74), Vector2(0.44, 0.62)],
+		[Vector2(0.0, 0.38), Vector2(0.46, 0.34), Vector2(0.46, 0.66), Vector2(0.0, 0.64)],
+	],
 	"knife": [
 		[Vector2(0.4, 0.38), Vector2(0.96, 0.44), Vector2(0.4, 0.56)],
 		[Vector2(0.08, 0.4), Vector2(0.38, 0.4), Vector2(0.38, 0.56), Vector2(0.08, 0.56)],

@@ -33,13 +33,16 @@ const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
 ## the bottom edge on the owner's phone; tools/hold_shot.gd, kit 0, at 1230x540: the grip now at
 ## 0.83 across, just under the edge, the glove's knuckles and the trigger finger in, the weapon
 ## 10.4 % of the screen, 7.5 % before.)
-const CARBINE_HIP_OFFSET := Vector3(0.169, -0.033, -0.291)
+const CARBINE_HIP_OFFSET := Vector3(0.135, -0.05, -0.27)
 ## The shoulders go out after it, to the right and a little up, so the left hand reaches its place
 ## under the handguard (0.548 m from its shoulder, the arm reaching 0.55; short of it, the hand
 ## slides back with every sway of the rifle).
-const CARBINE_HIP_LEAN := Vector3(0.07, 0.03, -0.15)
+const CARBINE_HIP_LEAN := Vector3(0.04, 0.03, -0.15)
 ## The carbine's turn at the hip (HIP_ROT's: the others').
-const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
+## Since Dec 13 (the owner: "the first-person view feels as if the player comes from the side")
+## pointed nearly along the look, as PUBG Mobile's first-person view holds it: at 0.33 rad turned
+## in the muzzle crossed the screen to its left half and the rifle seemed to come from the right.
+const CARBINE_HIP_ROT := Vector3(0.04, 0.08, 0.08)
 ## The other long guns built from the pack (the marksman rifle and the owner's list: AK, MP5, M700
 ## and the rest) held the same way since Dec 11: the right wrist on the grip at CLASSIC_GRIP_AT
 ## (eye space, whatever the weapon's sights; classic_hip), turned in and canted, the butt off the
@@ -47,13 +50,13 @@ const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
 ## HIP_OFFSET: the marksman rifle's left hand 6 cm short of its handguard, 0.61 m from its shoulder
 ## for an arm of 0.55, floating under it; an iron-sighted AK or M14 so close that the left hand
 ## filled the picture and the rest of the rifle went off its bottom.)
-const CLASSIC_GRIP_AT := Vector3(0.207, -0.175, -0.387)
-const CLASSIC_HIP_ROT := Vector3(0.1, 0.3, 0.2)
+const CLASSIC_GRIP_AT := Vector3(0.175, -0.19, -0.37)
+const CLASSIC_HIP_ROT := Vector3(0.04, 0.08, 0.08)
 ## Their shoulders at the hip, after them (from SHOULDERS + LONG_GUN_LEAN).
 const CLASSIC_HIP_LEAN := Vector3(0.07, 0.04, -0.15)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
-const HIP_ROT := Vector3(0.04, 0.19, 0.1)
+const HIP_ROT := Vector3(0.02, 0.07, 0.06)
 ## Sprinting: the rifle carried across the body, canted (SPRINT_ROT.z) and turned in (SPRINT_ROT.y,
 ## of which 0.3 is used), the muzzle a little down. (Until Nov 21 lower and pointed further down,
 ## (0.05, -0.06, 0.05) and x -0.35: on the owner's phone only the sight's ring showed at the bottom,
@@ -439,32 +442,6 @@ func _eject() -> void:
 
 
 func _build_cases() -> void:
-	# Brass as it is: warm, polished on the body, a little duller at the dark rim (they read as
-	# plain yellow sticks before: one six-sided cylinder each).
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("b98d3e")
-	brass.metallic = 0.95
-	brass.roughness = 0.22
-	var rim := StandardMaterial3D.new()
-	rim.albedo_color = Color("6e5228")
-	rim.metallic = 0.9
-	rim.roughness = 0.4
-	var hull := StandardMaterial3D.new()
-	hull.albedo_color = Color("8a1f1a")
-	hull.roughness = 0.55
-	var cyl := func(parent: Node3D, r_top: float, r_bottom: float, h: float, z: float, m: Material) -> void:
-		var mi := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = r_top
-		c.bottom_radius = r_bottom
-		c.height = h
-		c.radial_segments = 10
-		c.rings = 1
-		mi.mesh = c
-		mi.material_override = m
-		mi.position = Vector3(0, z, 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
 	for i in CASES:
 		var node := Node3D.new()
 		node.top_level = true
@@ -472,25 +449,86 @@ func _build_cases() -> void:
 		add_child(node)
 		# One body per kind, the one in use shown: a rifle case, a pistol case, a shotgun shell.
 		for kind: String in ["rifle", "pistol", "shell"]:
-			var k := Node3D.new()
-			k.name = kind
-			node.add_child(k)
-			match kind:
-				"rifle":
-					# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim
-					# at its base.
-					cyl.call(k, 0.0047, 0.0049, 0.034, -0.004, brass)
-					cyl.call(k, 0.0032, 0.0047, 0.004, 0.015, brass)
-					cyl.call(k, 0.0032, 0.0032, 0.006, 0.020, brass)
-					cyl.call(k, 0.0049, 0.0049, 0.0016, -0.0218, rim)
-				"pistol":
-					# A straight 9 mm case (19 mm) with its rim.
-					cyl.call(k, 0.0048, 0.0049, 0.0175, 0.0008, brass)
-					cyl.call(k, 0.0049, 0.0049, 0.0015, -0.0087, rim)
-				"shell":
-					cyl.call(k, 0.0105, 0.0105, 0.055, 0.0, hull)
-					cyl.call(k, 0.011, 0.011, 0.014, -0.034, brass)
+			var mi := MeshInstance3D.new()
+			mi.name = kind
+			mi.mesh = case_mesh(kind)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(mi)
 		_cases.append({"node": node, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "life": 0.0})
+
+
+static var _case_meshes := {}
+
+
+## A spent case of `kind` ("rifle", "pistol" or "shell"), its axis along +Y, as one mesh: brass
+## and its darker rim one surface (the rim by vertex colour), a shell's plastic hull a second. Each
+## case was four or two meshes (a draw call each, sixteen cases in the air in a long burst).
+static func case_mesh(kind: String) -> ArrayMesh:
+	if _case_meshes.has(kind):
+		return _case_meshes[kind]
+	# Brass as it is: warm, polished on the body, the rim darker (they read as plain yellow sticks
+	# before: one six-sided cylinder each).
+	var brass_col := Color("b98d3e")
+	var rim_col := Color("6e5228")
+	var brass := SurfaceTool.new()
+	brass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := SurfaceTool.new()
+	hull.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cyl := func(st: SurfaceTool, r_top: float, r_bottom: float, h: float, z: float, col: Color) -> void:
+		var c := CylinderMesh.new()
+		c.top_radius = r_top
+		c.bottom_radius = r_bottom
+		c.height = h
+		c.radial_segments = 10
+		c.rings = 1
+		var arr := c.get_mesh_arrays()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in idx:
+			st.set_color(col)
+			st.set_normal(nrm[i])
+			st.add_vertex(v[i] + Vector3(0, z, 0))
+	match kind:
+		"rifle":
+			# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim at its
+			# base.
+			cyl.call(brass, 0.0047, 0.0049, 0.034, -0.004, brass_col)
+			cyl.call(brass, 0.0032, 0.0047, 0.004, 0.015, brass_col)
+			cyl.call(brass, 0.0032, 0.0032, 0.006, 0.020, brass_col)
+			# The mouth, dark inside (it read as a solid rod end on).
+			cyl.call(brass, 0.0027, 0.0027, 0.0004, 0.0232, Color("2a2116"))
+			cyl.call(brass, 0.0049, 0.0049, 0.0016, -0.0218, rim_col)
+		"pistol":
+			# A straight 9 mm case (19 mm) with its rim and its dark mouth.
+			cyl.call(brass, 0.0048, 0.0049, 0.0175, 0.0008, brass_col)
+			cyl.call(brass, 0.0041, 0.0041, 0.0004, 0.0097, Color("2a2116"))
+			cyl.call(brass, 0.0049, 0.0049, 0.0015, -0.0087, rim_col)
+		"shell":
+			# A spent shell: the plastic hull, its crimp opened out a little at the mouth, the
+			# brass head with its rim.
+			cyl.call(hull, 0.0105, 0.0105, 0.05, 0.0025, Color("8a1f1a"))
+			cyl.call(hull, 0.0112, 0.0105, 0.005, 0.030, Color("7a1b17"))
+			cyl.call(brass, 0.011, 0.011, 0.014, -0.034, brass_col)
+			cyl.call(brass, 0.0118, 0.0118, 0.0015, -0.0408, rim_col)
+	var mesh := ArrayMesh.new()
+	var bm := StandardMaterial3D.new()
+	bm.vertex_color_use_as_albedo = true
+	# (The colours are written as picked: sRGB, as an albedo colour is.)
+	bm.vertex_color_is_srgb = true
+	bm.metallic = 0.95
+	bm.roughness = 0.24
+	brass.set_material(bm)
+	brass.commit(mesh)
+	if kind == "shell":
+		var hm := StandardMaterial3D.new()
+		hm.vertex_color_use_as_albedo = true
+		hm.vertex_color_is_srgb = true
+		hm.roughness = 0.55
+		hull.set_material(hm)
+		hull.commit(mesh)
+	_case_meshes[kind] = mesh
+	return mesh
 
 
 func _step_cases(dt: float) -> void:
@@ -698,6 +736,56 @@ var _crawl_phase := 0.0
 ## How far the left hand is out on the ground (0..1) at crawl `phase` (pulls), `crawl` 0..1.
 static func crawl_hand(phase: float, crawl: float) -> float:
 	return crawl * smoothstep(0.0, 0.5, sin(TAU * phase))
+
+
+## Fists (the weapon put away): up in a guard before the chin, the left a little ahead; a punch
+## throws one out at the face ahead and back (NetPlayer.punch_reach), the hands closed.
+const FIST_RATE := 3.5
+const FIST_GUARD_R := Vector3(0.16, -0.18, -0.36)
+const FIST_GUARD_L := Vector3(-0.15, -0.15, -0.42)
+const FIST_PUNCH_R := Vector3(0.08, -0.11, -0.56)
+const FIST_PUNCH_L := Vector3(-0.08, -0.1, -0.58)
+## Below the view while coming up (m).
+const FIST_DROP := 0.35
+const FIST_FINGERS := Vector3(0.0, 0.15, -1.0)
+## The palms turned down and in (the backs of the hands and the knuckles seen, as a boxer's guard):
+## (Found on the render, tools/fp_shot.gd: these two signs show the backs of the hands.)
+const FIST_X_R := Vector3(0.5, 0.85, 0.0)
+const FIST_X_L := Vector3(0.5, -0.85, 0.0)
+const FIST_CURL := 1.6
+const FIST_THUMB := 1.0
+var _fists := 0.0
+var _fist_hid := false
+
+
+func _fist_hands(player: NetPlayer) -> void:
+	var on := _fists > 0.5
+	if on != _fist_hid:
+		_fist_hid = on
+		_root.visible = not on and not _med_hid
+	if _grip_pose and _grip_pose.hands.size() > 1:
+		var c := smoothstep(0.5, 0.7, _fists)
+		_grip_pose.hands[0]["curl"] = lerpf(FINGER_CURL, FIST_CURL, c)
+		_grip_pose.hands[0]["thumb_curl"] = lerpf(THUMB_CURL, FIST_THUMB, c)
+		_grip_pose.hands[1]["curl"] = lerpf(float(_grip_pose.hands[1]["curl"]), FIST_CURL, c)
+		_grip_pose.hands[1]["thumb_curl"] = lerpf(float(_grip_pose.hands[1]["thumb_curl"]), FIST_THUMB, c)
+	if not on:
+		return
+	# (Kept out of view also if a weapon came into the hands meanwhile: one picked up.)
+	_root.visible = false
+	var lo := player.loadout
+	var reach := NetPlayer.punch_reach(1.0 - lo.punch_left / Loadout.PUNCH_TIME) if lo.punch_left > 0.0 else 0.0
+	var drop := Vector3(0.0, -FIST_DROP * (1.0 - smoothstep(0.5, 1.0, _fists)), 0.0)
+	var r := FIST_GUARD_R + drop
+	var l := FIST_GUARD_L + drop
+	if lo.punch_side == 0:
+		r = r.lerp(FIST_PUNCH_R, reach)
+	else:
+		l = l.lerp(FIST_PUNCH_L, reach)
+	var inv := transform.affine_inverse()
+	var b := transform.basis.inverse()
+	_right_target.transform = Transform3D(_hand_basis(b * FIST_FINGERS, b * FIST_X_R).orthonormalized(), inv * r)
+	_left_target.transform = Transform3D(_hand_basis(b * FIST_FINGERS, b * FIST_X_L).orthonormalized(), within_reach(inv * l, true))
 
 
 func _crawl_hand() -> void:
@@ -922,7 +1010,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 			draw = maxf(draw, down)
 	if med_away != _med_hid:
 		_med_hid = med_away
-		_root.visible = not med_away
+		_root.visible = not med_away and not _fist_hid
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# Knocked down: the weapon put away (it stayed up, ready, though it cannot fire); the crawl's
@@ -934,6 +1022,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# Reviving a teammate: the weapon down out of the way, the hands on them below the view.
 	_revive_fp = move_toward(_revive_fp, 1.0 if player.reviving() else 0.0, dt * 4.0)
 	draw = maxf(draw, _revive_fp)
+	# The weapon put away (Loadout.holstered): it goes down and out of view, then the fists come up
+	# (_fist_hands); drawn again, the reverse.
+	_fists = move_toward(_fists, 1.0 if player.loadout.holstered else 0.0, dt * FIST_RATE)
+	draw = maxf(draw, smoothstep(0.0, 0.5, _fists))
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
 	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
@@ -1185,6 +1277,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_crawl_hand()
 	_med_hands(player)
 	_bandage_hands(player)
+	_fist_hands(player)
 	place_arms()
 
 	_flash_t -= dt

@@ -260,6 +260,10 @@ func _ready() -> void:
 			var knocked_shot: Node = load("res://tools/knocked_shot.gd").new()
 			knocked_shot.name = "KnockedShot"
 			add_child.call_deferred(knocked_shot)
+		if cli.has("lod-shots"):
+			var lod_shot: Node = load("res://tools/lod_look_shot.gd").new()
+			lod_shot.name = "LodShot"
+			add_child.call_deferred(lod_shot)
 		if cli.has("inside-watch"):
 			var watch: Node = load("res://tools/inside_watch.gd").new()
 			watch.name = "InsideWatch"
@@ -440,6 +444,10 @@ func _ready() -> void:
 			var rl: Node = load("res://tools/run_lock_shot.gd").new()
 			rl.name = "RunLockShot"
 			add_child.call_deferred(rl)
+		if cli.has("fp-shots"):
+			var fp: Node = load("res://tools/fp_shot.gd").new()
+			fp.name = "FpShot"
+			add_child.call_deferred(fp)
 		if cli.has("free-look-shots"):
 			var fl: Node = load("res://tools/free_look_shot.gd").new()
 			fl.name = "FreeLookShot"
