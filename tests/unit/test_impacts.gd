@@ -62,3 +62,14 @@ func test_holes_by_surface() -> void:
 	check(sand.albedo_color.v < 0.85, "sand: a dull pock")
 	check(metal.albedo_texture == stone.albedo_texture and sand.albedo_texture == stone.albedo_texture, "one texture shared")
 	check(RangeFx.HOLE_SAND < 1.0, "smaller in sand")
+
+
+## A shotgun's eight pellets: two heard hitting, smaller holes and puffs for all but the first.
+func test_pellets_are_quieter() -> void:
+	var heard := 0
+	for k in 8:
+		heard += 1 if RangeFx.pellet_heard(k) else 0
+	check_eq(heard, 2, "two of eight pellets heard hitting")
+	check(RangeFx.pellet_heard(0), "the first always")
+	check(RangeFx.PELLET_HOLE < 1.0 and RangeFx.PELLET_HOLE > 0.3, "a pellet's hole smaller than a bullet's")
+	check(RangeFx.MAX_PUFFS >= 8 * 2, "room in the pool for eight pellets in a body (two puffs each)")

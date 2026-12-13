@@ -267,7 +267,7 @@ func _show(at: int) -> void:
 			continue
 		var g2: SoldierModel = _ghosts.get(killer)
 		var from: Vector3 = g2.muzzle_global() if g2 else s[2]
-		fx.shot(from, s[3], RangeFx.Surface.NONE, Vector3.UP)
+		fx.shot(from, s[3], RangeFx.Surface.NONE, Vector3.UP, killer, 0 if s[5] else 1)
 		replayed_shots += 1
 		if s[5]:
 			fx.muzzle_flash(from, ((s[3] as Vector3) - from).normalized())
