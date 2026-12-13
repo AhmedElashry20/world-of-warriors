@@ -55,6 +55,9 @@ var _weapon_bar: HudWeaponBar
 var _bag: HudBackpack
 var _white: ColorRect
 var _center: Label
+## The panel under _center (shown while it has words).
+var _center_box: PanelContainer
+var _center_tone := "-"
 var _pause: Control
 var _pause_box: VBoxContainer
 var _pause_scroll: ScrollContainer
@@ -169,7 +172,16 @@ func _ready() -> void:
 	notice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(notice_row)
-	notice_row.add_child(_center)
+	# On the notices' dark glass with a band in its tone (knocked, out, outside the circle in red),
+	# as the notices beside the minimap; the bare big words were hard to read over sunlit walls.
+	_center.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_center.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_center_box = note_box(_center, "")
+	_center_box.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	_center_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_center_box.visible = false
+	notice_row.add_child(_center_box)
 	_notice_pad = Control.new()
 	_notice_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice_pad.custom_minimum_size.x = 300
@@ -561,6 +573,29 @@ static func _tone_box(box: PanelContainer, tone: String) -> void:
 	label.add_theme_color_override("font_color", Color(1, 1, 1) if tone == "" else col.lerp(Color.WHITE, 0.35))
 
 
+## The tone of the big notice for player `p` with `text` on it: red while down, knocked or
+## outside the circle; gold for a kill; plain otherwise.
+static func center_tone(p: NetPlayer, text: String, outside: bool) -> String:
+	if p != null and (not p.alive or p.knocked or outside):
+		return "warn"
+	return "good" if text == TranslationServer.translate("range.kill") else ""
+
+
+func _show_center(p: NetPlayer) -> void:
+	if _center_box == null:
+		return
+	_center_box.visible = _center.text != ""
+	if not _center_box.visible:
+		return
+	var tone := center_tone(p, _center.text, _outside_t > 0.5)
+	if tone != _center_tone:
+		_center_tone = tone
+		_tone_box(_center_box, tone)
+	if _center.get_meta("fit_for", "") != _center.text:
+		_center.set_meta("fit_for", _center.text)
+		_fit_note(_center)
+
+
 ## A notice's width: its words' if they fit on one line, else the corner's (then they wrap).
 func _fit_note(label: Label) -> void:
 	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
@@ -926,6 +961,7 @@ func _process_timed(dt: float) -> void:
 			_center.text = Loc.fmt("range.outside_circle", {"m": roundi(Vector2(p.global_position.x, p.global_position.z).distance_to(zz.centre) - zz.radius)}) if zz else ""
 		elif _notice_t <= 0.0:
 			_center.text = ""
+	_show_center(p)
 	_crosshair.queue_redraw()
 	_show_where(dt)
 	_refresh -= dt

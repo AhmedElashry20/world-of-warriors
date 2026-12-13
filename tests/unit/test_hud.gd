@@ -354,3 +354,16 @@ func test_watch_card_at_the_foot() -> void:
 		w._ready()
 	check(is_equal_approx(w.offset_bottom, -HudWatch.BOTTOM) and w.offset_top < w.offset_bottom, "anchored to the foot")
 	w.free()
+
+
+## The big notice (out, knocked, outside the circle, a kill) sits on the notices' panel, its band
+## red while down or outside, gold for a kill.
+func test_center_notice_tone() -> void:
+	var p := NetPlayer.new()
+	p.alive = true
+	check(RangeHud.center_tone(p, "x", false) == "", "a plain line: plain")
+	check(RangeHud.center_tone(p, "x", true) == "warn", "outside the circle: red")
+	check(RangeHud.center_tone(p, TranslationServer.translate("range.kill"), false) == "good", "a kill: gold")
+	p.alive = false
+	check(RangeHud.center_tone(p, "x", false) == "warn", "out: red")
+	p.free()
