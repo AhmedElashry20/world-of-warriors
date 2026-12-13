@@ -14,6 +14,30 @@ extends Node
 ## looking along it), "building" (the named building, from its nearest street point
 ## 15-60 m off, eye height).
 const VIEWS := {
+	"damascus": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["hamidiyya", "street", "Souq al-Hamidiyya", 0.5],
+		["midhat", "street", "Souq Medhat Pasha", 0.5],
+		["asronieh", "street", "Al-Asronieh Street", 0.5],
+		["bein_assourain", "street", "Bein Assourain Lane", 0.5],
+		["via_recta", "street", "Souq Madhat - Basha Street - Via Recta", 0.4],
+		["qeimarieh", "street", "Al-Qeimarieh Street", 0.5],
+		["qurawi", "street", "Al Qurawi Street", 0.5],
+	],
+	"amman": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["faisal", "street", "King Faisal Street", 0.5],
+		["souq", "street", "Souq", 0.5],
+		["king_ghazi", "street", "King Ghazi Street", 0.5],
+		["hashem_khair", "street", "Hashem Khair Street", 0.5],
+		["prince_mohammad", "street", "Prince Mohammad Street", 0.4],
+		["hashimi", "street", "Al Hashimi Street", 0.5],
+		["mudarraj", "street", "Al-Mudarraj Street", 0.5],
+	],
 	"baghdad": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_low", "plane", "", [420.0, 260.0]],
