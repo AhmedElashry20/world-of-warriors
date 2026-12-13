@@ -441,7 +441,7 @@ settings.max_fps,Frame rate,عدد الإطارات
 settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
-settings.perf_stats,Show performance numbers in a match,أرقام الأداء أثناء اللعب
+settings.perf_stats,Show performance (FPS),اعرض الأداء (الفريمات)
 settings.touch_preset,Sensitivity,الحساسية
 settings.preset_low,Low,منخفضة
 settings.preset_medium,Medium,متوسطة
@@ -1306,3 +1306,14 @@ settings.bots_normal,Normal,عادي
 settings.bots_hard,Hard,صعب
 settings.aim_assist,Aim assist,مساعدة التنشين
 settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب
+perf.fps,FPS,فريم
+perf.ms,ms,مللي
+perf.worst,worst,أبطأ
+perf.draws,draws,رسمة
+watch.watching,Watching,بتتفرج على
+watch.kills,{n} kills,{n} قتلات
+watch.left,{n} of your squad standing,{n} من فرقتك لسه عايشين
+watch.switch,Arrows to switch teammate,الأسهم عشان تغيّر الزميل
+watch.killed_by,Killed by,اللي قتلك
+watch.killer_line,{m} m away · {hp} health left,على بعد {m} م · باقي له {hp} صحة
+watch.back_soon,Back in a moment,راجع خلال لحظات

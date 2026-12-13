@@ -98,6 +98,7 @@ var _where_t := 0.0
 
 
 var _notice_pad: Control
+var _perf: HudPerf
 ## The corner where the messages and the wound notes are (_place_notes).
 var _notes: VBoxContainer
 
@@ -323,6 +324,13 @@ func _ready() -> void:
 	compass.session = session
 	root.add_child(compass)
 	_compass = compass
+	# The performance box (Settings.perf_stats), over everything else in its corner.
+	_perf = HudPerf.new()
+	root.add_child(_perf)
+	# After a fall: the teammate watched, or who did it (HudWatch).
+	var watch := HudWatch.new()
+	watch.session = session
+	root.add_child(watch)
 	var minimap := HudMinimap.new()
 	minimap.session = session
 	root.add_child(minimap)
@@ -783,15 +791,18 @@ func _process_timed(dt: float) -> void:
 		_vignette.set_shader_parameter("outside", _outside_t)
 		var spec: SpectateCam = session.get("spectate")
 		if not p.alive and spec and spec.watching != 0:
-			_center.text = Loc.fmt("range.watching", {"name": _name_of(spec.watching)})
+			# (Who is watched, and the arrows to move on, are on the card at the bottom: HudWatch.)
+			_center.text = ""
 		elif not p.alive and session.get("match_mode") == "op":
 			_center.text = tr("range.out_this_round")
 		elif session.get("killcam") and session.killcam.playing and session.killcam.final:
 			var kc_me: bool = session.killcam.killer == session.local_player.peer_id
 			_center.text = tr("range.final_killcam") + "\n" + (Loc.fmt("range.final_kill_you", {"victim": _name_of(session.killcam._victim)}) if kc_me else Loc.fmt("range.final_kill", {"killer": _name_of(session.killcam.killer), "victim": _name_of(session.killcam._victim)}))
+		elif not p.alive and _killer_card(p) != "" and session.get("killed_by_mortar"):
+			_center.text = _killer_card(p)
 		elif not p.alive and _killer_card(p) != "":
-			var kc: Killcam = session.get("killcam")
-			_center.text = (tr("range.killcam") + "\n" if kc and kc.playing else "") + _killer_card(p)
+			# (The killer, their gun's picture, the distance and their health: on HudWatch's card.)
+			_center.text = ""
 		elif not p.alive:
 			_center.text = tr("range.down")
 		elif p.knocked:
@@ -811,22 +822,14 @@ func _process_timed(dt: float) -> void:
 	_refresh = 0.5
 	# A small grey line in the corner, as the phone shooters keep it: the link's state only when it
 	# is not plainly connected, the ping, and the frame rate and costs only with the performance
-	# counter on (it read "connected · players: 60 · 3 FPS" in white over the minimap).
+	# counter's own box (HudPerf) apart (it read "connected · players: 60 · 3 FPS" in white over the minimap).
 	var parts: PackedStringArray = []
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
 	var ping: int = session.ping_ms()
 	if ping >= 0:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
-	if Settings.perf_stats:
-		parts.append(Loc.fmt("range.players", {"n": session.players.size()}))
-		parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
-		parts.append(Loc.fmt("range.perf", {
-			"ms": "%.1f" % ((Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0),
-			"dc": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			"k": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
-			"mb": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
-		}))
+	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
 	if session.line_silent() > session.WEAK_LINE:
 		parts.insert(0, tr("range.weak_line"))
 	_info.text = "  ·  ".join(parts)
