@@ -110,10 +110,16 @@ static func modern_streets(map: CityMap) -> bool:
 
 
 ## The share of the wide streets' tree spots that get a palm (the rest a lamp): Downtown's
-## streets are lamp-lined, with only a palm here and there (and fewer palms, fewer draw calls at
-## street level). `share` is the style's own.
+## streets are lamp-lined, with only a palm here and there, and Khartoum's centre has more lamps
+## and shade trees than palms (and fewer palms, fewer draw calls at street level). `share` is the
+## style's own.
 static func palm_share(map: CityMap, share: float) -> float:
-	return 0.08 if _city(map) == DOWNTOWN else share
+	match _city(map):
+		DOWNTOWN:
+			return 0.08
+		KHARTOUM:
+			return 0.1
+	return share
 
 
 ## Whether the upper floors get wooden mashrabiya bays: in Islamic Cairo only.
@@ -485,7 +491,7 @@ static func _box_inside(poly: PackedVector2Array, at: Vector2, along: Vector2, h
 	return true
 
 
-# --- Downtown's street life (Dec 13) -------------------------------------------------------
+# --- Downtown's and Khartoum's street life (Dec 13) ------------------------------------------
 
 ## Downtown's ground floors lived in (the lead, Dec 13: a street-level realism pass where a player
 ## lands): goods out in front of the shops, an ahwa's tables, the big green rubbish containers and
@@ -495,7 +501,8 @@ static func _box_inside(poly: PackedVector2Array, at: Vector2, along: Vector2, h
 ## (tools/assets/blender/props_cairene.py, STREET_COLOURS), so everything in a LIFE_CHUNK square is
 ## merged into one mesh with one material: one draw call a square, however much stands in it.
 ## Only in the fighting area and LIFE_MARGIN round it. Built the same on every machine (picked by
-## hashes of the spots); the solid ones get a box each, on the server too.
+## hashes of the spots); the solid ones get a box each, on the server too. Khartoum's centre the
+## same way with its own goods and cars (LIFE).
 const LIFE_CHUNK := 40.0
 const LIFE_MARGIN := 40.0
 ## How far off a square is drawn by graphics level (low, medium, high, ultra), from its middle
@@ -526,12 +533,35 @@ const LIFE_CARS := [
 const LANE_STEP := 6.5
 const LANE_SHARE := 45
 const WIDE_SHARE := 30
+## Khartoum's centre: a greengrocer's crates, a household shop's basins, a tea lady's stools and
+## tables (the ahwa set), clothes now and then; few bins, more heaps; yellow taxis, rakshas,
+## amjads and the odd bus parked.
+const KHARTOUM_GOODS := [
+	["cairene_fruit_stand", 4, Vector3(0.8, 0.5, 0.42), 0.45],
+	["cairene_plastics", 4, Vector3.ZERO, 0.4],
+	["cairene_cafe", 4, Vector3.ZERO, 0.75],
+	["cairene_clothes_rack", 2, Vector3(0.8, 0.88, 0.3), 0.35],
+]
+const KHARTOUM_CARS := [
+	["cairene_raksha", 6, 1.3, 0.67, 0.87, 0.8],
+	["cairene_khartoum_taxi", 4, 2.15, 0.84, 0.72, 0.95],
+	["cairene_amjad", 3, 2.2, 0.87, 0.9, 1.0],
+	["cairene_microbus", 1, 2.45, 0.9, 1.05, 1.0],
+]
+## Per district: [goods, goods share, bin share, heap share, cars].
+const LIFE := {
+	DOWNTOWN: [SHOP_GOODS, GOODS_SHARE, BIN_SHARE, TRASH_SHARE, LIFE_CARS],
+	KHARTOUM: [KHARTOUM_GOODS, 45, 6, 26, KHARTOUM_CARS],
+}
 
 
 static func street_life(map: CityMap) -> Dictionary:
-	var counts := {"goods": 0, "cafes": 0, "bins": 0, "trash": 0, "taxis": 0, "microbuses": 0, "scooters": 0, "chunks": 0}
-	if _city(map) != DOWNTOWN:
+	var counts := {"goods": 0, "cafes": 0, "bins": 0, "trash": 0, "cars": 0, "chunks": 0}
+	if not LIFE.has(_city(map)):
 		return counts
+	var life: Array = LIFE[_city(map)]
+	var goods: Array = life[0]
+	var cars: Array = life[4]
 	var data: Dictionary = map.data
 	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(LIFE_MARGIN)
 	var body := StaticBody3D.new()
@@ -578,7 +608,7 @@ static func street_life(map: CityMap) -> Dictionary:
 			if edge >= 5.0:
 				var at := a + dir * 1.0
 				var hb := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
-				if posmod(hb, 100) < BIN_SHARE and _set_by_wall(map, body, picks, "cairene_bin", at, dir, out, BIN_HALF, BIN_HALF.z, hb):
+				if posmod(hb, 100) < int(life[2]) and _set_by_wall(map, body, picks, "cairene_bin", at, dir, out, BIN_HALF, BIN_HALF.z, hb):
 					counts["bins"] += 1
 					if posmod(hb / 100, 3) != 0 and _set_by_wall(map, body, picks, "cairene_trash", at + dir * 1.75, dir, out, Vector3.ZERO, 0.5, hb / 7):
 						counts["trash"] += 1
@@ -590,9 +620,9 @@ static func street_life(map: CityMap) -> Dictionary:
 						continue
 					var at := a + dir * t
 					var hh := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
-					if posmod(hh, 100) >= GOODS_SHARE:
+					if posmod(hh, 100) >= int(life[1]):
 						continue
-					var spec: Array = CityMap._weighted(SHOP_GOODS, hh / 100)
+					var spec: Array = CityMap._weighted(goods, hh / 100)
 					if _set_by_wall(map, body, picks, spec[0], at, dir, out, spec[2], float(spec[3]), hh):
 						counts["cafes" if spec[0] == "cairene_cafe" else "goods"] += 1
 			else:
@@ -602,7 +632,7 @@ static func street_life(map: CityMap) -> Dictionary:
 					var at := a + dir * t
 					t += 6.0
 					var hh := hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0)))
-					if posmod(hh, 100) < TRASH_SHARE and _set_by_wall(map, body, picks, "cairene_trash", at, dir, out, Vector3.ZERO, 0.5, hh):
+					if posmod(hh, 100) < int(life[3]) and _set_by_wall(map, body, picks, "cairene_trash", at, dir, out, Vector3.ZERO, 0.5, hh):
 						counts["trash"] += 1
 	# The cars, after the goods (a stall keeps its pavement; a car keeps off a doorway).
 	var mine: Array = []
@@ -630,10 +660,10 @@ static func street_life(map: CityMap) -> Dictionary:
 					var h := hash(Vector2i(roundi(base.x * 4.0 + sgn), roundi(base.y * 4.0)))
 					if posmod(h, 100) >= (WIDE_SHARE if wide else LANE_SHARE):
 						continue
-					var spec: Array = CityMap._weighted(LIFE_CARS, h / 100)
+					var spec: Array = CityMap._weighted(cars, h / 100)
 					var spot := base + side * sgn * (w * 0.5 - float(spec[5]))
 					if _park(map, car_body, picks, mine, spec, spot, dir, h):
-						counts[{"cairene_taxi": "taxis", "cairene_microbus": "microbuses", "cairene_scooter": "scooters"}[spec[0]]] += 1
+						counts["cars"] += 1
 				t += step
 	map.cars.append_array(mine)
 	if map.server_only:

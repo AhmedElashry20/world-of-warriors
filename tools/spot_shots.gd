@@ -86,6 +86,16 @@ const VIEWS := {
 		["martyrs2", "orbit", "Place des Martyrs", [100.0, 38.0, 1.7]],
 		["martyrs3", "orbit", "Place des Martyrs", [280.0, 38.0, 1.7]],
 	],
+	"khartoum": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["baladiya", "near", "Al Baladiya Avenue", 0.0],
+		["mak_nimr", "near", "Al Mak Nimr Street", 0.0],
+		["nugumi", "near", "Al Nugumi Street", 0.0],
+		["sayed_abdel_rahman", "near", "Sayed Abdel Rahman Avenue", 0.0],
+		["atbara", "near", "Atbara Street", 0.0],
+		["abu_sin", "near", "Abu Sin Street", 0.0],
+		["zubeir_pasha", "near", "Zubeir Pasha Street", 0.0],
+	],
 	"cairo_downtown": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["merit", "near", "Merit Pasha Street", 0.0],
