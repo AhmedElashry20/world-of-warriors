@@ -13,6 +13,8 @@ const GAP := 6.0
 const CHIP := 46.0
 const BOTTOM := 26.0
 const HEALTH_H := 6.0
+## The worn helmet's and vest's boxes left of the health bar.
+const GEAR_SIDE := 22.0
 ## A magazine at or under this share is low.
 const LOW_SHARE := 0.25
 const FRAME := Color("e8b13a")
@@ -86,31 +88,41 @@ static func health_color(share: float, msec: int) -> Color:
 	return Color("eeeae0")
 
 
-## A worn helmet or vest as a small line picture on dark glass, its level in the corner; the
+## A worn helmet or vest as its own picture on dark glass, its level in the corner; the
 ## picture white while it is sound, amber then red as it wears out (PUBG's).
 var _later: Array[Callable] = []
 
 
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
-	draw_rect(box, Color(0.02, 0.03, 0.04, 0.5))
-	var col := Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
-	var c := box.get_center() + Vector2(0, 1.0 * s)
-	var w := 1.4 * s
-	if kind == "helmet":
-		# A dome with a brim.
-		draw_arc(c + Vector2(0, 2.0 * s), 6.5 * s, PI, TAU, 14, col, w, true)
-		draw_line(c + Vector2(-8.5, 2.0) * s, c + Vector2(8.5, 2.0) * s, col, w, true)
-	else:
-		# A vest: shoulders, neck cut and the body.
-		var pts := PackedVector2Array([
-			c + Vector2(-3, -7) * s, c + Vector2(-6, -6) * s, c + Vector2(-6, 7) * s, c + Vector2(6, 7) * s,
-			c + Vector2(6, -6) * s, c + Vector2(3, -7) * s, c + Vector2(0, -3) * s, c + Vector2(-3, -7) * s])
-		draw_polyline(pts, col, w, true)
-		draw_line(c + Vector2(-6, 1) * s, c + Vector2(6, 1) * s, col, w * 0.8, true)
-	# Wear: a thin line along the foot of the box.
+	draw_rect(box, Color(0.02, 0.03, 0.04, 0.55))
+	var col := gear_color(left)
+	# The gear's own picture for its level (assets/ui/icons/helmet_N, vest_N), tinted by wear.
+	var tex := gear_icon(kind, level)
+	if tex:
+		draw_texture_rect(tex, box.grow(-2.0 * s), false, col)
+	# Wear: a line along the foot of the box.
 	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 2.0 * s), Vector2(box.size.x * left, 2.0 * s)), col)
 	var lfs := maxi(int(10 * s), 8)
-	_later.append(draw_string.bind(bold, box.position + Vector2(box.size.x - lfs * 0.62, lfs * 0.9), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.9)))
+	var at := box.position + Vector2(box.size.x - lfs * 0.55, lfs * 0.85)
+	_later.append(draw_string_outline.bind(bold, at, str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, int(3 * s), Color(0, 0, 0, 0.7)))
+	_later.append(draw_string.bind(bold, at, str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.95)))
+
+
+## A worn piece's colour: white while sound, amber under half, red under a quarter (PUBG's).
+static func gear_color(left: float) -> Color:
+	return Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
+
+
+var _gear_tex := {}
+
+
+## The helmet's or vest's picture for its level (null if missing).
+func gear_icon(kind: String, level: int) -> Texture2D:
+	var key := "%s_%d" % ["helmet" if kind == "helmet" else "vest", clampi(level, 1, 3)]
+	if not _gear_tex.has(key):
+		var path := "res://assets/ui/icons/%s.png" % key
+		_gear_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	return _gear_tex[key]
 
 
 ## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
@@ -347,11 +359,11 @@ func _draw() -> void:
 	for g: Array in [[p.helmet, p.helmet_level, "helmet"], [p.armor, p.armor_level, "vest"]]:
 		if float(g[0]) <= 0.0:
 			continue
-		# (Small enough to sit in the gap under the slots, centred on the bar.)
-		var side := 18.0 * s
+		# (As tall as the gap under the slots allows, centred on the bar.)
+		var side := GEAR_SIDE * s
 		var box := Rect2(Vector2(gx - side, back.get_center().y - side * 0.5), Vector2(side, side))
-		_draw_gear(box, String(g[2]), NetPlayer.level_of(int(g[1])), clampf(float(g[0]) / 100.0, 0.0, 1.0), s * 0.8, bold)
-		gx -= side + 4.0 * s
+		_draw_gear(box, String(g[2]), NetPlayer.level_of(int(g[1])), clampf(float(g[0]) / 100.0, 0.0, 1.0), s, bold)
+		gx -= side + 3.0 * s
 	hy += hh + 3.0 * s
 	# Breath, a thin pale line, while it is not full (red when run dry).
 	if p.stamina < p.cfg.fight_stamina - 0.5:
