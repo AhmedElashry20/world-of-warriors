@@ -2,7 +2,7 @@ extends Node
 ## The match HUD as a phone player sees it, for the UI work (pictures and the HUD's own cost):
 ##   godot --path . --resolution 1600x720 -- --wow-host --wow-bots=6 --wow-map=riyadh --wow-match=op --wow-touch --wow-ui-hud-shots=<dir>
 ## hud_street.png (on the ground, a few kills in the feed, a hit taken), hud_map.png (the map open),
-## hud_bag.png (the backpack open); --wow-ui-lean: hud_lean.png (the extra buttons, a lean and kneeling held). Prints "UIHUD cost": draw calls, 2D items, video memory and the
+## hud_bag.png (the backpack open); --wow-ui-lean: hud_lean.png (the extra buttons, a lean, kneeling and the fists held). Prints "UIHUD cost": draw calls, 2D items, video memory and the
 ## frame's CPU time with the HUD shown and hidden, averaged over 60 frames each.
 
 var _dir := ""
@@ -14,6 +14,9 @@ func _ready() -> void:
 	# --wow-ui-perf: the performance box on for this run (not saved).
 	if GameState.cli.has("ui-perf"):
 		Settings.perf_stats = true
+	# --wow-ui-ping=<ms>: the ping box shows this round trip as if connected (-1: offline).
+	if GameState.cli.has("ui-ping"):
+		Settings.ping_shown = true
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
@@ -61,6 +64,11 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	me.hp = me.hp * 0.62
 	await get_tree().create_timer(0.2).timeout
+	if GameState.cli.has("ui-ping"):
+		for p: Node in r.find_children("*", "HudPing", true, false):
+			p.fake_ms = int(GameState.cli["ui-ping"])
+			p._read()
+		await get_tree().create_timer(0.3).timeout
 	await _save("hud_street.png")
 	# --wow-ui-lean: the extra buttons shown, the right lean and down on one knee held on
 	# (hud_lean.png), for the stance buttons' pictures; then no more.
@@ -69,6 +77,7 @@ func _run() -> void:
 		for t: Node in r.find_children("*", "TouchControls", true, false):
 			t.lean = 1
 			t.crouching = true
+			t.holster = true
 			t.queue_redraw()
 		await get_tree().create_timer(0.3).timeout
 		await _save("hud_lean.png")

@@ -442,6 +442,7 @@ settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
 settings.perf_stats,Show performance (FPS),اعرض الأداء (الفريمات)
+settings.ping_shown,Show ping,اعرض البنج
 settings.touch_preset,Sensitivity,الحساسية
 settings.preset_low,Low,منخفضة
 settings.preset_medium,Medium,متوسطة
@@ -1311,6 +1312,7 @@ perf.fps,FPS,فريم
 perf.ms,ms,مللي
 perf.worst,worst,أبطأ
 perf.draws,draws,رسمة
+ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات
 watch.left,{n} of your squad standing,{n} من فرقتك لسه عايشين

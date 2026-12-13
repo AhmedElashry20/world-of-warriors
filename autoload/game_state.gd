@@ -172,6 +172,10 @@ func _ready() -> void:
 		var tut: Node = load("res://tools/tutorial_shot.gd").new()
 		tut.name = "TutorialShot"
 		add_child.call_deferred(tut)
+	if cli.has("ui-part-cost"):
+		var part_cost: Node = load("res://tools/ui_part_cost.gd").new()
+		part_cost.name = "UiPartCost"
+		add_child.call_deferred(part_cost)
 	if cli.has("menu-shots"):
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
