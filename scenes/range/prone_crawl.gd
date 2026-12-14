@@ -13,10 +13,16 @@ const THIGH_TURN := 1.25
 const THIGH_OUT := 0.55
 const KNEE_BEND := 1.35
 const SWAY := 0.14
+## Lying still (`rest`): the legs a little apart and turned out, the feet's insides to the ground,
+## as a soldier lies to shoot (not side by side and straight, like a plank).
+const REST_SPLAY := 0.2
+const REST_TURN := 0.5
 
 ## 0..1: how much of it shows (0: off); the crawl's phase (radians).
 var amount := 0.0
 var phase := 0.0
+## 0..1: how far he lies settled (the legs apart and turned out); the stroke's lift takes over from it.
+var rest := 0.0
 
 
 func _process_modification() -> void:
@@ -27,7 +33,7 @@ func _process_modification() -> void:
 
 func _modify_timed() -> void:
 	var sk := get_skeleton()
-	if sk == null or amount <= 0.0:
+	if sk == null or (amount <= 0.0 and rest <= 0.0):
 		return
 	var model: Node3D = sk.get_parent()
 	while model and not model.has_method("animate"):
@@ -40,12 +46,18 @@ func _modify_timed() -> void:
 	for k in 2:
 		# One leg drawn up while the other lies straight, then the other.
 		var lift := maxf(sin(phase + k * PI), 0.0) * amount
-		if lift <= 0.0:
-			continue
 		var side := -1.0 if k == 0 else 1.0
 		var thigh := sk.find_bone(LEGS[k][0])
 		var calf := sk.find_bone(LEGS[k][1])
 		if thigh < 0 or calf < 0:
+			continue
+		var settled := rest * (1.0 - lift)
+		if settled > 0.0:
+			var bk: Vector3 = (to_sk * model.global_basis.z).normalized()
+			var rp := sk.get_bone_global_pose(thigh)
+			rp.basis = Basis(bk, side * REST_SPLAY * settled) * Basis(up, -side * REST_TURN * settled) * rp.basis
+			sk.set_bone_global_pose(thigh, rp)
+		if lift <= 0.0:
 			continue
 		# Turned out on its own length (the knee to the side), out from the hip, and the knee bent
 		# about its turned hinge: the knee comes up along the ground beside the body (forward, as

@@ -19,7 +19,10 @@ const MAPS := {"Mark_HeadMasked": "Mark_Head", "Mark_Helmet1": "Mark_Helmet1", "
 ## The two sides told apart at a glance (the owner's palette for ours: sand and tan over the
 ## olive cloth; the mercenaries in black, as his black-gear soldier). Only the cloth and kit are
 ## tinted, not the skin, eyes or lenses.
-const TEAM_TINT := {0: Color(1.25, 1.15, 0.88), 1: Color(0.58, 0.57, 0.56)}
+const TEAM_TINT := {0: Color(1.06, 0.98, 0.78), 1: Color(0.58, 0.57, 0.56)}
+## The team's printed camo toned down: team 0's sand print read near white in the lobby's and the
+## desert's sun (Dec 14, "washed out"); a darker, browner sand keeps it apart from team 1's grey.
+const TEAM_CAMO_TONE := {0: Color(0.74, 0.68, 0.58), 1: Color.WHITE}
 ## The cloth that wears the team's camouflage print in a team match (the rest takes TEAM_TINT).
 const CAMO := ["Mark_Kitel_1", "Mark_Pants_1"]
 const CLOTH := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_Plate_1", "Mark_Pouches_1", "Mark_Helmet1", "Mark_Gloves_1", "Mark_Boots_2"]
@@ -286,6 +289,7 @@ static func material(name: String, team := -1) -> Material:
 		# The shirt and trousers in the team's camouflage print (tools/nimr_camo.py), untinted.
 		var printed := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		printed.albedo_texture = load(_sharp(TEX + name + "_albedo_team%d" % team))
+		printed.albedo_color = TEAM_CAMO_TONE.get(team, Color.WHITE)
 		if printed.emission_enabled:
 			printed.emission_texture = printed.albedo_texture
 		_materials[key] = printed
