@@ -2014,7 +2014,7 @@ const BAY_D := 5.0
 const LOT_ROW := 16.0
 ## How many bays in a hundred have a car in them, and how near the cars there are drawn as the real
 ## models (beyond, CarModel's light shapes, as the streets' past CityMap.CAR_DETAIL).
-const LOT_FULL := 45
+const LOT_FULL := 30
 const LOT_DETAIL := 12.0
 const LOT_CELL := 10.0
 ## Their light shapes cast shadows to LOT_SHADOW, and are drawn to LOT_FAR (a car park of a hundred
@@ -2022,6 +2022,9 @@ const LOT_CELL := 10.0
 ## to 160 m without shadows, Tripoli's still added 200 thousand to the view over it from 70 m up).
 const LOT_SHADOW := 40.0
 const LOT_FAR := 110.0
+## On the low tier (CityMap._gfx_level() 0): real models this near, no lot car shadows, none past LOT_FAR_LOW.
+const LOT_DETAIL_LOW := 12.0
+const LOT_FAR_LOW := 50.0
 ## How far past the fighting area a car park's asphalt is still laid (seen from in it).
 const PLAZA_FAR := 160.0
 static var _old_plazas := OS.get_environment("WOW_OLD_PLAZAS") == "1"

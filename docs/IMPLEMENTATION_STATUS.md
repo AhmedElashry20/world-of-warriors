@@ -564,3 +564,37 @@ Pictures: `world-of-warriors-renders/tripoli/tripoli_phase3_car_park_before_afte
 | Squares kept free of grass | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Square paving of its own | NOT STARTED (slabs dropped; setts kept) |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 7: lighter car parks on the low tier (2026-12-14)
+
+Part 6's car parks cost +84 draw calls and +277k primitives in the heaviest Tripoli view (standing in the big
+car park). The owner's rule is performance first, so until a shared lower-detail step for the car models lands
+(KNOWN_ISSUES M10), the car parks are made lighter:
+- All tiers: a car in 30 bays of a hundred (was 45), so server and clients keep the same cars and cover.
+- Low tier only (`CityMap._gfx_level() == 0`, `scenes/maps/city_map.gd`, maghrebi lot cars only): real models to
+  12 m as before, no lot car shadows, and no lot cars drawn past 50 m (`MaghrebiStyle.LOT_FAR_LOW`; medium and up
+  keep 110 m). Street parking is unchanged.
+
+Tried: real models to 6 or 8 m (the nearest car, 4 to 5 m off, was drawn as the light shape: its 10 m square is
+measured to its middle) and lot car squares of 20 m on low (same, and saves only 12 draw calls); 70 m on low
+(483k primitives); real models off entirely on low (no saving: more light shapes instead).
+
+Measurements (cloud, 1280x720, low tier, software GL; before = no car parks, part 6 = 45% and full range):
+
+| View | Before | Part 6 | Now |
+|---|---|---|---|
+| Tripoli square_open | 140 dc / 371.1k | 224 dc / 648.5k | 164 dc / 441.2k |
+| Tripoli square_air | 153 dc / 366.5k | 198 dc / 433.8k | 166 dc / 370.8k |
+| Algiers car_park | 151 dc / 375.9k | 157 dc / 379.9k | 155 dc / 376.6k |
+| Algiers martyrs | 254 dc / 539.5k | 255 dc / 546.6k | 243 dc / 530.6k |
+
+Cover audit: Tripoli points over 8 m from cover 7.4% (part 6 7.3%, before 8.1%), worst 18 m; Algiers 7.7%
+(same as before), worst 15 m.
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Lighter lot cars on low | TESTING (cloud), NOT VERIFIED on phone |
+| Lot cars drawn only to 50 m on low (their collision stays) | OPEN trade-off, see M12 |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |

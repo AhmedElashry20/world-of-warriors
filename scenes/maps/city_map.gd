@@ -9049,10 +9049,17 @@ func _parked_cars() -> void:
 		# (The real models in LOT_CELL squares: in CAR_CELL ones, measured to the square's middle, a
 		# car 25 m off was drawn as the real one.)
 		var cell := MaghrebiStyle.LOT_CELL
+		# (On low: the real models nearer, no shadows, and nothing past LOT_FAR_LOW; a full car park
+		# cost +84 draw calls and +277k triangles from inside it.)
+		if _gfx_level() == 0:
+			near = MaghrebiStyle.LOT_DETAIL_LOW
+			shade = near
+			far = minf(far, MaghrebiStyle.LOT_FAR_LOW)
 		_instances(CarModel.sedan_model(), lot_sedans, near, true, 0.0, lot_sedan_cols, cell)
 		_instances(CarModel.pickup_model(), lot_pickups, near, true, 0.0, lot_pickup_cols, cell)
-		_instances(CarModel.parked_mesh(), lot_sedans, shade, true, 0.0, lot_sedan_cols, cell, near)
-		_instances(CarModel.parked_pickup_mesh(), lot_pickups, shade, true, 0.0, lot_pickup_cols, cell, near)
+		if shade > near:
+			_instances(CarModel.parked_mesh(), lot_sedans, shade, true, 0.0, lot_sedan_cols, cell, near)
+			_instances(CarModel.parked_pickup_mesh(), lot_pickups, shade, true, 0.0, lot_pickup_cols, cell, near)
 		_instances(CarModel.parked_mesh(), lot_sedans, far, false, 0.0, lot_sedan_cols, CAR_CELL, shade)
 		_instances(CarModel.parked_pickup_mesh(), lot_pickups, far, false, 0.0, lot_pickup_cols, CAR_CELL, shade)
 

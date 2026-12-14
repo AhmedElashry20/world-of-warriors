@@ -180,6 +180,7 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M9 | Algiers' Casbah stepped lanes (about 2 m wide, doors every few metres) still run up to 52 m with no cover piece (3 runs over 40 m): no stand or barrier fits between the doors | OPEN (design: left; any piece would close a lane 2.5 to 4 m wide to the bots) | `test_maghrebi_cover`, part 3 |
 | M10 | Parked cars in the car parks cost up to +275k primitives and +84 draw calls in the worst Tripoli view (standing in the big car park); a shared lower-detail step for the real car models would cut it | OPEN (shared code, lead; see maghrebi-proposal-shared-render-cost) | `SPOT square_open`, part 6 |
 | M11 | Tripoli's Martyrs' Square lies mostly outside the play box, and Algiers' car parks are small and irregular (2 to 11 bays inside the box); squares keep the district's setts, no paving of their own | OPEN (look) | `data/maps/*_plazas.json`, part 6 |
+| M12 | On the low tier, car park cars past 50 m are not drawn but still block shots and movement (medium and up draw them to 110 m; street cars to 160 m). The heaviest view is still +24 draw calls and +70k primitives over no car parks | OPEN (trade-off until M10) | `SPOT square_open` at `--wow-gfx=0`, part 7 |
 
 Each team part adds its own section; append, don't rewrite.
 
