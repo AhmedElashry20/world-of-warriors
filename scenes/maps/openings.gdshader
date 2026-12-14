@@ -49,6 +49,10 @@ uniform float inside_light = 0.6;
 // shelves of goods along its back and sides, a dimmer ceiling. Set by the cities that want it
 // (Bur Dubai and Deira: their shop rows read as empty white houses open to the street, Dec 13).
 uniform float shop_goods = 0.0;
+// A shop's glass lit by its own lamps over its shelves: at the rooms' dim inside_light the shop
+// fronts came out as black slabs down every Dubai street on the phone's renderer (Dec 14). The
+// shelves full of goods do not read as an open house as the bare rooms did.
+uniform float shop_light = 1.4;
 // The rooms' plaster (four, by the window's number) and floors.
 uniform vec3 wall_a : source_color = vec3(0.86, 0.8, 0.68);
 uniform vec3 wall_b : source_color = vec3(0.74, 0.8, 0.74);
@@ -206,12 +210,15 @@ void fragment() {
 		vec3 t = vec3(-n.z, 0.0, n.x);
 		float w = clamp(UV2.x, 0.3, 12.0);
 		float h = clamp(UV2.y, 0.3, 8.0);
+		// (A shop's glass has no curtain.)
+		float shop = step(0.5, shop_goods) * step(2.0, h);
+		on *= 1.0 - shop;
 		vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
 		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n) * tint;
 		// Lit by the day through its own window; at night the lit ones are the glow's (lit_windows).
 		float day = 1.0 - night;
 		ALBEDO = mix(room * 0.4, cc * 0.6 * folds, on);
-		EMISSION = inside * inside_light * day * (1.0 - on);
+		EMISSION = inside * mix(inside_light, shop_light, shop) * day * (1.0 - on);
 		rough = mix(0.03, 0.55, on);
 		spec = mix(0.5, 0.3, on);
 	} else if (part < 0.42) {
