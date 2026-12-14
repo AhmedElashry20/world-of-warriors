@@ -525,8 +525,11 @@ const LATTICE_BACK := Color(0.07, 0.05, 0.04)
 ## The rawasheen's work (roshan's _roshan_work) in meshes of their own, per DETAIL_CELL square, drawn to
 ## DETAIL_FAR (by the graphics tier) from the square's edge, with no shadow; past it the roshan's shape
 ## alone, its body in the lattice's mean shade (wood toward LATTICE_BACK by ROSHAN_FAR_SHADE).
-const DETAIL_CELL := 80.0
-const DETAIL_FAR := [90.0, 120.0, 150.0, 180.0]
+## (40 m squares, the low tiers' reach shorter, since 2026-12-14: in 80 m squares to 90 m the low tier
+## drew a quarter of a kilometre of lattices round a player, 254 thousand of Qabil Street's 700 thousand
+## triangles.)
+const DETAIL_CELL := 40.0
+const DETAIL_FAR := [55.0, 85.0, 130.0, 180.0]
 const ROSHAN_FAR_SHADE := 0.55
 static var _detail_lock := Mutex.new()
 ## Each map's (by its instance id) {DETAIL_CELL square: SurfaceTool} while its facades are drawn.
@@ -860,6 +863,11 @@ const PIECES := {
 }
 ## Kept clear between a piece's front and the wall across (the bots' ways and the players' run).
 const CLEAR_WAY := 2.6
+## In a lane, never more than this many metres without something to crouch behind (a water stand or
+## a bench against the wall, the sides taken in turn): the long straight lanes (Qabil Street's 233 m,
+## the lane east of Al-Balad's 223 m) were open shooting galleries, nothing between a player and the
+## far end (the owner's brief, phase 3: cover and sightlines, 2026-12-14).
+const LANE_COVER_GAP := 26.0
 
 const SOUQ_FAR := [30.0, 40.0, 55.0, 70.0]
 
@@ -894,6 +902,7 @@ static func souq(map: Node) -> Dictionary:
 		var flip := 1.0
 		var done := 0.0
 		var last_shade := -INF
+		var since := 0.0
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
@@ -907,16 +916,25 @@ static func souq(map: Node) -> Dictionary:
 				var p := a + d * t
 				var walked := done + t
 				t += step
+				since += step
 				if not area.has_point(p):
 					continue
 				flip = -flip
 				var h := hash(Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0)))
-				# A souq has its shops on both sides; another lane a piece now and then on one.
-				for side in ([1.0, -1.0] if is_souq else [flip]):
+				# A souq has its shops on both sides; another lane a piece now and then on one, and
+				# one for cover where it has gone LANE_COVER_GAP without (tried on both sides).
+				var owed := not is_souq and since >= LANE_COVER_GAP
+				for side in ([1.0, -1.0] if is_souq or owed else [flip]):
 					var hs := h if side > 0.0 else hash(h)
 					var model := _pick(is_souq, hs)
+					if model == "" and owed:
+						model = "hijazi_zeer_01" if posmod(hs / 13, 3) != 0 else "hijazi_kursi_01"
 					if model != "" and _place(map, body, picks, model, p, n * side, width, sacred):
 						counts[_count_key(model)] += 1
+						since = 0.0
+						if owed:
+							counts["cover"] = int(counts.get("cover", 0)) + 1
+							break
 				# A shade across the souq every few metres, from wall to wall.
 				if is_souq and walked - last_shade >= SHADE_STEP:
 					var x := _shade(map, p, n, width, sacred)
@@ -1208,9 +1226,13 @@ const ROOF_GRAIN := "res://assets/textures/grey_plaster_03/grey_plaster_03_diff_
 const ROOF_GRAIN_SCALE := 0.2
 const ROOF_LIFT := Color(1.08, 1.2, 1.42)
 const ROOF_FAR := 700.0
-## The tanks, rooms, units and dishes on the roofs drawn to here only (from a ROOF_CELL's middle): past
-## it they are a pixel or two (Jeddah's roofs view drew 260 thousand of their triangles).
-const ROOF_PROPS_FAR := 420.0
+## The tanks, rooms, units and dishes on the roofs drawn to here only (by the graphics tier, from the
+## edge of their own ROOF_PROPS_CELL square): past it they are a pixel or two (Jeddah's roofs view drew
+## 260 thousand of their triangles), and from the street the walls hide them. (One 240 m square to
+## 420 m drew them all round a player in the lanes: 128 thousand triangles of Qabil Street's 700
+## thousand on the low tier, the lead's audit, 2026-12-14.)
+const ROOF_PROPS_CELL := 120.0
+const ROOF_PROPS_FAR := [140.0, 200.0, 280.0, 380.0]
 const ROOF_REACH := 120.0
 ## Each roof's finish (sRGB): lime-wash, cement grey, bleached coral stone, old grey, warm plaster.
 const ROOF_TONES := [Color(0.95, 0.92, 0.86), Color(0.72, 0.69, 0.63), Color(0.88, 0.8, 0.68), Color(0.6, 0.58, 0.54),
@@ -1285,17 +1307,17 @@ static func roofs(map: Node) -> Dictionary:
 		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
 		var st: SurfaceTool = null
 		if mat:
-			var key := Vector2i(floori(c.x / ROOF_CELL), floori(c.y / ROOF_CELL))
-			if not tools.has(key):
-				var pair: Array[SurfaceTool] = []
-				for m: Material in [skin_mat, mat]:
+			# (The finish per ROOF_CELL, the props per ROOF_PROPS_CELL: keys 0 and 1.)
+			var keys := [Vector3i(floori(c.x / ROOF_CELL), floori(c.y / ROOF_CELL), 0),
+				Vector3i(floori(c.x / ROOF_PROPS_CELL), floori(c.y / ROOF_PROPS_CELL), 1)]
+			for key: Vector3i in keys:
+				if not tools.has(key):
 					var t := SurfaceTool.new()
 					t.begin(Mesh.PRIMITIVE_TRIANGLES)
-					t.set_material(m)
-					pair.append(t)
-				tools[key] = pair
-			st = tools[key][1]
-			_skin(tools[key][0], poly, h, hh, holes)
+					t.set_material(skin_mat if key.z == 0 else mat)
+					tools[key] = t
+			st = tools[keys[1]]
+			_skin(tools[keys[0]], poly, h, hh, holes)
 		counts["roofs"] += 1
 		var placed: Array[Vector2] = []
 		var reach := sqrt(foot) * 0.45
@@ -1369,14 +1391,15 @@ static func roofs(map: Node) -> Dictionary:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
-	for key: Vector2i in tools:
-		for k in 2:
-			var mi := MeshInstance3D.new()
-			mi.name = "HijaziRoofs_%s_%d_%d" % [["skin", "props"][k], key.x, key.y]
-			mi.mesh = (tools[key][k] as SurfaceTool).commit()
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = ROOF_FAR if k == 0 else ROOF_PROPS_FAR
-			map.add_child(mi)
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	for key: Vector3i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "HijaziRoofs_%s_%d_%d" % [["skin", "props"][key.z], key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = ROOF_FAR if key.z == 0 else float(ROOF_PROPS_FAR[level]) + ROOF_PROPS_CELL * 0.71
+		map.add_child(mi)
 	counts["cells"] = tools.size()
 	# (The rawasheen's work, drawn with the facades on worker threads, put in once they are done.)
 	if not map.server_only:
