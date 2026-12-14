@@ -249,3 +249,7 @@ Each team part adds its own section; append, don't rewrite.
   full shutter comes down in front of them).
 - Soldiers (2026-12-14): the third-person carried rifle is 57,319 triangles in 5 meshes per soldier (the soldier's whole body is 81,886). A lighter third-person copy would save the most with soldiers near (weapons agent's model).
 - Soldiers (2026-12-14): owner's animation sources — no military belly crawl or rifle mocap in the CMU (RancidMilk) pack; Rokoko (has rifle moves) not reachable from the cloud session. Prone is still the tilted body with procedural knees.
+- Baghdad's far proxies (lean_proxies): most of Baghdad's footprints stand apart, so only 4% of the
+  proxies' walls are back to back; the plane views read 4 to 8 more draw calls in the runs after the
+  change (the proxies are the same 8 meshes with the same bounds: not explained, NOT VERIFIED as
+  theirs). Other cities' proxies are unchanged (proposal to the lead).

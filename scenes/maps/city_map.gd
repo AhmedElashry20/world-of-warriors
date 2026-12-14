@@ -1785,7 +1785,7 @@ func _sky_mesh(st: SurfaceTool, node_name: String, mat: ShaderMaterial, shared :
 ## windows (UV: `bay` metres a bay across, `floor_h` a floor up from the ground; `bay` 0: no windows),
 ## its roof from above (flat). With `at` (UV2) a proxy's or far tower's point, `at_y` its height
 ## (COLOR.a, / 128). Into `st`.
-func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true) -> void:
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true, hidden := {}) -> void:
 	var ring := poly.duplicate()
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
@@ -1811,6 +1811,10 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		var pb := Vector3(b.x, y0, b.y)
 		var pc := Vector3(b.x, y1, b.y)
 		var pd := Vector3(a.x, y1, a.y)
+		# (`hidden`: the ring's walls against a neighbour as tall, never seen; their windows' count
+		# along the ring kept.)
+		if hidden.has(i):
+			continue
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
 	var roof := col.darkened(0.08) * Color(_sky_roof.r, _sky_roof.g, _sky_roof.b)
@@ -1969,6 +1973,18 @@ func _proxies() -> void:
 	var windows := Vector4(0.5 - float(spec[0]) / (2.0 * bay), 0.5 + float(spec[0]) / (2.0 * bay),
 		float(spec[2]) / SKY_FLOOR, minf((float(spec[2]) + float(spec[1])) / SKY_FLOOR, 0.95))
 	var chunks := {}
+	# (Baghdad: the proxies' outlines simplified and their walls against a neighbour as tall left
+	# out, BaghdadiStyle.lean_proxies; the other cities as before.)
+	if style == "baghdadi":
+		proxies = BaghdadiStyle.lean_proxies(self, chunks, windows, bay)
+		_proxy_jobs.clear()
+		if chunks.is_empty():
+			return
+		_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
+		_proxy_mat.set_shader_parameter("proxy", true)
+		_proxy_mat.set_shader_parameter("detail", detail_distance)
+		_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
+		return
 	for key: String in _proxy_jobs:
 		var centre: Vector3 = _proxy_centres.get(key, Vector3.INF)
 		if not centre.is_finite():

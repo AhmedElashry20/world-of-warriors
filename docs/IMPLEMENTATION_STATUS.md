@@ -331,6 +331,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Bots using the coolers and roof washing as cover | NOT VERIFIED | in 4-minute matches of 30 bots (tools, not committed) their cover picks never chose one of Baghdad's pieces (0 of 8-16 picks) |
 | Bots round Baghdad's furniture | TESTING | 30 bots x 4 min, five runs: a bot pressed against a piece unsticks within about 4 s (longest 15 samples of 0.25 s); pieces on the straight walk to a pickup, or with a corner outside every building, are now dropped (3 more pieces); the longest stuck bots (25-56 s) stood on open ground with nothing near (shared bot logic, reported to the lead) |
 | Baghdad shops half open (BaghdadiStyle.raised_shutters): roller shutter half up (slats, bottom bar, guides, box) over 46 shop bays on Al-Rasheed and Mutanabbi; goods on shelves behind every shop pane | IMPLEMENTED | only bays whose shutter comes down in a hostile quarter alone (so no shut shutter stands in front of one); one mesh, ~2k triangles, no collision, no shadow; 13 Rasheed/Mutanabbi/shop views: draw calls +0 to +1, primitives +2k; render shops_half_open_before_after.jpg |
+| Baghdad's far city leaner (BaghdadiStyle.lean_proxies): the proxies' outlines without corners under 0.3 m off a straight wall, and walls back to back with a neighbour as tall left out | IMPLEMENTED | proxy triangles 288,860 -> 240,840 (-17%), corners 68,720 -> 57,820, 2,201 walls hidden; same 8 meshes; 54 spot views on the low tier: primitives 573.8k -> 543.8k on average (-5.2%; Mutanabbi -5 to -6%), draw calls 137.7 -> 137.3; the picture the same from the street and the plane; map build +0.1 to +0.6 s |
 
 
 #### Damascene checklist update (Dec 14, parts 3 and 4 of phase 3)
@@ -630,3 +631,4 @@ Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` standing-view l
 | Slim poster columns on narrow pavements | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Algiers ramp pavement and shop row, 96 m (M7) | OPEN (design: left) |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+Part 8 (far city leaner): Baghdad city tests 40/40, unit 708/710 (the same 2).
