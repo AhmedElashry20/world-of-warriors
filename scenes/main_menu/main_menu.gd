@@ -642,7 +642,7 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 				grid.add_child(_pick_card(map_picture(map), String(names[0]), sub, on, func() -> void:
 					Settings.set_value("lobby_map", map)
 					Settings.set_value("lobby_mode", "war")
-					root.queue_free()))
+					root.queue_free(), false, ChapterPips.make(won, WarCampaign.CHAPTERS)))
 		"story":
 			for id: String in StoryMission.open_ids(Settings.story_done.split(",", false)):
 				var sm := StoryMission.load_mission(id)
@@ -782,7 +782,7 @@ func _war_brief(city: String) -> Control:
 	return panel
 
 
-func _pick_card(picture: String, name_text: String, sub: String, selected: bool, on_press: Callable, locked := false) -> Button:
+func _pick_card(picture: String, name_text: String, sub: String, selected: bool, on_press: Callable, locked := false, extra: Control = null) -> Button:
 	var b := Button.new()
 	UIKit.press_feel(b, 0.97)
 	b.custom_minimum_size = Vector2(0, 150)
@@ -824,6 +824,9 @@ func _pick_card(picture: String, name_text: String, sub: String, selected: bool,
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
 		box.add_child(l)
 	small.visible = sub != ""
+	if extra:
+		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(extra)
 	b.pressed.connect(on_press)
 	return b
 
