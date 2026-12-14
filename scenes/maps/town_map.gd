@@ -412,7 +412,7 @@ func _add_door(at: Transform3D, spec: Dictionary, drawn: bool) -> void:
 	pivot.transform = Transform3D(at.basis, at * NajdiHouse.door_hinge(spec["w"], spec["d"], spec["door_x"]))
 	add_child(pivot)
 	var body := StaticBody3D.new()
-	body.set_meta("surface", 2)
+	body.set_meta("surface", RangeFx.Surface.WOOD)
 	pivot.add_child(body)
 	var leaf_w := NajdiHouse.DOOR_W - 0.08
 	NajdiHouse._col_box(body, Vector3(leaf_w * 0.5, 1.12, 0), Vector3(leaf_w, 2.24, 0.07))
