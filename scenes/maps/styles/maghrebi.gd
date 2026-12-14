@@ -2280,6 +2280,56 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 			var w := d * 0.06
 			_flat_tri(map, st, p0 - w, p1 - w, p1 + w, y, BAY_LINE)
 			_flat_tri(map, st, p0 - w, p1 + w, p0 + w, y, BAY_LINE)
+	if not _old_squares:
+		_square_kerbs(map, tools, cells, reach, counts)
+
+
+## Border stones round each paved square, just inside its edge: a low raised band in runs of up to
+## KERB_RUN, broken where a street or footway crosses the edge and left out where the square meets
+## another square or a car park, so a square no longer meets the sett lanes in a bare straight cut (M13).
+const KERB_W := 0.32
+const KERB_H := 0.04
+const KERB_RUN := 4.0
+const KERB_STONE := Color(0.6, 0.57, 0.52)
+static func _square_kerbs(map: CityMap, tools: Dictionary, cells: Dictionary, reach: float, counts: Dictionary) -> void:
+	var ctr: Vector2 = map._play_centre
+	for e: Array in plazas(map):
+		if e[0] != "square":
+			continue
+		var poly: PackedVector2Array = e[1]
+		for i in poly.size():
+			var a: Vector2 = poly[i]
+			var b: Vector2 = poly[(i + 1) % poly.size()]
+			var length := a.distance_to(b)
+			if length < 0.5:
+				continue
+			var d := (b - a) / length
+			var n := Vector2(-d.y, d.x)
+			# (Its inside: the side a step in from the edge's middle lies on.)
+			if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + n * 0.5, poly):
+				n = -n
+			var steps := maxi(1, ceili(length))
+			var step := length / steps
+			var run_from := -1
+			for k in steps + 1:
+				var ok := k < steps
+				if ok:
+					var m := a + d * step * (k + 0.5) + n * KERB_W * 0.5
+					ok = absf(m.x - ctr.x) <= reach and absf(m.y - ctr.y) <= reach \
+						and not map._in_building(m) and not map._in_water(m) and not _near_seg(cells, m, 0.0) \
+						and plaza_at(map, m - n * (KERB_W + 0.4)) == ""
+				if ok and run_from < 0:
+					run_from = k
+				var long_enough := run_from >= 0 and (k - run_from) * step >= KERB_RUN
+				if run_from >= 0 and (not ok or long_enough):
+					var t0 := run_from * step
+					var t1 := k * step
+					var mid := a + d * (t0 + t1) * 0.5 + n * KERB_W * 0.5
+					# (A hair short at each end: a joint between two runs.)
+					var size := Vector3(t1 - t0 - 0.03, PLAZA_Y + KERB_H, KERB_W)
+					_box(map, _p(_chunk_tool(tools, mid)), _v3(mid, 0.0), Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), size, KERB_STONE)
+					counts["kerb_m"] = counts.get("kerb_m", 0.0) + size.x
+					run_from = k if ok else -1
 
 
 ## A flat triangle at height `y`, its face up.
