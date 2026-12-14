@@ -845,6 +845,9 @@ func _process_timed(dt: float) -> void:
 		var drop := drop_state(session.local_player)
 		session.touch.dropping = drop
 		session.touch.drop_word = drop_word(drop, session.local_player.height_over_ground() if drop == "fall" else 0.0)
+		# Aboard, the jump only once the ramp is down, and not again while running down the hold.
+		if drop == "plane" and (not session.local_player.ramp_down or session.local_player.plane_run > 0.0):
+			session.touch.drop_word = ""
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -904,7 +907,9 @@ func _process_timed(dt: float) -> void:
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
 			# (On a phone the big Jump button says it.)
-			_prompt.text = "" if session.touch else Loc.fmt("range.plane_jump", {"key": _key("Space")})
+			# (Only once the ramp is down, and not again running down the hold.)
+			var can_jump: bool = p.ramp_down and p.plane_run <= 0.0
+			_prompt.text = "" if session.touch or not can_jump else Loc.fmt("range.plane_jump", {"key": _key("Space")})
 		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
 		elif p.freefall:
 			var below := p.height_over_ground()
@@ -1060,6 +1065,7 @@ func toggle_view() -> void:
 	var p: NetPlayer = session.local_player
 	if p:
 		p.set_third_person(not p.third_person)
+		Settings.set_value("third_person", p.third_person)
 
 
 ## The whole map on the right half of the screen, or back to the corner (the map button, or M).

@@ -63,7 +63,7 @@ def main():
     lines += ["", "## Characters and animations (Microsoft Rocketbox)", "",
               "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
     chars = ROOT / "assets" / "characters"
-    avatars = sorted(d.name for d in chars.iterdir() if d.is_dir() and d.name != "animations") if chars.exists() else []
+    avatars = sorted(d.name for d in chars.iterdir() if d.is_dir() and d.name not in ("animations", "nimr")) if chars.exists() else []
     clips = sorted(p.stem for p in (chars / "animations").glob("*.fbx")) if chars.exists() else []
     if avatars or clips:
         lines.append(f"| Avatars: {', '.join(avatars)} | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox | MIT |")

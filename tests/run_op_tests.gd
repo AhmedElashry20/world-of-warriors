@@ -54,9 +54,22 @@ func _run() -> void:
 	check(flyer.in_plane and moved > server.PLANE_SPEED * 0.7 and moved < server.PLANE_SPEED * 1.3, "it carries the riders along (%.0f m in a second)" % moved)
 	# Out over the area, not before it (the plane starts outside: jumped at once, the slower drop
 	# since Oct 31 landed the player outside the circle, losing health to it for the checks below).
-	await _wait_until(func() -> bool: return server.plane_share() >= 0.3, 30.0)
+	# The way in first (the owner, Dec 14: "a while away from the city first"): the plane starts
+	# PLANE_APPROACH seconds of flight short of its path; the ramp is shut, and a jump there does
+	# nothing; the doors open over DOOR_TIME before the path starts.
+	check(server.plane_seconds() < -server.PLANE_APPROACH + 3.0 and not flyer.ramp_down, "it starts on the way in, the ramp shut (%.1f s to the area's path)" % -server.plane_seconds())
 	_jump_client = true
-	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 2.0)
+	await _seconds(1.0)
+	_jump_client = false
+	check(flyer.in_plane and flyer.plane_run <= 0.0, "no jumping before the ramp is down: still seated")
+	await _wait_until(func() -> bool: return server.plane_door() > 0.3, 30.0)
+	check(server.plane_door() > 0.3 and server.plane_seconds() < 0.0, "the rear doors open before the path starts (%.0f%% open, %.1f s to go)" % [server.plane_door() * 100.0, -server.plane_seconds()])
+	await _wait_until(func() -> bool: return server.plane_share() >= 0.3, 30.0)
+	check(server.plane_door() >= 1.0 and flyer.ramp_down, "over the area the doors are open and the ramp down")
+	_jump_client = true
+	var ran := await _wait_until(func() -> bool: return flyer.plane_run > 0.0 or not flyer.in_plane, 2.0)
+	check(ran and (flyer.plane_run > 0.0 or not flyer.in_plane), "jump: runs down the hold to the ramp first")
+	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 4.0)
 	_jump_client = false
 	check(jumped and flyer.freefall and not flyer.chute, "jump: out of the plane, falling free (PUBG's)")
 	# How high over the ground the parachute opened, noted while waiting on the bots below (it lands
@@ -425,6 +438,17 @@ func _run() -> void:
 	# (Unarmed bots passing may take the gun; they leave the vest and helmet.)
 	var crate_seen := await _wait_until(func() -> bool: return crate >= 0 and client._pickups.has(crate), 2.0)
 	check(crate_seen, "the client sees the crate")
+	# (Many things dropped elsewhere after it, as in a match of a hundred: the crate stays. The cap on
+	# things dropped took it within a few deaths: the owner's phone, Dec 14, no loot button.)
+	var far_off := fell_at + Vector3(40.0, 0.0, 40.0)
+	var others: Array = []
+	for i in server.PICKUPS_MAX + 10:
+		others.append(server._drop_pickup(server.KIND_BANDAGE, 1, 0, far_off + Vector3(i * 0.3, 0.0, 0.0)))
+	check(crate >= 0 and server._pickups.has(crate) and (vest < 0 or server._pickups.has(vest)), "a death crate and its things stay however much is dropped after it (%d dropped)" % others.size())
+	for pid: int in others:
+		if server._pickups.has(pid):
+			server._remove_pickup(pid)
+			server._rpc_pickup_remove.rpc(pid)
 	if crate >= 0 and vest >= 0 and helm >= 0:
 		helper.armor = 0.0
 		helper.helmet = 0.0
@@ -433,10 +457,14 @@ func _run() -> void:
 		check(helper.helmet == 40.0 and server._pickups.has(crate), "their helmet is taken as worn as it was (%.0f); the crate stays while the vest lies there" % helper.helmet)
 		server._server_pick_up(helper, vest)
 		check(helper.armor == 60.0, "and their vest (%.0f)" % helper.armor)
-		if gun >= 0 and server._pickups.has(gun):
-			server._remove_pickup(gun)
-			server._rpc_pickup_remove.rpc(gun)
-			server._clear_empty_crates(fell_at)
+		# (Everything else round it too: their grenades (and bandages, if any) lie there as well now.)
+		var round_it: Array = server._pickups.keys().filter(func(pid: int) -> bool:
+			return pid != crate and not pid in lying_before and (server._pickups[pid]["pos"] as Vector3).distance_to(fell_at) < server.CRATE_REACH)
+		check(round_it.any(func(pid: int) -> bool: return int(server._pickups[pid]["kind"]) in server.THROWABLE_KINDS or int(server._pickups[pid]["kind"]) == server.KIND_BANDAGE), "their grenades and bandages lie round the crate too (%d things round it)" % round_it.size())
+		for pid: int in round_it:
+			server._remove_pickup(pid)
+			server._rpc_pickup_remove.rpc(pid)
+		server._clear_empty_crates(fell_at)
 		var crate_gone := await _wait_until(func() -> bool: return not server._pickups.has(crate) and not client._pickups.has(crate), 2.0)
 		check(crate_gone, "with nothing left round it, the crate goes, on the client too")
 	await _seconds(m.rules.respawn_time + 1.0)

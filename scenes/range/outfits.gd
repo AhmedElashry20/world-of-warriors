@@ -6,21 +6,29 @@ extends RefCounted
 ## own cloth, recoloured by outfit.gdshader: nothing new to download, every choice the same
 ## size. "default" is the uniform as it comes (the grey digital camo, the boots, the helmet).
 
-const SLOTS: Array[String] = ["top", "pants", "shoes", "head"]
+const SLOTS: Array[String] = ["top", "pants", "shoes", "head", "face"]
 
 ## Each choice: its name's key and four stops from dark to light (sRGB hex). Camos keep the
 ## print's contrast; plain colours squeeze it (the weave still shows).
 const CLOTH := {
 	"default": [],
-	"desert": ["4a3b2a", "7a6446", "a98f68", "d2bf98"],
+	"desert": ["5a5040", "70654f", "877a60", "9d9073"],
 	"woodland": ["1f2318", "353d26", "525a37", "757650"],
 	"night": ["101216", "1d2026", "2c3038", "434852"],
 	"olive": ["2c3020", "3d4329", "4c5333", "5d6440"],
 	"navy": ["141b2a", "1f2a40", "2b3a55", "3d4e6e"],
-	"urban": ["2a2c2e", "4a4d50", "6f7376", "9a9ea1"],
+	"urban": ["3a3936", "4f4d49", "67645f", "807c76"],
 	"sand": ["6b5a43", "8f7a5c", "ad977a", "c4b092"],
 	"snow": ["7d8288", "a6abb0", "c9cdd1", "e6e8ea"],
 	"maroon": ["2a1414", "421d1d", "5a2828", "713737"],
+	# The tactical and civilian clothes (the owner, Dec 14: "نفّذ الاتنين", military by default and
+	# the wardrobe's own): plain colours worn over the same cut, a black or charcoal tactical
+	# jacket, a brown leather jacket, blue jeans, khaki trousers.
+	"black": ["111214", "1c1d20", "2a2c30", "3c3f44"],
+	"charcoal": ["232527", "34373a", "474b4f", "5c6166"],
+	"leather": ["3a2414", "553621", "704a2e", "8a603f"],
+	"jeans": ["1c2535", "2c3a52", "3f5170", "56698a"],
+	"khaki": ["4f4632", "6e6246", "8c7f5e", "a99c7a"],
 }
 const BOOTS := {
 	"default": [],
@@ -31,18 +39,48 @@ const BOOTS := {
 }
 const HELMETS := {
 	"default": [],
-	"desert": ["4a3b2a", "7a6446", "a98f68", "d2bf98"],
+	"desert": ["5a5040", "70654f", "877a60", "9d9073"],
 	"woodland": ["1f2318", "353d26", "525a37", "757650"],
 	"night": ["101216", "1d2026", "2c3038", "434852"],
 	"olive": ["2c3020", "3d4329", "4c5333", "5d6440"],
-	"urban": ["2a2c2e", "4a4d50", "6f7376", "9a9ea1"],
+	"urban": ["3a3936", "4f4d49", "67645f", "807c76"],
 }
+## What covers the face under the helmet: the issued olive mask, a black or sand one, or a shemagh
+## wrapped round it (red and white, or white), its check woven from shemagh_pattern.png. The
+## stops: the thread's colour first, the base's last.
+const FACES := {
+	"default": [],
+	"black": ["101113", "1a1b1e", "26282c", "34363b"],
+	"sand": ["6b5a43", "8f7a5c", "ad977a", "c4b092"],
+	"shemagh_red": ["8e1a1a", "a52222", "e6e0d2", "f2eee6"],
+	"shemagh_white": ["aaa59a", "bdb8ad", "e9e5dc", "f6f3ed"],
+}
+const PATTERNED: Array[String] = ["shemagh_red", "shemagh_white"]
+const PATTERN := preload("res://assets/characters/nimr/textures/shemagh_pattern.png")
 ## The plain colours (NIMR wears them without the print; the others are camos).
-const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon"]
+const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon", "black", "charcoal", "leather", "jeans", "khaki"]
+## The camouflage a city's soldiers wear when their own choice is "as issued" (the shirt, the
+## trousers and the helmet): the desert's sand in the Gulf, Najd, the Hijaz, Sudan, Libya and Iraq;
+## the city's grey in Cairo, the Levant and Algiers. Elsewhere (the range) the uniform as it comes.
+const CITY_CAMO := {"riyadh": "desert", "riyadh_olaya": "desert", "jeddah": "desert", "jeddah_hamra": "desert",
+	"dubai": "desert", "deira": "desert", "abudhabi": "desert", "khartoum": "desert", "tripoli": "desert",
+	"baghdad": "desert", "cairo": "urban", "cairo_downtown": "urban", "beirut": "urban", "damascus": "urban",
+	"amman": "urban", "algiers": "urban"}
+## The map being played (Range sets it; empty in the lobby).
+static var city := ""
+## Whole outfits to pick at once, the city's military first (all as issued, so in its camo).
+const SETS := {
+	"military": {},
+	"tactical": {"top": "black", "pants": "black", "shoes": "black", "head": "night", "face": "black"},
+	"urban_ops": {"top": "charcoal", "pants": "urban", "shoes": "black", "head": "urban", "face": "black"},
+	"civilian": {"top": "leather", "pants": "jeans", "shoes": "brown", "head": "olive", "face": "black"},
+	"street": {"top": "charcoal", "pants": "jeans", "shoes": "black", "head": "olive", "face": "shemagh_white"},
+	"shemagh": {"top": "sand", "pants": "khaki", "shoes": "tan", "head": "desert", "face": "shemagh_red"},
+}
 ## NIMR's garments (NimrModel material names) and the slot that dresses each, with the cloth's
 ## middle brightness in its own map (tools: the maps' median, sRGB).
 const NIMR_SLOTS := {"Mark_Kitel_1": ["top", 0.196], "Mark_Pants_1": ["pants", 0.205],
-	"Mark_Boots_2": ["shoes", 0.24], "Mark_Helmet1": ["head", 0.191]}
+	"Mark_Boots_2": ["shoes", 0.24], "Mark_Helmet1": ["head", 0.191], "Mark_HeadMasked": ["face", 0.294]}
 const PRINT := preload("res://assets/characters/nimr/textures/print_blobs.png")
 const SHADER := preload("res://scenes/range/outfit.gdshader")
 static var _nimr_mats := {}
@@ -64,7 +102,11 @@ static func nimr_material(name: String, base: StandardMaterial3D, o: Dictionary)
 		return _nimr_mats[key]
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
-	m.set_shader_parameter("mode", 1)
+	var woven := choice in PATTERNED
+	m.set_shader_parameter("mode", 2 if woven else 1)
+	if woven:
+		m.set_shader_parameter("pattern_tex", PATTERN)
+	m.set_shader_parameter("keep_skin", slot == "face")
 	m.set_shader_parameter("albedo_tex", base.albedo_texture)
 	if base.normal_texture:
 		m.set_shader_parameter("normal_tex", base.normal_texture)
@@ -81,8 +123,8 @@ static func nimr_material(name: String, base: StandardMaterial3D, o: Dictionary)
 	m.set_shader_parameter("print_tex", PRINT)
 	m.set_shader_parameter("lum_mid", float(NIMR_SLOTS[name][1]))
 	# Boots and plain colours plain; a helmet's print smaller (its map is the helmet's whole).
-	m.set_shader_parameter("print_amount", 0.0 if slot == "shoes" or choice in PLAIN else 1.0)
-	m.set_shader_parameter("print_scale", 3.0 if slot == "head" else 2.0)
+	m.set_shader_parameter("print_amount", 0.0 if slot in ["shoes", "face"] or choice in PLAIN else 1.0)
+	m.set_shader_parameter("print_scale", {"head": 6.0, "face": 5.0}.get(slot, 2.0))
 	m.set_shader_parameter("shirt", stop_vectors(s))
 	m.set_shader_parameter("on", Vector4(1, 0, 0, 0))
 	_nimr_mats[key] = m
@@ -99,6 +141,8 @@ static func choices(slot: String) -> Array:
 			return BOOTS.keys()
 		"head":
 			return HELMETS.keys()
+		"face":
+			return FACES.keys()
 	return CLOTH.keys()
 
 
@@ -108,6 +152,8 @@ static func stops(slot: String, choice: String) -> Array:
 			return BOOTS.get(choice, [])
 		"head":
 			return HELMETS.get(choice, [])
+		"face":
+			return FACES.get(choice, [])
 	return CLOTH.get(choice, [])
 
 
@@ -135,7 +181,7 @@ static func swatch(slot: String, choice: String) -> Color:
 	var s := stops(slot, choice)
 	if s.is_empty():
 		# NIMR's own: the olive cloth, the dark boots, the grey-green helmet.
-		return {"shoes": Color("3a3630"), "head": Color("4d5046")}.get(slot, Color("5f6244"))
+		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a")}.get(slot, Color("5f6244"))
 	return Color(String(s[1])).lerp(Color(String(s[2])), 0.5)
 
 
@@ -168,21 +214,41 @@ static func apply(mat: ShaderMaterial, o: Dictionary, body: bool) -> void:
 	mat.set_shader_parameter("on", on)
 
 
-## A bot's outfit, the same on every machine (from its id): a third in the uniform as it
-## comes, the rest in a mix, so a field of bots is not one squad of clones.
+## A bot's outfit, the same on every machine (from its id): two in five in the city's
+## military (as issued), the rest in one of the other whole outfits, a third of those with a top
+## of their own, so a field of bots is not one squad of clones nor a clash of odd pieces.
 static func for_seed(seed: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed * 4099 + 17)
-	if rng.randf() < 0.34:
+	if rng.randf() < 0.4:
 		return clean({})
-	var o := {}
-	for slot in SLOTS:
-		var c := choices(slot)
-		o[slot] = c[rng.randi() % c.size()]
-	return o
+	var names := SETS.keys().slice(1)
+	var o: Dictionary = (SETS[names[rng.randi() % names.size()]] as Dictionary).duplicate()
+	if rng.randf() < 0.33:
+		var tops := CLOTH.keys().slice(1)
+		o["top"] = tops[rng.randi() % tops.size()]
+	return clean(o)
 
 
-## The outfit as five ints for the wire: [top, pants, shoes, head] as indices in choices().
+## `o` as it is worn in the city being played: its "as issued" shirt, trousers and helmet in the
+## city's camouflage (CITY_CAMO), the rest as chosen.
+static func worn(o: Dictionary) -> Dictionary:
+	var camo := String(CITY_CAMO.get(city, ""))
+	if camo == "":
+		return o
+	var out := o.duplicate()
+	for slot: String in ["top", "pants", "head"]:
+		if String(out.get(slot, "default")) == "default":
+			out[slot] = camo
+	return out
+
+
+## The whole outfit `name` (SETS), every slot set.
+static func of_set(name: String) -> Dictionary:
+	return clean(SETS.get(name, {}))
+
+
+## The outfit as ints for the wire: [top, pants, shoes, head, face] as indices in choices().
 static func pack(o: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for slot in SLOTS:

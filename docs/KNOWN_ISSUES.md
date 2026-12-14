@@ -1,4 +1,90 @@
-# Known issues
+# Known issues (2026-12-14)
+
+Sources: the owner's reports from his phone (Dec 13-14, relayed), the code (HEAD `6084f260` + uncommitted
+plane-hold work), `docs/*.md`, `reports/gulf_modern-part12.md`. A grep for `TODO|FIXME|HACK|XXX` in
+`autoload/ core/ scenes/ env/ ui/` found **none**: open items live in the docs, not in code comments.
+Note: a `docs/KNOWN_ISSUES.md` with a Gulf-modern section exists on branch `district/gulf_modern` only
+(`reports/gulf_modern-part12.md`); it is not on this branch.
+
+Status words: OPEN, FIX IN PROGRESS, FIX COMMITTED (code changed; result NOT VERIFIED on the phone).
+
+## A. Reported by the owner on his phone (Dec 13-14)
+
+| # | Issue | Status | What the code/docs show |
+|---|---|---|---|
+| A1 | **Stutter in Dubai and most cities** | OPEN (partial fixes committed) | Dec 13 commits: Dubai/Deira shop shutters were one multimesh over the whole district (540k tris a night frame in Deira, 240k in Bur Dubai) → drawn per 128 m square to 150 m (`22:10`), then per 48 m cell to 80 m (`2b2c1593`); far/behind-camera bodies posed less (60 bodies 11-13 → 3.7-6.2 ms, cloud CPU, `30de25ed`). No phone measurement since; causes of hitches on the phone not measured (see PERFORMANCE_REPORT.md §7). NOT VERIFIED |
+| A2 | **Some houses visible from inside** | FIX COMMITTED, NOT VERIFIED on phone | Third-person camera stopped short of house footprints (`NetPlayer.tpp_reach`, `HOUSE_MARGIN`; comment cites the owner's Dec 13 report and `tools/tpp_wall_check.gd`: Damascus 17 of 5,616 views); first-person eye kept out of walls (`2b2c1593`: eyes inside a house Dubai 1,415 → 0, Cairo 1,914 → 0, Riyadh 2,005 → 0 in the tool). Open-house wall faces may still show from some angles (DECISIONS 2026-11-27 entries) |
+| A3 | **Loot not appearing in battle mode** | FIX IN PROGRESS, NOT VERIFIED on phone | v14 started in a team match where nothing lies on the ground → battle made the lobby default (`30de25ed`); street loot spread over the whole area; last-out plane point moved inside the area (the player landed 120 m from the nearest loot); street places 320 → 600; gold minimap dots (`2b2c1593`) |
+| A4 | **Loot button missing on killed players** (death crates) | FIX IN PROGRESS, NOT VERIFIED on phone | Crate items are taken via use/nearby list, not walk-over (`range.gd` `_by_a_crate`, `use_context`, `pickups_in_reach` — reach 2 m, height ±1.5 m, crate itself excluded). The fix is not in HEAD; the uncommitted diff in this copy concerns the plane hold, not the crate |
+| A5 | **Lobby screen looks primitive** | OPEN | Many PUBG-style UI commits Dec 12-14 (`scenes/main_menu/main_menu.gd`, `lobby_stage.gd`, `ui/*`); all UI built in code, no art-directed layout files |
+| A6 | **Graphics rated 2/10** (Dec 14; 4/10 on Dec 13 per code comments) | OPEN | Phones run Compatibility (no engine GI/SSAO/SSR/volumetrics); default tier Medium with no AO on phones; 10 low-detail weapon models; low-poly soldier; procedural buildings; Forward+ never seen on a real GPU (GRAPHICS_PIPELINE.md) |
+
+## B. Licences and credits (release blocker)
+
+| # | Issue | Evidence |
+|---|---|---|
+| B1 | FIXED 2026-12-14 (NOT VERIFIED in a build): NIMR moved out of the Rocketbox/MIT row into a new "Soldier and gear (Sketchfab)" section as DanlyVostok, CC BY 4.0; the generator skips `nimr`; `assets/characters/nimr/license.txt` added. Its exact Sketchfab page link is still unknown (the FBX carries no metadata): the owner can send it | `CREDITS.md`, `tools/assets/make_credits.py` |
+| B2 | FIXED 2026-12-14: LMG (DJMaesen), backpack (DanlyVostok), knee pads (RivierKlee) and the transport plane (Dave Love) added to `CREDITS.md` from each glb's own embedded author/licence/source; `license.txt` beside each | `CREDITS.md`; glb `asset.extras` |
+| B3 | CC0 sources not recorded in `CREDITS.md` (not legally required, but provenance): Classic Weapons Pack (Stein Games), grenade models ("Guns & Explosives", 3dmodelscc0; no licence file in `assets/weapons/grenades/`); the catalog's `pack` field names "Ultimate Gun Pack - Quaternius", which does not match the models on disk | `docs/ASSETS.md` line 162; `scenes/range/grenade_model.gd` line 10; `data/weapons/catalog.json` |
+| B4 | OpenStreetMap/Microsoft footprints data under ODbL: attribution present; share-alike obligations for derived databases (`data/maps/*.json`) not reviewed | `CREDITS.md` |
+| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). Release blocker; owner: UI | grep of `scenes/`, `ui/` for a credits screen: none |
+
+## C. Security and fairness
+
+| # | Issue | Where |
+|---|---|---|
+| C1 | Client-declared `NetInput.TOUCH` gives 35% less kick and 20% less spread (`TOUCH_KICK 0.65`, `TOUCH_SPREAD 0.8`); a modified PC client can claim it | `core/net/net_input.gd`, `net_player.gd` ~584, ~2063 |
+| C2 | No authentication, accounts or transport encryption (ENet, no DTLS); identity = peer id | `range.gd` `_start_server`, `_start_client` |
+| C3 | Progression, XP totals and challenge state stored on the device (checksum ≠ tamper-proof); challenge file editable (known gap Dec 11) | `core/save_service.gd`, `GameState._challenge_data`, `PROGRESS.md` 2026-12-11 |
+| C4 | Lag-compensation rewind chosen by the client within 30 ticks; no aim turn-rate check; aim assist client-side | `range.gd` `MAX_REWIND_TICKS`, `_aim_assist` |
+| C5 | No official server running (`servers.json` `"host": ""`): every match is the device's own listen server with bots | `data/online/servers.json`, `core/net/official_servers.gd` |
+
+## D. Platforms and builds
+
+| # | Issue |
+|---|---|
+| D1 | No Windows/macOS export preset; PC client never exported (PLATFORM_COMPATIBILITY.md) |
+| D2 | iOS never run on a device; needs macOS + Xcode + Apple Developer account (owner); not buildable from the Linux cloud machine |
+| D3 | `export_presets.cfg` is git-ignored: the iOS / Android Play / emulator presets exist only on the owner's Mac (not reproducible from the repo) |
+| D4 | No `NOTIFICATION_APPLICATION_PAUSED/RESUMED` handling in a match (phone backgrounding, calls); behaviour NOT VERIFIED |
+| D5 | Forward+ desktop path only seen on software Vulkan (lavapipe); colour/haze tuning may be wrong on real GPUs |
+| D6 | Package size: APK 404 MB / AAB 504 MB / iOS pck 566 MB (docs) |
+
+## E. Performance (see PERFORMANCE_REPORT.md)
+
+| # | Issue |
+|---|---|
+| E1 | Phone well under 30 fps in larger matches (e.g. 10v10 14-17 fps, Nov 1); no figure for v12-v14 builds |
+| E2 | Phone hosts the server in bot matches (6.8 ms/frame at 8 players, Nov 16); battles allow 60 bodies on a device |
+| E3 | Memory 2.2 GB PSS in a 100-player match (Nov 8) |
+| E4 | Thermal slowdown 16 → 8 fps over successive rounds (Nov) |
+| E5 | One LOD per 100 m chunk: the player's own chunk always full detail; Abu Dhabi windows 10.5 M tris at full detail (gulf report) |
+| E6 | Townspeople judder (15.8% irregular steps on a host, Nov 16) — current status NOT VERIFIED |
+| E7 | Heat haze disabled on every tier (white patch with glow under Compatibility); SDFGI off (black shade) |
+
+## F. Gameplay and content
+
+| # | Issue | Source |
+|---|---|---|
+| F1 | 100 catalog weapons on 10 models; LMG on the rifle template; launchers/melee/throwables rows not playable; catalog stats repeat in 5-row cycles | `core/weapons/weapon_catalog.gd`, `data/weapons/catalog.json` |
+| F2 | Other players' suppressed shots: the Dec 13 note says the shot message must carry attachments (protocol change); `_rpc_shot_fx` now has a `loud` flag — whether that closes it is NOT VERIFIED. Attachment loot (`KIND_ATTACH`) now exists in code, superseding the Dec 13 "no loot gives attachments" note (NOT VERIFIED in play) | `PROGRESS.md` 2026-12-13; `range.gd` |
+| F3 | Bots have no navigation mesh (street routes, straight lines) | `docs/GAMEPLAY_AUDIT.md`, `bot_brain.gd` |
+| F4 | Players do not physically collide with each other (mask 1 only) — intended or not NOT VERIFIED | `net_player.gd:503-504` |
+| F5 | Story screen does not show the finished line | `PROGRESS.md` 2026-12-11 |
+| F6 | No key remapping; several context double bindings (E, H, Tab, Q, pad X/Y/LB); minimal gamepad menu navigation | `core/input_setup.gd`, `ui/*` |
+| F7 | Synthesised sounds remain (explosions, grenade bounce, pin, pump, shell); listening checks by a person not done | `docs/ASSETS.md` line 82; `TEST_REPORT.md` |
+
+## G. Engineering and tests
+
+| # | Issue | Source |
+|---|---|---|
+| G1 | Three unit tests fail in the cloud checkout on missing audio imports (`test_fire_feel`, `test_vehicle_sounds`, `test_footstep_wavs`) | `reports/gulf_modern-part12.md` |
+| G2 | Intermittent failures noted before: bot smoke checks (2 of 28 once), net timing check (1 of 93 once) | `PROGRESS.md` 2026-11-07/08 |
+| G3 | `range.gd` 8,607 lines (session + every mode + effects): change risk and merge conflicts | code |
+| G4 | Stale docs: root project-memory file says Compatibility-only; `GAME_AUDIT.md`, `GRAPHICS_AUDIT.md`, `TEST_REPORT.md`, `ARCHITECTURE.md` (October), `MODES.md` (operation flow) contradict the code | docs vs code |
+| G5 | Repo weight: `docs/` 642 MB, `assets/` 866 MB in this copy | `du` |
+| G6 | Parallel `unreal/` and `unity/` rule ports must be kept in step by hand | repo |
+
 
 Each area appends its own section; don't rewrite the others'.
 
@@ -10,3 +96,38 @@ Each area appends its own section; don't rewrite the others'.
 - Khartoum's big ground plane stays pale/grey whatever its tint (tried brown dry mud); kept on gravel sand. Possibly the lighting of the one 2-triangle plane.
 - Downtown's date palms are drawn to 250 m (shared city code, about 0.5 million triangles of trunks within that range before frustum culling).
 - Old Cairo lane cover (part 2): the spot-shot cameras stand on the street lines, which cover keeps off, so the nearest groups show 10–25 m away in the pictures. Bots have not been checked against the new cover in a match. NOT VERIFIED.
+
+
+
+## Damascene district: Damascus, Beirut, Amman
+
+- **Where the triangles go in a street view** (`WOW_SPOT_ABLATE`, Dec 14). The leading costs are not damascene code:
+  - Facade openings (city_map facades): about 280k primitives in Damascus hamidiyya and 470k in Beirut emir_bechir, shadow passes included.
+  - Soldiers' NimrBody: about 80k.
+  - Skyline proxies: about 60k.
+- **Damascene's own leading costs:**
+  - Souq shops: about 64k in Damascus after the LODs.
+  - The covered souqs' vaults: about 30k. One multimesh with 137 bays over 1.5 km and no visibility range, so it is still drawn from the plane.
+- **Overexposed ground:** the district ground plane and the cobbled streets are blown out to near-white in full sun in all three cities. A concrete ground looked pure white. This is city_map `MapKit.ground`, tint WHITE with sand 0.4, or exposure.
+- **Long sightlines with no cover yet:** wide boulevards such as Beirut's Syria Street and Amman's King Faisal Street. Their cover is parked cars and barriers only.
+- **Frame-time spikes on phones can't be measured here.** The cloud renderer is software and evenly slow. Hitch logs show no damascene script cost per frame.
+
+
+## Gulf district: Bur Dubai and Deira
+
+- Frame time hasn't been measured on a real phone. This server renders in software (about 133 ms a frame), so only relative spikes mean anything. The owner's phone FPS is still needed.
+- Deira lane view is at 386 draw calls, over the 380 street-view target. Possibly noise (±10).
+- One OSM "house" in Bur Dubai, about 6,170 m² and 4 levels, near (-30,-100), is hollow seen from inside. It can't be entered (over 1,200 m²), but a camera inside it sees its rooftop tanks float.
+- Still heavy, but drawn only nearby: road barriers (1,488 tris each, to 220 m) and palm trunks (1,596 tris, to 250 m, chunked).
+- Wall paint and colour variety was tried and parked: walls came out grey, not cream.
+- Loot and enterable houses are the lead's code. The owner reports no loot on his phone (Dec 13).
+
+
+Each area appends its own section; nothing here is rewritten by another area.
+
+## Gulf modern districts (Abu Dhabi, Riyadh Al-Olaya, Jeddah Al-Hamra)
+
+- Window geometry is still most of a street view's triangles: Abu Dhabi has about 10.5 million triangles of windows at full detail. Godot's mesh LODs pick one level per 100 m chunk, so the chunk a player stands in is drawn in full. The low tier now simplifies windows above 15 m; a per-building or finer-chunk LOD would do more but costs draw calls.
+- Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
+- Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
+- No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.

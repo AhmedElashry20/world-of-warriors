@@ -276,3 +276,22 @@ func test_glass_curtain_towers() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1
 	c.free()
+
+
+## The low tier's windows high up (CityMap._plain_high): a flat surround and sill, ten triangles
+## where the full frame and bars are thirty; only the modern style on the low tier.
+func test_plain_high_windows() -> void:
+	var c := CityMap.new()
+	var full := SurfaceTool.new()
+	full.begin(Mesh.PRIMITIVE_TRIANGLES)
+	c._window_frame(full, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.6, 20.0, 2.0, "gulf_modern")
+	c._window_dress(full, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.6, 20.0, 2.0, "gulf_modern", 1, false)
+	var flat := SurfaceTool.new()
+	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	c._window_frame_flat(flat, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.6, 20.0, 2.0)
+	var n_full := (full.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var n_flat := (flat.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	check(n_flat == 10 and n_full >= 28, "a plain window high up: %d triangles where the full one has %d" % [n_flat, n_full])
+	check(not c._plain_high, "off unless the modern style is built on the low tier")
+	check(CityMap.PLAIN_FROM >= 12.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
+	c.free()

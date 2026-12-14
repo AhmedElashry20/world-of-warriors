@@ -462,16 +462,31 @@ func _build_lap(step: String) -> void:
 ## Draws every chunk's facades on worker threads (they only read the map data and the building
 ## index, built by now), then adds them from _process. The game keeps running meanwhile (a client
 ## building a district no longer stops answering the server for seconds).
+## The modern districts' windows from PLAIN_FROM metres up on the low tier (set on the main thread,
+## read by the workers): the frame's face painted flat on the wall, no reveals, edges or glazing
+## bars. About forty triangles a window were the most of a street view's on the owner's low-end
+## phone (Abu Dhabi: 10.5 million in its windows, the ones near drawn in full, Dec 14); up there,
+## from the street, their depth is a few pixels. Medium and up keep them all.
+var _plain_high := false
+const PLAIN_FROM := 15.0
 func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()
 	_lit_material()
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.warm(self)
+	_plain_high = String(data.get("style", "")) == "gulf_modern" and _gfx_level() == 0
 	_facade_keys = _facade_jobs.keys()
 	_facade_made.resize(_facade_keys.size())
 	facades_pending = true
 	_facade_task = WorkerThreadPool.add_group_task(_facades_for, _facade_keys.size(), -1, true, "facades")
+
+
+## How many of the facades' chunks are made (0..1), while they are being made.
+func facades_progress() -> float:
+	if _facade_task < 0 or _facade_keys.is_empty():
+		return 1.0 if not facades_pending else 0.0
+	return float(WorkerThreadPool.get_group_processed_element_count(_facade_task)) / _facade_keys.size()
 
 
 ## Worker thread: one chunk's facades, as mesh arrays (no scene or renderer calls here).
@@ -680,7 +695,9 @@ func _process_timed(_dt: float) -> void:
 			# shadows cannot be seen, and every shadow cascade drew them again.
 			# (On low graphics the frames and shutters too: set into the walls, their shadows are a
 			# few centimetres and every cascade drew the whole chunk again.)
-			if k >= 1 or _gfx_level() == 0:
+			# (Bur Dubai's and Deira's too: their frames and shutters set in coral and lime walls cast
+			# 240 thousand shadow triangles in a Deira lane on medium, for shadows of a few centimetres.)
+			if k >= 1 or _gfx_level() == 0 or String(data.get("style", "")) == "gulf":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
@@ -3857,10 +3874,13 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_opening(glass_st, wp, dir, out, float(w[0]), y0, float(w[1]), _glass_of(glass), glass_st != st, _window_number(wh))
 				# (Jeddah's frames near only, with its rawasheen's work: HijaziStyle.work_tool.)
 				var frame_st: SurfaceTool = HijaziStyle.work_tool(self, wp, st) if style == "hijazi" else st
-				_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				if _plain_high and y0 >= PLAIN_FROM:
+					_window_frame_flat(st, wp, dir, out, float(w[0]), y0, float(w[1]))
+				else:
+					_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+					_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
 				if frame_st != st:
 					HijaziStyle.work_done()
-				_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
 				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
 				if style == "cairene" and CaireneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
 					continue
@@ -4087,6 +4107,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.visibility_range_end = SHUTTER_RANGE
+			# (Down flat over the bay, a few centimetres off the wall: no shadow worth a draw call in
+			# each cascade, 12 of Deira's lane view's.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
 			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
@@ -5451,6 +5474,27 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill), Vector3(ro.x, y, ro.y),
 			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * sill, y, lo.y + out.y * sill), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill)]:
 		st.set_color(ledge)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(v)
+
+
+## _window_frame's surround as four flat strips on the wall just over the glass, and its sill's top
+## (the low tier's windows high up: _plain_high). Ten triangles where the frame was twenty-six.
+func _window_frame_flat(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float) -> void:
+	var col := Color(0.62, 0.64, 0.66)
+	var f := 0.09
+	var c := at + out * 0.035
+	_opening_at(st, c - dir * (width * 0.5 + f * 0.5), dir, out, f, y0 - f, height + f * 2.0, col)
+	_opening_at(st, c + dir * (width * 0.5 + f * 0.5), dir, out, f, y0 - f, height + f * 2.0, col)
+	_opening_at(st, c, dir, out, width + f * 2.0, y0 + height, f, col)
+	_opening_at(st, c, dir, out, width + f * 2.0, y0 - f, f, col)
+	var lo := at - dir * (width * 0.5 + 0.12)
+	var ro := at + dir * (width * 0.5 + 0.12)
+	var y := y0 - f
+	var sill := 0.14
+	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill), Vector3(ro.x, y, ro.y),
+			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * sill, y, lo.y + out.y * sill), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill)]:
+		st.set_color(col)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
 
@@ -8432,7 +8476,7 @@ func _clutter() -> void:
 		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
 	# The cover groups seen from further off (they stand in the open: cover must be seen to be used).
 	for m: String in cover_picks:
-		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE))
+		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE) if not m.begins_with("riyadh_cover_") else load("res://scenes/maps/styles/riyadh_city.gd").cover_mesh(m))
 		if mesh == null:
 			continue
 		var xforms: Array[Transform3D] = []
@@ -8479,6 +8523,11 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
 				continue
 			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
+			# (Riyadh's own groups where they fit: scenes/maps/styles/riyadh_city.gd.)
+			if String(data.get("style", "")) == "najdi":
+				var own: Dictionary = load("res://scenes/maps/styles/riyadh_city.gd").cover_group(spot, h)
+				if not own.is_empty():
+					group = own
 			var turn := float(posmod(h / 11, 628)) / 100.0
 			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
 				continue
