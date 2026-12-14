@@ -1344,3 +1344,7 @@ settings.ping_shown_hint,Your connection speed in the top corner,سرعة اتص
 settings.aim_assist_hint,The aim slows a little as it passes over an enemy,النيشان بيبطّأ شوية لما يعدّي على عدو
 settings.touch_gyro_hint,Move the phone to aim,حرّك الموبايل علشان تنشّن
 settings.bot_difficulty_hint,"Bots match your strength, this only changes how smart they play",البوتات قوتها زي قوتك، ده بيغيّر بس ذكاؤهم في اللعب
+settings.view,Match view,منظور اللعب
+settings.view_hint,How a match starts; the view button in the match still switches it,المنظور اللي الماتش بيبدأ بيه، وزرار المنظور جوه الماتش بيغيّره برضه
+settings.view_third,Third person,من ورا الكتف
+settings.view_first,First person,من العين

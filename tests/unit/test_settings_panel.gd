@@ -55,3 +55,32 @@ func test_tab_icons_one_size() -> void:
 	check(mic.region.size.x < 160.0, "round the drawing, not the whole canvas (%s)" % mic.region)
 	var view := UIKit.trimmed(load("res://assets/ui/icons_line/btn_view.png")) as AtlasTexture
 	check(view.region.position.x >= 0.0 and view.region.end.x <= 256.0 and view.region.end.y <= 256.0, "kept inside the picture (%s)" % view.region)
+
+
+## The controls page opens on the match view: over the shoulder by default, through the eyes as
+## the other tile, and picking one keeps it (Settings.third_person, read when a match starts).
+func test_view_row() -> void:
+	var saved := Settings.third_person
+	var tree := Engine.get_main_loop() as SceneTree
+	var panel := SettingsPanel.new()
+	panel.side_list = true
+	tree.root.add_child(panel)
+	if not panel.is_node_ready():
+		panel._ready()
+	var page := panel._pages[SettingsPanel.CONTROLS]
+	var tiles: Array[Button] = []
+	for b: Node in page.find_children("*", "Button", true, false):
+		if (b as Button).text in ["settings.view_third", "settings.view_first"]:
+			tiles.append(b as Button)
+	check(tiles.size() == 2, "two view tiles on the controls page (%d)" % tiles.size())
+	if tiles.size() == 2:
+		tiles[1].pressed.emit()
+		check(Settings.third_person == false, "first person picked")
+		tiles[0].pressed.emit()
+		check(Settings.third_person == true, "third person picked")
+	check(SettingsPanel.PAGE_SETTINGS[SettingsPanel.CONTROLS].has("third_person"), "the page's reset puts it back too")
+	var fresh: Node = (Settings.get_script() as GDScript).new()
+	check(fresh.get("third_person") == true, "over the shoulder by default")
+	fresh.free()
+	panel.free()
+	Settings.set_value("third_person", saved)
