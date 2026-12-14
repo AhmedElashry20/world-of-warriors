@@ -2,7 +2,8 @@ extends TestCase
 ## Tripoli and Algiers (the maghrebi style): no long open run along a street with nothing solid in
 ## reach (styles/maghrebi.gd street_cover, measured as tools/maps/levant_cover_audit.gd measures
 ## it); the corniche and the boulevards never long without cover (seafront's own counts); and every
-## piece set for it out of the houses, off the fighting-free places and the streets' middle lines.
+## piece set for it out of the houses, off the fighting-free places and the streets' middle lines;
+## the car parks' bays in their car parks, off the houses and the streets, most with a car.
 
 const Audit := preload("res://tools/maps/levant_cover_audit.gd")
 ## Before (Dec 14): Tripoli 300 m, Algiers 146 m. After: 34 m and 52 m (the Casbah's narrowest
@@ -12,6 +13,8 @@ const LONGEST := {"tripoli": 40.0, "algiers": 60.0}
 ## the paving's end: before 246 m in both; after 66 m and 126 m (part 4); with the narrow pavements'
 ## slim columns 63 m and 96 m (Algiers' ramp, a metre of pavement, and a shop row with a footway, M7).
 const SIGHT := {"tripoli": 70.0, "algiers": 110.0}
+## Car park bays (part 7): Tripoli's big car park by the corniche 316 laid, Algiers' small ones 91.
+const LOT_BAYS := {"tripoli": 250, "algiers": 50}
 
 
 func test_no_long_open_runs() -> void:
@@ -46,4 +49,22 @@ func test_no_long_open_runs() -> void:
 			if c._in_building(p) or c.in_no_combat(Vector3(p.x, 0.0, p.y)):
 				bad += 1
 		check(bad == 0, "%s: no cover spot in a house or a closed place (%d)" % [city, bad])
+		# The car parks (data/maps/<city>_plazas.json): bays in them, off the houses and the streets,
+		# and cars in most; no grass on them or the squares.
+		var plazas: Array = CityMap.MaghrebiStyle.plazas(c)
+		check(not plazas.is_empty() and c.paved_areas.size() == plazas.size(), "%s: squares and car parks read (%d), kept from the grass (%d)" % [city, plazas.size(), c.paved_areas.size()])
+		var bays: Array = CityMap.MaghrebiStyle.lot_bays(c)
+		check(bays.size() >= LOT_BAYS[city], "%s: car park bays %d (at least %d)" % [city, bays.size(), LOT_BAYS[city]])
+		var segs: Array = CityMap.GulfStyle._street_segments(c, c._play_centre, c.area_half * 1.5 + 80.0)
+		bad = 0
+		for bay: Array in bays:
+			var at: Vector2 = bay[0]
+			if not Geometry2D.is_point_in_polygon(at, bay[2]) or c._in_building(at) or CityMap.GulfStyle._near_street(segs, at, 0.0):
+				bad += 1
+		check(bad == 0, "%s: no bay outside its car park, in a house or on a street (%d)" % [city, bad])
+		var parked := 0
+		for car: Array in c.cars:
+			if CityMap.MaghrebiStyle.plaza_at(c, car[0]) == "parking":
+				parked += 1
+		check(parked >= bays.size() / 4, "%s: cars in the car parks %d (bays %d)" % [city, parked, bays.size()])
 		c.free()
