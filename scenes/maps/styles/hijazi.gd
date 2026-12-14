@@ -544,8 +544,8 @@ const PATCH_METRES := 4.2
 const PATCH_SHIFT := 0.07
 ## How far a patch goes to the stone (building.gdshader's `worn`, 1: all the way): the rest is the
 ## plaster's, so a patch's edge is a soft shift of shade, not a hard line.
-const PATCH_DEPTH := 0.45
-const CORAL := Vector3(1.2, 1.22, 1.2)
+const PATCH_DEPTH := 0.28
+const CORAL := Vector3(1.18, 1.22, 1.26)
 ## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink;
 ## and Color(0.97, 0.94, 0.84) on the lime-washed plaster still read a cold lilac grey under the
 ## sky, 2026-12-13).
@@ -583,6 +583,16 @@ const PAVE_STAIN := Color(0.46, 0.41, 0.35)
 const PAVE_WEAR := 0.0
 static func paving() -> Material:
 	return MapKit.ground(PAVE_SET, PAVE_METRES, "1k", PAVE_TINT, PAVE_SAND, PAVE_STAINS, PAVE_STAIN, PAVE_WEAR)
+
+
+## Al-Balad's far blocks (CityMap._proxies, past the detail distance): their colour is the plaster's
+## mean times the house's tone, with none of the building shader's grime, contact shade or warm
+## light, so from the plane (Dec 14) they read near-white and grey round the warm tan houses near
+## (sRGB, sunlit faces: near 199,180,152 against far 219,213,201). Taken down by that, in sRGB.
+const FAR_WARM := Color(0.91, 0.85, 0.76)
+static func far_colour(mean: Color) -> Color:
+	var col := mean.linear_to_srgb()
+	return Color(col.r * FAR_WARM.r, col.g * FAR_WARM.g, col.b * FAR_WARM.b).srgb_to_linear()
 
 
 ## The walls the shops were put on (by _wall_key of the wall's middle): no footing, pipe or
@@ -2279,7 +2289,7 @@ static func _name_places(data: Dictionary, buildings: Array) -> void:
 
 const FOOT_H := 0.32
 const FOOT_DEEP := 0.07
-const FOOT_COL := Color(0.4, 0.35, 0.28)
+const FOOT_COL := Color(0.46, 0.43, 0.38)
 const STREET_LAMP_Y := 3.05
 const STREET_LAMP_SHARE := 3          # a lamp on one wall in STREET_LAMP_SHARE (not a door's wall)
 const STREET_LAMP_MIN := 6.0
