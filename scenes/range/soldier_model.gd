@@ -1125,6 +1125,13 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			rot.x = lerpf(rot.x, PORT_ROT.x, k)
 			rot.y += PORT_ROT.y * k
 			pos += PORT_OFFSET * k
+		# Standing easy (the lobby, `slung`): the rifle across the body, muzzle down to the left, as a
+		# soldier holds it at rest (not pointed ahead at the low ready, nor out to the side).
+		if slung > 0.0:
+			var ks := ease(clampf(slung, 0.0, 1.0), -1.6)
+			rot.x = lerpf(rot.x, SLUNG_ROT.x, ks)
+			rot.y += SLUNG_ROT.y * ks
+			pos += SLUNG_OFFSET * ks
 		rot.x += kick_rot
 		# Against a wall: the muzzle up and the weapon in to the chest (it went through the wall).
 		if wall_raise > 0.0:
@@ -1172,6 +1179,11 @@ const SPRINT_PORT_FROM := Vector2(4.4, 5.4)
 const PORT_ROT := Vector3(0.45, 0.75, -0.45)
 const PORT_OFFSET := Vector3(-0.06, -0.08, 0.1)
 var _port := 0.0
+## Standing easy with the rifle across the body (0..1; the lobby's: lobby_idle): its turn (pitch:
+## muzzle down; yaw: to the left across the body) and its shift (metres: in to the body, down).
+var slung := 0.0
+const SLUNG_ROT := Vector3(-0.6, 0.7, 0.0)
+const SLUNG_OFFSET := Vector3(0.12, -0.06, -0.05)
 
 ## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
 ## the spot, the feet stay and the chest turns (TurnTwist).
@@ -1618,7 +1630,9 @@ func lobby_idle(t: float, variant := 0) -> void:
 	# gun); the chest turned so the rifle lies across the body, both hands on it (square on, the
 	# right arm reached out for it).
 	relaxed = 1.0 - float(b["raised"]) * 0.6
-	twist = LOBBY_EASE_TWIST * relaxed
+	# The rifle across the body, muzzle down (slung), but for the check, when it comes up.
+	slung = lobby_slung(float(b["raised"]))
+	twist = lerpf(LOBBY_EASE_TWIST * relaxed, LOBBY_SLUNG_TWIST, slung)
 	animate(0.0, 0.0, float(b["pitch"]), 0.0, float(b["raised"]))
 
 
@@ -1633,6 +1647,15 @@ const LOBBY_TALK := [20.0, 22.6]
 const LOBBY_POSE_EASE := 0.6
 ## The rifle's raise standing easy (0 the low ready, 1 at the eye): a little up, across the body.
 const LOBBY_EASE_RAISED := 0.28
+## The rifle checked: how far it comes up (lobby_beat); the chest's turn with it slung.
+const LOBBY_CHECK_RAISED := 0.55
+const LOBBY_SLUNG_TWIST := -0.1
+
+
+## How far the rifle is slung across the body (0..1) for the lobby's `raised`: all of it at ease,
+## none at the check's top.
+static func lobby_slung(raised: float) -> float:
+	return clampf((LOBBY_CHECK_RAISED - raised) / (LOBBY_CHECK_RAISED - LOBBY_EASE_RAISED), 0.0, 1.0)
 ## The chest's turn standing easy (radians), over the upright idle.
 const LOBBY_EASE_TWIST := -0.45
 ## Each place's start in the cycle (s): no two of the squad doing the same at once.
@@ -1650,6 +1673,7 @@ func board_walk(speed: float, slope: float) -> void:
 		set_carried(null, null, null)
 	pose = 0.0
 	relaxed = 0.0
+	slung = 0.0
 	twist = 0.0
 	side_bend = 0.0
 	animate(speed, 0.0, -slope * BOARD_LOOK, 0.0, 0.0)
@@ -1687,7 +1711,7 @@ static func lobby_beat(t: float, variant := 0) -> Dictionary:
 	var sway := 11.0 + 1.3 * posmod(variant, 4)
 	out["side"] = 0.035 * sin(c * TAU / sway)
 	var check := _lobby_bump(c, LOBBY_CHECK[0], LOBBY_CHECK[1], 0.7)
-	out["raised"] = lerpf(LOBBY_EASE_RAISED, 0.55, check)
+	out["raised"] = lerpf(LOBBY_EASE_RAISED, LOBBY_CHECK_RAISED, check)
 	out["pitch"] = -0.32 * check
 	out["side"] = float(out["side"]) * (1.0 - check)
 	out["pose"] = _lobby_bump(c, LOBBY_FOLD[0], LOBBY_FOLD[1], LOBBY_POSE_EASE)
