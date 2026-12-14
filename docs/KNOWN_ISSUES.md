@@ -12,3 +12,8 @@
   baghdad_lanes.py after it, or the lanes close again.
 - Render ms from the cloud renderer is noise-level (±20% between identical runs); the phone's own
   frame time is still unmeasured.
+- Al-Rasheed in the fighting area is mostly its 5-6 m pedestrian stretches; there only the vendors'
+  goods stand (at the side). 65% of its ground still has nothing solid within 4 m: the open stretch
+  is shorter (27 m), not gone.
+- The vendors' goods are the Cairene district's own Blender models (fruit stand, seller's table);
+  a Baghdad-only model would set the city apart more.

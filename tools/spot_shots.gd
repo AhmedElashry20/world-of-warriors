@@ -88,6 +88,11 @@ const VIEWS := {
 		["lane_service", "point", "", [85.0, 1.7, 199.82, 104.84, 1.7, 217.45]],
 		["lane_footway", "point", "", [-308.95, 1.7, -205.64, -320.04, 1.7, -224.63]],
 		["lane_road", "point", "", [502.31, 1.7, 434.21, 516.41, 1.7, 417.32]],
+		# (Phase 3 cover, Dec 14: a checkpoint, a generator, a cart on Al-Rasheed; a bookcase on Mutanabbi.)
+		["cover_chk", "point", "", [187.97, 1.7, 48.39, 193.41, 0.9, 55.55]],
+		["cover_gen", "point", "", [208.57, 1.7, 71.80, 209.94, 0.9, 78.31]],
+		["cover_cart", "point", "", [223.71, 1.7, 84.36, 229.57, 0.9, 87.43]],
+		["cover_rack", "point", "", [31.11, 1.7, -8.31, 25.87, 0.9, -2.26]],
 	],
 	"tripoli": [
 		["plane_high", "plane", "", [700.0, 600.0]],

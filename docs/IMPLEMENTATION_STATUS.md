@@ -12,6 +12,10 @@ software renderer in the cloud: it moves ±20% between identical runs, so it is 
 | Qishla and Mustansiriya arches: brick surround 0.3 m out of the wall, shade lighter at the foot | IMPLEMENTED | renders qishla / mustansiriya; the Qishla view 420k → 464k primitives with them (still under its 487k before this phase) |
 | Buildings give way to their far proxies at 150 m instead of 260 m on the low tier (BaghdadiStyle.detail_reach; HLOD by the existing proxies) | IMPLEMENTED | 26 views: 153 → 144 draw calls on average, primitives -1%; renders unchanged by eye; single views vary ±15 draw calls between identical runs |
 | Render ms per view in spot shots (`WOW_SPOT_MS=1`) | IMPLEMENTED | shared tool, prints `SPOT <view> render_ms cpu= gpu=` |
+| Cover down Al-Rasheed: checkpoint barriers across one lane (a chicane), vendors' goods at the kerb (our fruit stand and seller's table models), a neighbourhood generator; all solid on the server too (BaghdadiStyle.street_cover) | IMPLEMENTED | physics probe at crouch height (tools/tmp, not committed): longest stretch with nothing to hide behind 50 m → 27 m, stretches over 30 m 5 → 0, ground with nothing solid within 4 m 73% → 65%; standing sightline median 107 → 121 m (not cut) |
+| Mutanabbi's stalls solid (tables, piles, new bookcases 1.3 m high); sheets only by doorways | IMPLEMENTED | longest open stretch 67 m → 22 m; 123 stalls as before, 70 of them solid; doorway test 708/708 |
+| Cost of the cover | IMPLEMENTED | 15 views: 160.7 → 159.8 draw calls, primitives -0.3%, render ms +0.6% (noise) |
+| Bots using the new cover in a match | NOT VERIFIED | the bots' cover search reads the physics, so it should find them; not watched in a match |
 | On the owner's phone (Tecno, low tier) | NOT VERIFIED | needs an APK from the lead |
 
 Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26

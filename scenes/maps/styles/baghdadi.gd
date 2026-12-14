@@ -830,6 +830,14 @@ static func rasheed(map: CityMap) -> void:
 		walk_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var quay_m := quay(map, bank_st, body, runs, walk_st, arc)
 	map.set_meta("rasheed", {"fronts": fronts.size(), "columns": columns, "quay_m": roundi(quay_m)})
+	# Cover down Al-Rasheed and Mutanabbi's stalls and racks: solid on the server too.
+	var jersey: Array[Transform3D] = []
+	var goods := {}
+	var cover := street_cover(map, body, stuff, jersey, goods)
+	var mut_fronts := _mutanabbi_fronts(map, detail)
+	var stalls := _mutanabbi_stalls(map, mut_fronts, detail)
+	var solid_stalls := _stall_solids(body, stalls)
+	map.set_meta("street_cover", {"checkpoints": cover[0], "carts": cover[1], "generators": cover[2], "solid_stalls": solid_stalls})
 	if not client:
 		return
 	var hung := 0
@@ -840,7 +848,7 @@ static func rasheed(map: CityMap) -> void:
 	var cables := _cables(map, stuff, signs, detail)
 	map.set_meta("rasheed", {"fronts": fronts.size(), "columns": columns, "signs": hung, "cables": cables, "quay_m": roundi(quay_m)})
 	var along := corniche(map, bank_st, runs)
-	var mut := mutanabbi(map, signs, stuff, detail)
+	var mut := mutanabbi(map, signs, stuff, detail, mut_fronts, stalls)
 	map.set_meta("tigris_bank", {"quay_m": roundi(quay_m), "runs": runs.size(), "benches": along[0], "lamps": along[1], "boats": along[2]})
 	map.set_meta("mutanabbi", {"fronts": mut[0], "signs": mut[1], "stalls": mut[2], "cables": mut[3]})
 	var sign_mat := StandardMaterial3D.new()
@@ -861,6 +869,19 @@ static func rasheed(map: CityMap) -> void:
 	for e: Array in [[arc, old_brick(), "RasheedArcade", true, 0.0], [signs, sign_mat, "RasheedSigns", false, 0.0],
 			[stuff, paint, "RasheedStuff", false, 0.0], [bank_st, paint, "TigrisBank", true, PIECE], [walk_st, walk_mat, "TigrisWalk", false, 0.0]]:
 		chunked(map, (e[0] as SurfaceTool).commit(), e[1], e[2], e[3], e[4])
+	# The checkpoints' concrete barriers: the scanned blocks of the squares' cover (CityMap's), drawn
+	# a little further than those (a straight street is seen down its length).
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	if not jersey.is_empty():
+		map._instances(map._scanned_barrier(), jersey, float(CityMap.COVER_FAR[level]) * STREET_COVER_FAR, level >= 1, 0.0, [], CityMap.GRASS_CELL * 4.0)
+	for m: String in goods:
+		var mesh := MapKit.merged_mesh(m)
+		if mesh == null:
+			continue
+		var xforms: Array[Transform3D] = []
+		xforms.assign(goods[m])
+		map._instances(mesh, xforms, float(CityMap.COVER_FAR[level]), level >= 1, 0.0, [], CityMap.GRASS_CELL * 4.0)
 
 
 ## The squares the quay and the bridges' steel are cut into: each a draw call more (and one more
@@ -1330,10 +1351,8 @@ static func _mutanabbi_fronts(map: CityMap, detail: Rect2) -> Array:
 
 ## Mutanabbi Street on clients: wall signs, the book stalls, the cables and banners. Returns
 ## [fronts, signs, stalls, cables].
-static func mutanabbi(map: CityMap, signs: SurfaceTool, stuff: SurfaceTool, detail: Rect2) -> Array:
-	var fronts := _mutanabbi_fronts(map, detail)
+static func mutanabbi(map: CityMap, signs: SurfaceTool, stuff: SurfaceTool, detail: Rect2, fronts: Array, stalls: Array) -> Array:
 	var hung := 0
-	var stalls := 0
 	for fr: Array in fronts:
 		var a: Vector2 = fr[0]
 		var e: Vector2 = fr[1]
@@ -1358,31 +1377,16 @@ static func mutanabbi(map: CityMap, signs: SurfaceTool, stuff: SurfaceTool, deta
 		if _hash01(a, 47) < 0.33:
 			var p := a + dir * 0.7 + out * 0.07
 			_picture(signs, Vector3(p.x, floor_h + 0.6, p.y), Vector3(out.x, 0.0, out.y), 0.8, 0.2, _cell(ATLAS_COLS * MUT_PLATE_ROW))
-		# The books out in front: a stall every 2 m or so, now and then a gap to walk in by.
-		var t := 0.9
-		while t < edge - 0.9:
-			var p := a + dir * t
-			var r := _hash01(p, 51)
-			var span := 1.3 + r * 0.6
-			if t + span > edge - 0.3:
-				break
-			if r < 0.2:
-				t += 1.4
-				continue
-			var at := a + dir * (t + span * 0.5) + out * (0.9 + _hash01(p, 52) * 0.5)
-			if map._in_building(at) or not detail.has_point(at):
-				t += span + 0.5
-				continue
-			_book_stall(map, stuff, signs, at, dir, span, int(_hash01(p, 53) * 3.0), _hash01(p, 54))
-			stalls += 1
-			t += span + 0.25 + _hash01(p, 55) * 0.8
+	# The books out in front (_mutanabbi_stalls).
+	for sl: Array in stalls:
+		_book_stall(map, stuff, signs, sl[0], sl[1], sl[2], sl[3], sl[4], sl[5])
 	var cables := _street_cables(map, stuff, signs, detail, "Mutanabbi Street", MUT_BANNER_ROW, 9.0, 0.55)
-	return [fronts.size(), hung, stalls, cables]
+	return [fronts.size(), hung, stalls.size(), cables]
 
 
 ## One stall of books, `len` long along `dir`: a trestle table with books laid on it (kind 0), a
 ## sheet on the ground covered with books (1), or piles of books with a sheet under them (2).
-static func _book_stall(map: CityMap, stuff: SurfaceTool, signs: SurfaceTool, c: Vector2, dir: Vector2, span: float, kind: int, r: float) -> void:
+static func _book_stall(map: CityMap, stuff: SurfaceTool, signs: SurfaceTool, c: Vector2, dir: Vector2, span: float, kind: int, r: float, out := Vector2.ZERO) -> void:
 	var side := Vector2(-dir.y, dir.x)
 	var none := PackedVector3Array()
 	var books := _cell(ATLAS_COLS * BOOKS_ROW + int(r * 37.0) % ATLAS_COLS)
@@ -1410,6 +1414,28 @@ static func _book_stall(map: CityMap, stuff: SurfaceTool, signs: SurfaceTool, c:
 			var b1 := c + dir * hl - side * (hw + 0.01)
 			map._quad_facing(stuff, none, Vector3(b0.x, 0.35, b0.y), Vector3(b1.x, 0.35, b1.y), Vector3(b1.x, 0.72, b1.y), Vector3(b0.x, 0.72, b0.y), Vector3(-side.x, 0.0, -side.y), cloth)
 			top.call(0.725, hl - 0.03, hw - 0.03)
+		3:
+			# A bookcase stood out on the paving: two uprights, a back, four shelves, the spines out
+			# towards the street, more books lying on top.
+			var wood := Color(0.3, 0.19, 0.1) * (0.85 + 0.3 * r)
+			var o := out if out != Vector2.ZERO else side
+			var right := Vector2(o.y, -o.x)
+			var rd := RACK_D * 0.5
+			for s: float in [-1.0, 1.0]:
+				_box(map, stuff, none, c + dir * s * (hl - 0.03), dir, 0.03, rd, 0.0, RACK_H, wood * 0.75)
+			_box(map, stuff, none, c - o * (rd - 0.015), dir, hl, 0.015, 0.0, RACK_H, wood * 0.6)
+			var shelves := [0.04, 0.44, 0.84, RACK_H - 0.04]
+			for y: float in shelves:
+				_box(map, stuff, none, c, dir, hl - 0.03, rd, y - 0.02, y + 0.02, wood)
+			for k in 3:
+				var y0: float = shelves[k] + 0.02
+				var y1: float = shelves[k] + 0.36
+				var f := c + o * (rd - 0.06)
+				var q0 := f - right * (hl - 0.07)
+				var q1 := f + right * (hl - 0.07)
+				var cell := _cell(ATLAS_COLS * SPINES_ROW + int(r * 53.0 + k * 7.0) % ATLAS_COLS)
+				_flat_picture(signs, Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), Vector3(o.x, 0.0, o.y), cell)
+			top.call(RACK_H - 0.015, hl - 0.06, rd - 0.04)
 		1:
 			# A sheet on the paving, the books in rows on it.
 			var sheet := Color(0.2, 0.32, 0.5) if r < 0.5 else Color(0.5, 0.5, 0.46)
@@ -1444,6 +1470,220 @@ static func _book_stall(map: CityMap, stuff: SurfaceTool, signs: SurfaceTool, c:
 					var e0 := pc + pdir * pw * sgn - pside * pd
 					var e1 := pc + pdir * pw * sgn + pside * pd
 					map._quad_facing(stuff, none, Vector3(e0.x, 0.0, e0.y), Vector3(e1.x, 0.0, e1.y), Vector3(e1.x, ph, e1.y), Vector3(e0.x, ph, e0.y), Vector3(pdir.x * sgn, 0.0, pdir.y * sgn), Color(0.86, 0.82, 0.72))
+
+
+## Mutanabbi's stalls, the same on the server (their solid boxes, _stall_solids) and on clients
+## (drawn, _book_stall): along each shop front a stall every 2 m or so, now and then a gap to walk in
+## by; [centre, way, length, kind, r, out] each. Kinds: a trestle table (0), a sheet on the ground
+## (1), piles of books (2), a bookcase out on the paving (3: the street's own, and cover a crouched
+## man can hide behind: Dec 14, with the stalls drawn only, bullets went through them).
+static func _mutanabbi_stalls(map: CityMap, fronts: Array, detail: Rect2) -> Array:
+	var out_list := []
+	for fr: Array in fronts:
+		var a: Vector2 = fr[0]
+		var e: Vector2 = fr[1]
+		var dir: Vector2 = fr[2]
+		var out: Vector2 = fr[3]
+		var edge := a.distance_to(e)
+		var t := 0.9
+		while t < edge - 0.9:
+			var p := a + dir * t
+			var r := _hash01(p, 51)
+			var span := 1.3 + r * 0.6
+			if t + span > edge - 0.3:
+				break
+			if r < 0.2:
+				t += 1.4
+				continue
+			var at := a + dir * (t + span * 0.5) + out * (0.9 + _hash01(p, 52) * 0.5)
+			if map._in_building(at) or not detail.has_point(at):
+				t += span + 0.5
+				continue
+			var k := _hash01(p, 53)
+			var kind := 0 if k < 0.34 else (1 if k < 0.5 else (2 if k < 0.72 else 3))
+			# (By a doorway only a sheet on the ground: the open houses are walked into from the street.)
+			if minf(map._door_distance(at), minf(map._door_distance(at + dir * span * 0.5), map._door_distance(at - dir * span * 0.5))) < 1.6:
+				kind = 1
+			out_list.append([at, dir, span, kind, _hash01(p, 54), out])
+			t += span + 0.25 + _hash01(p, 55) * 0.8
+	return out_list
+
+
+## The bookcase's height and depth (metres): above a crouched man's head (1.05).
+const RACK_H := 1.3
+const RACK_D := 0.45
+
+
+## Solid boxes for the stalls that stop a bullet: the tables, the piles and the bookcases (a sheet on
+## the ground stops nothing). Returns how many.
+static func _stall_solids(body: StaticBody3D, stalls: Array) -> int:
+	var made := 0
+	for sl: Array in stalls:
+		var kind: int = sl[3]
+		if kind == 1:
+			continue
+		var c: Vector2 = sl[0]
+		var dir: Vector2 = sl[1]
+		var span: float = sl[2]
+		var size := Vector3(span, 0.74, 0.76)
+		if kind == 2:
+			size = Vector3(span * 0.9, 0.55, 0.36)
+		elif kind == 3:
+			size = Vector3(span, RACK_H, RACK_D)
+		_solid(body, c, dir, size)
+		made += 1
+	return made
+
+
+## A solid box `size` (x along `dir`, y up) standing on the ground at `c`.
+static func _solid(body: StaticBody3D, c: Vector2, dir: Vector2, size: Vector3) -> void:
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	col.shape = box
+	col.transform = Transform3D(Basis(Vector3.UP, atan2(-dir.y, dir.x)), Vector3(c.x, size.y * 0.5, c.y))
+	body.add_child(col)
+
+
+## Cover down Al-Rasheed (Dec 14, phase 3). Measured with the physics at crouch height (a crouched
+## head is 1.05 m), three quarters of its ground in the fighting area had nothing solid within 4 m,
+## and one stretch ran 50 m with nothing to hide behind. Now, about every STREET_COVER_STEP metres,
+## one side then the other, one of the street's own things: a checkpoint's concrete barriers (two
+## scanned blocks end to end across one lane from the kerb, the next one on the other side: the
+## chicane Baghdad's checkpoints make), a vendor's
+## goods at the kerb (a greengrocer's crates or a seller's table under a sunshade), or a neighbourhood generator at the kerb (the big boxes
+## the streets' cables come from). Each solid on the server too; kept STREET_COVER_CLEAR off the
+## street's line (the bots' way and the cars'; on the 5-6 m pedestrian stretches only carts, at the
+## side, 1.2 m off it), STREET_COVER_JUNCTION past the side streets' edges, off
+## doorways, buildings and other props; claimed so the cars, lamps and clutter keep off. Drawn into
+## `st` (the street's boxes, no draw call more); the barriers' places into `jersey`. Returns
+## [checkpoints, carts, generators].
+const STREET_COVER_STEP := 17.0
+const STREET_COVER_CLEAR := 3.0
+const STREET_COVER_JUNCTION := 2.0
+## The barriers are drawn this many times as far as the squares' cover (CityMap.COVER_FAR).
+const STREET_COVER_FAR := 1.4
+## The vendors' goods at the kerb: the greengrocer's steps of crates and the seller's table under a
+## sunshade (our own Blender models, tools/assets/blender/props_cairene.py, CREDITS.md: the boxes
+## drawn first were plain blocks), and each one's solid box (x along the street).
+const STREET_GOODS := ["cairene_fruit_stand", "cairene_vendor_table"]
+const STREET_GOODS_BOX := {"cairene_fruit_stand": Vector3(1.6, 1.0, 0.84), "cairene_vendor_table": Vector3(1.8, 0.95, 0.9)}
+static func street_cover(map: CityMap, body: StaticBody3D, st: SurfaceTool, jersey: Array[Transform3D], goods: Dictionary) -> Array:
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0)
+	var near := area.grow(30.0)
+	var others := []
+	for s: Dictionary in map.data["streets"]:
+		if String(s["name"]) in RASHEED:
+			continue
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if near.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(1.0)):
+				others.append([a, b, float(s["width"]) * 0.5])
+	var made := [0, 0, 0]
+	var n := 0
+	for s: Dictionary in map.data["streets"]:
+		if String(s["name"]) not in RASHEED or float(s["width"]) < 5.0:
+			continue
+		var half := float(s["width"]) * 0.5
+		# (The street's narrow pedestrian stretches, 5 to 6 m: only the carts, at the side.)
+		var narrow := half < 5.0
+		var pts: Array = s["pts"]
+		# (Down the line as one: its points are close, most pieces shorter than the step.)
+		var t := 3.0 + _hash01(Vector2(pts[0][0], pts[0][1]), 61) * STREET_COVER_STEP * 0.5
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.01:
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(-dir.y, dir.x)
+			while t < d:
+				var c := a + dir * t
+				var h := _hash01(c, 62)
+				t += STREET_COVER_STEP * (0.75 + h * 0.5)
+				if not area.has_point(c):
+					continue
+				n += 1
+				var sgn := 1.0 if n % 2 == 0 else -1.0
+				var kind := 0 if h < 0.4 else (1 if h < 0.75 else 2)
+				if narrow:
+					kind = 1
+				# (The barriers stand across the lane, a chicane, the cars by the other side: along it,
+				# end on, they hid a man only from straight down the street.)
+				var hl: float = [0.3, 1.0, 1.35][kind]
+				var hw: float = [1.55, 0.55, 0.6][kind]
+				var off := STREET_COVER_CLEAR + hw if kind == 0 else half - (0.25 if narrow else 0.4) - hw
+				var at := c + side * sgn * off
+				var ok := true
+				for q: Vector2 in [at, at + dir * hl, at - dir * hl, at + side * sgn * hw]:
+					if map._in_building(q) or map._by_a_prop(q, 2.0) or map.in_no_combat(Vector3(q.x, 0.0, q.y)):
+						ok = false
+						break
+					for o: Array in others:
+						var g := Geometry2D.get_closest_point_to_segment(q, o[0], o[1])
+						if g.distance_to(q) < float(o[2]) + STREET_COVER_JUNCTION:
+							ok = false
+							break
+					if not ok:
+						break
+				if not ok or minf(map._door_distance(at), minf(map._door_distance(at + dir * hl), map._door_distance(at - dir * hl))) < 2.4:
+					continue
+				var turn := (_hash01(c, 63) - 0.5) * 0.1
+				var way := dir.rotated(turn)
+				match kind:
+					0:
+						var across := Vector2(-way.y, way.x)
+						_solid(body, at, across, Vector3(3.1, 1.1, 0.6))
+						var basis := Basis(Vector3.UP, atan2(-across.y, across.x))
+						for k: float in [-0.78, 0.78]:
+							var p := at + across * k
+							jersey.append(Transform3D(basis.rotated(Vector3.UP, (_hash01(p, 64) - 0.5) * 0.06), Vector3(p.x, 0.0, p.y)))
+					1:
+						# (Faced to the street; the model's long side along its X, its front to +Z.)
+						var model: String = STREET_GOODS[int(_hash01(c, 65) * 100.0) % STREET_GOODS.size()]
+						_solid(body, at, way, STREET_GOODS_BOX[model])
+						var x := way * -sgn
+						var xf := Transform3D(Basis(Vector3(x.x, 0.0, x.y), Vector3.UP, Vector3(-x.y, 0.0, x.x)), Vector3(at.x, 0.0, at.y))
+						if not goods.has(model):
+							goods[model] = []
+						(goods[model] as Array).append(xf)
+					_:
+						_solid(body, at, way, Vector3(2.7, 1.65, 1.2))
+						if st:
+							_generator(map, st, at, way, h)
+				made[kind] += 1
+				for k: float in [-1.0, 0.0, 1.0]:
+					_claim(map, at + way * k * hl + side * sgn * k * (hw if kind == 0 else 0.0))
+			t -= d
+	return made
+
+
+## A neighbourhood generator at the kerb (2.7 m by 1.2, 1.65 high): a weathered steel housing on
+## its skid, louvred panels down both sides, a door at the end and its exhaust stack.
+static func _generator(map: CityMap, st: SurfaceTool, c: Vector2, dir: Vector2, r: float) -> void:
+	var none := PackedVector3Array()
+	var side := Vector2(-dir.y, dir.x)
+	var paint := [Color(0.34, 0.38, 0.32), Color(0.62, 0.58, 0.48), Color(0.3, 0.33, 0.36)][int(r * 11.0) % 3] as Color
+	_box(map, st, none, c, dir, 1.35, 0.6, 0.0, 0.14, Color(0.12, 0.12, 0.12))
+	_box(map, st, none, c, dir, 1.3, 0.55, 0.14, 1.6, paint)
+	_box(map, st, none, c, dir, 1.32, 0.57, 1.6, 1.65, paint * 0.8)
+	# the louvres: slats down both sides' two panels, dark between
+	for s: float in [-1.0, 1.0]:
+		for k in 2:
+			var pc := c + dir * (k - 0.5) * 1.15 + side * s * 0.555
+			_box(map, st, none, pc, dir, 0.42, 0.008, 0.45, 1.3, Color(0.06, 0.06, 0.06))
+			for j in 6:
+				var y := 0.5 + j * 0.135
+				_box(map, st, none, pc + side * s * 0.02, dir, 0.4, 0.02, y, y + 0.05, paint * 0.9)
+	# dirt and rust low on the housing, the control box with its red light
+	_box(map, st, none, c, dir, 1.305, 0.555, 0.14, 0.32, paint * 0.55)
+	_box(map, st, none, c - dir * 1.31 + side * 0.2, side, 0.22, 0.02, 0.9, 1.35, Color(0.15, 0.15, 0.15))
+	_box(map, st, none, c - dir * 1.335 + side * 0.28, side, 0.03, 0.01, 1.22, 1.27, Color(0.85, 0.08, 0.05))
+	_box(map, st, none, c + dir * 1.31, side, 0.4, 0.01, 0.25, 1.45, paint * 0.75)
+	_box(map, st, none, c - dir * 0.95 + side * 0.25, dir, 0.06, 0.06, 1.65, 2.15, Color(0.15, 0.13, 0.12))
 
 
 ## Cables (and now and then a banner from `banner_row`) across a named street, a crossing every
