@@ -119,7 +119,11 @@ const NEAR_REACH := 71.0
 ## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
 const PROP_CELL := 200.0
 ## The street palms' squares (CityMap._draw_palms): every avenue of the grown city has them.
-const PALM_CELL := 250.0
+## (150 m since Dec 14, was 250: a square's palms take their simpler LODs only when the camera is
+## outside the square, and in 250 m ones the date palms round the player all stood at full detail,
+## 104k triangles at Al-Batha. Measured at five spots on the low tier: up to 59k fewer, draw calls
+## the same within noise; 100 m squares cut no more and added draws.)
+const PALM_CELL := 150.0
 const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9, 0.89, 0.85),
 	Color(0.72, 0.73, 0.74), Color(0.72, 0.73, 0.74), Color(0.82, 0.77, 0.66), Color(0.1, 0.1, 0.11),
 	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
