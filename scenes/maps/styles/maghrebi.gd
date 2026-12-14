@@ -1983,7 +1983,16 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 	return got
 
 
-## A street tree: its square pit, a leaning trunk forking into two limbs, and three clumps of leaves.
+## A street tree: its square pit, a leaning trunk forking into limbs, and its crown.
+## The crowns were three big eight-sided lumps on a black stick (the owner's Algiers boulevards read
+## as toy trees, Dec 14). Now (part 16) a crown of a dozen smaller clumps over the limbs' ends, lit as
+## one mass (each clump's normals out from the crown's middle), lighter on top, darker under, its
+## edge broken; the bark a weathered grey-brown, the limbs lit round. WOW_OLD_TREES=1: the old tree.
+const TREE_BARK_NEW := Color(0.42, 0.38, 0.32)
+const CROWN_CLUMPS := 12
+static var _old_trees := OS.get_environment("WOW_OLD_TREES") == "1"
+
+
 static func _street_tree(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
 	var d3 := Vector3(1.0, 0.0, 0.0)
 	var o3 := Vector3(0.0, 0.0, 1.0)
@@ -1993,15 +2002,91 @@ static func _street_tree(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) ->
 	var lean := Vector3(float(hp % 7 - 3), 0.0, float((hp / 7) % 7 - 3)) * 0.04
 	var foot := _v3(at, 0.0)
 	var fork := foot + Vector3.UP * tall * 0.45 + lean * tall
-	_limb(map, st, foot, fork, 0.18, 0.14, TREE_BARK)
 	var leaves: Color = TREE_LEAVES[hp % TREE_LEAVES.size()]
 	var spread := 1.15 + float((hp / 11) % 8) / 10.0
+	if _old_trees:
+		_limb(map, st, foot, fork, 0.18, 0.14, TREE_BARK)
+		for k in 3:
+			var ang := float(hp % 628) / 100.0 + TAU * k / 3.0
+			var top := fork + Vector3(cos(ang) * spread * 0.55, tall * 0.35, sin(ang) * spread * 0.55)
+			if k < 2:
+				_limb(map, st, fork, top, 0.12, 0.07, TREE_BARK)
+			_clump(map, st, top + Vector3.UP * 0.4, spread * (0.95 + 0.1 * k), leaves.lightened(0.05 * k))
+		return
+	_round_limb(st, foot, fork, 0.19, 0.14, TREE_BARK_NEW)
+	# The crown: a squat dome over the fork, about two spreads across and one and a half high.
+	var mid := fork + Vector3.UP * (tall * 0.42) + lean * tall * 0.3
+	var rx := spread * 1.15
+	var ry := spread * 0.75
+	# Three main limbs to the crown's underside, and the clumps over and round them.
 	for k in 3:
 		var ang := float(hp % 628) / 100.0 + TAU * k / 3.0
-		var top := fork + Vector3(cos(ang) * spread * 0.55, tall * 0.35, sin(ang) * spread * 0.55)
-		if k < 2:
-			_limb(map, st, fork, top, 0.12, 0.07, TREE_BARK)
-		_clump(map, st, top + Vector3.UP * 0.4, spread * (0.95 + 0.1 * k), leaves.lightened(0.05 * k))
+		var end := mid + Vector3(cos(ang) * rx * 0.45, -ry * 0.35, sin(ang) * rx * 0.45)
+		_round_limb(st, fork, end, 0.12, 0.06, TREE_BARK_NEW)
+	var rng := hp
+	for k in CROWN_CLUMPS:
+		rng = posmod(rng * 1103515245 + 12345, 2147483647)
+		var ang := TAU * (float(k) / CROWN_CLUMPS) + float(rng % 100) / 100.0 * 0.5
+		# Round the dome: an outer ring low, an inner ring higher up, and the top.
+		var ring := 0.85 if k % 3 != 2 else 0.45
+		var lift := -0.1 if k % 3 != 2 else 0.5
+		if k == CROWN_CLUMPS - 1:
+			ring = 0.0
+			lift = 0.65
+		var p := mid + Vector3(cos(ang) * rx * ring, ry * lift, sin(ang) * rx * ring)
+		p += Vector3(float(rng % 7 - 3), float((rng / 7) % 5 - 2), float((rng / 35) % 7 - 3)) * 0.05 * spread
+		var r := spread * (0.72 + float((rng / 245) % 5) * 0.05)
+		# Lighter where the sun reaches (high in the crown), darker low.
+		var shade := clampf(0.5 + (p.y - mid.y) / (ry * 1.4), 0.0, 1.0)
+		var col := leaves.darkened(0.18 * (1.0 - shade)).lightened(0.08 * shade)
+		_crown_clump(map, st, p, r, mid, col)
+
+
+## A clump of the crown about `c`, `r` across, a six-sided lump a little flatter underneath; its normals out
+## from the crown's middle `crown`, bent a little toward its own so the clumps still read.
+static func _crown_clump(map: CityMap, st: SurfaceTool, c: Vector3, r: float, crown: Vector3, col: Color) -> void:
+	var ring: Array[Vector3] = []
+	for s in 6:
+		var ang := TAU * s / 6.0 + 0.3
+		var k := 0.85 + 0.15 * float((s * 37) % 5) / 4.0
+		ring.append(c + Vector3(cos(ang) * r * k, 0.0, sin(ang) * r * k))
+	var top := c + Vector3.UP * r * 0.85
+	var under := c - Vector3.UP * r * 0.65
+	var tc := map._tinted(col)
+	var low := map._tinted(col.darkened(0.15))
+	for s in 6:
+		var t := (s + 1) % 6
+		for tri: Array in [[top, ring[s], ring[t]], [under, ring[t], ring[s]]]:
+			var a: Vector3 = tri[0]
+			var b: Vector3 = tri[1]
+			var d: Vector3 = tri[2]
+			# (Wound as _leafy's, so its front faces out.)
+			if (b - a).cross(d - a).dot((a + b + d) / 3.0 - c) > 0.0:
+				var sw := b
+				b = d
+				d = sw
+			for v: Vector3 in [a, b, d]:
+				st.set_color(low if v == under else tc)
+				# (Bent upward a little: from below the crown's underside was black.)
+				st.set_normal(((v - crown).normalized() * 0.65 + (v - c).normalized() * 0.35 + Vector3.UP * 0.35).normalized())
+				st.add_vertex(v)
+
+
+## A limb from `a` to `b`, six-sided, lit round (each corner's normal out from its axis).
+static func _round_limb(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.FORWARD if absf(axis.z) < 0.9 else Vector3.RIGHT).normalized()
+	var v := axis.cross(u)
+	for s in 6:
+		var a0 := TAU * s / 6.0
+		var a1 := TAU * (s + 1) / 6.0
+		var c0 := u * cos(a0) + v * sin(a0)
+		var c1 := u * cos(a1) + v * sin(a1)
+		# (Wound as _limb's: seen from outside.)
+		for q: Array in [[a + c0 * r0, c0], [a + c1 * r0, c1], [b + c1 * r1, c1], [a + c0 * r0, c0], [b + c1 * r1, c1], [b + c0 * r1, c0]]:
+			st.set_color(col)
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
 
 
 ## A limb from `a` to `b`, six-sided, `r0` thick at its foot and `r1` at its end.
