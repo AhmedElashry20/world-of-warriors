@@ -1,0 +1,70 @@
+extends TestCase
+## The on-device performance scan (PerfScan, a tap on the performance box in a match): each step
+## turns one part off and puts it back after; the report reads each part against everything on.
+
+
+func _fake_match() -> Node3D:
+	var src := GDScript.new()
+	src.source_code = "extends Node3D\nvar map: Node3D\nvar _sun: DirectionalLight3D\nvar _crowd: Node3D\nfunc ping_ms() -> int:\n\treturn 0\n"
+	src.reload()
+	var m: Node3D = src.new()
+	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	m.add_child(sun)
+	m.set("_sun", sun)
+	var map := Node3D.new()
+	var far := MeshInstance3D.new()
+	far.set_meta("sky", true)
+	map.add_child(far)
+	map.add_child(MeshInstance3D.new())
+	m.add_child(map)
+	m.set("map", map)
+	var crowd := Node3D.new()
+	m.add_child(crowd)
+	m.set("_crowd", crowd)
+	m.add_child(CanvasLayer.new())
+	return m
+
+
+func test_every_step_turns_its_part_off_and_puts_it_back() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var m := _fake_match()
+	tree.root.add_child(m)
+	var scan := PerfScan.new()
+	m.add_child(scan)
+	scan._match = m
+	scan.viewport = tree.root
+	var sun := m.get("_sun") as DirectionalLight3D
+	var map := m.get("map") as Node3D
+	var crowd := m.get("_crowd") as Node3D
+	var layer: CanvasLayer = m.find_children("*", "CanvasLayer", false, false)[0]
+	var scale := tree.root.scaling_3d_scale
+	var off := {
+		"no_shadows": func() -> bool: return not sun.shadow_enabled,
+		"no_far_city": func() -> bool: return not (map.get_child(0) as Node3D).visible and (map.get_child(1) as Node3D).visible,
+		"no_soldiers": func() -> bool: return GameState.cli.has("others-hidden") and not crowd.visible,
+		"half_res": func() -> bool: return is_equal_approx(tree.root.scaling_3d_scale, scale * 0.5),
+		"no_hud": func() -> bool: return not layer.visible,
+	}
+	for step: String in off:
+		check(step in PerfScan.STEPS, "%s is a step" % step)
+		scan._turn_off(step)
+		check((off[step] as Callable).call(), "%s turns its part off" % step)
+		scan._put_back()
+	check(sun.shadow_enabled and (map.get_child(0) as Node3D).visible and crowd.visible and layer.visible, "all back on")
+	check(not GameState.cli.has("others-hidden"), "the soldiers shown again")
+	check(is_equal_approx(tree.root.scaling_3d_scale, scale), "the resolution as it was")
+	m.free()
+
+
+func test_report_reads_each_part_against_everything_on() -> void:
+	var rows := [
+		{"step": "all", "fps": 10.0, "ms": 100.0, "worst": 140.0, "dc": 730},
+		{"step": "no_soldiers", "fps": 20.0, "ms": 50.0, "worst": 70.0, "dc": 330},
+	]
+	var lines := PerfScan.report(rows)
+	check(lines.size() == 2, "a line for everything on and one for the step")
+	check(lines[0].contains("10") and lines[0].contains("730"), "everything on: its frame rate and draw calls (%s)" % lines[0])
+	check(lines[1].contains("20") and lines[1].contains("50.0") and lines[1].contains("400"), "the step: its frame rate, the time and calls it saves (%s)" % lines[1])
+	check(PerfScan.report([]).is_empty(), "nothing measured, nothing said")
+	check(PerfScan.STEPS[0] == "all", "everything on measured first")

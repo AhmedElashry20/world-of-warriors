@@ -1,0 +1,152 @@
+class_name PerfScan
+extends Node
+## The performance scan, on the player's own device: in a match, a tap on the performance box
+## (HudPerf) runs it. Each step turns one part of the frame off for a few seconds (the sun's
+## shadows, the city beyond the near streets, the other soldiers, half the 3D resolution, the
+## screen's buttons and panels) and measures the frame rate, the frame's time, the slowest frame,
+## and the draw calls against everything on. What a part costs on that
+## phone is then read off, not guessed: the owner's phone drew 730 calls at 10 fps (Dec 14) where
+## the cloud's measures gave about 400. Half the resolution faster means the graphics chip is the
+## limit; the soldiers or the far city faster with the resolution not, the processor and the calls.
+## Everything is put back after each step. The results are kept in user://perf_scan.txt too.
+
+const SETTLE := 1.0
+const MEASURE := 3.0
+const STEPS := ["all", "no_shadows", "no_far_city", "no_soldiers", "half_res", "no_hud"]
+const FILE := "user://perf_scan.txt"
+
+signal finished(lines: PackedStringArray)
+
+var results: Array = []
+var _match: Node
+var _step := -1
+var _t := 0.0
+var _deltas := PackedFloat32Array()
+var _dc := 0
+var _n := 0
+var _undo: Array[Callable] = []
+## The viewport whose resolution is halved (the match's own; set by start).
+var viewport: Viewport
+
+
+func running() -> bool:
+	return _step >= 0
+
+
+## Which step is measured now (1-based) and how many there are, for the box to show.
+func progress() -> Vector2i:
+	return Vector2i(_step + 1, STEPS.size())
+
+
+func start(match_scene: Node) -> void:
+	if running():
+		return
+	_match = match_scene
+	if viewport == null:
+		viewport = match_scene.get_viewport()
+	results.clear()
+	_step = -1
+	_next()
+
+
+func _process(dt: float) -> void:
+	if _step < 0:
+		return
+	_t += dt
+	if _t < SETTLE:
+		return
+	_deltas.append(dt)
+	_dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	_n += 1
+	if _t < SETTLE + MEASURE:
+		return
+	var s := HudPerf.summarise(_deltas)
+	results.append({"step": STEPS[_step], "fps": s["fps"], "ms": s["ms"], "worst": s["worst"],
+		"dc": int(float(_dc) / maxf(float(_n), 1.0))})
+	_put_back()
+	_next()
+
+
+func _next() -> void:
+	_step += 1
+	_t = 0.0
+	_deltas.clear()
+	_dc = 0
+	_n = 0
+	if _step >= STEPS.size() or not is_instance_valid(_match):
+		_step = -1
+		var lines := report(results)
+		var f := FileAccess.open(FILE, FileAccess.WRITE)
+		if f:
+			f.store_string("\n".join(lines) + "\n")
+		print("[perf scan] " + " | ".join(lines))
+		finished.emit(lines)
+		return
+	_turn_off(String(STEPS[_step]))
+
+
+func _turn_off(step: String) -> void:
+	_undo.clear()
+	match step:
+		"no_shadows":
+			var sun := _match.get("_sun") as DirectionalLight3D
+			if sun and sun.shadow_enabled:
+				sun.shadow_enabled = false
+				_undo.append(_restore.bind(sun, "shadow_enabled", true))
+		"no_far_city":
+			var map := _match.get("map") as Node
+			if map:
+				for n in map.get_children():
+					if n.has_meta("sky") and (n as Node3D).visible:
+						(n as Node3D).visible = false
+						_undo.append(_restore.bind(n, "visible", true))
+		"no_soldiers":
+			if not GameState.cli.has("others-hidden"):
+				GameState.cli["others-hidden"] = true
+				_undo.append(_show_others)
+			var crowd := _match.get("_crowd") as Node3D
+			if crowd and crowd.visible:
+				crowd.visible = false
+				_undo.append(_restore.bind(crowd, "visible", true))
+		"half_res":
+			var vp := viewport
+			if vp == null:
+				return
+			var was := vp.scaling_3d_scale
+			vp.scaling_3d_scale = was * 0.5
+			_undo.append(_restore.bind(vp, "scaling_3d_scale", was))
+		"no_hud":
+			for c in _match.get_children():
+				if c is CanvasLayer and (c as CanvasLayer).visible:
+					(c as CanvasLayer).visible = false
+					_undo.append(_restore.bind(c, "visible", true))
+
+
+func _restore(o: Object, property: String, value: Variant) -> void:
+	if is_instance_valid(o):
+		o.set(property, value)
+
+
+func _show_others() -> void:
+	GameState.cli.erase("others-hidden")
+
+
+func _put_back() -> void:
+	for f: Callable in _undo:
+		f.call()
+	_undo.clear()
+
+
+## The scan's lines: everything on first, then each step against it (its frame rate, how many
+## milliseconds of the frame the part cost, its draw calls).
+static func report(rows: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	if rows.is_empty():
+		return out
+	var base: Dictionary = rows[0]
+	out.append(TranslationServer.translate("perf.scan.all") % [roundi(base["fps"]), base["ms"], roundi(base["worst"]), int(base["dc"])])
+	for i in range(1, rows.size()):
+		var r: Dictionary = rows[i]
+		out.append(TranslationServer.translate("perf.scan.row") % [TranslationServer.translate("perf.scan." + String(r["step"])),
+			roundi(r["fps"]), float(base["ms"]) - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
+	return out

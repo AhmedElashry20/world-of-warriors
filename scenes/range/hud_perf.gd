@@ -20,6 +20,10 @@ var _shown := {"fps": 0.0, "ms": 0.0, "worst": 0.0, "dc": 0}
 ## editor is open (group "touch_editor") the lobby's and the match's own boxes stand aside, the
 ## lobby's lay half under the editor's bar at the top.
 var in_editor := false
+## In a match a tap on the box runs PerfScan (each part of the frame off a few seconds, measured);
+## its lines are shown under the box until the next tap.
+var _scan: PerfScan
+var _scan_lines := PackedStringArray()
 
 
 func _ready() -> void:
@@ -29,6 +33,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2(20, 8)
 	size = Vector2(WIDTH, HEIGHT)
+	if _auto_in == 0.0 and GameState.cli.has("perf-scan"):
+		_auto_in = maxf(float(GameState.cli["perf-scan"]), 1.0)
 	visible = Settings.perf_stats
 
 
@@ -54,8 +60,57 @@ static func fps_color(fps: float) -> Color:
 	return Color(1.0, 0.4, 0.35)
 
 
+## The match the box is in (a scene with ping_ms), or null (the lobby, the menus).
+func _match() -> Node:
+	var cur := get_tree().current_scene if is_inside_tree() else null
+	return cur if cur and cur.has_method("ping_ms") else null
+
+
+func _gui_input(event: InputEvent) -> void:
+	var tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+		or (event is InputEventScreenTouch and event.pressed)
+	if not tap:
+		return
+	accept_event()
+	if not _scan_lines.is_empty():
+		_scan_lines = PackedStringArray()
+		z_index = 0
+		queue_redraw()
+		return
+	var m := _match()
+	if m == null or (_scan and _scan.running()):
+		return
+	_start_scan(m)
+
+
+var _auto_in := 0.0
+func _start_scan(m: Node) -> void:
+	if _scan == null:
+		_scan = PerfScan.new()
+		add_child(_scan)
+		_scan.finished.connect(_scanned)
+	_scan.start(m)
+
+
+func _scanned(lines: PackedStringArray) -> void:
+	_scan_lines = lines
+	z_index = 100
+	queue_redraw()
+	# (--wow-perf-scan-shot=path: the screen with the results kept as a picture.)
+	if GameState.cli.has("perf-scan-shot"):
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(String(GameState.cli["perf-scan-shot"]))
+
+
 func _process(dt: float) -> void:
 	visible = Settings.perf_stats and (in_editor or get_tree().get_first_node_in_group(&"touch_editor") == null)
+	mouse_filter = Control.MOUSE_FILTER_STOP if visible and not in_editor and _match() != null else Control.MOUSE_FILTER_IGNORE
+	# (--wow-perf-scan=N: the scan started by itself N seconds into a match, for measuring in the cloud.)
+	if GameState.cli.has("perf-scan") and _scan == null and _match() != null:
+		_auto_in -= dt
+		if _auto_in <= 0.0:
+			_start_scan(_match())
 	if not visible:
 		_deltas.clear()
 		_since = 0.0
@@ -84,6 +139,9 @@ func _draw() -> void:
 		["%.0f" % _shown["worst"], tr("perf.worst"), Color(1, 1, 1, 0.75) if _shown["worst"] < 50.0 else Color(1.0, 0.55, 0.4)],
 		[str(int(_shown["dc"])), tr("perf.draws"), Color.WHITE],
 	]
+	if _scan and _scan.running():
+		var p := _scan.progress()
+		parts.append(["%d/%d" % [p.x, p.y], tr("perf.scan.running"), Color(1.0, 0.78, 0.3)])
 	# The numbers first, then the small words: each size is its own glyph sheet, and drawing them
 	# in turn made a draw call of every one (9 for the box, now 3).
 	var at := []
@@ -96,6 +154,23 @@ func _draw() -> void:
 		draw_string(font, Vector2(at[i * 2], base), parts[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big, parts[i][2])
 	for i in parts.size():
 		draw_string(font, Vector2(at[i * 2 + 1], base), parts[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.6))
+	# The scan's lines in a panel at the top of the screen's middle, over the rest of the screen's
+	# panels (the squad's list is under the box), right-aligned in Arabic.
+	if not _scan_lines.is_empty():
+		var line_h := 26.0
+		var fs := 17
+		var w := 0.0
+		for l in _scan_lines:
+			w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		var screen := get_viewport_rect().size
+		var at_x := (screen.x - w - 28.0) * 0.5 - position.x
+		var top := 70.0 - position.y
+		draw_rect(Rect2(Vector2(at_x, top), Vector2(w + 28.0, line_h * _scan_lines.size() + 14.0)), Color(0.05, 0.05, 0.06, 0.88))
+		var rtl := TranslationServer.get_locale().begins_with("ar")
+		for i in _scan_lines.size():
+			draw_string(font, Vector2(at_x + 14.0, top + 6.0 + line_h * (i + 1) - 6.0), _scan_lines[i],
+				HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT, w, fs,
+				Color(1.0, 0.85, 0.45) if i == 0 else Color.WHITE)
 	# The box fits what it says (the Arabic words are longer than "FPS").
 	if absf(x - size.x) > 1.0:
 		set_deferred("size", Vector2(x, size.y))

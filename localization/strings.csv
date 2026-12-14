@@ -1366,6 +1366,14 @@ perf.fps,FPS,فريم
 perf.ms,ms,مللي
 perf.worst,worst,أبطأ
 perf.draws,draws,رسمة
+perf.scan.running,scan,فحص
+perf.scan.all,"All on: %d fps, %.1f ms, slowest %d ms, %d draws","كله شغال: %d فريم، %.1f مللي، أبطأ %d، %d رسمة"
+perf.scan.row,"%s: %d fps (saves %.1f ms, %d draws)","%s: %d فريم (بيوفر %.1f مللي، %d رسمة)"
+perf.scan.no_shadows,Shadows off,من غير ظلال
+perf.scan.no_far_city,Far city off,من غير المدينة البعيدة
+perf.scan.no_soldiers,Soldiers off,من غير الجنود
+perf.scan.half_res,Half resolution,نص الدقة
+perf.scan.no_hud,Screen buttons off,من غير الأزرار
 ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات
