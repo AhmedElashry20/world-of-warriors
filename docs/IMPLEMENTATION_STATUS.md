@@ -396,3 +396,213 @@ Part 5 (upper floors, roofs): Baghdad city tests 39/39 (the rooms check now on b
 the roofs); unit tests below in the part-5 report.
 Part 7 (shops half open): Baghdad city tests 40/40 (one new: the half-open shops' rule and the
 goods behind the glass; headless it checks the rule only, the 46 bays were counted in a client run).
+## Maghrebi district part 2: cover on the walks (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why: CityMap's shared cover groups go only on open ground away from streets and water, so Tripoli's corniche and both
+cities' boulevards had no cover but benches (0.9 m), kiosks and tree trunks (0.4 m wide, which hide no one).
+`seafront()` now reports how far one walks along them with nothing to crouch behind (`open_run_*` on the sea
+promenade, `blvd_gap_*` along each boulevard pavement; a gap ends at cover, a side street, a house or the paving's
+end).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, plus two broken views fixed and three added in `tools/spot_shots.gd`):
+- A cast-concrete planter (1.4 × 0.95 × 1.2 m, shrub on top, solid) toward the land halfway between two promenade
+  benches, so the walk never runs more than about 9 m open and the view down it is broken.
+- A sandbag nest (a 2.8 m wall 1.05 m high facing the sea, two 1.4 m wings back to the land, solid) across a wide
+  promenade about every 150 m.
+- A square planter (1.2 × 0.9 m, solid) in the boulevard tree row halfway between every other pair of trees (about
+  18 m apart); where a pavement has gone 24 m with none (by doors, on a narrow pavement), a smaller one at the next
+  piece with room, not before a door or on a car.
+- Cover is drawn with the ground (to the tier's detail distance), not with the small furniture (half that), so a player
+  crouched behind it is never seen hiding behind nothing.
+- `tools/spot_shots.gd`: Tripoli's five sea-wall/harbour `point` views were in an older 5-number form the shared
+  `point` view no longer reads (they failed with "Out of bounds get index 5"); converted. Added `seawall_nest` (Tripoli)
+  and `blvd_a`, `blvd_b` (Algiers). `WOW_OLD_COVER=1` builds the map without the new cover, for before/after runs.
+
+Measured (same command as part 1, `WOW_SPOT_MS=1`, before = `WOW_OLD_COVER=1` on the same build):
+
+| City | Longest open walk before → after | Mean open stretch before → after | New cover |
+|---|---|---|---|
+| Tripoli corniche (sea promenade) | 21 m → 9 m | 17.6 m → 8.6 m | 23 planters, 4 sandbag nests |
+| Tripoli boulevards | 246 m → 54 m | 71.8 m → 14.9 m | 39 planters |
+| Algiers boulevards (no sea promenade in the play area) | 246 m → 96 m | 41.4 m → 13.6 m | 134 planters |
+
+The shared exposure audit (`godot --headless --path . --script res://tools/cover_exposure.gd -- tripoli algiers`, share
+of the open ground farther than 8 / 12 / 20 m from any cover; the new planters and nests are now in `cover_spots`):
+
+| City | Cover spots | > 8 m | > 12 m | > 20 m | Worst point |
+|---|---|---|---|---|---|
+| Tripoli before → after | 111 → 177 | 25.2% → 21.7% | 13.3% → 10.1% | 3.4% → 2.4% | 41 m → 41 m (now at 350, −506) |
+| Algiers before → after | 40 → 174 | 19.0% → 12.7% | 8.0% → 3.7% | 0.8% → 0.3% | 30 m → 28 m |
+
+Cost: Tripoli 19 views 7,615k → 7,636k primitives (+0.3%), mean draw calls 163 → 162, mean render 175.5 → 172.6 ms;
+Algiers 14 views 6,406k → 6,439k (+0.5%), draw calls 164 → 164, 186.7 → 187.5 ms (software GL, relative; ±10 ms and
+±25 draw calls are run-to-run noise, see M5). The longest gaps left (54 m, 96 m) run along shop rows, where doors line
+the pavement and a planter would block one; the doorways are the cover there.
+
+Screenshots (real renders, before above, after below): `world-of-warriors-renders/tripoli/tripoli_phase3_cover_{nest,promenade}_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_cover_boulevard_before_after.jpg`.
+
+| Item | Status |
+|---|---|
+| Cover on the corniche and boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Sightlines: long views down the corniche broken by planters; boulevards still long open views above 1 m | IMPLEMENTED for the corniche; boulevards OPEN |
+| Interiors | NOT STARTED here: shared `furniture.gdshader` code (KNOWN_ISSUES M3) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 3: cover in the streets and squares (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why: after part 2 the worst ground left was the old towns' lanes (Tripoli 300 m and Algiers 146 m of street with no
+car, prop or cover piece in reach, measured as `tools/maps/levant_cover_audit.gd` measures the Levant) and the big
+paved squares: Tripoli's Martyrs' Square by the castle was an empty plaza 41 m from any cover at its worst.
+
+What changed:
+- `scenes/maps/styles/maghrebi.gd` `street_cover()` (new, called from `CityMap.build` right after `seafront()`): the
+  Levant's street cover rule (`DamasceneStyle.street_cover`, its helpers reused, not copied) for Tripoli and Algiers. A
+  fruit stand then a pair of road barriers along pedestrian lanes, living streets and souqs, barriers only on other
+  streets, every 24 m of open run, off doors, cars and the street's middle line. Batched in 80 m squares (the Levant's
+  40 m added 31 draw calls to an Algiers lane view; 80 m, 19).
+- `_open_ground()` (in `seafront()`): an 8 m grid over the play area; a point more than 12 m from any cover and any
+  wall gets a square planter (2.2 m, a young palm in two of three) or a sandbag nest, alternately, solid, in
+  `cover_spots`. Not on a street's middle line, before a door, on a prop or a car; moved up to 4 m off the point where
+  a footpath crosses the square there.
+- Build time: the boulevards asked every street for each half metre of each pavement's depth, and the new pass did the
+  same; both now look streets up by 16 m grid cell (`_seg_cells`, `_near_seg`) and a wall by the building grid
+  (`_wall_within`). Same boulevard result (Tripoli 39 planters, mean gap 14.9 m; Algiers 134, 13.6 m).
+- `city_map.gd`: one call (`MaghrebiStyle.street_cover`) after the seafront, lap `maghrebi_street_cover`.
+- `tools/spot_shots.gd`: Tripoli `square_open`, `square_air`, `street_fruit`; Algiers `street_lane`, `square_open`.
+  `WOW_OLD_STREETS=1` builds without this part's cover, for before/after runs.
+- `tests/unit/test_maghrebi_cover.gd` (new): longest open street run at most 40 m (Tripoli) and 60 m (Algiers); no piece
+  in a house, a closed place or on a street's middle line; corniche and boulevard limits; cover on the squares.
+
+Measured (before = `WOW_OLD_STREETS=1` on the same build):
+
+| | Tripoli before → after | Algiers before → after |
+|---|---|---|
+| Longest open street run | 300 m → 34 m | 146 m → 52 m |
+| Street runs over 40 m | 25 → 0 | 31 → 3 |
+| New pieces | 38 fruit stands, 32 barrier pairs, 66 square planters, 65 nests | 53 fruit stands, 51 barrier pairs, 21 square planters, 21 nests |
+| Open ground > 8 m from cover | 21.7% → 8.1% | 12.7% → 7.7% |
+| > 12 m | 10.1% → 0.5% | 3.7% → 0.4% |
+| > 20 m | 2.4% → 0% | 0.3% → 0% |
+| Worst point | 41 m → 19 m | 28 m → 15 m |
+
+(`tools/cover_exposure.gd -- tripoli algiers`. The three Algiers runs over 40 m are Casbah stepped lanes about 2 m
+wide, where doors stand too close for any piece: KNOWN_ISSUES M9.)
+
+Build time (full graphics build, `SPOT build total_ms`, software GL box): Tripoli 5,899 → 6,053 ms; Algiers
+6,950 → 5,901 ms (the boulevard pass, 1.7 s of it, now 53 ms). `maghrebi_seafront` left the six slowest steps.
+
+Render cost (`WOW_SPOT_MS=1`, every view both runs share): Tripoli 27 views 10,198–10,284k → 10,569k primitives
+(+2.8 to +3.6%), mean draw calls 153–160 → 154; Algiers 16 views 7,330k → 7,396k (+0.9%), draw calls 169 → 172. Mean
+render time Tripoli 163.7 / 167.7 ms (two before runs) → 177.3 ms, Algiers 187.0 → 195.9 ms; in the same after run
+views whose geometry did not change at all (Tripoli `arch`: 391k primitives, 146 draw calls in all three runs) took
+153 → 183 ms, so most of that is this software-GL box, not the cover (M5). Phone frame time not measured.
+
+Screenshots (real renders, before left, after right): `world-of-warriors-renders/tripoli/tripoli_phase3_streetcover_before_after.jpg`
+(Martyrs' Square at eye level and from above, a lane near it), `world-of-warriors-renders/algiers/algiers_phase3_streetcover_before_after.jpg`
+(a lane with its new fruit stand, an open square of the lower town).
+
+Tests: `run_tests.gd` 762 tests, 0 failed (with the new `test_maghrebi_cover`); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Cover in Tripoli's and Algiers' streets and squares | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Faster seafront/boulevard build | IMPLEMENTED, measured on the cloud box only |
+| Casbah stepped lanes (M9), shop-row pavements (M7), boulevard standing sightlines (M8) | OPEN |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 4: standing sightlines on the boulevards (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why (KNOWN_ISSUES M8): part 2's planters hide a crouching player only; standing, a boulevard pavement was one long
+open view (246 m in both cities). `seafront()` now also reports `blvd_sight_*`: how far along a pavement one sees,
+standing, before a kiosk, a poster column, a house or the paving's end (a side street ends it too, as it ends the
+paving: the count is per pavement stretch, not a ray cast).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, `_side_piece`):
+- Where a pavement has gone 60 m with nothing a standing man hides behind: a kiosk at the kerb (2.6 m square, 2.7 m
+  high, solid, hatch toward the road; the corniche's kiosk drawn with the ground), the walk kept 1.6 m wide behind it.
+- Where the pavement is too narrow for that: a poster column (1.2 m across, 2.9 m high, solid; green base and cornice,
+  plain colour posters with no words or names).
+- Not in a house, before a door, on a car or a prop, and a metre off every street's and footway's middle line (Algiers
+  draws footways along its boulevard pavements: the first try stood 10 kiosks on them, and the test caught it); moved
+  across the pavement, half a metre at a time, until clear. Both kept on the map as `maghrebi_tall` (tests, views).
+  `WOW_OLD_SIGHT=1` builds without them. New views: Tripoli `blvd_kiosk`, `blvd_column`.
+- Algiers' Casbah stepped lanes (M9) looked at and left: 2.5 to 4 m wall to wall with a door every 2 to 4 m, so any
+  piece would close the lane to the bots (the Levant's rule keeps 2.6 m clear). The doorways and the lanes' turns are
+  the cover there.
+
+Measured (before = `WOW_OLD_SIGHT=1`):
+
+| | Tripoli before → after | Algiers before → after |
+|---|---|---|
+| Longest standing view along a boulevard pavement | 246 m → 66 m | 246 m → 126 m |
+| Mean | 71.8 m → 46.7 m | 41.4 m → 32.5 m |
+| New pieces | 6 kiosks, 1 poster column | 12 kiosks, 6 poster columns |
+| Crouching gaps (part 2) mean | 14.9 m → 13.4 m | 13.6 m → 12.8 m |
+
+Algiers' 126 m is a shop row where doors line the pavement (M7). Open-ground exposure is unchanged in effect (Tripoli
+>12 m 0.5%, Algiers 0.5%). Render cost in the boulevard views (second before/after run, after the footway fix): Tripoli `blvd_kiosk` 502k →
+522k primitives, 229 → 249 draw calls; `blvd_column` 464k → 447k, 195 → 179; Algiers `blvd_a` 481k → 481k, 188 → 188;
+`blvd_b` 393k → 392k, 207 → 207. The first run gave `blvd_kiosk` 512k → 511k and 241 → 235, so the Tripoli swings
+both ways are the run-to-run noise of the moving objects (M5). The pieces are drawn in the ground mesh: no new draw calls.
+
+Screenshots (before left, after right): `world-of-warriors-renders/tripoli/tripoli_phase3_sightlines_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_sightlines_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` now also checks the standing view and that no kiosk
+or column stands in a house, before a door or on a street's line); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Kiosks and poster columns on the boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers shop-row pavements (M7) and Casbah stepped lanes (M9) | OPEN (design) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 5: the narrow pavements (2026-12-14)
+
+The two longest standing views left after part 4 were in Algiers: the Rampe Louni Arezki (10 m road, pavements
+1 to 2.5 m deep) and a shop row whose pavement carries an OpenStreetMap footway. A kiosk needs 3.2 m of pavement
+and a poster column 3.2 m too (1.6 m walk kept behind it), so neither fitted there.
+
+Changes (`scenes/maps/styles/maghrebi.gd`):
+- A slim poster column (radius 0.42 m, 0.15 m from the kerb, 1 m of pavement kept behind it: a man is 0.64 m
+  across) where neither a kiosk nor a column fits. `WOW_OLD_NARROW=1` leaves them out.
+- Where a tall piece is due, it is tried before the planter of that spot, and takes its place (a kiosk hides a
+  crouching man too); before, the planter took the spot and the kiosk waited for the next.
+- Every tall piece's middle keeps 1.5 m from any street's centre line (two slim columns at 1.0 to 1.5 m were
+  caught by the test).
+- `tools/spot_shots.gd`: Algiers view `ramp_slim`.
+
+Tried and dropped: parking cars along 10 to 12 m streets as well (`CAR_STREET` 12 → 10) changes nothing on these
+two stretches (no cars on the ramp's side either way) and adds 378 cars in Tripoli (744 → 1122) and 503 in
+Algiers (560 → 1063): too heavy for the phone for no gain.
+
+| | Tripoli before (part 4) | Tripoli after | Algiers before (part 4) | Algiers after |
+|---|---|---|---|---|
+| Longest standing view along a pavement | 66 m | 63 m | 126 m | 96 m |
+| Mean standing view | 46.7 m | 44.1 m | 32.5 m | 31.7 m |
+| Longest crouch gap (M7) | 54 m | 54 m | 96 m | 93 m |
+| Kiosks / columns / slim columns | 6 / 1 / 0 | 7 / 1 / 0 | 12 / 6 / 0 | 14 / 4 / 2 |
+
+What is left (96 m, Algiers): the ramp's pavement of 1 to 1.5 m beside a wall (from x 206 to 121), where any
+piece closes the pavement (one walks the road there), and the shop row (x 46 to 82) with doors every 0.3 to 2.6 m
+and a footway on its 2 m pavement. Left by design (M7).
+
+Render cost, `ramp_slim` view (1280x720, llvmpipe): before 219 draw calls, 565.6k primitives; after 218, 563.9k;
+185.7 → 196.9 ms, within the box's run-to-run noise (M5). The column is drawn in the ground mesh.
+
+Screenshot (before left, after right): `world-of-warriors-renders/algiers/algiers_phase3_narrow_pavement_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` standing-view limits now 70 m / 110 m); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Slim poster columns on narrow pavements | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers ramp pavement and shop row, 96 m (M7) | OPEN (design: left) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
