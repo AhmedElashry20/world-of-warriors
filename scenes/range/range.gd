@@ -4112,11 +4112,19 @@ static func _plane_last_out(path: float) -> float:
 ## whole city was milky (the owner, Dec 12: "the city from the plane realistic"). The air clears
 ## from AIR_CLEAR_FROM to AIR_CLEAR_TO metres over the ground, down to AIR_CLEAR of the haze; the
 ## haze as set (by the time of day, the weather, a haboob) is kept and given back on the ground.
-const AIR_CLEAR := 0.4
+const AIR_CLEAR := 0.3
 const AIR_CLEAR_FROM := 25.0
 const AIR_CLEAR_TO := 160.0
+## The shade's fill up there (a share of the ground's): the fill is strong for the lanes (a wall in
+## shade beside a sunlit street, TimeOfDay.shade_energy), and seen from 200 m it lifted every shadow
+## to the roofs' own cream, the whole city one flat tone (Riyadh drop, Dec 14). From the air a real
+## noon city has its shadows at about a third of the lit roofs.
+const AIR_SHADE := 0.45
+## And a little less exposure: the frame from 200 m was nearly all bright cream (its middle at
+## sRGB 205 of 255, its darkest twentieth at 165), where the street level is set for lanes in shade.
+const AIR_EXPOSURE := 0.88
 var _air_k := 0.0
-var _air_fog := [-1.0, -1.0]
+var _air_fog := [-1.0, -1.0, -1.0, -1.0]
 func _clear_air(dt: float) -> void:
 	if _env == null or local_player == null or is_server_only():
 		return
@@ -4132,12 +4140,16 @@ func _clear_air(dt: float) -> void:
 		if was > 0.0 and _air_fog[0] >= 0.0:
 			_env.fog_density = _air_fog[0]
 			_env.fog_height_density = _air_fog[1]
+			_env.ambient_light_energy = _air_fog[2]
+			_env.tonemap_exposure = _air_fog[3]
 			_air_shadows(0.0)
-		_air_fog = [_env.fog_density, _env.fog_height_density]
+		_air_fog = [_env.fog_density, _env.fog_height_density, _env.ambient_light_energy, _env.tonemap_exposure]
 		return
 	var k := lerpf(1.0, AIR_CLEAR, _air_k)
 	_env.fog_density = float(_air_fog[0]) * k
 	_env.fog_height_density = float(_air_fog[1]) * k
+	_env.ambient_light_energy = float(_air_fog[2]) * lerpf(1.0, AIR_SHADE, _air_k)
+	_env.tonemap_exposure = float(_air_fog[3]) * lerpf(1.0, AIR_EXPOSURE, _air_k)
 	# (The shadows follow the height itself: on the slow ease of the haze they were still reaching
 	# 300 m on the ground a few seconds after landing, 870 draw calls against 645.)
 	_air_shadows(minf(_air_k, want))
