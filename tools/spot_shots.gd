@@ -200,6 +200,7 @@ const VIEWS := {
 		["artisans", "walk", "artisans", 0],
 		["tower", "walk", "tower", 0],
 		["glass_near", "point", "", [420.0, 30.0, 40.0, 565.0, 110.0, -99.0]],
+		["pave_0", "point", "", [-63.0, 1.7, -73.0, -73.0, 0.6, -66.7]],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],

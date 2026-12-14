@@ -72,6 +72,17 @@ static func grow(city_name: String, data: Dictionary) -> void:
 				b["look"] = "white"
 			elif pick < 17 or look == "":
 				b["look"] = "glass"
+	# (The modern districts' towers and blocks, Dec 14: nearly every one stood in the same sandstone
+	# or cream plaster, one beige city, where Abu Dhabi's and Al-Olaya's are white, bare grey concrete
+	# and silver metal cladding as much as sand-coloured stone. Of the sandstone towers two in five
+	# now silver cladding and three in ten grey concrete; of the cream blocks three in ten concrete.
+	# Chosen by place, as above.)
+	if String(data.get("style", "")) == "gulf_modern":
+		for b: Dictionary in own:
+			var was := String(b.get("look", ""))
+			if was not in ["stone", "cream"] or not String(b.get("name", "")).is_empty() or String(b["kind"]) not in ["house", "commercial"]:
+				continue
+			b["look"] = modern_look(was, int(b.get("levels", 1)), b["poly"][0])
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -461,6 +472,13 @@ static func look(name: String, mat: Material) -> Material:
 	# flaked rock across Deira.)
 	if name == "white":
 		return MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.98, 0.94), "", 0.7)
+	# (Bare grey concrete: the scan's own yellow taken out, a cool tint and less colour, as the
+	# modern style's own walls.)
+	if name == "concrete":
+		return MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.88, 0.92, 1.0), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.4, 0.55)
+	# (Silver aluminium cladding: the smooth plaster, lighter and cooler, nearly without colour.)
+	if name == "cladding":
+		return MapKit.building("grey_plaster_03", 3.0, "1k", Color(0.95, 1.0, 1.0), "", 0.25, 0.0, Color(0.88, 0.88, 0.88), 0.2, 0.3)
 	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)
 
 
@@ -651,6 +669,18 @@ static func _court_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: V
 ## The glass towers' wall (gulf_glass.gdshader), one material for them all; its mean colour for
 ## the far proxies (CityMap._wall_mean reads "far_mean").
 static var _glass: ShaderMaterial
+## A modern district's tower or block finish for the old one `was` ("stone" or "cream"), chosen by
+## the place of its first corner `first` ([x, z]): a sandstone tower (TOWER_LEVELS and up) two in five
+## "cladding", three in ten "concrete"; a cream block three in ten "concrete"; else as it was.
+static func modern_look(was: String, levels: int, first: Array) -> String:
+	var pick := posmod(hash(Vector2i(roundi(float(first[0]) * 3.0), roundi(float(first[1]) * 3.0))), 20)
+	if was == "stone" and levels >= TOWER_LEVELS:
+		return "cladding" if pick < 8 else ("concrete" if pick < 14 else was)
+	if was == "cream":
+		return "concrete" if pick < 6 else was
+	return was
+
+
 static func glass_wall() -> ShaderMaterial:
 	if _glass == null:
 		_glass = ShaderMaterial.new()
