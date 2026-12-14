@@ -182,6 +182,22 @@ static func soldier_far(level: int) -> float:
 const KIT_FAR := 90.0
 
 
+## On tier `level`, other soldiers farther than this (m) are drawn as FarCrowd's plain figures (all
+## in one draw) instead of their own bodies (some 16 draws each), their kit only nearer than
+## kit_far, and they cast shadows only nearer than shadow_from. The owner's phone drew 730 calls a
+## frame at 10 fps (Dec 14); on a phone's driver each call costs the processor, and the soldiers were
+## most of them.
+const CROWD_FROM := [35.0, 50.0, 70.0, 70.0]
+const KIT_FROM := [25.0, 45.0, KIT_FAR, KIT_FAR]
+const SOLDIER_SHADOW_FROM := [20.0, 30.0, 38.0, 38.0]
+static func crowd_from(level: int) -> float:
+	return CROWD_FROM[clampi(level, 0, CROWD_FROM.size() - 1)]
+static func kit_far(level: int) -> float:
+	return KIT_FROM[clampi(level, 0, KIT_FROM.size() - 1)]
+static func soldier_shadow_from(level: int) -> float:
+	return SOLDIER_SHADOW_FROM[clampi(level, 0, SOLDIER_SHADOW_FROM.size() - 1)]
+
+
 ## The soldier body's level-of-detail bias on tier `level` (NimrModel.LOD_BIAS on the top tiers):
 ## lower picks its simpler levels sooner. The body is 82k triangles up close; on the owner's phone
 ## (Dec 14: 10 fps, 730 draw calls) the soldiers were most of the frame's triangles. Up close the

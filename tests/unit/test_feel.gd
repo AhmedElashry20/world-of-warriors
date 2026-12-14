@@ -223,3 +223,11 @@ func test_swimming_treads_still_and_strokes_moving() -> void:
 	check(stroke > 0.4 and stroke < tread, "swimming: lying along the surface, less deep (%.2f m)" % stroke)
 	check(SoldierModel.swim_sink(0.5, 0.0) < tread * 0.6, "going in: eased, not dropped")
 	check(ResourceLoader.exists(SoldierModel.UAL["swim"]) and ResourceLoader.exists(SoldierModel.UAL["tread"]), "the swim clips baked")
+
+
+func test_far_soldiers_shadow_edge_by_tier() -> void:
+	# On the low tier the edge comes nearer (Quality.soldier_shadow_from), held either side as well.
+	var edge := Quality.soldier_shadow_from(Quality.LOW)
+	check(edge < SoldierModel.SHADOW_FROM, "low: nearer")
+	check(SoldierModel.shadow_off((edge + 1.0) * (edge + 1.0), false, edge), "low: past it none")
+	check(not SoldierModel.shadow_off((edge - 1.0) * (edge - 1.0), false, edge) and SoldierModel.shadow_off((edge - 1.0) * (edge - 1.0), true, edge), "low: held either side")

@@ -9,6 +9,13 @@ extends Node
 const STREET := [Vector3(-178.9, 0.0, -166.6), -133.0]
 
 var _where := "street"
+var _line: Array = []
+
+
+func _process(_delta: float) -> void:
+	for e: Array in _line:
+		if is_instance_valid(e[0]):
+			(e[0] as Node3D).global_position = e[1]
 
 
 func _ready() -> void:
@@ -53,6 +60,19 @@ func _run() -> void:
 			var f := NetInput.new()
 			f.yaw = yaw
 			return f
+		# (--wow-draw-line: the other players stood in a line ahead, 8 m off and 5 m apart, so the
+		# soldiers' cost is measured at the same distances every run.)
+		if GameState.cli.has("draw-line"):
+			var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw))
+			var side := Vector3(ahead.z, 0.0, -ahead.x)
+			var i := 0
+			for id in r.players:
+				var p: Node3D = r.players[id]
+				if p == me:
+					continue
+				_line.append([p, at + ahead * (8.0 + 5.0 * i) + side * (2.0 if i % 2 == 0 else -2.0)])
+				i += 1
+			print("DRAW line: %d soldiers from 8 to %d m" % [_line.size(), 8 + 5 * (i - 1)])
 		for i in 30:
 			await get_tree().process_frame
 	var kinds := {}

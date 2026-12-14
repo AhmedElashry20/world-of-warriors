@@ -4861,11 +4861,14 @@ func _far_figures() -> void:
 	var eye := cam.global_position
 	var me := multiplayer.get_unique_id()
 	var far: Array = []
+	# (Nearer on the lower tiers: Quality.crowd_from.)
+	var near := minf(DETAIL_FAR, Quality.crowd_from(Settings.graphics))
+	var near_sq := near * near
 	for id in players:
 		var p: NetPlayer = players[id]
 		if id == me or p == local_player:
 			continue
-		var away := p.global_position.distance_squared_to(eye) > DETAIL_FAR * DETAIL_FAR
+		var away := p.global_position.distance_squared_to(eye) > near_sq
 		var shown := not away and not GameState.cli.has("others-hidden")
 		if p.visible != shown:
 			p.visible = shown

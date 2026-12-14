@@ -436,8 +436,9 @@ var _shadows_off := false
 
 
 ## Whether a body this far (squared metres) off casts no shadow, given whether it cast none so far.
-static func shadow_off(dist_sq: float, was_off: bool) -> bool:
-	var edge := SHADOW_FROM - (SHADOW_HYSTERESIS if was_off else 0.0)
+## (`from`: the edge, nearer on the phone's tiers: Quality.soldier_shadow_from.)
+static func shadow_off(dist_sq: float, was_off: bool, from := SHADOW_FROM) -> bool:
+	var edge := from - (SHADOW_HYSTERESIS if was_off else 0.0)
 	return dist_sq > edge * edge
 
 
@@ -479,7 +480,7 @@ func _process(delta: float) -> void:
 ## Past SHADOW_FROM the body and its kit stop casting shadows (as they were nearer); a body whose
 ## shadow alone is drawn (one's own, seen from the eyes: NetPlayer's "cast_was") is left alone.
 func _far_shadows(dist_sq: float) -> void:
-	var off := shadow_off(dist_sq, _shadows_off)
+	var off := shadow_off(dist_sq, _shadows_off, minf(SHADOW_FROM, Quality.soldier_shadow_from(Settings.graphics)))
 	if off == _shadows_off or _shadow_casters.is_empty():
 		return
 	_shadows_off = off
@@ -515,7 +516,7 @@ func _wear_nimr(avatar: Node3D) -> void:
 		if mi.name == "NimrDetail":
 			mi.visibility_range_end = minf(far, DETAIL_FAR) if far > 0.0 else DETAIL_FAR
 		else:
-			mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+			mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.kit_far(Settings.graphics))
 		if mi.name == "NimrBody":
 			mi.lod_bias = Quality.body_lod_bias(Settings.graphics)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:

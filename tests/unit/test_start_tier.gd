@@ -33,3 +33,19 @@ func test_soldier_body_detail_by_tier() -> void:
 	for level in 4:
 		check(Quality.body_lod_bias(level) <= NimrModel.LOD_BIAS + 0.00001, "tier %d not above NIMR's own" % level)
 	check(PlaneHold.SITTER_LOD_BIAS < Quality.body_lod_bias(Quality.LOW), "the plane's seated riders simplest of all")
+
+
+func test_soldiers_lighter_on_the_low_tiers() -> void:
+	# The phone's tiers show other soldiers as the far crowd's plain figures sooner, their kit and
+	# their shadows only nearer; the top tiers as before; every tier in order low <= medium <= high.
+	for level in 3:
+		check(Quality.crowd_from(level) <= Quality.crowd_from(level + 1), "crowd from %d in order" % level)
+		check(Quality.kit_far(level) <= Quality.kit_far(level + 1), "kit %d in order" % level)
+		check(Quality.soldier_shadow_from(level) <= Quality.soldier_shadow_from(level + 1), "shadow %d in order" % level)
+	check(Quality.crowd_from(Quality.HIGH) >= (load("res://scenes/range/range.gd").DETAIL_FAR as float), "high draws bodies as far as before")
+	check(is_equal_approx(Quality.kit_far(Quality.ULTRA), Quality.KIT_FAR), "ultra's kit as before")
+	check(Quality.crowd_from(Quality.LOW) < (load("res://scenes/range/range.gd").DETAIL_FAR as float), "low hands them to the crowd nearer")
+	# Kit and shadows never reach past where the body itself goes to the crowd.
+	for level in 4:
+		check(Quality.kit_far(level) <= Quality.crowd_from(level) or level >= Quality.HIGH, "kit %d within the body's reach" % level)
+		check(Quality.soldier_shadow_from(level) <= Quality.crowd_from(level), "shadow %d within the body's reach" % level)
