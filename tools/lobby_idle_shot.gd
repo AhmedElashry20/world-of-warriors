@@ -28,6 +28,17 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		# The stage's own view (the lobby's panels left out).
 		(stage.get("_view") as SubViewport).get_texture().get_image().save_png(_dir.path_join("lobby_%s.png" % name))
+	# The squad side by side (PUBG's end screen and squad lobby): four places, out of step.
+	var squad := LobbyStage.new()
+	squad.count = 4
+	squad.size = Vector2(1280, 720)
+	get_tree().root.add_child(squad)
+	for name: String in {"squad_a": 6.0, "squad_b": 18.0}:
+		await get_tree().process_frame
+		squad.set("_idle_t", float({"squad_a": 6.0, "squad_b": 18.0}[name]) - 1.2)
+		await get_tree().create_timer(1.2).timeout
+		await RenderingServer.frame_post_draw
+		(squad.get("_view") as SubViewport).get_texture().get_image().save_png(_dir.path_join("lobby_%s.png" % name))
 	var rs := RenderingServer
 	print("LOBBY draws %d prims %d" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])

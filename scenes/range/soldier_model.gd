@@ -1593,6 +1593,78 @@ var _has_pose := false
 ## the hands' IK let go: `pose_which` 0 the arms folded, 1 a hand talking.
 var pose := 0.0
 var pose_which := 0.0
+
+
+## The lobby's idle (the owner, Dec 14: "اللاعب واقف وشكله قديم"), as the phone shooters' lobbies
+## keep their soldiers alive: over LOBBY_CYCLE seconds he stands easy shifting his weight and
+## looking round (his manner's glances), checks his rifle (up, looked down at), puts it on his back
+## and folds his arms, talks with a hand, and takes it back. Called each frame with the lobby's
+## clock `t` (negative: still, at ease) and his place `variant` (0..3): each place out of step with
+## the others, his own sway and his own manner, as a squad stands side by side.
+func lobby_idle(t: float, variant := 0) -> void:
+	if manner.is_empty() or int(get_meta("lobby_variant", -1)) != variant:
+		set_meta("lobby_variant", variant)
+		manner = manner_for(variant + 7)
+	var b := lobby_beat(t, variant)
+	var armed: bool = b["armed"]
+	if bool(get_meta("lobby_armed", true)) != armed:
+		set_meta("lobby_armed", armed)
+		set_empty_handed(not armed)
+		set_carried(null if armed else (load(LOBBY_RIFLE) as WeaponData), null, null)
+	pose = b["pose"]
+	pose_which = b["which"]
+	side_bend = b["side"]
+	# Upright and easy, not the fight's ready stance (its knees bent, the chest turned over the
+	# gun); the chest turned so the rifle lies across the body, both hands on it (square on, the
+	# right arm reached out for it).
+	relaxed = 1.0 - float(b["raised"]) * 0.6
+	twist = LOBBY_EASE_TWIST * relaxed
+	animate(0.0, 0.0, float(b["pitch"]), 0.0, float(b["raised"]))
+
+
+const LOBBY_RIFLE := "res://data/weapons/rifle.tres"
+const LOBBY_CYCLE := 30.0
+## [from, to] seconds into the cycle: the rifle checked; the arms folded (the rifle on the back a
+## little inside it); the hand talking (inside the fold).
+const LOBBY_CHECK := [7.0, 10.5]
+const LOBBY_FOLD := [16.0, 24.0]
+const LOBBY_TALK := [20.0, 22.6]
+## How long the folded arms ease in or out (s).
+const LOBBY_POSE_EASE := 0.6
+## The rifle's raise standing easy (0 the low ready, 1 at the eye): a little up, across the body.
+const LOBBY_EASE_RAISED := 0.28
+## The chest's turn standing easy (radians), over the upright idle.
+const LOBBY_EASE_TWIST := -0.45
+## Each place's start in the cycle (s): no two of the squad doing the same at once.
+const LOBBY_PHASES := [0.0, 11.0, 4.5, 19.0]
+
+
+## The idle at `t` seconds for the place `variant` (t negative: still at ease): "raised" the rifle,
+## "pitch" the look (radians, + up), "side" the weight on one leg (side bend, radians), "pose" the
+## folded arms or the talk over all (0..1), "which" 0 folded, 1 talking, "armed" the rifle in hand.
+static func lobby_beat(t: float, variant := 0) -> Dictionary:
+	var out := {"raised": LOBBY_EASE_RAISED, "pitch": 0.0, "side": 0.0, "pose": 0.0, "which": 0.0, "armed": true}
+	if t < 0.0:
+		return out
+	var c := fposmod(t + float(LOBBY_PHASES[posmod(variant, LOBBY_PHASES.size())]), LOBBY_CYCLE)
+	# The weight from leg to leg, slowly (a sway of some 11 s, a little different each place).
+	var sway := 11.0 + 1.3 * posmod(variant, 4)
+	out["side"] = 0.035 * sin(c * TAU / sway)
+	var check := _lobby_bump(c, LOBBY_CHECK[0], LOBBY_CHECK[1], 0.7)
+	out["raised"] = lerpf(LOBBY_EASE_RAISED, 0.55, check)
+	out["pitch"] = -0.32 * check
+	out["side"] = float(out["side"]) * (1.0 - check)
+	out["pose"] = _lobby_bump(c, LOBBY_FOLD[0], LOBBY_FOLD[1], LOBBY_POSE_EASE)
+	out["which"] = _lobby_bump(c, LOBBY_TALK[0], LOBBY_TALK[1], 0.5)
+	out["armed"] = not (c > LOBBY_FOLD[0] + LOBBY_POSE_EASE * 0.5 and c < LOBBY_FOLD[1] - LOBBY_POSE_EASE * 0.5)
+	return out
+
+
+## 0 outside [from, to], 1 inside, eased in and out over `ramp` seconds.
+static func _lobby_bump(c: float, from: float, to: float, ramp: float) -> float:
+	if c <= from or c >= to:
+		return 0.0
+	return smoothstep(0.0, 1.0, minf((c - from) / ramp, (to - c) / ramp))
 ## In deep water (0..1, eased by the body: NetPlayer): the swim clips over everything, the weapon put
 ## away and the hands' IK let go. The stroke plays at its own pace times the swimming speed over
 ## SWIM_CLIP_SPEED (the clip's own travel, m/s), from the tread (still) to the stroke (moving) over

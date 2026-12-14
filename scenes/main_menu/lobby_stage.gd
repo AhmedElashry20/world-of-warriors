@@ -114,8 +114,6 @@ func _ready() -> void:
 			s.set_outfit(outfit)
 		world.add_child(s)
 		# Facing the camera (the model faces -Z), a little turned; side by side, LINE_GAP apart.
-		# Each his own manner (a lean, a tilt of the head, looks round now and then).
-		s.set("manner", s.manner_for(i + 7))
 		s.position.x = (i - (count - 1) * 0.5) * LINE_GAP
 		s.rotation.y = PI - deg_to_rad(18) + (i - (count - 1) * 0.5) * 0.12
 		soldiers.append(s)
@@ -175,84 +173,15 @@ func _process(dt: float) -> void:
 	_idle_t += dt
 	for i in soldiers.size():
 		var s: Node3D = soldiers[i]
-		if not s.has_method("animate"):
+		if not s.has_method("lobby_idle"):
 			continue
-		if count == 1 and not close:
-			_play_beat(s, beat(_idle_t))
-		else:
-			# A line-up, or the wardrobe's closer look: at ease, the rifle at the low ready.
-			_play_beat(s, beat(-1.0))
+		# Each place his own idle (the squad side by side, out of step); the wardrobe's closer look
+		# still, at ease.
+		s.lobby_idle(-1.0 if close else _idle_t, i)
 
 
-## The lone soldier's idle in the lobby (the owner, Dec 14: "اللاعب واقف وشكله قديم"), as the phone
-## shooters' lobbies keep their soldier alive: over a cycle of IDLE_CYCLE seconds he stands at ease
-## shifting his weight and looking round (his manner's glances), checks his rifle (up, looked down
-## at, turned), puts it on his back and folds his arms, talks with a hand, and takes it back.
-const IDLE_CYCLE := 30.0
-## [from, to] seconds into the cycle: the rifle checked; the arms folded (the rifle on the back
-## a little inside it); the hand talking (inside the fold).
-const CHECK := [7.0, 10.5]
-const FOLD := [16.0, 24.0]
-const TALK := [20.0, 22.6]
-## How long a pose eases in or out (s).
-const POSE_EASE := 0.6
-## The rifle's raise standing at ease (0 the low ready, 1 at the eye).
-const AT_EASE_RAISED := 0.28
-## The chest's turn standing easy (radians), over the upright idle.
-const AT_EASE_TWIST := -0.45
+## (The soldiers' idle in the lobby: SoldierModel.lobby_idle.)
 var _idle_t := 2.0
-
-
-## The idle at `t` seconds (negative: plain at ease): "raised" the rifle (0 the low ready),
-## "pitch" the look (radians, + up), "side" the weight on one leg (side bend, radians), "pose" the
-## folded arms or the talk over all (0..1), "which" 0 folded, 1 talking, "armed" the rifle in hand.
-static func beat(t: float) -> Dictionary:
-	var out := {"raised": AT_EASE_RAISED, "pitch": 0.0, "side": 0.0, "pose": 0.0, "which": 0.0, "armed": true}
-	if t < 0.0:
-		return out
-	var c := fposmod(t, IDLE_CYCLE)
-	# The weight from leg to leg, slowly (a sway of some 11 s).
-	out["side"] = 0.035 * sin(c * TAU / 11.0)
-	var check := _bump(c, CHECK[0], CHECK[1], 0.7)
-	# (At ease the rifle a little up, held across the body: at the full low ready over the upright
-	# idle the right arm hung out to the side, the gun off the hands.)
-	out["raised"] = lerpf(AT_EASE_RAISED, 0.55, check)
-	out["pitch"] = -0.32 * check
-	out["side"] = float(out["side"]) * (1.0 - check)
-	var fold := _bump(c, FOLD[0], FOLD[1], POSE_EASE)
-	out["pose"] = fold
-	out["which"] = _bump(c, TALK[0], TALK[1], 0.5)
-	out["armed"] = not (c > FOLD[0] + POSE_EASE * 0.5 and c < FOLD[1] - POSE_EASE * 0.5)
-	return out
-
-
-## 0 outside [from, to], 1 inside, eased in and out over `ramp` seconds.
-static func _bump(c: float, from: float, to: float, ramp: float) -> float:
-	if c <= from or c >= to:
-		return 0.0
-	return smoothstep(0.0, 1.0, minf((c - from) / ramp, (to - c) / ramp))
-
-
-var _rifle_data: WeaponData
-
-
-func _play_beat(s: Node3D, b: Dictionary) -> void:
-	var armed: bool = b["armed"]
-	if s.has_method("set_carried") and bool(s.get_meta("armed", true)) != armed:
-		s.set_meta("armed", armed)
-		if _rifle_data == null:
-			_rifle_data = load("res://data/weapons/rifle.tres")
-		s.set_empty_handed(not armed)
-		s.set_carried(null if armed else _rifle_data, null, null)
-	s.set("pose", b["pose"])
-	s.set("pose_which", b["which"])
-	s.set("side_bend", b["side"])
-	# Upright and easy, not the fight's ready stance (its knees bent, the chest turned over the gun).
-	s.set("relaxed", 1.0 - float(b["raised"]) * 0.6)
-	# (The chest turned so: the rifle across the body, both hands on it; facing square the right
-	# arm reached out for it.)
-	s.set("twist", AT_EASE_TWIST * float(s.get("relaxed")))
-	s.animate(0.0, 0.0, float(b["pitch"]), 0.0, float(b["raised"]))
 
 
 ## Turns the lone soldier by a finger's drag across the screen (`px` pixels; a full turn is
