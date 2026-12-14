@@ -313,5 +313,6 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | HUD icon atlas and weapon bar draw calls | IMPLEMENTED, TESTING | part 50: weapon bar 26 to 15, play HUD 2D 76 to 64-66; phone NOT VERIFIED |
 | HUD words grouped by glyph sheet (top bar, compass) | IMPLEMENTED, TESTING | part 51: op HUD 2D 71-76 to 67, tdm board 89 to 75; phone NOT VERIFIED |
 | Minimap dots and icons on the shared sheet | IMPLEMENTED, TESTING | part 52: ground HUD 2D 126 to 88, minimap 51 to 19; phone NOT VERIFIED |
+| Nearby list cards from the sheet; notes clear of the list | IMPLEMENTED, TESTING | part 53: nearby 13 to 10 (2 rows); red zone warning no longer over the list; phone NOT VERIFIED |
 | Screen sizes 16:9 and 4:3 (touch editor, weapon bar, goal line, buttons under the scoreboard) | IMPLEMENTED, TESTING | part 48; cloud shots at 1600x720, 1280x720, 1024x768; phone and tablet NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | IMPLEMENTED, TESTING | part 48: bar and tune panel clear at 20:9, 16:9, 4:3; numbers box at the foot; tablet NOT VERIFIED |

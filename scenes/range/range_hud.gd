@@ -116,6 +116,10 @@ var _perf: HudPerf
 var _ping: HudPing
 ## The corner where the messages and the wound notes are (_place_notes).
 var _notes: VBoxContainer
+## The list of things in reach on the phone, which the notes keep clear of.
+var _nearby: Control
+## The notes' width this frame (0: the usual), set by _place_notes.
+var _notes_w := 0.0
 
 
 func _ready() -> void:
@@ -334,6 +338,7 @@ func _ready() -> void:
 	var nearby := HudNearby.new()
 	nearby.session = session
 	root.add_child(nearby)
+	_nearby = nearby
 	# The district's name on arrival: a caption in the bottom corner on the start side (it was big
 	# in the middle at the top: the owner wanted it smaller, in a corner).
 	_place = CornerCaption.new()
@@ -620,7 +625,10 @@ func _show_center(p: NetPlayer) -> void:
 func _fit_note(label: Label) -> void:
 	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
 	var s := view.y / 720.0
-	var most := minf(NOTES_WIDTH * s, view.x * 0.3) - (NOTE_PAD.x * 2.0 + NOTE_BAND)
+	var most := minf(NOTES_WIDTH * s, view.x * 0.3)
+	if _notes_w > 0.0:
+		most = minf(most, _notes_w)
+	most -= NOTE_PAD.x * 2.0 + NOTE_BAND
 	label.custom_minimum_size.x = note_width(label, most)
 
 
@@ -709,11 +717,28 @@ func _place_notes() -> void:
 		else:
 			right = _minimap.position.x + _minimap.size.x
 			top = _minimap.position.y + _minimap.size.y + 12.0 * s
+	if _nearby and _nearby.visible:
+		var fit := notes_clear_of(_nearby.get_rect(), right, w, top, s)
+		w = fit.x
+		top = fit.y
+	# (The notes' words wrap to that width: _fit_note.)
+	_notes_w = w
 	_fit_note(_message)
 	_fit_note(_wound)
 	_notes.size = Vector2(w, 0.0)
 	_notes.reset_size()
 	_notes.position = Vector2(right - w, top)
+
+
+## The notes' width and top kept clear of the nearby list `list` (part 53: the red zone's warning
+## sat on the list's second row): narrower beside it while 150 px (at 720) are left, else under it.
+static func notes_clear_of(list: Rect2, right: float, w: float, top: float, s: float) -> Vector2:
+	if top >= list.end.y or right - w >= list.end.x + 10.0 * s or right <= list.position.x:
+		return Vector2(w, top)
+	var room := right - (list.end.x + 10.0 * s)
+	if room >= 150.0 * s:
+		return Vector2(minf(w, room), top)
+	return Vector2(w, list.end.y + 8.0 * s)
 
 
 ## The help in the bottom-left corner (the owner, Nov 27: "the writing when the game starts in the
