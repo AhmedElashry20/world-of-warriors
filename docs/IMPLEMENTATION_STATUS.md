@@ -62,3 +62,9 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
   - Beirut: capucins 303/807k → 289/622k; banques 314/837k → 302/710k; emir_bechir 282/1225k → 268/1131k; foch unchanged (1.2M).
   - Amman: faisal 278/1019k → 267/898k; king_ghazi 217/948k → 202/774k; roofs 242/843k → 232/647k.
   - From the plane: within 2%. Street-view maximum now 302 draw calls (Beirut banques).
+| Facade openings cast shadows only near: a shadows-only copy of each facade chunk to 90 m (`DamasceneStyle.near_facade_shadows`) | IMPLEMENTED, TESTING |
+
+- Near-only facade shadows, street views (draw calls / primitives), before → after:
+  - Beirut: foch 272/1190k → 274/868k; capucins 305/643k → 283/496k; banques 315/729k → 301/649k; emir_bechir 266/1112k → 265/1044k.
+  - Damascus: via_recta 153/535k → 151/484k; roofs 223/739k → 224/653k; hamidiyya 220/682k → 219/641k.
+  - Turning the openings' shadows off entirely saved 27-38% but lost the balconies' shadows on sunlit walls: rejected.

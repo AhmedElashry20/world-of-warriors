@@ -50,6 +50,7 @@ static func _aged(m: ShaderMaterial, ao: float, streaks: float) -> ShaderMateria
 ## roofs, Damascus's covered souqs. Counts left as the map's metadata (for tests and tools).
 static func dress(map: CityMap) -> void:
 	close_worship(map)
+	map.facades_done.connect(func() -> void: map.set_meta("facade_shadow_copies", near_facade_shadows(map)), CONNECT_ONE_SHOT)
 	map.set_meta("tiled_roofs", tiled_roofs(map))
 	map.set_meta("souq_vault_bays", souq_vaults(map))
 	map.set_meta("roof_slabs", roof_slabs(map))
@@ -2651,3 +2652,24 @@ static func _segment_grid(map: CityMap) -> Dictionary:
 const FACADE_REACH := 120.0
 static func facade_reach(d: float) -> float:
 	return FACADE_REACH if d <= 0.0 else minf(d, FACADE_REACH)
+
+
+## The windows' frames, shutters, balconies and mashrabiyas cast their shadows only near: each facade
+## chunk's mesh is drawn again for the shadows alone to FACADE_SHADOW_REACH (the distance to its
+## 100 m chunk's middle: the chunk you stand in and the ones round it), and the chunk itself casts
+## none. Their shadows past that are a few texels of the far cascades, and every cascade drew the
+## whole chunk again: 0.4-0.5 million of Beirut's 0.7-1.2 million triangles a street view (Dec 14).
+const FACADE_SHADOW_REACH := 90.0
+static func near_facade_shadows(map: CityMap) -> int:
+	var made := 0
+	for mi: GeometryInstance3D in map._near_facades:
+		if not mi is MeshInstance3D or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		var sh := MeshInstance3D.new()
+		sh.mesh = (mi as MeshInstance3D).mesh
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		sh.visibility_range_end = FACADE_SHADOW_REACH
+		mi.add_child(sh)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		made += 1
+	return made
