@@ -12,13 +12,14 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | # | Item | Owner | Status | Evidence / note |
 |---|---|---|---|---|
 | 1 | Plane intro: seated in the hold away from the city, rear doors open on screen, run down the ramp and jump near the city | lead | TESTING (NOT VERIFIED on phone) | e58251d1; op tests 70/0; renders `world-of-warriors-renders/plane-hold-2026-12-14/` |
+| 1b | Squad boarding the plane before the loading screen (owner, Dec 14) | lead + UI | TESTING (NOT VERIFIED on phone) | `scenes/range/boarding_scene.gd`, `GameState.go_boarding`, Settings toggle; unit test_boarding_scene; renders `2026-12-14-day/boarding/` |
 | 2 | Death box with a loot button on every killed player | lead | TESTING (NOT VERIFIED on phone) | e58251d1: crates kept (not pruned at 20, no expiry), placed on the ground under an airborne victim; op tests |
-| 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED (not merged when written) | feature/ui |
-| 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED (not merged when written) | feature/ui |
+| 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED | merged to main 2026-12-14 |
+| 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED | merged to main 2026-12-14 |
 | 5 | Outfits in each city's camo + wardrobe (tactical / civilian, helmet, armour) | soldiers | IN PROGRESS | feature/soldiers |
 | 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | IMPLEMENTED | 2026-12-14: war mode open in the lobby; 5 chapters per city, each at a different landmark (`core/match/war_campaign.gd`, `CityMap.landmark_index`); progress saved; story text per chapter. Other "coming soon" modes still locked. NOT VERIFIED on phone |
 | 7 | Lobby rebuilt: lit stage, idle poses, slow camera, squad, wardrobe outfit, ambient effects | UI + soldiers | IN PROGRESS | feature/ui phase 1 |
-| 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help overlay still shows on touch in renders |
+| 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help line is hidden on touch (`range_hud.gd`, `TouchControls.wanted()`); the cloud renders are desktop runs, so it shows there only |
 | 9 | Third person by default, first person toggle, ADS stays first person, choice saved | lead | TESTING (NOT VERIFIED on phone) | e58251d1; `Settings.third_person` |
 | 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/` |
 | 11 | In-game credits screen (CC BY attribution) | UI | IMPLEMENTED | Settings → General → Credits, from `data/credits.json` (98 entries); render menu_credits.png. NOT VERIFIED on phone |
@@ -222,8 +223,6 @@ Checklist (statuses as the owner's governance rules, 2026-12-14):
 
 Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.
 
-| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
-| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
 
 | 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
 
@@ -310,7 +309,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Lobby look: closer framing, distance haze, lens (fake depth of field), vignette, Start plate | IMPLEMENTED, TESTING | part 43; 171 draw calls (cloud); phone NOT VERIFIED |
 | War chapter briefing on the loading screen; arrival card with the objective | IMPLEMENTED, TESTING | part 44 |
 | Performance box on by default (match and lobby) | IMPLEMENTED, TESTING | part 45; for the owner's phone numbers |
-| Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the boarding scene itself is the lead's (NOT STARTED on this branch) |
+| Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the lead's boarding scene merged 2026-12-14 and checked end to end in a cloud run (full screen, Skip shown, on to the loading screen); phone NOT VERIFIED |
 | Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
 | End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
 | Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
