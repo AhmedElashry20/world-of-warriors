@@ -832,3 +832,27 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 - Status: IMPLEMENTED, run_tests 714/0. Amman's walls and monuments in dressed limestone ashlar (assets/textures/damascene_amman_ashlar, ambientCG Bricks008, CC0), tinted cream (DamasceneStyle.AMMAN_TINT). Same draw calls and primitives (king_ghazi 225/662k, faisal 282/656k).
 - Rejected: rough "tubzeh" stone (ambientCG Bricks084): its outlines read as crazy paving up close.
 - Report: world-of-warriors-docs/reports/damascene-phase3-part9.md
+
+## Maghrebi district part 9: border stones round the squares (2026-12-14)
+
+Part 8's paved squares met the sett lanes in a bare straight cut (M13). Each square now has a low border stone
+(0.32 m wide, 4 cm over its paving, grey stone, in runs of up to 4 m with a joint between) just inside its edge.
+It is broken where a street or footway crosses the edge, and left out where the square meets another square or a
+car park. A first try kerbed every edge: two squares side by side in Place des Martyrs got two parallel kerbs in
+the middle of the paving, which read as planks lying on the ground. Drawn with the district's furniture (no
+collision; a man steps over 10 cm).
+
+Measurements (cloud, 1280x720, low tier, software GL; mean of two runs; noise up to 16 dc):
+
+| View | Slabs (part 8) | With border stones |
+|---|---|---|
+| Algiers martyrs | 233 dc / 517k | 247 dc / 530k |
+| Algiers martyrs2 | 192 dc / 441k | 198 dc / 444k |
+| Algiers martyrs3 | 226 dc / 471k | 237 dc / 479k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Border stones round the squares | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |

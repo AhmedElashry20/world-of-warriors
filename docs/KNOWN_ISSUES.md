@@ -182,7 +182,7 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M10 | Parked cars in the car parks cost up to +275k primitives and +84 draw calls in the worst Tripoli view (standing in the big car park); a shared lower-detail step for the real car models would cut it | OPEN (shared code, lead; see maghrebi-proposal-shared-render-cost) | `SPOT square_open`, part 6 |
 | M11 | Tripoli's Martyrs' Square lies mostly outside the play box, and Algiers' car parks are small and irregular (2 to 11 bays inside the box); squares keep the district's setts, no paving of their own | OPEN (look) | `data/maps/*_plazas.json`, part 6 |
 | M12 | On the low tier, car park cars past 50 m were not drawn but still blocked shots and movement (past 110 m on every tier). Part 7b: drawn as two painted boxes to 160 m, like the street cars. The heaviest low view is still +30 draw calls and +71k primitives over no car parks | FIXED (visibility, part 7b); cost OPEN until M10 | `SPOT square_open` at `--wow-gfx=0`, parts 7, 7b |
-| M13 | A paved square meets the sett lanes in a straight cut with no kerb or border stone | OPEN (look) | `algiers_phase3_square_paving_before_after.jpg`, part 8 |
+| M13 | A paved square met the sett lanes in a straight cut with no kerb or border stone. Part 9: a low border stone round each square (+6 to +14 draw calls in Place des Martyrs, within noise of 16) | FIXED (part 9), NOT VERIFIED on phone | `algiers_phase3_square_kerbs_before_after.jpg`, parts 8, 9 |
 
 Each team part adds its own section; append, don't rewrite.
 
