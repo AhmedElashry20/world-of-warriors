@@ -159,3 +159,19 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Low tier only: from 160 m (instead of the tier's 260 m) these districts show the buildings' proxies, one painted mesh a chunk, in place of their facades. The proxies share the buildings' footprints and heights, so cover and sightlines keep their shapes, but small facade relief (balconies, frames) past 160 m isn't drawn on the low tier.
 - The godot-demo-projects `3d/visibility_ranges` approach (visibility_parent, MIT) was looked at for this and not integrated: the city already builds its own far level (the proxies, faded in by the skyline shader past `detail_distance`), so the same effect came from moving that distance; a second HLOD tree would duplicate meshes and draw calls.
 - Cover in the modern districts is measured on the ground plan (tools/cover_exposure.gd: distance from each open point to the nearest wall, parked car or cover group), not by line-of-sight rays; long straight boulevards still give long sightlines along them, as the real streets do. Not yet checked in a played match with bots.
+
+| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). Release blocker; owner: UI | grep of `scenes/`, `ui/` for a credits screen: none |
+
+- Old Cairo's lanes and squares (al-Muizz, al-Mashhad) are wide open cobbles with little cover and long sightlines. More cover means more props (more triangles), so it waits for phone numbers.
+
+- **Long sightlines with no cover yet:** wide boulevards such as Beirut's Syria Street and Amman's King Faisal Street. Their cover is parked cars and barriers only.
+
+## Maghrebi district: Tripoli and Algiers (2026-12-14)
+
+| # | Issue | Status | Evidence |
+| M1 | Phone frame time in Tripoli and Algiers never measured | OPEN | only cloud software-GL numbers (IMPLEMENTATION_STATUS, maghrebi section) |
+| M2 | Shared building openings (`openings.gdshader`: shutters, grilles, balconies) are the largest kind in the old cities on low: 60-170k triangles a view | OPEN (shared code, lead) | `WOW_SPOT_ABLATE=1` on `tripoli` plane_high, daruj, roofs |
+| M3 | Interiors (`furniture.gdshader`) cost 43-49k triangles in old-city street views where no interior is visible | OPEN (shared code, lead) | ablation, Tripoli arch, arch_up, decumanus |
+| M4 | `SkyProxy` far city costs up to 128k triangles in street views (castle, arch_up) | OPEN (shared code, lead) | ablation |
+| M5 | An unnamed dynamic node (`@Node3D@` with about 120 mesh children, 22k triangles, ~120 draw calls) shows in some views and not others | OPEN, cause not identified | ablation, Tripoli shatt and arch_up (after run) |
+| M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |

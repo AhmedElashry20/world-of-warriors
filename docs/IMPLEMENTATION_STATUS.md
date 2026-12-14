@@ -215,3 +215,51 @@ Checklist (statuses as the owner's governance rules, 2026-12-14):
 | Cover and sightlines (open ground near cover; barriers on wide pavements, more square cover) | TESTING | part 15: open ground over 12 m from cover, Abu Dhabi 31.5% to 17.2%, Al-Olaya 19.7% to 14.4%, Al-Hamra 25.4% to 13.8% (old Riyadh 16.5%); not yet played on the phone |
 
 Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.
+
+| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
+| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
+
+| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
+
+## Maghrebi district: Tripoli and Algiers (phase 3, 2026-12-14)
+
+Branch `district/maghrebi`. Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone** (cloud software-GL numbers only).
+Khartoum belongs to the cairene district, not this one.
+
+What changed (one file, `scenes/maps/styles/maghrebi.gd`):
+- The seafront and the boulevards (Tripoli's corniche, sea wall, rocks, old harbour quay and boats; both cities' paved,
+  tree-lined boulevards) were committed in `CityMap.FLAT_CHUNK` squares of 600 m. Godot measures a visibility range
+  from the mesh's centre, so a 600 m square was either drawn whole, far end included, or not at all: 140-190k
+  triangles on the corniche views, 143k seen from inside Tripoli's old streets behind the houses. Now in
+  `SEA_CHUNK` squares of 120 m.
+- Each square is two meshes: the ground (paving, sea wall, quay, boats, street trees) to the tier's detail distance
+  as before (260 m on low), and the small furniture (benches, lamps, bins, kiosks with their tables, rocks, crates
+  and nets) in `SeafrontProps_*` to half that, 160 m at most (130 m on low), with a 10 m margin.
+- Nothing else touched: same models, same materials, same collision (the colliders stay in the one `Seafront` body).
+
+Measured: `godot --rendering-method gl_compatibility ... -- --wow-host --wow-bots=0 --wow-gfx=0 --wow-map=<city>
+--wow-spot-shots=<dir>,<tag>` with `WOW_SPOT_ABLATE=1`, 1280x720, llvmpipe (4 cores). Before = `6084f26`,
+after = this branch. Primitives per frame (the whole frame), and the seafront's own share from the ablation:
+
+| City | View | Primitives before → after | Seafront's share before → after | Render ms (software GL, relative) |
+| Tripoli | corniche | 604k → 437k | 189k → 31k | 201 → 173 |
+| Tripoli | corniche2 | 601k → 467k | 142k → 33k | 195 → 188 |
+| Tripoli | corniche_side | 532k → 416k | 165k → 46k | 153 → 144 |
+| Tripoli | corniche_sea | 583k → 478k | 157k → 27k | 188 → 185 |
+| Tripoli | decumanus (old city) | 558k → 457k | 143k → 29k | 183 → 199 (noise) |
+| Algiers | ketchaoua | 697k → 566k | 99k → 0 | 207 → 180 |
+| Algiers | hamidouche | 683k → 551k | 38k → 0 | 199 → 164 |
+| Algiers | arbadji | 742k → 618k | 51k → 0 | 207 → 183 |
+| Algiers | hahad | 480k → 451k | 72k → 15k | 290 → 194 |
+
+All views: Tripoli 19 views 8,374k → 7,828k primitives (−6.5%), mean render 187 → 179 ms; Algiers 14 views
+7,195k → 6,515k (−9.5%), mean 212 → 197 ms. Views away from the sea are unchanged, as expected. Draw calls per view
+move by ±20 between runs because of moving vehicles and an unnamed dynamic node (KNOWN_ISSUES, maghrebi section),
+so they are not compared here. Software GL timings are relative, not phone FPS.
+
+Screenshots (real game renders, before above, after below): `world-of-warriors-renders/tripoli/tripoli_phase3_lod_{corniche,corniche2,decumanus}_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_lod_{ketchaoua,hamidouche,victory}_before_after.jpg`. No visible loss up close.
+
+| Seafront/boulevard chunking and furniture distance | TESTING (cloud), NOT VERIFIED on phone |
+| Terrain, interiors, cover and sightlines review for Tripoli and Algiers | NOT STARTED (next part, after the owner's review) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |

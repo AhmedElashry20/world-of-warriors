@@ -729,10 +729,20 @@ static func car_paints(city: String) -> Array:
 ## now and then a tea kiosk with plastic tables; a closed harbour's (smaller than HARBOUR_AREA) with
 ## a stone quay, iron bollards, crates and nets, and wooden fishing boats moored bow-in. Not where a
 ## street meets the bank or a house stands on it. Solid where it stands up (railing, benches,
-## kiosks, lamps, boats) on the server too; drawn in FLAT_CHUNK squares, SEA_FAR off at most.
+## kiosks, lamps, boats) on the server too; drawn in SEA_CHUNK squares, SEA_FAR off at most.
 const SEA_REACH := 30.0
 const SEA_STEP := 3.0
 const SEA_FAR := 520.0
+## The seafront's and boulevards' meshes in squares this wide, not CityMap.FLAT_CHUNK's 600 m: a
+## 600 m square was drawn whole whenever any corner of it was in range, its far end too (143k
+## triangles seen from Tripoli's old streets, Dec 14).
+const SEA_CHUNK := 120.0
+## The small furniture (benches, lamps, bins, kiosks and their tables, rocks, nets and crates) in
+## their own meshes, to this many metres at most, and half the tier's detail distance on a phone's
+## low tier: from farther they are a few pixels.
+const PROPS_FAR := 160.0
+## Each chunk's furniture tool, by its ground's tool (seafront() fills and empties it).
+static var _props := {}
 const PROMENADE_W := 5.0
 const COPING_W := 0.7
 const COPING_Y := 0.35
@@ -763,6 +773,24 @@ const BOAT_PAINT := [[Color(0.93, 0.93, 0.9), Color(0.14, 0.4, 0.66), Color(0.75
 	[Color(0.93, 0.9, 0.82), Color(0.75, 0.16, 0.12), Color(0.2, 0.2, 0.2)]]
 const BOAT_WOOD := Color(0.55, 0.4, 0.26, 0.2)
 const NETS := [Color(0.2, 0.36, 0.22), Color(0.85, 0.42, 0.12), Color(0.2, 0.3, 0.55)]
+
+
+## The tool the furniture of `st`'s chunk is drawn with (null on the server, where `st` is).
+static func _p(st: SurfaceTool) -> SurfaceTool:
+	return _props.get(st, st) if st else null
+
+
+## A chunk's tools: its ground's, and (in _props) its furniture's.
+static func _chunk_tool(tools: Dictionary, mid: Vector2) -> SurfaceTool:
+	var key := Vector2i(floori(mid.x / SEA_CHUNK), floori(mid.y / SEA_CHUNK))
+	if not tools.has(key):
+		var s2 := SurfaceTool.new()
+		s2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var s3 := SurfaceTool.new()
+		s3.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools[key] = s2
+		_props[s2] = s3
+	return tools[key]
 
 
 static func seafront(map: CityMap) -> Dictionary:
@@ -807,14 +835,7 @@ static func seafront(map: CityMap) -> Dictionary:
 					continue
 				k += 1
 				var hp := posmod(hash(Vector2i(roundi(mid.x * 2.0), roundi(mid.y * 2.0))), 1000003)
-				var key := Vector2i(floori(mid.x / CityMap.FLAT_CHUNK), floori(mid.y / CityMap.FLAT_CHUNK))
-				var st: SurfaceTool = null
-				if not map.server_only:
-					if not tools.has(key):
-						var s2 := SurfaceTool.new()
-						s2.begin(Mesh.PRIMITIVE_TRIANGLES)
-						tools[key] = s2
-					st = tools[key]
+				var st: SurfaceTool = null if map.server_only else _chunk_tool(tools, mid)
 				if harbour:
 					_quay_piece(map, st, body, p0, p1, d, n, k, hp, counts)
 				else:
@@ -824,17 +845,26 @@ static func seafront(map: CityMap) -> Dictionary:
 	if map.server_only:
 		return counts
 	var m := seafront_material()
+	# (The ground to the tier's detail distance, as the houses' windows: on a phone's low tier 260 m,
+	# not 520; the furniture to half that, PROPS_FAR at most.)
+	var far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
+	var near := minf(PROPS_FAR, far * 0.5)
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
-		st.set_material(m)
-		var mi := MeshInstance3D.new()
-		mi.name = "Seafront_%d_%d" % [key.x, key.y]
-		mi.mesh = st.commit()
-		# (To the tier's detail distance, as the houses' windows: on a phone's low tier 260 m, not
-		# 520; the plane's view as far as the others' details.)
-		mi.visibility_range_end = minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
-		map._detail_nodes.append(mi)
-		map.add_child(mi)
+		for part in 2:
+			var tool: SurfaceTool = st if part == 0 else _props[st]
+			tool.set_material(m)
+			var mesh := tool.commit()
+			if mesh.get_surface_count() == 0:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.name = ("Seafront_%d_%d" if part == 0 else "SeafrontProps_%d_%d") % [key.x, key.y]
+			mi.mesh = mesh
+			mi.visibility_range_end = far if part == 0 else near
+			mi.visibility_range_end_margin = 10.0
+			map._detail_nodes.append(mi)
+			map.add_child(mi)
+	_props.clear()
 	return counts
 
 
@@ -982,24 +1012,24 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 	for r in 3 + hp % 2:
 		var rr := posmod(hash(Vector3i(hp, r, 11)), 1000000)
 		var at := mid + d * ((float(rr % 100) / 100.0 - 0.5) * SEA_STEP) - n * (0.6 + float((rr / 100) % 26) / 10.0)
-		_rock(map, st, at, 0.4 + float((rr / 3000) % 55) / 100.0, rr)
+		_rock(map, _p(st), at, 0.4 + float((rr / 3000) % 55) / 100.0, rr)
 		counts["rocks"] += 1
 	if k % 8 == 0 and w >= 3.0:
-		_bench(map, st, mid + n * (COPING_W + 1.6), d3, n3)
+		_bench(map, _p(st), mid + n * (COPING_W + 1.6), d3, n3)
 	if k % 10 == 5:
-		_post_lamp(map, st, mid + n * (back - 0.35), d3, -n3)
+		_post_lamp(map, _p(st), mid + n * (back - 0.35), d3, -n3)
 	if k % 6 == 3:
 		var bin := mid + d * 1.0 + n * (back - 0.35)
-		_box(map, st, _v3(bin, y), d3, n3, Vector3(0.45, 0.8, 0.45), BIN_GREEN)
-		_box(map, st, _v3(bin, y + 0.8), d3, n3, Vector3(0.5, 0.06, 0.5), BIN_GREEN.darkened(0.3))
+		_box(map, _p(st), _v3(bin, y), d3, n3, Vector3(0.45, 0.8, 0.45), BIN_GREEN)
+		_box(map, _p(st), _v3(bin, y + 0.8), d3, n3, Vector3(0.5, 0.06, 0.5), BIN_GREEN.darkened(0.3))
 		if (hp / 7) % 3 == 0:
-			_bag(map, st, _v3(bin + n * 0.5 + d * 0.2, y), 0.22, Color(0.1, 0.1, 0.1))
+			_bag(map, _p(st), _v3(bin + n * 0.5 + d * 0.2, y), 0.22, Color(0.1, 0.1, 0.1))
 	if kiosk:
-		_kiosk(map, st, kc, d3, n3, hp)
+		_kiosk(map, _p(st), kc, d3, n3, hp)
 		# Its plastic tables out on the promenade toward the sea.
 		for j in 2:
 			var tc := mid + d * (float(j) * 2.6 - 1.3 + 0.0) + n * (COPING_W + w * 0.5)
-			_table(map, st, tc, d3, n3, hp + j * 31, j == 0)
+			_table(map, _p(st), tc, d3, n3, hp + j * 31, j == 0)
 
 
 ## A broken rock in the water: a squat, uneven eight-sided lump, its top `r` up out of the water.
@@ -1138,10 +1168,10 @@ static func _quay_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, p0: V
 		var cc := mid + n * 2.6
 		for j in 3:
 			var col: Color = [Color(0.16, 0.36, 0.62), Color(0.2, 0.5, 0.3), Color(0.85, 0.85, 0.82)][(hp + j) % 3]
-			_box(map, st, _v3(cc + d * (float(j) - 1.0) * 0.52, 0.05), d3, n3, Vector3(0.5, 0.3, 0.38), col)
+			_box(map, _p(st), _v3(cc + d * (float(j) - 1.0) * 0.52, 0.05), d3, n3, Vector3(0.5, 0.3, 0.38), col)
 			if j != 1:
-				_box(map, st, _v3(cc + d * (float(j) - 1.0) * 0.52, 0.35), d3, n3, Vector3(0.5, 0.3, 0.38), col.darkened(0.1))
-		_bag(map, st, _v3(cc + n * 0.8, 0.05), 0.42, NETS[hp % NETS.size()])
+				_box(map, _p(st), _v3(cc + d * (float(j) - 1.0) * 0.52, 0.35), d3, n3, Vector3(0.5, 0.3, 0.38), col.darkened(0.1))
+		_bag(map, _p(st), _v3(cc + n * 0.8, 0.05), 0.42, NETS[hp % NETS.size()])
 	if boat:
 		_boat(map, st, bc, -n3, d3, length, surface, hp)
 
@@ -1295,12 +1325,7 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, seg
 	counts["paved_m"] += SEA_STEP
 	if map.server_only:
 		return
-	var key := Vector2i(floori(mid.x / CityMap.FLAT_CHUNK), floori(mid.y / CityMap.FLAT_CHUNK))
-	if not tools.has(key):
-		var s2 := SurfaceTool.new()
-		s2.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tools[key] = s2
-	var st: SurfaceTool = tools[key]
+	var st := _chunk_tool(tools, mid)
 	# The paving from the road's edge to the houses (a little short of the walls, under their steps).
 	var e0 := p0 + n * (half + 0.1)
 	var e1 := p1 + n * (half + 0.1)
