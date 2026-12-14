@@ -22,6 +22,9 @@ const INTRO := "res://scenes/boot/intro.tscn"
 ## them jumping"). Built by the lead; until it is there, Start goes straight to the loading screen.
 ## Its scene calls finish_boarding() when it is over; a Skip button (BoardingSkip) is put over it.
 const BOARDING := "res://scenes/boarding/boarding.tscn"
+## The lead's boarding scene as a script (Dec 14 plan): `start(squad: Array)`, signal `finished`.
+const BOARDING_SCENE_TSCN := "res://scenes/range/boarding_scene.tscn"
+const BOARDING_SCRIPT := "res://scenes/range/boarding_scene.gd"
 ## Where the boarding goes on to: {"target": scene, "lines": the loading screen's lines}.
 var boarding_next := {}
 var _boarding_skip: CanvasLayer
@@ -727,18 +730,34 @@ func go_loading(scene_path: String, lines: Dictionary) -> void:
 
 ## To `scene_path` by way of the boarding scene (when there is one) and then the loading screen.
 ## --wow-no-boarding, or no boarding scene yet: straight to the loading screen.
-func go_boarding(scene_path: String, lines: Dictionary) -> void:
-	if not boarding_ready() or cli.has("no-boarding"):
+func go_boarding(scene_path: String, lines: Dictionary, squad: Array = []) -> void:
+	if not boarding_ready() or cli.has("no-boarding") or not Settings.boarding_scene:
 		go_loading(scene_path, lines)
 		return
 	boarding_next = {"target": scene_path, "lines": lines}
-	go_to(BOARDING)
+	get_tree().paused = false
+	var path := boarding_path()
+	var node: Node = (load(path) as PackedScene).instantiate() if path.ends_with(".tscn") else (load(path) as GDScript).new()
+	# Either way the scene ends: it calls finish_boarding() itself, or it sends `finished`.
+	if node.has_signal("finished"):
+		node.connect("finished", finish_boarding, CONNECT_ONE_SHOT)
+	get_tree().change_scene_to_node(node)
+	if node.has_method("start"):
+		node.call_deferred("start", squad)
 	_boarding_skip = BoardingSkip.make(finish_boarding)
 	get_tree().root.add_child(_boarding_skip)
 
 
+## The boarding scene there is: our .tscn, the lead's .tscn, or the lead's script alone; "" if none.
+static func boarding_path() -> String:
+	for p in [BOARDING, BOARDING_SCENE_TSCN, BOARDING_SCRIPT]:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+
 static func boarding_ready() -> bool:
-	return ResourceLoader.exists(BOARDING)
+	return boarding_path() != ""
 
 
 ## The boarding is over (its scene's end, or Skip): a short fade to black, then the loading screen.

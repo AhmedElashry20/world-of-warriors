@@ -306,5 +306,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Performance box on by default (match and lobby) | IMPLEMENTED, TESTING | part 45; for the owner's phone numbers |
 | Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the boarding scene itself is the lead's (NOT STARTED on this branch) |
 | Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
+| End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
+| Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
 | Kill feed polish (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |

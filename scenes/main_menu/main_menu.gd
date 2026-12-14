@@ -1198,6 +1198,15 @@ static func squad_slots(name: String, on_open: Callable) -> HBoxContainer:
 
 
 ## The player's name, from the latest good save ("New warrior" without one).
+## Who boards the plane (the boarding scene's `start(squad)`): you first with your outfit, then a
+## place for each mate the lobby's squad size holds.
+func boarding_squad() -> Array:
+	var out: Array = [{"name": _player_name(), "me": true, "outfit": Settings.outfit}]
+	for i in maxi(Settings.lobby_squad - 1, 0):
+		out.append({"name": "", "me": false, "outfit": {}})
+	return out
+
+
 func _player_name() -> String:
 	if GameState.saves:
 		for s in GameState.saves.list_slots():
@@ -1478,7 +1487,7 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	# The battle (the plane, the drop): the squad boards the plane first, then the loading screen
 	# (GameState.go_boarding; straight to it while there is no boarding scene).
 	if match_mode == "op":
-		GameState.go_boarding(GameState.RANGE, lines)
+		GameState.go_boarding(GameState.RANGE, lines, boarding_squad())
 	else:
 		GameState.go_loading(GameState.RANGE, lines)
 

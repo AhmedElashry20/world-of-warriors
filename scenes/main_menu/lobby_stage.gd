@@ -13,6 +13,9 @@ var soldier: Node3D
 ## How many soldiers stand on the stage (the results' team: up to four side by side, as PUBG's
 ## end screen puts the squad on a stage), their team's uniform, and all of them.
 var count := 1
+## A small strip (the results' squad line, part 46): the sun's shadow in one pass, not two
+## cascades; at 136 px high the second cascade's detail does not show.
+var strip := false
 var team := 0
 ## The player's own clothes (Outfits), worn by a lone soldier (the lobby); empty: the team's.
 var outfit := {}
@@ -106,7 +109,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	# Two cascades out to the fort, not four out to 100 m (Dec 14: the sun's shadow passes were
 	# 120 of the stage's 215 draw calls; the stage is 45 m deep).
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if strip else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = SUN_SHADOW_REACH
 	sun.directional_shadow_split_1 = 0.25
 	world.add_child(sun)

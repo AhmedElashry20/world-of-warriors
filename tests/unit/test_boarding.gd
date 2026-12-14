@@ -30,3 +30,16 @@ func test_perf_box_on_by_default() -> void:
 	check(fresh.get("perf_stats") == true, "the numbers shown from the start (v21)")
 	if fresh is Node:
 		fresh.free()
+
+
+func test_boarding_setting_on_by_default() -> void:
+	var fresh: Object = load("res://autoload/settings.gd").new()
+	check(fresh.get("boarding_scene") == true, "the boarding scene on until a player turns it off")
+	if fresh is Node:
+		fresh.free()
+
+
+func test_boarding_path_takes_either_scene() -> void:
+	var p := GameState.boarding_path()
+	check(p == "" or p in [GameState.BOARDING, GameState.BOARDING_SCENE_TSCN, GameState.BOARDING_SCRIPT], "ours, the lead's scene or the lead's script")
+	check(GameState.boarding_ready() == (p != ""), "ready only when one is there")

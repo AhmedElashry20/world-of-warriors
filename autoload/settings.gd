@@ -41,6 +41,9 @@ var debug_team_size := 0
 var max_fps: int = 0
 var shadows: bool = true
 var screen_shake: bool = true
+## The squad boarding the plane before a battle's loading screen (the owner, Dec 14), on by
+## default; off goes straight to the loading screen.
+var boarding_scene: bool = true
 ## The game's cost shown in the top line during a match (frame time, draw calls, triangles,
 ## video memory), so the numbers on a phone can be read off and reported.
 ## (On by default from v21, Dec 14: the owner could not find it, and his phone's numbers are what
@@ -200,6 +203,7 @@ func load_settings() -> void:
 		max_fps = 0
 	shadows = cf.get_value("video", "shadows", shadows) == true
 	screen_shake = cf.get_value("video", "screen_shake", screen_shake) == true
+	boarding_scene = cf.get_value("video", "boarding_scene", boarding_scene) == true
 	perf_stats = cf.get_value("video", "perf_box", perf_stats) == true
 	ping_shown = cf.get_value("video", "ping_shown", ping_shown) == true
 	sound_marks = cf.get_value("audio", "sound_marks", sound_marks) == true
@@ -278,6 +282,7 @@ func save_settings() -> void:
 	cf.set_value("video", "max_fps", max_fps)
 	cf.set_value("video", "shadows", shadows)
 	cf.set_value("video", "screen_shake", screen_shake)
+	cf.set_value("video", "boarding_scene", boarding_scene)
 	cf.set_value("video", "perf_box", perf_stats)
 	cf.set_value("video", "ping_shown", ping_shown)
 	cf.set_value("audio", "sound_marks", sound_marks)
@@ -380,6 +385,8 @@ func set_value(key: String, value: Variant) -> void:
 			shadows = bool(value)
 		"screen_shake":
 			screen_shake = bool(value)
+		"boarding_scene":
+			boarding_scene = bool(value)
 		"perf_stats":
 			perf_stats = bool(value)
 		"ping_shown":

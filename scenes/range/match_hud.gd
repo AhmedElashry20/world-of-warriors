@@ -289,6 +289,7 @@ func _ready() -> void:
 ## The names' row is kept out of the tree between results (taken off the stage, re-added): if the
 ## match is left meanwhile it is freed here (it leaked at every exit, "1 RID of type CanvasItem").
 func _exit_tree() -> void:
+	_hide_world(false)
 	if _stage_names and not _stage_names.is_inside_tree():
 		_stage_names.free()
 		_stage_names = null
@@ -455,6 +456,7 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 			_ending.visible = false
 			_ending_sound.stop()
 		_ending_clip = ""
+		_hide_world(false)
 		return
 	if _ending_clip == "":
 		_ending_clip = "none" if m.winner == TdmMatch.DRAW else ("win" if m.winner == mine else "lose")
@@ -474,6 +476,17 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 		if ResourceLoader.exists(path):
 			_ending.texture = load(path)
 			_ending.visible = true
+	# The end's picture covers the whole screen, opaque: the match world behind it is not drawn
+	# (part 46: about 650 of the end screen's 1,050 draw calls went to a world nobody saw).
+	_hide_world(_ending.visible and _ending.texture != null)
+
+
+## The match's own 3D off while something opaque covers the whole screen, back on after; the
+## results' squad stage is its own viewport and keeps drawing.
+func _hide_world(on: bool) -> void:
+	var vp := get_viewport()
+	if vp and vp.disable_3d != on:
+		vp.disable_3d = on
 
 
 ## The card over the game when your squad is out: your place big, out of how many, what came of
@@ -796,6 +809,7 @@ func _draw_score() -> void:
 			d.call()
 		_top_later.clear()
 		return
+	_top_later.clear()
 	var s := size.y / 720.0
 	var font := UITheme.font(true)
 	var at := Vector2(20, 42) * s
@@ -805,8 +819,8 @@ func _draw_score() -> void:
 		var col := FRIEND if k == 0 else ENEMY
 		var n: int = _score[k]
 		var fs := int(20 * s)
-		_score_panel.draw_string_outline(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col))
 		var bx := at.x + 40.0 * s
 		var bar := Rect2(bx, y + 8.0 * s, bar_w, 6.0 * s)
 		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
@@ -814,14 +828,18 @@ func _draw_score() -> void:
 		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar_w * clampf(float(n) / maxf(of, 1.0), 0.0, 1.0), bar.size.y)), col)
 	# The score to win at the bars' end, the clock under them.
 	var cap := int(13 * s)
-	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))
-	_score_panel.draw_string_outline(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
-	_score_panel.draw_string(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE)
+	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75)))
+	_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
+	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE))
 	if _left_line != "":
 		var lx := at.x + 56.0 * s
-		_score_panel.draw_string_outline(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45))
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45)))
 	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
+	# The words after every bar (part 46: a word between two bars broke the batch, 17 draw calls).
+	for d: Callable in _top_later:
+		d.call()
+	_top_later.clear()
 
 
 ## A combat operation's top of the screen, from this tick's state: the squad (you first, then
@@ -1110,8 +1128,8 @@ func _draw_team(at: Vector2, s: float) -> void:
 		var y := at.y + row * 22.0 * s
 		var state := team_state(p.alive, p.knocked, p.hp)
 		var name_col := FRIEND if state != "down" else Color(1, 1, 1, 0.4)
-		_score_panel.draw_string_outline(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), int(3 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), name_col)
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), int(3 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), name_col))
 		var bar := Rect2(at.x, y + 13.0 * s, w, 4.0 * s)
 		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
 		var col := Color(0.92, 0.9, 0.85)
@@ -1252,6 +1270,7 @@ func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
 		return
 	_stage = LobbyStage.new()
 	_stage.count = ids.size()
+	_stage.strip = true
 	_stage.team = mine
 	_stage.custom_minimum_size = Vector2(640, 136)
 	_stage_box.add_child(_stage)

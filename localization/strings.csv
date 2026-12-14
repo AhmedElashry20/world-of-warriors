@@ -441,6 +441,7 @@ settings.max_fps,Frame rate,عدد الإطارات
 settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
+settings.boarding_scene,Plane boarding scene,مشهد ركوب الطيارة
 settings.perf_stats,Show performance (FPS),اعرض الأداء (الفريمات)
 settings.ping_shown,Show ping,اعرض البنج
 settings.touch_preset,Sensitivity,الحساسية
