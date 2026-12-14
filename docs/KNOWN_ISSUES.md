@@ -9,3 +9,4 @@ Each area appends its own section; don't rewrite the others'.
 - Old Cairo's lanes and squares (al-Muizz, al-Mashhad) are wide open cobbles with little cover and long sightlines. More cover means more props (more triangles), so it waits for phone numbers.
 - Khartoum's big ground plane stays pale/grey whatever its tint (tried brown dry mud); kept on gravel sand. Possibly the lighting of the one 2-triangle plane.
 - Downtown's date palms are drawn to 250 m (shared city code, about 0.5 million triangles of trunks within that range before frustum culling).
+- Old Cairo lane cover (part 2): the spot-shot cameras stand on the street lines, which cover keeps off, so the nearest groups show 10–25 m away in the pictures. Bots have not been checked against the new cover in a match. NOT VERIFIED.

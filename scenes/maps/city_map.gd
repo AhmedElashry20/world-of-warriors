@@ -5547,6 +5547,10 @@ func _streets() -> void:
 	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
+	if String(data.get("style", "")) == "cairene":
+		# (Old Cairo's worn stone lanes, Downtown's and Khartoum's dustier roads: styles/cairene.gd.)
+		paved = CaireneStyle.paving(self, paved)
+		road = CaireneStyle.road(self, road)
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
