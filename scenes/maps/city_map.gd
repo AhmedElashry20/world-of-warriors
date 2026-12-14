@@ -8787,6 +8787,14 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			var gh := hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))
 			_place_cover(picks, body, spot, COVER_GROUPS[posmod(gh / 7, COVER_GROUPS.size())], float(posmod(gh / 11, 628)) / 100.0)
 			made += 1
+	# (Jeddah's open lots and wide crossings: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		for spot: Vector2 in HijaziStyle.open_ground(self):
+			var oh := hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))
+			var at := HijaziStyle.open_cover_place(self, spot, float(posmod(oh / 11, 628)) / 100.0)
+			if not at.is_empty():
+				_place_cover(picks, body, at[0], COVER_GROUPS[posmod(oh / 7, COVER_GROUPS.size())], at[1])
+				made += 1
 	return made
 
 

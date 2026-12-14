@@ -2533,3 +2533,65 @@ static func _shop_inside(st: SurfaceTool, base: Vector3, d: Vector3, o: Vector3,
 				Vector2(0.01, 0.01), Vector2.ZERO, false)
 			_wall_quad(st, c3 - d * 0.14, c3 + d * 0.14, BAY_H - 0.08 - tall3, BAY_H - 0.08, -o, col3.darkened(0.2),
 				Vector2(0.01, 0.01), Vector2.ZERO, false)
+
+
+
+## Cover on Al-Balad's open ground: the bare lots, the wide crossings and the ground by the
+## district's edges, where a player was over 8 m from anything to hide behind (5.7% of the open
+## ground, the worst 17 m; tools/cover_exposure.gd, 2026-12-14). The spots were picked once from
+## that measure (the most exposed first, each covering 7 m about it) and are checked again here
+## as the map is built: city_map sets a cover group on each that still fits (cover_fits) and
+## leaves it where it would stand across a doorway's way (on_a_door_way).
+const OPEN_SPOTS := {"jeddah": [
+	Vector2(-4, 328), Vector2(-172, -60), Vector2(204, -236), Vector2(-144, -20), Vector2(-208, -196),
+	Vector2(-164, 180), Vector2(-56, 196), Vector2(-200, -212), Vector2(-200, -156),
+	Vector2(288, 184), Vector2(-152, 116), Vector2(80, 292), Vector2(288, 128), Vector2(308, 184),
+	Vector2(-124, -164), Vector2(-80, 136), Vector2(260, 252), Vector2(288, 148), Vector2(312, 0),
+	Vector2(-128, -28), Vector2(-80, -132), Vector2(-36, 232), Vector2(276, 96), Vector2(-148, -4),
+	Vector2(-52, 80), Vector2(68, -152), Vector2(-196, -244), Vector2(-180, 20), Vector2(-48, 104),
+	Vector2(-44, 212), Vector2(-16, 200), Vector2(20, 308), Vector2(308, 308), Vector2(-236, 296),
+	Vector2(-212, -216), Vector2(-120, 48), Vector2(-96, 108), Vector2(-16, 304), Vector2(256, -204),
+	Vector2(-196, -188), Vector2(-72, 292), Vector2(-60, -200), Vector2(96, -236), Vector2(112, -92),
+	Vector2(196, -152), Vector2(212, -228), Vector2(280, 168), Vector2(280, 208), Vector2(280, 228),
+	Vector2(308, 268), Vector2(320, -24), Vector2(-176, -72), Vector2(-168, 316), Vector2(-164, -64),
+	Vector2(-156, 176), Vector2(-24, 272), Vector2(-16, 328), Vector2(48, 104), Vector2(192, -216),
+	Vector2(208, 220), Vector2(240, 88)]}
+
+
+static func open_ground(map: Node) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	for p: Vector2 in OPEN_SPOTS.get(String(map.get("city")), []):
+		if cover_fits(map, p):
+			spots.append(p)
+	return spots
+
+
+## A cover group fits at `p`: in the fighting area and out of the no-combat buildings, 2.5 m clear
+## of walls and water, off the bots' street lines, doorways and parked cars.
+static func cover_fits(map: Node, p: Vector2) -> bool:
+	if map.in_no_combat(Vector3(p.x, 0.0, p.y)) or map._near_street_line(p, 3.0) or map._by_a_door(p) or map._in_a_car(p, 3.0):
+		return false
+	var half: Vector2 = map.play_half()
+	var c: Vector2 = map._play_centre
+	if absf(p.x - c.x) > half.x - 2.0 or absf(p.y - c.y) > half.y - 2.0:
+		return false
+	for k in 8:
+		var q := p + Vector2.from_angle(k * TAU / 8.0) * 2.5
+		if map._in_building(q) or map._in_water(q):
+			return false
+	return not (map._in_building(p) or map._in_water(p))
+
+
+## Where and how a cover group at open-ground spot `p` stands clear of a doorway's way: [spot,
+## turn] (the spot, or one 4 m off it that still fits; the turn `turn`, or that a quarter at a time
+## more), or [] where none is. An open lot in Al-Balad is crossed by its houses' ways to the street.
+static func open_cover_place(map: Node, p: Vector2, turn: float) -> Array:
+	for off: Vector2 in [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]:
+		var at := p + off
+		if off != Vector2.ZERO and not cover_fits(map, at):
+			continue
+		for k in 4:
+			var t := turn + k * PI * 0.5
+			if not on_a_door_way(map, at, Vector2(cos(t), -sin(t))):
+				return [at, t]
+	return []
