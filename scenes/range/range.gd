@@ -506,6 +506,8 @@ var sound_marks := {}
 ## How far an enemy's steps are heard, by how they move (sprinting, walking, crouched, prone), and
 ## a shot.
 const STEPS_HEARD := {2.0: 32.0, -3.0: 22.0, -8.0: 12.0, -14.0: 6.0}
+## A step on a rug carries this share as far (RangeFx.STEP_GROUNDS "rug").
+const RUG_HEARD := 0.45
 const SHOT_HEARD := 120.0
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
@@ -7373,8 +7375,47 @@ func _reload_sounds() -> void:
 	_rl_total = maxf(_rl_total, w.reload_left)
 	var t := 1.0 - w.reload_left / maxf(_rl_total, 0.01)
 	for snd in ReloadAnim.sounds_between(_rl_was, t, _rl_empty):
-		_fx.play_2d(snd, -3.0)
+		_fx.play_2d(snd, -3.0, 0.0, w.data.reload_pitch)
 	_rl_was = t
+
+
+## Another soldier reloading near us is heard where they stand (the magazine out, in, the bolt),
+## and marked round the crosshair as a step is: a cue to push them. How far and how loud:
+## data/weapons/handling_sounds.json. Client only, from the reload each soldier's state carries.
+## id -> [reload time seen, progress last frame, from empty]
+var _remote_rl := {}
+## Remote reload sounds played (for tests): [id, sound].
+var remote_reload_heard: Array = []
+func _remote_reload_sounds() -> void:
+	if _fx == null or local_player == null:
+		return
+	var cfg := WeaponCatalog.handling_sounds()
+	var reach := float(cfg.get("remote_reload_reach", 22.0))
+	var db := float(cfg.get("remote_reload_db", -7.0))
+	var me := local_player.global_position
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p == local_player:
+			continue
+		var w := p.weapon
+		if not p.alive or w == null or w.data.reload_per_round or not w.is_reloading() \
+				or p.global_position.distance_squared_to(me) > reach * reach:
+			_remote_rl.erase(id)
+			continue
+		var s: Array = _remote_rl.get(id, [])
+		if s.is_empty():
+			s = [w.reload_left, -0.001, w.ammo == 0]
+			_remote_rl[id] = s
+		s[0] = maxf(float(s[0]), w.reload_left)
+		var t := 1.0 - w.reload_left / maxf(float(s[0]), 0.01)
+		var hands := p.global_position + Vector3.UP * (0.5 if p.prone else (0.9 if p.crouching else 1.2))
+		for snd in ReloadAnim.sounds_between(float(s[1]), t, bool(s[2])):
+			_fx.play_3d(snd, hands, db, 0.04, w.data.reload_pitch)
+			remote_reload_heard.append([id, snd])
+			if remote_reload_heard.size() > 32:
+				remote_reload_heard.pop_front()
+			_heard(id, hands, 0, reach)
+		s[1] = t
 
 
 ## The soldiers' shouts in the fight, in Arabic (VoiceLines; the owner, Nov 23): reloading, a frag
@@ -7583,6 +7624,7 @@ func _process_timed(dt: float) -> void:
 	_swim_sounds(dt)
 	_water_tint(dt)
 	_reload_sounds()
+	_remote_reload_sounds()
 	_show_throw_arc()
 	_death_cam(dt)
 	_brief_cam(dt)
@@ -7725,6 +7767,8 @@ func _footsteps() -> void:
 		s[1] -= stride
 		var on := _ground_name(pos)
 		var indoor := _indoors(pos)
+		if indoor and map is CityMap and (map as CityMap).on_rug(pos):
+			on = "rug"
 		# Running in sand kicks a little of it up (less on gravel, rock and grass, none on stone, road or in water).
 		var kick := RangeFx.step_dust(on)
 		if kick > 0.0 and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
@@ -7735,7 +7779,7 @@ func _footsteps() -> void:
 		if p == local_player:
 			db -= 18.0
 		else:
-			_heard(id, pos, 0, float(STEPS_HEARD.get(db, 20.0)))
+			_heard(id, pos, 0, float(STEPS_HEARD.get(db, 20.0)) * (RUG_HEARD if on == "rug" else 1.0))
 		_fx.step(pos, on, db, indoor)
 
 

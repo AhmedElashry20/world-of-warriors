@@ -128,3 +128,18 @@ func test_grenade_marks_and_flashes_are_pooled() -> void:
 	check_near(RangeFx.scorch_fade(RangeFx.SCORCH_TIME * 0.25), 0.5, "then fading", 0.001)
 	check_near(RangeFx.scorch_fade(0.0), 1.0, "gone", 0.001)
 	fx.free()
+
+
+func test_a_grenade_just_after_spawn_is_full_size() -> void:
+	# As the warm-up leaves a blast: tiny until its particles die.
+	var p := CPUParticles3D.new()
+	p.scale_amount_min = 0.001
+	p.scale_amount_max = 0.001
+	check(RangeFx.full_size(p), "a grenade going off then sizes its own system")
+	check(is_equal_approx(p.scale_amount_min, RangeFx.BLAST_SCALE.x) and is_equal_approx(p.scale_amount_max, RangeFx.BLAST_SCALE.y), "fire, smoke and dust at full size")
+	# Then the warm-up's end leaves that one burning: it is full size already.
+	check(not RangeFx.full_size(p), "the warm-up's end does not stop a grenade already burning")
+	p.free()
+	var src := FileAccess.get_file_as_string("res://scenes/range/range_fx.gd")
+	var boom := src.substr(src.find("func explosion("), 1600)
+	check(boom.contains("full_size(p)"), "every grenade sizes its system before letting it out")

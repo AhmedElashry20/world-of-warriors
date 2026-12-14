@@ -1,0 +1,21 @@
+{
+ "about": "Burst recoil pattern per weapon kind (WeaponSim.pattern_side). straight: shots that go straight up before the swing; width: how far the swing goes to the side, in units of the weapon's recoil_side; pace: how fast it swings (radians per shot); jitter: the random share of each side kick; climb: how much harder each shot climbs once the straight shots are spent. The side it swings to first comes from the weapon's id, so two rifles of one kind still differ. 'like' entries override by a word in the catalog row's description, the first that matches.",
+ "assault_rifle": {"straight": 3, "width": 0.9, "pace": 0.34, "jitter": 0.25, "climb": 1.0},
+ "smg": {"straight": 2, "width": 0.8, "pace": 0.55, "jitter": 0.4, "climb": 0.9},
+ "lmg": {"straight": 5, "width": 1.1, "pace": 0.2, "jitter": 0.2, "climb": 0.9},
+ "dmr": {"straight": 1, "width": 0.6, "pace": 0.5, "jitter": 0.3, "climb": 1.0},
+ "sniper": {"straight": 1, "width": 0.5, "pace": 0.5, "jitter": 0.3, "climb": 1.0},
+ "shotgun": {"straight": 1, "width": 0.6, "pace": 0.6, "jitter": 0.35, "climb": 1.0},
+ "pistol": {"straight": 2, "width": 0.7, "pace": 0.6, "jitter": 0.35, "climb": 1.0},
+ "like": {
+  "رشقات": {"straight": 3, "width": 0.6, "pace": 0.3, "jitter": 0.2},
+  "AK": {"straight": 2, "width": 1.15, "pace": 0.3, "climb": 1.1},
+  "M4": {"straight": 4, "width": 0.75, "pace": 0.36, "climb": 0.95},
+  "G3": {"straight": 2, "width": 0.95, "pace": 0.26, "climb": 1.15},
+  "بولباب": {"straight": 4, "width": 0.8, "pace": 0.42, "climb": 0.95},
+  "كاربين": {"straight": 3, "width": 0.85, "pace": 0.4, "climb": 1.0},
+  "Vector": {"straight": 4, "width": 0.5, "pace": 0.5, "jitter": 0.3, "climb": 0.8},
+  "UZI": {"straight": 1, "width": 1.0, "pace": 0.7, "jitter": 0.5},
+  "Mac10": {"straight": 1, "width": 1.1, "pace": 0.75, "jitter": 0.55, "climb": 1.0}
+ }
+}

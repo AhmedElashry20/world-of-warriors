@@ -360,3 +360,27 @@ Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl
 | Squad of four side by side, each out of step | TESTING | `lobby_idle` variant 0..3 (phases 0 / 11 / 4.5 / 19 s, own sway, own manner) |
 
 Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).
+
+- **Then:** recoil patterns per kind and model in `data/weapons/recoil_patterns.json` (straight
+  shots, swing width and pace, randomness, climb); reload sounds pitched by kind and another
+  soldier's reload heard within 22 m and marked round the crosshair
+  (`data/weapons/handling_sounds.json`); a grenade in the first seconds after spawn now draws its
+  smoke at full size.
+- **Then:** steps on a house's rug are soft (-9 dB, lower) and marked round the crosshair from
+  under half as far (`CityMap.on_rug`, `Range.RUG_HEARD`). Checked: real weapon names never show
+  in the game (names in `localization/strings.csv` are invented; the catalog's "like" words and
+  model file names are internal only).
+  `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1); city test: rugs found under the feet; net test: B hears A reload.
+
+### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..11.md)
+
+| Weapon numbers, attachments, armour piercing, fire modes, recoil patterns in data | IMPLEMENTED (tests pass; NOT VERIFIED in a played match) |
+| Fire-mode switch: keyboard and network | IMPLEMENTED |
+| Fire-mode touch button and HUD icon | NOT STARTED (UI) |
+| World voices ranked, shots and grenades never cut | IMPLEMENTED (probe: 0 cut; NOT VERIFIED on a phone) |
+| Grenade marks and flashes pooled, first-grenade hitch | IMPLEMENTED (21 ms frame on cloud; NOT VERIFIED on a phone) |
+| Grenade after spawn full-size smoke | IMPLEMENTED (engine render) |
+| Reload sounds by kind; enemy reload heard within 22 m | IMPLEMENTED (net test) |
+| Footsteps by surface, rugs soft | IMPLEMENTED (city test) |
+| Indoor/outdoor acoustics | IMPLEMENTED (earlier parts) |
+| Phone numbers for mixing and particles | BLOCKED (needs the next APK, which waits for the full checklist) |

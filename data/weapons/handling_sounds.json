@@ -1,0 +1,6 @@
+{
+ "about": "Reload sounds by weapon kind. reload_pitch: the magazine and bolt recordings played higher for a small pistol magazine, lower for a machine gun's box. remote_reload_reach: how far, in metres, another soldier's reload is heard (a cue to push them); remote_reload_db: how loud it is there next to one's own.",
+ "reload_pitch": {"pistol": 1.18, "smg": 1.08, "assault_rifle": 1.0, "dmr": 0.97, "sniper": 0.95, "lmg": 0.84, "shotgun": 1.0},
+ "remote_reload_reach": 22.0,
+ "remote_reload_db": -7.0
+}

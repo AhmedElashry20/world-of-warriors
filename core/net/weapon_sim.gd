@@ -169,8 +169,9 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		# learns to pull against it), with a little randomness on top. It was mostly random.
 		# (The pattern takes the place of recoil_side_bias's steady drift, which carried every long
 		# burst to the side limit.)
-		var side := pattern_side(data, burst) * data.recoil_side + rng.randf_range(-1.0, 1.0) * data.recoil_side * PATTERN_JITTER
-		recoil.x = minf(recoil.x + data.recoil_up * k * Attachments.kick_up(mods), MAX_RECOIL_UP)
+		var side := pattern_side(data, burst) * data.recoil_side + rng.randf_range(-1.0, 1.0) * data.recoil_side * jitter_of(data)
+		var up := data.recoil_up * (data.pattern_climb if burst > straight_of(data) else 1.0)
+		recoil.x = minf(recoil.x + up * k * Attachments.kick_up(mods), MAX_RECOIL_UP)
 		recoil.y = clampf(recoil.y + side * k * Attachments.kick_side(mods), -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
 	if not trigger or ammo <= 0:
 		cooldown = maxf(cooldown, 0.0)
@@ -220,14 +221,27 @@ const PATTERN_STRAIGHT := 3
 ## first PATTERN_STRAIGHT, then a swing to one side and back over about 18 shots. The side, and
 ## how wide and how fast the swing goes, come from the weapon's id, so each weapon has its own
 ## pattern, the same on the server and every client.
+## Each of these can be set in the weapon's data (WeaponData.pattern_*); what is left unset comes
+## from the id.
 static func pattern_side(data: WeaponData, burst: int) -> float:
-	if burst <= PATTERN_STRAIGHT:
+	var straight := straight_of(data)
+	if burst <= straight:
 		return 0.0
 	var h := hash(data.id)
 	var sign := 1.0 if h % 2 == 0 else -1.0
-	var width := 0.7 + float((h / 2) % 50) / 100.0
-	var pace := 0.3 + float((h / 100) % 20) / 100.0
-	return sign * width * sin(float(burst - PATTERN_STRAIGHT) * pace)
+	if data.pattern_side != 0:
+		sign = signf(float(data.pattern_side))
+	var width := data.pattern_width if data.pattern_width > 0.0 else 0.7 + float((h / 2) % 50) / 100.0
+	var pace := data.pattern_pace if data.pattern_pace > 0.0 else 0.3 + float((h / 100) % 20) / 100.0
+	return sign * width * sin(float(burst - straight) * pace)
+
+
+static func straight_of(data: WeaponData) -> int:
+	return data.pattern_straight if data.pattern_straight >= 0 else PATTERN_STRAIGHT
+
+
+static func jitter_of(data: WeaponData) -> float:
+	return data.pattern_jitter if data.pattern_jitter >= 0.0 else PATTERN_JITTER
 
 
 func to_array() -> Array:
