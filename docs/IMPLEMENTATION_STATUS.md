@@ -1076,3 +1076,109 @@ Tests: unit 764, 0 failed; city 549 checks, 0 failed.
 |---|---|
 | Street tree crowns and bark | TESTING (cloud), NOT VERIFIED on phone |
 
+
+## Maghrebi district part 17: car roads kept clear (2026-12-14)
+
+The Algiers spot view on Ahmed Bouzrima Street (a 7 m two-lane road with pavements in OpenStreetMap) showed
+only a white wall: three OpenStreetMap houses are drawn across the road for 34 m of it. The same in the rest of
+both maps: 9 houses in Algiers and 15 houses and sheds in Tripoli have 3-18 m of a car road's middle inside
+them, so the road is blocked in-game for a player, a bot's route and a car. Now `MaghrebiStyle.clear_roads`
+drops them from the map's buildings at load (first thing in `prepare`, on the server and the players alike):
+an unnamed house or commercial block with more than `ROAD_THROUGH` (3 m) of a car road's middle inside. A gate
+(Bab Jdid), a mosque, a public or a named building stays; footways, steps, service lanes and walks are not
+counted (OpenStreetMap draws them through passages). The map files are unchanged; `WOW_OLD_ROADS=1` builds every
+building as before. Costs about 90-115 ms of the map's build.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16):
+
+| View | Before | After |
+|---|---|---|
+| Algiers bouzrima | 146 dc / 533k (a wall) | 199 dc / 589k (the street open) |
+| Algiers martyrs | 249 dc / 545k | 241 dc / 536k |
+| Algiers victory | 188 dc / 372k | 188 dc / 372k |
+| Tripoli road_a (new view) | 202 dc / 546k | 189 dc / 537k |
+| Tripoli decumanus | 140 dc / 451k | 144 dc / 457k |
+| Tripoli blvd_kiosk | 239 dc / 512k | 239 dc / 512k |
+
+The bouzrima view's rise is the street seen at last (it looked at one wall before).
+
+A file-level count of the other districts' maps with the same rule (their styles may already handle it at load):
+Cairo 308, Damascus 81, Riyadh 33, Beirut 25, Amman 9, Dubai 3; Baghdad, Jeddah, Khartoum, Deira, Abu Dhabi 0.
+
+| Item | Status |
+|---|---|
+| Car roads clear of houses (Tripoli, Algiers) | TESTING (cloud), NOT VERIFIED on phone |
+| Same check in the other districts | NOT STARTED (their agents / the lead) |
+
+Tests: unit 766, 0 failed (new `test_maghrebi_roads`, 2 tests); city 549 checks, 0 failed.
+
+## Maghrebi district part 18: the Casbah's overhangs on timber logs (2026-12-14)
+
+Algiers' Casbah and Tripoli's medina were flat-walled lanes: in both the floors over the ground floor stand out
+over the lane on rows of round timber logs (thuya, the Casbah's kbou), so a lane's houses lean in toward each
+other. Now `MaghrebiStyle.plan_juts` (end of `prepare`, once, before the buildings and facades) picks the walls:
+a whitewashed house of two floors or more in the fighting area, a wall 3-16 m long facing a lane 2.4-6 m
+across (another house's wall that near, at three points along it), nothing standing against it; about 60 in
+100 of those stand out 0.45-0.7 m (never more than a fifth of the lane). `MaghrebiStyle.juts` draws each as a
+solid box with the house's own walls (its plaster, collision: it stops shots) from the first floor's foot to
+the roof, 0.3 m in from each corner; `CityMap._facade` puts that wall's upper windows on its face
+(`jut_at`) and `MaghrebiStyle.kbou` draws the logs with the facade (near only): one every 0.36 m, out a
+little past the face, every third one a shorter second course; whitewashed on two houses in three, bare thuya on
+the third. A house one can go up into stands out on its door's wall only (the others' upstairs windows are
+open through them). Algiers 460 walls, Tripoli 239. `WOW_OLD_JUT=1`: none. New views: Algiers `casbah_lane`,
+Tripoli `medina_lane`.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16):
+
+| View | Before | After |
+|---|---|---|
+| Algiers casbah_lane (new) | 139 dc / 523k | 127-139 dc / 549-552k |
+| Algiers bouzrima | 192 dc / 580k | 192 dc / 596k |
+| Algiers martyrs | 265 dc / 562k | 257 dc / 554k |
+| Algiers victory | 188 dc / 372k | 188 dc / 374k |
+| Tripoli medina_lane (new) | 179 dc / 458k | 164 dc / 450k |
+| Tripoli road_a | 206 dc / 553k | 202 dc / 558k |
+| Tripoli decumanus | 156 dc / 468k | 140 dc / 460k |
+
+(With the logs in the houses' own meshes, drawn at every distance, the Casbah lane was 670k: they are with
+the facades, near only.)
+
+Tests: unit 768, 0 failed (new `test_maghrebi_juts`, 2 tests); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Casbah and medina overhangs with timber logs | TESTING (cloud), NOT VERIFIED on phone |
+
+## Maghrebi district part 19: the Casbah's logs read as a ceiling, not a stair (2026-12-14)
+
+Part 18's logs under the standing-out floors were an even row of pale round logs with the pale underside of the
+floor between them, so from the lane a whitewashed overhang read as a stair going up the wall (KNOWN_ISSUES
+M20). `MaghrebiStyle.kbou` now draws a board ceiling under the floor (`_board`, one quad, 12 mm under it:
+dark wood on the bare-thuya houses, a shadowed grey on the whitewashed ones), and under it the logs packed
+closer (every 0.22-0.31 m, uneven) each its own thickness (r 0.062-0.086 m), length (0.04-0.14 m past the
+face), a few mm of sag and of turn at its end; one in seven has a shorter second-course log under it. Each
+log is drawn as its lower half only (the boards hide the rest; `_half_log`, a lid `_lid` on the bit past the
+face, a half end `_half_cap`), so the denser row costs about what part 18's did. `WOW_OLD_KBOU=1`: part 18's
+logs (no boards).
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before (part 18 logs) | After |
+|---|---|---|
+| Algiers casbah_lane | 135 dc / 558k | 128-147 dc / 548-558k |
+| Algiers bouzrima | 191 dc / 596k | 176-196 dc / 577-603k |
+| Algiers martyrs | 249 dc / 545k | 249-261 dc / 545-561k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli medina_lane | 172 dc / 459k | 164-168 dc / 449-456k |
+| Tripoli road_a | 210 dc / 561k | 194-202 dc / 543-552k |
+| Tripoli decumanus | 148 dc / 469k | 140-148 dc / 459-468k |
+| Tripoli blvd_kiosk | 262 dc / 540k | 247-255 dc / 523-531k |
+
+Render: `renders/algiers/algiers_phase3_kbou_ceiling_before_after.jpg` (the Casbah lane, before left).
+
+Tests: unit 769, 0 failed (new `test_logs_uneven_under_dark_boards`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Casbah logs under a board ceiling, uneven | TESTING (cloud), NOT VERIFIED on phone |
+

@@ -396,10 +396,311 @@ const STONE_STEP := Color(0.448, 0.420, 0.355)
 const CABLE := Color(0.006, 0.006, 0.006)
 
 
+## The roads kept clear (part 17, Dec 14): an OpenStreetMap house drawn across a car road (Algiers'
+## Ahmed Bouzrima Street ran into three of them, a 7 m two-lane road; Tripoli's lanes into sheds of
+## 15-60 m2) blocks it for a player, a bot's route and a car, so it goes: an unnamed house or
+## commercial block with more than ROAD_THROUGH metres of a car road's middle inside it. A gate, a
+## mosque, a public or a named building stays (Bab Jdid is a gate the road runs under).
+const ROAD_THROUGH := 3.0
+## The roads that count: not the footways, steps, service lanes and walks OpenStreetMap draws
+## through passages and courtyards (CityMap drops those mostly inside a building already).
+const THROUGH_KINDS := ["footway", "path", "steps", "corridor", "service", "pedestrian", "track", "cycleway"]
+static var _old_roads := OS.get_environment("WOW_OLD_ROADS") == "1"
+
+
+## The buildings dropped off the car roads (their outlines' middles), for the tests and the report.
+static func clear_roads(data: Dictionary) -> Array:
+	var cells := {}
+	for s: Dictionary in data["streets"]:
+		if String(s.get("kind", "")) in THROUGH_KINDS:
+			continue
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+			var step := a.distance_to(b) / n
+			for k in n:
+				var p := a.lerp(b, (k + 0.5) / n)
+				(cells.get_or_add(Vector2i(floori(p.x / 25.0), floori(p.y / 25.0)), []) as Array).append(Vector3(p.x, p.y, step))
+	var kept: Array = []
+	var gone: Array = []
+	for bd: Dictionary in data["buildings"]:
+		var poly := CityMap._poly(bd["poly"])
+		if poly.size() < 3 or String(bd["kind"]) not in ["house", "commercial"] or String(bd.get("name", "")) != "" \
+				or String(bd.get("name_ar", "")) != "":
+			kept.append(bd)
+			continue
+		var r := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			r = r.expand(q)
+		var inside := 0.0
+		for gx in range(floori(r.position.x / 25.0), floori(r.end.x / 25.0) + 1):
+			for gz in range(floori(r.position.y / 25.0), floori(r.end.y / 25.0) + 1):
+				for p: Vector3 in cells.get(Vector2i(gx, gz), []):
+					if r.has_point(Vector2(p.x, p.y)) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.y), poly):
+						inside += p.z
+		if inside > ROAD_THROUGH:
+			gone.append(_mid(poly))
+		else:
+			kept.append(bd)
+	data["buildings"] = kept
+	return gone
+
+
+## The Casbah's overhangs (part 18, Dec 14): in Algiers' Casbah and Tripoli's medina the floors over
+## the ground floor stand out over the lane, carried on rows of round timber beams (thuya logs, the
+## Casbah's kbou), so a lane's houses lean in toward each other. Here on a whitewashed house of two
+## floors or more in the fighting area, on a wall that faces a lane 2.4-6 m across (another house's
+## wall that near) with nothing against it: about JUT_SHARE in 100 such walls stand out 0.45-0.7 m
+## (never more than a fifth of the lane) from the first floor up, solid (they stop shots), a row of
+## logs under them and every other one a short one below that. The windows on them stand out with
+## them (CityMap._facade asks jut_at). On a house one can go up into, only the door's wall (the others'
+## upstairs windows are open through them). WOW_OLD_JUT=1: none.
+const JUT_SHARE := 60
+const JUT_LANE := Vector2(2.4, 6.0)
+const JUT_INSET := 0.3
+const KBOU := Color(0.2, 0.13, 0.08)
+const KBOU_LIMED := Color(0.7, 0.68, 0.63)
+const KBOU_STEP := 0.3
+const KBOU_BOARDS := Color(0.13, 0.09, 0.06)
+const KBOU_BOARDS_LIMED := Color(0.44, 0.4, 0.35)
+static var _old_kbou := OS.get_environment("WOW_OLD_KBOU") == "1"
+static var _old_jut := OS.get_environment("WOW_OLD_JUT") == "1"
+
+
+static func _edge_key(a: Vector2, b: Vector2) -> Vector2i:
+	return Vector2i(roundi((a.x + b.x) * 5.0), roundi((a.y + b.y) * 5.0))
+
+
+## A wall's outward side: (dir.y, -dir.x), or the other way if that points into the building.
+static func _outward(poly: PackedVector2Array, a: Vector2, dir: Vector2, edge: float) -> Vector2:
+	var out := Vector2(dir.y, -dir.x)
+	return -out if Geometry2D.is_point_in_polygon(a + dir * edge * 0.5 + out * 0.3, poly) else out
+
+
+## Which walls stand out and how far, by the wall's middle: data["maghrebi_juts"] (worked out once,
+## before the buildings and their facades are drawn on other threads).
+static func plan_juts(map: CityMap) -> void:
+	var juts := {}
+	for bd: Dictionary in map.data["buildings"]:
+		if String(bd["kind"]) != "house" or String(bd.get("look", "white")) != "white" or int(bd["levels"]) < 2:
+			continue
+		var poly := CityMap._poly(bd["poly"])
+		if poly.size() < 3 or not _in_area(map, _mid(poly)):
+			continue
+		var h := float(bd["height"])
+		var floor_h := h / clampi(int(bd["levels"]), 1, 40)
+		if floor_h < 2.9 or floor_h > 4.2:
+			continue
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var edge := a.distance_to(b)
+			if edge < 3.0 or edge > 16.0:
+				continue
+			var dir := (b - a) / edge
+			var out := _outward(poly, a, dir, edge)
+			var mid := (a + b) * 0.5
+			var hw := posmod(hash(_edge_key(a, b)), 100000)
+			if hw % 100 >= JUT_SHARE or map._in_building(mid + out * 1.2):
+				continue
+			# The lane: the wall across it, measured at three points along this one.
+			var lane := INF
+			for t: float in [0.2, 0.5, 0.8]:
+				var p := a + dir * edge * t
+				var d := 1.0
+				var hit := 0.0
+				while d <= JUT_LANE.y:
+					if map._in_building(p + out * d):
+						hit = d
+						break
+					d += 0.25
+				if hit == 0.0 and t == 0.5:
+					lane = 0.0
+					break
+				if hit > 0.0:
+					lane = minf(lane, hit)
+			if lane < JUT_LANE.x or lane == INF:
+				continue
+			# Nothing standing against it up past the first floor.
+			var clear := true
+			for t: float in [0.08, 0.5, 0.92]:
+				if map.beside_height(a + dir * edge * t, out) > floor_h - 0.3:
+					clear = false
+					break
+			if clear:
+				juts[_edge_key(a, b)] = minf(0.45 + float((hw / 100) % 6) * 0.05, lane * 0.2)
+	map.data["maghrebi_juts"] = juts
+
+
+## How far the wall from `a` to `b` stands out over its lane from the first floor up (0: not).
+static func jut_at(map: CityMap, a: Vector2, b: Vector2) -> float:
+	return float((map.data.get("maghrebi_juts", {}) as Dictionary).get(_edge_key(a, b), 0.0))
+
+
+## A house's standing-out walls, with the house's own walls (its plaster, solid): the box from the
+## first floor's foot to the roof, JUT_INSET in from each corner, and the logs under it (`only`: that
+## wall alone).
+static func juts(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, levels: int, only := -1) -> int:
+	var all := map.data.get("maghrebi_juts", {}) as Dictionary
+	if all.is_empty():
+		return 0
+	var y0 := h / clampi(levels, 1, 40)
+	var made := 0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var jut := float(all.get(_edge_key(a, b), 0.0))
+		if jut <= 0.0 or (only >= 0 and i != only):
+			continue
+		made += 1
+		var edge := a.distance_to(b)
+		var dir := (b - a) / edge
+		var out := _outward(poly, a, dir, edge)
+		var o3 := Vector3(out.x, 0.0, out.y)
+		var d3 := Vector3(dir.x, 0.0, dir.y)
+		var a2 := a + dir * JUT_INSET
+		var b2 := b - dir * JUT_INSET
+		var fa := a2 + out * jut
+		var fb := b2 + out * jut
+		var v := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+		map._quad_facing(st, faces, v.call(fa, y0), v.call(fb, y0), v.call(fb, h), v.call(fa, h), o3)
+		map._quad_facing(st, faces, v.call(a2, y0), v.call(fa, y0), v.call(fa, h), v.call(a2, h), -d3)
+		map._quad_facing(st, faces, v.call(b2, y0), v.call(fb, y0), v.call(fb, h), v.call(b2, h), d3)
+		map._quad_facing(st, faces, v.call(a2, y0), v.call(b2, y0), v.call(fb, y0), v.call(fa, y0), Vector3.DOWN)
+		map._quad_facing(st, faces, v.call(a2, h), v.call(b2, h), v.call(fb, h), v.call(fa, h), Vector3.UP)
+	return made
+
+
+## The logs under a standing-out wall (drawn with the facade, near only). A dark board ceiling
+## under the floor, then round logs packed close at uneven gaps, each its own length and thickness,
+## a little sagging at its end, here and there a shorter one under it (the corbel's second course);
+## whitewashed with the wall on most houses, bare thuya on one in three. (Part 18's even row of
+## pale logs read as a stair from the lane.) Each log is its lower half only, the upper half
+## being hidden by the boards, with a lid on the bit that stands out past the wall.
+static func kbou(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y0: float, jut: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var run := edge - JUT_INSET * 2.0 - 0.2
+	var hw := posmod(hash(Vector2i(roundi(a.x * 10.0), roundi(a.y * 10.0))), 1000)
+	var col := KBOU if hw % 3 == 0 else KBOU_LIMED
+	var cut := col.lightened(0.25) if hw % 3 == 0 else col.darkened(0.12)
+	var ceiling_a := a + dir * (JUT_INSET + 0.02)
+	var ceiling_b := a + dir * (JUT_INSET + run + 0.18)
+	if _old_kbou:
+		_old_logs(st, a, dir, o3, run, hw, y0, jut, KBOU if hw % 3 == 0 else KBOU_LIMED, (KBOU if hw % 3 == 0 else KBOU_LIMED).lightened(0.25))
+		return
+	var ceiling := y0 - 0.012
+	_board(st, ceiling_a, ceiling_b, out, jut, ceiling, KBOU_BOARDS if hw % 3 == 0 else KBOU_BOARDS_LIMED)
+	var along := 0.0
+	var k := 0
+	while along <= run + 0.001:
+		var hk := posmod(hash(Vector3i(hw, k, 7)), 1000)
+		var r := 0.062 + float(hk % 5) * 0.006
+		var at := a + dir * (JUT_INSET + 0.1 + along)
+		var foot := Vector3(at.x, ceiling - 0.002, at.y)
+		var reach := jut + 0.04 + float((hk / 5) % 6) * 0.02
+		var tip := foot + o3 * reach + Vector3.DOWN * float((hk / 30) % 4) * 0.008 + d3 * (float((hk / 120) % 5) - 2.0) * 0.008
+		_half_log(st, foot, tip, r, r * 0.9, col)
+		_lid(st, foot + o3 * jut, tip, r * 0.9, col)
+		_half_cap(st, tip, o3, r * 0.9, cut)
+		if hk % 7 == 3 and reach > 0.3:
+			var low := foot - Vector3.UP * (r + r * 0.85)
+			var low_tip := low + o3 * (reach * (0.45 + float(hk % 3) * 0.08))
+			_half_log(st, low, low_tip, r * 0.85, r * 0.8, col, true)
+			_cap(st, low_tip, o3, r * 0.7, cut)
+		along += KBOU_STEP * (0.75 + float((hk / 600) % 2) * 0.1 + float(hk % 4) * 0.06)
+		k += 1
+
+
+## Part 18's logs (WOW_OLD_KBOU=1, for the before/after): an even row, full round.
+static func _old_logs(st: SurfaceTool, a: Vector2, dir: Vector2, o3: Vector3, run: float, hw: int, y0: float, jut: float, col: Color, cut: Color) -> void:
+	var n := maxi(2, floori(run / 0.36) + 1)
+	var gap := run / (n - 1)
+	for k in n:
+		var at := a + dir * (JUT_INSET + 0.1 + gap * k)
+		var r := 0.06 + float(posmod(hash(Vector2i(hw, k)), 3)) * 0.008
+		var foot := Vector3(at.x, y0 - r, at.y)
+		_round_limb(st, foot, foot + o3 * (jut + 0.07), r, r * 0.92, col)
+		_cap(st, foot + o3 * (jut + 0.07), o3, r * 0.85, cut)
+		if k % 3 == 1:
+			var low := foot - Vector3.UP * (r * 2.1)
+			_round_limb(st, low, low + o3 * (jut * 0.5), r * 0.9, r * 0.85, col)
+			_cap(st, low + o3 * (jut * 0.5), o3, r * 0.75, cut)
+
+
+## The boards under a standing-out floor, from the wall out to its face along `a`..`b`, facing down
+static func _board(st: SurfaceTool, a: Vector2, b: Vector2, out: Vector2, jut: float, y: float, col: Color) -> void:
+	var p0 := Vector3(a.x, y, a.y)
+	var p1 := Vector3(b.x, y, b.y)
+	var q0 := p0 + Vector3(out.x, 0.0, out.y) * jut
+	var q1 := p1 + Vector3(out.x, 0.0, out.y) * jut
+	# (Measured in the render: the quad shows from below when its turn from `p1 - p0` to `q0 - p0`
+	# is clockwise seen from above.)
+	var up := (p1 - p0).cross(q0 - p0).y > 0.0
+	var tri := [p0, q1, p1, p0, q0, q1] if not up else [p0, p1, q1, p0, q1, q0]
+	for v: Vector3 in tri:
+		st.set_color(col)
+		st.set_normal(Vector3.DOWN)
+		st.add_vertex(v)
+
+
+## A log's lower half (three faces) from `a` to `b`; with `whole` the upper half too (a log of the
+## second course hangs free under the first).
+static func _half_log(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color, whole := false) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.UP).normalized()
+	var v := axis.cross(u).normalized()
+	# (v points down, so the first three faces are the lower half; wound as _round_limb's.)
+	var sides := 6 if whole else 3
+	for s in sides:
+		var a0 := PI * s / 3.0
+		var a1 := PI * (s + 1) / 3.0
+		var c0 := u * cos(a0) + v * sin(a0)
+		var c1 := u * cos(a1) + v * sin(a1)
+		for q: Array in [[a + c0 * r0, c0], [a + c1 * r0, c1], [b + c1 * r1, c1], [a + c0 * r0, c0], [b + c1 * r1, c1], [b + c0 * r1, c0]]:
+			st.set_color(col)
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+
+
+## The flat top of a half log where it stands out past the wall's face, from `a` to `b`, facing up.
+static func _lid(st: SurfaceTool, a: Vector3, b: Vector3, r: float, col: Color) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.UP).normalized() * r
+	for q: Vector3 in [a - u, b + u, b - u, a - u, a + u, b + u]:
+		st.set_color(col)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(q)
+
+
+## A half log's cut end facing `o3`: the square's lower half, from the log's middle down `r`.
+static func _half_cap(st: SurfaceTool, c: Vector3, o3: Vector3, r: float, col: Color) -> void:
+	var u := o3.cross(Vector3.UP).normalized() * r
+	var v := Vector3.UP * r
+	for q: Vector3 in [c - u - v, c - u, c + u, c - u - v, c + u, c + u - v]:
+		st.set_color(col)
+		st.set_normal(o3)
+		st.add_vertex(q)
+
+
+## A log's cut end facing `o3`: a square across it (two triangles), wound to be seen from outside.
+static func _cap(st: SurfaceTool, c: Vector3, o3: Vector3, r: float, col: Color) -> void:
+	var u := o3.cross(Vector3.UP).normalized() * r
+	var v := Vector3.UP * r
+	for q: Vector3 in [c - u - v, c - u + v, c + u + v, c - u - v, c + u + v, c + u - v]:
+		st.set_color(col)
+		st.set_normal(o3)
+		st.add_vertex(q)
+
+
 ## Which buildings have shops and each one's look, by its outline's middle: kept in the map's data
 ## before the facades are drawn on other threads (they may not touch the node).
 static func prepare(map: CityMap) -> void:
 	var data: Dictionary = map.data
+	if not _old_roads:
+		clear_roads(map.data)
 	var grid := {}
 	for s: Dictionary in data["streets"]:
 		if String(s["kind"]) not in SHOP_STREETS or float(s["width"]) < 4.5:
@@ -446,6 +747,8 @@ static func prepare(map: CityMap) -> void:
 	data["maghrebi_shops"] = shops
 	data["maghrebi_looks"] = looks
 	plazas(map)
+	if not _old_jut:
+		plan_juts(map)
 
 
 static func _mid(poly: PackedVector2Array) -> Vector2:
