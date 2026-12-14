@@ -219,7 +219,8 @@ const FOCUS := {"": [Vector3(0.0, 1.15, 3.3), Vector3(0.0, 1.0, 0.0)],
 	"head": [Vector3(0.0, 1.62, 1.55), Vector3(0.0, 1.55, 0.0)],
 	"top": [Vector3(0.0, 1.35, 2.2), Vector3(0.0, 1.25, 0.0)],
 	"pants": [Vector3(0.0, 0.85, 2.3), Vector3(0.0, 0.7, 0.0)],
-	"shoes": [Vector3(0.0, 0.45, 1.75), Vector3(0.0, 0.2, 0.0)]}
+	"shoes": [Vector3(0.0, 0.45, 1.75), Vector3(0.0, 0.2, 0.0)],
+	"face": [Vector3(0.0, 1.62, 1.35), Vector3(0.0, 1.58, 0.0)]}
 var _look := Vector3(0.0, 1.25, 0.0)
 
 

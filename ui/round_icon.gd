@@ -140,6 +140,19 @@ func _draw_icon() -> void:
 			for k in 3:
 				var y := -u * 0.55 + k * u * 0.3
 				b.draw_line(c + Vector2(-u * 0.2, y), c + Vector2(u * 0.05, y), ink, w * 0.7, true)
+		"scarf":
+			# A head wrapped in a shemagh: the head, the cloth's folds across the face, its tail.
+			b.draw_arc(c + Vector2(0, -u * 0.2), u * 0.62, 0.0, TAU, 24, ink, w, true)
+			for k in 3:
+				var y := -u * 0.15 + k * u * 0.22
+				b.draw_line(c + Vector2(-u * 0.6, y), c + Vector2(u * 0.6, y + u * 0.08), ink, w * 0.7, true)
+			b.draw_line(c + Vector2(u * 0.45, u * 0.3), c + Vector2(u * 0.8, u * 0.95), ink, w, true)
+		"outfit":
+			# A hanger.
+			b.draw_arc(c + Vector2(0, -u * 0.72), u * 0.18, PI, TAU * 1.1, 10, ink, w * 0.8, true)
+			b.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(-u * 0.95, u * 0.45), ink, w, true)
+			b.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
+			b.draw_line(c + Vector2(-u * 0.95, u * 0.45), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
 		"helmet":
 			b.draw_arc(c + Vector2(0, u * 0.25), u * 0.85, PI, TAU, 24, ink, w, true)
 			b.draw_line(c + Vector2(-u * 1.0, u * 0.25), c + Vector2(u * 1.0, u * 0.25), ink, w, true)

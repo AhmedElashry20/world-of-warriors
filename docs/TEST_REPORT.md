@@ -8,6 +8,16 @@ godot --headless --path . --script res://tests/run_net_tests.gd   # server + 2 c
 godot --headless --path . --script res://tests/run_bot_tests.gd   # server + bot + client
 ```
 
+## 2026-12-14 (commit e58251d1, cloud Linux, Godot 4.7.2 headless; NOT a phone)
+
+| Suite | Command | Result |
+|---|---|---|
+| Unit | `godot --headless --path . -s res://tests/run_tests.gd` | `710 tests, 0 failed assertions` |
+| Operation (battle royale) | `godot --headless --path . -s res://tests/run_op_tests.gd` | `70 checks, 0 failed` (new: ramp shut on the way in, no jump before the ramp is down, doors open before the path, run down the hold before leaving, death crates kept) |
+| Plane renders | `tools/drop_shot.gd` via `--wow-drop-shots` on the Compatibility renderer, 960x540, low tier, Dubai | aboard 373-410 draw calls, 256-445k primitives; running 147-185 draw calls; free fall ~350-370 draw calls, 508-555k primitives |
+
+Not run this round: the city suite (`run_city_tests.gd`, ~25 min) and anything on Android.
+
 ## 2026-10-22 (commit 8b07a55)
 
 | Suite | Result |

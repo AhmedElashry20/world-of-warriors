@@ -32,6 +32,11 @@ uniform sampler2D print_tex : filter_linear_mipmap, repeat_enable;
 uniform float print_scale = 2.0;
 uniform float print_amount = 1.0;
 uniform float lum_mid = 0.2;
+// 2: a woven pattern (the shemagh's check, pattern_tex: black the coloured thread, white the
+// base) in the stops' darkest (the thread) over their lightest (the base), shaded as mode 1.
+uniform sampler2D pattern_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+// The face mask's map holds the skin round the eyes: kept as it is.
+uniform bool keep_skin = false;
 // R: 1 the shirt, 0.5 the vest; G: the trousers; B: the boots (body_regions.png). Without a
 // mask (the helmet) the whole texture is one region, the first.
 uniform sampler2D region_tex : filter_nearest_mipmap, repeat_disable;
@@ -77,13 +82,20 @@ vec3 band(vec3 s[4], float p) {
 void fragment() {
 	vec3 rgb = texture(albedo_tex, UV).rgb;
 	AO = mix(1.0, texture(ao_tex, UV).r, ao_strength);
-	if (mode == 1) {
+	if (mode >= 1) {
 		vec3 outp = rgb;
-		if (on.x > 0.5) {
+		bool skin = keep_skin && rgb.r > rgb.g + 0.08 && rgb.r > rgb.b + 0.12;
+		if (on.x > 0.5 && !skin) {
 			float lum1 = dot(rgb, vec3(0.299, 0.587, 0.114));
-			float p = texture(print_tex, UV * print_scale).r;
-			vec3 plain = mix(shirt[1], shirt[2], 0.5);
-			vec3 c = mix(plain, band(shirt, p), print_amount);
+			vec3 c;
+			if (mode == 2) {
+				float thread = 1.0 - texture(pattern_tex, UV * print_scale).r;
+				c = mix(shirt[3], shirt[0], thread);
+			} else {
+				float p = texture(print_tex, UV * print_scale).r;
+				vec3 plain = mix(shirt[1], shirt[2], 0.5);
+				c = mix(plain, band(shirt, p), print_amount);
+			}
 			outp = c * clamp(1.0 + (lum1 / lum_mid - 1.0) * 0.85, 0.45, 1.35);
 		}
 		ALBEDO = to_linear(clamp(outp, 0.0, 1.0));
