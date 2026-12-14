@@ -680,7 +680,9 @@ func _process_timed(_dt: float) -> void:
 			# shadows cannot be seen, and every shadow cascade drew them again.
 			# (On low graphics the frames and shutters too: set into the walls, their shadows are a
 			# few centimetres and every cascade drew the whole chunk again.)
-			if k >= 1 or _gfx_level() == 0:
+			# (Bur Dubai's and Deira's too: their frames and shutters set in coral and lime walls cast
+			# 240 thousand shadow triangles in a Deira lane on medium, for shadows of a few centimetres.)
+			if k >= 1 or _gfx_level() == 0 or String(data.get("style", "")) == "gulf":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
@@ -4087,6 +4089,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.visibility_range_end = SHUTTER_RANGE
+			# (Down flat over the bay, a few centimetres off the wall: no shadow worth a draw call in
+			# each cascade, 12 of Deira's lane view's.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
 			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
