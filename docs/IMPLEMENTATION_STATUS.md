@@ -108,16 +108,22 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
 
 ## Gulf district: Bur Dubai (Al Fahidi) and Deira (branch district/gulf)
 
-- Map: OSM footprints and streets (ODbL, credited), with the creek, abras and their wakes, dhows at the wharves, the Gold Souk roof and gateways, wind towers, coral and lime walls, and sikkas paved between the houses (about 70k m² in each city).
-- Mosques and churches are closed in both cities.
-- Performance, Dec 13:
-  - Roller shutters are drawn in 128 m squares out to 150 m. Before, the whole district's shutters were drawn at once: 540k tris a frame in Deira, 240k in Bur Dubai. Now a street view gets about +2k tris and +6 to 8 draw calls.
-  - Every map material is warmed under the loading screen (Dubai: 115 looks).
-  - A hitch walk in Dubai on gl_compatibility showed no spikes over 2× the median and no new nodes after loading. Draw calls: median 178, p95 259.
-- Street views (LOOK): Dubai 342/358 draw calls, Deira 289/386, about 0.8 to 1.2M tris on the high preset.
-- See-through shops: the shop glass draws a stocked shop (openings.gdshader `shop_goods`, set for gulf) at inside_light 0.32. Before, it showed empty white rooms.
-- Tests: unit tests, plus `WOW_CITY=dubai` and `WOW_CITY=deira` city tests, all pass.
+Reports: `world-of-warriors-docs/reports/gulf-phase3-part*.md`. Cloud numbers only, so nothing here is VERIFIED. Frame times need the owner's phone.
 
+| Item | Status | Evidence |
+|---|---|---|
+| OSM map: footprints, streets, creek, abras, dhows, Gold Souk roof and gates, wind towers, coral and lime walls, paved sikkas | TESTING (NOT VERIFIED on phone) | city tests pass; renders in `world-of-warriors-renders/dubai/` and `deira/` |
+| Mosques and churches closed | TESTING (NOT VERIFIED on phone) | `test_city.test_mosques_are_out_of_the_fight` |
+| Stutter: no first-time shader compiles in play (115 looks warmed under the loading screen) | TESTING (NOT VERIFIED on phone) | hitch walk on gl_compatibility: no frame over 2× the median, no new nodes after loading |
+| Stutter: roller shutters drawn by 128 m squares to 150 m (all cities) | TESTING (NOT VERIFIED on phone) | about 540k → 2k tris at night in Deira, 240k → 2k in Bur Dubai |
+| See-through shops: the glass shows a stocked shop, not an empty white room | TESTING (NOT VERIFIED on phone) | `gulf-shops_before_after.jpg`, `gulf-compat-2026-12-14/deira-shop-street.png` |
+| No shadows from flush frames, shutters and window glass | TESTING (NOT VERIFIED on phone) | Deira lane 346 → 334 dc, 1,193k → 964k primitives |
+| Cover on open ground | IMPLEMENTED (bots' use NOT VERIFIED) | Bur Dubai 20 → 67 groups (no cover within 8 m: 9.2% → 4.0%); Deira 6 → 24 (4.1% → 1.9%) |
+| Roof props drawn nearer (220 m on medium) | TESTING (NOT VERIFIED on phone) | Deira lane roof props 22 → 8 dc |
+| All street and lane views under 380 dc | TESTING | LOOK tier 1: Dubai 325/332, Deira 297/352 |
+| Far buildings (HLOD) | IN PROGRESS | the city's own proxy system exists (SkyProxy); measuring a nearer switch for Bur Dubai and Deira |
+| Loot and enterable houses (owner's Dec 13 report) | not this area | the lead's code |
+| Wall paint variety | NOT STARTED (parked) | the first try came out grey |
 
 Each area appends its own section; nothing here is rewritten by another area.
 
