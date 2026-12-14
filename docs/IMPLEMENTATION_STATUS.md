@@ -263,3 +263,30 @@ Screenshots (real game renders, before above, after below): `world-of-warriors-r
 | Seafront/boulevard chunking and furniture distance | TESTING (cloud), NOT VERIFIED on phone |
 | Terrain, interiors, cover and sightlines review for Tripoli and Algiers | NOT STARTED (next part, after the owner's review) |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+Each team part adds its own section; append, don't rewrite.
+
+## Weapons, effects and sound (feature/weapons-audio), 2026-12-14
+
+Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
+
+- **Done:** weapon numbers in data (`data/weapons/*.tres`, the owner's 100-row catalog), recoil
+  pattern, pellets, ADS, reload, switching, sprint-out, attachments, armour levels, server-side
+  damage, bots with the player's exact damage, rate and recoil; pooled muzzle flashes, tracers,
+  impacts by surface, 64 bullet holes, spent cases, grenade blasts; shot sounds close and far,
+  suppressed, echoes, the player's own shot on a compressed bus, footsteps by 7 surfaces, indoor
+  and outdoor reverb, shots behind walls muffled, ambience.
+- **Today:** world sounds ranked so shots and grenades are no longer cut in a firefight (0 cut,
+  was 140 of 166 shots and every grenade); grenade marks and flashes pooled and compiled at spawn
+  (the first grenade's 27 ms hitch gone); `tools/fx_cost_probe.gd` measures draw calls, particles,
+  voices and mixing per scene.
+- **Then, same day:** attachment numbers in `data/weapons/attachments.json`; armour piercing per
+  weapon kind in `data/weapons/armour_piercing.json` (sniper 40%, marksman 25%, machine gun 15%,
+  rifle 10%, the rest 0), applied on the server; fire modes per kind in
+  `data/weapons/fire_modes.json` (rifles auto, burst, single; burst rifles burst, single; SMGs and
+  machine pistols auto, single; machine guns auto; the rest single), a 3-round burst 25% faster
+  than auto, a switch on the network input (`NetInput.FIRE_MODE`, key L) with a selector click.
+- **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
+  particles.
+- **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
+  `test_fire_modes_switch.gd` (5).

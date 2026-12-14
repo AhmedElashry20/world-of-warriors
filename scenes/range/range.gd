@@ -3272,7 +3272,7 @@ func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist:
 	var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
 	var killed := false
 	if best.has("player"):
-		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false))
+		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false), data.armor_piercing)
 		surface = RangeFx.Surface.FLESH
 	elif best.has("falcon"):
 		killed = falcons.has(best["falcon"])
@@ -3462,7 +3462,12 @@ static func gear_cap(left: float, level: int) -> int:
 	return NetPlayer.level_of(level) - 1 if left > 0.0 else -1
 
 
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
+## What a vest's or helmet's `share` takes off a hit whose round goes through `piercing` of it.
+static func armour_share(share: float, piercing: float) -> float:
+	return share * (1.0 - clampf(piercing, 0.0, 1.0))
+
+
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false, piercing := 0.0) -> bool:
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
 		return false
@@ -3489,14 +3494,14 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			var hl := NetPlayer.level_of(v.helmet_level) - 1
 			# (A bot's helmet keeps off no more than the shooting player's own would.)
 			var hk := mini(hl, gear_cap(attacker.helmet, attacker.helmet_level)) if shot_at_bot else hl
-			dmg *= 1.0 - (float(NetPlayer.HELMET_SHARES[hk]) if hk >= 0 else 0.0)
+			dmg *= 1.0 - (armour_share(float(NetPlayer.HELMET_SHARES[hk]), piercing) if hk >= 0 else 0.0)
 			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
 			if v.helmet <= 0.0:
 				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
 			var al := NetPlayer.level_of(v.armor_level) - 1
 			var ak := mini(al, gear_cap(attacker.armor, attacker.armor_level)) if shot_at_bot else al
-			dmg *= 1.0 - (float(NetPlayer.VEST_SHARES[ak]) if ak >= 0 else 0.0)
+			dmg *= 1.0 - (armour_share(float(NetPlayer.VEST_SHARES[ak]), piercing) if ak >= 0 else 0.0)
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
 				v.armor_level = 0
@@ -7038,6 +7043,9 @@ func _local_effects(res: Dictionary) -> void:
 		_fx.play_2d("mag_out", -4.0)
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
+	# The fire-mode selector turned: a small, higher click.
+	if res.has("mode"):
+		_fx.play_2d("dry_fire", -10.0, 0.0, 1.45)
 	# Another weapon drawn: its handling (a recording, the owner's download).
 	if res.get("switched", false):
 		_fx.play_2d("weapon_draw", -8.0, 0.05)
@@ -7985,6 +7993,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
+		f.buttons |= NetInput.FIRE_MODE if Input.is_action_pressed("fire_mode") else 0
 		f.buttons |= NetInput.HEAL if Input.is_action_pressed("heal") else 0
 		f.buttons |= NetInput.BOOST if Input.is_action_pressed("boost") else 0
 		f.buttons |= NetInput.FALCON if Input.is_action_pressed("falcon") else 0
