@@ -856,15 +856,23 @@ static func feed_style(mine: bool) -> StyleBoxFlat:
 ## The words of the operation's top bar, drawn after its boxes and bars (each word between two
 ## boxes was its own draw call).
 var _top_later: Array[Callable] = []
+var _top_rects: Array[Callable] = []
+var _top_round: Array[Callable] = []
 
 
 func _draw_score() -> void:
 	if not _op.is_empty():
 		_top_later.clear()
 		_draw_op_top()
-		for d: Callable in _top_later:
+		# The panels went down as they came; then every bar, then the round marks and last the
+		# words by sheet (part 51: a panel between two bars broke the batch for each squad row).
+		for d: Callable in _top_rects:
 			d.call()
-		_top_later.clear()
+		for d: Callable in _top_round:
+			d.call()
+		_top_rects.clear()
+		_top_round.clear()
+		flush_grouped(_top_later)
 		return
 	_top_later.clear()
 	var s := size.y / 720.0
@@ -894,9 +902,37 @@ func _draw_score() -> void:
 		_top_later.append(_score_panel.draw_string.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45)))
 	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
 	# The words after every bar (part 46: a word between two bars broke the batch, 17 draw calls).
-	for d: Callable in _top_later:
-		d.call()
-	_top_later.clear()
+	flush_grouped(_top_later)
+
+
+## Runs deferred text draws grouped by glyph sheet (font, size, outline), each group in the order
+## it was added, and empties the list. A line of words that switches size or outline breaks the
+## batch every time; grouped, each sheet costs one draw call (part 51). A word's outline is always
+## added before its fill, so the outline sheet's group still comes first.
+static func flush_grouped(later: Array[Callable]) -> void:
+	var groups := {}
+	for d: Callable in later:
+		var key := text_sheet(d)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(d)
+	for key: String in groups:
+		for d: Callable in groups[key]:
+			d.call()
+	later.clear()
+
+
+## The glyph sheet a deferred draw_string or draw_string_outline uses: its font, size and
+## outline width; anything else keeps its own place.
+static func text_sheet(d: Callable) -> String:
+	var a: Array = d.get_bound_arguments()
+	var m := String(d.get_method())
+	if a.size() >= 7 and a[0] is Font:
+		if m == "draw_string_outline":
+			return "%d/%d/o%d" % [a[0].get_instance_id(), a[5], a[6]]
+		if m == "draw_string":
+			return "%d/%d" % [a[0].get_instance_id(), a[5]]
+	return "%s#%d" % [m, d.hash()]
 
 
 ## A combat operation's top of the screen, from this tick's state: the squad (you first, then
@@ -1010,7 +1046,7 @@ func _draw_op_top() -> void:
 		c.draw_style_box(_row_style, r)
 		var slot_col: Color = SLOT_COLORS[i % SLOT_COLORS.size()]
 		var badge := Rect2(r.position + Vector2(3, 3) * s, Vector2(r.size.y - 6.0 * s, r.size.y - 6.0 * s))
-		c.draw_rect(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45))
+		_top_rects.append(c.draw_rect.bind(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45)))
 		var num := str(i + 1)
 		var nfs := int(15 * s)
 		var nw := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
@@ -1023,8 +1059,8 @@ func _draw_op_top() -> void:
 		_top_later.append(c.draw_string.bind(font, Vector2(nx, r.position.y + 15.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, name_end - nx, int(SQUAD_NAME_FS * s), name_col))
 		# The health bar under the name: a dark groove with a faint rim, the health white in it.
 		var bar := Rect2(nx, r.position.y + 20.0 * s, r.end.x - nx - 8.0 * s, 5.0 * s)
-		c.draw_rect(bar.grow(1.0 * s), Color(1, 1, 1, 0.1))
-		c.draw_rect(bar, Color(0, 0, 0, 0.6))
+		_top_rects.append(c.draw_rect.bind(bar.grow(1.0 * s), Color(1, 1, 1, 0.1)))
+		_top_rects.append(c.draw_rect.bind(bar, Color(0, 0, 0, 0.6)))
 		var col := Color(0.94, 0.93, 0.9)
 		match state:
 			"low":
@@ -1035,12 +1071,12 @@ func _draw_op_top() -> void:
 			"down":
 				col = Color(0.5, 0.5, 0.5)
 				share = 0.0
-		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), col)
+		_top_rects.append(c.draw_rect.bind(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), col))
 		if state == "knocked":
 			# A small cross: this one can still be picked up.
 			var cx := Vector2(r.end.x - 14.0 * s, r.position.y + 9.0 * s)
-			c.draw_rect(Rect2(cx - Vector2(1.5, 5) * s, Vector2(3, 10) * s), Color(1, 0.3, 0.25))
-			c.draw_rect(Rect2(cx - Vector2(5, 1.5) * s, Vector2(10, 3) * s), Color(1, 0.3, 0.25))
+			_top_rects.append(c.draw_rect.bind(Rect2(cx - Vector2(1.5, 5) * s, Vector2(3, 10) * s), Color(1, 0.3, 0.25)))
+			_top_rects.append(c.draw_rect.bind(Rect2(cx - Vector2(5, 1.5) * s, Vector2(10, 3) * s), Color(1, 0.3, 0.25)))
 	# Beside the minimap, towards the middle: alive, then your kills (number on a light tab, the
 	# word on the dark), and under them the circle's clock.
 	var gap := 10.0 * s
@@ -1092,10 +1128,10 @@ func _draw_op_top() -> void:
 	var icon_c := zr.position + Vector2(14.0 * s, 13.0 * s)
 	if is_layout_rtl():
 		icon_c.x = zr.end.x - 14.0 * s
-	c.draw_arc(icon_c, 6.0 * s, 0.0, TAU, 20, accent, 1.6 * s, true)
-	c.draw_line(icon_c, icon_c + Vector2(0, -4.0) * s, accent, 1.4 * s)
-	c.draw_line(icon_c, icon_c + Vector2(3.0, 0) * s, accent, 1.4 * s)
-	c.draw_rect(Rect2(icon_c + Vector2(-1.5, -9.5) * s, Vector2(3, 2) * s), accent)
+	_top_round.append(c.draw_arc.bind(icon_c, 6.0 * s, 0.0, TAU, 20, accent, 1.6 * s, true))
+	_top_round.append(c.draw_line.bind(icon_c, icon_c + Vector2(0, -4.0) * s, accent, 1.4 * s))
+	_top_round.append(c.draw_line.bind(icon_c, icon_c + Vector2(3.0, 0) * s, accent, 1.4 * s))
+	_top_rects.append(c.draw_rect.bind(Rect2(icon_c + Vector2(-1.5, -9.5) * s, Vector2(3, 2) * s), accent))
 	var label := tr("hud.zone_held") if held else (clock if not closing else "%s  %s" % [clock, tr("hud.zone_closing")])
 	var lw := bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s)).x
 	var lx := icon_c.x + 12.0 * s if not is_layout_rtl() else icon_c.x - 12.0 * s - lw
@@ -1103,17 +1139,17 @@ func _draw_op_top() -> void:
 	# The track: the safe circle's edge at its end, a runner as far along as you are from it
 	# (all the way: inside), and the metres left when outside.
 	var track := Rect2(zr.position.x + 10.0 * s, zr.position.y + 25.0 * s, zr.size.x - 20.0 * s, 3.0 * s)
-	c.draw_rect(track, Color(1, 1, 1, 0.22))
+	_top_rects.append(c.draw_rect.bind(track, Color(1, 1, 1, 0.22)))
 	var share := clampf(1.0 - out / 400.0, 0.04, 1.0)
 	var fill := Rect2(track.position, Vector2(track.size.x * share, track.size.y))
 	if is_layout_rtl():
 		fill.position.x = track.end.x - fill.size.x
-	c.draw_rect(fill, Color(1, 1, 1, 0.85) if out <= 0.0 else Color(1.0, 0.55, 0.2, 0.9))
+	_top_rects.append(c.draw_rect.bind(fill, Color(1, 1, 1, 0.85) if out <= 0.0 else Color(1.0, 0.55, 0.2, 0.9)))
 	var edge_x := track.end.x if not is_layout_rtl() else track.position.x
-	c.draw_rect(Rect2(edge_x - 1.0 * s, track.position.y - 3.0 * s, 2.0 * s, 9.0 * s), Color(0.55, 0.78, 1.0))
+	_top_rects.append(c.draw_rect.bind(Rect2(edge_x - 1.0 * s, track.position.y - 3.0 * s, 2.0 * s, 9.0 * s), Color(0.55, 0.78, 1.0)))
 	var runner_x := fill.end.x if not is_layout_rtl() else fill.position.x
-	c.draw_circle(Vector2(runner_x, track.get_center().y), 4.0 * s, Color(0, 0, 0, 0.6))
-	c.draw_circle(Vector2(runner_x, track.get_center().y), 3.0 * s, Color.WHITE)
+	_top_round.append(c.draw_circle.bind(Vector2(runner_x, track.get_center().y), 4.0 * s, Color(0, 0, 0, 0.6)))
+	_top_round.append(c.draw_circle.bind(Vector2(runner_x, track.get_center().y), 3.0 * s, Color.WHITE))
 	if out > 0.0:
 		var m_text := tr("hud.metres").replace("%d", Loc.num(roundi(out)))
 		var mw := font.get_string_size(m_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s)).x

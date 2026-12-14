@@ -77,9 +77,18 @@ static func picture_file(kind: int, level: int) -> String:
 	return PICTURES + name + ".png"
 
 
+## A panel's colour, whichever kind it is (a sheet panel's tint, a flat one's fill).
+static func tint(box: StyleBox, col: Color) -> void:
+	if box is StyleBoxTexture:
+		(box as StyleBoxTexture).modulate_color = col
+	elif box is StyleBoxFlat:
+		(box as StyleBoxFlat).bg_color = col
+
+
 static func _picture(path: String) -> Texture2D:
 	if not _pics.has(path):
-		_pics[path] = load(path)
+		# (On the HUD's shared sheet, part 53: the list's pictures go down together.)
+		_pics[path] = IconAtlas.icon(path)
 	return _pics[path]
 
 
@@ -95,8 +104,9 @@ const TILE_W := 70.0
 ## The space between two rows (px at 720 px).
 const ROW_GAP := 4.0
 
-var _row_box: StyleBoxFlat
-var _tile_box: StyleBoxFlat
+var _row_box: StyleBox
+var _tile_box: StyleBox
+var _box_s := -1.0
 
 
 ## A row's rect inside the list of rows `ROW_H * s` apart, `w` wide.
@@ -118,17 +128,28 @@ func _draw() -> void:
 	var font := UITheme.font(false)
 	var bold := UITheme.font(true)
 	var rtl := is_layout_rtl()
-	if _row_box == null:
+	if _row_box == null or _box_s != s:
 		# One dark glass card a row (PUBG Mobile's loot list), in place of a grey sheet with paler
-		# bars on it.
-		_row_box = StyleBoxFlat.new()
-		_row_box.bg_color = Color(0.03, 0.04, 0.05, 0.66)
-		_row_box.border_color = Color(1, 1, 1, 0.07)
-		_row_box.set_border_width_all(1)
-		_tile_box = StyleBoxFlat.new()
-	_row_box.set_corner_radius_all(int(6 * s))
-	_tile_box.set_corner_radius_all(int(5 * s))
+		# bars on it. (Part 53: the cards and tiles from the HUD's shared sheet, so the whole list
+		# is a draw call or two, not two a row.)
+		_box_s = s
+		_row_box = IconAtlas.round_box(int(6 * s))
+		_tile_box = IconAtlas.round_box(int(5 * s))
+		if _row_box == null or _tile_box == null:
+			var flat := StyleBoxFlat.new()
+			flat.set_corner_radius_all(int(6 * s))
+			_row_box = flat
+			_tile_box = flat.duplicate()
+			(_tile_box as StyleBoxFlat).set_corner_radius_all(int(5 * s))
+		tint(_row_box, Color(0.03, 0.04, 0.05, 0.66))
 	var datas: Array = session.weapon_datas
+	# Each kind of thing a pass of its own (part 53: card, picture and words a row at a time broke
+	# the batch on every row): the cards and tiles first, then the level strips, the pictures, the
+	# bold counts and last the names.
+	var strips: Array[Callable] = []
+	var pics: Array[Callable] = []
+	var counts: Array[Callable] = []
+	var names: Array[Callable] = []
 	for i in _items.size():
 		var it: Dictionary = _items[i]
 		var row := row_rect(i, size.x, s)
@@ -142,22 +163,27 @@ func _draw() -> void:
 		var tile := Rect2(row.position + Vector2(3.0, 3.0) * s, Vector2(TILE_W * s, row.size.y - 6.0 * s))
 		if rtl:
 			tile.position.x = row.end.x - 3.0 * s - tile.size.x
-		_tile_box.bg_color = tile_color(level)
+		tint(_tile_box, tile_color(level))
 		draw_style_box(_tile_box, tile)
 		if level >= 2:
-			draw_rect(Rect2(tile.position.x + 4.0 * s, tile.end.y - 2.5 * s, tile.size.x - 8.0 * s, 2.0 * s), level_color(level))
+			strips.append(draw_rect.bind(Rect2(tile.position.x + 4.0 * s, tile.end.y - 2.5 * s, tile.size.x - 8.0 * s, 2.0 * s), level_color(level)))
 		var tail := ""
 		var icon_r := tile.grow(-2.0 * s)
 		if is_gun:
-			if not WeaponIcon.draw_picture(self, datas[kind].icon_id(), icon_r):
-				WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
+			var gun_id: String = datas[kind].icon_id()
+			var gun_pic := WeaponIcon.picture(gun_id)
+			if gun_pic:
+				pics.append(draw_texture_rect.bind(gun_pic, WeaponIcon.fit(gun_pic, icon_r), false))
+			else:
+				var shape := func() -> void: WeaponIcon.draw(self, gun_id, icon_r, Color(1, 1, 1, 0.9))
+				strips.append(shape)
 			tail = Loc.num(int(it["ammo"]) + int(it["reserve"]))
 		else:
 			var file := picture_file(kind, int(it.get("reserve", 0)) if kind == 115 else level)
 			if file != "":
 				# (Square pictures: drawn square, in the middle of the tile.)
 				var side := icon_r.size.y
-				draw_texture_rect(_picture(file), Rect2(icon_r.position + Vector2((icon_r.size.x - side) * 0.5, 0.0), Vector2(side, side)), false)
+				pics.append(draw_texture_rect.bind(_picture(file), Rect2(icon_r.position + Vector2((icon_r.size.x - side) * 0.5, 0.0), Vector2(side, side)), false))
 			if level > 0:
 				tail = Loc.fmt("item.level", {"n": level})
 		var mid := row.position.y + row.size.y * 0.5
@@ -171,7 +197,7 @@ func _draw() -> void:
 			text_hi = tile.position.x - 9.0 * s
 		if tail != "":
 			var tx := text_hi - tail_w if not rtl else text_lo
-			draw_string(bold, Vector2(tx, mid + tail_fs * 0.36), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, tail_fs, tail_col)
+			counts.append(draw_string.bind(bold, Vector2(tx, mid + tail_fs * 0.36), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, tail_fs, tail_col))
 			if rtl:
 				text_lo += tail_w + 8.0 * s
 			else:
@@ -181,4 +207,7 @@ func _draw() -> void:
 		if name != "":
 			var fs := int(15 * s)
 			var room := maxf(text_hi - text_lo, 10.0)
-			draw_string(font, Vector2(text_lo, mid + fs * 0.36), name, HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(1, 1, 1, 0.95))
+			names.append(draw_string.bind(font, Vector2(text_lo, mid + fs * 0.36), name, HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(1, 1, 1, 0.95)))
+	for list: Array[Callable] in [pics, strips, counts, names]:
+		for d: Callable in list:
+			d.call()

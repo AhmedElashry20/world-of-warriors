@@ -554,7 +554,8 @@ var _icons := {}
 func _map_icon(name: String) -> Texture2D:
 	if not _icons.has(name):
 		var path := "res://assets/ui/icons/%s.png" % name
-		_icons[name] = load(path) if ResourceLoader.exists(path) else null
+		# (On the HUD's shared sheet, part 52: the map's icons and the weapon bar's batch together.)
+		_icons[name] = IconAtlas.icon(path) if ResourceLoader.exists(path) else null
 	return _icons[name]
 
 
@@ -615,22 +616,47 @@ func _draw() -> void:
 		var at := Vector2(8.0, size.y - 8.0)
 		draw_string(font, at + Vector2(1, 1), credit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
 		draw_string(font, at, credit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
+	# The marks over the map wait in four lists and go down a kind at a time (part 52: a disc, a
+	# picture and a word taking turns broke the batch for every player on the map): the discs, the
+	# lines, the pictures, the words. `flush` draws them, at each layer that must cover them.
+	var dots: Array[Callable] = []
+	# A disc from the shared sheet, tinted (a picture, so all of them go in one draw call).
+	var disc := IconAtlas.disc()
+	var dot := func(at: Vector2, r: float, col: Color) -> Callable:
+		if disc == null:
+			return draw_circle.bind(at, r, col)
+		return draw_texture_rect.bind(disc, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+	var lines: Array[Callable] = []
+	var pics: Array[Callable] = []
+	var words: Array[Callable] = []
+	var flush := func() -> void:
+		for list: Array[Callable] in [dots, lines, pics, words]:
+			for d: Callable in list:
+				d.call()
+			list.clear()
 	# The owner's map icons (white on clear, tinted): `angle` turns one from pointing up.
 	var icon := func(name: String, world: Vector3, px: float, col: Color, angle := 0.0) -> bool:
 		var tex := _map_icon(name)
 		var sp := xf * to_pixel(world, _corner, _px)
 		if tex == null or not Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
 			return tex != null
-		draw_set_transform(sp, angle, Vector2.ONE)
-		draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5 + Vector2(1, 1), Vector2(px, px)), false, Color(0, 0, 0, 0.55))
-		draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5, Vector2(px, px)), false, col)
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+		if angle == 0.0:
+			# (Upright: straight onto the screen, no turn that would break the batch.)
+			pics.append(draw_texture_rect.bind(tex, Rect2(sp - Vector2(px, px) * 0.5 + Vector2(1, 1), Vector2(px, px)), false, Color(0, 0, 0, 0.55)))
+			pics.append(draw_texture_rect.bind(tex, Rect2(sp - Vector2(px, px) * 0.5, Vector2(px, px)), false, col))
+			return true
+		var turned := func() -> void:
+			draw_set_transform(sp, angle, Vector2.ONE)
+			draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5 + Vector2(1, 1), Vector2(px, px)), false, Color(0, 0, 0, 0.55))
+			draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5, Vector2(px, px)), false, col)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+		pics.append(turned)
 		return true
 	var mark := func(world: Vector3, col: Color, r: float) -> void:
 		var sp := xf * to_pixel(world, _corner, _px)
 		if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
-			draw_circle(sp, r + 1.5, Color(0, 0, 0, 0.6))
-			draw_circle(sp, r, col)
+			dots.append(dot.call(sp, r + 1.5, Color(0, 0, 0, 0.6)))
+			dots.append(dot.call(sp, r, col))
 	# A battle's loot near us: small gold dots (the owner, Dec 13, found no loot on his phone; on
 	# landing the nearest things were often out of sight round a corner or in a house).
 	if session.get("match_mode") == "op" and not p.get("in_plane") and session.has_method("loot_near"):
@@ -638,8 +664,8 @@ func _draw() -> void:
 		for lp: Vector3 in session.loot_near(p.global_position, LOOT_SHOWN):
 			var lsp := xf * to_pixel(lp, _corner, _px)
 			if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(lsp):
-				draw_circle(lsp, lr + 1.0, Color(0, 0, 0, 0.5))
-				draw_circle(lsp, lr, LOOT_DOT)
+				dots.append(dot.call(lsp, lr + 1.0, Color(0, 0, 0, 0.5)))
+				dots.append(dot.call(lsp, lr, LOOT_DOT))
 	var tdm: TdmMatch = session.get("tdm")
 	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}
@@ -659,16 +685,16 @@ func _draw() -> void:
 				if o.knocked:
 					sc = Color(0.55, 0.55, 0.55)
 				var sr := 8.0 if full else 5.0
-				draw_circle(sp, sr + 1.5, Color(0, 0, 0, 0.7))
-				draw_circle(sp, sr, sc)
+				dots.append(dot.call(sp, sr + 1.5, Color(0, 0, 0, 0.7)))
+				dots.append(dot.call(sp, sr, sc))
 				if full:
 					var nf := UITheme.font(true)
 					var num := str(slot + 1)
 					var nw := nf.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-					draw_string(nf, sp + Vector2(-nw * 0.5, 4.5), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.08, 0.08, 0.08))
+					words.append(draw_string.bind(nf, sp + Vector2(-nw * 0.5, 4.5), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.08, 0.08, 0.08)))
 				if o.knocked:
-					draw_line(sp + Vector2(-3, 0), sp + Vector2(3, 0), Color(0.95, 0.2, 0.15), 2.0)
-					draw_line(sp + Vector2(0, -3), sp + Vector2(0, 3), Color(0.95, 0.2, 0.15), 2.0)
+					lines.append(draw_line.bind(sp + Vector2(-3, 0), sp + Vector2(3, 0), Color(0.95, 0.2, 0.15), 2.0))
+					lines.append(draw_line.bind(sp + Vector2(0, -3), sp + Vector2(0, 3), Color(0.95, 0.2, 0.15), 2.0))
 			continue
 		if tdm and tdm.team_of(id) == tdm.team_of(me) and tdm.team_of(me) >= 0:
 			# A teammate (the downed one's own icon while knocked down, in amber).
@@ -697,6 +723,7 @@ func _draw() -> void:
 		if now - int(m[1]) < FALCON_SHOWN:
 			if not icon.call("map_enemy", m[0], 20.0, ENEMY):
 				mark.call(m[0], ENEMY, 4.0)
+	flush.call()
 	# A haboob: its front on the map as it comes (a band of dust), and the map itself dimmed by the
 	# dust where we stand.
 	var hab: HaboobSim = session.get("haboob")
@@ -754,6 +781,7 @@ func _draw() -> void:
 	if session.get("vehicles") != null:
 		for vid: int in session.vehicles:
 			icon.call("map_vehicle", (session.vehicles[vid] as Node3D).global_position, 20.0, Color(0.95, 0.95, 0.9))
+	flush.call()
 	# A combat operation's circle: the safe one now, and the next one it will close to.
 	var z: ShrinkingZone = session.get("zone")
 	if z:
@@ -793,6 +821,7 @@ func _draw() -> void:
 		# The owner's plane seen from above, turned the way it flies.
 		if not icon.call("map_plane", now3, 28.0, Color(1, 0.86, 0.45), fwd.angle() + PI * 0.5):
 			draw_colored_polygon(PackedVector2Array([at2 + fwd * 9.0, at2 - fwd * 6.0 + side * 6.0, at2 - fwd * 3.0, at2 - fwd * 6.0 - side * 6.0]), Color(1, 0.86, 0.45))
+	flush.call()
 	# Domination's flags: a disc in the holder's colour with the letter.
 	var dm: Domination = session.get("dom")
 	if dm:
@@ -846,6 +875,7 @@ func _draw() -> void:
 		var dp := xf * to_pixel(drop, _corner, _px)
 		if not icon.call("map_airdrop", drop, 22.0, Color(1.0, 0.4, 0.3)) and Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
 			draw_rect(Rect2(dp - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
+	flush.call()
 	# The wanted (Bounty): where they were last shown, a pulsing ring fading over Bounty.SHOWN
 	# seconds (red for an enemy, gold for a teammate; not drawn for the wanted themselves).
 	var wid: int = session.get("wanted_id") if session.get("wanted_id") != null else 0
@@ -884,6 +914,7 @@ func _draw() -> void:
 			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
+	flush.call()
 	# The player's own marker: a pin where they tapped (held at the minimap's edge when off it),
 	# with the distance on the whole map.
 	var wp: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF

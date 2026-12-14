@@ -8,6 +8,8 @@ extends RefCounted
 
 const SIDE := 1024
 const CELL := 128
+## The disc's side in pixels (drawn at 4 to 20).
+const DISC := 32
 
 static var _img: Image
 static var _tex: ImageTexture
@@ -30,15 +32,62 @@ static func icon(path: String) -> Texture2D:
 	return _got[path]
 
 
+## A white disc with a soft edge, on the sheet (part 52): drawn tinted in place of draw_circle,
+## whose every disc is a draw call of its own on the phone, while pictures from one sheet go
+## together (the minimap's loot and squad dots cost it about 40 calls on the ground).
+static func disc() -> Texture2D:
+	if _got.has("disc"):
+		return _got["disc"]
+	var side := DISC
+	var img := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var c := (side - 1) * 0.5
+	for y in side:
+		for x in side:
+			var d := Vector2(x - c, y - c).length()
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(c + 0.5 - d, 0.0, 1.0)))
+	var a: Texture2D = _add_image(img)
+	_got["disc"] = a
+	return a
+
+
+## A rounded panel from the sheet (part 53), tinted by its modulate_color: a StyleBoxFlat with
+## round corners is a polygon, a draw call of its own on the phone, while panels and pictures
+## from one sheet go together. `radius` in screen pixels (each radius its own small cell); a new
+## box each call, for the caller to keep. Null when the sheet is full.
+static func round_box(radius: int) -> StyleBoxTexture:
+	radius = clampi(radius, 1, CELL / 2 - 4)
+	var key := "box/%d" % radius
+	if not _got.has(key):
+		var side := radius * 2 + 4
+		var img := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+		var half := side * 0.5
+		for y in side:
+			for x in side:
+				# Distance outside a rounded square of corner `radius` filling the image.
+				var q := Vector2(absf(x + 0.5 - half), absf(y + 0.5 - half)) - Vector2(half - radius, half - radius)
+				var out := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - radius
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(0.5 - out, 0.0, 1.0)))
+		_got[key] = _add_image(img)
+	var cell: AtlasTexture = _got[key]
+	if cell == null:
+		return null
+	var sb := StyleBoxTexture.new()
+	sb.texture = cell.atlas
+	sb.region_rect = cell.region
+	var m := float(radius + 2)
+	sb.texture_margin_left = m
+	sb.texture_margin_right = m
+	sb.texture_margin_top = m
+	sb.texture_margin_bottom = m
+	return sb
+
+
 ## The shared sheet (null until a picture is on it).
 static func sheet() -> Texture2D:
 	return _tex
 
 
 static func _add(tex: Texture2D) -> AtlasTexture:
-	var per_row := SIDE / CELL
-	if _used >= per_row * per_row:
-		return null
 	var img := tex.get_image()
 	if img == null:
 		return null
@@ -46,6 +95,13 @@ static func _add(tex: Texture2D) -> AtlasTexture:
 		img.decompress()
 	img = img.duplicate() as Image
 	img.convert(Image.FORMAT_RGBA8)
+	return _add_image(img)
+
+
+static func _add_image(img: Image) -> AtlasTexture:
+	var per_row := SIDE / CELL
+	if _used >= per_row * per_row:
+		return null
 	var most := float(CELL - 4)
 	var k := minf(1.0, most / float(maxi(img.get_width(), img.get_height())))
 	if k < 1.0:
