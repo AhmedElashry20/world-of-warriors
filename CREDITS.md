@@ -227,6 +227,10 @@ tools/assets/blender/props_hijazi.py, with the CC0 texture sets credited above a
 (assets/ui/street/hijazi_sign_atlas.jpg) is the project's own street signs packed by
 tools/assets/hijazi_sign_atlas.py.
 
+Bur Dubai's and Deira's shop signs (assets/ui/street/gulf_sign_atlas.jpg, 24 made-up shop names, no
+brands) were drawn for World of Warriors by tools/assets/gulf_sign_atlas.py in IBM Plex Sans Arabic
+and DejaVu Sans (both credited above).
+
 ## Map data
 
 | Data | Author | Source | License |
