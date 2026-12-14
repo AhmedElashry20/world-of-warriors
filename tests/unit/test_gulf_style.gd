@@ -331,6 +331,15 @@ func test_sikkas() -> void:
 		if c._facade_task >= 0:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1
+		# From a player's eyes the houses in full to GULF_STREET_DETAIL and their proxies on from there,
+		# both switched at the same distance; from the plane, to the tier's view distance again.
+		for low: bool in [true, false]:
+			c._far_flat_low = low
+			c.set_view(400.0)
+			var want := CityMap.GULF_STREET_DETAIL if low else 400.0
+			var ranged := c._detail_nodes.all(func(n: GeometryInstance3D) -> bool: return is_equal_approx(n.visibility_range_end, want))
+			check(ranged and c._proxy_mat != null and is_equal_approx(float(c._proxy_mat.get_shader_parameter("detail")), want),
+				"%s: its houses in full to %d m %s, their proxies from there" % [city, want, "from the street" if low else "from the plane"])
 		c.free()
 	var s := CityMap.new()
 	s.build("deira", true)

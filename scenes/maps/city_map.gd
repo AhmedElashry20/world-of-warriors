@@ -710,7 +710,7 @@ func _process_timed(_dt: float) -> void:
 				continue
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:
-				mi.visibility_range_end = detail_distance
+				mi.visibility_range_end = _detail_end(detail_distance)
 	_facade_made.clear()
 	_facade_jobs.clear()
 	facades_pending = false
@@ -1333,6 +1333,15 @@ var _detail_nodes: Array[GeometryInstance3D] = []
 ## third of them past it (tools/draw_cost.gd, Dec 13).
 var _near_facades: Array[GeometryInstance3D] = []
 const GULF_FACADE_REACH := 200.0
+## Bur Dubai's and Deira's own buildings, from a player's eyes (under FAR_FLAT_HIGH): drawn in full to
+## GULF_STREET_DETAIL metres, their proxies on from there. Past it, down a long creekside road or over
+## an open square, a two-storey coral house is a few pixels behind the haze, yet every chunk of them
+## was its own draw call to the tier's view distance (400 m on medium). From the plane, to d again.
+const GULF_STREET_DETAIL := 250.0
+func _detail_end(d: float) -> float:
+	if d > 0.0 and _far_flat_low and String(data.get("style", "")) == "gulf":
+		return minf(d, GULF_STREET_DETAIL)
+	return d
 ## (From the plane, the drop or a roof far up, FAR_FLAT_HIGH and over, the windows go on to d:
 ## seen from above, a town of bare blocks.)
 func _facade_reach(d: float) -> float:
@@ -1401,12 +1410,12 @@ func set_view(d: float) -> void:
 	detail_distance = d
 	for n in _detail_nodes:
 		if is_instance_valid(n):
-			n.visibility_range_end = d
+			n.visibility_range_end = _detail_end(d)
 	for n in _near_facades:
 		if is_instance_valid(n):
 			n.visibility_range_end = _facade_reach(d)
 	if _proxy_mat:
-		_proxy_mat.set_shader_parameter("detail", d)
+		_proxy_mat.set_shader_parameter("detail", _detail_end(d))
 	if d > 0.0 and _flat_nodes.is_empty():
 		_flat_nodes = _flat_meshes()
 	var reach := FLAT_REACH_LOW if _far_flat_low and String(data.get("style", "")) == "maghrebi" else FLAT_REACH
@@ -1447,7 +1456,7 @@ func _far_flat_by_height() -> void:
 	for n in _near_facades:
 		if is_instance_valid(n):
 			n.visibility_range_end = _facade_reach(detail_distance)
-	if maghrebi and not _flat_nodes.is_empty():
+	if (maghrebi and not _flat_nodes.is_empty()) or (String(data.get("style", "")) == "gulf" and detail_distance > 0.0):
 		set_view(detail_distance)
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
@@ -1889,7 +1898,7 @@ func _proxies() -> void:
 		return
 	_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
 	_proxy_mat.set_shader_parameter("proxy", true)
-	_proxy_mat.set_shader_parameter("detail", detail_distance)
+	_proxy_mat.set_shader_parameter("detail", _detail_end(detail_distance))
 	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
 
 
