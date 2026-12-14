@@ -2,13 +2,14 @@ extends SceneTree
 ## Pictures of things the owner has not sent one for, from our own models (GearModel), in the
 ## manner of his (assets/ui/items: the thing alone, three-quarter view, studio light, clear ground):
 ##   Godot --path . --resolution 512x512 --script res://tools/item_pictures.gd -- <out dir>
-## Writes <out dir>/item_pills.png (256 x 256): the bottle with a few capsules spilled by it.
+## Writes <out dir>/item_pills.png (256 x 256): the bottle with a few capsules spilled by it; and
+## item_laser.png: the laser module (AttachmentModel.laser), its red window towards the viewer.
 
 const SIZE := Vector2i(512, 512)
 const OUT := Vector2i(256, 256)
 
 var _out := ""
-var _ids := ["pills"]
+var _ids := ["pills", "laser"]
 var _i := 0
 var _frame := 0
 var _vp: SubViewport
@@ -76,6 +77,11 @@ func _build(id: String) -> Node3D:
 			_capsule(h, Vector3(0.045, 0.006, 0.03), Vector3(PI * 0.5, 0.7, 0))
 			_capsule(h, Vector3(0.06, 0.006, -0.01), Vector3(PI * 0.5, -0.3, 0))
 			_capsule(h, Vector3(0.035, 0.006, 0.055), Vector3(PI * 0.5, 1.6, 0))
+		"laser":
+			var l := AttachmentModel.laser(4.0)
+			# Its window turned towards the camera's side, a little down, so the red shows.
+			l.rotation = Vector3(-0.15, PI * 0.78, 0.1)
+			h.add_child(l)
 	return h
 
 

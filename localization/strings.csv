@@ -1311,6 +1311,7 @@ item.suppressor,Suppressor,كاتم صوت
 item.compensator,Compensator,معوّض ارتداد
 item.extended_mag,Extended magazine,مخزن ممتد
 item.vertical_grip,Vertical grip,مقبض عمودي
+item.laser,Laser sight,ليزر تصويب
 item.attachment,Attachment,ملحق سلاح
 touch.button_size,Size,الحجم
 touch.button_alpha,See-through,الشفافية

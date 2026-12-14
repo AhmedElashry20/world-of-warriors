@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AttachmentData" format=3]
+
+[ext_resource type="Script" path="res://core/net/attachment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "laser"
+bit = 16
+slot = "side"
+socket = "side"
+picture = "item_laser"
+hip_spread_kept = 0.7

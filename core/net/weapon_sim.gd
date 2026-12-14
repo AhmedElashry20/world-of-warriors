@@ -71,7 +71,7 @@ var kick_factor := 1.0
 
 ## Current cone half-angle in degrees.
 func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, skill_factor: float = 1.0) -> float:
-	var s := lerpf(data.spread_hip, data.spread_ads, ads)
+	var s := lerpf(data.spread_hip * Attachments.hip_spread(mods), data.spread_ads, ads)
 	s += data.spread_move * clampf(speed / maxf(run_speed, 0.01), 0.0, 1.0) * (1.0 - ads * 0.7)
 	if not grounded:
 		s += data.spread_air
@@ -93,7 +93,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		out["mode"] = mode_name()
 	mode_held = switch
 	var m := mode_name()
-	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time, 0.01))
+	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time * Attachments.aim_time(mods), 0.01))
 	sprint_out = data.sprint_out_time if sprinting else maxf(sprint_out - dt, 0.0)
 	# The trigger pulled out of a run: the gun comes up at once (a sixth of the wait), so the first
 	# touch of the fire button shoots (it felt dead, the owner, Dec 13). The same for bots.

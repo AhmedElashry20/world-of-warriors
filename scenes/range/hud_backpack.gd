@@ -404,7 +404,7 @@ func _row(it: Dictionary, button: Control = null) -> Control:
 	if is_gun and int(it.get("mods", 0)) != 0:
 		# The attachments on it, small, under the ammunition (HudNearby's pictures).
 		var fitted := UIKit.hbox(4)
-		for bit: int in [Attachments.SUPPRESSOR, Attachments.COMPENSATOR, Attachments.EXTENDED, Attachments.GRIP]:
+		for bit: int in Attachments.BITS:
 			var pic_file := HudNearby.picture_file(115, bit) if int(it["mods"]) & bit else ""
 			if pic_file == "":
 				continue

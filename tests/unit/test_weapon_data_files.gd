@@ -1,13 +1,14 @@
 extends TestCase
 ## Weapon numbers changed in data files, with no script edit (the team standard, Dec 14): what each
-## attachment does (data/weapons/attachments.json) and how much of a vest each kind of weapon's
+## attachment does (its own Resource file in data/weapons/attachments/) and how much of a vest each kind of weapon's
 ## round goes through (data/weapons/armour_piercing.json), the server applying it.
 
 const RANGE := preload("res://scenes/range/range.gd")
 
 
-func test_attachments_read_from_their_file() -> void:
-	check(FileAccess.file_exists(Attachments.PATH), "the file is there")
+func test_attachments_read_from_their_files() -> void:
+	for id: String in Attachments.IDS.values():
+		check(ResourceLoader.exists(Attachments.DIR + id + ".tres"), "%s's file is there" % id)
 	check_near(Attachments.suppressed_reach(), 0.4, "a suppressed shot heard at 0.4 of the distance")
 	check_near(Attachments.compensator_kick(), 0.75, "a compensator leaves 0.75 of the kick")
 	check_near(Attachments.grip_kick(), 0.85, "a grip leaves 0.85 of the upward kick")
