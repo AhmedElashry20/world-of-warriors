@@ -3,6 +3,9 @@ extends Control
 ## game, continue, with a save-slot picker), the full list of online matches, settings, language.
 
 var _content: PanelContainer
+var _dim: ColorRect
+## Over the lobby while a panel is open.
+const DIM := Color(0.0, 0.0, 0.0, 0.55)
 var _continue: Button
 var _mode := ""
 var _confirm_slot := 0
@@ -178,6 +181,16 @@ func _build() -> void:
 
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
 	# pushed the modes off the screen.
+	# The lobby dimmed behind an open panel (PUBG's), and a tap on the dim shuts it (as the phone's
+	# Back): it lay on the bright yard with the lobby's buttons lit round it.
+	_dim = ColorRect.new()
+	_dim.name = "Dim"
+	_dim.color = DIM
+	_dim.visible = false
+	_dim.gui_input.connect(func(e: InputEvent) -> void:
+		if shuts_panel(e):
+			_content.visible = false)
+	add_child(UIKit.full_rect(_dim))
 	var over := CenterContainer.new()
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(over))
@@ -187,10 +200,18 @@ func _build() -> void:
 	over.add_child(_content)
 	# Every panel opened here comes in softly (fade and a short rise).
 	_content.visibility_changed.connect(func() -> void:
+		_dim.visible = _content.visible
 		if _content.visible:
 			UIKit.fade_in(_content, 0.0))
 	# A command-line launch can leave this scene before the deferred call runs.
 	(func() -> void: if _go.is_inside_tree(): _go.grab_focus()).call_deferred()
+
+
+## Whether a touch on the dim behind an open panel shuts it: a press (a finger down or a click),
+## not a drag or a finger lifted.
+static func shuts_panel(e: InputEvent) -> bool:
+	return (e is InputEventMouseButton and (e as InputEventMouseButton).pressed) \
+			or (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed)
 
 
 ## The player's card: a badge with the initial, the name and the level of the latest good save
@@ -883,7 +904,10 @@ func _refresh() -> void:
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]
+	# (Away with no save to go on with, the new game across the row: a dead grey button only
+	# said "not yet".)
 	_continue.disabled = not any_ok
+	_continue.visible = any_ok
 	if _content.visible and _mode != "":
 		_show_slots(_mode)
 

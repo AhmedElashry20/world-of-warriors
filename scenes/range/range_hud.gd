@@ -823,8 +823,12 @@ func _process_timed(dt: float) -> void:
 	# In the drop nothing is in the hands (PUBG's): no weapon slots or health under them. (The
 	# overlay stays: it draws the height meter.)
 	# (Down while fallen too: the spectate card takes the screen's foot, as PUBG's.)
+	# (And away under the open map, as PUBG's: its right end lay cut under the map's edge.)
+	var map_open := _minimap != null and _minimap.full and _minimap.visible
 	_weapon_bar.visible = not _results and drop_state(session.local_player) == "" \
-			and (session.local_player == null or session.local_player.alive)
+			and (session.local_player == null or session.local_player.alive) and not map_open
+	if _compass:
+		_compass.under_map = map_open
 	# Fingers on the open map move and zoom it rather than turn the view.
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()

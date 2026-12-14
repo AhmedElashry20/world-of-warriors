@@ -516,6 +516,25 @@ static func _button(text: String, on_press: Callable, strong := false) -> Button
 	return b
 
 
+static var _used := {}
+
+
+## The part of a picture that is not clear (its whole when it has no clear edge or can't be read),
+## once a picture.
+static func used_rect(tex: Texture2D) -> Rect2:
+	var key := tex.get_rid()
+	if not _used.has(key):
+		var whole := Rect2(Vector2.ZERO, tex.get_size())
+		var img := tex.get_image()
+		if img and not img.is_compressed() and img.detect_alpha() != Image.ALPHA_NONE:
+			var used := img.get_used_rect()
+			if used.size.x > 0 and used.size.y > 0:
+				# (2 px of air around it, so the edge isn't cut.)
+				whole = Rect2(used).grow(2.0).intersection(whole)
+		_used[key] = whole
+	return _used[key]
+
+
 ## A thing's picture (kept to its shape, in the middle of its box), or a gun's silhouette
 ## (WeaponIcon, its own picture where there is one).
 class _Pic extends Control:
@@ -525,10 +544,12 @@ class _Pic extends Control:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		if texture:
-			var ts := texture.get_size()
-			var k := minf(r.size.x / ts.x, r.size.y / ts.y)
-			var sz := ts * k
-			draw_texture_rect(texture, Rect2(r.position + (r.size - sz) * 0.5, sz), false)
+			# (Only the drawn part of the picture: the gun pictures are square with the gun in a
+			# thin band across the middle, and fitted whole a rifle came out 42 px long in a 120 px slot.)
+			var src := HudBackpack.used_rect(texture)
+			var k := minf(r.size.x / src.size.x, r.size.y / src.size.y)
+			var sz := src.size * k
+			draw_texture_rect_region(texture, Rect2(r.position + (r.size - sz) * 0.5, sz), src)
 		elif gun != "":
 			if not WeaponIcon.draw_picture(self, gun, r):
 				WeaponIcon.draw(self, gun, r, Color(1, 1, 1, 0.9))

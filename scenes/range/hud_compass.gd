@@ -14,6 +14,8 @@ const WINDS := {0: "compass.n", 45: "compass.ne", 90: "compass.e", 135: "compass
 	225: "compass.sw", 270: "compass.w", 315: "compass.nw"}
 
 var session: Node
+## Set by RangeHud while the whole map is open.
+var under_map := false
 ## How lost the player is (SkyNav.lost, set by the HUD): the band fades out with it.
 var lost := 0.0
 
@@ -42,7 +44,10 @@ func _process(_dt: float) -> void:
 
 func _process_timed(_dt: float) -> void:
 	var p: Node = session.local_player if session else null
-	visible = p != null and p.alive and p.camera != null and lost < 0.99
+	# (Away while the whole map is open: half of it lay under the map's bar, and the map has north.)
+	visible = p != null and p.alive and p.camera != null and lost < 0.99 and not under_map
+	if not visible:
+		return
 	modulate.a = 1.0 - lost
 	queue_redraw()
 

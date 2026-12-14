@@ -14,3 +14,10 @@ func test_rows_tiles_and_taps() -> void:
 	var blue := HudNearby.tile_color(2)
 	var purple := HudNearby.tile_color(3)
 	check(blue.b > blue.r and purple.r > purple.g and blue != purple, "level 2 blue, level 3 purple")
+
+
+## A level is the same colour on the ground (the nearby list) as in the bag.
+func test_level_colours_match_the_bag() -> void:
+	for level in [1, 2, 3]:
+		check(HudNearby.level_color(level) == HudBackpack.level_color(level), "level %d the bag's colour" % level)
+	check(HudNearby.level_color(0).a == 0.0, "no level: no band")
