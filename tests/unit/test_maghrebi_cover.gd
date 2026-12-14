@@ -8,6 +8,9 @@ const Audit := preload("res://tools/maps/levant_cover_audit.gd")
 ## Before (Dec 14): Tripoli 300 m, Algiers 146 m. After: 34 m and 52 m (the Casbah's narrowest
 ## lanes, where doors stand too close for a piece, are the longest left).
 const LONGEST := {"tripoli": 40.0, "algiers": 60.0}
+## The longest view a standing man has along a boulevard pavement before a kiosk, a column, a house or
+## the paving's end: before 246 m in both; after 66 m and 126 m (Algiers' shop rows, M7).
+const SIGHT := {"tripoli": 90.0, "algiers": 150.0}
 
 
 func test_no_long_open_runs() -> void:
@@ -27,6 +30,14 @@ func test_no_long_open_runs() -> void:
 		var sea: Dictionary = c.props.get("seafront", {})
 		check(float(sea.get("open_run_max_m", 0.0)) <= 12.0, "%s: the corniche's longest open stretch %.0f m (at most 12)" % [city, float(sea.get("open_run_max_m", 0.0))])
 		check(float(sea.get("blvd_gap_mean_m", 0.0)) <= 20.0, "%s: a boulevard pavement's mean open stretch %.1f m (at most 20)" % [city, float(sea.get("blvd_gap_mean_m", 0.0))])
+		# Standing, along a boulevard pavement (Dec 14 before: 246 m in both).
+		check(float(sea.get("blvd_sight_max_m", 999.0)) <= SIGHT[city], "%s: the longest standing view along a boulevard pavement %.0f m (at most %.0f)" % [city, float(sea.get("blvd_sight_max_m", 999.0)), SIGHT[city]])
+		bad = 0
+		for e: Array in c.get_meta("maghrebi_tall", []):
+			var q: Vector2 = e[0]
+			if c._in_building(q) or c._door_distance(q) < 2.0 or c._near_street_line(q, 1.5):
+				bad += 1
+		check(bad == 0, "%s: no kiosk or poster column in a house, before a door or on a street's line (%d)" % [city, bad])
 		var squares := int(sea.get("square_planters", 0)) + int(sea.get("square_nests", 0))
 		check(squares > 0, "%s: cover on the open squares (%d)" % [city, squares])
 		bad = 0

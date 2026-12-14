@@ -420,3 +420,52 @@ Tests: `run_tests.gd` 762 tests, 0 failed (with the new `test_maghrebi_cover`); 
 | Faster seafront/boulevard build | IMPLEMENTED, measured on the cloud box only |
 | Casbah stepped lanes (M9), shop-row pavements (M7), boulevard standing sightlines (M8) | OPEN |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 4: standing sightlines on the boulevards (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why (KNOWN_ISSUES M8): part 2's planters hide a crouching player only; standing, a boulevard pavement was one long
+open view (246 m in both cities). `seafront()` now also reports `blvd_sight_*`: how far along a pavement one sees,
+standing, before a kiosk, a poster column, a house or the paving's end (a side street ends it too, as it ends the
+paving: the count is per pavement stretch, not a ray cast).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, `_side_piece`):
+- Where a pavement has gone 60 m with nothing a standing man hides behind: a kiosk at the kerb (2.6 m square, 2.7 m
+  high, solid, hatch toward the road; the corniche's kiosk drawn with the ground), the walk kept 1.6 m wide behind it.
+- Where the pavement is too narrow for that: a poster column (1.2 m across, 2.9 m high, solid; green base and cornice,
+  plain colour posters with no words or names).
+- Not in a house, before a door, on a car or a prop, and a metre off every street's and footway's middle line (Algiers
+  draws footways along its boulevard pavements: the first try stood 10 kiosks on them, and the test caught it); moved
+  across the pavement, half a metre at a time, until clear. Both kept on the map as `maghrebi_tall` (tests, views).
+  `WOW_OLD_SIGHT=1` builds without them. New views: Tripoli `blvd_kiosk`, `blvd_column`.
+- Algiers' Casbah stepped lanes (M9) looked at and left: 2.5 to 4 m wall to wall with a door every 2 to 4 m, so any
+  piece would close the lane to the bots (the Levant's rule keeps 2.6 m clear). The doorways and the lanes' turns are
+  the cover there.
+
+Measured (before = `WOW_OLD_SIGHT=1`):
+
+| | Tripoli before → after | Algiers before → after |
+|---|---|---|
+| Longest standing view along a boulevard pavement | 246 m → 66 m | 246 m → 126 m |
+| Mean | 71.8 m → 46.7 m | 41.4 m → 32.5 m |
+| New pieces | 6 kiosks, 1 poster column | 12 kiosks, 6 poster columns |
+| Crouching gaps (part 2) mean | 14.9 m → 13.4 m | 13.6 m → 12.8 m |
+
+Algiers' 126 m is a shop row where doors line the pavement (M7). Open-ground exposure is unchanged in effect (Tripoli
+>12 m 0.5%, Algiers 0.5%). Render cost in the boulevard views (second before/after run, after the footway fix): Tripoli `blvd_kiosk` 502k →
+522k primitives, 229 → 249 draw calls; `blvd_column` 464k → 447k, 195 → 179; Algiers `blvd_a` 481k → 481k, 188 → 188;
+`blvd_b` 393k → 392k, 207 → 207. The first run gave `blvd_kiosk` 512k → 511k and 241 → 235, so the Tripoli swings
+both ways are the run-to-run noise of the moving objects (M5). The pieces are drawn in the ground mesh: no new draw calls.
+
+Screenshots (before left, after right): `world-of-warriors-renders/tripoli/tripoli_phase3_sightlines_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_sightlines_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` now also checks the standing view and that no kiosk
+or column stands in a house, before a door or on a street's line); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Kiosks and poster columns on the boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers shop-row pavements (M7) and Casbah stepped lanes (M9) | OPEN (design) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |

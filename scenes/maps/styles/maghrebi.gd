@@ -1518,6 +1518,13 @@ static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all
 	# (By grid cell: every street asked at each half metre of every boulevard's depth took Algiers
 	# 1.7 s to build.)
 	var cells := _seg_cells(segs)
+	# (And every street's middle line, footways too, which a kiosk must keep off: the bots walk them.)
+	var center: Array = []
+	for s: Dictionary in map.data["streets"]:
+		var sp: Array = s["pts"]
+		for i in sp.size() - 1:
+			center.append([Vector2(sp[i][0], sp[i][1]), Vector2(sp[i + 1][0], sp[i + 1][1]), 0.0])
+	cells["lines"] = _seg_cells(center)
 	for s: Dictionary in map.data["streets"]:
 		var width := float(s["width"])
 		if width < BOULEVARD_W or String(s["kind"]) in LANES:
@@ -1525,6 +1532,7 @@ static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all
 		var pts: Array = s["pts"]
 		var run := 0.0
 		var gaps := [0.0, 0.0]
+		var tall := [0.0, 0.0]
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
@@ -1545,17 +1553,25 @@ static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all
 					var n := Vector2(-d.y, d.x) * (-1.0 if j == 0 else 1.0)
 					# (How far along the paving one walks with nothing to crouch behind: ended by cover
 					# and by the paving's end, where a house or a side street is.)
-					var got := _side_piece(map, tools, body, cells, p0, p1, d, n, width * 0.5, run, counts, gaps[j] >= OVERDUE)
+					var got := _side_piece(map, tools, body, cells, p0, p1, d, n, width * 0.5, run, counts, gaps[j] >= OVERDUE, tall[j] >= TALL_GAP)
 					if got == 0:
 						gaps[j] += SEA_STEP
 					else:
 						_end_gap(counts, gaps[j])
 						gaps[j] = 0.0
+					# (Standing: only a kiosk, a house or the paving's end stops the view along it.)
+					if got == 0 or got == 1:
+						tall[j] += SEA_STEP
+					else:
+						_end_gap(counts, tall[j], "blvd_sight")
+						tall[j] = 0.0
 		for j in 2:
 			_end_gap(counts, gaps[j])
-	if counts.get("blvd_gaps", 0) > 0:
-		counts["blvd_gap_mean_m"] = snappedf(counts["blvd_gap_sum"] / counts["blvd_gaps"], 0.1)
-	counts.erase("blvd_gap_sum")
+			_end_gap(counts, tall[j], "blvd_sight")
+	for key: String in ["blvd_gap", "blvd_sight"]:
+		if counts.get(key + "s", 0) > 0:
+			counts[key + "_mean_m"] = snappedf(counts[key + "_sum"] / counts[key + "s"], 0.1)
+		counts.erase(key + "_sum")
 
 
 ## Street segments ([a, b, width]) by SEG_CELL grid cell: each in every cell its bounds, grown by
@@ -1588,22 +1604,80 @@ static func _near_seg(cells: Dictionary, p: Vector2, margin: float) -> bool:
 	return false
 
 
+## How far along a boulevard pavement one may see, standing, before a kiosk goes in (a planter hides
+## a crouching man only); its size, how far from the kerb, and the walk kept behind it.
+const TALL_GAP := 60.0
+const KIOSK_SIZE := 2.6
+const KIOSK_KERB := 0.4
+const KIOSK_WALK := 1.6
+static var _old_sight := OS.get_environment("WOW_OLD_SIGHT") == "1"
+const COLUMN_R := 0.6
+
+
+## The boulevards' kiosks and columns, with the way along the pavement there, kept on the map as
+## "maghrebi_tall" (for the tests and the screenshot views).
+static func _tall_spot(map: CityMap, cells: Dictionary, edge: Vector2, d: Vector2, n: Vector2, deep: float,
+		half: float, prop: float, door: float) -> Vector2:
+	# (From the kerb inward, half a metre at a time: off a footway's line drawn along the pavement,
+	# with KIOSK_WALK of pavement open on one side of it.)
+	var o := KIOSK_KERB + half
+	while o + half <= deep:
+		var at := edge + n * o
+		o += 0.5
+		if maxf(o - 0.5 - half, deep - (o - 0.5 + half)) < KIOSK_WALK:
+			continue
+		var ok := true
+		for q: Vector2 in [at, at + d * half, at - d * half, at + n * half, at - n * half]:
+			if map._in_building(q) or map._in_a_car(q, 0.5) or map._by_a_door(q) or map._by_a_prop(q, prop) or _near_seg(cells["lines"], q, 1.0):
+				ok = false
+				break
+		if ok and map._door_distance(at) >= door and map._door_distance(at + n * (half + 1.0)) >= door - 1.0:
+			return at
+	return Vector2.INF
+
+
+static func _mark_tall(map: CityMap, at: Vector2, d: Vector2, kind: String) -> void:
+	var list: Array = map.get_meta("maghrebi_tall", [])
+	list.append([at, d, kind])
+	map.set_meta("maghrebi_tall", list)
+
+
+const COLUMN_H := 2.9
+const COLUMN_GREEN := Color(0.16, 0.27, 0.2)
+## Paper colours of the posters round a column (plain colour fields: no words, no names).
+const POSTERS := [Color(0.88, 0.84, 0.72), Color(0.78, 0.3, 0.22), Color(0.3, 0.45, 0.62), Color(0.9, 0.72, 0.3)]
+
+
+## A poster column: a green base and cornice, the drum papered in a few bands, a small dome.
+static func _poster_column(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
+	var foot := _v3(at, 0.0)
+	var up := Vector3.UP
+	_limb(map, st, foot, foot + up * 0.35, COLUMN_R + 0.06, COLUMN_R + 0.04, COLUMN_GREEN)
+	var y := 0.35
+	for k in 3:
+		var h: float = [0.75, 0.7, 0.75][k]
+		_limb(map, st, foot + up * y, foot + up * (y + h), COLUMN_R, COLUMN_R, POSTERS[(hp / (k + 1)) % POSTERS.size()])
+		y += h
+	_limb(map, st, foot + up * y, foot + up * (y + 0.2), COLUMN_R + 0.1, COLUMN_R + 0.12, COLUMN_GREEN)
+	_limb(map, st, foot + up * (y + 0.2), foot + up * COLUMN_H, COLUMN_R * 0.8, 0.08, COLUMN_GREEN.lightened(0.1))
+
+
 ## How long a walk may go without cover before a planter goes in wherever it can (by a door or on a
 ## narrow pavement the even spacing skips).
 const OVERDUE := 24.0
 
 
-static func _end_gap(counts: Dictionary, gap: float) -> void:
+static func _end_gap(counts: Dictionary, gap: float, key := "blvd_gap") -> void:
 	if gap <= 0.0:
 		return
-	counts["blvd_gap_max_m"] = maxf(counts.get("blvd_gap_max_m", 0.0), gap)
-	counts["blvd_gap_sum"] = counts.get("blvd_gap_sum", 0.0) + gap
-	counts["blvd_gaps"] = counts.get("blvd_gaps", 0) + 1
+	counts[key + "_max_m"] = maxf(counts.get(key + "_max_m", 0.0), gap)
+	counts[key + "_sum"] = counts.get(key + "_sum", 0.0) + gap
+	counts[key + "s"] = counts.get(key + "s", 0) + 1
 
 
 ## -1 where no paving is laid, 1 where the piece has cover (a planter), 0 otherwise.
 static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cells: Dictionary, p0: Vector2, p1: Vector2,
-		d: Vector2, n: Vector2, half: float, run: float, counts: Dictionary, overdue := false) -> int:
+		d: Vector2, n: Vector2, half: float, run: float, counts: Dictionary, overdue := false, tall_overdue := false) -> int:
 	var mid := (p0 + p1) * 0.5
 	var edge := mid + n * (half + 0.1)
 	if map._in_water(edge) or map._in_building(edge):
@@ -1637,13 +1711,37 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 	var pc := edge + n * (0.2 + size.z * 0.5) if size.z < 1.2 else tc
 	if planter and (map._by_a_door(pc) or map._in_a_car(pc, 1.0) or map._door_distance(pc + n * 1.5) < 2.0):
 		planter = false
+	# Where a pavement has gone TALL_GAP with nothing a standing man hides behind, a kiosk (the tobacco
+	# and paper kiosks of both cities' boulevards); on a pavement too narrow for one, a poster column
+	# (the old boulevards' advertising pillars). Each where the walk stays open beside it.
+	var kiosk := false
+	var column := false
+	var kc := Vector2.INF
+	var cc := Vector2.INF
+	if tall_overdue and not tree and not planter and not _old_sight:
+		kc = _tall_spot(map, cells, edge, d, n, deep, KIOSK_SIZE * 0.5, 1.2, 3.0)
+		kiosk = kc != Vector2.INF
+		if not kiosk:
+			cc = _tall_spot(map, cells, edge, d, n, deep, COLUMN_R, 0.8, 2.0)
+			column = cc != Vector2.INF
+	if kiosk:
+		_solid(body, Vector3(kc.x, 1.35, kc.y), Vector3(KIOSK_SIZE, 2.7, KIOSK_SIZE), atan2(d.x, d.y))
+		counts["blvd_kiosks"] = counts.get("blvd_kiosks", 0) + 1
+		map.cover_spots.append(kc)
+		_mark_tall(map, kc, d, "kiosk")
+	if column:
+		_solid(body, Vector3(cc.x, COLUMN_H * 0.5, cc.y), Vector3(COLUMN_R * 1.8, COLUMN_H, COLUMN_R * 1.8), atan2(d.x, d.y))
+		counts["blvd_columns"] = counts.get("blvd_columns", 0) + 1
+		map.cover_spots.append(cc)
+		_mark_tall(map, cc, d, "column")
 	if planter:
 		_solid(body, Vector3(pc.x, 0.45, pc.y), Vector3(size.z, 0.9, size.x), atan2(d.x, d.y))
 		counts["blvd_planters"] = counts.get("blvd_planters", 0) + 1
 		map.cover_spots.append(pc)
 	counts["paved_m"] += SEA_STEP
+	var got := 2 if kiosk or column else (1 if planter else 0)
 	if map.server_only:
-		return 1 if planter else 0
+		return got
 	var st := _chunk_tool(tools, mid)
 	# The paving from the road's edge to the houses (a little short of the walls, under their steps).
 	var e0 := p0 + n * (half + 0.1)
@@ -1661,7 +1759,12 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 		_street_tree(map, st, tc, hp)
 	if planter:
 		_planter(map, st, pc, Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), size, hp)
-	return 1 if planter else 0
+	if column:
+		_poster_column(map, st, cc, hp)
+	elif kiosk:
+		# (Its hatch toward the road, `n3` toward the houses; drawn with the ground, as the planters.)
+		_kiosk(map, st, kc, Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), hp)
+	return got
 
 
 ## A street tree: its square pit, a leaning trunk forking into two limbs, and three clumps of leaves.
