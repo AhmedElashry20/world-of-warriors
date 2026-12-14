@@ -180,6 +180,10 @@ func _ready() -> void:
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
 		add_child.call_deferred(menu_shots)
+	if cli.has("lobby-idle-shots"):
+		var lobby_shot: Node = load("res://tools/lobby_idle_shot.gd").new()
+		lobby_shot.name = "LobbyIdleShot"
+		add_child.call_deferred(lobby_shot)
 	if cli.has("server") or cli.has("host") or cli.has("join"):
 		net_launch = {
 			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),
