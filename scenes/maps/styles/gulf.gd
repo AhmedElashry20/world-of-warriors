@@ -482,6 +482,38 @@ static func look(name: String, mat: Material) -> Material:
 	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)
 
 
+## Deira's and Bur Dubai's concrete blocks of the 70s to the 90s, as they stand: painted, mostly an
+## off-white or a cream, then a sand beige, and now and then a pale yellow, a light grey or a
+## peach (the owner rated the look 4/10, Dec 13; the bare plaster read as dark mud). The paint is
+## the wall shader's whitewash (PAINT_COAT of it) shifted by the block's vertex colour, so no new
+## material and no draw call. Red over green in every one: the shader's painted skirting (the
+## Maghreb's blue or green feet) only comes under a greener tint.
+const PAINT_COAT := 0.78
+const PAINTS := [
+	# (Strong: the shader takes the vertex colour only half way into its lime, and a colour stops
+	# at 1, so a warmer paint is less blue and green, not more red. Pure red came out a dusky pink.)
+	[30, Color(1.0, 0.96, 0.86)],  # off-white
+	[26, Color(1.0, 0.9, 0.66)],  # cream
+	[18, Color(1.0, 0.84, 0.58)],  # sand beige
+	[9, Color(1.0, 0.93, 0.42)],  # pale yellow
+	[9, Color(0.9, 0.9, 0.9)],  # light grey
+	[8, Color(1.0, 0.76, 0.62)],  # peach
+]
+
+
+## A block's paint by its place, a little lighter or darker than its neighbour's.
+static func paint(c: Vector2) -> Color:
+	var h := posmod(hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0))), 1000000)
+	var pick := h % 100
+	var col: Color = PAINTS[0][1]
+	for p: Array in PAINTS:
+		if pick < int(p[0]):
+			col = p[1]
+			break
+		pick -= int(p[0])
+	return col.darkened(float(h / 100 % 10) * 0.012)
+
+
 ## Bur Dubai's and Deira's roofs from the plane (the owner, Dec 12: "realistic, not boxes"; the
 ## Najdi coats made the old town one brown slab): mostly whitewashed, the rest bare grey concrete,
 ## light bitumen sheet and now and then a sandy old one (_roof_tops then makes each a little

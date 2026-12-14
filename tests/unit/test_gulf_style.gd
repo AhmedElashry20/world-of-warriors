@@ -331,8 +331,37 @@ func test_sikkas() -> void:
 		if c._facade_task >= 0:
 			WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 			c._facade_task = -1
+		# From a player's eyes the houses in full to GULF_STREET_DETAIL and their proxies on from there,
+		# both switched at the same distance; from the plane, to the tier's view distance again.
+		for low: bool in [true, false]:
+			c._far_flat_low = low
+			c.set_view(400.0)
+			var want := CityMap.GULF_STREET_DETAIL if low else 400.0
+			var ranged := c._detail_nodes.all(func(n: GeometryInstance3D) -> bool: return is_equal_approx(n.visibility_range_end, want))
+			check(ranged and c._proxy_mat != null and is_equal_approx(float(c._proxy_mat.get_shader_parameter("detail")), want),
+				"%s: its houses in full to %d m %s, their proxies from there" % [city, want, "from the street" if low else "from the plane"])
 		c.free()
 	var s := CityMap.new()
 	s.build("deira", true)
 	check(s.get_node_or_null("Sikkas") == null, "deira: no paving on the server")
 	s.free()
+
+
+## Bur Dubai's and Deira's concrete blocks each in a paint of its own (GulfStyle.paint): mostly an
+## off-white or a cream, light ones all, the same place the same paint on every machine, and a
+## street's worth of them not all one colour.
+func test_block_paints() -> void:
+	var seen := {}
+	var dark := 0
+	for i in 400:
+		var at := Vector2(float(i % 20) * 37.3 - 300.0, float(i / 20) * 41.9 - 200.0)
+		var p := CityMap.GulfStyle.paint(at)
+		check(p == CityMap.GulfStyle.paint(at), "the same paint at %s every time" % at)
+		dark += 1 if p.get_luminance() < 0.6 else 0
+		seen[Color(snappedf(p.r, 0.1), snappedf(p.g, 0.1), snappedf(p.b, 0.1))] = true
+	check(dark == 0, "every paint a light one (%d dark of 400)" % dark)
+	check(seen.size() >= 5, "a street's worth of blocks in several paints (%d)" % seen.size())
+	var total := 0
+	for p: Array in CityMap.GulfStyle.PAINTS:
+		total += int(p[0])
+	check(total == 100, "the paints' shares add up to a hundred (%d)" % total)

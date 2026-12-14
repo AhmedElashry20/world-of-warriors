@@ -759,7 +759,7 @@ func _process_timed(_dt: float) -> void:
 				continue
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:
-				mi.visibility_range_end = detail_distance
+				mi.visibility_range_end = _detail_end(detail_distance)
 	_facade_made.clear()
 	_facade_jobs.clear()
 	facades_pending = false
@@ -1220,7 +1220,9 @@ func _style_materials() -> Dictionary:
 			return DamasceneStyle.materials(data)
 		"gulf":
 			# (Deira's and Bur Dubai's blocks painted a light cream: the darker tint read brown in the shade.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.93, 0.84)),
+			# (Painted: the bare plaster set tinted cream came out a dark mud brown in the sun, Dec 13;
+			# each block's own paint is its vertex colour, GulfStyle.paint.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.93, 0.84), "", GulfStyle.PAINT_COAT),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
 		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
 		# under it, paved lanes.
@@ -1398,6 +1400,15 @@ var _detail_nodes: Array[GeometryInstance3D] = []
 ## third of them past it (tools/draw_cost.gd, Dec 13).
 var _near_facades: Array[GeometryInstance3D] = []
 const GULF_FACADE_REACH := 200.0
+## Bur Dubai's and Deira's own buildings, from a player's eyes (under FAR_FLAT_HIGH): drawn in full to
+## GULF_STREET_DETAIL metres, their proxies on from there. Past it, down a long creekside road or over
+## an open square, a two-storey coral house is a few pixels behind the haze, yet every chunk of them
+## was its own draw call to the tier's view distance (400 m on medium). From the plane, to d again.
+const GULF_STREET_DETAIL := 250.0
+func _detail_end(d: float) -> float:
+	if d > 0.0 and _far_flat_low and String(data.get("style", "")) == "gulf":
+		return minf(d, GULF_STREET_DETAIL)
+	return d
 ## (From the plane, the drop or a roof far up, FAR_FLAT_HIGH and over, the windows go on to d:
 ## seen from above, a town of bare blocks.)
 func _facade_reach(d: float) -> float:
@@ -1477,12 +1488,12 @@ func set_view(d: float) -> void:
 	detail_distance = d
 	for n in _detail_nodes:
 		if is_instance_valid(n):
-			n.visibility_range_end = d
+			n.visibility_range_end = _detail_end(d)
 	for n in _near_facades:
 		if is_instance_valid(n):
 			n.visibility_range_end = _facade_reach(d)
 	if _proxy_mat:
-		_proxy_mat.set_shader_parameter("detail", d)
+		_proxy_mat.set_shader_parameter("detail", _detail_end(d))
 	if d > 0.0 and _flat_nodes.is_empty():
 		_flat_nodes = _flat_meshes()
 	var reach := FLAT_REACH_LOW if _far_flat_low and String(data.get("style", "")) == "maghrebi" else FLAT_REACH
@@ -1523,7 +1534,7 @@ func _far_flat_by_height() -> void:
 	for n in _near_facades:
 		if is_instance_valid(n):
 			n.visibility_range_end = _facade_reach(detail_distance)
-	if maghrebi and not _flat_nodes.is_empty():
+	if (maghrebi and not _flat_nodes.is_empty()) or (String(data.get("style", "")) == "gulf" and detail_distance > 0.0):
 		set_view(detail_distance)
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
@@ -1965,7 +1976,7 @@ func _proxies() -> void:
 		return
 	_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
 	_proxy_mat.set_shader_parameter("proxy", true)
-	_proxy_mat.set_shader_parameter("detail", detail_distance)
+	_proxy_mat.set_shader_parameter("detail", _detail_end(detail_distance))
 	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
 
 
@@ -2026,6 +2037,9 @@ func _buildings() -> void:
 			elif String(data.get("style", "")) == "maghrebi":
 				# (Tripoli's and Algiers' colonial blocks round the medina: styles/maghrebi.gd.)
 				mat = MaghrebiStyle.look(String(b["look"]), mat)
+			# (Bur Dubai's and Deira's grown "cream" blocks painted as the district's own: GulfStyle.paint.)
+			elif style_gulf and String(b["look"]) == "cream":
+				pass
 			else:
 				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (Tripoli's Red Castle in its own plaster: styles/maghrebi.gd.)
@@ -2036,6 +2050,9 @@ func _buildings() -> void:
 			mat = GulfStyle.coral_wall()
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
+		# (Deira's and Bur Dubai's concrete blocks each in its own paint: styles/gulf.gd.)
+		if style_gulf and mat == mats["wall"]:
+			_tint = GulfStyle.paint(c)
 		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
 		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
 			continue
@@ -2054,6 +2071,10 @@ func _buildings() -> void:
 		_proxy_key = key if kind != "roof" else ""
 		var mean := _wall_mean(mat) if not server_only else Color.WHITE
 		_proxy_colour = Color(mean.r * _tint.r, mean.g * _tint.g, mean.b * _tint.b)
+		# (A painted Gulf block's paint: the shader takes it only half way into its lime, so the proxy too.)
+		if style_gulf and mat == mats["wall"]:
+			var half_paint := Color.WHITE.lerp(_tint, 1.0 - 0.5 * GulfStyle.PAINT_COAT)
+			_proxy_colour = Color(mean.r * half_paint.r, mean.g * half_paint.g, mean.b * half_paint.b)
 		if String(data.get("style", "")) == "cairene":
 			_proxy_colour = CaireneStyle.far_colour(self, _proxy_colour, c)
 		var st: SurfaceTool = tools.get(key)
@@ -8745,8 +8766,9 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 	# 9% and 4% of their walkable ground with nothing to hide behind within 8 m, Dec 14.)
 	if String(data.get("style", "")) == "gulf":
 		for spot: Vector2 in GulfStyle.open_ground(self):
-			if _put_cover(picks, body, spot, hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))):
-				made += 1
+			var gh := hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))
+			_place_cover(picks, body, spot, COVER_GROUPS[posmod(gh / 7, COVER_GROUPS.size())], float(posmod(gh / 11, 628)) / 100.0)
+			made += 1
 	return made
 
 
