@@ -190,6 +190,12 @@ var _fort_shapes: Array = []
 ## Footprints of the houses that can be entered, and the wall of each that has the doorway.
 var entered: Array[PackedVector2Array] = []
 var entered_doors: Array[int] = []
+## The modern towers' open ground-floor lobbies (see _modern_lobbies): each lobby's floor, its
+## street side its first wall.
+var lobbies: Array[PackedVector2Array] = []
+## Each lobby tower's lobbies along its walls, for its facade: Vector2i of its first corner (in
+## decimetres) -> [[wall, from, to (m along the wall)], ...].
+var _lobby_spans := {}
 ## How many open houses have a stair to an upper floor.
 var upper_floors := 0
 ## Each stair (see _stair_for) with "top", the floor it reaches.
@@ -2181,9 +2187,15 @@ func _buildings() -> void:
 			# (An old Bur Dubai or Deira house round an open courtyard, past the fighting area: the
 			# roof left open over it, styles/gulf.gd.)
 			var court := GulfStyle.court_for(self, b, poly) if style_gulf and kind == "house" else Vector3.ZERO
-			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship", court)
+			# (The modern districts' towers and blocks: a lobby or two open on their ground floor,
+			# _modern_lobbies; Abu Dhabi's, Al-Olaya's and Al-Hamra's fighting areas had 16, 3 and no
+			# building to go into, Dec 14.)
+			var ground: PackedVector2Array = _lobby_tower(st, faces, poly, h, int(b["levels"])) \
+					if style_modern and kind in ["house", "commercial"] else PackedVector2Array()
+			if ground.is_empty():
+				_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship", court)
 			if not server_only and not kind in ["mosque", "worship", "fort"]:
-				_occluder_walls(poly, h)
+				_occluder_walls(poly if ground.is_empty() else ground, h)
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
 		if String(data.get("style", "")) == "cairene":
 			CaireneStyle.roof_far(self, poly, h, kind, int(b["levels"]))
@@ -2612,6 +2624,220 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 				var a2 := ip[i]
 				var b2 := ip[(i + 1) % ip.size()]
 				_quad(st, none, Vector3(b2.x, h, b2.y), Vector3(a2.x, h, a2.y), Vector3(a2.x, top, a2.y), Vector3(b2.x, top, b2.y))
+
+
+## The modern towers' ground-floor lobbies: on a tower or block of three floors or more in the
+## fighting area, a lobby LOBBY_WIDE metres across (less on a shorter wall) and as deep as the
+## building allows (LOBBY_DEEP), open to the street on each long wall with open ground in front
+## (as a house's doorway, door_edge), up to LOBBY_MOST a building and LOBBY_APART apart. Its
+## ceiling is the first floor's (3.4 to 4.8 m). Players and bots go in; things lie in it as in an
+## open house (_add_house_spots), and a reception desk at the back of a deep one is cover.
+## (Dec 14: in Abu Dhabi's fighting area 16 buildings could be entered, in Al-Olaya's 3 and in
+## Al-Hamra's none, against Old Riyadh's 432: the big footprints, 1,500 to 42,000 m2, were past
+## an open house's size. Loot indoors: 54, 8 and 0 things against Old Riyadh's 1,103.)
+const LOBBY_WIDE := 14.0
+const LOBBY_NARROW := 6.0
+const LOBBY_DEEP := [12.0, 9.0, 7.0, 5.5]
+const LOBBY_EDGE := 10.0
+const LOBBY_MOST := 4
+const LOBBY_APART := 30.0
+## Every so many metres of a building's walls one lobby (and one at least).
+const LOBBY_EVERY := 90.0
+## The lobby floor's tint on its wall's stone (a lighter polished floor, lit as an interior).
+const LOBBY_FLOOR := Color(0.8, 0.8, 0.82, 0.0)
+
+
+## The lobbies a modern building opens on its ground floor (none outside the fighting area or under
+## three floors): [[wall, from, to, floor (its first wall on the street), ceiling height], ...].
+func _modern_lobbies(poly: PackedVector2Array, h: float, levels: int) -> Array:
+	var floors := clampi(levels, 1, 40)
+	if floors < 3 or h < 9.0:
+		return []
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		box = box.expand(p)
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
+	if not area.intersects(box):
+		return []
+	var foot := absf(_area(poly))
+	if foot < 120.0:
+		return []
+	var ceil_y := clampf(h / floors, 3.4, 4.8)
+	var n := poly.size()
+	var perimeter := 0.0
+	var order: Array = []
+	for i in n:
+		var len_i := poly[i].distance_to(poly[(i + 1) % n])
+		perimeter += len_i
+		if len_i >= LOBBY_EDGE:
+			order.append(i)
+	order.sort_custom(func(x: int, y: int) -> bool:
+		return poly[x].distance_to(poly[(x + 1) % n]) > poly[y].distance_to(poly[(y + 1) % n]))
+	var most := clampi(floori(perimeter / LOBBY_EVERY), 1, LOBBY_MOST)
+	var out_list: Array = []
+	var fronts := PackedVector2Array()
+	for i: int in order:
+		if out_list.size() >= most:
+			break
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		var dir := (b - a) / edge
+		var out := Vector2(dir.y, -dir.x)
+		var mid := (a + b) * 0.5
+		if fronts.size() > 0 and Array(fronts).any(func(f: Vector2) -> bool: return f.distance_to(mid) < LOBBY_APART):
+			continue
+		if not _open_in_front(mid, dir, out) or _near_wall(mid - out * 1.2, mid + out * 3.1, 1.3):
+			continue
+		if _in_water(mid + out * 2.0) or _in_water(mid + out * 4.0):
+			continue
+		var wide := clampf(edge - 4.0, LOBBY_NARROW, LOBBY_WIDE)
+		var t0 := edge * 0.5 - wide * 0.5
+		var t1 := edge * 0.5 + wide * 0.5
+		var fa := a + dir * t0
+		var fb := a + dir * t1
+		# The lobby and the street in front of it inside the fighting area (not up against its edge).
+		var inner_area := area.grow(-1.5)
+		if not inner_area.has_point(fa + out * 3.1) or not inner_area.has_point(fb + out * 3.1):
+			continue
+		for deep: float in LOBBY_DEEP:
+			var room := PackedVector2Array([fa, fb, fb - out * deep, fa - out * deep])
+			if not _lobby_fits(room, poly) or not inner_area.has_point(room[2]) or not inner_area.has_point(room[3]):
+				continue
+			out_list.append([i, t0, t1, room, ceil_y])
+			fronts.append(mid)
+			break
+	return out_list
+
+
+## True when a lobby's floor lies inside its own building (a little off its other walls) and in
+## no other.
+func _lobby_fits(room: PackedVector2Array, poly: PackedVector2Array) -> bool:
+	var inner := Geometry2D.offset_polygon(room, -0.05)
+	if inner.size() != 1:
+		return false
+	var shrunk: PackedVector2Array = inner[0]
+	var inside := 0.0
+	for piece in Geometry2D.intersect_polygons(shrunk, poly):
+		inside += absf(_area(piece))
+	if inside < absf(_area(shrunk)) * 0.995:
+		return false
+	# The back corners at least 0.6 m in from every other wall of the building.
+	for k in [2, 3]:
+		var p := room[k]
+		for j in poly.size():
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[j], poly[(j + 1) % poly.size()])) < 0.6:
+				return false
+	var c := _centroid(room)
+	for e: Array in _near(c):
+		var other: PackedVector2Array = e[1]
+		if _centroid(other).distance_to(_centroid(poly)) < 0.01:
+			continue
+		if not (e[0] as Rect2).intersects(Rect2(room[0], Vector2.ZERO).expand(room[1]).expand(room[2]).expand(room[3])):
+			continue
+		var shared := 0.0
+		for piece in Geometry2D.intersect_polygons(shrunk, other):
+			shared += absf(_area(piece))
+		if shared > 0.5:
+			return false
+	return true
+
+
+## A modern tower with its lobbies (_modern_lobbies): its walls from the lobbies' ceiling up as
+## _extrude's, under them the ground floor's walls round the footprint less the lobbies (their
+## inner walls lit as an interior), each lobby's ceiling, two columns across a wide one's front and
+## a reception desk at the back of a deep one. Returns that ground floor's outline (for its
+## occluder: none in front of a lobby), or nothing when it has no lobby (drawn as before).
+func _lobby_tower(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, levels: int) -> PackedVector2Array:
+	var list := _modern_lobbies(poly, h, levels)
+	if list.is_empty():
+		return PackedVector2Array()
+	# The ground floor less each lobby (cut a metre past the wall); a lobby that splits it or leaves
+	# a hole is dropped.
+	var ground := poly
+	var kept: Array = []
+	for lob: Array in list:
+		var room: PackedVector2Array = lob[3]
+		var out := (room[0] - room[3]).normalized()
+		var cut := PackedVector2Array([room[0] + out, room[1] + out, room[2], room[3]])
+		var pieces := Geometry2D.clip_polygons(ground, cut)
+		if pieces.size() != 1 or Geometry2D.is_polygon_clockwise(pieces[0]):
+			continue
+		ground = pieces[0]
+		kept.append(lob)
+	if kept.is_empty():
+		return PackedVector2Array()
+	var ceil_y: float = kept[0][4]
+	var inside := Color(1, 1, 1, 0)
+	var none := PackedVector3Array()
+	_extrude(st, faces, poly, ceil_y, h, true)
+	var n := ground.size()
+	for i in n:
+		var a := ground[i]
+		var b := ground[(i + 1) % n]
+		var on_wall := _on_outline((a + b) * 0.5, poly)
+		_quad(st, faces, Vector3(b.x, 0.0, b.y), Vector3(a.x, 0.0, a.y), Vector3(a.x, ceil_y, a.y), Vector3(b.x, ceil_y, b.y),
+			Color.WHITE if on_wall else inside)
+	var spans: Array = []
+	for lob: Array in kept:
+		var room: PackedVector2Array = lob[3]
+		var wide := room[0].distance_to(room[1])
+		var deep := room[1].distance_to(room[2])
+		var dir := (room[1] - room[0]) / wide
+		var out := Vector2(dir.y, -dir.x)
+		_flat(st, faces, room, ceil_y, false, inside)
+		# Its floor in the wall's stone, a hand over the ground (seen only: no step at the way in).
+		_flat(st, none, room, 0.03, true, LOBBY_FLOOR)
+		# Two columns a third of the way across a wide front, 1.2 m in.
+		if wide >= 10.0:
+			for third: float in [1.0 / 3.0, 2.0 / 3.0]:
+				var at := room[0] + dir * (wide * third) - out * 1.2
+				var q := 0.35
+				_extrude(st, faces, PackedVector2Array([at + Vector2(-q, -q), at + Vector2(q, -q), at + Vector2(q, q), at + Vector2(-q, q)]), 0.0, ceil_y, false)
+		# A reception desk at the back of a deep one (chest high: cover).
+		if deep >= 9.0 and wide >= 10.0:
+			var half := minf(2.0, wide * 0.15)
+			var dm := (room[0] + room[1]) * 0.5 - out * (deep - 1.5)
+			var desk := PackedVector2Array([dm - dir * half + out * 0.4, dm + dir * half + out * 0.4, dm + dir * half - out * 0.4, dm - dir * half - out * 0.4])
+			if Geometry2D.is_polygon_clockwise(desk):
+				desk.reverse()
+			_extrude(st, faces, desk, 0.0, 1.1, false)
+		lobbies.append(room)
+		_add_house_spots(room, 0, {}, ceil_y, 1, h)
+		# Its front kept clear as a doorway's (cover, cars and posts keep out of its way).
+		var front := (room[0] + room[1]) * 0.5 + out * 1.2
+		_door_fronts.append(front)
+		var dk := Vector2i(floori(front.x / DOOR_CELL), floori(front.y / DOOR_CELL))
+		var cell: PackedVector2Array = _door_grid.get(dk, PackedVector2Array())
+		cell.append(front)
+		_door_grid[dk] = cell
+		spans.append([lob[0], lob[1], lob[2]])
+	_lobby_spans[_lobby_key(poly)] = spans
+	return ground
+
+
+static func _lobby_key(poly: PackedVector2Array) -> Vector2i:
+	return Vector2i(roundi(poly[0].x * 10.0), roundi(poly[0].y * 10.0))
+
+
+## True when `p` lies on the outline of `poly` (within 5 cm).
+static func _on_outline(p: Vector2, poly: PackedVector2Array) -> bool:
+	for j in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[j], poly[(j + 1) % poly.size()])) < 0.05:
+			return true
+	return false
+
+
+## The lobby spans along wall `i` of a lobby tower (_lobby_spans), or none.
+func _lobby_spans_on(spans: Array, i: int) -> Array:
+	return spans.filter(func(s: Array) -> bool: return int(s[0]) == i)
+
+
+static func _in_spans(spans: Array, t: float, margin: float) -> bool:
+	for s: Array in spans:
+		if t > float(s[1]) - margin and t < float(s[2]) + margin:
+			return true
+	return false
 
 
 ## The windows the facade draws on the first floor of wall `i` (its plain ones: the mashrabiyas
@@ -4042,6 +4268,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		longest = door
 	var style := String(data.get("style", ""))
 	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
+	# (A modern tower's open lobbies, _lobby_tower: nothing drawn across them, and its way in is theirs.)
+	var lob_spans: Array = _lobby_spans.get(_lobby_key(poly), []) if style == "gulf_modern" and not _lobby_spans.is_empty() else []
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -4053,6 +4281,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		var mid := (a + b) * 0.5
 		if _in_building(mid + out * 1.2):
 			continue
+		var edge_spans := _lobby_spans_on(lob_spans, i) if not lob_spans.is_empty() else []
 		# A mosque's wall is its own (_mosque_wall): it had a house's small windows along its foot.
 		if kind == "mosque":
 			_mosque_wall(st, a, dir, out, edge, h, style, i == longest)
@@ -4068,7 +4297,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		if shops and style == "maghrebi":
 			MaghrebiStyle.shopfront(self, st, a, dir, out, edge, floor_h, i == longest and not open_door)
 		elif shops:
-			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
+			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door and lob_spans.is_empty(), glass_st, edge_spans)
 		for f in floors:
 			if shops and f == 0:
 				continue
@@ -4078,6 +4307,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			for k in count:
 				var t := (k + 0.5) / count * edge
 				if i == longest and f == 0 and absf(t - edge * 0.5) < 1.6:
+					continue
+				if f == 0 and not edge_spans.is_empty() and _in_spans(edge_spans, t, float(w[0]) * 0.5 + 0.3):
 					continue
 				# None where the house next door stands against this part of the wall up past the
 				# window's foot: a wall half against a neighbour had its windows and bays all along it,
@@ -4144,7 +4375,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_balcony(st, wp, dir, out, float(w[0]) + 0.6, f * floor_h)
 				# A split air conditioner's outdoor unit under about one window in three (Gulf, Cairo, Baghdad
 				# and Levant walls are dotted with them).
-				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
+				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0 and not (f == 1 and not edge_spans.is_empty() and _in_spans(edge_spans, t, 0.6)):
 					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
 		if style == "hijazi":
 			HijaziStyle.wall(self, st, a, dir, out, edge, h, floors, floor_h, kind)
@@ -4154,7 +4385,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			DamasceneStyle.wall_extra(self, st, a, dir, out, edge, h, floors, floor_h, kind, shops)
 		if style == "maghrebi":
 			MaghrebiStyle.wall_extra(self, st, a, dir, out, edge, h, kind, i == longest and kind != "mosque")
-		if i == longest and kind != "mosque" and not open_door \
+		if i == longest and kind != "mosque" and not open_door and lob_spans.is_empty() \
 				and not (style == "hijazi" and HijaziStyle.door(self, st, a + dir * (edge * 0.5), dir, out, edge, h, kind)):
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -4185,7 +4416,7 @@ const SHOP_BAY := 4.2
 const SHOP_GLASS := Color(0.12, 0.17, 0.2)
 const SHOP_COLOURS := [Color(0.62, 0.12, 0.1), Color(0.1, 0.32, 0.55), Color(0.12, 0.42, 0.24), Color(0.85, 0.62, 0.12),
 	Color(0.92, 0.9, 0.86), Color(0.3, 0.16, 0.42), Color(0.08, 0.08, 0.09)]
-func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool, glass_st: SurfaceTool = null) -> void:
+func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool, glass_st: SurfaceTool = null, lobby_spans: Array = []) -> void:
 	if glass_st == null:
 		glass_st = st
 	var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
@@ -4193,6 +4424,9 @@ func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: f
 	for k in bays:
 		var t := (k + 0.5) / bays * edge
 		if with_door and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+			continue
+		# (Not across a lobby's open front, _lobby_tower.)
+		if not lobby_spans.is_empty() and _in_spans(lobby_spans, t, edge / bays * 0.5):
 			continue
 		var at := a + dir * t
 		var width := edge / bays - 0.35
@@ -4292,6 +4526,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				longest_len = len_i
 				longest = i
 		var glass_top := minf(2.9, floor_h - 0.75)
+		var lob_spans: Array = _lobby_spans.get(_lobby_key(poly), [])
 		for i in n:
 			var a := poly[i]
 			var bb := poly[(i + 1) % n]
@@ -4306,7 +4541,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 			var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
 			for k in bays:
 				var t := (k + 0.5) / bays * edge
-				if i == longest and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+				if i == longest and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4 and lob_spans.is_empty():
+					continue
+				if not lob_spans.is_empty() and _in_spans(_lobby_spans_on(lob_spans, i), t, edge / bays * 0.5):
 					continue
 				var at2 := a + dir * t
 				var shut_h := posmod(hash(Vector2i(roundi(at2.x * 7.0), roundi(at2.y * 7.0))), 100)

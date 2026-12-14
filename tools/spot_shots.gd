@@ -226,6 +226,9 @@ const VIEWS := {
 		["soweilem", "street", "Al Soweilem", 0.5],
 	],
 	"riyadh_olaya": [
+		["lobby_out", "point", "", [-339.5, 1.7, -279.2, -327.7, 1.2, -284.6]],
+		["lobby_in", "point", "", [-322.71, 1.6, -286.88, -338.59, 1.4, -279.62]],
+		["fight_top", "point", "", [-256.0, 230.0, -117.0, -256.0, 0.0, -116.0]],
 		["kingdom", "walk", "kingdom", 0],
 		["kingdom_air", "walk", "kingdom_air", 0],
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -238,6 +241,8 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"abudhabi": [
+		["lobby_out", "point", "", [-84.9, 1.7, -243.6, -74.8, 1.2, -251.8]],
+		["lobby_in", "point", "", [-70.53, 1.6, -255.27, -84.12, 1.4, -244.23]],
 		["plaza_0", "walk", "plaza", 10],
 		["plaza_1", "walk", "plaza", 60],
 		["plaza_air", "walk", "plaza_air", 30],
@@ -260,6 +265,9 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"jeddah_hamra": [
+		["lobby_out", "point", "", [-379.8, 1.7, -88.7, -391.6, 1.2, -83.3]],
+		["lobby_in", "point", "", [-396.59, 1.6, -81.02, -380.71, 1.4, -88.28]],
+		["fight_top", "point", "", [-297.0, 230.0, -232.0, -297.0, 0.0, -231.0]],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],
