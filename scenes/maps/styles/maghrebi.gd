@@ -462,7 +462,10 @@ const JUT_LANE := Vector2(2.4, 6.0)
 const JUT_INSET := 0.3
 const KBOU := Color(0.2, 0.13, 0.08)
 const KBOU_LIMED := Color(0.7, 0.68, 0.63)
-const KBOU_STEP := 0.36
+const KBOU_STEP := 0.3
+const KBOU_BOARDS := Color(0.13, 0.09, 0.06)
+const KBOU_BOARDS_LIMED := Color(0.44, 0.4, 0.35)
+static var _old_kbou := OS.get_environment("WOW_OLD_KBOU") == "1"
 static var _old_jut := OS.get_environment("WOW_OLD_JUT") == "1"
 
 
@@ -570,17 +573,51 @@ static func juts(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly:
 	return made
 
 
-## The logs under a standing-out wall (drawn with the facade, near only): one every KBOU_STEP, out a
-## little past its face, every third one a shorter one under it (the corbel's second course);
-## whitewashed with the wall on most houses, bare thuya on one in three.
+## The logs under a standing-out wall (drawn with the facade, near only). A dark board ceiling
+## under the floor, then round logs packed close at uneven gaps, each its own length and thickness,
+## a little sagging at its end, here and there a shorter one under it (the corbel's second course);
+## whitewashed with the wall on most houses, bare thuya on one in three. (Part 18's even row of
+## pale logs read as a stair from the lane.) Each log is its lower half only, the upper half
+## being hidden by the boards, with a lid on the bit that stands out past the wall.
 static func kbou(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y0: float, jut: float) -> void:
 	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
 	var run := edge - JUT_INSET * 2.0 - 0.2
-	var n := maxi(2, floori(run / KBOU_STEP) + 1)
-	var gap := run / (n - 1)
 	var hw := posmod(hash(Vector2i(roundi(a.x * 10.0), roundi(a.y * 10.0))), 1000)
 	var col := KBOU if hw % 3 == 0 else KBOU_LIMED
-	var cut := col.lightened(0.25)
+	var cut := col.lightened(0.25) if hw % 3 == 0 else col.darkened(0.12)
+	var ceiling_a := a + dir * (JUT_INSET + 0.02)
+	var ceiling_b := a + dir * (JUT_INSET + run + 0.18)
+	if _old_kbou:
+		_old_logs(st, a, dir, o3, run, hw, y0, jut, KBOU if hw % 3 == 0 else KBOU_LIMED, (KBOU if hw % 3 == 0 else KBOU_LIMED).lightened(0.25))
+		return
+	var ceiling := y0 - 0.012
+	_board(st, ceiling_a, ceiling_b, out, jut, ceiling, KBOU_BOARDS if hw % 3 == 0 else KBOU_BOARDS_LIMED)
+	var along := 0.0
+	var k := 0
+	while along <= run + 0.001:
+		var hk := posmod(hash(Vector3i(hw, k, 7)), 1000)
+		var r := 0.062 + float(hk % 5) * 0.006
+		var at := a + dir * (JUT_INSET + 0.1 + along)
+		var foot := Vector3(at.x, ceiling - 0.002, at.y)
+		var reach := jut + 0.04 + float((hk / 5) % 6) * 0.02
+		var tip := foot + o3 * reach + Vector3.DOWN * float((hk / 30) % 4) * 0.008 + d3 * (float((hk / 120) % 5) - 2.0) * 0.008
+		_half_log(st, foot, tip, r, r * 0.9, col)
+		_lid(st, foot + o3 * jut, tip, r * 0.9, col)
+		_half_cap(st, tip, o3, r * 0.9, cut)
+		if hk % 7 == 3 and reach > 0.3:
+			var low := foot - Vector3.UP * (r + r * 0.85)
+			var low_tip := low + o3 * (reach * (0.45 + float(hk % 3) * 0.08))
+			_half_log(st, low, low_tip, r * 0.85, r * 0.8, col, true)
+			_cap(st, low_tip, o3, r * 0.7, cut)
+		along += KBOU_STEP * (0.75 + float((hk / 600) % 2) * 0.1 + float(hk % 4) * 0.06)
+		k += 1
+
+
+## Part 18's logs (WOW_OLD_KBOU=1, for the before/after): an even row, full round.
+static func _old_logs(st: SurfaceTool, a: Vector2, dir: Vector2, o3: Vector3, run: float, hw: int, y0: float, jut: float, col: Color, cut: Color) -> void:
+	var n := maxi(2, floori(run / 0.36) + 1)
+	var gap := run / (n - 1)
 	for k in n:
 		var at := a + dir * (JUT_INSET + 0.1 + gap * k)
 		var r := 0.06 + float(posmod(hash(Vector2i(hw, k)), 3)) * 0.008
@@ -591,6 +628,61 @@ static func kbou(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 			var low := foot - Vector3.UP * (r * 2.1)
 			_round_limb(st, low, low + o3 * (jut * 0.5), r * 0.9, r * 0.85, col)
 			_cap(st, low + o3 * (jut * 0.5), o3, r * 0.75, cut)
+
+
+## The boards under a standing-out floor, from the wall out to its face along `a`..`b`, facing down
+static func _board(st: SurfaceTool, a: Vector2, b: Vector2, out: Vector2, jut: float, y: float, col: Color) -> void:
+	var p0 := Vector3(a.x, y, a.y)
+	var p1 := Vector3(b.x, y, b.y)
+	var q0 := p0 + Vector3(out.x, 0.0, out.y) * jut
+	var q1 := p1 + Vector3(out.x, 0.0, out.y) * jut
+	# (Measured in the render: the quad shows from below when its turn from `p1 - p0` to `q0 - p0`
+	# is clockwise seen from above.)
+	var up := (p1 - p0).cross(q0 - p0).y > 0.0
+	var tri := [p0, q1, p1, p0, q0, q1] if not up else [p0, p1, q1, p0, q1, q0]
+	for v: Vector3 in tri:
+		st.set_color(col)
+		st.set_normal(Vector3.DOWN)
+		st.add_vertex(v)
+
+
+## A log's lower half (three faces) from `a` to `b`; with `whole` the upper half too (a log of the
+## second course hangs free under the first).
+static func _half_log(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, col: Color, whole := false) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.UP).normalized()
+	var v := axis.cross(u).normalized()
+	# (v points down, so the first three faces are the lower half; wound as _round_limb's.)
+	var sides := 6 if whole else 3
+	for s in sides:
+		var a0 := PI * s / 3.0
+		var a1 := PI * (s + 1) / 3.0
+		var c0 := u * cos(a0) + v * sin(a0)
+		var c1 := u * cos(a1) + v * sin(a1)
+		for q: Array in [[a + c0 * r0, c0], [a + c1 * r0, c1], [b + c1 * r1, c1], [a + c0 * r0, c0], [b + c1 * r1, c1], [b + c0 * r1, c0]]:
+			st.set_color(col)
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+
+
+## The flat top of a half log where it stands out past the wall's face, from `a` to `b`, facing up.
+static func _lid(st: SurfaceTool, a: Vector3, b: Vector3, r: float, col: Color) -> void:
+	var axis := (b - a).normalized()
+	var u := axis.cross(Vector3.UP).normalized() * r
+	for q: Vector3 in [a - u, b + u, b - u, a - u, a + u, b + u]:
+		st.set_color(col)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(q)
+
+
+## A half log's cut end facing `o3`: the square's lower half, from the log's middle down `r`.
+static func _half_cap(st: SurfaceTool, c: Vector3, o3: Vector3, r: float, col: Color) -> void:
+	var u := o3.cross(Vector3.UP).normalized() * r
+	var v := Vector3.UP * r
+	for q: Vector3 in [c - u - v, c - u, c + u, c - u - v, c + u, c + u - v]:
+		st.set_color(col)
+		st.set_normal(o3)
+		st.add_vertex(q)
 
 
 ## A log's cut end facing `o3`: a square across it (two triangles), wound to be seen from outside.

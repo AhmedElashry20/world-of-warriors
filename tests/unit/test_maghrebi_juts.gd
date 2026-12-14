@@ -50,3 +50,22 @@ func test_logs_under_it() -> void:
 		reach = minf(reach, v.z)
 	check(top <= 3.5 + 0.001, "the logs under the floor that stands out (top %.3f)" % top)
 	check(reach < -0.55 and reach > -0.7, "out a little past its face (%.2f)" % reach)
+
+
+func test_logs_uneven_under_dark_boards() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	MaghrebiStyle.kbou(st, Vector2(0, 0), Vector2.RIGHT, Vector2(0, -1), 8.0, 3.5, 0.55)
+	var arrays := st.commit_to_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var boards := 0
+	var ends := {}
+	for i in verts.size():
+		if (colors[i].is_equal_approx(MaghrebiStyle.KBOU_BOARDS) or colors[i].is_equal_approx(MaghrebiStyle.KBOU_BOARDS_LIMED)) and normals[i].is_equal_approx(Vector3.DOWN):
+			boards += 1
+		elif normals[i].is_equal_approx(Vector3(0, 0, -1)):
+			ends[snappedf(verts[i].z, 0.01)] = true
+	check(boards == 6, "a board ceiling over the logs (%d vertices)" % boards)
+	check(ends.size() >= 4, "the logs end at different lengths (%d)" % ends.size())

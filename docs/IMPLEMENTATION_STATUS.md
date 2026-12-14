@@ -961,3 +961,37 @@ Tests: unit 768, 0 failed (new `test_maghrebi_juts`, 2 tests); city 549 checks, 
 | Item | Status |
 |---|---|
 | Casbah and medina overhangs with timber logs | TESTING (cloud), NOT VERIFIED on phone |
+
+## Maghrebi district part 19: the Casbah's logs read as a ceiling, not a stair (2026-12-14)
+
+Part 18's logs under the standing-out floors were an even row of pale round logs with the pale underside of the
+floor between them, so from the lane a whitewashed overhang read as a stair going up the wall (KNOWN_ISSUES
+M20). `MaghrebiStyle.kbou` now draws a board ceiling under the floor (`_board`, one quad, 12 mm under it:
+dark wood on the bare-thuya houses, a shadowed grey on the whitewashed ones), and under it the logs packed
+closer (every 0.22-0.31 m, uneven) each its own thickness (r 0.062-0.086 m), length (0.04-0.14 m past the
+face), a few mm of sag and of turn at its end; one in seven has a shorter second-course log under it. Each
+log is drawn as its lower half only (the boards hide the rest; `_half_log`, a lid `_lid` on the bit past the
+face, a half end `_half_cap`), so the denser row costs about what part 18's did. `WOW_OLD_KBOU=1`: part 18's
+logs (no boards).
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before (part 18 logs) | After |
+|---|---|---|
+| Algiers casbah_lane | 135 dc / 558k | 128-147 dc / 548-558k |
+| Algiers bouzrima | 191 dc / 596k | 176-196 dc / 577-603k |
+| Algiers martyrs | 249 dc / 545k | 249-261 dc / 545-561k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli medina_lane | 172 dc / 459k | 164-168 dc / 449-456k |
+| Tripoli road_a | 210 dc / 561k | 194-202 dc / 543-552k |
+| Tripoli decumanus | 148 dc / 469k | 140-148 dc / 459-468k |
+| Tripoli blvd_kiosk | 262 dc / 540k | 247-255 dc / 523-531k |
+
+Render: `renders/algiers/algiers_phase3_kbou_ceiling_before_after.jpg` (the Casbah lane, before left).
+
+Tests: unit 769, 0 failed (new `test_logs_uneven_under_dark_boards`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Casbah logs under a board ceiling, uneven | TESTING (cloud), NOT VERIFIED on phone |
+
