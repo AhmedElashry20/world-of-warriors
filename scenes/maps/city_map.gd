@@ -8428,7 +8428,7 @@ func _clutter() -> void:
 		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
 	# The cover groups seen from further off (they stand in the open: cover must be seen to be used).
 	for m: String in cover_picks:
-		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE))
+		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE) if not m.begins_with("riyadh_cover_") else load("res://scenes/maps/styles/riyadh_city.gd").cover_mesh(m))
 		if mesh == null:
 			continue
 		var xforms: Array[Transform3D] = []
@@ -8475,6 +8475,11 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
 				continue
 			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
+			# (Riyadh's own groups where they fit: scenes/maps/styles/riyadh_city.gd.)
+			if String(data.get("style", "")) == "najdi":
+				var own: Dictionary = load("res://scenes/maps/styles/riyadh_city.gd").cover_group(spot, h)
+				if not own.is_empty():
+					group = own
 			var turn := float(posmod(h / 11, 628)) / 100.0
 			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
 				continue
