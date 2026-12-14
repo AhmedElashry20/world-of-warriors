@@ -887,6 +887,8 @@ func _process_timed(dt: float) -> void:
 		# Aboard, the jump only once the ramp is down, and not again while running down the hold.
 		if drop == "plane" and (not session.local_player.ramp_down or session.local_player.plane_run > 0.0):
 			session.touch.drop_word = ""
+		# Doors still shut: the button there all the same, grey, counting down to the door.
+		session.touch.drop_wait = drop_wait(drop, session.local_player.ramp_down, session.local_player.plane_run, session.plane_seconds())
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -1223,6 +1225,14 @@ static func drop_word(state: String, below: float) -> String:
 	if state == "fall" and below <= NetPlayer.CHUTE_EARLIEST:
 		return TranslationServer.translate("touch.drop_chute")
 	return ""
+
+
+## Aboard with the ramp still shut (the way in to the area): the words under the grey jump button,
+## counting the seconds to the path's start (`plane_secs` is negative until then); "" otherwise.
+static func drop_wait(state: String, ramp_down: bool, plane_run: float, plane_secs: float) -> String:
+	if state != "plane" or ramp_down or plane_run > 0.0:
+		return ""
+	return Loc.fmt("touch.drop_doors", {"s": maxi(ceili(-plane_secs), 1)})
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),

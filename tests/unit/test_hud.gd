@@ -292,6 +292,14 @@ func test_drop_buttons() -> void:
 	t._touch(1, Vector2(200, 500), true)
 	check(t._stick_finger < 0, "aboard: no stick")
 	t._touch(1, Vector2(200, 500), false)
+	# Doors still shut (the way in): the button there, big, grey, with the count to the door.
+	t.drop_word = ""
+	t.drop_wait = "The door opens in 12 s"
+	check(t._shows("jump") and t.drop_size("jump") > 1.2, "aboard with the doors shut: the jump button still there, big")
+	t.drop_wait = ""
+	check(RangeHud.drop_wait("plane", false, 0.0, -11.2) != "" and RangeHud.drop_wait("plane", true, 0.0, 1.0) == "" \
+			and RangeHud.drop_wait("plane", false, 0.5, -3.0) == "" and RangeHud.drop_wait("fall", false, 0.0, -3.0) == "", \
+			"the count to the door only aboard with the ramp shut, not running down the hold")
 	t.dropping = "fall"
 	t.drop_word = ""
 	check(not t._shows("jump"), "falling too high to open the canopy: no jump button")

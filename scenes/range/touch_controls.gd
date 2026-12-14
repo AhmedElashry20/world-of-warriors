@@ -83,6 +83,14 @@ var drop_word := "":
 		if w != drop_word:
 			drop_word = w
 			queue_redraw()
+## Aboard with the rear doors still shut (the way in): the jump button shown big but grey, with
+## this under it ("The door opens in 12 s"), so the way out is there to find from the first second
+## (the owner, Dec 14: "there is no button to get out of the plane"). A tap does nothing yet.
+var drop_wait := "":
+	set(w):
+		if w != drop_wait:
+			drop_wait = w
+			queue_redraw()
 const DROP_BUTTONS := ["jump", "map", "pause", "look", "talk", "view"]
 ## The jump button's size while it is the drop's (as PUBG's big Jump).
 const DROP_JUMP_SIZE := 1.45
@@ -625,7 +633,7 @@ func button_size(name: String) -> float:
 
 ## A button's size for the drop: the jump button big while it is the way out or the canopy.
 func drop_size(name: String) -> float:
-	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and drop_word != "" and not editing else 1.0
+	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and (drop_word != "" or drop_wait != "") and not editing else 1.0
 
 
 func button_alpha(name: String) -> float:
@@ -661,7 +669,7 @@ func _shows(name: String) -> bool:
 	if dropping != "" and not editing:
 		if not name in DROP_BUTTONS:
 			return false
-		if name == "jump" and drop_word == "":
+		if name == "jump" and drop_word == "" and drop_wait == "":
 			return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
@@ -751,7 +759,8 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 		if on and b[0] in STANCES:
 			lit = Color(0.95, 0.45, 0.1, 0.72 * a)
 		# The drop's jump: gold, the one thing to press (PUBG's Jump).
-		if drop_size(b[0]) > 1.0:
+		# (Grey while the doors are still shut: there, not yet to press.)
+		if drop_size(b[0]) > 1.0 and drop_word != "":
 			on = true
 			lit = Color(0.91, 0.69, 0.23, 0.82 * a)
 		_disc(c, r, lit if on else fill_b)
@@ -776,7 +785,7 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 	# The drop's word under the big jump button.
 	for item: Array in shown_now:
 		if drop_size((item[0] as Array)[0]) > 1.0:
-			_caption(drop_word, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
+			_caption(drop_word if drop_word != "" else drop_wait, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
 	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 	if editing:
 		for item: Array in shown_now:
