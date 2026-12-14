@@ -1249,6 +1249,20 @@ wardrobe.c_maroon,Maroon,عنابي
 wardrobe.c_black,Black,أسود
 wardrobe.c_brown,Brown,بني
 wardrobe.c_tan,Tan,بيج
+wardrobe.slot_face,Face,الوش
+wardrobe.slot_sets,Outfits,أطقم كاملة
+wardrobe.c_charcoal,Charcoal,فحمي
+wardrobe.c_leather,Leather jacket,جاكت جلد
+wardrobe.c_jeans,Jeans,جينز
+wardrobe.c_khaki,Khaki,كاكي
+wardrobe.c_shemagh_red,Red shemagh,شماغ أحمر
+wardrobe.c_shemagh_white,White shemagh,شماغ أبيض
+wardrobe.set_military,Military (city camo),عسكري (تمويه المدينة)
+wardrobe.set_tactical,Tactical black,تكتيكي أسود
+wardrobe.set_urban_ops,Urban ops,عمليات مدن
+wardrobe.set_civilian,Jacket and jeans,جاكت وجينز
+wardrobe.set_street,Street,لبس شارع
+wardrobe.set_shemagh,Shemagh and vest,شماغ وسترة
 touch.exit,Exit,خروج
 touch.saved,Layout saved,اتحفظ ترتيب الأزرار
 touch.reset_note,Back to the default layout. Press Save to keep it,رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت

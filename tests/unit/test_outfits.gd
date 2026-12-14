@@ -14,11 +14,11 @@ func test_clean() -> void:
 
 
 func test_wire() -> void:
-	var o := {"top": "night", "pants": "woodland", "shoes": "brown", "head": "urban"}
+	var o := {"top": "night", "pants": "woodland", "shoes": "brown", "head": "urban", "face": "shemagh_red"}
 	var back := Outfits.unpack(Outfits.pack(o))
 	check_eq(back, Outfits.clean(o), "packed and unpacked, the same outfit")
 	check(Outfits.is_default(Outfits.unpack(PackedInt32Array([99, -4, 2]))), "a short array is refused")
-	var odd := Outfits.unpack(PackedInt32Array([99, -4, 1, 0]))
+	var odd := Outfits.unpack(PackedInt32Array([99, -4, 1, 0, 0]))
 	check_eq(String(odd["top"]), "default", "an index out of the list is the uniform as it comes")
 	check_eq(String(odd["shoes"]), Outfits.choices("shoes")[1], "a good index its choice")
 
@@ -68,3 +68,37 @@ func test_nimr_cloth_and_gear_take_the_light() -> void:
 	var dressed: ShaderMaterial = Outfits.nimr_material("Mark_Kitel_1", shirt, Outfits.clean({"top": "woodland"}))
 	check_eq(float(dressed.get_shader_parameter("normal_depth")), shirt.normal_scale, "a wardrobe shirt's weave as deep")
 	check_eq(float(dressed.get_shader_parameter("rim")), shirt.rim, "a wardrobe shirt with the same sheen")
+
+
+func test_city_camo_and_whole_outfits() -> void:
+	var was := Outfits.city
+	Outfits.city = "riyadh"
+	var w := Outfits.worn(Outfits.clean({"shoes": "black"}))
+	check_eq(String(w["top"]), "desert", "as issued in Riyadh: the desert camo")
+	check_eq(String(w["head"]), "desert", "the helmet too")
+	check_eq(String(w["shoes"]), "black", "a chosen piece stays")
+	Outfits.city = "cairo"
+	check_eq(String(Outfits.worn(Outfits.clean({}))["pants"]), "urban", "as issued in Cairo: the city's grey")
+	check_eq(String(Outfits.worn(Outfits.clean({"top": "jeans"}))["top"]), "jeans", "jeans stay jeans in any city")
+	Outfits.city = ""
+	check(Outfits.is_default(Outfits.worn(Outfits.clean({}))), "in the lobby, the uniform as it comes")
+	Outfits.city = was
+	for name: String in Outfits.SETS:
+		var o := Outfits.of_set(name)
+		for slot: String in (Outfits.SETS[name] as Dictionary):
+			check_eq(String(o[slot]), String(Outfits.SETS[name][slot]), "%s: its %s a real choice" % [name, slot])
+	check(Outfits.valid("face", "shemagh_red"), "a red shemagh in the wardrobe")
+	check(Outfits.valid("top", "leather") and Outfits.valid("pants", "jeans"), "a jacket and jeans in the wardrobe")
+	var kinds := {}
+	for i in 60:
+		kinds[Outfits.for_seed(-i - 1)] = true
+	check(kinds.size() >= 6, "the bots wear many different outfits (%d)" % kinds.size())
+
+
+func test_shemagh_woven() -> void:
+	var base := NimrModel.material("Mark_HeadMasked") as StandardMaterial3D
+	var m: ShaderMaterial = Outfits.nimr_material("Mark_HeadMasked", base, Outfits.clean({"face": "shemagh_white"}))
+	check(m != null, "the face dressed")
+	check_eq(int(m.get_shader_parameter("mode")), 2, "the shemagh's check woven in")
+	check(bool(m.get_shader_parameter("keep_skin")), "the skin round the eyes kept")
+	check(Outfits.nimr_material("Mark_HeadMasked", base, Outfits.clean({})) == null, "the issued mask as it comes")

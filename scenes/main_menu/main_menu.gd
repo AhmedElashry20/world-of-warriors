@@ -304,7 +304,7 @@ func _show_wardrobe() -> void:
 	var choices := GridContainer.new()
 	var slot_title := UIKit.label("", &"Eyebrow")
 	var icons: Array[RoundIcon] = []
-	for row: Array in [["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"]]:
+	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"]]:
 		var slot: String = row[0]
 		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
 			_ward_slot = slot
@@ -377,6 +377,9 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 	slot_title.text = tr("wardrobe.slot_" + _ward_slot)
 	for c in choices.get_children():
 		c.queue_free()
+	if _ward_slot == "sets":
+		_fill_sets(choices, slot_title)
+		return
 	var worn := String(Settings.outfit.get(_ward_slot, "default"))
 	for choice: String in Outfits.choices(_ward_slot):
 		var b := Button.new()
@@ -413,6 +416,46 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		b.pressed.connect(func() -> void:
 			Settings.outfit[slot] = choice
 			Settings.outfit = Outfits.clean(Settings.outfit)
+			Settings.save_settings()
+			_stage.dress(Settings.outfit)
+			_fill_wardrobe(choices, slot_title))
+		choices.add_child(b)
+
+
+## The whole outfits (Outfits.SETS) as cards: a band for the shirt, trousers, boots and face
+## each, over the outfit's name; a press dresses the soldier in all of it.
+func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
+	for name: String in Outfits.SETS:
+		var o := Outfits.of_set(name)
+		var b := Button.new()
+		UIKit.press_feel(b, 0.97)
+		b.custom_minimum_size = Vector2(120, 112)
+		b.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
+		sb.set_corner_radius_all(10)
+		var on := o == Settings.outfit
+		sb.border_color = Color("e0b35a") if on else Color(1, 1, 1, 0.12)
+		sb.set_border_width_all(3 if on else 1)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		var cols: Array[Color] = []
+		for slot: String in ["top", "pants", "shoes", "face"]:
+			cols.append(Outfits.swatch(slot, String(o[slot])))
+		b.draw.connect(func() -> void:
+			var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 58))
+			for k in 4:
+				b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), cols[k])
+			b.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0))
+		var name_l := UIKit.label("wardrobe.set_" + name, &"Caption")
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		name_l.offset_top = -38.0
+		name_l.offset_bottom = -8.0
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(name_l)
+		b.pressed.connect(func() -> void:
+			Settings.outfit = o
 			Settings.save_settings()
 			_stage.dress(Settings.outfit)
 			_fill_wardrobe(choices, slot_title))
