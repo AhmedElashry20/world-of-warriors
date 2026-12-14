@@ -5388,7 +5388,7 @@ func _hang_doors() -> void:
 		pivot.rotation.y = base_yaw
 		add_child(pivot)
 		var body := StaticBody3D.new()
-		body.set_meta("surface", 2)
+		body.set_meta("surface", RangeFx.Surface.WOOD)
 		pivot.add_child(body)
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()

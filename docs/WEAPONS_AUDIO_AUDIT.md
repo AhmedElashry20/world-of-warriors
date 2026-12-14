@@ -19,12 +19,13 @@ anywhere in the game: weapons are shown by icon only.
 | Bots | the player's exact damage, rate and recoil (touch recoil when a person plays by touch) | done Dec 13 |
 | Muzzle flash, light pool | `range_fx.gd` (8 pooled flashes, pooled light) and the viewmodel's own | done |
 | Tracers | 24 pooled, every 4th a tracer round | done |
-| Impacts | 24 pooled particle puffs by surface (sand, concrete, flesh, metal, water), wall chips | done |
+| Impacts | 24 pooled particle puffs by surface (sand, concrete, flesh, metal, water, wood since part 13), wall chips, wood splinters | done |
 | Bullet holes | 64 pooled, a material per surface | done |
 | Spent cases | viewmodel's pooled cases, sounds by ground (hard or soft) | done |
 | Grenades | 3 pooled blast sets of particle layers; flash and ground mark now pooled too | done today |
 | Weapon sounds | close and far recordings per family, suppressed, echo by enclosure, the player's own shot with a body layer on a compressed bus | done |
-| Footsteps by surface | `RangeFx.STEP_GROUNDS` (stone, road, sand, gravel, grass, rock, water) on 6 own voices, indoors different | done |
+| Footsteps by surface | `RangeFx.STEP_GROUNDS` (stone, road, sand, gravel, grass, rock, water, metal, rug, wood) on 6 own voices, indoors different | done |
+| Far fights | past 380 m on 3 voices of their own, out to the weapon's reach (`RangeFx.DISTANT_REACHES`; was cut at 400 m) | done part 13 |
 | Indoors and outdoors | `ambience.gd` rays: room reverb on the SFX bus opens indoors, wind and crowd muffled; shots behind a wall through a muffled bus | done |
 | Ambience | wind, crowd, traffic | done |
 

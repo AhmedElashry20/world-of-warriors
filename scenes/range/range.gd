@@ -5354,7 +5354,16 @@ func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 
 func _grenade_ray(from: Vector3, to: Vector3) -> Dictionary:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
-	return {} if r.is_empty() else {"position": r["position"], "normal": r["normal"]}
+	if r.is_empty():
+		return {}
+	# (What it struck, for the knock's sound: the last hit of the tick is the bounce.)
+	var col := r["collider"] as Node
+	_grenade_struck = int(col.get_meta("surface", RangeFx.Surface.CONCRETE)) if col else RangeFx.Surface.CONCRETE
+	return {"position": r["position"], "normal": r["normal"]}
+
+
+## The surface a grenade's ray last struck (RangeFx.Surface), for the bounce's sound.
+var _grenade_struck: int = RangeFx.Surface.CONCRETE
 
 
 ## Moves every grenade one tick; on the server a spent fuse is an explosion.
@@ -5378,7 +5387,11 @@ func _step_grenades(dt: float) -> void:
 				node.rotate_object_local(Vector3.RIGHT, -dt * 14.0)
 		# A knock on each hard bounce.
 		if _fx and before.length() > 2.5 and sim.velocity.dot(before) < before.length_squared() * 0.6:
-			_fx.play_3d("grenade_bounce_%d" % (randi() % 2 + 1), sim.position, -4.0, 0.08)
+			var struck := _grenade_struck
+			# (Ground tagged sand may be a road or rock by the city's grid: the can knocks there.)
+			if struck == RangeFx.Surface.SAND and roads != null and String(roads.surface_at(sim.position.x, sim.position.z)) in ["road", "rock"]:
+				struck = RangeFx.Surface.CONCRETE
+			_fx.grenade_bounce(sim.position, struck, before.length())
 		if boom:
 			if server and g.get("smoke", false):
 				_server_smoke(gid)
@@ -7844,6 +7857,8 @@ func _ground_name(pos: Vector3) -> String:
 		return "metal"
 	if surface == RangeFx.Surface.CONCRETE:
 		return "stone"
+	if surface == RangeFx.Surface.WOOD:
+		return "wood"
 	if surface == RangeFx.Surface.SAND and roads != null:
 		return roads.surface_at(pos.x, pos.z)
 	return "sand"
@@ -7853,7 +7868,7 @@ func _ground_name(pos: Vector3) -> String:
 func _ground_hard(pos: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) in [RangeFx.Surface.CONCRETE, RangeFx.Surface.METAL]
+	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) in [RangeFx.Surface.CONCRETE, RangeFx.Surface.METAL, RangeFx.Surface.WOOD]
 
 
 func _online() -> bool:

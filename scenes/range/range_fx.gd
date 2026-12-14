@@ -3,7 +3,7 @@ extends Node3D
 ## Bullet presentation for everyone's shots: tracers, impact puffs, bullet holes, muzzle flashes
 ## and positional sound. Pooled so a long burst never allocates. Presentation only.
 
-enum Surface { NONE, SAND, CONCRETE, FLESH, METAL, WATER }
+enum Surface { NONE, SAND, CONCRETE, FLESH, METAL, WATER, WOOD }
 ## Rounds glancing off: below this |cos| between the round and the face it is a graze, and a graze
 ## off metal or stone often flies on (a whine and a streak), a square hit rarely.
 const RICOCHET_GRAZE := 0.45
@@ -270,6 +270,17 @@ func _ready() -> void:
 		v.bus = AudioSetup.SFX
 		add_child(v)
 		_voices2d.append(v)
+	# Fights far off (part 13): their own few voices, carrying past the world voices' 400 m.
+	for i in DISTANT_VOICES:
+		var v := AudioStreamPlayer3D.new()
+		v.unit_size = 12.0
+		v.max_distance = DISTANT_MAX
+		v.attenuation_filter_cutoff_hz = 2200.0
+		v.attenuation_filter_db = -24.0
+		v.bus = AudioSetup.SFX
+		add_child(v)
+		_distant.append(v)
+		_distant_born.append(-INF)
 	_ui_voice = AudioStreamPlayer.new()
 	_ui_voice.bus = AudioSetup.UI
 	add_child(_ui_voice)
@@ -671,6 +682,24 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 			# CC0, the owner's download).
 			_setup_puff(p, 10, 0.16, Color(1.0, 0.82, 0.45, 1.0), 3.0, 8.0, SPARK_SIZE, 2.5)
 			if heard: play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
+		Surface.WOOD:
+			# A door or a bench: splinters thrown out and falling (bigger and fewer than a wall's
+			# chips, the pale wood inside), and a thin haze of fibre, not a wall's cloud of plaster.
+			# Before part 13 a door was tagged stone and took a round like a plastered wall.
+			_setup_puff(p, 8, 0.5, lit(WOOD_DUST, darkness), 1.4, 3.4, WALL_DUST_SIZE * 0.6, 0.4)
+			p.gravity = Vector3(0, -1.5, 0)
+			p.damping_min = 8.0
+			p.damping_max = 12.0
+			if pellet == 0:
+				var splinters := _puffs[_puff_i]
+				_puff_i = (_puff_i + 1) % _puffs.size()
+				splinters.global_position = at + normal * 0.03
+				splinters.direction = normal
+				splinters.spread = 32.0
+				_setup_puff(splinters, WOOD_SPLINTERS, 0.6, lit(WOOD_SPLINTER, darkness), 2.5, 5.5, SPLINTER_SIZE, 1.0)
+				splinters.gravity = Vector3(0, -12.0, 0)
+				_emit(splinters)
+			if heard: play_3d("impact_wood_%d" % (randi() % 3 + 1), at, -3.0, 0.06)
 		Surface.WATER:
 			# A thin white column thrown up and falling back, and a ring of mist low on the face.
 			p.direction = Vector3.UP
@@ -773,7 +802,10 @@ func flashbang(at: Vector3) -> void:
 func explosion(at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var d := cam.global_position.distance_to(at) if cam else 0.0
-	play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
+	if d > DISTANT_FROM:
+		_distant_shot("explosion_far", at, d, DISTANT_BLAST_REACH, 6.0, 1.0)
+	else:
+		play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
 	_blast_flash(at + Vector3(0, 0.6, 0), 6.0, 0.1)
 	var blast: Array = _blasts[_blast_i]
 	_blast_i = (_blast_i + 1) % _blasts.size()
@@ -1283,6 +1315,8 @@ const STEP_GROUNDS := {
 	"rock": ["footstep_concrete_%03d", 5, 0.9, 0.0],
 	"water": ["footstep_water_%03d", 4, 1.0, -5.0],
 	"metal": ["footstep_metal_%03d", 8, 1.0, -1.0],
+	# Planks (Kenney's Impact Sounds, CC0, already in the footsteps folder).
+	"wood": ["footstep_wood_%03d", 5, 1.0, -2.0],
 	# A rug in a house: the grass's soft brush played lower and much quieter (a cue to creep).
 	"rug": ["footstep_grass_%03d", 6, 0.8, -9.0],
 }
@@ -1307,7 +1341,7 @@ static func step_sound_for(ground: String, indoor := false) -> Array:
 
 ## Whether a step on `ground` kicks up dust, and how much of a sand step's (0..1).
 static func step_dust(ground: String) -> float:
-	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0, "metal": 0.0, "rug": 0.0}.get(ground, 0.0) as float
+	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0, "metal": 0.0, "wood": 0.0, "rug": 0.0}.get(ground, 0.0) as float
 
 
 ## Sound's speed in air (m/s), and the distance from which its delay is played (nearer, it is under
@@ -1379,12 +1413,126 @@ func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0, suppressed := f
 		return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
+	if d > DISTANT_FROM:
+		_distant_shot(gunshot_sound(kind, d), at, d, distant_reach(kind), 4.0, pitch)
+		return
 	_echo(kind, d, pitch)
 	var late := sound_delay(d)
 	if late > 0.0 and is_inside_tree():
 		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))
 		return
 	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch)
+
+
+## A grenade knocking on what it bounced off (part 13; before, one synthesised knock on every
+## surface): on stone the can's knock as before, on steel a sharper clink (a metal hit, higher), on
+## wood a hollow knock, on sand a dull thud and a puff of dust. Louder for a harder hit: speed
+## `speed` m/s against BOUNCE_SPEED, at most BOUNCE_MAX_DB over. [sound prefix, how many, pitch, dB].
+const BOUNCE_SOUNDS := {
+	Surface.CONCRETE: ["grenade_bounce_%d", 2, 1.0, -4.0],
+	Surface.METAL: ["impact_metal_%d", 5, 1.35, -9.0],
+	Surface.WOOD: ["impact_wood_%d", 3, 1.15, -7.0],
+	Surface.SAND: ["grenade_bounce_%d", 2, 0.62, -11.0],
+}
+const BOUNCE_SPEED := 8.0
+const BOUNCE_MAX_DB := 3.0
+
+
+static func bounce_sound(surface: int) -> Array:
+	return BOUNCE_SOUNDS.get(surface, BOUNCE_SOUNDS[Surface.CONCRETE])
+
+
+static func bounce_db(base_db: float, speed: float) -> float:
+	return base_db + minf(20.0 * log(maxf(speed, 0.5) / BOUNCE_SPEED) / log(10.0), BOUNCE_MAX_DB)
+
+
+func grenade_bounce(at: Vector3, surface: int, speed: float) -> void:
+	var b := bounce_sound(surface)
+	play_3d(String(b[0]) % (randi() % int(b[1]) + 1), at, bounce_db(float(b[3]), speed), 0.08, float(b[2]))
+	if surface == Surface.SAND:
+		dust(at, clampf(speed / 20.0, 0.15, 0.5))
+
+
+## A fight far off (the owner, Dec 14: PUBG's and Warzone's sound, where a fight a kilometre away
+## tells you where the action is). Before part 13 every shot was on the world voices, whose
+## max_distance (400 m) cut it dead: a rifle 390 m off was heard at -26 dB, one 410 m off not at all,
+## and a whole match's fights past that were silent. Now a shot or a blast past DISTANT_FROM goes on
+## DISTANT_VOICES voices of its own (the near voices keep the near fight), on the same 1/r fall
+## (unit 12 m, so the step at the hand-over is under a dB), with more of its top cut (air takes the
+## crack first), heard late by the sound's time to come, and not at all past the weapon's
+## reach (distant_reach). One fight takes one voice: a shot within DISTANT_AREA of one playing takes
+## its voice (a burst rolls on), else a free one, else the oldest.
+const DISTANT_FROM := 380.0
+const DISTANT_MAX := 1250.0
+const DISTANT_VOICES := 3
+const DISTANT_AREA := 40.0
+const DISTANT_BLAST_REACH := 1200.0
+## How far off a shot is still heard (m), by its sound kind; the rest DISTANT_REACH.
+const DISTANT_REACH := 850.0
+const DISTANT_REACHES := {"sniper": 1150.0, "battle": 1000.0, "lmg": 1000.0, "dmr": 1000.0,
+	"shotgun": 650.0, "smg": 600.0, "mp": 600.0, "pistol": 550.0, "pistol45": 550.0, "revolver": 650.0}
+var _distant: Array[AudioStreamPlayer3D] = []
+var _distant_born: PackedFloat32Array = []
+
+
+static func distant_reach(kind: String) -> float:
+	return float(DISTANT_REACHES.get(kind, DISTANT_REACH))
+
+
+## Where a shot of `kind` heard from `distance` m goes: "near" (the world voices), "distant" (its
+## own voices) or "none" (past its reach).
+static func shot_route(kind: String, distance: float) -> String:
+	if distance <= DISTANT_FROM:
+		return "near"
+	return "distant" if distance <= distant_reach(kind) else "none"
+
+
+## The voice a distant sound at `at` takes, from each voice's [playing, place, born]: the one already
+## playing that fight, else a free one, else the oldest.
+static func pick_distant(voices: Array, at: Vector3) -> int:
+	var oldest := -1
+	var oldest_t := INF
+	var free := -1
+	for i in voices.size():
+		var v: Array = voices[i]
+		if v[0] and (v[1] as Vector3).distance_to(at) < DISTANT_AREA:
+			return i
+		if not v[0] and free < 0:
+			free = i
+		if float(v[2]) < oldest_t:
+			oldest_t = float(v[2])
+			oldest = i
+	return free if free >= 0 else oldest
+
+
+func _distant_shot(sound: String, at: Vector3, distance: float, reach: float, volume_db: float, pitch: float) -> void:
+	if distance > reach:
+		played["distant_out_of_reach"] = played.get("distant_out_of_reach", 0) + 1
+		return
+	var late := sound_delay(distance)
+	if late > 0.0 and is_inside_tree():
+		get_tree().create_timer(late).timeout.connect(_play_distant.bind(sound, at, volume_db, pitch))
+	else:
+		_play_distant(sound, at, volume_db, pitch)
+
+
+func _play_distant(sound: String, at: Vector3, volume_db: float, pitch: float) -> void:
+	var s: AudioStream = _sounds.get(sound)
+	if s == null or _distant.is_empty():
+		return
+	var states := []
+	for i in _distant.size():
+		states.append([_distant[i].playing, _distant[i].global_position, _distant_born[i]])
+	var pick := pick_distant(states, at)
+	var v := _distant[pick]
+	_distant_born[pick] = Time.get_ticks_msec() / 1000.0
+	played["distant"] = played.get("distant", 0) + 1
+	v.stream = s
+	v.global_position = at
+	_through_walls(v, at, sound)
+	v.volume_db = volume_db
+	v.pitch_scale = pitch * randf_range(0.97, 1.0)
+	v.play()
 
 
 ## The suppressed take of a shot of `kind` ("<kind>_sup"), the kind's close take if it has none.
@@ -1723,6 +1871,11 @@ const WALL_DUST_SIZE := 0.36
 const WALL_CHIPS := 7
 const CHIP_SIZE := 0.05
 const SPARK_SIZE := 0.02
+## Wood's hit (Surface.WOOD): a few pale splinters and a little fibre dust.
+const WOOD_SPLINTERS := 8
+const SPLINTER_SIZE := 0.055
+const WOOD_SPLINTER := Color(0.86, 0.72, 0.5, 1.0)
+const WOOD_DUST := Color(0.78, 0.66, 0.5, 0.75)
 ## The hits' growth curves, by their size at birth (made once each).
 static var _swells := {}
 ## A bullet's mark in a wall: a dark pit, a ragged ring of fresh plaster knocked off round it
@@ -1741,7 +1894,11 @@ static func hole_materials(stone: StandardMaterial3D) -> Dictionary:
 	var sand := stone.duplicate() as StandardMaterial3D
 	sand.albedo_color = Color(0.78, 0.62, 0.45, 0.85)
 	sand.normal_scale = 0.5
-	return {Surface.CONCRETE: stone, Surface.METAL: metal, Surface.SAND: sand}
+	# Wood: the stone hole's pale ring read as torn wood (warm, a little lighter), its pit darker.
+	var wood := stone.duplicate() as StandardMaterial3D
+	wood.albedo_color = Color(1.12, 0.92, 0.72)
+	wood.normal_scale = 0.8
+	return {Surface.CONCRETE: stone, Surface.METAL: metal, Surface.SAND: sand, Surface.WOOD: wood}
 
 
 func _hole_material() -> StandardMaterial3D:

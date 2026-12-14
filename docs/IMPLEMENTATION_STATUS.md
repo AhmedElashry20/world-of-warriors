@@ -399,13 +399,21 @@ Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits);
   on the gun (`AttachmentModel.sockets`: muzzle, fore, side, mag); a new laser sight (0.7 of the
   hip spread) on the handguard's left side, in loot, the bag and Arabic/English names. Scopes were
   already FOV zoom with a 2D overlay, no SubViewport.
+- **Then (part 13, weapon feel):** wood is a surface (`RangeFx.Surface.WOOD`, 6): a round into
+  a door throws pale splinters and a little fibre dust, leaves a torn-wood hole and knocks
+  (rubberduck's CC0 wood hits); steps on planks use Kenney's wood steps. The swinging doors of the
+  cities and the Najdi town are tagged wood (they took a round as plaster before). Far fights: past
+  380 m a shot or a blast goes on 3 voices of its own out to its weapon's reach (pistol 550 m,
+  rifle 850 m, sniper 1150 m, blast 1200 m) instead of going silent at the world voices' 400 m.
+  A grenade knocks on what it bounced off (stone as before, a clink on steel, a hollow knock on
+  wood, a dull thud and a puff of dust on sand), louder for a harder hit.
 - **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
   particles; per-weapon sway numbers in the weapon's Resource (idea from Jeh3no's MIT repo).
 - **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
   `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1),
-  `test_attachment_sockets.gd` (5); city test: rugs found under the feet; net test: B hears A reload.
+  `test_attachment_sockets.gd` (5), `test_wood_surface.gd` (4), `test_distant_gunfire.gd` (5), `test_grenade_bounce.gd` (2); city test: rugs found under the feet; net test: B hears A reload.
 
-### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..12.md)
+### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..13.md)
 
 | Weapon numbers, attachments, armour piercing, fire modes, recoil patterns in data | IMPLEMENTED (tests pass; NOT VERIFIED in a played match) |
 | Fire-mode switch: keyboard and network | IMPLEMENTED |
@@ -417,6 +425,9 @@ Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits);
 | Footsteps by surface, rugs soft | IMPLEMENTED (city test) |
 | Indoor/outdoor acoustics | IMPLEMENTED (earlier parts) |
 | Attachments as Resource files on Marker3D sockets; laser sight | IMPLEMENTED (unit tests, renders; NOT VERIFIED in a played match) |
+| Wood surface: doors take rounds as wood (splinters, hole, knock), plank steps | IMPLEMENTED (unit tests, render; NOT VERIFIED in a played match) |
+| Far fights heard past 400 m, by weapon reach, on their own voices | IMPLEMENTED (unit tests, probe; NOT VERIFIED on a phone) |
+| Grenade bounce sound by surface, by hit speed | IMPLEMENTED (unit tests; NOT VERIFIED in a played match) |
 | Scopes by FOV zoom + overlay, no second SubViewport | VERIFIED (code check: no SubViewport in any scope path) |
 | Phone numbers for mixing and particles | BLOCKED (needs the next APK, which waits for the full checklist) |
 Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
