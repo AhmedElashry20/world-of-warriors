@@ -54,6 +54,10 @@ static func wear(nimr: Node3D) -> Array[Node3D]:
 			box = b if first else box.merge(b)
 			first = false
 		_dress(model, String(p["path"]).get_base_dir() + "/", DRESS["backpack" if p["name"] == "backpack" else "knee"])
+		# (The knee pads: too small and close to the leg for a shadow of their own; the leg's covers them.)
+		if p["name"] != "backpack":
+			for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var k := float(p["size"]) / maxf(box.get_longest_axis_size(), 0.001)
 		model.scale = Vector3.ONE * k
 		model.position = -box.get_center() * k

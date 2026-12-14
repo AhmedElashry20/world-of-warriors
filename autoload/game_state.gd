@@ -194,6 +194,10 @@ func _ready() -> void:
 		var lobby_shot: Node = load("res://tools/lobby_idle_shot.gd").new()
 		lobby_shot.name = "LobbyIdleShot"
 		add_child.call_deferred(lobby_shot)
+	if cli.has("board-shots"):
+		var board_shot: Node = load("res://tools/board_shot.gd").new()
+		board_shot.name = "BoardShot"
+		add_child.call_deferred(board_shot)
 	if cli.has("server") or cli.has("host") or cli.has("join"):
 		net_launch = {
 			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),

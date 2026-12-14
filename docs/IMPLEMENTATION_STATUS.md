@@ -364,6 +364,10 @@ Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl
 | Bots in matching variety (40% city military, the rest a random set) | TESTING | `Outfits.for_seed` |
 | Lobby soldier alive: upright easy stance, rifle across the body; 30 s idle (weight shift, glances, rifle check, rifle on the back with arms folded, talking) | TESTING (NOT VERIFIED on phone) | 13e61a92, 47a81a84; `SoldierModel.lobby_idle(t, variant)`; tests/unit/test_lobby_idle.gd; renders `soldiers/lobby_idle.jpg`, `soldiers/lobby_squad.jpg` |
 | Squad of four side by side, each out of step | TESTING | `lobby_idle` variant 0..3 (phases 0 / 11 / 4.5 / 19 s, own sway, own manner) |
+| Squad boarding the plane: walk up the ramp with the rifle carried, 1–4 soldiers dressed in the player's and the mates' outfits | IMPLEMENTED (lead's plane scene to call it) | 6fb4a5d0; `SoldierModel.board_walk(speed, slope)`, `SoldierModel.dress_squad(squad, own, mates)`; tools/board_shot.gd; render `soldiers/board_ramp_12deg.jpg` |
+| Fewer draws per soldier: eyes/lenses and knee pads cast no shadow | TESTING | board scene 610 → 551 frame draw calls; report `reports/soldiers-part18-draws-boots.md` |
+| Issued boots coyote-brown and matt (were pale grey, read as trainers) | TESTING (NOT VERIFIED on phone) | `NimrModel.BOOT_TONE`; render `soldiers/boots_before_after.png` |
+| Lobby: rifle slung across the body, muzzle down-left (was held out level at the side) | TESTING (NOT VERIFIED on phone) | `SoldierModel.slung`, `lobby_slung`; test_lobby_idle; render `soldiers/lobby_slung_before_after.jpg` |
 
 Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).
 
