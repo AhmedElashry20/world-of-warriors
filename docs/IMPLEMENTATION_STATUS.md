@@ -321,7 +321,6 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Bots fighting round the indoor furniture | NOT VERIFIED | not watched in a match |
 | Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
 
-without these changes); Baghdad city tests 38/38 (one new: the rooms).
 
 #### Damascene checklist update (Dec 14, parts 3 and 4 of phase 3)
 

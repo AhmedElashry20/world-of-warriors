@@ -224,3 +224,9 @@ Each team part adds its own section; append, don't rewrite.
 
 - (Fixed in part 41: the sandbags moved clear of the third squad "+".)
 - (Fixed: the audio test failures were LFS files not pulled locally.)
+
+- B8 (2026-12-14): tools/assets/make_credits.py rebuilds CREDITS.md 138 lines shorter than the file in git: entries
+  added by hand on the merged branches are not in its records. Not run; new credits are added by hand until
+  its records are brought up to date.
+- B9 (2026-12-14): seen from behind on the ground, the transport's hold shows a few pale fins on its left wall
+  (the model's own inner panels); the opening's edge itself is clean.

@@ -112,3 +112,39 @@ in a mapped park. Measured on the cloud (gl_compatibility, xvfb, Damascus, 1280x
 
 Unit tests: 761, 0 failed. City tests: 549 checks, 0 failed. Renders: renders/2026-12-14-night/ground/.
 
+
+## 2026-12-14 boarding scene and ambientCG paving
+
+**Boarding scene** (scenes/range/boarding_scene.gd, BoardingScene): the squad (1 to 4) walks up the
+transport's ramp on an airfield apron at dawn, 6 s, skippable, `finished` once. The plane's rear
+opening is now clipped exactly on its edges (PlaneModel._clip_opening): the shell's long triangles
+across the edge used to be kept or cut whole and stood round the opening as teeth.
+
+| Moment | Draw calls | Primitives |
+|---|---|---|
+| 0.6 s | 493 | 780,309 |
+| 2.0 s | 490 | 748,185 |
+| 3.4 s | 486 | 632,504 |
+| 4.6 s | 481 | 588,467 |
+| 5.7 s | 479 | 557,630 |
+
+Measured with `--wow-boarding-shots` over the boot's menu (its lobby stage is drawn underneath and is
+in these counts): NOT VERIFIED alone, and not on a phone. Frame time on the cloud's software GL is not a
+phone number. Unit test: tests/unit/test_boarding_scene.gd (the way up the ramp, a full squad of 4 inside the hold
+before the end, the file, one end). The walk was shortened (start 3 m behind the ramp, pace 2.6 m/s,
+0.45 s apart) after the first run left the squad still on the apron at the end.
+
+**ambientCG paving** (owner's resource list): 23 sets downloaded once the owner allowed the download
+host; compared side by side with ours. PavingStones150 (setts laid in fans) tried on Damascus's old
+streets at gfx 2 at two sizes against cobblestone_square:
+
+| View | Draw calls | Primitives |
+|---|---|---|
+| midhat | 242 → 242 | 821,487 → 821,487 |
+| asronieh | 167 → 167 | 595,893 → 595,893 |
+| via_recta | 191 → 191 | 589,416 → 589,416 |
+| qeimarieh | 169 → 169 | 587,337 → 587,337 |
+
+No cost, but no clear gain either: in the covered souq the fans read well near the camera; in the
+open lanes they wash out to a smooth light floor. Cobbles kept; the set is in the repo to try
+(`WOW_SPOT_PAVING=PavingStones150`). Renders: renders/2026-12-14-day/paving/.

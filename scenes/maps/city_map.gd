@@ -1342,13 +1342,29 @@ const PROXY_INSET := 0.25
 ## Old Riyadh's paving (riyadh_old_paving: worn limestone pavers, generated with Gemini and made a
 ## tiling PBR set by tools/assets/make_pbr_set.py, its brightness matched to cobblestone_square;
 ## docs/ASSETS.md); the other old cities keep the scanned cobbles.
+## The old quarters' streets. Dec 14 (the owner's ambientCG, CC0): small setts laid in fans
+## (PavingStones150) tried in Damascus at two sizes against these cobbles, the same draw calls and
+## triangles, but no clear gain (washed out in the lanes, docs/TEST_REPORT.md): the cobbles kept, the
+## fans kept to try. WOW_SPOT_PAVING=<set> lays another for a before/after look (tools/spot_shots.gd).
+const OLD_PAVING := "cobblestone_square"
+
+
 func paving_set() -> String:
-	return "riyadh_old_paving" if String(data.get("style", "najdi")) == "najdi" else "cobblestone_square"
+	var forced := OS.get_environment("WOW_SPOT_PAVING")
+	if forced != "" and PAVING_SCALE.has(forced):
+		return forced
+	var style := String(data.get("style", "najdi"))
+	if style == "najdi":
+		return "riyadh_old_paving"
+	return OLD_PAVING if style in OLD_STYLES else "cobblestone_square"
 
 
 ## How much larger a paving set's tile is laid than the cobbles' (its stones bigger in the picture:
-## about seven across against the cobbles' twelve).
-const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3}
+## about seven across against the cobbles' twelve; the fans' setts a little smaller than the cobbles).
+const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4}
+## A set's brightness against the cobbles' (its diffuse map's mean, measured at 64 x 64: the fans
+## 0.88 of the cobbles').
+const PAVING_BRIGHT := {"PavingStones150": 1.12}
 ## How much of the mud plaster's orange stays on the wall (building.gdshader `chroma`): the scan is a
 ## 4:2:1 orange-brown that no sky light turns to beige in shade (Riyadh door view 2026-12-04).
 const NAJDI_CHROMA := 0.5
@@ -5789,6 +5805,8 @@ func _streets() -> void:
 	var paved_tint := Color(0.85, 0.8, 0.72)
 	if String(data.get("style", "")) == "baghdadi":
 		paved_tint = BaghdadiStyle.paving_tint(paved_tint)
+	var pk := float(PAVING_BRIGHT.get(paving_set(), 1.0))
+	paved_tint = Color(paved_tint.r * pk, paved_tint.g * pk, paved_tint.b * pk)
 	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))

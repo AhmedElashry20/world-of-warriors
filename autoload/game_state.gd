@@ -186,6 +186,10 @@ func _ready() -> void:
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
 		add_child.call_deferred(menu_shots)
+	if cli.has("boarding-shots"):
+		var boarding_shot: Node = load("res://tools/boarding_shot.gd").new()
+		boarding_shot.name = "BoardingShot"
+		add_child.call_deferred(boarding_shot)
 	if cli.has("lobby-idle-shots"):
 		var lobby_shot: Node = load("res://tools/lobby_idle_shot.gd").new()
 		lobby_shot.name = "LobbyIdleShot"

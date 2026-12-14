@@ -313,3 +313,28 @@ Excluded by the owner's rule: OpenLiberty (a GTA III reimplementation).
   root-motion `AnimationTree`, camera noise shake, robot enemies.
 - Verdict **D**: sci-fi robot art does not fit, art provenance is mixed, and the netcode has no client prediction
   (ours does). The camera noise shake is a small reference only.
+
+## Second list from the owner (2026-12-14 06:47)
+
+Cloned with `git clone --depth 1` into scratch folders outside the game tree, read as files; nothing run.
+Two non-GitHub sources were not reachable from the cloud machine (proxy refused the host): ambientcg.com and
+mint.gg. They need the owner to allow those hosts before they can be inspected.
+
+| # | Repository | Commit | Licence | Godot | What it is | Verdict |
+|---|---|---|---|---|---|---|
+| 20 | egore/openstreetmap-racer | 8130d4c | **none** (no LICENSE file; README states none for the code) | 4.7 | OSM .osm → buildings, roofs, facades, streets, poles; 36k lines GDScript; DEM terrain baker (Copernicus GLO-30) | **C**: no licence = all rights reserved, so ideas only. Worth reading: facade builder, roof details, DEM relief (our districts are flat; Amman and Beirut are not) |
+| 21 | Frataj/3D-OSM-GODOT | 6b2765c | LICENSE.txt is Godot's own MIT text, not the authors' | 4.1 | School project, vector-tile loader with prebuilt native libraries (.so/.dll/.dylib) | **D**: unclear licence, native binaries, abandoned; our importer already does more |
+| 22 | vvoovv/blosm | d61f45d | GPL (per README); the repo holds only a README, the add-on is sold on gumroad | Blender | OSM to Blender | **D** for the game (GPL code never enters the game); as an offline tool it is not reachable from here |
+| 23 | ildargiv/city3d-skill | 725376a | MIT (code); OSM data ODbL | none (Python + three.js) | OSM + DEM → glb/blend | **C**: same job as our `tools/maps/` pipeline; its DEM step is the one idea we lack |
+| 24 | ysimonx/3dmr-landmarks | 3ac5530 | CC0 | none (Python) | Scripts for 56 landmark models on 3dmr.eu (Burj Khalifa, Great Pyramid among them) | **C**: scripts need Overpass data (dead from here) and an outside CAD tool; none of our districts contains these landmarks |
+| 25 | a6xdev/PedAI-System-Godot | 81ba42f | MIT; café models from Sketchfab (licence per model not in repo) | 4.6, Forward+ | Pedestrian state machine (wander, smart-object actions), debug_draw_3d native plugin (23 binaries) | **C** for a later phase (see proposal below); binaries not taken |
+| 26 | Ruben-2828/RL-Godot-Pedestrian-Simulation | 7be154a | MIT | 4.2, **C#** | Reinforcement-learning crowd research (Python training) | **D**: C# and RL training; our game is GDScript only |
+| 27 | MatteoGravinese/Traffic_Simulator | 168ba34 | **none** | none (Go + Leaflet) | Web traffic simulator on OSM roads | **D**: not Godot, no licence |
+| 28 | RodZill4/godot-openstreetmap | a3a9ca5 | MIT (2017) | 4.2 port, "unstable" by its own README | Old OSM 3D demo, being restored | **D**: older and less complete than our importer |
+
+### Pedestrians and traffic: proposal (not started)
+
+A battle royale city is evacuated, and every walking civilian costs a skinned mesh and a brain on the phone.
+Proposal for a later phase: no civilians in matches; at most a few distant, unarmed figures and parked cars in the
+lobby view or the boarding scene, built on our own waypoint graph (CityMap.waypoints) with PedAI's state ideas
+(wander, sit at a café chair) rewritten in our code. Cost to be measured before any yes.

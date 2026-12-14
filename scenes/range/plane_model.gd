@@ -19,6 +19,8 @@ const MODEL_YAW := PI
 func _ready() -> void:
 	if ResourceLoader.exists(MODEL):
 		_real()
+		if _ground_ramp >= 0.0:
+			ground_ramp(_ground_ramp)
 		return
 	_built()
 
@@ -60,7 +62,7 @@ const RAMP_LENGTH := 4.9
 const DOOR_TOP := -1.6
 const DOOR_HINGE := Vector3(0.0, -1.5, 13.2)
 const DOOR_LENGTH := 5.2
-const DOOR_HALF := 1.62
+const DOOR_HALF := 1.75
 const DOOR_END := 13.2
 ## The leaves' turn (radians, about the plane's X): shut they lie along the underside, the ramp
 ## RAMP_SHUT up from level, the door DOOR_SHUT; open, the ramp RAMP_OPEN (a little under level),
@@ -89,33 +91,17 @@ func _split_rear(model: Node3D) -> void:
 		var cut := ArrayMesh.new()
 		for s in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-			if idx.is_empty():
-				idx.resize(v.size())
-				for i in v.size():
-					idx[i] = i
-			# (Packed arrays are values: each part its own variable, appended to in place.)
-			var p0 := PackedInt32Array()
-			var p1 := PackedInt32Array()
-			for i in range(0, idx.size(), 3):
-				var c := t * ((v[idx[i]] + v[idx[i + 1]] + v[idx[i + 2]]) / 3.0)
-				var tri := PackedInt32Array([idx[i], idx[i + 1], idx[i + 2]])
-				if c.z > RAMP_HINGE.z and c.z < DOOR_END and c.y < DOOR_TOP and absf(c.x) < DOOR_HALF:
-					p1.append_array(tri)
-				else:
-					p0.append_array(tri)
+			var parts := _clip_opening(arr, t)
 			var smat := mi.mesh.surface_get_material(s)
-			if p1.is_empty():
+			if parts[1] == null:
+				keep.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				keep.surface_set_material(keep.get_surface_count() - 1, smat)
 				continue
 			for j in 2:
-				var part: PackedInt32Array = p0 if j == 0 else p1
-				if part.is_empty():
+				if parts[j] == null:
 					continue
-				var a := arr.duplicate()
-				a[Mesh.ARRAY_INDEX] = part
 				var into: ArrayMesh = keep if j == 0 else cut
-				into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts[j])
 				into.surface_set_material(into.get_surface_count() - 1, smat)
 		if cut.get_surface_count() == 0:
 			continue
@@ -127,6 +113,101 @@ func _split_rear(model: Node3D) -> void:
 		cm.transform = t
 	_build_leaves()
 	open(0.0)
+
+
+## The opening's box in the plane's frame as planes, a point inside each where the value is >= 0:
+## aft of the ramp's hinge, fore of the door's end, under the door's top, within the half-width.
+static func _opening_sides(p: Vector3) -> PackedFloat32Array:
+	return PackedFloat32Array([p.z - RAMP_HINGE.z, DOOR_END - p.z, DOOR_TOP - p.y, DOOR_HALF - p.x, DOOR_HALF + p.x])
+
+
+## A surface split at the opening's edges (Dec 14, the boarding scene from behind: the shell's long
+## triangles across the edge, kept or cut whole, stood round the opening as teeth). Triangles across
+## an edge are clipped on it, their normals and UVs carried: [outside, inside] as surface arrays,
+## inside null when nothing of it is in the opening. `t` takes the mesh's own frame to the plane's.
+static func _clip_opening(arr: Array, t: Transform3D) -> Array:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if idx.is_empty():
+		idx.resize(v.size())
+		for i in v.size():
+			idx[i] = i
+	var any_in := false
+	var sides: Array[PackedFloat32Array] = []
+	sides.resize(v.size())
+	for i in v.size():
+		sides[i] = _opening_sides(t * v[i])
+	var out_st := SurfaceTool.new()
+	var in_st := SurfaceTool.new()
+	out_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	in_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_out := false
+	for i in range(0, idx.size(), 3):
+		# A corner: [position, normal, uv, its five side values].
+		var poly: Array = []
+		for k in 3:
+			var at := idx[i + k]
+			poly.append([v[at], nrm[at] if not nrm.is_empty() else Vector3.UP, uv[at] if not uv.is_empty() else Vector2.ZERO, sides[at]])
+		# Cut off each side's outer part to the outside, the rest on to the next side.
+		for plane in 5:
+			var parts := _split_poly(poly, plane)
+			if parts[1].size() >= 3:
+				_emit(out_st, parts[1])
+				has_out = true
+			poly = parts[0]
+			if poly.size() < 3:
+				break
+		if poly.size() >= 3:
+			_emit(in_st, poly)
+			any_in = true
+	if not any_in:
+		return [arr, null]
+	var res: Array = [null, null]
+	if has_out:
+		if not uv.is_empty():
+			out_st.generate_tangents()
+		res[0] = out_st.commit_to_arrays()
+	if not uv.is_empty():
+		in_st.generate_tangents()
+	res[1] = in_st.commit_to_arrays()
+	return res
+
+
+## A convex polygon split on one of the opening's sides: [inside part, outside part].
+static func _split_poly(poly: Array, plane: int) -> Array:
+	var inside: Array = []
+	var outside: Array = []
+	for i in poly.size():
+		var a: Array = poly[i]
+		var b: Array = poly[(i + 1) % poly.size()]
+		var da: float = (a[3] as PackedFloat32Array)[plane]
+		var db: float = (b[3] as PackedFloat32Array)[plane]
+		if da >= 0.0:
+			inside.append(a)
+		else:
+			outside.append(a)
+		if (da >= 0.0) != (db >= 0.0):
+			var k := da / (da - db)
+			var sa: PackedFloat32Array = a[3]
+			var sb: PackedFloat32Array = b[3]
+			var sm := PackedFloat32Array()
+			for j in sa.size():
+				sm.append(lerpf(sa[j], sb[j], k))
+			var m: Array = [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).lerp(b[1], k).normalized(), (a[2] as Vector2).lerp(b[2], k), sm]
+			inside.append(m)
+			outside.append(m)
+	return [inside, outside]
+
+
+## A convex polygon as a fan of triangles.
+static func _emit(st: SurfaceTool, poly: Array) -> void:
+	for i in range(1, poly.size() - 1):
+		for c: Array in [poly[0], poly[i], poly[i + 1]]:
+			st.set_normal(c[1])
+			st.set_uv(c[2])
+			st.add_vertex(c[0])
 
 
 ## The ramp and the upper door: plates the opening's width, the hold's metal floor on the inside
@@ -201,6 +282,20 @@ func open(k: float) -> void:
 	# (The door up first, the ramp down after it, as a real one.)
 	_door.rotation.x = lerpf(DOOR_SHUT, DOOR_OPEN, ease(clampf(k * 1.6, 0.0, 1.0), -1.8))
 	_ramp.rotation.x = lerpf(RAMP_SHUT, RAMP_OPEN, ease(clampf(k * 1.4 - 0.4, 0.0, 1.0), -1.8))
+
+
+## On the ground (BoardingScene): the doors open and the ramp `angle` down from level (radians), its
+## lip on the concrete. Kept for _ready if the plane is not built yet.
+var _ground_ramp := -1.0
+
+
+func ground_ramp(angle: float) -> void:
+	_ground_ramp = angle
+	if _ramp == null:
+		return
+	_open = -1.0
+	open(1.0)
+	_ramp.rotation.x = angle
 
 
 func _built() -> void:

@@ -48,3 +48,10 @@ shooter, phones first).
 - No GTA/Rockstar or Mixamo material was found in any inspected repository (searched file names, text files and
   credits). The only hit is a link in the awesome-godot list to OpenLiberty, a GTA III reimplementation; it was
   excluded by the owner's rule and not cloned.
+
+## 2026-12-14 owner's second list
+
+| Source | Licence | Status |
+|---|---|---|
+| ambientCG PBR textures (ambientcg.com) | CC0 1.0 (site licence page; API lists each set) | PARTLY INSPECTED 2026-12-14 07:00: search API works (167 paving sets, plaster, asphalt, ground). The zip files are served from acg-download.struffelproductions.com, which the cloud's network refuses, so nothing downloaded or measured yet. Needs the owner to allow that host. Downloaded and compared (tools/fetch_textures.py ambientcg 1k ...) once the owner allowed the host: PavingStones130/131/136/141/150, Plaster001-007, PaintedPlaster012/017, Asphalt031, Road012A, Ground054/109/111. 1K JPG zip about 9 MB each. |
+| mint.gg "Middle Eastern Bazaar Street" glb (19,342 triangles) | CC0 1.0 (stated on the model page, checked 2026-12-14) | REJECTED for now (class C): page facts read 2026-12-14: one mesh, one material, 3 textures, 1.82 x 1.63 x 1.91 m as delivered, made by Mint's AI modeler on 2026-12-06. The preview shows soft painted shop interiors; it is one 3-arch shopfront at 19k triangles, while our souq shops are modular and far cheaper. GLB itself comes from cdn.mint.gg (refused), so not measured in engine. Same library has 29 Middle Eastern architecture pieces, all about 19k triangles, AI-made; mosques excluded by our rules. |
