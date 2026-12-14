@@ -34,3 +34,7 @@
 - Baghdad roofs: the roofs pass costs 0.5-0.7 s of map build (it marks every roof place and way);
   the washing is two-sided quads with no wind; a single view can spike to 230-540 draw calls on the
   first frame after a camera jump (seen twice in five runs, not repeatable: occlusion not yet updated).
+- Baghdad shops: the goods behind the shop glass are the openings shader's flat blocks of colour
+  (shared with Bur Dubai and Deira), seen through a pane; the shops cannot be entered. The half-up
+  shutters are drawn when the map loads and do not change with a quarter's mood (a hostile quarter's
+  full shutter comes down in front of them).

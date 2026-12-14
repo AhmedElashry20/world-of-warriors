@@ -420,6 +420,7 @@ func _run() -> void:
 		_furniture_in_rooms(c, name)
 		_baghdad_rooms(c, name)
 		_baghdad_roofs(c, name)
+		_baghdad_shops_open(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
 		_clutter_ok(c, name)
@@ -726,6 +727,27 @@ func _baghdad_roofs(c: Node, name: String) -> void:
 				blocked += 1
 				break
 	check(int(counts["lines"]) > 50 and int(counts["coolers"]) > 100 and boxes.size() == int(counts["coolers"]) and blocked == 0, "%s: the roofs are lived on (%d washing lines with %d pieces hung, %d coolers, %d beds), no cooler on the %d roof places, ways and stair heads (%d)" % [name, counts["lines"], counts["clothes"], counts["coolers"], counts["beds"], tried, blocked])
+
+
+## Baghdad's shops half open (BaghdadiStyle.raised_shutters): a few dozen bays with the shutter
+## half up, each one whose shutter comes down only in a hostile quarter (so none stands shut in
+## front of a half-open one), and the shops' glass showing goods (the openings' shop_goods).
+func _baghdad_shops_open(c: Node, name: String) -> void:
+	if String(c.data.get("style", "")) != "baghdadi":
+		return
+	# (Drawn on clients only, over the shops' bays laid out for the shutters, also clients' only:
+	# headless, the rule alone.)
+	var drawn := c.has_meta("baghdad_raised_shutters")
+	var from: int = (load("res://scenes/maps/styles/baghdadi.gd") as GDScript).get_script_constant_map()["RAISED_FROM"]
+	var wary: int = (c.get_script() as GDScript).get_script_constant_map()["SHUT_BY_MOOD"]["wary"]
+	var mine := 0
+	for b: Array in c.shutter_bays:
+		if int(b[3]) >= from:
+			mine += 1
+	var goods: float = c._openings_material().get_shader_parameter("shop_goods")
+	var bays: int = int(c.get_meta("baghdad_raised_shutters")["bays"]) if drawn else 0
+	check((not drawn or (bays >= 20 and bays == mine)) and from > wary and goods == 1.0,
+		"%s: %d shops half open (%d bays shut only when hostile, drawn: %s), goods behind the shops' glass (%.1f)" % [name, bays, mine, drawn, goods])
 
 
 ## The third-person camera by a house: with the player's back to an open house's wall it stays on

@@ -1964,3 +1964,93 @@ static func _boat(map: CityMap, st: SurfaceTool, c: Vector2, dir: Vector2, r: fl
 		_paint_tri(st, Vector3(f0.x, 0.12, f0.y), Vector3(f1.x, 0.12, f1.y), Vector3(f2.x, 0.12, f2.y), Vector3.UP, wood * 0.8)
 	_box(map, st, none, c, side, 0.7, 0.12, 0.38, 0.43, wood)
 	_box(map, st, none, c - dir * 1.6, side, 0.6, 0.12, 0.38, 0.43, wood)
+
+
+# --- Shops half open ----------------------------------------------------------------------------
+
+## Al-Rasheed's and Mutanabbi Street's shops with their roller shutter half up (part 7, Dec 14):
+## the glass under it shows the shelves of goods the openings' shader draws behind every shop pane
+## in Baghdad (CityMap._openings_material, shop_goods), the shutter's slats over the top of the bay,
+## its bottom bar, its side guides and its box. Only bays whose shutter comes down in a hostile
+## quarter alone (their number RAISED_FROM or more of CityMap.SHUT_BY_MOOD's hundred), so a shutter
+## never stands down in front of one; and everything within RAISED_DEPTH of the glass, behind the
+## shut shutters' slats (CityMap.shutter_bays: 0.06 out). Nothing to walk into: no collision.
+## One mesh for the lot (about 2 thousand triangles): cut into 128 m squares drawn to 150 m as the
+## shutters are, Mutanabbi Street's views drew 8 to 10 more calls for them (Dec 14); whole, one.
+const RAISED_FROM := 86
+const RAISED_DEPTH := 0.054
+const RAISED_PAINT := [Color(0.5, 0.51, 0.5), Color(0.24, 0.36, 0.29), Color(0.22, 0.31, 0.41), Color(0.4, 0.29, 0.21), Color(0.46, 0.44, 0.4)]
+
+
+static func raised_shutters(map: CityMap) -> int:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var raised := 0
+	for bay: Array in map.shutter_bays:
+		if int(bay[3]) < RAISED_FROM:
+			continue
+		var xf: Transform3D = bay[1]
+		var size: Vector2 = CityMap.SHUTTERS[int(bay[0])][1]
+		var right := xf.basis.x.normalized()
+		var out := xf.basis.z.normalized()
+		var w := xf.basis.x.length() * size.x
+		var gh := xf.basis.y.length() * size.y
+		var wall := xf.origin - out * 0.06
+		var r := _hash01(Vector2(wall.x, wall.z), 31)
+		_raised(st, wall, right, out, w, gh, 0.35 + r * 0.27, RAISED_PAINT[int(_hash01(Vector2(wall.x, wall.z), 37) * RAISED_PAINT.size()) % RAISED_PAINT.size()])
+		raised += 1
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.6
+	mat.metallic = 0.25
+	# (_quad winds its faces the other way round from Godot's front: drawn both sides, as the
+	# street's other paint.)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if raised > 0:
+		var mi := MeshInstance3D.new()
+		mi.name = "BaghdadRaisedShutters"
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(mi)
+	map.set_meta("baghdad_raised_shutters", {"bays": raised})
+	return raised
+
+
+## One bay's shutter rolled up to `up` of its height: its foot at `wall` (on the glass, y 0.12 the
+## glass's bottom), `right` along it, `out` from the wall, `w` wide, glass `gh` tall.
+static func _raised(st: SurfaceTool, wall: Vector3, right: Vector3, out: Vector3, w: float, gh: float, up: float, paint: Color) -> void:
+	var top := wall.y + gh
+	var foot := top - gh * up
+	var half := w * 0.5 + 0.03
+	# (The glass is 0.03 out of the wall: the slats clear of it.)
+	var o := out * (RAISED_DEPTH * 0.84)
+	# The slats: bands 0.075 m, every other one a shade darker, each with a light lip on its top.
+	var y := foot
+	var k := 0
+	while y < top - 0.001:
+		var y1 := minf(top, y + 0.075)
+		var c := paint * (0.86 if k % 2 == 0 else 1.0)
+		_quad(st, wall + o - right * half + Vector3.UP * (y - wall.y), wall + o + right * half + Vector3.UP * (y - wall.y),
+			wall + o + right * half + Vector3.UP * (y1 - wall.y), wall + o - right * half + Vector3.UP * (y1 - wall.y), out, c)
+		y = y1
+		k += 1
+	# The bottom bar, a little proud of the slats, its underside darker; and a handle's shadow.
+	var ob := out * RAISED_DEPTH
+	var bar := paint * 0.62
+	_quad(st, wall + ob - right * half + Vector3.UP * (foot - wall.y - 0.05), wall + ob + right * half + Vector3.UP * (foot - wall.y - 0.05),
+		wall + ob + right * half + Vector3.UP * (foot - wall.y + 0.03), wall + ob - right * half + Vector3.UP * (foot - wall.y + 0.03), out, bar)
+	_quad(st, wall + o - right * half + Vector3.UP * (foot - wall.y - 0.05), wall + o + right * half + Vector3.UP * (foot - wall.y - 0.05),
+		wall + ob + right * half + Vector3.UP * (foot - wall.y - 0.05), wall + ob - right * half + Vector3.UP * (foot - wall.y - 0.05), Vector3.DOWN, bar * 0.6)
+	# The side guides, the full height of the bay, dark steel.
+	var guide := Color(0.2, 0.21, 0.21)
+	for s: float in [-1.0, 1.0]:
+		var e0 := right * s * half
+		var e1 := right * s * (half + 0.05)
+		_quad(st, wall + ob + e0, wall + ob + e1, wall + ob + e1 + Vector3.UP * gh, wall + ob + e0 + Vector3.UP * gh, out, guide)
+	# The box the shutter rolls into, over the bay.
+	var boxc := paint * 0.75
+	_quad(st, wall + ob - right * (half + 0.05) + Vector3.UP * gh, wall + ob + right * (half + 0.05) + Vector3.UP * gh,
+		wall + ob + right * (half + 0.05) + Vector3.UP * (gh + 0.16), wall + ob - right * (half + 0.05) + Vector3.UP * (gh + 0.16), out, boxc)
+	_quad(st, wall - right * (half + 0.05) + Vector3.UP * gh, wall + right * (half + 0.05) + Vector3.UP * gh,
+		wall + ob + right * (half + 0.05) + Vector3.UP * gh, wall + ob - right * (half + 0.05) + Vector3.UP * gh, Vector3.DOWN, boxc * 0.55)

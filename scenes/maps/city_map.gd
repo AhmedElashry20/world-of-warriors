@@ -3809,6 +3809,10 @@ func _openings_material() -> ShaderMaterial:
 		if String(data.get("style", "")) == "gulf":
 			_openings.set_shader_parameter("inside_light", GulfStyle.INSIDE_LIGHT)
 			_openings.set_shader_parameter("shop_goods", 1.0)
+		# (Baghdad's Al-Rasheed and Mutanabbi Street: shelves of goods behind the shops' glass, not
+		# bare rooms; BaghdadiStyle.raised_shutters.)
+		elif String(data.get("style", "")) == "baghdadi":
+			_openings.set_shader_parameter("shop_goods", 1.0)
 	return _openings
 
 
@@ -4148,6 +4152,8 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
 			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
 			_shutter_mm[key] = mm
+		if baghdad:
+			BaghdadiStyle.raised_shutters(self)
 	set_shutters()
 
 
