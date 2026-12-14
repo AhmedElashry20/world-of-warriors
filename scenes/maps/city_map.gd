@@ -2120,6 +2120,9 @@ func _buildings() -> void:
 			_proxy_colour = Color(mean.r * half_paint.r, mean.g * half_paint.g, mean.b * half_paint.b)
 		if String(data.get("style", "")) == "cairene":
 			_proxy_colour = CaireneStyle.far_colour(self, _proxy_colour, c)
+		# (Jeddah's far blocks as warm as its near walls: styles/hijazi.gd.)
+		if String(data.get("style", "")) == "hijazi":
+			_proxy_colour = HijaziStyle.far_colour(_proxy_colour)
 		var st: SurfaceTool = tools.get(key)
 		if st == null and not server_only:
 			st = SurfaceTool.new()
