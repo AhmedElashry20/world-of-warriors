@@ -466,6 +466,7 @@ const KBOU_STEP := 0.3
 const KBOU_BOARDS := Color(0.13, 0.09, 0.06)
 const KBOU_BOARDS_LIMED := Color(0.44, 0.4, 0.35)
 static var _old_kbou := OS.get_environment("WOW_OLD_KBOU") == "1"
+static var _old_pipes := OS.get_environment("WOW_OLD_PIPES") == "1"
 static var _old_jut := OS.get_environment("WOW_OLD_JUT") == "1"
 
 
@@ -966,7 +967,7 @@ static func window_extra(map: CityMap, st: SurfaceTool, poly: PackedVector2Array
 ## opposite; at its foot litter (paper, cardboard, plastic, a bottle), a dark wet patch, a pile of
 ## rubbish bags at a corner; a stone step at the door.
 static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float,
-		kind: String, door: bool) -> void:
+		kind: String, door: bool, jut := 0.0, y0 := 0.0) -> void:
 	if kind in ["mosque", "worship", "fort", "landmark", "roof"] or edge < 2.2 or not _in_area(map, a + dir * edge * 0.5):
 		return
 	var o3 := Vector3(out.x, 0.0, out.y)
@@ -975,8 +976,14 @@ static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, 
 		var m := a + dir * edge * 0.5
 		_box(map, st, Vector3(m.x, 0.0, m.y) + o3 * 0.2, d3, o3, Vector3(1.6, 0.16, 0.36), STONE_STEP)
 	var eh := posmod(hash(Vector2i(roundi(a.x * 5.0), roundi(a.y * 5.0))), 100000)
-	# The cable along the wall, under the roof's edge (one wall in three).
+	# (A wall that stands out from `y0` up, `jut` out: what hangs on the wall up there goes on its face
+	# instead, or under its logs; part 19 had them inside it. WOW_OLD_PIPES=1: as part 19.)
+	if _old_pipes:
+		jut = 0.0
+	# The cable along the wall, under the roof's edge (one wall in three), or under the logs.
 	var cable_y := minf(h - 0.45, 3.3)
+	if jut > 0.0:
+		cable_y = minf(cable_y, y0 - 0.35)
 	if eh % 3 == 0 and h > 3.0:
 		map._opening(st, a + dir * edge * 0.5 + out * 0.01, dir, out, edge, cable_y, 0.025, CABLE)
 	var pieces := maxi(1, roundi(edge / 4.0))
@@ -987,16 +994,24 @@ static func wall_extra(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, 
 			continue
 		var hp := posmod(hash(Vector2i(roundi(mid.x * 7.0), roundi(mid.y * 7.0))), 1000000)
 		var lantern := h >= 3.6 and hp % 100 < 14
+		var lantern_at := mid
+		var lantern_y := minf(h - 0.5, 3.4)
+		if jut > 0.0 and _under_jut(piece * (p + 0.5), edge):
+			lantern_at = mid + out * jut
+			lantern_y = y0 + 0.45
 		if lantern:
-			_lantern(map, st, mid, dir, out, minf(h - 0.5, 3.4))
+			_lantern(map, st, lantern_at, dir, out, lantern_y)
 		elif (hp / 100) % 100 < 9 and h >= 3.0:
-			_pipe(map, st, mid + dir * (piece * 0.35), dir, out, h)
+			if jut > 0.0 and _under_jut(piece * (p + 0.85), edge):
+				_pipe_jut(map, st, mid + dir * (piece * 0.35), dir, out, h, y0, jut)
+			else:
+				_pipe(map, st, mid + dir * (piece * 0.35), dir, out, h)
 		if (hp / 10000) % 100 < 7 and not door:
 			_box(map, st, Vector3(mid.x, 1.25, mid.y) + o3 * 0.03, d3, o3, Vector3(0.34, 0.44, 0.16), Color(0.342, 0.342, 0.319))
 			map._opening(st, mid + dir * 0.1 + out * 0.01, dir, out, 0.025, 1.69, cable_y - 1.69, CABLE)
 		# A wire across the lane to the house opposite.
 		if (lantern or eh % 3 == 0) and (hp / 7) % 100 < 35:
-			_wire(map, st, mid, out, cable_y if not lantern else minf(h - 0.5, 3.4) + 0.3, hp)
+			_wire(map, st, lantern_at if lantern else mid, out, cable_y if not lantern else lantern_y + 0.3, hp)
 		_litter(map, st, mid, dir, out, piece, hp)
 
 
@@ -1023,6 +1038,27 @@ static func _pipe(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out:
 	var col := Color(0.42, 0.42, 0.4) if posmod(hash(at), 2) == 0 else Color(0.2, 0.17, 0.14)
 	_box(map, st, Vector3(at.x, 0.25, at.y) + o3 * 0.08, d3, o3, Vector3(0.1, h - 0.35, 0.1), col)
 	_box(map, st, Vector3(at.x, 0.06, at.y) + o3 * 0.16, d3, o3, Vector3(0.11, 0.2, 0.26), col)
+
+
+## Whether a point `t` along a standing-out wall of length `edge` is under its box (JUT_INSET in from
+## each corner, and a pipe's width more).
+static func _under_jut(t: float, edge: float) -> bool:
+	return t > JUT_INSET - 0.1 and t < edge - JUT_INSET + 0.1
+
+
+## A drainpipe on a wall that stands out from `y0` up: up the wall to under the logs, a bend out past
+## them (the swan neck) and up the standing-out face to the roof's edge.
+static func _pipe_jut(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, h: float, y0: float, jut: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var col := Color(0.42, 0.42, 0.4) if posmod(hash(at), 2) == 0 else Color(0.2, 0.17, 0.14)
+	var low := y0 - 0.4
+	_box(map, st, Vector3(at.x, 0.25, at.y) + o3 * 0.08, d3, o3, Vector3(0.1, low - 0.25, 0.1), col)
+	_box(map, st, Vector3(at.x, 0.06, at.y) + o3 * 0.16, d3, o3, Vector3(0.11, 0.2, 0.26), col)
+	var foot := Vector3(at.x, low - 0.02, at.y) + o3 * 0.08
+	var top := Vector3(at.x, y0 + 0.12, at.y) + o3 * (jut + 0.08)
+	_round_limb(st, foot, top, 0.055, 0.055, col)
+	_box(map, st, Vector3(at.x, y0 + 0.08, at.y) + o3 * (jut + 0.08), d3, o3, Vector3(0.1, h - 0.1 - (y0 + 0.08), 0.1), col)
 
 
 ## A sagging wire from the wall at `y` across the lane to the first wall it meets (2.5 to 10 m off).

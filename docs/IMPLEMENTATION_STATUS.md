@@ -995,3 +995,41 @@ Tests: unit 769, 0 failed (new `test_logs_uneven_under_dark_boards`); city 549 c
 |---|---|
 | Casbah logs under a board ceiling, uneven | TESTING (cloud), NOT VERIFIED on phone |
 
+## Maghrebi district part 20: what hangs on a wall goes round its overhang (2026-12-14)
+
+On a wall that stands out from the first floor up (parts 18-19), the street dressing on it (`MaghrebiStyle.wall_extra`)
+was still placed on the old wall line, so it ran up inside the overhang: a drainpipe from the ground to the
+roof, the electricity cable along the wall at up to 3.3 m and the iron lanterns at up to 3.4 m disappeared into
+it, and a wire across the lane started inside it. `CityMap._facade` now passes the wall's jut and floor height
+to `wall_extra`. On such a wall, under the overhang's span (`_under_jut`):
+- the cable along the wall runs under the logs (at most 0.35 m under the first floor's foot);
+- a drainpipe goes up the wall to under the logs, bends out past them (the swan neck) and up the overhang's
+  face to the roof's edge (`_pipe_jut`);
+- a lantern hangs on the overhang's face, 0.45 m above its foot, and its wire across the lane starts there.
+`WOW_OLD_PIPES=1`: as part 19.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers casbah_lane | 142 dc / 569k | 137 dc / 560k |
+| Algiers bouzrima | 192 dc / 596k | 192 dc / 596k |
+| Algiers martyrs | 245 dc / 544k | 249 dc / 545k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli medina_lane | 168 dc / 456k | 180 dc / 467k |
+| Tripoli road_a | 214 dc / 568k | 210 dc / 561k |
+| Tripoli decumanus | 146 dc / 473k | 164 dc / 486k |
+| Tripoli blvd_kiosk | 251 dc / 529k | 257 dc / 543k |
+
+(Only a few pipes and lanterns change place; the differences are the run-to-run noise.)
+
+Render: `renders/algiers/algiers_tripoli_phase3_overhang_pipes_before_after.jpg` (top: Casbah lane, the pipe
+up the overhang's face and the cable under the logs; bottom: Tripoli medina lane, the lantern on the overhang;
+before left).
+
+Tests: unit 770, 0 failed (new `test_a_drainpipe_goes_round_it`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Pipes, cable and lanterns go round the overhangs | TESTING (cloud), NOT VERIFIED on phone |
+
