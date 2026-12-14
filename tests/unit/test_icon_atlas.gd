@@ -29,3 +29,24 @@ func test_disc_on_the_sheet() -> void:
 	check(r.size == Vector2i(IconAtlas.DISC, IconAtlas.DISC), "the disc's own size")
 	check(img.get_pixelv(r.position + r.size / 2).a > 0.99, "solid in the middle")
 	check(img.get_pixelv(r.position).a < 0.01, "clear in the corner")
+
+
+func test_wide_weapon_picture_on_the_sheet() -> void:
+	var pic := WeaponIcon.small("rifle")
+	var full := WeaponIcon.picture("rifle")
+	if full == null:
+		check(pic == null, "no small picture without the file")
+		return
+	check(WeaponIcon.small("rifle") == pic, "the same each time")
+	check(WeaponIcon.small("no_such_gun") == null, "none for a missing gun")
+	if IconAtlas.sheet() == null or not (pic is AtlasTexture):
+		return
+	var a := pic as AtlasTexture
+	check(a.atlas == IconAtlas.sheet(), "on the shared sheet")
+	check(a.region.size.x > IconAtlas.CELL and a.region.size.x <= IconAtlas.CELL * 2 - 4, "two cells wide: %s" % a.region)
+	var ratio := float(full.get_width()) / full.get_height()
+	check(absf(a.region.size.x / a.region.size.y - ratio) < 0.05, "its shape kept")
+	check(int(a.region.position.x - 2) % IconAtlas.CELL == 0, "on a cell's edge")
+	var small_cell := IconAtlas.disc() as AtlasTexture
+	if small_cell:
+		check(not a.region.intersects(small_cell.region), "clear of the small pictures")

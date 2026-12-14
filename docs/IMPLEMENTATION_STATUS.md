@@ -335,6 +335,8 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Minimap dots and icons on the shared sheet | IMPLEMENTED, TESTING | part 52: ground HUD 2D 126 to 88, minimap 51 to 19; phone NOT VERIFIED |
 | Nearby list cards from the sheet; notes clear of the list | IMPLEMENTED, TESTING | part 53: nearby 13 to 10 (2 rows); red zone warning no longer over the list; phone NOT VERIFIED |
 | Weapon bar chips and health bar from the sheet | IMPLEMENTED, TESTING | part 54: weapon bar on the ground 28-31 to 18; phone NOT VERIFIED |
+| Op top panels, tabs and stopwatch from the sheet | IMPLEMENTED, TESTING | part 55: op top 22 to 12, UI 2D 62 to 52; phone NOT VERIFIED |
+| Weapon pictures on the HUD sheet (wide cells) | IMPLEMENTED, TESTING | part 56: weapon bar 5 to 3 on the ground; phone NOT VERIFIED |
 | Screen sizes 16:9 and 4:3 (touch editor, weapon bar, goal line, buttons under the scoreboard) | IMPLEMENTED, TESTING | part 48; cloud shots at 1600x720, 1280x720, 1024x768; phone and tablet NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | IMPLEMENTED, TESTING | part 48: bar and tune panel clear at 20:9, 16:9, 4:3; numbers box at the foot; tablet NOT VERIFIED |
 

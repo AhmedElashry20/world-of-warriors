@@ -17,6 +17,8 @@ const RING_STROKE := 0.1
 static var _img: Image
 static var _tex: ImageTexture
 static var _used := 0
+## Wide cells (two cells side by side) taken from the sheet's end (part 56).
+static var _wide := 0
 static var _got := {}
 
 
@@ -34,6 +36,54 @@ static func icon(path: String) -> Texture2D:
 		_got[path] = tex
 	return _got[path]
 
+
+
+## A wide picture (the weapons, 512 across) on the sheet, in two cells side by side taken from
+## the sheet's end (part 56): scaled to fit 252 px across, more than the weapon bar draws it
+## (110 px at 720 high, 165 at 1080). Null where there is no such file; the picture itself when
+## the sheet is full.
+static func wide(path: String) -> Texture2D:
+	var key := "wide/" + path
+	if _got.has(key):
+		return _got[key]
+	if not ResourceLoader.exists(path):
+		_got[key] = null
+		return null
+	var tex: Texture2D = load(path)
+	var img := tex.get_image() if tex else null
+	var a: AtlasTexture = null
+	if img:
+		if img.is_compressed():
+			img.decompress()
+		img = img.duplicate() as Image
+		img.convert(Image.FORMAT_RGBA8)
+		a = _add_wide(img)
+	_got[key] = a if a else tex
+	return _got[key]
+
+
+static func _add_wide(img: Image) -> AtlasTexture:
+	var per_row := SIDE / CELL
+	var start := per_row * per_row - 2 * (_wide + 1)
+	if start < _used:
+		return null
+	var most := Vector2(CELL * 2 - 4, CELL - 4)
+	var k := minf(1.0, minf(most.x / img.get_width(), most.y / img.get_height()))
+	if k < 1.0:
+		img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	if _img == null:
+		_img = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	var at := Vector2i((start % per_row) * CELL, (start / per_row) * CELL) + Vector2i(2, 2)
+	_img.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), at)
+	_wide += 1
+	if _tex == null:
+		_tex = ImageTexture.create_from_image(_img)
+	else:
+		_tex.update(_img)
+	var a := AtlasTexture.new()
+	a.atlas = _tex
+	a.region = Rect2(at, img.get_size())
+	return a
 
 ## A white disc with a soft edge, on the sheet (part 52): drawn tinted in place of draw_circle,
 ## whose every disc is a draw call of its own on the phone, while pictures from one sheet go
@@ -85,23 +135,40 @@ static func round_box(radius: int) -> StyleBoxTexture:
 	return sb
 
 
+## Half of round_box (part 55): rounded on one side only, square on the other, as a tab at the
+## start of a pill. The square side stretches the box's flat middle column.
+static func half_box(radius: int, rounded_left: bool) -> StyleBoxTexture:
+	var sb := round_box(radius)
+	if sb == null:
+		return null
+	radius = clampi(radius, 1, CELL / 2 - 4)
+	var m := float(radius + 2)
+	var r := sb.region_rect
+	var keep := m + 1.0
+	sb.region_rect = Rect2(r.position.x if rounded_left else r.end.x - keep, r.position.y, keep, r.size.y)
+	sb.texture_margin_left = m if rounded_left else 0.0
+	sb.texture_margin_right = 0.0 if rounded_left else m
+	return sb
+
 ## A white ring on the sheet (part 54), tinted: a chip's rim, drawn as a picture in place of
 ## draw_arc (a polyline, a draw call of its own on the phone). Its stroke is RING_STROKE of its
 ## half side: drawn RING_SIDE across, the stroke comes out a little under 2 px at a chip's size.
-static func ring() -> Texture2D:
-	if _got.has("ring"):
-		return _got["ring"]
+static func ring(stroke := RING_STROKE) -> Texture2D:
+	# (Another stroke, as a share of the half side, is a cell of its own: part 55's stopwatch.)
+	var key := "ring" if is_equal_approx(stroke, RING_STROKE) else "ring/%d" % roundi(stroke * 100.0)
+	if _got.has(key):
+		return _got[key]
 	var side := RING_SIDE
 	var img := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	var c := (side - 1) * 0.5
 	var outer := side * 0.5 - 0.5
-	var inner := outer - side * 0.5 * RING_STROKE
+	var inner := outer - side * 0.5 * stroke
 	for y in side:
 		for x in side:
 			var d := Vector2(x - c, y - c).length()
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(minf(outer + 0.5 - d, d - inner + 0.5), 0.0, 1.0)))
 	var a: Texture2D = _add_image(img)
-	_got["ring"] = a
+	_got[key] = a
 	return a
 
 
@@ -129,7 +196,7 @@ static func _add(tex: Texture2D) -> AtlasTexture:
 
 static func _add_image(img: Image) -> AtlasTexture:
 	var per_row := SIDE / CELL
-	if _used >= per_row * per_row:
+	if _used >= per_row * per_row - 2 * _wide:
 		return null
 	var most := float(CELL - 4)
 	var k := minf(1.0, most / float(maxi(img.get_width(), img.get_height())))

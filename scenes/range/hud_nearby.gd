@@ -171,7 +171,7 @@ func _draw() -> void:
 		var icon_r := tile.grow(-2.0 * s)
 		if is_gun:
 			var gun_id: String = datas[kind].icon_id()
-			var gun_pic := WeaponIcon.picture(gun_id)
+			var gun_pic := WeaponIcon.small(gun_id)
 			if gun_pic:
 				pics.append(draw_texture_rect.bind(gun_pic, WeaponIcon.fit(gun_pic, icon_r), false))
 			else:

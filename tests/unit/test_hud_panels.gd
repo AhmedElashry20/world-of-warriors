@@ -51,3 +51,44 @@ func test_ring_on_the_sheet() -> void:
 	var reg := Rect2i((r as AtlasTexture).region)
 	check(img.get_pixelv(reg.position + reg.size / 2).a < 0.01, "clear in the middle")
 	check(img.get_pixelv(reg.position + Vector2i(1, reg.size.y / 2)).a > 0.5, "solid at the rim")
+
+
+func test_half_box_square_on_one_side() -> void:
+	var full := IconAtlas.round_box(5)
+	var left := IconAtlas.half_box(5, true)
+	var right := IconAtlas.half_box(5, false)
+	if full == null or left == null or right == null:
+		check(full == null, "half boxes when there is a sheet")
+		return
+	check(left.texture == full.texture and right.texture == full.texture, "on the same sheet")
+	check(is_equal_approx(left.texture_margin_left, 7.0) and left.texture_margin_right == 0.0, "rounded left only")
+	check(is_equal_approx(right.texture_margin_right, 7.0) and right.texture_margin_left == 0.0, "rounded right only")
+	check(is_equal_approx(left.region_rect.position.x, full.region_rect.position.x), "starts at the cell's left")
+	check(is_equal_approx(right.region_rect.end.x, full.region_rect.end.x), "ends at the cell's right")
+	var img: Image = IconAtlas._img
+	var cut := Vector2i(left.region_rect.end) - Vector2i(1, 1)
+	check(img.get_pixel(cut.x, int(left.region_rect.get_center().y)).a > 0.9, "the stretched column is solid")
+	check(img.get_pixel(cut.x, int(left.region_rect.position.y) + 1).a > 0.9, "and square at its top")
+
+
+func test_op_tab_box_tinted() -> void:
+	var t := MatchHud._tab_box(5, true)
+	var tex := t as StyleBoxTexture
+	if tex:
+		check(tex.modulate_color.is_equal_approx(Color(0.95, 0.93, 0.88, 0.88)), "light tab tint")
+	else:
+		check((t as StyleBoxFlat).corner_radius_top_right == 0, "flat fallback square on the right")
+
+
+func test_thicker_ring_its_own_cell() -> void:
+	var thin := IconAtlas.ring()
+	var thick := IconAtlas.ring(0.24)
+	check(thick != null and thick != thin, "a thicker ring is a cell of its own")
+	check(IconAtlas.ring(0.24) == thick, "the same each time")
+	if not (thick is AtlasTexture) or not (thin is AtlasTexture):
+		return
+	var img: Image = IconAtlas._img
+	var at := Vector2i((thick as AtlasTexture).region.position) + Vector2i(6, IconAtlas.RING_SIDE / 2)
+	var at_thin := Vector2i((thin as AtlasTexture).region.position) + Vector2i(6, IconAtlas.RING_SIDE / 2)
+	check(img.get_pixelv(at).a > 0.9, "the thick one is solid 6 px in")
+	check(img.get_pixelv(at_thin).a < 0.1, "the thin one is clear there")

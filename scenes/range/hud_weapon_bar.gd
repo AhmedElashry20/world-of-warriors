@@ -313,7 +313,7 @@ func _draw() -> void:
 		# The weapon's picture filling the right of the slot (as PUBG's slots; the owner wanted it
 		# realistic and its name gone, Dec 12); its silhouette where there is no picture.
 		var pic := Rect2(r.position + Vector2(slot.x - 114.0 * s, 4.0 * s), Vector2(110, 46) * s)
-		var tex := WeaponIcon.picture(w.data.icon_id())
+		var tex := WeaponIcon.small(w.data.icon_id())
 		if tex:
 			_pics.append(draw_texture_rect.bind(tex, WeaponIcon.fit(tex, pic), false, Color(1, 1, 1, 1.0 if held else 0.55)))
 		else:
