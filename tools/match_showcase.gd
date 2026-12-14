@@ -103,12 +103,28 @@ func _run() -> void:
 			r._drop_pickup(r.KIND_MEDKIT, 0, 0, spot + Vector3(0.1, 0, -0.8))
 			# An ammo box in view, past the reach that takes it by walking over (listed, not taken).
 			r._drop_pickup(r.KIND_AMMO, 0, 0, spot + Basis(Vector3.UP, me.yaw) * Vector3(0.4, 0, -1.6))
+		# (--wow-match-waypoint: a map marker ahead on the right, on the minimap and the compass.)
+		if GameState.cli.has("match-waypoint"):
+			r.waypoint = me.global_position + Basis(Vector3.UP, me.yaw) * Vector3(25, 0, -60)
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))
 		# (With --wow-match-ui-cost: the HUD's draw calls on the ground, landed among the loot.)
 		if GameState.cli.has("match-ui-cost"):
 			await _ui_cost(get_viewport())
+			# What the marker costs: the frame with and without it, eight times in turn (bots and
+			# loot move the count by ten frame to frame), and the middle of the differences.
+			if GameState.cli.has("match-waypoint"):
+				var keep: Vector3 = r.waypoint
+				var diffs: Array[int] = []
+				for k in 8:
+					r.waypoint = keep
+					var with_pin: int = await _canvas_draws(get_viewport())
+					r.waypoint = Vector3.INF
+					var without_pin: int = await _canvas_draws(get_viewport())
+					diffs.append(with_pin - without_pin)
+				diffs.sort()
+				print("  UI COST waypoint %d (each: %s)" % [diffs[diffs.size() / 2], str(diffs)])
 		# --wow-match-map: the whole map open (match_map.png), then pinched to 2.5x about the player
 		# (match_map_zoom.png).
 		if GameState.cli.has("match-map"):
