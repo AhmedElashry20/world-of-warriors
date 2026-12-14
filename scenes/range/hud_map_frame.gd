@@ -7,6 +7,9 @@ extends Control
 ## a computer: a click). Drawn only while the map is open: a dim, a bar, a few rectangles and two runs of words.
 
 const BAR_H := 42.0
+## How far past the close button's square a finger still closes the map: the square is 32 px,
+## smaller than a fingertip on a phone, so the tap counts over 64 px.
+const CLOSE_REACH := 16.0
 const GAP := 6.0
 ## Over the game while the map is open (the stick on the left still walks).
 const DIM := Color(0.02, 0.03, 0.05, 0.42)
@@ -93,7 +96,7 @@ func tap_at(at: Vector2) -> bool:
 	if not visible:
 		return false
 	var local := at - global_position
-	if _close.grow(6.0).has_point(local):
+	if _close.grow(CLOSE_REACH).has_point(local):
 		var hud := get_parent()
 		while hud and not hud.has_method("toggle_map"):
 			hud = hud.get_parent()
@@ -108,6 +111,16 @@ func tap_at(at: Vector2) -> bool:
 	return minimap != null and bar_rect(minimap.get_global_rect()).has_point(at)
 
 
+## Whether `event` is a mouse event the touch controls already handle: one the phone makes up
+## from a touch, or any while the game runs with touch controls (they take the mouse as a finger).
+static func is_touch_mouse(event: InputEvent, game: Node) -> bool:
+	if not (event is InputEventMouse):
+		return false
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return true
+	return game != null and game.get("touch") != null
+
+
 func _click() -> void:
 	if not is_inside_tree():
 		return
@@ -117,6 +130,11 @@ func _click() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# (A computer's click only. On the phone the tap comes through RangeHud.touch_tap, and the
+	# mouse click the phone makes up from the same touch closed the map a second time, opening it
+	# again: the owner's "the map doesn't close", Dec 14.)
+	if is_touch_mouse(event, session):
+		return
 	if visible and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if tap_at(event.position):
 			get_viewport().set_input_as_handled()

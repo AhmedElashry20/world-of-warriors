@@ -162,16 +162,21 @@ func _draw() -> void:
 	# The player's own map marker: a pin at its bearing (at the band's edge when behind), the
 	# distance under it.
 	var wp: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF
+	var pin_at := Vector2.INF
 	if wp != Vector3.INF:
 		var to_w := Vector2(wp.x - p.global_position.x, wp.z - p.global_position.z)
 		var off_w := wrapf(rad_to_deg(atan2(to_w.x, -to_w.y)) - h, -180.0, 180.0)
 		var wx := mid + clampf(off_w, -SPAN * 0.5, SPAN * 0.5) * per_deg
-		HudMinimap.draw_pin(self, Vector2(wx, HEIGHT - 2), 5.5, HudMinimap.WAYPOINT)
+		pin_at = Vector2(wx, HEIGHT - 2)
 		var dl := tr("hud.metres").replace("%d", Loc.num(roundi(to_w.length())))
 		var dw := font.get_string_size(dl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		words.append([Vector2(wx - dw * 0.5, HEIGHT + 31), dl, 11, HudMinimap.WAYPOINT])
 	_draw_gunfire(p, h, mid, per_deg)
 	# The heading itself, under a marker in the middle.
+	# The pin, beside the marker: both pictures from the HUD's sheet, after the gunfire's rects
+	# (part 58).
+	if pin_at != Vector2.INF:
+		HudMinimap.draw_pin(self, pin_at, 5.5, HudMinimap.WAYPOINT)
 	# (From the HUD's sheet, part 57: the polygon was a draw call of its own on the phone.)
 	var tri := IconAtlas.tri()
 	if tri:

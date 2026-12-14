@@ -63,3 +63,15 @@ func test_triangle_points_up() -> void:
 	check(img.get_pixelv(reg.position + Vector2i(16, 14)).a > 0.9, "solid at the base's middle")
 	check(img.get_pixelv(reg.position + Vector2i(1, 1)).a < 0.1, "clear in a top corner")
 	check(img.get_pixelv(reg.position + Vector2i(1, 15)).a > 0.5, "reaching the base's corner")
+
+
+func test_map_pin_picture() -> void:
+	var pic := IconAtlas.icon(HudMinimap.PIN_FILE)
+	check(pic != null, "the pin's picture is there")
+	if pic == null:
+		return
+	var at := HudMinimap.pin_rect(pic, Vector2(100, 100), 5.5)
+	var k := 5.5 / HudMinimap.PIN_R
+	check(at.position.is_equal_approx(Vector2(100, 100) - HudMinimap.PIN_TIP * k), "its tip on the point: %s" % at)
+	check(absf(at.size.y - pic.get_height() * k) < 0.01, "scaled with the radius")
+	check(at.end.y > 100.0 and at.end.y < 102.0, "ending just under the tip")

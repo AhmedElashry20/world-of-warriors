@@ -127,6 +127,10 @@ func _keep_map_in() -> void:
 func _input(event: InputEvent) -> void:
 	if not full or not visible:
 		return
+	# (A computer's mouse only: on the phone the touch controls pass the taps, drags and pinches
+	# on, and the made-up mouse click set a marker and took it off again in the same tap.)
+	if HudMapFrame.is_touch_mouse(event, session):
+		return
 	# A computer: the wheel zooms where the pointer is, the left button drags.
 	if event is InputEventMouseButton and event.pressed and get_global_rect().has_point(event.position):
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -216,7 +220,25 @@ func _world_of(px: Vector2) -> Vector2:
 	return _corner + px * _px
 
 
+## The pin's picture (part 58): white body, dark rim and hole, its tip at PIN_TIP in a picture
+## drawn for PIN_R; tinted, it is the polygon, outline and dot below in one sheet picture.
+const PIN_FILE := "res://assets/ui/icons/map_pin.png"
+const PIN_TIP := Vector2(23, 61)
+const PIN_R := 20.0
+
+
+## Where the pin's picture goes for a pin of radius `r` with its tip at `tip`.
+static func pin_rect(tex: Texture2D, tip: Vector2, r: float) -> Rect2:
+	var k := r / PIN_R
+	return Rect2(tip - PIN_TIP * k, Vector2(tex.get_width(), tex.get_height()) * k)
+
+
 static func draw_pin(ci: CanvasItem, tip: Vector2, r: float, col: Color) -> void:
+	# (From the HUD's sheet, part 58: the polygon, its outline and the dot were three draw calls.)
+	var pic := IconAtlas.icon(PIN_FILE)
+	if pic:
+		ci.draw_texture_rect(pic, pin_rect(pic, tip, r), false, col)
+		return
 	var c := tip - Vector2(0, r * 1.9)
 	var body := PackedVector2Array([tip])
 	for k in 25:

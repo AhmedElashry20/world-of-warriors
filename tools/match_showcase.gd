@@ -81,9 +81,20 @@ func _run() -> void:
 		r.input_source = func() -> NetInput:
 			var still := NetInput.new()
 			still.yaw = me.yaw
-			still.pitch = -0.5
+			# (--wow-match-mates: level, to see the mates' names ahead.)
+			still.pitch = -0.05 if GameState.cli.has("match-mates") else -0.5
 			return still
 		var spot := me.global_position
+		# --wow-match-mates: the player's teammates stood ahead, 14 to 22 m out, names over them.
+		if GameState.cli.has("match-mates"):
+			var mine: int = r.tdm.team_of(r.multiplayer.get_unique_id() if r.multiplayer.has_multiplayer_peer() else 1)
+			var k := 0
+			for id in r.players:
+				var b: NetPlayer = r.players[id]
+				if b == me or not b.alive or r.tdm.team_of(id) != mine:
+					continue
+				b.global_position = spot + Basis(Vector3.UP, me.yaw) * Vector3(-4.0 + k * 4.0, 0, -14.0 - k * 4.0)
+				k += 1
 		if GameState.cli.has("match-crate"):
 			# --wow-match-crate: a bot with a vest and a helmet falls 1.8 m in front: its death crate.
 			var ahead := spot + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -1.8)
@@ -103,12 +114,44 @@ func _run() -> void:
 			r._drop_pickup(r.KIND_MEDKIT, 0, 0, spot + Vector3(0.1, 0, -0.8))
 			# An ammo box in view, past the reach that takes it by walking over (listed, not taken).
 			r._drop_pickup(r.KIND_AMMO, 0, 0, spot + Basis(Vector3.UP, me.yaw) * Vector3(0.4, 0, -1.6))
+		# (--wow-match-waypoint: a map marker ahead on the right, on the minimap and the compass.)
+		if GameState.cli.has("match-waypoint"):
+			r.waypoint = me.global_position + Basis(Vector3.UP, me.yaw) * Vector3(25, 0, -60)
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))
 		# (With --wow-match-ui-cost: the HUD's draw calls on the ground, landed among the loot.)
 		if GameState.cli.has("match-ui-cost"):
 			await _ui_cost(get_viewport())
+			# What the names over the mates cost: the same frame with and without them, eight
+			# times in turn, the middle of the differences (part 59).
+			if GameState.cli.has("match-mates"):
+				for hud in get_tree().root.find_children("*", "Control", true, false):
+					if hud.get_script() and String(hud.get_script().resource_path).ends_with("match_hud.gd"):
+						var marks: CanvasItem = hud.get("_markers")
+						var diffs: Array[int] = []
+						for k in 8:
+							RenderingServer.canvas_item_set_visible(marks.get_canvas_item(), true)
+							var shown: int = await _canvas_draws(get_viewport())
+							RenderingServer.canvas_item_set_visible(marks.get_canvas_item(), false)
+							var hidden: int = await _canvas_draws(get_viewport())
+							diffs.append(shown - hidden)
+						RenderingServer.canvas_item_set_visible(marks.get_canvas_item(), marks.visible)
+						diffs.sort()
+						print("  UI COST mates' names %d (each: %s)" % [diffs[diffs.size() / 2], str(diffs)])
+			# What the marker costs: the frame with and without it, eight times in turn (bots and
+			# loot move the count by ten frame to frame), and the middle of the differences.
+			if GameState.cli.has("match-waypoint"):
+				var keep: Vector3 = r.waypoint
+				var diffs: Array[int] = []
+				for k in 8:
+					r.waypoint = keep
+					var with_pin: int = await _canvas_draws(get_viewport())
+					r.waypoint = Vector3.INF
+					var without_pin: int = await _canvas_draws(get_viewport())
+					diffs.append(with_pin - without_pin)
+				diffs.sort()
+				print("  UI COST waypoint %d (each: %s)" % [diffs[diffs.size() / 2], str(diffs)])
 		# --wow-match-map: the whole map open (match_map.png), then pinched to 2.5x about the player
 		# (match_map_zoom.png).
 		if GameState.cli.has("match-map"):
@@ -123,6 +166,27 @@ func _run() -> void:
 			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map_zoom.png"))
+			# --wow-match-map-taps: a phone's taps on the open map, each with the mouse copy Android
+			# makes of a finger: the close button, a tap beside the map, the Back button. Prints
+			# whether the map stayed shut after each.
+			if GameState.cli.has("match-map-taps"):
+				var frame: HudMapFrame = r._hud._map_frame
+				var view := get_viewport().get_visible_rect().size
+				var close_at: Vector2 = frame.global_position + frame._close.get_center()
+				var beside := Vector2(view.x * 0.5, view.y * 0.5)
+				for step: Array in [["close button", close_at], ["tap beside", beside], ["back", Vector2.INF]]:
+					if not mm.full:
+						r._hud.toggle_map()
+						await get_tree().create_timer(0.4).timeout
+					if step[1] == Vector2.INF:
+						if r._hud.has_method("back_pressed"):
+							r._hud.call("back_pressed")
+					else:
+						await _phone_tap(step[1])
+					await get_tree().create_timer(0.4).timeout
+					print("  MAP TAP %s: map open after = %s" % [step[0], mm.full])
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map_closed.png"))
 		# --wow-match-drive: then into the nearest car, driven ahead for 2.5 s (match_drive.png), and
 		# a shot standing by it before (match_car.png).
 		if GameState.cli.has("match-drive") and not r.vehicles.is_empty():
@@ -372,3 +436,21 @@ func _ui_cost_of(n: Node, vp: Viewport, base: int, depth: int) -> void:
 			print("  UI COST %s%4d  %s (%s, %d kids)" % ["  ".repeat(depth), d, c.name, what, c.get_child_count()])
 		if d >= 6 and c.get_child_count() > 0 and depth < 4:
 			await _ui_cost_of(c, vp, base, depth + 1)
+
+
+## One finger tap as an Android phone sends it: the touch, then the mouse copy of it.
+func _phone_tap(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var t := InputEventScreenTouch.new()
+		t.index = 0
+		t.position = at
+		t.pressed = pressed
+		Input.parse_input_event(t)
+		var m := InputEventMouseButton.new()
+		m.device = InputEvent.DEVICE_ID_EMULATION
+		m.button_index = MOUSE_BUTTON_LEFT
+		m.position = at
+		m.global_position = at
+		m.pressed = pressed
+		Input.parse_input_event(m)
+		await get_tree().process_frame

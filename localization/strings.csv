@@ -1319,7 +1319,7 @@ touch.name_bag,Backpack,الشنطة
 touch.name_talk,Mic,الميكروفون
 touch.drop_jump,Jump,اقفز
 touch.drop_chute,Open the parachute,افتح الباراشوت
-touch.drop_doors,The door opens in {s} s,الباب هيتفتح بعد {s} ث
+touch.drop_wait,The door opens in %d,الباب يفتح بعد %d
 settings.touch_icon_style,Button icons,شكل أيقونات الأزرار
 settings.icons_line,Thin lines,خطوط رفيعة
 settings.icons_flat,Flat,مصمتة

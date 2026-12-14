@@ -83,9 +83,9 @@ var drop_word := "":
 		if w != drop_word:
 			drop_word = w
 			queue_redraw()
-## Aboard with the rear doors still shut (the way in): the jump button shown big but grey, with
-## this under it ("The door opens in 12 s"), so the way out is there to find from the first second
-## (the owner, Dec 14: "there is no button to get out of the plane"). A tap does nothing yet.
+## Aboard before the ramp is down: the jump button shown all the same, plain and not lit, with
+## this under it ("The door opens in 12"): the 18 s of the approach with no button at all read
+## on the phone as "there is no button to jump out of the plane" (the owner, Dec 14).
 var drop_wait := "":
 	set(w):
 		if w != drop_wait:
@@ -633,7 +633,13 @@ func button_size(name: String) -> float:
 
 ## A button's size for the drop: the jump button big while it is the way out or the canopy.
 func drop_size(name: String) -> float:
-	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and (drop_word != "" or drop_wait != "") and not editing else 1.0
+	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and (drop_word != "" or _door_wait()) and not editing else 1.0
+
+
+## Aboard with the door still shut: the jump button shows big already, dark with a gold rim and
+## the seconds left under it, so the player knows where it is before it lights.
+func _door_wait() -> bool:
+	return dropping == "plane" and drop_word == "" and drop_wait != ""
 
 
 func button_alpha(name: String) -> float:
@@ -669,7 +675,7 @@ func _shows(name: String) -> bool:
 	if dropping != "" and not editing:
 		if not name in DROP_BUTTONS:
 			return false
-		if name == "jump" and drop_word == "" and drop_wait == "":
+		if name == "jump" and drop_word == "" and not (dropping == "plane" and drop_wait != ""):
 			return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
@@ -762,7 +768,7 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 		# (Grey while the doors are still shut: there, not yet to press.)
 		if drop_size(b[0]) > 1.0 and drop_word != "":
 			on = true
-			lit = Color(0.91, 0.69, 0.23, 0.82 * a)
+			lit = Color(0.1, 0.09, 0.07, 0.72 * a) if _door_wait() else Color(0.91, 0.69, 0.23, 0.82 * a)
 		_disc(c, r, lit if on else fill_b)
 		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
 	# Every picture into the atlas before any is drawn: the atlas sent to the screen once.
@@ -782,10 +788,10 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 			_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
 	_btn_held = false
-	# The drop's word under the big jump button.
+	# The drop's word under the big jump button (or, the door still shut, how long until it opens).
 	for item: Array in shown_now:
 		if drop_size((item[0] as Array)[0]) > 1.0:
-			_caption(drop_word if drop_word != "" else drop_wait, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
+			_caption(drop_wait if _door_wait() else drop_word, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
 	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 	if editing:
 		for item: Array in shown_now:
