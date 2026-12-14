@@ -367,3 +367,10 @@ func test_center_notice_tone() -> void:
 	p.alive = false
 	check(RangeHud.center_tone(p, "x", false) == "warn", "out: red")
 	p.free()
+
+
+## The map's credits in the pause panel stay (the data's licence asks for them) but small, under
+## the caption's size, so the panel is its three buttons.
+func test_pause_credits_small() -> void:
+	var caption := UITheme.get_theme().get_font_size("font_size", "Caption")
+	check(RangeHud.CREDITS_FS < caption and RangeHud.CREDITS_FS >= 10, "credits %d px under the caption's %d, still readable" % [RangeHud.CREDITS_FS, caption])

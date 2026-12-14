@@ -45,3 +45,13 @@ func test_thin_scroll_bar_and_value_box() -> void:
 	check(lane >= UITheme.SCROLL_BAR_W, "and the bar keeps a lane a thumb can take (%s px)" % lane)
 	check(theme.has_stylebox("normal", "ValuePill"), "a slider's number has its box")
 	check(SettingsPanel.NAME_W >= 320, "names and their help lines get room for one line")
+
+
+## The categories' pictures come out one size on their buttons: each is cut to a square round its
+## drawn part (the microphone filled a third of its canvas and showed as a speck).
+func test_tab_icons_one_size() -> void:
+	var mic := UIKit.trimmed(load("res://assets/ui/icons_line/btn_mic.png")) as AtlasTexture
+	check(mic != null and is_equal_approx(mic.region.size.x, mic.region.size.y), "a square cut (%s)" % (mic.region if mic else Rect2()))
+	check(mic.region.size.x < 160.0, "round the drawing, not the whole canvas (%s)" % mic.region)
+	var view := UIKit.trimmed(load("res://assets/ui/icons_line/btn_view.png")) as AtlasTexture
+	check(view.region.position.x >= 0.0 and view.region.end.x <= 256.0 and view.region.end.y <= 256.0, "kept inside the picture (%s)" % view.region)
