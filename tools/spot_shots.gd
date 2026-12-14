@@ -138,6 +138,9 @@ const VIEWS := {
 		["square_open", "point", "", [530.0, 3.0, -110.0, 560.0, 1.0, -80.0]],
 		["ramp_slim", "point", "", [129.0, 1.7, -334.2, 117.0, 1.3, -336.9]],
 		["car_park", "point", "", [385.0, 30.0, -285.0, 430.0, 0.0, -335.0]],
+		# (The round stores in a block of 21 by the harbour, and the round shaft in Martyrs' Square: part 14.)
+		["round_block", "point", "", [445.0, 45.0, -170.0, 481.0, 0.0, -221.0]],
+		["round_shaft", "point", "", [525.0, 1.7, -30.0, 544.2, 3.0, -45.8]],
 		["plane_low", "plane", "", [420.0, 260.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["hamidouche", "street", "نهج سيدي إدريس حميدوش", 0.5],
