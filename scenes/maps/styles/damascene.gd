@@ -17,13 +17,18 @@ extends RefCounted
 const GROUND_TINT := Color(0.74, 0.69, 0.61)
 const GROUND_SAND := 0.2
 
+const AMMAN_STONE := "damascene_amman_ashlar"
+const AMMAN_TINT := Color(1.06, 1.0, 0.86)
+
 ## Walls, monuments and ground for the district (CityMap._style_materials's).
 static func materials(data: Dictionary) -> Dictionary:
 	match String(data.get("city", "")):
 		"Amman":
-			# (chroma 0.55: the sandstone scan's yellow taken down toward the city's grey-white.)
-			return {"wall": _aged(MapKit.building("large_sandstone_blocks_01", 1.25, "1k", Color(1.0, 0.98, 0.93), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.55, 0.7), 0.75, 0.35),
-				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.99, 0.95), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65), 0.75, 0.3),
+			# Amman's white city: dressed limestone ashlar, pale cream (ambientCG Bricks008, CC0,
+			# warmed from its grey). The sandstone scan before it read yellow-brown with green-grey
+			# lichen blotches, a wall of old Europe, not Amman's (Dec 14, docs reports part 9).
+			return {"wall": _aged(MapKit.building(AMMAN_STONE, 1.6, "1k", AMMAN_TINT, "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.85), 0.75, 0.35),
+				"stone": _aged(MapKit.building(AMMAN_STONE, 1.6, "1k", AMMAN_TINT, "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.85), 0.75, 0.3),
 				"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 		"Beirut":
 			# Old ochre plaster, fallen off here and there over the sandstone (Ramleh stone) under it.

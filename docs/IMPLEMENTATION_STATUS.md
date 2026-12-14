@@ -87,3 +87,8 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
 - Street views, primitives before→after: Beirut emir_bechir 1044k→712k, foch 876k→743k, banques 644k→573k, capucins 470k→459k; Damascus midhat 680k→508k, hamidiyya 642k→557k; Amman king_ghazi 781k→662k, souq 669k→595k. Draw calls -7 to +29 (max 319). Shots identical.
 - Rejected: balcony iron out of the shadow copies (-12%, needs a second vertex buffer per chunk; reading the mesh back cost 1.4 s), single-sided balcony bars (-6%), 60 m and 70 m squares.
 - Report: world-of-warriors-docs/reports/damascene-phase3-part8.md
+
+### Amman limestone walls (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED, run_tests 714/0. Amman's walls and monuments in dressed limestone ashlar (assets/textures/damascene_amman_ashlar, ambientCG Bricks008, CC0), tinted cream (DamasceneStyle.AMMAN_TINT). Same draw calls and primitives (king_ghazi 225/662k, faisal 282/656k).
+- Rejected: rough "tubzeh" stone (ambientCG Bricks084): its outlines read as crazy paving up close.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part9.md
