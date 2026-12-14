@@ -902,7 +902,8 @@ static func seafront(map: CityMap) -> Dictionary:
 ## them (each set CC0, Poly Haven: docs/ASSETS.md). Plain vertex colour in the bare test maps.
 const SEAFRONT_SETS := {"paving": ["concrete_wall_008", Vector3(0.266, 0.236, 0.162)],
 	"stone": ["large_sandstone_blocks_01", Vector3(0.289, 0.235, 0.139)],
-	"rock": ["rock_face_03", Vector3(0.226, 0.141, 0.081)], "wood": ["old_planks_02", Vector3(0.121, 0.09, 0.062)]}
+	"rock": ["rock_face_03", Vector3(0.226, 0.141, 0.081)], "wood": ["old_planks_02", Vector3(0.121, 0.09, 0.062)],
+	"leaves": ["neem_leaves", Vector3(0.06, 0.116, 0.02)]}
 static var _seafront_mat: Material
 static func seafront_material() -> Material:
 	if _seafront_mat and not MapKit.bare:
@@ -919,7 +920,8 @@ static func seafront_material() -> Material:
 	for part: String in SEAFRONT_SETS:
 		var set_name: String = SEAFRONT_SETS[part][0]
 		m.set_shader_parameter(part + "_tex", load(MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "diff", "1k"])))
-		m.set_shader_parameter(part + "_nor", load(MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "nor_gl", "1k"])))
+		if part != "leaves":
+			m.set_shader_parameter(part + "_nor", load(MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "nor_gl", "1k"])))
 		m.set_shader_parameter(part + "_mean", SEAFRONT_SETS[part][1])
 	# (The relief off on the low tier, and on again when the player raises it.)
 	var loop := Engine.get_main_loop() as SceneTree
@@ -1500,7 +1502,8 @@ const ROW_ROOM := 3.0
 const TREE_STEP := 9.0
 const SIDE_PAVING := [Color(0.5, 0.48, 0.44, 0.8), Color(0.44, 0.42, 0.39, 0.8)]
 const TREE_BARK := Color(0.3, 0.25, 0.2)
-const TREE_LEAVES := [Color(0.2, 0.32, 0.14), Color(0.25, 0.36, 0.15), Color(0.17, 0.28, 0.12)]
+## (Alpha 0.3: the seafront shader's leaves, the drawn neem leaf set over the colour, Dec 14; KNOWN_ISSUES M6.)
+const TREE_LEAVES := [Color(0.2, 0.32, 0.14, 0.3), Color(0.25, 0.36, 0.15, 0.3), Color(0.17, 0.28, 0.12, 0.3)]
 const TREE_PIT := Color(0.24, 0.19, 0.14)
 const LANES := ["pedestrian", "footway", "steps", "living_street", "path", "service", "track"]
 
