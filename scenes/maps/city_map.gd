@@ -1299,6 +1299,9 @@ func _ground() -> void:
 	# (Baghdad's dusty paving: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		mi.material_override = BaghdadiStyle.ground(ground)
+	# (Jeddah's pale stone slabs, the lanes' own: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		mi.material_override = HijaziStyle.paving()
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -5848,6 +5851,8 @@ func _streets() -> void:
 		# (Old Cairo's worn stone lanes, Downtown's and Khartoum's dustier roads: styles/cairene.gd.)
 		paved = CaireneStyle.paving(self, paved)
 		road = CaireneStyle.road(self, road)
+	if String(data.get("style", "")) == "hijazi":
+		paved = HijaziStyle.paving()
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)

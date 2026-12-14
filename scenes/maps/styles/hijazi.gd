@@ -565,6 +565,26 @@ static func materials() -> Dictionary:
 	return {"wall": walled(MapKit.building("grey_plaster_03", 2.0, "1k", CREAM, "plaster_stone_wall_02", LIME), true),
 		"stone": walled(MapKit.building("plaster_stone_wall_02", 2.1, "1k", Color(0.95, 0.92, 0.86)), false),
 		"ground": "cobblestone_square"}
+## Al-Balad's ground (the owner, Dec 14: "ground/wall look"): its lanes and squares are laid with
+## stone slabs, not the small dark cobbles every old city shares (CityMap._streets' own, heavy with
+## dark stains: the lanes read as wet mud from the street, and the open squares, cleaner cobbles,
+## stood apart from them at a hard edge). One material for both (no seam, no new shader variant, no
+## new texture): the old slab set already shipped for Riyadh (riyadh_old_paving, 1k) cooled from
+## its orange to the grey-beige of Jeddah's coral limestone, a little sand in the joints, few and
+## light stains, none of the shared shader's extra wear (its own per-stone shading and missing
+## stones broke the slabs into blotches). (ambientCG PavingStones128 was tried: its veined grey
+## slabs without joints read as a parquet floor at the phone tier.)
+const PAVE_SET := "riyadh_old_paving"
+const PAVE_METRES := 2.6
+const PAVE_TINT := Color(0.8, 0.88, 1.0)
+const PAVE_SAND := 0.3
+const PAVE_STAINS := 0.15
+const PAVE_STAIN := Color(0.46, 0.41, 0.35)
+const PAVE_WEAR := 0.0
+static func paving() -> Material:
+	return MapKit.ground(PAVE_SET, PAVE_METRES, "1k", PAVE_TINT, PAVE_SAND, PAVE_STAINS, PAVE_STAIN, PAVE_WEAR)
+
+
 ## The walls the shops were put on (by _wall_key of the wall's middle): no footing, pipe or
 ## litter in front of their bays.
 static var _shop_walls := {}
