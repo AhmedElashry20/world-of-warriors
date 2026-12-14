@@ -68,3 +68,10 @@ func test_report_reads_each_part_against_everything_on() -> void:
 	check(lines[1].contains("20") and lines[1].contains("50.0") and lines[1].contains("400"), "the step: its frame rate, the time and calls it saves (%s)" % lines[1])
 	check(PerfScan.report([]).is_empty(), "nothing measured, nothing said")
 	check(PerfScan.STEPS[0] == "all", "everything on measured first")
+
+
+
+func test_setup_line_names_the_tier_and_resolution() -> void:
+	var line := PerfScan.setup_line(0, 0.75, Vector2i(1640, 720), 312000)
+	check(line.contains("75") and line.contains("1640") and line.contains("312"), "scale, screen and triangles (%s)" % line)
+	check(line.contains(TranslationServer.translate(Quality.NAMES[0])), "the tier by its name (%s)" % line)

@@ -76,6 +76,11 @@ func _next() -> void:
 	if _step >= STEPS.size() or not is_instance_valid(_match):
 		_step = -1
 		var lines := report(results)
+		if not lines.is_empty():
+			var vp: Viewport = viewport if viewport else get_viewport()
+			lines.append(setup_line(Settings.graphics, vp.scaling_3d_scale if vp else 1.0,
+				Vector2i(vp.get_visible_rect().size) if vp else Vector2i.ZERO,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
 		var f := FileAccess.open(FILE, FileAccess.WRITE)
 		if f:
 			f.store_string("\n".join(lines) + "\n")
@@ -150,3 +155,11 @@ static func report(rows: Array) -> PackedStringArray:
 		out.append(TranslationServer.translate("perf.scan.row") % [TranslationServer.translate("perf.scan." + String(r["step"])),
 			roundi(r["fps"]), float(base["ms"]) - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
 	return out
+
+
+## The line under the results that says what they were measured at: the graphics tier, the 3D
+## resolution scale, the screen's size and the triangles of the last frame (a picture from the
+## owner's phone then tells which tier it ran and how much was drawn).
+static func setup_line(tier: int, scale: float, screen: Vector2i, primitives: int) -> String:
+	return TranslationServer.translate("perf.scan.setup") % [TranslationServer.translate(Quality.NAMES[clampi(tier, 0, Quality.NAMES.size() - 1)]),
+		roundi(scale * 100.0), screen.x, screen.y, primitives / 1000]

@@ -1374,6 +1374,7 @@ perf.scan.no_far_city,Far city off,من غير المدينة البعيدة
 perf.scan.no_soldiers,Soldiers off,من غير الجنود
 perf.scan.half_res,Half resolution,نص الدقة
 perf.scan.no_hud,Screen buttons off,من غير الأزرار
+perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles","الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
 ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات
