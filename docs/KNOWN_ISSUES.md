@@ -136,3 +136,5 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
 - The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
 - No phone frame times for any of this: cloud renders only.
+- Soldiers (2026-12-14): the third-person carried rifle is 57,319 triangles in 5 meshes per soldier (the soldier's whole body is 81,886). A lighter third-person copy would save the most with soldiers near (weapons agent's model).
+- Soldiers (2026-12-14): owner's animation sources — no military belly crawl or rifle mocap in the CMU (RancidMilk) pack; Rokoko (has rifle moves) not reachable from the cloud session. Prone is still the tilted body with procedural knees.

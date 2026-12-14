@@ -27,6 +27,9 @@ const CLOTH := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_Plate_1", "Mark_Pouches_1"
 static var _materials := {}
 ## The face mask's cloth toned down (multiplies its map): see material().
 const HEAD_MASK_TONE := Color(0.74, 0.68, 0.66)
+## The issued boots: their map is a pale grey suede that read as white trainers in the sun (the
+## lobby, "the player looks old", the owner). Worn as coyote-brown boots, as soldiers' are.
+const BOOT_TONE := Color(0.62, 0.52, 0.4)
 
 
 ## The creation screen's "outfit" choices as tints on the cloth: its own olive, our side's khaki,
@@ -180,6 +183,9 @@ static func _merge(scene: Node3D) -> void:
 		one.mesh = _main_part if k == 0 else _detail_part
 		one.skin = parts[0].skin
 		one.lod_bias = LOD_BIAS
+		# (The eyes and the lenses: too small for a shadow of their own, the face's covers them.)
+		if k == 1:
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parts[0].get_parent().add_child(one)
 		one.skeleton = one.get_path_to(parts[0].get_node(parts[0].skeleton))
 	for mi in parts:
@@ -263,7 +269,7 @@ const LOOK := {
 	"Mark_Pouches_1": {"normal": 1.4, "spec": 0.3, "rim": 0.3, "tint": 0.5, "metal": true},
 	"Mark_Helmet1": {"normal": 1.25, "spec": 0.45, "rim": 0.2, "tint": 0.4},
 	"Mark_Gloves_1": {"normal": 1.3, "spec": 0.4, "rim": 0.2, "tint": 0.4},
-	"Mark_Boots_2": {"normal": 1.3, "spec": 0.5, "rim": 0.15, "tint": 0.3, "rough": 0.55},
+	"Mark_Boots_2": {"normal": 1.3, "spec": 0.3, "rim": 0.15, "tint": 0.3, "rough": 0.75},
 }
 const AO_LIGHT := 0.35
 ## A little of the cloth's own colour given back as the light bounced up off the sunlit street and
@@ -286,7 +292,8 @@ static func material(name: String, team := -1) -> Material:
 		return printed
 	if team >= 0 and name in CLOTH:
 		var tinted := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
-		tinted.albedo_color = TEAM_TINT.get(team, Color.WHITE)
+		# (Over the part's own tone: the boots stay boots-coloured, BOOT_TONE.)
+		tinted.albedo_color = tinted.albedo_color * TEAM_TINT.get(team, Color.WHITE)
 		tinted.emission = tinted.albedo_color
 		_materials[key] = tinted
 		return tinted
@@ -347,6 +354,9 @@ static func material(name: String, team := -1) -> Material:
 			# owner). Toned down to the shirt's dull olive, and as matt as cloth.
 			m.albedo_color = HEAD_MASK_TONE
 			m.roughness = 1.0
+		if name == "Mark_Boots_2":
+			m.albedo_color = BOOT_TONE
+			m.emission = BOOT_TONE
 	_materials[key] = m
 	return m
 

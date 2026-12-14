@@ -103,6 +103,13 @@ func _run() -> void:
 	var rs := RenderingServer
 	print("BOARD draws %d prims %d" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_report("all")
+	_census(_squad[0])
+	for q in _squad:
+		(q as Node3D).visible = false
+	for f in 3:
+		await RenderingServer.frame_post_draw
+	_report("no soldiers")
 	print("BOARD DONE")
 	get_tree().quit()
 
@@ -113,3 +120,40 @@ func _walk(dt: float) -> void:
 		_along[i] = wrapf(float(_along[i]) + SPEED * dt * 0.15, 0.3, 4.6)
 		_place(i)
 		(_squad[i] as Node3D).board_walk(SPEED, deg_to_rad(SLOPE))
+
+
+## This viewport's draws: seen (the camera's pass) and the sun's shadow pass.
+func _report(what: String) -> void:
+	var v := Viewport.RENDER_INFO_TYPE_VISIBLE
+	var sh := Viewport.RENDER_INFO_TYPE_SHADOW
+	print("BOARD %s: draws %d (+%d shadow) objects %d prims %d" % [what,
+		_view.get_render_info(v, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		_view.get_render_info(sh, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		_view.get_render_info(v, Viewport.RENDER_INFO_OBJECTS_IN_FRAME),
+		_view.get_render_info(v, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
+
+
+## One soldier's meshes: each visible mesh's surfaces and triangles, the biggest first.
+func _census(root: Node) -> void:
+	var rows := []
+	var stack := [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var tris := 0
+		for i in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(i)
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			tris += idx.size() / 3 if idx.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		rows.append([mi.mesh.get_surface_count(), tris, String(mi.name), mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+	rows.sort_custom(func(x, y): return x[0] > y[0] or (x[0] == y[0] and x[1] > y[1]))
+	var surf := 0
+	var tri := 0
+	for r in rows:
+		surf += r[0]
+		tri += r[1]
+		print("BOARD mesh %-32s surfaces %2d tris %6d shadow %s" % [r[2], r[0], r[1], r[3]])
+	print("BOARD one soldier: %d meshes, %d surfaces, %d tris" % [rows.size(), surf, tri])
