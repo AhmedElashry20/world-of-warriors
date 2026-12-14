@@ -995,9 +995,20 @@ func _show_squad() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
 	var have := Settings.squad_code != ""
-	var code := UIKit.label(Settings.squad_code if have else tr("squad.none"), &"Title", false)
+	# The squad's four places (PUBG's lobby): you in the first, an open place with a "+" in the
+	# others that makes (or copies) the code to send. It was "No squad" in big letters alone.
+	box.add_child(squad_slots(_player_name(), func() -> void:
+		if Settings.squad_code != "":
+			_squad_copy()
+		else:
+			_squad_make()))
+	var code := UIKit.label(Settings.squad_code if have else tr("squad.none"), &"ValuePill" if have else &"Caption", false)
+	code.name = "Code"
 	code.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if have:
+		code.add_theme_font_size_override("font_size", 24)
+		code.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(code)
 	if have:
 		box.add_child(UIKit.button("squad.copy", _squad_copy))
@@ -1019,6 +1030,71 @@ func _show_squad() -> void:
 	if have:
 		box.add_child(UIKit.button("squad.leave", _squad_leave, &"Ghost"))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## A squad's places (up to four land on one team: Squads), and one place's size (px).
+const SQUAD_PLACES := 4
+const SLOT_SIZE := Vector2(96, 112)
+
+
+## The squad's four places side by side: `name` in the first (a gold badge with its first letter),
+## an open place with a "+" in each of the others; a press on an open one runs `on_open`.
+static func squad_slots(name: String, on_open: Callable) -> HBoxContainer:
+	var row := UIKit.hbox(10)
+	row.name = "Slots"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in SQUAD_PLACES:
+		var slot := UIKit.panel(&"SettingRow")
+		slot.name = "Slot%d" % i
+		slot.custom_minimum_size = SLOT_SIZE
+		var col := UIKit.vbox(6)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		slot.add_child(col)
+		var mark := Label.new()
+		mark.custom_minimum_size = Vector2(52, 52)
+		mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var ring := StyleBoxFlat.new()
+		ring.set_corner_radius_all(26)
+		ring.anti_aliasing = true
+		var words: Label
+		if i == 0:
+			mark.text = name.substr(0, 1)
+			mark.add_theme_font_size_override("font_size", 26)
+			ring.bg_color = UITheme.ACCENT
+			mark.add_theme_color_override("font_color", Color(0.1, 0.08, 0.05))
+			words = UIKit.label(name, &"Body", false)
+		else:
+			mark.text = "+"
+			mark.add_theme_font_size_override("font_size", 30)
+			ring.bg_color = Color(1, 1, 1, 0.04)
+			ring.set_border_width_all(1)
+			ring.border_color = Color(1, 1, 1, 0.22)
+			mark.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+			words = UIKit.label("squad.open", &"Caption")
+			slot.mouse_filter = Control.MOUSE_FILTER_STOP
+			slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			slot.gui_input.connect(func(e: InputEvent) -> void:
+				if shuts_panel(e):
+					on_open.call())
+		mark.add_theme_stylebox_override("normal", ring)
+		col.add_child(mark)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.clip_text = true
+		words.custom_minimum_size.x = SLOT_SIZE.x - 16.0
+		col.add_child(words)
+		row.add_child(slot)
+	return row
+
+
+## The player's name, from the latest good save ("New warrior" without one).
+func _player_name() -> String:
+	if GameState.saves:
+		for s in GameState.saves.list_slots():
+			if s["ok"]:
+				return str(s["summary"].get("name", tr("lobby.new_warrior")))
+	return tr("lobby.new_warrior")
 
 
 ## Daily and weekly challenges (GameState.challenges_view): the stars, each challenge with its

@@ -1223,6 +1223,7 @@ lobby.squad,Squad,السكواد
 squad.title,Play with friends,العب مع صحابك
 squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and holding K talks to them alone.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، ولو ضغطت K مع الاستمرار بتكلمهم هما بس."
 squad.none,No squad,من غير سكواد
+squad.open,Invite,ادعي صاحب
 squad.make,Make a new code,اعمل كود جديد
 squad.copy,Copy the code,انسخ الكود
 squad.code_hint,Friend's code,كود صاحبك
