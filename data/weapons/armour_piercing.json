@@ -1,0 +1,10 @@
+{
+ "about": "The share of a vest's or helmet's protection each kind of weapon's round goes through (0: the vest takes its whole share off the hit; 1: it takes nothing off). WeaponCatalog puts it on each weapon of the owner's list by category; the server applies it (Range._damage). A level-2 vest takes 35% off a hit: against a sniper's round (0.4) it takes 21%.",
+ "pistol": 0.0,
+ "smg": 0.0,
+ "shotgun": 0.0,
+ "assault_rifle": 0.1,
+ "lmg": 0.15,
+ "dmr": 0.25,
+ "sniper": 0.4
+}

@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "dmr"
 name_key = "weapon.dmr"
 damage = 52.0
+armor_piercing = 0.25
 headshot_multiplier = 2.4
 falloff_start = 60.0
 falloff_end = 150.0

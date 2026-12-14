@@ -9,5 +9,6 @@ Each team part adds its own section; append, don't rewrite.
 - Sound mixing and particle costs are measured on the build machine, not on a phone yet.
 - In a firefight, bullet impacts are cut or skipped on purpose (at most 4 at once) so shots and
   grenades keep their sound.
-- Armour takes the same share off every weapon's hit; no armour piercing per weapon yet.
-- No fire-mode switch: each weapon is only automatic or only single shot.
+- The fire-mode switch works from the keyboard (L) and the network; the touch button and the HUD
+  icon that shows the mode (icon only, no names) are not drawn yet.
+- Bots fire in their weapon's first mode; they do not switch modes.

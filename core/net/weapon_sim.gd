@@ -24,6 +24,11 @@ var burst := 0
 var sprint_out := 0.0
 ## Its attachments (Attachments bits).
 var mods := 0
+## The fire mode in use, an index into data.modes(); the switch held last tick (a press switches
+## once); the rounds of a burst still to come.
+var mode := 0
+var mode_held := false
+var burst_left := 0
 
 
 func _init(weapon: WeaponData = null) -> void:
@@ -46,6 +51,12 @@ func refill() -> void:
 	recoil = Vector2.ZERO
 	burst = 0
 	sprint_out = 0.0
+
+
+## The fire mode in use: "auto", "burst" or "single".
+func mode_name() -> String:
+	var m := data.modes()
+	return m[clampi(mode, 0, m.size() - 1)] if not m.is_empty() else "single"
 
 
 func is_reloading() -> bool:
@@ -75,6 +86,13 @@ func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, ski
 ## loaded), "dry"}. `sprinting` comes from the movement rules for the same input.
 func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
 	var out := {"shots": [], "fired": 0, "pellets": data.pellets, "reload_started": false, "reload_done": false, "dry": false}
+	# The fire-mode switch: once a press, to the weapon's next mode (not mid-burst).
+	var switch := input.has(NetInput.FIRE_MODE)
+	if switch and not mode_held and data.modes().size() > 1 and burst_left <= 0:
+		mode = (mode + 1) % data.modes().size()
+		out["mode"] = mode_name()
+	mode_held = switch
+	var m := mode_name()
 	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time, 0.01))
 	sprint_out = data.sprint_out_time if sprinting else maxf(sprint_out - dt, 0.0)
 	# The trigger pulled out of a run: the gun comes up at once (a sixth of the wait), so the first
@@ -103,11 +121,19 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	elif reserve > 0 and ammo < magazine() and (input.has(NetInput.RELOAD) or (ammo == 0 and input.has(NetInput.FIRE))):
 		reload_left = data.reload_empty_time if ammo == 0 else data.reload_time
 		burst = 0
+		burst_left = 0
 		out["reload_started"] = true
 
-	var trigger := input.has(NetInput.FIRE) and reload_left <= 0.0 and sprint_out <= 0.0 and not sprinting
-	# Semi-automatic: `burst` counts the shots of this trigger press (reset on release).
-	var press_spent := not data.automatic and burst > 0
+	var pressed := input.has(NetInput.FIRE)
+	var ready := reload_left <= 0.0 and sprint_out <= 0.0 and not sprinting
+	# A burst: a fresh press lets out burst_rounds, all of them even if the trigger is let go.
+	if m == "burst" and pressed and burst == 0 and burst_left <= 0 and ready:
+		burst_left = data.burst_rounds
+	if not ready or m != "burst":
+		burst_left = 0
+	var trigger := (pressed or burst_left > 0) and ready
+	# Single (and a burst's end): `burst` counts the shots of this trigger press (reset on release).
+	var press_spent := (m == "single" and burst > 0) or (m == "burst" and burst_left <= 0 and burst > 0)
 	cooldown -= dt
 	if trigger and ammo <= 0 and cooldown <= 0.0:
 		out["dry"] = true
@@ -130,9 +156,14 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		out["fired"] += 1
 		ammo -= 1
 		burst += 1
-		cooldown += data.fire_interval()
 		bloom = minf(bloom + data.spread_per_shot, data.spread_max_bloom)
-		press_spent = not data.automatic
+		if m == "burst":
+			burst_left -= 1
+			cooldown += data.burst_interval() if burst_left > 0 else maxf(data.fire_interval(), data.burst_interval())
+			press_spent = burst_left <= 0
+		else:
+			cooldown += data.fire_interval()
+			press_spent = m == "single"
 		var k := lerpf(1.0, data.recoil_ads_factor, ads) * kick_factor
 		# Each weapon kicks in its own pattern, the same every burst (as Call of Duty's: a player
 		# learns to pull against it), with a little randomness on top. It was mostly random.
@@ -143,7 +174,9 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		recoil.y = clampf(recoil.y + side * k * Attachments.kick_side(mods), -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
 	if not trigger or ammo <= 0:
 		cooldown = maxf(cooldown, 0.0)
-	if not input.has(NetInput.FIRE):
+	if ammo <= 0:
+		burst_left = 0
+	if not pressed and burst_left <= 0:
 		burst = 0
 	# The aim only settles once the trigger is released, so a held burst keeps climbing.
 	if not trigger:
@@ -198,7 +231,7 @@ static func pattern_side(data: WeaponData, burst: int) -> float:
 
 
 func to_array() -> Array:
-	return [ammo, reserve, cooldown, reload_left, ads, bloom, recoil.x, recoil.y, burst, sprint_out, mods]
+	return [ammo, reserve, cooldown, reload_left, ads, bloom, recoil.x, recoil.y, burst, sprint_out, mods, mode, 1 if mode_held else 0, burst_left]
 
 
 func from_array(a: Array) -> void:
@@ -212,3 +245,6 @@ func from_array(a: Array) -> void:
 	burst = a[8]
 	sprint_out = a[9]
 	mods = a[10] if a.size() > 10 else 0
+	mode = a[11] if a.size() > 11 else 0
+	mode_held = a.size() > 12 and a[12] != 0
+	burst_left = a[13] if a.size() > 13 else 0

@@ -1,0 +1,14 @@
+{
+ "about": "The fire modes each kind of weapon has, the first the one it starts in (auto, burst, single; the player switches with the fire-mode button). WeaponCatalog puts them on the owner's list by category; machine_pistol is a pistol the list calls automatic, burst_rifle a rifle it calls a burst rifle. burst_rounds: rounds a burst fires for one press. burst_rpm_factor: a burst's rate against the weapon's own.",
+ "assault_rifle": ["auto", "burst", "single"],
+ "burst_rifle": ["burst", "single"],
+ "smg": ["auto", "single"],
+ "lmg": ["auto"],
+ "dmr": ["single"],
+ "sniper": ["single"],
+ "shotgun": ["single"],
+ "pistol": ["single"],
+ "machine_pistol": ["auto", "single"],
+ "burst_rounds": 3,
+ "burst_rpm_factor": 1.25
+}

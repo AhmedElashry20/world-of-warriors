@@ -35,6 +35,8 @@ const ACTIONS := {
 	"weapon_third": [{"key": KEY_3}],
 	# Online range: put the weapon away (the fists up; the trigger punches); a weapon key draws it.
 	"holster": [{"key": KEY_4}],
+	# The held weapon's fire mode: single, burst, auto (the ones it has).
+	"fire_mode": [{"key": KEY_L}],
 	"weapon_switch": [{"mouse": MOUSE_BUTTON_WHEEL_UP}, {"mouse": MOUSE_BUTTON_WHEEL_DOWN}, {"button": JOY_BUTTON_Y}],
 	# Online range: pick up the weapon on the ground (E leans there).
 	"use": [{"key": KEY_F}, {"button": JOY_BUTTON_X}],

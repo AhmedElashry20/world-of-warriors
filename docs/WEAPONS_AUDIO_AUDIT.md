@@ -11,10 +11,10 @@ anywhere in the game: weapons are shown by icon only.
 | Weapon numbers in data | `data/weapons/*.tres` (WeaponData: damage, head and leg multipliers, falloff, range, rounds a minute, magazine, reloads, ADS time, sprint-out, equip, spread hip/ADS/move/air/crouch, bloom, recoil up/side/bias/ADS/recovery, kick, camera punch), `data/weapons/catalog.json` (the owner's 100 rows: damage, range, rpm, magazine, reload, handling, level) put on the category's template by `core/weapons/weapon_catalog.gd` | done, no script edit needed to change a weapon |
 | Recoil pattern | `WeaponSim.pattern_side` (first rounds straight, then a set sway with jitter) | done |
 | Shotgun pellets | `WeaponSim.pellet_pattern` (a centre and a ring) | done |
-| Semi or automatic | `WeaponData.automatic` | done; no burst and no switch (gap 3) |
+| Semi or automatic | `WeaponData.automatic` | done; modes per kind from `data/weapons/fire_modes.json`, burst and a switch (gap 3, done) |
 | ADS, reload, switching | `WeaponSim`, `Loadout` (equip time, reload partial/empty/per round, sprint-out) | done |
-| Attachments | `core/net/attachments.gd` (suppressor, compensator, extended magazine, vertical grip as bits) | done; numbers in code (gap 1) |
-| Armour | `NetPlayer` vest and helmet, 3 levels each, share taken off and wear per hit | done; the same for every weapon (gap 2) |
+| Attachments | `core/net/attachments.gd` (suppressor, compensator, extended magazine, vertical grip as bits) | done; numbers in `data/weapons/attachments.json` (gap 1, done) |
+| Armour | `NetPlayer` vest and helmet, 3 levels each, share taken off and wear per hit | done; armour piercing per kind from `data/weapons/armour_piercing.json` (gap 2, done) |
 | Server authority | damage, falloff and armour on the server (`range.gd`), the client predicts | done |
 | Bots | the player's exact damage, rate and recoil (touch recoil when a person plays by touch) | done Dec 13 |
 | Muzzle flash, light pool | `range_fx.gd` (8 pooled flashes, pooled light) and the viewmodel's own | done |
@@ -66,6 +66,8 @@ are this machine's and only show what changes, not a phone's milliseconds. Each 
    hitch.
 
 ## Gaps, in the order I will do them
+
+Gaps 1 to 3 were done on 2026-12-14 (see `docs/IMPLEMENTATION_STATUS.md`).
 
 1. Attachment numbers (how much each one cuts the kick, how much it adds to the magazine, how far
    a suppressed shot is heard) are constants in code. Move them to `data/weapons/attachments.json`.
