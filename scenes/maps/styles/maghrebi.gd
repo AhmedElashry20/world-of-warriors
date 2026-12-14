@@ -58,6 +58,8 @@ static func arch_marble() -> Material:
 
 ## A landmark drawn as itself (only the arch so far); false for any other building.
 static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	if _round_kiosk(map, b, poly, faces):
+		return true
 	if String(b.get("name_ar", "")) != ARCH or poly.size() < 4:
 		return false
 	var st: SurfaceTool = null
@@ -75,6 +77,92 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 	done.append(ARCH)
 	map.set_meta("landmarks", done)
 	return true
+
+
+# --- Round kiosks (Dec 14) ------------------------------------------------------------------------
+# OpenStreetMap has a few small round buildings standing alone in the squares (in Place des Martyrs one
+# 3.7 m across, tagged only building=yes). Drawn as houses they were blank white towers 7.6 m high.
+# Each round one under 16 m2 with no other building within 1.2 m of it is now a round kiosk of the
+# French-era squares: a stone plinth, a drum in dark green paint, a band of posters, a cornice and a
+# shallow green dome, 3.6 m to its top. Solid as a drum to the dome's foot. (Domes packed together,
+# such as a market's, touch one another and stay as they were.) WOW_OLD_KIOSKS=1: the house.
+const KIOSK_MAX_AREA := 16.0
+const KIOSK_SIDES := 16
+const KIOSK_DRUM := 2.6
+const KIOSK_TOP := 3.6
+const KIOSK_STONE := Color(0.6, 0.57, 0.52, 0.6)
+const KIOSK_PAPER := Color(0.84, 0.81, 0.73)
+static var _old_kiosks := OS.get_environment("WOW_OLD_KIOSKS") == "1"
+
+
+static func _round_kiosk(map: CityMap, b: Dictionary, poly: PackedVector2Array, faces: PackedVector3Array) -> bool:
+	if _old_kiosks or poly.size() < 12 or String(b["kind"]) != "house":
+		return false
+	var area := 0.0
+	for i in poly.size():
+		area += poly[i].cross(poly[(i + 1) % poly.size()])
+	if absf(area) * 0.5 > KIOSK_MAX_AREA:
+		return false
+	var c := map._centroid(poly)
+	var r := 0.0
+	for q in poly:
+		r += q.distance_to(c) / poly.size()
+	for q in poly:
+		if absf(q.distance_to(c) - r) > r * 0.15:
+			return false
+	for k in 12:
+		var ang := TAU * k / 12.0
+		if map._in_building(c + Vector2(cos(ang), sin(ang)) * (r + 1.2)):
+			return false
+	for k in KIOSK_SIDES:
+		var a0 := TAU * k / KIOSK_SIDES
+		var a1 := TAU * (k + 1) / KIOSK_SIDES
+		var e0 := c + Vector2(cos(a0), sin(a0)) * r
+		var e1 := c + Vector2(cos(a1), sin(a1)) * r
+		var out := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		map._quad_facing(null, faces, _v3(e0, 0.0), _v3(e1, 0.0), _v3(e1, KIOSK_DRUM), _v3(e0, KIOSK_DRUM), out)
+	if not map.server_only:
+		var list: Array = map.get_meta("round_kiosks", [])
+		list.append([c, r, posmod(hash(Vector2i(roundi(c.x), roundi(c.y))), 1000003)])
+		map.set_meta("round_kiosks", list)
+	b["kind"] = "landmark"
+	b["height"] = KIOSK_TOP
+	return true
+
+
+## A round kiosk about `c`, `r` across its drum, into the seafront's ground chunk.
+static func _kiosk_round(map: CityMap, st: SurfaceTool, c: Vector2, r: float, hp: int) -> void:
+	var none := PackedVector3Array()
+	# Rings up from the ground: [radius, height, colour of the band below it (by side, or one)].
+	var rings := [[r + 0.1, 0.0, null], [r + 0.1, 0.3, KIOSK_STONE], [r, 0.3, KIOSK_STONE], [r, 0.9, COLUMN_GREEN],
+		[r, 1.6, "posters"], [r, 2.3, "posters"], [r, KIOSK_DRUM, COLUMN_GREEN], [r + 0.2, KIOSK_DRUM, COLUMN_GREEN.darkened(0.2)],
+		[r + 0.2, KIOSK_DRUM + 0.2, COLUMN_GREEN], [r * 0.85, KIOSK_TOP - 0.45, COLUMN_GREEN.lightened(0.08)],
+		[r * 0.45, KIOSK_TOP - 0.12, COLUMN_GREEN.lightened(0.08)], [0.06, KIOSK_TOP, COLUMN_GREEN.lightened(0.08)]]
+	for j in range(1, rings.size()):
+		var lo: Array = rings[j - 1]
+		var hi: Array = rings[j]
+		for k in KIOSK_SIDES:
+			var a0 := TAU * k / KIOSK_SIDES
+			var a1 := TAU * (k + 1) / KIOSK_SIDES
+			var d0 := Vector2(cos(a0), sin(a0))
+			var d1 := Vector2(cos(a1), sin(a1))
+			var col: Color
+			if hi[2] is String:
+				# (Posters pasted over one another, faded by the sun: the paints half way to paper, one
+				# in four sides bare paper.)
+				var pick := posmod(hp + k * 7 + j * 3 + k / 3, POSTERS.size() + 1)
+				col = KIOSK_PAPER if pick == POSTERS.size() else (POSTERS[pick] as Color).lerp(KIOSK_PAPER, 0.45)
+			else:
+				col = hi[2]
+			var p0 := _v3(c + d0 * float(lo[0]), lo[1])
+			var p1 := _v3(c + d1 * float(lo[0]), lo[1])
+			var p2 := _v3(c + d1 * float(hi[0]), hi[1])
+			var p3 := _v3(c + d0 * float(hi[0]), hi[1])
+			# (Outward across the band: out by its height, up by how far it steps in.)
+			var mid := (d0 + d1).normalized()
+			var dy := float(hi[1]) - float(lo[1])
+			var out := Vector3(mid.x * dy, float(lo[0]) - float(hi[0]), mid.y * dy)
+			map._quad_facing(st, none, p0, p1, p2, p3, out, col)
 
 
 ## The landmarks' meshes, after CityMap._buildings.
@@ -816,6 +904,7 @@ static func seafront(map: CityMap) -> Dictionary:
 	body.name = "Seafront"
 	body.set_meta("surface", 2)
 	map.add_child(body)
+	_young_palms.clear()
 	var tools := {}
 	var reach := map.area_half + SEA_REACH
 	for e: Array in map._deep_water:
@@ -873,6 +962,11 @@ static func seafront(map: CityMap) -> Dictionary:
 		_open_ground(map, tools, body, counts)
 	if map.server_only:
 		return counts
+	for e: Array in map.get_meta("round_kiosks", []):
+		_kiosk_round(map, _chunk_tool(tools, e[0]), e[0], e[1], e[2])
+		counts["round_kiosks"] = counts.get("round_kiosks", 0) + 1
+	if map.has_meta("round_kiosks"):
+		map.remove_meta("round_kiosks")
 	var m := seafront_material()
 	# (The ground to the tier's detail distance, as the houses' windows: on a phone's low tier 260 m,
 	# not 520; the furniture to half that, PROPS_FAR at most.)
@@ -894,6 +988,15 @@ static func seafront(map: CityMap) -> Dictionary:
 			map._detail_nodes.append(mi)
 			map.add_child(mi)
 	_props.clear()
+	# The squares' young palms as the street palms' models, smaller, in the street palms' own
+	# multimeshes (city_map.gd _street_props leaves them to be drawn here): no draws of their own.
+	if map.has_meta("palms_pending"):
+		var palms: Array[Transform3D] = map.get_meta("palms_pending")
+		map.remove_meta("palms_pending")
+		counts["young_palm_models"] = _young_palms.size()
+		palms.append_array(_young_palms)
+		map._draw_palms(palms)
+	_young_palms.clear()
 	return counts
 
 
@@ -1226,7 +1329,18 @@ static func _wall_within(map: CityMap, p: Vector2, r: float) -> bool:
 
 
 ## A young palm in a square planter: a ringed trunk and a crown of drooping fronds.
+## (Dec 14: the drawn one, seven flat fronds, read as a black star against the sky; where the street
+## palms' model is there, the palm is that model at 0.36 to 0.42 of its 11 m, drawn after the
+## seafront in the street palms' multimeshes. WOW_OLD_PALMS=1: the drawn one, for before/after.)
+const YOUNG_PALM_MODEL := "date_palm_01"  # (present: the street palms' models are; they choose 01 or 02 by place)
+static var _old_palms := OS.get_environment("WOW_OLD_PALMS") == "1"
+static var _young_palms: Array[Transform3D] = []
 static func _square_palm(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
+	if not _old_palms and not MapKit.bare and MapKit.mesh(YOUNG_PALM_MODEL) != null:
+		var s := 0.36 + float(hp % 7) / 100.0
+		var yaw := float(hp % 628) / 100.0
+		_young_palms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), _v3(at, OPEN_PLANTER.y)))
+		return
 	var tall := 3.2 + float(hp % 15) / 10.0
 	var foot := _v3(at, OPEN_PLANTER.y)
 	var top := foot + Vector3.UP * tall + Vector3(float(hp % 5 - 2), 0.0, float((hp / 5) % 5 - 2)) * 0.06

@@ -941,3 +941,63 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Leaf texture on the planters' shrubs | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
 
+## Maghrebi district part 13: the squares' young palms as real palms (2026-12-14)
+
+Two in three planters on Tripoli's and Algiers' open squares and corniche grew a young palm drawn as seven flat
+fronds on a dark pole; against the bright sky it read as a black star (M15). Where the street palms' date palm
+models are present, each is now one of those models at 0.36 to 0.42 of its size (about 4 to 4.7 m), turned by its
+place (38 in Tripoli). The street palms are no longer drawn in `CityMap._street_props` for the maghrebi style: they
+wait (meta `palms_pending`) and `MaghrebiStyle.seafront` draws them with the young palms in the same multimeshes.
+A first try gave the young palms multimeshes of their own: +40 draw calls on the corniche, dropped.
+`WOW_OLD_PALMS=1` draws the old palm, for before and after. Shared file touched: `scenes/maps/city_map.gd`, one
+branch for the maghrebi style only.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Tripoli corniche_sea | 249 dc / 478k | 252 dc / 482k |
+| Tripoli corniche | 250 dc / 470k | 250 dc / 473k |
+| Tripoli corniche_side | 214 dc / 445k | 218 dc / 452k |
+| Tripoli blvd_kiosk | 244 dc / 513k | 247 dc / 518k |
+| Tripoli square_open (mean of two) | 175 dc / 447k | 191 dc / 454k |
+| Tripoli square_air (mean of two) | 176 dc / 371k | 181 dc / 373k |
+| Algiers martyrs (8 young palms) | 257 dc / 539k | 261 dc / 550k |
+| Algiers blvd_a | 202 dc / 493k | 202 dc / 495k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Young palms as the date palm models | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 14: round kiosks in the squares (2026-12-14)
+
+OpenStreetMap has a few small round buildings standing alone in Algiers' squares, tagged only `building=yes`
+(checked in the owner's extract). Drawn as houses they were blank white towers 7.6 m high with a painted base, the
+biggest one in Place des Martyrs where players land. `MaghrebiStyle.landmark` now takes any round footprint (12 or
+more corners, every corner within 15% of the mean radius) under 16 m2 with no other building within 1.2 m and
+draws it as a round poster kiosk of the French-era squares: a stone plinth, a drum in dark green paint with two
+rows of faded posters (one side in four bare paper), a cornice and a shallow green dome, 3.6 m high. It stays solid
+(a 16-sided drum to 2.6 m, its height 3.6 m to the game). It is drawn into the seafront's ground chunks: no draws
+of its own. Two in Algiers, none in Tripoli (its round footprints have 8 to 10 corners and are bigger). The 21
+round footprints packed together by the Casbah touch one another (a roof's domes, by their layout) and stay as
+they were. `WOW_OLD_KIOSKS=1` draws the old house. New spot view `round_shaft` (Algiers).
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Algiers round_shaft | 210 dc / 415k | 210 dc / 416k |
+| Algiers martyrs | 257 dc / 539k | 249 dc / 536k |
+| Algiers martyrs2 | 210 dc / 458k | 211 dc / 463k |
+| Algiers martyrs3 | 249 dc / 491k | 237 dc / 482k |
+
+Tests: unit 762, 0 failed; city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Round kiosks for small lone round buildings | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+
