@@ -621,3 +621,34 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Item | Status |
 |---|---|
 | Far car park cars drawn as boxes | TESTING (cloud), NOT VERIFIED on phone |
+
+## Maghrebi district part 8: the squares' own paving (2026-12-14)
+
+The OpenStreetMap squares (part 6: Algiers' Place des Martyrs, its markets and the Casbah's little paved places,
+Tripoli's Martyrs' Square where it reaches the play box) were the same small setts as every lane. They are now
+laid in large worn stone slabs (`large_sandstone_blocks_01`, already in the project, 3 m tile, light tint), cut
+to each square the way the car parks are (streets cut out, the square's own footways kept under it), at the car
+parks' height. `WOW_OLD_SQUARES=1` leaves the setts. Part 6's hand-drawn two-tone slabs were worse than the
+setts; the scanned stone is not.
+
+The car parks' and squares' flat ground no longer casts a shadow (never seen, a draw call in each shadow pass).
+
+Measurements (cloud, 1280x720, low tier, software GL; draw calls varied by up to 16 between two runs of the
+same build, so each side is the mean of two runs):
+
+| View | Before (setts) | After (slabs) |
+|---|---|---|
+| Algiers martyrs | 234 dc / 521k | 233 dc / 517k |
+| Algiers martyrs2 | 185 dc / 437k | 192 dc / 441k |
+| Algiers martyrs3 | 222 dc / 468k | 226 dc / 471k |
+
+Seen: the slabs read as a paved square from standing height; where a square meets a sett lane the edge is a
+straight line with no kerb (M13).
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Square paving (slabs) | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Square edges (M13) | OPEN (look) |
+| Phone frame time | BLOCKED (needs the owner's phone) |

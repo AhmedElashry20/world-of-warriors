@@ -2004,8 +2004,8 @@ static func street_cover(map: CityMap) -> Dictionary:
 ## A car park is laid in the roads' asphalt (CityMap._streets' scan, its material shared), its bays marked in white, and a car in most of them
 ## (CityMap._parked_cars, by lot_bays); PLAZA_Y over the ground, over the pavements' paving (0.045)
 ## and the promenade's (0.05), the streets cut out of it, so nothing flickers through it at a
-## distance. The squares keep the district's own stone setts (laying big slabs over them read as
-## washed-out patches, worse than the setts: phase 3 part 7's pictures); no grass grows through them.
+## distance. The squares get large worn stone slabs (SQUARE_SET, the same way; part 8: hand-drawn
+## two-tone slabs in part 6 read as washed-out patches, worse than the setts); no grass grows through them.
 const PLAZA_Y := 0.065
 const PLAZA_CELL := 3.0
 const BAY_LINE := Color(0.8, 0.8, 0.76)
@@ -2028,6 +2028,11 @@ const LOT_FAR_LOW := 50.0
 ## How far past the fighting area a car park's asphalt is still laid (seen from in it).
 const PLAZA_FAR := 160.0
 static var _old_plazas := OS.get_environment("WOW_OLD_PLAZAS") == "1"
+## The squares' own paving: large worn stone slabs (part 8; `WOW_OLD_SQUARES=1` leaves the setts).
+const SQUARE_SET := "large_sandstone_blocks_01"
+const SQUARE_METRES := 3.0
+const SQUARE_TINT := Color(0.96, 0.92, 0.86)
+static var _old_squares := OS.get_environment("WOW_OLD_SQUARES") == "1"
 
 
 ## The squares and car parks: [kind ("square" or "parking"), outline, bounds, name]. Read once a map.
@@ -2162,8 +2167,10 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 	var ctr: Vector2 = map._play_centre
 	var c := PLAZA_CELL
 	var lots := {}
+	var squares := {}
 	for e: Array in plazas(map):
-		if e[0] != "parking":
+		var lot: bool = e[0] == "parking"
+		if not lot and (e[0] != "square" or _old_squares):
 			continue
 		var poly: PackedVector2Array = e[1]
 		var box: Rect2 = e[2]
@@ -2210,27 +2217,45 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 				if holed or pieces.is_empty():
 					continue
 				var st: SurfaceTool = null
+				var into: Dictionary = lots if lot else squares
 				if not map.server_only:
 					var key := Vector2i(floori(mid.x / SEA_CHUNK), floori(mid.y / SEA_CHUNK))
-					if not lots.has(key):
-						lots[key] = SurfaceTool.new()
-						(lots[key] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
-					st = lots[key]
+					if not into.has(key):
+						into[key] = SurfaceTool.new()
+						(into[key] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+					st = into[key]
 				for pc: PackedVector2Array in pieces:
 					var area := absf(_ring_area(pc))
-					counts["lot_m2"] = counts.get("lot_m2", 0.0) + area
+					var what := "lot_m2" if lot else "square_m2"
+					counts[what] = counts.get(what, 0.0) + area
 					if st == null:
 						continue
 					var idx := Geometry2D.triangulate_polygon(pc)
 					for i in range(0, idx.size(), 3):
 						_flat_tri(map, st, pc[idx[i]], pc[idx[i + 1]], pc[idx[i + 2]], PLAZA_Y, Color.WHITE)
 			x += c
+	if not squares.is_empty():
+		var slabs := MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_TINT, 0.15, 0.3, Color(0.3, 0.27, 0.23), 0.5)
+		var sq_far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
+		for key: Vector2i in squares:
+			var mi := MeshInstance3D.new()
+			mi.name = "Square_%d_%d" % [key.x, key.y]
+			# (Flat on the ground: its shadow is never seen, and was a draw call in each shadow pass.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(squares[key] as SurfaceTool).set_material(slabs)
+			mi.mesh = (squares[key] as SurfaceTool).commit()
+			mi.visibility_range_end = sq_far
+			mi.visibility_range_end_margin = 10.0
+			map._detail_nodes.append(mi)
+			map.add_child(mi)
 	if not lots.is_empty():
 		var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", CityMap.ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
 		var far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
 		for key: Vector2i in lots:
 			var mi := MeshInstance3D.new()
 			mi.name = "CarPark_%d_%d" % [key.x, key.y]
+			# (Flat on the ground: its shadow is never seen, and was a draw call in each shadow pass.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			(lots[key] as SurfaceTool).set_material(road)
 			mi.mesh = (lots[key] as SurfaceTool).commit()
 			mi.visibility_range_end = far
