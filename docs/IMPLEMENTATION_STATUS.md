@@ -121,7 +121,7 @@ Reports: `world-of-warriors-docs/reports/gulf-phase3-part*.md`. Cloud numbers on
 | Cover on open ground | IMPLEMENTED (bots' use NOT VERIFIED) | Bur Dubai 20 → 67 groups (no cover within 8 m: 9.2% → 4.0%); Deira 6 → 24 (4.1% → 1.9%) |
 | Roof props drawn nearer (220 m on medium) | TESTING (NOT VERIFIED on phone) | Deira lane roof props 22 → 8 dc |
 | All street and lane views under 380 dc | TESTING | LOOK tier 1: Dubai 325/332, Deira 297/352 |
-| Far buildings (HLOD) | IN PROGRESS | the city's own proxy system exists (SkyProxy); measuring a nearer switch for Bur Dubai and Deira |
+| Far buildings (HLOD) | IMPLEMENTED | from the street the houses end at 250 m and the existing SkyProxy proxies take over (no second HLOD system). City meshes -1 to -9 draw calls a view on gl_compatibility; small because occlusion culling already hides most far chunks. Phone frame time NOT VERIFIED (reports/gulf-phase3-part2.md) |
 | Loot and enterable houses (owner's Dec 13 report) | not this area | the lead's code |
 | Wall paint variety | NOT STARTED (parked) | the first try came out grey |
 
