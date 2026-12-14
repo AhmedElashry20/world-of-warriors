@@ -297,6 +297,14 @@ func _run() -> void:
 			r.tdm.clock = minf(r.tdm.clock, 0.5)
 		if t < float(GameState.cli.get("match-every", EVERY)) * (shot + 1):
 			continue
+		# --wow-match-fake-kill: your kills shown (part 47: the banner and the feed's lines), a
+		# headshot before shot 6 and a plain one before shot 7, on the other side's first player.
+		if (shot == 6 or shot == 7) and GameState.cli.has("match-fake-kill"):
+			var foes: Array = r.tdm.teams.keys().filter(func(id: int) -> bool: return r.tdm.enemies(me.peer_id, id))
+			if not foes.is_empty():
+				r.kill_feed.emit(me.peer_id, foes[shot - 6], shot == 6)
+				r._hud._on_hit(shot == 6, true)
+				await get_tree().create_timer(0.45).timeout
 		if shot == BOARD_SHOT:
 			Input.action_press("scoreboard")
 			await get_tree().create_timer(0.6).timeout

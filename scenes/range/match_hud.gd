@@ -14,6 +14,8 @@ const SQUAD := Color("e8b84a")
 const TALK_SHOWN := 300
 const FEED_TIME := 6.0
 const FEED_MAX := 5
+## A new kill line's fade and slide in, seconds.
+const FEED_IN := 0.18
 ## Teammate markers fade out beyond this distance.
 const MARKER_RANGE := 60.0
 
@@ -28,6 +30,9 @@ var _flags_row: HBoxContainer
 ## Hardpoint: who holds the zone and when it moves.
 var _hp_line: Label
 var _feed: VBoxContainer
+## Your own kill under the crosshair (part 47), and your kills this match as it counts them.
+var _kill_banner: KillBanner
+var _my_kills := 0
 var _board: Control
 var _ending: TextureRect
 var _ending_sound: AudioStreamPlayer
@@ -196,6 +201,8 @@ func _ready() -> void:
 	_feed.offset_top = 112
 	_feed.offset_left = 20
 	add_child(_feed)
+	_kill_banner = KillBanner.make()
+	add_child(_kill_banner)
 
 	# Behind the results: the owner's video of the end (soldiers raising their rifles on a rooftop
 	# for a win, smoke settling over a ruined street for a defeat), once, then its last picture.
@@ -409,10 +416,15 @@ func _process_timed(dt: float) -> void:
 				var map: Node = session.get("map")
 				name_label.text = (map as CityMap).place_name(spot, TranslationServer.get_locale().begins_with("ar")) if map is CityMap else ""
 	_fit_feed()
+	if m.phase != TdmMatch.Phase.PLAYING:
+		_my_kills = 0
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)
-		e.modulate.a = clampf(left, 0.0, 1.0)
+		# Fading in over its first moment (part 47), out over its last second.
+		var age: float = float(e.get_meta("age", FEED_IN)) + dt
+		e.set_meta("age", age)
+		e.modulate.a = minf(clampf(left, 0.0, 1.0), clampf(age / FEED_IN, 0.0, 1.0))
 		if left <= 0.0:
 			e.queue_free()
 	# (The results wait for the final killcam.)
@@ -663,6 +675,11 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	if m == null:
 		return
 	var mine := m.team_of(_me())
+	if killer == _me() and victim != killer and m.enemies(killer, victim):
+		# (A client's table can come a moment after the kill: never fewer than one more.)
+		var listed: int = m.stats[_me()][0] if m.stats.has(_me()) else 0
+		_my_kills = maxi(_my_kills + 1, listed)
+		_kill_banner.show_kill(display_name(victim), _my_kills, head)
 	var row := UIKit.hbox(6)
 	# Killer, what it was made with, victim (a headshot marked after the weapon); right to left
 	# in Arabic, the muzzle pointing at the victim.
@@ -693,12 +710,24 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	strip.add_theme_stylebox_override("panel", feed_style(killer == _me() and killer != victim))
 	strip.set_meta("left", FEED_TIME)
+	strip.set_meta("age", 0.0)
 	strip.add_child(row)
 	_feed.add_child(strip)
+	_slide_in(strip)
 	while _feed.get_child_count() > FEED_MAX:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
 		old.queue_free()
+
+
+## A new line slides in from the screen's edge (part 47), once the list has placed it.
+func _slide_in(strip: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(strip) or not strip.is_inside_tree():
+		return
+	var to := strip.position.x
+	strip.position.x = to - 28.0 * size.y / 720.0
+	strip.create_tween().tween_property(strip, "position:x", to, FEED_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## Challenges finished in this match: a gold line each in the feed, with the stars they paid.

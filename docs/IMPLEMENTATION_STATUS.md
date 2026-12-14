@@ -314,7 +314,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
 | End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
 | Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
-| Kill feed polish (phase 11) | NOT STARTED | next |
+| Kill notice and kill feed (phase 11) | IMPLEMENTED, TESTING | part 47; phone NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
 
 | Cover down Al-Rasheed: checkpoint barriers across one lane (a chicane), vendors' goods at the kerb (our fruit stand and seller's table models), a neighbourhood generator; all solid on the server too (BaghdadiStyle.street_cover) | IMPLEMENTED | physics probe at crouch height (tools/tmp, not committed): longest stretch with nothing to hide behind 50 m → 27 m, stretches over 30 m 5 → 0, ground with nothing solid within 4 m 73% → 65%; standing sightline median 107 → 121 m (not cut) |
