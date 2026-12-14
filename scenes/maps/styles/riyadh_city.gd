@@ -531,7 +531,7 @@ static func _lots(map: Node3D) -> Dictionary:
 		var yaw := -(b - a).angle()
 		_box(st, Vector3(mid.x, 0.0, mid.y), Vector3(a.distance_to(b) + LOT_WALL.x, LOT_WALL.y, LOT_WALL.x), yaw, BLOCK_WALL, true)
 	var parts := [[ground, _patch_material()],
-		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.48, 0.4, 0.32))], [st, null]]
+		[ruts, MapKit.ground("dirt", 2.0, "1k", Color(0.8, 0.7, 0.57), 0.45)], [st, null]]
 	for part: Array in parts:
 		var tool: SurfaceTool = part[0]
 		var mesh := tool.commit()
@@ -644,6 +644,12 @@ static func _distance(r: Rect2, p: Vector2) -> float:
 ## the fort or a canopy; nothing standing on a roof in or at the fighting area (no collision).
 const ROOF_CHUNK := 400.0
 const GULF_ROOF_CHUNK := 1000.0
+## (Phase 3, Dec 14: what stands on the roofs (tanks, stair heads, air conditioning units) in its
+## own meshes, a DRESS_CHUNK square each, drawn to DRESS_SEEN from the square's middle: the low
+## tier's camera stops at 260 m, and a 400 m square drew all its tanks for any corner of it in view.
+## The coats stay in ROOF_CHUNK squares, seen to the horizon. Not in Bur Dubai and Deira.)
+const DRESS_CHUNK := 200.0
+const DRESS_SEEN := 400.0
 const ROOF_UP := 0.05
 ## Roof coats by finish ("look"; "" for the real district's), each varied a little house to house.
 const ROOF_COATS := {
@@ -663,6 +669,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		if rs.has("hole"):
 			holes.append(rs["hole"])
 	var tools := {}
+	var dress_tools := {}
 	var mat: Material = MapKit.building("grey_plaster_03", 2.0, "1k")
 	var counts := {"riyadh_roof_coats": 0, "riyadh_stair_heads": 0, "riyadh_roof_acs": 0, "riyadh_far_tanks": 0}
 	# (Bur Dubai and Deira: old town all the way round the creek, a roof chunk in every 400 m square
@@ -759,6 +766,14 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 				_box(st, Vector3(c.x, y, c.y), Vector3(r, 0.01, r), 0.0, YARD, false)
 		if fought:
 			continue
+		if not gulf:
+			var dkey := Vector2i(floori(c.x / DRESS_CHUNK), floori(c.y / DRESS_CHUNK))
+			st = dress_tools.get(dkey)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_material(mat)
+				dress_tools[dkey] = st
 		# The tanks, simply: the near ones (dress) stand round these, as far as they are drawn.
 		var spots: Array = []
 		if b.has("look") and kind in ["house", "commercial"]:
@@ -794,7 +809,29 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		mi.mesh = (tools[key] as SurfaceTool).commit()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
+	for key: Vector2i in dress_tools:
+		var centre := Vector3((float(key.x) + 0.5) * DRESS_CHUNK, 0.0, (float(key.y) + 0.5) * DRESS_CHUNK)
+		var mesh := (dress_tools[key] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		# (Moved to the square's middle: a mesh's visible range is measured to where it stands.)
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i] -= centre
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var moved := ArrayMesh.new()
+		moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		moved.surface_set_material(0, mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "RiyadhRoofDress_%d_%d" % [key.x, key.y]
+		mi.mesh = moved
+		mi.position = centre
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = DRESS_SEEN
+		map.add_child(mi)
 	counts["riyadh_roof_meshes"] = tools.size()
+	counts["riyadh_roof_dress_meshes"] = dress_tools.size()
 	return counts
 
 
@@ -888,3 +925,115 @@ static func _prism(st: SurfaceTool, base: Vector3, r: float, tall: float, col: C
 		_tri(st, a, b, b + up, n, side)
 		_tri(st, a, b + up, a + up, n, side)
 		_tri(st, base + up, a + up, b + up, Vector3.UP, col)
+
+
+## Riyadh's own cover in the fighting area's open squares (phase 3, Dec 14: the owner's brief asks
+## for cover and tactical positions true to each place; city_map's groups are a military sandbag
+## wall, concrete barriers and crates, the same in every city). city_map's _square_cover asks here
+## for each group it sets down, on every machine (the server too): the same spot, the same group.
+## In the old heart round Al-Masmak: a stub of a fallen mud wall, battered as the Najdi walls are,
+## its top broken, a lump of it on the ground; a heap of gravel. Outside it: a half-built wall of
+## cement blocks with its blocks stacked by it, the heap, and one time in two city_map's own.
+## {} for city_map's own. Pieces and boxes as in city_map's COVER_GROUPS.
+const COVER_MUD := {"pieces": [["riyadh_cover_mud_wall", 0.0, 0.0, 0.0, 0.0], ["riyadh_cover_mud_lump", 1.95, 0.0, 0.35, 0.6]],
+	"boxes": [[-0.25, 0.53, 0.0, 2.5, 1.06, 0.52], [1.22, 0.37, 0.0, 0.48, 0.74, 0.5], [1.95, 0.17, 0.35, 0.6, 0.34, 0.5]]}
+const COVER_BLOCKS := {"pieces": [["riyadh_cover_block_wall", 0.0, 0.0, 0.0, 0.0]],
+	"boxes": [[0.0, 0.6, 0.0, 2.45, 1.2, 0.22], [1.8, 0.3, 0.3, 0.84, 0.6, 0.42]]}
+const COVER_HEAP := {"pieces": [["riyadh_cover_heap", 0.0, 0.0, 0.0, 0.0]],
+	"boxes": [[0.0, 0.35, 0.0, 2.6, 0.7, 1.7], [0.0, 0.8, 0.0, 1.3, 0.5, 0.9]]}
+static func cover_group(spot: Vector2, h: int) -> Dictionary:
+	var r := posmod(h / 13, 6)
+	if spot.distance_to(OLD_HEART) < OLD_HEART_R * 0.55:
+		return COVER_MUD if r < 4 else COVER_HEAP
+	if r < 2:
+		return COVER_BLOCKS
+	if r == 2:
+		return COVER_HEAP
+	return {}
+
+
+static var _cover_meshes := {}
+## The meshes of Riyadh's cover, by the names in the groups above; null for another name.
+static func cover_mesh(name: String) -> Mesh:
+	if _cover_meshes.has(name):
+		return _cover_meshes[name]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat: Material
+	match name:
+		"riyadh_cover_mud_wall":
+			# One run of wall, wider at the foot than at the top, its top worn uneven: lumps of it
+			# still standing along the top, the far end fallen lower.
+			_frustum(st, Vector3(-0.25, 0.0, 0.0), Vector2(1.25, 0.28), Vector2(1.22, 0.21), 0.98, Color.WHITE)
+			_frustum(st, Vector3(1.22, 0.0, 0.0), Vector2(0.24, 0.27), Vector2(0.16, 0.2), 0.74, Color.WHITE)
+			for bump: Array in [[-1.05, 0.38, 0.14], [-0.35, 0.3, 0.08], [0.4, 0.42, 0.17]]:
+				_frustum(st, Vector3(bump[0], 0.96, 0.0), Vector2(bump[1], 0.2), Vector2(float(bump[1]) * 0.7, 0.15), bump[2], Color.WHITE)
+			mat = MapKit.pbr("najdi_mud_plaster", 2.2, "1k", Color(0.95, 0.9, 0.84))
+		"riyadh_cover_mud_lump":
+			_frustum(st, Vector3.ZERO, Vector2(0.3, 0.25), Vector2(0.22, 0.17), 0.34, Color.WHITE)
+			mat = MapKit.pbr("najdi_mud_plaster", 2.2, "1k", Color(0.9, 0.84, 0.78))
+		"riyadh_cover_block_wall":
+			# Cement blocks 40 x 20 cm a little apart, six courses, the top one half laid, every other
+			# course set off by half a block; and a stack of them by it.
+			for row in 6:
+				var shift := 0.2 if row % 2 == 1 else 0.0
+				var count := 3 if row == 5 else 6
+				for k in count:
+					var x := -1.2 + 0.2 + k * 0.4 + shift
+					if x > 1.21:
+						continue
+					_box(st, Vector3(x, row * 0.2, 0.0), Vector3(0.195, 0.195, 0.1), 0.0, Color.WHITE, true)
+			for row in 3:
+				for k in 2:
+					for j in 2:
+						_box(st, Vector3(1.6 + k * 0.41, row * 0.2, 0.2 + j * 0.205), Vector3(0.2, 0.195, 0.1), 0.0, Color.WHITE, true)
+			mat = MapKit.pbr("concrete_wall_008", 1.0, "1k", Color(0.78, 0.77, 0.74))
+		"riyadh_cover_heap":
+			# A ring at the foot, one part way up and a small one at the top, each a little uneven.
+			var rings := [[0.0, 1.0], [0.5, 0.72], [0.86, 0.36]]
+			var pts: Array = []
+			for ring: Array in rings:
+				var row: Array[Vector3] = []
+				for k in 10:
+					var a := TAU * k / 10.0
+					var j := 1.0 + 0.08 * sin(a * 3.0 + float(ring[0]) * 5.0)
+					row.append(Vector3(cos(a) * 1.55 * float(ring[1]) * j, float(ring[0]) * (1.0 + 0.05 * cos(a * 2.0)), sin(a) * 1.05 * float(ring[1]) * j))
+				pts.append(row)
+			for i in 2:
+				var lo: Array[Vector3] = pts[i]
+				var hi: Array[Vector3] = pts[i + 1]
+				for k in 10:
+					var m := (k + 1) % 10
+					var n := (lo[k] + lo[m]) * 0.5
+					n.y = 0.7 if i == 0 else 1.6
+					n = n.normalized()
+					_tri(st, lo[k], lo[m], hi[m], n, Color.WHITE)
+					_tri(st, lo[k], hi[m], hi[k], n, Color.WHITE)
+			var top: Array[Vector3] = pts[2]
+			var peak := Vector3(0.0, 0.96, 0.0)
+			for k in 10:
+				_tri(st, top[k], top[(k + 1) % 10], peak, Vector3.UP, Color.WHITE)
+			mat = MapKit.pbr("gravelly_sand", 1.5, "1k", Color(0.8, 0.75, 0.68))
+		_:
+			_cover_meshes[name] = null
+			return null
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, mat)
+	_cover_meshes[name] = mesh
+	return mesh
+
+
+## A block on `base`, `lo` half its width and depth at the foot, `hi` at the top, `tall` high.
+static func _frustum(st: SurfaceTool, base: Vector3, lo: Vector2, hi: Vector2, tall: float, col: Color) -> void:
+	var foot: Array[Vector3] = [base + Vector3(-lo.x, 0.0, -lo.y), base + Vector3(lo.x, 0.0, -lo.y), base + Vector3(lo.x, 0.0, lo.y), base + Vector3(-lo.x, 0.0, lo.y)]
+	var head: Array[Vector3] = [base + Vector3(-hi.x, tall, -hi.y), base + Vector3(hi.x, tall, -hi.y), base + Vector3(hi.x, tall, hi.y), base + Vector3(-hi.x, tall, hi.y)]
+	_tri(st, head[0], head[1], head[2], Vector3.UP, col)
+	_tri(st, head[0], head[2], head[3], Vector3.UP, col)
+	for i in 4:
+		var j := (i + 1) % 4
+		var n := (foot[i] + foot[j]) * 0.5 - base
+		n.y = 0.0
+		n = n.normalized()
+		_tri(st, foot[i], foot[j], head[j], n, col)
+		_tri(st, foot[i], head[j], head[i], n, col)
