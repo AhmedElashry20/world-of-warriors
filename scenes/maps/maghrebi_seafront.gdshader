@@ -38,6 +38,12 @@ uniform float chroma = 0.35;
 // How strongly each set's light and dark shows (paving, masonry, rock, wood): the concrete slabs'
 // own is faint, a pale even tile from a player's eyes without it.
 uniform vec4 contrast = vec4(2.6, 1.3, 1.15, 1.3);
+// How much brighter than its vertex colour each set is drawn (paving, masonry, rock, wood). Before
+// Dec 14 each set's detail was measured against a mean in linear colour while this software GL hands
+// its textures back undecoded: every set came out 2.3 to 2.5 times its colour and flat (M14), and
+// that is the look chosen from the cloud pictures. Now the mean is the texture's own and these gains
+// keep that brightness, with the detail, on any GPU.
+uniform vec4 tone = vec4(2.5, 2.3, 2.45, 2.5);
 // How strong the relief is.
 uniform float relief = 1.0;
 // The relief at all: off on the low tier (a phone's), where the colour's detail alone is read, one
@@ -100,17 +106,17 @@ void fragment() {
 		if (part == 4) {
 			tex = textureGrad(paving_tex, uv, gx, gy).rgb;
 			nm = fine ? textureGrad(paving_nor, uv, gx, gy).rgb : vec3(0.5, 0.5, 1.0);
-			mean = paving_mean;
+			mean = textureLod(paving_tex, vec2(0.5), 10.0).rgb;  // (M14: its own 1x1 mip, as the leaves)
 			rough = 0.82;
 		} else if (part == 3) {
 			tex = textureGrad(stone_tex, uv, gx, gy).rgb;
 			nm = fine ? textureGrad(stone_nor, uv, gx, gy).rgb : vec3(0.5, 0.5, 1.0);
-			mean = stone_mean;
+			mean = textureLod(stone_tex, vec2(0.5), 10.0).rgb;  // (M14: its own 1x1 mip, as the leaves)
 			rough = 0.9;
 		} else if (part == 2) {
 			tex = textureGrad(rock_tex, uv, gx, gy).rgb;
 			nm = fine ? textureGrad(rock_nor, uv, gx, gy).rgb : vec3(0.5, 0.5, 1.0);
-			mean = rock_mean;
+			mean = textureLod(rock_tex, vec2(0.5), 10.0).rgb;  // (M14: its own 1x1 mip, as the leaves)
 			rough = 0.92;
 		} else if (part == 6) {
 			// (A crown's normals are smooth, each corner its own: one plane a corner smeared the leaves
@@ -128,14 +134,15 @@ void fragment() {
 		} else {
 			tex = textureGrad(wood_tex, uv, gx, gy).rgb;
 			nm = fine ? textureGrad(wood_nor, uv, gx, gy).rgb : vec3(0.5, 0.5, 1.0);
-			mean = wood_mean;
+			mean = textureLod(wood_tex, vec2(0.5), 10.0).rgb;  // (M14: its own 1x1 mip, as the leaves)
 			rough = 0.8;
 		}
 		float lum = dot(tex, vec3(0.2126, 0.7152, 0.0722));
 		float lum_mean = dot(mean, vec3(0.2126, 0.7152, 0.0722));
 		float lit = max(1.0 + (lum / lum_mean - 1.0) * c, 0.15);
 		vec3 shade = clamp(mix(vec3(lit), tex / max(mean, vec3(0.01)), chroma), vec3(0.0), vec3(2.5));
-		ALBEDO = clamp(base * shade, vec3(0.0), vec3(1.0));
+		float gain = part == 6 ? 1.0 : (part == 4 ? tone.x : (part == 3 ? tone.y : (part == 2 ? tone.z : tone.w)));
+		ALBEDO = clamp(base * shade * gain, vec3(0.0), vec3(1.0));
 		// (Darker and deeper in the scan's pits and seams: rougher there.)
 		rough = clamp(rough + (lum_mean - lum) * 0.6, 0.55, 1.0);
 		NORMAL_MAP = nm;

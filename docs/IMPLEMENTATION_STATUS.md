@@ -888,3 +888,55 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Leaf texture on the boulevard trees' crowns | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
 
+## Maghrebi district part 11: the same seafront on any GPU (2026-12-14)
+
+Part 10 found that this software GL returns the seafront's compressed textures undecoded (M14). The seafront
+shader set each set's detail against a mean measured in linear colour, so in the cloud every set came out 2.3 to
+2.5 times its colour and nearly flat (the paving's detail clamped away), while a phone whose GPU decodes the
+textures would draw the same streets at about 1x: darker than every cloud picture the owner chose from. An offline
+model of the shader over the four textures gives: cloud 2.50 / 2.30 / 2.48 / 2.50, decoding GPU 1.00 / 1.04 /
+1.02 / 1.02 (paving, stone, rock, wood). Now each set takes its mean from its own 1x1 mip (as the leaves in part 10),
+and a per-set gain (`tone`, 2.5 / 2.3 / 2.45 / 2.5) keeps the cloud pictures' brightness. On the cloud renderer
+nothing visible changes (mean pixel difference 0.03 to 0.31 of 255 over six views); on a GPU that decodes, the
+seafront should now match the pictures. Not verifiable here: NOT VERIFIED on phone.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc): no geometry change.
+
+| View | Before | After |
+|---|---|---|
+| Tripoli corniche | 250 dc / 470k | 269 dc / 500k |
+| Tripoli corniche_sea | 257 dc / 486k | 244 dc / 481k |
+| Tripoli blvd_kiosk | 252 dc / 521k | 232 dc / 502k |
+| Algiers blvd_a | 201 dc / 499k | 194 dc / 485k |
+| Algiers martyrs | 245 dc / 529k | 257 dc / 539k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Seafront sets' own mean and brightness gain | TESTING (cloud), NOT VERIFIED on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 12: leaves on the planters' shrubs (2026-12-14)
+
+The clipped shrubs in the concrete planters on the corniche, the boulevards and the open ground (cover pieces,
+part of phase 3's cover work) were smooth plain green, the largest flat surface a player crouching behind one sees.
+They now take the same leaf texture as the street trees (part 10): `SHRUB` carries the leaves' vertex alpha 0.3.
+One constant; no new meshes or draws.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Tripoli blvd_kiosk | 232 dc / 502k | 244 dc / 513k |
+| Tripoli blvd_column | 195 dc / 465k | 179 dc / 447k |
+| Tripoli corniche | 269 dc / 500k | 249 dc / 470k |
+| Tripoli corniche_sea | 244 dc / 481k | 249 dc / 477k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Leaf texture on the planters' shrubs | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+
