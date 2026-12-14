@@ -13,7 +13,7 @@ anywhere in the game: weapons are shown by icon only.
 | Shotgun pellets | `WeaponSim.pellet_pattern` (a centre and a ring) | done |
 | Semi or automatic | `WeaponData.automatic` | done; modes per kind from `data/weapons/fire_modes.json`, burst and a switch (gap 3, done) |
 | ADS, reload, switching | `WeaponSim`, `Loadout` (equip time, reload partial/empty/per round, sprint-out) | done |
-| Attachments | `core/net/attachments.gd` (suppressor, compensator, extended magazine, vertical grip as bits) | done; numbers in `data/weapons/attachments.json` (gap 1, done) |
+| Attachments | `core/net/attachments.gd` (suppressor, compensator, extended magazine, vertical grip as bits) | done; numbers in one Resource file each, `data/weapons/attachments/<id>.tres` (AttachmentData; was attachments.json until part 12), laser added in part 12 |
 | Armour | `NetPlayer` vest and helmet, 3 levels each, share taken off and wear per hit | done; armour piercing per kind from `data/weapons/armour_piercing.json` (gap 2, done) |
 | Server authority | damage, falloff and armour on the server (`range.gd`), the client predicts | done |
 | Bots | the player's exact damage, rate and recoil (touch recoil when a person plays by touch) | done Dec 13 |

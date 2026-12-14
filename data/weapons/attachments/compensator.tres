@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttachmentData" format=3]
+
+[ext_resource type="Script" path="res://core/net/attachment_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "compensator"
+bit = 2
+slot = "muzzle"
+socket = "muzzle"
+picture = "item_suppressor"
+kick_up_kept = 0.75
+kick_side_kept = 0.75

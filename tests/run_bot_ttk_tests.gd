@@ -104,9 +104,17 @@ func _trial(brain: Variant, me: Node3D, line: Array, dist: float, taken: Array) 
 	brain.body.velocity = Vector3.ZERO
 	brain.body.hp = brain.body.MAX_HP
 	brain.body.loadout.refill()
+	# Bare guns every trial: an attachment the bot picked up on the range between trials (a laser
+	# narrows its hip fire) would make a later level look faster than it is.
+	for w: Variant in brain.body.loadout.weapons:
+		if w.mods != 0:
+			print("    (the bot had picked up attachments %d: taken off)" % w.mods)
+			w.mods = 0
 	brain.body.loadout.grenades = 0
 	brain.body.loadout.flashes = 0
 	brain.body.loadout.smokes = 0
+	if OS.has_environment("WOW_TTK_DEBUG"):
+		print("    bot holds %s (skill %.2f)" % [brain.body.weapon.data.id, brain.skill])
 	brain.target = null
 	brain._set_state(0)
 	brain._cover = Vector3.INF

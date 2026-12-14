@@ -64,7 +64,7 @@ static func row_at(y: float, s: float) -> int:
 static func picture_file(kind: int, level: int) -> String:
 	if kind == 115:
 		# An attachment: `level` is its bit (Attachments).
-		var an: String = {1: "item_suppressor", 2: "item_suppressor", 4: "item_mag_extended", 8: "item_foregrip"}.get(level, "")
+		var an: String = Attachments.of(level).picture if level in Attachments.IDS else ""
 		return PICTURES + an + ".png" if an != "" and ResourceLoader.exists(PICTURES + an + ".png") else ""
 	var lv := clampi(level, 1, 3)
 	var name: String = {

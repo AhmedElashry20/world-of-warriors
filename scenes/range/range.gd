@@ -215,7 +215,7 @@ const COMPASSES := 3
 ## grip), its bit in the pickup's "reserve". Taken, it goes on a carried long gun that has that slot
 ## free (the one in the hands first); none free: left lying (PUBG's).
 const KIND_ATTACH := 115
-const ATTACH_BITS := [Attachments.SUPPRESSOR, Attachments.COMPENSATOR, Attachments.EXTENDED, Attachments.GRIP]
+const ATTACH_BITS := Attachments.BITS
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH,
 	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS, KIND_COMPASS, KIND_ATTACH]
 const MEDKIT_HEAL := 60.0
@@ -4693,7 +4693,7 @@ static func attach_target(lo: Loadout, bit: int) -> WeaponSim:
 	for i: int in [lo.primary, lo.primary2]:
 		if i >= 0 and i != 1 and not i in order:
 			order.append(i)
-	var slot_bits := Attachments.MUZZLE if bit & Attachments.MUZZLE else bit
+	var slot_bits := Attachments.slot_bits(bit)
 	for i in order:
 		if i < lo.weapons.size() and lo.weapons[i].mods & slot_bits == 0:
 			return lo.weapons[i]
