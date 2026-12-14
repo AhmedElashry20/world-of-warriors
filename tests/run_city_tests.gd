@@ -765,7 +765,18 @@ func _baghdad_shops_open(c: Node, name: String) -> void:
 ## the street side (it does not show the room behind the wall); out in the open it sits well back
 ## over the shoulder.
 func _tpp_by_wall(c: Node, name: String) -> void:
-	var sh: Array = c.shelters()
+	# (A house's doorway in a wall: not a modern tower's lobby, whose front is open, nothing
+	# across it, so the camera backs into the lobby as into a street; gulf_modern part 18.)
+	var sh: Array = []
+	for s: Array in c.shelters():
+		var q: Vector3 = s[1][-1]
+		var in_lobby := false
+		for lob: PackedVector2Array in c.lobbies:
+			if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), lob):
+				in_lobby = true
+				break
+		if not in_lobby:
+			sh.append(s)
 	if sh.is_empty():
 		return
 	var o: Vector3 = sh[0][1][-2]
