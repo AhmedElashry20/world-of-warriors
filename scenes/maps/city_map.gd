@@ -466,9 +466,10 @@ func _build_lap(step: String) -> void:
 ## read by the workers): the frame's face painted flat on the wall, no reveals, edges or glazing
 ## bars. About forty triangles a window were the most of a street view's on the owner's low-end
 ## phone (Abu Dhabi: 10.5 million in its windows, the ones near drawn in full, Dec 14); up there,
-## from the street, their depth is a few pixels. Medium and up keep them all.
+## from the street, their depth is a few pixels. Medium and up keep them all. (From the second storey
+## since part 16: from 15 m it was; the street's own shop floor keeps its full frames.)
 var _plain_high := false
-const PLAIN_FROM := 15.0
+const PLAIN_FROM := 7.0
 func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()

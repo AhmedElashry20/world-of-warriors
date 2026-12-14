@@ -293,7 +293,7 @@ func test_plain_high_windows() -> void:
 	var n_flat := (flat.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	check(n_flat == 10 and n_full >= 28, "a plain window high up: %d triangles where the full one has %d" % [n_flat, n_full])
 	check(not c._plain_high, "off unless the modern style is built on the low tier")
-	check(CityMap.PLAIN_FROM >= 12.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
+	check(CityMap.PLAIN_FROM >= 6.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
 	c.free()
 
 
