@@ -116,14 +116,18 @@ const VIEWS := {
 		["corniche_side", "beside", "Beach Road", [0.705, 24.0, 1.7]],
 		["corniche_sea", "beside", "Beach Road", [0.74, -30.0, 1.7]],
 		# (On the promenade by the sea wall, along it; from the rocks; the old harbour's quay.)
-		["seawall", "point", "", [300.0, -684.0, 1.7, 230.0, -766.0]],
-		["seawall2", "point", "", [380.0, -656.0, 1.7, 440.0, -705.0]],
-		["seawall_rocks", "point", "", [262.0, -738.0, 3.0, 300.0, -690.0]],
-		["harbour", "point", "", [430.0, -560.0, 1.7, 380.0, -505.0]],
-		["harbour_boats", "point", "", [468.0, -549.0, 2.2, 505.0, -515.0]],
+		["seawall", "point", "", [300.0, 1.7, -684.0, 230.0, 1.7, -766.0]],
+		["seawall2", "point", "", [380.0, 1.7, -656.0, 440.0, 1.7, -705.0]],
+		["seawall_rocks", "point", "", [262.0, 3.0, -738.0, 300.0, 1.0, -690.0]],
+		["seawall_nest", "point", "", [321.68, 1.7, -655.2, 326.5, 0.4, -663.7]],
+		["harbour", "point", "", [430.0, 1.7, -560.0, 380.0, 1.7, -505.0]],
+		["harbour_boats", "point", "", [468.0, 2.2, -549.0, 505.0, 1.0, -515.0]],
 	],
 	"algiers": [
 		["plane_high", "plane", "", [700.0, 600.0]],
+		# (Along two boulevards' pavements, past their planters.)
+		["blvd_a", "point", "", [500.4, 1.7, -1.09, 501.6, 1.0, 22.88]],
+		["blvd_b", "point", "", [-6.62, 1.7, 142.89, -4.87, 1.0, 166.83]],
 		["plane_low", "plane", "", [420.0, 260.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["hamidouche", "street", "نهج سيدي إدريس حميدوش", 0.5],

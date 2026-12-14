@@ -301,3 +301,50 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Settings: match view (third / first person) | IMPLEMENTED, TESTING | part 40 |
 | Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
+
+## Maghrebi district part 2: cover on the walks (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why: CityMap's shared cover groups go only on open ground away from streets and water, so Tripoli's corniche and both
+cities' boulevards had no cover but benches (0.9 m), kiosks and tree trunks (0.4 m wide, which hide no one).
+`seafront()` now reports how far one walks along them with nothing to crouch behind (`open_run_*` on the sea
+promenade, `blvd_gap_*` along each boulevard pavement; a gap ends at cover, a side street, a house or the paving's
+end).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, plus two broken views fixed and three added in `tools/spot_shots.gd`):
+- A cast-concrete planter (1.4 × 0.95 × 1.2 m, shrub on top, solid) toward the land halfway between two promenade
+  benches, so the walk never runs more than about 9 m open and the view down it is broken.
+- A sandbag nest (a 2.8 m wall 1.05 m high facing the sea, two 1.4 m wings back to the land, solid) across a wide
+  promenade about every 150 m.
+- A square planter (1.2 × 0.9 m, solid) in the boulevard tree row halfway between every other pair of trees (about
+  18 m apart); where a pavement has gone 24 m with none (by doors, on a narrow pavement), a smaller one at the next
+  piece with room, not before a door or on a car.
+- Cover is drawn with the ground (to the tier's detail distance), not with the small furniture (half that), so a player
+  crouched behind it is never seen hiding behind nothing.
+- `tools/spot_shots.gd`: Tripoli's five sea-wall/harbour `point` views were in an older 5-number form the shared
+  `point` view no longer reads (they failed with "Out of bounds get index 5"); converted. Added `seawall_nest` (Tripoli)
+  and `blvd_a`, `blvd_b` (Algiers). `WOW_OLD_COVER=1` builds the map without the new cover, for before/after runs.
+
+Measured (same command as part 1, `WOW_SPOT_MS=1`, before = `WOW_OLD_COVER=1` on the same build):
+
+| City | Longest open walk before → after | Mean open stretch before → after | New cover |
+|---|---|---|---|
+| Tripoli corniche (sea promenade) | 21 m → 9 m | 17.6 m → 8.6 m | 23 planters, 4 sandbag nests |
+| Tripoli boulevards | 246 m → 54 m | 71.8 m → 14.9 m | 39 planters |
+| Algiers boulevards (no sea promenade in the play area) | 246 m → 96 m | 41.4 m → 13.6 m | 134 planters |
+
+Cost: Tripoli 19 views 7,615k → 7,636k primitives (+0.3%), mean draw calls 163 → 162, mean render 175.5 → 172.6 ms;
+Algiers 14 views 6,406k → 6,439k (+0.5%), draw calls 164 → 164, 186.7 → 187.5 ms (software GL, relative; ±10 ms and
+±25 draw calls are run-to-run noise, see M5). The longest gaps left (54 m, 96 m) run along shop rows, where doors line
+the pavement and a planter would block one; the doorways are the cover there.
+
+Screenshots (real renders, before above, after below): `world-of-warriors-renders/tripoli/tripoli_phase3_cover_{nest,promenade}_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_cover_boulevard_before_after.jpg`.
+
+| Item | Status |
+|---|---|
+| Cover on the corniche and boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Sightlines: long views down the corniche broken by planters; boulevards still long open views above 1 m | IMPLEMENTED for the corniche; boulevards OPEN |
+| Interiors | NOT STARTED here: shared `furniture.gdshader` code (KNOWN_ISSUES M3) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |

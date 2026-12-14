@@ -759,6 +759,17 @@ const ROCKS := [Color(0.4, 0.38, 0.35, 0.4), Color(0.47, 0.44, 0.4, 0.4), Color(
 const LAMP_IRON := Color(0.1, 0.16, 0.13)
 const BENCH_WOOD := Color(0.5, 0.33, 0.2, 0.2)
 const BIN_GREEN := Color(0.18, 0.36, 0.25)
+## Cover on the walks (Dec 14): a cast-concrete planter (its stone part) with a clipped shrub, and
+## now and then a sandbag nest the army left on the corniche.
+const PLANTER := Color(0.6, 0.58, 0.54, 0.6)
+const PLANTER_SOIL := Color(0.2, 0.15, 0.11)
+const SHRUB := Color(0.2, 0.33, 0.15)
+const SANDBAG := Color(0.6, 0.53, 0.38)
+const PLANTER_SIZE := Vector3(1.4, 0.95, 1.2)
+const NEST_W := 2.8
+const NEST_WING := 1.4
+const NEST_H := 1.05
+static var _old_cover := OS.get_environment("WOW_OLD_COVER") == "1"
 const KIOSK_PAINT := [[Color(0.92, 0.9, 0.84), Color(0.14, 0.42, 0.6)], [Color(0.9, 0.86, 0.74), Color(0.2, 0.45, 0.3)],
 	[Color(0.95, 0.93, 0.88), Color(0.62, 0.18, 0.14)]]
 const PLASTIC := [Color(0.94, 0.94, 0.92), Color(0.75, 0.15, 0.12), Color(0.16, 0.32, 0.62), Color(0.94, 0.94, 0.92)]
@@ -794,7 +805,11 @@ static func _chunk_tool(tools: Dictionary, mid: Vector2) -> SurfaceTool:
 
 
 static func seafront(map: CityMap) -> Dictionary:
-	var counts := {"wall_m": 0.0, "quay_m": 0.0, "benches": 0, "lamps": 0, "kiosks": 0, "boats": 0, "rocks": 0, "paved_m": 0.0, "trees": 0}
+	var counts := {"wall_m": 0.0, "quay_m": 0.0, "benches": 0, "lamps": 0, "kiosks": 0, "boats": 0, "rocks": 0, "paved_m": 0.0, "trees": 0,
+		"open_run_max_m": 0.0, "open_run_mean_m": 0.0}
+	# (The promenade's longest stretch with nothing to crouch behind, and the mean stretch: a player
+	# caught on it runs that far under fire.)
+	var runs: Array[float] = []
 	var segs: Array = CityMap.GulfStyle._street_segments(map, map._play_centre, map.area_half * 1.5 + 80.0)
 	var body := StaticBody3D.new()
 	body.name = "Seafront"
@@ -811,6 +826,7 @@ static func seafront(map: CityMap) -> Dictionary:
 		var harbour := area < HARBOUR_AREA
 		var carry := 0.0
 		var k := 0
+		var run := 0.0
 		for i in ring.size():
 			var a := ring[i]
 			var b := ring[(i + 1) % ring.size()]
@@ -825,22 +841,31 @@ static func seafront(map: CityMap) -> Dictionary:
 				t += SEA_STEP
 				var mid := (p0 + p1) * 0.5
 				if absf(mid.x - map._play_centre.x) > reach or absf(mid.y - map._play_centre.y) > reach:
+					run = _end_run(runs, run)
 					continue
 				var n := Vector2(-d.y, d.x)
 				if map._in_water(mid + n * 2.0):
 					n = -n
 				if map._in_water(mid + n * 2.0) or not map._in_water(mid - n * 2.0):
+					run = _end_run(runs, run)
 					continue
 				if CityMap.GulfStyle._near_street(segs, mid + n * 1.5, 0.5) or map._in_building(mid + n * 1.5):
+					run = _end_run(runs, run)
 					continue
 				k += 1
 				var hp := posmod(hash(Vector2i(roundi(mid.x * 2.0), roundi(mid.y * 2.0))), 1000003)
 				var st: SurfaceTool = null if map.server_only else _chunk_tool(tools, mid)
 				if harbour:
 					_quay_piece(map, st, body, p0, p1, d, n, k, hp, counts)
+				elif _sea_piece(map, st, body, segs, p0, p1, d, n, k, hp, counts):
+					run = _end_run(runs, run)
 				else:
-					_sea_piece(map, st, body, segs, p0, p1, d, n, k, hp, counts)
+					run += SEA_STEP
 			carry = length - t
+		_end_run(runs, run)
+	for r: float in runs:
+		counts["open_run_max_m"] = maxf(counts["open_run_max_m"], r)
+		counts["open_run_mean_m"] += r / runs.size()
 	_boulevards(map, tools, body, segs, counts)
 	if map.server_only:
 		return counts
@@ -945,8 +970,16 @@ static func _solid(body: StaticBody3D, at: Vector3, size: Vector3, yaw: float) -
 
 
 ## A piece of the open sea's bank: the wall, its coping and railing, the rocks, the promenade.
+## A promenade's open stretch ended (by cover, a street, a house or the area's edge): kept, if any.
+static func _end_run(runs: Array[float], run: float) -> float:
+	if run > 0.0:
+		runs.append(run)
+	return 0.0
+
+
+## True where the piece has something a player can crouch behind (a bench, a kiosk).
 static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: Array, p0: Vector2, p1: Vector2,
-		d: Vector2, n: Vector2, k: int, hp: int, counts: Dictionary) -> void:
+		d: Vector2, n: Vector2, k: int, hp: int, counts: Dictionary) -> bool:
 	var mid := (p0 + p1) * 0.5
 	var d3 := Vector3(d.x, 0.0, d.y)
 	var n3 := Vector3(n.x, 0.0, n.y)
@@ -960,9 +993,11 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 		w -= 0.5
 	# Benches toward the sea, a lamp, a bin (solid where they stand).
 	var back := COPING_W + w
+	var cover := false
 	if k % 8 == 0 and w >= 3.0:
 		_solid(body, _v3(mid + n * (COPING_W + 1.6), 0.45), Vector3(1.9, 0.9, 0.6), yaw + PI * 0.5)
 		counts["benches"] += 1
+		cover = true
 	if k % 10 == 5:
 		_solid(body, _v3(mid + n * (back - 0.35), 2.0), Vector3(0.2, 4.0, 0.2), yaw)
 		counts["lamps"] += 1
@@ -973,8 +1008,26 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 	if kiosk:
 		_solid(body, _v3(kc, 1.35), Vector3(2.6, 2.7, 2.6), yaw)
 		counts["kiosks"] += 1
+		cover = true
+	# A planter toward the land halfway between two benches (so the walk is never more than about
+	# 9 m without something to crouch behind, and the long view down it is broken), and every 150 m
+	# or so a sandbag nest across the middle of a wide walk, open toward the land.
+	var planter := not _old_cover and k % 8 == 4 and w >= 3.5 and not kiosk
+	var pc := mid + n * (back - 0.2 - PLANTER_SIZE.z * 0.5)
+	if planter:
+		_solid(body, _v3(pc, PLANTER_SIZE.y * 0.5), Vector3(PLANTER_SIZE.z, PLANTER_SIZE.y, PLANTER_SIZE.x), yaw)
+		counts["planters"] = counts.get("planters", 0) + 1
+		cover = true
+	var nest := not _old_cover and k % 50 == 30 and w >= 4.0
+	var nc := mid + n * (COPING_W + 1.5)
+	if nest:
+		_solid(body, _v3(nc, NEST_H * 0.5), Vector3(0.6, NEST_H, NEST_W), yaw)
+		for side: float in [-1.0, 1.0]:
+			_solid(body, _v3(nc + d * side * (NEST_W * 0.5 - 0.3) + n * (NEST_WING * 0.5), NEST_H * 0.5), Vector3(NEST_WING, NEST_H, 0.6), yaw)
+		counts["nests"] = counts.get("nests", 0) + 1
+		cover = true
 	if st == null:
-		return
+		return cover
 	# The wall's face into the water, the coping's top and its land-side lip.
 	var w0 := p0 - n * 0.05
 	var w1 := p1 - n * 0.05
@@ -1024,12 +1077,54 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 		_box(map, _p(st), _v3(bin, y + 0.8), d3, n3, Vector3(0.5, 0.06, 0.5), BIN_GREEN.darkened(0.3))
 		if (hp / 7) % 3 == 0:
 			_bag(map, _p(st), _v3(bin + n * 0.5 + d * 0.2, y), 0.22, Color(0.1, 0.1, 0.1))
+	# (Cover is drawn with the ground, as far as it, not with the small furniture: a player crouched
+	# behind it is seen from as far as the ground is, and must not seem to hide behind nothing.)
+	if planter:
+		_planter(map, st, pc, d3, n3, PLANTER_SIZE, hp)
+	if nest:
+		_sandbag_nest(map, st, nc, d3, n3, hp)
 	if kiosk:
 		_kiosk(map, _p(st), kc, d3, n3, hp)
 		# Its plastic tables out on the promenade toward the sea.
 		for j in 2:
 			var tc := mid + d * (float(j) * 2.6 - 1.3 + 0.0) + n * (COPING_W + w * 0.5)
 			_table(map, _p(st), tc, d3, n3, hp + j * 31, j == 0)
+	return cover
+
+
+## A cast-concrete planter `size` (along, up, out) on `at`: its chamfered lip, the soil and a clipped
+## shrub in it.
+static func _planter(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3, size: Vector3, hp: int) -> void:
+	var c := _v3(at, 0.04)
+	_box(map, st, c, d3, n3, Vector3(size.x, size.y - 0.1, size.z), PLANTER)
+	_box(map, st, c + Vector3.UP * (size.y - 0.1), d3, n3, Vector3(size.x + 0.08, 0.1, size.z + 0.08), PLANTER.lightened(0.08))
+	_box(map, st, c + Vector3.UP * (size.y - 0.06), d3, n3, Vector3(size.x - 0.2, 0.08, size.z - 0.2), PLANTER_SOIL)
+	var r := minf(size.x, size.z) * (0.42 + float(hp % 9) / 100.0)
+	_clump(map, st, c + Vector3.UP * (size.y + r * 0.35), r, SHRUB.lightened(float(hp % 5) * 0.02))
+
+
+## A sandbag nest across the walk: a wall NEST_W long facing the sea and two wings back toward the
+## land (`n3`), four courses of bags laid like bricks, each course a little in from the one under it.
+static func _sandbag_nest(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3, hp: int) -> void:
+	const BAG := Vector3(0.56, 0.26, 0.36)
+	var base := _v3(at, 0.04)
+	for row in 4:
+		var y := row * (NEST_H / 4.0)
+		var inset := row * 0.03
+		var shift := 0.0 if row % 2 == 0 else BAG.x * 0.5
+		# The front wall, along d3.
+		var count := floori((NEST_W - shift) / BAG.x)
+		for j in count:
+			var along := -NEST_W * 0.5 + shift + BAG.x * (j + 0.5)
+			var tone := SANDBAG.darkened(float((hp + row * 7 + j * 3) % 5) * 0.03)
+			_box(map, st, base + d3 * along + n3 * inset + Vector3.UP * y, d3, n3, Vector3(BAG.x - 0.03, BAG.y - 0.01, BAG.z), tone)
+		# The wings, along n3.
+		for side: float in [-1.0, 1.0]:
+			var foot := base + d3 * side * (NEST_W * 0.5 - BAG.z * 0.5 - inset)
+			for j in floori((NEST_WING - shift) / BAG.x):
+				var out := BAG.z * 0.5 + shift + BAG.x * (j + 0.5)
+				var tone := SANDBAG.darkened(float((hp + row * 5 + j) % 5) * 0.03)
+				_box(map, st, foot + n3 * out + Vector3.UP * y, n3, d3, Vector3(BAG.x - 0.03, BAG.y - 0.01, BAG.z), tone)
 
 
 ## A broken rock in the water: a squat, uneven eight-sided lump, its top `r` up out of the water.
@@ -1278,6 +1373,7 @@ static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all
 			continue
 		var pts: Array = s["pts"]
 		var run := 0.0
+		var gaps := [0.0, 0.0]
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
@@ -1294,17 +1390,43 @@ static func _boulevards(map: CityMap, tools: Dictionary, body: StaticBody3D, all
 				run += SEA_STEP
 				if not _in_area(map, mid):
 					continue
-				for side: float in [-1.0, 1.0]:
-					var n := Vector2(-d.y, d.x) * side
-					_side_piece(map, tools, body, segs, p0, p1, d, n, width * 0.5, run, counts)
+				for j in 2:
+					var n := Vector2(-d.y, d.x) * (-1.0 if j == 0 else 1.0)
+					# (How far along the paving one walks with nothing to crouch behind: ended by cover
+					# and by the paving's end, where a house or a side street is.)
+					var got := _side_piece(map, tools, body, segs, p0, p1, d, n, width * 0.5, run, counts, gaps[j] >= OVERDUE)
+					if got == 0:
+						gaps[j] += SEA_STEP
+					else:
+						_end_gap(counts, gaps[j])
+						gaps[j] = 0.0
+		for j in 2:
+			_end_gap(counts, gaps[j])
+	if counts.get("blvd_gaps", 0) > 0:
+		counts["blvd_gap_mean_m"] = snappedf(counts["blvd_gap_sum"] / counts["blvd_gaps"], 0.1)
+	counts.erase("blvd_gap_sum")
 
 
+## How long a walk may go without cover before a planter goes in wherever it can (by a door or on a
+## narrow pavement the even spacing skips).
+const OVERDUE := 24.0
+
+
+static func _end_gap(counts: Dictionary, gap: float) -> void:
+	if gap <= 0.0:
+		return
+	counts["blvd_gap_max_m"] = maxf(counts.get("blvd_gap_max_m", 0.0), gap)
+	counts["blvd_gap_sum"] = counts.get("blvd_gap_sum", 0.0) + gap
+	counts["blvd_gaps"] = counts.get("blvd_gaps", 0) + 1
+
+
+## -1 where no paving is laid, 1 where the piece has cover (a planter), 0 otherwise.
 static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, segs: Array, p0: Vector2, p1: Vector2,
-		d: Vector2, n: Vector2, half: float, run: float, counts: Dictionary) -> void:
+		d: Vector2, n: Vector2, half: float, run: float, counts: Dictionary, overdue := false) -> int:
 	var mid := (p0 + p1) * 0.5
 	var edge := mid + n * (half + 0.1)
 	if map._in_water(edge) or map._in_building(edge):
-		return
+		return -1
 	# How deep the ground is to the houses (or another street, or the water).
 	var deep := 0.0
 	while deep < BOULEVARD_DEEP:
@@ -1313,7 +1435,7 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, seg
 			break
 		deep += 0.5
 	if deep < 1.0:
-		return
+		return -1
 	var hp := posmod(hash(Vector2i(roundi(mid.x * 2.0 + n.x * 7.0), roundi(mid.y * 2.0 + n.y * 7.0))), 1000003)
 	var tree := deep >= ROW_ROOM and fposmod(run, TREE_STEP) < SEA_STEP - 0.01
 	var tc := edge + n * 1.1
@@ -1322,9 +1444,24 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, seg
 	if tree:
 		_solid(body, Vector3(tc.x, 1.5, tc.y), Vector3(0.4, 3.0, 0.4), 0.0)
 		counts["trees"] += 1
+	# A square planter in the tree row halfway between every other pair of trees (a trunk hides no
+	# one): about every 18 m.
+	# Where a walk has gone OVERDUE without one, a smaller planter goes in at the next piece with room,
+	# a little along from a door it would block.
+	var planter := not _old_cover and deep >= ROW_ROOM + 0.5 and fposmod(run - TREE_STEP * 0.5, TREE_STEP * 2.0) < SEA_STEP - 0.01
+	var size := Vector3(1.2, 0.9, 1.2)
+	if not planter and overdue and not tree and not _old_cover and deep >= 2.4:
+		planter = true
+		size = Vector3(1.2, 0.9, 0.9 if deep < ROW_ROOM + 0.5 else 1.2)
+	var pc := edge + n * (0.2 + size.z * 0.5) if size.z < 1.2 else tc
+	if planter and (map._by_a_door(pc) or map._in_a_car(pc, 1.0) or map._door_distance(pc + n * 1.5) < 2.0):
+		planter = false
+	if planter:
+		_solid(body, Vector3(pc.x, 0.45, pc.y), Vector3(size.z, 0.9, size.x), atan2(d.x, d.y))
+		counts["blvd_planters"] = counts.get("blvd_planters", 0) + 1
 	counts["paved_m"] += SEA_STEP
 	if map.server_only:
-		return
+		return 1 if planter else 0
 	var st := _chunk_tool(tools, mid)
 	# The paving from the road's edge to the houses (a little short of the walls, under their steps).
 	var e0 := p0 + n * (half + 0.1)
@@ -1340,6 +1477,9 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, seg
 		map._tri(st, _v3(e0 + f0, y), _v3(e1 + f1, y), _v3(e0 + f1, y), col)
 	if tree:
 		_street_tree(map, st, tc, hp)
+	if planter:
+		_planter(map, st, pc, Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), size, hp)
+	return 1 if planter else 0
 
 
 ## A street tree: its square pit, a leaning trunk forking into two limbs, and three clumps of leaves.

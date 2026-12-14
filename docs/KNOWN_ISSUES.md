@@ -175,6 +175,8 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M4 | `SkyProxy` far city costs up to 128k triangles in street views (castle, arch_up) | OPEN (shared code, lead) | ablation |
 | M5 | An unnamed dynamic node (`@Node3D@` with about 120 mesh children, 22k triangles, ~120 draw calls) shows in some views and not others | OPEN, cause not identified | ablation, Tripoli shatt and arch_up (after run) |
 | M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |
+| M7 | Boulevard pavements in front of shop rows still run up to 54 m (Tripoli) and 96 m (Algiers) with no cover but doorways: planters are kept off doors | OPEN (design) | `blvd_gap_max_m` in `SPOT seafront`, part 2 |
+| M8 | Boulevards are long straight views above 1 m: planters hide a crouching player but break no standing sightline | OPEN | part 2 screenshots `algiers_phase3_cover_boulevard` |
 
 Each team part adds its own section; append, don't rewrite.
 
