@@ -7827,12 +7827,19 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## `vary`: each instance's colour darkened or warmed by up to this share (from its position), so a
 ## row of palms or a field of tufts is not one copy over and over.
 ## `colours`: each instance's colour, given (overrides `vary`).
+const LOW_CELL_FROM := 150.0
 func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
 	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
 	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few. Bur
 	# Dubai's and Deira's palm-lined streets the same: 51 draw calls of palm trunks in one view.)
 	if cell == CHUNK and String(data.get("style", "")) in ["gulf_modern", "gulf"]:
 		cell = MODERN_CHUNK
+	# (On the low tier what is drawn far (palms, lamps, trees: LOW_CELL_FROM on) in squares twice as
+	# wide, each reaching as much further as its middle moved off (as the grown cities' palms): a
+	# Cairo view after the jump drew some 90 batches of palms and street things, Dec 15.)
+	elif cell == CHUNK and far >= LOW_CELL_FROM and near <= 0.0 and _gfx_level() == 0:
+		cell = CHUNK * 2.0
+		far += CHUNK * 0.7
 	var chunks := {}
 	var tints := {}
 	for i in xforms.size():
