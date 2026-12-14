@@ -1876,6 +1876,20 @@ func _proxies() -> void:
 	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
 
 
+## The proxies' shadows, cast only while the player is in the air (Range._air_shadows): from 250 m
+## up most of the district is drawn as its proxies, which cast none, and the whole city below came
+## out flat (Dec 14). On the ground they stay off: their slices span the district, so every one of
+## them would be in the sun's shadow pass every frame.
+var _proxy_shadows := false
+func proxy_shadows(on: bool) -> void:
+	if on == _proxy_shadows:
+		return
+	_proxy_shadows = on
+	for n in get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("SkyProxy_"):
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 # --- Buildings ----------------------------------------------------------------
 
 ## Every footprint extruded to its height, with a parapet round flat roofs; mosques also get a

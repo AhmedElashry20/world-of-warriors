@@ -866,7 +866,7 @@ static func seafront_material() -> Material:
 	var loop := Engine.get_main_loop() as SceneTree
 	var settings: Node = loop.root.get_node_or_null("Settings") if loop else null
 	if settings:
-		var tier := func() -> void: m.set_shader_parameter("fine", int(settings.get("graphics")) > Quality.LOW)
+		var tier := func() -> void: m.set_shader_parameter("fine", int(settings.get("graphics")) > 0)  # (Quality.LOW; by number: the scripts the test runners load before the autoloads cannot name Quality, which names Settings)
 		tier.call()
 		settings.connect("changed", tier)
 	_seafront_mat = m

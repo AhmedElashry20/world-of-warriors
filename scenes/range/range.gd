@@ -4026,11 +4026,33 @@ func _clear_air(dt: float) -> void:
 		if was > 0.0 and _air_fog[0] >= 0.0:
 			_env.fog_density = _air_fog[0]
 			_env.fog_height_density = _air_fog[1]
+			_air_shadows(0.0)
 		_air_fog = [_env.fog_density, _env.fog_height_density]
 		return
 	var k := lerpf(1.0, AIR_CLEAR, _air_k)
 	_env.fog_density = float(_air_fog[0]) * k
 	_env.fog_height_density = float(_air_fog[1]) * k
+	# (The shadows follow the height itself: on the slow ease of the haze they were still reaching
+	# 300 m on the ground a few seconds after landing, 870 draw calls against 645.)
+	_air_shadows(minf(_air_k, want))
+
+
+## From the air the city had no shadows at all on the phone's tier: the sun's shadows reach 40 m
+## (Low) or 60 m (Medium) from the eye, and 250 m up that is nothing, so every roof and street came
+## out the same flat cream (the owner, Dec 14: "the improvement isn't noticeable"). Aboard, falling
+## and under the canopy the shadows reach AIR_SHADOWS metres instead, coarse but over the whole
+## city below; back on the ground the tier's own distance. (The frame up there carries half the
+## ground's primitives: tools/drop_shot.gd.)
+const AIR_SHADOWS := 520.0
+func _air_shadows(k: float) -> void:
+	if _sun == null:
+		return
+	var t := Quality.tier(Settings.graphics)
+	var own := maxf(float(t["shadows"]), 1.0)
+	var allowed := float(t["shadows"]) > 0.0 and Settings.shadows and not "shadows" in Settings.perf_off
+	_sun.directional_shadow_max_distance = lerpf(own, maxf(own, AIR_SHADOWS), k) if allowed else own
+	if map is CityMap:
+		(map as CityMap).proxy_shadows(allowed and k > 0.05)
 
 
 ## Draws the plane where it is now (and takes it away when it has gone).

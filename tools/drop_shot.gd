@@ -4,7 +4,8 @@ extends Node
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=cairo --wow-match=op --wow-drop-shots=<dir>[,name]
 ## drop_<name>_aboard.png (the view aboard), _door_1 and _door_2 (0.35 and 0.9 s out of the door),
 ## drop_<name>_free_1.png and _free_2.png (1.5 and 3.5 s after leaving the plane, looking down a
-## little), drop_<name>_chute.png (2 s under the canopy). The graphics tier is fixed for the run.
+## little), drop_<name>_chute.png (2 s under the canopy). The graphics tier is fixed for the run
+## (--wow-gfx=N, medium by default).
 
 var _dir := ""
 var _name := "now"
@@ -17,7 +18,7 @@ func _ready() -> void:
 		_name = arg[1]
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Settings.auto_graphics = false
-	Settings.graphics = Quality.MEDIUM
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", Quality.MEDIUM)), 0, 3)
 	_run.call_deferred()
 
 

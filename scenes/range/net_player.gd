@@ -1567,8 +1567,10 @@ func _process_timed(dt: float) -> void:
 			_visual.rotation.x -= TAU * rolled
 			_visual.position += Vector3(0.0, ROLL_PIVOT, 0.0) - _visual.basis * Vector3(0.0, ROLL_PIVOT, 0.0)
 	if viewmodel:
-		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		# Looking through a scope: the scope view replaces the rifle. Another camera on (the killcam,
+		# watching a teammate): the hands are not ours to see (the pistol stood over the watch card,
+		# UI agent, Dec 13).
+		viewmodel.visible = alive and camera.current and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if med_view:
 		var own_view: bool = viewmodel != null and viewmodel.visible
