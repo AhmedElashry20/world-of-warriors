@@ -1308,6 +1308,9 @@ func _ground() -> void:
 	# (Baghdad's dusty paving: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		mi.material_override = BaghdadiStyle.ground(ground)
+	# (Jeddah's pale stone slabs, the lanes' own: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		mi.material_override = HijaziStyle.paving()
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -6088,6 +6091,8 @@ func _streets() -> void:
 		# (Old Cairo's worn stone lanes, Downtown's and Khartoum's dustier roads: styles/cairene.gd.)
 		paved = CaireneStyle.paving(self, paved)
 		road = CaireneStyle.road(self, road)
+	if String(data.get("style", "")) == "hijazi":
+		paved = HijaziStyle.paving()
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
@@ -9085,6 +9090,14 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			var gh := hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))
 			_place_cover(picks, body, spot, COVER_GROUPS[posmod(gh / 7, COVER_GROUPS.size())], float(posmod(gh / 11, 628)) / 100.0)
 			made += 1
+	# (Jeddah's open lots and wide crossings: styles/hijazi.gd.)
+	if String(data.get("style", "")) == "hijazi":
+		for spot: Vector2 in HijaziStyle.open_ground(self):
+			var oh := hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))
+			var at := HijaziStyle.open_cover_place(self, spot, float(posmod(oh / 11, 628)) / 100.0)
+			if not at.is_empty():
+				_place_cover(picks, body, at[0], COVER_GROUPS[posmod(oh / 7, COVER_GROUPS.size())], at[1])
+				made += 1
 	return made
 
 
