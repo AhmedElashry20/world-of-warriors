@@ -106,6 +106,9 @@ func _run() -> void:
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))
+		# (With --wow-match-ui-cost: the HUD's draw calls on the ground, landed among the loot.)
+		if GameState.cli.has("match-ui-cost"):
+			await _ui_cost(get_viewport())
 		# --wow-match-map: the whole map open (match_map.png), then pinched to 2.5x about the player
 		# (match_map_zoom.png).
 		if GameState.cli.has("match-map"):

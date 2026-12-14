@@ -16,3 +16,16 @@ func test_pictures_share_one_sheet() -> void:
 	check((a as AtlasTexture).atlas == (b as AtlasTexture).atlas, "the same sheet")
 	check((a as AtlasTexture).region != (b as AtlasTexture).region, "each its own cell")
 	check((a as AtlasTexture).region.size.x <= IconAtlas.CELL, "fitted in a cell")
+
+
+func test_disc_on_the_sheet() -> void:
+	var d := IconAtlas.disc()
+	check(d != null, "a disc")
+	check(IconAtlas.disc() == d, "asked again: the same")
+	if IconAtlas.sheet() == null or not (d is AtlasTexture):
+		return
+	var img: Image = IconAtlas._img  # (the sheet as built: a texture without a screen keeps no pixels)
+	var r := Rect2i((d as AtlasTexture).region)
+	check(r.size == Vector2i(IconAtlas.DISC, IconAtlas.DISC), "the disc's own size")
+	check(img.get_pixelv(r.position + r.size / 2).a > 0.99, "solid in the middle")
+	check(img.get_pixelv(r.position).a < 0.01, "clear in the corner")
