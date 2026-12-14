@@ -218,3 +218,9 @@ Each team part adds its own section; append, don't rewrite.
 - Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
 - The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
 - No phone frame times for any of this: cloud renders only.
+
+- A grenade thrown in the first few seconds after spawning draws its smoke tiny: the warm-up's
+  small particles are still alive when it goes off (`RangeFx._restore_blasts` waits for them).
+
+- (Fixed in part 41: the sandbags moved clear of the third squad "+".)
+- (Fixed: the audio test failures were LFS files not pulled locally.)

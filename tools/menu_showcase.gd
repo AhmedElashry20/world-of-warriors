@@ -15,6 +15,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	if GameState.cli.has("bake-icons"):
+		return  # (tools/ui/bake_round_icons.gd has the menu then.)
 	var menu: Node = null
 	while menu == null or not menu.has_method("_show_range"):
 		await get_tree().process_frame
@@ -57,6 +59,12 @@ func _run() -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	# Where the lobby's draw calls go (--wow-menu-cost): the 3D stage's and the buttons' apart, then
+	# the stage again with each of its parts hidden in turn.
+	if GameState.cli.has("menu-cost"):
+		await _lobby_cost(menu)
+		get_tree().quit()
+		return
 	# The challenges and the squad screens (--wow-menu-challenges).
 	if GameState.cli.has("menu-challenges"):
 		menu._show_challenges()
@@ -188,3 +196,49 @@ func _run() -> void:
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_online.png"))
 	print("MENU SHOT DONE")
 	get_tree().quit()
+
+
+func _view_calls(v: Viewport) -> Vector2i:
+	return Vector2i(v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+
+
+func _lobby_cost(menu: Node) -> void:
+	var stage: LobbyStage = menu.find_children("*", "LobbyStage", true, false)[0]
+	var view: SubViewport = stage._view
+	await RenderingServer.frame_post_draw
+	var all := _view_calls(view)
+	print("COST stage: %d draw calls, %d primitives; root (buttons): %d draw calls" % [all.x, all.y, _view_calls(get_viewport()).x])
+	var world: Node = view.get_child(0)
+	for c: Node in world.get_children():
+		if not (c is Node3D) or not (c as Node3D).visible:
+			continue
+		(c as Node3D).visible = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var w := _view_calls(view)
+		(c as Node3D).visible = true
+		var what := c.get_class()
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			what += " %s surf=%d" % [(c as MeshInstance3D).mesh.resource_name, (c as MeshInstance3D).mesh.get_surface_count()]
+		print("COST %-28s %-40s -%d calls -%d prims" % [c.name, what, all.x - w.x, all.y - w.y])
+
+	# The buttons' share: the whole frame's calls with each of the menu's own parts hidden in turn.
+	var total := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	print("COST frame: %d draw calls" % total)
+	await _ui_cost(menu, total, 0)
+
+
+func _ui_cost(node: Node, total: float, depth: int) -> void:
+	for c: Node in node.get_children():
+		if not (c is CanvasItem) or not (c as CanvasItem).visible or c is LobbyStage:
+			continue
+		(c as CanvasItem).visible = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var w := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		(c as CanvasItem).visible = true
+		if total - w >= 6:
+			print("COST UI %s%-30s %-16s -%d calls (%d children)" % ["  ".repeat(depth), c.name, c.get_class(), total - w, c.get_child_count()])
+			if depth < 3:
+				await _ui_cost(c, total, depth + 1)

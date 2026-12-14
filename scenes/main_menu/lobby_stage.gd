@@ -23,6 +23,8 @@ const LINE_GAP := 1.5
 var _cam: Camera3D
 ## Where the squad's other three stand (as PUBG's lobby puts the squad beside you): left, right,
 ## and further left, a step back. Their places are marked on the ground while empty.
+## How far the sun's shadows reach: the fort's wall and towers, no further.
+const SUN_SHADOW_REACH := 45.0
 const SQUAD_AT: Array[Vector3] = [Vector3(-1.75, 0, -0.55), Vector3(1.75, 0, -0.55), Vector3(-3.3, 0, -1.3)]
 ## How many of the squad's places are shown (the lobby's squad size less you).
 var places := 0
@@ -90,6 +92,11 @@ func _ready() -> void:
 	sun.light_color = Color("ffb27a")
 	sun.light_energy = 1.6
 	sun.shadow_enabled = true
+	# Two cascades out to the fort, not four out to 100 m (Dec 14: the sun's shadow passes were
+	# 120 of the stage's 215 draw calls; the stage is 45 m deep).
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = SUN_SHADOW_REACH
+	sun.directional_shadow_split_1 = 0.25
 	world.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation = Vector3(deg_to_rad(-25), deg_to_rad(20), 0)
@@ -107,8 +114,8 @@ func _ready() -> void:
 	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -32.0), 90.0)
 	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-17.0, 0, -36.0), 0.0)
 	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(21.0, 0, -36.0), 0.0)
-	_part(world, "sandbag_wall_01", "", Vector3(-5.9, 0, -4.6), 18.0)
-	_part(world, "sandbag_wall_01", "", Vector3(-7.6, 0, -3.2), 70.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-8.8, 0, -5.6), 18.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-10.5, 0, -4.2), 70.0)
 	_part(world, "old_military_crate", "old_military_crate_a", Vector3(3.9, 0, -3.6), -20.0)
 	_part(world, "ammo_box", "", Vector3(3.3, 0, -2.7), 25.0)
 	_part(world, "ammo_box", "", Vector3(3.55, 0.0, -3.05), -10.0)
@@ -125,6 +132,7 @@ func _ready() -> void:
 	for at: Vector3 in [Vector3(-4.6, 0, -35.5), Vector3(5.4, 0, -36.2), Vector3(-12.0, 0, -36.5), Vector3(13.5, 0, -37.0), Vector3(-1.0, 0, -38.0), Vector3(9.0, 0, -22.0)]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = palm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = at
 		mi.rotation.y = at.x
 		world.add_child(mi)
@@ -175,7 +183,8 @@ func _ready() -> void:
 	pool.spot_range = 12.0
 	pool.spot_angle = 30.0
 	pool.spot_attenuation = 0.6
-	pool.shadow_enabled = not OS.has_feature("mobile")
+	# (No shadow of its own: the sun's already lays one under him, and this one cost 62 draw calls.)
+	pool.shadow_enabled = false
 	world.add_child(pool)
 	var rim := SpotLight3D.new()
 	rim.position = Vector3(-1.2, 2.6, -3.4)
@@ -312,15 +321,19 @@ func gap_share() -> float:
 	return LINE_GAP / (2.0 * half_w)
 
 
-func _part(parent: Node3D, model: String, node_name: String, at: Vector3, yaw_deg: float) -> void:
+func _part(parent: Node3D, model: String, node_name: String, at: Vector3, yaw_deg: float) -> MeshInstance3D:
 	var m: Mesh = MapKit.merged_mesh(model) if node_name == "" else MapKit.mesh(model, node_name)
 	if m == null:
-		return
+		return null
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = at
 	mi.rotation.y = deg_to_rad(yaw_deg)
+	# (The fort and what stands by it are past the sun's shadow reach: no shadow pass for them.)
+	if -at.z > SUN_SHADOW_REACH * 0.5:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return mi
 
 
 func _dust() -> GPUParticles3D:
