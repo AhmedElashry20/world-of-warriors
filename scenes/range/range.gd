@@ -231,7 +231,14 @@ const PLANE_SPEED := 32.0
 const PLANE_OVERRUN := 40.0
 ## Anyone still aboard is put out this far before the plane crosses the area's far edge.
 const PLANE_LAST_OUT := 170.0
-const PLANE_SEAT := Vector3(0.0, -2.3, 13.0)
+## The flight in from far off (the owner, Dec 14: "a while away from the city first, the players
+## seated inside, the rear door opening, seen as it opens, and they run and jump as we come near"):
+## the plane starts PLANE_APPROACH seconds of flight before its path's start (share 0, PLANE_OVERRUN
+## short of the area), the rear doors opening over DOOR_TIME seconds DOOR_LEAD before it; jumping
+## is open from share 0 on.
+const PLANE_APPROACH := 18.0
+const DOOR_LEAD := 6.0
+const DOOR_TIME := 4.0
 ## A client's plane drawn by its rider's time (_show_plane): kept that long after the jump, the
 ## last PLANE_LEAD_EASE seconds of it eased back.
 const PLANE_LEAD_KEEP := 5.0
@@ -847,36 +854,35 @@ func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 		_fx.play_ui(sound, volume_db)
 
 
-## A city district takes seconds to build (Cairo: about 6 s on this Mac): its name on a dark
-## screen first, drawn before the build starts. Nothing on a dedicated server or without a UI.
+## A city district takes seconds to build (Cairo: about 6 s on this Mac): the same screen as the
+## loading before it (LoadingView: the city's picture and the thin line, on from where it was), up
+## before the build starts. Nothing on a dedicated server or without a UI.
+var _loading_view: LoadingView
+
+
 func _loading_screen() -> void:
 	if not (map_name in CityMap.CITIES) or is_server_only() or not ui_enabled:
 		return
-	var data := CityMap.load_data(map_name)
 	_loading = CanvasLayer.new()
 	_loading.layer = 100
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.06, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading.add_child(bg)
-	# The same picture as the loading screen before it (a story mission's city's, else the owner's).
-	var art := OwnerArt.cover(String(GameState.loading_lines.get("art", OwnerArt.LOADING)))
-	if art:
-		_loading.add_child(art)
-		_loading.add_child(OwnerArt.shade(0.75))
-	var label := Label.new()
-	var arabic := TranslationServer.get_locale().begins_with("ar")
-	var place := "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")] if arabic else "%s — %s" % [data.get("city", ""), data.get("district", "")]
-	label.text = Loc.fmt("range.loading_map", {"map": place})
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.theme = UITheme.get_theme()
-	label.theme_type_variation = &"Title"
-	_loading.add_child(label)
+	var lines: Dictionary = GameState.loading_lines
+	var place := String(lines.get("place", ""))
+	if place == "" or String(lines.get("map", map_name)) != map_name:
+		place = LoadingView.city_place(map_name)
+	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")))
+	_loading_view.shown = maxf(GameState.loading_shown, LoadingView.SCENE_SHARE * 0.5)
+	_loading_view.progress = LoadingView.SCENE_SHARE
+	_loading.add_child(_loading_view)
 	add_child(_loading)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+## The line's real progress while the district is finished: its facades on worker threads (to 0.9),
+## then the look round (to 0.97).
+func _loading_progress(p: float) -> void:
+	if _loading_view and is_instance_valid(_loading_view):
+		_loading_view.progress = maxf(_loading_view.progress, p)
 
 
 func _hide_loading() -> void:
@@ -884,17 +890,31 @@ func _hide_loading() -> void:
 	# they are there; the game goes on underneath, answering the server.
 	var district := map as CityMap
 	if _loading and district and district.facades_pending:
+		_loading_progress(0.55)
 		if not district.facades_done.is_connected(_hide_loading):
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
+			_follow_facades(district)
 		return
 	if _loading:
+		_loading_progress(0.9)
 		# The ground grid for the surface underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
 		if map is CityMap and roads == null:
 			roads = (map as CityMap).ground_grid()
 		await _warm_view()
 	if _loading:
+		# The line full for a moment, then the match.
+		_loading_progress(1.0)
+		await RenderingServer.frame_post_draw
 		_loading.queue_free()
 		_loading = null
+		_loading_view = null
+
+
+## The facades' share of the line: 0.55 to 0.9 as their chunks are made.
+func _follow_facades(district: CityMap) -> void:
+	while _loading and district.facades_pending and is_inside_tree():
+		_loading_progress(0.55 + 0.35 * district.facades_progress())
+		await get_tree().process_frame
 
 
 ## Behind the loading screen, a look round from where play starts (WARM_TURNS ways, two frames
@@ -2923,7 +2943,7 @@ func _server_tick(dt: float) -> void:
 	if _tick % Engine.physics_ticks_per_second == 0:
 		_drop_silent_connections()
 		for pid: int in _pickups.keys():
-			if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
+			if not _pickups[pid].get("loot", false) and not _pickups[pid].get("kept", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
 				_remove_pickup(pid)
 				_rpc_pickup_remove.rpc(pid)
 	# (In every mode: it was the combat operation's only.)
@@ -3546,26 +3566,26 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		# PUBG's death crate: everything they had round a crate where they fell, the vest and the
 		# helmet as worn as they were.
 		var at := v.global_position
+		# (Killed in the air or over a drop: the crate lies on what is under them, not in the air.)
+		if not v.grounded:
+			var below := v.height_over_ground()
+			if below < 1000.0:
+				at.y -= below
 		var facing := Basis(Vector3.UP, v.yaw)
-		_drop_pickup(KIND_CRATE, 0, 0, at)
-		# (Not an empty gun: everyone starts the round with one.)
-		if gun.ammo + gun.reserve > 0:
-			_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, at + facing * Vector3(0.55, 0, 0))
-		if v.loadout.primary2 >= 0:
-			var gun2: WeaponSim = v.loadout.weapons[v.loadout.primary2]
-			if gun2.ammo + gun2.reserve > 0:
-				_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, at + facing * Vector3(0.0, 0, -0.55))
-		if v.armor > 0.0:
-			_drop_pickup(KIND_VEST, ceili(v.armor), NetPlayer.level_of(v.armor_level), at + facing * Vector3(-0.55, 0, 0))
-		if v.helmet > 0.0:
-			_drop_pickup(KIND_HELMET, ceili(v.helmet), NetPlayer.level_of(v.helmet_level), at + facing * Vector3(0, 0, 0.55))
-		if v.loadout.pack > 0:
-			_drop_pickup(KIND_BACKPACK, 0, v.loadout.pack, at + facing * Vector3(0.4, 0, 0.45))
-		# (Their syringes and pills lie there too.)
-		if v.loadout.syringes > 0:
-			_drop_pickup(KIND_SYRINGE, v.loadout.syringes, 0, at + facing * Vector3(-0.4, 0, 0.45))
-		if v.loadout.pills > 0:
-			_drop_pickup(KIND_PILLS, v.loadout.pills, 0, at + facing * Vector3(-0.4, 0, -0.45))
+		var things := death_crate_things(v.loadout, gun, v.armor, v.helmet, v.armor_level, v.helmet_level)
+		if not things.is_empty():
+			_drop_pickup(KIND_CRATE, 0, 0, at, true)
+		# Round the crate, a ring of them inside its reach (taken from the crate's list).
+		for i in things.size():
+			var a := TAU * float(i) / float(things.size())
+			var ring := 0.55 if things.size() <= 8 else 0.55 + 0.3 * float(i % 2)
+			var t: Array = things[i]
+			_drop_pickup(int(t[0]), int(t[1]), int(t[2]), at + facing * Vector3(cos(a) * ring, 0.0, sin(a) * ring), true)
+		v.loadout.bandages = 0
+		v.loadout.kits = 0
+		v.loadout.grenades = 0
+		v.loadout.smokes = 0
+		v.loadout.flashes = 0
 		v.loadout.syringes = 0
 		v.loadout.pills = 0
 		v.loadout.pack = 0
@@ -3651,7 +3671,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 # --- Weapons on the ground ---------------------------------------------------
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
-func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> int:
+func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3, kept := false) -> int:
 	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in ITEM_KINDS):
 		return -1
 	var pid := _next_pickup
@@ -3659,7 +3679,14 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> int:
 	var yaw := randf() * TAU
 	_add_pickup(pid, kind, ammo, reserve, at, yaw)
 	_rpc_pickup_add.rpc(pid, kind, ammo, reserve, at, yaw)
-	var dropped_ids: Array = _pickups.keys().filter(func(i: int) -> bool: return not _pickups[i].get("loot", false))
+	# (A death crate and what lies round it are `kept`: out of the PICKUPS_MAX count, which let only
+	# the newest 20 things dropped lie about. With a hundred in a round, a crate was gone again as
+	# soon as a few others fell anywhere on the map, before its killer got to it: the owner's phone,
+	# Dec 14, "after I killed a player no loot button showed".)
+	if kept:
+		_pickups[pid]["kept"] = true
+		return pid
+	var dropped_ids: Array = _pickups.keys().filter(func(i: int) -> bool: return not _pickups[i].get("loot", false) and not _pickups[i].get("kept", false))
 	if dropped_ids.size() > PICKUPS_MAX:
 		var oldest: int = dropped_ids.min()
 		_remove_pickup(oldest)
@@ -3923,6 +3950,41 @@ func _by_a_crate(at: Vector3) -> bool:
 	return false
 
 
+## What a killed player's death crate holds (PUBG's: everything they had), as [kind, ammo,
+## reserve] rows: their long guns with their rounds, the vest and helmet as worn, the backpack, and
+## every bandage, first-aid kit, syringe, pill and grenade they carried (before Dec 14 only the
+## guns, vest, helmet, pack, syringes and pills went in: a player killed with the round's starting
+## kit left an empty crate, and no loot button came up by it: the owner's phone, Dec 14, "after I
+## killed a player no loot button showed").
+static func death_crate_things(lo: Loadout, gun: WeaponSim, armor: float, helmet: float, armor_level: int, helmet_level: int) -> Array:
+	var out: Array = []
+	# (Not an empty gun: everyone starts the round with one.)
+	if gun and gun.ammo + gun.reserve > 0:
+		out.append([lo.primary, gun.ammo, gun.reserve])
+	if lo.primary2 >= 0:
+		var gun2: WeaponSim = lo.weapons[lo.primary2]
+		if gun2.ammo + gun2.reserve > 0:
+			out.append([lo.primary2, gun2.ammo, gun2.reserve])
+	if armor > 0.0:
+		out.append([KIND_VEST, ceili(armor), NetPlayer.level_of(armor_level)])
+	if helmet > 0.0:
+		out.append([KIND_HELMET, ceili(helmet), NetPlayer.level_of(helmet_level)])
+	if lo.pack > 0:
+		out.append([KIND_BACKPACK, 0, lo.pack])
+	if lo.bandages > 0:
+		out.append([KIND_BANDAGE, lo.bandages, 0])
+	for k in mini(lo.kits, 3):
+		out.append([KIND_MEDKIT, 0, 0])
+	if lo.syringes > 0:
+		out.append([KIND_SYRINGE, lo.syringes, 0])
+	if lo.pills > 0:
+		out.append([KIND_PILLS, lo.pills, 0])
+	for pair: Array in [[lo.grenades, KIND_FRAG], [lo.smokes, KIND_SMOKE], [lo.flashes, KIND_FLASH]]:
+		for k in mini(int(pair[0]), 3):
+			out.append([pair[1], 0, 0])
+	return out
+
+
 ## Server: a death crate near `at` with nothing left round it goes.
 func _clear_empty_crates(at: Vector3) -> void:
 	for cid: int in _pickups.keys():
@@ -3964,14 +4026,18 @@ func _drop_in() -> void:
 	var from := Vector3(mid.x - dir2.x * half, DROP_HEIGHT, mid.y - dir2.y * half)
 	var vel := Vector3(dir2.x, 0.0, dir2.y) * PLANE_SPEED
 	var tps := Engine.physics_ticks_per_second
-	plane = [from, vel, _tick, _tick + int(half * 2.0 / PLANE_SPEED * tps)]
-	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * PLANE_SEAT
+	var t0 := _tick + int(PLANE_APPROACH * tps)
+	plane = [from, vel, t0, t0 + int(half * 2.0 / PLANE_SPEED * tps)]
+	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * NetPlayer.plane_spot(0.0)
+	_run_since.clear()
 	for id in players:
 		var p: NetPlayer = players[id]
-		p.global_position = from + seat
+		p.global_position = from - vel * PLANE_APPROACH + seat
 		p.velocity = vel
 		p.chute = false
 		p.in_plane = true
+		p.plane_run = 0.0
+		p.ramp_down = false
 		# Bots jump somewhere along the middle of the path, each at its own point, before the last
 		# one out (over the small town the path is short: they were all put out together).
 		if id < 0:
@@ -3988,10 +4054,37 @@ func _tick_plane() -> void:
 	var last_out := _plane_last_out((int(plane[3]) - int(plane[2])) / float(Engine.physics_ticks_per_second) * PLANE_SPEED)
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p.in_plane and (share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
-			p.leave_plane()
+		if not p.in_plane:
+			continue
+		p.ramp_down = share >= 0.0
+		if share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5))):
+			p.start_run()
+		# (A run the body's own steps did not finish, a connection gone quiet: out all the same.)
+		if p.plane_run > 0.0:
+			if not _run_since.has(id):
+				_run_since[id] = _tick
+			elif _tick - int(_run_since[id]) > int((NetPlayer.PLANE_RUN + 1.0) * Engine.physics_ticks_per_second):
+				p.leave_plane()
 	if share > 1.5:
 		plane = []
+
+
+var _run_since := {}
+
+
+## How far open the plane's rear doors are (0 shut, 1 open) by its time now.
+func plane_door() -> float:
+	if plane.is_empty():
+		return 0.0
+	return clampf((plane_seconds() + DOOR_LEAD) / DOOR_TIME, 0.0, 1.0)
+
+
+## Seconds from the start of the plane's path (share 0): negative on the way in.
+func plane_seconds() -> float:
+	if plane.is_empty():
+		return 0.0
+	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	return now - float(int(plane[2])) / Engine.physics_ticks_per_second
 
 
 ## The share of the plane's path (`path` metres) at which anyone still aboard is put out.
@@ -4076,12 +4169,47 @@ func _show_plane() -> void:
 	# rider's time, then eased back to the server's (where the others' jumps are seen).
 	if not multiplayer.is_server() and local_player:
 		if local_player.in_plane:
-			_plane_lead = local_player.global_position - turn * PLANE_SEAT - at
+			_plane_lead = local_player.global_position - turn * NetPlayer.plane_spot(local_player.plane_run) - at
 			_plane_lead_t = PLANE_LEAD_KEEP
 		elif _plane_lead_t > 0.0:
 			_plane_lead_t -= get_process_delta_time()
 		at += _plane_lead * clampf(_plane_lead_t / PLANE_LEAD_EASE, 0.0, 1.0)
 	_plane_node.global_transform = Transform3D(turn, at)
+	(_plane_node as PlaneModel).open(plane_door())
+	# The local rider: the ramp down once the path starts (the client's own guess; the server's says).
+	if local_player and local_player.in_plane and not multiplayer.is_server():
+		local_player.ramp_down = plane_seconds() >= 0.0
+	_show_hold()
+
+
+## The hold seen from inside while the local player rides (PlaneHold): built on boarding, gone
+## once out; its seats filled with the riders still seated, the running ones down the hold.
+var _hold: PlaneHold
+func _show_hold() -> void:
+	var aboard := local_player != null and local_player.in_plane and _plane_node != null
+	if local_player:
+		local_player.hold_frame = _plane_node.global_transform if aboard else Transform3D()
+		local_player.hold_on = aboard
+	if not aboard:
+		if _hold:
+			_hold.queue_free()
+			_hold = null
+		return
+	if _hold == null:
+		_hold = PlaneHold.new()
+		_plane_node.add_child(_hold)
+	var seated := 0
+	var runs := []
+	for id in players:
+		var p: NetPlayer = players[id]
+		if not p.in_plane:
+			continue
+		if p.plane_run > 0.0:
+			if runs.size() < PlaneHold.RUNNERS_MAX:
+				runs.append(clampf(p.plane_run / NetPlayer.PLANE_RUN, 0.0, 1.0))
+		else:
+			seated += 1
+	_hold.show_riders(seated, runs, local_player.ramp_down)
 
 
 ## How far along its path the plane is (0 at the start, 1 leaving the area).
@@ -6548,6 +6676,9 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 	p.set_outfit(Settings.outfit if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
 	if local:
 		local_player = p
+		# Third person over the shoulder unless the player chose first (Settings.third_person).
+		if Settings.third_person and not is_server_only():
+			p.set_third_person(true)
 		if _fx and p.camera:
 			_fx.warm_up.call_deferred(p.camera)
 		# The tier's view distance needs the camera.
@@ -7136,9 +7267,11 @@ func _interpolate_remotes(dt: float) -> void:
 		p.armor_level = gear[2]
 		p.helmet_level = gear[3]
 		p.knocked = sb[NetPlayer.S_KNOCK][0] == 1
-		p.chute = sb[NetPlayer.S_CHUTE] == 1
-		p.in_plane = sb[NetPlayer.S_CHUTE] == 2
-		p.freefall = sb[NetPlayer.S_CHUTE] == 3
+		var drop := NetPlayer.read_drop(sb[NetPlayer.S_CHUTE])
+		p.in_plane = drop[0]
+		p.chute = drop[1]
+		p.freefall = drop[2]
+		p.plane_run = drop[3]
 		# A climb or a dive in progress (for the arms of their model).
 		var v: Array = sb[NetPlayer.S_VAULT]
 		p.vault_left = v[0] if v.size() == 6 else 0.0
@@ -7371,6 +7504,7 @@ func _water_tint(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	Outfits.city = ""
 	AudioSetup.set_underwater(0.0)
 	AudioSetup.set_blast_duck(0.0)
 
@@ -7866,6 +8000,8 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
+	# Soldiers in "as issued" clothes wear this city's camouflage (Outfits.CITY_CAMO).
+	Outfits.city = map_name
 	if map_name == "town":
 		var town := TownMap.new()
 		town.name = "Map"

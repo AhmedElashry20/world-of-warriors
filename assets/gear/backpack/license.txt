@@ -1,0 +1,5 @@
+Model: "Low Poly Game Ready Military Tactical Backpack"
+Author: DanlyVostok (https://sketchfab.com/1799danly)
+Source: https://sketchfab.com/3d-models/low-poly-game-ready-military-tactical-backpack-95a4fc7300584384b56ce3add58dbc9f
+Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Credited in CREDITS.md (changes listed there).

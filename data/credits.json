@@ -1,0 +1,640 @@
+[
+ {
+  "section": "Weapons and first-person arms (Sketchfab)",
+  "items": [
+   {
+    "what": "FP arms",
+    "who": "DJMaesen",
+    "licence": "CC Attribution",
+    "link": "https://sketchfab.com/3d-models/fp-arms-06ee1407117d4e5ab343becb4ee44bb6"
+   },
+   {
+    "what": "Assault rifle M4A1",
+    "who": "bobeer",
+    "licence": "CC Attribution",
+    "link": "https://sketchfab.com/3d-models/assault-rifle-m4a1-1b858701dd7142d9b82bbe3fd121a97b"
+   },
+   {
+    "what": "LMG",
+    "who": "DJMaesen",
+    "licence": "CC Attribution",
+    "link": "https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8"
+   }
+  ]
+ },
+ {
+  "section": "Soldier and gear (Sketchfab)",
+  "items": [
+   {
+    "what": "Soldier Full Tactical Gear, every soldier's body",
+    "who": "DanlyVostok",
+    "licence": "CC Attribution",
+    "link": ""
+   },
+   {
+    "what": "Low Poly Game Ready Military Tactical Backpack",
+    "who": "DanlyVostok",
+    "licence": "CC Attribution",
+    "link": "https://sketchfab.com/3d-models/low-poly-game-ready-military-tactical-backpack-95a4fc7300584384b56ce3add58dbc9f"
+   },
+   {
+    "what": "knee pad",
+    "who": "RivierKlee",
+    "licence": "CC Attribution",
+    "link": "https://sketchfab.com/3d-models/knee-pad-2fa6ad0bcc434593a0e9b176823813b2"
+   }
+  ]
+ },
+ {
+  "section": "Vehicles",
+  "items": [
+   {
+    "what": "\"Generic passenger car pack\" by Comrade1280, licensed under CC-BY-4.0. Its sedan and its pickup, each taken out on its own with smaller textures, and grey copies of their body textures for the paint: assets/vehicles/sedan_01/, assets/vehicles/pickup_01/.",
+    "who": "",
+    "licence": "",
+    "link": "https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5"
+   },
+   {
+    "what": "\"Lockheed C-130 Hercules\" by Dave Love, licensed under CC-BY-4.0. The operation's transport plane, assets/vehicles/transport_plane/: textures resized to 1024 px JPEG; the tail emblem, serial, roundels and a texture credit line painted out; the rear cut into a ramp and an upper door in code; unnamed in the game.",
+    "who": "",
+    "licence": "",
+    "link": "https://sketchfab.com/3d-models/lockheed-c-130-hercules-5acfb2eb4f204f51ab418856c116b68e"
+   }
+  ]
+ },
+ {
+  "section": "Characters and animations (Microsoft Rocketbox)",
+  "items": [
+   {
+    "what": "Avatars: female_adult_01, female_adult_02, female_adult_04, male_adult_01, male_adult_02, male_adult_03, male_adult_04, male_adult_05, male_adult_08, military_male_01",
+    "who": "Microsoft",
+    "licence": "MIT",
+    "link": "https://github.com/microsoft/Microsoft-Rocketbox"
+   },
+   {
+    "what": "Motion-capture clips (28): f_gestic_listen_neutral_01, f_gestic_talk_neutral_01, f_gestic_thoughtful_01, f_idle_look_around_01, f_idle_neutral_01, f_idle_neutral_02, f_sit_chair_idle_neutral_01, f_walk_neutral_01, f_walk_slow_01, f_walk_stroll_01, m_crouch_idle, m_gestic_listen_accept_01, m_gestic_listen_neutral_01, m_gestic_talk_neutral_01, m_gestic_talk_relaxed_01, m_gestic_thoughtful_01, m_idle_look_around_01, m_idle_neutral_01, m_idle_neutral_02, m_idle_waiting_01, m_run_fast_01, m_run_neutral_01, m_sit_chair_idle_look_around, m_sit_chair_idle_neutral_01, m_walk_neutral_01, m_walk_neutral_02, m_walk_slow_01, m_walk_stroll_01",
+    "who": "Microsoft",
+    "licence": "MIT",
+    "link": "https://github.com/microsoft/Microsoft-Rocketbox"
+   }
+  ]
+ },
+ {
+  "section": "Motion capture (100STYLE)",
+  "items": [
+   {
+    "what": "The soldiers' tactical walk, jog, sidesteps and backpedal and ready stance: one gait cycle each from the dataset's Swat takes, retargeted to the Rocketbox skeleton",
+    "who": "The 100STYLE Dataset - Ian Mason (Mason, Starke, Komura, \"Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases\", 2022)",
+    "licence": "CC BY 4.0",
+    "link": "https://zenodo.org/records/8127870"
+   }
+  ]
+ },
+ {
+  "section": "Animations (Quaternius Universal Animation Library)",
+  "items": [
+   {
+    "what": "Soldier clips baked to the Rocketbox skeleton: crouch_walk, crouch_idle, sit_idle, drive, slide, throw, consume, jump_start, jump_loop, jump_land, hit_chest, hit_head, roll, kneel (Fixing_Kneeling's pose 2 s in), swim (Swim_Fwd_Loop), tread (Swim_Idle_Loop) (from the Universal Animation Library [Standard]) and hit_knockback, lay_to_idle, climb_up (ClimbUp_1m) (from Universal Animation Library 2 [Standard])",
+    "who": "Quaternius",
+    "licence": "CC0 1.0",
+    "link": "https://quaternius.com/packs/universalanimationlibrary.html"
+   }
+  ]
+ },
+ {
+  "section": "Models and textures (Poly Haven)",
+  "items": [
+   {
+    "what": "Aerial Asphalt 01 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/aerial_asphalt_01"
+   },
+   {
+    "what": "Ammo Box (model)",
+    "who": "DanKit",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/ammo_box"
+   },
+   {
+    "what": "Barrel 03 (model)",
+    "who": "Serhii Khromov",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/barrel_03"
+   },
+   {
+    "what": "Barrel_01 (model)",
+    "who": "Jorge Camacho",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/Barrel_01"
+   },
+   {
+    "what": "Beige Wall 002 (texture)",
+    "who": "Dimitrios Savva, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/beige_wall_002"
+   },
+   {
+    "what": "Brass Pot 01 (model)",
+    "who": "Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/brass_pot_01"
+   },
+   {
+    "what": "Broken Wall (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/broken_wall"
+   },
+   {
+    "what": "Brown Mud Dry (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/brown_mud_dry"
+   },
+   {
+    "what": "Cardboard Box 01 (model)",
+    "who": "Rahul Chaudhary",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/cardboard_box_01"
+   },
+   {
+    "what": "Cement Bag (model)",
+    "who": "PierreB3D",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/cement_bag"
+   },
+   {
+    "what": "Ceramic Pot (model)",
+    "who": "Aron Łyczek",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/ceramic_pot"
+   },
+   {
+    "what": "Ceramic Vase 01 (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/ceramic_vase_01"
+   },
+   {
+    "what": "Ceramic Vase 02 (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/ceramic_vase_02"
+   },
+   {
+    "what": "Ceramic Vase 03 (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/ceramic_vase_03"
+   },
+   {
+    "what": "Clay Plaster (texture)",
+    "who": "Amal Kumar",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/clay_plaster"
+   },
+   {
+    "what": "Cobblestone Square (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/cobblestone_square"
+   },
+   {
+    "what": "Compost Bags (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/compost_bags"
+   },
+   {
+    "what": "Concrete Road Barrier (model)",
+    "who": "Amal Kumar",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/concrete_road_barrier"
+   },
+   {
+    "what": "Concrete Road Barrier 02 (model)",
+    "who": "Amal Kumar",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/concrete_road_barrier_02"
+   },
+   {
+    "what": "Corrugated Iron (texture)",
+    "who": "Dimitrios Savva, Jenelle van Heerden",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/corrugated_iron"
+   },
+   {
+    "what": "Cracked Concrete Wall (texture)",
+    "who": "Dimitrios Savva, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/cracked_concrete_wall"
+   },
+   {
+    "what": "Dead Quiver Trunk (model)",
+    "who": "Dario Barresi, James Ray Cock, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/dead_quiver_trunk"
+   },
+   {
+    "what": "Dirt (texture)",
+    "who": "Charlotte Baglioni",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/dirt"
+   },
+   {
+    "what": "Dry Branches Medium 01 (model)",
+    "who": "Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/dry_branches_medium_01"
+   },
+   {
+    "what": "Dry Riverbed Rock (texture)",
+    "who": "Amal Kumar",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/dry_riverbed_rock"
+   },
+   {
+    "what": "Exterior Aircon Unit (model)",
+    "who": "Monsta3D",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/exterior_aircon_unit"
+   },
+   {
+    "what": "Folding Wooden Stool (model)",
+    "who": "Ulan Cabanilla",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/folding_wooden_stool"
+   },
+   {
+    "what": "Grey Plaster 03 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/grey_plaster_03"
+   },
+   {
+    "what": "Hessian 230 (texture)",
+    "who": "Rico Cilliers, colormass",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/hessian_230"
+   },
+   {
+    "what": "Industrial Sunset (Pure Sky) (sky)",
+    "who": "Jarod Guest, Sergej Majboroda",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/industrial_sunset_puresky"
+   },
+   {
+    "what": "Jug 01 (model)",
+    "who": "Kuutti Siitonen",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/jug_01"
+   },
+   {
+    "what": "Kloppenheim 06 (Pure Sky) (sky)",
+    "who": "Greg Zaal, Jarod Guest",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/kloppenheim_06_puresky"
+   },
+   {
+    "what": "Lantern 01 (model)",
+    "who": "Rajil Jose Macatangay",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/Lantern_01"
+   },
+   {
+    "what": "Large Sandstone Blocks 01 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/large_sandstone_blocks_01"
+   },
+   {
+    "what": "Brown Brick 02 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/brown_brick_02"
+   },
+   {
+    "what": "Brick Wall 12 (texture)",
+    "who": "Dimitrios Savva",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/brick_wall_12"
+   },
+   {
+    "what": "Metal Jerrycan (model)",
+    "who": "Sean Buckley",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/metal_jerrycan"
+   },
+   {
+    "what": "Metal Trash Can (model)",
+    "who": "GurJas Studios",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/metal_trash_can"
+   },
+   {
+    "what": "Modular Fort 01 (model)",
+    "who": "Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/modular_fort_01"
+   },
+   {
+    "what": "Namaqualand Boulder 02 (model)",
+    "who": "Greg Zaal, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_02"
+   },
+   {
+    "what": "Namaqualand Boulder 04 (model)",
+    "who": "Jenelle van Heerden",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_04"
+   },
+   {
+    "what": "Namaqualand Boulder 05 (model)",
+    "who": "Dario Barresi, Jenelle van Heerden",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/namaqualand_boulder_05"
+   },
+   {
+    "what": "Namaqualand Stones 01 (model)",
+    "who": "Greg Zaal, Jenelle van Heerden",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/namaqualand_stones_01"
+   },
+   {
+    "what": "Old Military Crate (model)",
+    "who": "Jack Mava",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/old_military_crate"
+   },
+   {
+    "what": "Old Planks 02 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/old_planks_02"
+   },
+   {
+    "what": "Old Tyre (model)",
+    "who": "MP",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/old_tyre"
+   },
+   {
+    "what": "Painted Wooden Bench (model)",
+    "who": "Kirill Sannikov",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/painted_wooden_bench"
+   },
+   {
+    "what": "Planter Pot Clay (model)",
+    "who": "Amal Kumar",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/planter_pot_clay"
+   },
+   {
+    "what": "Plastic Crate 02 (model)",
+    "who": "Fabi_G",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/plastic_crate_02"
+   },
+   {
+    "what": "Plastic Monobloc Chair 01 (model)",
+    "who": "Kuutti Siitonen",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/plastic_monobloc_chair_01"
+   },
+   {
+    "what": "Quiver Tree 01 (model)",
+    "who": "Dario Barresi, James Ray Cock, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/quiver_tree_01"
+   },
+   {
+    "what": "Rock Face 03 (texture)",
+    "who": "Dario Barresi, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/rock_face_03"
+   },
+   {
+    "what": "Rogland Clear Night (sky)",
+    "who": "Greg Zaal",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/rogland_clear_night"
+   },
+   {
+    "what": "Rollershutter Door (model)",
+    "who": "MP",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/rollershutter_door"
+   },
+   {
+    "what": "Rollershutter Window 01 (model)",
+    "who": "MP",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/rollershutter_window_01"
+   },
+   {
+    "what": "Rusty Metal 02 (texture)",
+    "who": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/rusty_metal_02"
+   },
+   {
+    "what": "Shrub 02 (model)",
+    "who": "Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/shrub_02"
+   },
+   {
+    "what": "Terlenka (texture)",
+    "who": "Rico Cilliers, colormass",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/terlenka"
+   },
+   {
+    "what": "Trashbag (model)",
+    "who": "Benny Weimer",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/trashbag"
+   },
+   {
+    "what": "Utility Box 01 (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/utility_box_01"
+   },
+   {
+    "what": "Weathered Brown Planks (texture)",
+    "who": "Dimitrios Savva, Rico Cilliers",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/weathered_brown_planks"
+   },
+   {
+    "what": "Wild Rooibos Bush (model)",
+    "who": "James Ray Cock, Jenelle van Heerden",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/wild_rooibos_bush"
+   },
+   {
+    "what": "Wooden Crate 01 (model)",
+    "who": "James Ray Cock",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/wooden_crate_01"
+   },
+   {
+    "what": "Wooden Crate 02 (model)",
+    "who": "James Ray Cock, Jurita Burger",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/wooden_crate_02"
+   },
+   {
+    "what": "Wooden Table 02 (model)",
+    "who": "Fran Calvente",
+    "licence": "CC0 1.0",
+    "link": "https://polyhaven.com/a/WoodenTable_02"
+   }
+  ]
+ },
+ {
+  "section": "Textures (ambientCG)",
+  "items": [
+   {
+    "what": "Thatched Roof 001 A (texture)",
+    "who": "ambientCG (Lennart Demes)",
+    "licence": "CC0 1.0",
+    "link": "https://ambientcg.com/view?id=ThatchedRoof001A"
+   }
+  ]
+ },
+ {
+  "section": "Engine, fonts and sounds",
+  "items": [
+   {
+    "what": "Godot Engine",
+    "who": "Juan Linietsky, Ariel Manzur and contributors",
+    "licence": "MIT",
+    "link": "https://godotengine.org"
+   },
+   {
+    "what": "The Free Firearm Sound Library (gunshot recordings)",
+    "who": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/the-free-firearm-sound-library"
+   },
+   {
+    "what": "Impact Sounds (footsteps)",
+    "who": "Kenney",
+    "licence": "CC0 1.0",
+    "link": "https://kenney.nl/assets/impact-sounds"
+   },
+   {
+    "what": "Natural Earth 1:50m (the region map of the city picker, assets/ui/region/region.jpg, drawn by tools/maps/region_map.py)",
+    "who": "Tom Patterson, Nathaniel Vaughn Kelso and contributors",
+    "licence": "Public domain",
+    "link": "https://www.naturalearthdata.com"
+   },
+   {
+    "what": "Fantozzi's Footsteps (Grass/Sand & Stone) (grass steps)",
+    "who": "Fantozzi, submitted by qubodup",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone"
+   },
+   {
+    "what": "Metal footsteps on concrete (metal floor steps)",
+    "who": "Thimras",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/metal-footsteps-on-concrete"
+   },
+   {
+    "what": "40 CC0 water / splash / slime SFX (wading steps, rounds into water)",
+    "who": "rubberduck",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx"
+   },
+   {
+    "what": "Car door SFX (a car's doors opening and shutting)",
+    "who": "looneybits",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/cardoorsfx"
+   },
+   {
+    "what": "Jump Landing Sound (landing)",
+    "who": "qubodup",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/jump-landing-sound"
+   },
+   {
+    "what": "Jump Landing (landing)",
+    "who": "Macro",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/jump-landing"
+   },
+   {
+    "what": "wind whoosh loop (free fall wind)",
+    "who": "SketchMan3",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/wind-whoosh-loop"
+   },
+   {
+    "what": "Air whoosh (parachute opening)",
+    "who": "pyranostudios",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/air-whoosh"
+   },
+   {
+    "what": "Fabric Rustling (jump kit, parachute)",
+    "who": "Iochi Glaucus",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/fabric-rustling"
+   },
+   {
+    "what": "IBM Plex Sans Arabic (font)",
+    "who": "IBM Corp.",
+    "licence": "SIL Open Font License 1.1",
+    "link": "https://github.com/IBM/plex"
+   },
+   {
+    "what": "Reem Kufi (font; the Arabic name in the game's logo, assets/ui/art/logo_name_ar.png and logo_game.png, drawn by tools/textures/make_logo.py; the font itself is not shipped)",
+    "who": "Khaled Hosny, Ali Adel and the Reem Kufi Project Authors",
+    "licence": "SIL Open Font License 1.1",
+    "link": "https://github.com/aliftype/reem-kufi"
+   },
+   {
+    "what": "DejaVu Sans (fallback font for symbols)",
+    "who": "DejaVu fonts team, Bitstream (Vera)",
+    "licence": "Bitstream Vera / DejaVu licence (free; assets/fonts/LICENSE-DejaVu.txt)",
+    "link": "https://dejavu-fonts.github.io"
+   }
+  ]
+ },
+ {
+  "section": "Map data",
+  "items": [
+   {
+    "what": "Building outlines of Jeddah's Al-Balad",
+    "who": "Microsoft (Global ML Building Footprints)",
+    "licence": "ODbL 1.0",
+    "link": "https://github.com/microsoft/GlobalMLBuildingFootprints"
+   },
+   {
+    "what": "Abu Dhabi Cultural Foundation and House of Artisans heights put right by hand from their real buildings (styles/gulf_landmarks.gd), outlines © OpenStreetMap contributors (ODbL).",
+    "who": "",
+    "licence": "",
+    "link": ""
+   },
+   {
+    "what": "Al-Olaya's tallest tower (Riyadh) drawn by hand to its real 302 m, its opening and sky bridge (styles/gulf_landmarks.gd), outline © OpenStreetMap contributors (ODbL).",
+    "who": "",
+    "licence": "",
+    "link": ""
+   },
+   {
+    "what": "Abu Dhabi's tallest corniche tower drawn by hand to its real 324 m and 72 storeys, glass and a slanted crown (styles/gulf_landmarks.gd), outline © OpenStreetMap contributors (ODbL).",
+    "who": "",
+    "licence": "",
+    "link": ""
+   }
+  ]
+ }
+]

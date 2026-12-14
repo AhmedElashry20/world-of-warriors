@@ -48,6 +48,10 @@ var perf_stats: bool = false
 var ping_shown: bool = true
 ## Marks round the crosshair for enemies heard (direction only), for those without headphones.
 var sound_marks: bool = true
+## The view a match starts in: third person over the shoulder (PUBG's; the owner, Dec 14: "the game
+## doesn't have to start in first person, it can start in third"), or first. The view button
+## (V, the eye) switches it and is remembered; aiming down the sights is first person either way.
+var third_person: bool = true
 const FPS_CHOICES: Array[int] = [0, 30, 60]
 var master_volume: float = 0.8
 ## Shares of the master volume for gunfire and effects, and for wind and crowd (AudioSetup buses).
@@ -157,10 +161,21 @@ static func starting_language(saved: Variant, chosen: Variant) -> String:
 	return String(saved) if chosen == true and saved is String and saved in LANGUAGES else "ar"
 
 
+## The tier this device starts on before any choice is saved (Quality.start_tier); headless runs
+## (tests, the server) keep Medium.
+static func first_tier() -> int:
+	if DisplayServer.get_name() == "headless":
+		return Quality.MEDIUM
+	var ram := float(OS.get_memory_info().get("physical", 0)) / (1024.0 * 1024.0 * 1024.0)
+	return Quality.start_tier(OS.has_feature("mobile"), RenderingServer.get_video_adapter_name(), ram, OS.get_processor_count())
+
+
 func load_settings() -> void:
 	language = "ar"
 	language_chosen = false
 	var cf := ConfigFile.new()
+	if cf.load(PATH) != OK or not cf.has_section_key("video", "graphics"):
+		graphics = first_tier()
 	if cf.load(PATH) != OK:
 		return
 	language = starting_language(cf.get_value("general", "language", null), cf.get_value("general", "language_chosen", false))
@@ -184,6 +199,7 @@ func load_settings() -> void:
 	perf_stats = cf.get_value("video", "perf_stats", perf_stats) == true
 	ping_shown = cf.get_value("video", "ping_shown", ping_shown) == true
 	sound_marks = cf.get_value("audio", "sound_marks", sound_marks) == true
+	third_person = cf.get_value("controls", "third_person", third_person) == true
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
 	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
@@ -258,6 +274,7 @@ func save_settings() -> void:
 	cf.set_value("video", "perf_stats", perf_stats)
 	cf.set_value("video", "ping_shown", ping_shown)
 	cf.set_value("audio", "sound_marks", sound_marks)
+	cf.set_value("controls", "third_person", third_person)
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
 	cf.set_value("audio", "ambience_volume", ambience_volume)
@@ -360,6 +377,8 @@ func set_value(key: String, value: Variant) -> void:
 			ping_shown = bool(value)
 		"sound_marks":
 			sound_marks = bool(value)
+		"third_person":
+			third_person = bool(value)
 		"render_scale":
 			render_scale = clampf(float(value), 0.5, 1.0)
 		"master_volume":

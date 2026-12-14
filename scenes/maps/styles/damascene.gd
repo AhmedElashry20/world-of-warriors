@@ -957,7 +957,12 @@ static func landmark_meshes(map: CityMap) -> void:
 		var st: SurfaceTool = e[1]
 		var mi := MeshInstance3D.new()
 		mi.name = "Landmark_" + String(e[0]).validate_node_name().replace(" ", "_")
-		mi.mesh = st.commit()
+		# (With levels of detail: seen over the roofs from across the district, a theatre's tiers
+		# or a gate's arches a few pixels wide, Dec 14.)
+		var made := _with_lods(st.commit_to_arrays())
+		var lm := ArrayMesh.new()
+		lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1])
+		mi.mesh = lm
 		match String(e[2]):
 			"stone":
 				mi.material_override = stone
@@ -2009,12 +2014,17 @@ static func souq_shops(map: CityMap) -> Dictionary:
 	shop_mat.roughness = 0.85
 	if CityMap._lamp_glow == null:
 		CityMap._lamp_mesh()
+	# (Triangles in all, and in all at the coarsest level: for tests and tools.)
+	var lod_counts := [0, 0]
 	for key: Vector2i in cells:
 		var cell: Array = cells[key]
 		var mesh := ArrayMesh.new()
 		var mats: Array[Material] = []
 		if int(cell[3]) + int(cell[4]) > 0:
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _painted_and_signs(cell[0], int(cell[3]) > 0, cell[1], int(cell[4]) > 0))
+			var made := _with_lods(_painted_and_signs(cell[0], int(cell[3]) > 0, cell[1], int(cell[4]) > 0))
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1])
+			lod_counts[0] += (made[0][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			lod_counts[1] += made[2]
 			mats.append(shop_mat)
 		if int(cell[5]) > 0:
 			(cell[2] as SurfaceTool).commit(mesh)
@@ -2029,7 +2039,37 @@ static func souq_shops(map: CityMap) -> Dictionary:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = float(SOUQ_SEEN[level]) + SOUQ_CELL * 0.71
 		map.add_child(mi)
+	map.set_meta("souq_shop_tris", lod_counts)
 	return counts
+
+
+## A mesh's arrays indexed (each corner once, not once per triangle) and its levels of detail by
+## Godot's mesh simplifier, as an imported model's ({screen size: indices}): a souq cell's shops,
+## shutters, goods and signs were 14 to 44 thousand triangles drawn whole to 290 m, the shutters'
+## ribs and the goods' boxes a pixel there (Dec 14). The renderer picks the level by the graphics
+## tier's mesh_lod_threshold. [arrays, lods, triangles of the coarsest level].
+const LOD_FROM := 512
+static func _with_lods(arrays: Array) -> Array:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arrays)
+	st.index()
+	var indexed := st.commit_to_arrays()
+	var n := (indexed[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	if n < LOD_FROM:
+		return [indexed, {}, n]
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, indexed)
+	# (Faces more than 25 degrees apart keep their own normals: the shutters' and counters' edges
+	# stay sharp, as the facades' do in city_map.gd.)
+	im.generate_lods(25.0, 60.0, [])
+	var lods := {}
+	var coarsest := n
+	for l in im.get_surface_lod_count(0):
+		var idx := im.get_surface_lod_indices(0, l)
+		if idx.size() >= 3:
+			lods[im.get_surface_lod_size(0, l)] = idx
+			coarsest = mini(coarsest, idx.size() / 3)
+	return [im.get_surface_arrays(0), lods, coarsest]
 
 
 ## The painted parts' triangles (colour, no UV) and the signs' (UV, no colour) as one surface's
