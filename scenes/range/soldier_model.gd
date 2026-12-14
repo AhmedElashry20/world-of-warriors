@@ -1053,6 +1053,10 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	else:
 		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
 		_crouch_walk(crouch * moving * CROUCH_DROP)
+	# Crouched and still: the back knee down on the ground (the clip's squat held it 0.38 m up).
+	var settle := clampf(crouch, 0.0, 1.0) * (1.0 - moving) * (1.0 - clampf(slide, 0.0, 1.0)) \
+		* (1.0 - clampf(kneel, 0.0, 1.0)) * (1.0 - clampf(swim, 0.0, 1.0)) * (1.0 - clampf(fall, 0.0, 1.0))
+	_crouch_kneel(0.0 if lying or counter_tilt != 0.0 else settle)
 	if _has_slide:
 		_tree.set("parameters/slide/blend_amount", slide)
 	_apply_jump(lying)
@@ -1910,14 +1914,82 @@ func _prone_crawl(lying: bool, speed: float) -> void:
 	_crawl_at = now
 	var want := smoothstep(0.08, 0.35, speed) if lying else 0.0
 	if _prone_crawl_mod == null:
-		if want <= 0.0:
+		if want <= 0.0 and not lying:
 			return
 		_prone_crawl_mod = ProneCrawl.new()
 		skeleton.add_child(_prone_crawl_mod)
 		skeleton.move_child(_prone_crawl_mod, 0)
 	_prone_crawl_mod.amount = move_toward(_prone_crawl_mod.amount, want, dt * 4.0)
 	_prone_crawl_mod.phase = wrapf(_prone_crawl_mod.phase + dt * speed * CRAWL_STROKES, 0.0, TAU)
-	_prone_crawl_mod.active = _prone_crawl_mod.amount > 0.0
+	_prone_crawl_mod.rest = move_toward(_prone_crawl_mod.rest, 1.0 if lying else 0.0, dt * 3.0)
+	_prone_crawl_mod.active = _prone_crawl_mod.amount > 0.0 or _prone_crawl_mod.rest > 0.0
+
+
+## Crouched and still, on one knee as PUBG's and CoD's soldiers are: the back leg's knee (the
+## right: the crouch clip has it behind) set down on the ground under the hip, the shin along the
+## ground behind it and the toes tucked under. The crouch clip is a squat that held that knee 0.38 m
+## up (tools/_feet_probe, Dec 14); the hips, back and head stay where they were (so the crouched
+## hitbox, Hitscan.HEAD_CROUCH, still fits). `amount` 0..1 (0: off).
+const KNEEL_KNEE_Y := 0.09
+const KNEEL_ANKLE_Y := 0.15
+## The knee this far ahead of the hip at most (metres; a thigh about upright, leaning forward).
+const KNEEL_KNEE_AHEAD := 0.12
+var _kneel_ik: TwoBoneIK3D
+var _kneel_foot: Marker3D
+var _kneel_pole: Marker3D
+var _kneel_seen := 0.0
+var _kneel_legs := Vector2.ZERO
+
+
+## Where the back knee and foot go (the model's space: feet at the origin, facing -Z) for a hip at
+## `hip`, with a thigh `thigh` long and a shin `shin` long: [knee, ankle].
+static func kneel_targets(hip: Vector3, thigh: float, shin: float) -> Array:
+	var v := hip.y - KNEEL_KNEE_Y
+	var ahead := sqrt(maxf(thigh * thigh - v * v, 0.0))
+	var knee := Vector3(hip.x, maxf(KNEEL_KNEE_Y, hip.y - thigh), hip.z - minf(ahead, KNEEL_KNEE_AHEAD))
+	var dy := KNEEL_ANKLE_Y - knee.y
+	var back := sqrt(maxf(shin * shin - dy * dy, 0.0)) * 0.98
+	return [knee, Vector3(knee.x, KNEEL_ANKLE_Y, knee.z + back)]
+
+
+func _crouch_kneel(amount: float) -> void:
+	if skeleton == null:
+		return
+	_kneel_seen = move_toward(_kneel_seen, amount, get_process_delta_time() * 4.0)
+	var thigh := skeleton.find_bone("Bip01 R Thigh")
+	var calf := skeleton.find_bone("Bip01 R Calf")
+	var foot := skeleton.find_bone("Bip01 R Foot")
+	if thigh < 0 or calf < 0 or foot < 0:
+		return
+	if _kneel_ik == null:
+		if _kneel_seen <= 0.0:
+			return
+		_kneel_ik = TwoBoneIK3D.new()
+		_kneel_ik.setting_count = 1
+		_kneel_ik.set_root_bone_name(0, "Bip01 R Thigh")
+		_kneel_ik.set_middle_bone_name(0, "Bip01 R Calf")
+		_kneel_ik.set_end_bone_name(0, "Bip01 R Foot")
+		skeleton.add_child(_kneel_ik)
+		skeleton.move_child(_kneel_ik, 0)
+		_kneel_foot = Marker3D.new()
+		add_child(_kneel_foot)
+		_kneel_pole = Marker3D.new()
+		add_child(_kneel_pole)
+		_kneel_ik.set_target_node(0, _kneel_ik.get_path_to(_kneel_foot))
+		_kneel_ik.set_pole_node(0, _kneel_ik.get_path_to(_kneel_pole))
+		var rest_t := skeleton.get_bone_global_rest(thigh).origin
+		var rest_c := skeleton.get_bone_global_rest(calf).origin
+		var rest_f := skeleton.get_bone_global_rest(foot).origin
+		var sc := skeleton.global_basis.get_scale().x / maxf(global_basis.get_scale().x, 0.0001)
+		_kneel_legs = Vector2(rest_t.distance_to(rest_c), rest_c.distance_to(rest_f)) * sc
+	_kneel_ik.active = _kneel_seen > 0.0
+	_kneel_ik.influence = ease(_kneel_seen, -1.6)
+	if _kneel_seen <= 0.0:
+		return
+	var hip := to_local(skeleton.global_transform * skeleton.get_bone_global_pose(thigh).origin)
+	var t := kneel_targets(hip, _kneel_legs.x, _kneel_legs.y)
+	_kneel_foot.position = t[1]
+	_kneel_pole.position = t[0] + Vector3(0.0, -0.05, -0.4)
 
 
 ## Lowers the body by `drop` metres over the walk with the legs' IK keeping the feet (0: off).

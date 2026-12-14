@@ -217,7 +217,7 @@ Each team part adds its own section; append, don't rewrite.
 
 ## Soldiers (feature/soldiers)
 
-- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Not changed yet.
+- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Fixed 2026-12-14: toned to a sand camo (`soldiers/team0_before_after.png`); NOT VERIFIED on phone.
 - Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
 - The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
 - No phone frame times for any of this: cloud renders only.
@@ -255,3 +255,4 @@ Each team part adds its own section; append, don't rewrite.
   theirs). Other cities' proxies are unchanged (proposal to the lead).
 - Palms on the low tier are the second dearest thing in a modern street view after the windows (Abu Dhabi light_0: about 63k triangles for the date palms with dates). The cause is the sun's shadow: each 100 m square of palms is drawn whole, near its full detail, into both shadow splits. Two fixes were tried and dropped in part 16: drawing every palm from its model's first coarser level (the renderer already picks that level for most of them, so the frame barely changed), and giving the palm a coarse `ArrayMesh.shadow_mesh` (Godot 4.7.2's compatibility renderer crashed, signal 11). Smaller palm squares, or no palm shadows past the nearest square, remain to try; both cost draw calls.
 - tools/spot_shots.gd's `WOW_SPOT_TRIS` counts each mesh's full-detail triangles, not the level the renderer picked; use `WOW_SPOT_ABLATE` (hide each kind and re-measure the frame) for real costs.
+- Soldiers (2026-12-14): the crouched kneel sets down the right knee only (the crouch clip has the right leg behind); no mirror for a left-shoulder stance. NOT VERIFIED on phone.
