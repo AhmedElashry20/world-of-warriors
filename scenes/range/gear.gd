@@ -23,6 +23,10 @@ const DRESS := {
 		"default00112331": ["backpack_4.png", "backpack_6.png", "backpack_7.png"]},
 	"knee": {"kneepads": ["kneepad_olive.jpg", "kneepad_1.png", ""], "part1": ["straps_dark.jpg", "kneepad_3.png", ""]},
 }
+## Maps toned over their own colour: the backpack's canvas map is a pale grey that read as a white
+## bag on the soldier's back in the lobby's sun, next to the sand camo (Dec 14, close-up review);
+## toned to a coyote canvas. (Its straps' map, backpack_4, is already dark.)
+const GEAR_TONE := {"backpack_0.jpg": Color(0.74, 0.66, 0.53)}
 static var _dressed := {}
 
 
@@ -86,5 +90,6 @@ static func _dress(model: Node3D, dir: String, parts: Dictionary) -> void:
 				m.roughness = 0.85
 				m.metallic = 0.0
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.albedo_color = GEAR_TONE.get(String(maps[0]), Color.WHITE)
 				_dressed[key] = m
 			mi.material_override = _dressed[key]
