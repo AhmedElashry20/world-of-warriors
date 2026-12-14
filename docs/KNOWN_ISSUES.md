@@ -8,3 +8,5 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
 - Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
 - No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
+- Low tier only: from 160 m (instead of the tier's 260 m) these districts show the buildings' proxies, one painted mesh a chunk, in place of their facades. The proxies share the buildings' footprints and heights, so cover and sightlines keep their shapes, but small facade relief (balconies, frames) past 160 m isn't drawn on the low tier.
+- The godot-demo-projects `3d/visibility_ranges` approach (visibility_parent, MIT) was looked at for this and not integrated: the city already builds its own far level (the proxies, faded in by the skyline shader past `detail_distance`), so the same effect came from moving that distance; a second HLOD tree would duplicate meshes and draw calls.

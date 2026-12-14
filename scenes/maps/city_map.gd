@@ -1363,6 +1363,12 @@ func has_skyline() -> bool:
 	return not _sky_mats.is_empty()
 
 
+## The modern districts on the low tier: their buildings in full to this distance (the tier's own
+## 260 m elsewhere), their proxies (the far blocks with their windows painted, one mesh a chunk:
+## the city's own coarse level, as a hierarchical LOD's) on from there. The towers' facades past it
+## were tens of draw calls and about a tenth of a street view's triangles, alike to the eye from the
+## street (Abu Dhabi and Al-Olaya, Dec 14: tools/spot_shots.gd).
+const MODERN_LOW_DETAIL := 160.0
 ## The player's camera `cam` in this district, after Quality.apply set its far plane to the graphics
 ## tier's view distance: the district's own buildings drawn in full to that distance, their proxies
 ## beyond, and the camera's far plane SKY_SEEN, where the city round it is drawn (Range._apply_graphics).
@@ -1377,7 +1383,7 @@ func fit_view(cam: Camera3D) -> void:
 	if off or not has_skyline():
 		set_view(0.0)
 		return
-	set_view(cam.far)
+	set_view(minf(cam.far, MODERN_LOW_DETAIL) if String(data.get("style", "")) == "gulf_modern" and _gfx_level() == 0 else cam.far)
 	cam.far = SKY_SEEN
 
 

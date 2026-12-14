@@ -295,3 +295,20 @@ func test_plain_high_windows() -> void:
 	check(not c._plain_high, "off unless the modern style is built on the low tier")
 	check(CityMap.PLAIN_FROM >= 12.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
 	c.free()
+
+
+## The low tier's modern districts: full buildings to MODERN_LOW_DETAIL, their proxies past it.
+func test_modern_low_detail() -> void:
+	check(CityMap.MODERN_LOW_DETAIL >= 120.0 and CityMap.MODERN_LOW_DETAIL < 260.0, "nearer than the low tier's own 260 m, not so near the street changes (%.0f m)" % CityMap.MODERN_LOW_DETAIL)
+	var c := CityMap.new()
+	c.build("abudhabi", false)
+	check(c.has_skyline(), "Abu Dhabi has its proxies and the city round to show past it")
+	var cam := Camera3D.new()
+	cam.far = 260.0
+	c.add_child(cam)
+	c.fit_view(cam)
+	check(is_equal_approx(c.detail_distance, 260.0), "out of the tree (no Settings: Medium) the tier's own distance (%.0f)" % c.detail_distance)
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()

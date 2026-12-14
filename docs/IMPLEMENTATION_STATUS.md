@@ -6,13 +6,17 @@ Each area appends its own section; nothing here is rewritten by another area.
 
 Status as of 2026-12-14, measured with `tools/spot_shots.gd` at the low tier (`--wow-gfx=0`, gl_compatibility, 1280x720).
 
-Done and tested:
-- Maps grown from OSM (ODbL, © OpenStreetMap contributors) and Microsoft footprints, 2.2 x 2.2 km each; mosques closed to fighting; no brand names.
-- Landmarks drawn by hand to real sizes, nameless: Abu Dhabi's corniche tower (324 m, stepped slanted crown), the Cultural Foundation, Al-Olaya's 302 m tower with its open top (`styles/gulf_landmarks.gd`).
-- Glass towers (look "glass", 6+ storeys: 157 in Abu Dhabi, 20 Olaya, 5 Hamra) drawn as a shader curtain wall, no window geometry (`styles/gulf_glass.gdshader`): mullions, spandrels, sky and ground reflection by view angle, sun glint, lit rooms at night, far mean colour for the proxies. Views with them: about 22-25% fewer primitives.
-- Low tier only: windows from `CityMap.PLAIN_FROM` (15 m) up are a flat surround and sill (10 triangles instead of about 30; `_plain_high`, `_window_frame_flat`). Medium and up unchanged. Abu Dhabi street views 14-25% fewer primitives (street_0 508k -> 415k, street_2 638k -> 524k); Olaya and Al-Hamra 0-9% (fewer tall blocks near the streets). Draw calls unchanged (±15 noise from facade loading).
-- Tests: `tests/unit/test_gulf_modern_style.gd` (grown maps, corniche, plaza, landmarks, glass curtain towers, plain high windows).
+Checklist (statuses as the owner's governance rules, 2026-12-14):
 
-Not done yet:
-- Frame times on a real phone: this cloud box renders in software GL at a flat ~133 ms a frame, so only the load (primitives, draw calls) is measured here.
-- PBR concrete / metal / asphalt materials with normal maps for the non-glass looks; cover and sightline review of the landing spots.
+| Item | Status | Evidence |
+|---|---|---|
+| Maps grown from OSM (ODbL) + Microsoft footprints, 2.2 x 2.2 km, mosques closed, no brand names | VERIFIED | test_gulf_modern_style, city tests; owner played v14/v15 |
+| Landmarks to real size, nameless (corniche tower 324 m, Cultural Foundation, Al-Olaya 302 m tower) | TESTING | tests ok, renders; not seen by the owner on his phone yet |
+| Glass towers as shader curtain wall (gulf_glass.gdshader), no window geometry | TESTING | test_glass_curtain_towers; renders; low tier glass_near 611k -> 474k primitives; phone NOT VERIFIED |
+| Low tier: windows from 15 m up drawn flat (_plain_high) | TESTING | test_plain_high_windows; Abu Dhabi streets -14..-25% primitives; phone NOT VERIFIED |
+| Frame time on the owner's phone, before/after | NOT STARTED | cloud box is software GL (flat ~133 ms); needs his device |
+| HLOD for tower facades (low tier: full buildings to 160 m, the map's own proxies past it) | TESTING | part 13: Abu Dhabi street views -6% to -11% triangles, -5% to -17% draw calls; Al-Olaya -4% to -17% triangles; not yet seen on the owner's phone |
+| PBR concrete / metal / asphalt with normal maps, non-glass looks | NOT STARTED | |
+| Cover and sightlines at the landing spots | NOT STARTED | |
+
+Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.
