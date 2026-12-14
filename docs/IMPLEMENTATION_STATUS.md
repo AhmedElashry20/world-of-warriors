@@ -155,5 +155,6 @@ Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl
 | Team 0 uniform a readable sand camo in the lobby (was washed out, near white) | TESTING (NOT VERIFIED on phone) | `NimrModel.TEAM_TINT`, `TEAM_CAMO_TONE`; render `soldiers/team0_before_after.png`; report `reports/soldiers-part20-team0-prone-kneel.md` |
 | Prone still: legs a little apart and turned out (were together and straight) | TESTING (NOT VERIFIED on phone) | `ProneCrawl.rest`; render `soldiers/prone_rest_before_after.png` |
 | Crouched still: on one knee, back knee on the ground (the clip's squat held it 0.38 m up); hips and head unchanged | TESTING (NOT VERIFIED on phone) | `SoldierModel._crouch_kneel`, `kneel_targets`; test_crouch_kneel; render `soldiers/crouch_kneel_before_after.png` |
+| Backpack canvas toned coyote (read as a white bag in the lobby sun) | TESTING (NOT VERIFIED on phone) | `Gear.GEAR_TONE`; render `soldiers/backpack_tone_before_after.png`; report `reports/soldiers-part21-closeup.md` |
 
 Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).
