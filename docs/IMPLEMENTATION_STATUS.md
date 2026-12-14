@@ -75,6 +75,16 @@ Frame time: this machine renders in software (llvmpipe) and every city, Riyadh t
 
 Tests: `run_tests.gd` 710 tests, 0 failed; `run_city_tests.gd` for Old Cairo 35 checks, 0 failed ; all cities 549 checks, 0 failed.
 
+### Cairene phase 3, part 2 (2026-12-14): Old Cairo lane cover, worn paving, dusty roads
+
+Status: **IMPLEMENTED, NOT VERIFIED on a phone**.
+
+- Old Cairo cover (`styles/cairene.gd` `lane_cover`): 661 groups of the market's own pieces (foul cart with a heap of bags, fruit stand with a trader's table, two staggered tables) in the lanes and squares that open 4.2 m clear on every side. Each stands along the nearest street, at least 2.2 m off its centre line, with room to walk round it. Solid boxes, the same on the server (picked by hashes). Merged into one mesh per 64 m square, drawn to 55/70/100/120 m by graphics level. Build time about +0.9 s (7.1–7.5 s → 8.2 s).
+- Old Cairo paved lanes (`CaireneStyle.paving`, one gated hook in `city_map._streets`): worn darker stone with more dark stains (the shader's own, no decal meshes).
+- Downtown roads: more oil stains; Khartoum roads: sand blown over the asphalt (`CaireneStyle.road`). Same scan, same draw calls.
+
+Cost, Old Cairo (gl_compatibility, low, 1280x720, before → after): muizz 564k → 591k primitives / 148 → 161 draw calls; mashhad 546k → 557k / 154 → 156; beit_al_qady 593k → 618k / 125 → 130; azhar 533k → 558k / 217 → 220; others unchanged. Khartoum and Downtown moved only within run-to-run noise.
+
 
 ## Damascene district: Damascus, Beirut, Amman (district/damascene-5)
 
