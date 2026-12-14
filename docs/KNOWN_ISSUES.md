@@ -270,3 +270,9 @@ Each team part adds its own section; append, don't rewrite.
 - Levant street paving and pavements stay bright in full sun: their tint is in city_map `_streets` (Baghdadi-only hook). Damascene hook proposed to the lead (2026-12-14). Phone look NOT VERIFIED.
 
 - Levant walls show long thin diagonal dark lines across a wall face in close views (Amman souq lane; visible on the old sandstone and the new limestone alike): they follow the wall mesh's triangle edges, so they come from the wall's mesh or building.gdshader (lead's files), not the texture. NOT VERIFIED which (2026-12-14).
+
+- **Colour space (lead, 2026-12-14):** the cloud pictures are not brighter than the phone's renderer.
+  Both run gl_compatibility; a texture's value inside a shader is its stored (sRGB-coded) value,
+  compressed or lossless, and shader colours go to the screen as they are (TEST_REPORT.md, "colour
+  space"). A shader that compares a texture with a linear-light constant is off on the phone too:
+  take means from the texture itself. Phone screenshot NOT VERIFIED.

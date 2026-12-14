@@ -234,3 +234,34 @@ none of the slowest had anything new the frame before. The cloud renderer is far
 0.5-1 s shader build in a moving match; targeted probes (as tools/light_probe.gd, a fixed camera at about
 350 ms a frame) are what work here. Earlier fps figures from this tool on this server are not frame rates.
 Phone numbers still needed.
+
+## 2026-12-14 colour space: do the cloud pictures match the phone? (lead)
+
+Question (maghrebi M14, via the coordinator): do the cloud renders show stone and paving about 2.5x
+brighter than the phone? Measured in a separate empty Godot 4.7.2 project, gl_compatibility (the
+renderer the phone uses: project.godot `rendering_method.mobile="gl_compatibility"`), llvmpipe,
+an unshaded quad per material, the viewport's own picture read back:
+
+| Material | Texture | Pixel out |
+|---|---|---|
+| StandardMaterial3D, albedo texture | grey 128, VRAM compressed (S3TC) | 126 |
+| StandardMaterial3D, albedo texture | grey 128, lossless | 128 |
+| StandardMaterial3D, albedo_color | Color8(128,128,128) | 128 |
+| shader `ALBEDO = texture(t, UV).rgb` (`source_color`) | grey 64, VRAM compressed | 60 |
+| same | grey 64, lossless | 64 |
+| shader `ALBEDO = vec3(texture(t, UV).r * 10.0)` | grey 64, compressed and lossless | 255 and 255 (a linear 0.051 would give 190) |
+| shader `ALBEDO = vec3(0.5)` | none | 128 (a linear pipeline would give 188) |
+
+Findings:
+- A texture comes out at its own brightness, compressed or not. The pictures are not 2.5x too bright.
+- Inside a shader, on this renderer, `texture()` returns the stored (sRGB-coded) value for
+  compressed and lossless textures alike, and the shader's numbers go to the screen as they are.
+  This is how Godot's Compatibility renderer works, not a gap in the cloud's software GL: Mesa
+  llvmpipe decodes sRGB textures when it is asked to, and here nothing is decoded.
+- So a shader that compares a texture with a mean computed in linear light (maghrebi M14) sees the
+  texture 2-4x its "mean" everywhere, on the phone as in the cloud. The fix is to take the mean
+  in the same coding as the texture (the 1x1 mip, as maghrebi part 11 does), not to brighten or
+  darken for the phone.
+- Colours tuned against the cloud renders hold for the phone's renderer. What the cloud cannot
+  show: the phone screen's own brightness and gamma, and a GPU driver's rounding. NOT VERIFIED on
+  the owner's phone; a phone screenshot of a fixed spot would settle it.
