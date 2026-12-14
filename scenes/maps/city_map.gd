@@ -1160,7 +1160,9 @@ func _style_materials() -> Dictionary:
 			return DamasceneStyle.materials(data)
 		"gulf":
 			# (Deira's and Bur Dubai's blocks painted a light cream: the darker tint read brown in the shade.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.93, 0.84)),
+			# (Painted: the bare plaster set tinted cream came out a dark mud brown in the sun, Dec 13;
+			# each block's own paint is its vertex colour, GulfStyle.paint.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.93, 0.84), "", GulfStyle.PAINT_COAT),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
 		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
 		# under it, paved lanes.
@@ -1959,6 +1961,9 @@ func _buildings() -> void:
 			elif String(data.get("style", "")) == "maghrebi":
 				# (Tripoli's and Algiers' colonial blocks round the medina: styles/maghrebi.gd.)
 				mat = MaghrebiStyle.look(String(b["look"]), mat)
+			# (Bur Dubai's and Deira's grown "cream" blocks painted as the district's own: GulfStyle.paint.)
+			elif style_gulf and String(b["look"]) == "cream":
+				pass
 			else:
 				mat = GulfStyle.look(String(b["look"]), mat) if style_gulf or style_modern else load("res://scenes/maps/styles/riyadh_city.gd").look(String(b["look"]), mat)
 		# (Tripoli's Red Castle in its own plaster: styles/maghrebi.gd.)
@@ -1969,6 +1974,9 @@ func _buildings() -> void:
 			mat = GulfStyle.coral_wall()
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
+		# (Deira's and Bur Dubai's concrete blocks each in its own paint: styles/gulf.gd.)
+		if style_gulf and mat == mats["wall"]:
+			_tint = GulfStyle.paint(c)
 		# (A landmark drawn as itself, Amman's Roman Theater and the like: styles/damascene.gd.)
 		if String(data.get("style", "")) == "damascene" and DamasceneStyle.landmark(self, b, poly, faces):
 			continue
@@ -1987,6 +1995,10 @@ func _buildings() -> void:
 		_proxy_key = key if kind != "roof" else ""
 		var mean := _wall_mean(mat) if not server_only else Color.WHITE
 		_proxy_colour = Color(mean.r * _tint.r, mean.g * _tint.g, mean.b * _tint.b)
+		# (A painted Gulf block's paint: the shader takes it only half way into its lime, so the proxy too.)
+		if style_gulf and mat == mats["wall"]:
+			var half_paint := Color.WHITE.lerp(_tint, 1.0 - 0.5 * GulfStyle.PAINT_COAT)
+			_proxy_colour = Color(mean.r * half_paint.r, mean.g * half_paint.g, mean.b * half_paint.b)
 		if String(data.get("style", "")) == "cairene":
 			_proxy_colour = CaireneStyle.far_colour(self, _proxy_colour, c)
 		var st: SurfaceTool = tools.get(key)

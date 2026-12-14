@@ -345,3 +345,23 @@ func test_sikkas() -> void:
 	s.build("deira", true)
 	check(s.get_node_or_null("Sikkas") == null, "deira: no paving on the server")
 	s.free()
+
+
+## Bur Dubai's and Deira's concrete blocks each in a paint of its own (GulfStyle.paint): mostly an
+## off-white or a cream, light ones all, the same place the same paint on every machine, and a
+## street's worth of them not all one colour.
+func test_block_paints() -> void:
+	var seen := {}
+	var dark := 0
+	for i in 400:
+		var at := Vector2(float(i % 20) * 37.3 - 300.0, float(i / 20) * 41.9 - 200.0)
+		var p := CityMap.GulfStyle.paint(at)
+		check(p == CityMap.GulfStyle.paint(at), "the same paint at %s every time" % at)
+		dark += 1 if p.get_luminance() < 0.6 else 0
+		seen[Color(snappedf(p.r, 0.1), snappedf(p.g, 0.1), snappedf(p.b, 0.1))] = true
+	check(dark == 0, "every paint a light one (%d dark of 400)" % dark)
+	check(seen.size() >= 5, "a street's worth of blocks in several paints (%d)" % seen.size())
+	var total := 0
+	for p: Array in CityMap.GulfStyle.PAINTS:
+		total += int(p[0])
+	check(total == 100, "the paints' shares add up to a hundred (%d)" % total)
