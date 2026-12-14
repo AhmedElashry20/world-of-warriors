@@ -86,6 +86,16 @@ Status: **IMPLEMENTED, NOT VERIFIED on a phone**.
 
 Cost, Old Cairo (gl_compatibility, low, 1280x720, before → after): muizz 564k → 591k primitives / 148 → 161 draw calls; mashhad 546k → 557k / 154 → 156; beit_al_qady 593k → 618k / 125 → 130; azhar 533k → 558k / 217 → 220; others unchanged. Khartoum and Downtown moved only within run-to-run noise.
 
+### Cairene phase 3, part 3 (2026-12-14): cover in Downtown and Khartoum's open lots, the bots' ways, weathered walls
+
+Status: **IMPLEMENTED, NOT VERIFIED on a phone**. Report: world-of-warriors-docs/reports/cairene-phase3-part3.md (Arabic).
+
+- `lane_cover` per district (`LANE_SETS`): Downtown 299 groups (kiosk + table, bin + heap, foul cart + table), Khartoum 227 (rakuba + heap, water-jar stand + tea stall, bin + heap), Old Cairo 651. Keeps 3 m off an asphalt road's edge (was 2.2 m off any centre line: it could stand on Al-Azhar and Port Said).
+- Kept off the bots' ways: the dead-end joins `_join_streets` makes later, the open lattice's points, and every solid piece held at its corners so the lattice's clear-line tests see it. New `tests/unit/test_cairene_style.gd`: no cover box on a street point, a bot's way (streets or open lattice), a house way, a spawn or before a doorway; it found 6 in Old Cairo from part 2 and 3 in Khartoum, now 0.
+- Weathered walls (`WEATHER`, same shader, a copy with its own settings): rain runs and a dust band per district.
+- Soak, 16 bots, 120 s: Old Cairo replans 94 → 72, Khartoum 0 → 1, none within 2.5 m of cover.
+- Cost: +5 to +10 draw calls and +10k to +30k primitives in views over open ground (run-to-run noise up to 20 calls from the drivable cars). FPS not measured here.
+
 
 ## Damascene district: Damascus, Beirut, Amman (district/damascene-5)
 

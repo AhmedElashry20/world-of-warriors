@@ -102,6 +102,50 @@ static func _city(map: CityMap) -> String:
 
 ## The walls and ground for this district, or {} to keep the style's own.
 static func materials(map: CityMap) -> Dictionary:
+	var own := _materials(map)
+	if own.is_empty():
+		return own
+	for k: String in ["wall", "stone"]:
+		own[k] = _weathered(_city(map), k, own[k])
+	return own
+
+
+## How each district's walls have aged ([streaks, streak run, dust band height, its colour, foot
+## shadow, AO]; building.gdshader). Old Cairo: centuries of dust and the odd rain, runs under every
+## mashrabiya and ledge and a high dust band in the narrow lanes. Downtown: the Khedivial facades'
+## soot and rain runs, long and dark under the cornices. Khartoum: the haboob's red-brown dust
+## high up the walls, few runs (it seldom rains). Same shader, a copy with its own settings: nothing
+## more to compile on the phone, no triangle more. (2026-12-14: the walls read clean and flat as
+## new paint from the street.)
+const WEATHER := {
+	OLD_CAIRO: [0.45, 2.2, 1.5, Color(0.78, 0.69, 0.56), 0.3, 0.65],
+	DOWNTOWN: [0.5, 2.8, 1.2, Color(0.74, 0.68, 0.6), 0.3, 0.65],
+	KHARTOUM: [0.25, 1.6, 1.9, Color(0.8, 0.64, 0.5), 0.28, 0.6],
+}
+static var _weather_cache := {}
+
+
+static func _weathered(city: String, name: String, mat: Variant) -> Variant:
+	if MapKit.bare or not WEATHER.has(city) or not (mat is ShaderMaterial):
+		return mat
+	var key := "%s/%s/%d" % [city, name, (mat as Object).get_instance_id()]
+	if _weather_cache.has(key):
+		return _weather_cache[key]
+	var w: Array = WEATHER[city]
+	var m := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+	# (The stone of the monuments and footings less: dressed stone sheds the dust.)
+	var k := 1.0 if name == "wall" else 0.6
+	m.set_shader_parameter("streaks", float(w[0]) * k)
+	m.set_shader_parameter("streak_run", w[1])
+	m.set_shader_parameter("grime_height", float(w[2]) * (1.0 if name == "wall" else 0.8))
+	m.set_shader_parameter("grime_color", w[3])
+	m.set_shader_parameter("contact", w[4])
+	m.set_shader_parameter("ao_strength", w[5])
+	_weather_cache[key] = m
+	return m
+
+
+static func _materials(map: CityMap) -> Dictionary:
 	match _city(map):
 		DOWNTOWN:
 			# (Smooth render, no brick under it: grey_plaster_03 tinted to the cream of the
@@ -732,6 +776,10 @@ static func street_life(map: CityMap) -> Dictionary:
 						counts["cars"] += 1
 				t += step
 	map.cars.append_array(mine)
+	# The open lots' cover, after the goods and the cars (it keeps off both).
+	var cover := lane_cover(map)
+	counts["lane_cover"] = cover["lane_cover"]
+	counts["cover_chunks"] = cover["chunks"]
 	if map.server_only:
 		return counts
 	counts["chunks"] = _merge_life(map, picks)
@@ -876,7 +924,7 @@ static func _merge_life(map: CityMap, picks: Dictionary, reach: Array = LIFE_FAR
 ## the pieces share the palette strip, so a LIFE_CHUNK square's cover is one mesh: one draw call,
 ## seen to LANE_COVER_FAR (cover must be seen to be used; nearer than the city's COVER_FAR).
 const LANE_COVER_STEP := 9.5
-const LANE_COVER_SHARE := 55
+const LANE_COVER_SHARE := 65
 const LANE_OPEN := 4.2
 const LANE_KEEP := 2.2
 const LANE_COVER_FAR := [55.0, 70.0, 100.0, 120.0]
@@ -890,10 +938,39 @@ const LANE_GROUPS := [
 	[[["cairene_fruit_stand", -0.85, 0.0, Vector3(0.8, 0.5, 0.42)], ["cairene_vendor_table", 0.75, 0.05, Vector3(0.6, 0.4, 0.32)]], 1.7],
 	[[["cairene_vendor_table", -0.55, 0.0, Vector3(0.6, 0.4, 0.32)], ["cairene_vendor_table", 0.6, 0.7, Vector3(0.6, 0.4, 0.32)], ["cairene_trash", -1.6, 0.25, Vector3.ZERO]], 2.1],
 ]
+## Downtown's empty lots (Dec 14): a kiosk with a trader's table, a bin with its heap, a foul cart
+## with a table. All but the heaps solid.
+const DOWNTOWN_COVER := [
+	[[["cairene_kiosk", -0.5, 0.0, Vector3(0.8, 1.12, 0.45)], ["cairene_vendor_table", 0.95, 0.05, Vector3(0.6, 0.4, 0.32)]], 1.6],
+	[[["cairene_bin", -0.4, 0.0, BIN_HALF], ["cairene_trash", 0.95, 0.1, Vector3.ZERO]], 1.5],
+	[[["cairene_foul_cart", -0.5, 0.0, Vector3(0.85, 0.6, 0.42)], ["cairene_vendor_table", 1.15, 0.1, Vector3(0.6, 0.4, 0.32)]], 1.9],
+]
+## Khartoum's open sand between its houses: a shade of poles and mats with a heap, the water jars'
+## stand by a tea seller's, a bin with its heap.
+const KHARTOUM_COVER := [
+	[[["cairene_rakuba", 0.0, 0.0, Vector3(1.1, 1.1, 0.75)], ["cairene_trash", 1.7, 0.2, Vector3.ZERO]], 2.2],
+	[[["cairene_zeer_stand", -0.75, 0.0, Vector3(0.6, 0.88, 0.3)], ["cairene_tea_stall", 0.75, 0.15, Vector3(0.7, 0.25, 0.5)]], 1.5],
+	[[["cairene_bin", -0.4, 0.0, BIN_HALF], ["cairene_trash", 0.95, 0.1, Vector3.ZERO]], 1.5],
+]
+## Per district: [groups, grid step, share in a hundred]. (Downtown and Khartoum's lots are wider
+## than Old Cairo's lanes: a wider step, fewer groups.)
+const LANE_SETS := {
+	OLD_CAIRO: [LANE_GROUPS, LANE_COVER_STEP, LANE_COVER_SHARE],
+	DOWNTOWN: [DOWNTOWN_COVER, 11.0, 48],
+	KHARTOUM: [KHARTOUM_COVER, 11.0, 54],
+}
+## How far a group keeps off an asphalt road's edge (its pavement and a car's door; Old Cairo's
+## lanes keep LANE_KEEP off the centre line).
+const ROAD_KEEP := 3.0
 
 
 static func lane_cover(map: CityMap) -> Dictionary:
 	var counts := {"lane_cover": 0, "pieces": 0, "chunks": 0}
+	if not LANE_SETS.has(_city(map)):
+		return counts
+	var lane_set: Array = LANE_SETS[_city(map)]
+	var groups: Array = lane_set[0]
+	var step: float = lane_set[1]
 	var body := StaticBody3D.new()
 	body.name = "CaireneLaneCover"
 	body.set_meta("surface", 2)
@@ -902,26 +979,28 @@ static func lane_cover(map: CityMap) -> Dictionary:
 	var centre := map.play_centre()
 	var half := map.play_half()
 	var lines := _street_grid(map, Rect2(centre - half, half * 2.0).grow(20.0))
-	var x := centre.x - half.x + LANE_COVER_STEP * 0.5
+	var x := centre.x - half.x + step * 0.5
 	while x < centre.x + half.x:
-		var z := centre.y - half.y + LANE_COVER_STEP * 0.5
+		var z := centre.y - half.y + step * 0.5
 		while z < centre.y + half.y:
 			var h := hash(Vector2i(roundi(x * 3.0) + 7, roundi(z * 3.0) - 11))
 			var spot := Vector2(x, z) + Vector2(float(posmod(h, 300)) / 100.0 - 1.5, float(posmod(h / 300, 300)) / 100.0 - 1.5)
-			z += LANE_COVER_STEP
-			if posmod(h / 90000, 100) >= LANE_COVER_SHARE or not _lane_open(map, lines, spot):
+			z += step
+			if posmod(h / 90000, 100) >= int(lane_set[2]) or not _lane_open(map, lines, spot):
 				continue
 			# (Out in a square with no street near, turned by the spot.)
 			var along := _street_along(lines, spot)
 			var dir: Vector2 = along[0] if not along.is_empty() else Vector2.from_angle(float(posmod(h / 17, 4)) * PI * 0.25)
-			var group: Array = LANE_GROUPS[posmod(h / 7, LANE_GROUPS.size())]
+			var group: Array = groups[posmod(h / 7, groups.size())]
 			if map._door_distance(spot) < float(group[1]) + 1.2 or map._by_a_prop(spot, float(group[1]) + 1.8) or map._in_a_car(spot, 3.0):
+				continue
+			if _by_lattice(map, spot, float(group[1]) + 1.6):
 				continue
 			# Its ends off the centre line too, and room to walk round it on both sides.
 			var side := Vector2(dir.y, -dir.x)
 			var ok := true
 			for q: Vector2 in [spot + dir * float(group[1]), spot - dir * float(group[1])]:
-				if map._in_building(q) or map._in_water(q) or _street_near(lines, q, LANE_KEEP):
+				if map._in_building(q) or map._in_water(q) or _street_near(lines, q):
 					ok = false
 			if ok and not (map._room_for_body(spot + side * 1.7) or map._room_for_body(spot - side * 1.7)):
 				ok = false
@@ -940,19 +1019,33 @@ static func lane_cover(map: CityMap) -> Dictionary:
 					col.shape = box
 					col.transform = Transform3D(basis, at + Vector3(0.0, hb.y, 0.0))
 					body.add_child(col)
+					# (Each solid piece held where it stands, its ends too: the bots' ways across
+					# the open, made after this, keep off what is held.)
+					var x_axis := basis * Vector3(maxf(hb.x - 0.35, 0.0), 0.0, 0.0)
+					var z_axis := basis * Vector3(0.0, 0.0, maxf(hb.z - 0.35, 0.0))
+					for e: Vector3 in [at, at + x_axis + z_axis, at + x_axis - z_axis, at - x_axis + z_axis, at - x_axis - z_axis]:
+						_hold(map, Vector2(e.x, e.z), true)
 				counts["pieces"] += 1
-			_hold(map, spot, true)
 			map.cover_spots.append(spot)
 			counts["lane_cover"] += 1
-		x += LANE_COVER_STEP
+		x += step
 	if map.server_only:
 		return counts
 	counts["chunks"] = _merge_life(map, picks, LANE_COVER_FAR, "CaireneCover", LANE_COVER_CHUNK)
 	return counts
 
 
+## Whether `p` is within `r` of a point of the bots' lattice across the open (CityMap._open_lattice,
+## made after this: every LATTICE metres from the fighting area's corner; its ways are tested
+## against what is held, its points are not).
+static func _by_lattice(map: CityMap, p: Vector2, r: float) -> bool:
+	var origin := map.play_centre() - map.play_half() + Vector2(4.0, 4.0)
+	var q := origin + ((p - origin) / CityMap.LATTICE).round() * CityMap.LATTICE
+	return q.distance_to(p) < r
+
+
 ## Whether `p` is in the open: LANE_OPEN metres clear of every building and water round it, off the
-## nearest street's centre line by LANE_KEEP, out of the closed buildings' ground.
+## streets (LANE_KEEP off a lane's centre line, ROAD_KEEP off an asphalt road's edge), out of the closed buildings' ground.
 static func _lane_open(map: CityMap, lines: Dictionary, p: Vector2) -> bool:
 	if map._in_building(p) or map._in_water(p) or map.in_no_combat(Vector3(p.x, 0.0, p.y)):
 		return false
@@ -960,32 +1053,69 @@ static func _lane_open(map: CityMap, lines: Dictionary, p: Vector2) -> bool:
 		var q := p + Vector2.from_angle(k * PI / 4.0) * LANE_OPEN
 		if map._in_building(q) or map._in_water(q):
 			return false
-	return not _street_near(lines, p, LANE_KEEP)
+	return not _street_near(lines, p)
 
 
-## The streets' centre-line segments in `area`, by STREET_CELL squares (each segment in every
+## The streets' centre-line segments ([a, b, keep]) in `area`, by STREET_CELL squares (each segment in every
 ## square its box touches): the checks above look only at the few near them (CityMap's own
 ## _near_street_line goes through every street, too slow for a grid of spots).
 const STREET_CELL := 16.0
 static func _street_grid(map: CityMap, area: Rect2) -> Dictionary:
 	var grid := {}
+	var segs: Array = []
+	var seen := {}
 	for st: Dictionary in map.data["streets"]:
 		var pts: Array = st["pts"]
+		var keep := float(st.get("width", 6.0)) * 0.5 + ROAD_KEEP if map._asphalt(st) else LANE_KEEP
+		for i in pts.size():
+			var key := Vector2i(roundi(float(pts[i][0])), roundi(float(pts[i][1])))
+			seen[key] = int(seen.get(key, 0)) + (1 if i in [0, pts.size() - 1] else 2)
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i][0], pts[i][1])
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			if a.distance_squared_to(b) < 0.01:
 				continue
 			var box := Rect2(a, Vector2.ZERO).expand(b)
-			if not box.intersects(area):
+			if not box.grow(JOIN_GAP).intersects(area):
 				continue
-			for cx in range(floori(box.position.x / STREET_CELL), floori(box.end.x / STREET_CELL) + 1):
-				for cz in range(floori(box.position.y / STREET_CELL), floori(box.end.y / STREET_CELL) + 1):
-					var k := Vector2i(cx, cz)
-					if not grid.has(k):
-						grid[k] = []
-					(grid[k] as Array).append([a, b])
+			segs.append([a, b, keep])
+			if box.intersects(area):
+				_grid_add(grid, [a, b, keep])
+	# The bots' ways from a street's dead end to the nearest other street within JOIN_GAP (CityMap
+	# _join_streets links them across the open, after this): kept clear like a lane.
+	for st: Dictionary in map.data["streets"]:
+		var pts: Array = st["pts"]
+		if pts.size() < 2:
+			continue
+		for end: Array in [pts[0], pts[-1]]:
+			var here := Vector2(end[0], end[1])
+			if not area.has_point(here) or int(seen.get(Vector2i(roundi(here.x), roundi(here.y)), 0)) > 1:
+				continue
+			var best := Vector2.INF
+			for seg: Array in segs:
+				if (seg[0] as Vector2).distance_to(here) < 1.0 or (seg[1] as Vector2).distance_to(here) < 1.0:
+					continue
+				var c := Geometry2D.get_closest_point_to_segment(here, seg[0], seg[1])
+				var d := c.distance_to(here)
+				if d >= 1.0 and d <= JOIN_GAP and (best == Vector2.INF or d < best.distance_to(here)):
+					best = c
+			if best != Vector2.INF:
+				_grid_add(grid, [here, best, LANE_KEEP])
 	return grid
+
+
+## CityMap._join_streets' reach from a dead end.
+const JOIN_GAP := 14.0
+
+
+static func _grid_add(grid: Dictionary, seg: Array) -> void:
+	var box := Rect2(seg[0], Vector2.ZERO).expand(seg[1])
+	for cx in range(floori(box.position.x / STREET_CELL), floori(box.end.x / STREET_CELL) + 1):
+		for cz in range(floori(box.position.y / STREET_CELL), floori(box.end.y / STREET_CELL) + 1):
+			var k := Vector2i(cx, cz)
+			if not grid.has(k):
+				grid[k] = []
+			(grid[k] as Array).append(seg)
 
 
 ## The segments in the squares round `p` (within one square).
@@ -998,9 +1128,10 @@ static func _segments_near(lines: Dictionary, p: Vector2) -> Array:
 	return out
 
 
-static func _street_near(lines: Dictionary, p: Vector2, r: float) -> bool:
+## Whether `p` is within a street's keep ([a, b, keep]: its centre line's distance).
+static func _street_near(lines: Dictionary, p: Vector2) -> bool:
 	for seg: Array in _segments_near(lines, p):
-		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < r:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < float(seg[2]):
 			return true
 	return false
 
