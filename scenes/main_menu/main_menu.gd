@@ -168,7 +168,15 @@ func _build() -> void:
 	_go = UIKit.button("lobby.go", _go_now, &"Primary")
 	_go.custom_minimum_size = Vector2(360, 80)
 	_go.add_theme_font_size_override("font_size", 36)
-	left.add_child(_go)
+	# Its plate drawn under it (part 43: gold deepening down, a lit top edge, a shine now and then);
+	# the button keeps only its word over it.
+	var go_box := Control.new()
+	go_box.custom_minimum_size = _go.custom_minimum_size
+	left.add_child(go_box)
+	go_box.add_child(UIKit.full_rect(GoPlate.make(_go)))
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		_go.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	go_box.add_child(UIKit.full_rect(_go))
 
 	# The middle is the soldier.
 	cols.add_child(UIKit.spacer())
@@ -1456,6 +1464,8 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "map": played if played in CityMap.CITIES else "", "art": art}
 	if war_chapter > 0:
 		lines["mode"] = tr("mode.war") + " · " + tr(WarCampaign.title_key(war_chapter))
+		# The chapter's briefing on the loading screen (WarBriefCard): its story and objective.
+		lines["brief"] = {"city": String(city_names(map)[0]), "chapter": war_chapter, "won": WarCampaign.won_in(Settings.war_progress, map)}
 	GameState.go_loading(GameState.RANGE, lines)
 
 

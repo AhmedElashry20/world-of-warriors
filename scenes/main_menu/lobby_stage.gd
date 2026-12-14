@@ -30,8 +30,14 @@ const SQUAD_AT: Array[Vector3] = [Vector3(-1.75, 0, -0.55), Vector3(1.75, 0, -0.
 var places := 0
 var _place_marks: Array[Node3D] = []
 ## The camera's resting place in the lobby, and its slow drift (metres; seconds a sway).
-const REST_AT := Vector3(0.0, 1.12, 5.3)
-const REST_LOOK := Vector3(-0.4, 1.42, 0.0)
+## (Closer, Dec 14, part 43: he filled half the screen's height; the phone shooters' lobbies
+## stand their soldier near three quarters of it, the fort soft behind.)
+const REST_AT := Vector3(0.0, 1.02, 3.95)
+const REST_LOOK := Vector3(-0.34, 1.0, 0.0)
+## The lens over the stage's picture (lobby_lens.gdshader): the fort and the sky soft behind the
+## soldier, as a lobby's long lens shows them (gl_compatibility has no depth of field of its own).
+const LENS_SHADER := preload("res://ui/lobby_lens.gdshader")
+var _lens: ShaderMaterial
 const DRIFT := Vector3(0.26, 0.07, 0.12)
 const DRIFT_PERIOD := 18.0
 var _t := 0.0
@@ -71,8 +77,14 @@ func _ready() -> void:
 	env.tonemap_exposure = 0.98
 	env.fog_enabled = true
 	env.fog_light_color = Color("b9785a")
-	env.fog_density = 0.0028
-	env.fog_sky_affect = 0.35
+	# Haze by distance only (part 43): none on the soldier and what stands by him, more and more
+	# from the yard's end to the fort and beyond, so the fort sits back in the warm air.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 9.0
+	env.fog_depth_end = 110.0
+	env.fog_depth_curve = 0.8
+	env.fog_density = 0.42
+	env.fog_sky_affect = 0.25
 	# The light's glow (the sun on the sky, the lantern, the gold): a lobby lit as a stage.
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
@@ -172,8 +184,8 @@ func _ready() -> void:
 	var key := OmniLight3D.new()
 	key.position = Vector3(1.4, 2.3, 2.4)
 	key.light_color = Color("ffd2a8")
-	key.light_energy = 1.4
-	key.omni_range = 7.0
+	key.light_energy = 1.9
+	key.omni_range = 6.0
 	world.add_child(key)
 	# A pool of light from above on where the squad stands, and a rim of light from behind that
 	# draws his outline against the fort (the phone shooters' lobbies light their soldiers so).
@@ -192,7 +204,7 @@ func _ready() -> void:
 	rim.position = Vector3(-1.2, 2.6, -3.4)
 	rim.look_at_from_position(rim.position, Vector3(0.0, 1.3, 0.3))
 	rim.light_color = Color("ffb070")
-	rim.light_energy = 4.0
+	rim.light_energy = 6.0
 	rim.spot_range = 7.0
 	rim.spot_angle = 35.0
 	world.add_child(rim)
@@ -216,6 +228,11 @@ func _ready() -> void:
 		_cam.position = Vector3(0.0, 1.45, 3.4 + count * 0.8)
 		_cam.look_at(Vector3(0.0, 1.15, 0.0))
 	_cam.current = true
+	# The lens (part 43): one pass over the picture, only for the lone soldier's lobby.
+	_lens = ShaderMaterial.new()
+	_lens.shader = LENS_SHADER
+	_lens.set_shader_parameter("strength", 1.0 if count == 1 else 0.0)
+	material = _lens
 
 
 ## The wardrobe's closer look (as the phone shooters' wardrobes come up to the soldier): the
@@ -252,6 +269,7 @@ func _process(dt: float) -> void:
 			_cam.position = _cam.position.lerp(to[0], k)
 			_look = _look.lerp(to[1], k)
 			_cam.look_at(_look)
+	_aim_lens(dt)
 	_idle_t += dt
 	for i in soldiers.size():
 		var s: Node3D = soldiers[i]
@@ -609,3 +627,43 @@ static func _puff() -> GradientTexture2D:
 	t.width = 64
 	t.height = 64
 	return t
+
+
+## Keeps the lens's sharp oval on the soldier and its soft line on the horizon as the camera
+## drifts; eases it away in the wardrobe's close look (there the soldier fills the picture).
+func _aim_lens(dt: float) -> void:
+	if _lens == null or _cam == null or soldier == null or count != 1:
+		return
+	var vs := Vector2(_view.size)
+	if vs.x <= 0.0 or vs.y <= 0.0:
+		return
+	var p := lens_keep(_cam.global_transform, _cam.fov, soldier.global_position, vs)
+	_lens.set_shader_parameter("keep", p[0])
+	_lens.set_shader_parameter("horizon", p[1])
+	var want := 0.0 if close else 1.0
+	var now: float = _lens.get_shader_parameter("strength")
+	_lens.set_shader_parameter("strength", move_toward(now, want, dt * 3.0))
+
+
+## The lens's sharp oval (middle and half size, in the picture's 0..1) round a soldier standing
+## at `at`, and the horizon's height (0..1 down), seen from `eye` (a camera's place and facing,
+## its vertical field `fov_deg`) in a picture `view` big.
+static func lens_keep(eye: Transform3D, fov_deg: float, at: Vector3, view: Vector2) -> Array:
+	var head := screen_at(eye, fov_deg, view, at + Vector3(0, 1.95, 0))
+	var feet := screen_at(eye, fov_deg, view, at + Vector3(0, -0.05, 0))
+	var side := screen_at(eye, fov_deg, view, at + eye.basis.x * 0.62 + Vector3(0, 0.9, 0))
+	var mid := (head + feet) * 0.5
+	var half_h := absf(feet.y - head.y) * 0.5
+	var half_w := absf(side.x - (head.x + feet.x) * 0.5)
+	var far := screen_at(eye, fov_deg, view, Vector3(at.x, 0.0, at.z - 14.0))
+	return [Vector4(mid.x, mid.y, half_w, half_h), clampf(far.y, 0.1, 0.95)]
+
+
+## Where a point shows in the picture (0..1 across and down), as a camera at `eye` with a
+## vertical field of `fov_deg` sees it.
+static func screen_at(eye: Transform3D, fov_deg: float, view: Vector2, p: Vector3) -> Vector2:
+	var l := eye.affine_inverse() * p
+	var depth := maxf(-l.z, 0.01)
+	var t := tan(deg_to_rad(fov_deg) * 0.5)
+	var aspect := view.x / maxf(view.y, 1.0)
+	return Vector2(0.5 + l.x / (depth * t * aspect) * 0.5, 0.5 - l.y / (depth * t) * 0.5)
