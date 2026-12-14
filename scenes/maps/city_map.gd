@@ -368,6 +368,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (The Levant's long open lanes get a fruit stand or a pair of road barriers: styles/damascene.gd street_cover.)
+	if String(data.get("style", "")) == "damascene":
+		props["street_cover"] = DamasceneStyle.street_cover(self)
+		_build_lap("damascene_street_cover")
 	# (Tripoli's corniche and its old harbour where a player lands: styles/maghrebi.gd.)
 	if String(data.get("style", "")) == "maghrebi":
 		props["seafront"] = MaghrebiStyle.seafront(self)
