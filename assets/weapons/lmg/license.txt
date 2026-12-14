@@ -1,0 +1,5 @@
+Model: "LMG"
+Author: DJMaesen (https://sketchfab.com/bumstrum)
+Source: https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8
+Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Credited in CREDITS.md (changes listed there).
