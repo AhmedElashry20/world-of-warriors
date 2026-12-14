@@ -209,6 +209,45 @@ static func shown_slots(l: Loadout) -> Array[int]:
 	return out
 
 
+## How far left the bar moves (0 or less) so its right end, the meds' chip and the syringes and
+## pills, stays clear of the phone buttons beside it (reload, crouch, prone): on a 4:3 tablet and
+## a 16:9 phone the bar centred on the screen ran under the reload button (part 48). Never so far
+## that its left end, the two streak boxes, leaves the screen.
+func shift(width: float, y0: float, h: float, s: float, l: Loadout) -> float:
+	var more := 0.0 if l == null else 8.0 * s + 40.0 * s * (int(l.syringes > 0) + int(l.pills > 0))
+	var streaks := 2.0 * (h + GAP * s) if session and session.get("tdm") != null else 0.0
+	return slide(size.x, width, s, more, streaks, clear_of_buttons(Vector2(y0, y0 + h)))
+
+
+## The move itself: a bar `width` wide centred on a screen `screen_w` wide, with `more` past its
+## right end (the meds) and `streaks` before its left, its right end kept left of `limit`.
+static func slide(screen_w: float, width: float, s: float, more: float, streaks: float, limit: float) -> float:
+	var right := (screen_w - width) * 0.5 + width + 8.0 * s + CHIP * s + more
+	var left := (screen_w - width) * 0.5 - streaks
+	if limit >= right:
+		return 0.0
+	return maxf(limit - right, 12.0 * s - left)
+
+
+## The left edge of the nearest phone button right of the middle that shares the bar's height
+## (local), less a small gap; the screen's width when there is none.
+func clear_of_buttons(band: Vector2) -> float:
+	var touch: TouchControls = session.get("touch") if session else null
+	var s := size.y / 720.0
+	var limit := size.x - 12.0 * s
+	if touch == null or not touch.is_visible_in_tree():
+		return limit
+	for b: Array in TouchControls.BUTTONS:
+		var r: Rect2 = touch.button_rect(b[0])
+		if not r.has_area():
+			continue
+		r.position -= global_position
+		if r.end.y < band.x or r.position.y > band.y or r.get_center().x < size.x * 0.5:
+			continue
+		limit = minf(limit, r.position.x - 10.0 * s)
+	return limit
+
+
 func tap_at(at: Vector2) -> int:
 	var p: NetPlayer = session.local_player if session else null
 	if p == null or not p.alive or p.loadout == null:
@@ -218,8 +257,8 @@ func tap_at(at: Vector2) -> int:
 	var shown := shown_slots(l)
 	var slot := SLOT * s
 	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
-	var x0 := (size.x - width) * 0.5
 	var y0 := size.y - (BOTTOM + HEALTH_H + 10.0) * s - slot.y
+	var x0 := (size.x - width) * 0.5 + shift(width, y0, slot.y, s, l)
 	var local := at - global_position
 	for k in shown.size():
 		if Rect2(Vector2(x0 + k * (slot.x + GAP * s), y0), slot).has_point(local):
@@ -246,8 +285,8 @@ func _draw() -> void:
 	var shown := shown_slots(l)
 	var slot := SLOT * s
 	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
-	var x0 := (size.x - width) * 0.5
 	var y0 := size.y - (BOTTOM + HEALTH_H + 10.0) * s - slot.y
+	var x0 := (size.x - width) * 0.5 + shift(width, y0, slot.y, s, l)
 	# The weapon slots.
 	for k in shown.size():
 		var w: WeaponSim = l.weapons[shown[k]]

@@ -31,6 +31,14 @@ var map_rect := Rect2():
 			map_rect = r
 			queue_redraw()
 var _map_fingers := {}
+## A panel open over the play (global; Rect2() when none), as the scoreboard held open: the
+## buttons under it are not drawn and take no tap while it is up (part 48: the heal, falcon and
+## throw buttons lay over the score rows, on every screen size).
+var cover := Rect2():
+	set(r):
+		if r != cover:
+			cover = r
+			queue_redraw()
 ## Each map finger's [where it went down, when (ms), whether it moved or pinched]: a tap is one
 ## that did neither and was let go soon.
 var _map_down := {}
@@ -657,7 +665,19 @@ func _shows(name: String) -> bool:
 			return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
+	if cover.has_area() and not editing and _under_cover(name):
+		return false
 	return shown.is_empty() or name in shown
+
+
+## Whether button `name`'s disc reaches into `cover`.
+func _under_cover(name: String) -> bool:
+	for b: Array in BUTTONS:
+		if b[0] == name:
+			var r := float(b[2]) * _scale() * Settings.touch_size * button_size(name) * drop_size(name)
+			var c := get_global_transform() * _centre(b)
+			return cover.intersects(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0))
+	return false
 
 
 func _scale() -> float:
