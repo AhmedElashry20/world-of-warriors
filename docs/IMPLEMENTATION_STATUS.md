@@ -35,3 +35,18 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
   particles.
 - **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
   `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1); city test: rugs found under the feet; net test: B hears A reload.
+
+### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..11.md)
+
+| Item | Status |
+|---|---|
+| Weapon numbers, attachments, armour piercing, fire modes, recoil patterns in data | IMPLEMENTED (tests pass; NOT VERIFIED in a played match) |
+| Fire-mode switch: keyboard and network | IMPLEMENTED |
+| Fire-mode touch button and HUD icon | NOT STARTED (UI) |
+| World voices ranked, shots and grenades never cut | IMPLEMENTED (probe: 0 cut; NOT VERIFIED on a phone) |
+| Grenade marks and flashes pooled, first-grenade hitch | IMPLEMENTED (21 ms frame on cloud; NOT VERIFIED on a phone) |
+| Grenade after spawn full-size smoke | IMPLEMENTED (engine render) |
+| Reload sounds by kind; enemy reload heard within 22 m | IMPLEMENTED (net test) |
+| Footsteps by surface, rugs soft | IMPLEMENTED (city test) |
+| Indoor/outdoor acoustics | IMPLEMENTED (earlier parts) |
+| Phone numbers for mixing and particles | BLOCKED (needs the next APK, which waits for the full checklist) |
