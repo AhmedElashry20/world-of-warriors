@@ -337,3 +337,26 @@ without these changes); Baghdad city tests 38/38 (one new: the rooms).
   - Beirut: foch 272/1190k → 274/868k; capucins 305/643k → 283/496k; banques 315/729k → 301/649k; emir_bechir 266/1112k → 265/1044k.
   - Damascus: via_recta 153/535k → 151/484k; roofs 223/739k → 224/653k; hamidiyya 220/682k → 219/641k.
   - Turning the openings' shadows off entirely saved 27-38% but lost the balconies' shadows on sunlit walls: rejected.
+
+- Map: OSM footprints and streets (ODbL, credited), with the creek, abras and their wakes, dhows at the wharves, the Gold Souk roof and gateways, wind towers, coral and lime walls, and sikkas paved between the houses (about 70k m² in each city).
+- Mosques and churches are closed in both cities.
+- Performance, Dec 13:
+  - Roller shutters are drawn in 128 m squares out to 150 m. Before, the whole district's shutters were drawn at once: 540k tris a frame in Deira, 240k in Bur Dubai. Now a street view gets about +2k tris and +6 to 8 draw calls.
+  - Every map material is warmed under the loading screen (Dubai: 115 looks).
+  - A hitch walk in Dubai on gl_compatibility showed no spikes over 2× the median and no new nodes after loading. Draw calls: median 178, p95 259.
+- Street views (LOOK): Dubai 342/358 draw calls, Deira 289/386, about 0.8 to 1.2M tris on the high preset.
+- See-through shops: the shop glass draws a stocked shop (openings.gdshader `shop_goods`, set for gulf) at inside_light 0.32. Before, it showed empty white rooms.
+- Tests: unit tests, plus `WOW_CITY=dubai` and `WOW_CITY=deira` city tests, all pass.
+
+## Soldiers: outfits, wardrobe, lobby idle — branch feature/soldiers
+
+Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl3), 1280x720, cloud software GL: load measured (draw calls, primitives), no phone frame times.
+
+| City camo by default (desert: Riyadh, Olaya, Jeddah, Al-Hamra, Dubai, Deira, Abu Dhabi, Khartoum, Tripoli, Baghdad; urban: Cairo, Downtown, Beirut, Damascus, Amman, Algiers) | TESTING (NOT VERIFIED on phone) | 2cafd64a; `Outfits.CITY_CAMO`, `Outfits.worn`; test_city_camo_and_whole_outfits |
+| Wardrobe: whole sets (military, tactical, urban ops, jacket + jeans, street, shemagh) + a face slot (red / white shemagh, woven pattern) | TESTING (NOT VERIFIED on phone) | 2cafd64a; `main_menu._fill_sets`; test_shemagh_woven; render `world-of-warriors-renders/soldiers/outfits_city_tactical_civilian.jpg` |
+| Helmet and vest on top when looted | TESTING | existing `NimrModel.set_kit` (helmet 0 shows the face mask, vest 0 the shirt) |
+| Bots in matching variety (40% city military, the rest a random set) | TESTING | `Outfits.for_seed` |
+| Lobby soldier alive: upright easy stance, rifle across the body; 30 s idle (weight shift, glances, rifle check, rifle on the back with arms folded, talking) | TESTING (NOT VERIFIED on phone) | 13e61a92, 47a81a84; `SoldierModel.lobby_idle(t, variant)`; tests/unit/test_lobby_idle.gd; renders `soldiers/lobby_idle.jpg`, `soldiers/lobby_squad.jpg` |
+| Squad of four side by side, each out of step | TESTING | `lobby_idle` variant 0..3 (phases 0 / 11 / 4.5 / 19 s, own sway, own manner) |
+
+Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).

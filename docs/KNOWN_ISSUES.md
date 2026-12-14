@@ -213,3 +213,10 @@ Each team part adds its own section; append, don't rewrite.
 - **Levant facade openings end at 120 m (Dec 14):** walking down a long street, windows may appear at 120 m. Not visible in the shots at 1280x720 (far walls keep their painted proxy windows), not checked on a phone (NOT VERIFIED). Rollback: `DamasceneStyle.FACADE_REACH` back to 200.
 - **Beirut foch and emir_bechir are still over a million primitives** at street level; foch did not change with the facade reach, so its cost is elsewhere (next to measure).
 - **Levant balcony and window shadows are drawn only near (Dec 14):** within 90 m of each 100 m facade chunk's middle. Moving down a street, a far balcony's shadow may appear; not visible in the shots, not checked on a phone (NOT VERIFIED). Beirut emir_bechir is still about 1.0M primitives (dense near facades, parked cars about 144k).
+
+## Soldiers (feature/soldiers)
+
+- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Not changed yet.
+- Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
+- The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
+- No phone frame times for any of this: cloud renders only.
