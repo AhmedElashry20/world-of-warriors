@@ -2033,6 +2033,10 @@ func _buildings() -> void:
 			# (Marked: inside it is indoors, whatever a ray up from the floor meets, see indoors.)
 			b["entered"] = true
 			_extrude_open(st, faces, poly, h, door, int(b["levels"]))
+			# (Its walls over the lanes standing out, styles/maghrebi.gd: with an upper floor one can
+			# go up to, only the door's wall, the others' windows being open through them.)
+			if String(data.get("style", "")) == "maghrebi":
+				MaghrebiStyle.juts(self, st, faces, poly, h, int(b["levels"]), door if not _stair_for(poly, h, door).is_empty() else -1)
 			entered.append(poly)
 			entered_doors.append(door)
 			var da := poly[door]
@@ -2060,6 +2064,9 @@ func _buildings() -> void:
 			# roof left open over it, styles/gulf.gd.)
 			var court := GulfStyle.court_for(self, b, poly) if style_gulf and kind == "house" else Vector3.ZERO
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship", court)
+			# (The Casbah's floors standing out over its lanes on timber logs: styles/maghrebi.gd.)
+			if kind == "house" and String(data.get("style", "")) == "maghrebi":
+				MaghrebiStyle.juts(self, st, faces, poly, h, int(b["levels"]))
 			if not server_only and not kind in ["mosque", "worship", "fort"]:
 				_occluder_walls(poly, h)
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
@@ -3936,6 +3943,11 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 			_mosque_wall(st, a, dir, out, edge, h, style, i == longest)
 			continue
 		var count := floori((edge - 1.0) / float(w[3]))
+		# (How far this wall stands out from the first floor up, Tripoli and Algiers: its windows with it;
+		# not a wall whose upstairs windows are open through it.)
+		var jut := MaghrebiStyle.jut_at(self, a, b) if style == "maghrebi" and (not open_upper or i == longest) else 0.0
+		if jut > 0.0:
+			MaghrebiStyle.kbou(st, a, dir, out, edge, floor_h, jut)
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
 		var shops := (style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2 and GulfStyle.modern_shops_at(self, poly)) \
 			or (style == "cairene" and CaireneStyle.shops(self, floors, kind, floor_h)) \
@@ -3987,8 +3999,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				if open_upper and f == 1 and i != longest:
 					continue
 				# About one window in four has a light behind it (it glows at night only).
-				var wp := a + dir * t
-				var wh := hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0)))
+				var wp := a + dir * t + (out * jut if f >= 1 else Vector2.ZERO)
+				var wh := hash(Vector3i(roundi((a.x + dir.x * t) * 4.0), f, roundi((a.y + dir.y * t) * 4.0)))
 				# (Not on the ground floor: its shops are shut at night, and their lit panels next to
 				# the camera read as flat cream boards.)
 				var lit_here := posmod(wh, 4) == 0 and f > 0

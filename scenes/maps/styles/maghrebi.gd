@@ -448,6 +448,161 @@ static func clear_roads(data: Dictionary) -> Array:
 	return gone
 
 
+## The Casbah's overhangs (part 18, Dec 14): in Algiers' Casbah and Tripoli's medina the floors over
+## the ground floor stand out over the lane, carried on rows of round timber beams (thuya logs, the
+## Casbah's kbou), so a lane's houses lean in toward each other. Here on a whitewashed house of two
+## floors or more in the fighting area, on a wall that faces a lane 2.4-6 m across (another house's
+## wall that near) with nothing against it: about JUT_SHARE in 100 such walls stand out 0.45-0.7 m
+## (never more than a fifth of the lane) from the first floor up, solid (they stop shots), a row of
+## logs under them and every other one a short one below that. The windows on them stand out with
+## them (CityMap._facade asks jut_at). On a house one can go up into, only the door's wall (the others'
+## upstairs windows are open through them). WOW_OLD_JUT=1: none.
+const JUT_SHARE := 60
+const JUT_LANE := Vector2(2.4, 6.0)
+const JUT_INSET := 0.3
+const KBOU := Color(0.2, 0.13, 0.08)
+const KBOU_LIMED := Color(0.7, 0.68, 0.63)
+const KBOU_STEP := 0.36
+static var _old_jut := OS.get_environment("WOW_OLD_JUT") == "1"
+
+
+static func _edge_key(a: Vector2, b: Vector2) -> Vector2i:
+	return Vector2i(roundi((a.x + b.x) * 5.0), roundi((a.y + b.y) * 5.0))
+
+
+## A wall's outward side: (dir.y, -dir.x), or the other way if that points into the building.
+static func _outward(poly: PackedVector2Array, a: Vector2, dir: Vector2, edge: float) -> Vector2:
+	var out := Vector2(dir.y, -dir.x)
+	return -out if Geometry2D.is_point_in_polygon(a + dir * edge * 0.5 + out * 0.3, poly) else out
+
+
+## Which walls stand out and how far, by the wall's middle: data["maghrebi_juts"] (worked out once,
+## before the buildings and their facades are drawn on other threads).
+static func plan_juts(map: CityMap) -> void:
+	var juts := {}
+	for bd: Dictionary in map.data["buildings"]:
+		if String(bd["kind"]) != "house" or String(bd.get("look", "white")) != "white" or int(bd["levels"]) < 2:
+			continue
+		var poly := CityMap._poly(bd["poly"])
+		if poly.size() < 3 or not _in_area(map, _mid(poly)):
+			continue
+		var h := float(bd["height"])
+		var floor_h := h / clampi(int(bd["levels"]), 1, 40)
+		if floor_h < 2.9 or floor_h > 4.2:
+			continue
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var edge := a.distance_to(b)
+			if edge < 3.0 or edge > 16.0:
+				continue
+			var dir := (b - a) / edge
+			var out := _outward(poly, a, dir, edge)
+			var mid := (a + b) * 0.5
+			var hw := posmod(hash(_edge_key(a, b)), 100000)
+			if hw % 100 >= JUT_SHARE or map._in_building(mid + out * 1.2):
+				continue
+			# The lane: the wall across it, measured at three points along this one.
+			var lane := INF
+			for t: float in [0.2, 0.5, 0.8]:
+				var p := a + dir * edge * t
+				var d := 1.0
+				var hit := 0.0
+				while d <= JUT_LANE.y:
+					if map._in_building(p + out * d):
+						hit = d
+						break
+					d += 0.25
+				if hit == 0.0 and t == 0.5:
+					lane = 0.0
+					break
+				if hit > 0.0:
+					lane = minf(lane, hit)
+			if lane < JUT_LANE.x or lane == INF:
+				continue
+			# Nothing standing against it up past the first floor.
+			var clear := true
+			for t: float in [0.08, 0.5, 0.92]:
+				if map.beside_height(a + dir * edge * t, out) > floor_h - 0.3:
+					clear = false
+					break
+			if clear:
+				juts[_edge_key(a, b)] = minf(0.45 + float((hw / 100) % 6) * 0.05, lane * 0.2)
+	map.data["maghrebi_juts"] = juts
+
+
+## How far the wall from `a` to `b` stands out over its lane from the first floor up (0: not).
+static func jut_at(map: CityMap, a: Vector2, b: Vector2) -> float:
+	return float((map.data.get("maghrebi_juts", {}) as Dictionary).get(_edge_key(a, b), 0.0))
+
+
+## A house's standing-out walls, with the house's own walls (its plaster, solid): the box from the
+## first floor's foot to the roof, JUT_INSET in from each corner, and the logs under it (`only`: that
+## wall alone).
+static func juts(map: CityMap, st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, levels: int, only := -1) -> int:
+	var all := map.data.get("maghrebi_juts", {}) as Dictionary
+	if all.is_empty():
+		return 0
+	var y0 := h / clampi(levels, 1, 40)
+	var made := 0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var jut := float(all.get(_edge_key(a, b), 0.0))
+		if jut <= 0.0 or (only >= 0 and i != only):
+			continue
+		made += 1
+		var edge := a.distance_to(b)
+		var dir := (b - a) / edge
+		var out := _outward(poly, a, dir, edge)
+		var o3 := Vector3(out.x, 0.0, out.y)
+		var d3 := Vector3(dir.x, 0.0, dir.y)
+		var a2 := a + dir * JUT_INSET
+		var b2 := b - dir * JUT_INSET
+		var fa := a2 + out * jut
+		var fb := b2 + out * jut
+		var v := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+		map._quad_facing(st, faces, v.call(fa, y0), v.call(fb, y0), v.call(fb, h), v.call(fa, h), o3)
+		map._quad_facing(st, faces, v.call(a2, y0), v.call(fa, y0), v.call(fa, h), v.call(a2, h), -d3)
+		map._quad_facing(st, faces, v.call(b2, y0), v.call(fb, y0), v.call(fb, h), v.call(b2, h), d3)
+		map._quad_facing(st, faces, v.call(a2, y0), v.call(b2, y0), v.call(fb, y0), v.call(fa, y0), Vector3.DOWN)
+		map._quad_facing(st, faces, v.call(a2, h), v.call(b2, h), v.call(fb, h), v.call(fa, h), Vector3.UP)
+	return made
+
+
+## The logs under a standing-out wall (drawn with the facade, near only): one every KBOU_STEP, out a
+## little past its face, every third one a shorter one under it (the corbel's second course);
+## whitewashed with the wall on most houses, bare thuya on one in three.
+static func kbou(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, y0: float, jut: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var run := edge - JUT_INSET * 2.0 - 0.2
+	var n := maxi(2, floori(run / KBOU_STEP) + 1)
+	var gap := run / (n - 1)
+	var hw := posmod(hash(Vector2i(roundi(a.x * 10.0), roundi(a.y * 10.0))), 1000)
+	var col := KBOU if hw % 3 == 0 else KBOU_LIMED
+	var cut := col.lightened(0.25)
+	for k in n:
+		var at := a + dir * (JUT_INSET + 0.1 + gap * k)
+		var r := 0.06 + float(posmod(hash(Vector2i(hw, k)), 3)) * 0.008
+		var foot := Vector3(at.x, y0 - r, at.y)
+		_round_limb(st, foot, foot + o3 * (jut + 0.07), r, r * 0.92, col)
+		_cap(st, foot + o3 * (jut + 0.07), o3, r * 0.85, cut)
+		if k % 3 == 1:
+			var low := foot - Vector3.UP * (r * 2.1)
+			_round_limb(st, low, low + o3 * (jut * 0.5), r * 0.9, r * 0.85, col)
+			_cap(st, low + o3 * (jut * 0.5), o3, r * 0.75, cut)
+
+
+## A log's cut end facing `o3`: a square across it (two triangles), wound to be seen from outside.
+static func _cap(st: SurfaceTool, c: Vector3, o3: Vector3, r: float, col: Color) -> void:
+	var u := o3.cross(Vector3.UP).normalized() * r
+	var v := Vector3.UP * r
+	for q: Vector3 in [c - u - v, c - u + v, c + u + v, c - u - v, c + u + v, c + u - v]:
+		st.set_color(col)
+		st.set_normal(o3)
+		st.add_vertex(q)
+
+
 ## Which buildings have shops and each one's look, by its outline's middle: kept in the map's data
 ## before the facades are drawn on other threads (they may not touch the node).
 static func prepare(map: CityMap) -> void:
@@ -500,6 +655,8 @@ static func prepare(map: CityMap) -> void:
 	data["maghrebi_shops"] = shops
 	data["maghrebi_looks"] = looks
 	plazas(map)
+	if not _old_jut:
+		plan_juts(map)
 
 
 static func _mid(poly: PackedVector2Array) -> Vector2:

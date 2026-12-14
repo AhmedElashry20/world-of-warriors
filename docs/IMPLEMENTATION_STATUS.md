@@ -924,3 +924,40 @@ Cairo 308, Damascus 81, Riyadh 33, Beirut 25, Amman 9, Dubai 3; Baghdad, Jeddah,
 | Same check in the other districts | NOT STARTED (their agents / the lead) |
 
 Tests: unit 766, 0 failed (new `test_maghrebi_roads`, 2 tests); city 549 checks, 0 failed.
+
+## Maghrebi district part 18: the Casbah's overhangs on timber logs (2026-12-14)
+
+Algiers' Casbah and Tripoli's medina were flat-walled lanes: in both the floors over the ground floor stand out
+over the lane on rows of round timber logs (thuya, the Casbah's kbou), so a lane's houses lean in toward each
+other. Now `MaghrebiStyle.plan_juts` (end of `prepare`, once, before the buildings and facades) picks the walls:
+a whitewashed house of two floors or more in the fighting area, a wall 3-16 m long facing a lane 2.4-6 m
+across (another house's wall that near, at three points along it), nothing standing against it; about 60 in
+100 of those stand out 0.45-0.7 m (never more than a fifth of the lane). `MaghrebiStyle.juts` draws each as a
+solid box with the house's own walls (its plaster, collision: it stops shots) from the first floor's foot to
+the roof, 0.3 m in from each corner; `CityMap._facade` puts that wall's upper windows on its face
+(`jut_at`) and `MaghrebiStyle.kbou` draws the logs with the facade (near only): one every 0.36 m, out a
+little past the face, every third one a shorter second course; whitewashed on two houses in three, bare thuya on
+the third. A house one can go up into stands out on its door's wall only (the others' upstairs windows are
+open through them). Algiers 460 walls, Tripoli 239. `WOW_OLD_JUT=1`: none. New views: Algiers `casbah_lane`,
+Tripoli `medina_lane`.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16):
+
+| View | Before | After |
+|---|---|---|
+| Algiers casbah_lane (new) | 139 dc / 523k | 127-139 dc / 549-552k |
+| Algiers bouzrima | 192 dc / 580k | 192 dc / 596k |
+| Algiers martyrs | 265 dc / 562k | 257 dc / 554k |
+| Algiers victory | 188 dc / 372k | 188 dc / 374k |
+| Tripoli medina_lane (new) | 179 dc / 458k | 164 dc / 450k |
+| Tripoli road_a | 206 dc / 553k | 202 dc / 558k |
+| Tripoli decumanus | 156 dc / 468k | 140 dc / 460k |
+
+(With the logs in the houses' own meshes, drawn at every distance, the Casbah lane was 670k: they are with
+the facades, near only.)
+
+Tests: unit 768, 0 failed (new `test_maghrebi_juts`, 2 tests); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Casbah and medina overhangs with timber logs | TESTING (cloud), NOT VERIFIED on phone |

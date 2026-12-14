@@ -130,6 +130,7 @@ const VIEWS := {
 		["harbour_boats", "point", "", [468.0, 2.2, -549.0, 505.0, 1.0, -515.0]],
 		# (A lane a house stood across till part 17: MaghrebiStyle.clear_roads.)
 		["road_a", "point", "", [-90.5, 1.7, -722.3, -56.8, 1.7, -655.4]],
+		["medina_lane", "point", "", [21.0, 1.7, -584.6, 34.1, 4.0, -590.8]],
 	],
 	"algiers": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -158,6 +159,8 @@ const VIEWS := {
 		["rampe", "street", "Rampe Louni Arezki", 0.5],
 		["hahad", "street", "Hahad Abderezzak Boulevard", 0.5],
 		["bouzrima", "street", "Ahmed Bouzrima Street", 0.5],
+		# (Lanes whose houses stand out over them on logs, part 18: MaghrebiStyle.juts.)
+		["casbah_lane", "point", "", [94.0, 1.7, 34.1, 114.0, 4.0, 34.1]],
 	],
 	"khartoum": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
