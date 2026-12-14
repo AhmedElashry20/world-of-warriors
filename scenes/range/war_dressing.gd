@@ -51,14 +51,19 @@ func build(center: Vector3, radius: float, wind: Vector2, night: bool, darkness 
 		add_child(root)
 		root.add_child(_column(float(p[2]), wind, tex, darkness, night))
 		root.add_child(_fire(float(p[2]), tex))
-		var glow := OmniLight3D.new()
-		glow.position = Vector3(0, 2.5, 0)
-		glow.light_color = Color(1.0, 0.55, 0.25)
-		glow.omni_range = 30.0 * float(p[2])
-		glow.light_energy = 3.0 if night else 0.8
-		glow.shadow_enabled = false
-		root.add_child(glow)
-		_lights.append(glow)
+		# Their glow on the walls about them by night only: by day it hardly showed, yet each wall,
+		# tree and roof in its reach was drawn a second time for it and built that lit look on
+		# first sight, a freeze of half a second to a second each on the phone's renderer
+		# (gl_compatibility; Jeddah walk, 2026-12-14).
+		if night:
+			var glow := OmniLight3D.new()
+			glow.position = Vector3(0, 2.5, 0)
+			glow.light_color = Color(1.0, 0.55, 0.25)
+			glow.omni_range = 30.0 * float(p[2])
+			glow.light_energy = 3.0
+			glow.shadow_enabled = false
+			root.add_child(glow)
+			_lights.append(glow)
 		plumes.append(root)
 
 
