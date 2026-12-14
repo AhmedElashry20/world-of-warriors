@@ -54,10 +54,18 @@ var _go: Button
 func _build() -> void:
 	_stage = LobbyStage.new()
 	_stage.outfit = Settings.outfit
+	_stage.places = Settings.lobby_squad - 1
 	add_child(UIKit.full_rect(_stage))
 	# A shade at the left and the bottom, so the writing reads over the scene.
 	var shade := MenuShade.new()
 	add_child(UIKit.full_rect(shade))
+	# The squad's empty places beside the soldier, a "+" over each (as PUBG's lobby): a press opens
+	# the squad screen, to send the code.
+	_place_layer = Control.new()
+	_place_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(_place_layer))
+	for i in LobbyStage.SQUAD_AT.size():
+		_place_layer.add_child(place_button(_show_squad))
 	var frame := UIKit.full_rect(UIKit.margin(26, 18))
 	_frame = frame
 	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
@@ -254,6 +262,7 @@ func _show_loadout() -> void:
 
 
 var _stage: LobbyStage
+var _place_layer: Control
 var _frame: Control
 var _wardrobe: Control
 var _ward_slot := "top"
@@ -1292,6 +1301,43 @@ static func lobby_logo(arabic: bool) -> HBoxContainer:
 		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(title)
 	return row
+
+
+## A squad place's "+" (as PUBG's lobby marks an empty place beside you): a round dark button with a
+## gold rim, 52 px, that opens the squad screen.
+static func place_button(on_press: Callable) -> Button:
+	var b := Button.new()
+	b.name = "Place"
+	b.text = "+"
+	b.custom_minimum_size = Vector2(52, 52)
+	b.size = Vector2(52, 52)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 30)
+	b.add_theme_color_override("font_color", UITheme.ACCENT)
+	b.add_theme_color_override("font_hover_color", Color(1, 0.9, 0.6))
+	for st: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := UITheme.box(Color(0.05, 0.055, 0.06, 0.62 if st == "normal" else 0.8), Color(UITheme.ACCENT, 0.85), 26, 0, 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.tooltip_text = "squad.open"
+	b.pressed.connect(on_press)
+	b.visible = false
+	return b
+
+
+## Keeps each "+" over its place as the camera drifts, and the places as many as the squad's size.
+func _process(_dt: float) -> void:
+	if _stage == null or _place_layer == null:
+		return
+	var want := Settings.lobby_squad - 1
+	if _stage.places != want:
+		_stage.show_places(want)
+	var shown := _stage.is_visible_in_tree()
+	for i in _place_layer.get_child_count():
+		var b := _place_layer.get_child(i) as Control
+		var at := _stage.place_on_screen(i) if shown else Vector2.INF
+		b.visible = at != Vector2.INF
+		if b.visible:
+			b.position = at - b.size * 0.5
 
 
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:

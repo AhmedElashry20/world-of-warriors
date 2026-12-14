@@ -39,6 +39,12 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby.png"))
+	# The lobby's cost (its 3D stage included): draw calls and objects in a frame, the frame time.
+	print("MENU lobby: %d draw calls, %d objects, %d primitives, %.1f ms a frame" % [
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
 	# The challenges and the squad screens (--wow-menu-challenges).
 	if GameState.cli.has("menu-challenges"):
 		menu._show_challenges()

@@ -1,8 +1,13 @@
 class_name LobbyStage
 extends SubViewportContainer
 ## The lobby's 3D backdrop (as Call of Duty Mobile's and PUBG Mobile's lobbies stand the player's
-## soldier in the middle of a lit place): the soldier at ease on sand before a mud-brick wall at
+## soldier in the middle of a lit place): the soldier at ease on sand before a mud-brick fort at
 ## dusk, a little turned, idling. Its own world, drawn behind the lobby's buttons.
+##
+## Dec 14, the owner: "the lobby feels primitive, the player stands and nothing happens". Now: lit as
+## a stage (a warm pool of light on him, a rim of light from behind, glow), the camera drifting
+## slowly, the squad's places beside him marked on the ground, the game's flag on the fort waving,
+## smoke rising far off, the lantern flickering, dust in the low sun.
 
 var soldier: Node3D
 ## How many soldiers stand on the stage (the results' team: up to four side by side, as PUBG's
@@ -16,6 +21,20 @@ var _view: SubViewport
 ## Metres between soldiers in a line-up.
 const LINE_GAP := 1.5
 var _cam: Camera3D
+## Where the squad's other three stand (as PUBG's lobby puts the squad beside you): left, right,
+## and further left, a step back. Their places are marked on the ground while empty.
+const SQUAD_AT: Array[Vector3] = [Vector3(-1.75, 0, -0.55), Vector3(1.75, 0, -0.55), Vector3(-3.3, 0, -1.3)]
+## How many of the squad's places are shown (the lobby's squad size less you).
+var places := 0
+var _place_marks: Array[Node3D] = []
+## The camera's resting place in the lobby, and its slow drift (metres; seconds a sway).
+const REST_AT := Vector3(0.0, 1.12, 5.3)
+const REST_LOOK := Vector3(-0.4, 1.42, 0.0)
+const DRIFT := Vector3(0.26, 0.07, 0.12)
+const DRIFT_PERIOD := 18.0
+var _t := 0.0
+var _lantern: OmniLight3D
+var _flag: MeshInstance3D
 
 
 func _ready() -> void:
@@ -46,10 +65,21 @@ func _ready() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.98
 	env.fog_enabled = true
 	env.fog_light_color = Color("b9785a")
-	env.fog_density = 0.005
+	env.fog_density = 0.0028
+	env.fog_sky_affect = 0.35
+	# The light's glow (the sun on the sky, the lantern, the gold): a lobby lit as a stage.
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 0.9
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -71,41 +101,48 @@ func _ready() -> void:
 	# fort's wall and its gate behind, a sandbag post and stacked ammunition on one side, the pickup
 	# on the other, palms over the wall, a lantern lit, dust drifting in the low sun.
 	_box(world, Vector3(60, 0.2, 60), Vector3(0, -0.1, 0), MapKit.pbr("gravelly_sand", 3.0))
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thin_gate_01", Vector3(1.5, 0, -17.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_01", Vector3(-9.5, 0, -17.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -17.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-14.0, 0, -24.0), 0.0)
-	_part(world, "sandbag_wall_01", "", Vector3(-3.1, 0, -2.4), 18.0)
-	_part(world, "sandbag_wall_01", "", Vector3(-4.6, 0, -1.2), 70.0)
-	_part(world, "old_military_crate", "old_military_crate_a", Vector3(2.5, 0, -2.6), -20.0)
-	_part(world, "ammo_box", "", Vector3(1.9, 0, -1.7), 25.0)
-	_part(world, "ammo_box", "", Vector3(2.15, 0.0, -2.05), -10.0)
-	_part(world, "metal_jerrycan", "", Vector3(-2.0, 0, -1.6), 40.0)
-	_part(world, "Barrel_01", "", Vector3(4.4, 0, -6.6), 0.0)
-	_part(world, "barrel_03", "", Vector3(3.7, 0, -6.9), 30.0)
+	# (Further back than before, Dec 14: the wall filled the screen; now the sky shows over it.)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thin_gate_01", Vector3(1.5, 0, -32.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_01", Vector3(-9.5, 0, -32.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -32.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-17.0, 0, -36.0), 0.0)
+	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(21.0, 0, -36.0), 0.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-5.9, 0, -4.6), 18.0)
+	_part(world, "sandbag_wall_01", "", Vector3(-7.6, 0, -3.2), 70.0)
+	_part(world, "old_military_crate", "old_military_crate_a", Vector3(3.9, 0, -3.6), -20.0)
+	_part(world, "ammo_box", "", Vector3(3.3, 0, -2.7), 25.0)
+	_part(world, "ammo_box", "", Vector3(3.55, 0.0, -3.05), -10.0)
+	_part(world, "metal_jerrycan", "", Vector3(-4.6, 0, -3.4), 40.0)
+	_part(world, "Barrel_01", "", Vector3(5.4, 0, -7.6), 0.0)
+	_part(world, "barrel_03", "", Vector3(4.7, 0, -7.9), 30.0)
 	var pick: PackedScene = load(CarModel.PICKUP_SCENE)
 	if pick:
 		var car: Node3D = pick.instantiate()
-		car.position = Vector3(6.6, 0, -4.2)
+		car.position = Vector3(7.4, 0, -5.4)
 		car.rotation.y = deg_to_rad(-120)
 		world.add_child(car)
 	var palm := CityMap._palm_mesh()
-	for at: Vector3 in [Vector3(-4.6, 0, -20.5), Vector3(5.4, 0, -21.2), Vector3(-15.0, 0, -21.5), Vector3(13.5, 0, -22.0), Vector3(-1.0, 0, -23.0)]:
+	for at: Vector3 in [Vector3(-4.6, 0, -35.5), Vector3(5.4, 0, -36.2), Vector3(-12.0, 0, -36.5), Vector3(13.5, 0, -37.0), Vector3(-1.0, 0, -38.0), Vector3(9.0, 0, -22.0)]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = palm
 		mi.position = at
 		mi.rotation.y = at.x
 		world.add_child(mi)
 	# The lantern on the crate, lit warm.
-	_part(world, "Lantern_01", "", Vector3(1.45, 0.0, -2.0), 0.0)
+	_part(world, "Lantern_01", "", Vector3(2.85, 0.0, -3.0), 0.0)
 	var glow := OmniLight3D.new()
-	glow.position = Vector3(1.45, 0.35, -1.9)
+	glow.position = Vector3(2.85, 0.35, -2.9)
 	glow.light_color = Color("ffb35c")
 	glow.light_energy = 1.6
 	glow.omni_range = 3.0
 	world.add_child(glow)
+	_lantern = glow
 	# Dust in the air, slow, lit by the sun.
 	world.add_child(_dust())
+	# The game's flag on a pole by the gate, waving; smoke rising far off, over the wall.
+	_flag = _flag_pole(world, Vector3(-5.2, 0, -28.5))
+	world.add_child(_smoke(Vector3(22.0, 0.0, -70.0)))
+	world.add_child(_smoke(Vector3(-34.0, 0.0, -95.0)))
 
 	for i in count:
 		var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
@@ -115,6 +152,8 @@ func _ready() -> void:
 		world.add_child(s)
 		# Facing the camera (the model faces -Z), a little turned; side by side, LINE_GAP apart.
 		s.position.x = (i - (count - 1) * 0.5) * LINE_GAP
+		if count == 1:
+			s.position.z = 0.3
 		s.rotation.y = PI - deg_to_rad(18) + (i - (count - 1) * 0.5) * 0.12
 		soldiers.append(s)
 	soldier = soldiers[0]
@@ -126,14 +165,41 @@ func _ready() -> void:
 	key.light_energy = 1.4
 	key.omni_range = 7.0
 	world.add_child(key)
+	# A pool of light from above on where the squad stands, and a rim of light from behind that
+	# draws his outline against the fort (the phone shooters' lobbies light their soldiers so).
+	var pool := SpotLight3D.new()
+	pool.position = Vector3(0.4, 7.0, 2.2)
+	pool.look_at_from_position(pool.position, Vector3(-0.6, 0.0, -0.4))
+	pool.light_color = Color("ffd9b0")
+	pool.light_energy = 1.3
+	pool.spot_range = 12.0
+	pool.spot_angle = 30.0
+	pool.spot_attenuation = 0.6
+	pool.shadow_enabled = not OS.has_feature("mobile")
+	world.add_child(pool)
+	var rim := SpotLight3D.new()
+	rim.position = Vector3(-1.2, 2.6, -3.4)
+	rim.look_at_from_position(rim.position, Vector3(0.0, 1.3, 0.3))
+	rim.light_color = Color("ffb070")
+	rim.light_energy = 4.0
+	rim.spot_range = 7.0
+	rim.spot_angle = 35.0
+	world.add_child(rim)
+	if count == 1:
+		for i in SQUAD_AT.size():
+			var mark := _place_mark(SQUAD_AT[i])
+			mark.visible = i < places
+			world.add_child(mark)
+			_place_marks.append(mark)
 
 	_cam = Camera3D.new()
 	_cam.fov = 38.0
 	world.add_child(_cam)
 	# One soldier full length in the lobby; a line-up framed waist-up-ish, closer and wider.
 	if count == 1:
-		_cam.position = Vector3(0.0, 1.3, 4.6)
-		_cam.look_at(Vector3(0.0, 1.25, 0.0))
+		_cam.position = REST_AT
+		_look = REST_LOOK
+		_cam.look_at(REST_LOOK)
 	else:
 		_cam.fov = 30.0
 		_cam.position = Vector3(0.0, 1.45, 3.4 + count * 0.8)
@@ -158,9 +224,14 @@ var _look := Vector3(0.0, 1.25, 0.0)
 
 
 func _process(dt: float) -> void:
+	_t += dt
+	if _lantern:
+		_lantern.light_energy = lantern_energy(_t)
+	for i in _place_marks.size():
+		_place_marks[i].visible = i < places and not close
 	if count == 1 and _cam:
 		var want := 1.0 if close else 0.0
-		var to: Array = FOCUS.get(focus, FOCUS[""]) if close else [Vector3(0.0, 1.3, 4.6), Vector3(0.0, 1.25, 0.0)]
+		var to: Array = FOCUS.get(focus, FOCUS[""]) if close else [REST_AT + drift(_t), REST_LOOK + drift(_t) * 0.35]
 		if _close_t != want:
 			_close_t = move_toward(_close_t, want, dt * 2.5)
 		if _cam.position.distance_to(to[0]) > 0.002 or _look.distance_to(to[1]) > 0.002:
@@ -173,6 +244,38 @@ func _process(dt: float) -> void:
 		if s.has_method("animate"):
 			# Standing at ease, the rifle at the low ready.
 			s.animate(0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+## The camera's slow drift at `t` seconds (as the phone shooters' lobbies never hold still): a sway
+## across, a breath up and down, in and out, each on its own beat.
+static func drift(t: float) -> Vector3:
+	var w := TAU / DRIFT_PERIOD
+	return Vector3(sin(t * w) * DRIFT.x, sin(t * w * 1.7 + 1.0) * DRIFT.y, sin(t * w * 0.6 + 2.0) * DRIFT.z)
+
+
+## The lantern's light at `t`: a flame's flicker round its 1.6.
+static func lantern_energy(t: float) -> float:
+	return 1.6 + 0.18 * sin(t * 9.1) + 0.11 * sin(t * 23.7 + 1.3) + 0.07 * sin(t * 4.3)
+
+
+## Shows the squad's empty places beside the soldier: `n` of them (0 to 3).
+func show_places(n: int) -> void:
+	places = clampi(n, 0, SQUAD_AT.size())
+	for i in _place_marks.size():
+		_place_marks[i].visible = i < places and not close
+
+
+## Where the squad's place `i` is on this view (its ground mark, a little over it), in this
+## control's own pixels; Vector2.INF while it is not seen.
+func place_on_screen(i: int) -> Vector2:
+	if _cam == null or _view == null or i >= SQUAD_AT.size() or i >= places or close:
+		return Vector2.INF
+	var at := SQUAD_AT[i] + Vector3(0, 0.95, 0)
+	if _cam.is_position_behind(at):
+		return Vector2.INF
+	var p := _cam.unproject_position(at)
+	var vs := Vector2(_view.size)
+	return p * (size / vs) if vs.x > 0.0 and vs.y > 0.0 else p
 
 
 ## Turns the lone soldier by a finger's drag across the screen (`px` pixels; a full turn is
@@ -257,3 +360,159 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:
 	mi.material_override = mat
 	mi.position = at
 	parent.add_child(mi)
+
+
+## An empty squad place on the ground: a thin gold ring, softly lit, and a faint disc in it.
+func _place_mark(at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = at + Vector3(0, 0.015, 0)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.5
+	tm.outer_radius = 0.56
+	tm.rings = 48
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.04, 1)
+	var gold := StandardMaterial3D.new()
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold.albedo_color = Color(1.0, 0.8, 0.42, 1.0)
+	gold.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = gold
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(ring)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.5
+	cm.bottom_radius = 0.5
+	cm.height = 0.005
+	cm.radial_segments = 40
+	disc.mesh = cm
+	var soft := StandardMaterial3D.new()
+	soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soft.albedo_color = Color(1.0, 0.8, 0.45, 0.16)
+	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc.material_override = soft
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(disc)
+	return n
+
+
+const FLAG_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D emblem : source_color, filter_linear_mipmap;
+uniform vec4 cloth : source_color = vec4(0.13, 0.15, 0.11, 1.0);
+void vertex() {
+	// The free edge (UV.x 1) swings, the edge on the pole (UV.x 0) holds.
+	float k = UV.x;
+	VERTEX.z += k * (sin(TIME * 3.1 - UV.x * 6.0) * 0.16 + sin(TIME * 5.3 - UV.x * 9.0 + UV.y * 2.0) * 0.05);
+	VERTEX.y += k * sin(TIME * 2.3 - UV.x * 4.0) * 0.04;
+}
+void fragment() {
+	// The game's emblem in the middle of dark olive cloth.
+	vec2 e = (UV - vec2(0.5)) * vec2(1.55, 1.0) + vec2(0.5);
+	vec4 em = texture(emblem, clamp(e, vec2(0.0), vec2(1.0)));
+	float inside = step(0.0, e.x) * step(e.x, 1.0) * step(0.0, e.y) * step(e.y, 1.0);
+	ALBEDO = mix(cloth.rgb, em.rgb, em.a * inside);
+	ROUGHNESS = 0.9;
+	// Folds: a little darker where the cloth turns away.
+	ALBEDO *= 0.85 + 0.15 * sin(UV.x * 14.0 - TIME * 3.1);
+}
+"""
+
+
+## A flagpole with the game's flag at its top, waving (a shader, no physics).
+func _flag_pole(parent: Node3D, at: Vector3) -> MeshInstance3D:
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.045
+	pm.bottom_radius = 0.06
+	pm.height = 8.0
+	pole.mesh = pm
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.32, 0.3, 0.28)
+	metal.metallic = 0.7
+	metal.roughness = 0.45
+	pole.material_override = metal
+	pole.position = at + Vector3(0, 4.0, 0)
+	parent.add_child(pole)
+	var flag := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.4, 1.5)
+	plane.orientation = PlaneMesh.FACE_Z
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 10
+	flag.mesh = plane
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = FLAG_SHADER
+	mat.shader = sh
+	if ResourceLoader.exists(OwnerArt.LOGO_CUT):
+		mat.set_shader_parameter("emblem", load(OwnerArt.LOGO_CUT))
+	flag.material_override = mat
+	flag.position = at + Vector3(1.25, 7.15, 0)
+	flag.rotation.y = deg_to_rad(-15)
+	parent.add_child(flag)
+	return flag
+
+
+## Smoke rising far off (a fire beyond the wall), slow and wide, lit by the low sun.
+func _smoke(at: Vector3) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 26
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.position = at
+	p.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 60, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 1.5
+	pm.direction = Vector3(0.25, 1, 0)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 2.8
+	pm.gravity = Vector3(0.35, 0.0, 0)
+	pm.scale_min = 3.0
+	pm.scale_max = 4.5
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 2.6))
+	var gc := CurveTexture.new()
+	gc.curve = grow
+	pm.scale_curve = gc
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.25, 0.22, 0.2, 0.0))
+	fade.set_color(1, Color(0.55, 0.5, 0.46, 0.0))
+	fade.add_point(0.12, Color(0.22, 0.2, 0.18, 0.55))
+	fade.add_point(0.6, Color(0.42, 0.38, 0.34, 0.3))
+	var gt := GradientTexture1D.new()
+	gt.gradient = fade
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(4, 4)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = _puff()
+	q.material = mat
+	p.draw_pass_1 = q
+	return p
+
+
+## A soft round puff (a radial gradient) for the smoke.
+static func _puff() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 0.0)
+	t.width = 64
+	t.height = 64
+	return t
