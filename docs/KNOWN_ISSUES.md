@@ -119,3 +119,13 @@ Each area appends its own section; don't rewrite the others'.
 - Still heavy, but drawn only nearby: road barriers (1,488 tris each, to 220 m) and palm trunks (1,596 tris, to 250 m, chunked).
 - Wall paint and colour variety was tried and parked: walls came out grey, not cream.
 - Loot and enterable houses are the lead's code. The owner reports no loot on his phone (Dec 13).
+
+
+Each area appends its own section; nothing here is rewritten by another area.
+
+## Gulf modern districts (Abu Dhabi, Riyadh Al-Olaya, Jeddah Al-Hamra)
+
+- Window geometry is still most of a street view's triangles: Abu Dhabi has about 10.5 million triangles of windows at full detail. Godot's mesh LODs pick one level per 100 m chunk, so the chunk a player stands in is drawn in full. The low tier now simplifies windows above 15 m; a per-building or finer-chunk LOD would do more but costs draw calls.
+- Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
+- Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
+- No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
