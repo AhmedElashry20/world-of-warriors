@@ -40,7 +40,7 @@ const DARKNESS := {"morning": 0.1, "noon": 0.0, "sunset": 0.45, "night": 1.0, "r
 const NIGHT_LIGHT := Color(0.42, 0.45, 0.54)
 const MAX_HOLES := 64
 const MAX_PUFFS := 24
-const MAX_VOICES_3D := 12
+const MAX_VOICES_3D := 14
 const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
@@ -62,6 +62,12 @@ const FAR_SHOT := 45.0
 const SCORCH_TIME := 30.0
 ## Grenade blasts that can be on screen at once.
 const BLAST_SETS := 3
+## Blast marks on the ground at once (the oldest gives its place to a new one), and the blasts' and
+## flashbangs' flashes: built once, one material each, drawn at spawn by warm_up (Dec 14: each blast
+## built a new mark with a material of its own, and the first one's shader was compiled in the
+## frame it went off, 28 ms on the test machine, several times that on a phone).
+const SCORCHES := 6
+const BLAST_FLASHES := 3
 ## The layers of a blast: [height above the point, then _make_burst's arguments]. A ball of
 ## fire, gone in a third of a second; smoke and dust that burst out small, swell and rise and
 ## thin; dust rolling out along the ground; grit thrown up and falling back; sparks.
@@ -115,6 +121,11 @@ var played := {}
 ## Blasts ready to go off: each one CPUParticles3D per BLAST_LAYERS entry.
 var _blasts: Array = []
 var _blast_i := 0
+var _scorches: Array[MeshInstance3D] = []
+var _scorch_left: PackedFloat32Array = []
+var _scorch_i := 0
+var _blast_flashes: Array[MeshInstance3D] = []
+var _blast_flash_i := 0
 static var _soft: Texture2D
 static var _billow: Texture2D
 
@@ -251,6 +262,9 @@ func _ready() -> void:
 		v.bus = AudioSetup.SFX
 		add_child(v)
 		_voices3d.append(v)
+		_voice_prio.append(Prio.OTHER)
+		_voice_db.append(0.0)
+		_voice_born.append(0.0)
 	for i in MAX_VOICES_2D:
 		var v := AudioStreamPlayer.new()
 		v.bus = AudioSetup.SFX
@@ -282,6 +296,32 @@ func _ready() -> void:
 	# 2D voices, uncompressed, a burst took all eight in turn and the shots came thin).
 	_own_shot = _own_voice(OWN_SHOT_VOICES)
 	_own_body = _own_voice(OWN_BODY_VOICES)
+	var scorch_mat := StandardMaterial3D.new()
+	scorch_mat.albedo_texture = _soft_texture()
+	scorch_mat.albedo_color = Color(0.06, 0.05, 0.04, 0.85)
+	scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	scorch_mat.roughness = 1.0
+	var scorch_quad := QuadMesh.new()
+	scorch_quad.size = Vector2(3.2, 3.2)
+	for i in SCORCHES:
+		var m := MeshInstance3D.new()
+		m.mesh = scorch_quad
+		m.material_override = scorch_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_scorches.append(m)
+		_scorch_left.append(0.0)
+	var flash_quad := QuadMesh.new()
+	flash_quad.size = Vector2.ONE
+	for i in BLAST_FLASHES:
+		var m := MeshInstance3D.new()
+		m.mesh = flash_quad
+		m.material_override = flash_material()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_blast_flashes.append(m)
 
 
 ## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
@@ -313,11 +353,19 @@ func warm_up(cam: Camera3D) -> void:
 			p.scale_amount_min = 0.001
 			p.scale_amount_max = 0.001
 			_emit(p)
+	# A blast mark and a blast flash, tiny, drawn once too.
+	var mark := _scorches[0]
+	mark.global_position = at
+	mark.scale = Vector3.ONE * 0.01
+	mark.visible = true
+	_blast_flash(at, 0.01, 0.1)
 	# Holes must actually be drawn once; hide them a few frames later.
 	for i in _hole_i:
 		_holes[i].scale = Vector3.ONE * 0.05
 	for i in 3:
 		await get_tree().process_frame
+	mark.visible = false
+	mark.scale = Vector3.ONE
 	for h in _holes:
 		h.visible = false
 		h.scale = Vector3.ONE
@@ -703,17 +751,7 @@ static func _pool_material() -> StandardMaterial3D:
 ## bigger than a frag's, light thrown round; no fire, smoke or scorch.
 func flashbang(at: Vector3) -> void:
 	play_3d("explosion_close", at, 4.0, 0.02, 1.7)
-	var flash := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(9.0, 9.0)
-	flash.mesh = q
-	flash.material_override = flash_material()
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flash)
-	var cam := get_viewport().get_camera_3d()
-	var look := (cam.global_position - at).normalized() if cam else Vector3.BACK
-	flash.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP if absf(look.y) < 0.95 else Vector3.RIGHT), at + Vector3(0, 0.5, 0))
-	_flashes.append([flash, 0.12])
+	_blast_flash(at + Vector3(0, 0.5, 0), 9.0, 0.12)
 	for i in 4:
 		light_pool(at + Vector3(randf_range(-0.6, 0.6), 0.9, randf_range(-0.6, 0.6)))
 	played["flashbang"] = played.get("flashbang", 0) + 1
@@ -723,16 +761,7 @@ func explosion(at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
 	play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
-	var flash := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(6.0, 6.0)
-	flash.mesh = q
-	flash.material_override = flash_material()
-	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flash)
-	var look := (cam.global_position - at).normalized() if cam else Vector3.BACK
-	flash.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP if absf(look.y) < 0.95 else Vector3.RIGHT), at + Vector3(0, 0.6, 0))
-	_flashes.append([flash, 0.1])
+	_blast_flash(at + Vector3(0, 0.6, 0), 6.0, 0.1)
 	var blast: Array = _blasts[_blast_i]
 	_blast_i = (_blast_i + 1) % _blasts.size()
 	for k in blast.size():
@@ -923,30 +952,46 @@ const SIGNAL_BORN := 0.5
 
 
 ## A dark burn on the ground under a blast, fading out over SCORCH_TIME.
+## A blast's flash, `size` m across, turned to the eye at `at` for `life` s (from its pool).
+func _blast_flash(at: Vector3, size: float, life: float) -> void:
+	var flash := _blast_flashes[_blast_flash_i]
+	_blast_flash_i = (_blast_flash_i + 1) % _blast_flashes.size()
+	for f: Array in _flashes:
+		if f[0] == flash:
+			_flashes.erase(f)
+			break
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var look := (cam.global_position - at).normalized() if cam else Vector3.BACK
+	var t := Transform3D(Basis.looking_at(-look, Vector3.UP if absf(look.y) < 0.95 else Vector3.RIGHT), at)
+	if is_inside_tree():
+		flash.global_transform = t
+	else:
+		flash.transform = t
+	flash.scale = Vector3(size, size, 1.0)
+	flash.visible = true
+	_flashes.append([flash, life])
+
+
+## The mark a blast leaves on the ground under `at` (the oldest of the pool when all are down): dark
+## for SCORCH_TIME/2, then fading out over as long.
 func _scorch(at: Vector3) -> void:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 1.5, 1))
 	if r.is_empty():
 		return
 	var n: Vector3 = r["normal"]
-	var m := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(3.2, 3.2)
-	m.mesh = q
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _soft_texture()
-	mat.albedo_color = Color(0.06, 0.05, 0.04, 0.85)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 1.0
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	var m := _scorches[_scorch_i]
+	_scorch_left[_scorch_i] = SCORCH_TIME
+	_scorch_i = (_scorch_i + 1) % _scorches.size()
 	var up := Vector3.FORWARD if absf(n.y) > 0.95 else Vector3.UP
 	m.global_transform = Transform3D(Basis.looking_at(-n, up), (r["position"] as Vector3) + n * 0.01)
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
-	var tw := m.create_tween()
-	tw.tween_interval(SCORCH_TIME * 0.5)
-	tw.tween_property(mat, "albedo_color:a", 0.0, SCORCH_TIME * 0.5)
-	tw.tween_callback(m.queue_free)
+	m.transparency = 0.0
+	m.visible = true
+
+
+## How see-through a blast mark is with `left` of its SCORCH_TIME seconds left.
+static func scorch_fade(left: float) -> float:
+	return clampf(1.0 - left / (SCORCH_TIME * 0.5), 0.0, 1.0)
 
 
 ## A round soft-edged puff, shared by smoke and fire.
@@ -1388,14 +1433,113 @@ func play_voice(speaker: String, key: String, at: Vector3, own := false) -> bool
 	return true
 
 
+## The world's sounds share MAX_VOICES_3D voices, and a sound that finds them all busy takes the one
+## that matters least (Dec 14, the measured firefight: four rifles at ten rounds a second with their
+## impacts gave each voice about 0.15 s, so 142 of 166 enemy shots were cut after 6% of their sound
+## and every grenade after half of its; their tails, what tells one how far off the fight is, were
+## gone). Kinds, most important first: a blast (and what warns of one); a shot or a voice; anything
+## else (doors, cars, bounces); an impact, a ricochet or a spent case, which may never hold more than
+## IMPACT_VOICES voices at once. Within a kind the quietest goes first: how loud it was, how far off,
+## and how long it has been fading (VOICE_FADE_DB a second). And one place (a shooter, a car) holds at
+## most SOURCE_VOICES voices: its next sound takes its own oldest, so four rifles on full auto keep
+## four burst tails going instead of cutting each other's.
+enum Prio { IMPACT, OTHER, SHOT, BLAST }
+const IMPACT_VOICES := 4
+const SOURCE_VOICES := 2
+## Within this many metres two sounds come from the same place (a shooter moving while firing).
+const SAME_SOURCE := 1.5
+const VOICE_FADE_DB := 12.0
+var _voice_prio: PackedInt32Array = []
+var _voice_db: PackedFloat32Array = []
+var _voice_born: PackedFloat64Array = []
+
+
+static func voice_prio(sound: String) -> Prio:
+	if sound.begins_with("explosion") or sound.begins_with("mortar") or sound.begins_with("car_crash"):
+		return Prio.BLAST
+	if sound.begins_with("impact") or sound.begins_with("ricochet") or sound.begins_with("case_hit") or sound.begins_with("shell_hit") or sound.begins_with("grenade_bounce"):
+		return Prio.IMPACT
+	if sound.ends_with("_close") or sound.ends_with("_far") or sound.ends_with("_sup") or sound.begins_with("crack"):
+		return Prio.SHOT
+	return Prio.OTHER
+
+
+## How loud a sound of `volume_db` reaches an ear `distance` m off after `age` s (for choosing which
+## to let go; not the engine's own attenuation, only its order).
+static func heard_db(volume_db: float, distance: float, age: float) -> float:
+	return volume_db - 20.0 * log(maxf(distance, 1.0)) / log(10.0) - VOICE_FADE_DB * maxf(age, 0.0)
+
+
+## The voice a new sound of kind `prio`, heard at `db`, takes, or -1 (it is dropped: every voice it may
+## take holds something more important or louder). `voices`: per voice [playing, prio, heard db now,
+## whether it comes from the new sound's place].
+static func pick_voice(voices: Array, prio: int, db: float) -> int:
+	var impacts := 0
+	var own := 0
+	for v: Array in voices:
+		if v[0] and v[1] == Prio.IMPACT:
+			impacts += 1
+		if v[0] and v.size() > 3 and v[3]:
+			own += 1
+	var only_impacts: bool = prio == Prio.IMPACT and impacts >= IMPACT_VOICES
+	var only_own: bool = prio != Prio.IMPACT and own >= SOURCE_VOICES
+	if not only_impacts and not only_own:
+		for i in voices.size():
+			if not voices[i][0]:
+				return i
+	var best := -1
+	for i in voices.size():
+		var v: Array = voices[i]
+		if only_impacts and v[1] != Prio.IMPACT:
+			continue
+		if only_own and not (v.size() > 3 and v[3]):
+			continue
+		if v[1] > prio:
+			continue
+		if best < 0 or v[1] < voices[best][1] or (v[1] == voices[best][1] and v[2] < voices[best][2]):
+			best = i
+	if best >= 0 and voices[best][1] == prio and voices[best][2] > db:
+		return -1
+	return best
+
+
 func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03, pitch: float = 1.0) -> void:
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
-	var v := _voices3d[_voice3d_i]
-	_voice3d_i = (_voice3d_i + 1) % _voices3d.size()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var ear := cam.global_position if cam else at
+	var now := Time.get_ticks_msec() / 1000.0
+	var prio := voice_prio(sound)
+	var db := heard_db(volume_db, ear.distance_to(at), 0.0)
+	var states := []
+	for i in _voices3d.size():
+		var p := _voices3d[i]
+		states.append([p.playing, _voice_prio[i], heard_db(_voice_db[i], ear.distance_to(p.global_position), now - _voice_born[i]),
+			p.global_position.distance_to(at) < SAME_SOURCE])
+	var pick := pick_voice(states, prio, db)
+	# (A place that holds its share but whose own voices are all more important, a car crashing while
+	# its door shuts: the door may still take a free voice.)
+	if pick < 0 and prio != Prio.IMPACT:
+		for i in states.size():
+			if not states[i][0]:
+				pick = i
+				break
 	var kind := sound.rstrip("0123456789").trim_suffix("_")
 	played[kind] = played.get(kind, 0) + 1
+	if pick < 0:
+		played["dropped"] = played.get("dropped", 0) + 1
+		return
+	var v := _voices3d[pick]
+	# (A sound from elsewhere cutting one still playing, by the cut one's kind: a shooter's next shot
+	# over the last one's tail is how a burst sounds, and not counted.)
+	if states[pick][0] and v.global_position.distance_to(at) >= SAME_SOURCE:
+		var cut := "cut_" + (Prio.keys()[_voice_prio[pick]] as String).to_lower()
+		played[cut] = played.get(cut, 0) + 1
+	_voice3d_i = (pick + 1) % _voices3d.size()
+	_voice_prio[pick] = prio
+	_voice_db[pick] = volume_db
+	_voice_born[pick] = now
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at, sound)
@@ -1439,6 +1583,12 @@ func _process(dt: float) -> void:
 
 
 func _process_timed(dt: float) -> void:
+	for i in _scorches.size():
+		if _scorch_left[i] > 0.0:
+			_scorch_left[i] -= dt
+			_scorches[i].transparency = scorch_fade(_scorch_left[i])
+			if _scorch_left[i] <= 0.0:
+				_scorches[i].visible = false
 	# (Drawn the frame after its shot whatever the frame's length, as the flash, Viewmodel.flash_step:
 	# counted down first, a slow phone's frame hid it before it was ever drawn.)
 	for p: Array in _pools:
@@ -1473,7 +1623,7 @@ func _process_timed(dt: float) -> void:
 		_flashes[i][1] -= dt
 		if _flashes[i][1] <= 0.0:
 			var f: Node3D = _flashes[i][0]
-			if f in _muzzles:
+			if f in _muzzles or f in _blast_flashes:
 				f.visible = false
 				f.scale = Vector3.ONE
 			else:

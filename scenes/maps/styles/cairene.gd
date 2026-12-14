@@ -144,6 +144,27 @@ static func sidewalk(map: CityMap) -> Material:
 	return null
 
 
+## The paved lanes' material, here, or `paved` (CityMap._streets' own). Old Cairo's lanes are worn
+## stone, greyer and darker than the town's sanded cobbles (on the phone those read near white,
+## the whole lane one pale sheet), with more of the shader's dark stains: mop water before the
+## shops, oil under the carts, the soot of the braziers (2026-12-14).
+static func paving(map: CityMap, paved: Material) -> Material:
+	if _city(map) == OLD_CAIRO:
+		return MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.74, 0.7, 0.64), 0.3, 0.55, Color(0.26, 0.23, 0.2), 1.0)
+	return paved
+
+
+## The roads' asphalt, here, or `road` (CityMap._streets' own): Khartoum's sand-blown, Downtown's
+## with more oil stains (the parked rows, the buses' stops). Same scan, same draw calls.
+static func road(map: CityMap, road_mat: Material) -> Material:
+	match _city(map):
+		DOWNTOWN:
+			return MapKit.ground("aerial_asphalt_01", 8.0, "2k", CityMap.ROAD_TINT, 0.2, 0.5, Color(0.1, 0.095, 0.09))
+		KHARTOUM:
+			return MapKit.ground("aerial_asphalt_01", 8.0, "2k", CityMap.ROAD_TINT.lerp(Color(0.62, 0.55, 0.46), 0.15), 0.55, 0.3, Color(0.14, 0.12, 0.1))
+	return road_mat
+
+
 ## Whether this district's streets are the modern city's (asphalt but for the footways, with
 ## pavements), though its style is an old one: Downtown Cairo and Khartoum's centre are.
 static func modern_streets(map: CityMap) -> bool:
@@ -600,6 +621,8 @@ const LIFE := {
 
 static func street_life(map: CityMap) -> Dictionary:
 	var counts := {"goods": 0, "cafes": 0, "bins": 0, "trash": 0, "cars": 0, "chunks": 0}
+	if _city(map) == OLD_CAIRO:
+		return lane_cover(map)
 	if not LIFE.has(_city(map)):
 		return counts
 	var life: Array = LIFE[_city(map)]
@@ -794,7 +817,7 @@ static func _hold(map: CityMap, spot: Vector2, solid: bool) -> void:
 
 ## Every pick merged by LIFE_CHUNK squares into one mesh each, in the first model's palette
 ## material (they all share the strip). Returns how many squares.
-static func _merge_life(map: CityMap, picks: Dictionary) -> int:
+static func _merge_life(map: CityMap, picks: Dictionary, reach: Array = LIFE_FAR, label := "CaireneLife", size := LIFE_CHUNK) -> int:
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	if settings and "clutter" in settings.perf_off:
 		return 0
@@ -812,13 +835,13 @@ static func _merge_life(map: CityMap, picks: Dictionary) -> int:
 	var chunks := {}
 	for m: String in meshes:
 		for xf: Transform3D in picks[m]:
-			var key := Vector2i(floori(xf.origin.x / LIFE_CHUNK), floori(xf.origin.z / LIFE_CHUNK))
+			var key := Vector2i(floori(xf.origin.x / size), floori(xf.origin.z / size))
 			if not chunks.has(key):
 				chunks[key] = []
 			(chunks[key] as Array).append([m, xf])
-	var far: float = LIFE_FAR[level] + LIFE_CHUNK * 0.35
+	var far: float = float(reach[level]) + size * 0.35
 	for key: Vector2i in chunks:
-		var centre := Vector3((key.x + 0.5) * LIFE_CHUNK, 0.0, (key.y + 0.5) * LIFE_CHUNK)
+		var centre := Vector3((key.x + 0.5) * size, 0.0, (key.y + 0.5) * size)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for p: Array in chunks[key]:
@@ -830,7 +853,7 @@ static func _merge_life(map: CityMap, picks: Dictionary) -> int:
 		var out := st.commit()
 		out.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new()
-		mi.name = "CaireneLife_%d_%d" % [key.x, key.y]
+		mi.name = "%s_%d_%d" % [label, key.x, key.y]
 		mi.mesh = out
 		mi.position = centre
 		mi.visibility_range_end = far
@@ -838,3 +861,159 @@ static func _merge_life(map: CityMap, picks: Dictionary) -> int:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
 	return chunks.size()
+
+
+# --- Old Cairo's cover in its open lanes (Dec 14) -----------------------------------------------
+
+## Old Cairo's lanes and the open cobbles between its houses had nothing to hide behind from one end
+## to the other (al-Muizz, al-Mashhad al-Husseini): long sightlines and no cover (the lead, phase 3:
+## cover and sightlines). Where a lane or square opens to LANE_OPEN metres clear on every side, about
+## one spot in LANE_COVER_SHARE hundred on a LANE_COVER_STEP grid gets a group of the market's own pieces: a
+## foul cart with a heap of bags, a fruit stand end to end with a trader's table, or two tables
+## staggered. Each stands along the nearest street (in a square, turned by its spot), off its centre line by at least LANE_KEEP
+## metres (the walkers' and the bots' way stays open), clear of doorways, props, cars, water and the
+## closed mosques and churches. Solid, the same on the server (picked by hashes of the spots). All
+## the pieces share the palette strip, so a LIFE_CHUNK square's cover is one mesh: one draw call,
+## seen to LANE_COVER_FAR (cover must be seen to be used; nearer than the city's COVER_FAR).
+const LANE_COVER_STEP := 9.5
+const LANE_COVER_SHARE := 55
+const LANE_OPEN := 4.2
+const LANE_KEEP := 2.2
+const LANE_COVER_FAR := [55.0, 70.0, 100.0, 120.0]
+## (Its squares bigger than the street life's: seen further, fewer meshes in view; 2026-12-14,
+## 40 m squares added up to 27 draw calls in a view.)
+const LANE_COVER_CHUNK := 64.0
+## [pieces: [model, x along, z across, half size of its solid box (zero: none)]], the group's
+## half length along the street (for the room checks).
+const LANE_GROUPS := [
+	[[["cairene_foul_cart", 0.0, 0.0, Vector3(0.85, 0.6, 0.42)], ["cairene_trash", 1.55, 0.1, Vector3.ZERO]], 2.1],
+	[[["cairene_fruit_stand", -0.85, 0.0, Vector3(0.8, 0.5, 0.42)], ["cairene_vendor_table", 0.75, 0.05, Vector3(0.6, 0.4, 0.32)]], 1.7],
+	[[["cairene_vendor_table", -0.55, 0.0, Vector3(0.6, 0.4, 0.32)], ["cairene_vendor_table", 0.6, 0.7, Vector3(0.6, 0.4, 0.32)], ["cairene_trash", -1.6, 0.25, Vector3.ZERO]], 2.1],
+]
+
+
+static func lane_cover(map: CityMap) -> Dictionary:
+	var counts := {"lane_cover": 0, "pieces": 0, "chunks": 0}
+	var body := StaticBody3D.new()
+	body.name = "CaireneLaneCover"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var picks := {}
+	var centre := map.play_centre()
+	var half := map.play_half()
+	var lines := _street_grid(map, Rect2(centre - half, half * 2.0).grow(20.0))
+	var x := centre.x - half.x + LANE_COVER_STEP * 0.5
+	while x < centre.x + half.x:
+		var z := centre.y - half.y + LANE_COVER_STEP * 0.5
+		while z < centre.y + half.y:
+			var h := hash(Vector2i(roundi(x * 3.0) + 7, roundi(z * 3.0) - 11))
+			var spot := Vector2(x, z) + Vector2(float(posmod(h, 300)) / 100.0 - 1.5, float(posmod(h / 300, 300)) / 100.0 - 1.5)
+			z += LANE_COVER_STEP
+			if posmod(h / 90000, 100) >= LANE_COVER_SHARE or not _lane_open(map, lines, spot):
+				continue
+			# (Out in a square with no street near, turned by the spot.)
+			var along := _street_along(lines, spot)
+			var dir: Vector2 = along[0] if not along.is_empty() else Vector2.from_angle(float(posmod(h / 17, 4)) * PI * 0.25)
+			var group: Array = LANE_GROUPS[posmod(h / 7, LANE_GROUPS.size())]
+			if map._door_distance(spot) < float(group[1]) + 1.2 or map._by_a_prop(spot, float(group[1]) + 1.8) or map._in_a_car(spot, 3.0):
+				continue
+			# Its ends off the centre line too, and room to walk round it on both sides.
+			var side := Vector2(dir.y, -dir.x)
+			var ok := true
+			for q: Vector2 in [spot + dir * float(group[1]), spot - dir * float(group[1])]:
+				if map._in_building(q) or map._in_water(q) or _street_near(lines, q, LANE_KEEP):
+					ok = false
+			if ok and not (map._room_for_body(spot + side * 1.7) or map._room_for_body(spot - side * 1.7)):
+				ok = false
+			if not ok:
+				continue
+			var yaw := atan2(-dir.y, dir.x) + (PI if posmod(h / 13, 2) == 0 else 0.0)
+			var basis := Basis(Vector3.UP, yaw)
+			for piece: Array in group[0]:
+				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(float(piece[1]), 0.0, float(piece[2]))
+				_pick_life(picks, piece[0], Transform3D(basis, at))
+				var hb: Vector3 = piece[3]
+				if hb != Vector3.ZERO:
+					var col := CollisionShape3D.new()
+					var box := BoxShape3D.new()
+					box.size = hb * 2.0
+					col.shape = box
+					col.transform = Transform3D(basis, at + Vector3(0.0, hb.y, 0.0))
+					body.add_child(col)
+				counts["pieces"] += 1
+			_hold(map, spot, true)
+			map.cover_spots.append(spot)
+			counts["lane_cover"] += 1
+		x += LANE_COVER_STEP
+	if map.server_only:
+		return counts
+	counts["chunks"] = _merge_life(map, picks, LANE_COVER_FAR, "CaireneCover", LANE_COVER_CHUNK)
+	return counts
+
+
+## Whether `p` is in the open: LANE_OPEN metres clear of every building and water round it, off the
+## nearest street's centre line by LANE_KEEP, out of the closed buildings' ground.
+static func _lane_open(map: CityMap, lines: Dictionary, p: Vector2) -> bool:
+	if map._in_building(p) or map._in_water(p) or map.in_no_combat(Vector3(p.x, 0.0, p.y)):
+		return false
+	for k in 8:
+		var q := p + Vector2.from_angle(k * PI / 4.0) * LANE_OPEN
+		if map._in_building(q) or map._in_water(q):
+			return false
+	return not _street_near(lines, p, LANE_KEEP)
+
+
+## The streets' centre-line segments in `area`, by STREET_CELL squares (each segment in every
+## square its box touches): the checks above look only at the few near them (CityMap's own
+## _near_street_line goes through every street, too slow for a grid of spots).
+const STREET_CELL := 16.0
+static func _street_grid(map: CityMap, area: Rect2) -> Dictionary:
+	var grid := {}
+	for st: Dictionary in map.data["streets"]:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_squared_to(b) < 0.01:
+				continue
+			var box := Rect2(a, Vector2.ZERO).expand(b)
+			if not box.intersects(area):
+				continue
+			for cx in range(floori(box.position.x / STREET_CELL), floori(box.end.x / STREET_CELL) + 1):
+				for cz in range(floori(box.position.y / STREET_CELL), floori(box.end.y / STREET_CELL) + 1):
+					var k := Vector2i(cx, cz)
+					if not grid.has(k):
+						grid[k] = []
+					(grid[k] as Array).append([a, b])
+	return grid
+
+
+## The segments in the squares round `p` (within one square).
+static func _segments_near(lines: Dictionary, p: Vector2) -> Array:
+	var out: Array = []
+	var k := Vector2i(floori(p.x / STREET_CELL), floori(p.y / STREET_CELL))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			out.append_array(lines.get(k + Vector2i(gx, gz), []))
+	return out
+
+
+static func _street_near(lines: Dictionary, p: Vector2, r: float) -> bool:
+	for seg: Array in _segments_near(lines, p):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < r:
+			return true
+	return false
+
+
+## The direction of the street whose centre line is nearest `p` (within STREET_CELL), as [dir], or [].
+static func _street_along(lines: Dictionary, p: Vector2) -> Array:
+	var best := STREET_CELL
+	var out: Array = []
+	for seg: Array in _segments_near(lines, p):
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+		if d < best:
+			best = d
+			out = [(b - a).normalized()]
+	return out

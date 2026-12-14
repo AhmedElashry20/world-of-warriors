@@ -34,6 +34,17 @@ const MODEL_SOUND := {"AK47": "ak", "Mac10": "mp", "Tec9": "mp", "1911": "pistol
 const PISTOL_LIKE := [["9مم", "pistol", 1.0], ["ريفولفر", "revolver", 1.0], ["ثقيل", "pistol45", 0.9]]
 
 static var _entries: Array = []
+static var _piercing := {}
+const PIERCING_PATH := "res://data/weapons/armour_piercing.json"
+
+
+## Armour piercing by category (data/weapons/armour_piercing.json).
+static func piercing() -> Dictionary:
+	if _piercing.is_empty():
+		var f := FileAccess.open(PIERCING_PATH, FileAccess.READ)
+		var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+		_piercing = d if d is Dictionary else {"about": ""}
+	return _piercing
 
 
 ## Every row of the list, as read (Dictionaries: id, ar, en, category, damage, range, rpm,
@@ -78,6 +89,7 @@ static func make_data(e: Dictionary) -> WeaponData:
 	t.model = model_of(e)
 	t.icon = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun", "pistol": "pistol", "lmg": "rifle"}[cat]
 	t.damage = float(e["damage"])
+	t.armor_piercing = float(piercing().get(cat, t.armor_piercing))
 	t.rounds_per_minute = float(e["rpm"])
 	t.magazine = int(e["magazine"])
 	t.reserve = t.magazine * (5 if cat in ["sniper", "shotgun"] else 4)
@@ -103,7 +115,37 @@ static func make_data(e: Dictionary) -> WeaponData:
 		t.ads_fov_factor = 0.22
 	else:
 		sound_of(e, t)
+	set_modes(e, t)
 	return t
+
+
+## Row `e`'s fire modes (data/weapons/fire_modes.json, by kind) on `t`; `automatic` follows the one
+## it starts in.
+static func set_modes(e: Dictionary, t: WeaponData) -> void:
+	var cfg := fire_modes()
+	var kind := String(e["category"])
+	if kind == "pistol" and t.automatic:
+		kind = "machine_pistol"
+	elif kind == "assault_rifle" and String(e.get("like", "")).contains("رشقات"):
+		kind = "burst_rifle"
+	if not cfg.has(kind):
+		return
+	t.fire_modes = PackedStringArray(cfg[kind])
+	t.automatic = t.fire_modes[0] == "auto"
+	t.burst_rounds = int(cfg.get("burst_rounds", t.burst_rounds))
+	t.burst_rpm = t.rounds_per_minute * float(cfg.get("burst_rpm_factor", 1.0))
+
+
+static var _modes := {}
+const MODES_PATH := "res://data/weapons/fire_modes.json"
+
+
+static func fire_modes() -> Dictionary:
+	if _modes.is_empty():
+		var f := FileAccess.open(MODES_PATH, FileAccess.READ)
+		var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+		_modes = d if d is Dictionary else {"about": ""}
+	return _modes
 
 
 ## Puts row `e`'s own recording (and pitch) on `t` where its model or its "like" words call for one.

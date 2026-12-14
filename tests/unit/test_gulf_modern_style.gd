@@ -295,3 +295,63 @@ func test_plain_high_windows() -> void:
 	check(not c._plain_high, "off unless the modern style is built on the low tier")
 	check(CityMap.PLAIN_FROM >= 12.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
 	c.free()
+
+
+## The low tier's modern districts: full buildings to MODERN_LOW_DETAIL, their proxies past it.
+func test_modern_low_detail() -> void:
+	check(CityMap.MODERN_LOW_DETAIL >= 120.0 and CityMap.MODERN_LOW_DETAIL < 260.0, "nearer than the low tier's own 260 m, not so near the street changes (%.0f m)" % CityMap.MODERN_LOW_DETAIL)
+	var c := CityMap.new()
+	c.build("abudhabi", false)
+	check(c.has_skyline(), "Abu Dhabi has its proxies and the city round to show past it")
+	var cam := Camera3D.new()
+	cam.far = 260.0
+	c.add_child(cam)
+	c.fit_view(cam)
+	check(is_equal_approx(c.detail_distance, 260.0), "out of the tree (no Settings: Medium) the tier's own distance (%.0f)" % c.detail_distance)
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()
+
+
+## The modern towers and blocks not all one beige: some sandstone towers silver cladding or grey
+## concrete, some cream blocks concrete; their materials near colourless.
+func test_concrete_and_cladding() -> void:
+	var n := {"cladding": 0, "concrete": 0, "stone": 0, "cream": 0}
+	for x in 200:
+		var pt := [float(x) * 7.3, float(x) * -3.1]
+		n[GulfStyle.modern_look("stone", 12, pt)] += 1
+		n[GulfStyle.modern_look("cream", 4, pt)] += 1
+	check(n["cladding"] > 40 and n["concrete"] > 60 and n["stone"] > 20 and n["cream"] > 100, "a mix, chosen by place: %s" % [n])
+	check(GulfStyle.modern_look("stone", 4, [1.0, 2.0]) == "stone", "a low sandstone building stays stone")
+	check(GulfStyle.modern_look("white", 20, [1.0, 2.0]) == "white", "other looks as they were")
+	if not MapKit.bare:
+		for name: String in ["concrete", "cladding"]:
+			var m := GulfStyle.look(name, null) as ShaderMaterial
+			check(m != null and float(m.get_shader_parameter("chroma")) < 0.5, "%s: a near-grey material (chroma %s)" % [name, m.get_shader_parameter("chroma") if m else "-"])
+	var f := FileAccess.open("res://data/maps/abudhabi.json", FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(f.get_as_text())
+	GulfStyle.grow("abudhabi", data)
+	var seen := {}
+	for b: Dictionary in data["buildings"]:
+		seen[String(b.get("look", ""))] = int(seen.get(String(b.get("look", "")), 0)) + 1
+		if not String(b.get("name", "")).is_empty():
+			check(String(b.get("look", "")) not in ["concrete", "cladding"], "a named building keeps its finish (%s)" % b["name"])
+	check(int(seen.get("concrete", 0)) > 30 and int(seen.get("cladding", 0)) > 15, "Abu Dhabi has both: %s" % [seen])
+
+
+## The modern districts' open ground covered as the old towns' is: barriers on the wide streets'
+## pavements, off every street's line (the bots' routes), and the share of open ground more than
+## 12 m from any cover under a fifth (it was a third in Abu Dhabi; tools/cover_exposure.gd).
+func test_cover_on_open_ground() -> void:
+	var c := CityMap.new()
+	c.build("abudhabi", false)
+	check(c.cover_spots.size() > 150, "cover groups in the fighting area (%d; 94 before the pavements')" % c.cover_spots.size())
+	for s: Vector2 in c.cover_spots:
+		check(not c._near_street_line(s, CityMap.COVER_OFF_STREET) and not c._in_building(s), "a cover group off the streets' lines and out of the buildings at %s" % s)
+	var m: Dictionary = load("res://tools/cover_exposure.gd").measure(c)
+	check(float(m["over_12_m"]) < 20.0 and float(m["over_20_m"]) < 3.0, "Abu Dhabi's open ground near cover: %s" % [m])
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()

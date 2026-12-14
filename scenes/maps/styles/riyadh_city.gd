@@ -119,7 +119,11 @@ const NEAR_REACH := 71.0
 ## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
 const PROP_CELL := 200.0
 ## The street palms' squares (CityMap._draw_palms): every avenue of the grown city has them.
-const PALM_CELL := 250.0
+## (150 m since Dec 14, was 250: a square's palms take their simpler LODs only when the camera is
+## outside the square, and in 250 m ones the date palms round the player all stood at full detail,
+## 104k triangles at Al-Batha. Measured at five spots on the low tier: up to 59k fewer, draw calls
+## the same within noise; 100 m squares cut no more and added draws.)
+const PALM_CELL := 150.0
 const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9, 0.89, 0.85),
 	Color(0.72, 0.73, 0.74), Color(0.72, 0.73, 0.74), Color(0.82, 0.77, 0.66), Color(0.1, 0.1, 0.11),
 	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
@@ -1037,3 +1041,92 @@ static func _frustum(st: SurfaceTool, base: Vector3, lo: Vector2, hi: Vector2, t
 		n = n.normalized()
 		_tri(st, foot[i], foot[j], head[j], n, col)
 		_tri(st, foot[i], head[j], head[i], n, col)
+
+
+## More of Riyadh's cover where the fighting area's open ground had none (phase 3, Dec 14): after
+## city_map's grid (_square_cover), a 6 m sweep of the fighting area finds ground that is more than
+## FILL_EXPOSED metres from every cover group and every building (13% of its open ground: patches of
+## 600 to 1,200 m2, most near its edges), and sets one of the groups above down there, where
+## city_map's own rule for open ground allows it (_open_square: clear of streets' lines, doors, cars,
+## props and water). Run on every machine, the server too, in the same order: the same cover for
+## everyone. Returns how many groups.
+const FILL_STEP := 6.0
+const FILL_EXPOSED := 16.0
+static func fill_cover(map: Node3D, picks: Dictionary, body: StaticBody3D) -> int:
+	var made := 0
+	var half: Vector2 = map.play_half()
+	var pc: Vector2 = map._play_centre
+	var x := pc.x - half.x + FILL_STEP * 0.5
+	while x < pc.x + half.x:
+		var z := pc.y - half.y + FILL_STEP * 0.5
+		while z < pc.y + half.y:
+			var spot := Vector2(x, z)
+			z += FILL_STEP
+			if not _exposed(map, spot) or _streetside(map, spot) or not map._open_square(spot) or map.in_no_combat(Vector3(spot.x, 0.0, spot.y)):
+				continue
+			var h := hash(Vector2i(roundi(spot.x), roundi(spot.y)))
+			var group: Dictionary = cover_group(spot, h)
+			if group.is_empty():
+				group = COVER_BLOCKS if posmod(h / 7, 2) == 0 else COVER_HEAP
+			var turn := float(posmod(h / 11, 628)) / 100.0
+			var basis := Basis(Vector3.UP, turn)
+			for piece: Array in group["pieces"]:
+				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
+				map._add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
+			for bx: Array in group["boxes"]:
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(bx[3], bx[4], bx[5])
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+				body.add_child(col)
+			map._prop_spots.append(spot)
+			map.clutter_spots.append([spot, true])
+			map.cover_spots.append(spot)
+			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					var k2 := key + Vector2i(gx, gz)
+					if not map._props_grid.has(k2):
+						map._props_grid[k2] = []
+					(map._props_grid[k2] as Array).append(spot)
+			made += 1
+		x += FILL_STEP
+	return made
+
+
+## More than FILL_EXPOSED metres from every cover group and from every building (eight ways round).
+static func _exposed(map: Node3D, p: Vector2) -> bool:
+	for sp: Vector2 in map.cover_spots:
+		if sp.distance_squared_to(p) < FILL_EXPOSED * FILL_EXPOSED:
+			return false
+	var r := 2.0
+	while r < FILL_EXPOSED:
+		for k in 8:
+			if map._in_building(p + Vector2.from_angle(k * PI / 4.0) * r):
+				return false
+		r += 2.0
+	return true
+
+
+## On a footway or a median: a street's surface within FILL_KERB metres, or streets close on two
+## opposite sides (a gravel heap on Al-Batha's median read wrong; the squares and yards are the
+## open ground this is for).
+const FILL_KERB := 4.0
+const FILL_MEDIAN := 14.0
+static func _streetside(map: Node3D, p: Vector2) -> bool:
+	for k in 8:
+		if map._on_street(p + Vector2.from_angle(k * PI / 4.0) * FILL_KERB):
+			return true
+	for k in 4:
+		var d := Vector2.from_angle(k * PI / 4.0)
+		var one := false
+		var two := false
+		var r := FILL_KERB + 2.0
+		while r <= FILL_MEDIAN:
+			one = one or map._on_street(p + d * r)
+			two = two or map._on_street(p - d * r)
+			r += 2.0
+		if one and two:
+			return true
+	return false

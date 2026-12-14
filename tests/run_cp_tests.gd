@@ -4,7 +4,7 @@ extends SceneTree
 ## (Riyadh: before Masmak fort's gate, never a mosque), seen by the client with its name; the client's player
 ## alone in it earns the team a point a second; an enemy in it too contests it; it never moves on;
 ## bots make their way to it.
-##   godot --headless --path . --script res://tests/run_cp_tests.gd
+##   godot --headless --path . --script res://tests/run_cp_tests.gd [-- <map> [<war chapter>]]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -20,6 +20,10 @@ func _run() -> void:
 	var port := 20000 + randi() % 20000
 	var args := OS.get_cmdline_user_args()
 	var map := args[0] if not args.is_empty() else "riyadh"
+	# (`-- <map> <chapter>`: a chapter of the war on it, fought at that chapter's place.)
+	var chapter := int(args[1]) if args.size() > 1 else 0
+	if chapter > 0:
+		(root.get_node("GameState").cli as Dictionary)["war-chapter"] = str(chapter)
 	var server := _make_side("Server", "server", port, map)
 	await _frames(5)
 	var client := _make_side("Client", "client", port, map)
@@ -49,7 +53,10 @@ func _run() -> void:
 	var lm: Dictionary = server.landmark()
 	var zone: Vector2 = server.hardpoint.position()
 	check(server.hardpoint.places.size() == 1 and zone.is_equal_approx(lm["pos"]), "one zone, at the landmark: %s / %s (%.0f, %.0f)" % [lm["ar"], lm["en"], zone.x, zone.y])
-	if map == "riyadh":
+	if chapter > 1:
+		var first: Vector2 = server.map._landmarks[0]["pos"]
+		check(zone.distance_to(first) >= CityMap.LANDMARK_APART_SHORT, "chapter %d is fought away from chapter 1's place (%.0f m)" % [chapter, zone.distance_to(first)])
+	elif map == "riyadh":
 		check(String(lm["ar"]).contains("المصمك"), "on Riyadh the landmark is Masmak fort (%s)" % lm["ar"])
 	var bad := false
 	for word in ["مسجد", "جامع", "mosque"]:

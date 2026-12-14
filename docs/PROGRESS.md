@@ -13879,3 +13879,16 @@ The owner played v14 on his phone: the fire button felt weak.
   (world-of-warriors-renders/soldiers/death_before_after.jpg, tools/death_shot.gd).
 - Cost: none (one vector per arm body, once).
 - Tests: run_tests 610, city 517, movement 95, 0 failed.
+
+## 2026-12-14 — Weapons and sound, phases 5 and 6 (feature/weapons-audio)
+
+**Completed**
+- Audit of weapons, effects and sound: `docs/WEAPONS_AUDIO_AUDIT.md`.
+- World sounds ranked (blast, shot, other, impact), 14 voices, impacts at most 4, one shooter at
+  most 2: in a measured firefight, shots cut by another shooter 140 of 166 → 0, grenades cut 6 → 0.
+- Grenade marks and flashes pooled and drawn at spawn: the first grenade's frame 47.8 → 21.1 ms.
+- Attachment numbers, armour piercing per kind and fire modes per kind in `data/weapons/*.json`;
+  fire-mode switch (single, 3-round burst, auto) on the network input, key L.
+
+**Test results** (Godot 4.7.2, cloud build machine): unit 729/0, city 549/0, audio 20/0, net,
+bots, killcam, fire mode, bot TTK, movement, health, match: all pass.

@@ -1,0 +1,7 @@
+{
+ "about": "What each attachment does (Attachments, core/net/attachments.gd reads this; the server and the player's own prediction both). heard_share: how far a suppressed shot is heard, of the usual distance. kick_kept: the share of the kick, up and to the side, a compensator leaves. kick_up_kept: the share of the upward kick a vertical grip leaves. extra_share: the rounds an extended magazine adds, of the magazine (rounded up).",
+ "suppressor": {"heard_share": 0.4},
+ "compensator": {"kick_kept": 0.75},
+ "vertical_grip": {"kick_up_kept": 0.85},
+ "extended_mag": {"extra_share": 0.333333333333333}
+}

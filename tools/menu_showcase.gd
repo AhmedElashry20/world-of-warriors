@@ -1,7 +1,7 @@
 extends Node
 ## The online menu (with the city districts) as a screenshot:
 ##   godot --path . --resolution 1280x720 -- --wow-menu-shots=<dir> [--wow-lang=ar]
-## With --wow-menu-credits, the credits screen. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
+## With --wow-menu-credits, the credits screen. With --wow-menu-war, the war's tab. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
 ## settings panel instead (add --wow-touch for the phone controls,
 ## scrolled to the end where they are).
 
@@ -135,6 +135,18 @@ func _run() -> void:
 		await get_tree().create_timer(0.6).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_touch_editor_leave.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
+	# The war's tab, Riyadh's second chapter up next (--wow-menu-war).
+	if GameState.cli.has("menu-war"):
+		Settings.lobby_mode = "war"
+		Settings.lobby_map = "riyadh"
+		Settings.war_progress = WarCampaign.dump({"riyadh": 1, "jeddah": 5})
+		menu._show_picker()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_war.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return

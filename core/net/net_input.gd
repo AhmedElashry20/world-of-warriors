@@ -43,7 +43,10 @@ const TOUCH := 1048576
 ## (Loadout.PUNCH_*). PUBG's holster, asked for by the owner on Dec 13 ("he can fight with his hands
 ## and lower the weapon").
 const HOLSTER := 2097152
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST | FALCON | TOUCH | HOLSTER
+## Held to switch the held weapon's fire mode (single, burst, auto; WeaponData.modes): each press
+## the next mode it has (WeaponSim.step, on the press, not while held).
+const FIRE_MODE := 4194304
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST | FALCON | TOUCH | HOLSTER | FIRE_MODE
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

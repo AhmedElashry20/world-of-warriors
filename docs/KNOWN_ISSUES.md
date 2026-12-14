@@ -27,7 +27,8 @@ Status words: OPEN, FIX IN PROGRESS, FIX COMMITTED (code changed; result NOT VER
 | B2 | FIXED 2026-12-14: LMG (DJMaesen), backpack (DanlyVostok), knee pads (RivierKlee) and the transport plane (Dave Love) added to `CREDITS.md` from each glb's own embedded author/licence/source; `license.txt` beside each | `CREDITS.md`; glb `asset.extras` |
 | B3 | CC0 sources not recorded in `CREDITS.md` (not legally required, but provenance): Classic Weapons Pack (Stein Games), grenade models ("Guns & Explosives", 3dmodelscc0; no licence file in `assets/weapons/grenades/`); the catalog's `pack` field names "Ultimate Gun Pack - Quaternius", which does not match the models on disk | `docs/ASSETS.md` line 162; `scenes/range/grenade_model.gd` line 10; `data/weapons/catalog.json` |
 | B4 | OpenStreetMap/Microsoft footprints data under ODbL: attribution present; share-alike obligations for derived databases (`data/maps/*.json`) not reviewed | `CREDITS.md` |
-| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). Release blocker; owner: UI | grep of `scenes/`, `ui/` for a credits screen: none |
+| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). IMPLEMENTED 2026-12-14: Settings → General → Credits (`ui/credits_view.gd`, `data/credits.json`); NOT VERIFIED on phone | grep of `scenes/`, `ui/` for a credits screen: none |
+| B6 | War mode: Dubai (Al Fahidi), Riyadh Al-Olaya and Jeddah Al-Hamra have 3 distinct chapter places, Deira 4; the later chapters there are fought at the last place again | `tools/war_landmarks_probe.gd` |
 
 ## C. Security and fairness
 
@@ -92,9 +93,11 @@ Each area appends its own section; don't rewrite the others'.
 
 - No phone frame times yet. This machine draws in software at a flat 133 ms a frame, so only triangles and draw calls were measured. NOT VERIFIED.
 - What is left in a street view on low (Downtown, al-Maamari, counted to each item's draw range): far skyline proxies about 132k triangles and the skyline 66k (shared city code), buildings about 112k, other plain meshes about 94k, my street life about 116k, roof props about 43k. The street life is merged into one mesh per 40 m square, so it is cheap in draw calls but whole squares are drawn; a far, lighter version of each square would cut it further but cost about 1.3 s more build time in Khartoum (tried and reverted).
-- Old Cairo's lanes and squares (al-Muizz, al-Mashhad) are wide open cobbles with little cover and long sightlines. More cover means more props (more triangles), so it waits for phone numbers.
+- Old Cairo's lanes and squares (al-Muizz, al-Mashhad) were wide open cobbles with little cover and long sightlines: part 2 added cover groups there (see IMPLEMENTATION_STATUS). Khartoum's and Downtown's open lots still have only the city's own square cover.
 - Khartoum's big ground plane stays pale/grey whatever its tint (tried brown dry mud); kept on gravel sand. Possibly the lighting of the one 2-triangle plane.
 - Downtown's date palms are drawn to 250 m (shared city code, about 0.5 million triangles of trunks within that range before frustum culling).
+- Old Cairo lane cover (part 2): the spot-shot cameras stand on the street lines, which cover keeps off, so the nearest groups show 10–25 m away in the pictures. Bots have not been checked against the new cover in a match. NOT VERIFIED.
+
 
 
 ## Damascene district: Damascus, Beirut, Amman
@@ -107,7 +110,10 @@ Each area appends its own section; don't rewrite the others'.
   - Souq shops: about 64k in Damascus after the LODs.
   - The covered souqs' vaults: about 30k. One multimesh with 137 bays over 1.5 km and no visibility range, so it is still drawn from the plane.
 - **Overexposed ground:** the district ground plane and the cobbled streets are blown out to near-white in full sun in all three cities. A concrete ground looked pure white. This is city_map `MapKit.ground`, tint WHITE with sand 0.4, or exposure.
-- **Long sightlines with no cover yet:** wide boulevards such as Beirut's Syria Street and Amman's King Faisal Street. Their cover is parked cars and barriers only.
+- **Cover along the streets (Dec 14, part 2 of phase 3):** the longest open run along a street, with nothing solid within 5 m (or the half width and 1.5 m on wide streets), was 128 m in Damascus, 112 m in Amman and 200 m in Beirut. It is now 28 m in all three (`tools/maps/levant_cover_audit.gd`). Syria Street and King Faisal Street were already covered by parked cars.
+  - The fruit stand's solid box (1.6 x 1.0 x 0.8 m) is a little bigger than what you see under its table: a bullet aimed through its legs stops.
+  - The souq stall (souq_stall_01) has seven surfaces and cost 40–80 draw calls more in a street view, so it is not used for cover.
+  - Bots walk the streets' middle lines; the pieces stand at least 1.2 m off any line and leave 2.6 m to pass. Not checked in a full match with bots yet (NOT VERIFIED).
 - **Frame-time spikes on phones can't be measured here.** The cloud renderer is software and evenly slow. Hitch logs show no damascene script cost per frame.
 
 
@@ -129,6 +135,59 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
 - Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
 - No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
+
+## Hijazi district (Jeddah), 2026-12-14
+
+- First-sight hitches of about 0.6–1.3 s remain on a cold run (no shader cache) at three or four spots: (19,84), (76,-52), (75,-67), (-29,-107). The pre-match warm-up does not cover whatever compiles there; cause not found yet. Cloud only, NOT VERIFIED on a phone.
+- Draw-call counts in spot views swing by about 120 between runs because of an unnamed `@Node3D@/@MeshInstance3D@` group (~22k primitives) that appears in some runs and not others (time-dependent spawn, possibly loot). Not Hijazi code; compare like for like.
+- All numbers above come from the cloud software renderer; phone FPS still needed.
+
+## Baghdad (baghdadi district) (2026-12-14)
+
+- From the plane every city reads as one pale beige: the shared haze (env/time_of_day.gd, density
+  0.0042) hides ~88% of the ground 500 m away. Shared setting, not changed here; a haze that thins
+  with the camera's height would fix every city at once.
+- The plane views are Baghdad's slowest on the low tier (548-614k primitives). Most of it is shared:
+  the far proxies (SkyProxy, up to 122k in a street view) and the roof props.
+- 61 m of street line still lies inside buildings: OpenStreetMap's own buildings ("osm") and the
+  generated Al-Rasheed frontage are not moved.
+- Re-running tools/maps/import_city.py for Baghdad needs baghdad_rasheed.py and then
+  baghdad_lanes.py after it, or the lanes close again.
+- Render ms from the cloud renderer is noise-level (±20% between identical runs); the phone's own
+  frame time is still unmeasured.
+
+- Low tier only: from 160 m (instead of the tier's 260 m) these districts show the buildings' proxies, one painted mesh a chunk, in place of their facades. The proxies share the buildings' footprints and heights, so cover and sightlines keep their shapes, but small facade relief (balconies, frames) past 160 m isn't drawn on the low tier.
+- The godot-demo-projects `3d/visibility_ranges` approach (visibility_parent, MIT) was looked at for this and not integrated: the city already builds its own far level (the proxies, faded in by the skyline shader past `detail_distance`), so the same effect came from moving that distance; a second HLOD tree would duplicate meshes and draw calls.
+- Cover in the modern districts is measured on the ground plan (tools/cover_exposure.gd: distance from each open point to the nearest wall, parked car or cover group), not by line-of-sight rays; long straight boulevards still give long sightlines along them, as the real streets do. Not yet checked in a played match with bots.
+
+| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). Release blocker; owner: UI | grep of `scenes/`, `ui/` for a credits screen: none |
+
+- Old Cairo's lanes and squares (al-Muizz, al-Mashhad) are wide open cobbles with little cover and long sightlines. More cover means more props (more triangles), so it waits for phone numbers.
+
+- **Long sightlines with no cover yet:** wide boulevards such as Beirut's Syria Street and Amman's King Faisal Street. Their cover is parked cars and barriers only.
+
+## Maghrebi district: Tripoli and Algiers (2026-12-14)
+
+| # | Issue | Status | Evidence |
+| M1 | Phone frame time in Tripoli and Algiers never measured | OPEN | only cloud software-GL numbers (IMPLEMENTATION_STATUS, maghrebi section) |
+| M2 | Shared building openings (`openings.gdshader`: shutters, grilles, balconies) are the largest kind in the old cities on low: 60-170k triangles a view | OPEN (shared code, lead) | `WOW_SPOT_ABLATE=1` on `tripoli` plane_high, daruj, roofs |
+| M3 | Interiors (`furniture.gdshader`) cost 43-49k triangles in old-city street views where no interior is visible | OPEN (shared code, lead) | ablation, Tripoli arch, arch_up, decumanus |
+| M4 | `SkyProxy` far city costs up to 128k triangles in street views (castle, arch_up) | OPEN (shared code, lead) | ablation |
+| M5 | An unnamed dynamic node (`@Node3D@` with about 120 mesh children, 22k triangles, ~120 draw calls) shows in some views and not others | OPEN, cause not identified | ablation, Tripoli shatt and arch_up (after run) |
+| M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |
+
+Each team part adds its own section; append, don't rewrite.
+
+## Weapons, effects and sound (feature/weapons-audio), 2026-12-14
+
+- A grenade thrown in the first few seconds after spawning draws its smoke tiny: the warm-up's
+  small particles are still alive when it goes off (`RangeFx._restore_blasts` waits for them).
+- Sound mixing and particle costs are measured on the build machine, not on a phone yet.
+- In a firefight, bullet impacts are cut or skipped on purpose (at most 4 at once) so shots and
+  grenades keep their sound.
+- The fire-mode switch works from the keyboard (L) and the network; the touch button and the HUD
+  icon that shows the mode (icon only, no names) are not drawn yet.
+- Bots fire in their weapon's first mode; they do not switch modes.
 
 ## UI (feature/ui)
 - (Fixed in part 41: the sandbags moved clear of the third squad "+".)

@@ -87,3 +87,11 @@ counted rifle_close 107, rifle_far 106, crack 28 and 493 footsteps.
 Not verified this time: the windowed fight with sound counters and the `wall_close` view did not
 finish (the Mac had just restarted: load average 115–270, swap 8 of 9 GB in use); the wall fix
 (rifle pulled back near walls) is untested by eye. Listening checks need a person.
+
+## 2026-12-14 war mode (WarCampaign)
+
+- Unit: `godot --headless --path . -s res://tests/run_tests.gd` → 736 tests, 0 failed (includes `test_war_campaign`).
+- Op: `run_op_tests.gd` → 70 checks, 0 failed.
+- CP, war chapter 2 on Riyadh: `godot --headless --path . --script res://tests/run_cp_tests.gd -- riyadh 2` → 17 checks, 0 failed. Zone at Imam Muhammad bin Saud Square, 462 m from chapter 1 (Masmak); bots reach it (nearest 7 m).
+- Chapter places per district: `tools/war_landmarks_probe.gd` → 13 of 16 districts have 5 distinct places; Dubai (Al Fahidi), Riyadh Al-Olaya, Jeddah Al-Hamra 3; Deira 4 (later chapters repeat the last place). NOT VERIFIED on phone.
+- Render: `--wow-menu-war` → menu_war.png (war tab: chapter title, story, city cards with district and chapter).

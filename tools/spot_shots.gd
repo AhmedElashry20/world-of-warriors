@@ -36,6 +36,9 @@ const VIEWS := {
 		["via_recta", "street", "Souq Madhat - Basha Street - Via Recta", 0.4],
 		["qeimarieh", "street", "Al-Qeimarieh Street", 0.5],
 		["qurawi", "street", "Al Qurawi Street", 0.5],
+		# (The Levant's cover in the longest lanes that had none, styles/damascene.gd street_cover.)
+		["cover_hamidiyya", "point", "", [-184.0, 1.7, -70.5, -181.1, 0.7, -64.5]],
+		["cover_lane", "point", "", [-404.0, 1.7, 204.8, -401.5, 0.7, 198.7]],
 	],
 	"beirut": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -47,6 +50,7 @@ const VIEWS := {
 		["syria", "street", "Syria Street", 0.5],
 		["abu_nasr", "street", "Souq Abu Nasr", 0.5],
 		["banques", "street", "Banques", 0.5],
+		["cover_parlement", "point", "", [-258.9, 1.7, 62.1, -265.0, 0.6, 64.5]],
 	],
 	"amman": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -59,6 +63,7 @@ const VIEWS := {
 		["prince_mohammad", "street", "Prince Mohammad Street", 0.4],
 		["hashimi", "street", "Al Hashimi Street", 0.5],
 		["mudarraj", "street", "Al-Mudarraj Street", 0.5],
+		["cover_plaza", "point", "", [325.0, 1.7, -47.5, 319.2, 0.7, -51.9]],
 	],
 	"baghdad": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -195,6 +200,7 @@ const VIEWS := {
 		["artisans", "walk", "artisans", 0],
 		["tower", "walk", "tower", 0],
 		["glass_near", "point", "", [420.0, 30.0, 40.0, 565.0, 110.0, -99.0]],
+		["pave_0", "point", "", [-63.0, 1.7, -73.0, -73.0, 0.6, -66.7]],
 		["corniche_0", "walk", "corniche", 3],
 		["corniche_1", "walk", "corniche", 14],
 		["corniche_air", "walk", "corniche_air", 6],

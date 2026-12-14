@@ -16,12 +16,12 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED (not merged when written) | feature/ui |
 | 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED (not merged when written) | feature/ui |
 | 5 | Outfits in each city's camo + wardrobe (tactical / civilian, helmet, armour) | soldiers | IN PROGRESS | feature/soldiers |
-| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
+| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | IMPLEMENTED | 2026-12-14: war mode open in the lobby; 5 chapters per city, each at a different landmark (`core/match/war_campaign.gd`, `CityMap.landmark_index`); progress saved; story text per chapter. Other "coming soon" modes still locked. NOT VERIFIED on phone |
 | 7 | Lobby rebuilt: lit stage, idle poses, slow camera, squad, wardrobe outfit, ambient effects | UI + soldiers | IN PROGRESS | feature/ui phase 1 |
 | 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help overlay still shows on touch in renders |
 | 9 | Third person by default, first person toggle, ADS stays first person, choice saved | lead | TESTING (NOT VERIFIED on phone) | e58251d1; `Settings.third_person` |
 | 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/` |
-| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
+| 11 | In-game credits screen (CC BY attribution) | UI | IMPLEMENTED | Settings → General → Credits, from `data/credits.json` (98 entries); render menu_credits.png. NOT VERIFIED on phone |
 | 12 | Phone FPS measured on the owner's phone | owner | BLOCKED | needs a number from his phone; cloud numbers only so far |
 
 ## AAA brief phases (owner, 2026-12-14 05:47)
@@ -40,7 +40,7 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | 10 Platforms | BLOCKED (iOS) | iOS needs a Mac, Xcode and an Apple account; Windows/macOS presets not added yet |
 | 11 Networking | AWAITING OWNER APPROVAL | server hookup parked by the owner; any replacement needs his approval |
 | 12 Security / fairness | AWAITING OWNER APPROVAL | client-declared touch aim help (KNOWN_ISSUES C1) changes gameplay: proposal pending |
-| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
+| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen implemented 2026-12-14 |
 | 14 Tests | IN PROGRESS | unit 710/0, op 70/0 on cloud (TEST_REPORT.md) |
 | 15 Release | NOT STARTED | gated by the table above |
 
@@ -74,6 +74,16 @@ Most views moved 0–4%; a few went up by a few percent between runs (the same b
 Frame time: this machine renders in software (llvmpipe) and every city, Riyadh too, runs at a flat 133 ms a frame (7.5 fps) at any resolution, so it cannot show a phone's frame time. Numbers from a real phone are still needed.
 
 Tests: `run_tests.gd` 710 tests, 0 failed; `run_city_tests.gd` for Old Cairo 35 checks, 0 failed ; all cities 549 checks, 0 failed.
+
+### Cairene phase 3, part 2 (2026-12-14): Old Cairo lane cover, worn paving, dusty roads
+
+Status: **IMPLEMENTED, NOT VERIFIED on a phone**.
+
+- Old Cairo cover (`styles/cairene.gd` `lane_cover`): 661 groups of the market's own pieces (foul cart with a heap of bags, fruit stand with a trader's table, two staggered tables) in the lanes and squares that open 4.2 m clear on every side. Each stands along the nearest street, at least 2.2 m off its centre line, with room to walk round it. Solid boxes, the same on the server (picked by hashes). Merged into one mesh per 64 m square, drawn to 55/70/100/120 m by graphics level. Build time about +0.9 s (7.1–7.5 s → 8.2 s).
+- Old Cairo paved lanes (`CaireneStyle.paving`, one gated hook in `city_map._streets`): worn darker stone with more dark stains (the shader's own, no decal meshes).
+- Downtown roads: more oil stains; Khartoum roads: sand blown over the asphalt (`CaireneStyle.road`). Same scan, same draw calls.
+
+Cost, Old Cairo (gl_compatibility, low, 1280x720, before → after): muizz 564k → 591k primitives / 148 → 161 draw calls; mashhad 546k → 557k / 154 → 156; beit_al_qady 593k → 618k / 125 → 130; azhar 533k → 558k / 217 → 220; others unchanged. Khartoum and Downtown moved only within run-to-run noise.
 
 
 ## Damascene district: Damascus, Beirut, Amman (district/damascene-5)
@@ -135,6 +145,151 @@ Done and tested:
 Not done yet:
 - Frame times on a real phone: this cloud box renders in software GL at a flat ~133 ms a frame, so only the load (primitives, draw calls) is measured here.
 - PBR concrete / metal / asphalt materials with normal maps for the non-glass looks; cover and sightline review of the landing spots.
+
+## Hijazi district: Jeddah, Al-Balad (phase 3, 2026-12-14)
+
+Branch `district/hijazi`. Code in `scenes/maps/styles/hijazi.gd`. Numbers are cloud measurements (llvmpipe, gl_compatibility, graphics level 0); NOT VERIFIED on a phone.
+
+| Item | Status |
+|---|---|
+| Wall materials (lime plaster, coral stone, warmer cream), one shared shader for facades and roof props (part 14) | TESTING (NOT VERIFIED on phone) |
+| Roof props split into 120 m cells, view range by graphics level 140/200/280/380 m (part 15) | TESTING (NOT VERIFIED on phone) |
+| Roshan latticework in 40 m cells, view range by graphics level 55/85/130/180 m (part 15) | TESTING (NOT VERIFIED on phone) |
+| Cover on long lanes: a water jar or bench at least every 26 m outside the souq, through the existing door/clear-way checks, with collision (part 15) | TESTING (NOT VERIFIED on phone) |
+| Shader warm-up before the match (lead's `warm_looks` in range.gd) measured on Jeddah | TESTING (NOT VERIFIED on phone) |
+
+Part 15, same build, before → after (primitives / draw calls on screen):
+qabil 743k/348 → 392k/208, baeshen 586k/166 → 348k/159, roofs_a 587k/142 → 392k/150, res_a 567k/172 → 394k/179, plane_drop 283k/145 → 188k/158.
+Roshan work at qabil 254k → 58k primitives, roof props 128k → 20k, same or fewer draw calls.
+
+Cold walk through Jeddah with the lead's warm-up (part 14 build): median 245 ms, p99 333 ms, worst frame 1.7 s (was 11.7 s without warm-up).
+
+- **Cover along the streets (Dec 14):** a fruit stand (Damascus and Amman souqs and lanes) or a pair of concrete road barriers (other streets, and Beirut's downtown lanes) wherever a street ran more than 24 m with nothing solid near (`DamasceneStyle.street_cover`). Solid on the server too, and the same pieces in the same places on every machine.
+  - Longest open run: Damascus 128 → 28 m, Amman 112 → 28 m, Beirut 200 → 28 m (`tools/maps/levant_cover_audit.gd`, test `test_levant_cover`).
+  - Pieces: Damascus 92 stands and 9 barrier pairs, Amman 8 stands and 74 pairs, Beirut 168 pairs.
+  - Cost: 0 to +21 draw calls per street view, primitives within about 2%.
+  - Amman: max 278 (faisal) / 1.02M; hashem_khair 266.
+  - Beirut: max 314 (banques) / 1.21M (emir_bechir).
+
+### Damascene checklist (Dec 14)
+
+| Old towns built from OSM: Damascus, Amman, Beirut, with their landmarks | IMPLEMENTED, TESTING |
+| Mosques and churches closed to fighting | VERIFIED (city tests) |
+| Covered souqs: vaults, shops, shutters, signs | IMPLEMENTED, TESTING |
+| Lane cables and lanterns, AC units, roof slabs | IMPLEMENTED, TESTING |
+| Cars along the 7–12 m streets | IMPLEMENTED, TESTING |
+| Aged walls and stone | IMPLEMENTED, TESTING |
+| Far facade openings end at 200 m from street level | IMPLEMENTED, TESTING |
+| Mesh LODs for souq shops and landmarks | IMPLEMENTED, TESTING |
+| Cover along open streets (longest run 28 m) | IMPLEMENTED, TESTING |
+| Souq vaults with a visibility range or HLOD | NOT STARTED |
+| Overexposed ground in full sun | BLOCKED (city_map ground and exposure: the lead's files) |
+| Look and FPS on a phone | NOT VERIFIED (no APK until the checklist is done) |
+
+## Baghdad (baghdadi district): phase 3, realistic environment (2026-12-14)
+
+Measured on the low tier (`--wow-gfx=0`), gl_compatibility under xvfb, 23 fixed views (tools/spot_shots.gd).
+Draw calls and primitives are the renderer's own counts. Render ms (`WOW_SPOT_MS=1`) comes from a
+software renderer in the cloud: it moves ±20% between identical runs, so it is no phone figure.
+
+| Item | Status | Evidence |
+| Lanes kept open: Microsoft's house footprints moved off OSM lanes (tools/maps/baghdad_lanes.py) | IMPLEMENTED | street line inside houses 5,065 m → 61 m; 2,680 footprints moved back, 347 small ones on a lane removed; Baghdad city tests 37/37 |
+| Quay and bridges' steel cut into 250 m pieces (culled from view and shadow on their own) | IMPLEMENTED | primitives 2-12% lower in every view (Mutanabbi 897k → 834k, Al-Rasheed 455k → 402k, Shuhada bridge 587k → 525k); draw calls within ±5 in most views |
+| Qishla and Mustansiriya arches: brick surround 0.3 m out of the wall, shade lighter at the foot | IMPLEMENTED | renders qishla / mustansiriya; the Qishla view 420k → 464k primitives with them (still under its 487k before this phase) |
+| Buildings give way to their far proxies at 150 m instead of 260 m on the low tier (BaghdadiStyle.detail_reach; HLOD by the existing proxies) | IMPLEMENTED | 26 views: 153 → 144 draw calls on average, primitives -1%; renders unchanged by eye; single views vary ±15 draw calls between identical runs |
+| Render ms per view in spot shots (`WOW_SPOT_MS=1`) | IMPLEMENTED | shared tool, prints `SPOT <view> render_ms cpu= gpu=` |
+| On the owner's phone (Tecno, low tier) | NOT VERIFIED | needs an APK from the lead |
+
+Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
+without these changes); Baghdad city tests 37/37.
+
+Checklist (statuses as the owner's governance rules, 2026-12-14):
+
+| Maps grown from OSM (ODbL) + Microsoft footprints, 2.2 x 2.2 km, mosques closed, no brand names | VERIFIED | test_gulf_modern_style, city tests; owner played v14/v15 |
+| Landmarks to real size, nameless (corniche tower 324 m, Cultural Foundation, Al-Olaya 302 m tower) | TESTING | tests ok, renders; not seen by the owner on his phone yet |
+| Glass towers as shader curtain wall (gulf_glass.gdshader), no window geometry | TESTING | test_glass_curtain_towers; renders; low tier glass_near 611k -> 474k primitives; phone NOT VERIFIED |
+| Low tier: windows from 15 m up drawn flat (_plain_high) | TESTING | test_plain_high_windows; Abu Dhabi streets -14..-25% primitives; phone NOT VERIFIED |
+| Frame time on the owner's phone, before/after | NOT STARTED | cloud box is software GL (flat ~133 ms); needs his device |
+| HLOD for tower facades (low tier: full buildings to 160 m, the map's own proxies past it) | TESTING | part 13: Abu Dhabi street views -6% to -11% triangles, -5% to -17% draw calls; Al-Olaya -4% to -17% triangles; not yet seen on the owner's phone |
+| PBR concrete/metal finishes (grey concrete, silver cladding; walls' yellow cast cut) | TESTING | part 14: Abu Dhabi 65 buildings concrete, 39 cladding in place of sandstone/cream; same draw calls; not yet seen on the phone |
+| Cover and sightlines (open ground near cover; barriers on wide pavements, more square cover) | TESTING | part 15: open ground over 12 m from cover, Abu Dhabi 31.5% to 17.2%, Al-Olaya 19.7% to 14.4%, Al-Hamra 25.4% to 13.8% (old Riyadh 16.5%); not yet played on the phone |
+
+Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.
+
+| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
+| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
+
+| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
+
+## Maghrebi district: Tripoli and Algiers (phase 3, 2026-12-14)
+
+Branch `district/maghrebi`. Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone** (cloud software-GL numbers only).
+Khartoum belongs to the cairene district, not this one.
+
+What changed (one file, `scenes/maps/styles/maghrebi.gd`):
+- The seafront and the boulevards (Tripoli's corniche, sea wall, rocks, old harbour quay and boats; both cities' paved,
+  tree-lined boulevards) were committed in `CityMap.FLAT_CHUNK` squares of 600 m. Godot measures a visibility range
+  from the mesh's centre, so a 600 m square was either drawn whole, far end included, or not at all: 140-190k
+  triangles on the corniche views, 143k seen from inside Tripoli's old streets behind the houses. Now in
+  `SEA_CHUNK` squares of 120 m.
+- Each square is two meshes: the ground (paving, sea wall, quay, boats, street trees) to the tier's detail distance
+  as before (260 m on low), and the small furniture (benches, lamps, bins, kiosks with their tables, rocks, crates
+  and nets) in `SeafrontProps_*` to half that, 160 m at most (130 m on low), with a 10 m margin.
+- Nothing else touched: same models, same materials, same collision (the colliders stay in the one `Seafront` body).
+
+Measured: `godot --rendering-method gl_compatibility ... -- --wow-host --wow-bots=0 --wow-gfx=0 --wow-map=<city>
+--wow-spot-shots=<dir>,<tag>` with `WOW_SPOT_ABLATE=1`, 1280x720, llvmpipe (4 cores). Before = `6084f26`,
+after = this branch. Primitives per frame (the whole frame), and the seafront's own share from the ablation:
+
+| City | View | Primitives before → after | Seafront's share before → after | Render ms (software GL, relative) |
+| Tripoli | corniche | 604k → 437k | 189k → 31k | 201 → 173 |
+| Tripoli | corniche2 | 601k → 467k | 142k → 33k | 195 → 188 |
+| Tripoli | corniche_side | 532k → 416k | 165k → 46k | 153 → 144 |
+| Tripoli | corniche_sea | 583k → 478k | 157k → 27k | 188 → 185 |
+| Tripoli | decumanus (old city) | 558k → 457k | 143k → 29k | 183 → 199 (noise) |
+| Algiers | ketchaoua | 697k → 566k | 99k → 0 | 207 → 180 |
+| Algiers | hamidouche | 683k → 551k | 38k → 0 | 199 → 164 |
+| Algiers | arbadji | 742k → 618k | 51k → 0 | 207 → 183 |
+| Algiers | hahad | 480k → 451k | 72k → 15k | 290 → 194 |
+
+All views: Tripoli 19 views 8,374k → 7,828k primitives (−6.5%), mean render 187 → 179 ms; Algiers 14 views
+7,195k → 6,515k (−9.5%), mean 212 → 197 ms. Views away from the sea are unchanged, as expected. Draw calls per view
+move by ±20 between runs because of moving vehicles and an unnamed dynamic node (KNOWN_ISSUES, maghrebi section),
+so they are not compared here. Software GL timings are relative, not phone FPS.
+
+Screenshots (real game renders, before above, after below): `world-of-warriors-renders/tripoli/tripoli_phase3_lod_{corniche,corniche2,decumanus}_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_lod_{ketchaoua,hamidouche,victory}_before_after.jpg`. No visible loss up close.
+
+| Seafront/boulevard chunking and furniture distance | TESTING (cloud), NOT VERIFIED on phone |
+| Terrain, interiors, cover and sightlines review for Tripoli and Algiers | NOT STARTED (next part, after the owner's review) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+Each team part adds its own section; append, don't rewrite.
+
+## Weapons, effects and sound (feature/weapons-audio), 2026-12-14
+
+Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
+
+- **Done:** weapon numbers in data (`data/weapons/*.tres`, the owner's 100-row catalog), recoil
+  pattern, pellets, ADS, reload, switching, sprint-out, attachments, armour levels, server-side
+  damage, bots with the player's exact damage, rate and recoil; pooled muzzle flashes, tracers,
+  impacts by surface, 64 bullet holes, spent cases, grenade blasts; shot sounds close and far,
+  suppressed, echoes, the player's own shot on a compressed bus, footsteps by 7 surfaces, indoor
+  and outdoor reverb, shots behind walls muffled, ambience.
+- **Today:** world sounds ranked so shots and grenades are no longer cut in a firefight (0 cut,
+  was 140 of 166 shots and every grenade); grenade marks and flashes pooled and compiled at spawn
+  (the first grenade's 27 ms hitch gone); `tools/fx_cost_probe.gd` measures draw calls, particles,
+  voices and mixing per scene.
+- **Then, same day:** attachment numbers in `data/weapons/attachments.json`; armour piercing per
+  weapon kind in `data/weapons/armour_piercing.json` (sniper 40%, marksman 25%, machine gun 15%,
+  rifle 10%, the rest 0), applied on the server; fire modes per kind in
+  `data/weapons/fire_modes.json` (rifles auto, burst, single; burst rifles burst, single; SMGs and
+  machine pistols auto, single; machine guns auto; the rest single), a 3-round burst 25% faster
+  than auto, a switch on the network input (`NetInput.FIRE_MODE`, key L) with a selector click.
+- **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
+  particles.
+- **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
+  `test_fire_modes_switch.gd` (5).
 
 ## UI (feature/ui)
 | Item | Status | Note |

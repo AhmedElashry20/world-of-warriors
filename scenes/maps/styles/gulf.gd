@@ -72,6 +72,17 @@ static func grow(city_name: String, data: Dictionary) -> void:
 				b["look"] = "white"
 			elif pick < 17 or look == "":
 				b["look"] = "glass"
+	# (The modern districts' towers and blocks, Dec 14: nearly every one stood in the same sandstone
+	# or cream plaster, one beige city, where Abu Dhabi's and Al-Olaya's are white, bare grey concrete
+	# and silver metal cladding as much as sand-coloured stone. Of the sandstone towers two in five
+	# now silver cladding and three in ten grey concrete; of the cream blocks three in ten concrete.
+	# Chosen by place, as above.)
+	if String(data.get("style", "")) == "gulf_modern":
+		for b: Dictionary in own:
+			var was := String(b.get("look", ""))
+			if was not in ["stone", "cream"] or not String(b.get("name", "")).is_empty() or String(b["kind"]) not in ["house", "commercial"]:
+				continue
+			b["look"] = modern_look(was, int(b.get("levels", 1)), b["poly"][0])
 	data["water"] = g.get("water", [])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
@@ -461,6 +472,13 @@ static func look(name: String, mat: Material) -> Material:
 	# flaked rock across Deira.)
 	if name == "white":
 		return MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.98, 0.94), "", 0.7)
+	# (Bare grey concrete: the scan's own yellow taken out, a cool tint and less colour, as the
+	# modern style's own walls.)
+	if name == "concrete":
+		return MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.88, 0.92, 1.0), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.4, 0.55)
+	# (Silver aluminium cladding: the smooth plaster, lighter and cooler, nearly without colour.)
+	if name == "cladding":
+		return MapKit.building("grey_plaster_03", 3.0, "1k", Color(0.95, 1.0, 1.0), "", 0.25, 0.0, Color(0.88, 0.88, 0.88), 0.2, 0.3)
 	return load("res://scenes/maps/styles/riyadh_city.gd").look(name, mat)
 
 
@@ -651,6 +669,18 @@ static func _court_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: V
 ## The glass towers' wall (gulf_glass.gdshader), one material for them all; its mean colour for
 ## the far proxies (CityMap._wall_mean reads "far_mean").
 static var _glass: ShaderMaterial
+## A modern district's tower or block finish for the old one `was` ("stone" or "cream"), chosen by
+## the place of its first corner `first` ([x, z]): a sandstone tower (TOWER_LEVELS and up) two in five
+## "cladding", three in ten "concrete"; a cream block three in ten "concrete"; else as it was.
+static func modern_look(was: String, levels: int, first: Array) -> String:
+	var pick := posmod(hash(Vector2i(roundi(float(first[0]) * 3.0), roundi(float(first[1]) * 3.0))), 20)
+	if was == "stone" and levels >= TOWER_LEVELS:
+		return "cladding" if pick < 8 else ("concrete" if pick < 14 else was)
+	if was == "cream":
+		return "concrete" if pick < 6 else was
+	return was
+
+
 static func glass_wall() -> ShaderMaterial:
 	if _glass == null:
 		_glass = ShaderMaterial.new()
@@ -684,6 +714,11 @@ const NOT_SIGNS := [9]
 ## at 0.6 the shop rows' rooms read as bright white empty houses, open to the street (the owner,
 ## Dec 13: "some houses show from the inside").
 const INSIDE_LIGHT := 0.32
+## The roofs' tanks, dishes and stair rooms drawn nearer than elsewhere (CityMap.ROOF_PROPS_FAR):
+## Bur Dubai's and Deira's roofs are two or three floors over lanes 3 to 6 m wide, hidden from the
+## ground past a block or two, and drawn to 360 m on medium they were 22 draw calls of a Deira
+## lane view, Dec 14. From the plane, the roofs beyond them are bare as before.
+const ROOF_PROPS_FAR := [160.0, 220.0, 320.0, 450.0]
 
 
 static func shop_building(map: Node, b: Dictionary) -> bool:
@@ -2380,3 +2415,55 @@ static func abra_stations(map: Node3D) -> int:
 		label.transform = Transform3D(Basis(Vector3.UP, atan2(-w.x, -w.y)), _v(face, roof_y + 0.48))
 		map.add_child(label)
 	return made
+
+
+## Open ground in the fighting area that the square cover (CityMap._square_cover, every third
+## 13 m square well clear of streets and walls) left with nothing to hide behind: a spot every
+## OPEN_GAP metres or more where no wall, water or thing stands within OPEN_REACH m in any of 16
+## ways, off the bots' street lines, doorways and parked cars, 3 m clear of walls for the group
+## itself. Bur Dubai's squares off the souks and the wharves' backs; Deira's round the Gold Souk.
+const OPEN_REACH := 8.0
+const OPEN_GAP := 16.0
+const OPEN_MOST := 60
+static func open_ground(map: Node) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var c: Vector2 = map._play_centre
+	var half: Vector2 = map.play_half()
+	var taken: Array[Vector2] = []
+	taken.append_array(map.cover_spots)
+	var x := c.x - half.x + 2.0
+	while x < c.x + half.x and spots.size() < OPEN_MOST:
+		var z := c.y - half.y + 2.0
+		while z < c.y + half.y and spots.size() < OPEN_MOST:
+			var p := Vector2(x, z)
+			z += 4.0
+			if map.in_no_combat(Vector3(p.x, 0.0, p.y)) or map._near_street_line(p, 3.0) or map._by_a_door(p) or map._in_a_car(p, 3.0):
+				continue
+			if not _open_round(map, p):
+				continue
+			var near := false
+			for q: Vector2 in taken:
+				if q.distance_to(p) < OPEN_GAP:
+					near = true
+					break
+			if near:
+				continue
+			spots.append(p)
+			taken.append(p)
+		x += 4.0
+	return spots
+
+
+static func _open_round(map: Node, p: Vector2) -> bool:
+	for k in 16:
+		var d := Vector2.from_angle(k * TAU / 16.0)
+		var t := 0.0
+		while t <= OPEN_REACH:
+			var q := p + d * t
+			if map._in_building(q) or map._in_water(q):
+				return false
+			for o: Vector2 in map._props_grid.get(Vector2i(floori(q.x / 4.0), floori(q.y / 4.0)), []):
+				if o.distance_to(q) < 0.9:
+					return false
+			t += 1.0
+	return true

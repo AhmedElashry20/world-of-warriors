@@ -368,6 +368,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (The Levant's long open lanes get a fruit stand or a pair of road barriers: styles/damascene.gd street_cover.)
+	if String(data.get("style", "")) == "damascene":
+		props["street_cover"] = DamasceneStyle.street_cover(self)
+		_build_lap("damascene_street_cover")
 	# (Tripoli's corniche and its old harbour where a player lands: styles/maghrebi.gd.)
 	if String(data.get("style", "")) == "maghrebi":
 		props["seafront"] = MaghrebiStyle.seafront(self)
@@ -1185,7 +1189,7 @@ func _style_materials() -> Dictionary:
 			return {"wall": MaghrebiStyle.roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color.WHITE, "", 0.9)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
-			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
+			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.86, 0.92, 1.0), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.3, 0.45),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
 	# (perf_off "worn": the plain plaster, for measuring what the worn patches cost.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
@@ -1372,6 +1376,12 @@ func has_skyline() -> bool:
 	return not _sky_mats.is_empty()
 
 
+## The modern districts on the low tier: their buildings in full to this distance (the tier's own
+## 260 m elsewhere), their proxies (the far blocks with their windows painted, one mesh a chunk:
+## the city's own coarse level, as a hierarchical LOD's) on from there. The towers' facades past it
+## were tens of draw calls and about a tenth of a street view's triangles, alike to the eye from the
+## street (Abu Dhabi and Al-Olaya, Dec 14: tools/spot_shots.gd).
+const MODERN_LOW_DETAIL := 160.0
 ## The player's camera `cam` in this district, after Quality.apply set its far plane to the graphics
 ## tier's view distance: the district's own buildings drawn in full to that distance, their proxies
 ## beyond, and the camera's far plane SKY_SEEN, where the city round it is drawn (Range._apply_graphics).
@@ -1386,7 +1396,7 @@ func fit_view(cam: Camera3D) -> void:
 	if off or not has_skyline():
 		set_view(0.0)
 		return
-	set_view(cam.far)
+	set_view(minf(cam.far, MODERN_LOW_DETAIL) if String(data.get("style", "")) == "gulf_modern" and _gfx_level() == 0 else cam.far)
 	cam.far = SKY_SEEN
 
 
@@ -1398,6 +1408,9 @@ func fit_view(cam: Camera3D) -> void:
 const FLAT_REACH := 2.0
 const FLAT_MOST := 400.0
 func set_view(d: float) -> void:
+	# (Baghdad's buildings give way to their proxies nearer on the low tier: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		d = BaghdadiStyle.detail_reach(d)
 	detail_distance = d
 	for n in _detail_nodes:
 		if is_instance_valid(n):
@@ -2774,6 +2787,11 @@ const LANDMARK_FAR := 110.0
 const LANDMARK_WALK := 150.0
 var _landmark: Dictionary = {}
 var _landmark_done := false
+## Which of the district's landmarks a match is fought at (0: the first, as ranked by landmark();
+## the war mode's chapters take them in turn, WarCampaign). Past the last: the last found.
+var landmark_index := 0
+## The landmarks found so far, in rank order (landmark() stops once it has landmark_index + 1).
+var _landmarks: Array = []
 ## How tall a nameless block must be to stand as a modern district's landmark (m).
 const TOWER_LANDMARK := 24.0
 ## ... or how big a nameless block's footprint (m²), where there is no tower.
@@ -2831,6 +2849,7 @@ func landmark() -> Dictionary:
 		if rank < 9:
 			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar, _poly(b["poly"])])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var nameless: Array = []
 	for f: Array in found:
 		var c: Vector2 = f[1]
 		var street := INF
@@ -2877,9 +2896,101 @@ func landmark() -> Dictionary:
 		if not balanced:
 			sides = landmark_sides_straight(spot)
 		if (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3:
-			_landmark = {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced}
-			break
+			# (Two landmarks closer than LANDMARK_APART are one fight: the next chapter goes elsewhere.)
+			var apart := true
+			for l: Dictionary in _landmarks:
+				if (l["pos"] as Vector2).distance_to(spot) < LANDMARK_APART:
+					apart = false
+			if not apart:
+				continue
+			var mark := {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced}
+			# (A later chapter's nameless tower or compound waits behind the named squares and
+			# streets: "The tower" five times over tells the player nothing.)
+			if float(f[0]) >= 5000.0 and not _landmarks.is_empty() and landmark_index > 0:
+				nameless.append(mark)
+				continue
+			_landmarks.append(mark)
+			if _landmarks.size() > landmark_index:
+				break
+	# The war's later chapters on a district with fewer named landmarks than chapters (Riyadh has
+	# Masmak alone): its named squares and streets, nearest the fighting's middle first, each
+	# LANDMARK_APART from the others and with teams' starts round it. (Chapter 1, and every
+	# other mode, keep the landmark above.)
+	# (A small or thin district, Dubai's Al Fahidi: the same again with the places closer, at
+	# LANDMARK_APART_SHORT.)
+	for apart_m: float in [LANDMARK_APART, LANDMARK_APART_SHORT]:
+		if landmark_index > 0 and _landmarks.size() <= landmark_index:
+			_street_landmarks(lim, apart_m)
+		for mark: Dictionary in nameless:
+			if _landmarks.size() > landmark_index or _landmarks.has(mark):
+				continue
+			var apart := true
+			for l: Dictionary in _landmarks:
+				apart = apart and (l["pos"] as Vector2).distance_to(mark["pos"]) >= apart_m
+			if apart:
+				_landmarks.append(mark)
+	if not _landmarks.is_empty():
+		_landmark = _landmarks[mini(landmark_index, _landmarks.size() - 1)]
 	return _landmark
+
+
+## landmark()'s fallback for the war's chapters: named squares, then named streets, as fights.
+func _street_landmarks(lim: Vector2, apart_m: float) -> void:
+	var cands: Array = []
+	var seen := {}
+	for st: Dictionary in data["streets"]:
+		var en := String(st.get("name", "")).strip_edges()
+		var ar := String(st.get("name_ar", "")).replace("\u200f", "").strip_edges()
+		if (en == "" and ar == "") or seen.has(en + ar) or _never_fought_in((ar + " " + en).to_lower()):
+			continue
+		# (A name that is mostly a number, Baghdad's "114-20", names no place a player knows.)
+		var letters := 0
+		for ch in ar + en:
+			letters += 1 if ch.to_upper() != ch.to_lower() or ch.unicode_at(0) >= 0x0621 and ch.unicode_at(0) <= 0x064A else 0
+		var arabic := ar != "" and ar.unicode_at(0) >= 0x0600
+		if letters < 4 or (not arabic and (ar + en).strip_edges().left(1).is_valid_int()):
+			continue
+		seen[en + ar] = true
+		var pts: Array = st["pts"]
+		var mid := Vector2(pts[pts.size() / 2][0], pts[pts.size() / 2][1])
+		if absf(mid.x - _play_centre.x) > lim.x - 20.0 or absf(mid.y - _play_centre.y) > lim.y - 20.0:
+			continue
+		var square := (ar + " " + en).to_lower().contains("ساحة") or en.to_lower().contains("square") or ar.contains("ميدان")
+		if ar == "":
+			ar = en
+		elif not square and not (ar.begins_with("شارع") or ar.begins_with("طريق")) and ar.unicode_at(0) >= 0x0600:
+			ar = "شارع " + ar
+		cands.append([(0.0 if square else 1000.0) + mid.distance_to(_play_centre), mid, ar, en if en != "" else ar])
+	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for f: Array in cands:
+		var c: Vector2 = f[1]
+		var spot := Vector2.INF
+		for w in waypoints:
+			var q := Vector2(w.x, w.z)
+			if spot == Vector2.INF or q.distance_to(c) < spot.distance_to(c):
+				spot = q
+		if spot == Vector2.INF or spot.distance_to(c) > LANDMARK_STREET:
+			continue
+		var apart := true
+		for l: Dictionary in _landmarks:
+			apart = apart and (l["pos"] as Vector2).distance_to(spot) >= apart_m
+		if not apart:
+			continue
+		var sides := landmark_sides(spot)
+		var balanced := (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3
+		if not balanced:
+			sides = landmark_sides_straight(spot)
+		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
+			continue
+		_landmarks.append({"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced})
+		if _landmarks.size() > landmark_index:
+			return
+
+
+## How far apart two landmarks of the war's chapters stand at least (metres).
+const LANDMARK_APART := 120.0
+## ... and on a district too small for five that far apart.
+const LANDMARK_APART_SHORT := 75.0
 
 
 ## Each team's spawns for a landmark at `p`: [[team 0's], [team 1's]] street points. Every one is
@@ -5591,6 +5702,10 @@ func _streets() -> void:
 	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
+	if String(data.get("style", "")) == "cairene":
+		# (Old Cairo's worn stone lanes, Downtown's and Khartoum's dustier roads: styles/cairene.gd.)
+		paved = CaireneStyle.paving(self, paved)
+		road = CaireneStyle.road(self, road)
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
@@ -6189,7 +6304,7 @@ func _roof_props() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.name = "RoofProps_%d_%d" % [cell.x, cell.y]
-		mi.visibility_range_end = ROOF_PROPS_FAR[level]
+		mi.visibility_range_end = GulfStyle.ROOF_PROPS_FAR[level] if String(data.get("style", "")) == "gulf" else ROOF_PROPS_FAR[level]
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if level == 0:
@@ -8450,7 +8565,10 @@ func _clutter() -> void:
 					body.add_child(col)
 					solid += 1
 	var cover_picks := {}
-	var cover := _square_cover(cover_picks, body)
+	var cover := _square_cover(cover_picks, body) + _pavement_cover(cover_picks, body)
+	# (Riyadh's open ground that the grid left bare: scenes/maps/styles/riyadh_city.gd fill_cover.)
+	if String(data.get("style", "")) == "najdi":
+		cover += load("res://scenes/maps/styles/riyadh_city.gd").fill_cover(self, cover_picks, body)
 	props["cover"] = cover
 	solid += cover
 	var count := 0
@@ -8508,6 +8626,9 @@ const COVER_GROUPS := [
 ]
 func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 	var made := 0
+	# (The modern districts' open ground is wider, their squares and car parks bare: one spot in two
+	# there, part 15's measure, tools/cover_exposure.gd.)
+	var share := 2 if String(data.get("style", "")) == "gulf_modern" else 3
 	var half := play_half()
 	var x := _play_centre.x - half.x + COVER_STEP * 0.5
 	while x < _play_centre.x + half.x:
@@ -8516,42 +8637,130 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			var h := hash(Vector2i(roundi(x), roundi(z)))
 			var spot := Vector2(x, z) + Vector2(float(h % 300) / 100.0 - 1.5, float((h / 300) % 300) / 100.0 - 1.5)
 			z += COVER_STEP
-			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
+			if posmod(h / 90000, share) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
 				continue
-			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
-			# (Riyadh's own groups where they fit: scenes/maps/styles/riyadh_city.gd.)
-			if String(data.get("style", "")) == "najdi":
-				var own: Dictionary = load("res://scenes/maps/styles/riyadh_city.gd").cover_group(spot, h)
-				if not own.is_empty():
-					group = own
-			var turn := float(posmod(h / 11, 628)) / 100.0
-			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
-				continue
-			var basis := Basis(Vector3.UP, turn)
-			for piece: Array in group["pieces"]:
-				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
-				_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
-			for bx: Array in group["boxes"]:
-				var col := CollisionShape3D.new()
-				var box := BoxShape3D.new()
-				box.size = Vector3(bx[3], bx[4], bx[5])
-				col.shape = box
-				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
-				body.add_child(col)
-			_prop_spots.append(spot)
-			clutter_spots.append([spot, true])
-			cover_spots.append(spot)
-			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
-			for gx in range(-1, 2):
-				for gz in range(-1, 2):
-					var k2 := key + Vector2i(gx, gz)
-					if not _props_grid.has(k2):
-						_props_grid[k2] = []
-					(_props_grid[k2] as Array).append(spot)
-			made += 1
+			if _put_cover(picks, body, spot, h):
+				made += 1
 		x += COVER_STEP
+	# (Bur Dubai's and Deira's open ground besides: the squares off the souks, the wharves' backs,
+	# 9% and 4% of their walkable ground with nothing to hide behind within 8 m, Dec 14.)
+	if String(data.get("style", "")) == "gulf":
+		for spot: Vector2 in GulfStyle.open_ground(self):
+			if _put_cover(picks, body, spot, hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))):
+				made += 1
 	return made
 
+
+## A cover group (COVER_GROUPS, by `h`) at `spot`, its pieces into `picks` and its boxes into
+## `body`; kept in the props' grid. False where a Hijazi doorway is in its way.
+func _put_cover(picks: Dictionary, body: StaticBody3D, spot: Vector2, h: int) -> bool:
+	var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
+	# (Riyadh's own groups where they fit: scenes/maps/styles/riyadh_city.gd.)
+	if String(data.get("style", "")) == "najdi":
+		var own: Dictionary = load("res://scenes/maps/styles/riyadh_city.gd").cover_group(spot, h)
+		if not own.is_empty():
+			group = own
+	var turn := float(posmod(h / 11, 628)) / 100.0
+	if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
+		return false
+	_place_cover(picks, body, spot, group, turn)
+	return true
+
+
+## One cover group `group` set down at `spot` turned by `turn`: its pieces into `picks`, its solid
+## boxes on `body`, and the spot kept for the props after it (_props_grid) and the bots.
+func _place_cover(picks: Dictionary, body: StaticBody3D, spot: Vector2, group: Dictionary, turn: float) -> void:
+	var basis := Basis(Vector3.UP, turn)
+	for piece: Array in group["pieces"]:
+		var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
+		_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
+	for bx: Array in group["boxes"]:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(bx[3], bx[4], bx[5])
+		col.shape = box
+		col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+		body.add_child(col)
+	_prop_spots.append(spot)
+	clutter_spots.append([spot, true])
+	cover_spots.append(spot)
+	var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			var k2 := key + Vector2i(gx, gz)
+			if not _props_grid.has(k2):
+				_props_grid[k2] = []
+			(_props_grid[k2] as Array).append(spot)
+
+
+## The modern districts' pavements (part 15: a third of Abu Dhabi's open ground stood more than 12 m
+## from any cover, the old towns' a sixth): along every street PAVE_WIDE wide or more in the fighting
+## area, every PAVE_STEP metres, one side then the other, about one spot in two by its place, a pair
+## of the concrete barriers (as any Gulf city's roadworks and kerbs have them) on the pavement
+## PAVE_OFF beyond the carriageway's edge, turned along the street; where nothing is built within
+## PAVE_CLEAR (the walkway past it kept), off the other streets' lines, the doorways, the cars and
+## the props. Returns how many.
+const PAVE_WIDE := 10.0
+const PAVE_STEP := 24.0
+const PAVE_OFF := 2.4
+const PAVE_CLEAR := 3.0
+
+
+func _pavement_cover(picks: Dictionary, body: StaticBody3D) -> int:
+	if String(data.get("style", "")) != "gulf_modern":
+		return 0
+	var made := 0
+	var half := play_half()
+	var area := Rect2(_play_centre - half, half * 2.0)
+	var group: Dictionary = COVER_GROUPS[1]
+	for st: Dictionary in data["streets"]:
+		var w := float(st.get("width", 0.0))
+		if w < PAVE_WIDE:
+			continue
+		var pts: Array = st["pts"]
+		var side := 1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var seg := b - a
+			var length := seg.length()
+			if length < PAVE_STEP * 0.5:
+				continue
+			var along := seg / length
+			var across := Vector2(-along.y, along.x)
+			var t := PAVE_STEP * 0.5
+			while t < length - 4.0:
+				var on := a + along * t
+				t += PAVE_STEP
+				side = -side
+				var spot := on + across * side * (w * 0.5 + PAVE_OFF)
+				var h := hash(Vector2i(roundi(spot.x), roundi(spot.y)))
+				if posmod(h / 7919, 2) != 0 or not area.has_point(spot) or not _open_pavement(spot):
+					continue
+				_place_cover(picks, body, spot, group, -along.angle())
+				made += 1
+	return made
+
+
+func _open_pavement(p: Vector2) -> bool:
+	if _in_building(p) or _in_water(p) or _by_a_door(p) or _in_a_car(p, 2.5) or in_no_combat(Vector3(p.x, 0.0, p.y)):
+		return false
+	for k in 8:
+		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * PAVE_CLEAR):
+			return false
+	for q: Vector2 in _props_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+		if q.distance_to(p) < 4.0:
+			return false
+	# (Off every street's line but its own carriageway's edge: not across a side street's mouth.)
+	for st: Dictionary in data["streets"]:
+		var pts: Array = st["pts"]
+		var r := maxf(float(st.get("width", 6.0)) * 0.5 + 1.0, COVER_OFF_STREET)
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r:
+				return false
+	return true
 
 ## The concrete road barrier as it stands in the street: Poly Haven's scan (Concrete Road Barrier 02,
 ## CC0, 1.56 m long, 1.11 m high, 0.44 m thick), its light copy (tools/models/lite_mesh.gd: 1488

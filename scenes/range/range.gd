@@ -60,7 +60,7 @@ const FAR_BOT := 45.0
 ## a match their fights far from every player only need to come out right, not look smooth (100
 ## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
 const VERY_FAR_BOT := 140.0
-const PROTOCOL := 34
+const PROTOCOL := 35
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -424,6 +424,10 @@ var _airdrop_done := false
 ## The "killer" in the kill feed of someone the circle killed.
 const ZONE_KILLER := 0
 var match_mode := "ffa"
+## The war's chapter this cp match is (1..WarCampaign.CHAPTERS; 0: not the war).
+var war_chapter := 0
+## The war's line on the end screen (MatchHud), set when the chapter is won.
+var war_result := ""
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
 var tdm: TdmMatch
 ## Server: this match's own seed, drawn as the world is built (--wow-seed=N fixes it, for a test or
@@ -681,6 +685,8 @@ func _ready() -> void:
 	var mm := String(GameState.cli.get("match", GameState.net_launch.get("match", match_mode)))
 	if mm in MATCH_MODES:
 		match_mode = mm
+	# The war of armies: a control-point fight at its chapter's landmark (WarCampaign).
+	war_chapter = clampi(int(GameState.cli.get("war-chapter", GameState.net_launch.get("war_chapter", 0))), 0, WarCampaign.CHAPTERS) if match_mode == "cp" else 0
 	# A story is played on its own map under its own light, whatever the lobby had chosen.
 	if match_mode == "story" and mode != "client":
 		var sm := StoryMission.load_mission(_story_id())
@@ -2563,7 +2569,7 @@ func _on_peer_connected(id: int) -> void:
 			return
 		_peers[id] = ps
 		_relax_timeout(id, true)
-		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode, war_chapter)
 
 
 ## Server: whether peer `id` may make another call now (CALLS_A_SECOND); one refused too often is
@@ -3266,7 +3272,7 @@ func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist:
 	var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
 	var killed := false
 	if best.has("player"):
-		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false))
+		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false), data.armor_piercing)
 		surface = RangeFx.Surface.FLESH
 	elif best.has("falcon"):
 		killed = falcons.has(best["falcon"])
@@ -3456,7 +3462,12 @@ static func gear_cap(left: float, level: int) -> int:
 	return NetPlayer.level_of(level) - 1 if left > 0.0 else -1
 
 
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
+## What a vest's or helmet's `share` takes off a hit whose round goes through `piercing` of it.
+static func armour_share(share: float, piercing: float) -> float:
+	return share * (1.0 - clampf(piercing, 0.0, 1.0))
+
+
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false, piercing := 0.0) -> bool:
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
 		return false
@@ -3483,14 +3494,14 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			var hl := NetPlayer.level_of(v.helmet_level) - 1
 			# (A bot's helmet keeps off no more than the shooting player's own would.)
 			var hk := mini(hl, gear_cap(attacker.helmet, attacker.helmet_level)) if shot_at_bot else hl
-			dmg *= 1.0 - (float(NetPlayer.HELMET_SHARES[hk]) if hk >= 0 else 0.0)
+			dmg *= 1.0 - (armour_share(float(NetPlayer.HELMET_SHARES[hk]), piercing) if hk >= 0 else 0.0)
 			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
 			if v.helmet <= 0.0:
 				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
 			var al := NetPlayer.level_of(v.armor_level) - 1
 			var ak := mini(al, gear_cap(attacker.armor, attacker.armor_level)) if shot_at_bot else al
-			dmg *= 1.0 - (float(NetPlayer.VEST_SHARES[ak]) if ak >= 0 else 0.0)
+			dmg *= 1.0 - (armour_share(float(NetPlayer.VEST_SHARES[ak]), piercing) if ak >= 0 else 0.0)
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
 				v.armor_level = 0
@@ -6362,6 +6373,8 @@ func _award_on_results() -> void:
 			_challenge(id, "match_played")
 			if tdm.winner >= 0 and tdm.winner == tdm.team_of(id):
 				_challenge(id, "match_won")
+				if war_chapter > 0 and id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+					_war_won()
 				if match_mode == "op":
 					_challenge(id, "last_squad")
 			var txn := TdmMatch.match_txn(_match_session, tdm.round)
@@ -6370,6 +6383,21 @@ func _award_on_results() -> void:
 			else:
 				_rpc_match_xp.rpc_id(id, xp, kills, txn)
 	_phase_last = now_phase
+
+
+## The war's chapter won on this machine: the next one opens (Settings.war_progress), and the end
+## screen says so (the city freed after the last).
+func _war_won() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	settings.set_value("war_progress", WarCampaign.after_win(String(settings.war_progress), map_name, war_chapter))
+	settings.save_settings()
+	war_result = tr("war.won")
+	if WarCampaign.liberated(String(settings.war_progress), map_name):
+		var data := CityMap.load_data(map_name)
+		var city := String(data.get("city_ar" if TranslationServer.get_locale().begins_with("ar") else "city", map_name))
+		war_result = Loc.fmt("war.city_free", {"city": city})
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -6737,7 +6765,7 @@ func _on_connected() -> void:
 
 ## The server's first message: which map to build. The hello goes out once it is built.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String) -> void:
+func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String, server_chapter := 0) -> void:
 	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES or not server_match in MATCH_MODES:
 		_set_status("range.version_mismatch")
 		multiplayer.multiplayer_peer.close()
@@ -6746,6 +6774,8 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		map_name = server_map
 		time_of_day = server_time
 		match_mode = server_match
+		# (The war's chapter: its place on this district, the same on every machine.)
+		war_chapter = clampi(server_chapter, 0, WarCampaign.CHAPTERS) if match_mode == "cp" else 0
 		await _loading_screen()
 		_build_world()
 		await _hide_loading()
@@ -7013,6 +7043,9 @@ func _local_effects(res: Dictionary) -> void:
 		_fx.play_2d("mag_out", -4.0)
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
+	# The fire-mode selector turned: a small, higher click.
+	if res.has("mode"):
+		_fx.play_2d("dry_fire", -10.0, 0.0, 1.45)
 	# Another weapon drawn: its handling (a recording, the owner's download).
 	if res.get("switched", false):
 		_fx.play_2d("weapon_draw", -8.0, 0.05)
@@ -7960,6 +7993,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
+		f.buttons |= NetInput.FIRE_MODE if Input.is_action_pressed("fire_mode") else 0
 		f.buttons |= NetInput.HEAL if Input.is_action_pressed("heal") else 0
 		f.buttons |= NetInput.BOOST if Input.is_action_pressed("boost") else 0
 		f.buttons |= NetInput.FALCON if Input.is_action_pressed("falcon") else 0
@@ -8021,6 +8055,8 @@ func _build_world() -> void:
 		add_child(district)
 		if match_mode == "op":
 			district.area_half = CityMap.OP_HALF
+		if war_chapter > 0:
+			district.landmark_index = WarCampaign.landmark_index(war_chapter)
 		district.build(map_name, is_server_only())
 		map = district
 		# People in its streets, dressed as in that city, walking the street graph.

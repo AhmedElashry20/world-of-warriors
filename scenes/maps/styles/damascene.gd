@@ -2412,3 +2412,232 @@ static func lane_cars(map: CityMap) -> int:
 	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR, true, 0.0, sedan_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
 	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR, true, 0.0, pickup_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
 	return count
+
+
+# --- Cover along the open streets ----------------------------------------------------------------
+# Called from CityMap.build after its clutter (main thread), on the server too: every piece is solid,
+# so cover is the same for everyone. tools/maps/levant_cover_audit.gd measures what it fills.
+
+## Streets people walk and fight along (as the audit's).
+const COVER_KINDS := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street",
+	"pedestrian", "primary_link", "secondary_link", "tertiary_link"]
+## Walked along each street's middle line in COVER_SAMPLE steps; a spot is covered with something
+## solid (a car, a cover group, a solid prop, an edge barrier, a piece set here) within
+## COVER_REACH metres (or the street's half width and 1.5 m, for a wide street's kerb cars).
+const COVER_SAMPLE := 2.0
+const COVER_REACH := 5.0
+## Once the open run has gone COVER_GAP metres, a piece is set at the next spot that takes one: a
+## player is never more than a few seconds' run from something to drop behind.
+const COVER_GAP := 24.0
+## Kept clear from a piece's front to the wall across (the bots' ways and the players' run).
+const COVER_CLEAR_WAY := 2.6
+## The pieces: [model, depth back to the wall (to place it), its solid box]. A fruit seller's
+## stand (the souqs and the lanes of the old towns of Damascus and Amman: the project's own model,
+## assets/models/cairene_fruit_stand, one surface); a pair of concrete road barriers along the
+## kerb (every other street, and Beirut's downtown lanes, cordoned as they are). (The souq's stall,
+## souq_stall_01, was tried: seven surfaces, 40 to 80 draw calls more in a street view.)
+const COVER_FRUIT := ["cairene_fruit_stand", 0.82, Vector3(1.6, 1.0, 0.8)]
+const COVER_JERSEY := ["jersey", 0.6, Vector3(3.1, 1.1, 0.6)]
+## Drawn this far by graphics level (cover must be seen to be used), in COVER_CELL squares: a
+## square is drawn while its middle is within reach, so a square much bigger than the reach hid
+## the pieces near a player in a square whose middle was far.
+const COVER_FAR := [60.0, 90.0, 120.0, 140.0]
+const COVER_CELL := 40.0
+
+
+static func street_cover(map: CityMap) -> Dictionary:
+	var city := String(map.data.get("city", ""))
+	if not city in ["Damascus", "Amman", "Beirut"]:
+		return {}
+	var grid := {}
+	var add := func(q: Vector2) -> void:
+		var k := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
+		if not grid.has(k):
+			grid[k] = []
+		(grid[k] as Array).append(q)
+	for car: Array in map.cars:
+		add.call(car[0])
+	for s: Vector2 in map.cover_spots:
+		add.call(s)
+	for cs: Array in map.clutter_spots:
+		if bool(cs[1]):
+			add.call(cs[0])
+	for b: Array in map.barrier_spots:
+		add.call(b[0])
+	var body := StaticBody3D.new()
+	body.name = "LevantCover"
+	body.set_meta("surface", 2)
+	map.add_child(body)
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0)
+	var segs := _segment_grid(map)
+	var fruits: Array[Transform3D] = []
+	var jerseys: Array[Transform3D] = []
+	var made := PackedVector2Array()
+	for s: Dictionary in map.data["streets"]:
+		var kind := String(s.get("kind", ""))
+		if not kind in COVER_KINDS:
+			continue
+		var w := float(s.get("width", 6.0))
+		var names := (String(s.get("name", "")) + " " + String(s.get("name_ar", ""))).to_lower()
+		var souq := SOUQ_WORDS.any(func(word: String) -> bool: return names.contains(word))
+		var stall := city != "Beirut" and (souq or kind in ["pedestrian", "living_street"])
+		var reach := maxf(COVER_REACH, w * 0.5 + 1.5)
+		var line: Array = s["pts"]
+		var run := 0.0
+		for i in line.size() - 1:
+			var a := Vector2(line[i][0], line[i][1])
+			var b := Vector2(line[i + 1][0], line[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.5:
+				continue
+			var dir := (b - a) / d
+			var t := 0.0
+			while t < d:
+				var p := a + dir * t
+				t += COVER_SAMPLE
+				if not area.has_point(p) or map._in_building(p):
+					run = 0.0
+					continue
+				if _covered(grid, p, reach):
+					run = 0.0
+					continue
+				run += COVER_SAMPLE
+				if run < COVER_GAP:
+					continue
+				var h := hash(Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0)))
+				var first := 1.0 if h % 2 == 0 else -1.0
+				var tries: Array = []
+				for side: float in [first, -first]:
+					for piece: Array in ([COVER_FRUIT] if stall else [COVER_JERSEY]):
+						tries.append([side, piece])
+				for tr: Array in tries:
+					var o := Vector2(-dir.y, dir.x) * float(tr[0])
+					var piece: Array = tr[1]
+					var spot := _cover_spot(map, segs, p, dir, o, w, piece)
+					if spot == Vector2.INF:
+						continue
+					var box: Vector3 = piece[2]
+					var basis: Basis
+					if piece != COVER_JERSEY:
+						# (Its front to the street: local +Z along -o.)
+						basis = Basis.looking_at(Vector3(o.x, 0.0, o.y), Vector3.UP)
+						fruits.append(Transform3D(basis, Vector3(spot.x, 0.0, spot.y)))
+					else:
+						# (Two barriers end to end along the kerb, local X along the street.)
+						basis = Basis(Vector3.UP, atan2(-dir.y, dir.x))
+						for x: float in [-0.78, 0.78]:
+							jerseys.append(Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(x, 0.0, 0.0)))
+					var col := CollisionShape3D.new()
+					var shape := BoxShape3D.new()
+					shape.size = box
+					col.shape = shape
+					col.transform = Transform3D(basis, Vector3(spot.x, box.y * 0.5, spot.y))
+					body.add_child(col)
+					map._prop_spots.append(spot)
+					map.clutter_spots.append([spot, true])
+					var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+					for gx in range(-1, 2):
+						for gz in range(-1, 2):
+							var k2 := key + Vector2i(gx, gz)
+							if not map._props_grid.has(k2):
+								map._props_grid[k2] = []
+							(map._props_grid[k2] as Array).append(spot)
+					add.call(spot)
+					made.append(spot)
+					run = 0.0
+					break
+	map.set_meta("levant_cover", made)
+	var counts := {"fruit_stands": fruits.size(), "barriers": jerseys.size() / 2}
+	if map.server_only:
+		return counts
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	var no_tints: Array[Color] = []
+	if not fruits.is_empty():
+		var mesh := MapKit.merged_mesh(String(COVER_FRUIT[0]))
+		if mesh:
+			map._instances(mesh, fruits, COVER_FAR[level], level >= 1, 0.0, no_tints, COVER_CELL)
+	if not jerseys.is_empty():
+		map._instances(map._scanned_barrier(), jerseys, COVER_FAR[level], level >= 1, 0.0, no_tints, COVER_CELL)
+	return counts
+
+
+static func _covered(grid: Dictionary, p: Vector2, reach: float) -> bool:
+	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			for q: Vector2 in grid.get(k + Vector2i(gx, gz), []):
+				if q.distance_to(p) < reach:
+					return true
+	return false
+
+
+## Where a piece stands beside the street point p on side o: against the wall when one is near,
+## else a little past the street's edge; Vector2.INF when the way left open is too narrow, or a doorway, a prop, a car,
+## another street's line or a closed building is in the way.
+static func _cover_spot(map: CityMap, segs: Dictionary, p: Vector2, dir: Vector2, o: Vector2, w: float, piece: Array) -> Vector2:
+	var depth: float = piece[1]
+	var box: Vector3 = piece[2]
+	var wall := -1.0
+	var x := 0.5
+	while x <= w * 0.5 + 2.0:
+		if map._in_building(p + o * x):
+			wall = x - 0.25
+			break
+		x += 0.25
+	# (No wall within reach on that side: an open square or a yard; the piece stands a little past
+	# the street's edge, out of the way.)
+	var back := wall if wall >= 0.0 else w * 0.5 + 1.5
+	var front := back - depth - 0.08
+	if front < 1.0:
+		return Vector2.INF
+	# The way left open: from the piece's front to the wall across (or the far kerb).
+	var across := -1.0
+	x = 0.5
+	while x <= w * 0.5 + 2.0:
+		if map._in_building(p - o * x):
+			across = x - 0.25
+			break
+		x += 0.25
+	if front + (across if across >= 0.0 else w * 0.5) < COVER_CLEAR_WAY:
+		return Vector2.INF
+	var spot := p + o * (back - depth * 0.5 - 0.08)
+	var half := box.x * 0.5
+	for q: Vector2 in [spot, spot + dir * half, spot - dir * half, spot + dir * half + o * box.z * 0.5,
+			spot - dir * half + o * box.z * 0.5]:
+		if map._in_building(q) or map._in_a_car(q, 0.4) or map.in_no_combat(Vector3(q.x, 0.0, q.y)):
+			return Vector2.INF
+	if map._door_distance(spot) < half + 1.0 or map._by_a_prop(spot, half + 0.6):
+		return Vector2.INF
+	# Not out across another street's line (at a corner): the bots walk them.
+	var k := Vector2i(floori(spot.x / SEG_CELL), floori(spot.y / SEG_CELL))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			for seg: Array in segs.get(k + Vector2i(gx, gz), []):
+				var c := Geometry2D.get_closest_point_to_segment(spot, seg[0], seg[1])
+				if c.distance_to(spot) < 1.2 + box.z * 0.5 and c.distance_to(p) > 1.0:
+					return Vector2.INF
+	return spot
+
+
+## Every street segment by the SEG_CELL squares it passes (for _cover_spot's look at nearby lines).
+const SEG_CELL := 16.0
+static func _segment_grid(map: CityMap) -> Dictionary:
+	var segs := {}
+	for st: Dictionary in map.data["streets"]:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var n := maxi(ceili(a.distance_to(b) / (SEG_CELL * 0.5)), 1)
+			var seen := {}
+			for j in n + 1:
+				var q := a.lerp(b, float(j) / n)
+				var key := Vector2i(floori(q.x / SEG_CELL), floori(q.y / SEG_CELL))
+				if seen.has(key):
+					continue
+				seen[key] = true
+				if not segs.has(key):
+					segs[key] = []
+				(segs[key] as Array).append([a, b])
+	return segs

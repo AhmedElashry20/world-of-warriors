@@ -20,6 +20,9 @@ extends Resource
 ## A hit on the legs (below the hips; Hitscan's "legs") does this share (as PUBG's and Call of
 ## Duty's limb damage).
 @export var leg_multiplier := 0.75
+## The share of a vest's or a helmet's protection this weapon's round goes through (0: a vest takes
+## its whole share off, 1: none). By category in data/weapons/armour_piercing.json for the catalog.
+@export var armor_piercing := 0.0
 ## Full damage up to falloff_start, then linear down to min_damage_factor at falloff_end (metres).
 @export var falloff_start := 30.0
 @export var falloff_end := 70.0
@@ -31,6 +34,16 @@ extends Resource
 ## Pellets per shot (shotgun: damage is per pellet), spread round the aim in degrees.
 @export var pellets := 1
 @export var pellet_spread := 0.0
+
+@export_group("Fire modes")
+## The fire modes the weapon has, the first the one it starts in: "auto", "burst", "single" (the
+## player switches with NetInput.FIRE_MODE). Empty: from `automatic`, auto and single or single
+## alone. The catalog's by kind are in data/weapons/fire_modes.json.
+@export var fire_modes: PackedStringArray = []
+## Rounds a burst fires for one press (it finishes if the trigger is let go).
+@export var burst_rounds := 3
+## A burst's own rate, rounds a minute (0: the weapon's).
+@export var burst_rpm := 0.0
 
 @export_group("Handling")
 ## False: one shot per trigger press (semi-automatic).
@@ -88,6 +101,18 @@ func icon_id() -> String:
 
 func sound_kind() -> String:
 	return sound if sound != "" else id
+
+
+## The fire modes the weapon has, the one it starts in first.
+func modes() -> PackedStringArray:
+	if not fire_modes.is_empty():
+		return fire_modes
+	return PackedStringArray(["auto", "single"]) if automatic else PackedStringArray(["single"])
+
+
+## Seconds between a burst's rounds.
+func burst_interval() -> float:
+	return 60.0 / burst_rpm if burst_rpm > 0.0 else fire_interval()
 
 
 func fire_interval() -> float:
