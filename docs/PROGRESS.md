@@ -13781,6 +13781,58 @@ carry the attachments (protocol change, with the lead).
 `scenes/range/killcam.gd`, `scenes/range/viewmodel.gd`, `tools/shotgun_probe.gd`,
 `tools/recoil_strip.gd`, tests. Tests: run_tests 632, city 519, audio 20, 0 failed.
 
+## 2026-12-13 — The cars' sounds, the fists' sounds
+
+**Completed**
+- Cars (Vehicle._listen, from the speed and the seats as they change, nothing new on the network):
+  a door opening and shutting for each seat taken or left (looneybits' recordings, CC0); the
+  starter and the engine catching as a driver gets in; the tyres squealing under hard braking above
+  4 m/s (a loop on its own voice, made only when a car first skids, dying away in a quarter second);
+  a crash at a wall (from 6 m/s, the speed cut to a third or less, faster than braking can), louder
+  the faster, three takes. A car first seen (joining with it driven or full) makes no sound.
+- Fists: each punch's swish (ours in the head, others' where they stand) and, when it lands on a
+  body in reach in front (RangeFx.punch_lands, the server's reach and cone), its thump 0.12 s after.
+- The starter, squeal, crashes, swishes and thumps synthesised by tools/audio/make_vehicle_sounds.py.
+- Numbers: draw calls none; voices: the one-offs on RangeFx's pooled voices, plus one squeal voice
+  per car that has skidded; imported size +231 KB (14 files); unit tests 649, city 519, audio 20,
+  net 146, killcam 11, 0 failed.
+
+**Files changed**: `scenes/range/vehicle.gd`, `scenes/range/range_fx.gd` (punch, punch_lands),
+`scenes/range/range.gd` (_punches), `tools/audio/make_vehicle_sounds.py`,
+`tools/audio/import_cc0_foley.py` (cars), `assets/audio/world/car_*`, `assets/audio/weapons/punch_*`,
+`tests/unit/test_vehicle_sounds.gd`, CREDITS.md, docs/ASSETS.md.
+
+## 2026-12-13 — Firing that feels strong
+
+The owner played v14 on his phone: the fire button felt weak.
+
+**Completed**
+- (The lead's v14 feedback commit already makes a quick tap fire, the gun come up from a run in a
+  sixth of the time, the hit marks larger on a phone and their sound louder; this part adds the rest.)
+- The own shot: under the recording its weight (shot_body*, light / rifle / heavy), and both on
+  voices of their own through the weapons' compressor (they were on the shared 2D voices,
+  uncompressed, and a burst took all eight). Modelled offline (the bus's compressor): loudness over
+  the first 0.15 s rifle +6.8 dB, pistol +3.2, shotgun +6.5; the band a phone speaker plays
+  (150-1500 Hz) +3.2, +2.8, +0.7.
+- The muzzle flash: shown 0.06 s and 0.95-1.4 of its size (was 0.05 s, 0.8-1.25), and drawn on the
+  frame after the shot whatever the frame's length (Viewmodel.flash_step): counted down first, a
+  20 fps phone never drew it; the light pool on the ground likewise.
+- The camera's kick per shot (NetPlayer.SHOT_KICK 9 -> 30): a rifle's shot moves the view about
+  0.27 degrees (was under 0.1).
+- A round into a wall knocks bits out (7 dark chips falling) and blows more dust (14, bigger).
+- Bots kick as the player they fight (the owner's rule: same damage, rate and recoil): on a touch
+  screen the player's kick and spread are 0.65 and 0.8 of a mouse's, and the bots fired with a
+  mouse's. Range.bot_input gives a bot NetInput.TOUCH when a human player fires from a phone.
+  Rate is the same WeaponData; damage the lead's parity_factor.
+- Cost: a 10-shot burst at a wall, most draw calls 47 -> 48 (tools/fire_feel_probe.gd); two
+  audio players more; imported size +17 KB (3 files). Tests: unit 664, city 517, audio 20, net 146,
+  bots 59, killcam 11, fire mode 11, bot time-to-kill 6, 0 failed.
+
+**Files changed**: `scenes/range/range_fx.gd`, `scenes/range/viewmodel.gd`,
+`scenes/range/net_player.gd`, `scenes/range/range.gd`,
+`tools/audio/make_shot_body.py`, `assets/audio/weapons/shot_body*`, `tools/fire_feel_probe.gd`,
+`tests/unit/test_fire_feel.gd`, docs/ASSETS.md.
+
 ### 2026-12-12 (night, feature/soldiers) — Far soldiers animated less often
 - **Three steps of animation distance instead of two**: a soldier's clips advance every frame within 25 m,
   every other frame past 25 m (as before), every third past 60 m and every fourth past 120 m

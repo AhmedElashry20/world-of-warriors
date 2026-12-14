@@ -44,6 +44,8 @@ var screen_shake: bool = true
 ## The game's cost shown in the top line during a match (frame time, draw calls, triangles,
 ## video memory), so the numbers on a phone can be read off and reported.
 var perf_stats: bool = false
+## The ping (signal bars and ms) in the top-left corner during a match, as PUBG Mobile keeps it.
+var ping_shown: bool = true
 ## Marks round the crosshair for enemies heard (direction only), for those without headphones.
 var sound_marks: bool = true
 const FPS_CHOICES: Array[int] = [0, 30, 60]
@@ -88,7 +90,9 @@ var touch_fire_mode: int = 0
 ## the view turns for a turn of the phone (1: as far as the phone).
 var touch_gyro: int = 0
 ## The lobby's choice for "Go": the match mode and the map (a city district, or the town).
-var lobby_mode: String = "tdm"
+## (Battle first, Dec 13: v14 started in a team match, where nothing lies on the ground, and the
+## owner found no loot. A setting saved before that is moved to battle once, see "battle_first".)
+var lobby_mode: String = "op"
 var lobby_map: String = "riyadh"
 ## The battle's squad: 1 alone, 2 a pair, 4 a squad.
 var lobby_squad: int = 4
@@ -178,6 +182,7 @@ func load_settings() -> void:
 	shadows = cf.get_value("video", "shadows", shadows) == true
 	screen_shake = cf.get_value("video", "screen_shake", screen_shake) == true
 	perf_stats = cf.get_value("video", "perf_stats", perf_stats) == true
+	ping_shown = cf.get_value("video", "ping_shown", ping_shown) == true
 	sound_marks = cf.get_value("audio", "sound_marks", sound_marks) == true
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
@@ -200,6 +205,8 @@ func load_settings() -> void:
 	touch_fire_mode = clampi(int(_num(cf.get_value("touch", "fire_mode", touch_fire_mode), touch_fire_mode)), 0, 2)
 	touch_gyro = clampi(int(_num(cf.get_value("touch", "gyro", touch_gyro), touch_gyro)), 0, 2)
 	lobby_mode = String(cf.get_value("lobby", "mode", lobby_mode))
+	if not cf.has_section_key("lobby", "battle_first"):
+		lobby_mode = "op"
 	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
 	lobby_squad = int(cf.get_value("lobby", "squad", lobby_squad))
 	if not lobby_squad in [1, 2, 4]:
@@ -249,6 +256,7 @@ func save_settings() -> void:
 	cf.set_value("video", "shadows", shadows)
 	cf.set_value("video", "screen_shake", screen_shake)
 	cf.set_value("video", "perf_stats", perf_stats)
+	cf.set_value("video", "ping_shown", ping_shown)
 	cf.set_value("audio", "sound_marks", sound_marks)
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
@@ -272,6 +280,7 @@ func save_settings() -> void:
 	cf.set_value("touch", "aim_assist", aim_assist)
 	cf.set_value("match", "bots", bot_difficulty)
 	cf.set_value("lobby", "mode", lobby_mode)
+	cf.set_value("lobby", "battle_first", true)
 	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("lobby", "squad", lobby_squad)
 	cf.set_value("lobby", "squad", squad_code)
@@ -347,6 +356,8 @@ func set_value(key: String, value: Variant) -> void:
 			screen_shake = bool(value)
 		"perf_stats":
 			perf_stats = bool(value)
+		"ping_shown":
+			ping_shown = bool(value)
 		"sound_marks":
 			sound_marks = bool(value)
 		"render_scale":

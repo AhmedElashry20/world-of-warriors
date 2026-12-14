@@ -1171,15 +1171,54 @@ func respawn(at: Vector3) -> void:
 	history.clear()
 
 
-## Client: visual kick for one of our own shots.
+## Client: visual kick for one of our own shots (the camera only; the aim's recoil is WeaponSim's).
+## SHOT_KICK turns a weapon's camera_punch into the spring's push: at 9 a rifle's shot moved the
+## view 0.1 degree at most, too little to feel; now about 0.27 (the owner, Dec 13: the fire button felt weak).
+const SHOT_KICK := 30.0
+
+
 func kick(strength: float) -> void:
-	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * 9.0
+	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * SHOT_KICK
 
 
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	# Others' bodies far off or behind the camera are posed less often (their time added up): with
+	# 60 in a combat operation the bodies took 11-13 ms of every frame on the cloud machine, Dec 13,
+	# twice that and more on a phone, and the frame waited on them (the owner's stutter in every city).
+	if not is_local and _visual != null and alive and not _down:
+		_vis_dt += dt
+		var every := pose_every()
+		if every > 1 and (Engine.get_process_frames() + peer_id) % every != 0:
+			FrameCost.add("players", frame_t0)
+			return
+		dt = _vis_dt
+	_vis_dt = 0.0
 	_process_timed(dt)
 	FrameCost.add("players", frame_t0)
+
+
+## Time gathered while a far body was not posed.
+var _vis_dt := 0.0
+## How many frames a far body waits between poses (POSE_NEAR in full; then by the camera's distance,
+## behind it as though far).
+const POSE_NEAR := 35.0
+const POSE_STEPS := [[80.0, 2], [160.0, 3], [INF, 5]]
+func pose_every() -> int:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return 1
+	var to := global_position - cam.global_position
+	var d := to.length()
+	if d < POSE_NEAR:
+		return 1
+	# (Behind the camera: as the farthest; its shadow may still be seen, a pose a sixth of a second old.)
+	if to.dot(-cam.global_basis.z) < 0.0:
+		return int(POSE_STEPS[-1][1])
+	for step: Array in POSE_STEPS:
+		if d < float(step[0]):
+			return int(step[1])
+	return 1
 
 
 func _process_timed(dt: float) -> void:
@@ -1263,6 +1302,7 @@ func _process_timed(dt: float) -> void:
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
+		_hands_away()
 		return
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
@@ -1527,8 +1567,10 @@ func _process_timed(dt: float) -> void:
 			_visual.rotation.x -= TAU * rolled
 			_visual.position += Vector3(0.0, ROLL_PIVOT, 0.0) - _visual.basis * Vector3(0.0, ROLL_PIVOT, 0.0)
 	if viewmodel:
-		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		# Looking through a scope: the scope view replaces the rifle. Another camera on (the killcam,
+		# watching a teammate): the hands are not ours to see (the pistol stood over the watch card,
+		# UI agent, Dec 13).
+		viewmodel.visible = alive and camera.current and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if med_view:
 		var own_view: bool = viewmodel != null and viewmodel.visible
@@ -1548,6 +1590,14 @@ func _process_timed(dt: float) -> void:
 		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
 		var rolled_view := sin(PI * roll_progress(_roll_seconds()))
 		camera.position = _smooth + _between + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0) + aside + b * feel["offset"]
+		# Not through a wall: lying down the eye is PRONE_EYE_AHEAD out in front of the body and
+		# leaning LEAN_OFFSET aside, both past the body's RADIUS, so face down at a wall or leaning
+		# into one the eye was beyond it, in the house, and its walls (drawn from outside only) were
+		# not there: the room and the windows standing in the air (the owner's phone, Dec 13: "some
+		# houses show from inside"; tools/tpp_wall_check.gd's FP lines).
+		var base := _smooth + _between + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0)
+		var none: Array[RID] = [get_rid()]
+		camera.position = base + eye_out(get_world_3d().direct_space_state, global_position + base, camera.position - base, none, house_at)
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone) - ROLL_VIEW_PITCH * rolled_view, yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
@@ -1868,6 +1918,15 @@ func _between_steps() -> Vector3:
 	return (_step_prev[0] as Vector3).lerp(_step_cur[0], a) - pos
 
 
+## The own rifle and med in hand go with the life: down, the per-frame update stops early, and
+## they stayed drawn on the death screen behind the killer's card (v16).
+func _hands_away() -> void:
+	if viewmodel:
+		viewmodel.visible = false
+	if med_view and med_view.is_node_ready():
+		med_view.update_med("", 0.0)
+
+
 func _set_down(down: bool) -> void:
 	_down = down
 	if not down:
@@ -1935,6 +1994,32 @@ static func tpp_reach(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vecto
 			return clampf(t - HOUSE_MARGIN, 0.0, out)
 		t += HOUSE_STEP
 	return out
+
+
+## The first-person eye's offset `off` from the body's middle at the eye's height `centre`, cut short
+## of a wall (EYE_WALL before it) or of a house the body is not in (HOUSE_MARGIN before its
+## footprint).
+const EYE_WALL := 0.12
+static func eye_out(space: PhysicsDirectSpaceState3D, centre: Vector3, off: Vector3, exclude: Array[RID], house: Callable) -> Vector3:
+	var reach := off.length()
+	if reach < 0.01:
+		return off
+	var dir := off / reach
+	var q := PhysicsRayQueryParameters3D.create(centre, centre + dir * (reach + EYE_WALL), 1)
+	q.exclude = exclude
+	var hit := space.intersect_ray(q)
+	var got := reach
+	if not hit.is_empty():
+		got = clampf(centre.distance_to(hit["position"]) - EYE_WALL, 0.0, reach)
+	if house.is_valid() and not bool(house.call(Vector2(centre.x, centre.z))):
+		var t := HOUSE_STEP * 0.5
+		while t <= got + HOUSE_MARGIN:
+			var p := centre + dir * t
+			if bool(house.call(Vector2(p.x, p.z))):
+				got = clampf(t - HOUSE_MARGIN, 0.0, got)
+				break
+			t += HOUSE_STEP * 0.5
+	return dir * got
 
 
 ## How far a camera may go from `eye` along `dir` (up to `reach`) without entering a wall: five

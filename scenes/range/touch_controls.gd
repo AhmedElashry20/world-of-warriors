@@ -44,6 +44,41 @@ var driving := false:
 			driving = on
 			queue_redraw()
 
+## Out of the fight (down for good, watching a teammate or the killer): only pause, the map and
+## the mic stay (as PUBG's spectator screen); no stick and no weapon buttons.
+var out := false:
+	set(on):
+		if on != out:
+			out = on
+			_stick_finger = -1
+			move = Vector2.ZERO
+			firing = false
+			aiming = false
+			queue_redraw()
+
+## The drop (PUBG's): "plane" aboard, "fall" falling free, "chute" under the canopy, "" on the
+## ground. Then only the drop's buttons show (DROP_BUTTONS): no weapons, no stances; aboard, no
+## stick either. The jump button grows and wears `drop_word` under it ("Jump", "Open the
+## parachute"), lit gold; with no word (falling, too high to open) it is hidden.
+var dropping := "":
+	set(on):
+		if on != dropping:
+			dropping = on
+			firing = false
+			aiming = false
+			if on == "plane":
+				_stick_finger = -1
+				move = Vector2.ZERO
+			queue_redraw()
+var drop_word := "":
+	set(w):
+		if w != drop_word:
+			drop_word = w
+			queue_redraw()
+const DROP_BUTTONS := ["jump", "map", "pause", "look", "talk", "view"]
+## The jump button's size while it is the drop's (as PUBG's big Jump).
+const DROP_JUMP_SIZE := 1.45
+
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
 ## Turning by swipe speed (the phone shooters' "acceleration" turning): a drag slower than
@@ -62,7 +97,8 @@ const STICK_RADIUS := 95.0
 ## minimap and compass. Sizes and opacity follow Settings.touch_size / touch_opacity.
 const BUTTONS := [
 	["fire", Vector2(0.86, 0.6), 70.0],
-	["fire_l", Vector2(0.11, 0.38), 44.0],
+	# (Lower since part 29: at 0.38 the kill feed under the squad list ran over it.)
+	["fire_l", Vector2(0.11, 0.44), 44.0],
 	["aim", Vector2(0.945, 0.4), 42.0],
 	["jump", Vector2(0.95, 0.76), 40.0],
 	["crouch", Vector2(0.815, 0.9), 35.0],
@@ -119,6 +155,7 @@ var scoped := false
 var crouching := false
 var proning := false
 var firing := false
+var _fire_tap := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
 ## The weapon put away (the "fists" button; NetInput.HOLSTER). The swap button or a weapon slot
@@ -202,6 +239,8 @@ var can_boost := true:
 ## The extras (map, swap, view, free look, the peeks) shown only with Settings.touch_more_buttons:
 ## the minimap opens the map and the weapon bar swaps (range_hud.touch_tap).
 const EXTRAS := ["map", "swap", "view", "look", "lean_l", "lean_r"]
+## The buttons left while out of the fight (see `out`).
+const OUT_BUTTONS := ["pause", "map", "talk"]
 var _heal := false
 var _use := false
 var _sprint := false
@@ -271,8 +310,11 @@ func take_free_look() -> Vector2:
 ## NetInput buttons for this tick; jump and reload count once per press.
 func buttons() -> int:
 	var b := 0
-	if firing:
+	# (A quick tap, down and up between two ticks, still fires once: v14 lost those, and the
+	# button felt dead, the owner, Dec 13.)
+	if firing or _fire_tap:
 		b |= NetInput.FIRE
+	_fire_tap = false
 	# ADS fire: the fire button aims down the sights as it fires.
 	if aiming or (firing and Settings.touch_fire_mode == 2):
 		b |= NetInput.AIM
@@ -354,6 +396,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 						grenade = true
 					else:
 						firing = true
+						_fire_tap = true
 				"aim":
 					aiming = not aiming
 				"crouch":
@@ -421,7 +464,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					(_map_down[f] as Array)[2] = true
 		elif tap_handler.is_valid() and tap_handler.call(at):
 			pass
-		elif at.x < size.x * 0.45 and _stick_finger < 0:
+		elif at.x < size.x * 0.45 and _stick_finger < 0 and not out and dropping != "plane":
 			# Touching the stick again ends a run lock.
 			run_locked = false
 			_stick_finger = finger
@@ -535,9 +578,22 @@ func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
-		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * 1.15:
+		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * button_size(b[0]) * drop_size(b[0]) * 1.15:
 			return b[0]
 	return ""
+
+
+## The square round button `name` takes on screen (global), or an empty rect while it is hidden.
+## (The kill feed stops short of the left fire button.)
+func button_rect(name: String) -> Rect2:
+	if not is_visible_in_tree() or not _shows(name):
+		return Rect2()
+	for b: Array in BUTTONS:
+		if b[0] == name:
+			var r := float(b[2]) * _scale() * Settings.touch_size * button_size(name) * drop_size(name)
+			var c := get_global_transform() * _centre(b)
+			return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+	return Rect2()
 
 
 ## Where button `b` sits on screen: where the player put it, else its place in BUTTONS.
@@ -559,6 +615,11 @@ func button_size(name: String) -> float:
 	return float(_laid("size:" + name, 1.0))
 
 
+## A button's size for the drop: the jump button big while it is the way out or the canopy.
+func drop_size(name: String) -> float:
+	return DROP_JUMP_SIZE if name == "jump" and dropping != "" and drop_word != "" and not editing else 1.0
+
+
 func button_alpha(name: String) -> float:
 	return float(_laid("alpha:" + name, 1.0))
 
@@ -572,7 +633,7 @@ func _shows(name: String) -> bool:
 		return false
 	# Laying them out, every button is there to move.
 	if not editing:
-		if name in EXTRAS and not Settings.touch_more_buttons and not (name == "map" and map_rect.has_area()):
+		if name in EXTRAS and not Settings.touch_more_buttons:
 			return false
 		if name == "heal" and not can_heal:
 			return false
@@ -583,10 +644,17 @@ func _shows(name: String) -> bool:
 			return false
 		if name == "falcon" and falcon_rest > 0.0:
 			return false
-	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
+	# The whole map open: no buttons over it (its own bar has the close button, as PUBG's);
 	# the stick still walks.
-	if map_rect.has_area() and not name in ["map", "pause"]:
+	if map_rect.has_area() and not editing:
 		return false
+	if out and not editing and not name in OUT_BUTTONS:
+		return false
+	if dropping != "" and not editing:
+		if not name in DROP_BUTTONS:
+			return false
+		if name == "jump" and drop_word == "":
+			return false
 	if driving and not name in ["use", "map", "pause", "view", "talk"]:
 		return false
 	return shown.is_empty() or name in shown
@@ -601,7 +669,14 @@ func _draw() -> void:
 	var a := Settings.touch_opacity
 	var edge := Color(1, 1, 1, 0.38 * a)
 	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
-	# The stick: where the thumb is, else resting at home so it is always there to find.
+	# The stick: where the thumb is, else resting at home so it is always there to find (not while
+	# out of the fight: nothing to walk).
+	if (not out and dropping != "plane") or editing:
+		_draw_stick(s, a, edge, fill)
+	_draw_buttons(s, a, edge, fill)
+
+
+func _draw_stick(s: float, a: float, edge: Color, fill: Color) -> void:
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
 	_disc(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
 	_ring(origin, STICK_RADIUS * s, edge)
@@ -626,13 +701,16 @@ func _draw() -> void:
 		draw_arc(tac_at, 13.0 * s, 0.0, TAU, 24, Color(1, 0.45, 0.2, 0.95 * a) if _tactical else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 		if _tactical:
 			draw_circle(tac_at, 7.0 * s, Color(1, 0.45, 0.2, 0.95 * a))
+
+
+func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 	# In passes, so the phone draws them in few calls: every disc and rim first (no picture between
 	# them), then every symbol (their pictures one atlas), then the names. Drawn button by button,
 	# each picture between two discs cost its own draw call: 66 for the buttons (2026-12-12).
 	var shown_now: Array = []
 	for b: Array in BUTTONS:
 		if _shows(b[0]):
-			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0])])
+			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0]) * drop_size(b[0])])
 	for item: Array in shown_now:
 		var b: Array = item[0]
 		var c: Vector2 = item[1]
@@ -648,30 +726,53 @@ func _draw() -> void:
 		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
 		# the talk button gold when it talks to the squad, as the squad's markers).
 		var lit := Color(0.91, 0.72, 0.29, 0.5 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.4 * a)
+		# A stance (a lean, down on one knee, lying) stays on after the finger lifts: its disc lit
+		# deeper, so it shows it is still held.
+		if on and b[0] in STANCES:
+			lit = Color(0.95, 0.45, 0.1, 0.72 * a)
+		# The drop's jump: gold, the one thing to press (PUBG's Jump).
+		if drop_size(b[0]) > 1.0:
+			on = true
+			lit = Color(0.91, 0.69, 0.23, 0.82 * a)
 		_disc(c, r, lit if on else fill_b)
 		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
 	# Every picture into the atlas before any is drawn: the atlas sent to the screen once.
 	for item: Array in shown_now:
 		_icon_for((item[0] as Array)[0])
 	_flush_atlas()
-	for item: Array in shown_now:
-		var b: Array = item[0]
-		_btn_alpha = button_alpha(b[0])
-		_symbol(b[0], item[1], float(item[2]) * 0.5, s)
+	# The pictures first, all from the atlas (one draw), then the few shapes drawn by hand: drawn
+	# in turn, each shape between two pictures broke the batch (33 draw calls with the extras).
+	for pictures: bool in [true, false]:
+		for item: Array in shown_now:
+			var b: Array = item[0]
+			if (_icon_for(b[0]) != null) != pictures:
+				continue
+			_btn_alpha = button_alpha(b[0])
+			_btn_held = (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) \
+					or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning) or (b[0] == "fists" and holster)
+			_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
+	_btn_held = false
+	# The drop's word under the big jump button.
+	for item: Array in shown_now:
+		if drop_size((item[0] as Array)[0]) > 1.0:
+			_caption(drop_word, (item[1] as Vector2) + Vector2(0, float(item[2]) + 20.0 * s), s, true)
 	# Laying them out, each button's name under it, in the player's language (PUBG's editor).
 	if editing:
 		for item: Array in shown_now:
 			_caption(tr("touch.name_" + (item[0] as Array)[0]), (item[1] as Vector2) + Vector2(0, float(item[2]) + 16.0 * s), s)
-		_caption(tr("touch.name_stick"), origin + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
+		var home := Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
+		_caption(tr("touch.name_stick"), (_stick_origin if _stick_finger >= 0 else home) + Vector2(0, STICK_RADIUS * s + 18.0 * s), s)
 
 
-func _caption(text: String, at: Vector2, s: float) -> void:
+func _caption(text: String, at: Vector2, s: float, big := false) -> void:
 	var font := get_theme_default_font()
-	var fs := int(round(14.0 * s))
+	var fs := int(round((17.0 if big else 14.0) * s))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_rect(Rect2(at + Vector2(-w * 0.5 - 6.0, -fs - 2.0), Vector2(w + 12.0, fs + 8.0)), Color(0, 0, 0, 0.45))
-	draw_string(font, at + Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.93, 0.88))
+	# (Kept on screen: the jump button sits near the right edge.)
+	var x := minf(at.x - w * 0.5, size.x - w - 12.0 * s)
+	draw_rect(Rect2(Vector2(x - 6.0, at.y - fs - 2.0), Vector2(w + 12.0, fs + 8.0)), Color(0, 0, 0, 0.55 if big else 0.45))
+	draw_string(font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.86, 0.5) if big else Color(0.95, 0.93, 0.88))
 
 
 ## The buttons' symbols, drawn smooth (antialiased) and filled where a shape reads better than
@@ -690,9 +791,13 @@ func next_throwable() -> void:
 
 ## The owner's icons for the buttons (white on clear, assets/ui/icons); a button with none, or
 ## whose icon is missing, keeps the shape drawn below. The throwable's button shows the one chosen.
-const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_crouch",
-	"prone": "btn_prone", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
-	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic"}
+const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_kneel",
+	"prone": "btn_lie", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
+	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic",
+	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right", "fists": "btn_fist",
+	"view": "btn_view", "look": "btn_look", "boost": "btn_boost", "falcon": "btn_falcon"}
+## The realistic style keeps the owner's own stance pictures (it has none drawn here).
+const REAL_NAMES := {"btn_kneel": "btn_crouch", "btn_lie": "btn_prone"}
 var _button_icons := {}
 var _icon_regions := {}
 
@@ -711,7 +816,7 @@ func _icon_for(kind: String) -> Texture2D:
 		return null
 	# The thin line pictures (the default), the owner's flat white ones or his realistic ones, as
 	# chosen in the settings; a style without this picture falls back to his flat one.
-	var real := "res://assets/ui/icons_real/%s.png" % name
+	var real := "res://assets/ui/icons_real/%s.png" % String(REAL_NAMES.get(name, name))
 	var line := "res://assets/ui/icons_line/%s.png" % name
 	if Settings.touch_icon_style == 2 and ResourceLoader.exists(real):
 		name = "real:" + name
@@ -815,6 +920,13 @@ func _flush_atlas() -> void:
 		_atlas_dirty = false
 
 
+## The buttons that stay on once pressed (stances, and the weapon put away): lit deeper while on,
+## the picture full white.
+const STANCES := ["lean_l", "lean_r", "crouch", "prone", "fists"]
+## Whether the button being drawn is a stance held on: its picture is lit full, not only its disc.
+var _btn_held := false
+
+
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity * _btn_alpha)
 	var w := 3.2 * s
@@ -834,9 +946,17 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
 		# (The lying figure is long and flat: it takes 75% across, to be seen.)
-		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else 1.1)) / maxf(region.size.x, region.size.y)
+		# A stance held on: its soldier full white on the deep orange disc, so it reads as held at a glance.
+		if _btn_held:
+			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
+		var fit := r * 2.0 * (0.8 if kind == "fire" else (1.5 if kind == "prone" else (1.25 if kind in ["lean_l", "lean_r"] else 1.1))) / maxf(region.size.x, region.size.y)
+		# The falcon resting: faint, its button filling back round as the rest runs out.
+		if kind == "falcon" and falcon_rest > 0.0:
+			col = Color(col, col.a * 0.4)
 		var size := region.size * fit
 		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
+		if kind == "falcon" and falcon_rest > 0.0:
+			draw_arc(c, r * 1.84, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - falcon_rest), 40, Color(1.0, 0.75, 0.3, col.a * 2.5), w, true)
 		return
 	match kind:
 		"talk":
@@ -900,7 +1020,7 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_line(c + Vector2(-r * 0.38, r * 0.12), c + Vector2(r * 0.8, r * 0.22), col, w * 1.3, true)
 			draw_line(c + Vector2(-r * 0.3, r * 0.14), c + Vector2(-r * 0.45, r * 0.45), col, w, true)
 		"fists":
-			# A closed fist seen from the front: four knuckles over the folded fingers, the thumb across.
+			# (Only if its picture is missing.) A closed fist seen from the front: four knuckles over the folded fingers, the thumb across.
 			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.42), Vector2(r * 1.0, r * 0.84)), col, false, w, true)
 			for k in 3:
 				var kx := -r * 0.5 + (k + 1) * r * 0.25
@@ -940,7 +1060,7 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
 		"lean_l", "lean_r":
-			# A body leaning out from behind a wall edge.
+			# (Only if its picture is missing.) A body leaning out from behind a wall edge.
 			var k := -1.0 if kind == "lean_l" else 1.0
 			draw_line(c + Vector2(-k * r * 0.55, -r * 0.7), c + Vector2(-k * r * 0.55, r * 0.7), col, w * 0.8, true)
 			draw_line(c + Vector2(-k * r * 0.1, r * 0.6), c + Vector2(k * r * 0.25, -r * 0.25), col, w, true)

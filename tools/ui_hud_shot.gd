@@ -2,7 +2,7 @@ extends Node
 ## The match HUD as a phone player sees it, for the UI work (pictures and the HUD's own cost):
 ##   godot --path . --resolution 1600x720 -- --wow-host --wow-bots=6 --wow-map=riyadh --wow-match=op --wow-touch --wow-ui-hud-shots=<dir>
 ## hud_street.png (on the ground, a few kills in the feed, a hit taken), hud_map.png (the map open),
-## hud_bag.png (the backpack open). Prints "UIHUD cost": draw calls, 2D items, video memory and the
+## hud_bag.png (the backpack open), hud_bag_ground.png (with things on the ground in reach); --wow-ui-lean: hud_lean.png (the extra buttons, a lean, kneeling and the fists held). Prints "UIHUD cost": draw calls, 2D items, video memory and the
 ## frame's CPU time with the HUD shown and hidden, averaged over 60 frames each.
 
 var _dir := ""
@@ -14,6 +14,9 @@ func _ready() -> void:
 	# --wow-ui-perf: the performance box on for this run (not saved).
 	if GameState.cli.has("ui-perf"):
 		Settings.perf_stats = true
+	# --wow-ui-ping=<ms>: the ping box shows this round trip as if connected (-1: offline).
+	if GameState.cli.has("ui-ping"):
+		Settings.ping_shown = true
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
@@ -50,18 +53,45 @@ func _run() -> void:
 	var mine: int = r.multiplayer.get_unique_id()
 	var others: Array = ids.filter(func(i: int) -> bool: return i != mine)
 	if others.size() >= 3:
+		# (Each with what it was made with, as the game sends it.)
+		r.last_kill_with = "rifle"
 		r.kill_feed.emit(mine, others[0], true)
+		r.last_kill_with = "shotgun"
 		r.kill_feed.emit(others[1], others[2], false)
+		r.last_kill_with = "grenade"
 		r.kill_feed.emit(others[0] if others.size() < 4 else others[3], mine if false else others[1], false)
 	me.armor = 72.0
 	me.armor_level = 2
 	me.helmet = 34.0
 	me.helmet_level = 1
 	me.loadout.boost = Loadout.BOOST_MAX * 0.6
+	# (Some meds carried: --wow-ui-meds, for the meds chip by the throwable.)
+	if GameState.cli.has("ui-meds"):
+		me.loadout.bandages = 4
+		me.loadout.kits = 1
 	await get_tree().create_timer(1.0).timeout
 	me.hp = me.hp * 0.62
 	await get_tree().create_timer(0.2).timeout
+	if GameState.cli.has("ui-ping"):
+		for p: Node in r.find_children("*", "HudPing", true, false):
+			p.fake_ms = int(GameState.cli["ui-ping"])
+			p._read()
+		await get_tree().create_timer(0.3).timeout
 	await _save("hud_street.png")
+	# --wow-ui-lean: the extra buttons shown, the right lean and down on one knee held on
+	# (hud_lean.png), for the stance buttons' pictures; then no more.
+	if GameState.cli.has("ui-lean"):
+		Settings.touch_more_buttons = true
+		for t: Node in r.find_children("*", "TouchControls", true, false):
+			t.lean = 1
+			t.crouching = true
+			t.holster = true
+			t.queue_redraw()
+		await get_tree().create_timer(0.3).timeout
+		await _save("hud_lean.png")
+		print("UIHUD DONE")
+		get_tree().quit()
+		return
 	# --wow-ui-cards-only: only the cards after a fall (no costs, map or bag).
 	if GameState.cli.has("ui-cards-only"):
 		await _watch_shots(r)
@@ -72,13 +102,50 @@ func _run() -> void:
 	var hud: Node = r.find_children("*", "RangeHud", true, false)[0] if r.find_children("*", "RangeHud", true, false).size() > 0 else null
 	if hud:
 		hud.toggle_map()
+		# A marker set a little way off, as a player would (its button shows on the bar).
+		r.set("waypoint", me.global_position + Vector3(60, 0, -40))
 		await get_tree().create_timer(0.8).timeout
 		await _save("hud_map.png")
+		# The map's frame alone (the dim and the bar), the world held still.
+		var frames: Array = r.find_children("*", "HudMapFrame", true, false)
+		if not frames.is_empty():
+			get_tree().paused = true
+			var with_f: Array = await _dc(30)
+			(frames[0] as CanvasItem).visible = false
+			(frames[0] as CanvasItem).set_process(false)
+			var without_f: Array = await _dc(30)
+			(frames[0] as CanvasItem).set_process(true)
+			get_tree().paused = false
+			print("UIHUD map frame: dc %+.0f objects %+.0f" % [with_f[0] - without_f[0], with_f[1] - without_f[1]])
+		r.set("waypoint", Vector3.INF)
 		hud.toggle_map()
 		await get_tree().create_timer(0.4).timeout
 		hud.toggle_bag()
 		await get_tree().create_timer(0.8).timeout
 		await _save("hud_bag.png")
+		# The backpack alone: what it costs open (the world held still).
+		var bags: Array = r.find_children("*", "HudBackpack", true, false)
+		if not bags.is_empty():
+			get_tree().paused = true
+			var with_b: Array = await _dc(30)
+			(bags[0] as CanvasItem).visible = false
+			# (The HUD it hides drawn again, as when it is shut.)
+			var root_was: float = hud._root.modulate.a
+			hud._root.modulate.a = 1.0
+			var without_b: Array = await _dc(30)
+			hud._root.modulate.a = root_was
+			(bags[0] as CanvasItem).visible = true
+			get_tree().paused = false
+			print("UIHUD backpack: frame dc open %.0f, shut %.0f (%+.0f); objects %+.0f" % [with_b[0], without_b[0], with_b[0] - without_b[0], with_b[1] - without_b[1]])
+		# A few things on the ground at the feet (a gun, a backpack, a vest, bandages), as after a
+		# fight: the ground column with its "Take" buttons (hud_bag_ground.png).
+		var feet := me.global_position + Vector3(0.4, 0.0, -0.4)
+		r._drop_pickup(0, 30, 60, feet)
+		r._drop_pickup(111, 2, 0, feet)  # a backpack (Range KIND_BACKPACK), level 2
+		r._drop_pickup(100, 3, 0, feet)  # a vest (KIND_VEST), level 3
+		r._drop_pickup(107, 5, 0, feet)  # bandages (KIND_BANDAGE)
+		await get_tree().create_timer(0.8).timeout
+		await _save("hud_bag_ground.png")
 		hud.toggle_bag()
 		await _watch_shots(r)
 	print("UIHUD DONE")

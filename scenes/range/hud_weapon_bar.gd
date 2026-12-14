@@ -13,6 +13,8 @@ const GAP := 6.0
 const CHIP := 46.0
 const BOTTOM := 26.0
 const HEALTH_H := 6.0
+## The worn helmet's and vest's boxes left of the health bar.
+const GEAR_SIDE := 22.0
 ## A magazine at or under this share is low.
 const LOW_SHARE := 0.25
 const FRAME := Color("e8b13a")
@@ -86,31 +88,41 @@ static func health_color(share: float, msec: int) -> Color:
 	return Color("eeeae0")
 
 
-## A worn helmet or vest as a small line picture on dark glass, its level in the corner; the
+## A worn helmet or vest as its own picture on dark glass, its level in the corner; the
 ## picture white while it is sound, amber then red as it wears out (PUBG's).
 var _later: Array[Callable] = []
 
 
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
-	draw_rect(box, Color(0.02, 0.03, 0.04, 0.5))
-	var col := Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
-	var c := box.get_center() + Vector2(0, 1.0 * s)
-	var w := 1.4 * s
-	if kind == "helmet":
-		# A dome with a brim.
-		draw_arc(c + Vector2(0, 2.0 * s), 6.5 * s, PI, TAU, 14, col, w, true)
-		draw_line(c + Vector2(-8.5, 2.0) * s, c + Vector2(8.5, 2.0) * s, col, w, true)
-	else:
-		# A vest: shoulders, neck cut and the body.
-		var pts := PackedVector2Array([
-			c + Vector2(-3, -7) * s, c + Vector2(-6, -6) * s, c + Vector2(-6, 7) * s, c + Vector2(6, 7) * s,
-			c + Vector2(6, -6) * s, c + Vector2(3, -7) * s, c + Vector2(0, -3) * s, c + Vector2(-3, -7) * s])
-		draw_polyline(pts, col, w, true)
-		draw_line(c + Vector2(-6, 1) * s, c + Vector2(6, 1) * s, col, w * 0.8, true)
-	# Wear: a thin line along the foot of the box.
+	draw_rect(box, Color(0.02, 0.03, 0.04, 0.55))
+	var col := gear_color(left)
+	# The gear's own picture for its level (assets/ui/icons/helmet_N, vest_N), tinted by wear.
+	var tex := gear_icon(kind, level)
+	if tex:
+		draw_texture_rect(tex, box.grow(-2.0 * s), false, col)
+	# Wear: a line along the foot of the box.
 	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 2.0 * s), Vector2(box.size.x * left, 2.0 * s)), col)
 	var lfs := maxi(int(10 * s), 8)
-	_later.append(draw_string.bind(bold, box.position + Vector2(box.size.x - lfs * 0.62, lfs * 0.9), str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.9)))
+	var at := box.position + Vector2(box.size.x - lfs * 0.55, lfs * 0.85)
+	_later.append(draw_string_outline.bind(bold, at, str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, int(3 * s), Color(0, 0, 0, 0.7)))
+	_later.append(draw_string.bind(bold, at, str(level), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, Color(1, 1, 1, 0.95)))
+
+
+## A worn piece's colour: white while sound, amber under half, red under a quarter (PUBG's).
+static func gear_color(left: float) -> Color:
+	return Color("eeeae0") if left > 0.5 else (Color("f2c14e") if left > 0.25 else Color("ee4b3c"))
+
+
+var _gear_tex := {}
+
+
+## The helmet's or vest's picture for its level (null if missing).
+func gear_icon(kind: String, level: int) -> Texture2D:
+	var key := "%s_%d" % ["helmet" if kind == "helmet" else "vest", clampi(level, 1, 3)]
+	if not _gear_tex.has(key):
+		var path := "res://assets/ui/icons/%s.png" % key
+		_gear_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	return _gear_tex[key]
 
 
 ## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
@@ -118,6 +130,8 @@ func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bol
 ## amber when earned on this life.
 var _streak_tex := {}
 var _flash_icon: Texture2D
+## The bandage's and the first-aid kit's pictures for the meds chip.
+var _med_icons: Array[Texture2D] = []
 func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 	var tdm: Variant = session.get("tdm")
 	if tdm == null:
@@ -269,16 +283,25 @@ func _draw() -> void:
 	else:
 		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
 	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
-	# The meds carried, right of the throwable (PUBG's): bandages and first-aid kits, a cross and
-	# the counts.
-	var mx := x0 + width + 8.0 * s
-	var med := Color(0.86, 0.3, 0.28, 0.95 if l.bandages + l.kits > 0 else 0.35)
-	draw_rect(Rect2(Vector2(mx + 4.0 * s, y0 + slot.y * 0.5 - 9.0 * s), Vector2(6.0 * s, 18.0 * s)), med)
-	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
-	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
-	_later.append(draw_string.bind(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7)))
+	# The meds carried, right of the throwable, as a round chip like it (PUBG's): the bandage's
+	# picture (the kit's when only kits are left) and its count, the kits' count in a small badge
+	# on its rim. (A red cross with "3" over "+1" beside it read as a sum.)
+	var mc := Vector2(x0 + width + 8.0 * s + CHIP * s * 0.5, cc.y)
+	var has_meds := l.bandages + l.kits > 0
+	draw_circle(mc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
+	draw_arc(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	var only_kits := l.bandages <= 0 and l.kits > 0
+	if _med_icons.is_empty():
+		_med_icons = [load("res://assets/ui/icons/bandage.png"), load("res://assets/ui/icons/first_aid.png")]
+	var mside := CHIP * s * 0.5
+	_later.append(draw_texture_rect.bind(_med_icons[1 if only_kits else 0], Rect2(mc - Vector2(mside * 0.62, mside * 0.6), Vector2(mside, mside)), false, Color(1, 1, 1, 0.9 if has_meds else 0.3)))
+	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
+	if l.kits > 0 and not only_kits:
+		var kb := mc + Vector2(CHIP * 0.32, -CHIP * 0.3) * s
+		draw_circle(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95))
+		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(11 * s), Color.WHITE))
 	# Syringes and pills, when carried: their pictures, small, with the count.
-	var sx := mx + 44.0 * s
+	var sx := mc.x + CHIP * s * 0.5 + 8.0 * s
 	for pair: Array in [[112, l.syringes], [113, l.pills]]:
 		if int(pair[1]) <= 0:
 			continue
@@ -336,11 +359,11 @@ func _draw() -> void:
 	for g: Array in [[p.helmet, p.helmet_level, "helmet"], [p.armor, p.armor_level, "vest"]]:
 		if float(g[0]) <= 0.0:
 			continue
-		# (Small enough to sit in the gap under the slots, centred on the bar.)
-		var side := 18.0 * s
+		# (As tall as the gap under the slots allows, centred on the bar.)
+		var side := GEAR_SIDE * s
 		var box := Rect2(Vector2(gx - side, back.get_center().y - side * 0.5), Vector2(side, side))
-		_draw_gear(box, String(g[2]), NetPlayer.level_of(int(g[1])), clampf(float(g[0]) / 100.0, 0.0, 1.0), s * 0.8, bold)
-		gx -= side + 4.0 * s
+		_draw_gear(box, String(g[2]), NetPlayer.level_of(int(g[1])), clampf(float(g[0]) / 100.0, 0.0, 1.0), s, bold)
+		gx -= side + 3.0 * s
 	hy += hh + 3.0 * s
 	# Breath, a thin pale line, while it is not full (red when run dry).
 	if p.stamina < p.cfg.fight_stamina - 0.5:

@@ -3,6 +3,9 @@ extends Control
 ## game, continue, with a save-slot picker), the full list of online matches, settings, language.
 
 var _content: PanelContainer
+var _dim: ColorRect
+## Over the lobby while a panel is open.
+const DIM := Color(0.0, 0.0, 0.0, 0.55)
 var _continue: Button
 var _mode := ""
 var _confirm_slot := 0
@@ -178,6 +181,16 @@ func _build() -> void:
 
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
 	# pushed the modes off the screen.
+	# The lobby dimmed behind an open panel (PUBG's), and a tap on the dim shuts it (as the phone's
+	# Back): it lay on the bright yard with the lobby's buttons lit round it.
+	_dim = ColorRect.new()
+	_dim.name = "Dim"
+	_dim.color = DIM
+	_dim.visible = false
+	_dim.gui_input.connect(func(e: InputEvent) -> void:
+		if shuts_panel(e):
+			_content.visible = false)
+	add_child(UIKit.full_rect(_dim))
 	var over := CenterContainer.new()
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(over))
@@ -187,10 +200,18 @@ func _build() -> void:
 	over.add_child(_content)
 	# Every panel opened here comes in softly (fade and a short rise).
 	_content.visibility_changed.connect(func() -> void:
+		_dim.visible = _content.visible
 		if _content.visible:
 			UIKit.fade_in(_content, 0.0))
 	# A command-line launch can leave this scene before the deferred call runs.
 	(func() -> void: if _go.is_inside_tree(): _go.grab_focus()).call_deferred()
+
+
+## Whether a touch on the dim behind an open panel shuts it: a press (a finger down or a click),
+## not a drag or a finger lifted.
+static func shuts_panel(e: InputEvent) -> bool:
+	return (e is InputEventMouseButton and (e as InputEventMouseButton).pressed) \
+			or (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed)
 
 
 ## The player's card: a badge with the initial, the name and the level of the latest good save
@@ -926,7 +947,10 @@ func _refresh() -> void:
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]
+	# (Away with no save to go on with, the new game across the row: a dead grey button only
+	# said "not yet".)
 	_continue.disabled = not any_ok
+	_continue.visible = any_ok
 	if _content.visible and _mode != "":
 		_show_slots(_mode)
 
@@ -955,7 +979,8 @@ func _clear() -> VBoxContainer:
 	# district, is).
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = minf(get_viewport().get_visible_rect().size.y * 0.82, 640.0)
+	# (Ending above the round buttons along the lobby's foot: at 82% it ran over them.)
+	scroll.custom_minimum_size.y = minf(get_viewport().get_visible_rect().size.y * 0.7, 640.0)
 	_content.add_child(scroll)
 	var box := UIKit.vbox(10)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1013,9 +1038,20 @@ func _show_squad() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
 	var have := Settings.squad_code != ""
-	var code := UIKit.label(Settings.squad_code if have else tr("squad.none"), &"Title", false)
+	# The squad's four places (PUBG's lobby): you in the first, an open place with a "+" in the
+	# others that makes (or copies) the code to send. It was "No squad" in big letters alone.
+	box.add_child(squad_slots(_player_name(), func() -> void:
+		if Settings.squad_code != "":
+			_squad_copy()
+		else:
+			_squad_make()))
+	var code := UIKit.label(Settings.squad_code if have else tr("squad.none"), &"ValuePill" if have else &"Caption", false)
+	code.name = "Code"
 	code.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if have:
+		code.add_theme_font_size_override("font_size", 24)
+		code.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(code)
 	if have:
 		box.add_child(UIKit.button("squad.copy", _squad_copy))
@@ -1037,6 +1073,71 @@ func _show_squad() -> void:
 	if have:
 		box.add_child(UIKit.button("squad.leave", _squad_leave, &"Ghost"))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## A squad's places (up to four land on one team: Squads), and one place's size (px).
+const SQUAD_PLACES := 4
+const SLOT_SIZE := Vector2(96, 112)
+
+
+## The squad's four places side by side: `name` in the first (a gold badge with its first letter),
+## an open place with a "+" in each of the others; a press on an open one runs `on_open`.
+static func squad_slots(name: String, on_open: Callable) -> HBoxContainer:
+	var row := UIKit.hbox(10)
+	row.name = "Slots"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in SQUAD_PLACES:
+		var slot := UIKit.panel(&"SettingRow")
+		slot.name = "Slot%d" % i
+		slot.custom_minimum_size = SLOT_SIZE
+		var col := UIKit.vbox(6)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		slot.add_child(col)
+		var mark := Label.new()
+		mark.custom_minimum_size = Vector2(52, 52)
+		mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var ring := StyleBoxFlat.new()
+		ring.set_corner_radius_all(26)
+		ring.anti_aliasing = true
+		var words: Label
+		if i == 0:
+			mark.text = name.substr(0, 1)
+			mark.add_theme_font_size_override("font_size", 26)
+			ring.bg_color = UITheme.ACCENT
+			mark.add_theme_color_override("font_color", Color(0.1, 0.08, 0.05))
+			words = UIKit.label(name, &"Body", false)
+		else:
+			mark.text = "+"
+			mark.add_theme_font_size_override("font_size", 30)
+			ring.bg_color = Color(1, 1, 1, 0.04)
+			ring.set_border_width_all(1)
+			ring.border_color = Color(1, 1, 1, 0.22)
+			mark.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+			words = UIKit.label("squad.open", &"Caption")
+			slot.mouse_filter = Control.MOUSE_FILTER_STOP
+			slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			slot.gui_input.connect(func(e: InputEvent) -> void:
+				if shuts_panel(e):
+					on_open.call())
+		mark.add_theme_stylebox_override("normal", ring)
+		col.add_child(mark)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.clip_text = true
+		words.custom_minimum_size.x = SLOT_SIZE.x - 16.0
+		col.add_child(words)
+		row.add_child(slot)
+	return row
+
+
+## The player's name, from the latest good save ("New warrior" without one).
+func _player_name() -> String:
+	if GameState.saves:
+		for s in GameState.saves.list_slots():
+			if s["ok"]:
+				return str(s["summary"].get("name", tr("lobby.new_warrior")))
+	return tr("lobby.new_warrior")
 
 
 ## Daily and weekly challenges (GameState.challenges_view): the stars, each challenge with its
@@ -1139,26 +1240,25 @@ func _squad_copy() -> void:
 func _show_range() -> void:
 	_mode = ""
 	var box := _clear()
-	box.add_child(UIKit.label("range.title", &"Heading"))
+	# Every place as a card with its picture and its modes under it (PUBG Mobile's mode screen):
+	# it was a test page, the address of this computer on top and a bare line of text a city.
+	box.add_child(UIKit.label("lobby.all_matches", &"Heading"))
+	box.add_child(match_card("town", tr("lobby.town")))
+	for city: String in CityMap.CITIES:
+		if CityMap.load_data(city).is_empty():
+			continue
+		box.add_child(match_card(city, _map_name(city)))
+	# Playing over this computer's network (two windows, or two devices at home) at the foot.
+	box.add_child(UIKit.label("range.lan", &"Eyebrow"))
 	var cap := UIKit.label("range.menu_hint", &"Caption")
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(cap)
-	box.add_child(UIKit.button("range.host_tdm", func() -> void: _launch_range("host", "", "town", "tdm"), &"Primary"))
-	# The town in the other modes too.
-	box.add_child(_mode_row("town"))
-	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town")))
-	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
-	# Real Arab city districts: a team match (bots fill the teams) in each one, by its real name.
-	box.add_child(UIKit.label("range.cities", &"Caption"))
-	var arabic := TranslationServer.get_locale().begins_with("ar")
-	# Each district by its real name, then a row with every mode in it.
-	for city: String in CityMap.CITIES:
-		var data := CityMap.load_data(city)
-		if data.is_empty():
-			continue
-		var label := "%s — %s" % [data["city_ar"], data["district_ar"]] if arabic else "%s — %s" % [data["city"], data["district"]]
-		box.add_child(UIKit.label(label, &"Body", false))
-		box.add_child(_mode_row(city))
+	var hosts := UIKit.hbox(8)
+	box.add_child(hosts)
+	for b: Button in [UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town"), &"Ghost"),
+			UIKit.button("range.host", func() -> void: _launch_range("host", ""), &"Ghost")]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hosts.add_child(b)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()
@@ -1169,6 +1269,44 @@ func _show_range() -> void:
 	row.add_child(addr)
 	row.add_child(UIKit.button("range.join", func() -> void: _launch_range("client", addr.text.strip_edges())))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## The picture band's height on a place's card (px).
+const CARD_ART_H := 70.0
+
+
+## A place's card in the match list: its picture (the owner's, else a dark band) with its name over
+## the foot of it, and a button a mode under it (the team match lit).
+func match_card(map: String, title: String) -> PanelContainer:
+	var card := UIKit.panel(&"SettingRow")
+	card.name = "Card_" + map
+	var col := UIKit.vbox(8)
+	card.add_child(col)
+	var band := Control.new()
+	band.custom_minimum_size.y = CARD_ART_H
+	band.clip_contents = true
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(band)
+	var art := OwnerArt.cover(String(OwnerArt.MAP.get(map, OwnerArt.LOADING if map == "town" else "")))
+	if art:
+		band.add_child(art)
+	else:
+		var plain := ColorRect.new()
+		plain.color = Color(0.16, 0.13, 0.09)
+		plain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(UIKit.full_rect(plain))
+	band.add_child(OwnerArt.shade(0.85))
+	var name_l := UIKit.label(title, &"Heading", false)
+	name_l.add_theme_font_size_override("font_size", 20)
+	name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	name_l.offset_top = -32.0
+	name_l.offset_left = 12.0
+	name_l.offset_right = -12.0
+	name_l.offset_bottom = -4.0
+	name_l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	band.add_child(name_l)
+	col.add_child(_mode_row(map))
+	return card
 
 
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:

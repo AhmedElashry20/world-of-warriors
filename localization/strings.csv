@@ -305,6 +305,7 @@ range.pickup,"{key}  Pick up: {w}","{key}  التقط: {w}"
 range.door_open,"{key}  Open the door","{key}  افتح الباب"
 range.door_close,"{key}  Shut the door","{key}  اقفل الباب"
 range.map_credits,"Map data: {credits}","بيانات الخريطة: {credits}"
+range.lan,"On this network (for testing)","على نفس الشبكة (للتجربة)"
 range.cities,"Arab cities (team match with bots)","مدن عربية (مباراة فرق مع بوتات)"
 range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
@@ -442,6 +443,7 @@ settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
 settings.perf_stats,Show performance (FPS),اعرض الأداء (الفريمات)
+settings.ping_shown,Show ping,اعرض البنج
 settings.touch_preset,Sensitivity,الحساسية
 settings.preset_low,Low,منخفضة
 settings.preset_medium,Medium,متوسطة
@@ -510,6 +512,7 @@ story.again,Play again,العب تاني
 story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths},الوقت {time}   ·   الإسقاطات {kills}   ·   السقطات {deaths}
 range.freefall,{h} m · {v} km/h — look down to dive,{h} م · {v} كم/س — بص لتحت عشان تنزل أسرع
 range.chute_open,Open the parachute [{key}],افتح الباراشوت [{key}]
+range.freefall_tip,Look down to dive,بص لتحت عشان تنزل أسرع
 story.m3.title,Noon in Al-Balad,ظهر في البلد
 story.m3.brief1,"Jeddah, the old town. The stores in Cairo held the mercenaries' papers: their next shipment comes in through Jeddah.",جدة، البلد القديمة. المخازن في القاهرة كان فيها أوراق المرتزقة: الشحنة الجاية داخلة من جدة.
 story.m3.brief2,"Their paymaster keeps his records in one of the merchants' houses, the Matbouli house.",أمين فلوسهم شايل سجلاته في واحد من بيوت التجار، بيت المتبولي.
@@ -661,11 +664,20 @@ bag.empty,Nothing in the bag yet,الشنطة فاضية
 bag.slot_empty,Empty,فاضي
 bag.no_pack,No backpack,من غير شنطة ظهر
 bag.pack_level,Backpack Lv. {n},شنطة مستوى {n}
+bag.none_near_hint,Walk up to anything on the ground and it shows here,قرّب من أي حاجة على الأرض وهتظهر هنا
+bag.empty_hint,What you take from the ground goes in here,اللي تاخده من على الأرض بيتحط هنا
+bag.weapons,Weapons,السلاح
+bag.protection,Protection,الحماية
 hud.metres,%d m,%d م
 hud.alive,Alive,عايش
 hud.kills,Kills,قتل
 hud.zone_held,After landing,بعد النزول
 hud.zone_closing,Closing,بتقفل
+hud.map_title,Map,الخريطة
+hud.map_inside,Inside the safe circle,انت جوه الأمان
+hud.map_to_safety,%d m to safety,%d م للأمان
+hud.map_unmark,Remove marker,شيل العلامة
+hud.zone_done,Last circle,آخر دايرة
 hud.kmh,%d km/h,%d كم/س
 settings.touch_real_icons,Realistic button icons,أيقونات أزرار واقعية
 settings.touch_more_buttons,More buttons on screen (map; swap; view; peek),أزرار أكتر على الشاشة (الخريطة، تبديل السلاح، الكاميرا، الميل)
@@ -1211,6 +1223,7 @@ lobby.squad,Squad,السكواد
 squad.title,Play with friends,العب مع صحابك
 squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and holding K talks to them alone.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، ولو ضغطت K مع الاستمرار بتكلمهم هما بس."
 squad.none,No squad,من غير سكواد
+squad.open,Invite,ادعي صاحب
 squad.make,Make a new code,اعمل كود جديد
 squad.copy,Copy the code,انسخ الكود
 squad.code_hint,Friend's code,كود صاحبك
@@ -1281,6 +1294,8 @@ touch.name_lean_l,Lean left,ميل يسار
 touch.name_lean_r,Lean right,ميل يمين
 touch.name_bag,Backpack,الشنطة
 touch.name_talk,Mic,الميكروفون
+touch.drop_jump,Jump,اقفز
+touch.drop_chute,Open the parachute,افتح الباراشوت
 settings.touch_icon_style,Button icons,شكل أيقونات الأزرار
 settings.icons_line,Thin lines,خطوط رفيعة
 settings.icons_flat,Flat,مصمتة
@@ -1325,6 +1340,7 @@ perf.fps,FPS,فريم
 perf.ms,ms,مللي
 perf.worst,worst,أبطأ
 perf.draws,draws,رسمة
+ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات
 watch.left,{n} of your squad standing,{n} من فرقتك لسه عايشين
@@ -1332,3 +1348,14 @@ watch.switch,Arrows to switch teammate,الأسهم عشان تغيّر الزم
 watch.killed_by,Killed by,اللي قتلك
 watch.killer_line,{m} m away · {hp} health left,على بعد {m} م · باقي له {hp} صحة
 watch.back_soon,Back in a moment,راجع خلال لحظات
+settings.reset_page,Back to default,رجّع الافتراضي
+settings.reset_sure,Press again to confirm,دوس تاني للتأكيد
+settings.render_scale_hint,"Lower is faster, but the picture is less sharp",الأقل أسرع، بس الصورة أقل وضوح
+settings.fov_hint,"Wider shows more around you, narrower is a little faster",الأوسع بيوريك أكتر حواليك، والأضيق أسرع شوية
+settings.shadows_hint,Off makes the game faster on weak phones,قفلها بيسرّع اللعبة على الموبايلات الضعيفة
+settings.max_fps_hint,"Higher is smoother, but warms the phone and uses more battery",الأعلى أنعم، بس بيسخّن الموبايل ويصرف بطارية أكتر
+settings.perf_stats_hint,A small box in the corner with the frames per second,مربع صغير في الركن فيه عدد الفريمات
+settings.ping_shown_hint,Your connection speed in the top corner,سرعة اتصالك فوق في الركن
+settings.aim_assist_hint,The aim slows a little as it passes over an enemy,النيشان بيبطّأ شوية لما يعدّي على عدو
+settings.touch_gyro_hint,Move the phone to aim,حرّك الموبايل علشان تنشّن
+settings.bot_difficulty_hint,"Bots match your strength, this only changes how smart they play",البوتات قوتها زي قوتك، ده بيغيّر بس ذكاؤهم في اللعب

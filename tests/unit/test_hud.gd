@@ -201,7 +201,7 @@ func test_fewer_buttons_by_default() -> void:
 	# (15 since Dec 13: the fists, the weapon put away, as the owner asked.)
 	check(seen <= 15, "at most 15 buttons on screen (%d)" % seen)
 	t.map_rect = Rect2(0, 0, 400, 400)
-	check(t._shows("map"), "the open map keeps its own button to close it")
+	check(not t._shows("map") and not t._shows("pause") and not t._shows("fire"), "no buttons over the open map (its bar has the close button)")
 	t.map_rect = Rect2()
 	t.editing = true
 	t.can_heal = false
@@ -235,3 +235,142 @@ func test_nearby_pictures() -> void:
 	for kind in [101, 106, 107, 108, 109, 110, 112, 113]:
 		check(HudNearby.picture_file(kind, 0) != "", "kind %d has a picture" % kind)
 	check_eq(HudNearby.picture_file(0, 0), "", "a gun: its own model's picture instead")
+
+
+## Out of the fight (watching after a fall): only pause, the map and the mic; no stick to take.
+func test_out_of_the_fight_buttons() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.can_talk = true
+	t.out = true
+	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).map(func(b: Array) -> String: return b[0])
+	check(not "fire" in seen and not "aim" in seen and not "jump" in seen and not "crouch" in seen, "no weapon or stance buttons while watching (%s)" % [seen])
+	check("pause" in seen, "pause stays")
+	t._touch(1, Vector2(200, 500), true)
+	check(t._stick_finger < 0 and t.move == Vector2.ZERO, "a thumb on the left takes no stick")
+	t._touch(1, Vector2(200, 500), false)
+	t.editing = true
+	check(t._shows("fire"), "laying the buttons out, they are all there")
+	t.out = false
+	t.editing = false
+	check(t._shows("fire"), "back in the fight: the buttons are back")
+	t.free()
+
+
+func test_pause_list_height() -> void:
+	check(is_equal_approx(RangeHud.pause_height(300.0, 720.0), 300.0), "the pause list as tall as its buttons")
+	check(is_equal_approx(RangeHud.pause_height(900.0, 720.0), 612.0), "up to 85% of the screen, then it scrolls")
+	check(RangeHud.PAUSE_DIM.a > 0.4, "the game behind is dimmed")
+
+
+func test_notice_panels() -> void:
+	var l := Label.new()
+	l.text = "short"
+	var box := RangeHud.note_box(l, "warn")
+	check(l.get_parent() == box, "the words sit on the panel")
+	var sb := box.get_theme_stylebox("panel") as StyleBoxFlat
+	check(sb.bg_color.a > 0.4, "dark glass under the words")
+	check(sb.border_width_right == RangeHud.NOTE_BAND and sb.border_color == RangeHud.TONES["warn"], "a red band for danger")
+	RangeHud._tone_box(box, "good")
+	check(sb.border_color == RangeHud.TONES["good"], "a gold band for your own feats")
+	var narrow := RangeHud.note_width(l, 300.0)
+	check(narrow > 0.0 and narrow < 120.0, "a short notice hugs its words")
+	l.text = "a much longer notice than the corner can hold on one line, so it wraps onto a second line and more"
+	check(is_equal_approx(RangeHud.note_width(l, 300.0), 300.0), "a long one takes the corner's width and wraps")
+	box.free()
+
+
+func test_drop_buttons() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.dropping = "plane"
+	t.drop_word = "Jump"
+	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).map(func(b: Array) -> String: return b[0])
+	check("jump" in seen and "pause" in seen, "aboard: the jump and the settings (%s)" % [seen])
+	check(not "fire" in seen and not "crouch" in seen and not "grenade" in seen and not "reload" in seen, "aboard: no weapon or stance buttons")
+	check(t.drop_size("jump") > 1.2 and is_equal_approx(t.drop_size("map"), 1.0), "the jump button big")
+	t._touch(1, Vector2(200, 500), true)
+	check(t._stick_finger < 0, "aboard: no stick")
+	t._touch(1, Vector2(200, 500), false)
+	t.dropping = "fall"
+	t.drop_word = ""
+	check(not t._shows("jump"), "falling too high to open the canopy: no jump button")
+	t._touch(2, Vector2(200, 500), true)
+	check(t._stick_finger == 2, "falling: the stick steers")
+	t._touch(2, Vector2(200, 500), false)
+	t.dropping = ""
+	check(t._shows("fire") and is_equal_approx(t.drop_size("jump"), 1.0), "on the ground: every button back, the jump its size")
+	t.free()
+	check(RangeHud.drop_state(null) == "", "no player: no drop")
+	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST + 50.0) == "", "too high for the canopy: no word")
+	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST - 10.0) != "", "low enough: open the parachute")
+	check(RangeHud.drop_word("plane", 0.0) != "" and RangeHud.drop_word("chute", 0.0) == "", "jump aboard, nothing under the canopy")
+
+
+func test_kill_feed_weapon_pictures() -> void:
+	for id in ["rifle", "dmr", "shotgun", "pistol"]:
+		check(MatchHud.feed_has_picture(id), "the feed shows the %s's own picture" % id)
+	check(not MatchHud.feed_has_picture("grenade") and WeaponIcon.has("grenade"), "a grenade keeps its drawn shape")
+	check(not MatchHud.feed_has_picture(""), "nothing known: no picture")
+	for d: WeaponData in WeaponCatalog.weapons():
+		check(MatchHud.feed_has_picture(d.icon_id()), "every catalogue weapon has a feed picture (%s)" % d.id)
+
+
+## The squad's rows top-left read at a glance (PUBG Mobile's): a name size that is easy to read,
+## rows that keep apart, and the kill feed under the last row.
+func test_squad_rows_readable() -> void:
+	check(MatchHud.SQUAD_NAME_FS >= 14, "names at %d px" % MatchHud.SQUAD_NAME_FS)
+	var s := 1.5
+	var a := MatchHud.squad_row(0, 20.0, s)
+	var b := MatchHud.squad_row(1, 20.0, s)
+	check(b.position.y > a.end.y, "a gap between two rows")
+	check(a.size.y >= 28.0 * s, "a row tall enough for the name and its bar (%s)" % a.size.y)
+
+
+## The kill feed stops short of the left fire button under it: the oldest rows hide while the
+## newest fit, at least one always shows; the button sits low enough for three rows under a full
+## squad.
+func test_kill_feed_clear_of_left_fire() -> void:
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0], 2.0, 184.0, 400.0) == 3, "all three where there is room")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0, 26.0, 26.0, 26.0], 2.0, 184.0, 270.0) == 3, "only the newest three above the button")
+	check(MatchHud.feed_rows_fitting([26.0, 26.0], 2.0, 184.0, 190.0) == 1, "the newest always")
+	var fire_l: Array = []
+	for b: Array in TouchControls.BUTTONS:
+		if b[0] == "fire_l":
+			fire_l = b
+	var top: float = fire_l[1].y * 720.0 - float(fire_l[2])
+	var feed_top := MatchHud.SQUAD_TOP + 4 * MatchHud.SQUAD_STEP + 8.0
+	check(top - 6.0 >= feed_top + 3 * 26.0 + 2 * 2.0, "three feed rows under a squad of four end above the left fire button (%s vs %s)" % [feed_top + 82.0, top])
+
+
+## The spectate and killer card sits at the screen's foot (PUBG Mobile's spectate bar), not over
+## the middle where the one watched is; the weapon bar is down while fallen so it has the foot.
+func test_watch_card_at_the_foot() -> void:
+	check(HudWatch.BOTTOM + HudWatch.HEIGHT <= 160.0, "the card within the screen's lowest 160 px (%s)" % (HudWatch.BOTTOM + HudWatch.HEIGHT))
+	var w := HudWatch.new()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(w)
+	if not w.is_node_ready():
+		w._ready()
+	check(is_equal_approx(w.offset_bottom, -HudWatch.BOTTOM) and w.offset_top < w.offset_bottom, "anchored to the foot")
+	w.free()
+
+
+## The big notice (out, knocked, outside the circle, a kill) sits on the notices' panel, its band
+## red while down or outside, gold for a kill.
+func test_center_notice_tone() -> void:
+	var p := NetPlayer.new()
+	p.alive = true
+	check(RangeHud.center_tone(p, "x", false) == "", "a plain line: plain")
+	check(RangeHud.center_tone(p, "x", true) == "warn", "outside the circle: red")
+	check(RangeHud.center_tone(p, TranslationServer.translate("range.kill"), false) == "good", "a kill: gold")
+	p.alive = false
+	check(RangeHud.center_tone(p, "x", false) == "warn", "out: red")
+	p.free()
+
+
+## The map's credits in the pause panel stay (the data's licence asks for them) but small, under
+## the caption's size, so the panel is its three buttons.
+func test_pause_credits_small() -> void:
+	var caption := UITheme.get_theme().get_font_size("font_size", "Caption")
+	check(RangeHud.CREDITS_FS < caption and RangeHud.CREDITS_FS >= 10, "credits %d px under the caption's %d, still readable" % [RangeHud.CREDITS_FS, caption])

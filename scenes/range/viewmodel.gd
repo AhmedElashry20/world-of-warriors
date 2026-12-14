@@ -944,6 +944,17 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 
 ## A brake sends much of the blast out of its side ports: a smaller flash ahead.
 const BRAKE_FLASH := 0.7
+## How long a shot's flash shows (s), and its size at the hip (a share of the quad's, at random
+## between the two). (Dec 13, the owner: the fire button felt weak. It was 0.05 s and 0.8-1.25.)
+const FLASH_TIME := 0.06
+const FLASH_SIZE := Vector2(0.95, 1.4)
+
+
+## One frame of a flash with `left` seconds still to show: whether it is drawn this frame, and what
+## is left after it. A flash is drawn on the frame after its shot whatever the frame's length: it
+## was counted down first, and at 20 fps (a 0.05 s frame) the phone never drew one at all.
+static func flash_step(left: float, dt: float) -> Array:
+	return [left > 0.0, left - dt]
 ## A suppressor's weight at the muzzle: the jump up kept, and the kick back.
 const CAN_KICK := Vector2(0.9, 0.95)
 
@@ -968,12 +979,12 @@ func fire(data: WeaponData, ads: float) -> void:
 	_drift_vel += Vector3(r * randf_range(5.0, 8.0) * share.y, r * randf_range(-4.0, 4.0) * share.x, r * randf_range(-6.0, 6.0) * share.x) * k * hot
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	# Through a suppressor: no flash, only a wisp at the can's end.
-	_flash_t = 0.0 if _fitted > 0 and _fitted & Attachments.SUPPRESSOR else 0.05
+	_flash_t = 0.0 if _fitted > 0 and _fitted & Attachments.SUPPRESSOR else FLASH_TIME
 	_smoke_t = SMOKE_AFTER
 	_muzzle_puff()
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
-	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads) * (BRAKE_FLASH if _fitted > 0 and _fitted & Attachments.COMPENSATOR else 1.0)
+	_flash.scale = Vector3.ONE * randf_range(FLASH_SIZE.x, FLASH_SIZE.y) * lerpf(1.0, 0.45, ads) * (BRAKE_FLASH if _fitted > 0 and _fitted & Attachments.COMPENSATOR else 1.0)
 	# A pump gun throws its shell out on the pump stroke instead (see update_pose).
 	if _pump == null:
 		_eject()
@@ -1280,8 +1291,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_fist_hands(player)
 	place_arms()
 
-	_flash_t -= dt
-	_flash.visible = _flash_t > 0.0
+	var fl := flash_step(_flash_t, dt)
+	_flash.visible = fl[0]
+	_flash_t = fl[1]
 	_smoke_t -= dt
 	if _smoke:
 		_smoke.global_position = _root.global_transform * (_muzzle + Vector3(0, 0, -0.03))

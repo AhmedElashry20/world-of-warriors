@@ -25,6 +25,12 @@ uniform float lift = 0.0;
 uniform float base_y = 0.04;
 uniform float rise = 0.0;
 uniform float ramp = 6.0;
+// The sky in the water at a low angle (a style's own river: BaghdadiStyle.tigris), its sun glint's
+// roughness and the specular at a grazing view; the defaults are every other city's water as it was.
+uniform vec3 sky_tint : source_color = vec3(0.6, 0.68, 0.75);
+uniform float sky_mirror = 0.0;
+uniform float gloss = 0.35;
+uniform float spec_grazing = 0.12;
 
 varying vec3 world_pos;
 
@@ -69,6 +75,7 @@ void fragment() {
 	float depth = smoothstep(0.3, shore_reach * 0.4, d);
 	vec3 body = mix(bank, deep, depth);
 	vec3 col = mix(body, shallow, fresnel * 0.6 * depth);
+	col = mix(col, sky_tint, clamp(fresnel * sky_mirror, 0.0, 1.0) * depth);
 	// Foam where the ripples lap the bank.
 	float lap = 0.55 + 0.9 * (n1.x - 0.5) + 0.25 * sin(TIME * 0.8 + world_pos.x * 0.6 + world_pos.z * 0.4);
 	float foam = (1.0 - smoothstep(0.0, 0.7, d - lap * 0.5)) * 0.8;
@@ -76,8 +83,8 @@ void fragment() {
 	ALBEDO = col;
 	// Clear at the bank (the ground shows through), opaque a few metres out; foam is opaque.
 	ALPHA = clamp(max(mix(0.45, 1.0, smoothstep(0.0, 3.5, d)), foam), 0.0, 1.0);
-	ROUGHNESS = 0.35;
+	ROUGHNESS = gloss;
 	METALLIC = 0.0;
-	SPECULAR = 0.05 + 0.12 * fresnel;
+	SPECULAR = 0.05 + spec_grazing * fresnel;
 	EMISSION = col * mix(0.35, 0.55, depth);
 }

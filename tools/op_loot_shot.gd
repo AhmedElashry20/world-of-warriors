@@ -72,8 +72,25 @@ func _run() -> void:
 		if pair[1] == "big":
 			var street := outside + (outside - inside).normalized() * 2.5
 			await _shoot(r, me, view, street, room, dir.path_join("op_loot_street.png"))
+	# A door from the street, shut and then open (CityMap's swinging doors).
+	for i in city.doors_list.size():
+		var mid: Vector3 = city.door_middle(i)
+		if not area.has_point(Vector2(mid.x, mid.z)):
+			continue
+		var pv: Node3D = city.doors_list[i]["pivot"]
+		var along := Basis(Vector3.UP, float(city.doors_list[i]["base_yaw"])) * Vector3.RIGHT
+		var out := along.cross(Vector3.UP).normalized()
+		if city.indoors(mid + out * 1.0):
+			out = -out
+		var stand := mid + out * 3.2 + along * 0.8
+		await _shoot(r, me, view, stand, mid + Vector3(0, 1.1, 0), dir.path_join("op_door_shut.png"))
+		r._server_set_door(i, true)
+		await _shoot(r, me, view, stand, mid + Vector3(0, 1.1, 0), dir.path_join("op_door_open.png"))
+		print("OPLOOT door %d of %d at %s (hinge %s): open %s" % [i, city.doors_list.size(), mid, pv.position, city.doors_list[i]["open"]])
+		break
 	var all: int = r._pickups.values().filter(func(pk: Dictionary) -> bool: return pk.get("loot", false)).size()
 	print("OPLOOT %d things laid out in all" % all)
+	_stats(r, city, area)
 	get_tree().quit()
 
 
@@ -95,3 +112,40 @@ func _shoot(r: Node, me: NetPlayer, view: Array, stand: Vector3, look_at: Vector
 		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
+
+
+## How much there is to find: the open houses in the fighting area, the things inside them and
+## in the street, and how far a player landing at random walks to the nearest thing.
+func _stats(r: Node, city: CityMap, area: Rect2) -> void:
+	var houses := 0
+	var stocked := 0
+	var in_houses := 0
+	var looted: Array[Vector3] = []
+	for pk: Dictionary in r._pickups.values():
+		if pk.get("loot", false):
+			looted.append(pk["pos"])
+	for poly in city.entered:
+		var c := Vector2.ZERO
+		for v in poly:
+			c += v
+		c /= poly.size()
+		if not area.has_point(c):
+			continue
+		houses += 1
+		var n := 0
+		for q in looted:
+			if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), poly):
+				n += 1
+		in_houses += n
+		stocked += 1 if n > 0 else 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ds: Array[float] = []
+	for i in 300:
+		var at := Vector3(rng.randf_range(area.position.x, area.end.x), 0.0, rng.randf_range(area.position.y, area.end.y))
+		var best := INF
+		for q in looted:
+			best = minf(best, Vector2(q.x, q.z).distance_to(Vector2(at.x, at.z)))
+		ds.append(best)
+	ds.sort()
+	print("OPLOOT area %.0f x %.0f m; open houses %d, %d with something in them, %d things in houses, %d elsewhere; nearest thing from a random spot: median %.0f m, 90%% %.0f m" % [area.size.x, area.size.y, houses, stocked, in_houses, looted.size() - in_houses, ds[ds.size() / 2], ds[int(ds.size() * 0.9)]])

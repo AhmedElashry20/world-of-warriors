@@ -48,11 +48,20 @@ var _hp_bar: ProgressBar
 var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
+var _map_frame: HudMapFrame
+## The HUD under the backpack: not drawn while the backpack covers it (as PUBG's inventory).
+var _root: Control
 var _weapon_bar: HudWeaponBar
 var _bag: HudBackpack
 var _white: ColorRect
 var _center: Label
+## The panel under _center (shown while it has words).
+var _center_box: PanelContainer
+var _center_tone := "-"
 var _pause: Control
+var _pause_box: VBoxContainer
+var _pause_scroll: ScrollContainer
+const PAUSE_DIM := Color(0.0, 0.0, 0.0, 0.55)
 var _crosshair: Control
 var _refresh := 0.0
 var _hit_t := 0.0
@@ -87,9 +96,14 @@ var _breath: Label  # (through a scope: how to steady it, steadied, out of breat
 var _place: CornerCaption
 ## A short message under the place title (such as the graphics being lowered), faded out.
 var _message: Label
+## The messages' and wound notes' panels (PUBG's notices: dark glass, a band in the tone's colour).
+var _message_box: PanelContainer
+var _wound_box: PanelContainer
 var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
+## The map credits' size in the pause panel (px).
+const CREDITS_FS := 11
 var _results := false
 ## The name of where the player is, under the minimap (CityMap.place_name), faded in on a change.
 var _where: Label
@@ -99,12 +113,14 @@ var _where_t := 0.0
 
 var _notice_pad: Control
 var _perf: HudPerf
+var _ping: HudPing
 ## The corner where the messages and the wound notes are (_place_notes).
 var _notes: VBoxContainer
 
 
 func _ready() -> void:
 	var root := Control.new()
+	_root = root
 	root.theme = UITheme.get_theme()
 	root.layout_direction = Control.LAYOUT_DIRECTION_APPLICATION_LOCALE
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -158,7 +174,16 @@ func _ready() -> void:
 	notice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(notice_row)
-	notice_row.add_child(_center)
+	# On the notices' dark glass with a band in its tone (knocked, out, outside the circle in red),
+	# as the notices beside the minimap; the bare big words were hard to read over sunlit walls.
+	_center.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_center.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_center.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_center_box = note_box(_center, "")
+	_center_box.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	_center_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_center_box.visible = false
+	notice_row.add_child(_center_box)
 	_notice_pad = Control.new()
 	_notice_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notice_pad.custom_minimum_size.x = 300
@@ -232,6 +257,11 @@ func _ready() -> void:
 	_pause = UIKit.full_rect(UIKit.margin(0))
 	_pause.visible = false
 	root.add_child(_pause)
+	# The game dimmed behind it (as PUBG Mobile's menus over a match): the HUD and the teammates'
+	# names stayed bright around the panel and over it.
+	var dim := ColorRect.new()
+	dim.color = PAUSE_DIM
+	_pause.add_child(dim)
 	var center := CenterContainer.new()
 	_pause.add_child(center)
 	var panel := UIKit.panel()
@@ -249,7 +279,8 @@ func _ready() -> void:
 		box.get_parent().visible = false
 		var s := SettingsPanel.new()
 		var sc := SettingsPanel.in_scroll(s, get_viewport().get_visible_rect().size.y * 0.8)
-		sc.custom_minimum_size.x = 520
+		# (Wide enough for the four categories with their pictures: the last was cut at 520.)
+		sc.custom_minimum_size.x = 640
 		page.add_child(sc)
 		s.closed.connect(func() -> void:
 			sc.queue_free()
@@ -260,11 +291,17 @@ func _ready() -> void:
 	box.add_child(leave)
 	# (No list of weapons here any more, the owner, Dec 12: "what use is it". Guns come from the
 	# ground and the loadout.)
+	# The map's credits small and quiet at the panel's foot (the licence asks for them where the
+	# map is seen; at the caption's size they took four big lines under the buttons).
 	_credits = UIKit.label("", &"Caption", false)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_credits.add_theme_font_size_override("font_size", CREDITS_FS)
+	_credits.modulate = Color(1, 1, 1, 0.5)
 	_credits.visible = false
 	box.add_child(_credits)
-	page.add_child(SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 440.0)))
+	_pause_box = box
+	_pause_scroll = SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 440.0))
+	page.add_child(_pause_scroll)
 	# "Pick up" when a weapon on the ground is in reach.
 	_prompt = UIKit.label("", &"Body", false)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -291,7 +328,8 @@ func _ready() -> void:
 	_wound.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42))
 	_wound.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_wound.add_theme_constant_override("outline_size", 5)
-	_wound.visible = false
+	_wound_box = note_box(_wound, "warn")
+	_wound_box.visible = false
 	# PUBG's "nearby" list on the phone: tap what to take.
 	var nearby := HudNearby.new()
 	nearby.session = session
@@ -318,8 +356,9 @@ func _ready() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_message.add_theme_constant_override("outline_size", 6)
-	_message.modulate.a = 0.0
-	_notes.add_child(_message)
+	_message_box = note_box(_message, "")
+	_message_box.modulate.a = 0.0
+	_notes.add_child(_message_box)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -327,12 +366,22 @@ func _ready() -> void:
 	# The performance box (Settings.perf_stats), over everything else in its corner.
 	_perf = HudPerf.new()
 	root.add_child(_perf)
+	# The ping beside it (Settings.ping_shown): signal bars and ms, as PUBG Mobile.
+	_ping = HudPing.new()
+	_ping.session = session
+	_ping.perf = _perf
+	root.add_child(_ping)
 	# After a fall: the teammate watched, or who did it (HudWatch).
 	var watch := HudWatch.new()
 	watch.session = session
 	root.add_child(watch)
 	var minimap := HudMinimap.new()
 	minimap.session = session
+	# The whole map's frame (the game dimmed, the bar over it), under the map itself.
+	_map_frame = HudMapFrame.new()
+	_map_frame.session = session
+	_map_frame.minimap = minimap
+	root.add_child(_map_frame)
 	root.add_child(minimap)
 	_minimap = minimap
 	_where = UIKit.label("", &"Caption", false)
@@ -362,9 +411,9 @@ func _ready() -> void:
 	session.uav_started.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
-		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
+		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs"), "good" if team == mine else "warn"))
 	session.falcon_released.connect(_on_falcon)
-	session.compass_found.connect(func() -> void: message(tr("range.compass_found")))
+	session.compass_found.connect(func() -> void: message(tr("range.compass_found"), "good"))
 	session.caravan_changed.connect(func(state: int) -> void:
 		if state == CaravanSim.State.MOVING:
 			message(tr("range.caravan_out"))
@@ -373,18 +422,18 @@ func _ready() -> void:
 	session.caravan_news.connect(func(kind: String, who: int) -> void:
 		var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 		if kind == "raided":
-			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)})))
+			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)}), "good" if who == me else ""))
 	session.caravan_paid_here.connect(func(kind: String, xp: int) -> void:
-		message(Loc.fmt("range.caravan_paid_" + kind, {"xp": xp})))
+		message(Loc.fmt("range.caravan_paid_" + kind, {"xp": xp}), "good"))
 	session.haboob_changed.connect(func(on: bool) -> void:
 		if on:
-			message(tr("range.haboob_coming")))
-	session.red_zone_started.connect(func() -> void: message(tr("range.red_zone")))
+			message(tr("range.haboob_coming"), "warn"))
+	session.red_zone_started.connect(func() -> void: message(tr("range.red_zone"), "warn"))
 	session.mosque_closed.connect(func() -> void: message(tr("range.mosque_closed")))
 	session.mortar_called.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
-		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs")))
+		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs"), "good" if team == mine else "warn"))
 	session.primary_chosen.connect(_on_primary)
 	# Blinded by a stun grenade: white over everything (the pause panel stays above it).
 	_white = ColorRect.new()
@@ -452,7 +501,7 @@ func _on_hit(head: bool, killed: bool) -> void:
 	_hit_t = HITMARK_TIME
 	_hit_head = head
 	_hit_kill = killed
-	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -3.0 if killed else -6.0)
+	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
 		_center.text = tr("range.kill")
 		_notice_t = 1.2
@@ -463,9 +512,9 @@ func _on_hit(head: bool, killed: bool) -> void:
 		_last_kill = now
 		_popup("+%d" % (150 if head else 100) + ("  " + tr("range.headshot") if head else ""))
 		if _multi >= 2:
-			message(tr("range.double_kill") if _multi == 2 else Loc.fmt("range.multi_kill", {"n": _multi}))
+			message(tr("range.double_kill") if _multi == 2 else Loc.fmt("range.multi_kill", {"n": _multi}), "good")
 		elif _streak >= 3:
-			message(Loc.fmt("range.streak", {"n": _streak}))
+			message(Loc.fmt("range.streak", {"n": _streak}), "good")
 
 
 ## A score popup just under the crosshair that rises and fades.
@@ -485,10 +534,89 @@ func _popup(text: String) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-## Shows `text` under the place title for a few seconds.
-func message(text: String) -> void:
+## Shows `text` in the notices' corner for a few seconds, on a panel whose band and words take
+## the tone's colour: "warn" (danger near you: red), "good" (yours: gold), "" (news: white).
+func message(text: String, tone := "") -> void:
 	_message.text = text
 	_message_t = MESSAGE_TIME
+	_tone_box(_message_box, tone)
+	_fit_note(_message)
+
+
+## Notice tones (PUBG's notices: a red band for danger, gold for your own feats).
+const TONES := {"warn": Color("ee4b3c"), "good": Color("e8b13a"), "": Color(1, 1, 1, 0.55)}
+const NOTE_PAD := Vector2(12, 6)
+const NOTE_BAND := 3
+
+
+## The panel a notice sits on: dark glass, rounded, a band in the tone's colour on the right (the
+## words are right-aligned, both in Arabic and English), hugging its words.
+static func note_box(label: Label, tone: String) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.04, 0.05, 0.62)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = NOTE_PAD.x
+	sb.content_margin_right = NOTE_PAD.x + NOTE_BAND
+	sb.content_margin_top = NOTE_PAD.y
+	sb.content_margin_bottom = NOTE_PAD.y
+	box.add_theme_stylebox_override("panel", sb)
+	if label.get_parent():
+		label.get_parent().remove_child(label)
+	box.add_child(label)
+	_tone_box(box, tone)
+	return box
+
+
+static func _tone_box(box: PanelContainer, tone: String) -> void:
+	var sb := box.get_theme_stylebox("panel") as StyleBoxFlat
+	var col: Color = TONES.get(tone, TONES[""])
+	sb.border_width_right = NOTE_BAND
+	sb.border_color = col
+	var label := box.get_child(0) as Label
+	label.add_theme_color_override("font_color", Color(1, 1, 1) if tone == "" else col.lerp(Color.WHITE, 0.35))
+
+
+## The tone of the big notice for player `p` with `text` on it: red while down, knocked or
+## outside the circle; gold for a kill; plain otherwise.
+static func center_tone(p: NetPlayer, text: String, outside: bool) -> String:
+	if p != null and (not p.alive or p.knocked or outside):
+		return "warn"
+	return "good" if text == TranslationServer.translate("range.kill") else ""
+
+
+func _show_center(p: NetPlayer) -> void:
+	if _center_box == null:
+		return
+	_center_box.visible = _center.text != ""
+	if not _center_box.visible:
+		return
+	var tone := center_tone(p, _center.text, _outside_t > 0.5)
+	if tone != _center_tone:
+		_center_tone = tone
+		_tone_box(_center_box, tone)
+	if _center.get_meta("fit_for", "") != _center.text:
+		_center.set_meta("fit_for", _center.text)
+		_fit_note(_center)
+
+
+## A notice's width: its words' if they fit on one line, else the corner's (then they wrap).
+func _fit_note(label: Label) -> void:
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var s := view.y / 720.0
+	var most := minf(NOTES_WIDTH * s, view.x * 0.3) - (NOTE_PAD.x * 2.0 + NOTE_BAND)
+	label.custom_minimum_size.x = note_width(label, most)
+
+
+static func note_width(label: Label, most: float) -> float:
+	var font := label.get_theme_font("font")
+	var fs := label.get_theme_font_size("font_size")
+	var widest := 0.0
+	for line in label.text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	return minf(ceilf(widest) + 2.0, most)
 
 
 ## Down: who killed you, with what, from how far, and the health they have left (as Call of
@@ -551,13 +679,15 @@ const NOTES_WIDTH := 300.0
 func _place_notes() -> void:
 	if _notes == null:
 		return
-	if _wound.get_parent() == null:
-		_notes.add_child(_wound)
+	if _wound_box.get_parent() == null:
+		_notes.add_child(_wound_box)
 	var view := get_viewport().get_visible_rect().size
 	var s := view.y / 720.0
 	var w := minf(NOTES_WIDTH * s, view.x * 0.3)
 	var right := view.x - 20.0 * s
-	var top := 60.0 * s
+	# No minimap (out of the fight, or hidden): under the kills/alive pills and the zone box at the
+	# top (MatchHud, offset 56 and two rows), not across them.
+	var top := 128.0 * s
 	if _minimap and _minimap.visible and not _minimap.full:
 		if session.touch:
 			right = _minimap.position.x - 14.0 * s
@@ -565,8 +695,8 @@ func _place_notes() -> void:
 		else:
 			right = _minimap.position.x + _minimap.size.x
 			top = _minimap.position.y + _minimap.size.y + 12.0 * s
-	for l: Label in [_message, _wound]:
-		l.custom_minimum_size.x = w
+	_fit_note(_message)
+	_fit_note(_wound)
 	_notes.size = Vector2(w, 0.0)
 	_notes.reset_size()
 	_notes.position = Vector2(right - w, top)
@@ -604,9 +734,9 @@ func _on_falcon(owner_id: int, team: int) -> void:
 	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
 	if owner_id == me:
 		_falcon_back = Time.get_ticks_msec() + int(FalconSim.COOLDOWN * 1000.0)
-		message(tr("range.falcon_out"))
+		message(tr("range.falcon_out"), "good")
 	elif tdm == null or team != tdm.team_of(me):
-		message(tr("range.falcon_theirs"))
+		message(tr("range.falcon_theirs"), "warn")
 
 
 ## The town that remembers (DistrictMemory): entering a quarter, its mood if it is not calm (or
@@ -656,7 +786,7 @@ func _check_lost(dt: float) -> void:
 		_lost = want
 		if want >= 0.8 and not _lost_said:
 			_lost_said = true
-			message(tr("range.lost_night"))
+			message(tr("range.lost_night"), "warn")
 		elif want <= 0.2 and _lost_said:
 			_lost_said = false
 			message(tr("range.found_light"))
@@ -693,10 +823,28 @@ func _process_timed(dt: float) -> void:
 	var white := flash_white(float(session.get("flash_strength")), (Time.get_ticks_msec() - int(session.get("flash_at"))) / 1000.0, float(session.get("flash_for")))
 	_white.visible = white > 0.0
 	_white.color.a = white
+	# Under the open backpack the HUD is not drawn (it was dimmed to nothing anyway; a fully clear
+	# item is skipped by the renderer, which saves its draw calls). Back with the pause panel.
+	_root.modulate.a = 0.0 if _bag != null and _bag.visible and not _pause.visible else 1.0
+	# In the drop nothing is in the hands (PUBG's): no weapon slots or health under them. (The
+	# overlay stays: it draws the height meter.)
+	# (Down while fallen too: the spectate card takes the screen's foot, as PUBG's.)
+	# (And away under the open map, as PUBG's: its right end lay cut under the map's edge.)
+	var map_open := _minimap != null and _minimap.full and _minimap.visible
+	_weapon_bar.visible = not _results and drop_state(session.local_player) == "" \
+			and (session.local_player == null or session.local_player.alive) and not map_open
+	if _compass:
+		_compass.under_map = map_open
 	# Fingers on the open map move and zoom it rather than turn the view.
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
+		# Down for good (watching a teammate or the killer): only pause, the map and the mic.
+		session.touch.out = session.local_player == null or not session.local_player.alive
+		# The drop (PUBG's): only its buttons, the jump big and gold with its word.
+		var drop := drop_state(session.local_player)
+		session.touch.dropping = drop
+		session.touch.drop_word = drop_word(drop, session.local_player.height_over_ground() if drop == "fall" else 0.0)
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -708,7 +856,8 @@ func _process_timed(dt: float) -> void:
 		if session.touch.weapon2 and not session.touch.carry2.call():
 			session.touch.weapon2 = false
 	_message_t = maxf(_message_t - dt, 0.0)
-	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
+	_message_box.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
+	_message_box.visible = _message_box.modulate.a > 0.0
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
 	var aimed: NetPlayer = session.local_player
 	var scoped := aimed != null and aimed.alive and aimed.weapon.data.scope and aimed.viewmodel != null and aimed.viewmodel.aim_shown > SCOPE_IN
@@ -725,7 +874,7 @@ func _process_timed(dt: float) -> void:
 	if aimed != null and aimed.alive and aimed.arm_wound:
 		notes.append(tr("hud.arm_wound"))
 	_wound.text = "\n".join(notes)
-	_wound.visible = not notes.is_empty() and not scoped
+	_wound_box.visible = not notes.is_empty() and not scoped
 	_hint_t += dt
 	_place_hint()
 	_place_notes()
@@ -742,6 +891,10 @@ func _process_timed(dt: float) -> void:
 		var reach: Dictionary = session.pickup_in_reach()
 		var key := _key("F")
 		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(_pickup_word(int(reach["kind"])))}) if not reach.is_empty() else ""
+		# On a phone the nearby list beside it says it with pictures, and a tap on its row takes it
+		# (PUBG Mobile shows no words in the middle for it).
+		if session.touch and not reach.is_empty():
+			_prompt.text = ""
 		# Driving: how to get out; by a free car: how to get in.
 		if p.in_vehicle != 0:
 			_prompt.text = Loc.fmt("range.vehicle_out", {"key": key})
@@ -750,12 +903,16 @@ func _process_timed(dt: float) -> void:
 			_prompt.text = Loc.fmt("range.vehicle_in" if session.vehicle_in_reach().driver == 0 else "range.vehicle_ride", {"key": key})
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
-			_prompt.text = Loc.fmt("range.plane_jump", {"key": _key("Space")})
+			# (On a phone the big Jump button says it.)
+			_prompt.text = "" if session.touch else Loc.fmt("range.plane_jump", {"key": _key("Space")})
 		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
 		elif p.freefall:
 			var below := p.height_over_ground()
 			_prompt.text = Loc.fmt("range.freefall", {"h": roundi(below), "v": roundi(p.velocity.length() * 3.6)})
-			if below <= NetPlayer.CHUTE_EARLIEST:
+			# (On a phone the height meter shows how high and how fast, the big button the canopy.)
+			if session.touch:
+				_prompt.text = tr("range.freefall_tip")
+			elif below <= NetPlayer.CHUTE_EARLIEST:
 				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": _key("Space")})
 		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
@@ -814,6 +971,7 @@ func _process_timed(dt: float) -> void:
 			_center.text = Loc.fmt("range.outside_circle", {"m": roundi(Vector2(p.global_position.x, p.global_position.z).distance_to(zz.centre) - zz.radius)}) if zz else ""
 		elif _notice_t <= 0.0:
 			_center.text = ""
+	_show_center(p)
 	_crosshair.queue_redraw()
 	_show_where(dt)
 	_refresh -= dt
@@ -827,7 +985,8 @@ func _process_timed(dt: float) -> void:
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
 	var ping: int = session.ping_ms()
-	if ping >= 0:
+	# (The ping has its own box when that is shown, HudPing.)
+	if ping >= 0 and not Settings.ping_shown:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
 	if session.line_silent() > session.WEAK_LINE:
@@ -920,6 +1079,8 @@ func touch_tap(at: Vector2) -> bool:
 	var t: TouchControls = session.touch
 	if t == null:
 		return false
+	if _map_frame and _map_frame.tap_at(at):
+		return true
 	if _minimap and _minimap.visible and not _minimap.full and _minimap.get_global_rect().has_point(at):
 		toggle_map()
 		return true
@@ -936,9 +1097,45 @@ func touch_tap(at: Vector2) -> bool:
 	return false
 
 
+func _fit_pause() -> void:
+	if not is_instance_valid(_pause_box):
+		return
+	# (Added up by hand: a wrapped label's own minimum is measured at whatever width it had last,
+	# a sliver while hidden, which made the panel as tall as the screen.)
+	var w := maxf(_pause_box.size.x, _pause_box.custom_minimum_size.x)
+	var h := 0.0
+	var shown := 0
+	for c: Control in _pause_box.get_children():
+		if not c.visible:
+			continue
+		shown += 1
+		if c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+			var l := c as Label
+			var font := l.get_theme_font("font")
+			var fs := l.get_theme_font_size("font_size")
+			var th := font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).y
+			var lines := maxf(roundf(th / font.get_height(fs)), 1.0)
+			h += th + lines * l.get_theme_constant("line_spacing")
+		else:
+			h += c.get_combined_minimum_size().y
+	h += maxf(shown - 1, 0) * _pause_box.get_theme_constant("separation")
+	_pause_scroll.custom_minimum_size.y = pause_height(h + 4.0, get_viewport().get_visible_rect().size.y)
+
+
+## The pause list's height: what it holds, up to 85% of the screen (it scrolls past that).
+static func pause_height(content: float, view_h: float) -> float:
+	return minf(content, view_h * 0.85)
+
+
 ## The game keeps running while paused: it is online, so the world cannot stop.
 func _set_paused(on: bool) -> void:
 	_pause.visible = on
+	if on:
+		# Over everything of the HUD (the match's pills and the teammates' names were added after it),
+		# and the panel as tall as what it holds (it had an empty half under the buttons).
+		_root.move_child(_pause, -1)
+		# (Measured once laid out: the credits' wrapped lines are only known at their real width.)
+		_fit_pause.call_deferred()
 	# With touch controls the pointer is a finger: nothing to capture.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _results or session.touch else Input.MOUSE_MODE_CAPTURED
 	_show_touch()
@@ -954,6 +1151,33 @@ func set_results(on: bool) -> void:
 	_results = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _pause.visible or session.touch else Input.MOUSE_MODE_CAPTURED
 	_show_touch()
+	# The weapons, the health and the drop's height meter step aside too (they showed through the
+	# out card's dim, the height meter still counting after the fall).
+	_weapon_bar.visible = not on
+	_crosshair.visible = not on
+
+
+## Where the player is in the drop: "plane" aboard, "fall" falling free, "chute" under the canopy,
+## "" on the ground (or no player).
+static func drop_state(p: NetPlayer) -> String:
+	if p == null or not p.alive:
+		return ""
+	if p.in_plane:
+		return "plane"
+	if p.freefall:
+		return "fall"
+	if p.chute:
+		return "chute"
+	return ""
+
+
+## The word under the drop's big button: jump aboard, open the parachute once low enough to.
+static func drop_word(state: String, below: float) -> String:
+	if state == "plane":
+		return TranslationServer.translate("touch.drop_jump")
+	if state == "fall" and below <= NetPlayer.CHUTE_EARLIEST:
+		return TranslationServer.translate("touch.drop_chute")
+	return ""
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),
@@ -1071,9 +1295,11 @@ func _draw_overlay() -> void:
 	if _hit_t > 0.0:
 		var t := _hit_t / HITMARK_TIME
 		var col := Color(1.0, 0.25, 0.2, t) if _hit_kill else (Color(1.0, 0.85, 0.3, t) if _hit_head else Color(1, 1, 1, t))
-		var inner := 6.0 + (1.0 - t) * 4.0
-		var outer := inner + (13.0 if _hit_kill else 9.0)
-		var width := 3.0 if _hit_kill or _hit_head else 2.0
+		# (Larger on a phone's screen: at 2400x1080 the v14 marks were too small to feel, Dec 13.)
+		var k := maxf(1.0, _crosshair.size.y / 720.0) * (1.35 if DisplayServer.is_touchscreen_available() else 1.0)
+		var inner := (6.0 + (1.0 - t) * 4.0) * k
+		var outer := inner + (13.0 if _hit_kill else 9.0) * k
+		var width := (3.0 if _hit_kill or _hit_head else 2.0) * k
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var n := d.normalized()
 			_crosshair.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, 0.4 * t), width + 2.0)

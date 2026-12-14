@@ -37,6 +37,8 @@ func _run() -> void:
 		var bad := 0
 		var shown := 0
 		var tried := 0
+		var fp_views := 0
+		var fp_bad := 0
 		for b: Dictionary in c.data["buildings"]:
 			if tried >= MOST:
 				break
@@ -57,6 +59,19 @@ func _run() -> void:
 				if Geometry2D.is_point_in_polygon(a.lerp(e, 0.5) + out * 0.2, poly):
 					out = -out
 				for t: float in [0.25, 0.5, 0.75]:
+					# First person against the wall (the body touching it): lying face to it (the
+					# eye PRONE_EYE_AHEAD in front) and standing leaning into it (LEAN_OFFSET aside).
+					var touch: Vector2 = a.lerp(e, t) + out * (np.RADIUS + 0.02)
+					if not c._in_building(touch):
+						var into := Vector3(-out.x, 0.0, -out.y)
+						for fp: Array in [[np.EYE_PRONE, into * np.PRONE_EYE_AHEAD], [np.EYE_STAND, into * FpsMovement.LEAN_OFFSET]]:
+							var centre := Vector3(touch.x, float(fp[0]), touch.y)
+							var none2: Array[RID] = []
+							var off: Vector3 = fp[1] if OS.get_environment("WOW_TPP_OLD") != "" else np.eye_out(space, centre, fp[1], none2, c._in_building)
+							var at := centre + off
+							fp_views += 1
+							if c._in_building(Vector2(at.x, at.z)):
+								fp_bad += 1
 					var feet2 := a.lerp(e, t) + out * WALL_OUT
 					if c._in_building(feet2):
 						continue
@@ -83,7 +98,8 @@ func _run() -> void:
 									shown += 1
 									print("TPP %s: camera in a house at (%.1f, %.1f, %.1f), feet (%.1f, %.1f), yaw %d, pitch %.1f, %.2f of %.2f m out" % [name, cam.x, cam.y, cam.z, feet2.x, feet2.y, k * 45, pitch, got, reach])
 		print("TPP %s: %d of %d third-person views had the camera inside a house (%d buildings)" % [name, bad, views, tried])
-		_bad_total += bad
+		print("FP %s: %d of %d first-person eyes (lying at a wall, leaning into one) were inside a house" % [name, fp_bad, fp_views])
+		_bad_total += bad + fp_bad
 		c.queue_free()
 		await process_frame
 	quit(1 if _bad_total > 0 else 0)

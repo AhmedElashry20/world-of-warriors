@@ -11,6 +11,8 @@ var kind := "gear"
 var _button: Button
 var caption: Label
 const SIZE := 54.0
+## A row's cell: the ring with room for its caption either side.
+const CELL := 74.0
 ## Ringed in gold: the one chosen of a row (the wardrobe's slot).
 var selected := false
 
@@ -27,6 +29,9 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 	r.pressed.connect(on_press)
 	r.add_theme_constant_override("separation", 3)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Each the same width, so a row is evenly spaced and the captions keep apart (Arabic "how to
+	# play" ran into "settings" beside it).
+	r.custom_minimum_size.x = CELL
 	r._button = Button.new()
 	r._button.flat = true
 	r._button.focus_mode = Control.FOCUS_NONE

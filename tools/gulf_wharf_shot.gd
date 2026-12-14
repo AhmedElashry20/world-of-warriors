@@ -1,11 +1,13 @@
 extends SceneTree
 ## A picture of Dubai Creek's moored boats (styles/gulf.gd boats()) from a little way off:
-##   godot --path . --resolution 1280x720 --script res://tools/gulf_wharf_shot.gd -- <city> <out.png> [which boat] [model | "street:Name" | "at:ex,ey,ez,tx,ty,tz"]
+##   godot --path . --resolution 1280x720 --script res://tools/gulf_wharf_shot.gd -- <city> <out.png> [which boat] [model | "street:Name" | "at:ex,ey,ez,tx,ty,tz" | "abra"]
+## ("abra": following the fastest abra crossing the creek, from behind and above, to see its wake.)
 
 var _map: Node3D
 var _out := ""
 var _frames := 0
 var _cam: Camera3D
+var _follow := false
 
 
 func _initialize() -> void:
@@ -20,6 +22,14 @@ func _initialize() -> void:
 	# (Or down a street by its name, "street:Gold Souk": from eye height at its point `which`.)
 	if model.begins_with("street:"):
 		_street_view(model.substr(7), which)
+		return
+	if model == "abra":
+		_follow = true
+		_cam = Camera3D.new()
+		root.add_child(_cam)
+		_cam.far = 2000.0
+		_cam.current = true
+		_light()
 		return
 	# (Or from any point at any point, "at:ex,ey,ez,tx,ty,tz": a landmark from the air.)
 	if model.begins_with("at:"):
@@ -97,6 +107,8 @@ func _light() -> void:
 
 func _process(_delta: float) -> bool:
 	_frames += 1
+	if _follow:
+		_chase()
 	if _frames < 40 or (_map and _map.get("facades_pending")):
 		return false
 	if _frames < 60:
@@ -105,3 +117,31 @@ func _process(_delta: float) -> bool:
 	img.save_png(_out)
 	print("WHARF saved ", _out)
 	return true
+
+
+## Behind and above the abra going fastest just now.
+func _chase() -> void:
+	var node := _map.find_child("AbraCrossings", true, false)
+	if node == null:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var best := -1.0
+	var pick := 0
+	var n := 0
+	for i in (node.routes as Array).size():
+		for k in int(node.per_route):
+			var go: float = node.pace(t, node._lengths[i], k, node.per_route)
+			if go > best:
+				best = go
+				pick = n
+			n += 1
+	var x: Transform3D = node.multimesh.get_instance_transform(pick)
+	var fwd := x.basis.x.normalized()
+	var side := x.basis.z.normalized()
+	var eye := x.origin - fwd * 15.0 + side * 8.0 + Vector3(0, 7.5, 0)
+	_cam.transform = Transform3D(Basis.looking_at(x.origin - fwd * 5.0 - eye), eye)
+	if _frames == 59:
+		print("WHARF abra %d at pace %.2f, %s" % [pick, best, x.origin])
+		var w: MultiMeshInstance3D = node.get_node_or_null("AbraWakes")
+		if w:
+			print("WHARF wake %s scale %.2f white %.2f, shown %s, from camera %.0f m" % [w.multimesh.get_instance_transform(pick).origin, w.multimesh.get_instance_transform(pick).basis.x.length(), w.multimesh.get_instance_custom_data(pick).r, w.is_visible_in_tree(), _cam.global_position.distance_to(w.custom_aabb.get_center())])

@@ -73,3 +73,14 @@ func test_hurt_marks() -> void:
 		r._note_hurt(Vector3(0, 0, 10.0 * (i + 2)))
 	check_eq(r.hurt_marks.size(), 4, "four at most")
 	r.free()
+
+
+func test_gear_pictures() -> void:
+	var bar := HudWeaponBar.new()
+	for kind in ["helmet", "vest"]:
+		for level in [1, 2, 3]:
+			check(bar.gear_icon(kind, level) != null, "%s level %d has its own picture" % [kind, level])
+	check(bar.gear_icon("helmet", 1) != bar.gear_icon("helmet", 3), "each level its own picture")
+	check(HudWeaponBar.gear_color(0.9) != HudWeaponBar.gear_color(0.4), "a worn piece turns amber")
+	check(HudWeaponBar.gear_color(0.2) == Color("ee4b3c"), "nearly gone: red")
+	bar.free()

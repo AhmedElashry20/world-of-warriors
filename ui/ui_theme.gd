@@ -73,6 +73,38 @@ static func raised(bg: Color, border: Color, radius: int, pad: int, lift := 3) -
 
 
 ## A slider's track: 6 px high, round ended.
+## The drawn width of a scroll bar's grabber (px).
+const SCROLL_LINE := 5
+
+
+## A scroll bar part drawn as a rounded line `w` px wide down the middle of the bar (`vertical`)
+## or across it, the rest of the bar left clear.
+static func scroll_line(c: Color, w: int, vertical: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(w)
+	sb.anti_aliasing = true
+	# Inset by negative grow so only a line shows; the bar itself stays wide for a finger.
+	var side := -(SCROLL_BAR_W - w) * 0.5
+	# Its content margins give the bar its width, so the list keeps a lane for it and its rows
+	# don't run under the line (the bar's width is taken from its boxes, not its minimum size).
+	if vertical:
+		sb.expand_margin_left = side
+		sb.expand_margin_right = side
+		sb.content_margin_left = SCROLL_BAR_W * 0.5
+		sb.content_margin_right = SCROLL_BAR_W * 0.5
+	else:
+		sb.expand_margin_top = side
+		sb.expand_margin_bottom = side
+		sb.content_margin_top = SCROLL_BAR_W * 0.5
+		sb.content_margin_bottom = SCROLL_BAR_W * 0.5
+	return sb
+
+
+## How wide a scroll bar is to a finger (px).
+const SCROLL_BAR_W := 18
+
+
 static func _track(c: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = c
@@ -231,6 +263,16 @@ static func _build() -> Theme:
 	t.set_icon("grabber_highlight", "HSlider", _knob(Color.WHITE))
 	t.set_icon("grabber_disabled", "HSlider", _knob(MUTED))
 
+	# Scroll bars as a thin line (PUBG Mobile's lists): the grey 18 px block of Godot's own bar
+	# drew over the rows' edge. The bar keeps its width for a thumb; only a line of it is drawn.
+	for bar: String in ["VScrollBar", "HScrollBar"]:
+		var v := bar == "VScrollBar"
+		t.set_stylebox("scroll", bar, scroll_line(Color(1, 1, 1, 0.07), 2, v))
+		t.set_stylebox("scroll_focus", bar, scroll_line(Color(1, 1, 1, 0.07), 2, v))
+		t.set_stylebox("grabber", bar, scroll_line(Color(ACCENT, 0.6), SCROLL_LINE, v))
+		t.set_stylebox("grabber_highlight", bar, scroll_line(Color(ACCENT, 0.85), SCROLL_LINE, v))
+		t.set_stylebox("grabber_pressed", bar, scroll_line(ACCENT, SCROLL_LINE, v))
+
 	# Label variations
 	t.set_type_variation("Title", "Label")
 	t.set_font("font", "Title", bold)
@@ -251,4 +293,10 @@ static func _build() -> Theme:
 	t.set_type_variation("Value", "Label")
 	t.set_font("font", "Value", bold)
 	t.set_color("font_color", "Value", INK)
+	# A slider's number in a small dark box beside it (as PUBG Mobile's settings).
+	t.set_type_variation("ValuePill", "Label")
+	t.set_font("font", "ValuePill", bold)
+	t.set_font_size("font_size", "ValuePill", 17)
+	t.set_color("font_color", "ValuePill", INK)
+	t.set_stylebox("normal", "ValuePill", box(Color(0, 0, 0, 0.4), Color(1, 1, 1, 0.09), 6, 8))
 	return t

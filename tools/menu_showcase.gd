@@ -28,7 +28,8 @@ func _run() -> void:
 				sp.show_tab(int(GameState.cli["menu-settings-tab"]))
 		await get_tree().create_timer(0.8).timeout
 		# (Twice: the first frames lay the panel out, and the end moves as it grows.)
-		for k in 2:
+		# (--wow-menu-settings-top: left at the page's top.)
+		for k in (0 if GameState.cli.has("menu-settings-top") else 2):
 			for sc: ScrollContainer in menu.find_children("*", "ScrollContainer", true, false):
 				sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
 			await get_tree().create_timer(0.3).timeout

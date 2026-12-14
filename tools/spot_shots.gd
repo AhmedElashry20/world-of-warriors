@@ -14,6 +14,17 @@ extends Node
 ## looking along it), "building" (the named building, from its nearest street point
 ## 15-60 m off, eye height).
 const VIEWS := {
+	# (Where a player lands, at eye height, and the gulf agent's hollow building, Dec 13: the owner
+	# saw houses from inside and stutter in Dubai.)
+	"dubai": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["street_a", "point", "", [-8.25, 1.7, 1.01, 35.35, 1.7, -3.98]],
+		["street_b", "point", "", [-37.87, 1.7, -31.58, 53.79, 1.7, -36.96]],
+		["street_c", "point", "", [46.26, 1.7, 49.26, -26.59, 1.7, 62.65]],
+		["street_d", "point", "", [-4.25, 1.7, 29.95, -8.25, 1.7, 1.01]],
+		["hollow", "point", "", [-30.0, 1.7, -100.0, 0.0, 1.7, -100.0]],
+		["hollow_b", "point", "", [-30.0, 1.7, -100.0, -30.0, 1.7, -70.0]],
+	],
 	"damascus": [
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
@@ -25,6 +36,17 @@ const VIEWS := {
 		["via_recta", "street", "Souq Madhat - Basha Street - Via Recta", 0.4],
 		["qeimarieh", "street", "Al-Qeimarieh Street", 0.5],
 		["qurawi", "street", "Al Qurawi Street", 0.5],
+	],
+	"beirut": [
+		["plane_high", "plane", "", [700.0, 600.0]],
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["roofs", "plane", "", [90.0, 28.0]],
+		["foch", "street", "Foch", 0.5],
+		["emir_bechir", "street", "Emir Béchir", 0.5],
+		["capucins", "street", "Capucins", 0.5],
+		["syria", "street", "Syria Street", 0.5],
+		["abu_nasr", "street", "Souq Abu Nasr", 0.5],
+		["banques", "street", "Banques", 0.5],
 	],
 	"amman": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -52,6 +74,13 @@ const VIEWS := {
 		["qishla", "building", "مبنى القشلة", 0.0],
 		["mustansiriya", "building", "المدرسة المستنصرية", 0.0],
 		["khulafa", "building", "جامع الخلفاء", 0.0],
+		["mutanabbi_a", "street", "Mutanabbi Street", 0.12],
+		["mutanabbi_b", "street", "Mutanabbi Street", 0.6],
+		["mutanabbi_books", "facade", "Mutanabbi Street", [0.35, 1.0]],
+		["bank_qishla_l", "bank", "مبنى القشلة", [4.0, 1.0]],
+		["bank_qishla_r", "bank", "مبنى القشلة", [4.0, -1.0]],
+		["bank_mustansiriya", "bank", "المدرسة المستنصرية", [4.0, 1.0]],
+		["bank_river", "bank", "مبنى القشلة", [2.0, 0.25]],
 		["bridge", "street", "Shuhada Bridge", 0.15],
 		["bridge_side", "beside", "Shuhada Bridge", [0.5, 70.0, 5.0]],
 		["bridge_top", "beside", "Shuhada Bridge", [0.5, 40.0, 30.0]],
@@ -72,6 +101,17 @@ const VIEWS := {
 		["castle_far", "orbit", "السراي الحمراء", [200.0, 160.0, 25.0]],
 		["karamanli", "building", "جامع أحمد باشا القره مانللي", 0.0],
 		["gurgi", "building", "جامع قرجي", 0.0],
+		# (The corniche where the medina meets the sea: along Beach Road, and from its land side.)
+		["corniche", "street", "Beach Road", 0.72],
+		["corniche2", "street", "Beach Road", 0.79],
+		["corniche_side", "beside", "Beach Road", [0.705, 24.0, 1.7]],
+		["corniche_sea", "beside", "Beach Road", [0.74, -30.0, 1.7]],
+		# (On the promenade by the sea wall, along it; from the rocks; the old harbour's quay.)
+		["seawall", "point", "", [300.0, -684.0, 1.7, 230.0, -766.0]],
+		["seawall2", "point", "", [380.0, -656.0, 1.7, 440.0, -705.0]],
+		["seawall_rocks", "point", "", [262.0, -738.0, 3.0, 300.0, -690.0]],
+		["harbour", "point", "", [430.0, -560.0, 1.7, 380.0, -505.0]],
+		["harbour_boats", "point", "", [468.0, -549.0, 2.2, 505.0, -515.0]],
 	],
 	"algiers": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -85,6 +125,21 @@ const VIEWS := {
 		["martyrs", "orbit", "Place des Martyrs", [10.0, 42.0, 1.7]],
 		["martyrs2", "orbit", "Place des Martyrs", [100.0, 38.0, 1.7]],
 		["martyrs3", "orbit", "Place des Martyrs", [280.0, 38.0, 1.7]],
+		# (The boulevards round the Casbah where a player lands too.)
+		["victory", "street", "Victory Boulevard", 0.5],
+		["rampe", "street", "Rampe Louni Arezki", 0.5],
+		["hahad", "street", "Hahad Abderezzak Boulevard", 0.5],
+		["bouzrima", "street", "Ahmed Bouzrima Street", 0.5],
+	],
+	"khartoum": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["baladiya", "near", "Al Baladiya Avenue", 0.0],
+		["mak_nimr", "near", "Al Mak Nimr Street", 0.0],
+		["nugumi", "near", "Al Nugumi Street", 0.0],
+		["sayed_abdel_rahman", "near", "Sayed Abdel Rahman Avenue", 0.0],
+		["atbara", "near", "Atbara Street", 0.0],
+		["abu_sin", "near", "Abu Sin Street", 0.0],
+		["zubeir_pasha", "near", "Zubeir Pasha Street", 0.0],
 	],
 	"cairo_downtown": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
@@ -96,7 +151,18 @@ const VIEWS := {
 		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
 		["wasem", "near", "Wasem Hassn Street", 0.0],
 	],
+	"riyadh": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["batha_s", "street", "Al Batha", 0.3],
+		["batha_m", "street", "Al Batha", 0.55],
+		["batha_n", "street", "Al Batha", 0.8],
+		["turki", "street", "Imam Turki bin Abdullah Street", 0.5],
+		["thahira", "street", "Al Thahira", 0.5],
+		["soweilem", "street", "Al Soweilem", 0.5],
+	],
 	"riyadh_olaya": [
+		["kingdom", "walk", "kingdom", 0],
+		["kingdom_air", "walk", "kingdom_air", 0],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -107,6 +173,17 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"abudhabi": [
+		["plaza_0", "walk", "plaza", 10],
+		["plaza_1", "walk", "plaza", 60],
+		["plaza_air", "walk", "plaza_air", 30],
+		["cultural", "walk", "cultural", 0],
+		["cultural_air", "walk", "cultural_air", 0],
+		["artisans", "walk", "artisans", 0],
+		["tower", "walk", "tower", 0],
+		["glass_near", "point", "", [420.0, 30.0, 40.0, 565.0, 110.0, -99.0]],
+		["corniche_0", "walk", "corniche", 3],
+		["corniche_1", "walk", "corniche", 14],
+		["corniche_air", "walk", "corniche_air", 6],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -117,6 +194,9 @@ const VIEWS := {
 		["light_0", "thing", "lights", 0],
 	],
 	"jeddah_hamra": [
+		["corniche_0", "walk", "corniche", 3],
+		["corniche_1", "walk", "corniche", 14],
+		["corniche_air", "walk", "corniche_air", 6],
 		["plane_high", "plane", "", [700.0, 600.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["street_0", "near", "", 0],
@@ -177,7 +257,9 @@ func _run() -> void:
 	print("SPOT build total_ms=%d buildings=%d streets=%d kinds=%s size=%s" % [total, city.data["buildings"].size(), city.data["streets"].size(), kinds, city.data["size"]])
 	var slow: Array = city.build_times.keys()
 	slow.sort_custom(func(a: String, b: String) -> bool: return float(city.build_times[a]) > float(city.build_times[b]))
-	print("SPOT meta %s" % [city.get_meta_list().map(func(k: StringName) -> String: return "%s=%s" % [k, str(city.get_meta(k)).left(60)])])
+	print("SPOT meta %s" % [city.get_meta_list().map(func(k: StringName) -> String: return "%s=%s" % [k, str(city.get_meta(k)).left(140)])])
+	if city.props.has("seafront"):
+		print("SPOT seafront %s" % [city.props["seafront"]])
 	print("SPOT build slowest %s" % [slow.slice(0, 6).map(func(k: String) -> String: return "%s=%d" % [k, city.build_times[k]])])
 	var cam := Camera3D.new()
 	cam.far = 4000.0
@@ -188,8 +270,8 @@ func _run() -> void:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
 	for v: Array in VIEWS.get(city.city, DEFAULT_VIEWS):
-		# (WOW_SPOT_ONLY=<text>: only the views whose names start with it.)
-		if OS.get_environment("WOW_SPOT_ONLY") != "" and not String(v[0]).begins_with(OS.get_environment("WOW_SPOT_ONLY")):
+		# (WOW_SPOT_ONLY=<text>[,<text>...]: only the views whose names start with one of them.)
+		if OS.get_environment("WOW_SPOT_ONLY") != "" and not Array(OS.get_environment("WOW_SPOT_ONLY").split(",")).any(func(o: String) -> bool: return String(v[0]).begins_with(o)):
 			continue
 		var place := _place(city, v, focus)
 		if place.is_empty():
@@ -229,6 +311,10 @@ func _run() -> void:
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
 			_breakdown(cam, String(v[0]))
+		# (WOW_SPOT_ABLATE=1: what each kind of mesh really costs in this view: hidden one kind at a
+		# time, the frame's primitives and draw calls measured again.)
+		if OS.get_environment("WOW_SPOT_ABLATE") == "1":
+			await _ablate(String(v[0]), pr, dc)
 		if env:
 			env.fog_density = fog[0]
 			env.fog_height_density = fog[1]
@@ -239,6 +325,10 @@ func _run() -> void:
 func _breakdown(cam: Camera3D, view: String) -> void:
 	var planes := cam.get_frustum()
 	var groups := {}
+	# (WOW_SPOT_TRIS=1: the same groups by their triangles, at full detail, multimeshes times their
+	# instances: an upper bound on what each sends, to see where the primitives come from.)
+	var tris := {}
+	var count_tris := OS.get_environment("WOW_SPOT_TRIS") == "1"
 	var stack: Array[Node] = [get_tree().root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -281,14 +371,82 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 				if want != "" and want in k2:
 					print("SPOT %s list %s size=%s at=%s dist=%d" % [view, k2, box.size.snapped(Vector3.ONE), box.get_center().snapped(Vector3.ONE), int(cam.global_position.distance_to(box.get_center()))])
 				groups[k2] = int(groups.get(k2, 0)) + 1
+				if count_tris and mesh:
+					tris[k2] = int(tris.get(k2, 0)) + _tris(mesh, i) * (((g as MultiMeshInstance3D).multimesh.visible_instance_count if (g as MultiMeshInstance3D).multimesh.visible_instance_count >= 0 else (g as MultiMeshInstance3D).multimesh.instance_count) if g is MultiMeshInstance3D else 1)
 			continue
 		groups[key] = int(groups.get(key, 0)) + surf
+		if count_tris:
+			var mesh2: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+			var many := 1
+			if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+				var mm := (g as MultiMeshInstance3D).multimesh
+				many = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			for i in (mesh2.get_surface_count() if mesh2 else 0):
+				tris[key] = int(tris.get(key, 0)) + _tris(mesh2, i) * many
 	var keys := groups.keys()
 	keys.sort_custom(func(a, b): return groups[a] > groups[b])
 	var parts: Array[String] = []
-	for k in keys.slice(0, 18):
+	for k in keys.slice(0, int(OS.get_environment("WOW_SPOT_BREAKDOWN_N")) if OS.get_environment("WOW_SPOT_BREAKDOWN_N") != "" else 18):
 		parts.append("%s=%d" % [k, groups[k]])
 	print("SPOT %s breakdown %s" % [view, ", ".join(parts)])
+	if count_tris:
+		var tk := tris.keys()
+		tk.sort_custom(func(a, b): return tris[a] > tris[b])
+		var tp: Array[String] = []
+		for k in tk.slice(0, 18):
+			tp.append("%s=%dk" % [k, int(tris[k]) / 1000])
+		print("SPOT %s triangles %s" % [view, ", ".join(tp)])
+
+
+func _ablate(view: String, pr0: int, dc0: int) -> void:
+	var kinds := {}
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var g := n as GeometryInstance3D
+		if g == null or not g.visible:
+			continue
+		var key := String(n.name).rstrip("0123456789-_")
+		if String(n.name).begins_with("@") and n.get_parent().name == "Map":
+			var mesh: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
+			var m: Material = g.material_override
+			if m == null and mesh and mesh.get_surface_count() > 0:
+				m = (g as MeshInstance3D).get_active_material(0) if g is MeshInstance3D else mesh.surface_get_material(0)
+			key = "Map:%s" % _mat_name(m)
+		elif n.get_parent().name != "Map":
+			key = "%s/%s" % [n.get_parent().name.rstrip("0123456789-_"), key]
+		if not kinds.has(key):
+			kinds[key] = []
+		(kinds[key] as Array).append(g)
+	var rows: Array = []
+	for key: String in kinds:
+		for g: GeometryInstance3D in kinds[key]:
+			g.visible = false
+		for f in 3:
+			await RenderingServer.frame_post_draw
+		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		for g: GeometryInstance3D in kinds[key]:
+			g.visible = true
+		if pr0 - pr > 5000 or dc0 - dc > 3:
+			rows.append([key, pr0 - pr, dc0 - dc])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	var parts: Array[String] = []
+	for r in rows.slice(0, 22):
+		parts.append("%s=%dk/%d" % [r[0], int(r[1]) / 1000, r[2]])
+	print("SPOT %s ablate (primitives k/draw calls) %s" % [view, ", ".join(parts)])
+
+
+func _tris(mesh: Mesh, i: int) -> int:
+	if mesh is ArrayMesh:
+		var am := mesh as ArrayMesh
+		var n := am.surface_get_array_index_len(i)
+		return (n if n > 0 else am.surface_get_array_len(i)) / 3
+	var a := mesh.surface_get_arrays(i)
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	return (idx.size() if idx.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 
 
 func _mat_name(m: Material) -> String:
@@ -312,6 +470,10 @@ func _mat_name(m: Material) -> String:
 
 func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 	match String(v[1]):
+		# (kind "point": `from` [x, y, z, look x, y, z] as it stands.)
+		"point":
+			var p: Array = v[3]
+			return [Vector3(p[0], p[1], p[2]), Vector3(p[3], p[4], p[5])]
 		"plane":
 			var off: Array = v[3]
 			var back := Vector2(-1.0, 1.0).normalized() * float(off[0])
@@ -394,6 +556,27 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 				var c: Vector2 = list[int(v[3])][2]
 				eye = c - d * 6.0 + (p - c) * 0.5
 			return [Vector3(eye.x, 1.7, eye.y), Vector3(p.x, 2.4, p.y)]
+		# Along one of the map's noted walks (its "walk_spots" `what` list of [where, way, sea]: the
+		# corniche's promenade, styles/gulf_corniche.gd), the `from`-th: down it at eye height, or
+		# (`what` ending "_air") from 70 m up behind the road, out over it to the sea.
+		"walk":
+			var all: Dictionary = city.get_meta("walk_spots", {})
+			var air := String(v[2]).ends_with("_air")
+			var list: Array = all.get(String(v[2]).trim_suffix("_air"), [])
+			if list.is_empty():
+				return []
+			var e: Array = list[clampi(int(v[3]), 0, list.size() - 1)]
+			var p: Vector2 = e[0]
+			var d: Vector2 = e[1]
+			var sea: Vector2 = e[2]
+			if air:
+				var eye := p - sea * 130.0 - d * 60.0
+				var at := p + sea * 40.0 + d * 40.0
+				return [Vector3(eye.x, 75.0, eye.y), Vector3(at.x, 0.0, at.y)]
+			var to := p + d * 30.0 + sea * 2.0
+			# (A tall landmark's view looks up at it: its fourth, the height looked at 30 m out.)
+			var up := float(e[3]) if e.size() > 3 else 1.6
+			return [Vector3(p.x, 1.7, p.y), Vector3(to.x, up, to.y)]
 		# Off to one side of a named street's point (`from` [share, metres aside, metres up]),
 		# looking back at it: a bridge from the river bank.
 		"beside":
@@ -430,6 +613,34 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 			var look := m + dir.orthogonal() * float(arg[1]) * 12.0 + dir * 6.0
 			var from := m - dir.orthogonal() * float(arg[1]) * 2.0 - dir * 6.0
 			return [Vector3(from.x, 1.7, from.y), Vector3(look.x, 2.6, look.y)]
+		# On the river bank nearest a named building (`from` [metres in from the water, along +1 /
+		# -1]), at eye height, looking along the bank.
+		"bank":
+			for bd: Dictionary in city.data["buildings"]:
+				if String(bd["name"]) != v[2] and String(bd["name_ar"]) != v[2]:
+					continue
+				var c := CityMap._centroid(CityMap._poly(bd["poly"]))
+				var q := Vector2.INF
+				for wd: Dictionary in city.data.get("water", []):
+					var wp := CityMap._poly(wd["poly"])
+					for k in wp.size():
+						var e := Geometry2D.get_closest_point_to_segment(c, wp[k], wp[(k + 1) % wp.size()])
+						if q == Vector2.INF or e.distance_to(c) < q.distance_to(c):
+							q = e
+				if q == Vector2.INF:
+					return []
+				var arg: Array = v[3]
+				var inland := (c - q).normalized()
+				var eye := q + inland * float(arg[0])
+				var along := inland.orthogonal() * float(arg[1])
+				var look := eye + along * 30.0 - inland * 4.0
+				return [Vector3(eye.x, 1.7, eye.y), Vector3(look.x, 1.2, look.y)]
+			return []
+		# From a point of the map ([x, z, metres up, look x, look z]), looking at another at 1.5 m:
+		# a place no street or building names (a bank of the sea).
+		"point":
+			var arg: Array = v[3]
+			return [Vector3(float(arg[0]), float(arg[2]), float(arg[1])), Vector3(float(arg[3]), 1.5, float(arg[4]))]
 		# Round a named building ([degrees round, metres off, metres up]), looking at its middle.
 		"orbit":
 			for bd: Dictionary in city.data["buildings"]:

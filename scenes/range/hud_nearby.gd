@@ -83,36 +83,102 @@ static func _picture(path: String) -> Texture2D:
 	return _pics[path]
 
 
+## A level's colour, as PUBG Mobile marks its gear: 1 plain, 2 blue, 3 purple (0: none). The
+## bag's colours (HudBackpack.LEVEL_COLORS), so a helmet is the same blue on the ground and in the bag.
+static func level_color(level: int) -> Color:
+	if level < 1 or level > 3:
+		return Color(1, 1, 1, 0.0)
+	return HudBackpack.level_color(level)
+
+## The picture's tile at a row's start (px at 720 px).
+const TILE_W := 70.0
+## The space between two rows (px at 720 px).
+const ROW_GAP := 4.0
+
+var _row_box: StyleBoxFlat
+var _tile_box: StyleBoxFlat
+
+
+## A row's rect inside the list of rows `ROW_H * s` apart, `w` wide.
+static func row_rect(i: int, w: float, s: float) -> Rect2:
+	return Rect2(0.0, 2.0 * s + i * ROW_H * s, w, ROW_H * s - ROW_GAP * s)
+
+
+## The tile behind an item's picture: dark, in its level's colour from level 2 (as PUBG's loot).
+static func tile_color(level: int) -> Color:
+	if level < 2 or level > 3:
+		return Color(1, 1, 1, 0.07)
+	return Color(level_color(level), 0.32)
+
+
 func _draw() -> void:
 	if _items.is_empty():
 		return
 	var s := get_viewport_rect().size.y / 720.0
 	var font := UITheme.font(false)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.07, 0.55))
+	var bold := UITheme.font(true)
+	var rtl := is_layout_rtl()
+	if _row_box == null:
+		# One dark glass card a row (PUBG Mobile's loot list), in place of a grey sheet with paler
+		# bars on it.
+		_row_box = StyleBoxFlat.new()
+		_row_box.bg_color = Color(0.03, 0.04, 0.05, 0.66)
+		_row_box.border_color = Color(1, 1, 1, 0.07)
+		_row_box.set_border_width_all(1)
+		_tile_box = StyleBoxFlat.new()
+	_row_box.set_corner_radius_all(int(6 * s))
+	_tile_box.set_corner_radius_all(int(5 * s))
+	var datas: Array = session.weapon_datas
 	for i in _items.size():
 		var it: Dictionary = _items[i]
-		var top := 2.0 * s + i * ROW_H * s
-		var row := Rect2(4.0 * s, top + 2.0 * s, size.x - 8.0 * s, ROW_H * s - 4.0 * s)
-		draw_rect(row, Color(1, 1, 1, 0.08))
+		var row := row_rect(i, size.x, s)
+		draw_style_box(_row_box, row)
 		var kind: int = it["kind"]
-		var datas: Array = session.weapon_datas
-		var icon_r := Rect2(row.position + Vector2(4.0 * s, 2.0 * s), Vector2(70.0 * s, row.size.y - 4.0 * s))
+		var is_gun := kind >= 0 and kind < datas.size() and WeaponIcon.has(datas[kind].icon_id())
+		var level: int = 0
+		if not is_gun and kind != 115 and session.has_method("pickup_level"):
+			level = session.pickup_level(it)
+		# The picture's tile at the row's start (the right in Arabic), its level's colour under it.
+		var tile := Rect2(row.position + Vector2(3.0, 3.0) * s, Vector2(TILE_W * s, row.size.y - 6.0 * s))
+		if rtl:
+			tile.position.x = row.end.x - 3.0 * s - tile.size.x
+		_tile_box.bg_color = tile_color(level)
+		draw_style_box(_tile_box, tile)
+		if level >= 2:
+			draw_rect(Rect2(tile.position.x + 4.0 * s, tile.end.y - 2.5 * s, tile.size.x - 8.0 * s, 2.0 * s), level_color(level))
 		var tail := ""
-		if kind >= 0 and kind < datas.size() and WeaponIcon.has(datas[kind].icon_id()):
+		var icon_r := tile.grow(-2.0 * s)
+		if is_gun:
 			if not WeaponIcon.draw_picture(self, datas[kind].icon_id(), icon_r):
 				WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
-			tail = "%d" % (int(it["ammo"]) + int(it["reserve"]))
+			tail = Loc.num(int(it["ammo"]) + int(it["reserve"]))
 		else:
-			var level: int = session.pickup_level(it) if session.has_method("pickup_level") else 0
 			var file := picture_file(kind, int(it.get("reserve", 0)) if kind == 115 else level)
 			if file != "":
-				# (Square pictures: drawn square, in the middle of the box.)
+				# (Square pictures: drawn square, in the middle of the tile.)
 				var side := icon_r.size.y
 				draw_texture_rect(_picture(file), Rect2(icon_r.position + Vector2((icon_r.size.x - side) * 0.5, 0.0), Vector2(side, side)), false)
 			if level > 0:
 				tail = Loc.fmt("item.level", {"n": level})
+		var mid := row.position.y + row.size.y * 0.5
+		var tail_fs := int(14 * s)
+		var tail_w := bold.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1, tail_fs).x if tail != "" else 0.0
+		var tail_col: Color = Color(1, 0.84, 0.42) if level < 2 else level_color(level).lightened(0.25)
+		var text_lo := tile.end.x + 9.0 * s
+		var text_hi := row.end.x - 9.0 * s
+		if rtl:
+			text_lo = row.position.x + 9.0 * s
+			text_hi = tile.position.x - 9.0 * s
 		if tail != "":
-			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.62), tail, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
+			var tx := text_hi - tail_w if not rtl else text_lo
+			draw_string(bold, Vector2(tx, mid + tail_fs * 0.36), tail, HORIZONTAL_ALIGNMENT_LEFT, -1, tail_fs, tail_col)
+			if rtl:
+				text_lo += tail_w + 8.0 * s
+			else:
+				text_hi -= tail_w + 8.0 * s
 		# (A weapon: its picture says what it is; the owner wanted no weapon names, Dec 12.)
-		var name := "" if kind >= 0 and kind < datas.size() else tr(session.pickup_name_key(kind, int(it.get("reserve", 0))))
-		draw_string(font, Vector2(icon_r.end.x + 8.0 * s, top + ROW_H * s * 0.62), name, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - icon_r.end.x - 64.0 * s, int(14 * s), Color.WHITE)
+		var name := "" if is_gun or (kind >= 0 and kind < datas.size()) else tr(session.pickup_name_key(kind, int(it.get("reserve", 0))))
+		if name != "":
+			var fs := int(15 * s)
+			var room := maxf(text_hi - text_lo, 10.0)
+			draw_string(font, Vector2(text_lo, mid + fs * 0.36), name, HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(1, 1, 1, 0.95))

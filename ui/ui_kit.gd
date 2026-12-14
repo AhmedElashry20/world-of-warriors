@@ -117,3 +117,39 @@ static func bar(color: Color, height: float = 8.0, max_value: float = 100.0) -> 
 static func full_rect(c: Control) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return c
+
+
+static var _used := {}
+
+
+## The part of a picture that is not clear (its whole when it has no clear edge or can't be read),
+## with 2 px of air, once a picture.
+static func used_rect(tex: Texture2D) -> Rect2:
+	var key := tex.get_rid()
+	if not _used.has(key):
+		var whole := Rect2(Vector2.ZERO, tex.get_size())
+		var img := tex.get_image()
+		if img and not img.is_compressed() and img.detect_alpha() != Image.ALPHA_NONE:
+			var used := img.get_used_rect()
+			if used.size.x > 0 and used.size.y > 0:
+				whole = Rect2(used).grow(2.0).intersection(whole)
+		_used[key] = whole
+	return _used[key]
+
+
+## An icon cut to a square round its drawn part, so icons drawn small or large inside the same
+## canvas come out the same size on a button (a microphone drawn in a third of its square showed as
+## a speck beside the others).
+static func trimmed(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var r := used_rect(tex)
+	var side := maxf(r.size.x, r.size.y)
+	var sq := Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+	# (Kept inside the picture: a tall icon near its edge is moved in rather than cut.)
+	var whole := Rect2(Vector2.ZERO, tex.get_size())
+	sq.position = sq.position.clamp(Vector2.ZERO, whole.size - sq.size.min(whole.size))
+	var at := AtlasTexture.new()
+	at.atlas = tex
+	at.region = sq.intersection(whole)
+	return at
