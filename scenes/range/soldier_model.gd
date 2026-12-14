@@ -747,6 +747,25 @@ func set_seated(clip: String) -> void:
 
 ## The pack's long gun `model` (ClassicGun.NAMES; with its scope: `scoped`) in the hands instead of
 ## the carbine, for a weapon from the owner's list (Viewmodel draws the same); "" the built-in ones'.
+## The small parts of what the soldier holds under `root` (any part no longer than GEAR_PART m: a
+## pistol's, a rifle's magazine, sight and lens, a grenade) drawn only nearer than `far` (0: as they
+## were), each part's own range kept if nearer. The gun's body stays: it is his silhouette's.
+const GEAR_PART := 0.3
+static func cap_gear(root: Node, far: float) -> int:
+	if far <= 0.0 or root == null:
+		return 0
+	var n := 0
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var sz := mi.get_aabb().size * (mi.global_transform.basis.get_scale() if mi.is_inside_tree() else Vector3.ONE)
+		if maxf(absf(sz.x), maxf(absf(sz.y), absf(sz.z))) > GEAR_PART:
+			continue
+		mi.visibility_range_end = minf(mi.visibility_range_end, far) if mi.visibility_range_end > 0.0 else far
+		n += 1
+	return n
+
+
 func set_model(model: String, scoped: bool, pistol := false) -> void:
 	if _rifle == null:
 		return
@@ -758,10 +777,12 @@ func set_model(model: String, scoped: bool, pistol := false) -> void:
 	_long_key = key
 	if key != "" and not _long_guns.has(key):
 		_long_guns[key] = _long_gun(model, scoped)
+		cap_gear(_long_guns[key]["node"], Quality.gear_far(Settings.graphics))
 	if short != _list_pistol:
 		_list_pistol = short
 		if short != "" and not _short_guns.has(short):
 			_short_guns[short] = _short_gun(short)
+			cap_gear(_short_guns[short]["node"], Quality.gear_far(Settings.graphics))
 		# A pistol from the list is held as the pistol is (or no longer is).
 		if not _dropped and not _empty_handed:
 			_apply_hold()
@@ -893,6 +914,12 @@ func _carry(place: String, data: WeaponData) -> void:
 			if lod > 0.0:
 				shell.visibility_range_end = minf(shell.visibility_range_end, lod)
 	var far := CarriedGuns.FAR_PISTOL if place == "holster" else CarriedGuns.FAR_LONG
+	# (On the low tiers the holster and what is carried only near: Quality.gear_far.)
+	var gear := Quality.gear_far(Settings.graphics)
+	if gear > 0.0:
+		far = minf(far, gear)
+		for g: GeometryInstance3D in (_carry_mounts[place] as Node).find_children("Holster", "GeometryInstance3D", true, false):
+			g.visibility_range_end = minf(g.visibility_range_end, gear) if g.visibility_range_end > 0.0 else gear
 	# (Built here: the builders measure a model where it stands, unscaled.)
 	var gun := CarriedGuns.build(self, data, minf(far, lod) if lod > 0.0 else far)
 	gun.reparent(_carry_mounts[place], false)
@@ -2911,6 +2938,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The same pistol as in the hands (the pack's 1911, Viewmodel); a list pistol beside it (_short_gun).
 	_short_guns["1911"] = _short_gun(ClassicGun.FOR_WEAPON["pistol"])
 	_show_short()
+	cap_gear(_aim_pivot, Quality.gear_far(Settings.graphics))
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)

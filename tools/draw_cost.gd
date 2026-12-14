@@ -75,6 +75,13 @@ func _run() -> void:
 			print("DRAW line: %d soldiers from 8 to %d m" % [_line.size(), 8 + 5 * (i - 1)])
 		for i in 30:
 			await get_tree().process_frame
+	# (--wow-draw-pause: the match stood still while measuring, so the bots' moves and shots leave
+	# no noise in the rows: the frame drawn as it was.)
+	if GameState.cli.has("draw-pause"):
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().paused = true
+		for i in 4:
+			await RenderingServer.frame_post_draw
 	# (--wow-draw-hud: the screen's own parts instead, each hidden in turn, two levels down from
 	# every CanvasLayer, for the 2D draw calls the HUD costs over the 3D view.)
 	if GameState.cli.has("draw-hud"):

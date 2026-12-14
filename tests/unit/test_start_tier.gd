@@ -49,3 +49,32 @@ func test_soldiers_lighter_on_the_low_tiers() -> void:
 	for level in 4:
 		check(Quality.kit_far(level) <= Quality.crowd_from(level) or level >= Quality.HIGH, "kit %d within the body's reach" % level)
 		check(Quality.soldier_shadow_from(level) <= Quality.crowd_from(level), "shadow %d within the body's reach" % level)
+
+
+func test_small_gear_only_near_on_the_low_tiers() -> void:
+	# A pistol, a magazine, a sight: drawn only near on low and medium; a gun's body, and every
+	# tier above medium, as before.
+	check(Quality.gear_far(Quality.LOW) > 0.0 and Quality.gear_far(Quality.LOW) <= Quality.gear_far(Quality.MEDIUM), "low nearer than medium")
+	check(Quality.gear_far(Quality.LOW) <= Quality.crowd_from(Quality.LOW), "within the body's reach")
+	check(Quality.gear_far(Quality.HIGH) == 0.0 and Quality.gear_far(Quality.ULTRA) == 0.0, "high and ultra as before")
+	var root := Node3D.new()
+	var small := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.03, 0.2, 0.05)
+	small.mesh = box
+	root.add_child(small)
+	var big := MeshInstance3D.new()
+	var long_box := BoxMesh.new()
+	long_box.size = Vector3(0.06, 0.2, 0.9)
+	big.mesh = long_box
+	root.add_child(big)
+	var nearer := MeshInstance3D.new()
+	nearer.mesh = box
+	nearer.visibility_range_end = 8.0
+	root.add_child(nearer)
+	check_eq(SoldierModel.cap_gear(root, 20.0), 2, "the two small parts")
+	check(is_equal_approx(small.visibility_range_end, 20.0), "a magazine only near (%.1f)" % small.visibility_range_end)
+	check(big.visibility_range_end == 0.0, "the gun's body as before")
+	check(is_equal_approx(nearer.visibility_range_end, 8.0), "a nearer range of its own kept")
+	check_eq(SoldierModel.cap_gear(root, 0.0), 0, "no cap: nothing changed")
+	root.free()

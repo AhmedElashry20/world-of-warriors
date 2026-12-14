@@ -188,12 +188,20 @@ const KIT_FAR := 90.0
 ## frame at 10 fps (Dec 14); on a phone's driver each call costs the processor, and the soldiers were
 ## most of them.
 const CROWD_FROM := [35.0, 50.0, 70.0, 70.0]
-const KIT_FROM := [25.0, 45.0, KIT_FAR, KIT_FAR]
+const KIT_FROM := [20.0, 45.0, KIT_FAR, KIT_FAR]
+## The small things a soldier holds or carries (the pistol and its holster, the guns on his back,
+## a rifle's magazine and sight: each a draw call or more of its own) only nearer than this on the
+## low tiers, 0 for as far as they were (Dec 15: in a Cairo street on low, 19 soldiers 8-98 m off,
+## 145 of the frame's 254 draw calls were the soldiers near enough to be drawn in full; a pistol
+## 20 m off is a few pixels on a phone).
+const GEAR_FROM := [20.0, 30.0, 0.0, 0.0]
 const SOLDIER_SHADOW_FROM := [20.0, 30.0, 38.0, 38.0]
 static func crowd_from(level: int) -> float:
 	return CROWD_FROM[clampi(level, 0, CROWD_FROM.size() - 1)]
 static func kit_far(level: int) -> float:
 	return KIT_FROM[clampi(level, 0, KIT_FROM.size() - 1)]
+static func gear_far(level: int) -> float:
+	return GEAR_FROM[clampi(level, 0, GEAR_FROM.size() - 1)]
 static func soldier_shadow_from(level: int) -> float:
 	return SOLDIER_SHADOW_FROM[clampi(level, 0, SOLDIER_SHADOW_FROM.size() - 1)]
 
