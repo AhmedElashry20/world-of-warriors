@@ -1148,6 +1148,17 @@ func out_of_mosque(at: Vector3) -> Vector3:
 
 # --- Materials ----------------------------------------------------------------
 
+## The open ground's sets that are paving, not earth or sand: no grass grows across them, only in
+## the joints along the foot of the walls (_grass_points).
+const PAVED_GROUNDS := ["cobblestone_square", "concrete_wall_008"]
+## The open cobbles' tint when the style gives none.
+const COBBLE_TINT := Color(0.8, 0.77, 0.72)
+## How far out from a wall weeds grow on paved ground (metres).
+const PAVED_GRASS_WALL := 2.2
+## The open ground is paving (set by _ground, before the grass is worked out).
+var _paved_ground := false
+
+
 ## Walls, monuments and ground for the district's style.
 func _style_materials() -> Dictionary:
 	match String(data.get("style", "najdi")):
@@ -1221,10 +1232,15 @@ func _ground() -> void:
 	mi.mesh = plane
 	var mats := _style_materials()
 	var ground := mats["ground"] as String
+	_paved_ground = ground in PAVED_GROUNDS
 	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground. A
 	# style may give its own tint and sand: "ground_tint", "ground_sand".)
-	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", mats.get("ground_tint", Color.WHITE),
-		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else 0.4), 0.2)
+	# (The open cobbles toned down and less sanded by default, as Old Cairo's were: in the sun
+	# Damascus's squares and lanes read near white from the street, 2026-12-14.)
+	var cobbles := ground == "cobblestone_square"
+	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k",
+		mats.get("ground_tint", COBBLE_TINT if cobbles else Color.WHITE),
+		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else (0.18 if cobbles else 0.4)), 0.2)
 	# (Baghdad's dusty paving: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		mi.material_override = BaghdadiStyle.ground(ground)
@@ -7216,6 +7232,7 @@ func _grass_points(density: float) -> Array[Transform3D]:
 	var noise := grass_noise(city)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(city + "grass")
+	var parks := _mapped_grass() if _paved_ground else []
 	# Where the fighting is and 40 m round it (the rest of the district is seen from afar, where
 	# tufts are not drawn anyway).
 	var lo := (_play_centre - play_half() - Vector2(40, 40)).max(-_half - Vector2(15, 15))
@@ -7230,6 +7247,10 @@ func _grass_points(density: float) -> Array[Transform3D]:
 			continue
 		if _in_building(p) or _near_building(p, 0.5) or _by_a_door(p) or _in_water(p):
 			continue
+		# (On paved ground only weeds in the joints along the walls, and the mapped parks: tufts
+		# stood out in the middle of Damascus's and Tripoli's paved squares, 2026-12-14.)
+		if _paved_ground and not _near_building(p, PAVED_GRASS_WALL) and not _in_mapped_grass(p, parks):
+			continue
 		var on_street := false
 		for seg: Array in cells.get(Vector2i(floori(p.x / 10.0), floori(p.y / 10.0)), []):
 			if Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1]).distance_to(p) < seg[2]:
@@ -7242,6 +7263,31 @@ func _grass_points(density: float) -> Array[Transform3D]:
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.5), sc))
 		xforms.append(Transform3D(b, Vector3(p.x, -0.02, p.y)))
 	return xforms
+
+
+## The mapped parks and greens (data["grounds"], kind "grass"): [PackedVector2Array, Rect2] each.
+func _mapped_grass() -> Array:
+	var out := []
+	for gd: Dictionary in data.get("grounds", []):
+		if String(gd.get("kind", "")) != "grass":
+			continue
+		var poly := PackedVector2Array()
+		for q: Array in gd["poly"]:
+			poly.append(Vector2(q[0], q[1]))
+		if poly.size() < 3:
+			continue
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		out.append([poly, box])
+	return out
+
+
+static func _in_mapped_grass(p: Vector2, parks: Array) -> bool:
+	for park: Array in parks:
+		if (park[1] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, park[0]):
+			return true
+	return false
 
 
 func _grass_draw(xforms: Array[Transform3D]) -> void:

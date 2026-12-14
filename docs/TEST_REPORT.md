@@ -95,3 +95,20 @@ finish (the Mac had just restarted: load average 115–270, swap 8 of 9 GB in us
 - CP, war chapter 2 on Riyadh: `godot --headless --path . --script res://tests/run_cp_tests.gd -- riyadh 2` → 17 checks, 0 failed. Zone at Imam Muhammad bin Saud Square, 462 m from chapter 1 (Masmak); bots reach it (nearest 7 m).
 - Chapter places per district: `tools/war_landmarks_probe.gd` → 13 of 16 districts have 5 distinct places; Dubai (Al Fahidi), Riyadh Al-Olaya, Jeddah Al-Hamra 3; Deira 4 (later chapters repeat the last place). NOT VERIFIED on phone.
 - Render: `--wow-menu-war` → menu_war.png (war tab: chapter title, story, city cards with district and chapter).
+
+## 2026-12-14 ground on paved districts (city_map.gd)
+
+Change: open cobbles toned (COBBLE_TINT 0.8/0.77/0.72, sand 0.18) when the style gives no tint;
+on paved ground (cobblestone_square, concrete_wall_008) grass tufts only within 2.2 m of a wall or
+in a mapped park. Measured on the cloud (gl_compatibility, xvfb, Damascus, 1280x720), NOT VERIFIED on a phone.
+
+| view (gfx 2) | draw calls before | after | primitives before | after |
+|---|---|---|---|---|
+| midhat | 255 | 245 | 1,015,675 | 1,006,537 |
+| asronieh | 201 | 191 | 839,397 | 829,851 |
+| bein_assourain | 409 | 405 | 1,166,999 | 1,158,085 |
+| qurawi | 201 | 197 | 321,284 | 314,162 |
+| via_recta | 209 | 209 | 854,458 | 854,458 |
+
+Unit tests: 761, 0 failed. City tests: 549 checks, 0 failed. Renders: renders/2026-12-14-night/ground/.
+

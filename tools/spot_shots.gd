@@ -346,6 +346,9 @@ func _run() -> void:
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
 			_breakdown(cam, String(v[0]))
+			for k3: String in _anon_seen:
+				print("SPOT anon %s %s" % [k3, _anon_seen[k3]])
+			_anon_seen.clear()
 		# (WOW_SPOT_ABLATE=1: what each kind of mesh really costs in this view: hidden one kind at a
 		# time, the frame's primitives and draw calls measured again.)
 		if OS.get_environment("WOW_SPOT_ABLATE") == "1":
@@ -357,6 +360,7 @@ func _run() -> void:
 	get_tree().quit()
 
 
+var _anon_seen := {}
 func _breakdown(cam: Camera3D, view: String) -> void:
 	var planes := cam.get_frustum()
 	var groups := {}
@@ -410,6 +414,14 @@ func _breakdown(cam: Camera3D, view: String) -> void:
 					tris[k2] = int(tris.get(k2, 0)) + _tris(mesh, i) * (((g as MultiMeshInstance3D).multimesh.visible_instance_count if (g as MultiMeshInstance3D).multimesh.visible_instance_count >= 0 else (g as MultiMeshInstance3D).multimesh.instance_count) if g is MultiMeshInstance3D else 1)
 			continue
 		groups[key] = int(groups.get(key, 0)) + surf
+		# (WOW_SPOT_ANON=1: where an unnamed group hangs, its path, its children and its script, once.)
+		if OS.get_environment("WOW_SPOT_ANON") == "1" and String(n.get_parent().name).begins_with("@"):
+			var p := n.get_parent()
+			var k3 := "%s %s %s" % [view, p.get_path(), p.get_script().resource_path if p.get_script() else "-"]
+			if not _anon_seen.has(k3):
+				_anon_seen[k3] = {}
+			var cls := "%s:%s" % [g.get_class(), (g as MeshInstance3D).mesh.get_class() if g is MeshInstance3D and (g as MeshInstance3D).mesh else "-"]
+			_anon_seen[k3][cls] = int(_anon_seen[k3].get(cls, 0)) + 1
 		if count_tris:
 			var mesh2: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
 			var many := 1

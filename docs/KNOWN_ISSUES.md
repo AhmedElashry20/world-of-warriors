@@ -29,6 +29,7 @@ Status words: OPEN, FIX IN PROGRESS, FIX COMMITTED (code changed; result NOT VER
 | B4 | OpenStreetMap/Microsoft footprints data under ODbL: attribution present; share-alike obligations for derived databases (`data/maps/*.json`) not reviewed | `CREDITS.md` |
 | B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). IMPLEMENTED 2026-12-14: Settings → General → Credits (`ui/credits_view.gd`, `data/credits.json`); NOT VERIFIED on phone | grep of `scenes/`, `ui/` for a credits screen: none |
 | B6 | War mode: Dubai (Al Fahidi), Riyadh Al-Olaya and Jeddah Al-Hamra have 3 distinct chapter places, Deira 4; the later chapters there are fought at the last place again | `tools/war_landmarks_probe.gd` |
+| B7 | Paved districts: tufts now grow only along the walls and in mapped parks, but the footsteps' grass patches (RoadGrid noise) still cover the open paving, so a step in a bare square can sound like grass | `scenes/range/road_grid.gd` |
 
 ## C. Security and fairness
 
