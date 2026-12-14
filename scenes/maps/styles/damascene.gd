@@ -11,6 +11,12 @@ extends RefCounted
 ##    (clay_roof_tiles), as the restored centre and the Ottoman houses round it have.
 
 
+## The district's open ground (the cobbles between the streets, the squares and lots): taken
+## down from white with 0.4 sand, which in full sun read as near-white glare (the owner: the
+## ground; KNOWN_ISSUES "Overexposed ground", Dec 14), to a warm worn grey-beige with less sand.
+const GROUND_TINT := Color(0.74, 0.69, 0.61)
+const GROUND_SAND := 0.2
+
 ## Walls, monuments and ground for the district (CityMap._style_materials's).
 static func materials(data: Dictionary) -> Dictionary:
 	match String(data.get("city", "")):
@@ -18,13 +24,13 @@ static func materials(data: Dictionary) -> Dictionary:
 			# (chroma 0.55: the sandstone scan's yellow taken down toward the city's grey-white.)
 			return {"wall": _aged(MapKit.building("large_sandstone_blocks_01", 1.25, "1k", Color(1.0, 0.98, 0.93), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.55, 0.7), 0.75, 0.35),
 				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.99, 0.95), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65), 0.75, 0.3),
-				"ground": "cobblestone_square"}
+				"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 		"Beirut":
 			# Old ochre plaster, fallen off here and there over the sandstone (Ramleh stone) under it.
 			# (Till Dec 13 the patches took a third of every wall and read as camouflage, and the
 			# plaster a strong orange: fewer patches now, the plaster a paler ochre, greyer in shade.)
 			return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.88, 0.72), "large_sandstone_blocks_01", 0.0, 0.14, Color(0.93, 0.84, 0.7), 0.8, 0.95), 0.75, 0.45),
-				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square"}
+				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 	# Damascus (and any other district of the style): the monuments in plain cream limestone, their
 	# ablaq only a few thin courses of warm basalt grey along the foot of their walls (paint_ablaq).
 	# (The stone was all ablaq till Dec 13, damascus_ablaq: from the roofs and the plane every
@@ -32,7 +38,7 @@ static func materials(data: Dictionary) -> Dictionary:
 	# patches than before (Dec 13: they read as camouflage) and is greyer out of the sun.
 	return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.89, 0.8), "large_sandstone_blocks_01", 0.0, 0.12, Color(0.92, 0.9, 0.86), 0.75, 0.9), 0.75, 0.45),
 		"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7), 0.75, 0.35),
-		"ground": "cobblestone_square"}
+		"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 
 
 ## The walls aged: their stone's relief darker in its joints out of the sun (ao, 0.5 by default)

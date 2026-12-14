@@ -19,3 +19,5 @@
 - **Beirut foch and emir_bechir are still over a million primitives** at street level; foch did not change with the facade reach, so its cost is elsewhere (next to measure).
 - **Levant balcony and window shadows are drawn only near (Dec 14):** within 90 m of each 100 m facade chunk's middle. Moving down a street, a far balcony's shadow may appear; not visible in the shots, not checked on a phone (NOT VERIFIED). Beirut emir_bechir is still about 1.0M primitives (dense near facades, parked cars about 144k).
 - **Open-ground barriers (Dec 14):** about 590 pairs in Amman and 630 in Beirut; the white barriers read faint on the overexposed ground, and a wide lot full of the same barrier can look repetitive. Not checked in a full match with bots (NOT VERIFIED); every pair stands at least the street's half width plus 3.2 m off its middle line.
+
+- Levant street paving and pavements stay bright in full sun: their tint is in city_map `_streets` (Baghdadi-only hook). Damascene hook proposed to the lead (2026-12-14). Phone look NOT VERIFIED.

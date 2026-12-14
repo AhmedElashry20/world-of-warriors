@@ -76,3 +76,8 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
   - Beirut 86,800 → 14,736 m2, largest 14,880 → 736 m2.
 - About 590 barrier pairs in Amman and 630 in Beirut, drawn with the street cover's barriers: -19 to +17 draw calls a view, street-view maximum 302. Mixed groups (sandbags, crates, barrels) cost up to +45 draw calls and were not used.
 - Facade shadow reach 60 m and 75 m were measured (emir_bechir 1.04M → 0.70M and 0.89M) and rejected: a building just across a chunk corner loses its shadows. 90 m stays.
+
+### Levant ground tint (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED (tests below). DamasceneStyle.materials returns ground_tint Color(0.74,0.69,0.61) and ground_sand 0.2 for damascus, amman, beirut.
+- Bottom-of-frame ground luminance: Amman open_lot 208→186, cover_plaza 205→202; Beirut cover_parlement 175→162, open_downtown 209→186. Draw calls and primitives unchanged.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part7.md
