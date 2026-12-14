@@ -129,3 +129,10 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
 - Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
 - No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
+
+## Soldiers (feature/soldiers)
+
+- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Not changed yet.
+- Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
+- The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
+- No phone frame times for any of this: cloud renders only.

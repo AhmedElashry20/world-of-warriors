@@ -135,3 +135,18 @@ Done and tested:
 Not done yet:
 - Frame times on a real phone: this cloud box renders in software GL at a flat ~133 ms a frame, so only the load (primitives, draw calls) is measured here.
 - PBR concrete / metal / asphalt materials with normal maps for the non-glass looks; cover and sightline review of the landing spots.
+
+## Soldiers: outfits, wardrobe, lobby idle — branch feature/soldiers
+
+Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl3), 1280x720, cloud software GL: load measured (draw calls, primitives), no phone frame times.
+
+| Item | Status | Evidence |
+|---|---|---|
+| City camo by default (desert: Riyadh, Olaya, Jeddah, Al-Hamra, Dubai, Deira, Abu Dhabi, Khartoum, Tripoli, Baghdad; urban: Cairo, Downtown, Beirut, Damascus, Amman, Algiers) | TESTING (NOT VERIFIED on phone) | 2cafd64a; `Outfits.CITY_CAMO`, `Outfits.worn`; test_city_camo_and_whole_outfits |
+| Wardrobe: whole sets (military, tactical, urban ops, jacket + jeans, street, shemagh) + a face slot (red / white shemagh, woven pattern) | TESTING (NOT VERIFIED on phone) | 2cafd64a; `main_menu._fill_sets`; test_shemagh_woven; render `world-of-warriors-renders/soldiers/outfits_city_tactical_civilian.jpg` |
+| Helmet and vest on top when looted | TESTING | existing `NimrModel.set_kit` (helmet 0 shows the face mask, vest 0 the shirt) |
+| Bots in matching variety (40% city military, the rest a random set) | TESTING | `Outfits.for_seed` |
+| Lobby soldier alive: upright easy stance, rifle across the body; 30 s idle (weight shift, glances, rifle check, rifle on the back with arms folded, talking) | TESTING (NOT VERIFIED on phone) | 13e61a92, 47a81a84; `SoldierModel.lobby_idle(t, variant)`; tests/unit/test_lobby_idle.gd; renders `soldiers/lobby_idle.jpg`, `soldiers/lobby_squad.jpg` |
+| Squad of four side by side, each out of step | TESTING | `lobby_idle` variant 0..3 (phases 0 / 11 / 4.5 / 19 s, own sway, own manner) |
+
+Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).

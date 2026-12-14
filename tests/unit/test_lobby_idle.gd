@@ -4,7 +4,7 @@ extends TestCase
 
 
 func test_idle_cycle() -> void:
-		var still: Dictionary = SoldierModel.lobby_beat(-1.0)
+	var still: Dictionary = SoldierModel.lobby_beat(-1.0)
 	check(bool(still["armed"]) and float(still["pose"]) == 0.0 and float(still["side"]) == 0.0, "a line-up stands still at ease")
 	check(is_equal_approx(float(still["raised"]), SoldierModel.LOBBY_EASE_RAISED), "the rifle held across the body at ease")
 	# The weight from leg to leg standing.
