@@ -85,6 +85,31 @@ static func _add_wide(img: Image) -> AtlasTexture:
 	a.region = Rect2(at, img.get_size())
 	return a
 
+
+## A white triangle pointing up, twice as wide as tall, on the sheet (part 57): the compass's
+## heading marker, tinted, in place of draw_colored_polygon (a draw call of its own on the
+## phone). Its edges are smoothed by sampling each pixel 4 x 4.
+static func tri() -> Texture2D:
+	if _got.has("tri"):
+		return _got["tri"]
+	var w := 32
+	var h := 16
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var hit := 0
+			for sy in 4:
+				for sx in 4:
+					var px := x + (sx + 0.5) / 4.0
+					var py := y + (sy + 0.5) / 4.0
+					# Inside when within the half width reached at this depth (none at the point on top, full at the base).
+					if absf(px - w * 0.5) <= (w * 0.5) * (py / h):
+						hit += 1
+			img.set_pixel(x, y, Color(1, 1, 1, hit / 16.0))
+	var a: Texture2D = _add_image(img)
+	_got["tri"] = a
+	return a
+
 ## A white disc with a soft edge, on the sheet (part 52): drawn tinted in place of draw_circle,
 ## whose every disc is a draw call of its own on the phone, while pictures from one sheet go
 ## together (the minimap's loot and squad dots cost it about 40 calls on the ground).

@@ -50,3 +50,16 @@ func test_wide_weapon_picture_on_the_sheet() -> void:
 	var small_cell := IconAtlas.disc() as AtlasTexture
 	if small_cell:
 		check(not a.region.intersects(small_cell.region), "clear of the small pictures")
+
+
+func test_triangle_points_up() -> void:
+	var t := IconAtlas.tri()
+	check(t != null and IconAtlas.tri() == t, "one triangle, the same each time")
+	if IconAtlas.sheet() == null or not (t is AtlasTexture):
+		return
+	var reg := Rect2i((t as AtlasTexture).region)
+	var img: Image = IconAtlas._img
+	check(reg.size == Vector2i(32, 16), "twice as wide as tall: %s" % reg)
+	check(img.get_pixelv(reg.position + Vector2i(16, 14)).a > 0.9, "solid at the base's middle")
+	check(img.get_pixelv(reg.position + Vector2i(1, 1)).a < 0.1, "clear in a top corner")
+	check(img.get_pixelv(reg.position + Vector2i(1, 15)).a > 0.5, "reaching the base's corner")

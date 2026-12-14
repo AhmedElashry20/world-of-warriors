@@ -99,7 +99,8 @@ func _draw() -> void:
 	var first := int(ceil((h - SPAN * 0.5) / 5.0)) * 5
 	var deg := first
 	# The ticks first, the letters and numbers after: a line between two words broke the batch
-	# (each word its own draw call, 20 for the band before 2026-12-12).
+	# (each word its own draw call, 20 for the band before 2026-12-12). The ticks are thin rects
+	# (part 57), going down with the band behind them and the gunfire marks.
 	var words: Array = []
 	while deg <= h + SPAN * 0.5:
 		var x := mid + (deg - h) * per_deg
@@ -108,19 +109,19 @@ func _draw() -> void:
 		var d := posmod(deg, 360)
 		var col := Color(1, 1, 1, 0.9 * a)
 		if d % 45 == 0:
-			draw_line(Vector2(x, 2), Vector2(x, 12), col, 2.0)
+			draw_rect(Rect2(x - 1.0, 2, 2.0, 10), col)
 			var text := tr(WINDS[d])
 			var size := 15 if d % 90 == 0 else 12
 			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var c := Color(1.0, 0.82, 0.45, a) if d == 0 else col
 			words.append([Vector2(x - w * 0.5, 27), text, size, c])
 		elif d % 15 == 0:
-			draw_line(Vector2(x, 2), Vector2(x, 9), col, 1.5)
+			draw_rect(Rect2(x - 0.75, 2, 1.5, 7), col)
 			var num := Loc.num(d)
 			var w := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 			words.append([Vector2(x - w * 0.5, 25), num, 11, Color(1, 1, 1, 0.6 * a)])
 		else:
-			draw_line(Vector2(x, 2), Vector2(x, 6), Color(1, 1, 1, 0.5 * a), 1.0)
+			draw_rect(Rect2(x - 0.5, 2, 1.0, 4), Color(1, 1, 1, 0.5 * a))
 		deg += 5
 	# Objectives on the band at their bearing: Domination's flags (the holders' colours) and an
 	# operation's supply drop (red).
@@ -171,7 +172,12 @@ func _draw() -> void:
 		words.append([Vector2(wx - dw * 0.5, HEIGHT + 31), dl, 11, HudMinimap.WAYPOINT])
 	_draw_gunfire(p, h, mid, per_deg)
 	# The heading itself, under a marker in the middle.
-	draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))
+	# (From the HUD's sheet, part 57: the polygon was a draw call of its own on the phone.)
+	var tri := IconAtlas.tri()
+	if tri:
+		draw_texture_rect(tri, Rect2(mid - 6, HEIGHT + 1, 12, 6), false, Color(1.0, 0.82, 0.45))
+	else:
+		draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))
 	var hd := Loc.num(roundi(h) % 360)
 	var hw := font.get_string_size(hd, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	words.append([Vector2(mid - hw * 0.5, HEIGHT + 19), hd, 12, Color(1, 1, 1, 0.85)])
