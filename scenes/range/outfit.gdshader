@@ -10,6 +10,19 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float roughness = 1.0;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap, repeat_disable;
+// How the cloth takes the light, as NimrModel.LOOK gives its plain material: the normal map's
+// depth, how much it shines, its sheen at the edges and how much shade its folds keep in the sun.
+uniform float normal_depth = 1.0;
+uniform float specular = 0.5;
+uniform float rim = 0.0;
+uniform float rim_tint = 0.5;
+uniform float ao_light = 0.0;
+// The shade side: how much of the baked AO darkens the sky's fill (all of it, with the dark cloth,
+// left a soldier out of the sun near black against the walls in the same shade, Dec 13; the
+// walls keep part of theirs too, building.gdshader ao_strength), and a little of the cloth's own
+// colour as the light bounced up off the sunlit street and walls.
+uniform float ao_strength = 0.55;
+uniform float shade_lift = 0.12;
 // 0: the gradient map above (the Rocketbox uniform's grey print); 1: a print laid over a plain
 // cloth (NIMR's olive garments, one material each): our own blobs (print_blobs.png) pick one of
 // the four stops, the cloth's own brightness shades it (folds, seams, pockets). `print_amount`
@@ -63,7 +76,7 @@ vec3 band(vec3 s[4], float p) {
 
 void fragment() {
 	vec3 rgb = texture(albedo_tex, UV).rgb;
-	AO = texture(ao_tex, UV).r;
+	AO = mix(1.0, texture(ao_tex, UV).r, ao_strength);
 	if (mode == 1) {
 		vec3 outp = rgb;
 		if (on.x > 0.5) {
@@ -99,5 +112,11 @@ void fragment() {
 		ALBEDO = to_linear(outc);
 	}
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_depth;
+	SPECULAR = specular;
+	RIM = rim;
+	RIM_TINT = rim_tint;
+	AO_LIGHT_AFFECT = ao_light;
 	ROUGHNESS = texture(rough_tex, UV).r * roughness;
+	EMISSION = ALBEDO * shade_lift;
 }

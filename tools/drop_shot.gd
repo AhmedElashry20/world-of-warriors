@@ -2,9 +2,11 @@ extends Node
 ## The drop as the player sees himself (from behind and above: NetPlayer._place_tpp_camera) in a
 ## combat operation: out of the plane, falling free, under the canopy:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=cairo --wow-match=op --wow-drop-shots=<dir>[,name]
-## drop_<name>_aboard.png (the view aboard), _door_1 and _door_2 (0.35 and 0.9 s out of the door),
+## drop_<name>_aboard.png (the view aboard, in the hold), _opening and _open (the rear doors
+## opening, then open with the jump light green), _run (running down the hold), _door_1 and _door_2 (0.35 and 0.9 s out of the door),
 ## drop_<name>_free_1.png and _free_2.png (1.5 and 3.5 s after leaving the plane, looking down a
-## little), drop_<name>_chute.png (2 s under the canopy). The graphics tier is fixed for the run.
+## little), drop_<name>_chute.png (2 s under the canopy). The graphics tier is fixed for the run
+## (--wow-gfx=N, medium by default).
 
 var _dir := ""
 var _name := "now"
@@ -17,7 +19,7 @@ func _ready() -> void:
 		_name = arg[1]
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Settings.auto_graphics = false
-	Settings.graphics = Quality.MEDIUM
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", Quality.MEDIUM)), 0, 3)
 	_run.call_deferred()
 
 
@@ -52,7 +54,20 @@ func _run() -> void:
 	print("DROP in the plane: %s after %.1f s" % [me.in_plane, waited])
 	await get_tree().create_timer(3.0).timeout
 	await _shot("aboard")
+	# The rear doors opening on the way in (Range.plane_door), then open with the jump light green.
+	while r.plane_door() < 0.45:
+		await get_tree().process_frame
+	await _shot("opening")
+	while r.plane_seconds() < 1.5:
+		await get_tree().process_frame
+	await _shot("open")
 	jump[0] = true
+	waited = 0.0
+	while me.in_plane and me.plane_run < NetPlayer.PLANE_RUN * 0.55 and waited < 20.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	if me.in_plane:
+		await _shot("run")
 	waited = 0.0
 	while not me.freefall and waited < 20.0:
 		await get_tree().process_frame

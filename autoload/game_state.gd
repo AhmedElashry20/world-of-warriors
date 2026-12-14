@@ -266,6 +266,18 @@ func _ready() -> void:
 			var knocked_shot: Node = load("res://tools/knocked_shot.gd").new()
 			knocked_shot.name = "KnockedShot"
 			add_child.call_deferred(knocked_shot)
+		if cli.has("swim-shots"):
+			var swim_shot: Node = load("res://tools/swim_shot.gd").new()
+			swim_shot.name = "SwimShot"
+			add_child.call_deferred(swim_shot)
+		if cli.has("fists-shots"):
+			var fists_shot: Node = load("res://tools/fists_shot.gd").new()
+			fists_shot.name = "FistsShot"
+			add_child.call_deferred(fists_shot)
+		if cli.has("kit-shots"):
+			var kit_shot: Node = load("res://tools/kit_shot.gd").new()
+			kit_shot.name = "KitShot"
+			add_child.call_deferred(kit_shot)
 		if cli.has("lod-shots"):
 			var lod_shot: Node = load("res://tools/lod_look_shot.gd").new()
 			lod_shot.name = "LodShot"

@@ -538,15 +538,30 @@ static var _roshan_tools := {}
 ## cream (brick_tint over the shader's grey 0.88), so they read as a soft coral-limestone mottling; the
 ## faces looking up a warm grey (ROOF, roof_tint; the proxies' far roofs the same, CityMap._sky_roof).
 const PATCH_METRES := 4.2
-const PATCH_SHIFT := 0.045
+const PATCH_SHIFT := 0.07
 ## How far a patch goes to the stone (building.gdshader's `worn`, 1: all the way): the rest is the
 ## plaster's, so a patch's edge is a soft shift of shade, not a hard line.
-const PATCH_DEPTH := 0.6
+const PATCH_DEPTH := 0.45
 const CORAL := Vector3(1.2, 1.22, 1.2)
-## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink).
-const CREAM := Color(0.97, 0.94, 0.84)
+## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink;
+## and Color(0.97, 0.94, 0.84) on the lime-washed plaster still read a cold lilac grey under the
+## sky, 2026-12-13).
+const CREAM := Color(1.12, 1.0, 0.76)
 const ROOF := Vector3(0.8, 0.78, 0.74)
 static var _walled := {}
+## The walls' plaster (Ahmed on his phone, v14, Dec 13: graphics 4/10; the walls a grey-and-white
+## camouflage print): the smooth plaster (grey_plaster_03) lime-washed part way (building.gdshader's
+## `whitewash`, its relief kept) to the warm cream of Al-Balad's lime, not the rough white set, whose
+## scan is flaked with dark patches all over. 1k, as the lead's rule (the 2k sets were twice the
+## memory and upload on the phone for no difference at street level).
+const LIME := 0.3
+
+
+## Jeddah's walls, stone and ground (CityMap._style_materials).
+static func materials() -> Dictionary:
+	return {"wall": walled(MapKit.building("grey_plaster_03", 2.0, "1k", CREAM, "plaster_stone_wall_02", LIME), true),
+		"stone": walled(MapKit.building("plaster_stone_wall_02", 2.1, "1k", Color(0.95, 0.92, 0.86)), false),
+		"ground": "cobblestone_square"}
 ## The walls the shops were put on (by _wall_key of the wall's middle): no footing, pipe or
 ## litter in front of their bays.
 static var _shop_walls := {}
@@ -1650,7 +1665,7 @@ const SHOP_REACH := 6.0
 const BAY_W := 3.0
 const BAY_H := 2.55
 ## (Out from the wall far enough to stand in front of a ground-floor window's frame and shutters.)
-const BAY_OUT := 0.2
+const BAY_OUT := 0.32
 ## Of the shop walls, this share in a hundred has shops (the rest stay plain houses).
 const SHOP_WALLS := 70
 ## Of the bays, this share in a hundred is shut (it is a city at war).
@@ -1659,6 +1674,9 @@ const SHUTTER_TEX := "res://assets/textures/corrugated_iron/corrugated_iron_diff
 const SHUTTER_COLOURS := [Color(0.36, 0.52, 0.42), Color(0.3, 0.45, 0.58), Color(0.62, 0.62, 0.6),
 	Color(0.55, 0.36, 0.24), Color(0.75, 0.72, 0.62), Color(0.42, 0.5, 0.3)]
 const SHOP_DARK := Color(0.34, 0.29, 0.24)
+const SHUTTER_NORMAL := "res://assets/textures/corrugated_iron/corrugated_iron_nor_gl_1k.jpg"
+## The signs Jeddah's shops pick from (the atlas's ninth names Riyadh: not hung here).
+const SIGN_PICKS := [0, 1, 2, 3, 4, 5, 6, 7, 9]
 const COUNTER := Color(0.36, 0.25, 0.16)
 const SIGN_ATLAS := "res://assets/ui/street/hijazi_sign_atlas.jpg"
 ## Each sign's place in SIGN_ATLAS and its width over its height (tools/assets/hijazi_sign_atlas.py).
@@ -1784,15 +1802,20 @@ static func _shopfronts(map: Node, level: int) -> Array:
 				_flat_quad(st_shut, [wall0 - d3 * w * 0.5, base - d3 * w * 0.5, base - d3 * w * 0.5 + Vector3(0, BAY_H, 0), wall0 - d3 * w * 0.5 + Vector3(0, BAY_H, 0)], -d3, col.darkened(0.35))
 				_flat_quad(st_shut, [wall0 + d3 * w * 0.5, base + d3 * w * 0.5, base + d3 * w * 0.5 + Vector3(0, BAY_H, 0), wall0 + d3 * w * 0.5 + Vector3(0, BAY_H, 0)], d3, col.darkened(0.35))
 				if shut:
-					# The shutter: its slats across (the sheet's ridges turned level).
-					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H, o3, col,
-						Vector2(0.0, 0.0), Vector2(BAY_H * 0.8, w * 0.8), true)
+					# The shutter: its slats across (the sheet's ridges turned level), darker and
+					# dirtier low down where feet and the street reach it.
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, GRIME_H, BAY_H, o3, col,
+						Vector2(GRIME_H * 0.8, 0.0), Vector2((BAY_H - GRIME_H) * 0.8, w * 0.8), true)
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, GRIME_H, o3, col.darkened(0.28),
+						Vector2(0.0, 0.0), Vector2(GRIME_H * 0.8, w * 0.8), true)
+					_shutter_fittings(st_shut, base, d3, o3, w, h)
 				else:
 					# Rolled up: the dark shop behind, the shutter's lowest slats showing at the top.
-					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H - 0.35, o3, SHOP_DARK,
-						Vector2(0.0, 0.0), Vector2(BAY_H * 0.8, w * 0.8), true)
+					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H - 0.35, o3, SHOP_DARK.darkened(0.25),
+						Vector2(0.01, 0.01), Vector2.ZERO, false)
 					# A counter across the front, as the shops of the souq set their goods on.
-					_box_on_wall(st_shut, base, d3, o3, w - 0.2, 0.4, 0.85, COUNTER)
+					_box_on_wall(st_shut, base, d3, o3, w - 0.2, 0.4, 0.85, COUNTER, true)
+					_shop_inside(st_shut, base, d3, o3, w, h)
 					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, BAY_H - 0.35, BAY_H, o3, col,
 						Vector2(0.0, 0.0), Vector2(0.3, w * 0.8), true)
 				# The roll's box over the bay.
@@ -1800,7 +1823,7 @@ static func _shopfronts(map: Node, level: int) -> Array:
 				bays += 1
 				# A sign over an open shop, and over some shut ones (the shop is still there).
 				if not shut or h % 3 == 0:
-					var pick := (h / 7) % SIGN_UV.size()
+					var pick: int = SIGN_PICKS[(h / 7) % SIGN_PICKS.size()]
 					var sw := minf(w, 2.6)
 					var sh := minf(sw / float(SIGN_ASPECT[pick]), 0.9)
 					sw = sh * float(SIGN_ASPECT[pick])
@@ -1824,6 +1847,9 @@ static func _shopfronts(map: Node, level: int) -> Array:
 	shut_mat.albedo_texture = load(SHUTTER_TEX)
 	shut_mat.roughness = 0.7
 	shut_mat.metallic = 0.3
+	shut_mat.normal_enabled = true
+	shut_mat.normal_texture = load(SHUTTER_NORMAL)
+	shut_mat.normal_scale = 1.4
 	var sign_mat := StandardMaterial3D.new()
 	sign_mat.albedo_texture = load(SIGN_ATLAS)
 	sign_mat.roughness = 0.85
@@ -1831,6 +1857,8 @@ static func _shopfronts(map: Node, level: int) -> Array:
 		for j in 2:
 			var st: SurfaceTool = tools[key][j]
 			st.generate_normals()
+			if j == 0:
+				st.generate_tangents()
 			var mi := MeshInstance3D.new()
 			mi.name = "HijaziShops_%s_%d_%d" % [["shutters", "signs"][j], key.x, key.y]
 			mi.mesh = st.commit()
@@ -1878,12 +1906,17 @@ static func _wall_quad(st: SurfaceTool, a: Vector3, b: Vector3, y0: float, y1: f
 
 
 ## A small box against a wall: centred along it at `c` (its bottom), `w` long, `deep` out, `tall` high.
-static func _box_on_wall(st: SurfaceTool, c: Vector3, d: Vector3, o: Vector3, w: float, deep: float, tall: float, col: Color) -> void:
+static func _box_on_wall(st: SurfaceTool, c: Vector3, d: Vector3, o: Vector3, w: float, deep: float, tall: float, col: Color,
+		plain := false) -> void:
 	var a := c - d * w * 0.5
 	var b := c + d * w * 0.5
 	var f := o * deep
-	# Front, top, two ends (its back is the wall).
-	_wall_quad(st, a + f, b + f, 0.0, tall, o, col, Vector2.ZERO, Vector2(0.3, w * 0.8), true)
+	# Front, top, two ends (its back is the wall). (`plain`: no grain of the mesh's texture on its
+	# front, one texel of it all over, as a wooden counter in the shutters' mesh.)
+	if plain:
+		_wall_quad(st, a + f, b + f, 0.0, tall, o, col, Vector2(0.01, 0.01), Vector2.ZERO, false)
+	else:
+		_wall_quad(st, a + f, b + f, 0.0, tall, o, col, Vector2.ZERO, Vector2(0.3, w * 0.8), true)
 	_flat_quad(st, [a + Vector3(0, tall, 0), b + Vector3(0, tall, 0), b + f + Vector3(0, tall, 0), a + f + Vector3(0, tall, 0)], Vector3.UP, col.lightened(0.1))
 	_flat_quad(st, [a, a + f, a + f + Vector3(0, tall, 0), a + Vector3(0, tall, 0)], -d, col)
 	_flat_quad(st, [b, b + f, b + f + Vector3(0, tall, 0), b + Vector3(0, tall, 0)], d, col)
@@ -2118,6 +2151,9 @@ static func _facades(map: Node, level: int) -> Array:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.8
+	# (Both faces drawn, as the roof props' material: the same shader then, one compile fewer on the
+	# phone, where each new one is a hitch the first time it comes into view; 2026-12-13.)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
 		st.generate_normals()
@@ -2401,3 +2437,76 @@ const PARK_MIN_W := 7.0
 
 static func parks_on(street: Dictionary) -> bool:
 	return String(street.get("kind", "")) in PARK_KINDS and float(street.get("width", 0.0)) >= PARK_MIN_W
+
+
+# --- Shops at arm's length ---------------------------------------------------------------------
+# A shut shop: its shutter's ridges (the sheet's normal map), the guide rails it runs in, the
+# bottom bar and two padlocks, grime low down. An open one: its strip light, two shelves of
+# goods behind the counter, goods on the counter and, at some, things hung from the roll box.
+# All in the shutters' own mesh (no draw call of its own).
+
+const GRIME_H := 0.45
+const RAIL := Color(0.3, 0.3, 0.29)
+const LOCK := Color(0.62, 0.52, 0.28)
+const SHOP_LIGHT := Color(1.0, 0.97, 0.88)
+const SHELF := Color(0.46, 0.4, 0.33)
+const GOODS := [Color(0.85, 0.2, 0.15), Color(0.95, 0.75, 0.2), Color(0.2, 0.45, 0.75), Color(0.9, 0.9, 0.86),
+	Color(0.3, 0.6, 0.3), Color(0.75, 0.45, 0.2), Color(0.55, 0.3, 0.55), Color(0.95, 0.55, 0.6), Color(0.4, 0.3, 0.22)]
+const HANG_SHARE := 3
+
+
+static func _shutter_fittings(st: SurfaceTool, base: Vector3, d: Vector3, o: Vector3, w: float, h: int) -> void:
+	# The rails up each side.
+	for s: float in [-1.0, 1.0]:
+		_box_on_wall(st, base + d * s * (w * 0.5 - 0.03) - o * 0.02, d, o, 0.06, 0.06, BAY_H, RAIL)
+	# The bottom bar, and the two padlocks through it into the ground's hasps.
+	_box_on_wall(st, base, d, o, w - 0.08, 0.035, 0.07, RAIL.darkened(0.2))
+	for s2: float in [-1.0, 1.0]:
+		var at := base + d * s2 * (w * 0.5 - 0.35) + o * 0.035
+		_box_on_wall(st, at, d, o, 0.09, 0.04, 0.1, LOCK.darkened(float(h % 3) * 0.15))
+		_box_on_wall(st, at + Vector3(0, 0.1, 0) + o * 0.01, d, o, 0.05, 0.015, 0.04, Color(0.55, 0.55, 0.55))
+	# A handle across the middle low down, to pull it down by.
+	_box_on_wall(st, base + Vector3(0, 0.95, 0), d, o, 0.3, 0.04, 0.03, RAIL)
+
+
+static func _shop_inside(st: SurfaceTool, base: Vector3, d: Vector3, o: Vector3, w: float, h: int) -> void:
+	# The strip light under the roll box.
+	_wall_quad(st, base - d * w * 0.4 + o * 0.01, base + d * w * 0.4 + o * 0.01, BAY_H - 0.5, BAY_H - 0.44, o, SHOP_LIGHT,
+		Vector2(0.01, 0.01), Vector2.ZERO, false)
+	# Two shelves, each with a row of goods standing on it.
+	var count := maxi(3, floori((w - 0.3) / 0.24))
+	for row in 2:
+		var y := 1.12 + row * 0.55
+		_box_on_wall(st, base + Vector3(0, y - 0.035, 0), d, o, w - 0.12, 0.2, 0.035, SHELF, true)
+		for k in count:
+			var gh := posmod(h / (k + 3) + row * 7 + k * 13, 97)
+			if gh % 6 == 0:
+				continue
+			var col: Color = GOODS[gh % GOODS.size()]
+			var gw := (w - 0.3) / count * 0.82
+			var tall := 0.16 + float(gh % 5) * 0.05
+			var c := base + d * (-(w - 0.3) * 0.5 + (k + 0.5) * (w - 0.3) / count) + Vector3(0, y, 0) + o * 0.02
+			_wall_quad(st, c - d * gw * 0.5 + o * 0.14, c + d * gw * 0.5 + o * 0.14, 0.0, tall, o, col,
+				Vector2(0.01, 0.01), Vector2.ZERO, false)
+			_flat_quad(st, [c - d * gw * 0.5 + Vector3(0, tall, 0), c + d * gw * 0.5 + Vector3(0, tall, 0),
+				c + d * gw * 0.5 + o * 0.14 + Vector3(0, tall, 0), c - d * gw * 0.5 + o * 0.14 + Vector3(0, tall, 0)], Vector3.UP, col.lightened(0.1))
+	# On the counter: crates or piles of what the shop sells.
+	var crates := clampi(floori(w / 0.7), 1, 3)
+	for k2 in crates:
+		var gh2 := posmod(h / (k2 + 11), 89)
+		var col2: Color = GOODS[gh2 % GOODS.size()]
+		var c2 := base + d * (-(w - 0.6) * 0.5 + (k2 + 0.5) * (w - 0.6) / crates) + Vector3(0, 0.85, 0) + o * 0.06
+		_box_on_wall(st, c2, d, o, 0.5, 0.3, 0.12, Color(0.5, 0.38, 0.24), true)
+		_box_on_wall(st, c2 + Vector3(0, 0.12, 0) + o * 0.02, d, o, 0.44, 0.26, 0.06, col2, true)
+	# At some, a row of things hung from the roll box: bags, clothes, pots.
+	if h % HANG_SHARE == 0:
+		var hangs := maxi(2, floori(w / 0.42))
+		for k3 in hangs:
+			var gh3 := posmod(h / (k3 + 5) + k3 * 31, 83)
+			var col3: Color = GOODS[gh3 % GOODS.size()]
+			var c3 := base + d * (-(w - 0.4) * 0.5 + (k3 + 0.5) * (w - 0.4) / hangs) + o * 0.32
+			var tall3 := 0.35 + float(gh3 % 4) * 0.08
+			_wall_quad(st, c3 - d * 0.14, c3 + d * 0.14, BAY_H - 0.08 - tall3, BAY_H - 0.08, o, col3,
+				Vector2(0.01, 0.01), Vector2.ZERO, false)
+			_wall_quad(st, c3 - d * 0.14, c3 + d * 0.14, BAY_H - 0.08 - tall3, BAY_H - 0.08, -o, col3.darkened(0.2),
+				Vector2(0.01, 0.01), Vector2.ZERO, false)

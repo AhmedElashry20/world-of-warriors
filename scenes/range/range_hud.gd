@@ -501,7 +501,7 @@ func _on_hit(head: bool, killed: bool) -> void:
 	_hit_t = HITMARK_TIME
 	_hit_head = head
 	_hit_kill = killed
-	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -3.0 if killed else -6.0)
+	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
 		_center.text = tr("range.kill")
 		_notice_t = 1.2
@@ -845,6 +845,9 @@ func _process_timed(dt: float) -> void:
 		var drop := drop_state(session.local_player)
 		session.touch.dropping = drop
 		session.touch.drop_word = drop_word(drop, session.local_player.height_over_ground() if drop == "fall" else 0.0)
+		# Aboard, the jump only once the ramp is down, and not again while running down the hold.
+		if drop == "plane" and (not session.local_player.ramp_down or session.local_player.plane_run > 0.0):
+			session.touch.drop_word = ""
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -904,7 +907,9 @@ func _process_timed(dt: float) -> void:
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
 			# (On a phone the big Jump button says it.)
-			_prompt.text = "" if session.touch else Loc.fmt("range.plane_jump", {"key": _key("Space")})
+			# (Only once the ramp is down, and not again running down the hold.)
+			var can_jump: bool = p.ramp_down and p.plane_run <= 0.0
+			_prompt.text = "" if session.touch or not can_jump else Loc.fmt("range.plane_jump", {"key": _key("Space")})
 		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
 		elif p.freefall:
 			var below := p.height_over_ground()
@@ -1060,6 +1065,7 @@ func toggle_view() -> void:
 	var p: NetPlayer = session.local_player
 	if p:
 		p.set_third_person(not p.third_person)
+		Settings.set_value("third_person", p.third_person)
 
 
 ## The whole map on the right half of the screen, or back to the corner (the map button, or M).
@@ -1295,9 +1301,11 @@ func _draw_overlay() -> void:
 	if _hit_t > 0.0:
 		var t := _hit_t / HITMARK_TIME
 		var col := Color(1.0, 0.25, 0.2, t) if _hit_kill else (Color(1.0, 0.85, 0.3, t) if _hit_head else Color(1, 1, 1, t))
-		var inner := 6.0 + (1.0 - t) * 4.0
-		var outer := inner + (13.0 if _hit_kill else 9.0)
-		var width := 3.0 if _hit_kill or _hit_head else 2.0
+		# (Larger on a phone's screen: at 2400x1080 the v14 marks were too small to feel, Dec 13.)
+		var k := maxf(1.0, _crosshair.size.y / 720.0) * (1.35 if DisplayServer.is_touchscreen_available() else 1.0)
+		var inner := (6.0 + (1.0 - t) * 4.0) * k
+		var outer := inner + (13.0 if _hit_kill else 9.0) * k
+		var width := (3.0 if _hit_kill or _hit_head else 2.0) * k
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var n := d.normalized()
 			_crosshair.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, 0.4 * t), width + 2.0)

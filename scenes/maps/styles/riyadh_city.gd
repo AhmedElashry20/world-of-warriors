@@ -25,12 +25,43 @@ static func grow(city_name: String, data: Dictionary) -> void:
 		if i >= 0 and i < streets.size():
 			(streets[i] as Dictionary)["pts"] = corners[k]
 	streets.append_array(g["streets"])
+	_modern_walls(data["buildings"])
 	(data["buildings"] as Array).append_array(g["buildings"])
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
 	data["lots"] = g.get("lots", {})
 	data["palm_cell"] = PALM_CELL
+	# Riyadh's parked cars: white above all, then silver, pearl, beige and black, hardly a bright
+	# one; and pickups (the Hilux and its like) one car in three, not one in four.
+	data["car_paints"] = CAR_PAINTS
+	data["pickup_in"] = 3
 	data["grown"] = true
+
+
+## Old Riyadh's heart, Al-Masmak to the Imam Turki mosque: its houses keep the Najdi mud plaster
+## (the Qasr al-Hukm quarter is built so today). Past it, Al-Batha, Imam Turki Street's east end and
+## the rest are 1970s and 80s concrete under cream or white paint and limestone cladding, and the
+## real map's houses there take those finishes too (the owner, Dec 13, played v14: "the graphics a
+## little weak"; the whole fighting area had come out one orange mud, Al-Batha's blocks included).
+const OLD_HEART := Vector2(-78.0, -53.0)
+const OLD_HEART_R := 330.0
+## Their shares, out of 100: cream, white, then stone.
+const MODERN_SHARES := [55, 80]
+
+
+static func _modern_walls(buildings: Array) -> void:
+	for b: Dictionary in buildings:
+		if b.has("look") or String(b.get("kind", "")) not in ["house", "commercial"]:
+			continue
+		var c := Vector2.ZERO
+		for q: Array in b["poly"]:
+			c += Vector2(q[0], q[1])
+		c /= (b["poly"] as Array).size()
+		if c.distance_to(OLD_HEART) < OLD_HEART_R and int(b.get("levels", 1)) < 4:
+			continue
+		var r := posmod(hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0))), 100)
+		b["look"] = "cream" if r < MODERN_SHARES[0] else ("white" if r < MODERN_SHARES[1] else "stone")
+		b["painted"] = true
 
 
 ## The wall finish of a grown building ("look" in its entry): modern Riyadh's cream plaster on the
@@ -38,14 +69,33 @@ static func grow(city_name: String, data: Dictionary) -> void:
 ## assets/textures, so nothing new on the phone). "mud" or an unknown look keeps `mat`, the
 ## district's own Najdi mud plaster.
 static func look(name: String, mat: Material) -> Material:
+	if _looks.has(name):
+		return _looks[name]
+	var m: Material = null
 	match name:
 		"cream":
-			return MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.9, 0.76))
+			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.9, 0.76))
 		"white":
-			return MapKit.building("white_rough_plaster", 1.8, "1k", Color(1.0, 0.95, 0.86))
+			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 1.0, 0.97))
 		"stone":
-			return MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
-	return mat
+			m = MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
+	if m == null:
+		return mat
+	# Forty years of sun and the odd rain on painted concrete: dark runs under every sill and ledge,
+	# longer than on the mud, the street's dust higher up the wall and a deeper shadow where it meets
+	# the pavement. (A copy of MapKit's material with its own settings: the same shader, nothing more
+	# to compile on the phone and no triangle more.)
+	m = m.duplicate()
+	(m as ShaderMaterial).set_shader_parameter("streaks", 0.3 if name == "stone" else 0.5)
+	(m as ShaderMaterial).set_shader_parameter("streak_run", 2.4)
+	(m as ShaderMaterial).set_shader_parameter("grime_height", 1.6)
+	(m as ShaderMaterial).set_shader_parameter("contact", 0.32)
+	(m as ShaderMaterial).set_shader_parameter("ao_strength", 0.7)
+	_looks[name] = m
+	return m
+
+
+static var _looks := {}
 
 
 ## What a grown roof and wall carry in modern Riyadh: water tanks on steel stands (white with a blue
@@ -54,18 +104,29 @@ static func look(name: String, mat: Material) -> Material:
 ## Only on the grown buildings (they stand outside the fighting area: seen, never reached, so drawn
 ## as instances with no collision), on clients. Returns the counts (the map keeps them in `props`).
 const DISH_FACING := 0.75 * PI  # (Godot's +Z turned to the south-west: the dish looks at the sky there.)
-## How far each is drawn (m).
-const TANKS_FAR := 300.0
+## How far each is drawn (m). (The roofs further out carry their tanks simply, _roof_tops' prisms:
+## the models, 704 triangles each, went out 440 m, a third of a phone's frame on Al-Batha
+## (2026-12-13, low tier). Now they stop where the prisms take over, and so do the dishes and units.)
+const TANKS_FAR := 110.0
+## The buildings dressed: as far out as anything of theirs is drawn (the villa walls).
+const DRESS_FAR := 200.0
+## The tanks, dishes and window units in NEAR_CELL squares, each drawn NEAR_REACH further (a
+## corner of the square): their ranges are short, so a square's must be.
+const NEAR_CELL := 100.0
+const NEAR_REACH := 71.0
 ## The roof and wall props, the shutters and the signs in PROP_CELL squares (one draw a square for
 ## each kind: in 100 m ones a long street's view came to five or six of each); a square's range is
 ## measured to its middle, so each is drawn PROP_REACH further (a corner of the square).
 const PROP_CELL := 200.0
 ## The street palms' squares (CityMap._draw_palms): every avenue of the grown city has them.
 const PALM_CELL := 250.0
+const CAR_PAINTS := [Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.93, 0.93, 0.91), Color(0.9, 0.89, 0.85),
+	Color(0.72, 0.73, 0.74), Color(0.72, 0.73, 0.74), Color(0.82, 0.77, 0.66), Color(0.1, 0.1, 0.11),
+	Color(0.42, 0.44, 0.47), Color(0.26, 0.2, 0.15)]
 const PROP_REACH := 140.0
 const NO_TINTS: Array[Color] = []
-const DISHES_FAR := 200.0
-const ACS_FAR := 140.0
+const DISHES_FAR := 110.0
+const ACS_FAR := 80.0
 const WALLS_FAR := 200.0
 
 
@@ -86,12 +147,16 @@ static func dress(map: Node3D) -> Dictionary:
 	tops.merge(_lots(map))
 	if najdi:
 		tops.merge(_streets().dress(map, play))
+		tops.merge(_streets().signs(map, play))
 	for b: Dictionary in map.data["buildings"]:
-		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"]:
+		# (The grown buildings only: the real map's, painted modern since Dec 13 (_modern_walls), keep
+		# their roofs and walls as they were, the far roofs' simple tanks aside. Their units and tanks
+		# put 7% back on Al-Batha's frame.)
+		if not b.has("look") or String(b["kind"]) not in ["house", "commercial"] or b.has("painted"):
 			continue
 		var first: Array = (b["poly"] as Array)[0]
 		var off := _distance(play, Vector2(first[0], first[1]))
-		if off > TANKS_FAR + 20.0:
+		if off > DRESS_FAR + 20.0:
 			continue
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
@@ -113,7 +178,7 @@ static func dress(map: Node3D) -> Dictionary:
 		# Roofs: the tanks where _tank_spots puts them (the far roofs draw the same ones simply).
 		var reach := sqrt(foot) * 0.4
 		var placed: Array[Vector2] = []
-		if not fought:
+		if not fought and off < TANKS_FAR + 20.0:
 			for sp: Array in _tank_spots(map, poly, c, hh, foot, old):
 				var at: Vector2 = sp[0]
 				var k: int = sp[2]
@@ -164,17 +229,50 @@ static func dress(map: Node3D) -> Dictionary:
 				var at := a + dir * (1.5 + s * 3.0 + 0.75)
 				for f in range(low_floor, levels):
 					var r := posmod(hh + i * 131 + s * 17 + f * 7, 100)
-					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)):
+					if r >= (18 if old else 30) or (f == 0 and map._by_a_door(at + out * 0.5)) or not _clear_of_signs(map, at):
 						continue
 					acs.append(Transform3D(Basis(Vector3.UP, face), Vector3(at.x, f * storey + 1.05 + float(r % 3) * 0.15, at.y)))
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_01"), tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_dish_01"), dishes, DISHES_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
-	map._instances(MapKit.merged_mesh("riyadh_window_ac_01"), acs, ACS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	map._instances(_lodded("riyadh_roof_tank_01"), tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_roof_tank_02"), blue_tanks, TANKS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_dish_01"), dishes, DISHES_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
+	map._instances(_lodded("riyadh_window_ac_01"), acs, ACS_FAR + NEAR_REACH, false, 0.0, NO_TINTS, NEAR_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_wall_01"), walls, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	map._instances(MapKit.merged_mesh("riyadh_villa_gate_01"), gates, WALLS_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	return tops.merged({"riyadh_tanks": tanks.size() + blue_tanks.size(), "riyadh_dishes": dishes.size(), "riyadh_acs": acs.size(),
 		"riyadh_wall_pieces": walls.size(), "riyadh_gates": gates.size()})
+
+
+## A roof or wall model merged (MapKit.merged_mesh) with its simpler versions made again: the
+## merging keeps only the full one, and the window unit's 168 triangles were drawn as such 150 m
+## away. With them, the squares away from the camera take the simpler ones (the low tier the
+## simplest soonest). Cached.
+static func _lodded(model: String) -> Mesh:
+	if _lods.has(model):
+		return _lods[model]
+	var full := MapKit.merged_mesh(model)
+	if full == null:
+		return null
+	var im := ImporterMesh.new()
+	for s in full.get_surface_count():
+		im.add_surface(full.surface_get_primitive_type(s), full.surface_get_arrays(s), [], {}, full.surface_get_material(s))
+	im.generate_lods(25.0, 60.0, [])
+	var out: Mesh = im.get_mesh()
+	_lods[model] = out
+	return out
+
+
+static var _lods := {}
+
+
+## Whether `at` on a wall is clear of the blue street-name plates (riyadh_streets.gd's signs).
+static func _clear_of_signs(map: Node3D, at: Vector2) -> bool:
+	var grid: Dictionary = map.get_meta("riyadh_sign_spots", {})
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for q: Vector2 in grid.get(Vector2i(floori(at.x / 4.0) + dx, floori(at.y / 4.0) + dy), PackedVector2Array()):
+				if q.distance_to(at) < 2.0:
+					return false
+	return true
 
 
 ## The shop rows (the shops of the grown streets, and the real commercial centres: Al-Muaiqiliyah,
@@ -307,13 +405,9 @@ static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictiona
 			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 	var hung := 0
 	for pick: int in signs:
-		var q := QuadMesh.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(SHOP_SIGN_DIR % pick)
-		m.roughness = 0.85
-		q.material = m
-		map._instances(q, signs[pick], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
 		hung += (signs[pick] as Array).size()
+	# (All in one picture: one draw call a cell, not one for each of the ten pictures.)
+	map._atlas_signs(signs, SHOP_FAR + PROP_REACH, PROP_CELL, "RiyadhShopSigns")
 	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung, "riyadh_street_shop_walls": street_bays}
 
 
@@ -549,6 +643,7 @@ static func _distance(r: Rect2, p: Vector2) -> float:
 ## camera sees. Left open where the stairs come up through an open house's roof; not on the mosques,
 ## the fort or a canopy; nothing standing on a roof in or at the fighting area (no collision).
 const ROOF_CHUNK := 400.0
+const GULF_ROOF_CHUNK := 1000.0
 const ROOF_UP := 0.05
 ## Roof coats by finish ("look"; "" for the real district's), each varied a little house to house.
 const ROOF_COATS := {
@@ -570,6 +665,11 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 	var tools := {}
 	var mat: Material = MapKit.building("grey_plaster_03", 2.0, "1k")
 	var counts := {"riyadh_roof_coats": 0, "riyadh_stair_heads": 0, "riyadh_roof_acs": 0, "riyadh_far_tanks": 0}
+	# (Bur Dubai and Deira: old town all the way round the creek, a roof chunk in every 400 m square
+	# of it, 12 of them in a Deira lane's view, each a draw call. In GULF_ROOF_CHUNK squares, 3 or 4.)
+	var gulf := String(map.data.get("style", "")) == "gulf"
+	var chunk := GULF_ROOF_CHUNK if gulf else ROOF_CHUNK
+	var gulf_style: Script = load("res://scenes/maps/styles/gulf.gd") if gulf else null
 	for b: Dictionary in map.data["buildings"]:
 		var kind := String(b["kind"])
 		if kind in ["mosque", "fort", "roof", "worship"]:
@@ -614,7 +714,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var foot := absf(_area(poly))
 		var finish := String(b.get("look", ""))
 		var old := finish == "mud" or finish == ""
-		var key := Vector2i(floori(c.x / ROOF_CHUNK), floori(c.y / ROOF_CHUNK))
+		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
 		var st: SurfaceTool = tools.get(key)
 		if st == null:
 			st = SurfaceTool.new()
@@ -626,9 +726,19 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var coat: Color = ROOF_COATS.get(finish, ROOF_COATS[""])
 		if not old and hh % 7 == 0:
 			coat = CONCRETE
+		# (Bur Dubai's and Deira's roofs: whitewash, concrete and bitumen sheet, styles/gulf.gd.)
+		if gulf:
+			coat = gulf_style.roof_coat(hh, old)
 		coat = coat * (0.92 + float(hh / 11 % 17) / 100.0)
 		coat.a = 1.0
 		var y := h + ROOF_UP
+		# (Bur Dubai's and Deira's courtyards: open wells cut into the roof, styles/gulf.gd.)
+		var well := float(b.get("court", 0.0)) if gulf else 0.0
+		var well_c := c
+		if well > 0.0:
+			well_c = Vector2(b["court_c"][0], b["court_c"][1])
+			tops = gulf_style.cut_well(tops, well_c, well)
+			counts["gulf_court_wells"] = int(counts.get("gulf_court_wells", 0)) + 1
 		for top: PackedVector2Array in tops:
 			var tris := Geometry2D.triangulate_polygon(top)
 			for t in range(0, tris.size(), 3):
@@ -637,7 +747,9 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		# An old house round a courtyard: its yard open to the sky, the ground's colour seen down
 		# in it (from the plane), in the middle of a big enough roof.
 		var side := sqrt(foot)
-		if old and not fought and foot >= 140.0 and hh % 3 != 0:
+		if well > 0.0:
+			gulf_style.court_walls(st, well_c, well, y, h, coat)
+		elif old and not fought and not gulf and foot >= 140.0 and hh % 3 != 0:
 			var r := side * 0.17
 			var sq := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r)])
 			var all_in := true
@@ -665,7 +777,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		var along := across.orthogonal()
 		if levels >= 2 and hh % 5 < 3 and side > 7.0:
 			var at := c + across * (side * 0.3) + along * (side * 0.22)
-			if map._well_inside(at, poly, 1.8) and _clear_of(at, spots, 2.6):
+			if map._well_inside(at, poly, 1.8) and _clear_of(at, spots, 2.6) and not (well > 0.0 and gulf_style.in_court(b, at, 0.8)):
 				var wall := coat * Color(0.93, 0.91, 0.9)
 				_box(st, Vector3(at.x, h, at.y), Vector3(1.3, 2.4, 1.1), -turn, wall, true)
 				counts["riyadh_stair_heads"] += 1
@@ -673,7 +785,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 			var n := clampi(int(foot / 90.0), 1, 4)
 			for k in n:
 				var at := c - across * (side * 0.28) + along * (float(k) - (n - 1) * 0.5) * 1.3
-				if map._well_inside(at, poly, 0.9) and _clear_of(at, spots, 1.6):
+				if map._well_inside(at, poly, 0.9) and _clear_of(at, spots, 1.6) and not (well > 0.0 and gulf_style.in_court(b, at, 0.8)):
 					_box(st, Vector3(at.x, h, at.y), Vector3(0.45, 0.65, 0.35), -turn, AC_GREY * (0.95 + float((hh + k) % 9) / 100.0), true)
 					counts["riyadh_roof_acs"] += 1
 	for key: Vector2i in tools:

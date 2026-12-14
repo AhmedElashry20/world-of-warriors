@@ -25,7 +25,7 @@ Props:
   cairene_rakuba        a Khartoum rakuba: a shade of rough poles and straw mats, a rope bed
                         (angareeb) under it and a clay water jar on a stand
 
-Downtown's street life (one shared palette strip, cairene_street, so the game merges them):
+Downtown's and Khartoum's street life (one shared palette strip, cairene_street, so the game merges them):
   cairene_taxi          the old black-and-white Cairo taxi, a boxy 1970s saloon with no make
   cairene_microbus      a white microbus with a blue stripe and a loaded roof rack, no make
   cairene_scooter       a red delivery scooter on its stand with a box on the back
@@ -35,6 +35,9 @@ Downtown's street life (one shared palette strip, cairene_street, so the game me
   cairene_clothes_rack  a clothes shop's rail of shirts and galabeyas out front
   cairene_plastics      a household shop's stacks of buckets and basins, brooms
   cairene_cafe          an ahwa's two tin tables, cane chairs, tea glasses and a water pipe
+  cairene_khartoum_taxi Khartoum's yellow taxi, the same boxy saloon all in yellow
+  cairene_raksha        a Khartoum raksha, a three-wheeled motor rickshaw under a canvas top
+  cairene_amjad         a Khartoum amjad, a small white van taxi
 """
 import json
 import math
@@ -749,6 +752,10 @@ STREET_COLOURS = [
     (0.5, 0.12, 0.22),      # 35 pink plastic
     (0.07, 0.3, 0.32),      # 36 teal plastic
     (0.6, 0.6, 0.58),       # 37 plate grey-white
+    (0.72, 0.5, 0.03),      # 38 Khartoum taxi yellow
+    (0.03, 0.12, 0.34),     # 39 raksha blue
+    (0.05, 0.24, 0.1),      # 40 raksha green
+    (0.36, 0.26, 0.17),     # 41 dust
 ]
 _STREET_PAL = None
 
@@ -841,6 +848,93 @@ def make_taxi():
     p.append(sb((0.03, 0.6, 0.12), (L / 2 + 0.01, 0, 0.66), 2))   # the grille
     car_wheels((1.28, -1.25), W / 2 - 0.08, 0.3, 0.2, p)
     return join(p, "cairene_taxi")
+
+
+def make_khartoum_taxi():
+    """Khartoum's yellow taxi: the same small boxy saloon (no make) all in yellow, its bumpers
+    grey, a dusty skirt along the sills, a white box on the roof (no words)."""
+    p = []
+    L, W = 4.1, 1.62
+    p.append(sb((L, W, 0.58), (0, 0, 0.55), 38, 0.05))
+    for y in (-W / 2 - 0.004, W / 2 + 0.004):
+        p.append(sb((L - 0.3, 0.01, 0.12), (0, y, 0.34), 41))
+    p.append(sb((2.05, W - 0.16, 0.44), (-0.15, 0, 1.06), 3, 0.03))
+    p.append(sb((1.95, W - 0.14, 0.06), (-0.15, 0, 1.31), 38, 0.02))
+    for x in (-1.12, -0.15, 0.82):
+        for y in (-(W - 0.16) / 2 - 0.004, (W - 0.16) / 2 + 0.004):
+            p.append(sb((0.08, 0.012, 0.44), (x, y, 1.06), 38))
+    p.append(sb((0.5, 0.2, 0.13), (-0.1, 0, 1.41), 1, 0.01))
+    for x, lamp in ((L / 2 + 0.04, 7), (-L / 2 - 0.04, 5)):
+        p.append(sb((0.1, W + 0.04, 0.12), (x, 0, 0.36), 2, 0.02))
+        for y in (-0.58, 0.58):
+            p.append(sb((0.04, 0.26, 0.14), (x - 0.03 * (1 if x > 0 else -1), y, 0.6), lamp))
+        p.append(sb((0.02, 0.42, 0.13), (x + 0.05 * (1 if x > 0 else -1), 0, 0.5), 37))
+    p.append(sb((0.03, 0.6, 0.12), (L / 2 + 0.01, 0, 0.66), 2))
+    car_wheels((1.28, -1.25), W / 2 - 0.08, 0.3, 0.2, p)
+    return join(p, "cairene_khartoum_taxi")
+
+
+def make_raksha():
+    """Khartoum's raksha (a three-wheeled motor rickshaw, no make): one wheel in front, two behind,
+    a rounded blue body with a green band, open sides, a black canvas roof on thin posts, a bench
+    for two at the back and a handlebar in front. 2.65 m long, 1.3 m wide, 1.75 m high."""
+    p = []
+    # The floor pan and the body: a nose over the front wheel, the cabin's lower sides, the back.
+    p.append(sb((2.2, 1.24, 0.12), (-0.15, 0, 0.36), 39, 0.03))
+    p.append(sb((0.5, 0.9, 0.62), (0.98, 0, 0.66), 39, 0.12))
+    p.append(sb((0.12, 1.24, 0.12), (0.72, 0, 0.98), 40, 0.02))
+    for y in (-0.6, 0.6):
+        p.append(sb((1.1, 0.06, 0.34), (-0.55, y, 0.6), 39, 0.02))
+        p.append(sb((1.1, 0.065, 0.08), (-0.55, y, 0.66), 40))
+    p.append(sb((0.36, 1.24, 0.62), (-1.1, 0, 0.66), 39, 0.06))
+    # The windscreen, the handlebar, the driver's seat and the bench behind.
+    p.append(sb((0.05, 1.0, 0.52), (0.84, 0, 1.28), 3, 0.0, 0.0, (0, math.radians(-14), 0)))
+    p.append(srod((0.62, -0.32, 1.02), (0.62, 0.32, 1.02), 0.02, 0))
+    p.append(sb((0.36, 0.4, 0.14), (0.3, 0, 0.82), 32, 0.03))
+    p.append(sb((0.44, 1.1, 0.16), (-0.62, 0, 0.86), 32, 0.04))
+    p.append(sb((0.12, 1.1, 0.46), (-0.86, 0, 1.12), 32, 0.03))
+    # The roof: a black canvas top on four thin posts, its edge rolled.
+    for x in (0.78, -1.2):
+        for y in (-0.6, 0.6):
+            p.append(srod((x, y, 0.62 if x < 0 else 0.92), (x, y, 1.66), 0.018, 2))
+    p.append(sb((2.1, 1.32, 0.08), (-0.2, 0, 1.7), 0, 0.03))
+    p.append(sb((2.1, 1.34, 0.03), (-0.2, 0, 1.64), 40))
+    # The lamps: one in the nose, two small at the back.
+    p.append(sb((0.04, 0.2, 0.14), (1.24, 0, 0.8), 7))
+    for y in (-0.5, 0.5):
+        p.append(sb((0.03, 0.12, 0.08), (-1.29, y, 0.72), 5))
+    p.append(sb((0.02, 0.34, 0.12), (-1.29, 0, 0.5), 37))
+    # The wheels: one in front, two behind.
+    p.append(sc(0.21, 0.12, (1.0, 0, 0.21), 4, (math.radians(90), 0, 0), 12))
+    p.append(sc(0.12, 0.14, (1.0, 0, 0.21), 2, (math.radians(90), 0, 0), 8))
+    for y in (-0.55, 0.55):
+        p.append(sc(0.21, 0.13, (-0.85, y, 0.21), 4, (math.radians(90), 0, 0), 12))
+        p.append(sc(0.12, 0.15, (-0.85, y, 0.21), 2, (math.radians(90), 0, 0), 8))
+    return join(p, "cairene_raksha")
+
+
+def make_amjad():
+    """Khartoum's amjad (a small white van taxi, no make): a short bonnet, a tall cabin with
+    windows down both sides, a dusty band along the bottom, a sliding door. 4.3 m long, 1.7 m
+    wide, 1.92 m high."""
+    p = []
+    L, W = 4.3, 1.7
+    p.append(sb((L - 0.6, W, 1.5), (-0.3, 0, 1.02), 1, 0.1))
+    p.append(sb((0.62, W - 0.04, 0.62), (L / 2 - 0.31, 0, 0.62), 1, 0.08))
+    p.append(sb((0.06, W - 0.18, 0.56), (L / 2 - 0.62, 0, 1.32), 3, 0.0, 0.0, (0, math.radians(-24), 0)))
+    for y in (-W / 2 - 0.004, W / 2 + 0.004):
+        p.append(sb((2.9, 0.012, 0.46), (-0.5, y, 1.4), 3))
+        p.append(sb((L - 0.4, 0.012, 0.16), (0, y, 0.42), 41))
+        p.append(sb((L - 0.7, 0.012, 0.05), (-0.25, y, 1.08), 8))
+        p.append(sb((0.8, 0.012, 0.012), (0.1, y, 0.82), 2))
+    p.append(sb((0.012, W - 0.3, 0.46), (-L / 2 + 0.29, 0, 1.4), 3))
+    for x, lamp in ((L / 2 + 0.03, 7), (-L / 2 + 0.26, 5)):
+        p.append(sb((0.1, W + 0.04, 0.14), (x, 0, 0.36), 2, 0.02))
+        for y in (-0.64, 0.64):
+            p.append(sb((0.04, 0.22, 0.14), (x - 0.03 * (1 if x > 0 else -1), y, 0.66 if x > 0 else 0.9), lamp))
+        p.append(sb((0.02, 0.4, 0.12), (x + 0.05 * (1 if x > 0 else -1), 0, 0.52), 37))
+    car_wheels((1.4, -1.2), W / 2 - 0.1, 0.3, 0.2, p)
+    return join(p, "cairene_amjad")
 
 
 def make_microbus():
@@ -1111,7 +1205,8 @@ PROPS = (("cairene_foul_cart", make_foul_cart), ("cairene_kiosk", make_kiosk),
          ("cairene_rakuba", make_rakuba),
          ("cairene_taxi", make_taxi), ("cairene_microbus", make_microbus), ("cairene_scooter", make_scooter),
          ("cairene_bin", make_bin), ("cairene_trash", make_trash), ("cairene_fruit_stand", make_fruit_stand),
-         ("cairene_clothes_rack", make_clothes_rack), ("cairene_plastics", make_plastics), ("cairene_cafe", make_cafe))
+         ("cairene_clothes_rack", make_clothes_rack), ("cairene_plastics", make_plastics), ("cairene_cafe", make_cafe),
+         ("cairene_khartoum_taxi", make_khartoum_taxi), ("cairene_raksha", make_raksha), ("cairene_amjad", make_amjad))
 
 
 def main():

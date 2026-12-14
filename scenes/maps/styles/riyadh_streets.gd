@@ -24,6 +24,18 @@ const WALK_W := [2.5, 1.5]
 const MIN_WALK := 0.6
 ## A service road that runs alongside a main street this close (m) has the pavement past it.
 const SERVICE_REACH := 12.0
+## The blue name plates: how far past the fighting area, how far they are seen (the plates and
+## their names), how far apart one street's plates stand at least, how far into the street from the
+## corner, at what height, and their blue.
+const SIGNS_REACH := 300.0
+const SIGNS_SEEN := 70.0
+const SIGNS_GAP := 60.0
+const SIGN_IN := 4.0
+## (Above the houses' air conditioners, which CityMap hangs 2.3 m up.)
+const SIGN_Y := 3.5
+const SIGN_BLUE := Color(0.06, 0.24, 0.55)
+const SIGN_FONT := 48
+const SIGN_PIXEL := 0.0042
 const PIECE := 3.0
 const KERB_H := 0.14
 const KERB := Color(0.72, 0.71, 0.68)
@@ -37,8 +49,8 @@ const CABINET := Color(0.66, 0.67, 0.66)
 const LITTER := [Color(0.92, 0.92, 0.9), Color(0.85, 0.86, 0.88), Color(0.22, 0.42, 0.7), Color(0.75, 0.2, 0.16), Color(0.9, 0.82, 0.55)]
 const STUFF_FAR := 180.0
 const WEAR_FAR := 140.0
-const CHUNK := 200.0
-const REACH := 140.0
+const CHUNK := 400.0
+const REACH := 283.0
 const OIL := Color(0.1, 0.09, 0.08)
 const SAND := Color(0.86, 0.73, 0.55)
 
@@ -180,6 +192,131 @@ static func _street_at(map: Node3D, p: Vector2, skip: int) -> int:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < float(e[2]):
 			return int(e[3])
 	return -1
+
+
+## Riyadh's blue street-name plates: at each end of a named street where it meets another, one
+## on the corner building's wall (3 m up, out of reach and flat against it), in Arabic over
+## English as the city writes them, within SIGNS_REACH of the fighting area. The plates are merged
+## per square with the rest; each name is a Label3D seen only from SIGNS_SEEN metres.
+static func signs(map: Node3D, play: Rect2) -> Dictionary:
+	var font: Font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	var plates := {}
+	var area := play.grow(SIGNS_REACH)
+	var streets: Array = map.data["streets"]
+	# Where streets meet: a point two or more streets share.
+	var uses := {}
+	for i in streets.size():
+		for q: Array in streets[i]["pts"]:
+			var key := Vector2i(roundi(float(q[0]) * 2.0), roundi(float(q[1]) * 2.0))
+			if not uses.has(key):
+				uses[key] = {}
+			(uses[key] as Dictionary)[i] = true
+	var placed: Array = []
+	var spots := PackedVector2Array()
+	var n := 0
+	for i in streets.size():
+		var s: Dictionary = streets[i]
+		var ar := String(s.get("name_ar", ""))
+		if ar == "" or String(s["kind"]) in ["motorway", "trunk", "motorway_link", "trunk_link", "steps", "footway", "path"]:
+			continue
+		var en := String(s.get("name", ""))
+		var pts: Array = s["pts"]
+		var half := float(s["width"]) * 0.5
+		for j in pts.size():
+			var at := Vector2(pts[j][0], pts[j][1])
+			var key := Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0))
+			if (uses.get(key, {}) as Dictionary).size() < 2 or not area.has_point(at):
+				continue
+			# Into this street from the corner.
+			var k := j + 1 if j + 1 < pts.size() else j - 1
+			var into := (Vector2(pts[k][0], pts[k][1]) - at).normalized()
+			if into == Vector2.ZERO:
+				continue
+			var near := false
+			for e: Array in placed:
+				near = near or (int(e[0]) == i and (e[1] as Vector2).distance_to(at) < SIGNS_GAP)
+			if near:
+				continue
+			for side: float in [1.0, -1.0]:
+				var out := into.orthogonal() * side
+				var wall := _wall(map, at + into * SIGN_IN, out, half)
+				if wall == Vector2.INF:
+					continue
+				placed.append([i, at])
+				spots.append(wall)
+				var text := _sign_ar(ar) + ("\n" + _sign_en(en) if en != "" else "")
+				# As wide as its longer line, with a margin.
+				var wide := 0.0
+				for line: String in text.split("\n"):
+					wide = maxf(wide, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, SIGN_FONT).x * SIGN_PIXEL)
+				var hw := maxf(0.45, wide * 0.7 + 0.15)
+				var face := wall - out * 0.04
+				var st: SurfaceTool = _tool(plates, face)
+				var yaw := -into.angle()
+				RC._box(st, Vector3(face.x, SIGN_Y - 0.03, face.y), Vector3(hw + 0.04, 0.56, 0.035), yaw, Color(0.95, 0.95, 0.95), true)
+				RC._box(st, Vector3(face.x - out.x * 0.04, SIGN_Y, face.y - out.y * 0.04), Vector3(hw, 0.5, 0.01), yaw, SIGN_BLUE, true)
+				var label := Label3D.new()
+				label.text = text
+				label.font = font
+				label.font_size = SIGN_FONT
+				label.line_spacing = -14.0
+				label.pixel_size = SIGN_PIXEL
+				label.modulate = Color(0.97, 0.97, 0.97)
+				label.outline_size = 0
+				label.shaded = true
+				label.double_sided = false
+				label.visibility_range_end = SIGNS_SEEN
+				var front := face - out * 0.065
+				label.transform = Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), Vector3(front.x, SIGN_Y + 0.25, front.y))
+				map.add_child(label)
+				n += 1
+				break
+	_commit(map, plates, _vertex_material(false), SIGNS_SEEN + REACH)
+	# (So the window units keep off them: riyadh_city.gd's dress puts those up after.)
+	var grid := {}
+	for q in spots:
+		var key := Vector2i(floori(q.x / 4.0), floori(q.y / 4.0))
+		if not grid.has(key):
+			grid[key] = PackedVector2Array()
+		(grid[key] as PackedVector2Array).append(q)
+	map.set_meta("riyadh_sign_spots", grid)
+	return {"riyadh_street_signs": n}
+
+
+## How the plates write a street: "شارع" before a bare name (as CityMap.place_name does).
+static func _sign_ar(ar: String) -> String:
+	for w: String in ["شارع", "طريق", "سوق", "حارة", "ممر", "ساحة", "ميدان"]:
+		if ar.begins_with(w):
+			return ar
+	return "شارع " + ar
+
+
+static func _sign_en(en: String) -> String:
+	for w: String in [" St", " Street", " Rd", " Road", " Square", " Sq", " Ave"]:
+		if en.ends_with(w) or en.contains(w + " "):
+			return en
+	return en + " St"
+
+
+## The wall of the building at a street's side: from `p` on the street's middle, out along `out`
+## past its edge, the first point inside a building (within 9 m of the edge), or INF.
+static func _wall(map: Node3D, p: Vector2, out: Vector2, half: float) -> Vector2:
+	var d := half
+	while d <= half + 9.0:
+		var q := p + out * d
+		if map._in_building(q):
+			# Back to the wall itself, to a few centimetres.
+			var lo := d - 0.25
+			var hi := d
+			for _r in 5:
+				var m := (lo + hi) * 0.5
+				if map._in_building(p + out * m):
+					hi = m
+				else:
+					lo = m
+			return p + out * hi
+		d += 0.25
+	return Vector2.INF
 
 
 ## Whether the street a segment belongs to is a main one (see MAIN_W).

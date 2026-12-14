@@ -22,10 +22,19 @@ const DATA := "res://data/maps/%s.json"
 const CHUNK := 100.0
 ## The props' squares in the modern Gulf cities (_instances).
 const MODERN_CHUNK := 250.0
+## The walls' squares in Bur Dubai and Deira: their close-packed blocks in seven plasters, in 100 m
+## squares, drew 58 batches of walls in a street view (tools/draw_cost.gd, Dec 13). (The walls
+## only: the facades' meshes keep their squares, their levels of detail chosen by a mesh's size.)
+## 300 m since Dec 13 evening: a Bur Dubai lane's view 390 -> 366 draw calls, the same triangles.
+const GULF_WALL_CHUNK := 300.0
+func _wall_chunk() -> float:
+	# (And Riyadh's: its grown blocks in four or five plasters drew 38 batches of walls down
+	# Al-Batha, Dec 13.)
+	return GULF_WALL_CHUNK if String(data.get("style", "")) in ["gulf", "najdi"] else CHUNK
 ## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
-## many metres a side and material: twice CHUNK, a quarter of the draw calls (Riyadh's street view drew
-## 85 of its 400 for them) and the same triangles, the same look.
-const FLAT_CHUNK := 200.0
+## many metres a side and material: six times CHUNK (Riyadh's street view drew 85 of its 400 for
+## them at 200 m; Al-Batha 30 fewer again at 600, Dec 13) and the same triangles, the same look.
+const FLAT_CHUNK := 600.0
 ## Grass is batched in cells this wide (metres) and drawn this far by graphics level.
 const GRASS_CELL := 20.0
 const GRASS_FAR := [35.0, 50.0, 70.0, 70.0]
@@ -135,6 +144,16 @@ var _props_grid := {}
 var _wall_segs: Array = []
 ## In front of each open house's doorway: no palm or lamp here.
 var _door_fronts := PackedVector2Array()
+## The open houses' doors that swing (as TownMap's: the same calls from the range): each
+## {"pivot", "open", "base_yaw", "mid"}, shut at first (PUBG's houses; the owner's phone, Dec 13:
+## "no houses open"). Index i is the same on every machine (the build is the same).
+var doors_list: Array = []
+## [doorway's middle, along the wall, out to the street] for each, until _hang_doors.
+var _doors_to_hang: Array = []
+## doors_list's indices by DOOR_CELL cells of their middles (door_near).
+var _door_cells := {}
+## The drawn leaves: one multimesh, a leaf an instance (door i is instance i).
+var _door_leaves: MultiMeshInstance3D
 ## The same by DOOR_CELL cells (see _door_distance).
 var _door_grid := {}
 ## The parked cars by CAR_GRID cells (see _in_a_car); made for this many cars.
@@ -247,6 +266,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_at = Time.get_ticks_usec()
 	# (A server's materials without their textures, while this builds: see MapKit.bare.)
 	MapKit.bare = dedicated
+	# (Modern Gulf landmarks at their real heights, before anything is built from them.)
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").fix(self)
+		_build_lap("gulf_landmarks")
 	_square_great_mosques()
 	_build_lap("_square_great_mosques")
 	_vary_heights()
@@ -270,6 +293,13 @@ func build(city_name: String, dedicated: bool) -> void:
 		MaghrebiStyle.prepare(self)
 	_buildings()
 	_build_lap("_buildings")
+	if not server_only:
+		_make_occluders()
+		_build_lap("_occluders")
+		make_contact_map()
+		_build_lap("_contact_map")
+	if String(data.get("style", "")) == "gulf_modern":
+		load("res://scenes/maps/styles/gulf_landmarks.gd").dress(self)
 	if String(data.get("style", "")) == "damascene":
 		DamasceneStyle.dress(self)
 		_build_lap("_damascene_dress")
@@ -321,7 +351,14 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_lane_lines()
 		_build_lap("_lane_lines")
+	# (Qasr Al Hosn's paved plaza and palm beds, styles/gulf_plaza.gd: before the street palms,
+	# which its palms join, one multimesh.)
+	var plaza := {}
+	if String(data.get("style", "")) == "gulf_modern":
+		plaza = load("res://scenes/maps/styles/gulf_plaza.gd").dress(self)
+		_build_lap("gulf_plaza")
 	_street_props()
+	props.merge(plaza)
 	_build_lap("_street_props")
 	_parked_cars()
 	_build_lap("_parked_cars")
@@ -331,6 +368,10 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("damascene_lane_cars")
 	_clutter()
 	_build_lap("_clutter")
+	# (Tripoli's corniche and its old harbour where a player lands: styles/maghrebi.gd.)
+	if String(data.get("style", "")) == "maghrebi":
+		props["seafront"] = MaghrebiStyle.seafront(self)
+		_build_lap("maghrebi_seafront")
 	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
@@ -344,28 +385,56 @@ func build(city_name: String, dedicated: bool) -> void:
 			_build_lap("hijazi_roofs")
 	# (Abras and dhows moored along Dubai Creek: styles/gulf.gd.)
 	if String(data.get("style", "")) == "gulf":
+		# (The abra stations first: the moored boats keep off their pontoons.)
+		props["abra_stations"] = GulfStyle.abra_stations(self)
+		_build_lap("gulf_abra_stations")
 		props["boats"] = GulfStyle.boats(self)
+		# (And abras crossing between the stations, moving.)
+		props["abra_crossers"] = GulfStyle.crossings(self)
 		_build_lap("gulf_boats")
+		# (Al Fahidi Fort's danjal, courtyard, cannons, flag and paved square: styles/gulf.gd.)
+		props.merge(GulfStyle.fahidi(self))
+		_build_lap("gulf_fahidi")
 		props["gold_souk_m"] = GulfStyle.gold_souk(self)
+		props.merge(GulfStyle.spice_souk(self))
+		props.merge(GulfStyle.municipality(self))
 		props.merge(GulfStyle.quays(self))
 		_build_lap("gulf_quays")
 		_build_lap("gulf_gold_souk")
-	# (Al-Olaya's tower with the open top: styles/gulf.gd arch_top.)
+	# (Al-Olaya's Kingdom Centre with its open top is styles/gulf_landmarks.gd's.)
 	if String(data.get("style", "")) == "gulf_modern":
-		props["arch_top"] = GulfStyle.arch_top(self)
 		props["landmarks"] = GulfStyle.landmarks(self)
 		# (Its streets' plates, lights, bins and litter where a player lands: styles/gulf_street.gd.)
 		props.merge(load("res://scenes/maps/styles/gulf_street.gd").dress(self))
 		_build_lap("gulf_street")
+		# (The corniche, between its road and the sea: styles/gulf_corniche.gd.)
+		props.merge(load("res://scenes/maps/styles/gulf_corniche.gd").dress(self))
+		_build_lap("gulf_corniche")
 	_shop_signs()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
 	if data.get("grown", false) and not server_only:
 		props.merge(load("res://scenes/maps/styles/riyadh_city.gd").dress(self))
 		_build_lap("riyadh_dress")
+	# (Bur Dubai's and Deira's streets where a player lands: shades, bins, name plates, wear.)
+	if String(data.get("style", "")) == "gulf":
+		props["street_dress"] = GulfStyle.street_dress(self)
+		_build_lap("gulf_street_dress")
+		# (The lanes between the houses paved, not bare sand: GulfStyle.sikkas.)
+		props["sikka_m2"] = GulfStyle.sikkas(self)
+		_build_lap("gulf_sikkas")
 	if not server_only:
 		WorkerThreadPool.wait_for_task_completion(_grass_task)
-		_grass_draw(_grass_job)
+		# (No tufts through a paved plaza: styles/gulf_plaza.gd's cells.)
+		if has_meta("plaza_cells"):
+			var paved: Dictionary = get_meta("plaza_cells")
+			var cell: float = load("res://scenes/maps/styles/gulf_plaza.gd").CELL
+			var kept: Array[Transform3D] = []
+			for x in _grass_job:
+				if not paved.has(Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))):
+					kept.append(x)
+			_grass_job = kept
+		_grass_draw(_unpaved(_grass_job))
 		_build_lap("_grass")
 	_bounds()
 	_build_lap("_bounds")
@@ -397,6 +466,8 @@ func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()
 	_lit_material()
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.warm(self)
 	_facade_keys = _facade_jobs.keys()
 	_facade_made.resize(_facade_keys.size())
 	facades_pending = true
@@ -428,6 +499,113 @@ func _facades_for(i: int) -> void:
 		if not (job[8] as Array).is_empty():
 			_tower_slots(sw, job[8])
 	_facade_made[i] = [_facade_arrays(sw), _facade_arrays(lit), _facade_arrays(glass)]
+
+
+## Occlusion culling (the project's rendering/occlusion_culling): the solid buildings' walls, a
+## little inside them, as occluders, so what a street's houses hide is not drawn at all. Down a
+## long street most of a district is behind the houses on either side: Al-Batha's views drew
+## 456-516 batches, most of them chunks of ground, walls, windows and parked cars that could not
+## be seen (Dec 13). Only the shut buildings (none a player can walk into: from inside an open
+## house its own walls would hide the street through its door) and only 4 m high or more. One
+## occluder a CHUNK square; the renderer tests each object's box against them on the CPU.
+const OCCLUDE_FROM := 4.0
+const OCCLUDE_IN := 0.3
+var _occ_verts := {}
+var _occ_idx := {}
+func _occluder_walls(poly: PackedVector2Array, h: float) -> void:
+	if h < OCCLUDE_FROM or poly.size() < 3:
+		return
+	var inner := Geometry2D.offset_polygon(poly, -OCCLUDE_IN)
+	if inner.is_empty() or (inner[0] as PackedVector2Array).size() < 3:
+		return
+	var ring: PackedVector2Array = inner[0]
+	var c := _centroid(ring)
+	var key := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+	var verts: PackedVector3Array = _occ_verts.get(key, PackedVector3Array())
+	var idx: PackedInt32Array = _occ_idx.get(key, PackedInt32Array())
+	var top := h - OCCLUDE_IN
+	var n := ring.size()
+	var base := verts.size()
+	for p: Vector2 in ring:
+		verts.append(Vector3(p.x, 0.0, p.y))
+		verts.append(Vector3(p.x, top, p.y))
+	for i in n:
+		var j := (i + 1) % n
+		var a0 := base + i * 2
+		var b0 := base + j * 2
+		idx.append_array([a0, b0, b0 + 1, a0, b0 + 1, a0 + 1])
+	# (And the roof, from the air: what a flat roof hides below it is nothing, but from the plane a
+	# block of roofs hides the streets' far side.)
+	var tri := Geometry2D.triangulate_polygon(ring)
+	if not tri.is_empty():
+		var rb := verts.size()
+		for p: Vector2 in ring:
+			verts.append(Vector3(p.x, top, p.y))
+		for t in tri:
+			idx.append(rb + t)
+	_occ_verts[key] = verts
+	_occ_idx[key] = idx
+
+
+func _make_occluders() -> void:
+	for key: Vector2i in _occ_verts:
+		var occ := ArrayOccluder3D.new()
+		occ.set_arrays(_occ_verts[key], _occ_idx[key])
+		var oi := OccluderInstance3D.new()
+		oi.name = "Occluder_%d_%d" % [key.x, key.y]
+		oi.occluder = occ
+		add_child(oi)
+	occluders_made = _occ_verts.size()
+	_occ_verts.clear()
+	_occ_idx.clear()
+var occluders_made := 0
+
+
+## The ground darkened along the foot of every wall (the shade a wall gives the street by it: the
+## phone's renderer has no ambient occlusion, and the buildings stood on the paving as if pasted;
+## graphics 4/10, the owner, Dec 13). The buildings' outlines are drawn into a CONTACT_PX-metre
+## grey map over the district, its mipmaps blur them, and the ground shader (ground.gdshader,
+## global `contact_map`, `contact_rect`) darkens by it. No draw call of its own.
+const CONTACT_PX := 1.0
+const CONTACT_MAX := 4096
+var _contact_polys: Array[PackedVector2Array] = []
+var contact_map_size := Vector2i.ZERO
+func make_contact_map() -> void:
+	if _contact_polys.is_empty():
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
+		return
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for poly in _contact_polys:
+		for v in poly:
+			lo = lo.min(v)
+			hi = hi.max(v)
+	lo -= Vector2(16, 16)
+	hi += Vector2(16, 16)
+	var px := maxf(CONTACT_PX, maxf(hi.x - lo.x, hi.y - lo.y) / CONTACT_MAX)
+	var w := mini(ceili((hi.x - lo.x) / px), CONTACT_MAX)
+	var h := mini(ceili((hi.y - lo.y) / px), CONTACT_MAX)
+	var bytes := PackedByteArray()
+	bytes.resize(w * h)
+	for poly in _contact_polys:
+		var n := poly.size()
+		for i in n:
+			var a := (poly[i] - lo) / px
+			var b := (poly[(i + 1) % n] - lo) / px
+			var steps := maxi(1, ceili(a.distance_to(b) * 2.0))
+			for k in steps + 1:
+				var q := a.lerp(b, float(k) / steps)
+				var x := int(q.x)
+				var y := int(q.y)
+				if x >= 0 and y >= 0 and x < w and y < h:
+					bytes[y * w + x] = 255
+	_contact_polys.clear()
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, bytes)
+	img.generate_mipmaps()
+	RenderingServer.global_shader_parameter_set("contact_map", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("contact_rect", Vector4(lo.x, lo.y, 1.0 / (w * px), 1.0 / (h * px)))
+	contact_map_size = Vector2i(w, h)
+	print("[city] contact map %dx%d at %.1f m/px" % [w, h, px])
 
 
 ## The facades' levels of detail made (tools/facade_size_probe.gd): meshes with them, levels, their
@@ -507,9 +685,19 @@ func _process_timed(_dt: float) -> void:
 			mi.mesh = mesh
 			# The glass and the lit windows' glow lie flat on the walls, 3 to 5 cm out: their
 			# shadows cannot be seen, and every shadow cascade drew them again.
-			if k >= 1:
+			# (On low graphics the frames and shutters too: set into the walls, their shadows are a
+			# few centimetres and every cascade drew the whole chunk again.)
+			if k >= 1 or _gfx_level() == 0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
+			# And Tripoli's and Algiers': their shutters, balcony rails and grilles were the most
+			# triangles of every street view on the low tier, 110-300 thousand, Dec 13. Cairo's,
+			# downtown's and Khartoum's too: up to a million in a downtown street view.)
+			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene", "maghrebi", "cairene"]:
+				_near_facades.append(mi)
+				mi.visibility_range_end = _facade_reach(detail_distance)
+				continue
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:
 				mi.visibility_range_end = detail_distance
@@ -520,6 +708,8 @@ func _process_timed(_dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if contact_map_size != Vector2i.ZERO:
+		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
 	if _facade_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_facade_task)
 		_facade_task = -1
@@ -966,8 +1156,7 @@ func _style_materials() -> Dictionary:
 		# under it, paved lanes.
 		"hijazi":
 			# (Its patches and roofs toned: HijaziStyle.walled.)
-			return {"wall": HijaziStyle.walled(MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"), true),
-				"stone": HijaziStyle.walled(MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), false), "ground": "cobblestone_square"}
+			return HijaziStyle.materials()
 		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
 		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
 		# (Its own yellow bricks since 2026-12-12: styles/baghdadi.gd.)
@@ -1016,10 +1205,15 @@ func _ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(_half.x * 2.0 + 40.0, _half.y * 2.0 + 40.0)
 	mi.mesh = plane
-	var ground := _style_materials()["ground"] as String
-	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground.)
-	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
-		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
+	var mats := _style_materials()
+	var ground := mats["ground"] as String
+	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground. A
+	# style may give its own tint and sand: "ground_tint", "ground_sand".)
+	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", mats.get("ground_tint", Color.WHITE),
+		mats.get("ground_sand", 0.0 if ground == "gravelly_sand" else 0.4), 0.2)
+	# (Baghdad's dusty paving: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		mi.material_override = BaghdadiStyle.ground(ground)
 	add_child(mi)
 	# The ground round the district, out to the horizon (it floated in a void from the air): the
 	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
@@ -1123,6 +1317,23 @@ var _haze_mats: Array[ShaderMaterial] = []
 var _proxy_mat: ShaderMaterial
 ## The district's own buildings' meshes (chunks, facades): their visibility ends at detail_distance.
 var _detail_nodes: Array[GeometryInstance3D] = []
+## Bur Dubai's and Deira's windows, doors and shutters (the facades' meshes): drawn to
+## GULF_FACADE_REACH metres, their walls on to detail_distance. Down the old towns' streets a window
+## past that is a pixel or two; their facades' squares cost about 90 draw calls of a street view, a
+## third of them past it (tools/draw_cost.gd, Dec 13).
+var _near_facades: Array[GeometryInstance3D] = []
+const GULF_FACADE_REACH := 200.0
+## (From the plane, the drop or a roof far up, FAR_FLAT_HIGH and over, the windows go on to d:
+## seen from above, a town of bare blocks.)
+func _facade_reach(d: float) -> float:
+	if not _far_flat_low:
+		return d
+	# (Baghdad's own reach, by the tier's view distance: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		return BaghdadiStyle.facade_reach(d)
+	if String(data.get("style", "")) == "cairene":
+		return CaireneStyle.facade_reach(d)
+	return GULF_FACADE_REACH if d <= 0.0 else minf(d, GULF_FACADE_REACH)
 ## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
 ## and each chunk mesh's bounds' middle; the key and colour of the building being built.
 var _proxy_jobs := {}
@@ -1132,6 +1343,9 @@ var _proxy_colour := Color.WHITE
 ## The roofs' colour against the walls' on the proxies and the city round (a style's darker flat
 ## roofs: BaghdadiStyle.ROOF), as building.gdshader's roof_tint does on the buildings.
 var _sky_roof := Color.WHITE
+## How far the far roofs are lifted to whitewash (Bur Dubai and Deira, as their near ones are:
+## GulfStyle.roof_coat); 0 elsewhere.
+var _sky_roof_lift := 0.0
 
 
 ## The file of the city round district `city_name` ({} when there is none).
@@ -1178,6 +1392,9 @@ func set_view(d: float) -> void:
 	for n in _detail_nodes:
 		if is_instance_valid(n):
 			n.visibility_range_end = d
+	for n in _near_facades:
+		if is_instance_valid(n):
+			n.visibility_range_end = _facade_reach(d)
 	if _proxy_mat:
 		_proxy_mat.set_shader_parameter("detail", d)
 	if d > 0.0 and _flat_nodes.is_empty():
@@ -1208,7 +1425,7 @@ const FLAT_REACH_LOW := 1.0
 
 func _far_flat_by_height() -> void:
 	var maghrebi := String(data.get("style", "")) == "maghrebi"
-	if _far_flat.is_empty() and not maghrebi:
+	if _far_flat.is_empty() and not maghrebi and _near_facades.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -1217,6 +1434,9 @@ func _far_flat_by_height() -> void:
 	if low == _far_flat_low:
 		return
 	_far_flat_low = low
+	for n in _near_facades:
+		if is_instance_valid(n):
+			n.visibility_range_end = _facade_reach(detail_distance)
 	if maghrebi and not _flat_nodes.is_empty():
 		set_view(detail_distance)
 	for f: Array in _far_flat:
@@ -1332,6 +1552,9 @@ func _skyline(sky: Dictionary) -> void:
 		if box.intersects(keep_off) or (creek and _in_water(mid)):
 			continue
 		var col := _sky_colour(colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())])
+		# (Dubai's towers round the creek in glass and white concrete, not the old town's sand.)
+		if creek:
+			col = _sky_colour(GulfStyle.tower_colour(mid))
 		if mid.length() > SKY_TALL_REACH:
 			var angle := float(t["height"]) / mid.length()
 			if angle >= SKY_FAR_ANGLE:
@@ -1471,6 +1694,8 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
 	var roof := col.darkened(0.08) * Color(_sky_roof.r, _sky_roof.g, _sky_roof.b)
+	if _sky_roof_lift > 0.0:
+		roof = roof.lerp(GulfStyle.ROOF_WHITE, _sky_roof_lift)
 	roof.a = c.a
 	# The roof's rim, SKY_RIM in from its edge (UV.x 0 at the edge, 1 inside it and over the rest):
 	# the shader paints the parapet's top and the shade inside it there (from the plane the roofs
@@ -1590,6 +1815,9 @@ func _proxy_ring(at: Vector2, r: float, y0: float, y1: float, sides: int) -> voi
 const LIME := Color(0.82, 0.8, 0.76)
 static func _wall_mean(mat: Material) -> Color:
 	var sm := mat as ShaderMaterial
+	# (A wall drawn by its shader alone gives its own: GulfStyle.glass_wall.)
+	if sm and sm.get_shader_parameter("far_mean") is Color:
+		return sm.get_shader_parameter("far_mean")
 	var tex: Texture2D = sm.get_shader_parameter("albedo_tex") if sm else null
 	if tex == null:
 		return Color(0.25, 0.2, 0.15)
@@ -1655,6 +1883,20 @@ func _proxies() -> void:
 	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
 
 
+## The proxies' shadows, cast only while the player is in the air (Range._air_shadows): from 250 m
+## up most of the district is drawn as its proxies, which cast none, and the whole city below came
+## out flat (Dec 14). On the ground they stay off: their slices span the district, so every one of
+## them would be in the sun's shadow pass every frame.
+var _proxy_shadows := false
+func proxy_shadows(on: bool) -> void:
+	if on == _proxy_shadows:
+		return
+	_proxy_shadows = on
+	for n in get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("SkyProxy_"):
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 # --- Buildings ----------------------------------------------------------------
 
 ## Every footprint extruded to its height, with a parapet round flat roofs; mosques also get a
@@ -1666,6 +1908,8 @@ func _buildings() -> void:
 		_sky_roof = Color(BaghdadiStyle.ROOF.x, BaghdadiStyle.ROOF.y, BaghdadiStyle.ROOF.z)
 	if String(data.get("style", "")) == "hijazi":
 		_sky_roof = Color(HijaziStyle.ROOF.x, HijaziStyle.ROOF.y, HijaziStyle.ROOF.z)
+	if style_gulf:
+		_sky_roof_lift = GulfStyle.FAR_ROOF_LIFT
 	var style_modern := String(data.get("style", "")) == "gulf_modern"
 	var mats := _style_materials()
 	var tools := {}
@@ -1715,7 +1959,11 @@ func _buildings() -> void:
 		# (And Tripoli's: the Arch of Marcus Aurelius, styles/maghrebi.gd.)
 		if String(data.get("style", "")) == "maghrebi" and MaghrebiStyle.landmark(self, b, poly, faces):
 			continue
-		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
+		# (And Abu Dhabi's: the Cultural Foundation, styles/gulf_landmarks.gd.)
+		if style_modern and b.has("gulf_landmark") and load("res://scenes/maps/styles/gulf_landmarks.gd").landmark(self, b, poly, faces):
+			continue
+		var wc := _wall_chunk()
+		var key := "%d_%d_%s" % [floori(c.x / wc), floori(c.y / wc), mat.get_instance_id()]
 		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
 		_proxy_key = key if kind != "roof" else ""
 		var mean := _wall_mean(mat) if not server_only else Color.WHITE
@@ -1762,12 +2010,15 @@ func _buildings() -> void:
 			var dd := (db - da).normalized()
 			var front := (da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2
 			_door_fronts.append(front)
+			_doors_to_hang.append([(da + db) * 0.5, dd, Vector2(dd.y, -dd.x)])
 			# (Taken out, added to and put back: a packed array is a value, and appending to the one
 			# the dictionary handed out left every cell empty.)
 			var dk := Vector2i(floori(front.x / DOOR_CELL), floori(front.y / DOOR_CELL))
 			var cell: PackedVector2Array = _door_grid.get(dk, PackedVector2Array())
 			cell.append(front)
 			_door_grid[dk] = cell
+		if not server_only:
+			_contact_polys.append(poly)
 		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
 		var great := kind == "mosque" and _great_mosque(st, faces, poly)
 		if walled:
@@ -1775,7 +2026,12 @@ func _buildings() -> void:
 		elif great:
 			great_mosques.append(poly)
 		elif not enter and not great:
-			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+			# (An old Bur Dubai or Deira house round an open courtyard, past the fighting area: the
+			# roof left open over it, styles/gulf.gd.)
+			var court := GulfStyle.court_for(self, b, poly) if style_gulf and kind == "house" else Vector3.ZERO
+			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship", court)
+			if not server_only and not kind in ["mosque", "worship", "fort"]:
+				_occluder_walls(poly, h)
 		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
 		if String(data.get("style", "")) == "cairene":
 			CaireneStyle.roof_far(self, poly, h, kind, int(b["levels"]))
@@ -1794,7 +2050,9 @@ func _buildings() -> void:
 		if st and String(data.get("style", "")) == "gulf" and kind == "house" and GulfStyle.wind_tower(b, c, foot):
 			_wind_tower(st, faces, poly, h)
 			towers_new = true
-		if not server_only:
+		# (The modern districts' glass towers: their curtain walls are the wall's shader alone,
+		# styles/gulf_glass.gdshader, no windows' geometry.)
+		if not server_only and not (style_modern and not enter and GulfStyle.curtain(b)):
 			# The windows, doors and the like are drawn later on worker threads (see
 			# _start_facades): about 9 of Cairo's 12 s of building.
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
@@ -1825,6 +2083,7 @@ func _buildings() -> void:
 	shape.shape = trimesh
 	body.add_child(shape)
 	_proxy_key = ""
+	_hang_doors()
 	for key: String in tools:
 		var st: SurfaceTool = tools[key]
 		var mi := MeshInstance3D.new()
@@ -1837,7 +2096,7 @@ func _buildings() -> void:
 ## Walls round `poly` (counter-clockwise seen from above, in X/Z) from y0 to y1, a flat roof
 ## and, with `parapet`, a low wall standing round the roof's edge. Faces go into the mesh (when
 ## `st` is given) and into `faces` for collision.
-func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y0: float, y1: float, parapet: bool) -> void:
+func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y0: float, y1: float, parapet: bool, court := Vector3.ZERO) -> void:
 	var top := y1 + (PARAPET if parapet else 0.0)
 	var n := poly.size()
 	for i in n:
@@ -1852,7 +2111,29 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 		var p2 := Vector3(a.x, top, a.y)
 		var p3 := Vector3(b.x, top, b.y)
 		_quad(st, faces, p0, p1, p2, p3)
-	var tris := Geometry2D.triangulate_polygon(poly)
+	if court.z > 0.0:
+		# (Its roof round a courtyard's opening, GulfStyle.court_for: the pieces about it.)
+		var whole := poly.duplicate()
+		if Geometry2D.is_polygon_clockwise(whole):
+			whole.reverse()
+		GulfStyle.court_faces(faces, court, y1)
+		for piece: PackedVector2Array in GulfStyle.cut_well([whole], Vector2(court.x, court.y), court.z):
+			var pt := Geometry2D.triangulate_polygon(piece)
+			for k in range(0, pt.size(), 3):
+				var a := Vector3(piece[pt[k]].x, y1, piece[pt[k]].y)
+				var b := Vector3(piece[pt[k + 1]].x, y1, piece[pt[k + 1]].y)
+				var cc := Vector3(piece[pt[k + 2]].x, y1, piece[pt[k + 2]].y)
+				if (b - a).cross(cc - a).y > 0.0:
+					var t := b
+					b = cc
+					cc = t
+				faces.append_array(PackedVector3Array([a, b, cc]))
+				if st:
+					for v: Vector3 in [a, b, cc]:
+						st.set_color(_tint)
+						st.set_normal(Vector3.UP)
+						st.add_vertex(v)
+	var tris := Geometry2D.triangulate_polygon(poly) if court.z <= 0.0 else PackedInt32Array()
 	for k in range(0, tris.size(), 3):
 		# (Wound to face up: it faced down, so standing on a roof the owner saw the street 15 m
 		# under his feet, Nov 1; measured: every roof triangle of Deira's houses faced down.)
@@ -3449,6 +3730,11 @@ static func _window_number(wh: int) -> float:
 	return float(posmod(wh / 5, 16))
 
 
+func _gfx_level() -> int:
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	return clampi(int(settings.graphics) if settings else 1, 0, 3)
+
+
 func _openings_material() -> ShaderMaterial:
 	if _openings == null:
 		_openings = ShaderMaterial.new()
@@ -3468,6 +3754,11 @@ func _openings_material() -> ShaderMaterial:
 						var suffix := "tex" if map == "diff" else map
 						_openings.set_shader_parameter("%s_%s" % [prefix, suffix], load(dpath))
 		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
+		# (Bur Dubai's and Deira's shop glass on every street: the rooms behind lit at 0.6 read as
+		# bright white empty houses seen from the street, the owner, Dec 13. styles/gulf.gd.)
+		if String(data.get("style", "")) == "gulf":
+			_openings.set_shader_parameter("inside_light", GulfStyle.INSIDE_LIGHT)
+			_openings.set_shader_parameter("shop_goods", 1.0)
 	return _openings
 
 
@@ -3663,7 +3954,17 @@ var shop_shutters_down := 0
 ## [model, its place, its quarter, its number 0-99]; how many in a hundred are shut by the
 ## quarter's mood (all where it has turned hostile, few where it is at peace).
 var shutter_bays: Array = []
-var _shutter_mm: Array[MultiMesh] = [null, null]
+## (One multimesh a model and SHUTTER_CELL square, drawn to SHUTTER_RANGE from its middle: one a
+## model over the whole fighting area was drawn whole whenever any of it was in view, every
+## shutter in the district, 540 thousand triangles a frame in Deira, 240 thousand in Bur Dubai,
+## the owner's stutter there, Dec 13.) Vector3i(model, cell x, cell z) -> MultiMesh.
+const SHUTTER_CELL := 128.0
+const SHUTTER_RANGE := 150.0
+var _shutter_mm: Dictionary = {}
+
+
+static func _shutter_key(model: int, at: Vector3) -> Vector3i:
+	return Vector3i(model, floori(at.x / SHUTTER_CELL), floori(at.z / SHUTTER_CELL))
 const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly": 12}
 
 
@@ -3671,17 +3972,16 @@ const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly
 ## Vector2i) -> String; none: every quarter calm). The shut ones are the multimeshes' first
 ## instances, the rest not drawn. Returns how many are down.
 func set_shutters(mood_of := Callable()) -> int:
-	var lists: Array = [[], []]
+	var lists := {}
+	shop_shutters_down = 0
 	for b: Array in shutter_bays:
 		var mood: String = mood_of.call(b[2]) if mood_of.is_valid() else "calm"
 		if int(b[3]) < int(SHUT_BY_MOOD.get(mood, SHUT_SHARE)):
-			(lists[b[0]] as Array).append(b[1])
-	shop_shutters_down = (lists[0] as Array).size() + (lists[1] as Array).size()
-	for m in _shutter_mm.size():
-		var mm := _shutter_mm[m]
-		if mm == null:
-			continue
-		var list: Array = lists[m]
+			(lists.get_or_add(_shutter_key(b[0], (b[1] as Transform3D).origin), []) as Array).append(b[1])
+			shop_shutters_down += 1
+	for key: Vector3i in _shutter_mm:
+		var mm: MultiMesh = _shutter_mm[key]
+		var list: Array = lists.get(key, [])
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		mm.visible_instance_count = list.size()
@@ -3758,6 +4058,9 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
+				# (Bur Dubai and Deira: not the sign with Riyadh in its name, GulfStyle.NOT_SIGNS.)
+				if gulf and pick in GulfStyle.NOT_SIGNS:
+					pick = pick % SIGNS + 1
 				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
 				if not texs.has(pick):
 					texs[pick] = load(SIGN_DIR % pick)
@@ -3770,20 +4073,31 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 				shop_signs_hung += 1
 	if not server_only:
-		# One multimesh a model over every bay it could cover; set_shutters says which are down.
-		for model in SHUTTERS.size():
-			var path: String = SHUTTERS[model][0]
-			var n := shutter_bays.filter(func(b: Array) -> bool: return b[0] == model).size()
-			if n == 0 or not ResourceLoader.exists(path):
+		# One multimesh a model and square over every bay it could cover, drawn near only;
+		# set_shutters says which are down.
+		_shutter_mm.clear()
+		var counts := {}
+		for b: Array in shutter_bays:
+			var key := _shutter_key(b[0], (b[1] as Transform3D).origin)
+			counts[key] = int(counts.get(key, 0)) + 1
+		var meshes := {}
+		for key: Vector3i in counts:
+			var path: String = SHUTTERS[key.x][0]
+			if not ResourceLoader.exists(path):
 				continue
+			if not meshes.has(path):
+				meshes[path] = load(path)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = load(path)
-			mm.instance_count = n
+			mm.mesh = meshes[path]
+			mm.instance_count = counts[key]
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
+			mi.visibility_range_end = SHUTTER_RANGE
 			add_child(mi)
-			_shutter_mm[model] = mm
+			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
+			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
+			_shutter_mm[key] = mm
 	set_shutters()
 
 
@@ -4778,13 +5092,160 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 	# Swung 100 degrees in: from the hinge, mostly inwards and a little back along the wall; its
 	# front (the street's side when shut) now faces across the doorway, seen from the street.
 	var leaf := (-out).rotated(deg_to_rad(10.0))
-	_door_slab(st, hinge, leaf, 1.15, 2.25, wood, dir)
+	# (In the fighting area the door swings: _hang_doors draws its leaf.)
+	if not SWINGING_DOORS:
+		_door_slab(st, hinge, leaf, 1.15, 2.25, wood, dir)
 	_door_frame(st, mid, dir, out, 1.2, 2.3)
 
 
 ## Wood for doors: the leaves and frames (old towns' doors are dark, weathered timber).
 const DOOR_WOOD := Color(0.36, 0.24, 0.13, PART_WOOD)
 const DOOR_FRAME := Color(0.27, 0.18, 0.1, PART_WOOD)
+
+
+## The swinging doors: a leaf on its hinge in each open house's doorway, shut, with a collision box
+## (layer 1: it stops people, bots and bullets) that turns with it. The leaf drawn in the facade
+## swung back inside (_door_leaf) is left out: this one is drawn instead (one multimesh).
+const SWING_LEAF := Vector3(1.12, 2.24, 0.07)
+const SWINGING_DOORS := true
+## How far an open door stands swung in (from shut, about the hinge, into the house).
+const SWING_OPEN := deg_to_rad(100.0)
+func _hang_doors() -> void:
+	for spec: Array in _doors_to_hang:
+		var mid: Vector2 = spec[0]
+		var dir: Vector2 = spec[1]
+		var hinge := mid - dir * 0.56
+		var pivot := Node3D.new()
+		pivot.position = Vector3(hinge.x, 0.0, hinge.y)
+		var base_yaw := atan2(-dir.y, dir.x)
+		pivot.rotation.y = base_yaw
+		add_child(pivot)
+		var body := StaticBody3D.new()
+		body.set_meta("surface", 2)
+		pivot.add_child(body)
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = SWING_LEAF
+		col.shape = box
+		col.position = Vector3(SWING_LEAF.x * 0.5, SWING_LEAF.y * 0.5 + 0.02, 0.0)
+		body.add_child(col)
+		var i := doors_list.size()
+		doors_list.append({"pivot": pivot, "open": false, "base_yaw": base_yaw, "mid": Vector3(mid.x, 0.0, mid.y)})
+		var cell := Vector2i(floori(mid.x / DOOR_CELL), floori(mid.y / DOOR_CELL))
+		(_door_cells.get_or_add(cell, []) as Array).append(i)
+	_doors_to_hang.clear()
+	if server_only or doors_list.is_empty():
+		return
+	var leaf := _swing_mesh()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = leaf
+	mm.instance_count = doors_list.size()
+	_door_leaves = MultiMeshInstance3D.new()
+	_door_leaves.multimesh = mm
+	_door_leaves.material_override = _swing_material()
+	_door_leaves.visibility_range_end = 140.0
+	add_child(_door_leaves)
+	for i in doors_list.size():
+		_show_swing(i, (doors_list[i]["pivot"] as Node3D).rotation.y)
+
+
+## A leaf: a slab SWING_LEAF in size about its middle, each broad face carrying the whole
+## picture (a box's faces each get a sixth of it), its edges a sliver of it.
+static func _swing_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := SWING_LEAF * 0.5
+	# [normal, right, up, half sizes along them, uv rect]
+	var faces := [
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP, Vector2(h.x, h.y), h.z, Rect2(0, 0, 1, 1)],
+		[Vector3.FORWARD, Vector3.LEFT, Vector3.UP, Vector2(h.x, h.y), h.z, Rect2(0, 0, 1, 1)],
+		[Vector3.RIGHT, Vector3.FORWARD, Vector3.UP, Vector2(h.z, h.y), h.x, Rect2(0, 0, 0.05, 1)],
+		[Vector3.LEFT, Vector3.BACK, Vector3.UP, Vector2(h.z, h.y), h.x, Rect2(0, 0, 0.05, 1)],
+		[Vector3.UP, Vector3.RIGHT, Vector3.FORWARD, Vector2(h.x, h.z), h.y, Rect2(0, 0, 1, 0.03)],
+		[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK, Vector2(h.x, h.z), h.y, Rect2(0, 0, 1, 0.03)],
+	]
+	for f: Array in faces:
+		var n: Vector3 = f[0]
+		var r: Vector3 = f[1]
+		var u: Vector3 = f[2]
+		var hs: Vector2 = f[3]
+		var c: Vector3 = n * float(f[4])
+		var uv: Rect2 = f[5]
+		var corners := [
+			[c - r * hs.x - u * hs.y, Vector2(uv.position.x, uv.end.y)],
+			[c + r * hs.x - u * hs.y, uv.end],
+			[c + r * hs.x + u * hs.y, Vector2(uv.end.x, uv.position.y)],
+			[c - r * hs.x + u * hs.y, uv.position],
+		]
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.set_uv(corners[k][1])
+			st.add_vertex(corners[k][0])
+	st.generate_tangents()
+	return st.commit()
+
+
+## The leaves' wood: the Najdi towns' painted door panel, elsewhere old planks.
+func _swing_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.85
+	# (Both faces drawn whatever the winding: a leaf is seen from the street and from the room.)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var set_name := "najdi_door_planks" if String(data.get("style", "")) in DOOR_PANEL_STYLES else "old_planks_02"
+	var path := MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, "diff", "2k"])
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+		m.albedo_color = Color(1, 1, 1) if set_name == "najdi_door_planks" else Color(0.72, 0.56, 0.42)
+	else:
+		m.albedo_color = Color(DOOR_WOOD.r, DOOR_WOOD.g, DOOR_WOOD.b)
+	return m
+
+
+func _show_swing(i: int, yaw: float) -> void:
+	if _door_leaves == null:
+		return
+	var at := Transform3D(Basis(Vector3.UP, yaw), (doors_list[i]["pivot"] as Node3D).position)
+	_door_leaves.multimesh.set_instance_transform(i, at * Transform3D(Basis.IDENTITY, Vector3(SWING_LEAF.x * 0.5, SWING_LEAF.y * 0.5 + 0.02, 0.0)))
+
+
+## Opens or shuts door `i` (TownMap.set_door's call): the collision turns at once, `animate`
+## swings the drawn leaf there.
+func set_door(i: int, open: bool, animate := false) -> void:
+	if i < 0 or i >= doors_list.size():
+		return
+	var door: Dictionary = doors_list[i]
+	door["open"] = open
+	var pivot: Node3D = door["pivot"]
+	var target: float = float(door["base_yaw"]) - (SWING_OPEN if open else 0.0)
+	var from := pivot.rotation.y
+	pivot.rotation.y = target
+	if animate and _door_leaves:
+		var tw := pivot.create_tween()
+		tw.tween_method(func(y: float) -> void: _show_swing(i, y), from, target, 0.35).set_trans(Tween.TRANS_SINE)
+	else:
+		_show_swing(i, target)
+
+
+## The door whose doorway is nearest `at` within `reach` metres (-1: none).
+func door_near(at: Vector3, reach: float) -> int:
+	var best := -1
+	var best_d := reach
+	var c := Vector2i(floori(at.x / DOOR_CELL), floori(at.z / DOOR_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in _door_cells.get(c + Vector2i(dx, dz), []):
+				var mid: Vector3 = doors_list[i]["mid"]
+				var dd := Vector2(mid.x - at.x, mid.z - at.z).length()
+				if dd < best_d and absf(mid.y - at.y) < 1.5:
+					best = i
+					best_d = dd
+	return best
+
+
+## The middle of door `i`'s doorway (on the ground).
+func door_middle(i: int) -> Vector3:
+	return doors_list[i]["mid"]
 
 
 ## A doorway's wooden frame: jambs and a head standing DOOR_DEPTH out with their inside faces, and
@@ -5087,7 +5548,10 @@ func _walls() -> void:
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
-	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
+	var paved_tint := Color(0.85, 0.8, 0.72)
+	if String(data.get("style", "")) == "baghdadi":
+		paved_tint = BaghdadiStyle.paving_tint(paved_tint)
+	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", paved_tint, 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
@@ -5165,6 +5629,9 @@ const CURB_TOP := 0.18
 const CURB_GREY := Color(0.72, 0.71, 0.68)
 const CURB_BLACK := Color(0.1, 0.1, 0.1)
 const CURB_YELLOW := Color(0.86, 0.68, 0.12)
+## The Maghreb's are painted black and white (Tripoli, Algiers).
+const CURB_WHITE := Color(0.9, 0.9, 0.87)
+var _curb_light := CURB_YELLOW
 ## Pieces of pavement laid (for the tests).
 var sidewalk_pieces: Array = []
 var _street_segs: Array = []
@@ -5228,7 +5695,13 @@ func _sidewalks() -> void:
 	var paving: Material = null
 	var kerb: StandardMaterial3D = null
 	if not server_only:
-		paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+		# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
+		paving = CaireneStyle.sidewalk(self) if String(data.get("style", "")) == "cairene" else null
+		if paving == null:
+			var walk_tint := Color(0.93, 0.9, 0.84)
+			if String(data.get("style", "")) == "baghdadi":
+				walk_tint = BaghdadiStyle.paving_tint(walk_tint)
+			paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", walk_tint, 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.vertex_color_is_srgb = true
@@ -5239,6 +5712,7 @@ func _sidewalks() -> void:
 	# seen from further, and the whole of Olaya's came to 370 thousand triangles. In CHUNK squares,
 	# each drawn only when in view.
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	_curb_light = CURB_WHITE if String(data.get("style", "")) == "maghrebi" else CURB_YELLOW
 	var chunks := {}
 	var faces := PackedVector3Array()
 	var none := PackedVector3Array()
@@ -5247,9 +5721,11 @@ func _sidewalks() -> void:
 		k += 1
 		var s: Dictionary = data["streets"][e[3]]
 		var kind: String = s["kind"]
-		if not _asphalt(s) or kind.begins_with("motorway") or kind.begins_with("trunk") or kind.ends_with("_link"):
+		# (Tripoli's corniche, a trunk road, walked along: its kerbs too, black and white.)
+		var maghrebi_trunk := kind == "trunk" and String(data.get("style", "")) == "maghrebi"
+		if not _asphalt(s) or kind.begins_with("motorway") or (kind.begins_with("trunk") and not maghrebi_trunk) or kind.ends_with("_link"):
 			continue
-		var painted := kind in ["primary", "secondary"]
+		var painted := kind in ["primary", "secondary"] or maghrebi_trunk
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		if not area.has_point((a + b) * 0.5):
@@ -5546,6 +6022,9 @@ func _arch(st: SurfaceTool, faces: PackedVector3Array, from: Vector2, to: Vector
 		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), up)
 
 
+## How far off the roof props (tanks, stair rooms, dishes) are drawn by graphics level, from their
+## CHUNK cell's centre-ish (the range is to the mesh's box); their shadows from medium up.
+const ROOF_PROPS_FAR := [260.0, 360.0, 480.0, 600.0]
 func _roof_props() -> void:
 	roof_tanks.clear()
 	stair_rooms.clear()
@@ -5554,16 +6033,16 @@ func _roof_props() -> void:
 		return
 	_tint = Color.WHITE
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ROOF_PROPS_REACH)
-	var st: SurfaceTool = null
+	# One mesh per CHUNK cell (was one for the whole city, with shadows: drawn whole in every
+	# shadow cascade wherever one stood); each drawn to ROOF_PROPS_FAR by graphics level.
+	var tools := {}
+	var m: StandardMaterial3D = null
 	if not server_only:
-		st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var m := StandardMaterial3D.new()
+		m = StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		m.roughness = 0.6
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		st.set_material(m)
 	# Kept clear: a roof stair's head, and the places and ways the bots use on roofs.
 	var heads: Array = []
 	for rs: Dictionary in roof_stairs:
@@ -5596,6 +6075,15 @@ func _roof_props() -> void:
 			continue
 		var foot := absf(_area(poly))
 		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
+		var st: SurfaceTool = null
+		if m:
+			var cell := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+			if not tools.has(cell):
+				var t := SurfaceTool.new()
+				t.begin(Mesh.PRIMITIVE_TRIANGLES)
+				t.set_material(m)
+				tools[cell] = [t, 0]
+			st = tools[cell][0]
 		# A quarter of the roofs have none; bigger roofs more (up to four).
 		if foot < 30.0:
 			continue
@@ -5623,7 +6111,7 @@ func _roof_props() -> void:
 			var rad := reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
 			var at := c + Vector2.from_angle(ang) * rad
 			# (Not where another building's footprint overlaps this roof: under its upper floors.)
-			if not _well_inside(at, poly, 1.4) or _under_another(at, b):
+			if not _well_inside(at, poly, 1.4) or _under_another(at, b) or GulfStyle.in_court(b, at, 1.0):
 				continue
 			var clear := true
 			for p0 in placed:
@@ -5641,7 +6129,7 @@ func _roof_props() -> void:
 			_water_tank(st, faces, at, h, r, tall, TANK_COLOURS[posmod(hh / 3 + k, TANK_COLOURS.size())])
 		if st and posmod(hh / 11, 3) == 0:
 			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
-			if _well_inside(dish_at, poly, 1.0):
+			if _well_inside(dish_at, poly, 1.0) and not GulfStyle.in_court(b, dish_at, 1.0):
 				_dish(st, dish_at, h)
 	if not faces.is_empty():
 		var body := StaticBody3D.new()
@@ -5653,9 +6141,22 @@ func _roof_props() -> void:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
-	if st and not (roof_tanks.is_empty() and stair_rooms.is_empty()):
+	if tools.is_empty() or (roof_tanks.is_empty() and stair_rooms.is_empty()):
+		return
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	for cell: Vector2i in tools:
+		var mesh: ArrayMesh = (tools[cell][0] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = mesh
+		mi.name = "RoofProps_%d_%d" % [cell.x, cell.y]
+		mi.visibility_range_end = ROOF_PROPS_FAR[level]
+		mi.visibility_range_end_margin = 10.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if level == 0:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
 
@@ -5927,7 +6428,7 @@ func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Ar
 		var m1 := minf(m + 1.0, run)
 		var col := CURB_GREY
 		if painted:
-			col = CURB_YELLOW if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
+			col = _curb_light if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
 		var e0 := i0 + dir * m
 		var e1 := i0 + dir * m1
 		var f0 := c0 + dir * m
@@ -5943,6 +6444,11 @@ func _water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scenes/world/city_water.gdshader")
 	mat.set_shader_parameter("ripples", FX.water_material().get_shader_parameter("ripples"))
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiStyle.tigris(mat)
+	# (The Mediterranean's blue: styles/maghrebi.gd.)
+	elif String(data.get("style", "")) == "maghrebi":
+		MaghrebiStyle.sea(mat)
 	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
 	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
 	var open_mat: Material = mat.duplicate()
@@ -5959,6 +6465,10 @@ func _water() -> void:
 		still.emission_enabled = true
 		still.emission = Color(0.05, 0.16, 0.2)
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if String(data.get("style", "")) == "baghdadi":
+			BaghdadiStyle.tigris(still)
+		elif String(data.get("style", "")) == "maghrebi":
+			MaghrebiStyle.sea(still)
 		open_mat = still
 	# Each sea's sides along the district's edge: [a, b, surface height, material] (_sea_gaps).
 	var sea_runs: Array = []
@@ -6439,6 +6949,10 @@ func _street_props() -> void:
 	props = {"palms": palms.size(), "lamps": lamps.size()}
 	if server_only:
 		return
+	# (With any a style laid out before, in the same multimeshes: styles/gulf_plaza.gd.)
+	var more: Array = get_meta("more_palms", [])
+	for x: Transform3D in more:
+		palms.append(x)
 	_draw_palms(palms)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.
@@ -6472,9 +6986,22 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var xforms := _grass_points(_grass_density())
+	var xforms := _unpaved(_grass_points(_grass_density()))
 	_grass_draw(xforms)
 	return xforms
+
+
+## The tufts not on a paved square (GulfStyle.fahidi's slabs, known only once it is built: the
+## points are worked out on a worker thread before).
+func _unpaved(xforms: Array[Transform3D]) -> Array[Transform3D]:
+	var paved: Dictionary = get_meta("paved_tiles", {})
+	if paved.is_empty():
+		return xforms
+	var kept: Array[Transform3D] = []
+	for xf in xforms:
+		if not paved.has(Vector2i(floori(xf.origin.x / GulfStyle.PAVE_STEP), floori(xf.origin.z / GulfStyle.PAVE_STEP))):
+			kept.append(xf)
+	return kept
 
 
 ## How much of the open ground grows grass in a style of old city (the tufts' share of it).
@@ -6692,8 +7219,9 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## `colours`: each instance's colour, given (overrides `vary`).
 func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
 	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
-	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few.)
-	if cell == CHUNK and String(data.get("style", "")) == "gulf_modern":
+	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few. Bur
+	# Dubai's and Deira's palm-lined streets the same: 51 draw calls of palm trunks in one view.)
+	if cell == CHUNK and String(data.get("style", "")) in ["gulf_modern", "gulf"]:
 		cell = MODERN_CHUNK
 	var chunks := {}
 	var tints := {}
@@ -7051,7 +7579,8 @@ func _barriers() -> void:
 	barrier_pieces = xforms.size()
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
-	_instances(barrier, xforms, 220.0, level >= 1)
+	# (220 m: Bur Dubai's edge barriers were 78-174 k triangles of a street view.)
+	_instances(barrier, xforms, 130.0, level >= 1)
 
 
 ## Points every 12 m along the streets (inside the district, clear of buildings), and each
@@ -7700,24 +8229,55 @@ func _shop_signs() -> void:
 		sign_spots.append([at, out])
 		signs_hung += 1
 	_shopfront_signs(by_sign)
-	for pick: int in by_sign:
-		var q := QuadMesh.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load(SIGN_DIR % pick)
-		m.roughness = 0.85
-		q.material = m
-		var xs: Array = by_sign[pick]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = q
-		mm.instance_count = xs.size()
-		for k in xs.size():
-			mm.set_instance_transform(k, xs[k])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
+	# (No visibility range, as before: the camera's far plane ends them.)
+	_atlas_signs(by_sign, 0.0, SIGN_CELL, "ShopSigns")
+
+
+## The signs (SIGN_DIR's pictures by their number, 1 to SIGNS: [their places, a unit quad each]) as
+## one mesh a cell `cell` metres across, every picture from the one atlas the Jeddah shops use
+## (HijaziStyle.SIGN_ATLAS): a picture each was a draw call each, for each cell (Riyadh's
+## Al-Batha drew 27 of them in one street view, Dec 13). Drawn to `far` metres from the cell's
+## middle (0: as far as the camera sees). Named `prefix`_x_z.
+const SIGN_CELL := 600.0
+func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) -> void:
+	var quad := QuadMesh.new()
+	var arr := quad.get_mesh_arrays()
+	var qv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var quv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var qi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var tools := {}
+	var counts := {}
+	for pick: int in by_pick:
+		var uv: Rect2 = HijaziStyle.SIGN_UV[(pick - 1) % HijaziStyle.SIGN_UV.size()]
+		for x: Transform3D in by_pick[pick]:
+			var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
+			if not tools.has(key):
+				var st0 := SurfaceTool.new()
+				st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[key] = st0
+				counts[key] = 0
+			var st: SurfaceTool = tools[key]
+			var base: int = counts[key]
+			var nrm := x.basis.z.normalized()
+			for k in qv.size():
+				st.set_normal(nrm)
+				st.set_uv(uv.position + quv[k] * uv.size)
+				st.add_vertex(x * qv[k])
+			for k in qi:
+				st.add_index(base + k)
+			counts[key] = base + qv.size()
+	if tools.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(HijaziStyle.SIGN_ATLAS)
+	m.roughness = 0.85
+	for key: Vector2i in tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "%s_%d_%d" % [prefix, key.x, key.y]
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# (No visibility range: it is measured from this node, at the map's middle, not from each
-		# sign: the far ones were never drawn.)
+		mi.visibility_range_end = far
 		add_child(mi)
 
 
@@ -8044,6 +8604,10 @@ func _sandbag_mesh() -> ArrayMesh:
 func _open_square(p: Vector2) -> bool:
 	if _in_building(p) or _near_street_line(p, COVER_OFF_STREET) or _by_a_door(p) or _in_a_car(p, 3.0):
 		return false
+	# (Not afloat: sandbags and barrels stood out on Tripoli's old harbour, its water no building.)
+	if _in_water(p) or _in_water(p + Vector2(COVER_OPEN, 0.0)) or _in_water(p - Vector2(COVER_OPEN, 0.0)) \
+			or _in_water(p + Vector2(0.0, COVER_OPEN)) or _in_water(p - Vector2(0.0, COVER_OPEN)):
+		return false
 	for k in 8:
 		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * COVER_OPEN):
 			return false
@@ -8088,6 +8652,11 @@ func _parked_cars() -> void:
 	var pickup_cols: Array[Color] = []
 	var paints := [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.7, 0.71, 0.72), Color(0.12, 0.12, 0.13),
 		Color(0.8, 0.74, 0.6), Color(0.45, 0.47, 0.5), Color(0.5, 0.12, 0.1), Color(0.2, 0.26, 0.38)]
+	# (A city may bring its own street's paints and share of pickups, data "car_paints" and
+	# "pickup_in": one car in that many is a pickup.)
+	if data.has("car_paints"):
+		paints = data["car_paints"]
+	var pickup_in := int(data.get("pickup_in", 4))
 	# (Baghdad's own: white and silver, the orange taxis, BaghdadiStyle.CAR_PAINTS.)
 	if String(data.get("style", "")) == "baghdadi":
 		paints = BaghdadiStyle.CAR_PAINTS
@@ -8097,9 +8666,17 @@ func _parked_cars() -> void:
 	if String(data.get("style", "")) == "maghrebi":
 		narrowest = MaghrebiStyle.CAR_STREET
 		paints = MaghrebiStyle.car_paints(String(data.get("city", "")))
+	# (Deira's and Bur Dubai's lanes, 7 to 12 m, are lined with cars too, one side, half up on the
+	# kerb: GulfStyle.LANE_CARS, round the fighting area only.)
+	var gulf_lanes := String(data.get("style", "")) == "gulf"
+	var lane_area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(GulfStyle.LANE_CARS)
+	var si := -1
 	for st: Dictionary in data["streets"]:
+		si += 1
 		var w := float(st["width"])
-		var lane := String(data.get("style", "")) == "hijazi" and w < 12.0 and HijaziStyle.parks_on(st)
+		var hijazi_lane := String(data.get("style", "")) == "hijazi" and w < 12.0 and HijaziStyle.parks_on(st)
+		var gulf_lane := gulf_lanes and w >= 7.0 and w < 12.0 and String(st["kind"]) != "service"
+		var lane := hijazi_lane or gulf_lane
 		if (w < narrowest and not lane) or String(st["kind"]) in ["footway", "path", "steps", "pedestrian", "living_street"]:
 			continue
 		var pts: Array = st["pts"]
@@ -8109,14 +8686,19 @@ func _parked_cars() -> void:
 			var d := a.distance_to(b)
 			if d < 8.0:
 				continue
+			if gulf_lane and not (lane_area.has_point(a) or lane_area.has_point(b)):
+				continue
 			var dir := (b - a) / d
 			var side := Vector2(dir.y, -dir.x)
 			var t := 4.0
 			while t < d - 4.0:
-				for sgn: float in [-1.0, 1.0]:
-					if lane and sgn < 0.0:
-						continue
-					var spot := a + dir * t + side * sgn * (w * 0.5 - 1.15)
+				var sides: Array = [-1.0, 1.0]
+				if hijazi_lane:
+					sides = [1.0]
+				elif gulf_lane:
+					sides = [1.0 if si % 2 == 0 else -1.0]
+				for sgn: float in sides:
+					var spot := a + dir * t + side * sgn * (w * 0.5 - (0.85 if gulf_lane else 1.15))
 					var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
 					if h % 100 >= 40:
 						continue
@@ -8136,7 +8718,7 @@ func _parked_cars() -> void:
 							clear = false
 					if not clear:
 						continue
-					var pickup := (h / 100) % 4 == 0
+					var pickup := (h / 100) % pickup_in == 0
 					var half := Vector2(2.6 if pickup else 2.3, 0.95)
 					cars.append([spot, dir, half.x, half.y])
 					var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if sgn < 0.0 and (h / 400) % 2 == 0 else 0.0))
@@ -8167,7 +8749,7 @@ func _parked_cars() -> void:
 	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
 	# (The modern Gulf cities' long straight roads lined with cars: their far shapes to CAR_FAR_MODERN,
 	# a street view there drew 27 batches of them to 160 m.)
-	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) == "gulf_modern" else 160.0
+	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] else 160.0
 	_instances(CarModel.parked_mesh(), sedans, car_far, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
 	_instances(CarModel.parked_pickup_mesh(), pickups, car_far, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
 

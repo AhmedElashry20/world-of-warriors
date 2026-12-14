@@ -278,6 +278,10 @@ func _ready() -> void:
 	_echo_voice = AudioStreamPlayer.new()
 	_echo_voice.bus = AudioSetup.WEAPONS
 	add_child(_echo_voice)
+	# The player's own shots on voices of their own, through the weapons' compressor (on the shared
+	# 2D voices, uncompressed, a burst took all eight in turn and the shots came thin).
+	_own_shot = _own_voice(OWN_SHOT_VOICES)
+	_own_body = _own_voice(OWN_BODY_VOICES)
 
 
 ## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
@@ -412,6 +416,36 @@ const PELLET_HOLE := 0.55
 const PELLET_PUFF := 0.5
 
 
+## Whether a punch thrown from `eye` along `look` lands on a body whose middle is at `body` (the
+## sounds' guess, each client its own, from what it draws: the server's Range._server_punch decides
+## the damage with the same reach and cone, a little leeway here for the bodies' easing).
+static func punch_lands(eye: Vector3, look: Vector3, body: Vector3) -> bool:
+	var to := body - eye
+	var d := to.length()
+	return d > 0.01 and d <= Loadout.PUNCH_REACH + 0.3 and look.dot(to / d) >= Loadout.PUNCH_CONE - 0.05
+
+
+## A punch thrown (the swish of the arm) and, when it lands on `on` (a body's middle; Vector3.INF:
+## none), the thump a moment later as the fist arrives. `own`: ours, heard in the head.
+func punch(at: Vector3, own: bool, on := Vector3.INF) -> void:
+	var swish := "punch_swish_%d" % (randi() % 3 + 1)
+	if own:
+		play_2d(swish, -9.0, 0.08)
+	else:
+		play_3d(swish, at, -8.0, 0.08)
+	if on.is_finite():
+		var hit := "punch_hit_%d" % (randi() % 4 + 1)
+		get_tree().create_timer(PUNCH_HIT_AFTER).timeout.connect(func() -> void:
+			if own:
+				play_2d(hit, -3.0, 0.06)
+			else:
+				play_3d(hit, on, -2.0, 0.06))
+
+
+## When a punch's fist arrives (s after it is thrown: the reach of NetPlayer.punch_reach).
+const PUNCH_HIT_AFTER := 0.12
+
+
 ## Whether pellet `pellet` of a shot (0: the first) is heard hitting.
 static func pellet_heard(pellet: int) -> bool:
 	return pellet == 0 or pellet == PELLET_HEARD
@@ -522,10 +556,21 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 			if heard: play_3d("impact_sand_%d" % (randi() % 2 + 1), at, -6.0)
 		Surface.CONCRETE:
 			# Dust blown out of the wall along the way the round came.
-			_setup_puff(p, 10, 0.5, lit(Color(0.7, 0.68, 0.64, 0.8), darkness), 2.0, 5.0, 0.28, 0.35)
+			_setup_puff(p, 14, 0.6, lit(Color(0.7, 0.68, 0.64, 0.85), darkness), 2.5, 6.0, WALL_DUST_SIZE, 0.35)
 			p.gravity = Vector3(0, -1.5, 0)
 			p.damping_min = 10.0
 			p.damping_max = 16.0
+			# And bits of the wall knocked out, falling (a round's hit read as a soft puff alone; the
+			# owner, Dec 13: the fire felt weak). Not for a shotgun's other pellets.
+			if pellet == 0:
+				var chips := _puffs[_puff_i]
+				_puff_i = (_puff_i + 1) % _puffs.size()
+				chips.global_position = at + normal * 0.03
+				chips.direction = normal
+				chips.spread = 40.0
+				_setup_puff(chips, WALL_CHIPS, 0.5, lit(Color(0.42, 0.4, 0.37, 1.0), darkness), 3.0, 6.5, CHIP_SIZE, 1.0)
+				chips.gravity = Vector3(0, -14.0, 0)
+				_emit(chips)
 			if heard: play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
 		Surface.FLESH:
 			# Back out of the wound toward the shooter: a small quick spray.
@@ -1218,12 +1263,55 @@ static func sound_delay(distance: float) -> float:
 ## the time the sound takes to get here (PUBG's: a shot 200 m off is seen 0.6 s before it is heard,
 ## after the crack of its bullet going by). Through a suppressor (`suppressed`): the kind's
 ## suppressed take, quieter, with no echo, and not heard at all beyond suppressed_reach_m.
+## The player's own shot: the recording, and under it its weight (shot_body*, the thump felt in
+## the chest; the owner, Dec 13: the fire button felt weak), each on a voice of its own through the
+## weapons' compressor (AudioSetup.WEAPONS), which brings the shot's body up to its crack.
+const OWN_SHOT_DB := 2.0
+const OWN_BODY_DB := -1.0
+## A burst's shots overlap (a rifle's tail is 1.6 s): the newest this many, the oldest cut.
+const OWN_SHOT_VOICES := 4
+const OWN_BODY_VOICES := 3
+var _own_shot: AudioStreamPlayer
+var _own_body: AudioStreamPlayer
+
+
+## The weight under the own shot of a weapon of sound `kind`.
+static func body_sound(kind: String) -> String:
+	if kind in ["pistol", "smg", "revolver"]:
+		return "shot_body_light"
+	if kind in ["shotgun", "sniper", "battle"]:
+		return "shot_body_heavy"
+	return "shot_body"
+
+
+func _own_voice(voices: int) -> AudioStreamPlayer:
+	var v := AudioStreamPlayer.new()
+	v.bus = AudioSetup.WEAPONS
+	v.max_polyphony = voices
+	add_child(v)
+	return v
+
+
+func _play_own(v: AudioStreamPlayer, sound: String, db: float, jitter: float, pitch: float) -> void:
+	var s: AudioStream = _sounds.get(sound)
+	if s == null or v == null:
+		return
+	played[sound] = played.get(sound, 0) + 1
+	# (A new stream stops what still plays; the same weapon's shots overlap.)
+	if v.stream != s:
+		v.stream = s
+	v.volume_db = db
+	v.pitch_scale = pitch + randf_range(-jitter, jitter)
+	v.play()
+
+
 func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0, suppressed := false) -> void:
 	if suppressed:
 		_suppressed_shot(kind, at, own, pitch)
 		return
 	if own:
-		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
+		_play_own(_own_shot, gunshot_sound(kind, 0.0), OWN_SHOT_DB, 0.04, pitch)
+		_play_own(_own_body, body_sound(kind), OWN_BODY_DB, 0.03, pitch)
 		_echo(kind, 0.0, pitch)
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -1351,10 +1439,13 @@ func _process(dt: float) -> void:
 
 
 func _process_timed(dt: float) -> void:
+	# (Drawn the frame after its shot whatever the frame's length, as the flash, Viewmodel.flash_step:
+	# counted down first, a slow phone's frame hid it before it was ever drawn.)
 	for p: Array in _pools:
 		if p[1] > 0.0:
 			p[1] -= dt
-			(p[0] as Node3D).visible = p[1] > 0.0
+		elif (p[0] as Node3D).visible:
+			(p[0] as Node3D).visible = false
 	for i in _tracers.size():
 		var st: Variant = _tracer_state[i]
 		if st == null:
@@ -1459,6 +1550,10 @@ const BLOOD_CLOUD := Color(0.42, 0.06, 0.05, 0.28)
 const BLOOD_FRONT_SIZE := 0.1
 const BLOOD_EXIT_SIZE := 0.14
 const BLOOD_CLOUD_SIZE := 0.4
+## A round in a wall: its dust (size) and the bits it knocks out (how many, size).
+const WALL_DUST_SIZE := 0.36
+const WALL_CHIPS := 7
+const CHIP_SIZE := 0.05
 const SPARK_SIZE := 0.02
 ## The hits' growth curves, by their size at birth (made once each).
 static var _swells := {}

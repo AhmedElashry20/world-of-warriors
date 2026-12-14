@@ -8,8 +8,10 @@ top edge, rust spots and a rim.
 
     python3 tools/assets/baghdad_sign_atlas.py
 
-The layout is fixed (CELL_W x CELL_H cells, COLS x ROWS): signs fill the first SIGNS cells, the
-banners two cells each on the last row, the plates after them; baghdadi.gd reads the same numbers.
+The layout is fixed (CELL_W x CELL_H cells, COLS x ROWS), and baghdadi.gd reads the same numbers:
+Al-Rasheed's signs fill the first 24 cells, its banners (two cells each) row 6, its plates row 7;
+Mutanabbi Street's bookshop signs rows 8 to 11, its banners row 12, its plates and boards row 13;
+books laid out on a stall seen from above row 14, and their spines in a pile row 15.
 """
 import os
 import random
@@ -21,7 +23,7 @@ FONT = os.path.join(ROOT, "assets", "fonts", "IBMPlexSansArabic-Bold.ttf")
 FONT_R = os.path.join(ROOT, "assets", "fonts", "IBMPlexSansArabic-Regular.ttf")
 OUT = os.path.join(ROOT, "assets", "ui", "street", "baghdad_sign_atlas.png")
 CELL_W, CELL_H = 512, 128
-COLS, ROWS = 4, 8
+COLS, ROWS = 4, 16
 
 # [name, line under it, background, letters]
 SIGNS = [
@@ -60,6 +62,86 @@ PLATES = [
     ["شارع الرشيد", "AL-RASHEED ST.", (24, 62, 140), (255, 255, 255)],
     ["بغداد - الرصافة", "BAGHDAD - RUSAFA", (24, 62, 140), (255, 255, 255)],
 ]
+
+
+# Mutanabbi Street, Baghdad's street of books (Friday's book market): bookshops, printers,
+# stationers, binders, and the tea house at its end; all names made up.
+MUT_SIGNS = [
+    ["مكتبة الوراق", "كتب قديمة ونادرة", (30, 52, 40), (236, 214, 150)],
+    ["دار الحكمة للكتب", "تراث وأدب وتاريخ", (110, 30, 30), (246, 230, 190)],
+    ["مكتبة الرصافة", "كتب جامعية ومراجع", (24, 54, 110), (255, 255, 255)],
+    ["مكتبة الشعر العربي", "دواوين ومختارات", (236, 228, 206), (90, 30, 20)],
+    ["مكتبة أبو نواس", "روايات عربية ومترجمة", (60, 30, 80), (240, 220, 160)],
+    ["دار السلام للنشر", "طبع ونشر وتوزيع", (200, 196, 186), (30, 60, 110)],
+    ["تجليد الكتب", "تجليد فني وتذهيب", (90, 60, 34), (246, 226, 180)],
+    ["مكتبة الطالب", "كتب منهجية وملازم", (230, 190, 40), (30, 30, 30)],
+    ["قرطاسية دجلة", "أقلام ودفاتر وورق", (30, 110, 90), (255, 250, 230)],
+    ["مكتبة المخطوطات", "مخطوطات ووثائق قديمة", (40, 34, 30), (214, 186, 120)],
+    ["مكتبة الأطفال", "قصص وكتب تلوين", (220, 90, 60), (255, 255, 255)],
+    ["كتب مستعملة", "بيع وشراء وتبادل", (226, 214, 186), (60, 40, 20)],
+    ["مطبعة المتنبي", "طباعة ونسخ وتصوير", (150, 150, 150), (20, 20, 20)],
+    ["مكتبة الفلسفة", "فكر وفلسفة وعلوم", (20, 40, 60), (220, 220, 210)],
+    ["الخطاط البغدادي", "خط عربي ولوحات", (24, 24, 24), (230, 200, 110)],
+    ["مكتبة الجواهري", "مجلات وصحف قديمة", (130, 60, 30), (250, 236, 200)],
+]
+MUT_BANNERS = [
+    ["شارع المتنبي - شارع الكتب والثقافة", "", (236, 232, 220), (30, 60, 120)],
+    ["القراءة حياة - معرض الكتب كل جمعة", "", (40, 80, 60), (244, 236, 200)],
+]
+MUT_PLATES = [
+    ["شارع المتنبي", "AL-MUTANABBI ST.", (24, 62, 140), (255, 255, 255)],
+    ["كورنيش دجلة", "TIGRIS CORNICHE", (24, 62, 140), (255, 255, 255)],
+    ["مقهى المتنبي", "شاي وحامض ونارگيلة منذ ١٩١٧", (40, 30, 24), (230, 196, 120)],
+    ["كتب بألف دينار", "", (226, 214, 186), (150, 30, 20)],
+]
+COVER_WORDS = ["ديوان", "تاريخ", "رواية", "الأيام", "الشعر", "بغداد", "النحو", "الفلسفة", "حكايات",
+               "دجلة", "الأدب", "قصص", "العلوم", "التراث", "الرحلة", "المقامات"]
+
+
+def _covers(w, h, rng, font):
+    """Books laid out on a stall, seen from above: two rows of covers on dark cloth."""
+    im = Image.new("RGB", (w, h), (34, 34, 40))
+    d = ImageDraw.Draw(im)
+    x = 3
+    while x < w - 30:
+        bw = rng.randint(40, 56)
+        for row in range(2):
+            y0 = row * (h // 2) + rng.randint(2, 6)
+            y1 = (row + 1) * (h // 2) - rng.randint(2, 6)
+            col = rng.choice([(150, 40, 30), (30, 60, 110), (40, 90, 60), (200, 180, 120), (230, 226, 214),
+                              (90, 50, 30), (20, 20, 24), (170, 120, 40), (100, 30, 70), (60, 110, 130)])
+            col = tuple(min(255, int(c * (0.8 + 0.35 * rng.random()))) for c in col)
+            d.rectangle([x, y0, x + bw - 4, y1], fill=col, outline=tuple(int(c * 0.6) for c in col))
+            fg = (245, 238, 210) if sum(col) < 380 else (40, 30, 20)
+            word = rng.choice(COVER_WORDS)
+            d.text((x + bw / 2 - 2, y0 + 16), word, font=font, fill=fg, anchor="mm", direction="rtl", language="ar")
+            for k in range(rng.randint(1, 3)):
+                yy = y0 + 30 + k * 7
+                if yy < y1 - 4:
+                    d.line([x + 8, yy, x + bw - 12, yy], fill=fg, width=2)
+        x += bw + rng.randint(0, 3)
+    return im.filter(ImageFilter.GaussianBlur(0.5))
+
+
+def _spines(w, h, rng):
+    """A pile of books seen from the side: spines of all widths, bands and titles as strokes."""
+    im = Image.new("RGB", (w, h), (30, 28, 26))
+    d = ImageDraw.Draw(im)
+    y = h
+    while y > 0:
+        bh = rng.randint(8, 20)
+        x0 = rng.randint(0, 14)
+        x1 = w - rng.randint(0, 14)
+        col = rng.choice([(140, 40, 30), (30, 60, 110), (40, 90, 60), (210, 196, 150), (90, 50, 30),
+                          (20, 20, 24), (170, 120, 40), (110, 40, 80), (230, 226, 214)])
+        col = tuple(min(255, int(c * (0.75 + 0.4 * rng.random()))) for c in col)
+        d.rectangle([x0, y - bh, x1, y - 1], fill=col)
+        fg = (235, 220, 170) if sum(col) < 380 else (60, 40, 20)
+        for k in range(rng.randint(1, 4)):
+            xx = rng.randint(x0 + 10, max(x0 + 11, x1 - 60))
+            d.line([xx, y - bh / 2, xx + rng.randint(20, 60), y - bh / 2], fill=fg, width=1)
+        y -= bh
+    return im.filter(ImageFilter.GaussianBlur(0.4))
 
 
 def _fit(draw, text, path, size, width):
@@ -120,8 +202,19 @@ def main():
     y = (ROWS - 1) * CELL_H
     for k, (text, sub, bg, fg) in enumerate(PLATES):
         atlas.paste(_board(CELL_W, CELL_H, text, sub, bg, fg, rng), (k * CELL_W, y))
+    for k, (text, sub, bg, fg) in enumerate(MUT_SIGNS):
+        atlas.paste(_board(CELL_W, CELL_H, text, sub, bg, fg, rng), ((k % COLS) * CELL_W, (8 + k // COLS) * CELL_H))
+    for k, (text, sub, bg, fg) in enumerate(MUT_BANNERS):
+        atlas.paste(_board(CELL_W * 2, CELL_H, text, sub, bg, fg, rng, cloth=True), (k * 2 * CELL_W, 12 * CELL_H))
+    for k, (text, sub, bg, fg) in enumerate(MUT_PLATES):
+        atlas.paste(_board(CELL_W, CELL_H, text, sub, bg, fg, rng, cloth=k == 3), (k * CELL_W, 13 * CELL_H))
+    small = ImageFont.truetype(FONT, 13)
+    for k in range(COLS):
+        atlas.paste(_covers(CELL_W, CELL_H, rng, small), (k * CELL_W, 14 * CELL_H))
+        atlas.paste(_spines(CELL_W, CELL_H, rng), (k * CELL_W, 15 * CELL_H))
     atlas.save(OUT, optimize=True)
-    print(f"{OUT}: {len(SIGNS)} signs, {len(BANNERS)} banners, {len(PLATES)} plates")
+    print(f"{OUT}: {len(SIGNS) + len(MUT_SIGNS)} signs, {len(BANNERS) + len(MUT_BANNERS)} banners, "
+          f"{len(PLATES) + len(MUT_PLATES)} plates, {COLS} book cells, {COLS} spine cells")
 
 
 if __name__ == "__main__":

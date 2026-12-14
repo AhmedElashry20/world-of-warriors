@@ -6,7 +6,7 @@ extends RefCounted
 ## under the rest. It breathes slowly; drawn only within SEEN metres.
 
 const SEEN := 40.0
-const SIZE := 0.7
+const SIZE := 0.95
 const GUN := Color(1.0, 0.78, 0.35)
 const ITEM := Color(0.7, 0.75, 0.8, 0.6)
 const SHADER := """
@@ -18,7 +18,7 @@ void fragment() {
 	float ring = smoothstep(0.68, 0.8, d) * (1.0 - smoothstep(0.84, 0.98, d));
 	float fill = (1.0 - smoothstep(0.0, 0.85, d)) * 0.06;
 	float breath = 0.65 + 0.35 * sin(TIME * 2.4);
-	ALBEDO = tint.rgb * (ring * 0.32 + fill) * breath * tint.a;
+	ALBEDO = tint.rgb * (ring * 0.6 + fill) * breath * tint.a;
 }
 """
 

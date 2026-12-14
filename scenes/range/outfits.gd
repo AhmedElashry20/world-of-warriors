@@ -73,6 +73,11 @@ static func nimr_material(name: String, base: StandardMaterial3D, o: Dictionary)
 	m.set_shader_parameter("roughness", base.roughness)
 	if base.ao_texture:
 		m.set_shader_parameter("ao_tex", base.ao_texture)
+	m.set_shader_parameter("normal_depth", base.normal_scale)
+	m.set_shader_parameter("specular", base.metallic_specular)
+	m.set_shader_parameter("rim", base.rim if base.rim_enabled else 0.0)
+	m.set_shader_parameter("rim_tint", base.rim_tint)
+	m.set_shader_parameter("ao_light", base.ao_light_affect)
 	m.set_shader_parameter("print_tex", PRINT)
 	m.set_shader_parameter("lum_mid", float(NIMR_SLOTS[name][1]))
 	# Boots and plain colours plain; a helmet's print smaller (its map is the helmet's whole).

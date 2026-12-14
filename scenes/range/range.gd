@@ -153,10 +153,10 @@ const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 ## Things placed in a combat operation (see _place_loot): at most, and of those along the streets.
 ## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
-const LOOT_MAX := 1800
+const LOOT_MAX := 2200
 ## The share of the loot places left bare each match (which ones, the match's seed).
-const LOOT_BARE := 0.18
-const LOOT_STREET := 60
+const LOOT_BARE := 0.10
+const LOOT_STREET := 600
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
 ## ... within how far a model is kept at all, and how many are built in one go (each 0.3 s).
@@ -230,8 +230,15 @@ const DROP_HEIGHT := 260.0
 const PLANE_SPEED := 32.0
 const PLANE_OVERRUN := 40.0
 ## Anyone still aboard is put out this far before the plane crosses the area's far edge.
-const PLANE_LAST_OUT := 60.0
-const PLANE_SEAT := Vector3(0.0, -2.3, 13.0)
+const PLANE_LAST_OUT := 170.0
+## The flight in from far off (the owner, Dec 14: "a while away from the city first, the players
+## seated inside, the rear door opening, seen as it opens, and they run and jump as we come near"):
+## the plane starts PLANE_APPROACH seconds of flight before its path's start (share 0, PLANE_OVERRUN
+## short of the area), the rear doors opening over DOOR_TIME seconds DOOR_LEAD before it; jumping
+## is open from share 0 on.
+const PLANE_APPROACH := 18.0
+const DOOR_LEAD := 6.0
+const DOOR_TIME := 4.0
 ## A client's plane drawn by its rider's time (_show_plane): kept that long after the jump, the
 ## last PLANE_LEAD_EASE seconds of it eased back.
 const PLANE_LEAD_KEEP := 5.0
@@ -928,9 +935,117 @@ func _warm_view() -> void:
 		cam.rotation = Vector3(-0.08, TAU * i / WARM_TURNS, 0.0)
 		for f in 2:
 			await RenderingServer.frame_post_draw
+	await _warm_materials(cam)
 	cam.queue_free()
 	if before and is_instance_valid(before):
 		before.current = true
+
+
+## And every other look of the map's things (each material with each kind of mesh: plain or many
+## at once, its vertex layout, shadows or none), WARM_BATCH at a time, small, in front of the
+## warm-up camera: the look round shows only what is near the start, and the phone's renderer
+## (gl_compatibility) builds a shader the first time it draws it; met later, at a landing spot or
+## round a corner, each one froze the game for a moment (the owner: most cities stutter).
+const WARM_BATCH := 40
+func _warm_materials(cam: Camera3D) -> void:
+	var looks := warm_looks(map)
+	if looks.is_empty():
+		return
+	var rig := Node3D.new()
+	add_child(rig)
+	rig.global_transform = cam.global_transform
+	var t0 := Time.get_ticks_msec()
+	var at := 0
+	while at < looks.size():
+		for c in rig.get_children():
+			c.queue_free()
+		var n := mini(WARM_BATCH, looks.size() - at)
+		for k in n:
+			var look: Dictionary = looks[at + k]
+			var node: GeometryInstance3D
+			var mesh: Mesh = look["mesh"]
+			if look["multi"]:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_colors = look["colors"]
+				mm.use_custom_data = look["custom"]
+				mm.mesh = mesh
+				mm.instance_count = 1
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				node = mmi
+			else:
+				var mi := MeshInstance3D.new()
+				mi.mesh = mesh
+				node = mi
+			if look["material"]:
+				node.material_override = look["material"]
+			node.cast_shadow = look["shadow"]
+			# Eight across, five up, three metres off, each in a 0.35 m box.
+			var aabb := mesh.get_aabb()
+			var size := maxf(maxf(aabb.size.x, aabb.size.y), maxf(aabb.size.z, 0.001))
+			var sc := 0.35 / size
+			var cell := Vector3(float(k % 8) - 3.5, float(k / 8) - 2.0, 0.0) * 0.42 + Vector3(0.0, 0.0, -3.0)
+			node.transform = Transform3D(Basis.from_scale(Vector3.ONE * sc), cell - (aabb.get_center() * sc))
+			rig.add_child(node)
+		for f in 2:
+			await RenderingServer.frame_post_draw
+		at += n
+	rig.queue_free()
+	print("[range:%s] warmed %d looks in %d ms" % [mode, looks.size(), Time.get_ticks_msec() - t0])
+
+
+## The map's looks for _warm_materials: one per material, kind of mesh (plain, or a MultiMesh with
+## or without colours and custom data), vertex layout and shadow setting; skinned meshes and
+## things that are not meshes left out. [{mesh, material (or null: the mesh's own), multi, colors,
+## custom, shadow}].
+static func warm_looks(root: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if root == null:
+		return out
+	var seen := {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mesh: Mesh = null
+		var multi := false
+		var colors := false
+		var custom := false
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.skin or mi.get_parent() is Skeleton3D or mi.is_inside_tree() and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D:
+				continue
+			mesh = mi.mesh
+		elif n is MultiMeshInstance3D:
+			var mm := (n as MultiMeshInstance3D).multimesh
+			if mm == null:
+				continue
+			mesh = mm.mesh
+			multi = true
+			colors = mm.use_colors
+			custom = mm.use_custom_data
+		if mesh == null or not (mesh is ArrayMesh or mesh is PrimitiveMesh):
+			continue
+		var gi := n as GeometryInstance3D
+		var shadow := gi.cast_shadow
+		for si in mesh.get_surface_count():
+			var mat: Material = gi.material_override
+			if mat == null and n is MeshInstance3D:
+				mat = (n as MeshInstance3D).get_surface_override_material(si)
+			if mat == null:
+				mat = mesh.surface_get_material(si)
+			var fmt := 0
+			if mesh is ArrayMesh:
+				fmt = (mesh as ArrayMesh).surface_get_format(si) & (Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1)
+			var key := [mat.get_instance_id() if mat else 0, multi, colors, custom, fmt, shadow]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			# (A mesh of many surfaces is drawn whole with this one's material on all of them.)
+			out.append({"mesh": mesh, "material": mat,
+				"multi": multi, "colors": colors, "custom": custom, "shadow": shadow})
+	return out
 
 
 func _set_status(key: String) -> void:
@@ -2205,9 +2320,9 @@ func _run_bots(dt: float) -> void:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
 		# Pushing against a shut door: open it (as a player would with F).
-		if f.move != Vector2.ZERO and brain.is_blocked() and map is TownMap:
-			var door := (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
-			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:
+		if f.move != Vector2.ZERO and brain.is_blocked() and _door_map():
+			var door: int = _door_map().door_near(brain.body.global_position, DOOR_REACH)
+			if door >= 0 and not _door_map().doors_list[door]["open"]:
 				_server_set_door(door, true)
 		if bots_passive:
 			f.buttons = 0
@@ -2561,11 +2676,13 @@ func _rpc_hello(version: Variant) -> void:
 		var pk: Dictionary = _pickups[pid]
 		lying.append([pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], pk["yaw"]])
 	_send_pickups(lying, id)
-	# Doors shut so far (the client's town was built with every door open).
-	if map is TownMap:
-		for i in (map as TownMap).doors_list.size():
-			if not (map as TownMap).doors_list[i]["open"]:
-				_rpc_door.rpc_id(id, i, false)
+	# Doors as they stand now (a client's town was built with every door open, a city's shut).
+	var dm: Variant = _door_map()
+	if dm:
+		for i in (dm.doors_list as Array).size():
+			var shut_at_first: bool = map is CityMap
+			if bool(dm.doors_list[i]["open"]) == shut_at_first:
+				_rpc_door.rpc_id(id, i, shut_at_first)
 	# A haboob already on its way; a caravan on the road.
 	if haboob:
 		_rpc_haboob.rpc_id(id, haboob.to_array())
@@ -2826,7 +2943,7 @@ func _server_tick(dt: float) -> void:
 	if _tick % Engine.physics_ticks_per_second == 0:
 		_drop_silent_connections()
 		for pid: int in _pickups.keys():
-			if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
+			if not _pickups[pid].get("loot", false) and not _pickups[pid].get("kept", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
 				_remove_pickup(pid)
 				_rpc_pickup_remove.rpc(pid)
 	# (In every mode: it was the combat operation's only.)
@@ -2924,7 +3041,30 @@ func _server_tick(dt: float) -> void:
 
 
 ## Simulates one input frame on the server and resolves any shots it fired.
+## Server: which human players fire from a touch screen (their last input's NetInput.TOUCH), by
+## peer. Bots fire as they do (bot_input): the owner's rule, Dec 13: "a bot's strength is my
+## strength" (the same weapon's damage, rate and recoil). On a touch screen a player's kick and
+## spread are NetPlayer.TOUCH_KICK and TOUCH_SPREAD of a mouse's, and the bots kicked a mouse's
+## full kick: a third more than the player they fought.
+var _touch_humans := {}
+
+
+## Server: a bot's input `f` as it is stepped: with NetInput.TOUCH when a human player fires from a
+## touch screen (`touch_humans`: by peer, whether each does), so its weapon kicks and spreads as
+## theirs; without it when all of them use a mouse.
+static func bot_input(f: NetInput, touch_humans: Dictionary) -> NetInput:
+	if true in touch_humans.values():
+		f.buttons |= NetInput.TOUCH
+	else:
+		f.buttons &= ~NetInput.TOUCH
+	return f
+
+
 func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
+	if _bots.has(p.peer_id):
+		bot_input(f, _touch_humans)
+	else:
+		_touch_humans[p.peer_id] = f.has(NetInput.TOUCH)
 	# Driving: the stick drives the car (forward throttle, back brake / reverse, sideways steer);
 	# USE gets out. No moving on foot nor shooting.
 	if p.in_vehicle != 0 and vehicles.has(p.in_vehicle):
@@ -3281,6 +3421,41 @@ func crosshair_on_enemy() -> bool:
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
+## Bots are exactly as strong as the player they fight (the owner, Dec 13: "البوت قوته تكون نفس
+## قوتي، انا ضعيف هو ضعيف، انا قوي هو قوي"). Same health, same rules of every gun; on top, a bot's
+## shot at a player hurts at most what the player's own best loaded gun would (damage a second),
+## and a player's shot at a bot meets no better vest or helmet than the player's own. How hard the
+## bots are (Settings.bot_difficulty) is only in how they play: reaction, aim, awareness
+## (BotBrain.skill), never in their numbers.
+const PARITY_FLOOR := 0.45
+
+
+## The damage a second of `l`'s best gun with rounds left (0: none).
+static func gun_power(l: Loadout) -> float:
+	var best := 0.0
+	if l == null:
+		return best
+	for w: WeaponSim in l.weapons:
+		if w == null or w.data == null or w.ammo + w.reserve <= 0:
+			continue
+		best = maxf(best, w.data.damage * float(w.data.pellets) / maxf(w.data.fire_interval(), 0.01))
+	return best
+
+
+## What a bot's hit on a player is worth: the player's best gun over the bot's (at most 1; with
+## no gun the player still gets hurt, PARITY_FLOOR).
+static func parity_factor(bot: Loadout, human: Loadout) -> float:
+	var b := gun_power(bot)
+	if b <= 0.0:
+		return 1.0
+	return clampf(gun_power(human) / b, PARITY_FLOOR, 1.0)
+
+
+## The level index (0-based) of a worn vest or helmet, -1 for none.
+static func gear_cap(left: float, level: int) -> int:
+	return NetPlayer.level_of(level) - 1 if left > 0.0 else -1
+
+
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
@@ -3288,6 +3463,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A story at a level: what a mercenary's hit does to the player (1.0 at Normal).
 	if story and attacker_id != ZONE_KILLER:
 		dmg *= story.damage_factor(attacker_id, v.peer_id)
+	# Bots as strong as the player they fight (parity_factor): a bot's shot at a player hurts no
+	# more than the player's own best gun would.
+	var parity := story == null and attacker != null and attacker_id != ZONE_KILLER and attacker_id != v.peer_id
+	var bot_shoots := parity and _bots.has(attacker_id) and not _bots.has(v.peer_id)
+	var shot_at_bot := parity and _bots.has(v.peer_id) and not _bots.has(attacker_id)
+	if bot_shoots:
+		dmg *= parity_factor(attacker.loadout, v.loadout)
 	# Whoever hurts a caravan's guard is its enemy.
 	if caravan and attacker and _caravan_guards.has(v.peer_id) and not _caravan_guards.has(attacker_id):
 		_caravan_hostile[attacker_id] = true
@@ -3299,13 +3481,16 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		# (Each level its own share and wear: NetPlayer.VEST_SHARES; worn out, it is gone.)
 		if head and v.helmet > 0.0:
 			var hl := NetPlayer.level_of(v.helmet_level) - 1
-			dmg *= 1.0 - float(NetPlayer.HELMET_SHARES[hl])
+			# (A bot's helmet keeps off no more than the shooting player's own would.)
+			var hk := mini(hl, gear_cap(attacker.helmet, attacker.helmet_level)) if shot_at_bot else hl
+			dmg *= 1.0 - (float(NetPlayer.HELMET_SHARES[hk]) if hk >= 0 else 0.0)
 			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
 			if v.helmet <= 0.0:
 				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
 			var al := NetPlayer.level_of(v.armor_level) - 1
-			dmg *= 1.0 - float(NetPlayer.VEST_SHARES[al])
+			var ak := mini(al, gear_cap(attacker.armor, attacker.armor_level)) if shot_at_bot else al
+			dmg *= 1.0 - (float(NetPlayer.VEST_SHARES[ak]) if ak >= 0 else 0.0)
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
 				v.armor_level = 0
@@ -3381,26 +3566,26 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		# PUBG's death crate: everything they had round a crate where they fell, the vest and the
 		# helmet as worn as they were.
 		var at := v.global_position
+		# (Killed in the air or over a drop: the crate lies on what is under them, not in the air.)
+		if not v.grounded:
+			var below := v.height_over_ground()
+			if below < 1000.0:
+				at.y -= below
 		var facing := Basis(Vector3.UP, v.yaw)
-		_drop_pickup(KIND_CRATE, 0, 0, at)
-		# (Not an empty gun: everyone starts the round with one.)
-		if gun.ammo + gun.reserve > 0:
-			_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, at + facing * Vector3(0.55, 0, 0))
-		if v.loadout.primary2 >= 0:
-			var gun2: WeaponSim = v.loadout.weapons[v.loadout.primary2]
-			if gun2.ammo + gun2.reserve > 0:
-				_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, at + facing * Vector3(0.0, 0, -0.55))
-		if v.armor > 0.0:
-			_drop_pickup(KIND_VEST, ceili(v.armor), NetPlayer.level_of(v.armor_level), at + facing * Vector3(-0.55, 0, 0))
-		if v.helmet > 0.0:
-			_drop_pickup(KIND_HELMET, ceili(v.helmet), NetPlayer.level_of(v.helmet_level), at + facing * Vector3(0, 0, 0.55))
-		if v.loadout.pack > 0:
-			_drop_pickup(KIND_BACKPACK, 0, v.loadout.pack, at + facing * Vector3(0.4, 0, 0.45))
-		# (Their syringes and pills lie there too.)
-		if v.loadout.syringes > 0:
-			_drop_pickup(KIND_SYRINGE, v.loadout.syringes, 0, at + facing * Vector3(-0.4, 0, 0.45))
-		if v.loadout.pills > 0:
-			_drop_pickup(KIND_PILLS, v.loadout.pills, 0, at + facing * Vector3(-0.4, 0, -0.45))
+		var things := death_crate_things(v.loadout, gun, v.armor, v.helmet, v.armor_level, v.helmet_level)
+		if not things.is_empty():
+			_drop_pickup(KIND_CRATE, 0, 0, at, true)
+		# Round the crate, a ring of them inside its reach (taken from the crate's list).
+		for i in things.size():
+			var a := TAU * float(i) / float(things.size())
+			var ring := 0.55 if things.size() <= 8 else 0.55 + 0.3 * float(i % 2)
+			var t: Array = things[i]
+			_drop_pickup(int(t[0]), int(t[1]), int(t[2]), at + facing * Vector3(cos(a) * ring, 0.0, sin(a) * ring), true)
+		v.loadout.bandages = 0
+		v.loadout.kits = 0
+		v.loadout.grenades = 0
+		v.loadout.smokes = 0
+		v.loadout.flashes = 0
 		v.loadout.syringes = 0
 		v.loadout.pills = 0
 		v.loadout.pack = 0
@@ -3486,7 +3671,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 # --- Weapons on the ground ---------------------------------------------------
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
-func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> int:
+func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3, kept := false) -> int:
 	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in ITEM_KINDS):
 		return -1
 	var pid := _next_pickup
@@ -3494,7 +3679,14 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> int:
 	var yaw := randf() * TAU
 	_add_pickup(pid, kind, ammo, reserve, at, yaw)
 	_rpc_pickup_add.rpc(pid, kind, ammo, reserve, at, yaw)
-	var dropped_ids: Array = _pickups.keys().filter(func(i: int) -> bool: return not _pickups[i].get("loot", false))
+	# (A death crate and what lies round it are `kept`: out of the PICKUPS_MAX count, which let only
+	# the newest 20 things dropped lie about. With a hundred in a round, a crate was gone again as
+	# soon as a few others fell anywhere on the map, before its killer got to it: the owner's phone,
+	# Dec 14, "after I killed a player no loot button showed".)
+	if kept:
+		_pickups[pid]["kept"] = true
+		return pid
+	var dropped_ids: Array = _pickups.keys().filter(func(i: int) -> bool: return not _pickups[i].get("loot", false) and not _pickups[i].get("kept", false))
 	if dropped_ids.size() > PICKUPS_MAX:
 		var oldest: int = dropped_ids.min()
 		_remove_pickup(oldest)
@@ -3758,6 +3950,41 @@ func _by_a_crate(at: Vector3) -> bool:
 	return false
 
 
+## What a killed player's death crate holds (PUBG's: everything they had), as [kind, ammo,
+## reserve] rows: their long guns with their rounds, the vest and helmet as worn, the backpack, and
+## every bandage, first-aid kit, syringe, pill and grenade they carried (before Dec 14 only the
+## guns, vest, helmet, pack, syringes and pills went in: a player killed with the round's starting
+## kit left an empty crate, and no loot button came up by it: the owner's phone, Dec 14, "after I
+## killed a player no loot button showed").
+static func death_crate_things(lo: Loadout, gun: WeaponSim, armor: float, helmet: float, armor_level: int, helmet_level: int) -> Array:
+	var out: Array = []
+	# (Not an empty gun: everyone starts the round with one.)
+	if gun and gun.ammo + gun.reserve > 0:
+		out.append([lo.primary, gun.ammo, gun.reserve])
+	if lo.primary2 >= 0:
+		var gun2: WeaponSim = lo.weapons[lo.primary2]
+		if gun2.ammo + gun2.reserve > 0:
+			out.append([lo.primary2, gun2.ammo, gun2.reserve])
+	if armor > 0.0:
+		out.append([KIND_VEST, ceili(armor), NetPlayer.level_of(armor_level)])
+	if helmet > 0.0:
+		out.append([KIND_HELMET, ceili(helmet), NetPlayer.level_of(helmet_level)])
+	if lo.pack > 0:
+		out.append([KIND_BACKPACK, 0, lo.pack])
+	if lo.bandages > 0:
+		out.append([KIND_BANDAGE, lo.bandages, 0])
+	for k in mini(lo.kits, 3):
+		out.append([KIND_MEDKIT, 0, 0])
+	if lo.syringes > 0:
+		out.append([KIND_SYRINGE, lo.syringes, 0])
+	if lo.pills > 0:
+		out.append([KIND_PILLS, lo.pills, 0])
+	for pair: Array in [[lo.grenades, KIND_FRAG], [lo.smokes, KIND_SMOKE], [lo.flashes, KIND_FLASH]]:
+		for k in mini(int(pair[0]), 3):
+			out.append([pair[1], 0, 0])
+	return out
+
+
 ## Server: a death crate near `at` with nothing left round it goes.
 func _clear_empty_crates(at: Vector3) -> void:
 	for cid: int in _pickups.keys():
@@ -3799,14 +4026,18 @@ func _drop_in() -> void:
 	var from := Vector3(mid.x - dir2.x * half, DROP_HEIGHT, mid.y - dir2.y * half)
 	var vel := Vector3(dir2.x, 0.0, dir2.y) * PLANE_SPEED
 	var tps := Engine.physics_ticks_per_second
-	plane = [from, vel, _tick, _tick + int(half * 2.0 / PLANE_SPEED * tps)]
-	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * PLANE_SEAT
+	var t0 := _tick + int(PLANE_APPROACH * tps)
+	plane = [from, vel, t0, t0 + int(half * 2.0 / PLANE_SPEED * tps)]
+	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * NetPlayer.plane_spot(0.0)
+	_run_since.clear()
 	for id in players:
 		var p: NetPlayer = players[id]
-		p.global_position = from + seat
+		p.global_position = from - vel * PLANE_APPROACH + seat
 		p.velocity = vel
 		p.chute = false
 		p.in_plane = true
+		p.plane_run = 0.0
+		p.ramp_down = false
 		# Bots jump somewhere along the middle of the path, each at its own point, before the last
 		# one out (over the small town the path is short: they were all put out together).
 		if id < 0:
@@ -3823,15 +4054,44 @@ func _tick_plane() -> void:
 	var last_out := _plane_last_out((int(plane[3]) - int(plane[2])) / float(Engine.physics_ticks_per_second) * PLANE_SPEED)
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p.in_plane and (share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
-			p.leave_plane()
+		if not p.in_plane:
+			continue
+		p.ramp_down = share >= 0.0
+		if share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5))):
+			p.start_run()
+		# (A run the body's own steps did not finish, a connection gone quiet: out all the same.)
+		if p.plane_run > 0.0:
+			if not _run_since.has(id):
+				_run_since[id] = _tick
+			elif _tick - int(_run_since[id]) > int((NetPlayer.PLANE_RUN + 1.0) * Engine.physics_ticks_per_second):
+				p.leave_plane()
 	if share > 1.5:
 		plane = []
 
 
+var _run_since := {}
+
+
+## How far open the plane's rear doors are (0 shut, 1 open) by its time now.
+func plane_door() -> float:
+	if plane.is_empty():
+		return 0.0
+	return clampf((plane_seconds() + DOOR_LEAD) / DOOR_TIME, 0.0, 1.0)
+
+
+## Seconds from the start of the plane's path (share 0): negative on the way in.
+func plane_seconds() -> float:
+	if plane.is_empty():
+		return 0.0
+	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	return now - float(int(plane[2])) / Engine.physics_ticks_per_second
+
+
 ## The share of the plane's path (`path` metres) at which anyone still aboard is put out.
 static func _plane_last_out(path: float) -> float:
-	return clampf((path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0), 0.05, 1.0)
+	# (A quarter of the way across at most: over the small town the path is short.)
+	var margin := minf(PLANE_LAST_OUT, maxf(path - PLANE_OVERRUN * 2.0, 0.0) * 0.25)
+	return clampf((path - PLANE_OVERRUN - margin) / maxf(path, 1.0), 0.05, 1.0)
 
 
 ## High up (aboard, falling free, under the canopy), the ground's haze thinned: 250 m up the
@@ -3859,11 +4119,33 @@ func _clear_air(dt: float) -> void:
 		if was > 0.0 and _air_fog[0] >= 0.0:
 			_env.fog_density = _air_fog[0]
 			_env.fog_height_density = _air_fog[1]
+			_air_shadows(0.0)
 		_air_fog = [_env.fog_density, _env.fog_height_density]
 		return
 	var k := lerpf(1.0, AIR_CLEAR, _air_k)
 	_env.fog_density = float(_air_fog[0]) * k
 	_env.fog_height_density = float(_air_fog[1]) * k
+	# (The shadows follow the height itself: on the slow ease of the haze they were still reaching
+	# 300 m on the ground a few seconds after landing, 870 draw calls against 645.)
+	_air_shadows(minf(_air_k, want))
+
+
+## From the air the city had no shadows at all on the phone's tier: the sun's shadows reach 40 m
+## (Low) or 60 m (Medium) from the eye, and 250 m up that is nothing, so every roof and street came
+## out the same flat cream (the owner, Dec 14: "the improvement isn't noticeable"). Aboard, falling
+## and under the canopy the shadows reach AIR_SHADOWS metres instead, coarse but over the whole
+## city below; back on the ground the tier's own distance. (The frame up there carries half the
+## ground's primitives: tools/drop_shot.gd.)
+const AIR_SHADOWS := 520.0
+func _air_shadows(k: float) -> void:
+	if _sun == null:
+		return
+	var t := Quality.tier(Settings.graphics)
+	var own := maxf(float(t["shadows"]), 1.0)
+	var allowed := float(t["shadows"]) > 0.0 and Settings.shadows and not "shadows" in Settings.perf_off
+	_sun.directional_shadow_max_distance = lerpf(own, maxf(own, AIR_SHADOWS), k) if allowed else own
+	if map is CityMap:
+		(map as CityMap).proxy_shadows(allowed and k > 0.05)
 
 
 ## Draws the plane where it is now (and takes it away when it has gone).
@@ -3887,12 +4169,47 @@ func _show_plane() -> void:
 	# rider's time, then eased back to the server's (where the others' jumps are seen).
 	if not multiplayer.is_server() and local_player:
 		if local_player.in_plane:
-			_plane_lead = local_player.global_position - turn * PLANE_SEAT - at
+			_plane_lead = local_player.global_position - turn * NetPlayer.plane_spot(local_player.plane_run) - at
 			_plane_lead_t = PLANE_LEAD_KEEP
 		elif _plane_lead_t > 0.0:
 			_plane_lead_t -= get_process_delta_time()
 		at += _plane_lead * clampf(_plane_lead_t / PLANE_LEAD_EASE, 0.0, 1.0)
 	_plane_node.global_transform = Transform3D(turn, at)
+	(_plane_node as PlaneModel).open(plane_door())
+	# The local rider: the ramp down once the path starts (the client's own guess; the server's says).
+	if local_player and local_player.in_plane and not multiplayer.is_server():
+		local_player.ramp_down = plane_seconds() >= 0.0
+	_show_hold()
+
+
+## The hold seen from inside while the local player rides (PlaneHold): built on boarding, gone
+## once out; its seats filled with the riders still seated, the running ones down the hold.
+var _hold: PlaneHold
+func _show_hold() -> void:
+	var aboard := local_player != null and local_player.in_plane and _plane_node != null
+	if local_player:
+		local_player.hold_frame = _plane_node.global_transform if aboard else Transform3D()
+		local_player.hold_on = aboard
+	if not aboard:
+		if _hold:
+			_hold.queue_free()
+			_hold = null
+		return
+	if _hold == null:
+		_hold = PlaneHold.new()
+		_plane_node.add_child(_hold)
+	var seated := 0
+	var runs := []
+	for id in players:
+		var p: NetPlayer = players[id]
+		if not p.in_plane:
+			continue
+		if p.plane_run > 0.0:
+			if runs.size() < PlaneHold.RUNNERS_MAX:
+				runs.append(clampf(p.plane_run / NetPlayer.PLANE_RUN, 0.0, 1.0))
+		else:
+			seated += 1
+	_hold.show_riders(seated, runs, local_player.ramp_down)
 
 
 ## How far along its path the plane is (0 at the start, 1 leaving the area).
@@ -3933,12 +4250,19 @@ func _place_loot() -> void:
 					spots.append(hs["to"])
 			else:
 				spots.append(hs["to"])
+		# Street spots spread over the whole fighting area (they were the first 60 waypoints in it,
+		# all in one corner; the owner found no loot in the street, Dec 13).
 		var w: PackedVector3Array = (map as CityMap).waypoints
-		var street := 0
-		for i in range(0, w.size(), 7):
-			if street < LOOT_STREET and fight_area().grow(-2.0).has_point(Vector2(w[i].x, w[i].z)):
-				spots.append(w[i])
-				street += 1
+		var fa := fight_area().grow(-2.0)
+		var inside: Array[Vector3] = []
+		for i in w.size():
+			if fa.has_point(Vector2(w[i].x, w[i].z)):
+				inside.append(w[i])
+		var every := maxf(1.0, float(inside.size()) / LOOT_STREET)
+		var f := 0.0
+		while int(f) < inside.size():
+			spots.append(inside[int(f)])
+			f += every
 	elif map is TownMap:
 		var tw: PackedVector3Array = (map as TownMap).waypoints
 		for i in range(0, tw.size(), 2):
@@ -4004,17 +4328,24 @@ func _place_loot() -> void:
 
 # --- Doors -------------------------------------------------------------------
 
+## The map with doors that open and shut (TownMap's, or a city district's open houses': both
+## have doors_list, door_near, door_middle and set_door), or null.
+func _door_map() -> Variant:
+	if map is TownMap or (map is CityMap and not (map as CityMap).doors_list.is_empty()):
+		return map
+	return null
+
 ## Server: `p` pressed USE by a door: it opens or shuts (not shut on someone in the doorway).
 func _server_use_door(p: NetPlayer) -> void:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town == null:
 		return
-	var i := town.door_near(p.global_position, DOOR_REACH)
+	var i: int = town.door_near(p.global_position, DOOR_REACH)
 	if i < 0:
 		return
 	var open := not bool(town.doors_list[i]["open"])
 	if not open:
-		var mid := town.door_middle(i)
+		var mid: Vector3 = town.door_middle(i)
 		for id in players:
 			var o: NetPlayer = players[id]
 			if o.alive and Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length() < DOOR_CLEAR:
@@ -4023,7 +4354,7 @@ func _server_use_door(p: NetPlayer) -> void:
 
 
 func _server_set_door(i: int, open: bool) -> void:
-	(map as TownMap).set_door(i, open, not is_server_only())
+	_door_map().set_door(i, open, not is_server_only())
 	_door_sound(i, open)
 	_note_door_push(i)
 	_rpc_door.rpc(i, open)
@@ -4031,7 +4362,7 @@ func _server_set_door(i: int, open: bool) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_door(i: int, open: bool) -> void:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town:
 		town.set_door(i, open, true)
 		_door_sound(i, open)
@@ -4085,7 +4416,7 @@ func _note_pick(at: Vector3) -> void:
 func _note_door_push(i: int) -> void:
 	if is_server_only():
 		return
-	var mid := (map as TownMap).door_middle(i)
+	var mid: Vector3 = _door_map().door_middle(i)
 	var best: NetPlayer = null
 	var best_d := DOOR_REACH + 0.4
 	for id in players:
@@ -4102,15 +4433,15 @@ func _note_door_push(i: int) -> void:
 ## The hinge creak or the thud, at the doorway (only where something is drawn and heard).
 func _door_sound(i: int, open: bool) -> void:
 	if _fx and not is_server_only():
-		_fx.play_3d("door_open" if open else "door_shut", (map as TownMap).door_middle(i) + Vector3(0, 1.2, 0), -2.0, 0.06)
+		_fx.play_3d("door_open" if open else "door_shut", (_door_map().door_middle(i) as Vector3) + Vector3(0, 1.2, 0), -2.0, 0.06)
 
 
 ## The door the local player could open or shut, as {"i", "open"} (empty: none in reach).
 func door_in_reach() -> Dictionary:
-	var town := map as TownMap
+	var town: Variant = _door_map()
 	if town == null or local_player == null or not local_player.alive:
 		return {}
-	var i := town.door_near(local_player.global_position, DOOR_REACH)
+	var i: int = town.door_near(local_player.global_position, DOOR_REACH)
 	return {} if i < 0 else {"i": i, "open": town.doors_list[i]["open"]}
 
 
@@ -4161,6 +4492,19 @@ func _draw_near_pickups() -> void:
 			built += 1
 			if built >= PICKUP_BUILDS:
 				return
+
+
+## The places of the loot lying within `reach` of `at` (the map's gold dots), at most LOOT_DOTS.
+const LOOT_DOTS := 40
+func loot_near(at: Vector3, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for pid: int in _pickups_near(at, reach):
+		var pk: Dictionary = _pickups.get(pid, {})
+		if pk.get("loot", false) and _flat_distance(pk["pos"], at) < reach:
+			out.append(pk["pos"])
+			if out.size() >= LOOT_DOTS:
+				break
+	return out
 
 
 static func _pickup_cell(at: Vector3) -> Vector2i:
@@ -4431,10 +4775,12 @@ func use_context() -> String:
 		var car: Vehicle = vehicles[vid]
 		if car.free_seat() >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + car.half_length() * 0.5:
 			return "car"
-	if map is TownMap and (map as TownMap).door_near(p.global_position, DOOR_REACH) >= 0:
-		return "door"
+	# (A knocked teammate before a door: a city's houses have doors now, and one by a doorway
+	# showed the door's button where the revive's was wanted.)
 	if tdm and _knocked_mate_near(p, REVIVE_REACH) != Vector3.INF:
 		return "revive"
+	if _door_map() and int(_door_map().door_near(p.global_position, DOOR_REACH)) >= 0:
+		return "door"
 	return ""
 
 
@@ -6330,6 +6676,9 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 	p.set_outfit(Settings.outfit if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
 	if local:
 		local_player = p
+		# Third person over the shoulder unless the player chose first (Settings.third_person).
+		if Settings.third_person and not is_server_only():
+			p.set_third_person(true)
 		if _fx and p.camera:
 			_fx.warm_up.call_deferred(p.camera)
 		# The tier's view distance needs the camera.
@@ -6349,6 +6698,7 @@ func _despawn(id: int) -> void:
 	if p:
 		players.erase(id)
 		_history.erase(id)
+		_touch_humans.erase(id)
 		p.queue_free()
 
 
@@ -6917,9 +7267,11 @@ func _interpolate_remotes(dt: float) -> void:
 		p.armor_level = gear[2]
 		p.helmet_level = gear[3]
 		p.knocked = sb[NetPlayer.S_KNOCK][0] == 1
-		p.chute = sb[NetPlayer.S_CHUTE] == 1
-		p.in_plane = sb[NetPlayer.S_CHUTE] == 2
-		p.freefall = sb[NetPlayer.S_CHUTE] == 3
+		var drop := NetPlayer.read_drop(sb[NetPlayer.S_CHUTE])
+		p.in_plane = drop[0]
+		p.chute = drop[1]
+		p.freefall = drop[2]
+		p.plane_run = drop[3]
 		# A climb or a dive in progress (for the arms of their model).
 		var v: Array = sb[NetPlayer.S_VAULT]
 		p.vault_left = v[0] if v.size() == 6 else 0.0
@@ -7203,6 +7555,7 @@ func _process_timed(dt: float) -> void:
 	_shells_falling()
 	if _fx:
 		_footsteps()
+		_punches()
 	_face_after_spawn()
 	if local_player:
 		if local_player.alive and not _was_alive:
@@ -7277,6 +7630,30 @@ static func open_facing(space: PhysicsDirectSpaceState3D, eye: Vector3, want: fl
 
 ## A step sound each stride for everyone on the ground: sand or stone from the ground under
 ## them, quieter crouched or walking, louder sprinting; our own steps quieter still.
+## Client: each player's punches heard (RangeFx.punch): a new one is the time left of a punch
+## (Loadout.punch_left) gone up since the last frame; on a body in reach, its thump too.
+var _punch_seen := {}
+func _punches() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var left := p.loadout.punch_left if p.loadout.holstered and p.alive else 0.0
+		var before: float = _punch_seen.get(id, 0.0)
+		_punch_seen[id] = left
+		if left <= before + 0.05:
+			continue
+		var eye := p.eye_position()
+		var look := Hitscan.direction(p.yaw, p.pitch)
+		var on := Vector3.INF
+		for qid in players:
+			var q: NetPlayer = players[qid]
+			if q == p or not q.alive:
+				continue
+			var body := q.eye_position() - Vector3(0.0, 0.35 if q.stance() == 0 else 0.15, 0.0)
+			if RangeFx.punch_lands(eye, look, body) and (not on.is_finite() or eye.distance_to(body) < eye.distance_to(on)):
+				on = body
+		_fx.punch(eye + look * 0.6, p == local_player, on)
+
+
 func _footsteps() -> void:
 	for id in players:
 		var p: NetPlayer = players[id]

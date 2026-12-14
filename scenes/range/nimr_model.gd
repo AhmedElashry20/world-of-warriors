@@ -249,6 +249,29 @@ static func _merged_mesh(parts: Array[MeshInstance3D]) -> ArrayMesh:
 	return out
 
 
+## How each part takes the light, on top of its maps (part 14, "the graphics are weak", the owner):
+## normal: how deep its normal map reads (the weave, seams, stitching); spec: how much it shines
+## (cloth hardly does, leather and plastic more); rim: a soft sheen at its edges against the light
+## (cloth fuzz, the outline that keeps a soldier off the background); rough: its roughness where it
+## has no map. Folds and creases keep some shade in the sun too (AO_LIGHT). All of it lives in the
+## part's one shader: no texture, pass or draw is added.
+const LOOK := {
+	"Mark_Kitel_1": {"normal": 1.5, "spec": 0.25, "rim": 0.2, "tint": 0.5},
+	"Mark_Pants_1": {"normal": 1.5, "spec": 0.25, "rim": 0.2, "tint": 0.5},
+	"Mark_HeadMasked": {"normal": 1.4, "spec": 0.2, "rim": 0.0, "tint": 0.0},
+	"Mark_Plate_1": {"normal": 1.4, "spec": 0.3, "rim": 0.3, "tint": 0.5},
+	"Mark_Pouches_1": {"normal": 1.4, "spec": 0.3, "rim": 0.3, "tint": 0.5, "metal": true},
+	"Mark_Helmet1": {"normal": 1.25, "spec": 0.45, "rim": 0.2, "tint": 0.4},
+	"Mark_Gloves_1": {"normal": 1.3, "spec": 0.4, "rim": 0.2, "tint": 0.4},
+	"Mark_Boots_2": {"normal": 1.3, "spec": 0.5, "rim": 0.15, "tint": 0.3, "rough": 0.55},
+}
+const AO_LIGHT := 0.35
+## A little of the cloth's own colour given back as the light bounced up off the sunlit street and
+## walls (outfit.gdshader shade_lift): out of the sun the olive trousers and boots read near black
+## against walls in the same shade (Dec 13).
+const SHADE_LIFT := 0.12
+
+
 static func material(name: String, team := -1) -> Material:
 	var key := "%s|%d" % [name, team]
 	if _materials.has(key):
@@ -257,11 +280,14 @@ static func material(name: String, team := -1) -> Material:
 		# The shirt and trousers in the team's camouflage print (tools/nimr_camo.py), untinted.
 		var printed := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		printed.albedo_texture = load(_sharp(TEX + name + "_albedo_team%d" % team))
+		if printed.emission_enabled:
+			printed.emission_texture = printed.albedo_texture
 		_materials[key] = printed
 		return printed
 	if team >= 0 and name in CLOTH:
 		var tinted := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		tinted.albedo_color = TEAM_TINT.get(team, Color.WHITE)
+		tinted.emission = tinted.albedo_color
 		_materials[key] = tinted
 		return tinted
 	if team >= 0:
@@ -281,6 +307,11 @@ static func material(name: String, team := -1) -> Material:
 					return load(p)
 			return null
 		m.albedo_texture = tex.call(["albedo"])
+		if m.albedo_texture:
+			m.emission_enabled = true
+			m.emission = Color.WHITE
+			m.emission_texture = m.albedo_texture
+			m.emission_energy_multiplier = SHADE_LIFT
 		var n: Texture2D = tex.call(["normal"])
 		if n:
 			m.normal_enabled = true
@@ -292,6 +323,24 @@ static func material(name: String, team := -1) -> Material:
 		if ao:
 			m.ao_enabled = true
 			m.ao_texture = ao
+		var look: Dictionary = LOOK.get(name, {})
+		if not look.is_empty():
+			if n:
+				m.normal_scale = look["normal"]
+			m.metallic_specular = look["spec"]
+			m.rim_enabled = look["rim"] > 0.0
+			m.rim = look["rim"]
+			m.rim_tint = look["tint"]
+			if not r and look.has("rough"):
+				m.roughness = look["rough"]
+			if ao:
+				m.ao_light_affect = AO_LIGHT
+			if look.get("metal", false):
+				# The buckles, clips and rings: metal where the pouches' metallic map says so.
+				var mt: Texture2D = tex.call(["metallic"])
+				if mt:
+					m.metallic = 1.0
+					m.metallic_texture = mt
 		if name == "Mark_HeadMasked":
 			# The face mask's cloth: its map is a bright, yellowish olive with no roughness map, and
 			# in the sun it read as a green plastic face ("the player does not look real", the

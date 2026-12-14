@@ -122,10 +122,11 @@ func test_shade_fill_strength() -> void:
 	check(TimeOfDay.shade_energy("morning") == TimeOfDay.SHADE_ENERGY, "a preset with no \"shade\" keeps SHADE_ENERGY")
 	for preset: String in TimeOfDay.PRESETS:
 		var e := TimeOfDay.shade_energy(preset)
-		check(e >= 0.5 and e <= 3.0, "%s: the shade fill %.2f is within reason" % [preset, e])
+		check(e >= 0.5 and e <= 3.5, "%s: the shade fill %.2f is within reason" % [preset, e])
+	# (Dec 13: noon's shade now carries the sand's warm bounce, not the sky's blue: Riyadh's shaded
+	# wall read purple murk, sRGB 65,54,57; with the warm fill it reads mud-brick, 98,70,50.)
 	var noon := TimeOfDay.shade_color("noon_city")
-	var plain := (TimeOfDay.PRESETS["noon_city"]["fog"] as Color).lerp(TimeOfDay.SHADE_SKY, 0.5)
-	check(noon.b / noon.r > plain.b / plain.r, "noon's shade leans to the sky's blue")
+	check(noon.r >= noon.b, "noon's shade carries the sand's warm bounce")
 
 
 ## Riyadh's plaster in shade (2026-12-04): the door view read sRGB 86,59,38 (orange-brown); with a
@@ -136,8 +137,9 @@ func test_noon_shade_reads_beige() -> void:
 		var p: Dictionary = TimeOfDay.PRESETS[preset]
 		# (Less green and a little bluer than 0.6, 0.67, 0.76 on 2026-12-12: the town's beige walls in
 		# shade read olive, sRGB 91,82,52.)
-		check(TimeOfDay.shade_color(preset) == Color(0.63, 0.65, 0.8), "%s: the shade's fill is the sky's blue-grey" % preset)
-		check(is_equal_approx(TimeOfDay.shade_energy(preset), 3.0), "%s: shade energy 3.0" % preset)
+		# (Dec 13: warmer and a little stronger, the sand's bounce: the shaded wall reads mud-brick, not murk.)
+		check(TimeOfDay.shade_color(preset) == Color(0.76, 0.72, 0.72), "%s: the shade's fill is the sand's warm bounce" % preset)
+		check(is_equal_approx(TimeOfDay.shade_energy(preset), 3.4), "%s: shade energy 3.4" % preset)
 		check(is_equal_approx(float(p["bounce"]), 0.24), "%s: bounce 0.24" % preset)
 		var bc: Color = p["bounce_color"]
 		check(bc.b / bc.r > 0.78, "%s: the bounce is nearly neutral, not orange (b/r %.2f)" % [preset, bc.b / bc.r])

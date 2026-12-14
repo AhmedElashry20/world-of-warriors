@@ -11,7 +11,10 @@ const MOODS := {
 	# first try had the points the other way round, 0.25 lifted and 0.75 lowered: a flat, grey
 	# picture. Then warm highlights took the blue out of the desert sky, grey: the blue at the top
 	# is kept, the warmth is in the red.)
-	"day": [Color(0.195, 0.205, 0.212), Color(0.8, 0.795, 0.79), 1.04, 1.0],
+	# (Day deeper since Dec 13: the owner rated the look 4/10 on his phone, the pictures flat and
+	# washed, the sand near white. Shade a little darker and cooler, the lit side warmer, more
+	# contrast and colour.)
+	"day": [Color(0.172, 0.186, 0.198), Color(0.815, 0.795, 0.765), 1.1, 1.08],
 	"dusk": [Color(0.19, 0.2, 0.225), Color(0.83, 0.78, 0.75), 1.04, 0.98],
 	"night": [Color(0.17, 0.21, 0.235), Color(0.76, 0.8, 0.82), 1.02, 0.82],
 	# Rain: cool and grey, a little more contrast so the wet ground's shine stands out.
