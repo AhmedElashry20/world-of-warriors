@@ -185,3 +185,20 @@ Cold walk through Jeddah with the lead's warm-up (part 14 build): median 245 ms,
 | Souq vaults with a visibility range or HLOD | NOT STARTED |
 | Overexposed ground in full sun | BLOCKED (city_map ground and exposure: the lead's files) |
 | Look and FPS on a phone | NOT VERIFIED (no APK until the checklist is done) |
+
+## Baghdad (baghdadi district): phase 3, realistic environment (2026-12-14)
+
+Measured on the low tier (`--wow-gfx=0`), gl_compatibility under xvfb, 23 fixed views (tools/spot_shots.gd).
+Draw calls and primitives are the renderer's own counts. Render ms (`WOW_SPOT_MS=1`) comes from a
+software renderer in the cloud: it moves ±20% between identical runs, so it is no phone figure.
+
+| Item | Status | Evidence |
+| Lanes kept open: Microsoft's house footprints moved off OSM lanes (tools/maps/baghdad_lanes.py) | IMPLEMENTED | street line inside houses 5,065 m → 61 m; 2,680 footprints moved back, 347 small ones on a lane removed; Baghdad city tests 37/37 |
+| Quay and bridges' steel cut into 250 m pieces (culled from view and shadow on their own) | IMPLEMENTED | primitives 2-12% lower in every view (Mutanabbi 897k → 834k, Al-Rasheed 455k → 402k, Shuhada bridge 587k → 525k); draw calls within ±5 in most views |
+| Qishla and Mustansiriya arches: brick surround 0.3 m out of the wall, shade lighter at the foot | IMPLEMENTED | renders qishla / mustansiriya; the Qishla view 420k → 464k primitives with them (still under its 487k before this phase) |
+| Buildings give way to their far proxies at 150 m instead of 260 m on the low tier (BaghdadiStyle.detail_reach; HLOD by the existing proxies) | IMPLEMENTED | 26 views: 153 → 144 draw calls on average, primitives -1%; renders unchanged by eye; single views vary ±15 draw calls between identical runs |
+| Render ms per view in spot shots (`WOW_SPOT_MS=1`) | IMPLEMENTED | shared tool, prints `SPOT <view> render_ms cpu= gpu=` |
+| On the owner's phone (Tecno, low tier) | NOT VERIFIED | needs an APK from the lead |
+
+Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
+without these changes); Baghdad city tests 37/37.

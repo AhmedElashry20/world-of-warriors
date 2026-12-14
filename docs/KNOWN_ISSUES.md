@@ -141,3 +141,17 @@ Each area appends its own section; nothing here is rewritten by another area.
 - First-sight hitches of about 0.6–1.3 s remain on a cold run (no shader cache) at three or four spots: (19,84), (76,-52), (75,-67), (-29,-107). The pre-match warm-up does not cover whatever compiles there; cause not found yet. Cloud only, NOT VERIFIED on a phone.
 - Draw-call counts in spot views swing by about 120 between runs because of an unnamed `@Node3D@/@MeshInstance3D@` group (~22k primitives) that appears in some runs and not others (time-dependent spawn, possibly loot). Not Hijazi code; compare like for like.
 - All numbers above come from the cloud software renderer; phone FPS still needed.
+
+## Baghdad (baghdadi district) (2026-12-14)
+
+- From the plane every city reads as one pale beige: the shared haze (env/time_of_day.gd, density
+  0.0042) hides ~88% of the ground 500 m away. Shared setting, not changed here; a haze that thins
+  with the camera's height would fix every city at once.
+- The plane views are Baghdad's slowest on the low tier (548-614k primitives). Most of it is shared:
+  the far proxies (SkyProxy, up to 122k in a street view) and the roof props.
+- 61 m of street line still lies inside buildings: OpenStreetMap's own buildings ("osm") and the
+  generated Al-Rasheed frontage are not moved.
+- Re-running tools/maps/import_city.py for Baghdad needs baghdad_rasheed.py and then
+  baghdad_lanes.py after it, or the lanes close again.
+- Render ms from the cloud renderer is noise-level (±20% between identical runs); the phone's own
+  frame time is still unmeasured.
