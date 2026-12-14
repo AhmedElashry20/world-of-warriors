@@ -54,10 +54,18 @@ var _go: Button
 func _build() -> void:
 	_stage = LobbyStage.new()
 	_stage.outfit = Settings.outfit
+	_stage.places = Settings.lobby_squad - 1
 	add_child(UIKit.full_rect(_stage))
 	# A shade at the left and the bottom, so the writing reads over the scene.
 	var shade := MenuShade.new()
 	add_child(UIKit.full_rect(shade))
+	# The squad's empty places beside the soldier, a "+" over each (as PUBG's lobby): a press opens
+	# the squad screen, to send the code.
+	_place_layer = Control.new()
+	_place_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(_place_layer))
+	for i in LobbyStage.SQUAD_AT.size():
+		_place_layer.add_child(place_button(_show_squad))
 	var frame := UIKit.full_rect(UIKit.margin(26, 18))
 	_frame = frame
 	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
@@ -92,9 +100,7 @@ func _build() -> void:
 	var left := UIKit.vbox(10)
 	left.custom_minimum_size.x = 360
 	cols.add_child(left)
-	var title := UIKit.label("game.title", &"Title")
-	title.add_theme_font_size_override("font_size", 34)
-	left.add_child(title)
+	left.add_child(lobby_logo(Loc.is_rtl()))
 	var life := UIKit.hbox(8)
 	left.add_child(life)
 	var new_b := UIKit.button("menu.new_game", func() -> void: _show_slots("new"), &"Small")
@@ -256,6 +262,7 @@ func _show_loadout() -> void:
 
 
 var _stage: LobbyStage
+var _place_layer: Control
 var _frame: Control
 var _wardrobe: Control
 var _ward_slot := "top"
@@ -620,10 +627,8 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 					Settings.set_value("lobby_mode", "training")
 					root.queue_free()))
 		"war":
-			grid.add_child(_pick_card(String(OwnerArt.MODE.get("war", "")), tr("mode.war"), tr("mode.soon"), false, func() -> void:
-				GameState.intro_clip = "war"
-				GameState.after_intro = Callable()
-				GameState.go_to(GameState.INTRO), true))
+			# (Its card no longer plays the owner's war video: no videos in the game, Dec 14.)
+			grid.add_child(_pick_card(String(OwnerArt.MODE.get("war", "")), tr("mode.war"), tr("mode.soon"), false, func() -> void: pass, true))
 		"story":
 			for id: String in StoryMission.open_ids(Settings.story_done.split(",", false)):
 				var sm := StoryMission.load_mission(id)
@@ -868,9 +873,6 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 		box.add_child(l)
 	b.pressed.connect(func() -> void:
 		if id == "war":
-			GameState.intro_clip = "war"
-			GameState.after_intro = Callable()
-			GameState.go_to(GameState.INTRO)
 			return
 		if id == "team":
 			if not Settings.lobby_mode in TEAM_KINDS.map(func(p: Array) -> String: return p[0]):
@@ -1309,6 +1311,78 @@ func match_card(map: String, title: String) -> PanelContainer:
 	return card
 
 
+## The lobby's corner logo (the owner, Dec 14: the game's name as a good logo, cut out): the
+## emblem, and beside it the name (the gold Arabic name in Arabic; in English the emblem carries
+## the name, with the title beside it in gold).
+static func lobby_logo(arabic: bool) -> HBoxContainer:
+	var row := UIKit.hbox(10)
+	row.name = "Logo"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var emblem := TextureRect.new()
+	emblem.name = "Emblem"
+	emblem.texture = load(OwnerArt.LOGO_CUT) if ResourceLoader.exists(OwnerArt.LOGO_CUT) else null
+	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.custom_minimum_size = Vector2(78, 76)
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(emblem)
+	if arabic and ResourceLoader.exists(OwnerArt.LOGO_NAME_AR):
+		var name_t := TextureRect.new()
+		name_t.name = "Name"
+		name_t.texture = load(OwnerArt.LOGO_NAME_AR)
+		name_t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		name_t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		name_t.custom_minimum_size = Vector2(200, 52)
+		name_t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(name_t)
+	else:
+		var title := UIKit.label("game.title", &"Title")
+		title.name = "Name"
+		title.add_theme_font_size_override("font_size", 30)
+		title.add_theme_color_override("font_color", UITheme.ACCENT)
+		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(title)
+	return row
+
+
+## A squad place's "+" (as PUBG's lobby marks an empty place beside you): a round dark button with a
+## gold rim, 52 px, that opens the squad screen.
+static func place_button(on_press: Callable) -> Button:
+	var b := Button.new()
+	b.name = "Place"
+	b.text = "+"
+	b.custom_minimum_size = Vector2(52, 52)
+	b.size = Vector2(52, 52)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 30)
+	b.add_theme_color_override("font_color", UITheme.ACCENT)
+	b.add_theme_color_override("font_hover_color", Color(1, 0.9, 0.6))
+	for st: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := UITheme.box(Color(0.05, 0.055, 0.06, 0.62 if st == "normal" else 0.8), Color(UITheme.ACCENT, 0.85), 26, 0, 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.tooltip_text = "squad.open"
+	b.pressed.connect(on_press)
+	b.visible = false
+	return b
+
+
+## Keeps each "+" over its place as the camera drifts, and the places as many as the squad's size.
+func _process(_dt: float) -> void:
+	if _stage == null or _place_layer == null:
+		return
+	var want := Settings.lobby_squad - 1
+	if _stage.places != want:
+		_stage.show_places(want)
+	var shown := _stage.is_visible_in_tree()
+	for i in _place_layer.get_child_count():
+		var b := _place_layer.get_child(i) as Control
+		var at := _stage.place_on_screen(i) if shown else Vector2.INF
+		b.visible = at != Vector2.INF
+		if b.visible:
+			b.position = at - b.size * 0.5
+
+
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:
 	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777, "squad": Settings.lobby_squad}
 	var mode_key := "mode.tdm" if match_mode == "tdm" else ""
@@ -1321,22 +1395,16 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
 		GameState.net_launch["story"] = sm.id if sm else ""
 		GameState.net_launch["map"] = sm.map_name if sm else map
-	# The loading picture: a story mission's city, the map's own card, training's card, else the
-	# owner's loading picture.
-	var art := String(OwnerArt.MAP.get(map, OwnerArt.LOADING))
+	# The loading picture (LoadingView.picture_for): a story mission's own, training's card, else
+	# the city's (the owner's picture, else our render of it). Straight to the loading screen: no
+	# video before a match any more (the owner, Dec 14: "no videos; pictures and a loading line").
+	var played := String(GameState.net_launch["map"])
+	var art := ""
 	if match_mode == "story":
-		art = String(OwnerArt.MISSION.get(String(GameState.net_launch["map"]), art))
+		art = String(OwnerArt.MISSION.get(played, ""))
 	elif map == "range":
 		art = OwnerArt.MODE["training"]
-	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "art": art}
-	# A battle royale opens with the owner's video of the drop, a team mode with his lane fight, a
-	# story mission with his rooftop radio (each skippable), then loads.
-	var clip: String = {"op": "battle", "tdm": "tdm", "dom": "tdm", "kc": "tdm", "hp": "tdm", "cp": "tdm", "case": "tdm", "story": "story"}.get(match_mode, "")
-	if clip != "" and map != "range":
-		GameState.intro_clip = clip
-		GameState.after_intro = func() -> void: GameState.go_loading(GameState.RANGE, lines)
-		GameState.go_to(GameState.INTRO)
-		return
+	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "map": played if played in CityMap.CITIES else "", "art": art}
 	GameState.go_loading(GameState.RANGE, lines)
 
 
