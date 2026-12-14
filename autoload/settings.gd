@@ -161,10 +161,21 @@ static func starting_language(saved: Variant, chosen: Variant) -> String:
 	return String(saved) if chosen == true and saved is String and saved in LANGUAGES else "ar"
 
 
+## The tier this device starts on before any choice is saved (Quality.start_tier); headless runs
+## (tests, the server) keep Medium.
+static func first_tier() -> int:
+	if DisplayServer.get_name() == "headless":
+		return Quality.MEDIUM
+	var ram := float(OS.get_memory_info().get("physical", 0)) / (1024.0 * 1024.0 * 1024.0)
+	return Quality.start_tier(OS.has_feature("mobile"), RenderingServer.get_video_adapter_name(), ram, OS.get_processor_count())
+
+
 func load_settings() -> void:
 	language = "ar"
 	language_chosen = false
 	var cf := ConfigFile.new()
+	if cf.load(PATH) != OK or not cf.has_section_key("video", "graphics"):
+		graphics = first_tier()
 	if cf.load(PATH) != OK:
 		return
 	language = starting_language(cf.get_value("general", "language", null), cf.get_value("general", "language_chosen", false))

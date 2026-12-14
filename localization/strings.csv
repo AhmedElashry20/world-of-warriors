@@ -1333,6 +1333,7 @@ settings.bot_difficulty,Bot level,مستوى البوتات
 settings.bots_easy,Easy,سهل
 settings.bots_normal,Normal,عادي
 settings.bots_hard,Hard,صعب
+settings.credits,Credits,الحقوق والمصادر
 settings.aim_assist,Aim assist,مساعدة التنشين
 settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب
 perf.fps,FPS,فريم

@@ -1,7 +1,7 @@
 extends Node
 ## The online menu (with the city districts) as a screenshot:
 ##   godot --path . --resolution 1280x720 -- --wow-menu-shots=<dir> [--wow-lang=ar]
-## With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
+## With --wow-menu-credits, the credits screen. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
 ## settings panel instead (add --wow-touch for the phone controls,
 ## scrolled to the end where they are).
 
@@ -20,6 +20,18 @@ func _run() -> void:
 		await get_tree().process_frame
 		menu = get_tree().current_scene
 	await get_tree().create_timer(1.0).timeout
+	# The credits screen over the menu (--wow-menu-credits).
+	if GameState.cli.has("menu-credits"):
+		var sp := SettingsPanel.new()
+		menu.add_child(sp)
+		sp.visible = false
+		sp.open_credits()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_credits.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	if GameState.cli.has("menu-settings"):
 		menu._show_settings()
 		# A page of the settings (--wow-menu-settings-tab=0..3: picture, sound, controls, general).
