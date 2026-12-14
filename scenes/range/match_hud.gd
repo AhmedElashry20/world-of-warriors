@@ -1435,6 +1435,13 @@ func _draw_markers() -> void:
 		return
 	var mine := m.team_of(_me())
 	var font := get_theme_default_font()
+	# Each kind of mark for every mate, then the next kind (part 59): a chevron, a name's outline
+	# and its fill, in turn for each mate, broke the batch three times a mate.
+	var chevrons: Array[Callable] = []
+	var outlines: Array[Callable] = []
+	var fills: Array[Callable] = []
+	var dots: Array[Callable] = []
+	var disc := IconAtlas.disc()
 	for id in session.players:
 		var p: NetPlayer = session.players[id]
 		if id == _me() or not p.alive or m.team_of(id) != mine:
@@ -1448,15 +1455,22 @@ func _draw_markers() -> void:
 		var sp := cam.unproject_position(at)
 		var c := Color(SQUAD if squad else FRIEND, a)
 		# A plain triangle: draw_primitive needs no triangulation (a squashed polygon fails it).
-		_markers.draw_primitive(PackedVector2Array([sp + Vector2(-9, -11), sp + Vector2(9, -11), sp]), PackedColorArray([c, c, c]), PackedVector2Array())
+		chevrons.append(_markers.draw_primitive.bind(PackedVector2Array([sp + Vector2(-9, -11), sp + Vector2(9, -11), sp]), PackedColorArray([c, c, c]), PackedVector2Array()))
 		var name := display_name(id)
 		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_markers.draw_string_outline(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, a * 0.75))
-		_markers.draw_string(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(SQUAD, a) if squad else Color(1, 1, 1, a))
+		outlines.append(_markers.draw_string_outline.bind(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, a * 0.75)))
+		fills.append(_markers.draw_string.bind(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(SQUAD, a) if squad else Color(1, 1, 1, a)))
 		if _talking(id):
 			var dot := sp + Vector2(w * 0.5 + 8.0, -21.0)
-			_markers.draw_circle(dot, 5.0, Color(0, 0, 0, a * 0.75))
-			_markers.draw_circle(dot, 3.5, Color(0.45, 0.95, 0.5, a))
+			if disc:
+				dots.append(_markers.draw_texture_rect.bind(disc, Rect2(dot - Vector2(5, 5), Vector2(10, 10)), false, Color(0, 0, 0, a * 0.75)))
+				dots.append(_markers.draw_texture_rect.bind(disc, Rect2(dot - Vector2(3.5, 3.5), Vector2(7, 7)), false, Color(0.45, 0.95, 0.5, a)))
+			else:
+				dots.append(_markers.draw_circle.bind(dot, 5.0, Color(0, 0, 0, a * 0.75)))
+				dots.append(_markers.draw_circle.bind(dot, 3.5, Color(0.45, 0.95, 0.5, a)))
+	for list: Array[Callable] in [chevrons, outlines, fills, dots]:
+		for d: Callable in list:
+			d.call()
 
 
 ## The light tab at a pill's start: rounded on the reading side only (part 55, from the sheet).

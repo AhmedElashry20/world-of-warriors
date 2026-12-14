@@ -319,6 +319,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Weapon pictures on the HUD sheet (wide cells) | IMPLEMENTED, TESTING | part 56: weapon bar 5 to 3 on the ground; phone NOT VERIFIED |
 | Compass heading marker from the sheet; ticks as rects | IMPLEMENTED, TESTING | part 57: compass 6 to 5 (op plane); phone NOT VERIFIED |
 | Map pin (minimap and compass) as a sheet picture | IMPLEMENTED, TESTING | part 58: waypoint cost about 2 to 0 (median of 8, noisy on the ground); phone NOT VERIFIED |
+| Teammate name markers drawn in batches (chevrons, outlines, fills, dots from the sheet) | IMPLEMENTED, TESTING | part 59: mates' names about 8 to 3 (median of 8, noisy); phone NOT VERIFIED |
 | Phone: whole map closes (bigger X, tap beside, Back button); jump button shown in the plane while the door is shut, with a countdown | IMPLEMENTED, TESTING | part 60 (from v21 on the phone): touch sim before close/beside/back = closed/open/open, after = all closed; phone NOT VERIFIED |
 | Screen sizes 16:9 and 4:3 (touch editor, weapon bar, goal line, buttons under the scoreboard) | IMPLEMENTED, TESTING | part 48; cloud shots at 1600x720, 1280x720, 1024x768; phone and tablet NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | IMPLEMENTED, TESTING | part 48: bar and tune panel clear at 20:9, 16:9, 4:3; numbers box at the foot; tablet NOT VERIFIED |
