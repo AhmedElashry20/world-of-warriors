@@ -141,6 +141,16 @@ const VIEWS := {
 		["abu_sin", "near", "Abu Sin Street", 0.0],
 		["zubeir_pasha", "near", "Zubeir Pasha Street", 0.0],
 	],
+	"cairo": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["muizz", "near", "Al Moez Ldin Allah Al Fatemi Street", 0.0],
+		["gamaliya", "near", "Al Gmalya Street", 0.0],
+		["beit_al_qady", "near", "Beit Al Qady Street", 0.0],
+		["mashhad", "near", "Al Mashhd Al Husseiny Street", 0.0],
+		["azhar", "near", "Al Azhr Street", 0.0],
+		["port_said", "near", "Port Said Street", 0.0],
+		["zwilah", "near", "Zwilah Alley", 0.0],
+	],
 	"cairo_downtown": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["merit", "near", "Merit Pasha Street", 0.0],

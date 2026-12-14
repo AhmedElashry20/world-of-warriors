@@ -8740,9 +8740,9 @@ func _parked_cars() -> void:
 	# 5 m off was still drawn as the far shape.)
 	_instances(CarModel.sedan_model(), sedans, CAR_DETAIL, true, 0.0, sedan_cols, CAR_CELL)
 	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
-	# (The modern Gulf cities' long straight roads lined with cars: their far shapes to CAR_FAR_MODERN,
+	# (The modern Gulf cities' long straight roads lined with cars (and Downtown Cairo's and Khartoum's): their far shapes to CAR_FAR_MODERN,
 	# a street view there drew 27 batches of them to 160 m.)
-	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] else 160.0
+	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] or CaireneStyle.modern_streets(self) else 160.0
 	_instances(CarModel.parked_mesh(), sedans, car_far, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
 	_instances(CarModel.parked_pickup_mesh(), pickups, car_far, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
 
