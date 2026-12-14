@@ -1381,6 +1381,9 @@ func fit_view(cam: Camera3D) -> void:
 const FLAT_REACH := 2.0
 const FLAT_MOST := 400.0
 func set_view(d: float) -> void:
+	# (Baghdad's buildings give way to their proxies nearer on the low tier: styles/baghdadi.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		d = BaghdadiStyle.detail_reach(d)
 	detail_distance = d
 	for n in _detail_nodes:
 		if is_instance_valid(n):

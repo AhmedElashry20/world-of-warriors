@@ -41,6 +41,18 @@ static func facade_reach(d: float) -> float:
 		return FACADE_REACH_MIN * 2.0
 	return minf(d, maxf(FACADE_REACH_MIN, d * FACADE_REACH_PART))
 
+## How far Baghdad's own buildings are drawn in full on a tier whose view distance is `d`, their far
+## proxies (CityMap._proxies) beyond: the low tier's 260 m comes down to DETAIL_LOW, the others keep
+## theirs (0: in full as far as the camera sees). Measured Dec 14 on the low tier over 26 views:
+## 153 -> 144 draw calls on average (one view moves +-15 between identical runs), 1% fewer
+## primitives, and the same picture: down Baghdad's lanes a house past 150 m is behind the near ones,
+## and its proxy has the same walls and windows' rhythm.
+const DETAIL_LOW := 150.0
+static func detail_reach(d: float) -> float:
+	if d <= 0.0 or d > 300.0:
+		return d
+	return minf(d, DETAIL_LOW)
+
 
 ## A brick wall keeps its courses level: no second look (the shader blends in, here and there, a
 ## copy of the texture turned a third of the way round, which on bricks laid them on a slant).
