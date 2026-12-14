@@ -139,7 +139,7 @@ Each area appends its own section; nothing here is rewritten by another area.
 
 ## Hijazi district (Jeddah), 2026-12-14
 
-- First-sight hitches of about 0.6–1.3 s remain on a cold run (no shader cache) at three or four spots: (19,84), (76,-52), (75,-67), (-29,-107). The pre-match warm-up does not cover whatever compiles there; cause not found yet. Cloud only, NOT VERIFIED on a phone.
+- (Lead, 2026-12-14: one cause found and fixed, the first point light, a burning wreck's glow, on the city's materials: 1153 → 352 ms, TEST_REPORT.) First-sight hitches of about 0.6–1.3 s remain on a cold run (no shader cache) at three or four spots: (19,84), (76,-52), (75,-67), (-29,-107). The pre-match warm-up does not cover whatever compiles there; cause not found yet. Cloud only, NOT VERIFIED on a phone.
 - Draw-call counts in spot views swing by about 120 between runs because of an unnamed `@Node3D@/@MeshInstance3D@` group (~22k primitives) that appears in some runs and not others (time-dependent spawn, possibly loot). Not Hijazi code; compare like for like.
 - All numbers above come from the cloud software renderer; phone FPS still needed.
 

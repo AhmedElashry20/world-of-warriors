@@ -962,6 +962,15 @@ func _warm_materials(cam: Camera3D) -> void:
 	var rig := Node3D.new()
 	add_child(rig)
 	rig.global_transform = cam.global_transform
+	# A point light over the looks as well: the phone's renderer builds each material's shader
+	# again the first time an omni light falls on it, and a burning wreck's glow (WarDressing)
+	# froze the first frame it lit (tools/light_probe.gd, Jeddah cold: 1153 ms against 486, Dec 14).
+	var glow := OmniLight3D.new()
+	glow.omni_range = 8.0
+	glow.light_energy = 0.05
+	glow.shadow_enabled = false
+	add_child(glow)
+	glow.global_position = cam.global_transform * Vector3(0.0, 0.0, -2.0)
 	var t0 := Time.get_ticks_msec()
 	var at := 0
 	while at < looks.size():
@@ -1000,6 +1009,7 @@ func _warm_materials(cam: Camera3D) -> void:
 			await RenderingServer.frame_post_draw
 		at += n
 	rig.queue_free()
+	glow.queue_free()
 	print("[range:%s] warmed %d looks in %d ms" % [mode, looks.size(), Time.get_ticks_msec() - t0])
 
 

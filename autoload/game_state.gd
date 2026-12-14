@@ -233,6 +233,10 @@ func _ready() -> void:
 			var city_shots: Node = load("res://tools/city_showcase.gd").new()
 			city_shots.name = "CityShowcase"
 			add_child.call_deferred(city_shots)
+		if cli.has("light-probe"):
+			var light_probe: Node = load("res://tools/light_probe.gd").new()
+			light_probe.name = "LightProbe"
+			add_child.call_deferred(light_probe)
 		if cli.has("spot-shots"):
 			var spots: Node = load("res://tools/spot_shots.gd").new()
 			spots.name = "SpotShots"

@@ -195,3 +195,28 @@ Method: spot shots, gl_compatibility under xvfb, `--wow-gfx=2`, 1280x720; the bo
 | Damascus via_recta | 70 → 69 | 1.4% → 1.4% |
 
 Pictures: /mnt/project-files/world-of-warriors-renders/2026-12-14-day/ground/. On a phone screen: NOT VERIFIED.
+
+
+## 2026-12-14 stutter: the first point light on the city (Range._warm_materials)
+
+Why: the hijazi agent found first-sight hitches of 0.6-1.3 s on a cold run in Jeddah that the pre-match
+warm-up did not cover. Cause found: the phone's renderer (gl_compatibility) builds each material's shader
+again the first time an omni light falls on it. The only point lights in a match are the burning wrecks'
+glow (WarDressing, 30 m, on by day too); the warm-up had no light, so the first frame a wreck's glow
+reached the city froze. Fix: a faint omni light (8 m, energy 0.05, no shadow) over the warm-up's looks.
+
+Tool: `tools/light_probe.gd` (`--wow-light-probe`), Jeddah, `--wow-gfx=2`, gl_compatibility under xvfb,
+shader cache cleared before each run (a phone's first match). At each spot, four ways round: the longest
+of 6 frames with no light, then of the first 4 frames with a wreck's light over the camera.
+
+| Spot (x, z) | Before: plain / lit ms | After: plain / lit ms |
+|---|---|---|
+| 19, 84 | 486 / **1153** | 346 / 352 |
+| 76, -52 | 479 / 372 | 378 / 377 |
+| 75, -67 | 362 / 366 | 345 / 325 |
+| -29, -107 | 329 / 308 | 316 / 298 |
+| 0, 0 | 340 / 389 | 323 / 364 |
+| -60, 40 | 387 / 420 | 349 / 361 |
+
+Only the first lit spot froze: after it the shaders were built. Warm-up time behind the loading screen:
+2106 → 2817 ms (96-100 looks). One run each way, cloud software renderer: on a phone NOT VERIFIED.
