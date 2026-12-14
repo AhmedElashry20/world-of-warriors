@@ -515,8 +515,10 @@ func _on_hit(head: bool, killed: bool) -> void:
 	_hit_kill = killed
 	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
-		_center.text = tr("range.kill")
-		_notice_t = 1.2
+		# In a match the kill banner under the crosshair says it, with whom (MatchHud, part 47).
+		if session.get("tdm") == null:
+			_center.text = tr("range.kill")
+			_notice_t = 1.2
 		# Call of Duty's score popups and streak calls.
 		var now := Time.get_ticks_msec()
 		_streak += 1
