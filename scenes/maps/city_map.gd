@@ -6150,7 +6150,7 @@ func _roof_props() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.name = "RoofProps_%d_%d" % [cell.x, cell.y]
-		mi.visibility_range_end = ROOF_PROPS_FAR[level]
+		mi.visibility_range_end = GulfStyle.ROOF_PROPS_FAR[level] if String(data.get("style", "")) == "gulf" else ROOF_PROPS_FAR[level]
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if level == 0:

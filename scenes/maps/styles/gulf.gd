@@ -684,6 +684,11 @@ const NOT_SIGNS := [9]
 ## at 0.6 the shop rows' rooms read as bright white empty houses, open to the street (the owner,
 ## Dec 13: "some houses show from the inside").
 const INSIDE_LIGHT := 0.32
+## The roofs' tanks, dishes and stair rooms drawn nearer than elsewhere (CityMap.ROOF_PROPS_FAR):
+## Bur Dubai's and Deira's roofs are two or three floors over lanes 3 to 6 m wide, hidden from the
+## ground past a block or two, and drawn to 360 m on medium they were 22 draw calls of a Deira
+## lane view, Dec 14. From the plane, the roofs beyond them are bare as before.
+const ROOF_PROPS_FAR := [160.0, 220.0, 320.0, 450.0]
 
 
 static func shop_building(map: Node, b: Dictionary) -> bool:
