@@ -102,6 +102,8 @@ var _wound_box: PanelContainer
 var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
+## The map credits' size in the pause panel (px).
+const CREDITS_FS := 11
 var _results := false
 ## The name of where the player is, under the minimap (CityMap.place_name), faded in on a change.
 var _where: Label
@@ -289,8 +291,12 @@ func _ready() -> void:
 	box.add_child(leave)
 	# (No list of weapons here any more, the owner, Dec 12: "what use is it". Guns come from the
 	# ground and the loadout.)
+	# The map's credits small and quiet at the panel's foot (the licence asks for them where the
+	# map is seen; at the caption's size they took four big lines under the buttons).
 	_credits = UIKit.label("", &"Caption", false)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_credits.add_theme_font_size_override("font_size", CREDITS_FS)
+	_credits.modulate = Color(1, 1, 1, 0.5)
 	_credits.visible = false
 	box.add_child(_credits)
 	_pause_box = box

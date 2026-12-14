@@ -516,23 +516,9 @@ static func _button(text: String, on_press: Callable, strong := false) -> Button
 	return b
 
 
-static var _used := {}
-
-
-## The part of a picture that is not clear (its whole when it has no clear edge or can't be read),
-## once a picture.
+## The part of a picture that is not clear (UIKit.used_rect).
 static func used_rect(tex: Texture2D) -> Rect2:
-	var key := tex.get_rid()
-	if not _used.has(key):
-		var whole := Rect2(Vector2.ZERO, tex.get_size())
-		var img := tex.get_image()
-		if img and not img.is_compressed() and img.detect_alpha() != Image.ALPHA_NONE:
-			var used := img.get_used_rect()
-			if used.size.x > 0 and used.size.y > 0:
-				# (2 px of air around it, so the edge isn't cut.)
-				whole = Rect2(used).grow(2.0).intersection(whole)
-		_used[key] = whole
-	return _used[key]
+	return UIKit.used_rect(tex)
 
 
 ## A thing's picture (kept to its shape, in the middle of its box), or a gun's silhouette

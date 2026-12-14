@@ -114,7 +114,7 @@ func _build() -> void:
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 52 if side_list else 46
-		b.icon = load("res://assets/ui/icons_line/%s.png" % TAB_ICONS[i])
+		b.icon = UIKit.trimmed(load("res://assets/ui/icons_line/%s.png" % TAB_ICONS[i]))
 		b.add_theme_constant_override("icon_max_width", 32 if side_list else 24)
 		b.add_theme_constant_override("h_separation", 10)
 		bar.add_child(b)
