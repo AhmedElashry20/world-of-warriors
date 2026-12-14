@@ -721,8 +721,14 @@ static func settle(map: CityMap) -> void:
 				var steps := maxi(1, ceili(Vector2(chain[k - 1].x, chain[k - 1].z).distance_to(Vector2(chain[k].x, chain[k].z)) / 0.25))
 				for t in steps:
 					pts.append(chain[k - 1].lerp(chain[k], float(t) / steps))
+		# The loot, and the straight walk to each from the place it is reached from (a bot goes
+		# for a pickup in a line: a television beside that line pinned them).
+		var to: Vector3 = hs["to"]
 		for l: Vector3 in hs.get("loot", PackedVector3Array()):
 			pts.append(l)
+			var steps := maxi(1, ceili(Vector2(to.x, to.z).distance_to(Vector2(l.x, l.z)) / 0.25))
+			for t in steps:
+				pts.append(to.lerp(l, float(t) / steps))
 		for q in pts:
 			var gk := Vector2i(floori(q.x / 4.0), floori(q.z / 4.0))
 			var cell: PackedVector3Array = grid.get(gk, PackedVector3Array())
@@ -747,6 +753,11 @@ static func settle(map: CityMap) -> void:
 					break
 			if not clear:
 				break
+		# (And none with a corner outside every building: two outlines overlapping can leave a
+		# room with a wall missing, the piece then standing in a lane.)
+		for q: Vector2 in foot:
+			if clear and not map._in_building(q):
+				clear = false
 		if not clear:
 			dropped += 1
 			continue

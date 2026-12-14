@@ -25,7 +25,8 @@ software renderer in the cloud: it moves ±20% between identical runs, so it is 
 | Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
 | Baghdad upper floors (two-storey open houses): a bedroom (double bed, wardrobe, dressing table with mirror; solid, server too), tiles round the stair's opening, paint under the window sills, a fan | IMPLEMENTED | 569 pieces upstairs; none in front of a window, on the stairs or their landings, or on the bots' places and ways on that floor; 5 upstairs views 115.6 → 118.6 draw calls, primitives 569k → 596k; render upstairs_roofs_before_after.jpg |
 | Baghdad roofs (BaghdadiHome.roofs): washing lines with clothes, the air cooler on most houses (solid), a bed to sleep out on now and then | IMPLEMENTED | 826 lines (6,236 pieces of washing), 1,112 coolers, 117 beds; none on a roof place, way, stair head or opening; 87 meshes (one a 100 m square, no shadows, 200 m on the low tier); street views 139.7 → ~145 draw calls, roof views +5 to +10, plane views unchanged (121 → 121); build +0.5-0.7 s |
-| Bots using the coolers and roof washing as cover | NOT VERIFIED | not watched in a match |
+| Bots using the coolers and roof washing as cover | NOT VERIFIED | in 4-minute matches of 30 bots (tools, not committed) their cover picks never chose one of Baghdad's pieces (0 of 8-16 picks) |
+| Bots round Baghdad's furniture | TESTING | 30 bots x 4 min, five runs: a bot pressed against a piece unsticks within about 4 s (longest 15 samples of 0.25 s); pieces on the straight walk to a pickup, or with a corner outside every building, are now dropped (3 more pieces); the longest stuck bots (25-56 s) stood on open ground with nothing near (shared bot logic, reported to the lead) |
 
 Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
 without these changes); Baghdad city tests 38/38 (one new: the rooms).
