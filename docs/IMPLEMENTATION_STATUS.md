@@ -191,7 +191,7 @@ Cold walk through Jeddah with the lead's warm-up (part 14 build): median 245 ms,
 | Mesh LODs for souq shops and landmarks | IMPLEMENTED, TESTING |
 | Cover along open streets (longest run 28 m) | IMPLEMENTED, TESTING |
 | Souq vaults with a visibility range or HLOD | NOT STARTED |
-| Overexposed ground in full sun | BLOCKED (city_map ground and exposure: the lead's files) |
+| Overexposed ground in full sun | TESTING (NOT VERIFIED on phone): lead, ground.gdshader soft limit on the lightest texels (KNEE 0.3), 2026-12-14; see TEST_REPORT |
 | Look and FPS on a phone | NOT VERIFIED (no APK until the checklist is done) |
 
 ## Baghdad (baghdadi district): phase 3, realistic environment (2026-12-14)

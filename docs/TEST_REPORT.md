@@ -165,3 +165,33 @@ AIR_SHADE 0.45 of the ground's, the exposure AIR_EXPOSURE 0.88 of it, the haze A
 
 Draw calls and primitives unchanged (lighting values only). Pictures before/after in
 renders/2026-12-14-day/air/. NOT VERIFIED on a phone.
+
+
+## 2026-12-14 ground in full sun (scenes/maps/ground.gdshader)
+
+Why: the Levant agents reported the ground blown out to near-white at noon. Measured first: Damascus and Riyadh
+streets were already within reason; Beirut's open square on Syria Street was not (31% of the ground near-white).
+The ground's own colours are not bright (cobble texels about 0.16-0.2 linear); the glare is noon sun plus the
+phone's flat shade fill. Change: above KNEE (0.3 linear luminance) the ground's colour rises at half rate.
+Tried 0.13 and 0.2 first: both fixed the square but darkened shaded streets too much (Beirut Foch ground 75 to 49 and 56).
+
+Method: spot shots, gl_compatibility under xvfb, `--wow-gfx=2`, 1280x720; the bottom third of the frame
+(the ground), mean grey (0-255) and share of pixels over 215. Draw calls unchanged (shader only).
+
+| View | Mean before → after | Over 215 before → after |
+|---|---|---|
+| Beirut syria (open square) | 208 → 199 | 31.3% → 0.8% |
+| Beirut capucins | 152 → 152 | 7.6% → 6.0% (road paint) |
+| Beirut foch (shade) | 75 → 66 | 0.1% → 0% |
+| Beirut abu_nasr (shade) | 96 → 83 | 0% → 0% |
+| Riyadh batha_m | 158 → 156 | 7.5% → 0% |
+| Riyadh soweilem | 155 → 143 | 8.0% → 1.1% |
+| Riyadh thahira | 176 → 163 | 2.4% → 0% |
+| Riyadh turki | 161 → 161 | 3.0% → 1.6% |
+| Damascus asronieh | 141 → 130 | 2.5% → 0% |
+| Damascus midhat | 150 → 138 | 0.1% → 0% |
+| Damascus qeimarieh (square) | 184 → 173 | 6.5% → 0% |
+| Damascus qurawi | 163 → 163 | 1.5% → 1.4% |
+| Damascus via_recta | 70 → 69 | 1.4% → 1.4% |
+
+Pictures: /mnt/project-files/world-of-warriors-renders/2026-12-14-day/ground/. On a phone screen: NOT VERIFIED.

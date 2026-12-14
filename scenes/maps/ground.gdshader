@@ -131,6 +131,15 @@ void fragment() {
 	float stain = smoothstep(0.64, 0.8, blot) * stain_amount;
 	col = mix(col, col * stain_color * 1.6, stain);
 
+	// The lightest texels held back (Beirut's open squares came out near-white at noon, Dec 14:
+	// sun and the phone's flat shade fill on top of each other). Above KNEE the colour rises at
+	// half rate, so pale stones keep their shading and the joints are untouched.
+	const float KNEE = 0.3;
+	float la = dot(col, vec3(0.299, 0.587, 0.114));
+	if (la > KNEE) {
+		col *= (KNEE + (la - KNEE) * 0.5) / la;
+	}
+
 	// The shade along the foot of each wall: dark close in (a metre or two), a softer falloff out
 	// to some six metres.
 	if (contact_rect.z > 0.0) {
