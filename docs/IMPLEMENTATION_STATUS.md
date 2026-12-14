@@ -1182,3 +1182,125 @@ Tests: unit 769, 0 failed (new `test_logs_uneven_under_dark_boards`); city 549 c
 |---|---|
 | Casbah logs under a board ceiling, uneven | TESTING (cloud), NOT VERIFIED on phone |
 
+## Maghrebi district part 20: what hangs on a wall goes round its overhang (2026-12-14)
+
+On a wall that stands out from the first floor up (parts 18-19), the street dressing on it (`MaghrebiStyle.wall_extra`)
+was still placed on the old wall line, so it ran up inside the overhang: a drainpipe from the ground to the
+roof, the electricity cable along the wall at up to 3.3 m and the iron lanterns at up to 3.4 m disappeared into
+it, and a wire across the lane started inside it. `CityMap._facade` now passes the wall's jut and floor height
+to `wall_extra`. On such a wall, under the overhang's span (`_under_jut`):
+- the cable along the wall runs under the logs (at most 0.35 m under the first floor's foot);
+- a drainpipe goes up the wall to under the logs, bends out past them (the swan neck) and up the overhang's
+  face to the roof's edge (`_pipe_jut`);
+- a lantern hangs on the overhang's face, 0.45 m above its foot, and its wire across the lane starts there.
+`WOW_OLD_PIPES=1`: as part 19.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers casbah_lane | 142 dc / 569k | 137 dc / 560k |
+| Algiers bouzrima | 192 dc / 596k | 192 dc / 596k |
+| Algiers martyrs | 245 dc / 544k | 249 dc / 545k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli medina_lane | 168 dc / 456k | 180 dc / 467k |
+| Tripoli road_a | 214 dc / 568k | 210 dc / 561k |
+| Tripoli decumanus | 146 dc / 473k | 164 dc / 486k |
+| Tripoli blvd_kiosk | 251 dc / 529k | 257 dc / 543k |
+
+(Only a few pipes and lanterns change place; the differences are the run-to-run noise.)
+
+Render: `renders/algiers/algiers_tripoli_phase3_overhang_pipes_before_after.jpg` (top: Casbah lane, the pipe
+up the overhang's face and the cable under the logs; bottom: Tripoli medina lane, the lantern on the overhang;
+before left).
+
+Tests: unit 770, 0 failed (new `test_a_drainpipe_goes_round_it`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Pipes, cable and lanterns go round the overhangs | TESTING (cloud), NOT VERIFIED on phone |
+
+## Maghrebi district part 21: the squares paved in grey stone, not sand (2026-12-14)
+
+Algiers' Place des Martyrs read as a yellow desert: part 8's large slabs (the sandstone set, tinted warm, with drifted
+sand over it) are yellow-brown, and the footpaths OpenStreetMap draws across the square cut strips out of it
+down to the bare sand, with whole three-metre cells left out where a strip would have left a hole. Now:
+- the slabs are tinted to a warm light grey limestone (`SQUARE_GREY`; the set's mean colour's blue 0.79 of its
+  red, was 0.44), a little darker so it is not blown out in the sun, with less sand (`SQUARE_SAND` 0.05, was 0.15);
+- a square is cut by its car roads only (`_car_segments`: not THROUGH_KINDS), and a cell a strip would hole is
+  laid whole. Car parks are as before.
+`WOW_OLD_SQUARE_TONE=1`: part 8's squares.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers martyrs | 253 dc / 553k | 261 dc / 561k |
+| Algiers martyrs2 | 212 dc / 488k | 204 dc / 479k |
+| Algiers martyrs3 | 237 dc / 486k | 241 dc / 493k |
+| Algiers bouzrima | 184 dc / 587k | 172 dc / 577k |
+| Algiers casbah_lane | 131 dc / 559k | 139 dc / 562k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli square_open | 186 dc / 469k | 179 dc / 455k |
+| Tripoli decumanus | 144 dc / 466k | 148 dc / 468k |
+| Tripoli blvd_kiosk | 243 dc / 521k | 223 dc / 496k |
+| Tripoli road_a | 214 dc / 568k | 194 dc / 543k |
+| Tripoli medina_lane | 175 dc / 465k | 180 dc / 467k |
+
+Render: `renders/algiers/algiers_phase3_square_paving_before_after.jpg` (Place des Martyrs from two sides, before
+left).
+
+Tests: unit 772, 0 failed (new `test_maghrebi_squares`, 2 tests); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Squares in grey stone, not cut by footpaths | TESTING (cloud), NOT VERIFIED on phone |
+
+
+## Maghrebi district part 22: the mapped lawns drawn as green beds (2026-12-14)
+
+After part 21, Place des Martyrs still had strips of bare sand along and between its five pieces. They were not
+footpaths (paving the footpaths by the big squares in their slabs, tried first, changed no pixel in any view and was
+taken back): they are OpenStreetMap's lawns (`grounds` of kind `grass`), which no code drew, so they showed the
+district's sand with a few tufts.
+
+- `MaghrebiStyle._grass_beds` (called from `seafront`, after the boulevards and the promenade): every mapped lawn of
+  6 m² or more in reach is laid on a 1.5 m grid as dark planted earth (`dirt` set tinted green, `BED_TINT`,
+  `BED_Y` 0.055 m: over the pavements 0.045 and promenade 0.05, under the squares 0.065), cut by every street's
+  strip (an asphalt street's with its pavements) and by the promenade and boulevard paving (`_paved`, recorded
+  as they are laid), and left out under a square, a building or the water;
+- a low stone edge round each bed (`_bed_edge`: 0.13 m high, 0.22 m wide, runs of up to 4 m, broken where a
+  street, a pavement or a square meets it), drawn in the dressing's own meshes;
+- the earth in 480 m pieces (`BED_CHUNK`): 8 meshes in all of Algiers, 2 in Tripoli (in 120 m pieces a view
+  had 10-19 more draw calls). Visual only: no collision (a man's feet are 5 cm into the grass), the footstep
+  sound there was already grass.
+`WOW_OLD_BEDS=1`: not drawn. Algiers 76,570 m² of beds and 8.1 km of edge; Tripoli 11,930 m² and 590 m.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10-25k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers martyrs | 253 dc / 552k | 250-258 dc / 560-568k |
+| Algiers martyrs2 | 204 dc / 479k | 208-216 dc / 495-504k |
+| Algiers martyrs3 | 241 dc / 494k | 247-259 dc / 508-524k |
+| Algiers martyrs_air (new view) | 185 dc / 433k | 201-208 dc / 471-473k |
+| Algiers victory | 188 dc / 374k | 198 dc / 391k |
+| Algiers bouzrima | 176 dc / 578k | 195 dc / 603k |
+| Algiers casbah_lane | 132 dc / 553k | 147 dc / 571k |
+| Tripoli blvd_kiosk | 246 dc / 523k | 259 dc / 533k |
+| Tripoli square_open | 179 dc / 455k | 179 dc / 455k |
+| Tripoli decumanus | 140 dc / 459k | 143 dc / 461k |
+| Tripoli road_a | 214 dc / 567k | 204 dc / 553k |
+| Tripoli medina_lane | 172 dc / 458k | 151 dc / 433k |
+
+The beds' earth is at most 8 draw calls anywhere (usually 2-4 in a view); the rest of the spread is the noise.
+All views stay under the 380 street-view target.
+
+Render: `renders/algiers/algiers_tripoli_phase3_grass_beds_before_after.jpg` (before left).
+New spot view `martyrs_air` (tools/spot_shots.gd): Place des Martyrs from 60 m up.
+
+Tests: unit 773, 0 failed (new `test_maghrebi_squares.test_the_mapped_lawns_are_beds`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Mapped lawns drawn as green beds with a stone edge | TESTING (cloud), NOT VERIFIED on phone |

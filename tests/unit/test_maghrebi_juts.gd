@@ -69,3 +69,21 @@ func test_logs_uneven_under_dark_boards() -> void:
 			ends[snappedf(verts[i].z, 0.01)] = true
 	check(boards == 6, "a board ceiling over the logs (%d vertices)" % boards)
 	check(ends.size() >= 4, "the logs end at different lengths (%d)" % ends.size())
+
+
+func test_a_drainpipe_goes_round_it() -> void:
+	var map: CityMap = load("res://scenes/maps/city_map.gd").new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	MaghrebiStyle._pipe_jut(map, st, Vector2(4, 0), Vector2.RIGHT, Vector2(0, -1), 7.0, 3.5, 0.55)
+	var verts: PackedVector3Array = st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	var inside := 0
+	var span := Vector2(INF, -INF)
+	for v in verts:
+		span = Vector2(minf(span.x, v.y), maxf(span.y, v.y))
+		if v.y > 3.52 and v.y < 6.98 and v.z < -0.02 and v.z > -0.53:
+			inside += 1
+	check(inside == 0, "nothing of it inside the wall that stands out (%d vertices)" % inside)
+	check(span.x < 0.1 and span.y > 6.8, "from the ground to the roof's edge (%.2f to %.2f)" % [span.x, span.y])
+	check(MaghrebiStyle._under_jut(4.0, 8.0) and not MaghrebiStyle._under_jut(0.1, 8.0), "the box's span along its wall")
+	map.free()
