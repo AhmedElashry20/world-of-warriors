@@ -1,0 +1,5 @@
+Model: "Soldier Full Tactical Gear"
+Author: DanlyVostok (https://sketchfab.com/1799danly)
+Source: Sketchfab, downloaded by the project owner 2026-10-28 (model page link to be added)
+Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Credited in CREDITS.md (changes listed there).

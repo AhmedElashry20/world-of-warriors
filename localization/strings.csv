@@ -307,7 +307,6 @@ range.door_close,"{key}  Shut the door","{key}  اقفل الباب"
 range.map_credits,"Map data: {credits}","بيانات الخريطة: {credits}"
 range.lan,"On this network (for testing)","على نفس الشبكة (للتجربة)"
 range.cities,"Arab cities (team match with bots)","مدن عربية (مباراة فرق مع بوتات)"
-range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
 match.zone,The circle,الدايرة
 match.left_kills,{left} left · {kills} kills,متبقي {left} · قتلاتك {kills}
@@ -1334,6 +1333,7 @@ settings.bot_difficulty,Bot level,مستوى البوتات
 settings.bots_easy,Easy,سهل
 settings.bots_normal,Normal,عادي
 settings.bots_hard,Hard,صعب
+settings.credits,Credits,الحقوق والمصادر
 settings.aim_assist,Aim assist,مساعدة التنشين
 settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب
 perf.fps,FPS,فريم

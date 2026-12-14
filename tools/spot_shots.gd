@@ -84,6 +84,10 @@ const VIEWS := {
 		["bridge", "street", "Shuhada Bridge", 0.15],
 		["bridge_side", "beside", "Shuhada Bridge", [0.5, 70.0, 5.0]],
 		["bridge_top", "beside", "Shuhada Bridge", [0.5, 40.0, 30.0]],
+		# (Lanes the house footprints were drawn over, Dec 14: a service lane, a footway, a road.)
+		["lane_service", "point", "", [85.0, 1.7, 199.82, 104.84, 1.7, 217.45]],
+		["lane_footway", "point", "", [-308.95, 1.7, -205.64, -320.04, 1.7, -224.63]],
+		["lane_road", "point", "", [502.31, 1.7, 434.21, 516.41, 1.7, 417.32]],
 	],
 	"tripoli": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -140,6 +144,16 @@ const VIEWS := {
 		["atbara", "near", "Atbara Street", 0.0],
 		["abu_sin", "near", "Abu Sin Street", 0.0],
 		["zubeir_pasha", "near", "Zubeir Pasha Street", 0.0],
+	],
+	"cairo": [
+		["plane_drop", "plane", "", [160.0, 200.0]],
+		["muizz", "near", "Al Moez Ldin Allah Al Fatemi Street", 0.0],
+		["gamaliya", "near", "Al Gmalya Street", 0.0],
+		["beit_al_qady", "near", "Beit Al Qady Street", 0.0],
+		["mashhad", "near", "Al Mashhd Al Husseiny Street", 0.0],
+		["azhar", "near", "Al Azhr Street", 0.0],
+		["port_said", "near", "Port Said Street", 0.0],
+		["zwilah", "near", "Zwilah Alley", 0.0],
 	],
 	"cairo_downtown": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
@@ -307,6 +321,21 @@ func _run() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		# (WOW_SPOT_MS=1: the view's render time, CPU and GPU, averaged over 20 frames: on this
+		# machine's software GL a relative number, for before / after on the same machine.)
+		if OS.get_environment("WOW_SPOT_MS") == "1":
+			var vp := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(vp, true)
+			var cpu := 0.0
+			var gpu := 0.0
+			for f in 24:
+				cam.current = true
+				await get_tree().process_frame
+				if f >= 4:
+					cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+					gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			RenderingServer.viewport_set_measure_render_time(vp, false)
+			print("SPOT %s render_ms cpu=%.1f gpu=%.1f" % [v[0], cpu / 20.0, gpu / 20.0])
 		# (WOW_SPOT_BREAKDOWN=1: which nodes those draw calls come from, roughly: every visible
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":

@@ -20,6 +20,8 @@ const INTRO := "res://scenes/boot/intro.tscn"
 ## The loading screen's scene to load and its two lines ({"mode", "place"}).
 var loading_target := ""
 var loading_lines := {}
+## How far the loading line had filled when the match took over (its own screen goes on from there).
+var loading_shown := 0.0
 ## The clip the intro scene plays next ("opening", "battle"; see Intro.CLIPS) and what follows it
 ## (the main menu when empty).
 var intro_clip := "opening"

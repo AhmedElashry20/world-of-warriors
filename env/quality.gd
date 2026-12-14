@@ -39,6 +39,61 @@ const TIERS := [
 ]
 
 
+## The tier a device starts on, the first time the game runs (no saved choice yet): phones by their
+## memory, cores and graphics chip, the desktop on High unless it draws in software. Phones never
+## start above Medium (the compatibility renderer; AutoQuality only lowers), and a weak phone starts
+## on Low instead of finding out in its first match (the brief, 2026-12-14: tiers by hardware).
+## `adapter` is RenderingServer.get_video_adapter_name(); `ram_gb` the physical memory (0: unknown).
+static func start_tier(mobile: bool, adapter: String, ram_gb: float, cores: int) -> int:
+	var chip := adapter.to_lower()
+	if chip.contains("llvmpipe") or chip.contains("swiftshader") or chip.contains("software"):
+		return LOW
+	if not mobile:
+		return HIGH
+	if (ram_gb > 0.0 and ram_gb < 4.5) or (cores > 0 and cores <= 4):
+		return LOW
+	return MEDIUM if strong_phone_chip(chip) or (ram_gb >= 7.5 and not weak_phone_chip(chip)) else LOW
+
+
+## Graphics chips of recent upper phones: Adreno 640 and up (6x0 from 640, every 7xx/8xx),
+## Mali-G7x/G7xx and Immortalis, Apple, Xclipse.
+static func strong_phone_chip(chip: String) -> bool:
+	var adreno := _model_number(chip, "adreno")
+	if adreno > 0:
+		return adreno >= 640
+	var mali := _model_number(chip, "mali-g")
+	if mali > 0:
+		return mali >= 76 and mali < 100 or mali >= 710
+	return chip.contains("immortalis") or chip.contains("apple") or chip.contains("xclipse")
+
+
+## Older or entry chips: Adreno below 610, Mali-T and Mali-G5x and below, PowerVR.
+static func weak_phone_chip(chip: String) -> bool:
+	var adreno := _model_number(chip, "adreno")
+	if adreno > 0:
+		return adreno < 610
+	var mali := _model_number(chip, "mali-g")
+	if mali > 0:
+		return mali < 60 or (mali >= 100 and mali < 600)
+	return chip.contains("mali-t") or chip.contains("powervr")
+
+
+## The number after `name` in a chip's name ("Adreno (TM) 740" → 740), or 0.
+static func _model_number(chip: String, name: String) -> int:
+	var at := chip.find(name)
+	if at < 0:
+		return 0
+	var digits := ""
+	for ch in chip.substr(at + name.length()):
+		if ch >= "0" and ch <= "9":
+			digits += ch
+		elif digits != "":
+			break
+		elif not ch in [" ", "(", ")", "t", "m"]:
+			break
+	return int(digits) if digits != "" else 0
+
+
 ## Whether the engine's own ambient occlusion, bounced light and lit haze are there: the desktop
 ## on Forward+ (since 2026-12-12). Phones stay on the compatibility renderer, which has none of
 ## them, and so does a desktop whose Vulkan failed and that fell back to OpenGL.

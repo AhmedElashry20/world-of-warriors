@@ -1,0 +1,5 @@
+Model: "knee pad"
+Author: RivierKlee (https://sketchfab.com/RivierKlee)
+Source: https://sketchfab.com/3d-models/knee-pad-2fa6ad0bcc434593a0e9b176823813b2
+Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Credited in CREDITS.md (changes listed there).

@@ -100,7 +100,7 @@ static func _city(map: CityMap) -> String:
 
 # --- Hooks CityMap calls ----------------------------------------------------------
 
-## The walls and ground for this district, or {} to keep the style's own (old Cairo's).
+## The walls and ground for this district, or {} to keep the style's own.
 static func materials(map: CityMap) -> Dictionary:
 	match _city(map):
 		DOWNTOWN:
@@ -121,6 +121,14 @@ static func materials(map: CityMap) -> Dictionary:
 				# (Its open ground the town's gravel sand: brown_mud_dry tried, 2026-12-13, read
 				# greyer and paler from the street; the footways have the mud: sidewalk.)
 				"ground": "gravelly_sand"}
+		OLD_CAIRO:
+			# (Its plaster fallen off over red brick, as the style's own, but in fewer and smaller
+			# patches, the brick nearer the dust's colour: on the phone the old orange-red patches
+			# read as leopard spots on every wall. The cobbles a little darker and less sanded:
+			# from the street the open lanes read near white. 2026-12-14.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.87, 0.78), "red_brick_plaster_patch_02", 0.0, 0.16, Color(0.8, 0.71, 0.65)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6),
+				"ground": "cobblestone_square", "ground_tint": Color(0.78, 0.75, 0.7), "ground_sand": 0.15}
 	return {}
 
 
@@ -539,8 +547,10 @@ static func _box_inside(poly: PackedVector2Array, at: Vector2, along: Vector2, h
 const LIFE_CHUNK := 40.0
 const LIFE_MARGIN := 40.0
 ## How far off a square is drawn by graphics level (low, medium, high, ultra), from its middle
-## (a little of the square's size added); shadows from high up.
-const LIFE_FAR := [40.0, 50.0, 65.0, 80.0]
+## (a little of the square's size added); shadows from high up. (Low and medium nearer since Dec 14,
+## for the phones: a Downtown street view drew 140 thousand triangles of it to 64 m; the clutter
+## itself stops at 25-30 m.)
+const LIFE_FAR := [32.0, 42.0, 65.0, 80.0]
 ## Out in front of a shop bay (about one in GOODS_SHARE hundred): [model, weight, half size of its
 ## solid box (zero: none, chairs and tables one steps round), its depth from the wall].
 const SHOP_GOODS := [

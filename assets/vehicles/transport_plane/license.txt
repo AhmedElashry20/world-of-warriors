@@ -1,0 +1,5 @@
+Model: "Lockheed C-130 Hercules"
+Author: Dave Love (https://sketchfab.com/Tyler_Dave)
+Source: https://sketchfab.com/3d-models/lockheed-c-130-hercules-5acfb2eb4f204f51ab418856c116b68e
+Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Credited in CREDITS.md (changes listed there).
