@@ -1332,9 +1332,11 @@ const CARGO_SHARE := 3
 ## vertical, under the 50 a body climbs (NetPlayer.floor_max_angle); 0.16 m met it at 57, a wall.
 const QUAY_APRON := 1.1
 const QUAY_LIP := 0.1
+## How near along the bank a road runs (|cos| of the angle) for its stretch of bank to be faced.
+const ROADSIDE_DOT := 0.85
 const QUAY_CONCRETE := "res://assets/textures/concrete_wall_008/concrete_wall_008_diff_1k.jpg"
 static func quays(map: Node3D) -> Dictionary:
-	var counts := {"quay_m": 0.0, "bollards": 0, "cargo": 0}
+	var counts := {"quay_m": 0.0, "bollards": 0, "cargo": 0, "roadside_m": 0.0, "aprons": 0}
 	if not map.data.get("gulf_grown", false):
 		return counts
 	var centre: Vector2 = map._play_centre
@@ -1376,8 +1378,16 @@ static func quays(map: Node3D) -> Dictionary:
 				var p1 := a + d * t1
 				var mid := (p0 + p1) * 0.5
 				t = t1
-				if _near_street(segs, mid, 3.0) or map._in_building(mid + n * 1.5) or map._in_water(mid + n * 3.0):
+				if map._in_building(mid + n * 1.5) or map._in_water(mid + n * 3.0):
 					continue
+				# (Where a road runs along the bank, the creek's corniche: the wall and the apron, no
+				# paving over the road, no bollards or cargo in it. Not where one crosses: a bridge.)
+				var roadside := false
+				var street := _street_near(segs, mid, 3.0)
+				if not street.is_empty():
+					if absf(((street[1] as Vector2) - (street[0] as Vector2)).normalized().dot(d)) < ROADSIDE_DOT:
+						continue
+					roadside = true
 				k += 1
 				counts["quay_m"] += p0.distance_to(p1)
 				# The wall's face down into the water, and its coping: an apron QUAY_APRON out over the
@@ -1398,9 +1408,14 @@ static func quays(map: Node3D) -> Dictionary:
 				apron.shape = slab
 				apron.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y) + PI * 0.5), _v(mid - n * (QUAY_APRON - 0.3) * 0.5, (QUAY_LIP - 0.3) * 0.5))
 				body.add_child(apron)
-				_quad(sq, _v(p0 + n * 0.3, 0.05), _v(p1 + n * 0.3, 0.05), _v(p1 + n * QUAY_TOP, 0.05), _v(p0 + n * QUAY_TOP, 0.05), paving)
+				counts["aprons"] += 1
+				if not roadside:
+					_quad(sq, _v(p0 + n * 0.3, 0.05), _v(p1 + n * 0.3, 0.05), _v(p1 + n * QUAY_TOP, 0.05), _v(p0 + n * QUAY_TOP, 0.05), paving)
 				# A bollard each step and a tyre on the face below it.
 				var yaw := atan2(d.x, d.y)
+				if roadside:
+					counts["roadside_m"] += p0.distance_to(p1)
+					continue
 				# (At the edge of the apron, where the ropes go; the tyre on the face below.)
 				var edge := p0 - n * (QUAY_APRON - 0.45)
 				_box(st, _v(edge, QUAY_LIP + 0.3), Vector3(0.34, 0.6, 0.34), yaw, black)
@@ -1450,9 +1465,24 @@ static func quays(map: Node3D) -> Dictionary:
 	mq.roughness = 0.92
 	sq.set_material(mq)
 	sq.generate_normals()
-	sq.commit(mi.mesh)
+	# (Its own instance, casting no shadow: flat at the water, it threw none worth two shadow passes
+	# a view. The bollards and the cargo keep theirs.)
+	var mi_q := MeshInstance3D.new()
+	mi_q.name = "CreekQuayWall"
+	mi_q.mesh = sq.commit()
+	mi_q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	map.add_child(mi)
+	map.add_child(mi_q)
 	return counts
+
+
+## The street segment within margin of p ([a, b, width]), or [] where none is.
+static func _street_near(segs: Array, p: Vector2, margin: float) -> Array:
+	for s: Array in segs:
+		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		if p.distance_to(q) < float(s[2]) * 0.5 + margin:
+			return s
+	return []
 
 
 static func _near_street(segs: Array, p: Vector2, margin: float) -> bool:

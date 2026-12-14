@@ -173,8 +173,9 @@ func test_shops_and_gold_souk() -> void:
 		var lip: float = CityMap.GulfStyle.QUAY_LIP
 		var edge_angle := rad_to_deg(atan2(sqrt(foot * foot - (foot - lip) * (foot - lip)), foot - lip))
 		check(edge_angle < 50.0, "%s: out of the water onto the quay (its edge at %.0f degrees)" % [city, edge_angle])
-		# (The cargo, and the quay's apron out over the shallows one slab a step, by each bollard.)
-		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)) + int(c.props.get("bollards", 0)), "%s: the cargo and the quay's apron are solid" % city)
+		# (The cargo, and the quay's apron out over the shallows one slab a step, the roadside's too.)
+		check(int(c.props.get("aprons", 0)) >= int(c.props.get("bollards", 0)), "%s: an apron at each bollard" % city)
+		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)) + int(c.props.get("aprons", 0)), "%s: the cargo and the quay's apron are solid" % city)
 		# The street at ground level (street_dress): the municipality's bins on the pavements, solid
 		# (on the server too), none in a building, the water, a street or a doorway.
 		var dress: Dictionary = c.props.get("street_dress", {})
