@@ -107,6 +107,8 @@ var squad_code: String = ""
 var loadout_primary: int = 0
 ## The story missions finished, by id, comma separated (the lobby's Story plays the next one).
 var story_done: String = ""
+## The war of armies' progress: chapters won per city ("riyadh:2,cairo:1"; WarCampaign).
+var war_progress: String = ""
 ## The mission the lobby's Story plays (empty: the next not done).
 var lobby_story: String = ""
 ## The difficulty level of the story (DifficultyLevels id): sent with Start, the server checks it.
@@ -224,12 +226,15 @@ func load_settings() -> void:
 	if not cf.has_section_key("lobby", "battle_first"):
 		lobby_mode = "op"
 	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
-	lobby_squad = int(cf.get_value("lobby", "squad", lobby_squad))
+	# (Saved as "squad_size" since Dec 14: under "squad" the squad's code was written over it, so
+	# the Solo / Duo / Squad choice came back as a squad of four at every start.)
+	lobby_squad = int(_num(cf.get_value("lobby", "squad_size", 4), 4))
 	if not lobby_squad in [1, 2, 4]:
 		lobby_squad = 4
 	squad_code = Squads.clean(cf.get_value("lobby", "squad", ""))
 	loadout_primary = int(_num(cf.get_value("lobby", "primary", loadout_primary), loadout_primary))
 	story_done = String(cf.get_value("story", "done", story_done))
+	war_progress = WarCampaign.dump(WarCampaign.parse(String(cf.get_value("war", "progress", war_progress))))
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	story_difficulty = DifficultyLevels.normalize(cf.get_value("story", "difficulty", story_difficulty))
 	bot_difficulty = String(cf.get_value("match", "bots", bot_difficulty))
@@ -299,11 +304,13 @@ func save_settings() -> void:
 	cf.set_value("lobby", "mode", lobby_mode)
 	cf.set_value("lobby", "battle_first", true)
 	cf.set_value("lobby", "map", lobby_map)
-	cf.set_value("lobby", "squad", lobby_squad)
+	cf.set_value("lobby", "squad_size", lobby_squad)
 	cf.set_value("lobby", "squad", squad_code)
 	cf.set_value("lobby", "primary", loadout_primary)
 	if not story_done.is_empty():
 		cf.set_value("story", "done", story_done)
+	if not war_progress.is_empty():
+		cf.set_value("war", "progress", war_progress)
 	if not lobby_story.is_empty():
 		cf.set_value("story", "chosen", lobby_story)
 	if story_difficulty != "normal":
@@ -431,6 +438,8 @@ func set_value(key: String, value: Variant) -> void:
 			loadout_primary = int(value)
 		"story_done":
 			story_done = String(value)
+		"war_progress":
+			war_progress = WarCampaign.dump(WarCampaign.parse(String(value)))
 		"lobby_story":
 			lobby_story = String(value)
 		"story_difficulty":

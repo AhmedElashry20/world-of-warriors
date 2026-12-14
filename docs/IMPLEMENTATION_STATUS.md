@@ -16,12 +16,12 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED (not merged when written) | feature/ui |
 | 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED (not merged when written) | feature/ui |
 | 5 | Outfits in each city's camo + wardrobe (tactical / civilian, helmet, armour) | soldiers | IN PROGRESS | feature/soldiers |
-| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
+| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | IMPLEMENTED | 2026-12-14: war mode open in the lobby; 5 chapters per city, each at a different landmark (`core/match/war_campaign.gd`, `CityMap.landmark_index`); progress saved; story text per chapter. Other "coming soon" modes still locked. NOT VERIFIED on phone |
 | 7 | Lobby rebuilt: lit stage, idle poses, slow camera, squad, wardrobe outfit, ambient effects | UI + soldiers | IN PROGRESS | feature/ui phase 1 |
 | 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help overlay still shows on touch in renders |
 | 9 | Third person by default, first person toggle, ADS stays first person, choice saved | lead | TESTING (NOT VERIFIED on phone) | e58251d1; `Settings.third_person` |
 | 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/` |
-| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
+| 11 | In-game credits screen (CC BY attribution) | UI | IMPLEMENTED | Settings → General → Credits, from `data/credits.json` (98 entries); render menu_credits.png. NOT VERIFIED on phone |
 | 12 | Phone FPS measured on the owner's phone | owner | BLOCKED | needs a number from his phone; cloud numbers only so far |
 
 ## AAA brief phases (owner, 2026-12-14 05:47)
@@ -40,7 +40,7 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | 10 Platforms | BLOCKED (iOS) | iOS needs a Mac, Xcode and an Apple account; Windows/macOS presets not added yet |
 | 11 Networking | AWAITING OWNER APPROVAL | server hookup parked by the owner; any replacement needs his approval |
 | 12 Security / fairness | AWAITING OWNER APPROVAL | client-declared touch aim help (KNOWN_ISSUES C1) changes gameplay: proposal pending |
-| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
+| 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen implemented 2026-12-14 |
 | 14 Tests | IN PROGRESS | unit 710/0, op 70/0 on cloud (TEST_REPORT.md) |
 | 15 Release | NOT STARTED | gated by the table above |
 

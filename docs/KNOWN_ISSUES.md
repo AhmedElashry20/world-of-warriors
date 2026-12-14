@@ -27,7 +27,8 @@ Status words: OPEN, FIX IN PROGRESS, FIX COMMITTED (code changed; result NOT VER
 | B2 | FIXED 2026-12-14: LMG (DJMaesen), backpack (DanlyVostok), knee pads (RivierKlee) and the transport plane (Dave Love) added to `CREDITS.md` from each glb's own embedded author/licence/source; `license.txt` beside each | `CREDITS.md`; glb `asset.extras` |
 | B3 | CC0 sources not recorded in `CREDITS.md` (not legally required, but provenance): Classic Weapons Pack (Stein Games), grenade models ("Guns & Explosives", 3dmodelscc0; no licence file in `assets/weapons/grenades/`); the catalog's `pack` field names "Ultimate Gun Pack - Quaternius", which does not match the models on disk | `docs/ASSETS.md` line 162; `scenes/range/grenade_model.gd` line 10; `data/weapons/catalog.json` |
 | B4 | OpenStreetMap/Microsoft footprints data under ODbL: attribution present; share-alike obligations for derived databases (`data/maps/*.json`) not reviewed | `CREDITS.md` |
-| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). Release blocker; owner: UI | grep of `scenes/`, `ui/` for a credits screen: none |
+| B5 | No in-game credits screen exists: CC BY 4.0 asks for attribution where users see the work, and `CREDITS.md` itself says "and in the in-game credits screen". Only the map's ODbL line shows (pause panel). IMPLEMENTED 2026-12-14: Settings → General → Credits (`ui/credits_view.gd`, `data/credits.json`); NOT VERIFIED on phone | grep of `scenes/`, `ui/` for a credits screen: none |
+| B6 | War mode: Dubai (Al Fahidi), Riyadh Al-Olaya and Jeddah Al-Hamra have 3 distinct chapter places, Deira 4; the later chapters there are fought at the last place again | `tools/war_landmarks_probe.gd` |
 
 ## C. Security and fairness
 

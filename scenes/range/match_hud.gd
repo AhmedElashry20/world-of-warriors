@@ -1173,6 +1173,10 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 					line += "   ·   " + Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))})
 					if int(session.get("last_match_levels")) > 0:
 						line += "   ·   " + tr("match.level_up")
+			# The war: the chapter won, or the city freed (Range._war_won).
+			var war := String(session.get("war_result")) if session.get("war_result") != null else ""
+			if war != "":
+				line = war + "\n" + line
 			_board_sub.text = line
 	for i in 2:
 		var grid := _board_lists[i]

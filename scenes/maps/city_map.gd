@@ -2774,6 +2774,11 @@ const LANDMARK_FAR := 110.0
 const LANDMARK_WALK := 150.0
 var _landmark: Dictionary = {}
 var _landmark_done := false
+## Which of the district's landmarks a match is fought at (0: the first, as ranked by landmark();
+## the war mode's chapters take them in turn, WarCampaign). Past the last: the last found.
+var landmark_index := 0
+## The landmarks found so far, in rank order (landmark() stops once it has landmark_index + 1).
+var _landmarks: Array = []
 ## How tall a nameless block must be to stand as a modern district's landmark (m).
 const TOWER_LANDMARK := 24.0
 ## ... or how big a nameless block's footprint (m²), where there is no tower.
@@ -2831,6 +2836,7 @@ func landmark() -> Dictionary:
 		if rank < 9:
 			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar, _poly(b["poly"])])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var nameless: Array = []
 	for f: Array in found:
 		var c: Vector2 = f[1]
 		var street := INF
@@ -2877,9 +2883,101 @@ func landmark() -> Dictionary:
 		if not balanced:
 			sides = landmark_sides_straight(spot)
 		if (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3:
-			_landmark = {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced}
-			break
+			# (Two landmarks closer than LANDMARK_APART are one fight: the next chapter goes elsewhere.)
+			var apart := true
+			for l: Dictionary in _landmarks:
+				if (l["pos"] as Vector2).distance_to(spot) < LANDMARK_APART:
+					apart = false
+			if not apart:
+				continue
+			var mark := {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced}
+			# (A later chapter's nameless tower or compound waits behind the named squares and
+			# streets: "The tower" five times over tells the player nothing.)
+			if float(f[0]) >= 5000.0 and not _landmarks.is_empty() and landmark_index > 0:
+				nameless.append(mark)
+				continue
+			_landmarks.append(mark)
+			if _landmarks.size() > landmark_index:
+				break
+	# The war's later chapters on a district with fewer named landmarks than chapters (Riyadh has
+	# Masmak alone): its named squares and streets, nearest the fighting's middle first, each
+	# LANDMARK_APART from the others and with teams' starts round it. (Chapter 1, and every
+	# other mode, keep the landmark above.)
+	# (A small or thin district, Dubai's Al Fahidi: the same again with the places closer, at
+	# LANDMARK_APART_SHORT.)
+	for apart_m: float in [LANDMARK_APART, LANDMARK_APART_SHORT]:
+		if landmark_index > 0 and _landmarks.size() <= landmark_index:
+			_street_landmarks(lim, apart_m)
+		for mark: Dictionary in nameless:
+			if _landmarks.size() > landmark_index or _landmarks.has(mark):
+				continue
+			var apart := true
+			for l: Dictionary in _landmarks:
+				apart = apart and (l["pos"] as Vector2).distance_to(mark["pos"]) >= apart_m
+			if apart:
+				_landmarks.append(mark)
+	if not _landmarks.is_empty():
+		_landmark = _landmarks[mini(landmark_index, _landmarks.size() - 1)]
 	return _landmark
+
+
+## landmark()'s fallback for the war's chapters: named squares, then named streets, as fights.
+func _street_landmarks(lim: Vector2, apart_m: float) -> void:
+	var cands: Array = []
+	var seen := {}
+	for st: Dictionary in data["streets"]:
+		var en := String(st.get("name", "")).strip_edges()
+		var ar := String(st.get("name_ar", "")).replace("\u200f", "").strip_edges()
+		if (en == "" and ar == "") or seen.has(en + ar) or _never_fought_in((ar + " " + en).to_lower()):
+			continue
+		# (A name that is mostly a number, Baghdad's "114-20", names no place a player knows.)
+		var letters := 0
+		for ch in ar + en:
+			letters += 1 if ch.to_upper() != ch.to_lower() or ch.unicode_at(0) >= 0x0621 and ch.unicode_at(0) <= 0x064A else 0
+		var arabic := ar != "" and ar.unicode_at(0) >= 0x0600
+		if letters < 4 or (not arabic and (ar + en).strip_edges().left(1).is_valid_int()):
+			continue
+		seen[en + ar] = true
+		var pts: Array = st["pts"]
+		var mid := Vector2(pts[pts.size() / 2][0], pts[pts.size() / 2][1])
+		if absf(mid.x - _play_centre.x) > lim.x - 20.0 or absf(mid.y - _play_centre.y) > lim.y - 20.0:
+			continue
+		var square := (ar + " " + en).to_lower().contains("ساحة") or en.to_lower().contains("square") or ar.contains("ميدان")
+		if ar == "":
+			ar = en
+		elif not square and not (ar.begins_with("شارع") or ar.begins_with("طريق")) and ar.unicode_at(0) >= 0x0600:
+			ar = "شارع " + ar
+		cands.append([(0.0 if square else 1000.0) + mid.distance_to(_play_centre), mid, ar, en if en != "" else ar])
+	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for f: Array in cands:
+		var c: Vector2 = f[1]
+		var spot := Vector2.INF
+		for w in waypoints:
+			var q := Vector2(w.x, w.z)
+			if spot == Vector2.INF or q.distance_to(c) < spot.distance_to(c):
+				spot = q
+		if spot == Vector2.INF or spot.distance_to(c) > LANDMARK_STREET:
+			continue
+		var apart := true
+		for l: Dictionary in _landmarks:
+			apart = apart and (l["pos"] as Vector2).distance_to(spot) >= apart_m
+		if not apart:
+			continue
+		var sides := landmark_sides(spot)
+		var balanced := (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3
+		if not balanced:
+			sides = landmark_sides_straight(spot)
+		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
+			continue
+		_landmarks.append({"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced})
+		if _landmarks.size() > landmark_index:
+			return
+
+
+## How far apart two landmarks of the war's chapters stand at least (metres).
+const LANDMARK_APART := 120.0
+## ... and on a district too small for five that far apart.
+const LANDMARK_APART_SHORT := 75.0
 
 
 ## Each team's spawns for a landmark at `p`: [[team 0's], [team 1's]] street points. Every one is
