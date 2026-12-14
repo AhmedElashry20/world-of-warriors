@@ -559,6 +559,81 @@ static func _quad2(map: CityMap, st: SurfaceTool, p0: Vector3, p1: Vector3, p2: 
 	map._tri(st, p0, p3, p2, col)
 
 
+## Window shutters (Dec 14): the wooden persiennes of Algiers' and Tripoli's houses, louvred (fixed
+## slanted slats in a frame), in the house's own paint, its door's (maghrebi_shutter: the style's
+## four paints in one 2 x 2 atlas, drawn by tools/assets/maghrebi_shutter_texture.py; the openings
+## shader's shutter panel, its UV riding in the vertex colour). Of ten windows four shut, three
+## with both leaves folded back against the wall beside it, two with one leaf open, one with none
+## (the iron bars). They were two flat painted planks with three lines down them, shut on two in
+## three windows, each window its own colour; two quads a window now where those were ten.
+const SHUTTER_SET := "maghrebi_shutter"
+const SHUTTERS_SHUT := 4
+const SHUTTERS_OPEN := 3
+const SHUTTERS_HALF := 2
+static var _old_shutters := OS.get_environment("WOW_OLD_SHUTTERS") == "1"
+static var _shutter_ok := not _old_shutters and ResourceLoader.exists(MapKit.TEXTURES % [SHUTTER_SET, SHUTTER_SET, "diff", "1k"])
+
+
+## The shutters' atlas on the openings' material (CityMap._openings_material).
+static func shutter_textures(mat: ShaderMaterial) -> void:
+	if not _shutter_ok:
+		return
+	for map: String in ["diff", "rough"]:
+		var path := MapKit.TEXTURES % [SHUTTER_SET, SHUTTER_SET, map, "1k"]
+		if ResourceLoader.exists(path):
+			mat.set_shader_parameter("shutter_tex" if map == "diff" else "shutter_rough", load(path))
+
+
+## A window's shutters (CityMap._window_dress), `face` the window's middle at the shutters' depth,
+## `paint` the house's paint (0..3, its door's). False where the window has none (its bars instead).
+static func shutters(st: SurfaceTool, face: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, paint: int, wh: int) -> bool:
+	if not _shutter_ok or paint < 0:
+		return false
+	var pick := posmod(wh / 7, 10)
+	if pick >= SHUTTERS_SHUT + SHUTTERS_OPEN + SHUTTERS_HALF:
+		return false
+	var cu := float(paint % 2) * 0.5
+	var cv := float(paint / 2) * 0.5
+	var leaf := width * 0.5
+	# Which leaves are open: both, or one (the left or the right, by the window).
+	var open_l := pick >= SHUTTERS_SHUT and (pick < SHUTTERS_SHUT + SHUTTERS_OPEN or posmod(wh / 3, 2) == 0)
+	var open_r := pick >= SHUTTERS_SHUT and (pick < SHUTTERS_SHUT + SHUTTERS_OPEN or not open_l)
+	for side: float in [-1.0, 1.0]:
+		var open := open_l if side < 0.0 else open_r
+		# Its half of the pair in the atlas; open, folded back flat against the wall outside the
+		# window's surround, it shows the same face turned about its hinge (mirrored).
+		var u0 := cu + (0.004 if side < 0.0 else 0.25)
+		var u1 := cu + (0.25 if side < 0.0 else 0.496)
+		var c := face + dir * side * leaf * 0.5
+		if open:
+			c = face - out * 0.02 + dir * side * (width * 0.5 + 0.1 + leaf * 0.5)
+			var tmp := u0
+			u0 = u1
+			u1 = tmp
+		_shutter_leaf(st, c, dir, out, leaf - 0.02, y0 + 0.01, height - 0.02, u0, u1, cv + 0.004, cv + 0.496)
+	return true
+
+
+## One leaf as a quad carrying its part of the atlas (u0..u1 across, v0..v1 down).
+static func _shutter_leaf(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, u0: float, u1: float, v0: float, v1: float) -> void:
+	if dir.y * out.x - dir.x * out.y < 0.0:
+		dir = -dir
+		var tmp := u0
+		u0 = u1
+		u1 = tmp
+	var l := c - dir * width * 0.5
+	var r := c + dir * width * 0.5
+	var n3 := Vector3(out.x, 0, out.y)
+	var vs := [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y0 + height, r.y),
+			Vector3(l.x, y0, l.y), Vector3(r.x, y0 + height, r.y), Vector3(l.x, y0 + height, l.y)]
+	var us := [u0, u1, u1, u0, u1, u0]
+	var vv := [v1, v1, v0, v1, v0, v0]
+	for k in 6:
+		st.set_color(Color(us[k], vv[k], 0.0, CityMap.PART_SHUTTER))
+		st.set_normal(n3)
+		st.add_vertex(vs[k])
+
+
 ## An upper-floor window's own dressing: a split air conditioner under one in three, the stain its
 ## drip has run down the lime-wash below it; the French and Italian blocks' (looks "colonial" and
 ## "ochre") wrought-iron balconies under every other one. True when drawn (the style's own instead).

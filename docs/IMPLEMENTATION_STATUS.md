@@ -817,3 +817,44 @@ Tests: unit 762, 0 failed; city 549 checks, 0 failed.
 | Round kiosks for small lone round buildings | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
 
+## Maghrebi district part 15: louvred window shutters (2026-12-14)
+
+Tripoli's and Algiers' windows had two flat painted planks with three lines down them as shutters, always
+shut, on two windows in three, each window a different colour from the next. The houses of both cities have
+wooden persiennes: fixed slanted slats in a frame, in one paint for the house, often folded back open
+against the wall. Now (`MaghrebiStyle.shutters`, from `CityMap._window_dress`, maghrebi only):
+
+- One project-made 1k atlas (`tools/assets/maghrebi_shutter_texture.py` →
+  `assets/textures/maghrebi_shutter/`, diffuse and roughness): the style's four shutter paints, each a pair of
+  louvred leaves (stiles, rails, slats lit on top and dark in their slits), sun-worn at the edges and foot.
+  Drawn through the openings shader's existing shutter panel (its UV in the vertex colour), no shader change.
+- A house's shutters take its door's paint (the same pick as `_door_leaf`), so a house reads as one.
+- Of ten windows: 4 shut, 3 with both leaves folded back flat against the wall beside the surround, 2 with
+  one leaf open, 1 with the old iron bars. Lit windows at night keep none, as before.
+- Two quads a window where the planks were ten.
+- `WOW_OLD_SHUTTERS=1` draws the old planks.
+
+The texture's paints are the vertex colours' numbers byte for byte: this compatibility renderer (the phone's
+too) reads textures as stored, as it reads vertex colours (measured in a small test scene, see M14b); a first
+atlas converted to sRGB came out pale mint, three times too light.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16):
+
+| View | Before (WOW_OLD_SHUTTERS) | After |
+|---|---|---|
+| Tripoli decumanus | 144 dc / 464k | 140 dc / 447k |
+| Tripoli shatt | 195 dc / 300k | 195 dc / 300k |
+| Tripoli corniche_side | 221 dc / 460k | 218 dc / 452k |
+| Tripoli blvd_kiosk | 259 dc / 534k | 247 dc / 516k |
+| Algiers blvd_a | 202 dc / 496k | 194 dc / 480k |
+| Algiers street_lane | 180 dc / 506k | 180 dc / 499k |
+| Algiers martyrs3 | 241 dc / 485k | 241 dc / 481k |
+| Algiers rampe | 229 dc / 585k | 229 dc / 569k |
+
+Tests: unit 764 tests, 0 failed assertions, EXIT 0 (with the new `test_maghrebi_shutters`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Louvred shutters in the house's paint, some open | TESTING (cloud), NOT VERIFIED on phone |
+| M14b: the phone reads textures as the cloud does | NOT VERIFIED (needs the owner's phone) |
+
