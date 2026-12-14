@@ -41,7 +41,10 @@ var _board_sub: Label
 var _board_me: Label
 var _board_buttons: HBoxContainer
 var _board_next: Label
-var _board_lists: Array[GridContainer] = []
+var _board_lists: Array[BoardList] = []
+## Your match at the end as tiles (kills, deaths, score, experience; part 46).
+var _board_stats: HBoxContainer
+var _title_rules: Array[ColorRect] = []
 var _stage_box: VBoxContainer
 var _stage_names: HBoxContainer
 var _stage: LobbyStage
@@ -211,16 +214,34 @@ func _ready() -> void:
 	add_child(UIKit.full_rect(_board))
 	var panel := UIKit.panel()
 	_board.add_child(panel)
-	var box := UIKit.vbox(10)
+	var box := UIKit.vbox(6)
 	panel.add_child(box)
+	# The title between two thin lines in its colour at the end (part 46), as a banner.
+	var title_row := UIKit.hbox(16)
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(title_row)
 	_board_title = UIKit.label("", &"Heading", false)
 	_board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_board_title)
+	for i in 2:
+		var rule := ColorRect.new()
+		rule.custom_minimum_size = Vector2(110, 2)
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rule.visible = false
+		title_row.add_child(rule)
+		_title_rules.append(rule)
+		if i == 0:
+			title_row.add_child(_board_title)
 	# Big, in the result's colour (as the phone shooters' end screens).
 	_board_title.add_theme_font_size_override("font_size", 44)
 	_board_me = UIKit.label("", &"Heading", false)
 	_board_me.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# (Kept for its words, read by the tools; the tiles under it show them.)
+	_board_me.visible = false
 	box.add_child(_board_me)
+	_board_stats = UIKit.hbox(8)
+	_board_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	_board_stats.visible = false
+	box.add_child(_board_stats)
 	_board_sub = UIKit.label("", &"Body", false)
 	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
@@ -239,18 +260,11 @@ func _ready() -> void:
 	var cols := UIKit.hbox(36)
 	_board_cols = cols
 	box.add_child(cols)
+	# Each team a list of striped rows under its name and score (BoardList; part 46).
 	for team_color in [FRIEND, ENEMY]:
-		var col := UIKit.vbox(6)
-		col.custom_minimum_size.x = 320
-		cols.add_child(col)
-		var head := UIKit.label("match.your_team" if team_color == FRIEND else "match.enemy_team", &"Caption")
-		head.add_theme_color_override("font_color", team_color)
-		col.add_child(head)
-		var grid := GridContainer.new()
-		grid.columns = 4
-		grid.add_theme_constant_override("h_separation", 18)
-		col.add_child(grid)
-		_board_lists.append(grid)
+		var list := BoardList.make("match.your_team" if team_color == FRIEND else "match.enemy_team", team_color)
+		cols.add_child(list)
+		_board_lists.append(list)
 	# Under the teams at the end: when the next match starts, and the way out.
 	_board_next = UIKit.label("", &"Caption", false)
 	_board_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1143,10 +1157,25 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 	else:
 		_board_title.text = tr("match.title")
 		_board_title.remove_theme_color_override("font_color")
-	_board_me.visible = at_end and m.stats.has(_me()) and not op_end
-	if _board_me.visible:
+	for rule in _title_rules:
+		rule.visible = at_end
+		rule.color = _board_title.get_theme_color("font_color")
+	var you_shown := at_end and m.stats.has(_me()) and not op_end
+	_board_stats.visible = you_shown
+	if you_shown:
 		var st: Array = m.stats[_me()]
 		_board_me.text = Loc.fmt("match.you_did", {"k": st[0], "d": st[1], "s": st[2]})
+		var xp_now: int = session.get("last_match_xp") if session.get("last_match_xp") != null else -1
+		var want := [st[0], st[1], st[2], xp_now]
+		if _board_stats.get_meta("shown", []) != want:
+			_board_stats.set_meta("shown", want)
+			for c in _board_stats.get_children():
+				c.queue_free()
+			_board_stats.add_child(StatTile.make(Loc.num(st[0]), "match.kills"))
+			_board_stats.add_child(StatTile.make(Loc.num(st[1]), "match.deaths"))
+			_board_stats.add_child(StatTile.make(Loc.num(st[2]), "match.score"))
+			if xp_now >= 0:
+				_board_stats.add_child(StatTile.make("+" + Loc.num(xp_now), "match.xp_short", true))
 	_board_next.visible = at_end
 	_board_buttons.visible = at_end
 	_show_stage(m, mine, at_end)
@@ -1167,39 +1196,37 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 				line += "   ·   " + Loc.fmt("match.your_place", {"place": place, "of": all.size(), "n": m.stats[_me()][2]})
 			var xp: int = session.get("last_match_xp")
 			if xp >= 0:
-				line += "\n" + Loc.fmt("match.xp", {"n": xp})
+				# (The experience is on its tile in a team match: the line keeps the level.)
+				var more: Array = []
+				if op_end:
+					more.append(Loc.fmt("match.xp", {"n": xp}))
 				var ch: CharacterData = GameState.character
 				if ch:
-					line += "   ·   " + Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))})
+					more.append(Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))}))
 					if int(session.get("last_match_levels")) > 0:
-						line += "   ·   " + tr("match.level_up")
+						more.append(tr("match.level_up"))
+				# (No empty second line when there is nothing to put on it.)
+				if not more.is_empty():
+					line += "\n" + "   ·   ".join(PackedStringArray(more))
 			# The war: the chapter won, or the city freed (Range._war_won).
 			var war := String(session.get("war_result")) if session.get("war_result") != null else ""
 			if war != "":
 				line = war + "\n" + line
 			_board_sub.text = line
 	for i in 2:
-		var grid := _board_lists[i]
-		for c in grid.get_children():
-			grid.remove_child(c)
-			c.queue_free()
 		var team := mine if i == 0 else 1 - mine
 		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == team)
 		# Best score first, as Call of Duty orders it.
 		ids.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
-		for key in ["match.name", "match.score", "match.kills", "match.deaths"]:
-			var h := UIKit.label(key, &"Caption")
-			h.modulate.a = 0.6
-			grid.add_child(h)
+		var rows: Array = []
 		for id: int in ids:
-			var n := UIKit.label(display_name(id), &"Body", false)
-			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			if id == _me():
-				n.add_theme_color_override("font_color", FRIEND)
-			grid.add_child(n)
 			var st: Array = m.stats[id]
-			for v in [st[2], st[0], st[1]]:
-				grid.add_child(UIKit.label(str(v), &"Body", false))
+			rows.append({"name": display_name(id), "score": st[2], "kills": st[0], "deaths": st[1], "me": id == _me()})
+		var team_score: int = m.scores[team] if team >= 0 and team < m.scores.size() else 0
+		if _board_lists[i].get_meta("rows", []) != rows or _board_lists[i].get_meta("score", -1) != team_score:
+			_board_lists[i].set_meta("rows", rows)
+			_board_lists[i].set_meta("score", team_score)
+			_board_lists[i].fill(rows, team_score)
 
 
 ## The results' stage: your team, best score in the middle, each with name and kills under. Built
@@ -1226,7 +1253,7 @@ func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
 	_stage = LobbyStage.new()
 	_stage.count = ids.size()
 	_stage.team = mine
-	_stage.custom_minimum_size = Vector2(640, 170)
+	_stage.custom_minimum_size = Vector2(640, 136)
 	_stage_box.add_child(_stage)
 	_stage.size = _stage.custom_minimum_size
 	_stage_box.add_child(_stage_names)

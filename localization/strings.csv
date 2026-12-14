@@ -291,8 +291,8 @@ match.you,You,أنت
 match.player,Player {n},لاعب {n}
 match.bot,BOT {n},بوت {n}
 match.name,Name,الاسم
-match.kills,Kills,إسقاطات
-match.deaths,Deaths,سقطات
+match.kills,Kills,قتل
+match.deaths,Deaths,موت
 compass.n,N,شمال
 compass.ne,NE,ش ق
 compass.e,E,شرق
@@ -1386,3 +1386,4 @@ settings.view_hint,How a match starts; the view button in the match still switch
 settings.view_third,Third person,من ورا الكتف
 settings.view_first,First person,من العين
 boarding.skip,Skip,تخطّي
+match.xp_short,Experience,خبرة

@@ -305,5 +305,6 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | War chapter briefing on the loading screen; arrival card with the objective | IMPLEMENTED, TESTING | part 44 |
 | Performance box on by default (match and lobby) | IMPLEMENTED, TESTING | part 45; for the owner's phone numbers |
 | Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the boarding scene itself is the lead's (NOT STARTED on this branch) |
-| Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
+| Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
+| Kill feed polish (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
