@@ -167,7 +167,8 @@ func test_shops_and_gold_souk() -> void:
 		check(float(c.props.get("quay_m", 0.0)) > 800.0 and int(c.props.get("cargo", 0)) > 50,
 			"%s: quays along the creek (%.0f m, %d bollards, %d cargo)" % [city, c.props.get("quay_m", 0.0), c.props.get("bollards", 0), c.props.get("cargo", 0)])
 		var cargo := c.get_node_or_null("CreekCargo")
-		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)), "%s: the cargo is solid" % city)
+		# (The cargo, and the quay's apron out over the shallows one slab a step, by each bollard.)
+		check(cargo != null and cargo.get_child_count() == int(c.props.get("cargo", 0)) + int(c.props.get("bollards", 0)), "%s: the cargo and the quay's apron are solid" % city)
 		# The street at ground level (street_dress): the municipality's bins on the pavements, solid
 		# (on the server too), none in a building, the water, a street or a doorway.
 		var dress: Dictionary = c.props.get("street_dress", {})

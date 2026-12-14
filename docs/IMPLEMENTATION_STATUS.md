@@ -125,6 +125,7 @@ Reports: `world-of-warriors-docs/reports/gulf-phase3-part*.md`. Cloud numbers on
 | Loot and enterable houses (owner's Dec 13 report) | not this area | the lead's code |
 | Wall paint variety | IMPLEMENTED (look NOT VERIFIED on phone) | each concrete block painted off-white, cream, beige, pale yellow, light grey or peach instead of mud brown; no extra draw call (reports/gulf-phase3-part3.md) |
 | Shop signs of their own (Dubai, Deira) | IMPLEMENTED (look NOT VERIFIED on phone) | 24 made-up bilingual lit sign boxes, no brands, one picture, replacing the 10 signs shared with Jeddah and Riyadh; 1-2 draw calls a view as before (reports/gulf-phase3-part4.md) |
+| Creek quay edge (Dubai, Deira) | IMPLEMENTED (look NOT VERIFIED on phone) | grey concrete wharf with a straight 1.1 m apron over the shallows, 16 cm lip, waterline weed band, bollards at the edge; apron solid on the server; +3-4 draw calls at the bank (reports/gulf-phase3-part5.md) |
 
 Each area appends its own section; nothing here is rewritten by another area.
 

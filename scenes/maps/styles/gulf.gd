@@ -1327,6 +1327,10 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, yaw: float, col: C
 const QUAY_STEP := 9.0
 const QUAY_TOP := 2.2
 const CARGO_SHARE := 3
+## The apron out over the shallows (m) and its top (m up).
+const QUAY_APRON := 1.1
+const QUAY_LIP := 0.16
+const QUAY_CONCRETE := "res://assets/textures/concrete_wall_008/concrete_wall_008_diff_1k.jpg"
 static func quays(map: Node3D) -> Dictionary:
 	var counts := {"quay_m": 0.0, "bollards": 0, "cargo": 0}
 	if not map.data.get("gulf_grown", false):
@@ -1335,12 +1339,18 @@ static func quays(map: Node3D) -> Dictionary:
 	var segs := _street_segments(map, centre, BOATS_REACH + 60.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (The quay itself, its wall, coping and paving, in a second surface: concrete laid on it.)
+	var sq := SurfaceTool.new()
+	sq.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var body := StaticBody3D.new()
 	body.name = "CreekCargo"
 	body.set_meta("surface", 2)
 	map.add_child(body)
-	var concrete := Color(0.5, 0.48, 0.45)
-	var paving := Color(0.47, 0.45, 0.42)
+	# (Over the concrete picture, a warm mid grey, a cool tint to take its yellow out: the wharf's sun-bleached concrete, the
+	# coping lighter, the paving a shade warmer with the sand on it, the waterline green-black.)
+	var concrete := Color(0.62, 0.66, 0.78)
+	var paving := Color(0.6, 0.63, 0.74)
+	var weed := Color(0.32, 0.36, 0.3)
 	var black := Color(0.1, 0.1, 0.1)
 	var cargo_cols := [Color(0.72, 0.58, 0.4), Color(0.85, 0.82, 0.74), Color(0.3, 0.42, 0.6), Color(0.62, 0.3, 0.2), Color(0.46, 0.5, 0.36)]
 	var k := 0
@@ -1368,17 +1378,32 @@ static func quays(map: Node3D) -> Dictionary:
 					continue
 				k += 1
 				counts["quay_m"] += p0.distance_to(p1)
-				# The wall's face down into the water, and its coping.
-				var w0 := p0 - n * 0.25
-				var w1 := p1 - n * 0.25
-				_quad(st, _v(w0, -1.6), _v(w1, -1.6), _v(w1, 0.08), _v(w0, 0.08), concrete.darkened(0.25))
-				_quad(st, _v(w0, 0.08), _v(w1, 0.08), _v(p1 + n * 0.3, 0.08), _v(p0 + n * 0.3, 0.08), concrete)
-				_quad(st, _v(p0 + n * 0.3, 0.05), _v(p1 + n * 0.3, 0.05), _v(p1 + n * QUAY_TOP, 0.05), _v(p0 + n * QUAY_TOP, 0.05), paving)
+				# The wall's face down into the water, and its coping: an apron QUAY_APRON out over the
+				# shallows, so the wharf ends in a straight concrete edge over deep water, not in the
+				# clear shallows' sand (the cloud shots, Dec 14). Short of the moored boats (1.2 m out).
+				var w0 := p0 - n * QUAY_APRON
+				var w1 := p1 - n * QUAY_APRON
+				_quad(sq, _v(w0, -1.6), _v(w1, -1.6), _v(w1, QUAY_LIP), _v(w0, QUAY_LIP), concrete.darkened(0.2))
+				# The waterline: weed and the tide's stain along the foot of the wall.
+				_quad(sq, _v(w0 - n * 0.01, -0.3), _v(w1 - n * 0.01, -0.3), _v(w1 - n * 0.01, 0.1), _v(w0 - n * 0.01, 0.1), weed)
+				_quad(sq, _v(w0, QUAY_LIP), _v(w1, QUAY_LIP), _v(p1 + n * 0.3, QUAY_LIP), _v(p0 + n * 0.3, QUAY_LIP), concrete.lightened(0.08))
+				# (The coping's inland step down to the paving.)
+				_quad(sq, _v(p0 + n * 0.3, QUAY_LIP), _v(p1 + n * 0.3, QUAY_LIP), _v(p1 + n * 0.3, 0.05), _v(p0 + n * 0.3, 0.05), concrete)
+				# (Stood on: the apron is solid, on the server too.)
+				var apron := CollisionShape3D.new()
+				var slab := BoxShape3D.new()
+				slab.size = Vector3(p0.distance_to(p1), QUAY_LIP + 0.3, QUAY_APRON + 0.3)
+				apron.shape = slab
+				apron.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y) + PI * 0.5), _v(mid - n * (QUAY_APRON - 0.3) * 0.5, (QUAY_LIP - 0.3) * 0.5))
+				body.add_child(apron)
+				_quad(sq, _v(p0 + n * 0.3, 0.05), _v(p1 + n * 0.3, 0.05), _v(p1 + n * QUAY_TOP, 0.05), _v(p0 + n * QUAY_TOP, 0.05), paving)
 				# A bollard each step and a tyre on the face below it.
 				var yaw := atan2(d.x, d.y)
-				_box(st, _v(p0 + n * 0.55, 0.38), Vector3(0.34, 0.6, 0.34), yaw, black)
-				_box(st, _v(p0 + n * 0.55, 0.7), Vector3(0.48, 0.08, 0.48), yaw, black)
-				_box(st, _v(p0 - n * 0.36, -0.35), Vector3(0.75, 0.75, 0.22), yaw, black.lightened(0.05))
+				# (At the edge of the apron, where the ropes go; the tyre on the face below.)
+				var edge := p0 - n * (QUAY_APRON - 0.45)
+				_box(st, _v(edge, QUAY_LIP + 0.3), Vector3(0.34, 0.6, 0.34), yaw, black)
+				_box(st, _v(edge, QUAY_LIP + 0.62), Vector3(0.48, 0.08, 0.48), yaw, black)
+				_box(st, _v(p0 - n * (QUAY_APRON + 0.11), -0.25), Vector3(0.75, 0.75, 0.22), yaw, black.lightened(0.05))
 				counts["bollards"] += 1
 				# Cargo now and then, a few steps up the quay.
 				if k % CARGO_SHARE != 0:
@@ -1412,6 +1437,18 @@ static func quays(map: Node3D) -> Dictionary:
 	var mi := MeshInstance3D.new()
 	mi.name = "CreekQuays"
 	mi.mesh = st.commit()
+	# The quay in concrete (the cloud shots, Dec 14: a flat grey strip, no wall to it), laid in world
+	# space so no seams between the 9 m steps.
+	var mq := StandardMaterial3D.new()
+	mq.vertex_color_use_as_albedo = true
+	mq.albedo_texture = load(QUAY_CONCRETE)
+	mq.uv1_triplanar = true
+	mq.uv1_world_triplanar = true
+	mq.uv1_scale = Vector3.ONE / 3.0
+	mq.roughness = 0.92
+	sq.set_material(mq)
+	sq.generate_normals()
+	sq.commit(mi.mesh)
 	map.add_child(mi)
 	return counts
 
