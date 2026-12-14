@@ -122,8 +122,6 @@ func _draw() -> void:
 		else:
 			draw_line(Vector2(x, 2), Vector2(x, 6), Color(1, 1, 1, 0.5 * a), 1.0)
 		deg += 5
-	for wd: Array in words:
-		draw_string(font, wd[0], wd[1], HORIZONTAL_ALIGNMENT_LEFT, -1, wd[2], wd[3])
 	# Objectives on the band at their bearing: Domination's flags (the holders' colours) and an
 	# operation's supply drop (red).
 	var marks: Array = []
@@ -159,7 +157,7 @@ func _draw() -> void:
 			continue
 		var mx := mid + off * per_deg
 		var tw := font.get_string_size(mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		draw_string(font, Vector2(mx - tw * 0.5, HEIGHT - 4), mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, mk[2])
+		words.append([Vector2(mx - tw * 0.5, HEIGHT - 4), mk[1], 14, mk[2]])
 	# The player's own map marker: a pin at its bearing (at the band's edge when behind), the
 	# distance under it.
 	var wp: Vector3 = session.get("waypoint") if session.get("waypoint") != null else Vector3.INF
@@ -170,10 +168,25 @@ func _draw() -> void:
 		HudMinimap.draw_pin(self, Vector2(wx, HEIGHT - 2), 5.5, HudMinimap.WAYPOINT)
 		var dl := tr("hud.metres").replace("%d", Loc.num(roundi(to_w.length())))
 		var dw := font.get_string_size(dl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_string(font, Vector2(wx - dw * 0.5, HEIGHT + 31), dl, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, HudMinimap.WAYPOINT)
+		words.append([Vector2(wx - dw * 0.5, HEIGHT + 31), dl, 11, HudMinimap.WAYPOINT])
 	_draw_gunfire(p, h, mid, per_deg)
 	# The heading itself, under a marker in the middle.
 	draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))
 	var hd := Loc.num(roundi(h) % 360)
 	var hw := font.get_string_size(hd, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	draw_string(font, Vector2(mid - hw * 0.5, HEIGHT + 19), hd, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.85))
+	words.append([Vector2(mid - hw * 0.5, HEIGHT + 19), hd, 12, Color(1, 1, 1, 0.85)])
+	# Every word last, each size's together (part 51: the band's 15, 12 and 11 took turns, one
+	# draw call per switch).
+	for size: int in sizes_of(words):
+		for wd: Array in words:
+			if wd[2] == size:
+				draw_string(font, wd[0], wd[1], HORIZONTAL_ALIGNMENT_LEFT, -1, wd[2], wd[3])
+
+
+## The text sizes in `words` ([at, text, size, colour] each), in the order each first appears.
+static func sizes_of(words: Array) -> Array:
+	var out := []
+	for wd: Array in words:
+		if not out.has(wd[2]):
+			out.append(wd[2])
+	return out
