@@ -124,6 +124,7 @@ Reports: `world-of-warriors-docs/reports/gulf-phase3-part*.md`. Cloud numbers on
 | Far buildings (HLOD) | IMPLEMENTED | from the street the houses end at 250 m and the existing SkyProxy proxies take over (no second HLOD system). City meshes -1 to -9 draw calls a view on gl_compatibility; small because occlusion culling already hides most far chunks. Phone frame time NOT VERIFIED (reports/gulf-phase3-part2.md) |
 | Loot and enterable houses (owner's Dec 13 report) | not this area | the lead's code |
 | Wall paint variety | IMPLEMENTED (look NOT VERIFIED on phone) | each concrete block painted off-white, cream, beige, pale yellow, light grey or peach instead of mud brown; no extra draw call (reports/gulf-phase3-part3.md) |
+| Shop signs of their own (Dubai, Deira) | IMPLEMENTED (look NOT VERIFIED on phone) | 24 made-up bilingual lit sign boxes, no brands, one picture, replacing the 10 signs shared with Jeddah and Riyadh; 1-2 draw calls a view as before (reports/gulf-phase3-part4.md) |
 
 Each area appends its own section; nothing here is rewritten by another area.
 

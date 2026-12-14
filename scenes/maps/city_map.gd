@@ -4190,16 +4190,20 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
-				# (Bur Dubai and Deira: not the sign with Riyadh in its name, GulfStyle.NOT_SIGNS.)
-				if gulf and pick in GulfStyle.NOT_SIGNS:
-					pick = pick % SIGNS + 1
-				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
-				if not texs.has(pick):
-					texs[pick] = load(SIGN_DIR % pick)
-				var tex: Texture2D = texs[pick]
+				var aspect := 0.0
+				# (Bur Dubai and Deira: their own signs, GulfStyle.SIGN_ATLAS.)
+				if gulf:
+					pick = hh / 2 % GulfStyle.SIGN_UV.size() + 1
+					aspect = GulfStyle.SIGN_ASPECT
+				else:
+					# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
+					if not texs.has(pick):
+						texs[pick] = load(SIGN_DIR % pick)
+					var tex: Texture2D = texs[pick]
+					aspect = float(tex.get_width()) / tex.get_height()
 				var height := 0.8
-				var width := minf(height * tex.get_width() / tex.get_height(), edge / bays - 0.6)
-				height = width * tex.get_height() / tex.get_width()
+				var width := minf(height * aspect, edge / bays - 0.6)
+				height = width / aspect
 				var at := Vector3(at2.x + out.x * 0.07, glass_top + 0.18 + 0.3, at2.y + out.y * 0.07)
 				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
@@ -8334,6 +8338,7 @@ func _shop_signs() -> void:
 	if server_only:
 		return
 	var by_sign := {}
+	var gulf_signs := String(data.get("style", "")) == "gulf"
 	for b: Dictionary in data["buildings"]:
 		if String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -8371,9 +8376,16 @@ func _shop_signs() -> void:
 		if _in_building(mid + out * 1.2) or _in_building(mid + out * 3.0) or _by_a_door(mid + out * 1.2):
 			continue
 		var pick := (hh / SIGN_SHARE) % SIGNS + 1
-		var tex: Texture2D = load(SIGN_DIR % pick)
+		var aspect := 0.0
+		# (Bur Dubai's and Deira's own signs: GulfStyle.SIGN_ATLAS.)
+		if gulf_signs:
+			pick = (hh / SIGN_SHARE) % GulfStyle.SIGN_UV.size() + 1
+			aspect = GulfStyle.SIGN_ASPECT
+		else:
+			var tex: Texture2D = load(SIGN_DIR % pick)
+			aspect = float(tex.get_width()) / tex.get_height()
 		var width := minf(2.6, longest_len - 0.8)
-		var height := minf(width * tex.get_height() / tex.get_width(), 1.1)
+		var height := minf(width / aspect, 1.1)
 		# Over the door (2.3 m), under the roof.
 		var bottom := minf(2.4, h - height - 0.15)
 		if bottom < 2.32:
@@ -8403,8 +8415,10 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 	var qi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var tools := {}
 	var counts := {}
+	var gulf := String(data.get("style", "")) == "gulf"
+	var uvs: Array = GulfStyle.SIGN_UV if gulf else HijaziStyle.SIGN_UV
 	for pick: int in by_pick:
-		var uv: Rect2 = HijaziStyle.SIGN_UV[(pick - 1) % HijaziStyle.SIGN_UV.size()]
+		var uv: Rect2 = uvs[(pick - 1) % uvs.size()]
 		for x: Transform3D in by_pick[pick]:
 			var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
 			if not tools.has(key):
@@ -8425,8 +8439,13 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 	if tools.is_empty():
 		return
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(HijaziStyle.SIGN_ATLAS)
+	m.albedo_texture = load(GulfStyle.SIGN_ATLAS if gulf else HijaziStyle.SIGN_ATLAS)
 	m.roughness = 0.85
+	# (Bur Dubai's and Deira's are lit boxes: a little glow of their own in the shade of the souk.)
+	if gulf:
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission = Color(0.22, 0.22, 0.22)
 	for key: Vector2i in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = "%s_%d_%d" % [prefix, key.x, key.y]
