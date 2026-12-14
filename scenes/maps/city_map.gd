@@ -8479,34 +8479,47 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			z += COVER_STEP
 			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
 				continue
-			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
-			var turn := float(posmod(h / 11, 628)) / 100.0
-			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
-				continue
-			var basis := Basis(Vector3.UP, turn)
-			for piece: Array in group["pieces"]:
-				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
-				_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
-			for bx: Array in group["boxes"]:
-				var col := CollisionShape3D.new()
-				var box := BoxShape3D.new()
-				box.size = Vector3(bx[3], bx[4], bx[5])
-				col.shape = box
-				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
-				body.add_child(col)
-			_prop_spots.append(spot)
-			clutter_spots.append([spot, true])
-			cover_spots.append(spot)
-			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
-			for gx in range(-1, 2):
-				for gz in range(-1, 2):
-					var k2 := key + Vector2i(gx, gz)
-					if not _props_grid.has(k2):
-						_props_grid[k2] = []
-					(_props_grid[k2] as Array).append(spot)
-			made += 1
+			if _put_cover(picks, body, spot, h):
+				made += 1
 		x += COVER_STEP
+	# (Bur Dubai's and Deira's open ground besides: the squares off the souks, the wharves' backs,
+	# 9% and 4% of their walkable ground with nothing to hide behind within 8 m, Dec 14.)
+	if String(data.get("style", "")) == "gulf":
+		for spot: Vector2 in GulfStyle.open_ground(self):
+			if _put_cover(picks, body, spot, hash(Vector2i(roundi(spot.x * 7.0), roundi(spot.y * 7.0)))):
+				made += 1
 	return made
+
+
+## A cover group (COVER_GROUPS, by `h`) at `spot`, its pieces into `picks` and its boxes into
+## `body`; kept in the props' grid. False where a Hijazi doorway is in its way.
+func _put_cover(picks: Dictionary, body: StaticBody3D, spot: Vector2, h: int) -> bool:
+	var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
+	var turn := float(posmod(h / 11, 628)) / 100.0
+	if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
+		return false
+	var basis := Basis(Vector3.UP, turn)
+	for piece: Array in group["pieces"]:
+		var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
+		_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
+	for bx: Array in group["boxes"]:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(bx[3], bx[4], bx[5])
+		col.shape = box
+		col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+		body.add_child(col)
+	_prop_spots.append(spot)
+	clutter_spots.append([spot, true])
+	cover_spots.append(spot)
+	var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			var k2 := key + Vector2i(gx, gz)
+			if not _props_grid.has(k2):
+				_props_grid[k2] = []
+			(_props_grid[k2] as Array).append(spot)
+	return true
 
 
 ## The concrete road barrier as it stands in the street: Poly Haven's scan (Concrete Road Barrier 02,
