@@ -4698,7 +4698,7 @@ func pickup_level(it: Dictionary) -> int:
 ## A phone's Back button: the pause menu (or back out of it), not leaving the game.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _hud:
-		_hud._set_paused(not _hud._pause.visible)
+		_hud.back_pressed()
 	# Gone: what the town remembers kept.
 	if what == NOTIFICATION_PREDELETE and _districts_kept:
 		_districts_save()

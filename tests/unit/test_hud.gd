@@ -305,6 +305,19 @@ func test_drop_buttons() -> void:
 	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST + 50.0) == "", "too high for the canopy: no word")
 	check(RangeHud.drop_word("fall", NetPlayer.CHUTE_EARLIEST - 10.0) != "", "low enough: open the parachute")
 	check(RangeHud.drop_word("plane", 0.0) != "" and RangeHud.drop_word("chute", 0.0) == "", "jump aboard, nothing under the canopy")
+	check(RangeHud.drop_wait("plane", true, 0.0) == "", "door open: no wait caption")
+	check(RangeHud.drop_wait("fall", false, -5.0) == "", "off the plane: no wait caption")
+	check(RangeHud.drop_wait("plane", false, -7.2) != "", "door shut: the wait caption")
+	var w := TouchControls.new()
+	w.size = Vector2(1280, 720)
+	w.dropping = "plane"
+	w.drop_word = ""
+	w.drop_wait = "the door opens in 8"
+	check(w._shows("jump"), "door shut: the jump button still shows, with its countdown")
+	check(w.drop_size("jump") > 1.2, "door shut: the jump button big already, where it will light")
+	w.drop_word = "Jump"
+	check(not w._door_wait(), "door open: the gold jump, no countdown")
+	w.free()
 
 
 func test_kill_feed_weapon_pictures() -> void:

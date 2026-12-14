@@ -70,3 +70,24 @@ func test_card_round_bar_and_map() -> void:
 	compass._process_timed(0.0)
 	check(not compass.visible, "no compass while the map is open")
 	compass.free()
+
+
+func test_phone_tap_out_closes_the_map() -> void:
+	var screen := Vector2(1600, 720)
+	var map := Rect2(936, 60, 648, 648)
+	check(not RangeHud.map_tap_out(Vector2(200, 400), map, screen), "the left side still walks: no close")
+	check(RangeHud.map_tap_out(Vector2(800, 300), map, screen), "a tap beside the map closes it")
+	check(not RangeHud.map_tap_out(map.get_center(), map, screen), "a tap on the map itself stays a marker")
+
+
+func test_made_up_mouse_from_a_finger_skipped() -> void:
+	var m := InputEventMouseButton.new()
+	m.device = InputEvent.DEVICE_ID_EMULATION
+	check(HudMapFrame.is_touch_mouse(m, null), "the phone's mouse copy of a touch is skipped (no second toggle)")
+	var real := InputEventMouseButton.new()
+	check(not HudMapFrame.is_touch_mouse(real, null), "a real mouse on the PC still works")
+	check(not HudMapFrame.is_touch_mouse(InputEventKey.new(), null), "a key is no mouse")
+
+
+func test_close_button_finger_sized() -> void:
+	check(HudMapFrame.BAR_H - 10.0 + 2.0 * HudMapFrame.CLOSE_REACH >= 60.0, "the close button takes a fingertip (60 px or more)")

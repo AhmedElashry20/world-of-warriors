@@ -887,6 +887,7 @@ func _process_timed(dt: float) -> void:
 		# Aboard, the jump only once the ramp is down, and not again while running down the hold.
 		if drop == "plane" and (not session.local_player.ramp_down or session.local_player.plane_run > 0.0):
 			session.touch.drop_word = ""
+		session.touch.drop_wait = drop_wait(drop, session.local_player.ramp_down, session.plane_seconds() if session.has_method("plane_seconds") else 0.0)
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
@@ -1117,6 +1118,22 @@ func toggle_map() -> void:
 		_minimap.queue_redraw()
 
 
+## Whether a tap at `at` (screen) beside the open map at `map_rect` closes it: off the map's card
+## and not on the left of the screen, where the stick is.
+static func map_tap_out(at: Vector2, map_rect: Rect2, screen: Vector2) -> bool:
+	if at.x < screen.x * 0.45:
+		return false
+	return not HudMapFrame.card_rect(map_rect).has_point(at)
+
+
+## A phone's Back button: closes the open map, else the pause menu (or back out of it).
+func back_pressed() -> void:
+	if _minimap and _minimap.full and _minimap.visible:
+		toggle_map()
+		return
+	_set_paused(not _pause.visible)
+
+
 ## A tap on the phone that hit no button (TouchControls.tap_handler), as PUBG's HUD takes them: a
 ## weapon slot draws that weapon, the grenade's chip switches frag / smoke, the minimap opens the
 ## whole map. Returns whether it took the tap.
@@ -1125,6 +1142,11 @@ func touch_tap(at: Vector2) -> bool:
 	if t == null:
 		return false
 	if _map_frame and _map_frame.tap_at(at):
+		return true
+	# The open map closes with a tap beside it (as the owner asked, Dec 14), away from the stick's
+	# side, which still walks.
+	if _minimap and _minimap.full and _minimap.visible and map_tap_out(at, _minimap.get_global_rect(), get_viewport().get_visible_rect().size):
+		toggle_map()
 		return true
 	if _minimap and _minimap.visible and not _minimap.full and _minimap.get_global_rect().has_point(at):
 		toggle_map()
@@ -1223,6 +1245,14 @@ static func drop_word(state: String, below: float) -> String:
 	if state == "fall" and below <= NetPlayer.CHUTE_EARLIEST:
 		return TranslationServer.translate("touch.drop_chute")
 	return ""
+
+
+## Aboard with the ramp still up: what the jump button says until it opens ("The door opens in
+## 12"); "" once it is down, and off the plane.
+static func drop_wait(state: String, ramp_down: bool, seconds: float) -> String:
+	if state != "plane" or ramp_down:
+		return ""
+	return String(TranslationServer.translate("touch.drop_wait")).replace("%d", Loc.num(maxi(1, ceili(-seconds))))
 
 
 ## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),

@@ -127,6 +127,10 @@ func _keep_map_in() -> void:
 func _input(event: InputEvent) -> void:
 	if not full or not visible:
 		return
+	# (A computer's mouse only: on the phone the touch controls pass the taps, drags and pinches
+	# on, and the made-up mouse click set a marker and took it off again in the same tap.)
+	if HudMapFrame.is_touch_mouse(event, session):
+		return
 	# A computer: the wheel zooms where the pointer is, the left button drags.
 	if event is InputEventMouseButton and event.pressed and get_global_rect().has_point(event.position):
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
