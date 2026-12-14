@@ -734,3 +734,26 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Seafront sets' own mean and brightness gain | TESTING (cloud), NOT VERIFIED on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
 
+## Maghrebi district part 12: leaves on the planters' shrubs (2026-12-14)
+
+The clipped shrubs in the concrete planters on the corniche, the boulevards and the open ground (cover pieces,
+part of phase 3's cover work) were smooth plain green, the largest flat surface a player crouching behind one sees.
+They now take the same leaf texture as the street trees (part 10): `SHRUB` carries the leaves' vertex alpha 0.3.
+One constant; no new meshes or draws.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Tripoli blvd_kiosk | 232 dc / 502k | 244 dc / 513k |
+| Tripoli blvd_column | 195 dc / 465k | 179 dc / 447k |
+| Tripoli corniche | 269 dc / 500k | 249 dc / 470k |
+| Tripoli corniche_sea | 244 dc / 481k | 249 dc / 477k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Leaf texture on the planters' shrubs | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+

@@ -764,7 +764,7 @@ const BIN_GREEN := Color(0.18, 0.36, 0.25)
 ## now and then a sandbag nest the army left on the corniche.
 const PLANTER := Color(0.6, 0.58, 0.54, 0.6)
 const PLANTER_SOIL := Color(0.2, 0.15, 0.11)
-const SHRUB := Color(0.2, 0.33, 0.15)
+const SHRUB := Color(0.2, 0.33, 0.15, 0.3)  # (alpha 0.3: the seafront material's leaves, as the street trees, Dec 14)
 const SANDBAG := Color(0.6, 0.53, 0.38)
 const PLANTER_SIZE := Vector3(1.4, 0.95, 1.2)
 const NEST_W := 2.8
