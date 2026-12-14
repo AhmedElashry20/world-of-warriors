@@ -164,6 +164,12 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 		for p: Array in up.get("placed", []):
 			pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL))])
 		s["upstairs"] = int(s.get("upstairs", 0)) + (up.get("placed", []) as Array).size()
+		# A railing round the stair's opening (its open side and its low end; the top end, where the
+		# flight comes up, left open), solid on the server too.
+		up["rails"] = _rails(stair)
+		for r: Array in up["rails"]:
+			_rail_solid(map, s, r[0], r[1], ceil_y)
+		s["rails"] = int(s.get("rails", 0)) + (up["rails"] as Array).size()
 	if not client:
 		return
 	var c := CityMap._centroid(poly)
@@ -285,6 +291,8 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 			s["fans"] = int(s["fans"]) + 1
 	if not up.is_empty():
 		_upstairs_draw(map, st, floor_st, poly, room, door, ceil_y, h_top, levels, up, h)
+		for r: Array in up.get("rails", []):
+			_rail(st, r[0], r[1], ceil_y)
 
 
 ## A stair's flight and the 1.2 m landing before it (as CityMap._stair_for measures its room).
@@ -431,6 +439,55 @@ static func _upstairs_draw(map: CityMap, st: SurfaceTool, floor_st: SurfaceTool,
 			ok = false
 	if ok and h_top - floor_y > 2.6:
 		_fan(st, Vector3(c.x, h_top, c.y), float(h % 90) * PI / 180.0)
+
+
+const RAIL_H := 0.95
+const RAIL := Color(0.16, 0.2, 0.22)
+
+## The opening's railing lines: along its side away from the wall, and across its low end.
+static func _rails(st: Dictionary) -> Array:
+	var start: Vector2 = st["start"]
+	var dir: Vector2 = st["dir"]
+	var inward: Vector2 = st["in"]
+	var run: float = st["run"]
+	var width: float = st["width"]
+	var h0 := run * 0.35 - 0.04
+	var side := inward * (width + 0.14)
+	# (The side rail stops 1.2 m short of the top, where the stair is near the floor's level and a
+	# body coming up turns off it into the room.)
+	return [[start + dir * h0 + side, start + dir * (run - 1.2) + side], [start + dir * h0 - inward * 0.02, start + dir * h0 + side]]
+
+
+static func _rail_solid(map: CityMap, s: Dictionary, p0: Vector2, p1: Vector2, y: float) -> void:
+	var body: StaticBody3D = s["body"]
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = "BaghdadHomes"
+		map.add_child(body)
+		s["body"] = body
+	var d := p1 - p0
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(d.length(), RAIL_H, 0.06)
+	col.shape = box
+	var x := d.normalized()
+	var mid := (p0 + p1) * 0.5
+	col.transform = Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(-x.y, 0, x.x)), Vector3(mid.x, y + RAIL_H * 0.5, mid.y))
+	body.add_child(col)
+
+
+## Painted iron: a top rail, a middle one, posts about every 0.9 m.
+static func _rail(st: SurfaceTool, p0: Vector2, p1: Vector2, y: float) -> void:
+	var d := p1 - p0
+	var len := d.length()
+	var x := d / len
+	var f := Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(-x.y, 0, x.x)), Vector3(p0.x, y, p0.y))
+	_obox(st, f, Vector3(0.0, RAIL_H - 0.05, -0.025), Vector3(len, RAIL_H, 0.025), RAIL)
+	_obox(st, f, Vector3(0.0, 0.45, -0.012), Vector3(len, 0.48, 0.012), RAIL)
+	var posts := maxi(1, ceili(len / 0.9))
+	for k in posts + 1:
+		var t := len * k / posts
+		_obox(st, f, Vector3(t - 0.02, 0.0, -0.02), Vector3(t + 0.02, RAIL_H, 0.02), RAIL)
 
 
 ## A wall's plaster from `y0` to `y1`, along `dir` from `a` for `edge`, round `holes` ([from, to
