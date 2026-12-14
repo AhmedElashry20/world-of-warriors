@@ -75,6 +75,9 @@ var props := {}
 ## Parked cars: [middle, along (unit), half length, half width] each, for the spawn/waypoint check
 ## (_room_for_body) and the tests.
 var cars: Array = []
+## Paved areas no grass grows on: [bounds, outline] (MaghrebiStyle.plazas's squares and car parks).
+## A member, not a meta: the grass is placed on a worker thread.
+var paved_areas: Array = []
 ## Where palms and lamps stand (their trunks are solid).
 var _prop_spots := PackedVector2Array()
 ## The things set down by the walls (_clutter): [spot, solid].
@@ -7217,6 +7220,7 @@ func _grass_points(density: float) -> Array[Transform3D]:
 					if not cells.has(key):
 						cells[key] = []
 					(cells[key] as Array).append([a, b, half])
+	var paved := paved_areas
 	var noise := grass_noise(city)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(city + "grass")
@@ -7233,6 +7237,14 @@ func _grass_points(density: float) -> Array[Transform3D]:
 		if rng.randf() > clampf(noise.get_noise_2dv(p) * 1.6 + 0.35, 0.0, 1.0):
 			continue
 		if _in_building(p) or _near_building(p, 0.5) or _by_a_door(p) or _in_water(p):
+			continue
+		# (Nor through a paved square's slabs or a car park's asphalt: MaghrebiStyle.plazas.)
+		var on_paving := false
+		for e: Array in paved:
+			if (e[0] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+				on_paving = true
+				break
+		if on_paving:
 			continue
 		var on_street := false
 		for seg: Array in cells.get(Vector2i(floori(p.x / 10.0), floori(p.y / 10.0)), []):
@@ -8925,6 +8937,31 @@ func _parked_cars() -> void:
 	# kerb: GulfStyle.LANE_CARS, round the fighting area only.)
 	var gulf_lanes := String(data.get("style", "")) == "gulf"
 	var lane_area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(GulfStyle.LANE_CARS)
+	# (One car at `spot`, pointing along `dir`, turned round when `flip`: its model, paint and body.)
+	# (A car park's cars apart, `lot`: drawn as the real models nearer, as a lot holds a hundred.)
+	var lot_sets: Array = [[] as Array[Transform3D], [] as Array[Transform3D], [] as Array[Color], [] as Array[Color]]
+	var park := func(spot: Vector2, dir: Vector2, h: int, flip: bool, lot := false) -> void:
+		var pickup := (h / 100) % pickup_in == 0
+		var half := Vector2(2.6 if pickup else 2.3, 0.95)
+		cars.append([spot, dir, half.x, half.y])
+		var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if flip else 0.0))
+		var xf := Transform3D(basis, Vector3(spot.x, 0.0, spot.y))
+		var paint: Color = paints[(h / 7) % paints.size()]
+		if lot:
+			(lot_sets[1 if pickup else 0] as Array[Transform3D]).append(xf)
+			(lot_sets[3 if pickup else 2] as Array[Color]).append(paint)
+		elif pickup:
+			pickups.append(xf)
+			pickup_cols.append(paint)
+		else:
+			sedans.append(xf)
+			sedan_cols.append(paint)
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.9, 1.45, half.x * 2.0)
+		col.shape = box
+		col.transform = Transform3D(basis, Vector3(spot.x, 0.72, spot.y))
+		body.add_child(col)
 	var si := -1
 	for st: Dictionary in data["streets"]:
 		si += 1
@@ -8973,25 +9010,16 @@ func _parked_cars() -> void:
 							clear = false
 					if not clear:
 						continue
-					var pickup := (h / 100) % pickup_in == 0
-					var half := Vector2(2.6 if pickup else 2.3, 0.95)
-					cars.append([spot, dir, half.x, half.y])
-					var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if sgn < 0.0 and (h / 400) % 2 == 0 else 0.0))
-					var xf := Transform3D(basis, Vector3(spot.x, 0.0, spot.y))
-					var paint: Color = paints[(h / 7) % paints.size()]
-					if pickup:
-						pickups.append(xf)
-						pickup_cols.append(paint)
-					else:
-						sedans.append(xf)
-						sedan_cols.append(paint)
-					var col := CollisionShape3D.new()
-					var box := BoxShape3D.new()
-					box.size = Vector3(1.9, 1.45, half.x * 2.0)
-					col.shape = box
-					col.transform = Transform3D(basis, Vector3(spot.x, 0.72, spot.y))
-					body.add_child(col)
+					park.call(spot, dir, h, sgn < 0.0 and (h / 400) % 2 == 0)
 				t += 12.0
+	# (Tripoli's and Algiers' car parks: a car in most of their bays, MaghrebiStyle.lot_bays.)
+	if String(data.get("style", "")) == "maghrebi":
+		for bay: Array in MaghrebiStyle.lot_bays(self):
+			var spot: Vector2 = bay[0]
+			var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))
+			if h % 100 >= MaghrebiStyle.LOT_FULL or _in_a_car(spot, 0.3) or _by_a_door(spot):
+				continue
+			park.call(spot, bay[1], h, (h / 400) % 2 == 0, true)
 	props["cars"] = cars.size()
 	if server_only:
 		return
@@ -9007,6 +9035,26 @@ func _parked_cars() -> void:
 	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] or CaireneStyle.modern_streets(self) else 160.0
 	_instances(CarModel.parked_mesh(), sedans, car_far, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
 	_instances(CarModel.parked_pickup_mesh(), pickups, car_far, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
+	# (The car parks': the real models to MaghrebiStyle.LOT_DETAIL only. Tripoli's, three hundred
+	# bays, drew 1.6 million triangles from its edge with the street's CAR_DETAIL.)
+	var lot_sedans: Array[Transform3D] = lot_sets[0]
+	var lot_pickups: Array[Transform3D] = lot_sets[1]
+	var lot_sedan_cols: Array[Color] = lot_sets[2]
+	var lot_pickup_cols: Array[Color] = lot_sets[3]
+	if not lot_sedans.is_empty() or not lot_pickups.is_empty():
+		# (Their light shapes cast a shadow to LOT_SHADOW only, and are gone past LOT_FAR.)
+		var near := MaghrebiStyle.LOT_DETAIL
+		var shade := MaghrebiStyle.LOT_SHADOW
+		var far := minf(car_far, MaghrebiStyle.LOT_FAR)
+		# (The real models in LOT_CELL squares: in CAR_CELL ones, measured to the square's middle, a
+		# car 25 m off was drawn as the real one.)
+		var cell := MaghrebiStyle.LOT_CELL
+		_instances(CarModel.sedan_model(), lot_sedans, near, true, 0.0, lot_sedan_cols, cell)
+		_instances(CarModel.pickup_model(), lot_pickups, near, true, 0.0, lot_pickup_cols, cell)
+		_instances(CarModel.parked_mesh(), lot_sedans, shade, true, 0.0, lot_sedan_cols, cell, near)
+		_instances(CarModel.parked_pickup_mesh(), lot_pickups, shade, true, 0.0, lot_pickup_cols, cell, near)
+		_instances(CarModel.parked_mesh(), lot_sedans, far, false, 0.0, lot_sedan_cols, CAR_CELL, shade)
+		_instances(CarModel.parked_pickup_mesh(), lot_pickups, far, false, 0.0, lot_pickup_cols, CAR_CELL, shade)
 
 
 ## The real cars are drawn this near (metres); beyond, the light shapes.

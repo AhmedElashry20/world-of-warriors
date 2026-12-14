@@ -178,6 +178,8 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M7 | Boulevard pavements in front of shop rows still run up to 54 m (Tripoli) and 93 m (Algiers) with no cover but doorways: planters are kept off doors. Part 5: the rest is a 1 to 1.5 m ramp pavement and a 2 m shop-row pavement with a footway on it, where any piece closes the way | OPEN (design: left) | `blvd_gap_max_m` in `SPOT seafront`, part 2 |
 | M8 | Boulevards were long straight views above 1 m: kiosks and poster columns now break them (longest standing view along a pavement 246 → 66 m Tripoli, 246 → 126 m Algiers; part 5 with slim columns on narrow pavements 63 m and 96 m); the rest is M7 | PARTLY FIXED (parts 4, 5) | `blvd_sight_max_m` in `SPOT seafront`, `test_maghrebi_cover` |
 | M9 | Algiers' Casbah stepped lanes (about 2 m wide, doors every few metres) still run up to 52 m with no cover piece (3 runs over 40 m): no stand or barrier fits between the doors | OPEN (design: left; any piece would close a lane 2.5 to 4 m wide to the bots) | `test_maghrebi_cover`, part 3 |
+| M10 | Parked cars in the car parks cost up to +275k primitives and +84 draw calls in the worst Tripoli view (standing in the big car park); a shared lower-detail step for the real car models would cut it | OPEN (shared code, lead; see maghrebi-proposal-shared-render-cost) | `SPOT square_open`, part 6 |
+| M11 | Tripoli's Martyrs' Square lies mostly outside the play box, and Algiers' car parks are small and irregular (2 to 11 bays inside the box); squares keep the district's setts, no paving of their own | OPEN (look) | `data/maps/*_plazas.json`, part 6 |
 
 Each team part adds its own section; append, don't rewrite.
 

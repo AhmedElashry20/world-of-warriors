@@ -357,6 +357,7 @@ static func prepare(map: CityMap) -> void:
 			shops[key] = true
 	data["maghrebi_shops"] = shops
 	data["maghrebi_looks"] = looks
+	plazas(map)
 
 
 static func _mid(poly: PackedVector2Array) -> Vector2:
@@ -866,6 +867,7 @@ static func seafront(map: CityMap) -> Dictionary:
 	for r: float in runs:
 		counts["open_run_max_m"] = maxf(counts["open_run_max_m"], r)
 		counts["open_run_mean_m"] += r / runs.size()
+	_plaza_ground(map, tools, segs, counts)
 	_boulevards(map, tools, body, segs, counts)
 	if not _old_streets and not _old_cover:
 		_open_ground(map, tools, body, counts)
@@ -1991,3 +1993,270 @@ static func street_cover(map: CityMap) -> Dictionary:
 	if not jerseys.is_empty():
 		map._instances(map._scanned_barrier(), jerseys, DamasceneStyle.COVER_FAR[level], level >= 1, 0.0, no_tints, STREET_COVER_CELL)
 	return counts
+
+
+# --- Squares and car parks -------------------------------------------------------------------------
+
+## The cities' paved squares and car parks, which the import left as the district's bare sand
+## (data/maps/<city>_plazas.json, from the OpenStreetMap extract by tools/maps/maghrebi_plazas.py):
+## Tripoli's Martyrs' Square by the corniche and the asphalt car park beside it, Algiers' Place des
+## Martyrs, its market places, the Casbah's little paved places and its car parks.
+## A car park is laid in the roads' asphalt (CityMap._streets' scan, its material shared), its bays marked in white, and a car in most of them
+## (CityMap._parked_cars, by lot_bays); PLAZA_Y over the ground, over the pavements' paving (0.045)
+## and the promenade's (0.05), the streets cut out of it, so nothing flickers through it at a
+## distance. The squares keep the district's own stone setts (laying big slabs over them read as
+## washed-out patches, worse than the setts: phase 3 part 7's pictures); no grass grows through them.
+const PLAZA_Y := 0.065
+const PLAZA_CELL := 3.0
+const BAY_LINE := Color(0.8, 0.8, 0.76)
+const BAY_W := 2.5
+const BAY_D := 5.0
+const LOT_ROW := 16.0
+## How many bays in a hundred have a car in them, and how near the cars there are drawn as the real
+## models (beyond, CarModel's light shapes, as the streets' past CityMap.CAR_DETAIL).
+const LOT_FULL := 45
+const LOT_DETAIL := 12.0
+const LOT_CELL := 10.0
+## Their light shapes cast shadows to LOT_SHADOW, and are drawn to LOT_FAR (a car park of a hundred
+## and fifty cars, each shape 1600 triangles, drew half a million more with its shadows to 160 m;
+## to 160 m without shadows, Tripoli's still added 200 thousand to the view over it from 70 m up).
+const LOT_SHADOW := 40.0
+const LOT_FAR := 110.0
+## How far past the fighting area a car park's asphalt is still laid (seen from in it).
+const PLAZA_FAR := 160.0
+static var _old_plazas := OS.get_environment("WOW_OLD_PLAZAS") == "1"
+
+
+## The squares and car parks: [kind ("square" or "parking"), outline, bounds, name]. Read once a map.
+static func plazas(map: CityMap) -> Array:
+	if map.has_meta("plazas"):
+		return map.get_meta("plazas")
+	var out: Array = []
+	var f := FileAccess.open("res://data/maps/%s_plazas.json" % map.city, FileAccess.READ) if not _old_plazas else null
+	if f:
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			for a: Dictionary in (d as Dictionary).get("areas", []):
+				var poly := CityMap._poly(a["poly"])
+				if poly.size() < 3:
+					continue
+				var box := Rect2(poly[0], Vector2.ZERO)
+				for q in poly:
+					box = box.expand(q)
+				out.append([String(a["kind"]), poly, box, String(a.get("name", ""))])
+	map.set_meta("plazas", out)
+	# (For the grass: no tufts grow through the paving, CityMap._grass_points.)
+	var paved: Array = []
+	for e: Array in out:
+		paved.append([e[2], e[1]])
+	map.paved_areas = paved
+	return out
+
+
+## The kind of square or car park `p` is in, or "".
+static func plaza_at(map: CityMap, p: Vector2) -> String:
+	for e: Array in plazas(map):
+		if (e[2] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return e[0]
+	return ""
+
+
+## The car parks' bays: [middle, the way a car in it points (across the aisle), its lot's outline].
+## Along both sides of each service lane that runs through a car park (Tripoli's: its aisles are
+## mapped), else in rows LOT_ROW apart along the car park's longest side, a bay deep each side of a
+## six-metre aisle. Each bay wholly in its car park, clear of the houses, the streets and the bays
+## before it. Made once a map.
+static func lot_bays(map: CityMap) -> Array:
+	if map.has_meta("lot_bays"):
+		return map.get_meta("lot_bays")
+	var bays: Array = []
+	var segs: Array = CityMap.GulfStyle._street_segments(map, map._play_centre, map.area_half * 1.5 + 80.0)
+	var cells := _seg_cells(segs)
+	var taken := {}
+	var reach := map.area_half + SEA_REACH
+	for e: Array in plazas(map):
+		if e[0] != "parking":
+			continue
+		var poly: PackedVector2Array = e[1]
+		var box: Rect2 = e[2]
+		if not box.intersects(Rect2(map._play_centre - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)):
+			continue
+		var tries: Array = []   # [middle, along the row, across it]
+		var aisles := 0
+		for sg: Array in segs:
+			var a: Vector2 = sg[0]
+			var b: Vector2 = sg[1]
+			var w := float(sg[2])
+			if w > 6.0 or not box.grow(2.0).has_point((a + b) * 0.5) or not Geometry2D.is_point_in_polygon((a + b) * 0.5, poly):
+				continue
+			aisles += 1
+			var length := a.distance_to(b)
+			var d := (b - a) / length
+			var n := Vector2(-d.y, d.x)
+			var t := 1.0 + BAY_W * 0.5
+			while t <= length - 1.0 - BAY_W * 0.5:
+				for side: float in [-1.0, 1.0]:
+					tries.append([a + d * t + n * side * (w * 0.5 + 0.3 + BAY_D * 0.5), d, n])
+				t += BAY_W
+		if aisles == 0:
+			# The longest side's way, and rows across it from the outline's own edge.
+			var d := Vector2.RIGHT
+			var best := 0.0
+			for i in poly.size():
+				var edge := poly[(i + 1) % poly.size()] - poly[i]
+				if edge.length() > best:
+					best = edge.length()
+					d = edge / best
+			var n := Vector2(-d.y, d.x)
+			var u0 := INF
+			var u1 := -INF
+			var v0 := INF
+			var v1 := -INF
+			for q in poly:
+				u0 = minf(u0, q.dot(d))
+				u1 = maxf(u1, q.dot(d))
+				v0 = minf(v0, q.dot(n))
+				v1 = maxf(v1, q.dot(n))
+			var v := v0
+			while v < v1:
+				for off: float in [BAY_D * 0.5, LOT_ROW - BAY_D * 0.5]:
+					var u := u0 + BAY_W * 0.5
+					while u < u1:
+						tries.append([d * u + n * (v + off), d, n])
+						u += BAY_W
+				v += LOT_ROW
+		for tr: Array in tries:
+			var at: Vector2 = tr[0]
+			var d: Vector2 = tr[1]
+			var n: Vector2 = tr[2]
+			var key := Vector2i(floori(at.x / 4.0), floori(at.y / 4.0))
+			var ok := true
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					for q: Vector2 in taken.get(key + Vector2i(gx, gz), []):
+						if q.distance_to(at) < BAY_W * 0.9:
+							ok = false
+			if not ok:
+				continue
+			for k in 5:
+				var q := at if k == 4 else at + d * (BAY_W * 0.5 - 0.1) * (1.0 if k % 2 == 0 else -1.0) + n * (BAY_D * 0.5 - 0.1) * (1.0 if k < 2 else -1.0)
+				if not Geometry2D.is_point_in_polygon(q, poly) or map._in_building(q) or map._in_water(q) or _near_seg(cells, q, 0.2):
+					ok = false
+					break
+			if not ok:
+				continue
+			(taken.get_or_add(key, []) as Array).append(at)
+			bays.append([at, n, poly])
+	map.set_meta("lot_bays", bays)
+	return bays
+
+
+## The car parks' asphalt, in SEA_CHUNK squares of their own; the bays' white lines with the
+## furniture (to its shorter distance).
+static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: Dictionary) -> void:
+	var cells := _seg_cells(segs)
+	var reach := map.area_half + PLAZA_FAR
+	var ctr: Vector2 = map._play_centre
+	var c := PLAZA_CELL
+	var lots := {}
+	for e: Array in plazas(map):
+		if e[0] != "parking":
+			continue
+		var poly: PackedVector2Array = e[1]
+		var box: Rect2 = e[2]
+		var x := floorf(box.position.x / c) * c
+		while x < box.end.x:
+			var z := floorf(box.position.y / c) * c
+			while z < box.end.y:
+				var mid := Vector2(x + c * 0.5, z + c * 0.5)
+				var cell := PackedVector2Array([Vector2(x, z), Vector2(x + c, z), Vector2(x + c, z + c), Vector2(x, z + c)])
+				z += c
+				if absf(mid.x - ctr.x) > reach or absf(mid.y - ctr.y) > reach:
+					continue
+				if map._in_building(mid) or map._in_water(mid):
+					continue
+				var inside := true
+				for q in cell:
+					if not Geometry2D.is_point_in_polygon(q, poly):
+						inside = false
+						break
+				var pieces: Array = [cell] if inside else Geometry2D.intersect_polygons(cell, poly)
+				# The streets through it cut out (each segment's strip, squared off past its ends).
+				var holed := false
+				for sg: Array in cells.get(Vector2i(floori(mid.x / SEG_CELL), floori(mid.y / SEG_CELL)), []):
+					var a: Vector2 = sg[0]
+					var b: Vector2 = sg[1]
+					var hw := float(sg[2]) * 0.5
+					if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, a, b)) > hw + c * 0.75:
+						continue
+					# (A car park's own aisles are its asphalt too.)
+					if hw <= 3.0 and Geometry2D.is_point_in_polygon((a + b) * 0.5, poly):
+						continue
+					var d := (b - a).normalized()
+					var n := Vector2(-d.y, d.x) * hw
+					var a2 := a - d * hw
+					var b2 := b + d * hw
+					var strip := PackedVector2Array([a2 + n, b2 + n, b2 - n, a2 - n])
+					var next: Array = []
+					for pc: PackedVector2Array in pieces:
+						for r: PackedVector2Array in Geometry2D.clip_polygons(pc, strip):
+							if Geometry2D.is_polygon_clockwise(r) != Geometry2D.is_polygon_clockwise(pc):
+								holed = true
+							next.append(r)
+					pieces = next
+				if holed or pieces.is_empty():
+					continue
+				var st: SurfaceTool = null
+				if not map.server_only:
+					var key := Vector2i(floori(mid.x / SEA_CHUNK), floori(mid.y / SEA_CHUNK))
+					if not lots.has(key):
+						lots[key] = SurfaceTool.new()
+						(lots[key] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+					st = lots[key]
+				for pc: PackedVector2Array in pieces:
+					var area := absf(_ring_area(pc))
+					counts["lot_m2"] = counts.get("lot_m2", 0.0) + area
+					if st == null:
+						continue
+					var idx := Geometry2D.triangulate_polygon(pc)
+					for i in range(0, idx.size(), 3):
+						_flat_tri(map, st, pc[idx[i]], pc[idx[i + 1]], pc[idx[i + 2]], PLAZA_Y, Color.WHITE)
+			x += c
+	if not lots.is_empty():
+		var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", CityMap.ROAD_TINT, 0.25, 0.3, Color(0.12, 0.11, 0.1))
+		var far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
+		for key: Vector2i in lots:
+			var mi := MeshInstance3D.new()
+			mi.name = "CarPark_%d_%d" % [key.x, key.y]
+			(lots[key] as SurfaceTool).set_material(road)
+			mi.mesh = (lots[key] as SurfaceTool).commit()
+			mi.visibility_range_end = far
+			mi.visibility_range_end_margin = 10.0
+			map._detail_nodes.append(mi)
+			map.add_child(mi)
+	# The bays: a white line down each side (the asphalt's own scan has the oil stains).
+	var bays := lot_bays(map)
+	counts["lot_bays"] = bays.size()
+	if map.server_only:
+		return
+	for bay: Array in bays:
+		var at: Vector2 = bay[0]
+		var n: Vector2 = bay[1]
+		var d := Vector2(n.y, -n.x)
+		var st := _p(_chunk_tool(tools, at))
+		var y := PLAZA_Y + 0.02
+		for side: float in [-1.0, 1.0]:
+			var m := at + d * side * BAY_W * 0.5
+			var p0 := m - n * BAY_D * 0.5
+			var p1 := m + n * BAY_D * 0.5
+			var w := d * 0.06
+			_flat_tri(map, st, p0 - w, p1 - w, p1 + w, y, BAY_LINE)
+			_flat_tri(map, st, p0 - w, p1 + w, p0 + w, y, BAY_LINE)
+
+
+## A flat triangle at height `y`, its face up.
+static func _flat_tri(map: CityMap, st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, y: float, col: Color) -> void:
+	if (b - a).cross(c - a) > 0.0:
+		map._tri(st, _v3(a, y), _v3(b, y), _v3(c, y), col)
+	else:
+		map._tri(st, _v3(a, y), _v3(c, y), _v3(b, y), col)

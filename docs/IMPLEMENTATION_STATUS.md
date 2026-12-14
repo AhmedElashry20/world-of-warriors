@@ -512,3 +512,55 @@ Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` standing-view l
 | Slim poster columns on narrow pavements | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Algiers ramp pavement and shop row, 96 m (M7) | OPEN (design: left) |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 6: car parks and squares from OpenStreetMap (2026-12-14)
+
+Before this part, OpenStreetMap car parks and squares in Tripoli and Algiers were drawn as the district's sett
+ground, with grass tufts and planters on them: the big car park by the Tripoli seafront read as an empty square.
+
+Changes:
+- `tools/maps/maghrebi_plazas.py` (new, Python, offline): reads the closed ways and multipolygon outers of the
+  city's OpenStreetMap extract (ODbL credit kept) and writes `data/maps/<city>_plazas.json`: car parks
+  (`amenity=parking`, surface or untagged, not grass or gravel) and squares (`place=square`,
+  `amenity=marketplace`, pedestrian areas with `area=yes`), over 150 m², within 60 m past the play box.
+  Tripoli: 2 car parks (9285 and 1653 m²) and Martyrs' Square; Algiers: 16 car parks and 31 squares.
+- `scenes/maps/styles/maghrebi.gd`, new section "Squares and car parks": car parks get the shared road asphalt
+  in 3 m cells clipped to the lot (street strips cut out, the lot's own aisles kept), white bay lines along
+  the mapped service aisles (or in 16 m rows along the longest edge where none is mapped), and about 45% of the
+  bays filled with parked cars. Squares keep the setts. Both are kept free of grass. `WOW_OLD_PLAZAS=1` turns
+  the part off for before and after shots.
+- `scenes/maps/city_map.gd` (shared code, small, gated on the maghrebi style): a `paved_areas` list that the
+  grass scatter skips, and the parked-car code moved into one helper so lot bays use the same cars, paint and
+  collision as street parking. Lot cars use real models to 12 m, light shapes with shadows to 40 m and light
+  shapes without shadows to 110 m.
+- `tests/unit/test_maghrebi_cover.gd`: plazas load, at least 250 bays in Tripoli and 50 in Algiers, no bay
+  outside its lot, in a building or on a street, and at least a quarter of the bays have a car.
+- `tools/spot_shots.gd`: Algiers view `car_park`.
+
+Tried and dropped: two-tone slab paving with a brown band every 12 m on the squares looked worse than the setts
+(salmon bands, washed-out patches in Algiers' Place des Martyrs); a plain flat asphalt colour looked fake; oil
+stains came out as black squares; lot cars at 70% with real models to 45 m cost 1.63M primitives in one Tripoli
+view; drawing light shapes to 160 m cost +190k primitives over 110 m from the air.
+
+Measurements (cloud, 1280x720, software GL, ms noisy; before = `WOW_OLD_PLAZAS=1`):
+
+| View | Draw calls | Primitives | CPU ms |
+|---|---|---|---|
+| Tripoli square_open (in the car park) | 140 → 224 | 371.1k → 648.5k | 172 → 161.5 |
+| Tripoli square_air | 153 → 198 | 366.5k → 433.8k | 258 → 211 |
+| Algiers car_park (air) | 151 → 157 | 375.9k → 379.9k | 211 → 209 |
+| Algiers martyrs | 254 → 255 | 539.5k → 546.6k | noise |
+
+Server build: Tripoli 316 bays, Algiers 91 bays, about 10,340 m² of car park asphalt in each city.
+Cover audit (`tools/cover_exposure.gd`): Tripoli points over 8 m from cover 8.1% → 7.3% (worst 19 → 18 m),
+Algiers 7.7% → 7.5% (worst 15 m both); over 12 m and over 20 m unchanged.
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+Pictures: `world-of-warriors-renders/tripoli/tripoli_phase3_car_park_before_after.jpg`.
+
+| Item | Status |
+|---|---|
+| Car parks: asphalt, bay lines, parked cars | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Squares kept free of grass | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Square paving of its own | NOT STARTED (slabs dropped; setts kept) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
