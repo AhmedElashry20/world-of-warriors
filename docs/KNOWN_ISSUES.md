@@ -129,3 +129,14 @@ Each area appends its own section; nothing here is rewritten by another area.
 - Ending the windows at 200 m (as the old towns do via `_near_facades`) was tried and reverted for this style: the far rows of apartment blocks became bare walls.
 - Glass towers read pale grey-blue at 200 m and more, from the city's haze; nearer they read as glass.
 - No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
+
+## Maghrebi district: Tripoli and Algiers (2026-12-14)
+
+| # | Issue | Status | Evidence |
+|---|---|---|---|
+| M1 | Phone frame time in Tripoli and Algiers never measured | OPEN | only cloud software-GL numbers (IMPLEMENTATION_STATUS, maghrebi section) |
+| M2 | Shared building openings (`openings.gdshader`: shutters, grilles, balconies) are the largest kind in the old cities on low: 60-170k triangles a view | OPEN (shared code, lead) | `WOW_SPOT_ABLATE=1` on `tripoli` plane_high, daruj, roofs |
+| M3 | Interiors (`furniture.gdshader`) cost 43-49k triangles in old-city street views where no interior is visible | OPEN (shared code, lead) | ablation, Tripoli arch, arch_up, decumanus |
+| M4 | `SkyProxy` far city costs up to 128k triangles in street views (castle, arch_up) | OPEN (shared code, lead) | ablation |
+| M5 | An unnamed dynamic node (`@Node3D@` with about 120 mesh children, 22k triangles, ~120 draw calls) shows in some views and not others | OPEN, cause not identified | ablation, Tripoli shatt and arch_up (after run) |
+| M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |
