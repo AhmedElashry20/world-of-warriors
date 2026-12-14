@@ -1639,6 +1639,42 @@ const LOBBY_EASE_TWIST := -0.45
 const LOBBY_PHASES := [0.0, 11.0, 4.5, 19.0]
 
 
+## Boarding the plane at a match's start (the boarding scene: the squad walks up the transport's
+## rear ramp): walking ahead at `speed` m/s up a slope of `slope` radians (+ up), the rifle carried
+## at the low ready, the eyes down the ramp a little (BOARD_LOOK of the slope: more bent him over the gun, hunched as if under fire).
+## The caller moves him (no root motion) and stands him on the ramp's surface, upright.
+func board_walk(speed: float, slope: float) -> void:
+	if not bool(get_meta("lobby_armed", true)):
+		set_meta("lobby_armed", true)
+		set_empty_handed(false)
+		set_carried(null, null, null)
+	pose = 0.0
+	relaxed = 0.0
+	twist = 0.0
+	side_bend = 0.0
+	animate(speed, 0.0, -slope * BOARD_LOOK, 0.0, 0.0)
+
+
+## How much of the ramp's slope the look (and the chest) goes down by, walking up it.
+const BOARD_LOOK := 0.3
+## The seeds a squad's mates are dressed by when their own choices are not known.
+const BOARD_SEED := 4100
+
+
+## Dresses a squad of 1..4 (`squad`, SoldierModel nodes, before or after they enter the tree): the
+## first in the player's own choice `own` (Settings.outfit), the others in `mates` (their own
+## choices, as sent over the wire; empty or missing: a set picked by seed, as the bots are dressed).
+## The city's camo is worn where a choice is "as issued": set Outfits.city to the map first.
+static func dress_squad(squad: Array, own: Dictionary, mates: Array = []) -> void:
+	for i in squad.size():
+		var s: Node3D = squad[i]
+		var o: Dictionary = own if i == 0 else (mates[i - 1] as Dictionary if i - 1 < mates.size() else {})
+		if i > 0 and o.is_empty():
+			o = Outfits.for_seed(BOARD_SEED + i)
+		s.set("team", -1)
+		s.set_outfit(o)
+
+
 ## The idle at `t` seconds for the place `variant` (t negative: still at ease): "raised" the rifle,
 ## "pitch" the look (radians, + up), "side" the weight on one leg (side bend, radians), "pose" the
 ## folded arms or the talk over all (0..1), "which" 0 folded, 1 talking, "armed" the rifle in hand.
