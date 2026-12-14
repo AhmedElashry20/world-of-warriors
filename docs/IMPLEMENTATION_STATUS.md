@@ -805,3 +805,27 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Square paving (slabs) | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Square edges (M13) | OPEN (look) |
 | Phone frame time | BLOCKED (needs the owner's phone) |
+| Cover on open ground (squares, lots, wide crossings): a pair of concrete barriers wherever nothing solid stood within 10 m (`DamasceneStyle._open_ground_cover`) | IMPLEMENTED, TESTING |
+
+- Open ground with nothing solid within 10 m (`tools/maps/levant_open_ground_audit.gd`, test `test_levant_open_ground`):
+  - Damascus 23,344 → 2,336 m2, largest patch 1,568 → 112 m2.
+  - Amman 67,408 → 6,240 m2, largest 40,976 → 304 m2.
+  - Beirut 86,800 → 14,736 m2, largest 14,880 → 736 m2.
+- About 590 barrier pairs in Amman and 630 in Beirut, drawn with the street cover's barriers: -19 to +17 draw calls a view, street-view maximum 302. Mixed groups (sandbags, crates, barrels) cost up to +45 draw calls and were not used.
+- Facade shadow reach 60 m and 75 m were measured (emir_bechir 1.04M → 0.70M and 0.89M) and rejected: a building just across a chunk corner loses its shadows. 90 m stays.
+
+### Levant ground tint (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED (tests below). DamasceneStyle.materials returns ground_tint Color(0.74,0.69,0.61) and ground_sand 0.2 for damascus, amman, beirut.
+- Bottom-of-frame ground luminance: Amman open_lot 208→186, cover_plaza 205→202; Beirut cover_parlement 175→162, open_downtown 209→186. Draw calls and primitives unchanged.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part7.md
+
+### Levant facades in 50 m squares (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED, tests run_tests 714/0, city tests 549/0. DamasceneStyle.FACADE_CHUNK 50 m (city CHUNK 100 m) via a one-line hook at city_map key_w.
+- Street views, primitives before→after: Beirut emir_bechir 1044k→712k, foch 876k→743k, banques 644k→573k, capucins 470k→459k; Damascus midhat 680k→508k, hamidiyya 642k→557k; Amman king_ghazi 781k→662k, souq 669k→595k. Draw calls -7 to +29 (max 319). Shots identical.
+- Rejected: balcony iron out of the shadow copies (-12%, needs a second vertex buffer per chunk; reading the mesh back cost 1.4 s), single-sided balcony bars (-6%), 60 m and 70 m squares.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part8.md
+
+### Amman limestone walls (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED, run_tests 714/0. Amman's walls and monuments in dressed limestone ashlar (assets/textures/damascene_amman_ashlar, ambientCG Bricks008, CC0), tinted cream (DamasceneStyle.AMMAN_TINT). Same draw calls and primitives (king_ghazi 225/662k, faisal 282/656k).
+- Rejected: rough "tubzeh" stone (ambientCG Bricks084): its outlines read as crazy paving up close.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part9.md

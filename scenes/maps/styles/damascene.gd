@@ -11,20 +11,31 @@ extends RefCounted
 ##    (clay_roof_tiles), as the restored centre and the Ottoman houses round it have.
 
 
+## The district's open ground (the cobbles between the streets, the squares and lots): taken
+## down from white with 0.4 sand, which in full sun read as near-white glare (the owner: the
+## ground; KNOWN_ISSUES "Overexposed ground", Dec 14), to a warm worn grey-beige with less sand.
+const GROUND_TINT := Color(0.74, 0.69, 0.61)
+const GROUND_SAND := 0.2
+
+const AMMAN_STONE := "damascene_amman_ashlar"
+const AMMAN_TINT := Color(1.06, 1.0, 0.86)
+
 ## Walls, monuments and ground for the district (CityMap._style_materials's).
 static func materials(data: Dictionary) -> Dictionary:
 	match String(data.get("city", "")):
 		"Amman":
-			# (chroma 0.55: the sandstone scan's yellow taken down toward the city's grey-white.)
-			return {"wall": _aged(MapKit.building("large_sandstone_blocks_01", 1.25, "1k", Color(1.0, 0.98, 0.93), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.55, 0.7), 0.75, 0.35),
-				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.99, 0.95), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.5, 0.65), 0.75, 0.3),
-				"ground": "cobblestone_square"}
+			# Amman's white city: dressed limestone ashlar, pale cream (ambientCG Bricks008, CC0,
+			# warmed from its grey). The sandstone scan before it read yellow-brown with green-grey
+			# lichen blotches, a wall of old Europe, not Amman's (Dec 14, docs reports part 9).
+			return {"wall": _aged(MapKit.building(AMMAN_STONE, 1.6, "1k", AMMAN_TINT, "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.85), 0.75, 0.35),
+				"stone": _aged(MapKit.building(AMMAN_STONE, 1.6, "1k", AMMAN_TINT, "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.85), 0.75, 0.3),
+				"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 		"Beirut":
 			# Old ochre plaster, fallen off here and there over the sandstone (Ramleh stone) under it.
 			# (Till Dec 13 the patches took a third of every wall and read as camouflage, and the
 			# plaster a strong orange: fewer patches now, the plaster a paler ochre, greyer in shade.)
 			return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.88, 0.72), "large_sandstone_blocks_01", 0.0, 0.14, Color(0.93, 0.84, 0.7), 0.8, 0.95), 0.75, 0.45),
-				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square"}
+				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 	# Damascus (and any other district of the style): the monuments in plain cream limestone, their
 	# ablaq only a few thin courses of warm basalt grey along the foot of their walls (paint_ablaq).
 	# (The stone was all ablaq till Dec 13, damascus_ablaq: from the roofs and the plane every
@@ -32,7 +43,7 @@ static func materials(data: Dictionary) -> Dictionary:
 	# patches than before (Dec 13: they read as camouflage) and is greyer out of the sun.
 	return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.89, 0.8), "large_sandstone_blocks_01", 0.0, 0.12, Color(0.92, 0.9, 0.86), 0.75, 0.9), 0.75, 0.45),
 		"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7), 0.75, 0.35),
-		"ground": "cobblestone_square"}
+		"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 
 
 ## The walls aged: their stone's relief darker in its joints out of the sun (ao, 0.5 by default)
@@ -2548,7 +2559,9 @@ static func street_cover(map: CityMap) -> Dictionary:
 					run = 0.0
 					break
 	map.set_meta("levant_cover", made)
-	var counts := {"fruit_stands": fruits.size(), "barriers": jerseys.size() / 2}
+	_open_ground_cover(map, grid, add, body, jerseys)
+	var counts := {"fruit_stands": fruits.size(), "barriers": jerseys.size() / 2,
+		"open_groups": int(map.get_meta("levant_open_cover", PackedVector2Array()).size())}
 	if map.server_only:
 		return counts
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
@@ -2650,6 +2663,13 @@ static func _segment_grid(map: CityMap) -> Dictionary:
 ## painted windows (the proxies) look the same in the shots. 120 m: 8-29% fewer triangles and
 ## 7-29 fewer draw calls down Damascus's and Beirut's streets (Dec 14, docs reports part 4).
 const FACADE_REACH := 120.0
+## The Levant's facades (windows, shutters, balconies) in 50 m squares, not the city's 100 m: their
+## reach and their shadows' reach are measured to a square's middle, so a 100 m square drew all its
+## windows and their shadows from up to 70 m past the reach, or none of them 70 m short of it.
+## Emir Bechir's street view 1.04 million triangles to 0.71, Amman's King Ghazi 0.78 to 0.66,
+## Midhat 0.68 to 0.51, every view measured 2-32% fewer; draw calls -7 to +29 (docs reports
+## part 8, Dec 14).
+const FACADE_CHUNK := 50.0
 static func facade_reach(d: float) -> float:
 	return FACADE_REACH if d <= 0.0 else minf(d, FACADE_REACH)
 
@@ -2673,3 +2693,132 @@ static func near_facade_shadows(map: CityMap) -> int:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		made += 1
 	return made
+
+
+
+## Cover on the open ground: the squares, lots and wide crossings the city's own square cover
+## (CityMap._square_cover, one grid spot in three) leaves bare. Beirut's downtown had patches of
+## 13,000-15,000 m2 and Amman's one of 41,000 m2 with nothing solid within 10 m of a player
+## (tools/maps/levant_open_ground_audit.gd, Dec 14). Every OPEN_STEP metres in the fighting area,
+## where a place is still open (no solid cover within OPEN_REACH, no wall within OPEN_WALL), a pair
+## of concrete road barriers is set down, drawn with the street cover's (the city's mixed groups,
+## five models, cost up to 45 more draw calls a street view, Dec 14), clear of every street's carriageway and middle line (the cars' lanes and the bots' ways), of
+## doorways, props, cars, houses and the fighting-free places. Solid on the server too, the same on
+## every machine (by the place's hash). Adds the barriers' transforms to `jerseys`.
+const OPEN_STEP := 4.0
+const OPEN_REACH := 10.0
+const OPEN_WALL := 6.0
+## How far a group's pieces reach from its spot, and the room kept past a carriageway's edge.
+const OPEN_GROUP_R := 2.2
+const OPEN_KERB := 1.0
+const OPEN_GROUP := {"pieces": [-0.78, 0.78], "boxes": [[0.0, 0.55, 0.0, 3.1, 1.1, 0.6]]}
+static func _open_ground_cover(map: CityMap, grid: Dictionary, add: Callable, body: StaticBody3D, jerseys: Array[Transform3D]) -> void:
+	var made := PackedVector2Array()
+	var segs := _wide_segment_grid(map)
+	var lo := map.play_centre() - map.play_half()
+	var n := Vector2i(ceili(map.play_half().x * 2.0 / OPEN_STEP), ceili(map.play_half().y * 2.0 / OPEN_STEP))
+	for ix in n.x:
+		for iz in n.y:
+			var c := lo + Vector2(ix + 0.5, iz + 0.5) * OPEN_STEP
+			if _near_cover(grid, c, OPEN_REACH) or not _open_place(map, c):
+				continue
+			var h := hash(Vector2i(roundi(c.x), roundi(c.y)))
+			var spot := c + Vector2(float(h % 200) / 100.0 - 1.0, float((h / 200) % 200) / 100.0 - 1.0)
+			var turn := float(posmod(h / 11, 628)) / 100.0
+			var group: Dictionary = OPEN_GROUP
+			if not _group_fits(map, segs, spot, turn, group):
+				continue
+			var basis := Basis(Vector3.UP, turn)
+			for x: float in group["pieces"]:
+				jerseys.append(Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(x, 0.0, 0.0)))
+			for bx: Array in group["boxes"]:
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(bx[3], bx[4], bx[5])
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+				body.add_child(col)
+			map._prop_spots.append(spot)
+			map.clutter_spots.append([spot, true])
+			map.cover_spots.append(spot)
+			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					var k2 := key + Vector2i(gx, gz)
+					if not map._props_grid.has(k2):
+						map._props_grid[k2] = []
+					(map._props_grid[k2] as Array).append(spot)
+			add.call(spot)
+			made.append(spot)
+	map.set_meta("levant_open_cover", made)
+
+
+## Anything solid within r of p (the cover grid's 8 m squares).
+static func _near_cover(grid: Dictionary, p: Vector2, r: float) -> bool:
+	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+	var span := ceili(r / 8.0)
+	for gx in range(-span, span + 1):
+		for gz in range(-span, span + 1):
+			for q: Vector2 in grid.get(k + Vector2i(gx, gz), []):
+				if q.distance_to(p) < r:
+					return true
+	return false
+
+
+## Out of the houses and the fighting-free places, no wall within OPEN_WALL (eight ways round).
+static func _open_place(map: CityMap, p: Vector2) -> bool:
+	if map._in_building(p) or map.in_no_combat(Vector3(p.x, 0.0, p.y)):
+		return false
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var o := Vector2(cos(a), sin(a))
+		if map._in_building(p + o * OPEN_WALL * 0.5) or map._in_building(p + o * OPEN_WALL):
+			return false
+	return true
+
+
+## A cover group fits at spot: its corners out of the houses, cars and fighting-free places, off
+## every carriageway and middle line by OPEN_KERB, clear of doorways and other props.
+static func _group_fits(map: CityMap, segs: Dictionary, spot: Vector2, turn: float, group: Dictionary) -> bool:
+	var basis := Basis(Vector3.UP, turn)
+	for bx: Array in group["boxes"]:
+		var mid := basis * Vector3(bx[0], 0.0, bx[2])
+		for sx: float in [-0.5, 0.5]:
+			for sz: float in [-0.5, 0.5]:
+				var cr3 := Vector3(spot.x, 0.0, spot.y) + mid + basis * Vector3(float(bx[3]) * sx, 0.0, float(bx[5]) * sz)
+				var cr := Vector2(cr3.x, cr3.z)
+				if map._in_building(cr) or map._in_a_car(cr, 0.6) or map.in_no_combat(cr3):
+					return false
+	if map._door_distance(spot) < OPEN_GROUP_R + 1.5 or map._by_a_prop(spot, OPEN_GROUP_R + 0.6):
+		return false
+	var k := Vector2i(floori(spot.x / SEG_CELL), floori(spot.y / SEG_CELL))
+	for gx in range(-2, 3):
+		for gz in range(-2, 3):
+			for seg: Array in segs.get(k + Vector2i(gx, gz), []):
+				var q := Geometry2D.get_closest_point_to_segment(spot, seg[0], seg[1])
+				if q.distance_to(spot) < float(seg[2]) * 0.5 + OPEN_KERB + OPEN_GROUP_R:
+					return false
+	return true
+
+
+## Every street segment with its width, by the SEG_CELL squares it passes.
+static func _wide_segment_grid(map: CityMap) -> Dictionary:
+	var segs := {}
+	for st: Dictionary in map.data["streets"]:
+		var pts: Array = st["pts"]
+		var w := float(st.get("width", 4.0))
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var n := maxi(ceili(a.distance_to(b) / (SEG_CELL * 0.5)), 1)
+			var seen := {}
+			for j in n + 1:
+				var q := a.lerp(b, float(j) / n)
+				var key := Vector2i(floori(q.x / SEG_CELL), floori(q.y / SEG_CELL))
+				if seen.has(key):
+					continue
+				seen[key] = true
+				if not segs.has(key):
+					segs[key] = []
+				(segs[key] as Array).append([a, b, w])
+	return segs

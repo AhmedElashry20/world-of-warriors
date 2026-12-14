@@ -51,6 +51,7 @@ const VIEWS := {
 		["abu_nasr", "street", "Souq Abu Nasr", 0.5],
 		["banques", "street", "Banques", 0.5],
 		["cover_parlement", "point", "", [-258.9, 1.7, 62.1, -265.0, 0.6, 64.5]],
+		["open_downtown", "point", "", [12.0, 1.7, 36.0, 26.0, 0.6, 8.0]],
 	],
 	"amman": [
 		["plane_high", "plane", "", [700.0, 600.0]],
@@ -64,6 +65,7 @@ const VIEWS := {
 		["hashimi", "street", "Al Hashimi Street", 0.5],
 		["mudarraj", "street", "Al-Mudarraj Street", 0.5],
 		["cover_plaza", "point", "", [325.0, 1.7, -47.5, 319.2, 0.7, -51.9]],
+		["open_lot", "point", "", [-200.0, 1.7, -300.0, -184.0, 0.6, -336.0]],
 	],
 	"baghdad": [
 		["plane_high", "plane", "", [700.0, 600.0]],

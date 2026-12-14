@@ -264,3 +264,8 @@ Each team part adds its own section; append, don't rewrite.
 - An air conditioner on the first floor can hang just inside the top of a lobby's opening where it stands off the window's middle (seen once in Abu Dhabi).
 - Al-Hamra's fighting area is 4.2% built (the corniche roundabout and empty lots); the lobbies add 6 rooms there but it stays the emptiest of the three. Proposal: reports/gulf_modern-part18-proposal-hamra-area.md.
 - At the high tier, seen straight down from about 230 m, Al-Hamra's roads show a saw-tooth pattern of missing triangles; not seen at the low tier or from the plane's drop view. Not yet looked into.
+- **Open-ground barriers (Dec 14):** about 590 pairs in Amman and 630 in Beirut; the white barriers read faint on the overexposed ground, and a wide lot full of the same barrier can look repetitive. Not checked in a full match with bots (NOT VERIFIED); every pair stands at least the street's half width plus 3.2 m off its middle line.
+
+- Levant street paving and pavements stay bright in full sun: their tint is in city_map `_streets` (Baghdadi-only hook). Damascene hook proposed to the lead (2026-12-14). Phone look NOT VERIFIED.
+
+- Levant walls show long thin diagonal dark lines across a wall face in close views (Amman souq lane; visible on the old sandstone and the new limestone alike): they follow the wall mesh's triangle edges, so they come from the wall's mesh or building.gdshader (lead's files), not the texture. NOT VERIFIED which (2026-12-14).
