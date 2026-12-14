@@ -1612,25 +1612,35 @@ const KIOSK_KERB := 0.4
 const KIOSK_WALK := 1.6
 static var _old_sight := OS.get_environment("WOW_OLD_SIGHT") == "1"
 const COLUMN_R := 0.6
+## The slim column of a narrow pavement: its radius, how near the kerb, the walk left behind it (a
+## man is 0.64 m across). WOW_OLD_NARROW=1 leaves them out (before/after).
+const SLIM_R := 0.42
+const SLIM_KERB := 0.15
+const SLIM_WALK := 1.0
+static var _old_narrow := OS.get_environment("WOW_OLD_NARROW") == "1"
 
 
 ## The boulevards' kiosks and columns, with the way along the pavement there, kept on the map as
 ## "maghrebi_tall" (for the tests and the screenshot views).
 static func _tall_spot(map: CityMap, cells: Dictionary, edge: Vector2, d: Vector2, n: Vector2, deep: float,
-		half: float, prop: float, door: float) -> Vector2:
+		half: float, prop: float, door: float, kerb := KIOSK_KERB, walk := KIOSK_WALK) -> Vector2:
 	# (From the kerb inward, half a metre at a time: off a footway's line drawn along the pavement,
-	# with KIOSK_WALK of pavement open on one side of it.)
-	var o := KIOSK_KERB + half
+	# with `walk` of pavement open on one side of it.)
+	var o := kerb + half
 	while o + half <= deep:
 		var at := edge + n * o
 		o += 0.5
-		if maxf(o - 0.5 - half, deep - (o - 0.5 + half)) < KIOSK_WALK:
+		if maxf(o - 0.5 - half, deep - (o - 0.5 + half)) < walk:
 			continue
 		var ok := true
 		for q: Vector2 in [at, at + d * half, at - d * half, at + n * half, at - n * half]:
 			if map._in_building(q) or map._in_a_car(q, 0.5) or map._by_a_door(q) or map._by_a_prop(q, prop) or _near_seg(cells["lines"], q, 1.0):
 				ok = false
 				break
+		# (Its middle half a metre further from a line: a slim column's edge a metre off it still had the
+		# bots brushing it.)
+		if ok and _near_seg(cells["lines"], at, 1.5):
+			ok = false
 		if ok and map._door_distance(at) >= door and map._door_distance(at + n * (half + 1.0)) >= door - 1.0:
 			return at
 	return Vector2.INF
@@ -1649,17 +1659,17 @@ const POSTERS := [Color(0.88, 0.84, 0.72), Color(0.78, 0.3, 0.22), Color(0.3, 0.
 
 
 ## A poster column: a green base and cornice, the drum papered in a few bands, a small dome.
-static func _poster_column(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
+static func _poster_column(map: CityMap, st: SurfaceTool, at: Vector2, hp: int, r := COLUMN_R) -> void:
 	var foot := _v3(at, 0.0)
 	var up := Vector3.UP
-	_limb(map, st, foot, foot + up * 0.35, COLUMN_R + 0.06, COLUMN_R + 0.04, COLUMN_GREEN)
+	_limb(map, st, foot, foot + up * 0.35, r + 0.06, r + 0.04, COLUMN_GREEN)
 	var y := 0.35
 	for k in 3:
 		var h: float = [0.75, 0.7, 0.75][k]
-		_limb(map, st, foot + up * y, foot + up * (y + h), COLUMN_R, COLUMN_R, POSTERS[(hp / (k + 1)) % POSTERS.size()])
+		_limb(map, st, foot + up * y, foot + up * (y + h), r, r, POSTERS[(hp / (k + 1)) % POSTERS.size()])
 		y += h
-	_limb(map, st, foot + up * y, foot + up * (y + 0.2), COLUMN_R + 0.1, COLUMN_R + 0.12, COLUMN_GREEN)
-	_limb(map, st, foot + up * (y + 0.2), foot + up * COLUMN_H, COLUMN_R * 0.8, 0.08, COLUMN_GREEN.lightened(0.1))
+	_limb(map, st, foot + up * y, foot + up * (y + 0.2), r + 0.1, r + 0.12, COLUMN_GREEN)
+	_limb(map, st, foot + up * (y + 0.2), foot + up * COLUMN_H, r * 0.8, 0.08, COLUMN_GREEN.lightened(0.1))
 
 
 ## How long a walk may go without cover before a planter goes in wherever it can (by a door or on a
@@ -1718,22 +1728,34 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 	var column := false
 	var kc := Vector2.INF
 	var cc := Vector2.INF
-	if tall_overdue and not tree and not planter and not _old_sight:
+	# (Before the planter: a kiosk hides a crouching man too, and the planter would take its place.)
+	var slim := false
+	if tall_overdue and not tree and not _old_sight:
 		kc = _tall_spot(map, cells, edge, d, n, deep, KIOSK_SIZE * 0.5, 1.2, 3.0)
 		kiosk = kc != Vector2.INF
 		if not kiosk:
 			cc = _tall_spot(map, cells, edge, d, n, deep, COLUMN_R, 0.8, 2.0)
 			column = cc != Vector2.INF
+		# (On the ramps' and old streets' pavements of two metres or so: a slimmer column at the kerb,
+		# a metre of pavement left behind it, the road beside it.)
+		if not kiosk and not column and not _old_narrow:
+			cc = _tall_spot(map, cells, edge, d, n, deep, SLIM_R, 0.8, 2.0, SLIM_KERB, SLIM_WALK)
+			column = cc != Vector2.INF
+			slim = column
+		if kiosk or column:
+			planter = false
 	if kiosk:
 		_solid(body, Vector3(kc.x, 1.35, kc.y), Vector3(KIOSK_SIZE, 2.7, KIOSK_SIZE), atan2(d.x, d.y))
 		counts["blvd_kiosks"] = counts.get("blvd_kiosks", 0) + 1
 		map.cover_spots.append(kc)
 		_mark_tall(map, kc, d, "kiosk")
 	if column:
-		_solid(body, Vector3(cc.x, COLUMN_H * 0.5, cc.y), Vector3(COLUMN_R * 1.8, COLUMN_H, COLUMN_R * 1.8), atan2(d.x, d.y))
-		counts["blvd_columns"] = counts.get("blvd_columns", 0) + 1
+		var r := SLIM_R if slim else COLUMN_R
+		_solid(body, Vector3(cc.x, COLUMN_H * 0.5, cc.y), Vector3(r * 1.8, COLUMN_H, r * 1.8), atan2(d.x, d.y))
+		var key := "blvd_slim_columns" if slim else "blvd_columns"
+		counts[key] = counts.get(key, 0) + 1
 		map.cover_spots.append(cc)
-		_mark_tall(map, cc, d, "column")
+		_mark_tall(map, cc, d, "slim" if slim else "column")
 	if planter:
 		_solid(body, Vector3(pc.x, 0.45, pc.y), Vector3(size.z, 0.9, size.x), atan2(d.x, d.y))
 		counts["blvd_planters"] = counts.get("blvd_planters", 0) + 1
@@ -1760,7 +1782,7 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 	if planter:
 		_planter(map, st, pc, Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), size, hp)
 	if column:
-		_poster_column(map, st, cc, hp)
+		_poster_column(map, st, cc, hp, SLIM_R if slim else COLUMN_R)
 	elif kiosk:
 		# (Its hatch toward the road, `n3` toward the houses; drawn with the ground, as the planters.)
 		_kiosk(map, st, kc, Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), hp)

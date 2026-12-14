@@ -9,8 +9,9 @@ const Audit := preload("res://tools/maps/levant_cover_audit.gd")
 ## lanes, where doors stand too close for a piece, are the longest left).
 const LONGEST := {"tripoli": 40.0, "algiers": 60.0}
 ## The longest view a standing man has along a boulevard pavement before a kiosk, a column, a house or
-## the paving's end: before 246 m in both; after 66 m and 126 m (Algiers' shop rows, M7).
-const SIGHT := {"tripoli": 90.0, "algiers": 150.0}
+## the paving's end: before 246 m in both; after 66 m and 126 m (part 4); with the narrow pavements'
+## slim columns 63 m and 96 m (Algiers' ramp, a metre of pavement, and a shop row with a footway, M7).
+const SIGHT := {"tripoli": 70.0, "algiers": 110.0}
 
 
 func test_no_long_open_runs() -> void:

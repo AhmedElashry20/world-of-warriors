@@ -469,3 +469,46 @@ or column stands in a house, before a door or on a street's line); `run_city_tes
 | Kiosks and poster columns on the boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Algiers shop-row pavements (M7) and Casbah stepped lanes (M9) | OPEN (design) |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 5: the narrow pavements (2026-12-14)
+
+The two longest standing views left after part 4 were in Algiers: the Rampe Louni Arezki (10 m road, pavements
+1 to 2.5 m deep) and a shop row whose pavement carries an OpenStreetMap footway. A kiosk needs 3.2 m of pavement
+and a poster column 3.2 m too (1.6 m walk kept behind it), so neither fitted there.
+
+Changes (`scenes/maps/styles/maghrebi.gd`):
+- A slim poster column (radius 0.42 m, 0.15 m from the kerb, 1 m of pavement kept behind it: a man is 0.64 m
+  across) where neither a kiosk nor a column fits. `WOW_OLD_NARROW=1` leaves them out.
+- Where a tall piece is due, it is tried before the planter of that spot, and takes its place (a kiosk hides a
+  crouching man too); before, the planter took the spot and the kiosk waited for the next.
+- Every tall piece's middle keeps 1.5 m from any street's centre line (two slim columns at 1.0 to 1.5 m were
+  caught by the test).
+- `tools/spot_shots.gd`: Algiers view `ramp_slim`.
+
+Tried and dropped: parking cars along 10 to 12 m streets as well (`CAR_STREET` 12 → 10) changes nothing on these
+two stretches (no cars on the ramp's side either way) and adds 378 cars in Tripoli (744 → 1122) and 503 in
+Algiers (560 → 1063): too heavy for the phone for no gain.
+
+| | Tripoli before (part 4) | Tripoli after | Algiers before (part 4) | Algiers after |
+|---|---|---|---|---|
+| Longest standing view along a pavement | 66 m | 63 m | 126 m | 96 m |
+| Mean standing view | 46.7 m | 44.1 m | 32.5 m | 31.7 m |
+| Longest crouch gap (M7) | 54 m | 54 m | 96 m | 93 m |
+| Kiosks / columns / slim columns | 6 / 1 / 0 | 7 / 1 / 0 | 12 / 6 / 0 | 14 / 4 / 2 |
+
+What is left (96 m, Algiers): the ramp's pavement of 1 to 1.5 m beside a wall (from x 206 to 121), where any
+piece closes the pavement (one walks the road there), and the shop row (x 46 to 82) with doors every 0.3 to 2.6 m
+and a footway on its 2 m pavement. Left by design (M7).
+
+Render cost, `ramp_slim` view (1280x720, llvmpipe): before 219 draw calls, 565.6k primitives; after 218, 563.9k;
+185.7 → 196.9 ms, within the box's run-to-run noise (M5). The column is drawn in the ground mesh.
+
+Screenshot (before left, after right): `world-of-warriors-renders/algiers/algiers_phase3_narrow_pavement_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` standing-view limits now 70 m / 110 m); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Slim poster columns on narrow pavements | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers ramp pavement and shop row, 96 m (M7) | OPEN (design: left) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
