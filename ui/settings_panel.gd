@@ -37,7 +37,7 @@ const TAB_ICONS := ["btn_view", "btn_mic", "btn_aim", "btn_settings"]
 const PAGE_SETTINGS := [
 	["graphics", "auto_graphics", "max_fps", "shadows", "perf_stats", "ping_shown", "render_scale", "fov"],
 	["master_volume", "sfx_volume", "ambience_volume", "music_volume", "voice_mic", "sound_marks"],
-	["mouse_sensitivity", "invert_y", "aim_assist", "touch_look_sensitivity", "touch_aim_sensitivity",
+	["third_person", "mouse_sensitivity", "invert_y", "aim_assist", "touch_look_sensitivity", "touch_aim_sensitivity",
 			"touch_scope_sensitivity", "touch_turn_accel", "touch_fire_sensitivity", "touch_fire_mode", "touch_gyro",
 			"touch_gyro_sensitivity", "touch_size", "touch_opacity", "touch_left_fire", "touch_icon_style", "touch_more_buttons"],
 	["screen_shake", "bot_difficulty"],
@@ -150,6 +150,10 @@ func _build() -> void:
 
 	# The controls: the mouse, and on touch screens the phone's own.
 	_page = _pages[CONTROLS]
+	# The view a match starts in: over the shoulder (the default) or through the eyes; the
+	# in-match view button still flips it, and that choice is kept here too.
+	_tiles("settings.view", ["settings.view_third", "settings.view_first"], 0 if Settings.third_person else 1,
+			func(i: int) -> void: Settings.set_value("third_person", i == 0))
 	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
 	_toggle("settings.invert_y", Settings.invert_y, "invert_y")
 	if TouchControls.wanted():
