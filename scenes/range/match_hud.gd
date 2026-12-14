@@ -34,6 +34,7 @@ var _feed: VBoxContainer
 var _kill_banner: KillBanner
 var _my_kills := 0
 var _board: Control
+var _board_panel: Control
 var _ending: TextureRect
 var _ending_sound: AudioStreamPlayer
 var _ending_clip := ""
@@ -220,6 +221,7 @@ func _ready() -> void:
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(_board))
 	var panel := UIKit.panel()
+	_board_panel = panel
 	_board.add_child(panel)
 	var box := UIKit.vbox(6)
 	panel.add_child(box)
@@ -380,6 +382,9 @@ func _process_timed(dt: float) -> void:
 				_phase.text = Loc.fmt("match.kc_goal", {"n": m.limit()})
 			else:
 				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+	var top_y := top_clear(_phase.get_minimum_size().x if _phase.visible else 0.0)
+	if not is_equal_approx(_top.offset_top, top_y):
+		_top.offset_top = top_y
 	var hp: Hardpoint = session.get("hardpoint")
 	_hp_line.visible = hp != null and m.phase == TdmMatch.Phase.PLAYING
 	if _hp_line.visible:
@@ -434,6 +439,10 @@ func _process_timed(dt: float) -> void:
 	_show_ending(results, m, mine, dt)
 	var show_board := results or Input.is_action_pressed("scoreboard")
 	_board.visible = show_board
+	# The phone buttons under the open scoreboard go while it is up (part 48).
+	var touch: TouchControls = session.get("touch")
+	if touch:
+		touch.cover = _board_panel.get_global_rect() if show_board and not results else Rect2()
 	# A combat operation's card: from when your squad is out until Spectate, while play goes on.
 	var card: Dictionary = session.get("my_run") if op and session.get("my_run") is Dictionary else {}
 	if m.phase == TdmMatch.Phase.WARMUP and not card.is_empty():
@@ -495,6 +504,25 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 
 ## The match's own 3D off while something opaque covers the whole screen, back on after; the
 ## results' squad stage is its own viewport and keeps drawing.
+## Where the lines under the compass start (from the top): 56, or lower, under the top row of
+## phone buttons, when a line `wide` would run under one of them (part 48: on a 16:9 phone and a
+## 4:3 tablet the goal line lay under the bag button).
+func top_clear(wide: float) -> float:
+	var touch: TouchControls = session.get("touch") if session else null
+	var top := 56.0
+	if touch == null or not touch.is_visible_in_tree() or wide <= 0.0:
+		return top
+	var mid := get_global_rect().get_center().x
+	var half := wide * 0.5 + 8.0
+	for b: Array in TouchControls.BUTTONS:
+		var r: Rect2 = touch.button_rect(b[0])
+		if not r.has_area() or r.position.y > size.y * 0.2:
+			continue
+		if r.position.x < mid + half and r.end.x > mid - half:
+			top = maxf(top, r.end.y + 6.0 - global_position.y)
+	return top
+
+
 func _hide_world(on: bool) -> void:
 	var vp := get_viewport()
 	if vp and vp.disable_3d != on:

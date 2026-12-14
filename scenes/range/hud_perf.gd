@@ -16,6 +16,10 @@ const FAIR_FPS := 30.0
 var _deltas := PackedFloat32Array()
 var _since := 0.0
 var _shown := {"fps": 0.0, "ms": 0.0, "worst": 0.0, "dc": 0}
+## The box the phone buttons' layout editor shows at the foot of its screen (part 48): while the
+## editor is open (group "touch_editor") the lobby's and the match's own boxes stand aside, the
+## lobby's lay half under the editor's bar at the top.
+var in_editor := false
 
 
 func _ready() -> void:
@@ -51,7 +55,7 @@ static func fps_color(fps: float) -> Color:
 
 
 func _process(dt: float) -> void:
-	visible = Settings.perf_stats
+	visible = Settings.perf_stats and (in_editor or get_tree().get_first_node_in_group(&"touch_editor") == null)
 	if not visible:
 		_deltas.clear()
 		_since = 0.0

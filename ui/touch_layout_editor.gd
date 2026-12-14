@@ -71,6 +71,16 @@ func _ready() -> void:
 	col.add_child(hint)
 	_build_tune(col)
 	_pad.picked_changed.connect(_on_picked)
+	# The performance box (Settings.perf_stats) at the foot of the screen in the middle, clear of
+	# the bar and the buttons (the lobby's own stands aside while this is open).
+	add_to_group(&"touch_editor")
+	var perf := HudPerf.new()
+	perf.in_editor = true
+	add_child(perf)
+	var place_perf := func() -> void: perf.position = Vector2(roundf((size.x - perf.size.x) * 0.5), size.y - perf.size.y - 12.0)
+	resized.connect(place_perf)
+	perf.resized.connect(place_perf)
+	place_perf.call_deferred()
 	_note = UIKit.label("", &"Body", false)
 	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
