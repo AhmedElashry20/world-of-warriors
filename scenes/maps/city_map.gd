@@ -7112,7 +7112,12 @@ func _street_props() -> void:
 	var more: Array = get_meta("more_palms", [])
 	for x: Transform3D in more:
 		palms.append(x)
-	_draw_palms(palms)
+	# (Tripoli's and Algiers' squares plant young palms later, in styles/maghrebi.gd seafront: drawn
+	# there with these, in the same multimeshes.)
+	if String(data.get("style", "")) == "maghrebi" and not MaghrebiStyle._old_palms:
+		set_meta("palms_pending", palms)
+	else:
+		_draw_palms(palms)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.
 	var pool_xf: Array[Transform3D] = []

@@ -757,3 +757,32 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Leaf texture on the planters' shrubs | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
 
+## Maghrebi district part 13: the squares' young palms as real palms (2026-12-14)
+
+Two in three planters on Tripoli's and Algiers' open squares and corniche grew a young palm drawn as seven flat
+fronds on a dark pole; against the bright sky it read as a black star (M15). Where the street palms' date palm
+models are present, each is now one of those models at 0.36 to 0.42 of its size (about 4 to 4.7 m), turned by its
+place (38 in Tripoli). The street palms are no longer drawn in `CityMap._street_props` for the maghrebi style: they
+wait (meta `palms_pending`) and `MaghrebiStyle.seafront` draws them with the young palms in the same multimeshes.
+A first try gave the young palms multimeshes of their own: +40 draw calls on the corniche, dropped.
+`WOW_OLD_PALMS=1` draws the old palm, for before and after. Shared file touched: `scenes/maps/city_map.gd`, one
+branch for the maghrebi style only.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Tripoli corniche_sea | 249 dc / 478k | 252 dc / 482k |
+| Tripoli corniche | 250 dc / 470k | 250 dc / 473k |
+| Tripoli corniche_side | 214 dc / 445k | 218 dc / 452k |
+| Tripoli blvd_kiosk | 244 dc / 513k | 247 dc / 518k |
+| Tripoli square_open (mean of two) | 175 dc / 447k | 191 dc / 454k |
+| Tripoli square_air (mean of two) | 176 dc / 371k | 181 dc / 373k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Young palms as the date palm models | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+

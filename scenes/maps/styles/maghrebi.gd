@@ -816,6 +816,7 @@ static func seafront(map: CityMap) -> Dictionary:
 	body.name = "Seafront"
 	body.set_meta("surface", 2)
 	map.add_child(body)
+	_young_palms.clear()
 	var tools := {}
 	var reach := map.area_half + SEA_REACH
 	for e: Array in map._deep_water:
@@ -894,6 +895,15 @@ static func seafront(map: CityMap) -> Dictionary:
 			map._detail_nodes.append(mi)
 			map.add_child(mi)
 	_props.clear()
+	# The squares' young palms as the street palms' models, smaller, in the street palms' own
+	# multimeshes (city_map.gd _street_props leaves them to be drawn here): no draws of their own.
+	if map.has_meta("palms_pending"):
+		var palms: Array[Transform3D] = map.get_meta("palms_pending")
+		map.remove_meta("palms_pending")
+		counts["young_palm_models"] = _young_palms.size()
+		palms.append_array(_young_palms)
+		map._draw_palms(palms)
+	_young_palms.clear()
 	return counts
 
 
@@ -1226,7 +1236,18 @@ static func _wall_within(map: CityMap, p: Vector2, r: float) -> bool:
 
 
 ## A young palm in a square planter: a ringed trunk and a crown of drooping fronds.
+## (Dec 14: the drawn one, seven flat fronds, read as a black star against the sky; where the street
+## palms' model is there, the palm is that model at 0.36 to 0.42 of its 11 m, drawn after the
+## seafront in the street palms' multimeshes. WOW_OLD_PALMS=1: the drawn one, for before/after.)
+const YOUNG_PALM_MODEL := "date_palm_01"  # (present: the street palms' models are; they choose 01 or 02 by place)
+static var _old_palms := OS.get_environment("WOW_OLD_PALMS") == "1"
+static var _young_palms: Array[Transform3D] = []
 static func _square_palm(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
+	if not _old_palms and not MapKit.bare and MapKit.mesh(YOUNG_PALM_MODEL) != null:
+		var s := 0.36 + float(hp % 7) / 100.0
+		var yaw := float(hp % 628) / 100.0
+		_young_palms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), _v3(at, OPEN_PLANTER.y)))
+		return
 	var tall := 3.2 + float(hp % 15) / 10.0
 	var foot := _v3(at, OPEN_PLANTER.y)
 	var top := foot + Vector3.UP * tall + Vector3(float(hp % 5 - 2), 0.0, float((hp / 5) % 5 - 2)) * 0.06
