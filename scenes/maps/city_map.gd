@@ -8444,7 +8444,7 @@ func _clutter() -> void:
 					body.add_child(col)
 					solid += 1
 	var cover_picks := {}
-	var cover := _square_cover(cover_picks, body)
+	var cover := _square_cover(cover_picks, body) + _pavement_cover(cover_picks, body)
 	props["cover"] = cover
 	solid += cover
 	var count := 0
@@ -8502,6 +8502,9 @@ const COVER_GROUPS := [
 ]
 func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 	var made := 0
+	# (The modern districts' open ground is wider, their squares and car parks bare: one spot in two
+	# there, part 15's measure, tools/cover_exposure.gd.)
+	var share := 2 if String(data.get("style", "")) == "gulf_modern" else 3
 	var half := play_half()
 	var x := _play_centre.x - half.x + COVER_STEP * 0.5
 	while x < _play_centre.x + half.x:
@@ -8510,37 +8513,112 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			var h := hash(Vector2i(roundi(x), roundi(z)))
 			var spot := Vector2(x, z) + Vector2(float(h % 300) / 100.0 - 1.5, float((h / 300) % 300) / 100.0 - 1.5)
 			z += COVER_STEP
-			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
+			if posmod(h / 90000, share) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
 				continue
 			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
 			var turn := float(posmod(h / 11, 628)) / 100.0
 			if String(data.get("style", "")) == "hijazi" and HijaziStyle.on_a_door_way(self, spot, Vector2(cos(turn), -sin(turn))):
 				continue
-			var basis := Basis(Vector3.UP, turn)
-			for piece: Array in group["pieces"]:
-				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
-				_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
-			for bx: Array in group["boxes"]:
-				var col := CollisionShape3D.new()
-				var box := BoxShape3D.new()
-				box.size = Vector3(bx[3], bx[4], bx[5])
-				col.shape = box
-				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
-				body.add_child(col)
-			_prop_spots.append(spot)
-			clutter_spots.append([spot, true])
-			cover_spots.append(spot)
-			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
-			for gx in range(-1, 2):
-				for gz in range(-1, 2):
-					var k2 := key + Vector2i(gx, gz)
-					if not _props_grid.has(k2):
-						_props_grid[k2] = []
-					(_props_grid[k2] as Array).append(spot)
+			_place_cover(picks, body, spot, group, turn)
 			made += 1
 		x += COVER_STEP
 	return made
 
+
+## One cover group `group` set down at `spot` turned by `turn`: its pieces into `picks`, its solid
+## boxes on `body`, and the spot kept for the props after it (_props_grid) and the bots.
+func _place_cover(picks: Dictionary, body: StaticBody3D, spot: Vector2, group: Dictionary, turn: float) -> void:
+	var basis := Basis(Vector3.UP, turn)
+	for piece: Array in group["pieces"]:
+		var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
+		_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
+	for bx: Array in group["boxes"]:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(bx[3], bx[4], bx[5])
+		col.shape = box
+		col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+		body.add_child(col)
+	_prop_spots.append(spot)
+	clutter_spots.append([spot, true])
+	cover_spots.append(spot)
+	var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+	for gx in range(-1, 2):
+		for gz in range(-1, 2):
+			var k2 := key + Vector2i(gx, gz)
+			if not _props_grid.has(k2):
+				_props_grid[k2] = []
+			(_props_grid[k2] as Array).append(spot)
+
+
+## The modern districts' pavements (part 15: a third of Abu Dhabi's open ground stood more than 12 m
+## from any cover, the old towns' a sixth): along every street PAVE_WIDE wide or more in the fighting
+## area, every PAVE_STEP metres, one side then the other, about one spot in two by its place, a pair
+## of the concrete barriers (as any Gulf city's roadworks and kerbs have them) on the pavement
+## PAVE_OFF beyond the carriageway's edge, turned along the street; where nothing is built within
+## PAVE_CLEAR (the walkway past it kept), off the other streets' lines, the doorways, the cars and
+## the props. Returns how many.
+const PAVE_WIDE := 10.0
+const PAVE_STEP := 24.0
+const PAVE_OFF := 2.4
+const PAVE_CLEAR := 3.0
+
+
+func _pavement_cover(picks: Dictionary, body: StaticBody3D) -> int:
+	if String(data.get("style", "")) != "gulf_modern":
+		return 0
+	var made := 0
+	var half := play_half()
+	var area := Rect2(_play_centre - half, half * 2.0)
+	var group: Dictionary = COVER_GROUPS[1]
+	for st: Dictionary in data["streets"]:
+		var w := float(st.get("width", 0.0))
+		if w < PAVE_WIDE:
+			continue
+		var pts: Array = st["pts"]
+		var side := 1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var seg := b - a
+			var length := seg.length()
+			if length < PAVE_STEP * 0.5:
+				continue
+			var along := seg / length
+			var across := Vector2(-along.y, along.x)
+			var t := PAVE_STEP * 0.5
+			while t < length - 4.0:
+				var on := a + along * t
+				t += PAVE_STEP
+				side = -side
+				var spot := on + across * side * (w * 0.5 + PAVE_OFF)
+				var h := hash(Vector2i(roundi(spot.x), roundi(spot.y)))
+				if posmod(h / 7919, 2) != 0 or not area.has_point(spot) or not _open_pavement(spot):
+					continue
+				_place_cover(picks, body, spot, group, -along.angle())
+				made += 1
+	return made
+
+
+func _open_pavement(p: Vector2) -> bool:
+	if _in_building(p) or _in_water(p) or _by_a_door(p) or _in_a_car(p, 2.5) or in_no_combat(Vector3(p.x, 0.0, p.y)):
+		return false
+	for k in 8:
+		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * PAVE_CLEAR):
+			return false
+	for q: Vector2 in _props_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+		if q.distance_to(p) < 4.0:
+			return false
+	# (Off every street's line but its own carriageway's edge: not across a side street's mouth.)
+	for st: Dictionary in data["streets"]:
+		var pts: Array = st["pts"]
+		var r := maxf(float(st.get("width", 6.0)) * 0.5 + 1.0, COVER_OFF_STREET)
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r:
+				return false
+	return true
 
 ## The concrete road barrier as it stands in the street: Poly Haven's scan (Concrete Road Barrier 02,
 ## CC0, 1.56 m long, 1.11 m high, 0.44 m thick), its light copy (tools/models/lite_mesh.gd: 1488

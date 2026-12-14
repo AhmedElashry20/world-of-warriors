@@ -338,3 +338,20 @@ func test_concrete_and_cladding() -> void:
 		if not String(b.get("name", "")).is_empty():
 			check(String(b.get("look", "")) not in ["concrete", "cladding"], "a named building keeps its finish (%s)" % b["name"])
 	check(int(seen.get("concrete", 0)) > 30 and int(seen.get("cladding", 0)) > 15, "Abu Dhabi has both: %s" % [seen])
+
+
+## The modern districts' open ground covered as the old towns' is: barriers on the wide streets'
+## pavements, off every street's line (the bots' routes), and the share of open ground more than
+## 12 m from any cover under a fifth (it was a third in Abu Dhabi; tools/cover_exposure.gd).
+func test_cover_on_open_ground() -> void:
+	var c := CityMap.new()
+	c.build("abudhabi", false)
+	check(c.cover_spots.size() > 150, "cover groups in the fighting area (%d; 94 before the pavements')" % c.cover_spots.size())
+	for s: Vector2 in c.cover_spots:
+		check(not c._near_street_line(s, CityMap.COVER_OFF_STREET) and not c._in_building(s), "a cover group off the streets' lines and out of the buildings at %s" % s)
+	var m: Dictionary = load("res://tools/cover_exposure.gd").measure(c)
+	check(float(m["over_12_m"]) < 20.0 and float(m["over_20_m"]) < 3.0, "Abu Dhabi's open ground near cover: %s" % [m])
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()
