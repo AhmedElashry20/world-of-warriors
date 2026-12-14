@@ -544,8 +544,8 @@ const PATCH_METRES := 4.2
 const PATCH_SHIFT := 0.07
 ## How far a patch goes to the stone (building.gdshader's `worn`, 1: all the way): the rest is the
 ## plaster's, so a patch's edge is a soft shift of shade, not a hard line.
-const PATCH_DEPTH := 0.45
-const CORAL := Vector3(1.2, 1.22, 1.2)
+const PATCH_DEPTH := 0.28
+const CORAL := Vector3(1.18, 1.22, 1.26)
 ## The plaster's own tint, a cream (it was Color(0.96, 0.94, 0.9), which with the house tones read pink;
 ## and Color(0.97, 0.94, 0.84) on the lime-washed plaster still read a cold lilac grey under the
 ## sky, 2026-12-13).
