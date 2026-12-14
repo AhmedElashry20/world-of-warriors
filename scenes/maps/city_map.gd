@@ -8801,6 +8801,27 @@ func indoors(pos: Vector3) -> bool:
 	return not space.intersect_ray(down).is_empty()
 
 
+## Whether `pos` stands on one of the open houses' rugs (clients, where they are laid): a step
+## there is soft and carries less far (Range._footsteps). Rugs looked up in RUG_CELL squares.
+const RUG_CELL := 8.0
+var _rug_grid := {}
+func on_rug(pos: Vector3) -> bool:
+	if _rugs.is_empty():
+		return false
+	if _rug_grid.is_empty():
+		for i in _rugs.size():
+			var o := _rugs[i].origin
+			# (A rug is at most 4.4 by 3 m: its half-diagonal reaches 2.7 m from its middle.)
+			for x in range(floori((o.x - 2.7) / RUG_CELL), floori((o.x + 2.7) / RUG_CELL) + 1):
+				for z in range(floori((o.z - 2.7) / RUG_CELL), floori((o.z + 2.7) / RUG_CELL) + 1):
+					(_rug_grid.get_or_add(Vector2i(x, z), []) as Array).append(i)
+	for i: int in _rug_grid.get(Vector2i(floori(pos.x / RUG_CELL), floori(pos.z / RUG_CELL)), []):
+		var l := _rugs[i].affine_inverse() * pos
+		if absf(l.x) <= 0.5 and absf(l.z) <= 0.5 and l.y > -0.3 and l.y < 0.8:
+			return true
+	return false
+
+
 func _in_building(p: Vector2) -> bool:
 	for e: Array in _near(p):
 		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):

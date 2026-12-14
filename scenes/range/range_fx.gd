@@ -1102,7 +1102,7 @@ func step(at: Vector3, ground: Variant, volume_db: float, indoor := false) -> vo
 	v.volume_db = volume_db + float(pick[2])
 	v.pitch_scale = randf_range(0.92, 1.08) * float(pick[1])
 	v.play()
-	var heard := "step_tile" if indoor else "step_" + name
+	var heard := "step_tile" if indoor and name != "rug" else "step_" + name
 	played[heard] = played.get(heard, 0) + 1
 
 
@@ -1283,6 +1283,8 @@ const STEP_GROUNDS := {
 	"rock": ["footstep_concrete_%03d", 5, 0.9, 0.0],
 	"water": ["footstep_water_%03d", 4, 1.0, -5.0],
 	"metal": ["footstep_metal_%03d", 8, 1.0, -1.0],
+	# A rug in a house: the grass's soft brush played lower and much quieter (a cue to creep).
+	"rug": ["footstep_grass_%03d", 6, 0.8, -9.0],
 }
 
 
@@ -1296,7 +1298,7 @@ static func step_ground(ground: Variant) -> String:
 
 ## The recording, pitch and dB offset of a step on `ground` (indoors: boots on tile).
 static func step_sound_for(ground: String, indoor := false) -> Array:
-	if indoor:
+	if indoor and ground != "rug":
 		return [step_sound(true, true), 1.0, 0.0]
 	var g: Array = STEP_GROUNDS[step_ground(ground)]
 	var n := int(g[1])
@@ -1305,7 +1307,7 @@ static func step_sound_for(ground: String, indoor := false) -> Array:
 
 ## Whether a step on `ground` kicks up dust, and how much of a sand step's (0..1).
 static func step_dust(ground: String) -> float:
-	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0, "metal": 0.0}.get(ground, 0.0) as float
+	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0, "metal": 0.0, "rug": 0.0}.get(ground, 0.0) as float
 
 
 ## Sound's speed in air (m/s), and the distance from which its delay is played (nearer, it is under

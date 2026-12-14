@@ -27,7 +27,11 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
   soldier's reload heard within 22 m and marked round the crosshair
   (`data/weapons/handling_sounds.json`); a grenade in the first seconds after spawn now draws its
   smoke at full size.
+- **Then:** steps on a house's rug are soft (-9 dB, lower) and marked round the crosshair from
+  under half as far (`CityMap.on_rug`, `Range.RUG_HEARD`). Checked: real weapon names never show
+  in the game (names in `localization/strings.csv` are invented; the catalog's "like" words and
+  model file names are internal only).
 - **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
   particles.
 - **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
-  `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4); net test: B hears A reload.
+  `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1); city test: rugs found under the feet; net test: B hears A reload.

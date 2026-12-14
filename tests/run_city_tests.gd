@@ -643,6 +643,17 @@ func _furniture_in_rooms(c: Node, name: String) -> void:
 	var n_r: int = (c._rugs as Array).size()
 	# (At least 5 cushions a house on average: Abu Dhabi has only 2 open houses.)
 	check(n_c >= (c.entered as Array).size() * 5 and outside == 0 and by_door == 0, "%s: the open houses are furnished (%d cushions, %d rugs in %d houses; %d corners outside a house, %d cushions by a doorway)" % [name, n_c, n_r, (c.entered as Array).size(), outside, by_door])
+	# Steps on a rug are soft (Range._footsteps): standing in a rug's middle is on it, a metre past
+	# its end is not.
+	if n_r > 0:
+		c._rug_grid.clear()
+		var on := 0
+		var off := 0
+		for i in mini(n_r, 40):
+			var r: Transform3D = c._rugs[i]
+			on += int(c.on_rug(r.origin + Vector3.UP * 0.05))
+			off += int(c.on_rug(r * Vector3(0.5, 0, 0) + r.basis.x.normalized() * 1.0 + Vector3.UP * 0.05))
+		check(on == mini(n_r, 40) and off == 0, "%s: a step on a rug is known (%d of %d middles on, %d points past the end)" % [name, on, mini(n_r, 40), off])
 
 
 ## The third-person camera by a house: with the player's back to an open house's wall it stays on

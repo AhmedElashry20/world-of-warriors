@@ -495,6 +495,8 @@ var sound_marks := {}
 ## How far an enemy's steps are heard, by how they move (sprinting, walking, crouched, prone), and
 ## a shot.
 const STEPS_HEARD := {2.0: 32.0, -3.0: 22.0, -8.0: 12.0, -14.0: 6.0}
+## A step on a rug carries this share as far (RangeFx.STEP_GROUNDS "rug").
+const RUG_HEARD := 0.45
 const SHOT_HEARD := 120.0
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
@@ -7606,6 +7608,8 @@ func _footsteps() -> void:
 		s[1] -= stride
 		var on := _ground_name(pos)
 		var indoor := _indoors(pos)
+		if indoor and map is CityMap and (map as CityMap).on_rug(pos):
+			on = "rug"
 		# Running in sand kicks a little of it up (less on gravel, rock and grass, none on stone, road or in water).
 		var kick := RangeFx.step_dust(on)
 		if kick > 0.0 and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
@@ -7616,7 +7620,7 @@ func _footsteps() -> void:
 		if p == local_player:
 			db -= 18.0
 		else:
-			_heard(id, pos, 0, float(STEPS_HEARD.get(db, 20.0)))
+			_heard(id, pos, 0, float(STEPS_HEARD.get(db, 20.0)) * (RUG_HEARD if on == "rug" else 1.0))
 		_fx.step(pos, on, db, indoor)
 
 
