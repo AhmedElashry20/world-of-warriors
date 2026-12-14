@@ -1,6 +1,6 @@
 class_name HudPerf
 extends Control
-## The performance box (Settings.perf_stats, off by default): a small box in the top-left corner
+## The performance box (Settings.perf_stats, on by default since v21): a small box in the top-left corner
 ## with the frame rate (green, amber or red), the time a frame takes on average and the slowest
 ## frame of the last half second (a hitch shows there even when the average is fine), and the
 ## draw calls. Read twice a second, so the numbers can be read on the owner's own phone; it costs

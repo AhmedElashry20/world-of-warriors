@@ -1385,3 +1385,4 @@ settings.view,Match view,منظور اللعب
 settings.view_hint,How a match starts; the view button in the match still switches it,المنظور اللي الماتش بيبدأ بيه، وزرار المنظور جوه الماتش بيغيّره برضه
 settings.view_third,Third person,من ورا الكتف
 settings.view_first,First person,من العين
+boarding.skip,Skip,تخطّي

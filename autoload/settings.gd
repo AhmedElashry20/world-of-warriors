@@ -43,7 +43,9 @@ var shadows: bool = true
 var screen_shake: bool = true
 ## The game's cost shown in the top line during a match (frame time, draw calls, triangles,
 ## video memory), so the numbers on a phone can be read off and reported.
-var perf_stats: bool = false
+## (On by default from v21, Dec 14: the owner could not find it, and his phone's numbers are what
+## the work waits on. Kept under a new name, so an earlier "off" from before does not hide it.)
+var perf_stats: bool = true
 ## The ping (signal bars and ms) in the top-left corner during a match, as PUBG Mobile keeps it.
 var ping_shown: bool = true
 ## Marks round the crosshair for enemies heard (direction only), for those without headphones.
@@ -198,7 +200,7 @@ func load_settings() -> void:
 		max_fps = 0
 	shadows = cf.get_value("video", "shadows", shadows) == true
 	screen_shake = cf.get_value("video", "screen_shake", screen_shake) == true
-	perf_stats = cf.get_value("video", "perf_stats", perf_stats) == true
+	perf_stats = cf.get_value("video", "perf_box", perf_stats) == true
 	ping_shown = cf.get_value("video", "ping_shown", ping_shown) == true
 	sound_marks = cf.get_value("audio", "sound_marks", sound_marks) == true
 	third_person = cf.get_value("controls", "third_person", third_person) == true
@@ -276,7 +278,7 @@ func save_settings() -> void:
 	cf.set_value("video", "max_fps", max_fps)
 	cf.set_value("video", "shadows", shadows)
 	cf.set_value("video", "screen_shake", screen_shake)
-	cf.set_value("video", "perf_stats", perf_stats)
+	cf.set_value("video", "perf_box", perf_stats)
 	cf.set_value("video", "ping_shown", ping_shown)
 	cf.set_value("audio", "sound_marks", sound_marks)
 	cf.set_value("controls", "third_person", third_person)

@@ -193,6 +193,15 @@ func _build() -> void:
 		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
 
+	# The performance box (Settings.perf_stats) in the lobby too, at the top in the middle over the
+	# soldier (the owner, Dec 14: "مفيش ارقام": the numbers to read on his phone from the start).
+	var perf := HudPerf.new()
+	add_child(perf)
+	var centre_perf := func() -> void: perf.position = Vector2(roundf((size.x - perf.size.x) * 0.5), 14.0)
+	resized.connect(centre_perf)
+	perf.resized.connect(centre_perf)
+	centre_perf.call_deferred()
+
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
 	# pushed the modes off the screen.
 	# The lobby dimmed behind an open panel (PUBG's), and a tap on the dim shuts it (as the phone's
@@ -1466,7 +1475,12 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		lines["mode"] = tr("mode.war") + " · " + tr(WarCampaign.title_key(war_chapter))
 		# The chapter's briefing on the loading screen (WarBriefCard): its story and objective.
 		lines["brief"] = {"city": String(city_names(map)[0]), "chapter": war_chapter, "won": WarCampaign.won_in(Settings.war_progress, map)}
-	GameState.go_loading(GameState.RANGE, lines)
+	# The battle (the plane, the drop): the squad boards the plane first, then the loading screen
+	# (GameState.go_boarding; straight to it while there is no boarding scene).
+	if match_mode == "op":
+		GameState.go_boarding(GameState.RANGE, lines)
+	else:
+		GameState.go_loading(GameState.RANGE, lines)
 
 
 func _show_slots(mode: String) -> void:
