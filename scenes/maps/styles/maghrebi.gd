@@ -2263,3 +2263,53 @@ static func _flat_tri(map: CityMap, st: SurfaceTool, a: Vector2, b: Vector2, c: 
 		map._tri(st, _v3(a, y), _v3(b, y), _v3(c, y), col)
 	else:
 		map._tri(st, _v3(a, y), _v3(c, y), _v3(b, y), col)
+
+
+## A car park car past its light shape's range: two boxes, body and cabin (20 triangles against the
+## light shape's 1600), painted by the instance colour. Without them a car on the low tier was gone past
+## LOT_FAR_LOW yet still stopped shots and men; on every tier, past LOT_FAR.
+## (In 60 m squares: in 20 m ones the boxes were 40 more draw calls from inside Tripoli's car park.)
+const FAR_CAR_CELL := 60.0
+static var _far_cars := {}
+static func far_car(pickup: bool) -> ArrayMesh:
+	if _far_cars.has(pickup):
+		return _far_cars[pickup]
+	var hx := 1.04 if pickup else 0.99
+	var hz := 2.6 if pickup else 2.3
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_far_box(st, Vector3(-hx, 0.18, -hz), Vector3(hx, 0.86 if pickup else 0.8, hz), Color.WHITE)
+	var glass := Color(0.22, 0.24, 0.26)
+	if pickup:
+		_far_box(st, Vector3(-hx + 0.08, 0.86, -0.2), Vector3(hx - 0.08, 1.7, 1.3), glass)
+	else:
+		_far_box(st, Vector3(-hx + 0.14, 0.8, -1.1), Vector3(hx - 0.14, 1.42, 1.0), glass)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.45
+	st.set_material(mat)
+	var mesh := st.commit()
+	_far_cars[pickup] = mesh
+	return mesh
+
+
+## A box's four sides and top (the ground hides its bottom), facing out (Godot's front faces are
+## clockwise).
+static func _far_box(st: SurfaceTool, lo: Vector3, hi: Vector3, col: Color) -> void:
+	var c := [Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z),
+		Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]
+	for f: Array in [[4, 7, 6, 5], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]:
+		var a: Vector3 = c[f[0]]
+		var b: Vector3 = c[f[1]]
+		var d: Vector3 = c[f[2]]
+		var e: Vector3 = c[f[3]]
+		var mid := (a + b + d + e) * 0.25
+		var out := mid - (lo + hi) * 0.5
+		var n := (b - a).cross(d - a).normalized()
+		var flip := n.dot(out) < 0.0
+		if flip:
+			n = -n
+		st.set_color(col)
+		st.set_normal(n)
+		for v: Vector3 in ([a, b, d, a, d, e] if flip else [a, d, b, a, e, d]):
+			st.add_vertex(v)

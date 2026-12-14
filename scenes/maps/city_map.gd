@@ -9062,6 +9062,9 @@ func _parked_cars() -> void:
 			_instances(CarModel.parked_pickup_mesh(), lot_pickups, shade, true, 0.0, lot_pickup_cols, cell, near)
 		_instances(CarModel.parked_mesh(), lot_sedans, far, false, 0.0, lot_sedan_cols, CAR_CELL, shade)
 		_instances(CarModel.parked_pickup_mesh(), lot_pickups, far, false, 0.0, lot_pickup_cols, CAR_CELL, shade)
+		# (Past that, two boxes each to the streets' car_far: a car not drawn still stops shots.)
+		_instances(MaghrebiStyle.far_car(false), lot_sedans, car_far, false, 0.0, lot_sedan_cols, MaghrebiStyle.FAR_CAR_CELL, far)
+		_instances(MaghrebiStyle.far_car(true), lot_pickups, car_far, false, 0.0, lot_pickup_cols, MaghrebiStyle.FAR_CAR_CELL, far)
 
 
 ## The real cars are drawn this near (metres); beyond, the light shapes.

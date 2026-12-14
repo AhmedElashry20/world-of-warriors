@@ -598,3 +598,26 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 | Lighter lot cars on low | TESTING (cloud), NOT VERIFIED on phone |
 | Lot cars drawn only to 50 m on low (their collision stays) | OPEN trade-off, see M12 |
 | Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 7b: far car park cars drawn as boxes (2026-12-14)
+
+Part 7 left lot cars on the low tier undrawn past 50 m while they still stopped shots and men (M12), and on
+every tier past 110 m. Now each lot car past its light shape's range is drawn to the streets' `car_far` (160 m)
+as two boxes, body and cabin, painted by its instance colour (`MaghrebiStyle.far_car`: 20 triangles against the
+light shape's 1600, no shadow), in 60 m squares (in 20 m squares they cost 40 more draw calls from inside
+Tripoli's car park).
+
+Measurements (cloud, 1280x720, software GL; before = no car parks, `WOW_OLD_PLAZAS=1`):
+
+| View | Low: before | Low: part 7 | Low: now | Medium: before | Medium: now |
+|---|---|---|---|---|---|
+| Tripoli square_open | 140 dc / 371.1k | 164 dc / 441.2k | 170 dc / 442.4k | 212 dc / 530.4k | 245 dc / 667.2k |
+| Tripoli square_air | 153 dc / 366.5k | 166 dc / 370.8k | 169 dc / 364.0k | 233 dc / 489.9k | 241 dc / 506.2k |
+
+All views stay under the 380 draw-call street-view target.
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Far car park cars drawn as boxes | TESTING (cloud), NOT VERIFIED on phone |
