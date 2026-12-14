@@ -127,6 +127,8 @@ func _soldier(e: Dictionary) -> Node3D:
 
 
 func _build() -> void:
+	# The whole screen: as the current scene itself (GameState.go_boarding) it has no parent to size it.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view = SubViewport.new()
