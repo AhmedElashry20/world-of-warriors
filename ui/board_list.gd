@@ -9,11 +9,18 @@ const COL_W := 64.0
 const RANK_W := 26.0
 const ROW_H := 27.0
 const YOU := Color(0.886, 0.69, 0.29)
+const HEAD_H := 21.0
+const ROW_GAP := 2.0
+const PAD := 8.0
+const SEP := 6.0
+const BODY := 18
+const CAPTION := 15
 
 var color := Color.WHITE
 var _name: Label
 var _score: Label
-var _rows: VBoxContainer
+var _list: Control
+var _data: Array = []
 
 
 static func make(team_key: String, team_color: Color) -> BoardList:
@@ -44,72 +51,101 @@ func _build(team_key: String) -> void:
 	bar.color = Color(color, 0.75)
 	bar.custom_minimum_size.y = 2
 	add_child(bar)
-	add_child(_row(["#", "match.name", "match.score", "match.kills", "match.deaths"], true, false, 0))
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 2)
-	add_child(_rows)
+	# The column names and the rows: one control that draws them all (part 49), in passes, every
+	# stripe first, then the plain words, then the bold ones, so the phone draws a list in a few
+	# calls. As a panel and five labels a row, the open board cost about 75 draw calls.
+	_list = Control.new()
+	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list.draw.connect(_draw_list)
+	_list.resized.connect(_list.queue_redraw)
+	add_child(_list)
+	_list.custom_minimum_size.y = HEAD_H
 
 
 ## The rows: each {"name", "score", "kills", "deaths", "me"}, best first; `team_score` over them.
 func fill(rows: Array, team_score: int) -> void:
 	_score.text = Loc.num(team_score)
-	for c in _rows.get_children():
-		_rows.remove_child(c)
-		c.queue_free()
-	for i in rows.size():
-		var r: Dictionary = rows[i]
-		_rows.add_child(_row([Loc.num(i + 1), String(r["name"]), Loc.num(r["score"]), Loc.num(r["kills"]), Loc.num(r["deaths"])], false, bool(r.get("me", false)), i))
+	_data = rows.duplicate()
+	_list.custom_minimum_size.y = HEAD_H + rows.size() * (ROW_H + ROW_GAP)
+	_list.queue_redraw()
 
 
 func row_count() -> int:
-	return _rows.get_child_count()
+	return _data.size()
 
 
-func _row(cells: Array, heads: bool, me: bool, i: int) -> Control:
+## How row `i` looks: its stripe's colour and whether it has the gold strip (your own).
+func row_look(i: int) -> Dictionary:
+	var me := bool(_data[i].get("me", false))
+	if me:
+		return {"fill": Color(YOU, 0.2), "strip": true}
+	return {"fill": Color(1, 1, 1, 0.07 if i % 2 == 0 else 0.03), "strip": false}
+
+
+## The cells of a row, left to right in English (mirrored in Arabic): [x, width] for the place,
+## the name and the three numbers.
+static func cells(w: float) -> Array:
+	var name_w := maxf(w - 2.0 * PAD - RANK_W - 3.0 * COL_W - 4.0 * SEP, 40.0)
+	var out: Array = [[PAD, RANK_W], [PAD + RANK_W + SEP, name_w]]
+	var x := PAD + RANK_W + SEP + name_w + SEP
+	for k in 3:
+		out.append([x, COL_W])
+		x += COL_W + SEP
+	return out
+
+
+func _draw_list() -> void:
 	var rtl := Loc.is_rtl()
-	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	if heads:
-		sb.bg_color = Color(0, 0, 0, 0)
-	elif me:
-		sb.bg_color = Color(YOU, 0.2)
-		sb.border_color = YOU
-		if rtl:
-			sb.border_width_right = 3
-		else:
-			sb.border_width_left = 3
-	else:
-		sb.bg_color = Color(1, 1, 1, 0.07 if i % 2 == 0 else 0.03)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 2
-	box.add_theme_stylebox_override("panel", sb)
-	box.custom_minimum_size.y = 18.0 if heads else ROW_H
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 6)
-	box.add_child(line)
-	for j in cells.size():
-		var l := UIKit.label(String(cells[j]), &"Caption" if heads else &"Body", heads and j > 0)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		if heads:
-			l.modulate.a = 0.6
-		if j == 0:
-			l.custom_minimum_size.x = RANK_W
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			if not heads:
-				l.add_theme_color_override("font_color", YOU if me else Color(1, 1, 1, 0.55))
-		elif j == 1:
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			l.clip_text = true
-			if me and not heads:
-				l.add_theme_color_override("font_color", YOU)
-				l.add_theme_font_override("font", UITheme.font(true))
-		else:
-			l.custom_minimum_size.x = COL_W
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			if j == 2 and not heads:
-				l.add_theme_font_override("font", UITheme.font(true))
-		line.add_child(l)
-	return box
+	var w := _list.size.x
+	var font := UITheme.font()
+	var bold := UITheme.font(true)
+	var cs := cells(w)
+	var at := func(k: int) -> Vector2:
+		var c: Array = cs[k]
+		return Vector2(w - float(c[0]) - float(c[1]) if rtl else float(c[0]), float(c[1]))
+	var plain: Array = []
+	var strong: Array = []
+	# The column names.
+	var heads := ["#", tr("match.name"), tr("match.score"), tr("match.kills"), tr("match.deaths")]
+	for k in heads.size():
+		var x: Vector2 = at.call(k)
+		plain.append([heads[k], Rect2(x.x, 0, x.y, HEAD_H), CAPTION, Color(UITheme.MUTED, 0.6), HORIZONTAL_ALIGNMENT_CENTER if k != 1 else _start(rtl)])
+	# The stripes.
+	for i in _data.size():
+		var y := HEAD_H + i * (ROW_H + ROW_GAP)
+		var look := row_look(i)
+		_list.draw_rect(Rect2(0, y, w, ROW_H), look["fill"])
+		if look["strip"]:
+			_list.draw_rect(Rect2(w - 3.0 if rtl else 0.0, y, 3.0, ROW_H), YOU)
+		var r: Dictionary = _data[i]
+		var me := bool(r.get("me", false))
+		var x0: Vector2 = at.call(0)
+		plain.append([Loc.num(i + 1), Rect2(x0.x, y, x0.y, ROW_H), BODY, YOU if me else Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER])
+		var x1: Vector2 = at.call(1)
+		(strong if me else plain).append([String(r["name"]), Rect2(x1.x, y, x1.y, ROW_H), BODY, YOU if me else UITheme.INK, _start(rtl)])
+		var nums := [Loc.num(r["score"]), Loc.num(r["kills"]), Loc.num(r["deaths"])]
+		for k in 3:
+			var xk: Vector2 = at.call(2 + k)
+			(strong if k == 0 else plain).append([nums[k], Rect2(xk.x, y, xk.y, ROW_H), BODY, UITheme.INK, HORIZONTAL_ALIGNMENT_CENTER])
+	for item: Array in plain:
+		_word(font, item)
+	for item: Array in strong:
+		_word(bold, item)
+
+
+func _start(rtl: bool) -> HorizontalAlignment:
+	return HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT
+
+
+## One word in its cell [text, rect, size, colour, alignment], centred on the line, cut with an
+## ellipsis when longer than the cell (a long name).
+func _word(font: Font, item: Array) -> void:
+	var text: String = item[0]
+	var box: Rect2 = item[1]
+	var fs: int = item[2]
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x:
+		while text.length() > 1 and font.get_string_size(text + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > box.size.x:
+			text = text.left(text.length() - 1)
+		text += "…"
+	var base := box.position.y + (box.size.y - font.get_height(fs)) * 0.5 + font.get_ascent(fs)
+	_list.draw_string(font, Vector2(box.position.x, base), text, item[4], box.size.x, fs, item[3])

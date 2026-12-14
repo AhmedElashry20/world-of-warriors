@@ -309,5 +309,6 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
 | Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
 | Kill notice and kill feed (phase 11) | IMPLEMENTED, TESTING | part 47; phone NOT VERIFIED |
+| Scoreboard rows drawn as one list (draw calls) | IMPLEMENTED, TESTING | part 49: board open 2D ~151 to 97, results 134 to 93; phone NOT VERIFIED |
 | Screen sizes 16:9 and 4:3 (touch editor, weapon bar, goal line, buttons under the scoreboard) | IMPLEMENTED, TESTING | part 48; cloud shots at 1600x720, 1280x720, 1024x768; phone and tablet NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | IMPLEMENTED, TESTING | part 48: bar and tune panel clear at 20:9, 16:9, 4:3; numbers box at the foot; tablet NOT VERIFIED |

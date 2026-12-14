@@ -30,13 +30,21 @@ func test_score_in_the_header() -> void:
 func test_your_row_is_marked() -> void:
 	var l := BoardList.make("match.friend", Color.CYAN)
 	l.fill(_rows(3, 1), 0)
-	var mine: PanelContainer = l._rows.get_child(1)
-	var other: PanelContainer = l._rows.get_child(0)
-	var sb_me: StyleBoxFlat = mine.get_theme_stylebox("panel")
-	var sb_other: StyleBoxFlat = other.get_theme_stylebox("panel")
-	check(sb_me.border_width_left + sb_me.border_width_right == 3, "your row: a gold strip")
-	check(sb_other.border_width_left + sb_other.border_width_right == 0, "the others: none")
+	check(l.row_look(1)["strip"], "your row: a gold strip")
+	check(not l.row_look(0)["strip"] and not l.row_look(2)["strip"], "the others: none")
+	l.fill(_rows(3), 0)
+	check(l.row_look(0)["fill"].a > l.row_look(1)["fill"].a, "every other row a little lighter")
 	l.free()
+
+
+func test_cells_fit_the_width() -> void:
+	var cs := BoardList.cells(340.0)
+	check_eq(cs.size(), 5, "place, name and three numbers")
+	var last: Array = cs[4]
+	check(float(last[0]) + float(last[1]) <= 340.0 - BoardList.PAD + 0.01, "the last number inside the row")
+	check(float(cs[1][1]) >= 40.0, "the name keeps room")
+	var grows := BoardList.cells(500.0)
+	check(float(grows[1][1]) > float(cs[1][1]), "a wider list gives the name the room")
 
 
 func test_stat_tile() -> void:
