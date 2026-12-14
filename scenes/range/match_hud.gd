@@ -14,6 +14,8 @@ const SQUAD := Color("e8b84a")
 const TALK_SHOWN := 300
 const FEED_TIME := 6.0
 const FEED_MAX := 5
+## A new kill line's fade and slide in, seconds.
+const FEED_IN := 0.18
 ## Teammate markers fade out beyond this distance.
 const MARKER_RANGE := 60.0
 
@@ -28,6 +30,9 @@ var _flags_row: HBoxContainer
 ## Hardpoint: who holds the zone and when it moves.
 var _hp_line: Label
 var _feed: VBoxContainer
+## Your own kill under the crosshair (part 47), and your kills this match as it counts them.
+var _kill_banner: KillBanner
+var _my_kills := 0
 var _board: Control
 var _ending: TextureRect
 var _ending_sound: AudioStreamPlayer
@@ -41,7 +46,10 @@ var _board_sub: Label
 var _board_me: Label
 var _board_buttons: HBoxContainer
 var _board_next: Label
-var _board_lists: Array[GridContainer] = []
+var _board_lists: Array[BoardList] = []
+## Your match at the end as tiles (kills, deaths, score, experience; part 46).
+var _board_stats: HBoxContainer
+var _title_rules: Array[ColorRect] = []
 var _stage_box: VBoxContainer
 var _stage_names: HBoxContainer
 var _stage: LobbyStage
@@ -193,6 +201,8 @@ func _ready() -> void:
 	_feed.offset_top = 112
 	_feed.offset_left = 20
 	add_child(_feed)
+	_kill_banner = KillBanner.make()
+	add_child(_kill_banner)
 
 	# Behind the results: the owner's video of the end (soldiers raising their rifles on a rooftop
 	# for a win, smoke settling over a ruined street for a defeat), once, then its last picture.
@@ -211,16 +221,34 @@ func _ready() -> void:
 	add_child(UIKit.full_rect(_board))
 	var panel := UIKit.panel()
 	_board.add_child(panel)
-	var box := UIKit.vbox(10)
+	var box := UIKit.vbox(6)
 	panel.add_child(box)
+	# The title between two thin lines in its colour at the end (part 46), as a banner.
+	var title_row := UIKit.hbox(16)
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(title_row)
 	_board_title = UIKit.label("", &"Heading", false)
 	_board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_board_title)
+	for i in 2:
+		var rule := ColorRect.new()
+		rule.custom_minimum_size = Vector2(110, 2)
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rule.visible = false
+		title_row.add_child(rule)
+		_title_rules.append(rule)
+		if i == 0:
+			title_row.add_child(_board_title)
 	# Big, in the result's colour (as the phone shooters' end screens).
 	_board_title.add_theme_font_size_override("font_size", 44)
 	_board_me = UIKit.label("", &"Heading", false)
 	_board_me.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# (Kept for its words, read by the tools; the tiles under it show them.)
+	_board_me.visible = false
 	box.add_child(_board_me)
+	_board_stats = UIKit.hbox(8)
+	_board_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	_board_stats.visible = false
+	box.add_child(_board_stats)
 	_board_sub = UIKit.label("", &"Body", false)
 	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
@@ -239,18 +267,11 @@ func _ready() -> void:
 	var cols := UIKit.hbox(36)
 	_board_cols = cols
 	box.add_child(cols)
+	# Each team a list of striped rows under its name and score (BoardList; part 46).
 	for team_color in [FRIEND, ENEMY]:
-		var col := UIKit.vbox(6)
-		col.custom_minimum_size.x = 320
-		cols.add_child(col)
-		var head := UIKit.label("match.your_team" if team_color == FRIEND else "match.enemy_team", &"Caption")
-		head.add_theme_color_override("font_color", team_color)
-		col.add_child(head)
-		var grid := GridContainer.new()
-		grid.columns = 4
-		grid.add_theme_constant_override("h_separation", 18)
-		col.add_child(grid)
-		_board_lists.append(grid)
+		var list := BoardList.make("match.your_team" if team_color == FRIEND else "match.enemy_team", team_color)
+		cols.add_child(list)
+		_board_lists.append(list)
 	# Under the teams at the end: when the next match starts, and the way out.
 	_board_next = UIKit.label("", &"Caption", false)
 	_board_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -275,6 +296,7 @@ func _ready() -> void:
 ## The names' row is kept out of the tree between results (taken off the stage, re-added): if the
 ## match is left meanwhile it is freed here (it leaked at every exit, "1 RID of type CanvasItem").
 func _exit_tree() -> void:
+	_hide_world(false)
 	if _stage_names and not _stage_names.is_inside_tree():
 		_stage_names.free()
 		_stage_names = null
@@ -394,10 +416,15 @@ func _process_timed(dt: float) -> void:
 				var map: Node = session.get("map")
 				name_label.text = (map as CityMap).place_name(spot, TranslationServer.get_locale().begins_with("ar")) if map is CityMap else ""
 	_fit_feed()
+	if m.phase != TdmMatch.Phase.PLAYING:
+		_my_kills = 0
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)
-		e.modulate.a = clampf(left, 0.0, 1.0)
+		# Fading in over its first moment (part 47), out over its last second.
+		var age: float = float(e.get_meta("age", FEED_IN)) + dt
+		e.set_meta("age", age)
+		e.modulate.a = minf(clampf(left, 0.0, 1.0), clampf(age / FEED_IN, 0.0, 1.0))
 		if left <= 0.0:
 			e.queue_free()
 	# (The results wait for the final killcam.)
@@ -441,6 +468,7 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 			_ending.visible = false
 			_ending_sound.stop()
 		_ending_clip = ""
+		_hide_world(false)
 		return
 	if _ending_clip == "":
 		_ending_clip = "none" if m.winner == TdmMatch.DRAW else ("win" if m.winner == mine else "lose")
@@ -460,6 +488,17 @@ func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
 		if ResourceLoader.exists(path):
 			_ending.texture = load(path)
 			_ending.visible = true
+	# The end's picture covers the whole screen, opaque: the match world behind it is not drawn
+	# (part 46: about 650 of the end screen's 1,050 draw calls went to a world nobody saw).
+	_hide_world(_ending.visible and _ending.texture != null)
+
+
+## The match's own 3D off while something opaque covers the whole screen, back on after; the
+## results' squad stage is its own viewport and keeps drawing.
+func _hide_world(on: bool) -> void:
+	var vp := get_viewport()
+	if vp and vp.disable_3d != on:
+		vp.disable_3d = on
 
 
 ## The card over the game when your squad is out: your place big, out of how many, what came of
@@ -636,6 +675,11 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	if m == null:
 		return
 	var mine := m.team_of(_me())
+	if killer == _me() and victim != killer and m.enemies(killer, victim):
+		# (A client's table can come a moment after the kill: never fewer than one more.)
+		var listed: int = m.stats[_me()][0] if m.stats.has(_me()) else 0
+		_my_kills = maxi(_my_kills + 1, listed)
+		_kill_banner.show_kill(display_name(victim), _my_kills, head)
 	var row := UIKit.hbox(6)
 	# Killer, what it was made with, victim (a headshot marked after the weapon); right to left
 	# in Arabic, the muzzle pointing at the victim.
@@ -666,12 +710,24 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	strip.add_theme_stylebox_override("panel", feed_style(killer == _me() and killer != victim))
 	strip.set_meta("left", FEED_TIME)
+	strip.set_meta("age", 0.0)
 	strip.add_child(row)
 	_feed.add_child(strip)
+	_slide_in(strip)
 	while _feed.get_child_count() > FEED_MAX:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)
 		old.queue_free()
+
+
+## A new line slides in from the screen's edge (part 47), once the list has placed it.
+func _slide_in(strip: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(strip) or not strip.is_inside_tree():
+		return
+	var to := strip.position.x
+	strip.position.x = to - 28.0 * size.y / 720.0
+	strip.create_tween().tween_property(strip, "position:x", to, FEED_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## Challenges finished in this match: a gold line each in the feed, with the stars they paid.
@@ -782,6 +838,7 @@ func _draw_score() -> void:
 			d.call()
 		_top_later.clear()
 		return
+	_top_later.clear()
 	var s := size.y / 720.0
 	var font := UITheme.font(true)
 	var at := Vector2(20, 42) * s
@@ -791,8 +848,8 @@ func _draw_score() -> void:
 		var col := FRIEND if k == 0 else ENEMY
 		var n: int = _score[k]
 		var fs := int(20 * s)
-		_score_panel.draw_string_outline(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col))
 		var bx := at.x + 40.0 * s
 		var bar := Rect2(bx, y + 8.0 * s, bar_w, 6.0 * s)
 		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
@@ -800,14 +857,18 @@ func _draw_score() -> void:
 		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar_w * clampf(float(n) / maxf(of, 1.0), 0.0, 1.0), bar.size.y)), col)
 	# The score to win at the bars' end, the clock under them.
 	var cap := int(13 * s)
-	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))
-	_score_panel.draw_string_outline(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
-	_score_panel.draw_string(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE)
+	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75)))
+	_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
+	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE))
 	if _left_line != "":
 		var lx := at.x + 56.0 * s
-		_score_panel.draw_string_outline(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45))
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45)))
 	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
+	# The words after every bar (part 46: a word between two bars broke the batch, 17 draw calls).
+	for d: Callable in _top_later:
+		d.call()
+	_top_later.clear()
 
 
 ## A combat operation's top of the screen, from this tick's state: the squad (you first, then
@@ -1096,8 +1157,8 @@ func _draw_team(at: Vector2, s: float) -> void:
 		var y := at.y + row * 22.0 * s
 		var state := team_state(p.alive, p.knocked, p.hp)
 		var name_col := FRIEND if state != "down" else Color(1, 1, 1, 0.4)
-		_score_panel.draw_string_outline(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), int(3 * s), Color(0, 0, 0, 0.6))
-		_score_panel.draw_string(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), name_col)
+		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), int(3 * s), Color(0, 0, 0, 0.6)))
+		_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), name_col))
 		var bar := Rect2(at.x, y + 13.0 * s, w, 4.0 * s)
 		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
 		var col := Color(0.92, 0.9, 0.85)
@@ -1143,10 +1204,25 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 	else:
 		_board_title.text = tr("match.title")
 		_board_title.remove_theme_color_override("font_color")
-	_board_me.visible = at_end and m.stats.has(_me()) and not op_end
-	if _board_me.visible:
+	for rule in _title_rules:
+		rule.visible = at_end
+		rule.color = _board_title.get_theme_color("font_color")
+	var you_shown := at_end and m.stats.has(_me()) and not op_end
+	_board_stats.visible = you_shown
+	if you_shown:
 		var st: Array = m.stats[_me()]
 		_board_me.text = Loc.fmt("match.you_did", {"k": st[0], "d": st[1], "s": st[2]})
+		var xp_now: int = session.get("last_match_xp") if session.get("last_match_xp") != null else -1
+		var want := [st[0], st[1], st[2], xp_now]
+		if _board_stats.get_meta("shown", []) != want:
+			_board_stats.set_meta("shown", want)
+			for c in _board_stats.get_children():
+				c.queue_free()
+			_board_stats.add_child(StatTile.make(Loc.num(st[0]), "match.kills"))
+			_board_stats.add_child(StatTile.make(Loc.num(st[1]), "match.deaths"))
+			_board_stats.add_child(StatTile.make(Loc.num(st[2]), "match.score"))
+			if xp_now >= 0:
+				_board_stats.add_child(StatTile.make("+" + Loc.num(xp_now), "match.xp_short", true))
 	_board_next.visible = at_end
 	_board_buttons.visible = at_end
 	_show_stage(m, mine, at_end)
@@ -1167,39 +1243,37 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 				line += "   ·   " + Loc.fmt("match.your_place", {"place": place, "of": all.size(), "n": m.stats[_me()][2]})
 			var xp: int = session.get("last_match_xp")
 			if xp >= 0:
-				line += "\n" + Loc.fmt("match.xp", {"n": xp})
+				# (The experience is on its tile in a team match: the line keeps the level.)
+				var more: Array = []
+				if op_end:
+					more.append(Loc.fmt("match.xp", {"n": xp}))
 				var ch: CharacterData = GameState.character
 				if ch:
-					line += "   ·   " + Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))})
+					more.append(Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))}))
 					if int(session.get("last_match_levels")) > 0:
-						line += "   ·   " + tr("match.level_up")
+						more.append(tr("match.level_up"))
+				# (No empty second line when there is nothing to put on it.)
+				if not more.is_empty():
+					line += "\n" + "   ·   ".join(PackedStringArray(more))
 			# The war: the chapter won, or the city freed (Range._war_won).
 			var war := String(session.get("war_result")) if session.get("war_result") != null else ""
 			if war != "":
 				line = war + "\n" + line
 			_board_sub.text = line
 	for i in 2:
-		var grid := _board_lists[i]
-		for c in grid.get_children():
-			grid.remove_child(c)
-			c.queue_free()
 		var team := mine if i == 0 else 1 - mine
 		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == team)
 		# Best score first, as Call of Duty orders it.
 		ids.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
-		for key in ["match.name", "match.score", "match.kills", "match.deaths"]:
-			var h := UIKit.label(key, &"Caption")
-			h.modulate.a = 0.6
-			grid.add_child(h)
+		var rows: Array = []
 		for id: int in ids:
-			var n := UIKit.label(display_name(id), &"Body", false)
-			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			if id == _me():
-				n.add_theme_color_override("font_color", FRIEND)
-			grid.add_child(n)
 			var st: Array = m.stats[id]
-			for v in [st[2], st[0], st[1]]:
-				grid.add_child(UIKit.label(str(v), &"Body", false))
+			rows.append({"name": display_name(id), "score": st[2], "kills": st[0], "deaths": st[1], "me": id == _me()})
+		var team_score: int = m.scores[team] if team >= 0 and team < m.scores.size() else 0
+		if _board_lists[i].get_meta("rows", []) != rows or _board_lists[i].get_meta("score", -1) != team_score:
+			_board_lists[i].set_meta("rows", rows)
+			_board_lists[i].set_meta("score", team_score)
+			_board_lists[i].fill(rows, team_score)
 
 
 ## The results' stage: your team, best score in the middle, each with name and kills under. Built
@@ -1225,8 +1299,9 @@ func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
 		return
 	_stage = LobbyStage.new()
 	_stage.count = ids.size()
+	_stage.strip = true
 	_stage.team = mine
-	_stage.custom_minimum_size = Vector2(640, 170)
+	_stage.custom_minimum_size = Vector2(640, 136)
 	_stage_box.add_child(_stage)
 	_stage.size = _stage.custom_minimum_size
 	_stage_box.add_child(_stage_names)

@@ -215,7 +215,7 @@ const COMPASSES := 3
 ## grip), its bit in the pickup's "reserve". Taken, it goes on a carried long gun that has that slot
 ## free (the one in the hands first); none free: left lying (PUBG's).
 const KIND_ATTACH := 115
-const ATTACH_BITS := [Attachments.SUPPRESSOR, Attachments.COMPENSATOR, Attachments.EXTENDED, Attachments.GRIP]
+const ATTACH_BITS := Attachments.BITS
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH,
 	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS, KIND_COMPASS, KIND_ATTACH]
 const MEDKIT_HEAL := 60.0
@@ -877,7 +877,7 @@ func _loading_screen() -> void:
 	var place := String(lines.get("place", ""))
 	if place == "" or String(lines.get("map", map_name)) != map_name:
 		place = LoadingView.city_place(map_name)
-	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")))
+	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")), lines.get("brief", {}) if String(lines.get("map", map_name)) == map_name else {})
 	_loading_view.shown = maxf(GameState.loading_shown, LoadingView.SCENE_SHARE * 0.5)
 	_loading_view.progress = LoadingView.SCENE_SHARE
 	_loading.add_child(_loading_view)
@@ -4112,11 +4112,19 @@ static func _plane_last_out(path: float) -> float:
 ## whole city was milky (the owner, Dec 12: "the city from the plane realistic"). The air clears
 ## from AIR_CLEAR_FROM to AIR_CLEAR_TO metres over the ground, down to AIR_CLEAR of the haze; the
 ## haze as set (by the time of day, the weather, a haboob) is kept and given back on the ground.
-const AIR_CLEAR := 0.4
+const AIR_CLEAR := 0.3
 const AIR_CLEAR_FROM := 25.0
 const AIR_CLEAR_TO := 160.0
+## The shade's fill up there (a share of the ground's): the fill is strong for the lanes (a wall in
+## shade beside a sunlit street, TimeOfDay.shade_energy), and seen from 200 m it lifted every shadow
+## to the roofs' own cream, the whole city one flat tone (Riyadh drop, Dec 14). From the air a real
+## noon city has its shadows at about a third of the lit roofs.
+const AIR_SHADE := 0.45
+## And a little less exposure: the frame from 200 m was nearly all bright cream (its middle at
+## sRGB 205 of 255, its darkest twentieth at 165), where the street level is set for lanes in shade.
+const AIR_EXPOSURE := 0.88
 var _air_k := 0.0
-var _air_fog := [-1.0, -1.0]
+var _air_fog := [-1.0, -1.0, -1.0, -1.0]
 func _clear_air(dt: float) -> void:
 	if _env == null or local_player == null or is_server_only():
 		return
@@ -4132,12 +4140,16 @@ func _clear_air(dt: float) -> void:
 		if was > 0.0 and _air_fog[0] >= 0.0:
 			_env.fog_density = _air_fog[0]
 			_env.fog_height_density = _air_fog[1]
+			_env.ambient_light_energy = _air_fog[2]
+			_env.tonemap_exposure = _air_fog[3]
 			_air_shadows(0.0)
-		_air_fog = [_env.fog_density, _env.fog_height_density]
+		_air_fog = [_env.fog_density, _env.fog_height_density, _env.ambient_light_energy, _env.tonemap_exposure]
 		return
 	var k := lerpf(1.0, AIR_CLEAR, _air_k)
 	_env.fog_density = float(_air_fog[0]) * k
 	_env.fog_height_density = float(_air_fog[1]) * k
+	_env.ambient_light_energy = float(_air_fog[2]) * lerpf(1.0, AIR_SHADE, _air_k)
+	_env.tonemap_exposure = float(_air_fog[3]) * lerpf(1.0, AIR_EXPOSURE, _air_k)
 	# (The shadows follow the height itself: on the slow ease of the haze they were still reaching
 	# 300 m on the ground a few seconds after landing, 870 draw calls against 645.)
 	_air_shadows(minf(_air_k, want))
@@ -4681,7 +4693,7 @@ static func attach_target(lo: Loadout, bit: int) -> WeaponSim:
 	for i: int in [lo.primary, lo.primary2]:
 		if i >= 0 and i != 1 and not i in order:
 			order.append(i)
-	var slot_bits := Attachments.MUZZLE if bit & Attachments.MUZZLE else bit
+	var slot_bits := Attachments.slot_bits(bit)
 	for i in order:
 		if i < lo.weapons.size() and lo.weapons[i].mods & slot_bits == 0:
 			return lo.weapons[i]
@@ -5342,7 +5354,16 @@ func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 
 func _grenade_ray(from: Vector3, to: Vector3) -> Dictionary:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
-	return {} if r.is_empty() else {"position": r["position"], "normal": r["normal"]}
+	if r.is_empty():
+		return {}
+	# (What it struck, for the knock's sound: the last hit of the tick is the bounce.)
+	var col := r["collider"] as Node
+	_grenade_struck = int(col.get_meta("surface", RangeFx.Surface.CONCRETE)) if col else RangeFx.Surface.CONCRETE
+	return {"position": r["position"], "normal": r["normal"]}
+
+
+## The surface a grenade's ray last struck (RangeFx.Surface), for the bounce's sound.
+var _grenade_struck: int = RangeFx.Surface.CONCRETE
 
 
 ## Moves every grenade one tick; on the server a spent fuse is an explosion.
@@ -5366,7 +5387,11 @@ func _step_grenades(dt: float) -> void:
 				node.rotate_object_local(Vector3.RIGHT, -dt * 14.0)
 		# A knock on each hard bounce.
 		if _fx and before.length() > 2.5 and sim.velocity.dot(before) < before.length_squared() * 0.6:
-			_fx.play_3d("grenade_bounce_%d" % (randi() % 2 + 1), sim.position, -4.0, 0.08)
+			var struck := _grenade_struck
+			# (Ground tagged sand may be a road or rock by the city's grid: the can knocks there.)
+			if struck == RangeFx.Surface.SAND and roads != null and String(roads.surface_at(sim.position.x, sim.position.z)) in ["road", "rock"]:
+				struck = RangeFx.Surface.CONCRETE
+			_fx.grenade_bounce(sim.position, struck, before.length())
 		if boom:
 			if server and g.get("smoke", false):
 				_server_smoke(gid)
@@ -7832,6 +7857,8 @@ func _ground_name(pos: Vector3) -> String:
 		return "metal"
 	if surface == RangeFx.Surface.CONCRETE:
 		return "stone"
+	if surface == RangeFx.Surface.WOOD:
+		return "wood"
 	if surface == RangeFx.Surface.SAND and roads != null:
 		return roads.surface_at(pos.x, pos.z)
 	return "sand"
@@ -7841,7 +7868,7 @@ func _ground_name(pos: Vector3) -> String:
 func _ground_hard(pos: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) in [RangeFx.Surface.CONCRETE, RangeFx.Surface.METAL]
+	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) in [RangeFx.Surface.CONCRETE, RangeFx.Surface.METAL, RangeFx.Surface.WOOD]
 
 
 func _online() -> bool:

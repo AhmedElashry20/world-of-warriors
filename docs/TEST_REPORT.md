@@ -148,3 +148,20 @@ streets at gfx 2 at two sizes against cobblestone_square:
 No cost, but no clear gain either: in the covered souq the fans read well near the camera; in the
 open lanes they wash out to a smooth light floor. Cobbles kept; the set is in the repo to try
 (`WOW_SPOT_PAVING=PavingStones150`). Renders: renders/2026-12-14-day/paving/.
+
+## 2026-12-14 the city from the air (Range._clear_air)
+
+From the plane and in the drop the whole city was one cream tone: the shade's fill (strong for the
+lanes) lifted every shadow to the roofs' level and the frame was near white. Up high now the fill is
+AIR_SHADE 0.45 of the ground's, the exposure AIR_EXPOSURE 0.88 of it, the haze AIR_CLEAR 0.3 (was
+0.4), easing back from 160 m to 25 m over the ground as before. Measured on the Riyadh drop
+(`--wow-drop-shots`, gfx 2), luminance in the middle of the frame:
+
+| Shot | Before: mean / spread / darkest 5% | After |
+|---|---|---|
+| out of the door | 205 / 22.7 / 165 | 176 / 41.7 / 83 |
+| falling free | 203 / 22.3 / 163 | 166 / 47.1 / 71 |
+| under the canopy (48 m) | 207 / 22.4 / 177 | 196 / 36.2 / 120 |
+
+Draw calls and primitives unchanged (lighting values only). Pictures before/after in
+renders/2026-12-14-day/air/. NOT VERIFIED on a phone.

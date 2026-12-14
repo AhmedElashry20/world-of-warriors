@@ -210,8 +210,6 @@ func test_roof_coats() -> void:
 		check(col.get_luminance() > 0.6, "a light roof (%s)" % col)
 		white += 1 if col == GulfStyle_.ROOF_WHITE else 0
 	check(white > 150 and white < 360, "mostly whitewashed, some not (%d of 400)" % white)
-	# (No shop in Dubai with Riyadh over its door.)
-	check(9 in GulfStyle_.NOT_SIGNS, "the Riyadh fabric shop's sign not hung")
 
 
 func test_wind_towers() -> void:
@@ -365,3 +363,19 @@ func test_block_paints() -> void:
 	for p: Array in CityMap.GulfStyle.PAINTS:
 		total += int(p[0])
 	check(total == 100, "the paints' shares add up to a hundred (%d)" % total)
+
+
+func test_gulf_signs() -> void:
+	# Bur Dubai's and Deira's own shop signs: one picture, 24 boxes inside it, none overlapping.
+	check(ResourceLoader.exists(GulfStyle_.SIGN_ATLAS), "the gulf sign picture is in the game")
+	check(GulfStyle_.SIGN_UV.size() == 24, "24 signs (%d)" % GulfStyle_.SIGN_UV.size())
+	var unit := Rect2(0.0, 0.0, 1.0, 1.0)
+	for i in GulfStyle_.SIGN_UV.size():
+		var r: Rect2 = GulfStyle_.SIGN_UV[i]
+		check(unit.encloses(r) and r.size.x > 0.0, "sign %d inside the picture" % i)
+		for j in range(i + 1, GulfStyle_.SIGN_UV.size()):
+			check(not r.intersects(GulfStyle_.SIGN_UV[j]), "signs %d and %d apart" % [i, j])
+	var tex: Texture2D = load(GulfStyle_.SIGN_ATLAS)
+	var r0: Rect2 = GulfStyle_.SIGN_UV[0]
+	var aspect := r0.size.x * tex.get_width() / (r0.size.y * tex.get_height())
+	check(absf(aspect - GulfStyle_.SIGN_ASPECT) < 0.05, "the boxes drawn at their shape (%.2f)" % aspect)

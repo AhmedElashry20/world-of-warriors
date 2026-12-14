@@ -291,8 +291,8 @@ match.you,You,أنت
 match.player,Player {n},لاعب {n}
 match.bot,BOT {n},بوت {n}
 match.name,Name,الاسم
-match.kills,Kills,إسقاطات
-match.deaths,Deaths,سقطات
+match.kills,Kills,قتل
+match.deaths,Deaths,موت
 compass.n,N,شمال
 compass.ne,NE,ش ق
 compass.e,E,شرق
@@ -329,6 +329,7 @@ range.knocked,"Knocked down — a teammate can revive you ({p}%)","وقعت — 
 range.revive,"Hold {key} to revive {name} ({p}%)","اضغط {key} وكمّل عشان تقوّم {name} ({p}%)"
 range.headshot,Headshot,طلقة في الراس
 range.double_kill,Double kill,قتلتين ورا بعض
+kill.banner,You took down,قتلت
 range.multi_kill,{n} kills at once,{n} قتلات ورا بعض
 range.streak,{n} in a row,{n} من غير ما تموت
 range.uav_ours,UAV up: the enemies are on your minimap,طيارة استطلاع: الأعداء باينين على الخريطة
@@ -441,6 +442,7 @@ settings.max_fps,Frame rate,عدد الإطارات
 settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
+settings.boarding_scene,Plane boarding scene,مشهد ركوب الطيارة
 settings.perf_stats,Show performance (FPS),اعرض الأداء (الفريمات)
 settings.ping_shown,Show ping,اعرض البنج
 settings.touch_preset,Sensitivity,الحساسية
@@ -659,6 +661,14 @@ war.chapter_of,Chapter {n} of {all},الفصل {n} من {all}
 war.liberated,Liberated,اتحررت
 war.won,Chapter won: the next one is open,كسبتوا الفصل: اللي بعده اتفتح
 war.city_free,{city} is free,{city} اتحررت
+war.goal.1,Take the first landmark and hold it,خدوا أول مَعلم واثبتوا فيه
+war.goal.2,"Hold the landmark, watch the roofs",امسكوا المَعلم وخلوا بالكم من الأسطح
+war.goal.3,Take the market landmark and cut their supplies,خدوا مَعلم السوق واقطعوا إمدادهم
+war.goal.4,Hold the landmark whatever comes,اثبتوا في المَعلم مهما حصل
+war.goal.5,Take the last landmark and free the city,خدوا آخر مَعلم وحرروا المدينة
+war.goal_label,Objective,الهدف
+war.brief_eyebrow,War · {city},الحرب · {city}
+war.brief_won,{n} of {all} chapters won,كسبتوا {n} من {all} فصول
 mode.story_line,"Three chapters, twelve missions across the region",تلات فصول، اتناشر مهمة في المنطقة
 mode.soon,Soon,قريبًا
 item.bandages,Bandages,ضمادات
@@ -1338,6 +1348,7 @@ item.suppressor,Suppressor,كاتم صوت
 item.compensator,Compensator,معوّض ارتداد
 item.extended_mag,Extended magazine,مخزن ممتد
 item.vertical_grip,Vertical grip,مقبض عمودي
+item.laser,Laser sight,ليزر تصويب
 item.attachment,Attachment,ملحق سلاح
 touch.button_size,Size,الحجم
 touch.button_alpha,See-through,الشفافية
@@ -1377,3 +1388,5 @@ settings.view,Match view,منظور اللعب
 settings.view_hint,How a match starts; the view button in the match still switches it,المنظور اللي الماتش بيبدأ بيه، وزرار المنظور جوه الماتش بيغيّره برضه
 settings.view_third,Third person,من ورا الكتف
 settings.view_first,First person,من العين
+boarding.skip,Skip,تخطّي
+match.xp_short,Experience,خبرة

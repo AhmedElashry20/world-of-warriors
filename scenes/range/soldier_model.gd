@@ -1053,6 +1053,10 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	else:
 		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
 		_crouch_walk(crouch * moving * CROUCH_DROP)
+	# Crouched and still: the back knee down on the ground (the clip's squat held it 0.38 m up).
+	var settle := clampf(crouch, 0.0, 1.0) * (1.0 - moving) * (1.0 - clampf(slide, 0.0, 1.0)) \
+		* (1.0 - clampf(kneel, 0.0, 1.0)) * (1.0 - clampf(swim, 0.0, 1.0)) * (1.0 - clampf(fall, 0.0, 1.0))
+	_crouch_kneel(0.0 if lying or counter_tilt != 0.0 else settle)
 	if _has_slide:
 		_tree.set("parameters/slide/blend_amount", slide)
 	_apply_jump(lying)
@@ -1125,6 +1129,13 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			rot.x = lerpf(rot.x, PORT_ROT.x, k)
 			rot.y += PORT_ROT.y * k
 			pos += PORT_OFFSET * k
+		# Standing easy (the lobby, `slung`): the rifle across the body, muzzle down to the left, as a
+		# soldier holds it at rest (not pointed ahead at the low ready, nor out to the side).
+		if slung > 0.0:
+			var ks := ease(clampf(slung, 0.0, 1.0), -1.6)
+			rot.x = lerpf(rot.x, SLUNG_ROT.x, ks)
+			rot.y += SLUNG_ROT.y * ks
+			pos += SLUNG_OFFSET * ks
 		rot.x += kick_rot
 		# Against a wall: the muzzle up and the weapon in to the chest (it went through the wall).
 		if wall_raise > 0.0:
@@ -1172,6 +1183,11 @@ const SPRINT_PORT_FROM := Vector2(4.4, 5.4)
 const PORT_ROT := Vector3(0.45, 0.75, -0.45)
 const PORT_OFFSET := Vector3(-0.06, -0.08, 0.1)
 var _port := 0.0
+## Standing easy with the rifle across the body (0..1; the lobby's: lobby_idle): its turn (pitch:
+## muzzle down; yaw: to the left across the body) and its shift (metres: in to the body, down).
+var slung := 0.0
+const SLUNG_ROT := Vector3(-0.6, 0.7, 0.0)
+const SLUNG_OFFSET := Vector3(0.12, -0.06, -0.05)
 
 ## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
 ## the spot, the feet stay and the chest turns (TurnTwist).
@@ -1618,7 +1634,9 @@ func lobby_idle(t: float, variant := 0) -> void:
 	# gun); the chest turned so the rifle lies across the body, both hands on it (square on, the
 	# right arm reached out for it).
 	relaxed = 1.0 - float(b["raised"]) * 0.6
-	twist = LOBBY_EASE_TWIST * relaxed
+	# The rifle across the body, muzzle down (slung), but for the check, when it comes up.
+	slung = lobby_slung(float(b["raised"]))
+	twist = lerpf(LOBBY_EASE_TWIST * relaxed, LOBBY_SLUNG_TWIST, slung)
 	animate(0.0, 0.0, float(b["pitch"]), 0.0, float(b["raised"]))
 
 
@@ -1633,10 +1651,56 @@ const LOBBY_TALK := [20.0, 22.6]
 const LOBBY_POSE_EASE := 0.6
 ## The rifle's raise standing easy (0 the low ready, 1 at the eye): a little up, across the body.
 const LOBBY_EASE_RAISED := 0.28
+## The rifle checked: how far it comes up (lobby_beat); the chest's turn with it slung.
+const LOBBY_CHECK_RAISED := 0.55
+const LOBBY_SLUNG_TWIST := -0.1
+
+
+## How far the rifle is slung across the body (0..1) for the lobby's `raised`: all of it at ease,
+## none at the check's top.
+static func lobby_slung(raised: float) -> float:
+	return clampf((LOBBY_CHECK_RAISED - raised) / (LOBBY_CHECK_RAISED - LOBBY_EASE_RAISED), 0.0, 1.0)
 ## The chest's turn standing easy (radians), over the upright idle.
 const LOBBY_EASE_TWIST := -0.45
 ## Each place's start in the cycle (s): no two of the squad doing the same at once.
 const LOBBY_PHASES := [0.0, 11.0, 4.5, 19.0]
+
+
+## Boarding the plane at a match's start (the boarding scene: the squad walks up the transport's
+## rear ramp): walking ahead at `speed` m/s up a slope of `slope` radians (+ up), the rifle carried
+## at the low ready, the eyes down the ramp a little (BOARD_LOOK of the slope: more bent him over the gun, hunched as if under fire).
+## The caller moves him (no root motion) and stands him on the ramp's surface, upright.
+func board_walk(speed: float, slope: float) -> void:
+	if not bool(get_meta("lobby_armed", true)):
+		set_meta("lobby_armed", true)
+		set_empty_handed(false)
+		set_carried(null, null, null)
+	pose = 0.0
+	relaxed = 0.0
+	slung = 0.0
+	twist = 0.0
+	side_bend = 0.0
+	animate(speed, 0.0, -slope * BOARD_LOOK, 0.0, 0.0)
+
+
+## How much of the ramp's slope the look (and the chest) goes down by, walking up it.
+const BOARD_LOOK := 0.3
+## The seeds a squad's mates are dressed by when their own choices are not known.
+const BOARD_SEED := 4100
+
+
+## Dresses a squad of 1..4 (`squad`, SoldierModel nodes, before or after they enter the tree): the
+## first in the player's own choice `own` (Settings.outfit), the others in `mates` (their own
+## choices, as sent over the wire; empty or missing: a set picked by seed, as the bots are dressed).
+## The city's camo is worn where a choice is "as issued": set Outfits.city to the map first.
+static func dress_squad(squad: Array, own: Dictionary, mates: Array = []) -> void:
+	for i in squad.size():
+		var s: Node3D = squad[i]
+		var o: Dictionary = own if i == 0 else (mates[i - 1] as Dictionary if i - 1 < mates.size() else {})
+		if i > 0 and o.is_empty():
+			o = Outfits.for_seed(BOARD_SEED + i)
+		s.set("team", -1)
+		s.set_outfit(o)
 
 
 ## The idle at `t` seconds for the place `variant` (t negative: still at ease): "raised" the rifle,
@@ -1651,7 +1715,7 @@ static func lobby_beat(t: float, variant := 0) -> Dictionary:
 	var sway := 11.0 + 1.3 * posmod(variant, 4)
 	out["side"] = 0.035 * sin(c * TAU / sway)
 	var check := _lobby_bump(c, LOBBY_CHECK[0], LOBBY_CHECK[1], 0.7)
-	out["raised"] = lerpf(LOBBY_EASE_RAISED, 0.55, check)
+	out["raised"] = lerpf(LOBBY_EASE_RAISED, LOBBY_CHECK_RAISED, check)
 	out["pitch"] = -0.32 * check
 	out["side"] = float(out["side"]) * (1.0 - check)
 	out["pose"] = _lobby_bump(c, LOBBY_FOLD[0], LOBBY_FOLD[1], LOBBY_POSE_EASE)
@@ -1850,14 +1914,82 @@ func _prone_crawl(lying: bool, speed: float) -> void:
 	_crawl_at = now
 	var want := smoothstep(0.08, 0.35, speed) if lying else 0.0
 	if _prone_crawl_mod == null:
-		if want <= 0.0:
+		if want <= 0.0 and not lying:
 			return
 		_prone_crawl_mod = ProneCrawl.new()
 		skeleton.add_child(_prone_crawl_mod)
 		skeleton.move_child(_prone_crawl_mod, 0)
 	_prone_crawl_mod.amount = move_toward(_prone_crawl_mod.amount, want, dt * 4.0)
 	_prone_crawl_mod.phase = wrapf(_prone_crawl_mod.phase + dt * speed * CRAWL_STROKES, 0.0, TAU)
-	_prone_crawl_mod.active = _prone_crawl_mod.amount > 0.0
+	_prone_crawl_mod.rest = move_toward(_prone_crawl_mod.rest, 1.0 if lying else 0.0, dt * 3.0)
+	_prone_crawl_mod.active = _prone_crawl_mod.amount > 0.0 or _prone_crawl_mod.rest > 0.0
+
+
+## Crouched and still, on one knee as PUBG's and CoD's soldiers are: the back leg's knee (the
+## right: the crouch clip has it behind) set down on the ground under the hip, the shin along the
+## ground behind it and the toes tucked under. The crouch clip is a squat that held that knee 0.38 m
+## up (tools/_feet_probe, Dec 14); the hips, back and head stay where they were (so the crouched
+## hitbox, Hitscan.HEAD_CROUCH, still fits). `amount` 0..1 (0: off).
+const KNEEL_KNEE_Y := 0.09
+const KNEEL_ANKLE_Y := 0.15
+## The knee this far ahead of the hip at most (metres; a thigh about upright, leaning forward).
+const KNEEL_KNEE_AHEAD := 0.12
+var _kneel_ik: TwoBoneIK3D
+var _kneel_foot: Marker3D
+var _kneel_pole: Marker3D
+var _kneel_seen := 0.0
+var _kneel_legs := Vector2.ZERO
+
+
+## Where the back knee and foot go (the model's space: feet at the origin, facing -Z) for a hip at
+## `hip`, with a thigh `thigh` long and a shin `shin` long: [knee, ankle].
+static func kneel_targets(hip: Vector3, thigh: float, shin: float) -> Array:
+	var v := hip.y - KNEEL_KNEE_Y
+	var ahead := sqrt(maxf(thigh * thigh - v * v, 0.0))
+	var knee := Vector3(hip.x, maxf(KNEEL_KNEE_Y, hip.y - thigh), hip.z - minf(ahead, KNEEL_KNEE_AHEAD))
+	var dy := KNEEL_ANKLE_Y - knee.y
+	var back := sqrt(maxf(shin * shin - dy * dy, 0.0)) * 0.98
+	return [knee, Vector3(knee.x, KNEEL_ANKLE_Y, knee.z + back)]
+
+
+func _crouch_kneel(amount: float) -> void:
+	if skeleton == null:
+		return
+	_kneel_seen = move_toward(_kneel_seen, amount, get_process_delta_time() * 4.0)
+	var thigh := skeleton.find_bone("Bip01 R Thigh")
+	var calf := skeleton.find_bone("Bip01 R Calf")
+	var foot := skeleton.find_bone("Bip01 R Foot")
+	if thigh < 0 or calf < 0 or foot < 0:
+		return
+	if _kneel_ik == null:
+		if _kneel_seen <= 0.0:
+			return
+		_kneel_ik = TwoBoneIK3D.new()
+		_kneel_ik.setting_count = 1
+		_kneel_ik.set_root_bone_name(0, "Bip01 R Thigh")
+		_kneel_ik.set_middle_bone_name(0, "Bip01 R Calf")
+		_kneel_ik.set_end_bone_name(0, "Bip01 R Foot")
+		skeleton.add_child(_kneel_ik)
+		skeleton.move_child(_kneel_ik, 0)
+		_kneel_foot = Marker3D.new()
+		add_child(_kneel_foot)
+		_kneel_pole = Marker3D.new()
+		add_child(_kneel_pole)
+		_kneel_ik.set_target_node(0, _kneel_ik.get_path_to(_kneel_foot))
+		_kneel_ik.set_pole_node(0, _kneel_ik.get_path_to(_kneel_pole))
+		var rest_t := skeleton.get_bone_global_rest(thigh).origin
+		var rest_c := skeleton.get_bone_global_rest(calf).origin
+		var rest_f := skeleton.get_bone_global_rest(foot).origin
+		var sc := skeleton.global_basis.get_scale().x / maxf(global_basis.get_scale().x, 0.0001)
+		_kneel_legs = Vector2(rest_t.distance_to(rest_c), rest_c.distance_to(rest_f)) * sc
+	_kneel_ik.active = _kneel_seen > 0.0
+	_kneel_ik.influence = ease(_kneel_seen, -1.6)
+	if _kneel_seen <= 0.0:
+		return
+	var hip := to_local(skeleton.global_transform * skeleton.get_bone_global_pose(thigh).origin)
+	var t := kneel_targets(hip, _kneel_legs.x, _kneel_legs.y)
+	_kneel_foot.position = t[1]
+	_kneel_pole.position = t[0] + Vector3(0.0, -0.05, -0.4)
 
 
 ## Lowers the body by `drop` metres over the walk with the legs' IK keeping the feet (0: off).

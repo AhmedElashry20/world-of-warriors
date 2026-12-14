@@ -9,6 +9,7 @@ const SETS := {
 	"bare": 0,
 	"can_grip_mag": Attachments.SUPPRESSOR | Attachments.GRIP | Attachments.EXTENDED,
 	"brake_grip": Attachments.COMPENSATOR | Attachments.GRIP,
+	"laser_can_grip_mag": Attachments.LASER | Attachments.SUPPRESSOR | Attachments.GRIP | Attachments.EXTENDED,
 }
 
 

@@ -460,12 +460,24 @@ func _show_place(dt: float) -> void:
 			return
 		# (the city as the name, the district under it: "الرياض" / "الديرة")
 		var parts := city.title(arabic).split(" — ")
-		_place.play([parts[0], parts[1] if parts.size() > 1 else "", tr("range.place_caption")])
+		var chapter := int(session.get("war_chapter")) if session.get("war_chapter") != null else 0
+		if chapter > 0:
+			# The war: the chapter's card on arrival (its number and name, where, the objective).
+			_place.play(war_lines(chapter, city.title(arabic).replace(" — ", "، ")))
+		else:
+			_place.play([parts[0], parts[1] if parts.size() > 1 else "", tr("range.place_caption")])
 		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(_credit_lines(city.data.get("credits", [])))})
 		_credits.visible = true
 		_place_t = 0.0
 	# Not over the pause panel.
 	_place.suppressed = _pause.visible
+
+
+## The corner card on arriving in a war chapter: "الفصل التالت · قلب السوق", where, and the
+## objective ("الهدف: ...").
+static func war_lines(chapter: int, where: String) -> Array:
+	return [TranslationServer.translate(WarCampaign.title_key(chapter)), where,
+		TranslationServer.translate("war.goal_label") + ": " + TranslationServer.translate(WarBriefCard.goal_key(chapter))]
 
 
 ## What a pickup is called in the prompt: its item name, or for any weapon only "the weapon" (no
@@ -503,8 +515,10 @@ func _on_hit(head: bool, killed: bool) -> void:
 	_hit_kill = killed
 	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
-		_center.text = tr("range.kill")
-		_notice_t = 1.2
+		# In a match the kill banner under the crosshair says it, with whom (MatchHud, part 47).
+		if session.get("tdm") == null:
+			_center.text = tr("range.kill")
+			_notice_t = 1.2
 		# Call of Duty's score popups and streak calls.
 		var now := Time.get_ticks_msec()
 		_streak += 1

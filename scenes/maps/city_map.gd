@@ -350,6 +350,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_crossings")
 	_roof_props()
 	_build_lap("_roof_props")
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiHome.roofs(self)
+		_build_lap("baghdad_roofs")
 	if String(data.get("style", "")) == "maghrebi":
 		_alley_arches()
 		_build_lap("_alley_arches")
@@ -381,6 +384,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "maghrebi":
 		props["seafront"] = MaghrebiStyle.seafront(self)
 		_build_lap("maghrebi_seafront")
+		# (Its long open lanes and streets: a fruit stand or a pair of road barriers, as the Levant's.)
+		if not MaghrebiStyle._old_cover and not MaghrebiStyle._old_streets:
+			props["street_cover"] = MaghrebiStyle.street_cover(self)
+			_build_lap("maghrebi_street_cover")
 	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
@@ -475,9 +482,10 @@ func _build_lap(step: String) -> void:
 ## read by the workers): the frame's face painted flat on the wall, no reveals, edges or glazing
 ## bars. About forty triangles a window were the most of a street view's on the owner's low-end
 ## phone (Abu Dhabi: 10.5 million in its windows, the ones near drawn in full, Dec 14); up there,
-## from the street, their depth is a few pixels. Medium and up keep them all.
+## from the street, their depth is a few pixels. Medium and up keep them all. (From the second storey
+## since part 16: from 15 m it was; the street's own shop floor keeps its full frames.)
 var _plain_high := false
-const PLAIN_FROM := 15.0
+const PLAIN_FROM := 7.0
 func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()
@@ -1778,7 +1786,7 @@ func _sky_mesh(st: SurfaceTool, node_name: String, mat: ShaderMaterial, shared :
 ## windows (UV: `bay` metres a bay across, `floor_h` a floor up from the ground; `bay` 0: no windows),
 ## its roof from above (flat). With `at` (UV2) a proxy's or far tower's point, `at_y` its height
 ## (COLOR.a, / 128). Into `st`.
-func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true) -> void:
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true, hidden := {}) -> void:
 	var ring := poly.duplicate()
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
@@ -1804,6 +1812,10 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		var pb := Vector3(b.x, y0, b.y)
 		var pc := Vector3(b.x, y1, b.y)
 		var pd := Vector3(a.x, y1, a.y)
+		# (`hidden`: the ring's walls against a neighbour as tall, never seen; their windows' count
+		# along the ring kept.)
+		if hidden.has(i):
+			continue
 		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
 		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
 	var roof := col.darkened(0.08) * Color(_sky_roof.r, _sky_roof.g, _sky_roof.b)
@@ -1962,6 +1974,18 @@ func _proxies() -> void:
 	var windows := Vector4(0.5 - float(spec[0]) / (2.0 * bay), 0.5 + float(spec[0]) / (2.0 * bay),
 		float(spec[2]) / SKY_FLOOR, minf((float(spec[2]) + float(spec[1])) / SKY_FLOOR, 0.95))
 	var chunks := {}
+	# (Baghdad: the proxies' outlines simplified and their walls against a neighbour as tall left
+	# out, BaghdadiStyle.lean_proxies; the other cities as before.)
+	if style == "baghdadi":
+		proxies = BaghdadiStyle.lean_proxies(self, chunks, windows, bay)
+		_proxy_jobs.clear()
+		if chunks.is_empty():
+			return
+		_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
+		_proxy_mat.set_shader_parameter("proxy", true)
+		_proxy_mat.set_shader_parameter("detail", detail_distance)
+		_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
+		return
 	for key: String in _proxy_jobs:
 		var centre: Vector3 = _proxy_centres.get(key, Vector3.INF)
 		if not centre.is_finite():
@@ -2574,7 +2598,7 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	_add_house_spots(poly, door, stair, ceil_y, levels, h, to_roof)
 	# (Baghdad's rooms have their own: tiles, paint, a wardrobe, the television..., styles/baghdadi_home.gd.)
 	if String(data.get("style", "")) == "baghdadi":
-		BaghdadiHome.furnish(self, st != null and not MapKit.bare, poly, door, stair, ceil_y, house_spots.slice(spots_from))
+		BaghdadiHome.furnish(self, st != null and not MapKit.bare, poly, door, stair, ceil_y, house_spots.slice(spots_from), h, levels)
 	elif st:
 		_furnish(poly, door, stair)
 	if st:
@@ -3986,6 +4010,10 @@ func _openings_material() -> ShaderMaterial:
 		if String(data.get("style", "")) == "gulf":
 			_openings.set_shader_parameter("inside_light", GulfStyle.INSIDE_LIGHT)
 			_openings.set_shader_parameter("shop_goods", 1.0)
+		# (Baghdad's Al-Rasheed and Mutanabbi Street: shelves of goods behind the shops' glass, not
+		# bare rooms; BaghdadiStyle.raised_shutters.)
+		elif String(data.get("style", "")) == "baghdadi":
+			_openings.set_shader_parameter("shop_goods", 1.0)
 	return _openings
 
 
@@ -4288,16 +4316,20 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				if hh % 2 != 0 or baghdad:
 					continue
 				var pick := hh / 2 % SIGNS + 1
-				# (Bur Dubai and Deira: not the sign with Riyadh in its name, GulfStyle.NOT_SIGNS.)
-				if gulf and pick in GulfStyle.NOT_SIGNS:
-					pick = pick % SIGNS + 1
-				# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
-				if not texs.has(pick):
-					texs[pick] = load(SIGN_DIR % pick)
-				var tex: Texture2D = texs[pick]
+				var aspect := 0.0
+				# (Bur Dubai and Deira: their own signs, GulfStyle.SIGN_ATLAS.)
+				if gulf:
+					pick = hh / 2 % GulfStyle.SIGN_UV.size() + 1
+					aspect = GulfStyle.SIGN_ASPECT
+				else:
+					# (Each picture loaded once: a load() a sign took 3 ms, 3 s over Dubai's 1100 bays.)
+					if not texs.has(pick):
+						texs[pick] = load(SIGN_DIR % pick)
+					var tex: Texture2D = texs[pick]
+					aspect = float(tex.get_width()) / tex.get_height()
 				var height := 0.8
-				var width := minf(height * tex.get_width() / tex.get_height(), edge / bays - 0.6)
-				height = width * tex.get_height() / tex.get_width()
+				var width := minf(height * aspect, edge / bays - 0.6)
+				height = width / aspect
 				var at := Vector3(at2.x + out.x * 0.07, glass_top + 0.18 + 0.3, at2.y + out.y * 0.07)
 				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
@@ -4331,6 +4363,8 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 			# (Drawn from the square's middle at the ground, not from wherever its shut ones are.)
 			mi.custom_aabb = AABB(Vector3(key.y * SHUTTER_CELL, 0.0, key.z * SHUTTER_CELL), Vector3(SHUTTER_CELL, 4.0, SHUTTER_CELL)).grow(3.0)
 			_shutter_mm[key] = mm
+		if baghdad:
+			BaghdadiStyle.raised_shutters(self)
 	set_shutters()
 
 
@@ -5354,7 +5388,7 @@ func _hang_doors() -> void:
 		pivot.rotation.y = base_yaw
 		add_child(pivot)
 		var body := StaticBody3D.new()
-		body.set_meta("surface", 2)
+		body.set_meta("surface", RangeFx.Surface.WOOD)
 		pivot.add_child(body)
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -8468,6 +8502,7 @@ func _shop_signs() -> void:
 	if server_only:
 		return
 	var by_sign := {}
+	var gulf_signs := String(data.get("style", "")) == "gulf"
 	for b: Dictionary in data["buildings"]:
 		if String(b["kind"]) not in ["house", "commercial"]:
 			continue
@@ -8505,9 +8540,16 @@ func _shop_signs() -> void:
 		if _in_building(mid + out * 1.2) or _in_building(mid + out * 3.0) or _by_a_door(mid + out * 1.2):
 			continue
 		var pick := (hh / SIGN_SHARE) % SIGNS + 1
-		var tex: Texture2D = load(SIGN_DIR % pick)
+		var aspect := 0.0
+		# (Bur Dubai's and Deira's own signs: GulfStyle.SIGN_ATLAS.)
+		if gulf_signs:
+			pick = (hh / SIGN_SHARE) % GulfStyle.SIGN_UV.size() + 1
+			aspect = GulfStyle.SIGN_ASPECT
+		else:
+			var tex: Texture2D = load(SIGN_DIR % pick)
+			aspect = float(tex.get_width()) / tex.get_height()
 		var width := minf(2.6, longest_len - 0.8)
-		var height := minf(width * tex.get_height() / tex.get_width(), 1.1)
+		var height := minf(width / aspect, 1.1)
 		# Over the door (2.3 m), under the roof.
 		var bottom := minf(2.4, h - height - 0.15)
 		if bottom < 2.32:
@@ -8537,8 +8579,10 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 	var qi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var tools := {}
 	var counts := {}
+	var gulf := String(data.get("style", "")) == "gulf"
+	var uvs: Array = GulfStyle.SIGN_UV if gulf else HijaziStyle.SIGN_UV
 	for pick: int in by_pick:
-		var uv: Rect2 = HijaziStyle.SIGN_UV[(pick - 1) % HijaziStyle.SIGN_UV.size()]
+		var uv: Rect2 = uvs[(pick - 1) % uvs.size()]
 		for x: Transform3D in by_pick[pick]:
 			var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
 			if not tools.has(key):
@@ -8559,8 +8603,13 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 	if tools.is_empty():
 		return
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(HijaziStyle.SIGN_ATLAS)
+	m.albedo_texture = load(GulfStyle.SIGN_ATLAS if gulf else HijaziStyle.SIGN_ATLAS)
 	m.roughness = 0.85
+	# (Bur Dubai's and Deira's are lit boxes: a little glow of their own in the shade of the souk.)
+	if gulf:
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission = Color(0.22, 0.22, 0.22)
 	for key: Vector2i in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = "%s_%d_%d" % [prefix, key.x, key.y]

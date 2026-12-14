@@ -85,18 +85,28 @@ static func has(id: String) -> bool:
 ## False when there is no picture for `id` (then `draw` gives the silhouette).
 static var _pictures := {}
 static func draw_picture(canvas: CanvasItem, id: String, rect: Rect2, alpha := 1.0, colour := false) -> bool:
-	# The HUD's light-grey copy, or (colour) the photograph itself, as the loadout shows it.
+	var tex := picture(id, colour)
+	if tex == null:
+		return false
+	canvas.draw_texture_rect(tex, fit(tex, rect), false, Color(1, 1, 1, alpha))
+	return true
+
+
+## The weapon's picture: the HUD's light-grey copy, or (colour) the photograph itself, as the
+## loadout shows it; null where there is none.
+static func picture(id: String, colour := false) -> Texture2D:
 	var key := ("color/" if colour else "") + id
 	if not _pictures.has(key):
 		var path := "res://assets/ui/weapons/%s.png" % key
 		_pictures[key] = load(path) if ResourceLoader.exists(path) else null
-	var tex: Texture2D = _pictures[key]
-	if tex == null:
-		return false
+	return _pictures[key]
+
+
+## Where a picture sits inside `rect`: as large as fits, centred, its shape kept.
+static func fit(tex: Texture2D, rect: Rect2) -> Rect2:
 	var k := minf(rect.size.x / tex.get_width(), rect.size.y / tex.get_height())
 	var sz := Vector2(tex.get_width(), tex.get_height()) * k
-	canvas.draw_texture_rect(tex, Rect2(rect.get_center() - sz * 0.5, sz), false, Color(1, 1, 1, alpha))
-	return true
+	return Rect2(rect.get_center() - sz * 0.5, sz)
 
 
 static func draw(canvas: CanvasItem, id: String, rect: Rect2, color: Color, flip := false) -> void:

@@ -1,7 +1,7 @@
 """Prepare CC0 foley from OpenGameArt (and a few sounds made here) for the game's sky, jumps and
 footsteps. Presentation only.
 
-    python3 tools/audio/import_cc0_foley.py <downloads> [steps|jumps|sky|impacts ...]
+    python3 tools/audio/import_cc0_foley.py <downloads> [steps|jumps|sky|impacts|wood ...]
 
 <downloads> holds the packs as fetched from opengameart.org, each in its own folder (credits in
 CREDITS.md, "Engine, fonts and sounds"):
@@ -13,6 +13,7 @@ CREDITS.md, "Engine, fonts and sounds"):
   windloop/   "wind whoosh loop", SketchMan3, CC0 (wind woosh loop.ogg)
   whoosh/     "Air whoosh", pyranostudios, CC0 (whoosh2_0.wav)
   rustle/     "Fabric Rustling", Iochi Glaucus, CC0 (rustling.ogg)
+  woodmetal/  "100 CC0 metal and wood SFX", rubberduck, CC0 (100-CC0-wood-metal-SFX.zip, unpacked)
 
 Each clip is mixed to mono, its silence trimmed, faded, normalised and written as 16-bit 44.1 kHz:
 footsteps as Ogg Vorbis into assets/audio/footsteps/ (the game decodes short Oggs once), one-shots
@@ -203,6 +204,19 @@ def impacts(dl):
         write(WEAPONS / f"ricochet_{i + 1}.wav", norm(y, -4.0), "WAV")
 
 
+def wood(dl):
+    # A round into wood (a door, a shutter's frame, a bench): the three shortest, driest knocks,
+    # their first 0.28 s, the boom under 180 Hz thinned (a round's crack, not a fist on a door),
+    # and a 4 ms crack of noise on the front for the splinters.
+    for i, k in enumerate([5, 9, 1]):
+        y = highpass(trim(load(dl / "woodmetal/x" / f"wood_hit_{k:02d}.ogg"), tail_fade=0.35, most=0.28), 180.0)
+        n = len(y)
+        t = np.arange(n) / SR
+        crack = highpass(RNG.standard_normal(n), 2500.0) * np.exp(-t / 0.004)
+        y = norm(y, -1.0) + 0.35 * crack
+        write(WEAPONS / f"impact_wood_{i + 1}.wav", norm(y, -3.0), "WAV")
+
+
 def cars(dl):
     # Car doors (looneybits' "Car door SFX", CC0): opening (the handle and the latch letting go)
     # and closing (the slam), as a seat is taken or left.
@@ -218,7 +232,7 @@ def main():
     dl = Path(sys.argv[1])
     parts = sys.argv[2:] or ["steps", "jumps", "sky", "impacts"]
     for name in parts:
-        {"steps": steps, "jumps": jumps, "sky": sky, "impacts": impacts, "cars": cars}[name](dl)
+        {"steps": steps, "jumps": jumps, "sky": sky, "impacts": impacts, "cars": cars, "wood": wood}[name](dl)
 
 
 if __name__ == "__main__":

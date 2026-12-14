@@ -736,9 +736,40 @@ static func curtain(b: Dictionary) -> bool:
 const HERITAGE := {"dubai": Rect2(20.0, -200.0, 300.0, 270.0)}
 
 
-## The shop signs (CityMap.SIGN_DIR) not hung in Dubai: sign 9 names its fabric shop for Riyadh
-## (one in ten of Deira's shops said Riyadh over the door).
-const NOT_SIGNS := [9]
+## Bur Dubai's and Deira's own shop signs (tools/assets/gulf_sign_atlas.py, drawn by us, no real
+## business or brand): the lit panel boxes over the souk shops, Arabic over English, 24 trades and
+## made-up names. The ten painted signs shared with Jeddah and Riyadh repeated every few doors down
+## Dubai's 1,100 bays (the owner: the city should feel real, Dec 14). One picture, so a street's
+## signs stay one draw call.
+const SIGN_ATLAS := "res://assets/ui/street/gulf_sign_atlas.jpg"
+const SIGN_UV := [
+	Rect2(0.0039, 0.0039, 0.3281, 0.1201),
+	Rect2(0.3359, 0.0039, 0.3281, 0.1201),
+	Rect2(0.6680, 0.0039, 0.3281, 0.1201),
+	Rect2(0.0039, 0.1279, 0.3281, 0.1201),
+	Rect2(0.3359, 0.1279, 0.3281, 0.1201),
+	Rect2(0.6680, 0.1279, 0.3281, 0.1201),
+	Rect2(0.0039, 0.2520, 0.3281, 0.1201),
+	Rect2(0.3359, 0.2520, 0.3281, 0.1201),
+	Rect2(0.6680, 0.2520, 0.3281, 0.1201),
+	Rect2(0.0039, 0.3760, 0.3281, 0.1201),
+	Rect2(0.3359, 0.3760, 0.3281, 0.1201),
+	Rect2(0.6680, 0.3760, 0.3281, 0.1201),
+	Rect2(0.0039, 0.5000, 0.3281, 0.1201),
+	Rect2(0.3359, 0.5000, 0.3281, 0.1201),
+	Rect2(0.6680, 0.5000, 0.3281, 0.1201),
+	Rect2(0.0039, 0.6240, 0.3281, 0.1201),
+	Rect2(0.3359, 0.6240, 0.3281, 0.1201),
+	Rect2(0.6680, 0.6240, 0.3281, 0.1201),
+	Rect2(0.0039, 0.7480, 0.3281, 0.1201),
+	Rect2(0.3359, 0.7480, 0.3281, 0.1201),
+	Rect2(0.6680, 0.7480, 0.3281, 0.1201),
+	Rect2(0.0039, 0.8721, 0.3281, 0.1201),
+	Rect2(0.3359, 0.8721, 0.3281, 0.1201),
+	Rect2(0.6680, 0.8721, 0.3281, 0.1201),
+]
+## Each sign's width over its height (all the same box).
+const SIGN_ASPECT := 2.732
 
 
 ## How bright the rooms behind the windows and the shop glass are by day (openings.gdshader's

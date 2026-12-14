@@ -297,6 +297,14 @@ func _run() -> void:
 			r.tdm.clock = minf(r.tdm.clock, 0.5)
 		if t < float(GameState.cli.get("match-every", EVERY)) * (shot + 1):
 			continue
+		# --wow-match-fake-kill: your kills shown (part 47: the banner and the feed's lines), a
+		# headshot before shot 6 and a plain one before shot 7, on the other side's first player.
+		if (shot == 6 or shot == 7) and GameState.cli.has("match-fake-kill"):
+			var foes: Array = r.tdm.teams.keys().filter(func(id: int) -> bool: return r.tdm.enemies(me.peer_id, id))
+			if not foes.is_empty():
+				r.kill_feed.emit(me.peer_id, foes[shot - 6], shot == 6)
+				r._hud._on_hit(shot == 6, true)
+				await get_tree().create_timer(0.45).timeout
 		if shot == BOARD_SHOT:
 			Input.action_press("scoreboard")
 			await get_tree().create_timer(0.6).timeout
@@ -304,6 +312,11 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_%02d.png" % shot))
 		if shot == BOARD_SHOT:
 			Input.action_release("scoreboard")
+		# Where the draw calls go (part 46 check): the 2D layers (HUD, board) against the 3D world.
+		var vp := get_viewport()
+		print("  MATCH shot %d draws: total %d, 3D %d, 2D %d" % [shot, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME) + vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+		if shot == 8 and GameState.cli.has("match-ui-cost"):
+			await _ui_cost(vp)
 		print("  MATCH shot %d  phase %d  clock %.0f  score %d-%d  me hp %.0f at %s" % [shot, r.tdm.phase, r.tdm.clock, r.tdm.scores[0], r.tdm.scores[1], me.hp, me.global_position.snapped(Vector3.ONE * 0.1)])
 		if shot == END_AFTER and r.tdm.phase == TdmMatch.Phase.PLAYING:
 			# --wow-match-end=win / lose: the local player's team ahead / behind when time runs out
@@ -325,3 +338,34 @@ func _run() -> void:
 	print("MATCH DONE")
 	r.leave()
 	get_tree().quit()
+
+
+## --wow-match-ui-cost: each HUD piece's share of the 2D draw calls, by hiding it for two frames;
+## a piece that costs 6 or more is opened up and its own pieces measured the same way.
+func _ui_cost(vp: Viewport) -> void:
+	var base: int = await _canvas_draws(vp)
+	print("  UI COST base 2D %d" % base)
+	for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		await _ui_cost_of(layer, vp, base, 0)
+
+
+func _canvas_draws(vp: Viewport) -> int:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+
+
+func _ui_cost_of(n: Node, vp: Viewport, base: int, depth: int) -> void:
+	for c in n.get_children():
+		if not (c is CanvasItem) or not c.visible:
+			continue
+		# (Through the server: the HUD sets its pieces' visible itself every frame.)
+		RenderingServer.canvas_item_set_visible(c.get_canvas_item(), false)
+		var without: int = await _canvas_draws(vp)
+		RenderingServer.canvas_item_set_visible(c.get_canvas_item(), c.visible)
+		var d := base - without
+		if d >= 2:
+			var what: String = c.get_class() if c.get_script() == null else String(c.get_script().resource_path.get_file())
+			print("  UI COST %s%4d  %s (%s, %d kids)" % ["  ".repeat(depth), d, c.name, what, c.get_child_count()])
+		if d >= 6 and c.get_child_count() > 0 and depth < 4:
+			await _ui_cost_of(c, vp, base, depth + 1)

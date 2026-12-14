@@ -12,13 +12,14 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | # | Item | Owner | Status | Evidence / note |
 |---|---|---|---|---|
 | 1 | Plane intro: seated in the hold away from the city, rear doors open on screen, run down the ramp and jump near the city | lead | TESTING (NOT VERIFIED on phone) | e58251d1; op tests 70/0; renders `world-of-warriors-renders/plane-hold-2026-12-14/` |
+| 1b | Squad boarding the plane before the loading screen (owner, Dec 14) | lead + UI | TESTING (NOT VERIFIED on phone) | `scenes/range/boarding_scene.gd`, `GameState.go_boarding`, Settings toggle; unit test_boarding_scene; renders `2026-12-14-day/boarding/` |
 | 2 | Death box with a loot button on every killed player | lead | TESTING (NOT VERIFIED on phone) | e58251d1: crates kept (not pruned at 20, no expiry), placed on the ground under an airborne victim; op tests |
-| 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED (not merged when written) | feature/ui |
-| 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED (not merged when written) | feature/ui |
+| 3 | Loading screens: full pictures, thin bar, no loading text | UI | IMPLEMENTED | merged to main 2026-12-14 |
+| 4 | Cut-out logo, Arabic and English, on start | UI | IMPLEMENTED | merged to main 2026-12-14 |
 | 5 | Outfits in each city's camo + wardrobe (tactical / civilian, helmet, armour) | soldiers | IN PROGRESS | feature/soldiers |
 | 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | IMPLEMENTED | 2026-12-14: war mode open in the lobby; 5 chapters per city, each at a different landmark (`core/match/war_campaign.gd`, `CityMap.landmark_index`); progress saved; story text per chapter. Other "coming soon" modes still locked. NOT VERIFIED on phone |
 | 7 | Lobby rebuilt: lit stage, idle poses, slow camera, squad, wardrobe outfit, ambient effects | UI + soldiers | IN PROGRESS | feature/ui phase 1 |
-| 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help overlay still shows on touch in renders |
+| 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help line is hidden on touch (`range_hud.gd`, `TouchControls.wanted()`); the cloud renders are desktop runs, so it shows there only |
 | 9 | Third person by default, first person toggle, ADS stays first person, choice saved | lead | TESTING (NOT VERIFIED on phone) | e58251d1; `Settings.third_person` |
 | 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/` |
 | 11 | In-game credits screen (CC BY attribution) | UI | IMPLEMENTED | Settings → General → Credits, from `data/credits.json` (98 entries); render menu_credits.png. NOT VERIFIED on phone |
@@ -134,6 +135,7 @@ Reports: `world-of-warriors-docs/reports/gulf-phase3-part*.md`. Cloud numbers on
 | Far buildings (HLOD) | IMPLEMENTED | from the street the houses end at 250 m and the existing SkyProxy proxies take over (no second HLOD system). City meshes -1 to -9 draw calls a view on gl_compatibility; small because occlusion culling already hides most far chunks. Phone frame time NOT VERIFIED (reports/gulf-phase3-part2.md) |
 | Loot and enterable houses (owner's Dec 13 report) | not this area | the lead's code |
 | Wall paint variety | IMPLEMENTED (look NOT VERIFIED on phone) | each concrete block painted off-white, cream, beige, pale yellow, light grey or peach instead of mud brown; no extra draw call (reports/gulf-phase3-part3.md) |
+| Shop signs of their own (Dubai, Deira) | IMPLEMENTED (look NOT VERIFIED on phone) | 24 made-up bilingual lit sign boxes, no brands, one picture, replacing the 10 signs shared with Jeddah and Riyadh; 1-2 draw calls a view as before (reports/gulf-phase3-part4.md) |
 
 Each area appends its own section; nothing here is rewritten by another area.
 
@@ -214,7 +216,7 @@ Checklist (statuses as the owner's governance rules, 2026-12-14):
 | Maps grown from OSM (ODbL) + Microsoft footprints, 2.2 x 2.2 km, mosques closed, no brand names | VERIFIED | test_gulf_modern_style, city tests; owner played v14/v15 |
 | Landmarks to real size, nameless (corniche tower 324 m, Cultural Foundation, Al-Olaya 302 m tower) | TESTING | tests ok, renders; not seen by the owner on his phone yet |
 | Glass towers as shader curtain wall (gulf_glass.gdshader), no window geometry | TESTING | test_glass_curtain_towers; renders; low tier glass_near 611k -> 474k primitives; phone NOT VERIFIED |
-| Low tier: windows from 15 m up drawn flat (_plain_high) | TESTING | test_plain_high_windows; Abu Dhabi streets -14..-25% primitives; phone NOT VERIFIED |
+| Low tier: windows from the second storey (7 m) up drawn flat (_plain_high; 15 m until part 16) | TESTING | test_plain_high_windows; part 12 Abu Dhabi streets -14..-25% primitives, part 16 a further -2..-6% (Al-Olaya up to -13%); phone NOT VERIFIED |
 | Frame time on the owner's phone, before/after | NOT STARTED | cloud box is software GL (flat ~133 ms); needs his device |
 | HLOD for tower facades (low tier: full buildings to 160 m, the map's own proxies past it) | TESTING | part 13: Abu Dhabi street views -6% to -11% triangles, -5% to -17% draw calls; Al-Olaya -4% to -17% triangles; not yet seen on the owner's phone |
 | PBR concrete/metal finishes (grey concrete, silver cladding; walls' yellow cast cut) | TESTING | part 14: Abu Dhabi 65 buildings concrete, 39 cladding in place of sandstone/cream; same draw calls; not yet seen on the phone |
@@ -222,8 +224,6 @@ Checklist (statuses as the owner's governance rules, 2026-12-14):
 
 Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.
 
-| 6 | "Coming soon" modes built, with stories (war mode: two armies, district by district, chapters) | lead + districts | NOT STARTED | |
-| 11 | In-game credits screen (CC BY attribution) | UI | NOT STARTED | KNOWN_ISSUES B5 |
 
 | 13 Licences and credits | IN PROGRESS | B1/B2 fixed 2026-12-14; B5 credits screen open |
 
@@ -286,7 +286,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
   was 140 of 166 shots and every grenade); grenade marks and flashes pooled and compiled at spawn
   (the first grenade's 27 ms hitch gone); `tools/fx_cost_probe.gd` measures draw calls, particles,
   voices and mixing per scene.
-- **Then, same day:** attachment numbers in `data/weapons/attachments.json`; armour piercing per
+- **Then, same day:** attachment numbers in `data/weapons/attachments.json` (one Resource file each since part 12); armour piercing per
   weapon kind in `data/weapons/armour_piercing.json` (sniper 40%, marksman 25%, machine gun 15%,
   rifle 10%, the rest 0), applied on the server; fire modes per kind in
   `data/weapons/fire_modes.json` (rifles auto, burst, single; burst rifles burst, single; SMGs and
@@ -302,12 +302,19 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 |---|---|---|
 | Loading screens: city picture + thin line, no "loading" text | IMPLEMENTED, TESTING | part 38; phone NOT VERIFIED |
 | No videos at start or before a match | IMPLEMENTED, TESTING | part 38 |
-| Cut-out logo AR/EN on splash, loading, lobby; app icon | AWAITING OWNER APPROVAL | part 38 replaced the icon and 7 city pictures; rollback in reports/ui-part38.md |
+| Cut-out logo AR/EN on splash, loading, lobby; app icon | IMPLEMENTED, TESTING | part 38 replaced the icon and 7 city pictures; owner kept the new ones (Dec 14, 06:48: "سيب الجديد") |
 | Lobby: lit stage, camera drift, squad places, flag, smoke | IMPLEMENTED, TESTING | part 39; part 41 cut it from 370 to 174 draw calls (cloud) |
 | Lobby soldier idle pose | IMPLEMENTED, TESTING | soldiers agent 13e61a92 merged into feature/ui 71faa6b9 |
 | Settings: match view (third / first person) | IMPLEMENTED, TESTING | part 40 |
 | War city cards: chapter bars | IMPLEMENTED, TESTING | part 42 |
-| Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
+| Lobby look: closer framing, distance haze, lens (fake depth of field), vignette, Start plate | IMPLEMENTED, TESTING | part 43; 171 draw calls (cloud); phone NOT VERIFIED |
+| War chapter briefing on the loading screen; arrival card with the objective | IMPLEMENTED, TESTING | part 44 |
+| Performance box on by default (match and lobby) | IMPLEMENTED, TESTING | part 45; for the owner's phone numbers |
+| Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the lead's boarding scene merged 2026-12-14 and checked end to end in a cloud run (full screen, Skip shown, on to the loading screen); phone NOT VERIFIED |
+| Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
+| End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
+| Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
+| Kill notice and kill feed (phase 11) | IMPLEMENTED, TESTING | part 47; phone NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
 
 | Cover down Al-Rasheed: checkpoint barriers across one lane (a chicane), vendors' goods at the kerb (our fruit stand and seller's table models), a neighbourhood generator; all solid on the server too (BaghdadiStyle.street_cover) | IMPLEMENTED | physics probe at crouch height (tools/tmp, not committed): longest stretch with nothing to hide behind 50 m → 27 m, stretches over 30 m 5 → 0, ground with nothing solid within 4 m 73% → 65%; standing sightline median 107 → 121 m (not cut) |
@@ -319,7 +326,13 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Baghdad rooms (styles/baghdadi_home.gd): cement tiles, oil paint to 1.1 m, ceiling fan, wardrobe / TV stand and set / fridge / glass cabinet (solid, server too), doshak on the walls left, a red carpet | IMPLEMENTED | 708 houses, 2,655 pieces (2 dropped where two outlines overlap); one mesh of two surfaces a 20 m square, drawn to 34 m, no shadows; render interiors_before_after.jpg |
 | Furniture clear of every bot place, loot place and way in | IMPLEMENTED | new city test: 0 of 11,266 points within a player's width of a piece |
 | Bots fighting round the indoor furniture | NOT VERIFIED | not watched in a match |
-| Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
+| Rasheed's shops inside | IN PROGRESS | seen, not enterable: shelves of goods behind every Baghdad shop's glass (the openings shader's shop_goods), 46 bays with the shutter half up; entering them is AWAITING OWNER APPROVAL (proposal with the lead) |
+| Baghdad upper floors (two-storey open houses): a bedroom (double bed, wardrobe, dressing table with mirror; solid, server too), tiles round the stair's opening, paint under the window sills, a fan | IMPLEMENTED | 569 pieces upstairs; none in front of a window, on the stairs or their landings, or on the bots' places and ways on that floor; 5 upstairs views 115.6 → 118.6 draw calls, primitives 569k → 596k; render upstairs_roofs_before_after.jpg |
+| Baghdad roofs (BaghdadiHome.roofs): washing lines with clothes, the air cooler on most houses (solid), a bed to sleep out on now and then | IMPLEMENTED | 826 lines (6,236 pieces of washing), 1,112 coolers, 117 beds; none on a roof place, way, stair head or opening; 87 meshes (one a 100 m square, no shadows, 200 m on the low tier); street views 139.7 → ~145 draw calls, roof views +5 to +10, plane views unchanged (121 → 121); build +0.5-0.7 s |
+| Bots using the coolers and roof washing as cover | NOT VERIFIED | in 4-minute matches of 30 bots (tools, not committed) their cover picks never chose one of Baghdad's pieces (0 of 8-16 picks) |
+| Bots round Baghdad's furniture | TESTING | 30 bots x 4 min, five runs: a bot pressed against a piece unsticks within about 4 s (longest 15 samples of 0.25 s); pieces on the straight walk to a pickup, or with a corner outside every building, are now dropped (3 more pieces); the longest stuck bots (25-56 s) stood on open ground with nothing near (shared bot logic, reported to the lead) |
+| Baghdad shops half open (BaghdadiStyle.raised_shutters): roller shutter half up (slats, bottom bar, guides, box) over 46 shop bays on Al-Rasheed and Mutanabbi; goods on shelves behind every shop pane | IMPLEMENTED | only bays whose shutter comes down in a hostile quarter alone (so no shut shutter stands in front of one); one mesh, ~2k triangles, no collision, no shadow; 13 Rasheed/Mutanabbi/shop views: draw calls +0 to +1, primitives +2k; render shops_half_open_before_after.jpg |
+| Baghdad's far city leaner (BaghdadiStyle.lean_proxies): the proxies' outlines without corners under 0.3 m off a straight wall, and walls back to back with a neighbour as tall left out | IMPLEMENTED | proxy triangles 288,860 -> 240,840 (-17%), corners 68,720 -> 57,820, 2,201 walls hidden; same 8 meshes; 54 spot views on the low tier: primitives 573.8k -> 543.8k on average (-5.2%; Mutanabbi -5 to -6%), draw calls 137.7 -> 137.3; the picture the same from the street and the plane; map build +0.1 to +0.6 s |
 
 
 #### Damascene checklist update (Dec 14, parts 3 and 4 of phase 3)
@@ -359,6 +372,13 @@ Status as of 2026-12-14. Renders from the running game, gl_compatibility (opengl
 | Bots in matching variety (40% city military, the rest a random set) | TESTING | `Outfits.for_seed` |
 | Lobby soldier alive: upright easy stance, rifle across the body; 30 s idle (weight shift, glances, rifle check, rifle on the back with arms folded, talking) | TESTING (NOT VERIFIED on phone) | 13e61a92, 47a81a84; `SoldierModel.lobby_idle(t, variant)`; tests/unit/test_lobby_idle.gd; renders `soldiers/lobby_idle.jpg`, `soldiers/lobby_squad.jpg` |
 | Squad of four side by side, each out of step | TESTING | `lobby_idle` variant 0..3 (phases 0 / 11 / 4.5 / 19 s, own sway, own manner) |
+| Squad boarding the plane: walk up the ramp with the rifle carried, 1–4 soldiers dressed in the player's and the mates' outfits | IMPLEMENTED (lead's plane scene to call it) | 6fb4a5d0; `SoldierModel.board_walk(speed, slope)`, `SoldierModel.dress_squad(squad, own, mates)`; tools/board_shot.gd; render `soldiers/board_ramp_12deg.jpg` |
+| Fewer draws per soldier: eyes/lenses and knee pads cast no shadow | TESTING | board scene 610 → 551 frame draw calls; report `reports/soldiers-part18-draws-boots.md` |
+| Issued boots coyote-brown and matt (were pale grey, read as trainers) | TESTING (NOT VERIFIED on phone) | `NimrModel.BOOT_TONE`; render `soldiers/boots_before_after.png` |
+| Lobby: rifle slung across the body, muzzle down-left (was held out level at the side) | TESTING (NOT VERIFIED on phone) | `SoldierModel.slung`, `lobby_slung`; test_lobby_idle; render `soldiers/lobby_slung_before_after.jpg` |
+| Team 0 uniform a readable sand camo in the lobby (was washed out, near white) | TESTING (NOT VERIFIED on phone) | `NimrModel.TEAM_TINT`, `TEAM_CAMO_TONE`; render `soldiers/team0_before_after.png`; report `reports/soldiers-part20-team0-prone-kneel.md` |
+| Prone still: legs a little apart and turned out (were together and straight) | TESTING (NOT VERIFIED on phone) | `ProneCrawl.rest`; render `soldiers/prone_rest_before_after.png` |
+| Crouched still: on one knee, back knee on the ground (the clip's squat held it 0.38 m up); hips and head unchanged | TESTING (NOT VERIFIED on phone) | `SoldierModel._crouch_kneel`, `kneel_targets`; test_crouch_kneel; render `soldiers/crouch_kneel_before_after.png` |
 
 Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits); lobby stage with one soldier 297 draw calls, 335,519 primitives. Outfit wire format is now 5 ints (was 4).
 
@@ -372,8 +392,28 @@ Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits);
   in the game (names in `localization/strings.csv` are invented; the catalog's "like" words and
   model file names are internal only).
   `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1); city test: rugs found under the feet; net test: B hears A reload.
+- **Then (part 12, the owner's five weapon repositories):** none copied (licences and
+  verdicts in world-of-warriors-docs/github/GITHUB_REPOSITORY_INVENTORY.md 20-24). From his two
+  mobile notes: each attachment is its own Resource file (`core/net/attachment_data.gd`,
+  `data/weapons/attachments/<id>.tres`, replacing `attachments.json`), fitted on Marker3D sockets
+  on the gun (`AttachmentModel.sockets`: muzzle, fore, side, mag); a new laser sight (0.7 of the
+  hip spread) on the handguard's left side, in loot, the bag and Arabic/English names. Scopes were
+  already FOV zoom with a 2D overlay, no SubViewport.
+- **Then (part 13, weapon feel):** wood is a surface (`RangeFx.Surface.WOOD`, 6): a round into
+  a door throws pale splinters and a little fibre dust, leaves a torn-wood hole and knocks
+  (rubberduck's CC0 wood hits); steps on planks use Kenney's wood steps. The swinging doors of the
+  cities and the Najdi town are tagged wood (they took a round as plaster before). Far fights: past
+  380 m a shot or a blast goes on 3 voices of its own out to its weapon's reach (pistol 550 m,
+  rifle 850 m, sniper 1150 m, blast 1200 m) instead of going silent at the world voices' 400 m.
+  A grenade knocks on what it bounced off (stone as before, a clink on steel, a hollow knock on
+  wood, a dull thud and a puff of dust on sand), louder for a harder hit.
+- **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
+  particles; per-weapon sway numbers in the weapon's Resource (idea from Jeh3no's MIT repo).
+- **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
+  `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4), `test_rug_steps.gd` (1),
+  `test_attachment_sockets.gd` (5), `test_wood_surface.gd` (4), `test_distant_gunfire.gd` (5), `test_grenade_bounce.gd` (2); city test: rugs found under the feet; net test: B hears A reload.
 
-### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..11.md)
+### Weapons and sound checklist (statuses per docs/GOVERNANCE; reports in world-of-warriors-docs/reports/weapons-audio-part8..13.md)
 
 | Weapon numbers, attachments, armour piercing, fire modes, recoil patterns in data | IMPLEMENTED (tests pass; NOT VERIFIED in a played match) |
 | Fire-mode switch: keyboard and network | IMPLEMENTED |
@@ -384,4 +424,226 @@ Numbers: soldier close-up in Riyadh 241-257 draw calls (249 before the outfits);
 | Reload sounds by kind; enemy reload heard within 22 m | IMPLEMENTED (net test) |
 | Footsteps by surface, rugs soft | IMPLEMENTED (city test) |
 | Indoor/outdoor acoustics | IMPLEMENTED (earlier parts) |
+| Attachments as Resource files on Marker3D sockets; laser sight | IMPLEMENTED (unit tests, renders; NOT VERIFIED in a played match) |
+| Wood surface: doors take rounds as wood (splinters, hole, knock), plank steps | IMPLEMENTED (unit tests, render; NOT VERIFIED in a played match) |
+| Far fights heard past 400 m, by weapon reach, on their own voices | IMPLEMENTED (unit tests, probe; NOT VERIFIED on a phone) |
+| Grenade bounce sound by surface, by hit speed | IMPLEMENTED (unit tests; NOT VERIFIED in a played match) |
+| Scopes by FOV zoom + overlay, no second SubViewport | VERIFIED (code check: no SubViewport in any scope path) |
 | Phone numbers for mixing and particles | BLOCKED (needs the next APK, which waits for the full checklist) |
+Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
+without these changes); Baghdad city tests 38/38 (one new: the rooms).
+Part 5 (upper floors, roofs): Baghdad city tests 39/39 (the rooms check now on both floors; one new:
+the roofs); unit tests below in the part-5 report.
+Part 7 (shops half open): Baghdad city tests 40/40 (one new: the half-open shops' rule and the
+goods behind the glass; headless it checks the rule only, the 46 bays were counted in a client run).
+## Maghrebi district part 2: cover on the walks (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why: CityMap's shared cover groups go only on open ground away from streets and water, so Tripoli's corniche and both
+cities' boulevards had no cover but benches (0.9 m), kiosks and tree trunks (0.4 m wide, which hide no one).
+`seafront()` now reports how far one walks along them with nothing to crouch behind (`open_run_*` on the sea
+promenade, `blvd_gap_*` along each boulevard pavement; a gap ends at cover, a side street, a house or the paving's
+end).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, plus two broken views fixed and three added in `tools/spot_shots.gd`):
+- A cast-concrete planter (1.4 × 0.95 × 1.2 m, shrub on top, solid) toward the land halfway between two promenade
+  benches, so the walk never runs more than about 9 m open and the view down it is broken.
+- A sandbag nest (a 2.8 m wall 1.05 m high facing the sea, two 1.4 m wings back to the land, solid) across a wide
+  promenade about every 150 m.
+- A square planter (1.2 × 0.9 m, solid) in the boulevard tree row halfway between every other pair of trees (about
+  18 m apart); where a pavement has gone 24 m with none (by doors, on a narrow pavement), a smaller one at the next
+  piece with room, not before a door or on a car.
+- Cover is drawn with the ground (to the tier's detail distance), not with the small furniture (half that), so a player
+  crouched behind it is never seen hiding behind nothing.
+- `tools/spot_shots.gd`: Tripoli's five sea-wall/harbour `point` views were in an older 5-number form the shared
+  `point` view no longer reads (they failed with "Out of bounds get index 5"); converted. Added `seawall_nest` (Tripoli)
+  and `blvd_a`, `blvd_b` (Algiers). `WOW_OLD_COVER=1` builds the map without the new cover, for before/after runs.
+
+Measured (same command as part 1, `WOW_SPOT_MS=1`, before = `WOW_OLD_COVER=1` on the same build):
+
+| City | Longest open walk before → after | Mean open stretch before → after | New cover |
+|---|---|---|---|
+| Tripoli corniche (sea promenade) | 21 m → 9 m | 17.6 m → 8.6 m | 23 planters, 4 sandbag nests |
+| Tripoli boulevards | 246 m → 54 m | 71.8 m → 14.9 m | 39 planters |
+| Algiers boulevards (no sea promenade in the play area) | 246 m → 96 m | 41.4 m → 13.6 m | 134 planters |
+
+The shared exposure audit (`godot --headless --path . --script res://tools/cover_exposure.gd -- tripoli algiers`, share
+of the open ground farther than 8 / 12 / 20 m from any cover; the new planters and nests are now in `cover_spots`):
+
+| City | Cover spots | > 8 m | > 12 m | > 20 m | Worst point |
+|---|---|---|---|---|---|
+| Tripoli before → after | 111 → 177 | 25.2% → 21.7% | 13.3% → 10.1% | 3.4% → 2.4% | 41 m → 41 m (now at 350, −506) |
+| Algiers before → after | 40 → 174 | 19.0% → 12.7% | 8.0% → 3.7% | 0.8% → 0.3% | 30 m → 28 m |
+
+Cost: Tripoli 19 views 7,615k → 7,636k primitives (+0.3%), mean draw calls 163 → 162, mean render 175.5 → 172.6 ms;
+Algiers 14 views 6,406k → 6,439k (+0.5%), draw calls 164 → 164, 186.7 → 187.5 ms (software GL, relative; ±10 ms and
+±25 draw calls are run-to-run noise, see M5). The longest gaps left (54 m, 96 m) run along shop rows, where doors line
+the pavement and a planter would block one; the doorways are the cover there.
+
+Screenshots (real renders, before above, after below): `world-of-warriors-renders/tripoli/tripoli_phase3_cover_{nest,promenade}_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_cover_boulevard_before_after.jpg`.
+
+| Item | Status |
+|---|---|
+| Cover on the corniche and boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Sightlines: long views down the corniche broken by planters; boulevards still long open views above 1 m | IMPLEMENTED for the corniche; boulevards OPEN |
+| Interiors | NOT STARTED here: shared `furniture.gdshader` code (KNOWN_ISSUES M3) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 3: cover in the streets and squares (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why: after part 2 the worst ground left was the old towns' lanes (Tripoli 300 m and Algiers 146 m of street with no
+car, prop or cover piece in reach, measured as `tools/maps/levant_cover_audit.gd` measures the Levant) and the big
+paved squares: Tripoli's Martyrs' Square by the castle was an empty plaza 41 m from any cover at its worst.
+
+What changed:
+- `scenes/maps/styles/maghrebi.gd` `street_cover()` (new, called from `CityMap.build` right after `seafront()`): the
+  Levant's street cover rule (`DamasceneStyle.street_cover`, its helpers reused, not copied) for Tripoli and Algiers. A
+  fruit stand then a pair of road barriers along pedestrian lanes, living streets and souqs, barriers only on other
+  streets, every 24 m of open run, off doors, cars and the street's middle line. Batched in 80 m squares (the Levant's
+  40 m added 31 draw calls to an Algiers lane view; 80 m, 19).
+- `_open_ground()` (in `seafront()`): an 8 m grid over the play area; a point more than 12 m from any cover and any
+  wall gets a square planter (2.2 m, a young palm in two of three) or a sandbag nest, alternately, solid, in
+  `cover_spots`. Not on a street's middle line, before a door, on a prop or a car; moved up to 4 m off the point where
+  a footpath crosses the square there.
+- Build time: the boulevards asked every street for each half metre of each pavement's depth, and the new pass did the
+  same; both now look streets up by 16 m grid cell (`_seg_cells`, `_near_seg`) and a wall by the building grid
+  (`_wall_within`). Same boulevard result (Tripoli 39 planters, mean gap 14.9 m; Algiers 134, 13.6 m).
+- `city_map.gd`: one call (`MaghrebiStyle.street_cover`) after the seafront, lap `maghrebi_street_cover`.
+- `tools/spot_shots.gd`: Tripoli `square_open`, `square_air`, `street_fruit`; Algiers `street_lane`, `square_open`.
+  `WOW_OLD_STREETS=1` builds without this part's cover, for before/after runs.
+- `tests/unit/test_maghrebi_cover.gd` (new): longest open street run at most 40 m (Tripoli) and 60 m (Algiers); no piece
+  in a house, a closed place or on a street's middle line; corniche and boulevard limits; cover on the squares.
+
+Measured (before = `WOW_OLD_STREETS=1` on the same build):
+
+| | Tripoli before → after | Algiers before → after |
+|---|---|---|
+| Longest open street run | 300 m → 34 m | 146 m → 52 m |
+| Street runs over 40 m | 25 → 0 | 31 → 3 |
+| New pieces | 38 fruit stands, 32 barrier pairs, 66 square planters, 65 nests | 53 fruit stands, 51 barrier pairs, 21 square planters, 21 nests |
+| Open ground > 8 m from cover | 21.7% → 8.1% | 12.7% → 7.7% |
+| > 12 m | 10.1% → 0.5% | 3.7% → 0.4% |
+| > 20 m | 2.4% → 0% | 0.3% → 0% |
+| Worst point | 41 m → 19 m | 28 m → 15 m |
+
+(`tools/cover_exposure.gd -- tripoli algiers`. The three Algiers runs over 40 m are Casbah stepped lanes about 2 m
+wide, where doors stand too close for any piece: KNOWN_ISSUES M9.)
+
+Build time (full graphics build, `SPOT build total_ms`, software GL box): Tripoli 5,899 → 6,053 ms; Algiers
+6,950 → 5,901 ms (the boulevard pass, 1.7 s of it, now 53 ms). `maghrebi_seafront` left the six slowest steps.
+
+Render cost (`WOW_SPOT_MS=1`, every view both runs share): Tripoli 27 views 10,198–10,284k → 10,569k primitives
+(+2.8 to +3.6%), mean draw calls 153–160 → 154; Algiers 16 views 7,330k → 7,396k (+0.9%), draw calls 169 → 172. Mean
+render time Tripoli 163.7 / 167.7 ms (two before runs) → 177.3 ms, Algiers 187.0 → 195.9 ms; in the same after run
+views whose geometry did not change at all (Tripoli `arch`: 391k primitives, 146 draw calls in all three runs) took
+153 → 183 ms, so most of that is this software-GL box, not the cover (M5). Phone frame time not measured.
+
+Screenshots (real renders, before left, after right): `world-of-warriors-renders/tripoli/tripoli_phase3_streetcover_before_after.jpg`
+(Martyrs' Square at eye level and from above, a lane near it), `world-of-warriors-renders/algiers/algiers_phase3_streetcover_before_after.jpg`
+(a lane with its new fruit stand, an open square of the lower town).
+
+Tests: `run_tests.gd` 762 tests, 0 failed (with the new `test_maghrebi_cover`); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Cover in Tripoli's and Algiers' streets and squares | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Faster seafront/boulevard build | IMPLEMENTED, measured on the cloud box only |
+| Casbah stepped lanes (M9), shop-row pavements (M7), boulevard standing sightlines (M8) | OPEN |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 4: standing sightlines on the boulevards (2026-12-14)
+
+Status: **IMPLEMENTED, TESTING — NOT VERIFIED on a phone or in a played match.**
+
+Why (KNOWN_ISSUES M8): part 2's planters hide a crouching player only; standing, a boulevard pavement was one long
+open view (246 m in both cities). `seafront()` now also reports `blvd_sight_*`: how far along a pavement one sees,
+standing, before a kiosk, a poster column, a house or the paving's end (a side street ends it too, as it ends the
+paving: the count is per pavement stretch, not a ray cast).
+
+What changed (`scenes/maps/styles/maghrebi.gd`, `_side_piece`):
+- Where a pavement has gone 60 m with nothing a standing man hides behind: a kiosk at the kerb (2.6 m square, 2.7 m
+  high, solid, hatch toward the road; the corniche's kiosk drawn with the ground), the walk kept 1.6 m wide behind it.
+- Where the pavement is too narrow for that: a poster column (1.2 m across, 2.9 m high, solid; green base and cornice,
+  plain colour posters with no words or names).
+- Not in a house, before a door, on a car or a prop, and a metre off every street's and footway's middle line (Algiers
+  draws footways along its boulevard pavements: the first try stood 10 kiosks on them, and the test caught it); moved
+  across the pavement, half a metre at a time, until clear. Both kept on the map as `maghrebi_tall` (tests, views).
+  `WOW_OLD_SIGHT=1` builds without them. New views: Tripoli `blvd_kiosk`, `blvd_column`.
+- Algiers' Casbah stepped lanes (M9) looked at and left: 2.5 to 4 m wall to wall with a door every 2 to 4 m, so any
+  piece would close the lane to the bots (the Levant's rule keeps 2.6 m clear). The doorways and the lanes' turns are
+  the cover there.
+
+Measured (before = `WOW_OLD_SIGHT=1`):
+
+| | Tripoli before → after | Algiers before → after |
+|---|---|---|
+| Longest standing view along a boulevard pavement | 246 m → 66 m | 246 m → 126 m |
+| Mean | 71.8 m → 46.7 m | 41.4 m → 32.5 m |
+| New pieces | 6 kiosks, 1 poster column | 12 kiosks, 6 poster columns |
+| Crouching gaps (part 2) mean | 14.9 m → 13.4 m | 13.6 m → 12.8 m |
+
+Algiers' 126 m is a shop row where doors line the pavement (M7). Open-ground exposure is unchanged in effect (Tripoli
+>12 m 0.5%, Algiers 0.5%). Render cost in the boulevard views (second before/after run, after the footway fix): Tripoli `blvd_kiosk` 502k →
+522k primitives, 229 → 249 draw calls; `blvd_column` 464k → 447k, 195 → 179; Algiers `blvd_a` 481k → 481k, 188 → 188;
+`blvd_b` 393k → 392k, 207 → 207. The first run gave `blvd_kiosk` 512k → 511k and 241 → 235, so the Tripoli swings
+both ways are the run-to-run noise of the moving objects (M5). The pieces are drawn in the ground mesh: no new draw calls.
+
+Screenshots (before left, after right): `world-of-warriors-renders/tripoli/tripoli_phase3_sightlines_before_after.jpg`,
+`world-of-warriors-renders/algiers/algiers_phase3_sightlines_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` now also checks the standing view and that no kiosk
+or column stands in a house, before a door or on a street's line); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Kiosks and poster columns on the boulevards | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers shop-row pavements (M7) and Casbah stepped lanes (M9) | OPEN (design) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 5: the narrow pavements (2026-12-14)
+
+The two longest standing views left after part 4 were in Algiers: the Rampe Louni Arezki (10 m road, pavements
+1 to 2.5 m deep) and a shop row whose pavement carries an OpenStreetMap footway. A kiosk needs 3.2 m of pavement
+and a poster column 3.2 m too (1.6 m walk kept behind it), so neither fitted there.
+
+Changes (`scenes/maps/styles/maghrebi.gd`):
+- A slim poster column (radius 0.42 m, 0.15 m from the kerb, 1 m of pavement kept behind it: a man is 0.64 m
+  across) where neither a kiosk nor a column fits. `WOW_OLD_NARROW=1` leaves them out.
+- Where a tall piece is due, it is tried before the planter of that spot, and takes its place (a kiosk hides a
+  crouching man too); before, the planter took the spot and the kiosk waited for the next.
+- Every tall piece's middle keeps 1.5 m from any street's centre line (two slim columns at 1.0 to 1.5 m were
+  caught by the test).
+- `tools/spot_shots.gd`: Algiers view `ramp_slim`.
+
+Tried and dropped: parking cars along 10 to 12 m streets as well (`CAR_STREET` 12 → 10) changes nothing on these
+two stretches (no cars on the ramp's side either way) and adds 378 cars in Tripoli (744 → 1122) and 503 in
+Algiers (560 → 1063): too heavy for the phone for no gain.
+
+| | Tripoli before (part 4) | Tripoli after | Algiers before (part 4) | Algiers after |
+|---|---|---|---|---|
+| Longest standing view along a pavement | 66 m | 63 m | 126 m | 96 m |
+| Mean standing view | 46.7 m | 44.1 m | 32.5 m | 31.7 m |
+| Longest crouch gap (M7) | 54 m | 54 m | 96 m | 93 m |
+| Kiosks / columns / slim columns | 6 / 1 / 0 | 7 / 1 / 0 | 12 / 6 / 0 | 14 / 4 / 2 |
+
+What is left (96 m, Algiers): the ramp's pavement of 1 to 1.5 m beside a wall (from x 206 to 121), where any
+piece closes the pavement (one walks the road there), and the shop row (x 46 to 82) with doors every 0.3 to 2.6 m
+and a footway on its 2 m pavement. Left by design (M7).
+
+Render cost, `ramp_slim` view (1280x720, llvmpipe): before 219 draw calls, 565.6k primitives; after 218, 563.9k;
+185.7 → 196.9 ms, within the box's run-to-run noise (M5). The column is drawn in the ground mesh.
+
+Screenshot (before left, after right): `world-of-warriors-renders/algiers/algiers_phase3_narrow_pavement_before_after.jpg`.
+
+Tests: `run_tests.gd` 762 tests, 0 failed (`test_maghrebi_cover` standing-view limits now 70 m / 110 m); `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Slim poster columns on narrow pavements | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Algiers ramp pavement and shop row, 96 m (M7) | OPEN (design: left) |
+| Phone frame time in Tripoli and Algiers | BLOCKED (needs the owner's phone) |
+Part 8 (far city leaner): Baghdad city tests 40/40, unit 708/710 (the same 2).

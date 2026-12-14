@@ -176,6 +176,9 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M4 | `SkyProxy` far city costs up to 128k triangles in street views (castle, arch_up) | OPEN (shared code, lead) | ablation |
 | M5 | An unnamed dynamic node (`@Node3D@` with about 120 mesh children, 22k triangles, ~120 draw calls) shows in some views and not others | OPEN, cause not identified | ablation, Tripoli shatt and arch_up (after run) |
 | M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |
+| M7 | Boulevard pavements in front of shop rows still run up to 54 m (Tripoli) and 93 m (Algiers) with no cover but doorways: planters are kept off doors. Part 5: the rest is a 1 to 1.5 m ramp pavement and a 2 m shop-row pavement with a footway on it, where any piece closes the way | OPEN (design: left) | `blvd_gap_max_m` in `SPOT seafront`, part 2 |
+| M8 | Boulevards were long straight views above 1 m: kiosks and poster columns now break them (longest standing view along a pavement 246 → 66 m Tripoli, 246 → 126 m Algiers; part 5 with slim columns on narrow pavements 63 m and 96 m); the rest is M7 | PARTLY FIXED (parts 4, 5) | `blvd_sight_max_m` in `SPOT seafront`, `test_maghrebi_cover` |
+| M9 | Algiers' Casbah stepped lanes (about 2 m wide, doors every few metres) still run up to 52 m with no cover piece (3 runs over 40 m): no stand or barrier fits between the doors | OPEN (design: left; any piece would close a lane 2.5 to 4 m wide to the bots) | `test_maghrebi_cover`, part 3 |
 
 Each team part adds its own section; append, don't rewrite.
 
@@ -214,7 +217,7 @@ Each team part adds its own section; append, don't rewrite.
 
 ## Soldiers (feature/soldiers)
 
-- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Not changed yet.
+- The team uniform (team 0, used by the squad line-up and team matches) reads pale and high-contrast in the lobby's warm light next to the city camo (render `soldiers/lobby_squad.jpg`). Fixed 2026-12-14: toned to a sand camo (`soldiers/team0_before_after.png`); NOT VERIFIED on phone.
 - Lobby close-up detail: the soldier body is the same NIMR mesh as in matches (about 80k triangles); no separate high-detail lobby body yet.
 - The relaxed lobby stance is the plain idle under the ready stance's arm IK, with the chest turned -0.45 rad so the rifle lies across the body. Only for the lobby (`relaxed` is 0 in matches).
 - No phone frame times for any of this: cloud renders only.
@@ -223,6 +226,7 @@ Each team part adds its own section; append, don't rewrite.
   small particles are still alive when it goes off (`RangeFx._restore_blasts` waits for them).
 
 - (Fixed in part 41: the sandbags moved clear of the third squad "+".)
+- Phone checks NOT VERIFIED for parts 38–44 (no APK built since). The lobby lens (part 43) adds a full-screen pass; its phone cost is not measured.
 - (Fixed: the audio test failures were LFS files not pulled locally.)
 
 - B8 (2026-12-14): tools/assets/make_credits.py rebuilds CREDITS.md 138 lines shorter than the file in git: entries
@@ -230,3 +234,25 @@ Each team part adds its own section; append, don't rewrite.
   its records are brought up to date.
 - B9 (2026-12-14): seen from behind on the ground, the transport's hold shows a few pale fins on its left wall
   (the model's own inner panels); the opening's edge itself is clean.
+- Baghdad rooms: the inside walls above the paint now get lime plaster (BaghdadiHome._plaster, both
+  floors, round the doorway and windows, no extra draws); other cities' open houses still show the
+  facade's texture inside (the shared CityMap inside face).
+- Baghdad upstairs: the stair's opening has a solid railing on its open side and low end; its
+  top 1.2 m is left open (where a body steps off the flight), so a player can still step into the
+  opening there.
+- Baghdad roofs: the roofs pass costs 0.5-0.7 s of map build (it marks every roof place and way);
+  the washing is two-sided quads with no wind; a single view can spike to 230-540 draw calls on the
+  first frame after a camera jump (seen twice in five runs, not repeatable: occlusion not yet updated).
+- Baghdad shops: the goods behind the shop glass are the openings shader's flat blocks of colour
+  (shared with Bur Dubai and Deira), seen through a pane; the shops cannot be entered. The half-up
+  shutters are drawn when the map loads and do not change with a quarter's mood (a hostile quarter's
+  full shutter comes down in front of them).
+- Soldiers (2026-12-14): the third-person carried rifle is 57,319 triangles in 5 meshes per soldier (the soldier's whole body is 81,886). A lighter third-person copy would save the most with soldiers near (weapons agent's model).
+- Soldiers (2026-12-14): owner's animation sources — no military belly crawl or rifle mocap in the CMU (RancidMilk) pack; Rokoko (has rifle moves) not reachable from the cloud session. Prone is still the tilted body with procedural knees.
+- Baghdad's far proxies (lean_proxies): most of Baghdad's footprints stand apart, so only 4% of the
+  proxies' walls are back to back; the plane views read 4 to 8 more draw calls in the runs after the
+  change (the proxies are the same 8 meshes with the same bounds: not explained, NOT VERIFIED as
+  theirs). Other cities' proxies are unchanged (proposal to the lead).
+- Palms on the low tier are the second dearest thing in a modern street view after the windows (Abu Dhabi light_0: about 63k triangles for the date palms with dates). The cause is the sun's shadow: each 100 m square of palms is drawn whole, near its full detail, into both shadow splits. Two fixes were tried and dropped in part 16: drawing every palm from its model's first coarser level (the renderer already picks that level for most of them, so the frame barely changed), and giving the palm a coarse `ArrayMesh.shadow_mesh` (Godot 4.7.2's compatibility renderer crashed, signal 11). Smaller palm squares, or no palm shadows past the nearest square, remain to try; both cost draw calls.
+- tools/spot_shots.gd's `WOW_SPOT_TRIS` counts each mesh's full-detail triangles, not the level the renderer picked; use `WOW_SPOT_ABLATE` (hide each kind and re-measure the frame) for real costs.
+- Soldiers (2026-12-14): the crouched kneel sets down the right knee only (the crouch clip has the right leg behind); no mirror for a left-shoulder stance. NOT VERIFIED on phone.

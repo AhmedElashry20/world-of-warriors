@@ -27,7 +27,7 @@ func _ready() -> void:
 	# opening), the cities' pictures in turn.
 	var art := String(lines.get("art", ""))
 	var picture: Variant = LoadingView.slideshow() if map == "" and art == "" else LoadingView.picture_for(map, art)
-	_view = LoadingView.make(picture, String(lines.get("place", "")), String(lines.get("mode", "")))
+	_view = LoadingView.make(picture, String(lines.get("place", "")), String(lines.get("mode", "")), lines.get("brief", {}))
 	_min_until = Time.get_ticks_msec() + int(START_MIN * 1000.0) if lines.get("start", false) else 0
 	add_child(_view)
 	ResourceLoader.load_threaded_request(_target)

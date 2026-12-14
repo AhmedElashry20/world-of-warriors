@@ -168,7 +168,15 @@ func _build() -> void:
 	_go = UIKit.button("lobby.go", _go_now, &"Primary")
 	_go.custom_minimum_size = Vector2(360, 80)
 	_go.add_theme_font_size_override("font_size", 36)
-	left.add_child(_go)
+	# Its plate drawn under it (part 43: gold deepening down, a lit top edge, a shine now and then);
+	# the button keeps only its word over it.
+	var go_box := Control.new()
+	go_box.custom_minimum_size = _go.custom_minimum_size
+	left.add_child(go_box)
+	go_box.add_child(UIKit.full_rect(GoPlate.make(_go)))
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		_go.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	go_box.add_child(UIKit.full_rect(_go))
 
 	# The middle is the soldier.
 	cols.add_child(UIKit.spacer())
@@ -184,6 +192,15 @@ func _build() -> void:
 			["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
 		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
+
+	# The performance box (Settings.perf_stats) in the lobby too, at the top in the middle over the
+	# soldier (the owner, Dec 14: "مفيش ارقام": the numbers to read on his phone from the start).
+	var perf := HudPerf.new()
+	add_child(perf)
+	var centre_perf := func() -> void: perf.position = Vector2(roundf((size.x - perf.size.x) * 0.5), 14.0)
+	resized.connect(centre_perf)
+	perf.resized.connect(centre_perf)
+	centre_perf.call_deferred()
 
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
 	# pushed the modes off the screen.
@@ -1181,6 +1198,15 @@ static func squad_slots(name: String, on_open: Callable) -> HBoxContainer:
 
 
 ## The player's name, from the latest good save ("New warrior" without one).
+## Who boards the plane (the boarding scene's `start(squad)`): you first with your outfit, then a
+## place for each mate the lobby's squad size holds.
+func boarding_squad() -> Array:
+	var out: Array = [{"name": _player_name(), "me": true, "outfit": Settings.outfit}]
+	for i in maxi(Settings.lobby_squad - 1, 0):
+		out.append({"name": "", "me": false, "outfit": {}})
+	return out
+
+
 func _player_name() -> String:
 	if GameState.saves:
 		for s in GameState.saves.list_slots():
@@ -1456,7 +1482,14 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "map": played if played in CityMap.CITIES else "", "art": art}
 	if war_chapter > 0:
 		lines["mode"] = tr("mode.war") + " · " + tr(WarCampaign.title_key(war_chapter))
-	GameState.go_loading(GameState.RANGE, lines)
+		# The chapter's briefing on the loading screen (WarBriefCard): its story and objective.
+		lines["brief"] = {"city": String(city_names(map)[0]), "chapter": war_chapter, "won": WarCampaign.won_in(Settings.war_progress, map)}
+	# The battle (the plane, the drop): the squad boards the plane first, then the loading screen
+	# (GameState.go_boarding; straight to it while there is no boarding scene).
+	if match_mode == "op":
+		GameState.go_boarding(GameState.RANGE, lines, boarding_squad())
+	else:
+		GameState.go_loading(GameState.RANGE, lines)
 
 
 func _show_slots(mode: String) -> void:
