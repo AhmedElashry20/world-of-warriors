@@ -957,6 +957,11 @@ func _warm_view() -> void:
 const WARM_BATCH := 40
 func _warm_materials(cam: Camera3D) -> void:
 	var looks := warm_looks(map)
+	# And the townsfolk's (their clothes' shader met first in a street, 1.2 s on a Jeddah walk),
+	# drawn unskinned: the phone's renderer skins in a pass of its own, so a body's look is its
+	# material's alone.
+	if townsfolk and is_instance_valid(townsfolk):
+		looks.append_array(warm_looks(townsfolk, true))
 	if looks.is_empty():
 		return
 	var rig := Node3D.new()
@@ -1017,7 +1022,7 @@ func _warm_materials(cam: Camera3D) -> void:
 ## or without colours and custom data), vertex layout and shadow setting; skinned meshes and
 ## things that are not meshes left out. [{mesh, material (or null: the mesh's own), multi, colors,
 ## custom, shadow}].
-static func warm_looks(root: Node) -> Array[Dictionary]:
+static func warm_looks(root: Node, skinned := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if root == null:
 		return out
@@ -1032,7 +1037,7 @@ static func warm_looks(root: Node) -> Array[Dictionary]:
 		var custom := false
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
-			if mi.skin or mi.get_parent() is Skeleton3D or mi.is_inside_tree() and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D:
+			if not skinned and (mi.skin or mi.get_parent() is Skeleton3D or mi.is_inside_tree() and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D):
 				continue
 			mesh = mi.mesh
 		elif n is MultiMeshInstance3D:
