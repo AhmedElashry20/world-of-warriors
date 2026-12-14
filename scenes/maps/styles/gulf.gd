@@ -1327,9 +1327,11 @@ static func _box(st: SurfaceTool, at: Vector3, size: Vector3, yaw: float, col: C
 const QUAY_STEP := 9.0
 const QUAY_TOP := 2.2
 const CARGO_SHARE := 3
-## The apron out over the shallows (m) and its top (m up).
+## The apron out over the shallows (m) and its top (m up). The lip no higher than a player walks up
+## out of the water: with no step-up the 0.35 m capsule meets a 0.1 m edge at 44 degrees from the
+## vertical, under the 50 a body climbs (NetPlayer.floor_max_angle); 0.16 m met it at 57, a wall.
 const QUAY_APRON := 1.1
-const QUAY_LIP := 0.16
+const QUAY_LIP := 0.1
 const QUAY_CONCRETE := "res://assets/textures/concrete_wall_008/concrete_wall_008_diff_1k.jpg"
 static func quays(map: Node3D) -> Dictionary:
 	var counts := {"quay_m": 0.0, "bollards": 0, "cargo": 0}
