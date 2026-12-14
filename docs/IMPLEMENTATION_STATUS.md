@@ -857,3 +857,32 @@ Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 fai
 |---|---|
 | Border stones round the squares | TESTING (cloud), NOT VERIFIED in play or on phone |
 | Phone frame time | BLOCKED (needs the owner's phone) |
+
+## Maghrebi district part 10: leaves on the street trees' crowns (2026-12-14)
+
+The street trees along Tripoli's and Algiers' boulevards had crowns of plain smooth green (M6). The crowns now
+carry a leaf texture (assets/textures/neem_leaves, made by the project's own tools/assets/hijazi_leaf_texture.py,
+no licence question) in the seafront material they were already drawn with: vertex alpha 0.3 marks a crown, and the
+shader projects the leaves three ways blended by the crown's smooth normal (one plane smeared them across a
+triangle). The crown keeps its own colour; the texture brightens and darkens it about the texture's mean, which the
+shader reads from the texture's own 1x1 mip. A first try used a mean measured from the file in linear colour: the
+software GL here returns these textures undecoded, so every pixel came out 2-4x the mean and the crowns turned flat
+bright green (M14 records the same mismatch on the older sets). No relief map on the leaves. The small palms in the
+open planters use the same colours, so they take the texture too (not looked at closely). No new meshes or draws.
+
+Measurements (cloud, 1280x720, low tier, software GL; noise up to 16 dc):
+
+| View | Before | After |
+|---|---|---|
+| Tripoli blvd_kiosk | 248 dc / 520k | 236 dc / 504k |
+| Tripoli blvd_column | 187 dc / 456k | 195 dc / 465k |
+| Algiers blvd_a | 202 dc / 493k | 202 dc / 493k |
+| Algiers blvd_b | 208 dc / 393k | 208 dc / 393k |
+
+Tests: `run_tests.gd` 762 tests, 0 failed; `run_city_tests.gd` 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Leaf texture on the boulevard trees' crowns | TESTING (cloud), NOT VERIFIED in play or on phone |
+| Phone frame time | BLOCKED (needs the owner's phone) |
+
