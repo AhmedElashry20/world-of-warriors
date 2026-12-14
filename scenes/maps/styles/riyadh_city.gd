@@ -150,6 +150,7 @@ static func dress(map: Node3D) -> Dictionary:
 	tops.merge(_shop_rows(map, play, najdi))
 	tops.merge(_lots(map))
 	if najdi:
+		tops.merge(_open_ground(map, play))
 		tops.merge(_streets().dress(map, play))
 		tops.merge(_streets().signs(map, play))
 	for b: Dictionary in map.data["buildings"]:
@@ -562,6 +563,104 @@ static func _lots(map: Node3D) -> Dictionary:
 	return {"riyadh_lot_patches": (lots.get("patches", []) as Array).size(), "riyadh_lot_tracks": (lots.get("tracks", []) as Array).size(),
 		"riyadh_lot_rubble": (lots.get("rubble", []) as Array).size(), "riyadh_lot_walls": (lots.get("walls", []) as Array).size(),
 		"riyadh_lot_pickups": pickups.size()}
+
+
+## The open sand in and round the fighting area broken up (phase 3, the owner's brief: "ground
+## detail"; his first look at Riyadh's squares, Dec 14: one flat colour): soft patches of trodden
+## ground, a few metres across, on the open ground between the houses (never on a street, they would
+## lie over its asphalt). Three kinds by their tint over one stony texture: trodden brown mud,
+## stony ground, grey grit. One mesh, one draw, flat (drawn only, client only).
+const OPEN_STEP := 16.0
+const OPEN_REACH := 30.0
+const OPEN_Y := 0.045
+const OPEN_SIDES := 10
+const OPEN_TINTS := [Color(0.62, 0.52, 0.42, 0.8), Color(0.78, 0.72, 0.64, 0.75), Color(0.7, 0.7, 0.68, 0.7)]
+
+
+static func _open_ground(map: Node3D, play: Rect2) -> Dictionary:
+	var area := play.grow(OPEN_REACH)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	var x := area.position.x + OPEN_STEP * 0.5
+	while x < area.end.x:
+		var z := area.position.y + OPEN_STEP * 0.5
+		while z < area.end.y:
+			var h := posmod(hash(Vector2i(roundi(x), roundi(z)) * 3 + Vector2i(11, 5)), 100000)
+			z += OPEN_STEP
+			if h % 100 >= 40:
+				continue
+			# Off the grid a little, as people and cars wander.
+			var at := Vector2(x + float(h / 100 % 9) - 4.0, z - OPEN_STEP + float(h / 900 % 9) - 4.0)
+			var rx := 3.0 + float(h / 8100 % 5)
+			var rz := rx * (0.55 + float(h / 40500 % 5) / 10.0)
+			var turn := float(h % 628) / 100.0
+			# Shrunk till its faded rim keeps off the streets; none where it can't.
+			var fits := false
+			for tries in 3:
+				fits = not map._in_building(at) and not map._on_street(at, -1)
+				for k in 8:
+					var q := at + Vector2(cos(k * PI / 4.0) * rx * 1.3, sin(k * PI / 4.0) * rz * 1.3).rotated(turn)
+					fits = fits and not map._on_street(q, -1)
+				if fits:
+					break
+				rx *= 0.65
+				rz *= 0.65
+			if not fits or rx < 1.5:
+				continue
+			_ground_patch(st, at, rx, rz, turn, OPEN_TINTS[h / 3 % OPEN_TINTS.size()], h)
+			n += 1
+		x += OPEN_STEP
+	if n == 0:
+		return {}
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(MobileRes.pick("res://assets/textures/dry_ground_rocks/dry_ground_rocks_diff_1k.jpg"))
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 2.5
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.name = "RiyadhOpenGround"
+	map.add_child(mi)
+	return {"riyadh_open_ground": n}
+
+
+## One soft patch: an irregular solid middle (OPEN_SIDES points, each nudged in or out) fading to
+## nothing a third further out.
+static func _ground_patch(st: SurfaceTool, at: Vector2, rx: float, rz: float, turn: float, col: Color, h: int) -> void:
+	var core: Array[Vector3] = []
+	var rim: Array[Vector3] = []
+	for i in OPEN_SIDES:
+		var ang := TAU * i / OPEN_SIDES
+		var r := 0.8 + 0.35 * float(posmod(h / (i + 3) + i * 7919, 100)) / 100.0
+		var e := at + Vector2(cos(ang) * rx * r, sin(ang) * rz * r).rotated(turn)
+		var o := at + (e - at) * 1.35
+		core.append(Vector3(e.x, OPEN_Y, e.y))
+		rim.append(Vector3(o.x, OPEN_Y, o.y))
+	var c := Vector3(at.x, OPEN_Y, at.y)
+	var clear := Color(col, 0.0)
+	for i in OPEN_SIDES:
+		var j := (i + 1) % OPEN_SIDES
+		_up_tri(st, [c, col], [core[i], col], [core[j], col])
+		_up_tri(st, [core[i], col], [rim[i], clear], [rim[j], clear])
+		_up_tri(st, [core[i], col], [rim[j], clear], [core[j], col])
+
+
+## A flat triangle of coloured points wound to face up (Godot's front faces, as _tri).
+static func _up_tri(st: SurfaceTool, a: Array, b: Array, c: Array) -> void:
+	var pa: Vector3 = a[0]
+	var pb: Vector3 = b[0]
+	var pc: Vector3 = c[0]
+	var pts := [a, b, c] if (pb - pa).cross(pc - pa).y < 0.0 else [a, c, b]
+	for p: Array in pts:
+		st.set_color(p[1])
+		st.set_normal(Vector3.UP)
+		st.add_vertex(p[0])
 
 
 ## A villa's boundary wall VILLA_YARD out from `poly`, in pieces of the 2 m model (stretched a little
