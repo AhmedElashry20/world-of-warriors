@@ -1176,7 +1176,7 @@ func _style_materials() -> Dictionary:
 			return {"wall": MaghrebiStyle.roofed(MapKit.building("grey_plaster_03", 2.0, "1k", Color.WHITE, "", 0.9)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
-			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
+			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.86, 0.92, 1.0), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.3, 0.45),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
 	# (perf_off "worn": the plain plaster, for measuring what the worn patches cost.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null

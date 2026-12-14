@@ -16,7 +16,7 @@ Checklist (statuses as the owner's governance rules, 2026-12-14):
 | Low tier: windows from 15 m up drawn flat (_plain_high) | TESTING | test_plain_high_windows; Abu Dhabi streets -14..-25% primitives; phone NOT VERIFIED |
 | Frame time on the owner's phone, before/after | NOT STARTED | cloud box is software GL (flat ~133 ms); needs his device |
 | HLOD for tower facades (low tier: full buildings to 160 m, the map's own proxies past it) | TESTING | part 13: Abu Dhabi street views -6% to -11% triangles, -5% to -17% draw calls; Al-Olaya -4% to -17% triangles; not yet seen on the owner's phone |
-| PBR concrete / metal / asphalt with normal maps, non-glass looks | NOT STARTED | |
+| PBR concrete/metal finishes (grey concrete, silver cladding; walls' yellow cast cut) | TESTING | part 14: Abu Dhabi 65 buildings concrete, 39 cladding in place of sandstone/cream; same draw calls; not yet seen on the phone |
 | Cover and sightlines at the landing spots | NOT STARTED | |
 
 Reports: /mnt/project-files/world-of-warriors-docs/reports/gulf_modern-*.md. Numbers: `tools/spot_shots.gd` at `--wow-gfx=0`, gl_compatibility, 1280x720.

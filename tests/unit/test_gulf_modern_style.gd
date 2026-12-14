@@ -312,3 +312,29 @@ func test_modern_low_detail() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1
 	c.free()
+
+
+## The modern towers and blocks not all one beige: some sandstone towers silver cladding or grey
+## concrete, some cream blocks concrete; their materials near colourless.
+func test_concrete_and_cladding() -> void:
+	var n := {"cladding": 0, "concrete": 0, "stone": 0, "cream": 0}
+	for x in 200:
+		var pt := [float(x) * 7.3, float(x) * -3.1]
+		n[GulfStyle.modern_look("stone", 12, pt)] += 1
+		n[GulfStyle.modern_look("cream", 4, pt)] += 1
+	check(n["cladding"] > 40 and n["concrete"] > 60 and n["stone"] > 20 and n["cream"] > 100, "a mix, chosen by place: %s" % [n])
+	check(GulfStyle.modern_look("stone", 4, [1.0, 2.0]) == "stone", "a low sandstone building stays stone")
+	check(GulfStyle.modern_look("white", 20, [1.0, 2.0]) == "white", "other looks as they were")
+	if not MapKit.bare:
+		for name: String in ["concrete", "cladding"]:
+			var m := GulfStyle.look(name, null) as ShaderMaterial
+			check(m != null and float(m.get_shader_parameter("chroma")) < 0.5, "%s: a near-grey material (chroma %s)" % [name, m.get_shader_parameter("chroma") if m else "-"])
+	var f := FileAccess.open("res://data/maps/abudhabi.json", FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(f.get_as_text())
+	GulfStyle.grow("abudhabi", data)
+	var seen := {}
+	for b: Dictionary in data["buildings"]:
+		seen[String(b.get("look", ""))] = int(seen.get(String(b.get("look", "")), 0)) + 1
+		if not String(b.get("name", "")).is_empty():
+			check(String(b.get("look", "")) not in ["concrete", "cladding"], "a named building keeps its finish (%s)" % b["name"])
+	check(int(seen.get("concrete", 0)) > 30 and int(seen.get("cladding", 0)) > 15, "Abu Dhabi has both: %s" % [seen])
