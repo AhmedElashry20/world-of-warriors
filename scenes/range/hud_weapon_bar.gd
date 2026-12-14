@@ -10,6 +10,9 @@ extends Control
 ## Sizes at 720 px screen height (scaled with the screen).
 const SLOT := Vector2(176, 54)  # (wider and taller for the weapon's picture, as PUBG's slots)
 const GAP := 6.0
+## The small numbers' one size (the throwables', the meds', the kits' badge, the pills' and the
+## health's): each size of a font is its own sheet of letters, a draw call each (part 50).
+const SMALL := 12.0
 const CHIP := 46.0
 const BOTTOM := 26.0
 const HEALTH_H := 6.0
@@ -97,6 +100,11 @@ var _pics: Array[Callable] = []
 ## Circles and rings, drawn after the boxes and bars and before the pictures (a circle between two
 ## boxes broke the batch too).
 var _round: Array[Callable] = []
+## Frames (outlines) and the health bar's rounded boxes, each drawn after every plain rectangle:
+## each kind of shape between two rectangles broke the batch too (part 50).
+var _lines: Array[Callable] = []
+var _boxes: Array[Callable] = []
+var _bar_trail: StyleBoxFlat
 
 
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
@@ -127,7 +135,7 @@ func gear_icon(kind: String, level: int) -> Texture2D:
 	var key := "%s_%d" % ["helmet" if kind == "helmet" else "vest", clampi(level, 1, 3)]
 	if not _gear_tex.has(key):
 		var path := "res://assets/ui/icons/%s.png" % key
-		_gear_tex[key] = load(path) if ResourceLoader.exists(path) else null
+		_gear_tex[key] = IconAtlas.icon(path)
 	return _gear_tex[key]
 
 
@@ -151,14 +159,14 @@ func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 		draw_rect(r, Color(0.05, 0.06, 0.07, 0.5))
 		var col := FRAME if got else Color(1, 1, 1, 0.35)
 		if got:
-			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
+			_lines.append(draw_rect.bind(r, FRAME, false, maxf(2.0 * s, 1.0)))
 		var icon := r.grow(-side * 0.18)
 		icon.position.y -= side * 0.06
 		# The owner's icons (assets/ui/icons/streak_*.png); the drawn ones if missing.
 		var pic := "res://assets/ui/icons/streak_%s.png" % items[k][0]
 		if ResourceLoader.exists(pic):
 			if not _streak_tex.has(pic):
-				_streak_tex[pic] = load(pic)
+				_streak_tex[pic] = IconAtlas.icon(pic)
 			_pics.append(draw_texture_rect.bind(_streak_tex[pic], icon, false, col))
 		elif items[k][0] == "mortar":
 			WeaponIcon.draw(self, "mortar", icon, col)
@@ -278,6 +286,10 @@ func _draw() -> void:
 	_later.clear()
 	_pics.clear()
 	_round.clear()
+	_lines.clear()
+	_boxes.clear()
+	_lines.clear()
+	_boxes.clear()
 	var s := size.y / 720.0
 	var font := UITheme.font()
 	var bold := UITheme.font(true)
@@ -294,7 +306,7 @@ func _draw() -> void:
 		var held := l.held_index() == shown[k]
 		draw_rect(r, Color(0.05, 0.06, 0.07, 0.62 if held else 0.42))
 		if held:
-			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
+			_lines.append(draw_rect.bind(r, FRAME, false, maxf(2.0 * s, 1.0)))
 		# The weapon's picture filling the right of the slot (as PUBG's slots; the owner wanted it
 		# realistic and its name gone, Dec 12); its silhouette where there is no picture.
 		var pic := Rect2(r.position + Vector2(slot.x - 114.0 * s, 4.0 * s), Vector2(110, 46) * s)
@@ -324,7 +336,7 @@ func _draw() -> void:
 	if kind == 2:
 		# The owner's stun grenade icon.
 		if _flash_icon == null:
-			_flash_icon = load("res://assets/ui/icons/flashbang.png")
+			_flash_icon = IconAtlas.icon("res://assets/ui/icons/flashbang.png")
 		var side := CHIP * s * 0.5
 		_pics.append(draw_texture_rect.bind(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph))
 	elif smoke:
@@ -332,7 +344,7 @@ func _draw() -> void:
 			_round.append(draw_circle.bind(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph))
 	else:
 		_round.append(draw_circle.bind(cc + Vector2(-3, -1) * s, 7.0 * s, glyph))
-	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
+	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(SMALL * s), Color.WHITE))
 	# The meds carried, right of the throwable, as a round chip like it (PUBG's): the bandage's
 	# picture (the kit's when only kits are left) and its count, the kits' count in a small badge
 	# on its rim. (A red cross with "3" over "+1" beside it read as a sum.)
@@ -342,14 +354,14 @@ func _draw() -> void:
 	_round.append(draw_arc.bind(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true))
 	var only_kits := l.bandages <= 0 and l.kits > 0
 	if _med_icons.is_empty():
-		_med_icons = [load("res://assets/ui/icons/bandage.png"), load("res://assets/ui/icons/first_aid.png")]
+		_med_icons = [IconAtlas.icon("res://assets/ui/icons/bandage.png"), IconAtlas.icon("res://assets/ui/icons/first_aid.png")]
 	var mside := CHIP * s * 0.5
 	_pics.append(draw_texture_rect.bind(_med_icons[1 if only_kits else 0], Rect2(mc - Vector2(mside * 0.62, mside * 0.6), Vector2(mside, mside)), false, Color(1, 1, 1, 0.9 if has_meds else 0.3)))
-	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
+	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(SMALL * s), Color.WHITE))
 	if l.kits > 0 and not only_kits:
 		var kb := mc + Vector2(CHIP * 0.32, -CHIP * 0.3) * s
 		_round.append(draw_circle.bind(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95)))
-		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(11 * s), Color.WHITE))
+		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(SMALL * s), Color.WHITE))
 	# Syringes and pills, when carried: their pictures, small, with the count.
 	var sx := mc.x + CHIP * s * 0.5 + 8.0 * s
 	for pair: Array in [[112, l.syringes], [113, l.pills]]:
@@ -357,8 +369,8 @@ func _draw() -> void:
 			continue
 		var file := HudNearby.picture_file(pair[0], 1)
 		if file != "":
-			_pics.append(draw_texture_rect.bind(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false))
-		_later.append(draw_string.bind(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE))
+			_pics.append(draw_texture_rect.bind(IconAtlas.icon(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false))
+		_later.append(draw_string.bind(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(SMALL * s), Color.WHITE))
 		sx += 40.0 * s
 	# Healing under way: its seconds over the crosshair, and a bar filling.
 	if l.heal_left > 0.0:
@@ -385,23 +397,25 @@ func _draw() -> void:
 		_bar_back.border_color = Color(1, 1, 1, 0.16)
 		_bar_back.set_border_width_all(1)
 		_bar_fill = StyleBoxFlat.new()
+		_bar_trail = StyleBoxFlat.new()
 	var hh := HEALTH_H * s + 2.0 * s
 	var radius := int(hh * 0.5)
 	_bar_back.set_corner_radius_all(radius)
 	_bar_fill.set_corner_radius_all(radius)
+	_bar_trail.set_corner_radius_all(radius)
 	var back := Rect2(x0, hy, hw, hh)
-	draw_style_box(_bar_back, back.grow(1.0 * s))
+	_boxes.append(draw_style_box.bind(_bar_back, back.grow(1.0 * s)))
 	var share := clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)
 	var trail := clampf(_trail_hp / NetPlayer.MAX_HP, 0.0, 1.0)
 	if trail > share + 0.002:
-		_bar_fill.bg_color = Color(0.9, 0.2, 0.15, 0.85)
-		draw_style_box(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * trail, hh), hh)))
+		_bar_trail.bg_color = Color(0.9, 0.2, 0.15, 0.85)
+		_boxes.append(draw_style_box.bind(_bar_trail, Rect2(back.position, Vector2(maxf(back.size.x * trail, hh), hh))))
 	if share > 0.0:
 		_bar_fill.bg_color = health_color(share, Time.get_ticks_msec())
-		draw_style_box(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * share, hh), hh)))
+		_boxes.append(draw_style_box.bind(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * share, hh), hh))))
 	# The number on the bar's end, small.
 	var hp_text := str(ceili(p.hp))
-	var hp_fs := int(11 * s)
+	var hp_fs := int(SMALL * s)
 	var htw := bold.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs).x
 	_later.append(draw_string.bind(bold, Vector2(back.end.x + 6.0 * s, back.get_center().y + 4.0 * s), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, hp_fs, Color(1, 1, 1, 0.8)))
 	# The vest and the helmet, at the bar's start.
@@ -439,6 +453,10 @@ func _draw() -> void:
 		var wp := size * 0.5 + Vector2(36 * s, 104 * s)
 		_later.append(draw_string_outline.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6)))
 		_later.append(draw_string.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1]))
+	for d: Callable in _boxes:
+		d.call()
+	for d: Callable in _lines:
+		d.call()
 	for d: Callable in _round:
 		d.call()
 	for d: Callable in _pics:
@@ -448,3 +466,5 @@ func _draw() -> void:
 	_later.clear()
 	_pics.clear()
 	_round.clear()
+	_lines.clear()
+	_boxes.clear()
