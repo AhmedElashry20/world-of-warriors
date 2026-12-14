@@ -301,3 +301,16 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Settings: match view (third / first person) | IMPLEMENTED, TESTING | part 40 |
 | Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
+
+| Cover down Al-Rasheed: checkpoint barriers across one lane (a chicane), vendors' goods at the kerb (our fruit stand and seller's table models), a neighbourhood generator; all solid on the server too (BaghdadiStyle.street_cover) | IMPLEMENTED | physics probe at crouch height (tools/tmp, not committed): longest stretch with nothing to hide behind 50 m → 27 m, stretches over 30 m 5 → 0, ground with nothing solid within 4 m 73% → 65%; standing sightline median 107 → 121 m (not cut) |
+| Mutanabbi's stalls solid (tables, piles, new bookcases 1.3 m high); sheets only by doorways | IMPLEMENTED | longest open stretch 67 m → 22 m; 123 stalls as before, 70 of them solid; doorway test 708/708 |
+| Cost of the cover | IMPLEMENTED | 15 views: 160.7 → 159.8 draw calls, primitives -0.3%, render ms +0.6% (noise) |
+| Bots using the new cover in a match | NOT VERIFIED | the bots' cover search reads the physics, so it should find them; not watched in a match |
+
+| Open houses' outer walls as occluders, the doorway left open (CityMap._occluder_open; Baghdad only for now) | IMPLEMENTED | 5 views from inside rooms: 155 → 111 draw calls on average (122-179 → 97-134), primitives 658k → 561k, render ms 172 → 139; Mutanabbi 190 → 158, its books 197 → 138; street views 157.5 → 148.4 draw calls on average, primitives -4% |
+| Baghdad rooms (styles/baghdadi_home.gd): cement tiles, oil paint to 1.1 m, ceiling fan, wardrobe / TV stand and set / fridge / glass cabinet (solid, server too), doshak on the walls left, a red carpet | IMPLEMENTED | 708 houses, 2,655 pieces (2 dropped where two outlines overlap); one mesh of two surfaces a 20 m square, drawn to 34 m, no shadows; render interiors_before_after.jpg |
+| Furniture clear of every bot place, loot place and way in | IMPLEMENTED | new city test: 0 of 11,266 points within a player's width of a piece |
+| Bots fighting round the indoor furniture | NOT VERIFIED | not watched in a match |
+| Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
+
+without these changes); Baghdad city tests 38/38 (one new: the rooms).
