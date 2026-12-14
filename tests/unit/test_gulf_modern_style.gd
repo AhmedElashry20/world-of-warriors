@@ -355,3 +355,52 @@ func test_cover_on_open_ground() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1
 	c.free()
+
+
+## The modern towers' open lobbies (Dec 14): Al-Olaya's fighting area has rooms to go into and
+## loot in them; each lobby is open from the street and roofed.
+func test_modern_lobbies() -> void:
+	var c := CityMap.new()
+	c.build("riyadh_olaya", false)
+	check(c.lobbies.size() >= 10, "lobbies in Al-Olaya's fighting area (%d; none before)" % c.lobbies.size())
+	var area := Rect2(c.play_centre() - c.play_half(), c.play_half() * 2.0)
+	var rooms := 0
+	var loot := 0
+	for hs: Dictionary in c.house_spots:
+		var t: Vector3 = hs["to"]
+		if hs.has("loot") and area.has_point(Vector2(t.x, t.z)):
+			rooms += 1
+			loot += (hs["loot"] as PackedVector3Array).size()
+	check(rooms >= 12 and loot >= 40, "rooms with things in them in Al-Olaya's fighting area: %d rooms, %d places (2 and 8 before)" % [rooms, loot])
+	# The first three: from the street in front to the middle nothing in the way; over the middle a ceiling.
+	var faces := PackedVector3Array()
+	for n: Node in c.get_children():
+		if n is StaticBody3D and n.get_child_count() > 0 and n.get_child(0) is CollisionShape3D and (n.get_child(0) as CollisionShape3D).shape is ConcavePolygonShape3D:
+			faces.append_array(((n.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces())
+	for k in mini(3, c.lobbies.size()):
+		var r: PackedVector2Array = c.lobbies[k]
+		var dir := (r[1] - r[0]).normalized()
+		var out := Vector2(dir.y, -dir.x)
+		var mid := (r[0] + r[1]) * 0.5
+		var middle := CityMap._centroid(r)
+		check(c._in_building(middle) and not c._in_building(mid + out * 2.5), "lobby %d inside its tower, its front on open ground" % k)
+		var box := Rect2(r[0], Vector2.ZERO).expand(r[1]).expand(r[2]).expand(r[3]).grow(4.0)
+		var walk_in := false
+		var roofed := false
+		var from := Vector3(mid.x + out.x * 2.5, 1.0, mid.y + out.y * 2.5)
+		var to := Vector3(middle.x, 1.0, middle.y)
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var tb := Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(faces[i + 1].x, faces[i + 1].z)).expand(Vector2(faces[i + 2].x, faces[i + 2].z))
+			if not box.intersects(tb, true):
+				continue
+			if Geometry3D.segment_intersects_triangle(from, to, a, faces[i + 1], faces[i + 2]) != null:
+				walk_in = true
+			if Geometry3D.segment_intersects_triangle(Vector3(middle.x, 1.0, middle.y), Vector3(middle.x, 6.0, middle.y), a, faces[i + 1], faces[i + 2]) != null:
+				roofed = true
+		check(not walk_in, "lobby %d: nothing between the street and its middle" % k)
+		check(roofed, "lobby %d: a ceiling over its middle" % k)
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()
