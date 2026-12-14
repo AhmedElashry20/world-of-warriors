@@ -23,3 +23,13 @@ func test_chip_numbers_read() -> void:
 	check(Quality.strong_phone_chip("adreno (tm) 640") and not Quality.strong_phone_chip("adreno (tm) 618"), "Adreno 640 strong, 618 not")
 	check(Quality.weak_phone_chip("adreno (tm) 506") and not Quality.weak_phone_chip("adreno (tm) 619"), "Adreno 506 weak, 619 not")
 	check(Quality.strong_phone_chip("mali-g78 mp14") and Quality.weak_phone_chip("mali-g52 mc2"), "Mali-G78 strong, G52 weak")
+
+
+func test_soldier_body_detail_by_tier() -> void:
+	# The phone's tiers pick the soldier body's simpler levels sooner (82k triangles up close);
+	# the top tiers keep NIMR's own bias, and no tier goes above it.
+	check(Quality.body_lod_bias(Quality.LOW) < Quality.body_lod_bias(Quality.MEDIUM), "low simpler than medium")
+	check(is_equal_approx(Quality.body_lod_bias(Quality.ULTRA), NimrModel.LOD_BIAS), "the top tier as NIMR's own")
+	for level in 4:
+		check(Quality.body_lod_bias(level) <= NimrModel.LOD_BIAS + 0.00001, "tier %d not above NIMR's own" % level)
+	check(PlaneHold.SITTER_LOD_BIAS < Quality.body_lod_bias(Quality.LOW), "the plane's seated riders simplest of all")

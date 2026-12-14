@@ -17,6 +17,10 @@ const SEATS_PER_SIDE := 12
 ## riders aboard the seats nearest the eye fill first, the rest of the hold kept to the benches.
 const SITTERS_MAX := 14
 const RUNNERS_MAX := 4
+## The seated bodies' detail-level bias (SoldierModel's is Quality.body_lod_bias), and how near the
+## rider's own place (metres) they keep their eyes, lenses and kit.
+const SITTER_LOD_BIAS := 0.001
+const DETAILED_WITHIN := 6.5
 
 var _sitters: Array[SoldierModel] = []
 var _runners: Array[SoldierModel] = []
@@ -37,6 +41,11 @@ func _ready() -> void:
 		m.position = Vector3(side * (SEAT_X - 0.38), FLOOR, SEAT_FROM + SEAT_GAP * row + (0.0 if side > 0.0 else SEAT_GAP * 0.5))
 		# Facing across the hold (players face -Z: SoldierModel).
 		m.rotation.y = PI * 0.5 * side
+		# Light on the phone (Dec 14, 10 fps aboard): the bodies at their simplest detail levels
+		# (710k triangles for the 14 down to about 190k, no difference to be seen from the seat),
+		# and past the nearest rows to the rider's own seat no eyes, lenses or kit (each a draw call
+		# of its own).
+		_lighten(m, m.position.distance_to(NetPlayer.plane_spot(0.0)) > DETAILED_WITHIN)
 		_sitters.append(m)
 	for i in RUNNERS_MAX:
 		var r := _soldier(false)
@@ -58,6 +67,14 @@ func _soldier(armed := true) -> SoldierModel:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(-1.0, -0.2, -1.0), Vector3(2.0, 2.2, 2.0))
 	return m
+
+
+func _lighten(m: SoldierModel, bare: bool) -> void:
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "NimrBody":
+			mi.lod_bias = SITTER_LOD_BIAS
+		elif bare:
+			mi.visible = false
 
 
 ## `seated` riders still on the seats, `runs` the run share (0..1) of each running down the hold,

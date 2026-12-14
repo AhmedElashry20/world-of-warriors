@@ -516,6 +516,8 @@ func _wear_nimr(avatar: Node3D) -> void:
 			mi.visibility_range_end = minf(far, DETAIL_FAR) if far > 0.0 else DETAIL_FAR
 		else:
 			mi.visibility_range_end = far if mi.name == "NimrBody" or far <= 0.0 else minf(far, Quality.KIT_FAR)
+		if mi.name == "NimrBody":
+			mi.lod_bias = Quality.body_lod_bias(Settings.graphics)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			_shadow_casters.append(mi)
 	var copy := RigCopy.new()

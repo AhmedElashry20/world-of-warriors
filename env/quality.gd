@@ -182,6 +182,15 @@ static func soldier_far(level: int) -> float:
 const KIT_FAR := 90.0
 
 
+## The soldier body's level-of-detail bias on tier `level` (NimrModel.LOD_BIAS on the top tiers):
+## lower picks its simpler levels sooner. The body is 82k triangles up close; on the owner's phone
+## (Dec 14: 10 fps, 730 draw calls) the soldiers were most of the frame's triangles. Up close the
+## full body is still drawn (the level is picked by its size on the screen).
+const BODY_LOD_BIAS := [0.003, 0.006, 0.01, 0.01]
+static func body_lod_bias(level: int) -> float:
+	return BODY_LOD_BIAS[clampi(level, 0, BODY_LOD_BIAS.size() - 1)]
+
+
 static func tier(level: int) -> Dictionary:
 	return TIERS[clampi(level, 0, TIERS.size() - 1)]
 
