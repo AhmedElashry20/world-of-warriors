@@ -337,6 +337,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Weapon bar chips and health bar from the sheet | IMPLEMENTED, TESTING | part 54: weapon bar on the ground 28-31 to 18; phone NOT VERIFIED |
 | Op top panels, tabs and stopwatch from the sheet | IMPLEMENTED, TESTING | part 55: op top 22 to 12, UI 2D 62 to 52; phone NOT VERIFIED |
 | Weapon pictures on the HUD sheet (wide cells) | IMPLEMENTED, TESTING | part 56: weapon bar 5 to 3 on the ground; phone NOT VERIFIED |
+| Compass heading marker from the sheet; ticks as rects | IMPLEMENTED, TESTING | part 57: compass 6 to 5 (op plane); phone NOT VERIFIED |
 | Screen sizes 16:9 and 4:3 (touch editor, weapon bar, goal line, buttons under the scoreboard) | IMPLEMENTED, TESTING | part 48; cloud shots at 1600x720, 1280x720, 1024x768; phone and tablet NOT VERIFIED |
 | Touch layout editor polish, all aspect ratios (phase 11) | IMPLEMENTED, TESTING | part 48: bar and tune panel clear at 20:9, 16:9, 4:3; numbers box at the foot; tablet NOT VERIFIED |
 
