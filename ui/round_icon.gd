@@ -35,6 +35,8 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 	r._button = Button.new()
 	r._button.flat = true
 	r._button.focus_mode = Control.FOCUS_NONE
+	# (The baked sheet is drawn small: mipmaps keep its thin lines smooth.)
+	r._button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r._button.custom_minimum_size = Vector2(SIZE, SIZE)
 	r._button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	r._button.pressed.connect(func() -> void: r.pressed.emit())
@@ -57,107 +59,144 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 	return r
 
 
+## The baked sheet of every drawing (tools/ui/bake_round_icons.gd makes it from paint()): square
+## cells, ATLAS_COLUMNS to a row, the ring first.
+const ATLAS_PATH := "res://assets/ui/icons/round_icons.png"
+const CELLS: Array[String] = ["ring", "ring_gold", "gear", "help", "globe", "bag", "squad", "trophy", "list",
+		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power"]
+const CELL_PX := 128
+const ATLAS_COLUMNS := 8
+static var _atlas: Texture2D
+static var _atlas_tried := false
+
+
+static func atlas() -> Texture2D:
+	if not _atlas_tried:
+		_atlas_tried = true
+		if ResourceLoader.exists(ATLAS_PATH):
+			_atlas = load(ATLAS_PATH)
+	return _atlas
+
+
+static func cell(name: String) -> Rect2:
+	var i := maxi(CELLS.find(name), 0)
+	return Rect2((i % ATLAS_COLUMNS) * CELL_PX, (i / ATLAS_COLUMNS) * CELL_PX, CELL_PX, CELL_PX)
+
+
 func _draw_icon() -> void:
 	var b := _button
-	var c := b.size * 0.5
-	var rad := minf(b.size.x, b.size.y) * 0.5 - 1.5
 	var hover := b.is_hovered() or b.button_pressed
-	b.draw_circle(c, rad, Color(0.04, 0.05, 0.06, 0.55 if not hover else 0.72))
-	b.draw_arc(c, rad, 0.0, TAU, 48, Color("e0b35a") if selected else Color(1, 1, 1, 0.55 if not hover else 0.9), 2.4 if selected else 1.6, true)
-	var ink := Color(1, 1, 1, 0.92)
-	var w := 2.0
-	var u := rad * 0.5  # the drawing's unit: half the ring's radius
+	var tex := atlas()
+	if tex:
+		# From the baked sheet: the ring and the drawing are two pictures of one texture, so a row
+		# of icons costs a call or two, not one per stroke (Dec 14: 13 draw calls an icon).
+		var r := Rect2(Vector2.ZERO, b.size)
+		b.draw_texture_rect_region(tex, r, cell("ring_gold" if selected else "ring"), Color(1, 1, 1, 1.0 if hover else 0.78))
+		b.draw_texture_rect_region(tex, r, cell(kind), Color(1, 1, 1, 0.92))
+		return
+	paint_ring(b, b.size * 0.5, minf(b.size.x, b.size.y) * 0.5 - 1.5, hover, selected)
+	paint(b, kind, b.size * 0.5, (minf(b.size.x, b.size.y) * 0.5 - 1.5) * 0.5, Color(1, 1, 1, 0.92), 2.0)
+
+
+## The dark glass disc and its thin ring (gold when chosen).
+static func paint_ring(ci: CanvasItem, c: Vector2, rad: float, hover: bool, gold: bool, k := 1.0) -> void:
+	ci.draw_circle(c, rad, Color(0.04, 0.05, 0.06, 0.55 if not hover else 0.72))
+	ci.draw_arc(c, rad, 0.0, TAU, 64, Color("e0b35a") if gold else Color(1, 1, 1, 0.55 if not hover else 0.9), (2.4 if gold else 1.6) * k, true)
+
+
+## The line drawing of `kind`, centred on c; u is half the ring's radius, w the line's width.
+static func paint(ci: CanvasItem, kind: String, c: Vector2, u: float, ink: Color, w: float) -> void:
 	match kind:
 		"gear":
-			b.draw_arc(c, u * 0.42, 0.0, TAU, 24, ink, w, true)
-			b.draw_arc(c, u * 0.9, 0.0, TAU, 32, ink, w, true)
+			ci.draw_arc(c, u * 0.42, 0.0, TAU, 24, ink, w, true)
+			ci.draw_arc(c, u * 0.9, 0.0, TAU, 32, ink, w, true)
 			for k in 8:
 				var a := k * TAU / 8.0
 				var d := Vector2(cos(a), sin(a))
-				b.draw_line(c + d * u * 0.9, c + d * u * 1.22, ink, w * 1.6, true)
+				ci.draw_line(c + d * u * 0.9, c + d * u * 1.22, ink, w * 1.6, true)
 		"help":
-			b.draw_arc(c + Vector2(0, -u * 0.35), u * 0.5, PI * 1.0, PI * 2.25, 16, ink, w, true)
-			b.draw_line(c + Vector2(u * 0.35, -u * 0.0), c + Vector2(0, u * 0.3), ink, w, true)
-			b.draw_line(c + Vector2(0, u * 0.3), c + Vector2(0, u * 0.5), ink, w, true)
-			b.draw_circle(c + Vector2(0, u * 0.88), w * 0.9, ink)
+			ci.draw_arc(c + Vector2(0, -u * 0.35), u * 0.5, PI * 1.0, PI * 2.25, 16, ink, w, true)
+			ci.draw_line(c + Vector2(u * 0.35, -u * 0.0), c + Vector2(0, u * 0.3), ink, w, true)
+			ci.draw_line(c + Vector2(0, u * 0.3), c + Vector2(0, u * 0.5), ink, w, true)
+			ci.draw_circle(c + Vector2(0, u * 0.88), w * 0.9, ink)
 		"globe":
-			b.draw_arc(c, u, 0.0, TAU, 32, ink, w, true)
-			b.draw_line(c + Vector2(-u, 0), c + Vector2(u, 0), ink, w * 0.8, true)
-			b.draw_line(c + Vector2(0, -u), c + Vector2(0, u), ink, w * 0.8, true)
+			ci.draw_arc(c, u, 0.0, TAU, 32, ink, w, true)
+			ci.draw_line(c + Vector2(-u, 0), c + Vector2(u, 0), ink, w * 0.8, true)
+			ci.draw_line(c + Vector2(0, -u), c + Vector2(0, u), ink, w * 0.8, true)
 			var pts := PackedVector2Array()
 			for k in 17:
 				var t := -PI * 0.5 + k * PI / 16.0
 				pts.append(c + Vector2(cos(t) * u * 0.48, sin(t) * u))
-			b.draw_polyline(pts, ink, w * 0.8, true)
+			ci.draw_polyline(pts, ink, w * 0.8, true)
 			var pts2 := PackedVector2Array()
 			for p in pts:
 				pts2.append(Vector2(2.0 * c.x - p.x, p.y))
-			b.draw_polyline(pts2, ink, w * 0.8, true)
+			ci.draw_polyline(pts2, ink, w * 0.8, true)
 		"bag":
 			var r := Rect2(c + Vector2(-u * 0.8, -u * 0.45), Vector2(u * 1.6, u * 1.35))
-			b.draw_rect(r, ink, false, w)
-			b.draw_arc(c + Vector2(0, -u * 0.45), u * 0.38, PI, TAU, 12, ink, w, true)
-			b.draw_line(r.position + Vector2(0, u * 0.5), r.position + Vector2(r.size.x, u * 0.5), ink, w, true)
+			ci.draw_rect(r, ink, false, w)
+			ci.draw_arc(c + Vector2(0, -u * 0.45), u * 0.38, PI, TAU, 12, ink, w, true)
+			ci.draw_line(r.position + Vector2(0, u * 0.5), r.position + Vector2(r.size.x, u * 0.5), ink, w, true)
 		"squad":
 			for dx: float in [-0.55, 0.55]:
-				b.draw_arc(c + Vector2(u * dx, -u * 0.35), u * 0.28, 0.0, TAU, 16, ink, w * 0.9, true)
-				b.draw_arc(c + Vector2(u * dx, u * 0.62), u * 0.5, PI, TAU, 14, ink, w * 0.9, true)
-			b.draw_arc(c + Vector2(0, -u * 0.5), u * 0.34, 0.0, TAU, 18, ink, w, true)
-			b.draw_arc(c + Vector2(0, u * 0.62), u * 0.62, PI, TAU, 16, ink, w, true)
+				ci.draw_arc(c + Vector2(u * dx, -u * 0.35), u * 0.28, 0.0, TAU, 16, ink, w * 0.9, true)
+				ci.draw_arc(c + Vector2(u * dx, u * 0.62), u * 0.5, PI, TAU, 14, ink, w * 0.9, true)
+			ci.draw_arc(c + Vector2(0, -u * 0.5), u * 0.34, 0.0, TAU, 18, ink, w, true)
+			ci.draw_arc(c + Vector2(0, u * 0.62), u * 0.62, PI, TAU, 16, ink, w, true)
 		"trophy":
-			b.draw_arc(c + Vector2(0, -u * 0.35), u * 0.62, 0.0, PI, 16, ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.62, -u * 0.35), c + Vector2(u * 0.62, -u * 0.35), ink, w, true)
+			ci.draw_arc(c + Vector2(0, -u * 0.35), u * 0.62, 0.0, PI, 16, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.62, -u * 0.35), c + Vector2(u * 0.62, -u * 0.35), ink, w, true)
 			for sx: float in [-1.0, 1.0]:
-				b.draw_arc(c + Vector2(sx * u * 0.72, -u * 0.15), u * 0.22, -PI * 0.5 if sx > 0 else PI * 0.5, PI * 0.5 if sx > 0 else PI * 1.5, 8, ink, w * 0.8, true)
-			b.draw_line(c + Vector2(0, u * 0.27), c + Vector2(0, u * 0.7), ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.45, u * 0.78), c + Vector2(u * 0.45, u * 0.78), ink, w, true)
+				ci.draw_arc(c + Vector2(sx * u * 0.72, -u * 0.15), u * 0.22, -PI * 0.5 if sx > 0 else PI * 0.5, PI * 0.5 if sx > 0 else PI * 1.5, 8, ink, w * 0.8, true)
+			ci.draw_line(c + Vector2(0, u * 0.27), c + Vector2(0, u * 0.7), ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.45, u * 0.78), c + Vector2(u * 0.45, u * 0.78), ink, w, true)
 		"list":
 			for k in 3:
 				var y := (k - 1) * u * 0.62
-				b.draw_circle(c + Vector2(-u * 0.72, y), w, ink)
-				b.draw_line(c + Vector2(-u * 0.4, y), c + Vector2(u * 0.82, y), ink, w, true)
+				ci.draw_circle(c + Vector2(-u * 0.72, y), w, ink)
+				ci.draw_line(c + Vector2(-u * 0.4, y), c + Vector2(u * 0.82, y), ink, w, true)
 		"shirt":
 			var pts := PackedVector2Array([
 				c + Vector2(-u * 0.32, -u * 0.8), c + Vector2(-u * 0.95, -u * 0.45), c + Vector2(-u * 0.7, -u * 0.05),
 				c + Vector2(-u * 0.5, -u * 0.18), c + Vector2(-u * 0.5, u * 0.85), c + Vector2(u * 0.5, u * 0.85),
 				c + Vector2(u * 0.5, -u * 0.18), c + Vector2(u * 0.7, -u * 0.05), c + Vector2(u * 0.95, -u * 0.45),
 				c + Vector2(u * 0.32, -u * 0.8), c + Vector2(0, -u * 0.5), c + Vector2(-u * 0.32, -u * 0.8)])
-			b.draw_polyline(pts, ink, w, true)
+			ci.draw_polyline(pts, ink, w, true)
 		"pants":
 			var pts := PackedVector2Array([
 				c + Vector2(-u * 0.6, -u * 0.85), c + Vector2(u * 0.6, -u * 0.85), c + Vector2(u * 0.75, u * 0.9),
 				c + Vector2(u * 0.22, u * 0.9), c + Vector2(0, -u * 0.2), c + Vector2(-u * 0.22, u * 0.9),
 				c + Vector2(-u * 0.75, u * 0.9), c + Vector2(-u * 0.6, -u * 0.85)])
-			b.draw_polyline(pts, ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.6, -u * 0.6), c + Vector2(u * 0.6, -u * 0.6), ink, w * 0.8, true)
+			ci.draw_polyline(pts, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.6, -u * 0.6), c + Vector2(u * 0.6, -u * 0.6), ink, w * 0.8, true)
 		"boot":
 			var pts := PackedVector2Array([
 				c + Vector2(-u * 0.55, -u * 0.85), c + Vector2(u * 0.05, -u * 0.85), c + Vector2(u * 0.05, u * 0.15),
 				c + Vector2(u * 0.85, u * 0.4), c + Vector2(u * 0.9, u * 0.75), c + Vector2(-u * 0.6, u * 0.75),
 				c + Vector2(-u * 0.55, -u * 0.85)])
-			b.draw_polyline(pts, ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.6, u * 0.55), c + Vector2(u * 0.9, u * 0.55), ink, w * 0.8, true)
+			ci.draw_polyline(pts, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.6, u * 0.55), c + Vector2(u * 0.9, u * 0.55), ink, w * 0.8, true)
 			for k in 3:
 				var y := -u * 0.55 + k * u * 0.3
-				b.draw_line(c + Vector2(-u * 0.2, y), c + Vector2(u * 0.05, y), ink, w * 0.7, true)
+				ci.draw_line(c + Vector2(-u * 0.2, y), c + Vector2(u * 0.05, y), ink, w * 0.7, true)
 		"scarf":
 			# A head wrapped in a shemagh: the head, the cloth's folds across the face, its tail.
-			b.draw_arc(c + Vector2(0, -u * 0.2), u * 0.62, 0.0, TAU, 24, ink, w, true)
+			ci.draw_arc(c + Vector2(0, -u * 0.2), u * 0.62, 0.0, TAU, 24, ink, w, true)
 			for k in 3:
 				var y := -u * 0.15 + k * u * 0.22
-				b.draw_line(c + Vector2(-u * 0.6, y), c + Vector2(u * 0.6, y + u * 0.08), ink, w * 0.7, true)
-			b.draw_line(c + Vector2(u * 0.45, u * 0.3), c + Vector2(u * 0.8, u * 0.95), ink, w, true)
+				ci.draw_line(c + Vector2(-u * 0.6, y), c + Vector2(u * 0.6, y + u * 0.08), ink, w * 0.7, true)
+			ci.draw_line(c + Vector2(u * 0.45, u * 0.3), c + Vector2(u * 0.8, u * 0.95), ink, w, true)
 		"outfit":
 			# A hanger.
-			b.draw_arc(c + Vector2(0, -u * 0.72), u * 0.18, PI, TAU * 1.1, 10, ink, w * 0.8, true)
-			b.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(-u * 0.95, u * 0.45), ink, w, true)
-			b.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.95, u * 0.45), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
+			ci.draw_arc(c + Vector2(0, -u * 0.72), u * 0.18, PI, TAU * 1.1, 10, ink, w * 0.8, true)
+			ci.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(-u * 0.95, u * 0.45), ink, w, true)
+			ci.draw_line(c + Vector2(0, -u * 0.5), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.95, u * 0.45), c + Vector2(u * 0.95, u * 0.45), ink, w, true)
 		"helmet":
-			b.draw_arc(c + Vector2(0, u * 0.25), u * 0.85, PI, TAU, 24, ink, w, true)
-			b.draw_line(c + Vector2(-u * 1.0, u * 0.25), c + Vector2(u * 1.0, u * 0.25), ink, w, true)
-			b.draw_line(c + Vector2(-u * 0.55, u * 0.25), c + Vector2(-u * 0.55, u * 0.7), ink, w * 0.8, true)
-			b.draw_line(c + Vector2(u * 0.55, u * 0.25), c + Vector2(u * 0.55, u * 0.7), ink, w * 0.8, true)
+			ci.draw_arc(c + Vector2(0, u * 0.25), u * 0.85, PI, TAU, 24, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 1.0, u * 0.25), c + Vector2(u * 1.0, u * 0.25), ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.55, u * 0.25), c + Vector2(-u * 0.55, u * 0.7), ink, w * 0.8, true)
+			ci.draw_line(c + Vector2(u * 0.55, u * 0.25), c + Vector2(u * 0.55, u * 0.7), ink, w * 0.8, true)
 		"power":
-			b.draw_arc(c, u * 0.8, -PI * 0.32, PI * 1.32, 24, ink, w, true)
-			b.draw_line(c + Vector2(0, -u * 1.0), c + Vector2(0, -u * 0.1), ink, w, true)
+			ci.draw_arc(c, u * 0.8, -PI * 0.32, PI * 1.32, 24, ink, w, true)
+			ci.draw_line(c + Vector2(0, -u * 1.0), c + Vector2(0, -u * 0.1), ink, w, true)

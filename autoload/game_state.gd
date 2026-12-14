@@ -178,6 +178,10 @@ func _ready() -> void:
 		var part_cost: Node = load("res://tools/ui_part_cost.gd").new()
 		part_cost.name = "UiPartCost"
 		add_child.call_deferred(part_cost)
+	if cli.has("bake-icons"):
+		var bake: Node = load("res://tools/ui/bake_round_icons.gd").new()
+		bake.name = "BakeRoundIcons"
+		add_child.call_deferred(bake)
 	if cli.has("menu-shots"):
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
