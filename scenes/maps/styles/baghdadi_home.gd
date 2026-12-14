@@ -46,6 +46,8 @@ const SOLID_H := {"bed": 0.55, "dresser": 0.8}
 
 const FABRICS := [Color(0.3, 0.05, 0.06), Color(0.1, 0.2, 0.14), Color(0.1, 0.13, 0.26), Color(0.42, 0.28, 0.08), Color(0.26, 0.08, 0.14)]
 const PAINTS := [Color(0.22, 0.31, 0.27), Color(0.2, 0.26, 0.33), Color(0.37, 0.34, 0.26), Color(0.26, 0.32, 0.31), Color(0.35, 0.26, 0.23)]
+## The lime plaster on the walls above the paint (the facade's brick and render stay outside).
+const PLASTERS := [Color(0.52, 0.5, 0.45), Color(0.5, 0.5, 0.47), Color(0.54, 0.5, 0.42)]
 const FLOORS := [Color(0.8, 0.78, 0.74), Color(0.72, 0.74, 0.76), Color(0.82, 0.76, 0.68), Color(0.7, 0.7, 0.68)]
 
 
@@ -212,6 +214,8 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 			var nrm := Vector3(inward.x, 0, inward.y)
 			_wall_quad(st, p0, p1, 0.0, 1.1, nrm, paint)
 			_wall_quad(st, p0, p1, 1.1, 1.14, nrm, paint * 0.55)
+		var door_hole: Array = [[edge * 0.5 - 0.6, edge * 0.5 + 0.6, 0.0, 2.3]] if i == door else []
+		_plaster(st, a + inward * 0.012, dir, edge, 1.14, ceil_y, door_hole, Vector3(inward.x, 0, inward.y), PLASTERS[(h / 7) % PLASTERS.size()])
 	# (The furniture itself: drawn in finish(), once settle() has kept it.)
 	# The doshak along what is left of the walls (not the doorway's, nor the stair's).
 	var fabric: Color = FABRICS[h % FABRICS.size()]
@@ -365,8 +369,8 @@ static func _upstairs(map: CityMap, poly: PackedVector2Array, door: int, stair: 
 					placed.append([kind, frame, foot, w, t - size.x * 0.5, t + size.x * 0.5])
 					done = true
 					break
-	if not to_roof.is_empty():
-		holes.append(to_roof["hole"])
+	# (Only the first stair's opening is in this floor: the flight on up stands on the tiles, its
+	# opening is in the roof.)
 	return {"placed": placed, "holes": holes}
 
 
@@ -406,15 +410,20 @@ static func _upstairs_draw(map: CityMap, st: SurfaceTool, floor_st: SurfaceTool,
 		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.1, poly):
 			inward = -inward
 		var top := 1.1
-		for wn: Array in map._upper_windows(poly, i, h_top, levels):
+		var wins: Array = map._upper_windows(poly, i, h_top, levels)
+		var holes: Array = []
+		for wn: Array in wins:
 			top = minf(top, float(wn[1]) - floor_y - 0.04)
-		if top < 0.4:
-			continue
+			holes.append([float(wn[0]) - float(wn[3]) * 0.5, float(wn[0]) + float(wn[3]) * 0.5, float(wn[1]), float(wn[1]) + float(wn[2])])
 		var p0 := a + inward * 0.012
 		var p1 := b + inward * 0.012
 		var nrm := Vector3(inward.x, 0, inward.y)
-		_wall_quad(st, p0, p1, floor_y, floor_y + top, nrm, paint)
-		_wall_quad(st, p0, p1, floor_y + top, floor_y + top + 0.04, nrm, paint * 0.55)
+		var from := floor_y
+		if top >= 0.4:
+			_wall_quad(st, p0, p1, floor_y, floor_y + top, nrm, paint)
+			_wall_quad(st, p0, p1, floor_y + top, floor_y + top + 0.04, nrm, paint * 0.55)
+			from = floor_y + top + 0.04
+		_plaster(st, p0, dir, edge, from, h_top, holes, nrm, PLASTERS[(h / 11) % PLASTERS.size()])
 	var c := CityMap._centroid(poly)
 	var ok := Geometry2D.is_point_in_polygon(c, room)
 	for hole: PackedVector2Array in up["holes"]:
@@ -422,6 +431,35 @@ static func _upstairs_draw(map: CityMap, st: SurfaceTool, floor_st: SurfaceTool,
 			ok = false
 	if ok and h_top - floor_y > 2.6:
 		_fan(st, Vector3(c.x, h_top, c.y), float(h % 90) * PI / 180.0)
+
+
+## A wall's plaster from `y0` to `y1`, along `dir` from `a` for `edge`, round `holes` ([from, to
+## along the wall, bottom, top]: a doorway, the windows): cut into strips at the holes' sides.
+static func _plaster(st: SurfaceTool, a: Vector2, dir: Vector2, edge: float, y0: float, y1: float, holes: Array, nrm: Vector3, col: Color) -> void:
+	if y1 - y0 < 0.05:
+		return
+	var xs: Array[float] = [0.0, edge]
+	for hl: Array in holes:
+		xs.append(clampf(float(hl[0]), 0.0, edge))
+		xs.append(clampf(float(hl[1]), 0.0, edge))
+	xs.sort()
+	for k in xs.size() - 1:
+		var x0 := xs[k]
+		var x1 := xs[k + 1]
+		if x1 - x0 < 0.02:
+			continue
+		var cuts: Array = []
+		for hl: Array in holes:
+			if float(hl[0]) <= x0 + 0.001 and float(hl[1]) >= x1 - 0.001:
+				cuts.append([maxf(float(hl[2]), y0), minf(float(hl[3]), y1)])
+		cuts.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		var y := y0
+		for cut: Array in cuts:
+			if float(cut[0]) > y + 0.02:
+				_wall_quad(st, a + dir * x0, a + dir * x1, y, float(cut[0]), nrm, col)
+			y = maxf(y, float(cut[1]))
+		if y1 > y + 0.02:
+			_wall_quad(st, a + dir * x0, a + dir * x1, y, y1, nrm, col)
 
 
 ## The four corners of a piece standing with its back on the wall at `at`.
