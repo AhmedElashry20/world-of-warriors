@@ -88,7 +88,17 @@ func _added_summary(nodes: Array[Node], limit: int) -> String:
 var _was_alive := false
 
 
+## Wall clock at the last frame (µs): the engine's frame delta is capped (150 ms here), so a
+## freeze of a second showed as 150 ms; WOW_HITCH_WALL=<ms> prints each frame over it by the clock.
+var _wall_last := 0
+
+
 func _process(dt: float) -> void:
+	var wall_now := Time.get_ticks_usec()
+	var wall_ms := (wall_now - _wall_last) / 1000.0 if _wall_last > 0 else 0.0
+	_wall_last = wall_now
+	if OS.get_environment("WOW_HITCH_WALL") != "" and _r != null and wall_ms > float(OS.get_environment("WOW_HITCH_WALL")):
+		print("HITCH wall t=%.2f %.0f ms  new the frame before: %s" % [_t, wall_ms, _added_summary(_added_now, 8)])
 	_added_before = _added_now
 	_added_now = []
 	_spawn_report()

@@ -21,7 +21,7 @@ No APK is built until every row here is at least TESTING with real evidence (own
 | 7 | Lobby rebuilt: lit stage, idle poses, slow camera, squad, wardrobe outfit, ambient effects | UI + soldiers | IN PROGRESS | feature/ui phase 1 |
 | 8 | Professional polish: no placeholders or debug overlays, consistent fonts and icons, smooth transitions | all | IN PROGRESS | keyboard-help line is hidden on touch (`range_hud.gd`, `TouchControls.wanted()`); the cloud renders are desktop runs, so it shows there only |
 | 9 | Third person by default, first person toggle, ADS stays first person, choice saved | lead | TESTING (NOT VERIFIED on phone) | e58251d1; `Settings.third_person` |
-| 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/` |
+| 10 | Ground graphics and stutter | districts + lead | IN PROGRESS | district reports in `world-of-warriors-docs/reports/`; lead 2026-12-14: ground in full sun (near-white 31% → 0.8% on Beirut's square, 13 views), first wreck light no longer freezes (Jeddah cold 1153 → 352 ms), hitch log times frames by the clock (TEST_REPORT) |
 | 11 | In-game credits screen (CC BY attribution) | UI | IMPLEMENTED | Settings → General → Credits, from `data/credits.json` (98 entries); render menu_credits.png. NOT VERIFIED on phone |
 | 12 | Phone FPS measured on the owner's phone | owner | BLOCKED | needs a number from his phone; cloud numbers only so far |
 

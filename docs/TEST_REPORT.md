@@ -220,3 +220,17 @@ of 6 frames with no light, then of the first 4 frames with a wreck's light over 
 
 Only the first lit spot froze: after it the shaders were built. Warm-up time behind the loading screen:
 2106 → 2817 ms (96-100 looks). One run each way, cloud software renderer: on a phone NOT VERIFIED.
+
+
+## 2026-12-14 the hitch log on this machine (tools/hitch_log.gd)
+
+The engine's frame delta is capped (frames never read over 150 ms), so `--wow-hitch` could not see a freeze,
+and its fps lines ("7.5 fps") come from the capped delta. Added `WOW_HITCH_WALL=<ms>`: frames timed by the
+wall clock, with what came into the scene the frame before.
+
+Cairo, 6 bots, `--wow-hitch-walk`, `--wow-gfx=2`, shader cache cleared: after the first 1.5 s every frame
+took 1.7-3.2 s by the clock (median 2,145 ms, 90th percentile 2,683 ms, worst 3,196 ms, 120 frames), and
+none of the slowest had anything new the frame before. The cloud renderer is far too slow to show a
+0.5-1 s shader build in a moving match; targeted probes (as tools/light_probe.gd, a fixed camera at about
+350 ms a frame) are what work here. Earlier fps figures from this tool on this server are not frame rates.
+Phone numbers still needed.
