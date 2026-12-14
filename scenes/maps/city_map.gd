@@ -4240,6 +4240,9 @@ func _openings_material() -> ShaderMaterial:
 					if ResourceLoader.exists(dpath):
 						var suffix := "tex" if map == "diff" else map
 						_openings.set_shader_parameter("%s_%s" % [prefix, suffix], load(dpath))
+		# Tripoli's and Algiers' louvred shutters (styles/maghrebi.gd).
+		if String(data.get("style", "")) == "maghrebi":
+			MaghrebiStyle.shutter_textures(_openings)
 		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
 		# (Bur Dubai's and Deira's shop glass on every street: the rooms behind lit at 0.6 read as
 		# bright white empty houses seen from the street, the owner, Dec 13. styles/gulf.gd.)
@@ -4277,6 +4280,11 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
 	# (A modern tower's open lobbies, _lobby_tower: nothing drawn across them, and its way in is theirs.)
 	var lob_spans: Array = _lobby_spans.get(_lobby_key(poly), []) if style == "gulf_modern" and not _lobby_spans.is_empty() else []
+	# The Maghreb's shutters in the house's own paint, its door's (_door_leaf's pick, by its middle).
+	var house_paint := -1
+	if style == "maghrebi":
+		var dm := (poly[longest] + poly[(longest + 1) % n]) * 0.5
+		house_paint = posmod(hash(Vector2i(roundi(dm.x * 3.0), roundi(dm.y * 3.0))), MAGHREBI_SHUTTERS.size())
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -4364,7 +4372,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_window_frame_flat(st, wp, dir, out, float(w[0]), y0, float(w[1]))
 				else:
 					_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
-					_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
+					_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null, house_paint)
 				if frame_st != st:
 					HijaziStyle.work_done()
 				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
@@ -5904,10 +5912,13 @@ const MAGHREBI_SHUTTERS := [Color(0.12, 0.34, 0.22, PART_PAINT), Color(0.15, 0.3
 
 ## What is in a window: shut wooden shutters on SHUTTER_SHARE of three in the old styles (not a lit
 ## one), else mullions across the glass. Just in front of the glass, inside the frame.
-func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String, wh: int, lit_here: bool) -> void:
+func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String, wh: int, lit_here: bool, house_paint := -1) -> void:
 	if st == null:
 		return
 	var face := at + out * 0.05
+	# (Tripoli's and Algiers' louvred shutters in the house's paint: styles/maghrebi.gd.)
+	if style == "maghrebi" and not lit_here and MaghrebiStyle.shutters(st, face, dir, out, width, y0, height, house_paint, wh):
+		return
 	if style in SHUTTER_STYLES and not lit_here and posmod(wh / 7, 3) < SHUTTER_SHARE:
 		var leaf := width * 0.5
 		if style in DOOR_PANEL_STYLES:
