@@ -396,10 +396,64 @@ const STONE_STEP := Color(0.448, 0.420, 0.355)
 const CABLE := Color(0.006, 0.006, 0.006)
 
 
+## The roads kept clear (part 17, Dec 14): an OpenStreetMap house drawn across a car road (Algiers'
+## Ahmed Bouzrima Street ran into three of them, a 7 m two-lane road; Tripoli's lanes into sheds of
+## 15-60 m2) blocks it for a player, a bot's route and a car, so it goes: an unnamed house or
+## commercial block with more than ROAD_THROUGH metres of a car road's middle inside it. A gate, a
+## mosque, a public or a named building stays (Bab Jdid is a gate the road runs under).
+const ROAD_THROUGH := 3.0
+## The roads that count: not the footways, steps, service lanes and walks OpenStreetMap draws
+## through passages and courtyards (CityMap drops those mostly inside a building already).
+const THROUGH_KINDS := ["footway", "path", "steps", "corridor", "service", "pedestrian", "track", "cycleway"]
+static var _old_roads := OS.get_environment("WOW_OLD_ROADS") == "1"
+
+
+## The buildings dropped off the car roads (their outlines' middles), for the tests and the report.
+static func clear_roads(data: Dictionary) -> Array:
+	var cells := {}
+	for s: Dictionary in data["streets"]:
+		if String(s.get("kind", "")) in THROUGH_KINDS:
+			continue
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var n := maxi(1, ceili(a.distance_to(b) / 0.5))
+			var step := a.distance_to(b) / n
+			for k in n:
+				var p := a.lerp(b, (k + 0.5) / n)
+				(cells.get_or_add(Vector2i(floori(p.x / 25.0), floori(p.y / 25.0)), []) as Array).append(Vector3(p.x, p.y, step))
+	var kept: Array = []
+	var gone: Array = []
+	for bd: Dictionary in data["buildings"]:
+		var poly := CityMap._poly(bd["poly"])
+		if poly.size() < 3 or String(bd["kind"]) not in ["house", "commercial"] or String(bd.get("name", "")) != "" \
+				or String(bd.get("name_ar", "")) != "":
+			kept.append(bd)
+			continue
+		var r := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			r = r.expand(q)
+		var inside := 0.0
+		for gx in range(floori(r.position.x / 25.0), floori(r.end.x / 25.0) + 1):
+			for gz in range(floori(r.position.y / 25.0), floori(r.end.y / 25.0) + 1):
+				for p: Vector3 in cells.get(Vector2i(gx, gz), []):
+					if r.has_point(Vector2(p.x, p.y)) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.y), poly):
+						inside += p.z
+		if inside > ROAD_THROUGH:
+			gone.append(_mid(poly))
+		else:
+			kept.append(bd)
+	data["buildings"] = kept
+	return gone
+
+
 ## Which buildings have shops and each one's look, by its outline's middle: kept in the map's data
 ## before the facades are drawn on other threads (they may not touch the node).
 static func prepare(map: CityMap) -> void:
 	var data: Dictionary = map.data
+	if not _old_roads:
+		clear_roads(map.data)
 	var grid := {}
 	for s: Dictionary in data["streets"]:
 		if String(s["kind"]) not in SHOP_STREETS or float(s["width"]) < 4.5:

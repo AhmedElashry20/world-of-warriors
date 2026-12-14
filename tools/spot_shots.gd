@@ -128,6 +128,8 @@ const VIEWS := {
 		["blvd_column", "point", "", [201.4, 1.7, -681.7, 193.6, 1.4, -688.0]],
 		["harbour", "point", "", [430.0, 1.7, -560.0, 380.0, 1.7, -505.0]],
 		["harbour_boats", "point", "", [468.0, 2.2, -549.0, 505.0, 1.0, -515.0]],
+		# (A lane a house stood across till part 17: MaghrebiStyle.clear_roads.)
+		["road_a", "point", "", [-90.5, 1.7, -722.3, -56.8, 1.7, -655.4]],
 	],
 	"algiers": [
 		["plane_high", "plane", "", [700.0, 600.0]],
