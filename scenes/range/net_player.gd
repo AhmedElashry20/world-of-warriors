@@ -230,6 +230,13 @@ var seat := 0
 var in_plane := false
 ## Aboard: where the plane is (set by the session each frame for the local player; INF elsewhere).
 var ride_anchor := Vector3.INF
+## Aboard, seen from inside the hold (PlaneHold): the plane's transform as drawn, set by the
+## session each frame for the local player, and whether the hold is shown.
+var hold_frame := Transform3D()
+var hold_on := false
+## Where the eye sits in the hold (plane-local): standing at its front, looking aft down the seats
+## to the ramp.
+const HOLD_EYE := Vector3(0.0, -2.85, -10.2)
 ## Free look (PUBG's eye): the view turned this far (x yaw, y pitch, radians) from where the player
 ## faces, without turning the player; set by the Range for the local player.
 var look_free := Vector2.ZERO
@@ -244,6 +251,43 @@ const EXIT_LEAP := 2.2
 const EXIT_SHOW := 1.6
 var _exit_seen := 0.0
 var _was_aboard := false
+## Aboard, the run down the hold to the jump (PUBG's ride as the owner asked, Dec 14: "the player
+## runs and jumps"): seconds run so far (0 seated in the hold), out at PLANE_RUN at the ramp's lip.
+## In the plane's own frame (nose to -Z: PlaneModel) the body goes from RUN_FROM, by the seats, to
+## RUN_TO, the end of the ramp let down. JUMP starts it only once the ramp is down (`ramp_down`,
+## set by the session from the plane's time); the session starts it for bots and for anyone still
+## aboard at the last point.
+const PLANE_RUN := 1.1
+const RUN_FROM := Vector3(0.0, -4.55, -1.0)
+const RUN_TO := Vector3(0.0, -4.55, 8.6)
+var plane_run := 0.0
+var ramp_down := true
+
+
+## Where a rider is in the plane's frame `run` seconds into their run (0: seated).
+static func plane_spot(run: float) -> Vector3:
+	return RUN_FROM.lerp(RUN_TO, ease(clampf(run / PLANE_RUN, 0.0, 1.0), 1.4))
+
+
+## The drop's state as sent: 0 on the ground, 1 under the canopy, 3 falling free, and aboard
+## 2 + 0.9 x the share of the run down the hold done (2 seated).
+func drop_code() -> float:
+	if in_plane:
+		return 2.0 + 0.9 * clampf(plane_run / PLANE_RUN, 0.0, 1.0)
+	return 1.0 if chute else (3.0 if freefall else 0.0)
+
+
+## [in_plane, chute, freefall, plane_run] from a sent drop state.
+static func read_drop(c: Variant) -> Array:
+	var f := float(c)
+	var aboard := f >= 1.99 and f < 2.95
+	return [aboard, absf(f - 1.0) < 0.01, absf(f - 3.0) < 0.01, (f - 2.0) / 0.9 * PLANE_RUN if aboard else 0.0]
+
+
+## Aboard and seated: off down the hold to the ramp (the jump at its end).
+func start_run() -> void:
+	if in_plane and plane_run <= 0.0:
+		plane_run = 0.0001
 ## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
 ## bleeding out (hp then counts down the bleeding) until a teammate revives or it runs out.
 var knocked := false
@@ -566,8 +610,17 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	loadout.mounted = null
 	if in_plane:
 		global_position += velocity * dt
-		if input.has(NetInput.JUMP):
-			leave_plane()
+		if input.has(NetInput.JUMP) and ramp_down:
+			start_run()
+		# Running down the hold: along it, by the plane's own heading.
+		if plane_run > 0.0:
+			var ahead := Vector3(velocity.x, 0.0, velocity.z)
+			var turn := Basis.looking_at(ahead.normalized(), Vector3.UP) if ahead.length() > 0.1 else Basis(Vector3.UP, yaw)
+			var before := plane_spot(plane_run)
+			plane_run += dt
+			global_position += turn * (plane_spot(plane_run) - before)
+			if plane_run >= PLANE_RUN:
+				leave_plane()
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	if freefall:
 		var below := height_over_ground()
@@ -846,7 +899,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], drop_code(), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
 
 
 ## Whether a server's state `server` (a snapshot, perhaps with the ack after it) is the one this client
@@ -892,9 +945,11 @@ func set_state(s: Array) -> void:
 	leg_wound = gear.size() > 4 and int(gear[4]) == 1
 	bleed_rate = float(gear[5]) if gear.size() > 5 else 0.0
 	arm_wound = gear.size() > 6 and int(gear[6]) == 1
-	chute = s[S_CHUTE] == 1
-	in_plane = s[S_CHUTE] == 2
-	freefall = s[S_CHUTE] == 3
+	var drop := read_drop(s[S_CHUTE])
+	in_plane = drop[0]
+	chute = drop[1]
+	freefall = drop[2]
+	plane_run = drop[3]
 	var tac: Array = s[S_TAC]
 	tac_left = tac[0]
 	tac_rest = tac[1]
@@ -1032,6 +1087,7 @@ func settle_from(before: Vector3) -> void:
 ## its speed.
 func leave_plane() -> void:
 	in_plane = false
+	plane_run = 0.0
 	freefall = true
 	chute = false
 	velocity = Vector3(velocity.x, 0.0, velocity.z) * PLANE_CARRY + Vector3.UP * EXIT_LEAP
@@ -1160,6 +1216,7 @@ func respawn(at: Vector3) -> void:
 	chute = false
 	freefall = false
 	in_plane = false
+	plane_run = 0.0
 	in_vehicle = 0
 	vehicle_node = null
 	knocked = false
@@ -1620,10 +1677,39 @@ func _process_timed(dt: float) -> void:
 			camera.look_at(vehicle_node.global_position + Vector3.UP * 1.2)
 		# Aboard the plane (PUBG's): high over it and behind, looking down on it and the land below,
 		# turned round it by the look.
-		if in_plane and ride_anchor != Vector3.INF:
+		if in_plane and hold_on:
+			_place_hold_camera()
+		elif in_plane and ride_anchor != Vector3.INF:
 			var round_plane := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.9, -0.15) - 0.2)
 			camera.global_position = ride_anchor + round_plane * Vector3(0.0, 0.0, PLANE_VIEW)
 			camera.look_at(ride_anchor + Vector3.DOWN * 3.0)
+
+
+## Aboard (the hold): from the front of the hold looking aft, turned a little by the look (its yaw
+## against the plane's heading, its pitch against the boarding pitch); once running, behind the
+## runner down the hold and out over the ramp (then the drop's own camera takes over).
+func _place_hold_camera() -> void:
+	var b := hold_frame.basis
+	var heading := atan2(b.z.x, b.z.z)
+	var turn := clampf(wrapf(yaw - heading, -PI, PI), -1.1, 1.1)
+	var tilt := clampf(pitch + 0.3, -0.45, 0.4) - 0.1
+	var seat_eye := hold_frame * HOLD_EYE
+	var seat_basis := _aft_basis(b, turn, tilt)
+	if plane_run <= 0.0:
+		camera.global_position = seat_eye
+		camera.global_basis = seat_basis
+		return
+	var spot := plane_spot(plane_run)
+	var k := smoothstep(0.0, 0.35, plane_run)
+	var behind := hold_frame * (spot + Vector3(0.0, 1.75, -2.6))
+	var ahead := hold_frame * (spot + Vector3(0.0, 0.6, 6.0))
+	camera.global_position = seat_eye.lerp(behind, k)
+	camera.global_basis = seat_basis.slerp(Basis.looking_at(ahead - behind, Vector3.UP), k).orthonormalized()
+
+
+## Looking aft in the plane `b`, turned `turn` from straight back and tilted `tilt`.
+static func _aft_basis(b: Basis, turn: float, tilt: float) -> Basis:
+	return b * Basis(Vector3.UP, PI + turn) * Basis(Vector3.RIGHT, tilt)
 
 
 ## How much the weapon in the hands is scaled across the screen (x and y in the camera's space)
