@@ -375,6 +375,19 @@ func warm_up(cam: Camera3D) -> void:
 
 ## Back to full size once the warm-up particles have died (by time, not frames: a living particle
 ## takes the new size at once, and on a slow device three frames are seconds).
+## A blast particle's size, as a share of its layer's (0.6 to 1.4 of it).
+const BLAST_SCALE := Vector2(0.6, 1.4)
+
+
+## A blast particle system still at the warm-up's tiny size back to full size; true if it was tiny.
+static func full_size(p: CPUParticles3D) -> bool:
+	if p.scale_amount_max >= BLAST_SCALE.x:
+		return false
+	p.scale_amount_min = BLAST_SCALE.x
+	p.scale_amount_max = BLAST_SCALE.y
+	return true
+
+
 func _restore_blasts() -> void:
 	var longest := 0.0
 	for l: Array in BLAST_LAYERS:
@@ -382,9 +395,9 @@ func _restore_blasts() -> void:
 	await get_tree().create_timer(longest + 0.5).timeout
 	for blast: Array in _blasts:
 		for p: CPUParticles3D in blast:
-			p.emitting = false
-			p.scale_amount_min = 0.6
-			p.scale_amount_max = 1.4
+			# (A grenade that went off meanwhile already sized its own and is still burning: left be.)
+			if full_size(p):
+				p.emitting = false
 	for d in _dusts:
 		d.emitting = false
 
@@ -758,7 +771,7 @@ func flashbang(at: Vector3) -> void:
 
 
 func explosion(at: Vector3) -> void:
-	var cam := get_viewport().get_camera_3d()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var d := cam.global_position.distance_to(at) if cam else 0.0
 	play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
 	_blast_flash(at + Vector3(0, 0.6, 0), 6.0, 0.1)
@@ -767,6 +780,9 @@ func explosion(at: Vector3) -> void:
 	for k in blast.size():
 		var p: CPUParticles3D = blast[k]
 		p.global_position = at + Vector3(0, BLAST_LAYERS[k][0], 0)
+		# A grenade in the first seconds after spawn, while the warm-up's tiny particles still
+		# live: full size now (the restart below clears the warm-up's). It drew its smoke tiny.
+		full_size(p)
 		# Smoke and dust (not the fireball or the falling grit) are carried off by the wind.
 		var rise: float = BLAST_LAYERS[k][8]
 		if not BLAST_LAYERS[k][9] and rise >= 0.0:

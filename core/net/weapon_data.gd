@@ -82,11 +82,24 @@ extends Resource
 @export var recoil_ads_factor := 0.75
 ## How fast the aim settles back after the trigger is released (fraction per second).
 @export var recoil_recovery := 5.0
+## The burst pattern (WeaponSim.pattern_side), from data/weapons/recoil_patterns.json for catalog
+## weapons. Shots that go straight up first (-1: WeaponSim.PATTERN_STRAIGHT); how wide the swing
+## to the side is, in units of recoil_side, and how fast it goes (0: from the id); the side it
+## swings to first (+1 right, -1 left, 0: from the id); the random share of each side kick (-1:
+## WeaponSim.PATTERN_JITTER); and how much harder it climbs once the straight shots are spent.
+@export var pattern_straight := -1
+@export var pattern_width := 0.0
+@export var pattern_pace := 0.0
+@export var pattern_side := 0
+@export var pattern_jitter := -1.0
+@export var pattern_climb := 1.0
 
 @export_group("Presentation")
 ## Recording its shots use ("rifle", "pistol"; empty: the id) and the pitch it is played at.
 @export var sound := ""
 @export var sound_pitch := 1.0
+## Its magazine, belt and bolt sounds played at this pitch (data/weapons/handling_sounds.json by kind).
+@export var reload_pitch := 1.0
 ## Aiming looks through a magnifying scope (the view goes into the scope, the edges go black).
 @export var scope := false
 @export var ads_fov_factor := 0.72

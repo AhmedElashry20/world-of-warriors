@@ -22,7 +22,12 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
   `data/weapons/fire_modes.json` (rifles auto, burst, single; burst rifles burst, single; SMGs and
   machine pistols auto, single; machine guns auto; the rest single), a 3-round burst 25% faster
   than auto, a switch on the network input (`NetInput.FIRE_MODE`, key L) with a selector click.
+- **Then:** recoil patterns per kind and model in `data/weapons/recoil_patterns.json` (straight
+  shots, swing width and pace, randomness, climb); reload sounds pitched by kind and another
+  soldier's reload heard within 22 m and marked round the crosshair
+  (`data/weapons/handling_sounds.json`); a grenade in the first seconds after spawn now draws its
+  smoke at full size.
 - **Next:** the touch button and HUD icon for the mode (UI), phone numbers for mixing and
   particles.
 - **Tests:** `tests/unit/test_fx_budget.gd` (9), `test_weapon_data_files.gd` (5),
-  `test_fire_modes_switch.gd` (5).
+  `test_fire_modes_switch.gd` (5), `test_recoil_patterns.gd` (4); net test: B hears A reload.

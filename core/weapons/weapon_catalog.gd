@@ -116,7 +116,52 @@ static func make_data(e: Dictionary) -> WeaponData:
 	else:
 		sound_of(e, t)
 	set_modes(e, t)
+	set_pattern(e, t)
+	t.reload_pitch = float((handling_sounds().get("reload_pitch", {}) as Dictionary).get(cat, t.reload_pitch))
 	return t
+
+
+static var _handling := {}
+const HANDLING_SOUNDS_PATH := "res://data/weapons/handling_sounds.json"
+
+
+## data/weapons/handling_sounds.json: reload sounds by kind, and how far another's reload is heard.
+static func handling_sounds() -> Dictionary:
+	if _handling.is_empty():
+		var f := FileAccess.open(HANDLING_SOUNDS_PATH, FileAccess.READ)
+		var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+		_handling = d if d is Dictionary else {"about": ""}
+	return _handling
+
+
+## Row `e`'s recoil pattern (data/weapons/recoil_patterns.json): its kind's, then whatever the
+## entry under "like" for the first word its description holds overrides.
+static func set_pattern(e: Dictionary, t: WeaponData) -> void:
+	var cfg := recoil_patterns()
+	var p: Dictionary = (cfg.get(String(e["category"]), {}) as Dictionary).duplicate()
+	var like := String(e.get("like", ""))
+	var by_like: Dictionary = cfg.get("like", {})
+	for word: String in by_like:
+		if like.contains(word):
+			p.merge(by_like[word], true)
+			break
+	t.pattern_straight = int(p.get("straight", t.pattern_straight))
+	t.pattern_width = float(p.get("width", t.pattern_width))
+	t.pattern_pace = float(p.get("pace", t.pattern_pace))
+	t.pattern_jitter = float(p.get("jitter", t.pattern_jitter))
+	t.pattern_climb = float(p.get("climb", t.pattern_climb))
+
+
+static var _patterns := {}
+const PATTERNS_PATH := "res://data/weapons/recoil_patterns.json"
+
+
+static func recoil_patterns() -> Dictionary:
+	if _patterns.is_empty():
+		var f := FileAccess.open(PATTERNS_PATH, FileAccess.READ)
+		var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+		_patterns = d if d is Dictionary else {"about": ""}
+	return _patterns
 
 
 ## Row `e`'s fire modes (data/weapons/fire_modes.json, by kind) on `t`; `automatic` follows the one

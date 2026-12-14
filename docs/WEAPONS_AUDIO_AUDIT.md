@@ -9,7 +9,7 @@ anywhere in the game: weapons are shown by icon only.
 | Part | Where | State |
 |---|---|---|
 | Weapon numbers in data | `data/weapons/*.tres` (WeaponData: damage, head and leg multipliers, falloff, range, rounds a minute, magazine, reloads, ADS time, sprint-out, equip, spread hip/ADS/move/air/crouch, bloom, recoil up/side/bias/ADS/recovery, kick, camera punch), `data/weapons/catalog.json` (the owner's 100 rows: damage, range, rpm, magazine, reload, handling, level) put on the category's template by `core/weapons/weapon_catalog.gd` | done, no script edit needed to change a weapon |
-| Recoil pattern | `WeaponSim.pattern_side` (first rounds straight, then a set sway with jitter) | done |
+| Recoil pattern | `WeaponSim.pattern_side` (first rounds straight, then a set sway with jitter), numbers per kind and model in `data/weapons/recoil_patterns.json` | done |
 | Shotgun pellets | `WeaponSim.pellet_pattern` (a centre and a ring) | done |
 | Semi or automatic | `WeaponData.automatic` | done; modes per kind from `data/weapons/fire_modes.json`, burst and a switch (gap 3, done) |
 | ADS, reload, switching | `WeaponSim`, `Loadout` (equip time, reload partial/empty/per round, sprint-out) | done |
@@ -67,7 +67,8 @@ are this machine's and only show what changes, not a phone's milliseconds. Each 
 
 ## Gaps, in the order I will do them
 
-Gaps 1 to 3 were done on 2026-12-14 (see `docs/IMPLEMENTATION_STATUS.md`).
+Gaps 1 to 4 were done on 2026-12-14 (see `docs/IMPLEMENTATION_STATUS.md`), and recoil patterns
+and reload sounds moved to data too.
 
 1. Attachment numbers (how much each one cuts the kick, how much it adds to the magazine, how far
    a suppressed shot is heard) are constants in code. Move them to `data/weapons/attachments.json`.

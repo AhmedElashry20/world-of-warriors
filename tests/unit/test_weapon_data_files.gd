@@ -67,3 +67,13 @@ func test_the_server_lets_a_sniper_round_through_more() -> void:
 	check_near(shot.call(0.0), 50.0 * (1.0 - 0.35), "a pistol's 50: the vest takes 35% (32.5)", 0.01)
 	check_near(shot.call(0.4), 50.0 * (1.0 - 0.21), "a sniper's 50: the vest takes 21% (39.5)", 0.01)
 	r.free()
+
+
+func test_reload_sounds_by_kind() -> void:
+	var seen := {}
+	for d: WeaponData in WeaponCatalog.weapons():
+		seen[d.category] = d.reload_pitch
+	check(seen.get("pistol", 1.0) > 1.0, "a pistol's small magazine sounds higher (%.2f)" % seen.get("pistol", 1.0))
+	check(seen.get("lmg", 1.0) < 1.0, "a machine gun's box lower (%.2f)" % seen.get("lmg", 1.0))
+	check_near(float(seen.get("assault_rifle", 0.0)), 1.0, "a rifle's as recorded")
+	check(float(WeaponCatalog.handling_sounds().get("remote_reload_reach", 0.0)) > 10.0, "another's reload is heard from more than 10 m")

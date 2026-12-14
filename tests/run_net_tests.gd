@@ -28,6 +28,7 @@ var _flash_a := false
 var _use_ticks_a := 0
 var _boost_ticks_a := 0
 var _falcon_ticks_a := 0
+var _reload_ticks_a := 0
 ## Client B's gun for the falcon check: where to aim (Callable -> Vector3), hold ADS, taps left.
 var _aim_b: Callable
 var _fire_ticks_b := 0
@@ -725,6 +726,21 @@ func _combat_checks() -> void:
 	await _seconds(0.8)
 	check(sa.loadout.slot == 0 and sa.weapon.data.id == "rifle", "A puts the rifle back in the hands")
 
+	# 3b'. A reloads with B 7 m away: B hears A's magazine come out and go in, where A stands
+	# (Range._remote_reload_sounds, from the reload A's state carries).
+	var on_ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	sa.global_position = on_ground.call(-50.0, 45.0)
+	sb.global_position = on_ground.call(-50.0, 38.0)
+	await _seconds(0.4)
+	await _tap()
+	_b.remote_reload_heard.clear()
+	_reload_ticks_a = 3
+	var a_rl: int = _a.local_player.peer_id
+	var heard_in := await _wait_until(func() -> bool:
+		return _b.remote_reload_heard.has([a_rl, "mag_in"]), 6.0)
+	check(heard_in and _b.remote_reload_heard.has([a_rl, "mag_out"]),
+		"B hears A's magazine come out and go in (%s)" % [_b.remote_reload_heard])
+	await _wait_until(func() -> bool: return not sa.weapon.is_reloading(), 5.0)
 	# 3c. A grenade: A, on open ground, cooks one for 2.7 s and lobs it at B 7 m away. Both
 	# clients draw it; it goes off where the server says; B is hurt by the blast. With the shouts
 	# recorded (a silent stand-in for each), A shouts it and B hears A shout it, in A's voice.
@@ -1058,6 +1074,9 @@ func _bot_a() -> NetInput:
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1
+	if _reload_ticks_a > 0:
+		f.buttons |= NetInput.RELOAD
+		_reload_ticks_a -= 1
 	if _aim_a.is_valid() and _a.local_player:
 		var d: Vector3 = (_aim_a.call() - _a.local_player.eye_position()).normalized()
 		f.yaw = atan2(-d.x, -d.z)
