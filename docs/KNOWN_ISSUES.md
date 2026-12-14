@@ -192,5 +192,5 @@ Each team part adds its own section; append, don't rewrite.
 ## UI (feature/ui)
 - (Fixed in part 41: the sandbags moved clear of the third squad "+".)
 - assets/ui/intro (58 MB of video) is no longer played but still in the export; leaving it out needs Ahmed's yes.
-- Phone checks NOT VERIFIED for parts 38–40 (no APK built since).
+- Phone checks NOT VERIFIED for parts 38–44 (no APK built since). The lobby lens (part 43) adds a full-screen pass; its phone cost is not measured.
 - (Fixed: the audio test failures were LFS files not pulled locally.)

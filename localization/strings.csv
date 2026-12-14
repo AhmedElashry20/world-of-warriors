@@ -659,6 +659,14 @@ war.chapter_of,Chapter {n} of {all},الفصل {n} من {all}
 war.liberated,Liberated,اتحررت
 war.won,Chapter won: the next one is open,كسبتوا الفصل: اللي بعده اتفتح
 war.city_free,{city} is free,{city} اتحررت
+war.goal.1,Take the first landmark and hold it,خدوا أول مَعلم واثبتوا فيه
+war.goal.2,"Hold the landmark, watch the roofs",امسكوا المَعلم وخلوا بالكم من الأسطح
+war.goal.3,Take the market landmark and cut their supplies,خدوا مَعلم السوق واقطعوا إمدادهم
+war.goal.4,Hold the landmark whatever comes,اثبتوا في المَعلم مهما حصل
+war.goal.5,Take the last landmark and free the city,خدوا آخر مَعلم وحرروا المدينة
+war.goal_label,Objective,الهدف
+war.brief_eyebrow,War · {city},الحرب · {city}
+war.brief_won,{n} of {all} chapters won,كسبتوا {n} من {all} فصول
 mode.story_line,"Three chapters, twelve missions across the region",تلات فصول، اتناشر مهمة في المنطقة
 mode.soon,Soon,قريبًا
 item.bandages,Bandages,ضمادات

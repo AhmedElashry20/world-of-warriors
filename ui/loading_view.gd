@@ -65,8 +65,9 @@ static func slideshow() -> Array:
 
 
 ## A view showing `picture` (or, given several, each in turn), with `place` (and `mode` over it) in
-## the bottom corner and the game's logo in the top one.
-static func make(picture: Variant, place: String, mode := "") -> LoadingView:
+## the bottom corner and the game's logo in the top one. `brief`: a war chapter's briefing on the
+## reading side ({"city": its name, "chapter": n, "won": chapters won}; WarBriefCard).
+static func make(picture: Variant, place: String, mode := "", brief := {}) -> LoadingView:
 	var v := LoadingView.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -118,6 +119,10 @@ static func make(picture: Variant, place: String, mode := "") -> LoadingView:
 	v._name.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	v._name.add_theme_constant_override("outline_size", 4)
 	col.add_child(v._name)
+	if brief.has("chapter"):
+		# (The chapter is on the card: the line over the place would say it twice.)
+		v._mode.visible = false
+		WarBriefCard.make(String(brief.get("city", "")), int(brief["chapter"]), int(brief.get("won", 0))).place_on(v)
 	return v
 
 

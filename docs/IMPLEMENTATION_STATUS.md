@@ -301,5 +301,7 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 | Lobby soldier idle pose | IMPLEMENTED, TESTING | soldiers agent 13e61a92 merged into feature/ui 71faa6b9 |
 | Settings: match view (third / first person) | IMPLEMENTED, TESTING | part 40 |
 | War city cards: chapter bars | IMPLEMENTED, TESTING | part 42 |
+| Lobby look: closer framing, distance haze, lens (fake depth of field), vignette, Start plate | IMPLEMENTED, TESTING | part 43; 171 draw calls (cloud); phone NOT VERIFIED |
+| War chapter briefing on the loading screen; arrival card with the objective | IMPLEMENTED, TESTING | part 44 |
 | Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
