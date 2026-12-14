@@ -1017,6 +1017,7 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 	if planter:
 		_solid(body, _v3(pc, PLANTER_SIZE.y * 0.5), Vector3(PLANTER_SIZE.z, PLANTER_SIZE.y, PLANTER_SIZE.x), yaw)
 		counts["planters"] = counts.get("planters", 0) + 1
+		map.cover_spots.append(pc)
 		cover = true
 	var nest := not _old_cover and k % 50 == 30 and w >= 4.0
 	var nc := mid + n * (COPING_W + 1.5)
@@ -1025,6 +1026,7 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 		for side: float in [-1.0, 1.0]:
 			_solid(body, _v3(nc + d * side * (NEST_W * 0.5 - 0.3) + n * (NEST_WING * 0.5), NEST_H * 0.5), Vector3(NEST_WING, NEST_H, 0.6), yaw)
 		counts["nests"] = counts.get("nests", 0) + 1
+		map.cover_spots.append(nc + n * (NEST_WING * 0.5))
 		cover = true
 	if st == null:
 		return cover
@@ -1459,6 +1461,7 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, seg
 	if planter:
 		_solid(body, Vector3(pc.x, 0.45, pc.y), Vector3(size.z, 0.9, size.x), atan2(d.x, d.y))
 		counts["blvd_planters"] = counts.get("blvd_planters", 0) + 1
+		map.cover_spots.append(pc)
 	counts["paved_m"] += SEA_STEP
 	if map.server_only:
 		return 1 if planter else 0

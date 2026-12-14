@@ -334,6 +334,14 @@ Measured (same command as part 1, `WOW_SPOT_MS=1`, before = `WOW_OLD_COVER=1` on
 | Tripoli boulevards | 246 m → 54 m | 71.8 m → 14.9 m | 39 planters |
 | Algiers boulevards (no sea promenade in the play area) | 246 m → 96 m | 41.4 m → 13.6 m | 134 planters |
 
+The shared exposure audit (`godot --headless --path . --script res://tools/cover_exposure.gd -- tripoli algiers`, share
+of the open ground farther than 8 / 12 / 20 m from any cover; the new planters and nests are now in `cover_spots`):
+
+| City | Cover spots | > 8 m | > 12 m | > 20 m | Worst point |
+|---|---|---|---|---|---|
+| Tripoli before → after | 111 → 177 | 25.2% → 21.7% | 13.3% → 10.1% | 3.4% → 2.4% | 41 m → 41 m (now at 350, −506) |
+| Algiers before → after | 40 → 174 | 19.0% → 12.7% | 8.0% → 3.7% | 0.8% → 0.3% | 30 m → 28 m |
+
 Cost: Tripoli 19 views 7,615k → 7,636k primitives (+0.3%), mean draw calls 163 → 162, mean render 175.5 → 172.6 ms;
 Algiers 14 views 6,406k → 6,439k (+0.5%), draw calls 164 → 164, 186.7 → 187.5 ms (software GL, relative; ±10 ms and
 ±25 draw calls are run-to-run noise, see M5). The longest gaps left (54 m, 96 m) run along shop rows, where doors line
