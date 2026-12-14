@@ -86,6 +86,8 @@ const LANDMARK_H := 9.6
 ## An arch bay's width along a wall, and the arch's opening in it.
 const BAY := 3.6
 const ARCH_W := 2.5
+## How far the landmarks' arch surrounds stand out of their walls (_arch's frame).
+const ARCH_FRAME := 0.3
 ## The arches' dark (the shade inside an arcade or a niche), against the wall's tint.
 const NICHE_DARK := 0.34
 const CLOCK_WHITE := Color(0.93, 0.92, 0.86)
@@ -106,6 +108,7 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 	var h := LANDMARK_H
 	map._extrude(st, faces, poly, 0.0, h - 0.9, true)
 	var dark := _lc(map, NICHE_DARK)
+	var rim := _lc(map, 1.0)
 	var c: Vector2 = map._centroid(poly)
 	var n := poly.size()
 	for i in n:
@@ -124,11 +127,11 @@ static func landmark(map: CityMap, b: Dictionary, poly: PackedVector2Array, face
 			var s := pad + (k + 0.5) * BAY
 			if name == QISHLA:
 				# Two floors of arches, the arcade's shade in each.
-				_arch(st, a, dir, out, s, ARCH_W, 0.0, 2.3, dark)
-				_arch(st, a, dir, out, s, ARCH_W, 4.4, 2.2, dark)
+				_arch(st, a, dir, out, s, ARCH_W, 0.0, 2.3, dark, ARCH_FRAME, rim)
+				_arch(st, a, dir, out, s, ARCH_W, 4.4, 2.2, dark, ARCH_FRAME, rim)
 			else:
 				# One tall niche to a bay, a small window high in it.
-				_arch(st, a, dir, out, s, ARCH_W, 0.6, 4.6, dark)
+				_arch(st, a, dir, out, s, ARCH_W, 0.6, 4.6, dark, ARCH_FRAME, rim)
 		# The string course between the floors and the cornice under the parapet.
 		_band(map, st, faces, a, e, out, 4.25, 0.3, 0.14)
 		_band(map, st, faces, a, e, out, h - 1.25, 0.35, 0.2)
@@ -188,7 +191,12 @@ static func _lc(map: CityMap, k: float) -> Color:
 
 ## A pointed arch's opening (its shade) on a wall: `s` metres along it from `a`, `w` wide, its foot at
 ## y0, springing `rise` metres up and pointed over that (two arcs, each of 0.62 of the span).
-static func _arch(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, s: float, w: float, y0: float, rise: float, col: Color) -> void:
+## `frame` > 0: a brick surround `frame` metres out of the wall round its sides and head, ARCH_RING
+## wide, in `rim`, and the shade lighter low down where the ground's light comes in (Dec 14: the
+## landmarks' arches were flat dark shapes on the wall, with no depth from any side).
+const ARCH_RING := 0.24
+static func _arch(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, s: float, w: float, y0: float, rise: float, col: Color,
+		frame := 0.0, rim := Color.WHITE) -> void:
 	if st == null:
 		return
 	var pts: Array[Vector2] = [Vector2(-w * 0.5, y0), Vector2(w * 0.5, y0)]
@@ -209,6 +217,7 @@ static func _arch(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, s: fl
 	var to3 := func(p: Vector2) -> Vector3:
 		var q := base + dir * p.x
 		return Vector3(q.x, p.y, q.y)
+	var top := rise + apex
 	for j in pts.size():
 		var p := pts[j]
 		var q := pts[(j + 1) % pts.size()]
@@ -216,8 +225,49 @@ static func _arch(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, s: fl
 		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(n3) > 0.0:
 			tri = [tri[0], tri[2], tri[1]]
 		for v in tri:
-			st.set_color(col)
+			# (Framed: lighter at the foot, darker under the head.)
+			var k := lerpf(1.5, 0.75, clampf((v.y - y0) / top, 0.0, 1.0)) if frame > 0.0 else 1.0
+			st.set_color(Color(col.r * k, col.g * k, col.b * k, col.a))
 			st.set_normal(n3)
+			st.add_vertex(v)
+	if frame <= 0.0:
+		return
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var at := func(p: Vector2, z: float) -> Vector3:
+		var q := base + dir * p.x + out * z
+		return Vector3(q.x, p.y, q.y)
+	var spring := y0 + rise
+	var ring: Array[Vector2] = []
+	for p in pts:
+		ring.append(p + (Vector2(signf(p.x) * ARCH_RING, 0.0) if p.y <= spring + 0.001 else (p - Vector2(0.0, spring)).normalized() * ARCH_RING))
+	var side_c := Color(rim.r * 0.82, rim.g * 0.82, rim.b * 0.82, rim.a)
+	# Round the sides and the head: edge 0 is the foot.
+	for j in range(1, pts.size()):
+		var p := pts[j]
+		var q := pts[(j + 1) % pts.size()]
+		var p2 := ring[j]
+		var q2 := ring[(j + 1) % pts.size()]
+		var e := q - p
+		var inward := Vector2(-e.y, e.x).normalized()
+		if inward.dot(mid - p) < 0.0:
+			inward = -inward
+		var n_in := d3 * inward.x + Vector3.UP * inward.y
+		_quad(st, at.call(p, 0.0), at.call(q, 0.0), at.call(q, frame), at.call(p, frame), n_in, side_c)
+		# (Its outer side left out: a sliver seen edge-on, a third of its triangles.)
+		_quad(st, at.call(p, frame), at.call(q, frame), at.call(q2, frame), at.call(p2, frame), n3, rim)
+
+
+## Two triangles a-b-c-d facing `n`, in `col`.
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+	for t in 2:
+		var tri: Array[Vector3] = [a, b, c]
+		if t == 1:
+			tri = [a, c, d]
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(n) < 0.0:
+			tri = [tri[0], tri[2], tri[1]]
+		for v in tri:
+			st.set_color(col)
+			st.set_normal(n)
 			st.add_vertex(v)
 
 
@@ -425,11 +475,7 @@ static func bridges(map: CityMap) -> int:
 		# (The streets' own asphalt, as CityMap._streets makes it.)
 		var asphalt := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
 		for e: Array in [[con, MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.95, 0.93, 0.9)), "BridgeConcrete"], [steel, paint, "BridgeSteel"], [road, asphalt, "BridgeRoad"]]:
-			var mi := MeshInstance3D.new()
-			mi.name = e[2]
-			mi.mesh = (e[0] as SurfaceTool).commit()
-			mi.material_override = e[1]
-			map.add_child(mi)
+			chunked(map, (e[0] as SurfaceTool).commit(), e[1], e[2], true, PIECE if e[2] == "BridgeSteel" else 0.0)
 	return count
 
 
@@ -797,20 +843,75 @@ static func rasheed(map: CityMap) -> void:
 	# draw call where it is in view.)
 	var walk_mat := MapKit.ground(map.paving_set(), 1.2 * float(CityMap.PAVING_SCALE[map.paving_set()]), "1k",
 		paving_tint(Color(0.93, 0.9, 0.84)), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
-	for e: Array in [[arc, old_brick(), "RasheedArcade", 0.0], [signs, sign_mat, "RasheedSigns", 0.0], [stuff, paint, "RasheedStuff", 0.0], [bank_st, paint, "TigrisBank", 0.0],
-			[walk_st, walk_mat, "TigrisWalk", 0.0]]:
-		var mesh := (e[0] as SurfaceTool).commit()
-		if mesh.get_surface_count() == 0:
-			continue
+	# The quay cut into PIECE squares (Dec 14): as one mesh, its 697 m were drawn whole (and their
+	# shadows) wherever a metre of it was in view, 40 thousand triangles in one view down Mutanabbi
+	# Street.
+	for e: Array in [[arc, old_brick(), "RasheedArcade", true, 0.0], [signs, sign_mat, "RasheedSigns", false, 0.0],
+			[stuff, paint, "RasheedStuff", false, 0.0], [bank_st, paint, "TigrisBank", true, PIECE], [walk_st, walk_mat, "TigrisWalk", false, 0.0]]:
+		chunked(map, (e[0] as SurfaceTool).commit(), e[1], e[2], e[3], e[4])
+
+
+## The squares the quay and the bridges' steel are cut into: each a draw call more (and one more
+## in the shadows) where it is in view, so big ones: cut at 100 m (with the arcades, signs and the
+## quay's walk), a view by the river drew up to 55 more, for 5-15% fewer triangles (Dec 14).
+const PIECE := 250.0
+
+
+## `mesh` (one surface, unindexed, as a SurfaceTool commits it) added to `map`: whole as `node_name`
+## (`piece` 0), or as one MeshInstance3D per `piece` square its triangles' middles fall in, named
+## `node_name`_x_z, so each is culled (from the view and from the sun's shadow) on its own. `shadow`
+## false: casts none. Returns how many.
+static func chunked(map: CityMap, mesh: ArrayMesh, mat: Material, node_name: String, shadow: bool, piece := 0.0) -> int:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return 0
+	if piece <= 0.0:
+		var whole := MeshInstance3D.new()
+		whole.name = node_name
+		whole.mesh = mesh
+		whole.material_override = mat
+		if not shadow:
+			whole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		map.add_child(whole)
+		return 1
+	var arrays := mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var buckets := {}
+	for t in range(0, verts.size() - 2, 3):
+		var mid := (verts[t] + verts[t + 1] + verts[t + 2]) / 3.0
+		var key := Vector2i(floori(mid.x / piece), floori(mid.z / piece))
+		if not buckets.has(key):
+			buckets[key] = []
+		# (An Array, shared: a packed array taken out of the dictionary is a copy.)
+		(buckets[key] as Array).append(t)
+	for key: Vector2i in buckets:
+		var tris: Array = buckets[key]
+		var part := []
+		part.resize(Mesh.ARRAY_MAX)
+		for a in Mesh.ARRAY_MAX:
+			var src: Variant = arrays[a]
+			if src == null or a == Mesh.ARRAY_INDEX:
+				continue
+			var per := 1
+			if a == Mesh.ARRAY_TANGENT:
+				per = 4
+			var out: Variant = src.duplicate()
+			out.resize(tris.size() * 3 * per)
+			var w := 0
+			for t: int in tris:
+				for k in 3 * per:
+					out[w] = src[t * per + k]
+					w += 1
+			part[a] = out
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
 		var mi := MeshInstance3D.new()
-		mi.name = e[2]
-		mi.mesh = mesh
-		mi.material_override = e[1]
-		if float(e[3]) > 0.0:
-			mi.visibility_range_end = e[3]
-		if e[2] not in ["RasheedArcade", "TigrisBank"]:
+		mi.name = "%s_%d_%d" % [node_name, key.x, key.y]
+		mi.mesh = am
+		mi.material_override = mat
+		if not shadow:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
+	return buckets.size()
 
 
 ## One building's arcade along its street front a..e: columns ARCADE_OUT out, the slab over them
