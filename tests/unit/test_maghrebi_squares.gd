@@ -30,3 +30,20 @@ func test_only_car_roads_cut_it() -> void:
 	check(is_equal_approx(float(segs[0][2]), 7.0), "with its width")
 	check(MaghrebiStyle._car_segments(map, Vector2(500, 500), 100.0).is_empty(), "none out of reach")
 	map.free()
+
+
+func test_the_mapped_lawns_are_beds() -> void:
+	# (Part 22: OpenStreetMap's grass round Place des Martyrs was bare sand; now green beds with an edge.)
+	var map: CityMap = load("res://scenes/maps/city_map.gd").new()
+	map.data = {"streets": [], "grounds": [
+		{"kind": "grass", "poly": [[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]},
+		{"kind": "grass", "poly": [[500.0, 500.0], [520.0, 500.0], [520.0, 510.0]]},
+		{"kind": "grass", "poly": [[30.0, 0.0], [31.0, 0.0], [31.0, 1.0]]},
+		{"kind": "gravel", "poly": [[0.0, 20.0], [20.0, 20.0], [20.0, 30.0]]},
+	]}
+	var found := MaghrebiStyle.beds(map, 100.0)
+	check(found.size() == 1, "the near lawn only: not the far one, the scrap, nor the gravel (%d)" % found.size())
+	check(MaghrebiStyle.BED_TINT.g > MaghrebiStyle.BED_TINT.r * 1.3, "green earth, not the sand's yellow")
+	check(MaghrebiStyle.BED_Y > 0.03 and MaghrebiStyle.BED_Y < MaghrebiStyle.PLAZA_Y, "above the streets, under the squares")
+	check(MaghrebiStyle.BED_EDGE_H < 0.2, "an edge a man steps over")
+	map.free()

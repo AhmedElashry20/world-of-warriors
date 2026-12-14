@@ -161,6 +161,8 @@ const VIEWS := {
 		["bouzrima", "street", "Ahmed Bouzrima Street", 0.5],
 		# (Lanes whose houses stand out over them on logs, part 18: MaghrebiStyle.juts.)
 		["casbah_lane", "point", "", [94.0, 1.7, 34.1, 114.0, 4.0, 34.1]],
+		# (Place des Martyrs from above: its five pieces and the paths between them.)
+		["martyrs_air", "point", "", [470.0, 60.0, -190.0, 540.0, 0.0, -60.0]],
 	],
 	"khartoum": [
 		["plane_drop", "plane", "", [160.0, 200.0]],

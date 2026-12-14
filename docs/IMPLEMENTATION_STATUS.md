@@ -1069,3 +1069,51 @@ Tests: unit 772, 0 failed (new `test_maghrebi_squares`, 2 tests); city 549 check
 |---|---|
 | Squares in grey stone, not cut by footpaths | TESTING (cloud), NOT VERIFIED on phone |
 
+
+## Maghrebi district part 22: the mapped lawns drawn as green beds (2026-12-14)
+
+After part 21, Place des Martyrs still had strips of bare sand along and between its five pieces. They were not
+footpaths (paving the footpaths by the big squares in their slabs, tried first, changed no pixel in any view and was
+taken back): they are OpenStreetMap's lawns (`grounds` of kind `grass`), which no code drew, so they showed the
+district's sand with a few tufts.
+
+- `MaghrebiStyle._grass_beds` (called from `seafront`, after the boulevards and the promenade): every mapped lawn of
+  6 m² or more in reach is laid on a 1.5 m grid as dark planted earth (`dirt` set tinted green, `BED_TINT`,
+  `BED_Y` 0.055 m: over the pavements 0.045 and promenade 0.05, under the squares 0.065), cut by every street's
+  strip (an asphalt street's with its pavements) and by the promenade and boulevard paving (`_paved`, recorded
+  as they are laid), and left out under a square, a building or the water;
+- a low stone edge round each bed (`_bed_edge`: 0.13 m high, 0.22 m wide, runs of up to 4 m, broken where a
+  street, a pavement or a square meets it), drawn in the dressing's own meshes;
+- the earth in 480 m pieces (`BED_CHUNK`): 8 meshes in all of Algiers, 2 in Tripoli (in 120 m pieces a view
+  had 10-19 more draw calls). Visual only: no collision (a man's feet are 5 cm into the grass), the footstep
+  sound there was already grass.
+`WOW_OLD_BEDS=1`: not drawn. Algiers 76,570 m² of beds and 8.1 km of edge; Tripoli 11,930 m² and 590 m.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10-25k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers martyrs | 253 dc / 552k | 250-258 dc / 560-568k |
+| Algiers martyrs2 | 204 dc / 479k | 208-216 dc / 495-504k |
+| Algiers martyrs3 | 241 dc / 494k | 247-259 dc / 508-524k |
+| Algiers martyrs_air (new view) | 185 dc / 433k | 201-208 dc / 471-473k |
+| Algiers victory | 188 dc / 374k | 198 dc / 391k |
+| Algiers bouzrima | 176 dc / 578k | 195 dc / 603k |
+| Algiers casbah_lane | 132 dc / 553k | 147 dc / 571k |
+| Tripoli blvd_kiosk | 246 dc / 523k | 259 dc / 533k |
+| Tripoli square_open | 179 dc / 455k | 179 dc / 455k |
+| Tripoli decumanus | 140 dc / 459k | 143 dc / 461k |
+| Tripoli road_a | 214 dc / 567k | 204 dc / 553k |
+| Tripoli medina_lane | 172 dc / 458k | 151 dc / 433k |
+
+The beds' earth is at most 8 draw calls anywhere (usually 2-4 in a view); the rest of the spread is the noise.
+All views stay under the 380 street-view target.
+
+Render: `renders/algiers/algiers_tripoli_phase3_grass_beds_before_after.jpg` (before left).
+New spot view `martyrs_air` (tools/spot_shots.gd): Place des Martyrs from 60 m up.
+
+Tests: unit 773, 0 failed (new `test_maghrebi_squares.test_the_mapped_lawns_are_beds`); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Mapped lawns drawn as green beds with a stone edge | TESTING (cloud), NOT VERIFIED on phone |

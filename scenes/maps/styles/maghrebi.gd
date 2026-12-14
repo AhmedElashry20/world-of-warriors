@@ -1374,6 +1374,8 @@ static func seafront(map: CityMap) -> Dictionary:
 	_boulevards(map, tools, body, segs, counts)
 	if not _old_streets and not _old_cover:
 		_open_ground(map, tools, body, counts)
+	if not _old_beds:
+		_grass_beds(map, tools, map.area_half + PLAZA_FAR, counts)
 	if map.server_only:
 		return counts
 	for e: Array in map.get_meta("round_kiosks", []):
@@ -1516,6 +1518,7 @@ static func _sea_piece(map: CityMap, st: SurfaceTool, body: StaticBody3D, segs: 
 		w -= 0.5
 	# Benches toward the sea, a lamp, a bin (solid where they stand).
 	var back := COPING_W + w
+	_paved(map, PackedVector2Array([p0, p1, p1 + n * back, p0 + n * back]))
 	var cover := false
 	if k % 8 == 0 and w >= 3.0:
 		_solid(body, _v3(mid + n * (COPING_W + 1.6), 0.45), Vector3(1.9, 0.9, 0.6), yaw + PI * 0.5)
@@ -2294,6 +2297,7 @@ static func _side_piece(map: CityMap, tools: Dictionary, body: StaticBody3D, cel
 		counts["blvd_planters"] = counts.get("blvd_planters", 0) + 1
 		map.cover_spots.append(pc)
 	counts["paved_m"] += SEA_STEP
+	_paved(map, PackedVector2Array([p0 + n * half, p1 + n * half, p1 + n * (half + 0.1 + deep), p0 + n * (half + 0.1 + deep)]))
 	var got := 2 if kiosk or column else (1 if planter else 0)
 	if map.server_only:
 		return got
@@ -2929,6 +2933,213 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 			_flat_tri(map, st, p0 - w, p1 + w, p0 + w, y, BAY_LINE)
 	if not _old_squares:
 		_square_kerbs(map, tools, cells, reach, counts)
+
+
+## The lawns OpenStreetMap maps (grounds of kind grass: the beds round Place des Martyrs, the Grand
+## Mosque's garden) were not drawn at all, only scattered tufts on the bare sand, so a square's edges
+## read as desert (part 22). Each is now a bed of dark planted earth, BED_Y above the ground, cut by
+## the streets and footways across it and left out under a square, a building or the water, with a
+## low stone edge round it in runs as the squares' kerbs. `WOW_OLD_BEDS=1`: not drawn.
+const BED_CELL := 1.5
+const BED_Y := 0.055
+const BED_EDGE_W := 0.22
+const BED_EDGE_H := 0.13
+const BED_MIN_M2 := 6.0
+const BED_SET := "dirt"
+const BED_TINT := Color(0.4, 0.6, 0.28)
+const BED_METRES := 2.5
+## The beds' earth in squares this large, one draw call each (in SEA_CHUNK's, 10-18 more in a view).
+const BED_CHUNK := 480.0
+static var _old_beds := OS.get_environment("WOW_OLD_BEDS") == "1"
+
+
+## The mapped lawns within `reach` of the play centre: [poly, box] each.
+static func beds(map: CityMap, reach: float) -> Array:
+	var out: Array = []
+	var ctr: Vector2 = map._play_centre
+	var near := Rect2(ctr - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
+	for g: Dictionary in map.data.get("grounds", []):
+		if String(g.get("kind", "")) != "grass":
+			continue
+		var poly := CityMap._poly(g["poly"])
+		if poly.size() < 3 or absf(_ring_area(poly)) < BED_MIN_M2:
+			continue
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		if near.intersects(box):
+			out.append([poly, box])
+	return out
+
+
+## Somewhere the promenade or a boulevard's pavement is laid (`quad`, on the ground), for the beds to
+## keep off.
+static func _paved(map: CityMap, quad: PackedVector2Array) -> void:
+	if not map.has_meta("maghrebi_paved"):
+		map.set_meta("maghrebi_paved", {})
+	var grid: Dictionary = map.get_meta("maghrebi_paved")
+	var box := Rect2(quad[0], Vector2.ZERO)
+	for q in quad:
+		box = box.expand(q)
+	for gx in range(floori(box.position.x / SEG_CELL), floori(box.end.x / SEG_CELL) + 1):
+		for gz in range(floori(box.position.y / SEG_CELL), floori(box.end.y / SEG_CELL) + 1):
+			var key := Vector2i(gx, gz)
+			if not grid.has(key):
+				grid[key] = []
+			(grid[key] as Array).append(quad)
+
+
+## What a bed is cut by: each street's strip, an asphalt street's with its pavements (CityMap
+## SIDEWALK_W each side) too; [a, b, width].
+static func _bed_segments(map: CityMap, reach: float) -> Array:
+	var out: Array = []
+	var ctr: Vector2 = map._play_centre
+	for st: Dictionary in map.data["streets"]:
+		var w := float(st["width"]) + (CityMap.SIDEWALK_W * 2.0 + 0.4 if map._asphalt(st) else 0.2)
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var mid := (a + b) * 0.5
+			if a.distance_to(b) < 0.05 or absf(mid.x - ctr.x) > reach + 200.0 or absf(mid.y - ctr.y) > reach + 200.0:
+				continue
+			out.append([a, b, w])
+	return out
+
+
+static func _grass_beds(map: CityMap, tools: Dictionary, reach: float, counts: Dictionary) -> void:
+	counts["bed_m2"] = 0.0
+	counts["bed_edge_m"] = 0.0
+	var ctr: Vector2 = map._play_centre
+	var cells := _seg_cells(_bed_segments(map, reach))
+	var paved: Dictionary = map.get_meta("maghrebi_paved", {})
+	var c := BED_CELL
+	var soil := {}
+	for e: Array in beds(map, reach):
+		var poly: PackedVector2Array = e[0]
+		var box: Rect2 = e[1]
+		var x := floorf(box.position.x / c) * c
+		while x < box.end.x:
+			var z := floorf(box.position.y / c) * c
+			while z < box.end.y:
+				var mid := Vector2(x + c * 0.5, z + c * 0.5)
+				var cell := PackedVector2Array([Vector2(x, z), Vector2(x + c, z), Vector2(x + c, z + c), Vector2(x, z + c)])
+				z += c
+				if absf(mid.x - ctr.x) > reach or absf(mid.y - ctr.y) > reach:
+					continue
+				if map._in_building(mid) or map._in_water(mid) or plaza_at(map, mid) != "":
+					continue
+				var inside := true
+				for q in cell:
+					if not Geometry2D.is_point_in_polygon(q, poly):
+						inside = false
+						break
+				var pieces: Array = [cell] if inside else Geometry2D.intersect_polygons(cell, poly)
+				var holed := false
+				for sg: Array in cells.get(Vector2i(floori(mid.x / SEG_CELL), floori(mid.y / SEG_CELL)), []):
+					var a: Vector2 = sg[0]
+					var b: Vector2 = sg[1]
+					var hw := float(sg[2]) * 0.5
+					if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, a, b)) > hw + c:
+						continue
+					var d := (b - a).normalized()
+					var n := Vector2(-d.y, d.x) * hw
+					var strip := PackedVector2Array([a - d * hw + n, b + d * hw + n, b + d * hw - n, a - d * hw - n])
+					var next: Array = []
+					for pc: PackedVector2Array in pieces:
+						for r: PackedVector2Array in Geometry2D.clip_polygons(pc, strip):
+							if Geometry2D.is_polygon_clockwise(r) != Geometry2D.is_polygon_clockwise(pc):
+								holed = true
+							next.append(r)
+					pieces = next
+				for quad: PackedVector2Array in paved.get(Vector2i(floori(mid.x / SEG_CELL), floori(mid.y / SEG_CELL)), []):
+					var next: Array = []
+					for pc: PackedVector2Array in pieces:
+						for r: PackedVector2Array in Geometry2D.clip_polygons(pc, quad):
+							if Geometry2D.is_polygon_clockwise(r) != Geometry2D.is_polygon_clockwise(pc):
+								holed = true
+							next.append(r)
+					pieces = next
+				# (A cell a path's end would leave with a hole in it is left as ground.)
+				if holed or pieces.is_empty():
+					continue
+				var st: SurfaceTool = null
+				if not map.server_only:
+					var key := Vector2i(floori(mid.x / BED_CHUNK), floori(mid.y / BED_CHUNK))
+					if not soil.has(key):
+						soil[key] = SurfaceTool.new()
+						(soil[key] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+					st = soil[key]
+				for pc: PackedVector2Array in pieces:
+					counts["bed_m2"] += absf(_ring_area(pc))
+					if st == null:
+						continue
+					var idx := Geometry2D.triangulate_polygon(pc)
+					for i in range(0, idx.size(), 3):
+						_flat_tri(map, st, pc[idx[i]], pc[idx[i + 1]], pc[idx[i + 2]], BED_Y, Color.WHITE)
+			x += c
+		_bed_edge(map, tools, cells, poly, reach, counts)
+	counts["bed_meshes"] = soil.size()
+	if map.server_only or soil.is_empty():
+		return
+	var earth := MapKit.ground(BED_SET, BED_METRES, "1k", BED_TINT, 0.0, 0.15, Color(0.16, 0.15, 0.1), 0.4)
+	var far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
+	for key: Vector2i in soil:
+		var mi := MeshInstance3D.new()
+		mi.name = "Bed_%d_%d" % [key.x, key.y]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(soil[key] as SurfaceTool).set_material(earth)
+		mi.mesh = (soil[key] as SurfaceTool).commit()
+		mi.visibility_range_end = far
+		mi.visibility_range_end_margin = 10.0
+		map._detail_nodes.append(mi)
+		map.add_child(mi)
+
+
+static func _on_paved(map: CityMap, p: Vector2) -> bool:
+	var paved: Dictionary = map.get_meta("maghrebi_paved", {})
+	for quad: PackedVector2Array in paved.get(Vector2i(floori(p.x / SEG_CELL), floori(p.y / SEG_CELL)), []):
+		if Geometry2D.is_point_in_polygon(p, quad):
+			return true
+	return false
+
+
+## The stone edge round a bed, just inside it: runs of up to KERB_RUN, broken where a street or
+## footway crosses it, and left out under a square, a building or the water.
+static func _bed_edge(map: CityMap, tools: Dictionary, cells: Dictionary, poly: PackedVector2Array, reach: float, counts: Dictionary) -> void:
+	var ctr: Vector2 = map._play_centre
+	for i in poly.size():
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % poly.size()]
+		var length := a.distance_to(b)
+		if length < 0.5:
+			continue
+		var d := (b - a) / length
+		var n := Vector2(-d.y, d.x)
+		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + n * 0.3, poly):
+			n = -n
+		var steps := maxi(1, ceili(length))
+		var step := length / steps
+		var run_from := -1
+		for k in steps + 1:
+			var ok := k < steps
+			if ok:
+				var m := a + d * step * (k + 0.5) + n * BED_EDGE_W * 0.5
+				ok = absf(m.x - ctr.x) <= reach and absf(m.y - ctr.y) <= reach \
+					and not map._in_building(m) and not map._in_water(m) and not _near_seg(cells, m, 0.05) \
+					and plaza_at(map, m) == "" and not _on_paved(map, m)
+			if ok and run_from < 0:
+				run_from = k
+			var long_enough := run_from >= 0 and (k - run_from) * step >= KERB_RUN
+			if run_from >= 0 and (not ok or long_enough):
+				var t0 := run_from * step
+				var t1 := k * step
+				var mid := a + d * (t0 + t1) * 0.5 + n * BED_EDGE_W * 0.5
+				var size := Vector3(t1 - t0 - 0.03, BED_EDGE_H, BED_EDGE_W)
+				if not map.server_only:
+					_box(map, _p(_chunk_tool(tools, mid)), _v3(mid, 0.0), Vector3(d.x, 0.0, d.y), Vector3(n.x, 0.0, n.y), size, KERB_STONE)
+				counts["bed_edge_m"] += size.x
+				run_from = k if ok else -1
 
 
 ## Border stones round each paved square, just inside its edge: a low raised band in runs of up to
