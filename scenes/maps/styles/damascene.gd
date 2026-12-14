@@ -2641,3 +2641,13 @@ static func _segment_grid(map: CityMap) -> Dictionary:
 					segs[key] = []
 				(segs[key] as Array).append([a, b])
 	return segs
+
+
+## The Levant's windows, doors, shutters and mashrabiyas (CityMap._facade_reach): drawn to 120 m
+## down the street, the walls on to the tier's view distance. At 200 m they were 0.6-1.0 million
+## triangles of a street view; past 120 m a window is five or six pixels, and the far walls' own
+## painted windows (the proxies) look the same in the shots. 120 m: 8-29% fewer triangles and
+## 7-29 fewer draw calls down Damascus's and Beirut's streets (Dec 14, docs reports part 4).
+const FACADE_REACH := 120.0
+static func facade_reach(d: float) -> float:
+	return FACADE_REACH if d <= 0.0 else minf(d, FACADE_REACH)

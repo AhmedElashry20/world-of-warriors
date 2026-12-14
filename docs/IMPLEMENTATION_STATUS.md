@@ -49,3 +49,16 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
 | Souq vaults with a visibility range or HLOD | NOT STARTED |
 | Overexposed ground in full sun | BLOCKED (city_map ground and exposure: the lead's files) |
 | Look and FPS on a phone | NOT VERIFIED (no APK until the checklist is done) |
+
+#### Damascene checklist update (Dec 14, parts 3 and 4 of phase 3)
+
+| Item | Status |
+|---|---|
+| Facade openings (windows, doors, shutters, mashrabiyas) end at 120 m from street level (`DamasceneStyle.facade_reach`), was 200 m | IMPLEMENTED, TESTING |
+| Souq vaults split into cells (60 m and 120 m) | Tried and rejected: primitives -1 to -6%, draw calls +6 to +60 (report damascene-phase3-part3) |
+
+- Facade reach 120 m, street views (draw calls / primitives), 200 m → 120 m:
+  - Damascus: hamidiyya 231/810k → 220/682k; asronieh 148/635k → 130/449k; via_recta 168/651k → 153/535k.
+  - Beirut: capucins 303/807k → 289/622k; banques 314/837k → 302/710k; emir_bechir 282/1225k → 268/1131k; foch unchanged (1.2M).
+  - Amman: faisal 278/1019k → 267/898k; king_ghazi 217/948k → 202/774k; roofs 242/843k → 232/647k.
+  - From the plane: within 2%. Street-view maximum now 302 draw calls (Beirut banques).

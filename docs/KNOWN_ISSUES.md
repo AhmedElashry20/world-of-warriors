@@ -15,3 +15,5 @@
   - The souq stall (souq_stall_01) has seven surfaces and cost 40–80 draw calls more in a street view, so it is not used for cover.
   - Bots walk the streets' middle lines; the pieces stand at least 1.2 m off any line and leave 2.6 m to pass. Not checked in a full match with bots yet (NOT VERIFIED).
 - **Frame-time spikes on phones can't be measured here.** The cloud renderer is software and evenly slow. Hitch logs show no damascene script cost per frame.
+- **Levant facade openings end at 120 m (Dec 14):** walking down a long street, windows may appear at 120 m. Not visible in the shots at 1280x720 (far walls keep their painted proxy windows), not checked on a phone (NOT VERIFIED). Rollback: `DamasceneStyle.FACADE_REACH` back to 200.
+- **Beirut foch and emir_bechir are still over a million primitives** at street level; foch did not change with the facade reach, so its cost is elsewhere (next to measure).
