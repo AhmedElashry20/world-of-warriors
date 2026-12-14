@@ -302,12 +302,19 @@ Audit and measurements: `docs/WEAPONS_AUDIO_AUDIT.md`.
 |---|---|---|
 | Loading screens: city picture + thin line, no "loading" text | IMPLEMENTED, TESTING | part 38; phone NOT VERIFIED |
 | No videos at start or before a match | IMPLEMENTED, TESTING | part 38 |
-| Cut-out logo AR/EN on splash, loading, lobby; app icon | AWAITING OWNER APPROVAL | part 38 replaced the icon and 7 city pictures; rollback in reports/ui-part38.md |
+| Cut-out logo AR/EN on splash, loading, lobby; app icon | IMPLEMENTED, TESTING | part 38 replaced the icon and 7 city pictures; owner kept the new ones (Dec 14, 06:48: "سيب الجديد") |
 | Lobby: lit stage, camera drift, squad places, flag, smoke | IMPLEMENTED, TESTING | part 39; part 41 cut it from 370 to 174 draw calls (cloud) |
 | Lobby soldier idle pose | IMPLEMENTED, TESTING | soldiers agent 13e61a92 merged into feature/ui 71faa6b9 |
 | Settings: match view (third / first person) | IMPLEMENTED, TESTING | part 40 |
 | War city cards: chapter bars | IMPLEMENTED, TESTING | part 42 |
-| Scoreboard, kill feed, win/lose screens (phase 11) | NOT STARTED | next |
+| Lobby look: closer framing, distance haze, lens (fake depth of field), vignette, Start plate | IMPLEMENTED, TESTING | part 43; 171 draw calls (cloud); phone NOT VERIFIED |
+| War chapter briefing on the loading screen; arrival card with the objective | IMPLEMENTED, TESTING | part 44 |
+| Performance box on by default (match and lobby) | IMPLEMENTED, TESTING | part 45; for the owner's phone numbers |
+| Lobby → boarding → loading → jump: the way through, Skip, fade | IMPLEMENTED, TESTING | part 45; the boarding scene itself is the lead's (NOT STARTED on this branch) |
+| Scoreboard and win/lose screens (phase 11) | IMPLEMENTED, TESTING | part 46; phone NOT VERIFIED |
+| End screen and play HUD draw calls (world off behind the end picture; HUD drawn in layers) | IMPLEMENTED, TESTING | part 46b; end 1,024 → 355, HUD 2D 85 → 73 (cloud); phone NOT VERIFIED |
+| Boarding: the lead's scene API (start(squad), finished) and the "مشهد ركوب الطيارة" setting | IMPLEMENTED, TESTING | part 46b; the scene itself is the lead's |
+| Kill feed polish (phase 11) | NOT STARTED | next |
 | Touch layout editor polish, all aspect ratios (phase 11) | NOT STARTED | |
 
 | Cover down Al-Rasheed: checkpoint barriers across one lane (a chicane), vendors' goods at the kerb (our fruit stand and seller's table models), a neighbourhood generator; all solid on the server too (BaghdadiStyle.street_cover) | IMPLEMENTED | physics probe at crouch height (tools/tmp, not committed): longest stretch with nothing to hide behind 50 m → 27 m, stretches over 30 m 5 → 0, ground with nothing solid within 4 m 73% → 65%; standing sightline median 107 → 121 m (not cut) |

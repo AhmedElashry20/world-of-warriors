@@ -877,7 +877,7 @@ func _loading_screen() -> void:
 	var place := String(lines.get("place", ""))
 	if place == "" or String(lines.get("map", map_name)) != map_name:
 		place = LoadingView.city_place(map_name)
-	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")))
+	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")), lines.get("brief", {}) if String(lines.get("map", map_name)) == map_name else {})
 	_loading_view.shown = maxf(GameState.loading_shown, LoadingView.SCENE_SHARE * 0.5)
 	_loading_view.progress = LoadingView.SCENE_SHARE
 	_loading.add_child(_loading_view)

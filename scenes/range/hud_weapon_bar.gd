@@ -91,6 +91,12 @@ static func health_color(share: float, msec: int) -> Color:
 ## A worn helmet or vest as its own picture on dark glass, its level in the corner; the
 ## picture white while it is sound, amber then red as it wears out (PUBG's).
 var _later: Array[Callable] = []
+## Pictures, drawn after every box and bar and before the words (part 46: a picture between two
+## boxes, or between two words, broke the batch; the bar was 22 of the HUD's 85 draw calls).
+var _pics: Array[Callable] = []
+## Circles and rings, drawn after the boxes and bars and before the pictures (a circle between two
+## boxes broke the batch too).
+var _round: Array[Callable] = []
 
 
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
@@ -99,7 +105,7 @@ func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bol
 	# The gear's own picture for its level (assets/ui/icons/helmet_N, vest_N), tinted by wear.
 	var tex := gear_icon(kind, level)
 	if tex:
-		draw_texture_rect(tex, box.grow(-2.0 * s), false, col)
+		_pics.append(draw_texture_rect.bind(tex, box.grow(-2.0 * s), false, col))
 	# Wear: a line along the foot of the box.
 	draw_rect(Rect2(box.position + Vector2(0, box.size.y - 2.0 * s), Vector2(box.size.x * left, 2.0 * s)), col)
 	var lfs := maxi(int(10 * s), 8)
@@ -153,7 +159,7 @@ func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 		if ResourceLoader.exists(pic):
 			if not _streak_tex.has(pic):
 				_streak_tex[pic] = load(pic)
-			draw_texture_rect(_streak_tex[pic], icon, false, col)
+			_pics.append(draw_texture_rect.bind(_streak_tex[pic], icon, false, col))
 		elif items[k][0] == "mortar":
 			WeaponIcon.draw(self, "mortar", icon, col)
 		else:
@@ -231,6 +237,8 @@ func _draw() -> void:
 	# Words and small pictures are drawn after every box and bar (_later): one between two boxes
 	# broke the batch, each its own draw call (40 for the bar before 2026-12-12).
 	_later.clear()
+	_pics.clear()
+	_round.clear()
 	var s := size.y / 720.0
 	var font := UITheme.font()
 	var bold := UITheme.font(true)
@@ -251,7 +259,10 @@ func _draw() -> void:
 		# The weapon's picture filling the right of the slot (as PUBG's slots; the owner wanted it
 		# realistic and its name gone, Dec 12); its silhouette where there is no picture.
 		var pic := Rect2(r.position + Vector2(slot.x - 114.0 * s, 4.0 * s), Vector2(110, 46) * s)
-		if not WeaponIcon.draw_picture(self, w.data.icon_id(), pic, 1.0 if held else 0.55):
+		var tex := WeaponIcon.picture(w.data.icon_id())
+		if tex:
+			_pics.append(draw_texture_rect.bind(tex, WeaponIcon.fit(tex, pic), false, Color(1, 1, 1, 1.0 if held else 0.55)))
+		else:
 			WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 74.0 * s, 15.0 * s), Vector2(66, 26) * s), Color(1, 1, 1, 0.8 if held else 0.45))
 		var mag := str(w.ammo)
 		# (A left-to-right mark first: on its own "/120" has no direction, and Arabic shows it "120/".)
@@ -268,37 +279,37 @@ func _draw() -> void:
 	var smoke := kind == 1
 	var count: int = l.flashes if kind == 2 else (l.smokes if smoke else l.grenades)
 	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
-	draw_circle(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
-	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if kind > 0 else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	_round.append(draw_circle.bind(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5)))
+	_round.append(draw_arc.bind(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if kind > 0 else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true))
 	var glyph := Color(0.75, 0.78, 0.72, 0.9 if count > 0 else 0.3)
 	if kind == 2:
 		# The owner's stun grenade icon.
 		if _flash_icon == null:
 			_flash_icon = load("res://assets/ui/icons/flashbang.png")
 		var side := CHIP * s * 0.5
-		_later.append(draw_texture_rect.bind(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph))
+		_pics.append(draw_texture_rect.bind(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph))
 	elif smoke:
 		for p3: Vector3 in [Vector3(-7, 0, 5), Vector3(-2, -5, 6), Vector3(3, 0, 5)]:
-			draw_circle(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph)
+			_round.append(draw_circle.bind(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph))
 	else:
-		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
+		_round.append(draw_circle.bind(cc + Vector2(-3, -1) * s, 7.0 * s, glyph))
 	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
 	# The meds carried, right of the throwable, as a round chip like it (PUBG's): the bandage's
 	# picture (the kit's when only kits are left) and its count, the kits' count in a small badge
 	# on its rim. (A red cross with "3" over "+1" beside it read as a sum.)
 	var mc := Vector2(x0 + width + 8.0 * s + CHIP * s * 0.5, cc.y)
 	var has_meds := l.bandages + l.kits > 0
-	draw_circle(mc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
-	draw_arc(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	_round.append(draw_circle.bind(mc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5)))
+	_round.append(draw_arc.bind(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true))
 	var only_kits := l.bandages <= 0 and l.kits > 0
 	if _med_icons.is_empty():
 		_med_icons = [load("res://assets/ui/icons/bandage.png"), load("res://assets/ui/icons/first_aid.png")]
 	var mside := CHIP * s * 0.5
-	_later.append(draw_texture_rect.bind(_med_icons[1 if only_kits else 0], Rect2(mc - Vector2(mside * 0.62, mside * 0.6), Vector2(mside, mside)), false, Color(1, 1, 1, 0.9 if has_meds else 0.3)))
+	_pics.append(draw_texture_rect.bind(_med_icons[1 if only_kits else 0], Rect2(mc - Vector2(mside * 0.62, mside * 0.6), Vector2(mside, mside)), false, Color(1, 1, 1, 0.9 if has_meds else 0.3)))
 	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE))
 	if l.kits > 0 and not only_kits:
 		var kb := mc + Vector2(CHIP * 0.32, -CHIP * 0.3) * s
-		draw_circle(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95))
+		_round.append(draw_circle.bind(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95)))
 		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(11 * s), Color.WHITE))
 	# Syringes and pills, when carried: their pictures, small, with the count.
 	var sx := mc.x + CHIP * s * 0.5 + 8.0 * s
@@ -307,7 +318,7 @@ func _draw() -> void:
 			continue
 		var file := HudNearby.picture_file(pair[0], 1)
 		if file != "":
-			_later.append(draw_texture_rect.bind(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false))
+			_pics.append(draw_texture_rect.bind(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false))
 		_later.append(draw_string.bind(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE))
 		sx += 40.0 * s
 	# Healing under way: its seconds over the crosshair, and a bar filling.
@@ -389,6 +400,12 @@ func _draw() -> void:
 		var wp := size * 0.5 + Vector2(36 * s, 104 * s)
 		_later.append(draw_string_outline.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6)))
 		_later.append(draw_string.bind(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1]))
+	for d: Callable in _round:
+		d.call()
+	for d: Callable in _pics:
+		d.call()
 	for d: Callable in _later:
 		d.call()
 	_later.clear()
+	_pics.clear()
+	_round.clear()

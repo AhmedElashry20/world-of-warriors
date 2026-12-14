@@ -40,7 +40,7 @@ const PAGE_SETTINGS := [
 	["third_person", "mouse_sensitivity", "invert_y", "aim_assist", "touch_look_sensitivity", "touch_aim_sensitivity",
 			"touch_scope_sensitivity", "touch_turn_accel", "touch_fire_sensitivity", "touch_fire_mode", "touch_gyro",
 			"touch_gyro_sensitivity", "touch_size", "touch_opacity", "touch_left_fire", "touch_icon_style", "touch_more_buttons"],
-	["screen_shake", "bot_difficulty"],
+	["screen_shake", "boarding_scene", "bot_difficulty"],
 ]
 ## How long the reset button waits for its second press.
 const RESET_WAIT := 3.0
@@ -196,6 +196,7 @@ func _build() -> void:
 	_tiles("settings.language", ["العربية", "English"], 0 if Settings.language == "ar" else 1,
 			func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"), false)
 	_toggle("settings.screen_shake", Settings.screen_shake, "screen_shake")
+	_toggle("settings.boarding_scene", Settings.boarding_scene, "boarding_scene")
 	# How good the bots of a match are (easy by default, as PUBG Mobile's first matches).
 	_tiles("settings.bot_difficulty", ["settings.bots_easy", "settings.bots_normal", "settings.bots_hard"],
 			Settings.BOT_LEVELS.find(Settings.bot_difficulty),

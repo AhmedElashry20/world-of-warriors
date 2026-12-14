@@ -17,6 +17,17 @@ const WORLD := "res://scenes/world/test_world.tscn"
 const RANGE := "res://scenes/range/range.tscn"
 const LOADING := "res://scenes/boot/loading.tscn"
 const INTRO := "res://scenes/boot/intro.tscn"
+## The squad boarding the plane, between the lobby's Start and the loading screen of a battle
+## (the owner, Dec 14: "the lobby, then a moment of them boarding the plane, then the loading, then
+## them jumping"). Built by the lead; until it is there, Start goes straight to the loading screen.
+## Its scene calls finish_boarding() when it is over; a Skip button (BoardingSkip) is put over it.
+const BOARDING := "res://scenes/boarding/boarding.tscn"
+## The lead's boarding scene as a script (Dec 14 plan): `start(squad: Array)`, signal `finished`.
+const BOARDING_SCENE_TSCN := "res://scenes/range/boarding_scene.tscn"
+const BOARDING_SCRIPT := "res://scenes/range/boarding_scene.gd"
+## Where the boarding goes on to: {"target": scene, "lines": the loading screen's lines}.
+var boarding_next := {}
+var _boarding_skip: CanvasLayer
 ## The loading screen's scene to load and its two lines ({"mode", "place"}).
 var loading_target := ""
 var loading_lines := {}
@@ -723,6 +734,53 @@ func go_loading(scene_path: String, lines: Dictionary) -> void:
 	loading_target = scene_path
 	loading_lines = lines
 	go_to(LOADING)
+
+
+## To `scene_path` by way of the boarding scene (when there is one) and then the loading screen.
+## --wow-no-boarding, or no boarding scene yet: straight to the loading screen.
+func go_boarding(scene_path: String, lines: Dictionary, squad: Array = []) -> void:
+	if not boarding_ready() or cli.has("no-boarding") or not Settings.boarding_scene:
+		go_loading(scene_path, lines)
+		return
+	boarding_next = {"target": scene_path, "lines": lines}
+	get_tree().paused = false
+	var path := boarding_path()
+	var node: Node = (load(path) as PackedScene).instantiate() if path.ends_with(".tscn") else (load(path) as GDScript).new()
+	# Either way the scene ends: it calls finish_boarding() itself, or it sends `finished`.
+	if node.has_signal("finished"):
+		node.connect("finished", finish_boarding, CONNECT_ONE_SHOT)
+	get_tree().change_scene_to_node(node)
+	if node.has_method("start"):
+		node.call_deferred("start", squad)
+	_boarding_skip = BoardingSkip.make(finish_boarding)
+	get_tree().root.add_child(_boarding_skip)
+
+
+## The boarding scene there is: our .tscn, the lead's .tscn, or the lead's script alone; "" if none.
+static func boarding_path() -> String:
+	for p in [BOARDING, BOARDING_SCENE_TSCN, BOARDING_SCRIPT]:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+
+static func boarding_ready() -> bool:
+	return boarding_path() != ""
+
+
+## The boarding is over (its scene's end, or Skip): a short fade to black, then the loading screen.
+## Once only (a Skip pressed as the scene ends does not load twice).
+func finish_boarding() -> void:
+	if boarding_next.is_empty():
+		return
+	var next := boarding_next
+	boarding_next = {}
+	var skip := _boarding_skip
+	_boarding_skip = null
+	if skip and is_instance_valid(skip):
+		await skip.fade_out()
+		skip.queue_free()
+	go_loading(String(next["target"]), next["lines"])
 
 
 ## Accepts user arguments after "--", e.g. `-- --wow-lang=en --wow-autoplay`.

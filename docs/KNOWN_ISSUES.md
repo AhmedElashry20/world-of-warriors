@@ -226,6 +226,7 @@ Each team part adds its own section; append, don't rewrite.
   small particles are still alive when it goes off (`RangeFx._restore_blasts` waits for them).
 
 - (Fixed in part 41: the sandbags moved clear of the third squad "+".)
+- Phone checks NOT VERIFIED for parts 38–44 (no APK built since). The lobby lens (part 43) adds a full-screen pass; its phone cost is not measured.
 - (Fixed: the audio test failures were LFS files not pulled locally.)
 
 - B8 (2026-12-14): tools/assets/make_credits.py rebuilds CREDITS.md 138 lines shorter than the file in git: entries

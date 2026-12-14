@@ -96,7 +96,14 @@ func _leave() -> void:
 			GameState.go_loading(GameState.MAIN_MENU, {"start": true})
 			return
 		GameState.net_launch = {"mode": "host", "address": "127.0.0.1", "port": 7777, "map": city, "match": "tdm"}
-		GameState.go_loading(GameState.RANGE, {"mode": tr("mode.tdm"), "map": city, "place": LoadingView.city_place(city)})
+		var lines := {"mode": tr("mode.tdm"), "map": city, "place": LoadingView.city_place(city)}
+		# (--wow-boot-war=<chapter>: that chapter of the war there, with its briefing.)
+		if GameState.cli.has("boot-war"):
+			var n := clampi(int(GameState.cli["boot-war"]), 1, WarCampaign.CHAPTERS)
+			lines["mode"] = tr("mode.war") + " · " + tr(WarCampaign.title_key(n))
+			var names: Array = load("res://scenes/main_menu/main_menu.gd").city_names(city)
+			lines["brief"] = {"city": String(names[0]), "chapter": n, "won": n - 1}
+		GameState.go_loading(GameState.RANGE, lines)
 		return
 	# On to the lobby through a loading screen of pictures (the owner, Dec 14: no videos anywhere
 	# in the game, pictures and a line that fills; the opening video is no longer played).
