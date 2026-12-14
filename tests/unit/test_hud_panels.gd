@@ -37,3 +37,17 @@ func test_notes_left_alone_when_apart() -> void:
 	var list := Rect2(880, 158, 320, 92)
 	check(RangeHud.notes_clear_of(list, 1376.0, 150.0, 150.0, 1.0) == Vector2(150, 150), "already right of it")
 	check(RangeHud.notes_clear_of(list, 1376.0, 300.0, 260.0, 1.0) == Vector2(300, 260), "already below it")
+
+
+func test_ring_on_the_sheet() -> void:
+	var r := IconAtlas.ring()
+	check(r != null and IconAtlas.ring() == r, "one ring, the same each time")
+	var at := IconAtlas.ring_rect(Vector2(100, 50), 17.0, 2.0)
+	check(at.get_center().is_equal_approx(Vector2(100, 50)), "round its middle")
+	check(is_equal_approx(at.size.x, 36.0), "to the stroke's outer edge: %s" % at)
+	if IconAtlas.sheet() == null or not (r is AtlasTexture):
+		return
+	var img: Image = IconAtlas._img
+	var reg := Rect2i((r as AtlasTexture).region)
+	check(img.get_pixelv(reg.position + reg.size / 2).a < 0.01, "clear in the middle")
+	check(img.get_pixelv(reg.position + Vector2i(1, reg.size.y / 2)).a > 0.5, "solid at the rim")

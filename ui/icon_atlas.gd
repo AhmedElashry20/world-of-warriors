@@ -10,6 +10,9 @@ const SIDE := 1024
 const CELL := 128
 ## The disc's side in pixels (drawn at 4 to 20).
 const DISC := 32
+## The ring's side in pixels, and its stroke as a share of its half side.
+const RING_SIDE := 64
+const RING_STROKE := 0.1
 
 static var _img: Image
 static var _tex: ImageTexture
@@ -80,6 +83,32 @@ static func round_box(radius: int) -> StyleBoxTexture:
 	sb.texture_margin_top = m
 	sb.texture_margin_bottom = m
 	return sb
+
+
+## A white ring on the sheet (part 54), tinted: a chip's rim, drawn as a picture in place of
+## draw_arc (a polyline, a draw call of its own on the phone). Its stroke is RING_STROKE of its
+## half side: drawn RING_SIDE across, the stroke comes out a little under 2 px at a chip's size.
+static func ring() -> Texture2D:
+	if _got.has("ring"):
+		return _got["ring"]
+	var side := RING_SIDE
+	var img := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var c := (side - 1) * 0.5
+	var outer := side * 0.5 - 0.5
+	var inner := outer - side * 0.5 * RING_STROKE
+	for y in side:
+		for x in side:
+			var d := Vector2(x - c, y - c).length()
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(minf(outer + 0.5 - d, d - inner + 0.5), 0.0, 1.0)))
+	var a: Texture2D = _add_image(img)
+	_got["ring"] = a
+	return a
+
+
+## Where a ring of radius `r` (to the middle of its stroke `w` wide) is drawn from ring().
+static func ring_rect(at: Vector2, r: float, w: float) -> Rect2:
+	var half := r + w * 0.5
+	return Rect2(at - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
 ## The shared sheet (null until a picture is on it).

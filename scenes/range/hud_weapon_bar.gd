@@ -78,8 +78,11 @@ var _trail_hp := NetPlayer.MAX_HP
 var _trail_wait := 0.0
 const TRAIL_WAIT := 0.45
 const TRAIL_SPEED := 40.0
-var _bar_back: StyleBoxFlat
-var _bar_fill: StyleBoxFlat
+var _bar_back: StyleBox
+var _bar_fill: StyleBox
+## The bar's thin light edge, and the corner radius its panels were made for.
+var _bar_edge: StyleBox
+var _bar_radius := -1
 
 
 ## The health bar's colour: white, amber under half, red (beating) under a quarter.
@@ -104,7 +107,7 @@ var _round: Array[Callable] = []
 ## each kind of shape between two rectangles broke the batch too (part 50).
 var _lines: Array[Callable] = []
 var _boxes: Array[Callable] = []
-var _bar_trail: StyleBoxFlat
+var _bar_trail: StyleBox
 
 
 func _draw_gear(box: Rect2, kind: String, level: int, left: float, s: float, bold: Font) -> void:
@@ -330,8 +333,7 @@ func _draw() -> void:
 	var smoke := kind == 1
 	var count: int = l.flashes if kind == 2 else (l.smokes if smoke else l.grenades)
 	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
-	_round.append(draw_circle.bind(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5)))
-	_round.append(draw_arc.bind(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if kind > 0 else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true))
+	_chip(cc, CHIP * s * 0.42, Color(1, 0.8, 0.45, 0.9) if kind > 0 else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0))
 	var glyph := Color(0.75, 0.78, 0.72, 0.9 if count > 0 else 0.3)
 	if kind == 2:
 		# The owner's stun grenade icon.
@@ -341,17 +343,16 @@ func _draw() -> void:
 		_pics.append(draw_texture_rect.bind(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph))
 	elif smoke:
 		for p3: Vector3 in [Vector3(-7, 0, 5), Vector3(-2, -5, 6), Vector3(3, 0, 5)]:
-			_round.append(draw_circle.bind(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph))
+			_dot(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph)
 	else:
-		_round.append(draw_circle.bind(cc + Vector2(-3, -1) * s, 7.0 * s, glyph))
+		_dot(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
 	_later.append(draw_string.bind(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(SMALL * s), Color.WHITE))
 	# The meds carried, right of the throwable, as a round chip like it (PUBG's): the bandage's
 	# picture (the kit's when only kits are left) and its count, the kits' count in a small badge
 	# on its rim. (A red cross with "3" over "+1" beside it read as a sum.)
 	var mc := Vector2(x0 + width + 8.0 * s + CHIP * s * 0.5, cc.y)
 	var has_meds := l.bandages + l.kits > 0
-	_round.append(draw_circle.bind(mc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5)))
-	_round.append(draw_arc.bind(mc, CHIP * s * 0.42, 0, TAU, 32, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true))
+	_chip(mc, CHIP * s * 0.42, Color(0.95, 0.45, 0.4, 0.85) if has_meds else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0))
 	var only_kits := l.bandages <= 0 and l.kits > 0
 	if _med_icons.is_empty():
 		_med_icons = [IconAtlas.icon("res://assets/ui/icons/bandage.png"), IconAtlas.icon("res://assets/ui/icons/first_aid.png")]
@@ -360,7 +361,7 @@ func _draw() -> void:
 	_later.append(draw_string.bind(bold, mc + Vector2(6, 14) * s, str(l.kits if only_kits else l.bandages), HORIZONTAL_ALIGNMENT_LEFT, -1, int(SMALL * s), Color.WHITE))
 	if l.kits > 0 and not only_kits:
 		var kb := mc + Vector2(CHIP * 0.32, -CHIP * 0.3) * s
-		_round.append(draw_circle.bind(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95)))
+		_dot(kb, 9.0 * s, Color(0.78, 0.22, 0.2, 0.95))
 		_later.append(draw_string.bind(bold, kb + Vector2(-9.0, 4.5) * s, str(l.kits), HORIZONTAL_ALIGNMENT_CENTER, 18.0 * s, int(SMALL * s), Color.WHITE))
 	# Syringes and pills, when carried: their pictures, small, with the count.
 	var sx := mc.x + CHIP * s * 0.5 + 8.0 * s
@@ -391,27 +392,29 @@ func _draw() -> void:
 	# under it (the boost in PUBG's four parts).
 	var hy := y0 + slot.y + 7.0 * s
 	var hw := slot.x * shown.size() + GAP * s * (shown.size() - 1)
-	if _bar_back == null:
-		_bar_back = StyleBoxFlat.new()
-		_bar_back.bg_color = Color(0.02, 0.02, 0.03, 0.55)
-		_bar_back.border_color = Color(1, 1, 1, 0.16)
-		_bar_back.set_border_width_all(1)
-		_bar_fill = StyleBoxFlat.new()
-		_bar_trail = StyleBoxFlat.new()
 	var hh := HEALTH_H * s + 2.0 * s
 	var radius := int(hh * 0.5)
-	_bar_back.set_corner_radius_all(radius)
-	_bar_fill.set_corner_radius_all(radius)
-	_bar_trail.set_corner_radius_all(radius)
+	if _bar_back == null or _bar_radius != radius:
+		# (Part 54: from the HUD's shared sheet, tinted, so the bar's four panels go down with the
+		# chips and pictures in one draw call; a flat panel with round corners is one each.)
+		_bar_radius = radius
+		_bar_edge = _panel(radius + 1)
+		_bar_back = _panel(radius)
+		_bar_fill = _panel(radius)
+		_bar_trail = _panel(radius)
+		HudNearby.tint(_bar_edge, Color(1, 1, 1, 0.16))
+		HudNearby.tint(_bar_back, Color(0.02, 0.02, 0.03, 0.55))
 	var back := Rect2(x0, hy, hw, hh)
-	_boxes.append(draw_style_box.bind(_bar_back, back.grow(1.0 * s)))
+	# (The light edge a pixel round the bar, the dark back inside it: as the flat panel's border.)
+	_boxes.append(draw_style_box.bind(_bar_edge, back.grow(1.0 * s)))
+	_boxes.append(draw_style_box.bind(_bar_back, back))
 	var share := clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)
 	var trail := clampf(_trail_hp / NetPlayer.MAX_HP, 0.0, 1.0)
 	if trail > share + 0.002:
-		_bar_trail.bg_color = Color(0.9, 0.2, 0.15, 0.85)
+		HudNearby.tint(_bar_trail, Color(0.9, 0.2, 0.15, 0.85))
 		_boxes.append(draw_style_box.bind(_bar_trail, Rect2(back.position, Vector2(maxf(back.size.x * trail, hh), hh))))
 	if share > 0.0:
-		_bar_fill.bg_color = health_color(share, Time.get_ticks_msec())
+		HudNearby.tint(_bar_fill, health_color(share, Time.get_ticks_msec()))
 		_boxes.append(draw_style_box.bind(_bar_fill, Rect2(back.position, Vector2(maxf(back.size.x * share, hh), hh))))
 	# The number on the bar's end, small.
 	var hp_text := str(ceili(p.hp))
@@ -468,3 +471,33 @@ func _draw() -> void:
 	_round.clear()
 	_lines.clear()
 	_boxes.clear()
+
+
+## A rounded panel from the HUD's shared sheet (a flat one if the sheet is full).
+static func _panel(radius: int) -> StyleBox:
+	var sb: StyleBox = IconAtlas.round_box(radius)
+	if sb == null:
+		var flat := StyleBoxFlat.new()
+		flat.set_corner_radius_all(radius)
+		sb = flat
+	return sb
+
+
+## A disc, tinted, from the shared sheet with the pictures (part 54: a drawn circle is a draw
+## call of its own on the phone).
+func _dot(at: Vector2, r: float, col: Color) -> void:
+	var disc := IconAtlas.disc()
+	if disc == null:
+		_round.append(draw_circle.bind(at, r, col))
+		return
+	_pics.append(draw_texture_rect.bind(disc, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, col))
+
+
+## A round chip: its dark disc and its rim (`w` wide, in `rim`), both from the shared sheet.
+func _chip(at: Vector2, r: float, rim: Color, w: float) -> void:
+	_dot(at, r, Color(0.05, 0.06, 0.07, 0.5))
+	var ring := IconAtlas.ring()
+	if ring == null:
+		_round.append(draw_arc.bind(at, r, 0, TAU, 32, rim, w, true))
+		return
+	_pics.append(draw_texture_rect.bind(ring, IconAtlas.ring_rect(at, r, w * 1.2), false, rim))
