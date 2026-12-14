@@ -115,7 +115,7 @@ static func dress(node: Node3D, o: Dictionary) -> void:
 			var name := String(src.resource_name) if src else ""
 			if not Outfits.NIMR_SLOTS.has(name) or mi.get_surface_override_material(s) == _clear and _clear != null:
 				continue
-			var m := Outfits.nimr_material(name, material(name) as StandardMaterial3D, o)
+			var m := Outfits.nimr_material(name, material(name) as StandardMaterial3D, Outfits.worn(o))
 			if m:
 				mi.set_surface_override_material(s, m)
 

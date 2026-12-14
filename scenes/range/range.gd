@@ -7139,6 +7139,7 @@ func _water_tint(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	Outfits.city = ""
 	AudioSetup.set_underwater(0.0)
 	AudioSetup.set_blast_duck(0.0)
 
@@ -7609,6 +7610,8 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
+	# Soldiers in "as issued" clothes wear this city's camouflage (Outfits.CITY_CAMO).
+	Outfits.city = map_name
 	if map_name == "town":
 		var town := TownMap.new()
 		town.name = "Map"

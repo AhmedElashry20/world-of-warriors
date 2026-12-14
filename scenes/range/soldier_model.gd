@@ -595,9 +595,10 @@ func set_outfit(o: Dictionary) -> void:
 
 func _dress_outfit() -> void:
 	var tex := DIR % avatar_name
-	var wear := team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit) \
+	var worn := Outfits.worn(outfit)
+	var wear := team < 0 and not outfit.is_empty() and not Outfits.is_default(worn) \
 			and ResourceLoader.exists(tex + "body_regions.png")
-	if nimr and team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit):
+	if nimr and team < 0 and not outfit.is_empty() and not Outfits.is_default(worn):
 		NimrModel.dress(nimr, outfit)
 	for d: Array in _dressable:
 		var mi: MeshInstance3D = d[0]
@@ -618,7 +619,7 @@ func _dress_outfit() -> void:
 				sm.set_shader_parameter("use_regions", false)
 				sm.set_shader_parameter("cloth_range", Vector2(0.125, 0.709))
 			d[4] = sm
-		Outfits.apply(d[4], outfit, part == "body")
+		Outfits.apply(d[4], worn, part == "body")
 		mi.set_surface_override_material(d[1], d[4])
 
 
