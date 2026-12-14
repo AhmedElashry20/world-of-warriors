@@ -53,6 +53,18 @@ const CHUNK := 400.0
 const REACH := 283.0
 const OIL := Color(0.1, 0.09, 0.08)
 const SAND := Color(0.86, 0.73, 0.55)
+## The asphalt's own wear on the main streets (phase 3, the owner's AAA brief: "ground detail"): the
+## dark band down the middle of each lane where cars drip, patches where the road was dug up and
+## filled (fresh, darker; or old, gone grey), and the iron covers of the drains and cables.
+const LANE_BAND := Color(0.05, 0.05, 0.05)
+## The height all the wear lies at: over CityMap's asphalt (0.03) and old lanes' paving (0.025),
+## under its lane lines (0.038) and crossings (0.04). (Until Dec 14 it lay at 0.02 to 0.022, under the
+## asphalt and the paving.)
+const WEAR_Y := 0.036
+const PATCH_NEW := Color(0.11, 0.11, 0.12)
+const PATCH_OLD := Color(0.56, 0.54, 0.5)
+const COVER_IRON := Color(0.2, 0.19, 0.18)
+const COVER_RIM := Color(0.45, 0.44, 0.42)
 
 
 static func dress(map: Node3D, play: Rect2) -> Dictionary:
@@ -60,7 +72,7 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 	var walks := {}
 	var solid := {}
 	var wear := {}
-	var counts := {"riyadh_outer_walks": 0, "riyadh_bins": 0, "riyadh_cabinets": 0, "riyadh_litter": 0, "riyadh_oil_stains": 0, "riyadh_sand_drifts": 0}
+	var counts := {"riyadh_outer_walks": 0, "riyadh_bins": 0, "riyadh_cabinets": 0, "riyadh_litter": 0, "riyadh_oil_stains": 0, "riyadh_sand_drifts": 0, "riyadh_lane_bands": 0, "riyadh_road_patches": 0, "riyadh_road_covers": 0}
 	var inner := play.grow(CITY_WALKS)
 	var outer := play.grow(OUTER_REACH)
 	var segs: Array = map._street_segs
@@ -91,6 +103,11 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 			var w: SurfaceTool = _tool(wear, mid_seg)
 			counts["riyadh_oil_stains"] += _oil(map, w, a, dir, d, half, k) if main else 0
 			counts["riyadh_sand_drifts"] += _sand(map, w, a, dir, d, half, k)
+			if main:
+				var worn := _asphalt_wear(map, w, a, dir, d, half, k)
+				counts["riyadh_lane_bands"] += worn.x
+				counts["riyadh_road_patches"] += worn.y
+				counts["riyadh_road_covers"] += worn.z
 		if not main or inner.has_point(mid_seg):
 			continue
 		var top: SurfaceTool = _tool(walks, mid_seg, walk_mat)
@@ -390,7 +407,7 @@ static func _oil(map: Node3D, w: SurfaceTool, a: Vector2, dir: Vector2, d: float
 			t += 6.0
 			i += 1
 			continue
-		_blob(w, at, 0.5 + float(h / 10 % 9) / 10.0, 0.6 + float(h / 100 % 4) / 10.0, float(h % 314) / 100.0, Color(OIL, 0.3 + float(h / 7 % 3) / 10.0), 0.022)
+		_blob(w, at, 0.5 + float(h / 10 % 9) / 10.0, 0.6 + float(h / 100 % 4) / 10.0, float(h % 314) / 100.0, Color(OIL, 0.3 + float(h / 7 % 3) / 10.0), WEAR_Y + 0.001)
 		n += 1
 		t += 7.0 + float(h % 15)
 		i += 1
@@ -418,6 +435,101 @@ static func _sand(map: Node3D, w: SurfaceTool, a: Vector2, dir: Vector2, d: floa
 	return n
 
 
+## The asphalt of a main street worn as a real one is: a faint dark band down each lane's middle in
+## long runs, now and then a patch across a lane where it was dug up (most of them fresh and dark,
+## some gone grey), and an iron cover in a lane every few dozen metres. Flat, so in the fighting area
+## too. Returns how many of each (bands, patches, covers).
+static func _asphalt_wear(map: Node3D, w: SurfaceTool, a: Vector2, dir: Vector2, d: float, half: float, k: int) -> Vector3i:
+	var made := Vector3i.ZERO
+	var across := dir.orthogonal()
+	# The lanes' middles, as CityMap._lane_lines divides the street (its dashes at half the half-width
+	# on the widest, the centre line between the carriageways).
+	var lanes: Array = [half * 0.25, half * 0.75, -half * 0.25, -half * 0.75] if half * 2.0 >= CityMap.LANES_WIDE else [half * 0.5, -half * 0.5]
+	var lane_w := half * (0.5 if half * 2.0 >= CityMap.LANES_WIDE else 1.0)
+	var i := 0
+	for off: float in lanes:
+		var t := 1.0
+		while t < d - 3.0:
+			var h := posmod(hash(Vector3i(k, i, 17)), 10000)
+			var length := minf(10.0 + float(h % 160) / 10.0, d - t - 1.0)
+			var c := a + dir * (t + length * 0.5) + across * off
+			if length > 3.0 and h % 4 != 0 and map._on_street(c, -1) and not map._in_building(c):
+				_strip(w, a + dir * t + across * off, dir, length, across, minf(1.3, lane_w * 0.4), Color(LANE_BAND, 0.1 + float(h / 160 % 3) / 25.0))
+				made.x += 1
+			t += length + 2.0 + float(h / 7 % 60) / 10.0
+			i += 1
+	# Patches: one lane wide or a trench right across, every 30 to 70 m.
+	var t := 8.0 + float(posmod(hash(Vector2i(k, 91)), 200)) / 10.0
+	while t < d - 4.0:
+		var h := posmod(hash(Vector3i(k, i, 29)), 10000)
+		var old := h % 3 == 0
+		var col := Color(PATCH_OLD, 0.22) if old else Color(PATCH_NEW, 0.42 + float(h / 3 % 3) / 20.0)
+		if h % 5 == 0:
+			# A trench across the street, under a metre wide.
+			var c := a + dir * t
+			if map._on_street(c, -1):
+				_patch(w, c, dir, 0.6 + float(h / 5 % 4) / 10.0, half * 2.0 - 0.8, col, WEAR_Y)
+				made.y += 1
+		else:
+			var off: float = lanes[h / 5 % lanes.size()]
+			var c := a + dir * t + across * off
+			var length := 1.5 + float(h / 20 % 35) / 10.0
+			if map._on_street(c, -1) and not map._in_building(c):
+				_patch(w, c, dir, length, minf(lane_w * 0.8, 1.2 + float(h / 700 % 8) / 5.0), col, WEAR_Y)
+				made.y += 1
+		t += 30.0 + float(h % 400) / 10.0
+		i += 1
+	# Iron covers in the lanes, every 25 to 55 m, a few square (cables), most round (drains).
+	t = 6.0 + float(posmod(hash(Vector2i(k, 53)), 150)) / 10.0
+	while t < d - 2.0:
+		var h := posmod(hash(Vector3i(k, i, 41)), 10000)
+		var off: float = lanes[h % lanes.size()] + (float(h / 4 % 9) / 10.0 - 0.4)
+		var c := a + dir * t + across * off
+		if map._on_street(c, -1) and not map._in_building(c):
+			_cover(w, c, dir, h % 4 == 0)
+			made.z += 1
+		t += 25.0 + float(h / 40 % 300) / 10.0
+		i += 1
+	return made
+
+
+## A patch of asphalt at `c`, `length` along `dir` and `width` across, its edge softened over a hand's
+## width (a cut road's edge, not a painted one).
+static func _patch(st: SurfaceTool, c: Vector2, dir: Vector2, length: float, width: float, col: Color, y: float) -> void:
+	var across := dir.orthogonal()
+	var clear := Color(col, 0.0)
+	var e := 0.12
+	var hl := length * 0.5
+	var hw := width * 0.5
+	var inner := [c + dir * (hl - e) + across * (hw - e), c - dir * (hl - e) + across * (hw - e), c - dir * (hl - e) - across * (hw - e), c + dir * (hl - e) - across * (hw - e)]
+	var outer := [c + dir * hl + across * hw, c - dir * hl + across * hw, c - dir * hl - across * hw, c + dir * hl - across * hw]
+	_flat(st, [[inner[0], col], [inner[1], col], [inner[2], col]], y)
+	_flat(st, [[inner[0], col], [inner[2], col], [inner[3], col]], y)
+	for j in 4:
+		var n := (j + 1) % 4
+		_flat(st, [[inner[j], col], [outer[j], clear], [outer[n], clear]], y)
+		_flat(st, [[inner[j], col], [outer[n], clear], [inner[n], col]], y)
+
+
+## An iron cover at `c`: a dark disc (or square) in a lighter rim, a hair above the asphalt.
+static func _cover(st: SurfaceTool, c: Vector2, dir: Vector2, square: bool) -> void:
+	if square:
+		_patch(st, c, dir, 0.78, 0.78, Color(COVER_RIM, 0.9), WEAR_Y + 0.001)
+		_patch(st, c, dir, 0.62, 0.62, Color(COVER_IRON, 0.95), WEAR_Y + 0.001)
+		return
+	var sides := 12
+	for i in sides:
+		var a0 := TAU * i / sides
+		var a1 := TAU * (i + 1) / sides
+		var u0 := Vector2(cos(a0), sin(a0))
+		var u1 := Vector2(cos(a1), sin(a1))
+		var rim := Color(COVER_RIM, 0.9)
+		var iron := Color(COVER_IRON, 0.95)
+		_flat(st, [[c + u0 * 0.34, rim], [c + u0 * 0.42, rim], [c + u1 * 0.42, rim]], WEAR_Y + 0.001)
+		_flat(st, [[c + u0 * 0.34, rim], [c + u1 * 0.42, rim], [c + u1 * 0.34, rim]], WEAR_Y + 0.001)
+		_flat(st, [[c, iron], [c + u0 * 0.34, iron], [c + u1 * 0.34, iron]], WEAR_Y + 0.001)
+
+
 ## A soft blob: a solid middle fading to nothing at an irregular rim (ten points), lying at `y`.
 static func _blob(st: SurfaceTool, at: Vector2, rx: float, rz: float, turn: float, col: Color, y: float) -> void:
 	var rim: Array[Vector2] = []
@@ -439,7 +551,7 @@ static func _blob(st: SurfaceTool, at: Vector2, rx: float, rz: float, turn: floa
 
 ## A soft strip from `a` along `dir`, `length` long and `width` across (centred on a, out to both
 ## sides): solid along its middle, fading at its sides and ends.
-static func _strip(st: SurfaceTool, a: Vector2, dir: Vector2, length: float, out: Vector2, width: float, col: Color) -> void:
+static func _strip(st: SurfaceTool, a: Vector2, dir: Vector2, length: float, out: Vector2, width: float, col: Color, y: float = WEAR_Y) -> void:
 	var clear := Color(col, 0.0)
 	var e := minf(0.8, length * 0.3)
 	var hw := width * 0.5
@@ -461,8 +573,8 @@ static func _strip(st: SurfaceTool, a: Vector2, dir: Vector2, length: float, out
 			var k01: Color = c0 if pts[j + 1][1] else clear
 			var k10: Color = c1 if pts[j][1] else clear
 			var k11: Color = c1 if pts[j + 1][1] else clear
-			_flat(st, [[q00, k00], [q10, k10], [q11, k11]], 0.02)
-			_flat(st, [[q00, k00], [q11, k11], [q01, k01]], 0.02)
+			_flat(st, [[q00, k00], [q10, k10], [q11, k11]], y)
+			_flat(st, [[q00, k00], [q11, k11], [q01, k01]], y)
 
 
 ## One flat triangle of coloured points at height `y`, wound to face up.
@@ -471,8 +583,10 @@ static func _flat(st: SurfaceTool, tri: Array, y: float) -> void:
 	var p1: Vector2 = tri[1][0]
 	var p2: Vector2 = tri[2][0]
 	var order := [0, 1, 2]
-	# (Godot's front faces: seen from above, (p2 - p0) x (p1 - p0) up; see _lots' track strips.)
-	if (p2 - p0).cross(p1 - p0) < 0.0:
+	# (Godot's front faces are clockwise as seen: from above, (p1 - p0) x (p2 - p0) pointing down, as
+	# RC._tri winds them. Until Dec 14 this test was the wrong way round and every flat piece here
+	# faced down: the oil stains and the blown sand were drawn, but from below only, so never seen.)
+	if (p2 - p0).cross(p1 - p0) > 0.0:
 		order = [0, 2, 1]
 	for o: int in order:
 		var q: Vector2 = tri[o][0]
