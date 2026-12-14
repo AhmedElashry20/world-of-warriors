@@ -20,6 +20,8 @@ const INTRO := "res://scenes/boot/intro.tscn"
 ## The loading screen's scene to load and its two lines ({"mode", "place"}).
 var loading_target := ""
 var loading_lines := {}
+## How far the loading line had filled when the match took over (its own screen goes on from there).
+var loading_shown := 0.0
 ## The clip the intro scene plays next ("opening", "battle"; see Intro.CLIPS) and what follows it
 ## (the main menu when empty).
 var intro_clip := "opening"
@@ -180,6 +182,10 @@ func _ready() -> void:
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"
 		add_child.call_deferred(menu_shots)
+	if cli.has("lobby-idle-shots"):
+		var lobby_shot: Node = load("res://tools/lobby_idle_shot.gd").new()
+		lobby_shot.name = "LobbyIdleShot"
+		add_child.call_deferred(lobby_shot)
 	if cli.has("server") or cli.has("host") or cli.has("join"):
 		net_launch = {
 			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),

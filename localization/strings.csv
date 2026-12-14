@@ -307,7 +307,6 @@ range.door_close,"{key}  Shut the door","{key}  اقفل الباب"
 range.map_credits,"Map data: {credits}","بيانات الخريطة: {credits}"
 range.lan,"On this network (for testing)","على نفس الشبكة (للتجربة)"
 range.cities,"Arab cities (team match with bots)","مدن عربية (مباراة فرق مع بوتات)"
-range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
 match.zone,The circle,الدايرة
 match.left_kills,{left} left · {kills} kills,متبقي {left} · قتلاتك {kills}
@@ -645,7 +644,21 @@ mode.battle_line,"Drop from the plane, loot, the circle closes",انزل من ا
 mode.team,Team against team,فريق ضد فريق
 mode.team_line,"Team match, Domination, and more",مباراة فرق، سيطرة، وغيرهم
 mode.war,War,الحرب
-mode.war_line,Armies occupy the city,جيوش بتحتل المدينة
+mode.war_line,"Take the city back, district by district",حرّر المدينة حي بحي
+war.chapter_title.1,Chapter 1 · The foothold,الفصل الأول · موطئ القدم
+war.chapter_title.2,Chapter 2 · Narrow streets,الفصل التاني · الشوارع الضيقة
+war.chapter_title.3,Chapter 3 · Heart of the market,الفصل التالت · قلب السوق
+war.chapter_title.4,Chapter 4 · The counter-attack,الفصل الرابع · الهجوم المضاد
+war.chapter_title.5,Chapter 5 · Liberation,الفصل الخامس · التحرير
+war.chapter_story.1,"The Grey Legion, a mercenary army, slipped into {city} at night and closed its streets. Your unit of the Shield Force goes in first: take the first landmark and hold it until help arrives.",الفيلق الرمادي، جيش مرتزقة، دخل {city} بالليل وقفل شوارعها. وحدتك من قوات الدرع أول من يدخل: امسكوا أول مَعلم واثبتوا فيه لحد ما الدعم يوصل.
+war.chapter_story.2,"The Legion fell back, but left marksmen on the roofs. Push on to the next landmark and hold it, and watch every window.",الفيلق رجع لورا بس ساب قناصة فوق الأسطح. اتقدموا للمَعلم اللي بعده وامسكوه، وخلوا بالكم من كل شباك.
+war.chapter_story.3,The Legion keeps its supplies near the market. Take the landmark there and their supply line is cut.,الفيلق مخزّن إمداداته جنب السوق. خدوا المَعلم هناك وخط إمدادهم يتقطع.
+war.chapter_story.4,The Legion has gathered everything it has left and is coming back. Hold the landmark whatever happens.,الفيلق لمّ كل اللي باقي عنده وراجع بكل قوته. اثبتوا في المَعلم مهما حصل.
+war.chapter_story.5,One landmark is still in the Legion's hands. Take it and {city} is its people's again.,آخر مَعلم لسه في إيد الفيلق. خدوه و{city} ترجع لأهلها.
+war.chapter_of,Chapter {n} of {all},الفصل {n} من {all}
+war.liberated,Liberated,اتحررت
+war.won,Chapter won: the next one is open,كسبتوا الفصل: اللي بعده اتفتح
+war.city_free,{city} is free,{city} اتحررت
 mode.story_line,"Three chapters, twelve missions across the region",تلات فصول، اتناشر مهمة في المنطقة
 mode.soon,Soon,قريبًا
 item.bandages,Bandages,ضمادات
@@ -1249,6 +1262,20 @@ wardrobe.c_maroon,Maroon,عنابي
 wardrobe.c_black,Black,أسود
 wardrobe.c_brown,Brown,بني
 wardrobe.c_tan,Tan,بيج
+wardrobe.slot_face,Face,الوش
+wardrobe.slot_sets,Outfits,أطقم كاملة
+wardrobe.c_charcoal,Charcoal,فحمي
+wardrobe.c_leather,Leather jacket,جاكت جلد
+wardrobe.c_jeans,Jeans,جينز
+wardrobe.c_khaki,Khaki,كاكي
+wardrobe.c_shemagh_red,Red shemagh,شماغ أحمر
+wardrobe.c_shemagh_white,White shemagh,شماغ أبيض
+wardrobe.set_military,Military (city camo),عسكري (تمويه المدينة)
+wardrobe.set_tactical,Tactical black,تكتيكي أسود
+wardrobe.set_urban_ops,Urban ops,عمليات مدن
+wardrobe.set_civilian,Jacket and jeans,جاكت وجينز
+wardrobe.set_street,Street,لبس شارع
+wardrobe.set_shemagh,Shemagh and vest,شماغ وسترة
 touch.exit,Exit,خروج
 touch.saved,Layout saved,اتحفظ ترتيب الأزرار
 touch.reset_note,Back to the default layout. Press Save to keep it,رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت
@@ -1320,6 +1347,7 @@ settings.bot_difficulty,Bot level,مستوى البوتات
 settings.bots_easy,Easy,سهل
 settings.bots_normal,Normal,عادي
 settings.bots_hard,Hard,صعب
+settings.credits,Credits,الحقوق والمصادر
 settings.aim_assist,Aim assist,مساعدة التنشين
 settings.touch_scope_sensitivity,Scope sensitivity,حساسية السكوب
 perf.fps,FPS,فريم

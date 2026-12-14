@@ -8,6 +8,16 @@ godot --headless --path . --script res://tests/run_net_tests.gd   # server + 2 c
 godot --headless --path . --script res://tests/run_bot_tests.gd   # server + bot + client
 ```
 
+## 2026-12-14 (commit e58251d1, cloud Linux, Godot 4.7.2 headless; NOT a phone)
+
+| Suite | Command | Result |
+|---|---|---|
+| Unit | `godot --headless --path . -s res://tests/run_tests.gd` | `710 tests, 0 failed assertions` |
+| Operation (battle royale) | `godot --headless --path . -s res://tests/run_op_tests.gd` | `70 checks, 0 failed` (new: ramp shut on the way in, no jump before the ramp is down, doors open before the path, run down the hold before leaving, death crates kept) |
+| Plane renders | `tools/drop_shot.gd` via `--wow-drop-shots` on the Compatibility renderer, 960x540, low tier, Dubai | aboard 373-410 draw calls, 256-445k primitives; running 147-185 draw calls; free fall ~350-370 draw calls, 508-555k primitives |
+
+Not run this round: the city suite (`run_city_tests.gd`, ~25 min) and anything on Android.
+
 ## 2026-10-22 (commit 8b07a55)
 
 | Suite | Result |
@@ -77,3 +87,11 @@ counted rifle_close 107, rifle_far 106, crack 28 and 493 footsteps.
 Not verified this time: the windowed fight with sound counters and the `wall_close` view did not
 finish (the Mac had just restarted: load average 115–270, swap 8 of 9 GB in use); the wall fix
 (rifle pulled back near walls) is untested by eye. Listening checks need a person.
+
+## 2026-12-14 war mode (WarCampaign)
+
+- Unit: `godot --headless --path . -s res://tests/run_tests.gd` → 736 tests, 0 failed (includes `test_war_campaign`).
+- Op: `run_op_tests.gd` → 70 checks, 0 failed.
+- CP, war chapter 2 on Riyadh: `godot --headless --path . --script res://tests/run_cp_tests.gd -- riyadh 2` → 17 checks, 0 failed. Zone at Imam Muhammad bin Saud Square, 462 m from chapter 1 (Masmak); bots reach it (nearest 7 m).
+- Chapter places per district: `tools/war_landmarks_probe.gd` → 13 of 16 districts have 5 distinct places; Dubai (Al Fahidi), Riyadh Al-Olaya, Jeddah Al-Hamra 3; Deira 4 (later chapters repeat the last place). NOT VERIFIED on phone.
+- Render: `--wow-menu-war` → menu_war.png (war tab: chapter title, story, city cards with district and chapter).

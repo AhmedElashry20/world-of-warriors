@@ -7,6 +7,11 @@ extends RefCounted
 const DIR := "res://assets/ui/art/"
 const LOADING := DIR + "loading_main.jpg"
 const LOGO := DIR + "logo_emblem.png"
+## The game's logo with a clear background (tools/textures/make_logo.py, Dec 14): the emblem with
+## the Arabic name under it; the emblem alone; the Arabic name alone.
+const LOGO_GAME := DIR + "logo_game.png"
+const LOGO_CUT := DIR + "logo_emblem_cut.png"
+const LOGO_NAME_AR := DIR + "logo_name_ar.png"
 ## A story mission's picture by its city.
 const MISSION := {"riyadh": DIR + "mission_dirah.jpg", "cairo": DIR + "mission_cairo.jpg", "jeddah": DIR + "mission_jeddah.jpg"}
 ## A map's card (the owner's pictures) by the map's name.

@@ -39,10 +39,10 @@ func _ready() -> void:
 ## warrior's life and the side buttons (loadout, squad, challenges, every match) down the left; the
 ## modes down the right, the chosen map's card and a big Start at the bottom right. Left to right
 ## in both languages, as theirs are.
-const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["case", "mode.case"]]
+const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["case", "mode.case"], ["war", "mode.war"]]
 ## The owner's five modes, as the lobby's cards (id, title, one line under it): training; the
 ## battle (PUBG's: the plane, the drop, the circle); team against team (its kinds chosen under it:
-## TEAM_KINDS); the case run (our sixth: one case, carried home); the war of armies (not built yet: shown, locked); the story.
+## TEAM_KINDS); the case run (our sixth: one case, carried home); the war of armies (five chapters a city, WarCampaign); the story.
 const LOBBY_CARDS := [["training", "mode.training", "mode.training_line"], ["op", "mode.battle", "mode.battle_line"],
 	["team", "mode.team", "mode.team_line"], ["case", "mode.case", "mode.case_line"], ["war", "mode.war", "mode.war_line"], ["story", "mode.story", "mode.story_line"]]
 const SQUAD_SIZES := [[1, "lobby.solo"], [2, "lobby.duo"], [4, "lobby.squad4"]]
@@ -54,10 +54,18 @@ var _go: Button
 func _build() -> void:
 	_stage = LobbyStage.new()
 	_stage.outfit = Settings.outfit
+	_stage.places = Settings.lobby_squad - 1
 	add_child(UIKit.full_rect(_stage))
 	# A shade at the left and the bottom, so the writing reads over the scene.
 	var shade := MenuShade.new()
 	add_child(UIKit.full_rect(shade))
+	# The squad's empty places beside the soldier, a "+" over each (as PUBG's lobby): a press opens
+	# the squad screen, to send the code.
+	_place_layer = Control.new()
+	_place_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(_place_layer))
+	for i in LobbyStage.SQUAD_AT.size():
+		_place_layer.add_child(place_button(_show_squad))
 	var frame := UIKit.full_rect(UIKit.margin(26, 18))
 	_frame = frame
 	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
@@ -92,9 +100,7 @@ func _build() -> void:
 	var left := UIKit.vbox(10)
 	left.custom_minimum_size.x = 360
 	cols.add_child(left)
-	var title := UIKit.label("game.title", &"Title")
-	title.add_theme_font_size_override("font_size", 34)
-	left.add_child(title)
+	left.add_child(lobby_logo(Loc.is_rtl()))
 	var life := UIKit.hbox(8)
 	left.add_child(life)
 	var new_b := UIKit.button("menu.new_game", func() -> void: _show_slots("new"), &"Small")
@@ -256,6 +262,7 @@ func _show_loadout() -> void:
 
 
 var _stage: LobbyStage
+var _place_layer: Control
 var _frame: Control
 var _wardrobe: Control
 var _ward_slot := "top"
@@ -304,7 +311,7 @@ func _show_wardrobe() -> void:
 	var choices := GridContainer.new()
 	var slot_title := UIKit.label("", &"Eyebrow")
 	var icons: Array[RoundIcon] = []
-	for row: Array in [["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"]]:
+	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"]]:
 		var slot: String = row[0]
 		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
 			_ward_slot = slot
@@ -377,6 +384,9 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 	slot_title.text = tr("wardrobe.slot_" + _ward_slot)
 	for c in choices.get_children():
 		c.queue_free()
+	if _ward_slot == "sets":
+		_fill_sets(choices, slot_title)
+		return
 	var worn := String(Settings.outfit.get(_ward_slot, "default"))
 	for choice: String in Outfits.choices(_ward_slot):
 		var b := Button.new()
@@ -413,6 +423,46 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		b.pressed.connect(func() -> void:
 			Settings.outfit[slot] = choice
 			Settings.outfit = Outfits.clean(Settings.outfit)
+			Settings.save_settings()
+			_stage.dress(Settings.outfit)
+			_fill_wardrobe(choices, slot_title))
+		choices.add_child(b)
+
+
+## The whole outfits (Outfits.SETS) as cards: a band for the shirt, trousers, boots and face
+## each, over the outfit's name; a press dresses the soldier in all of it.
+func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
+	for name: String in Outfits.SETS:
+		var o := Outfits.of_set(name)
+		var b := Button.new()
+		UIKit.press_feel(b, 0.97)
+		b.custom_minimum_size = Vector2(120, 112)
+		b.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
+		sb.set_corner_radius_all(10)
+		var on := o == Settings.outfit
+		sb.border_color = Color("e0b35a") if on else Color(1, 1, 1, 0.12)
+		sb.set_border_width_all(3 if on else 1)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		var cols: Array[Color] = []
+		for slot: String in ["top", "pants", "shoes", "face"]:
+			cols.append(Outfits.swatch(slot, String(o[slot])))
+		b.draw.connect(func() -> void:
+			var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 58))
+			for k in 4:
+				b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), cols[k])
+			b.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0))
+		var name_l := UIKit.label("wardrobe.set_" + name, &"Caption")
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		name_l.offset_top = -38.0
+		name_l.offset_bottom = -8.0
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(name_l)
+		b.pressed.connect(func() -> void:
+			Settings.outfit = o
 			Settings.save_settings()
 			_stage.dress(Settings.outfit)
 			_fill_wardrobe(choices, slot_title))
@@ -515,8 +565,11 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 	for card: Array in LOBBY_CARDS:
 		if card[0] == _pick_tab:
 			line_key = card[2]
-	var line := UIKit.label(tr("mode.soon") if _pick_tab == "war" else tr(line_key), &"Caption", false)
+	var line := UIKit.label(tr(line_key), &"Caption", false)
 	body.add_child(line)
+	# The war: the chosen city's next chapter, its title and its story, before the cities.
+	if _pick_tab == "war":
+		body.add_child(_war_brief(Settings.lobby_map if Settings.lobby_map in CityMap.CITIES else String(CityMap.CITIES[0])))
 	# Team against team: which kind (chips), before the city.
 	if _pick_tab == "team":
 		var kinds := UIKit.hbox(6)
@@ -577,10 +630,19 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 					Settings.set_value("lobby_mode", "training")
 					root.queue_free()))
 		"war":
-			grid.add_child(_pick_card(String(OwnerArt.MODE.get("war", "")), tr("mode.war"), tr("mode.soon"), false, func() -> void:
-				GameState.intro_clip = "war"
-				GameState.after_intro = Callable()
-				GameState.go_to(GameState.INTRO), true))
+			# Each city a campaign: its picture, and how far its liberation has gone.
+			for map: String in CityMap.CITIES:
+				var names := city_names(map)
+				var won := WarCampaign.won_in(Settings.war_progress, map)
+				var sub := tr("war.liberated") if won >= WarCampaign.CHAPTERS else Loc.fmt("war.chapter_of", {"n": won + 1, "all": WarCampaign.CHAPTERS})
+				# (Two Riyadhs, two Jeddahs: the district tells them apart.)
+				if String(names[1]) != "":
+					sub = String(names[1]) + " · " + sub
+				var on := Settings.lobby_map == map and Settings.lobby_mode == "war"
+				grid.add_child(_pick_card(map_picture(map), String(names[0]), sub, on, func() -> void:
+					Settings.set_value("lobby_map", map)
+					Settings.set_value("lobby_mode", "war")
+					root.queue_free()))
 		"story":
 			for id: String in StoryMission.open_ids(Settings.story_done.split(",", false)):
 				var sm := StoryMission.load_mission(id)
@@ -698,6 +760,28 @@ func _show_cities() -> void:
 
 ## A card in the picker: its picture, its name big and a line under it; a gold frame on the one
 ## chosen now; greyed when `locked`.
+## The war's next chapter in `city`: its title, its story (the Grey Legion holds the city; the
+## Shield Force takes it back) and how many chapters are won, as a panel over the cities.
+func _war_brief(city: String) -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UITheme.box(Color(0, 0, 0, 0.45), Color(0.886, 0.69, 0.29, 0.35), 8, 12))
+	var col := UIKit.vbox(4)
+	panel.add_child(col)
+	var won := WarCampaign.won_in(Settings.war_progress, city)
+	var chapter := WarCampaign.next_chapter(Settings.war_progress, city)
+	var name := String(city_names(city)[0])
+	var title := UIKit.label(Loc.fmt("war.city_free", {"city": name}) if won >= WarCampaign.CHAPTERS else tr(WarCampaign.title_key(chapter)), &"Body", false)
+	title.add_theme_color_override("font_color", UITheme.ACCENT)
+	title.add_theme_font_size_override("font_size", 19)
+	col.add_child(title)
+	var story := UIKit.label(Loc.fmt(WarCampaign.story_key(chapter), {"city": name}), &"Caption", false)
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(story)
+	for l: Label in [title, story]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+	return panel
+
+
 func _pick_card(picture: String, name_text: String, sub: String, selected: bool, on_press: Callable, locked := false) -> Button:
 	var b := Button.new()
 	UIKit.press_feel(b, 0.97)
@@ -763,6 +847,11 @@ func _go_now() -> void:
 	if not online.is_empty() and Settings.lobby_mode != "story":
 		_launch_range("client", online["address"], online["map"], Settings.lobby_mode, int(online["port"]))
 		return
+	# The war: its city's next chapter, a control-point fight at that chapter's landmark.
+	if Settings.lobby_mode == "war":
+		var city := Settings.lobby_map if Settings.lobby_map in CityMap.CITIES else String(CityMap.CITIES[0])
+		_launch_range("host", "", city, "cp", 7777, WarCampaign.next_chapter(Settings.war_progress, city))
+		return
 	_launch_range("host", "", Settings.lobby_map, Settings.lobby_mode)
 
 
@@ -777,9 +866,8 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	UIKit.press_feel(b, 0.97)
 	# (The war, not built yet, is not chosen: a tap plays its video, the owner's column entering a
 	# city, then comes back to the lobby.)
-	b.toggle_mode = id != "war"
-	if id != "war":
-		b.button_group = group
+	b.toggle_mode = true
+	b.button_group = group
 	b.custom_minimum_size = Vector2(250, 60)
 	b.button_pressed = _card_of(Settings.lobby_mode) == id
 	b.clip_contents = true
@@ -803,7 +891,7 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 		frame.add_theme_stylebox_override("panel", sb)
 		b.add_child(UIKit.full_rect(frame))
 		var look := func(on: bool) -> void:
-			art.modulate = Color(0.35, 0.35, 0.35) if id == "war" else (Color.WHITE if on else Color(0.62, 0.62, 0.62))
+			art.modulate = Color.WHITE if on else Color(0.62, 0.62, 0.62)
 			frame.visible = on
 		look.call(b.button_pressed)
 		b.toggled.connect(look)
@@ -818,21 +906,18 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	var title := UIKit.label(card[1], &"Body")
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 19)
-	var line := UIKit.label(tr("mode.soon") if id == "war" else tr(card[2]), &"Caption", false)
+	var line := UIKit.label(tr(card[2]), &"Caption", false)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for l: Label in [title, line]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
 		box.add_child(l)
 	b.pressed.connect(func() -> void:
-		if id == "war":
-			GameState.intro_clip = "war"
-			GameState.after_intro = Callable()
-			GameState.go_to(GameState.INTRO)
-			return
 		if id == "team":
 			if not Settings.lobby_mode in TEAM_KINDS.map(func(p: Array) -> String: return p[0]):
 				Settings.set_value("lobby_mode", "tdm")
 		else:
+			if id == "war" and not Settings.lobby_map in CityMap.CITIES:
+				Settings.set_value("lobby_map", CityMap.CITIES[0])
 			Settings.set_value("lobby_mode", id))
 	return b
 
@@ -885,6 +970,10 @@ func _refresh() -> void:
 	elif Settings.lobby_mode == "training":
 		_chosen.text = tr("mode.training") + dash + tr("lobby.range")
 		_chosen_sub.text = ""
+	elif Settings.lobby_mode == "war":
+		var chapter := WarCampaign.next_chapter(Settings.war_progress, Settings.lobby_map)
+		_chosen.text = tr("mode.war") + dash + String(names[0])
+		_chosen_sub.text = tr(WarCampaign.title_key(chapter))
 	else:
 		var mode_name := tr("mode.battle") if Settings.lobby_mode == "op" else tr(mode_key)
 		_chosen.text = mode_name + dash + String(names[0])
@@ -1266,8 +1355,82 @@ func match_card(map: String, title: String) -> PanelContainer:
 	return card
 
 
-func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:
+## The lobby's corner logo (the owner, Dec 14: the game's name as a good logo, cut out): the
+## emblem, and beside it the name (the gold Arabic name in Arabic; in English the emblem carries
+## the name, with the title beside it in gold).
+static func lobby_logo(arabic: bool) -> HBoxContainer:
+	var row := UIKit.hbox(10)
+	row.name = "Logo"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var emblem := TextureRect.new()
+	emblem.name = "Emblem"
+	emblem.texture = load(OwnerArt.LOGO_CUT) if ResourceLoader.exists(OwnerArt.LOGO_CUT) else null
+	emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.custom_minimum_size = Vector2(78, 76)
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(emblem)
+	if arabic and ResourceLoader.exists(OwnerArt.LOGO_NAME_AR):
+		var name_t := TextureRect.new()
+		name_t.name = "Name"
+		name_t.texture = load(OwnerArt.LOGO_NAME_AR)
+		name_t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		name_t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		name_t.custom_minimum_size = Vector2(200, 52)
+		name_t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(name_t)
+	else:
+		var title := UIKit.label("game.title", &"Title")
+		title.name = "Name"
+		title.add_theme_font_size_override("font_size", 30)
+		title.add_theme_color_override("font_color", UITheme.ACCENT)
+		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(title)
+	return row
+
+
+## A squad place's "+" (as PUBG's lobby marks an empty place beside you): a round dark button with a
+## gold rim, 52 px, that opens the squad screen.
+static func place_button(on_press: Callable) -> Button:
+	var b := Button.new()
+	b.name = "Place"
+	b.text = "+"
+	b.custom_minimum_size = Vector2(52, 52)
+	b.size = Vector2(52, 52)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 30)
+	b.add_theme_color_override("font_color", UITheme.ACCENT)
+	b.add_theme_color_override("font_hover_color", Color(1, 0.9, 0.6))
+	for st: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := UITheme.box(Color(0.05, 0.055, 0.06, 0.62 if st == "normal" else 0.8), Color(UITheme.ACCENT, 0.85), 26, 0, 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.tooltip_text = "squad.open"
+	b.pressed.connect(on_press)
+	b.visible = false
+	return b
+
+
+## Keeps each "+" over its place as the camera drifts, and the places as many as the squad's size.
+func _process(_dt: float) -> void:
+	if _stage == null or _place_layer == null:
+		return
+	var want := Settings.lobby_squad - 1
+	if _stage.places != want:
+		_stage.show_places(want)
+	var shown := _stage.is_visible_in_tree()
+	for i in _place_layer.get_child_count():
+		var b := _place_layer.get_child(i) as Control
+		var at := _stage.place_on_screen(i) if shown else Vector2.INF
+		b.visible = at != Vector2.INF
+		if b.visible:
+			b.position = at - b.size * 0.5
+
+
+func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777, war_chapter := 0) -> void:
 	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777, "squad": Settings.lobby_squad}
+	if war_chapter > 0:
+		GameState.net_launch["war_chapter"] = war_chapter
 	var mode_key := "mode.tdm" if match_mode == "tdm" else ""
 	for pair: Array in LOBBY_MODES:
 		if pair[0] == match_mode:
@@ -1278,22 +1441,18 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
 		GameState.net_launch["story"] = sm.id if sm else ""
 		GameState.net_launch["map"] = sm.map_name if sm else map
-	# The loading picture: a story mission's city, the map's own card, training's card, else the
-	# owner's loading picture.
-	var art := String(OwnerArt.MAP.get(map, OwnerArt.LOADING))
+	# The loading picture (LoadingView.picture_for): a story mission's own, training's card, else
+	# the city's (the owner's picture, else our render of it). Straight to the loading screen: no
+	# video before a match any more (the owner, Dec 14: "no videos; pictures and a loading line").
+	var played := String(GameState.net_launch["map"])
+	var art := ""
 	if match_mode == "story":
-		art = String(OwnerArt.MISSION.get(String(GameState.net_launch["map"]), art))
+		art = String(OwnerArt.MISSION.get(played, ""))
 	elif map == "range":
 		art = OwnerArt.MODE["training"]
-	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "art": art}
-	# A battle royale opens with the owner's video of the drop, a team mode with his lane fight, a
-	# story mission with his rooftop radio (each skippable), then loads.
-	var clip: String = {"op": "battle", "tdm": "tdm", "dom": "tdm", "kc": "tdm", "hp": "tdm", "cp": "tdm", "case": "tdm", "story": "story"}.get(match_mode, "")
-	if clip != "" and map != "range":
-		GameState.intro_clip = clip
-		GameState.after_intro = func() -> void: GameState.go_loading(GameState.RANGE, lines)
-		GameState.go_to(GameState.INTRO)
-		return
+	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "map": played if played in CityMap.CITIES else "", "art": art}
+	if war_chapter > 0:
+		lines["mode"] = tr("mode.war") + " · " + tr(WarCampaign.title_key(war_chapter))
 	GameState.go_loading(GameState.RANGE, lines)
 
 

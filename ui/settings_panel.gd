@@ -196,6 +196,10 @@ func _build() -> void:
 	_tiles("settings.bot_difficulty", ["settings.bots_easy", "settings.bots_normal", "settings.bots_hard"],
 			Settings.BOT_LEVELS.find(Settings.bot_difficulty),
 			func(i: int) -> void: Settings.set_value("bot_difficulty", Settings.BOT_LEVELS[i]))
+	# Who made what the game uses (Creative Commons Attribution asks for it where players see it).
+	var credits := UIKit.button("settings.credits", func() -> void: open_credits(), &"Small")
+	credits.custom_minimum_size.y = 48
+	_page.add_child(credits)
 
 	for k in _pages.size():
 		_page = _pages[k]
@@ -403,6 +407,17 @@ func open_touch_editor() -> TouchLayoutEditor:
 				part.visible = true
 		layer.queue_free())
 	return ed
+
+
+## The credits screen, over everything on screen, as the layout editor.
+func open_credits() -> CreditsView:
+	var view := CreditsView.new()
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	get_tree().root.add_child(layer)
+	layer.add_child(view)
+	view.closed.connect(layer.queue_free)
+	return view
 
 
 ## The whole screen these settings sit on: the top Control under a CanvasLayer (or the window).

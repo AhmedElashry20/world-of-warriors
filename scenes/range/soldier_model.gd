@@ -33,7 +33,8 @@ const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk
 	"hit_head": "res://assets/characters/animations/ual/hit_head.res",
 	"kneel": "res://assets/characters/animations/ual/kneel.res",
 	"climb_up": "res://assets/characters/animations/ual/climb_up.res",
-	"swim": "res://assets/characters/animations/ual/swim.res", "tread": "res://assets/characters/animations/ual/tread.res"}
+	"swim": "res://assets/characters/animations/ual/swim.res", "tread": "res://assets/characters/animations/ual/tread.res",
+	"fold_arms": "res://assets/characters/animations/ual/fold_arms.res", "talk": "res://assets/characters/animations/ual/talk.res"}
 ## Played once, not looped (the rest of UAL loop).
 const UAL_ONCE := ["jump_start", "jump_land", "hit_chest", "hit_head"]
 ## A jump seen from outside (Quaternius's jump, UAL 1, CC0; until Dec 12 the knees were only drawn
@@ -598,9 +599,10 @@ func set_outfit(o: Dictionary) -> void:
 
 func _dress_outfit() -> void:
 	var tex := DIR % avatar_name
-	var wear := team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit) \
+	var worn := Outfits.worn(outfit)
+	var wear := team < 0 and not outfit.is_empty() and not Outfits.is_default(worn) \
 			and ResourceLoader.exists(tex + "body_regions.png")
-	if nimr and team < 0 and not outfit.is_empty() and not Outfits.is_default(outfit):
+	if nimr and team < 0 and not outfit.is_empty() and not Outfits.is_default(worn):
 		NimrModel.dress(nimr, outfit)
 	for d: Array in _dressable:
 		var mi: MeshInstance3D = d[0]
@@ -621,7 +623,7 @@ func _dress_outfit() -> void:
 				sm.set_shader_parameter("use_regions", false)
 				sm.set_shader_parameter("cloth_range", Vector2(0.125, 0.709))
 			d[4] = sm
-		Outfits.apply(d[4], outfit, part == "body")
+		Outfits.apply(d[4], worn, part == "body")
 		mi.set_surface_override_material(d[1], d[4])
 
 
@@ -1024,7 +1026,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_gait_x = move_toward(_gait_x, g.x, sdt * 6.0) if absf(g.x - _gait_x) < 1.5 else g.x
 	# (Lying, the old idle under the crawl: the gait's idle end moved onto it.)
 	if _tactical:
-		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now or fall > 0.5 else 0.0, sdt * 4.0)
+		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now or fall > 0.5 else clampf(relaxed, 0.0, 1.0), sdt * 4.0)
 	_tree.set("parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
 	if _tactical:
 		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
@@ -1064,7 +1066,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_tree.set("parameters/swim_move/blend_amount", _swim_move)
 			_tree.set("parameters/swim_rate/scale", clampf(speed / SWIM_CLIP_SPEED, 0.7, 1.6))
 		if _ik:
-			_ik.influence = 1.0 - sw
+			_ik.influence = 1.0 - maxf(sw, clampf(pose, 0.0, 1.0))
+	if _has_pose:
+		_tree.set("parameters/pose/blend_amount", clampf(pose, 0.0, 1.0))
+		_tree.set("parameters/pose_which/blend_amount", clampf(pose_which, 0.0, 1.0))
+		if _ik and not _has_swim:
+			_ik.influence = 1.0 - clampf(pose, 0.0, 1.0)
 	if _has_vault:
 		var vk := clampf(vault_weight, 0.0, 1.0) if vault_at >= 0.0 else 0.0
 		_tree.set("parameters/vault/blend_amount", vk)
@@ -1581,6 +1588,11 @@ const VAULT_BONES := ["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 L 
 	"Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]
 var _has_vault := false
 var _has_swim := false
+var _has_pose := false
+## A whole-body pose over everything (0..1; the lobby's: LobbyStage), the weapon put away first and
+## the hands' IK let go: `pose_which` 0 the arms folded, 1 a hand talking.
+var pose := 0.0
+var pose_which := 0.0
 ## In deep water (0..1, eased by the body: NetPlayer): the swim clips over everything, the weapon put
 ## away and the hands' IK let go. The stroke plays at its own pace times the swimming speed over
 ## SWIM_CLIP_SPEED (the clip's own travel, m/s), from the tread (still) to the stroke (moving) over
@@ -2140,6 +2152,9 @@ var move_off := 0.0
 ## Lying, the old idle (ProneCrawl's knees are laid over it; the gait's point -1): the ready stance
 ## is for standing.
 var _lying_stance := 0.0
+## Standing easy (0..1; the lobby's, LobbyStage): the ready stance's bent knees and turned chest
+## eased into the plain upright idle under the rifle at the low ready.
+var relaxed := 0.0
 ## The tactical clips carry the upper body their own way (each clip's "chest_yaw", "head_yaw" and
 ## "neck_y" meta, measured at the bake): the ready stance's chest is turned 38 degrees right of the
 ## aim, the backpedal's 31, the walk's head 13 left. The chest is squared back by CHEST_SQUARE of its
@@ -2451,6 +2466,22 @@ func _build_tree() -> void:
 		bt.connect_node("swim", 1, "swim_move")
 		last = "swim"
 		_has_swim = true
+	# The lobby's poses (LobbyStage): the arms folded, or a hand talking, the weapon on the back.
+	if _player.has_animation("soldier/fold_arms") and _player.has_animation("soldier/talk"):
+		var fc := AnimationNodeAnimation.new()
+		fc.animation = "soldier/fold_arms"
+		var kc := AnimationNodeAnimation.new()
+		kc.animation = "soldier/talk"
+		bt.add_node("pose_fold", fc, Vector2(1200, 1000))
+		bt.add_node("pose_talk", kc, Vector2(1200, 1100))
+		bt.add_node("pose_which", AnimationNodeBlend2.new(), Vector2(1400, 1050))
+		bt.connect_node("pose_which", 0, "pose_fold")
+		bt.connect_node("pose_which", 1, "pose_talk")
+		bt.add_node("pose", AnimationNodeBlend2.new(), Vector2(1350, 0))
+		bt.connect_node("pose", 0, last)
+		bt.connect_node("pose", 1, "pose_which")
+		last = "pose"
+		_has_pose = true
 	# A hit: the clip's own jerk of the spine and head, added on top (delta_clip), seeked to the
 	# time since the hit.
 	if _player.has_animation("soldier/hit_chest") and _player.has_animation("soldier/hit_head"):

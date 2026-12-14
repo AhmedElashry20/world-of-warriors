@@ -60,7 +60,7 @@ const FAR_BOT := 45.0
 ## a match their fights far from every player only need to come out right, not look smooth (100
 ## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
 const VERY_FAR_BOT := 140.0
-const PROTOCOL := 34
+const PROTOCOL := 35
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -424,6 +424,10 @@ var _airdrop_done := false
 ## The "killer" in the kill feed of someone the circle killed.
 const ZONE_KILLER := 0
 var match_mode := "ffa"
+## The war's chapter this cp match is (1..WarCampaign.CHAPTERS; 0: not the war).
+var war_chapter := 0
+## The war's line on the end screen (MatchHud), set when the chapter is won.
+var war_result := ""
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
 var tdm: TdmMatch
 ## Server: this match's own seed, drawn as the world is built (--wow-seed=N fixes it, for a test or
@@ -681,6 +685,8 @@ func _ready() -> void:
 	var mm := String(GameState.cli.get("match", GameState.net_launch.get("match", match_mode)))
 	if mm in MATCH_MODES:
 		match_mode = mm
+	# The war of armies: a control-point fight at its chapter's landmark (WarCampaign).
+	war_chapter = clampi(int(GameState.cli.get("war-chapter", GameState.net_launch.get("war_chapter", 0))), 0, WarCampaign.CHAPTERS) if match_mode == "cp" else 0
 	# A story is played on its own map under its own light, whatever the lobby had chosen.
 	if match_mode == "story" and mode != "client":
 		var sm := StoryMission.load_mission(_story_id())
@@ -854,36 +860,35 @@ func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 		_fx.play_ui(sound, volume_db)
 
 
-## A city district takes seconds to build (Cairo: about 6 s on this Mac): its name on a dark
-## screen first, drawn before the build starts. Nothing on a dedicated server or without a UI.
+## A city district takes seconds to build (Cairo: about 6 s on this Mac): the same screen as the
+## loading before it (LoadingView: the city's picture and the thin line, on from where it was), up
+## before the build starts. Nothing on a dedicated server or without a UI.
+var _loading_view: LoadingView
+
+
 func _loading_screen() -> void:
 	if not (map_name in CityMap.CITIES) or is_server_only() or not ui_enabled:
 		return
-	var data := CityMap.load_data(map_name)
 	_loading = CanvasLayer.new()
 	_loading.layer = 100
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.06, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading.add_child(bg)
-	# The same picture as the loading screen before it (a story mission's city's, else the owner's).
-	var art := OwnerArt.cover(String(GameState.loading_lines.get("art", OwnerArt.LOADING)))
-	if art:
-		_loading.add_child(art)
-		_loading.add_child(OwnerArt.shade(0.75))
-	var label := Label.new()
-	var arabic := TranslationServer.get_locale().begins_with("ar")
-	var place := "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")] if arabic else "%s — %s" % [data.get("city", ""), data.get("district", "")]
-	label.text = Loc.fmt("range.loading_map", {"map": place})
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.theme = UITheme.get_theme()
-	label.theme_type_variation = &"Title"
-	_loading.add_child(label)
+	var lines: Dictionary = GameState.loading_lines
+	var place := String(lines.get("place", ""))
+	if place == "" or String(lines.get("map", map_name)) != map_name:
+		place = LoadingView.city_place(map_name)
+	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")))
+	_loading_view.shown = maxf(GameState.loading_shown, LoadingView.SCENE_SHARE * 0.5)
+	_loading_view.progress = LoadingView.SCENE_SHARE
+	_loading.add_child(_loading_view)
 	add_child(_loading)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+## The line's real progress while the district is finished: its facades on worker threads (to 0.9),
+## then the look round (to 0.97).
+func _loading_progress(p: float) -> void:
+	if _loading_view and is_instance_valid(_loading_view):
+		_loading_view.progress = maxf(_loading_view.progress, p)
 
 
 func _hide_loading() -> void:
@@ -891,17 +896,31 @@ func _hide_loading() -> void:
 	# they are there; the game goes on underneath, answering the server.
 	var district := map as CityMap
 	if _loading and district and district.facades_pending:
+		_loading_progress(0.55)
 		if not district.facades_done.is_connected(_hide_loading):
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
+			_follow_facades(district)
 		return
 	if _loading:
+		_loading_progress(0.9)
 		# The ground grid for the surface underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
 		if map is CityMap and roads == null:
 			roads = (map as CityMap).ground_grid()
 		await _warm_view()
 	if _loading:
+		# The line full for a moment, then the match.
+		_loading_progress(1.0)
+		await RenderingServer.frame_post_draw
 		_loading.queue_free()
 		_loading = null
+		_loading_view = null
+
+
+## The facades' share of the line: 0.55 to 0.9 as their chunks are made.
+func _follow_facades(district: CityMap) -> void:
+	while _loading and district.facades_pending and is_inside_tree():
+		_loading_progress(0.55 + 0.35 * district.facades_progress())
+		await get_tree().process_frame
 
 
 ## Behind the loading screen, a look round from where play starts (WARM_TURNS ways, two frames
@@ -2550,7 +2569,7 @@ func _on_peer_connected(id: int) -> void:
 			return
 		_peers[id] = ps
 		_relax_timeout(id, true)
-		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode, war_chapter)
 
 
 ## Server: whether peer `id` may make another call now (CALLS_A_SECOND); one refused too often is
@@ -6349,6 +6368,8 @@ func _award_on_results() -> void:
 			_challenge(id, "match_played")
 			if tdm.winner >= 0 and tdm.winner == tdm.team_of(id):
 				_challenge(id, "match_won")
+				if war_chapter > 0 and id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+					_war_won()
 				if match_mode == "op":
 					_challenge(id, "last_squad")
 			var txn := TdmMatch.match_txn(_match_session, tdm.round)
@@ -6357,6 +6378,21 @@ func _award_on_results() -> void:
 			else:
 				_rpc_match_xp.rpc_id(id, xp, kills, txn)
 	_phase_last = now_phase
+
+
+## The war's chapter won on this machine: the next one opens (Settings.war_progress), and the end
+## screen says so (the city freed after the last).
+func _war_won() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	settings.set_value("war_progress", WarCampaign.after_win(String(settings.war_progress), map_name, war_chapter))
+	settings.save_settings()
+	war_result = tr("war.won")
+	if WarCampaign.liberated(String(settings.war_progress), map_name):
+		var data := CityMap.load_data(map_name)
+		var city := String(data.get("city_ar" if TranslationServer.get_locale().begins_with("ar") else "city", map_name))
+		war_result = Loc.fmt("war.city_free", {"city": city})
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -6724,7 +6760,7 @@ func _on_connected() -> void:
 
 ## The server's first message: which map to build. The hello goes out once it is built.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String) -> void:
+func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String, server_chapter := 0) -> void:
 	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES or not server_match in MATCH_MODES:
 		_set_status("range.version_mismatch")
 		multiplayer.multiplayer_peer.close()
@@ -6733,6 +6769,8 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		map_name = server_map
 		time_of_day = server_time
 		match_mode = server_match
+		# (The war's chapter: its place on this district, the same on every machine.)
+		war_chapter = clampi(server_chapter, 0, WarCampaign.CHAPTERS) if match_mode == "cp" else 0
 		await _loading_screen()
 		_build_world()
 		await _hide_loading()
@@ -7491,6 +7529,7 @@ func _water_tint(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	Outfits.city = ""
 	AudioSetup.set_underwater(0.0)
 	AudioSetup.set_blast_duck(0.0)
 
@@ -7986,6 +8025,8 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
+	# Soldiers in "as issued" clothes wear this city's camouflage (Outfits.CITY_CAMO).
+	Outfits.city = map_name
 	if map_name == "town":
 		var town := TownMap.new()
 		town.name = "Map"
@@ -8005,6 +8046,8 @@ func _build_world() -> void:
 		add_child(district)
 		if match_mode == "op":
 			district.area_half = CityMap.OP_HALF
+		if war_chapter > 0:
+			district.landmark_index = WarCampaign.landmark_index(war_chapter)
 		district.build(map_name, is_server_only())
 		map = district
 		# People in its streets, dressed as in that city, walking the street graph.
