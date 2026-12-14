@@ -209,3 +209,7 @@ Each team part adds its own section; append, don't rewrite.
 - Every city's furniture (_furniture_meshes) is drawn to 45 m in 100 m squares, measured to the
   square's middle: a house near a square's edge can show bare rooms from inside. Baghdad's now
   uses 20 m squares; the others are unchanged.
+
+- **Levant facade openings end at 120 m (Dec 14):** walking down a long street, windows may appear at 120 m. Not visible in the shots at 1280x720 (far walls keep their painted proxy windows), not checked on a phone (NOT VERIFIED). Rollback: `DamasceneStyle.FACADE_REACH` back to 200.
+- **Beirut foch and emir_bechir are still over a million primitives** at street level; foch did not change with the facade reach, so its cost is elsewhere (next to measure).
+- **Levant balcony and window shadows are drawn only near (Dec 14):** within 90 m of each 100 m facade chunk's middle. Moving down a street, a far balcony's shadow may appear; not visible in the shots, not checked on a phone (NOT VERIFIED). Beirut emir_bechir is still about 1.0M primitives (dense near facades, parked cars about 144k).
