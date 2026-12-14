@@ -23,6 +23,11 @@ software renderer in the cloud: it moves ±20% between identical runs, so it is 
 | Furniture clear of every bot place, loot place and way in | IMPLEMENTED | new city test: 0 of 11,266 points within a player's width of a piece |
 | Bots fighting round the indoor furniture | NOT VERIFIED | not watched in a match |
 | Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
+| Baghdad upper floors (two-storey open houses): a bedroom (double bed, wardrobe, dressing table with mirror; solid, server too), tiles round the stair's opening, paint under the window sills, a fan | IMPLEMENTED | 569 pieces upstairs; none in front of a window, on the stairs or their landings, or on the bots' places and ways on that floor; 5 upstairs views 115.6 → 118.6 draw calls, primitives 569k → 596k; render upstairs_roofs_before_after.jpg |
+| Baghdad roofs (BaghdadiHome.roofs): washing lines with clothes, the air cooler on most houses (solid), a bed to sleep out on now and then | IMPLEMENTED | 826 lines (6,236 pieces of washing), 1,112 coolers, 117 beds; none on a roof place, way, stair head or opening; 87 meshes (one a 100 m square, no shadows, 200 m on the low tier); street views 139.7 → ~145 draw calls, roof views +5 to +10, plane views unchanged (121 → 121); build +0.5-0.7 s |
+| Bots using the coolers and roof washing as cover | NOT VERIFIED | not watched in a match |
 
 Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
 without these changes); Baghdad city tests 38/38 (one new: the rooms).
+Part 5 (upper floors, roofs): Baghdad city tests 39/39 (the rooms check now on both floors; one new:
+the roofs); unit tests below in the part-5 report.

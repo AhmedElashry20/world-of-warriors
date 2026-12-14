@@ -350,6 +350,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_crossings")
 	_roof_props()
 	_build_lap("_roof_props")
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiHome.roofs(self)
+		_build_lap("baghdad_roofs")
 	if String(data.get("style", "")) == "maghrebi":
 		_alley_arches()
 		_build_lap("_alley_arches")
@@ -2492,7 +2495,7 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	_add_house_spots(poly, door, stair, ceil_y, levels, h, to_roof)
 	# (Baghdad's rooms have their own: tiles, paint, a wardrobe, the television..., styles/baghdadi_home.gd.)
 	if String(data.get("style", "")) == "baghdadi":
-		BaghdadiHome.furnish(self, st != null and not MapKit.bare, poly, door, stair, ceil_y, house_spots.slice(spots_from))
+		BaghdadiHome.furnish(self, st != null and not MapKit.bare, poly, door, stair, ceil_y, house_spots.slice(spots_from), h, levels)
 	elif st:
 		_furnish(poly, door, stair)
 	if st:

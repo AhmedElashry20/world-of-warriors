@@ -419,6 +419,7 @@ func _run() -> void:
 		_off_the_mosques(c, name)
 		_furniture_in_rooms(c, name)
 		_baghdad_rooms(c, name)
+		_baghdad_roofs(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
 		_clutter_ok(c, name)
@@ -674,16 +675,57 @@ func _baghdad_rooms(c: Node, name: String) -> void:
 				for t in 4:
 					seg.append(pts[k - 1].lerp(pts[k], (t + 1) / 5.0))
 			for p in seg:
-				if p.y > 1.0:
-					continue
 				tried += 1
 				for b: Array in boxes:
+					# (Only a place on the piece's own floor: a way across the room below an upstairs
+					# bed is not in its way.)
+					var floor_y: float = (b[0] as Transform3D).origin.y - (b[1] as Vector3).y * 0.5
+					if absf(p.y - 0.1 - floor_y) > 1.3:
+						continue
 					var local: Vector3 = (b[0] as Transform3D).affine_inverse() * Vector3(p.x, (b[0] as Transform3D).origin.y, p.z)
 					var half: Vector3 = (b[1] as Vector3) * 0.5 + Vector3(0.35, 0, 0.35)
 					if absf(local.x) < half.x and absf(local.z) < half.z:
 						blocked += 1
 						break
-	check(int(s["pieces"]) >= int(s["houses"]) and boxes.size() > 0 and blocked == 0, "%s: the rooms are furnished as Baghdad's (%d pieces in %d houses, %d solid, %d dropped off another house's way), none in the way of the %d places and ways in (%d)" % [name, s["pieces"], s["houses"], boxes.size(), s.get("dropped", 0), tried, blocked])
+	check(int(s["pieces"]) >= int(s["houses"]) and boxes.size() > 0 and blocked == 0, "%s: the rooms are furnished as Baghdad's (%d pieces in %d houses, %d of them upstairs, %d solid, %d dropped off another house's way), none in the way of the %d places and ways in, on either floor (%d)" % [name, s["pieces"], s["houses"], s.get("upstairs", 0), boxes.size(), s.get("dropped", 0), tried, blocked])
+
+
+## Baghdad's roofs: washing lines, coolers and beds out on them; no cooler (solid) on a roof place
+## or way the bots use, or over a stair's opening.
+func _baghdad_roofs(c: Node, name: String) -> void:
+	if not c.has_meta("baghdad_roofs"):
+		return
+	var counts: Dictionary = c.get_meta("baghdad_roofs")
+	var body: Node = c.get_node_or_null("BaghdadRoofs")
+	var boxes: Array = []
+	if body:
+		for cs in body.get_children():
+			if cs is CollisionShape3D:
+				boxes.append([(cs as CollisionShape3D).transform, ((cs as CollisionShape3D).shape as BoxShape3D).size])
+	var blocked := 0
+	var tried := 0
+	var pts: Array[Vector3] = []
+	for hs: Dictionary in c.house_spots:
+		if not hs.get("roof", false):
+			continue
+		for v: Vector3 in [hs["to"]] + Array(hs["via"]):
+			if v.y > 1.0:
+				pts.append(v)
+	for rs: Dictionary in c.roof_stairs:
+		var head: Vector2 = (rs["start"] as Vector2) + (rs["dir"] as Vector2) * float(rs["run"])
+		pts.append(Vector3(head.x, float(rs["top"]), head.y))
+	for p in pts:
+		tried += 1
+		for b: Array in boxes:
+			var t: Transform3D = b[0]
+			if absf(p.y - (t.origin.y - (b[1] as Vector3).y * 0.5)) > 1.3:
+				continue
+			var local: Vector3 = t.affine_inverse() * Vector3(p.x, t.origin.y, p.z)
+			var half: Vector3 = (b[1] as Vector3) * 0.5 + Vector3(0.35, 0, 0.35)
+			if absf(local.x) < half.x and absf(local.z) < half.z:
+				blocked += 1
+				break
+	check(int(counts["lines"]) > 50 and int(counts["coolers"]) > 100 and boxes.size() == int(counts["coolers"]) and blocked == 0, "%s: the roofs are lived on (%d washing lines with %d pieces hung, %d coolers, %d beds), no cooler on the %d roof places, ways and stair heads (%d)" % [name, counts["lines"], counts["clothes"], counts["coolers"], counts["beds"], tried, blocked])
 
 
 ## The third-person camera by a house: with the player's back to an open house's wall it stays on

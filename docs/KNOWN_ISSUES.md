@@ -25,3 +25,8 @@
 - Every city's furniture (_furniture_meshes) is drawn to 45 m in 100 m squares, measured to the
   square's middle: a house near a square's edge can show bare rooms from inside. Baghdad's now
   uses 20 m squares; the others are unchanged.
+- Baghdad upstairs: the inside walls above the paint show the facade's texture (brick or plaster),
+  the shared CityMap inside face; a plain inside texture for open houses would read better.
+- Baghdad roofs: the roofs pass costs 0.5-0.7 s of map build (it marks every roof place and way);
+  the washing is two-sided quads with no wind; a single view can spike to 230-540 draw calls on the
+  first frame after a camera jump (seen twice in five runs, not repeatable: occlusion not yet updated).

@@ -36,7 +36,13 @@ const PIECES := {
 	"tv": Vector3(1.4, 0.46, 1.18),
 	"fridge": Vector3(0.74, 0.7, 1.76),
 	"cabinet": Vector3(1.5, 0.46, 1.84),
+	"bed": Vector3(1.66, 2.06, 1.12),
+	"dresser": Vector3(1.1, 0.46, 1.7),
 }
+
+## How high the solid box of a piece reaches, where it is lower than the piece (the bed's mattress
+## under its headboard; the dressing table under its mirror).
+const SOLID_H := {"bed": 0.55, "dresser": 0.8}
 
 const FABRICS := [Color(0.3, 0.05, 0.06), Color(0.1, 0.2, 0.14), Color(0.1, 0.13, 0.26), Color(0.42, 0.28, 0.08), Color(0.26, 0.08, 0.14)]
 const PAINTS := [Color(0.22, 0.31, 0.27), Color(0.2, 0.26, 0.33), Color(0.37, 0.34, 0.26), Color(0.26, 0.32, 0.31), Color(0.35, 0.26, 0.23)]
@@ -51,7 +57,7 @@ static func _state(map: Node) -> Dictionary:
 
 ## Furnishes one open house (from CityMap._extrude_open, after its places were added: `spots` are
 ## this house's). `client`: draw it (the server only gets the solids).
-static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: int, stair: Dictionary, ceil_y: float, spots: Array) -> void:
+static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: int, stair: Dictionary, ceil_y: float, spots: Array, h_top := 0.0, levels := 1) -> void:
 	if absf(CityMap._area(poly)) > CityMap.ENTER_LARGEST:
 		return
 	var inner := Geometry2D.offset_polygon(poly, -0.05)
@@ -107,6 +113,10 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 		order.erase("tv")
 		order.insert(0, "tv")
 	var placed: Array = []  # [kind, frame Transform3D, footprint PackedVector2Array, wall, t0, t1]
+	# The stair and its landing (the flight up and the 1.2 m before it) kept clear too.
+	var blockers: Array = []
+	if not stair.is_empty():
+		blockers.append(["", null, _stair_area(stair)])
 	for kind in order:
 		if placed.size() >= want:
 			break
@@ -132,7 +142,7 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 					continue
 				var at := a + dir * t + inward * 0.06
 				var foot := _footprint(at, dir, inward, size)
-				if _fits(foot, room, door_mid, points, ways, placed):
+				if _fits(foot, room, door_mid, points, ways, placed + blockers):
 					var x := Vector2(inward.y, -inward.x)
 					var frame := Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(inward.x, 0, inward.y)), Vector3(at.x, 0.0, at.y))
 					placed.append([kind, frame, foot, w, t - size.x * 0.5, t + size.x * 0.5])
@@ -145,6 +155,13 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 	for p: Array in placed:
 		pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL))])
 	s["pending"] = pending
+	# Upstairs (a house with a stair: its upper floor's bedroom).
+	var up: Dictionary = {}
+	if not stair.is_empty() and h_top > ceil_y + 2.4:
+		up = _upstairs(map, poly, door, stair, ceil_y, h_top, levels, spots, h)
+		for p: Array in up.get("placed", []):
+			pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL))])
+		s["upstairs"] = int(s.get("upstairs", 0)) + (up.get("placed", []) as Array).size()
 	if not client:
 		return
 	var c := CityMap._centroid(poly)
@@ -166,8 +183,8 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 		var t1: Vector2 = room[tri[k + 1]]
 		var t2: Vector2 = room[tri[k + 2]]
 		# Wound to face up (whichever way the outline runs).
-		var up := Vector3(t1.x - t0.x, 0, t1.y - t0.y).cross(Vector3(t2.x - t0.x, 0, t2.y - t0.y)).y > 0.0
-		for q: Vector2 in ([t0, t2, t1] if up else [t0, t1, t2]):
+		var faces_up := Vector3(t1.x - t0.x, 0, t1.y - t0.y).cross(Vector3(t2.x - t0.x, 0, t2.y - t0.y)).y > 0.0
+		for q: Vector2 in ([t0, t2, t1] if faces_up else [t0, t1, t2]):
 			floor_st.set_normal(Vector3.UP)
 			floor_st.set_color(tint)
 			floor_st.set_uv(q / TILE_M)
@@ -262,6 +279,149 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 		if ceil_y > 2.6:
 			_fan(st, Vector3(c.x, ceil_y, c.y), float(h % 120) * PI / 180.0)
 			s["fans"] = int(s["fans"]) + 1
+	if not up.is_empty():
+		_upstairs_draw(map, st, floor_st, poly, room, door, ceil_y, h_top, levels, up, h)
+
+
+## A stair's flight and the 1.2 m landing before it (as CityMap._stair_for measures its room).
+static func _stair_area(st: Dictionary) -> PackedVector2Array:
+	var start: Vector2 = st["start"]
+	var dir: Vector2 = st["dir"]
+	var inward: Vector2 = st["in"]
+	var run: float = st["run"]
+	var width: float = st["width"]
+	return PackedVector2Array([start - dir * 0.3, start + dir * run, start + dir * run + inward * (width + 1.2), start - dir * 0.3 + inward * (width + 1.2)])
+
+
+## The upper floor's bedroom: a double bed with its head on a wall, a wardrobe, a dressing table
+## with its mirror; clear of the opening the stair comes up through, the flight on to the roof,
+## the places and ways up there, and (the tall ones) of the windows. Returns {"placed", "holes"}.
+static func _upstairs(map: CityMap, poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, h_top: float, levels: int, spots: Array, h: int) -> Dictionary:
+	var inner := Geometry2D.offset_polygon(poly, -0.05)
+	var room: PackedVector2Array = inner[0]
+	var n := poly.size()
+	var blockers: Array = [["", null, _stair_area(stair)]]
+	var holes: Array = [stair["hole"]]
+	var to_roof := map._stair_for(poly, h_top, door, door) if h_top - floor_y <= CityMap.ROOF_RISE else {}
+	if not to_roof.is_empty():
+		blockers.append(["", null, _stair_area(to_roof)])
+	var points: Array[Vector2] = []
+	var ways: Array = []
+	for sp: Dictionary in spots:
+		var chain: Array[Vector3] = []
+		for v: Vector3 in sp.get("via", []):
+			chain.append(v)
+		chain.append(sp["to"])
+		for k in chain.size():
+			var up_here := absf(chain[k].y - floor_y) < 0.8
+			if up_here:
+				points.append(Vector2(chain[k].x, chain[k].z))
+			if k > 0 and (up_here or absf(chain[k - 1].y - floor_y) < 0.8):
+				ways.append([Vector2(chain[k - 1].x, chain[k - 1].z), Vector2(chain[k].x, chain[k].z)])
+	var kinds: Array[String] = ["bed", "wardrobe", "dresser"]
+	var area := absf(CityMap._area(poly))
+	var want := 1 if area < 14.0 else (2 if area < 24.0 else 3)
+	var walls: Array = []
+	for i in n:
+		if poly[i].distance_to(poly[(i + 1) % n]) >= 1.6:
+			walls.append(i)
+	walls.sort_custom(func(x: int, y: int) -> bool: return poly[x].distance_to(poly[(x + 1) % n]) > poly[y].distance_to(poly[(y + 1) % n]))
+	var placed: Array = []
+	for kind in kinds:
+		if placed.size() >= want:
+			break
+		var size: Vector3 = PIECES[kind]
+		var done := false
+		for w: int in walls:
+			if done:
+				break
+			var a := poly[w]
+			var b := poly[(w + 1) % n]
+			var edge := a.distance_to(b)
+			var dir := (b - a) / edge
+			var inward := Vector2(-dir.y, dir.x)
+			if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.1, poly):
+				inward = -inward
+			var wins: Array = map._upper_windows(poly, w, h_top, levels)
+			var cands: Array[float] = [edge * 0.5, 0.12 + size.x * 0.5, edge - 0.12 - size.x * 0.5]
+			if kind != "bed":
+				cands.reverse()
+			for t in cands:
+				if t - size.x * 0.5 < 0.05 or t + size.x * 0.5 > edge - 0.05:
+					continue
+				# Nothing taller than the sill in front of a window.
+				var by_window := false
+				for wn: Array in wins:
+					if absf(float(wn[0]) - t) < (float(wn[3]) + size.x) * 0.5 + 0.1 and floor_y + size.z > float(wn[1]) - 0.05:
+						by_window = true
+				if by_window:
+					continue
+				var at := a + dir * t + inward * 0.06
+				var foot := _footprint(at, dir, inward, size)
+				# (The doorway is downstairs: its rule stands in for nothing here.)
+				if _fits(foot, room, Vector2(INF, INF), points, ways, placed + blockers):
+					var x := Vector2(inward.y, -inward.x)
+					var frame := Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(inward.x, 0, inward.y)), Vector3(at.x, floor_y, at.y))
+					placed.append([kind, frame, foot, w, t - size.x * 0.5, t + size.x * 0.5])
+					done = true
+					break
+	if not to_roof.is_empty():
+		holes.append(to_roof["hole"])
+	return {"placed": placed, "holes": holes}
+
+
+## The upper floor's tiles (round the stair's opening), its paint (under the sills), its fan.
+static func _upstairs_draw(map: CityMap, st: SurfaceTool, floor_st: SurfaceTool, poly: PackedVector2Array, room: PackedVector2Array, door: int, floor_y: float, h_top: float, levels: int, up: Dictionary, h: int) -> void:
+	var pieces: Array = [room]
+	for hole: PackedVector2Array in up["holes"]:
+		var next: Array = []
+		for pc: PackedVector2Array in pieces:
+			for r: PackedVector2Array in Geometry2D.clip_polygons(pc, Geometry2D.offset_polygon(hole, 0.05)[0] if Geometry2D.offset_polygon(hole, 0.05).size() > 0 else hole):
+				if not Geometry2D.is_polygon_clockwise(r):
+					next.append(r)
+		pieces = next
+	var tint: Color = FLOORS[(h / 3) % FLOORS.size()]
+	for pc: PackedVector2Array in pieces:
+		var tri := Geometry2D.triangulate_polygon(pc)
+		for k in range(0, tri.size(), 3):
+			var t0: Vector2 = pc[tri[k]]
+			var t1: Vector2 = pc[tri[k + 1]]
+			var t2: Vector2 = pc[tri[k + 2]]
+			var face_up := Vector3(t1.x - t0.x, 0, t1.y - t0.y).cross(Vector3(t2.x - t0.x, 0, t2.y - t0.y)).y > 0.0
+			for q: Vector2 in ([t0, t2, t1] if face_up else [t0, t1, t2]):
+				floor_st.set_normal(Vector3.UP)
+				floor_st.set_color(tint)
+				floor_st.set_uv(q / TILE_M + Vector2(0.37, 0.21))
+				floor_st.add_vertex(Vector3(q.x, floor_y + FLOOR_Y, q.y))
+	var paint: Color = PAINTS[(h / 29) % PAINTS.size()]
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		if edge < 0.3:
+			continue
+		var dir := (b - a) / edge
+		var inward := Vector2(-dir.y, dir.x)
+		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.1, poly):
+			inward = -inward
+		var top := 1.1
+		for wn: Array in map._upper_windows(poly, i, h_top, levels):
+			top = minf(top, float(wn[1]) - floor_y - 0.04)
+		if top < 0.4:
+			continue
+		var p0 := a + inward * 0.012
+		var p1 := b + inward * 0.012
+		var nrm := Vector3(inward.x, 0, inward.y)
+		_wall_quad(st, p0, p1, floor_y, floor_y + top, nrm, paint)
+		_wall_quad(st, p0, p1, floor_y + top, floor_y + top + 0.04, nrm, paint * 0.55)
+	var c := CityMap._centroid(poly)
+	var ok := Geometry2D.is_point_in_polygon(c, room)
+	for hole: PackedVector2Array in up["holes"]:
+		if Geometry2D.is_point_in_polygon(c, hole):
+			ok = false
+	if ok and h_top - floor_y > 2.6:
+		_fan(st, Vector3(c.x, h_top, c.y), float(h % 90) * PI / 180.0)
 
 
 ## The four corners of a piece standing with its back on the wall at `at`.
@@ -338,6 +498,29 @@ static func _piece(st: SurfaceTool, kind: String, f: Transform3D, h: int) -> voi
 			# A cloth and a vase on top.
 			_obox(st, f, Vector3(-0.3, 1.76, 0.1), Vector3(0.3, 1.765, 0.62), Color(0.86, 0.84, 0.78))
 			_obox(st, f, Vector3(-0.06, 1.765, 0.3), Vector3(0.06, 1.95, 0.42), Color(0.2, 0.42, 0.6))
+		"bed":
+			var sheet := [Color(0.78, 0.74, 0.62), Color(0.5, 0.18, 0.2), Color(0.3, 0.36, 0.5), Color(0.62, 0.5, 0.3)][(h / 23) % 4] as Color
+			_obox(st, f, Vector3(-0.83, 0.0, 0.0), Vector3(0.83, 1.12, 0.08), wood)
+			_obox(st, f, Vector3(-0.8, 0.9, 0.0), Vector3(0.8, 1.1, 0.1), panel)
+			_obox(st, f, Vector3(-0.8, 0.0, 0.08), Vector3(0.8, 0.32, 2.02), wood * 0.8)
+			_obox(st, f, Vector3(-0.78, 0.32, 0.08), Vector3(0.78, 0.5, 2.0), Color(0.86, 0.84, 0.8))
+			# The blanket over the foot of it, two pillows at the head.
+			_obox(st, f, Vector3(-0.8, 0.5, 0.75), Vector3(0.8, 0.55, 2.04), sheet)
+			_obox(st, f, Vector3(-0.8, 0.3, 2.03), Vector3(0.8, 0.55, 2.05), sheet * 0.85)
+			_obox(st, f, Vector3(-0.7, 0.5, 0.14), Vector3(-0.06, 0.62, 0.5), Color(0.92, 0.9, 0.86))
+			_obox(st, f, Vector3(0.06, 0.5, 0.14), Vector3(0.7, 0.62, 0.5), Color(0.92, 0.9, 0.86))
+			_obox(st, f, Vector3(-0.8, 0.0, 1.96), Vector3(0.8, 0.42, 2.06), wood)
+		"dresser":
+			_obox(st, f, Vector3(-0.55, 0.0, 0.0), Vector3(0.55, 0.78, 0.46), wood)
+			for k in 3:
+				_obox(st, f, Vector3(-0.5, 0.06 + k * 0.24, 0.46), Vector3(0.5, 0.26 + k * 0.24, 0.47), panel)
+				_obox(st, f, Vector3(-0.08, 0.15 + k * 0.24, 0.47), Vector3(0.08, 0.18 + k * 0.24, 0.49), metal)
+			_obox(st, f, Vector3(-0.42, 0.78, 0.02), Vector3(0.42, 1.7, 0.06), wood * 0.85)
+			_obox(st, f, Vector3(-0.38, 0.84, 0.06), Vector3(0.38, 1.64, 0.065), Color(0.62, 0.7, 0.76))
+			# Bottles and a box of tissues on top.
+			_obox(st, f, Vector3(0.2, 0.78, 0.2), Vector3(0.26, 0.92, 0.26), Color(0.6, 0.2, 0.3))
+			_obox(st, f, Vector3(0.3, 0.78, 0.22), Vector3(0.35, 0.88, 0.27), Color(0.2, 0.5, 0.6))
+			_obox(st, f, Vector3(-0.4, 0.78, 0.18), Vector3(-0.18, 0.86, 0.32), Color(0.9, 0.9, 0.9))
 		_:
 			# The cabinet: a cupboard below, shelves of glasses and plates behind a framed front.
 			_obox(st, f, Vector3(-0.75, 0.0, 0.0), Vector3(0.75, 0.8, 0.46), wood)
@@ -432,25 +615,22 @@ static func settle(map: CityMap) -> void:
 	# Every place and every point along the ways in, by 4 m cell.
 	var grid := {}
 	for hs: Dictionary in map.house_spots:
-		var chain: Array[Vector2] = []
+		var chain: Array[Vector3] = []
 		for v: Vector3 in hs.get("via", []):
-			if v.y < 1.0:
-				chain.append(Vector2(v.x, v.z))
-		var to: Vector3 = hs["to"]
-		if to.y < 1.0:
-			chain.append(Vector2(to.x, to.z))
-		var pts: Array[Vector2] = []
+			chain.append(v)
+		chain.append(hs["to"])
+		var pts: Array[Vector3] = []
 		for k in chain.size():
 			pts.append(chain[k])
 			if k > 0:
-				var steps := maxi(1, ceili(chain[k - 1].distance_to(chain[k]) / 0.25))
+				var steps := maxi(1, ceili(Vector2(chain[k - 1].x, chain[k - 1].z).distance_to(Vector2(chain[k].x, chain[k].z)) / 0.25))
 				for t in steps:
 					pts.append(chain[k - 1].lerp(chain[k], float(t) / steps))
 		for l: Vector3 in hs.get("loot", PackedVector3Array()):
-			pts.append(Vector2(l.x, l.z))
+			pts.append(l)
 		for q in pts:
-			var gk := Vector2i(floori(q.x / 4.0), floori(q.y / 4.0))
-			var cell: PackedVector2Array = grid.get(gk, PackedVector2Array())
+			var gk := Vector2i(floori(q.x / 4.0), floori(q.z / 4.0))
+			var cell: PackedVector3Array = grid.get(gk, PackedVector3Array())
 			cell.append(q)
 			grid[gk] = cell
 	var kept: Array = []
@@ -462,8 +642,10 @@ static func settle(map: CityMap) -> void:
 		var clear := true
 		for dx in range(-1, 2):
 			for dy in range(-1, 2):
-				for q: Vector2 in grid.get(gk + Vector2i(dx, dy), PackedVector2Array()):
-					if _to_poly(q, foot) < WAY_CLEAR:
+				for q: Vector3 in grid.get(gk + Vector2i(dx, dy), PackedVector3Array()):
+					# (Only the places on its own floor: the way along the room below an upstairs
+					# bed is no matter.)
+					if absf(q.y - 0.1 - (p[1] as Transform3D).origin.y) < 1.4 and _to_poly(Vector2(q.x, q.z), foot) < WAY_CLEAR:
 						clear = false
 						break
 				if not clear:
@@ -483,12 +665,13 @@ static func settle(map: CityMap) -> void:
 			map.add_child(body)
 			s["body"] = body
 		var size: Vector3 = PIECES[p[0]]
+		var tall: float = SOLID_H.get(p[0], size.z)
 		var frame: Transform3D = p[1]
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(size.x, size.z, size.y)
+		box.size = Vector3(size.x, tall, size.y)
 		col.shape = box
-		col.transform = Transform3D(frame.basis, frame.origin + frame.basis.z * size.y * 0.5 + Vector3.UP * size.z * 0.5)
+		col.transform = Transform3D(frame.basis, frame.origin + frame.basis.z * size.y * 0.5 + Vector3.UP * tall * 0.5)
 		body.add_child(col)
 		s["solids"] = int(s["solids"]) + 1
 	s["pending"] = kept
@@ -609,3 +792,267 @@ static func _tiles() -> ImageTexture:
 			img.set_pixel(x, y, Color(col.r * (1.0 - j), col.g * (1.0 - j), col.b * (1.0 - j)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+## Baghdad's roofs, where the city lives in summer: washing on a line between two poles, the air
+## cooler (the box of wet straw pads a fan blows through, on nearly every house), and here and there
+## a bed to sleep out on. On the roofs the tanks and dishes (city_map._roof_props) already stand
+## on; clear of them, of the stairs' heads and openings, and of the bots' roof places and ways.
+## The coolers are solid (server and clients the same); the rest is not (a line of washing hides a
+## body, it stops nothing). One mesh per CHUNK cell, no shadows.
+const ROOF_FAR := [200.0, 260.0, 340.0, 420.0]
+const LINE_H := 1.8
+const COOLER := Vector3(0.86, 0.72, 1.05)
+const CLOTHES := [Color(0.82, 0.8, 0.74), Color(0.62, 0.16, 0.18), Color(0.2, 0.3, 0.52), Color(0.86, 0.66, 0.2),
+	Color(0.3, 0.46, 0.3), Color(0.9, 0.9, 0.88), Color(0.46, 0.3, 0.5), Color(0.18, 0.18, 0.2), Color(0.7, 0.42, 0.34)]
+
+static func roofs(map: CityMap) -> void:
+	var area := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0).grow(CityMap.ROOF_PROPS_REACH)
+	# What is already up there, and what must stay clear, by 4 m cell.
+	var busy := {}
+	var mark := func(p: Vector2, r: float) -> void:
+		var k := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+		var cell: Array = busy.get(k, [])
+		cell.append([p, r])
+		busy[k] = cell
+	for t: Array in map.roof_tanks:
+		mark.call(Vector2((t[0] as Vector3).x, (t[0] as Vector3).z), float(t[1]) + 0.5)
+	for sr: Array in map.stair_rooms:
+		mark.call(Vector2((sr[0] as Vector3).x, (sr[0] as Vector3).z), 2.4)
+	var holes: Array = []
+	for rs: Dictionary in map.roof_stairs:
+		mark.call((rs["start"] as Vector2) + (rs["dir"] as Vector2) * float(rs["run"]), 2.0)
+		if rs.has("hole"):
+			holes.append(rs["hole"])
+	for hs: Dictionary in map.house_spots:
+		if not hs.get("roof", false):
+			continue
+		var chain: Array = [hs["to"]] + Array(hs["via"])
+		for k in chain.size():
+			var q: Vector3 = chain[k]
+			if q.y > 1.0:
+				mark.call(Vector2(q.x, q.z), 1.0)
+				if k > 0 and (chain[k - 1] as Vector3).y > 1.0:
+					var q0: Vector3 = chain[k - 1]
+					var steps := ceili(Vector2(q0.x, q0.z).distance_to(Vector2(q.x, q.z)) / 0.5)
+					for t in steps:
+						var m := q0.lerp(q, float(t) / maxi(steps, 1))
+						mark.call(Vector2(m.x, m.z), 0.8)
+	var clear := func(p: Vector2, r: float) -> bool:
+		var k := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for e: Array in busy.get(k + Vector2i(dx, dy), []):
+					if (e[0] as Vector2).distance_to(p) < float(e[1]) + r:
+						return false
+		for hole: PackedVector2Array in holes:
+			if Geometry2D.is_point_in_polygon(p, hole) or _to_poly(p, hole) < r + 0.4:
+				return false
+		return true
+	var tools := {}
+	var solids: Array = []
+	var counts := {"lines": 0, "clothes": 0, "coolers": 0, "beds": 0}
+	for b: Dictionary in map.data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial"] or b.get("tiled", false):
+			continue
+		var h: float = b["height"]
+		if h < 4.0:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		var c := CityMap._centroid(poly)
+		if not area.has_point(c) or map._under_another(c, b):
+			continue
+		var foot := absf(CityMap._area(poly))
+		if foot < 24.0:
+			continue
+		var hh := posmod(hash(Vector2i(roundi(c.x * 11.0), roundi(c.y * 11.0))), 100000)
+		var cell := Vector2i(floori(c.x / CityMap.CHUNK), floori(c.y / CityMap.CHUNK))
+		var st: SurfaceTool = null
+		if not map.server_only:
+			if not tools.has(cell):
+				var t := SurfaceTool.new()
+				t.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[cell] = t
+			st = tools[cell]
+		var n := poly.size()
+		var order: Array = range(n)
+		order.sort_custom(func(x: int, y: int) -> bool: return poly[x].distance_to(poly[(x + 1) % n]) > poly[y].distance_to(poly[(y + 1) % n]))
+		# The washing: along one of the longest walls, a stride in from it.
+		var line_wall := -1
+		if hh % 3 != 0:
+			for w: int in order.slice(0, 2):
+				var a := poly[w]
+				var bb := poly[(w + 1) % n]
+				var edge := a.distance_to(bb)
+				var dir := (bb - a) / edge
+				var inward := Vector2(-dir.y, dir.x)
+				if not Geometry2D.is_point_in_polygon((a + bb) * 0.5 + inward * 0.1, poly):
+					inward = -inward
+				var span := minf(edge - 1.4, 5.5)
+				if span < 2.2:
+					continue
+				var mid := (a + bb) * 0.5 + inward * (1.0 + 0.5 * float(hh % 3) / 2.0)
+				var p0 := mid - dir * span * 0.5
+				var p1 := mid + dir * span * 0.5
+				var ok: bool = map._well_inside(p0, poly, 0.4) and map._well_inside(p1, poly, 0.4) and not map._under_another(mid, b)
+				var k2 := 0.0
+				while ok and k2 <= 1.0:
+					ok = clear.call(p0.lerp(p1, k2), 0.3)
+					k2 += 0.125
+				if not ok:
+					continue
+				line_wall = w
+				counts["lines"] += 1
+				for k3 in 9:
+					mark.call(p0.lerp(p1, k3 / 8.0), 0.35)
+				if st:
+					counts["clothes"] += _washing(st, p0, p1, h, hh)
+				break
+		# The cooler: against a wall (it blows in through a duct), most houses.
+		if hh % 5 != 0:
+			for w: int in order.slice(0, 4):
+				if w == line_wall:
+					continue
+				var a := poly[w]
+				var bb := poly[(w + 1) % n]
+				var edge := a.distance_to(bb)
+				if edge < 2.0:
+					continue
+				var dir := (bb - a) / edge
+				var inward := Vector2(-dir.y, dir.x)
+				if not Geometry2D.is_point_in_polygon((a + bb) * 0.5 + inward * 0.1, poly):
+					inward = -inward
+				var at := a + dir * edge * (0.25 + 0.5 * float(hh % 7) / 7.0) + inward * (0.32 + COOLER.y * 0.5)
+				if not map._well_inside(at, poly, 0.3) or map._under_another(at, b) or not clear.call(at, 1.2):
+					continue
+				var x := Vector2(inward.y, -inward.x)
+				var f := Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(inward.x, 0, inward.y)), Vector3(at.x, h, at.y))
+				solids.append(f)
+				mark.call(at, 0.9)
+				counts["coolers"] += 1
+				if st:
+					_cooler(st, f, hh)
+				break
+		# A bed to sleep out on (a metal frame and a thin mattress), now and then.
+		if hh % 7 == 3 and foot >= 50.0:
+			for k in 6:
+				var ang := float(posmod(hh * 3 + k * 97, 360)) * PI / 180.0
+				var at := c + Vector2.from_angle(ang) * sqrt(foot) * 0.22 * float(k % 3)
+				var dir := Vector2.from_angle(ang + PI * 0.5)
+				if not map._well_inside(at, poly, 1.3) or map._under_another(at, b) or not clear.call(at, 1.2):
+					continue
+				mark.call(at, 1.1)
+				counts["beds"] += 1
+				if st:
+					_roof_bed(st, at, dir, h, hh)
+				break
+	if not solids.is_empty():
+		var body := StaticBody3D.new()
+		body.name = "BaghdadRoofs"
+		body.set_meta("surface", 1)
+		map.add_child(body)
+		for f: Transform3D in solids:
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(COOLER.x, COOLER.z, COOLER.y)
+			col.shape = box
+			col.transform = Transform3D(f.basis, f.origin + Vector3.UP * COOLER.z * 0.5)
+			body.add_child(col)
+	counts["meshes"] = tools.size()
+	map.set_meta("baghdad_roofs", counts)
+	if tools.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.85
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	for cell: Vector2i in tools:
+		var mesh: ArrayMesh = (tools[cell] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		mesh.surface_set_material(0, m)
+		var mi := MeshInstance3D.new()
+		mi.name = "BaghdadRoof_%d_%d" % [cell.x, cell.y]
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = ROOF_FAR[level]
+		mi.visibility_range_end_margin = 10.0
+		map.add_child(mi)
+
+
+## The air cooler: a pale metal box, louvred pads on three sides, the fan's round top, a duct off its back
+## down into the roof.
+static func _cooler(st: SurfaceTool, f: Transform3D, hh: int) -> void:
+	var body := [Color(0.46, 0.46, 0.44), Color(0.4, 0.43, 0.42), Color(0.5, 0.46, 0.38)][hh % 3] as Color
+	var hx := COOLER.x * 0.5
+	var hz := COOLER.y * 0.5
+	_obox(st, f, Vector3(-hx, 0.0, -hz), Vector3(hx, 0.1, hz), body * 0.6)
+	_obox(st, f, Vector3(-hx, 0.1, -hz), Vector3(hx, COOLER.z, hz), body)
+	for k in 5:
+		var y := 0.22 + k * 0.16
+		_obox(st, f, Vector3(-hx + 0.06, y, hz), Vector3(hx - 0.06, y + 0.07, hz + 0.015), body * 0.55)
+		_obox(st, f, Vector3(hx, y, -hz + 0.06), Vector3(hx + 0.015, y + 0.07, hz - 0.06), body * 0.55)
+		_obox(st, f, Vector3(-hx - 0.015, y, -hz + 0.06), Vector3(-hx, y + 0.07, hz - 0.06), body * 0.55)
+	_obox(st, f, Vector3(-0.28, COOLER.z, -0.2), Vector3(0.28, COOLER.z + 0.06, 0.24), body * 0.8)
+	_obox(st, f, Vector3(-0.2, 0.3, -hz - 0.32), Vector3(0.2, 0.62, -hz), Color(0.55, 0.56, 0.56))
+
+
+## A line between two poles, and the washing pegged on it (shirts, a dishdasha, sheets): returns
+## how many.
+static func _washing(st: SurfaceTool, p0: Vector2, p1: Vector2, y: float, hh: int) -> int:
+	var dir := (p1 - p0).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	var pole := Color(0.36, 0.36, 0.38)
+	for p: Vector2 in [p0, p1]:
+		_obox(st, Transform3D(Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(side.x, 0, side.y)), Vector3(p.x, y, p.y)), Vector3(-0.025, 0.0, -0.025), Vector3(0.025, LINE_H + 0.1, 0.025), pole)
+	var along := Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(side.x, 0, side.y))
+	var len := p0.distance_to(p1)
+	var mid := (p0 + p1) * 0.5
+	_obox(st, Transform3D(along, Vector3(mid.x, y, mid.y)), Vector3(-len * 0.5, LINE_H - 0.008, -0.006), Vector3(len * 0.5, LINE_H + 0.008, 0.006), Color(0.8, 0.8, 0.78))
+	var t := 0.15
+	var k := 0
+	var count := 0
+	while t < len - 0.15:
+		var u := posmod(hh / 3 + k * 37, 100) / 100.0
+		var w := 0.3 + 0.45 * u
+		if t + w > len - 0.1:
+			break
+		var drop := 0.45 + 0.6 * float(posmod(hh + k * 13, 10)) / 10.0
+		if posmod(hh + k, 6) == 0:
+			drop = 1.1
+		var col: Color = CLOTHES[posmod(hh / 7 + k * 5, CLOTHES.size())]
+		var a := p0 + dir * t
+		var b := p0 + dir * (t + w)
+		# (The line sags a little in the middle.)
+		var sag_a := 0.08 * sin(PI * t / len)
+		var sag_b := 0.08 * sin(PI * (t + w) / len)
+		var top_a := y + LINE_H - sag_a
+		var top_b := y + LINE_H - sag_b
+		var nrm := Vector3(side.x, 0, side.y)
+		var quad := [Vector3(a.x, top_a, a.y), Vector3(b.x, top_b, b.y), Vector3(b.x, top_b - drop, b.y), Vector3(a.x, top_a - drop, a.y)]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm)
+			st.set_color(col)
+			st.add_vertex(quad[idx])
+		t += w + 0.08 + 0.12 * u
+		k += 1
+		count += 1
+	return count
+
+
+## A bed out on the roof: a metal frame on four legs, a thin mattress, a pillow.
+static func _roof_bed(st: SurfaceTool, at: Vector2, dir: Vector2, y: float, hh: int) -> void:
+	var side := Vector2(-dir.y, dir.x)
+	var f := Transform3D(Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(side.x, 0, side.y)), Vector3(at.x, y, at.y))
+	var metal := Color(0.24, 0.3, 0.34)
+	for sx: float in [-0.95, 0.95]:
+		for sz: float in [-0.42, 0.42]:
+			_obox(st, f, Vector3(sx - 0.02, 0.0, sz - 0.02), Vector3(sx + 0.02, 0.45, sz + 0.02), metal)
+	_obox(st, f, Vector3(-0.97, 0.38, -0.44), Vector3(0.97, 0.42, 0.44), metal)
+	_obox(st, f, Vector3(-0.94, 0.42, -0.4), Vector3(0.94, 0.5, 0.4), [Color(0.8, 0.76, 0.66), Color(0.56, 0.24, 0.24), Color(0.36, 0.44, 0.56)][hh % 3] as Color)
+	_obox(st, f, Vector3(0.62, 0.5, -0.3), Vector3(0.88, 0.58, 0.3), Color(0.9, 0.88, 0.84))
