@@ -78,9 +78,11 @@ const SQUAD_ROW_H := 30.0
 const SQUAD_STEP := 33.0
 const SQUAD_ROW_W := 200.0
 const SQUAD_NAME_FS := 14
-var _pill_style: StyleBoxFlat
-var _pill_light: StyleBoxFlat
-var _row_style: StyleBoxFlat
+var _pill_style: StyleBox
+var _pill_light: StyleBox
+var _pill_light_rtl: StyleBox
+var _row_style: StyleBox
+var _top_s := -1.0
 var _minimap_node: Control
 ## The circle's warning banner (as PUBG's "the play area shrinks in 1:05"), and how long it stays.
 const BANNER_TIME := 4.0
@@ -858,6 +860,8 @@ static func feed_style(mine: bool) -> StyleBoxFlat:
 var _top_later: Array[Callable] = []
 var _top_rects: Array[Callable] = []
 var _top_round: Array[Callable] = []
+## The op top's panels and the pictures on them, all from the HUD's sheet (part 55): one batch.
+var _top_panels: Array[Callable] = []
 
 
 func _draw_score() -> void:
@@ -866,10 +870,13 @@ func _draw_score() -> void:
 		_draw_op_top()
 		# The panels went down as they came; then every bar, then the round marks and last the
 		# words by sheet (part 51: a panel between two bars broke the batch for each squad row).
+		for d: Callable in _top_panels:
+			d.call()
 		for d: Callable in _top_rects:
 			d.call()
 		for d: Callable in _top_round:
 			d.call()
+		_top_panels.clear()
 		_top_rects.clear()
 		_top_round.clear()
 		flush_grouped(_top_later)
@@ -1020,17 +1027,16 @@ func _draw_op_top() -> void:
 	var c := _score_panel
 	var font := UITheme.font()
 	var bold := UITheme.font(true)
-	if _pill_style == null:
-		_pill_style = StyleBoxFlat.new()
-		_pill_style.bg_color = Color(0.02, 0.03, 0.04, 0.5)
-		_pill_style.set_corner_radius_all(int(5 * s))
-		_pill_light = StyleBoxFlat.new()
-		_pill_light.bg_color = Color(0.95, 0.93, 0.88, 0.88)
-		_pill_light.corner_radius_top_left = int(5 * s)
-		_pill_light.corner_radius_bottom_left = int(5 * s)
-		_row_style = StyleBoxFlat.new()
-		_row_style.bg_color = Color(0.02, 0.03, 0.04, 0.34)
-		_row_style.set_corner_radius_all(int(4 * s))
+	if _top_s != s:
+		# (Rounded panels from the shared sheet, part 55: a rounded StyleBoxFlat is a polygon,
+		# a draw call of its own on the phone.)
+		_top_s = s
+		_pill_style = HudWeaponBar._panel(int(5 * s))
+		HudNearby.tint(_pill_style, Color(0.02, 0.03, 0.04, 0.5))
+		_row_style = HudWeaponBar._panel(int(4 * s))
+		HudNearby.tint(_row_style, Color(0.02, 0.03, 0.04, 0.34))
+		_pill_light = _tab_box(int(5 * s), true)
+		_pill_light_rtl = _tab_box(int(5 * s), false)
 	var mm := _minimap()
 	var mm_rect := mm.get_global_rect() if mm and mm.visible else Rect2(size.x - 210.0 * s, 46.0 * s, 190.0 * s, 190.0 * s)
 	var map_right := mm_rect.get_center().x > size.x * 0.5
@@ -1043,7 +1049,7 @@ func _draw_op_top() -> void:
 		var state: String = squad[i][1]
 		var share: float = squad[i][2]
 		var r := squad_row(i, sx, s)
-		c.draw_style_box(_row_style, r)
+		_top_panels.append(c.draw_style_box.bind(_row_style, r))
 		var slot_col: Color = SLOT_COLORS[i % SLOT_COLORS.size()]
 		var badge := Rect2(r.position + Vector2(3, 3) * s, Vector2(r.size.y - 6.0 * s, r.size.y - 6.0 * s))
 		_top_rects.append(c.draw_rect.bind(badge, slot_col if state != "down" else Color(0.45, 0.45, 0.45)))
@@ -1094,18 +1100,14 @@ func _draw_op_top() -> void:
 	var py := mm_rect.position.y
 	for k in pills.size():
 		var pr := Rect2(px, py, widths[k], pill_h)
-		c.draw_style_box(_pill_style, pr)
+		_top_panels.append(c.draw_style_box.bind(_pill_style, pr))
 		var num: String = pills[k][0]
 		var num_w := bold.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s)).x + 14.0 * s
 		var tab := Rect2(pr.position, Vector2(num_w, pill_h))
 		# (The light tab on the number's side: the start of reading.)
 		if is_layout_rtl():
 			tab.position.x = pr.end.x - num_w
-		_pill_light.corner_radius_top_left = int(5 * s) if not is_layout_rtl() else 0
-		_pill_light.corner_radius_bottom_left = _pill_light.corner_radius_top_left
-		_pill_light.corner_radius_top_right = 0 if not is_layout_rtl() else int(5 * s)
-		_pill_light.corner_radius_bottom_right = _pill_light.corner_radius_top_right
-		c.draw_style_box(_pill_light, tab)
+		_top_panels.append(c.draw_style_box.bind(_pill_light_rtl if is_layout_rtl() else _pill_light, tab))
 		_top_later.append(c.draw_string.bind(bold, tab.position + Vector2(7.0 * s, 21.5 * s), num, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * s), Color(0.1, 0.09, 0.07)))
 		var word_x := tab.end.x + 6.0 * s if not is_layout_rtl() else pr.position.x + 8.0 * s
 		_top_later.append(c.draw_string.bind(font, Vector2(word_x, pr.position.y + 20.0 * s), pills[k][1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color(1, 1, 1, 0.85)))
@@ -1115,7 +1117,7 @@ func _draw_op_top() -> void:
 		return
 	var zx := mm_rect.position.x - gap - total if map_right else mm_rect.end.x + gap
 	var zr := Rect2(zx, py + pill_h + 6.0 * s, total, 34.0 * s)
-	c.draw_style_box(_pill_style, zr)
+	_top_panels.append(c.draw_style_box.bind(_pill_style, zr))
 	var state_z: int = zone[0]
 	var secs: int = zone[1]
 	var out: float = zone[2]
@@ -1128,7 +1130,12 @@ func _draw_op_top() -> void:
 	var icon_c := zr.position + Vector2(14.0 * s, 13.0 * s)
 	if is_layout_rtl():
 		icon_c.x = zr.end.x - 14.0 * s
-	_top_round.append(c.draw_arc.bind(icon_c, 6.0 * s, 0.0, TAU, 20, accent, 1.6 * s, true))
+	# (The stopwatch's rim from the sheet, as thick as the drawn arc was: 1.6 of a 6.8 half side.)
+	var rim := IconAtlas.ring(0.24)
+	if rim:
+		_top_panels.append(c.draw_texture_rect.bind(rim, IconAtlas.ring_rect(icon_c, 6.0 * s, 1.6 * s), false, accent))
+	else:
+		_top_round.append(c.draw_arc.bind(icon_c, 6.0 * s, 0.0, TAU, 20, accent, 1.6 * s, true))
 	_top_round.append(c.draw_line.bind(icon_c, icon_c + Vector2(0, -4.0) * s, accent, 1.4 * s))
 	_top_round.append(c.draw_line.bind(icon_c, icon_c + Vector2(3.0, 0) * s, accent, 1.4 * s))
 	_top_rects.append(c.draw_rect.bind(Rect2(icon_c + Vector2(-1.5, -9.5) * s, Vector2(3, 2) * s), accent))
@@ -1450,3 +1457,17 @@ func _draw_markers() -> void:
 			var dot := sp + Vector2(w * 0.5 + 8.0, -21.0)
 			_markers.draw_circle(dot, 5.0, Color(0, 0, 0, a * 0.75))
 			_markers.draw_circle(dot, 3.5, Color(0.45, 0.95, 0.5, a))
+
+
+## The light tab at a pill's start: rounded on the reading side only (part 55, from the sheet).
+static func _tab_box(radius: int, rounded_left: bool) -> StyleBox:
+	var sb: StyleBox = IconAtlas.half_box(radius, rounded_left)
+	if sb == null:
+		var flat := StyleBoxFlat.new()
+		flat.corner_radius_top_left = radius if rounded_left else 0
+		flat.corner_radius_bottom_left = flat.corner_radius_top_left
+		flat.corner_radius_top_right = 0 if rounded_left else radius
+		flat.corner_radius_bottom_right = flat.corner_radius_top_right
+		sb = flat
+	HudNearby.tint(sb, Color(0.95, 0.93, 0.88, 0.88))
+	return sb

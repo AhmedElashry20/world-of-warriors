@@ -85,23 +85,40 @@ static func round_box(radius: int) -> StyleBoxTexture:
 	return sb
 
 
+## Half of round_box (part 55): rounded on one side only, square on the other, as a tab at the
+## start of a pill. The square side stretches the box's flat middle column.
+static func half_box(radius: int, rounded_left: bool) -> StyleBoxTexture:
+	var sb := round_box(radius)
+	if sb == null:
+		return null
+	radius = clampi(radius, 1, CELL / 2 - 4)
+	var m := float(radius + 2)
+	var r := sb.region_rect
+	var keep := m + 1.0
+	sb.region_rect = Rect2(r.position.x if rounded_left else r.end.x - keep, r.position.y, keep, r.size.y)
+	sb.texture_margin_left = m if rounded_left else 0.0
+	sb.texture_margin_right = 0.0 if rounded_left else m
+	return sb
+
 ## A white ring on the sheet (part 54), tinted: a chip's rim, drawn as a picture in place of
 ## draw_arc (a polyline, a draw call of its own on the phone). Its stroke is RING_STROKE of its
 ## half side: drawn RING_SIDE across, the stroke comes out a little under 2 px at a chip's size.
-static func ring() -> Texture2D:
-	if _got.has("ring"):
-		return _got["ring"]
+static func ring(stroke := RING_STROKE) -> Texture2D:
+	# (Another stroke, as a share of the half side, is a cell of its own: part 55's stopwatch.)
+	var key := "ring" if is_equal_approx(stroke, RING_STROKE) else "ring/%d" % roundi(stroke * 100.0)
+	if _got.has(key):
+		return _got[key]
 	var side := RING_SIDE
 	var img := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	var c := (side - 1) * 0.5
 	var outer := side * 0.5 - 0.5
-	var inner := outer - side * 0.5 * RING_STROKE
+	var inner := outer - side * 0.5 * stroke
 	for y in side:
 		for x in side:
 			var d := Vector2(x - c, y - c).length()
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(minf(outer + 0.5 - d, d - inner + 0.5), 0.0, 1.0)))
 	var a: Texture2D = _add_image(img)
-	_got["ring"] = a
+	_got[key] = a
 	return a
 
 
