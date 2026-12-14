@@ -15,6 +15,7 @@ const ROAD_TINT := Color(0.6, 0.6, 0.57)
 const HijaziStyle := preload("res://scenes/maps/styles/hijazi.gd")
 const GulfStyle := preload("res://scenes/maps/styles/gulf.gd")
 const BaghdadiStyle := preload("res://scenes/maps/styles/baghdadi.gd")
+const BaghdadiHome := preload("res://scenes/maps/styles/baghdadi_home.gd")
 const MaghrebiStyle := preload("res://scenes/maps/styles/maghrebi.gd")
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
@@ -293,6 +294,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		MaghrebiStyle.prepare(self)
 	_buildings()
 	_build_lap("_buildings")
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiHome.settle(self)
 	if not server_only:
 		_make_occluders()
 		_build_lap("_occluders")
@@ -319,6 +322,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		_grass_task = WorkerThreadPool.add_task(func() -> void: _grass_job = _grass_points(density), true, "grass")
 	if not server_only:
 		_furniture_meshes()
+		if String(data.get("style", "")) == "baghdadi":
+			BaghdadiHome.finish(self)
 		_build_lap("_furniture_meshes")
 	_walls()
 	_build_lap("_walls")
@@ -536,6 +541,46 @@ func _occluder_walls(poly: PackedVector2Array, h: float) -> void:
 			verts.append(Vector3(p.x, top, p.y))
 		for t in tri:
 			idx.append(rb + t)
+	_occ_verts[key] = verts
+	_occ_idx[key] = idx
+
+
+## An open house's walls as an occluder too (Baghdad, Dec 14): from inside a room the whole
+## city was drawn through its four walls (150-180 batches, 0.55-0.73 M triangles a view), and the
+## streets lined with open houses had nothing to hide what stood behind them. Its outer walls, 2 cm
+## out from their faces (none of the room's own furniture behind it), the doorway left open, up to
+## the ground floor's ceiling only when there is a floor above (whose windows look out).
+const OCCLUDE_OUT := 0.02
+func _occluder_open(poly: PackedVector2Array, top: float, door: int) -> void:
+	if top < 2.6 or poly.size() < 3:
+		return
+	var c := _centroid(poly)
+	var key := Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK))
+	var verts: PackedVector3Array = _occ_verts.get(key, PackedVector3Array())
+	var idx: PackedInt32Array = _occ_idx.get(key, PackedInt32Array())
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var dir := (b - a).normalized()
+		var out := Vector2(dir.y, -dir.x)
+		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.05, poly):
+			out = -out
+		var pieces: Array = [[a, b, 0.0, top]]
+		if i == door:
+			var mid := (a + b) * 0.5
+			pieces = [[a, mid - dir * 0.6, 0.0, top], [mid + dir * 0.6, b, 0.0, top], [mid - dir * 0.6, mid + dir * 0.6, 2.3, top]]
+		for pc: Array in pieces:
+			var p: Vector2 = (pc[0] as Vector2) + out * OCCLUDE_OUT
+			var q: Vector2 = (pc[1] as Vector2) + out * OCCLUDE_OUT
+			if p.distance_to(q) < 0.2 or float(pc[3]) - float(pc[2]) < 0.2:
+				continue
+			var base := verts.size()
+			verts.append(Vector3(p.x, pc[2], p.y))
+			verts.append(Vector3(q.x, pc[2], q.y))
+			verts.append(Vector3(q.x, pc[3], q.y))
+			verts.append(Vector3(p.x, pc[3], p.y))
+			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	_occ_verts[key] = verts
 	_occ_idx[key] = idx
 
@@ -1999,6 +2044,8 @@ func _buildings() -> void:
 			# (Marked: inside it is indoors, whatever a ray up from the floor meets, see indoors.)
 			b["entered"] = true
 			_extrude_open(st, faces, poly, h, door, int(b["levels"]))
+			if style_baghdadi and not server_only:
+				_occluder_open(poly, minf(h, 3.4) if not _stair_for(poly, h, door).is_empty() else h, door)
 			entered.append(poly)
 			entered_doors.append(door)
 			var da := poly[door]
@@ -2441,8 +2488,12 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		stair["h"] = h
 		stair["levels"] = levels
 		_stair_steps(st, faces, stair, ceil_y)
+	var spots_from := house_spots.size()
 	_add_house_spots(poly, door, stair, ceil_y, levels, h, to_roof)
-	if st:
+	# (Baghdad's rooms have their own: tiles, paint, a wardrobe, the television..., styles/baghdadi_home.gd.)
+	if String(data.get("style", "")) == "baghdadi":
+		BaghdadiHome.furnish(self, st != null and not MapKit.bare, poly, door, stair, ceil_y, house_spots.slice(spots_from))
+	elif st:
 		_furnish(poly, door, stair)
 	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)

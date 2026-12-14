@@ -418,6 +418,7 @@ func _run() -> void:
 		await _tpp_by_wall(c, name)
 		_off_the_mosques(c, name)
 		_furniture_in_rooms(c, name)
+		_baghdad_rooms(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
 		_clutter_ok(c, name)
@@ -643,6 +644,46 @@ func _furniture_in_rooms(c: Node, name: String) -> void:
 	var n_r: int = (c._rugs as Array).size()
 	# (At least 5 cushions a house on average: Abu Dhabi has only 2 open houses.)
 	check(n_c >= (c.entered as Array).size() * 5 and outside == 0 and by_door == 0, "%s: the open houses are furnished (%d cushions, %d rugs in %d houses; %d corners outside a house, %d cushions by a doorway)" % [name, n_c, n_r, (c.entered as Array).size(), outside, by_door])
+
+
+## Baghdad's rooms (styles/baghdadi_home.gd): furnished, and the solid pieces (wardrobe, stand,
+## fridge, cabinet) clear of every place the bots and the loot use and of the ways to them, by a
+## player's width.
+func _baghdad_rooms(c: Node, name: String) -> void:
+	if not c.has_meta("baghdad_home"):
+		return
+	var s: Dictionary = c.get_meta("baghdad_home")
+	var body: Node = c.get_node_or_null("BaghdadHomes")
+	var boxes: Array = []
+	if body:
+		for cs in body.get_children():
+			if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+				boxes.append([(cs as CollisionShape3D).transform, ((cs as CollisionShape3D).shape as BoxShape3D).size])
+	var blocked := 0
+	var tried := 0
+	for hs: Dictionary in c.house_spots:
+		var pts: Array[Vector3] = []
+		for v: Vector3 in hs.get("via", []):
+			pts.append(v)
+		pts.append(hs["to"])
+		for l: Vector3 in hs.get("loot", PackedVector3Array()):
+			pts.append(l)
+		for k in pts.size():
+			var seg: Array[Vector3] = [pts[k]]
+			if k > 0 and k < (hs.get("via", []) as Array).size() + 1:
+				for t in 4:
+					seg.append(pts[k - 1].lerp(pts[k], (t + 1) / 5.0))
+			for p in seg:
+				if p.y > 1.0:
+					continue
+				tried += 1
+				for b: Array in boxes:
+					var local: Vector3 = (b[0] as Transform3D).affine_inverse() * Vector3(p.x, (b[0] as Transform3D).origin.y, p.z)
+					var half: Vector3 = (b[1] as Vector3) * 0.5 + Vector3(0.35, 0, 0.35)
+					if absf(local.x) < half.x and absf(local.z) < half.z:
+						blocked += 1
+						break
+	check(int(s["pieces"]) >= int(s["houses"]) and boxes.size() > 0 and blocked == 0, "%s: the rooms are furnished as Baghdad's (%d pieces in %d houses, %d solid, %d dropped off another house's way), none in the way of the %d places and ways in (%d)" % [name, s["pieces"], s["houses"], boxes.size(), s.get("dropped", 0), tried, blocked])
 
 
 ## The third-person camera by a house: with the player's back to an open house's wall it stays on

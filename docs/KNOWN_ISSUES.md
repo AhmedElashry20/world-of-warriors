@@ -17,3 +17,11 @@
   is shorter (27 m), not gone.
 - The vendors' goods are the Cairene district's own Blender models (fruit stand, seller's table);
   a Baghdad-only model would set the city apart more.
+- Inside a Baghdad room the view still draws 97-134 batches and 0.42-0.69 M triangles: the 100 m
+  ground and wall chunks are not hidden by the room's walls (their boxes reach past them). Smaller
+  chunks, or an occluder for the room's ceiling, would cut more; shared code, not done.
+- Open-house occluders are Baghdad's only (a style check in CityMap); every city's open houses
+  could take them. Proposed to the lead.
+- Every city's furniture (_furniture_meshes) is drawn to 45 m in 100 m squares, measured to the
+  square's middle: a house near a square's edge can show bare rooms from inside. Baghdad's now
+  uses 20 m squares; the others are unchanged.

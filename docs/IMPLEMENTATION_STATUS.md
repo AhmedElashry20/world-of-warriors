@@ -18,5 +18,11 @@ software renderer in the cloud: it moves ±20% between identical runs, so it is 
 | Bots using the new cover in a match | NOT VERIFIED | the bots' cover search reads the physics, so it should find them; not watched in a match |
 | On the owner's phone (Tecno, low tier) | NOT VERIFIED | needs an APK from the lead |
 
+| Open houses' outer walls as occluders, the doorway left open (CityMap._occluder_open; Baghdad only for now) | IMPLEMENTED | 5 views from inside rooms: 155 → 111 draw calls on average (122-179 → 97-134), primitives 658k → 561k, render ms 172 → 139; Mutanabbi 190 → 158, its books 197 → 138; street views 157.5 → 148.4 draw calls on average, primitives -4% |
+| Baghdad rooms (styles/baghdadi_home.gd): cement tiles, oil paint to 1.1 m, ceiling fan, wardrobe / TV stand and set / fridge / glass cabinet (solid, server too), doshak on the walls left, a red carpet | IMPLEMENTED | 708 houses, 2,655 pieces (2 dropped where two outlines overlap); one mesh of two surfaces a 20 m square, drawn to 34 m, no shadows; render interiors_before_after.jpg |
+| Furniture clear of every bot place, loot place and way in | IMPLEMENTED | new city test: 0 of 11,266 points within a player's width of a piece |
+| Bots fighting round the indoor furniture | NOT VERIFIED | not watched in a match |
+| Rasheed's shops inside | NOT STARTED | they are shut shutters, not enterable; nothing to furnish yet |
+
 Tests: unit 708/710 (the 2 failures, test_fire_feel and test_settings_panel, fail on main 6084f26
-without these changes); Baghdad city tests 37/37.
+without these changes); Baghdad city tests 38/38 (one new: the rooms).
