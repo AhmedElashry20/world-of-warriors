@@ -2054,3 +2054,113 @@ static func _raised(st: SurfaceTool, wall: Vector3, right: Vector3, out: Vector3
 		wall + ob + right * (half + 0.05) + Vector3.UP * (gh + 0.16), wall + ob - right * (half + 0.05) + Vector3.UP * (gh + 0.16), out, boxc)
 	_quad(st, wall - right * (half + 0.05) + Vector3.UP * gh, wall + right * (half + 0.05) + Vector3.UP * gh,
 		wall + ob + right * (half + 0.05) + Vector3.UP * gh, wall + ob - right * (half + 0.05) + Vector3.UP * gh, Vector3.DOWN, boxc * 0.55)
+
+
+# --- The far city, leaner ------------------------------------------------------------------------
+
+## Baghdad's proxies (CityMap._proxies: each building as a plain prism past the detail distance) with
+## less in them (part 8, Dec 14): 36% of a street view's triangles down Mutanabbi Street on the low
+## tier were the proxies (288 of 792 thousand). Two cuts, neither seen from the street or the plane:
+## - each outline's corners that stand less than LEAN_CORNER off the line between their neighbours
+##   dropped (OSM's footprints of the old city have many, a few centimetres off a straight wall);
+## - a proxy's wall against a neighbour's wall (back to back, LEAN_GAP apart: both are inset
+##   PROXY_INSET) at least as tall and from as low left out: the old city is built wall to wall.
+## Into `chunks` (CityMap's SKY_SLICES SurfaceTools by slice); returns how many proxies.
+const LEAN_CORNER := 0.3
+const LEAN_GAP := 0.8
+static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, bay: float) -> int:
+	var items := []
+	var corners_in := 0
+	var corners_out := 0
+	for key: String in map._proxy_jobs:
+		var centre: Vector3 = map._proxy_centres.get(key, Vector3.INF)
+		if not centre.is_finite():
+			continue
+		for job: Array in map._proxy_jobs[key]:
+			var poly: PackedVector2Array = job[0]
+			if Geometry2D.is_polygon_clockwise(poly):
+				poly = poly.duplicate()
+				poly.reverse()
+			var best := PackedVector2Array()
+			for p: PackedVector2Array in Geometry2D.offset_polygon(poly, -CityMap.PROXY_INSET):
+				if absf(map._area(p)) > absf(map._area(best)):
+					best = p
+			if best.size() < 3:
+				continue
+			if Geometry2D.is_polygon_clockwise(best):
+				best.reverse()
+			corners_in += best.size()
+			best = _lean_ring(best)
+			corners_out += best.size()
+			var y1 := maxf(float(job[2]) - CityMap.PROXY_INSET, float(job[1]) + 0.5)
+			items.append([best, float(job[1]), y1, job[3], job[4], Vector2(centre.x, centre.z), centre.y])
+	# Every wall's middle in 1 m cells: [item, edge, middle, direction, length].
+	var cells := {}
+	for i in items.size():
+		var ring: PackedVector2Array = items[i][0]
+		for k in ring.size():
+			var a := ring[k]
+			var b := ring[(k + 1) % ring.size()]
+			var l := a.distance_to(b)
+			if l < 0.5:
+				continue
+			var m := (a + b) * 0.5
+			(cells.get_or_add(Vector2i(floori(m.x), floori(m.y)), []) as Array).append([i, k, m, (b - a) / l, l])
+	var hidden := {}
+	var walls := 0
+	var hid := 0
+	for cell: Vector2i in cells:
+		for e: Array in cells[cell]:
+			walls += 1
+			var me: Array = items[e[0]]
+			var found := false
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					for f: Array in cells.get(cell + Vector2i(dx, dz), []):
+						if f[0] == e[0] or (f[2] as Vector2).distance_to(e[2]) > LEAN_GAP or (f[3] as Vector2).dot(e[3]) > -0.97 \
+								or absf(float(f[4]) - float(e[4])) > 0.25 * maxf(float(f[4]), float(e[4])):
+							continue
+						var other: Array = items[f[0]]
+						if float(other[2]) >= float(me[2]) - 0.2 and float(other[1]) <= float(me[1]) + 0.2:
+							found = true
+							break
+					if found:
+						break
+				if found:
+					break
+			if found:
+				(hidden.get_or_add(e[0], {}) as Dictionary)[e[1]] = true
+				hid += 1
+	var made := 0
+	for i in items.size():
+		var it: Array = items[i]
+		var best: PackedVector2Array = it[0]
+		var key_s := posmod(floori((map._centroid(best).angle() + PI) / TAU * CityMap.SKY_SLICES), CityMap.SKY_SLICES)
+		if not chunks.has(key_s):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			chunks[key_s] = st
+		map._sky_prism(chunks[key_s], best, it[1], it[2], it[3], bay if it[4] else 0.0, CityMap.SKY_FLOOR, it[5], it[6], true, hidden.get(i, {}))
+		made += 1
+	map.set_meta("baghdad_lean_proxies", {"proxies": made, "corners": [corners_in, corners_out], "walls": walls, "hidden_walls": hid})
+	return made
+
+
+## `ring` (counter-clockwise) without the corners that stand less than LEAN_CORNER off the line
+## between their neighbours (again until none does), never under three.
+static func _lean_ring(ring: PackedVector2Array) -> PackedVector2Array:
+	var r := ring
+	var changed := true
+	while changed and r.size() > 3:
+		changed = false
+		for i in r.size():
+			var a := r[(i - 1 + r.size()) % r.size()]
+			var b := r[i]
+			var c := r[(i + 1) % r.size()]
+			var q := Geometry2D.get_closest_point_to_segment(b, a, c)
+			if q.distance_to(b) < LEAN_CORNER:
+				r = r.duplicate()
+				r.remove_at(i)
+				changed = true
+				break
+	return r

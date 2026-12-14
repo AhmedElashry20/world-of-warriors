@@ -38,3 +38,7 @@
   (shared with Bur Dubai and Deira), seen through a pane; the shops cannot be entered. The half-up
   shutters are drawn when the map loads and do not change with a quarter's mood (a hostile quarter's
   full shutter comes down in front of them).
+- Baghdad's far proxies (lean_proxies): most of Baghdad's footprints stand apart, so only 4% of the
+  proxies' walls are back to back; the plane views read 4 to 8 more draw calls in the runs after the
+  change (the proxies are the same 8 meshes with the same bounds: not explained, NOT VERIFIED as
+  theirs). Other cities' proxies are unchanged (proposal to the lead).
