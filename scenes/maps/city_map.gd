@@ -2054,7 +2054,8 @@ func _buildings() -> void:
 		if not server_only and not (style_modern and not enter and GulfStyle.curtain(b)):
 			# The windows, doors and the like are drawn later on worker threads (see
 			# _start_facades): about 9 of Cairo's 12 s of building.
-			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
+			var fc := DamasceneStyle.FACADE_CHUNK if String(data.get("style", "")) == "damascene" else CHUNK
+			var key_w := "%d_%d_w" % [floori(c.x / fc), floori(c.y / fc)]
 			if not _facade_jobs.has(key_w):
 				_facade_jobs[key_w] = []
 			(_facade_jobs[key_w] as Array).append([poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door,

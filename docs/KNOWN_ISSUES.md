@@ -21,3 +21,5 @@
 - **Open-ground barriers (Dec 14):** about 590 pairs in Amman and 630 in Beirut; the white barriers read faint on the overexposed ground, and a wide lot full of the same barrier can look repetitive. Not checked in a full match with bots (NOT VERIFIED); every pair stands at least the street's half width plus 3.2 m off its middle line.
 
 - Levant street paving and pavements stay bright in full sun: their tint is in city_map `_streets` (Baghdadi-only hook). Damascene hook proposed to the lead (2026-12-14). Phone look NOT VERIFIED.
+
+- Levant walls show long thin diagonal dark lines across a wall face in close views (Amman souq lane; visible on the old sandstone and the new limestone alike): they follow the wall mesh's triangle edges, so they come from the wall's mesh or building.gdshader (lead's files), not the texture. NOT VERIFIED which (2026-12-14).

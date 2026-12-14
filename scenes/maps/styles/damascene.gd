@@ -2658,6 +2658,13 @@ static func _segment_grid(map: CityMap) -> Dictionary:
 ## painted windows (the proxies) look the same in the shots. 120 m: 8-29% fewer triangles and
 ## 7-29 fewer draw calls down Damascus's and Beirut's streets (Dec 14, docs reports part 4).
 const FACADE_REACH := 120.0
+## The Levant's facades (windows, shutters, balconies) in 50 m squares, not the city's 100 m: their
+## reach and their shadows' reach are measured to a square's middle, so a 100 m square drew all its
+## windows and their shadows from up to 70 m past the reach, or none of them 70 m short of it.
+## Emir Bechir's street view 1.04 million triangles to 0.71, Amman's King Ghazi 0.78 to 0.66,
+## Midhat 0.68 to 0.51, every view measured 2-32% fewer; draw calls -7 to +29 (docs reports
+## part 8, Dec 14).
+const FACADE_CHUNK := 50.0
 static func facade_reach(d: float) -> float:
 	return FACADE_REACH if d <= 0.0 else minf(d, FACADE_REACH)
 

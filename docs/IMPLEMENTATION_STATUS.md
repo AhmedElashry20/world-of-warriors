@@ -81,3 +81,9 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
 - Status: IMPLEMENTED (tests below). DamasceneStyle.materials returns ground_tint Color(0.74,0.69,0.61) and ground_sand 0.2 for damascus, amman, beirut.
 - Bottom-of-frame ground luminance: Amman open_lot 208→186, cover_plaza 205→202; Beirut cover_parlement 175→162, open_downtown 209→186. Draw calls and primitives unchanged.
 - Report: world-of-warriors-docs/reports/damascene-phase3-part7.md
+
+### Levant facades in 50 m squares (district/damascene-5, 2026-12-14)
+- Status: IMPLEMENTED, tests run_tests 714/0, city tests 549/0. DamasceneStyle.FACADE_CHUNK 50 m (city CHUNK 100 m) via a one-line hook at city_map key_w.
+- Street views, primitives before→after: Beirut emir_bechir 1044k→712k, foch 876k→743k, banques 644k→573k, capucins 470k→459k; Damascus midhat 680k→508k, hamidiyya 642k→557k; Amman king_ghazi 781k→662k, souq 669k→595k. Draw calls -7 to +29 (max 319). Shots identical.
+- Rejected: balcony iron out of the shadow copies (-12%, needs a second vertex buffer per chunk; reading the mesh back cost 1.4 s), single-sided balcony bars (-6%), 60 m and 70 m squares.
+- Report: world-of-warriors-docs/reports/damascene-phase3-part8.md
