@@ -1033,3 +1033,39 @@ Tests: unit 770, 0 failed (new `test_a_drainpipe_goes_round_it`); city 549 check
 |---|---|
 | Pipes, cable and lanterns go round the overhangs | TESTING (cloud), NOT VERIFIED on phone |
 
+## Maghrebi district part 21: the squares paved in grey stone, not sand (2026-12-14)
+
+Algiers' Place des Martyrs read as a yellow desert: part 8's large slabs (the sandstone set, tinted warm, with drifted
+sand over it) are yellow-brown, and the footpaths OpenStreetMap draws across the square cut strips out of it
+down to the bare sand, with whole three-metre cells left out where a strip would have left a hole. Now:
+- the slabs are tinted to a warm light grey limestone (`SQUARE_GREY`; the set's mean colour's blue 0.79 of its
+  red, was 0.44), a little darker so it is not blown out in the sun, with less sand (`SQUARE_SAND` 0.05, was 0.15);
+- a square is cut by its car roads only (`_car_segments`: not THROUGH_KINDS), and a cell a strip would hole is
+  laid whole. Car parks are as before.
+`WOW_OLD_SQUARE_TONE=1`: part 8's squares.
+
+Measurements (cloud, 1280x720, low tier, software GL; draw-call noise up to 16, primitives about 10k):
+
+| View | Before | After |
+|---|---|---|
+| Algiers martyrs | 253 dc / 553k | 261 dc / 561k |
+| Algiers martyrs2 | 212 dc / 488k | 204 dc / 479k |
+| Algiers martyrs3 | 237 dc / 486k | 241 dc / 493k |
+| Algiers bouzrima | 184 dc / 587k | 172 dc / 577k |
+| Algiers casbah_lane | 131 dc / 559k | 139 dc / 562k |
+| Algiers victory | 188 dc / 374k | 188 dc / 374k |
+| Tripoli square_open | 186 dc / 469k | 179 dc / 455k |
+| Tripoli decumanus | 144 dc / 466k | 148 dc / 468k |
+| Tripoli blvd_kiosk | 243 dc / 521k | 223 dc / 496k |
+| Tripoli road_a | 214 dc / 568k | 194 dc / 543k |
+| Tripoli medina_lane | 175 dc / 465k | 180 dc / 467k |
+
+Render: `renders/algiers/algiers_phase3_square_paving_before_after.jpg` (Place des Martyrs from two sides, before
+left).
+
+Tests: unit 772, 0 failed (new `test_maghrebi_squares`, 2 tests); city 549 checks, 0 failed.
+
+| Item | Status |
+|---|---|
+| Squares in grey stone, not cut by footpaths | TESTING (cloud), NOT VERIFIED on phone |
+

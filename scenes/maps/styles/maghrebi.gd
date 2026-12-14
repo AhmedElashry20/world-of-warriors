@@ -2648,7 +2648,28 @@ static var _old_plazas := OS.get_environment("WOW_OLD_PLAZAS") == "1"
 const SQUARE_SET := "large_sandstone_blocks_01"
 const SQUARE_METRES := 3.0
 const SQUARE_TINT := Color(0.96, 0.92, 0.86)
+## The slabs' tone (part 21): the sandstone set's yellow-brown taken to the light grey limestone of
+## both Martyrs' Squares, and less drifted sand on them. `WOW_OLD_SQUARE_TONE=1`: part 8's.
+const SQUARE_GREY := Color(0.68, 0.78, 1.08)
+const SQUARE_SAND := 0.05
+static var _old_square_tone := OS.get_environment("WOW_OLD_SQUARE_TONE") == "1"
 static var _old_squares := OS.get_environment("WOW_OLD_SQUARES") == "1"
+
+
+## The car roads' segments within `reach` of `centre` ([a, b, width]): not THROUGH_KINDS.
+static func _car_segments(map: CityMap, centre: Vector2, reach: float) -> Array:
+	var out: Array = []
+	for st: Dictionary in map.data["streets"]:
+		if String(st["kind"]) in THROUGH_KINDS:
+			continue
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(centre) > reach and b.distance_to(centre) > reach:
+				continue
+			out.append([a, b, float(st["width"])])
+	return out
 
 
 ## The squares and car parks: [kind ("square" or "parking"), outline, bounds, name]. Read once a map.
@@ -2779,6 +2800,9 @@ static func lot_bays(map: CityMap) -> Array:
 ## furniture (to its shorter distance).
 static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: Dictionary) -> void:
 	var cells := _seg_cells(segs)
+	# (A square is cut by its car roads only: the footpaths OpenStreetMap draws across it are its own
+	# paving, and were strips of bare sand over it; part 21. `WOW_OLD_SQUARE_TONE=1`: all cut.)
+	var road_cells := cells if _old_square_tone else _seg_cells(_car_segments(map, map._play_centre, map.area_half * 1.5 + 80.0))
 	var reach := map.area_half + PLAZA_FAR
 	var ctr: Vector2 = map._play_centre
 	var c := PLAZA_CELL
@@ -2809,7 +2833,8 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 				var pieces: Array = [cell] if inside else Geometry2D.intersect_polygons(cell, poly)
 				# The streets through it cut out (each segment's strip, squared off past its ends).
 				var holed := false
-				for sg: Array in cells.get(Vector2i(floori(mid.x / SEG_CELL), floori(mid.y / SEG_CELL)), []):
+				var uncut := pieces
+				for sg: Array in (cells if lot else road_cells).get(Vector2i(floori(mid.x / SEG_CELL), floori(mid.y / SEG_CELL)), []):
 					var a: Vector2 = sg[0]
 					var b: Vector2 = sg[1]
 					var hw := float(sg[2]) * 0.5
@@ -2830,6 +2855,11 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 								holed = true
 							next.append(r)
 					pieces = next
+				# (A square's cell that a strip would leave with a hole in it is laid whole: it was left
+				# out, a three-metre patch of sand. Part 8's squares, and a car park's, leave it out.)
+				if holed and not lot and not _old_square_tone:
+					pieces = uncut
+					holed = false
 				if holed or pieces.is_empty():
 					continue
 				var st: SurfaceTool = null
@@ -2851,7 +2881,8 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 						_flat_tri(map, st, pc[idx[i]], pc[idx[i + 1]], pc[idx[i + 2]], PLAZA_Y, Color.WHITE)
 			x += c
 	if not squares.is_empty():
-		var slabs := MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_TINT, 0.15, 0.3, Color(0.3, 0.27, 0.23), 0.5)
+		var slabs := MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_TINT, 0.15, 0.3, Color(0.3, 0.27, 0.23), 0.5) if _old_square_tone \
+				else MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_GREY, SQUARE_SAND, 0.3, Color(0.27, 0.26, 0.24), 0.5)
 		var sq_far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
 		for key: Vector2i in squares:
 			var mi := MeshInstance3D.new()
