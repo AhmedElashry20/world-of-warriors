@@ -17,6 +17,8 @@ const RING_STROKE := 0.1
 static var _img: Image
 static var _tex: ImageTexture
 static var _used := 0
+## Wide cells (two cells side by side) taken from the sheet's end (part 56).
+static var _wide := 0
 static var _got := {}
 
 
@@ -34,6 +36,54 @@ static func icon(path: String) -> Texture2D:
 		_got[path] = tex
 	return _got[path]
 
+
+
+## A wide picture (the weapons, 512 across) on the sheet, in two cells side by side taken from
+## the sheet's end (part 56): scaled to fit 252 px across, more than the weapon bar draws it
+## (110 px at 720 high, 165 at 1080). Null where there is no such file; the picture itself when
+## the sheet is full.
+static func wide(path: String) -> Texture2D:
+	var key := "wide/" + path
+	if _got.has(key):
+		return _got[key]
+	if not ResourceLoader.exists(path):
+		_got[key] = null
+		return null
+	var tex: Texture2D = load(path)
+	var img := tex.get_image() if tex else null
+	var a: AtlasTexture = null
+	if img:
+		if img.is_compressed():
+			img.decompress()
+		img = img.duplicate() as Image
+		img.convert(Image.FORMAT_RGBA8)
+		a = _add_wide(img)
+	_got[key] = a if a else tex
+	return _got[key]
+
+
+static func _add_wide(img: Image) -> AtlasTexture:
+	var per_row := SIDE / CELL
+	var start := per_row * per_row - 2 * (_wide + 1)
+	if start < _used:
+		return null
+	var most := Vector2(CELL * 2 - 4, CELL - 4)
+	var k := minf(1.0, minf(most.x / img.get_width(), most.y / img.get_height()))
+	if k < 1.0:
+		img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	if _img == null:
+		_img = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	var at := Vector2i((start % per_row) * CELL, (start / per_row) * CELL) + Vector2i(2, 2)
+	_img.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), at)
+	_wide += 1
+	if _tex == null:
+		_tex = ImageTexture.create_from_image(_img)
+	else:
+		_tex.update(_img)
+	var a := AtlasTexture.new()
+	a.atlas = _tex
+	a.region = Rect2(at, img.get_size())
+	return a
 
 ## A white disc with a soft edge, on the sheet (part 52): drawn tinted in place of draw_circle,
 ## whose every disc is a draw call of its own on the phone, while pictures from one sheet go
@@ -146,7 +196,7 @@ static func _add(tex: Texture2D) -> AtlasTexture:
 
 static func _add_image(img: Image) -> AtlasTexture:
 	var per_row := SIDE / CELL
-	if _used >= per_row * per_row:
+	if _used >= per_row * per_row - 2 * _wide:
 		return null
 	var most := float(CELL - 4)
 	var k := minf(1.0, most / float(maxi(img.get_width(), img.get_height())))

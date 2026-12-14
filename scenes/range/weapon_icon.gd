@@ -102,6 +102,15 @@ static func picture(id: String, colour := false) -> Texture2D:
 	return _pictures[key]
 
 
+
+## The light-grey picture on the HUD's shared sheet (part 56), for the HUD's small draws (the
+## weapon bar, the nearby list) to go down with the other pictures; the picture itself where the
+## sheet can't take it, null where there is none.
+static func small(id: String) -> Texture2D:
+	if picture(id) == null:
+		return null
+	return IconAtlas.wide("res://assets/ui/weapons/%s.png" % id)
+
 ## Where a picture sits inside `rect`: as large as fits, centred, its shape kept.
 static func fit(tex: Texture2D, rect: Rect2) -> Rect2:
 	var k := minf(rect.size.x / tex.get_width(), rect.size.y / tex.get_height())
