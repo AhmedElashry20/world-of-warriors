@@ -2279,7 +2279,7 @@ static func _name_places(data: Dictionary, buildings: Array) -> void:
 
 const FOOT_H := 0.32
 const FOOT_DEEP := 0.07
-const FOOT_COL := Color(0.4, 0.35, 0.28)
+const FOOT_COL := Color(0.46, 0.43, 0.38)
 const STREET_LAMP_Y := 3.05
 const STREET_LAMP_SHARE := 3          # a lamp on one wall in STREET_LAMP_SHARE (not a door's wall)
 const STREET_LAMP_MIN := 6.0
