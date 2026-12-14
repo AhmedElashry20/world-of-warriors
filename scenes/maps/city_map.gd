@@ -8407,6 +8407,9 @@ func _clutter() -> void:
 					solid += 1
 	var cover_picks := {}
 	var cover := _square_cover(cover_picks, body)
+	# (Riyadh's open ground that the grid left bare: scenes/maps/styles/riyadh_city.gd fill_cover.)
+	if String(data.get("style", "")) == "najdi":
+		cover += load("res://scenes/maps/styles/riyadh_city.gd").fill_cover(self, cover_picks, body)
 	props["cover"] = cover
 	solid += cover
 	var count := 0
