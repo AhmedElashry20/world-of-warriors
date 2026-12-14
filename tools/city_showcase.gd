@@ -62,6 +62,49 @@ func _run() -> void:
 		await _shot("preview")
 		get_tree().quit()
 		return
+	# The loading screen's picture (--wow-city-loading): no HUD, a camera 12 to 20 m up at street
+	# points near the district's landmarks, looking at them over the roofs, with the world's own air
+	# (loading_0.png ... loading_3.png; the best one is kept as assets/ui/art/map_<city>.jpg).
+	if GameState.cli.has("city-loading"):
+		for layer in r.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		if hud:
+			hud.visible = false
+		var lc := Camera3D.new()
+		lc.far = 3000.0
+		lc.near = 0.2
+		lc.fov = 62.0
+		add_child(lc)
+		lc.current = true
+		var targets: Array[Vector2] = []
+		for b: Dictionary in city.data["buildings"]:
+			var kind := String(b["kind"])
+			if kind in ["fort", "mosque"] or String(b.get("name", "")) != "":
+				targets.append(CityMap._centroid(CityMap._poly(b["poly"])))
+		for g: Dictionary in city.data["gates"]:
+			targets.append(Vector2(g["at"][0], g["at"][1]))
+		if targets.is_empty():
+			targets.append(Vector2.ZERO)
+		var made := 0
+		for k in targets.size():
+			if made >= 4:
+				break
+			var at: Vector2 = targets[(k * 7) % targets.size()]
+			var from := Vector3.INF
+			for w in city.waypoints:
+				var d := Vector2(w.x, w.z).distance_to(at)
+				if d > 45.0 and d < 110.0 and (from == Vector3.INF or absf(d - 70.0) < absf(Vector2(from.x, from.z).distance_to(at) - 70.0)):
+					from = w
+			if from == Vector3.INF:
+				continue
+			lc.global_position = from + Vector3(0, 12.0 + 3.0 * (made % 3), 0)
+			lc.look_at(Vector3(at.x, 7.0, at.y))
+			await _wait(1.2)
+			await _shot("loading_%d" % made)
+			made += 1
+		print("CITY SHOTS: %d loading views" % made)
+		get_tree().quit()
+		return
 	await _wait(0.5)
 	var size: Array = city.data["size"]
 	var half := Vector2(size[0], size[1]) * 0.5

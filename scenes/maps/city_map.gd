@@ -403,6 +403,13 @@ func _start_facades() -> void:
 	_facade_task = WorkerThreadPool.add_group_task(_facades_for, _facade_keys.size(), -1, true, "facades")
 
 
+## How many of the facades' chunks are made (0..1), while they are being made.
+func facades_progress() -> float:
+	if _facade_task < 0 or _facade_keys.is_empty():
+		return 1.0 if not facades_pending else 0.0
+	return float(WorkerThreadPool.get_group_processed_element_count(_facade_task)) / _facade_keys.size()
+
+
 ## Worker thread: one chunk's facades, as mesh arrays (no scene or renderer calls here).
 func _facades_for(i: int) -> void:
 	var sw := SurfaceTool.new()

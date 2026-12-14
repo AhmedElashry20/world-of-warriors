@@ -847,36 +847,35 @@ func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 		_fx.play_ui(sound, volume_db)
 
 
-## A city district takes seconds to build (Cairo: about 6 s on this Mac): its name on a dark
-## screen first, drawn before the build starts. Nothing on a dedicated server or without a UI.
+## A city district takes seconds to build (Cairo: about 6 s on this Mac): the same screen as the
+## loading before it (LoadingView: the city's picture and the thin line, on from where it was), up
+## before the build starts. Nothing on a dedicated server or without a UI.
+var _loading_view: LoadingView
+
+
 func _loading_screen() -> void:
 	if not (map_name in CityMap.CITIES) or is_server_only() or not ui_enabled:
 		return
-	var data := CityMap.load_data(map_name)
 	_loading = CanvasLayer.new()
 	_loading.layer = 100
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.06, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading.add_child(bg)
-	# The same picture as the loading screen before it (a story mission's city's, else the owner's).
-	var art := OwnerArt.cover(String(GameState.loading_lines.get("art", OwnerArt.LOADING)))
-	if art:
-		_loading.add_child(art)
-		_loading.add_child(OwnerArt.shade(0.75))
-	var label := Label.new()
-	var arabic := TranslationServer.get_locale().begins_with("ar")
-	var place := "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")] if arabic else "%s — %s" % [data.get("city", ""), data.get("district", "")]
-	label.text = Loc.fmt("range.loading_map", {"map": place})
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.theme = UITheme.get_theme()
-	label.theme_type_variation = &"Title"
-	_loading.add_child(label)
+	var lines: Dictionary = GameState.loading_lines
+	var place := String(lines.get("place", ""))
+	if place == "" or String(lines.get("map", map_name)) != map_name:
+		place = LoadingView.city_place(map_name)
+	_loading_view = LoadingView.make(LoadingView.picture_for(map_name, String(lines.get("art", ""))), place, String(lines.get("mode", "")))
+	_loading_view.shown = maxf(GameState.loading_shown, LoadingView.SCENE_SHARE * 0.5)
+	_loading_view.progress = LoadingView.SCENE_SHARE
+	_loading.add_child(_loading_view)
 	add_child(_loading)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+
+## The line's real progress while the district is finished: its facades on worker threads (to 0.9),
+## then the look round (to 0.97).
+func _loading_progress(p: float) -> void:
+	if _loading_view and is_instance_valid(_loading_view):
+		_loading_view.progress = maxf(_loading_view.progress, p)
 
 
 func _hide_loading() -> void:
@@ -884,17 +883,31 @@ func _hide_loading() -> void:
 	# they are there; the game goes on underneath, answering the server.
 	var district := map as CityMap
 	if _loading and district and district.facades_pending:
+		_loading_progress(0.55)
 		if not district.facades_done.is_connected(_hide_loading):
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
+			_follow_facades(district)
 		return
 	if _loading:
+		_loading_progress(0.9)
 		# The ground grid for the surface underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
 		if map is CityMap and roads == null:
 			roads = (map as CityMap).ground_grid()
 		await _warm_view()
 	if _loading:
+		# The line full for a moment, then the match.
+		_loading_progress(1.0)
+		await RenderingServer.frame_post_draw
 		_loading.queue_free()
 		_loading = null
+		_loading_view = null
+
+
+## The facades' share of the line: 0.55 to 0.9 as their chunks are made.
+func _follow_facades(district: CityMap) -> void:
+	while _loading and district.facades_pending and is_inside_tree():
+		_loading_progress(0.55 + 0.35 * district.facades_progress())
+		await get_tree().process_frame
 
 
 ## Behind the loading screen, a look round from where play starts (WARM_TURNS ways, two frames
