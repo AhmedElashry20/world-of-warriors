@@ -177,6 +177,7 @@ Each area appends its own section; nothing here is rewritten by another area.
 | M6 | The street-tree crowns have no leaf texture (plain colour, smooth shading): a textured try came out pale grey because of the winding, fixed by `_leafy`; the texture was not tried again | OPEN (look) | commit bf81917 notes |
 | M7 | Boulevard pavements in front of shop rows still run up to 54 m (Tripoli) and 96 m (Algiers) with no cover but doorways: planters are kept off doors | OPEN (design) | `blvd_gap_max_m` in `SPOT seafront`, part 2 |
 | M8 | Boulevards are long straight views above 1 m: planters hide a crouching player but break no standing sightline | OPEN | part 2 screenshots `algiers_phase3_cover_boulevard` |
+| M9 | Algiers' Casbah stepped lanes (about 2 m wide, doors every few metres) still run up to 52 m with no cover piece (3 runs over 40 m): no stand or barrier fits between the doors | OPEN (design) | `test_maghrebi_cover`, part 3 |
 
 Each team part adds its own section; append, don't rewrite.
 

@@ -376,6 +376,10 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "maghrebi":
 		props["seafront"] = MaghrebiStyle.seafront(self)
 		_build_lap("maghrebi_seafront")
+		# (Its long open lanes and streets: a fruit stand or a pair of road barriers, as the Levant's.)
+		if not MaghrebiStyle._old_cover and not MaghrebiStyle._old_streets:
+			props["street_cover"] = MaghrebiStyle.street_cover(self)
+			_build_lap("maghrebi_street_cover")
 	# (Downtown Cairo's ground floors: goods, ahwas, bins, taxis and microbuses: styles/cairene.gd.)
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)

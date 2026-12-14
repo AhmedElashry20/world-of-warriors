@@ -120,6 +120,10 @@ const VIEWS := {
 		["seawall2", "point", "", [380.0, 1.7, -656.0, 440.0, 1.7, -705.0]],
 		["seawall_rocks", "point", "", [262.0, 3.0, -738.0, 300.0, 1.0, -690.0]],
 		["seawall_nest", "point", "", [321.68, 1.7, -655.2, 326.5, 0.4, -663.7]],
+		# (Martyrs' Square by the castle: the widest open ground in the fighting area.)
+		["square_open", "point", "", [300.0, 3.0, -560.0, 360.0, 1.0, -490.0]],
+		["square_air", "point", "", [250.0, 70.0, -600.0, 360.0, 0.0, -500.0]],
+		["street_fruit", "point", "", [299.5, 1.7, -366.2, 308.5, 0.5, -362.1]],
 		["harbour", "point", "", [430.0, 1.7, -560.0, 380.0, 1.7, -505.0]],
 		["harbour_boats", "point", "", [468.0, 2.2, -549.0, 505.0, 1.0, -515.0]],
 	],
@@ -128,6 +132,8 @@ const VIEWS := {
 		# (Along two boulevards' pavements, past their planters.)
 		["blvd_a", "point", "", [500.4, 1.7, -1.09, 501.6, 1.0, 22.88]],
 		["blvd_b", "point", "", [-6.62, 1.7, 142.89, -4.87, 1.0, 166.83]],
+		["street_lane", "point", "", [473.0, 1.7, 9.8, 464.2, 0.5, 13.7]],
+		["square_open", "point", "", [530.0, 3.0, -110.0, 560.0, 1.0, -80.0]],
 		["plane_low", "plane", "", [420.0, 260.0]],
 		["plane_drop", "plane", "", [160.0, 200.0]],
 		["hamidouche", "street", "نهج سيدي إدريس حميدوش", 0.5],

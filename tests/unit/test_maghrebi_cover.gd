@@ -1,0 +1,37 @@
+extends TestCase
+## Tripoli and Algiers (the maghrebi style): no long open run along a street with nothing solid in
+## reach (styles/maghrebi.gd street_cover, measured as tools/maps/levant_cover_audit.gd measures
+## it); the corniche and the boulevards never long without cover (seafront's own counts); and every
+## piece set for it out of the houses, off the fighting-free places and the streets' middle lines.
+
+const Audit := preload("res://tools/maps/levant_cover_audit.gd")
+## Before (Dec 14): Tripoli 300 m, Algiers 146 m. After: 34 m and 52 m (the Casbah's narrowest
+## lanes, where doors stand too close for a piece, are the longest left).
+const LONGEST := {"tripoli": 40.0, "algiers": 60.0}
+
+
+func test_no_long_open_runs() -> void:
+	for city: String in LONGEST:
+		var c := CityMap.new()
+		c.build(city, true)
+		var made: PackedVector2Array = c.get_meta("maghrebi_cover", PackedVector2Array())
+		check(made.size() > 20, "%s: street cover pieces set (%d)" % [city, made.size()])
+		var runs: Array = Audit.runs(c)
+		var longest: float = runs[0][0] if not runs.is_empty() else 0.0
+		check(longest <= LONGEST[city], "%s: the longest open run is %.0f m (at most %.0f)" % [city, longest, LONGEST[city]])
+		var bad := 0
+		for p in made:
+			if c._in_building(p) or c.in_no_combat(Vector3(p.x, 0.0, p.y)) or c._near_street_line(p, 1.2):
+				bad += 1
+		check(bad == 0, "%s: no street piece in a house, a closed place or on a street's middle line (%d)" % [city, bad])
+		var sea: Dictionary = c.props.get("seafront", {})
+		check(float(sea.get("open_run_max_m", 0.0)) <= 12.0, "%s: the corniche's longest open stretch %.0f m (at most 12)" % [city, float(sea.get("open_run_max_m", 0.0))])
+		check(float(sea.get("blvd_gap_mean_m", 0.0)) <= 20.0, "%s: a boulevard pavement's mean open stretch %.1f m (at most 20)" % [city, float(sea.get("blvd_gap_mean_m", 0.0))])
+		var squares := int(sea.get("square_planters", 0)) + int(sea.get("square_nests", 0))
+		check(squares > 0, "%s: cover on the open squares (%d)" % [city, squares])
+		bad = 0
+		for p: Vector2 in c.cover_spots:
+			if c._in_building(p) or c.in_no_combat(Vector3(p.x, 0.0, p.y)):
+				bad += 1
+		check(bad == 0, "%s: no cover spot in a house or a closed place (%d)" % [city, bad])
+		c.free()
