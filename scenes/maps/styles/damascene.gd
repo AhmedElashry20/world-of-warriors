@@ -2548,7 +2548,9 @@ static func street_cover(map: CityMap) -> Dictionary:
 					run = 0.0
 					break
 	map.set_meta("levant_cover", made)
-	var counts := {"fruit_stands": fruits.size(), "barriers": jerseys.size() / 2}
+	_open_ground_cover(map, grid, add, body, jerseys)
+	var counts := {"fruit_stands": fruits.size(), "barriers": jerseys.size() / 2,
+		"open_groups": int(map.get_meta("levant_open_cover", PackedVector2Array()).size())}
 	if map.server_only:
 		return counts
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
@@ -2673,3 +2675,132 @@ static func near_facade_shadows(map: CityMap) -> int:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		made += 1
 	return made
+
+
+
+## Cover on the open ground: the squares, lots and wide crossings the city's own square cover
+## (CityMap._square_cover, one grid spot in three) leaves bare. Beirut's downtown had patches of
+## 13,000-15,000 m2 and Amman's one of 41,000 m2 with nothing solid within 10 m of a player
+## (tools/maps/levant_open_ground_audit.gd, Dec 14). Every OPEN_STEP metres in the fighting area,
+## where a place is still open (no solid cover within OPEN_REACH, no wall within OPEN_WALL), a pair
+## of concrete road barriers is set down, drawn with the street cover's (the city's mixed groups,
+## five models, cost up to 45 more draw calls a street view, Dec 14), clear of every street's carriageway and middle line (the cars' lanes and the bots' ways), of
+## doorways, props, cars, houses and the fighting-free places. Solid on the server too, the same on
+## every machine (by the place's hash). Adds the barriers' transforms to `jerseys`.
+const OPEN_STEP := 4.0
+const OPEN_REACH := 10.0
+const OPEN_WALL := 6.0
+## How far a group's pieces reach from its spot, and the room kept past a carriageway's edge.
+const OPEN_GROUP_R := 2.2
+const OPEN_KERB := 1.0
+const OPEN_GROUP := {"pieces": [-0.78, 0.78], "boxes": [[0.0, 0.55, 0.0, 3.1, 1.1, 0.6]]}
+static func _open_ground_cover(map: CityMap, grid: Dictionary, add: Callable, body: StaticBody3D, jerseys: Array[Transform3D]) -> void:
+	var made := PackedVector2Array()
+	var segs := _wide_segment_grid(map)
+	var lo := map.play_centre() - map.play_half()
+	var n := Vector2i(ceili(map.play_half().x * 2.0 / OPEN_STEP), ceili(map.play_half().y * 2.0 / OPEN_STEP))
+	for ix in n.x:
+		for iz in n.y:
+			var c := lo + Vector2(ix + 0.5, iz + 0.5) * OPEN_STEP
+			if _near_cover(grid, c, OPEN_REACH) or not _open_place(map, c):
+				continue
+			var h := hash(Vector2i(roundi(c.x), roundi(c.y)))
+			var spot := c + Vector2(float(h % 200) / 100.0 - 1.0, float((h / 200) % 200) / 100.0 - 1.0)
+			var turn := float(posmod(h / 11, 628)) / 100.0
+			var group: Dictionary = OPEN_GROUP
+			if not _group_fits(map, segs, spot, turn, group):
+				continue
+			var basis := Basis(Vector3.UP, turn)
+			for x: float in group["pieces"]:
+				jerseys.append(Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(x, 0.0, 0.0)))
+			for bx: Array in group["boxes"]:
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(bx[3], bx[4], bx[5])
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+				body.add_child(col)
+			map._prop_spots.append(spot)
+			map.clutter_spots.append([spot, true])
+			map.cover_spots.append(spot)
+			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					var k2 := key + Vector2i(gx, gz)
+					if not map._props_grid.has(k2):
+						map._props_grid[k2] = []
+					(map._props_grid[k2] as Array).append(spot)
+			add.call(spot)
+			made.append(spot)
+	map.set_meta("levant_open_cover", made)
+
+
+## Anything solid within r of p (the cover grid's 8 m squares).
+static func _near_cover(grid: Dictionary, p: Vector2, r: float) -> bool:
+	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+	var span := ceili(r / 8.0)
+	for gx in range(-span, span + 1):
+		for gz in range(-span, span + 1):
+			for q: Vector2 in grid.get(k + Vector2i(gx, gz), []):
+				if q.distance_to(p) < r:
+					return true
+	return false
+
+
+## Out of the houses and the fighting-free places, no wall within OPEN_WALL (eight ways round).
+static func _open_place(map: CityMap, p: Vector2) -> bool:
+	if map._in_building(p) or map.in_no_combat(Vector3(p.x, 0.0, p.y)):
+		return false
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var o := Vector2(cos(a), sin(a))
+		if map._in_building(p + o * OPEN_WALL * 0.5) or map._in_building(p + o * OPEN_WALL):
+			return false
+	return true
+
+
+## A cover group fits at spot: its corners out of the houses, cars and fighting-free places, off
+## every carriageway and middle line by OPEN_KERB, clear of doorways and other props.
+static func _group_fits(map: CityMap, segs: Dictionary, spot: Vector2, turn: float, group: Dictionary) -> bool:
+	var basis := Basis(Vector3.UP, turn)
+	for bx: Array in group["boxes"]:
+		var mid := basis * Vector3(bx[0], 0.0, bx[2])
+		for sx: float in [-0.5, 0.5]:
+			for sz: float in [-0.5, 0.5]:
+				var cr3 := Vector3(spot.x, 0.0, spot.y) + mid + basis * Vector3(float(bx[3]) * sx, 0.0, float(bx[5]) * sz)
+				var cr := Vector2(cr3.x, cr3.z)
+				if map._in_building(cr) or map._in_a_car(cr, 0.6) or map.in_no_combat(cr3):
+					return false
+	if map._door_distance(spot) < OPEN_GROUP_R + 1.5 or map._by_a_prop(spot, OPEN_GROUP_R + 0.6):
+		return false
+	var k := Vector2i(floori(spot.x / SEG_CELL), floori(spot.y / SEG_CELL))
+	for gx in range(-2, 3):
+		for gz in range(-2, 3):
+			for seg: Array in segs.get(k + Vector2i(gx, gz), []):
+				var q := Geometry2D.get_closest_point_to_segment(spot, seg[0], seg[1])
+				if q.distance_to(spot) < float(seg[2]) * 0.5 + OPEN_KERB + OPEN_GROUP_R:
+					return false
+	return true
+
+
+## Every street segment with its width, by the SEG_CELL squares it passes.
+static func _wide_segment_grid(map: CityMap) -> Dictionary:
+	var segs := {}
+	for st: Dictionary in map.data["streets"]:
+		var pts: Array = st["pts"]
+		var w := float(st.get("width", 4.0))
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var n := maxi(ceili(a.distance_to(b) / (SEG_CELL * 0.5)), 1)
+			var seen := {}
+			for j in n + 1:
+				var q := a.lerp(b, float(j) / n)
+				var key := Vector2i(floori(q.x / SEG_CELL), floori(q.y / SEG_CELL))
+				if seen.has(key):
+					continue
+				seen[key] = true
+				if not segs.has(key):
+					segs[key] = []
+				(segs[key] as Array).append([a, b, w])
+	return segs

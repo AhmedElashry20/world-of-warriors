@@ -68,3 +68,11 @@ State on Dec 14. Numbers are from tools/spot_shots.gd at Medium, gl_compatibilit
   - Beirut: foch 272/1190k → 274/868k; capucins 305/643k → 283/496k; banques 315/729k → 301/649k; emir_bechir 266/1112k → 265/1044k.
   - Damascus: via_recta 153/535k → 151/484k; roofs 223/739k → 224/653k; hamidiyya 220/682k → 219/641k.
   - Turning the openings' shadows off entirely saved 27-38% but lost the balconies' shadows on sunlit walls: rejected.
+| Cover on open ground (squares, lots, wide crossings): a pair of concrete barriers wherever nothing solid stood within 10 m (`DamasceneStyle._open_ground_cover`) | IMPLEMENTED, TESTING |
+
+- Open ground with nothing solid within 10 m (`tools/maps/levant_open_ground_audit.gd`, test `test_levant_open_ground`):
+  - Damascus 23,344 → 2,336 m2, largest patch 1,568 → 112 m2.
+  - Amman 67,408 → 6,240 m2, largest 40,976 → 304 m2.
+  - Beirut 86,800 → 14,736 m2, largest 14,880 → 736 m2.
+- About 590 barrier pairs in Amman and 630 in Beirut, drawn with the street cover's barriers: -19 to +17 draw calls a view, street-view maximum 302. Mixed groups (sandbags, crates, barrels) cost up to +45 draw calls and were not used.
+- Facade shadow reach 60 m and 75 m were measured (emir_bechir 1.04M → 0.70M and 0.89M) and rejected: a building just across a chunk corner loses its shadows. 90 m stays.
