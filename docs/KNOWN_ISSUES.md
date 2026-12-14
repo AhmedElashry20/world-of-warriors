@@ -131,7 +131,7 @@ Each area appends its own section; nothing here is rewritten by another area.
 - No phone frame-time numbers from this side (software GL in the cloud); the owner's device numbers are needed for the real before/after.
 
 ## UI (feature/ui)
-- Lobby: the third squad "+" sits over the sandbags on the left; to move in the next pass.
+- (Fixed in part 41: the sandbags moved clear of the third squad "+".)
 - assets/ui/intro (58 MB of video) is no longer played but still in the export; leaving it out needs Ahmed's yes.
 - Phone checks NOT VERIFIED for parts 38–40 (no APK built since).
 - (Fixed: the audio test failures were LFS files not pulled locally.)
