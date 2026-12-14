@@ -75,6 +75,12 @@ func _run() -> void:
 			print("DRAW line: %d soldiers from 8 to %d m" % [_line.size(), 8 + 5 * (i - 1)])
 		for i in 30:
 			await get_tree().process_frame
+	# (--wow-draw-hud: the screen's own parts instead, each hidden in turn, two levels down from
+	# every CanvasLayer, for the 2D draw calls the HUD costs over the 3D view.)
+	if GameState.cli.has("draw-hud"):
+		await _hud_rows(r)
+		get_tree().quit()
+		return
 	var kinds := {}
 	for gi in r.find_children("*", "GeometryInstance3D", true, false):
 		var g := gi as GeometryInstance3D
@@ -87,6 +93,10 @@ func _run() -> void:
 	var base := await _sample()
 	_census(kinds)
 	print("DRAW %s: all %d draw calls, %d objects, %dk primitives (%d kinds)" % [_where, base[0], base[1], base[2] / 1000, kinds.size()])
+	# (--wow-draw-base: that line alone, for comparing tiers or builds quickly.)
+	if GameState.cli.has("draw-base"):
+		get_tree().quit()
+		return
 	var rows: Array = []
 	for k: String in kinds:
 		# (Things come and go in a match: those freed since the count are left out.)
@@ -188,3 +198,62 @@ func _census(kinds: Dictionary) -> void:
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
 	for row: Array in rows.slice(0, 40):
 		print("DRAW census %s | %d nodes | %d in view" % row)
+
+
+## Each CanvasItem a level or two under a CanvasLayer of the match, hidden in turn, with the draw
+## calls the frame lost (the 3D view stands still: the player is held where _run put him).
+func _hud_rows(r: Node) -> void:
+	var items: Array = []
+	for layer in r.find_children("*", "CanvasLayer", true, false):
+		if not (layer as CanvasLayer).visible:
+			continue
+		for c in layer.get_children():
+			if c is CanvasItem and (c as CanvasItem).is_visible_in_tree():
+				items.append(c)
+				for cc in c.get_children():
+					if cc is CanvasItem and (cc as CanvasItem).is_visible_in_tree():
+						items.append(cc)
+	var base := await _sample()
+	var all_off: Array = []
+	for layer in r.find_children("*", "CanvasLayer", true, false):
+		if (layer as CanvasLayer).visible:
+			(layer as CanvasLayer).visible = false
+			all_off.append(layer)
+	var none := await _sample()
+	for layer in all_off:
+		(layer as CanvasLayer).visible = true
+	print("DRAW hud: all %d draw calls, no 2D layers %d (2D costs %d), %d parts" % [base[0], none[0], base[0] - none[0], items.size()])
+	var rows: Array = []
+	# (A part that costs more than two is opened up and its own parts measured too, to five down.)
+	var todo: Array = items.map(func(x) -> Array: return [x, 0])
+	while not todo.is_empty():
+		var e: Array = todo.pop_front()
+		var it = e[0]
+		if not is_instance_valid(it):
+			continue
+		var ci := it as CanvasItem
+		ci.visible = false
+		var hid := await _sample()
+		if is_instance_valid(ci):
+			ci.visible = true
+		var saved: int = base[0] - hid[0]
+		var scr: Script = ci.get_script()
+		var cls := String(scr.get_global_name()) if scr else ""
+		if cls == "" and scr:
+			cls = scr.resource_path.get_file()
+		var label := ""
+		if ci is Label:
+			label = (ci as Label).text.left(20)
+		elif ci is Button:
+			label = (ci as Button).text.left(20)
+		rows.append([saved, int(e[1]), "%s %s %s" % [ci.get_class(), cls, label], ci.get_child_count(), str(ci.get_path()).right(60)])
+		if saved > 2 and int(e[1]) < 5 and int(e[1]) > 0 or (int(e[1]) == 0 and saved > 2):
+			for cc in ci.get_children():
+				if cc is CanvasItem and (cc as CanvasItem).is_visible_in_tree() and not items.has(cc):
+					todo.append([cc, int(e[1]) + 1])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	print("DRAW hud part | draw calls saved | depth | class script text | children | path")
+	for row: Array in rows:
+		if row[0] != 0:
+			print("DRAW hud %d | %d | %s | %d | %s" % row)
+	print("DRAW done")
