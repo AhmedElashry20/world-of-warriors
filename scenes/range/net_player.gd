@@ -1267,6 +1267,10 @@ var _vis_dt := 0.0
 ## How many frames a far body waits between poses (POSE_NEAR in full; then by the camera's distance,
 ## behind it as though far).
 const POSE_NEAR := 35.0
+## On the low tier (the slow phones) every frame only within this: from here every other frame, as
+## the clips (SoldierModel.ANIM_HALF_FROM) and the copy onto NIMR (RigCopy) already go. 15 bodies
+## posed in full took some 3.3 ms of every frame on the cloud machine, Dec 15.
+const POSE_NEAR_LOW := 20.0
 const POSE_STEPS := [[80.0, 2], [160.0, 3], [INF, 5]]
 func pose_every() -> int:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -1274,7 +1278,7 @@ func pose_every() -> int:
 		return 1
 	var to := global_position - cam.global_position
 	var d := to.length()
-	if d < POSE_NEAR:
+	if d < (POSE_NEAR_LOW if Settings.graphics <= Quality.LOW else POSE_NEAR):
 		return 1
 	# (Behind the camera: as the farthest; its shadow may still be seen, a pose a sixth of a second old.)
 	if to.dot(-cam.global_basis.z) < 0.0:
