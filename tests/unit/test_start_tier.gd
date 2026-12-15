@@ -78,3 +78,15 @@ func test_small_gear_only_near_on_the_low_tiers() -> void:
 	check(is_equal_approx(nearer.visibility_range_end, 8.0), "a nearer range of its own kept")
 	check_eq(SoldierModel.cap_gear(root, 0.0), 0, "no cap: nothing changed")
 	root.free()
+
+
+func test_slow_phones_step_the_world_less() -> void:
+	check(Quality.catch_up(Quality.LOW) < Quality.catch_up(Quality.MEDIUM) and Quality.catch_up(Quality.HIGH) < 8,
+		"fewer catch-up steps a frame than the engine's 8, fewest on low (%d, %d, %d)" % [Quality.catch_up(0), Quality.catch_up(1), Quality.catch_up(2)])
+	var rng: GDScript = load("res://scenes/range/range.gd")
+	check(rng.world_ticks("host", true, Quality.LOW, false) == 30, "a phone hosting on low: 30 steps a second")
+	check(rng.world_ticks("host", true, Quality.MEDIUM, false) == 60, "a phone hosting on medium: 60")
+	check(rng.world_ticks("host", false, Quality.LOW, false) == 60, "a computer hosting on low: 60")
+	check(rng.world_ticks("server", true, Quality.LOW, false) == 60 and rng.world_ticks("client", true, Quality.LOW, false) == 60,
+		"a server, and a client before the host's welcome: 60")
+	check(rng.world_ticks("host", false, Quality.HIGH, true) == 30, "perf_off tick30 halves it anywhere")

@@ -206,6 +206,21 @@ static func kit_far(level: int) -> float:
 	return KIT_FROM[clampi(level, 0, KIT_FROM.size() - 1)]
 static func gear_far(level: int) -> float:
 	return GEAR_FROM[clampi(level, 0, GEAR_FROM.size() - 1)]
+## The physics steps a frame may run to catch up with the clock, by tier (the engine's own is 8).
+## A phone that took longer than a step's 16.7 ms over a step ran 8 of them every frame to catch
+## up, each as dear as the last: the owner's phone, Dec 15, showed 133 ms frames (8 x 16.7) at
+## 8 fps whatever was drawn or not. With fewer, a slow phone's match runs a little slower than the
+## clock for a moment instead of falling to a few frames a second.
+const CATCH_UP := [2, 3, 4, 4]
+static func catch_up(level: int) -> int:
+	return CATCH_UP[clampi(level, 0, CATCH_UP.size() - 1)]
+## A match hosted on a phone (its bots, their bodies and shots, the circle) steps its world this
+## many times a second on each tier, its players' bodies drawn between steps as ever: half the
+## processor's work of 60 on the low tier, where a phone's processor is the limit. (Clients that
+## join take the host's rate, Range._rpc_welcome; computers and dedicated servers keep 60.)
+const PHONE_HOST_TICKS := [30, 60, 60, 60]
+static func phone_host_ticks(level: int) -> int:
+	return PHONE_HOST_TICKS[clampi(level, 0, PHONE_HOST_TICKS.size() - 1)]
 static func loot_far(level: int) -> float:
 	return LOOT_FROM[clampi(level, 0, LOOT_FROM.size() - 1)]
 static func soldier_shadow_from(level: int) -> float:

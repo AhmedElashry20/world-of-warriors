@@ -60,7 +60,7 @@ const FAR_BOT := 45.0
 ## a match their fights far from every player only need to come out right, not look smooth (100
 ## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
 const VERY_FAR_BOT := 140.0
-const PROTOCOL := 35
+const PROTOCOL := 36
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -656,10 +656,6 @@ func _ready() -> void:
 	# No music in a match (the loading screen's fades out); the plane's comes in aboard.
 	if not is_server_only():
 		GameState.play_music("")
-	# (perf_off "tick30": the world stepped 30 times a second, not 60, for measuring what the
-	# physics ticks cost a phone; one machine alone only, a server and clients must agree.)
-	if "tick30" in Settings.perf_off:
-		Engine.physics_ticks_per_second = 30
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
 	if OS.is_debug_build() and (GameState.cli.has("net-delay") or GameState.cli.has("net-loss")):
 		net_conditions = NetConditions.new(float(GameState.cli.get("net-loss", 0.0)) / 100.0,
@@ -678,6 +674,7 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
+	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off)
 	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
 	if is_server_only():
 		Engine.max_fps = server_frame_cap(Engine.physics_ticks_per_second, cfg.server_frame_cap_ratio, GameState.cli.get("server-fps", ""))
@@ -2590,7 +2587,7 @@ func _on_peer_connected(id: int) -> void:
 			return
 		_peers[id] = ps
 		_relax_timeout(id, true)
-		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode, war_chapter)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode, war_chapter, Engine.physics_ticks_per_second)
 
 
 ## Server: whether peer `id` may make another call now (CALLS_A_SECOND); one refused too often is
@@ -6871,11 +6868,14 @@ func _on_connected() -> void:
 
 ## The server's first message: which map to build. The hello goes out once it is built.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String, server_chapter := 0) -> void:
-	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES or not server_match in MATCH_MODES:
+func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String, server_chapter := 0, server_ticks := 60) -> void:
+	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES or not server_match in MATCH_MODES \
+			or not server_ticks in [30, 60]:
 		_set_status("range.version_mismatch")
 		multiplayer.multiplayer_peer.close()
 		return
+	# (The host's own rate: a phone hosting on the low tier steps 30 times a second, Quality.)
+	Engine.physics_ticks_per_second = server_ticks
 	if map == null:
 		map_name = server_map
 		time_of_day = server_time
@@ -8307,10 +8307,24 @@ func sky_preset() -> String:
 
 
 ## Quality tiers (env/quality.gd): render scale, shadows, MSAA, glow, haze, LOD, view distance.
+## The world's steps a second for a match in `mode` (Quality.PHONE_HOST_TICKS): a phone hosting on
+## the low tier 30; a client takes the host's own when welcomed; everyone else 60. `half`
+## (perf_off "tick30") halves it anywhere, for measuring on one machine alone.
+static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool) -> int:
+	if half:
+		return 30
+	if mode_now == "host" and phone:
+		return Quality.phone_host_ticks(tier)
+	return 60
+
+
 func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	# (Not headless: tests and servers keep the engine's own catching up.)
+	if DisplayServer.get_name() != "headless":
+		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics)
 	# A city: seen to the city round it, the tier's distance its own buildings' full detail.
 	if map is CityMap and local_player and local_player.camera:
 		(map as CityMap).fit_view(local_player.camera)
