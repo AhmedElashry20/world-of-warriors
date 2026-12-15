@@ -77,7 +77,67 @@ func _run() -> void:
 	_say("COST graphics tier %d; nodes %d, objects %d, static memory %.0f MB, video memory %.0f MB" % [Settings.graphics,
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	_video_memory()
 	get_tree().quit()
+
+
+## The textures the drawn scene's materials use, by folder and by texture, the largest first
+## (--wow-cost-vram): each texture's data as loaded (its mipmaps and compression included).
+func _video_memory() -> void:
+	if not GameState.cli.has("cost-vram"):
+		return
+	var seen := {}
+	var mats: Array[Material] = []
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.material_override:
+			mats.append(g.material_override)
+		var mesh: Mesh = null
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+			for k in (g as MeshInstance3D).get_surface_override_material_count():
+				var o := (g as MeshInstance3D).get_surface_override_material(k)
+				if o:
+					mats.append(o)
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			mesh = (g as MultiMeshInstance3D).multimesh.mesh
+		if mesh:
+			for k in mesh.get_surface_count():
+				var m := mesh.surface_get_material(k)
+				if m:
+					mats.append(m)
+	var texs := {}
+	for m: Material in mats:
+		if seen.has(m):
+			continue
+		seen[m] = true
+		for prop: Dictionary in m.get_property_list():
+			var v: Variant = m.get(prop["name"])
+			if v is Texture2D:
+				texs[v] = true
+		if m is ShaderMaterial and (m as ShaderMaterial).shader:
+			for u: Dictionary in (m as ShaderMaterial).shader.get_shader_uniform_list():
+				var v: Variant = (m as ShaderMaterial).get_shader_parameter(u["name"])
+				if v is Texture2D:
+					texs[v] = true
+	var rows: Array = []
+	var folders := {}
+	var total := 0
+	for t: Texture2D in texs:
+		var img := t.get_image()
+		var bytes := img.get_data_size() if img else 0
+		total += bytes
+		var dir := t.resource_path.get_base_dir() if t.resource_path != "" else "(made in code)"
+		folders[dir] = int(folders.get(dir, 0)) + bytes
+		rows.append([bytes, t.get_width(), t.get_height(), str(img.get_format()) if img else "?", t.resource_path])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	_say("COST textures in use: %d, %.0f MB" % [rows.size(), total / 1048576.0])
+	var dirs := folders.keys()
+	dirs.sort_custom(func(a: String, b: String) -> bool: return int(folders[a]) > int(folders[b]))
+	for d: String in dirs.slice(0, 25):
+		_say("COST vram folder %.1f MB %s" % [int(folders[d]) / 1048576.0, d])
+	for r: Array in rows.slice(0, 40):
+		_say("COST vram %.1f MB %dx%d fmt %s %s" % [int(r[0]) / 1048576.0, r[1], r[2], r[3], r[4]])
 
 
 ## utime + stime of this process in clock ticks (100 a second), or -1 when /proc is not there.
