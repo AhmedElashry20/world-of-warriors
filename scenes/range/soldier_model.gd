@@ -462,6 +462,11 @@ func _process(delta: float) -> void:
 	if not _anim_lod or _tree == null or not _tree.active:
 		_pose_by_turns(false)
 		return
+	# (Not drawn, as aboard the plane: its clips and its skeleton's modifiers wait till it is.)
+	if not is_visible_in_tree():
+		_pose_by_turns(true)
+		_anim_owed = 0.0
+		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
 	var d2 := cam.global_position.distance_squared_to(global_position) if cam != null else 0.0

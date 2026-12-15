@@ -2183,6 +2183,10 @@ func _run_bots(dt: float) -> void:
 		var far := not all_near and _far_from(brain.body.global_position, humans)
 		var aloft := brain.body.freefall or brain.body.chute or brain.body.in_plane
 		var very_far := far and not aloft and _far_from(brain.body.global_position, humans, VERY_FAR_BOT)
+		# (Aboard the plane, unseen in its hold, with nothing to decide but when to jump: as the
+		# farthest, even beside a player. 59 bots there thought and stepped as if beside the eye:
+		# some 6 ms of every tick on the cloud machine, Dec 15.)
+		very_far = very_far or (brain.body.in_plane and brain.body.plane_run <= 0.0)
 		var every := BOT_MOVES_VERY_FAR if very_far else ((BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES)
 		var thinks := BOT_THINKS_VERY_FAR if very_far else ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
 		if (_tick + id) % every != 0:

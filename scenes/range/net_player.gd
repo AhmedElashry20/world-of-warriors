@@ -1240,6 +1240,13 @@ func kick(strength: float) -> void:
 
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	# Others aboard the plane are not drawn (_process_timed hides them the first frame): nothing to
+	# pose until they are out of it. (Posed every frame as if beside the eye, 59 bodies in the hold
+	# took some 12 ms of every frame on the cloud machine, Dec 15: the phone's 10 fps on the plane.)
+	if not is_local and in_plane and _visual != null and not _visual.visible:
+		_vis_dt = 0.0
+		FrameCost.add("players", frame_t0)
+		return
 	# Others' bodies far off or behind the camera are posed less often (their time added up): with
 	# 60 in a combat operation the bodies took 11-13 ms of every frame on the cloud machine, Dec 13,
 	# twice that and more on a phone, and the frame waited on them (the owner's stutter in every city).
