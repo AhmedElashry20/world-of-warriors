@@ -4224,6 +4224,12 @@ static func _window_number(wh: int) -> float:
 	return float(posmod(wh / 5, 16))
 
 
+## Settings.perf_off here (measuring on a device), none when there are no settings.
+func _perf_off() -> PackedStringArray:
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	return settings.perf_off if settings else PackedStringArray()
+
+
 func _gfx_level() -> int:
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	return clampi(int(settings.graphics) if settings else 1, 0, 3)
@@ -7828,18 +7834,25 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## row of palms or a field of tufts is not one copy over and over.
 ## `colours`: each instance's colour, given (overrides `vary`).
 const LOW_CELL_FROM := 150.0
+## The squares `_instances` draws in for a cell of `cell` metres reaching `far`: (square, reach).
+func _squares_for(cell: float, far: float, near := 0.0) -> Vector2:
+	if cell == CHUNK and String(data.get("style", "")) in ["gulf_modern", "gulf"]:
+		return Vector2(MODERN_CHUNK, far)
+	# (On the low tier what is drawn far (palms, lamps, trees: LOW_CELL_FROM on) in squares twice as
+	# wide, each reaching as much further as its middle moved off (as the grown cities' palms): a
+	# Cairo view after the jump drew some 90 batches of palms and street things, Dec 15.)
+	if cell == CHUNK and far >= LOW_CELL_FROM and near <= 0.0 and _gfx_level() == 0:
+		return Vector2(CHUNK * 2.0, far + CHUNK * 0.7)
+	return Vector2(cell, far)
+
+
 func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
 	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
 	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few. Bur
 	# Dubai's and Deira's palm-lined streets the same: 51 draw calls of palm trunks in one view.)
-	if cell == CHUNK and String(data.get("style", "")) in ["gulf_modern", "gulf"]:
-		cell = MODERN_CHUNK
-	# (On the low tier what is drawn far (palms, lamps, trees: LOW_CELL_FROM on) in squares twice as
-	# wide, each reaching as much further as its middle moved off (as the grown cities' palms): a
-	# Cairo view after the jump drew some 90 batches of palms and street things, Dec 15.)
-	elif cell == CHUNK and far >= LOW_CELL_FROM and near <= 0.0 and _gfx_level() == 0:
-		cell = CHUNK * 2.0
-		far += CHUNK * 0.7
+	var squares := _squares_for(cell, far, near)
+	cell = squares.x
+	far = squares.y
 	var chunks := {}
 	var tints := {}
 	for i in xforms.size():
@@ -7880,6 +7893,10 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 ## The street palms as the date palm models (tools/assets/blender/make_props.py): the tall one
 ## and the leaning one with dates, chosen by each palm's place (the same on every machine). With
 ## the models missing, the drawn palm (_palm_mesh) stands in.
+## On the phones' tiers a square of palms is the palms themselves while its middle is within
+## PALM_CARDS_FROM plus its half-diagonal of the eye (no palm nearer than PALM_CARDS_FROM is ever a
+## picture), and their pictures (PalmImpostor) past it.
+const PALM_CARDS_FROM := 60.0
 func _draw_palms(palms: Array[Transform3D]) -> void:
 	var models: Array[Mesh] = [MapKit.mesh("date_palm_01"), MapKit.mesh("date_palm_02")]
 	if models.has(null):
@@ -7896,6 +7913,20 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	var maghrebi := String(data.get("style", "")) == "maghrebi"
 	var cell := float(data.get("palm_cell", CHUNK * 2.0 if maghrebi else CHUNK))
 	var reach := 300.0 if maghrebi else 250.0 + (cell - CHUNK) * 0.7
+	# On the phones' tiers the far squares as pictures: one draw call a square for both models,
+	# against 3 or 4 a model (the owner's video of GTA 6's far trees, Dec 15). The same squares
+	# either way, each shown one way at a time: never more draws than the palms themselves.
+	if _gfx_level() <= Quality.MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
+		var squares := _squares_for(cell, reach)
+		var switch := PALM_CARDS_FROM + squares.x * 0.71
+		if switch < squares.y:
+			var cards: Array = []
+			for k in 2:
+				_instances(models[k], sets[k], switch, true, 0.0, [] as Array[Color], squares.x)
+				for x: Transform3D in sets[k]:
+					cards.append([x, k])
+			PalmImpostor.draw(self, cards, squares.x, squares.y, switch)
+			return
 	for k in 2:
 		_instances(models[k], sets[k], reach, true, 0.0, [] as Array[Color], cell)
 
