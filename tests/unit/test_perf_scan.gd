@@ -77,6 +77,11 @@ func test_setup_line_names_the_tier_and_resolution() -> void:
 	check(line.contains(TranslationServer.translate(Quality.NAMES[0])), "the tier by its name (%s)" % line)
 
 
+func test_bench_line_shows_the_processor_test() -> void:
+	var line := PerfScan.bench_line(5200)
+	check(line.contains("5.2") and line.contains("%.1f" % (Quality.CPU_SLOW_USEC / 1000.0)), "the test's time and the Low line: " + line)
+
+
 func test_cpu_lines_split_the_processor_time() -> void:
 	var cpu := {"process": 9.5, "step": 15.0, "steps": 7.6, "draw_cpu": 6.0, "draw_gpu": 3.0, "anim": 2.0, "rig": 1.5,
 		"slide": 4.0, "server": 98.0, "parts": {"bots": 60.0, "players": 20.0, "townsfolk": 5.0, "snapshots": 1.0},

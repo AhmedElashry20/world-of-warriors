@@ -44,7 +44,11 @@ const TIERS := [
 ## start above Medium (the compatibility renderer; AutoQuality only lowers), and a weak phone starts
 ## on Low instead of finding out in its first match (the brief, 2026-12-14: tiers by hardware).
 ## `adapter` is RenderingServer.get_video_adapter_name(); `ram_gb` the physical memory (0: unknown).
-static func start_tier(mobile: bool, adapter: String, ram_gb: float, cores: int) -> int:
+## `cpu_usec` is cpu_test()'s time (0: not measured): a phone whose processor runs the game's own
+## kind of work slower than CPU_SLOW_USEC starts on Low whatever its graphics chip (the owner, Dec 15:
+## "ليه ميخليهاش تشتغل اتوماتك حسب الموبايل والبروسور"; his phone was held by the processor, not the
+## drawing).
+static func start_tier(mobile: bool, adapter: String, ram_gb: float, cores: int, cpu_usec := 0) -> int:
 	var chip := adapter.to_lower()
 	if chip.contains("llvmpipe") or chip.contains("swiftshader") or chip.contains("software"):
 		return LOW
@@ -52,7 +56,41 @@ static func start_tier(mobile: bool, adapter: String, ram_gb: float, cores: int)
 		return HIGH
 	if (ram_gb > 0.0 and ram_gb < 4.5) or (cores > 0 and cores <= 4):
 		return LOW
+	if cpu_usec >= CPU_SLOW_USEC:
+		return LOW
 	return MEDIUM if strong_phone_chip(chip) or (ram_gb >= 7.5 and not weak_phone_chip(chip)) else LOW
+
+
+## cpu_test() on the measuring machine (cloud, 4 cores x86): about 2,300 us; its match tick for 60
+## bodies was 4.5 ms. A phone twice as slow would spend 9 ms of a 16.7 ms frame on the match alone at
+## 60 ticks, so past CPU_SLOW_USEC it starts on Low (30 ticks, CATCH_UP 2). (Calibrate from the owner's
+## PerfScan line "processor test", which shows this number on his phone.)
+const CPU_SLOW_USEC := 4600
+const CPU_TEST_ROUNDS := 20000
+
+
+## The time (microseconds) this machine's script engine takes for a fixed piece of the game's kind of
+## work (vector sums, a square root, an array and a dictionary), the best of `tries`: the first warms
+## up. About 2 ms on a desktop, under 30 ms in all on a slow phone, once, at the first launch.
+static func cpu_test(tries := 3) -> int:
+	var best := 0
+	for t in tries:
+		var t0 := Time.get_ticks_usec()
+		var acc := 0.0
+		var v := Vector3.ZERO
+		var arr: Array = []
+		var d := {}
+		for i in CPU_TEST_ROUNDS:
+			v += Vector3(sin(i * 0.01), 1.0, cos(i * 0.02)) * 0.5
+			acc += v.length() * 0.001
+			if i % 8 == 0:
+				arr.append(i)
+				d[i % 64] = acc
+		var took := Time.get_ticks_usec() - t0
+		if acc < 0.0 or arr.is_empty() or d.is_empty():
+			took += 1
+		best = took if t == 0 else mini(best, took)
+	return best
 
 
 ## Graphics chips of recent upper phones: Adreno 640 and up (6x0 from 640, every 7xx/8xx),

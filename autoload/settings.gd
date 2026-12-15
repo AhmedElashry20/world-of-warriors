@@ -168,13 +168,30 @@ static func starting_language(saved: Variant, chosen: Variant) -> String:
 	return String(saved) if chosen == true and saved is String and saved in LANGUAGES else "ar"
 
 
+## Quality.cpu_test()'s time on this device (0: not measured yet), measured at each launch on a
+## phone (load_settings) and shown by PerfScan.
+static var cpu_test_usec := 0
+
+
 ## The tier this device starts on before any choice is saved (Quality.start_tier); headless runs
 ## (tests, the server) keep Medium.
+## A phone left on automatic graphics that saved a tier above Low before its processor was looked at
+## (v22 and earlier) is measured at each launch, and on a slow processor drops to Low: the owner's
+## phone stayed on its saved tier at 8 frames a second, held by the processor (Dec 15).
+static func slow_phone_tier(saved: int, auto: bool, phone: bool) -> int:
+	if not auto or not phone or saved <= Quality.LOW:
+		return saved
+	if cpu_test_usec <= 0:
+		cpu_test_usec = Quality.cpu_test()
+	return Quality.LOW if cpu_test_usec >= Quality.CPU_SLOW_USEC else saved
+
+
 static func first_tier() -> int:
 	if DisplayServer.get_name() == "headless":
 		return Quality.MEDIUM
 	var ram := float(OS.get_memory_info().get("physical", 0)) / (1024.0 * 1024.0 * 1024.0)
-	return Quality.start_tier(OS.has_feature("mobile"), RenderingServer.get_video_adapter_name(), ram, OS.get_processor_count())
+	cpu_test_usec = Quality.cpu_test()
+	return Quality.start_tier(OS.has_feature("mobile"), RenderingServer.get_video_adapter_name(), ram, OS.get_processor_count(), cpu_test_usec)
 
 
 func load_settings() -> void:
@@ -198,6 +215,7 @@ func load_settings() -> void:
 	NimrModel.as_file = "nimr_parts" in perf_off
 	debug_team_size = dbg["team_size"]
 	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
+	graphics = slow_phone_tier(graphics, auto_graphics, OS.has_feature("mobile") and DisplayServer.get_name() != "headless")
 	max_fps = int(_num(cf.get_value("video", "max_fps", max_fps), max_fps))
 	if not max_fps in FPS_CHOICES:
 		max_fps = 0

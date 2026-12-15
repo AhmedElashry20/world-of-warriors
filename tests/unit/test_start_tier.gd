@@ -90,3 +90,22 @@ func test_slow_phones_step_the_world_less() -> void:
 	check(rng.world_ticks("server", true, Quality.LOW, false) == 60 and rng.world_ticks("client", true, Quality.LOW, false) == 60,
 		"a server, and a client before the host's welcome: 60")
 	check(rng.world_ticks("host", false, Quality.HIGH, true) == 30, "perf_off tick30 halves it anywhere")
+
+
+func test_a_slow_processor_starts_a_phone_on_low() -> void:
+	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, 2300), Quality.MEDIUM, "a fast processor: the chip decides")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, Quality.CPU_SLOW_USEC), Quality.LOW, "a slow processor: Low, even with a strong chip")
+	check_eq(Quality.start_tier(false, "NVIDIA GeForce RTX 3060", 16.0, 12, 99999), Quality.HIGH, "the desktop is not held by the test")
+	var took := Quality.cpu_test(2)
+	check(took > 0 and took < 200000, "the processor test runs and takes a measurable time (%d us)" % took)
+
+
+func test_a_saved_tier_drops_to_low_on_a_slow_phone_left_on_automatic() -> void:
+	var was: int = Settings.cpu_test_usec
+	Settings.cpu_test_usec = Quality.CPU_SLOW_USEC + 1
+	check_eq(Settings.slow_phone_tier(Quality.MEDIUM, true, true), Quality.LOW, "slow phone on automatic: Low")
+	check_eq(Settings.slow_phone_tier(Quality.MEDIUM, false, true), Quality.MEDIUM, "a tier the player chose stays")
+	check_eq(Settings.slow_phone_tier(Quality.MEDIUM, true, false), Quality.MEDIUM, "not a phone: stays")
+	Settings.cpu_test_usec = 1000
+	check_eq(Settings.slow_phone_tier(Quality.MEDIUM, true, true), Quality.MEDIUM, "a fast phone keeps its tier")
+	Settings.cpu_test_usec = was

@@ -174,6 +174,9 @@ func _next() -> void:
 				Vector2i(vp.get_visible_rect().size) if vp else Vector2i.ZERO,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
 			lines.append_array(cpu_lines(_cpu))
+			if Settings.cpu_test_usec <= 0:
+				Settings.cpu_test_usec = Quality.cpu_test()
+			lines.append(bench_line(Settings.cpu_test_usec))
 		var f := FileAccess.open(FILE, FileAccess.WRITE)
 		if f:
 			f.store_string("\n".join(lines) + "\n")
@@ -253,6 +256,12 @@ static func report(rows: Array) -> PackedStringArray:
 ## The line under the results that says what they were measured at: the graphics tier, the 3D
 ## resolution scale, the screen's size and the triangles of the last frame (a picture from the
 ## owner's phone then tells which tier it ran and how much was drawn).
+## The processor test's time (Quality.cpu_test) beside the measuring machine's and the line past
+## which a phone starts on Low.
+static func bench_line(usec: int) -> String:
+	return TranslationServer.translate("perf.scan.bench") % [usec / 1000.0, Quality.CPU_SLOW_USEC / 1000.0]
+
+
 static func setup_line(tier: int, scale: float, screen: Vector2i, primitives: int) -> String:
 	return TranslationServer.translate("perf.scan.setup") % [TranslationServer.translate(Quality.NAMES[clampi(tier, 0, Quality.NAMES.size() - 1)]),
 		roundi(scale * 100.0), screen.x, screen.y, primitives / 1000]
