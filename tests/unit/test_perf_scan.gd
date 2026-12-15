@@ -75,3 +75,15 @@ func test_setup_line_names_the_tier_and_resolution() -> void:
 	var line := PerfScan.setup_line(0, 0.75, Vector2i(1640, 720), 312000)
 	check(line.contains("75") and line.contains("1640") and line.contains("312"), "scale, screen and triangles (%s)" % line)
 	check(line.contains(TranslationServer.translate(Quality.NAMES[0])), "the tier by its name (%s)" % line)
+
+
+func test_cpu_lines_split_the_processor_time() -> void:
+	var cpu := {"process": 9.5, "step": 15.0, "steps": 7.6, "draw_cpu": 6.0, "draw_gpu": 3.0, "anim": 2.0, "rig": 1.5,
+		"slide": 4.0, "server": 98.0, "parts": {"bots": 60.0, "players": 20.0, "townsfolk": 5.0, "snapshots": 1.0},
+		"scripts": {"city": 1.2, "hud": 3.4}}
+	var lines := PerfScan.cpu_lines(cpu)
+	check(lines.size() == 3, "the split, the match's tick and the scripts")
+	check(lines[0].contains("114.0") and lines[0].contains("7.6") and lines[0].contains("15.0"), "physics in all, steps a frame and each (%s)" % lines[0])
+	check(lines[1].contains("98.0") and lines[1].contains("bots 60.0") and not lines[1].contains("snapshots"), "the dearest three parts of the tick (%s)" % lines[1])
+	check(lines[2].find("hud 3.4") < lines[2].find("city 1.2"), "the dearest script first (%s)" % lines[2])
+	check(PerfScan.cpu_lines({}).is_empty(), "nothing measured, nothing said")

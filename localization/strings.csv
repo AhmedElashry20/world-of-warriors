@@ -1375,6 +1375,9 @@ perf.scan.no_soldiers,Soldiers off,من غير الجنود
 perf.scan.half_res,Half resolution,نص الدقة
 perf.scan.no_hud,Screen buttons off,من غير الأزرار
 perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles","الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
+perf.scan.cpu,"CPU: scripts %.1f ms, physics %.1f ms (%.1f steps a frame, %.1f ms each), drawing %.1f ms CPU, %.1f ms GPU","المعالج: سكربتات %.1f مللي، فيزياء %.1f مللي (%.1f خطوة في الفريم، الخطوة %.1f)، الرسم %.1f مللي معالج و%.1f كارت"
+perf.scan.cpu_match,"Match tick %.1f ms a frame: %s; bodies' moves %.1f, soldiers' animation %.1f","حساب الجولة %.1f مللي في الفريم: %s؛ حركة الأجسام %.1f، أنيميشن الجنود %.1f"
+perf.scan.cpu_scripts,"Dearest scripts: %s","أغلى السكربتات: %s"
 ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات

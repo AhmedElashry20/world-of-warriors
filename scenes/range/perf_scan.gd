@@ -45,8 +45,94 @@ func start(match_scene: Node) -> void:
 	if viewport == null:
 		viewport = match_scene.get_viewport()
 	results.clear()
+	_cpu = {}
 	_step = -1
 	_next()
+
+
+## Where the processor's time goes while everything is on (the first step): the scripts' own
+## frame work, the physics steps (and how many a frame: at a slow frame the engine runs up to 8
+## of them to catch up, each as dear as the last), the match's own tick inside them (bots,
+## players, circle) by part, the drawing's own work on the processor and on the graphics chip, and
+## the dearest scripts. The owner's phone, Dec 15: everything drawn off saved under a millisecond
+## of a 133 ms frame, so the time is here.
+var _cpu := {}
+func _cpu_begin() -> void:
+	var vp := viewport.get_viewport_rid() if viewport else get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	_cpu = {"rid": vp, "frames": 0, "process": 0.0, "physics": 0.0, "draw_cpu": 0.0, "draw_gpu": 0.0,
+		"steps0": Engine.get_physics_frames(), "server0": int(_match.get("server_tick_usec")) if _match.get("server_tick_usec") != null else 0,
+		"cost0": (_match.get("cost") as Dictionary).duplicate() if _match.get("cost") is Dictionary else {},
+		"anim0": SoldierModel.anim_usec, "rig0": RigCopy.spent_usec, "slide0": NetPlayer.slide_usec}
+	FrameCost.usec.clear()
+	FrameCost.calls.clear()
+	FrameCost.on = true
+
+
+func _cpu_sample() -> void:
+	if _cpu.is_empty():
+		return
+	_cpu["frames"] = int(_cpu["frames"]) + 1
+	_cpu["process"] = float(_cpu["process"]) + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_cpu["physics"] = float(_cpu["physics"]) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	_cpu["draw_cpu"] = float(_cpu["draw_cpu"]) + RenderingServer.viewport_get_measured_render_time_cpu(_cpu["rid"]) + RenderingServer.get_frame_setup_time_cpu()
+	_cpu["draw_gpu"] = float(_cpu["draw_gpu"]) + RenderingServer.viewport_get_measured_render_time_gpu(_cpu["rid"])
+
+
+func _cpu_end() -> void:
+	if _cpu.is_empty():
+		return
+	var n := maxf(float(_cpu["frames"]), 1.0)
+	var steps := maxi(Engine.get_physics_frames() - int(_cpu["steps0"]), 0)
+	var out := {"process": float(_cpu["process"]) / n, "step": float(_cpu["physics"]) / n,
+		"steps": steps / n, "draw_cpu": float(_cpu["draw_cpu"]) / n, "draw_gpu": float(_cpu["draw_gpu"]) / n,
+		"anim": (SoldierModel.anim_usec - int(_cpu["anim0"])) / 1000.0 / n,
+		"rig": (RigCopy.spent_usec - int(_cpu["rig0"])) / 1000.0 / n,
+		"slide": (NetPlayer.slide_usec - int(_cpu["slide0"])) / 1000.0 / n}
+	out["server"] = ((int(_match.get("server_tick_usec")) if _match.get("server_tick_usec") != null else 0) - int(_cpu["server0"])) / 1000.0 / n
+	# (The match's own tick by part, ms a frame, the dearest three.)
+	var parts := {}
+	var now: Dictionary = _match.get("cost") if _match.get("cost") is Dictionary else {}
+	var was: Dictionary = _cpu["cost0"]
+	for k: String in now:
+		if k == "ticks" or k.begins_with("client: largest"):
+			continue
+		var d := (int(now[k]) - int(was.get(k, 0))) / 1000.0 / n
+		if d > 0.05:
+			parts[k] = d
+	out["parts"] = parts
+	var scripts := {}
+	for k: String in FrameCost.usec:
+		scripts[k] = float(FrameCost.usec[k]) / 1000.0 / n
+	out["scripts"] = scripts
+	FrameCost.on = false
+	FrameCost.usec.clear()
+	FrameCost.calls.clear()
+	RenderingServer.viewport_set_measure_render_time(_cpu["rid"], false)
+	_cpu = out
+
+
+## The processor's lines under the scan (cpu: what _cpu_end measured): its split, then the dearest
+## parts of the match's tick and of the scripts, three of each.
+static func cpu_lines(cpu: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not cpu.has("steps"):
+		return out
+	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), float(cpu["steps"]) * float(cpu["step"]),
+		float(cpu["steps"]), float(cpu["step"]), float(cpu["draw_cpu"]), float(cpu["draw_gpu"])])
+	out.append(TranslationServer.translate("perf.scan.cpu_match") % [float(cpu["server"]), _top(cpu.get("parts", {}), 3),
+		float(cpu["slide"]), float(cpu["anim"]) + float(cpu["rig"])])
+	out.append(TranslationServer.translate("perf.scan.cpu_scripts") % _top(cpu.get("scripts", {}), 4))
+	return out
+
+
+static func _top(ms: Dictionary, count: int) -> String:
+	var keys := ms.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return float(ms[a]) > float(ms[b]))
+	var out := PackedStringArray()
+	for k: String in keys.slice(0, count):
+		out.append("%s %.1f" % [k, float(ms[k])])
+	return "، ".join(out) if not out.is_empty() else "-"
 
 
 func _process(dt: float) -> void:
@@ -58,8 +144,14 @@ func _process(dt: float) -> void:
 	_deltas.append(dt)
 	_dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	_n += 1
+	if _step == 0:
+		_cpu_sample()
+	if _step == 0 and _cpu.is_empty():
+		_cpu_begin()
 	if _t < SETTLE + MEASURE:
 		return
+	if _step == 0:
+		_cpu_end()
 	var s := HudPerf.summarise(_deltas)
 	results.append({"step": STEPS[_step], "fps": s["fps"], "ms": s["ms"], "worst": s["worst"],
 		"dc": int(float(_dc) / maxf(float(_n), 1.0))})
@@ -81,6 +173,7 @@ func _next() -> void:
 			lines.append(setup_line(Settings.graphics, vp.scaling_3d_scale if vp else 1.0,
 				Vector2i(vp.get_visible_rect().size) if vp else Vector2i.ZERO,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
+			lines.append_array(cpu_lines(_cpu))
 		var f := FileAccess.open(FILE, FileAccess.WRITE)
 		if f:
 			f.store_string("\n".join(lines) + "\n")

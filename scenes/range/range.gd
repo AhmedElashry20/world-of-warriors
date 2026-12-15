@@ -3015,12 +3015,17 @@ func _server_tick(dt: float) -> void:
 		_tick_tags()
 		_tick_shells(dt)
 		_award_on_results()
-		# A new match and the start of play put everyone back at their team's end.
-		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
-			_deal_start_places()
-			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
+		# A new match and the start of play put everyone back at their team's end; a combat
+		# operation's riders are aboard the plane all through the lobby (_keep_aboard).
+		if match_mode == "op":
+			if started == TdmMatch.Phase.WARMUP:
+				plane = []
+			elif started == TdmMatch.Phase.PLAYING:
 				_place_loot()
-				_drop_in()
+				_plane_on_time()
+			_keep_aboard()
+		elif started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
+			_deal_start_places()
 	if costing:
 		_lap("match")
 	for id in players:
@@ -4047,9 +4052,9 @@ func round_seed(k: int) -> int:
 	return hash([match_seed, r, k])
 
 
-func _drop_in() -> void:
+func _drop_in(lead := PLANE_APPROACH) -> void:
 	var area := fight_area()
-	var rng := RandomNumberGenerator.new()
+	var rng := _plane_rng
 	rng.seed = round_seed(3)
 	# The plane's path: across the area in a direction of the round's, passing near its middle.
 	var dir2 := Vector2.from_angle(rng.randf() * TAU)
@@ -4058,22 +4063,72 @@ func _drop_in() -> void:
 	var from := Vector3(mid.x - dir2.x * half, DROP_HEIGHT, mid.y - dir2.y * half)
 	var vel := Vector3(dir2.x, 0.0, dir2.y) * PLANE_SPEED
 	var tps := Engine.physics_ticks_per_second
-	var t0 := _tick + int(PLANE_APPROACH * tps)
+	var t0 := _tick + int(lead * tps)
 	plane = [from, vel, t0, t0 + int(half * 2.0 / PLANE_SPEED * tps)]
-	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * NetPlayer.plane_spot(0.0)
+	_plane_path = half * 2.0
 	_run_since.clear()
 	for id in players:
+		_seat(id)
+
+
+var _plane_rng := RandomNumberGenerator.new()
+## The plane's path this round (m), for the bots' jumping points (_seat).
+var _plane_path := 0.0
+
+
+## Server, combat operation: `id` in their seat aboard the plane where it is now, alive and with
+## no gun of their own yet. Bots jump somewhere along the middle of the path, each at its own point,
+## before the last one out (over the small town the path is short: they were all put out together).
+func _seat(id: int) -> void:
+	var p: NetPlayer = players[id]
+	var vel: Vector3 = plane[1]
+	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * NetPlayer.plane_spot(0.0)
+	var at: Vector3 = (plane[0] as Vector3) + vel * (float(_tick - int(plane[2])) / Engine.physics_ticks_per_second) + seat
+	p.respawn(at)
+	p.loadout.strip_primary()
+	p.global_position = at
+	p.velocity = vel
+	p.chute = false
+	p.freefall = false
+	p.in_plane = true
+	p.plane_run = 0.0
+	p.ramp_down = false
+	if id < 0:
+		_bot_jump[id] = _plane_rng.randf_range(0.15, 0.8) * minf(1.0, _plane_last_out(_plane_path) / 0.85)
+
+
+## Server, combat operation, through the lobby: everyone aboard from the moment they come in (the
+## owner, Dec 15: "I boarded the plane, then found myself on the ground before the jump"; the five
+## seconds' lobby stood them in the street first). The plane flies in from far enough off to reach
+## the area as play starts; whoever joins, a bot filling a place included, takes their seat in it.
+func _keep_aboard() -> void:
+	if tdm == null or tdm.phase != TdmMatch.Phase.WARMUP and not (tdm.phase == TdmMatch.Phase.PLAYING and plane_share() < 0.0):
+		return
+	if plane.is_empty():
+		_drop_in((tdm.clock if tdm.phase == TdmMatch.Phase.WARMUP else 0.0) + PLANE_APPROACH)
+		return
+	for id in players:
+		if not (players[id] as NetPlayer).in_plane:
+			_seat(id)
+
+
+## Server, combat operation, as play starts: a lobby cut short (full early) brings the plane in
+## PLANE_APPROACH seconds out, riders and all, not as far as its whole lobby had it.
+func _plane_on_time() -> void:
+	if plane.is_empty():
+		_drop_in()
+		return
+	var tps := Engine.physics_ticks_per_second
+	var early := int(plane[2]) - _tick - int(PLANE_APPROACH * tps)
+	if early <= 0:
+		return
+	plane[2] = int(plane[2]) - early
+	plane[3] = int(plane[3]) - early
+	var gain: Vector3 = (plane[1] as Vector3) * (float(early) / tps)
+	for id in players:
 		var p: NetPlayer = players[id]
-		p.global_position = from - vel * PLANE_APPROACH + seat
-		p.velocity = vel
-		p.chute = false
-		p.in_plane = true
-		p.plane_run = 0.0
-		p.ramp_down = false
-		# Bots jump somewhere along the middle of the path, each at its own point, before the last
-		# one out (over the small town the path is short: they were all put out together).
-		if id < 0:
-			_bot_jump[id] = rng.randf_range(0.15, 0.8) * minf(1.0, _plane_last_out(half * 2.0) / 0.85)
+		if p.in_plane:
+			p.global_position += gain
 
 
 ## Server: the plane's riders: bots jump at their point, and anyone still aboard is put out
@@ -4506,11 +4561,13 @@ func _draw_pickup(pid: int, drop: bool) -> void:
 	if drop:
 		var tw := node.create_tween()
 		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var seen := minf(PICKUP_SEEN, Quality.loot_far(Settings.graphics))
 	for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
-		(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
+		(mi as GeometryInstance3D).visibility_range_end = seen
 	# The ring of light under it (not the airdrop's crate or a tag), in its level's colour.
 	if kind != KIND_CRATE and kind != KIND_TAG0 and kind != KIND_TAG1:
 		var ring: MeshInstance3D = LootRing.make(pk["pos"], LootRing.color_for(kind >= 0 and kind < weapon_datas.size(), pickup_level(pk) if kind in LEVELED_KINDS else 0))
+		ring.visibility_range_end = minf(ring.visibility_range_end, seen)
 		node.add_child(ring)
 		ring.global_position = pk["pos"] + Vector3(0, 0.03, 0)
 	pk["node"] = node

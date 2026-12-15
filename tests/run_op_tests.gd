@@ -31,6 +31,15 @@ func _run() -> void:
 	var server := _make_side("Server", "server", port, map)
 	await _frames(5)
 	var client := _make_side("Client", "client", port, map)
+	# The lobby (the owner, Dec 15: "I boarded the plane, then found myself on the ground before
+	# jumping"): aboard from the moment the player is in, not stood in a street until play starts.
+	var in_lobby := await _wait_until(func() -> bool:
+		return client.local_player != null and server.players.has(client.multiplayer.get_unique_id()), 70.0)
+	var lobby_rider: Node = server.players.get(client.multiplayer.get_unique_id()) if in_lobby else null
+	if lobby_rider:
+		await _wait_until(func() -> bool: return lobby_rider.in_plane, 1.0)
+	check(in_lobby and server.tdm.phase == TdmMatch.Phase.WARMUP and lobby_rider.in_plane and lobby_rider.global_position.y > 200.0,
+		"in the lobby the player is already aboard the plane, high up (%s)" % (str(lobby_rider.global_position.y) if lobby_rider else "not in"))
 	var playing := await _wait_until(func() -> bool:
 		return server.zone != null and client.zone != null and client.local_player != null, 70.0)
 	check(playing, "play starts with a circle on the server and the client")

@@ -196,12 +196,18 @@ const KIT_FROM := [20.0, 45.0, KIT_FAR, KIT_FAR]
 ## 20 m off is a few pixels on a phone).
 const GEAR_FROM := [20.0, 30.0, 0.0, 0.0]
 const SOLDIER_SHADOW_FROM := [20.0, 30.0, 38.0, 38.0]
+## Things lying on the ground (guns, vests, kits) and their rings of light, drawn within this on each
+## tier (m): a gun lies a hand across, a few pixels at 35 m on a phone's low tier, yet each was its
+## draw calls to 70 m, hundreds of them in a city's houses (Dec 15: 21 of a Cairo landing's 323).
+const LOOT_FROM := [35.0, 50.0, 70.0, 70.0]
 static func crowd_from(level: int) -> float:
 	return CROWD_FROM[clampi(level, 0, CROWD_FROM.size() - 1)]
 static func kit_far(level: int) -> float:
 	return KIT_FROM[clampi(level, 0, KIT_FROM.size() - 1)]
 static func gear_far(level: int) -> float:
 	return GEAR_FROM[clampi(level, 0, GEAR_FROM.size() - 1)]
+static func loot_far(level: int) -> float:
+	return LOOT_FROM[clampi(level, 0, LOOT_FROM.size() - 1)]
 static func soldier_shadow_from(level: int) -> float:
 	return SOLDIER_SHADOW_FROM[clampi(level, 0, SOLDIER_SHADOW_FROM.size() - 1)]
 
