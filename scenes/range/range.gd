@@ -7738,8 +7738,10 @@ func _process_timed(dt: float) -> void:
 	_brief_cam(dt)
 	_shells_falling()
 	if _fx:
+		var steps_t0 := Time.get_ticks_usec()
 		_footsteps()
 		_punches()
+		FrameCost.add("range: steps", steps_t0)
 	_face_after_spawn()
 	if local_player:
 		if local_player.alive and not _was_alive:
@@ -7838,10 +7840,20 @@ func _punches() -> void:
 		_fx.punch(eye + look * 0.6, p == local_player, on)
 
 
+## Others' steps and jumps are heard out to STEPS_HEARD's farthest (32 m sprinting) and their
+## dust is a small puff: past STEP_FAR from the camera neither is played (each step was a ray for
+## its ground, one for indoors, one through the walls and one for the dust's light, for every
+## running bot on the map: 99 in an operation). A landing's thump and its cloud are bigger, out to
+## LAND_FAR. Their strides are still counted, so a step comes on time once in reach.
+const STEP_FAR := 45.0
+const LAND_FAR := 90.0
 func _footsteps() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var ear := cam.global_position if cam else Vector3.INF
 	for id in players:
 		var p: NetPlayer = players[id]
 		var pos := p.global_position
+		var away := ear.distance_squared_to(pos) if ear.is_finite() and p != local_player else 0.0
 		# [last place, distance since the last step, fastest fall since leaving the ground, on the
 		# ground last frame]
 		var s: Array = _strides.get_or_add(id, [pos, 0.0, 0.0, true])
@@ -7851,12 +7863,12 @@ func _footsteps() -> void:
 		s[3] = p.grounded
 		if p.alive and not p.grounded:
 			# Pushing off in a jump (not walking off a ledge, nor a drop from the plane): the kit's rustle.
-			if was_down and p.velocity.y > JUMP_HEARD_UP and moved <= 2.0:
+			if was_down and p.velocity.y > JUMP_HEARD_UP and moved <= 2.0 and away < STEP_FAR * STEP_FAR:
 				_fx.jump(pos, -6.0 if p != local_player else -14.0)
 			s[2] = maxf(s[2], -p.velocity.y)
 			continue
 		# Back on the ground after a jump, a drop or a dive: a thump and a cloud of sand.
-		if p.alive and s[2] > LANDING_FALL and moved <= 2.0:
+		if p.alive and s[2] > LANDING_FALL and moved <= 2.0 and away < LAND_FAR * LAND_FAR:
 			var land_on := _ground_name(pos)
 			var own_db := 0.0 if p != local_player else -6.0
 			_fx.step(pos, land_on, own_db, _indoors(pos))
@@ -7873,6 +7885,8 @@ func _footsteps() -> void:
 		if s[1] < stride:
 			continue
 		s[1] -= stride
+		if away > STEP_FAR * STEP_FAR:
+			continue
 		var on := _ground_name(pos)
 		var indoor := _indoors(pos)
 		if indoor and map is CityMap and (map as CityMap).on_rug(pos):
