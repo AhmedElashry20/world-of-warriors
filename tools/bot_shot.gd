@@ -54,6 +54,9 @@ func _run() -> void:
 	if GameState.cli.has("bot-smoke"):
 		await _smoke_shots(r, me, brain, spot, dir)
 		return
+	if GameState.cli.has("bot-far"):
+		await _far_shots(r, me, brain, spot, dir)
+		return
 	brain.body.global_position = spot + Vector3(0.6, 0.0, -4.0)
 	brain.body.hp = 40.0
 	brain.body.loadout.bandages = 2
@@ -64,6 +67,23 @@ func _run() -> void:
 	print("BOT shot: state %d, hp %.0f, healing %.1f s left, %d bandages, crouched %s" % [brain.state, brain.body.hp, brain.body.loadout.heal_left, brain.body.loadout.bandages, brain.body.crouching])
 	var lo: Loadout = brain.body.loadout
 	print("BOT why: choice '%s', hp_now %.0f, busy %s (equip %.2f cook %.2f throw %.2f), out of sight %.1f, visible %s, cook %.2f" % [lo.heal_choice(), lo.hp_now, lo.is_busy(), lo.equip_left, lo.cook, lo.throw_left, brain._out_of_sight, brain._visible, brain._throw_cook])
+	get_tree().quit()
+
+
+## With --wow-bot-far: the bot, blinded, 45 m off (posed on its turns: SoldierModel._pose_by_turns),
+## seen through a narrow view: four frames 0.25 s apart (bot_far_0..3.png).
+func _far_shots(r: Node, me: NetPlayer, brain: Variant, spot: Vector3, dir: String) -> void:
+	brain.body.global_position = spot + Vector3(3.0, 0.0, -45.0)
+	brain.blind(30.0)
+	await get_tree().create_timer(3.0).timeout
+	for i in 4:
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			cam.fov = 8.0
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("bot_far_%d.png" % i))
+		await get_tree().create_timer(0.25).timeout
+	print("BOT far: %.1f m" % me.global_position.distance_to(brain.body.global_position))
 	get_tree().quit()
 
 

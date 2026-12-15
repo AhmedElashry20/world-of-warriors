@@ -460,6 +460,7 @@ static var anim_usec := 0
 
 func _process(delta: float) -> void:
 	if not _anim_lod or _tree == null or not _tree.active:
+		_pose_by_turns(false)
 		return
 	_anim_owed += delta
 	var cam := get_viewport().get_camera_3d()
@@ -469,12 +470,27 @@ func _process(delta: float) -> void:
 	# (Behind the eye and not at its elbow: as the farthest, only its shadow can be seen. Dec 13.)
 	if cam != null and d2 > 100.0 and (global_position - cam.global_position).dot(-cam.global_basis.z) < 0.0:
 		every = maxi(every, 5)
+	_pose_by_turns(every > 1)
 	if every > 1 and (Engine.get_process_frames() + get_instance_id()) % every != 0:
 		return
 	var t0 := Time.get_ticks_usec()
 	_tree.advance(_anim_owed)
+	if skeleton and skeleton.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL:
+		skeleton.advance(_anim_owed)
 	anim_usec += Time.get_ticks_usec() - t0
 	_anim_owed = 0.0
+
+
+## A body animated on turns (far, or behind the eye) has its skeleton's modifiers (the hands' IK,
+## the spine's twist, the grips) run, and so NIMR posed, only on the frames its clips advance: they
+## ran every frame for every body, on a pose that had not moved (60 bodies: some 4 ms of every frame
+## on the cloud machine, Dec 15). Near, or lying in a ragdoll, every frame as before.
+func _pose_by_turns(on: bool) -> void:
+	if skeleton == null:
+		return
+	var mode := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	if skeleton.modifier_callback_mode_process != mode:
+		skeleton.modifier_callback_mode_process = mode
 
 
 ## Past SHADOW_FROM the body and its kit stop casting shadows (as they were nearer); a body whose

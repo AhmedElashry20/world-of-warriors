@@ -221,6 +221,9 @@ func _copy_now() -> void:
 		_eye = cam.global_position if cam else Vector3.INF
 	var away := dst.global_position.distance_to(_eye) if _eye != Vector3.INF else 0.0
 	var every := every_for(away)
+	# (A source posed only on its own turns (SoldierModel._pose_by_turns) calls only on them.)
+	if src.modifier_callback_mode_process == Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL:
+		every = 1
 	if every > 1 and (frame + (turn if turn != 0 else get_instance_id())) % every != 0 and _posed_once:
 		return
 	_posed_once = true
