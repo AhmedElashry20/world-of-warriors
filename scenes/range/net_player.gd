@@ -373,6 +373,8 @@ var camera_held := false
 ## Third-person view (PUBG's): the camera over the right shoulder with the player's own soldier in
 ## view; aiming pulls it into the eyes. Presentation only: shots still leave from the eyes.
 var third_person := false
+const DescentView = preload("res://scenes/range/descent_view.gd")
+var _drop_distance := 1.0
 var _tpp := 0.0
 ## The free fall's dive, eased (0 upright .. 1 belly down, PUBG's spread-out fall).
 var _dive_seen := 0.0
@@ -1452,6 +1454,11 @@ func _process_body(dt: float) -> void:
 		_dive_seen = 0.0
 	_was_aboard = in_plane
 	_exit_seen = maxf(0.0, _exit_seen - dt)
+	if is_local:
+		if not alive or in_plane or camera_held or Settings.graphics < Quality.HIGH:
+			_drop_distance = 1.0
+		elif freefall or chute or _drop_distance != 1.0:
+			_drop_distance = DescentView.update(_drop_distance, freefall, chute, _exit_seen / EXIT_SHOW, dt)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens
 	# (just out of the door, slower: the step off the ramp is seen before the dive).
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * (0.9 if _exit_seen > 0.0 else 2.0))
@@ -2070,6 +2077,8 @@ func _place_tpp_camera() -> void:
 	# Just out of the door: further back, the jump and the plane flying on both in view.
 	if freefall and _exit_seen > 0.0:
 		far = lerpf(2.0, 4.0, ease(_exit_seen / EXIT_SHOW, 0.6))
+	if Settings.graphics >= Quality.HIGH:
+		far = _drop_distance
 	# Looking up, the spot over the shoulder swings down only as far as TPP_UP_SWING; the view still
 	# turns up (it swung with the whole look: at 55 degrees up the camera was 0.3 m off the ground,
 	# the pack filling the screen; the owner's phone, Oct 31). Looking down it swings all the way.
