@@ -7872,7 +7872,7 @@ func _squares_for(cell: float, far: float, near := 0.0) -> Vector2:
 	return Vector2(cell, far)
 
 
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0, shadow_only := false) -> void:
 	# (The modern Gulf cities, 2.2 km across with palms and lamps down every big road: in 100 m
 	# squares a street view drew 80 batches of palms alone. In MODERN_CHUNK squares, a few. Bur
 	# Dubai's and Deira's palm-lined streets the same: 51 draw calls of palm trunks in one view.)
@@ -7913,6 +7913,8 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 		mi.visibility_range_begin = near
 		if not shadows:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif shadow_only:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		add_child(mi)
 
 
@@ -9576,8 +9578,14 @@ func _parked_cars() -> void:
 	# the light CarModel shapes, so a street of a hundred cars stays light for phones.
 	# (In CAR_CELL squares: a range is measured to its square's middle, and in CHUNK squares a car
 	# 5 m off was still drawn as the far shape.)
-	_instances(CarModel.sedan_model(), sedans, CAR_DETAIL, true, 0.0, sedan_cols, CAR_CELL)
-	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
+	# (On low the real models' shadows are cast by their light shapes, one surface: the four of
+	# each real model cast apart, 20 shadow draws of parked cars down Al-Azhar Street, Dec 16.)
+	var low := _gfx_level() == 0
+	_instances(CarModel.sedan_model(), sedans, CAR_DETAIL, not low, 0.0, sedan_cols, CAR_CELL)
+	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, not low, 0.0, pickup_cols, CAR_CELL)
+	if low:
+		_instances(CarModel.parked_mesh(), sedans, CAR_DETAIL, true, 0.0, sedan_cols, CAR_CELL, 0.0, true)
+		_instances(CarModel.parked_pickup_mesh(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL, 0.0, true)
 	# (The modern Gulf cities' long straight roads lined with cars (and Downtown Cairo's and Khartoum's): their far shapes to CAR_FAR_MODERN,
 	# a street view there drew 27 batches of them to 160 m.)
 	var car_far := CAR_FAR_MODERN if String(data.get("style", "")) in ["gulf_modern", "najdi"] or CaireneStyle.modern_streets(self) else 160.0
