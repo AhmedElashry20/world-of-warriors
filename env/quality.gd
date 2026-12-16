@@ -241,6 +241,15 @@ const LOOT_FROM := [35.0, 50.0, 70.0, 70.0]
 ## Past this another soldier's carbine is its baked one-surface stand-in (SoldierModel.FAR_GUN,
 ## 1 draw for 7); 0: never (the top tiers keep the real one).
 const FAR_GUN_FROM := [8.0, 12.0, 0.0, 0.0]
+## Knee pads (2 draws each, a hand across) only nearer than this (m), 0: as far as the rest of the
+## kit; and the backpack casts a shadow (2 surfaces in each shadow split: 4 draws a soldier on low)
+## only where PACK_SHADOW is true. Dec 16: one near soldier on low was some 31 draws.
+const KNEE_FROM := [10.0, 25.0, 0.0, 0.0]
+const PACK_SHADOW := [false, true, true, true]
+static func knee_far(level: int) -> float:
+	return KNEE_FROM[clampi(level, 0, KNEE_FROM.size() - 1)]
+static func pack_shadow(level: int) -> bool:
+	return PACK_SHADOW[clampi(level, 0, PACK_SHADOW.size() - 1)]
 static func far_gun_from(level: int) -> float:
 	return FAR_GUN_FROM[clampi(level, 0, FAR_GUN_FROM.size() - 1)]
 static func crowd_from(level: int) -> float:

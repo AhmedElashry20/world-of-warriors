@@ -500,6 +500,16 @@ func _pose_by_turns(on: bool) -> void:
 
 ## Past SHADOW_FROM the body and its kit stop casting shadows (as they were nearer); a body whose
 ## shadow alone is drawn (one's own, seen from the eyes: NetPlayer's "cast_was") is left alone.
+## On the tiers without Quality.pack_shadow the backpack casts none (its shape in the body's shadow
+## is lost; 4 draws a near soldier saved on low).
+func _lighter_kit() -> void:
+	if Quality.pack_shadow(Settings.graphics):
+		return
+	for pack: Node in nimr.find_children("backpack", "Node3D", true, false):
+		for mi: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _far_shadows(dist_sq: float) -> void:
 	var off := shadow_off(dist_sq, _shadows_off, minf(SHADOW_FROM, Quality.soldier_shadow_from(Settings.graphics)))
 	if off == _shadows_off or _shadow_casters.is_empty():
@@ -529,6 +539,7 @@ func _wear_nimr(avatar: Node3D) -> void:
 	nimr.rotation.y = PI
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
 	Gear.wear(nimr)
+	_lighter_kit()
 	var far := float(get_meta("far", 0.0))
 	_shadow_casters.clear()
 	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
@@ -542,6 +553,12 @@ func _wear_nimr(avatar: Node3D) -> void:
 			mi.lod_bias = Quality.body_lod_bias(Settings.graphics)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			_shadow_casters.append(mi)
+	# (The knee pads nearer still than the rest of the kit on the low tiers: Quality.knee_far.)
+	var knee := Quality.knee_far(Settings.graphics)
+	if knee > 0.0:
+		for pad: Node in nimr.find_children("knee_*", "Node3D", true, false):
+			for mi: MeshInstance3D in pad.find_children("*", "MeshInstance3D", true, false):
+				mi.visibility_range_end = minf(mi.visibility_range_end, knee) if mi.visibility_range_end > 0.0 else knee
 	var copy := RigCopy.new()
 	# (Posed on the frames this body's clips advance: _process.)
 	copy.turn = get_instance_id()
