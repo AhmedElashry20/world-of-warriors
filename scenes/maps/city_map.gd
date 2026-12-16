@@ -36,6 +36,11 @@ func _wall_chunk() -> float:
 ## many metres a side and material: six times CHUNK (Riyadh's street view drew 85 of its 400 for
 ## them at 200 m; Al-Batha 30 fewer again at 600, Dec 13) and the same triangles, the same look.
 const FLAT_CHUNK := 600.0
+## The streets' own strips (asphalt, paving, centre lines) in squares this wide: four quarters round
+## the middle of any district. Down Al-Batha 13 of the 14 asphalt squares of 600 m, 13 of the 16
+## paved ones and 11 of the 14 of centre lines were drawn (37 draw calls, Dec 16), for some 16
+## thousand flat triangles in all: culling the squares saved nothing.
+const STREET_CHUNK := 4000.0
 ## Grass is batched in cells this wide (metres) and drawn this far by graphics level.
 const GRASS_CELL := 20.0
 const GRASS_FAR := [35.0, 50.0, 70.0, 70.0]
@@ -6167,7 +6172,7 @@ func _streets() -> void:
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			if a.distance_to(b) < 0.05:
 				continue
-			var key := "%d_%d_%d" % [floori(a.x / FLAT_CHUNK), floori(a.y / FLAT_CHUNK), mat.get_instance_id()]
+			var key := "%d_%d_%d" % [floori(a.x / STREET_CHUNK), floori(a.y / STREET_CHUNK), mat.get_instance_id()]
 			var st: SurfaceTool = tools.get(key)
 			if st == null:
 				st = SurfaceTool.new()
