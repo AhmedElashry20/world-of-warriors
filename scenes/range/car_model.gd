@@ -70,7 +70,10 @@ static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
 				by_mat[key] = [st, mat]
 			(by_mat[key][0] as SurfaceTool).append_from(mi.mesh, s, turn * xf)
 	root.free()
-	var mesh := ArrayMesh.new()
+	# (Through an ImporterMesh, which makes the lower details as the import does: joined by
+	# SurfaceTool the parts had none, and a Cairo street view drew 106 thousand triangles of parked
+	# cars and 63 thousand again in their shadows, Dec 16.)
+	var mesh := ImporterMesh.new()
 	for key: String in by_mat:
 		var st: SurfaceTool = by_mat[key][0]
 		var mat: BaseMaterial3D = (by_mat[key][1] as BaseMaterial3D).duplicate() if by_mat[key][1] else StandardMaterial3D.new()
@@ -81,9 +84,9 @@ static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
 			mat.vertex_color_is_srgb = true
 			mat.metallic = 0.35
 			mat.roughness = 0.35
-		st.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
-	return mesh
+		mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, mat, key)
+	mesh.generate_lods(25.0, 60.0, [])
+	return mesh.get_mesh()
 
 
 ## The drivable car's look: the real sedan (as sedan_model) in `paint`, its glass clear enough to
