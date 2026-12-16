@@ -18,6 +18,7 @@
 - رسائل الـ commit من غير أي توقيع أو اسم أداة.
 
 ## شغال على إيه دلوقتي
+- unreal-trial · تجربة البطحاء 500م على أندرويد داخل unreal/ فقط. فحص الخريطة والبناء والقياس.
 - **Lead:** أداء الإعدادات المنخفضة (الرسم والمعالج). الملفات: `scenes/maps/city_map.gd`، `scenes/maps/map_kit.gd`، `scenes/range/car_model.gd`، `scenes/range/nimr_model.gd`.
 - **ChatGPT:** (اكتب هنا)
 
