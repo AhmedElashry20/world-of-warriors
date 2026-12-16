@@ -959,6 +959,22 @@ func _warm_materials(cam: Camera3D) -> void:
 	# material's alone.
 	if townsfolk and is_instance_valid(townsfolk):
 		looks.append_array(warm_looks(townsfolk, true))
+	# And the soldiers' (body, kit, guns and their far stand-ins: the gun past 8 m on low) and the
+	# far crowd's figures: met first when the bots land round the player, each froze the phone a
+	# moment, as the townsfolk's did (Dec 16). The player's own and one other's: every soldier
+	# wears copies of the same materials (all 30 bots: 629 looks more, 15 s more under the screen
+	# on the cloud machine), and the copies share their shaders.
+	if _crowd == null:
+		_crowd = FarCrowd.new()
+		add_child(_crowd)
+	var soldiers: Array[Node] = [_crowd]
+	if local_player and is_instance_valid(local_player):
+		soldiers.append(local_player)
+	for id in players:
+		if players[id] != local_player and is_instance_valid(players[id]):
+			soldiers.append(players[id])
+			break
+	looks = merge_looks(looks, soldiers)
 	if looks.is_empty():
 		return
 	var rig := Node3D.new()
@@ -1070,6 +1086,26 @@ static func warm_looks(root: Node, skinned := false) -> Array[Dictionary]:
 			out.append({"mesh": mesh, "material": mat,
 				"multi": multi, "colors": colors, "custom": custom, "shadow": shadow})
 	return out
+
+
+## `looks` and the skinned looks of each of `roots`, each material and mesh once (thirty bots wear
+## the same few).
+static func merge_looks(looks: Array[Dictionary], roots: Array[Node]) -> Array[Dictionary]:
+	var seen := {}
+	for look: Dictionary in looks:
+		seen[_look_key(look)] = true
+	for root: Node in roots:
+		for look: Dictionary in warm_looks(root, true):
+			var key := _look_key(look)
+			if not seen.has(key):
+				seen[key] = true
+				looks.append(look)
+	return looks
+
+
+static func _look_key(look: Dictionary) -> Array:
+	var mat: Material = look["material"]
+	return [mat.get_instance_id() if mat else (look["mesh"] as Mesh).get_instance_id(), look["multi"], look["colors"], look["custom"], look["shadow"]]
 
 
 func _set_status(key: String) -> void:
