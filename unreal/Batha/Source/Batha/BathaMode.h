@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Character.h"
+#include "BathaFrameWindow.h"
 #include "BathaMode.generated.h"
 
 UCLASS()
@@ -25,6 +26,17 @@ class ABathaMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ABathaMode();
+    virtual void Tick(float DeltaSeconds) override;
+private:
+    FBathaFrameWindow Timing;
+    TWeakObjectPtr<ABathaWalker> Pilot;
+    TArray<TWeakObjectPtr<ABathaWalker>> Walkers;
+    FVector Station = FVector::ZeroVector;
+    float Heading = 0;
+    double ReadyAt = 0, SetupMs = 0;
+    FString Profile, BuildId;
+    bool bRecording = false;
+public:
     virtual void BeginPlay() override;
     UPROPERTY() TObjectPtr<class UStaticMesh> Cube;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Paint;

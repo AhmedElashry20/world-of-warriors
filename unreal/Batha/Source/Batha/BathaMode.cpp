@@ -78,6 +78,8 @@ void ABathaWalker::Tick(float Delta)
 }
 ABathaMode::ABathaMode()
 {
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=false;
     DefaultPawnClass=nullptr;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> C(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
@@ -166,12 +168,55 @@ void ABathaMode::BeginPlay()
         Walker->GetComponents(Parts);
         for(auto* P:Parts) P->SetMaterial(0,Shirt);
         if(I==0){
-            if(auto* PC=W->GetFirstPlayerController()) PC->Possess(Walker);
+            if(auto* PC=W->GetFirstPlayerController()){
+                PC->Possess(Walker);
+                Pilot=Walker;
+                Station=Pos;
+                Heading=Forward.Rotation().Yaw;
+            }
         }else{
             Walker->Route=Path;
             Walker->Goal=Next;
+            Walkers.Add(TWeakObjectPtr<ABathaWalker>(Walker));
             Spawned++;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Batha bots=%d setup_ms=%.2f"),Spawned,(FPlatformTime::Seconds()-Start)*1000);
+    const double Now=FPlatformTime::Seconds();
+    SetupMs=(Now-Start)*1000;
+    UE_LOG(LogTemp,Display,TEXT("Batha bots=%d setup_ms=%.2f"),Spawned,SetupMs);
+    if (Data->TryGetStringField(TEXT("trial_profile"),Profile)
+        && Data->TryGetStringField(TEXT("trial_build"),BuildId)){
+        ReadyAt=Now+5.0;
+        SetActorTickEnabled(true);
+    }
+}
+
+void ABathaMode::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    const double Now=FPlatformTime::Seconds();
+    if(Now<ReadyAt) return;
+    if(!Pilot.IsValid() || !Pilot->IsPlayerControlled() || Walkers.Num()!=20 ||
+       Walkers.ContainsByPredicate([](const TWeakObjectPtr<ABathaWalker>& Bot){return !Bot.IsValid();}) ||
+       FVector::Dist2D(Station,Pilot->GetActorLocation())>5.0 ||
+       FMath::Abs(FRotator::NormalizeAxis(Pilot->GetActorRotation().Yaw-Heading))>0.25){
+        UE_LOG(LogTemp,Warning,TEXT("BATHA_INVALID scene or viewpoint changed"));
+        SetActorTickEnabled(false);
+        return;
+    }
+    if(!bRecording){
+        Timing.Reset(Now);
+        bRecording=true;
+        return;
+    }
+    const auto State=Timing.Add(Now);
+    if(State==FBathaFrameWindow::EResult::Sampling) return;
+    SetActorTickEnabled(false);
+    if(State==FBathaFrameWindow::EResult::Invalid){
+        UE_LOG(LogTemp,Warning,TEXT("BATHA_INVALID timing discontinuity"));
+        return;
+    }
+    UE_LOG(LogTemp,Display,TEXT("BATHA_SAMPLE_V1 %s %s %d %.6f %.4f %.4f %.4f %.3f"),
+        *Profile,*BuildId,Timing.Count(),Timing.Seconds(),Timing.Percentile(95),
+        Timing.Percentile(99),Timing.Percentile(100),SetupMs);
 }

@@ -15,3 +15,14 @@ Map data © OpenStreetMap contributors https://openstreetmap.org/copyright and M
 ![Al Batha geometry plan](Patrol.svg)
 
 The input builder creates Content/Trial on first use. Run Tools/check.py before opening the editor. Tools/package.py runs this check automatically. Regenerate the plan with python3 Tools/route_figure.py. This is a diagram of the input data. It does not measure runtime navigation or rendering. The route uses one direction of travel per lane, and samples the twenty starts at equal distances around the circuit. Static box sweeps use a 0.70 m margin, with a separate spawn check. Check dynamic contacts, turning and the player camera on a device.
+
+## Frame pacing on a paired development build
+
+Run Tools/package.py from a fresh directory outside the repository. It writes Batha.json beside the APK pair. Keep that directory together. The packager puts the same run ID into both scene files in the temporary build copies. Do not ship the trial as a release build.
+
+1. Install one profile on the test handset. Keep power mode, display refresh, orientation and background apps consistent. Launch with no input at the starting view. Allow five seconds for warmup followed by a 30-second window. Keep the app in the foreground.
+2. Save just the single BATHA_SAMPLE_V1 line from that run in Low.log or High.log next to Batha.json. A BATHA_INVALID marker means repeat the run. A gap over two seconds invalidates the entire window rather than hiding a slow frame. Smaller stalls count. Repeat on the same handset with the other APK.
+3. Run python3 Tools/report.py /path/to/pair. Record the handset and effective resolution separately. The report checks the APK hashes, matched pair ID and size limit. Verify the device and effective quality manually. It cannot prove that both logs came from one handset.
+4. Capture stat RHI, display frame pacing and cold start to first interaction separately. The sample reports game-tick cadence and scene initialization time, not GPU timings, presented frames or full launch time. Do not compare the 20-walker scene with the historical empty-street draw count.
+
+Offline checks: python3 Tools/test_report.py and a C++17 build of Tools/window_test.cpp. Both use synthetic data only.
