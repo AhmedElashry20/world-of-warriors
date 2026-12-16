@@ -13,6 +13,10 @@ const MARKER := Color("f2d27a")
 var session: Node
 
 var _brief: PanelContainer
+var _echo: Control
+var _brief_locale := ""
+var _brief_id := ""
+var _brief_keys := PackedStringArray()
 var _brief_title: Label
 ## "Chapter 2 · Follow the Money" over the title (the mission's chapter).
 var _eyebrow: Label
@@ -146,6 +150,11 @@ func _ready() -> void:
 	brow.add_child(_resume_btn)
 	_start_btn = UIKit.button("story.start", func() -> void: session.request_story_begin(false))
 	brow.add_child(_start_btn)
+	var echo_button := Button.new()
+	echo_button.text = "صدى المدن" if TranslationServer.get_locale().begins_with("ar") else "City Echoes"
+	echo_button.custom_minimum_size.y = 48
+	echo_button.pressed.connect(_open_echo)
+	brow.add_child(echo_button)
 	box.add_child(brow)
 	_brief.visible = false
 	add_child(_brief)
@@ -235,19 +244,33 @@ func _on_line(who: String, say: String) -> void:
 		(_shown.pop_front()[0] as Node).queue_free()
 
 
+func _open_echo() -> void:
+	if is_instance_valid(_echo) or not _brief.visible:
+		return
+	_echo = preload("res://scenes/archive/echo.gd").new()
+	add_child(_echo)
+	_echo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_echo.z_index = 10
+	if get_viewport().gui_get_focus_owner():
+		get_viewport().gui_get_focus_owner().release_focus()
+
+
 func _process(dt: float) -> void:
 	var m: StoryMission = session.get("story_view")
+	if is_instance_valid(_echo) and (m == null or m.state != StoryMission.State.BRIEFING):
+		_echo.queue_free()
 	visible = m != null
 	if m == null:
 		return
-	for s: Array in _shown.duplicate():
+	for row_index in range(_shown.size() - 1, -1, -1):
+		var s: Array = _shown[row_index]
 		var was := float(s[1])
 		s[1] = was - dt
 		if was > float(s[2]) and float(s[1]) <= float(s[2]):
 			session.ui_sound("radio_out", -9.0)
 		if float(s[1]) <= 0.0:
 			(s[0] as Node).queue_free()
-			_shown.erase(s)
+			_shown.remove_at(row_index)
 	var playing := m.state == StoryMission.State.PLAYING
 	if playing:
 		_played += dt
@@ -269,10 +292,15 @@ func _process(dt: float) -> void:
 	if _brief.visible:
 		_brief_title.text = tr(m.title_key)
 		_eyebrow.text = tr(StoryMission.chapter_key(m.chapter))
-		var lines := PackedStringArray()
-		for b in m.briefing:
-			lines.append(tr(b))
-		_brief_text.text = "\n\n".join(lines)
+		var locale := TranslationServer.get_locale()
+		if _brief_locale != locale or _brief_id != m.id or _brief_keys != m.briefing:
+			_brief_locale = locale
+			_brief_id = m.id
+			_brief_keys = m.briefing.duplicate()
+			var lines := PackedStringArray()
+			for b in m.briefing:
+				lines.append(tr(b))
+			_brief_text.text = "\n\n".join(lines)
 		# A checkpoint kept on the character (the server checks it when it is offered back).
 		var gs: Node = get_tree().root.get_node_or_null("GameState")
 		var ch: Variant = gs.get("character") if gs else null

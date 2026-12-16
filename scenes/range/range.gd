@@ -8340,6 +8340,7 @@ func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	preload("res://env/city_resolution.gd").install(self, OS.has_feature("mobile") and Settings.graphics == Quality.LOW and Settings.perf_off.is_empty())
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
 		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics)
