@@ -57,9 +57,25 @@ def build(obj,dest,n,team,overrides,fixture):
     if not set(overrides)<=set(SLOTS): raise ValueError('Unknown wardrobe slot')
     canvas=np.zeros((2*n,4*n,4),dtype=np.float32)
     pad=max(2,n//64)
-    side=n-2*pad
+    # Move whole faces by integral repeats, never wrap individual corners.
+    # Allocate enough repeated texels for faces crossing a UV seam.
+    uv=mesh.uv_layers.active.data
+    coords=np.array([tuple(loop.uv) for loop in uv],dtype=np.float64)
+    if not np.isfinite(coords).all():raise ValueError('Invalid UVs')
+    indices=[SLOTS.index(mesh.materials[f.material_index].name) for f in mesh.polygons]
+    radius=np.full(8,.5)
+    for face in mesh.polygons:
+        sl=slice(face.loop_start,face.loop_start+face.loop_total)
+        points=coords[sl]
+        points-=np.floor((points.min(0)+points.max(0))*.5)
+        i=indices[face.index]
+        radius[i]=max(radius[i],np.abs(points-.5).max())
+    sides=[]
     original=[]
     for i,key in enumerate(SLOTS):
+        side=int((n-2*pad)/(2*radius[i]))
+        if side<8:raise ValueError(f'UV range too large for {key}')
+        sides.append(side)
         stem='Mark_Head' if key=='Mark_HeadMasked' else key
         if fixture:
             tile=np.ones((side,side,4),dtype=np.float32)
@@ -90,18 +106,20 @@ def build(obj,dest,n,team,overrides,fixture):
         mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
         original.append(mat)
         x=(i%4)*n;y=(i//4)*n
-        canvas[y:y+n,x:x+n]=np.pad(tile,((pad,pad),(pad,pad),(0,0)),mode='edge')
-    indices=[SLOTS.index(mesh.materials[f.material_index].name) for f in mesh.polygons]
+        offset=(n-side)//2
+        pixels=(np.arange(n)-offset)%side
+        canvas[y:y+n,x:x+n]=tile[pixels[:,None],pixels[None,:]]
+    print('Periodic atlas texels per repeat',sides)
     for i,m in enumerate(list(mesh.materials)):mesh.materials[i]=original[SLOTS.index(m.name)]
     export_body(obj,dest/'before.glb')
     uv=mesh.uv_layers.active.data
     for face in mesh.polygons:
         i=indices[face.index]
         for j in face.loop_indices:
-            u,v=uv[j].uv
-            if not (-.0001<=u<=1.0001 and -.0001<=v<=1.0001):
-                raise ValueError('Tiled UV detected; split seams before baking')
-            uv[j].uv=((i%4*n+pad+.5+u*(side-1))/(4*n),(i//4*n+pad+.5+v*(side-1))/(2*n))
+            u,v=coords[j]
+            side=sides[i]
+            offset=(n-side)//2
+            uv[j].uv=((i%4*n+offset+u*side)/(4*n),(i//4*n+offset+v*side)/(2*n))
         face.material_index=0
     tex=bpy.data.images.new('BodyAtlas',4*n,2*n)
     tex.pixels.foreach_set(canvas.ravel())

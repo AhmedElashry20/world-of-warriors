@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [mobile-high-lab]
-    paths: ['.github/workflows/nimr-compare.yml']
+    paths: ['.github/workflows/nimr-compare.yml', 'tools/mobile_high/body_atlas.py', 'tools/mobile_high/atlas_probe.gd']
 permissions:
   contents: read
 jobs:
