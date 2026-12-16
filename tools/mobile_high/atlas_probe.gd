@@ -36,7 +36,7 @@ func count_geometry(node: Node3D) -> Array:
 func measure() -> void:
 	folder = OS.get_cmdline_user_args()[0]
 	for file in ["before.glb","body.glb"]:
-		var node := load_body(file)
+		var node := load_body(file.replace(".glb","_still.glb"))
 		if not node:
 			quit(2)
 			return
@@ -48,7 +48,10 @@ func measure() -> void:
 			var bounds: AABB=counts[2]
 			camera=Camera3D.new()
 			camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-			camera.size=maxf(bounds.size.y,bounds.size.length())*1.08
+			print("Measured bounds ",bounds)
+			camera.size=maxf(bounds.size.y,bounds.size.x+0.2*bounds.size.z)*1.12
+			camera.near=camera.size*0.005
+			camera.far=camera.size*6.0
 			root.add_child(camera)
 			camera.position=bounds.get_center()+Vector3(0.35,0.12,2.0)*camera.size
 			camera.look_at(bounds.get_center())
@@ -73,6 +76,9 @@ func measure() -> void:
 	env.ambient_light_energy=0.55
 	camera.environment=env
 	var empty: int = await sample()
+	var background := root.get_texture().get_image()
+	var baseline: Image
+	stats["pose"]="evaluated static body, no shadows"
 	for i in 2:
 		var key := "before.glb" if i==0 else "body.glb"
 		models[i].show()
@@ -81,6 +87,27 @@ func measure() -> void:
 		if calls<=empty or image.is_empty() or image.save_png(folder.path_join(key.get_basename()+".png"))!=OK:
 			quit(5)
 			return
+		var visible := 0
+		var changed := 0
+		for y in range(0,image.get_height(),2):
+			for x in range(0,image.get_width(),2):
+				var pixel := image.get_pixel(x,y)
+				if pixel!=background.get_pixel(x,y):
+					visible+=1
+				if i==1:
+					var diff := pixel-baseline.get_pixel(x,y)
+					if maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b)))>12.0/255.0:
+						changed+=1
+		if i==0:
+			baseline=image
+		else:
+			stats["sample_pixels_delta_over_12"]=changed
+		print(key," foreground samples: ",visible," changed: ",changed)
+		if visible<image.get_width()*image.get_height()*0.005:
+			printerr("Insufficient visible body area")
+			quit(6)
+			return
+		stats[key]["sample_foreground"]=visible
 		stats[key]["viewport_draw_calls"]=calls
 		stats[key]["body_draw_calls"]=calls-empty
 		models[i].hide()

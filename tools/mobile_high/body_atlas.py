@@ -42,12 +42,29 @@ def collect_body():
     obj.name="BodyTrial"
     return obj
 
-def export_body(obj,path):
+def export_selected(obj,path):
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
     if obj.find_armature():obj.find_armature().select_set(True)
     status=bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_format='GLB',export_animations=False,export_all_influences=True)
     if 'FINISHED' not in status:raise RuntimeError('GLB export failed')
+
+def export_body(obj,path):
+    # Keep rigged exports intact. Frame a separate evaluated mesh in the same rest pose.
+    export_selected(obj,path)
+    bpy.context.view_layer.update()
+    dep=bpy.context.evaluated_depsgraph_get()
+    evaluated=obj.evaluated_get(dep)
+    mesh=bpy.data.meshes.new_from_object(evaluated,depsgraph=dep)
+    mesh.transform(evaluated.matrix_world)
+    mesh.update()
+    proxy=bpy.data.objects.new("StillBody",mesh)
+    bpy.context.scene.collection.objects.link(proxy)
+    bpy.context.view_layer.update()
+    print("Reference bounds",tuple(proxy.dimensions))
+    export_selected(proxy,path.with_name(path.stem+"_still.glb"))
+    bpy.data.objects.remove(proxy,do_unlink=True)
+    bpy.data.meshes.remove(mesh)
 
 def build(obj,dest,n,team,overrides,fixture):
     mesh=obj.data
