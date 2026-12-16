@@ -8145,43 +8145,61 @@ static func _frond_texture() -> ImageTexture:
 
 ## A street lamp: a 6 m pole, an arm reaching 1.4 m over the street and a lamp head.
 static func _lamp_mesh() -> ArrayMesh:
+	# (One surface: the pole and arm, and the head that glows at night, by where their UVs fall in
+	# a picture two pixels wide (_lamp_material). As two surfaces each square of lamps was two draws
+	# and two again in each shadow split: 14 in a Batha street view, Dec 16.)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.32, 0.33, 0.34)
-	metal.metallic = 0.6
-	metal.roughness = 0.45
-	st.set_material(metal)
-	var box := func(c: Vector3, size: Vector3) -> void:
+	st.set_material(_lamp_material())
+	var box := func(c: Vector3, size: Vector3, u: float) -> void:
 		var h := size * 0.5
 		var faces := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
 			[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT],
 			[Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]
 		for f: Array in faces:
 			var n: Vector3 = f[0]
-			var u: Vector3 = f[1]
+			var up: Vector3 = f[1]
 			var r: Vector3 = f[2]
 			var o := c + n * h.abs()
-			var du := u * (h * u).abs().length()
+			var du := up * (h * up).abs().length()
 			var dr := r * (h * r).abs().length()
 			for v in [o - du - dr, o + du + dr, o - du + dr, o - du - dr, o + du - dr, o + du + dr]:
 				st.set_normal(n)
+				st.set_uv(Vector2(u, 0.5))
 				st.add_vertex(v)
-	box.call(Vector3(0, 3.0, 0), Vector3(0.14, 6.0, 0.14))
-	box.call(Vector3(0, 5.9, -0.7), Vector3(0.08, 0.08, 1.4))
-	var mesh := st.commit()
-	# The head on its own surface: it glows at night (shared material, see set_night).
-	if _lamp_glow == null:
-		_lamp_glow = StandardMaterial3D.new()
-		_lamp_glow.albedo_color = Color(0.85, 0.82, 0.7)
-		_lamp_glow.emission = Color(1.0, 0.8, 0.5)
-		_lamp_glow.emission_energy_multiplier = 3.0
-		_lamp_glow.emission_enabled = false
-	st.clear()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(_lamp_glow)
-	box.call(Vector3(0, 5.8, -1.35), Vector3(0.3, 0.16, 0.5))
-	return st.commit(mesh)
+	box.call(Vector3(0, 3.0, 0), Vector3(0.14, 6.0, 0.14), 0.25)
+	box.call(Vector3(0, 5.9, -0.7), Vector3(0.08, 0.08, 1.4), 0.25)
+	# The head: it glows at night (the shared material, see set_night).
+	box.call(Vector3(0, 5.8, -1.35), Vector3(0.3, 0.16, 0.5), 0.75)
+	return st.commit()
+
+
+## The lamps' one material: left pixel the pole's grey metal, right pixel the head's pale glass,
+## which alone glows (the emission picture) when set_night turns emission on.
+static func _lamp_material() -> StandardMaterial3D:
+	if _lamp_glow != null:
+		return _lamp_glow
+	var px := func(a: Color, b: Color, fmt: Image.Format) -> ImageTexture:
+		var img := Image.create(2, 1, false, fmt)
+		img.set_pixel(0, 0, a)
+		img.set_pixel(1, 0, b)
+		return ImageTexture.create_from_image(img)
+	_lamp_glow = StandardMaterial3D.new()
+	_lamp_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_lamp_glow.albedo_texture = px.call(Color(0.32, 0.33, 0.34), Color(0.85, 0.82, 0.7), Image.FORMAT_RGB8)
+	_lamp_glow.metallic = 1.0
+	_lamp_glow.metallic_texture = px.call(Color(0.6, 0.6, 0.6), Color.BLACK, Image.FORMAT_L8)
+	_lamp_glow.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_lamp_glow.roughness = 1.0
+	_lamp_glow.roughness_texture = px.call(Color(0.45, 0.45, 0.45), Color.WHITE, Image.FORMAT_L8)
+	_lamp_glow.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_lamp_glow.emission = Color(1.0, 0.8, 0.5)
+	_lamp_glow.emission_energy_multiplier = 3.0
+	_lamp_glow.emission_texture = px.call(Color.BLACK, Color.WHITE, Image.FORMAT_L8)
+	# (Multiplied, not added (the default): added, the whole pole glowed.)
+	_lamp_glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	_lamp_glow.emission_enabled = false
+	return _lamp_glow
 
 
 # --- Play area ------------------------------------------------------------------
