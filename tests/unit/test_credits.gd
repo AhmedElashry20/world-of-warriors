@@ -24,8 +24,10 @@ func test_the_file_reads_and_has_the_sketchfab_works() -> void:
 			["Soldier Full Tactical Gear", "DanlyVostok"], ["Military Tactical Backpack", "DanlyVostok"], ["knee pad", "RivierKlee"]]:
 		var item := _find(pair[0])
 		check(not item.is_empty(), "%s is credited" % pair[0])
-		check_eq(str(item.get("who", "")), pair[1], "%s by %s" % pair)
+		# (The author first; a modified work says so after the name: CC BY, the owner's step 6.)
+		check(str(item.get("who", "")).begins_with(pair[1]), "%s by %s (%s)" % [pair[0], pair[1], item.get("who", "")])
 		check("Attribution" in str(item.get("licence", "")) or "CC BY" in str(item.get("licence", "")), "%s under CC BY" % pair[0])
+	check("متعدّل" in str(_find("Soldier Full Tactical Gear").get("who", "")), "the soldier's body credited as modified")
 
 
 func test_the_plane_and_the_cars_are_credited() -> void:
