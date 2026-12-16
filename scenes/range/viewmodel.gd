@@ -1883,7 +1883,9 @@ const FORE_AHEAD := 0.03
 func _build_rifle(scoped := false) -> void:
 	# (It has its own vertical foregrip: AttachmentModel adds none.)
 	_root.set_meta("own_grip", true)
-	var r := build_rifle(_root, RIFLE_LENGTH, false)
+	# (On the low tier the sight's eight pieces joined too: 16 draw calls of every first-person
+	# frame on the cloud machine, Dec 16, for a slightly darker hood when aimed.)
+	var r := build_rifle(_root, RIFLE_LENGTH, Settings.graphics <= Quality.LOW)
 	var b: AABB = r["body"]
 	var sc: AABB = r["scope"]
 	var fo: AABB = r["fore"]

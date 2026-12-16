@@ -185,6 +185,10 @@ func _kind(n: Node) -> String:
 			how += " t%d" % bm.transparency
 		elif mat is ShaderMaterial:
 			how = "shader " + ((mat as ShaderMaterial).shader.resource_path.get_file() if (mat as ShaderMaterial).shader else "")
+			# (Which set it lays, for the ground's and the like: its albedo texture.)
+			var tex: Variant = (mat as ShaderMaterial).get_shader_parameter("albedo_tex")
+			if tex is Texture2D:
+				how += " " + (tex as Texture2D).resource_path.get_file().get_basename()
 		nm = "mesh[%s s%d r%d]" % [how, mesh.get_surface_count() if mesh else 0, int((n as MeshInstance3D).visibility_range_end)]
 	var scr: Script = p.get_script() if p else null
 	var cls: String = String(scr.get_global_name()) if scr else ""
