@@ -17,4 +17,5 @@ textures/vram_compression/import_s3tc_bptc=true
 PROJECT
 "$GODOT" --headless --path "$p" --import >"$out/import.log" 2>&1 || { tail -30 "$out/import.log";exit 1; }
 cp "$p/packed_color.png.import" "$out/import.txt"
-timeout 180 "$GODOT" --path "$p" --resolution 768x768 --disable-vsync -s validate.gd -- "$out"
+timeout 180 "$GODOT" --path "$p" --resolution 768x768 --audio-driver Dummy --rendering-method gl_compatibility --disable-vsync -s validate.gd -- "$out"
+python3 "$d/check_capture.py" "$out"

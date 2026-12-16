@@ -208,10 +208,12 @@ if __name__=='__main__':
             weights=[sum(g.weight for g in v.groups if g.group in bones) for v in mesh.vertices]
             if min(weights)<.001:raise ValueError('Unbound vertices')
             bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+            normalized=[sum(g.weight for g in v.groups if g.group in bones) for v in mesh.vertices]
+            assert max(abs(x-1) for x in normalized)<.001
             uvs=np.array([tuple(p.uv) for p in mesh.uv_layers.active.data])
             assert np.isfinite(uvs).all() and uvs.min()>=0 and uvs.max()<=1
             rows.append(dict(level=level,triangles=sum(len(f.vertices)-2 for f in mesh.polygons),
-                             vertices=len(weights),min_weight_sum=min(weights),max_weight_sum=max(weights),
+                             vertices=len(weights),min_weight_sum=min(normalized),max_weight_sum=max(normalized),
                              uv_loops=len(uvs),bone_groups=len(bones)))
             print(rows[-1])
             export_body(copy,out/f'lod{level}.glb')

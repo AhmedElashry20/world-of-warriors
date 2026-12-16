@@ -22,6 +22,11 @@ func material(key: String) -> ShaderMaterial:
 		mat.set_shader_parameter(kind+"_map",tex)
 		var img := tex.get_image()
 		textures[path] = [img.get_width(), img.get_height(), img.get_format(), img.get_data_size(),img.is_compressed()]
+	if key=="packed":
+		var mask:=load("res://team_mask.png") as Texture2D
+		mat.set_shader_parameter("team_mask",mask)
+		var data:=mask.get_image()
+		textures["res://packed_mask"]=[4,2,data.get_format(),data.get_data_size(),data.is_compressed()]
 	return mat
 
 func read_model(key: String) -> Node3D:
@@ -33,11 +38,13 @@ func read_model(key: String) -> Node3D:
 	var node := doc.generate_scene(state) as Node3D
 	root.add_child(node)
 	for m: MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
+		print(key," surfaces ",m.mesh.get_surface_count())
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in m.mesh.get_surface_count():
 			if key=="before_still":
 				var slot := m.mesh.surface_get_material(i).resource_name.split("_comparison")[0]
-				m.mesh.surface_set_material(i,control[slot])
+				print("assign ",slot)
+				m.set_surface_override_material(i,control[slot])
 			else:
 				m.mesh.surface_set_material(i,shared)
 		meshes[key]=m
@@ -115,6 +122,7 @@ func run() -> void:
 		var mesh: MeshInstance3D=meshes[key]
 		if key=="before_still": box=mesh.global_transform*mesh.get_aabb()
 		view(0.5,1.12)
+		stats[key+"_surfaces"]=mesh.mesh.get_surface_count()
 		await measure(key)
 		await snap(key)
 		if key in ["before_still","body_still","lod0_still"]:
@@ -145,9 +153,14 @@ func run() -> void:
 				break
 		player.pause()
 		var samples: Array=[]
+		var anchor:Vector3
 		for j in 8:
 			player.seek(player.current_animation_length*j/8.0,true)
 			copier._copy_now()
+			var hip:=target.find_bone("CC_Base_Hip")
+			var point:=target.get_bone_pose_position(hip)
+			if j==0:anchor=point
+			target.set_bone_pose_position(hip,Vector3(anchor.x,point.y,anchor.z))
 			await snap(clip+str(j))
 			samples.append(str(target.get_bone_global_pose(target.find_bone("CC_Base_L_Foot")).origin))
 		stats[clip]=samples

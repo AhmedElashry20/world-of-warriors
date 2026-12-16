@@ -45,11 +45,17 @@ for channel in ('color','normal','orm'):
             bands=[m.getchannel(0).resize(size) if m else Image.new('L',size,d)
                    for m,d in zip(maps,(255,rough,0))]
             tile=Image.merge('RGBA',bands+[Image.new('L',size,255 if i in (0,1,4) else 0)])
-        save(tile,f'{slot}_{channel}')
+        save(tile.convert('RGB'),f'{slot}_{channel}')
         off=(1024-side)//2
         x=(np.arange(1024)-off)%side
         y=(np.arange(1024)-(1024-side-off))%side
         pixels=np.asarray(tile.resize((side,side),Image.Resampling.LANCZOS))
         atlas.paste(Image.fromarray(pixels[y[:,None],x[None,:]]),(i%4*1024,(1-i//4)*1024))
+    if channel=='orm':
+        # Original scalar maps are at most 512 px. Mask is one constant per tile.
+        mask=Image.new('RGB',(4,2))
+        for j in (0,1,4): mask.putpixel((j%4,1-j//4),(255,255,255))
+        save(mask,'team_mask')
+        atlas=atlas.convert('RGB').resize((2048,1024),Image.Resampling.BOX)
     save(atlas,'packed_'+channel)
 (out/'maps.json').write_text(json.dumps(manifest,indent=2))
