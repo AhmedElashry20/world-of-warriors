@@ -143,6 +143,7 @@ func _video_memory() -> void:
 	var mesh_seen := {}
 	var by := {}
 	var verts_all := 0
+	var open_cols := {}
 	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
 		if n is MeshInstance3D:
@@ -175,6 +176,14 @@ func _video_memory() -> void:
 			var ni0: int = mesh.surface_get_array_index_len(0)
 			key = "MI %s%s" % [look, " (indexed)" if ni0 > 0 and ni0 > nv0 * 1.2 else (" (not indexed)" if ni0 == 0 else "")]
 		by[key] = int(by.get(key, 0)) + bytes
+		# (The window and door meshes' vertices by their colour, which says what part they are.)
+		if key.begins_with("MI openings"):
+			for k in mesh.get_surface_count():
+				var cols: Variant = mesh.surface_get_arrays(k)[Mesh.ARRAY_COLOR]
+				if cols is PackedColorArray:
+					for col: Color in cols:
+						var ck := "%.2f %.2f %.2f %.2f" % [col.r, col.g, col.b, col.a]
+						open_cols[ck] = int(open_cols.get(ck, 0)) + 1
 	var keys := by.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return int(by[a]) > int(by[b]))
 	var mtotal := 0
@@ -183,6 +192,10 @@ func _video_memory() -> void:
 	_say("COST meshes: %d, %d vertices, about %.0f MB" % [mesh_seen.size(), verts_all, mtotal / 1048576.0])
 	for k: String in keys.slice(0, 25):
 		_say("COST vram mesh %.1f MB %s" % [int(by[k]) / 1048576.0, k])
+	var ckeys := open_cols.keys()
+	ckeys.sort_custom(func(a: String, b: String) -> bool: return int(open_cols[a]) > int(open_cols[b]))
+	for k: String in ckeys.slice(0, 30):
+		_say("COST openings colour %s: %d vertices" % [k, int(open_cols[k])])
 
 
 ## utime + stime of this process in clock ticks (100 a second), or -1 when /proc is not there.

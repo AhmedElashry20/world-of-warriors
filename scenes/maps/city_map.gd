@@ -487,7 +487,8 @@ func _build_lap(step: String) -> void:
 ## Draws every chunk's facades on worker threads (they only read the map data and the building
 ## index, built by now), then adds them from _process. The game keeps running meanwhile (a client
 ## building a district no longer stops answering the server for seconds).
-## The modern districts' windows from PLAIN_FROM metres up on the low tier (set on the main thread,
+## Every district's windows from PLAIN_FROM metres up on the low tier (all styles since Dec 16; their
+## shutters kept, without their plank joins) (set on the main thread,
 ## read by the workers): the frame's face painted flat on the wall, no reveals, edges or glazing
 ## bars. About forty triangles a window were the most of a street view's on the owner's low-end
 ## phone (Abu Dhabi: 10.5 million in its windows, the ones near drawn in full, Dec 14); up there,
@@ -501,7 +502,7 @@ func _start_facades() -> void:
 	_lit_material()
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.warm(self)
-	_plain_high = String(data.get("style", "")) == "gulf_modern" and _gfx_level() == 0
+	_plain_high = _gfx_level() == 0
 	_facade_keys = _facade_jobs.keys()
 	_facade_made.resize(_facade_keys.size())
 	facades_pending = true
@@ -4387,7 +4388,9 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# (Jeddah's frames near only, with its rawasheen's work: HijaziStyle.work_tool.)
 				var frame_st: SurfaceTool = HijaziStyle.work_tool(self, wp, st) if style == "hijazi" else st
 				if _plain_high and y0 >= PLAIN_FROM:
-					_window_frame_flat(st, wp, dir, out, float(w[0]), y0, float(w[1]))
+					_window_frame_flat(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+					if style != "gulf_modern":
+						_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null, house_paint, true)
 				else:
 					_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 					_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null, house_paint)
@@ -4710,7 +4713,7 @@ func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 			var c := a + dir * ((k + 0.5) / beams * edge)
 			if beside_height(c, out) > y - 0.1:
 				continue
-			_obox(st, Vector3(c.x, y, c.y) + o3 * 0.14, d3, o3, Vector3(0.06, 0.06, 0.14), NAJDI_WOOD)
+			_obox(st, Vector3(c.x, y, c.y) + o3 * 0.14, d3, o3, Vector3(0.06, 0.06, 0.14), NAJDI_WOOD, _plain_high)
 	var spouts := floori(edge / NAJDI_SPOUT_GAP)
 	for k in spouts:
 		var c := a + dir * ((k + 0.5) / spouts * edge)
@@ -4723,12 +4726,18 @@ func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 ## five faces, its back against the wall left out. (It had all six: in Riyadh the beam ends' and
 ## spouts' backs, seen only from inside the wall, were 125 thousand triangles of the district's
 ## 1.6 million. Counted: tools/normals_probe.gd.)
-static func _obox(st: SurfaceTool, c: Vector3, along: Vector3, out: Vector3, half: Vector3, col: Color) -> void:
+## `lean` (the low tier's beam ends, _plain_high): the same five faces on its eight corners shared,
+## each corner's normal the mean of its faces' (eight vertices where they were twenty; a box a hand
+## across, the rounded shading is not seen). Riyadh's beam ends were about four million of the low
+## tier's eight and a half million window-and-door vertices (tools/cost_probe.gd --wow-cost-vram,
+## Dec 16); their end and underside alone read as thin sticks from along the street.
+static func _obox(st: SurfaceTool, c: Vector3, along: Vector3, out: Vector3, half: Vector3, col: Color, lean := false) -> void:
 	var up := Vector3.UP
 	# [normal, half along it, the face's up, half along that]; its right is normal x up (as the
 	# openings are wound: front faces clockwise).
-	for f: Array in [[out, half.z, up, half.y], [along, half.x, up, half.y],
-			[-along, half.x, up, half.y], [up, half.y, out, half.z], [-up, half.y, out, half.z]]:
+	var faces: Array = [[out, half.z, up, half.y], [along, half.x, up, half.y],
+			[-along, half.x, up, half.y], [up, half.y, out, half.z], [-up, half.y, out, half.z]]
+	for f: Array in faces:
 		var n: Vector3 = f[0]
 		var u: Vector3 = f[2]
 		var r := n.cross(u)
@@ -4741,8 +4750,16 @@ static func _obox(st: SurfaceTool, c: Vector3, along: Vector3, out: Vector3, hal
 		var p3 := cf - r * re + u * ue
 		for v: Vector3 in [p0, p1, p2, p0, p2, p3]:
 			st.set_color(col)
-			st.set_normal(n)
-			st.add_vertex(v)
+			if lean:
+				# (The corner by its side of the centre, its position made the same for each face.)
+				var sa := signf((v - c).dot(along))
+				var su := signf((v - c).dot(up))
+				var so := signf((v - c).dot(out))
+				st.set_normal((along * sa + up * su + (out if so > 0.0 else Vector3.ZERO)).normalized())
+				st.add_vertex(c + along * sa * half.x + up * su * half.y + out * so * half.z)
+			else:
+				st.set_normal(n)
+				st.add_vertex(v)
 
 
 ## A fort's defences: round towers tapering up at its four outermost corners (the corners of
@@ -5930,7 +5947,7 @@ const MAGHREBI_SHUTTERS := [Color(0.12, 0.34, 0.22, PART_PAINT), Color(0.15, 0.3
 
 ## What is in a window: shut wooden shutters on SHUTTER_SHARE of three in the old styles (not a lit
 ## one), else mullions across the glass. Just in front of the glass, inside the frame.
-func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String, wh: int, lit_here: bool, house_paint := -1) -> void:
+func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String, wh: int, lit_here: bool, house_paint := -1, plain := false) -> void:
 	if st == null:
 		return
 	var face := at + out * 0.05
@@ -5952,7 +5969,10 @@ func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		for side: float in [-1.0, 1.0]:
 			var c := face + dir * side * leaf * 0.5
 			_opening_at(st, c, dir, out, leaf - 0.02, y0 + 0.01, height - 0.02, paint)
-			# Planks: three darker joins down each leaf, and a rail across its middle.
+			# Planks: three darker joins down each leaf, and a rail across its middle (not high up on
+			# the low tier, _plain_high: a pixel or two from the street).
+			if plain:
+				continue
 			for k in 3:
 				var x := (float(k) + 1.0) / 4.0 - 0.5
 				_opening_at(st, c + dir * x * leaf + out * 0.005, dir, out, 0.015, y0 + 0.02, height - 0.04, paint.darkened(0.35))
@@ -6007,8 +6027,9 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 
 ## _window_frame's surround as four flat strips on the wall just over the glass, and its sill's top
 ## (the low tier's windows high up: _plain_high). Ten triangles where the frame was twenty-six.
-func _window_frame_flat(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float) -> void:
-	var col := Color(0.62, 0.64, 0.66)
+func _window_frame_flat(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style := "gulf_modern") -> void:
+	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12, PART_WOOD)
+	var ledge := col if style == "gulf_modern" else Color(0.78, 0.72, 0.62)
 	var f := 0.09
 	var c := at + out * 0.035
 	_opening_at(st, c - dir * (width * 0.5 + f * 0.5), dir, out, f, y0 - f, height + f * 2.0, col)
@@ -6021,7 +6042,7 @@ func _window_frame_flat(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2
 	var sill := 0.14
 	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill), Vector3(ro.x, y, ro.y),
 			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * sill, y, lo.y + out.y * sill), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill)]:
-		st.set_color(col)
+		st.set_color(ledge)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
 

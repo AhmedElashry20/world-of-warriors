@@ -279,7 +279,8 @@ func test_glass_curtain_towers() -> void:
 
 
 ## The low tier's windows high up (CityMap._plain_high): a flat surround and sill, ten triangles
-## where the full frame and bars are thirty; only the modern style on the low tier.
+## where the full frame and bars are thirty; every style on the low tier (since Dec 16), the old
+## towns' shutters kept as plain leaves.
 func test_plain_high_windows() -> void:
 	var c := CityMap.new()
 	var full := SurfaceTool.new()
@@ -292,7 +293,16 @@ func test_plain_high_windows() -> void:
 	var n_full := (full.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var n_flat := (flat.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	check(n_flat == 10 and n_full >= 28, "a plain window high up: %d triangles where the full one has %d" % [n_flat, n_full])
-	check(not c._plain_high, "off unless the modern style is built on the low tier")
+	check(not c._plain_high, "off unless built on the low tier")
+	var shut := SurfaceTool.new()
+	shut.begin(Mesh.PRIMITIVE_TRIANGLES)
+	c._window_dress(shut, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.6, 20.0, 2.0, "cairene", 1, false)
+	var shut_plain := SurfaceTool.new()
+	shut_plain.begin(Mesh.PRIMITIVE_TRIANGLES)
+	c._window_dress(shut_plain, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.6, 20.0, 2.0, "cairene", 1, false, -1, true)
+	var n_shut := (shut.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	var n_shut_plain := (shut_plain.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	check(n_shut_plain == 4 and n_shut == 20, "shutters high up on low: %d triangles where the full pair has %d" % [n_shut_plain, n_shut])
 	check(CityMap.PLAIN_FROM >= 6.0, "the lower floors keep their full windows (from %.0f m)" % CityMap.PLAIN_FROM)
 	c.free()
 
