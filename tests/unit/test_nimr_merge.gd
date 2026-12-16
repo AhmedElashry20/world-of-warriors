@@ -33,7 +33,10 @@ func test_parts_merged() -> void:
 			m_tris += (mm.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
 			names.erase(String(mm.surface_get_material(s).resource_name))
 	check(surfaces == parts_names(parts), "a surface per material: %d" % surfaces)
-	check(m_verts == verts and m_tris == tris, "every vertex and triangle kept: %d/%d, %d/%d" % [m_verts, verts, m_tris, tris])
+	# The top level is the lighter one (tools/nimr_lod_chain.gd, the owner's ~20k target, 2026-12-16):
+	# about a quarter of the file's triangles, only the vertices they use.
+	check(m_tris / 3 >= 18000 and m_tris / 3 <= 26000 and m_verts < verts,
+		"top level about 20k triangles: %d of %d, vertices %d of %d" % [m_tris / 3, tris / 3, m_verts, verts])
 	check(names.is_empty(), "every material kept (missing: %s)" % [names.keys()])
 	var mi := merged[0] as MeshInstance3D
 	check(mi.skin != null and mi.get_node_or_null(mi.skeleton) is Skeleton3D, "on the skeleton, with a Skin")
