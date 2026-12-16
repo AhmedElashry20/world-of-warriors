@@ -4,6 +4,8 @@ signal equipped(id: String)
 signal closed
 const Journal = preload("res://scenes/archive/echo_journal.gd")
 const PATH := "user://city_badges.cfg"
+const Rewards = preload("res://core/story/chapter_rewards.gd")
+var story_done := ""
 const ITEMS := [
 	["classic", "الرمال", "Sand", "ffda95", "654423", 0, true],
 	["oasis", "الواحة", "Oasis", "87f5ce", "114a4b", 1, true],
@@ -11,7 +13,7 @@ const ITEMS := [
 	["cairo", "فجر القاهرة", "Cairo Dawn", "ffae8d", "642544", 3, false],
 	["jeddah", "مرجان جدة", "Jeddah Coral", "97eaff", "123058", 4, false],
 	["echo", "صدى المدن", "City Echoes", "fff1ad", "15555a", 5, false]
-]
+] + Rewards.FRAMES
 var ar := true
 var initial := "A"
 var active := "classic"
@@ -32,6 +34,19 @@ class Rim extends Control:
 		draw_arc(c,r,0,TAU,64,ink,2.0,true)
 		if motif == 0:
 			return
+		if motif >= 6:
+			var rays := [8, 5, 12, 10]
+			var n: int = rays[motif-6]
+			for j in n:
+				var axis := Vector2.from_angle(TAU*j/n - PI*0.5)
+				var wing := axis.orthogonal()
+				var a := c + axis*r*0.80
+				if motif == 8:
+					draw_arc(a,r*0.15,TAU*j/n-PI,TAU*j/n,10,ink,1.5,true)
+				else:
+					draw_colored_polygon(PackedVector2Array([c+axis*r*0.98,a+wing*r*0.13,c+axis*r*0.64,a-wing*r*0.13]),ink)
+			draw_arc(c,r*0.60,0,TAU,48,ink,1.0,true)
+			return
 		var count := 4 + 2 * motif
 		for i in count:
 			var dir := Vector2.from_angle(TAU*i/count - PI*0.5)
@@ -45,7 +60,10 @@ class Rim extends Control:
 		if motif >= 2:
 			draw_arc(c,r*0.65,0,TAU,48,ink,1.0,true)
 
-static func owned(id: String) -> bool:
+static func owned(id: String, csv := "") -> bool:
+	var chapter := Rewards.slot(id)
+	if chapter >= 0:
+		return Rewards.unlocked(chapter,csv)
 	if id == "echo":
 		return Journal.read().earned
 	for item in ITEMS:
@@ -53,16 +71,16 @@ static func owned(id: String) -> bool:
 			return item[6]
 	return false
 
-static func current(path := PATH) -> String:
+static func current(path := PATH, csv := "") -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
 		var id := str(cfg.get_value("profile","badge","classic"))
-		if owned(id):
+		if owned(id,csv):
 			return id
 	return "classic"
 
-static func save_choice(id: String, path := PATH) -> bool:
-	if not owned(id):
+static func save_choice(id: String, path := PATH, csv := "") -> bool:
+	if not owned(id,csv):
 		return false
 	var cfg := ConfigFile.new()
 	cfg.set_value("profile","badge",id)
@@ -109,7 +127,7 @@ func _ready() -> void:
 	layout_direction = LAYOUT_DIRECTION_RTL if ar else LAYOUT_DIRECTION_LTR
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	add_theme_constant_override("separation",10)
-	active = current()
+	active = current(PATH,story_done)
 	_text(22).text = "متجر إطارات الملف الشخصي" if ar else "Profile frame shop"
 	preview = _text(40)
 	preview.text = initial.substr(0,1)
@@ -138,11 +156,17 @@ func _move(direction: int) -> void:
 	var id: String = item[0]
 	paint(preview,id,116)
 	title_label.text = "%s   ·   %d / %d" % [item[1 if ar else 2],index+1,ITEMS.size()]
-	action.disabled = not owned(id) or active == id
-	if id == "echo" and not owned(id):
+	var available := owned(id,story_done)
+	var chapter := Rewards.slot(id)
+	action.disabled = not available or active == id
+	if chapter >= 0 and not available:
+		action.text = "مكافأة" if ar else "Reward"
+		var fmt := "أكمل الفصل %d  •  %d من %d" if ar else "Complete chapter %d  •  %d of %d"
+		note.text = fmt % [chapter+1, Rewards.count_done(chapter,story_done), Rewards.MISSIONS[chapter].size()]
+	elif id == "echo" and not available:
 		action.text = "مكافأة" if ar else "Reward"
 		note.text = "أكمل ألغاز صدى المدن لفتح الإطار مجانًا" if ar else "Finish City Echoes to unlock this frame for free"
-	elif not owned(id):
+	elif not available:
 		action.text = "معاينة فقط" if ar else "Preview only"
 		note.text = "إطار تجميلي فقط. الشراء غير متاح حالياً." if ar else "Cosmetic only. Purchases are currently unavailable."
 	else:
@@ -151,9 +175,9 @@ func _move(direction: int) -> void:
 
 func _apply() -> void:
 	var id: String = ITEMS[index][0]
-	if not owned(id):
+	if not owned(id,story_done):
 		return
-	if not save_choice(id):
+	if not save_choice(id,PATH,story_done):
 		note.text = "تعذّر الحفظ" if ar else "Could not save"
 		return
 	active = id

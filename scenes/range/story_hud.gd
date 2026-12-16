@@ -6,6 +6,8 @@ extends Control
 ## with the speaker's name (as the console campaigns in the owner's clips show them), and
 ## "Mission complete" at the end. Reads session.story_view / story_target; sends only Start.
 
+const ChapterRewards = preload("res://core/story/chapter_rewards.gd")
+var _frame_result := ""
 const LINE_TIME := 5.5
 const SPEAKER := Color("e8c66a")
 const MARKER := Color("f2d27a")
@@ -340,11 +342,13 @@ func _process(dt: float) -> void:
 		if m.state == StoryMission.State.PLAYING and _last_state == StoryMission.State.BRIEFING:
 			_start_card(m)
 		_last_state = m.state
+		_frame_result = ""
 		# Done: remembered, so the lobby's Story goes on to the next mission.
 		if m.state == StoryMission.State.WON:
 			var settings: Node = get_tree().root.get_node_or_null("Settings")
 			if settings and not m.id in String(settings.story_done).split(",", false):
 				var done := String(settings.story_done).split(",", false)
+				_frame_result = ChapterRewards.result(m.id, String(settings.story_done), TranslationServer.get_locale().begins_with("ar"))
 				done.append(m.id)
 				settings.set_value("story_done", ",".join(done))
 		_banner.visible = m.state in [StoryMission.State.WON, StoryMission.State.FAILED]
@@ -396,6 +400,8 @@ func _show_end(m: StoryMission) -> void:
 		_end_stats.text += "\n" + Loc.fmt("story.xp_earned", {"xp": paid})
 	elif m.state == StoryMission.State.WON and _end_paid_before():
 		_end_stats.text += "\n" + tr("story.xp_paid_before")
+	if not _frame_result.is_empty():
+		_end_stats.text += "\n" + _frame_result
 	var lost := m.state == StoryMission.State.FAILED
 	# Lost: again. Won: the next mission; after the last, the campaign is complete (nothing to play
 	# next: the menu button is the way on).

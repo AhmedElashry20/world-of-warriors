@@ -43,7 +43,7 @@ def main():
         sys.exit("Choose another --out to keep the existing build.")
     args=[editor,"--headless","--path",str(ROOT)]
     subprocess.run(args+["--import"],check=True)
-    for test in ["check_campaign_summary","check_city_badges","check_city_resolution"]:
+    for test in ["check_campaign_summary","check_city_badges","check_city_resolution","check_echo_journal","check_chapter_rewards"]:
         subprocess.run(args+["--script","res://tools/"+test+".gd"],check=True)
     subprocess.run(args+["--export-debug",choices[0],str(dest)],check=True)
     if not dest.is_file() or not dest.stat().st_size:

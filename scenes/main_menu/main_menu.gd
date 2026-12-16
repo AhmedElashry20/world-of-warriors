@@ -254,6 +254,7 @@ func _show_frame_shop(badge: Label) -> void:
 	var shop := CityBadges.new()
 	shop.ar = Loc.is_rtl()
 	shop.initial = badge.text
+	shop.story_done = Settings.story_done
 	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shop.equipped.connect(func(id: String) -> void:
@@ -280,7 +281,7 @@ func _profile_card() -> Control:
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_theme_font_size_override("font_size", 26)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	CityBadges.paint(badge, CityBadges.current(), 46)
+	CityBadges.paint(badge, CityBadges.current(CityBadges.PATH,Settings.story_done), 46)
 	row.add_child(badge)
 	var col := UIKit.vbox(2)
 	row.add_child(col)
