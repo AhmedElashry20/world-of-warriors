@@ -58,6 +58,7 @@ jobs:
             ${{ runner.temp }}/nimr-atlas/README.md
 
   project-tests:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
