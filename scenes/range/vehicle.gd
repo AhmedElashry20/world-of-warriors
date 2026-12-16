@@ -116,6 +116,11 @@ func dress(paint: Color) -> void:
 		# The real sedan (the owner, Nov 2: "the cars realistic"), its glass clear: the driver and
 		# passengers are seen inside.
 		CarModel.build_real(self, paint)
+	# (Within Quality.car_far on the low tiers.)
+	var far := Quality.car_far(Settings.graphics)
+	if far > 0.0:
+		for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+			mi.visibility_range_end = far
 	var wav := (load(ENGINE) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0

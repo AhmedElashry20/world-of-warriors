@@ -250,6 +250,12 @@ static func knee_far(level: int) -> float:
 	return KNEE_FROM[clampi(level, 0, KNEE_FROM.size() - 1)]
 static func pack_shadow(level: int) -> bool:
 	return PACK_SHADOW[clampi(level, 0, PACK_SHADOW.size() - 1)]
+## The drivable cars (4 draws each, a pickup's gun more) drawn only within this (m) on the low tiers,
+## 0: as far as seen. They had no limit: every car on the map, 600 m off behind the town, was its
+## draws in every view (Dec 16: some 24 of a Tripoli street's 180 on low).
+const CAR_FAR := [300.0, 450.0, 0.0, 0.0]
+static func car_far(level: int) -> float:
+	return CAR_FAR[clampi(level, 0, CAR_FAR.size() - 1)]
 static func far_gun_from(level: int) -> float:
 	return FAR_GUN_FROM[clampi(level, 0, FAR_GUN_FROM.size() - 1)]
 static func crowd_from(level: int) -> float:
