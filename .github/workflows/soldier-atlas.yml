@@ -1,0 +1,58 @@
+name: Soldier atlas validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [chatgpt/soldier-atlas]
+    paths:
+      - '.github/workflows/soldier-atlas.yml'
+      - 'tools/soldier_atlas/**'
+
+permissions:
+  contents: read
+
+jobs:
+  atlas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/soldier_atlas
+            assets/characters/nimr
+      - name: Materialize verified source assets
+        run: python3 tools/soldier_atlas/fetch_body.py
+      - name: Install graphics tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y blender python3-numpy python3-pil xvfb xauth libgl1-mesa-dri
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+      - name: Validate atlas and shared team material
+        run: |
+          python3 -m py_compile tools/soldier_atlas/*.py
+          export GODOT="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          bash tools/soldier_atlas/validate.sh "$RUNNER_TEMP/nimr-atlas"
+          cp tools/soldier_atlas/README.md "$RUNNER_TEMP/nimr-atlas/"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soldier-atlas-review
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/nimr-atlas/body.glb
+            ${{ runner.temp }}/nimr-atlas/packed_*.png
+            ${{ runner.temp }}/nimr-atlas/packed_*.png.import
+            ${{ runner.temp }}/nimr-atlas/team_mask.png
+            ${{ runner.temp }}/nimr-atlas/team_mask.png.import
+            ${{ runner.temp }}/nimr-atlas/team.gdshader
+            ${{ runner.temp }}/nimr-atlas/*.json
+            ${{ runner.temp }}/nimr-atlas/before_still*.png
+            ${{ runner.temp }}/nimr-atlas/body_still*.png
+            ${{ runner.temp }}/nimr-atlas/teams.png
+            ${{ runner.temp }}/nimr-atlas/import.log
+            ${{ runner.temp }}/nimr-atlas/README.md
