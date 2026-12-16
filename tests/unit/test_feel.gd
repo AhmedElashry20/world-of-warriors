@@ -187,7 +187,7 @@ func test_nimr_eyes_and_lenses_apart_near_only() -> void:
 	var detail := n.find_child("NimrDetail", true, false) as MeshInstance3D
 	check(body != null and detail != null, "the body and its small detail apart")
 	if body and detail:
-		check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 10, "all 10 surfaces, none lost")
+		check(body.mesh.get_surface_count() == 1, "the body one surface (the atlas)")
 		check(detail.mesh.get_surface_count() == 2, "only the eyes and the lenses in the detail")
 		check(is_equal_approx(body.lod_bias, NimrModel.LOD_BIAS) and is_equal_approx(detail.lod_bias, NimrModel.LOD_BIAS), "levels of detail by his real size (the file is in cm)")
 		var d := RenderingServer.mesh_get_surface(body.mesh.get_rid(), 0)
@@ -237,12 +237,16 @@ func test_nimr_kit_left_off_not_drawn() -> void:
 	var n := NimrModel.instantiate()
 	var body := n.find_child("NimrBody", true, false) as MeshInstance3D
 	var detail := n.find_child("NimrDetail", true, false) as MeshInstance3D
+	# The atlas body keeps its one surface: the parts left off folded away in its shader, by the
+	# kit on that soldier alone (nimr_atlas.gdshader); the lenses go from the detail.
 	NimrModel.set_kit(n, 0, 0, 0)
-	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 6, "no helmet, lenses, vest or pouches drawn (not only made clear)")
+	check(body.get_instance_shader_parameter("kit") == Vector4(0, 0, 0, 0), "no helmet, vest or pouches drawn")
+	check(detail.mesh.get_surface_count() == 1, "the lenses left off with the helmet (%d)" % detail.mesh.get_surface_count())
 	NimrModel.set_kit(n, 0, 1, 1)
-	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 9, "a helmet and a vest: only the pouches left off")
+	check(body.get_instance_shader_parameter("kit") == Vector4(1, 1, 0, 0) and detail.mesh.get_surface_count() == 2, "a helmet and a vest: only the pouches left off")
 	var lods := RenderingServer.mesh_get_surface(body.mesh.get_rid(), 0)
-	check((lods.get("lods", []) as Array).size() > 0, "the parts worn keep their levels of detail")
+	check((lods.get("lods", []) as Array).size() > 0, "the body keeps its levels of detail")
+	check(body.get_surface_override_material(0) == NimrModel.atlas_material(), "every kit one shared material")
 	NimrModel.set_team(n, 1)
-	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 10, "his full kit again")
+	check(body.get_instance_shader_parameter("kit") == Vector4(2, 2, 0, 0) and body.get_instance_shader_parameter("team") == 1.0, "his full kit again, in team 1's colours")
 	n.free()

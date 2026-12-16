@@ -11,6 +11,20 @@ const SCENE := "res://assets/characters/nimr/nimr.fbx"
 ## run time would drop them: every soldier drew all ~61k triangles at any distance).
 const BAKED := "res://assets/characters/nimr/nimr_body_lod.res"
 const TEX := "res://assets/characters/nimr/textures/"
+## The body as one surface on one atlas (the owner's soldier command, 2026-12-16): the eight body
+## materials below, each a draw of its own and drawn again into every shadow split, are one
+## surface (tools/nimr_atlas_bake.gd) on one material (nimr_atlas.gdshader) whose maps hold them
+## all (tools/nimr_atlas_pack.py). The team, the kit's levels and the creation screen's tint are each
+## soldier's own instance uniforms on it; an outfit is a material of its own, shared.
+const ATLAS_BAKED := "res://assets/characters/nimr/nimr_body_atlas.res"
+const ATLAS_DIR := "res://assets/characters/nimr/atlas/"
+const ATLAS_NAME := "NimrAtlas"
+const ATLAS_SHADER := preload("res://scenes/range/nimr_atlas.gdshader")
+## The parts in the atlas's cells (left to right, the top row first): the shader's part indices.
+const ATLAS_PARTS := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_HeadMasked", "Mark_Helmet1",
+	"Mark_Plate_1", "Mark_Gloves_1", "Mark_Pouches_1", "Mark_Boots_2"]
+## Off: the eight materials as before (for comparing, and the tests of the old body).
+static var use_atlas := true
 ## The material names in the file, and the maps they use (several use another's).
 const MAPS := {"Mark_HeadMasked": "Mark_Head", "Mark_Helmet1": "Mark_Helmet1", "Mark_Plate_1": "Mark_Plate_1",
 	"Mark_Gloves_1": "Mark_Gloves_1", "Mark_Pouches_1": "Mark_Pouches_1", "Mark_Boots_2": "Mark_Boots_2",
@@ -49,6 +63,11 @@ static func set_tint(node: Node3D, tint: Color) -> void:
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
+			if name == ATLAS_NAME:
+				mi.set_surface_override_material(s, atlas_material())
+				var c := _rgb(tint)
+				mi.set_instance_shader_parameter("cloth_tint", Vector4.ONE if tint == Color.WHITE else Vector4(c.x, c.y, c.z, 2.0))
+				continue
 			if not name in CLOTH or tint == Color.WHITE:
 				mi.set_surface_override_material(s, material(name))
 				continue
@@ -67,6 +86,18 @@ static func set_team(node: Node3D, team: int) -> void:
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			mi.set_surface_override_material(s, material(String(src.resource_name) if src else "", team))
+	_atlas_own(node, team, 2, 2)
+
+
+## The atlas body's own settings (instance uniforms): the team, the helmet's and vest's levels, and
+## the cloth as it comes (set_tint's tint off).
+static func _atlas_own(node: Node3D, team: int, helmet: int, vest: int) -> void:
+	var body := node.find_child("NimrBody", true, false) as MeshInstance3D
+	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
+		return
+	body.set_instance_shader_parameter("team", float(team) if team == 0 or team == 1 else -1.0)
+	body.set_instance_shader_parameter("kit", Vector4(helmet, vest, 0.0, 0.0))
+	body.set_instance_shader_parameter("cloth_tint", Vector4.ONE)
 
 
 ## The kit worn shown by its level (the owner: "the helmet, the vest and the backpack in three
@@ -99,7 +130,8 @@ static func _wear_parts(node: Node3D, off: Array) -> void:
 		return
 	for mi: MeshInstance3D in node.find_children("Nimr*", "MeshInstance3D", true, false):
 		var base: ArrayMesh = _main_part if mi.name == "NimrBody" else _detail_part if mi.name == "NimrDetail" else null
-		if base == null:
+		# (The atlas body as one surface: the parts the kit leaves off are folded away in its shader.)
+		if base == null or base.get_surface_count() == 1 and mi.name == "NimrBody":
 			continue
 		var key := "%s|%s" % [mi.name, off]
 		if not _worn.has(key):
@@ -119,6 +151,9 @@ static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
 			var base := material(name, team)
+			if name == ATLAS_NAME:
+				mi.set_surface_override_material(s, base)
+				continue
 			var on := true
 			var tint := Color.WHITE
 			if name == "Mark_Helmet1":
@@ -140,6 +175,7 @@ static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
 				var mine := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
 				mine.albedo_color = mine.albedo_color * tint
 				mi.set_surface_override_material(s, mine)
+	_atlas_own(node, team, helmet, vest)
 
 
 ## Dresses NIMR under `node` in the wardrobe's outfit `o` (Outfits): the shirt, trousers, boots
@@ -150,6 +186,9 @@ static func dress(node: Node3D, o: Dictionary) -> void:
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
+			if name == ATLAS_NAME:
+				mi.set_surface_override_material(s, atlas_material(Outfits.worn(o)))
+				continue
 			if not Outfits.NIMR_SLOTS.has(name) or mi.get_surface_override_material(s) == _clear and _clear != null:
 				continue
 			var m := Outfits.nimr_material(name, material(name) as StandardMaterial3D, Outfits.worn(o))
@@ -205,7 +244,10 @@ static func _merge(scene: Node3D) -> void:
 	if parts.is_empty():
 		return
 	if _merged == null:
-		_merged = load(BAKED) as ArrayMesh if ResourceLoader.exists(BAKED) else null
+		if use_atlas and ResourceLoader.exists(ATLAS_BAKED):
+			_merged = load(ATLAS_BAKED) as ArrayMesh
+		elif ResourceLoader.exists(BAKED):
+			_merged = load(BAKED) as ArrayMesh
 		if _merged == null:
 			_merged = _merged_mesh(parts)
 	if _main_part == null:
@@ -313,6 +355,8 @@ const SHADE_LIFT := 0.12
 
 
 static func material(name: String, team := -1) -> Material:
+	if name == ATLAS_NAME:
+		return atlas_material()
 	var key := "%s|%d" % [name, team]
 	if _materials.has(key):
 		return _materials[key]
@@ -394,6 +438,103 @@ static func material(name: String, team := -1) -> Material:
 			m.emission = BOOT_TONE
 	_materials[key] = m
 	return m
+
+
+## The atlas body's material in the outfit `o` (Outfits.worn's slots; empty or all "default": as
+## issued), shared by every soldier wearing it. Its per-part arrays are the eight materials' own
+## (material(), LOOK), the outfit's slots as Outfits.nimr_material sets them.
+static func atlas_material(o: Dictionary = {}) -> ShaderMaterial:
+	var key := "atlas|%s" % _outfit_key(o)
+	if _materials.has(key):
+		return _materials[key]
+	var m := ShaderMaterial.new()
+	m.shader = ATLAS_SHADER
+	_atlas_defaults(m)
+	var wear := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
+	var amount := PackedFloat32Array([1, 1, 1, 1, 1, 1, 1, 1])
+	var scale := PackedFloat32Array([2, 2, 2, 2, 2, 2, 2, 2])
+	var lum := PackedFloat32Array([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2])
+	var stops := PackedVector3Array()
+	stops.resize(32)
+	for name: String in Outfits.NIMR_SLOTS:
+		var i := ATLAS_PARTS.find(name)
+		var slot: String = Outfits.NIMR_SLOTS[name][0]
+		var choice := String(o.get(slot, "default"))
+		var s := Outfits.stops(slot, choice)
+		if i < 0 or s.is_empty():
+			continue
+		wear[i] = 2.0 if choice in Outfits.PATTERNED else 1.0
+		amount[i] = 0.0 if slot in ["shoes", "face"] or choice in Outfits.PLAIN else 1.0
+		scale[i] = float({"head": 6.0, "face": 5.0}.get(slot, 2.0))
+		lum[i] = float(Outfits.NIMR_SLOTS[name][1])
+		var v := Outfits.stop_vectors(s)
+		for k in 4:
+			stops[i * 4 + k] = v[k]
+	m.set_shader_parameter("wear", wear)
+	m.set_shader_parameter("print_amount", amount)
+	m.set_shader_parameter("print_scale", scale)
+	m.set_shader_parameter("lum_mid", lum)
+	m.set_shader_parameter("stops", stops)
+	_materials[key] = m
+	return m
+
+
+## The outfit's choices in a fixed order ("" for as issued throughout).
+static func _outfit_key(o: Dictionary) -> String:
+	var parts := []
+	for name: String in Outfits.NIMR_SLOTS:
+		var slot: String = Outfits.NIMR_SLOTS[name][0]
+		var choice := String(o.get(slot, "default"))
+		if not Outfits.stops(slot, choice).is_empty():
+			parts.append("%s=%s" % [slot, choice])
+	return ",".join(parts)
+
+
+static func _rgb(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+static func _atlas_defaults(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("color_map", load(ATLAS_DIR + "body_color.png"))
+	m.set_shader_parameter("normal_map", load(ATLAS_DIR + "body_normal.png"))
+	m.set_shader_parameter("orm_map", load(ATLAS_DIR + "body_orm.png"))
+	m.set_shader_parameter("camo_map", load(ATLAS_DIR + "body_camo.png"))
+	m.set_shader_parameter("print_tex", Outfits.PRINT)
+	m.set_shader_parameter("pattern_tex", Outfits.PATTERN)
+	var tone := PackedVector3Array()
+	var glow := PackedVector3Array()
+	var depth := PackedFloat32Array()
+	var spec := PackedFloat32Array()
+	var rim := PackedFloat32Array()
+	var rim_tint := PackedFloat32Array()
+	var ao := PackedFloat32Array()
+	for name: String in ATLAS_PARTS:
+		var look: Dictionary = LOOK.get(name, {})
+		tone.append(_rgb(HEAD_MASK_TONE if name == "Mark_HeadMasked" else BOOT_TONE if name == "Mark_Boots_2" else Color.WHITE))
+		glow.append(_rgb(BOOT_TONE if name == "Mark_Boots_2" else Color.WHITE))
+		depth.append(float(look.get("normal", 1.0)))
+		spec.append(float(look.get("spec", 0.5)))
+		rim.append(float(look.get("rim", 0.0)))
+		rim_tint.append(float(look.get("tint", 0.5)))
+		var has_ao := ResourceLoader.exists(TEX + String(MAPS.get(name, name)) + "_ao.jpg")
+		ao.append(AO_LIGHT if has_ao and not look.is_empty() else 0.0)
+	m.set_shader_parameter("tone", tone)
+	m.set_shader_parameter("glow", glow)
+	m.set_shader_parameter("normal_depth", depth)
+	m.set_shader_parameter("specular", spec)
+	m.set_shader_parameter("rim", rim)
+	m.set_shader_parameter("rim_tint", rim_tint)
+	m.set_shader_parameter("ao_light", ao)
+	m.set_shader_parameter("shade_lift", SHADE_LIFT)
+	m.set_shader_parameter("team_tint", PackedVector3Array([_rgb(TEAM_TINT[0]), _rgb(TEAM_TINT[1])]))
+	m.set_shader_parameter("camo_tone", PackedVector3Array([_rgb(TEAM_CAMO_TONE[0]), _rgb(TEAM_CAMO_TONE[1])]))
+	var helmet := PackedVector3Array()
+	var vest := PackedVector3Array()
+	for level in 4:
+		helmet.append(_rgb(LEVEL_TINT.get(level, Color.WHITE)))
+		vest.append(_rgb(VEST_TINT.get(level, Color.WHITE)))
+	m.set_shader_parameter("helmet_tint", helmet)
+	m.set_shader_parameter("vest_tint", vest)
 
 
 ## `stem`.jpg, or on the desktop its 2K copy `stem`_2k.jpg where there is one (the shirt,

@@ -5,6 +5,7 @@ extends Node
 ## match), half running, half standing. Prints each scene's mean FPS, frame time, draw calls and
 ## triangles (Performance monitors), on the graphics tier given (0 = low, the phone's):
 ##   godot --path . --resolution 1280x720 --disable-vsync --max-fps 0 res://tools/soldier_stress.tscn -- [--gfx=0] [--counts=1,10,30] [--frames=240] [--shot=<dir>]
+## --old-body: the body as its eight materials, before the atlas.
 ## --shot: also a picture of each scene, and the near soldier running and standing up close (side
 ## and front), to check the body for stretching and broken textures in motion.
 
@@ -26,6 +27,9 @@ func _run() -> void:
 			frames = int(a.get_slice("=", 1))
 		elif a.begins_with("--shot="):
 			shot = a.get_slice("=", 1)
+		elif a == "--old-body":
+			# The body as its eight materials (before the atlas), to measure against.
+			NimrModel.use_atlas = false
 	Settings.graphics = gfx
 	var world := Node3D.new()
 	add_child(world)
@@ -51,6 +55,10 @@ func _run() -> void:
 	cam.position = Vector3(0, 1.7, 0)
 	cam.look_at(Vector3(0, 1.2, -20))
 	cam.current = true
+	# (--fov=<degrees>: a narrower view, to see far soldiers up close.)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--fov="):
+			cam.fov = float(a.get_slice("=", 1))
 	# The tier's own shadows (two splits, 40 m on low), level-of-detail threshold and scale, as in a match.
 	Quality.apply(gfx, get_viewport(), sun, we.environment, null, cam)
 	for count: int in counts:
@@ -64,8 +72,17 @@ func _run() -> void:
 			# (--face: towards the camera, to see their front and the gun in their hands.)
 			m.rotation.y = PI if "--face" in OS.get_cmdline_user_args() else 0.0
 			models.append(m)
+		# (--crowd: beside each soldier, 0.8 m to his left, the far crowd's figure that stands in
+		# for him past Quality.crowd_from, to see the swap.)
+		var crowd: FarCrowd = null
+		if "--crowd" in OS.get_cmdline_user_args():
+			crowd = FarCrowd.new()
+			world.add_child(crowd)
 		for f in 60:
 			_step(models)
+			if crowd:
+				crowd.show_bodies(models.map(func(m: SoldierModel) -> Array:
+					return [m.global_position + Vector3(0.8, 0.0, 0.0), m.rotation.y, 0, 0]))
 			await get_tree().process_frame
 		var draws := 0.0
 		var prims := 0.0
@@ -88,6 +105,8 @@ func _run() -> void:
 			get_viewport().get_texture().get_image().save_png("%s/stress_%d.png" % [shot, count])
 		for m in models:
 			m.queue_free()
+		if crowd:
+			crowd.queue_free()
 		await get_tree().process_frame
 	if shot != "":
 		await _close_ups(world, cam, shot)

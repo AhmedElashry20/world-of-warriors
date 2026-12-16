@@ -102,3 +102,20 @@ func test_shemagh_woven() -> void:
 	check_eq(int(m.get_shader_parameter("mode")), 2, "the shemagh's check woven in")
 	check(bool(m.get_shader_parameter("keep_skin")), "the skin round the eyes kept")
 	check(Outfits.nimr_material("Mark_HeadMasked", base, Outfits.clean({})) == null, "the issued mask as it comes")
+
+
+func test_atlas_body_wears_the_outfit() -> void:
+	# The atlas body (one material for the eight parts) carries the same looks and the wardrobe.
+	var plain := NimrModel.atlas_material()
+	var shirt := NimrModel.material("Mark_Kitel_1") as StandardMaterial3D
+	var i := NimrModel.ATLAS_PARTS.find("Mark_Kitel_1")
+	check(is_equal_approx(float((plain.get_shader_parameter("normal_depth") as PackedFloat32Array)[i]), shirt.normal_scale), "the shirt's weave as deep")
+	check(is_equal_approx(float((plain.get_shader_parameter("rim") as PackedFloat32Array)[i]), shirt.rim), "the shirt's sheen")
+	check(float((plain.get_shader_parameter("wear") as PackedFloat32Array)[i]) == 0.0, "as issued: no print")
+	var o := Outfits.clean({"top": "desert", "face": "shemagh_white"})
+	var dressed := NimrModel.atlas_material(o)
+	var wear := dressed.get_shader_parameter("wear") as PackedFloat32Array
+	check(wear[i] == 1.0, "the shirt in the desert print")
+	check(wear[NimrModel.ATLAS_PARTS.find("Mark_HeadMasked")] == 2.0, "the shemagh woven")
+	check(wear[NimrModel.ATLAS_PARTS.find("Mark_Plate_1")] == 0.0, "the plates as they come")
+	check(dressed == NimrModel.atlas_material(o) and dressed != plain, "one material for everyone in it")

@@ -1,7 +1,7 @@
 extends TestCase
-## NIMR's 23 skinned parts are drawn as one mesh, a surface per material, on one Skin
-## (NimrModel._merge), split in two (the body, and the eyes and lenses drawn only near): nothing of
-## the model lost.
+## NIMR's 23 skinned parts are drawn as one mesh on one Skin (NimrModel._merge), split in two (the
+## body, and the eyes and lenses drawn only near): the body's eight materials as one surface on one
+## atlas (NimrModel.ATLAS_BAKED, the owner's soldier command, Dec 16), nothing of the model lost.
 
 
 func test_parts_merged() -> void:
@@ -31,8 +31,15 @@ func test_parts_merged() -> void:
 		for s in mm.get_surface_count():
 			m_verts += (mm.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			m_tris += (mm.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
-			names.erase(String(mm.surface_get_material(s).resource_name))
-	check(surfaces == parts_names(parts), "a surface per material: %d" % surfaces)
+			var got := String(mm.surface_get_material(s).resource_name)
+			names.erase(got)
+			if got == NimrModel.ATLAS_NAME:
+				for part: String in NimrModel.ATLAS_PARTS:
+					names.erase(part)
+	var body_mesh: Mesh = (merged[0] as MeshInstance3D).mesh
+	check(body_mesh.get_surface_count() == 1 and String(body_mesh.surface_get_material(0).resource_name) == NimrModel.ATLAS_NAME,
+		"the body one surface, on the atlas (%d)" % body_mesh.get_surface_count())
+	check(surfaces == parts_names(parts) - NimrModel.ATLAS_PARTS.size() + 1, "the body's eight parts in one, the rest a surface each: %d" % surfaces)
 	# The top level is the lighter one (tools/nimr_lod_chain.gd, the owner's ~20k target, 2026-12-16):
 	# about a quarter of the file's triangles, only the vertices they use.
 	check(m_tris / 3 >= 18000 and m_tris / 3 <= 26000 and m_verts < verts,

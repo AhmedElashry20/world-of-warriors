@@ -18,6 +18,16 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--target="):
 			target = int(a.get_slice("=", 1))
+	var top := chain(target, true)
+	if save:
+		var err := ResourceSaver.save(top.get_mesh(), NimrModel.BAKED, ResourceSaver.FLAG_COMPRESS)
+		print("saved ", NimrModel.BAKED, " ", error_string(err))
+	quit()
+
+
+## The chain itself (also tools/nimr_atlas_bake.gd's start): a surface per material, the top level
+## about `target` triangles, its levels generated below it.
+static func chain(target: int, verbose := false) -> ImporterMesh:
 	var scene: Node3D = (load(NimrModel.SCENE) as PackedScene).instantiate()
 	var parts: Array[MeshInstance3D] = []
 	parts.assign(scene.find_children("*", "MeshInstance3D", true, false))
@@ -49,9 +59,10 @@ func _init() -> void:
 				best = idx
 		var packed := keep_used(arrays, best)
 		top_total += best.size() / 3
-		print("  %-22s %6d -> %6d tris, %6d -> %6d verts" % [full.get_surface_material(s).resource_name,
-			base.size() / 3, best.size() / 3, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
-			(packed[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()])
+		if verbose:
+			print("  %-22s %6d -> %6d tris, %6d -> %6d verts" % [full.get_surface_material(s).resource_name,
+				base.size() / 3, best.size() / 3, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
+				(packed[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()])
 		top.add_surface(Mesh.PRIMITIVE_TRIANGLES, packed, [], {}, full.get_surface_material(s), "",
 			full.get_surface_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	top.generate_lods(25.0, 60.0, [])
@@ -67,12 +78,10 @@ func _init() -> void:
 			n += (top.get_surface_lod_indices(s, mini(l, c - 1)).size() if c > 0 else
 				(top.get_surface_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()) / 3
 		row.append("LOD%d %d" % [l + 1, n])
-	print("NIMR body: full %d tris; chain %s" % [total, ", ".join(row)])
-	if save:
-		var err := ResourceSaver.save(top.get_mesh(), NimrModel.BAKED, ResourceSaver.FLAG_COMPRESS)
-		print("saved ", NimrModel.BAKED, " ", error_string(err))
+	if verbose:
+		print("NIMR body: full %d tris; chain %s" % [total, ", ".join(row)])
 	scene.free()
-	quit()
+	return top
 
 
 ## `arrays` with only the vertices that `indices` uses, and `indices` renumbered to them.
