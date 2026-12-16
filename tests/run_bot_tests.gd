@@ -447,7 +447,7 @@ func _run() -> void:
 	var far_off: Vector3 = brain.body.global_position + Vector3(brain.REPORT_RANGE + 40.0, 0.0, 0.0)
 	check(not brain.hear_report(far_off) and brain.state == 0, "one beyond %.0f m does not" % brain.REPORT_RANGE)
 
-	# A shot heard (CLAUDE.md s4's "investigate (sound)"): a bot not already fighting goes to look
+	# A shot heard (PROJECT_NOTES.md s4's "investigate (sound)"): a bot not already fighting goes to look
 	# where it came from when it is within hearing; a shot from further off it does not react to.
 	brain.state = 0
 	brain.target = null

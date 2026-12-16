@@ -1,4 +1,4 @@
-// World of Warriors: enemy AI rules (CLAUDE.md section 4), the Unreal rules' Wow::Ai (WowAi.h/.cpp).
+// World of Warriors: enemy AI rules (PROJECT_NOTES.md section 4), the Unreal rules' Wow::Ai (WowAi.h/.cpp).
 // patrol -> investigate (a sound, a teammate's report) -> combat -> retreat (morale) -> search the
 // last known place -> patrol. An enemy knows about a player only by sight (a cone and a clear line),
 // by sound (shots, footsteps), by a teammate's report, or when the player is very close. Sight

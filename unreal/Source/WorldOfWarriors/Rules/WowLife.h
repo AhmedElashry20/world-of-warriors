@@ -1,4 +1,4 @@
-// World of Warriors: Life mode's survival in the world (CLAUDE.md section 4), standard C++, the
+// World of Warriors: Life mode's survival in the world (PROJECT_NOTES.md section 4), standard C++, the
 // server's. Ported from the Godot test bed (scenes/world/campfire.gd, test_world.gd), same numbers.
 // - A campfire cooks one dish: raw food put on becomes its cooked self after CookSeconds; a cooked
 //   dish left on burns after BurnSeconds more. Taken off, it goes to the taker's supplies.

@@ -2,7 +2,7 @@
 -- The API connects as wow_app. It can read everything, create players, characters and accounts,
 -- and save characters; it cannot change money or items except through wow_apply_transaction()
 -- (which runs with the owner's rights), and it can only add to the audit log, never change or
--- delete it (CLAUDE.md rule 8: no hidden wipes; admin actions audited).
+-- delete it (PROJECT_NOTES.md rule 8: no hidden wipes; admin actions audited).
 
 DO $$
 BEGIN

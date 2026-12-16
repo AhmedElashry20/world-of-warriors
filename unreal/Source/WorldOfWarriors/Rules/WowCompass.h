@@ -1,4 +1,4 @@
-// World of Warriors: the compass strip across the top of the screen (CLAUDE.md section 4's HUD;
+// World of Warriors: the compass strip across the top of the screen (PROJECT_NOTES.md section 4's HUD;
 // the Godot test bed's scenes/range/hud_compass.gd), standard C++. The heading the view faces in
 // the middle, ticks every 5 degrees, numbers every 15, the eight winds named, fading towards the
 // ends; marks (objectives) at their bearing.

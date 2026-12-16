@@ -68,13 +68,13 @@ static func wish_speed(input: NetInput, cfg: BalanceConfig, ads_factor: float = 
 	return cfg.run_speed * aim
 
 
-## The speed share of ground named `surface` ("road", "sand", ...; CLAUDE.md's numbers, in
+## The speed share of ground named `surface` ("road", "sand", ...; PROJECT_NOTES.md's numbers, in
 ## BalanceConfig.surfaces); 1 for one it does not know.
 static func surface_speed(cfg: BalanceConfig, surface: String) -> float:
 	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("speed", 1.0))
 
 
-## The speed share on ground of normal `n` going along `dir` (flat, any length; CLAUDE.md's slope
+## The speed share on ground of normal `n` going along `dir` (flat, any length; PROJECT_NOTES.md's slope
 ## rule, BalanceConfig): uphill -(grade x uphill_speed_penalty) down to -max_uphill_penalty,
 ## downhill +(grade x downhill_speed_per_grade) up to +downhill_speed_bonus; 1 standing or flat.
 static func slope_speed(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
@@ -94,7 +94,7 @@ static func surface_stamina(cfg: BalanceConfig, surface: String) -> float:
 	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("stamina", 1.0))
 
 
-## The extra effort of a climb on ground of normal `n` going along `dir` (CLAUDE.md's slope rule,
+## The extra effort of a climb on ground of normal `n` going along `dir` (PROJECT_NOTES.md's slope rule,
 ## Terrain.effort's): 1 + grade x uphill_stamina, at most 1 + max_uphill_effort; 1 level or downhill.
 static func slope_effort(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
 	var flat := Vector3(dir.x, 0.0, dir.z)
@@ -106,7 +106,7 @@ static func slope_effort(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
 
 
 ## The wind's share of the speed for a body going along `dir` in `wind` (m/s, the way it blows to;
-## Wind.move_factor, CLAUDE.md: up to -32% into it, up to +6% with it) and the extra effort it costs
+## Wind.move_factor, PROJECT_NOTES.md: up to -32% into it, up to +6% with it) and the extra effort it costs
 ## (Wind.effort). A sheltered body (indoors, under a roof) has none: [1.0, 1.0].
 static func wind_share(cfg: BalanceConfig, wind: Vector2, dir: Vector3) -> Array:
 	if wind == Vector2.ZERO or Vector2(dir.x, dir.z).length() < 0.01:

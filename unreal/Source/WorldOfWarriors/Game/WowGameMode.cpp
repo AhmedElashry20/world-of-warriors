@@ -78,7 +78,7 @@ FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, cons
 #if !UE_BUILD_SHIPPING
 	// Development only: the character to play is named in the join options (?wow_char=<id>).
 	// A shipping server takes it from the identity service's verified token instead (not wired
-	// yet: CLAUDE.md section 5), never from what a client says.
+	// yet: PROJECT_NOTES.md section 5), never from what a client says.
 	AWowPlayerState* PS = StateOf(NewPlayerController);
 	const FString Char = UGameplayStatics::ParseOption(Options, TEXT("wow_char")).ToLower();
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;

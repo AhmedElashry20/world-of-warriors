@@ -48,7 +48,7 @@ BEGIN
         RETURN jsonb_build_object('result', 'unknown_character');
     END IF;
     v := coalesce((c.attributes->>p_attribute)::numeric, 0);
-    -- (20: the rules' Balance::AttributeCap, CLAUDE.md section 4.)
+    -- (20: the rules' Balance::AttributeCap, PROJECT_NOTES.md section 4.)
     IF c.free_points < 1 OR v + 1 > 20 THEN
         INSERT INTO audit_log (actor, action, transaction_id, result, detail)
             VALUES (p_actor, 'progression:point', p_id, CASE WHEN c.free_points < 1 THEN 'no_points' ELSE 'at_cap' END,

@@ -1,5 +1,5 @@
 extends TestCase
-## Health, stamina, carry and injury (core/vitals.gd), the owner's body rules (CLAUDE.md s4):
+## Health, stamina, carry and injury (core/vitals.gd), the owner's body rules (PROJECT_NOTES.md s4):
 ## max HP = 80 + 4 x Endurance; max stamina = (70 + 6 x Stamina) x age x (1 - fatigue x 0.004) x
 ## (hungry ? 0.8 : 1); carry = 20 + 1.5 x Strength; injured at or below 30% HP, then -25% speed.
 ## Engine-neutral, so the server and every client reckon a body the same way.

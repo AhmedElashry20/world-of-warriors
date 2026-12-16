@@ -1,5 +1,5 @@
 extends TestCase
-## The ground underfoot (CLAUDE.md's surfaces): sand is slower than road; a city's streets are road
+## The ground underfoot (PROJECT_NOTES.md's surfaces): sand is slower than road; a city's streets are road
 ## though its ground collider is tagged sand (RoadGrid).
 
 

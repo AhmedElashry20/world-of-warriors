@@ -1,4 +1,4 @@
-// World of Warriors: the air and the ground under a soldier's feet (CLAUDE.md section 4: wind,
+// World of Warriors: the air and the ground under a soldier's feet (PROJECT_NOTES.md section 4: wind,
 // surfaces, slopes; section 3: sandstorms), the Unreal rules' Wow::Weather, Wow::Going and
 // Wow::Ballistics (WowWeather.h/.cpp), plain C#.
 //
@@ -312,7 +312,7 @@ namespace Wow
             return true;
         }
 
-        // The wind's sideways push on a bullet (CLAUDE.md section 3: long-range drift): Didion's
+        // The wind's sideways push on a bullet (PROJECT_NOTES.md section 3: long-range drift): Didion's
         // lag-time form with the lag growing as the square of the range, so it drifts DriftK x
         // crosswind x d^2 metres at d metres (a rifle round, 1e-6: 0.9 m at 300 m in a 10 m/s
         // crosswind; 1 cm at 30 m). The crosswind is the wind across the shot, level; the drift is

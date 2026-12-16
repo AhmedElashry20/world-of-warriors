@@ -1,5 +1,5 @@
 // World of Warriors: stamina, health, fatigue, carry load and the body's speed (the Unreal rules'
-// Wow::Vitals, the Godot test bed's core/vitals.gd: the same numbers, CLAUDE.md section 4). Plain C#.
+// Wow::Vitals, the Godot test bed's core/vitals.gd: the same numbers, PROJECT_NOTES.md section 4). Plain C#.
 using System;
 
 namespace Wow

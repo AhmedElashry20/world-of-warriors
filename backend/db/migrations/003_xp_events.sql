@@ -1,4 +1,4 @@
--- World of Warriors backend, schema 3: experience as idempotent events (CLAUDE.md rule 4, as money).
+-- World of Warriors backend, schema 3: experience as idempotent events (PROJECT_NOTES.md rule 4, as money).
 -- A match's (or a mission's) experience is one event with a unique id, applied by wow_add_xp():
 -- the same id twice changes nothing, so a lost reply is simply sent again and nothing is lost or
 -- doubled. Level-ups happen here, by the game's rules (Wow::Progression::AddXp in

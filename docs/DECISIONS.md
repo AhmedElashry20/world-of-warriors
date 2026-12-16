@@ -16,7 +16,7 @@ desktop and mobile. Lighting is tuned for it; it will be revisited on stronger h
 
 ## 2026-10-18 — Browser prototype is the reference for rule numbers
 
-`reference/world-of-warriors-prototype.html` and `CLAUDE.md` section 4 define the starting numbers. Earlier
+`reference/world-of-warriors-prototype.html` and `PROJECT_NOTES.md` section 4 define the starting numbers. Earlier
 Godot values (attributes 35–65, three skills, different needs and terrain rates) were chosen before these
 documents arrived and are being aligned to section 4. All tunables stay in `data/balance.tres`.
 
@@ -386,7 +386,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - The weather is made from the clock, as the wind is (`Wow::Weather`, Rules/WowWeather.h): the calendar is cut into 30-minute periods, each clear, dusty (22%) or a sandstorm (8%) by a hash of the world's seed and the period's number, blended over 2 minutes. Nothing is sent but the seed (`AWowGameState::WeatherSeed`).
 - Seeds: Life mode 7 (one world: the same sky on every server, by the shared calendar); the combat operation a fresh seed per map; the team modes, Domination, Hardpoint and Story 0 (always clear: the same air for both sides). `-WowWeather=clear|dusty|storm` (development builds) holds one.
 - The dust shortens the bots' sight (a full storm: 30%), holds the wind up to 14 m/s, makes thirst 1.3 times faster and thickens the map's own height fog (to 0.06). Players' sight is the fog itself.
-- Unreal movement now has the ground and the wind (CLAUDE.md section 4, as the Godot test bed's player): the surface under the feet (its physical material's surface type), the slope along the move and the wind multiply the gait's speed; the effort tires the body, costs a sprint more stamina and slows stamina's return. No material, or a surface the rules give no going (metal, concrete): neutral, as a road.
+- Unreal movement now has the ground and the wind (PROJECT_NOTES.md section 4, as the Godot test bed's player): the surface under the feet (its physical material's surface type), the slope along the move and the wind multiply the gait's speed; the effort tires the body, costs a sprint more stamina and slows stamina's return. No material, or a surface the rules give no going (metal, concrete): neutral, as a road.
 - For client prediction each move carries the calendar time its air was taken at (custom network move data, replayed from the saved move); the server takes it within 1 s behind to 0.5 s ahead of its own clock. Without this the gusts (9 s period) made the owner and the server disagree on speed and corrected walkers in the wind every second or two (measured by the review with the rules' wind: 24–149 corrections in 90 s at 50–200 ms clock skew). Known: inside that window a modified client could pick its gust (a few percent of speed for a moment).
 
 ## 2026-10-31 — Skills train on the server, recorded as events
@@ -408,7 +408,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 
 ## 2026-10-31 — Closing gaps between section 4 and the Unreal code (an audit)
 
-- An audit of CLAUDE.md section 4 against the Unreal code found rules that existed but were not applied. Closed tonight: the injury cap (natural healing now stops at 30% and stays: injured at or below it, in the rules and the test bed), bots passing sightings to their side and losing heart when a friend falls, aging, Tactics training, night for bots, day and night on the map, and Marksmanship, Reflexes and fatigue on the spread.
+- An audit of PROJECT_NOTES.md section 4 against the Unreal code found rules that existed but were not applied. Closed tonight: the injury cap (natural healing now stops at 30% and stays: injured at or below it, in the rules and the test bed), bots passing sightings to their side and losing heart when a friend falls, aging, Tactics training, night for bots, day and night on the map, and Marksmanship, Reflexes and fatigue on the spread.
 - Aging in the online world follows the world calendar for everyone, played or not (the world is persistent and shared). Its year is `Balance::WorldDaysPerYear` = 1800 world days (30 real days), not the test bed's 365 (which only counts played time): at 365 every account would reach the physical decline in two real months. The owner may tune it.
 - Tactics trains by "operation": a caravan brought through a raid (a paid slot of the day), a story mission won the first time (only when the missions done were read).
 - The spread: `Vitals::AimFactor` — Marksmanship 0..100 takes the cone from 1.25 to 0.75 of the weapon's, each Reflexes point over 5 tightens it 1.5% (0.85..1.1), full fatigue widens it 30% (in steps of 5 fatigue so the shooter's machine and the server agree). The section 4 wording ("spread grows with ... fatigue; shrinks with ... Marksmanship, Reflexes") is now true on the Unreal side.
@@ -416,7 +416,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 
 ## 2026-10-31 — Gear weighs; Reflexes and Agility do their part
 
-- The carry load counts the gear (CLAUDE.md section 4: capacity 20 + 1.5 × Strength kg, −35% speed over it): each weapon by its class and its rounds (`data/weapons/weights.json`: an assault rifle 3.6 kg and 12 g a round, a light machine gun 7.8 kg, a pistol 0.9 kg ...), grenades 0.45, a smoke 0.5, a flash 0.4, a bandage 0.05, a first-aid kit 0.4, a vest 6 (a carrier with light plates), a helmet 1.4. A usual start (rifle, pistol, throwables, bandages, vest and helmet, clothes, flask, food) is about 20 kg against 27.5–29 kg: a heavy parcel or a second big gun now slows a soldier. The first long gun with no rounds left is not counted (a stripped start carries none); a second one always is.
+- The carry load counts the gear (PROJECT_NOTES.md section 4: capacity 20 + 1.5 × Strength kg, −35% speed over it): each weapon by its class and its rounds (`data/weapons/weights.json`: an assault rifle 3.6 kg and 12 g a round, a light machine gun 7.8 kg, a pistol 0.9 kg ...), grenades 0.45, a smoke 0.5, a flash 0.4, a bandage 0.05, a first-aid kit 0.4, a vest 6 (a carrier with light plates), a helmet 1.4. A usual start (rifle, pistol, throwables, bandages, vest and helmet, clothes, flask, food) is about 20 kg against 27.5–29 kg: a heavy parcel or a second big gun now slows a soldier. The first long gun with no rounds left is not counted (a stripped start carries none); a second one always is.
 - Walking over loot takes nothing that would overload the body (USE still takes it). The HUD says when the body is overloaded; the sheet shows load / capacity.
 - Reflexes shorten the fist's cooldown (`Vitals::StrikeTimeFactor`), Agility sets the jump's height (`Vitals::JumpFactor`), as the test bed's numbers.
 
@@ -431,7 +431,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 
 ## 2026-10-31 — The wind carries bullets
 
-- Long-range drift (CLAUDE.md section 3): a bullet drifts `DriftK` × crosswind × distance² metres downwind (Didion's lag-time form, the lag growing with the square of the range): a rifle round (1e-6) about 0.9 m at 300 m in a 10 m/s crosswind, a centimetre at 30 m; pistol and submachine-gun rounds (2.5e-6, 2e-6) and buckshot (3e-6) more, marksman and sniper rounds (0.7e-6, 0.5e-6) less (`data/weapons/weights.json`). The hit test follows the bullet's own curved way, in segments of about 150 m (a straight line when it would never stray 15 cm over the weapon's range: buckshot, a pistol in calm air): it meets what the curved bullet meets whatever lies behind, so holding over or into the wind works. The wind is the clock-made one at the shot's view tick, so the shooter's machine draws the same way for its own tracers. Bots allow for both at the target's distance, as well as their skill lets them judge it.
+- Long-range drift (PROJECT_NOTES.md section 3): a bullet drifts `DriftK` × crosswind × distance² metres downwind (Didion's lag-time form, the lag growing with the square of the range): a rifle round (1e-6) about 0.9 m at 300 m in a 10 m/s crosswind, a centimetre at 30 m; pistol and submachine-gun rounds (2.5e-6, 2e-6) and buckshot (3e-6) more, marksman and sniper rounds (0.7e-6, 0.5e-6) less (`data/weapons/weights.json`). The hit test follows the bullet's own curved way, in segments of about 150 m (a straight line when it would never stray 15 cm over the weapon's range: buckshot, a pistol in calm air): it meets what the curved bullet meets whatever lies behind, so holding over or into the wind works. The wind is the clock-made one at the shot's view tick, so the shooter's machine draws the same way for its own tracers. Bots allow for both at the target's distance, as well as their skill lets them judge it.
 - And bullets fall: 0.5 g (d/v)² below the barrel's line, the sights set to meet the line of sight at the class's zero (rifles and sniper rifles 100 m, submachine guns 50, pistols and shotguns 25; `muzzle_mps` and `zero_m` in `data/weapons/weights.json`): a rifle at 900 m/s is 36 cm low at 300 m, a sniper's round 1.3 m low at 500 m (aim over); up or down a slope less (the rifleman's rule: gravity across the line of sight). Flight at the muzzle's speed (no drag) makes a long shot drop a little less than a real one. No range dial on the scopes: instead a scope shows the range to what is under the cross and the hold for it (2026-10-31, below).
 
 ## 2026-10-31 — Shops' purses come back up each day
@@ -458,7 +458,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 
 - Weather gains rain (`Wow::Weather::Kind::Rain`, 6% of periods, taken from the clear share so the storms and dust of every seed stay where they were). The sky now carries `Rain` (blended as the dust) and `Wet` (the ground soaks in 5 minutes of rain and dries over 20 minutes after it, never longer than a period). `-WowWeather=rain` holds it.
 - Rain's effects (balance fields `WeatherRain*`): the bots see 65% as far, hear footsteps at 60% of the range (rain covers steps; shots are as loud), thirst runs at 0.75 (cool air; `Needs::Tick` now takes a scale from 0.5 to 3, before 1 to 3), the fog thickens to 0.03, the sun dims under the clouds as in dust. The client draws a rain effect round the camera and sets a parameter collection (`Wet`, `Rain`, `Dust`) the materials read to darken and shine the wet ground. The look-reference videos the owner sent (wet Paris streets) are what this aims at; art and materials come with the PC.
-- First-person feel (`Wow::View::Hands`, presentation only): the arms lag a turn and spring back, bob in a figure of eight with the steps (less crouched, little aimed), lower in a sprint; the camera rolls a little with each step and into a sidestep (a roll never moves the screen's centre). Aimed, the breath sways the owner's own look (faster and wider winded and tired); the server takes it as any look, so it is the player's real aim, never added on the server. The camera's position is never moved by the feel (shots leave from the eye: CLAUDE.md, camera never changes hit detection). A first-person arms mesh component (`AWowCharacter::Arms`, owner only) waits for licensed arms.
+- First-person feel (`Wow::View::Hands`, presentation only): the arms lag a turn and spring back, bob in a figure of eight with the steps (less crouched, little aimed), lower in a sprint; the camera rolls a little with each step and into a sidestep (a roll never moves the screen's centre). Aimed, the breath sways the owner's own look (faster and wider winded and tired); the server takes it as any look, so it is the player's real aim, never added on the server. The camera's position is never moved by the feel (shots leave from the eye: PROJECT_NOTES.md, camera never changes hit detection). A first-person arms mesh component (`AWowCharacter::Arms`, owner only) waits for licensed arms.
 
 ## 2026-10-31 — Compass, the scope's reading, night-vision goggles
 
@@ -529,7 +529,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 ## 2026-11-01 — Unreal Engine 4.27.2 on the owner's Mac
 
 - The owner: «انا بنزل النسخه ٤.٢٧.٢ دي الي هنشتغل عليها». Unreal Engine 4.27.2 runs on his Mac's Metal 2 GPU, where Unreal 5 does not run well. Work moves there now instead of waiting for a new machine.
-- What 4.27 lacks against the 5.x plan (CLAUDE.md section 3):
+- What 4.27 lacks against the 5.x plan (PROJECT_NOTES.md section 3):
   - no Lumen: dynamic shading from distance-field ambient occlusion and shadows, a recaptured sky light, screen-space reflections;
   - no Nanite or virtual shadow maps: LODs and cascaded shadows;
   - no TSR: temporal AA;
@@ -546,7 +546,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **Vest and helmet levels:** each level takes a bigger share of a hit and wears more slowly.
   - Vest: 25 / 35 / 50% off a body hit, worn by 15 / 12 / 9 a hit.
   - Helmet: 20 / 30 / 45% off a headshot, worn by 30 / 25 / 18.
-  - Level 2 keeps the numbers the vest and helmet had: the vest's 35% of CLAUDE.md.
+  - Level 2 keeps the numbers the vest and helmet had: the vest's 35% of PROJECT_NOTES.md.
   - A higher level is always taken over a lower one, however worn. At the same level, only one in better condition is taken. The one worn is left at the player's feet (PUBG's).
 - **Backpack levels:** a bigger one carries more of each thing (Loadout.PACK_EXTRA); without one the counts are as before.
 - **Finding them:** about 55% of the vests, helmets and backpacks found are level 1, 33% level 2 and 12% level 3.
@@ -565,7 +565,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - Wow::Loadout: Syringes, Pills, Boost, Backpack, MaxOf, UseTime, StepBoost, BoostSpeedFactor;
   - Wow::Loot: the Kinds Backpack, Syringe and Pills, Item::Level, and the new loot table.
   - New input bit: Input::Boost = 262144, on J.
-- **Gear without a level** is read as level 2, the standard vest and helmet of CLAUDE.md (35%, 30%). This covers armour from before the levels and Life-mode kits, which do not keep a level yet. The test bed does the same (NetPlayer.level_of).
+- **Gear without a level** is read as level 2, the standard vest and helmet of PROJECT_NOTES.md (35%, 30%). This covers armour from before the levels and Life-mode kits, which do not keep a level yet. The test bed does the same (NetPlayer.level_of).
 - **A syringe in Unreal** brings the player up to the body's own full health (Loadout::HpMax, set from the vitals), since Unreal's maximum health depends on Endurance. In the test bed full health is always 100.
 - **Spent cases:**
   - What was wrong: every bounce of a case played a recording of a whole run of bounces, and the same on sand as on stone.
@@ -706,7 +706,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   they are placed: all of it needs changing"; of the movement, the walk, the run, the jump and the parachute's
   landing; and "understand the other games, reverse-engineer them and apply that to my game's system". Taken as
   docs/REFERENCE_GAMES.md already says: how those games work and their numbers, built here as our own; none of
-  their files, models, animations, sounds, names or logos (CLAUDE.md rule 7). Order: the weapons, then the
+  their files, models, animations, sounds, names or logos (PROJECT_NOTES.md rule 7). Order: the weapons, then the
   movement, then the graphics and the map; one change a step, pictured before and after.
 - **The carbine's sight in the hands is the model's own holographic sight** (it was a tube built by code, and a
   box hood before it, both of which he found poor): an authored, textured part beside which a built one reads
@@ -1436,7 +1436,7 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - Swimming replaces "put on the bank" (`NetPlayer.swimming`, `BalanceConfig.swim_*`, `drown_damage_per_sec`):
   deep-water polygons of a city (`CityMap.in_deep_water`) count as depth > 1.2 m (the maps have no depth).
   42 % of a run, lying for hit boxes, only the movement and USE buttons, 5 stamina/s (40 % of it treading),
-  drowning at 0 stamina costs 10 health/s (our number, CLAUDE.md gives none): 20 s of breath, then 10 s.
+  drowning at 0 stamina costs 10 health/s (our number, PROJECT_NOTES.md gives none): 20 s of breath, then 10 s.
 - The roll after a fast landing (6 m/s down or more, 2.5 m/s along the ground, short of the 10 m/s that breaks
   a leg) is presentation only: damage and speeds keep the owner's numbers.
 - Stamina effort reads `BalanceConfig.surfaces` and the climb's `uphill_stamina` (was a guessed 1.25).

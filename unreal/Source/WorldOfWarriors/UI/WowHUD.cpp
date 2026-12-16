@@ -950,7 +950,7 @@ namespace
 			const TCHAR* WayKey = Along < -0.35 ? TEXT("hud.headwind") : (Along > 0.35 ? TEXT("hud.tailwind") : TEXT("hud.crosswind"));
 			FText Line = FText::Format(INVTEXT("{0} {1} {2}  \u00B7  {3}"), Str(TEXT("hud.wind")), FText::AsNumber(FMath::RoundToInt(Kmh)),
 				Str(TEXT("unit.kmh")), Str(WayKey));
-			// Carrying too much: slower (CLAUDE.md section 4: -35%), in every mode.
+			// Carrying too much: slower (PROJECT_NOTES.md section 4: -35%), in every mode.
 			if (const UWowVitalsComponent* V = S->GetVitals(); V && V->GetProgress().bOverloaded)
 			{
 				Line = FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("hud.overloaded")));

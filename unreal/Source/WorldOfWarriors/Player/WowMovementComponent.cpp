@@ -90,7 +90,7 @@ float UWowMovementComponent::GetMaxSpeed() const
 	}
 	if (MovementMode == MOVE_Swimming)
 	{
-		// The rules' swim: a share of the run (CLAUDE.md section 4: 42%).
+		// The rules' swim: a share of the run (PROJECT_NOTES.md section 4: 42%).
 		static const Wow::Balance Fallback;
 		const Wow::Balance& Swim = Wc ? Wc->Rules() : Fallback;
 		return static_cast<float>(Swim.RunSpeed * Swim.SwimSpeedFactor * 100.0) * (Wc ? Wc->GetSpeedFactor() : 1.f);

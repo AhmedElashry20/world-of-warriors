@@ -1,4 +1,4 @@
-// World of Warriors: the economy ledger (CLAUDE.md rule 4), the Unreal rules' Wow::Economy
+// World of Warriors: the economy ledger (PROJECT_NOTES.md rule 4), the Unreal rules' Wow::Economy
 // (WowEconomy.h/.cpp): every reward, purchase, sale, trade, loot pickup and death penalty is one
 // transaction with a unique id, applied all-or-nothing.
 // - The same id applied twice changes nothing the second time and returns the first outcome (a
@@ -470,7 +470,7 @@ namespace Wow
             return t;
         }
 
-        // Life mode death: -percent% of the money (CLAUDE.md: 20%), gear kept.
+        // Life mode death: -percent% of the money (PROJECT_NOTES.md: 20%), gear kept.
         public static Transaction DeathPenalty(string id, string who, int percent, string reason) =>
             new Transaction(id, "death_penalty", reason, null, percent, who);
 

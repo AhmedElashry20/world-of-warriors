@@ -1,4 +1,4 @@
-// Enemy AI rules (CLAUDE.md section 4): senses, the state machine, retreat by morale.
+// Enemy AI rules (PROJECT_NOTES.md section 4): senses, the state machine, retreat by morale.
 #include "../Source/WorldOfWarriors/Rules/WowAi.h"
 #include "../Source/WorldOfWarriors/Rules/WowCombat.h"
 #include "harness.h"

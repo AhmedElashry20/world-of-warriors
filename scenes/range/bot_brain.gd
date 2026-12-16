@@ -2,7 +2,7 @@ class_name BotBrain
 extends RefCounted
 ## A server-side opponent. Each tick it decides one NetInput for its body, the way a player's
 ## keyboard and mouse would, so a bot moves, aims, shoots and reloads under exactly the rules
-## (and through the same network code) as a player. States follow CLAUDE.md section 4:
+## (and through the same network code) as a player. States follow PROJECT_NOTES.md section 4:
 ## patrol -> investigate (a shot heard) -> combat -> search the last known position -> patrol.
 ## It knows about a player only by sight (a cone and a clear line), by sound (shots), or when
 ## the player comes very close. In a fight it looks for cover: a spot where crouching hides it

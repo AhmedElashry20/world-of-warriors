@@ -1,6 +1,6 @@
 using UnrealBuildTool;
 
-// The dedicated, authoritative server (CLAUDE.md section 5). Building it needs the engine built
+// The dedicated, authoritative server (PROJECT_NOTES.md section 5). Building it needs the engine built
 // from source (Epic's GitHub), not the Launcher's engine.
 public class WorldOfWarriorsServerTarget : TargetRules
 {

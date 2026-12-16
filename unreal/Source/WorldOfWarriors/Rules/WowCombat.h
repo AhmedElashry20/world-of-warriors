@@ -273,10 +273,10 @@ private:
 	std::deque<Pose> Poses;
 };
 
-// ---- Armour (CLAUDE.md: vest -35% and wears per hit; a helmet for the head) --------------
+// ---- Armour (PROJECT_NOTES.md: vest -35% and wears per hit; a helmet for the head) --------------
 // Vests and helmets come in three levels (the owner, Nov 1: "from the weakest to the strongest",
 // as PUBG's; the test bed's NetPlayer.VEST_SHARES): each its own share of a hit and its own wear.
-// Level 2 is the vest and helmet of CLAUDE.md (35%, 30%); a level of 0 with a condition (armour
+// Level 2 is the vest and helmet of PROJECT_NOTES.md (35%, 30%); a level of 0 with a condition (armour
 // from before the levels, a Life-mode kit) is read as level 2.
 struct Armour
 {

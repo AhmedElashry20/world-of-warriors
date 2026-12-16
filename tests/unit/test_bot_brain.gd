@@ -1,5 +1,5 @@
 extends TestCase
-## The server-side opponent (scenes/range/bot_brain.gd), CLAUDE.md s4's enemy AI. The cues that
+## The server-side opponent (scenes/range/bot_brain.gd), PROJECT_NOTES.md s4's enemy AI. The cues that
 ## read a positioned body in a live scene tree -- a shot heard, a teammate's report, being flanked
 ## -- are driven against a real server in tests/run_bot_tests.gd (a Node3D's global_position only
 ## works inside the tree). Here are the parts that need no tree: the rule for when a bot reports the

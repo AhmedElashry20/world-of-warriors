@@ -1302,7 +1302,7 @@ static func step_sound(hard: bool, indoor := false) -> String:
 	return "footstep_boots_%03d" % (randi() % 9) if hard else "footstep_gravel_%03d" % (randi() % 10)
 
 
-## What a step sounds like on each ground (CLAUDE.md "Surfaces"): [recording prefix, how many, pitch,
+## What a step sounds like on each ground (PROJECT_NOTES.md "Surfaces"): [recording prefix, how many, pitch,
 ## dB]. Stone is boots, sand and earth gravel, gravel the gravel played higher and louder (small
 ## stones), rock the concrete's clack a little lower. Grass, a shallow's wading and a metal floor
 ## (a roof, a tank, a container) have their own CC0 recordings (tools/audio/import_cc0_foley.py).

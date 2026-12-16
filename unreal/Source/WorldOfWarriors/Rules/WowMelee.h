@@ -1,7 +1,7 @@
 // World of Warriors: melee (the prototype's fists), standard C++. The server strikes: the nearest
 // soldier or animal within reach and inside a cone ahead is hit; a strike costs stamina and a little
 // fatigue and waits a cooldown; its damage grows with Strength and the Melee skill, and with age
-// falls with the physical factor (CLAUDE.md section 4).
+// falls with the physical factor (PROJECT_NOTES.md section 4).
 #pragma once
 
 #include "WowRules.h"

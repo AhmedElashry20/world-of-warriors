@@ -1,5 +1,5 @@
 extends TestCase
-## Point-buy character creation (core/attribute_rules.gd), CLAUDE.md s4: every attribute starts at 5,
+## Point-buy character creation (core/attribute_rules.gd), PROJECT_NOTES.md s4: every attribute starts at 5,
 ## the player spends 6 creation points on top, at most 9 in any one, and every point must be spent.
 ## Server-checked (CharacterData.create validates), so a tampered spread cannot make a stronger start.
 

@@ -1,11 +1,11 @@
-"""World of Warriors backend API, version 1 (CLAUDE.md section 5).
+"""World of Warriors backend API, version 1 (PROJECT_NOTES.md section 5).
 
 Who calls it: the dedicated game servers (a service token), and admins (an admin token) for the
 few audited admin actions. Game clients never call it: they talk to a game server, which decides
 everything and records it here. Money and items only ever change through
 POST /v1/economy/transactions, which applies one ledger transaction (unique id, all-or-nothing).
 
-Built on Starlette (FastAPI, the candidate in CLAUDE.md, could not be installed in the cloud
+Built on Starlette (FastAPI, the candidate in PROJECT_NOTES.md, could not be installed in the cloud
 session: no package index there; Starlette is what FastAPI runs on, so moving over later is
 mechanical). Secrets come from the environment only:
     WOW_DATABASE_URL     the database (connect as wow_app, see db/migrations/002_roles.sql)

@@ -1,5 +1,5 @@
 {
- "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (CLAUDE.md section 4: carry capacity 20 + 1.5 x Strength kg). drift_k: the wind's sideways push on its bullet, metres per (m/s of crosswind x metre of range squared): 1e-6 is about 0.9 m at 300 m in a 10 m/s crosswind (a rifle round). muzzle_mps and zero_m: the round's speed leaving the barrel (m/s) and the range the sights are set for (m): it drops 0.5 g (d/v)^2 below the barrel's line, the sights lifting it to meet the line of sight at zero_m.",
+ "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (PROJECT_NOTES.md section 4: carry capacity 20 + 1.5 x Strength kg). drift_k: the wind's sideways push on its bullet, metres per (m/s of crosswind x metre of range squared): 1e-6 is about 0.9 m at 300 m in a 10 m/s crosswind (a rifle round). muzzle_mps and zero_m: the round's speed leaving the barrel (m/s) and the range the sights are set for (m): it drops 0.5 g (d/v)^2 below the barrel's line, the sights lifting it to meet the line of sight at zero_m.",
  "categories": {
   "assault_rifle": {
    "kg": 3.6,

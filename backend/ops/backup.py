@@ -1,4 +1,4 @@
-"""Daily backups of the game database (CLAUDE.md section 5) and their restore check.
+"""Daily backups of the game database (PROJECT_NOTES.md section 5) and their restore check.
 
     python backend/ops/backup.py dump    <connection string> <backup folder>  [--keep-days 14]
     python backend/ops/backup.py verify  <backup file> <scratch connection string>

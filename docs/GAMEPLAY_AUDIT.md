@@ -14,7 +14,7 @@ older single-player test world (`scenes/player/player.gd`) but not yet in the on
 | Vault / mantle | Medium | ledge test (height, depth) on the server |
 | Tactical sprint | Low | short faster burst |
 | Third-person camera | Medium | collision-aware spring arm; hits stay server-side |
-| Surface speed rules (sand slower) | Medium | CLAUDE.md section 4 numbers, already in core for the old world |
+| Surface speed rules (sand slower) | Medium | PROJECT_NOTES.md section 4 numbers, already in core for the old world |
 
 Checked against the directive's list: start/stop is not instant (acceleration in
 `fps_movement.gd`); foot sliding is limited by matching the walk/run clip rate to ground speed

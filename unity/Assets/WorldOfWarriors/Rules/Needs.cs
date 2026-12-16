@@ -1,5 +1,5 @@
 // World of Warriors: hunger, thirst, food, water and sleep (the Unreal rules' Wow::Needs, the Godot
-// test bed's core/needs.gd: the same numbers, CLAUDE.md section 4). Plain C#.
+// test bed's core/needs.gd: the same numbers, PROJECT_NOTES.md section 4). Plain C#.
 using System;
 
 namespace Wow

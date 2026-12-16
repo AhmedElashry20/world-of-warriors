@@ -6,7 +6,7 @@ extends RefCounted
 ## map's data, the same on the server and every client (the server decides the surface and the
 ## speed it gives; the client predicts with the same grid).
 ##
-## What each cell is (CLAUDE.md's surfaces; the multipliers stay in BalanceConfig.surfaces):
+## What each cell is (PROJECT_NOTES.md's surfaces; the multipliers stay in BalanceConfig.surfaces):
 ##   road    a street (paved kinds), drawn on the ground.
 ##   gravel  an unpaved way (OSM highway=track, path), or a mapped gravel ground.
 ##   rock    stone steps (highway=steps), or a mapped rock ground (natural=bare_rock, scree, quarry).

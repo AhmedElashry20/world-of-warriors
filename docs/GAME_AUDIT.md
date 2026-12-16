@@ -12,7 +12,7 @@ IMPLEMENTATION_PLAN, CHANGELOG_GRAPHICS, TEST_REPORT (all in `docs/`).
 |---|---|
 | Engine | Godot 4.7.2 stable, GDScript (about 13,600 lines in 60 scripts) |
 | Renderer | `gl_compatibility` on desktop and mobile (`project.godot`). Forward+ and Mobile (Vulkan via MoltenVK) do not start on this Mac's AMD Radeon R9 M370X (re-tested 2026-10-20) |
-| Role | Systems test bed. The final client is planned in Unreal Engine 5 (CLAUDE.md section 0, docs/DECISIONS.md) once a Windows RTX PC exists |
+| Role | Systems test bed. The final client is planned in Unreal Engine 5 (PROJECT_NOTES.md section 0, docs/DECISIONS.md) once a Windows RTX PC exists |
 | Target | Mobile first (owner: Android and iPhone; WOW_AAA brief: mid-range Android first), then PC |
 | Truly 3D | Yes: first-person shooter with server-authoritative online play |
 | Main scene | `scenes/range/range.tscn` (`range.gd`): maps `range` (`range_map.gd`) and `town` (`scenes/maps/town_map.gd`) |

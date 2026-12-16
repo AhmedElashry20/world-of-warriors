@@ -427,7 +427,7 @@ void Needs::TickHealth(Character& C, double Dt, const Balance& B)
 	// (A bleeding body does not heal by itself: Wow::Wounds.)
 	else if (C.Hunger > B.NeedsLowThreshold && C.Thirst > B.NeedsLowThreshold && !(C.BleedRate > 0.0))
 	{
-		// Injured (at or below the threshold): natural healing stops there until a medkit (CLAUDE.md
+		// Injured (at or below the threshold): natural healing stops there until a medkit (PROJECT_NOTES.md
 		// section 4). At it, not only below it: else the next tick would heal on past it.
 		const double Limit = Vitals::InjuryThreshold(C, B);
 		const double Cap = C.Health <= Limit ? Limit : Vitals::MaxHealth(C, B);

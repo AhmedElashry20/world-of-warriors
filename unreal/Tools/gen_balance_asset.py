@@ -1,5 +1,5 @@
 """Writes Source/WorldOfWarriors/Data/WowBalanceAsset.h and .cpp from Wow::Balance in
-Rules/WowRules.h, so the data asset (CLAUDE.md rule 5: tuning in Data Assets) has every number of
+Rules/WowRules.h, so the data asset (PROJECT_NOTES.md rule 5: tuning in Data Assets) has every number of
 the rules with the same default and none is typed twice by hand. (Unreal's header tool reads
 UPROPERTY lines as text and does not expand macros, so the declarations are written out in full.)
 

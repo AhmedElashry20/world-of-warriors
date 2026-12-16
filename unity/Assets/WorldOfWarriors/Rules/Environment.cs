@@ -1,5 +1,5 @@
 // World of Warriors: the ground underfoot and the wind (the Unreal rules' Wow::Terrain and Wow::Wind,
-// the Godot test bed's core/terrain.gd and wind.gd: the same numbers, CLAUDE.md section 4). The wind
+// the Godot test bed's core/terrain.gd and wind.gd: the same numbers, PROJECT_NOTES.md section 4). The wind
 // is deterministic: the same time gives the same wind, so server and clients agree without
 // syncing. Plain C#.
 using System;

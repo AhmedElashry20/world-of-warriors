@@ -1,4 +1,4 @@
-// The economy ledger (CLAUDE.md rule 4) in Unity: unique transaction ids, all-or-nothing, no
+// The economy ledger (PROJECT_NOTES.md rule 4) in Unity: unique transaction ids, all-or-nothing, no
 // negatives, nothing lost or doubled, plus a randomized run of thousands of transactions with
 // retries. The same checks as the Unreal rules' unreal/RulesTests/economy_tests.cpp, the same numbers
 // and check messages. Plain NUnit: they also run outside Unity (unity/RulesCi, `dotnet test`).

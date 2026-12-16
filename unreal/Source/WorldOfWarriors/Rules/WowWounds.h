@@ -1,4 +1,4 @@
-// World of Warriors: where a bullet strikes the body and what it leaves (CLAUDE.md section 4: "Unreal
+// World of Warriors: where a bullet strikes the body and what it leaves (PROJECT_NOTES.md section 4: "Unreal
 // version: per-limb injuries, bleeding, fractures, limp"), standard C++.
 //
 // A body hit is in the torso, an arm or a leg (the head is the weapon's headshot already): an arm

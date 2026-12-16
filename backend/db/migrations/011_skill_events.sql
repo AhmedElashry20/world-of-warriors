@@ -1,6 +1,6 @@
--- World of Warriors backend, schema 11: skills trained as idempotent events (CLAUDE.md rule 4).
+-- World of Warriors backend, schema 11: skills trained as idempotent events (PROJECT_NOTES.md rule 4).
 --
--- Skills grow only from their own activity (CLAUDE.md section 4): the game server works out each
+-- Skills grow only from their own activity (PROJECT_NOTES.md section 4): the game server works out each
 -- gain by the rules (Wow::Progression::Train: diminishing returns, the day's practice) and sends it
 -- as one event with a unique id. wow_add_skill applies it once (the same id again changes
 -- nothing), holds every skill to 100 and each gain to 5, and keeps the character's practice per

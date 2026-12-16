@@ -1,4 +1,4 @@
-// Enemy AI in Unity (CLAUDE.md section 4): senses, the state machine, retreat by morale. The same
+// Enemy AI in Unity (PROJECT_NOTES.md section 4): senses, the state machine, retreat by morale. The same
 // checks as the Unreal rules' unreal/RulesTests/ai_tests.cpp, the same numbers and check messages.
 // Plain NUnit: they also run outside Unity (unity/RulesCi, `dotnet test`).
 using System;

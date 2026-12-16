@@ -964,7 +964,7 @@ func water_surface_at(x: float, z: float) -> float:
 	return -INF
 
 
-## How far from the bank the shallows reach (m): one wades there (CLAUDE.md "Surfaces": shallow
+## How far from the bank the shallows reach (m): one wades there (PROJECT_NOTES.md "Surfaces": shallow
 ## water 0.70 / 1.30), the bed well under the 1.2 m that makes one swim. Beyond it is deep water.
 const WADE_BAND := 2.0
 ## The cells (1 m, by Vector2i) within WADE_BAND of a bank, either side of it: whether one lies
@@ -7621,7 +7621,7 @@ static func grass_noise(city_name: String) -> FastNoiseLite:
 	return noise
 
 
-## Where the drawn grass is thick enough to be a lawn underfoot (CLAUDE.md "Surfaces": grass 0.95 /
+## Where the drawn grass is thick enough to be a lawn underfoot (PROJECT_NOTES.md "Surfaces": grass 0.95 /
 ## 1.00): the tuft chance (the noise x 1.6 + 0.35, see _grass_points) times the style's share of
 ## it is at least GRASS_LAWN, about one tuft to four square metres. Uses the noise and the style
 ## only (not the graphics level's density, nor the tufts' dice), so it is the same on every

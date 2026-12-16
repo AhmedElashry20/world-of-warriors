@@ -26,7 +26,7 @@ the work.
   - the fps measured before and after at the same places (`tools/look_shot.gd`).
   - Then merged, or the problems written as comments on the PR for you to fix.
 
-Read first: `CLAUDE.md` (project rules), `docs/DECISIONS.md`, the last entries of
+Read first: `PROJECT_NOTES.md` (project rules), `docs/DECISIONS.md`, the last entries of
 `docs/PROGRESS.md`, `docs/GRAPHICS_AUDIT.md`, `docs/PERFORMANCE_AUDIT.md`, `docs/CHANGELOG_GRAPHICS.md`.
 
 ## Engine
@@ -234,7 +234,7 @@ The owner sent a 27 s phone recording of a top-end Unreal 5 shooter: an abandone
 ## Project rules to keep
 
 - **Process:**
-  - Read `CLAUDE.md` first.
+  - Read `PROJECT_NOTES.md` first.
   - Every step: real test output, before/after screenshots, an entry at the end of `docs/PROGRESS.md`, and a commit.
   - Never claim a result you did not see.
 - **Branches:**

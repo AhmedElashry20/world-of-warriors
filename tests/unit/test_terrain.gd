@@ -1,5 +1,5 @@
 extends TestCase
-## Ground surfaces and slopes (core/terrain.gd), the owner's "ground you can feel" (CLAUDE.md s4):
+## Ground surfaces and slopes (core/terrain.gd), the owner's "ground you can feel" (PROJECT_NOTES.md s4):
 ## road 1.00/1.00, mountain gravel 0.95/1.05, grass 0.95/1.00, rock 0.90/1.15, sand 0.86/1.25,
 ## shallow water 0.70/1.30; uphill -(grade x 1.8) to -65%, downhill to +12%. Engine-neutral, so these
 ## numbers are the same on the server and every client; this pins them against a silent drift.

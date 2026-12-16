@@ -1,5 +1,5 @@
 // The heads-up display: health, armour, ammo, the match's score and clock. Built in Slate (text
-// shaping for Arabic, right to left), every word from the WowStrings string table (CLAUDE.md
+// shaping for Arabic, right to left), every word from the WowStrings string table (PROJECT_NOTES.md
 // rule 6: no strings in code). A designer's UMG HUD can replace it later; it reads the same data.
 #pragma once
 

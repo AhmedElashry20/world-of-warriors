@@ -2,12 +2,12 @@
 
 **طريقة الاستخدام:**
 
-1. حط ملف `CLAUDE.md` في جذر مجلد اللعبة.
+1. حط ملف `PROJECT_NOTES.md` في جذر مجلد اللعبة.
 2. حط نموذج المتصفح `world-of-warriors.html` في `reference/world-of-warriors-prototype.html`.
 3. افتح المجلد في Claude Code وابعت برومبت **مرحلة واحدة بس** في كل جلسة.
 4. ما تبعتش المرحلة اللي بعدها غير لما Claude Code يقولك إن **البوابة** نجحت، ومعاه دليل من نتائج البناء والاختبارات.
 
-القواعد الثابتة كلها موجودة في `CLAUDE.md`، علشان كده كل برومبت هنا قصير ومركّز على مرحلته.
+القواعد الثابتة كلها موجودة في `PROJECT_NOTES.md`، علشان كده كل برومبت هنا قصير ومركّز على مرحلته.
 
 ---
 
@@ -25,15 +25,15 @@
 ## المرحلة A: البيئة والمعمارية
 
 ```text
-Read CLAUDE.md fully. We are starting Milestone A — Environment and Architecture.
+Read PROJECT_NOTES.md fully. We are starting Milestone A — Environment and Architecture.
 
 1. Audit the machine: OS, Unreal Engine versions installed (launcher and/or source build), Visual Studio / compilers, Git + Git LFS, Android SDK/NDK, Xcode if present, free disk space. Report findings as a table.
 2. If no usable UE5 is installed, stop and tell me exactly what to install. Do not fake a project.
-3. Create (or adopt, after reading what exists) a UE5 C++ project named WorldOfWarriors with the module layout from CLAUDE.md section 5, a Git repo with a proper .gitignore and .gitattributes for Git LFS.
+3. Create (or adopt, after reading what exists) a UE5 C++ project named WorldOfWarriors with the module layout from PROJECT_NOTES.md section 5, a Git repo with a proper .gitignore and .gitattributes for Git LFS.
 4. Create docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/MILESTONES.md (A–G with their gates), docs/ASSETS.md, docs/PROGRESS.md.
 5. Build the editor target and report the real build output.
 
-Gate: the project builds with zero errors and the docs exist. End with the session report from CLAUDE.md section 6.
+Gate: the project builds with zero errors and the docs exist. End with the session report from PROJECT_NOTES.md section 6.
 ```
 
 ---
@@ -41,10 +41,10 @@ Gate: the project builds with zero errors and the docs exist. End with the sessi
 ## المرحلة B: شخصية قابلة للعب
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone B — Playable Character. Use the prototype in reference/ for gameplay numbers.
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone B — Playable Character. Use the prototype in reference/ for gameplay numbers.
 
 1. Character creation flow: name validation (2–16 chars), body type, MetaHuman-based appearance (or a documented placeholder if MetaHuman assets are not set up yet), 6 attributes with 6 points to spend, fixed age 18, proficiency 50%.
-2. Progression component (C++): attributes, skills with diminishing returns, proficiency formula, XP/levels, in-game calendar and aging factors — exactly as CLAUDE.md section 4.
+2. Progression component (C++): attributes, skills with diminishing returns, proficiency formula, XP/levels, in-game calendar and aging factors — exactly as PROJECT_NOTES.md section 4.
 3. Third-person and first-person camera on one character, smooth switch, camera collision, Enhanced Input mappings for PC and gamepad.
 4. Movement: walk, run, sprint, crouch, jump, stamina and fatigue.
 5. Local save/load with schema version and validation of corrupted saves.
@@ -58,7 +58,7 @@ Gate: a character can be created, walked around in both camera modes, saved and 
 ## المرحلة C: أساس اللعب الجماعي
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone C — Multiplayer Foundation.
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone C — Multiplayer Foundation.
 
 1. Confirm a source-built engine is available for a Dedicated Server target; if not, stop and tell me how to get it.
 2. Add Server and Client targets. Replicate movement, camera mode state, stamina, and health correctly.
@@ -74,9 +74,9 @@ Gate: two clients see each other move and can damage each other with the server 
 ## المرحلة D: البقاء والتقدّم والحفظ على السيرفر
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone D — Survival, Progression and Persistence.
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone D — Survival, Progression and Persistence.
 
-1. Survival component: food, water, fatigue, injury, swimming/drowning, exactly per CLAUDE.md section 4; time-of-day heat affects thirst.
+1. Survival component: food, water, fatigue, injury, swimming/drowning, exactly per PROJECT_NOTES.md section 4; time-of-day heat affects thirst.
 2. Environment component: wind (direction, gusts, effect on movement and stamina) and surface types via Physical Materials (speed/stamina multipliers, footstep sounds), slope effect.
 3. Data-driven items (Data Assets): weapons, ammo, armor with condition, food, water, medkit. Inventory with weight capacity, unique item-instance ids, server-validated ownership.
 4. Loot from defeated enemies and rewards, idempotent (no duplicates on retry or reconnect).
@@ -92,7 +92,7 @@ Gate: progress survives a server restart and a client reconnect; no duplicate it
 ## المرحلة E: شريحة العالم
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone E — World Vertical Slice (2×2 km).
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone E — World Vertical Slice (2×2 km).
 
 1. World Partition map with: base with army tents, village with mud/stone houses and a well, oasis forest, river with a bridge, coast and sea, Bedouin camp, mercenary outpost, ruins, sand roads and a mountain track.
 2. Lumen + Sky Atmosphere day/night cycle, Volumetric Fog, Niagara dust tied to wind, fires that cook food and light the night, Water plugin for river and sea.
@@ -109,7 +109,7 @@ Gate: one full loop works end to end — create a character, train, fight, loot,
 ## المرحلة F: الموبايل والصقل
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone F — Mobile and Polish.
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone F — Mobile and Polish.
 
 1. Touch controls: virtual joystick, contextual buttons, separate camera drag, camera mode button.
 2. Mobile scalability profile (no Lumen/Nanite assumptions), texture/LOD budgets, World Partition streaming tuned for memory.
@@ -125,7 +125,7 @@ Gate: Android build runs the full loop at a stable 30 fps on a mid-range test de
 ## المرحلة G: التوسّع والإطلاق
 
 ```text
-Read CLAUDE.md and docs/PROGRESS.md. Milestone G — Scale and Release Preparation.
+Read PROJECT_NOTES.md and docs/PROGRESS.md. Milestone G — Scale and Release Preparation.
 
 1. Load tests on dedicated servers; raise players per instance only as measured results allow.
 2. Anti-cheat integration (Easy Anti-Cheat candidate), abuse reporting, suspicious-activity detection, admin tools with permissions and audit logs.
@@ -142,5 +142,5 @@ Gate: a release candidate passes the full test plan with real results recorded i
 ## برومبت جلسة متابعة (بعد أي انقطاع)
 
 ```text
-Read CLAUDE.md, docs/DECISIONS.md and the last entry of docs/PROGRESS.md. Tell me in Arabic, in five lines or fewer, where we stopped, what is broken, and the next task. Then continue the current milestone. Do not start a new milestone until its gate passes.
+Read PROJECT_NOTES.md, docs/DECISIONS.md and the last entry of docs/PROGRESS.md. Tell me in Arabic, in five lines or fewer, where we stopped, what is broken, and the next task. Then continue the current milestone. Do not start a new milestone until its gate passes.
 ```

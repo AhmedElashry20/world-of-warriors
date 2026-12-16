@@ -18,7 +18,7 @@ const TP_KICK_ROT := 0.6
 const PRONE_HAND := Vector3(-0.18, 0.04, -0.75)
 ## Players block the world but not each other for now; bullets use Hitscan, not physics.
 const LAYER_PLAYERS := 2
-## 80 + 4 x Endurance; range players have the default Endurance 5 (CLAUDE.md section 4).
+## 80 + 4 x Endurance; range players have the default Endurance 5 (PROJECT_NOTES.md section 4).
 const MAX_HP := 100.0
 
 ## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
@@ -133,7 +133,7 @@ const FALL_DIVE_PITCH := 1.2
 const CHUTE_OPEN := 80.0
 const CHUTE_EARLIEST := 170.0
 ## An armour vest: the share of each hit it takes off while it lasts, and what each hit costs it
-## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
+## (out of 100), as in PROJECT_NOTES.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
 const VEST_WEAR := 12.0
 ## Vests and helmets come in three levels (the owner: "from the weakest to the strongest", as
@@ -465,7 +465,7 @@ var water_at: Callable
 ## Set by the Range on a city map: whether a place (x, z) is inside a house's footprint
 ## (CityMap._in_building). The third-person camera stays out of them (tpp_reach).
 var house_at: Callable
-## In deep water: swimming (CLAUDE.md section 4), set by simulate from where the body is.
+## In deep water: swimming (PROJECT_NOTES.md section 4), set by simulate from where the body is.
 var swimming := false
 ## Into and out of the water, the body's swim eased over SWIM_IN_TIME s (SoldierModel.swim).
 var _swim_seen := 0.0
@@ -655,7 +655,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if grounded:
 			chute = false
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
-	# In deep water (CLAUDE.md): swimming at swim_speed_factor of a run, no weapons, jumping or
+	# In deep water (PROJECT_NOTES.md): swimming at swim_speed_factor of a run, no weapons, jumping or
 	# sprinting, the stamina draining; drawn and hit as lying (the body is mostly under).
 	swimming = grounded and water_at.is_valid() and bool(water_at.call(global_position.x, global_position.z))
 	if swimming:
@@ -688,7 +688,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		# The wind, out in the open and on the ground.
 		var blow := _wind_share(input) if grounded else [1.0, 1.0]
 		_wind_effort = blow[1]
-		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
+		# Injured (PROJECT_NOTES.md: below injury_health_fraction of full health): injury_speed_penalty slower.
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
 		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
 		if leg_wound:

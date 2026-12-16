@@ -23,7 +23,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	float Skill = 1.f;
 
-	// Night lowers sight (CLAUDE.md section 4): Life mode sets it each tick by the world's hour;
+	// Night lowers sight (PROJECT_NOTES.md section 4): Life mode sets it each tick by the world's hour;
 	// elsewhere (no hours) as the level sets it.
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	bool bNight = false;
@@ -43,7 +43,7 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
-	// A teammate's report: an enemy seen at `At` (CLAUDE.md section 4: a bot knows of a player by
+	// A teammate's report: an enemy seen at `At` (PROJECT_NOTES.md section 4: a bot knows of a player by
 	// sight, sound or a teammate's report).
 	void HearReport(const FVector& At);
 	// Server: a soldier of `Victim`'s side fell at `Where`: its bots near enough lose heart.

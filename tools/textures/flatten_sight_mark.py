@@ -4,7 +4,7 @@
 
 The assault rifle (assets/weapons/rifle_carbine, CC-BY, bobeer) carries a holographic sight whose
 maker's name and emblem are embossed on its back plate. The colour map had them painted out on
-2026-10-28; the normal map still carried the relief, so the mark showed in the light (CLAUDE.md
+2026-10-28; the normal map still carried the relief, so the mark showed in the light (PROJECT_NOTES.md
 rule 7: no real brand names or logos). This writes the plate's own flat normal over the mark's box,
 feathered at its edge. Safe to run again: a flat box stays flat.
 """

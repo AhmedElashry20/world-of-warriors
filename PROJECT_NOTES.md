@@ -1,6 +1,6 @@
-# World of Warriors — Project Memory for Claude Code
+# World of Warriors — Project Notes
 
-> Put this file at the root of the game repository. Claude Code reads it at the start of every session.
+> Read this file at the start of every work session (with AI_COLLAB.md and docs/ONBOARDING_AI.md).
 > The project owner writes in Arabic (Egyptian dialect). Reply to him in Arabic, keep code, identifiers, commits and docs in English.
 
 ## 0. Current state of this repository

@@ -1,4 +1,4 @@
-// World of Warriors: the economy ledger (CLAUDE.md rule 4): every reward, purchase, sale, trade,
+// World of Warriors: the economy ledger (PROJECT_NOTES.md rule 4): every reward, purchase, sale, trade,
 // loot pickup and death penalty is one transaction with a unique id, applied all-or-nothing.
 // - The same id applied twice changes nothing the second time and returns the first outcome
 //   (a client retrying after a lost reply, a server replaying after a crash).
@@ -130,7 +130,7 @@ Transaction Drop(const std::string& Id, const std::string& From, const std::stri
 // A swap between two players: each side's money and items move together, or nothing does.
 Transaction Trade(const std::string& Id, const std::string& A, const std::string& B, Money AToB,
 	const std::map<std::string, int>& AItems, const std::map<std::string, int>& BItems);
-// Life mode death: -Percent% of the money (CLAUDE.md: 20%), gear kept.
+// Life mode death: -Percent% of the money (PROJECT_NOTES.md: 20%), gear kept.
 Transaction DeathPenalty(const std::string& Id, const std::string& Who, int Percent, const std::string& Reason);
 
 // A transaction id that is the same every time for the same event (a mission's reward for one

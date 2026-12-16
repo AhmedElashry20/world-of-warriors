@@ -13,7 +13,7 @@
 
 ## Rules worth knowing
 
-The numbers come from `CLAUDE.md` section 4 and the browser prototype; all of them are in `data/balance.tres`.
+The numbers come from `PROJECT_NOTES.md` section 4 and the browser prototype; all of them are in `data/balance.tres`.
 
 - **Attributes** (Strength, Endurance, Agility, Reflexes, Stamina, Tactical) start at 5, plus 6 creation
   points (max 9 each at creation, 20 overall). Each level gives one point to spend on the character sheet.
@@ -42,7 +42,7 @@ The numbers come from `CLAUDE.md` section 4 and the browser prototype; all of th
 - **Realism systems (in progress)** ✅ wind (`core/wind.gd`: wandering direction + gusts; headwind slows,
   costs effort and builds fatigue; palms, flag and dust follow it) ✅ ground (`core/terrain.gd`: soft sand,
   gravel, grass, paved road, rock, shallow water; uphill slower and costlier than downhill) ✅ hunger,
-  thirst, food, water, campfire cooking, sleep ✅ rules aligned with CLAUDE.md section 4.
+  thirst, food, water, campfire cooking, sleep ✅ rules aligned with PROJECT_NOTES.md section 4.
   Next: rivers/sea and swimming, medkit, licensed art (docs/ASSETS.md)
 
 This Godot build is the systems test bed. The final photoreal client is planned for Unreal Engine 5

@@ -2,7 +2,7 @@
 
 The owner (2026-10-25): until the basics are done, the game should play like these two; his own
 idea comes after. We take **mechanics and layout ideas only**. No art, names, logos, sounds or
-screens from them go into the repo (CLAUDE.md rule 7). The owner's phone was watched over adb
+screens from them go into the repo (PROJECT_NOTES.md rule 7). The owner's phone was watched over adb
 (screen recording and screenshots, kept outside the repo). Nobody played a match through adb:
 that would risk a ban on his account.
 

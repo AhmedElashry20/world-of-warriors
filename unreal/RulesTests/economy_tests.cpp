@@ -1,4 +1,4 @@
-// The economy ledger (CLAUDE.md rule 4): unique transaction ids, all-or-nothing, no negatives,
+// The economy ledger (PROJECT_NOTES.md rule 4): unique transaction ids, all-or-nothing, no negatives,
 // nothing lost or doubled, plus a randomized run of thousands of transactions with retries.
 #include "../Source/WorldOfWarriors/Rules/WowEconomy.h"
 #include "../Source/WorldOfWarriors/Rules/WowMath.h"

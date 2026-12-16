@@ -173,7 +173,7 @@ TEST(loot_gear_levels)
 	Take(L, A, H3, false);
 	Near(A.Absorb(20.0, true, true), 11.0, "a level-3 helmet: 45% off a headshot");
 	Near(A.Helmet, 82.0, "worn by 18");
-	// Before the levels (a Life-mode kit): read as level 2, CLAUDE.md's 35%.
+	// Before the levels (a Life-mode kit): read as level 2, PROJECT_NOTES.md's 35%.
 	Armour Old;
 	Old.Vest = 100.0;
 	Near(Old.Absorb(20.0, false, true), 13.0, "no level: the standard vest");

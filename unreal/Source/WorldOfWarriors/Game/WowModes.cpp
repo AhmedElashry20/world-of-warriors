@@ -168,7 +168,7 @@ void AWowCombatOpGameMode::TickPlane()
 
 void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
-	// Loot drops for whoever comes by (CLAUDE.md section 4: combat operations).
+	// Loot drops for whoever comes by (PROJECT_NOTES.md section 4: combat operations).
 	if (AWowCharacter* Fallen = Victim ? Victim->GetPawn<AWowCharacter>() : nullptr)
 	{
 		if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
@@ -2416,7 +2416,7 @@ void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer,
 		Super::OnSoldierKilled(Victim, Killer, bHead, With);
 		return;
 	}
-	// The gear is kept (CLAUDE.md section 4: Life mode's death), and today's takes with it; not its
+	// The gear is kept (PROJECT_NOTES.md section 4: Life mode's death), and today's takes with it; not its
 	// state (evacuated, it is looked after at the base).
 	KeepGear(Victim);
 	if (FKeep* K = Victim ? Kept.Find(KeyOf(Victim)) : nullptr)

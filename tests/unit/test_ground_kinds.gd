@@ -1,6 +1,6 @@
 extends TestCase
 ## The ground kinds of a city (RoadGrid, CityMap.ground_grid): unpaved ways, mapped parks and rock,
-## the grass patches, and the shallows along a bank; the movement rules read them (CLAUDE.md "Surfaces").
+## the grass patches, and the shallows along a bank; the movement rules read them (PROJECT_NOTES.md "Surfaces").
 
 const NO_WADE := Callable()
 

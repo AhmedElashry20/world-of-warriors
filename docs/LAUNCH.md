@@ -22,7 +22,7 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - Google Play: AAB, not APK; target API 36 (required for new apps since 2026-08-31). Needs the Gradle build.
 - Apple Guideline 1.2 (user-generated content): voice chat needs a way to report and block players, and filtering.
   Either build them or ship with voice chat off.
-- CLAUDE.md rule 7, no real brand names: the weapons shown are named Falcon, Tiger... (`data/weapons/catalog.json`);
+- PROJECT_NOTES.md rule 7, no real brand names: the weapons shown are named Falcon, Tiger... (`data/weapons/catalog.json`);
   "AK47" etc. are only the model files' names. Their "like" line ("AK pattern, 7.62") is a description; check where shown.
 
 ## Game

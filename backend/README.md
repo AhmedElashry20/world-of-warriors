@@ -1,6 +1,6 @@
 # World of Warriors — backend
 
-The service the dedicated game servers record lasting things in (CLAUDE.md section 5): players,
+The service the dedicated game servers record lasting things in (PROJECT_NOTES.md section 5): players,
 characters, the economy ledger, the audit log. Game clients never call it; they talk to a game
 server, which decides and records.
 
@@ -74,4 +74,4 @@ python3 backend/ops/backup.py verify /var/backups/wow/wow-<newest>.dump "postgre
 - Scheduling the backups on the real host (cron or a systemd timer) and the off-host copy: that needs the server.
 - Signing in players through the identity service (Epic Online Services or equivalent): the game
   server verifies the player's token and passes the identity id here.
-- Redis: not needed yet (CLAUDE.md: only if needed).
+- Redis: not needed yet (PROJECT_NOTES.md: only if needed).

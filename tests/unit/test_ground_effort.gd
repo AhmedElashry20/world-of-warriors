@@ -1,6 +1,6 @@
 extends TestCase
 ## The ground's share of the effort in the online body (FpsMovement.surface_stamina, slope_effort):
-## CLAUDE.md section 4's stamina multipliers and the climb's extra effort, the same numbers as the
+## PROJECT_NOTES.md section 4's stamina multipliers and the climb's extra effort, the same numbers as the
 ## offline player's Terrain.effort.
 
 
@@ -44,7 +44,7 @@ func test_wind_share_of_speed_and_effort() -> void:
 
 func test_swimming_numbers() -> void:
 	var cfg := BalanceConfig.new()
-	check_near(cfg.swim_speed_factor, 0.42, "swimming goes at 42% of a run (CLAUDE.md)")
+	check_near(cfg.swim_speed_factor, 0.42, "swimming goes at 42% of a run (PROJECT_NOTES.md)")
 	check_near(100.0 / cfg.swim_stamina_per_sec, 20.0, "a full 100 stamina lasts 20 s of swimming")
 	check_near(cfg.swim_stamina_per_sec * cfg.swim_tread_share, 2.0, "and 50 s of treading water")
 	check_near(100.0 / cfg.drown_damage_per_sec, 10.0, "100 health lasts 10 s once drowning")

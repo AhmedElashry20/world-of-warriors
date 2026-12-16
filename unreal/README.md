@@ -2,7 +2,7 @@
 
 Started 2026-10-30 (the owner: "the same performance as the video, graphics and movement";
 the reference is S.T.A.L.K.E.R. 2). The Godot project at the repository root stays the systems
-test bed; this folder is the final client (CLAUDE.md, docs/DECISIONS.md).
+test bed; this folder is the final client (PROJECT_NOTES.md, docs/DECISIONS.md).
 
 **Nothing here has been opened in Unreal yet.** No machine in hand runs Unreal 5: the owner's
 Mac is an Intel Mac (Unreal refuses it) and the cloud session has no GPU. What runs needs a

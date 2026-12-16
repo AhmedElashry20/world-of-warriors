@@ -186,7 +186,7 @@ func _run() -> void:
 	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
 	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
 
-	# The slope (CLAUDE.md, natural ground): up a 1-in-6 sand ramp slower, down it a little faster.
+	# The slope (PROJECT_NOTES.md, natural ground): up a 1-in-6 sand ramp slower, down it a little faster.
 	# (Its lower half is under the floor: the climber starts on the upper.)
 	var ramp := _box(Vector3(-40, 0.0, 80), Vector3(8, 0.4, 40))
 	ramp.rotation.x = atan(1.0 / 6.0)
@@ -226,7 +226,7 @@ func _run() -> void:
 	check(cost_up / cost_sand > 1.2 and cost_up / cost_sand < up_want + 0.05, "and %.2f up a 1-in-6 sand ramp (x%.2f of the flat sand's, the rule says %.2f)" % [cost_up, cost_up / cost_sand, up_want])
 
 	# The other grounds of a city (RoadGrid: a park, a rock outcrop, a gravel lot, the shallows of a
-	# water, all on the one sand collider): the speed and the effort of each, as CLAUDE.md's table
+	# water, all on the one sand collider): the speed and the effort of each, as PROJECT_NOTES.md's table
 	# (grass 0.95 / 1.00, gravel 0.95 / 1.05, rock 0.90 / 1.15, shallow water 0.70 / 1.30), decided by
 	# the server's simulation; a second body (the client's prediction) fed the same frames lands the same.
 	var city_ground := _box(Vector3(70, 0.01, 75), Vector3(90, 0.02, 80))
@@ -261,7 +261,7 @@ func _run() -> void:
 	_hold(bare_sand, Vector2(0, -1), 0, 2.0)
 	check(absf(_flat(bare_sand) - cfg.run_speed * 0.86) < 0.1, "sand off the other grounds is still sand: %.2f m/s" % _flat(bare_sand))
 
-	# The wind (CLAUDE.md): a 17 m/s gale blowing to -Z slows a run into it (+Z) by 32%, helps one with
+	# The wind (PROJECT_NOTES.md): a 17 m/s gale blowing to -Z slows a run into it (+Z) by 32%, helps one with
 	# it by 6%, does not touch one across it, and is kept off by a roof over the head.
 	var gale := Vector2(0, -cfg.wind_max_speed)
 	var wind_into := await _player(Vector3(-100, 0.1, -80))
@@ -291,7 +291,7 @@ func _run() -> void:
 	heard.set_state(own)
 	check(heard.wind == gale, "the server's wind comes with a player's own state")
 
-	# Swimming (CLAUDE.md): in deep water 42% of a run's speed, lying (for the hit boxes), no jump, no
+	# Swimming (PROJECT_NOTES.md): in deep water 42% of a run's speed, lying (for the hit boxes), no jump, no
 	# sprint, the weapon silent, the stamina draining; out of breath, drowning; ashore, none of it.
 	var pond := func(x: float, z: float) -> bool: return x < -85.0 and z > 30.0
 	var swimmer := await _player(Vector3(-95, 0.1, 90))
@@ -327,7 +327,7 @@ func _run() -> void:
 	_hold(swimmer, Vector2(0, -1), 0, 1.0)
 	check(not swimmer.swimming and not swimmer.drowning(), "out of the water the drowning stops")
 
-	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
+	# Injured (PROJECT_NOTES.md): below 30% health a quarter slower; at 40% not.
 	var limping := await _player(Vector3(-60, 0.1, -40))
 	limping.hp = limping.MAX_HP * 0.25
 	_hold(limping, Vector2(0, -1), 0, 1.5)

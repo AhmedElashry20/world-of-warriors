@@ -155,7 +155,7 @@ func _run() -> void:
 	server._server_pick_up(tester)
 	var hp0: float = tester.hp
 	server._damage(-1, null, tester, 20.0, false)
-	# (Each level its own share: NetPlayer.VEST_SHARES; level 2 the 35% of CLAUDE.md.)
+	# (Each level its own share: NetPlayer.VEST_SHARES; level 2 the 35% of PROJECT_NOTES.md.)
 	# (NetPlayer's numbers through its script: named here, it would compile before the autoloads.)
 	var np_consts: Dictionary = tester.get_script().get_script_constant_map()
 	var vest_lv: int = tester.armor_level

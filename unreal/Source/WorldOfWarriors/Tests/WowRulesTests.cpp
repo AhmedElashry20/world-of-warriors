@@ -1,7 +1,7 @@
 // The game rules' numbers checked inside Unreal (Session Frontend > Automation, or
 //   UnrealEditor-Cmd WorldOfWarriors.uproject -ExecCmds="Automation RunTests WorldOfWarriors.Rules; Quit" -unattended -nullrhi
 // ). The full set runs outside Unreal in unreal/RulesTests; these are the headline numbers of
-// CLAUDE.md section 4 and Life mode's jobs, stalls, hunting, escorts, fists and saved state, so a
+// PROJECT_NOTES.md section 4 and Life mode's jobs, stalls, hunting, escorts, fists and saved state, so a
 // mistake in the Unreal build (wrong file, wrong flags) shows here too.
 // Not compiled yet: no machine here runs Unreal (see unreal/README.md, "First run").
 

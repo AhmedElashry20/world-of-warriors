@@ -2,12 +2,12 @@
 
 Newest entry last.
 
-## 2026-10-18 — Needs loop, project docs, rules aligned with CLAUDE.md section 4
+## 2026-10-18 — Needs loop, project docs, rules aligned with PROJECT_NOTES.md section 4
 
 **Completed**
 - Hunger, thirst, food, water flask, oasis water, well, date palms, daily rations, campfire cooking
   (cook and burn), tent sleep, supplies panel (I / Tab), drink key (Q).
-- Project memory and docs: `CLAUDE.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`,
+- Project memory and docs: `PROJECT_NOTES.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`,
   `reference/world-of-warriors-prototype.html` (the owner's browser prototype).
 - Needs, terrain, wind and injury numbers aligned with the spec: water rates by time of day, x1.8
   sprint, per-second health drain below 5, healing 0.8/s capped at the 30% injury threshold, six
@@ -62,7 +62,7 @@ needs, terrain, wind, item_catalog, name_rules, save_migrations), `scenes/player
 - Graphics tiers for the range; default graphics changed to Medium after measuring.
 - Frame-rate probe (`tools/range_probe.gd`) for real host + client windows.
 - Earlier in the session: renderer re-test (Forward+ still crashes), `.gitignore` for Godot 4,
-  `CLAUDE.md` online-first rule; removed the empty git repo in the home folder.
+  `PROJECT_NOTES.md` online-first rule; removed the empty git repo in the home folder.
 
 **Files**: `core/net/net_input.gd`, `core/net/fps_movement.gd`, `scenes/range/*`,
 `tools/range_probe.gd`, `tests/run_net_tests.gd`, `tests/unit/test_net.gd`,
@@ -1812,7 +1812,7 @@ PUBG.
 
 ### Same day — Combat operations, step 1: the shrinking circle's rules
 
-Owner: keep improving until the game is complete, learning from PUBG and the like. CLAUDE.md's
+Owner: keep improving until the game is complete, learning from PUBG and the like. PROJECT_NOTES.md's
 second play style, combat operations (PUBG / Arma feel: squads, a shrinking zone, loot,
 extraction), starts here.
 - `ShrinkingZone` (core/match/shrinking_zone.gd, pure logic, server-decided, sent as a 12-number
@@ -1908,7 +1908,7 @@ the buildings all (his answers).
 
 - About one loot place in five now holds an armour vest and one in five a first-aid kit (the rest
   long guns). Picking up a vest puts it on (condition 100; a worn one is left if yours is full): it
-  takes 35% off every hit from a weapon and loses 12 per hit (CLAUDE.md: "armor vest -35% damage,
+  takes 35% off every hit from a weapon and loses 12 per hit (PROJECT_NOTES.md: "armor vest -35% damage,
   loses condition per hit"; the circle is not stopped by it). A first-aid kit heals 60 at once (left
   lying if you are at full health). Vests come off at respawn.
 - The vest's condition is in the player snapshot (protocol 7 -> 8) and shows as a blue-grey bar
@@ -5654,7 +5654,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 - **The owner:** start Unreal 5 for real, aiming at S.T.A.L.K.E.R. 2's look and movement. No machine in hand runs Unreal (the Mac is Intel, refused; the cloud session has no GPU): see `docs/UNREAL_SETUP.md` (the Mac side, branch `unreal-prep`).
 - **Done here:**
-  - the game rules in standard C++, no Unreal types (`unreal/Source/WorldOfWarriors/Rules/WowRules.h/.cpp`): attributes and point-buy, names (Arabic and Latin, UTF-8, letters not bytes), XP and levels, training with diminishing returns and the daily soft limit, aging and wisdom, needs (food, water by hour, sleep, eating, flask), health drain and healing, injury, stamina and fatigue, carry load, surfaces and slopes, deterministic wind. Same numbers as `core/` and CLAUDE.md section 4;
+  - the game rules in standard C++, no Unreal types (`unreal/Source/WorldOfWarriors/Rules/WowRules.h/.cpp`): attributes and point-buy, names (Arabic and Latin, UTF-8, letters not bytes), XP and levels, training with diminishing returns and the daily soft limit, aging and wisdom, needs (food, water by hour, sleep, eating, flask), health drain and healing, injury, stamina and fatigue, carry load, surfaces and slopes, deterministic wind. Same numbers as `core/` and PROJECT_NOTES.md section 4;
   - `unreal/RulesTests/`: the Godot tests test_progression, test_rules (names, point-buy, vitals, carry), test_needs and test_environment (wind, surfaces, slopes, strain) ported check for check;
   - the project: `WorldOfWarriors.uproject` (engine 5.7), the game module, game / editor / dedicated server targets, Unreal Automation tests of the headline numbers;
   - `Config/`: Lumen GI and reflections with hardware ray tracing where the GPU has it, Nanite, virtual shadow maps, TSR, DirectX 12 SM6; the mobile renderer for phones; Android SDK 26-35 arm64 Vulkan; Arabic and English cultures; Enhanced Input.
@@ -5686,7 +5686,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Ported** (`unreal/Source/WorldOfWarriors/Rules/WowMatch.h/.cpp`): the team match (teams filled with bots, scoring, friendly fire, phases, score / time limit, restart, match XP), the combat operation's shrinking circle (seeded, nested circles, damage outside), Domination and Hardpoint.
 - **Tests:** `unreal/RulesTests/match_tests.cpp` (test_tdm, test_zone, test_domination, test_hardpoint). All three builds: "69 tests, 401 checks, 0 failed".
 
-### Oct 30 — Cloud side: Unreal rules, step 3: the economy ledger (CLAUDE.md rule 4)
+### Oct 30 — Cloud side: Unreal rules, step 3: the economy ledger (PROJECT_NOTES.md rule 4)
 
 - **New** (`unreal/Source/WorldOfWarriors/Rules/WowEconomy.h/.cpp`): every reward, purchase, sale, trade, loot pickup, drop and death penalty is one transaction with a unique id, applied all-or-nothing:
   - an id applied twice changes nothing and returns the first outcome; deterministic event ids (`mission:<char>:<mission>`) so a replay cannot pay twice;
@@ -5702,7 +5702,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 ### Oct 30 — Cloud side: Unreal rules, step 4: enemy AI
 
-- **New** (`unreal/Source/WorldOfWarriors/Rules/WowAi.h/.cpp`), following CLAUDE.md section 4:
+- **New** (`unreal/Source/WorldOfWarriors/Rules/WowAi.h/.cpp`), following PROJECT_NOTES.md section 4:
   - **States:** patrol → investigate (a shot, footsteps, a teammate's report, being shot) → combat → retreat by morale → search the last known place → patrol.
   - **Senses:** a sight cone and range that shrink at night, against a crouched or prone player, and with the player's Tactical awareness; footsteps heard by how the player moves; nothing known without sight, sound or a report.
   - **Combat:** reaction time and burst fire from the test bed's bot. Morale (new) falls with wounds and fallen friends and recovers slowly; low morale and under half health send the bot back.
@@ -6292,7 +6292,7 @@ Unreal code not compiled.
 
 ### 2026-10-31 (night) — Skills train in Unreal (server), recorded by the backend
 
-- Found: `Wow::Progression::Train` was never called on the Unreal side, so skills never grew there (CLAUDE.md section 4: start at 50, grow only from the relevant activity).
+- Found: `Wow::Progression::Train` was never called on the Unreal side, so skills never grew there (PROJECT_NOTES.md section 4: start at 50, grow only from the relevant activity).
 - Rules: `Wow::Training::Meters` (sprint and march units as the test bed's player), `Wow::Training::Pending` (the batches: one event per activity within one event's limits and one day), `Wow::Training::Merge` (keep what was learned over an older copy), `TrainResult::Xp`, a NaN intensity refused, activity `aimed_hit`, balance `SprintTrainingMeters`, `MarchTrainingUnits` (data asset regenerated: 121 fields). Tests: training_tests.cpp (4).
 - Backend schema 11 (`011_skill_events.sql`): `skill_events`, `character_practice`, `training_activities`, `wow_add_skill` (audited; gains 0–5; skills held to 100; the activity's own skills only; the day's practice); `wow_add_xp` refuses an id reused for another character; skills revoked from the application role; `POST /v1/characters/{id}/skill`; the character's `practice` in its GET; a save ignores skills.
 - Unreal:
@@ -6318,7 +6318,7 @@ Unreal code not compiled.
 
 ### 2026-10-31 (night) — Section 4 audit: rules that were not applied in Unreal
 
-- An audit (every item of CLAUDE.md section 4 against the Unreal call sites) found, besides the two fixed earlier tonight (the ground and wind; training): aging never happened; Tactics had no activity; bots never had night, never shared sightings, never lost heart for a fallen friend; the spread ignored Marksmanship, Reflexes and fatigue; natural healing went past the injury threshold after one tick (also in the test bed). All closed, see DECISIONS. Still open from the audit: guns, ammunition and armour weigh nothing in the carry load; Reflexes do not touch the fist's cooldown or the jump; loot in a combat operation lies for anyone, not "for the killer"; no wind ambience sound or bullet drift.
+- An audit (every item of PROJECT_NOTES.md section 4 against the Unreal call sites) found, besides the two fixed earlier tonight (the ground and wind; training): aging never happened; Tactics had no activity; bots never had night, never shared sightings, never lost heart for a fallen friend; the spread ignored Marksmanship, Reflexes and fatigue; natural healing went past the injury threshold after one tick (also in the test bed). All closed, see DECISIONS. Still open from the audit: guns, ammunition and armour weigh nothing in the carry load; Reflexes do not touch the fist's cooldown or the jump; loot in a combat operation lies for anyone, not "for the killer"; no wind ambience sound or bullet drift.
 - Rules: `Progression::AgeOnDay`, `CatchUpBirthdays`, `Character::StartDay`, `Balance::WorldDaysPerYear`; `Vitals::AimFactor` (+ 4 balance fields), `Loadout::AimFactor`, `WeaponSim::AimScale`; `Wow::Weather::Sun` (+ 5 balance fields); activity `operation`; `Vitals::IsInjured` and the heal cap inclusive (also `core/vitals.gd`, `core/needs.gd`). Data asset: 132 fields. Tests: aging, aim factor (and a tighter cone on the loadout), the sun and moon across the day, the injury cap over 100 ticks (C++ and Godot).
 - Backend: GET character gives `created` (unix seconds: the age counts from that day); schema 13 (`013_training_operation.sql`).
 - Unreal: the vitals catch up birthdays (quietly on a new body, a toast on the day); bots report the foe they see to the bots that may fight it, every 2 s, and `TellFriendDown` from `OnSoldierKilled`; Life bots' night by the world's hour; `UWowFxSubsystem::StepSun` (moved only when it changed); escorts and first-time story wins train Tactics; the weapon steps take the body's `AimFactor` (the owner from its replicated sheet). Unreal automation checks for the aim, the sun, aging and the going.
@@ -6574,7 +6574,7 @@ Unreal code not compiled.
 - **The first full run found two NET checks aiming at 0.8 m over the feet:** the lag compensation's three shots and the pistol's damage. That is the legs now (25 + 18.75 + 18.75 taken, and 15.75 for the pistol's 21). They mean body shots, so both now aim at the chest (1.05 m).
 - Tests: unit 180/0 (one new), OP 57/0 (one new), NET 73/0 (two runs after the aim change), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 
-### Oct 30 — The ground underfoot: sand is slower than road (CLAUDE.md's surfaces)
+### Oct 30 — The ground underfoot: sand is slower than road (PROJECT_NOTES.md's surfaces)
 
 - **Before:** online, every ground was the same. The surfaces table (`BalanceConfig.surfaces`: road 1.0, sand 0.86, rock 0.9, ...) was only used by the old survival world.
 - **`FpsMovement`:** `step_velocity(..., ground)` scales the wanted speed (walk, run, sprint, crouch; not a slide); `surface_speed(cfg, name)` reads the table.
@@ -6627,7 +6627,7 @@ Unreal code not compiled.
 - **Shot:** `docs/shots/tactical_sprint_before_after.png` (`tools/sprint_shot.gd`). Left, a sprint: the rifle low. Right, a tactical sprint: the rifle up.
 - Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 46/0 (six new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 
-### Oct 31 — Uphill slower, downhill a little faster (CLAUDE.md's slope rule)
+### Oct 31 — Uphill slower, downhill a little faster (PROJECT_NOTES.md's slope rule)
 
 - **Before:** a dune was run up as fast as flat ground.
 - **`FpsMovement.slope_speed(cfg, normal, dir)`** (BalanceConfig's existing values):
@@ -6673,7 +6673,7 @@ Unreal code not compiled.
 - **No still shot:** the change is in where the bot aims; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0 (one new), MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 
-### Oct 31 — Injured: a quarter slower below 30% health (CLAUDE.md's injury rule)
+### Oct 31 — Injured: a quarter slower below 30% health (PROJECT_NOTES.md's injury rule)
 
 - **Before:** online, a player at 5 health ran as fast as one at 100. `BalanceConfig.injury_health_fraction` (0.3) and `injury_speed_penalty` (0.25) were only used by the old survival world.
 - **`NetPlayer.injured()`:** alive and below the share. The step's speed share takes the penalty with the ground's and the slope's.
@@ -9941,7 +9941,7 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
     one client could have sent it to another).
 - Not changed, noted: the server passes calls on between clients (the engine's `server_relay`, on by default);
   every other handler refuses a call that is not the server's or not on the server. Turning it off is to be tried
-  with the full suites. The connection itself is not encrypted, and a player is not yet signed in (CLAUDE.md
+  with the full suites. The connection itself is not encrypted, and a player is not yet signed in (PROJECT_NOTES.md
   section 5: identity service): both before a public launch.
 - New NET checks (`_abuse_checks`): 100 calls at once, 60 dropped, the player still in, calls taken again two
   seconds later; the mute list holds a player and not a number that is nobody, and forgets one who left; a bare
@@ -9992,13 +9992,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
     builds); a released game ignores the section. Unit test for both.
   - The chosen primary weapon (`lobby.primary`) is checked by the server against what may be chosen
     (`_rpc_choose`); the story's "done" list only opens missions on the player's own device.
-  - The saves (`SaveService`): a checksum against a spoilt file, by design not against the player (CLAUDE.md:
+  - The saves (`SaveService`): a checksum against a spoilt file, by design not against the player (PROJECT_NOTES.md:
     progress that counts lives on the server, to come with the backend). Nothing online reads them.
   - The developer tools (`--wow-*-shots`, probes, free cameras) are `tools/*`, left out of every export preset: a
     released game cannot load them.
 - Evidence: unit `299 tests, 0 failed assertions` (1 new).
 - Left for the launch list: the connection is not encrypted and players are not signed in (both with the identity
-  service, CLAUDE.md section 5); `--wow-timescale`, `--wow-others-hidden` and `--wow-others-still` are still read
+  service, PROJECT_NOTES.md section 5); `--wow-timescale`, `--wow-others-hidden` and `--wow-others-still` are still read
   by a released client (its own drawing and clock only; the server caps what a fast clock sends, NET's flood
   check).
 
@@ -12756,7 +12756,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 
 ### 2026-11-29 (same session) Pinning the s4 movement and body numbers (tests)
 
-- The owner chose testable gameplay over more look work. The core rules (CLAUDE.md s4) are engine-
+- The owner chose testable gameplay over more look work. The core rules (PROJECT_NOTES.md s4) are engine-
   neutral and were correct but three of them had no dedicated test, so a silent drift of the "feel"
   numbers would pass unnoticed. Added focused tests (no production change):
   - `tests/unit/test_terrain.gd`: the surface multipliers (road 1.00/1.00 .. water 0.70/1.30), the
@@ -12775,7 +12775,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 ### 2026-11-29 (same session) Pinning creation and the calendar; swimming is still a known gap
 
 - Two more untested core rules got dedicated tests (no production change):
-  - `tests/unit/test_attribute_rules.gd`: the point-buy creation (CLAUDE.md s4) — base 5 everywhere,
+  - `tests/unit/test_attribute_rules.gd`: the point-buy creation (PROJECT_NOTES.md s4) — base 5 everywhere,
     6 creation points, at most 9 in one, every point spent, whole numbers only; the default spread is
     legal, over-max/under-base/unspent/fractional spreads are rejected, and `can_adjust` guards both.
   - `tests/unit/test_game_calendar.gd`: the clock starts at start_hour on day 0, accelerates by
@@ -12811,7 +12811,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 
 ### 2026-12-02 Pinning the combat spread rule, and a design gap found (tests)
 
-- Looked at CLAUDE.md s4 **Combat** against the code before adding anything. Already well covered:
+- Looked at PROJECT_NOTES.md s4 **Combat** against the code before adding anything. Already well covered:
   `damage_at` headshot x2, leg share and falloff (`tests/unit/test_weapon.gd`); the armour vest's
   per-level share and wear, and a helmet's 30% off a headshot (`tests/run_op_tests.gd`); a headshot
   kill confirmed to the shooter (`tests/run_badline_tests.gd`); the headshot score bonus
@@ -12827,7 +12827,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
     controlled shot read before the next step's recovery);
   - a hurt arm or a winded hand widens the whole cone by `aim_factor` (BalanceConfig.wound_arm_aim
     1.3, fight_stamina_aim 1.15; net_player sets it at net_player.gd:482).
-- **Design gap (honest, not yet fixed):** CLAUDE.md s4 says spread also *shrinks with Marksmanship
+- **Design gap (honest, not yet fixed):** PROJECT_NOTES.md s4 says spread also *shrinks with Marksmanship
   and Reflexes* and *grows with fatigue*. Neither is wired in this Godot bed. `WeaponSim.spread`'s
   `skill_factor` argument is used only for prone steadiness (0.7), never fed from a character's
   skills; and only low in-fight *stamina* (via `aim_factor`), not `fatigue`, widens the cone — there
@@ -13020,7 +13020,7 @@ stamina every 2 s). The audit is in docs/STAGES_2026-12-04.md ("Stage 5 audit").
     on the way never settle the fight, and a bot in a fight faces its enemy and walks its way at about 1.2 m/s (3 to 5 m/s
     free). New test-only `bots_oblivious` (bots see no enemy). cp 6 of 6, hp 3 of 3 after.
   - 68bc157 match experience is paid once: `TdmMatch.match_txn(server run, round)`, `CharacterData.take_match_xp` (ids kept,
-    also across a save). It was a plain message with no id (CLAUDE.md rule 4).
+    also across a save). It was a plain message with no id (PROJECT_NOTES.md rule 4).
   - dc80204 Kill Confirmed: tags from the last seconds of a match were still on the ground in the next (90 s life, 15 s between)
     and confirmed for a point no kill of that match earned. Cleared when a match starts; the test fails without the fix.
   - e0a63c2 the haboob already existed (2026-11-27); its gaps closed: one per match (from the start of play, not the server's
@@ -13163,7 +13163,7 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   - 8fb5676 `RoadGrid` now holds a surface per 1 m cell (road, gravel, grass, rock, water) and answers `surface_at(x, z)`; `CityMap.ground_grid()`
     builds it from the map. `NetPlayer.ground_at` (set in `Range._spawn` beside the old `road_at`, which still works) is read in `_read_ground` on
     ground tagged sand, so the server's simulation and the client's prediction take the speed and stamina shares from `BalanceConfig.surfaces`
-    (CLAUDE.md numbers, unchanged). Floors, roofs and stone keep their collider meaning (road).
+    (PROJECT_NOTES.md numbers, unchanged). Floors, roofs and stone keep their collider meaning (road).
   - Where the kinds come from (the committed extracts keep only buildings, streets, walls, gates, water; checked on all 16 maps): street kind
     `track`/`path` = gravel, `steps` = rock, the rest paved = road; the shallows = inside a water, within `CityMap.WADE_BAND` (2 m) of a bank
     (edges on the district's border excluded, bridges excluded); grass = the patches where the drawn dry-grass tufts are thick (the tuft noise, seed

@@ -254,7 +254,7 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Toast(TEXT("toast.slept"), NAME_None, FMath::RoundToInt(SleepHours));
 		}
 	}
-	// A new day of the world's calendar: a birthday, now and then (the body ages: CLAUDE.md
+	// A new day of the world's calendar: a birthday, now and then (the body ages: PROJECT_NOTES.md
 	// section 4, a shift in play style, never a punishment).
 	const int32 Today = AWowGameMode::WorldDay(B);
 	if (Today != AgedDay)

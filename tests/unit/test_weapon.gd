@@ -99,7 +99,7 @@ func test_ads_tightens_spread_and_takes_time() -> void:
 func test_lying_prone_steadies_the_aim_more_than_a_crouch() -> void:
 	# net_player (and weapon_sim.step for the same input) passes spread() a 0.7 skill factor when
 	# prone: lying down holds the cone tighter than a standing crouch, which gets only the crouch
-	# factor. CLAUDE.md s4: spread shrinks with crouch -- and prone is steadier still.
+	# factor. PROJECT_NOTES.md s4: spread shrinks with crouch -- and prone is steadier still.
 	var w := WeaponSim.new(_rifle())
 	var crouched := w.spread(0.0, true, true, 4.6, 1.0)
 	var prone := w.spread(0.0, true, true, 4.6, 0.7)
@@ -107,7 +107,7 @@ func test_lying_prone_steadies_the_aim_more_than_a_crouch() -> void:
 
 
 func test_firing_blooms_the_cone_and_then_it_recovers() -> void:
-	# CLAUDE.md s4: spread grows with firing. Each shot blooms the aim out by spread_per_shot (the
+	# PROJECT_NOTES.md s4: spread grows with firing. Each shot blooms the aim out by spread_per_shot (the
 	# recovery runs at the start of the next step, so right after a shot the bloom is still there).
 	# This rifle recovers faster than it blooms, so the bloom is a per-shot spike, not a build-up.
 	var w := WeaponSim.new(_rifle())

@@ -2,7 +2,7 @@
 // same code runs on the dedicated server, in the client and in plain unit tests
 // (unreal/RulesTests, built with any C++17 compiler). Ported from the Godot test bed's core/
 // (attribute_rules, progression, needs, vitals, wind, terrain, name_rules) with the same numbers
-// (CLAUDE.md section 4) and the same tests.
+// (PROJECT_NOTES.md section 4) and the same tests.
 //
 // The Unreal side wraps these: a UPrimaryDataAsset fills Wow::Balance (data-driven, rule 5) and
 // the server-authoritative components call these functions. Nothing here trusts a client.
@@ -19,7 +19,7 @@
 namespace Wow
 {
 
-// Every tunable number, with the starting values of CLAUDE.md section 4 (core/balance_config.gd).
+// Every tunable number, with the starting values of PROJECT_NOTES.md section 4 (core/balance_config.gd).
 struct Balance
 {
 	// Character start

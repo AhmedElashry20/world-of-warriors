@@ -1,5 +1,5 @@
 extends TestCase
-## The wind field (core/wind.gd), the owner's "air you can feel" (CLAUDE.md s4): gusts 3-17 m/s,
+## The wind field (core/wind.gd), the owner's "air you can feel" (PROJECT_NOTES.md s4): gusts 3-17 m/s,
 ## moving into it up to -32% speed and extra effort, with it up to +6%. Deterministic from the clock,
 ## so the server and its clients agree on the wind without syncing it.
 

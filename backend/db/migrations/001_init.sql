@@ -1,7 +1,7 @@
 -- World of Warriors backend, schema 1: players, characters, items, the economy ledger, the audit log.
 -- PostgreSQL 16. Applied once by backend/db/migrate.py (recorded in schema_migrations).
 --
--- The economy follows CLAUDE.md rule 4 and matches unreal/Source/WorldOfWarriors/Rules/WowEconomy:
+-- The economy follows PROJECT_NOTES.md rule 4 and matches unreal/Source/WorldOfWarriors/Rules/WowEconomy:
 -- every reward, purchase, sale, trade, loot pickup, drop and death penalty is one transaction with a
 -- unique id, applied by wow_apply_transaction() all-or-nothing inside one database transaction.
 -- The same id twice changes nothing; no balance or item count below zero (CHECK constraints back the

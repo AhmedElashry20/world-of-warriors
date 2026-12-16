@@ -1,4 +1,4 @@
-// World of Warriors: every tunable number of the game rules, with the starting values of CLAUDE.md
+// World of Warriors: every tunable number of the game rules, with the starting values of PROJECT_NOTES.md
 // section 4 (the Unreal rules' Wow::Balance, the Godot test bed's core/balance_config.gd: the same
 // names and values). In Unity a ScriptableObject fills it (data-driven, rule 5); the rules only
 // read it. Plain C#: no UnityEngine types.

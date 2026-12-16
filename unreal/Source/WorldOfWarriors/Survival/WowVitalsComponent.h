@@ -1,4 +1,4 @@
-// The body (CLAUDE.md section 4), decided on the server: health, stamina, fatigue, hunger, thirst,
+// The body (PROJECT_NOTES.md section 4), decided on the server: health, stamina, fatigue, hunger, thirst,
 // injury, armour. The rules' Wow::Character, Wow::Vitals and Wow::Armour hold the state; this
 // component steps them, takes damage, and replicates what the HUD shows (health and armour to
 // everyone, the rest to the owner only).
