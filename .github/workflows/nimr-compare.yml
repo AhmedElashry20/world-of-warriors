@@ -23,7 +23,7 @@ jobs:
       - name: Prepare graphics utilities
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y blender xvfb xauth libgl1-mesa-dri
+          sudo apt-get install -y blender python3-numpy xvfb xauth libgl1-mesa-dri
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
           unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
       - name: Compare identical views
