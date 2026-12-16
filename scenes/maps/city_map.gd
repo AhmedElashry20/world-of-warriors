@@ -7924,7 +7924,7 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 ## picture), and their pictures (PalmImpostor) past it.
 const PALM_CARDS_FROM := 60.0
 func _draw_palms(palms: Array[Transform3D]) -> void:
-	var models: Array[Mesh] = [MapKit.mesh("date_palm_01"), MapKit.mesh("date_palm_02")]
+	var models: Array[Mesh] = [MapKit.palm("date_palm_01"), MapKit.palm("date_palm_02")]
 	if models.has(null):
 		_instances(_palm_mesh(), palms, 250.0, true, 0.22)
 		return

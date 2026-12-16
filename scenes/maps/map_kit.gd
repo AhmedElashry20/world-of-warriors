@@ -286,6 +286,62 @@ static func mesh(model: String, node_name := "") -> Mesh:
 	return found
 
 
+## A date palm model with its leaves in one surface: the live fronds, the dry fronds and the
+## dates (one colour) share date_palm_fronds_atlas.png (the two frond pictures side by side and a
+## patch of the dates' colour, each with clear space around it), so a palm is two surfaces, the
+## trunk and the leaves, in place of three or four. Each square of palms is one draw a surface and
+## one a surface again in each shadow split: Batha's street palms were 52 draws, 31 of them shadows
+## (Dec 16). The model itself where the atlas or a part is missing. Cached.
+const PALM_ATLAS := "res://assets/textures/date_palm_frond/date_palm_fronds_atlas.png"
+## Each leaf material's column in the atlas: where its u of 0 to 1 goes (start, width).
+const PALM_COLUMNS := {"frond_live": [0.0, 0.25], "frond_dry": [0.25, 0.25], "dates_pal": [0.625, 0.25]}
+static func palm(model: String) -> Mesh:
+	var key := "palm/" + model
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var src := mesh(model)
+	var out: Mesh = src
+	if src != null and ResourceLoader.exists(PALM_ATLAS):
+		# (Through an ImporterMesh, which makes the lower details again as the import does: an
+		# ArrayMesh of the bare arrays has none, and Batha drew a million triangles, twice the
+		# palms' share.)
+		var joined := ImporterMesh.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var leaves := 0
+		for i in src.get_surface_count():
+			var mat := src.surface_get_material(i)
+			var col: Array = PALM_COLUMNS.get(String(mat.resource_name) if mat else "", [])
+			if col.is_empty():
+				joined.add_surface(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(i), [], {}, mat)
+				continue
+			var a := src.surface_get_arrays(i)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var order := idx if not idx.is_empty() else PackedInt32Array(range(v.size()))
+			for j in order:
+				st.set_normal(n[j])
+				st.set_uv(Vector2(col[0] + clampf(uv[j].x, 0.0, 1.0) * col[1], uv[j].y))
+				st.add_vertex(v[j])
+			leaves += 1
+		if leaves > 0:
+			st.index()
+			var m := StandardMaterial3D.new()
+			m.resource_name = "palm_leaves"
+			m.albedo_texture = load(PALM_ATLAS)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.7
+			joined.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, m)
+			joined.generate_lods(25.0, 60.0, [])
+			out = joined.get_mesh()
+	_mesh_cache[key] = out
+	return out
+
+
 ## A Poly Haven glTF's parts merged into one mesh (each part's surfaces moved by its place in the
 ## model, materials kept), lifted so it stands on y = 0; parts whose names end in one of `skip`
 ## left out (a model's second variant beside the first). `centre`: the parts kept also moved so

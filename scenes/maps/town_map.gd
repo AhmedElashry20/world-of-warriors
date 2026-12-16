@@ -815,7 +815,7 @@ func _trees() -> void:
 	if server_only:
 		return
 	for k in 3:
-		var m := MapKit.mesh(PALM_MODELS[k])
+		var m := MapKit.palm(PALM_MODELS[k])
 		if m == null or (xforms[k] as Array).is_empty():
 			continue
 		var mmi := _multi(m, null, (xforms[k] as Array).size())
