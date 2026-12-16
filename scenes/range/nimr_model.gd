@@ -62,6 +62,7 @@ static func set_tint(node: Node3D, tint: Color) -> void:
 
 ## Dresses NIMR under `node` in the colours of team `team` (-1: the cloth's own olive).
 static func set_team(node: Node3D, team: int) -> void:
+	_wear_parts(node, [])
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
@@ -78,7 +79,37 @@ const VEST_TINT := {1: Color(0.32, 0.32, 0.34), 2: Color.WHITE, 3: Color(1.3, 1.
 static var _clear: StandardMaterial3D
 
 
+## The parts the kit leaves off (set_kit): the helmet and its lenses, the vest, the pouches.
+static func _kit_off(helmet: int, vest: int) -> Array:
+	var off := []
+	if helmet <= 0:
+		off.append_array(["Mark_Helmet1", "Mark_SunGlusses_Glus"])
+	if vest <= 0:
+		off.append("Mark_Plate_1")
+	if vest < 2:
+		off.append("Mark_Pouches_1")
+	return off
+
+
+## The body (NimrBody, NimrDetail) without the parts in `off`. A part only made clear was still
+## drawn, and in the transparent pass: some 4 draws for each bot with no helmet or vest.
+static var _worn := {}
+static func _wear_parts(node: Node3D, off: Array) -> void:
+	if _main_part == null:
+		return
+	for mi: MeshInstance3D in node.find_children("Nimr*", "MeshInstance3D", true, false):
+		var base: ArrayMesh = _main_part if mi.name == "NimrBody" else _detail_part if mi.name == "NimrDetail" else null
+		if base == null:
+			continue
+		var key := "%s|%s" % [mi.name, off]
+		if not _worn.has(key):
+			_worn[key] = base if off.is_empty() else surfaces_of(base, off, false)
+		if mi.mesh != _worn[key]:
+			mi.mesh = _worn[key]
+
+
 static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
+	_wear_parts(node, _kit_off(helmet, vest))
 	if _clear == null:
 		_clear = StandardMaterial3D.new()
 		_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

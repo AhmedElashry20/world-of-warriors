@@ -231,3 +231,18 @@ func test_far_soldiers_shadow_edge_by_tier() -> void:
 	check(edge < SoldierModel.SHADOW_FROM, "low: nearer")
 	check(SoldierModel.shadow_off((edge + 1.0) * (edge + 1.0), false, edge), "low: past it none")
 	check(not SoldierModel.shadow_off((edge - 1.0) * (edge - 1.0), false, edge) and SoldierModel.shadow_off((edge - 1.0) * (edge - 1.0), true, edge), "low: held either side")
+
+
+func test_nimr_kit_left_off_not_drawn() -> void:
+	var n := NimrModel.instantiate()
+	var body := n.find_child("NimrBody", true, false) as MeshInstance3D
+	var detail := n.find_child("NimrDetail", true, false) as MeshInstance3D
+	NimrModel.set_kit(n, 0, 0, 0)
+	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 6, "no helmet, lenses, vest or pouches drawn (not only made clear)")
+	NimrModel.set_kit(n, 0, 1, 1)
+	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 9, "a helmet and a vest: only the pouches left off")
+	var lods := RenderingServer.mesh_get_surface(body.mesh.get_rid(), 0)
+	check((lods.get("lods", []) as Array).size() > 0, "the parts worn keep their levels of detail")
+	NimrModel.set_team(n, 1)
+	check(body.mesh.get_surface_count() + detail.mesh.get_surface_count() == 10, "his full kit again")
+	n.free()
