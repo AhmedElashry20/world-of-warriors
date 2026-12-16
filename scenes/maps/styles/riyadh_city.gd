@@ -742,7 +742,7 @@ static func _distance(r: Rect2, p: Vector2) -> float:
 ## varied house to house (the walls' plaster seen from 260 m up read as dark brown boxes), an old
 ## house's courtyard, and on the grown roofs outside the fighting area a stair head, air conditioning
 ## units and the water tanks drawn simply (the near tanks, props_riyadh.py's, stand round them).
-## One mesh per ROOF_CHUNK square for all of it (one draw each, no shadows): drawn as far as the
+## One mesh per GULF_ROOF_CHUNK square for all of it (one draw each, no shadows): drawn as far as the
 ## camera sees. Left open where the stairs come up through an open house's roof; not on the mosques,
 ## the fort or a canopy; nothing standing on a roof in or at the fighting area (no collision).
 const ROOF_CHUNK := 400.0
@@ -778,7 +778,8 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 	# (Bur Dubai and Deira: old town all the way round the creek, a roof chunk in every 400 m square
 	# of it, 12 of them in a Deira lane's view, each a draw call. In GULF_ROOF_CHUNK squares, 3 or 4.)
 	var gulf := String(map.data.get("style", "")) == "gulf"
-	var chunk := GULF_ROOF_CHUNK if gulf else ROOF_CHUNK
+	# (Riyadh too, Dec 16: Batha saw 19 of the 400 m squares, 19 draws for 7,000 triangles of roof.)
+	var chunk := GULF_ROOF_CHUNK
 	var gulf_style: Script = load("res://scenes/maps/styles/gulf.gd") if gulf else null
 	for b: Dictionary in map.data["buildings"]:
 		var kind := String(b["kind"])
