@@ -56,3 +56,29 @@ jobs:
             ${{ runner.temp }}/nimr-atlas/teams.png
             ${{ runner.temp }}/nimr-atlas/import.log
             ${{ runner.temp }}/nimr-atlas/README.md
+
+  project-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test runtime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+      - name: Run the full project test suite
+        run: |
+          export GODOT="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+            "$GODOT" --headless --path . -s res://tests/run_tests.gd | tee "$RUNNER_TEMP/tests.log"
+          grep -E "[0-9]+ tests, 0 failed assertions" "$RUNNER_TEMP/tests.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soldier-atlas-tests
+          retention-days: 7
+          path: ${{ runner.temp }}/tests.log
