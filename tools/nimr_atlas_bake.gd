@@ -7,8 +7,11 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/nimr_atlas_bake.gd [-- --save]
 
 ## Each level of the merged body at these sizes: every part at the deepest of its own levels
-## whose switch comes at or before it (so no part goes coarser sooner than it did).
+## whose switch comes by SLACK times it. With 1 no part went coarser sooner than it did, but each
+## stayed finer for up to a whole step: 15% more triangles than the eight parts (30 soldiers
+## 268k -> 314k). sqrt(2), half a step either way, evens it out.
 const SCHEDULE := [0.8, 1.6, 3.2, 6.4, 12.8, 25.6, 51.2, 102.4]
+const SLACK := 1.41421
 
 
 func _init() -> void:
@@ -73,7 +76,7 @@ static func bake(top: ImporterMesh) -> ImporterMesh:
 		for t: float in SCHEDULE:
 			var pick := own
 			for l in top.get_surface_lod_count(s):
-				if top.get_surface_lod_size(s, l) <= t:
+				if top.get_surface_lod_size(s, l) <= t * SLACK:
 					pick = top.get_surface_lod_indices(s, l)
 			var dst: PackedInt32Array = lods[t]
 			for k in pick:
