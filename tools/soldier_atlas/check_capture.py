@@ -39,11 +39,18 @@ for part in ("face", "vest", "boots"):
         ISSUES.append("shading " + part)
 
 teams = image("teams")
-red, green, blue = teams.transpose(2, 0, 1)
-team_pixels = [
-    int(((red - blue > 30) & (red - green > 18)).sum()),
-    int(((blue - red > 27) & (blue - green > 12)).sum())
-]
+background = teams[0, 0]
+left = teams[:, :teams.shape[1] // 2]
+right = teams[:, teams.shape[1] // 2:]
+left_visible = np.max(np.abs(left - background), axis=2) > 12
+right_visible = np.max(np.abs(right - background), axis=2) > 12
+left_tan = (left_visible & (left[:, :, 0] - left[:, :, 2] > 20)
+            & (left[:, :, 0] - left[:, :, 1] > 8))
+right_spread = right.max(axis=2) - right.min(axis=2)
+right_average = right.mean(axis=2)
+right_grey = (right_visible & (right_spread < 14)
+              & (right_average > 40) & (right_average < 130))
+team_pixels = [int(left_tan.sum()), int(right_grey.sum())]
 DETAILS["team_pixels"] = team_pixels
 if min(team_pixels) < 300:
     ISSUES.append("team colors")
