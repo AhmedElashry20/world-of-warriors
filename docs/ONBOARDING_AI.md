@@ -35,7 +35,7 @@ Some older notes at the root and in `docs/` describe an earlier stage (Unreal pl
 ## 3. Run and test (Linux, `godot` 4.7.2 on PATH; headless needs `xvfb-run` for rendering)
 - Unit tests (must end `866 tests, 0 failed assertions` today; the count only goes up):
   `xvfb-run -a -s "-screen 0 1280x720x24" godot --headless --path . -s res://tests/run_tests.gd`
-- Combat-operation checks: `godot --headless --path . --script res://tools/run_op_tests.gd` (expect `71 checks, 0 failed`).
+- Combat-operation checks: `godot --headless --path . --script res://tests/run_op_tests.gd` (expect `71 checks, 0 failed`).
 - Play a hosted match: `godot --path . -- --wow-host --wow-bots=20 --wow-map=cairo --wow-gfx=0`
   (`--wow-match=tdm --wow-team-size=10` for a team match with no plane, `--wow-time=night`).
 - Never edit sources while the unit run is going (it loads them as it goes).

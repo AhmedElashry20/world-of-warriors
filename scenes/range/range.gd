@@ -95,8 +95,8 @@ const FAR_EVERY := 6
 ## their turn with the far ones. (A crowd: a lobby, a landing, 100 near made 4.7 KB a snapshot.)
 const NEAR_MOST := 10
 const FAR_TURN_MOST := 11
-## On a client, other players farther than DETAIL_FAR from the camera are drawn as FarCrowd's plain
-## figures, their own models hidden.
+## On a client, and on a host that plays, other players farther than DETAIL_FAR from the camera are
+## drawn as FarCrowd's plain figures, their own models hidden.
 const DETAIL_FAR := 70.0
 ## On a client, other players farther than this from the camera are not animated (metres).
 const ANIMATE_FAR := 90.0
@@ -4908,7 +4908,8 @@ func _rpc_pick(pid: Variant) -> void:
 
 ## Server: once the map is up, a car near each team's start (on a street point clear of the
 ## spawns, along the street) or, on the range, one on open ground.
-## Client: the far players as FarCrowd's figures, their own models hidden; the near ones as they are.
+## Client, or a host that plays: the far players as FarCrowd's figures, their own models hidden; the
+## near ones as they are.
 func _far_figures() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or is_server_only():
@@ -7712,6 +7713,11 @@ func _process_timed(dt: float) -> void:
 		_interpolate_remotes(dt)
 		cost["client: interpolate"] = int(cost.get("client: interpolate", 0)) + Time.get_ticks_usec() - t3
 		cost["client: frames"] = int(cost.get("client: frames", 0)) + 1
+	elif not is_server_only():
+		# A host that plays (the phone's own match with its bots) draws the far ones as FarCrowd's
+		# figures too: only clients did, so on the owner's phone every bot in sight was its full
+		# body, kit and guns, 30 bots from the plane 168 draws of bodies alone (Dec 16).
+		_far_figures()
 	_show_plane()
 	_show_case(dt)
 	_clear_air(dt)
