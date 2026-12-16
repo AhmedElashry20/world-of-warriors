@@ -54,6 +54,17 @@ for b in source['buildings']:
         for i in range(n):
             for j in range(min(6,int(h/3.5))):
                 box(3,*offset(a,r,l*(i+.5)/n,0),2+j*3.5,1.3,.32,1.65,degrees(r))
+# Use a single continuous OSM way rather than jumping across the median.
+way=next(s for s in source['streets'] if s['name']=='Al Batha' and s['kind']=='primary' and s['pts'][0][0]==397.73)
+route=[local(p) for p in way['pts'] if abs(p[1])<240]
+import sys
+sys.path.insert(0,str(root/'Tools'))
+from patrol import loop, edges, intersects, starts
+patrol=loop(route)
+segments=edges(patrol)
+def blocks_route(pos,w,d,yaw):
+    test=[0,*pos,0,w,d,0,yaw]
+    return any(intersects(a,b,test) for a,b in segments)
 for s in source['streets']:
     pts=list(map(local,s['pts']))
     for a,b in zip(pts,pts[1:]):
@@ -73,7 +84,7 @@ for s in source['streets']:
             side=1 if (j//32)%2==0 else -1
             pos=offset(a,r,j,side*(w/2-1.2))
             if max(map(abs,pos))>245:continue
-            if cars<50 and l>20:
+            if cars<50 and l>20 and not blocks_route(pos,4.3,1.86,degrees(r)):
                 box(5+cars%2,*pos,.64,4.3,1.8,.88,degrees(r))
                 box(3,*pos,1.24,2.5,1.65,.66,degrees(r))
                 for u in [-1.36,1.36]:
@@ -81,16 +92,15 @@ for s in source['streets']:
                 cars+=1
             if palms<90:
                 x,y=offset(a,r,j+3,side*(w/2+1))
+                if blocks_route((x,y),.38,.38,0):continue
                 box(7,x,y,3,.38,.38,6)
                 for angle in range(0,360,45):
                     box(8,*offset((x,y),radians(angle),1,0),5.9+.18*(angle%90>0),2.6,.55,.25,angle)
                 palms+=1
-# Use a single continuous OSM way rather than jumping across the median.
-way=next(s for s in source['streets'] if s['name']=='Al Batha' and s['kind']=='primary' and s['pts'][0][0]==397.73)
-route=[local(p) for p in way['pts'] if abs(p[1])<240]
 assert len(route)>=8 and cars and palms and roofs and len(footprints)>30
 assert all(abs(x)<=250 for t in roofs for x in t[:6])
-data=dict(credits=source['credits'],boxes=boxes,roofs=roofs,route=route)
+data=dict(credits=source['credits'],boxes=boxes,roofs=roofs,route=route,patrol=patrol,starts=starts(route))
 out=root/'Content/Trial/batha.json'
+out.parent.mkdir(parents=True,exist_ok=True)
 out.write_text(json.dumps(data,separators=(',',':')))
 print('footprints',len(footprints),'cars',cars,'palms',palms,'boxes',len(boxes),'roof triangles',len(roofs),'route points',len(route),'bytes',out.stat().st_size)

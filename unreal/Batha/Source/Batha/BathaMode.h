@@ -12,7 +12,7 @@ public:
     ABathaWalker();
     virtual void Tick(float Delta) override;
     TArray<FVector> Route;
-    int32 Goal=0, Step=1;
+    int32 Goal=0;
 private:
     UPROPERTY() TObjectPtr<class UStaticMeshComponent> LeftLeg;
     UPROPERTY() TObjectPtr<class UStaticMeshComponent> RightLeg;

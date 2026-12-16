@@ -16,6 +16,7 @@ def main():
     uat=Path(sys.argv[1]).resolve()
     if not uat.is_file():raise SystemExit("RunUAT missing")
     subprocess.run(['blender','-b','--factory-startup','--python-exit-code','1','-P',str(root/'Tools/district.py')],check=True)
+    subprocess.run([sys.executable,'-B',str(root/'Tools/check.py')],check=True)
     for tier in profiles:
         with tempfile.TemporaryDirectory() as td:
             work=Path(td)/'Batha'

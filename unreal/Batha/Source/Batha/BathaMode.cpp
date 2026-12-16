@@ -64,8 +64,7 @@ void ABathaWalker::Tick(float Delta)
     } else if(Route.IsValidIndex(Goal)){
         FVector D=Route[Goal]-GetActorLocation(); D.Z=0;
         if(D.Size()<120){
-            if(!Route.IsValidIndex(Goal+Step)) Step=-Step;
-            Goal+=Step;
+            Goal=(Goal+1)%Route.Num();
         }else{
             SetActorRotation(D.Rotation());
             AddMovementInput(D.GetSafeNormal(),.52f,true);
@@ -144,21 +143,23 @@ void ABathaMode::BeginPlay()
     Roof->CreateMeshSection(0,V,T,Normals,TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
     Roof->SetMaterial(0,Material(Colors[2]));
     TArray<FVector> Path;
-    for(const auto& Row:Data->GetArrayField(TEXT("route"))){
+    for(const auto& Row:Data->GetArrayField(TEXT("patrol"))){
         const auto& A=Row->AsArray();
         Path.Add(FVector(A[0]->AsNumber()*100,A[1]->AsNumber()*100,100));
     }
-    if(Path.Num()<2) return;
+    const auto& Starts=Data->GetArrayField(TEXT("starts"));
+    if(Path.Num()<2 || Starts.Num()!=21) return;
     int32 Spawned=0;
-    for(int I=0;I<=20;I++){
-        TArray<FVector> Lane=Path;
-        double Shift=I==0?0.:((I%2)?-225.:225.);
-        for(auto& P:Lane) P.X+=Shift;
-        int32 J=I==0?0:((I-1)/2)%(Lane.Num()-1);
-        FVector Pos=FMath::Lerp(Lane[J],Lane[J+1],I==0?.1:(I>18?.85:.35));
+    for(int32 I=0;I<Starts.Num();I++){
+        const auto& Entry=Starts[I]->AsArray();
+        if(Entry.Num()!=3) continue;
+        const int32 Next=static_cast<int32>(Entry[2]->AsNumber());
+        if(!Path.IsValidIndex(Next)) continue;
+        const FVector Pos(Entry[0]->AsNumber()*100,Entry[1]->AsNumber()*100,100);
+        const FVector Forward=I==0 ? Path[1]-Path[0] : Path[Next]-Pos;
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
-        auto* Walker=W->SpawnActor<ABathaWalker>(Pos,(Lane[J+1]-Lane[J]).Rotation(),Params);
+        auto* Walker=W->SpawnActor<ABathaWalker>(Pos,Forward.Rotation(),Params);
         if(!Walker) continue;
         auto* Shirt=Material(I==0?FColor(76,86,56):FColor(116,102,72));
         TArray<UStaticMeshComponent*> Parts;
@@ -167,8 +168,8 @@ void ABathaMode::BeginPlay()
         if(I==0){
             if(auto* PC=W->GetFirstPlayerController()) PC->Possess(Walker);
         }else{
-            Walker->Route=Lane;
-            Walker->Goal=J+1;
+            Walker->Route=Path;
+            Walker->Goal=Next;
             Spawned++;
         }
     }
