@@ -76,14 +76,14 @@ for channel in ("color", "normal", "orm"):
     imported(atlas, "packed_" + channel, channel)
 
 # The original two camouflage prints remain available through one compact overlay.
-camo = Image.new("RGB", (4096, 1024))
+camo = Image.new("RGB", (2048, 512))
 for team in (0, 1):
     for index, slot in enumerate(("Mark_Kitel_1", "Mark_Pants_1")):
         path = SRC / ("%s_albedo_team%d.jpg" % (slot, team))
         image = Image.open(path).convert("RGB")
         MANIFEST.setdefault(slot, {})["team%d" % team] = list(image.size)
-        camo.paste(image.resize((1024, 1024), Image.Resampling.LANCZOS),
-                   ((team * 2 + index) * 1024, 0))
+        camo.paste(image.resize((512, 512), Image.Resampling.LANCZOS),
+                   ((team * 2 + index) * 512, 0))
 imported(camo, "packed_camo")
 
 # R selects the camo overlay. G selects the team's per-instance tint.
