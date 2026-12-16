@@ -1078,7 +1078,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# (Lying, the old idle under the crawl: the gait's idle end moved onto it.)
 	if _tactical:
 		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now or fall > 0.5 else clampf(relaxed, 0.0, 1.0), sdt * 4.0)
-	_tree.set("parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
+	_tree.set(&"parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
 	if _tactical:
 		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
 		# ready stance standing (lying, the old idle under the crawl).
@@ -1088,50 +1088,50 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# have their own backwards clips).
 	# (And at a run whose way is behind the legs, whoever turned them.)
 	var reverse := backward or (_tactical and absf(wrapf(move_off, -PI, PI)) > StrafeLegs.BACK_FROM)
-	_tree.set("parameters/rate/scale", -g.y if reverse and g.x > (2.5 if _tactical else 0.5) else g.y)
+	_tree.set(&"parameters/rate/scale", -g.y if reverse and g.x > (2.5 if _tactical else 0.5) else g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
 	# the ground speed; without it, the walk with the body lowered and the knees bent over it (the
 	# clip held the feet still: "as if sliding").
 	var moving := smoothstep(0.15, 0.6, speed) if counter_tilt == 0.0 else 0.0
 	if _crouch_walk_speed > 0.0:
-		_tree.set("parameters/crouch/blend_amount", crouch)
-		_tree.set("parameters/crouch_move/blend_amount", moving)
+		_tree.set(&"parameters/crouch/blend_amount", crouch)
+		_tree.set(&"parameters/crouch_move/blend_amount", moving)
 		# (Backwards, the crouch walk played backwards, as the walk is: it played ahead while the
 		# body went back, and up to 2.6 times its pace: at 2.2 the crouched run of 1.6 m/s left the
 		# feet at 1.45, the owner's phone test, Dec 12: "the legs stay still, as if he slides".)
 		var crouch_rate := clampf(speed / _crouch_walk_speed, 0.6, 2.6)
-		_tree.set("parameters/crouch_rate/scale", -crouch_rate if backward else crouch_rate)
+		_tree.set(&"parameters/crouch_rate/scale", -crouch_rate if backward else crouch_rate)
 	else:
-		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
+		_tree.set(&"parameters/crouch/blend_amount", crouch * (1.0 - moving))
 		_crouch_walk(crouch * moving * CROUCH_DROP)
 	# Crouched and still: the back knee down on the ground (the clip's squat held it 0.38 m up).
 	var settle := clampf(crouch, 0.0, 1.0) * (1.0 - moving) * (1.0 - clampf(slide, 0.0, 1.0)) \
 		* (1.0 - clampf(kneel, 0.0, 1.0)) * (1.0 - clampf(swim, 0.0, 1.0)) * (1.0 - clampf(fall, 0.0, 1.0))
 	_crouch_kneel(0.0 if lying or counter_tilt != 0.0 else settle)
 	if _has_slide:
-		_tree.set("parameters/slide/blend_amount", slide)
+		_tree.set(&"parameters/slide/blend_amount", slide)
 	_apply_jump(lying)
 	if _has_kneel:
-		_tree.set("parameters/kneel/blend_amount", clampf(kneel, 0.0, 1.0))
+		_tree.set(&"parameters/kneel/blend_amount", clampf(kneel, 0.0, 1.0))
 	if _has_swim:
 		var sw := clampf(swim, 0.0, 1.0)
-		_tree.set("parameters/swim/blend_amount", sw)
+		_tree.set(&"parameters/swim/blend_amount", sw)
 		if sw > 0.0:
 			_swim_move = move_toward(_swim_move, swim_stroke(speed), sdt * 3.0)
-			_tree.set("parameters/swim_move/blend_amount", _swim_move)
-			_tree.set("parameters/swim_rate/scale", clampf(speed / SWIM_CLIP_SPEED, 0.7, 1.6))
+			_tree.set(&"parameters/swim_move/blend_amount", _swim_move)
+			_tree.set(&"parameters/swim_rate/scale", clampf(speed / SWIM_CLIP_SPEED, 0.7, 1.6))
 		if _ik:
 			_ik.influence = 1.0 - maxf(sw, clampf(pose, 0.0, 1.0))
 	if _has_pose:
-		_tree.set("parameters/pose/blend_amount", clampf(pose, 0.0, 1.0))
-		_tree.set("parameters/pose_which/blend_amount", clampf(pose_which, 0.0, 1.0))
+		_tree.set(&"parameters/pose/blend_amount", clampf(pose, 0.0, 1.0))
+		_tree.set(&"parameters/pose_which/blend_amount", clampf(pose_which, 0.0, 1.0))
 		if _ik and not _has_swim:
 			_ik.influence = 1.0 - clampf(pose, 0.0, 1.0)
 	if _has_vault:
 		var vk := clampf(vault_weight, 0.0, 1.0) if vault_at >= 0.0 else 0.0
-		_tree.set("parameters/vault/blend_amount", vk)
+		_tree.set(&"parameters/vault/blend_amount", vk)
 		if vk > 0.0:
-			_tree.set("parameters/vault_seek/seek_request", lerpf(VAULT_CLIP_FROM, VAULT_CLIP_TO, clampf(vault_at, 0.0, 1.0)))
+			_tree.set(&"parameters/vault_seek/seek_request", lerpf(VAULT_CLIP_FROM, VAULT_CLIP_TO, clampf(vault_at, 0.0, 1.0)))
 	_apply_hit()
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
@@ -1912,17 +1912,17 @@ func _reload_hands(progress: float) -> void:
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
 func act(speed: float, action: String) -> void:
 	var g := gait(speed, [_walk_speed, _run_speed])
-	_tree.set("parameters/move/blend_position", g.x)
-	_tree.set("parameters/rate/scale", g.y)
+	_tree.set(&"parameters/move/blend_position", g.x)
+	_tree.set(&"parameters/rate/scale", g.y)
 	if action != _action:
 		_action = action
-		_tree.set("parameters/act/transition_request", action)
+		_tree.set(&"parameters/act/transition_request", action)
 
 
 ## Unarmed and crouchable: how far crouched (0..1).
 func crouch_amount(amount: float) -> void:
 	if crouchable and _tree:
-		_tree.set("parameters/crouch/blend_amount", clampf(amount, 0.0, 1.0))
+		_tree.set(&"parameters/crouch/blend_amount", clampf(amount, 0.0, 1.0))
 
 
 ## Unarmed: a right-hand punch `progress` (0..1) of the way through: the fist driven straight
@@ -2848,13 +2848,13 @@ func _apply_hit() -> void:
 	var head_k := hit_clip_weight(hit_time, head) * w if hit_head else 0.0
 	if hit_head:
 		chest_k *= 0.4
-	_tree.set("parameters/hit_chest/add_amount", chest_k)
-	_tree.set("parameters/hit_head/add_amount", head_k)
+	_tree.set(&"parameters/hit_chest/add_amount", chest_k)
+	_tree.set(&"parameters/hit_head/add_amount", head_k)
 	if hit_time >= 0.0:
 		if hit_time < chest:
-			_tree.set("parameters/hit_chest_seek/seek_request", hit_time)
+			_tree.set(&"parameters/hit_chest_seek/seek_request", hit_time)
 		if hit_time < head:
-			_tree.set("parameters/hit_head_seek/seek_request", hit_time)
+			_tree.set(&"parameters/hit_head_seek/seek_request", hit_time)
 
 
 ## The jump's state into the tree (from animate).
@@ -2862,12 +2862,12 @@ func _apply_jump(lying: bool) -> void:
 	if not _has_jump:
 		return
 	var k := 0.0 if lying or fall > 0.0 else ease(clampf(air, 0.0, 1.0), -1.6) * (1.0 - slide)
-	_tree.set("parameters/air/blend_amount", k)
-	_tree.set("parameters/air_pose/blend_position", Vector2(clampf(air_rise / JUMP_RISE_FULL, -1.0, 1.0), clampf(air_run, 0.0, 1.0)))
+	_tree.set(&"parameters/air/blend_amount", k)
+	_tree.set(&"parameters/air_pose/blend_position", Vector2(clampf(air_rise / JUMP_RISE_FULL, -1.0, 1.0), clampf(air_run, 0.0, 1.0)))
 	var lw := land_clip_weight(land_time) * land_weight * (0.0 if lying else 1.0)
-	_tree.set("parameters/land/blend_amount", lw)
+	_tree.set(&"parameters/land/blend_amount", lw)
 	if lw > 0.0:
-		_tree.set("parameters/land_seek/seek_request", LAND_CLIP_FROM + land_time * LAND_CLIP_RATE)
+		_tree.set(&"parameters/land_seek/seek_request", LAND_CLIP_FROM + land_time * LAND_CLIP_RATE)
 
 
 ## Killed: the body falls under physics with the soldier's `velocity` plus `push` (m/s), and

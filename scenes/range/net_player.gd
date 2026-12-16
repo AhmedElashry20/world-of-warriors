@@ -1247,6 +1247,16 @@ func _process(dt: float) -> void:
 		_vis_dt = 0.0
 		FrameCost.add("players", frame_t0)
 		return
+	# Nor those drawn as the far crowd (Range._far_figures hides the body itself): their clips wait
+	# already (SoldierModel._process), their pose was worked out for nothing every few frames (on the
+	# low tier from 35 m, most of the 60; Dec 16). Only what is heard of them.
+	# (The time kept, to half a second: back in view, the turns and steps eased toward where it
+	# now is catch up at once, not swinging round from where it was last posed.)
+	if not is_local and not visible and _visual != null:
+		_vis_dt = minf(_vis_dt + dt, 0.5)
+		_hear_heals()
+		FrameCost.add("players", frame_t0)
+		return
 	# Others' bodies far off or behind the camera are posed less often (their time added up): with
 	# 60 in a combat operation the bodies took 11-13 ms of every frame on the cloud machine, Dec 13,
 	# twice that and more on a phone, and the frame waited on them (the owner's stutter in every city).
@@ -1290,7 +1300,14 @@ func pose_every() -> int:
 
 
 func _process_timed(dt: float) -> void:
-	# Others heard (even with no body drawn: a headless test listens too) taking a syringe or pills (our own are heard through MedView).
+	_hear_heals()
+	if _visual == null:
+		return
+	_process_body(dt)
+
+
+## Others heard (even with no body drawn: a headless test listens too) taking a syringe or pills (our own are heard through MedView).
+func _hear_heals() -> void:
 	if not is_local and on_sound.is_valid():
 		var kind := loadout.heal_kind if loadout.heal_left > 0.0 else ""
 		if kind != _heard_kind:
@@ -1299,8 +1316,9 @@ func _process_timed(dt: float) -> void:
 				on_sound.call("syringe_inject", global_position + Vector3(0, 1.2, 0))
 			elif kind == "pills":
 				on_sound.call("pills_shake", global_position + Vector3(0, 1.4, 0))
-	if _visual == null:
-		return
+
+
+func _process_body(dt: float) -> void:
 	_between = _between_steps()
 	_show_canopy()
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
@@ -1381,7 +1399,10 @@ func _process_timed(dt: float) -> void:
 	var wet := swimming or (not is_local and water_at.is_valid() and bool(water_at.call(global_position.x, global_position.z)))
 	_swim_seen = move_toward(_swim_seen, 1.0 if wet and alive and not (in_plane or freefall or chute) else 0.0, dt / SWIM_IN_TIME)
 	var lie := ProneDrop.tip(prone_view) * (1.0 - _swim_seen)
-	_visual.position = _smooth + _between + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie) \
+	# (The body's place and turn worked out here and set once, below: set and read some ten times a
+	# frame, each moving its whole subtree, the 15 bodies posed a frame took 0.7 ms on the cloud
+	# machine, Dec 16.)
+	var vpos := _smooth + _between + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie) \
 			+ Vector3(0.0, -SoldierModel.swim_sink(_swim_seen, _speed), 0.0)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
@@ -1440,43 +1461,43 @@ func _process_timed(dt: float) -> void:
 		# (The flare's hands and legs; eased out on the ground, the knees giving under the landing.)
 		_soldier.flare = ease(_flare_seen, -1.6)
 		_soldier.steer = _steer_seen
-	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
+	var vrot := Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	# A hard landing: pitched forward over the knees (with the hand down, below).
 	if _land_hard > 0.0 and lie < 0.1 and not riding:
-		_visual.rotation.x -= LAND_LEAN * _land_hard * _land_shape()
+		vrot.x -= LAND_LEAN * _land_hard * _land_shape()
 	# Swung out on the lines in a turn under the canopy (body_swing, from the pull every peer sees).
 	if chute and absf(_steer_seen) > 0.001:
 		var swing := body_swing(_steer_seen)
-		_visual.rotation.z += float(swing[0])
-		_visual.position += Basis(Vector3.UP, _leg_yaw) * (swing[1] as Vector3)
+		vrot.z += float(swing[0])
+		vpos += Basis(Vector3.UP, _leg_yaw) * (swing[1] as Vector3)
 	if _revive_seen > 0.0:
 		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt
 		# facing wherever the aim was, the hands reaching off into the air).
 		var to := reviving_spot - global_position
 		var face := atan2(-to.x, -to.z)
 		var k := ease(_revive_seen, -1.6)
-		_visual.rotation.y = lerp_angle(_leg_yaw, face, k)
+		vrot.y = lerp_angle(_leg_yaw, face, k)
 		if _soldier:
 			_soldier.twist *= 1.0 - k
 	if riding and at_mounted_gun():
 		# Standing at a technical's gun, turned with the aim.
-		_visual.rotation = Vector3(0.0, yaw, 0.0)
-		_visual.position = _smooth
+		vrot = Vector3(0.0, yaw, 0.0)
+		vpos = _smooth
 	elif riding:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
-		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
-		_visual.position = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
+		vrot = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
+		vpos = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
 	# Getting in or out of a car: the body goes from where it stood to the seat (and back) over
 	# RIDE_SHIFT_TIME, rather than appearing there (the body itself is moved at once, by the server).
 	if riding != _ride_was:
 		_ride_was = riding
-		var off := (_vis_world_was - global_position) - _visual.position
+		var off := (_vis_world_was - global_position) - vpos
 		_ride_off = off if off.length() < 4.0 and _vis_world_was != Vector3.INF else Vector3.ZERO
 		_ride_at = Time.get_ticks_msec()
 	var ride_k := 1.0 - smoothstep(0.0, RIDE_SHIFT_TIME, float(Time.get_ticks_msec() - _ride_at) / 1000.0)
 	if ride_k > 0.0:
-		_visual.position += _ride_off * ride_k
-	_vis_world_was = _visual.global_position if is_inside_tree() else Vector3.INF
+		vpos += _ride_off * ride_k
+	_vis_world_was = global_transform * vpos if is_inside_tree() else Vector3.INF
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -1620,20 +1641,21 @@ func _process_timed(dt: float) -> void:
 		if limping() and not riding and lie < 0.1 and _speed > 0.3:
 			_limp_t += _speed * dt * TAU / LIMP_STRIDE
 			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
-			_visual.position.y -= hurt_step * LIMP_BODY_DIP
-			_visual.rotation.z += hurt_step * LIMP_BODY_ROLL
+			vpos.y -= hurt_step * LIMP_BODY_DIP
+			vrot.z += hurt_step * LIMP_BODY_ROLL
 		# Running hard: the body leans into it, more the faster (it ran bolt upright, as it stands;
 		# the owner, Nov 16: "the running"). Eased in and out; not lying, riding or in the air.
 		var lean_to := 0.0
 		if not riding and lie < 0.1 and _air < 0.3:
 			lean_to = RUN_LEAN * clampf((_speed - cfg.run_speed * 0.9) / maxf(cfg.sprint_speed - cfg.run_speed * 0.9, 0.1), 0.0, 1.0)
 		_run_lean = lerpf(_run_lean, lean_to, 1.0 - exp(-6.0 * dt))
-		_visual.rotation.x -= _run_lean + _jump_pitch
+		vrot.x -= _run_lean + _jump_pitch
 		# A roll out of a fast landing: one somersault forward about the hips.
 		var rolled := roll_progress(_roll_seconds())
 		if rolled > 0.0 and lie < 0.1 and not riding:
-			_visual.rotation.x -= TAU * rolled
-			_visual.position += Vector3(0.0, ROLL_PIVOT, 0.0) - _visual.basis * Vector3(0.0, ROLL_PIVOT, 0.0)
+			vrot.x -= TAU * rolled
+			vpos += Vector3(0.0, ROLL_PIVOT, 0.0) - Basis.from_euler(vrot) * Vector3(0.0, ROLL_PIVOT, 0.0)
+	_visual.transform = Transform3D(Basis.from_euler(vrot), vpos)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle. Another camera on (the killcam,
 		# watching a teammate): the hands are not ours to see (the pistol stood over the watch card,
