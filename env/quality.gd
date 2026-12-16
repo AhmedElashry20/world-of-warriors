@@ -238,6 +238,11 @@ const SOLDIER_SHADOW_FROM := [20.0, 30.0, 38.0, 38.0]
 ## tier (m): a gun lies a hand across, a few pixels at 35 m on a phone's low tier, yet each was its
 ## draw calls to 70 m, hundreds of them in a city's houses (Dec 15: 21 of a Cairo landing's 323).
 const LOOT_FROM := [35.0, 50.0, 70.0, 70.0]
+## Past this another soldier's carbine is its baked one-surface stand-in (SoldierModel.FAR_GUN,
+## 1 draw for 7); 0: never (the top tiers keep the real one).
+const FAR_GUN_FROM := [8.0, 12.0, 0.0, 0.0]
+static func far_gun_from(level: int) -> float:
+	return FAR_GUN_FROM[clampi(level, 0, FAR_GUN_FROM.size() - 1)]
 static func crowd_from(level: int) -> float:
 	return CROWD_FROM[clampi(level, 0, CROWD_FROM.size() - 1)]
 static func kit_far(level: int) -> float:

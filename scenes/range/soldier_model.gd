@@ -772,6 +772,10 @@ func set_seated(clip: String) -> void:
 ## pistol's, a rifle's magazine, sight and lens, a grenade) drawn only nearer than `far` (0: as they
 ## were), each part's own range kept if nearer. The gun's body stays: it is his silhouette's.
 const GEAR_PART := 0.3
+## The carbine seen from afar: its seven meshes as one, coloured at its vertices
+## (tools/bake_far_carbine.tscn), drawn past Quality.far_gun_from in place of them.
+const FAR_GUN := "res://assets/weapons/rifle_carbine/far_carbine.res"
+static var _far_gun: Mesh
 static func cap_gear(root: Node, far: float) -> int:
 	if far <= 0.0 or root == null:
 		return 0
@@ -2921,6 +2925,28 @@ func revive() -> void:
 		_dropped = null
 
 
+## On the tiers that have one (Quality.far_gun_from), the carbine past that distance is the baked
+## one-surface carbine (FAR_GUN): 1 draw for its 7. It is shown and hidden with the carbine.
+func _far_carbine() -> void:
+	var from := Quality.far_gun_from(Settings.graphics)
+	if from <= 0.0:
+		return
+	if _far_gun == null:
+		_far_gun = load(FAR_GUN) as Mesh if ResourceLoader.exists(FAR_GUN) else null
+		if _far_gun == null:
+			return
+	for holder: Node in _carbine_parts:
+		for mi: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			mi.visibility_range_end = from
+	var far := MeshInstance3D.new()
+	far.name = "FarCarbine"
+	far.mesh = _far_gun
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.visibility_range_begin = from
+	_rifle.add_child(far)
+	_carbine_parts.append(far)
+
+
 ## A rifle held at the chest. The pivot turns with the aim; IK puts the hands on the rifle.
 func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_aim_pivot = Node3D.new()
@@ -2937,6 +2963,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The marksman rifle: the same as in the hands (the pack's M14, Viewmodel), as long as the carbine,
 	# its trigger where the carbine's is (behind the magazine well), with its scope on its mount.
 	_carbine_parts.assign(_rifle.get_children())
+	_far_carbine()
 	var body: AABB = built["body"]
 	var carbine_well: AABB = built["magbox"]
 	_carbine_trigger = Vector3(body.get_center().x, carbine_well.end.y + 0.015, carbine_well.end.z + 0.095)

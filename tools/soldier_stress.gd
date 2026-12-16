@@ -60,8 +60,9 @@ func _run() -> void:
 			world.add_child(m)
 			# Rows of five across the street, 4 m and then every ~3 m deeper.
 			var row := i / 5
-			m.position = Vector3(((i % 5) - 2) * 1.6, 0.0, -4.0 - row * (36.0 / maxf(1.0, ceilf(count / 5.0))))
-			m.rotation.y = 0.0
+			m.position = Vector3(((i % 5) - 2) * 1.6, 0.0, -_first_row() - row * (36.0 / maxf(1.0, ceilf(count / 5.0))))
+			# (--face: towards the camera, to see their front and the gun in their hands.)
+			m.rotation.y = PI if "--face" in OS.get_cmdline_user_args() else 0.0
 			models.append(m)
 		for f in 60:
 			_step(models)
@@ -75,6 +76,11 @@ func _run() -> void:
 			draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 			prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / frames
+		if "--census" in OS.get_cmdline_user_args() and count == 1:
+			for g: GeometryInstance3D in models[0].find_children("*", "GeometryInstance3D", true, false):
+				if g.is_visible_in_tree():
+					var n := (g as MeshInstance3D).mesh.get_surface_count() if g is MeshInstance3D and (g as MeshInstance3D).mesh else -1
+					print("CENSUS %s %s surfaces=%d shadow=%d" % [g.name, g.get_class(), n, g.cast_shadow])
 		print("STRESS gfx=%d soldiers=%d fps=%.1f frame_ms=%.2f draw_calls=%.0f triangles=%.0f renderer=%s" % [
 			gfx, count, 1000.0 / ms, ms, draws / frames, prims / frames, RenderingServer.get_current_rendering_method()])
 		if shot != "":
@@ -88,10 +94,21 @@ func _run() -> void:
 	get_tree().quit()
 
 
-## Even soldiers run (5 m/s), odd ones stand.
+## How far the first row stands (m): 4, or --at=<m> (to look at one distance's level of detail).
+func _first_row() -> float:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--at="):
+			return float(a.get_slice("=", 1))
+	return 4.0
+
+
+## Even soldiers run (5 m/s), odd ones stand. Their shadows end at the tier's distance, as a match's
+## players do (NetPlayer gives each body its distance from the camera every frame).
 func _step(models: Array[SoldierModel]) -> void:
+	var eye := get_viewport().get_camera_3d().global_position
 	for i in models.size():
 		models[i].animate(5.0 if i % 2 == 0 else 0.0, 0.0, 0.0, 0.0, 0.0)
+		models[i]._far_shadows(models[i].global_position.distance_squared_to(eye))
 
 
 ## The near soldier running and standing, side and front, a few moments of each.

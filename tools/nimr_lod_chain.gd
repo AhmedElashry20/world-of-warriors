@@ -47,7 +47,7 @@ func _init() -> void:
 			var idx := full.get_surface_lod_indices(s, l)
 			if absf(idx.size() - want) < absf(best.size() - want):
 				best = idx
-		var packed := _keep_used(arrays, best)
+		var packed := keep_used(arrays, best)
 		top_total += best.size() / 3
 		print("  %-22s %6d -> %6d tris, %6d -> %6d verts" % [full.get_surface_material(s).resource_name,
 			base.size() / 3, best.size() / 3, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
@@ -76,7 +76,7 @@ func _init() -> void:
 
 
 ## `arrays` with only the vertices that `indices` uses, and `indices` renumbered to them.
-static func _keep_used(arrays: Array, indices: PackedInt32Array) -> Array:
+static func keep_used(arrays: Array, indices: PackedInt32Array) -> Array:
 	var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var remap := PackedInt32Array()
 	remap.resize(count)
