@@ -208,6 +208,8 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	if float(p.get("clouds", 0.0)) > 0.0:
 		sky_mat.set_shader_parameter("cloud_noise", cloud_noise())
 		sky_mat.set_shader_parameter("cloud_amount", p["clouds"])
+	if preset in ["sunset", "dawn", "morning"]:
+		sky_mat.set_shader_parameter("sunset_glow", 0.26 if preset == "sunset" else 0.14)
 	env.sky.sky_material = sky_mat
 	env.ambient_light_energy = p["ambient"]
 	# Night: the sky panorama is near black, so ambient light from it left shaded walls black (the

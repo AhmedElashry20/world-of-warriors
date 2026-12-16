@@ -239,6 +239,30 @@ static func shuts_panel(e: InputEvent) -> bool:
 
 ## The player's card: a badge with the initial, the name and the level of the latest good save
 ## (a new warrior without one).
+const CityBadges = preload("res://scenes/shop/city_badges.gd")
+
+
+func _show_frame_shop(badge: Label) -> void:
+	_mode = ""
+	for child in _content.get_children():
+		child.queue_free()
+	_content.visible = true
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(400, clampf(get_viewport_rect().size.y - 100.0, 200.0, 390.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content.add_child(scroll)
+	var shop := CityBadges.new()
+	shop.ar = Loc.is_rtl()
+	shop.initial = badge.text
+	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop.equipped.connect(func(id: String) -> void:
+		if is_instance_valid(badge):
+			CityBadges.paint(badge, id, 46))
+	shop.closed.connect(func() -> void: _content.visible = false)
+	scroll.add_child(shop)
+
+
 func _profile_card() -> Control:
 	var card := UIKit.panel()
 	var row := UIKit.hbox(10)
@@ -255,15 +279,18 @@ func _profile_card() -> Control:
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_theme_font_size_override("font_size", 26)
-	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color("c8963e")
-	bs.set_corner_radius_all(23)
-	badge.add_theme_stylebox_override("normal", bs)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	CityBadges.paint(badge, CityBadges.current(), 46)
 	row.add_child(badge)
 	var col := UIKit.vbox(2)
 	row.add_child(col)
 	col.add_child(UIKit.label(name, &"Body", false))
 	col.add_child(UIKit.label(Loc.fmt("lobby.level", {"n": int(best.get("level", 1))}), &"Caption", false))
+	var shop_button := Button.new()
+	shop_button.text = "المتجر" if Loc.is_rtl() else "Shop"
+	shop_button.custom_minimum_size = Vector2(68, 48)
+	shop_button.pressed.connect(_show_frame_shop.bind(badge))
+	row.add_child(shop_button)
 	return card
 
 
@@ -575,6 +602,9 @@ func _show_picker() -> void:
 
 
 ## The picker's cards for its tab.
+const CampaignSummaryView = preload("res://core/story/campaign_summary.gd")
+
+
 func _fill_picker(body: VBoxContainer, root: Control) -> void:
 	for c in body.get_children():
 		c.queue_free()
@@ -613,6 +643,7 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 			k.button_pressed = Settings.lobby_squad == n
 			k.add_theme_font_size_override("font_size", 15)
 			sizes.add_child(k)
+	var campaign: CampaignSummaryView
 	# The story: its difficulty, before the mission.
 	if _pick_tab == "story":
 		var diff := UIKit.button("", func() -> void: pass, &"Small")
@@ -625,6 +656,11 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 			show_diff.call())
 		diff.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		body.add_child(diff)
+		campaign = CampaignSummaryView.new(StoryMission.order(), Settings.story_done, Settings.lobby_story)
+		body.add_child(campaign.progress_row(Loc.is_rtl(), func(mission_id: String) -> void:
+			Settings.set_value("lobby_story", mission_id)
+			Settings.set_value("lobby_mode", "story")
+			root.queue_free()))
 	# The battle and team against team: the cities on a map of the region (the owner, Dec 12).
 	if _pick_tab in ["op", "team"]:
 		_fill_region(body, root)
@@ -661,15 +697,15 @@ func _fill_picker(body: VBoxContainer, root: Control) -> void:
 					Settings.set_value("lobby_mode", "war")
 					root.queue_free(), false, ChapterPips.make(won, WarCampaign.CHAPTERS)))
 		"story":
-			for id: String in StoryMission.open_ids(Settings.story_done.split(",", false)):
+			for id: String in campaign.unlocked:
 				var sm := StoryMission.load_mission(id)
 				if sm == null:
 					continue
 				var pic := String(OwnerArt.MISSION.get(sm.map_name, map_picture(sm.map_name)))
 				if pic == "":
 					pic = String(OwnerArt.MODE["story"])
-				grid.add_child(_pick_card(pic, tr(sm.title_key), tr("story.chapter_short.%d" % sm.chapter),
-					Settings.lobby_mode == "story" and id == _story_choice(), func() -> void:
+				grid.add_child(_pick_card(pic, tr(sm.title_key), tr("story.chapter_short.%d" % sm.chapter) + " · " + campaign.status(id, Loc.is_rtl()),
+					Settings.lobby_mode == "story" and id == campaign.selected, func() -> void:
 						Settings.set_value("lobby_story", id)
 						Settings.set_value("lobby_mode", "story")
 						root.queue_free()))

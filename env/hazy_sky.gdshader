@@ -41,6 +41,9 @@ uniform float ground_grey : hint_range(-1.0, 1.0) = 0.0;
 uniform float ground_scatter = 0.0;
 uniform float ground_band = 0.05;
 
+uniform bool simple_clouds = false;
+uniform float sunset_glow : hint_range(0.0, 1.0) = 0.0;
+
 void sky() {
 	vec3 c = texture(panorama, SKY_COORDS).rgb;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -58,12 +61,16 @@ void sky() {
 		float n = texture(cloud_noise, uv).r * 0.65 + texture(cloud_noise, uv * 2.7 + vec2(0.31, 0.17)).r * 0.35;
 		float cover = 1.0 - cloud_amount;
 		float d = smoothstep(cover, cover + 0.3, n) * smoothstep(0.03, 0.25, EYEDIR.y);
-		// The same deck a little towards the sun: thick there, this side is in its shade.
-		vec2 toward = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001)) * 0.035;
-		float n2 = texture(cloud_noise, uv + toward).r * 0.65 + texture(cloud_noise, (uv + toward) * 2.7 + vec2(0.31, 0.17)).r * 0.35;
-		float shade = mix(1.0, 0.72, smoothstep(cover, cover + 0.3, n2));
-		float rim = pow(max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0), 8.0) * (1.0 - d) * 1.5;
-		vec3 sunlit = mix(vec3(1.0), LIGHT0_COLOR, 0.35);
+		float shade = 1.0 - 0.22 * d;
+		float rim = 0.0;
+		if (!simple_clouds && LIGHT0_ENABLED) {
+			// The same deck a little towards the sun: thick there, this side is in its shade.
+			vec2 toward = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001)) * 0.035;
+			float n2 = texture(cloud_noise, uv + toward).r * 0.65 + texture(cloud_noise, (uv + toward) * 2.7 + vec2(0.31, 0.17)).r * 0.35;
+			shade = mix(1.0, 0.72, smoothstep(cover, cover + 0.3, n2));
+			rim = pow(max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0), 8.0) * (1.0 - d) * 1.5;
+		}
+		vec3 sunlit = LIGHT0_ENABLED ? mix(vec3(1.0), LIGHT0_COLOR, 0.35) : vec3(1.0);
 		// White cloud a good deal brighter than the sky behind it, as on a dusty noon.
 		vec3 cloud = sunlit * max(lum, 0.15) * lift * (1.9 * shade + rim);
 		grey = mix(grey, cloud, d * 0.92);
@@ -74,6 +81,14 @@ void sky() {
 	// The sun's disc and glow (far brighter than the sky) stay as they are.
 	float bright = smoothstep(4.0, 12.0, lum);
 	vec3 col = mix(mix(grey, haze, low * haze_amount), c, bright);
+	// Broad amber scattering towards the low sun. Preserve panorama highlights.
+	if (sunset_glow > 0.0 && LIGHT0_ENABLED) {
+		float facing = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
+		float halo = facing * facing;
+		halo *= halo;
+		float arc = smoothstep(0.0, 0.055, up) * (1.0 - smoothstep(0.08, 0.48, up));
+		col += vec3(1.0, 0.48, 0.17) * (sunset_glow * arc * halo * (1.0 - bright) * min(lum, 1.0));
+	}
 	if (land_haze > 0.0) {
 		// Land is darker than the sky above it; only the band just over (and under) the horizon.
 		float dark = 1.0 - smoothstep(0.08 * energy, 0.3 * energy, lum);

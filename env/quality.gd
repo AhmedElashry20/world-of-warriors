@@ -305,6 +305,10 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 	if env:
 		# (Forward+ blooms from Medium up: its glow costs little there.)
 		env.glow_enabled = (t["glow"] or (is_rich and level >= MEDIUM)) and not "glow" in off
+		if env.sky and env.sky.sky_material is ShaderMaterial:
+			var sky_material := env.sky.sky_material as ShaderMaterial
+			if sky_material.shader and sky_material.shader.resource_path == "res://env/hazy_sky.gdshader":
+				sky_material.set_shader_parameter("simple_clouds", level == LOW)
 		apply_rich(level, env, is_rich)
 	if haze:
 		haze.visible = t["haze"] and not "haze" in off
