@@ -18,6 +18,7 @@
 - رسائل الـ commit من غير أي توقيع أو اسم أداة.
 
 ## شغال على إيه دلوقتي
+- unreal-trial · قياس زمن الإطار والتحقق من قابلية مقارنة نسختي أندرويد.
 - unreal-trial · بانتظار قياس فعلي على جهاز أندرويد.
 - **Lead:** أداء الإعدادات المنخفضة (الرسم والمعالج). الملفات: `scenes/maps/city_map.gd`، `scenes/maps/map_kit.gd`، `scenes/range/car_model.gd`، `scenes/range/nimr_model.gd`.
 - **ChatGPT:** (اكتب هنا)
