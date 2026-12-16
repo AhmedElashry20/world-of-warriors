@@ -6,8 +6,10 @@ extends MultiMeshInstance3D
 ## its parts, its animation: 99 of them stopped a phone) and shows them here instead, as PUBG's far
 ## players are. Presentation only: hits are the server's, on the real bodies.
 
-## Colours of each team's figures (their uniforms' main tones), and of the gun.
-const TEAM_COLOURS := [Color(0.42, 0.4, 0.3), Color(0.3, 0.32, 0.26)]
+## Each team's tint over the figure's own colours (the uniform's grey olive, measured off the real
+## soldier at the swap distance): team 0 as the soldiers are dressed, team 1 the darker grey that
+## NimrModel.TEAM_TINT gives the other side in a team match.
+const TEAM_COLOURS := [Color(1.0, 1.0, 1.0), Color(0.62, 0.62, 0.64)]
 const MAX := 128
 
 
@@ -43,8 +45,9 @@ func show_bodies(bodies: Array) -> void:
 	mm.visible_instance_count = n
 
 
-## The figure, feet at the origin, facing -Z, 1.8 m tall; white where the instance's colour shows
-## (the uniform), darker for the vest, helmet, boots, skin and the gun.
+## The figure, feet at the origin, facing -Z, 1.8 m tall, in the real soldier's colours as seen from
+## 35 m (the swap on low: Quality.crowd_from): grey olive uniform, a little lighter vest and helmet,
+## the face under its olive mask, brown boots, the black gun.
 static func _figure() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -55,18 +58,19 @@ static func _figure() -> ArrayMesh:
 	# (Both sides, each face with its own outward normal: right whichever way its corners run.)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	st.set_material(mat)
-	var cloth := Color.WHITE
-	var dark := Color(0.55, 0.55, 0.52)
-	var skin := Color(0.62, 0.48, 0.38)
-	var black := Color(0.12, 0.12, 0.12)
+	var cloth := Color8(57, 56, 47)
+	var dark := Color8(63, 62, 54)
+	var skin := Color8(52, 54, 44)
+	var boots := Color8(60, 51, 41)
+	var black := Color8(20, 20, 20)
 	# Legs and boots.
 	for side: float in [-0.11, 0.11]:
 		_box(st, Vector3(side, 0.47, 0.0), Vector3(0.13, 0.82, 0.16), cloth)
-		_box(st, Vector3(side, 0.06, -0.03), Vector3(0.14, 0.12, 0.26), black)
+		_box(st, Vector3(side, 0.06, -0.03), Vector3(0.14, 0.12, 0.26), boots)
 	# Body, the vest over it, the belt.
 	_box(st, Vector3(0.0, 1.17, 0.0), Vector3(0.40, 0.58, 0.24), cloth)
 	_box(st, Vector3(0.0, 1.2, 0.0), Vector3(0.43, 0.42, 0.28), dark)
-	_box(st, Vector3(0.0, 0.9, 0.0), Vector3(0.41, 0.06, 0.25), black)
+	_box(st, Vector3(0.0, 0.9, 0.0), Vector3(0.41, 0.06, 0.25), dark)
 	# Head, the face and the helmet.
 	_box(st, Vector3(0.0, 1.6, 0.0), Vector3(0.19, 0.22, 0.21), skin)
 	_box(st, Vector3(0.0, 1.71, 0.01), Vector3(0.25, 0.12, 0.27), dark)
