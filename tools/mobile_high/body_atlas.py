@@ -3,6 +3,52 @@ import bpy, numpy as np, sys,json,argparse
 from pathlib import Path
 SLOTS=['Mark_Kitel_1','Mark_Pants_1','Mark_HeadMasked','Mark_Helmet1',
        'Mark_Plate_1','Mark_Gloves_1','Mark_Pouches_1','Mark_Boots_2']
+def collect_body():
+    # The runtime constructs NimrBody. The FBX can have separate skinned objects.
+    import bmesh
+    parts=[]
+    for ob in list(bpy.context.scene.objects):
+        if ob.type!='MESH':continue
+        mesh=ob.data=ob.data.copy()
+        selected={i for i,m in enumerate(mesh.materials) if m and m.name in SLOTS}
+        if not selected:continue
+        bm=bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index not in selected],context='FACES')
+        if not bm.faces:
+            bm.free()
+            continue
+        bm.to_mesh(mesh)
+        bm.free()
+        if not mesh.uv_layers.active:raise ValueError('Missing body UVs')
+        for layer in list(mesh.uv_layers):
+            if layer.name!=mesh.uv_layers.active.name:mesh.uv_layers.remove(layer)
+        mesh.uv_layers.active.name="BodyUV"
+        parts.append(ob)
+    if not parts:raise ValueError("No matching body parts")
+    rigs={o.find_armature() for o in parts}
+    if len(rigs)!=1:raise ValueError("Body uses multiple rigs")
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts:o.select_set(True)
+    obj=bpy.context.view_layer.objects.active=parts[0]
+    if len(parts)>1:bpy.ops.object.join()
+    mesh=obj.data
+    names=[mesh.materials[f.material_index].name for f in mesh.polygons]
+    if set(names)!=set(SLOTS):raise ValueError('Missing slots '+str(set(SLOTS)-set(names)))
+    mats={m.name:m for m in mesh.materials if m}
+    mesh.materials.clear()
+    for name in SLOTS:mesh.materials.append(mats[name])
+    for face,name in zip(mesh.polygons,names):face.material_index=SLOTS.index(name)
+    obj.name="BodyTrial"
+    return obj
+
+def export_body(obj,path):
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    if obj.find_armature():obj.find_armature().select_set(True)
+    status=bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_format='GLB',export_animations=False,export_all_influences=True)
+    if 'FINISHED' not in status:raise RuntimeError('GLB export failed')
+
 def build(obj,dest,n,team,overrides,fixture):
     mesh=obj.data
     if len(mesh.materials)!=8 or {m.name for m in mesh.materials}!=set(SLOTS):
@@ -12,6 +58,7 @@ def build(obj,dest,n,team,overrides,fixture):
     canvas=np.zeros((2*n,4*n,4),dtype=np.float32)
     pad=max(2,n//64)
     side=n-2*pad
+    original=[]
     for i,key in enumerate(SLOTS):
         stem='Mark_Head' if key=='Mark_HeadMasked' else key
         if fixture:
@@ -32,11 +79,24 @@ def build(obj,dest,n,team,overrides,fixture):
             cloth=i<2 and key in overrides
             tint=[(.74,.68,.58),(1,1,1)] if cloth else [(1.06,.98,.78),(.58,.57,.56)]
             tile[:,:,:3]*=tint[team]
+        # Export a matched eight-material baseline, with identical tint and lighting.
+        image=bpy.data.images.new(key+'_comparison',side,side)
+        image.pixels.foreach_set(tile.ravel())
+        image.update()
+        mat=bpy.data.materials.new(key+'_comparison')
+        mat.use_nodes=True
+        node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+        node.image=image
+        mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+        original.append(mat)
         x=(i%4)*n;y=(i//4)*n
         canvas[y:y+n,x:x+n]=np.pad(tile,((pad,pad),(pad,pad),(0,0)),mode='edge')
+    indices=[SLOTS.index(mesh.materials[f.material_index].name) for f in mesh.polygons]
+    for i,m in enumerate(list(mesh.materials)):mesh.materials[i]=original[SLOTS.index(m.name)]
+    export_body(obj,dest/'before.glb')
     uv=mesh.uv_layers.active.data
     for face in mesh.polygons:
-        i=SLOTS.index(mesh.materials[face.material_index].name)
+        i=indices[face.index]
         for j in face.loop_indices:
             u,v=uv[j].uv
             if not (-.0001<=u<=1.0001 and -.0001<=v<=1.0001):
@@ -45,6 +105,7 @@ def build(obj,dest,n,team,overrides,fixture):
         face.material_index=0
     tex=bpy.data.images.new('BodyAtlas',4*n,2*n)
     tex.pixels.foreach_set(canvas.ravel())
+    tex.update()
     tex.filepath_raw=str(dest/'body.png')
     tex.file_format='PNG'
     tex.save()
@@ -79,11 +140,8 @@ if __name__=='__main__':
         path=root/'assets/characters/nimr/nimr.fbx'
         if not path.exists() or path.stat().st_size<256:raise ValueError('Fetch the licensed FBX with Git LFS')
         bpy.ops.import_scene.fbx(filepath=str(path))
-        obj=next(o for o in bpy.context.scene.objects if o.type=='MESH' and 'NimrBody' in o.name)
+        obj=collect_body()
     overrides=json.loads(args.overrides.read_text()) if args.overrides else {}
     out.mkdir(parents=True,exist_ok=False)
     build(obj,out,64 if args.fixture else 1024,args.team,overrides,args.fixture)
-    bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
-    if obj.find_armature():obj.find_armature().select_set(True)
-    bpy.ops.export_scene.gltf(filepath=str(out/'body.glb'),use_selection=True,export_format='GLB')
+    export_body(obj,out/'body.glb')
