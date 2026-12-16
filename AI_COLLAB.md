@@ -18,6 +18,7 @@
 - رسائل الـ commit من غير أي توقيع أو اسم أداة.
 
 ## شغال على إيه دلوقتي
+- mobile-high-lab · أطلس الجسم في Blender ثم اختبارات إضاءة High وكاميرا الهبوط وتحسين المدينة. لا تغيير في Low أو ملفات المطور الآخر.
 - **Lead:** أداء الإعدادات المنخفضة (الرسم والمعالج). الملفات: `scenes/maps/city_map.gd`، `scenes/maps/map_kit.gd`، `scenes/range/car_model.gd`، `scenes/range/nimr_model.gd`.
 - **ChatGPT:** (اكتب هنا)
 
