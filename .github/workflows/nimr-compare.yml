@@ -17,9 +17,9 @@ jobs:
           sparse-checkout: |
             tools/mobile_high
             assets/characters/nimr
-      - name: Fetch only body and diffuse maps
-        run: |
-          git lfs pull --include="assets/characters/nimr/nimr.fbx,assets/characters/nimr/textures/Mark_Kitel_1_albedo.jpg,assets/characters/nimr/textures/Mark_Pants_1_albedo.jpg,assets/characters/nimr/textures/Mark_Head_albedo.jpg,assets/characters/nimr/textures/Mark_Helmet1_albedo.jpg,assets/characters/nimr/textures/Mark_Plate_1_albedo.jpg,assets/characters/nimr/textures/Mark_Gloves_1_albedo.jpg,assets/characters/nimr/textures/Mark_Pouches_1_albedo.jpg,assets/characters/nimr/textures/Mark_Boots_2_albedo.jpg"
+      - name: Verify original body and diffuse files against Git LFS
+        timeout-minutes: 2
+        run: python3 tools/mobile_high/fetch_body.py
       - name: Prepare graphics utilities
         run: |
           sudo apt-get update -q
