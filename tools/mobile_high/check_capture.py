@@ -23,6 +23,12 @@ for part in ('face','vest','boots'):
     foreground=changed(src,src[0,0])|changed(dst,dst[0,0])
     if foreground.mean()<.05:issues.append(part)
     report[part]=dict(pixels=int(foreground.sum()),mae=float(np.abs(src-dst)[foreground].mean()),over12=int(changed(src,dst).sum()))
+    if report[part]['mae']>7:issues.append('shading '+part)
+teams=read('units_10')
+red,green,blue=teams.transpose(2,0,1)
+report['team_pixels']=[int(((red-blue>30)&(red-green>18)).sum()),int(((blue-red>27)&(blue-green>12)).sum())]
+if min(report['team_pixels'])<300:issues.append('team colors')
+if stats['before_still']['draws']!=8 or stats['body_still']['draws']!=1:issues.append('draws')
 for clip in ['idle','run']:
     src=read(clip+'0')
     deltas=[int(changed(read(clip+str(i)),src).sum()) for i in range(1,8)]

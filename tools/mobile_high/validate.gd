@@ -8,6 +8,8 @@ var control := {}
 var textures := {}
 var meshes := {}
 var shader: Shader
+var poses: Array=[]
+var crowd: Array=[]
 var colors := [Color("ff6b55"), Color("51aaff")]
 
 func _initialize() -> void:
@@ -72,6 +74,12 @@ func measure(key: String) -> void:
 	var prim: Array[int]=[]
 	var t:=0
 	for i in 42:
+		if not crowd.is_empty():
+			for j in crowd.size():
+				var rig: Skeleton3D=crowd[j]
+				var pose: Array=poses[(i+j)%poses.size()]
+				for bone in pose.size():
+					rig.set_bone_pose(bone,pose[bone])
 		await RenderingServer.frame_post_draw
 		var now:=Time.get_ticks_usec()
 		if i>=12:
@@ -162,6 +170,11 @@ func run() -> void:
 			if j==0:anchor=point
 			target.set_bone_pose_position(hip,Vector3(anchor.x,point.y,anchor.z))
 			await snap(clip+str(j))
+			if clip=="run":
+				var pose: Array=[]
+				for bone in target.get_bone_count():
+					pose.append(target.get_bone_pose(bone))
+				poses.append(pose)
 			samples.append(str(target.get_bone_global_pose(target.find_bone("CC_Base_L_Foot")).origin))
 		stats[clip]=samples
 		flush_stats()
@@ -176,12 +189,14 @@ func run() -> void:
 			var unit:=model if j==0 else model.duplicate() as Node3D
 			if j>0:root.add_child(unit)
 			group.append(unit)
+			crowd.append(unit.find_children("*","Skeleton3D",true,false)[0])
 			unit.position=Vector3((j%cols-(cols-1)*0.5)*0.8,(floorf(float(j)/cols)-(rows-1)*0.5)*1.25,0)*box.size.y
 			var m: MeshInstance3D=unit.find_children("*","MeshInstance3D",true,false)[0]
 			m.set_instance_shader_parameter("team_color",colors[j%2])
 			if m.mesh.surface_get_material(0)!=shared:quit(7)
 		await measure("units_"+str(count))
 		await snap("units_"+str(count))
+		crowd.clear()
 		for unit in group:
 			if unit!=model:unit.free()
 	quit()

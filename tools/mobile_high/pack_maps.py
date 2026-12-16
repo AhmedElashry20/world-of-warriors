@@ -22,7 +22,7 @@ mipmaps/generate=true
 detect_3d/compress_to=0
 """)
 for channel in ('color','normal','orm'):
-    atlas=Image.new('RGBA' if channel=='orm' else 'RGB',(4096,2048))
+    atlas=Image.new('RGB',(4096,2048))
     for i,(slot,side) in enumerate(tiles.items()):
         stem=slot.replace('HeadMasked','Head')
         info=manifest.setdefault(slot,{})
@@ -44,7 +44,7 @@ for channel in ('color','normal','orm'):
             rough=255 if i==2 else 191 if i==7 else 204
             bands=[m.getchannel(0).resize(size) if m else Image.new('L',size,d)
                    for m,d in zip(maps,(255,rough,0))]
-            tile=Image.merge('RGBA',bands+[Image.new('L',size,255 if i in (0,1,4) else 0)])
+            tile=Image.merge('RGB',bands)
         save(tile.convert('RGB'),f'{slot}_{channel}')
         off=(1024-side)//2
         x=(np.arange(1024)-off)%side
