@@ -8351,9 +8351,14 @@ func _apply_graphics() -> void:
 		if high or _env.has_meta("city_base"):
 			CityHighProfile.apply(_env, _sun, sky_preset(), high)
 			(map as CityMap).set_haze(_env, _sun)
-			if time_of_day == "night":
+			if TimeOfDay.is_night(time_of_day):
 				var sheen := CityHighProfile.road_wet(time_of_day, TimeOfDay.wet_of(time_of_day), high)
-				(map as CityMap).set_wet(sheen, true)
+				var district := map as CityMap
+				district.set_wet(sheen, true)
+				if district._wet_glow:
+					var shader_path := "res://scenes/maps/wet_glow_high.gdshader" if high else "res://scenes/maps/wet_glow.gdshader"
+					district._wet_glow.shader = load(shader_path)
+					district._wet_glow.set_shader_parameter("strength", sheen)
 	# A city: seen to the city round it, the tier's distance its own buildings' full detail.
 	if map is CityMap and local_player and local_player.camera:
 		(map as CityMap).fit_view(local_player.camera)
