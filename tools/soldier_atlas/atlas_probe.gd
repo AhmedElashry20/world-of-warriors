@@ -37,8 +37,6 @@ func textures_for(prefix: String) -> ShaderMaterial:
             "width": image.get_width(), "height": image.get_height(),
             "bytes": image.get_data_size(), "compressed": image.is_compressed()
         }
-    material.set_shader_parameter("camo_map", load("res://packed_camo.png"))
-    material.set_shader_parameter("team_mask", load("res://team_mask.png"))
     return material
 
 
