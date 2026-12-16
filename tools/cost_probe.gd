@@ -138,6 +138,51 @@ func _video_memory() -> void:
 		_say("COST vram folder %.1f MB %s" % [int(folders[d]) / 1048576.0, d])
 	for r: Array in rows.slice(0, 40):
 		_say("COST vram %.1f MB %dx%d fmt %s %s" % [int(r[0]) / 1048576.0, r[1], r[2], r[3], r[4]])
+	# The meshes: vertices and indices (their levels of detail's too) by the node's name, its
+	# numbers cut off (a vertex reckoned at 40 bytes, an index at 4).
+	var mesh_seen := {}
+	var by := {}
+	var verts_all := 0
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = null
+		if n is MeshInstance3D:
+			mesh = (n as MeshInstance3D).mesh
+		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh:
+			mesh = (n as MultiMeshInstance3D).multimesh.mesh
+		if not mesh is ArrayMesh or mesh_seen.has(mesh):
+			continue
+		mesh_seen[mesh] = true
+		var bytes := 0
+		for k in mesh.get_surface_count():
+			var nv: int = mesh.surface_get_array_len(k)
+			verts_all += nv
+			bytes += nv * 40 + int(mesh.surface_get_array_index_len(k)) * 4
+		var key := String(n.name).rstrip("0123456789_-@").trim_prefix("@")
+		# (The city's own meshes have no names: by their first surface's look, and whether indexed.)
+		if key == "MeshInstance3D" and mesh.get_surface_count() > 0:
+			var m0 := (n as GeometryInstance3D).material_override
+			if m0 == null and n is MeshInstance3D:
+				m0 = (n as MeshInstance3D).get_active_material(0)
+			var look := ""
+			if m0 is ShaderMaterial and (m0 as ShaderMaterial).shader:
+				look = (m0 as ShaderMaterial).shader.resource_path.get_file()
+				var tex: Variant = (m0 as ShaderMaterial).get_shader_parameter("albedo_tex")
+				if tex is Texture2D:
+					look += " " + (tex as Texture2D).resource_path.get_file()
+			elif m0 is StandardMaterial3D:
+				look = "std " + ((m0 as StandardMaterial3D).albedo_texture.resource_path.get_file() if (m0 as StandardMaterial3D).albedo_texture else str((m0 as StandardMaterial3D).albedo_color))
+			var nv0: int = mesh.surface_get_array_len(0)
+			var ni0: int = mesh.surface_get_array_index_len(0)
+			key = "MI %s%s" % [look, " (indexed)" if ni0 > 0 and ni0 > nv0 * 1.2 else (" (not indexed)" if ni0 == 0 else "")]
+		by[key] = int(by.get(key, 0)) + bytes
+	var keys := by.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return int(by[a]) > int(by[b]))
+	var mtotal := 0
+	for k: String in keys:
+		mtotal += int(by[k])
+	_say("COST meshes: %d, %d vertices, about %.0f MB" % [mesh_seen.size(), verts_all, mtotal / 1048576.0])
+	for k: String in keys.slice(0, 25):
+		_say("COST vram mesh %.1f MB %s" % [int(by[k]) / 1048576.0, k])
 
 
 ## utime + stime of this process in clock ticks (100 a second), or -1 when /proc is not there.
