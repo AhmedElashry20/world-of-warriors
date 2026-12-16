@@ -126,6 +126,7 @@ def build(obj,dest,n,team,overrides,fixture):
         offset=(n-side)//2
         pixels=(np.arange(n)-offset)%side
         canvas[y:y+n,x:x+n]=tile[pixels[:,None],pixels[None,:]]
+    (dest/'tiles.json').write_text(json.dumps(dict(zip(SLOTS,sides))))
     print('Periodic atlas texels per repeat',sides)
     for i,m in enumerate(list(mesh.materials)):mesh.materials[i]=original[SLOTS.index(m.name)]
     export_body(obj,dest/'before.glb')
@@ -159,6 +160,7 @@ if __name__=='__main__':
     root=Path(__file__).resolve().parents[2]
     parser=argparse.ArgumentParser()
     parser.add_argument('out',type=Path)
+    parser.add_argument('--lod',action='store_true')
     parser.add_argument('--fixture',action='store_true')
     parser.add_argument('--team',type=int,choices=[-1,0,1],default=-1)
     parser.add_argument('--overrides',type=Path,help='JSON mapping of material names to absolute albedo paths')
@@ -180,3 +182,38 @@ if __name__=='__main__':
     out.mkdir(parents=True,exist_ok=False)
     build(obj,out,64 if args.fixture else 1024,args.team,overrides,args.fixture)
     export_body(obj,out/'body.glb')
+    if args.lod:
+        import bmesh
+        rows=[]
+        for level,target in enumerate((20000,8000,3000)):
+            copy=obj.copy()
+            copy.data=obj.data.copy()
+            bpy.context.scene.collection.objects.link(copy)
+            bpy.ops.object.select_all(action='DESELECT')
+            bpy.context.view_layer.objects.active=copy
+            copy.select_set(True)
+            mesh=copy.data
+            bm=bmesh.new()
+            bm.from_mesh(mesh)
+            bmesh.ops.triangulate(bm,faces=list(bm.faces))
+            bm.to_mesh(mesh)
+            bm.free()
+            mod=copy.modifiers.new("Budget",'DECIMATE')
+            mod.ratio=min(1,target/len(mesh.polygons))
+            mod.use_collapse_triangulate=True
+            bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            mesh=copy.data
+            bones={g.index for g in copy.vertex_groups if g.name in copy.find_armature().data.bones}
+            weights=[sum(g.weight for g in v.groups if g.group in bones) for v in mesh.vertices]
+            if min(weights)<.001:raise ValueError('Unbound vertices')
+            bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+            uvs=np.array([tuple(p.uv) for p in mesh.uv_layers.active.data])
+            assert np.isfinite(uvs).all() and uvs.min()>=0 and uvs.max()<=1
+            rows.append(dict(level=level,triangles=sum(len(f.vertices)-2 for f in mesh.polygons),
+                             vertices=len(weights),min_weight_sum=min(weights),max_weight_sum=max(weights),
+                             uv_loops=len(uvs),bone_groups=len(bones)))
+            print(rows[-1])
+            export_body(copy,out/f'lod{level}.glb')
+            bpy.data.objects.remove(copy,do_unlink=True)
+        (out/'geometry.json').write_text(json.dumps(rows,indent=2))

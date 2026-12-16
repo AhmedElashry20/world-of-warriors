@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [mobile-high-lab]
-    paths: ['.github/workflows/nimr-compare.yml', 'tools/mobile_high/body_atlas.py', 'tools/mobile_high/atlas_probe.gd']
+    paths: ['.github/workflows/nimr-compare.yml', 'tools/mobile_high/**']
 permissions:
   contents: read
 jobs:
@@ -17,28 +17,32 @@ jobs:
           sparse-checkout: |
             tools/mobile_high
             assets/characters/nimr
+            assets/characters/animations
+            scenes/range
       - name: Verify original body and diffuse files against Git LFS
         timeout-minutes: 2
         run: python3 tools/mobile_high/fetch_body.py
       - name: Prepare graphics utilities
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y blender python3-numpy xvfb xauth libgl1-mesa-dri
+          sudo apt-get install -y blender python3-numpy python3-pil mesa-vulkan-drivers xvfb xauth libgl1-mesa-dri
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
           unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
       - name: Compare identical views
         run: |
           export GODOT="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
           export LIBGL_ALWAYS_SOFTWARE=1
-          xvfb-run -a bash tools/mobile_high/compare_body.sh "$RUNNER_TEMP/nimr"
+          xvfb-run -a bash tools/mobile_high/validate.sh "$RUNNER_TEMP/nimr"
           cp tools/mobile_high/ATLAS.md "$RUNNER_TEMP/nimr/"
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: nimr-comparison
           retention-days: 7
           if-no-files-found: error
           path: |
-            ${{ runner.temp }}/nimr/before.png
-            ${{ runner.temp }}/nimr/body.png
-            ${{ runner.temp }}/nimr/draws.json
+            ${{ runner.temp }}/nimr/*.png
+            ${{ runner.temp }}/nimr/*.json
+            ${{ runner.temp }}/nimr/*.txt
             ${{ runner.temp }}/nimr/ATLAS.md
+            !${{ runner.temp }}/nimr/body.png

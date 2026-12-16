@@ -1,0 +1,14 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D color_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_map : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D orm_map : filter_linear_mipmap, repeat_enable;
+instance uniform vec4 team_color : source_color = vec4(1.0);
+void fragment() {
+    vec4 orm = texture(orm_map, UV);
+    ALBEDO = texture(color_map, UV).rgb * mix(vec3(1.0), team_color.rgb, orm.a);
+    NORMAL_MAP = texture(normal_map, UV).rgb;
+    AO = orm.r;
+    ROUGHNESS = orm.g;
+    METALLIC = orm.b;
+}

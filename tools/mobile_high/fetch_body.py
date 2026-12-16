@@ -1,4 +1,4 @@
-"""Materialize nine public asset pointers in a disposable sparse checkout."""
+"""Materialize public asset pointers in a disposable sparse checkout."""
 import concurrent.futures
 import hashlib
 import os
@@ -9,16 +9,22 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAMES = ['Kitel_1','Pants_1','Head','Helmet1','Plate_1','Gloves_1','Pouches_1','Boots_2']
 FILES = ['nimr.fbx'] + [f'textures/Mark_{key}_albedo.jpg' for key in NAMES]
+for key in NAMES:
+    for kind in ['normal','roughness','ao','metallic']:
+        name=f'textures/Mark_{key}_{kind}.jpg'
+        if (ROOT/'assets/characters/nimr'/name).is_file(): FILES.append(name)
+FILES += ['../animations/m_idle_neutral_01.fbx','../animations/m_run_neutral_01.fbx']
 SOURCE = 'https://media.githubusercontent.com/media/AhmedElashry20/world-of-warriors/'
 
 def verified(payload, size, digest):
     return len(payload)==size and hashlib.sha256(payload).hexdigest()==digest
 
 def read_asset(name, revision):
-    file = ROOT/'assets/characters/nimr'/name
+    file = (ROOT/'assets/characters/nimr'/name).resolve()
     pointer = file.read_bytes()
     match = re.fullmatch(rb'version https://git-lfs.github.com/spec/v1\s+oid sha256:([0-9a-f]{64})\s+size (\d+)\s*',pointer)
     if not match:
+        if pointer.startswith(b'Kaydara FBX Binary'):return file,pointer
         raise ValueError(f'{name}: expected an unmodified source pointer')
     size = int(match[2])
     if not 0<size<=16000000:
