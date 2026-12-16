@@ -11,8 +11,9 @@ const OLIVE := Color(0.27, 0.3, 0.2)
 
 
 ## Adds the gun to `car` with its head at `pivot` (in the car's space); returns the turning head.
-## Drawn as one mesh a material for what does not turn (the post) and one for the head (built
-## from about 20 shapes, each a draw call and a shadow caster: 20 draw calls a technical, 4 now).
+## Drawn as one mesh for what does not turn (the post) and one for the head (built from about 20
+## shapes, each a draw call and a shadow caster: 20 draw calls a technical, then 4 as one surface a
+## material; 2 now, the parts' colours painted on their vertices, _merge_painted).
 static var _joined := {}
 
 
@@ -23,7 +24,7 @@ static func build(car: Node3D, pivot: Vector3, rockets: bool) -> Node3D:
 		var head := _build_parts(holder, pivot, rockets)
 		# (The post in the car's space; the head's parts in the head's, which turns.)
 		head.get_parent().remove_child(head)
-		_joined[key] = [MapKit.merge_nodes(holder), MapKit.merge_nodes(head)]
+		_joined[key] = [_merge_painted(holder), _merge_painted(head)]
 		holder.free()
 		head.free()
 	var post := MeshInstance3D.new()
@@ -114,3 +115,48 @@ static func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
 	c.height = h
 	c.radial_segments = 12
 	return c
+
+
+## The parts under `root` as one surface: each part's material's colour on its vertices, one
+## material for them all (the gun's three paints were three draw calls and three shadow casters a
+## technical: four technicals down Al-Batha drew 20 for their guns, Dec 16). Metal and the olive
+## box share one metallic and roughness, between theirs.
+static var _painted: StandardMaterial3D
+static func _merge_painted(root: Node3D) -> ArrayMesh:
+	if _painted == null:
+		_painted = StandardMaterial3D.new()
+		_painted.vertex_color_use_as_albedo = true
+		# (The colours as the materials had them: in sRGB.)
+		_painted.vertex_color_is_srgb = true
+		_painted.metallic = 0.5
+		_painted.roughness = 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != root and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var mat := mi.material_override as StandardMaterial3D
+		var col := mat.albedo_color if mat else Color.WHITE
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var order: PackedInt32Array = idx
+			if order.is_empty():
+				order.resize(v.size())
+				for i in v.size():
+					order[i] = i
+			for i in order:
+				st.set_color(col)
+				st.set_normal((xf.basis * nr[i]).normalized())
+				st.add_vertex(xf * v[i])
+	st.index()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, _painted)
+	return mesh
