@@ -8378,10 +8378,22 @@ static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool) ->
 	return 60
 
 
+const CityHighProfile = preload("res://env/city_high.gd")
+
+
 func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	if map is CityMap and _env and OS.has_feature("mobile"):
+		var high := Settings.graphics == Quality.HIGH
+		if high or _env.has_meta("city_base"):
+			var district := map as CityMap
+			CityHighProfile.apply(_env, _sun, sky_preset(), high)
+			district.set_haze(_env, _sun)
+			if TimeOfDay.is_night(time_of_day):
+				var wetness := CityHighProfile.road_wet(time_of_day, TimeOfDay.wet_of(time_of_day), high)
+				district.set_high_sheen(wetness, high)
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
 		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics)

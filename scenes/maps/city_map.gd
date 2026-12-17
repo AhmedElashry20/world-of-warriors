@@ -4190,6 +4190,19 @@ func set_wet(w: float, at_night: bool) -> void:
 	_wet_glow.set_shader_parameter("strength", strength)
 
 
+## Reuse the night batches across tier changes. Hide dry batches to avoid transparent draws.
+func set_high_sheen(w: float, high: bool) -> void:
+	set_wet(w, true)
+	if _wet_glow == null:
+		return
+	var path := "res://scenes/maps/wet_glow_high.gdshader" if high else "res://scenes/maps/wet_glow.gdshader"
+	_wet_glow.shader = load(path)
+	_wet_glow.set_shader_parameter("strength", w)
+	for child in get_children():
+		if child is MultiMeshInstance3D and child.name.begins_with("WetGlow_"):
+			child.visible = w > 0.0
+
+
 ## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
 ## street; by day all of it is off.
 func set_night(on: bool) -> void:

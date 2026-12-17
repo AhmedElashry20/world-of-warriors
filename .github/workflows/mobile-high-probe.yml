@@ -1,0 +1,32 @@
+name: Mobile High street fixture
+on:
+  push:
+    branches: [chatgpt/high-preset]
+    paths: ['tools/high_probe/**', '.github/workflows/mobile-high-probe.yml', 'env/city_high.gd', 'scenes/maps/wet_glow_high.gdshader']
+permissions:
+  contents: read
+jobs:
+  street:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            env
+            scenes/maps
+            tools/high_probe
+      - name: Render fixed views in Compatibility
+        run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+          export GODOT="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a bash tools/high_probe/run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: high-street
+          path: ${{ env.SHOTS }}
+          if-no-files-found: error
+          retention-days: 7
