@@ -32,6 +32,8 @@ func _run() -> void:
 	r.set("physics_usec", 0)
 	NetPlayer.phys_cb_usec = 0
 	NetPlayer.slide_usec = 0
+	NetPlayer.still_steps = 0
+	NetPlayer.bot_steps = 0
 	RigCopy.spent_usec = 0
 	RigCopy.copies = 0
 	var sums := {"process": 0.0, "physics": 0.0, "draws": 0.0, "objects": 0.0, "prims": 0.0}
@@ -76,6 +78,7 @@ func _run() -> void:
 	_say("COST physics server: %d active objects, %d collision pairs, %d islands" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS),
 		Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
 	_say("COST bodies: move_and_slide %.2f ms a tick" % (NetPlayer.slide_usec / 1000.0 / ticks))
+	_say("COST bots standing still, no slide: %d of %d steps" % [NetPlayer.still_steps, NetPlayer.bot_steps])
 	_say("COST NIMR bone copies: %.2f ms a frame (%d copies, %.3f ms each)" % [RigCopy.spent_usec / 1000.0 / maxf(frames, 1.0), RigCopy.copies, RigCopy.spent_usec / 1000.0 / maxf(RigCopy.copies, 1.0)])
 	_say("COST soldiers' clips advanced: %.2f ms a frame" % (SoldierModel.anim_usec / 1000.0 / maxf(frames, 1.0)))
 	_say("COST scripts, ms a frame: %s" % FrameCost.report(frames))

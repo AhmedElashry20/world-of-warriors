@@ -104,3 +104,15 @@ func test_cpu_lines_split_the_processor_time() -> void:
 	cpu["draw_gpu"] = 7788625255901.9
 	check(not PerfScan.cpu_lines(cpu)[0].contains("7788"), "a phone without GPU timers shows a dash, not garbage")
 	check(PerfScan.gpu_text(-1.0) == "—" and PerfScan.gpu_text(3.0) == "3.0", "the chip's time or a dash")
+
+
+## A bot standing still on the ground skips move_and_slide, but not every STILL_CHECK-th step, and
+## never a player, a jump, a slide or one in the air.
+func test_still_bot_skips_its_slide() -> void:
+	check(NetPlayer.may_skip_slide(true, true, Vector3.ZERO, false, 3), "a still bot skips")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3.ZERO, false, NetPlayer.STILL_CHECK), "but slides every STILL_CHECK steps")
+	check(not NetPlayer.may_skip_slide(false, true, Vector3.ZERO, false, 3), "a player never skips")
+	check(not NetPlayer.may_skip_slide(true, false, Vector3.ZERO, false, 3), "nor a bot in the air")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3(0, 4.5, 0), false, 3), "nor one jumping")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3(1, 0, 0), false, 3), "nor one walking")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3.ZERO, true, 3), "nor one sliding")

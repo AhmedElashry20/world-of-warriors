@@ -539,6 +539,23 @@ func _ready() -> void:
 
 ## Microseconds spent in move_and_slide, every body together (the cost probe's).
 static var slide_usec := 0
+## Bots' steps standing still on the ground that skipped move_and_slide, and all bots' steps (the
+## cost probe's).
+static var still_steps := 0
+static var bot_steps := 0
+## A bot standing still on the ground (velocity under STILL_SPEED, no slide) skips move_and_slide:
+## its floor tests, for a body that does not move, were a share of every bot's step (a match's bots
+## are mostly holding a spot, looting or aiming). Every STILL_CHECK still steps it slides anyway,
+## so a floor taken away under it is still found.
+const STILL_SPEED := 0.05
+const STILL_CHECK := 8
+var _still := 0
+
+
+## Whether this step may skip move_and_slide: a bot (peer_id < 0: no player predicts it), on the
+## ground, barely moving, not sliding, and not due its every-STILL_CHECK slide.
+static func may_skip_slide(bot: bool, on_ground: bool, vel: Vector3, sliding: bool, still: int) -> bool:
+	return bot and on_ground and not sliding and vel.length_squared() < STILL_SPEED * STILL_SPEED and still % STILL_CHECK != 0
 
 
 ## move_and_slide over `dt` (it moves by the physics tick's time: a bot far from everyone, stepped
@@ -706,9 +723,16 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
 	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
-	var t_slide := Time.get_ticks_usec()
-	_slide(dt)
-	slide_usec += Time.get_ticks_usec() - t_slide
+	if peer_id < 0:
+		bot_steps += 1
+	_still = _still + 1 if grounded and Vector2(velocity.x, velocity.z).length_squared() < STILL_SPEED * STILL_SPEED else 0
+	if may_skip_slide(peer_id < 0, grounded, Vector3(velocity.x, maxf(velocity.y, 0.0), velocity.z), slide_left > 0.0, _still):
+		still_steps += 1
+		velocity = Vector3.ZERO
+	else:
+		var t_slide := Time.get_ticks_usec()
+		_slide(dt)
+		slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	if landed_at > 0.0:
