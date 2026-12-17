@@ -136,29 +136,64 @@ static func lit(col: Color, dark: float) -> Color:
 	return Color(col.r * light.r, col.g * light.g, col.b * light.b, col.a)
 
 
-## Shared additive star texture for muzzle flashes, generated once.
-static func flash_material() -> StandardMaterial3D:
-	if _flash_mat:
-		return _flash_mat
+## Shared additive muzzle flash, generated once: FLASH_KINDS ragged bursts, one picked per shot
+## (flash_material(-1) a random one). Each is a small hot core, yellow-white, inside uneven orange
+## prongs of different lengths broken up by noise, as a filmed flash is from behind the gun. (Until
+## Dec 17 it was one even six-point star tinted near white: a drawn star, the same every shot.)
+const FLASH_KINDS := 4
+static var _flash_mats: Array[StandardMaterial3D] = []
+
+
+static func flash_material(kind := 0) -> StandardMaterial3D:
+	if _flash_mats.is_empty():
+		for k in FLASH_KINDS:
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = ImageTexture.create_from_image(flash_image(k))
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			# Laid over, not added: added onto a sunlit wall or sand a flash came out white, the
+			# orange lost; laid over, its colour holds by day, and at night it is still the brightest.
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(1.25, 1.12, 1.0)
+			_flash_mats.append(m)
+		_flash_mat = _flash_mats[0]
+	return _flash_mats[randi() % FLASH_KINDS if kind < 0 else kind % FLASH_KINDS]
+
+
+## One burst's picture (64 px): `kind` picks its prongs.
+static func flash_image(kind: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 * (kind + 1)
+	var prongs: Array[Vector3] = []  # angle, length, width
+	var count := 4 + kind % 3
+	var start := rng.randf() * TAU
+	for i in count:
+		var a := start + TAU * (float(i) + rng.randf_range(-0.22, 0.22)) / count
+		prongs.append(Vector3(a, rng.randf_range(0.3, 0.6), rng.randf_range(0.3, 0.55)))
+	var n := FastNoiseLite.new()
+	n.seed = 31 + kind
+	n.frequency = 0.09
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var hot := Color(1.0, 0.93, 0.6)
+	var warm := Color(1.0, 0.5, 0.12)
 	for y in 64:
 		for x in 64:
 			var p := Vector2(x - 31.5, y - 31.5) / 31.5
 			var r := p.length()
 			var a := atan2(p.y, p.x)
-			var star := pow(absf(cos(a * 3.0)), 8.0) * (1.0 - r) + (1.0 - smoothstep(0.0, 0.45, r))
-			var v := clampf(star, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1.0, 0.78 + 0.2 * v, 0.45 + 0.5 * v * v, v))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
-	m.albedo_color = Color(2.5, 2.0, 1.6)
-	m.no_depth_test = false
-	_flash_mat = m
-	return m
+			var reach := 0.34
+			for pr in prongs:
+				var d := absf(wrapf(a - pr.x, -PI, PI))
+				reach += pr.y * exp(-pow(d / pr.z, 2.0))
+			reach = minf(reach * (0.85 + 0.3 * n.get_noise_2d(a * 9.0, r * 30.0)), 0.98)
+			var v := clampf(1.0 - r / reach, 0.0, 1.0)
+			v = pow(v, 1.4) * (0.8 + 0.3 * n.get_noise_2d(x * 1.7, y * 1.7))
+			var core := 1.0 - smoothstep(0.05, 0.3, r)
+			v = clampf(maxf(v, core), 0.0, 1.0)
+			var c := warm.lerp(hot, clampf(core + v * v * 0.6, 0.0, 1.0))
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, clampf(v * 2.4, 0.0, 1.0)))
+	return img
 
 
 func _ready() -> void:
@@ -1087,6 +1122,7 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	var look := (cam.global_position - at).normalized() if cam else -facing
 	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	m.material_override = flash_material(-1)
 	# (Bigger at night: the flash stands out of the dark.)
 	m.scale = Vector3.ONE * lerpf(1.0, 1.6, darkness)
 	_flashes.append([m, 0.05])
