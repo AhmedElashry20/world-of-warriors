@@ -7957,7 +7957,8 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	# On the phones' tiers the far squares as pictures: one draw call a square for both models,
 	# against 3 or 4 a model (the owner's video of GTA 6's far trees, Dec 15). The same squares
 	# either way, each shown one way at a time: never more draws than the palms themselves.
-	if _gfx_level() <= Quality.MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
+	# Resolve the tier at runtime: command-line tests load CityMap before autoloads.
+	if _gfx_level() <= load("res://env/quality.gd").MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
 		var squares := _squares_for(cell, reach)
 		var switch := PALM_CARDS_FROM + squares.x * 0.71
 		if switch < squares.y:
