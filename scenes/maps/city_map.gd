@@ -441,6 +441,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		props.merge(load("res://scenes/maps/styles/gulf_corniche.gd").dress(self))
 		_build_lap("gulf_corniche")
 	_shop_signs()
+	_prepare_night_shops()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
 	if data.get("grown", false) and not server_only:
@@ -4199,19 +4200,26 @@ var _night_shops: NightShops
 func _refresh_shop_quality() -> void:
 	if _night_shops != null:
 		var settings := get_node_or_null("/root/Settings")
-		_night_shops.set_high(settings != null and settings.get("graphics") == Quality.HIGH)
+		_night_shops.set_high(settings != null and settings.get("graphics") == load("res://env/quality.gd").HIGH)
+
+
+func _prepare_night_shops() -> void:
+	if server_only or city not in NightShops.ROADS or _night_shops != null or not is_inside_tree():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	_night_shops = NightShops.new()
+	_night_shops.visible = false
+	add_child(_night_shops)
+	_night_shops.build(NightShops.fronts(data, city), false)
+	var settings := get_node_or_null("/root/Settings")
+	if settings and settings.has_signal("changed"):
+		settings.connect("changed", _refresh_shop_quality)
+	_refresh_shop_quality()
 
 
 func set_night(on: bool) -> void:
 	night = on
-	if on and not server_only and city in NightShops.ROADS and _night_shops == null and is_inside_tree():
-		_night_shops = NightShops.new()
-		add_child(_night_shops)
-		_night_shops.build(NightShops.fronts(data,city),false)
-		var settings := get_node_or_null("/root/Settings")
-		if settings and settings.has_signal("changed"):
-			settings.connect("changed",_refresh_shop_quality)
-		_refresh_shop_quality()
 	if _night_shops:
 		_night_shops.visible = on
 	if _lit_windows:
@@ -7964,7 +7972,8 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	# On the phones' tiers the far squares as pictures: one draw call a square for both models,
 	# against 3 or 4 a model (the owner's video of GTA 6's far trees, Dec 15). The same squares
 	# either way, each shown one way at a time: never more draws than the palms themselves.
-	if _gfx_level() <= Quality.MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
+	# Resolve the tier at runtime: command-line tests load CityMap before autoloads.
+	if _gfx_level() <= load("res://env/quality.gd").MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
 		var squares := _squares_for(cell, reach)
 		var switch := PALM_CARDS_FROM + squares.x * 0.71
 		if switch < squares.y:

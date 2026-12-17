@@ -5,7 +5,7 @@ const WORDS := ["مخبز", "عصائر", "عطارة", "خياطة"]
 const COLORS := [Color("ff8354"),Color("49ecdc"),Color("ff75be"),Color("92baff")]
 const LIGHT := preload("res://scenes/maps/shop_light.gdshader")
 var reflection: MeshInstance3D
-var atlas: SubViewport
+var atlas: ImageTexture
 
 static func point(pair: Array) -> Vector2:
 	return Vector2(pair[0],pair[1])
@@ -53,16 +53,19 @@ static func fronts(data: Dictionary, city: String) -> Array:
 func build(rows: Array, high: bool) -> void:
 	if rows.is_empty():
 		return
-	atlas = SubViewport.new()
-	atlas.size = Vector2i(512,512)
-	atlas.disable_3d = true
-	atlas.transparent_bg = true
-	atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(atlas)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(512,512)
+	viewport.disable_3d = true
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(viewport)
 	var font := load("res://assets/fonts/IBMPlexSansArabic-Regular.ttf") as Font
 	for i in WORDS.size():
 		var label := Label.new()
 		label.text = WORDS[i]
+		# The atlas grid has a physical left edge even when the HUD is RTL.
+		# Only the text should be mirrored by the locale, never the rectangle.
+		label.layout_direction = Control.LAYOUT_DIRECTION_LTR
 		label.language = "ar"
 		label.text_direction = Control.TEXT_DIRECTION_RTL
 		label.add_theme_font_override("font",font)
@@ -71,7 +74,7 @@ func build(rows: Array, high: bool) -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.position.y = i*128
 		label.size = Vector2(512,128)
-		atlas.add_child(label)
+		viewport.add_child(label)
 	for mode in 3:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -99,7 +102,6 @@ func build(rows: Array, high: bool) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = LIGHT
 		mat.set_shader_parameter("layer",mode)
-		mat.set_shader_parameter("letters",atlas.get_texture())
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = mat
@@ -108,6 +110,23 @@ func build(rows: Array, high: bool) -> void:
 		if mode == 2:
 			reflection = mi
 	set_high(high)
+	# UPDATE_ONCE renders even with the parent hidden. Share a single snapshot
+	# across the layers and release the canvas, font labels and render target.
+	RenderingServer.frame_post_draw.connect(_freeze_atlas.bind(viewport), CONNECT_ONE_SHOT)
+
+
+func _freeze_atlas(viewport: SubViewport) -> void:
+	if not is_instance_valid(viewport) or not viewport.is_inside_tree():
+		return
+	var image := viewport.get_texture().get_image()
+	viewport.queue_free()
+	if image == null or image.is_empty() or not image.get_used_rect().has_area():
+		push_error("Empty shop sign atlas")
+		return
+	atlas = ImageTexture.create_from_image(image)
+	for child in get_children():
+		if child is MeshInstance3D:
+			(child.material_override as ShaderMaterial).set_shader_parameter("letters", atlas)
 
 
 func set_high(high: bool) -> void:

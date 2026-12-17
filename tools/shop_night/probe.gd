@@ -18,6 +18,7 @@ func block(pos: Vector3, size: Vector3, tint: Color, yaw: float) -> void:
 	scene.add_child(box)
 
 func run() -> void:
+	TranslationServer.set_locale("ar")
 	for city: String in Shops.ROADS:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/"+city+".json"))
 		var rows := Shops.fronts(data,city)
@@ -60,8 +61,23 @@ func run() -> void:
 			var pos := f+v*8.25
 			block(Vector3(pos.x,0.07,pos.y),Vector3(6.95,0.14,2.5),Color("aa9982"),atan2(v.x,v.y))
 		var lights := Shops.new()
+		lights.visible = false
 		scene.add_child(lights)
 		lights.build(rows,false)
+		for frame in 3:
+			await RenderingServer.frame_post_draw
+		if lights.atlas == null or lights.get_child_count() != 3:
+			push_error("Missing baked text or retained viewport")
+			quit(3)
+			return
+		var baked := lights.atlas
+		var image := baked.get_image()
+		for row in Shops.WORDS.size():
+			var ink := image.get_region(Rect2i(0, row * 128, 512, 128)).get_used_rect()
+			if ink.size.x < 60 or absf(ink.get_center().x - 256) > 40:
+				push_error("Missing or off-centre Arabic row %d" % row)
+				quit(5)
+				return
 		for dark in [false,true]:
 			sun.light_energy = 0.10 if dark else 1.0
 			env.ambient_light_energy = 0.23 if dark else 0.65
@@ -88,6 +104,11 @@ func run() -> void:
 				if counts[0] <= 0 or counts[1]-counts[0] != ((3 if high else 2) if dark else 0):
 					quit(2)
 					return
+		for layer in lights.get_children():
+			if layer.material_override.get_shader_parameter("letters") != baked:
+				push_error("Shop layers did not retain the shared texture")
+				quit(4)
+				return
 		scene.queue_free()
 		await process_frame
 	print("SHOP PASS")
