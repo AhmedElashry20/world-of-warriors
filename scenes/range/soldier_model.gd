@@ -458,7 +458,22 @@ var _anim_owed := 0.0
 static var anim_usec := 0
 
 
+## Set before set_seated by a still body that never moves on its seat (PlaneHold's riders): once
+## posed, its seated clip and its skeleton's modifiers (the copy onto NIMR among them) stop, the
+## pose kept. 14 riders posed every frame for a pose that did not change: in the hold the owner's
+## phone spent 28.9 ms a frame in its process step against 3 ms of the game's own scripts (v28,
+## Dec 17).
+var hold_still := false
+var _still_frames := 0
+
+
 func _process(delta: float) -> void:
+	if hold_still and seated != "":
+		_still_frames += 1
+		if _still_frames == 4:
+			_player.pause()
+			_pose_by_turns(true)
+		return
 	if not _anim_lod or _tree == null or not _tree.active:
 		_pose_by_turns(false)
 		return

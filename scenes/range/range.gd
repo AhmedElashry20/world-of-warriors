@@ -2853,7 +2853,8 @@ func _send_outfits() -> void:
 		flat.append_array(Outfits.pack(p.outfit))
 	for id: int in _peers:
 		var ps: _Peer = _peers[id]
-		if ps != null and ps.player != null and id != multiplayer.get_unique_id():
+		# (Bots are kept among the peers under their own negative ids: no one on the line to tell.)
+		if id > 0 and ps != null and ps.player != null and id != multiplayer.get_unique_id():
 			_rpc_outfits.rpc_id(id, ids, flat)
 
 

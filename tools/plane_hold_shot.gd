@@ -33,19 +33,27 @@ func _run() -> void:
 	world.add_child(plane)
 	for i in 30:
 		await get_tree().process_frame
-	var hold := PlaneHold.new()
-	plane.add_child(hold)
-	await get_tree().process_frame
-	hold.show_riders(6, [], false)
+	if not "nohold" in args:
+		var hold := PlaneHold.new()
+		plane.add_child(hold)
+		await get_tree().process_frame
+		hold.show_riders(14, [], false)
 	var cam := Camera3D.new()
 	cam.fov = 75
 	world.add_child(cam)
 	cam.current = true
-	var eye := NetPlayer.plane_spot(0.0) + Vector3(0.0, 1.6, -1.0)
+	# (`front`: from the front of the hold, where the seated riders are.)
+	var eye := NetPlayer.plane_spot(0.0) + (Vector3(0.0, 1.5, -9.0) if "front" in args else Vector3(0.0, 1.6, -1.0))
 	cam.global_position = plane.to_global(eye)
 	cam.look_at(plane.to_global(eye + Vector3(0.0, -0.35, 6.0)))
 	for i in 20:
 		await get_tree().process_frame
+	# The process step's cost aboard (Performance's TIME_PROCESS, ms), over 120 frames.
+	var sum := 0.0
+	for i in 120:
+		await get_tree().process_frame
+		sum += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	print("HOLD PROCESS %.2f ms a frame (%d riders seated)" % [sum / 120.0, 14])
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(out)

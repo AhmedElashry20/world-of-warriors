@@ -35,6 +35,7 @@ func _ready() -> void:
 	_build_lights()
 	for i in mini(SITTERS_MAX, SEATS_PER_SIDE * 2):
 		var m := _soldier()
+		m.hold_still = true
 		m.set_seated("sit")
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var row := i / 2
