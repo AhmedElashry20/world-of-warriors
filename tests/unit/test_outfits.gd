@@ -119,3 +119,14 @@ func test_atlas_body_wears_the_outfit() -> void:
 	check(wear[NimrModel.ATLAS_PARTS.find("Mark_HeadMasked")] == 2.0, "the shemagh woven")
 	check(wear[NimrModel.ATLAS_PARTS.find("Mark_Plate_1")] == 0.0, "the plates as they come")
 	check(dressed == NimrModel.atlas_material(o) and dressed != plain, "one material for everyone in it")
+
+
+## The phones run the Compatibility renderer, which lights the colours as they are (sRGB): an
+## outfit's colour turned linear there too came out dark and gold (Riyadh's desert camo, Dec 18).
+## Each shader hands its outfit colour to ALBEDO through the renderer's own space.
+func test_outfit_colour_in_the_renderers_space() -> void:
+	for path in ["res://scenes/range/outfit.gdshader", "res://scenes/range/nimr_atlas.gdshader"]:
+		var code := FileAccess.get_file_as_string(path)
+		check(not code.contains("ALBEDO = to_linear("), "%s: no colour made linear straight into ALBEDO" % path)
+		check(not code.contains("lin = to_linear("), "%s: the outfit's colour not made linear on every renderer" % path)
+		check(code.contains("RENDERER_COMPATIBILITY"), "%s: tells the Compatibility renderer apart" % path)

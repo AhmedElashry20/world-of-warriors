@@ -116,7 +116,8 @@ void fragment() {
 			}
 			outp = c * clamp(1.0 + (lum1 / lum_mid[part] - 1.0) * 0.85, 0.45, 1.35);
 		}
-		lin = to_linear(clamp(outp, 0.0, 1.0));
+		// In sRGB on the Compatibility renderer, as col() (linear there it went gold and dark).
+		lin = col(clamp(outp, 0.0, 1.0));
 		glow_out = lin * shade_lift;
 		AO = mix(1.0, orm.r, ao_strength);
 	} else {
