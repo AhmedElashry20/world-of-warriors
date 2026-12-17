@@ -1439,6 +1439,7 @@ perf.scan.no_far_city,Far city off,من غير المدينة البعيدة
 perf.scan.no_soldiers,Soldiers off,من غير الجنود
 perf.scan.half_res,Half resolution,نص الدقة
 perf.scan.no_hud,Screen buttons off,من غير الأزرار
+perf.scan.all_again,"All on again: %d fps, %.1f ms (%+.1f ms since the start; the steps are read against both)","كله شغال تاني: %d فريم، %.1f مللي (%+.1f مللي عن الأول؛ الخطوات محسوبة على المتوسط)"
 perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles","الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
 perf.scan.bench,"Processor test: %.1f ms (measuring machine 2.3; Low from %.1f)","اختبار المعالج: %.1f مللي (جهاز القياس 2.3، المنخفضة من %.1f)"
 perf.scan.cpu,"CPU frame %.1f ms: game scripts %.1f, drawing %.1f CPU and %s GPU, the rest %.1f waiting on the graphics chip and engine; physics %.1f ms (%.1f steps a frame, %.1f ms each)","المعالج %.1f مللي في الفريم: سكربتات اللعبة %.1f، الرسم %.1f معالج و%s كارت، والباقي %.1f انتظار كارت الشاشة والمحرك؛ فيزياء %.1f مللي (%.1f خطوة في الفريم، الخطوة %.1f)"

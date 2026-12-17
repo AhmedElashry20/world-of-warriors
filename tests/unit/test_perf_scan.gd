@@ -68,6 +68,11 @@ func test_report_reads_each_part_against_everything_on() -> void:
 	check(lines[1].contains("20") and lines[1].contains("50.0") and lines[1].contains("400"), "the step: its frame rate, the time and calls it saves (%s)" % lines[1])
 	check(PerfScan.report([]).is_empty(), "nothing measured, nothing said")
 	check(PerfScan.STEPS[0] == "all", "everything on measured first")
+	check(PerfScan.STEPS[-1] == "all_again", "and again last")
+	rows.append({"step": "all_again", "fps": 12.5, "ms": 80.0, "worst": 120.0, "dc": 730})
+	lines = PerfScan.report(rows)
+	check(lines.size() == 3 and lines[1].contains("40.0"), "the step read against the mean of both (%s)" % lines[1])
+	check(lines[2].contains("80.0") and lines[2].contains("-20.0"), "the scene's drift shown (%s)" % lines[2])
 
 
 

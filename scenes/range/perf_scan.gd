@@ -12,7 +12,11 @@ extends Node
 
 const SETTLE := 1.0
 const MEASURE := 3.0
-const STEPS := ["all", "no_shadows", "no_far_city", "no_soldiers", "half_res", "no_hud"]
+## "all_again": everything on once more at the end, so a scene that grew lighter or heavier while
+## the steps ran (the plane flying on, a fight ending) is seen and not read as a part's cost: the
+## owner's v28 in the plane, Dec 17, had "far city off" and "soldiers off" slower than all on.
+## The parts are read against the mean of both.
+const STEPS := ["all", "no_shadows", "no_far_city", "no_soldiers", "half_res", "no_hud", "all_again"]
 const FILE := "user://perf_scan.txt"
 
 signal finished(lines: PackedStringArray)
@@ -270,10 +274,16 @@ static func report(rows: Array) -> PackedStringArray:
 		return out
 	var base: Dictionary = rows[0]
 	out.append(TranslationServer.translate("perf.scan.all") % [roundi(base["fps"]), base["ms"], roundi(base["worst"]), int(base["dc"])])
+	var last: Dictionary = rows[-1]
+	var again := rows.size() > 1 and String(last["step"]) == "all_again"
+	var base_ms := (float(base["ms"]) + float(last["ms"])) * 0.5 if again else float(base["ms"])
 	for i in range(1, rows.size()):
 		var r: Dictionary = rows[i]
+		if String(r["step"]) == "all_again":
+			out.append(TranslationServer.translate("perf.scan.all_again") % [roundi(r["fps"]), float(r["ms"]), float(r["ms"]) - float(base["ms"])])
+			continue
 		out.append(TranslationServer.translate("perf.scan.row") % [TranslationServer.translate("perf.scan." + String(r["step"])),
-			roundi(r["fps"]), float(base["ms"]) - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
+			roundi(r["fps"]), base_ms - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
 	return out
 
 
