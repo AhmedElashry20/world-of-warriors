@@ -1029,6 +1029,10 @@ func _process_timed(dt: float) -> void:
 	var parts: PackedStringArray = []
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
+	if session.has_method("lan_line"):
+		var room: String = session.lan_line()
+		if room != "":
+			parts.append(room)
 	var ping: int = session.ping_ms()
 	# (The ping has its own box when that is shown, HudPing.)
 	if ping >= 0 and not Settings.ping_shown:

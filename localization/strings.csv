@@ -1404,3 +1404,17 @@ settings.view_third,Third person,من ورا الكتف
 settings.view_first,First person,من العين
 boarding.skip,Skip,تخطّي
 match.xp_short,Experience,خبرة
+lan.play_friend,Play with a friend,العب مع صاحبك
+lan.hint,"Two phones on the same Wi-Fi, or one phone's hotspot (no internet needed). One opens a room, the other taps Join. You're on one team; bots fill the rest.",تليفونين على نفس الواي فاي، أو واحد فاتح هوت سبوت للتاني (من غير نت). واحد يفتح أوضة والتاني يدوس انضم. انتو الاتنين في فريق واحد والبوتات تكمل الباقي.
+lan.open_room,Open a room: {what},افتح أوضة: {what}
+lan.your_address,Your address: {ip},عنوانك: {ip}
+lan.no_network,Not on a Wi-Fi network or hotspot,مش متوصل بواي فاي ولا هوت سبوت
+lan.rooms_near,Rooms near you,أوض قريبة منك
+lan.looking,Looking for rooms on this network…,بدوّر على أوض على الشبكة دي…
+lan.cant_listen,Can't look for rooms on this device now. Type the host's address below.,مش قادر أدوّر على أوض دلوقتي. اكتب عنوان صاحبك تحت.
+lan.by_address,Or type your friend's address,أو اكتب عنوان صاحبك
+lan.bad_address,That isn't a home or hotspot address (like 192.168.1.5).,ده مش عنوان شبكة بيت أو هوت سبوت (زي 192.168.1.5).
+lan.room_line,{what} · {n} players · {name},{what} · {n} لاعب · {name}
+lan.other_version,Different version,نسخة مختلفة
+lan.open,Room open · your address {ip} · waiting for your friend,الأوضة مفتوحة · عنوانك {ip} · مستني صاحبك
+lan.open_no_ip,Room open · waiting for your friend,الأوضة مفتوحة · مستني صاحبك

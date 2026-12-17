@@ -426,6 +426,13 @@ const ZONE_KILLER := 0
 var match_mode := "ffa"
 ## The war's chapter this cp match is (1..WarCampaign.CHAPTERS; 0: not the war).
 var war_chapter := 0
+## A room opened for a friend on the same Wi-Fi (LanRoom): the host says so on the network, and a
+## battle waits for the friend (LAN_LOBBY seconds at most) before it fills with bots.
+var lan := false
+var _lan_room: LanRoom
+## A friend's room: the battle's wait for the friend (s), and the players it waits for.
+const LAN_LOBBY := 90.0
+const LAN_PLAYERS := 2
 ## The war's line on the end screen (MatchHud), set when the chapter is won.
 var war_result := ""
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
@@ -674,6 +681,7 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
+	lan = bool(GameState.net_launch.get("lan", false)) or GameState.cli.has("lan")
 	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off, _phone_cpu())
 	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
 	if is_server_only():
@@ -810,6 +818,26 @@ func _on_server_lost() -> void:
 
 func is_server_only() -> bool:
 	return mode == "server"
+
+
+## Whether a battle opens with a wait for players before the bots come in: a dedicated server's,
+## and a friend's room on this phone (LanRoom).
+func _waits_for_players() -> bool:
+	return is_server_only() or (lan and mode == "host")
+
+
+## The squad code this player brings: a friend's room's (both on one team), else the lobby's.
+static func _squad_code() -> String:
+	return Squads.clean(GameState.cli.get("squad-code", GameState.net_launch.get("squad_code", Settings.squad_code)))
+
+
+## The host's line while its friend's room has nobody else in it: the room is open, and this
+## phone's address for a friend whose network keeps the room from showing. "" otherwise.
+func lan_line() -> String:
+	if _lan_room == null or _humans() >= LAN_PLAYERS:
+		return ""
+	var ip := LanRoom.own_address()
+	return Loc.fmt("lan.open", {"ip": ip}) if ip != "" else tr("lan.open_no_ip")
 
 
 ## The frame-rate cap (Engine.max_fps) of a dedicated server: its idle frames headless ran about
@@ -1149,12 +1177,18 @@ func _start_server() -> void:
 		_peers[1] = _Peer.new()
 		_peers[1].player = p
 		if tdm:
-			var code := Squads.clean(Settings.squad_code)
+			var code := _squad_code()
 			if code != "":
 				_squads[1] = code
 			tdm.join(1, Squads.team_for(code, 1, _squads, tdm.teams))
 			p.global_position = _team_spawn(tdm.team_of(1))
 			_send_squad_mates()
+	if lan and mode == "host":
+		_lan_room = LanRoom.new()
+		_lan_room.name = "LanRoom"
+		add_child(_lan_room)
+		_lan_room.count = _humans
+		_lan_room.start_host(LanRoom.room_info(PROTOCOL, port, map_name, match_mode, _squad_code(), OS.get_model_name()))
 	if tdm:
 		_balance_bots()
 		_set_status("range.connected")
@@ -2733,6 +2767,8 @@ func _rpc_hello(version: Variant) -> void:
 		ps.player.set_outfit(_outfits[id])
 	_send_outfits()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
+	if lan and tdm:
+		print("[range:%s] friend's room: peer %d on team %d, host on team %d" % [mode, id, tdm.team_of(id), tdm.team_of(1)])
 	# (Its table at the next snapshot, not up to a second later.)
 	_board_phase = -1
 	var lying: Array = []
@@ -3023,12 +3059,12 @@ func _server_tick(dt: float) -> void:
 		# PUBG: 100 players within a minute, if not full the rest are bots"). (Before the circle's
 		# tick: there a team with nobody left loses, and with the bots not yet in, every round
 		# ended as it began.)
-		if match_mode == "op" and is_server_only():
+		if match_mode == "op" and _waits_for_players():
 			# (A later round's lobby keeps the bots it has: each player who joins takes one's place.)
 			if started == TdmMatch.Phase.PLAYING:
 				tdm.fill_bots = true
 				_balance_bots()
-			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= tdm.rules.team_size * 2:
+			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= (LAN_PLAYERS if lan else tdm.rules.team_size * 2):
 				tdm.clock = minf(tdm.clock, 3.0)
 		if costing:
 			_lap("match: clock")
@@ -6056,8 +6092,8 @@ func _apply_mode_rules() -> void:
 		"op":
 			tdm.rules = tdm.rules.duplicate()
 			tdm.rules.time_limit = OP_TIME
-			if is_server_only():
-				tdm.rules.warmup = float(GameState.cli.get("op-lobby", OP_LOBBY))
+			if _waits_for_players():
+				tdm.rules.warmup = float(GameState.cli.get("op-lobby", LAN_LOBBY if lan else OP_LOBBY))
 				tdm.clock = tdm.rules.warmup
 				tdm.fill_bots = false
 		"dom":
@@ -6936,7 +6972,7 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 			_on_server_lost()
 		return
 	# A squad's code first (the same reliable channel: it is there before the hello that joins).
-	var squad := Squads.clean(Settings.squad_code)
+	var squad := _squad_code()
 	if squad != "":
 		_rpc_squad.rpc_id(1, squad)
 	# What this player wears (the wardrobe), before the hello that spawns him.

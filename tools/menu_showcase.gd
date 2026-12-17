@@ -1,7 +1,7 @@
 extends Node
 ## The online menu (with the city districts) as a screenshot:
 ##   godot --path . --resolution 1280x720 -- --wow-menu-shots=<dir> [--wow-lang=ar]
-## With --wow-menu-credits, the credits screen. With --wow-menu-war, the war's tab. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
+## With --wow-menu-credits, the credits screen. With --wow-menu-friend, playing with a friend. With --wow-menu-war, the war's tab. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
 ## settings panel instead (add --wow-touch for the phone controls,
 ## scrolled to the end where they are).
 
@@ -75,6 +75,18 @@ func _run() -> void:
 		await get_tree().create_timer(0.6).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_squad.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
+	# Playing with a friend (--wow-menu-friend): the lobby with its button, then the friend's
+	# screen (rooms heard on this network listed while it is open).
+	if GameState.cli.has("menu-friend"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby_friend.png"))
+		menu._show_local()
+		await get_tree().create_timer(2.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_friend.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
