@@ -59,5 +59,40 @@ func run() -> void:
 	if body.get_instance_shader_parameter("cloth_tint") != Vector4.ONE or body.get_instance_shader_parameter("team") != 1.0:
 		quit(4)
 		return
+	if Uniform.apply(model,original,"riyadh"):
+		quit(5)
+		return
+	var squad := [model, NimrModel.instantiate(), NimrModel.instantiate()]
+	for i in 3:
+		var member: Node3D = squad[i]
+		if i > 0:
+			world.add_child(member)
+		member.position.x = 1.1 - 1.1*i
+		NimrModel.set_team(member,-1)
+	cam.look_at_from_position(Vector3(0,1.15,-5.95),Vector3(0,0.93,0))
+	for stage in ["before","after"]:
+		var materials := {}
+		for i in 3:
+			var member: Node3D = squad[i]
+			Outfits.city = CITIES[i]
+			if stage == "before":
+				NimrModel.dress(member,original)
+			else:
+				Uniform.apply(member,original,CITIES[i])
+			var mesh := member.find_child("NimrBody",true,false) as MeshInstance3D
+			materials[mesh.get_surface_override_material(0)] = true
+		var batch := []
+		for frame in 15:
+			await RenderingServer.frame_post_draw
+			if frame >= 5:
+				batch.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		batch.sort()
+		print("CITY lineup ",stage," draws=",batch[5]," materials=",materials.size())
+		if stage == "after" and materials.size() != 1:
+			quit(6)
+			return
+		if root.get_texture().get_image().save_png("res://shots/lineup_%s.png" % stage) != OK:
+			quit(7)
+			return
 	print("CITY PASS")
 	quit()

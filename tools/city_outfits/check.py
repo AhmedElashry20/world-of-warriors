@@ -18,3 +18,6 @@ for a, b in combinations(images, 2):
     changed = sum(max(rgb) > 10 for rgb in ImageChops.difference(a, b).getdata())
     print("CITY different pixels", changed)
     assert changed > 1000
+
+lineup = re.findall(r"CITY lineup (?:before|after) draws=(\d+) materials=(\d+)", log)
+assert len(lineup) == 2 and lineup[0][0] == lineup[1][0] and lineup[1][1] == "1"

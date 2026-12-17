@@ -31,6 +31,9 @@ static func apply(node: Node3D, outfit: Dictionary, city: String) -> bool:
 	var src := body.mesh.surface_get_material(0)
 	if not src or src.resource_name != NimrModel.ATLAS_NAME:
 		return false
+	var team: Variant = body.get_instance_shader_parameter("team")
+	if team != null and float(team) >= 0.0:
+		return false
 	var slots := outfit.duplicate()
 	if slots.get("top", "default") == "default":
 		slots["top"] = "urban"
