@@ -1389,8 +1389,9 @@ func paving_set() -> String:
 ## about seven across against the cobbles' twelve; the fans' setts a little smaller than the cobbles).
 const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4}
 ## A set's brightness against the cobbles' (its diffuse map's mean, measured at 64 x 64: the fans
-## 0.88 of the cobbles').
-const PAVING_BRIGHT := {"PavingStones150": 1.12}
+## 0.88 of the cobbles'). Old Riyadh's pavers 0.82: at full brightness the noon sun washed
+## the slabs to one flat tan at the player's feet; dimmed, their joints read (Batha, Dec 17).
+const PAVING_BRIGHT := {"PavingStones150": 1.12, "riyadh_old_paving": 0.82}
 ## How much of the mud plaster's orange stays on the wall (building.gdshader `chroma`): the scan is a
 ## 4:2:1 orange-brown that no sky light turns to beige in shade (Riyadh door view 2026-12-04).
 const NAJDI_CHROMA := 0.5
