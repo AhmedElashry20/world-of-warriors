@@ -86,6 +86,7 @@ const DEATH_CLOSE := 0.6
 var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
 var _vignette: ShaderMaterial
+var _edge: ColorRect
 ## How much the screen shows being outside the circle (eased 0..1).
 var _outside_t := 0.0
 var _pulse := 0.0
@@ -148,6 +149,7 @@ func _ready() -> void:
 	_vignette = ShaderMaterial.new()
 	_vignette.shader = sh
 	edge.material = _vignette
+	_edge = edge
 	root.add_child(UIKit.full_rect(edge))
 
 	_crosshair = Control.new()
@@ -703,6 +705,12 @@ static func flash_white(strength: float, age: float, length: float) -> float:
 	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
 
 
+## Whether the screen's edge (the vignette) has anything to show: the lens's dark edge, low health
+## or bleeding, a hit's flash, the circle outside.
+static func edge_shown(lens: float, strength: float, hit: float, outside: float) -> bool:
+	return maxf(maxf(lens, strength), maxf(hit, outside)) > 0.005
+
+
 ## The messages' and wound notes' corner: under the minimap, its right edge with the minimap's,
 ## NOTES_WIDTH wide. On a phone, beside the minimap instead (under it are the aim and look
 ## buttons). With the minimap hidden (the whole map open), the screen's top-right corner.
@@ -1003,14 +1011,18 @@ func _process_timed(dt: float) -> void:
 		var watching_other: bool = session.get("spectate") != null and (session.get("spectate") as SpectateCam).watching != 0
 		var replay: bool = session.get("killcam") != null and session.killcam.playing
 		_dead_t = move_toward(_dead_t, 1.0 if not p.alive and not watching_other and not replay else 0.0, dt / DEATH_CLOSE)
-		_vignette.set_shader_parameter("lens", 0.3 + 1.1 * maxf(clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0), _dead_t))
+		var lens := Quality.lens_edge(Settings.graphics) + 1.1 * maxf(clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0), _dead_t)
+		var hit := _damage_t / 0.5 * _damage_hit
+		_vignette.set_shader_parameter("lens", lens)
 		_vignette.set_shader_parameter("strength", clampf(beat, 0.0, 0.9))
-		_vignette.set_shader_parameter("hit", _damage_t / 0.5 * _damage_hit)
+		_vignette.set_shader_parameter("hit", hit)
 		_vignette.set_shader_parameter("side", hurt_side(p.camera.global_transform if p.camera else Transform3D(), session.get("hurt_marks")))
 		var z: ShrinkingZone = session.get("zone")
 		var out := z != null and p.alive and not (p.in_plane or p.freefall or p.chute) and not z.contains(Vector2(p.global_position.x, p.global_position.z))
 		_outside_t = move_toward(_outside_t, 1.0 if out else 0.0, dt * 2.0)
 		_vignette.set_shader_parameter("outside", _outside_t)
+		# (Drawn only while it shows something: Quality.lens_edge.)
+		_edge.visible = edge_shown(lens, beat, hit, _outside_t)
 		var spec: SpectateCam = session.get("spectate")
 		if not p.alive and spec and spec.watching != 0:
 			# (Who is watched, and the arrows to move on, are on the card at the bottom: HudWatch.)

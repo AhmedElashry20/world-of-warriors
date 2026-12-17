@@ -264,6 +264,13 @@ static func knee_far(level: int) -> float:
 	return KNEE_FROM[clampi(level, 0, KNEE_FROM.size() - 1)]
 static func pack_shadow(level: int) -> bool:
 	return PACK_SHADOW[clampi(level, 0, PACK_SHADOW.size() - 1)]
+## The lens's soft dark edge always over the view (RangeHud's vignette, at rest), by tier: on Low
+## none, so the full-screen pass the screen's edge needs is drawn only while it shows something
+## (a hit, low health, the circle, under fire, dead). A shaded rectangle the size of the screen,
+## blended over every pixel of every frame, is fill a weak phone's chip pays for in full.
+const LENS_EDGE := [0.0, 0.3, 0.3, 0.3]
+static func lens_edge(level: int) -> float:
+	return LENS_EDGE[clampi(level, 0, LENS_EDGE.size() - 1)]
 ## The drivable cars (4 draws each, a pickup's gun more) drawn only within this (m) on the low tiers,
 ## 0: as far as seen. They had no limit: every car on the map, 600 m off behind the town, was its
 ## draws in every view (Dec 16: some 24 of a Tripoli street's 180 on low).
