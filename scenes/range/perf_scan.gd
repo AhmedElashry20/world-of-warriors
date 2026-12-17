@@ -123,12 +123,26 @@ static func cpu_lines(cpu: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not cpu.has("steps"):
 		return out
-	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), float(cpu["steps"]) * float(cpu["step"]),
-		float(cpu["steps"]), float(cpu["step"]), float(cpu["draw_cpu"]), gpu_text(float(cpu.get("draw_gpu", -1.0)))])
+	# The engine's process time holds the scripts, the drawing and the wait on the graphics chip (the
+	# owner's v28 in the plane, Dec 17: 28.9 ms process, ~3 ms of scripts, 10 ms drawing), so it is
+	# split, and what is left is named as the wait rather than called scripts.
+	var mine := script_sum(cpu.get("scripts", {}))
+	var rest := maxf(float(cpu["process"]) - mine - float(cpu["draw_cpu"]), 0.0)
+	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), mine, float(cpu["draw_cpu"]),
+		gpu_text(float(cpu.get("draw_gpu", -1.0))), rest, float(cpu["steps"]) * float(cpu["step"]),
+		float(cpu["steps"]), float(cpu["step"])])
 	out.append(TranslationServer.translate("perf.scan.cpu_match") % [float(cpu["server"]), _top(cpu.get("parts", {}), 3),
 		float(cpu["slide"]), float(cpu["anim"]) + float(cpu["rig"])])
 	out.append(TranslationServer.translate("perf.scan.cpu_scripts") % _top(cpu.get("scripts", {}), 4))
 	return out
+
+
+## The game's own scripts, ms a frame, all together.
+static func script_sum(ms: Dictionary) -> float:
+	var total := 0.0
+	for k in ms:
+		total += float(ms[k])
+	return total
 
 
 ## The graphics chip's time, or a dash where the phone can't time it.

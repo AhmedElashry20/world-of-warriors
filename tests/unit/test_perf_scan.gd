@@ -90,6 +90,10 @@ func test_cpu_lines_split_the_processor_time() -> void:
 	check(lines.size() == 3, "the split, the match's tick and the scripts")
 	check(lines[0].contains("114.0") and lines[0].contains("7.6") and lines[0].contains("15.0"), "physics in all, steps a frame and each (%s)" % lines[0])
 	check(lines[1].contains("98.0") and lines[1].contains("bots 60.0") and not lines[1].contains("snapshots"), "the dearest three parts of the tick (%s)" % lines[1])
+	check(lines[0].contains("4.6") and lines[0].contains("6.0"), "the game's scripts summed, and drawing (%s)" % lines[0])
+	cpu["process"] = 28.9
+	check(PerfScan.cpu_lines(cpu)[0].contains("18.3"), "what scripts and drawing leave is shown as the wait (%s)" % PerfScan.cpu_lines(cpu)[0])
+	cpu["process"] = 9.5
 	check(lines[2].find("hud 3.4") < lines[2].find("city 1.2"), "the dearest script first (%s)" % lines[2])
 	check(PerfScan.cpu_lines({}).is_empty(), "nothing measured, nothing said")
 	cpu["draw_gpu"] = 7788625255901.9
