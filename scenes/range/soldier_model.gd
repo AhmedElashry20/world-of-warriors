@@ -543,9 +543,17 @@ const NIMR := true
 var nimr: Node3D
 
 
+## Whether the hidden Rocketbox body keeps its meshes bound to its skeleton (tools/soldier_stress.gd
+## --bound, to measure): bound, every pose the skeleton took was sent on to the renderer for skins
+## no one draws, every frame, for every soldier.
+static var keep_hidden_skins := false
+
+
 func _wear_nimr(avatar: Node3D) -> void:
 	for mi: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
 		mi.visible = false
+		if not keep_hidden_skins:
+			mi.skeleton = NodePath()
 	nimr = NimrModel.instantiate()
 	add_child(nimr)
 	NimrModel.set_team(nimr, team)
