@@ -4192,8 +4192,28 @@ func set_wet(w: float, at_night: bool) -> void:
 
 ## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
 ## street; by day all of it is off.
+const NightShops = preload("res://scenes/maps/night_shops.gd")
+var _night_shops: NightShops
+
+
+func _refresh_shop_quality() -> void:
+	if _night_shops != null:
+		var settings := get_node_or_null("/root/Settings")
+		_night_shops.set_high(settings != null and settings.get("graphics") == Quality.HIGH)
+
+
 func set_night(on: bool) -> void:
 	night = on
+	if on and not server_only and city in NightShops.ROADS and _night_shops == null and is_inside_tree():
+		_night_shops = NightShops.new()
+		add_child(_night_shops)
+		_night_shops.build(NightShops.fronts(data,city),false)
+		var settings := get_node_or_null("/root/Settings")
+		if settings and settings.has_signal("changed"):
+			settings.connect("changed",_refresh_shop_quality)
+		_refresh_shop_quality()
+	if _night_shops:
+		_night_shops.visible = on
 	if _lit_windows:
 		_lit_windows.set_shader_parameter("night", 1.0 if on else 0.0)
 	if _openings:

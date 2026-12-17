@@ -1,0 +1,43 @@
+name: Shop night comparison
+on:
+  push:
+    branches: [chatgpt/riyadh-night]
+    paths: ['scenes/maps/night_shops.gd', 'scenes/maps/shop_light.gdshader', 'tools/shop_night/**', '.github/workflows/shop-night.yml']
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            assets/fonts
+            data/maps
+            scenes/maps
+            tools/shop_night
+      - run: |
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+          export GODOT="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p fixture/{assets/fonts,data/maps,scenes/maps,shots}
+          cp assets/fonts/IBMPlexSansArabic-Regular.ttf fixture/assets/fonts/
+          cp data/maps/{riyadh,cairo_downtown}.json fixture/data/maps/
+          cp scenes/maps/{night_shops.gd,shop_light.gdshader} fixture/scenes/maps/
+          cp tools/shop_night/probe.gd fixture/
+          cd fixture
+          touch project.godot
+          "$GODOT" --headless --import --rendering-method gl_compatibility
+          timeout 120 xvfb-run -a "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --resolution 960x540 -s res://probe.gd 2>&1 | tee shots/results.txt
+          grep -q 'SHOP PASS' shots/results.txt
+          if grep -E 'ERROR:|SCRIPT ERROR' shots/results.txt; then exit 1; fi
+          for f in shots/*day*before.png; do cmp "$f" "${f%before.png}after.png"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storefronts
+          path: fixture/shots
+          retention-days: 7
