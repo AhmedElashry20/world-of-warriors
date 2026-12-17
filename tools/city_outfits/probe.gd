@@ -11,7 +11,7 @@ func run() -> void:
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.fov = 40
-	cam.look_at_from_position(Vector3(0,1.1,-2.95),Vector3(0,0.93,0))
+	cam.look_at_from_position(Vector3(0,1.1,2.95),Vector3(0,0.93,0))
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("83909c")
@@ -67,9 +67,9 @@ func run() -> void:
 		var member: Node3D = squad[i]
 		if i > 0:
 			world.add_child(member)
-		member.position.x = 1.1 - 1.1*i
+		member.position.x = 1.1*i - 1.1
 		NimrModel.set_team(member,-1)
-	cam.look_at_from_position(Vector3(0,1.15,-5.95),Vector3(0,0.93,0))
+	cam.look_at_from_position(Vector3(0,1.15,5.95),Vector3(0,0.93,0))
 	for stage in ["before","after"]:
 		var materials := {}
 		for i in 3:
