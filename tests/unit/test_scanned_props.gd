@@ -28,7 +28,7 @@ func test_the_cordon_is_scanned_barriers() -> void:
 	var c := CityMap.new()
 	c.build("riyadh", false)
 	var pieces := 0
-	var scan: Mesh = load(CityMap.BARRIER_LITE)
+	var scan: Mesh = c._scanned_barrier()
 	for n in c.get_children():
 		if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh == scan:
 			pieces += (n as MultiMeshInstance3D).multimesh.instance_count
@@ -126,3 +126,15 @@ func test_old_paving_wears() -> void:
 	check(code.contains("uniform float variety"), "the shader takes the wear amount")
 	var city := FileAccess.get_file_as_string("res://scenes/maps/city_map.gd")
 	check(city.count("Color(0.32, 0.29, 0.26), 1.0)") >= 2, "Riyadh's squares and streets use it")
+
+
+## The scanned road barrier is toned down from its scan (BARRIER_TONE): its pale concrete clipped to
+## flat white under the cities' sun.
+func test_barrier_toned_down() -> void:
+	var map := CityMap.new()
+	var mesh := map._scanned_barrier()
+	var mat := mesh.surface_get_material(0) as BaseMaterial3D
+	check(mat != null and mat.albedo_color.r < 0.8 and mat.albedo_texture != null, "toned, its texture kept (%s)" % [mat.albedo_color if mat else "none"])
+	var raw := (load(CityMap.BARRIER_LITE) as Mesh).surface_get_material(0) as BaseMaterial3D
+	check(raw.albedo_color == Color.WHITE, "the scan's own material untouched")
+	map.free()

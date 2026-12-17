@@ -9351,11 +9351,25 @@ func _open_pavement(p: Vector2) -> bool:
 ## triangles of its 23822, its own scanned textures, its LODs under that). The owner on his phone,
 ## Nov 24: "the game's level is still 5%": the 16-triangle block below stood in for it until then.
 ## The block when the copy is missing.
+## Its scan's concrete toned down (BARRIER_TONE times its own colours): under the cities' noon sun
+## and exposure its pale grey clipped to flat white, no texture left on it, the barriers across
+## Riyadh's streets drawn as white slabs (Dec 18, every tier).
 const BARRIER_LITE := "res://assets/models/concrete_road_barrier_02/concrete_road_barrier_02_lite.res"
+const BARRIER_TONE := Color(0.7, 0.68, 0.65)
 var _barrier_scan: Mesh
 func _scanned_barrier() -> Mesh:
 	if _barrier_scan == null:
-		_barrier_scan = load(BARRIER_LITE) if ResourceLoader.exists(BARRIER_LITE) else _jersey_mesh()
+		if ResourceLoader.exists(BARRIER_LITE):
+			var scan := (load(BARRIER_LITE) as Mesh).duplicate() as ArrayMesh
+			for i in scan.get_surface_count():
+				var mat := scan.surface_get_material(i) as BaseMaterial3D
+				if mat:
+					mat = mat.duplicate() as BaseMaterial3D
+					mat.albedo_color = mat.albedo_color * BARRIER_TONE
+					scan.surface_set_material(i, mat)
+			_barrier_scan = scan
+		else:
+			_barrier_scan = _jersey_mesh()
 	return _barrier_scan
 
 
