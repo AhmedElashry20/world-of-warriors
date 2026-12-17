@@ -270,14 +270,29 @@ static func gear_far(level: int) -> float:
 ## 8 fps whatever was drawn or not. With fewer, a slow phone's match runs a little slower than the
 ## clock for a moment instead of falling to a few frames a second.
 const CATCH_UP := [2, 3, 4, 4]
-static func catch_up(level: int) -> int:
+## `cpu_usec`: the phone's processor test (Settings.cpu_test_usec; 0 on a computer): a slow one keeps
+## Low's catch-up whatever tier it draws (slow_cpu).
+static func catch_up(level: int, cpu_usec := 0) -> int:
+	if slow_cpu(cpu_usec):
+		return CATCH_UP[LOW]
 	return CATCH_UP[clampi(level, 0, CATCH_UP.size() - 1)]
+
+
+## A phone whose processor test took CPU_SLOW_USEC or more is held by its processor, not by its
+## drawing: its world steps and catch-up are Low's whatever tier it draws. (The owner's v26, Dec 17,
+## on Ultra by his own choice: 15 fps, and turning off the shadows, the far city, the soldiers or the
+## HUD each moved the frame by 0.3 ms or less; the world ran 4 steps a frame, 60 a second; its
+## processor test 6.5 ms against 2.3 here.)
+static func slow_cpu(cpu_usec: int) -> bool:
+	return cpu_usec >= CPU_SLOW_USEC
 ## A match hosted on a phone (its bots, their bodies and shots, the circle) steps its world this
 ## many times a second on each tier, its players' bodies drawn between steps as ever: half the
 ## processor's work of 60 on the low tier, where a phone's processor is the limit. (Clients that
 ## join take the host's rate, Range._rpc_welcome; computers and dedicated servers keep 60.)
 const PHONE_HOST_TICKS := [30, 60, 60, 60]
-static func phone_host_ticks(level: int) -> int:
+static func phone_host_ticks(level: int, cpu_usec := 0) -> int:
+	if slow_cpu(cpu_usec):
+		return PHONE_HOST_TICKS[LOW]
 	return PHONE_HOST_TICKS[clampi(level, 0, PHONE_HOST_TICKS.size() - 1)]
 static func loot_far(level: int) -> float:
 	return LOOT_FROM[clampi(level, 0, LOOT_FROM.size() - 1)]

@@ -186,6 +186,15 @@ static func slow_phone_tier(saved: int, auto: bool, phone: bool) -> int:
 	return Quality.LOW if cpu_test_usec >= Quality.CPU_SLOW_USEC else saved
 
 
+## Phones go back to the automatic tier once, at the first launch of the build that raised
+## AUTO_RESET: a tier chosen by hand in an earlier build is dropped and the device's own picked
+## (first_tier), then lowered in play as ever (AutoQuality). (The owner, Dec 17, his phone on Ultra
+## from an earlier choice at 15 fps: "هي تكون اتوماتك حسب الجهاز".) A choice made after that stays.
+const AUTO_RESET := 1
+static func back_to_auto(saved_reset: int, phone: bool) -> bool:
+	return phone and saved_reset < AUTO_RESET
+
+
 static func first_tier() -> int:
 	if DisplayServer.get_name() == "headless":
 		return Quality.MEDIUM
@@ -215,6 +224,15 @@ func load_settings() -> void:
 	NimrModel.as_file = "nimr_parts" in perf_off
 	debug_team_size = dbg["team_size"]
 	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
+	var phone := OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+	var to_auto := back_to_auto(int(_num(cf.get_value("video", "auto_reset", 0), 0)), phone)
+	if to_auto:
+		auto_graphics = true
+		graphics = first_tier()
+	# (Each launch on a phone, whatever tier is chosen: a slow processor steps the world as Low does,
+	# Quality.slow_cpu.)
+	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and cpu_test_usec <= 0:
+		cpu_test_usec = Quality.cpu_test()
 	graphics = slow_phone_tier(graphics, auto_graphics, OS.has_feature("mobile") and DisplayServer.get_name() != "headless")
 	max_fps = int(_num(cf.get_value("video", "max_fps", max_fps), max_fps))
 	if not max_fps in FPS_CHOICES:
@@ -271,6 +289,9 @@ func load_settings() -> void:
 	outfit = Outfits.clean(worn)
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
+	# (Saved once everything above is read back, so nothing of the player's is written over.)
+	if to_auto:
+		save_settings()
 
 
 ## The [debug] section's switches (what is not drawn or stepped, for measuring; the team size):
@@ -297,6 +318,7 @@ func save_settings() -> void:
 	if debug_team_size > 0:
 		cf.set_value("debug", "team_size", debug_team_size)
 	cf.set_value("video", "auto_graphics", auto_graphics)
+	cf.set_value("video", "auto_reset", AUTO_RESET)
 	cf.set_value("video", "max_fps", max_fps)
 	cf.set_value("video", "shadows", shadows)
 	cf.set_value("video", "screen_shake", screen_shake)

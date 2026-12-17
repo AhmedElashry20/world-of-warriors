@@ -674,7 +674,7 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
-	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off)
+	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off, _phone_cpu())
 	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
 	if is_server_only():
 		Engine.max_fps = server_frame_cap(Engine.physics_ticks_per_second, cfg.server_frame_cap_ratio, GameState.cli.get("server-fps", ""))
@@ -8355,6 +8355,11 @@ func _build_lighting() -> void:
 	add_child(we)
 
 
+## This phone's processor test (Settings.cpu_test_usec), 0 on a computer.
+static func _phone_cpu() -> int:
+	return Settings.cpu_test_usec if OS.has_feature("mobile") else 0
+
+
 ## Direction towards the sun of the current sky (tools/range_probe.gd aims the camera at it).
 func sun_direction() -> Vector3:
 	return TimeOfDay.panorama_direction(TimeOfDay.PRESETS[sky_preset()]["sun_uv"])
@@ -8368,13 +8373,14 @@ func sky_preset() -> String:
 
 ## Quality tiers (env/quality.gd): render scale, shadows, MSAA, glow, haze, LOD, view distance.
 ## The world's steps a second for a match in `mode` (Quality.PHONE_HOST_TICKS): a phone hosting on
-## the low tier 30; a client takes the host's own when welcomed; everyone else 60. `half`
-## (perf_off "tick30") halves it anywhere, for measuring on one machine alone.
-static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool) -> int:
+## the low tier 30, and on any tier when its processor is slow (`cpu_usec`, Quality.slow_cpu); a
+## client takes the host's own when welcomed; everyone else 60. `half` (perf_off "tick30") halves it
+## anywhere, for measuring on one machine alone.
+static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool, cpu_usec := 0) -> int:
 	if half:
 		return 30
 	if mode_now == "host" and phone:
-		return Quality.phone_host_ticks(tier)
+		return Quality.phone_host_ticks(tier, cpu_usec)
 	return 60
 
 
@@ -8396,7 +8402,7 @@ func _apply_graphics() -> void:
 				district.set_high_sheen(wetness, high)
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
-		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics)
+		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics, _phone_cpu())
 	# A city: seen to the city round it, the tier's distance its own buildings' full detail.
 	if map is CityMap and local_player and local_player.camera:
 		(map as CityMap).fit_view(local_player.camera)
