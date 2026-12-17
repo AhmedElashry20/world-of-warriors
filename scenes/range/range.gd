@@ -347,6 +347,8 @@ var killed_by_mortar := false
 var last_kill_with := ""
 ## The experience the last match gave the local player, and the levels it brought (results screen).
 var last_match_xp := -1
+## What the last match paid in the store's coin and the season pass ({"stars", "pass_xp", "tiers"}).
+var last_match_shop: Dictionary = {}
 var last_match_levels := 0
 ## Server: the match phase at the last tick (to see play turn to results).
 var _phase_last := -1
@@ -2228,6 +2230,7 @@ func _run_bots(dt: float) -> void:
 	var bots_night := TimeOfDay.is_night(time_of_day)
 	var bots_air := AiSenses.rain_sight(TimeOfDay.rain_of(time_of_day), cfg)
 	var bots_hearing := AiSenses.rain_hearing(TimeOfDay.rain_of(time_of_day), cfg)
+	var stride := far_bot_stride(_phone_cpu(), "bots_half" in Settings.perf_off)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
@@ -2259,6 +2262,12 @@ func _run_bots(dt: float) -> void:
 		very_far = very_far or (brain.body.in_plane and brain.body.plane_run <= 0.0)
 		var every := BOT_MOVES_VERY_FAR if very_far else ((BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES)
 		var thinks := BOT_THINKS_VERY_FAR if very_far else ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
+		# (A phone held by its processor: the far ones step and think half as often again; their
+		# models are drawn across the longer gap, see NetPlayer.step_every.)
+		if far and not aloft:
+			every *= stride
+			thinks *= stride
+		brain.body.step_every = every
 		if (_tick + id) % every != 0:
 			continue
 		var cls := "very far" if very_far else ("far" if far else "near")
@@ -2940,6 +2949,13 @@ func _take_input(sender: int, frames: Variant) -> void:
 ## How often a bot moves and thinks, in ticks: near a player, and far from every one (FAR_BOT).
 ## (Far: 2 and 4 until Nov 7; with 100 in an operation, most of them bots nobody sees, the bots
 ## took 20 ms of a 16.7 ms tick on this Mac.)
+## How many times less often than the BOT_*_FAR rates a far bot (not aloft) steps and thinks: twice on
+## a phone held by its processor (Quality.slow_cpu; the owner's v28, Dec 17: 26 ms a world step, the
+## bots most of it), else as listed. `half`: perf_off "bots_half", to measure it anywhere.
+static func far_bot_stride(cpu_usec: int, half := false) -> int:
+	return 2 if half or Quality.slow_cpu(cpu_usec) else 1
+
+
 const BOT_MOVES := 1
 const BOT_MOVES_FAR := 3
 const BOT_THINKS := 2
@@ -3114,7 +3130,7 @@ func _server_tick(dt: float) -> void:
 				else:
 					p.respawn(_ffa_spawn(id))
 				cost["respawns"] = int(cost.get("respawns", 0)) + Time.get_ticks_usec() - t_spawn
-		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
+		p.history.record(_tick, p.drawn_position(), p.stance(), p.alive, p.yaw, p.lean)
 	if costing:
 		_lap("respawns, history")
 	if townsfolk:
@@ -6623,6 +6639,8 @@ func _take_match_xp(xp: int, kills := 0, txn := "") -> void:
 		ch.stats["kills"] = float(ch.stats.get("kills", 0.0)) + kills
 		ch.stats["matches"] = float(ch.stats.get("matches", 0.0)) + 1.0
 		GameState.save_game()
+	# The store's pay (Shop): a few warrior stars and the season pass's experience, once per match.
+	last_match_shop = GameState.shop_take_match(txn if txn != "" else "local:%d" % Time.get_ticks_usec(), xp)
 	match_xp_earned.emit(xp, last_match_levels)
 
 
@@ -6883,7 +6901,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 	players[id] = p
 	# Their clothes (the wardrobe): the player's own, a bot's by its id, another's as the server
 	# passed them on (_rpc_outfits; the uniform as it comes until then).
-	p.set_outfit(Settings.outfit if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
+	p.set_outfit(GameState.wearable_outfit(Settings.outfit) if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
 	if local:
 		local_player = p
 		# Third person over the shoulder unless the player chose first (Settings.third_person).
@@ -6978,8 +6996,9 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 	if squad != "":
 		_rpc_squad.rpc_id(1, squad)
 	# What this player wears (the wardrobe), before the hello that spawns him.
-	if not Outfits.is_default(Settings.outfit):
-		_rpc_outfit.rpc_id(1, Outfits.pack(Settings.outfit))
+	var worn := GameState.wearable_outfit(Settings.outfit)
+	if not Outfits.is_default(worn):
+		_rpc_outfit.rpc_id(1, Outfits.pack(worn))
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 
@@ -7500,9 +7519,12 @@ func _interpolate_remotes(dt: float) -> void:
 
 # --- Shared -----------------------------------------------------------------
 
+## The whole of the range's own physics callback, for the cost probe (against the engine's step).
+var physics_usec := 0
 func _physics_process(_dt: float) -> void:
 	if not _online():
 		return
+	var t_all := Time.get_ticks_usec()
 	if net_conditions:
 		_line_ticks += 1
 		for held: Array in net_conditions.due(_line_ms()):
@@ -7536,6 +7558,7 @@ func _physics_process(_dt: float) -> void:
 	if not _falcon_nodes.is_empty():
 		_falcon_draw(_tick_dt())
 	cost["client: physics ticks"] = int(cost.get("client: physics ticks", 0)) + 1
+	physics_usec += Time.get_ticks_usec() - t_all
 
 
 ## The magazine's sounds as the reload goes (ReloadAnim, the same steps the first-person view

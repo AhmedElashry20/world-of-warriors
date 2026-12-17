@@ -192,8 +192,8 @@ func _build() -> void:
 	right.add_child(UIKit.spacer())
 	var icons := UIKit.hbox(16)
 	right.add_child(icons)
-	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["squad", "lobby.squad", _show_squad],
-			["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
+	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["store", "lobby.shop", _show_shop],
+			["squad", "lobby.squad", _show_squad], ["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
 		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
 
@@ -287,6 +287,23 @@ var _place_layer: Control
 var _frame: Control
 var _wardrobe: Control
 var _ward_slot := "top"
+
+
+## The store (ShopScreen): as the wardrobe, over the soldier, the lobby's buttons aside while open.
+func _show_shop(first_tab := "sets") -> void:
+	if is_instance_valid(_wardrobe):
+		_wardrobe.queue_free()
+	var root := ShopScreen.make(_stage, first_tab)
+	_wardrobe = root
+	add_child(UIKit.full_rect(root))
+	UIKit.fade_in(root, 0.0)
+	_frame.visible = false
+	_stage.close = true
+	root.tree_exiting.connect(func() -> void:
+		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
+			_frame.visible = true
+			_stage.close = false
+			_stage.focus = "")
 
 
 ## The wardrobe (the owner, Dec 12: "اللاعب بيلبس وعنده لبس"; as the big phone shooters' own):
@@ -409,7 +426,14 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		_fill_sets(choices, slot_title)
 		return
 	var worn := String(Settings.outfit.get(_ward_slot, "default"))
+	var shop := GameState.shop_state()
 	for choice: String in Outfits.choices(_ward_slot):
+		# A store piece not owned: shown locked when something sells it, else left out (it comes
+		# with an outfit).
+		var locked := not Shop.can_wear(shop, _ward_slot, choice)
+		var sold_by := Shop.seller("%s:%s" % [_ward_slot, choice]) if locked else ""
+		if locked and sold_by == "":
+			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
 		b.custom_minimum_size = Vector2(120, 112)
@@ -441,6 +465,11 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		name_l.offset_bottom = -8.0
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(name_l)
+		if locked:
+			_lock_badge(b, sold_by)
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else ("sets" if String(Shop.catalog()["by_id"].get(sold_by, {}).get("tab", "")) == "sets" else "pieces")))
+			choices.add_child(b)
+			continue
 		b.pressed.connect(func() -> void:
 			Settings.outfit[slot] = choice
 			Settings.outfit = Outfits.clean(Settings.outfit)
@@ -453,8 +482,13 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 ## The whole outfits (Outfits.SETS) as cards: a band for the shirt, trousers, boots and face
 ## each, over the outfit's name; a press dresses the soldier in all of it.
 func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
+	var shop := GameState.shop_state()
 	for name: String in Outfits.SETS:
 		var o := Outfits.of_set(name)
+		var locked := not Shop.can_wear_set(shop, name)
+		var sold_by := Shop.seller("set:" + name) if locked else ""
+		if locked and sold_by == "":
+			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
 		b.custom_minimum_size = Vector2(120, 112)
@@ -482,12 +516,37 @@ func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 		name_l.offset_bottom = -8.0
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(name_l)
+		if locked:
+			_lock_badge(b, sold_by)
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else "sets"))
+			choices.add_child(b)
+			continue
 		b.pressed.connect(func() -> void:
 			Settings.outfit = o
 			Settings.save_settings()
 			_stage.dress(Settings.outfit)
 			_fill_wardrobe(choices, slot_title))
 		choices.add_child(b)
+
+
+## A card's lock: dimmed, with where it is sold (its price, or the pass's level) over its colours.
+func _lock_badge(b: Button, sold_by: String) -> void:
+	b.modulate = Color(1, 1, 1, 0.72)
+	var text := ""
+	if sold_by.begins_with("pass:"):
+		text = Loc.fmt("shop.locked_pass", {"tier": int(sold_by.get_slice(":", 2))})
+	else:
+		text = ShopScreen.price_text(Shop.catalog()["by_id"][sold_by])
+	var tag := UIKit.label(text, &"Caption", false)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	tag.offset_top = 26.0
+	tag.offset_bottom = 54.0
+	tag.add_theme_color_override("font_color", Color("e0b35a"))
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	tag.add_theme_constant_override("outline_size", 6)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(tag)
 
 
 var _map_btn: Button

@@ -1125,6 +1125,50 @@ challenges.done,Done,خلصت
 challenges.reward,+%d stars,+%d نجمة
 challenges.finished,Challenge done: %s,خلّصت تحدي: %s
 challenges.days,%d days %d h,%d يوم و%d ساعة
+lobby.shop,Store,المتجر
+shop.title,Store,المتجر
+shop.stars,Stars: {n},النجوم: {n}
+shop.gold,Gold: {n},الذهب: {n}
+shop.tab_sets,Outfits,الأطقم
+shop.tab_pieces,Pieces,القطع
+shop.tab_pass,Season pass,تذكرة الموسم
+shop.tab_gold,Gold,الذهب
+shop.price_stars,{n} stars,{n} نجمة
+shop.price_gold,{n} gold,{n} ذهب
+shop.owned,Owned,معاك
+shop.buy,Buy,اشتري
+shop.wear,Wear,البس
+shop.bought,Bought and worn,اشتريته ولبسته
+shop.worn,Worn,لبسته
+shop.try,Try,جرّب
+shop.no_stars,Not enough stars,نجومك مش كفاية
+shop.no_gold,Not enough gold,ذهبك مش كفاية
+shop.unknown,Not available,مش متاح
+shop.claimed,Taken,خدته
+shop.not_yet,Not yet,لسه
+shop.need_premium,Needs the gold track,محتاج المسار الذهبي
+shop.season_s1,Season 1: Desert falcons,الموسم الأول: صقور الصحراء
+shop.pass_level,Level {tier} of {tiers},المستوى {tier} من {tiers}
+shop.pass_xp,{xp} / {need} XP to the next level,{xp} / {need} خبرة للمستوى الجاي
+shop.premium,Open the gold track ({n} gold),افتح المسار الذهبي ({n} ذهب)
+shop.premium_on,Gold track open,المسار الذهبي مفتوح
+shop.free_track,Free,مجاني
+shop.paid_track,Gold,ذهبي
+shop.claim,Take,خد
+shop.claim_all,Take all ({n}),خد الكل ({n})
+shop.reward_stars,+{n} stars,+{n} نجمة
+shop.reward_gold,+{n} gold,+{n} ذهب
+shop.gold_soon,Buying gold: coming soon,شراء الذهب: قريباً
+shop.gold_note,Gold is for looks only: no power in play. Real purchases are not open yet.,الذهب للشكل بس، مفيش أي قوة في اللعب. الشراء الحقيقي لسه مش متاح.
+shop.pack,{n} gold,{n} ذهب
+shop.soon,Soon,قريباً
+shop.locked_pass,Pass {tier},التذكرة {tier}
+shop.with_set,Comes with an outfit,ييجي مع طقم
+shop.match_stars,+{n} stars,+{n} نجمة
+shop.tier_up,New pass level,مستوى جديد في التذكرة
+shop.earn,Earn stars from daily and weekly challenges and every match.,اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش.
+shop.piece,{piece}: {slot},{slot} بلون {piece}
+billing.unavailable,Purchases are not open yet,الشراء مش متاح دلوقتي
 challenges.hours,%d h %d min,%d ساعة و%d دقيقة
 challenge.d_pistol_kills,Get %d kills with a pistol,اقتل %d بالمسدس
 challenge.d_shotgun_kills,Get %d kills with a shotgun,اقتل %d بالشوزن
@@ -1286,6 +1330,27 @@ wardrobe.set_urban_ops,Urban ops,عمليات مدن
 wardrobe.set_civilian,Jacket and jeans,جاكت وجينز
 wardrobe.set_street,Street,لبس شارع
 wardrobe.set_shemagh,Shemagh and vest,شماغ وسترة
+wardrobe.c_falcon,Falcon grey,رمادي الصقر
+wardrobe.c_midnight,Midnight,منتصف الليل
+wardrobe.c_dune,Dune,كثبان
+wardrobe.c_forest,Forest,غابة داكنة
+wardrobe.c_crimson,Crimson,قرمزي
+wardrobe.c_copper,Copper,نحاسي
+wardrobe.c_royal,Royal,ملكي
+wardrobe.c_gold_sand,Golden sand,رمل ذهبي
+wardrobe.c_ice,Ice,جليدي
+wardrobe.c_suede,Suede,شمواه
+wardrobe.c_shemagh_black,Black shemagh,شماغ أسود
+wardrobe.c_shemagh_green,Green shemagh,شماغ أخضر
+wardrobe.set_falcon,Falcon,الصقر
+wardrobe.set_midnight_ops,Midnight ops,عمليات ليلية
+wardrobe.set_dune_ranger,Dune ranger,حارس الكثبان
+wardrobe.set_forest_guard,Forest guard,حرس الغابة
+wardrobe.set_copper_raider,Copper raider,المغير النحاسي
+wardrobe.set_crimson_guard,Crimson guard,الحرس القرمزي
+wardrobe.set_royal,Royal guard,الحرس الملكي
+wardrobe.set_ice,Ice,الجليد
+wardrobe.set_golden_falcon,Golden falcon,الصقر الذهبي
 touch.exit,Exit,خروج
 touch.saved,Layout saved,اتحفظ ترتيب الأزرار
 touch.reset_note,Back to the default layout. Press Save to keep it,رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت

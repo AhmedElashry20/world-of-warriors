@@ -99,6 +99,39 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	# The store (--wow-menu-shop; use with --wow-save-dir=<a scratch folder>): each tab, then with
+	# stars given, the falcon outfit chosen and bought, and the pass with a few tiers reached.
+	if GameState.cli.has("menu-shop"):
+		for t: String in ["sets", "pieces", "pass", "gold"]:
+			menu._show_shop(t)
+			await get_tree().create_timer(0.8).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_%s.png" % t))
+		GameState.challenges_state()["stars"] = 2400
+		Shop.add_pass_xp(GameState.shop_state(), 2400)
+		menu._show_shop("sets")
+		var screen := menu._wardrobe as ShopScreen
+		await get_tree().create_timer(0.3).timeout
+		screen._choose("set_falcon")
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_chosen.png"))
+		screen._act()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_bought.png"))
+		menu._show_shop("pass")
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_pass_reached.png"))
+		menu._ward_slot = "sets"
+		menu._show_wardrobe()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_wardrobe_sets.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The wardrobe, dressed in --wow-outfit=top,pants,shoes,head (--wow-menu-wardrobe): one
 	# picture a slot.
 	if GameState.cli.has("menu-wardrobe"):

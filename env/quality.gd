@@ -154,9 +154,23 @@ const RICH_EXPOSURE := 1.12
 const RICH_SHADOW_BLUR := 0.45
 
 
+## The Settings autoload by its node, not its name: Quality is loaded by --script tools and tests
+## (tests/run_op_tests.gd), where the autoloads are not names a script compiles against; named,
+## this whole script failed to compile there and every call into it failed (the bots' far-step
+## rate among them).
+static func _settings() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Settings") if tree else null
+
+
+static func _perf_off() -> PackedStringArray:
+	var s := _settings()
+	return s.get("perf_off") if s else PackedStringArray()
+
+
 static func apply_rich(level: int, env: Environment, is_rich: bool) -> void:
 	var t := tier(level)
-	var off := Settings.perf_off
+	var off := _perf_off()
 	# Forward+ draws the distance and height haze in full (the compatibility renderer drew far less
 	# of it, and the presets were tuned there): at the presets' density the town's hills and far
 	# walls went pale grey (2026-12-12, side by side). Less of it there.
@@ -317,12 +331,12 @@ static func tier(level: int) -> Dictionary:
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
 	# (Settings.perf_off: a part switched off by hand to measure what it costs on a device.)
-	var off := Settings.perf_off
-	vp.scaling_3d_scale = clampf(float(t["scale"]) * Settings.render_scale * screen_factor() * (0.75 if "scale" in off else 1.0), 0.35, 1.0)
+	var off := _perf_off()
+	vp.scaling_3d_scale = clampf(float(t["scale"]) * float(_settings().get("render_scale")) * screen_factor() * (0.75 if "scale" in off else 1.0), 0.35, 1.0)
 	vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else t["msaa"]
 	vp.mesh_lod_threshold = 8.0 if "lod" in off else t["lod"]
 	if sun:
-		sun.shadow_enabled = t["shadows"] > 0.0 and Settings.shadows and not "shadows" in off
+		sun.shadow_enabled = t["shadows"] > 0.0 and bool(_settings().get("shadows")) and not "shadows" in off
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if t["splits"] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_blend_splits = level >= HIGH

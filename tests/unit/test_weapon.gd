@@ -580,7 +580,16 @@ func test_healing() -> void:
 	check(l.heal_kind == "bandage" and l.is_busy(), "HEAL hurt, no kit: a bandage is put on; the weapon waits")
 	var fire := NetInput.new()
 	fire.buttons = NetInput.FIRE
-	check((l.step(fire, 0.1, 0.0, true, false, 5.0, 2)["fired"] as int) == 0, "no shot while bandaging")
+	l.step(fire, 0.1, 0.0, true, false, 5.0, 2)
+	check(l.heal_left == 0.0 and l.bandages == Loadout.START_BANDAGES, "a shot stops the bandage, the bandage kept (the owner, Dec 17)")
+	l.step(f, 0.1, 0.0, true, false, 5.0, 2)
+	var swap := NetInput.new()
+	swap.buttons = NetInput.SECONDARY
+	l.step(swap, 0.1, 0.0, true, false, 5.0, 2)
+	check(l.heal_left == 0.0 and l.bandages == Loadout.START_BANDAGES, "a weapon change stops it too")
+	l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 2)
+	l.step(f, 0.1, 0.0, true, false, 5.0, 2)
+	check(l.heal_kind == "bandage", "HEAL again: on again")
 	for i in 40:
 		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 3 + i)
 	check(is_equal_approx(healed[0], 55.0) and l.bandages == Loadout.START_BANDAGES - 1, "4 s later: 40 -> 55, one bandage used")

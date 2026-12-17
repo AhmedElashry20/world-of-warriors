@@ -832,7 +832,8 @@ func _challenge_data() -> Dictionary:
 			player = ""
 			for i in 16:
 				player += "%02x" % rng.randi_range(0, 255)
-		_challenge_file = {"player": player, "state": Challenges.from_dict(state)}
+		var shop: Variant = (parsed as Dictionary).get("shop") if parsed is Dictionary else null
+		_challenge_file = {"player": player, "state": Challenges.from_dict(state), "shop": Shop.from_dict(shop)}
 	return _challenge_file
 
 
@@ -853,6 +854,9 @@ func challenges_view() -> Dictionary:
 func challenge_event(ev: Dictionary) -> Array:
 	var state := challenges_state()
 	var done := Challenges.record(state, _challenge_data()["player"], ev)
+	# A finished challenge also moves the season pass on, by its stars' worth.
+	for id: Variant in done:
+		Shop.add_pass_xp(shop_state(), int(Challenges.def_of(String(id)).get("reward", 0)))
 	_save_challenges()
 	return done
 
@@ -866,6 +870,60 @@ func challenge_reroll(index: int) -> bool:
 	return true
 
 
+# --- The store and the season pass (Shop) ---------------------------------------------------------
+# Kept in the same file as the challenges, so stars spent and pieces unlocked are saved together.
+
+## This player's store state (gold, what is owned, the season pass).
+func shop_state() -> Dictionary:
+	return _challenge_data()["shop"]
+
+
+## The warrior stars held (the challenges' own count).
+func shop_stars() -> int:
+	return int(challenges_state().get("stars", 0))
+
+
+## Buys store item `id`. "" when bought (and saved), else why not (a strings key).
+func shop_buy(id: String) -> String:
+	var why := Shop.why_not(shop_state(), shop_stars(), id)
+	if why != "":
+		return why
+	Shop.buy(shop_state(), challenges_state(), id)
+	_save_challenges()
+	return ""
+
+
+## Takes a season pass reward. "" when taken (and saved), else why not.
+func shop_claim(track: String, tier: int) -> String:
+	var why := Shop.why_not_claim(shop_state(), track, tier)
+	if why != "":
+		return why
+	Shop.claim(shop_state(), challenges_state(), track, tier)
+	_save_challenges()
+	return ""
+
+
+## Opens the pass's paid track with gold. True when opened (and saved).
+func shop_unlock_premium() -> bool:
+	if not Shop.unlock_premium(shop_state()):
+		return false
+	_save_challenges()
+	return true
+
+
+## A match's stars and pass experience for this player, once per transaction id. {} on a repeat.
+func shop_take_match(txn: String, xp: int) -> Dictionary:
+	var got := Shop.take_match(shop_state(), challenges_state(), txn, xp)
+	if not got.is_empty():
+		_save_challenges()
+	return got
+
+
+## `o` as this player may wear it: every store piece not owned back to "as issued".
+func wearable_outfit(o: Dictionary) -> Dictionary:
+	return Shop.wearable(shop_state(), o)
+
+
 func _save_challenges() -> void:
 	var path := _challenges_path()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -873,7 +931,8 @@ func _save_challenges() -> void:
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"player": _challenge_file["player"], "state": Challenges.to_dict(_challenge_file["state"])}))
+	f.store_string(JSON.stringify({"player": _challenge_file["player"], "state": Challenges.to_dict(_challenge_file["state"]),
+		"shop": Shop.to_dict(_challenge_file["shop"])}))
 	f.close()
 	# (Windows will not rename over a file.)
 	if FileAccess.file_exists(path):
