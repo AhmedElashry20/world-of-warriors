@@ -92,3 +92,6 @@ func test_cpu_lines_split_the_processor_time() -> void:
 	check(lines[1].contains("98.0") and lines[1].contains("bots 60.0") and not lines[1].contains("snapshots"), "the dearest three parts of the tick (%s)" % lines[1])
 	check(lines[2].find("hud 3.4") < lines[2].find("city 1.2"), "the dearest script first (%s)" % lines[2])
 	check(PerfScan.cpu_lines({}).is_empty(), "nothing measured, nothing said")
+	cpu["draw_gpu"] = 7788625255901.9
+	check(not PerfScan.cpu_lines(cpu)[0].contains("7788"), "a phone without GPU timers shows a dash, not garbage")
+	check(PerfScan.gpu_text(-1.0) == "—" and PerfScan.gpu_text(3.0) == "3.0", "the chip's time or a dash")

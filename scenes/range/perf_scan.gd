@@ -76,7 +76,12 @@ func _cpu_sample() -> void:
 	_cpu["process"] = float(_cpu["process"]) + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_cpu["physics"] = float(_cpu["physics"]) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	_cpu["draw_cpu"] = float(_cpu["draw_cpu"]) + RenderingServer.viewport_get_measured_render_time_cpu(_cpu["rid"]) + RenderingServer.get_frame_setup_time_cpu()
-	_cpu["draw_gpu"] = float(_cpu["draw_gpu"]) + RenderingServer.viewport_get_measured_render_time_gpu(_cpu["rid"])
+	# The chip's own time comes from timer queries, which many phones' GL drivers lack: there it is
+	# garbage (the owner's v28, Dec 17: "7788625255901.9 ms"), so only sane frames count.
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_cpu["rid"])
+	if gpu > 0.0 and gpu < 1000.0:
+		_cpu["draw_gpu"] = float(_cpu["draw_gpu"]) + gpu
+		_cpu["gpu_frames"] = int(_cpu.get("gpu_frames", 0)) + 1
 
 
 func _cpu_end() -> void:
@@ -85,7 +90,7 @@ func _cpu_end() -> void:
 	var n := maxf(float(_cpu["frames"]), 1.0)
 	var steps := maxi(Engine.get_physics_frames() - int(_cpu["steps0"]), 0)
 	var out := {"process": float(_cpu["process"]) / n, "step": float(_cpu["physics"]) / n,
-		"steps": steps / n, "draw_cpu": float(_cpu["draw_cpu"]) / n, "draw_gpu": float(_cpu["draw_gpu"]) / n,
+		"steps": steps / n, "draw_cpu": float(_cpu["draw_cpu"]) / n, "draw_gpu": float(_cpu["draw_gpu"]) / int(_cpu["gpu_frames"]) if int(_cpu.get("gpu_frames", 0)) > n / 2.0 else -1.0,
 		"anim": (SoldierModel.anim_usec - int(_cpu["anim0"])) / 1000.0 / n,
 		"rig": (RigCopy.spent_usec - int(_cpu["rig0"])) / 1000.0 / n,
 		"slide": (NetPlayer.slide_usec - int(_cpu["slide0"])) / 1000.0 / n}
@@ -119,11 +124,16 @@ static func cpu_lines(cpu: Dictionary) -> PackedStringArray:
 	if not cpu.has("steps"):
 		return out
 	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), float(cpu["steps"]) * float(cpu["step"]),
-		float(cpu["steps"]), float(cpu["step"]), float(cpu["draw_cpu"]), float(cpu["draw_gpu"])])
+		float(cpu["steps"]), float(cpu["step"]), float(cpu["draw_cpu"]), gpu_text(float(cpu.get("draw_gpu", -1.0)))])
 	out.append(TranslationServer.translate("perf.scan.cpu_match") % [float(cpu["server"]), _top(cpu.get("parts", {}), 3),
 		float(cpu["slide"]), float(cpu["anim"]) + float(cpu["rig"])])
 	out.append(TranslationServer.translate("perf.scan.cpu_scripts") % _top(cpu.get("scripts", {}), 4))
 	return out
+
+
+## The graphics chip's time, or a dash where the phone can't time it.
+static func gpu_text(ms: float) -> String:
+	return "%.1f" % ms if ms >= 0.0 and ms < 1000.0 else "—"
 
 
 static func _top(ms: Dictionary, count: int) -> String:

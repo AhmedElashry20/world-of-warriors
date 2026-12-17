@@ -1381,17 +1381,20 @@ func paving_set() -> String:
 		return forced
 	var style := String(data.get("style", "najdi"))
 	if style == "najdi":
-		return "riyadh_old_paving"
+		# Medium and up: real interlocking concrete pavers (ambientCG PavingStones071, CC0), as on
+		# Riyadh's sidewalks; Low keeps the one generated set (Batha, Dec 17).
+		return "PavingStones071" if _gfx_level() >= Quality.MEDIUM else "riyadh_old_paving"
 	return OLD_PAVING if style in OLD_STYLES else "cobblestone_square"
 
 
 ## How much larger a paving set's tile is laid than the cobbles' (its stones bigger in the picture:
 ## about seven across against the cobbles' twelve; the fans' setts a little smaller than the cobbles).
-const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4}
+const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4, "PavingStones071": 0.45}
 ## A set's brightness against the cobbles' (its diffuse map's mean, measured at 64 x 64: the fans
 ## 0.88 of the cobbles'). Old Riyadh's pavers 0.82: at full brightness the noon sun washed
-## the slabs to one flat tan at the player's feet; dimmed, their joints read (Batha, Dec 17).
-const PAVING_BRIGHT := {"PavingStones150": 1.12, "riyadh_old_paving": 0.82}
+## the slabs to one flat tan at the player's feet; dimmed, their joints read (Batha, Dec 17). The
+## interlocking pavers, a mid-grey scan, 0.86 to sit near them.
+const PAVING_BRIGHT := {"PavingStones150": 1.12, "riyadh_old_paving": 0.82, "PavingStones071": 0.86}
 ## How much of the mud plaster's orange stays on the wall (building.gdshader `chroma`): the scan is a
 ## 4:2:1 orange-brown that no sky light turns to beige in shade (Riyadh door view 2026-12-04).
 const NAJDI_CHROMA := 0.5

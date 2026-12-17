@@ -2261,6 +2261,7 @@ func _run_bots(dt: float) -> void:
 		var thinks := BOT_THINKS_VERY_FAR if very_far else ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
 		if (_tick + id) % every != 0:
 			continue
+		var cls := "very far" if very_far else ("far" if far else "near")
 		var step := dt * every
 		if (_tick + id) % thinks != 0 and _bot_last.has(id) and brain.body.alive:
 			var again := _bot_last[id] as NetInput
@@ -2432,6 +2433,7 @@ func _run_bots(dt: float) -> void:
 		var t_body := Time.get_ticks_usec()
 		_run_server_input(brain.body, f, step, float(_tick))
 		cost["bots: bodies"] = int(cost.get("bots: bodies", 0)) + Time.get_ticks_usec() - t_body
+		cost["bots t: " + cls] = int(cost.get("bots t: " + cls, 0)) + Time.get_ticks_usec() - t_body
 		ps.last_done = f.seq
 
 
