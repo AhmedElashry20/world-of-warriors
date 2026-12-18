@@ -1241,7 +1241,7 @@ func _show_canopy() -> void:
 		return
 	if _canopy == null:
 		# A square parachute (ChuteModel), as PUBG's: an arched canopy of cells and its lines.
-		_canopy = (load("res://scenes/range/chute_model.gd") as GDScript).build()
+		_canopy = ChuteModel.build(String(outfit.get("chute", "default")))
 		add_child(_canopy)
 	_canopy.visible = true
 	# Pitched back through the flare (the same height on every peer, so everyone sees it), and
@@ -2335,6 +2335,8 @@ func set_outfit(o: Dictionary) -> void:
 		_soldier.set_outfit(outfit)
 	if viewmodel:
 		viewmodel.set_paint(String(outfit["gun"]))
+	if _canopy:
+		ChuteModel.repaint(_canopy, String(outfit["chute"]))
 
 
 ## The uniform worn, when it is not the team's (-1: the team's): a story's mercenaries wear their

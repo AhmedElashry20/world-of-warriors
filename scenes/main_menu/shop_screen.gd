@@ -8,7 +8,8 @@ extends Control
 
 const GOLD := Color("e0b35a")
 const TABS := [["civilian", "shirt", "shop.tab_civilian"], ["military", "helmet", "shop.tab_military"],
-	["weapons", "gun", "shop.tab_weapons"], ["pass", "star", "shop.tab_pass"], ["gold", "store", "shop.tab_gold"]]
+	["weapons", "gun", "shop.tab_weapons"], ["chutes", "chute", "shop.tab_chutes"], ["pass", "star", "shop.tab_pass"],
+	["gold", "elite", "shop.tab_gold"]]
 
 var stage: LobbyStage
 var tab := "military"
@@ -111,6 +112,7 @@ func _ready() -> void:
 	rcol.add_child(_bar)
 	tree_exiting.connect(func() -> void:
 		if is_instance_valid(stage):
+			stage.show_chute("")
 			stage.dress(Settings.outfit))
 	_open(tab)
 
@@ -138,13 +140,14 @@ func _open(t: String) -> void:
 		i.set_selected(i.get_meta("tab") == t)
 	_chosen = ""
 	stage.dress(Settings.outfit)
+	stage.show_chute(String(Settings.outfit.get("chute", "default")) if t == "chutes" else "")
 	_show_coins()
 	for c in _list.get_children():
 		c.queue_free()
 	_note.visible = false
 	_bar.visible = false
 	match t:
-		"civilian", "military", "weapons":
+		"civilian", "military", "weapons", "chutes":
 			_title.text = tr("shop.tab_" + t)
 			_fill_items(t)
 		"pass":
@@ -168,7 +171,7 @@ func _fill_items(t: String) -> void:
 		if grid.get_child_count() == 0:
 			grid.free()
 			continue
-		if t != "weapons":
+		if not t in ["weapons", "chutes"]:
 			var head := UIKit.label("shop.head_sets" if sets else "shop.head_pieces", &"Caption")
 			head.modulate.a = 0.75
 			_list.add_child(head)
@@ -196,11 +199,14 @@ static func bands(grant: String) -> Array[Color]:
 	return out
 
 
-## What a grant is called: an outfit's name, or a piece's colour and slot.
+## What a grant is called: an outfit's name, a piece's colour and slot, or a paint's own name (the
+## weapon's and the parachute's sides sell nothing else, so the slot is not repeated on each card).
 static func grant_name(grant: String) -> String:
 	if grant.begins_with("set:"):
 		return TranslationServer.translate("wardrobe.set_" + grant.substr(4))
 	var slot := grant.substr(0, grant.find(":"))
+	if slot in ["gun", "chute"]:
+		return TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1)))
 	return Loc.fmt("shop.piece", {"piece": TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1))),
 		"slot": TranslationServer.translate("wardrobe.slot_" + slot)})
 
@@ -257,7 +263,10 @@ func _card(item: Dictionary) -> Button:
 func _choose(id: String) -> void:
 	_chosen = id
 	var item: Dictionary = Shop.catalog()["by_id"][id]
-	stage.dress(try_on(Settings.outfit, String(item["grant"])))
+	var tried := try_on(Settings.outfit, String(item["grant"]))
+	stage.dress(tried)
+	if tab == "chutes":
+		stage.show_chute(String(tried["chute"]))
 	var owned := Shop.owns_item(GameState.shop_state(), item)
 	_bar.visible = true
 	_bar_name.text = grant_name(String(item["grant"]))
@@ -402,6 +411,34 @@ func _fill_gold() -> void:
 	_title.text = tr("shop.tab_gold")
 	_note.text = tr("shop.gold_note")
 	_note.visible = true
+	# Stars earned in play, traded for elite.
+	var ex: Array = Shop.catalog()["exchanges"]
+	if ex.size() > 0:
+		var head := UIKit.label("shop.head_exchange", &"Caption")
+		head.modulate.a = 0.75
+		_list.add_child(head)
+	for k in ex.size():
+		var panel := UIKit.panel()
+		var row := UIKit.hbox(10)
+		panel.add_child(row)
+		var l := UIKit.label(Loc.fmt("shop.exchange", {"stars": int(ex[k]["stars"]), "n": int(ex[k]["gold"])}), &"Body", false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var kk := k
+		var b := UIKit.button("shop.trade", func() -> void:
+			if GameState.shop_exchange(kk):
+				_open("gold")
+				_note.text = tr("shop.traded")
+			else:
+				_note.text = tr("shop.no_stars")
+			_note.visible = true, &"Small")
+		b.disabled = GameState.shop_stars() < int(ex[k]["stars"])
+		b.custom_minimum_size.x = 110
+		row.add_child(b)
+		_list.add_child(panel)
+	var head2 := UIKit.label("shop.head_packs", &"Caption")
+	head2.modulate.a = 0.75
+	_list.add_child(head2)
 	for pack: Dictionary in Shop.catalog()["gold_packs"]:
 		var panel := UIKit.panel()
 		var row := UIKit.hbox(10)
@@ -417,5 +454,6 @@ func _fill_gold() -> void:
 				_note.text = tr(String(r.get("why", "billing.unavailable")))
 				_note.visible = true, &"Small")
 		b.disabled = not Billing.available()
+		b.custom_minimum_size.x = 110
 		row.add_child(b)
 		_list.add_child(panel)

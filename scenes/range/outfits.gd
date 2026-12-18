@@ -6,7 +6,7 @@ extends RefCounted
 ## own cloth, recoloured by outfit.gdshader: nothing new to download, every choice the same
 ## size. "default" is the uniform as it comes (the grey digital camo, the boots, the helmet).
 
-const SLOTS: Array[String] = ["top", "pants", "shoes", "head", "face", "gun"]
+const SLOTS: Array[String] = ["top", "pants", "shoes", "head", "face", "gun", "chute"]
 
 ## Each choice: its name's key and four stops from dark to light (sRGB hex). Camos keep the
 ## print's contrast; plain colours squeeze it (the weave still shows).
@@ -102,6 +102,23 @@ const GUNS := {
 	"g_royal": ["1a1430", "2a2150", "463a82", "5e50a8"],
 	"g_gold": ["5e4a1c", "86692a", "c09a40", "e0c060"],
 }
+## The parachute's canopy (the owner, Dec 18: "واشكال برشوت"): its cells in two colours by turns,
+## the first stop and the last (dark to light; each twice, for the store's cards). ChuteModel
+## builds the canopy in these colours; "default" is the issued olive and sand.
+const CHUTES := {
+	"default": [],
+	"c_night": ["15171c", "15171c", "3a3f48", "3a3f48"],
+	"c_desert": ["8a7048", "8a7048", "d2bd8e", "d2bd8e"],
+	"c_sky": ["2f6db0", "2f6db0", "e8eef4", "e8eef4"],
+	"c_sunset": ["c4471f", "c4471f", "f0a033", "f0a033"],
+	"c_forest": ["24401e", "24401e", "6b8a3c", "6b8a3c"],
+	"c_crimson": ["7a151c", "7a151c", "e6e0d6", "e6e0d6"],
+	"c_teal": ["136b6b", "136b6b", "d8e8e2", "d8e8e2"],
+	"c_snow": ["9fb0bf", "9fb0bf", "dfe4e8", "dfe4e8"],
+	"c_royal": ["342a78", "342a78", "c8a24a", "c8a24a"],
+	"c_falcon": ["4a4c50", "4a4c50", "d9d4c6", "d9d4c6"],
+	"c_gold": ["1c1a16", "1c1a16", "d9b04a", "d9b04a"],
+}
 ## How far the paint is lifted over the gun's dark maps (their middle is about a fifth of white).
 const GUN_LIFT := 2.6
 ## What covers the face under the helmet: the issued olive mask, a black or sand one, or a shemagh
@@ -163,7 +180,8 @@ const SETS := {
 const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "crimson", "copper", "royal",
 	"gold_sand", "ice", "suede", "shemagh_black", "shemagh_green", "linen", "denim", "ash", "rust", "teal", "plum",
 	"arid", "jungle", "slate", "sneaker", "grey", "g_black", "g_desert", "g_olive", "g_urban", "g_midnight",
-	"g_forest", "g_crimson", "g_copper", "g_ice", "g_white", "g_royal", "g_gold"]
+	"g_forest", "g_crimson", "g_copper", "g_ice", "g_white", "g_royal", "g_gold", "c_night", "c_desert", "c_sky",
+	"c_sunset", "c_forest", "c_crimson", "c_teal", "c_snow", "c_royal", "c_falcon", "c_gold"]
 ## The civilian sets (the store's civilian side; every other store set is military).
 const CIVILIAN_SETS: Array[String] = ["civilian", "street", "city_casual", "denim_day", "souq_walker", "teal_street",
 	"night_out", "grey_hood"]
@@ -237,6 +255,8 @@ static func choices(slot: String) -> Array:
 			return FACES.keys()
 		"gun":
 			return GUNS.keys()
+		"chute":
+			return CHUTES.keys()
 	return CLOTH.keys()
 
 
@@ -250,6 +270,8 @@ static func stops(slot: String, choice: String) -> Array:
 			return FACES.get(choice, [])
 		"gun":
 			return GUNS.get(choice, [])
+		"chute":
+			return CHUTES.get(choice, [])
 	return CLOTH.get(choice, [])
 
 
@@ -277,7 +299,7 @@ static func swatch(slot: String, choice: String) -> Color:
 	var s := stops(slot, choice)
 	if s.is_empty():
 		# NIMR's own: the olive cloth, the dark boots, the grey-green helmet.
-		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a"), "gun": Color("2a2b2c")}.get(slot, Color("5f6244"))
+		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a"), "gun": Color("2a2b2c"), "chute": Color("6b6c4c")}.get(slot, Color("5f6244"))
 	return Color(String(s[1])).lerp(Color(String(s[2])), 0.5)
 
 
@@ -344,14 +366,17 @@ static func of_set(name: String) -> Dictionary:
 	return clean(SETS.get(name, {}))
 
 
-## `o` dressed in set `name`: its clothes, the weapon's paint kept (a set paints no gun).
+## `o` dressed in set `name`: its clothes, the weapon's paint and the parachute kept (a set is
+## clothes only).
 static func with_set(o: Dictionary, name: String) -> Dictionary:
 	var out := of_set(name)
-	out["gun"] = String(o.get("gun", "default"))
+	for slot: String in ["gun", "chute"]:
+		out[slot] = String(o.get(slot, "default"))
 	return clean(out)
 
 
-## The outfit as ints for the wire: [top, pants, shoes, head, face] as indices in choices().
+## The outfit as ints for the wire: [top, pants, shoes, head, face, gun, chute] as indices in
+## choices().
 static func pack(o: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for slot in SLOTS:
@@ -361,8 +386,9 @@ static func pack(o: Dictionary) -> PackedInt32Array:
 
 static func unpack(a: Variant) -> Dictionary:
 	var o := {}
-	# (Five from a build before the weapon's paint: its gun as it comes.)
-	if typeof(a) != TYPE_PACKED_INT32_ARRAY or not (a as PackedInt32Array).size() in [SLOTS.size() - 1, SLOTS.size()]:
+	# (Five from a build before the weapon's paint, six from one before the parachute: what they
+	# lack as it comes.)
+	if typeof(a) != TYPE_PACKED_INT32_ARRAY or not (a as PackedInt32Array).size() in [SLOTS.size() - 2, SLOTS.size() - 1, SLOTS.size()]:
 		return clean({})
 	for i in SLOTS.size():
 		var c := choices(SLOTS[i])

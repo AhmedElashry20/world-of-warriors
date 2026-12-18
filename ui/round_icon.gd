@@ -63,7 +63,8 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 ## cells, ATLAS_COLUMNS to a row, the ring first.
 const ATLAS_PATH := "res://assets/ui/icons/round_icons.png"
 const CELLS: Array[String] = ["ring", "ring_gold", "gear", "help", "globe", "bag", "squad", "trophy", "list",
-		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power", "store", "star", "gun"]
+		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power", "store", "star", "gun",
+		"chute", "elite"]
 const CELL_PX := 128
 const ATLAS_COLUMNS := 8
 static var _atlas: Texture2D
@@ -221,6 +222,35 @@ static func paint(ci: CanvasItem, kind: String, c: Vector2, u: float, ink: Color
 			ci.draw_line(c + Vector2(u * 0.45, -u * 0.36), c + Vector2(u * 1.0, -u * 0.36), ink, w, true)
 			ci.draw_line(c + Vector2(u * 0.05, -u * 0.2), c + Vector2(u * 0.15, u * 0.3), ink, w * 0.9, true)
 			ci.draw_rect(Rect2(c + Vector2(-u * 0.55, u * 0.55), Vector2(u * 1.1, u * 0.28)), ink, false, w * 0.8)
+		"chute":
+			# A square parachute: the canopy's arch over its cells, the lines down to a rider.
+			var arch := PackedVector2Array()
+			for k in 13:
+				var a := PI + PI * k / 12.0
+				arch.append(c + Vector2(cos(a) * u * 0.95, sin(a) * u * 0.5 - u * 0.25))
+			ci.draw_polyline(arch, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.95, -u * 0.25), c + Vector2(u * 0.95, -u * 0.25), ink, w, true)
+			for k in 3:
+				var x := -u * 0.32 + u * 0.32 * k
+				ci.draw_line(c + Vector2(x, -u * 0.25), c + Vector2(x * 1.08, -u * 0.6 - u * 0.12 * (1 - absi(k - 1))), ink, w * 0.6, true)
+			var hold := c + Vector2(0, u * 0.6)
+			for x: float in [-0.95, -0.4, 0.4, 0.95]:
+				ci.draw_line(c + Vector2(u * x, -u * 0.25), hold, ink, w * 0.55, true)
+			ci.draw_circle(hold + Vector2(0, u * 0.12), u * 0.14, ink, false, w * 0.8, true)
+		"elite":
+			# Elite (the store's coin): a thin chevron badge, a small star over its two chevrons.
+			var badge := PackedVector2Array([c + Vector2(0, -u * 0.98), c + Vector2(u * 0.72, -u * 0.62),
+				c + Vector2(u * 0.72, u * 0.2), c + Vector2(0, u * 0.98), c + Vector2(-u * 0.72, u * 0.2),
+				c + Vector2(-u * 0.72, -u * 0.62), c + Vector2(0, -u * 0.98)])
+			ci.draw_polyline(badge, ink, w, true)
+			for dy: float in [0.12, 0.44]:
+				ci.draw_polyline(PackedVector2Array([c + Vector2(-u * 0.42, u * (dy - 0.1)), c + Vector2(0, u * (dy + 0.14)),
+					c + Vector2(u * 0.42, u * (dy - 0.1))]), ink, w * 0.85, true)
+			var st := PackedVector2Array()
+			for k in 11:
+				var a := -PI * 0.5 + k * PI / 5.0
+				st.append(c + Vector2(cos(a), sin(a)) * u * (0.28 if k % 2 == 0 else 0.12) + Vector2(0, -u * 0.38))
+			ci.draw_polyline(st, ink, w * 0.7, true)
 		"star":
 			var pts := PackedVector2Array()
 			for k in 11:

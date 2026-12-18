@@ -893,6 +893,14 @@ func shop_buy(id: String) -> String:
 	return ""
 
 
+## Trades stars for elite at the store's rate `k` (Shop.exchange). True when traded (and saved).
+func shop_exchange(k: int) -> bool:
+	if not Shop.exchange(shop_state(), challenges_state(), k):
+		return false
+	_save_challenges()
+	return true
+
+
 ## Takes a season pass reward. "" when taken (and saved), else why not.
 func shop_claim(track: String, tier: int) -> String:
 	var why := Shop.why_not_claim(shop_state(), track, tier)

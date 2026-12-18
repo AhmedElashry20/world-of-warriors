@@ -249,7 +249,9 @@ const FOCUS := {"": [Vector3(0.0, 1.15, 3.3), Vector3(0.0, 1.0, 0.0)],
 	"top": [Vector3(0.0, 1.35, 2.2), Vector3(0.0, 1.25, 0.0)],
 	"pants": [Vector3(0.0, 0.85, 2.3), Vector3(0.0, 0.7, 0.0)],
 	"shoes": [Vector3(0.0, 0.45, 1.75), Vector3(0.0, 0.2, 0.0)],
-	"face": [Vector3(0.0, 1.62, 1.35), Vector3(0.0, 1.58, 0.0)]}
+	"face": [Vector3(0.0, 1.62, 1.35), Vector3(0.0, 1.58, 0.0)],
+	# The store's parachute side: stepped back and looking up, the canopy whole over him.
+	"chute": [Vector3(0.0, 1.3, 7.2), Vector3(0.0, 2.35, 0.0)]}
 var _look := Vector3(0.0, 1.25, 0.0)
 
 
@@ -330,6 +332,36 @@ func dress(o: Dictionary) -> void:
 	if soldier:
 		soldier.set("team", -1)
 		soldier.set_outfit(o)
+
+
+## The store's parachute side: a canopy over the lone soldier in paint `paint` (Outfits.CHUTES),
+## drawn small enough to be seen whole over him, the camera stepped back to see it ("" takes it
+## away, and the camera back where it was).
+var _chute: Node3D
+var _was := []
+const CHUTE_SCALE := 0.6
+func show_chute(paint: String) -> void:
+	if paint == "":
+		if _chute and _chute.visible:
+			_chute.visible = false
+			if _was.size() == 2:
+				close = _was[0]
+				focus = _was[1]
+		return
+	if soldier == null:
+		return
+	if _chute == null or not _chute.visible:
+		_was = [close, focus]
+	close = true
+	focus = "chute"
+	if _chute == null or not is_instance_valid(_chute):
+		_chute = ChuteModel.build(paint)
+		_chute.scale = Vector3.ONE * CHUTE_SCALE
+		# Its lines meeting at the shoulders (ChuteModel.RISERS, feet at 0).
+		_chute.position.y = (ChuteModel.RISERS[0] as Vector3).y * (1.0 - CHUTE_SCALE)
+		soldier.add_child(_chute)
+	ChuteModel.repaint(_chute, paint)
+	_chute.visible = true
 
 
 ## The share of this view's width between two soldiers of a line-up (to put their names under

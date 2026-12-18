@@ -1128,13 +1128,13 @@ challenges.days,%d days %d h,%d يوم و%d ساعة
 lobby.shop,Store,المتجر
 shop.title,Store,المتجر
 shop.stars,Stars: {n},النجوم: {n}
-shop.gold,Gold: {n},الذهب: {n}
+shop.gold,Elite: {n},النخبة: {n}
 shop.tab_sets,Outfits,الأطقم
 shop.tab_pieces,Pieces,القطع
 shop.tab_pass,Season pass,تذكرة الموسم
-shop.tab_gold,Gold,الذهب
+shop.tab_gold,Elite,النخبة
 shop.price_stars,{n} stars,{n} نجمة
-shop.price_gold,{n} gold,{n} ذهب
+shop.price_gold,{n} elite,{n} نخبة
 shop.owned,Owned,معاك
 shop.buy,Buy,اشتري
 shop.wear,Wear,البس
@@ -1142,31 +1142,31 @@ shop.bought,Bought and worn,اشتريته ولبسته
 shop.worn,Worn,لبسته
 shop.try,Try,جرّب
 shop.no_stars,Not enough stars,نجومك مش كفاية
-shop.no_gold,Not enough gold,ذهبك مش كفاية
+shop.no_gold,Not enough elite,نخبتك مش كفاية
 shop.unknown,Not available,مش متاح
 shop.claimed,Taken,خدته
 shop.not_yet,Not yet,لسه
-shop.need_premium,Needs the gold track,محتاج المسار الذهبي
+shop.need_premium,Needs the elite track,محتاج مسار النخبة
 shop.season_s1,Season 1: Desert falcons,الموسم الأول: صقور الصحراء
 shop.pass_level,Level {tier} of {tiers},المستوى {tier} من {tiers}
 shop.pass_xp,{xp} / {need} XP to the next level,{xp} / {need} خبرة للمستوى الجاي
-shop.premium,Open the gold track ({n} gold),افتح المسار الذهبي ({n} ذهب)
-shop.premium_on,Gold track open,المسار الذهبي مفتوح
+shop.premium,Open the elite track ({n} elite),افتح مسار النخبة ({n} نخبة)
+shop.premium_on,Elite track open,مسار النخبة مفتوح
 shop.free_track,Free,مجاني
-shop.paid_track,Gold,ذهبي
+shop.paid_track,Elite,النخبة
 shop.claim,Take,خد
 shop.claim_all,Take all ({n}),خد الكل ({n})
 shop.reward_stars,+{n} stars,+{n} نجمة
-shop.reward_gold,+{n} gold,+{n} ذهب
-shop.gold_soon,Buying gold: coming soon,شراء الذهب: قريباً
-shop.gold_note,Gold is for looks only: no power in play. Real purchases are not open yet.,الذهب للشكل بس، مفيش أي قوة في اللعب. الشراء الحقيقي لسه مش متاح.
-shop.pack,{n} gold,{n} ذهب
+shop.reward_gold,+{n} elite,+{n} نخبة
+shop.gold_soon,Buying elite: coming soon,شراء النخبة: قريباً
+shop.gold_note,"Elite buys everything in the store, for looks only: no power in play. Trade your stars for it now; real purchases are not open yet.",كل حاجة في المتجر بالنخبة، وللشكل بس من غير أي قوة في اللعب. بدّل نجومك بنخبة دلوقتي، والشراء الحقيقي لسه مش متاح.
+shop.pack,{n} elite,{n} نخبة
 shop.soon,Soon,قريباً
 shop.locked_pass,Pass {tier},التذكرة {tier}
 shop.with_set,Comes with an outfit,ييجي مع طقم
 shop.match_stars,+{n} stars,+{n} نجمة
 shop.tier_up,New pass level,مستوى جديد في التذكرة
-shop.earn,Earn stars from daily and weekly challenges and every match.,اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش.
+shop.earn,"Earn stars from daily and weekly challenges and every match, and trade them for elite.",اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش، وبدّلها بنخبة.
 shop.piece,{piece}: {slot},{slot} بلون {piece}
 billing.unavailable,Purchases are not open yet,الشراء مش متاح دلوقتي
 challenges.hours,%d h %d min,%d ساعة و%d دقيقة
@@ -1524,3 +1524,21 @@ wardrobe.set_grey_hood,Grey hood,الرمادي
 wardrobe.set_arid_scout,Arid scout,كشاف الصحراء
 wardrobe.set_jungle_raider,Jungle raider,مغير الغابات
 wardrobe.set_slate_ops,Slate ops,عمليات رصاصية
+shop.tab_chutes,Parachutes,أشكال البراشوت
+shop.head_exchange,Trade stars,بدّل نجومك
+shop.head_packs,Buy elite,اشتري نخبة
+shop.exchange,{stars} stars → {n} elite,{stars} نجمة ← {n} نخبة
+shop.trade,Trade,بدّل
+shop.traded,Traded,اتبدّلت
+wardrobe.slot_chute,Parachute,البراشوت
+wardrobe.c_c_night,Night,ليلي
+wardrobe.c_c_desert,Desert,صحراوي
+wardrobe.c_c_sky,Sky,سماوي
+wardrobe.c_c_sunset,Sunset,غروب
+wardrobe.c_c_forest,Forest,غابة
+wardrobe.c_c_crimson,Crimson,قرمزي
+wardrobe.c_c_teal,Teal,فيروزي
+wardrobe.c_c_snow,Snow,ثلجي
+wardrobe.c_c_royal,Royal,ملكي
+wardrobe.c_c_falcon,Falcon,الصقر
+wardrobe.c_c_gold,Gold,ذهبي

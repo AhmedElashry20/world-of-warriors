@@ -81,22 +81,27 @@ func test_store_pieces_locked_until_owned() -> void:
 
 
 func test_buy() -> void:
+	# Everything for elite (the owner, Dec 18); stars traded for it.
 	var c := Shop.catalog()
 	var s := Shop.new_state()
 	var wallet := {"stars": 1000}
-	check_eq(Shop.why_not(s, 1000, "set_falcon", c), "shop.no_stars", "1500 stars needed")
+	var price := int(c["by_id"]["set_falcon"]["gold"])
+	check_eq(Shop.why_not(s, 1000, "set_falcon", c), "shop.no_gold", "elite needed, not stars")
 	check(not Shop.buy(s, wallet, "set_falcon", c), "not bought")
 	check_eq(int(wallet["stars"]), 1000, "nothing taken")
-	wallet["stars"] = 2000
+	s["gold"] = price + 20
 	check(Shop.buy(s, wallet, "set_falcon", c), "bought")
-	check_eq(int(wallet["stars"]), 500, "1500 taken")
+	check_eq(int(s["gold"]), 20, "its price taken")
+	check_eq(int(wallet["stars"]), 1000, "no stars taken")
 	check(Shop.can_wear_set(s, "falcon", c) and Shop.can_wear(s, "top", "falcon", c) and Shop.can_wear(s, "head", "falcon", c), "the outfit and its pieces")
 	check_eq(Shop.why_not(s, 500, "set_falcon", c), "shop.owned", "owned")
+	s["gold"] = 5000
 	check(not Shop.buy(s, wallet, "set_falcon", c), "not twice")
-	check_eq(int(wallet["stars"]), 500, "not charged twice")
+	check_eq(int(s["gold"]), 5000, "not charged twice")
 	check(Shop.owns_item(s, c["by_id"]["top_falcon"]), "the single piece counts as owned too")
-	check_eq(Shop.why_not(s, 500, "set_royal", c), "shop.no_gold", "a gold item needs gold")
 	check_eq(Shop.why_not(s, 500, "nope", c), "shop.unknown", "unknown")
+	var stars_only := Shop.parse({"items": [{"id": "x", "grant": "top:falcon", "stars": 100, "tab": "military"}]})
+	check_eq((stars_only["items"] as Array).size(), 1, "an item priced in stars still parses (the code keeps both coins)")
 
 
 func test_season_pass() -> void:

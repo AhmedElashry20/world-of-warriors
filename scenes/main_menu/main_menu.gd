@@ -349,7 +349,7 @@ func _show_wardrobe() -> void:
 	var choices := GridContainer.new()
 	var slot_title := UIKit.label("", &"Eyebrow")
 	var icons: Array[RoundIcon] = []
-	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"], ["gun", "gun"]]:
+	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"], ["gun", "gun"], ["chute", "chute"]]:
 		var slot: String = row[0]
 		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
 			_ward_slot = slot

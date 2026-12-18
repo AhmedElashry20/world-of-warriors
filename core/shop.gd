@@ -7,8 +7,10 @@ extends RefCounted
 ## Two coins:
 ## - warrior stars, earned in play: the challenges pay them (Challenges) and every match adds a few
 ##   (match_reward). They are the challenges state's own "stars", so one number is shown and spent.
-## - gold, the premium coin: bought only through Billing, which is not connected (no real payment
-##   anywhere yet). The paid track of the season pass gives a little back.
+## - elite ("نخبة"; kept as "gold" in the save and the data, so nothing saved changes): the coin
+##   everything in the store is sold for (the owner, Dec 18: "اي حاجه بتتباع عن طريق عمله تيكت").
+##   Bought through Billing, which is not connected (no real payment anywhere yet), or traded for
+##   stars at the catalog's rates (exchange); the paid track of the season pass gives a little back.
 ##
 ## What is sold is data (data/shop.json): items that unlock outfit pieces ("slot:choice") or whole
 ## sets ("set:name", every piece of Outfits.SETS[name]), and the season's two tracks of rewards.
@@ -17,8 +19,9 @@ extends RefCounted
 
 const DATA := "res://data/shop.json"
 const TRACKS := ["free", "paid"]
-## The store's three sides (the owner, Dec 18): civilian clothes, military clothes, the weapon's paint.
-const SIDES := ["civilian", "military", "weapons"]
+## The store's sides (the owner, Dec 18): civilian clothes, military clothes, the weapon's paint,
+## the parachute.
+const SIDES := ["civilian", "military", "weapons", "chutes"]
 const MAX_PRICE := 100000
 ## Transaction ids kept (newest last): a match's or a purchase's, so a repeat never pays twice.
 const MAX_TXNS := 128
@@ -26,7 +29,7 @@ const MAX_TXNS := 128
 static var _catalog: Dictionary = {}
 
 
-## The catalog: {"items": [..], "by_id": {id: item}, "gold_packs": [..], "season": {..},
+## The catalog: {"items": [..], "by_id": {id: item}, "gold_packs": [..], "exchanges": [..], "season": {..},
 ## "match": {..}, "locked": {"slot:choice": true}}.
 static func catalog() -> Dictionary:
 	if _catalog.is_empty():
@@ -65,7 +68,7 @@ static func pieces(g: String) -> Array:
 
 ## A catalog from the JSON's parsed data. Broken entries are dropped; a broken file sells nothing.
 static func parse(d: Variant) -> Dictionary:
-	var out := {"items": [], "by_id": {}, "gold_packs": [], "season": {}, "match": {}, "locked": {}}
+	var out := {"items": [], "by_id": {}, "gold_packs": [], "exchanges": [], "season": {}, "match": {}, "locked": {}}
 	if not d is Dictionary:
 		return out
 	var dd := d as Dictionary
@@ -84,7 +87,7 @@ static func parse(d: Variant) -> Dictionary:
 			continue
 		var tab := String((e as Dictionary).get("tab", ""))
 		if not tab in SIDES:
-			tab = "weapons" if g.begins_with("gun:") else "military"
+			tab = "weapons" if g.begins_with("gun:") else ("chutes" if g.begins_with("chute:") else "military")
 		var item := {"id": id, "grant": g, "stars": stars, "gold": gold, "tab": tab}
 		(out["items"] as Array).append(item)
 		out["by_id"][id] = item
@@ -92,6 +95,14 @@ static func parse(d: Variant) -> Dictionary:
 	for e: Variant in (packs as Array if packs is Array else []):
 		if e is Dictionary and String((e as Dictionary).get("sku", "")) != "" and _int((e as Dictionary).get("gold", 0), 0) > 0:
 			(out["gold_packs"] as Array).append({"sku": String(e["sku"]), "gold": _int(e["gold"], 0)})
+	# Stars traded for elite: {"stars", "gold"}, both above zero, never more elite than stars.
+	var ex: Variant = dd.get("exchanges", [])
+	for e: Variant in (ex as Array if ex is Array else []):
+		if e is Dictionary:
+			var st := _int((e as Dictionary).get("stars", 0), 0)
+			var gd := _int((e as Dictionary).get("gold", 0), 0)
+			if st > 0 and gd > 0 and gd <= st and st <= MAX_PRICE:
+				(out["exchanges"] as Array).append({"stars": st, "gold": gd})
 	var s: Variant = dd.get("season", {})
 	if s is Dictionary:
 		var sd := s as Dictionary
@@ -284,6 +295,19 @@ static func buy(s: Dictionary, wallet: Dictionary, id: String, cat: Dictionary =
 	wallet["stars"] = int(wallet.get("stars", 0)) - int(item["stars"])
 	s["gold"] = int(s["gold"]) - int(item["gold"])
 	_unlock(s, String(item["grant"]))
+	return true
+
+
+## Trades stars for elite at the catalog's rate `k` (an index in "exchanges"): the stars out of
+## `wallet["stars"]`, the elite in. False, and nothing changed, when the stars are short.
+static func exchange(s: Dictionary, wallet: Dictionary, k: int, cat: Dictionary = {}) -> bool:
+	if cat.is_empty():
+		cat = catalog()
+	var list: Array = cat["exchanges"]
+	if k < 0 or k >= list.size() or int(wallet.get("stars", 0)) < int(list[k]["stars"]):
+		return false
+	wallet["stars"] = int(wallet.get("stars", 0)) - int(list[k]["stars"])
+	s["gold"] = mini(int(s["gold"]) + int(list[k]["gold"]), MAX_PRICE * 100)
 	return true
 
 

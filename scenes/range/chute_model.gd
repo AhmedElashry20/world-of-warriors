@@ -18,7 +18,9 @@ const RISERS := [Vector3(-0.22, 1.55, 0.05), Vector3(0.22, 1.55, 0.05)]
 
 static var _cloth: StandardMaterial3D
 static var _lines: StandardMaterial3D
-static var _inflated: ArrayMesh
+## The canopy's meshes by paint and kind ("paint|hi" billowing, "paint|lo" plain): a paint is
+## only its cells' vertex colours, so every paint shares the one material (no new shader).
+static var _canopies := {}
 static var _cords: ArrayMesh
 
 
@@ -37,7 +39,35 @@ class Fabric extends MeshInstance3D:
 		set_blend_shape_value(0, 0.5 + 0.32 * sin(phase * 1.3) + 0.18 * sin(phase * 2.7))
 
 
-static func build() -> Node3D:
+## The two colours of paint `paint` (Outfits.CHUTES), the issued pair for "default".
+static func colours(paint: String) -> Array:
+	var st: Array = Outfits.CHUTES.get(paint, [])
+	if st.size() < 4:
+		return COLOURS
+	return [Color(String(st[0])), Color(String(st[st.size() - 1]))]
+
+
+static func _mesh(paint: String, hi: bool) -> ArrayMesh:
+	if not Outfits.CHUTES.has(paint):
+		paint = "default"
+	var key := "%s|%s" % [paint, "hi" if hi else "lo"]
+	if not _canopies.has(key):
+		_canopies[key] = _billowing_mesh(colours(paint)) if hi else _canopy_mesh(0.0, colours(paint))
+	return _canopies[key]
+
+
+## Paints a canopy that build() made: its cells' colours (the lines stay).
+static func repaint(root: Node3D, paint: String) -> void:
+	if root == null or root.get_child_count() == 0:
+		return
+	var canopy := root.get_child(0) as MeshInstance3D
+	if canopy == null or String(root.get_meta("paint", "default")) == paint:
+		return
+	canopy.mesh = _mesh(paint, canopy is Fabric)
+	root.set_meta("paint", paint)
+
+
+static func build(paint := "default") -> Node3D:
 	if _cloth == null:
 		_cloth = StandardMaterial3D.new()
 		_cloth.vertex_color_use_as_albedo = true
@@ -50,15 +80,15 @@ static func build() -> Node3D:
 	var root := Node3D.new()
 	var canopy: MeshInstance3D
 	if Settings.graphics >= Quality.HIGH:
-		if _inflated == null:
-			_inflated = _billowing_mesh()
+		if _cords == null:
 			_cords = _line_mesh()
 		canopy = Fabric.new()
-		canopy.mesh = _inflated
+		canopy.mesh = _mesh(paint, true)
 	else:
 		canopy = MeshInstance3D.new()
-		canopy.mesh = _canopy_mesh()
+		canopy.mesh = _mesh(paint, false)
 	canopy.material_override = _cloth
+	root.set_meta("paint", paint if Outfits.CHUTES.has(paint) else "default")
 	root.add_child(canopy)
 	var lines := MeshInstance3D.new()
 	lines.mesh = _cords if canopy is Fabric else _line_mesh()
@@ -80,9 +110,9 @@ static func point(u: float, v: float, top: bool) -> Vector3:
 
 
 ## Build both poses once for the entire drop. Only the blend weight is per rider.
-static func _billowing_mesh() -> ArrayMesh:
-	var base := _canopy_mesh(0.085).surface_get_arrays(0)
-	var full := _canopy_mesh(0.125).surface_get_arrays(0)
+static func _billowing_mesh(cols: Array = COLOURS) -> ArrayMesh:
+	var base := _canopy_mesh(0.085, cols).surface_get_arrays(0)
+	var full := _canopy_mesh(0.125, cols).surface_get_arrays(0)
 	var shape := []
 	shape.resize(Mesh.ARRAY_MAX)
 	shape[Mesh.ARRAY_VERTEX] = full[Mesh.ARRAY_VERTEX]
@@ -94,12 +124,12 @@ static func _billowing_mesh() -> ArrayMesh:
 	return mesh
 
 
-static func _canopy_mesh(crown := 0.0) -> ArrayMesh:
+static func _canopy_mesh(crown := 0.0, cols: Array = COLOURS) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var along := 8
 	for c in CELLS:
-		var col: Color = COLOURS[c % 2]
+		var col: Color = cols[c % 2]
 		var u0 := -1.0 + 2.0 * c / CELLS
 		var u1 := -1.0 + 2.0 * (c + 1) / CELLS
 		for k in along:
@@ -126,7 +156,7 @@ static func _canopy_mesh(crown := 0.0) -> ArrayMesh:
 		for k in along:
 			var v0 := float(k) / along
 			var v1 := float(k + 1) / along
-			_quad(st, point(u, v0, true), point(u, v1, true), point(u, v1, false), point(u, v0, false), (COLOURS[0] as Color).darkened(0.35))
+			_quad(st, point(u, v0, true), point(u, v1, true), point(u, v1, false), point(u, v0, false), (cols[0] as Color).darkened(0.35))
 	st.generate_normals()
 	return st.commit()
 
