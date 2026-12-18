@@ -54,6 +54,19 @@ func test_every_step_turns_its_part_off_and_puts_it_back() -> void:
 	check(sun.shadow_enabled and (map.get_child(0) as Node3D).visible and crowd.visible and layer.visible, "all back on")
 	check(not GameState.cli.has("others-hidden"), "the soldiers shown again")
 	check(is_equal_approx(tree.root.scaling_3d_scale, scale), "the resolution as it was")
+	# The world's steps: fewer a second while that step is measured on a match hosted here alone,
+	# as often as before after it.
+	check("world_20" in PerfScan.STEPS, "world_20 is a step")
+	check(PerfScan.hosted_alone(null, PackedInt32Array()) and PerfScan.hosted_alone(OfflineMultiplayerPeer.new(), PackedInt32Array()),
+		"no network at all: hosted alone")
+	var joined := ENetMultiplayerPeer.new()
+	check(not PerfScan.hosted_alone(joined, PackedInt32Array([2])), "a peer not hosting with someone joined: not alone")
+	check(not PerfScan.may_change_world_rate(null), "no match: nothing to change")
+	var ticks := Engine.physics_ticks_per_second
+	scan._world_rate(PerfScan.WORLD_TRY)
+	check_eq(Engine.physics_ticks_per_second, PerfScan.WORLD_TRY, "the step's rate set")
+	scan._world_rate(ticks)
+	check_eq(Engine.physics_ticks_per_second, ticks, "and put back")
 	m.free()
 
 
@@ -68,6 +81,11 @@ func test_report_reads_each_part_against_everything_on() -> void:
 	check(lines[1].contains("20") and lines[1].contains("50.0") and lines[1].contains("400"), "the step: its frame rate, the time and calls it saves (%s)" % lines[1])
 	check(PerfScan.report([]).is_empty(), "nothing measured, nothing said")
 	check(PerfScan.STEPS[0] == "all", "everything on measured first")
+	check(PerfScan.STEPS[-1] == "all_again", "and again last")
+	rows.append({"step": "all_again", "fps": 12.5, "ms": 80.0, "worst": 120.0, "dc": 730})
+	lines = PerfScan.report(rows)
+	check(lines.size() == 3 and lines[1].contains("40.0"), "the step read against the mean of both (%s)" % lines[1])
+	check(lines[2].contains("80.0") and lines[2].contains("-20.0"), "the scene's drift shown (%s)" % lines[2])
 
 
 
@@ -90,5 +108,31 @@ func test_cpu_lines_split_the_processor_time() -> void:
 	check(lines.size() == 3, "the split, the match's tick and the scripts")
 	check(lines[0].contains("114.0") and lines[0].contains("7.6") and lines[0].contains("15.0"), "physics in all, steps a frame and each (%s)" % lines[0])
 	check(lines[1].contains("98.0") and lines[1].contains("bots 60.0") and not lines[1].contains("snapshots"), "the dearest three parts of the tick (%s)" % lines[1])
+	check(lines[0].contains("4.6") and lines[0].contains("6.0"), "the game's scripts summed, and drawing (%s)" % lines[0])
+	cpu["process"] = 28.9
+	check(PerfScan.cpu_lines(cpu)[0].contains("18.3"), "what scripts and drawing leave is shown as the wait (%s)" % PerfScan.cpu_lines(cpu)[0])
+	cpu["process"] = 9.5
 	check(lines[2].find("hud 3.4") < lines[2].find("city 1.2"), "the dearest script first (%s)" % lines[2])
 	check(PerfScan.cpu_lines({}).is_empty(), "nothing measured, nothing said")
+	cpu["draw_gpu"] = 7788625255901.9
+	check(not PerfScan.cpu_lines(cpu)[0].contains("7788"), "a phone without GPU timers shows a dash, not garbage")
+	check(PerfScan.gpu_text(-1.0) == "—" and PerfScan.gpu_text(3.0) == "3.0", "the chip's time or a dash")
+
+
+## A bot standing still on the ground skips move_and_slide, but not every STILL_CHECK-th step, and
+## never a player, a jump, a slide or one in the air.
+func test_still_bot_skips_its_slide() -> void:
+	check(NetPlayer.may_skip_slide(true, true, Vector3.ZERO, false, 3), "a still bot skips")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3.ZERO, false, NetPlayer.STILL_CHECK), "but slides every STILL_CHECK steps")
+	check(not NetPlayer.may_skip_slide(false, true, Vector3.ZERO, false, 3), "a player never skips")
+	check(not NetPlayer.may_skip_slide(true, false, Vector3.ZERO, false, 3), "nor a bot in the air")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3(0, 4.5, 0), false, 3), "nor one jumping")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3(1, 0, 0), false, 3), "nor one walking")
+	check(not NetPlayer.may_skip_slide(true, true, Vector3.ZERO, true, 3), "nor one sliding")
+
+
+## The pace line: how fast the game ran against the clock, never above real time.
+func test_pace_line_says_how_fast_the_game_ran() -> void:
+	var slow := PerfScan.pace_line(0.62, 2)
+	check(slow.contains("62") and slow.contains("2"), "62% of real time, 2 steps caught up a frame (%s)" % slow)
+	check(PerfScan.pace_line(1.3, 4).contains("100"), "never faster than real time")

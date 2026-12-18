@@ -26,11 +26,17 @@ uniform float strength = 0.0;
 uniform float outside = 0.0;
 // Always: the lens's soft dark edge, as film and the console shooters show it.
 uniform float lens = 0.3;
+// A hit's flash, gathered on the side it came from (`side`: the screen's direction to the
+// shooter, zero for no side); `strength` is the even part (low health, bleeding).
+uniform float hit = 0.0;
+uniform vec2 side = vec2(0.0);
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p * vec2(1.0, 0.85));
 	float edge = smoothstep(0.45, 1.3, r);
-	vec4 hurt = vec4(0.5, 0.0, 0.0, edge * strength);
+	float toward = length(side) > 0.0 ? max(dot(normalize(p + vec2(0.0001)), side), 0.0) : 0.6;
+	float flash = hit * mix(0.25, 1.0, toward * toward);
+	vec4 hurt = vec4(0.5, 0.0, 0.0, edge * clamp(max(strength, flash), 0.0, 0.9));
 	vec4 zone = vec4(0.15, 0.35, 0.9, edge * outside * 0.75);
 	vec4 top = hurt.a >= zone.a ? hurt : zone;
 	float dark = smoothstep(0.6, 1.45, r) * lens;
@@ -72,9 +78,15 @@ var _streak := 0
 var _multi := 0
 var _last_kill := -100000
 var _damage_t := 0.0
+## How strong the last hit's red flash is (0.4 a graze .. 0.95).
+var _damage_hit := 0.85
+## 0..1: how far the view has closed in since the local player died (DEATH_CLOSE).
+var _dead_t := 0.0
+const DEATH_CLOSE := 0.6
 var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
 var _vignette: ShaderMaterial
+var _edge: ColorRect
 ## How much the screen shows being outside the circle (eased 0..1).
 var _outside_t := 0.0
 var _pulse := 0.0
@@ -137,6 +149,7 @@ func _ready() -> void:
 	_vignette = ShaderMaterial.new()
 	_vignette.shader = sh
 	edge.material = _vignette
+	_edge = edge
 	root.add_child(UIKit.full_rect(edge))
 
 	_crosshair = Control.new()
@@ -692,6 +705,12 @@ static func flash_white(strength: float, age: float, length: float) -> float:
 	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
 
 
+## Whether the screen's edge (the vignette) has anything to show: the lens's dark edge, low health
+## or bleeding, a hit's flash, the circle outside.
+static func edge_shown(lens: float, strength: float, hit: float, outside: float) -> bool:
+	return maxf(maxf(lens, strength), maxf(hit, outside)) > 0.005
+
+
 ## The messages' and wound notes' corner: under the minimap, its right edge with the minimap's,
 ## NOTES_WIDTH wide. On a phone, beside the minimap instead (under it are the aim and look
 ## buttons). With the minimap hidden (the whole map open), the screen's top-right corner.
@@ -972,6 +991,8 @@ func _process_timed(dt: float) -> void:
 		_helmet_bar.value = p.helmet
 		_helmet_bar.visible = p.helmet > 0.0
 		if p.hp < _last_hp - 0.5:
+			# A graze flashes less than a heavy hit (until Dec 17 every hit alike, at 0.85).
+			_damage_hit = clampf(0.4 + (_last_hp - p.hp) / 40.0, 0.4, 0.95)
 			_damage_t = 0.5
 		_last_hp = p.hp
 		if not p.alive:
@@ -985,12 +1006,23 @@ func _process_timed(dt: float) -> void:
 			beat = maxf(beat, clampf(p.bleed_rate / 0.5, 0.5, 1.0) * (0.3 + 0.12 * sin(_pulse * 1.4)))
 		# Under fire (a bullet cracking past): the view narrows for a moment, the edges dark.
 		_suppress_t = maxf(_suppress_t - dt, 0.0)
-		_vignette.set_shader_parameter("lens", 0.3 + 1.1 * clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0))
-		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
+		# Dead: the view closes in, dark, over DEATH_CLOSE (until the killcam or the watched player:
+		# until Dec 17 the world stayed bright and open round a dead player, as if nothing had happened).
+		var watching_other: bool = session.get("spectate") != null and (session.get("spectate") as SpectateCam).watching != 0
+		var replay: bool = session.get("killcam") != null and session.killcam.playing
+		_dead_t = move_toward(_dead_t, 1.0 if not p.alive and not watching_other and not replay else 0.0, dt / DEATH_CLOSE)
+		var lens := Quality.lens_edge(Settings.graphics) + 1.1 * maxf(clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0), _dead_t)
+		var hit := _damage_t / 0.5 * _damage_hit
+		_vignette.set_shader_parameter("lens", lens)
+		_vignette.set_shader_parameter("strength", clampf(beat, 0.0, 0.9))
+		_vignette.set_shader_parameter("hit", hit)
+		_vignette.set_shader_parameter("side", hurt_side(p.camera.global_transform if p.camera else Transform3D(), session.get("hurt_marks")))
 		var z: ShrinkingZone = session.get("zone")
 		var out := z != null and p.alive and not (p.in_plane or p.freefall or p.chute) and not z.contains(Vector2(p.global_position.x, p.global_position.z))
 		_outside_t = move_toward(_outside_t, 1.0 if out else 0.0, dt * 2.0)
 		_vignette.set_shader_parameter("outside", _outside_t)
+		# (Drawn only while it shows something: Quality.lens_edge.)
+		_edge.visible = edge_shown(lens, beat, hit, _outside_t)
 		var spec: SpectateCam = session.get("spectate")
 		if not p.alive and spec and spec.watching != 0:
 			# (Who is watched, and the arrows to move on, are on the card at the bottom: HudWatch.)
@@ -1029,6 +1061,10 @@ func _process_timed(dt: float) -> void:
 	var parts: PackedStringArray = []
 	if session.status != "range.connected":
 		parts.append(tr(session.status))
+	if session.has_method("lan_line"):
+		var room: String = session.lan_line()
+		if room != "":
+			parts.append(room)
 	var ping: int = session.ping_ms()
 	# (The ping has its own box when that is shown, HudPing.)
 	if ping >= 0 and not Settings.ping_shown:
@@ -1291,6 +1327,16 @@ func _draw_sound_marks(p: NetPlayer, c: Vector2, s: float) -> void:
 				c + out * (r + 7.0 * s) - side * 7.0 * s]), col)
 
 
+## The screen's direction (y down) to the newest hit's shooter for the edge's red flash, or zero.
+static func hurt_side(cam: Transform3D, marks: Variant) -> Vector2:
+	if not marks is Array or (marks as Array).is_empty():
+		return Vector2.ZERO
+	var newest: Array = (marks as Array).back()
+	if Time.get_ticks_msec() - int(newest[1]) > 700:
+		return Vector2.ZERO
+	return Vector2.from_angle(hurt_angle(cam, newest[0]) - PI * 0.5)
+
+
 static func hurt_angle(cam: Transform3D, from: Vector3) -> float:
 	var to: Vector3 = cam.basis.inverse() * (from - cam.origin)
 	return atan2(to.x, -to.z)
@@ -1337,7 +1383,11 @@ func _draw_overlay() -> void:
 			var a := 1.0 - age / HURT_ARC_TIME
 			var col := Color(0.88, 0.1, 0.05, 0.85 * a)
 			var r := 150.0 * s
-			_crosshair.draw_arc(c, r, ang - 0.32, ang + 0.32, 24, col, 10.0 * s, true)
+			# A soft glow under a hard core, the core wider at its middle than at its ends (a solid
+			# bar of one width until Dec 17).
+			_crosshair.draw_arc(c, r, ang - 0.4, ang + 0.4, 28, Color(col, 0.22 * a), 22.0 * s, true)
+			_crosshair.draw_arc(c, r, ang - 0.34, ang + 0.34, 24, Color(col, 0.5 * a), 8.0 * s, true)
+			_crosshair.draw_arc(c, r, ang - 0.2, ang + 0.2, 16, Color(1.0, 0.25, 0.15, 0.95 * a), 5.0 * s, true)
 			var out := Vector2.from_angle(ang)
 			var side := out.orthogonal()
 			_crosshair.draw_colored_polygon(PackedVector2Array([c + out * (r + 22.0 * s), c + out * (r + 6.0 * s) + side * 11.0 * s,

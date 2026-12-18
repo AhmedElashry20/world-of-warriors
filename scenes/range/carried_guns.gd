@@ -113,6 +113,38 @@ static func build(parent: Node3D, data: WeaponData, far: float) -> Node3D:
 	return root
 
 
+## The holstered pistol on the low tiers (Quality.gear_far): its grip alone standing out of the
+## holster, dull dark metal, one small mesh, no textures (the owner's v28 picture, Dec 17: a white
+## patch where the pistol rides on the thigh, on his phone at Low; the full textured pistol there
+## is also a draw call of its own on every soldier near). In the frame build() gives a pistol.
+const GRIP_COLOUR := Color(0.07, 0.07, 0.075)
+static var _grip_mesh: ArrayMesh
+static func build_grip(parent: Node3D, far: float) -> Node3D:
+	if _grip_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# [size, middle]: the slide's back above the holster and the grip down behind it.
+		for part: Array in [[Vector3(0.026, 0.03, 0.05), Vector3(0.0, 0.06, 0.06)], [Vector3(0.03, 0.11, 0.04), Vector3(0.0, 0.0, 0.085)]]:
+			var box := BoxMesh.new()
+			box.size = part[0]
+			st.append_from(box, 0, Transform3D(Basis.IDENTITY, part[1]))
+		_grip_mesh = st.commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = GRIP_COLOUR
+		mat.roughness = 0.7
+		mat.metallic = 0.3
+		_grip_mesh.surface_set_material(0, mat)
+	var root := Node3D.new()
+	parent.add_child(root)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _grip_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = far
+	root.add_child(mi)
+	root.set_meta("size", Vector3(0.04, 0.16, 0.23))
+	return root
+
+
 ## The holster's colour: dark nylon.
 const HOLSTER_COLOUR := Color(0.1, 0.105, 0.085)
 static var _holster_mesh: ArrayMesh

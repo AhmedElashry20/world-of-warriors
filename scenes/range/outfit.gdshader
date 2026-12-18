@@ -55,6 +55,17 @@ vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 
+// The cloth's colour (sRGB) as ALBEDO: the Compatibility renderer (the phones) lights in sRGB, the
+// others in linear. Turned linear there too it came out darker and far too saturated: the
+// desert camo gold and brown, the grey ones near black.
+vec3 albedo_of(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return c;
+#else
+	return to_linear(c);
+#endif
+}
+
 vec3 ramp(vec3 s[4], float t) {
 	float x = clamp(t, 0.0, 1.0) * 3.0;
 	if (x < 1.0) {
@@ -98,7 +109,7 @@ void fragment() {
 			}
 			outp = c * clamp(1.0 + (lum1 / lum_mid - 1.0) * 0.85, 0.45, 1.35);
 		}
-		ALBEDO = to_linear(clamp(outp, 0.0, 1.0));
+		ALBEDO = albedo_of(clamp(outp, 0.0, 1.0));
 	} else {
 		float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
 		float hi = max(rgb.r, max(rgb.g, rgb.b));
@@ -121,7 +132,7 @@ void fragment() {
 		} else if (on.x > 0.5) {
 			outc = mix(rgb, ramp(shirt, t), cloth);
 		}
-		ALBEDO = to_linear(outc);
+		ALBEDO = albedo_of(outc);
 	}
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;

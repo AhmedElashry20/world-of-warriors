@@ -1,4 +1,21 @@
 {
+  "Bricks008": {
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0 1.0",
+    "name": "Bricks 008",
+    "source": "https://ambientcg.com/view?id=Bricks008",
+    "used_as": "damascene_amman_ashlar"
+  },
+  "PavingStones071": {
+    "authors": [
+      "ambientCG (Lennart Demes)"
+    ],
+    "license": "CC0 1.0",
+    "name": "Paving Stones 071",
+    "source": "https://ambientcg.com/view?id=PavingStones071"
+  },
   "PavingStones150": {
     "authors": [
       "ambientCG (Lennart Demes)"
@@ -14,14 +31,5 @@
     "license": "CC0 1.0",
     "name": "Thatched Roof 001 A",
     "source": "https://ambientcg.com/view?id=ThatchedRoof001A"
-  },
-  "Bricks008": {
-    "authors": [
-      "ambientCG (Lennart Demes)"
-    ],
-    "license": "CC0 1.0",
-    "name": "Bricks 008",
-    "source": "https://ambientcg.com/view?id=Bricks008",
-    "used_as": "damascene_amman_ashlar"
   }
 }

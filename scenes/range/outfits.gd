@@ -29,6 +29,17 @@ const CLOTH := {
 	"leather": ["3a2414", "553621", "704a2e", "8a603f"],
 	"jeans": ["1c2535", "2c3a52", "3f5170", "56698a"],
 	"khaki": ["4f4632", "6e6246", "8c7f5e", "a99c7a"],
+	# The store's (Shop, data/shop.json): kept after the free ones so a free choice's number on
+	# the wire never moves. Locked until owned; the free ones above stay free.
+	"falcon": ["2a2f36", "3e454f", "56606c", "717c89"],
+	"midnight": ["0d1220", "162036", "22304d", "334566"],
+	"dune": ["7a6440", "9a8158", "b89e74", "d1ba92"],
+	"forest": ["14200f", "1f3318", "2f4a24", "446334"],
+	"crimson": ["2e0c0e", "4a1317", "681d22", "86292f"],
+	"copper": ["3b2212", "5c361d", "7d4b29", "9c6238"],
+	"royal": ["1a1430", "2a2150", "3c3170", "524596"],
+	"gold_sand": ["5e4a1c", "86692a", "ad8a3a", "cfae55"],
+	"ice": ["5c6670", "7f8a95", "a5afb8", "c9d1d8"],
 }
 const BOOTS := {
 	"default": [],
@@ -36,6 +47,8 @@ const BOOTS := {
 	"brown": ["1e130b", "3a2616", "5a3d24", "785437"],
 	"tan": ["2b2116", "5c4a34", "8c7454", "ad9572"],
 	"olive": ["15170f", "2e321f", "454b2f", "5b6240"],
+	"suede": ["4a3a26", "6e5838", "927652", "b2966f"],
+	"midnight": ["080b14", "111726", "1c2438", "2b354d"],
 }
 const HELMETS := {
 	"default": [],
@@ -44,6 +57,12 @@ const HELMETS := {
 	"night": ["101216", "1d2026", "2c3038", "434852"],
 	"olive": ["2c3020", "3d4329", "4c5333", "5d6440"],
 	"urban": ["3a3936", "4f4d49", "67645f", "807c76"],
+	"falcon": ["2a2f36", "3e454f", "56606c", "717c89"],
+	"midnight": ["0d1220", "162036", "22304d", "334566"],
+	"dune": ["7a6440", "9a8158", "b89e74", "d1ba92"],
+	"forest": ["14200f", "1f3318", "2f4a24", "446334"],
+	"crimson": ["2e0c0e", "4a1317", "681d22", "86292f"],
+	"gold_sand": ["5e4a1c", "86692a", "ad8a3a", "cfae55"],
 }
 ## What covers the face under the helmet: the issued olive mask, a black or sand one, or a shemagh
 ## wrapped round it (red and white, or white), its check woven from shemagh_pattern.png. The
@@ -54,11 +73,14 @@ const FACES := {
 	"sand": ["6b5a43", "8f7a5c", "ad977a", "c4b092"],
 	"shemagh_red": ["8e1a1a", "a52222", "e6e0d2", "f2eee6"],
 	"shemagh_white": ["aaa59a", "bdb8ad", "e9e5dc", "f6f3ed"],
+	"shemagh_black": ["141414", "1f1f1f", "e2ddd0", "efebe2"],
+	"shemagh_green": ["1d4a2a", "25603a", "e6e0d2", "f2eee6"],
 }
-const PATTERNED: Array[String] = ["shemagh_red", "shemagh_white"]
+const PATTERNED: Array[String] = ["shemagh_red", "shemagh_white", "shemagh_black", "shemagh_green"]
 const PATTERN := preload("res://assets/characters/nimr/textures/shemagh_pattern.png")
 ## The plain colours (NIMR wears them without the print; the others are camos).
-const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon", "black", "charcoal", "leather", "jeans", "khaki"]
+const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon", "black", "charcoal", "leather", "jeans", "khaki",
+	"crimson", "copper", "royal"]
 ## The camouflage a city's soldiers wear when their own choice is "as issued" (the shirt, the
 ## trousers and the helmet): the desert's sand in the Gulf, Najd, the Hijaz, Sudan, Libya and Iraq;
 ## the city's grey in Cairo, the Levant and Algiers. Elsewhere (the range) the uniform as it comes.
@@ -76,7 +98,22 @@ const SETS := {
 	"civilian": {"top": "leather", "pants": "jeans", "shoes": "brown", "head": "olive", "face": "black"},
 	"street": {"top": "charcoal", "pants": "jeans", "shoes": "black", "head": "olive", "face": "shemagh_white"},
 	"shemagh": {"top": "sand", "pants": "khaki", "shoes": "tan", "head": "desert", "face": "shemagh_red"},
+	# The store's and the season pass's (Shop): locked until owned.
+	"falcon": {"top": "falcon", "pants": "charcoal", "shoes": "black", "head": "falcon", "face": "black"},
+	"midnight_ops": {"top": "midnight", "pants": "midnight", "shoes": "midnight", "head": "midnight", "face": "black"},
+	"dune_ranger": {"top": "dune", "pants": "khaki", "shoes": "suede", "head": "dune", "face": "shemagh_white"},
+	"forest_guard": {"top": "forest", "pants": "forest", "shoes": "olive", "head": "forest", "face": "shemagh_green"},
+	"copper_raider": {"top": "copper", "pants": "khaki", "shoes": "brown", "head": "desert", "face": "sand"},
+	"crimson_guard": {"top": "crimson", "pants": "black", "shoes": "black", "head": "crimson", "face": "shemagh_red"},
+	"royal": {"top": "royal", "pants": "black", "shoes": "black", "head": "night", "face": "shemagh_black"},
+	"ice": {"top": "ice", "pants": "urban", "shoes": "black", "head": "urban", "face": "black"},
+	"golden_falcon": {"top": "gold_sand", "pants": "dune", "shoes": "suede", "head": "gold_sand", "face": "shemagh_black"},
 }
+## The store's colours (Shop): locked in every slot until owned.
+const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "crimson", "copper", "royal",
+	"gold_sand", "ice", "suede", "shemagh_black", "shemagh_green"]
+## The free sets (bots wear these and the store's alike).
+const FREE_SETS: Array[String] = ["military", "tactical", "urban_ops", "civilian", "street", "shemagh"]
 ## NIMR's garments (NimrModel material names) and the slot that dresses each, with the cloth's
 ## middle brightness in its own map (tools: the maps' median, sRGB).
 const NIMR_SLOTS := {"Mark_Kitel_1": ["top", 0.196], "Mark_Pants_1": ["pants", 0.205],

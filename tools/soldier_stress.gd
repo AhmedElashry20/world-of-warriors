@@ -6,6 +6,7 @@ extends Node
 ## triangles (Performance monitors), on the graphics tier given (0 = low, the phone's):
 ##   godot --path . --resolution 1280x720 --disable-vsync --max-fps 0 res://tools/soldier_stress.tscn -- [--gfx=0] [--counts=1,10,30] [--frames=240] [--shot=<dir>]
 ## --old-body: the body as its eight materials, before the atlas.
+## --bound: the hidden Rocketbox body's meshes kept bound to its skeleton, as before Dec 18.
 ## --shot: also a picture of each scene, and the near soldier running and standing up close (side
 ## and front), to check the body for stretching and broken textures in motion.
 
@@ -27,6 +28,8 @@ func _run() -> void:
 			frames = int(a.get_slice("=", 1))
 		elif a.begins_with("--shot="):
 			shot = a.get_slice("=", 1)
+		elif a == "--bound":
+			SoldierModel.keep_hidden_skins = true
 		elif a == "--old-body":
 			# The body as its eight materials (before the atlas), to measure against.
 			NimrModel.use_atlas = false

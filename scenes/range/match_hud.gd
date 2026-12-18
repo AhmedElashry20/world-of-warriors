@@ -1323,6 +1323,12 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 					more.append(Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))}))
 					if int(session.get("last_match_levels")) > 0:
 						more.append(tr("match.level_up"))
+				# The store's pay: the warrior stars and the season pass's tiers (Shop).
+				var got: Variant = session.get("last_match_shop")
+				if got is Dictionary and int((got as Dictionary).get("stars", 0)) > 0:
+					more.append(Loc.fmt("shop.match_stars", {"n": int(got["stars"])}))
+					if int((got as Dictionary).get("tiers", 0)) > 0:
+						more.append(tr("shop.tier_up"))
 				# (No empty second line when there is nothing to put on it.)
 				if not more.is_empty():
 					line += "\n" + "   ·   ".join(PackedStringArray(more))

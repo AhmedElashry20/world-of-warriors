@@ -40,6 +40,10 @@ func _run() -> void:
 			carry = a.trim_prefix("carry=").split(",")
 		elif a.begins_with("pack="):
 			pack = int(a.trim_prefix("pack="))
+		elif a.begins_with("gfx="):
+			# The graphics tier the bodies are built for (their detail-level bias: Quality.body_lod_bias).
+			# (Settings by its node: the autoloads aren't names a --script tool compiles against.)
+			root.get_node("Settings").set("graphics", int(a.trim_prefix("gfx=")))
 		elif a.begins_with("name="):
 			label = a.trim_prefix("name=") + "_"
 		elif a == "close":

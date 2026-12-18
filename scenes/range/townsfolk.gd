@@ -255,7 +255,7 @@ func hear_shot(from: Vector3) -> void:
 		var best_route := [pos]
 		var best_score := -INF
 		var here := pos.distance_to(from)
-		for spot: Vector3 in _streets:
+		for spot: Vector3 in _flee_spots(from):
 			var way := _route(pos, spot)
 			if way.is_empty():
 				continue
@@ -270,6 +270,31 @@ func hear_shot(from: Vector3) -> void:
 		var away := best - from
 		p["goal"] = {"kind": "look", "pos": best, "face": atan2(-away.x, -away.z), "time": p["fear"]}
 		p["route"] = best_route
+
+
+## The street spots worth a way out from a shot at `from`: the FLEE_TRIED furthest from it (the
+## score's main part), a way made to each. (A way to every spot of a city's street graph was made
+## for each person who ran: in Riyadh one shot took 34 ms here, a stall of a third of a second on
+## a phone, each time someone fired near the townspeople.)
+const FLEE_TRIED := 8
+func _flee_spots(from: Vector3) -> Array[Vector3]:
+	if _streets.size() <= FLEE_TRIED:
+		return _streets
+	var picked: Array[Vector3] = []
+	var dist := PackedFloat32Array()
+	for spot: Vector3 in _streets:
+		var d := spot.distance_to(from)
+		if dist.size() == FLEE_TRIED and d <= dist[FLEE_TRIED - 1]:
+			continue
+		var at := dist.size()
+		while at > 0 and dist[at - 1] < d:
+			at -= 1
+		picked.insert(at, spot)
+		dist.insert(at, d)
+		if dist.size() > FLEE_TRIED:
+			picked.resize(FLEE_TRIED)
+			dist.resize(FLEE_TRIED)
+	return picked
 
 
 ## Sends person `p` into the open house that is quickest to get into without going towards the

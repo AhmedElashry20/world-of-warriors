@@ -12,7 +12,16 @@ extends Node
 
 const SETTLE := 1.0
 const MEASURE := 3.0
-const STEPS := ["all", "no_shadows", "no_far_city", "no_soldiers", "half_res", "no_hud"]
+## "all_again": everything on once more at the end, so a scene that grew lighter or heavier while
+## the steps ran (the plane flying on, a fight ending) is seen and not read as a part's cost: the
+## owner's v28 in the plane, Dec 17, had "far city off" and "soldiers off" slower than all on.
+## The parts are read against the mean of both.
+const STEPS := ["all", "no_shadows", "no_far_city", "no_soldiers", "half_res", "no_hud", "world_20", "all_again"]
+## The world's steps a second tried in "world_20" (from the phone host's 30): on the owner's v28
+## the steps were most of a 66 ms frame (2 of 26 ms each), so how much fewer of them buy is
+## measured on the phone itself before the game steps that slowly. Only on a match this machine
+## hosts alone (a client joined keeps the rate it was welcomed at).
+const WORLD_TRY := 20
 const FILE := "user://perf_scan.txt"
 
 signal finished(lines: PackedStringArray)
@@ -46,6 +55,8 @@ func start(match_scene: Node) -> void:
 		viewport = match_scene.get_viewport()
 	results.clear()
 	_cpu = {}
+	_game_t = 0.0
+	_pace = 1.0
 	_step = -1
 	_next()
 
@@ -76,7 +87,12 @@ func _cpu_sample() -> void:
 	_cpu["process"] = float(_cpu["process"]) + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_cpu["physics"] = float(_cpu["physics"]) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	_cpu["draw_cpu"] = float(_cpu["draw_cpu"]) + RenderingServer.viewport_get_measured_render_time_cpu(_cpu["rid"]) + RenderingServer.get_frame_setup_time_cpu()
-	_cpu["draw_gpu"] = float(_cpu["draw_gpu"]) + RenderingServer.viewport_get_measured_render_time_gpu(_cpu["rid"])
+	# The chip's own time comes from timer queries, which many phones' GL drivers lack: there it is
+	# garbage (the owner's v28, Dec 17: "7788625255901.9 ms"), so only sane frames count.
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_cpu["rid"])
+	if gpu > 0.0 and gpu < 1000.0:
+		_cpu["draw_gpu"] = float(_cpu["draw_gpu"]) + gpu
+		_cpu["gpu_frames"] = int(_cpu.get("gpu_frames", 0)) + 1
 
 
 func _cpu_end() -> void:
@@ -85,7 +101,7 @@ func _cpu_end() -> void:
 	var n := maxf(float(_cpu["frames"]), 1.0)
 	var steps := maxi(Engine.get_physics_frames() - int(_cpu["steps0"]), 0)
 	var out := {"process": float(_cpu["process"]) / n, "step": float(_cpu["physics"]) / n,
-		"steps": steps / n, "draw_cpu": float(_cpu["draw_cpu"]) / n, "draw_gpu": float(_cpu["draw_gpu"]) / n,
+		"steps": steps / n, "draw_cpu": float(_cpu["draw_cpu"]) / n, "draw_gpu": float(_cpu["draw_gpu"]) / int(_cpu["gpu_frames"]) if int(_cpu.get("gpu_frames", 0)) > n / 2.0 else -1.0,
 		"anim": (SoldierModel.anim_usec - int(_cpu["anim0"])) / 1000.0 / n,
 		"rig": (RigCopy.spent_usec - int(_cpu["rig0"])) / 1000.0 / n,
 		"slide": (NetPlayer.slide_usec - int(_cpu["slide0"])) / 1000.0 / n}
@@ -118,12 +134,31 @@ static func cpu_lines(cpu: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not cpu.has("steps"):
 		return out
-	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), float(cpu["steps"]) * float(cpu["step"]),
-		float(cpu["steps"]), float(cpu["step"]), float(cpu["draw_cpu"]), float(cpu["draw_gpu"])])
+	# The engine's process time holds the scripts, the drawing and the wait on the graphics chip (the
+	# owner's v28 in the plane, Dec 17: 28.9 ms process, ~3 ms of scripts, 10 ms drawing), so it is
+	# split, and what is left is named as the wait rather than called scripts.
+	var mine := script_sum(cpu.get("scripts", {}))
+	var rest := maxf(float(cpu["process"]) - mine - float(cpu["draw_cpu"]), 0.0)
+	out.append(TranslationServer.translate("perf.scan.cpu") % [float(cpu["process"]), mine, float(cpu["draw_cpu"]),
+		gpu_text(float(cpu.get("draw_gpu", -1.0))), rest, float(cpu["steps"]) * float(cpu["step"]),
+		float(cpu["steps"]), float(cpu["step"])])
 	out.append(TranslationServer.translate("perf.scan.cpu_match") % [float(cpu["server"]), _top(cpu.get("parts", {}), 3),
 		float(cpu["slide"]), float(cpu["anim"]) + float(cpu["rig"])])
 	out.append(TranslationServer.translate("perf.scan.cpu_scripts") % _top(cpu.get("scripts", {}), 4))
 	return out
+
+
+## The game's own scripts, ms a frame, all together.
+static func script_sum(ms: Dictionary) -> float:
+	var total := 0.0
+	for k in ms:
+		total += float(ms[k])
+	return total
+
+
+## The graphics chip's time, or a dash where the phone can't time it.
+static func gpu_text(ms: float) -> String:
+	return "%.1f" % ms if ms >= 0.0 and ms < 1000.0 else "—"
 
 
 static func _top(ms: Dictionary, count: int) -> String:
@@ -135,13 +170,28 @@ static func _top(ms: Dictionary, count: int) -> String:
 	return "، ".join(out) if not out.is_empty() else "-"
 
 
+## The wall clock at the last frame: a frame is timed by it, not by the engine's delta, which is
+## cut to the physics steps it may catch up a frame (Quality.catch_up: 2 of 30 a second on a slow
+## phone, so a frame slower than 66 ms read as 66, 15 fps, the game itself slowed instead).
+var _wall_us := 0
+## The game's own time over the first step's frames (the engine's deltas): beside their wall time,
+## how fast the game itself ran.
+var _game_t := 0.0
+
+
 func _process(dt: float) -> void:
 	if _step < 0:
+		_wall_us = 0
 		return
-	_t += dt
+	var now := Time.get_ticks_usec()
+	var wall := (now - _wall_us) / 1000000.0 if _wall_us > 0 else dt
+	_wall_us = now
+	_t += wall
 	if _t < SETTLE:
 		return
-	_deltas.append(dt)
+	_deltas.append(wall)
+	if _step == 0:
+		_game_t += dt
 	_dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	_n += 1
 	if _step == 0:
@@ -152,6 +202,10 @@ func _process(dt: float) -> void:
 		return
 	if _step == 0:
 		_cpu_end()
+		var wall_sum := 0.0
+		for d in _deltas:
+			wall_sum += d
+		_pace = _game_t / wall_sum if wall_sum > 0.0 else 1.0
 	var s := HudPerf.summarise(_deltas)
 	results.append({"step": STEPS[_step], "fps": s["fps"], "ms": s["ms"], "worst": s["worst"],
 		"dc": int(float(_dc) / maxf(float(_n), 1.0))})
@@ -173,6 +227,7 @@ func _next() -> void:
 			lines.append(setup_line(Settings.graphics, vp.scaling_3d_scale if vp else 1.0,
 				Vector2i(vp.get_visible_rect().size) if vp else Vector2i.ZERO,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
+			lines.append(pace_line(_pace, Engine.max_physics_steps_per_frame))
 			lines.append_array(cpu_lines(_cpu))
 			if Settings.cpu_test_usec <= 0:
 				Settings.cpu_test_usec = Quality.cpu_test()
@@ -216,11 +271,35 @@ func _turn_off(step: String) -> void:
 			var was := vp.scaling_3d_scale
 			vp.scaling_3d_scale = was * 0.5
 			_undo.append(_restore.bind(vp, "scaling_3d_scale", was))
+		"world_20":
+			var was := Engine.physics_ticks_per_second
+			if may_change_world_rate(_match) and was > WORLD_TRY:
+				Engine.physics_ticks_per_second = WORLD_TRY
+				_undo.append(_world_rate.bind(was))
 		"no_hud":
 			for c in _match.get_children():
 				if c is CanvasLayer and (c as CanvasLayer).visible:
 					(c as CanvasLayer).visible = false
 					_undo.append(_restore.bind(c, "visible", true))
+
+
+## The match is hosted here with nobody else joined (no client to fall out of step with it).
+static func may_change_world_rate(match_scene: Node) -> bool:
+	if match_scene == null or not match_scene.is_inside_tree():
+		return false
+	var mp := match_scene.multiplayer
+	return mp != null and hosted_alone(mp.multiplayer_peer, mp.get_peers())
+
+
+## No peer, or one that hosts here with nobody joined.
+static func hosted_alone(peer: MultiplayerPeer, peers: PackedInt32Array) -> bool:
+	if peer == null or peer is OfflineMultiplayerPeer:
+		return true
+	return peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and peer.get_unique_id() == 1 and peers.is_empty()
+
+
+func _world_rate(ticks: int) -> void:
+	Engine.physics_ticks_per_second = ticks
 
 
 func _restore(o: Object, property: String, value: Variant) -> void:
@@ -246,10 +325,16 @@ static func report(rows: Array) -> PackedStringArray:
 		return out
 	var base: Dictionary = rows[0]
 	out.append(TranslationServer.translate("perf.scan.all") % [roundi(base["fps"]), base["ms"], roundi(base["worst"]), int(base["dc"])])
+	var last: Dictionary = rows[-1]
+	var again := rows.size() > 1 and String(last["step"]) == "all_again"
+	var base_ms := (float(base["ms"]) + float(last["ms"])) * 0.5 if again else float(base["ms"])
 	for i in range(1, rows.size()):
 		var r: Dictionary = rows[i]
+		if String(r["step"]) == "all_again":
+			out.append(TranslationServer.translate("perf.scan.all_again") % [roundi(r["fps"]), float(r["ms"]), float(r["ms"]) - float(base["ms"])])
+			continue
 		out.append(TranslationServer.translate("perf.scan.row") % [TranslationServer.translate("perf.scan." + String(r["step"])),
-			roundi(r["fps"]), float(base["ms"]) - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
+			roundi(r["fps"]), base_ms - float(r["ms"]), int(base["dc"]) - int(r["dc"])])
 	return out
 
 
@@ -260,6 +345,13 @@ static func report(rows: Array) -> PackedStringArray:
 ## which a phone starts on Low.
 static func bench_line(usec: int) -> String:
 	return TranslationServer.translate("perf.scan.bench") % [usec / 1000.0, Quality.CPU_SLOW_USEC / 1000.0]
+
+
+## How fast the game ran against the clock while everything was on (1: in real time; below, a frame
+## took longer than the physics steps it may catch up and the game slowed down).
+var _pace := 1.0
+static func pace_line(pace: float, catch_up: int) -> String:
+	return TranslationServer.translate("perf.scan.pace") % [roundi(clampf(pace, 0.0, 1.0) * 100.0), catch_up]
 
 
 static func setup_line(tier: int, scale: float, screen: Vector2i, primitives: int) -> String:

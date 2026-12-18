@@ -264,3 +264,17 @@ func test_doors() -> void:
 	check(ok, "open, the doorway is clear; shut, the leaf fills it; open again, clear")
 	check(town.door_near(town.door_middle(3) + Vector3(0.5, 0, 0), 1.8) == 3, "the door by you is the one found")
 	town.free()
+
+
+func test_townsfolk_weigh_only_the_furthest_spots_from_a_shot() -> void:
+	var folk := Townsfolk.new()
+	var spots: Array[Vector3] = []
+	for i in 40:
+		spots.append(Vector3(float(i) * 10.0, 0.0, 0.0))
+	folk._streets = spots
+	var picked := folk._flee_spots(Vector3.ZERO)
+	check(picked.size() == Townsfolk.FLEE_TRIED, "%d spots weighed of 40 (FLEE_TRIED %d)" % [picked.size(), Townsfolk.FLEE_TRIED])
+	check(picked[0] == Vector3(390, 0, 0) and picked[-1] == Vector3(320, 0, 0), "the furthest from the shot, furthest first (%s .. %s)" % [picked[0], picked[-1]])
+	folk._streets = spots.slice(0, 5)
+	check(folk._flee_spots(Vector3.ZERO).size() == 5, "all of a few")
+	folk.free()

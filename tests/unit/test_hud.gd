@@ -387,3 +387,12 @@ func test_center_notice_tone() -> void:
 func test_pause_credits_small() -> void:
 	var caption := UITheme.get_theme().get_font_size("font_size", "Caption")
 	check(RangeHud.CREDITS_FS < caption and RangeHud.CREDITS_FS >= 10, "credits %d px under the caption's %d, still readable" % [RangeHud.CREDITS_FS, caption])
+
+
+## The screen's edge (the full-screen vignette) on Low has no dark lens at rest, and is drawn only
+## while it shows something: a phone's chip paid for the whole screen's blend every frame.
+func test_screen_edge_drawn_only_when_it_shows() -> void:
+	check(Quality.lens_edge(Quality.LOW) == 0.0 and Quality.lens_edge(Quality.HIGH) > 0.0, "no lens edge at rest on Low only")
+	check(not RangeHud.edge_shown(0.0, 0.0, 0.0, 0.0), "nothing to show, not drawn")
+	check(RangeHud.edge_shown(0.3, 0.0, 0.0, 0.0) and RangeHud.edge_shown(0.0, 0.4, 0.0, 0.0), "the lens or low health, drawn")
+	check(RangeHud.edge_shown(0.0, 0.0, 0.6, 0.0) and RangeHud.edge_shown(0.0, 0.0, 0.0, 0.2), "a hit or the circle, drawn")

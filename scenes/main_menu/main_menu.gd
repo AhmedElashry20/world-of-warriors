@@ -110,6 +110,10 @@ func _build() -> void:
 	_continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	life.add_child(_continue)
 	left.add_child(UIKit.spacer())
+	# Playing with a friend in the same place, on one Wi-Fi or one phone's hotspot (LanRoom).
+	var friend := UIKit.button("lan.play_friend", _show_local, &"Small")
+	friend.name = "PlayFriend"
+	left.add_child(friend)
 
 	var map_box := PanelContainer.new()
 	var frame_sb := UITheme.box(Color(0.1, 0.11, 0.12, 0.9), Color(UITheme.ACCENT, 0.55), 8, 0)
@@ -188,8 +192,8 @@ func _build() -> void:
 	right.add_child(UIKit.spacer())
 	var icons := UIKit.hbox(16)
 	right.add_child(icons)
-	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["squad", "lobby.squad", _show_squad],
-			["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
+	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["store", "lobby.shop", _show_shop],
+			["squad", "lobby.squad", _show_squad], ["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
 		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
 
@@ -283,6 +287,23 @@ var _place_layer: Control
 var _frame: Control
 var _wardrobe: Control
 var _ward_slot := "top"
+
+
+## The store (ShopScreen): as the wardrobe, over the soldier, the lobby's buttons aside while open.
+func _show_shop(first_tab := "sets") -> void:
+	if is_instance_valid(_wardrobe):
+		_wardrobe.queue_free()
+	var root := ShopScreen.make(_stage, first_tab)
+	_wardrobe = root
+	add_child(UIKit.full_rect(root))
+	UIKit.fade_in(root, 0.0)
+	_frame.visible = false
+	_stage.close = true
+	root.tree_exiting.connect(func() -> void:
+		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
+			_frame.visible = true
+			_stage.close = false
+			_stage.focus = "")
 
 
 ## The wardrobe (the owner, Dec 12: "اللاعب بيلبس وعنده لبس"; as the big phone shooters' own):
@@ -405,7 +426,14 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		_fill_sets(choices, slot_title)
 		return
 	var worn := String(Settings.outfit.get(_ward_slot, "default"))
+	var shop := GameState.shop_state()
 	for choice: String in Outfits.choices(_ward_slot):
+		# A store piece not owned: shown locked when something sells it, else left out (it comes
+		# with an outfit).
+		var locked := not Shop.can_wear(shop, _ward_slot, choice)
+		var sold_by := Shop.seller("%s:%s" % [_ward_slot, choice]) if locked else ""
+		if locked and sold_by == "":
+			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
 		b.custom_minimum_size = Vector2(120, 112)
@@ -437,6 +465,11 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		name_l.offset_bottom = -8.0
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(name_l)
+		if locked:
+			_lock_badge(b, sold_by)
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else ("sets" if String(Shop.catalog()["by_id"].get(sold_by, {}).get("tab", "")) == "sets" else "pieces")))
+			choices.add_child(b)
+			continue
 		b.pressed.connect(func() -> void:
 			Settings.outfit[slot] = choice
 			Settings.outfit = Outfits.clean(Settings.outfit)
@@ -449,8 +482,13 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 ## The whole outfits (Outfits.SETS) as cards: a band for the shirt, trousers, boots and face
 ## each, over the outfit's name; a press dresses the soldier in all of it.
 func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
+	var shop := GameState.shop_state()
 	for name: String in Outfits.SETS:
 		var o := Outfits.of_set(name)
+		var locked := not Shop.can_wear_set(shop, name)
+		var sold_by := Shop.seller("set:" + name) if locked else ""
+		if locked and sold_by == "":
+			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
 		b.custom_minimum_size = Vector2(120, 112)
@@ -478,12 +516,37 @@ func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 		name_l.offset_bottom = -8.0
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(name_l)
+		if locked:
+			_lock_badge(b, sold_by)
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else "sets"))
+			choices.add_child(b)
+			continue
 		b.pressed.connect(func() -> void:
 			Settings.outfit = o
 			Settings.save_settings()
 			_stage.dress(Settings.outfit)
 			_fill_wardrobe(choices, slot_title))
 		choices.add_child(b)
+
+
+## A card's lock: dimmed, with where it is sold (its price, or the pass's level) over its colours.
+func _lock_badge(b: Button, sold_by: String) -> void:
+	b.modulate = Color(1, 1, 1, 0.72)
+	var text := ""
+	if sold_by.begins_with("pass:"):
+		text = Loc.fmt("shop.locked_pass", {"tier": int(sold_by.get_slice(":", 2))})
+	else:
+		text = ShopScreen.price_text(Shop.catalog()["by_id"][sold_by])
+	var tag := UIKit.label(text, &"Caption", false)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	tag.offset_top = 26.0
+	tag.offset_bottom = 54.0
+	tag.add_theme_color_override("font_color", Color("e0b35a"))
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	tag.add_theme_constant_override("outline_size", 6)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(tag)
 
 
 var _map_btn: Button
@@ -1100,6 +1163,7 @@ func _show_squad() -> void:
 	_mode = ""
 	var box := _clear()
 	box.add_child(UIKit.label("squad.title", &"Heading"))
+	box.add_child(UIKit.button("lan.play_friend", _show_local, &"Primary"))
 	var hint := UIKit.label("squad.hint", &"Caption")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
@@ -1139,6 +1203,130 @@ func _show_squad() -> void:
 	if have:
 		box.add_child(UIKit.button("squad.leave", _squad_leave, &"Ghost"))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## A friend's room (LanRoom): the place and kind a room plays (the lobby's when it is a battle or a
+## team match on a city, else the battle in the first city), and the squad size it plays at (at
+## least two: the friend is on the host's team).
+static func local_match(lobby_map: String, lobby_mode: String, squad: int) -> Dictionary:
+	var kinds := ["op", "tdm", "dom", "kc", "hp", "cp"]
+	var m := lobby_mode if lobby_mode in kinds else "op"
+	var where := lobby_map if lobby_map in CityMap.CITIES else String(CityMap.CITIES[0])
+	return {"map": where, "match": m, "squad": maxi(squad, 2)}
+
+
+var _local_list: VBoxContainer
+var _local_listen: LanRoom
+
+
+## Playing with a friend in the same place (the owner, Dec 17: on one Wi-Fi, or one phone's hotspot
+## with no internet): open a room on this phone, or join one heard on the network (each with its
+## place and players), or type the address the host's screen shows.
+func _show_local() -> void:
+	_mode = ""
+	var box := _clear()
+	box.add_child(UIKit.label("lan.play_friend", &"Heading"))
+	var hint := UIKit.label("lan.hint", &"Caption")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+	var lm := local_match(Settings.lobby_map, Settings.lobby_mode, Settings.lobby_squad)
+	var open := UIKit.button(Loc.fmt("lan.open_room", {"what": _local_title(lm["map"], lm["match"])}), _host_local, &"Primary")
+	open.name = "OpenRoom"
+	box.add_child(open)
+	var ip := LanRoom.own_address()
+	var mine := UIKit.label(Loc.fmt("lan.your_address", {"ip": ip}) if ip != "" else tr("lan.no_network"), &"Caption", false)
+	mine.layout_direction = Control.LAYOUT_DIRECTION_LTR if ip != "" else Control.LAYOUT_DIRECTION_INHERITED
+	box.add_child(mine)
+	box.add_child(UIKit.label("lan.rooms_near", &"Eyebrow"))
+	_local_list = UIKit.vbox(8)
+	_local_list.name = "Rooms"
+	box.add_child(_local_list)
+	# The listening lives under the panel: freed with it when the panel changes or shuts.
+	_local_listen = LanRoom.new()
+	_local_listen.name = "Listen"
+	box.add_child(_local_listen)
+	var heard := _local_listen.start_listen()
+	_local_listen.rooms_changed.connect(_fill_rooms)
+	_fill_rooms(heard)
+	box.add_child(UIKit.label("lan.by_address", &"Eyebrow"))
+	var row := UIKit.hbox(8)
+	box.add_child(row)
+	var addr := LineEdit.new()
+	addr.name = "Address"
+	addr.placeholder_text = "192.168.1.5"
+	addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	addr.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	addr.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+	row.add_child(addr)
+	var bad := UIKit.label("lan.bad_address", &"Caption")
+	bad.visible = false
+	row.add_child(UIKit.button("range.join", func() -> void:
+		var typed := addr.text.strip_edges()
+		bad.visible = not LanRoom.is_lan(typed) and typed != "127.0.0.1"
+		if not bad.visible:
+			_join_local(typed, {})))
+	box.add_child(bad)
+	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## A room's place and kind as words ("الرياض · المعركة").
+func _local_title(map: String, match_mode: String) -> String:
+	var kind := ""
+	for pair: Array in LOBBY_MODES:
+		if pair[0] == match_mode:
+			kind = tr(pair[1])
+	if match_mode == "op":
+		kind = tr("mode.battle")
+	return _map_name(map) + (" · " + kind if kind != "" else "")
+
+
+## The rooms heard now, each with its Join; "looking" while there are none (or that the listening
+## could not start: another copy of the game on this device has the port).
+func _fill_rooms(listening := true) -> void:
+	if _local_list == null or not is_instance_valid(_local_list):
+		return
+	for c in _local_list.get_children():
+		c.queue_free()
+	var rooms: Dictionary = _local_listen.rooms if _local_listen and is_instance_valid(_local_listen) else {}
+	if rooms.is_empty():
+		var looking := UIKit.label("lan.looking" if listening else "lan.cant_listen", &"Caption")
+		looking.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_local_list.add_child(looking)
+		return
+	for at: String in rooms:
+		var room: Dictionary = rooms[at]
+		var card := UIKit.panel(&"SettingRow")
+		var line := UIKit.hbox(8)
+		card.add_child(line)
+		var words := UIKit.label(Loc.fmt("lan.room_line", {"what": _local_title(room["map"], room["match"]), "n": room["n"], "name": room["name"]}), &"Body", false)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.clip_text = true
+		line.add_child(words)
+		if int(room["v"]) != LanRoom.protocol():
+			line.add_child(UIKit.label("lan.other_version", &"Caption"))
+		else:
+			line.add_child(UIKit.button("range.join", _join_local.bind(at, room), &"Primary"))
+		_local_list.add_child(card)
+
+
+## Opens a room on this phone: hosts the match (and plays in it) and says so on the network.
+func _host_local() -> void:
+	var lm := local_match(Settings.lobby_map, Settings.lobby_mode, Settings.lobby_squad)
+	var code := Squads.clean(Settings.squad_code)
+	if code == "":
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		code = Squads.make_code(rng)
+	_launch_range("host", "", lm["map"], lm["match"], 7777, 0, {"lan": true, "squad_code": code, "squad": lm["squad"]})
+
+
+## Joins the room at `at` (heard: `room`, with its port and squad code; typed: {}, the game's port
+## and the squad code the host gives at the hello is not known, so the lobby's own).
+func _join_local(at: String, room: Dictionary) -> void:
+	var extra := {"lan": true}
+	if String(room.get("code", "")) != "":
+		extra["squad_code"] = room["code"]
+	_launch_range("client", at, String(room.get("map", "range")), String(room.get("match", "ffa")), int(room.get("port", 7777)), 0, extra)
 
 
 ## A squad's places (up to four land on one team: Squads), and one place's size (px).
@@ -1456,8 +1644,12 @@ func _process(_dt: float) -> void:
 			b.position = at - b.size * 0.5
 
 
-func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777, war_chapter := 0) -> void:
+func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777, war_chapter := 0, extra := {}) -> void:
 	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777, "squad": Settings.lobby_squad}
+	# (A friend's room, LanRoom: never official, so a failed join is not turned into a match here.)
+	GameState.net_launch.merge(extra, true)
+	if extra.get("lan", false):
+		GameState.net_launch["official"] = false
 	if war_chapter > 0:
 		GameState.net_launch["war_chapter"] = war_chapter
 	var mode_key := "mode.tdm" if match_mode == "tdm" else ""

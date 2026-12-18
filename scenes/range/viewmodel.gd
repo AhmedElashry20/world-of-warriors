@@ -280,7 +280,8 @@ var _fitted := -1
 ## flash lasts (a real light stalls this GPU; see docs/DECISIONS.md).
 var _lit: Array[MeshInstance3D] = []
 var _lit_on := false
-static var _glow: StandardMaterial3D
+static var _glow: ShaderMaterial
+var _flash_jet := 1.0
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
 ## The hands' slower answer to a shot, on a softer spring that overshoots a little and settles:
@@ -983,6 +984,11 @@ func fire(data: WeaponData, ads: float) -> void:
 	_smoke_t = SMOKE_AFTER
 	_muzzle_puff()
 	_flash.rotation.z = randf() * TAU
+	_flash.material_override = RangeFx.flash_material(-1)
+	_flash_jet = randf_range(0.8, 1.25)
+	for f: Node3D in _flash.get_children():
+		f.scale = Vector3(randf_range(0.8, 1.15), _flash_jet, 1.0)
+		f.position.z = -FLAME_LENGTH * 0.5 * _flash_jet + 0.06
 	# Smaller through the sight, so the flash does not hide the target.
 	_flash.scale = Vector3.ONE * randf_range(FLASH_SIZE.x, FLASH_SIZE.y) * lerpf(1.0, 0.45, ads) * (BRAKE_FLASH if _fitted > 0 and _fitted & Attachments.COMPENSATOR else 1.0)
 	# A pump gun throws its shell out on the pump stroke instead (see update_pose).
@@ -1304,6 +1310,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		# until the particles are seen right on one.)
 		_smoke.emitting = _smoke_t > 0.0 and not OS.has_feature("mobile")
 	_step_puffs(dt)
+	if _flash.visible:
+		var g := _glow_material()
+		g.set_shader_parameter("muzzle", _flash.global_position)
+		g.set_shader_parameter("strength", clampf(_flash.scale.x, 0.4, 1.2))
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():
@@ -2377,13 +2387,33 @@ static func scope_mesh() -> ArrayMesh:
 	return _scope_mesh
 
 
-static func _glow_material() -> StandardMaterial3D:
+## The flash's light on the weapon and the hands, added over them while it shows (real lights stall
+## this GPU, see _lit). Warm and strong on what is near the muzzle and faces it, little on the grip
+## and the stock; until Dec 17 one flat orange wash over every part alike, the stock as lit as the
+## barrel. MUZZLE_GLOW is set to the muzzle's point each shot.
+const GLOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform vec3 muzzle;
+uniform float strength = 1.0;
+void fragment() {
+	vec3 at = (VIEW_MATRIX * vec4(muzzle, 1.0)).xyz;
+	vec3 to = at - VERTEX;
+	float d = length(to);
+	float facing = 0.35 + 0.65 * max(dot(NORMAL, to / max(d, 0.001)), 0.0);
+	float k = strength * (0.05 + 0.85 * exp(-d * 4.5) * facing);
+	ALBEDO = vec3(1.0, 0.56, 0.22);
+	ALPHA = clamp(k, 0.0, 1.0);
+}
+"""
+
+
+static func _glow_material() -> ShaderMaterial:
 	if _glow == null:
-		_glow = StandardMaterial3D.new()
-		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glow.albedo_color = Color(1.0, 0.55, 0.2, 0.35)
+		var sh := Shader.new()
+		sh.code = GLOW_SHADER
+		_glow = ShaderMaterial.new()
+		_glow.shader = sh
 	return _glow
 
 
@@ -2403,9 +2433,9 @@ func _build_flash() -> void:
 	side.albedo_texture = _flame_texture()
 	side.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	side.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	side.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	side.cull_mode = BaseMaterial3D.CULL_DISABLED
-	side.albedo_color = Color(3.0, 1.9, 1.0)
+	# (Laid over like the burst, RangeFx.flash_material: added, seen edge on they were a white streak.)
+	side.albedo_color = Color(1.15, 0.95, 0.8)
 	for k in 2:
 		var f := MeshInstance3D.new()
 		var fq := QuadMesh.new()
@@ -2528,7 +2558,7 @@ static func _flame_texture() -> Texture2D:
 			var across := absf((x - 15.5) / 15.5)
 			var ragged := 0.75 + 0.35 * n.get_noise_2d(x, y * 0.6)
 			var v := clampf((width * ragged - across) * 3.0, 0.0, 1.0) * pow(1.0 - along, 1.3)
-			img.set_pixel(x, y, Color(1.0, 0.75 + 0.25 * v, 0.4 + 0.5 * v * v, v))
+			img.set_pixel(x, y, Color(1.0, 0.55 + 0.4 * v, 0.15 + 0.6 * v * v, v))
 	return ImageTexture.create_from_image(img)
 
 

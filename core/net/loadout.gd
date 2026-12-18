@@ -200,11 +200,13 @@ func heal_choice() -> String:
 	return "kit" if kits > 0 else ""
 
 
-## Steps the healing: starts on HEAL, stops on sprint or jump, and on its end uses the item and
-## heals (on_heal). Returns the item used this tick ("" none).
-func _step_heal(input: NetInput, dt: float, sprinting: bool) -> String:
+## Steps the healing: starts on HEAL, stops on a jump, a shot or a weapon change (`switched`),
+## and on its end uses the item and heals (on_heal). Returns the item used this tick ("" none).
+## (A push to sprint while healing is a walk, NetPlayer: the owner, Dec 17, "ميقدرش ياخد علاج وهو
+## ماشي"; on the phone the stick past its ring is the sprint, and it stopped every bandage.)
+func _step_heal(input: NetInput, dt: float, sprinting: bool, switched := false) -> String:
 	if heal_left > 0.0:
-		if sprinting or input.has(NetInput.JUMP):
+		if sprinting or switched or input.has(NetInput.JUMP) or input.has(NetInput.FIRE):
 			heal_left = 0.0
 			heal_kind = ""
 			return ""
@@ -332,7 +334,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 			equip_left = w.data.equip_time
 		switched = true
 	punch_left = maxf(punch_left - dt, 0.0)
-	var healed := _step_heal(input, dt, sprinting)
+	var healed := _step_heal(input, dt, sprinting, switched)
 	current().aim_factor = aim_factor
 	current().kick_factor = kick_factor
 	var thrown := -1.0

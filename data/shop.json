@@ -1,0 +1,54 @@
+{
+	"_about": "The store and the season pass (core/shop.gd). Cosmetics only, never power. stars: the warrior stars earned in play (challenges, matches). gold: the premium coin, bought only through Billing, which is not connected yet (Billing.available() is false). grant: what an item unlocks, slot:choice (Outfits) or set:name (every piece of Outfits.SETS[name]). A choice granted by any item or pass reward is locked until owned; every other choice stays free.",
+	"items": [
+		{"id": "set_falcon", "grant": "set:falcon", "stars": 1500, "tab": "sets"},
+		{"id": "set_midnight_ops", "grant": "set:midnight_ops", "stars": 1800, "tab": "sets"},
+		{"id": "set_dune_ranger", "grant": "set:dune_ranger", "stars": 1500, "tab": "sets"},
+		{"id": "set_forest_guard", "grant": "set:forest_guard", "stars": 1500, "tab": "sets"},
+		{"id": "set_royal", "grant": "set:royal", "gold": 800, "tab": "sets"},
+		{"id": "top_falcon", "grant": "top:falcon", "stars": 400, "tab": "pieces"},
+		{"id": "top_midnight", "grant": "top:midnight", "stars": 450, "tab": "pieces"},
+		{"id": "top_dune", "grant": "top:dune", "stars": 400, "tab": "pieces"},
+		{"id": "top_forest", "grant": "top:forest", "stars": 400, "tab": "pieces"},
+		{"id": "pants_midnight", "grant": "pants:midnight", "stars": 350, "tab": "pieces"},
+		{"id": "pants_forest", "grant": "pants:forest", "stars": 350, "tab": "pieces"},
+		{"id": "shoes_suede", "grant": "shoes:suede", "stars": 250, "tab": "pieces"},
+		{"id": "shoes_midnight", "grant": "shoes:midnight", "stars": 250, "tab": "pieces"},
+		{"id": "head_falcon", "grant": "head:falcon", "stars": 300, "tab": "pieces"},
+		{"id": "head_dune", "grant": "head:dune", "stars": 300, "tab": "pieces"},
+		{"id": "head_forest", "grant": "head:forest", "stars": 300, "tab": "pieces"},
+		{"id": "head_midnight", "grant": "head:midnight", "stars": 300, "tab": "pieces"},
+		{"id": "face_shemagh_green", "grant": "face:shemagh_green", "stars": 350, "tab": "pieces"},
+		{"id": "face_shemagh_black", "grant": "face:shemagh_black", "gold": 250, "tab": "pieces"},
+		{"id": "top_royal", "grant": "top:royal", "gold": 300, "tab": "pieces"}
+	],
+	"gold_packs": [
+		{"sku": "gold_300", "gold": 300},
+		{"sku": "gold_1000", "gold": 1000},
+		{"sku": "gold_2500", "gold": 2500}
+	],
+	"season": {
+		"id": "s1",
+		"name": "shop.season_s1",
+		"tiers": 30,
+		"xp_per_tier": 300,
+		"premium_gold": 950,
+		"free": [
+			{"tier": 2, "stars": 50}, {"tier": 4, "stars": 50}, {"tier": 5, "grant": "pants:dune"},
+			{"tier": 6, "stars": 75}, {"tier": 8, "stars": 75}, {"tier": 10, "grant": "top:copper"},
+			{"tier": 12, "stars": 100}, {"tier": 14, "stars": 100}, {"tier": 15, "grant": "face:shemagh_black"},
+			{"tier": 16, "stars": 100}, {"tier": 18, "stars": 125}, {"tier": 20, "grant": "set:copper_raider"},
+			{"tier": 22, "stars": 125}, {"tier": 24, "stars": 150}, {"tier": 26, "stars": 150},
+			{"tier": 28, "stars": 200}, {"tier": 30, "stars": 300}
+		],
+		"paid": [
+			{"tier": 1, "grant": "top:crimson"}, {"tier": 3, "gold": 100}, {"tier": 4, "grant": "head:crimson"},
+			{"tier": 6, "stars": 200}, {"tier": 7, "grant": "pants:ice"}, {"tier": 9, "gold": 100},
+			{"tier": 10, "grant": "set:crimson_guard"}, {"tier": 12, "stars": 250}, {"tier": 13, "grant": "top:ice"},
+			{"tier": 15, "gold": 150}, {"tier": 17, "grant": "set:ice"}, {"tier": 19, "stars": 300},
+			{"tier": 20, "grant": "top:gold_sand"}, {"tier": 21, "gold": 150}, {"tier": 23, "grant": "head:gold_sand"},
+			{"tier": 25, "gold": 200}, {"tier": 27, "stars": 400}, {"tier": 30, "grant": "set:golden_falcon"}
+		]
+	},
+	"match": {"stars_per_xp": 0.1, "min_stars": 2, "max_stars": 40, "pass_xp_per_xp": 1.0}
+}

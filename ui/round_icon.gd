@@ -63,7 +63,7 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 ## cells, ATLAS_COLUMNS to a row, the ring first.
 const ATLAS_PATH := "res://assets/ui/icons/round_icons.png"
 const CELLS: Array[String] = ["ring", "ring_gold", "gear", "help", "globe", "bag", "squad", "trophy", "list",
-		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power"]
+		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power", "store", "star"]
 const CELL_PX := 128
 const ATLAS_COLUMNS := 8
 static var _atlas: Texture2D
@@ -200,3 +200,20 @@ static func paint(ci: CanvasItem, kind: String, c: Vector2, u: float, ink: Color
 		"power":
 			ci.draw_arc(c, u * 0.8, -PI * 0.32, PI * 1.32, 24, ink, w, true)
 			ci.draw_line(c + Vector2(0, -u * 1.0), c + Vector2(0, -u * 0.1), ink, w, true)
+		"store":
+			# A stall: its awning's three scallops over the counter and the door.
+			ci.draw_line(c + Vector2(-u * 0.95, -u * 0.75), c + Vector2(u * 0.95, -u * 0.75), ink, w, true)
+			for k in 3:
+				var x := -u * 0.95 + (k + 0.5) * u * 1.9 / 3.0
+				ci.draw_arc(c + Vector2(x, -u * 0.75), u * 0.317, 0.0, PI, 10, ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.8, -u * 0.45), c + Vector2(-u * 0.8, u * 0.85), ink, w, true)
+			ci.draw_line(c + Vector2(u * 0.8, -u * 0.45), c + Vector2(u * 0.8, u * 0.85), ink, w, true)
+			ci.draw_line(c + Vector2(-u * 0.95, u * 0.85), c + Vector2(u * 0.95, u * 0.85), ink, w, true)
+			ci.draw_rect(Rect2(c + Vector2(-u * 0.25, u * 0.2), Vector2(u * 0.5, u * 0.65)), ink, false, w * 0.8)
+		"star":
+			var pts := PackedVector2Array()
+			for k in 11:
+				var a := -PI * 0.5 + k * PI / 5.0
+				var r := u * (0.95 if k % 2 == 0 else 0.42)
+				pts.append(c + Vector2(cos(a), sin(a)) * r + Vector2(0, u * 0.08))
+			ci.draw_polyline(pts, ink, w, true)
