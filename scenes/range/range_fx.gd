@@ -17,6 +17,13 @@ const MUZZLE_FLASHES := 8
 var water_height: Callable
 
 const TRACER_SPEED := 420.0
+## A shot drawn behind the eye is not drawn: its streak when both its ends lie more than
+## UNSEEN_BEHIND m behind the eye's plane (it is gone in a tenth of a second), its puffs when the hit
+## lies more than UNSEEN_PUFF_BEHIND m behind (a puff hangs under a second: one turning round finds
+## it gone). The hole it leaves and its sounds stay. (Dec 18: a bot's shot cost the phone about
+## 2 ms of streak and puffs, most of them behind the player.)
+const UNSEEN_BEHIND := 2.0
+const UNSEEN_PUFF_BEHIND := 8.0
 const TRACER_LENGTH := 2.2
 const MAX_TRACERS := 24
 ## Tracer rounds (the owner's night clip: bright red-orange streaks): one round in TRACER_EVERY of
@@ -41,6 +48,8 @@ const NIGHT_LIGHT := Color(0.42, 0.45, 0.54)
 const MAX_HOLES := 64
 const MAX_PUFFS := 24
 const MAX_VOICES_3D := 14
+## The world's voices fall silent past this (m).
+const VOICE_REACH := 400.0
 const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
@@ -102,6 +111,8 @@ var _hole_mats := {}
 var _hole_i := 0
 var _puffs: Array[CPUParticles3D] = []
 var _puff_i := 0
+## While true the puffs are not set up nor thrown (a hit behind the eye), see `shot`.
+var _unseen_puffs := false
 var _voices3d: Array[AudioStreamPlayer3D] = []
 var _voice3d_i := 0
 var _voices2d: Array[AudioStreamPlayer] = []
@@ -291,7 +302,7 @@ func _ready() -> void:
 	for i in MAX_VOICES_3D:
 		var v := AudioStreamPlayer3D.new()
 		v.unit_size = 12.0
-		v.max_distance = 400.0
+		v.max_distance = VOICE_REACH
 		v.attenuation_filter_cutoff_hz = 6000.0
 		v.attenuation_filter_db = -18.0
 		v.bus = AudioSetup.SFX
@@ -455,6 +466,8 @@ func _idle_hidden(p: CPUParticles3D) -> void:
 
 
 func _emit(p: CPUParticles3D) -> void:
+	if _unseen_puffs:
+		return
 	p.visible = true
 	p.restart()
 
@@ -570,12 +583,32 @@ func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 
 			to = cut
 			hit = Surface.WATER
 			normal = Vector3.UP
-	if pellet == 0:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye := cam.global_transform if cam else Transform3D()
+	if pellet == 0 and not (cam and streak_unseen(eye, from, to)):
 		_tracer(from, to, is_tracer_round(n))
 	if hit != Surface.NONE:
+		_unseen_puffs = cam != null and behind_eye(eye, to) > UNSEEN_PUFF_BEHIND
 		impact(to, normal, hit, pellet)
 		if pellet == 0 and hit in RICOCHET_ODDS and randf() < ricochet_odds(to - from, normal, hit):
 			ricochet(to, to - from, normal)
+		_unseen_puffs = false
+
+
+## How far `at` lies behind the plane of an eye at `eye` (m; under 0 in front of it).
+static func behind_eye(eye: Transform3D, at: Vector3) -> float:
+	return (at - eye.origin).dot(eye.basis.z)
+
+
+## Whether a streak from `from` to `to` is all behind the eye (both ends behind its plane: so is
+## every point between).
+static func streak_unseen(eye: Transform3D, from: Vector3, to: Vector3) -> bool:
+	return behind_eye(eye, from) > UNSEEN_BEHIND and behind_eye(eye, to) > UNSEEN_BEHIND
+
+
+## Whether a sound at `at` is past the voices' reach of an ear at `ear`.
+static func out_of_reach(ear: Vector3, at: Vector3) -> bool:
+	return ear.distance_squared_to(at) > VOICE_REACH * VOICE_REACH
 
 
 ## Where the round from `from` to `to` meets the water's face, or Vector3.INF when it stays above
@@ -754,7 +787,7 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 			ring.damping_max = 5.0
 			_emit(ring)
 			if heard: play_3d("impact_water_%d" % (randi() % 3 + 1), at, -5.0, 0.08)
-	if pellet > 0:
+	if pellet > 0 and not _unseen_puffs:
 		p.amount = maxi(int(p.amount * PELLET_PUFF), 3)
 	_emit(p)
 	if hit != Surface.FLESH and hit != Surface.WATER:
@@ -1110,6 +1143,11 @@ static func _billow_texture() -> Texture2D:
 
 ## Muzzle flash at a world point (other players' rifles).
 func muzzle_flash(at: Vector3, facing: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	# (Behind the eye it is over before one turns round: neither the flash nor its pool of light.)
+	if cam and behind_eye(cam.global_transform, at) > UNSEEN_PUFF_BEHIND:
+		played["flash_unseen"] = played.get("flash_unseen", 0) + 1
+		return
 	# (From the pool: until Dec 13 each shot of everyone else made and freed a node.)
 	var m := _muzzles[_muzzle_i]
 	_muzzle_i = (_muzzle_i + 1) % _muzzles.size()
@@ -1118,7 +1156,6 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 			_flashes.erase(f)
 			break
 	m.visible = true
-	var cam := get_viewport().get_camera_3d()
 	var look := (cam.global_position - at).normalized() if cam else -facing
 	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
@@ -1711,6 +1748,13 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var ear := cam.global_position if cam else at
+	var kind := sound.rstrip("0123456789").trim_suffix("_")
+	played[kind] = played.get(kind, 0) + 1
+	# (Past the voices' reach it would be silent and only take a voice from one heard: a far hit's
+	# thud cut a near step. Dec 18: half of a match's sounds are a far fight's.)
+	if out_of_reach(ear, at):
+		played["out_of_reach"] = played.get("out_of_reach", 0) + 1
+		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var prio := voice_prio(sound)
 	var db := heard_db(volume_db, ear.distance_to(at), 0.0)
@@ -1727,8 +1771,6 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 			if not states[i][0]:
 				pick = i
 				break
-	var kind := sound.rstrip("0123456789").trim_suffix("_")
-	played[kind] = played.get(kind, 0) + 1
 	if pick < 0:
 		played["dropped"] = played.get("dropped", 0) + 1
 		return
@@ -1860,7 +1902,10 @@ func _tracer(from: Vector3, to: Vector3, tracer := false, ahead := 1.5, speed :=
 ## (Until 2026-11-27 a blot's size did not reach the picture: every blot of a hit was one size
 ## all its life, a spray of equal discs.)
 func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: float, vmax: float, size: float, born := 0.3) -> void:
-	p.amount = amount
+	if _unseen_puffs:
+		return
+	if p.amount != amount:
+		p.amount = amount
 	p.lifetime = life
 	p.initial_velocity_min = vmin
 	p.initial_velocity_max = vmax
