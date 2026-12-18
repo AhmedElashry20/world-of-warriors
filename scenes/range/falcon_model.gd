@@ -31,6 +31,12 @@ var _heading := 0.0
 var _roll := 0.0
 
 
+## Built once and shared by every bird: making the cry (17 thousand samples in script), the
+## materials and the flat meshes anew for each release took 6 to 12 ms of the server's tick at
+## the moment a bot sent its falcon (Baghdad, 20 players: the match's worst tick, 21 ms).
+static var _shared := {}
+
+
 func _init(bird: FalconSim = null) -> void:
 	sim = bird
 	_build()
@@ -39,36 +45,40 @@ func _init(bird: FalconSim = null) -> void:
 func _build() -> void:
 	var brown := _mat(BROWN)
 	var body := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.055
-	cap.height = BODY
-	body.mesh = cap
+	body.mesh = _shape("body", func() -> Mesh:
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.055
+		cap.height = BODY
+		return cap)
 	body.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 	body.material_override = brown
 	add_child(body)
 	var belly := MeshInstance3D.new()
-	var bm := CapsuleMesh.new()
-	bm.radius = 0.045
-	bm.height = BODY * 0.7
-	belly.mesh = bm
+	belly.mesh = _shape("belly", func() -> Mesh:
+		var bm := CapsuleMesh.new()
+		bm.radius = 0.045
+		bm.height = BODY * 0.7
+		return bm)
 	belly.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 	belly.position = Vector3(0.0, -0.018, -0.02)
 	belly.material_override = _mat(PALE)
 	add_child(belly)
 	var head := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.052
-	hm.height = 0.1
-	head.mesh = hm
+	head.mesh = _shape("head", func() -> Mesh:
+		var hm := SphereMesh.new()
+		hm.radius = 0.052
+		hm.height = 0.1
+		return hm)
 	head.position = Vector3(0.0, 0.015, -BODY * 0.5 - 0.01)
 	head.material_override = _mat(DARK)
 	add_child(head)
 	var beak := MeshInstance3D.new()
-	var km := CylinderMesh.new()
-	km.top_radius = 0.0
-	km.bottom_radius = 0.016
-	km.height = 0.04
-	beak.mesh = km
+	beak.mesh = _shape("beak", func() -> Mesh:
+		var km := CylinderMesh.new()
+		km.top_radius = 0.0
+		km.bottom_radius = 0.016
+		km.height = 0.04
+		return km)
 	beak.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	beak.position = Vector3(0.0, 0.005, -BODY * 0.5 - 0.075)
 	beak.material_override = _mat(BEAK)
@@ -82,11 +92,19 @@ func _build() -> void:
 	_left = _wing(-1.0, brown, pale)
 	_right = _wing(1.0, brown, pale)
 	_cry = AudioStreamPlayer3D.new()
-	_cry.stream = cry_stream()
+	if not _shared.has("cry"):
+		_shared["cry"] = cry_stream()
+	_cry.stream = _shared["cry"]
 	_cry.unit_size = 18.0
 	_cry.max_distance = 180.0
 	_cry.volume_db = -4.0
 	add_child(_cry)
+
+
+func _shape(key: String, make: Callable) -> Mesh:
+	if not _shared.has(key):
+		_shared[key] = make.call()
+	return _shared[key]
 
 
 func _wing(side: float, top: Material, under: Material) -> Node3D:
@@ -106,14 +124,20 @@ func _wing(side: float, top: Material, under: Material) -> Node3D:
 func _two_sided(parent: Node3D, pts: Array, top: Material, under: Material) -> void:
 	for k: Array in [[top, 0.003], [under, -0.003]]:
 		var m := MeshInstance3D.new()
-		m.mesh = _flat(pts)
+		var key := str(pts)
+		if not _shared.has(key):
+			_shared[key] = _flat(pts)
+		m.mesh = _shared[key]
 		m.material_override = k[0]
 		m.position.y = k[1]
 		parent.add_child(m)
 
 
 func _mat(c: Color) -> StandardMaterial3D:
+	if _shared.has(c):
+		return _shared[c]
 	var m := StandardMaterial3D.new()
+	_shared[c] = m
 	m.albedo_color = c
 	m.roughness = 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED

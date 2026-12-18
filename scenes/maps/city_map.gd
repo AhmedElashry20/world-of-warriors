@@ -8752,12 +8752,21 @@ func _street_route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	# Shut in (a fort's walled courtyard: no street point in a straight walk): to the nearest point
 	# of a way in that is, and out along it.
 	if a < 0 and depth <= ROUTE_DEPTH:
-		var best := Vector3.INF
+		# The nearest way-in point it can walk to straight: nearest first, the walk tried only
+		# until one is clear (each tried in turn was 2 to 3 ms of a bot's thinking on a roof).
+		# (Not where it already stands: going on from there called back here for ever.)
+		var near: Array = []
 		for hs: Dictionary in house_spots:
 			for q: Vector3 in hs["via"]:
-				# (Not where it already stands: going on from there called back here for ever.)
-				if q.distance_to(from) > 0.5 and q.distance_to(from) < 80.0 and q.distance_to(from) < best.distance_to(from) and clear_walk(from, q):
-					best = q
+				var d := q.distance_to(from)
+				if d > 0.5 and d < 80.0:
+					near.append([d, near.size(), q])
+		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+		var best := Vector3.INF
+		for c: Array in near:
+			if clear_walk(from, c[2]):
+				best = c[2]
+				break
 		if best != Vector3.INF:
 			return [best] + route(best, to, depth + 1)
 		a = _graph.get_closest_point(from)
@@ -8788,16 +8797,20 @@ func _room_of(p: Vector3) -> Dictionary:
 	if inside_depth(here) < ROOM_DEPTH:
 		return {}
 	var own := PackedVector2Array()
+	var own_box := Rect2()
 	for e: Array in _near(here):
 		if (e[0] as Rect2).has_point(here) and Geometry2D.is_point_in_polygon(here, e[1]):
 			own = e[1]
+			own_box = (e[0] as Rect2).grow(0.01)
 			break
 	if own.is_empty():
 		return {}
 	var room := {}
+	# (The house's box first: the polygon test of all 700 houses' spots was 0.6 ms a route.)
 	for hs: Dictionary in house_spots:
 		var spot: Vector3 = hs["to"]
-		if not Geometry2D.is_point_in_polygon(Vector2(spot.x, spot.z), own):
+		var flat := Vector2(spot.x, spot.z)
+		if not own_box.has_point(flat) or not Geometry2D.is_point_in_polygon(flat, own):
 			continue
 		if room.is_empty() or spot.distance_to(p) < (room["to"] as Vector3).distance_to(p):
 			room = hs
@@ -8860,6 +8873,37 @@ const ENTRY_TRIES := 8
 ## walks, about 4 ms here and 30 on a phone, a stutter each time; the answer then was the nearest
 ## point anyway.)
 const ENTRY_REACH := 60.0
+## The graph's points by ENTRY_REACH square (x, z), made once for each graph: _entry looked at
+## every one of the bots' 2,300 points in script, twice for a route (4 ms of one bot's thinking in
+## Baghdad, the match's worst tick). Remade if the graph has gained points.
+var _entry_grids := {}
+func _entry_candidates(p: Vector3) -> PackedInt64Array:
+	var key := _graph.get_instance_id()
+	var made: Array = _entry_grids.get(key, [])
+	if made.is_empty() or int(made[0]) != _graph.get_point_count():
+		var cells := {}
+		for id: int in _graph.get_point_ids():
+			var at := _graph.get_point_position(id)
+			var c := Vector2i(floori(at.x / ENTRY_REACH), floori(at.z / ENTRY_REACH))
+			if not cells.has(c):
+				cells[c] = []
+			(cells[c] as Array).append(id)
+		for c: Vector2i in cells:
+			cells[c] = PackedInt64Array(cells[c])
+		made = [_graph.get_point_count(), cells]
+		_entry_grids[key] = made
+	var grid: Dictionary = made[1]
+	var cx := floori(p.x / ENTRY_REACH)
+	var cz := floori(p.z / ENTRY_REACH)
+	var out := PackedInt64Array()
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var c := Vector2i(cx + dx, cz + dz)
+			if grid.has(c):
+				out.append_array(grid[c])
+	return out
+
+
 func _entry(p: Vector3) -> int:
 	var nearest := _graph.get_closest_point(p)
 	var nearest_at := _graph.get_point_position(nearest)
@@ -8872,7 +8916,7 @@ func _entry(p: Vector3) -> int:
 	var near_ids := PackedInt64Array()
 	var near_d := PackedFloat32Array()
 	var reach2 := ENTRY_REACH * ENTRY_REACH
-	for id: int in _graph.get_point_ids():
+	for id: int in _entry_candidates(p):
 		if _graph.is_point_disabled(id):
 			continue
 		var d := _graph.get_point_position(id).distance_squared_to(p)

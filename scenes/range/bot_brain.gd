@@ -832,6 +832,10 @@ func _find_cover() -> Vector3:
 		if ring > best_d:
 			break
 		for k in COVER_DIRECTIONS:
+			# (A spot found on this ring already: the rest of it can't be nearer; each look is a
+			# few rays, and going on round was over a millisecond of a bot's thinking.)
+			if ring >= best_d:
+				break
 			var a := (float(k) + 0.5 * (int(ring) % 2)) / COVER_DIRECTIONS * TAU
 			var spot := me + Vector3(sin(a), 0.0, cos(a)) * ring
 			# Not across the open towards the player.
@@ -840,7 +844,7 @@ func _find_cover() -> Vector3:
 			# The way there must be clear, and the spot must hide and allow a shot.
 			if not _clear.call(me + Vector3(0, 0.5, 0), spot + Vector3(0, 0.5, 0)):
 				continue
-			if _covers(spot) and ring < best_d:
+			if _covers(spot):
 				best = spot
 				best_d = ring
 	return best

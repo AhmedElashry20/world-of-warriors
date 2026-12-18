@@ -606,6 +606,10 @@ var _push_cache := {}
 var _loading: CanvasLayer
 ## Time spent in server ticks so far (microseconds), for measuring (tools/hitch_log.gd).
 var server_tick_usec := 0
+## The longest server tick since it was last set to 0, and how many took over 16 ms (a whole
+## frame at 60 fps: a hitch the player sees), for measuring (tools/cost_probe.gd).
+var server_tick_worst_usec := 0
+var server_ticks_over_16ms := 0
 ## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
@@ -720,6 +724,8 @@ func _ready() -> void:
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
+		# The falcon's parts made now, while the match loads, not at the first release mid-fight.
+		FalconModel.new().free()
 		_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
 		# Rounds stop on a city's river or sea (whichever map is up when they fly).
 		_fx.water_height = func(x: float, z: float) -> float:
@@ -7542,7 +7548,11 @@ func _physics_process(_dt: float) -> void:
 		_haboob_step(_tick_dt())
 		_caravan_step(_tick_dt())
 		_district_step(_tick_dt())
-		server_tick_usec += Time.get_ticks_usec() - t0
+		var spent := Time.get_ticks_usec() - t0
+		server_tick_usec += spent
+		server_tick_worst_usec = maxi(server_tick_worst_usec, spent)
+		if spent > 16000:
+			server_ticks_over_16ms += 1
 	elif status == "range.connected":
 		var t1 := Time.get_ticks_usec()
 		_falcon_client_step(_tick_dt())
