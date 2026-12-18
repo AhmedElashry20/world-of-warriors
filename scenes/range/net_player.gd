@@ -1033,14 +1033,42 @@ func _wind_share(input: NetInput) -> Array:
 	var share := FpsMovement.wind_share(cfg, wind, FpsMovement.wish_dir(input))
 	if is_equal_approx(float(share[0]), 1.0) and is_equal_approx(float(share[1]), 1.0):
 		return share
-	var up := global_position + Vector3(0.0, 1.7, 0.0)
-	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(up, up + Vector3(0.0, WIND_COVER_HEIGHT, 0.0), 1)).is_empty():
+	if _roofed():
 		return [1.0, 1.0]
 	return share
 
 
 ## How far over the head a roof still keeps the wind off.
 const WIND_COVER_HEIGHT := 12.0
+## The ground and the roof over it are read once per metre walked: for the middle of the metre
+## (Dec 18: a ray up and a read of the map on every step of every body cost a phone about 1 ms a
+## tick in a full match). The server and the client's prediction read the same middle: they agree.
+var _roof_cell := Vector3i(1 << 30, 0, 0)
+var _roof_over := false
+var _ground_cell := Vector2i(1 << 30, 0)
+var _ground_name := ""
+var _ground_of := Callable()
+
+
+## Whether a roof stands over the metre the body is in (see _roof_cell).
+func _roofed() -> bool:
+	var p := global_position
+	var cell := Vector3i(floori(p.x), floori(p.y), floori(p.z))
+	if cell != _roof_cell:
+		_roof_cell = cell
+		var up := Vector3(cell.x + 0.5, cell.y + 1.7, cell.z + 0.5)
+		_roof_over = not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(up, up + Vector3(0.0, WIND_COVER_HEIGHT, 0.0), 1)).is_empty()
+	return _roof_over
+
+
+## The map's ground (`ground_at`) under the metre the body is in (see _roof_cell).
+func _ground_here() -> String:
+	var cell := Vector2i(floori(global_position.x), floori(global_position.z))
+	if cell != _ground_cell or _ground_of != ground_at:
+		_ground_cell = cell
+		_ground_of = ground_at
+		_ground_name = String(ground_at.call(cell.x + 0.5, cell.y + 0.5))
+	return _ground_name
 
 
 func _step_stamina(dt: float, was_grounded: bool) -> void:
@@ -1093,7 +1121,7 @@ func _read_ground() -> void:
 		if kind == RangeFx.Surface.SAND:
 			name = "sand"
 			if ground_at.is_valid():
-				name = String(ground_at.call(global_position.x, global_position.z))
+				name = _ground_here()
 			elif road_at.is_valid() and road_at.call(global_position.x, global_position.z):
 				name = "road"
 		ground_speed = FpsMovement.surface_speed(cfg, name)
