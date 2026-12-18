@@ -441,6 +441,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		props.merge(load("res://scenes/maps/styles/gulf_corniche.gd").dress(self))
 		_build_lap("gulf_corniche")
 	_shop_signs()
+	_prepare_night_shops()
 	_build_lap("_shop_signs")
 	# (A grown district's roofs and walls dressed: scenes/maps/styles/riyadh_city.gd.)
 	if data.get("grown", false) and not server_only:
@@ -4209,8 +4210,35 @@ func set_high_sheen(w: float, high: bool) -> void:
 
 ## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
 ## street; by day all of it is off.
+const NightShops = preload("res://scenes/maps/night_shops.gd")
+var _night_shops: NightShops
+
+
+func _refresh_shop_quality() -> void:
+	if _night_shops != null:
+		var settings := get_node_or_null("/root/Settings")
+		_night_shops.set_high(settings != null and settings.get("graphics") == load("res://env/quality.gd").HIGH)
+
+
+func _prepare_night_shops() -> void:
+	if server_only or city not in NightShops.ROADS or _night_shops != null or not is_inside_tree():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	_night_shops = NightShops.new()
+	_night_shops.visible = false
+	add_child(_night_shops)
+	_night_shops.build(NightShops.fronts(data, city), false)
+	var settings := get_node_or_null("/root/Settings")
+	if settings and settings.has_signal("changed"):
+		settings.connect("changed", _refresh_shop_quality)
+	_refresh_shop_quality()
+
+
 func set_night(on: bool) -> void:
 	night = on
+	if _night_shops:
+		_night_shops.visible = on
 	if _lit_windows:
 		_lit_windows.set_shader_parameter("night", 1.0 if on else 0.0)
 	if _openings:
