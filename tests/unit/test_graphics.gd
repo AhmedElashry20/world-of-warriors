@@ -38,6 +38,50 @@ func test_presets_build_from_the_main_environment() -> void:
 	sun.free()
 
 
+func test_riyadh_grade_keeps_the_low_and_other_city_looks() -> void:
+	var sun := DirectionalLight3D.new()
+	var env := TimeOfDay.environment("noon_city", sun)
+	var before := _look(env)
+	for city: String in ["riyadh", "riyadh_olaya", "cairo"]:
+		for tier: int in [Quality.LOW, Quality.ULTRA]:
+			Grade.apply_riyadh(env, city, "noon_city", tier)
+			check_eq(_look(env), before, "no grade for %s tier %d" % [city, tier])
+	Grade.apply_riyadh(env, "cairo", "noon_city", Quality.HIGH)
+	check_eq(_look(env), before, "no other city changed")
+	Grade.apply_riyadh(env, "riyadh", "noon_city", Quality.HIGH)
+	check(_look(env) != before, "the capital uses its own curve")
+	Grade.apply_riyadh(env, "riyadh", "noon_city", Quality.LOW)
+	check_eq(_look(env), before, "Low recovers the exact original curve and lighting")
+	check(not env.has_meta("riyadh_grade"), "no saved grade left on Low")
+	sun.free()
+
+
+func test_riyadh_grade_follows_the_sky_without_accumulation() -> void:
+	var sun := DirectionalLight3D.new()
+	var curves := []
+	for time: String in TimeOfDay.NAMES:
+		var preset := "noon_city" if time == "noon" else time
+		var env := TimeOfDay.environment(preset, sun)
+		Quality.apply_rich(Quality.MEDIUM, env, true)
+		var before := _look(env)
+		Grade.apply_riyadh(env, "riyadh_olaya", preset, Quality.MEDIUM)
+		var medium := _look(env)
+		check(medium != before, "grade for " + preset)
+		check(not curves.has(medium[0]), "distinct curve for " + preset)
+		curves.append(medium[0])
+		check_eq(medium.slice(4), before.slice(4), "preserve renderer exposure and fill strength")
+		Grade.apply_riyadh(env, "riyadh", preset, Quality.HIGH)
+		check_eq(_look(env), medium, "reuse curve without stacking")
+		Grade.apply_riyadh(env, "riyadh", preset, Quality.LOW)
+		check_eq(_look(env), before, "restore " + preset)
+	sun.free()
+
+
+func _look(env: Environment) -> Array:
+	return [env.adjustment_color_correction, env.tonemap_agx_contrast, env.adjustment_saturation,
+			env.ambient_light_color, env.tonemap_exposure, env.ambient_light_energy, env.adjustment_contrast]
+
+
 func test_quality_tiers_only_add() -> void:
 	check(Quality.TIERS.size() == Quality.NAMES.size(), "a name for every tier")
 	for i in range(1, Quality.TIERS.size()):

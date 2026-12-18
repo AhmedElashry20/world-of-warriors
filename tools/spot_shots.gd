@@ -400,12 +400,17 @@ func _run() -> void:
 			RenderingServer.viewport_set_measure_render_time(vp, true)
 			var cpu := 0.0
 			var gpu := 0.0
+			var started := 0
 			for f in 24:
+				if f == 4:
+					started = Time.get_ticks_usec()
 				cam.current = true
 				await get_tree().process_frame
 				if f >= 4:
 					cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 					gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			var elapsed := Time.get_ticks_usec() - started
+			print("SPOT %s wall_fps=%.2f wall_ms=%.2f frames=20 tier=%s" % [v[0], 20000000.0 / maxf(1, elapsed), elapsed / 20000.0, Settings.graphics])
 			RenderingServer.viewport_set_measure_render_time(vp, false)
 			print("SPOT %s render_ms cpu=%.1f gpu=%.1f" % [v[0], cpu / 20.0, gpu / 20.0])
 		# (WOW_SPOT_BREAKDOWN=1: which nodes those draw calls come from, roughly: every visible
