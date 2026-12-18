@@ -14,6 +14,8 @@ const GOOD_FPS := 50.0
 const FAIR_FPS := 30.0
 
 var _deltas := PackedFloat32Array()
+## The wall clock at the last frame counted (0: none yet).
+var _wall_us := 0
 var _since := 0.0
 var _shown := {"fps": 0.0, "ms": 0.0, "worst": 0.0, "dc": 0}
 ## The box the phone buttons' layout editor shows at the foot of its screen (part 48): while the
@@ -114,9 +116,15 @@ func _process(dt: float) -> void:
 	if not visible:
 		_deltas.clear()
 		_since = 0.0
+		_wall_us = 0
 		return
-	_deltas.append(dt)
-	_since += dt
+	# (Timed by the wall clock: the engine's delta is cut to the physics steps a frame may catch up,
+	# Quality.catch_up, so on a slow phone every frame past 66 ms read as 66 ms, 15 fps.)
+	var now := Time.get_ticks_usec()
+	var wall := (now - _wall_us) / 1000000.0 if _wall_us > 0 else dt
+	_wall_us = now
+	_deltas.append(wall)
+	_since += wall
 	if _since < EVERY:
 		return
 	_shown = summarise(_deltas)

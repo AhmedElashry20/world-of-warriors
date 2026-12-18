@@ -1439,6 +1439,8 @@ perf.scan.no_far_city,Far city off,من غير المدينة البعيدة
 perf.scan.no_soldiers,Soldiers off,من غير الجنود
 perf.scan.half_res,Half resolution,نص الدقة
 perf.scan.no_hud,Screen buttons off,من غير الأزرار
+perf.scan.pace,"The game ran at %d%% of real time (a frame catches up %d world steps at most)","اللعبة كانت ماشية بـ%d٪ من السرعة الحقيقية (الفريم بيلحق %d خطوات بالكتير)"
+perf.scan.world_20,World at 20 steps a second,العالم 20 خطوة في الثانية
 perf.scan.all_again,"All on again: %d fps, %.1f ms (%+.1f ms since the start; the steps are read against both)","كله شغال تاني: %d فريم، %.1f مللي (%+.1f مللي عن الأول؛ الخطوات محسوبة على المتوسط)"
 perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles","الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
 perf.scan.bench,"Processor test: %.1f ms (measuring machine 2.3; Low from %.1f)","اختبار المعالج: %.1f مللي (جهاز القياس 2.3، المنخفضة من %.1f)"

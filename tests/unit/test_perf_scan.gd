@@ -54,6 +54,19 @@ func test_every_step_turns_its_part_off_and_puts_it_back() -> void:
 	check(sun.shadow_enabled and (map.get_child(0) as Node3D).visible and crowd.visible and layer.visible, "all back on")
 	check(not GameState.cli.has("others-hidden"), "the soldiers shown again")
 	check(is_equal_approx(tree.root.scaling_3d_scale, scale), "the resolution as it was")
+	# The world's steps: fewer a second while that step is measured on a match hosted here alone,
+	# as often as before after it.
+	check("world_20" in PerfScan.STEPS, "world_20 is a step")
+	check(PerfScan.hosted_alone(null, PackedInt32Array()) and PerfScan.hosted_alone(OfflineMultiplayerPeer.new(), PackedInt32Array()),
+		"no network at all: hosted alone")
+	var joined := ENetMultiplayerPeer.new()
+	check(not PerfScan.hosted_alone(joined, PackedInt32Array([2])), "a peer not hosting with someone joined: not alone")
+	check(not PerfScan.may_change_world_rate(null), "no match: nothing to change")
+	var ticks := Engine.physics_ticks_per_second
+	scan._world_rate(PerfScan.WORLD_TRY)
+	check_eq(Engine.physics_ticks_per_second, PerfScan.WORLD_TRY, "the step's rate set")
+	scan._world_rate(ticks)
+	check_eq(Engine.physics_ticks_per_second, ticks, "and put back")
 	m.free()
 
 
@@ -116,3 +129,10 @@ func test_still_bot_skips_its_slide() -> void:
 	check(not NetPlayer.may_skip_slide(true, true, Vector3(0, 4.5, 0), false, 3), "nor one jumping")
 	check(not NetPlayer.may_skip_slide(true, true, Vector3(1, 0, 0), false, 3), "nor one walking")
 	check(not NetPlayer.may_skip_slide(true, true, Vector3.ZERO, true, 3), "nor one sliding")
+
+
+## The pace line: how fast the game ran against the clock, never above real time.
+func test_pace_line_says_how_fast_the_game_ran() -> void:
+	var slow := PerfScan.pace_line(0.62, 2)
+	check(slow.contains("62") and slow.contains("2"), "62% of real time, 2 steps caught up a frame (%s)" % slow)
+	check(PerfScan.pace_line(1.3, 4).contains("100"), "never faster than real time")
