@@ -95,6 +95,10 @@ void fragment() {
 	vec3 lin;
 	vec3 glow_out;
 	float w = wear[part];
+	// Only issued pieces have a bit set. The atlas helmet is part 3, mask bit 2.
+	int issued = int(-cloth_tint.a);
+	bool city_piece = cloth_tint.a < -0.5 && ((part == 0 && (issued & 1) != 0)
+			|| (part == 1 && (issued & 2) != 0) || (part == 3 && (issued & 4) != 0));
 	bool skin = part == 2 && rgb.r > rgb.g + 0.08 && rgb.r > rgb.b + 0.12;
 	if (w > 0.5) {
 		// outfit.gdshader reads its map as it is (no source_color).
@@ -114,6 +118,10 @@ void fragment() {
 			} else {
 				float p = texture(print_tex, own * print_scale[part]).r;
 				c = mix(mix(stops[b + 1], stops[b + 2], 0.5), band(b, p), print_amount[part]);
+			}
+			// Outfits.worn resolves issued clothes to a print. Dye it before restoring folds.
+			if (city_piece) {
+				c = mix(c, cloth_tint.rgb, 0.30);
 			}
 			outp = c * clamp(1.0 + (lum1 / lum_mid[part] - 1.0) * 0.85, 0.45, 1.35);
 		}
@@ -140,11 +148,7 @@ void fragment() {
 		} else if (part == 4 || part == 6) {
 			tn *= col(vest_tint[clamp(int(kit.y + 0.5), 0, 3)]);
 		}
-		float city_mask = -cloth_tint.a;
-		bool city_piece = (part == 0 && mod(city_mask, 2.0) >= 1.0)
-				|| (part == 1 && mod(floor(city_mask / 2.0), 2.0) >= 1.0)
-				|| (part == 3 && mod(floor(city_mask / 4.0), 2.0) >= 1.0);
-		if (cloth_tint.a < -0.5 && city_piece) {
+		if (city_piece) {
 			// Keep the camouflage in rgb; move only its tone 30% towards the city's muted dye.
 			tn = mix(tn, col(cloth_tint.rgb), 0.30);
 		} else if (cloth && cloth_tint.a > 1.5) {
