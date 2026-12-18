@@ -539,6 +539,23 @@ func _ready() -> void:
 
 ## Microseconds spent in move_and_slide, every body together (the cost probe's).
 static var slide_usec := 0
+## Bots' steps standing still on the ground that skipped move_and_slide, and all bots' steps (the
+## cost probe's).
+static var still_steps := 0
+static var bot_steps := 0
+## A bot standing still on the ground (velocity under STILL_SPEED, no slide) skips move_and_slide:
+## its floor tests, for a body that does not move, were a share of every bot's step (a match's bots
+## are mostly holding a spot, looting or aiming). Every STILL_CHECK still steps it slides anyway,
+## so a floor taken away under it is still found.
+const STILL_SPEED := 0.05
+const STILL_CHECK := 8
+var _still := 0
+
+
+## Whether this step may skip move_and_slide: a bot (peer_id < 0: no player predicts it), on the
+## ground, barely moving, not sliding, and not due its every-STILL_CHECK slide.
+static func may_skip_slide(bot: bool, on_ground: bool, vel: Vector3, sliding: bool, still: int) -> bool:
+	return bot and on_ground and not sliding and vel.length_squared() < STILL_SPEED * STILL_SPEED and still % STILL_CHECK != 0
 
 
 ## move_and_slide over `dt` (it moves by the physics tick's time: a bot far from everyone, stepped
@@ -682,6 +699,12 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	else:
 		# A hurt leg cannot run: it hobbles at the run's pace at best (no sprint, no tactical sprint),
 		# as the owner asked ("a shot in the leg, he limps").
+		# Healing: a push to sprint is a walk (heal_slow), and the bandage goes on.
+		var healing := loadout.heal_left > 0.0
+		if healing and FpsMovement.is_sprinting(input):
+			var walk := NetInput.from_array(input.to_array())
+			walk.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
+			input = walk
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1 and not leg_wound
 		_step_tactical(input, dt)
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
@@ -700,9 +723,16 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
 	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
-	var t_slide := Time.get_ticks_usec()
-	_slide(dt)
-	slide_usec += Time.get_ticks_usec() - t_slide
+	if peer_id < 0:
+		bot_steps += 1
+	_still = _still + 1 if grounded and Vector2(velocity.x, velocity.z).length_squared() < STILL_SPEED * STILL_SPEED else 0
+	if may_skip_slide(peer_id < 0, grounded, Vector3(velocity.x, maxf(velocity.y, 0.0), velocity.z), slide_left > 0.0, _still):
+		still_steps += 1
+		velocity = Vector3.ZERO
+	else:
+		var t_slide := Time.get_ticks_usec()
+		_slide(dt)
+		slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	if landed_at > 0.0:
@@ -2008,7 +2038,19 @@ static func hurt_punch(damage: float, along: Vector3) -> Vector2:
 ## The own body too, on a server and a client alike, and its camera with it: stepped 60 times a
 ## second and drawn at whatever the screen ran, the view moved one step on some frames and two on
 ## others (the owner's phone, Dec 13: "the movement stutters, all the time").
+## Every how many ticks the server steps this body (a far bot's BOT_MOVES_FAR and the like; set by
+## Range._run_bots): its model is eased across that many, not stopped after two (a bot stepping
+## every 6 walked in jerks).
+var step_every := 1
+## All the players' own physics callbacks, µs (the cost probe's).
+static var phys_cb_usec := 0
 func _physics_process(_dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_physics_cb()
+	phys_cb_usec += Time.get_ticks_usec() - t0
+
+
+func _physics_cb() -> void:
 	# (A closed peer still counts as one: asking it is_server() raised an engine error each tick.)
 	if not is_local and (not multiplayer.has_multiplayer_peer() \
 			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
@@ -2027,14 +2069,25 @@ func _physics_process(_dt: float) -> void:
 func _between_steps() -> Vector3:
 	if not is_local and (not multiplayer.has_multiplayer_peer() or not multiplayer.is_server()):
 		return Vector3.ZERO
-	var tick := float(Engine.get_physics_frames())
+	return _between_at(float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction())
+
+
+func _between_at(now: float) -> Vector3:
 	var pos := global_position
-	# (Steps come every tick or every other; a body that stood still for a while and set off
-	# again is eased over one step, not over the whole time it stood.)
-	var span := clampf(float(_step_cur[1]) - float(_step_prev[1]), 1.0, 2.0)
-	var now := tick + Engine.get_physics_interpolation_fraction()
+	# (Steps come every tick or every other, a far bot's every few; a body that stood still for a
+	# while and set off again is eased over one step, not over the whole time it stood.)
+	var span := clampf(float(_step_cur[1]) - float(_step_prev[1]), 1.0, maxf(2.0, float(step_every)))
 	var a := clampf((now - float(_step_cur[1])) / span, 0.0, 1.0)
 	return (_step_prev[0] as Vector3).lerp(_step_cur[0], a) - pos
+
+
+## Where the model of a body the server steps every few ticks (step_every) stands this tick: its
+## position eased between its last two steps, as _between_steps draws it. Bullets are tested against
+## this (Range records it in the history), so the far bot that is shot is the one drawn.
+func drawn_position() -> Vector3:
+	if step_every <= 1:
+		return global_position
+	return global_position + _between_at(float(Engine.get_physics_frames()))
 
 
 ## The own rifle and med in hand go with the life: down, the per-frame update stops early, and

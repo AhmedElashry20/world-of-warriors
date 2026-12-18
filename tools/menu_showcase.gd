@@ -1,7 +1,7 @@
 extends Node
 ## The online menu (with the city districts) as a screenshot:
 ##   godot --path . --resolution 1280x720 -- --wow-menu-shots=<dir> [--wow-lang=ar]
-## With --wow-menu-credits, the credits screen. With --wow-menu-war, the war's tab. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
+## With --wow-menu-credits, the credits screen. With --wow-menu-friend, playing with a friend. With --wow-menu-war, the war's tab. With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
 ## settings panel instead (add --wow-touch for the phone controls,
 ## scrolled to the end where they are).
 
@@ -78,12 +78,57 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	# Playing with a friend (--wow-menu-friend): the lobby with its button, then the friend's
+	# screen (rooms heard on this network listed while it is open).
+	if GameState.cli.has("menu-friend"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby_friend.png"))
+		menu._show_local()
+		await get_tree().create_timer(2.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_friend.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The cities to pick from (--wow-menu-cities).
 	if GameState.cli.has("menu-cities"):
 		menu._show_cities()
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_cities.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
+	# The store (--wow-menu-shop; use with --wow-save-dir=<a scratch folder>): each tab, then with
+	# stars given, the falcon outfit chosen and bought, and the pass with a few tiers reached.
+	if GameState.cli.has("menu-shop"):
+		for t: String in ["sets", "pieces", "pass", "gold"]:
+			menu._show_shop(t)
+			await get_tree().create_timer(0.8).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_%s.png" % t))
+		GameState.challenges_state()["stars"] = 2400
+		Shop.add_pass_xp(GameState.shop_state(), 2400)
+		menu._show_shop("sets")
+		var screen := menu._wardrobe as ShopScreen
+		await get_tree().create_timer(0.3).timeout
+		screen._choose("set_falcon")
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_chosen.png"))
+		screen._act()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_bought.png"))
+		menu._show_shop("pass")
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_pass_reached.png"))
+		menu._ward_slot = "sets"
+		menu._show_wardrobe()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_wardrobe_sets.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return

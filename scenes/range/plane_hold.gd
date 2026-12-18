@@ -35,6 +35,7 @@ func _ready() -> void:
 	_build_lights()
 	for i in mini(SITTERS_MAX, SEATS_PER_SIDE * 2):
 		var m := _soldier()
+		m.hold_still = true
 		m.set_seated("sit")
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var row := i / 2
@@ -99,9 +100,20 @@ func show_riders(seated: int, runs: Array, ramp_down: bool) -> void:
 
 
 func _build_benches() -> void:
+	# (The owner's v28 picture, Dec 17: the backs a flat bright red wall and the legs white posts
+	# under the hold's lamps. Now woven straps, a deep faded red with the dark wall between them,
+	# and the tubes dull painted metal.)
 	var seat := _mat(Color(0.2, 0.22, 0.2), 0.8)
-	var web := _mat(Color(0.55, 0.12, 0.1), 0.9)
-	var frame := _mat(Color(0.35, 0.37, 0.38), 0.5)
+	seat.albedo_texture = webbing()
+	seat.albedo_color = Color(0.8, 0.8, 0.8)
+	seat.uv1_triplanar = true
+	seat.uv1_scale = Vector3(4.0, 4.0, 4.0)
+	var web := _mat(Color(1.0, 1.0, 1.0), 0.95)
+	web.albedo_texture = webbing()
+	web.uv1_triplanar = true
+	web.uv1_scale = Vector3(4.0, 4.0, 4.0)
+	var frame := _mat(Color(0.13, 0.14, 0.14), 0.65)
+	frame.metallic = 0.5
 	var length := SEAT_GAP * SEATS_PER_SIDE + 0.4
 	var mid := SEAT_FROM + length * 0.5 - 0.4
 	for side in [-1.0, 1.0]:
@@ -137,6 +149,36 @@ func _build_lights() -> void:
 	_lamp_light.light_energy = 1.4
 	_lamp_light.omni_range = 4.5
 	add_child(_lamp_light)
+
+
+## The seats' webbing: nylon straps woven across and down, a quarter metre to a tile at the scale
+## above, faded red with the wall's dark showing between them. Made once (64 x 64, no file).
+static var _webbing: ImageTexture
+static func webbing() -> ImageTexture:
+	if _webbing == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+		var gap := Color(0.035, 0.035, 0.04)
+		for y in 64:
+			for x in 64:
+				# Straps 24 px wide down (u) and across (v), 8 px gaps between them.
+				var down := (x % 32) < 24
+				var across := (y % 32) < 24
+				var c := gap
+				if down or across:
+					# The weave: the strap on top shades lighter; a faint stitch line each 6 px.
+					var top_down := down and (not across or ((x / 32 + y / 32) % 2 == 0))
+					var k := 0.92 if top_down else 0.78
+					if (y if top_down else x) % 6 == 0:
+						k *= 0.85
+					# Edges of a strap a little darker.
+					var e := x % 32 if top_down else y % 32
+					if e == 0 or e == 23:
+						k *= 0.7
+					c = Color(0.36, 0.085, 0.07) * k
+				img.set_pixel(x, y, c)
+		img.generate_mipmaps()
+		_webbing = ImageTexture.create_from_image(img)
+	return _webbing
 
 
 func _mat(c: Color, rough: float) -> StandardMaterial3D:

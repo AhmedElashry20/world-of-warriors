@@ -18,6 +18,23 @@ const RISERS := [Vector3(-0.22, 1.55, 0.05), Vector3(0.22, 1.55, 0.05)]
 
 static var _cloth: StandardMaterial3D
 static var _lines: StandardMaterial3D
+static var _inflated: ArrayMesh
+static var _cords: ArrayMesh
+
+
+## Only the soft upper panels move. The seams and every suspension point
+## stay on the original arch, even while the player banks the whole wing.
+class Fabric extends MeshInstance3D:
+	var phase := 0.0
+
+	func _ready() -> void:
+		phase = fmod(float(get_instance_id() % 997) * 0.37, TAU)
+
+	func _process(dt: float) -> void:
+		if not is_visible_in_tree():
+			return
+		phase = fmod(phase + dt * TAU, TAU * 10.0)
+		set_blend_shape_value(0, 0.5 + 0.32 * sin(phase * 1.3) + 0.18 * sin(phase * 2.7))
 
 
 static func build() -> Node3D:
@@ -31,12 +48,20 @@ static func build() -> Node3D:
 		_lines.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_lines.albedo_color = Color(0.12, 0.12, 0.1)
 	var root := Node3D.new()
-	var canopy := MeshInstance3D.new()
-	canopy.mesh = _canopy_mesh()
+	var canopy: MeshInstance3D
+	if Settings.graphics >= Quality.HIGH:
+		if _inflated == null:
+			_inflated = _billowing_mesh()
+			_cords = _line_mesh()
+		canopy = Fabric.new()
+		canopy.mesh = _inflated
+	else:
+		canopy = MeshInstance3D.new()
+		canopy.mesh = _canopy_mesh()
 	canopy.material_override = _cloth
 	root.add_child(canopy)
 	var lines := MeshInstance3D.new()
-	lines.mesh = _line_mesh()
+	lines.mesh = _cords if canopy is Fabric else _line_mesh()
 	lines.material_override = _lines
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(lines)
@@ -54,7 +79,22 @@ static func point(u: float, v: float, top: bool) -> Vector3:
 	return base + up * t + Vector3(0, 0, -CHORD * 0.5 + v * CHORD)
 
 
-static func _canopy_mesh() -> ArrayMesh:
+## Build both poses once for the entire drop. Only the blend weight is per rider.
+static func _billowing_mesh() -> ArrayMesh:
+	var base := _canopy_mesh(0.085).surface_get_arrays(0)
+	var full := _canopy_mesh(0.125).surface_get_arrays(0)
+	var shape := []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = full[Mesh.ARRAY_VERTEX]
+	shape[Mesh.ARRAY_NORMAL] = full[Mesh.ARRAY_NORMAL]
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape("Pressure")
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, base, [shape])
+	return mesh
+
+
+static func _canopy_mesh(crown := 0.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var along := 8
@@ -67,6 +107,16 @@ static func _canopy_mesh() -> ArrayMesh:
 			var v1 := float(k + 1) / along
 			for top in [true, false]:
 				var shade := col if top else col.darkened(0.25)
+				if top and crown > 0.0:
+					st.set_smooth_group(c + 1)
+					var mid := (u0 + u1) * 0.5
+					var axis := Vector3(sin(mid * SPAN / (2.0 * ARCH)), cos(mid * SPAN / (2.0 * ARCH)), 0.0)
+					var a := point(mid, v0, true) + axis * crown * sin(PI * v0)
+					var b := point(mid, v1, true) + axis * crown * sin(PI * v1)
+					_quad(st, point(u0, v0, true), a, b, point(u0, v1, true), shade)
+					_quad(st, a, point(u1, v0, true), point(u1, v1, true), b, shade)
+					st.set_smooth_group(0)
+					continue
 				_quad(st, point(u0, v0, top), point(u1, v0, top), point(u1, v1, top), point(u0, v1, top), shade)
 		# The cell's open mouth along the front edge.
 		_quad(st, point(u0, 0.02, true), point(u1, 0.02, true), point(u1, 0.0, false), point(u0, 0.0, false), Color(0.08, 0.08, 0.07))

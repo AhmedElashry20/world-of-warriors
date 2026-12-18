@@ -1,44 +1,46 @@
+class_name CityUniform
 extends RefCounted
-## Multipliers for the original olive atlas. Keep a common printed jacket and vary
-## the issued trousers, helmet, plate carrier and accessories per instance.
-## Explicit wardrobe slots take priority in the atlas shader's wear branch.
+## A muted city cast over the issued camouflage. The atlas material remains shared;
+## only an instance uniform differs, and chosen wardrobe pieces are left untouched.
+
 const TINT := {
-	"riyadh": Vector3(1.58, 1.29, 1.04),
-	"riyadh_olaya": Vector3(1.31, 1.17, 1.14),
-	"jeddah": Vector3(1.24, 1.27, 1.43),
-	"jeddah_hamra": Vector3(1.37, 1.25, 1.32),
-	"cairo": Vector3(0.82, 0.83, 1.04),
-	"cairo_downtown": Vector3(0.69, 0.73, 0.98),
-	"damascus": Vector3(0.79, 0.96, 0.69),
-	"dubai": Vector3(1.28, 1.21, 1.44),
-	"abudhabi": Vector3(1.51, 1.33, 1.23),
-	"amman": Vector3(1.18, 0.97, 0.91),
-	"deira": Vector3(1.11, 1.03, 1.15),
-	"baghdad": Vector3(1.29, 1.07, 0.76),
-	"tripoli": Vector3(1.12, 1.13, 0.97),
-	"algiers": Vector3(0.74, 0.86, 0.89),
-	"beirut": Vector3(0.62, 0.75, 1.14),
-	"khartoum": Vector3(1.39, 1.04, 0.68),
+	"riyadh": Color("6b5b46"), "riyadh_olaya": Color("55585a"),
+	"jeddah": Color("596068"), "jeddah_hamra": Color("5f5960"),
+	"cairo": Color("4b5158"), "cairo_downtown": Color("424950"),
+	"damascus": Color("48503f"), "beirut": Color("46505a"),
+	"amman": Color("574d45"), "algiers": Color("455457"),
+	"dubai": Color("5d5865"), "deira": Color("55515b"),
+	"abudhabi": Color("65594f"), "baghdad": Color("60513e"),
+	"tripoli": Color("565747"), "khartoum": Color("66503b"),
 }
 
+const TOP := 1
+const PANTS := 2
+const HEAD := 4
 
-static func apply(node: Node3D, outfit: Dictionary, city: String) -> bool:
-	if not TINT.has(city):
+
+static func mask(outfit: Dictionary) -> int:
+	var value := 0
+	if String(outfit.get("top", "default")) == "default":
+		value |= TOP
+	if String(outfit.get("pants", "default")) == "default":
+		value |= PANTS
+	if String(outfit.get("head", "default")) == "default":
+		value |= HEAD
+	return value
+
+
+static func apply(node: Node3D, outfit: Dictionary, city: String, team: int) -> bool:
+	if node == null:
 		return false
 	var body := node.find_child("NimrBody", true, false) as MeshInstance3D
-	if not body or not body.mesh or body.mesh.get_surface_count() != 1:
+	if body == null:
 		return false
-	var src := body.mesh.surface_get_material(0)
-	if not src or src.resource_name != NimrModel.ATLAS_NAME:
+	# Reset first: changing team, city or wardrobe never leaves a stale city cast.
+	body.set_instance_shader_parameter("cloth_tint", Vector4.ONE)
+	var bits := mask(outfit)
+	if team >= 0 or bits == 0 or not TINT.has(city):
 		return false
-	var team: Variant = body.get_instance_shader_parameter("team")
-	if team != null and float(team) >= 0.0:
-		return false
-	var slots := outfit.duplicate()
-	if slots.get("top", "default") == "default":
-		slots["top"] = "urban"
-	# Only wardrobe choices can affect the cache key. No city or team key.
-	body.set_surface_override_material(0, NimrModel.atlas_material(slots))
-	var tint: Vector3 = TINT[city]
-	body.set_instance_shader_parameter("cloth_tint", Vector4(tint.x, tint.y, tint.z, 2.0))
+	var tint: Color = TINT[city]
+	body.set_instance_shader_parameter("cloth_tint", Vector4(tint.r, tint.g, tint.b, -float(bits)))
 	return true

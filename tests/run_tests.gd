@@ -8,8 +8,12 @@ func _initialize() -> void:
 	var files := DirAccess.get_files_at("res://tests/unit")
 	var total := 0
 	var failed: PackedStringArray = []
+	# (WOW_TEST_ONLY=a,b: only the files whose names hold one of those, for a quick rerun.)
+	var only := OS.get_environment("WOW_TEST_ONLY").split(",", false)
 	for f in files:
 		if not f.ends_with(".gd"):
+			continue
+		if not only.is_empty() and not Array(only).any(func(o: String) -> bool: return f.contains(o)):
 			continue
 		var script: GDScript = load("res://tests/unit/" + f)
 		# A file that does not compile is a failure, not a hang (new() on it would stop the run

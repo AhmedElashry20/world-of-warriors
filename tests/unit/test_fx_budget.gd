@@ -143,3 +143,35 @@ func test_a_grenade_just_after_spawn_is_full_size() -> void:
 	var src := FileAccess.get_file_as_string("res://scenes/range/range_fx.gd")
 	var boom := src.substr(src.find("func explosion("), 1600)
 	check(boom.contains("full_size(p)"), "every grenade sizes its system before letting it out")
+
+
+func test_a_shot_behind_the_eye_is_not_drawn() -> void:
+	# The eye at the origin looking along -z (a camera's way).
+	var eye := Transform3D()
+	check(RangeFx.behind_eye(eye, Vector3(0, 0, 5)) > 4.9, "a point at +z is behind")
+	check(RangeFx.behind_eye(eye, Vector3(3, 1, -5)) < 0.0, "a point at -z is in front")
+	check(RangeFx.streak_unseen(eye, Vector3(-10, 1, 6), Vector3(10, 1, 30)), "a streak all behind is not drawn")
+	check(not RangeFx.streak_unseen(eye, Vector3(-10, 1, 30), Vector3(10, 1, -6)), "a streak crossing in front is drawn")
+	check(not RangeFx.streak_unseen(eye, Vector3(0, 1, 1), Vector3(0, 1, 40)), "a streak starting beside the eye is drawn")
+	var turned := Transform3D(Basis(Vector3.UP, PI), Vector3(100, 0, 0))
+	check(not RangeFx.streak_unseen(turned, Vector3(90, 1, 20), Vector3(110, 1, 40)), "turned round, the same way is in front")
+	var fx := _fx()
+	var p: CPUParticles3D = fx._puffs[0]
+	var amount := p.amount
+	fx._unseen_puffs = true
+	fx._setup_puff(p, amount + 7, 0.5, Color.WHITE, 1.0, 2.0, 0.3)
+	fx._emit(p)
+	check_eq(p.amount, amount, "a puff behind the eye is not set up")
+	check(not p.emitting or not p.visible, "nor thrown")
+	fx._unseen_puffs = false
+	fx._setup_puff(p, amount + 7, 0.5, Color.WHITE, 1.0, 2.0, 0.3)
+	check_eq(p.amount, amount + 7, "in sight it is")
+	fx.free()
+
+
+func test_a_sound_past_the_voices_reach_takes_no_voice() -> void:
+	check(RangeFx.out_of_reach(Vector3.ZERO, Vector3(0, 0, RangeFx.VOICE_REACH + 1.0)), "past the reach")
+	check(not RangeFx.out_of_reach(Vector3.ZERO, Vector3(0, 0, RangeFx.VOICE_REACH - 1.0)), "within it")
+	var fx := _fx()
+	check_eq(fx._voices3d[0].max_distance, RangeFx.VOICE_REACH, "the voices fall silent at the same reach")
+	fx.free()

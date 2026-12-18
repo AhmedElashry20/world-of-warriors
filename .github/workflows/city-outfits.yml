@@ -1,66 +1,54 @@
-name: City outfit atlas comparison
+name: City outfits board comparison
 on:
   push:
     branches: [chatgpt/city-outfits]
-    paths: ['tools/city_outfits/**', 'scenes/range/city_uniform.gd', '.github/workflows/city-outfits.yml']
+    paths:
+      - '.github/workflows/city-outfits.yml'
+      - 'scenes/range/city_uniform.gd'
+      - 'scenes/range/nimr_atlas.gdshader'
+      - 'scenes/range/soldier_model.gd'
+      - 'tests/unit/test_city_uniform.gd'
 permissions:
   contents: read
 jobs:
-  comparison:
+  board:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
+          lfs: true
           persist-credentials: false
-          sparse-checkout: |
-            assets/characters/nimr
-            scenes/range
-            tools/city_outfits
-            tools/soldier_atlas
-      - name: Prepare a clean atlas project
+      - name: Prepare editor and the main baseline
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
           curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
           unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
           echo "GODOT=$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
-          python3 -m venv "$RUNNER_TEMP/images"
-          "$RUNNER_TEMP/images/bin/pip" install Pillow==11.3.0
-          python3 - <<'PY'
-          from tools.soldier_atlas.fetch_body import ROOT, read_asset, FILES
-          import os, shutil
-          base = ROOT / "assets/characters/nimr"
-          target = ROOT / "fixture/assets/characters/nimr"
-          maps = ["atlas/body_"+k+".png" for k in ("color","normal","orm","camo")]
-          for name in FILES + maps + ["nimr_body_atlas.res","textures/print_blobs.png","textures/shemagh_pattern.png"]:
-              dest = target / name
-              dest.parent.mkdir(parents=True, exist_ok=True)
-              source = base / name
-              if source.read_bytes().startswith(b"version https://git-lfs"):
-                  dest.write_bytes(read_asset(name,os.environ["GITHUB_SHA"])[1])
-              else:
-                  shutil.copy(source,dest)
-              imp = base / (name+".import")
-              if imp.exists():
-                  shutil.copy(imp,dest.parent)
-          PY
-          mkdir -p fixture/scenes/range fixture/shots
-          cp scenes/range/{city_uniform.gd,nimr_model.gd,outfits.gd,nimr_atlas.gdshader,outfit.gdshader} fixture/scenes/range/
-          cp tools/city_outfits/probe.gd fixture/
-          touch fixture/project.godot
-      - name: Render the same model with both wardrobe paths
-        working-directory: fixture
+          git worktree add "$RUNNER_TEMP/before" origin/main
+          mkdir -p "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after"
+      - name: Import both trees
+        run: |
+          "$GODOT" --headless --path "$RUNNER_TEMP/before" --import > "$RUNNER_TEMP/import-before.log" 2>&1
+          "$GODOT" --headless --path . --import > "$RUNNER_TEMP/import-after.log" 2>&1
+      - name: Render the same boarding view in three cities
         run: |
           export LIBGL_ALWAYS_SOFTWARE=1
-          "$GODOT" --headless --rendering-method gl_compatibility --import > import.log 2>&1 || tail -50 import.log
-          timeout 90 xvfb-run -a "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --resolution 640x800 -s res://probe.gd 2>&1 | tee shots/results.txt
-          grep -q 'CITY PASS' shots/results.txt
-          if grep -E 'ERROR:|SCRIPT ERROR' shots/results.txt; then exit 1; fi
-          "$RUNNER_TEMP/images/bin/python" ../tools/city_outfits/check.py
+          for city in riyadh cairo damascus; do
+            mkdir -p "$RUNNER_TEMP/shots/before/$city" "$RUNNER_TEMP/shots/after/$city"
+            timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --path "$RUNNER_TEMP/before" --resolution 1280x720 -- --wow-board-shots="$RUNNER_TEMP/shots/before/$city,$city" 2>&1 | tee "$RUNNER_TEMP/shots/before/$city.log"
+            timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --path . --resolution 1280x720 -- --wow-board-shots="$RUNNER_TEMP/shots/after/$city,$city" 2>&1 | tee "$RUNNER_TEMP/shots/after/$city.log"
+            grep -q 'BOARD DONE' "$RUNNER_TEMP/shots/before/$city.log"
+            grep -q 'BOARD DONE' "$RUNNER_TEMP/shots/after/$city.log"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: city-outfits
+          name: city-outfits-board
           path: |
-            fixture/shots
-            fixture/import.log
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/import-before.log
+            ${{ runner.temp }}/import-after.log
           retention-days: 7

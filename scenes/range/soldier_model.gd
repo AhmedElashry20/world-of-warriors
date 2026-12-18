@@ -344,6 +344,7 @@ var outfit := {}
 ## material, outfit material or null].
 var _dressable: Array = []
 const OUTFIT_SHADER := preload("res://scenes/range/outfit.gdshader")
+const CITY_UNIFORM := preload("res://scenes/range/city_uniform.gd")
 
 
 ## A soldier's manner from a seed (his peer id: the same on every machine, so everyone sees him the
@@ -458,7 +459,22 @@ var _anim_owed := 0.0
 static var anim_usec := 0
 
 
+## Set before set_seated by a still body that never moves on its seat (PlaneHold's riders): once
+## posed, its seated clip and its skeleton's modifiers (the copy onto NIMR among them) stop, the
+## pose kept. 14 riders posed every frame for a pose that did not change: in the hold the owner's
+## phone spent 28.9 ms a frame in its process step against 3 ms of the game's own scripts (v28,
+## Dec 17).
+var hold_still := false
+var _still_frames := 0
+
+
 func _process(delta: float) -> void:
+	if hold_still and seated != "":
+		_still_frames += 1
+		if _still_frames == 4:
+			_player.pause()
+			_pose_by_turns(true)
+		return
 	if not _anim_lod or _tree == null or not _tree.active:
 		_pose_by_turns(false)
 		return
@@ -528,9 +544,17 @@ const NIMR := true
 var nimr: Node3D
 
 
+## Whether the hidden Rocketbox body keeps its meshes bound to its skeleton (tools/soldier_stress.gd
+## --bound, to measure): bound, every pose the skeleton took was sent on to the renderer for skins
+## no one draws, every frame, for every soldier.
+static var keep_hidden_skins := false
+
+
 func _wear_nimr(avatar: Node3D) -> void:
 	for mi: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
 		mi.visible = false
+		if not keep_hidden_skins:
+			mi.skeleton = NodePath()
 	nimr = NimrModel.instantiate()
 	add_child(nimr)
 	NimrModel.set_team(nimr, team)
@@ -666,6 +690,8 @@ func _dress_outfit() -> void:
 			d[4] = sm
 		Outfits.apply(d[4], worn, part == "body")
 		mi.set_surface_override_material(d[1], d[4])
+	if nimr:
+		CITY_UNIFORM.apply(nimr, outfit, Outfits.city, team)
 
 
 func _albedo(part: String) -> Texture2D:
@@ -963,7 +989,11 @@ func _carry(place: String, data: WeaponData) -> void:
 		for g: GeometryInstance3D in (_carry_mounts[place] as Node).find_children("Holster", "GeometryInstance3D", true, false):
 			g.visibility_range_end = minf(g.visibility_range_end, gear) if g.visibility_range_end > 0.0 else gear
 	# (Built here: the builders measure a model where it stands, unscaled.)
-	var gun := CarriedGuns.build(self, data, minf(far, lod) if lod > 0.0 else far)
+	var gun: Node3D
+	if place == "holster" and gear > 0.0:
+		gun = CarriedGuns.build_grip(self, minf(far, lod) if lod > 0.0 else far)
+	else:
+		gun = CarriedGuns.build(self, data, minf(far, lod) if lod > 0.0 else far)
 	gun.reparent(_carry_mounts[place], false)
 	gun.transform = at_rest
 	built[key] = gun
@@ -1100,6 +1130,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	if _tactical:
 		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now or fall > 0.5 else clampf(relaxed, 0.0, 1.0), sdt * 4.0)
 	_tree.set(&"parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
+	if _has_shoulders:
+		# (Held through the walk and the jog, the clip's own again towards the run and sprint.)
+		_tree.set(&"parameters/shoulders/blend_amount", clampf(3.0 - _gait_x, 0.0, 1.0) * (1.0 - _lying_stance))
 	if _tactical:
 		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
 		# ready stance standing (lying, the old idle under the crawl).
@@ -2406,6 +2439,9 @@ func _build_civilian_tree() -> void:
 
 ## The tactical gait levels with a clip each way (TACTICAL), and the ways, in the 2D blends' order.
 const TACTICAL_LEVELS := ["tac_walk", "tac_jog"]
+## The bones the ready stance keeps through the tactical gaits (see _build_tree: "shoulders").
+const SHOULDER_BONES := ["Bip01 R Clavicle", "Bip01 L Clavicle"]
+var _has_shoulders := false
 ## Their blend positions in the tree (set every frame: the path made once, not formatted each time).
 const TACTICAL_BLEND_PARAMS: Array[StringName] = [&"parameters/move/tac_walk/blend_position", &"parameters/move/tac_jog/blend_position"]
 const DIRECTIONS := ["", "_back", "_left", "_right"]
@@ -2632,7 +2668,24 @@ func _build_tree() -> void:
 	bt.add_node("crouch_clip", crouch_clip, Vector2(200, 150))
 	bt.add_node("crouch", crouch, Vector2(400, 0))
 	bt.connect_node("rate", 0, "move")
-	bt.connect_node("crouch", 0, "rate")
+	# The shoulders held where the ready stance holds them through the tactical walk and jog (the
+	# clips' own clavicles shrugged a shoulder up at each step, the arm raised with it: the owner,
+	# Dec 17, "بيرفع دراعه لفوق بطريقة غير طبيعية"); the arms themselves are the IK's, on the weapon.
+	if _tactical:
+		var still := AnimationNodeAnimation.new()
+		still.animation = "soldier/tac_idle"
+		bt.add_node("shoulders_still", still, Vector2(200, 300))
+		var sh := AnimationNodeBlend2.new()
+		sh.filter_enabled = true
+		for b: String in SHOULDER_BONES:
+			sh.set_filter_path(NodePath("Skeleton3D:" + b), true)
+		bt.add_node("shoulders", sh, Vector2(300, 0))
+		bt.connect_node("shoulders", 0, "rate")
+		bt.connect_node("shoulders", 1, "shoulders_still")
+		bt.connect_node("crouch", 0, "shoulders")
+		_has_shoulders = true
+	else:
+		bt.connect_node("crouch", 0, "rate")
 	# Crouched: still, the crouch clip; moving, the crouch walk (Quaternius's, at the pace of the
 	# ground speed), when it is there.
 	if _player.has_animation("soldier/crouch_walk"):
@@ -3033,10 +3086,10 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	bottle.position = Vector3(0.0, 0.03, 0.0)
 	bottle.rotation = Vector3(0.9, 0.0, 0.0)
 	var right_pole := Marker3D.new()
-	right_pole.position = Vector3(0.5, 0.85, 0.15)
+	right_pole.position = Vector3(0.34, 0.62, 0.2)
 	add_child(right_pole)
 	var left_pole := Marker3D.new()
-	left_pole.position = Vector3(-0.45, 0.85, -0.15)
+	left_pole.position = Vector3(-0.34, 0.62, -0.05)
 	add_child(left_pole)
 	_right_pole = right_pole
 	_left_pole = left_pole

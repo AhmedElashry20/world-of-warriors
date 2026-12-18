@@ -1381,16 +1381,20 @@ func paving_set() -> String:
 		return forced
 	var style := String(data.get("style", "najdi"))
 	if style == "najdi":
-		return "riyadh_old_paving"
+		# Medium and up: real interlocking concrete pavers (ambientCG PavingStones071, CC0), as on
+		# Riyadh's sidewalks; Low keeps the one generated set (Batha, Dec 17).
+		return "PavingStones071" if _gfx_level() >= Quality.MEDIUM else "riyadh_old_paving"
 	return OLD_PAVING if style in OLD_STYLES else "cobblestone_square"
 
 
 ## How much larger a paving set's tile is laid than the cobbles' (its stones bigger in the picture:
 ## about seven across against the cobbles' twelve; the fans' setts a little smaller than the cobbles).
-const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4}
+const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3, "PavingStones150": 1.4, "PavingStones071": 0.45}
 ## A set's brightness against the cobbles' (its diffuse map's mean, measured at 64 x 64: the fans
-## 0.88 of the cobbles').
-const PAVING_BRIGHT := {"PavingStones150": 1.12}
+## 0.88 of the cobbles'). Old Riyadh's pavers 0.82: at full brightness the noon sun washed
+## the slabs to one flat tan at the player's feet; dimmed, their joints read (Batha, Dec 17). The
+## interlocking pavers, a mid-grey scan, 0.86 to sit near them.
+const PAVING_BRIGHT := {"PavingStones150": 1.12, "riyadh_old_paving": 0.82, "PavingStones071": 0.86}
 ## How much of the mud plaster's orange stays on the wall (building.gdshader `chroma`): the scan is a
 ## 4:2:1 orange-brown that no sky light turns to beige in shade (Riyadh door view 2026-12-04).
 const NAJDI_CHROMA := 0.5
@@ -4188,6 +4192,19 @@ func set_wet(w: float, at_night: bool) -> void:
 			(get_child(i) as Node).name = "WetGlow_%d" % (i - before)
 		wet_glows = _lamp_feet.size()
 	_wet_glow.set_shader_parameter("strength", strength)
+
+
+## Reuse the night batches across tier changes. Hide dry batches to avoid transparent draws.
+func set_high_sheen(w: float, high: bool) -> void:
+	set_wet(w, true)
+	if _wet_glow == null:
+		return
+	var path := "res://scenes/maps/wet_glow_high.gdshader" if high else "res://scenes/maps/wet_glow.gdshader"
+	_wet_glow.shader = load(path)
+	_wet_glow.set_shader_parameter("strength", w)
+	for child in get_children():
+		if child is MultiMeshInstance3D and child.name.begins_with("WetGlow_"):
+			child.visible = w > 0.0
 
 
 ## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
@@ -7944,7 +7961,8 @@ func _draw_palms(palms: Array[Transform3D]) -> void:
 	# On the phones' tiers the far squares as pictures: one draw call a square for both models,
 	# against 3 or 4 a model (the owner's video of GTA 6's far trees, Dec 15). The same squares
 	# either way, each shown one way at a time: never more draws than the palms themselves.
-	if _gfx_level() <= Quality.MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
+	# Resolve the tier at runtime: command-line tests load CityMap before autoloads.
+	if _gfx_level() <= load("res://env/quality.gd").MEDIUM and PalmImpostor.ready() and "palm_cards" not in _perf_off():
 		var squares := _squares_for(cell, reach)
 		var switch := PALM_CARDS_FROM + squares.x * 0.71
 		if switch < squares.y:
@@ -8664,33 +8682,34 @@ func route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	if depth > ROUTE_DEPTH:
 		return _street_route(from, to, depth)
 	# Into a house: along the streets to its door, then its own way in.
-	for hs: Dictionary in house_spots:
-		var via: Array = hs["via"]
-		if (hs["to"] as Vector3).distance_to(to) < 0.5:
-			var way: Array = route(from, via[0], depth + 1)
-			way.pop_back()
-			return way + via + [to]
-		# Or a point on its way in (the ground before a fort's gate: the landmark's zone).
-		for k in range(1, via.size()):
-			if (via[k] as Vector3).distance_to(to) < 0.5:
-				var way: Array = route(from, via[0], depth + 1)
-				way.pop_back()
-				return way + via.slice(0, k) + [to]
+	# (Its spot, or a point on its way in past the street: the ground before a fort's gate, the
+	# landmark's zone. The first house in house_spots' order, its spot before its way in.)
+	for hit: Vector2i in _spot_hits(to):
+		if hit.y == 0:
+			continue
+		var via: Array = (house_spots[hit.x] as Dictionary)["via"]
+		var way: Array = route(from, via[0], depth + 1)
+		way.pop_back()
+		return way + (via if hit.y < 0 else via.slice(0, hit.y)) + [to]
 	# Out of a house, or from the ground before a fort's gate: back out along its own way in first
 	# (straight to the nearest street point went through the fort's wall, and bots and the story's
 	# player stuck there).
-	for hs: Dictionary in house_spots:
+	var hits := _spot_hits(from)
+	var h := 0
+	while h < hits.size():
+		var hs: Dictionary = house_spots[hits[h].x]
 		var via: Array = hs["via"]
 		var k := -1
-		if (hs["to"] as Vector3).distance_to(from) < 0.5:
-			k = via.size()
-		else:
-			for j in range(1, via.size()):
-				# (Within half a metre, as the way in matches: 1.5 m took a street point by another
-				# house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.)
-				if (via[j] as Vector3).distance_to(from) < 0.5:
-					k = j
-					break
+		# (Within half a metre, as the way in matches: 1.5 m took a street point by another
+		# house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.)
+		# Its spot first, else the first point on its way in past the street.
+		var first_of := hits[h].x
+		while h < hits.size() and hits[h].x == first_of:
+			if hits[h].y < 0:
+				k = via.size()
+			elif hits[h].y >= 1 and k < 0:
+				k = hits[h].y
+			h += 1
 		if k > mini(1, via.size() - 1):
 			# Out to the first point past the street (outside the doorway, or before the fort's
 			# gate), then on from there: its way in may start at a street point across the square,
@@ -8790,30 +8809,86 @@ const ROUTE_DEPTH := 4
 
 ## True when `p` is on a house's way in (its points, or its spot).
 func _on_a_way_in(p: Vector3) -> bool:
-	for hs: Dictionary in house_spots:
-		if (hs["to"] as Vector3).distance_to(p) < 0.5:
-			return true
-		for q: Vector3 in hs["via"]:
-			if q.distance_to(p) < 0.5:
-				return true
-	return false
+	return not _spot_hits(p).is_empty()
+
+
+## The houses' spots and way-in points within half a metre of `p`, as (index in house_spots, -1
+## for its spot or the point's index in its "via"), by house then spot first, then way in. From a
+## grid of them made on first use (and again when house_spots is another or grows): a route went
+## through all 726 of Riyadh's houses' points three times, 1.5 ms a route here, and a frightened
+## townsperson weighed eight routes.
+var _spots_grid := {}
+var _spots_grid_of: Array = []
+var _spots_grid_size := -1
+func _spot_hits(p: Vector3) -> Array[Vector2i]:
+	if not is_same(_spots_grid_of, house_spots) or _spots_grid_size != house_spots.size():
+		_spots_grid.clear()
+		_spots_grid_of = house_spots
+		_spots_grid_size = house_spots.size()
+		for i in house_spots.size():
+			var hs: Dictionary = house_spots[i]
+			var pts: Array = [hs["to"]] + (hs["via"] as Array)
+			for j in pts.size():
+				var q: Vector3 = pts[j]
+				var cell := Vector2i(floori(q.x), floori(q.z))
+				if not _spots_grid.has(cell):
+					_spots_grid[cell] = []
+				(_spots_grid[cell] as Array).append(Vector2i(i, j - 1))
+	var out: Array[Vector2i] = []
+	var cx := floori(p.x)
+	var cz := floori(p.z)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var list = _spots_grid.get(Vector2i(cx + dx, cz + dz))
+			if list == null:
+				continue
+			for hit: Vector2i in list:
+				var hs: Dictionary = house_spots[hit.x]
+				var q: Vector3 = hs["to"] if hit.y < 0 else (hs["via"] as Array)[hit.y]
+				if q.distance_to(p) < 0.5:
+					out.append(hit)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	return out
 
 
 ## The street point to join the graph at from `p`: the nearest one reached without walking through
-## a building (the nearest of all can be behind a wall), among the ENTRY_TRIES nearest; -1 if none.
+## a building (the nearest of all can be behind a wall), among the ENTRY_TRIES nearest within
+## ENTRY_REACH; -1 if none. Out past ENTRY_REACH from every point (open desert, far from the
+## streets) the nearest, unchecked: no wall to look for that far out, and the checks cost.
 const ENTRY_TRIES := 8
+## (A walk is checked every half metre: a bot dropped 800 m out in the desert checked nine 800 m
+## walks, about 4 ms here and 30 on a phone, a stutter each time; the answer then was the nearest
+## point anyway.)
+const ENTRY_REACH := 60.0
 func _entry(p: Vector3) -> int:
 	var nearest := _graph.get_closest_point(p)
-	if clear_walk(p, _graph.get_point_position(nearest)):
+	var nearest_at := _graph.get_point_position(nearest)
+	if nearest_at.distance_to(p) > ENTRY_REACH or clear_walk(p, nearest_at):
 		return nearest
 	# (Only the points in use: those cut off from the main network are disabled, and one picked
 	# here left Cairo's route across the district empty.)
-	var ids := Array(_graph.get_point_ids()).filter(func(id: int) -> bool: return not _graph.is_point_disabled(id))
-	ids.sort_custom(func(x: int, y: int) -> bool:
-		return _graph.get_point_position(x).distance_squared_to(p) < _graph.get_point_position(y).distance_squared_to(p))
-	for i in mini(ENTRY_TRIES, ids.size()):
-		if clear_walk(p, _graph.get_point_position(ids[i])):
-			return ids[i]
+	# (One pass keeping the nearest few, not a sort of every point: sorting the bots' 2,300-point
+	# graph with a script comparison took several ms a call here.)
+	var near_ids := PackedInt64Array()
+	var near_d := PackedFloat32Array()
+	var reach2 := ENTRY_REACH * ENTRY_REACH
+	for id: int in _graph.get_point_ids():
+		if _graph.is_point_disabled(id):
+			continue
+		var d := _graph.get_point_position(id).distance_squared_to(p)
+		if d > reach2 or (near_d.size() == ENTRY_TRIES and d >= near_d[ENTRY_TRIES - 1]):
+			continue
+		var at := near_d.size()
+		while at > 0 and near_d[at - 1] > d:
+			at -= 1
+		near_ids.insert(at, id)
+		near_d.insert(at, d)
+		if near_d.size() > ENTRY_TRIES:
+			near_ids.resize(ENTRY_TRIES)
+			near_d.resize(ENTRY_TRIES)
+	for id in near_ids:
+		if clear_walk(p, _graph.get_point_position(id)):
+			return id
 	return -1
 
 
@@ -9333,11 +9408,25 @@ func _open_pavement(p: Vector2) -> bool:
 ## triangles of its 23822, its own scanned textures, its LODs under that). The owner on his phone,
 ## Nov 24: "the game's level is still 5%": the 16-triangle block below stood in for it until then.
 ## The block when the copy is missing.
+## Its scan's concrete toned down (BARRIER_TONE times its own colours): under the cities' noon sun
+## and exposure its pale grey clipped to flat white, no texture left on it, the barriers across
+## Riyadh's streets drawn as white slabs (Dec 18, every tier).
 const BARRIER_LITE := "res://assets/models/concrete_road_barrier_02/concrete_road_barrier_02_lite.res"
+const BARRIER_TONE := Color(0.7, 0.68, 0.65)
 var _barrier_scan: Mesh
 func _scanned_barrier() -> Mesh:
 	if _barrier_scan == null:
-		_barrier_scan = load(BARRIER_LITE) if ResourceLoader.exists(BARRIER_LITE) else _jersey_mesh()
+		if ResourceLoader.exists(BARRIER_LITE):
+			var scan := (load(BARRIER_LITE) as Mesh).duplicate() as ArrayMesh
+			for i in scan.get_surface_count():
+				var mat := scan.surface_get_material(i) as BaseMaterial3D
+				if mat:
+					mat = mat.duplicate() as BaseMaterial3D
+					mat.albedo_color = mat.albedo_color * BARRIER_TONE
+					scan.surface_set_material(i, mat)
+			_barrier_scan = scan
+		else:
+			_barrier_scan = _jersey_mesh()
 	return _barrier_scan
 
 

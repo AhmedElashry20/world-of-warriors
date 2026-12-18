@@ -43,7 +43,8 @@ uniform float ao_strength = 0.55;
 // 2 his own); the creation screen's tint over the cloth (linear).
 instance uniform float team = -1.0;
 instance uniform vec4 kit = vec4(2.0, 2.0, 0.0, 0.0);
-instance uniform vec4 cloth_tint = vec4(1.0); // a 2: in place of the cloth's own colour
+// a > 1.5: creation-screen replacement; a < 0: muted city blend, whose bits select top/pants/head.
+instance uniform vec4 cloth_tint = vec4(1.0);
 
 varying flat int part;
 
@@ -116,7 +117,8 @@ void fragment() {
 			}
 			outp = c * clamp(1.0 + (lum1 / lum_mid[part] - 1.0) * 0.85, 0.45, 1.35);
 		}
-		lin = to_linear(clamp(outp, 0.0, 1.0));
+		// In sRGB on the Compatibility renderer, as col() (linear there it went gold and dark).
+		lin = col(clamp(outp, 0.0, 1.0));
 		glow_out = lin * shade_lift;
 		AO = mix(1.0, orm.r, ao_strength);
 	} else {
@@ -138,7 +140,14 @@ void fragment() {
 		} else if (part == 4 || part == 6) {
 			tn *= col(vest_tint[clamp(int(kit.y + 0.5), 0, 3)]);
 		}
-		if (cloth && cloth_tint.a > 1.5) {
+		float city_mask = -cloth_tint.a;
+		bool city_piece = (part == 0 && mod(city_mask, 2.0) >= 1.0)
+				|| (part == 1 && mod(floor(city_mask / 2.0), 2.0) >= 1.0)
+				|| (part == 3 && mod(floor(city_mask / 4.0), 2.0) >= 1.0);
+		if (cloth_tint.a < -0.5 && city_piece) {
+			// Keep the camouflage in rgb; move only its tone 30% towards the city's muted dye.
+			tn = mix(tn, col(cloth_tint.rgb), 0.30);
+		} else if (cloth && cloth_tint.a > 1.5) {
 			tn = col(cloth_tint.rgb);
 		}
 		lin = tn * rgb;

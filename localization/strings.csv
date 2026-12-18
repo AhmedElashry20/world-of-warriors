@@ -1125,6 +1125,50 @@ challenges.done,Done,خلصت
 challenges.reward,+%d stars,+%d نجمة
 challenges.finished,Challenge done: %s,خلّصت تحدي: %s
 challenges.days,%d days %d h,%d يوم و%d ساعة
+lobby.shop,Store,المتجر
+shop.title,Store,المتجر
+shop.stars,Stars: {n},النجوم: {n}
+shop.gold,Gold: {n},الذهب: {n}
+shop.tab_sets,Outfits,الأطقم
+shop.tab_pieces,Pieces,القطع
+shop.tab_pass,Season pass,تذكرة الموسم
+shop.tab_gold,Gold,الذهب
+shop.price_stars,{n} stars,{n} نجمة
+shop.price_gold,{n} gold,{n} ذهب
+shop.owned,Owned,معاك
+shop.buy,Buy,اشتري
+shop.wear,Wear,البس
+shop.bought,Bought and worn,اشتريته ولبسته
+shop.worn,Worn,لبسته
+shop.try,Try,جرّب
+shop.no_stars,Not enough stars,نجومك مش كفاية
+shop.no_gold,Not enough gold,ذهبك مش كفاية
+shop.unknown,Not available,مش متاح
+shop.claimed,Taken,خدته
+shop.not_yet,Not yet,لسه
+shop.need_premium,Needs the gold track,محتاج المسار الذهبي
+shop.season_s1,Season 1: Desert falcons,الموسم الأول: صقور الصحراء
+shop.pass_level,Level {tier} of {tiers},المستوى {tier} من {tiers}
+shop.pass_xp,{xp} / {need} XP to the next level,{xp} / {need} خبرة للمستوى الجاي
+shop.premium,Open the gold track ({n} gold),افتح المسار الذهبي ({n} ذهب)
+shop.premium_on,Gold track open,المسار الذهبي مفتوح
+shop.free_track,Free,مجاني
+shop.paid_track,Gold,ذهبي
+shop.claim,Take,خد
+shop.claim_all,Take all ({n}),خد الكل ({n})
+shop.reward_stars,+{n} stars,+{n} نجمة
+shop.reward_gold,+{n} gold,+{n} ذهب
+shop.gold_soon,Buying gold: coming soon,شراء الذهب: قريباً
+shop.gold_note,Gold is for looks only: no power in play. Real purchases are not open yet.,الذهب للشكل بس، مفيش أي قوة في اللعب. الشراء الحقيقي لسه مش متاح.
+shop.pack,{n} gold,{n} ذهب
+shop.soon,Soon,قريباً
+shop.locked_pass,Pass {tier},التذكرة {tier}
+shop.with_set,Comes with an outfit,ييجي مع طقم
+shop.match_stars,+{n} stars,+{n} نجمة
+shop.tier_up,New pass level,مستوى جديد في التذكرة
+shop.earn,Earn stars from daily and weekly challenges and every match.,اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش.
+shop.piece,{piece}: {slot},{slot} بلون {piece}
+billing.unavailable,Purchases are not open yet,الشراء مش متاح دلوقتي
 challenges.hours,%d h %d min,%d ساعة و%d دقيقة
 challenge.d_pistol_kills,Get %d kills with a pistol,اقتل %d بالمسدس
 challenge.d_shotgun_kills,Get %d kills with a shotgun,اقتل %d بالشوزن
@@ -1286,6 +1330,27 @@ wardrobe.set_urban_ops,Urban ops,عمليات مدن
 wardrobe.set_civilian,Jacket and jeans,جاكت وجينز
 wardrobe.set_street,Street,لبس شارع
 wardrobe.set_shemagh,Shemagh and vest,شماغ وسترة
+wardrobe.c_falcon,Falcon grey,رمادي الصقر
+wardrobe.c_midnight,Midnight,منتصف الليل
+wardrobe.c_dune,Dune,كثبان
+wardrobe.c_forest,Forest,غابة داكنة
+wardrobe.c_crimson,Crimson,قرمزي
+wardrobe.c_copper,Copper,نحاسي
+wardrobe.c_royal,Royal,ملكي
+wardrobe.c_gold_sand,Golden sand,رمل ذهبي
+wardrobe.c_ice,Ice,جليدي
+wardrobe.c_suede,Suede,شمواه
+wardrobe.c_shemagh_black,Black shemagh,شماغ أسود
+wardrobe.c_shemagh_green,Green shemagh,شماغ أخضر
+wardrobe.set_falcon,Falcon,الصقر
+wardrobe.set_midnight_ops,Midnight ops,عمليات ليلية
+wardrobe.set_dune_ranger,Dune ranger,حارس الكثبان
+wardrobe.set_forest_guard,Forest guard,حرس الغابة
+wardrobe.set_copper_raider,Copper raider,المغير النحاسي
+wardrobe.set_crimson_guard,Crimson guard,الحرس القرمزي
+wardrobe.set_royal,Royal guard,الحرس الملكي
+wardrobe.set_ice,Ice,الجليد
+wardrobe.set_golden_falcon,Golden falcon,الصقر الذهبي
 touch.exit,Exit,خروج
 touch.saved,Layout saved,اتحفظ ترتيب الأزرار
 touch.reset_note,Back to the default layout. Press Save to keep it,رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت
@@ -1374,9 +1439,12 @@ perf.scan.no_far_city,Far city off,من غير المدينة البعيدة
 perf.scan.no_soldiers,Soldiers off,من غير الجنود
 perf.scan.half_res,Half resolution,نص الدقة
 perf.scan.no_hud,Screen buttons off,من غير الأزرار
+perf.scan.pace,"The game ran at %d%% of real time (a frame catches up %d world steps at most)","اللعبة كانت ماشية بـ%d٪ من السرعة الحقيقية (الفريم بيلحق %d خطوات بالكتير)"
+perf.scan.world_20,World at 20 steps a second,العالم 20 خطوة في الثانية
+perf.scan.all_again,"All on again: %d fps, %.1f ms (%+.1f ms since the start; the steps are read against both)","كله شغال تاني: %d فريم، %.1f مللي (%+.1f مللي عن الأول؛ الخطوات محسوبة على المتوسط)"
 perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles","الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
 perf.scan.bench,"Processor test: %.1f ms (measuring machine 2.3; Low from %.1f)","اختبار المعالج: %.1f مللي (جهاز القياس 2.3، المنخفضة من %.1f)"
-perf.scan.cpu,"CPU: scripts %.1f ms, physics %.1f ms (%.1f steps a frame, %.1f ms each), drawing %.1f ms CPU, %.1f ms GPU","المعالج: سكربتات %.1f مللي، فيزياء %.1f مللي (%.1f خطوة في الفريم، الخطوة %.1f)، الرسم %.1f مللي معالج و%.1f كارت"
+perf.scan.cpu,"CPU frame %.1f ms: game scripts %.1f, drawing %.1f CPU and %s GPU, the rest %.1f waiting on the graphics chip and engine; physics %.1f ms (%.1f steps a frame, %.1f ms each)","المعالج %.1f مللي في الفريم: سكربتات اللعبة %.1f، الرسم %.1f معالج و%s كارت، والباقي %.1f انتظار كارت الشاشة والمحرك؛ فيزياء %.1f مللي (%.1f خطوة في الفريم، الخطوة %.1f)"
 perf.scan.cpu_match,"Match tick %.1f ms a frame: %s; bodies' moves %.1f, soldiers' animation %.1f","حساب الجولة %.1f مللي في الفريم: %s؛ حركة الأجسام %.1f، أنيميشن الجنود %.1f"
 perf.scan.cpu_scripts,"Dearest scripts: %s","أغلى السكربتات: %s"
 ping.ms,ms,مللي
@@ -1404,3 +1472,17 @@ settings.view_third,Third person,من ورا الكتف
 settings.view_first,First person,من العين
 boarding.skip,Skip,تخطّي
 match.xp_short,Experience,خبرة
+lan.play_friend,Play with a friend,العب مع صاحبك
+lan.hint,"Two phones on the same Wi-Fi, or one phone's hotspot (no internet needed). One opens a room, the other taps Join. You're on one team; bots fill the rest.",تليفونين على نفس الواي فاي، أو واحد فاتح هوت سبوت للتاني (من غير نت). واحد يفتح أوضة والتاني يدوس انضم. انتو الاتنين في فريق واحد والبوتات تكمل الباقي.
+lan.open_room,Open a room: {what},افتح أوضة: {what}
+lan.your_address,Your address: {ip},عنوانك: {ip}
+lan.no_network,Not on a Wi-Fi network or hotspot,مش متوصل بواي فاي ولا هوت سبوت
+lan.rooms_near,Rooms near you,أوض قريبة منك
+lan.looking,Looking for rooms on this network…,بدوّر على أوض على الشبكة دي…
+lan.cant_listen,Can't look for rooms on this device now. Type the host's address below.,مش قادر أدوّر على أوض دلوقتي. اكتب عنوان صاحبك تحت.
+lan.by_address,Or type your friend's address,أو اكتب عنوان صاحبك
+lan.bad_address,That isn't a home or hotspot address (like 192.168.1.5).,ده مش عنوان شبكة بيت أو هوت سبوت (زي 192.168.1.5).
+lan.room_line,{what} · {n} players · {name},{what} · {n} لاعب · {name}
+lan.other_version,Different version,نسخة مختلفة
+lan.open,Room open · your address {ip} · waiting for your friend,الأوضة مفتوحة · عنوانك {ip} · مستني صاحبك
+lan.open_no_ip,Room open · waiting for your friend,الأوضة مفتوحة · مستني صاحبك

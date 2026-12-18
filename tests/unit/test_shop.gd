@@ -1,0 +1,155 @@
+extends TestCase
+## The store and the season pass (Shop): the data file is sound and every name translated; every
+## free choice and free set stays free; store pieces are locked until owned and a hand-edited save
+## cannot unlock them; buying takes the price once, in its own coin; the pass's tiers, tracks and
+## claims; a match pays once per transaction id; gold comes only through a purchase's order id,
+## and the billing stub buys nothing.
+
+
+func _strings() -> Dictionary:
+	var table := {}
+	var sf := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	while not sf.eof_reached():
+		var row := sf.get_csv_line()
+		if row.size() >= 3:
+			table[row[0]] = row
+	return table
+
+
+func test_data_file_is_sound() -> void:
+	var f := FileAccess.open(Shop.DATA, FileAccess.READ)
+	check(f != null, "data/shop.json opens")
+	if f == null:
+		return
+	var raw: Dictionary = JSON.parse_string(f.get_as_text())
+	var c := Shop.parse(raw)
+	check_eq((c["items"] as Array).size(), (raw["items"] as Array).size(), "every store item is usable")
+	var season: Dictionary = c["season"]
+	check(not season.is_empty(), "a season")
+	check_eq((season["free"] as Dictionary).size(), (raw["season"]["free"] as Array).size(), "every free reward usable")
+	check_eq((season["paid"] as Dictionary).size(), (raw["season"]["paid"] as Array).size(), "every paid reward usable")
+	# The paid track gives back less gold than it costs (no loop that mints gold).
+	var back := 0
+	for rw: Dictionary in (season["paid"] as Dictionary).values():
+		back += int(rw.get("gold", 0))
+	check(back < int(season["premium_gold"]), "the gold track pays back less than it costs")
+	var table := _strings()
+	for k: String in ["lobby.shop", "shop.title", "shop.buy", "shop.no_stars", "shop.no_gold", "shop.claimed",
+			"shop.not_yet", "shop.need_premium", "shop.unknown", "shop.owned", String(season["name"]), "billing.unavailable",
+			"shop.match_stars", "shop.tier_up", "shop.locked_pass", "shop.try"]:
+		check(table.has(k) and String(table[k][2]) != "", "translated: " + k)
+	for choice: String in Outfits.STORE_CHOICES:
+		check(table.has(Outfits.label_key(choice)), "named: " + choice)
+	for name: String in Outfits.SETS:
+		check(table.has("wardrobe.set_" + name), "named: set " + name)
+
+
+func test_free_stays_free() -> void:
+	var c := Shop.catalog()
+	var s := Shop.new_state()
+	for slot: String in Outfits.SLOTS:
+		for choice: String in Outfits.choices(slot):
+			if not choice in Outfits.STORE_CHOICES:
+				check(Shop.can_wear(s, slot, choice, c), "free: %s %s" % [slot, choice])
+	for name: String in Outfits.FREE_SETS:
+		check(Shop.can_wear_set(s, name, c), "free set: " + name)
+		var o := Outfits.of_set(name)
+		check_eq(Shop.wearable(s, o, c), o, "a free set is worn whole: " + name)
+	# Old saves' choices keep their numbers on the wire (the store's come after).
+	for slot: String in Outfits.SLOTS:
+		var seen_store := false
+		for choice: String in Outfits.choices(slot):
+			if choice in Outfits.STORE_CHOICES:
+				seen_store = true
+			else:
+				check(not seen_store, "%s: free %s before every store choice" % [slot, choice])
+
+
+func test_store_pieces_locked_until_owned() -> void:
+	var c := Shop.catalog()
+	var s := Shop.new_state()
+	check(not Shop.can_wear(s, "top", "falcon", c), "the falcon top is locked")
+	check(not Shop.can_wear(s, "pants", "falcon", c), "in every slot")
+	check(not Shop.can_wear_set(s, "falcon", c), "the falcon outfit is locked")
+	var worn := Shop.wearable(s, Outfits.of_set("falcon"), c)
+	check_eq(String(worn["top"]), "default", "not owned: worn as issued")
+	check_eq(String(worn["pants"]), "charcoal", "its free pieces stay")
+	# A hand-edited save cannot unlock what is not a store piece, nor mint gold.
+	var forged := Shop.from_dict({"gold": -50, "owned": ["top:falcon", "top:khaki", "nonsense", 3]}, c)
+	check_eq(forged["owned"], ["top:falcon"], "only store pieces are kept as owned")
+	check_eq(int(forged["gold"]), 0, "no negative gold")
+
+
+func test_buy() -> void:
+	var c := Shop.catalog()
+	var s := Shop.new_state()
+	var wallet := {"stars": 1000}
+	check_eq(Shop.why_not(s, 1000, "set_falcon", c), "shop.no_stars", "1500 stars needed")
+	check(not Shop.buy(s, wallet, "set_falcon", c), "not bought")
+	check_eq(int(wallet["stars"]), 1000, "nothing taken")
+	wallet["stars"] = 2000
+	check(Shop.buy(s, wallet, "set_falcon", c), "bought")
+	check_eq(int(wallet["stars"]), 500, "1500 taken")
+	check(Shop.can_wear_set(s, "falcon", c) and Shop.can_wear(s, "top", "falcon", c) and Shop.can_wear(s, "head", "falcon", c), "the outfit and its pieces")
+	check_eq(Shop.why_not(s, 500, "set_falcon", c), "shop.owned", "owned")
+	check(not Shop.buy(s, wallet, "set_falcon", c), "not twice")
+	check_eq(int(wallet["stars"]), 500, "not charged twice")
+	check(Shop.owns_item(s, c["by_id"]["top_falcon"]), "the single piece counts as owned too")
+	check_eq(Shop.why_not(s, 500, "set_royal", c), "shop.no_gold", "a gold item needs gold")
+	check_eq(Shop.why_not(s, 500, "nope", c), "shop.unknown", "unknown")
+
+
+func test_season_pass() -> void:
+	var c := Shop.catalog()
+	var season: Dictionary = c["season"]
+	var per := int(season["xp_per_tier"])
+	var s := Shop.from_dict({}, c)
+	var wallet := {"stars": 0}
+	check_eq(Shop.tier(s, c), 0, "no tier at first")
+	check_eq(Shop.why_not_claim(s, "free", 2, c), "shop.not_yet", "not reached")
+	check_eq(Shop.add_pass_xp(s, per * 2, c), 2, "two tiers")
+	check(Shop.claim(s, wallet, "free", 2, c), "tier 2's free reward")
+	check_eq(int(wallet["stars"]), 50, "50 stars")
+	check_eq(Shop.why_not_claim(s, "free", 2, c), "shop.claimed", "once")
+	check_eq(Shop.why_not_claim(s, "paid", 1, c), "shop.need_premium", "the gold track is shut")
+	check(not Shop.unlock_premium(s, c), "no gold to open it")
+	s["gold"] = int(season["premium_gold"])
+	check(Shop.unlock_premium(s, c), "opened")
+	check_eq(int(s["gold"]), 0, "its price taken")
+	check(Shop.claim(s, wallet, "paid", 1, c), "the crimson top")
+	check(Shop.can_wear(s, "top", "crimson", c), "worn now")
+	Shop.add_pass_xp(s, per * 1000, c)
+	check_eq(Shop.tier(s, c), int(season["tiers"]), "capped at the last tier")
+	var n := Shop.claimable(s, c).size()
+	check(n > 20, "everything else ready (%d)" % n)
+	# A new season starts the pass over and keeps what was owned.
+	var saved := Shop.to_dict(s)
+	saved["pass"]["season"] = "old"
+	var again := Shop.from_dict(saved, c)
+	check_eq(int(again["pass"]["xp"]), 0, "a new season's pass starts at 0")
+	check(Shop.can_wear(again, "top", "crimson", c), "what was owned stays")
+
+
+func test_match_pay_once() -> void:
+	var c := Shop.catalog()
+	var s := Shop.from_dict({}, c)
+	var wallet := {"stars": 0}
+	var got := Shop.take_match(s, wallet, "match:abc:1", 150, c)
+	check_eq(int(got["stars"]), 15, "150 XP: 15 stars")
+	check_eq(int(got["pass_xp"]), 150, "and 150 pass XP")
+	check(Shop.take_match(s, wallet, "match:abc:1", 150, c).is_empty(), "the same match never pays twice")
+	check_eq(int(wallet["stars"]), 15, "paid once")
+	check_eq(int(Shop.match_reward(0, c)["stars"]), 2, "a lost match still pays a little")
+	check_eq(int(Shop.match_reward(100000, c)["stars"]), 40, "capped")
+
+
+func test_gold_only_by_purchase() -> void:
+	var c := Shop.catalog()
+	var s := Shop.from_dict({}, c)
+	check(not Billing.available(), "no real billing connected")
+	check(not bool(Billing.buy("gold_300")["ok"]), "the stub buys nothing")
+	check(not Shop.add_gold(s, "gold_999", "o1", c), "unknown pack")
+	check(not Shop.add_gold(s, "gold_300", "", c), "no order id")
+	check(Shop.add_gold(s, "gold_300", "o1", c), "a purchase credits")
+	check(not Shop.add_gold(s, "gold_300", "o1", c), "the same order never twice")
+	check_eq(int(s["gold"]), 300, "300 gold")

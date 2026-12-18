@@ -92,6 +92,18 @@ func test_slow_phones_step_the_world_less() -> void:
 	check(rng.world_ticks("host", false, Quality.HIGH, true) == 30, "perf_off tick30 halves it anywhere")
 
 
+func test_a_slow_processor_steps_the_world_as_low_on_any_tier() -> void:
+	var slow := Quality.CPU_SLOW_USEC + 1
+	var rng: GDScript = load("res://scenes/range/range.gd")
+	for tier in [Quality.MEDIUM, Quality.HIGH, Quality.ULTRA]:
+		check_eq(rng.world_ticks("host", true, tier, false, slow), 30, "slow phone hosting on tier %d: 30 steps a second" % tier)
+		check_eq(Quality.catch_up(tier, slow), Quality.catch_up(Quality.LOW), "slow phone on tier %d: Low's catch-up" % tier)
+		check_eq(rng.world_ticks("host", true, tier, false, 2300), 60, "fast phone on tier %d: 60" % tier)
+		check_eq(Quality.catch_up(tier, 2300), Quality.catch_up(tier), "fast phone: its tier's catch-up")
+	check_eq(rng.world_ticks("host", false, Quality.ULTRA, false, 0), 60, "a computer: 60")
+	check_eq(Quality.catch_up(Quality.ULTRA, 0), Quality.catch_up(Quality.ULTRA), "a computer: its tier's catch-up")
+
+
 func test_a_slow_processor_starts_a_phone_on_low() -> void:
 	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, 2300), Quality.MEDIUM, "a fast processor: the chip decides")
 	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, Quality.CPU_SLOW_USEC), Quality.LOW, "a slow processor: Low, even with a strong chip")
@@ -109,3 +121,9 @@ func test_a_saved_tier_drops_to_low_on_a_slow_phone_left_on_automatic() -> void:
 	Settings.cpu_test_usec = 1000
 	check_eq(Settings.slow_phone_tier(Quality.MEDIUM, true, true), Quality.MEDIUM, "a fast phone keeps its tier")
 	Settings.cpu_test_usec = was
+
+
+func test_a_phone_goes_back_to_automatic_once() -> void:
+	check(Settings.back_to_auto(0, true), "a phone saved by an earlier build: back to automatic")
+	check(not Settings.back_to_auto(Settings.AUTO_RESET, true), "once only: a choice made after it stays")
+	check(not Settings.back_to_auto(0, false), "a computer keeps its choice")

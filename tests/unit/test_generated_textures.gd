@@ -80,7 +80,8 @@ func test_riyadh_uses_them() -> void:
 	var wall := c._style_materials()["wall"] as ShaderMaterial
 	var albedo := wall.get_shader_parameter("albedo_tex") as Texture2D
 	check(albedo != null and albedo.resource_path.contains("najdi_mud_plaster"), "old Riyadh's walls are the Najdi mud plaster (%s)" % (albedo.resource_path if albedo else "none"))
-	check(String(c.data.get("style", "")) == "najdi" and c.paving_set() == "riyadh_old_paving", "and its lanes the old limestone paving")
+	check(String(c.data.get("style", "")) == "najdi" and c.paving_set() == "PavingStones071", "and its lanes (Medium, out of a tree) the interlocking pavers")
+	check(CityMap.PAVING_SCALE.has("riyadh_old_paving") and CityMap.PAVING_SCALE.has("PavingStones071"), "Low's old paving still listed beside them")
 	c.data["style"] = "cairene"
 	check(c.paving_set() == "cobblestone_square", "old Cairo keeps the cobbles")
 	c.free()

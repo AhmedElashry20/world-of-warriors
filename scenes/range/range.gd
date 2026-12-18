@@ -347,6 +347,8 @@ var killed_by_mortar := false
 var last_kill_with := ""
 ## The experience the last match gave the local player, and the levels it brought (results screen).
 var last_match_xp := -1
+## What the last match paid in the store's coin and the season pass ({"stars", "pass_xp", "tiers"}).
+var last_match_shop: Dictionary = {}
 var last_match_levels := 0
 ## Server: the match phase at the last tick (to see play turn to results).
 var _phase_last := -1
@@ -426,6 +428,13 @@ const ZONE_KILLER := 0
 var match_mode := "ffa"
 ## The war's chapter this cp match is (1..WarCampaign.CHAPTERS; 0: not the war).
 var war_chapter := 0
+## A room opened for a friend on the same Wi-Fi (LanRoom): the host says so on the network, and a
+## battle waits for the friend (LAN_LOBBY seconds at most) before it fills with bots.
+var lan := false
+var _lan_room: LanRoom
+## A friend's room: the battle's wait for the friend (s), and the players it waits for.
+const LAN_LOBBY := 90.0
+const LAN_PLAYERS := 2
 ## The war's line on the end screen (MatchHud), set when the chapter is won.
 var war_result := ""
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
@@ -674,7 +683,8 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
-	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off)
+	lan = bool(GameState.net_launch.get("lan", false)) or GameState.cli.has("lan")
+	Engine.physics_ticks_per_second = world_ticks(mode, OS.has_feature("mobile"), Settings.graphics, "tick30" in Settings.perf_off, _phone_cpu())
 	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
 	if is_server_only():
 		Engine.max_fps = server_frame_cap(Engine.physics_ticks_per_second, cfg.server_frame_cap_ratio, GameState.cli.get("server-fps", ""))
@@ -810,6 +820,26 @@ func _on_server_lost() -> void:
 
 func is_server_only() -> bool:
 	return mode == "server"
+
+
+## Whether a battle opens with a wait for players before the bots come in: a dedicated server's,
+## and a friend's room on this phone (LanRoom).
+func _waits_for_players() -> bool:
+	return is_server_only() or (lan and mode == "host")
+
+
+## The squad code this player brings: a friend's room's (both on one team), else the lobby's.
+static func _squad_code() -> String:
+	return Squads.clean(GameState.cli.get("squad-code", GameState.net_launch.get("squad_code", Settings.squad_code)))
+
+
+## The host's line while its friend's room has nobody else in it: the room is open, and this
+## phone's address for a friend whose network keeps the room from showing. "" otherwise.
+func lan_line() -> String:
+	if _lan_room == null or _humans() >= LAN_PLAYERS:
+		return ""
+	var ip := LanRoom.own_address()
+	return Loc.fmt("lan.open", {"ip": ip}) if ip != "" else tr("lan.open_no_ip")
 
 
 ## The frame-rate cap (Engine.max_fps) of a dedicated server: its idle frames headless ran about
@@ -1149,12 +1179,18 @@ func _start_server() -> void:
 		_peers[1] = _Peer.new()
 		_peers[1].player = p
 		if tdm:
-			var code := Squads.clean(Settings.squad_code)
+			var code := _squad_code()
 			if code != "":
 				_squads[1] = code
 			tdm.join(1, Squads.team_for(code, 1, _squads, tdm.teams))
 			p.global_position = _team_spawn(tdm.team_of(1))
 			_send_squad_mates()
+	if lan and mode == "host":
+		_lan_room = LanRoom.new()
+		_lan_room.name = "LanRoom"
+		add_child(_lan_room)
+		_lan_room.count = _humans
+		_lan_room.start_host(LanRoom.room_info(PROTOCOL, port, map_name, match_mode, _squad_code(), OS.get_model_name()))
 	if tdm:
 		_balance_bots()
 		_set_status("range.connected")
@@ -2194,6 +2230,7 @@ func _run_bots(dt: float) -> void:
 	var bots_night := TimeOfDay.is_night(time_of_day)
 	var bots_air := AiSenses.rain_sight(TimeOfDay.rain_of(time_of_day), cfg)
 	var bots_hearing := AiSenses.rain_hearing(TimeOfDay.rain_of(time_of_day), cfg)
+	var stride := far_bot_stride(_phone_cpu(), "bots_half" in Settings.perf_off)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
@@ -2225,8 +2262,15 @@ func _run_bots(dt: float) -> void:
 		very_far = very_far or (brain.body.in_plane and brain.body.plane_run <= 0.0)
 		var every := BOT_MOVES_VERY_FAR if very_far else ((BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES)
 		var thinks := BOT_THINKS_VERY_FAR if very_far else ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
+		# (A phone held by its processor: the far ones step and think half as often again; their
+		# models are drawn across the longer gap, see NetPlayer.step_every.)
+		if far and not aloft:
+			every *= stride
+			thinks *= stride
+		brain.body.step_every = every
 		if (_tick + id) % every != 0:
 			continue
+		var cls := "very far" if very_far else ("far" if far else "near")
 		var step := dt * every
 		if (_tick + id) % thinks != 0 and _bot_last.has(id) and brain.body.alive:
 			var again := _bot_last[id] as NetInput
@@ -2398,6 +2442,7 @@ func _run_bots(dt: float) -> void:
 		var t_body := Time.get_ticks_usec()
 		_run_server_input(brain.body, f, step, float(_tick))
 		cost["bots: bodies"] = int(cost.get("bots: bodies", 0)) + Time.get_ticks_usec() - t_body
+		cost["bots t: " + cls] = int(cost.get("bots t: " + cls, 0)) + Time.get_ticks_usec() - t_body
 		ps.last_done = f.seq
 
 
@@ -2733,6 +2778,8 @@ func _rpc_hello(version: Variant) -> void:
 		ps.player.set_outfit(_outfits[id])
 	_send_outfits()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
+	if lan and tdm:
+		print("[range:%s] friend's room: peer %d on team %d, host on team %d" % [mode, id, tdm.team_of(id), tdm.team_of(1)])
 	# (Its table at the next snapshot, not up to a second later.)
 	_board_phase = -1
 	var lying: Array = []
@@ -2806,7 +2853,8 @@ func _send_outfits() -> void:
 		flat.append_array(Outfits.pack(p.outfit))
 	for id: int in _peers:
 		var ps: _Peer = _peers[id]
-		if ps != null and ps.player != null and id != multiplayer.get_unique_id():
+		# (Bots are kept among the peers under their own negative ids: no one on the line to tell.)
+		if id > 0 and ps != null and ps.player != null and id != multiplayer.get_unique_id():
 			_rpc_outfits.rpc_id(id, ids, flat)
 
 
@@ -2902,6 +2950,13 @@ func _take_input(sender: int, frames: Variant) -> void:
 ## How often a bot moves and thinks, in ticks: near a player, and far from every one (FAR_BOT).
 ## (Far: 2 and 4 until Nov 7; with 100 in an operation, most of them bots nobody sees, the bots
 ## took 20 ms of a 16.7 ms tick on this Mac.)
+## How many times less often than the BOT_*_FAR rates a far bot (not aloft) steps and thinks: twice on
+## a phone held by its processor (Quality.slow_cpu; the owner's v28, Dec 17: 26 ms a world step, the
+## bots most of it), else as listed. `half`: perf_off "bots_half", to measure it anywhere.
+static func far_bot_stride(cpu_usec: int, half := false) -> int:
+	return 2 if half or Quality.slow_cpu(cpu_usec) else 1
+
+
 const BOT_MOVES := 1
 const BOT_MOVES_FAR := 3
 const BOT_THINKS := 2
@@ -3023,12 +3078,12 @@ func _server_tick(dt: float) -> void:
 		# PUBG: 100 players within a minute, if not full the rest are bots"). (Before the circle's
 		# tick: there a team with nobody left loses, and with the bots not yet in, every round
 		# ended as it began.)
-		if match_mode == "op" and is_server_only():
+		if match_mode == "op" and _waits_for_players():
 			# (A later round's lobby keeps the bots it has: each player who joins takes one's place.)
 			if started == TdmMatch.Phase.PLAYING:
 				tdm.fill_bots = true
 				_balance_bots()
-			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= tdm.rules.team_size * 2:
+			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= (LAN_PLAYERS if lan else tdm.rules.team_size * 2):
 				tdm.clock = minf(tdm.clock, 3.0)
 		if costing:
 			_lap("match: clock")
@@ -3076,7 +3131,7 @@ func _server_tick(dt: float) -> void:
 				else:
 					p.respawn(_ffa_spawn(id))
 				cost["respawns"] = int(cost.get("respawns", 0)) + Time.get_ticks_usec() - t_spawn
-		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
+		p.history.record(_tick, p.drawn_position(), p.stance(), p.alive, p.yaw, p.lean)
 	if costing:
 		_lap("respawns, history")
 	if townsfolk:
@@ -6056,8 +6111,8 @@ func _apply_mode_rules() -> void:
 		"op":
 			tdm.rules = tdm.rules.duplicate()
 			tdm.rules.time_limit = OP_TIME
-			if is_server_only():
-				tdm.rules.warmup = float(GameState.cli.get("op-lobby", OP_LOBBY))
+			if _waits_for_players():
+				tdm.rules.warmup = float(GameState.cli.get("op-lobby", LAN_LOBBY if lan else OP_LOBBY))
 				tdm.clock = tdm.rules.warmup
 				tdm.fill_bots = false
 		"dom":
@@ -6585,6 +6640,8 @@ func _take_match_xp(xp: int, kills := 0, txn := "") -> void:
 		ch.stats["kills"] = float(ch.stats.get("kills", 0.0)) + kills
 		ch.stats["matches"] = float(ch.stats.get("matches", 0.0)) + 1.0
 		GameState.save_game()
+	# The store's pay (Shop): a few warrior stars and the season pass's experience, once per match.
+	last_match_shop = GameState.shop_take_match(txn if txn != "" else "local:%d" % Time.get_ticks_usec(), xp)
 	match_xp_earned.emit(xp, last_match_levels)
 
 
@@ -6845,7 +6902,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 	players[id] = p
 	# Their clothes (the wardrobe): the player's own, a bot's by its id, another's as the server
 	# passed them on (_rpc_outfits; the uniform as it comes until then).
-	p.set_outfit(Settings.outfit if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
+	p.set_outfit(GameState.wearable_outfit(Settings.outfit) if local else (Outfits.for_seed(id) if id < 0 else _outfits.get(id, {})))
 	if local:
 		local_player = p
 		# Third person over the shoulder unless the player chose first (Settings.third_person).
@@ -6936,12 +6993,13 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 			_on_server_lost()
 		return
 	# A squad's code first (the same reliable channel: it is there before the hello that joins).
-	var squad := Squads.clean(Settings.squad_code)
+	var squad := _squad_code()
 	if squad != "":
 		_rpc_squad.rpc_id(1, squad)
 	# What this player wears (the wardrobe), before the hello that spawns him.
-	if not Outfits.is_default(Settings.outfit):
-		_rpc_outfit.rpc_id(1, Outfits.pack(Settings.outfit))
+	var worn := GameState.wearable_outfit(Settings.outfit)
+	if not Outfits.is_default(worn):
+		_rpc_outfit.rpc_id(1, Outfits.pack(worn))
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 
@@ -7462,9 +7520,12 @@ func _interpolate_remotes(dt: float) -> void:
 
 # --- Shared -----------------------------------------------------------------
 
+## The whole of the range's own physics callback, for the cost probe (against the engine's step).
+var physics_usec := 0
 func _physics_process(_dt: float) -> void:
 	if not _online():
 		return
+	var t_all := Time.get_ticks_usec()
 	if net_conditions:
 		_line_ticks += 1
 		for held: Array in net_conditions.due(_line_ms()):
@@ -7498,6 +7559,7 @@ func _physics_process(_dt: float) -> void:
 	if not _falcon_nodes.is_empty():
 		_falcon_draw(_tick_dt())
 	cost["client: physics ticks"] = int(cost.get("client: physics ticks", 0)) + 1
+	physics_usec += Time.get_ticks_usec() - t_all
 
 
 ## The magazine's sounds as the reload goes (ReloadAnim, the same steps the first-person view
@@ -8355,6 +8417,11 @@ func _build_lighting() -> void:
 	add_child(we)
 
 
+## This phone's processor test (Settings.cpu_test_usec), 0 on a computer.
+static func _phone_cpu() -> int:
+	return Settings.cpu_test_usec if OS.has_feature("mobile") else 0
+
+
 ## Direction towards the sun of the current sky (tools/range_probe.gd aims the camera at it).
 func sun_direction() -> Vector3:
 	return TimeOfDay.panorama_direction(TimeOfDay.PRESETS[sky_preset()]["sun_uv"])
@@ -8368,23 +8435,36 @@ func sky_preset() -> String:
 
 ## Quality tiers (env/quality.gd): render scale, shadows, MSAA, glow, haze, LOD, view distance.
 ## The world's steps a second for a match in `mode` (Quality.PHONE_HOST_TICKS): a phone hosting on
-## the low tier 30; a client takes the host's own when welcomed; everyone else 60. `half`
-## (perf_off "tick30") halves it anywhere, for measuring on one machine alone.
-static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool) -> int:
+## the low tier 30, and on any tier when its processor is slow (`cpu_usec`, Quality.slow_cpu); a
+## client takes the host's own when welcomed; everyone else 60. `half` (perf_off "tick30") halves it
+## anywhere, for measuring on one machine alone.
+static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool, cpu_usec := 0) -> int:
 	if half:
 		return 30
 	if mode_now == "host" and phone:
-		return Quality.phone_host_ticks(tier)
+		return Quality.phone_host_ticks(tier, cpu_usec)
 	return 60
+
+
+const CityHighProfile = preload("res://env/city_high.gd")
 
 
 func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	if map is CityMap and _env and OS.has_feature("mobile"):
+		var high := Settings.graphics == Quality.HIGH
+		if high or _env.has_meta("city_base"):
+			var district := map as CityMap
+			CityHighProfile.apply(_env, _sun, sky_preset(), high)
+			district.set_haze(_env, _sun)
+			if TimeOfDay.is_night(time_of_day):
+				var wetness := CityHighProfile.road_wet(time_of_day, TimeOfDay.wet_of(time_of_day), high)
+				district.set_high_sheen(wetness, high)
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
-		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics)
+		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics, _phone_cpu())
 	# A city: seen to the city round it, the tier's distance its own buildings' full detail.
 	if map is CityMap and local_player and local_player.camera:
 		(map as CityMap).fit_view(local_player.camera)
