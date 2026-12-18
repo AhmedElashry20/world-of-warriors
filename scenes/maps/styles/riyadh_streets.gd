@@ -51,6 +51,9 @@ const STUFF_FAR := 180.0
 const WEAR_FAR := 140.0
 const CHUNK := 400.0
 const REACH := 283.0
+## The wear's own squares (m), and how far past a square's middle its farthest corner lies.
+const WEAR_CHUNK := 100.0
+const WEAR_REACH := 71.0
 const OIL := Color(0.1, 0.09, 0.08)
 const SAND := Color(0.86, 0.73, 0.55)
 ## The asphalt's own wear on the main streets (phase 3, the owner's AAA brief: "ground detail"): the
@@ -175,7 +178,10 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 			counts["riyadh_litter"] += 1
 	_commit(map, walks, null, STUFF_FAR + REACH)
 	_commit(map, solid, _vertex_material(false), STUFF_FAR + REACH)
-	_commit(map, wear, _vertex_material(true), WEAR_FAR + REACH)
+	# (The wear in its own smaller squares, each piece where it lies: in CHUNK squares, kept to
+	# WEAR_FAR + REACH from a square's middle, the stains and drifts were drawn some 420 m out, see-
+	# through, 34k triangles in Batha's street on the low tier for marks no one makes out that far.)
+	_commit(map, _rechunk(wear, WEAR_CHUNK), _vertex_material(true), WEAR_FAR + WEAR_REACH, WEAR_CHUNK)
 	return counts
 
 
@@ -623,14 +629,45 @@ static func _vertex_material(see_through: bool) -> StandardMaterial3D:
 	return m
 
 
-static func _commit(map: Node3D, tools: Dictionary, mat: Material, far: float) -> void:
+## The triangles of `tools` (keyed by any square) dealt out again into squares of `size` metres,
+## each by its middle (colours and normals kept): what a piece is drawn with goes where it lies.
+static func _rechunk(tools: Dictionary, size: float) -> Dictionary:
+	var out := {}
+	for key: Variant in tools:
+		var arrays := (tools[key] as SurfaceTool).commit_to_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if verts.is_empty():
+			continue
+		var normals: Variant = arrays[Mesh.ARRAY_NORMAL]
+		var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+		var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+		var order: PackedInt32Array = idx if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty() else PackedInt32Array(range(verts.size()))
+		for t in range(0, order.size() - 2, 3):
+			var mid := (verts[order[t]] + verts[order[t + 1]] + verts[order[t + 2]]) / 3.0
+			var sq := Vector2i(floori(mid.x / size), floori(mid.z / size))
+			if not out.has(sq):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				out[sq] = st
+			var st: SurfaceTool = out[sq]
+			for j in 3:
+				var v := order[t + j]
+				if colors is PackedColorArray:
+					st.set_color((colors as PackedColorArray)[v])
+				if normals is PackedVector3Array:
+					st.set_normal((normals as PackedVector3Array)[v])
+				st.add_vertex(verts[v])
+	return out
+
+
+static func _commit(map: Node3D, tools: Dictionary, mat: Material, far: float, size := CHUNK) -> void:
 	for key: Vector2i in tools:
 		var mesh := (tools[key] as SurfaceTool).commit()
 		if mesh.get_surface_count() == 0 or mesh.surface_get_array_len(0) == 0:
 			continue
 		# (Set at the square's middle, the mesh moved back by as much: a mesh's visible range is
 		# measured to where it stands, and these would all stand at the map's middle.)
-		var centre := Vector3((float(key.x) + 0.5) * CHUNK, 0.0, (float(key.y) + 0.5) * CHUNK)
+		var centre := Vector3((float(key.x) + 0.5) * size, 0.0, (float(key.y) + 0.5) * size)
 		var arrays := mesh.surface_get_arrays(0)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		for i in verts.size():
