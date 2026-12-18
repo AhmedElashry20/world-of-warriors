@@ -8682,33 +8682,34 @@ func route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	if depth > ROUTE_DEPTH:
 		return _street_route(from, to, depth)
 	# Into a house: along the streets to its door, then its own way in.
-	for hs: Dictionary in house_spots:
-		var via: Array = hs["via"]
-		if (hs["to"] as Vector3).distance_to(to) < 0.5:
-			var way: Array = route(from, via[0], depth + 1)
-			way.pop_back()
-			return way + via + [to]
-		# Or a point on its way in (the ground before a fort's gate: the landmark's zone).
-		for k in range(1, via.size()):
-			if (via[k] as Vector3).distance_to(to) < 0.5:
-				var way: Array = route(from, via[0], depth + 1)
-				way.pop_back()
-				return way + via.slice(0, k) + [to]
+	# (Its spot, or a point on its way in past the street: the ground before a fort's gate, the
+	# landmark's zone. The first house in house_spots' order, its spot before its way in.)
+	for hit: Vector2i in _spot_hits(to):
+		if hit.y == 0:
+			continue
+		var via: Array = (house_spots[hit.x] as Dictionary)["via"]
+		var way: Array = route(from, via[0], depth + 1)
+		way.pop_back()
+		return way + (via if hit.y < 0 else via.slice(0, hit.y)) + [to]
 	# Out of a house, or from the ground before a fort's gate: back out along its own way in first
 	# (straight to the nearest street point went through the fort's wall, and bots and the story's
 	# player stuck there).
-	for hs: Dictionary in house_spots:
+	var hits := _spot_hits(from)
+	var h := 0
+	while h < hits.size():
+		var hs: Dictionary = house_spots[hits[h].x]
 		var via: Array = hs["via"]
 		var k := -1
-		if (hs["to"] as Vector3).distance_to(from) < 0.5:
-			k = via.size()
-		else:
-			for j in range(1, via.size()):
-				# (Within half a metre, as the way in matches: 1.5 m took a street point by another
-				# house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.)
-				if (via[j] as Vector3).distance_to(from) < 0.5:
-					k = j
-					break
+		# (Within half a metre, as the way in matches: 1.5 m took a street point by another
+		# house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.)
+		# Its spot first, else the first point on its way in past the street.
+		var first_of := hits[h].x
+		while h < hits.size() and hits[h].x == first_of:
+			if hits[h].y < 0:
+				k = via.size()
+			elif hits[h].y >= 1 and k < 0:
+				k = hits[h].y
+			h += 1
 		if k > mini(1, via.size() - 1):
 			# Out to the first point past the street (outside the doorway, or before the fort's
 			# gate), then on from there: its way in may start at a street point across the square,
@@ -8808,13 +8809,46 @@ const ROUTE_DEPTH := 4
 
 ## True when `p` is on a house's way in (its points, or its spot).
 func _on_a_way_in(p: Vector3) -> bool:
-	for hs: Dictionary in house_spots:
-		if (hs["to"] as Vector3).distance_to(p) < 0.5:
-			return true
-		for q: Vector3 in hs["via"]:
-			if q.distance_to(p) < 0.5:
-				return true
-	return false
+	return not _spot_hits(p).is_empty()
+
+
+## The houses' spots and way-in points within half a metre of `p`, as (index in house_spots, -1
+## for its spot or the point's index in its "via"), by house then spot first, then way in. From a
+## grid of them made on first use (and again when house_spots is another or grows): a route went
+## through all 726 of Riyadh's houses' points three times, 1.5 ms a route here, and a frightened
+## townsperson weighed eight routes.
+var _spots_grid := {}
+var _spots_grid_of: Array = []
+var _spots_grid_size := -1
+func _spot_hits(p: Vector3) -> Array[Vector2i]:
+	if not is_same(_spots_grid_of, house_spots) or _spots_grid_size != house_spots.size():
+		_spots_grid.clear()
+		_spots_grid_of = house_spots
+		_spots_grid_size = house_spots.size()
+		for i in house_spots.size():
+			var hs: Dictionary = house_spots[i]
+			var pts: Array = [hs["to"]] + (hs["via"] as Array)
+			for j in pts.size():
+				var q: Vector3 = pts[j]
+				var cell := Vector2i(floori(q.x), floori(q.z))
+				if not _spots_grid.has(cell):
+					_spots_grid[cell] = []
+				(_spots_grid[cell] as Array).append(Vector2i(i, j - 1))
+	var out: Array[Vector2i] = []
+	var cx := floori(p.x)
+	var cz := floori(p.z)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var list = _spots_grid.get(Vector2i(cx + dx, cz + dz))
+			if list == null:
+				continue
+			for hit: Vector2i in list:
+				var hs: Dictionary = house_spots[hit.x]
+				var q: Vector3 = hs["to"] if hit.y < 0 else (hs["via"] as Array)[hit.y]
+				if q.distance_to(p) < 0.5:
+					out.append(hit)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	return out
 
 
 ## The street point to join the graph at from `p`: the nearest one reached without walking through
