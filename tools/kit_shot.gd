@@ -1,7 +1,7 @@
 extends Node
 ## A soldier standing in the street, close up, for a before/after look at the skin, cloth and gear:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-kit-shots=<dir>[,name[,outfit[,bare]]]
-## `outfit` one of Outfits.SETS (worn as the wardrobe would put it on); `bare` without the helmet and
+## `outfit` one of Outfits.SETS (worn as the wardrobe would put it on) or of Outfits.BODIES; `bare` without the helmet and
 ## the vest (as before any are picked up).
 ## kit_<name>_front.png (three-quarter front, whole body), kit_<name>_back.png (three-quarter back),
 ## kit_<name>_face.png (head and shoulders), kit_<name>_chest.png (vest, pouches, gloves).
@@ -44,7 +44,8 @@ func _run() -> void:
 	var me: NetPlayer = r.local_player
 	me.set_third_person(true)
 	if _set != "":
-		me.set_outfit(Outfits.of_set(_set))
+		# (A civilian body, Outfits.BODIES, by its top's name.)
+		me.set_outfit(Outfits.clean({"top": _set}) if Outfits.BODIES.has(_set) else Outfits.of_set(_set))
 	if _bare:
 		var sm: Node = me.get("_soldier")
 		NimrModel.set_kit(sm.nimr, -1, 0, 0)

@@ -83,7 +83,13 @@ vec3 band(int b, float p) {
 void vertex() {
 	part = clamp(int(UV.x * 4.0), 0, 3) + 4 * clamp(int(UV.y * 2.0), 0, 1);
 	// The helmet (3) with no helmet, the plates (4) with no vest, the pouches (6) under level 2.
-	if ((part == 3 && kit.x < 0.5) || (part == 4 && kit.y < 0.5) || (part == 6 && kit.y < 1.5)) {
+	// In civilian clothes (kit.z, SoldierModel._wear_civilian) only the kit is his: the shirt (0),
+	// trousers (1), head (2), gloves (5) and boots (7) are the civilian body's under it, and so is
+	// the knee: his own knee pad, in the pouches' cell (6) alone in this corner of it (checked
+	// against the mesh: every vertex there, and none other, below 65 cm at rest).
+	bool knee = part == 6 && UV.x > 0.684 && UV.x < 0.746 && UV.y > 0.826 && UV.y < 0.992;
+	if ((part == 3 && kit.x < 0.5) || (part == 4 && kit.y < 0.5) || (part == 6 && kit.y < 1.5)
+			|| (kit.z > 0.5 && (part <= 2 || part == 5 || part == 7 || knee))) {
 		VERTEX = vec3(0.0);
 	}
 }

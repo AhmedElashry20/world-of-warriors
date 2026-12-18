@@ -134,5 +134,5 @@ func test_still_bot_skips_its_slide() -> void:
 ## The pace line: how fast the game ran against the clock, never above real time.
 func test_pace_line_says_how_fast_the_game_ran() -> void:
 	var slow := PerfScan.pace_line(0.62, 2)
-	check(slow.contains("62") and slow.contains("2"), "62% of real time, 2 steps caught up a frame (%s)" % slow)
+	check(slow.contains("62") and slow.contains("2"), "62%% of real time, 2 steps caught up a frame (%s)" % slow)
 	check(PerfScan.pace_line(1.3, 4).contains("100"), "never faster than real time")

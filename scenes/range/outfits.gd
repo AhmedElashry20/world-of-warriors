@@ -52,7 +52,28 @@ const CLOTH := {
 	"arid": ["6e5a3c", "8c7552", "a9916c", "c2ab86"],
 	"jungle": ["18200e", "2a3818", "3f5226", "5a6d3a"],
 	"slate": ["24282e", "363c44", "4c535d", "666e79"],
+	# The civilian bodies (BODIES), kept last so every other choice's number on the wire stays.
+	"civ_tee": ["6e6a62", "a8a49a", "d0ccc2", "e8e4da"],
+	"civ_shirt": ["8a8780", "b5b2aa", "d8d5ce", "ecebe6"],
+	"civ_blazer": ["3a3530", "5a5148", "7a7064", "968a7c"],
+	"civ_track": ["15171a", "24272b", "3a3d42", "50545a"],
+	"civ_safari": ["2e3a22", "45542f", "5e6e3e", "788a52"],
+	"civ_blue": ["5d7590", "7f98b4", "a5bdd6", "c5d7ea"],
 }
+## The civilian bodies (the owner, Dec 18: "لبس ... مدني" for sale): a top that is a whole person
+## in his own clothes, a Microsoft Rocketbox man (MIT, assets/characters), not the uniform's cut in
+## another colour: a striped T-shirt and shorts, a white shirt and dark trousers, a check jacket
+## and jeans, a black jacket and cargo trousers, a green shirt and brown trousers, a light blue
+## shirt and jeans. Worn with it his
+## helmet and vest as found (SoldierModel._wear_civilian); the trousers and boots are the body's
+## own, so the pants and shoes slots are not offered with it.
+const BODIES := {"civ_tee": "male_adult_01", "civ_shirt": "male_adult_02", "civ_blazer": "male_adult_03",
+	"civ_track": "male_adult_04", "civ_safari": "male_adult_05", "civ_blue": "male_adult_08"}
+
+
+## The civilian body the outfit `o` wears (BODIES' avatar), "" none.
+static func body_of(o: Dictionary) -> String:
+	return String(BODIES.get(String(o.get("top", "default")), ""))
 const BOOTS := {
 	"default": [],
 	"black": ["0b0b0c", "17181a", "26282b", "3a3d40"],
@@ -181,7 +202,8 @@ const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "c
 	"gold_sand", "ice", "suede", "shemagh_black", "shemagh_green", "linen", "denim", "ash", "rust", "teal", "plum",
 	"arid", "jungle", "slate", "sneaker", "grey", "g_black", "g_desert", "g_olive", "g_urban", "g_midnight",
 	"g_forest", "g_crimson", "g_copper", "g_ice", "g_white", "g_royal", "g_gold", "c_night", "c_desert", "c_sky",
-	"c_sunset", "c_forest", "c_crimson", "c_teal", "c_snow", "c_royal", "c_falcon", "c_gold"]
+	"c_sunset", "c_forest", "c_crimson", "c_teal", "c_snow", "c_royal", "c_falcon", "c_gold",
+	"civ_tee", "civ_shirt", "civ_blazer", "civ_track", "civ_safari", "civ_blue"]
 ## The civilian sets (the store's civilian side; every other store set is military).
 const CIVILIAN_SETS: Array[String] = ["civilian", "street", "city_casual", "denim_day", "souq_walker", "teal_street",
 	"night_out", "grey_hood"]
@@ -257,6 +279,9 @@ static func choices(slot: String) -> Array:
 			return GUNS.keys()
 		"chute":
 			return CHUTES.keys()
+		"pants":
+			# (A whole body is a top: BODIES last in CLOTH, so the trousers' numbers stay.)
+			return CLOTH.keys().filter(func(k: String) -> bool: return not BODIES.has(k))
 	return CLOTH.keys()
 
 
@@ -343,7 +368,8 @@ static func for_seed(seed: int) -> Dictionary:
 	var names := SETS.keys().slice(1)
 	var o: Dictionary = (SETS[names[rng.randi() % names.size()]] as Dictionary).duplicate()
 	if rng.randf() < 0.33:
-		var tops := CLOTH.keys().slice(1)
+		# (Not a civilian body: those are the store's, and each costs a bot two draws more.)
+		var tops := CLOTH.keys().slice(1).filter(func(k: String) -> bool: return not BODIES.has(k))
 		o["top"] = tops[rng.randi() % tops.size()]
 	return clean(o)
 

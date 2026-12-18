@@ -567,6 +567,7 @@ func _wear_nimr(avatar: Node3D) -> void:
 	nimr.rotation.y = PI
 	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
 	Gear.wear(nimr)
+	_civ_pads()
 	_lighter_kit()
 	var far := float(get_meta("far", 0.0))
 	_shadow_casters.clear()
@@ -581,6 +582,9 @@ func _wear_nimr(avatar: Node3D) -> void:
 			mi.lod_bias = Quality.body_lod_bias(Settings.graphics)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			_shadow_casters.append(mi)
+	# (A civilian body put on before: _dress_outfit above.)
+	for mi in _civ_meshes:
+		_shadow_casters.append(mi)
 	# (The knee pads nearer still than the rest of the kit on the low tiers: Quality.knee_far.)
 	var knee := Quality.knee_far(Settings.graphics)
 	if knee > 0.0:
@@ -717,6 +721,98 @@ func _dress_outfit() -> void:
 		mi.set_surface_override_material(d[1], d[4])
 	if nimr:
 		CITY_UNIFORM.apply(nimr, outfit, Outfits.city, team)
+	# A civilian body (Outfits.BODIES) worn whenever no team colours him, as the colours are.
+	_wear_civilian(Outfits.body_of(outfit) if team < 0 and nimr != null else "")
+
+
+## The civilian body worn (Outfits.BODIES: a Rocketbox person in his own clothes, MIT), "" none.
+## Its skinned meshes are bound to this soldier's own Rocketbox skeleton (every Rocketbox man has
+## the same bones), so the clips, the IK on the weapon, the crawl and the ragdoll move it as they
+## move NIMR; of NIMR only the helmet, the vest and its pouches are still drawn, over it
+## (NimrModel.set_civilian). (The owner, Dec 18: civilian clothes for sale, a real shirt, jeans
+## and jacket, not the uniform's cut in another colour.)
+var _civ_name := ""
+var _civ_meshes: Array[MeshInstance3D] = []
+static var _civ_mats := {}
+
+
+func _wear_civilian(body_name: String) -> void:
+	if body_name == _civ_name or nimr == null:
+		return
+	for mi in _civ_meshes:
+		_shadow_casters.erase(mi)
+		if is_instance_valid(mi):
+			mi.queue_free()
+	_civ_meshes.clear()
+	_civ_name = body_name
+	NimrModel.set_civilian(nimr, body_name != "")
+	_civ_pads()
+	if body_name == "":
+		return
+	var path := (DIR % body_name) + body_name + ".fbx"
+	if not ResourceLoader.exists(path):
+		return
+	var src: Node3D = (load(path) as PackedScene).instantiate()
+	var far := float(get_meta("far", 0.0))
+	for mi: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or mi.mesh == null:
+			continue
+		var mine := MeshInstance3D.new()
+		mine.name = "Civ" + String(mi.name)
+		mine.mesh = mi.mesh
+		mine.skin = mi.skin
+		mine.transform = mi.transform
+		skeleton.add_child(mine)
+		mine.skeleton = mine.get_path_to(skeleton)
+		mine.visibility_range_end = far
+		for s in mine.mesh.get_surface_count():
+			var m := mine.mesh.surface_get_material(s)
+			mine.set_surface_override_material(s, _civ_material(body_name, String(m.resource_name) if m else ""))
+		# (Its shadow dropped far off as the body's is: _far_shadows.)
+		mine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _shadows_off else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_shadow_casters.append(mine)
+		_civ_meshes.append(mine)
+	src.free()
+
+
+## The knee pads are the uniform's: not over a civilian's trousers or bare knees (also when the
+## pads are put on after the body, Gear.wear).
+func _civ_pads() -> void:
+	if nimr == null:
+		return
+	for pad: Node in nimr.find_children("knee_*", "Node3D", true, false):
+		(pad as Node3D).visible = _civ_name == ""
+
+
+## The civilian's material for a surface named `surface_name` (its body, head or hair), made once
+## per person; anything else (a part with no maps in the pack) not drawn.
+func _civ_material(body_name: String, surface_name: String) -> Material:
+	var part := ""
+	for p in ["body", "head", "opacity"]:
+		if surface_name.ends_with(p):
+			part = p
+	if part == "":
+		return _invisible()
+	var key := body_name + "|" + part
+	if _civ_mats.has(key):
+		return _civ_mats[key]
+	var tex := DIR % body_name
+	var mat := StandardMaterial3D.new()
+	if part == "opacity":
+		mat.albedo_texture = load(tex + "opacity.png")
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.4
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.8
+	else:
+		mat.albedo_texture = load(tex + "%s_albedo.jpg" % part)
+		mat.normal_enabled = true
+		mat.normal_texture = load(tex + "%s_normal.png" % part)
+		mat.roughness_texture = load(tex + "%s_rough.jpg" % part)
+		mat.roughness = 1.0
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_civ_mats[key] = mat
+	return mat
 
 
 func _albedo(part: String) -> Texture2D:

@@ -159,23 +159,34 @@ func _open(t: String) -> void:
 # --- Outfits and pieces --------------------------------------------------------------------------
 
 func _fill_items(t: String) -> void:
-	# The whole outfits first, then the pieces (the weapon's paints are all pieces).
-	for sets: bool in [true, false]:
+	# The civilian bodies first (whole people in their own clothes), then the whole outfits, then
+	# the pieces (the weapon's paints are all pieces).
+	for kind: String in ["body", "set", "piece"]:
 		var grid := GridContainer.new()
 		grid.columns = 3
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		for item: Dictionary in Shop.catalog()["items"]:
-			if String(item["tab"]) == t and String(item["grant"]).begins_with("set:") == sets:
+			if String(item["tab"]) == t and kind_of(String(item["grant"])) == kind:
 				grid.add_child(_card(item))
 		if grid.get_child_count() == 0:
 			grid.free()
 			continue
 		if not t in ["weapons", "chutes"]:
-			var head := UIKit.label("shop.head_sets" if sets else "shop.head_pieces", &"Caption")
+			var head := UIKit.label({"body": "shop.head_bodies", "set": "shop.head_sets"}.get(kind, "shop.head_pieces"), &"Caption")
 			head.modulate.a = 0.75
 			_list.add_child(head)
 		_list.add_child(grid)
+
+
+## A grant's group on its side: a civilian body (Outfits.BODIES, a top that is a whole person),
+## a whole outfit, or a piece.
+static func kind_of(grant: String) -> String:
+	if grant.begins_with("set:"):
+		return "set"
+	if grant.begins_with("top:") and Outfits.BODIES.has(grant.substr(4)):
+		return "body"
+	return "piece"
 
 
 ## The store's side that sells item `id` (its tab).
@@ -205,7 +216,7 @@ static func grant_name(grant: String) -> String:
 	if grant.begins_with("set:"):
 		return TranslationServer.translate("wardrobe.set_" + grant.substr(4))
 	var slot := grant.substr(0, grant.find(":"))
-	if slot in ["gun", "chute"]:
+	if slot in ["gun", "chute"] or kind_of(grant) == "body":
 		return TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1)))
 	return Loc.fmt("shop.piece", {"piece": TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1))),
 		"slot": TranslationServer.translate("wardrobe.slot_" + slot)})

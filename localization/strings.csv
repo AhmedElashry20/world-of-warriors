@@ -1489,6 +1489,7 @@ lan.open_no_ip,Room open · waiting for your friend,الأوضة مفتوحة ·
 shop.tab_civilian,Civilian,مدني
 shop.tab_military,Military,عسكري
 shop.tab_weapons,Weapon looks,أشكال السلاح
+shop.head_bodies,Civilian clothes,لبس مدني
 shop.head_sets,Whole outfits,أطقم كاملة
 shop.head_pieces,Pieces,قطع
 wardrobe.slot_gun,Weapon paint,لون السلاح
@@ -1498,6 +1499,12 @@ wardrobe.c_ash,Ash grey,رمادي فاتح
 wardrobe.c_rust,Rust,صدأ
 wardrobe.c_teal,Teal,فيروزي
 wardrobe.c_plum,Plum,برقوقي
+wardrobe.c_civ_tee,Tee and shorts,تيشيرت وشورت
+wardrobe.c_civ_shirt,White shirt,قميص أبيض
+wardrobe.c_civ_blazer,Check jacket,جاكيت كاروهات
+wardrobe.c_civ_track,Black jacket,جاكيت أسود
+wardrobe.c_civ_safari,Green shirt,قميص زيتي
+wardrobe.c_civ_blue,Blue shirt,قميص سماوي
 wardrobe.c_arid,Arid camo,مموه جاف
 wardrobe.c_jungle,Jungle camo,مموه غابات
 wardrobe.c_slate,Slate camo,مموه رصاصي

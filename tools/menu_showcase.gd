@@ -107,6 +107,13 @@ func _run() -> void:
 			await get_tree().create_timer(0.8).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_%s.png" % t))
+		# A civilian body tried on (Outfits.BODIES).
+		menu._show_shop("civilian")
+		await get_tree().create_timer(0.3).timeout
+		(menu._wardrobe as ShopScreen)._choose("body_blazer")
+		await get_tree().create_timer(1.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_body_tried.png"))
 		menu._show_shop("chutes")
 		await get_tree().create_timer(0.3).timeout
 		(menu._wardrobe as ShopScreen)._choose("chute_sunset")

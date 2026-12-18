@@ -57,12 +57,23 @@ const OUTFIT_TINTS := [Color.WHITE, Color(1.25, 1.15, 0.88), Color(0.45, 0.45, 0
 const OUTFIT_SWATCH := [Color("5f6244"), Color("8a7d55"), Color("2a2b2c"), Color("b3a079"), Color("5b5e60"), Color("4b6340")]
 
 
+## Whether a surface's material (by its name in the file) is NIMR's own. Everything else under
+## him (the holster and the pistol on the thigh, the guns on the back: SoldierModel's carry mounts
+## hang off his skeleton; his gear keeps its own override) is left as it is: dressed as a NIMR part
+## of no name, the holster and the pistol came out a flat white (the owner's v28 picture, Dec 17,
+## a white patch on the thigh, after any change of team, kit or outfit).
+static func _own(name: String) -> bool:
+	return name == ATLAS_NAME or name.begins_with("Mark_")
+
+
 ## Dresses NIMR under `node` with the cloth tinted `tint` (white: its own olive).
 static func set_tint(node: Node3D, tint: Color) -> void:
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
+			if not _own(name):
+				continue
 			if name == ATLAS_NAME:
 				mi.set_surface_override_material(s, atlas_material())
 				var c := _rgb(tint)
@@ -85,7 +96,9 @@ static func set_team(node: Node3D, team: int) -> void:
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
-			mi.set_surface_override_material(s, material(String(src.resource_name) if src else "", team))
+			var name := String(src.resource_name) if src else ""
+			if _own(name):
+				mi.set_surface_override_material(s, material(name, team))
 	_atlas_own(node, team, 2, 2)
 
 
@@ -96,8 +109,24 @@ static func _atlas_own(node: Node3D, team: int, helmet: int, vest: int) -> void:
 	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
 		return
 	body.set_instance_shader_parameter("team", float(team) if team == 0 or team == 1 else -1.0)
-	body.set_instance_shader_parameter("kit", Vector4(helmet, vest, 0.0, 0.0))
+	body.set_instance_shader_parameter("kit", Vector4(helmet, vest, 1.0 if node.get_meta("civ", false) else 0.0, 0.0))
 	body.set_instance_shader_parameter("cloth_tint", Vector4.ONE)
+
+
+## In civilian clothes (`on`, SoldierModel._wear_civilian): only the helmet, the vest and its
+## pouches drawn of him (his shirt, trousers, head, gloves and boots folded away in the atlas
+## shader; the eyes and the glasses not drawn), the civilian body under them.
+static func set_civilian(node: Node3D, on: bool) -> void:
+	node.set_meta("civ", on)
+	var body := node.find_child("NimrBody", true, false) as MeshInstance3D
+	if body and body.mesh and body.mesh.get_surface_count() == 1:
+		var k: Variant = body.get_instance_shader_parameter("kit")
+		var kit: Vector4 = k if k is Vector4 else Vector4(2.0, 2.0, 0.0, 0.0)
+		kit.z = 1.0 if on else 0.0
+		body.set_instance_shader_parameter("kit", kit)
+	var detail := node.find_child("NimrDetail", true, false) as GeometryInstance3D
+	if detail:
+		detail.visible = not on
 
 
 ## The kit worn shown by its level (the owner: "the helmet, the vest and the backpack in three
@@ -150,6 +179,8 @@ static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
+			if not _own(name):
+				continue
 			var base := material(name, team)
 			if name == ATLAS_NAME:
 				mi.set_surface_override_material(s, base)
