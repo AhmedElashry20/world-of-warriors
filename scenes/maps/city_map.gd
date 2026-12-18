@@ -8818,20 +8818,43 @@ func _on_a_way_in(p: Vector3) -> bool:
 
 
 ## The street point to join the graph at from `p`: the nearest one reached without walking through
-## a building (the nearest of all can be behind a wall), among the ENTRY_TRIES nearest; -1 if none.
+## a building (the nearest of all can be behind a wall), among the ENTRY_TRIES nearest within
+## ENTRY_REACH; -1 if none. Out past ENTRY_REACH from every point (open desert, far from the
+## streets) the nearest, unchecked: no wall to look for that far out, and the checks cost.
 const ENTRY_TRIES := 8
+## (A walk is checked every half metre: a bot dropped 800 m out in the desert checked nine 800 m
+## walks, about 4 ms here and 30 on a phone, a stutter each time; the answer then was the nearest
+## point anyway.)
+const ENTRY_REACH := 60.0
 func _entry(p: Vector3) -> int:
 	var nearest := _graph.get_closest_point(p)
-	if clear_walk(p, _graph.get_point_position(nearest)):
+	var nearest_at := _graph.get_point_position(nearest)
+	if nearest_at.distance_to(p) > ENTRY_REACH or clear_walk(p, nearest_at):
 		return nearest
 	# (Only the points in use: those cut off from the main network are disabled, and one picked
 	# here left Cairo's route across the district empty.)
-	var ids := Array(_graph.get_point_ids()).filter(func(id: int) -> bool: return not _graph.is_point_disabled(id))
-	ids.sort_custom(func(x: int, y: int) -> bool:
-		return _graph.get_point_position(x).distance_squared_to(p) < _graph.get_point_position(y).distance_squared_to(p))
-	for i in mini(ENTRY_TRIES, ids.size()):
-		if clear_walk(p, _graph.get_point_position(ids[i])):
-			return ids[i]
+	# (One pass keeping the nearest few, not a sort of every point: sorting the bots' 2,300-point
+	# graph with a script comparison took several ms a call here.)
+	var near_ids := PackedInt64Array()
+	var near_d := PackedFloat32Array()
+	var reach2 := ENTRY_REACH * ENTRY_REACH
+	for id: int in _graph.get_point_ids():
+		if _graph.is_point_disabled(id):
+			continue
+		var d := _graph.get_point_position(id).distance_squared_to(p)
+		if d > reach2 or (near_d.size() == ENTRY_TRIES and d >= near_d[ENTRY_TRIES - 1]):
+			continue
+		var at := near_d.size()
+		while at > 0 and near_d[at - 1] > d:
+			at -= 1
+		near_ids.insert(at, id)
+		near_d.insert(at, d)
+		if near_d.size() > ENTRY_TRIES:
+			near_ids.resize(ENTRY_TRIES)
+			near_d.resize(ENTRY_TRIES)
+	for id in near_ids:
+		if clear_walk(p, _graph.get_point_position(id)):
+			return id
 	return -1
 
 
