@@ -28,6 +28,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
           echo "GODOT=$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
           git worktree add "$RUNNER_TEMP/before" origin/main
+          # Unreal data contains CSV files that are not Godot translations; keep both import scans out.
+          touch unreal/.gdignore "$RUNNER_TEMP/before/unreal/.gdignore"
           mkdir -p "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after"
       - name: Import both trees
         run: |

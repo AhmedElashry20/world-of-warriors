@@ -64,3 +64,32 @@ func test_the_same_flight_everywhere() -> void:
 		var at := k * 3.1
 		check(g.position_at(at).is_equal_approx(f.position_at(at)), "placed alike %.1f s after release" % at)
 	check(not FalconSim.from_array([1, 2]).alive, "a bad message makes no bird")
+
+
+## Each release draws a new bird from parts made once: its cry, its materials and its meshes (made
+## anew each time, a release took 6 to 12 ms of the server's tick in Baghdad). Two birds share them.
+func test_a_new_bird_reuses_the_first_ones_parts() -> void:
+	var a := FalconModel.new(_bird(Vector3.ZERO, Vector3(40, 0, 0)))
+	var t0 := Time.get_ticks_usec()
+	var b := FalconModel.new(_bird(Vector3.ZERO, Vector3(-40, 0, 0)))
+	var spent := Time.get_ticks_usec() - t0
+	var cry_a: AudioStream = null
+	var cry_b: AudioStream = null
+	for n in a.get_children():
+		if n is AudioStreamPlayer3D:
+			cry_a = (n as AudioStreamPlayer3D).stream
+	for n in b.get_children():
+		if n is AudioStreamPlayer3D:
+			cry_b = (n as AudioStreamPlayer3D).stream
+	check(cry_a != null and cry_a == cry_b, "one cry for both")
+	var meshes_a := a.find_children("*", "MeshInstance3D", true, false)
+	var meshes_b := b.find_children("*", "MeshInstance3D", true, false)
+	var same := meshes_a.size() == meshes_b.size() and meshes_a.size() > 0
+	for i in mini(meshes_a.size(), meshes_b.size()):
+		var ma := meshes_a[i] as MeshInstance3D
+		var mb := meshes_b[i] as MeshInstance3D
+		same = same and ma.mesh == mb.mesh and ma.material_override == mb.material_override
+	check(same, "the same meshes and materials (%d parts)" % meshes_a.size())
+	check(spent < 3000, "the second made in %d us (under 3 ms)" % spent)
+	a.free()
+	b.free()

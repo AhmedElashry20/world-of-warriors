@@ -84,7 +84,28 @@ static func hit_player(o: Vector3, d: Vector3, feet: Vector3, crouching: bool, m
 
 ## Nearest hit on a player at `feet` in a stance (FpsMovement.STAND/CROUCH/PRONE), facing `yaw`
 ## (prone lies that way), leaning `lean` (-1..1).
+## Every part of a body that can be hit, in any stance and lean, lies within POSE_BOUND m of its
+## middle, POSE_MIDDLE over its feet (the furthest: a lying body's back, 1.3 m).
+const POSE_MIDDLE := 0.85
+const POSE_BOUND := 1.5
+
+
+## Whether the unit ray from `o` along `d`, within `max_dist`, passes within POSE_BOUND of a body
+## standing at `feet` (else it misses it in any pose). (Dec 18: a shot tried every body in the
+## match in full, 0.16 ms a shot; nearly all are nowhere near the line.)
+static func near_pose(o: Vector3, d: Vector3, feet: Vector3, max_dist: float) -> bool:
+	var c := feet + Vector3(0.0, POSE_MIDDLE, 0.0)
+	var t := clampf((c - o).dot(d), 0.0, max_dist)
+	return (o + d * t).distance_squared_to(c) <= POSE_BOUND * POSE_BOUND
+
+
 static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: float, lean: float, max_dist: float) -> Dictionary:
+	if not near_pose(o, d, feet, max_dist):
+		return {}
+	return hit_pose_full(o, d, feet, stance, yaw, lean, max_dist)
+
+
+static func hit_pose_full(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: float, lean: float, max_dist: float) -> Dictionary:
 	var head_c: Vector3
 	var bottom: Vector3
 	var top: Vector3

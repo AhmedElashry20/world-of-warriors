@@ -869,3 +869,36 @@ func test_pellet_pattern() -> void:
 	rng.seed = 78
 	var c := WeaponSim.pellet_pattern(8, spread, rng)
 	check(c[1].distance_to(a[1]) > 1e-4, "another shot, the ring turned another way")
+
+
+func test_a_ray_far_from_a_body_is_turned_away_without_changing_a_hit() -> void:
+	# The quick test may only skip rays that miss: over many rays aimed round bodies in every
+	# stance, turn and lean, the hits (and their parts) are the same with it as without.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1812
+	var hits := 0
+	var differ := 0
+	var skipped := 0
+	for i in 4000:
+		var feet := Vector3(rng.randf_range(-5, 5), rng.randf_range(-1, 1), rng.randf_range(-5, 5))
+		var stance := rng.randi_range(0, 3)
+		var yaw := rng.randf_range(-PI, PI)
+		var lean := rng.randf_range(-1.0, 1.0)
+		var wide := 1.6 if i % 2 == 0 else 0.35
+		var aim := feet + Vector3(rng.randf_range(-wide, wide), rng.randf_range(-0.6, 2.2) if i % 2 == 0 else rng.randf_range(0.1, 1.7), rng.randf_range(-wide, wide))
+		var o := aim + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.3), rng.randf_range(-1, 1)).normalized() * rng.randf_range(2.0, 60.0)
+		var d := (aim - o).normalized()
+		var max_d := maxf(o.distance_to(aim) + rng.randf_range(-3.0, 20.0), 0.5)
+		var full := Hitscan.hit_pose_full(o, d, feet, stance, yaw, lean, max_d)
+		var quick := Hitscan.hit_pose(o, d, feet, stance, yaw, lean, max_d)
+		if not full.is_empty():
+			hits += 1
+		if not Hitscan.near_pose(o, d, feet, max_d):
+			skipped += 1
+		if full != quick:
+			differ += 1
+	check_eq(differ, 0, "every hit the same with the quick test (%d hits of 4000 rays)" % hits)
+	check(hits > 800 and skipped > 200, "both hits and skipped rays were tried (%d hits, %d skipped)" % [hits, skipped])
+	check(not Hitscan.near_pose(Vector3(0, 1.5, 0), Vector3(1, 0, 0), Vector3(0, 0, 30), 200.0), "a body 30 m beside the line is skipped")
+	check(not Hitscan.near_pose(Vector3(0, 1.5, 0), Vector3(1, 0, 0), Vector3(40, 0, 0), 20.0), "a body past the reach is skipped")
+	check(Hitscan.near_pose(Vector3(0, 1.5, 0), Vector3(1, 0, 0), Vector3(40, 0, 0.5), 100.0), "a body on the line is tried")

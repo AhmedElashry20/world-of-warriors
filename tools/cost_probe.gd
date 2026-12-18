@@ -40,6 +40,9 @@ func _run() -> void:
 	var wall0 := Time.get_ticks_usec()
 	var phys0 := Engine.get_physics_frames()
 	var ours0 := int(r.get("server_tick_usec")) if r.get("server_tick_usec") != null else 0
+	if r.get("server_tick_worst_usec") != null:
+		r.set("server_tick_worst_usec", 0)
+		r.set("server_ticks_over_16ms", 0)
 	var frames := 0
 	var t := 0.0
 	var cpu0 := _cpu_ticks()
@@ -68,6 +71,8 @@ func _run() -> void:
 	var steps := maxi(Engine.get_physics_frames() - phys0, 1)
 	_say("COST clock: %.1f s of game in %.1f s of the wall's (%d physics steps, %.1f a second of the wall's; the range's own tick %.2f ms a step)" % [
 		t, wall, steps, steps / wall, (int(r.get("server_tick_usec")) - ours0) / 1000.0 / steps if r.get("server_tick_usec") != null else 0.0])
+	if r.get("server_tick_worst_usec") != null:
+		_say("COST worst server tick %.1f ms; %d ticks over 16 ms" % [int(r.get("server_tick_worst_usec")) / 1000.0, int(r.get("server_ticks_over_16ms"))])
 	var ticks := maxi(int(r.cost.get("ticks", 1)), 1)
 	var parts := []
 	for k: String in r.cost:
