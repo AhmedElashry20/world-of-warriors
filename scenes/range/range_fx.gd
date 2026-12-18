@@ -419,8 +419,31 @@ func warm_up(cam: Camera3D) -> void:
 	# Holes must actually be drawn once; hide them a few frames later.
 	for i in _hole_i:
 		_holes[i].scale = Vector3.ONE * 0.05
+	# A falcon too, tiny: its own materials (two-sided wings) were first drawn at the first bot's
+	# release mid-fight, a phone's shader compile then.
+	var bird := FalconModel.new()
+	add_child(bird)
+	bird.global_position = at
+	bird.scale = Vector3.ONE * 0.05
+	# The three grenades' bodies and a smoke puff, tiny: first drawn at the first throw otherwise.
+	var shown: Array[Node3D] = [bird]
+	for kind in ["frag", "smoke", "flash"]:
+		var g := GrenadeModel.build_kind(self, kind)
+		g.global_position = at
+		g.scale = Vector3.ONE * 0.05
+		shown.append(g)
+	var puff := MeshInstance3D.new()
+	puff.mesh = SmokeCloud.puff_mesh()
+	puff.material_override = SmokeCloud.puff_material()
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(puff)
+	puff.global_position = at
+	puff.scale = Vector3.ONE * 0.05
+	shown.append(puff)
 	for i in 3:
 		await get_tree().process_frame
+	for s in shown:
+		s.queue_free()
 	mark.visible = false
 	mark.scale = Vector3.ONE
 	for h in _holes:
