@@ -344,6 +344,7 @@ var outfit := {}
 ## material, outfit material or null].
 var _dressable: Array = []
 const OUTFIT_SHADER := preload("res://scenes/range/outfit.gdshader")
+const CITY_UNIFORM := preload("res://scenes/range/city_uniform.gd")
 
 
 ## A soldier's manner from a seed (his peer id: the same on every machine, so everyone sees him the
@@ -714,6 +715,8 @@ func _dress_outfit() -> void:
 			d[4] = sm
 		Outfits.apply(d[4], worn, part == "body")
 		mi.set_surface_override_material(d[1], d[4])
+	if nimr:
+		CITY_UNIFORM.apply(nimr, outfit, Outfits.city, team)
 
 
 func _albedo(part: String) -> Texture2D:

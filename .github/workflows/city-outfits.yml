@@ -1,0 +1,56 @@
+name: City outfits board comparison
+on:
+  push:
+    branches: [chatgpt/city-outfits]
+    paths:
+      - '.github/workflows/city-outfits.yml'
+      - 'scenes/range/city_uniform.gd'
+      - 'scenes/range/nimr_atlas.gdshader'
+      - 'scenes/range/soldier_model.gd'
+      - 'tests/unit/test_city_uniform.gd'
+permissions:
+  contents: read
+jobs:
+  board:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+      - name: Prepare editor and the main baseline
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+          git worktree add "$RUNNER_TEMP/before" origin/main
+          # Unreal data contains CSV files that are not Godot translations; keep both import scans out.
+          touch unreal/.gdignore "$RUNNER_TEMP/before/unreal/.gdignore"
+          mkdir -p "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after"
+      - name: Import both trees
+        run: |
+          "$GODOT" --headless --path "$RUNNER_TEMP/before" --import > "$RUNNER_TEMP/import-before.log" 2>&1
+          "$GODOT" --headless --path . --import > "$RUNNER_TEMP/import-after.log" 2>&1
+      - name: Render the same boarding view in three cities
+        run: |
+          export LIBGL_ALWAYS_SOFTWARE=1
+          for city in riyadh cairo damascus; do
+            mkdir -p "$RUNNER_TEMP/shots/before/$city" "$RUNNER_TEMP/shots/after/$city"
+            timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --path "$RUNNER_TEMP/before" --resolution 1280x720 -- --wow-board-shots="$RUNNER_TEMP/shots/before/$city,$city" 2>&1 | tee "$RUNNER_TEMP/shots/before/$city.log"
+            timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --path . --resolution 1280x720 -- --wow-board-shots="$RUNNER_TEMP/shots/after/$city,$city" 2>&1 | tee "$RUNNER_TEMP/shots/after/$city.log"
+            grep -q 'BOARD DONE' "$RUNNER_TEMP/shots/before/$city.log"
+            grep -q 'BOARD DONE' "$RUNNER_TEMP/shots/after/$city.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: city-outfits-board
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/import-before.log
+            ${{ runner.temp }}/import-after.log
+          retention-days: 7
