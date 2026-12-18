@@ -411,34 +411,6 @@ func _fill_gold() -> void:
 	_title.text = tr("shop.tab_gold")
 	_note.text = tr("shop.gold_note")
 	_note.visible = true
-	# Stars earned in play, traded for elite.
-	var ex: Array = Shop.catalog()["exchanges"]
-	if ex.size() > 0:
-		var head := UIKit.label("shop.head_exchange", &"Caption")
-		head.modulate.a = 0.75
-		_list.add_child(head)
-	for k in ex.size():
-		var panel := UIKit.panel()
-		var row := UIKit.hbox(10)
-		panel.add_child(row)
-		var l := UIKit.label(Loc.fmt("shop.exchange", {"stars": int(ex[k]["stars"]), "n": int(ex[k]["gold"])}), &"Body", false)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var kk := k
-		var b := UIKit.button("shop.trade", func() -> void:
-			if GameState.shop_exchange(kk):
-				_open("gold")
-				_note.text = tr("shop.traded")
-			else:
-				_note.text = tr("shop.no_stars")
-			_note.visible = true, &"Small")
-		b.disabled = GameState.shop_stars() < int(ex[k]["stars"])
-		b.custom_minimum_size.x = 110
-		row.add_child(b)
-		_list.add_child(panel)
-	var head2 := UIKit.label("shop.head_packs", &"Caption")
-	head2.modulate.a = 0.75
-	_list.add_child(head2)
 	for pack: Dictionary in Shop.catalog()["gold_packs"]:
 		var panel := UIKit.panel()
 		var row := UIKit.hbox(10)

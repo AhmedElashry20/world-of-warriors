@@ -119,8 +119,7 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_gun_tried.png"))
-		GameState.challenges_state()["stars"] = 5400
-		GameState.shop_exchange(2)
+		GameState.shop_state()["gold"] = 540
 		Shop.add_pass_xp(GameState.shop_state(), 2400)
 		menu._show_shop("military")
 		var screen := menu._wardrobe as ShopScreen

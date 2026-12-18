@@ -1,5 +1,5 @@
 {
-	"_about": "The store and the season pass (core/shop.gd). Cosmetics only, never power. Everything is priced in gold, shown as elite (نخبة): bought only through Billing, which is not connected yet (Billing.available() is false), or traded for the warrior stars earned in play (challenges, matches) at the exchanges' rates. grant: what an item unlocks, slot:choice (Outfits) or set:name (every piece of Outfits.SETS[name]); gun:paint is the weapon's paint (Outfits.GUNS), chute:paint the parachute's (Outfits.CHUTES). tab: the store's side, civilian, military, weapons or chutes. A choice granted by any item or pass reward is locked until owned; every other choice stays free.",
+	"_about": "The store and the season pass (core/shop.gd). Cosmetics only, never power. Everything is priced in gold, shown as elite (نخبة): bought only through Billing, which is not connected yet (Billing.available() is false). The warrior stars earned in play (challenges, matches) are not traded for it (the owner, Dec 18). grant: what an item unlocks, slot:choice (Outfits) or set:name (every piece of Outfits.SETS[name]); gun:paint is the weapon's paint (Outfits.GUNS), chute:paint the parachute's (Outfits.CHUTES). tab: the store's side, civilian, military, weapons or chutes. A choice granted by any item or pass reward is locked until owned; every other choice stays free.",
 	"items": [
 		{"id": "set_falcon", "grant": "set:falcon", "tab": "military", "gold": 300},
 		{"id": "set_midnight_ops", "grant": "set:midnight_ops", "tab": "military", "gold": 360},
@@ -76,11 +76,6 @@
 		{"sku": "gold_300", "gold": 300},
 		{"sku": "gold_1000", "gold": 1000},
 		{"sku": "gold_2500", "gold": 2500}
-	],
-	"exchanges": [
-		{"stars": 500, "gold": 50},
-		{"stars": 2000, "gold": 200},
-		{"stars": 5000, "gold": 500}
 	],
 	"season": {
 		"id": "s1",

@@ -32,12 +32,8 @@ func test_paints_are_locked_until_owned() -> void:
 	check(Shop.can_wear(s, "gun", "default"), "the gun as it comes is free")
 	var wallet := {"stars": 10000}
 	check(not Shop.buy(s, wallet, "gun_desert"), "stars alone buy nothing: the store sells for elite")
-	check(Shop.exchange(s, wallet, 0), "stars traded for elite")
-	check_eq(int(wallet["stars"]), 10000 - 500, "at the first rate's stars")
-	check_eq(int(s["gold"]), 50, "for its elite")
-	check(Shop.exchange(s, wallet, 1), "and again")
-	check(not Shop.exchange(s, {"stars": 10}, 0), "short of stars: nothing traded")
-	check(not Shop.exchange(s, wallet, 99), "an unknown rate: nothing traded")
+	check(not Shop.catalog().has("exchanges"), "stars are never traded for elite (the owner, Dec 18)")
+	s["gold"] = 250
 	var had := int(s["gold"])
 	check(Shop.buy(s, wallet, "gun_desert"), "a paint bought with elite")
 	check(Shop.can_wear(s, "gun", "g_desert"), "and worn then")

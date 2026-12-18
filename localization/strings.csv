@@ -1159,14 +1159,14 @@ shop.claim_all,Take all ({n}),خد الكل ({n})
 shop.reward_stars,+{n} stars,+{n} نجمة
 shop.reward_gold,+{n} elite,+{n} نخبة
 shop.gold_soon,Buying elite: coming soon,شراء النخبة: قريباً
-shop.gold_note,"Elite buys everything in the store, for looks only: no power in play. Trade your stars for it now; real purchases are not open yet.",كل حاجة في المتجر بالنخبة، وللشكل بس من غير أي قوة في اللعب. بدّل نجومك بنخبة دلوقتي، والشراء الحقيقي لسه مش متاح.
+shop.gold_note,"Elite buys everything in the store, for looks only: no power in play. Buying it opens soon.",كل حاجة في المتجر بالنخبة، وللشكل بس من غير أي قوة في اللعب. شراء النخبة هيفتح قريب.
 shop.pack,{n} elite,{n} نخبة
 shop.soon,Soon,قريباً
 shop.locked_pass,Pass {tier},التذكرة {tier}
 shop.with_set,Comes with an outfit,ييجي مع طقم
 shop.match_stars,+{n} stars,+{n} نجمة
 shop.tier_up,New pass level,مستوى جديد في التذكرة
-shop.earn,"Earn stars from daily and weekly challenges and every match, and trade them for elite.",اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش، وبدّلها بنخبة.
+shop.earn,Earn stars from daily and weekly challenges and every match.,اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش.
 shop.piece,{piece}: {slot},{slot} بلون {piece}
 billing.unavailable,Purchases are not open yet,الشراء مش متاح دلوقتي
 challenges.hours,%d h %d min,%d ساعة و%d دقيقة
@@ -1525,11 +1525,6 @@ wardrobe.set_arid_scout,Arid scout,كشاف الصحراء
 wardrobe.set_jungle_raider,Jungle raider,مغير الغابات
 wardrobe.set_slate_ops,Slate ops,عمليات رصاصية
 shop.tab_chutes,Parachutes,أشكال البراشوت
-shop.head_exchange,Trade stars,بدّل نجومك
-shop.head_packs,Buy elite,اشتري نخبة
-shop.exchange,{stars} stars → {n} elite,{stars} نجمة ← {n} نخبة
-shop.trade,Trade,بدّل
-shop.traded,Traded,اتبدّلت
 wardrobe.slot_chute,Parachute,البراشوت
 wardrobe.c_c_night,Night,ليلي
 wardrobe.c_c_desert,Desert,صحراوي
