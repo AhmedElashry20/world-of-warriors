@@ -7614,9 +7614,13 @@ func _remote_reload_sounds() -> void:
 		var p: NetPlayer = players[id]
 		if p == local_player:
 			continue
+		# (The distance first: it rules out most of a big match before its weapon is looked at.)
+		if p.global_position.distance_squared_to(me) > reach * reach or not p.alive:
+			if not _remote_rl.is_empty():
+				_remote_rl.erase(id)
+			continue
 		var w := p.weapon
-		if not p.alive or w == null or w.data.reload_per_round or not w.is_reloading() \
-				or p.global_position.distance_squared_to(me) > reach * reach:
+		if w == null or w.data.reload_per_round or not w.is_reloading():
 			_remote_rl.erase(id)
 			continue
 		var s: Array = _remote_rl.get(id, [])
@@ -7660,12 +7664,21 @@ func shout(id: int, key: String, at: Vector3) -> bool:
 
 ## The others' reloads as they start (their weapon's state, as their hands show it).
 var _reload_seen := {}
-func _others_shouts() -> void:
+## (Looked at SHOUTS_EVERY seconds apart, not every frame: a reload lasts seconds, and going over
+## all 60 players each frame was 0.23 ms of the frame here, a millisecond or so on a phone.)
+const SHOUTS_EVERY := 0.1
+var _shouts_wait := 0.0
+func _others_shouts(dt := SHOUTS_EVERY) -> void:
+	_shouts_wait -= dt
+	if _shouts_wait > 0.0:
+		return
+	_shouts_wait = SHOUTS_EVERY
 	for id: int in players:
 		var p: NetPlayer = players[id]
 		if p == local_player or p == null:
 			continue
-		var r := p.alive and p.weapon != null and p.weapon.is_reloading()
+		var w := p.weapon if p.alive else null
+		var r := w != null and w.is_reloading()
 		if r and not bool(_reload_seen.get(id, false)):
 			shout(id, VoiceLines.RELOADING, p.global_position)
 		_reload_seen[id] = r
@@ -7811,7 +7824,7 @@ func _process_timed(dt: float) -> void:
 		_fly_rockets(dt)
 	if not is_server_only():
 		_note_revivers()
-		_others_shouts()
+		_others_shouts(dt)
 		_pickups_look -= dt
 		if _pickups_look <= 0.0:
 			_pickups_look = 0.3
