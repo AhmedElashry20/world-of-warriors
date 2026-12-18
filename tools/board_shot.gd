@@ -85,9 +85,13 @@ func _run() -> void:
 		for f in 11:
 			await get_tree().process_frame
 			_walk(1.0 / 60.0)
+	# Wall time stays meaningful with --fixed-fps (used for identical poses in comparisons).
+	var started := Time.get_ticks_usec()
 	for f in 90:
 		await get_tree().process_frame
 		_walk(get_process_delta_time())
+	var elapsed := Time.get_ticks_usec() - started
+	print("BOARD wall fps=%.2f ms=%.2f frames=90" % [90000000.0 / maxf(1, elapsed), elapsed / 90000.0])
 	for shot: String in ["behind", "side"]:
 		if shot == "behind":
 			_cam.position = Vector3(0.9, 1.9, 4.2)
