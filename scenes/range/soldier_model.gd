@@ -407,6 +407,10 @@ func _ready() -> void:
 	set_process(_anim_lod)
 	if armed:
 		_build_rifle_and_ik(avatar)
+		# (A paint chosen before the guns were made.)
+		if String(outfit.get("gun", "default")) != "default":
+			_gun_paint = ""
+			_paint_guns()
 	# (perf_off "nimr": the Rocketbox body, for measuring what NIMR costs.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	if armed and NIMR and not (settings and "nimr" in settings.perf_off):
@@ -652,6 +656,7 @@ func set_team(t: int) -> void:
 ## him (team < 0).
 func set_outfit(o: Dictionary) -> void:
 	outfit = Outfits.clean(o)
+	_paint_guns()
 	if nimr:
 		# (Back to the team's colours and the kit first: a choice set back to "default".)
 		if _kit[0] < 0:
@@ -659,6 +664,26 @@ func set_outfit(o: Dictionary) -> void:
 		else:
 			NimrModel.set_kit(nimr, team, _kit[0], _kit[1])
 	_dress_outfit()
+
+
+## The weapon's paint (Outfits "gun", GunPaint) on the guns in the hands and those carried; a
+## soldier never painted (most bots) is left alone.
+var _gun_paint := "default"
+func _paint_guns() -> void:
+	var p := String(outfit.get("gun", "default"))
+	if p == _gun_paint:
+		return
+	_gun_paint = p
+	GunPaint.apply(_rifle, p)
+	GunPaint.apply(_pistol, p)
+	for m: Node in _carry_mounts.values():
+		GunPaint.apply(m, p)
+
+
+## A gun built after the paint was chosen.
+func _paint_gun(n: Node) -> void:
+	if _gun_paint != "default":
+		GunPaint.apply(n, _gun_paint)
 
 
 func _dress_outfit() -> void:
@@ -843,11 +868,13 @@ func set_model(model: String, scoped: bool, pistol := false) -> void:
 	if key != "" and not _long_guns.has(key):
 		_long_guns[key] = _long_gun(model, scoped)
 		cap_gear(_long_guns[key]["node"], Quality.gear_far(Settings.graphics))
+		_paint_gun(_long_guns[key]["node"])
 	if short != _list_pistol:
 		_list_pistol = short
 		if short != "" and not _short_guns.has(short):
 			_short_guns[short] = _short_gun(short)
 			cap_gear(_short_guns[short]["node"], Quality.gear_far(Settings.graphics))
+			_paint_gun(_short_guns[short]["node"])
 		# A pistol from the list is held as the pistol is (or no longer is).
 		if not _dropped and not _empty_handed:
 			_apply_hold()
@@ -994,6 +1021,7 @@ func _carry(place: String, data: WeaponData) -> void:
 	gun.reparent(_carry_mounts[place], false)
 	gun.transform = at_rest
 	built[key] = gun
+	_paint_gun(gun)
 	# Seen from the eyes the own body is drawn only into the shadows (NetPlayer): what is put on
 	# it then is drawn so too, at once (a pistol in its holster showed under the eyes otherwise,
 	# until the body's next look over its parts).

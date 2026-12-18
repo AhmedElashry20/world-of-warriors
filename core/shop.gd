@@ -17,6 +17,8 @@ extends RefCounted
 
 const DATA := "res://data/shop.json"
 const TRACKS := ["free", "paid"]
+## The store's three sides (the owner, Dec 18): civilian clothes, military clothes, the weapon's paint.
+const SIDES := ["civilian", "military", "weapons"]
 const MAX_PRICE := 100000
 ## Transaction ids kept (newest last): a match's or a purchase's, so a repeat never pays twice.
 const MAX_TXNS := 128
@@ -80,7 +82,10 @@ static func parse(d: Variant) -> Dictionary:
 		# One price, in one coin.
 		if (stars > 0) == (gold > 0) or stars > MAX_PRICE or gold > MAX_PRICE or stars < 0 or gold < 0:
 			continue
-		var item := {"id": id, "grant": g, "stars": stars, "gold": gold, "tab": String((e as Dictionary).get("tab", "pieces"))}
+		var tab := String((e as Dictionary).get("tab", ""))
+		if not tab in SIDES:
+			tab = "weapons" if g.begins_with("gun:") else "military"
+		var item := {"id": id, "grant": g, "stars": stars, "gold": gold, "tab": tab}
 		(out["items"] as Array).append(item)
 		out["by_id"][id] = item
 	var packs: Variant = dd.get("gold_packs", [])

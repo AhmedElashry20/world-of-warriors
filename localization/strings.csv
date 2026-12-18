@@ -1486,3 +1486,41 @@ lan.room_line,{what} · {n} players · {name},{what} · {n} لاعب · {name}
 lan.other_version,Different version,نسخة مختلفة
 lan.open,Room open · your address {ip} · waiting for your friend,الأوضة مفتوحة · عنوانك {ip} · مستني صاحبك
 lan.open_no_ip,Room open · waiting for your friend,الأوضة مفتوحة · مستني صاحبك
+shop.tab_civilian,Civilian,مدني
+shop.tab_military,Military,عسكري
+shop.tab_weapons,Weapon looks,أشكال السلاح
+shop.head_sets,Whole outfits,أطقم كاملة
+shop.head_pieces,Pieces,قطع
+wardrobe.slot_gun,Weapon paint,لون السلاح
+wardrobe.c_linen,Linen,كتان
+wardrobe.c_denim,Denim,جينز فاتح
+wardrobe.c_ash,Ash grey,رمادي فاتح
+wardrobe.c_rust,Rust,صدأ
+wardrobe.c_teal,Teal,فيروزي
+wardrobe.c_plum,Plum,برقوقي
+wardrobe.c_arid,Arid camo,مموه جاف
+wardrobe.c_jungle,Jungle camo,مموه غابات
+wardrobe.c_slate,Slate camo,مموه رصاصي
+wardrobe.c_sneaker,White sneakers,كوتشي أبيض
+wardrobe.c_grey,Grey,رمادي
+wardrobe.c_g_black,Matte black,أسود مطفي
+wardrobe.c_g_desert,Desert,صحراوي
+wardrobe.c_g_olive,Olive,زيتي
+wardrobe.c_g_urban,Urban grey,رمادي مدني
+wardrobe.c_g_midnight,Midnight blue,كحلي ليلي
+wardrobe.c_g_forest,Forest green,أخضر غابات
+wardrobe.c_g_crimson,Crimson,قرمزي
+wardrobe.c_g_copper,Copper,نحاسي
+wardrobe.c_g_ice,Ice,ثلجي
+wardrobe.c_g_white,Arctic white,أبيض قطبي
+wardrobe.c_g_royal,Royal purple,بنفسجي ملكي
+wardrobe.c_g_gold,Gold,ذهبي
+wardrobe.set_city_casual,City casual,كاجوال المدينة
+wardrobe.set_denim_day,Denim day,يوم الجينز
+wardrobe.set_souq_walker,Souq walker,جولة السوق
+wardrobe.set_teal_street,Teal street,شارع فيروزي
+wardrobe.set_night_out,Night out,سهرة
+wardrobe.set_grey_hood,Grey hood,الرمادي
+wardrobe.set_arid_scout,Arid scout,كشاف الصحراء
+wardrobe.set_jungle_raider,Jungle raider,مغير الغابات
+wardrobe.set_slate_ops,Slate ops,عمليات رصاصية

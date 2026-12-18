@@ -290,7 +290,7 @@ var _ward_slot := "top"
 
 
 ## The store (ShopScreen): as the wardrobe, over the soldier, the lobby's buttons aside while open.
-func _show_shop(first_tab := "sets") -> void:
+func _show_shop(first_tab := "military") -> void:
 	if is_instance_valid(_wardrobe):
 		_wardrobe.queue_free()
 	var root := ShopScreen.make(_stage, first_tab)
@@ -349,7 +349,7 @@ func _show_wardrobe() -> void:
 	var choices := GridContainer.new()
 	var slot_title := UIKit.label("", &"Eyebrow")
 	var icons: Array[RoundIcon] = []
-	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"]]:
+	for row: Array in [["sets", "outfit"], ["top", "shirt"], ["pants", "pants"], ["shoes", "boot"], ["head", "helmet"], ["face", "scarf"], ["gun", "gun"]]:
 		var slot: String = row[0]
 		var icon := RoundIcon.make(row[1], tr("wardrobe.slot_" + slot), func() -> void:
 			_ward_slot = slot
@@ -467,7 +467,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		b.add_child(name_l)
 		if locked:
 			_lock_badge(b, sold_by)
-			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else ("sets" if String(Shop.catalog()["by_id"].get(sold_by, {}).get("tab", "")) == "sets" else "pieces")))
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else ShopScreen.tab_of(sold_by)))
 			choices.add_child(b)
 			continue
 		b.pressed.connect(func() -> void:
@@ -484,7 +484,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 	var shop := GameState.shop_state()
 	for name: String in Outfits.SETS:
-		var o := Outfits.of_set(name)
+		var o := Outfits.with_set(Settings.outfit, name)
 		var locked := not Shop.can_wear_set(shop, name)
 		var sold_by := Shop.seller("set:" + name) if locked else ""
 		if locked and sold_by == "":
@@ -518,7 +518,7 @@ func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 		b.add_child(name_l)
 		if locked:
 			_lock_badge(b, sold_by)
-			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else "sets"))
+			b.pressed.connect(func() -> void: _show_shop("pass" if sold_by.begins_with("pass:") else ShopScreen.tab_of(sold_by)))
 			choices.add_child(b)
 			continue
 		b.pressed.connect(func() -> void:

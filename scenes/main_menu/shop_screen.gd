@@ -1,16 +1,17 @@
 class_name ShopScreen
 extends Control
 ## The store (the owner, Dec 17: "فين المتاجر اما انا هربح ازاي"): laid out as the wardrobe, the
-## soldier in the middle wearing whatever is touched, the tabs down the left (outfits, pieces, the
-## season pass, gold) and their cards on the right, with what is chosen and its price at the
-## bottom. Cosmetics only; gold cannot be bought yet (Billing).
+## soldier in the middle wearing whatever is touched, the tabs down the left (the owner, Dec 18:
+## civilian clothes, military clothes, the weapon's paint; then the season pass and gold) and their
+## cards on the right, sets over pieces, with what is chosen and its price at the bottom.
+## Cosmetics only; gold cannot be bought yet (Billing).
 
 const GOLD := Color("e0b35a")
-const TABS := [["sets", "outfit", "shop.tab_sets"], ["pieces", "shirt", "shop.tab_pieces"],
-	["pass", "star", "shop.tab_pass"], ["gold", "store", "shop.tab_gold"]]
+const TABS := [["civilian", "shirt", "shop.tab_civilian"], ["military", "helmet", "shop.tab_military"],
+	["weapons", "gun", "shop.tab_weapons"], ["pass", "star", "shop.tab_pass"], ["gold", "store", "shop.tab_gold"]]
 
 var stage: LobbyStage
-var tab := "sets"
+var tab := "military"
 var _coins: Label
 var _title: Label
 var _list: Container
@@ -24,10 +25,10 @@ var _icons: Array[RoundIcon] = []
 var _note: Label
 
 
-static func make(on_stage: LobbyStage, first_tab := "sets") -> ShopScreen:
+static func make(on_stage: LobbyStage, first_tab := "military") -> ShopScreen:
 	var s := ShopScreen.new()
 	s.stage = on_stage
-	s.tab = first_tab
+	s.tab = first_tab if first_tab in Shop.SIDES or first_tab in ["pass", "gold"] else "military"
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return s
 
@@ -143,7 +144,7 @@ func _open(t: String) -> void:
 	_note.visible = false
 	_bar.visible = false
 	match t:
-		"sets", "pieces":
+		"civilian", "military", "weapons":
 			_title.text = tr("shop.tab_" + t)
 			_fill_items(t)
 		"pass":
@@ -155,15 +156,28 @@ func _open(t: String) -> void:
 # --- Outfits and pieces --------------------------------------------------------------------------
 
 func _fill_items(t: String) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	_list.add_child(grid)
-	for item: Dictionary in Shop.catalog()["items"]:
-		if String(item["tab"]) != t:
+	# The whole outfits first, then the pieces (the weapon's paints are all pieces).
+	for sets: bool in [true, false]:
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 10)
+		for item: Dictionary in Shop.catalog()["items"]:
+			if String(item["tab"]) == t and String(item["grant"]).begins_with("set:") == sets:
+				grid.add_child(_card(item))
+		if grid.get_child_count() == 0:
+			grid.free()
 			continue
-		grid.add_child(_card(item))
+		if t != "weapons":
+			var head := UIKit.label("shop.head_sets" if sets else "shop.head_pieces", &"Caption")
+			head.modulate.a = 0.75
+			_list.add_child(head)
+		_list.add_child(grid)
+
+
+## The store's side that sells item `id` (its tab).
+static func tab_of(id: String) -> String:
+	return String((Shop.catalog()["by_id"] as Dictionary).get(id, {}).get("tab", "military"))
 
 
 ## The colours a grant shows as four bands: a piece's own four tones, an outfit's top, trousers,
@@ -259,7 +273,7 @@ func _choose(id: String) -> void:
 ## `o` with what `grant` unlocks put on.
 static func try_on(o: Dictionary, grant: String) -> Dictionary:
 	if grant.begins_with("set:"):
-		return Outfits.of_set(grant.substr(4))
+		return Outfits.with_set(o, grant.substr(4))
 	var out := o.duplicate()
 	out[grant.substr(0, grant.find(":"))] = grant.substr(grant.find(":") + 1)
 	return Outfits.clean(out)

@@ -6,7 +6,7 @@ extends RefCounted
 ## own cloth, recoloured by outfit.gdshader: nothing new to download, every choice the same
 ## size. "default" is the uniform as it comes (the grey digital camo, the boots, the helmet).
 
-const SLOTS: Array[String] = ["top", "pants", "shoes", "head", "face"]
+const SLOTS: Array[String] = ["top", "pants", "shoes", "head", "face", "gun"]
 
 ## Each choice: its name's key and four stops from dark to light (sRGB hex). Camos keep the
 ## print's contrast; plain colours squeeze it (the weave still shows).
@@ -40,6 +40,18 @@ const CLOTH := {
 	"royal": ["1a1430", "2a2150", "3c3170", "524596"],
 	"gold_sand": ["5e4a1c", "86692a", "ad8a3a", "cfae55"],
 	"ice": ["5c6670", "7f8a95", "a5afb8", "c9d1d8"],
+	# The store's civilian clothes (the owner, Dec 18: "لبس ... مدني"): plain colours over the same
+	# cut, a linen shirt, a denim or ash jacket, rust, teal and plum.
+	"linen": ["8a8170", "b2a993", "d2cab4", "e8e2d0"],
+	"denim": ["223450", "34507a", "4d6d9a", "6d8bb4"],
+	"ash": ["4a4c4f", "686b6f", "8b8e92", "adb0b4"],
+	"rust": ["3e1c10", "62301b", "86472a", "a6603c"],
+	"teal": ["0f2e30", "184749", "236264", "347f80"],
+	"plum": ["24142a", "3a2042", "52305c", "6b4476"],
+	# And three more camos for the military side.
+	"arid": ["6e5a3c", "8c7552", "a9916c", "c2ab86"],
+	"jungle": ["18200e", "2a3818", "3f5226", "5a6d3a"],
+	"slate": ["24282e", "363c44", "4c535d", "666e79"],
 }
 const BOOTS := {
 	"default": [],
@@ -49,6 +61,8 @@ const BOOTS := {
 	"olive": ["15170f", "2e321f", "454b2f", "5b6240"],
 	"suede": ["4a3a26", "6e5838", "927652", "b2966f"],
 	"midnight": ["080b14", "111726", "1c2438", "2b354d"],
+	"sneaker": ["8d8f92", "b4b6b8", "d6d7d8", "eeeeee"],
+	"grey": ["2a2b2d", "45474a", "62656a", "808388"],
 }
 const HELMETS := {
 	"default": [],
@@ -63,7 +77,33 @@ const HELMETS := {
 	"forest": ["14200f", "1f3318", "2f4a24", "446334"],
 	"crimson": ["2e0c0e", "4a1317", "681d22", "86292f"],
 	"gold_sand": ["5e4a1c", "86692a", "ad8a3a", "cfae55"],
+	"ash": ["4a4c4f", "686b6f", "8b8e92", "adb0b4"],
+	"teal": ["0f2e30", "184749", "236264", "347f80"],
+	"rust": ["3e1c10", "62301b", "86472a", "a6603c"],
+	"arid": ["6e5a3c", "8c7552", "a9916c", "c2ab86"],
+	"jungle": ["18200e", "2a3818", "3f5226", "5a6d3a"],
+	"slate": ["24282e", "363c44", "4c535d", "666e79"],
 }
+## The weapon's paint (the owner, Dec 18: "اشكال اسلحه للبيع"): a colour over the gun's own maps
+## (GunPaint), the same gun in the hands of anyone wearing it. The stops are for the store's cards;
+## the paint itself is the third (light) stop, lifted by GUN_LIFT.
+const GUNS := {
+	"default": [],
+	"g_black": ["0a0a0b", "141416", "1f2023", "2c2e32"],
+	"g_desert": ["6e5a3c", "8c7552", "b39a72", "cdb48c"],
+	"g_olive": ["2c3020", "3d4329", "56603a", "6c754c"],
+	"g_urban": ["3a3936", "55534f", "77746e", "938f88"],
+	"g_midnight": ["0d1220", "162036", "2a3b5e", "3e5280"],
+	"g_forest": ["14200f", "1f3318", "34552a", "4a7038"],
+	"g_crimson": ["2e0c0e", "4a1317", "7a2128", "9a3038"],
+	"g_copper": ["3b2212", "5c361d", "8e5630", "ad6e40"],
+	"g_ice": ["5c6670", "7f8a95", "b0bac3", "d2d9df"],
+	"g_white": ["8f9194", "b6b8bb", "dcdddf", "f2f2f2"],
+	"g_royal": ["1a1430", "2a2150", "463a82", "5e50a8"],
+	"g_gold": ["5e4a1c", "86692a", "c09a40", "e0c060"],
+}
+## How far the paint is lifted over the gun's dark maps (their middle is about a fifth of white).
+const GUN_LIFT := 2.6
 ## What covers the face under the helmet: the issued olive mask, a black or sand one, or a shemagh
 ## wrapped round it (red and white, or white), its check woven from shemagh_pattern.png. The
 ## stops: the thread's colour first, the base's last.
@@ -80,7 +120,7 @@ const PATTERNED: Array[String] = ["shemagh_red", "shemagh_white", "shemagh_black
 const PATTERN := preload("res://assets/characters/nimr/textures/shemagh_pattern.png")
 ## The plain colours (NIMR wears them without the print; the others are camos).
 const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon", "black", "charcoal", "leather", "jeans", "khaki",
-	"crimson", "copper", "royal"]
+	"crimson", "copper", "royal", "linen", "denim", "ash", "rust", "teal", "plum"]
 ## The camouflage a city's soldiers wear when their own choice is "as issued" (the shirt, the
 ## trousers and the helmet): the desert's sand in the Gulf, Najd, the Hijaz, Sudan, Libya and Iraq;
 ## the city's grey in Cairo, the Levant and Algiers. Elsewhere (the range) the uniform as it comes.
@@ -108,10 +148,25 @@ const SETS := {
 	"royal": {"top": "royal", "pants": "black", "shoes": "black", "head": "night", "face": "shemagh_black"},
 	"ice": {"top": "ice", "pants": "urban", "shoes": "black", "head": "urban", "face": "black"},
 	"golden_falcon": {"top": "gold_sand", "pants": "dune", "shoes": "suede", "head": "gold_sand", "face": "shemagh_black"},
+	# The store's civilian sets (Dec 18) and three more military ones.
+	"city_casual": {"top": "linen", "pants": "jeans", "shoes": "sneaker", "head": "ash", "face": "black"},
+	"denim_day": {"top": "denim", "pants": "charcoal", "shoes": "sneaker", "head": "ash", "face": "black"},
+	"souq_walker": {"top": "rust", "pants": "khaki", "shoes": "brown", "head": "rust", "face": "shemagh_white"},
+	"teal_street": {"top": "teal", "pants": "black", "shoes": "sneaker", "head": "teal", "face": "black"},
+	"night_out": {"top": "plum", "pants": "black", "shoes": "black", "head": "night", "face": "black"},
+	"grey_hood": {"top": "ash", "pants": "jeans", "shoes": "grey", "head": "ash", "face": "black"},
+	"arid_scout": {"top": "arid", "pants": "arid", "shoes": "tan", "head": "arid", "face": "sand"},
+	"jungle_raider": {"top": "jungle", "pants": "jungle", "shoes": "olive", "head": "jungle", "face": "shemagh_green"},
+	"slate_ops": {"top": "slate", "pants": "slate", "shoes": "grey", "head": "slate", "face": "black"},
 }
 ## The store's colours (Shop): locked in every slot until owned.
 const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "crimson", "copper", "royal",
-	"gold_sand", "ice", "suede", "shemagh_black", "shemagh_green"]
+	"gold_sand", "ice", "suede", "shemagh_black", "shemagh_green", "linen", "denim", "ash", "rust", "teal", "plum",
+	"arid", "jungle", "slate", "sneaker", "grey", "g_black", "g_desert", "g_olive", "g_urban", "g_midnight",
+	"g_forest", "g_crimson", "g_copper", "g_ice", "g_white", "g_royal", "g_gold"]
+## The civilian sets (the store's civilian side; every other store set is military).
+const CIVILIAN_SETS: Array[String] = ["civilian", "street", "city_casual", "denim_day", "souq_walker", "teal_street",
+	"night_out", "grey_hood"]
 ## The free sets (bots wear these and the store's alike).
 const FREE_SETS: Array[String] = ["military", "tactical", "urban_ops", "civilian", "street", "shemagh"]
 ## NIMR's garments (NimrModel material names) and the slot that dresses each, with the cloth's
@@ -180,6 +235,8 @@ static func choices(slot: String) -> Array:
 			return HELMETS.keys()
 		"face":
 			return FACES.keys()
+		"gun":
+			return GUNS.keys()
 	return CLOTH.keys()
 
 
@@ -191,6 +248,8 @@ static func stops(slot: String, choice: String) -> Array:
 			return HELMETS.get(choice, [])
 		"face":
 			return FACES.get(choice, [])
+		"gun":
+			return GUNS.get(choice, [])
 	return CLOTH.get(choice, [])
 
 
@@ -218,7 +277,7 @@ static func swatch(slot: String, choice: String) -> Color:
 	var s := stops(slot, choice)
 	if s.is_empty():
 		# NIMR's own: the olive cloth, the dark boots, the grey-green helmet.
-		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a")}.get(slot, Color("5f6244"))
+		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a"), "gun": Color("2a2b2c")}.get(slot, Color("5f6244"))
 	return Color(String(s[1])).lerp(Color(String(s[2])), 0.5)
 
 
@@ -285,6 +344,13 @@ static func of_set(name: String) -> Dictionary:
 	return clean(SETS.get(name, {}))
 
 
+## `o` dressed in set `name`: its clothes, the weapon's paint kept (a set paints no gun).
+static func with_set(o: Dictionary, name: String) -> Dictionary:
+	var out := of_set(name)
+	out["gun"] = String(o.get("gun", "default"))
+	return clean(out)
+
+
 ## The outfit as ints for the wire: [top, pants, shoes, head, face] as indices in choices().
 static func pack(o: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
@@ -295,11 +361,12 @@ static func pack(o: Dictionary) -> PackedInt32Array:
 
 static func unpack(a: Variant) -> Dictionary:
 	var o := {}
-	if typeof(a) != TYPE_PACKED_INT32_ARRAY or (a as PackedInt32Array).size() != SLOTS.size():
+	# (Five from a build before the weapon's paint: its gun as it comes.)
+	if typeof(a) != TYPE_PACKED_INT32_ARRAY or not (a as PackedInt32Array).size() in [SLOTS.size() - 1, SLOTS.size()]:
 		return clean({})
 	for i in SLOTS.size():
 		var c := choices(SLOTS[i])
-		var k: int = (a as PackedInt32Array)[i]
+		var k: int = (a as PackedInt32Array)[i] if i < (a as PackedInt32Array).size() else 0
 		o[SLOTS[i]] = c[k] if k >= 0 and k < c.size() else "default"
 	return o
 

@@ -2333,6 +2333,8 @@ func set_outfit(o: Dictionary) -> void:
 	outfit = Outfits.clean(o)
 	if _soldier:
 		_soldier.set_outfit(outfit)
+	if viewmodel:
+		viewmodel.set_paint(String(outfit["gun"]))
 
 
 ## The uniform worn, when it is not the team's (-1: the team's): a story's mercenaries wear their

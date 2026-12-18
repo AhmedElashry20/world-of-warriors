@@ -63,7 +63,7 @@ static func make(icon_kind: String, caption_key: String, on_press: Callable) -> 
 ## cells, ATLAS_COLUMNS to a row, the ring first.
 const ATLAS_PATH := "res://assets/ui/icons/round_icons.png"
 const CELLS: Array[String] = ["ring", "ring_gold", "gear", "help", "globe", "bag", "squad", "trophy", "list",
-		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power", "store", "star"]
+		"shirt", "pants", "boot", "scarf", "outfit", "helmet", "power", "store", "star", "gun"]
 const CELL_PX := 128
 const ATLAS_COLUMNS := 8
 static var _atlas: Texture2D
@@ -210,6 +210,17 @@ static func paint(ci: CanvasItem, kind: String, c: Vector2, u: float, ink: Color
 			ci.draw_line(c + Vector2(u * 0.8, -u * 0.45), c + Vector2(u * 0.8, u * 0.85), ink, w, true)
 			ci.draw_line(c + Vector2(-u * 0.95, u * 0.85), c + Vector2(u * 0.95, u * 0.85), ink, w, true)
 			ci.draw_rect(Rect2(c + Vector2(-u * 0.25, u * 0.2), Vector2(u * 0.5, u * 0.65)), ink, false, w * 0.8)
+		"gun":
+			# A long gun from its side, its paint's swatch under it: a body, a barrel, a grip, a stock.
+			var pts := PackedVector2Array([
+				c + Vector2(-u * 0.95, -u * 0.32), c + Vector2(-u * 0.35, -u * 0.32), c + Vector2(-u * 0.3, -u * 0.45),
+				c + Vector2(u * 0.45, -u * 0.45), c + Vector2(u * 0.45, -u * 0.2), c + Vector2(-u * 0.05, -u * 0.2),
+				c + Vector2(-u * 0.2, u * 0.25), c + Vector2(-u * 0.42, u * 0.25), c + Vector2(-u * 0.32, -u * 0.12),
+				c + Vector2(-u * 0.55, -u * 0.12), c + Vector2(-u * 0.95, u * 0.05), c + Vector2(-u * 0.95, -u * 0.32)])
+			ci.draw_polyline(pts, ink, w, true)
+			ci.draw_line(c + Vector2(u * 0.45, -u * 0.36), c + Vector2(u * 1.0, -u * 0.36), ink, w, true)
+			ci.draw_line(c + Vector2(u * 0.05, -u * 0.2), c + Vector2(u * 0.15, u * 0.3), ink, w * 0.9, true)
+			ci.draw_rect(Rect2(c + Vector2(-u * 0.55, u * 0.55), Vector2(u * 1.1, u * 0.28)), ink, false, w * 0.8)
 		"star":
 			var pts := PackedVector2Array()
 			for k in 11:

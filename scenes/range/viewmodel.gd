@@ -2801,6 +2801,14 @@ func _build_pistol() -> void:
 	_case_kind = "pistol"
 
 
+## The weapon's paint (Outfits "gun", GunPaint) on every kit's gun, those made later too.
+var paint := "default"
+func set_paint(p: String) -> void:
+	paint = p
+	for kit: Dictionary in _kits:
+		GunPaint.apply(kit["root"], paint)
+
+
 ## The meshes under `node`: the rifle and arms would shadow the view, so they cast none; and on their
 ## own layer too (still seen by the camera), for the fill light.
 func _dress(node: Node) -> void:
@@ -2837,6 +2845,7 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	else:
 		_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), CLASSIC_HIP_ROT))
 	_dress(_root)
+	GunPaint.apply(_root, paint)
 	_root.visible = false
 	_root = keep["root"]
 	_muzzle = keep["muzzle"]
