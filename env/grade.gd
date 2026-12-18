@@ -23,6 +23,40 @@ const MOODS := {
 
 static var _luts := {}
 
+# Quarter and three-quarter tones, AgX contrast, saturation and the colour of the
+# fill on walls out of the sun. Preserve the sky's whites and the lamps' highlights.
+const RIYADH := {
+	"morning": [Color("323843"), Color("d6c8b9"), 1.27, 0.98, Color("9da8bd")],
+	"noon_city": [Color("303740"), Color("c9c1b7"), 1.25, 1.01, Color("b4b6be")],
+	"sunset": [Color("373849"), Color("d8bfa9"), 1.29, 0.96, Color("a3a0b8")],
+	"night": [Color("384450"), Color("c7cbd0"), 1.20, 0.92, Color("495878")],
+	"rain": [Color("323a41"), Color("c1c8cb"), 1.26, 0.84, Color("9da9b8")],
+	"night_rain": [Color("34404b"), Color("bfcbd4"), 1.22, 0.88, Color("44516a")],
+}
+
+
+## Run after Quality.apply. Leave its exposure (also animated during the drop),
+## contrast multiplier and the mobile High profile's ambient energy alone.
+static func apply_riyadh(env: Environment, district: String, preset: String, tier: int) -> void:
+	var active := district in ["riyadh", "riyadh_olaya"] and tier in [Quality.MEDIUM, Quality.HIGH] and RIYADH.has(preset)
+	if not active:
+		if env.has_meta("riyadh_grade"):
+			var original: Array = env.get_meta("riyadh_grade")
+			env.adjustment_color_correction = original[0]
+			env.tonemap_agx_contrast = original[1]
+			env.adjustment_saturation = original[2]
+			env.ambient_light_color = original[3]
+			env.remove_meta("riyadh_grade")
+		return
+	if not env.has_meta("riyadh_grade"):
+		env.set_meta("riyadh_grade", [env.adjustment_color_correction, env.tonemap_agx_contrast,
+				env.adjustment_saturation, env.ambient_light_color])
+	var p: Array = RIYADH[preset]
+	env.adjustment_color_correction = _curve("riyadh_" + preset, p[0], p[1])
+	env.tonemap_agx_contrast = p[2]
+	env.adjustment_saturation = p[3]
+	env.ambient_light_color = p[4]
+
 
 static func apply(env: Environment, mood: String) -> void:
 	var m: Array = MOODS.get(mood, MOODS["day"])
@@ -36,14 +70,18 @@ static func apply(env: Environment, mood: String) -> void:
 ## The curves as a gradient: black stays black and white white; the quarter and three-quarter
 ## points carry the mood's tints.
 static func lut(mood: String) -> GradientTexture1D:
-	if _luts.has(mood):
-		return _luts[mood]
 	var m: Array = MOODS.get(mood, MOODS["day"])
+	return _curve(mood, m[0], m[1])
+
+
+static func _curve(key: String, shade: Color, light: Color) -> GradientTexture1D:
+	if _luts.has(key):
+		return _luts[key]
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
-	g.colors = PackedColorArray([Color.BLACK, m[0], m[1], Color.WHITE])
+	g.colors = PackedColorArray([Color.BLACK, shade, light, Color.WHITE])
 	var t := GradientTexture1D.new()
 	t.gradient = g
 	t.width = 256
-	_luts[mood] = t
+	_luts[key] = t
 	return t

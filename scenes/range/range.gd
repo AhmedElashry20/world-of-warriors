@@ -8476,6 +8476,8 @@ func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	if _env and map is CityMap:
+		Grade.apply_riyadh(_env, map_name, sky_preset(), Settings.graphics)
 	if map is CityMap and _env and OS.has_feature("mobile"):
 		var high := Settings.graphics == Quality.HIGH
 		if high or _env.has_meta("city_base"):
