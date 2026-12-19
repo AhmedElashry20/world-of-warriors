@@ -94,7 +94,7 @@
   "section": "Animations (Quaternius Universal Animation Library)",
   "items": [
    {
-    "what": "Soldier clips baked to the Rocketbox skeleton: crouch_walk, crouch_idle, sit_idle, drive, slide, throw, consume, jump_start, jump_loop, jump_land, hit_chest, hit_head, roll, kneel (Fixing_Kneeling's pose 2 s in), swim (Swim_Fwd_Loop), tread (Swim_Idle_Loop) (from the Universal Animation Library [Standard]) and hit_knockback, lay_to_idle, climb_up (ClimbUp_1m) (from Universal Animation Library 2 [Standard])",
+    "what": "Soldier clips baked to the Rocketbox skeleton: crouch_walk, crouch_idle, sit_idle, drive, slide, throw, consume, jump_start, jump_loop, jump_land, hit_chest, hit_head, roll, kneel (Fixing_Kneeling's pose 2 s in), swim (Swim_Fwd_Loop), tread (Swim_Idle_Loop), talk (Idle_Talking_Loop) (from the Universal Animation Library [Standard]) and hit_knockback, lay_to_idle, climb_up (ClimbUp_1m), fold_arms (Idle_FoldArms_Loop) (from Universal Animation Library 2 [Standard])",
     "who": "Quaternius",
     "licence": "CC0 1.0",
     "link": "https://quaternius.com/packs/universalanimationlibrary.html"
@@ -504,6 +504,24 @@
     "who": "ambientCG (Lennart Demes)",
     "licence": "CC0 1.0",
     "link": "https://ambientcg.com/view?id=ThatchedRoof001A"
+   },
+   {
+    "what": "Paving Stones 150 (texture)",
+    "who": "ambientCG (Lennart Demes)",
+    "licence": "CC0 1.0",
+    "link": "https://ambientcg.com/view?id=PavingStones150"
+   },
+   {
+    "what": "Paving Stones 071 (texture)",
+    "who": "ambientCG (Lennart Demes)",
+    "licence": "CC0 1.0",
+    "link": "https://ambientcg.com/view?id=PavingStones071"
+   },
+   {
+    "what": "Bricks 008 (texture; Amman's limestone walls, assets/textures/damascene_amman_ashlar)",
+    "who": "ambientCG (Lennart Demes)",
+    "licence": "CC0 1.0",
+    "link": "https://ambientcg.com/view?id=Bricks008"
    }
   ]
  },
@@ -551,6 +569,12 @@
     "who": "rubberduck",
     "licence": "CC0 1.0",
     "link": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx"
+   },
+   {
+    "what": "100 CC0 metal and wood SFX (rounds into wood)",
+    "who": "rubberduck",
+    "licence": "CC0 1.0",
+    "link": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx"
    },
    {
     "what": "Car door SFX (a car's doors opening and shutting)",

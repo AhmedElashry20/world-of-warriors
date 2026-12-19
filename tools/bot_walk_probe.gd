@@ -8,6 +8,7 @@ extends Node
 ## no ground gained for JAM_AFTER s) and the places they piled up, on a 10 m grid.
 
 const SAMPLE := 1.0
+const ROOF_STILL := 25
 var _secs := 0.0
 
 
@@ -33,6 +34,10 @@ func _run() -> void:
 	var holds := {}
 	var why := {}
 	var t := 0.0
+	# (On a roof, 4 m up or more, and not moving 1 m a second for ROOF_STILL s: a bot that cannot get
+	# down; the playtest's battle royale had 14 to 18 such, Dec 19.)
+	var roof_still := {}
+	var roof_logged := {}
 	while t < _secs:
 		await get_tree().create_timer(SAMPLE).timeout
 		t += SAMPLE
@@ -43,6 +48,14 @@ func _run() -> void:
 			var at: Vector3 = b.body.global_position
 			if last.has(id) and not b.body.in_plane and not b.body.freefall and not b.body.chute:
 				var moved := Vector2(at.x - last[id].x, at.z - last[id].z).length()
+				if at.y > 4.0 and moved < 1.0:
+					roof_still[id] = int(roof_still.get(id, 0)) + 1
+					if roof_still[id] == ROOF_STILL and not roof_logged.has(id):
+						roof_logged[id] = true
+						print("ROOF bot %d still %d s at (%.1f, %.1f, %.1f) state %d, route %d, goal %s, fighting %s" % [id, ROOF_STILL, at.x, at.y, at.z, b.state,
+							b._route.size(), str(b._route[-1]) if not b._route.is_empty() else "-", b.state == BotBrain.State.COMBAT])
+				else:
+					roof_still[id] = 0
 				if b.state == BotBrain.State.COMBAT:
 					fighting += 1
 				elif not b._route.is_empty():

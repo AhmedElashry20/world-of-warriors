@@ -39,6 +39,10 @@ def main() -> None:
             if cells[0] in ("Asset", "Data") or len(cells) < 4:
                 continue
             link = re.search(r"https?://\S+", cells[2])
+            # (No address for the source itself, as "Sketchfab (downloaded by the owner ...)": the
+            # author's page from the author's cell, which CC BY asks for too.)
+            if link is None:
+                link = re.search(r"https?://[^\s)]+", cells[1])
             current["items"].append({"what": plain(cells[0]), "who": plain(cells[1]),
                                      "licence": plain(cells[3]), "link": link.group(0) if link else ""})
         elif line.startswith("- "):
