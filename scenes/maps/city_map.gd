@@ -6181,6 +6181,46 @@ func _walls() -> void:
 
 ## Streets as flat strips at their real widths, a few centimetres over the ground: paving for
 ## main and pedestrian streets, packed earth for lanes in the old styles.
+## One side vector at an inner point of a street, shared by the pieces on both sides. The old
+## rectangular pieces overlap at every bend; from the plane those coplanar triangles fight and
+## leave a saw-tooth through Al-Hamra's roads. A capped miter closes the bend without an overlap.
+static func street_join_side(pts: Array, at: int, half: float) -> Vector2:
+	var p := Vector2(pts[at][0], pts[at][1])
+	var before_v := p - Vector2(pts[at - 1][0], pts[at - 1][1])
+	var after_v := Vector2(pts[at + 1][0], pts[at + 1][1]) - p
+	if before_v.length_squared() < 0.0025:
+		return after_v.normalized().orthogonal() * half
+	if after_v.length_squared() < 0.0025:
+		return before_v.normalized().orthogonal() * half
+	var n0 := before_v.normalized().orthogonal()
+	var n1 := after_v.normalized().orthogonal()
+	var sum := n0 + n1
+	if sum.length_squared() < 0.0001:
+		return n1 * half
+	var miter := sum.normalized()
+	var projection := absf(miter.dot(n1))
+	if projection < 0.1:
+		return n1 * half
+	return miter * minf(half / projection, half * 2.0)
+
+
+static func street_quad(pts: Array, i: int, half: float, joined: bool) -> Array:
+	var a := Vector2(pts[i][0], pts[i][1])
+	var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+	var direction := (b - a).normalized()
+	var side_a := direction.orthogonal() * half
+	var side_b := side_a
+	if joined and i > 0:
+		side_a = street_join_side(pts, i, half)
+	else:
+		a -= direction * half * 0.5
+	if joined and i + 1 < pts.size() - 1:
+		side_b = street_join_side(pts, i + 1, half)
+	else:
+		b += direction * half * 0.5
+	return [a - side_a, b - side_b, b + side_b, a + side_a]
+
+
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
 	var paved_tint := Color(0.85, 0.8, 0.72)
@@ -6202,6 +6242,7 @@ func _streets() -> void:
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
 	marks.roughness = 0.6
 	var tools := {}
+	var joined := _gfx_level() >= 2
 	for s: Dictionary in data["streets"]:
 		var kind: String = s["kind"]
 		# Main roads are asphalt in every city (Al Batha, Al Azhar Street); lanes and pedestrian
@@ -6224,10 +6265,9 @@ func _streets() -> void:
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				st.set_material(mat)
 				tools[key] = st
-			var side := (b - a).normalized().orthogonal() * half
-			# A little past each end so joints have no gaps.
-			var along := (b - a).normalized() * half * 0.5
-			var q := [a - along - side, b + along - side, b + along + side, a - along + side]
+			# Low and Medium keep their established geometry. High and Ultra share one miter at the
+			# pieces' common point, removing their coplanar overlap when seen from the plane.
+			var q := street_quad(pts, i, half, joined)
 			for k: int in [0, 2, 1, 0, 3, 2]:
 				st.set_normal(Vector3.UP)
 				st.add_vertex(Vector3(q[k].x, y, q[k].y))
