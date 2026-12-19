@@ -4309,8 +4309,10 @@ var _night_shops: NightShops
 
 func _refresh_shop_quality() -> void:
 	if _night_shops != null:
-		var settings := get_node_or_null("/root/Settings")
-		_night_shops.set_high(settings != null and settings.get("graphics") >= load("res://env/quality.gd").HIGH)
+		var high := _gfx_level() >= Quality.HIGH
+		_night_shops.set_high(high)
+		if city == "riyadh" and (high or _lit_windows != null):
+			_lit_material().set_shader_parameter("energy", 1.95 if high else 1.1)
 
 
 func _prepare_night_shops() -> void:
@@ -4321,6 +4323,8 @@ func _prepare_night_shops() -> void:
 	_night_shops = NightShops.new()
 	_night_shops.visible = false
 	add_child(_night_shops)
+	if city == "riyadh":
+		_night_shops.batha_lamps = _lamp_feet
 	_night_shops.build(NightShops.fronts(data, city), false)
 	var settings := get_node_or_null("/root/Settings")
 	if settings and settings.has_signal("changed"):
