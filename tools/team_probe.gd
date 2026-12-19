@@ -95,6 +95,17 @@ func _run() -> void:
 				moves.append("%d st %d v %.1f route %d to %.0f m stam %s wait %.1f stuck %s" % [a, br.state, v, br._route.size(),
 					br.body.global_position.distance_to(br.last_known), str(br.body.get("stamina")), br._wait, "%.1f" % br._stuck])
 		print("MOVE " + " | ".join(moves))
+		# Hardpoint: where it is, and each side's nearest living member to it.
+		var hpo: Variant = r.get("hardpoint")
+		if hpo != null:
+			var hp_at: Vector2 = hpo.position()
+			var near := [INF, INF]
+			for a: int in r.players:
+				var pl: NetPlayer = r.players[a]
+				var tm := tdm.team_of(a)
+				if pl.alive and tm >= 0 and tm < 2:
+					near[tm] = minf(near[tm], Vector2(pl.global_position.x, pl.global_position.z).distance_to(hp_at))
+			print("HARDPOINT at %s, nearest of each side %.0f m / %.0f m" % [str(hp_at), near[0], near[1]])
 		print("HITS %.0f s: %d hits, %.0f taken, %.0f healed" % [t, _hits, _taken, _healed])
 		print("TEAM %.0f s: phase %d, scores %s, nearest enemies %.0f m, bots %.0f m, states %s, hp %s" % [t, tdm.phase, str(tdm.scores), nearest, bot_near, str(states), str(hp)])
 	print("TEAM DONE %s %s" % [r.map_name, str(r.tdm.scores)])

@@ -6758,13 +6758,21 @@ func landmark() -> Dictionary:
 ## Server, Hardpoint: a new zone when play starts (its places on the open street points nearest
 ## where Hardpoint puts them); while playing, whoever stands in it alone earns the team a point a
 ## second, and each of them HOLD_POINTS of their own for it.
+const HP_REACH := 90.0
 func _tick_hardpoint(dt: float, started: int) -> void:
 	if match_mode not in ["hp", "cp"]:
 		return
 	if started == TdmMatch.Phase.WARMUP:
 		hardpoint = null
 	if started == TdmMatch.Phase.PLAYING or (hardpoint == null and tdm.phase == TdmMatch.Phase.PLAYING):
-		hardpoint = Hardpoint.new(fight_area())
+		# (In a city, its places round the landmark the teams start round, HP_REACH each way: over
+		# the whole 600 m fighting area a place was 180 to 270 m from both sides, a minute's run,
+		# and it moved on before most got there; Cairo 29 to 0, the probe, Dec 19.)
+		var area := fight_area()
+		if match_mode == "hp" and map is CityMap and landmark().has("pos"):
+			var lm: Vector2 = landmark()["pos"]
+			area = Rect2(lm - Vector2(HP_REACH, HP_REACH), Vector2(HP_REACH, HP_REACH) * 2.0)
+		hardpoint = Hardpoint.new(area)
 		# The control point: one place, the landmark's (or the middle, without one), held all match.
 		if match_mode == "cp":
 			hardpoint.places.clear()
