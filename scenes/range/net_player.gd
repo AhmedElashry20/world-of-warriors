@@ -531,6 +531,7 @@ func _ready() -> void:
 		camera.add_child(_vm_holder)
 		_vm_holder.add_child(viewmodel)
 		viewmodel.warm_up.call_deferred()
+		_sleeves()
 		# The syringe and the pills in the hands (MedView).
 		med_view = MedView.new()
 		_vm_holder.add_child(med_view)
@@ -2324,6 +2325,14 @@ func set_team(t: int) -> void:
 	team = t
 	if _soldier:
 		_soldier.set_team(t if look < 0 else look)
+	_sleeves()
+
+
+## The first-person arms' sleeves in what the soldier wears, as the body is: the outfit outside
+## team matches, the team's issued uniform in them (ArmSleeves).
+func _sleeves() -> void:
+	if viewmodel:
+		viewmodel.set_outfit(outfit if team < 0 and look < 0 else {})
 
 
 ## What this player wears outside team matches (Outfits; Range sets it: the local player's own
@@ -2335,6 +2344,7 @@ func set_outfit(o: Dictionary) -> void:
 		_soldier.set_outfit(outfit)
 	if viewmodel:
 		viewmodel.set_paint(String(outfit["gun"]))
+		_sleeves()
 	if _canopy:
 		ChuteModel.repaint(_canopy, String(outfit["chute"]))
 

@@ -2,7 +2,8 @@ extends Node
 ## The first-person view, as a player sees it on the phone: at the hip and aimed in, standing in the
 ## open, with a post 10 m straight ahead at eye height (the crosshair should sit on it):
 ##   godot --path . -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-touch --wow-fp-shots=<dir>
-## fp_hip.png, fp_ads.png, and with --wow-fp-tag=<t> fp_<t>_hip.png ...; each prints where the gun's
+## fp_hip.png, fp_ads.png, and with --wow-fp-tag=<t> fp_<t>_hip.png ...; --wow-fp-top=<choice> in
+## that top (the sleeves: ArmSleeves). Each prints where the gun's
 ## muzzle points against the crosshair (degrees off), and the camera's place in the head.
 
 var _dir := ""
@@ -26,6 +27,9 @@ func _run() -> void:
 		await get_tree().process_frame
 	var me: NetPlayer = r.local_player
 	me.set_third_person(false)
+	# (--wow-fp-top=<choice>: the arms in that top, Outfits' "top": a colour or a civilian body.)
+	if GameState.cli.has("fp-top"):
+		me.set_outfit(Outfits.clean({"top": String(GameState.cli["fp-top"])}))
 	r._look_pitch = 0.0
 	# A post ahead, at eye height.
 	var post := MeshInstance3D.new()

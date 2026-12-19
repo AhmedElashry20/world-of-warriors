@@ -2613,6 +2613,10 @@ func _build_arms() -> void:
 	_arms = (load(ARMS_SCENE) as PackedScene).instantiate()
 	add_child(_arms)
 	_arms.rotation.y = PI
+	# The gloves and the sleeves apart, for the sleeves in the outfit's colour (ArmSleeves).
+	for mi: MeshInstance3D in _arms.find_children("*", "MeshInstance3D", true, false):
+		mi.mesh = ArmSleeves.split(mi.mesh)
+		_arm_meshes.append(mi)
 	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
 	# The left shoulder (for within_reach).
 	_skel = skel
@@ -2799,6 +2803,15 @@ func _build_pistol() -> void:
 	# The slide's port, on the right just ahead of the rear sight.
 	_port = sight + Vector3(0.012, -0.012, -0.045)
 	_case_kind = "pistol"
+
+
+## The arms' meshes (split by ArmSleeves) and the outfit their sleeves are in.
+var _arm_meshes: Array[MeshInstance3D] = []
+var _sleeves := {}
+func set_outfit(o: Dictionary) -> void:
+	_sleeves = o
+	for mi in _arm_meshes:
+		ArmSleeves.dress(mi, o)
 
 
 ## The weapon's paint (Outfits "gun", GunPaint) on every kit's gun, those made later too.
