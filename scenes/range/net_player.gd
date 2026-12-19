@@ -2163,14 +2163,21 @@ func _place_tpp_camera() -> void:
 	var swing := Basis.from_euler(Vector3(minf(r.x, TPP_UP_SWING), r.y, r.z), camera.rotation_order)
 	# Crouched, a little higher over the head (tpp_lift): the pack's top was over the crouched head.
 	var crouch := clampf(remap(_eye_up, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
-	var want := (swing * TPP_OFFSET * far + Vector3.UP * tpp_lift(crouch)) * ease(_tpp, -1.6)
-	var reach := want.length()
-	if reach < 0.01:
+	var k := ease(_tpp, -1.6)
+	# First out to the shoulder, then back from there (the shoulder cameras' way): in one line from
+	# the eyes a wall behind pulled the camera in onto the back of the head, the helmet and pack
+	# filling the screen (the tester, Damascus, by a mosque's wall, Dec 19); from the shoulder the
+	# head stays to one side and the middle of the screen clear.
+	var side := (swing * Vector3(TPP_OFFSET.x, TPP_OFFSET.y, 0.0) * far + Vector3.UP * tpp_lift(crouch)) * k
+	var back := swing * Vector3(0.0, 0.0, TPP_OFFSET.z) * far * k
+	if side.length() + back.length() < 0.01:
 		return
-	var dir := want / reach
-	var out := tpp_reach(get_world_3d().direct_space_state, eye, dir, reach, [get_rid()], house_at)
-	_tpp_close = _tpp > 0.5 and out < 0.6
-	camera.position += dir * out
+	var moved := tpp_place(get_world_3d().direct_space_state, eye, side, back, [get_rid()], house_at)
+	# Neither room beside nor behind: the body would fill the view, so the first-person one; so too
+	# with the camera close behind the head and little to its side, the head in the middle of the
+	# screen (a little more room asked to go back, so it does not flick at the edge).
+	_tpp_close = _tpp > 0.5 and tpp_too_close(moved, swing * Vector3.FORWARD, _tpp_close)
+	camera.position += moved
 
 
 ## How far the third-person camera may go from `eye` along `dir` (up to `reach`): clear_reach, and
@@ -2186,6 +2193,31 @@ const HOLSTER_SPEED := 1.06
 const TOUCH_SPREAD := 0.8
 const HOUSE_MARGIN := 0.35
 const HOUSE_STEP := 0.15
+
+
+## Whether the third-person camera, `moved` from the eyes looking along `fwd`, is too close behind
+## the head to show the body: under 0.6 m out, or under TPP_HEAD_NEAR with the head within
+## TPP_HEAD_SIDE of the line of sight (from close, a bit more: `was` close).
+const TPP_HEAD_NEAR := 1.6
+const TPP_HEAD_SIDE := 0.3
+static func tpp_too_close(moved: Vector3, fwd: Vector3, was: bool) -> bool:
+	var more := 1.15 if was else 1.0
+	var d := moved.length()
+	if d < 0.6 * more:
+		return true
+	var lateral := (moved - fwd * moved.dot(fwd)).length()
+	return d < TPP_HEAD_NEAR * more and lateral < TPP_HEAD_SIDE * more
+
+
+## Where the third-person camera goes from `eye`: out `side` to the shoulder as far as it may, then
+## `back` from there as far as it may (tpp_reach for each).
+static func tpp_place(space: PhysicsDirectSpaceState3D, eye: Vector3, side: Vector3, back: Vector3, exclude: Array[RID], house: Callable) -> Vector3:
+	var moved := Vector3.ZERO
+	if side.length() > 0.01:
+		moved = side.normalized() * tpp_reach(space, eye, side.normalized(), side.length(), exclude, house)
+	if back.length() > 0.01:
+		moved += back.normalized() * tpp_reach(space, eye + moved, back.normalized(), back.length(), exclude, house)
+	return moved
 
 
 static func tpp_reach(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vector3, reach: float, exclude: Array[RID], house: Callable) -> float:

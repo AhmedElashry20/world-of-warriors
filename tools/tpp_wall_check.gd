@@ -35,6 +35,8 @@ func _run() -> void:
 		var space := c.get_world_3d().direct_space_state
 		var views := 0
 		var bad := 0
+		var head := 0
+		var first := 0
 		var shown := 0
 		var tried := 0
 		var fp_views := 0
@@ -91,13 +93,30 @@ func _run() -> void:
 							var none: Array[RID] = []
 							var got: float = np.clear_reach(space, eye, dir, reach, none) if OS.get_environment("WOW_TPP_OLD") != "" else np.tpp_reach(space, eye, dir, reach, none, c._in_building)
 							var cam := eye + dir * got
+							if OS.get_environment("WOW_TPP_OLD") == "":
+								var side: Vector3 = swing * Vector3(np.TPP_OFFSET.x, np.TPP_OFFSET.y, 0.0) + Vector3.UP * np.tpp_lift(0.0)
+								var back: Vector3 = swing * Vector3(0.0, 0.0, np.TPP_OFFSET.z)
+								cam = eye + np.tpp_place(space, eye, side, back, none, c._in_building)
+							# The head in the middle of the screen, near: the camera close behind it and
+							# little to one side of the line of sight (the tester's "helmet fills the
+							# screen", Dec 19). Not counted where the first-person view takes over.
+							var fwd := swing * Vector3.FORWARD
+							var v := eye - cam
+							var lateral := (v - fwd * v.dot(fwd)).length()
+							if (OS.get_environment("WOW_TPP_OLD") == "" and np.tpp_too_close(cam - eye, fwd, false)) \
+									or (OS.get_environment("WOW_TPP_OLD") != "" and (cam - eye).length() < 0.6):
+								first += 1
+								if first <= 6 and OS.get_environment("WOW_TPP_SHOW") != "":
+									print("FIRST yaw %d pitch %.1f moved %s fwd %s" % [k * 45, pitch, str(cam - eye), str(fwd)])
+							elif v.length() >= 0.6 and v.length() < 1.6 and lateral < 0.3:
+								head += 1
 							views += 1
 							if c._in_building(Vector2(cam.x, cam.z)) and cam.y < 12.0:
 								bad += 1
 								if shown < 4:
 									shown += 1
 									print("TPP %s: camera in a house at (%.1f, %.1f, %.1f), feet (%.1f, %.1f), yaw %d, pitch %.1f, %.2f of %.2f m out" % [name, cam.x, cam.y, cam.z, feet2.x, feet2.y, k * 45, pitch, got, reach])
-		print("TPP %s: %d of %d third-person views had the camera inside a house (%d buildings)" % [name, bad, views, tried])
+		print("TPP %s: %d of %d third-person views had the camera inside a house (%d buildings), %d had the head filling the middle, %d went to first person" % [name, bad, views, tried, head, first])
 		print("FP %s: %d of %d first-person eyes (lying at a wall, leaning into one) were inside a house" % [name, fp_bad, fp_views])
 		_bad_total += bad + fp_bad
 		c.queue_free()
