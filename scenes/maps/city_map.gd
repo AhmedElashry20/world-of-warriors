@@ -408,6 +408,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
 		_build_lap("cairene_street_life")
+	_draw_parked_cars()
+	if String(data.get("style", "")) == "cairene":
 		props["plazas"] = CaireneStyle.plazas_dress(self)
 		_build_lap("cairene_plazas")
 	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
@@ -9823,8 +9825,21 @@ func _parked_cars() -> void:
 				continue
 			park.call(spot, bay[1], h, (h / 400) % 2 == 0, true)
 	props["cars"] = cars.size()
-	if server_only:
+	_car_sets = [sedans, sedan_cols, pickups, pickup_cols, lot_sets]
+
+
+## The parked cars kept by _parked_cars, drawn once the styles have added theirs (Downtown Cairo's
+## and Khartoum's taxis: CaireneStyle.street_life).
+var _car_sets: Array = []
+func _draw_parked_cars() -> void:
+	if server_only or _car_sets.is_empty():
 		return
+	var sedans: Array[Transform3D] = _car_sets[0]
+	var sedan_cols: Array[Color] = _car_sets[1]
+	var pickups: Array[Transform3D] = _car_sets[2]
+	var pickup_cols: Array[Color] = _car_sets[3]
+	var lot_sets: Array = _car_sets[4]
+	_car_sets = []
 	# Near: the real sedan and pickup (Comrade1280's car pack, CC BY 4.0, about 6 thousand triangles
 	# each: the owner, Nov 2, "the cars realistic, their graphics a little higher"); past CAR_DETAIL
 	# the light CarModel shapes, so a street of a hundred cars stays light for phones.

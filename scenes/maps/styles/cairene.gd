@@ -687,11 +687,18 @@ const BIN_SHARE := 22
 const BIN_HALF := Vector3(0.68, 0.6, 0.5)
 const TRASH_SHARE := 14
 ## Parked: [model, weight, half length, half width, half height, out from the kerb's line].
+## (A taxi's half sizes the real sedan's, CityMap._parked_cars: it is drawn as one, TAXI_PAINTS.)
 const LIFE_CARS := [
-	["cairene_taxi", 6, 2.15, 0.84, 0.72, 0.95],
+	["cairene_taxi", 6, 2.3, 0.95, 0.72, 0.95],
 	["cairene_microbus", 2, 2.45, 0.9, 1.05, 1.0],
 	["cairene_scooter", 3, 0.95, 0.35, 0.55, 0.55],
 ]
+## The taxis' paints, as the real sedan's: Cairo's white taxis (black now and then, the old ones),
+## Khartoum's yellow.
+const TAXI_PAINTS := {
+	"cairene_taxi": [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.1, 0.1, 0.11)],
+	"cairene_khartoum_taxi": [Color(0.88, 0.7, 0.12)],
+}
 ## In a 6.5-12 m street, a slot every LANE_STEP metres on one side (which side by the street),
 ## taken about LANE_SHARE % of the time; on the wider streets between _parked_cars' slots.
 const LANE_STEP := 6.5
@@ -708,7 +715,7 @@ const KHARTOUM_GOODS := [
 ]
 const KHARTOUM_CARS := [
 	["cairene_raksha", 6, 1.3, 0.67, 0.87, 0.8],
-	["cairene_khartoum_taxi", 4, 2.15, 0.84, 0.72, 0.95],
+	["cairene_khartoum_taxi", 4, 2.3, 0.95, 0.72, 0.95],
 	["cairene_amjad", 3, 2.2, 0.87, 0.9, 1.0],
 	["cairene_microbus", 1, 2.45, 0.9, 1.05, 1.0],
 ]
@@ -889,7 +896,16 @@ static func _park(map: CityMap, body: StaticBody3D, picks: Dictionary, mine: Arr
 		return false
 	var heading := atan2(-dir.y, dir.x) + (PI if posmod(h / 7, 2) == 0 else 0.0)
 	var basis := Basis(Vector3.UP, heading)
-	_pick_life(picks, spec[0], Transform3D(basis, Vector3(spot.x, 0.0, spot.y)))
+	# A taxi as the streets' real sedan in a taxi's paint (CityMap._parked_cars draws them with its
+	# own, in the same squares: no draw call more): the palette strip's taxi was a few boxes, read
+	# as a toy car a few metres off (the tester, Dec 19).
+	var paints: Array = TAXI_PAINTS.get(spec[0], [])
+	if not paints.is_empty() and map._car_sets.size() == 5:
+		var sb := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if posmod(h / 7, 2) == 0 else 0.0))
+		(map._car_sets[0] as Array[Transform3D]).append(Transform3D(sb, Vector3(spot.x, 0.0, spot.y)))
+		(map._car_sets[1] as Array[Color]).append(paints[posmod(h / 13, paints.size())])
+	else:
+		_pick_life(picks, spec[0], Transform3D(basis, Vector3(spot.x, 0.0, spot.y)))
 	mine.append([spot, dir, hl, hw])
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
