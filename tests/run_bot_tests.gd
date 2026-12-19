@@ -317,7 +317,9 @@ func _run() -> void:
 		me.bleed_rate = 0.0
 	physics_frame.connect(pin)
 	brain.hear_report(me.global_position)
-	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)
+	# (18 s: an easy bot's marksman shots at 60 m go wide often enough that 10 s missed now and
+	# then, 1 run in 2 under load, the playtest, Dec 19.)
+	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 18.0)
 	check(struck, "a bot with a DMR 60 m off hits the player, its aim lifted for the fall (%s)" % str(me.get_meta("last_hit_by", "no hit")))
 	physics_frame.disconnect(pin)
 	brain.skill = kept_skill
@@ -632,13 +634,19 @@ func _aim_assist_checks() -> void:
 	check(is_equal_approx(look.x, 0.02), "with aim assist off, the swipe is whole")
 	settings.aim_assist = was
 	# The crosshair is red on the bot, not beside it.
-	# (The client's look comes from this test's input: _aim.)
+	# (The client's look comes from this test's input: _aim. From the eyes: over the shoulder, the
+	# default since Dec 17, the camera sits off to the side of where the eyes look, and its middle
+	# passed 0.75 m beside the bot 25 m off.)
+	var was_tp: bool = lp.third_person
+	lp.set_third_person(false)
+	await _seconds(0.6)
 	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.2, 0)
 	var red := await _wait_until(func() -> bool: return _client.enemy_under_crosshair(), 1.5)
 	check(red, "the middle of the screen on the bot: the crosshair is red")
 	_aim = func() -> Vector3: return shown.global_position + Vector3(8, 1.2, 0)
 	var off := await _wait_until(func() -> bool: return not _client.enemy_under_crosshair(), 1.5)
 	check(off, "turned away from it: not red")
+	lp.set_third_person(was_tp)
 	_aim = Callable()
 	if brain:
 		_server._bots[-1] = brain
