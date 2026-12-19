@@ -40,8 +40,8 @@ const TIERS := [
 
 
 ## The tier a device starts on, the first time the game runs (no saved choice yet): phones by their
-## memory, cores and graphics chip, the desktop on High unless it draws in software. Phones never
-## start above Medium (the compatibility renderer; AutoQuality only lowers), and a weak phone starts
+## memory, cores and graphics chip, the desktop on High unless it draws in software. Phones start
+## on Medium at most, but for the flagships on Ultra (flagship_chip; AutoQuality only lowers), and a weak phone starts
 ## on Low instead of finding out in its first match (the brief, 2026-12-14: tiers by hardware).
 ## `adapter` is RenderingServer.get_video_adapter_name(); `ram_gb` the physical memory (0: unknown).
 ## `cpu_usec` is cpu_test()'s time (0: not measured): a phone whose processor runs the game's own
@@ -58,7 +58,27 @@ static func start_tier(mobile: bool, adapter: String, ram_gb: float, cores: int,
 		return LOW
 	if cpu_usec >= CPU_SLOW_USEC:
 		return LOW
+	# The flagships (the owner, Dec 19: "فائقة" only where the phone can): the newest chips, 8 GB
+	# and eight cores, and a processor twice as quick as the slow line. AutoQuality still lowers it
+	# within the first match if it cannot hold SLOW_PHONE.
+	if flagship_chip(chip) and ram_gb >= 7.5 and cores >= 8 and cpu_usec > 0 and cpu_usec * 2 <= CPU_SLOW_USEC:
+		return ULTRA
 	return MEDIUM if strong_phone_chip(chip) or (ram_gb >= 7.5 and not weak_phone_chip(chip)) else LOW
+
+
+## The top phone chips: Adreno 730 and up, Mali-G715 and up and Immortalis, Apple, Xclipse 920
+## and up.
+static func flagship_chip(chip: String) -> bool:
+	var adreno := _model_number(chip, "adreno")
+	if adreno > 0:
+		return adreno >= 730
+	var mali := _model_number(chip, "mali-g")
+	if mali > 0:
+		return mali >= 715
+	var xclipse := _model_number(chip, "xclipse")
+	if xclipse > 0:
+		return xclipse >= 920
+	return chip.contains("immortalis") or chip.contains("apple")
 
 
 ## cpu_test() on the measuring machine (cloud, 4 cores x86): about 2,300 us; its match tick for 60
@@ -331,7 +351,26 @@ static func body_lod_bias(level: int) -> float:
 
 
 static func tier(level: int) -> Dictionary:
-	return TIERS[clampi(level, 0, TIERS.size() - 1)]
+	var l := clampi(level, 0, TIERS.size() - 1)
+	if l == ULTRA and is_phone():
+		return PHONE_ULTRA
+	return TIERS[l]
+
+
+## "فائقة" on a phone (the owner, Dec 19: the strong phones' own tier, with the night's tricks of
+## his reference video: UltraNight): High's view, its glow and 2x MSAA (cheap on a phone's tiled
+## chip), the sun's shadows further and sharper (4096, 120 m), the ambient occlusion on, the
+## buildings' and soldiers' full detail a little further. The desktop's Ultra (4x MSAA, 700 m, the
+## Forward+ extras) is too much for any phone's compatibility renderer.
+const PHONE_ULTRA := {"scale": 1.0, "shadows": 120.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": false,
+	"lod": 1.25, "far": 600.0, "ao": 8, "ssao": false, "ssil": false, "sdfgi": false, "vfog": false, "ssr": false}
+
+
+## A phone, or a computer told to look as one (--wow-phone-look: phone_look, for measuring and
+## pictures of the phones' tiers here).
+static var phone_look := false
+static func is_phone() -> bool:
+	return phone_look or OS.has_feature("mobile")
 
 
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.

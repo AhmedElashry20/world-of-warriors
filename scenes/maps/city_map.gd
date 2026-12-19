@@ -4217,7 +4217,7 @@ var _night_shops: NightShops
 func _refresh_shop_quality() -> void:
 	if _night_shops != null:
 		var settings := get_node_or_null("/root/Settings")
-		_night_shops.set_high(settings != null and settings.get("graphics") == load("res://env/quality.gd").HIGH)
+		_night_shops.set_high(settings != null and settings.get("graphics") >= load("res://env/quality.gd").HIGH)
 
 
 func _prepare_night_shops() -> void:

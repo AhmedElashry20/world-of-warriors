@@ -8470,6 +8470,7 @@ static func world_ticks(mode_now: String, phone: bool, tier: int, half: bool, cp
 
 
 const CityHighProfile = preload("res://env/city_high.gd")
+const UltraNight = preload("res://env/ultra_night.gd")
 
 
 func _apply_graphics() -> void:
@@ -8478,15 +8479,19 @@ func _apply_graphics() -> void:
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
 	if _env and map is CityMap:
 		Grade.apply_riyadh(_env, map_name, sky_preset(), Settings.graphics)
-	if map is CityMap and _env and OS.has_feature("mobile"):
-		var high := Settings.graphics == Quality.HIGH
+	if map is CityMap and _env and Quality.is_phone():
+		# (High's city look on a phone, and on "فائقة" too: its own tier on top of High's.)
+		var high := Settings.graphics >= Quality.HIGH
 		if high or _env.has_meta("city_base"):
 			var district := map as CityMap
 			CityHighProfile.apply(_env, _sun, sky_preset(), high)
 			district.set_haze(_env, _sun)
 			if TimeOfDay.is_night(time_of_day):
 				var wetness := CityHighProfile.road_wet(time_of_day, TimeOfDay.wet_of(time_of_day), high)
-				district.set_high_sheen(wetness, high)
+				district.set_high_sheen(UltraNight.road_wet(Settings.graphics, sky_preset(), wetness), high)
+	# The night on "فائقة": its haze, glow and damp streets (UltraNight; the other tiers as they were),
+	# after High's city profile, which keeps its own base.
+	UltraNight.apply(_env, Settings.graphics, sky_preset())
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
 		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics, _phone_cpu())

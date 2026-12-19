@@ -158,6 +158,8 @@ func _ready() -> void:
 	cli = _parse_cli()
 	if not OS.is_debug_build():
 		cli = released_cli(cli)
+	# (--wow-phone-look: the phones' own tiers on this computer, for measuring them here: Quality.)
+	Quality.phone_look = cli.has("phone-look")
 	config = load(BALANCE_PATH) as BalanceConfig
 	if config == null:
 		push_warning("Balance config missing, using defaults")
@@ -521,6 +523,10 @@ func _ready() -> void:
 			var steps: Node = load("res://tools/step_check.gd").new()
 			steps.name = "StepCheck"
 			add_child.call_deferred(steps)
+		if cli.has("bot-walk"):
+			var walk: Node = load("res://tools/bot_walk_probe.gd").new()
+			walk.name = "BotWalk"
+			add_child.call_deferred(walk)
 		if cli.has("cost-probe"):
 			var cost: Node = load("res://tools/cost_probe.gd").new()
 			cost.name = "CostProbe"

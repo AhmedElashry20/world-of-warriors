@@ -105,7 +105,8 @@ func test_a_slow_processor_steps_the_world_as_low_on_any_tier() -> void:
 
 
 func test_a_slow_processor_starts_a_phone_on_low() -> void:
-	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, 2300), Quality.MEDIUM, "a fast processor: the chip decides")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 650", 12.0, 8, 2300), Quality.MEDIUM, "a fast processor: the chip decides")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, 2300), Quality.ULTRA, "a fast processor and a flagship chip: Ultra")
 	check_eq(Quality.start_tier(true, "Adreno (TM) 740", 12.0, 8, Quality.CPU_SLOW_USEC), Quality.LOW, "a slow processor: Low, even with a strong chip")
 	check_eq(Quality.start_tier(false, "NVIDIA GeForce RTX 3060", 16.0, 12, 99999), Quality.HIGH, "the desktop is not held by the test")
 	var took := Quality.cpu_test(2)
@@ -127,3 +128,64 @@ func test_a_phone_goes_back_to_automatic_once() -> void:
 	check(Settings.back_to_auto(0, true), "a phone saved by an earlier build: back to automatic")
 	check(not Settings.back_to_auto(Settings.AUTO_RESET, true), "once only: a choice made after it stays")
 	check(not Settings.back_to_auto(0, false), "a computer keeps its choice")
+
+
+func test_ultra_only_for_flagship_phones_with_a_quick_processor() -> void:
+	# "فائقة" on a phone (the owner, Dec 19): the newest chip, 8 GB, eight cores and a processor twice
+	# as quick as the slow line; a measured slow processor, or none measured, stays on Medium.
+	var quick := Quality.CPU_SLOW_USEC / 2 - 100
+	check_eq(Quality.start_tier(true, "Adreno (TM) 750", 12.0, 8, quick), Quality.ULTRA, "Adreno 750, 12 GB, quick: Ultra")
+	check_eq(Quality.start_tier(true, "Mali-G720-Immortalis MC12", 12.0, 8, quick), Quality.ULTRA, "Immortalis: Ultra")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 750", 12.0, 8, Quality.CPU_SLOW_USEC - 100), Quality.MEDIUM, "not quick enough: Medium")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 750", 6.0, 8, quick), Quality.MEDIUM, "6 GB: Medium")
+	check_eq(Quality.start_tier(true, "Adreno (TM) 650", 12.0, 8, quick), Quality.MEDIUM, "Adreno 650: Medium")
+	check_eq(Quality.start_tier(true, "Mali-G710 MC10", 12.0, 8, quick), Quality.MEDIUM, "Mali-G710: Medium")
+	check(Quality.flagship_chip("xclipse 940") and not Quality.flagship_chip("xclipse 530"), "Xclipse 940 flagship, 530 not")
+
+
+func test_phone_ultra_lighter_than_the_desktop_ultra() -> void:
+	# The phone's Ultra: no screen-space effects and no volumetric fog, at most 2 shadow splits.
+	var was := Quality.phone_look
+	Quality.phone_look = true
+	var t := Quality.tier(Quality.ULTRA)
+	check(not t.ssao and not t.ssil and not t.sdfgi and not t.vfog and not t.ssr, "no screen-space work on a phone")
+	check(int(t.splits) <= 2 and t.glow, "two splits, glow on")
+	check(Quality.tier(Quality.HIGH) == Quality.TIERS[Quality.HIGH], "High as before")
+	Quality.phone_look = false
+	check(Quality.tier(Quality.ULTRA) == Quality.TIERS[Quality.ULTRA], "the desktop's Ultra as before")
+	Quality.phone_look = was
+
+
+func test_ultra_night_changes_only_ultra_at_night_and_puts_it_back() -> void:
+	var un = load("res://env/ultra_night.gd")
+	var env := Environment.new()
+	env.fog_density = 0.002
+	env.glow_hdr_threshold = 1.2
+	env.glow_intensity = 0.3
+	un.apply(env, Quality.HIGH, "night")
+	check(is_equal_approx(env.glow_intensity, 0.3), "High at night unchanged")
+	un.apply(env, Quality.ULTRA, "noon")
+	check(is_equal_approx(env.glow_intensity, 0.3), "Ultra by day unchanged")
+	un.apply(env, Quality.ULTRA, "night")
+	check(is_equal_approx(env.glow_intensity, un.GLOW_INTENSITY) and env.fog_density > 0.002, "Ultra at night: glow and haze")
+	un.apply(env, Quality.ULTRA, "night")
+	check(is_equal_approx(env.fog_density, 0.002 * un.FOG_DENSITY_K), "applied twice, not compounded")
+	un.apply(env, Quality.MEDIUM, "night")
+	check(is_equal_approx(env.glow_intensity, 0.3) and is_equal_approx(env.fog_density, 0.002) and is_equal_approx(env.glow_hdr_threshold, 1.2), "put back")
+	check(is_equal_approx(un.road_wet(Quality.ULTRA, "night", 0.1), un.ROAD_WET), "wet streets on Ultra at night")
+	check(is_equal_approx(un.road_wet(Quality.HIGH, "night", 0.1), 0.1), "High's own wetness")
+
+
+func test_phone_ultra_keeps_the_riyadh_grade() -> void:
+	var sun := DirectionalLight3D.new()
+	var env := TimeOfDay.environment("night", sun)
+	var before := env.adjustment_saturation
+	var was := Quality.phone_look
+	Quality.phone_look = true
+	Grade.apply_riyadh(env, "riyadh", "night", Quality.ULTRA)
+	check(env.has_meta("riyadh_grade"), "a phone's Ultra graded as High")
+	Quality.phone_look = false
+	Grade.apply_riyadh(env, "riyadh", "night", Quality.ULTRA)
+	check(not env.has_meta("riyadh_grade") and is_equal_approx(env.adjustment_saturation, before), "the computer's Ultra as before")
+	Quality.phone_look = was
+	sun.free()

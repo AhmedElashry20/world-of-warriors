@@ -35,10 +35,12 @@ const RIYADH := {
 }
 
 
+## Medium and High, and a phone's "فائقة" (Dec 19: without it, it came out 15 to 25% darker at
+## night); the computer's Ultra keeps its own look.
 ## Run after Quality.apply. Leave its exposure (also animated during the drop),
 ## contrast multiplier and the mobile High profile's ambient energy alone.
 static func apply_riyadh(env: Environment, district: String, preset: String, tier: int) -> void:
-	var active := district in ["riyadh", "riyadh_olaya"] and tier in [Quality.MEDIUM, Quality.HIGH] and RIYADH.has(preset)
+	var active := district in ["riyadh", "riyadh_olaya"] and (tier in [Quality.MEDIUM, Quality.HIGH] or (tier == Quality.ULTRA and Quality.is_phone())) and RIYADH.has(preset)
 	if not active:
 		if env.has_meta("riyadh_grade"):
 			var original: Array = env.get_meta("riyadh_grade")
