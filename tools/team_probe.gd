@@ -86,6 +86,15 @@ func _run() -> void:
 		var hp := []
 		for a: int in r.players:
 			hp.append(int(r.players[a].hp))
+		# How the bots get about: speed, ways left, distance to where they are going, energy.
+		var moves := []
+		for a: int in r._bots:
+			var br: BotBrain = r._bots[a]
+			if moves.size() < 6 and br.body.alive:
+				var v := Vector2(br.body.velocity.x, br.body.velocity.z).length()
+				moves.append("%d st %d v %.1f route %d to %.0f m stam %s wait %.1f stuck %s" % [a, br.state, v, br._route.size(),
+					br.body.global_position.distance_to(br.last_known), str(br.body.get("stamina")), br._wait, "%.1f" % br._stuck])
+		print("MOVE " + " | ".join(moves))
 		print("HITS %.0f s: %d hits, %.0f taken, %.0f healed" % [t, _hits, _taken, _healed])
 		print("TEAM %.0f s: phase %d, scores %s, nearest enemies %.0f m, bots %.0f m, states %s, hp %s" % [t, tdm.phase, str(tdm.scores), nearest, bot_near, str(states), str(hp)])
 	print("TEAM DONE %s %s" % [r.map_name, str(r.tdm.scores)])

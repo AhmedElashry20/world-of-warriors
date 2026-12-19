@@ -301,6 +301,14 @@ func hunt(at: Vector3) -> void:
 	if state != State.PATROL:
 		state = State.PATROL
 	_set_state(State.INVESTIGATE)
+	# Near but a wall between: round by the ways, not straight into the wall (sent straight, two
+	# bots 4 m apart stood each side of a house wall for a minute, the probe, Dec 19).
+	var eye := body.eye_position()
+	if _route.size() == 1 and _route_fn.is_valid() and _clear.is_valid() \
+			and not _clear.call(eye, Vector3(at.x, eye.y, at.z)):
+		var way: Array = _route_fn.call(body.global_position, at)
+		if not way.is_empty():
+			_route = way
 
 
 ## Whether this bot has an enemy in sight it should tell the team about now (and notes it did).

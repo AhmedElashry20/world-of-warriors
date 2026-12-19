@@ -1385,8 +1385,11 @@ func _team_points(team: int) -> Array:
 	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[side]
 	if map is CityMap and not (map as CityMap).team_spawns[side].is_empty():
 		points = (map as CityMap).team_spawns[side]
-	# (Case Run's homes as the control point's: as long a walk from the landmark on both sides.)
-	if match_mode in ["cp", "case"] and map is CityMap:
+	# (Case Run's homes as the control point's: as long a walk from the landmark on both sides.
+	# Team matches too: from the districts' ends the two sides started 550 to 600 m apart in Riyadh,
+	# and 4 against 4 had not met after 90 s, the probe, Dec 19; round a landmark they start 110 to
+	# 220 m apart.)
+	if match_mode in ["cp", "case", "tdm", "kc"] and map is CityMap:
 		var near: Array = _cp_spawns()[side]
 		if near.size() >= 3:
 			points = near
@@ -2217,7 +2220,20 @@ func _push_patrol(patrol: PackedVector3Array, team: int) -> PackedVector3Array:
 const HUNT_MODES := ["tdm", "kc"]
 const HUNT_EVERY := 8.0
 const HUNT_MISS := 12.0
+## Nearer than this the hunt goes to the enemy's own spot (no miss) and is asked again every
+## HUNT_NEAR_EVERY s: sent 12 m off, two bots 4 to 9 m apart stood a wall apart for a minute,
+## each looking round where it was sent (the probe, Dec 19).
+const HUNT_NEAR := 40.0
+const HUNT_NEAR_EVERY := 3.0
 ## The nearest living enemy of bot `id` (INF: none).
+## How far off a hunt is sent: none within HUNT_NEAR, up to HUNT_MISS each way from twice that.
+static func hunt_miss(d: float, rng: RandomNumberGenerator) -> Vector3:
+	var k := clampf((d - HUNT_NEAR) / HUNT_NEAR, 0.0, 1.0) * HUNT_MISS
+	if k <= 0.0:
+		return Vector3.ZERO
+	return Vector3(rng.randf_range(-k, k), 0.0, rng.randf_range(-k, k))
+
+
 func _nearest_enemy(id: int, at: Vector3) -> Vector3:
 	var mine := tdm.team_of(id)
 	var best := Vector3.INF
@@ -2290,11 +2306,12 @@ func _run_bots(dt: float) -> void:
 		# a walk, a team match in Cairo went 300 s with one kill, the two sides 400 to 530 m apart
 		# (the playtest, Dec 19).
 		if tdm and match_mode in HUNT_MODES and tdm.phase == TdmMatch.Phase.PLAYING and brain.state != BotBrain.State.COMBAT \
-				and brain.target == null and posmod(_tick + id * 7, maxi(1, int(HUNT_EVERY * Engine.physics_ticks_per_second))) == 0:
+				and brain.target == null and _tick >= int(brain.body.get_meta("hunt_at", posmod(id * 7, int(HUNT_EVERY * Engine.physics_ticks_per_second)))):
 			var hunt := _nearest_enemy(id, brain.body.global_position)
+			var d := brain.body.global_position.distance_to(hunt) if hunt != Vector3.INF else INF
+			brain.body.set_meta("hunt_at", _tick + int((HUNT_NEAR_EVERY if d < HUNT_NEAR else HUNT_EVERY) * Engine.physics_ticks_per_second))
 			if hunt != Vector3.INF:
-				var miss := Vector3(brain._rng.randf_range(-HUNT_MISS, HUNT_MISS), 0.0, brain._rng.randf_range(-HUNT_MISS, HUNT_MISS))
-				brain.hunt(hunt + miss)
+				brain.hunt(hunt + hunt_miss(d, brain._rng))
 		var ps: _Peer = _peers[id]
 		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks
 		# every BOT_THINKS, keeping its last decision between; far from every player, the _FAR ones
