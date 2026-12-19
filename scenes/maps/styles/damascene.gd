@@ -2419,10 +2419,15 @@ static func lane_cars(map: CityMap) -> int:
 		return count
 	# (In bigger squares than CityMap's own cars, LANE_CAR_CELL and LANE_CAR_FAR_CELL: with its 20 m
 	# squares, cars in lanes behind the houses cost a street view in Amman's souq 30 batches.)
-	map._instances(CarModel.sedan_model(), sedans, CityMap.CAR_DETAIL, true, 0.0, sedan_cols, LANE_CAR_CELL)
-	map._instances(CarModel.pickup_model(), pickups, CityMap.CAR_DETAIL, true, 0.0, pickup_cols, LANE_CAR_CELL)
-	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR, true, 0.0, sedan_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
-	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR, true, 0.0, pickup_cols, LANE_CAR_FAR_CELL, CityMap.CAR_DETAIL)
+	# (A square's range is measured to its middle, so the real cars are drawn to CAR_DETAIL past its
+	# corner, and the light shapes in the same squares from there: real to CAR_DETAIL and light past
+	# it in squares of two sizes, a car 5 m off was its light shape, a red box by the kerb (Amman,
+	# the tester, Dec 19). Each square is the one or the other.)
+	var corner := LANE_CAR_CELL * 0.7072
+	map._instances(CarModel.sedan_model(), sedans, CityMap.CAR_DETAIL + corner, true, 0.0, sedan_cols, LANE_CAR_CELL)
+	map._instances(CarModel.pickup_model(), pickups, CityMap.CAR_DETAIL + corner, true, 0.0, pickup_cols, LANE_CAR_CELL)
+	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR + corner, true, 0.0, sedan_cols, LANE_CAR_CELL, CityMap.CAR_DETAIL + corner)
+	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR + corner, true, 0.0, pickup_cols, LANE_CAR_CELL, CityMap.CAR_DETAIL + corner)
 	return count
 
 
