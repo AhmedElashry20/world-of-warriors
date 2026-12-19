@@ -2688,6 +2688,10 @@ static func plazas(map: CityMap) -> Array:
 		var d: Variant = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			for a: Dictionary in (d as Dictionary).get("areas", []):
+				# (A lawn in the same file, Downtown Cairo's (CaireneStyle), is the map's ground, read
+				# into its grounds: as a "plaza" every bed cell in it was left out, Tahrir's lawns bare.)
+				if String(a["kind"]) not in ["square", "parking"]:
+					continue
 				var poly := CityMap._poly(a["poly"])
 				if poly.size() < 3:
 					continue

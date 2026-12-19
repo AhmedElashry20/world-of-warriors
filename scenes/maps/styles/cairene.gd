@@ -122,7 +122,7 @@ static func prepare_plazas(map: CityMap) -> void:
 ## Its counts.
 static func plazas_dress(map: CityMap) -> Dictionary:
 	var counts := {}
-	if CityMap.MaghrebiStyle.plazas(map).is_empty():
+	if CityMap.MaghrebiStyle.plazas(map).is_empty() and _plaza_areas(map.city).is_empty():
 		return counts
 	var segs: Array = CityMap.GulfStyle._street_segments(map, map._play_centre, map.area_half * 1.5 + 80.0)
 	var tools := {}
