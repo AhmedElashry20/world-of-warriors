@@ -982,6 +982,15 @@ func _replan() -> void:
 		passed = true
 	if passed:
 		return
+	# Held up a short way short of where it was going, with nothing after it (a patrol's goal on a
+	# bench or a cover's sandbags, the bot on top of the thing at 1 m and the goal under it): there.
+	# It went back and forth for 70 to 96 s (the walk probe, Riyadh, Dec 19).
+	if _route.size() <= 1 and state == State.PATROL:
+		var end: Vector3 = _route[0] if _route.size() == 1 else _goal
+		if end != Vector3.INF and Vector2(end.x - me.x, end.z - me.z).length() < JAM_SKIP:
+			_route.clear()
+			_jam_run = 0
+			return
 	var goal := _goal
 	if not _route.is_empty():
 		goal = _route[-1]
@@ -1036,11 +1045,16 @@ func _open_spot() -> Vector3:
 	return best
 
 
+## How near a patrol's last point counts as there: a patrol goal beside a crate or a cover's
+## sandbags left the bot on top of it at 1 m, 2 m short, walking into it (the walk probe, Riyadh,
+## Dec 19: 70 to 100 s at one place); a patrol goal is a place to stroll to, not a mark to stand on.
+const PATROL_THERE := 2.6
 func _follow_route() -> Vector3:
 	var me := body.global_position
 	while not _route.is_empty():
 		var p: Vector3 = _route[0]
-		if Vector2(p.x - me.x, p.z - me.z).length() > 1.2:
+		var there := PATROL_THERE if _route.size() == 1 and state == State.PATROL else 1.2
+		if Vector2(p.x - me.x, p.z - me.z).length() > there:
 			return p
 		_route.pop_front()
 	return Vector3.INF
