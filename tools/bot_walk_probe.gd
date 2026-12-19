@@ -17,6 +17,30 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## The nearest cover group and prop to `at` (what a bot standing 1 m up may be on).
+func _near_props(r: Node, at: Vector3) -> String:
+	var map: Node = r.get("map")
+	if map == null or map.get("cover_spots") == null:
+		return ""
+	var p := Vector2(at.x, at.z)
+	var best_cover := INF
+	for c: Vector2 in map.cover_spots:
+		best_cover = minf(best_cover, c.distance_to(p))
+	var best_prop := INF
+	for c: Array in map.clutter_spots:
+		best_prop = minf(best_prop, (c[0] as Vector2).distance_to(p))
+	var under := "?"
+	var space := (r as Node3D).get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.5, 0), at - Vector3(0, 1.5, 0))
+	q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		var c: Object = hit["collider"]
+		under = "%s at y %.2f (%s, at %s, %s)" % [(c as Node).get_path() if c is Node else str(c), (hit["position"] as Vector3).y, c.get_class(), str((c as Node3D).global_position) if c is Node3D else "", str((c as Node).get_children().map(func(k: Node) -> String: return k.name + ":" + k.get_class())) if c is Node else ""]
+	var ahead := ""
+	return "cover %.1f m, prop %.1f m, under %s%s" % [best_cover, best_prop, under, ahead]
+
+
 func _run() -> void:
 	var r: Node = null
 	while r == null or r.get("_bots") == null or (r.get("_bots") as Dictionary).is_empty():
@@ -45,6 +69,12 @@ func _run() -> void:
 			var b: BotBrain = r._bots[id]
 			if b.body == null or not b.body.alive:
 				continue
+			# (At a technical's gun, in its seat, by design: not lost.)
+			if b.body.in_vehicle != 0:
+				continue
+			# (The caravan's guards keep by its camels, held up when it halts: not lost.)
+			if r.get("_caravan_guards") != null and id in r._caravan_guards:
+				continue
 			var at: Vector3 = b.body.global_position
 			if last.has(id) and not b.body.in_plane and not b.body.freefall and not b.body.chute:
 				var moved := Vector2(at.x - last[id].x, at.z - last[id].z).length()
@@ -67,8 +97,8 @@ func _run() -> void:
 						if not why.has(cell):
 							why[cell] = []
 						if (why[cell] as Array).size() < 4:
-							(why[cell] as Array).append("bot %d at (%.1f, %.1f, %.1f) state %d, %d points on, next %s, goal %s, jams %d" % [id, at.x, at.y, at.z, b.state,
-								b._route.size(), str(b._route[0]), str(b._route[-1]), b._jam_run])
+							(why[cell] as Array).append("bot %d at (%.1f, %.1f, %.1f) state %d, %d points on, next %s, goal %s, jams %d, %s" % [id, at.x, at.y, at.z, b.state,
+								b._route.size(), str(b._route[0]), str(b._route[-1]), b._jam_run, _near_props(r, at)])
 			last[id] = at
 	var replans := 0
 	for id: int in r._bots:
