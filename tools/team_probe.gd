@@ -11,9 +11,20 @@ var _healed := 0.0
 var _hits := 0
 
 
+var _phase := -1
+var _scores := []
+
+
 func _physics_process(_dt: float) -> void:
 	if _r == null or not is_instance_valid(_r):
 		return
+	# A match's end: its final scores (a new match starts at 0-0, the tester read a reset as 0-0).
+	var tm: TdmMatch = _r.tdm
+	if tm:
+		if _phase == TdmMatch.Phase.PLAYING and tm.phase != TdmMatch.Phase.PLAYING:
+			print("MATCH END scores %s" % str(_scores))
+		_phase = tm.phase
+		_scores = tm.scores.duplicate()
 	for id: int in _r.players:
 		var p: NetPlayer = _r.players[id]
 		var h := float(p.hp)
