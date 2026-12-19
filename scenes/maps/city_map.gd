@@ -1514,6 +1514,7 @@ func fit_view(cam: Camera3D) -> void:
 	for n in get_children():
 		if n.has_meta("sky"):
 			(n as Node3D).visible = not off
+	_show_rims()
 	if off or not has_skyline():
 		set_view(0.0)
 		return
@@ -1569,7 +1570,7 @@ const FLAT_REACH_LOW := 1.0
 
 func _far_flat_by_height() -> void:
 	var maghrebi := String(data.get("style", "")) == "maghrebi"
-	if _far_flat.is_empty() and not maghrebi and _near_facades.is_empty():
+	if _far_flat.is_empty() and not maghrebi and _near_facades.is_empty() and _proxy_rims.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -1586,6 +1587,15 @@ func _far_flat_by_height() -> void:
 	for f: Array in _far_flat:
 		if is_instance_valid(f[0]):
 			(f[0] as GeometryInstance3D).visible = detail_distance > 0.0 and not low
+	_show_rims()
+
+
+func _show_rims() -> void:
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var off: bool = settings != null and "skyline" in settings.perf_off
+	for mi in _proxy_rims:
+		if is_instance_valid(mi):
+			mi.visible = not _far_flat_low and not off
 
 
 ## The district's flat things with no visibility range of their own, up to FLAT_MOST across: [node,
@@ -1809,7 +1819,7 @@ func _sky_mesh(st: SurfaceTool, node_name: String, mat: ShaderMaterial, shared :
 ## windows (UV: `bay` metres a bay across, `floor_h` a floor up from the ground; `bay` 0: no windows),
 ## its roof from above (flat). With `at` (UV2) a proxy's or far tower's point, `at_y` its height
 ## (COLOR.a, / 128). Into `st`.
-func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true, hidden := {}) -> void:
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0, rim := true, hidden := {}, rim_st: SurfaceTool = null) -> void:
 	var ring := poly.duplicate()
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
@@ -1857,8 +1867,9 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 			var ob := Vector3(ring[j].x, y1, ring[j].y)
 			var ia := Vector3(inner[i].x, y1, inner[i].y)
 			var ib := Vector3(inner[j].x, y1, inner[j].y)
-			_sky_tri(st, [oa, ob, ib], [Vector2.ZERO, Vector2.ZERO, Vector2.RIGHT], Vector3.UP, roof, at)
-			_sky_tri(st, [oa, ib, ia], [Vector2.ZERO, Vector2.RIGHT, Vector2.RIGHT], Vector3.UP, roof, at)
+			# (`rim_st`: the rim into its own mesh, drawn only from up high: CityMap._proxy_rims.)
+			_sky_tri(rim_st if rim_st else st, [oa, ob, ib], [Vector2.ZERO, Vector2.ZERO, Vector2.RIGHT], Vector3.UP, roof, at)
+			_sky_tri(rim_st if rim_st else st, [oa, ib, ia], [Vector2.ZERO, Vector2.RIGHT, Vector2.RIGHT], Vector3.UP, roof, at)
 	var tri := Geometry2D.triangulate_polygon(flat)
 	var inside := Vector2.RIGHT
 	for k in range(0, tri.size() - 2, 3):
@@ -1990,6 +2001,11 @@ static func _wall_mean(mat: Material) -> Color:
 	return mean
 
 
+## The styles whose far city is built lean (BaghdadiStyle.lean_proxies): old cities built wall to
+## wall from OSM outlines with many corners.
+const LEAN_PROXY_STYLES := ["baghdadi", "cairene", "damascene", "najdi"]
+
+
 func _proxies() -> void:
 	var style := String(data.get("style", "najdi"))
 	var spec: Array = WINDOWS.get(style, WINDOWS["najdi"])
@@ -1997,17 +2013,21 @@ func _proxies() -> void:
 	var windows := Vector4(0.5 - float(spec[0]) / (2.0 * bay), 0.5 + float(spec[0]) / (2.0 * bay),
 		float(spec[2]) / SKY_FLOOR, minf((float(spec[2]) + float(spec[1])) / SKY_FLOOR, 0.95))
 	var chunks := {}
+	var rims := {}
 	# (Baghdad: the proxies' outlines simplified and their walls against a neighbour as tall left
 	# out, BaghdadiStyle.lean_proxies; the other cities as before.)
-	if style == "baghdadi":
-		proxies = BaghdadiStyle.lean_proxies(self, chunks, windows, bay)
+	# (Cairo too since Dec 19: its old city's proxies were 274 of a street view's 503 thousand
+	# triangles on the low tier, LEAN_PROXY_STYLES.)
+	if style in LEAN_PROXY_STYLES:
+		proxies = BaghdadiStyle.lean_proxies(self, chunks, windows, bay, rims)
 		_proxy_jobs.clear()
 		if chunks.is_empty():
 			return
 		_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
 		_proxy_mat.set_shader_parameter("proxy", true)
-		_proxy_mat.set_shader_parameter("detail", detail_distance)
+		_proxy_mat.set_shader_parameter("detail", detail_distance if style == "baghdadi" else _detail_end(detail_distance))
 		_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
+		_rim_meshes(rims)
 		return
 	for key: String in _proxy_jobs:
 		var centre: Vector3 = _proxy_centres.get(key, Vector3.INF)
@@ -2029,10 +2049,11 @@ func _proxies() -> void:
 			var at := Vector2(centre.x, centre.z)
 			var key_s := posmod(floori((_centroid(best).angle() + PI) / TAU * SKY_SLICES), SKY_SLICES)
 			if not chunks.has(key_s):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				chunks[key_s] = st
-			_sky_prism(chunks[key_s], best, float(job[1]), y1, job[3], bay if job[4] else 0.0, SKY_FLOOR, at, centre.y)
+				for into: Dictionary in [chunks, rims]:
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					into[key_s] = st
+			_sky_prism(chunks[key_s], best, float(job[1]), y1, job[3], bay if job[4] else 0.0, SKY_FLOOR, at, centre.y, true, {}, rims[key_s])
 			proxies += 1
 	_proxy_jobs.clear()
 	if chunks.is_empty():
@@ -2041,6 +2062,22 @@ func _proxies() -> void:
 	_proxy_mat.set_shader_parameter("proxy", true)
 	_proxy_mat.set_shader_parameter("detail", _detail_end(detail_distance))
 	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
+	_rim_meshes(rims)
+
+
+## The proxies' roof rims (the parapet's top and the shade inside it, two triangles a wall) in
+## meshes of their own, drawn only with the camera FAR_FLAT_HIGH up or more: from a player's eyes a
+## far roof is never seen, yet the rims were 2 of every 5 of the proxies' triangles (Cairo's street
+## view on the low tier: the proxies 223 of 452 thousand, Dec 19).
+var _proxy_rims: Array[MeshInstance3D] = []
+func _rim_meshes(rims: Dictionary) -> void:
+	for key: int in rims:
+		var mi := _sky_mesh(rims[key], "SkyProxyRim_%d" % key, _proxy_mat)
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			mi.free()
+			continue
+		mi.visible = not _far_flat_low
+		_proxy_rims.append(mi)
 
 
 ## The proxies' shadows, cast only while the player is in the air (Range._air_shadows): from 250 m

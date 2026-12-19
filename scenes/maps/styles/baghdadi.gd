@@ -2068,7 +2068,7 @@ static func _raised(st: SurfaceTool, wall: Vector3, right: Vector3, out: Vector3
 ## Into `chunks` (CityMap's SKY_SLICES SurfaceTools by slice); returns how many proxies.
 const LEAN_CORNER := 0.3
 const LEAN_GAP := 0.8
-static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, bay: float) -> int:
+static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, bay: float, rims := {}) -> int:
 	var items := []
 	var corners_in := 0
 	var corners_out := 0
@@ -2137,10 +2137,11 @@ static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, ba
 		var best: PackedVector2Array = it[0]
 		var key_s := posmod(floori((map._centroid(best).angle() + PI) / TAU * CityMap.SKY_SLICES), CityMap.SKY_SLICES)
 		if not chunks.has(key_s):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			chunks[key_s] = st
-		map._sky_prism(chunks[key_s], best, it[1], it[2], it[3], bay if it[4] else 0.0, CityMap.SKY_FLOOR, it[5], it[6], true, hidden.get(i, {}))
+			for into: Dictionary in [chunks, rims]:
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				into[key_s] = st
+		map._sky_prism(chunks[key_s], best, it[1], it[2], it[3], bay if it[4] else 0.0, CityMap.SKY_FLOOR, it[5], it[6], true, hidden.get(i, {}), rims[key_s])
 		made += 1
 	map.set_meta("baghdad_lean_proxies", {"proxies": made, "corners": [corners_in, corners_out], "walls": walls, "hidden_walls": hid})
 	return made
