@@ -523,6 +523,10 @@ func _ready() -> void:
 			var steps: Node = load("res://tools/step_check.gd").new()
 			steps.name = "StepCheck"
 			add_child.call_deferred(steps)
+		if cli.has("team-probe"):
+			var team: Node = load("res://tools/team_probe.gd").new()
+			team.name = "TeamProbe"
+			add_child.call_deferred(team)
 		if cli.has("bot-walk"):
 			var walk: Node = load("res://tools/bot_walk_probe.gd").new()
 			walk.name = "BotWalk"

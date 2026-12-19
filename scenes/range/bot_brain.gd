@@ -174,6 +174,11 @@ const LEVEL_SKILL := {
 	"normal": [0.7, Vector2(0.55, 0.75), Vector2(0.8, 0.95)],
 	"hard": [0.6, Vector2(0.8, 0.95), Vector2(1.0, 1.15)],
 }
+## A bot's aim at another bot (never at a player: the owner's rule, a bot as strong as the player
+## it fights, stays as LEVEL_SKILL has it): at least this. Easy bots on both sides of a team match
+## missed each other 7 to 29 m apart for 20 s and more; 6 against 6 in Riyadh made 1 kill in 240 s
+## (the playtest, Dec 19).
+const DUEL_SKILL := 1.0
 static func skill_for(difficulty: String, roll: float) -> float:
 	var lv: Array = LEVEL_SKILL.get(difficulty, LEVEL_SKILL["easy"])
 	var r := clampf(roll, 0.0, 1.0) if is_finite(roll) else 0.0
@@ -284,6 +289,18 @@ func hear_report(at: Vector3, reach := REPORT_RANGE) -> bool:
 	last_known = at
 	_set_state(State.INVESTIGATE)
 	return true
+
+
+## Team matches (Range._run_bots): sent towards where an enemy is now, its way made again from
+## here even when already on the way to an older place (a place reported 10 s before was empty by
+## the time it got there: the sides chased each other's old places 40 to 130 m apart, Dec 19).
+func hunt(at: Vector3) -> void:
+	if state == State.COMBAT or not body.alive:
+		return
+	last_known = at
+	if state != State.PATROL:
+		state = State.PATROL
+	_set_state(State.INVESTIGATE)
 
 
 ## Whether this bot has an enemy in sight it should tell the team about now (and notes it did).
@@ -705,6 +722,8 @@ func _throw_step(dt: float, f: NetInput) -> NetInput:
 ## Buttons for this tick of a fight: aim, fire in bursts, reload.
 func _fight(dt: float) -> int:
 	var buttons := 0
+	# (Another bot as the target: at least DUEL_SKILL, see there.)
+	var sk := skill if target == null or target.peer_id > 0 else maxf(skill, DUEL_SKILL)
 	if _visible:
 		_seen_for += dt
 	elif not _hiding:
@@ -715,7 +734,7 @@ func _fight(dt: float) -> int:
 			_set_state(State.SEARCH)
 			return 0
 	# The first aim error closes while the bot keeps the target in view; some shake stays.
-	_aim_error *= exp(-1.0 * dt * skill)
+	_aim_error *= exp(-1.0 * dt * sk)
 	var w := body.weapon
 	var dist := body.global_position.distance_to(last_known)
 	# The aim never settles dead on: it wanders, more far off and on the move.
@@ -723,7 +742,7 @@ func _fight(dt: float) -> int:
 	if _sway_left <= 0.0:
 		_sway_left = SWAY_EVERY
 		var t_speed := Vector2(target.velocity.x, target.velocity.z).length() if target else 0.0
-		var sd := sway_for(dist, t_speed, Vector2(body.velocity.x, body.velocity.z).length(), skill)
+		var sd := sway_for(dist, t_speed, Vector2(body.velocity.x, body.velocity.z).length(), sk)
 		_sway_goal = Vector2(_rng.randfn(0.0, sd), _rng.randfn(0.0, sd * 0.7))
 	_sway = _sway.lerp(_sway_goal, 1.0 - exp(-6.0 * dt))
 	_kick *= exp(-KICK_SETTLE * dt)
@@ -741,7 +760,7 @@ func _fight(dt: float) -> int:
 		if _fire_left <= 0.0:
 			_fire_left = _rng.randf_range(0.18, 0.45) if dist > 25.0 else _rng.randf_range(0.3, 0.7)
 			# The first shots of a burst go wide, and close in as it holds on.
-			var kick := (0.003 + dist * 0.00006) / maxf(skill * skill, 0.01)
+			var kick := (0.003 + dist * 0.00006) / maxf(sk * sk, 0.01)
 			_kick = Vector2(_rng.randfn(0.0, kick), _rng.randfn(0.0, kick * 0.6))
 		_fire_left -= dt
 		buttons |= NetInput.FIRE

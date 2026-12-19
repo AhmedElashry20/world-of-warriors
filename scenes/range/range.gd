@@ -2213,6 +2213,23 @@ func _push_patrol(patrol: PackedVector3Array, team: int) -> PackedVector3Array:
 	return out
 
 
+## Team matches where a bot on patrol is sent towards the nearest enemy every HUNT_EVERY s.
+const HUNT_MODES := ["tdm", "kc"]
+const HUNT_EVERY := 8.0
+const HUNT_MISS := 12.0
+## The nearest living enemy of bot `id` (INF: none).
+func _nearest_enemy(id: int, at: Vector3) -> Vector3:
+	var mine := tdm.team_of(id)
+	var best := Vector3.INF
+	for pid: int in players:
+		var p: NetPlayer = players[pid]
+		if pid == id or not p.alive or tdm.team_of(pid) == mine:
+			continue
+		if best == Vector3.INF or p.global_position.distance_to(at) < best.distance_to(at):
+			best = p.global_position
+	return best
+
+
 ## One tick of every bot: its brain decides an input frame, simulated like a player's. In a team
 ## match they stand still outside play (warm-up, results).
 func _run_bots(dt: float) -> void:
@@ -2267,7 +2284,17 @@ func _run_bots(dt: float) -> void:
 			if d > 0.0:
 				brain.sight_scale = minf(bots_air, HaboobSim.sight(d, AiSenses.SIGHT_RANGE) / AiSenses.SIGHT_RANGE)
 				brain.hear_scale = bots_hearing * HaboobSim.hearing(d)
-		brain.hurry = match_mode in ["dom", "op", "hp", "cp", "case"]
+		brain.hurry = match_mode in ["dom", "op", "hp", "cp", "case", "tdm", "kc"]
+		# Team matches: a bot with nothing to do hears now and then where the nearest enemy is (as a
+		# squad's radio would say), within HUNT_MISS of it. Patrolling their half of a 900 m city at
+		# a walk, a team match in Cairo went 300 s with one kill, the two sides 400 to 530 m apart
+		# (the playtest, Dec 19).
+		if tdm and match_mode in HUNT_MODES and tdm.phase == TdmMatch.Phase.PLAYING and brain.state != BotBrain.State.COMBAT \
+				and brain.target == null and posmod(_tick + id * 7, maxi(1, int(HUNT_EVERY * Engine.physics_ticks_per_second))) == 0:
+			var hunt := _nearest_enemy(id, brain.body.global_position)
+			if hunt != Vector3.INF:
+				var miss := Vector3(brain._rng.randf_range(-HUNT_MISS, HUNT_MISS), 0.0, brain._rng.randf_range(-HUNT_MISS, HUNT_MISS))
+				brain.hunt(hunt + miss)
 		var ps: _Peer = _peers[id]
 		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks
 		# every BOT_THINKS, keeping its last decision between; far from every player, the _FAR ones
