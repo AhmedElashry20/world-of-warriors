@@ -23,6 +23,7 @@ TALLER = 6.0
 INSET = 0.2
 FLOOR = 3.4
 BASE = 0.8
+LANDMARK = 100.0
 
 
 def inside(p, poly):
@@ -67,7 +68,7 @@ def main():
             tags = {t.get("k"): t.get("v") for t in el.findall("tag")}
             # (A dome's or a pitched roof's part, roof:height given, is left out: a box that tall over
             # the Egyptian Museum's middle hall stood where its dome is.)
-            if tags.get("building:part", "no") not in ("no", "roof", "balcony") and float(tags.get("min_height", "0") or 0) <= 0.0 \
+            if tags.get("building:part", "no") not in ("no", "roof", "balcony") and metres({"height": tags.get("min_height", "0")}) in (None, 0.0) \
                     and "roof:height" not in tags:
                 refs = [nd.get("ref") for nd in el.findall("nd")]
                 pts = [nodes[r] for r in refs if r in nodes]
@@ -81,14 +82,19 @@ def main():
     added = []
     for h, poly in parts:
         c = centroid(poly)
+        # (Measured against the tallest building it stands in: Kingdom Centre's mall and its tower
+        # share the ground there, and the arch's two legs were added as 302 m boxes beside the
+        # tower GulfStyle draws its own way.)
         base = None
         for b in city["buildings"]:
             if b.get("src") == "osm_part":
                 continue
-            if inside(c, b["poly"]):
+            if inside(c, b["poly"]) and (base is None or float(b["height"]) > float(base["height"])):
                 base = b
-                break
-        if base is None or base["kind"] in ("mosque", "worship") or h < float(base["height"]) + TALLER:
+        # (Nor over a base of LANDMARK metres or more: a landmark tower the game draws its own way,
+        # to its real height.)
+        if base is None or base["kind"] in ("mosque", "worship") or h < float(base["height"]) + TALLER \
+                or float(base["height"]) >= LANDMARK:
             continue
         pulled = []
         for x, z in poly:
