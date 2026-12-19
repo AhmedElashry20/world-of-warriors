@@ -1389,7 +1389,9 @@ func _team_points(team: int) -> Array:
 	# Team matches too: from the districts' ends the two sides started 550 to 600 m apart in Riyadh,
 	# and 4 against 4 had not met after 90 s, the probe, Dec 19; round a landmark they start 110 to
 	# 220 m apart.)
-	if match_mode in ["cp", "case", "tdm", "kc"] and map is CityMap:
+	# (Hardpoint too: from the districts' ends one side reached the first point long before the other
+	# and held it, Cairo 122 to 0, the tester, Dec 19.)
+	if match_mode in ["cp", "case", "tdm", "kc", "hp"] and map is CityMap:
 		var near: Array = _cp_spawns()[side]
 		if near.size() >= 3:
 			points = near
@@ -2226,6 +2228,17 @@ const HUNT_MISS := 12.0
 const HUNT_NEAR := 40.0
 const HUNT_NEAR_EVERY := 3.0
 ## The nearest living enemy of bot `id` (INF: none).
+## Kill Confirmed: the tags lying within TAG_RUN of `at`, worth running over (to confirm or deny).
+const TAG_RUN := 30.0
+func _tags_near(at: Vector3) -> PackedVector3Array:
+	var tags := PackedVector3Array()
+	for pid: int in _pickups:
+		var tk: int = _pickups[pid]["kind"]
+		if (tk == KIND_TAG0 or tk == KIND_TAG1) and (_pickups[pid]["pos"] as Vector3).distance_to(at) < TAG_RUN:
+			tags.append(_pickups[pid]["pos"])
+	return tags
+
+
 ## How far off a hunt is sent: none within HUNT_NEAR, up to HUNT_MISS each way from twice that.
 static func hunt_miss(d: float, rng: RandomNumberGenerator) -> Vector3:
 	var k := clampf((d - HUNT_NEAR) / HUNT_NEAR, 0.0, 1.0) * HUNT_MISS
@@ -2305,8 +2318,11 @@ func _run_bots(dt: float) -> void:
 		# squad's radio would say), within HUNT_MISS of it. Patrolling their half of a 900 m city at
 		# a walk, a team match in Cairo went 300 s with one kill, the two sides 400 to 530 m apart
 		# (the playtest, Dec 19).
+		# (Kill Confirmed: not while a tag lies near to run over: sent after the enemy every 3 s, the
+		# bots ran past them, Cairo 0 to 0 after 2,000 points of damage, the tester, Dec 19.)
 		if tdm and match_mode in HUNT_MODES and tdm.phase == TdmMatch.Phase.PLAYING and brain.state != BotBrain.State.COMBAT \
-				and brain.target == null and _tick >= int(brain.body.get_meta("hunt_at", posmod(id * 7, int(HUNT_EVERY * Engine.physics_ticks_per_second)))):
+				and brain.target == null and not (match_mode == "kc" and not _tags_near(brain.body.global_position).is_empty()) \
+				and _tick >= int(brain.body.get_meta("hunt_at", posmod(id * 7, int(HUNT_EVERY * Engine.physics_ticks_per_second)))):
 			var hunt := _nearest_enemy(id, brain.body.global_position)
 			var d := brain.body.global_position.distance_to(hunt) if hunt != Vector3.INF else INF
 			brain.body.set_meta("hunt_at", _tick + int((HUNT_NEAR_EVERY if d < HUNT_NEAR else HUNT_EVERY) * Engine.physics_ticks_per_second))
@@ -2360,13 +2376,12 @@ func _run_bots(dt: float) -> void:
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
 		# Kill Confirmed: tags lying within 30 m are worth running over (to confirm or to deny).
 		if match_mode == "kc":
-			var tags := PackedVector3Array()
-			for pid: int in _pickups:
-				var tk: int = _pickups[pid]["kind"]
-				if (tk == KIND_TAG0 or tk == KIND_TAG1) and (_pickups[pid]["pos"] as Vector3).distance_to(brain.body.global_position) < 30.0:
-					tags.append(_pickups[pid]["pos"])
+			var tags := _tags_near(brain.body.global_position)
 			if not tags.is_empty() and not brain.target:
 				bot_patrol = tags
+				# (Straight from a hunt to the tag: the hunt's place was where it was going.)
+				if brain.state == BotBrain.State.INVESTIGATE:
+					brain._set_state(BotBrain.State.PATROL)
 		# Domination: go for the flags the team does not hold (all of them once it holds all).
 		var dom_objective := Vector3.INF
 		if dom:
