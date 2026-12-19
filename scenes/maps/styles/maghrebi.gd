@@ -2711,6 +2711,30 @@ static func plazas(map: CityMap) -> Array:
 
 
 ## The kind of square or car park `p` is in, or "".
+## Whether a mapped lawn inside a square is drawn over it (Downtown Cairo's, CaireneStyle), not left
+## out under the square's slabs (the Maghreb's, part 22).
+static func _lawn_wins(map: CityMap) -> bool:
+	return String(map.data.get("style", "")) == "cairene"
+
+
+static func _in_lawn(map: CityMap, p: Vector2) -> bool:
+	if not map.has_meta("lawns"):
+		var out: Array = []
+		for g: Dictionary in map.data.get("grounds", []):
+			if String(g.get("kind", "")) == "grass":
+				var poly := CityMap._poly(g["poly"])
+				if poly.size() >= 3:
+					var box := Rect2(poly[0], Vector2.ZERO)
+					for q in poly:
+						box = box.expand(q)
+					out.append([poly, box])
+		map.set_meta("lawns", out)
+	for e: Array in map.get_meta("lawns"):
+		if (e[1] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[0]):
+			return true
+	return false
+
+
 static func plaza_at(map: CityMap, p: Vector2) -> String:
 	for e: Array in plazas(map):
 		if (e[2] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
@@ -2836,6 +2860,8 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 				if absf(mid.x - ctr.x) > reach or absf(mid.y - ctr.y) > reach:
 					continue
 				if map._in_building(mid) or map._in_water(mid):
+					continue
+				if not lot and _lawn_wins(map) and _in_lawn(map, mid):
 					continue
 				var inside := true
 				for q in cell:
@@ -3039,7 +3065,10 @@ static func _grass_beds(map: CityMap, tools: Dictionary, reach: float, counts: D
 				z += c
 				if absf(mid.x - ctr.x) > reach or absf(mid.y - ctr.y) > reach:
 					continue
-				if map._in_building(mid) or map._in_water(mid) or plaza_at(map, mid) != "":
+				# (Downtown Cairo's lawns lie inside Tahrir's paved square, whose outline holds them:
+				# there the lawn is drawn and the square left out round it, _plaza_ground.)
+				var under := plaza_at(map, mid)
+				if map._in_building(mid) or map._in_water(mid) or (under != "" and not (under == "square" and _lawn_wins(map))):
 					continue
 				var inside := true
 				for q in cell:
