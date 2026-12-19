@@ -107,6 +107,9 @@ static func colour_of(o: Dictionary) -> Variant:
 ## the eye, in the sun and the view's own fill light, and a light blue or a white shirt came out a
 ## plain white (the camo's own light parts too, but they are only a part of it).
 const SLEEVE_MOST := 0.28
+## A sleeve's cloth darker again, alpha kept: so near the eye and lit by the view's fill light, the
+## blazer's dark taupe came out a light beige close to bare skin (the playtest, Dec 19).
+const CLOTH_SHADE := Color(0.62, 0.62, 0.62, 1.0)
 static func toned(c: Color) -> Color:
 	var l := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
 	if l <= SLEEVE_MOST:
@@ -132,7 +135,8 @@ static func dress(mi: MeshInstance3D, o: Dictionary) -> void:
 			m.set_shader_parameter("albedo_tex", base.albedo_texture)
 			m.set_shader_parameter("normal_tex", base.normal_texture)
 			m.set_shader_parameter("use_normal", base.normal_texture != null)
-		m.set_shader_parameter("tint", toned(c))
-		m.set_shader_parameter("bare", String(o.get("top", "")) in BARE)
+		var bare := String(o.get("top", "")) in BARE
+		m.set_shader_parameter("tint", toned(c) if bare else toned(c) * CLOTH_SHADE)
+		m.set_shader_parameter("bare", bare)
 		_mats[key] = m
 	mi.set_surface_override_material(1, _mats[key])
