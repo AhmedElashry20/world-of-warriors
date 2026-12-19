@@ -92,6 +92,62 @@ static func grow(city_name: String, data: Dictionary) -> void:
 	data["size"] = g["size"]
 	data["focus"] = g["focus"]
 	data["grown"] = true
+	# (The lawns of its squares and gardens, which the import did not keep: plazas_dress.)
+	for a: Dictionary in _plaza_areas(city_name):
+		if String(a.get("kind", "")) == "grass":
+			if not data.get("grounds") is Array:
+				data["grounds"] = []
+			(data["grounds"] as Array).append({"kind": "grass", "poly": a["poly"]})
+
+
+## The squares, car parks and lawns OpenStreetMap maps round the district
+## (data/maps/<city>_plazas.json, by tools/maps/maghrebi_plazas.py --grass), or none.
+static func _plaza_areas(city_name: String) -> Array:
+	var f := FileAccess.open("res://data/maps/%s_plazas.json" % city_name, FileAccess.READ)
+	if f == null:
+		return []
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	return (d as Dictionary).get("areas", []) if d is Dictionary else []
+
+
+## Before the buildings: the squares and car parks known (no grass through their paving, cars in the
+## car parks' bays: MaghrebiStyle.plazas).
+static func prepare_plazas(map: CityMap) -> void:
+	CityMap.MaghrebiStyle.plazas(map)
+
+
+## Tahrir Square and Downtown's other squares, car parks and lawns, drawn as Tripoli's and Algiers'
+## are (CityMap.MaghrebiStyle: stone slabs, asphalt with bays, planted beds with a stone edge): they were the
+## district's bare sand, Tahrir's middle a desert lot with the obelisk in it (the tester, Dec 19).
+## Its counts.
+static func plazas_dress(map: CityMap) -> Dictionary:
+	var counts := {}
+	if CityMap.MaghrebiStyle.plazas(map).is_empty():
+		return counts
+	var segs: Array = CityMap.GulfStyle._street_segments(map, map._play_centre, map.area_half * 1.5 + 80.0)
+	var tools := {}
+	CityMap.MaghrebiStyle._plaza_ground(map, tools, segs, counts)
+	CityMap.MaghrebiStyle._grass_beds(map, tools, map.area_half + CityMap.MaghrebiStyle.PLAZA_FAR, counts)
+	if not map.server_only:
+		var m: Material = CityMap.MaghrebiStyle.seafront_material()
+		var far: float = minf(CityMap.MaghrebiStyle.PROPS_FAR, map.detail_distance * 0.5) if map.detail_distance > 0.0 else CityMap.MaghrebiStyle.PROPS_FAR
+		for key: Vector2i in tools:
+			var props: SurfaceTool = (CityMap.MaghrebiStyle._props as Dictionary).get(tools[key])
+			if props == null:
+				continue
+			props.set_material(m)
+			var mesh := props.commit()
+			if mesh.get_surface_count() == 0:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.name = "PlazaEdges_%d_%d" % [key.x, key.y]
+			mi.mesh = mesh
+			mi.visibility_range_end = far
+			mi.visibility_range_end_margin = 10.0
+			map._detail_nodes.append(mi)
+			map.add_child(mi)
+	CityMap.MaghrebiStyle._props.clear()
+	return counts
 
 
 static func _city(map: CityMap) -> String:

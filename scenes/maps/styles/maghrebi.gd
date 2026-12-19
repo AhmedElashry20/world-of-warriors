@@ -2657,6 +2657,8 @@ const SQUARE_TINT := Color(0.96, 0.92, 0.86)
 const SQUARE_GREY := Color(0.68, 0.78, 1.08)
 const SQUARE_SAND := 0.05
 static var _old_square_tone := OS.get_environment("WOW_OLD_SQUARE_TONE") == "1"
+const CAIRO_SQUARE := Color(0.56, 0.58, 0.68)
+const CAIRO_SQUARE_SAND := 0.12
 static var _old_squares := OS.get_environment("WOW_OLD_SQUARES") == "1"
 
 
@@ -2697,7 +2699,9 @@ static func plazas(map: CityMap) -> Array:
 	# (For the grass: no tufts grow through the paving, CityMap._grass_points.)
 	var paved: Array = []
 	for e: Array in out:
-		paved.append([e[2], e[1]])
+		# (A lawn in the same file, Downtown Cairo's (CaireneStyle), is not paving.)
+		if e[0] in ["square", "parking"]:
+			paved.append([e[2], e[1]])
 	map.paved_areas = paved
 	return out
 
@@ -2887,6 +2891,10 @@ static func _plaza_ground(map: CityMap, tools: Dictionary, segs: Array, counts: 
 	if not squares.is_empty():
 		var slabs := MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_TINT, 0.15, 0.3, Color(0.3, 0.27, 0.23), 0.5) if _old_square_tone \
 				else MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", SQUARE_GREY, SQUARE_SAND, 0.3, Color(0.27, 0.26, 0.24), 0.5)
+		# (Downtown Cairo's squares: the grey-brown concrete tiles of Tahrir's walks, darker than the
+		# Maghreb's limestone, which read as ice beside its streets, Dec 19.)
+		if String(map.data.get("style", "")) == "cairene":
+			slabs = MapKit.ground(SQUARE_SET, SQUARE_METRES, "1k", CAIRO_SQUARE, CAIRO_SQUARE_SAND, 0.3, Color(0.25, 0.24, 0.22), 0.5)
 		var sq_far := minf(SEA_FAR, map.detail_distance) if map.detail_distance > 0.0 else SEA_FAR
 		for key: Vector2i in squares:
 			var mi := MeshInstance3D.new()

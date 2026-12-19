@@ -306,6 +306,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		GulfStyle.modern_shops_at(self, PackedVector2Array([Vector2.ZERO]))
 	elif String(data.get("style", "")) == "maghrebi":
 		MaghrebiStyle.prepare(self)
+	elif String(data.get("style", "")) == "cairene":
+		CaireneStyle.prepare_plazas(self)
 	_buildings()
 	_build_lap("_buildings")
 	if String(data.get("style", "")) == "baghdadi":
@@ -406,6 +408,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if String(data.get("style", "")) == "cairene":
 		props["street_life"] = CaireneStyle.street_life(self)
 		_build_lap("cairene_street_life")
+		props["plazas"] = CaireneStyle.plazas_dress(self)
+		_build_lap("cairene_plazas")
 	# (Deira's gold and spice souqs dressed as Al-Balad's are: stalls, sacks, shades.)
 	if String(data.get("style", "")) in ["hijazi", "gulf"]:
 		props["souq"] = HijaziStyle.souq(self)
@@ -9811,7 +9815,7 @@ func _parked_cars() -> void:
 					park.call(spot, dir, h, sgn < 0.0 and (h / 400) % 2 == 0)
 				t += 12.0
 	# (Tripoli's and Algiers' car parks: a car in most of their bays, MaghrebiStyle.lot_bays.)
-	if String(data.get("style", "")) == "maghrebi":
+	if String(data.get("style", "")) in ["maghrebi", "cairene"]:
 		for bay: Array in MaghrebiStyle.lot_bays(self):
 			var spot: Vector2 = bay[0]
 			var h := hash(Vector2i(roundi(spot.x * 4.0), roundi(spot.y * 4.0)))

@@ -9,7 +9,13 @@ from the bbox centre), for MaghrebiStyle:
   square   a square, a pedestrian area or a market place: its stone setts kept, no grass on them
   parking  a car park with a hard surface: asphalt, bays and cars
 
-Usage: python3 -I tools/maps/maghrebi_plazas.py <extract.osm.gz> <data/maps/city.json> <bbox s,w,n,e> <out.json>
+  grass    (with --grass) a park, a garden or a lawn: for a city whose import kept no grounds
+           (Downtown Cairo: Tahrir Square's lawns were bare sand, the tester, Dec 19), read
+           into the map's grounds by its style
+
+A city JSON with no "focus" takes its grown file's (data/maps_grow/<city>.json).
+
+Usage: python3 -I tools/maps/maghrebi_plazas.py <extract.osm.gz> <data/maps/city.json> <bbox s,w,n,e> <out.json> [--grass]
 Data: (c) OpenStreetMap contributors, ODbL 1.0.
 """
 import gzip
@@ -32,7 +38,13 @@ def area(pts):
     return abs(s) * 0.5
 
 
+GRASS = False
+
+
 def kind_of(tags):
+    if GRASS and (tags.get("leisure") in ("park", "garden") or tags.get("landuse") in ("grass", "village_green")
+                  or tags.get("natural") == "grassland") and tags.get("surface", "grass") in ("grass", "ground", "dirt", "earth"):
+        return "grass"
     if tags.get("place") == "square" or tags.get("amenity") == "marketplace":
         return "square"
     # (A closed pedestrian way without area=yes is a walk round something, not a paved area.)
@@ -44,11 +56,16 @@ def kind_of(tags):
 
 
 def main():
+    global GRASS
     path, city_json, bbox, out = sys.argv[1:5]
+    GRASS = "--grass" in sys.argv[5:]
     s, w, n, e = [float(v) for v in bbox.split(",")]
     lat0, lon0 = (s + n) / 2.0, (w + e) / 2.0
     kx, kz = 111320.0 * math.cos(math.radians(lat0)), 110540.0
     city = json.load(open(city_json))
+    if "focus" not in city:
+        grown = json.load(open(city_json.replace("/maps/", "/maps_grow/")))
+        city["focus"] = grown["focus"]
     fx, fz = city["focus"]
     half = float(city["play_half"]) + MARGIN
     nodes, ways, found = {}, {}, []

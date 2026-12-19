@@ -227,6 +227,10 @@ const VIEWS := {
 		["bassiouni", "near", "Mahmoud Bassiouni Street", 0.0],
 		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
 		["wasem", "near", "Wasem Hassn Street", 0.0],
+		# (Tahrir Square from its east side, over the lawn to the obelisk and the Mogamma: the
+		# tester's desert lot, Dec 19.)
+		["tahrir", "point", "", [-215.0, 1.7, -60.0, -280.0, 6.0, -75.0]],
+		["tahrir_air", "point", "", [-140.0, 60.0, 40.0, -260.0, 0.0, -70.0]],
 	],
 	"riyadh": [
 		["plane_drop", "plane", "", [160.0, 200.0]],
