@@ -3184,7 +3184,27 @@ func _before_a_door(p: Vector2) -> bool:
 
 
 ## True when `p` is within `r` metres of a street's centre line (any kind: the bots' ways follow them).
+## (Through a grid of the streets' segments by STREET_CELL squares, each segment in every square
+## within STREET_GRID_REACH of it: every street walked for every point took Deira's loading 14 of
+## its 16 s, GulfStyle.open_ground's 5,000 points, the playtest, Dec 19. A wider `r` walks them all.)
+const STREET_CELL := 16.0
+const STREET_GRID_REACH := 8.0
+var _line_grid := {}
+var _line_grid_count := -1
 func _near_street_line(p: Vector2, r: float) -> bool:
+	if r > STREET_GRID_REACH:
+		return _near_street_line_all(p, r)
+	var streets: Array = data["streets"]
+	if _line_grid_count != streets.size():
+		_line_grid = _street_segments_grid(streets)
+		_line_grid_count = streets.size()
+	for seg: PackedVector2Array in _line_grid.get(Vector2i(floori(p.x / STREET_CELL), floori(p.y / STREET_CELL)), []):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < r:
+			return true
+	return false
+
+
+func _near_street_line_all(p: Vector2, r: float) -> bool:
 	for st: Dictionary in data["streets"]:
 		var pts: Array = st["pts"]
 		for i in pts.size() - 1:
@@ -3192,6 +3212,36 @@ func _near_street_line(p: Vector2, r: float) -> bool:
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r:
 				return true
+	return false
+
+
+static func _street_segments_grid(streets: Array) -> Dictionary:
+	var grid := {}
+	for st: Dictionary in streets:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * STREET_GRID_REACH
+			var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * STREET_GRID_REACH
+			var seg := PackedVector2Array([a, b])
+			for gx in range(floori(lo.x / STREET_CELL), floori(hi.x / STREET_CELL) + 1):
+				for gz in range(floori(lo.y / STREET_CELL), floori(hi.y / STREET_CELL) + 1):
+					# (A long segment's bounds cover squares it does not come near: those kept out.)
+					var cell := Rect2(Vector2(gx, gz) * STREET_CELL, Vector2.ONE * STREET_CELL).grow(STREET_GRID_REACH)
+					if not _segment_meets_rect(a, b, cell):
+						continue
+					(grid.get_or_add(Vector2i(gx, gz), []) as Array).append(seg)
+	return grid
+
+
+static func _segment_meets_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	if r.has_point(a) or r.has_point(b):
+		return true
+	var c := [r.position, r.position + Vector2(r.size.x, 0.0), r.end, r.position + Vector2(0.0, r.size.y)]
+	for k in 4:
+		if Geometry2D.segment_intersects_segment(a, b, c[k], c[(k + 1) % 4]) != null:
+			return true
 	return false
 
 

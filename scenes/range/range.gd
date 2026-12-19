@@ -1152,14 +1152,32 @@ func _set_status(key: String) -> void:
 
 # --- Server -----------------------------------------------------------------
 
+## How many ports from the game's own a host tries before giving up (another copy of the game, or
+## another app, holding the port left the player in an empty world with no way back: the
+## playtest, Dec 19). A friend's room says which one it took (LanRoom.room_info).
+const HOST_PORT_TRIES := 6
 func _start_server() -> void:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_PLAYERS)
+	# (A host on a phone: the next ports; a dedicated server keeps its own.)
+	if err != OK and mode == "host":
+		for k in range(1, HOST_PORT_TRIES):
+			peer = ENetMultiplayerPeer.new()
+			err = peer.create_server(port + k, MAX_PLAYERS)
+			if err == OK:
+				print("[range:%s] port %d taken, listening on %d" % [mode, port, port + k])
+				port += k
+				break
 	if err == OK:
 		peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	if err != OK:
 		push_error("Range server could not listen on port %d (error %d)" % [port, err])
 		_set_status("range.failed")
+		# Said, then back to the menu, as a lost server is.
+		if ui_enabled:
+			get_tree().create_timer(DROPPED_BACK).timeout.connect(func() -> void:
+				if is_inside_tree():
+					leave())
 		return
 	# Clients talk to the server only: it does not tell them of each other's connections, nor pass
 	# one's calls on to another (the engine's default does both; everything a client needs to know

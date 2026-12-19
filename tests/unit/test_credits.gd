@@ -20,7 +20,7 @@ func _find(word: String) -> Dictionary:
 
 func test_the_file_reads_and_has_the_sketchfab_works() -> void:
 	check(CreditsView.entries().size() >= 5, "data/credits.json reads (%d sections)" % CreditsView.entries().size())
-	for pair: Array in [["FP arms", "DJMaesen"], ["Assault rifle M4A1", "bobeer"], ["LMG", "DJMaesen"],
+	for pair: Array in [["FP arms", "DJMaesen"], ["Assault rifle", "bobeer"], ["LMG", "DJMaesen"],
 			["Soldier Full Tactical Gear", "DanlyVostok"], ["Military Tactical Backpack", "DanlyVostok"], ["knee pad", "RivierKlee"]]:
 		var item := _find(pair[0])
 		check(not item.is_empty(), "%s is credited" % pair[0])

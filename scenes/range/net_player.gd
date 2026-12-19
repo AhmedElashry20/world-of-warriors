@@ -719,7 +719,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			hurt *= cfg.wound_leg_speed
 			if FpsMovement.is_sprinting(input):
 				hurt *= cfg.run_speed / maxf(cfg.sprint_speed, 0.01)
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed() * (HOLSTER_SPEED if loadout.holstered else 1.0), TAC_SPEED if tac_left > 0.0 else 1.0)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0, input.move.length()) * loadout.boost_speed() * (HOLSTER_SPEED if loadout.holstered else 1.0), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
@@ -1003,8 +1003,12 @@ func set_state(s: Array) -> void:
 
 ## Healing (a bandage or a kit under way), at most a walk (PUBG's): the share of the speed kept.
 ## (Sprinting or jumping stops the healing; walking and crouching kept their full pace before.)
-static func heal_slow(cfg: BalanceConfig, healing: bool) -> float:
-	return cfg.walk_speed / cfg.run_speed if healing else 1.0
+## `stick`: how far the stick is pushed (0..1). Already at a walk or slower, nothing is taken off:
+## a slow walk while healing went at half its pace (the playtest, Dec 19: 1.05 to 0.53 m/s).
+static func heal_slow(cfg: BalanceConfig, healing: bool, stick := 1.0) -> float:
+	if not healing:
+		return 1.0
+	return minf(1.0, cfg.walk_speed / (cfg.run_speed * clampf(stick, 0.01, 1.0)))
 
 
 ## Below the injury share of full health (BalanceConfig.injury_health_fraction, 30%).

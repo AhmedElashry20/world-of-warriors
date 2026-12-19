@@ -36,3 +36,32 @@ func test_old_cities_built_lean() -> void:
 	for style: String in ["baghdadi", "cairene", "damascene", "najdi"]:
 		check(style in CityMap.LEAN_PROXY_STYLES, "%s lean" % style)
 	check(not "gulf" in CityMap.LEAN_PROXY_STYLES, "the Gulf's towers as before")
+
+
+func test_near_a_street_line_by_its_grid_as_by_every_street() -> void:
+	# (CityMap._near_street_line through its grid: the same answer as walking every street.)
+	var map := CityMap.new()
+	var streets := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	for k in 30:
+		var pts := []
+		var at := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
+		for j in rng.randi_range(2, 6):
+			pts.append([at.x, at.y])
+			at += Vector2(rng.randf_range(-90, 90), rng.randf_range(-90, 90))
+		streets.append({"pts": pts})
+	map.data = {"streets": streets}
+	var same := 0
+	var near := 0
+	for k in 3000:
+		var p := Vector2(rng.randf_range(-400, 400), rng.randf_range(-400, 400))
+		for r: float in [1.5, 3.0, 4.0]:
+			var a: bool = map._near_street_line(p, r)
+			if a == map._near_street_line_all(p, r):
+				same += 1
+			if a:
+				near += 1
+	check_eq(same, 9000, "the grid's answers all as every street's (%d near)" % near)
+	check(near > 100, "some points near a street")
+	map.free()

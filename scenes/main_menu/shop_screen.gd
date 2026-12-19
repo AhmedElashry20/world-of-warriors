@@ -232,7 +232,7 @@ func _card(item: Dictionary) -> Button:
 	var owned := Shop.owns_item(GameState.shop_state(), item)
 	var b := Button.new()
 	UIKit.press_feel(b, 0.97)
-	b.custom_minimum_size = Vector2(128, 132)
+	b.custom_minimum_size = Vector2(128, 148)
 	b.focus_mode = Control.FOCUS_NONE
 	var on := String(item["id"]) == _chosen
 	var sb := StyleBoxFlat.new()
@@ -251,12 +251,19 @@ func _card(item: Dictionary) -> Button:
 		b.draw_rect(r, GOLD if gold else Color(1, 1, 1, 0.2), false, 1.5 if gold else 1.0))
 	var col := UIKit.vbox(0)
 	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	col.offset_top = -62.0
+	col.offset_top = -80.0
 	col.offset_bottom = -6.0
+	col.offset_left = 6.0
+	col.offset_right = -6.0
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_l := UIKit.label(grant_name(String(item["grant"])), &"Caption", false)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.clip_text = true
+	# (On two lines, then cut with an ellipsis: one clipped line cut the long names mid-word, "قميص
+	# بلون رمادي الصـ", the playtest, Dec 19.)
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.max_lines_visible = 2
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.custom_minimum_size.x = 100.0
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_l)
 	var price_l := UIKit.label(tr("shop.owned") if owned else price_text(item), &"Caption", false)

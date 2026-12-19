@@ -50,6 +50,9 @@ func test_healing_walks() -> void:
 	var cfg: BalanceConfig = load("res://data/balance.tres")
 	check_near(NetPlayer.heal_slow(cfg, false), 1.0, "not healing: full pace", 0.001)
 	check_near(NetPlayer.heal_slow(cfg, true) * cfg.run_speed, cfg.walk_speed, "healing: a walk at most (%.2f m/s)" % (NetPlayer.heal_slow(cfg, true) * cfg.run_speed), 0.001)
+	var slow := 1.05 / cfg.run_speed
+	check_near(NetPlayer.heal_slow(cfg, true, slow), 1.0, "a slow walk keeps its pace while healing", 0.001)
+	check_near(NetPlayer.heal_slow(cfg, true, 0.8) * 0.8 * cfg.run_speed, cfg.walk_speed, "a jog down to a walk", 0.001)
 
 
 ## The drop's speed is steered (PUBG's): falling free, the stick forward dives as looking down
