@@ -106,6 +106,12 @@ const JAM_JUMP := 1.5
 const JAM_SKIP := 3.0
 ## The clear line a stuck bot looks for to get out along, at least this long (m).
 const ESCAPE_MIN := 3.0
+## A way's last point this far above or below the bot (m) is on another floor or a roof: not walked
+## to straight, and once the bot stands within UNDER_THERE m of it flat, it is there (it looks up or
+## down). The walk probe, Baghdad op, Dec 21: bots heard someone on a roof and walked into the wall
+## under him for good, a quarter of all the time bots spent walking.
+const CLIMB_STRAIGHT := 2.5
+const UNDER_THERE := 8.0
 
 var body: NetPlayer
 var state := State.PATROL
@@ -1081,6 +1087,8 @@ func _follow_route() -> Vector3:
 	while not _route.is_empty():
 		var p: Vector3 = _route[0]
 		var there := PATROL_THERE if _route.size() == 1 and state == State.PATROL else 1.2
+		if _route.size() == 1 and absf(p.y - me.y) > CLIMB_STRAIGHT:
+			there = maxf(there, UNDER_THERE)
 		if Vector2(p.x - me.x, p.z - me.z).length() > there:
 			return p
 		_route.pop_front()
@@ -1107,7 +1115,8 @@ func _set_state(s: State) -> void:
 		# Close by, straight at it (through a shut door, which it opens on the way: the streets'
 		# ways know nothing of the house it is in); further, along the streets, as to anywhere else
 		# (straight, Riyadh's bots stood at Masmak's south wall, a player last seen in its courtyard).
-		var far := Vector2(last_known.x - body.global_position.x, last_known.z - body.global_position.z).length() > STRAIGHT_WITHIN
+		var far := Vector2(last_known.x - body.global_position.x, last_known.z - body.global_position.z).length() > STRAIGHT_WITHIN \
+				or absf(last_known.y - body.global_position.y) > CLIMB_STRAIGHT
 		_route = _route_fn.call(body.global_position, last_known) if far and _route_fn.is_valid() else [last_known]
 	elif s == State.PATROL:
 		_route.clear()

@@ -9,6 +9,7 @@ extends Node
 
 const SAMPLE := 1.0
 const ROOF_STILL := 25
+const IDLE_AFTER := 20.0
 var _secs := 0.0
 
 
@@ -62,6 +63,10 @@ func _run() -> void:
 	# down; the playtest's battle royale had 14 to 18 such, Dec 19.)
 	var roof_still := {}
 	var roof_logged := {}
+	# (On the ground, not fighting, and not 2 m from where it stood IDLE_AFTER s before: a bot
+	# standing about; the QA pass's op matches counted 11 in Baghdad, Dec 20.)
+	var idle_from := {}
+	var idle_logged := {}
 	while t < _secs:
 		await get_tree().create_timer(SAMPLE).timeout
 		t += SAMPLE
@@ -86,6 +91,16 @@ func _run() -> void:
 							b._route.size(), str(b._route[-1]) if not b._route.is_empty() else "-", b.state == BotBrain.State.COMBAT])
 				else:
 					roof_still[id] = 0
+				var anchor: Array = idle_from.get(id, [at, t])
+				if b.state == BotBrain.State.COMBAT or b.target != null or b.body.knocked \
+						or Vector2(at.x - (anchor[0] as Vector3).x, at.z - (anchor[0] as Vector3).z).length() > 2.0:
+					idle_from[id] = [at, t]
+				elif t - float(anchor[1]) >= IDLE_AFTER and not idle_logged.has(id):
+					idle_logged[id] = true
+					var bp: Node = b.body
+					print("IDLE bot %d %.0f s at (%.1f, %.1f, %.1f) state %d, wait %.1f, route %d, goal %s, objective %s, unarmed %s, loot %s, hp %.0f, heal %s, hide %s, %s" % [id, t - float(anchor[1]), at.x, at.y, at.z, b.state,
+						b._wait, b._route.size(), str(b._goal), str(b.objective), bp.loadout.primary_empty(), str(bp.get_meta("loot_near", PackedVector3Array())),
+						bp.hp, bp.loadout.heal_left, str(b._hide_at), _near_props(r, at)])
 				if b.state == BotBrain.State.COMBAT:
 					fighting += 1
 				elif not b._route.is_empty():
