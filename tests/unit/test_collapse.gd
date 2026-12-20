@@ -16,11 +16,14 @@ func _street() -> CityMap:
 	for k in kinds.size():
 		var poly := _square(Vector2(k * 12.0, 0.0), 10.0)
 		map._close_fall(faces)
+		map._close_part(faces)
 		var id := map._open_fall({"kind": kinds[k]}, poly, 9.0, faces, map._centroid(poly), null)
+		map._open_part(poly, faces, id)
 		map._extrude(null, faces, poly, 0.0, 9.0, false)
 		if k == 2:
 			check_eq(id, -1, "a mosque never falls")
 	map._close_fall(faces)
+	map._close_part(faces)
 	map._solid_buildings(faces)
 	return map
 
@@ -28,23 +31,23 @@ func _street() -> CityMap:
 func test_a_fallen_building_stops_nothing_and_its_neighbours_stand() -> void:
 	var map := _street()
 	check_eq(map.falls.size(), 3, "three houses can fall")
-	var key: Vector2i = map.falls[1][5]
-	var before := map._chunk_faces(key).size()
+	var key := int(map.falls[1][8])
+	var before := map._block_faces(key).size()
 	map.collapse(1, 0.4)
-	var after := map._chunk_faces(key).size()
+	var after := map._block_faces(key).size()
 	var own := int(map.falls[1][3]) - int(map.falls[1][2])
 	check(own > 0 and after == before - own, "its own triangles go at once (%d of %d, %d left)" % [own, before, after])
 	check_eq(map.fall_at(Vector2(17.0, 5.0)), 1, "the second house holds its middle")
 	check(map.inside_fall(1, Vector3(17.0, 0.5, 5.0)) and not map.inside_fall(1, Vector3(5.0, 0.5, 5.0)), "who is inside it, who is not")
 	map.collapse(1, 0.4)
-	check_eq(map._chunk_faces(key).size(), after, "brought down twice: once")
+	check_eq(map._block_faces(key).size(), after, "brought down twice: once")
 	map.free()
 
 
 func test_its_heap_is_solid_when_it_lies_there_and_a_new_round_raises_it() -> void:
 	var map := _street()
-	var key: Vector2i = map.falls[0][5]
-	var standing := map._chunk_faces(key).size()
+	var key := int(map.falls[0][8])
+	var standing := map._block_faces(key).size()
 	var solid := [-1]
 	map.heap_solid.connect(func(id: int) -> void: solid[0] = id)
 	map.collapse(0, 1.0)
@@ -54,8 +57,31 @@ func test_its_heap_is_solid_when_it_lies_there_and_a_new_round_raises_it() -> vo
 	check(map.fallen.has(0) and solid[0] == 0, "down: its heap solid")
 	check(map.get_node_or_null("RubbleBody_0") != null, "the heap's body is there")
 	map.raise_all()
-	check(map.fallen.is_empty() and map._chunk_faces(key).size() == standing, "a new round: it stands again, all its walls solid")
+	check(map.fallen.is_empty() and map._block_faces(key).size() == standing, "a new round: it stands again, all its walls solid")
 	map.free()
+
+
+func test_buildings_that_touch_share_one_body() -> void:
+	var map := _street()
+	# (The houses 12 m apart, 10 wide: 2 m between them, each its own block; the mosque too.)
+	check_eq(map._block_parts.size(), 4, "four apart: four blocks")
+	map.free()
+	var joined := CityMap.new()
+	joined.server_only = true
+	var faces := PackedVector3Array()
+	for k in 3:
+		var poly := _square(Vector2(k * 10.0, 0.0), 10.0)
+		var id := joined._open_fall({"kind": "house"}, poly, 9.0, faces, joined._centroid(poly), null)
+		joined._open_part(poly, faces, id)
+		joined._extrude(null, faces, poly, 0.0, 9.0, false)
+		joined._close_fall(faces)
+		joined._close_part(faces)
+	joined._solid_buildings(faces)
+	check_eq(joined._block_parts.size(), 1, "wall to wall: one block, one body (no seam where they meet)")
+	var all := joined._block_faces(0).size()
+	joined.collapse(1, 0.0)
+	check(joined._block_faces(0).size() < all and joined._block_faces(0).size() > 0, "the middle one falls: its block without it")
+	joined.free()
 
 
 func test_the_heap_is_highest_in_its_middle() -> void:
@@ -75,13 +101,16 @@ func test_a_canopy_on_a_building_comes_down_with_it_and_is_never_hit_itself() ->
 	var faces := PackedVector3Array()
 	var house := _square(Vector2.ZERO, 10.0)
 	var canopy := _square(Vector2(2.0, 2.0), 6.0)
-	map._close_fall(faces)
 	var h := map._open_fall({"kind": "house"}, house, 9.0, faces, map._centroid(house), null)
+	map._open_part(house, faces, h)
 	map._extrude(null, faces, house, 0.0, 9.0, false)
 	map._close_fall(faces)
+	map._close_part(faces)
 	var c := map._open_fall({"kind": "roof"}, canopy, 9.5, faces, map._centroid(canopy), null)
+	map._open_part(canopy, faces, c)
 	map._extrude(null, faces, canopy, 9.2, 9.5, false)
 	map._close_fall(faces)
+	map._close_part(faces)
 	map._solid_buildings(faces)
 	check_eq(map.fall_at(Vector2(5.0, 5.0)), h, "a shell there finds the house, not its canopy")
 	map.collapse(h, 0.0)

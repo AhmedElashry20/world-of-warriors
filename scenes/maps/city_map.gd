@@ -2135,6 +2135,7 @@ func _buildings() -> void:
 	for b: Dictionary in all_then_canopies:
 		# (The last one that can fall ends where this one begins: its walls' and roof's collision.)
 		_close_fall(faces)
+		_close_part(faces)
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
 			continue
@@ -2211,6 +2212,7 @@ func _buildings() -> void:
 			st.set_material(mat)
 			tools[key] = st
 		var fall_id := _open_fall(b, poly, h, faces, c, mat)
+		_open_part(poly, faces, fall_id)
 		_fall_cur = fall_id
 		# (Kept by its first corner too: what is built on it later, its roof's coat and tanks,
 		# carries it. Not written into its entry: what reads the entries hashes them, and a new key
@@ -2332,6 +2334,7 @@ func _buildings() -> void:
 		elif kind == "worship" and String(data.get("style", "")) == "cairene":
 			CaireneStyle.close_worship(self, poly)
 	_close_fall(faces)
+	_close_part(faces)
 	_fall_cur = -1
 	_solid_buildings(faces)
 	_proxy_key = ""
@@ -10179,23 +10182,126 @@ static func _has_fall_tags(arrays: Array) -> bool:
 	return arrays.size() > Mesh.ARRAY_CUSTOM0 and arrays[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and not (arrays[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).is_empty()
 
 
-## The buildings' collision: what cannot fall in one body, the rest one body a CHUNK square.
+## Every building's collision: [footprint, first vertex in the faces, past its last, its number
+## for the shelling or -1].
+var _parts: Array = []
+
+
+func _open_part(poly: PackedVector2Array, faces: PackedVector3Array, fall_id: int) -> void:
+	_parts.append([poly, faces.size(), -1, fall_id])
+
+
+func _close_part(faces: PackedVector3Array) -> void:
+	if not _parts.is_empty() and int(_parts[_parts.size() - 1][2]) < 0:
+		_parts[_parts.size() - 1][2] = faces.size()
+
+
+## Buildings this close (m) are one block: their collision in one body. (One body a CHUNK square
+## left a seam where two buildings meet: a player sliding along a wall stuck at the corner where a
+## fort met the houses beside it, Dubai, Dec 20.)
+const BLOCK_TOUCH := 0.4
+
+
+## The buildings' collision: each block of buildings that touch (BLOCK_TOUCH) in one body, so no
+## two bodies meet where a player walks; the rest (what no building owns) in one more. A fallen
+## building's block is rebuilt without it (_block_faces), the others as they were.
 func _solid_buildings(faces: PackedVector3Array) -> void:
 	_solid_faces = faces
-	var fixed := PackedVector3Array()
+	var blocks := _blocks()
+	var rest := PackedVector3Array()
 	var from := 0
+	for k in _parts.size():
+		rest.append_array(faces.slice(from, int(_parts[k][1])))
+		from = int(_parts[k][2])
+	rest.append_array(faces.slice(from))
+	_solid_body(rest)
 	for id in falls.size():
-		var f: Array = falls[id]
-		fixed.append_array(faces.slice(from, int(f[2])))
-		from = int(f[3])
-		var key: Vector2i = f[5]
+		var key: Vector2i = falls[id][5]
 		if not _fall_chunk.has(key):
 			_fall_chunk[key] = []
 		(_fall_chunk[key] as Array).append(id)
-	fixed.append_array(faces.slice(from))
-	_solid_body(fixed)
-	for key: Vector2i in _fall_chunk:
-		_fall_bodies[key] = _solid_body(_chunk_faces(key))
+	for b in blocks.size():
+		var members: Array = blocks[b]
+		_block_parts.append(members)
+		for k: int in members:
+			var fid := int(_parts[k][3])
+			if fid >= 0:
+				falls[fid].append(b)
+		_fall_bodies[b] = _solid_body(_block_faces(b))
+		_block_most = maxi(_block_most, _block_faces(b).size() / 3)
+	set_meta("building_blocks", [blocks.size(), _block_most])
+
+
+var _block_parts: Array = []
+## The most triangles a block's body holds (rebuilt when one of its buildings falls).
+var _block_most := 0
+
+
+## The buildings in blocks: lists of _parts indices whose footprints come within BLOCK_TOUCH.
+func _blocks() -> Array:
+	var n := _parts.size()
+	var parent := range(n)
+	var find := func(x: int) -> int:
+		var r := x
+		while parent[r] != r:
+			r = parent[r]
+		while parent[x] != r:
+			var nx: int = parent[x]
+			parent[x] = r
+			x = nx
+		return r
+	var boxes: Array[Rect2] = []
+	var grid := {}
+	const CELL := 25.0
+	for k in n:
+		var poly: PackedVector2Array = _parts[k][0]
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		box = box.grow(BLOCK_TOUCH)
+		boxes.append(box)
+		for gx in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
+			for gz in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+				var cell := Vector2i(gx, gz)
+				for other: int in grid.get(cell, []):
+					if find.call(other) == find.call(k) or not boxes[other].intersects(box):
+						continue
+					var grown := Geometry2D.offset_polygon(poly, BLOCK_TOUCH)
+					if not grown.is_empty() and not Geometry2D.intersect_polygons(grown[0], _parts[other][0]).is_empty():
+						parent[find.call(other)] = find.call(k)
+				if not grid.has(cell):
+					grid[cell] = []
+				(grid[cell] as Array).append(k)
+	var groups := {}
+	for k in n:
+		var r: int = find.call(k)
+		if not groups.has(r):
+			groups[r] = []
+		(groups[r] as Array).append(k)
+	return groups.values()
+
+
+## Block `b`'s standing buildings' triangles.
+func _block_faces(b: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k: int in _block_parts[b]:
+		var fid := int(_parts[k][3])
+		if fid >= 0 and (fallen.has(fid) or _falling.has(fid)):
+			continue
+		out.append_array(_solid_faces.slice(int(_parts[k][1]), int(_parts[k][2])))
+	return out
+
+
+## Building `id`'s block's body rebuilt (it or a building of its block fell, or stands again).
+func _rebuild_block(id: int) -> void:
+	if falls[id].size() <= 8:
+		return
+	var b := int(falls[id][8])
+	var body: CollisionShape3D = _fall_bodies.get(b)
+	if body:
+		var left := _block_faces(b)
+		(body.shape as ConcavePolygonShape3D).set_faces(left)
+		body.disabled = left.is_empty()
 
 
 func _solid_body(f: PackedVector3Array) -> CollisionShape3D:
@@ -10211,15 +10317,6 @@ func _solid_body(f: PackedVector3Array) -> CollisionShape3D:
 	shape.disabled = f.is_empty()
 	body.add_child(shape)
 	return shape
-
-
-## The standing buildings' triangles in chunk `key`.
-func _chunk_faces(key: Vector2i) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for id: int in _fall_chunk[key]:
-		if not fallen.has(id) and not _falling.has(id):
-			out.append_array(_solid_faces.slice(int(falls[id][2]), int(falls[id][3])))
-	return out
 
 
 ## Every side: building `id` starts to come down, leaning towards `lean` (radians), `already`
@@ -10238,11 +10335,7 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 			if falls[other][7] and not grown.is_empty() and Geometry2D.is_point_in_polygon(falls[other][4], grown[0]):
 				collapse(other, lean, already)
 	var key: Vector2i = f[5]
-	var body: CollisionShape3D = _fall_bodies.get(key)
-	if body:
-		var left := _chunk_faces(key)
-		(body.shape as ConcavePolygonShape3D).set_faces(left)
-		body.disabled = left.is_empty()
+	_rebuild_block(id)
 	# (What it hid is seen now: its chunk's occluder goes.)
 	var occ := get_node_or_null("Occluder_%d_%d" % [key.x, key.y])
 	if occ:
@@ -10545,9 +10638,8 @@ func raise_all() -> void:
 	_props_hidden.clear()
 	if fallen.is_empty() and _falling.is_empty():
 		return
-	var keys := {}
-	for id: int in fallen.keys() + _falling.keys():
-		keys[falls[id][5]] = true
+	var down: Array = fallen.keys() + _falling.keys()
+	for id: int in down:
 		var heap: Node = _rubble.get(id)
 		if heap:
 			heap.queue_free()
@@ -10562,11 +10654,11 @@ func raise_all() -> void:
 	_fall_rect = Rect2()
 	if not server_only:
 		RenderingServer.global_shader_parameter_set("collapse_box", Vector4.ZERO)
-	for key: Vector2i in keys:
-		var left := _chunk_faces(key)
-		var shape: CollisionShape3D = _fall_bodies[key]
-		(shape.shape as ConcavePolygonShape3D).set_faces(left)
-		shape.disabled = left.is_empty()
+	var rebuilt := {}
+	for id: int in down:
+		if falls[id].size() > 8 and not rebuilt.has(falls[id][8]):
+			rebuilt[falls[id][8]] = true
+			_rebuild_block(id)
 	if _fall_tex:
 		_fall_tex.update(_fall_img)
 

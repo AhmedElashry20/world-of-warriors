@@ -25,7 +25,7 @@ func _run() -> void:
 		return
 	var only := OS.get_environment("WOW_CITY")
 	for name: String in city_script.CITIES:
-		if only != "" and name != only:
+		if only != "" and not name in only.split(","):
 			continue
 		if (city_script.load_data(name) as Dictionary).is_empty():
 			continue
