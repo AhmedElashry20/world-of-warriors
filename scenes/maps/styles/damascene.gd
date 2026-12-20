@@ -599,6 +599,9 @@ static func tiled_roofs(map: CityMap) -> int:
 		return 0
 	var chunks := {}
 	var faces := PackedVector3Array()
+	# (Each house's share of the roofs' collision, [its number, from, to]: its roof goes with it
+	# when the shelling brings it down, CityMap.add_carried.)
+	var shares: Array = []
 	var made := 0
 	for b: Dictionary in map.data["buildings"]:
 		if String(b["kind"]) not in ["house", "commercial"] or b.get("entered", false):
@@ -634,10 +637,15 @@ static func tiled_roofs(map: CityMap) -> int:
 		if st == null and not map.server_only:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			chunks[key] = st
+		if st:
+			st.set_custom(0, Color(float(map.fall_of(b) + 1), 0.0, 0.0, 0.0))
 		var hh := hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0)))
 		var shade := 1.0 - 0.16 * float(hh % 100) / 100.0
+		var from := faces.size()
 		hip_roof(st, faces, rect, float(b["height"]) + CityMap.PARAPET + 0.04, Color(shade, shade * (0.97 + 0.03 * float((hh / 100) % 10) / 10.0), shade))
+		shares.append([map.fall_of(b), from, faces.size()])
 	if made == 0:
 		return 0
 	var body := StaticBody3D.new()
@@ -650,6 +658,7 @@ static func tiled_roofs(map: CityMap) -> int:
 	tri.backface_collision = true
 	shape.shape = tri
 	body.add_child(shape)
+	map.add_carried(shape, faces, shares)
 	if map.server_only:
 		return made
 	var mat := roof_material()
@@ -736,7 +745,10 @@ static func roof_slabs(map: CityMap) -> int:
 		if st == null:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			cells[key] = st
+		# (Its building's number for the shelling: the slab comes down with it, CityMap.collapse.)
+		st.set_custom(0, Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0))
 		var y := h + ROOF_SLAB_UP
 		for k in range(0, tri.size(), 3):
 			# (Wound to face up: Godot draws a triangle from the side its corners run clockwise,
@@ -765,19 +777,16 @@ static func roof_slabs(map: CityMap) -> int:
 	return made
 
 
-static var _roof_mat: StandardMaterial3D
-static func roof_material() -> StandardMaterial3D:
+## (Drawn as the StandardMaterial3D it was, and brought down with its house: tiled_roof.gdshader.)
+static var _roof_mat: ShaderMaterial
+static func roof_material() -> ShaderMaterial:
 	if _roof_mat:
 		return _roof_mat
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(ROOF_TEX % "diff")
-	m.normal_enabled = true
-	m.normal_texture = load(ROOF_TEX % "nor_gl")
-	m.roughness_texture = load(ROOF_TEX % "rough")
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/maps/tiled_roof.gdshader")
+	m.set_shader_parameter("texture_albedo", load(ROOF_TEX % "diff"))
+	m.set_shader_parameter("texture_normal", load(ROOF_TEX % "nor_gl"))
+	m.set_shader_parameter("texture_roughness", load(ROOF_TEX % "rough"))
 	_roof_mat = m
 	return m
 
@@ -1908,6 +1917,7 @@ const SIGN_ASPECT := [2.586, 2.695, 2.926, 2.612, 1.684, 1.701, 1.829, 2.498, 1.
 const SOUQ_SIGNS := [0, 1, 2, 3, 4, 5, 6, 7, 9]
 ## The same signs with a plain white patch in the empty corner by the last one (our own: the
 ## atlas above, the patch painted in), which the painted parts sample at SOUQ_WHITE_UV.
+const SOUQ_SHOPS_SHADER := preload("res://scenes/maps/souq_shops.gdshader")
 const SOUQ_ATLAS := "res://assets/models/damascene_signs/levant_sign_atlas.jpg"
 const SOUQ_WHITE_UV := Vector2(0.4, 0.923)
 const SOUQ_CELL := 240.0
@@ -1964,6 +1974,8 @@ static func souq_shops(map: CityMap) -> Dictionary:
 			poly.reverse()
 		var floors := clampi(int(b["levels"]), 1, 40)
 		var floor_h := h / floors
+		# (Its shops come down with it when the shelling drops it: _souq_cell tags them.)
+		_souq_tag = Color(float(map.fall_of(b) + 1), 0.0, 0.0, 0.0)
 		var glass := shops(map, floors, kind, floor_h)
 		if not glass and floor_h < SOUQ_BAY_H + 0.4:
 			continue
@@ -2019,11 +2031,11 @@ static func souq_shops(map: CityMap) -> Dictionary:
 		return counts
 	# The painted parts and the signs in one material (the signs' atlas with a white patch the
 	# painted parts sample, their vertex colour over it): one batch a cell less.
-	var shop_mat := StandardMaterial3D.new()
-	shop_mat.albedo_texture = load(SOUQ_ATLAS)
-	shop_mat.vertex_color_use_as_albedo = true
-	shop_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shop_mat.roughness = 0.85
+	# (Drawn as the StandardMaterial3D it was, and brought down with their building:
+	# souq_shops.gdshader.)
+	var shop_mat := ShaderMaterial.new()
+	shop_mat.shader = SOUQ_SHOPS_SHADER
+	shop_mat.set_shader_parameter("texture_albedo", load(SOUQ_ATLAS))
 	if CityMap._lamp_glow == null:
 		CityMap._lamp_mesh()
 	# (Triangles in all, and in all at the coarsest level: for tests and tools.)
@@ -2034,7 +2046,7 @@ static func souq_shops(map: CityMap) -> Dictionary:
 		var mats: Array[Material] = []
 		if int(cell[3]) + int(cell[4]) > 0:
 			var made := _with_lods(_painted_and_signs(cell[0], int(cell[3]) > 0, cell[1], int(cell[4]) > 0))
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1])
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1], CityMap.FALL_FORMAT)
 			lod_counts[0] += (made[0][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 			lod_counts[1] += made[2]
 			mats.append(shop_mat)
@@ -2070,7 +2082,8 @@ static func _with_lods(arrays: Array) -> Array:
 	if n < LOD_FROM:
 		return [indexed, {}, n]
 	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, indexed)
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, indexed, [], {}, null, "",
+		CityMap.FALL_FORMAT if indexed[Mesh.ARRAY_CUSTOM0] != null else 0)
 	# (Faces more than 25 degrees apart keep their own normals: the shutters' and counters' edges
 	# stay sharp, as the facades' do in city_map.gd.)
 	im.generate_lods(25.0, 60.0, [])
@@ -2091,10 +2104,13 @@ static func _painted_and_signs(painted: SurfaceTool, has_painted: bool, signs: S
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
 	var uvs := PackedVector2Array()
+	# (Each vertex's building for the shelling, as _souq_cell tagged it.)
+	var falls := PackedFloat32Array()
 	if has_painted:
 		var a := painted.commit_to_arrays()
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		verts.append_array(v)
+		falls.append_array(a[Mesh.ARRAY_CUSTOM0])
 		normals.append_array(a[Mesh.ARRAY_NORMAL])
 		colours.append_array(a[Mesh.ARRAY_COLOR])
 		var white := PackedVector2Array()
@@ -2107,6 +2123,7 @@ static func _painted_and_signs(painted: SurfaceTool, has_painted: bool, signs: S
 		verts.append_array(v)
 		normals.append_array(a[Mesh.ARRAY_NORMAL])
 		uvs.append_array(a[Mesh.ARRAY_TEX_UV])
+		falls.append_array(a[Mesh.ARRAY_CUSTOM0])
 		var white := PackedColorArray()
 		white.resize(v.size())
 		white.fill(Color.WHITE)
@@ -2117,6 +2134,7 @@ static func _painted_and_signs(painted: SurfaceTool, has_painted: bool, signs: S
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_CUSTOM0] = falls
 	return arrays
 
 
@@ -2140,10 +2158,18 @@ static func _souq_cell(cells: Dictionary, at: Vector2) -> Array:
 		for j in 3:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			if j < 2:
+				st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			row.append(st)
 		row.append_array([0, 0, 0])
 		cells[key] = row
+	for j in 2:
+		(cells[key][j] as SurfaceTool).set_custom(0, _souq_tag)
 	return cells[key]
+
+
+## The building whose shops are being laid out (souq_shops), for the shelling: CUSTOM0.
+static var _souq_tag := Color(0, 0, 0, 0)
 
 
 ## One shop `w` wide at `at` on the wall (`dir` along it, `out` from it).

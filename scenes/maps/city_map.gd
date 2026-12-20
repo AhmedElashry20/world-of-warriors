@@ -6846,13 +6846,13 @@ func _roof_props() -> void:
 	# One mesh per CHUNK cell (was one for the whole city, with shadows: drawn whole in every
 	# shadow cascade wherever one stood); each drawn to ROOF_PROPS_FAR by graphics level.
 	var tools := {}
-	var m: StandardMaterial3D = null
+	# (Drawn as the plain vertex-coloured StandardMaterial3D they were, roughness 0.6, both sides;
+	# brought down with the building they stand on when the shelling drops it: roof_props.gdshader.)
+	var m: ShaderMaterial = null
 	if not server_only:
-		m = StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		m.roughness = 0.6
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m = ShaderMaterial.new()
+		m.shader = HijaziStyle.ROOF_PROPS_SHADER
+		m.set_shader_parameter("roughness", 0.6)
 	# Kept clear: a roof stair's head, and the places and ways the bots use on roofs.
 	var heads: Array = []
 	for rs: Dictionary in roof_stairs:
@@ -6864,7 +6864,12 @@ func _roof_props() -> void:
 			if q.y > 1.0:
 				heads.append(Vector2(q.x, q.z))
 	var faces := PackedVector3Array()
+	# (Each building's share of the props' collision, [its number, from, to]: what stands on its roof
+	# goes with it when the shelling brings it down, add_carried.)
+	var shares: Array = []
 	for b: Dictionary in data["buildings"]:
+		if not shares.is_empty() and int(shares[shares.size() - 1][2]) < 0:
+			shares[shares.size() - 1][2] = faces.size()
 		if String(b["kind"]) not in ["house", "commercial"] or b.get("tiled", false):
 			continue
 		var h: float = b["height"]
@@ -6892,8 +6897,11 @@ func _roof_props() -> void:
 				var t := SurfaceTool.new()
 				t.begin(Mesh.PRIMITIVE_TRIANGLES)
 				t.set_material(m)
+				t.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 				tools[cell] = [t, 0]
 			st = tools[cell][0]
+			st.set_custom(0, Color(float(fall_of(b) + 1), 0.0, 0.0, 0.0))
+		shares.append([fall_of(b), faces.size(), -1])
 		# A quarter of the roofs have none; bigger roofs more (up to four).
 		if foot < 30.0:
 			continue
@@ -6941,6 +6949,8 @@ func _roof_props() -> void:
 			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
 			if _well_inside(dish_at, poly, 1.0) and not GulfStyle.in_court(b, dish_at, 1.0):
 				_dish(st, dish_at, h)
+	if not shares.is_empty() and int(shares[shares.size() - 1][2]) < 0:
+		shares[shares.size() - 1][2] = faces.size()
 	if not faces.is_empty():
 		var body := StaticBody3D.new()
 		body.set_meta("surface", 1)
@@ -6951,6 +6961,7 @@ func _roof_props() -> void:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
+		add_carried(shape, faces, shares)
 	if tools.is_empty() or (roof_tanks.is_empty() and stair_rooms.is_empty()):
 		return
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null

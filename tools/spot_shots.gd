@@ -854,9 +854,11 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		if id < 0 or float(city.falls[k][1]) > float(city.falls[id][1]):
 			id = k
 	print("SPOT %s fall building=%d height=%.1f" % [view, id, float(city.falls[id][1]) if id >= 0 else 0.0])
-	if id < 0:
+	# (With WOW_SPOT_FALL_NEAR the building is searched for below, wherever the view looks.)
+	if id < 0 and OS.get_environment("WOW_SPOT_FALL_NEAR") == "":
 		return
-	print("SPOT %s fall centre=%s from=%s" % [view, city.falls[id][4], from])
+	if id >= 0:
+		print("SPOT %s fall centre=%s from=%s" % [view, city.falls[id][4], from])
 	# (WOW_SPOT_FALL_NEAR=<m>: the tallest building within 150 m that a street point about that far
 	# from it sees whole (a ray from a player's eye at it meets its own wall first), the camera
 	# there looking at it.)
@@ -889,6 +891,9 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 			# (WOW_SPOT_FALL_UP=<m>: that much higher, looking down at it.)
 			cam.global_position = eye + Vector3.UP * float(OS.get_environment("WOW_SPOT_FALL_UP") if OS.get_environment("WOW_SPOT_FALL_UP") != "" else "0")
 			cam.look_at(Vector3(c2.x, float(city.falls[id][1]) * 0.4, c2.y))
+		if id < 0:
+			print("SPOT %s fall none to see" % view)
+			return
 		print("SPOT %s fall seen building=%d height=%.1f eye=%s" % [view, id, float(city.falls[id][1]), eye])
 		var settle := 0.0
 		while settle < 1.5:
