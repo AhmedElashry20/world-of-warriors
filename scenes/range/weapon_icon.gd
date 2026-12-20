@@ -53,13 +53,67 @@ const SHAPES := {
 }
 
 
+## The owner's icon pictures (white silhouettes on transparent, assets/ui/icons, CREDITS.md) for
+## the ids that have one: drawn instead of the polygons above, which stay for the rest and as the
+## fallback. (The polygons read as toy shapes in the weapon bar, the owner 2026-10-30.) The car is
+## left as a polygon: its picture is seen from above.
+const PICTURES := {
+	"rifle": "res://assets/ui/icons/wpn_assault_rifle.png",
+	"dmr": "res://assets/ui/icons/wpn_sniper.png",  # (its own wpn_dmr.png is a blocky placeholder)
+	"shotgun": "res://assets/ui/icons/wpn_shotgun.png",
+	"pistol": "res://assets/ui/icons/wpn_pistol.png",
+	"smg": "res://assets/ui/icons/wpn_smg.png",
+	"sniper": "res://assets/ui/icons/wpn_sniper.png",
+	"lmg": "res://assets/ui/icons/wpn_lmg.png",
+	"launcher": "res://assets/ui/icons/wpn_launcher.png",
+	"crossbow": "res://assets/ui/icons/wpn_crossbow.png",
+	"grenade": "res://assets/ui/icons/grenade_frag.png",
+	"knife": "res://assets/ui/icons/knife.png",
+	"mortar": "res://assets/ui/icons/streak_mortar.png",
+}
+## id -> [Texture2D, the drawn part's rectangle in it (the opaque pixels)], or [] when missing.
+static var _pictures := {}
+
+
 static func has(id: String) -> bool:
-	return SHAPES.has(id)
+	return SHAPES.has(id) or not _picture(id).is_empty()
+
+
+## The picture for `id` and the box round its opaque pixels (the pictures are square with the
+## weapon in a band across the middle: drawn whole, a rifle would be a thin line in its slot).
+static func _picture(id: String) -> Array:
+	if _pictures.has(id):
+		return _pictures[id]
+	var out := []
+	var path: String = PICTURES.get(id, "")
+	if path != "" and ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		var img := tex.get_image() if tex else null
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			var used := img.get_used_rect()
+			if used.size.x > 0 and used.size.y > 0:
+				out = [tex, Rect2(used)]
+	_pictures[id] = out
+	return out
 
 
 ## Draws `id` filling `rect` on `canvas`, mirrored (muzzle to the left) when `flip`; nothing for
-## an unknown id.
+## an unknown id. A picture keeps its proportions, centred in `rect`.
 static func draw(canvas: CanvasItem, id: String, rect: Rect2, color: Color, flip := false) -> void:
+	var pic := _picture(id)
+	if not pic.is_empty():
+		var src: Rect2 = pic[1]
+		var k := minf(rect.size.x / src.size.x, rect.size.y / src.size.y)
+		var sz := src.size * k
+		var at := rect.position + (rect.size - sz) * 0.5
+		if flip:
+			canvas.draw_set_transform(Vector2(at.x * 2.0 + sz.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+		canvas.draw_texture_rect_region(pic[0], Rect2(at, sz), src, color)
+		if flip:
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	for poly: Array in SHAPES.get(id, []):
 		var pts := PackedVector2Array()
 		for p: Vector2 in poly:

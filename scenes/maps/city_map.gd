@@ -150,7 +150,7 @@ var _boxes: Array = []
 ## Grid cells (Vector2i) -> the _boxes entries touching them (see _near).
 var _grid := {}
 const GRID := 20.0
-var _openings: StandardMaterial3D
+var _openings: ShaderMaterial
 ## The vertex colour of plain faces now being built (each building's tint; white otherwise).
 var _tint := Color.WHITE
 var _lit_windows: ShaderMaterial
@@ -205,6 +205,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	_street_props()
 	_parked_cars()
 	_clutter()
+	_roof_tops()
 	_shop_signs()
 	if not server_only:
 		_grass()
@@ -471,6 +472,225 @@ func _style_materials() -> Dictionary:
 		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
 
 
+
+# --- Roof tops --------------------------------------------------------------------
+
+## Water tanks and satellite dishes on the flat roofs, as nearly every roof in these cities has
+## (the owner: the houses read as plain boxes). A tank on about half the houses, a second on big
+## ones, a dish on one in six; plastic tanks in the usual white, beige, black and blue, on a steel
+## stand 1.3 m high (lower, they hid behind the Najdi parapets). Kept 1 m in from the roof's edge and off the roofs players climb onto (`entered`). The
+## tanks are solid (a box each, on the server too); dishes are not. Visual-only machines skip the
+## meshes, never the boxes.
+const TANK_RADIUS := 0.55
+const TANK_HEIGHT := 1.15
+const TANK_STAND := 1.3
+const TANK_COLOURS: Array[Color] = [Color(0.92, 0.91, 0.88), Color(0.86, 0.8, 0.68), Color(0.12, 0.12, 0.13), Color(0.22, 0.4, 0.62)]
+
+
+func _roof_tops() -> void:
+	var tanks: Array[Transform3D] = []
+	var tank_cols: Array[Color] = []
+	var dishes: Array[Transform3D] = []
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	for b: Dictionary in data["buildings"]:
+		var kind: String = b["kind"]
+		if kind in ["mosque", "worship", "fort", "roof", "public"]:
+			continue
+		var h: float = b["height"]
+		if h < 3.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var c := _centroid(poly)
+		if absf(c.x) > _half.x or absf(c.y) > _half.y:
+			continue
+		var climbed := false
+		for e: PackedVector2Array in entered:
+			if Geometry2D.is_point_in_polygon(c, e):
+				climbed = true
+				break
+		if climbed:
+			continue
+		var inner := Geometry2D.offset_polygon(poly, -1.0)
+		if inner.is_empty():
+			continue
+		var room: PackedVector2Array = inner[0]
+		var area := absf(_area(poly))
+		if area < 30.0:
+			continue
+		var hh := hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))
+		var count := 0
+		if hh % 100 < 55:
+			count = 2 if area > 160.0 and (hh / 100) % 100 < 40 else 1
+		for k in count:
+			# Towards one of the corners, so tanks stand to a side as they do, not dead centre.
+			var corner := poly[(hh / (7 + k * 13)) % poly.size()]
+			var spot := c.lerp(corner, 0.55 + 0.1 * k)
+			if not Geometry2D.is_point_in_polygon(spot, room):
+				spot = c.lerp(corner, 0.25)
+				if not Geometry2D.is_point_in_polygon(spot, room):
+					continue
+			var xf := Transform3D(Basis(Vector3.UP, float((hh / 3) % 628) / 100.0), Vector3(spot.x, h, spot.y))
+			tanks.append(xf)
+			tank_cols.append(TANK_COLOURS[(hh / (11 + k)) % TANK_COLOURS.size()])
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(TANK_RADIUS * 2.0, TANK_STAND + TANK_HEIGHT, TANK_RADIUS * 2.0)
+			col.shape = box
+			col.position = Vector3(spot.x, h + (TANK_STAND + TANK_HEIGHT) * 0.5, spot.y)
+			body.add_child(col)
+		if (hh / 1000) % 100 < 16:
+			# A dish at an edge, facing south-ish (the satellites these cities watch).
+			var corner := poly[(hh / 5) % poly.size()]
+			var spot := c.lerp(corner, 0.8)
+			if Geometry2D.is_point_in_polygon(spot, room):
+				dishes.append(Transform3D(Basis(Vector3.UP, PI + float((hh / 9) % 60 - 30) * 0.01), Vector3(spot.x, h, spot.y)))
+	if server_only:
+		return
+	_instances(_tank_mesh(), tanks, 220.0, true, 0.0, tank_cols)
+	_instances(_tank_stand_mesh(), tanks, 120.0, false)
+	_instances(_dish_mesh(), dishes, 120.0, false)
+
+
+static var _tank: ArrayMesh
+## A ribbed plastic water tank on its stand's top (y = TANK_STAND), coloured by its instance.
+static func _tank_mesh() -> ArrayMesh:
+	if _tank:
+		return _tank
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 20
+	var y0 := TANK_STAND
+	var y1 := TANK_STAND + TANK_HEIGHT
+	# Ribs: the radius swells a little at four bands up the side.
+	var ring := func(y: float, r: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for i in segs:
+			var a := TAU * i / segs
+			out.append(Vector3(cos(a) * r, y, sin(a) * r))
+		return out
+	var rows := []
+	for k in 9:
+		var t := float(k) / 8.0
+		var rib := 1.0 + (0.03 if k % 2 == 1 else 0.0)
+		rows.append(ring.call(lerpf(y0, y1 - 0.1, t), TANK_RADIUS * rib))
+	# The domed top and its lid.
+	rows.append(ring.call(y1, TANK_RADIUS * 0.82))
+	rows.append(ring.call(y1 + 0.06, TANK_RADIUS * 0.3))
+	for r in rows.size() - 1:
+		var a: PackedVector3Array = rows[r]
+		var b: PackedVector3Array = rows[r + 1]
+		for i in segs:
+			var j := (i + 1) % segs
+			for v: Vector3 in [a[i], b[j], a[j], a[i], b[i], b[j]]:
+				st.add_vertex(v)
+	var top: PackedVector3Array = rows[rows.size() - 1]
+	for i in segs:
+		for v: Vector3 in [Vector3(0, y1 + 0.08, 0), top[(i + 1) % segs], top[i]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	_tank = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.55
+	_tank.surface_set_material(0, m)
+	return _tank
+
+
+static var _stand: ArrayMesh
+## The tank's stand: four angle-iron legs and a frame under it, rusty grey.
+static func _tank_stand_mesh() -> ArrayMesh:
+	if _stand:
+		return _stand
+	var holder := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.32, 0.28, 0.25)
+	m.metallic = 0.4
+	m.roughness = 0.7
+	var d := TANK_RADIUS * 0.75
+	# A cross-brace on two sides, as welded stands have.
+	for z: float in [-d, d]:
+		var brace := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = Vector3(0.035, 0.035, sqrt(4.0 * d * d + TANK_STAND * TANK_STAND))
+		brace.mesh = bb
+		brace.material_override = m
+		brace.position = Vector3(0, TANK_STAND * 0.5, z)
+		brace.rotation = Vector3(0, PI * 0.5, 0)
+		brace.rotate_object_local(Vector3.RIGHT, atan2(TANK_STAND, 2.0 * d))
+		holder.add_child(brace)
+	for x: float in [-d, d]:
+		for z: float in [-d, d]:
+			var leg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.05, TANK_STAND, 0.05)
+			leg.mesh = bm
+			leg.material_override = m
+			leg.position = Vector3(x, TANK_STAND * 0.5, z)
+			holder.add_child(leg)
+	for z: float in [-d, d]:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(d * 2.0 + 0.05, 0.05, 0.05)
+		bar.mesh = bm
+		bar.material_override = m
+		bar.position = Vector3(0, TANK_STAND - 0.025, z)
+		holder.add_child(bar)
+	_stand = MapKit.merge_nodes(holder)
+	holder.free()
+	return _stand
+
+
+static var _dish: ArrayMesh
+## A satellite dish on a short pole: a shallow white bowl tilted up, an arm and the receiver.
+static func _dish_mesh() -> ArrayMesh:
+	if _dish:
+		return _dish
+	var holder := Node3D.new()
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.85, 0.85, 0.83)
+	white.roughness = 0.5
+	white.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.35, 0.35, 0.36)
+	grey.roughness = 0.6
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.025
+	pm.bottom_radius = 0.025
+	pm.height = 0.9
+	pole.mesh = pm
+	pole.material_override = grey
+	pole.position = Vector3(0, 0.45, 0)
+	holder.add_child(pole)
+	var bowl := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.4
+	sm.height = 0.22
+	sm.is_hemisphere = true
+	bowl.mesh = sm
+	bowl.material_override = white
+	bowl.position = Vector3(0, 0.95, 0.05)
+	# Facing forward (+z) and up at the sky.
+	bowl.rotation = Vector3(deg_to_rad(-55.0), 0, 0)
+	holder.add_child(bowl)
+	var arm := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(0.02, 0.02, 0.45)
+	arm.mesh = am
+	arm.material_override = grey
+	arm.position = Vector3(0, 0.88, 0.3)
+	arm.rotation = Vector3(deg_to_rad(-20.0), 0, 0)
+	holder.add_child(arm)
+	_dish = MapKit.merge_nodes(holder)
+	holder.free()
+	return _dish
+
 # --- Ground -------------------------------------------------------------------
 
 func _ground() -> void:
@@ -565,6 +785,8 @@ func _buildings() -> void:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
+		if not enter and not walled and not great and kind in ["house", "residential", "commercial", "building", "apartments"]:
+			_break_long_walls(st, faces, poly, h)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
 		# every machine picks the same).
 		var foot := absf(_area(poly))
@@ -1712,12 +1934,11 @@ func set_night(on: bool) -> void:
 		pool.visible = on
 
 
-func _openings_material() -> StandardMaterial3D:
+## Glass a little glossy, wood and paint matte (see openings.gdshader).
+func _openings_material() -> ShaderMaterial:
 	if _openings == null:
-		_openings = StandardMaterial3D.new()
-		_openings.vertex_color_use_as_albedo = true
-		_openings.roughness = 0.35
-		_openings.metallic_specular = 0.7
+		_openings = ShaderMaterial.new()
+		_openings.shader = load("res://scenes/maps/openings.gdshader")
 	return _openings
 
 
@@ -1802,6 +2023,15 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# Wooden louvred shutters: some folded back against the wall, some shut over the
+				# glass (never over a lit one), none next to the door.
+				if kind in ["house", "building", "residential", "commercial", "apartments", ""] and not (i == longest and f == 0 and absf(t - edge * 0.5) < 2.9):
+					var roll := posmod(wh / 401, 100)
+					var paint := _shutter_paint(style, poly)
+					if paint.a > 0.0 and roll < 38:
+						_shutters(st, wp, dir, out, float(w[0]), y0, float(w[1]), paint, false)
+					elif paint.a > 0.0 and roll < 55 and not lit_here:
+						_shutters(st, wp, dir, out, float(w[0]), y0, float(w[1]), paint, true)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -2451,6 +2681,101 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 			_tri(st, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip, Color.WHITE)
 
 
+## Long street walls broken into houses (OpenStreetMap often draws a whole row of houses as one
+## footprint, and its 30-60 m walls read as one box: the owner, "boxes"): every WALL_BAY metres or
+## so a broad, shallow pier of plaster from the ground to the parapet's top, standing between two
+## windows (as wide as the gap leaves room for, past their open shutters),
+## and between the piers the parapet raised over some of the bays (Najdi teeth on top of it in
+## Riyadh), as each house in a row has its own roof line. Only on walls of WALL_BREAK_MIN metres or
+## more that face open ground. Solid (into `faces`, so built on the server too). Seeded by place.
+const WALL_BREAK_MIN := 11.0
+const WALL_BAY := 7.5
+const PIER_OUT := 0.2
+const RISES := [0.0, 0.0, 0.45, 0.8]
+func _break_long_walls(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float) -> void:
+	var style := String(data.get("style", ""))
+	if not WINDOWS.has(style) or style == "gulf_modern" or h < 3.0:
+		return
+	var w: Array = WINDOWS[style]
+	var spacing := float(w[3])
+	# The gap between two windows' open shutters (see _shutters), less a hand either side.
+	var pier_w := clampf(spacing - 2.0 * float(w[0]) - 0.5, 0.4, 0.9)
+	var n := poly.size()
+	# The door's wall (the longest): no pier in front of the door.
+	var longest := 0
+	for i in n:
+		if poly[i].distance_to(poly[(i + 1) % n]) > poly[longest].distance_to(poly[(longest + 1) % n]):
+			longest = i
+	var top := h + PARAPET
+	var pier_col := Color(_tint.r * 0.95, _tint.g * 0.94, _tint.b * 0.92)
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		if edge < WALL_BREAK_MIN:
+			continue
+		var dir := (b - a) / edge
+		var out := Vector2(dir.y, -dir.x)
+		if _in_building((a + b) * 0.5 + out * 1.2):
+			continue
+		# The facade's windows sit at (k + 0.5) / count of the wall (see _facade): the piers go in
+		# the gaps between them, every `every` gaps.
+		var count := floori((edge - 1.0) / spacing)
+		if count < 2:
+			continue
+		var every := maxi(1, roundi(WALL_BAY / (edge / count)))
+		var cuts: Array[float] = [0.0]
+		for g in range(every, count, every):
+			var t := float(g) / count * edge
+			if i == longest and absf(t - edge * 0.5) < 1.6:
+				continue
+			cuts.append(t)
+		cuts.append(edge)
+		if cuts.size() < 3:
+			continue
+		# Each bay's parapet rise.
+		var rise: Array[float] = []
+		for s in cuts.size() - 1:
+			var m := a + dir * ((cuts[s] + cuts[s + 1]) * 0.5)
+			rise.append(RISES[posmod(hash(Vector2i(roundi(m.x * 2.0), roundi(m.y * 2.0))), RISES.size())])
+		for s in cuts.size() - 1:
+			if rise[s] <= 0.0:
+				continue
+			# The raised parapet: a cap a little proud of the wall, over the parapet's thickness.
+			var t0 := cuts[s] + (pier_w * 0.5 if s > 0 else 0.0)
+			var t1 := cuts[s + 1] - (pier_w * 0.5 if s < cuts.size() - 2 else 0.0)
+			_wall_box(st, faces, a + dir * t0, a + dir * t1, out, -0.27, 0.04, top - 0.25, top + rise[s], Color.WHITE)
+			if st and style == "najdi":
+				var len := t1 - t0
+				var teeth := floori(len / 0.9)
+				for k in teeth:
+					var c := a + dir * (t0 + (k + 0.5) / teeth * len) + out * 0.04
+					var l := c - dir * 0.28
+					var r := c + dir * 0.28
+					var tip := Vector3(c.x, top + rise[s] + 0.55, c.y)
+					_tri(st, Vector3(l.x, top + rise[s], l.y), Vector3(r.x, top + rise[s], r.y), tip, Color.WHITE)
+					_tri(st, Vector3(r.x, top + rise[s], r.y), Vector3(l.x, top + rise[s], l.y), tip, Color.WHITE)
+		# The piers, up to the top of the higher of the two bays they stand between.
+		for s in range(1, cuts.size() - 1):
+			var c := a + dir * cuts[s]
+			var y1 := top + maxf(rise[s - 1], rise[s])
+			_wall_box(st, faces, c - dir * pier_w * 0.5, c + dir * pier_w * 0.5, out, 0.0, PIER_OUT, 0.0, y1, pier_col)
+
+
+## A box along a wall from `p` to `q` (on the wall's line), from `back` to `front` metres out
+## from it and `y0` to `y1` high: its front, ends and top (the back and bottom are in the wall).
+func _wall_box(st: SurfaceTool, faces: PackedVector3Array, p: Vector2, q: Vector2, out: Vector2, back: float, front: float, y0: float, y1: float, col: Color) -> void:
+	var pf := p + out * front
+	var qf := q + out * front
+	var pb := p + out * back
+	var qb := q + out * back
+	# Wound as _extrude's walls (counter-clockwise footprint, p to q along it, faces out).
+	_quad(st, faces, Vector3(pf.x, y0, pf.y), Vector3(qf.x, y0, qf.y), Vector3(qf.x, y1, qf.y), Vector3(pf.x, y1, pf.y), col)
+	_quad(st, faces, Vector3(qf.x, y0, qf.y), Vector3(qb.x, y0, qb.y), Vector3(qb.x, y1, qb.y), Vector3(qf.x, y1, qf.y), col)
+	_quad(st, faces, Vector3(pb.x, y0, pb.y), Vector3(pf.x, y0, pf.y), Vector3(pf.x, y1, pf.y), Vector3(pb.x, y1, pb.y), col)
+	_quad(st, faces, Vector3(pf.x, y1, pf.y), Vector3(qf.x, y1, qf.y), Vector3(qb.x, y1, qb.y), Vector3(pb.x, y1, pb.y), col)
+
+
 ## An open house's door: its wooden leaf swung back inside against the wall, and a pale frame round
 ## the doorway, so a house that can be entered shows it from the street (a shut house has a
 ## dark door drawn on its wall). Drawn only: the leaf lies along the inside of the wall.
@@ -2576,6 +2901,60 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		st.set_color(ledge)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
+
+
+## Shutter colours by town (the owner: the houses looked like boxes; real ones have wooden
+## shutters, folded back or shut against the sun). Riyadh: bare dark wood, or the old doors' greens;
+## the Gulf: painted teal, green, blue or wood; Jeddah: the rawasheen's colours; Cairo and
+## Damascus: dark green or brown. Alpha 0: no shutters (modern towers).
+const SHUTTER_PAINT := {
+	"najdi": [Color(0.34, 0.23, 0.14), Color(0.27, 0.19, 0.12), Color(0.2, 0.3, 0.24)],
+	"gulf": [Color(0.16, 0.36, 0.38), Color(0.2, 0.33, 0.24), Color(0.36, 0.24, 0.14), Color(0.22, 0.3, 0.44)],
+	"cairene": [Color(0.18, 0.28, 0.2), Color(0.34, 0.22, 0.13), Color(0.3, 0.3, 0.26)],
+	"damascene": [Color(0.18, 0.28, 0.2), Color(0.34, 0.22, 0.13), Color(0.22, 0.3, 0.4)],
+}
+func _shutter_paint(style: String, poly: PackedVector2Array) -> Color:
+	var pal: Array = ROSHAN_COLOURS if style == "hijazi" else SHUTTER_PAINT.get(style, [])
+	if pal.is_empty():
+		return Color(0, 0, 0, 0)
+	# One colour per house (its first corner), as a house's shutters are painted together.
+	return pal[posmod(hash(Vector2i(roundi(poly[0].x * 3.0), roundi(poly[0].y * 3.0))), pal.size())]
+
+
+## A pair of louvred wooden shutters on a window `width` x `height` from `y0` (centred at `at` on
+## the wall): `shut`, over the glass inside the frame's depth; otherwise folded back flat against
+## the wall either side of the frame. Each leaf a thin board with the slats drawn as dark lines a
+## hand apart (their shadow lines), a rail across the middle. About 70 triangles a window.
+const SHUTTER_SLAT := 0.1
+func _shutters(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, paint: Color, shut: bool) -> void:
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var o3 := Vector3(out.x, 0, out.y)
+	var lw := width * 0.5
+	var thick := 0.022
+	# Where each leaf's centre is along the wall, and how far out its back is.
+	var along: Array[float] = []
+	var back: float
+	if shut:
+		along = [-lw * 0.5, lw * 0.5]
+		back = WINDOW_DEPTH - 0.07
+	else:
+		along = [-(lw + 0.09 + lw * 0.5 + 0.01), lw + 0.09 + lw * 0.5 + 0.01]
+		back = 0.035
+	var line := paint.darkened(0.55)
+	var rail := paint.lightened(0.08)
+	var cy := y0 + height * 0.5
+	for s in along:
+		var c := Vector3(at.x, cy, at.y) + d3 * s + o3 * (back + thick)
+		# A hair narrower than half the opening, so a shut pair shows the line between the leaves.
+		_obox(st, c, d3, o3, Vector3(lw * 0.5 - 0.008, height * 0.5, thick), paint)
+		var front := c + o3 * (thick + 0.002)
+		var slats := floori((height - 0.12) / SHUTTER_SLAT)
+		for k in slats:
+			var y := y0 + 0.06 + (k + 0.5) * (height - 0.12) / slats
+			if absf(y - cy) < 0.05:
+				continue
+			_face(st, Vector3(front.x, y, front.z), o3, Vector3.UP, lw * 0.5 - 0.05, 0.011, line)
+		_face(st, Vector3(front.x, cy, front.z) + o3 * 0.001, o3, Vector3.UP, lw * 0.5 - 0.02, 0.035, rail)
 
 
 ## A rectangle facing `n`, centred at `centre`: `half_u` along `u`, `half_r` along n x u (across it).
@@ -2723,10 +3102,8 @@ func _streets() -> void:
 
 
 func _water() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.16, 0.36, 0.42)
-	mat.metallic = 0.3
-	mat.roughness = 0.08
+	# (Waves, sky reflection and depth colour: MapKit.water. It was one flat teal colour.)
+	var mat := MapKit.water()
 	for w: Dictionary in data["water"]:
 		var poly := _poly(w["poly"])
 		if poly.size() < 3:

@@ -115,6 +115,9 @@ settings.gfx_low,Low,منخفضة
 settings.gfx_medium,Medium,متوسطة
 settings.gfx_high,High,عالية
 settings.gfx_ultra,Ultra,فائقة
+settings.gfx_cinematic,Cinematic (strong devices),سينمائية (للأجهزة القوية)
+settings.gfx_restart,Restart the game to switch the renderer,اقفل اللعبة وافتحها تاني عشان الرسوميات تتغير
+settings.gfx_fell_back,This device could not run Cinematic: back on Ultra,الجهاز ده مقدرش يشغّل السينمائية: رجعنا للفائقة
 settings.gfx_auto,Lower graphics by itself when the game runs slowly,خفّض الرسوميات تلقائيًا لو اللعبة بطيئة
 settings.render_scale,Render resolution,دقة العرض
 settings.mouse_sensitivity,Mouse sensitivity,حساسية الفأرة

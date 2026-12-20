@@ -66,16 +66,24 @@ static func build_pickup(parent: Node3D, paint: Color) -> Node3D:
 	chrome.metallic = 0.9
 	chrome.roughness = 0.25
 	# The nose and the cab's lower half, full width; the bed's two sides and its tailgate.
-	_add(root, _extrude(PackedVector2Array(PICKUP_NOSE), 0.95, -0.95), body_mat)
+	# The nose and the cab's lower half, lofted as the sedan's body (see build), with arches over
+	# the front wheels; the rear wheels sit under the bed's boxes.
+	var nose := []
+	for sec: Array in _sections(PICKUP_NOSE, 0.95, 0.36, [PICKUP_WHEEL_Z[0]], PICKUP_WHEEL_R, 0.93):
+		nose.append(sec)
+	_add(root, _loft(nose, 5.5), body_mat)
+	_add(root, _well(PICKUP_WHEEL_Z[0], PICKUP_WHEEL_R, PICKUP_WHEEL_R + 0.07, 0.86), dark_mat)
 	for x: float in [-0.95, 0.83]:
 		_add(root, _box(Vector3(x, 0.5, 0.15), Vector3(x + 0.12, 1.12, 2.58)), body_mat)
 	_add(root, _box(Vector3(-0.95, 0.5, 2.48), Vector3(0.95, 1.1, 2.6)), body_mat)
 	_add(root, _box(Vector3(-0.95, 0.36, 0.15), Vector3(0.95, 0.56, 2.6)), dark_mat)
 	# The cab's glass, a little in from the sides, under a painted roof.
-	var cab := PackedVector2Array(PICKUP_CAB)
-	cab.append(Vector2(0.15, 1.08))
-	_add(root, _extrude(cab, 0.82, -0.82), glass_mat)
-	_add(root, _box(Vector3(-0.8, 1.67, -0.6), Vector3(0.8, 1.72, 0.05)), body_mat)
+	_add(root, _loft(_sections(PICKUP_CAB, 0.86, 1.06, [], 0.0, 0.85), 2.6), glass_mat)
+	var proof := []
+	for sec: Array in _sections(PICKUP_CAB, 0.86, 1.06, [], 0.0, 0.85):
+		if sec[0] > -0.6 and sec[0] < 0.1:
+			proof.append([sec[0], sec[2] - 0.1, sec[2] + 0.014, sec[4] + 0.012, sec[4] * 0.97 + 0.01])
+	_add(root, _loft(proof, 2.6), body_mat)
 	_add(root, _box(Vector3(-0.55, 0.5, -2.62), Vector3(0.55, 0.72, -2.57)), dark_mat)
 	var head := StandardMaterial3D.new()
 	head.albedo_color = Color(1.0, 0.97, 0.88)
@@ -87,28 +95,12 @@ static func build_pickup(parent: Node3D, paint: Color) -> Node3D:
 	tail.emission_enabled = true
 	tail.emission = Color(0.8, 0.05, 0.03)
 	tail.emission_energy_multiplier = 0.5
-	for x: float in [-0.72, 0.72]:
-		_add(root, _box(Vector3(x - 0.17, 0.74, -2.61), Vector3(x + 0.17, 0.88, -2.52)), head)
+	for x: float in [-0.62, 0.62]:
+		_add(root, _box(Vector3(x - 0.16, 0.74, -2.58), Vector3(x + 0.16, 0.88, -2.5)), head)
 		_add(root, _box(Vector3(x * 1.2 - 0.06, 0.8, 2.6), Vector3(x * 1.2 + 0.06, 1.05, 2.64)), tail)
-	var tyre := CylinderMesh.new()
-	tyre.top_radius = PICKUP_WHEEL_R
-	tyre.bottom_radius = PICKUP_WHEEL_R
-	tyre.height = 0.28
-	tyre.radial_segments = 18
-	var rim := CylinderMesh.new()
-	rim.top_radius = PICKUP_WHEEL_R * 0.55
-	rim.bottom_radius = PICKUP_WHEEL_R * 0.55
-	rim.height = 0.29
-	rim.radial_segments = 12
 	for z: float in PICKUP_WHEEL_Z:
 		for x: float in [-0.9, 0.9]:
-			for pair: Array in [[tyre, dark_mat], [rim, chrome]]:
-				var w := MeshInstance3D.new()
-				w.mesh = pair[0]
-				w.material_override = pair[1]
-				w.position = Vector3(x, PICKUP_WHEEL_R, z)
-				w.rotation.z = PI * 0.5
-				root.add_child(w)
+			_wheel(root, Vector3(x, PICKUP_WHEEL_R, z), PICKUP_WHEEL_R, 0.27, signf(x), dark_mat, chrome)
 	return root
 ## The same car as one mesh for the parked rows (a MultiMesh each): its paint is white, taken from
 ## each instance's colour instead (the body's material uses it; glass, tyres, lights do not).
@@ -147,16 +139,24 @@ static func build(parent: Node3D, paint: Color, clear_glass := false) -> Node3D:
 	chrome.albedo_color = Color(0.75, 0.76, 0.78)
 	chrome.metallic = 0.9
 	chrome.roughness = 0.25
-	_add(root, _extrude(PackedVector2Array(BODY), 0.9, -0.9), body_mat)
-	# The cabin, a little in from the sides (the body is wider at the doors than at the windows).
-	var cab := PackedVector2Array(CABIN)
-	cab.append(Vector2(1.2, 0.92))
-	cab.append(Vector2(-0.7, 0.92))
-	_add(root, _extrude(cab, 0.78, -0.78), glass_mat)
-	# The roof over it in paint, and the pillars between the glass.
-	_add(root, _box(Vector3(-0.74, 1.41, -0.2), Vector3(0.74, 1.45, 0.76)), body_mat)
-	for x: float in [-0.77, 0.77]:
-		_add(root, _box(Vector3(x - 0.02, 0.92, 0.2), Vector3(x + 0.02, 1.42, 0.3)), body_mat)
+	# The body and the cabin are lofted through rounded cross-sections along the car (they were
+	# the side profile drawn straight across, flat sided: "boxes, not natural", the owner
+	# 2026-10-30): rounded in plan at the bumpers, the sides curving in towards the top, the
+	# body lifted over the wheels as arches.
+	_add(root, _loft(_sections(BODY, 0.9, 0.28, [-WHEEL_Z, WHEEL_Z], WHEEL_R, 0.92), 5.0), body_mat)
+	# Dark wheel wells inside the arches.
+	for z: float in [-WHEEL_Z, WHEEL_Z]:
+		_add(root, _well(z, WHEEL_R, WHEEL_R + 0.06, 0.82), dark_mat)
+	# The glasshouse, narrower than the body (tumblehome), and the roof over it in paint.
+	_add(root, _loft(_sections(CABIN, 0.8, 0.9, [], 0.0, 0.83), 2.6), glass_mat)
+	var roof := []
+	for sec: Array in _sections(CABIN, 0.8, 0.9, [], 0.0, 0.83):
+		if sec[0] > -0.2 and sec[0] < 0.8:
+			roof.append([sec[0], sec[2] - 0.09, sec[2] + 0.012, sec[4] + 0.012, sec[4] * 0.97 + 0.01])
+	_add(root, _loft(roof, 2.6), body_mat)
+	# The B pillars between the doors' windows.
+	for x: float in [-1.0, 1.0]:
+		_add(root, _box(Vector3(x * 0.71 - 0.03, 0.92, 0.2), Vector3(x * 0.71 + 0.03, 1.42, 0.3)), body_mat)
 	# The grille, the lights, the mirrors.
 	_add(root, _box(Vector3(-0.5, 0.42, -2.31), Vector3(0.5, 0.6, -2.26)), dark_mat)
 	var head := StandardMaterial3D.new()
@@ -169,31 +169,166 @@ static func build(parent: Node3D, paint: Color, clear_glass := false) -> Node3D:
 	tail.emission_enabled = true
 	tail.emission = Color(0.8, 0.05, 0.03)
 	tail.emission_energy_multiplier = 0.5
-	for x: float in [-0.66, 0.66]:
-		_add(root, _box(Vector3(x - 0.18, 0.58, -2.29), Vector3(x + 0.18, 0.7, -2.2)), head)
-		_add(root, _box(Vector3(x - 0.2, 0.62, 2.22), Vector3(x + 0.2, 0.74, 2.31)), tail)
-		_add(root, _box(Vector3(x * 1.42 - 0.06, 0.98, -0.82), Vector3(x * 1.42 + 0.06, 1.06, -0.7)), body_mat)
+	# (Set in from the corners, which are rounded now: on the corners they stood out in the air.)
+	for x: float in [-0.56, 0.56]:
+		_add(root, _box(Vector3(x - 0.16, 0.6, -2.28), Vector3(x + 0.16, 0.71, -2.21)), head)
+		_add(root, _box(Vector3(x - 0.18, 0.64, 2.21), Vector3(x + 0.18, 0.75, 2.285)), tail)
+		_add(root, _box(Vector3(x * 1.55 - 0.06, 0.98, -0.8), Vector3(x * 1.55 + 0.06, 1.06, -0.7)), body_mat)
 	# The wheels: tyres and rims, standing a little out of the body.
-	var tyre := CylinderMesh.new()
-	tyre.top_radius = WHEEL_R
-	tyre.bottom_radius = WHEEL_R
-	tyre.height = 0.24
-	tyre.radial_segments = 18
-	var rim := CylinderMesh.new()
-	rim.top_radius = WHEEL_R * 0.6
-	rim.bottom_radius = WHEEL_R * 0.6
-	rim.height = 0.25
-	rim.radial_segments = 12
 	for z: float in [-WHEEL_Z, WHEEL_Z]:
 		for x: float in [-0.84, 0.84]:
-			for pair: Array in [[tyre, dark_mat], [rim, chrome]]:
-				var w := MeshInstance3D.new()
-				w.mesh = pair[0]
-				w.material_override = pair[1]
-				w.position = Vector3(x, WHEEL_R, z)
-				w.rotation.z = PI * 0.5
-				root.add_child(w)
+			_wheel(root, Vector3(x, WHEEL_R, z), WHEEL_R, 0.22, signf(x), dark_mat, chrome)
 	return root
+
+
+## Cross-sections for _loft from a side profile (z, y round its edge, as BODY): every 8 cm along
+## the car, [z, bottom, top, half width at the bottom, half width at the top]. The top is the
+## profile's upper edge at that z; the bottom is `floor`, lifted into an arch over each of
+## `wheels` (z) of radius `wheel_r`; the half width `half` narrows in plan towards both ends
+## (rounded bumpers) and by `tuck` towards the top (the sides curve in, as cars' do).
+static func _sections(profile: Array, half: float, floor: float, wheels: Array, wheel_r: float, tuck: float) -> Array:
+	var p := PackedVector2Array(profile)
+	var z0 := INF
+	var z1 := -INF
+	for v: Vector2 in p:
+		z0 = minf(z0, v.x)
+		z1 = maxf(z1, v.x)
+	var out := []
+	var n := maxi(int((z1 - z0) / 0.08), 4)
+	for i in n + 1:
+		var z := lerpf(z0 + 0.004, z1 - 0.004, float(i) / n)
+		var top := _profile_top(p, z)
+		var bottom := floor
+		for wz: float in wheels:
+			var d := absf(z - wz)
+			var r := wheel_r + 0.06
+			if d < r:
+				bottom = maxf(bottom, wheel_r + sqrt(r * r - d * d))
+		# Rounded in plan over the last 40 cm at each end.
+		var end := minf(z - z0, z1 - z)
+		var k := 1.0 if end > 0.4 else sqrt(maxf(1.0 - pow((0.4 - end) / 0.46, 2.0), 0.0)) * 0.16 + 0.84
+		var hw := half * k
+		out.append([z, minf(bottom, top - 0.04), top, hw, hw * tuck])
+	return out
+
+
+## The highest y of the profile's edge at `z` (its outline crossed by a vertical line).
+static func _profile_top(p: PackedVector2Array, z: float) -> float:
+	var best := -INF
+	for i in p.size():
+		var a := p[i]
+		var b := p[(i + 1) % p.size()]
+		if (a.x - z) * (b.x - z) <= 0.0 and absf(b.x - a.x) > 0.0001:
+			best = maxf(best, lerpf(a.y, b.y, (z - a.x) / (b.x - a.x)))
+	return best if best > -INF else p[0].y
+
+
+## A smooth-shaded body through `sections` ([z, bottom, top, half width low, half width high]):
+## each a rounded rectangle (a superellipse of exponent `ex`), its ends closed.
+static func _loft(sections: Array, ex: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var around := 24
+	var rings := []
+	for sec: Array in sections:
+		var ring := PackedVector3Array()
+		var cy := (float(sec[1]) + float(sec[2])) * 0.5
+		var hh := (float(sec[2]) - float(sec[1])) * 0.5
+		for j in around:
+			var t := TAU * j / around
+			var c := cos(t)
+			var sn := sin(t)
+			var sx := signf(c) * pow(absf(c), 2.0 / ex)
+			var sy := signf(sn) * pow(absf(sn), 2.0 / ex)
+			var y := cy + hh * sy
+			var hw := lerpf(float(sec[3]), float(sec[4]), clampf((sy + 1.0) * 0.5, 0.0, 1.0))
+			ring.append(Vector3(hw * sx, y, float(sec[0])))
+		rings.append(ring)
+	for i in rings.size() - 1:
+		var a: PackedVector3Array = rings[i]
+		var b: PackedVector3Array = rings[i + 1]
+		for j in around:
+			var j1 := (j + 1) % around
+			for v: Vector3 in [a[j], b[j1], a[j1], a[j], b[j], b[j1]]:
+				st.add_vertex(v)
+	# The ends: fans to each ring's middle.
+	for e: int in [0, rings.size() - 1]:
+		var r: PackedVector3Array = rings[e]
+		var mid := Vector3.ZERO
+		for v in r:
+			mid += v
+		mid /= r.size()
+		for j in around:
+			var j1 := (j + 1) % around
+			if e == 0:
+				for v: Vector3 in [mid, r[j], r[j1]]:
+					st.add_vertex(v)
+			else:
+				for v: Vector3 in [mid, r[j1], r[j]]:
+					st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+## The dark half-drum of a wheel well, inside the arch at `z`, across the car's width.
+static func _well(z: float, cy: float, r: float, half: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 12
+	for i in segs:
+		var a0 := PI * i / segs
+		var a1 := PI * (i + 1) / segs
+		var p0 := Vector2(cos(a0) * r, sin(a0) * r)
+		var p1 := Vector2(cos(a1) * r, sin(a1) * r)
+		var v := [Vector3(-half, cy + p0.y, z + p0.x), Vector3(-half, cy + p1.y, z + p1.x), Vector3(half, cy + p1.y, z + p1.x), Vector3(half, cy + p0.y, z + p0.x)]
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.add_vertex(v[k])
+	st.generate_normals()
+	return st.commit()
+
+
+## A wheel at `at` (its axle along x): a tyre with a rounded shoulder, a recessed silver rim with
+## five spokes and a hub, on the `side` (+1 right, -1 left) facing out.
+static func _wheel(root: Node3D, at: Vector3, r: float, width: float, side: float, rubber: Material, metal: Material) -> void:
+	var tyre := CylinderMesh.new()
+	tyre.top_radius = r * 0.94
+	tyre.bottom_radius = r * 0.94
+	tyre.height = width
+	tyre.radial_segments = 28
+	var shoulder := CylinderMesh.new()
+	shoulder.top_radius = r
+	shoulder.bottom_radius = r
+	shoulder.height = width * 0.8
+	shoulder.radial_segments = 28
+	var rim := CylinderMesh.new()
+	rim.top_radius = r * 0.62
+	rim.bottom_radius = r * 0.62
+	rim.height = 0.02
+	rim.radial_segments = 24
+	var hub := CylinderMesh.new()
+	hub.top_radius = r * 0.16
+	hub.bottom_radius = r * 0.2
+	hub.height = 0.04
+	hub.radial_segments = 12
+	var face := at + Vector3(side * width * 0.5, 0, 0)
+	for part: Array in [[tyre, rubber, at], [shoulder, rubber, at], [rim, metal, face - Vector3(side * 0.012, 0, 0)], [hub, metal, face]]:
+		var w := MeshInstance3D.new()
+		w.mesh = part[0]
+		w.material_override = part[1]
+		w.position = part[2]
+		w.rotation.z = PI * 0.5
+		root.add_child(w)
+	# Five spokes from the hub to the rim's lip.
+	for k in 5:
+		var a := TAU * k / 5.0
+		var spoke := BoxMesh.new()
+		spoke.size = Vector3(0.03, r * 0.5, r * 0.11)
+		var m := MeshInstance3D.new()
+		m.mesh = spoke
+		m.material_override = metal
+		m.position = face + Vector3(-side * 0.004, cos(a) * r * 0.33, sin(a) * r * 0.33)
+		m.rotation.x = -a
+		root.add_child(m)
 
 
 static func _add(root: Node3D, mesh: Mesh, mat: Material) -> void:

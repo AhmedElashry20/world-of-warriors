@@ -5482,3 +5482,54 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot** `docs/shots/slide_before_after.png` (`tools/crouch_preview.gd ... 5.0 slide`): top before, crouch-walking at speed; bottom after, sliding on the back with the rifle forward.
 - **Not changed:** the hit box while sliding is the crouched one (head 1.0 m) for the slide's 0.5 s. The body drawn is lower (head about 0.6 m). To be lined up later, with a test, as the crouch was.
 - Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Graphics side (second Claude, cloud session): Cinematic tier and plaster wear
+
+- **Where:** branch `graphics-pass` (off `stage-12-graphics`), for the owner's review.
+- **Cinematic tier (Forward+):** `env/quality.gd` (`CINEMATIC`, `forward_plus()`, `cinematic_available()`, `write_renderer_override()`, the Forward+ effects in `apply()`), `autoload/settings.gd` (`_check_renderer()`, tier 0..4), `ui/settings_panel.gd` (the tier list and a note under it), `project.godot` (`config/project_settings_override`, `rendering_device/fallback_to_opengl3`), `localization/strings.csv` (3 keys).
+- **Plaster wear:** `scenes/maps/building.gdshader`.
+- **New tool:** `tools/wall_swatch.gd`.
+- **Test results** (Godot 4.7.2 Linux, headless): unit 165 tests, 0 failed; CITY 258 checks, 0 failed. Look shots under xvfb (software GL, about 7 fps: not a measure of speed) at Ultra, before and after.
+- **Fallback test:** settings graphics=4 with the override file present, on a machine without Vulkan: "Your video card drivers seem not to support the required Vulkan version, switching to OpenGL 3", then "[settings] Forward+ could not start on this device: graphics back to Ultra"; settings.cfg graphics=3 and the override file gone.
+- **Not verified:** the Forward+ picture and its frame rate (no machine here can start Forward+). The owner's Mac is an Intel Mac, so the tier is not offered there.
+- **For the owner / the other side:** merge only after the full suite on the Mac; try Cinematic on a device that runs Vulkan or Metal (Windows PC with a GPU, Apple Silicon Mac, a recent phone) and send a screenshot and its fps.
+
+### Oct 30 — Graphics side: weapon icons, rifle at the hip, rounder cars
+
+- **Weapon bar and kill feed icons** (`scenes/range/weapon_icon.gd`): the owner's white silhouettes (`assets/ui/icons/wpn_*.png`, grenade, knife, mortar) drawn instead of the polygon shapes, keeping their proportions in the slot (cropped to their opaque pixels); polygons stay as the fallback and for the car. The marksman rifle uses the sniper silhouette (its own `wpn_dmr.png` is a blocky placeholder). Slot icon area 58×24 → 72×27 (`hud_weapon_bar.gd`). `tools/weapon_icon_sheet.gd` draws them all.
+- **Rifle at the hip** (`scenes/range/viewmodel.gd`): `HIP_OFFSET` (0.12, -0.095, -0.08) → (0.12, -0.1, -0.14), `HIP_ROT` (0.04, 0.19, 0.1) → (0.04, 0.16, 0.08): held further from the eye, so the sight no longer fills the lower right. The tube sight: less metallic (it was drawn black, with nothing to reflect under gl_compatibility), a rim light, an amber coating on the front lens. ADS untouched.
+- **Cars** (`scenes/range/car_model.gd`): the sedan's body and glasshouse and the pickup's nose and cab lofted through rounded sections (`_sections`, `_loft`) instead of the side profile drawn straight across: rounded corners in plan, sides curving in towards the top, arches over the wheels with dark wells; wheels with a tyre shoulder, a recessed rim with five spokes and a hub; lights set in from the rounded corners. `tools/car_preview.gd`.
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Known:** the cars are rounder but still read as toys; procedural shapes have a ceiling. Next: real models (see docs/ASSET_PLAN.md).
+
+### Oct 30 — Graphics side: water and fire made in code
+
+- **Water** (`scenes/maps/water.gdshader`, `MapKit.water()`, used by `CityMap._water()`): two sets of small waves drifting different ways (noise normal maps made in code, no image files), Fresnel sky reflection, deep colour looking down and a lighter greener one across, sun glint. Works under gl_compatibility. Was one flat teal colour.
+- **Fire** (`FX.flame_texture()`, `FX.smoke_texture()`, `FX.flame_mesh()`, `FX.smoke_mesh()`; `Campfire`): flame and smoke flipbooks made in code; flames now play a tongue-of-fire flipbook (faint each, added together, orange with a hot core) instead of soft round glows; smoke billows from a noise flipbook, lit, rotating.
+- `tools/fx_preview.gd`: water and fire alone, far and close up.
+- Tests (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed.
+- The grenade's fireball in `RangeFX` still uses the soft puff (not changed here).
+
+### Oct 30 — Graphics side: water tanks and dishes on the roofs
+
+- **Roof tops** (`scenes/maps/city_map.gd`: `_roof_tops()`, `_tank_mesh()`, `_tank_stand_mesh()`, `_dish_mesh()`, called from `build()` after `_clutter()`): on flat house roofs of 30 m² or more (1 m in from the edge; not mosques, forts, public buildings or open houses), a ribbed water tank (white, beige, black or blue) on a braced steel stand 1.3 m high (so it shows over Najdi parapets) on 55% of them, a second one on large roofs, and a satellite dish on 16%. Seeded per building (same on server and clients); each tank has a box collision built on the server too. MultiMesh: three meshes for the whole map. Riyadh: 129 tanks, 18 dishes.
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Seen:** from above (a roof view) the tanks stand over the parapets; from street level in the old Riyadh quarter the 2-3 storey houses hide most of them, as in a real street. Not measured: fps on the Mac (three extra MultiMesh draws; expected small).
+- Next: wooden shutters and recessed window frames, Hijazi rawasheen, parapet steps on long facades.
+
+### Oct 30 — Graphics side: wooden shutters on house windows
+
+- **Shutters** (`scenes/maps/city_map.gd`: `_shutters()`, `_shutter_paint()`, `SHUTTER_PAINT`, called from `_facade()` after each window's frame): on houses, residential and commercial buildings, about 38% of windows get a pair of louvred wooden leaves folded back flat against the wall either side of the frame, and 17% have them shut over the glass inside the frame's depth (never over a window lit at night). Slats drawn as dark lines 10 cm apart and a rail across the middle; about 70 triangles a window. One colour per house: Riyadh bare dark wood or the old doors' green; the Gulf teal, green, blue or wood; Jeddah the rawasheen colours; Cairo and Damascus dark green or brown; none on modern towers. None within 2.9 m of the front door. Seeded from the window's position (same everywhere).
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Seen:** look shots `look_shutters_wall` / `_street` (xvfb, software GL; not a speed measure). Not measured: fps on the Mac (the shutters are in the facades' existing merged mesh: no extra draw calls, more triangles).
+
+### Oct 30 — Graphics side: long walls broken into houses
+
+- **Piers and stepped parapets** (`scenes/maps/city_map.gd`: `_break_long_walls()`, `_wall_box()`, called from `_buildings()`): OpenStreetMap often draws a row of houses as one footprint, so its 30-60 m walls read as one box. On walls of 11 m or more facing open ground (houses, residential, commercial; not modern towers, mosques, forts or open houses), every ~7.5 m a broad shallow plaster pier (0.4-0.9 m wide, as the gap between two windows' open shutters allows; 0.2 m out) runs from the ground to the parapet top, standing between two windows and never in front of the door; between the piers half the bays get the parapet raised 0.45 or 0.8 m (Najdi teeth on top in Riyadh). Seeded by place. Solid: the faces go into the buildings' collision, so the server builds them too.
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Seen:** look shots `look_piers2_*` (xvfb, software GL; the game lowered itself to tier 0 there, no shadows, so the piers show faintly; with shadows on the Mac they cast a line down the wall). The thin dark posts in those shots are the street lamps, not the piers. Not measured: fps on the Mac (in the buildings' existing meshes: no extra draw calls).
+
+### Oct 30 — Graphics side: windows no longer mirrors
+
+- The owner: "the house is like a mirror, you see inside". The windows, shutters, frames, doors and wall wood shared one glossy material (roughness 0.35, specular 0.7): in the sun the wooden shutters and frames and the glass mirrored the bright sky, so the windows read as pale panes. New `scenes/maps/openings.gdshader` (used by `CityMap._openings_material()`): only the glass (the near-black window colour, or the modern towers' blue-grey) is a little glossy (roughness 0.5, specular 0.22); wood and paint are matte (0.82 / 0.2). `lit_windows.gdshader` by day: 0.35/0.7 → 0.5/0.22. The shutters now show their paint and the door its wood.
+- Tests (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed. Before/after: `look_piers2_back` / `look_matte3_back` (xvfb, software GL, tier 0).
