@@ -2154,6 +2154,9 @@ func _buildings() -> void:
 		# (The Gulf's old houses: gypsum plaster worn off the coral stone under it, styles/gulf.gd.)
 		elif style_gulf and kind == "house" and GulfStyle.coral(b):
 			mat = GulfStyle.coral_wall()
+		# (Riyadh's walls on Medium and up, the second developer's: env/riyadh/riyadh_look.gd.)
+		if RiyadhLook.on(self, _gfx_level()):
+			mat = RiyadhLook.wall(mat, String(b.get("look", "")), kind, _gfx_level())
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		# (Deira's and Bur Dubai's concrete blocks each in its own paint: styles/gulf.gd.)
@@ -6290,6 +6293,10 @@ func _streets() -> void:
 		road = CaireneStyle.road(self, road)
 	if String(data.get("style", "")) == "hijazi":
 		paved = HijaziStyle.paving()
+	# (Riyadh's asphalt and sidewalks on Medium and up: env/riyadh/riyadh_look.gd.)
+	if RiyadhLook.on(self, _gfx_level()):
+		paved = RiyadhLook.paving(paved, _gfx_level())
+		road = RiyadhLook.road(road, _gfx_level())
 	var old := String(data.get("style", "")) in OLD_STYLES and not CaireneStyle.modern_streets(self)
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
