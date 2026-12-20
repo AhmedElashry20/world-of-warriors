@@ -1985,6 +1985,8 @@ const RAISED_PAINT := [Color(0.5, 0.51, 0.5), Color(0.24, 0.36, 0.29), Color(0.2
 static func raised_shutters(map: CityMap) -> int:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (Each bay's building for the shelling: its shutter comes down with it, CityMap.collapse.)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 	var raised := 0
 	for bay: Array in map.shutter_bays:
 		if int(bay[3]) < RAISED_FROM:
@@ -1996,16 +1998,17 @@ static func raised_shutters(map: CityMap) -> int:
 		var w := xf.basis.x.length() * size.x
 		var gh := xf.basis.y.length() * size.y
 		var wall := xf.origin - out * 0.06
+		st.set_custom(0, Color(float(int(bay[4]) + 1) if bay.size() > 4 else 0.0, 0.0, 0.0, 0.0))
 		var r := _hash01(Vector2(wall.x, wall.z), 31)
 		_raised(st, wall, right, out, w, gh, 0.35 + r * 0.27, RAISED_PAINT[int(_hash01(Vector2(wall.x, wall.z), 37) * RAISED_PAINT.size()) % RAISED_PAINT.size()])
 		raised += 1
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.6
-	mat.metallic = 0.25
 	# (_quad winds its faces the other way round from Godot's front: drawn both sides, as the
-	# street's other paint.)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# street's other paint. The souq bays' shader: the StandardMaterial3D it was, brought down with
+	# its building.)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/maps/souq_shops.gdshader")
+	mat.set_shader_parameter("roughness", 0.6)
+	mat.set_shader_parameter("metallic", 0.25)
 	if raised > 0:
 		var mi := MeshInstance3D.new()
 		mi.name = "BaghdadRaisedShutters"

@@ -10643,6 +10643,10 @@ func _rubble_solid(id: int) -> void:
 		var out: Vector2 = p - c
 		var spill: Vector2 = c + out + out.normalized() * RUBBLE_SPILL * 0.6
 		pts.append(Vector3(spill.x, 0.0, spill.y))
+		# (And straight down from there, into the ground: its foot a thin wedge over a flat bottom
+		# at the ground pushed a bot at its edge down through the ground, the shortest way out,
+		# QA Dec 20: Jeddah heap 775, 4 of 4 runs.)
+		pts.append(Vector3(spill.x, -2.0, spill.y))
 		var shoulder: Vector2 = c + out * 0.72
 		pts.append(Vector3(shoulder.x, top * 0.62, shoulder.y))
 	pts.append(Vector3(c.x, top, c.y))
