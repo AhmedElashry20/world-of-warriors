@@ -6,11 +6,14 @@ const QUAD := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.O
 enum Layer { GLASS, SHUTTER, WALK, BULB }
 
 
-static func prepare(target: MeshInstance3D, fronts: Array, lamps: Array[Transform3D], colors: Array) -> void:
+static func prepare(target: MeshInstance3D, fronts: Array, lamps: Array[Transform3D], colors: Array,
+		tags := PackedInt32Array()) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 	for i in fronts.size():
 		var row: Array = fronts[i]
+		st.set_custom(0, Color(float(tags[i]) if not tags.is_empty() else 0.0, 0, 0, 0))
 		var mid: Vector2 = row[0]
 		var n: Vector2 = row[1]
 		var road: Vector2 = row[2]
@@ -27,6 +30,8 @@ static func prepare(target: MeshInstance3D, fronts: Array, lamps: Array[Transfor
 		if reach > 0.25:
 			var center := wall + Vector3.UP * 0.153 + facing * (reach * 0.5)
 			_quad(st, Layer.WALK, center, hue, facing, reach, right * 6.0, facing * reach)
+	# Free-standing lamps do not belong to the last storefront.
+	st.set_custom(0, Color(0, 0, 0, 0))
 	for lamp in lamps:
 		_quad(st, Layer.BULB, lamp.origin + Vector3.UP * 5.8, Color("ffb96e"), Vector3.UP, 0.0)
 	var mat := ShaderMaterial.new()

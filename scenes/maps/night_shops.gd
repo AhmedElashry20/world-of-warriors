@@ -1,10 +1,14 @@
 extends Node3D
-## One shared text atlas and three non-shadowing surfaces per district.
+## High and Ultra use the housing in daylight and light it at night.
+## Lower levels retain the original night-only lettering.
 const ROADS := {"riyadh":"Al Batha", "cairo_downtown":"Merit Pasha Street"}
 const WORDS := ["مخبز", "عصائر", "عطارة", "خياطة"]
 const COLORS := [Color("ff8354"),Color("49ecdc"),Color("ff75be"),Color("92baff")]
 const LIGHT := preload("res://scenes/maps/shop_light.gdshader")
 const BathaLight = preload("res://scenes/maps/batha_light.gd")
+const Boxes = preload("res://scenes/maps/signs/lightboxes.gd")
+var _letters: MeshInstance3D
+var _panels: MeshInstance3D
 var batha_lamps: Array[Transform3D] = []
 var _fronts: Array = []
 var _pools: MeshInstance3D
@@ -51,15 +55,14 @@ static func fronts(data: Dictionary, city: String) -> Array:
 						radius = segment[2]
 				if gap < radius or gap >= 26 or normal.dot(mid.direction_to(target)) < 0.82:
 					continue
-				result.append([mid,normal,target,radius])
+				result.append([mid, normal, target, radius, b.get("shop", ""), b.height])
 	return result
 
 
 func build(rows: Array, high: bool) -> void:
 	if rows.is_empty():
 		return
-	if not batha_lamps.is_empty():
-		_fronts = rows
+	_fronts = rows
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(512,512)
 	viewport.disable_3d = true
@@ -115,7 +118,9 @@ func build(rows: Array, high: bool) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		if mode == 1:
+		if mode == 0:
+			_letters = mi
+		elif mode == 1:
 			_pools = mi
 		elif mode == 2:
 			reflection = mi
@@ -146,9 +151,52 @@ func set_high(high: bool) -> void:
 		return
 	# Called during city loading and on quality changes, never by set_night.
 	# Keep the low-tier mesh and sign atlas intact on a downgrade.
-	if high and not _projected and not _fronts.is_empty():
-		BathaLight.prepare(reflection, _fronts, batha_lamps, COLORS)
-		_fronts = []
-		_projected = true
+	if high and not _fronts.is_empty():
+		_prepare_high()
+	if _panels != null:
+		_letters.visible = not high
+		_switch_backlight()
 	_pools.visible = not (high and _projected)
 	reflection.visible = high
+
+
+func _prepare_high() -> void:
+	var tags := Boxes.wall_ids(_fronts, get_parent() as CityMap)
+	var palette := COLORS
+	if _letters != null and get_parent() != null:
+		var picks := Boxes.designs(_fronts)
+		palette = Boxes.colors(picks)
+		_panels = Boxes.build(_fronts, picks, tags, Quality.is_phone())
+		# CityMap hides this node in daylight. The box is owned by the city,
+		# so this node's visibility only needs to switch the backlight.
+		get_parent().add_child(_panels)
+		visibility_changed.connect(_switch_backlight)
+	if not batha_lamps.is_empty():
+		BathaLight.prepare(reflection, _fronts, batha_lamps, palette, tags)
+		_projected = true
+	elif _panels != null:
+		# Merit Pasha keeps the lighter ground-only pass. The UVs and positions
+		# stay the same. Recolour the reflection once when High is first used.
+		var arrays := reflection.mesh.surface_get_arrays(0)
+		var hues := PackedColorArray()
+		for hue: Color in palette:
+			for corner in 6:
+				hues.append(hue)
+		arrays[Mesh.ARRAY_COLOR] = hues
+		var streaks := ArrayMesh.new()
+		streaks.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		reflection.mesh = streaks
+	if _panels != null or _projected:
+		_fronts = []
+
+
+func _switch_backlight() -> void:
+	if not is_instance_valid(_panels):
+		return
+	# A night cost probe can hide this whole group. In daylight the boards
+	# remain visible when the night effects are off.
+	var city := get_parent() as CityMap
+	var daylight := city != null and not city.night
+	_panels.visible = not _letters.visible and (daylight or visible)
+	if _panels.visible:
+		(_panels.material_override as ShaderMaterial).set_shader_parameter("lit", visible)

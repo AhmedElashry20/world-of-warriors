@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, world_vertex_coords;
 #include "res://scenes/maps/vcol.gdshaderinc"
+#include "res://scenes/maps/collapse.gdshaderinc"
 
 // Layer and distance from the shop to the curb in UV2. Position and normal
 // come from the same front as the lettering. No screen texture or extra lights.
@@ -11,10 +12,22 @@ varying float peak;
 varying float curb;
 
 void vertex() {
+	// The shutter glow follows its wall. Disconnect its reflected light and
+	// sidewalk spill together, even outside the footprint of that wall.
+	float power = 1.0;
+	if (collapse_on > 0.5 && CUSTOM0.r > 0.5) {
+		int id = int(CUSTOM0.r + 0.5) - 1;
+		int w = textureSize(collapse_tex, 0).x;
+		float fall = texelFetch(collapse_tex, ivec2(id % w, id / w), 0).r;
+		power = 1.0 - smoothstep(0.0, 0.18, fall);
+		if (UV2.x == 1.0) {
+			VERTEX += collapse_shift(VERTEX, CUSTOM0.r);
+		}
+	}
 	vec3 ray = CAMERA_POSITION_WORLD - VERTEX;
 	float d = length(ray);
 	float layer = UV2.x;
-	fade = 1.0 - smoothstep(45.0, layer > 2.5 ? 125.0 : 85.0, d);
+	fade = power * (1.0 - smoothstep(45.0, layer > 2.5 ? 125.0 : 85.0, d));
 	peak = 0.0;
 	curb = 0.0;
 	if (layer > 2.5) {
