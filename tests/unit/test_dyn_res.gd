@@ -24,3 +24,4 @@ func test_a_slow_processor_keeps_the_resolution() -> void:
 	var r := DynRes.step(1.0, 66.0, 0, 69.0)
 	check_near(float(r[0]), 1.0, "no step down when the processor alone is slow", 0.001)
 	check_near(float(DynRes.step(1.0, 66.0, 0, 20.0)[0]), 0.95, "a step down when the pixels are the cost", 0.001)
+	check_near(float(DynRes.step(0.7, 66.0, 0, 69.0)[0]), 0.75, "a lowered resolution comes back while the processor is the cost", 0.001)

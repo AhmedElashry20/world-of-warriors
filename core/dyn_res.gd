@@ -30,7 +30,9 @@ var _cpu := 0.0
 static func step(scale: float, mean_ms: float, calm: int, cpu_ms := 0.0) -> Array:
 	if mean_ms > SLOW_MS:
 		if cpu_ms >= SLOW_MS:
-			return [scale, 0]
+			# (The processor is the cost: a resolution lowered earlier, in a fight that cost pixels,
+			# buys nothing now, so it comes back a step a window.)
+			return [minf(1.0, snappedf(scale + STEP, 0.01)), 0]
 		return [maxf(LOWEST, snappedf(scale - STEP, 0.01)), 0]
 	if mean_ms < FAST_MS:
 		calm += 1
