@@ -68,6 +68,8 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 	var room: PackedVector2Array = inner[0]
 	var s := _state(map)
 	var h := hash(Vector2i(roundi(poly[0].x * 10.0), roundi(poly[0].y * 10.0)))
+	# (The house being built, for the shelling: what is in it comes down with it, CityMap.collapse.)
+	var fall_id: int = map._fall_cur
 	var n := poly.size()
 	var da := poly[door]
 	var db := poly[(door + 1) % n]
@@ -155,20 +157,20 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 	# drops any that another house's places or ways run through (overlapping outlines).
 	var pending: Array = s.get("pending", [])
 	for p: Array in placed:
-		pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL))])
+		pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL)), fall_id])
 	s["pending"] = pending
 	# Upstairs (a house with a stair: its upper floor's bedroom).
 	var up: Dictionary = {}
 	if not stair.is_empty() and h_top > ceil_y + 2.4:
 		up = _upstairs(map, poly, door, stair, ceil_y, h_top, levels, spots, h)
 		for p: Array in up.get("placed", []):
-			pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL))])
+			pending.append([p[0], p[1], p[2], h, not spots.is_empty(), Vector2i(floori(CityMap._centroid(poly).x / CELL), floori(CityMap._centroid(poly).y / CELL)), fall_id])
 		s["upstairs"] = int(s.get("upstairs", 0)) + (up.get("placed", []) as Array).size()
 		# A railing round the stair's opening (its open side and its low end; the top end, where the
 		# flight comes up, left open), solid on the server too.
 		up["rails"] = _rails(stair)
 		for r: Array in up["rails"]:
-			_rail_solid(map, s, r[0], r[1], ceil_y)
+			_rail_solid(map, s, r[0], r[1], ceil_y, fall_id)
 		s["rails"] = int(s.get("rails", 0)) + (up["rails"] as Array).size()
 	if not client:
 		return
@@ -178,11 +180,15 @@ static func furnish(map: CityMap, client: bool, poly: PackedVector2Array, door: 
 	if not cells.has(key):
 		var main := SurfaceTool.new()
 		main.begin(Mesh.PRIMITIVE_TRIANGLES)
+		main.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 		var fl := SurfaceTool.new()
 		fl.begin(Mesh.PRIMITIVE_TRIANGLES)
+		fl.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 		cells[key] = [main, fl]
 	var st: SurfaceTool = (cells[key] as Array)[0]
 	var floor_st: SurfaceTool = (cells[key] as Array)[1]
+	st.set_custom(0, Color(float(fall_id + 1), 0.0, 0.0, 0.0))
+	floor_st.set_custom(0, Color(float(fall_id + 1), 0.0, 0.0, 0.0))
 	# The tiles, over the whole room.
 	var tint: Color = FLOORS[(h / 5) % FLOORS.size()]
 	var tri := Geometry2D.triangulate_polygon(room)
@@ -458,7 +464,7 @@ static func _rails(st: Dictionary) -> Array:
 	return [[start + dir * h0 + side, start + dir * (run - 1.2) + side], [start + dir * h0 - inward * 0.02, start + dir * h0 + side]]
 
 
-static func _rail_solid(map: CityMap, s: Dictionary, p0: Vector2, p1: Vector2, y: float) -> void:
+static func _rail_solid(map: CityMap, s: Dictionary, p0: Vector2, p1: Vector2, y: float, fall_id := -1) -> void:
 	var body: StaticBody3D = s["body"]
 	if body == null:
 		body = StaticBody3D.new()
@@ -474,6 +480,7 @@ static func _rail_solid(map: CityMap, s: Dictionary, p0: Vector2, p1: Vector2, y
 	var mid := (p0 + p1) * 0.5
 	col.transform = Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(-x.y, 0, x.x)), Vector3(mid.x, y + RAIL_H * 0.5, mid.y))
 	body.add_child(col)
+	map.carry_shape(col, fall_id)
 
 
 ## Painted iron: a top rail, a middle one, posts about every 0.9 m.
@@ -779,6 +786,7 @@ static func settle(map: CityMap) -> void:
 		col.shape = box
 		col.transform = Transform3D(frame.basis, frame.origin + frame.basis.z * size.y * 0.5 + Vector3.UP * tall * 0.5)
 		body.add_child(col)
+		map.carry_shape(col, int(p[6]) if p.size() > 6 else -1)
 		s["solids"] = int(s["solids"]) + 1
 	s["pending"] = kept
 	s["dropped"] = dropped
@@ -799,7 +807,9 @@ static func finish(map: CityMap) -> void:
 	var cells: Dictionary = s["cells"]
 	for p: Array in s.get("pending", []):
 		if cells.has(p[5]):
-			_piece((cells[p[5]] as Array)[0], String(p[0]), p[1], int(p[3]))
+			var st: SurfaceTool = (cells[p[5]] as Array)[0]
+			st.set_custom(0, Color(float(int(p[6]) + 1) if p.size() > 6 else 0.0, 0.0, 0.0, 0.0))
+			_piece(st, String(p[0]), p[1], int(p[3]))
 	for key: Vector2i in cells:
 		var pair: Array = cells[key]
 		var main: SurfaceTool = pair[0]
@@ -980,8 +990,11 @@ static func roofs(map: CityMap) -> void:
 			if not tools.has(cell):
 				var t := SurfaceTool.new()
 				t.begin(Mesh.PRIMITIVE_TRIANGLES)
+				t.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 				tools[cell] = t
 			st = tools[cell]
+			# (Its building's number for the shelling: what is on its roof comes down with it.)
+			st.set_custom(0, Color(float(map.fall_of(b) + 1), 0.0, 0.0, 0.0))
 		var n := poly.size()
 		var order: Array = range(n)
 		order.sort_custom(func(x: int, y: int) -> bool: return poly[x].distance_to(poly[(x + 1) % n]) > poly[y].distance_to(poly[(y + 1) % n]))
@@ -1035,7 +1048,7 @@ static func roofs(map: CityMap) -> void:
 					continue
 				var x := Vector2(inward.y, -inward.x)
 				var f := Transform3D(Basis(Vector3(x.x, 0, x.y), Vector3.UP, Vector3(inward.x, 0, inward.y)), Vector3(at.x, h, at.y))
-				solids.append(f)
+				solids.append([f, map.fall_of(b)])
 				mark.call(at, 0.9)
 				counts["coolers"] += 1
 				if st:
@@ -1059,22 +1072,24 @@ static func roofs(map: CityMap) -> void:
 		body.name = "BaghdadRoofs"
 		body.set_meta("surface", 1)
 		map.add_child(body)
-		for f: Transform3D in solids:
+		for sf: Array in solids:
+			var f: Transform3D = sf[0]
 			var col := CollisionShape3D.new()
 			var box := BoxShape3D.new()
 			box.size = Vector3(COOLER.x, COOLER.z, COOLER.y)
 			col.shape = box
 			col.transform = Transform3D(f.basis, f.origin + Vector3.UP * COOLER.z * 0.5)
 			body.add_child(col)
+			map.carry_shape(col, int(sf[1]))
 	counts["meshes"] = tools.size()
 	map.set_meta("baghdad_roofs", counts)
 	if tools.is_empty():
 		return
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.85
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (Drawn as the StandardMaterial3D it was, roughness 0.85, both sides; brought down with its
+	# building: roof_props.gdshader.)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/maps/roof_props.gdshader")
+	m.set_shader_parameter("roughness", 0.85)
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	for cell: Vector2i in tools:

@@ -2342,6 +2342,7 @@ func _buildings() -> void:
 	_solid_buildings(faces)
 	_proxy_key = ""
 	_hang_doors()
+	_fall_looks()
 	for key: String in tools:
 		var st: SurfaceTool = tools[key]
 		var mi := MeshInstance3D.new()
@@ -5966,6 +5967,8 @@ func door_near(at: Vector3, reach: float) -> int:
 		for dz in range(-1, 2):
 			for i: int in _door_cells.get(c + Vector2i(dx, dz), []):
 				var mid: Vector3 = doors_list[i]["mid"]
+				if doors_list[i].get("down", false):
+					continue
 				var dd := Vector2(mid.x - at.x, mid.z - at.z).length()
 				if dd < best_d and absf(mid.y - at.y) < 1.5:
 					best = i
@@ -10354,8 +10357,17 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 			if falls[other][7] and not grown.is_empty() and Geometry2D.is_point_in_polygon(falls[other][4], grown[0]):
 				collapse(other, lean, already)
 	var key: Vector2i = f[5]
+	var prof := OS.get_environment("WOW_FALL_PROFILE") == "1"
+	var t := Time.get_ticks_usec()
+	var marks: Array = []
 	_rebuild_block(id)
+	if prof: marks.append(["block", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
 	_rebuild_carried(id)
+	if prof: marks.append(["carried", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
+	if not f[7]:
+		_doors_down(id, true)
+		_shapes_down(id, true)
+	if prof: marks.append(["doors", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
 	# (What it hid is seen now: its chunk's occluder goes.)
 	var occ := get_node_or_null("Occluder_%d_%d" % [key.x, key.y])
 	if occ:
@@ -10364,16 +10376,30 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 		_fall_box(id)
 		_fall_texel(id, maxf(already / FALL_SECS, 0.001), lean)
 		_fall_tex.update(_fall_img)
+		if prof: marks.append(["tex", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
 		if not f[7]:
-			_rubble_heap(id)
+			# (Its heap is laid out a frame later, one a frame: not in the frame its walls go.)
+			if already >= FALL_SECS:
+				_rubble_heap(id)
+			else:
+				_heaps_due.append(id)
+			if prof: marks.append(["heap", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
 			_hide_props_on(id)
+			if prof: marks.append(["props", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
+	if prof:
+		print("FALL PROFILE %d %s" % [id, " ".join(marks.map(func(m: Array) -> String: return "%s=%.1f" % [m[0], m[1] / 1000.0]))])
 	building_falls.emit(id, Vector3(f[4].x, 0.0, f[4].y), float(f[1]))
 	if already >= FALL_SECS:
 		_falls_step(0.0)
 
 
 ## The buildings coming down, a frame on.
+var _heaps_due: Array[int] = []
 func _falls_step(dt: float) -> void:
+	if not _heaps_due.is_empty():
+		var due: int = _heaps_due.pop_front()
+		if (_falling.has(due) or fallen.has(due)) and not _rubble.has(due):
+			_rubble_heap(due)
 	for id: int in _falling.keys():
 		var st: Array = _falling[id]
 		st[0] = float(st[0]) + dt
@@ -10385,6 +10411,10 @@ func _falls_step(dt: float) -> void:
 				# (The heap rises as the walls come down into it: it starts as they reach the ground.)
 				heap.scale = Vector3(1.0, maxf(smoothstep(0.25, 1.0, p), 0.01), 1.0)
 		if p >= 1.0:
+			# (Its heap if it is still to lay: never a building down without one.)
+			if not server_only and not falls[id][7] and not _rubble.has(id):
+				_heaps_due.erase(id)
+				_rubble_heap(id)
 			_falling.erase(id)
 			fallen[id] = true
 			if not falls[id][7]:
@@ -10618,7 +10648,61 @@ func _rubble_solid(id: int) -> void:
 	shape.shape = hull
 	body.add_child(shape)
 	add_child(body)
+	# (Its outline on the ground, a body's width out: whoever stands there when it turns solid is
+	# lifted over it, heap_under. Its spill reaches past the walls: a bot by the wall was left
+	# inside it and pushed under the ground, QA Dec 20.)
+	var flat := PackedVector2Array()
+	for q: Vector3 in pts:
+		flat.append(Vector2(q.x, q.z))
+	var grown := Geometry2D.offset_polygon(Geometry2D.convex_hull(flat), 0.5)
+	_heap_outline[id] = grown[0] if not grown.is_empty() else PackedVector2Array()
 	heap_solid.emit(id)
+
+
+## A heap's looks for each wall material a building that can fall has, never drawn: the match's
+## warm-up builds their shaders with the rest (Range.warm_looks), so the first building to come
+## down does not freeze the phone while they are built (the first collapse cost 0.4 to 0.55 s on
+## the cloud machine, QA Dec 20). Pieces as _rubble_heap lays them: the same vertex layouts.
+func _fall_looks() -> void:
+	if server_only or falls.is_empty():
+		return
+	var holder := Node3D.new()
+	holder.name = "FallLooks"
+	holder.visible = false
+	var seen := {}
+	for f: Array in falls:
+		var wall: Material = f[6]
+		var key := wall.get_instance_id() if wall else 0
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var ground := SurfaceTool.new()
+		ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_rubble_tri(ground, Vector3.ZERO, Vector3(1, 0, 0), Vector3(0, 0, 1))
+		ground.generate_normals()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_color(Color(0.74, 0.71, 0.67, 0.0))
+		_rubble_box(st, Transform3D(), Vector3.ONE * 0.5)
+		st.generate_normals()
+		var mesh := ground.commit()
+		mesh.surface_set_material(0, _rubble_ground(wall))
+		st.commit(mesh)
+		mesh.surface_set_material(1, wall if wall != null else _rubble_material())
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		holder.add_child(mi)
+	add_child(holder)
+
+
+## The heaps' outlines on the ground, a body's width out (_rubble_solid).
+var _heap_outline := {}
+
+
+## Whether `at` stands where heap `id` turned solid (within its outline, under its top): to lift.
+func heap_under(id: int, at: Vector3) -> bool:
+	var outline: PackedVector2Array = _heap_outline.get(id, PackedVector2Array())
+	return outline.size() >= 3 and at.y < heap_top(id) + 0.3 and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), outline)
 
 
 ## What stood on and against building `id` (the water tanks and dishes on its roof, the air
@@ -10632,37 +10716,161 @@ func _hide_props_on(id: int) -> void:
 	var box := Rect2(around[0], Vector2.ZERO)
 	for q in around:
 		box = box.expand(q)
+	var c0 := Vector2i(floori(box.position.x / PROPS_CELL), floori(box.position.y / PROPS_CELL))
+	var c1 := Vector2i(floori(box.end.x / PROPS_CELL), floori(box.end.y / PROPS_CELL))
+	for entry: Array in _props_index():
+		var mmi: MultiMeshInstance3D = entry[0]
+		if not is_instance_valid(mmi) or not mmi.visible or mmi.multimesh == null:
+			continue
+		var mm := mmi.multimesh
+		var cells: Dictionary = entry[1]
+		var to_local := mmi.global_transform
+		for cx in range(c0.x, c1.x + 1):
+			for cz in range(c0.y, c1.y + 1):
+				for i: int in cells.get(Vector2i(cx, cz), PackedInt32Array()):
+					var t := mm.get_instance_transform(i)
+					var w := to_local * t.origin
+					if w.y < 0.4 or not box.has_point(Vector2(w.x, w.z)) or not Geometry2D.is_point_in_polygon(Vector2(w.x, w.z), around):
+						continue
+					_props_hidden.append([mm, i, t])
+					mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
+
+
+## The district's multimeshes' instances by PROPS_CELL squares of where they stand (above the
+## ground): [[instance node, {cell: indices}], ...], made the first time a building falls. Each
+## collapse walked every instance of every multimesh in the district (15 to 25 ms a building on
+## the cloud machine, QA Dec 20); now only those in its squares.
+const PROPS_CELL := 20.0
+var _props_cells: Array = []
+var _props_indexed := false
+func _props_index() -> Array:
+	if _props_indexed:
+		return _props_cells
+	_props_indexed = true
 	for node in find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := node as MultiMeshInstance3D
 		var mm := mmi.multimesh
-		if mm == null or mm.instance_count == 0 or not mmi.visible:
+		if mm == null or mm.instance_count == 0 or mmi == _door_leaves:
 			continue
-		var aabb := mmi.global_transform * mmi.get_aabb()
-		if not Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z).intersects(box):
-			continue
+		var cells := {}
 		var to_local := mmi.global_transform
 		for i in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
-			var t := mm.get_instance_transform(i)
-			var w := to_local * t.origin
-			if w.y < 0.4 or not box.has_point(Vector2(w.x, w.z)) or not Geometry2D.is_point_in_polygon(Vector2(w.x, w.z), around):
+			var w := to_local * mm.get_instance_transform(i).origin
+			if w.y < 0.4:
 				continue
-			_props_hidden.append([mm, i, t])
-			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
+			var key := Vector2i(floori(w.x / PROPS_CELL), floori(w.z / PROPS_CELL))
+			var list: PackedInt32Array = cells.get(key, PackedInt32Array())
+			list.append(i)
+			cells[key] = list
+		if not cells.is_empty():
+			_props_cells.append([mmi, cells])
+	return _props_cells
+
+
+## Building `id`'s doors (their hinge within a metre of its walls): `down` takes them away with it
+## (their collision off, their leaf hidden, never opened: door_near skips them), else back as they
+## were (raise_all). A door left standing stopped the players at the heap's foot (QA, Dec 20).
+func _doors_down(id: int, down: bool) -> void:
+	var grown := Geometry2D.offset_polygon(falls[id][0], 1.0)
+	if grown.is_empty():
+		return
+	var box := Rect2(grown[0][0], Vector2.ZERO)
+	for q: Vector2 in grown[0]:
+		box = box.expand(q)
+	var c0 := Vector2i(floori(box.position.x / DOOR_CELL), floori(box.position.y / DOOR_CELL))
+	var c1 := Vector2i(floori(box.end.x / DOOR_CELL), floori(box.end.y / DOOR_CELL))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			for i: int in _door_cells.get(Vector2i(cx, cz), []):
+				var door: Dictionary = doors_list[i]
+				var pivot: Node3D = door["pivot"]
+				var at := Vector2(pivot.position.x, pivot.position.z)
+				if bool(door.get("down", false)) == down or not Geometry2D.is_point_in_polygon(at, grown[0]):
+					continue
+				door["down"] = down
+				for col in pivot.find_children("*", "CollisionShape3D", true, false):
+					(col as CollisionShape3D).set_deferred("disabled", down)
+				if _door_leaves:
+					if down:
+						_door_leaves.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), pivot.position))
+					else:
+						_show_swing(i, pivot.rotation.y)
+
+
+## Single shapes that building `id` carries (Baghdad's furniture and stair rails): off while it is
+## down, back for a new round.
+var _carried_shapes := {}
+func carry_shape(col: CollisionShape3D, id: int) -> void:
+	if id >= 0:
+		(_carried_shapes.get_or_add(id, []) as Array).append(col)
+
+
+func _shapes_down(id: int, down: bool) -> void:
+	for col: CollisionShape3D in _carried_shapes.get(id, []):
+		if is_instance_valid(col):
+			col.set_deferred("disabled", down)
 
 
 ## Collision a style keeps apart that buildings carry (Jeddah's roof rooms and screens):
 ## [its shape, all its triangles, [[building number, from, to], ...]]. Rebuilt without the
 ## buildings down (_rebuild_carried).
 var _carried: Array = []
+## Building number -> the _carried entries holding a share of it.
+var _carried_by := {}
+## Its triangles are split into CARRIED_CELL squares, one shape each (the shape given keeps the
+## first, the others are its siblings): a fall rebuilds only the squares it touches (the whole of
+## Jeddah's roofs rebuilt took 13 ms a building on the cloud machine).
+const CARRIED_CELL := 60.0
 func add_carried(shape: CollisionShape3D, faces: PackedVector3Array, shares: Array) -> void:
-	_carried.append([shape, faces, shares])
+	var by_cell := {}
+	for sh: Array in shares:
+		var from := int(sh[1])
+		var to := int(sh[2])
+		if to <= from:
+			continue
+		var at := faces[from]
+		var key := Vector2i(floori(at.x / CARRIED_CELL), floori(at.z / CARRIED_CELL))
+		# (A packed array taken out of an Array is a copy: put back.)
+		var part: Array = by_cell.get_or_add(key, [PackedVector3Array(), []])
+		var tris: PackedVector3Array = part[0]
+		var local_from := tris.size()
+		tris.append_array(faces.slice(from, to))
+		part[0] = tris
+		(part[1] as Array).append([int(sh[0]), local_from, tris.size()])
+	var first := true
+	for key: Vector2i in by_cell:
+		var part: Array = by_cell[key]
+		var col := shape
+		if not first:
+			# (A body of its own each, as the first's: its surface and name.)
+			var parent := shape.get_parent()
+			var body: CollisionObject3D = (parent as CollisionObject3D).duplicate(0) if parent is CollisionObject3D else null
+			col = CollisionShape3D.new()
+			var tri := ConcavePolygonShape3D.new()
+			tri.backface_collision = (shape.shape as ConcavePolygonShape3D).backface_collision
+			col.shape = tri
+			if body:
+				for child in body.get_children():
+					child.free()
+				parent.add_sibling(body)
+				body.add_child(col)
+			else:
+				parent.add_child(col)
+		first = false
+		(col.shape as ConcavePolygonShape3D).set_faces(part[0])
+		var k := _carried.size()
+		_carried.append([col, part[0], part[1]])
+		for sh: Array in part[1]:
+			if int(sh[0]) >= 0:
+				var list: Array = _carried_by.get_or_add(int(sh[0]), [])
+				if not list.has(k):
+					list.append(k)
 
 
 func _rebuild_carried(id: int) -> void:
-	for c: Array in _carried:
+	for k: int in _carried_by.get(id, []):
+		var c: Array = _carried[k]
 		var shares: Array = c[2]
-		if not shares.any(func(sh: Array) -> bool: return int(sh[0]) == id):
-			continue
 		var faces: PackedVector3Array = c[1]
 		var out := PackedVector3Array()
 		var from := 0
@@ -10699,6 +10907,8 @@ func raise_all() -> void:
 	fallen.clear()
 	_falling.clear()
 	_rubble.clear()
+	_heap_outline.clear()
+	_heaps_due.clear()
 	_fall_rect = Rect2()
 	if not server_only:
 		RenderingServer.global_shader_parameter_set("collapse_box", Vector4.ZERO)
@@ -10708,6 +10918,8 @@ func raise_all() -> void:
 			rebuilt[falls[id][8]] = true
 			_rebuild_block(id)
 		_rebuild_carried(id)
+		_doors_down(id, false)
+		_shapes_down(id, false)
 	if _fall_tex:
 		_fall_tex.update(_fall_img)
 
