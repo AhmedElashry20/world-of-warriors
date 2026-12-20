@@ -8567,6 +8567,10 @@ func _apply_graphics() -> void:
 		var dyn := DynRes.new()
 		dyn.name = "DynRes"
 		add_child(dyn)
+	# (A tier picked by hand, or automatic switched off, runs at the tier's own resolution: DynRes
+	# no longer runs then, so a lowered scale would have stayed for the rest of the match.)
+	if not Settings.auto_graphics:
+		Quality.dyn_scale = 1.0
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
 	if _env and map is CityMap:
 		Grade.apply_riyadh(_env, map_name, sky_preset(), Settings.graphics)

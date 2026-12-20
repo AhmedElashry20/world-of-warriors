@@ -6,6 +6,9 @@ extends Node
 ## street or a fight costs the graphics chip most in pixels: a lower resolution there keeps the
 ## frame even where the tier alone dropped to 15 (the owner's phone, v28, Riyadh). The menus and the
 ## HUD are not 3D and stay sharp. Not while the performance scan measures (PerfScan.busy).
+## Not when the scripts and physics alone already take SLOW_MS a frame: there the processor is the
+## cost (v28 in Riyadh: physics 52 ms, bots 17 of a 66 ms frame), and fewer pixels would only blur
+## the picture for no frame back.
 
 const WINDOW := 2.0
 const SLOW_MS := 36.0
@@ -18,12 +21,16 @@ const CALM := 3
 var _t := 0.0
 var _frames := 0
 var _calm := 0
+var _cpu := 0.0
 
 
 ## The next scale for a window whose mean frame took `mean_ms`, from `scale` (`calm`: fast windows
 ## in a row before this one). Returns [scale, calm].
-static func step(scale: float, mean_ms: float, calm: int) -> Array:
+## `cpu_ms`: the window's mean of the scripts' and physics' time a frame.
+static func step(scale: float, mean_ms: float, calm: int, cpu_ms := 0.0) -> Array:
 	if mean_ms > SLOW_MS:
+		if cpu_ms >= SLOW_MS:
+			return [scale, 0]
 		return [maxf(LOWEST, snappedf(scale - STEP, 0.01)), 0]
 	if mean_ms < FAST_MS:
 		calm += 1
@@ -40,15 +47,21 @@ func _process(dt: float) -> void:
 	if not OS.has_feature("mobile") or st == null or not bool(st.get("auto_graphics")) or PerfScan.busy:
 		_t = 0.0
 		_frames = 0
+		_cpu = 0.0
 		return
 	_t += dt
 	_frames += 1
+	# (The physics steps this frame ran: one step's time times the steps a frame of dt holds.)
+	var steps := maxf(1.0, float(Engine.physics_ticks_per_second) * dt)
+	_cpu += (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * steps) * 1000.0
 	if _t < WINDOW:
 		return
 	var mean := _t * 1000.0 / maxf(float(_frames), 1.0)
+	var cpu := _cpu / maxf(float(_frames), 1.0)
 	_t = 0.0
 	_frames = 0
-	var next := step(Quality.dyn_scale, mean, _calm)
+	_cpu = 0.0
+	var next := step(Quality.dyn_scale, mean, _calm, cpu)
 	_calm = int(next[1])
 	if not is_equal_approx(float(next[0]), Quality.dyn_scale):
 		Quality.dyn_scale = float(next[0])
