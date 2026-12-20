@@ -2519,6 +2519,16 @@ func _run_bots(dt: float) -> void:
 		if "bots" in Settings.perf_off:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
+		# Under the chute over a building: steered to the street nearest (a bot landing on a roof
+		# with no way down stayed there all match: 6 of 30 in Baghdad, QA Dec 20).
+		if brain.body.chute:
+			var to := _chute_street(brain.body)
+			if to != Vector3.INF:
+				var d := to - brain.body.global_position
+				f.yaw = atan2(-d.x, -d.z)
+				f.move = Vector2(0.0, -1.0)
+		elif brain.body.has_meta("chute_to"):
+			brain.body.remove_meta("chute_to")
 		# Aboard the plane: nothing but sitting (they jump at their point, see _tick_plane).
 		if brain.body.in_plane:
 			f = NetInput.new()
@@ -9221,6 +9231,36 @@ func _heap_rescue(dt: float) -> void:
 		if id >= 0:
 			v.global_position.y = city.heap_top(id) + 0.3
 			v.velocity = Vector3.ZERO
+
+
+## Where a bot under its chute steers: the street point (on the ground) nearest when it first finds
+## itself over a building, kept till it lands; Vector3.INF over open ground, where it steers as it
+## would.
+const CHUTE_STREET_REACH := 90.0
+func _chute_street(body: NetPlayer) -> Vector3:
+	if body.has_meta("chute_to"):
+		var kept: Vector3 = body.get_meta("chute_to")
+		if Vector2(kept.x - body.global_position.x, kept.z - body.global_position.z).length() > 1.5:
+			return kept
+		return Vector3.INF
+	var city := map as CityMap
+	if city == null:
+		return Vector3.INF
+	var at := body.global_position
+	if not city._in_building(Vector2(at.x, at.z)):
+		return Vector3.INF
+	var best := Vector3.INF
+	var best_d := CHUTE_STREET_REACH
+	for w: Vector3 in city.waypoints:
+		if w.y > 1.0:
+			continue
+		var d := Vector2(w.x - at.x, w.z - at.z).length()
+		if d < best_d and not city._in_building(Vector2(w.x, w.z)):
+			best_d = d
+			best = w
+	if best != Vector3.INF:
+		body.set_meta("chute_to", best)
+	return best
 
 
 ## The buildings a late joiner is told lie fallen, still to lay ([id, lean]): one a frame.
