@@ -998,6 +998,10 @@ func _warm_view() -> void:
 ## round a corner, each one froze the game for a moment (the owner: most cities stutter).
 const WARM_BATCH := 40
 func _warm_materials(cam: Camera3D) -> void:
+	# (And the props' squares a collapse looks in, made now under the loading screen: the first
+	# building to fall made them, 23 ms in Jeddah on the cloud machine.)
+	if map is CityMap:
+		(map as CityMap)._props_index()
 	var looks := warm_looks(map)
 	# And the townsfolk's (their clothes' shader met first in a street, 1.2 s on a Jeddah walk),
 	# drawn unskinned: the phone's renderer skins in a pass of its own, so a body's look is its
@@ -5103,6 +5107,10 @@ func _far_figures() -> void:
 	if _crowd == null:
 		_crowd = FarCrowd.new()
 		add_child(_crowd)
+	# (Not while the server is gone: the client waits to go back to the menu, and asking for its id
+	# then logs an error each frame, QA Dec 20.)
+	if not multiplayer.has_multiplayer_peer() or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
 	var eye := cam.global_position
 	var me := multiplayer.get_unique_id()
 	var far: Array = []
@@ -7928,6 +7936,8 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	_lay_fallen()
+	_heap_rescue(dt)
 	_process_timed(dt)
 	FrameCost.add("range", frame_t0)
 
@@ -9162,15 +9172,55 @@ func _on_heap_solid(id: int) -> void:
 		return
 	for pid in players:
 		var v: NetPlayer = players[pid]
-		if v.alive and city.inside_fall(id, v.global_position):
+		# (Anyone the heap's spill reaches, not only who was inside its walls: lifted over it, it
+		# drops onto the slope where it stood.)
+		if v.alive and (city.inside_fall(id, v.global_position) or city.heap_under(id, v.global_position)):
 			v.global_position.y = maxf(v.global_position.y, city.heap_top(id) + 0.3)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_collapse(id: int, lean: float, already: float) -> void:
 	var city := map as CityMap
+	if city == null:
+		return
+	# (One already lying there, as a player joining late gets them all at once: laid one a frame,
+	# _lay_fallen. Fourteen at once froze a joining client 2.4 s on the cloud machine, QA Dec 20.)
+	if already >= CityMap.FALL_SECS:
+		_fallen_to_lay.append([id, lean])
+		return
+	city.collapse(id, lean, already)
+
+
+## Server, once a second while heaps lie: anyone under the ground in a heap's outline (pushed
+## through it, as a bot inside a house as it came down was, QA Dec 20) is put back on top of it.
+var _rescue_t := 0.0
+func _heap_rescue(dt: float) -> void:
+	var city := map as CityMap
+	if city == null or city.fallen.is_empty() or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	_rescue_t += dt
+	if _rescue_t < 1.0:
+		return
+	_rescue_t = 0.0
+	for pid in players:
+		var v: NetPlayer = players[pid]
+		if not v.alive or v.global_position.y > -0.4:
+			continue
+		var id := city.heap_at(Vector2(v.global_position.x, v.global_position.z))
+		if id >= 0:
+			v.global_position.y = city.heap_top(id) + 0.3
+			v.velocity = Vector3.ZERO
+
+
+## The buildings a late joiner is told lie fallen, still to lay ([id, lean]): one a frame.
+var _fallen_to_lay: Array = []
+func _lay_fallen() -> void:
+	if _fallen_to_lay.is_empty():
+		return
+	var city := map as CityMap
+	var next: Array = _fallen_to_lay.pop_front()
 	if city:
-		city.collapse(id, lean, already)
+		city.collapse(int(next[0]), float(next[1]), CityMap.FALL_SECS)
 
 
 ## Server: a client has built its map: the buildings already down (lying there) or coming down.
@@ -9192,6 +9242,7 @@ func _rpc_raise_all() -> void:
 
 
 func _raise_all() -> void:
+	_fallen_to_lay.clear()
 	if map is CityMap:
 		(map as CityMap).raise_all()
 

@@ -1607,11 +1607,12 @@ static func street_dress(map: Node3D) -> Dictionary:
 	counts["awnings"] = _awnings(map, chunks, area)
 	counts["plates"] = _plates(map, chunks, area, kerbs)
 	counts["stains"] = _wear(map, chunks, area)
-	var solid := StandardMaterial3D.new()
-	solid.vertex_color_use_as_albedo = true
-	solid.roughness = 0.88
-	# (The shades' fabric is one sheet, seen from above and below.)
-	solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (The shades' fabric is one sheet, seen from above and below: the souq bays' shader, its vertex
+	# colour as it is, both sides, as the StandardMaterial3D it was; an awning comes down with its
+	# building.)
+	var solid := ShaderMaterial.new()
+	solid.shader = DamasceneStyle.SOUQ_SHOPS_SHADER
+	solid.set_shader_parameter("roughness", 0.88)
 	var stain := StandardMaterial3D.new()
 	stain.vertex_color_use_as_albedo = true
 	stain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1642,7 +1643,9 @@ static func street_dress(map: Node3D) -> Dictionary:
 
 
 ## The chunk's SurfaceTool for the opaque things (0) or the stains (1), begun when first asked.
-static func _dress_st(chunks: Dictionary, at: Vector2, kind: int) -> SurfaceTool:
+## (`fall_tag`: the building what is drawn next hangs on, for the shelling, CUSTOM0: an awning comes
+## down with its building; anything else 0, none.)
+static func _dress_st(chunks: Dictionary, at: Vector2, kind: int, fall_tag := Color(0, 0, 0, 0)) -> SurfaceTool:
 	var key := Vector2i(floori(at.x / DRESS_CELL), floori(at.y / DRESS_CELL))
 	if not chunks.has(key):
 		chunks[key] = [null, null]
@@ -1650,7 +1653,11 @@ static func _dress_st(chunks: Dictionary, at: Vector2, kind: int) -> SurfaceTool
 	if pair[kind] == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if kind == 0:
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 		pair[kind] = st
+	if kind == 0:
+		(pair[kind] as SurfaceTool).set_custom(0, fall_tag)
 	return pair[kind]
 
 
@@ -1741,6 +1748,7 @@ static func _awnings(map: Node3D, chunks: Dictionary, area: Rect2) -> int:
 				longest = i
 		var glass_top := minf(2.9, floor_h - 0.75)
 		var y0 := glass_top + 1.0
+		var fall_tag := Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0)
 		for i in count:
 			var a := poly[i]
 			var bb := poly[(i + 1) % count]
@@ -1766,7 +1774,7 @@ static func _awnings(map: Node3D, chunks: Dictionary, area: Rect2) -> int:
 				var col: Color = AWNING_COLOURS[(h / 100) % AWNING_COLOURS.size()]
 				col = col.lerp(Color(0.8, 0.76, 0.66), float(h / 7 % 30) / 100.0)
 				var striped := (h / 1000) % 3 == 0
-				var st := _dress_st(chunks, at, 0)
+				var st := _dress_st(chunks, at, 0, fall_tag)
 				var strips := 5 if striped else 1
 				for s in strips:
 					var u0 := -half + 2.0 * half * s / strips

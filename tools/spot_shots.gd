@@ -854,9 +854,11 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		if id < 0 or float(city.falls[k][1]) > float(city.falls[id][1]):
 			id = k
 	print("SPOT %s fall building=%d height=%.1f" % [view, id, float(city.falls[id][1]) if id >= 0 else 0.0])
-	if id < 0:
+	# (With WOW_SPOT_FALL_NEAR the building is searched for below, wherever the view looks.)
+	if id < 0 and OS.get_environment("WOW_SPOT_FALL_NEAR") == "":
 		return
-	print("SPOT %s fall centre=%s from=%s" % [view, city.falls[id][4], from])
+	if id >= 0:
+		print("SPOT %s fall centre=%s from=%s" % [view, city.falls[id][4], from])
 	# (WOW_SPOT_FALL_NEAR=<m>: the tallest building within 150 m that a street point about that far
 	# from it sees whole (a ray from a player's eye at it meets its own wall first), the camera
 	# there looking at it.)
@@ -889,6 +891,9 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 			# (WOW_SPOT_FALL_UP=<m>: that much higher, looking down at it.)
 			cam.global_position = eye + Vector3.UP * float(OS.get_environment("WOW_SPOT_FALL_UP") if OS.get_environment("WOW_SPOT_FALL_UP") != "" else "0")
 			cam.look_at(Vector3(c2.x, float(city.falls[id][1]) * 0.4, c2.y))
+		if id < 0:
+			print("SPOT %s fall none to see" % view)
+			return
 		print("SPOT %s fall seen building=%d height=%.1f eye=%s" % [view, id, float(city.falls[id][1]), eye])
 		var settle := 0.0
 		while settle < 1.5:
@@ -906,10 +911,30 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		for k in city.falls.size():
 			if from.distance_to(city.falls[k][4]) < 120.0:
 				city.collapse(k, 0.7)
-	elif r.has_method("bring_down"):
-		r.call("bring_down", id)
 	else:
-		city.collapse(id, 0.7)
+		# (And what it cost: the first collapse in a match, the next ones after it, WOW_SPOT_FALL_COST=N more.)
+		var t0 := Time.get_ticks_usec()
+		if r.has_method("bring_down"):
+			r.call("bring_down", id)
+		else:
+			city.collapse(id, 0.7)
+		print("SPOT %s fall cost first=%.1f ms" % [view, (Time.get_ticks_usec() - t0) / 1000.0])
+		var more := int(OS.get_environment("WOW_SPOT_FALL_COST")) if OS.get_environment("WOW_SPOT_FALL_COST") != "" else 0
+		var costs: Array[float] = []
+		for k in city.falls.size():
+			if costs.size() >= more:
+				break
+			if k == id or city.falls[k][7] or from.distance_to(city.falls[k][4]) > 300.0:
+				continue
+			var t1 := Time.get_ticks_usec()
+			if r.has_method("bring_down"):
+				r.call("bring_down", k)
+			else:
+				city.collapse(k, 0.7)
+			costs.append((Time.get_ticks_usec() - t1) / 1000.0)
+		if not costs.is_empty():
+			costs.sort()
+			print("SPOT %s fall cost next n=%d median=%.1f ms worst=%.1f ms" % [view, costs.size(), costs[costs.size() / 2], costs[costs.size() - 1]])
 	if OS.get_environment("WOW_SPOT_FALL_DEBUG") == "1":
 		var bb := Rect2((city.falls[id][0] as PackedVector2Array)[0], Vector2.ZERO)
 		for q: Vector2 in city.falls[id][0]:
