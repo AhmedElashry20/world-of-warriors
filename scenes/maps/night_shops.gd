@@ -161,12 +161,13 @@ func set_high(high: bool) -> void:
 
 
 func _prepare_high() -> void:
-	var tags := Boxes.wall_ids(_fronts, get_parent() as CityMap)
+	var city := get_parent() as CityMap
+	var tags := Boxes.wall_ids(_fronts, city)
 	var palette := COLORS
 	if _letters != null and get_parent() != null:
 		var picks := Boxes.designs(_fronts)
 		palette = Boxes.colors(picks)
-		_panels = Boxes.build(_fronts, picks, tags, Quality.is_phone())
+		_panels = Boxes.build(_fronts, picks, tags, Quality.is_phone(), city.city if city else "")
 		# CityMap hides this node in daylight. The box is owned by the city,
 		# so this node's visibility only needs to switch the backlight.
 		get_parent().add_child(_panels)

@@ -59,7 +59,14 @@ static func wall_ids(rows: Array, city: CityMap) -> PackedInt32Array:
 	return tags
 
 
-static func build(rows: Array, picks: PackedInt32Array, tags: PackedInt32Array, mobile: bool) -> MeshInstance3D:
+static func build(rows: Array, picks: PackedInt32Array, tags: PackedInt32Array,
+		mobile: bool, city_name := "") -> MeshInstance3D:
+	var mount := MOUNT
+	if city_name == "cairo_downtown":
+		# In CaireneStyle._iron_balcony the stone supports sit halfway
+		# along the slab. Keep the lettering 4 cm clear of their faces.
+		var bracket := 0.03 + CaireneStyle.BALCONY_OUT * 0.5
+		mount = maxf(mount, bracket + 0.04 - DEPTH)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
@@ -81,7 +88,7 @@ static func build(rows: Array, picks: PackedInt32Array, tags: PackedInt32Array, 
 				if mid.distance_squared_to(rows[j][0]) < 4.1 * 4.1 and n.dot(rows[j][1]) > 0.94:
 					mount_y += 1.09
 					break
-		var center := Vector3(mid.x, mount_y, mid.y) + facing * (MOUNT + DEPTH * 0.5)
+		var center := Vector3(mid.x, mount_y, mid.y) + facing * (mount + DEPTH * 0.5)
 		# Red marks the printed face, green a permanently failed tube.
 		_quad(st, center + depth * 0.5, width, height, tile, Color(1, 1 if i % 8 == 3 else 0, 0))
 		_quad(st, center - depth * 0.5, -width, height)

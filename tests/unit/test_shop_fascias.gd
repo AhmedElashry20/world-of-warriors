@@ -61,6 +61,29 @@ func test_one_batch_with_the_correct_wall_and_device_atlas() -> void:
 	city.free()
 
 
+func test_merit_pasha_print_clears_the_stone_brackets() -> void:
+	var rows := [[Vector2.ZERO, Vector2.DOWN]]
+	var tags := PackedInt32Array([7])
+	for city_name in ["cairo_downtown", "riyadh"]:
+		var batch := Boxes.build(rows, Boxes.designs(rows), tags, false, city_name)
+		var arrays := batch.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var flags: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var ids: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+		var front := 0
+		for i in verts.size():
+			check_near(ids[i], 7.0, "mount keeps the original wall")
+			if flags[i].r > 0.5:
+				front += 1
+				if city_name == "cairo_downtown":
+					var bracket := 0.03 + CaireneStyle.BALCONY_OUT * 0.5
+					check_near(verts[i].z - bracket, 0.04, "letters clear the balcony support")
+				else:
+					check_near(verts[i].z, 0.37, "retain the Al Batha projection")
+		check_eq(front, 4, "test the printed quad")
+		batch.free()
+
+
 func test_legacy_layer_restored_when_quality_drops() -> void:
 	var city := CityMap.new()
 	var shop := Shops.new()
