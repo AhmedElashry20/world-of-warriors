@@ -36,6 +36,13 @@ var _n := 0
 var _undo: Array[Callable] = []
 ## The viewport whose resolution is halved (the match's own; set by start).
 var viewport: Viewport
+## Whether a scan is measuring now (DynRes leaves the resolution alone meanwhile).
+static var busy := false
+
+
+func _exit_tree() -> void:
+	if running():
+		busy = false
 
 
 func running() -> bool:
@@ -58,6 +65,7 @@ func start(match_scene: Node) -> void:
 	_game_t = 0.0
 	_pace = 1.0
 	_step = -1
+	busy = true
 	_next()
 
 
@@ -221,6 +229,7 @@ func _next() -> void:
 	_n = 0
 	if _step >= STEPS.size() or not is_instance_valid(_match):
 		_step = -1
+		busy = false
 		var lines := report(results)
 		if not lines.is_empty():
 			var vp: Viewport = viewport if viewport else get_viewport()

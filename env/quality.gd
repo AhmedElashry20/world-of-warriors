@@ -373,12 +373,24 @@ static func is_phone() -> bool:
 	return phone_look or OS.has_feature("mobile")
 
 
+## The share of the tier's 3D resolution a phone runs at now (DynRes: lowered while it runs slow).
+static var dyn_scale := 1.0
+static var _base_scale := 1.0
+
+
+## The viewport's 3D resolution again, after DynRes changed dyn_scale.
+static func rescale(vp: Viewport) -> void:
+	if vp:
+		vp.scaling_3d_scale = clampf(_base_scale * dyn_scale, 0.35, 1.0)
+
+
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
 	# (Settings.perf_off: a part switched off by hand to measure what it costs on a device.)
 	var off := _perf_off()
-	vp.scaling_3d_scale = clampf(float(t["scale"]) * float(_settings().get("render_scale")) * screen_factor() * (0.75 if "scale" in off else 1.0), 0.35, 1.0)
+	_base_scale = float(t["scale"]) * float(_settings().get("render_scale")) * screen_factor() * (0.75 if "scale" in off else 1.0)
+	vp.scaling_3d_scale = clampf(_base_scale * dyn_scale, 0.35, 1.0)
 	vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else t["msaa"]
 	vp.mesh_lod_threshold = 8.0 if "lod" in off else t["lod"]
 	if sun:

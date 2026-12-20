@@ -8561,6 +8561,12 @@ const UltraNight = preload("res://env/ultra_night.gd")
 func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
+	# (A phone's 3D resolution lowered while it runs slow, DynRes: from the tier's own in each match.)
+	if not has_node("DynRes"):
+		Quality.dyn_scale = 1.0
+		var dyn := DynRes.new()
+		dyn.name = "DynRes"
+		add_child(dyn)
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
 	if _env and map is CityMap:
 		Grade.apply_riyadh(_env, map_name, sky_preset(), Settings.graphics)
