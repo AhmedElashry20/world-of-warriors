@@ -4793,13 +4793,18 @@ func _draw_near_pickups() -> void:
 		return
 	var at := local_player.global_position
 	for pid: int in _pickups_drawn.keys():
-		var pk: Dictionary = _pickups[pid]
+		var pk: Dictionary = _pickups.get(pid, {})
+		if pk.is_empty():
+			_pickups_drawn.erase(pid)
+			continue
 		if _flat_distance(pk["pos"], at) > PICKUP_DRAWN + 20.0:
 			(pk["node"] as Node).queue_free()
 			pk["node"] = null
 			_pickups_drawn.erase(pid)
 	var built := 0
 	for pid: int in _pickups_near(at, PICKUP_DRAWN):
+		if not _pickups.has(pid):
+			continue
 		if _pickups[pid]["node"] == null and _flat_distance(_pickups[pid]["pos"], at) < PICKUP_DRAWN:
 			_draw_pickup(pid, false)
 			built += 1
@@ -4838,6 +4843,10 @@ func _pickups_near(at: Vector3, reach: float) -> Array:
 
 
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
+	# A joiner can hear of the same thing twice (the join list, then a broadcast while it loads):
+	# the second one takes the first's place, so the id is listed once.
+	if _pickups.has(pid):
+		_forget_pickup(pid)
 	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "yaw": yaw, "born": Time.get_ticks_msec(), "node": null}
 	# (Only near the player: the rest are drawn as they come near, see _draw_near_pickups.)
 	if not is_server_only() and local_player and _flat_distance(at, local_player.global_position) < PICKUP_DRAWN:
@@ -4852,13 +4861,20 @@ func _remove_pickup(pid: int) -> void:
 	var pk: Dictionary = _pickups.get(pid, {})
 	if not pk.is_empty() and not is_server_only():
 		_note_pick(pk["pos"])
+	_forget_pickup(pid)
+
+
+## Drops a thing from the lists and the world, with no pick-up mark.
+func _forget_pickup(pid: int) -> void:
+	var pk: Dictionary = _pickups.get(pid, {})
 	_pickups.erase(pid)
 	_pickups_drawn.erase(pid)
 	if not pk.is_empty():
 		var cell := _pickup_cell(pk["pos"])
-		(_pickup_cells[cell] as Array).erase(pid)
-		if (_pickup_cells[cell] as Array).is_empty():
-			_pickup_cells.erase(cell)
+		if _pickup_cells.has(cell):
+			(_pickup_cells[cell] as Array).erase(pid)
+			if (_pickup_cells[cell] as Array).is_empty():
+				_pickup_cells.erase(cell)
 	if pk.get("node"):
 		(pk["node"] as Node).queue_free()
 
