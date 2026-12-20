@@ -7,6 +7,7 @@
 // normal up) plain. A window takes win.x to win.y of a bay across and win.z to win.w of a floor up.
 // At night a share (lit_share) of them is lit, each window its own (by the wall's colour and its
 // place), as bright as a room's lamp.
+#include "res://scenes/maps/collapse.gdshaderinc"
 uniform vec4 win = vec4(0.25, 0.75, 0.3, 0.75);
 // (Linear colours: the glass dark, the sky's reflection on it is the renderer's.)
 uniform vec3 glass = vec3(0.05, 0.06, 0.075);
@@ -53,6 +54,9 @@ void vertex() {
 		if (detail <= 0.0 || distance(eye, c) < detail - 2.0) {
 			// (Every corner at one point: nothing to draw.)
 			VERTEX = vec3(0.0);
+		} else {
+			// (A building the shelling brought down: its proxy down with it, collapse.gdshaderinc.)
+			VERTEX += collapse_shift(w, CUSTOM0.r) * mat3(MODEL_MATRIX);
 		}
 	}
 #ifdef SKY_FAR

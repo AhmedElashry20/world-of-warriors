@@ -2093,7 +2093,7 @@ static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, ba
 			best = _lean_ring(best)
 			corners_out += best.size()
 			var y1 := maxf(float(job[2]) - CityMap.PROXY_INSET, float(job[1]) + 0.5)
-			items.append([best, float(job[1]), y1, job[3], job[4], Vector2(centre.x, centre.z), centre.y])
+			items.append([best, float(job[1]), y1, job[3], job[4], Vector2(centre.x, centre.z), centre.y, int(job[5]) if job.size() > 5 else -1])
 	# Every wall's middle in 1 m cells: [item, edge, middle, direction, length].
 	var cells := {}
 	for i in items.size():
@@ -2140,7 +2140,9 @@ static func lean_proxies(map: CityMap, chunks: Dictionary, _windows: Vector4, ba
 			for into: Dictionary in [chunks, rims]:
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 				into[key_s] = st
+		CityMap._fall_tag(chunks[key_s], rims[key_s], int(it[7]))
 		map._sky_prism(chunks[key_s], best, it[1], it[2], it[3], bay if it[4] else 0.0, CityMap.SKY_FLOOR, it[5], it[6], true, hidden.get(i, {}), rims[key_s])
 		made += 1
 	map.set_meta("baghdad_lean_proxies", {"proxies": made, "corners": [corners_in, corners_out], "walls": walls, "hidden_walls": hid})

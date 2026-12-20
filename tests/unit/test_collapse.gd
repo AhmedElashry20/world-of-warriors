@@ -67,3 +67,25 @@ func test_the_heap_is_highest_in_its_middle() -> void:
 		last = y
 	check_near(CityMap._rubble_height(top, 1.0), 0.0, "on the ground at its walls' line", 0.001)
 	check(CityMap._rubble_height(top, 0.3) > top * 0.9, "near its top in its middle")
+
+
+func test_a_canopy_on_a_building_comes_down_with_it_and_is_never_hit_itself() -> void:
+	var map := CityMap.new()
+	map.server_only = true
+	var faces := PackedVector3Array()
+	var house := _square(Vector2.ZERO, 10.0)
+	var canopy := _square(Vector2(2.0, 2.0), 6.0)
+	map._close_fall(faces)
+	var h := map._open_fall({"kind": "house"}, house, 9.0, faces, map._centroid(house), null)
+	map._extrude(null, faces, house, 0.0, 9.0, false)
+	map._close_fall(faces)
+	var c := map._open_fall({"kind": "roof"}, canopy, 9.5, faces, map._centroid(canopy), null)
+	map._extrude(null, faces, canopy, 9.2, 9.5, false)
+	map._close_fall(faces)
+	map._solid_buildings(faces)
+	check_eq(map.fall_at(Vector2(5.0, 5.0)), h, "a shell there finds the house, not its canopy")
+	map.collapse(h, 0.0)
+	check(map._falling.has(c), "the canopy on it comes down with it")
+	map._falls_step(CityMap.FALL_SECS)
+	check(map.get_node_or_null("RubbleBody_%d" % c) == null and map.get_node_or_null("RubbleBody_%d" % h) != null, "one heap: the house's")
+	map.free()

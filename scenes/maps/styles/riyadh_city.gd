@@ -830,8 +830,12 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 		if st == null:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			# (Each building's number for the shelling: its roof comes down with it, CityMap.collapse.)
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			st.set_material(mat)
 			tools[key] = st
+		var fall_tag := Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0)
+		st.set_custom(0, fall_tag)
 		# The coat: the finish's colour, lighter or darker by up to 8%; a bare concrete roof now and
 		# then on a new building.
 		var coat: Color = ROOF_COATS.get(finish, ROOF_COATS[""])
@@ -876,8 +880,10 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 			if st == null:
 				st = SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 				st.set_material(mat)
 				dress_tools[dkey] = st
+			st.set_custom(0, fall_tag)
 		# The tanks, simply: the near ones (dress) stand round these, as far as they are drawn.
 		var spots: Array = []
 		if b.has("look") and kind in ["house", "commercial"]:
@@ -925,7 +931,8 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 			verts[i] -= centre
 		arrays[Mesh.ARRAY_VERTEX] = verts
 		var moved := ArrayMesh.new()
-		moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		# (With its buildings' numbers for the shelling, CityMap.FALL_FORMAT.)
+		moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, CityMap.FALL_FORMAT)
 		moved.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new()
 		mi.name = "RiyadhRoofDress_%d_%d" % [key.x, key.y]

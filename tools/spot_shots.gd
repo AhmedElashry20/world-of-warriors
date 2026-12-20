@@ -867,7 +867,7 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		var eye := Vector3.ZERO
 		for k in city.falls.size():
 			var c: Vector2 = city.falls[k][4]
-			if from.distance_to(c) > 150.0 or (best >= 0 and float(city.falls[k][1]) <= float(city.falls[best][1])):
+			if city.falls[k][7] or from.distance_to(c) > 150.0 or (best >= 0 and float(city.falls[k][1]) <= float(city.falls[best][1])):
 				continue
 			var grown := Geometry2D.offset_polygon(city.falls[k][0], 0.6)
 			if grown.is_empty():
@@ -886,7 +886,8 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		if best >= 0:
 			id = best
 			var c2: Vector2 = city.falls[id][4]
-			cam.global_position = eye
+			# (WOW_SPOT_FALL_UP=<m>: that much higher, looking down at it.)
+			cam.global_position = eye + Vector3.UP * float(OS.get_environment("WOW_SPOT_FALL_UP") if OS.get_environment("WOW_SPOT_FALL_UP") != "" else "0")
 			cam.look_at(Vector3(c2.x, float(city.falls[id][1]) * 0.4, c2.y))
 		print("SPOT %s fall seen building=%d height=%.1f eye=%s" % [view, id, float(city.falls[id][1]), eye])
 		var settle := 0.0
@@ -909,6 +910,26 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		r.call("bring_down", id)
 	else:
 		city.collapse(id, 0.7)
+	if OS.get_environment("WOW_SPOT_FALL_DEBUG") == "1":
+		var bb := Rect2((city.falls[id][0] as PackedVector2Array)[0], Vector2.ZERO)
+		for q: Vector2 in city.falls[id][0]:
+			bb = bb.expand(q)
+		print("SPOT fall box %s" % bb)
+		for k in city.falls.size():
+			var b2 := Rect2((city.falls[k][0] as PackedVector2Array)[0], Vector2.ZERO)
+			for q: Vector2 in city.falls[k][0]:
+				b2 = b2.expand(q)
+			if b2.grow(2.0).intersects(bb):
+				print("SPOT fall near %d h=%.1f canopy=%s box=%s falling=%s" % [k, city.falls[k][1], city.falls[k][7], b2, city._falling.has(k)])
+		for b: Dictionary in city.data["buildings"]:
+			var poly := PackedVector2Array()
+			for q: Array in b["poly"]:
+				poly.append(Vector2(q[0], q[1]))
+			var b3 := Rect2(poly[0], Vector2.ZERO)
+			for q in poly:
+				b3 = b3.expand(q)
+			if b3.intersects(bb.grow(15.0)) and b3.size.length() > 25.0:
+				print("SPOT data near kind=%s h=%s box=%s" % [b["kind"], b["height"], b3])
 	var shown := 0.0
 	for at: float in [0.4, 1.2, 2.0, 2.8, 3.6, 4.6, 7.0]:
 		while shown < at:

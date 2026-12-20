@@ -6050,7 +6050,7 @@ func start_red_zone() -> void:
 	var roofs: Array = []
 	if map is CityMap:
 		for k in (map as CityMap).falls.size():
-			if ((map as CityMap).falls[k][4] as Vector2).distance_to(c) < RED_RADIUS:
+			if not (map as CityMap).falls[k][7] and ((map as CityMap).falls[k][4] as Vector2).distance_to(c) < RED_RADIUS:
 				roofs.append((map as CityMap).falls[k][4])
 	for i in RED_SHELLS:
 		var p := c + Vector2.from_angle(rng.randf() * TAU) * RED_RADIUS * sqrt(rng.randf())
@@ -9199,7 +9199,7 @@ func _raise_all() -> void:
 ## Every side: a building starts to come down: its dust and rumble (not for one seen already down).
 func _on_building_falls(id: int, centre: Vector3, height: float) -> void:
 	var city := map as CityMap
-	if city == null or not city._falling.has(id) or float(city._falling[id][0]) >= CityMap.FALL_SECS:
+	if city == null or not city._falling.has(id) or float(city._falling[id][0]) >= CityMap.FALL_SECS or city.falls[id][7]:
 		return
 	if _fx:
 		var poly: PackedVector2Array = city.falls[id][0]

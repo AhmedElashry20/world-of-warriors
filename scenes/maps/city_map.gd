@@ -1971,7 +1971,7 @@ func _proxy(poly: PackedVector2Array, y0: float, y1: float, windows := true) -> 
 		return
 	if not _proxy_jobs.has(_proxy_key):
 		_proxy_jobs[_proxy_key] = []
-	(_proxy_jobs[_proxy_key] as Array).append([poly, y0, y1, _proxy_colour, windows])
+	(_proxy_jobs[_proxy_key] as Array).append([poly, y0, y1, _proxy_colour, windows, _fall_cur])
 
 
 ## A round or many-sided thing (a minaret, a dome's bulk) as a `sides`-sided prism of radius `r`.
@@ -2067,7 +2067,9 @@ func _proxies() -> void:
 				for into: Dictionary in [chunks, rims]:
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 					into[key_s] = st
+			_fall_tag(chunks[key_s], rims[key_s], int(job[5]) if job.size() > 5 else -1)
 			_sky_prism(chunks[key_s], best, float(job[1]), y1, job[3], bay if job[4] else 0.0, SKY_FLOOR, at, centre.y, true, {}, rims[key_s])
 			proxies += 1
 	_proxy_jobs.clear()
@@ -2209,6 +2211,12 @@ func _buildings() -> void:
 			st.set_material(mat)
 			tools[key] = st
 		var fall_id := _open_fall(b, poly, h, faces, c, mat)
+		_fall_cur = fall_id
+		# (Kept by its first corner too: what is built on it later, its roof's coat and tanks,
+		# carries it. Not written into its entry: what reads the entries hashes them, and a new key
+		# moved the props of Riyadh's roofs.)
+		if fall_id >= 0:
+			_fall_by_corner[Vector2(b["poly"][0][0], b["poly"][0][1])] = fall_id
 		if st:
 			st.set_custom(0, Color(float(fall_id + 1), 0.0, 0.0, 0.0))
 		if kind == "roof":
@@ -2324,6 +2332,7 @@ func _buildings() -> void:
 		elif kind == "worship" and String(data.get("style", "")) == "cairene":
 			CaireneStyle.close_worship(self, poly)
 	_close_fall(faces)
+	_fall_cur = -1
 	_solid_buildings(faces)
 	_proxy_key = ""
 	_hang_doors()
@@ -10082,8 +10091,10 @@ static func _area(poly: PackedVector2Array) -> float:
 # --- Collapse (the shelling) ----------------------------------------------------
 
 ## What the shelling can bring down: every building but the houses of worship (closed, never
-## fought in), the forts (landmarks) and the street canopies, and none under FALL_LEAST metres.
-const FALL_KINDS_NOT := ["mosque", "worship", "fort", "roof"]
+## fought in) and the forts (landmarks), none under FALL_LEAST metres. A street canopy ("roof")
+## is not hit itself: it comes down with a building it lies on (it stood over one's roof in
+## Riyadh, left in the air when the building under it fell).
+const FALL_KINDS_NOT := ["mosque", "worship", "fort"]
 const FALL_LEAST := 2.5
 ## How long a building takes to come down (s), the texels a row of collapse_tex holds.
 const FALL_SECS := 4.5
@@ -10104,6 +10115,11 @@ const RUBBLE_RINGS := [[1.0, 0.0, 0.0], [0.86, 0.38, 0.45], [0.66, 0.7, 0.35], [
 const RUBBLE_STUBS := 4
 ## Small broken pieces strewn over the heap (and four more a metre of the building's height).
 const RUBBLE_GRAVEL := 50
+## And one more piece every so many square metres of its footprint (a big block's heap as strewn
+## as a house's), the small ones RUBBLE_GRAVEL_MOST at most (12 triangles each).
+const RUBBLE_CHUNK_AREA := 18.0
+const RUBBLE_GRAVEL_AREA := 3.0
+const RUBBLE_GRAVEL_MOST := 450
 
 ## A building starting to come down (every side): its number, its middle on the ground and height.
 signal building_falls(id: int, centre: Vector3, height: float)
@@ -10127,12 +10143,29 @@ var _fall_chunk := {}
 var _rubble := {}
 
 
+## The building being built now (its number for the shelling, or -1): its proxy carries it too.
+var _fall_cur := -1
+var _fall_by_corner := {}
+
+
+## Building entry `b`'s number for the shelling (-1: it cannot fall).
+func fall_of(b: Dictionary) -> int:
+	return int(_fall_by_corner.get(Vector2(b["poly"][0][0], b["poly"][0][1]), -1))
+
+
+## A proxy's chunk and rim tools: what comes next is building `id`'s (CUSTOM0, collapse.gdshaderinc).
+static func _fall_tag(chunk: SurfaceTool, rim: SurfaceTool, id: int) -> void:
+	for st: SurfaceTool in [chunk, rim]:
+		if st:
+			st.set_custom(0, Color(float(id + 1), 0.0, 0.0, 0.0))
+
+
 ## Building `b` about to be built (its collision from `faces`' end): its number for the shelling,
 ## or -1 if it cannot fall.
 func _open_fall(b: Dictionary, poly: PackedVector2Array, h: float, faces: PackedVector3Array, c: Vector2, mat: Material) -> int:
 	if String(b["kind"]) in FALL_KINDS_NOT or h < FALL_LEAST:
 		return -1
-	falls.append([poly, h, faces.size(), -1, c, Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK)), mat])
+	falls.append([poly, h, faces.size(), -1, c, Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK)), mat, String(b["kind"]) == "roof"])
 	return falls.size() - 1
 
 
@@ -10198,6 +10231,12 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 		return
 	var f: Array = falls[id]
 	_falling[id] = [already, lean]
+	# (The street canopies lying on it come down with it.)
+	if not f[7]:
+		var grown := Geometry2D.offset_polygon(f[0], 1.0)
+		for other: int in _fall_chunk.get(f[5], []):
+			if falls[other][7] and not grown.is_empty() and Geometry2D.is_point_in_polygon(falls[other][4], grown[0]):
+				collapse(other, lean, already)
 	var key: Vector2i = f[5]
 	var body: CollisionShape3D = _fall_bodies.get(key)
 	if body:
@@ -10212,8 +10251,9 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 		_fall_box(id)
 		_fall_texel(id, maxf(already / FALL_SECS, 0.001), lean)
 		_fall_tex.update(_fall_img)
-		_rubble_heap(id)
-		_hide_props_on(id)
+		if not f[7]:
+			_rubble_heap(id)
+			_hide_props_on(id)
 	building_falls.emit(id, Vector3(f[4].x, 0.0, f[4].y), float(f[1]))
 	if already >= FALL_SECS:
 		_falls_step(0.0)
@@ -10234,7 +10274,8 @@ func _falls_step(dt: float) -> void:
 		if p >= 1.0:
 			_falling.erase(id)
 			fallen[id] = true
-			_rubble_solid(id)
+			if not falls[id][7]:
+				_rubble_solid(id)
 	if _fall_tex:
 		_fall_tex.update(_fall_img)
 
@@ -10343,7 +10384,8 @@ func _rubble_heap(id: int) -> void:
 				from_a += piece
 	# The broken floors and walls: slabs and blocks lying about on the heap and round it, tilted,
 	# some on end.
-	var chunks := rng.randi_range(RUBBLE_CHUNKS[0], RUBBLE_CHUNKS[1]) + int(h * 1.5)
+	var area := absf(_area(falls[id][0]))
+	var chunks := rng.randi_range(RUBBLE_CHUNKS[0], RUBBLE_CHUNKS[1]) + int(h * 1.5) + int(area / RUBBLE_CHUNK_AREA)
 	for n in chunks:
 		var p: Vector2 = ring[rng.randi() % ring.size()]
 		var share := rng.randf_range(0.05, 1.15)
@@ -10356,7 +10398,7 @@ func _rubble_heap(id: int) -> void:
 		var basis := Basis.from_euler(Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt)))
 		_rubble_box(st, Transform3D(basis, Vector3(at2.x, y + size.y * 0.15, at2.y)), size)
 	# Broken stone and plaster all over it: the heap's surface rough at a step's scale.
-	for n in RUBBLE_GRAVEL + int(h * 4.0):
+	for n in mini(RUBBLE_GRAVEL + int(h * 4.0) + int(area / RUBBLE_GRAVEL_AREA), RUBBLE_GRAVEL_MOST):
 		var p: Vector2 = ring[rng.randi() % ring.size()]
 		var share := sqrt(rng.randf()) * 1.05
 		var at3 := c + (p - c) * share
@@ -10388,6 +10430,10 @@ func _rubble_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward :=
 
 
 func _rubble_box(st: SurfaceTool, t: Transform3D, size: Vector3) -> void:
+	# (Each piece a shade of its own, some dark with soot and shade, some pale broken plaster: the
+	# heap reads as broken pieces, not one surface.)
+	var shade := 0.55 + fposmod(sin(t.origin.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453, 1.0) * 0.45
+	st.set_color(Color(shade * 0.98, shade * 0.95, shade * 0.9, 0.0))
 	var h := size * 0.5
 	var corners: Array[Vector3] = []
 	for k in 8:
@@ -10410,7 +10456,7 @@ func _rubble_ground(wall: Material) -> Material:
 		var lum := maxf(mean.get_luminance(), 0.05)
 		# (The rocks' own grey warmed a little towards the walls' colour: half its hue, no more.)
 		var hue := Color(mean.r / lum, mean.g / lum, mean.b / lum)
-		var tint := Color.WHITE.lerp(hue, 0.15)
+		var tint := Color.WHITE.lerp(hue, 0.15) * 1.15
 		_rubble_grounds[key] = MapKit.ground(RUBBLE_GROUND, 2.4, "1k", tint, 0.15, 0.25, Color(0.3, 0.27, 0.24), 0.6)
 	return _rubble_grounds[key]
 
@@ -10542,6 +10588,6 @@ func fall_at(at: Vector2) -> int:
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			for id: int in _fall_chunk.get(key + Vector2i(dx, dz), []):
-				if Geometry2D.is_point_in_polygon(at, falls[id][0]):
+				if not falls[id][7] and Geometry2D.is_point_in_polygon(at, falls[id][0]):
 					return id
 	return -1
