@@ -56,7 +56,7 @@ func _process_timed(_dt: float) -> void:
 ## span shows as a red wedge at that edge.
 func _draw_gunfire(p: Node, h: float, mid: float, per_deg: float) -> void:
 	var tdm: TdmMatch = session.get("tdm")
-	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.my_id()
 	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}
 	var now := Time.get_ticks_msec()
 	for id in session.players:
@@ -128,7 +128,7 @@ func _draw() -> void:
 	var marks: Array = []
 	var d: Domination = session.get("dom")
 	var tdm: TdmMatch = session.get("tdm")
-	var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+	var mine: int = tdm.team_of(session.my_id()) if tdm else 0
 	if d:
 		for i in 3:
 			var owner: int = d.flags[i][2]
@@ -146,7 +146,7 @@ func _draw() -> void:
 		marks.append([Vector2(drop.x, drop.z), "■", Color(0.9, 0.2, 0.15)])
 	# The wanted, on the band while their last showing lasts (red, or gold for a teammate).
 	var wid: int = session.get("wanted_id") if session.get("wanted_id") != null else 0
-	var me_id := session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me_id: int = session.my_id()
 	if wid != 0 and wid != me_id and int(session.wanted_seen) + int(Bounty.SHOWN * 1000.0) > Time.get_ticks_msec():
 		var wa: Vector3 = session.wanted_at
 		marks.append([Vector2(wa.x, wa.z), "◆", Color(0.91, 0.72, 0.29) if tdm and not tdm.enemies(me_id, wid) else Color(1.0, 0.22, 0.15)])

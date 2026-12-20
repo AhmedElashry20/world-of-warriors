@@ -253,7 +253,7 @@ func _send_checkpoint(cp: Dictionary) -> void:
 	var me := _hero()
 	if me == null:
 		return
-	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):
+	if me.peer_id == (session.my_id()):
 		session._take_story_checkpoint(mission.id, cp)
 	else:
 		session._rpc_story_checkpoint.rpc_id(me.peer_id, mission.id, cp)
@@ -463,7 +463,7 @@ func _pay() -> void:
 	session._challenge(me.peer_id, "story_won", {"difficulty": difficulty})
 	var txn := StoryMission.reward_txn(mission.id, difficulty)
 	var xp := StoryMission.reward_xp(mission.xp, difficulty)
-	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):
+	if me.peer_id == (session.my_id()):
 		session._take_story_xp(xp, txn)
 	else:
 		session._rpc_story_xp.rpc_id(me.peer_id, xp, txn)

@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 func _on_kill(killer: int, victim: int, _head: bool) -> void:
-	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.my_id()
 	streak = next_streak(streak, me, killer, victim, String(session.get("last_kill_with")))
 
 

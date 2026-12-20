@@ -2628,7 +2628,7 @@ func _kit_visual(root: Node3D, kind: int, bit := 0) -> void:
 	if kind == KIND_TAG0 or kind == KIND_TAG1:
 		# A dog tag standing up, in the colour of the fallen's side as the viewer sees it (blue:
 		# a teammate's, to deny; red: an enemy's, to confirm), glowing so it is seen.
-		var mine := tdm.team_of(multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+		var mine := tdm.team_of(my_id()) if tdm else 0
 		var col := Color("5aa0d8") if kind - KIND_TAG0 == mine else Color("d0614b")
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -3121,9 +3121,20 @@ var _wind_now := Vector2.ZERO
 ## The wind the bodies feel now: the server's own, a client's as last heard with its state (for the
 ## dust and the cloth to blow the same way).
 func sim_wind() -> Vector2:
-	if multiplayer.is_server() or local_player == null:
+	if local_player == null or mp_live() and multiplayer.is_server():
 		return _wind_now
 	return local_player.wind
+
+
+## Whether this side's network is up (a client whose server has gone is not: asking it for an id
+## then logs an error each frame, QA Dec 20).
+func mp_live() -> bool:
+	return multiplayer.has_multiplayer_peer() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+## This side's peer id (1 offline, or once the network is down).
+func my_id() -> int:
+	return multiplayer.get_unique_id() if mp_live() else 1
 
 
 func _server_tick(dt: float) -> void:
@@ -6691,12 +6702,12 @@ func _award_on_results() -> void:
 			_challenge(id, "match_played")
 			if tdm.winner >= 0 and tdm.winner == tdm.team_of(id):
 				_challenge(id, "match_won")
-				if war_chapter > 0 and id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+				if war_chapter > 0 and id == my_id():
 					_war_won()
 				if match_mode == "op":
 					_challenge(id, "last_squad")
 			var txn := TdmMatch.match_txn(_match_session, tdm.round)
-			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
+			if id == my_id() and local_player:
 				_take_match_xp(xp, kills, txn)
 			else:
 				_rpc_match_xp.rpc_id(id, xp, kills, txn)
@@ -6873,7 +6884,7 @@ func _tick_tags() -> void:
 				earned[team] = 1
 				tdm.add_points(earned)
 			_rpc_tag.rpc(id, confirmed)
-			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+			if id == my_id():
 				tag_taken.emit(confirmed)
 			break
 
@@ -6988,7 +6999,7 @@ func _rpc_kill(killer: int, victim: int, head: bool, with: String) -> void:
 
 
 func _note_killer(killer: int, victim: int) -> void:
-	if victim == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if victim == my_id():
 		killed_by = killer if killer != ZONE_KILLER and killer != victim else 0
 		# A shell that just came down near: the mortar did it, not the killer's gun.
 		killed_by_mortar = false
@@ -8161,7 +8172,7 @@ func _heard(id: int, at: Vector3, kind: int, reach: float) -> void:
 	var me := local_player
 	if me == null or not me.alive or id == multiplayer.get_unique_id():
 		return
-	var mine := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var mine := my_id()
 	if tdm and not tdm.enemies(mine, id):
 		return
 	var d := Vector2(at.x - me.global_position.x, at.z - me.global_position.z).length()
@@ -8832,7 +8843,7 @@ func _challenge(id: int, kind: String, extra := {}) -> void:
 	if id <= 0 or not players.has(id) or multiplayer.multiplayer_peer == null:
 		return
 	var ev := _challenge_event(id, kind, extra)
-	if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if id == my_id():
 		_take_challenge(ev)
 	else:
 		_rpc_challenge.rpc_id(id, ev)
@@ -8947,7 +8958,7 @@ func _rpc_bounty(kind: String, id: int, at: Vector3, by: int, left: float) -> vo
 		wanted_at = Vector3.INF
 	if _hud == null:
 		return
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var text := ""
 	match kind:
 		"new":
@@ -8973,7 +8984,7 @@ func _rpc_bounty(kind: String, id: int, at: Vector3, by: int, left: float) -> vo
 func _tension_state() -> Dictionary:
 	if tdm == null or story:
 		return {}
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var up := alive_per_team()
 	return {"playing": tdm.phase == TdmMatch.Phase.PLAYING, "wanted_me": wanted_id != 0 and wanted_id == me,
 		"op": match_mode == "op", "standing": Array(up).reduce(func(a: int, b: int) -> int: return a + b, 0), "clock": tdm.clock,
@@ -9080,7 +9091,7 @@ func _rpc_case(a: Array, kind: String, who: int) -> void:
 		case_run = CaseRun.from_array(a)
 	if kind == "" or _hud == null or tdm == null:
 		return
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var mine := tdm.team_of(me)
 	var ours := who != 0 and tdm.team_of(who) == mine
 	var text := ""
@@ -9127,7 +9138,7 @@ func _show_case(dt: float) -> void:
 	CaseModel.set_beam(_case_node, 14.0 if carried else 60.0)
 	# Your own carry stays out of your own first-person view, its light too (you'd stand inside it);
 	# the banner and the minimap say you have it.
-	if carried and case_run.holder == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if carried and case_run.holder == my_id():
 		_case_node.visible = false
 
 

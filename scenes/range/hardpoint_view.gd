@@ -20,7 +20,7 @@ func _process(_dt: float) -> void:
 	var p := h.position()
 	global_position = Vector3(p.x, 0.0, p.y)
 	var tdm: TdmMatch = session.get("tdm")
-	var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+	var mine: int = tdm.team_of(session.my_id()) if tdm else 0
 	var col := Color(0.92, 0.92, 0.9)
 	if h.holder == Hardpoint.CONTESTED:
 		col = Color(1.0, 0.8, 0.3).lerp(Color(0.92, 0.92, 0.9), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))

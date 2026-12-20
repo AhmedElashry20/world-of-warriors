@@ -428,7 +428,7 @@ func _ready() -> void:
 		_popup(tr("range.kill_confirmed") if confirmed else tr("range.kill_denied")))
 	session.uav_started.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
-		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		var mine: int = tdm.team_of(session.my_id()) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs"), "good" if team == mine else "warn"))
 	session.falcon_released.connect(_on_falcon)
 	session.compass_found.connect(func() -> void: message(tr("range.compass_found"), "good"))
@@ -438,7 +438,7 @@ func _ready() -> void:
 		elif state == CaravanSim.State.ARRIVED:
 			message(tr("range.caravan_arrived")))
 	session.caravan_news.connect(func(kind: String, who: int) -> void:
-		var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+		var me: int = session.my_id()
 		if kind == "raided":
 			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)}), "good" if who == me else ""))
 	session.caravan_paid_here.connect(func(kind: String, xp: int) -> void:
@@ -450,7 +450,7 @@ func _ready() -> void:
 	session.mosque_closed.connect(func() -> void: message(tr("range.mosque_closed")))
 	session.mortar_called.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
-		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		var mine: int = tdm.team_of(session.my_id()) if tdm else -1
 		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs"), "good" if team == mine else "warn"))
 	session.primary_chosen.connect(_on_primary)
 	# Blinded by a stun grenade: white over everything (the pause panel stays above it).
@@ -789,7 +789,7 @@ var _falcon_back := 0
 
 func _on_falcon(owner_id: int, team: int) -> void:
 	var tdm: TdmMatch = session.get("tdm")
-	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.my_id()
 	if owner_id == me:
 		_falcon_back = Time.get_ticks_msec() + int(FalconSim.COOLDOWN * 1000.0)
 		message(tr("range.falcon_out"), "good")
