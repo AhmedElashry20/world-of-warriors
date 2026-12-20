@@ -7933,6 +7933,7 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
 	_lay_fallen()
+	_heap_rescue(dt)
 	_process_timed(dt)
 	FrameCost.add("range", frame_t0)
 
@@ -9184,6 +9185,27 @@ func _rpc_collapse(id: int, lean: float, already: float) -> void:
 		_fallen_to_lay.append([id, lean])
 		return
 	city.collapse(id, lean, already)
+
+
+## Server, once a second while heaps lie: anyone under the ground in a heap's outline (pushed
+## through it, as a bot inside a house as it came down was, QA Dec 20) is put back on top of it.
+var _rescue_t := 0.0
+func _heap_rescue(dt: float) -> void:
+	var city := map as CityMap
+	if city == null or city.fallen.is_empty() or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	_rescue_t += dt
+	if _rescue_t < 1.0:
+		return
+	_rescue_t = 0.0
+	for pid in players:
+		var v: NetPlayer = players[pid]
+		if not v.alive or v.global_position.y > -0.4:
+			continue
+		var id := city.heap_at(Vector2(v.global_position.x, v.global_position.z))
+		if id >= 0:
+			v.global_position.y = city.heap_top(id) + 0.3
+			v.velocity = Vector3.ZERO
 
 
 ## The buildings a late joiner is told lie fallen, still to lay ([id, lean]): one a frame.
