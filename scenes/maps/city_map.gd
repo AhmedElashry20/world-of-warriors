@@ -4676,10 +4676,15 @@ const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly
 ## Brings shutters down or up over the shops by each quarter's mood (`mood_of`: Callable(quarter:
 ## Vector2i) -> String; none: every quarter calm). The shut ones are the multimeshes' first
 ## instances, the rest not drawn. Returns how many are down.
+var _shutter_mood := Callable()
 func set_shutters(mood_of := Callable()) -> int:
+	_shutter_mood = mood_of
 	var lists := {}
 	shop_shutters_down = 0
 	for b: Array in shutter_bays:
+		# (None over a building the shelling brought down: it stood alone at the heap's foot, QA.)
+		if b.size() > 4 and (fallen.has(int(b[4])) or _falling.has(int(b[4]))):
+			continue
 		var mood: String = mood_of.call(b[2]) if mood_of.is_valid() else "calm"
 		if int(b[3]) < int(SHUT_BY_MOOD.get(mood, SHUT_SHARE)):
 			(lists.get_or_add(_shutter_key(b[0], (b[1] as Transform3D).origin), []) as Array).append(b[1])
@@ -4761,7 +4766,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				var size: Vector2 = SHUTTERS[model][1]
 				# Its slats a little in front of the glass, its box over the top of the bay.
 				var sb := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3((edge / bays - 0.35) / size.x, (glass_top - 0.12) / size.y, 1.0))
-				shutter_bays.append([model, Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)), DistrictMemory.cell_of(Vector3(at2.x, 0.0, at2.y)), shut_h])
+				shutter_bays.append([model, Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)), DistrictMemory.cell_of(Vector3(at2.x, 0.0, at2.y)), shut_h, fall_of(b)])
 				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
 				if hh % 2 != 0 or baghdad:
 					continue
@@ -10367,6 +10372,8 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 	if not f[7]:
 		_doors_down(id, true)
 		_shapes_down(id, true)
+		if not server_only and not shutter_bays.is_empty():
+			set_shutters(_shutter_mood)
 	if prof: marks.append(["doors", Time.get_ticks_usec() - t]); t = Time.get_ticks_usec()
 	# (What it hid is seen now: its chunk's occluder goes.)
 	var occ := get_node_or_null("Occluder_%d_%d" % [key.x, key.y])
@@ -10750,7 +10757,8 @@ func _props_index() -> Array:
 	for node in find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := node as MultiMeshInstance3D
 		var mm := mmi.multimesh
-		if mm == null or mm.instance_count == 0 or mmi == _door_leaves:
+		# (Not the doors' or the shutters': those come down by their own, _doors_down, set_shutters.)
+		if mm == null or mm.instance_count == 0 or mmi == _door_leaves or _shutter_mm.values().has(mm):
 			continue
 		var cells := {}
 		var to_local := mmi.global_transform
@@ -10920,6 +10928,8 @@ func raise_all() -> void:
 		_rebuild_carried(id)
 		_doors_down(id, false)
 		_shapes_down(id, false)
+	if not server_only and not shutter_bays.is_empty():
+		set_shutters(_shutter_mood)
 	if _fall_tex:
 		_fall_tex.update(_fall_img)
 
