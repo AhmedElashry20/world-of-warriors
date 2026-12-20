@@ -418,6 +418,11 @@ func _run() -> void:
 			print("SPOT %s wall_fps=%.2f wall_ms=%.2f frames=20 tier=%s" % [v[0], 20000000.0 / maxf(1, elapsed), elapsed / 20000.0, Settings.graphics])
 			RenderingServer.viewport_set_measure_render_time(vp, false)
 			print("SPOT %s render_ms cpu=%.1f gpu=%.1f" % [v[0], cpu / 20.0, gpu / 20.0])
+		if OS.get_environment("WOW_SPOT_DEPTH") == "1" and v[0] == "fight_top" and Settings.graphics == Quality.HIGH:
+			var saved := await _check_depth(cam, v[0])
+			if not saved:
+				get_tree().quit(1)
+				return
 		# (WOW_SPOT_BREAKDOWN=1: which nodes those draw calls come from, roughly: every visible
 		# mesh inside the view and its visibility range, its surfaces summed by parent name.)
 		if OS.get_environment("WOW_SPOT_BREAKDOWN") == "1":
@@ -434,6 +439,42 @@ func _run() -> void:
 			env.fog_height_density = fog[1]
 	print("SPOT done")
 	get_tree().quit()
+
+
+## WOW_SPOT_DEPTH=1 with fight_top on High. Keep the original street mesh and
+## compare the player's 3 cm plane, the spot camera's 5 cm and 30 cm. Repeat
+## the first distance so time-dependent effects can be distinguished from
+## changes in projected depth. No gameplay camera is changed.
+func _check_depth(cam: Camera3D, view: String) -> bool:
+	var previous := cam.near
+	var was_paused := get_tree().paused
+	get_tree().paused = true
+	var saved := true
+	for trial: String in ["player", "spot", "raised", "repeat"]:
+		cam.near = 0.30 if trial == "raised" else (previous if trial == "spot" else 0.03)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var start := Time.get_ticks_usec()
+		for i in 20:
+			await RenderingServer.frame_post_draw
+		var elapsed := Time.get_ticks_usec() - start
+		var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var objects := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+		var primitives := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var path := _dir.path_join("%s_%s_%s.png" % [_tag, view, trial])
+		var image := get_viewport().get_texture().get_image()
+		if image == null or image.is_empty() or image.save_png(path) != OK:
+			push_error("Could not capture " + path)
+			saved = false
+			break
+		print("SPOT depth " + JSON.stringify({
+			"view": view, "trial": trial, "near": snappedf(cam.near, 0.01), "camera": str(cam.global_position),
+			"tier": Settings.graphics, "draw_calls": calls, "objects": objects, "primitives": primitives,
+			"paused": get_tree().paused, "frames": 20, "elapsed_us": elapsed,
+		}))
+	cam.near = previous
+	get_tree().paused = was_paused
+	return saved
 
 
 var _anon_seen := {}
