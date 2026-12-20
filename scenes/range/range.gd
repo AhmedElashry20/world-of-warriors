@@ -5107,6 +5107,10 @@ func _far_figures() -> void:
 	if _crowd == null:
 		_crowd = FarCrowd.new()
 		add_child(_crowd)
+	# (Not while the server is gone: the client waits to go back to the menu, and asking for its id
+	# then logs an error each frame, QA Dec 20.)
+	if not multiplayer.has_multiplayer_peer() or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
 	var eye := cam.global_position
 	var me := multiplayer.get_unique_id()
 	var far: Array = []

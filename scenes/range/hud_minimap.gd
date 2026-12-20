@@ -689,7 +689,8 @@ func _draw() -> void:
 				dots.append(dot.call(lsp, lr + 1.0, Color(0, 0, 0, 0.5)))
 				dots.append(dot.call(lsp, lr, LOOT_DOT))
 	var tdm: TdmMatch = session.get("tdm")
-	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() \
+			and session.multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED else 1
 	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}
 	var now := Time.get_ticks_msec()
 	# A battle's squad: each teammate a disc in their slot's colour (the list at the top's), with
