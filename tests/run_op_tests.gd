@@ -578,7 +578,23 @@ func _run() -> void:
 		kitter.helmet = 100.0
 		kitter.loadout.bandages = 0
 		kitter.loadout.kits = 0
-		var roll_at: Vector3 = put.call(kitter.global_position.x + 6.0, kitter.global_position.z) + Vector3(0, -0.05, 0)
+		# (In a city 6 m off may be inside a house or on a roof, out of its reach: a street point
+		# 5 to 9 m off with a clear walk to it instead. The bandages and the grip were missed one
+		# run in three, Dec 20.)
+		var walk_to := func(off: float) -> Vector3:
+			var at: Vector3 = put.call(kitter.global_position.x + off, kitter.global_position.z) + Vector3(0, -0.05, 0)
+			if server.map is CityMap:
+				var c: CityMap = server.map
+				var from: Vector3 = kitter.global_position
+				var best := Vector3.INF
+				for w: Vector3 in c.waypoints:
+					var d := Vector2(w.x, w.z).distance_to(Vector2(from.x, from.z))
+					if d > 5.0 and d < 9.0 and c.clear_walk(from, w) and (best == Vector3.INF or absf(d - 6.0) < absf(Vector2(best.x, best.z).distance_to(Vector2(from.x, from.z)) - 6.0)):
+						best = w
+				if best != Vector3.INF:
+					at = best + Vector3(0, -0.05, 0)
+			return at
+		var roll_at: Vector3 = walk_to.call(6.0)
 		var rpid: int = server._next_pickup
 		server._next_pickup += 1
 		server._add_pickup(rpid, server.KIND_BANDAGE, 0, 0, roll_at, 0.0)
@@ -590,7 +606,7 @@ func _run() -> void:
 		# Then a grip lying 6 m off that fits its gun: it goes and fits it (as PUBG's bots kit out).
 		var fit_gun: WeaponSim = server.attach_target(kitter.loadout, Attachments.GRIP)
 		if fit_gun != null:
-			var grip_at: Vector3 = put.call(kitter.global_position.x - 6.0, kitter.global_position.z) + Vector3(0, -0.05, 0)
+			var grip_at: Vector3 = walk_to.call(-6.0)
 			var gpid: int = server._next_pickup
 			server._next_pickup += 1
 			server._add_pickup(gpid, server.KIND_ATTACH, 0, Attachments.GRIP, grip_at, 0.0)

@@ -2468,8 +2468,11 @@ func _run_bots(dt: float) -> void:
 				# view, see _armour_near), set every tick: the map's way between two points ended
 				# elsewhere, round the circle's middle; and a way's point counts as reached 1.2 m
 				# short, just out of reach of taking it.
+				# (Past it by more than a patrol's end counts as there, BotBrain.PATROL_THERE: 1 m past,
+				# since that was raised to 2.6 m on Dec 19 it stood 1.3 to 2 m short of the vest, out of
+				# AMMO_REACH, and never took it: the operation's kit checks failed one run in two.)
 				var flat := Vector3(wear.x - brain.body.global_position.x, 0.0, wear.z - brain.body.global_position.z)
-				brain._route = [wear + flat.normalized() * 1.0 if flat.length() > 0.01 else wear]
+				brain._route = [wear + flat.normalized() * (BotBrain.PATROL_THERE + 0.4) if flat.length() > 0.01 else wear]
 				brain._goal = wear
 		# The technicals' guns (the owner, Nov 2): a bot not fighting goes to an unmanned gun within
 		# BOT_GUN_REACH and gets up behind it; at it, the brain's fight fires it (the gun is what it
