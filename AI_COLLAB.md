@@ -368,3 +368,4 @@
 - 2026-12-20 · Lead · البوت تحت الباراشوت لو تحته مبنى بيوجّه نفسه لأقرب نقطة شارع على الأرض في 90 م (`Range._chute_street`): بوتات نزلت على أسطح بيوت بغداد مالهاش سلم وفضلت فوق طول الماتش (6 من 30، وكيل التجربة). أماكن السؤال عن رقم اللاعب في الشبكة بقت `Range.my_id()` (مبتسألش لما السيرفر يقفل). الاختبارات 942/0، العمليات 71/71، البوتات 59/0.
 
 - Dec 21 (Lead): a joiner could hear of the same pickup twice (join list, then a broadcast while loading); its id was listed twice, so after it was taken the drawing read a missing key every frame. _add_pickup now replaces an id it already has (_forget_pickup), and _draw_near_pickups skips missing ids. Op test added (72/0), suite 942/0.
+- Dec 21 (Lead): a client that hears nothing from the server for 4 s (Range.LINE_LOST) now gets a red notice with a seconds count, "range.line_lost"; before, only small grey "weak" text showed until the ENet timeout about 20 s later. Suite 942/0, badline 29/0.

@@ -882,6 +882,8 @@ func leave() -> void:
 ## A client: the line counts as weak once nothing has come from the server for this long (30 of
 ## its snapshots missed), and the HUD says so.
 const WEAK_LINE := 0.5
+## Seconds with no snapshot after which the player is told the server is not answering.
+const LINE_LOST := 4.0
 ## Physics ticks since the server's last snapshot.
 var _silent_ticks := 0
 

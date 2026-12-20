@@ -1070,8 +1070,13 @@ func _process_timed(dt: float) -> void:
 	if ping >= 0 and not Settings.ping_shown:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
-	if session.line_silent() > session.WEAK_LINE:
+	var silent: float = session.line_silent()
+	if silent > session.WEAK_LINE:
 		parts.insert(0, tr("range.weak_line"))
+	# Seconds with no word from the server: said plainly in red, with the count (only "weak" in grey
+	# small print at the corner until the connection timed out 20 s later; the QA pass, Dec 20).
+	if silent > session.LINE_LOST:
+		message(Loc.fmt("range.line_lost", {"s": floori(silent)}), "warn")
 	_info.text = "  ·  ".join(parts)
 
 
