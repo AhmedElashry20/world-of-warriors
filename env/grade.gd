@@ -41,6 +41,7 @@ const RIYADH := {
 ## contrast multiplier and the mobile High profile's ambient energy alone.
 static func apply_riyadh(env: Environment, district: String, preset: String, tier: int) -> void:
 	var active := district in ["riyadh", "riyadh_olaya"] and (tier in [Quality.MEDIUM, Quality.HIGH] or (tier == Quality.ULTRA and Quality.is_phone())) and RIYADH.has(preset)
+	_city_sky(env, active and tier >= Quality.HIGH and preset == "night")
 	if not active:
 		if env.has_meta("riyadh_grade"):
 			var original: Array = env.get_meta("riyadh_grade")
@@ -58,6 +59,30 @@ static func apply_riyadh(env: Environment, district: String, preset: String, tie
 	env.tonemap_agx_contrast = p[2]
 	env.adjustment_saturation = p[3]
 	env.ambient_light_color = p[4]
+
+
+## The clear night only. Leave rain, quality settings and the separate Ultra
+## fog/glow pass alone. Keep the original material for downgrade in the same match.
+static func _city_sky(env: Environment, on: bool) -> void:
+	if not env.sky:
+		return
+	if not on:
+		if env.sky.has_meta("riyadh_original"):
+			env.sky.sky_material = env.sky.get_meta("riyadh_original")
+			env.sky.remove_meta("riyadh_original")
+		return
+	if env.sky.has_meta("riyadh_original"):
+		return
+	var source := env.sky.sky_material as ShaderMaterial
+	if not source or source.shader != preload("res://env/hazy_sky.gdshader"):
+		return
+	var sky := ShaderMaterial.new()
+	sky.shader = preload("res://env/riyadh_night_sky.gdshader")
+	sky.set_shader_parameter("panorama", source.get_shader_parameter("panorama"))
+	sky.set_shader_parameter("clouds", TimeOfDay.cloud_noise())
+	sky.set_shader_parameter("moon_direction", TimeOfDay.panorama_direction(TimeOfDay.PRESETS.night.sun_uv))
+	env.sky.set_meta("riyadh_original", source)
+	env.sky.sky_material = sky
 
 
 static func apply(env: Environment, mood: String) -> void:

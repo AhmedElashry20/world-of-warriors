@@ -4,6 +4,11 @@ const ROADS := {"riyadh":"Al Batha", "cairo_downtown":"Merit Pasha Street"}
 const WORDS := ["مخبز", "عصائر", "عطارة", "خياطة"]
 const COLORS := [Color("ff8354"),Color("49ecdc"),Color("ff75be"),Color("92baff")]
 const LIGHT := preload("res://scenes/maps/shop_light.gdshader")
+const BathaLight = preload("res://scenes/maps/batha_light.gd")
+var batha_lamps: Array[Transform3D] = []
+var _fronts: Array = []
+var _pools: MeshInstance3D
+var _projected := false
 var reflection: MeshInstance3D
 var atlas: ImageTexture
 
@@ -53,6 +58,8 @@ static func fronts(data: Dictionary, city: String) -> Array:
 func build(rows: Array, high: bool) -> void:
 	if rows.is_empty():
 		return
+	if not batha_lamps.is_empty():
+		_fronts = rows
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(512,512)
 	viewport.disable_3d = true
@@ -108,7 +115,9 @@ func build(rows: Array, high: bool) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		if mode == 2:
+		if mode == 1:
+			_pools = mi
+		elif mode == 2:
 			reflection = mi
 	set_high(high)
 	# UPDATE_ONCE renders even with the parent hidden. Share a single snapshot
@@ -127,9 +136,19 @@ func _freeze_atlas(viewport: SubViewport) -> void:
 	atlas = ImageTexture.create_from_image(image)
 	for child in get_children():
 		if child is MeshInstance3D:
-			(child.material_override as ShaderMaterial).set_shader_parameter("letters", atlas)
+			var mat := child.material_override as ShaderMaterial
+			if mat.shader == LIGHT:
+				mat.set_shader_parameter("letters", atlas)
 
 
 func set_high(high: bool) -> void:
-	if reflection:
-		reflection.visible = high
+	if not reflection:
+		return
+	# Called during city loading and on quality changes, never by set_night.
+	# Keep the low-tier mesh and sign atlas intact on a downgrade.
+	if high and not _projected and not _fronts.is_empty():
+		BathaLight.prepare(reflection, _fronts, batha_lamps, COLORS)
+		_fronts = []
+		_projected = true
+	_pools.visible = not (high and _projected)
+	reflection.visible = high
