@@ -5,7 +5,12 @@ extends Node
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-draw-cost[=street|cover|here]
 ## `street` and `cover` stand where tools/look_shot.gd does; `here` (a match) measures wherever the
 ## player is when it starts. The tier is fixed (--wow-gfx=N, medium by default).
+## --wow-draw-report=<dir> saves frame.png and prints a JSON line with exact
+## counters and the preceding 20 live frames. With --wow-draw-pause it also
+## isolates the storefront batch on the same frozen frame.
 
+const Capture = preload("res://tools/match_capture.gd")
+const REPORT_FRAMES := 20
 const STREET := [Vector3(-178.9, 0.0, -166.6), -133.0]
 
 var _where := "street"
@@ -29,11 +34,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var r: Node = null
-	while r == null or r.get("local_player") == null:
-		await get_tree().process_frame
-		var cur := get_tree().current_scene
-		r = cur if cur and cur.has_method("ping_ms") else null
+	var r: Node = await Capture.wait_for_play(get_tree())
+	if r == null:
+		return
 	await get_tree().create_timer(float(GameState.cli.get("cost-after", 6.0))).timeout
 	if _where != "here":
 		var me: NetPlayer = r.local_player
@@ -75,6 +78,18 @@ func _run() -> void:
 			print("DRAW line: %d soldiers from 8 to %d m" % [_line.size(), 8 + 5 * (i - 1)])
 		for i in 30:
 			await get_tree().process_frame
+	var report_dir := String(GameState.cli.get("draw-report", ""))
+	var elapsed := 0
+	if not report_dir.is_empty():
+		if GameState.cli.has("draw-hud") or DisplayServer.get_name() == "headless":
+			push_error("A draw report requires a display and the 3D census")
+			get_tree().quit(1)
+			return
+		await RenderingServer.frame_post_draw
+		var start := Time.get_ticks_usec()
+		for i in REPORT_FRAMES:
+			await RenderingServer.frame_post_draw
+		elapsed = Time.get_ticks_usec() - start
 	# (--wow-draw-pause: the match stood still while measuring, so the bots' moves and shots leave
 	# no noise in the rows: the frame drawn as it was.)
 	if GameState.cli.has("draw-pause"):
@@ -98,6 +113,11 @@ func _run() -> void:
 			kinds[k] = []
 		(kinds[k] as Array).append(g)
 	var base := await _sample()
+	if not report_dir.is_empty():
+		var saved := await _report(r, report_dir, elapsed, base)
+		if not saved:
+			get_tree().quit(1)
+			return
 	_census(kinds)
 	print("DRAW %s: all %d draw calls, %d objects, %dk primitives (%d kinds)" % [_where, base[0], base[1], base[2] / 1000, kinds.size()])
 	# (--wow-draw-base: that line alone, for comparing tiers or builds quickly.)
@@ -140,6 +160,43 @@ func _run() -> void:
 		print("DRAW %s | %d | %d | %d | %d | %d | %d | %d | %s" % [row[0], row[1], row[2], row[3], row[4] / 1000, row[5], row[6] / 1000, row[7], row[8]])
 	print("DRAW done")
 	get_tree().quit()
+
+
+func _report(r: Node, dir: String, elapsed: int, base: Array) -> bool:
+	var path := dir.path_join("frame.png")
+	if FileAccess.file_exists(path) or DirAccess.make_dir_recursive_absolute(dir) != OK:
+		push_error("Select a writable output directory without a previous frame.png")
+		return false
+	var camera := get_viewport().get_camera_3d()
+	var img := get_viewport().get_texture().get_image()
+	if camera == null or img == null or img.is_empty() or img.save_png(path) != OK:
+		push_error("Could not capture " + path)
+		return false
+	var info := {
+		"map": r.map_name, "time": r.time_of_day, "tier": Settings.graphics, "seed": r.match_seed,
+		"bots": r._bots.size(), "players": r.players.size(), "camera": str(camera.global_position),
+		"forward": str(-camera.global_basis.z), "size": str(img.get_size()), "paused": get_tree().paused,
+		"draw_calls": base[0], "objects": base[1], "primitives": base[2],
+		"frames": REPORT_FRAMES, "live_us": elapsed,
+	}
+	# Compare against this exact view with only the storefront batch hidden.
+	# Require matching totals after restoring it to guard against UI drift.
+	var city := r.map as CityMap
+	var shops := city.get("_night_shops") as Node3D if city else null
+	if get_tree().paused and shops and shops.is_visible_in_tree():
+		shops.hide()
+		var off := await _sample()
+		shops.show()
+		var restored := await _sample()
+		info["shops_off"] = off
+		info["restored"] = restored
+		if base == restored:
+			info["shop_calls"] = base[0] - off[0]
+			info["shop_primitives"] = base[2] - off[2]
+		else:
+			push_warning("Frozen frame counters drifted. No isolated shop cost reported.")
+	print("DRAW report " + JSON.stringify(info))
+	return true
 
 
 ## Draw calls, objects and primitives of a frame drawn after the last change (two frames on).

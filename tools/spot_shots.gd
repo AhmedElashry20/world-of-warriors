@@ -8,6 +8,8 @@ extends Node
 ## view: "SPOT <view> draw_calls=… objects=… primitives=…", then "SPOT build …" with the map's
 ## build times (ms) and its counts. The graphics tier is fixed (--wow-gfx=N, medium by default).
 
+const Capture = preload("res://tools/match_capture.gd")
+
 ## [name, kind, what, from]: kind "plane" (from `from` [back m, up m] off the focus, toward the
 ## north-west, looking at it), "street" (on the named street, eye height, `from` = share of its
 ## length, looking along it), "near" (on the named street's piece nearest the focus, eye height,
@@ -323,20 +325,14 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var r: Node = null
-	while r == null or r.get("local_player") == null:
-		await get_tree().process_frame
-		var cur := get_tree().current_scene
-		r = cur if cur and cur.has_method("ping_ms") else null
+	var r: Node = await Capture.wait_for_play(get_tree())
+	if r == null:
+		return
 	var city := r.map as CityMap
 	if city == null:
 		print("SPOT: not a city map")
-		get_tree().quit()
+		get_tree().quit(1)
 		return
-	var waited := 0.0
-	while city.facades_pending and waited < 120.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
 	for layer in r.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = false
 	var total := 0.0
@@ -396,7 +392,11 @@ func _run() -> void:
 		var ob := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
 		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 		var img := get_viewport().get_texture().get_image()
-		img.save_png(_dir.path_join("%s_%s.png" % [_tag, v[0]]))
+		var path := _dir.path_join("%s_%s.png" % [_tag, v[0]])
+		if img == null or img.is_empty() or img.save_png(path) != OK:
+			push_error("Could not capture " + path)
+			get_tree().quit(1)
+			return
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
 		# (WOW_SPOT_MS=1: the view's render time, CPU and GPU, averaged over 20 frames: on this
 		# machine's software GL a relative number, for before / after on the same machine.)
