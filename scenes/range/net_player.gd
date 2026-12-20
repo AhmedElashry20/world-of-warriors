@@ -521,7 +521,7 @@ func _ready() -> void:
 		# Settings.fov is across the width (as PUBG's and Call of Duty's).
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.fov = Settings.fov
-		camera.near = 0.03
+		camera.near = NEAR
 		camera.current = true
 		add_child(camera)
 		viewmodel = Viewmodel.new()
@@ -1227,6 +1227,18 @@ static func chute_down(vy: float, sink: float, below: float, gravity: float, dt:
 
 
 ## Metres down to whatever is below (the ground, a roof), up to 1 km.
+## The eye's near clip plane (m), and the drop's: rising from DROP_NEAR_FROM metres over the ground
+## to DROP_NEAR_MOST (depth precision for the ground's layers seen from high up).
+const NEAR := 0.03
+const DROP_NEAR_FROM := 50.0
+const DROP_NEAR_RATE := 0.0015
+const DROP_NEAR_MOST := 0.45
+
+
+static func drop_near(over_ground: float) -> float:
+	return clampf(NEAR + (over_ground - DROP_NEAR_FROM) * DROP_NEAR_RATE, NEAR, DROP_NEAR_MOST)
+
+
 func height_over_ground() -> float:
 	if not is_inside_tree():
 		return INF
@@ -1725,6 +1737,16 @@ func _process_body(dt: float) -> void:
 		# UI agent, Dec 13).
 		viewmodel.visible = alive and camera.current and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
+	# High in the drop the near clip moves out (drop_near): from 230 m the ground, the asphalt and
+	# its paint lie a few centimetres apart, and with the eye's 3 cm near plane their depths tied and
+	# the crossings and road edges flickered in stripes (the second developer's depth check, Dec 20:
+	# 30 cm brought them back). Back to 3 cm well before the ground, and while the hands are drawn.
+	if camera:
+		var near := NEAR
+		if (freefall or chute) and not (viewmodel != null and viewmodel.visible):
+			near = drop_near(height_over_ground())
+		if not is_equal_approx(camera.near, near):
+			camera.near = near
 	if med_view:
 		var own_view: bool = viewmodel != null and viewmodel.visible
 		med_view.update_med(loadout.heal_kind if alive and own_view else "", loadout.heal_left)
