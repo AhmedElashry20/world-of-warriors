@@ -930,6 +930,28 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 				b3 = b3.expand(q)
 			if b3.intersects(bb.grow(15.0)) and b3.size.length() > 25.0:
 				print("SPOT data near kind=%s h=%s box=%s" % [b["kind"], b["height"], b3])
+		# What is drawn over the falling building that does not come down with it.
+		var still := {}
+		var stack: Array[Node] = [city]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if not n is GeometryInstance3D or not (n as Node3D).is_visible_in_tree():
+				continue
+			var box := (n as GeometryInstance3D).global_transform * (n as GeometryInstance3D).get_aabb()
+			if box.end.y < 3.0 or not Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(bb):
+				continue
+			var mesh: Mesh = null
+			if n is MeshInstance3D:
+				mesh = (n as MeshInstance3D).mesh
+			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh:
+				mesh = (n as MultiMeshInstance3D).multimesh.mesh
+			var has_tag := mesh is ArrayMesh and (mesh as ArrayMesh).get_surface_count() > 0 \
+					and ((mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0
+			if not has_tag:
+				var nm := String(n.name).rstrip("0123456789_-")
+				still[nm + " (" + n.get_class() + ")"] = int(still.get(nm + " (" + n.get_class() + ")", 0)) + 1
+		print("SPOT fall untagged over it %s" % still)
 	var shown := 0.0
 	for at: float in [0.4, 1.2, 2.0, 2.8, 3.6, 4.6, 7.0]:
 		while shown < at:

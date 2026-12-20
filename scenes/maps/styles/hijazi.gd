@@ -735,8 +735,13 @@ static func work_tool(map: Node, at: Vector2, st: SurfaceTool) -> SurfaceTool:
 	if not (tools as Dictionary).has(key):
 		var made := SurfaceTool.new()
 		made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# (Its building's number for the shelling, as the facade it is drawn on carries it: the
+		# rawasheen and the windows' frames come down with their house, CityMap.collapse.)
+		made.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 		(tools as Dictionary)[key] = made
-	return (tools as Dictionary)[key]
+	var work: SurfaceTool = (tools as Dictionary)[key]
+	work.set_custom(0, st.get_meta("fall_tag", Color(0, 0, 0, 0)) if st else Color(0, 0, 0, 0))
+	return work
 
 
 ## Done drawing into what work_tool gave (when that was not the caller's own `st`).
@@ -1255,6 +1260,9 @@ const ROOF_CELL := 240.0
 const ROOF_GRAIN := "res://assets/textures/grey_plaster_03/grey_plaster_03_diff_1k.jpg"
 const ROOF_GRAIN_SCALE := 0.2
 const ROOF_LIFT := Color(1.08, 1.2, 1.42)
+const ROOF_PROPS_SHADER := preload("res://scenes/maps/roof_props.gdshader")
+const ROOF_SKIN_SHADER := preload("res://scenes/maps/roof_skin.gdshader")
+const SHUTTERS_SHADER := preload("res://scenes/maps/shop_shutters.gdshader")
 const ROOF_FAR := 700.0
 ## The tanks, rooms, units and dishes on the roofs drawn to here only (by the graphics tier, from the
 ## edge of their own ROOF_PROPS_CELL square): past it they are a pixel or two (Jeddah's roofs view drew
@@ -1285,26 +1293,23 @@ static func roofs(map: Node) -> Dictionary:
 	map._tint = Color.WHITE
 	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(ROOF_REACH)
 	var tools := {}
-	var mat: StandardMaterial3D = null
-	var skin_mat: StandardMaterial3D = null
+	var mat: ShaderMaterial = null
+	var skin_mat: ShaderMaterial = null
 	if not map.server_only:
-		mat = StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mat.roughness = 0.85
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# (Both drawn as the plain StandardMaterial3Ds they were, and brought down with the building
+		# they stand on when the shelling drops it: roof_props / roof_skin.gdshader.)
+		mat = ShaderMaterial.new()
+		mat.shader = ROOF_PROPS_SHADER
+		mat.set_shader_parameter("roughness", 0.85)
 		# The roofs' finish: the plaster's grain and stains laid from above (no UVs needed), its
 		# darkness lifted back so the roof keeps its own tone (ROOF_LIFT).
-		skin_mat = StandardMaterial3D.new()
-		skin_mat.vertex_color_use_as_albedo = true
-		skin_mat.vertex_color_is_srgb = true
-		skin_mat.albedo_texture = load(ROOF_GRAIN)
-		skin_mat.albedo_color = ROOF_LIFT
-		skin_mat.uv1_triplanar = true
-		skin_mat.uv1_world_triplanar = true
-		skin_mat.uv1_scale = Vector3.ONE * ROOF_GRAIN_SCALE
-		skin_mat.roughness = 1.0
-		skin_mat.metallic_specular = 0.25
+		skin_mat = ShaderMaterial.new()
+		skin_mat.shader = ROOF_SKIN_SHADER
+		skin_mat.set_shader_parameter("texture_albedo", load(ROOF_GRAIN))
+		skin_mat.set_shader_parameter("albedo", ROOF_LIFT)
+		skin_mat.set_shader_parameter("uv1_scale", Vector3.ONE * ROOF_GRAIN_SCALE)
+		skin_mat.set_shader_parameter("roughness", 1.0)
+		skin_mat.set_shader_parameter("specular", 0.25)
 	# Kept clear: a roof stair's head and the places and ways the bots use on roofs (as the shared
 	# roof props keep them).
 	var heads: Array[Vector2] = []
@@ -1319,7 +1324,12 @@ static func roofs(map: Node) -> Dictionary:
 			if q.y > 1.0:
 				heads.append(Vector2(q.x, q.z))
 	var faces := PackedVector3Array()
+	# (Each building's share of the roofs' collision, [its number, from, to]: what it carries on its
+	# roof goes with it when the shelling brings it down, CityMap.add_carried.)
+	var shares: Array = []
 	for b: Dictionary in map.data["buildings"]:
+		if not shares.is_empty() and int(shares[shares.size() - 1][2]) < 0:
+			shares[shares.size() - 1][2] = faces.size()
 		if String(b["kind"]) not in ["house", "commercial"] or b.get("tiled", false):
 			continue
 		var h: float = b["height"]
@@ -1344,11 +1354,15 @@ static func roofs(map: Node) -> Dictionary:
 				if not tools.has(key):
 					var t := SurfaceTool.new()
 					t.begin(Mesh.PRIMITIVE_TRIANGLES)
+					# (Each building's number for the shelling: its roof comes down with it.)
+					t.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 					t.set_material(skin_mat if key.z == 0 else mat)
 					tools[key] = t
+				(tools[key] as SurfaceTool).set_custom(0, Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0))
 			st = tools[keys[1]]
 			_skin(tools[keys[0]], poly, h, hh, holes)
 		counts["roofs"] += 1
+		shares.append([int(map.call("fall_of", b)), faces.size(), -1])
 		var placed: Array[Vector2] = []
 		var reach := sqrt(foot) * 0.45
 		# The stair's room: on two roofs in three of three floors or more.
@@ -1410,6 +1424,8 @@ static func roofs(map: Node) -> Dictionary:
 		if int(b["levels"]) >= 3 and posmod(hh / 17, SCREEN_SHARE) == 0:
 			if _screen(map, st, faces, poly, h, hh, placed, heads, b):
 				counts["screens"] += 1
+	if not shares.is_empty() and int(shares[shares.size() - 1][2]) < 0:
+		shares[shares.size() - 1][2] = faces.size()
 	if not faces.is_empty():
 		var body := StaticBody3D.new()
 		body.name = "HijaziRoofs"
@@ -1421,6 +1437,7 @@ static func roofs(map: Node) -> Dictionary:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
+		map.call("add_carried", shape, faces, shares)
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	for key: Vector3i in tools:
@@ -1799,6 +1816,8 @@ static func _shopfronts(map: Node, level: int) -> Array:
 				longest = i
 		var door: int = map.door_edge(poly)
 		var great := _great_houses.has(_house_key(poly))
+		# (Its shops come down with it when the shelling drops it: CityMap.collapse.)
+		var fall_tag := Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0)
 		for i in n:
 			var a := poly[i]
 			var e := poly[(i + 1) % n] - a
@@ -1839,11 +1858,15 @@ static func _shopfronts(map: Node, level: int) -> Array:
 				if not tools.has(key):
 					var t1 := SurfaceTool.new()
 					t1.begin(Mesh.PRIMITIVE_TRIANGLES)
+					t1.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 					var t2 := SurfaceTool.new()
 					t2.begin(Mesh.PRIMITIVE_TRIANGLES)
+					t2.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 					tools[key] = [t1, t2]
 				var st_shut: SurfaceTool = tools[key][0]
 				var st_sign: SurfaceTool = tools[key][1]
+				st_shut.set_custom(0, fall_tag)
+				st_sign.set_custom(0, fall_tag)
 				var h := posmod(hash(Vector2i(roundi(at.x * 7.0), roundi(at.y * 7.0))), 1000)
 				var shut := h % 100 < SHUT
 				var col: Color = SHUTTER_COLOURS[(h / 100) % SHUTTER_COLOURS.size()]
@@ -1894,18 +1917,18 @@ static func _shopfronts(map: Node, level: int) -> Array:
 					signs += 1
 	if tools.is_empty():
 		return [bays, signs]
-	var shut_mat := StandardMaterial3D.new()
-	shut_mat.vertex_color_use_as_albedo = true
-	shut_mat.vertex_color_is_srgb = true
-	shut_mat.albedo_texture = load(SHUTTER_TEX)
-	shut_mat.roughness = 0.7
-	shut_mat.metallic = 0.3
-	shut_mat.normal_enabled = true
-	shut_mat.normal_texture = load(SHUTTER_NORMAL)
-	shut_mat.normal_scale = 1.4
-	var sign_mat := StandardMaterial3D.new()
-	sign_mat.albedo_texture = load(SIGN_ATLAS)
-	sign_mat.roughness = 0.85
+	# (Drawn as the StandardMaterial3Ds they were, and brought down with their building:
+	# shop_shutters / shop_signs.gdshader.)
+	var shut_mat := ShaderMaterial.new()
+	shut_mat.shader = SHUTTERS_SHADER
+	shut_mat.set_shader_parameter("texture_albedo", load(SHUTTER_TEX))
+	shut_mat.set_shader_parameter("texture_normal", load(SHUTTER_NORMAL))
+	shut_mat.set_shader_parameter("normal_scale", 1.4)
+	shut_mat.set_shader_parameter("roughness", 0.7)
+	shut_mat.set_shader_parameter("metallic", 0.3)
+	var sign_mat := ShaderMaterial.new()
+	sign_mat.shader = CityMap.SIGNS_SHADER
+	sign_mat.set_shader_parameter("texture_albedo", load(SIGN_ATLAS))
 	for key: Vector2i in tools:
 		for j in 2:
 			var st: SurfaceTool = tools[key][j]
@@ -2134,6 +2157,8 @@ static func _facades(map: Node, level: int) -> Array:
 		var n := poly.size()
 		var door_mid := _door_mid(poly)
 		var hk := hash(Vector2i(roundi(poly[0].x * 3.0), roundi(poly[0].y * 3.0)))
+		# (What hangs on its walls comes down with it when the shelling drops it: CityMap.collapse.)
+		var fall_tag := Color(float(int(map.call("fall_of", b)) + 1), 0.0, 0.0, 0.0)
 		for i in n:
 			var a := poly[i]
 			var e := poly[(i + 1) % n] - a
@@ -2163,7 +2188,7 @@ static func _facades(map: Node, level: int) -> Array:
 					var y := float(wn[1]) - AC_H - 0.06
 					if y < 3.0:
 						continue
-					var st := _facade_tool(tools, key)
+					var st := _facade_tool(tools, key, fall_tag)
 					var base := Vector3(at.x, y, at.y) + o3 * 0.02
 					_box_on_wall(st, base, d3, o3, AC_W, AC_D, AC_H, AC_COL.darkened(float(posmod(wh / 7, 20)) / 100.0))
 					# The grille on its front, and its drip down the wall under it.
@@ -2182,7 +2207,7 @@ static func _facades(map: Node, level: int) -> Array:
 			var t_door := (door_mid - a).dot(dir) if on_door else -100.0
 			var shop := _shop_walls.has(_wall_key(mid))
 			var wk := posmod(hash(Vector2i(roundi(mid.x * 5.0), roundi(mid.y * 5.0))), 1000)
-			var st3 := _facade_tool(tools, key)
+			var st3 := _facade_tool(tools, key, fall_tag)
 			street += _street_things(map, st3, a, dir, out, length, h, t_door, shop, wk, bay_at, great)
 			# Lanterns either side of the door (on the door's wall).
 			if Geometry2D.get_closest_point_to_segment(door_mid, a, poly[(i + 1) % n]).distance_to(door_mid) > 0.05:
@@ -2193,20 +2218,19 @@ static func _facades(map: Node, level: int) -> Array:
 			var off := DOOR_W * 0.5 + SURROUND + 0.4
 			if t0 - off < 0.4 or t0 + off > length - 0.4:
 				continue
-			var st2 := _facade_tool(tools, key)
+			var st2 := _facade_tool(tools, key, fall_tag)
 			for s: float in [-1.0, 1.0]:
 				var at2 := a + dir * (t0 + off * s)
 				_lantern(st2, Vector3(at2.x, LAMP_Y, at2.y) + o3 * 0.02, d3, o3)
 				lamps += 1
 	if tools.is_empty():
 		return [acs, lamps, street]
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.8
 	# (Both faces drawn, as the roof props' material: the same shader then, one compile fewer on the
-	# phone, where each new one is a hitch the first time it comes into view; 2026-12-13.)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# phone, where each new one is a hitch the first time it comes into view; 2026-12-13. It brings
+	# them down with their building too.)
+	var mat := ShaderMaterial.new()
+	mat.shader = ROOF_PROPS_SHADER
+	mat.set_shader_parameter("roughness", 0.8)
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
 		st.generate_normals()
@@ -2223,11 +2247,13 @@ static func _facades(map: Node, level: int) -> Array:
 	return [acs, lamps, street]
 
 
-static func _facade_tool(tools: Dictionary, key: Vector2i) -> SurfaceTool:
+static func _facade_tool(tools: Dictionary, key: Vector2i, fall_tag: Color) -> SurfaceTool:
 	if not tools.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 		tools[key] = st
+	(tools[key] as SurfaceTool).set_custom(0, fall_tag)
 	return tools[key]
 
 

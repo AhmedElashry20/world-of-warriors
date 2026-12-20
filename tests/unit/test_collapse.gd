@@ -118,3 +118,31 @@ func test_a_canopy_on_a_building_comes_down_with_it_and_is_never_hit_itself() ->
 	map._falls_step(CityMap.FALL_SECS)
 	check(map.get_node_or_null("RubbleBody_%d" % c) == null and map.get_node_or_null("RubbleBody_%d" % h) != null, "one heap: the house's")
 	map.free()
+
+
+func test_what_a_building_carries_goes_with_it_and_comes_back() -> void:
+	# (Jeddah's roof rooms and screens are one body of their own, HijaziStyle.roofs: each house's
+	# share of it goes when the house falls, and is back for a new round.)
+	var map := _street()
+	var faces := PackedVector3Array()
+	var shares: Array = []
+	for id: int in [0, 1, -1]:
+		var from := faces.size()
+		for t in 2 + id + 1:
+			faces.append_array([Vector3(t, 10, 0), Vector3(t, 10, 1), Vector3(t + 1, 10, 0)])
+		shares.append([id, from, faces.size()])
+	var shape := CollisionShape3D.new()
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(faces)
+	shape.shape = trimesh
+	map.add_child(shape)
+	map.add_carried(shape, faces, shares)
+	var all := faces.size()
+	map.collapse(1, 0.4)
+	var left := trimesh.get_faces().size()
+	check_eq(left, all - (int(shares[1][2]) - int(shares[1][1])), "the second house's share goes with it")
+	map.collapse(0, 0.4)
+	check_eq(trimesh.get_faces().size(), int(shares[2][2]) - int(shares[2][1]), "then the first's: what stands on no house is left")
+	map.raise_all()
+	check_eq(trimesh.get_faces().size(), all, "a new round: all of it back")
+	map.free()

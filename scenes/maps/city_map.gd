@@ -546,6 +546,8 @@ func _facades_for(i: int) -> void:
 		var fall_tag := Color(float(int(job[9]) + 1) if job.size() > 9 else 0.0, 0.0, 0.0, 0.0)
 		for tool: SurfaceTool in [sw, lit, glass]:
 			tool.set_custom(0, fall_tag)
+			# (For what a style draws apart from it for this building, HijaziStyle.work_tool.)
+			tool.set_meta("fall_tag", fall_tag)
 		if job[7]:
 			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit, glass)
 		if not (job[8] as Array).is_empty():
@@ -2221,6 +2223,7 @@ func _buildings() -> void:
 			_fall_by_corner[Vector2(b["poly"][0][0], b["poly"][0][1])] = fall_id
 		if st:
 			st.set_custom(0, Color(float(fall_id + 1), 0.0, 0.0, 0.0))
+			st.set_meta("fall_tag", Color(float(fall_id + 1), 0.0, 0.0, 0.0))
 		if kind == "roof":
 			# A covered souq or a canopy: a roof slab over the street, open underneath.
 			_extrude(st, faces, poly, h - 0.3, h, false)
@@ -9252,6 +9255,7 @@ func _shop_signs() -> void:
 ## Al-Batha drew 27 of them in one street view, Dec 13). Drawn to `far` metres from the cell's
 ## middle (0: as far as the camera sees). Named `prefix`_x_z.
 const SIGN_CELL := 600.0
+const SIGNS_SHADER := preload("res://scenes/maps/shop_signs.gdshader")
 func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) -> void:
 	var quad := QuadMesh.new()
 	var arr := quad.get_mesh_arrays()
@@ -9269,11 +9273,15 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 			if not tools.has(key):
 				var st0 := SurfaceTool.new()
 				st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st0.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 				tools[key] = st0
 				counts[key] = 0
 			var st: SurfaceTool = tools[key]
 			var base: int = counts[key]
 			var nrm := x.basis.z.normalized()
+			# (The building it hangs on, behind it: it comes down with it, collapse.)
+			var behind := x.origin - nrm * 0.6
+			st.set_custom(0, Color(float(fall_at(Vector2(behind.x, behind.z)) + 1), 0.0, 0.0, 0.0))
 			for k in qv.size():
 				st.set_normal(nrm)
 				st.set_uv(uv.position + quv[k] * uv.size)
@@ -9283,14 +9291,14 @@ func _atlas_signs(by_pick: Dictionary, far: float, cell: float, prefix: String) 
 			counts[key] = base + qv.size()
 	if tools.is_empty():
 		return
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(GulfStyle.SIGN_ATLAS if gulf else HijaziStyle.SIGN_ATLAS)
-	m.roughness = 0.85
+	# (The StandardMaterial3D they were, brought down with their building: shop_signs.gdshader.)
+	var m := ShaderMaterial.new()
+	m.shader = SIGNS_SHADER
+	m.set_shader_parameter("texture_albedo", load(GulfStyle.SIGN_ATLAS if gulf else HijaziStyle.SIGN_ATLAS))
 	# (Bur Dubai's and Deira's are lit boxes: a little glow of their own in the shade of the souk.)
 	if gulf:
-		m.emission_enabled = true
-		m.emission_texture = m.albedo_texture
-		m.emission = Color(0.22, 0.22, 0.22)
+		m.set_shader_parameter("emission", Color(0.22, 0.22, 0.22))
+		m.set_shader_parameter("glow", 1.0)
 	for key: Vector2i in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = "%s_%d_%d" % [prefix, key.x, key.y]
@@ -10336,6 +10344,7 @@ func collapse(id: int, lean: float, already := 0.0) -> void:
 				collapse(other, lean, already)
 	var key: Vector2i = f[5]
 	_rebuild_block(id)
+	_rebuild_carried(id)
 	# (What it hid is seen now: its chunk's occluder goes.)
 	var occ := get_node_or_null("Occluder_%d_%d" % [key.x, key.y])
 	if occ:
@@ -10630,6 +10639,34 @@ func _hide_props_on(id: int) -> void:
 			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
 
 
+## Collision a style keeps apart that buildings carry (Jeddah's roof rooms and screens):
+## [its shape, all its triangles, [[building number, from, to], ...]]. Rebuilt without the
+## buildings down (_rebuild_carried).
+var _carried: Array = []
+func add_carried(shape: CollisionShape3D, faces: PackedVector3Array, shares: Array) -> void:
+	_carried.append([shape, faces, shares])
+
+
+func _rebuild_carried(id: int) -> void:
+	for c: Array in _carried:
+		var shares: Array = c[2]
+		if not shares.any(func(sh: Array) -> bool: return int(sh[0]) == id):
+			continue
+		var faces: PackedVector3Array = c[1]
+		var out := PackedVector3Array()
+		var from := 0
+		for sh: Array in shares:
+			var fid := int(sh[0])
+			if fid >= 0 and (fallen.has(fid) or _falling.has(fid)):
+				out.append_array(faces.slice(from, int(sh[1])))
+				from = int(sh[2])
+		out.append_array(faces.slice(from))
+		var shape: CollisionShape3D = c[0]
+		if is_instance_valid(shape):
+			(shape.shape as ConcavePolygonShape3D).set_faces(out)
+			shape.disabled = out.is_empty()
+
+
 ## A new round: every building stands again.
 func raise_all() -> void:
 	for h: Array in _props_hidden:
@@ -10659,6 +10696,7 @@ func raise_all() -> void:
 		if falls[id].size() > 8 and not rebuilt.has(falls[id][8]):
 			rebuilt[falls[id][8]] = true
 			_rebuild_block(id)
+		_rebuild_carried(id)
 	if _fall_tex:
 		_fall_tex.update(_fall_img)
 
