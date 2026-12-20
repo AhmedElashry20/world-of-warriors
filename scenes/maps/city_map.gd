@@ -540,7 +540,12 @@ func _facades_for(i: int) -> void:
 	var glass := SurfaceTool.new()
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any_lit := false
+	for tool: SurfaceTool in [sw, lit, glass]:
+		tool.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 	for job: Array in _facade_jobs[_facade_keys[i]]:
+		var fall_tag := Color(float(int(job[9]) + 1) if job.size() > 9 else 0.0, 0.0, 0.0, 0.0)
+		for tool: SurfaceTool in [sw, lit, glass]:
+			tool.set_custom(0, fall_tag)
 		if job[7]:
 			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit, glass)
 		if not (job[8] as Array).is_empty():
@@ -731,7 +736,7 @@ func _facade_arrays(st: SurfaceTool) -> Array:
 	if arrays.size() <= Mesh.ARRAY_INDEX or arrays[Mesh.ARRAY_INDEX] == null or (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() < FACADE_LOD_FROM * 3:
 		return [arrays, {}]
 	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "", FALL_FORMAT if _has_fall_tags(arrays) else 0)
 	# (Faces more than 25 degrees apart keep their own normals: the frames' and reveals' edges
 	# stay sharp.)
 	im.generate_lods(25.0, 60.0, [])
@@ -747,6 +752,8 @@ func _facade_arrays(st: SurfaceTool) -> Array:
 
 func _process(_dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
+	if not _falling.is_empty():
+		_falls_step(_dt)
 	_far_flat_by_height()
 	_process_timed(_dt)
 	FrameCost.add("city", frame_t0)
@@ -765,7 +772,7 @@ func _process_timed(_dt: float) -> void:
 				continue
 			var mesh := ArrayMesh.new()
 			var lods: Dictionary = made[k][1]
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, FALL_FORMAT if _has_fall_tags(arrays) else 0)
 			_note_lods(arrays, lods)
 			mesh.surface_set_material(0, _lit_material() if k == 1 else _openings_material())
 			var mi := MeshInstance3D.new()
@@ -797,6 +804,8 @@ func _process_timed(_dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _fall_tex != null:
+		RenderingServer.global_shader_parameter_set("collapse_on", 0.0)
 	if contact_map_size != Vector2i.ZERO:
 		RenderingServer.global_shader_parameter_set("contact_rect", Vector4.ZERO)
 	if _facade_task >= 0:
@@ -2122,6 +2131,8 @@ func _buildings() -> void:
 	var all_then_canopies: Array = data["buildings"].filter(func(x: Dictionary) -> bool: return String(x["kind"]) != "roof") \
 		+ data["buildings"].filter(func(x: Dictionary) -> bool: return String(x["kind"]) == "roof")
 	for b: Dictionary in all_then_canopies:
+		# (The last one that can fall ends where this one begins: its walls' and roof's collision.)
+		_close_fall(faces)
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
 			continue
@@ -2193,8 +2204,13 @@ func _buildings() -> void:
 		if st == null and not server_only:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			# (Each vertex carries its building's number + 1, for the shelling's collapse: collapse.gdshaderinc.)
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			st.set_material(mat)
 			tools[key] = st
+		var fall_id := _open_fall(b, poly, h, faces, c, mat)
+		if st:
+			st.set_custom(0, Color(float(fall_id + 1), 0.0, 0.0, 0.0))
 		if kind == "roof":
 			# A covered souq or a canopy: a roof slab over the street, open underneath.
 			_extrude(st, faces, poly, h - 0.3, h, false)
@@ -2294,7 +2310,7 @@ func _buildings() -> void:
 			if not _facade_jobs.has(key_w):
 				_facade_jobs[key_w] = []
 			(_facade_jobs[key_w] as Array).append([poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door,
-				not walled and not great, _towers[_towers.size() - 1] if towers_new else []])
+				not walled and not great, _towers[_towers.size() - 1] if towers_new else [], fall_id])
 		# Every house of worship, a church as a mosque (the owner, Dec 12: "سوى مساجد او كنائس"):
 		# closed, no fighting there and no one on it (out_of_mosque puts them down outside).
 		if kind == "mosque" or kind == "worship":
@@ -2307,16 +2323,8 @@ func _buildings() -> void:
 				_mosque_top(st, poly, h)
 		elif kind == "worship" and String(data.get("style", "")) == "cairene":
 			CaireneStyle.close_worship(self, poly)
-	var body := StaticBody3D.new()
-	body.set_meta("surface", 2)
-	add_child(body)
-	var shape := CollisionShape3D.new()
-	var trimesh := ConcavePolygonShape3D.new()
-	trimesh.set_faces(faces)
-	# Solid from both sides: a wall or roof wound the other way must still stop people and rays.
-	trimesh.backface_collision = true
-	shape.shape = trimesh
-	body.add_child(shape)
+	_close_fall(faces)
+	_solid_buildings(faces)
 	_proxy_key = ""
 	_hang_doors()
 	for key: String in tools:
@@ -10069,3 +10077,471 @@ static func _area(poly: PackedVector2Array) -> float:
 	for i in poly.size():
 		a += poly[i].cross(poly[(i + 1) % poly.size()])
 	return a * 0.5
+
+
+# --- Collapse (the shelling) ----------------------------------------------------
+
+## What the shelling can bring down: every building but the houses of worship (closed, never
+## fought in), the forts (landmarks) and the street canopies, and none under FALL_LEAST metres.
+const FALL_KINDS_NOT := ["mosque", "worship", "fort", "roof"]
+const FALL_LEAST := 2.5
+## How long a building takes to come down (s), the texels a row of collapse_tex holds.
+const FALL_SECS := 4.5
+const FALL_TEX_W := 128
+const FALL_FORMAT := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+## The heap it leaves: this share of its height, between RUBBLE_LEAST and RUBBLE_MOST metres, and
+## spilling RUBBLE_SPILL metres past its walls into the street.
+const RUBBLE_SHARE := 0.2
+const RUBBLE_LEAST := 1.3
+const RUBBLE_MOST := 5.0
+const RUBBLE_SPILL := 1.6
+## Broken pieces strewn on and round the heap (a building's walls in chunks), most and least.
+const RUBBLE_CHUNKS := [18, 34]
+## The heap's rings out from its middle: [share of the way to its walls, share of its height,
+## how much each point's height may differ].
+const RUBBLE_RINGS := [[1.0, 0.0, 0.0], [0.86, 0.38, 0.45], [0.66, 0.7, 0.35], [0.46, 0.92, 0.3], [0.24, 1.0, 0.35]]
+## Broken stubs of its walls left standing, at its corners farthest out.
+const RUBBLE_STUBS := 4
+## Small broken pieces strewn over the heap (and four more a metre of the building's height).
+const RUBBLE_GRAVEL := 50
+
+## A building starting to come down (every side): its number, its middle on the ground and height.
+signal building_falls(id: int, centre: Vector3, height: float)
+## Its heap solid now (every side).
+signal heap_solid(id: int)
+
+## Every building that can fall, by its number (the CUSTOM0 its vertices carry, less one):
+## [footprint, height, first collision vertex, past its last, middle (x, z), collision chunk,
+## wall material].
+var falls: Array = []
+## Down (its number: true), and coming down (its number: [seconds in, the side it leans to]).
+var fallen := {}
+var _falling := {}
+var _fall_img: Image
+var _fall_tex: ImageTexture
+## All the buildings' collision triangles as built, and the bodies of those that can fall, one by
+## CHUNK square (rebuilt without a fallen one: a few hundred triangles, not the district's).
+var _solid_faces := PackedVector3Array()
+var _fall_bodies := {}
+var _fall_chunk := {}
+var _rubble := {}
+
+
+## Building `b` about to be built (its collision from `faces`' end): its number for the shelling,
+## or -1 if it cannot fall.
+func _open_fall(b: Dictionary, poly: PackedVector2Array, h: float, faces: PackedVector3Array, c: Vector2, mat: Material) -> int:
+	if String(b["kind"]) in FALL_KINDS_NOT or h < FALL_LEAST:
+		return -1
+	falls.append([poly, h, faces.size(), -1, c, Vector2i(floori(c.x / CHUNK), floori(c.y / CHUNK)), mat])
+	return falls.size() - 1
+
+
+## The last building's collision ends here.
+func _close_fall(faces: PackedVector3Array) -> void:
+	if not falls.is_empty() and int(falls[falls.size() - 1][3]) < 0:
+		falls[falls.size() - 1][3] = faces.size()
+
+
+static func _has_fall_tags(arrays: Array) -> bool:
+	return arrays.size() > Mesh.ARRAY_CUSTOM0 and arrays[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and not (arrays[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).is_empty()
+
+
+## The buildings' collision: what cannot fall in one body, the rest one body a CHUNK square.
+func _solid_buildings(faces: PackedVector3Array) -> void:
+	_solid_faces = faces
+	var fixed := PackedVector3Array()
+	var from := 0
+	for id in falls.size():
+		var f: Array = falls[id]
+		fixed.append_array(faces.slice(from, int(f[2])))
+		from = int(f[3])
+		var key: Vector2i = f[5]
+		if not _fall_chunk.has(key):
+			_fall_chunk[key] = []
+		(_fall_chunk[key] as Array).append(id)
+	fixed.append_array(faces.slice(from))
+	_solid_body(fixed)
+	for key: Vector2i in _fall_chunk:
+		_fall_bodies[key] = _solid_body(_chunk_faces(key))
+
+
+func _solid_body(f: PackedVector3Array) -> CollisionShape3D:
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(f)
+	# Solid from both sides: a wall or roof wound the other way must still stop people and rays.
+	trimesh.backface_collision = true
+	shape.shape = trimesh
+	shape.disabled = f.is_empty()
+	body.add_child(shape)
+	return shape
+
+
+## The standing buildings' triangles in chunk `key`.
+func _chunk_faces(key: Vector2i) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for id: int in _fall_chunk[key]:
+		if not fallen.has(id) and not _falling.has(id):
+			out.append_array(_solid_faces.slice(int(falls[id][2]), int(falls[id][3])))
+	return out
+
+
+## Every side: building `id` starts to come down, leaning towards `lean` (radians), `already`
+## seconds in (a late joiner's view of one down before: FALL_SECS or more). Its walls stop
+## nothing from the first moment (whoever was on its roof comes down with it); its heap is solid
+## once it lies there.
+func collapse(id: int, lean: float, already := 0.0) -> void:
+	if id < 0 or id >= falls.size() or fallen.has(id) or _falling.has(id):
+		return
+	var f: Array = falls[id]
+	_falling[id] = [already, lean]
+	var key: Vector2i = f[5]
+	var body: CollisionShape3D = _fall_bodies.get(key)
+	if body:
+		var left := _chunk_faces(key)
+		(body.shape as ConcavePolygonShape3D).set_faces(left)
+		body.disabled = left.is_empty()
+	# (What it hid is seen now: its chunk's occluder goes.)
+	var occ := get_node_or_null("Occluder_%d_%d" % [key.x, key.y])
+	if occ:
+		occ.queue_free()
+	if not server_only:
+		_fall_box(id)
+		_fall_texel(id, maxf(already / FALL_SECS, 0.001), lean)
+		_fall_tex.update(_fall_img)
+		_rubble_heap(id)
+		_hide_props_on(id)
+	building_falls.emit(id, Vector3(f[4].x, 0.0, f[4].y), float(f[1]))
+	if already >= FALL_SECS:
+		_falls_step(0.0)
+
+
+## The buildings coming down, a frame on.
+func _falls_step(dt: float) -> void:
+	for id: int in _falling.keys():
+		var st: Array = _falling[id]
+		st[0] = float(st[0]) + dt
+		var p := minf(float(st[0]) / FALL_SECS, 1.0)
+		if not server_only:
+			_fall_texel(id, maxf(p, 0.001), float(st[1]))
+			var heap: Node3D = _rubble.get(id)
+			if heap:
+				# (The heap rises as the walls come down into it: it starts as they reach the ground.)
+				heap.scale = Vector3(1.0, maxf(smoothstep(0.25, 1.0, p), 0.01), 1.0)
+		if p >= 1.0:
+			_falling.erase(id)
+			fallen[id] = true
+			_rubble_solid(id)
+	if _fall_tex:
+		_fall_tex.update(_fall_img)
+
+
+## collapse_box grown round building `id` (and the way it may lean: its height a little).
+var _fall_rect := Rect2()
+func _fall_box(id: int) -> void:
+	var poly: PackedVector2Array = falls[id][0]
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		r = r.expand(p)
+	r = r.grow(float(falls[id][1]) * 0.2 + 2.0)
+	_fall_rect = r if _fall_rect.size == Vector2.ZERO else _fall_rect.merge(r)
+	RenderingServer.global_shader_parameter_set("collapse_box", Vector4(_fall_rect.position.x, _fall_rect.position.y, _fall_rect.end.x, _fall_rect.end.y))
+
+
+func _fall_texel(id: int, p: float, lean: float) -> void:
+	if _fall_img == null:
+		_fall_img = Image.create(FALL_TEX_W, maxi(1, ceili(float(falls.size()) / FALL_TEX_W)), false, Image.FORMAT_RGBAF)
+		_fall_tex = ImageTexture.create_from_image(_fall_img)
+		RenderingServer.global_shader_parameter_set("collapse_tex", _fall_tex)
+		RenderingServer.global_shader_parameter_set("collapse_on", 1.0)
+	_fall_img.set_pixel(id % FALL_TEX_W, id / FALL_TEX_W, Color(p, 0.0, float(falls[id][1]), lean))
+
+
+## Building `id`'s footprint as rings out from its middle: [middle, points along its edges about
+## every 2.5 m].
+func _rubble_ring(id: int) -> Array:
+	var poly: PackedVector2Array = falls[id][0]
+	var c: Vector2 = falls[id][4]
+	var ring := PackedVector2Array()
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 2.5))
+		for k in n:
+			ring.append(a.lerp(b, float(k) / n))
+	return [c, ring]
+
+
+## The heap a building leaves: a low mound over its footprint spilling into the street, lumpy,
+## its broken walls strewn on it, in the building's own wall material (its shader works in the
+## world's coordinates: the same plaster, broken). Grows as the walls come down (_falls_step).
+func _rubble_heap(id: int) -> void:
+	var h: float = falls[id][1]
+	var top := clampf(h * RUBBLE_SHARE, RUBBLE_LEAST, RUBBLE_MOST)
+	var rr := _rubble_ring(id)
+	var c: Vector2 = rr[0]
+	var ring: PackedVector2Array = rr[1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id * 7919 + 17
+	# The heap's ground (broken stone and grit, RUBBLE_GROUND) and its pieces (the building's own walls).
+	var ground := SurfaceTool.new()
+	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (Greyer and darker than the standing walls: broken, dusty.)
+	st.set_color(Color(0.74, 0.71, 0.67, 0.0))
+	# Rings from the spill at the ground past the walls to the crown, each point pushed in or out
+	# and raised or lowered of its own: a lumpy heap, not a dune.
+	var rings: Array = []
+	for r: Array in RUBBLE_RINGS:
+		var pts := PackedVector3Array()
+		for p: Vector2 in ring:
+			var out := (p - c)
+			var reach := float(r[0]) * (1.0 + rng.randf_range(-0.12, 0.12))
+			var at := c + out * reach + (out.normalized() * RUBBLE_SPILL * rng.randf_range(0.5, 1.3) if r[0] == 1.0 else Vector2.ZERO)
+			var y := top * float(r[1]) * (1.0 + rng.randf_range(-float(r[2]), float(r[2])))
+			pts.append(Vector3(at.x, y if r[1] > 0.0 else -0.05, at.y))
+		rings.append(pts)
+	var crown := Vector3(c.x, top * 0.9, c.y)
+	for k in rings.size() - 1:
+		var lo: PackedVector3Array = rings[k]
+		var hi: PackedVector3Array = rings[k + 1]
+		for i in lo.size():
+			var j := (i + 1) % lo.size()
+			var out := (lo[i] + lo[j]) * 0.5 - Vector3(c.x, 0.0, c.y)
+			out = Vector3(out.x, (out.length() * 0.6), out.z)
+			_rubble_tri(ground, lo[i], lo[j], hi[j], out)
+			_rubble_tri(ground, lo[i], hi[j], hi[i], out)
+	var last: PackedVector3Array = rings[rings.size() - 1]
+	for i in last.size():
+		_rubble_tri(ground, last[i], last[(i + 1) % last.size()], crown)
+	# What is left of its walls: a broken stub at each of its corners (up to RUBBLE_STUBS), the
+	# wall's own thickness, standing out of the heap to a jagged height.
+	var poly: PackedVector2Array = falls[id][0]
+	var corners := range(poly.size())
+	corners.sort_custom(func(a: int, b: int) -> bool: return (poly[a] - c).length() > (poly[b] - c).length())
+	for n in mini(RUBBLE_STUBS, corners.size()):
+		var i: int = corners[n]
+		var a := poly[i]
+		for side: int in [-1, 1]:
+			var b := poly[(i + side + poly.size()) % poly.size()]
+			var along := (b - a).normalized()
+			var len := minf(a.distance_to(b) * 0.6, rng.randf_range(2.0, 5.0))
+			var tall := minf(h * 0.5, rng.randf_range(top * 0.7, top + 1.8))
+			var basis := Basis(Vector3.UP, -Vector2(along.x, along.y).angle()).rotated(Vector3(along.x, 0.0, along.y), rng.randf_range(-0.1, 0.1))
+			var inward := (c - a).normalized() * 0.18
+			# (Broken off in steps, highest at the corner: three pieces, each shorter and lower.)
+			var from_a := 0.0
+			for step in 3:
+				var piece: float = len * [0.45, 0.33, 0.22][step]
+				var up: float = tall * [1.0, rng.randf_range(0.55, 0.8), rng.randf_range(0.25, 0.5)][step]
+				var mid: Vector2 = a + along * (from_a + piece * 0.5) + inward
+				_rubble_box(st, Transform3D(basis, Vector3(mid.x, up * 0.5 - 0.2, mid.y)), Vector3(piece, up, 0.32))
+				from_a += piece
+	# The broken floors and walls: slabs and blocks lying about on the heap and round it, tilted,
+	# some on end.
+	var chunks := rng.randi_range(RUBBLE_CHUNKS[0], RUBBLE_CHUNKS[1]) + int(h * 1.5)
+	for n in chunks:
+		var p: Vector2 = ring[rng.randi() % ring.size()]
+		var share := rng.randf_range(0.05, 1.15)
+		var at2 := c + (p - c) * share
+		var y := _rubble_height(top, share)
+		var slab := rng.randf() < 0.4
+		var size := Vector3(rng.randf_range(1.5, 3.5), rng.randf_range(0.2, 0.35), rng.randf_range(1.0, 2.5)) if slab \
+			else Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.3, 1.0), rng.randf_range(0.4, 1.4))
+		var tilt := 0.9 if slab else 0.6
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt)))
+		_rubble_box(st, Transform3D(basis, Vector3(at2.x, y + size.y * 0.15, at2.y)), size)
+	# Broken stone and plaster all over it: the heap's surface rough at a step's scale.
+	for n in RUBBLE_GRAVEL + int(h * 4.0):
+		var p: Vector2 = ring[rng.randi() % ring.size()]
+		var share := sqrt(rng.randf()) * 1.05
+		var at3 := c + (p - c) * share
+		var size := Vector3(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.45), rng.randf_range(0.2, 0.7))
+		_rubble_box(st, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7))), Vector3(at3.x, _rubble_height(top, share), at3.y)), size)
+	ground.generate_normals()
+	st.generate_normals()
+	var mesh := ground.commit()
+	mesh.surface_set_material(0, _rubble_ground(falls[id][6]))
+	st.commit(mesh)
+	mesh.surface_set_material(1, falls[id][6] if falls[id][6] != null else _rubble_material())
+	var mi := MeshInstance3D.new()
+	mi.name = "Rubble_%d" % id
+	mi.mesh = mesh
+	mi.scale = Vector3(1.0, 0.01, 1.0)
+	add_child(mi)
+	_rubble[id] = mi
+
+
+func _rubble_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward := Vector3.UP) -> void:
+	# (Wound to face up and out: Godot draws the clockwise side.)
+	if (b - a).cross(c - a).dot(outward) > 0.0:
+		var t := b
+		b = c
+		c = t
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+
+func _rubble_box(st: SurfaceTool, t: Transform3D, size: Vector3) -> void:
+	var h := size * 0.5
+	var corners: Array[Vector3] = []
+	for k in 8:
+		corners.append(t * Vector3(h.x * (1 if k & 1 else -1), h.y * (1 if k & 2 else -1), h.z * (1 if k & 4 else -1)))
+	for q: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		var mid: Vector3 = (corners[q[0]] + corners[q[2]]) * 0.5
+		var out: Vector3 = mid - t.origin
+		_rubble_tri(st, corners[q[0]], corners[q[1]], corners[q[2]], out)
+		_rubble_tri(st, corners[q[0]], corners[q[2]], corners[q[3]], out)
+
+
+## The heap's ground: broken stone and grit (Poly Haven's dry_riverbed_rock, CC0) in the colour of
+## the walls it came from (by the wall material: one a district's few wall materials).
+const RUBBLE_GROUND := "dry_riverbed_rock"
+var _rubble_grounds := {}
+func _rubble_ground(wall: Material) -> Material:
+	var key := wall.get_instance_id() if wall else 0
+	if not _rubble_grounds.has(key):
+		var mean := _wall_mean(wall) if wall else Color(0.62, 0.56, 0.48)
+		var lum := maxf(mean.get_luminance(), 0.05)
+		# (The rocks' own grey warmed a little towards the walls' colour: half its hue, no more.)
+		var hue := Color(mean.r / lum, mean.g / lum, mean.b / lum)
+		var tint := Color.WHITE.lerp(hue, 0.15)
+		_rubble_grounds[key] = MapKit.ground(RUBBLE_GROUND, 2.4, "1k", tint, 0.15, 0.25, Color(0.3, 0.27, 0.24), 0.6)
+	return _rubble_grounds[key]
+
+
+var _rubble_mat: StandardMaterial3D
+func _rubble_material() -> StandardMaterial3D:
+	if _rubble_mat == null:
+		_rubble_mat = StandardMaterial3D.new()
+		_rubble_mat.albedo_color = Color(0.62, 0.56, 0.48)
+		_rubble_mat.roughness = 0.95
+	return _rubble_mat
+
+
+## The heap's height `share` of the way out from its middle (0) to its walls (1), as RUBBLE_RINGS.
+static func _rubble_height(top: float, share: float) -> float:
+	var prev: Array = [0.0, 1.0]
+	for k in range(RUBBLE_RINGS.size() - 1, -1, -1):
+		var r: Array = RUBBLE_RINGS[k]
+		if share <= float(r[0]):
+			return top * lerpf(float(prev[1]), float(r[1]), inverse_lerp(float(prev[0]), float(r[0]), share))
+		prev = r
+	return 0.0
+
+
+## The heap solid once it lies there (people climb it, take cover behind it): one convex shape
+## over its footprint and crown (a little under the drawn heap, so nobody floats on its lumps).
+func _rubble_solid(id: int) -> void:
+	var h: float = falls[id][1]
+	var top := clampf(h * RUBBLE_SHARE, RUBBLE_LEAST, RUBBLE_MOST) * 0.9
+	var rr := _rubble_ring(id)
+	var c: Vector2 = rr[0]
+	var pts := PackedVector3Array()
+	for p: Vector2 in rr[1]:
+		var out: Vector2 = p - c
+		var spill: Vector2 = c + out + out.normalized() * RUBBLE_SPILL * 0.6
+		pts.append(Vector3(spill.x, 0.0, spill.y))
+		var shoulder: Vector2 = c + out * 0.72
+		pts.append(Vector3(shoulder.x, top * 0.62, shoulder.y))
+	pts.append(Vector3(c.x, top, c.y))
+	var body := StaticBody3D.new()
+	body.name = "RubbleBody_%d" % id
+	body.set_meta("surface", 2)
+	var shape := CollisionShape3D.new()
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = pts
+	shape.shape = hull
+	body.add_child(shape)
+	add_child(body)
+	heap_solid.emit(id)
+
+
+## What stood on and against building `id` (the water tanks and dishes on its roof, the air
+## conditioners on its walls, its shops' shutters and boards: instances of the district's
+## multimeshes) goes with it: [multimesh, instance, its transform] kept to put back.
+var _props_hidden: Array = []
+func _hide_props_on(id: int) -> void:
+	var poly: PackedVector2Array = falls[id][0]
+	var grown := Geometry2D.offset_polygon(poly, 0.8)
+	var around: PackedVector2Array = grown[0] if not grown.is_empty() else poly
+	var box := Rect2(around[0], Vector2.ZERO)
+	for q in around:
+		box = box.expand(q)
+	for node in find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := node as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		if mm == null or mm.instance_count == 0 or not mmi.visible:
+			continue
+		var aabb := mmi.global_transform * mmi.get_aabb()
+		if not Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z).intersects(box):
+			continue
+		var to_local := mmi.global_transform
+		for i in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
+			var t := mm.get_instance_transform(i)
+			var w := to_local * t.origin
+			if w.y < 0.4 or not box.has_point(Vector2(w.x, w.z)) or not Geometry2D.is_point_in_polygon(Vector2(w.x, w.z), around):
+				continue
+			_props_hidden.append([mm, i, t])
+			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
+
+
+## A new round: every building stands again.
+func raise_all() -> void:
+	for h: Array in _props_hidden:
+		if is_instance_valid(h[0]):
+			(h[0] as MultiMesh).set_instance_transform(int(h[1]), h[2])
+	_props_hidden.clear()
+	if fallen.is_empty() and _falling.is_empty():
+		return
+	var keys := {}
+	for id: int in fallen.keys() + _falling.keys():
+		keys[falls[id][5]] = true
+		var heap: Node = _rubble.get(id)
+		if heap:
+			heap.queue_free()
+		var body := get_node_or_null("RubbleBody_%d" % id)
+		if body:
+			body.queue_free()
+		if _fall_img:
+			_fall_img.set_pixel(id % FALL_TEX_W, id / FALL_TEX_W, Color(0, 0, 0, 0))
+	fallen.clear()
+	_falling.clear()
+	_rubble.clear()
+	_fall_rect = Rect2()
+	if not server_only:
+		RenderingServer.global_shader_parameter_set("collapse_box", Vector4.ZERO)
+	for key: Vector2i in keys:
+		var left := _chunk_faces(key)
+		var shape: CollisionShape3D = _fall_bodies[key]
+		(shape.shape as ConcavePolygonShape3D).set_faces(left)
+		shape.disabled = left.is_empty()
+	if _fall_tex:
+		_fall_tex.update(_fall_img)
+
+
+## Whether `at` is inside building `id` (its footprint, a little past its walls, up to its roof).
+func inside_fall(id: int, at: Vector3) -> bool:
+	var grown := Geometry2D.offset_polygon(falls[id][0], 0.5)
+	return at.y < float(falls[id][1]) + 1.5 and not grown.is_empty() and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), grown[0])
+
+
+## The top of building `id`'s heap (m).
+func heap_top(id: int) -> float:
+	return clampf(float(falls[id][1]) * RUBBLE_SHARE, RUBBLE_LEAST, RUBBLE_MOST)
+
+
+## The building whose footprint holds `at` (x, z), or -1: one that can fall.
+func fall_at(at: Vector2) -> int:
+	var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for id: int in _fall_chunk.get(key + Vector2i(dx, dz), []):
+				if Geometry2D.is_point_in_polygon(at, falls[id][0]):
+					return id
+	return -1

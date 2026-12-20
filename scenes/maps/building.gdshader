@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/collapse.gdshaderinc"
 #include "res://scenes/maps/vcol.gdshaderinc"
 // Plastered walls of the old town. The texture is projected along the face's main axis (the
 // buildings are axis-aligned boxes, so one sample per map is enough, which keeps it cheap on
@@ -81,6 +82,7 @@ varying vec3 world_normal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += collapse_shift(world_pos, CUSTOM0.r) * mat3(MODEL_MATRIX);
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

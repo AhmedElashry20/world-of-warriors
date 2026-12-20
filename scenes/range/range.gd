@@ -282,6 +282,15 @@ const RED_FIRST := 75.0
 const RED_EVERY := 90.0
 const RED_RADIUS := 35.0
 const RED_SHELLS := 14
+## A red zone's shells bring down what they hit (CityMap.collapse): a building up to FALL_TALL
+## metres at the first shell on its roof, a taller one at the second; RED_FALLS_MOST a red zone.
+## Whoever is inside one as it comes down is hurt FALL_HURT (as a near shell: the red zone warned).
+const FALL_TALL := 12.0
+const RED_FALLS_MOST := 5
+const FALL_HURT := 70.0
+const RED_ON_BUILDINGS := 0.35
+var _red_falls := 0
+var _fall_hits := {}
 const RED_WARN := 8.0
 const RED_SPAN := 10.0
 const KC_LIMIT := 40
@@ -6028,13 +6037,22 @@ func _tick_red_zone(dt: float) -> void:
 
 
 func start_red_zone() -> void:
+	_red_falls = 0
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var c := zone.centre + Vector2.from_angle(rng.randf() * TAU) * zone.radius * 0.6 * sqrt(rng.randf())
 	var aims := PackedVector3Array()
 	var delays := PackedFloat32Array()
+	# (Some of the shells on the buildings in it: those that can fall, RED_ON_BUILDINGS of them.)
+	var roofs: Array = []
+	if map is CityMap:
+		for k in (map as CityMap).falls.size():
+			if ((map as CityMap).falls[k][4] as Vector2).distance_to(c) < RED_RADIUS:
+				roofs.append((map as CityMap).falls[k][4])
 	for i in RED_SHELLS:
 		var p := c + Vector2.from_angle(rng.randf() * TAU) * RED_RADIUS * sqrt(rng.randf())
+		if not roofs.is_empty() and rng.randf() < RED_ON_BUILDINGS:
+			p = roofs[rng.randi() % roofs.size()] + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
 		if map is CityMap and (map as CityMap).in_no_combat(Vector3(p.x, 0, p.y)):
 			continue
 		aims.append(Vector3(p.x, 0.0, p.y))
@@ -6100,6 +6118,8 @@ func _tick_shells(dt: float) -> void:
 		var hit := _grenade_ray(at + Vector3.UP * 40.0, at + Vector3.DOWN * 2.0)
 		if not hit.is_empty():
 			at = (hit["position"] as Vector3) + Vector3.UP * 0.1
+			if s[2] == ZONE_KILLER:
+				_shell_on_building(at)
 		_streak_blast = true
 		_blast(at, s[2])
 		_streak_blast = false
@@ -6244,6 +6264,11 @@ func _tick_zone(dt: float, started: int) -> void:
 	if match_mode != "op":
 		return
 	if started == TdmMatch.Phase.WARMUP:
+		_fall_hits.clear()
+		# (A new round: every building stands again.)
+		if map is CityMap and not ((map as CityMap).fallen.is_empty() and (map as CityMap)._falling.is_empty()):
+			_rpc_raise_all.rpc()
+			_raise_all()
 		zone = null
 		_airdrop_left = -1.0
 		_red_left = RED_FIRST
@@ -8439,6 +8464,11 @@ func _build_world() -> void:
 			district.landmark_index = WarCampaign.landmark_index(war_chapter)
 		district.build(map_name, is_server_only())
 		map = district
+		district.building_falls.connect(_on_building_falls)
+		district.heap_solid.connect(_on_heap_solid)
+		# (A client joining a round under way: the buildings already down, from the server.)
+		if mode == "client":
+			_rpc_ask_fallen.rpc_id(1)
 		# People in its streets, dressed as in that city, walking the street graph.
 		townsfolk = Townsfolk.new()
 		townsfolk.name = "Townsfolk"
@@ -9086,3 +9116,91 @@ func _show_case(dt: float) -> void:
 	# the banner and the minimap say you have it.
 	if carried and case_run.holder == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
 		_case_node.visible = false
+
+
+# --- The shelling's collapses ---------------------------------------------------
+
+## Server: a red zone's shell burst at `at` (on a roof, or on the ground): the building under it
+## comes down at its first or second (FALL_TALL), RED_FALLS_MOST a red zone.
+func _shell_on_building(at: Vector3) -> void:
+	var city := map as CityMap
+	if city == null or _red_falls >= RED_FALLS_MOST:
+		return
+	var id := city.fall_at(Vector2(at.x, at.z))
+	if id < 0 or at.y < 1.0:
+		return
+	_fall_hits[id] = int(_fall_hits.get(id, 0)) + 1
+	if int(_fall_hits[id]) >= (2 if float(city.falls[id][1]) > FALL_TALL else 1):
+		_red_falls += 1
+		bring_down(id)
+
+
+## Server: building `id` (CityMap.falls) brought down, every side seeing it fall; whoever is in it
+## hurt (FALL_HURT), and lifted onto its heap when it lies there.
+func bring_down(id: int) -> void:
+	var city := map as CityMap
+	if city == null or id < 0 or id >= city.falls.size() or city.fallen.has(id) or city._falling.has(id):
+		return
+	var lean := randf() * TAU
+	_rpc_collapse.rpc(id, lean, 0.0)
+	city.collapse(id, lean)
+	_fall_hits.erase(id)
+	print("[range:%s] building %d (%.0f m) brought down at %s" % [mode, id, float(city.falls[id][1]), city.falls[id][4]])
+	for pid in players:
+		var v: NetPlayer = players[pid]
+		if v.alive and city.inside_fall(id, v.global_position):
+			_damage(ZONE_KILLER, null, v, FALL_HURT, false, "")
+
+
+## Server: a building's heap is solid now: whoever stands in it is put on top of it.
+func _on_heap_solid(id: int) -> void:
+	var city := map as CityMap
+	if city == null or not multiplayer.is_server():
+		return
+	for pid in players:
+		var v: NetPlayer = players[pid]
+		if v.alive and city.inside_fall(id, v.global_position):
+			v.global_position.y = maxf(v.global_position.y, city.heap_top(id) + 0.3)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_collapse(id: int, lean: float, already: float) -> void:
+	var city := map as CityMap
+	if city:
+		city.collapse(id, lean, already)
+
+
+## Server: a client has built its map: the buildings already down (lying there) or coming down.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_ask_fallen() -> void:
+	var from := multiplayer.get_remote_sender_id()
+	var city := map as CityMap
+	if not multiplayer.is_server() or city == null or not _call_allowed(from):
+		return
+	for id: int in city.fallen:
+		_rpc_collapse.rpc_id(from, id, 0.0, CityMap.FALL_SECS)
+	for id: int in city._falling:
+		_rpc_collapse.rpc_id(from, id, float(city._falling[id][1]), float(city._falling[id][0]))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_raise_all() -> void:
+	_raise_all()
+
+
+func _raise_all() -> void:
+	if map is CityMap:
+		(map as CityMap).raise_all()
+
+
+## Every side: a building starts to come down: its dust and rumble (not for one seen already down).
+func _on_building_falls(id: int, centre: Vector3, height: float) -> void:
+	var city := map as CityMap
+	if city == null or not city._falling.has(id) or float(city._falling[id][0]) >= CityMap.FALL_SECS:
+		return
+	if _fx:
+		var poly: PackedVector2Array = city.falls[id][0]
+		var r := 0.0
+		for p in poly:
+			r = maxf(r, p.distance_to(Vector2(centre.x, centre.z)))
+		_fx.collapse_dust(centre, r, height)

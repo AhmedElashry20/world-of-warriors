@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/collapse.gdshaderinc"
 #include "res://scenes/maps/vcol.gdshaderinc"
 // The windows, doors, shutters and wooden bays on the walls (CityMap._facade). Their vertex colour's
 // alpha tells the part (CityMap.PART_*), the colour itself its stain or paint:
@@ -65,6 +66,7 @@ varying vec3 wnor;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += collapse_shift(wpos, CUSTOM0.r) * mat3(MODEL_MATRIX);
 	wnor = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://scenes/maps/vcol.gdshaderinc"
+#include "res://scenes/maps/collapse.gdshaderinc"
 // Windows with a light behind them: by day as the other window glass (vertex colour, glossy); at
 // night (`night` 1) a warm glow, dimmer towards the window's edges and brighter in a band where a
 // curtain is drawn back, each window as bright as its vertex alpha (one in four lit, at different
@@ -7,6 +8,10 @@ shader_type spatial;
 uniform float night = 0.0;
 uniform vec3 glow : source_color = vec3(1.0, 0.62, 0.3);
 uniform float energy = 1.1;
+
+void vertex() {
+	VERTEX += collapse_shift((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CUSTOM0.r) * mat3(MODEL_MATRIX);
+}
 
 void fragment() {
 	ALBEDO = vcol(COLOR.rgb);

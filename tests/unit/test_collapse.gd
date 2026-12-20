@@ -1,0 +1,69 @@
+extends TestCase
+## The shelling's collapses (CityMap.collapse): a building that falls stops nothing at once, its
+## neighbours still stand, its heap is solid when it lies there, and a new round raises it.
+
+
+func _square(at: Vector2, side: float) -> PackedVector2Array:
+	return PackedVector2Array([at, at + Vector2(side, 0), at + Vector2(side, side), at + Vector2(0, side)])
+
+
+## Three houses side by side in one chunk, a mosque beside them: built as the map builds them.
+func _street() -> CityMap:
+	var map := CityMap.new()
+	map.server_only = true
+	var faces := PackedVector3Array()
+	var kinds := ["house", "house", "mosque", "house"]
+	for k in kinds.size():
+		var poly := _square(Vector2(k * 12.0, 0.0), 10.0)
+		map._close_fall(faces)
+		var id := map._open_fall({"kind": kinds[k]}, poly, 9.0, faces, map._centroid(poly), null)
+		map._extrude(null, faces, poly, 0.0, 9.0, false)
+		if k == 2:
+			check_eq(id, -1, "a mosque never falls")
+	map._close_fall(faces)
+	map._solid_buildings(faces)
+	return map
+
+
+func test_a_fallen_building_stops_nothing_and_its_neighbours_stand() -> void:
+	var map := _street()
+	check_eq(map.falls.size(), 3, "three houses can fall")
+	var key: Vector2i = map.falls[1][5]
+	var before := map._chunk_faces(key).size()
+	map.collapse(1, 0.4)
+	var after := map._chunk_faces(key).size()
+	var own := int(map.falls[1][3]) - int(map.falls[1][2])
+	check(own > 0 and after == before - own, "its own triangles go at once (%d of %d, %d left)" % [own, before, after])
+	check_eq(map.fall_at(Vector2(17.0, 5.0)), 1, "the second house holds its middle")
+	check(map.inside_fall(1, Vector3(17.0, 0.5, 5.0)) and not map.inside_fall(1, Vector3(5.0, 0.5, 5.0)), "who is inside it, who is not")
+	map.collapse(1, 0.4)
+	check_eq(map._chunk_faces(key).size(), after, "brought down twice: once")
+	map.free()
+
+
+func test_its_heap_is_solid_when_it_lies_there_and_a_new_round_raises_it() -> void:
+	var map := _street()
+	var key: Vector2i = map.falls[0][5]
+	var standing := map._chunk_faces(key).size()
+	var solid := [-1]
+	map.heap_solid.connect(func(id: int) -> void: solid[0] = id)
+	map.collapse(0, 1.0)
+	map._falls_step(CityMap.FALL_SECS * 0.5)
+	check(map._falling.has(0) and not map.fallen.has(0) and solid[0] == -1, "half way down: still falling, no heap yet")
+	map._falls_step(CityMap.FALL_SECS)
+	check(map.fallen.has(0) and solid[0] == 0, "down: its heap solid")
+	check(map.get_node_or_null("RubbleBody_0") != null, "the heap's body is there")
+	map.raise_all()
+	check(map.fallen.is_empty() and map._chunk_faces(key).size() == standing, "a new round: it stands again, all its walls solid")
+	map.free()
+
+
+func test_the_heap_is_highest_in_its_middle() -> void:
+	var top := 4.0
+	var last := INF
+	for share: float in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2]:
+		var y := CityMap._rubble_height(top, share)
+		check(y <= last + 0.001, "lower further out (%.2f at %.1f)" % [y, share])
+		last = y
+	check_near(CityMap._rubble_height(top, 1.0), 0.0, "on the ground at its walls' line", 0.001)
+	check(CityMap._rubble_height(top, 0.3) > top * 0.9, "near its top in its middle")

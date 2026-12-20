@@ -398,6 +398,10 @@ func _run() -> void:
 			get_tree().quit(1)
 			return
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		# (WOW_SPOT_FALL=1: the building in the middle of the view brought down by the shelling
+		# (Range.bring_down), frames saved through its fall and after, with their counts.)
+		if OS.get_environment("WOW_SPOT_FALL") == "1":
+			await _shoot_fall(r, city, cam, v[0])
 		# (WOW_SPOT_MS=1: the view's render time, CPU and GPU, averaged over 20 frames: on this
 		# machine's software GL a relative number, for before / after on the same machine.)
 		if OS.get_environment("WOW_SPOT_MS") == "1":
@@ -835,3 +839,84 @@ func _place(city: CityMap, v: Array, focus: Vector2) -> Array:
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
+
+
+func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
+	# (The tallest that can fall 25 to 90 m off, within 20 degrees of the view's middle.)
+	var from := Vector2(cam.global_position.x, cam.global_position.z)
+	var ahead := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
+	var id := -1
+	for k in city.falls.size():
+		var c: Vector2 = city.falls[k][4]
+		var d := from.distance_to(c)
+		if d < 25.0 or d > 90.0 or absf(ahead.angle_to(c - from)) > deg_to_rad(20.0):
+			continue
+		if id < 0 or float(city.falls[k][1]) > float(city.falls[id][1]):
+			id = k
+	print("SPOT %s fall building=%d height=%.1f" % [view, id, float(city.falls[id][1]) if id >= 0 else 0.0])
+	if id < 0:
+		return
+	print("SPOT %s fall centre=%s from=%s" % [view, city.falls[id][4], from])
+	# (WOW_SPOT_FALL_NEAR=<m>: the tallest building within 150 m that a street point about that far
+	# from it sees whole (a ray from a player's eye at it meets its own wall first), the camera
+	# there looking at it.)
+	var near := float(OS.get_environment("WOW_SPOT_FALL_NEAR")) if OS.get_environment("WOW_SPOT_FALL_NEAR") != "" else 0.0
+	if near > 0.0:
+		var space := cam.get_world_3d().direct_space_state
+		var best := -1
+		var eye := Vector3.ZERO
+		for k in city.falls.size():
+			var c: Vector2 = city.falls[k][4]
+			if from.distance_to(c) > 150.0 or (best >= 0 and float(city.falls[k][1]) <= float(city.falls[best][1])):
+				continue
+			var grown := Geometry2D.offset_polygon(city.falls[k][0], 0.6)
+			if grown.is_empty():
+				continue
+			for w: Vector3 in city.waypoints:
+				var d := Vector2(w.x, w.z).distance_to(c)
+				if d < near * 0.8 or d > near * 1.25:
+					continue
+				var e := Vector3(w.x, 1.7, w.z)
+				var q := PhysicsRayQueryParameters3D.create(e, Vector3(c.x, float(city.falls[k][1]) * 0.5, c.y))
+				var hit := space.intersect_ray(q)
+				if not hit.is_empty() and Geometry2D.is_point_in_polygon(Vector2(hit["position"].x, hit["position"].z), grown[0]):
+					best = k
+					eye = e
+					break
+		if best >= 0:
+			id = best
+			var c2: Vector2 = city.falls[id][4]
+			cam.global_position = eye
+			cam.look_at(Vector3(c2.x, float(city.falls[id][1]) * 0.4, c2.y))
+		print("SPOT %s fall seen building=%d height=%.1f eye=%s" % [view, id, float(city.falls[id][1]), eye])
+		var settle := 0.0
+		while settle < 1.5:
+			cam.current = true
+			await get_tree().process_frame
+			settle += get_process_delta_time()
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("%s_%s_fall_00.png" % [_tag, view]))
+	var tagged := 0
+	for mi in city.find_children("*", "MeshInstance3D", false, false):
+		var m := (mi as MeshInstance3D).mesh
+		if m is ArrayMesh and m.get_surface_count() > 0 and ((m as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0:
+			tagged += 1
+	print("SPOT %s fall tagged meshes=%d" % [view, tagged])
+	if OS.get_environment("WOW_SPOT_FALL_ALL") == "1":
+		for k in city.falls.size():
+			if from.distance_to(city.falls[k][4]) < 120.0:
+				city.collapse(k, 0.7)
+	elif r.has_method("bring_down"):
+		r.call("bring_down", id)
+	else:
+		city.collapse(id, 0.7)
+	var shown := 0.0
+	for at: float in [0.4, 1.2, 2.0, 2.8, 3.6, 4.6, 7.0]:
+		while shown < at:
+			cam.current = true
+			await get_tree().process_frame
+			shown += get_process_delta_time()
+		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(_dir.path_join("%s_%s_fall_%02d.png" % [_tag, view, int(at * 10.0)]))
+		print("SPOT %s fall t=%.1f draw_calls=%d primitives=%d" % [view, at, dc, pr])

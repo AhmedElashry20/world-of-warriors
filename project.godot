@@ -52,6 +52,18 @@ occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+collapse_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+collapse_on={
+"type": "float",
+"value": 0.0
+}
+collapse_tex={
+"type": "sampler2D",
+"value": ""
+}
 contact_map={
 "type": "sampler2D",
 "value": ""

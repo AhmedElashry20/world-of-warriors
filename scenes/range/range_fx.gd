@@ -2072,3 +2072,42 @@ func _hole_material() -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 1.0
 	return m
+
+
+## A building coming down (CityMap.collapse): a deep rumble and crack, the dust it throws out
+## rolling along the street all round, a column rising over it and drifting with the wind, grit
+## raining. `radius`: its footprint's (m), `height` its own. Two sets made once and reused.
+var _collapses: Array = []
+var _collapse_i := 0
+func collapse_dust(at: Vector3, radius: float, height: float) -> void:
+	if _collapses.is_empty():
+		for n in 2:
+			var set := [
+				# The cloud rolling out along the ground, past the heap into the street.
+				_make_burst(22, 9.0, Color(0.72, 0.64, 0.54, 0.85), Color(0.7, 0.64, 0.56, 0.0), 5.0, 11.0, 9.0, 0.0, false, 1.0, 0.3),
+				# The column over it, rising slowly and drifting.
+				_make_burst(18, 11.0, Color(0.66, 0.6, 0.52, 0.8), Color(0.62, 0.58, 0.52, 0.0), 1.0, 3.5, 12.0, 0.7, false, 0.0, 0.35),
+				# Grit and small pieces falling back.
+				_make_burst(40, 2.2, Color(0.4, 0.36, 0.32, 1.0), Color(0.36, 0.32, 0.28, 0.6), 4.0, 9.0, 0.35, -9.0, false, 0.0, 1.0),
+			]
+			for p: CPUParticles3D in set:
+				add_child(p)
+			_collapses.append(set)
+	var set: Array = _collapses[_collapse_i]
+	_collapse_i = (_collapse_i + 1) % _collapses.size()
+	var r := clampf(radius, 3.0, 25.0)
+	for k in set.size():
+		var p: CPUParticles3D = set[k]
+		p.global_position = at + Vector3(0.0, [0.8, height * 0.4, height * 0.5][k], 0.0)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = r * [0.8, 0.6, 0.7][k]
+		full_size(p)
+		if k < 2:
+			p.gravity = Vector3(wind.x * WIND_PUSH, [0.0, 0.7][k], wind.z * WIND_PUSH)
+			var from := lit(Color(0.72, 0.64, 0.54), darkness)
+			p.color_ramp.set_color(0, Color(from, 0.0))
+			p.color_ramp.set_color(1, Color(from, 0.85))
+			p.color_ramp.set_color(2, Color(lit(Color(0.66, 0.6, 0.52), darkness), 0.0))
+		_emit(p)
+	play_3d("explosion_far", at + Vector3(0.0, height * 0.5, 0.0), 8.0, 0.04, 0.5)
+	played["collapse"] = played.get("collapse", 0) + 1
