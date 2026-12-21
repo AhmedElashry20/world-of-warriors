@@ -49,6 +49,7 @@ uniform float inside_light = 0.6;
 // A shop behind a bay of glass down to the pavement (a pane over 2 m tall) instead of a room:
 // shelves of goods along its back and sides, a dimmer ceiling. Set by the cities that want it
 // (Bur Dubai and Deira: their shop rows read as empty white houses open to the street, Dec 13).
+// (Between 0 and 1: the share of those shops that show goods.)
 uniform float shop_goods = 0.0;
 // A shop's glass lit by its own lamps over its shelves: at the rooms' dim inside_light the shop
 // fronts came out as black slabs down every Dubai street on the phone's renderer (Dec 14). The
@@ -217,6 +218,9 @@ void fragment() {
 		// (A shop's glass has no curtain.)
 		// (On the ground floor only: a tower's tall bands of glass are offices, not shops.)
 		float shop = step(0.5, shop_goods) * step(2.0, h) * step(wpos.y, SHOP_TOP);
+		// (Some kept as they were, curtained or bare, by their number: every shop open with the same
+		// shelves read as one street of one shop, QA, Dec 21.)
+		shop *= step(fract(id * 0.618 + 0.11), shop_goods);
 		on *= 1.0 - shop;
 		// (And the shop untinted: the modern cities' dark blue shop glass tinted their insides a
 		// dark teal, empty-looking from the street, the QA look review, Dec 21.)

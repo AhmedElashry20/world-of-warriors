@@ -4452,8 +4452,9 @@ func _openings_material() -> ShaderMaterial:
 		# (And everywhere else: the modern cities' shop glass showed bare dark rooms, empty shops
 		# down Olaya, Talaat Harb, Foch and Amman's streets, the QA look review, Dec 21. Ground
 		# floor panes over 2 m only, openings.gdshader.)
+		# (Three in four: the rest curtained or bare as before, for a street of different shops.)
 		else:
-			_openings.set_shader_parameter("shop_goods", 1.0)
+			_openings.set_shader_parameter("shop_goods", 0.75)
 	return _openings
 
 
