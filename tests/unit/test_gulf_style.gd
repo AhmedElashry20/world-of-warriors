@@ -211,13 +211,18 @@ func test_shops_and_gold_souk() -> void:
 
 
 func test_roof_coats() -> void:
-	# Bur Dubai's and Deira's roofs from the plane: light, mostly whitewash, not one brown.
+	# Bur Dubai's and Deira's roofs from the plane: light, mostly whitewash, not one brown (and not
+	# one cream either: some concrete and sheet among them, Dec 21).
 	var white := 0
 	for hh in 400:
 		var col: Color = GulfStyle_.roof_coat(hh * 97, hh % 4 == 0)
-		check(col.get_luminance() > 0.6, "a light roof (%s)" % col)
+		check(col.get_luminance() > 0.45, "a light roof (%s)" % col)
 		white += 1 if col == GulfStyle_.ROOF_WHITE else 0
 	check(white > 150 and white < 360, "mostly whitewashed, some not (%d of 400)" % white)
+	var grey := 0
+	for hh in 400:
+		grey += 1 if GulfStyle_.roof_coat(hh * 97, true) in [GulfStyle_.ROOF_CONCRETE, GulfStyle_.ROOF_SHEET] else 0
+	check(grey > 60, "bare concrete and sheet among the old houses' roofs too (%d of 400)" % grey)
 
 
 func test_wind_towers() -> void:

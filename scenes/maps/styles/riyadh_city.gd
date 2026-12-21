@@ -781,6 +781,14 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 	# (Riyadh too, Dec 16: Batha saw 19 of the 400 m squares, 19 draws for 7,000 triangles of roof.)
 	var chunk := GULF_ROOF_CHUNK
 	var gulf_style: Script = load("res://scenes/maps/styles/gulf.gd") if gulf else null
+	# (Their coats, not the sand over them, from the plane: GulfStyle.ROOF_SAND_SETTLE.)
+	# (And a neutral white plaster under the coats: grey_plaster_03 is beige, and every whitewashed
+	# and concrete roof came out the walls' cream, Dec 21.)
+	if gulf:
+		mat = MapKit.building(gulf_style.ROOF_PLASTER, 2.0, "1k")
+		if mat is ShaderMaterial:
+			mat = mat.duplicate()
+			(mat as ShaderMaterial).set_shader_parameter("sand_settle", gulf_style.ROOF_SAND_SETTLE)
 	for b: Dictionary in map.data["buildings"]:
 		var kind := String(b["kind"])
 		if kind in ["mosque", "fort", "roof", "worship"]:

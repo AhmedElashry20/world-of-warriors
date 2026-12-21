@@ -380,6 +380,10 @@ func _run() -> void:
 		if env and v[1] == "plane":
 			env.fog_density *= float(r.get("AIR_CLEAR"))
 			env.fog_height_density *= float(r.get("AIR_CLEAR"))
+			# (And the plane's own light, as range._clear_air sets it aboard: the shot had the ground's
+			# exposure and shade, brighter than anyone sees it from the plane, Dec 21.)
+			env.ambient_light_energy *= float(r.get("AIR_SHADE"))
+			env.tonemap_exposure *= float(r.get("AIR_EXPOSURE"))
 		# (WOW_SPOT_DOUBLE=<path part>: every shadow caster whose path holds it casts from both sides,
 		# to see which single-sided faces leave a shadow short; "all" for every one.)
 		var dbl := OS.get_environment("WOW_SPOT_DOUBLE")

@@ -40,6 +40,9 @@ uniform float chroma = 1.0;
 // grey cement and tar, darker than its yellow brick walls, and from the plane a city of brick roofs
 // read white (styles/baghdadi.gd).
 uniform vec3 roof_tint = vec3(1.0);
+// How much of the sand settles on the faces looking up (1: the patches as they are; Deira's
+// whitewashed and concrete roofs all came out the sand's orange from the plane, Dec 21).
+uniform float sand_settle = 1.0;
 // The same for a face the sun shines on (the sun's side of the wall keeps its warmth; `chroma` is
 // for faces turned from the sun, which only the sky and the pale ground light).
 uniform float chroma_sun = 1.0;
@@ -215,7 +218,7 @@ void fragment() {
 	float up = smoothstep(0.75, 0.95, world_normal.y);
 	col *= mix(vec3(1.0), roof_tint, up);
 	vec3 sand = texture(sand_tex, world_pos.xz / 2.5).rgb;
-	float settled = up * smoothstep(0.3, 0.7, noise) * 0.75;
+	float settled = up * smoothstep(0.3, 0.7, noise) * 0.75 * sand_settle;
 	col = mix(col, sand, settled);
 
 	// Normal maps are stored with two channels (compressed); the third is rebuilt here, as

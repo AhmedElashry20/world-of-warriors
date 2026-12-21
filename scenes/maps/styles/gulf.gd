@@ -518,10 +518,15 @@ static func paint(c: Vector2) -> Color:
 ## Najdi coats made the old town one brown slab): mostly whitewashed, the rest bare grey concrete,
 ## light bitumen sheet and now and then a sandy old one (_roof_tops then makes each a little
 ## lighter or darker than the next). `hh` is the building's hash, `old` an old house (more of the sandy and limed ones).
-const ROOF_WHITE := Color(1.0, 0.99, 0.96)
-const ROOF_CONCRETE := Color(0.84, 0.84, 0.82)
-const ROOF_SHEET := Color(0.72, 0.72, 0.72)
-const ROOF_SAND := Color(0.95, 0.88, 0.76)
+const ROOF_WHITE := Color(0.78, 0.77, 0.75)
+const ROOF_CONCRETE := Color(0.62, 0.62, 0.6)
+const ROOF_SHEET := Color(0.5, 0.5, 0.5)
+const ROOF_SAND := Color(0.86, 0.78, 0.66)
+## How much sand settles on those roofs (building.gdshader sand_settle): the whole settled patch
+## made every coat the sand's orange from the plane, Dec 21.
+const ROOF_SAND_SETTLE := 0.25
+## The plaster under those coats (a neutral white; the walls' grey_plaster_03 is beige).
+const ROOF_PLASTER := "white_rough_plaster"
 ## The far roofs (the city round, CityMap._sky_prism): lifted this far from their walls' colour to
 ## ROOF_WHITE.
 const FAR_ROOF_LIFT := 0.55
@@ -531,7 +536,9 @@ static func roof_coat(hh: int, old: bool) -> Color:
 	var pick := posmod(hh / 13, 20)
 	var coat := ROOF_WHITE
 	if old:
-		coat = ROOF_SAND if pick < 7 else ROOF_WHITE
+		# (Sand, bare concrete and sheet among the whitewash on the old houses too: whitewash and sand
+		# alone came out one cream from the plane, Dec 21.)
+		coat = ROOF_SAND if pick < 5 else (ROOF_CONCRETE if pick < 9 else (ROOF_SHEET if pick < 11 else ROOF_WHITE))
 	elif pick < 5:
 		coat = ROOF_CONCRETE
 	elif pick < 7:
