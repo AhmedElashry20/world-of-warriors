@@ -376,7 +376,7 @@ func _run() -> void:
 		# (From the plane the air as a player in the plane sees it: Range._clear_air thins the
 		# fog there, and these shots' player stands on the ground.)
 		var env: Environment = r.get("_env")
-		var fog := [env.fog_density, env.fog_height_density] if env else []
+		var fog := [env.fog_density, env.fog_height_density, env.ambient_light_energy, env.tonemap_exposure] if env else []
 		if env and v[1] == "plane":
 			env.fog_density *= float(r.get("AIR_CLEAR"))
 			env.fog_height_density *= float(r.get("AIR_CLEAR"))
@@ -488,6 +488,8 @@ func _run() -> void:
 		if env:
 			env.fog_density = fog[0]
 			env.fog_height_density = fog[1]
+			env.ambient_light_energy = fog[2]
+			env.tonemap_exposure = fog[3]
 	print("SPOT done")
 	get_tree().quit()
 
