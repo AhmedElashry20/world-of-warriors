@@ -398,6 +398,11 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if t["splits"] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_blend_splits = level >= HIGH
+		# No pancaking: with the engine's 20 m, a tall building 50-60 m off toward the sun was flattened
+		# onto the shadow camera's near plane and its shadow stretched over the street, a dark block
+		# with a ruler-straight edge 10-28 m ahead where the true shadow ended at 15 m (the QA look
+		# review, Olaya, Damascus, Amman on Low, Dec 21: a ray toward the sun found nothing past 15 m).
+		sun.directional_shadow_pancake_size = 0.0
 		RenderingServer.directional_shadow_atlas_set_size(2048 if "atlas" in off else t["atlas"], true)
 		if "soft" in off:
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)

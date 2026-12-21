@@ -398,6 +398,38 @@ func _run() -> void:
 			get_tree().quit(1)
 			return
 		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		# (WOW_SPOT_CASTERS=1: the shadow casters drawn only from some way off, visibility_range_begin
+		# over 0, within 60 m: what the far shadow split draws that the near one does not.)
+		if OS.get_environment("WOW_SPOT_SUNRAY") == "1":
+			var sun: DirectionalLight3D = get_tree().root.find_children("*", "DirectionalLight3D", true, false)[0]
+			var to_sun: Vector3 = sun.global_transform.basis.z
+			var fwd: Vector3 = (-cam.global_transform.basis.z * Vector3(1, 0, 1)).normalized()
+			var right: Vector3 = fwd.cross(Vector3.UP)
+			print("SUNRAY to_sun %s elev %.1f" % [str(to_sun), rad_to_deg(asin(to_sun.y))])
+			var space: PhysicsDirectSpaceState3D = cam.get_world_3d().direct_space_state
+			for dd in [2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0]:
+				var line := ""
+				for lat in [-20.0, -15.0, -10.0, -5.0, 0.0, 5.0]:
+					var gp: Vector3 = cam.global_position * Vector3(1, 0, 1) + fwd * dd + right * lat + Vector3(0, 0.1, 0)
+					var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(gp, gp + to_sun * 300.0, 0xFFFFFFFF))
+					line += (" %5.0f" % (h["position"] as Vector3).distance_to(gp)) if not h.is_empty() else "     -"
+				print("SUNRAY d %.0f:%s" % [dd, line])
+		if OS.get_environment("WOW_SPOT_CASTERS") == "1":
+			var counts := {}
+			for g: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+				var gi := g as GeometryInstance3D
+				var aabb := gi.get_aabb()
+				var gc: Vector3 = gi.global_transform * aabb.get_center()
+				var off: String = OS.get_environment("WOW_SPOT_NOCAST")
+				if off != "" and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and str(gi.get_path()).contains(off):
+					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and gi.is_visible_in_tree() and (gi.visibility_range_begin > 0.0 or OS.get_environment("WOW_SPOT_CASTERS_ALL") == "1"):
+					var mesh: Mesh = (gi as MultiMeshInstance3D).multimesh.mesh if gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh else (gi.get("mesh") as Mesh)
+					var key := "%s %s begin %.0f end %.0f mesh %s size %s mat %s" % [gi.get_parent().name, "only" if gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else "", gi.visibility_range_begin, gi.visibility_range_end,
+						mesh.resource_name if mesh else "-", str(mesh.get_aabb().size.round()) if mesh else "-", str(gi.material_override.resource_path if gi.material_override else (mesh.surface_get_material(0).resource_name if mesh and mesh.get_surface_count() > 0 and mesh.surface_get_material(0) else "-"))]
+					counts[key] = int(counts.get(key, 0)) + 1
+			for k: String in counts:
+				print("CASTER %s x%d" % [k, counts[k]])
 		# (WOW_SPOT_FALL=1: the building in the middle of the view brought down by the shelling
 		# (Range.bring_down), frames saved through its fall and after, with their counts.)
 		if OS.get_environment("WOW_SPOT_FALL") == "1":
