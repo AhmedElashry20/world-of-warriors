@@ -24,9 +24,15 @@ const BENCH_EVERY := 30.0
 const SHADE_EVERY := 22.0
 const KIOSK_EVERY := 260.0
 
-const GRASS := [Color(0.25, 0.35, 0.15), Color(0.28, 0.38, 0.17), Color(0.23, 0.33, 0.14)]
+const GRASS := [Color(0.11, 0.18, 0.055), Color(0.13, 0.2, 0.065), Color(0.1, 0.16, 0.05)]
 ## Abu Dhabi's and Jeddah's promenades: pale pinkish pavers, a darker band every few metres.
-const PAVE := [Color(0.66, 0.52, 0.45), Color(0.52, 0.38, 0.33)]
+## (Dimmer than they were, 0.66 and 0.52 of red, and the lawn's greens with them: in the noon sun on
+## Low the promenade washed out to white and only its shadows showed its colour, salmon pink, and the
+## lawn a bright flat green; the textures now give the light and dark: corniche.gdshader.)
+const PAVE := [Color(0.46, 0.38, 0.3), Color(0.36, 0.28, 0.22)]
+const CORNICHE_SHADER := preload("res://scenes/maps/corniche.gdshader")
+const PAVERS := "res://assets/textures/PavingStones071/PavingStones071_diff_1k.jpg"
+const GRAIN := "res://assets/textures/dirt/dirt_diff_1k.jpg"
 const KERB := Color(0.86, 0.84, 0.8)
 const POLE := Color(0.82, 0.82, 0.8)
 const LANTERN := Color(0.96, 0.92, 0.78)
@@ -49,6 +55,10 @@ static func dress(map: Node3D) -> Dictionary:
 	map._index_streets()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Flat faces: smoothed, the lawn's and the promenade's normals leaned into their dropped edges,
+	# the lawn lit in big light and dark triangles and the promenade turned to the sun and washed out
+	# white (the QA look review on Low, Dec 21).
+	st.set_smooth_group(0xFFFFFFFF)
 	var palms: Array[Transform3D] = []
 	# (The water within LOOK of any corniche, cut up once: see STREET.wet_tiles.)
 	var line := PackedVector2Array()
@@ -101,11 +111,10 @@ static func dress(map: Node3D) -> Dictionary:
 	var spots: Dictionary = map.get_meta("walk_spots", {})
 	spots["corniche"] = walks
 	map.set_meta("walk_spots", spots)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.85
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = CORNICHE_SHADER
+	mat.set_shader_parameter("pavers", load(PAVERS))
+	mat.set_shader_parameter("grain", load(GRAIN))
 	st.generate_normals()
 	STREET._add(map, [[st.commit_to_arrays(), null, Vector2.ZERO]], "Corniche", mat, FAR, TILE)
 	if not palms.is_empty():
