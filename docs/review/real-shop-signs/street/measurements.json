@@ -64,5 +64,71 @@
     "time": "night",
     "fps": 1.665,
     "frame_ms": 600.552
+  },
+  {
+    "version": "before",
+    "frame_sha256": "bb518600e0e2f377f8b9b4b893552cc904d03fc62ac43991d3dd703ec8062ef7",
+    "bots": 30,
+    "camera": "(-30.95637, 1.900626, 26.51814)",
+    "draw_calls": 211,
+    "forward": "(0.71934, -0.0, -0.694658)",
+    "frames": 20,
+    "live_us": 6765111,
+    "map": "cairo_downtown",
+    "objects": 782,
+    "paused": true,
+    "players": 31,
+    "primitives": 589906,
+    "restored": [
+      211,
+      782,
+      589906
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 168,
+    "shops_off": [
+      209,
+      780,
+      589738
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night",
+    "fps": 2.956,
+    "frame_ms": 338.256
+  },
+  {
+    "version": "after",
+    "frame_sha256": "4e77d620d8795852fc1a40cf187adc8183a75c98b837e750e62da9d9a1f88bf8",
+    "bots": 30,
+    "camera": "(-30.95641, 1.900412, 26.51813)",
+    "draw_calls": 213,
+    "forward": "(0.719347, 0.000052, -0.694651)",
+    "frames": 20,
+    "live_us": 6190228,
+    "map": "cairo_downtown",
+    "objects": 785,
+    "paused": true,
+    "players": 31,
+    "primitives": 589767,
+    "restored": [
+      213,
+      785,
+      589767
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 168,
+    "shops_off": [
+      211,
+      783,
+      589599
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night",
+    "fps": 3.231,
+    "frame_ms": 309.511
   }
 ]

@@ -6,6 +6,8 @@
 |---|---|---:|---:|---:|---:|---:|---:|
 | البطحاء | قبل | 199 | 289268 | 2 | 380 | 319.33 | 3.13 |
 | البطحاء | بعد | 197 | 289268 | 2 | 380 | 600.55 | 1.67 |
+| مريت باشا | قبل | 211 | 589906 | 2 | 168 | 338.26 | 2.96 |
+| مريت باشا | بعد | 213 | 589767 | 2 | 168 | 309.51 | 3.23 |
 
 [إعادة القياس بدون اختبارات متزامنة](repeat.md)
 
@@ -25,6 +27,18 @@
 
 ~~~sh
 godot --path . --resolution 1280x720 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync -- --wow-host --wow-seed=0 --wow-bots=30 --wow-map=riyadh --wow-time=night --wow-gfx=0 --wow-draw-cost=street --wow-draw-at=449.8,11.18,-63.5 --wow-draw-base --wow-draw-pause --wow-draw-report=/tmp/riyadh-night-sample
+~~~
+
+## مريت باشا
+
+في اللقطتين فرق صغير في موضع الكاميرا يبلغ نحو ٠٫٢٢ مم وزاوية اتجاهها نحو ٠٫٠٠٣ درجة حسب القيم المسجلة. ظهر ٧٨٢ جسمًا قبل و٧٨٥ بعد. مع إخفاء المحلات بقي فرق الرسمتين في المشهد الكامل بين ٢٠٩ و٢١١. كلفة إظهار المحلات داخل كل تشغيل رسمتان و١٦٨ بدائية. التغيّر المعزول في طبقة المحلات +0 رسمة و+0 بدائية.
+
+| قبل | بعد |
+|---|---|
+| ![قبل مريت باشا](cairo_downtown_before.webp) | ![بعد مريت باشا](cairo_downtown_after.webp) |
+
+~~~sh
+godot --path . --resolution 1280x720 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync -- --wow-host --wow-seed=0 --wow-bots=30 --wow-map=cairo_downtown --wow-time=night --wow-gfx=0 --wow-draw-cost=street --wow-draw-at=-28.6,23.2,-46 --wow-draw-base --wow-draw-pause --wow-draw-report=/tmp/cairo_downtown-night-sample
 ~~~
 
 استخدم مجلدًا جديدًا لكل تشغيل. [مراجعة اللافتات](../README.md).
