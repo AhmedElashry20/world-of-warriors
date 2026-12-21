@@ -54,6 +54,8 @@ uniform float shop_goods = 0.0;
 // fronts came out as black slabs down every Dubai street on the phone's renderer (Dec 14). The
 // shelves full of goods do not read as an open house as the bare rooms did.
 uniform float shop_light = 1.4;
+// The height (m) under which a tall pane is a shop's.
+const float SHOP_TOP = 4.0;
 // The rooms' plaster (four, by the window's number) and floors.
 uniform vec3 wall_a : source_color = vec3(0.86, 0.8, 0.68);
 uniform vec3 wall_b : source_color = vec3(0.74, 0.8, 0.74);
@@ -127,7 +129,7 @@ vec3 shop_seen(float id, vec3 c, vec3 q, vec3 lo, vec3 hi, bool is_back, bool is
 	return g * (e < 0.06 || e > 0.94 ? 0.6 : 1.0);
 }
 
-vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec3 n) {
+vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec3 n, bool as_shop) {
 	vec3 p = vec3(u * w, v * h, 0.0);
 	vec3 r = vec3(dot(d, t), d.y, max(dot(d, -n), 0.001));
 	float sill = h > 2.0 ? 0.15 : 0.9;
@@ -177,7 +179,7 @@ vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec
 		c = wall * 0.85;
 		edge = min(min(q.y - lo.y, hi.y - q.y), hi.z - q.z);
 	}
-	if (shop_goods > 0.5 && h > 2.0) {
+	if (as_shop) {
 		c = shop_seen(id, c, q, lo, hi, k == tz, k == ty);
 	}
 	// Light from the window, falling off into the room; the corners darker.
@@ -213,10 +215,14 @@ void fragment() {
 		float w = clamp(UV2.x, 0.3, 12.0);
 		float h = clamp(UV2.y, 0.3, 8.0);
 		// (A shop's glass has no curtain.)
-		float shop = step(0.5, shop_goods) * step(2.0, h);
+		// (On the ground floor only: a tower's tall bands of glass are offices, not shops.)
+		float shop = step(0.5, shop_goods) * step(2.0, h) * step(wpos.y, SHOP_TOP);
 		on *= 1.0 - shop;
+		// (And the shop untinted: the modern cities' dark blue shop glass tinted their insides a
+		// dark teal, empty-looking from the street, the QA look review, Dec 21.)
+		tint = mix(tint, vec3(1.0), shop * 0.8);
 		vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
-		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n) * tint;
+		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n, shop > 0.5) * tint;
 		// Lit by the day through its own window; at night the lit ones are the glow's (lit_windows).
 		float day = 1.0 - night;
 		ALBEDO = mix(room * 0.4, cc * 0.6 * folds, on);

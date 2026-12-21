@@ -4449,7 +4449,10 @@ func _openings_material() -> ShaderMaterial:
 			_openings.set_shader_parameter("shop_goods", 1.0)
 		# (Baghdad's Al-Rasheed and Mutanabbi Street: shelves of goods behind the shops' glass, not
 		# bare rooms; BaghdadiStyle.raised_shutters.)
-		elif String(data.get("style", "")) == "baghdadi":
+		# (And everywhere else: the modern cities' shop glass showed bare dark rooms, empty shops
+		# down Olaya, Talaat Harb, Foch and Amman's streets, the QA look review, Dec 21. Ground
+		# floor panes over 2 m only, openings.gdshader.)
+		else:
 			_openings.set_shader_parameter("shop_goods", 1.0)
 	return _openings
 
