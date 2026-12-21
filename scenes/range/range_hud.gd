@@ -112,6 +112,9 @@ var _message: Label
 var _message_box: PanelContainer
 var _wound_box: PanelContainer
 var _message_t := 0.0
+## The notice is one said again and again while it holds (the server not answering): kept at full
+## between sayings, not faded in afresh each half second (it blinked: the QA pass, Dec 21).
+var _message_held := false
 var _place_t := -1.0
 var _credits: Label
 ## The map credits' size in the pause panel (px).
@@ -571,6 +574,7 @@ func _popup(text: String) -> void:
 func message(text: String, tone := "") -> void:
 	_message.text = text
 	_message_t = MESSAGE_TIME
+	_message_held = false
 	_tone_box(_message_box, tone)
 	_fit_note(_message)
 
@@ -1076,7 +1080,18 @@ func _process_timed(dt: float) -> void:
 	# Seconds with no word from the server: said plainly in red, with the count (only "weak" in grey
 	# small print at the corner until the connection timed out 20 s later; the QA pass, Dec 20).
 	if silent > session.LINE_LOST:
-		message(Loc.fmt("range.line_lost", {"s": floori(silent)}), "warn")
+		var said := Loc.fmt("range.line_lost", {"s": floori(silent)})
+		if _message_held and _message_t > 0.0:
+			_message.text = said
+			_message_t = MESSAGE_TIME - 0.5
+			_fit_note(_message)
+		else:
+			message(said, "warn")
+			_message_held = true
+	elif _message_held:
+		# The server heard again: the notice goes now, faded out, not 4 s later.
+		_message_held = false
+		_message_t = minf(_message_t, 0.5)
 	_info.text = "  ·  ".join(parts)
 
 
