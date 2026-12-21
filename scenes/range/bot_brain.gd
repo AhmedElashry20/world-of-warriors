@@ -1105,11 +1105,39 @@ func _follow_route() -> Vector3:
 	return Vector3.INF
 
 
+## A patrol goal it has no way to (the route only the goal itself, far off, a wall between: it
+## walked into the wall, chose another goal the same way, and stood 2.5 min in Cairo, the QA
+## FFA, Dec 21): up to PATROL_TRIES goals tried for one with a way or in plain walk; none, the
+## nearest patrol point in plain sight within PATROL_SEEN m.
+const PATROL_TRIES := 5
+const PATROL_SEEN := 40.0
 func _new_patrol_goal(patrol: PackedVector3Array, route: Callable) -> void:
 	if patrol.is_empty():
 		return
-	_goal = patrol[_rng.randi() % patrol.size()]
-	_route = route.call(body.global_position, _goal) if route.is_valid() else [_goal]
+	var me := body.global_position
+	for i in PATROL_TRIES:
+		_goal = patrol[_rng.randi() % patrol.size()]
+		_route = route.call(me, _goal) if route.is_valid() else [_goal]
+		if not route.is_valid() or not _clear.is_valid() or _route.size() > 1 or _walkable(me, _goal):
+			return
+	var eye := me + Vector3(0.0, 0.9, 0.0)
+	var best := Vector3.INF
+	var best_d := PATROL_SEEN
+	for q: Vector3 in patrol:
+		var d := q.distance_to(me)
+		if d > 3.0 and d < best_d and _clear.call(eye, q + Vector3(0.0, 0.9, 0.0)):
+			best = q
+			best_d = d
+	if best != Vector3.INF:
+		_goal = best
+		_route = [best]
+
+
+## Whether `to` is near enough or in plain sight to walk straight at.
+func _walkable(from: Vector3, to: Vector3) -> bool:
+	if Vector2(to.x - from.x, to.z - from.z).length() < STRAIGHT_WITHIN:
+		return true
+	return _clear.call(from + Vector3(0.0, 0.9, 0.0), to + Vector3(0.0, 0.9, 0.0))
 
 
 func _set_state(s: State) -> void:
