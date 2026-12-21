@@ -112,6 +112,9 @@ var _message: Label
 var _message_box: PanelContainer
 var _wound_box: PanelContainer
 var _message_t := 0.0
+## The notice is one said again and again while it holds (the server not answering): kept at full
+## between sayings, not faded in afresh each half second (it blinked: the QA pass, Dec 21).
+var _message_held := false
 var _place_t := -1.0
 var _credits: Label
 ## The map credits' size in the pause panel (px).
@@ -428,7 +431,7 @@ func _ready() -> void:
 		_popup(tr("range.kill_confirmed") if confirmed else tr("range.kill_denied")))
 	session.uav_started.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
-		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		var mine: int = tdm.team_of(session.my_id()) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs"), "good" if team == mine else "warn"))
 	session.falcon_released.connect(_on_falcon)
 	session.compass_found.connect(func() -> void: message(tr("range.compass_found"), "good"))
@@ -438,7 +441,7 @@ func _ready() -> void:
 		elif state == CaravanSim.State.ARRIVED:
 			message(tr("range.caravan_arrived")))
 	session.caravan_news.connect(func(kind: String, who: int) -> void:
-		var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+		var me: int = session.my_id()
 		if kind == "raided":
 			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)}), "good" if who == me else ""))
 	session.caravan_paid_here.connect(func(kind: String, xp: int) -> void:
@@ -450,7 +453,7 @@ func _ready() -> void:
 	session.mosque_closed.connect(func() -> void: message(tr("range.mosque_closed")))
 	session.mortar_called.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
-		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		var mine: int = tdm.team_of(session.my_id()) if tdm else -1
 		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs"), "good" if team == mine else "warn"))
 	session.primary_chosen.connect(_on_primary)
 	# Blinded by a stun grenade: white over everything (the pause panel stays above it).
@@ -571,6 +574,7 @@ func _popup(text: String) -> void:
 func message(text: String, tone := "") -> void:
 	_message.text = text
 	_message_t = MESSAGE_TIME
+	_message_held = false
 	_tone_box(_message_box, tone)
 	_fit_note(_message)
 
@@ -789,7 +793,7 @@ var _falcon_back := 0
 
 func _on_falcon(owner_id: int, team: int) -> void:
 	var tdm: TdmMatch = session.get("tdm")
-	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.my_id()
 	if owner_id == me:
 		_falcon_back = Time.get_ticks_msec() + int(FalconSim.COOLDOWN * 1000.0)
 		message(tr("range.falcon_out"), "good")
@@ -1070,8 +1074,24 @@ func _process_timed(dt: float) -> void:
 	if ping >= 0 and not Settings.ping_shown:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	# (The frame rate, frame time and draw calls are in their own box, HudPerf.)
-	if session.line_silent() > session.WEAK_LINE:
+	var silent: float = session.line_silent()
+	if silent > session.WEAK_LINE:
 		parts.insert(0, tr("range.weak_line"))
+	# Seconds with no word from the server: said plainly in red, with the count (only "weak" in grey
+	# small print at the corner until the connection timed out 20 s later; the QA pass, Dec 20).
+	if silent > session.LINE_LOST:
+		var said := Loc.fmt("range.line_lost", {"s": floori(silent)})
+		if _message_held and _message_t > 0.0:
+			_message.text = said
+			_message_t = MESSAGE_TIME - 0.5
+			_fit_note(_message)
+		else:
+			message(said, "warn")
+			_message_held = true
+	elif _message_held:
+		# The server heard again: the notice goes now, faded out, not 4 s later.
+		_message_held = false
+		_message_t = minf(_message_t, 0.5)
 	_info.text = "  ·  ".join(parts)
 
 

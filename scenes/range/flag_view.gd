@@ -16,7 +16,7 @@ func _process(_dt: float) -> void:
 		for i in 3:
 			_flags.append(_build(i))
 	var tdm: TdmMatch = session.get("tdm")
-	var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+	var mine: int = tdm.team_of(session.my_id()) if tdm else 0
 	for i in 3:
 		var node: Node3D = _flags[i]
 		var p := d.position(i)

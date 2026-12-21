@@ -688,7 +688,7 @@ func display_name(id: int) -> String:
 
 
 func _me() -> int:
-	return session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	return session.my_id()
 
 
 func _score_label(color: Color) -> Label:

@@ -382,6 +382,9 @@ var _air := 0.0
 ## Third person with the camera pulled in to the head by a wall behind: shown as first person
 ## (the own body hidden, the weapon in view) rather than from inside the head.
 var _tpp_close := false
+## The third-person camera stands where it wants to, pulled in by nothing (no wall within its reach):
+## its near clip can move out to TPP_NEAR.
+var _tpp_open := false
 var _last_pos := Vector3.ZERO
 ## The body's own ground motion seen (m/s, x and z), for the legs' turn (StrafeLegs).
 var _leg_pos := Vector3.ZERO
@@ -1230,6 +1233,22 @@ static func chute_down(vy: float, sink: float, below: float, gravity: float, dt:
 ## The eye's near clip plane (m), and the drop's: rising from DROP_NEAR_FROM metres over the ground
 ## to DROP_NEAR_MOST (depth precision for the ground's layers seen from high up).
 const NEAR := 0.03
+## Third person, the camera clear of walls (_tpp_open): 12 cm. With the eye's 3 cm, a 24-bit depth
+## buffer tells surfaces apart by about 2 cm at 100 m and the road paint and kerbs flickered against
+## the asphalt down a long street; at 12 cm, about 0.5 cm. (A wall it is pulled in against keeps
+## NEAR: the 12 cm plane's corners, about 0.2 m out, would cut it open: tools/tpp_wall_check.gd's NEAR
+## line, Damascus: 1 of 2514 clear views had anything within 0.2 m, 50 of 8256 in all.)
+const TPP_NEAR := 0.12
+
+
+## The camera's near clip: the drop's (drop_near) high up with no hands drawn; TPP_NEAR for a
+## third-person camera clear of walls (`tpp_clear`) with no hands drawn; else the eye's own NEAR.
+static func eye_near(dropping: bool, over_ground: float, hands: bool, tpp_clear: bool) -> float:
+	if hands:
+		return NEAR
+	if dropping:
+		return drop_near(over_ground)
+	return TPP_NEAR if tpp_clear else NEAR
 const DROP_NEAR_FROM := 50.0
 const DROP_NEAR_RATE := 0.0015
 const DROP_NEAR_MOST := 0.45
@@ -1742,9 +1761,9 @@ func _process_body(dt: float) -> void:
 	# the crossings and road edges flickered in stripes (the second developer's depth check, Dec 20:
 	# 30 cm brought them back). Back to 3 cm well before the ground, and while the hands are drawn.
 	if camera:
-		var near := NEAR
-		if (freefall or chute) and not (viewmodel != null and viewmodel.visible):
-			near = drop_near(height_over_ground())
+		var hands := viewmodel != null and viewmodel.visible
+		var in_drop := freefall or chute
+		var near := eye_near(in_drop, height_over_ground() if in_drop and not hands else 0.0, hands, _tpp > 0.5 and _tpp_open and not _tpp_close and in_vehicle == 0)
 		if not is_equal_approx(camera.near, near):
 			camera.near = near
 	if med_view:
@@ -1782,6 +1801,9 @@ func _process_body(dt: float) -> void:
 			_vm_holder.scale = Vector3(k, k, 1.0)
 		if _tpp > 0.0:
 			_place_tpp_camera()
+			# (Pulled in against a wall this frame: the eye's own near plane at once, not a frame late.)
+			if not _tpp_open and camera.near > NEAR and not (freefall or chute):
+				camera.near = NEAR
 		# At a technical's gun: behind the gunner's head along the aim, a little up and right, so
 		# the shots (from the eyes, along the aim) go where the cross is.
 		if at_mounted_gun():
@@ -2122,7 +2144,9 @@ func _physics_cb() -> void:
 ## Where the model is drawn relative to the body: between its last two steps (see
 ## _physics_process), by the time since the last tick.
 func _between_steps() -> Vector3:
-	if not is_local and (not multiplayer.has_multiplayer_peer() or not multiplayer.is_server()):
+	if not is_local and (not multiplayer.has_multiplayer_peer() \
+			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
+			or not multiplayer.is_server()):
 		return Vector3.ZERO
 	return _between_at(float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction())
 
@@ -2193,8 +2217,10 @@ func _place_tpp_camera() -> void:
 	var side := (swing * Vector3(TPP_OFFSET.x, TPP_OFFSET.y, 0.0) * far + Vector3.UP * tpp_lift(crouch)) * k
 	var back := swing * Vector3(0.0, 0.0, TPP_OFFSET.z) * far * k
 	if side.length() + back.length() < 0.01:
+		_tpp_open = false
 		return
 	var moved := tpp_place(get_world_3d().direct_space_state, eye, side, back, [get_rid()], house_at)
+	_tpp_open = moved.length() >= (side + back).length() - 0.05
 	# Neither room beside nor behind: the body would fill the view, so the first-person one; so too
 	# with the camera close behind the head and little to its side, the head in the middle of the
 	# screen (a little more room asked to go back, so it does not flick at the edge).

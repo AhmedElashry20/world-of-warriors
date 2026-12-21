@@ -357,7 +357,7 @@ func _start_card(m: StoryMission) -> void:
 func _show_end(m: StoryMission) -> void:
 	_banner.visible = false
 	_end_title.text = tr(m.title_key)
-	var me := session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var me: int = session.my_id()
 	var tdm: TdmMatch = session.get("tdm")
 	var st: Array = tdm.stats.get(me, [0, 0, 0]) if tdm else [0, 0, 0]
 	_end_stats.text = Loc.fmt("story.end_stats", {"time": "%d:%02d" % [int(_played) / 60, int(_played) % 60], "kills": st[0], "deaths": st[1]})

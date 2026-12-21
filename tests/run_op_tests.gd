@@ -246,6 +246,17 @@ func _run() -> void:
 		check(server._pickups.has(full_pid) and int(tester.loadout.get(field)) == limits[kind], "with %d already carried it stays on the ground" % limits[kind])
 		server._remove_pickup(full_pid)
 		server._rpc_pickup_remove.rpc(full_pid)
+	# A joiner hears of the same thing twice (the join list, then a broadcast while it loads): it is
+	# listed once, and once taken nothing of it is left for the drawing to trip on.
+	var twice_pid: int = server._next_pickup + 1000
+	var twice_at: Vector3 = tester.global_position + Vector3(40.0, 0.0, 0.0)
+	client._add_pickup(twice_pid, server.KIND_FRAG, 0, 0, twice_at, 0.0)
+	client._add_pickup(twice_pid, server.KIND_FRAG, 0, 0, twice_at, 0.0)
+	var twice_listed := (client._pickup_cells.get(client._pickup_cell(twice_at), []) as Array).count(twice_pid)
+	client._remove_pickup(twice_pid)
+	var twice_left := (client._pickup_cells.get(client._pickup_cell(twice_at), []) as Array).count(twice_pid)
+	client._draw_near_pickups()
+	check(twice_listed == 1 and twice_left == 0 and not client._pickups.has(twice_pid), "a thing heard of twice is listed once (%d) and gone when taken (%d left)" % [twice_listed, twice_left])
 	# PUBG's "nearby" list: two things underfoot, a long gun nearest and a vest a little further;
 	# the client lists both, nearest first, and asking for the vest gets the vest, not the gun.
 	server._damage(-1, null, tester, 10.0, false)

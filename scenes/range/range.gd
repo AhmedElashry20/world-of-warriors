@@ -882,6 +882,8 @@ func leave() -> void:
 ## A client: the line counts as weak once nothing has come from the server for this long (30 of
 ## its snapshots missed), and the HUD says so.
 const WEAK_LINE := 0.5
+## Seconds with no snapshot after which the player is told the server is not answering.
+const LINE_LOST := 4.0
 ## Physics ticks since the server's last snapshot.
 var _silent_ticks := 0
 
@@ -2519,6 +2521,16 @@ func _run_bots(dt: float) -> void:
 		if "bots" in Settings.perf_off:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
+		# Under the chute over a building: steered to the street nearest (a bot landing on a roof
+		# with no way down stayed there all match: 6 of 30 in Baghdad, QA Dec 20).
+		if brain.body.chute:
+			var to := _chute_street(brain.body)
+			if to != Vector3.INF:
+				var d := to - brain.body.global_position
+				f.yaw = atan2(-d.x, -d.z)
+				f.move = Vector2(0.0, -1.0)
+		elif brain.body.has_meta("chute_to"):
+			brain.body.remove_meta("chute_to")
 		# Aboard the plane: nothing but sitting (they jump at their point, see _tick_plane).
 		if brain.body.in_plane:
 			f = NetInput.new()
@@ -2628,7 +2640,7 @@ func _kit_visual(root: Node3D, kind: int, bit := 0) -> void:
 	if kind == KIND_TAG0 or kind == KIND_TAG1:
 		# A dog tag standing up, in the colour of the fallen's side as the viewer sees it (blue:
 		# a teammate's, to deny; red: an enemy's, to confirm), glowing so it is seen.
-		var mine := tdm.team_of(multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+		var mine := tdm.team_of(my_id()) if tdm else 0
 		var col := Color("5aa0d8") if kind - KIND_TAG0 == mine else Color("d0614b")
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -3121,9 +3133,27 @@ var _wind_now := Vector2.ZERO
 ## The wind the bodies feel now: the server's own, a client's as last heard with its state (for the
 ## dust and the cloth to blow the same way).
 func sim_wind() -> Vector2:
-	if multiplayer.is_server() or local_player == null:
+	if local_player == null or mp_live() and multiplayer.is_server():
 		return _wind_now
 	return local_player.wind
+
+
+## Whether this side's network is up (a client whose server has gone is not: asking it for an id
+## then logs an error each frame, QA Dec 20).
+func mp_live() -> bool:
+	return multiplayer.has_multiplayer_peer() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+
+## Whether this side runs the match: the server's answer while the line is up; once it is down
+## (a client whose server went, before the menu), by the side's mode (asking the closed connection
+## raised an engine error four times a frame over an operation's plane: the QA pass, Dec 20).
+func serving() -> bool:
+	return multiplayer.is_server() if mp_live() else mode != "client"
+
+
+## This side's peer id (1 offline, or once the network is down).
+func my_id() -> int:
+	return multiplayer.get_unique_id() if mp_live() else 1
 
 
 func _server_tick(dt: float) -> void:
@@ -4361,7 +4391,7 @@ func plane_door() -> float:
 func plane_seconds() -> float:
 	if plane.is_empty():
 		return 0.0
-	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	var now := float(_tick) / Engine.physics_ticks_per_second if serving() else _render_time + INTERP_DELAY
 	return now - float(int(plane[2])) / Engine.physics_ticks_per_second
 
 
@@ -4457,7 +4487,7 @@ func _show_plane() -> void:
 	# prediction, by the line's delay and the interpolation's): the jump would start metres in
 	# front of the door. So aboard, and for a few seconds after the jump, the plane is drawn by the
 	# rider's time, then eased back to the server's (where the others' jumps are seen).
-	if not multiplayer.is_server() and local_player:
+	if not serving() and local_player:
 		if local_player.in_plane:
 			_plane_lead = local_player.global_position - turn * NetPlayer.plane_spot(local_player.plane_run) - at
 			_plane_lead_t = PLANE_LEAD_KEEP
@@ -4467,7 +4497,7 @@ func _show_plane() -> void:
 	_plane_node.global_transform = Transform3D(turn, at)
 	(_plane_node as PlaneModel).open(plane_door())
 	# The local rider: the ramp down once the path starts (the client's own guess; the server's says).
-	if local_player and local_player.in_plane and not multiplayer.is_server():
+	if local_player and local_player.in_plane and not serving():
 		local_player.ramp_down = plane_seconds() >= 0.0
 	_show_hold()
 
@@ -4513,7 +4543,7 @@ func plane_share() -> float:
 func plane_position() -> Vector3:
 	if plane.is_empty():
 		return Vector3.INF
-	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	var now := float(_tick) / Engine.physics_ticks_per_second if serving() else _render_time + INTERP_DELAY
 	return (plane[0] as Vector3) + (plane[1] as Vector3) * (now - float(int(plane[2])) / Engine.physics_ticks_per_second)
 
 
@@ -4772,13 +4802,18 @@ func _draw_near_pickups() -> void:
 		return
 	var at := local_player.global_position
 	for pid: int in _pickups_drawn.keys():
-		var pk: Dictionary = _pickups[pid]
+		var pk: Dictionary = _pickups.get(pid, {})
+		if pk.is_empty():
+			_pickups_drawn.erase(pid)
+			continue
 		if _flat_distance(pk["pos"], at) > PICKUP_DRAWN + 20.0:
 			(pk["node"] as Node).queue_free()
 			pk["node"] = null
 			_pickups_drawn.erase(pid)
 	var built := 0
 	for pid: int in _pickups_near(at, PICKUP_DRAWN):
+		if not _pickups.has(pid):
+			continue
 		if _pickups[pid]["node"] == null and _flat_distance(_pickups[pid]["pos"], at) < PICKUP_DRAWN:
 			_draw_pickup(pid, false)
 			built += 1
@@ -4817,6 +4852,10 @@ func _pickups_near(at: Vector3, reach: float) -> Array:
 
 
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
+	# A joiner can hear of the same thing twice (the join list, then a broadcast while it loads):
+	# the second one takes the first's place, so the id is listed once.
+	if _pickups.has(pid):
+		_forget_pickup(pid)
 	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "yaw": yaw, "born": Time.get_ticks_msec(), "node": null}
 	# (Only near the player: the rest are drawn as they come near, see _draw_near_pickups.)
 	if not is_server_only() and local_player and _flat_distance(at, local_player.global_position) < PICKUP_DRAWN:
@@ -4831,13 +4870,20 @@ func _remove_pickup(pid: int) -> void:
 	var pk: Dictionary = _pickups.get(pid, {})
 	if not pk.is_empty() and not is_server_only():
 		_note_pick(pk["pos"])
+	_forget_pickup(pid)
+
+
+## Drops a thing from the lists and the world, with no pick-up mark.
+func _forget_pickup(pid: int) -> void:
+	var pk: Dictionary = _pickups.get(pid, {})
 	_pickups.erase(pid)
 	_pickups_drawn.erase(pid)
 	if not pk.is_empty():
 		var cell := _pickup_cell(pk["pos"])
-		(_pickup_cells[cell] as Array).erase(pid)
-		if (_pickup_cells[cell] as Array).is_empty():
-			_pickup_cells.erase(cell)
+		if _pickup_cells.has(cell):
+			(_pickup_cells[cell] as Array).erase(pid)
+			if (_pickup_cells[cell] as Array).is_empty():
+				_pickup_cells.erase(cell)
 	if pk.get("node"):
 		(pk["node"] as Node).queue_free()
 
@@ -6691,12 +6737,12 @@ func _award_on_results() -> void:
 			_challenge(id, "match_played")
 			if tdm.winner >= 0 and tdm.winner == tdm.team_of(id):
 				_challenge(id, "match_won")
-				if war_chapter > 0 and id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+				if war_chapter > 0 and id == my_id():
 					_war_won()
 				if match_mode == "op":
 					_challenge(id, "last_squad")
 			var txn := TdmMatch.match_txn(_match_session, tdm.round)
-			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
+			if id == my_id() and local_player:
 				_take_match_xp(xp, kills, txn)
 			else:
 				_rpc_match_xp.rpc_id(id, xp, kills, txn)
@@ -6873,7 +6919,7 @@ func _tick_tags() -> void:
 				earned[team] = 1
 				tdm.add_points(earned)
 			_rpc_tag.rpc(id, confirmed)
-			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+			if id == my_id():
 				tag_taken.emit(confirmed)
 			break
 
@@ -6988,7 +7034,7 @@ func _rpc_kill(killer: int, victim: int, head: bool, with: String) -> void:
 
 
 func _note_killer(killer: int, victim: int) -> void:
-	if victim == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if victim == my_id():
 		killed_by = killer if killer != ZONE_KILLER and killer != victim else 0
 		# A shell that just came down near: the mortar did it, not the killer's gun.
 		killed_by_mortar = false
@@ -8161,7 +8207,7 @@ func _heard(id: int, at: Vector3, kind: int, reach: float) -> void:
 	var me := local_player
 	if me == null or not me.alive or id == multiplayer.get_unique_id():
 		return
-	var mine := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	var mine := my_id()
 	if tdm and not tdm.enemies(mine, id):
 		return
 	var d := Vector2(at.x - me.global_position.x, at.z - me.global_position.z).length()
@@ -8832,7 +8878,7 @@ func _challenge(id: int, kind: String, extra := {}) -> void:
 	if id <= 0 or not players.has(id) or multiplayer.multiplayer_peer == null:
 		return
 	var ev := _challenge_event(id, kind, extra)
-	if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if id == my_id():
 		_take_challenge(ev)
 	else:
 		_rpc_challenge.rpc_id(id, ev)
@@ -8947,7 +8993,7 @@ func _rpc_bounty(kind: String, id: int, at: Vector3, by: int, left: float) -> vo
 		wanted_at = Vector3.INF
 	if _hud == null:
 		return
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var text := ""
 	match kind:
 		"new":
@@ -8973,7 +9019,7 @@ func _rpc_bounty(kind: String, id: int, at: Vector3, by: int, left: float) -> vo
 func _tension_state() -> Dictionary:
 	if tdm == null or story:
 		return {}
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var up := alive_per_team()
 	return {"playing": tdm.phase == TdmMatch.Phase.PLAYING, "wanted_me": wanted_id != 0 and wanted_id == me,
 		"op": match_mode == "op", "standing": Array(up).reduce(func(a: int, b: int) -> int: return a + b, 0), "clock": tdm.clock,
@@ -9080,7 +9126,7 @@ func _rpc_case(a: Array, kind: String, who: int) -> void:
 		case_run = CaseRun.from_array(a)
 	if kind == "" or _hud == null or tdm == null:
 		return
-	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var me := my_id()
 	var mine := tdm.team_of(me)
 	var ours := who != 0 and tdm.team_of(who) == mine
 	var text := ""
@@ -9127,7 +9173,7 @@ func _show_case(dt: float) -> void:
 	CaseModel.set_beam(_case_node, 14.0 if carried else 60.0)
 	# Your own carry stays out of your own first-person view, its light too (you'd stand inside it);
 	# the banner and the minimap say you have it.
-	if carried and case_run.holder == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+	if carried and case_run.holder == my_id():
 		_case_node.visible = false
 
 
@@ -9210,6 +9256,36 @@ func _heap_rescue(dt: float) -> void:
 		if id >= 0:
 			v.global_position.y = city.heap_top(id) + 0.3
 			v.velocity = Vector3.ZERO
+
+
+## Where a bot under its chute steers: the street point (on the ground) nearest when it first finds
+## itself over a building, kept till it lands; Vector3.INF over open ground, where it steers as it
+## would.
+const CHUTE_STREET_REACH := 90.0
+func _chute_street(body: NetPlayer) -> Vector3:
+	if body.has_meta("chute_to"):
+		var kept: Vector3 = body.get_meta("chute_to")
+		if Vector2(kept.x - body.global_position.x, kept.z - body.global_position.z).length() > 1.5:
+			return kept
+		return Vector3.INF
+	var city := map as CityMap
+	if city == null:
+		return Vector3.INF
+	var at := body.global_position
+	if not city._in_building(Vector2(at.x, at.z)):
+		return Vector3.INF
+	var best := Vector3.INF
+	var best_d := CHUTE_STREET_REACH
+	for w: Vector3 in city.waypoints:
+		if w.y > 1.0:
+			continue
+		var d := Vector2(w.x - at.x, w.z - at.z).length()
+		if d < best_d and not city._in_building(Vector2(w.x, w.z)):
+			best_d = d
+			best = w
+	if best != Vector3.INF:
+		body.set_meta("chute_to", best)
+	return best
 
 
 ## The buildings a late joiner is told lie fallen, still to lay ([id, lean]): one a frame.
