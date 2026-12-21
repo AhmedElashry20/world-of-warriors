@@ -1,0 +1,9 @@
+time,quality,camera,layer,draw_calls,total_primitives,timed_frames,fps,ms_per_frame,original_png_sha256,preview
+night,0,front_5,before,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_before_front_5.webp
+night,0,front_5,after,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_after_front_5.webp
+night,0,front_15,before,164,583147,16,3.25,307.95,6c8877636c2d2789d4ab33e177a8554c55a4d56f0d5c387c922912097fbcd0e0,night_0_before_front_15.webp
+night,0,front_15,after,164,583147,16,1.48,677.76,6c8877636c2d2789d4ab33e177a8554c55a4d56f0d5c387c922912097fbcd0e0,night_0_after_front_15.webp
+night,0,front_40,before,183,558894,0,,,27052a4156817295156a5e54ba4730d91d03b00e1825d41ef5da27d9f1bd148d,night_0_before_front_40.webp
+night,0,front_40,after,183,558894,0,,,27052a4156817295156a5e54ba4730d91d03b00e1825d41ef5da27d9f1bd148d,night_0_after_front_40.webp
+night,0,merit,before,147,436188,16,3.62,276.47,1c2e08846bb75f05654b76138f861a3bf450dc36cb49ee10a7c157bbafb63d88,night_0_before_merit.webp
+night,0,merit,after,147,436188,16,4.34,230.38,1c2e08846bb75f05654b76138f861a3bf450dc36cb49ee10a7c157bbafb63d88,night_0_after_merit.webp
