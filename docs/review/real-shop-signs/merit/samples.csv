@@ -1,4 +1,14 @@
 time,quality,camera,layer,draw_calls,total_primitives,timed_frames,fps,ms_per_frame,original_png_sha256,preview
+night,2,front_5,before,384,3300086,0,,,e9d02c99ca83f216e2094a5eca441592486edd614c35ae626937342f7527f53f,night_2_before_front_5.webp
+night,2,front_5,prior,384,3300506,0,,,6cc68102d7b89e237138afdbe2e33e6c9cabc38927ec1a026fdfa2b1ba2794ec,night_2_prior_front_5.webp
+night,2,front_5,after,384,3300506,0,,,e67a8d82779d77a40f814ad79d22bf61819efa214199ca79f7d99a8b90e87bae,night_2_after_front_5.webp
+night,2,front_15,before,384,3068310,16,0.62,1619.38,c06fb77780737b6d95ab10ddbe1858fda7825de783cd6bd6fc3eb1d26b4dddde,night_2_before_front_15.webp
+night,2,front_15,prior,384,3068730,0,,,68f6b71b3953a6037ace7411537e81770d143f41c285aac81304c9972bc33772,night_2_prior_front_15.webp
+night,2,front_15,after,384,3068730,16,0.56,1793.83,7a769c83dce8149741966c6329ac8e0f42e78b28061375a20f7a4b1e143c1203,night_2_after_front_15.webp
+night,2,front_40,before,421,2800917,0,,,887108bb607389a9e6fefeb5dfa99cc6667e481875c252831f445294a1e55171,night_2_before_front_40.webp
+night,2,front_40,after,421,2801337,0,,,5739bfb7e4062c499e425bd0e5d4f21e9ddbce40a5a4b80167a656d5bda7dc7a,night_2_after_front_40.webp
+night,2,merit,before,326,1747917,16,1.12,889.79,ac55b426d645340c71f974901851e84b71d3a3fc18d694ca9531c7795b68df4b,night_2_before_merit.webp
+night,2,merit,after,326,1748337,16,1.15,871.46,9e213f9fd58393428da28f83c2680d0e87201e36b0585d547b565ab51096d9fc,night_2_after_merit.webp
 night,0,front_5,before,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_before_front_5.webp
 night,0,front_5,after,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_after_front_5.webp
 night,0,front_15,before,164,583147,16,3.25,307.95,6c8877636c2d2789d4ab33e177a8554c55a4d56f0d5c387c922912097fbcd0e0,night_0_before_front_15.webp
