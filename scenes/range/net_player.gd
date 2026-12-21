@@ -2122,7 +2122,9 @@ func _physics_cb() -> void:
 ## Where the model is drawn relative to the body: between its last two steps (see
 ## _physics_process), by the time since the last tick.
 func _between_steps() -> Vector3:
-	if not is_local and (not multiplayer.has_multiplayer_peer() or not multiplayer.is_server()):
+	if not is_local and (not multiplayer.has_multiplayer_peer() \
+			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
+			or not multiplayer.is_server()):
 		return Vector3.ZERO
 	return _between_at(float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction())
 

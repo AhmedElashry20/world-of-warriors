@@ -3144,6 +3144,13 @@ func mp_live() -> bool:
 	return multiplayer.has_multiplayer_peer() and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
+## Whether this side runs the match: the server's answer while the line is up; once it is down
+## (a client whose server went, before the menu), by the side's mode (asking the closed connection
+## raised an engine error four times a frame over an operation's plane: the QA pass, Dec 20).
+func serving() -> bool:
+	return multiplayer.is_server() if mp_live() else mode != "client"
+
+
 ## This side's peer id (1 offline, or once the network is down).
 func my_id() -> int:
 	return multiplayer.get_unique_id() if mp_live() else 1
@@ -4384,7 +4391,7 @@ func plane_door() -> float:
 func plane_seconds() -> float:
 	if plane.is_empty():
 		return 0.0
-	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	var now := float(_tick) / Engine.physics_ticks_per_second if serving() else _render_time + INTERP_DELAY
 	return now - float(int(plane[2])) / Engine.physics_ticks_per_second
 
 
@@ -4480,7 +4487,7 @@ func _show_plane() -> void:
 	# prediction, by the line's delay and the interpolation's): the jump would start metres in
 	# front of the door. So aboard, and for a few seconds after the jump, the plane is drawn by the
 	# rider's time, then eased back to the server's (where the others' jumps are seen).
-	if not multiplayer.is_server() and local_player:
+	if not serving() and local_player:
 		if local_player.in_plane:
 			_plane_lead = local_player.global_position - turn * NetPlayer.plane_spot(local_player.plane_run) - at
 			_plane_lead_t = PLANE_LEAD_KEEP
@@ -4490,7 +4497,7 @@ func _show_plane() -> void:
 	_plane_node.global_transform = Transform3D(turn, at)
 	(_plane_node as PlaneModel).open(plane_door())
 	# The local rider: the ramp down once the path starts (the client's own guess; the server's says).
-	if local_player and local_player.in_plane and not multiplayer.is_server():
+	if local_player and local_player.in_plane and not serving():
 		local_player.ramp_down = plane_seconds() >= 0.0
 	_show_hold()
 
@@ -4536,7 +4543,7 @@ func plane_share() -> float:
 func plane_position() -> Vector3:
 	if plane.is_empty():
 		return Vector3.INF
-	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	var now := float(_tick) / Engine.physics_ticks_per_second if serving() else _render_time + INTERP_DELAY
 	return (plane[0] as Vector3) + (plane[1] as Vector3) * (now - float(int(plane[2])) / Engine.physics_ticks_per_second)
 
 
