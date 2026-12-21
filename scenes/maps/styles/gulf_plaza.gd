@@ -16,12 +16,17 @@ const BED := 6
 const PALM_R := 0.28
 const TILE := 200.0
 const KERB := 0.16
+const CORNICHE := preload("res://scenes/maps/styles/gulf_corniche.gd")
 const FAR := 900.0
 
-const STONE := [Color(0.88, 0.85, 0.78), Color(0.84, 0.81, 0.74)]
-const BAND := Color(0.7, 0.66, 0.58)
-const LAWN := [Color(0.19, 0.27, 0.11), Color(0.21, 0.29, 0.12)]
-const EDGE := Color(0.78, 0.76, 0.7)
+## (Dimmer than they were, and the lawn's two greens nearly one: on Low the noon sun washed the
+## stone out white and the lawn's cells lay in a bright checker of light and dark greens, read as
+## big triangles in perspective (the QA look review, Dec 21); the textures give the light and dark
+## now, as the corniches' do: corniche.gdshader.)
+const STONE := [Color(0.66, 0.62, 0.55), Color(0.64, 0.6, 0.53)]
+const BAND := Color(0.52, 0.48, 0.42)
+const LAWN := [Color(0.11, 0.18, 0.055), Color(0.115, 0.185, 0.058)]
+const EDGE := Color(0.6, 0.58, 0.53)
 
 
 ## Lays the plaza round the city's fort, if it has one and is of the modern Gulf; its counts
@@ -180,10 +185,11 @@ static func _all_open(cells: Dictionary, c: Vector2i) -> bool:
 ## The plaza's tiles, each one mesh: a quad a cell, and a low stone kerb (top and both sides)
 ## where a bed meets the walk. Built straight into indexed arrays, a tile at a time.
 static func _draw(map: Node3D, cells: Dictionary, lawn: Dictionary) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.9
+	var mat := ShaderMaterial.new()
+	mat.shader = CORNICHE.CORNICHE_SHADER
+	mat.set_shader_parameter("pavers", load(CORNICHE.PAVERS))
+	mat.set_shader_parameter("grain", load(CORNICHE.GRAIN))
+	mat.set_shader_parameter("roughness", 0.9)
 	var by_tile := {}
 	for c: Vector2i in cells:
 		var p := _at(c)
