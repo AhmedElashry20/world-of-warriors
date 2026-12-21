@@ -2347,6 +2347,11 @@ func _buildings() -> void:
 		var st: SurfaceTool = tools[key]
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
+		# Both sides cast: a wall faces out only, so the one turned from the sun cast nothing, and a
+		# street's shadow ended at the roof's far edge with the parapet's merlons' shadows standing
+		# apart from it on the sunlit ground (the QA look review, Riyadh's Al Thahira on Low, Dec 21).
+		# The same draws.
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		add_child(mi)
 		_detail_nodes.append(mi)
 		_proxy_centres[key] = mi.mesh.get_aabb().get_center()

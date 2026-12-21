@@ -380,6 +380,17 @@ func _run() -> void:
 		if env and v[1] == "plane":
 			env.fog_density *= float(r.get("AIR_CLEAR"))
 			env.fog_height_density *= float(r.get("AIR_CLEAR"))
+		# (WOW_SPOT_DOUBLE=<path part>: every shadow caster whose path holds it casts from both sides,
+		# to see which single-sided faces leave a shadow short; "all" for every one.)
+		var dbl := OS.get_environment("WOW_SPOT_DOUBLE")
+		if dbl != "":
+			var n_dbl := 0
+			for g: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+				var gi := g as GeometryInstance3D
+				if gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and (dbl == "all" or str(gi.get_path()).contains(dbl)):
+					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+					n_dbl += 1
+			print("SPOT double-sided casters: %d" % n_dbl)
 		# (The player's own camera, made current again when they land or respawn, kept out.)
 		var t := 0.0
 		while t < 1.5:
