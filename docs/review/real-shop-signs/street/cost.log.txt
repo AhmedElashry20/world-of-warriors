@@ -1,0 +1,29 @@
+[before]
+COST players 31: 30.0 fps, process 273.62 ms, physics 8.77 ms, draw calls 202, objects 728, primitives 438k
+COST cpu: 2843.6 ms of CPU a second of the wall's (301 process frames, 30.0 a second)
+COST clock: 10.0 s of game in 76.5 s of the wall's (602 physics steps, 7.9 a second of the wall's; the range's own tick 3.52 ms a step)
+COST worst server tick 129.7 ms; 8 ticks over 16 ms
+COST server tick (ms each, 602 ticks): body: simulate 1.29, players 0.60, bots: kept steps 0.54, bots: thinking 0.20, bots: bodies 0.54, bots t: very far 0.44, bots 1.77, vehicles, pickups 0.27, match 0.01, respawns, history 0.21, townsfolk 0.31, snapshots 0.29, client: grenades 0.01, client: physics ticks 0.00, bots t: far 0.11
+COST physics callbacks: range 3.54 ms a tick, players 0.07
+COST physics server: 13 active objects, 97 collision pairs, 13 islands
+COST bodies: move_and_slide 0.51 ms a tick
+COST bots standing still, no slide: 0 of 3134 steps
+COST NIMR bone copies: 0.10 ms a frame (300 copies, 0.099 ms each)
+COST soldiers' clips advanced: 0.14 ms a frame
+COST scripts, ms a frame: players 0.98 (30 a frame), range 0.60 (0 a frame), townsfolk 0.41 (0 a frame), hud 0.40 (0 a frame), ambience 0.17 (0 a frame), range: steps 0.14 (0 a frame), rig copy 0.10 (0 a frame), air fx 0.06 (0 a frame), vehicles 0.05 (3 a frame), mod: grip 0.05 (0 a frame), mod: body grip 0.03 (0 a frame), war dressing 0.03 (0 a frame), mod: twist 0.03 (0 a frame), nearby 0.02 (0 a frame), city 0.01 (0 a frame), fx 0.01 (0 a frame), minimap 0.01 (0 a frame), match hud 0.01 (0 a frame), weapon bar 0.01 (0 a frame), compass 0.01 (0 a frame)
+COST graphics tier 0; nodes 25699, objects 54419, static memory 441 MB, video memory 681 MB
+
+[after]
+COST players 31: 30.0 fps, process 263.82 ms, physics 7.41 ms, draw calls 241, objects 766, primitives 309k
+COST cpu: 2746.6 ms of CPU a second of the wall's (300 process frames, 30.0 a second)
+COST clock: 10.0 s of game in 74.0 s of the wall's (600 physics steps, 8.1 a second of the wall's; the range's own tick 3.45 ms a step)
+COST worst server tick 41.1 ms; 7 ticks over 16 ms
+COST server tick (ms each, 600 ticks): body: simulate 1.38, players 0.55, bots: thinking 0.24, bots: bodies 0.64, bots t: very far 0.35, bots: kept steps 0.57, bots t: near 0.13, bots 1.86, vehicles, pickups 0.22, match 0.00, respawns, history 0.18, townsfolk 0.29, snapshots 0.28, client: grenades 0.01, client: physics ticks 0.00, bots t: far 0.17, body: shots 0.05
+COST physics callbacks: range 3.46 ms a tick, players 0.06
+COST physics server: 12 active objects, 95 collision pairs, 12 islands
+COST bodies: move_and_slide 0.56 ms a tick
+COST bots standing still, no slide: 30 of 3952 steps
+COST NIMR bone copies: 0.10 ms a frame (356 copies, 0.083 ms each)
+COST soldiers' clips advanced: 0.16 ms a frame
+COST scripts, ms a frame: players 1.01 (30 a frame), range 0.57 (0 a frame), townsfolk 0.38 (0 a frame), hud 0.35 (0 a frame), range: steps 0.14 (0 a frame), ambience 0.14 (0 a frame), rig copy 0.10 (1 a frame), air fx 0.05 (0 a frame), vehicles 0.05 (4 a frame), mod: grip 0.04 (0 a frame), mod: twist 0.03 (1 a frame), fx 0.03 (0 a frame), war dressing 0.03 (0 a frame), mod: body grip 0.02 (0 a frame), nearby 0.02 (0 a frame), city 0.01 (0 a frame), weapon bar 0.01 (0 a frame), minimap 0.01 (0 a frame), match hud 0.01 (0 a frame), compass 0.00 (0 a frame)
+COST graphics tier 0; nodes 25747, objects 54537, static memory 442 MB, video memory 681 MB
