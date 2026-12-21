@@ -1037,6 +1037,16 @@ func _replan() -> void:
 		_jam_run = 0
 		_route.clear()
 		return
+	# Hunting a sound or a last sighting: held up with only that place left and it on another floor
+	# (a roof 11 m up, the way to it not known), or three times running anyway: it is not for
+	# reaching; the bot looks round from where it got to, then goes back to its rounds (the QA
+	# op100, Baghdad, Dec 21: one stood three minutes under a roof spot 22 m off).
+	if state == State.INVESTIGATE or state == State.SEARCH:
+		var other_floor := _route.size() <= 1 and absf(goal.y - me.y) > CLIMB_STRAIGHT
+		if _jam_run >= 3 or (other_floor and _jam_run >= 1):
+			_jam_run = 0
+			_route.clear()
+			return
 	if _jam_run >= 2:
 		# Twice running: step aside, and straight for it first.
 		_sidestep = _rng.randf_range(1.0, 2.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
