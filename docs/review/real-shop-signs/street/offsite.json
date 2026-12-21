@@ -1,0 +1,62 @@
+[
+  {
+    "version": "after",
+    "bots": 30,
+    "camera": "(24.14811, 1.899094, 41.75743)",
+    "draw_calls": 191,
+    "forward": "(0.894955, -0.000043, -0.446156)",
+    "frames": 20,
+    "live_us": 5877507,
+    "map": "riyadh",
+    "objects": 793,
+    "paused": true,
+    "players": 31,
+    "primitives": 321699,
+    "restored": [
+      191,
+      793,
+      321699
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 380,
+    "shops_off": [
+      189,
+      791,
+      321319
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night"
+  },
+  {
+    "version": "after",
+    "bots": 30,
+    "camera": "(2.090426, 1.899522, 51.21569)",
+    "draw_calls": 188,
+    "forward": "(0.894956, -0.000044, -0.446155)",
+    "frames": 20,
+    "live_us": 5896094,
+    "map": "riyadh",
+    "objects": 790,
+    "paused": true,
+    "players": 31,
+    "primitives": 343559,
+    "restored": [
+      188,
+      790,
+      343559
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 380,
+    "shops_off": [
+      186,
+      788,
+      343179
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night"
+  }
+]

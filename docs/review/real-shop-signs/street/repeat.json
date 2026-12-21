@@ -1,0 +1,68 @@
+[
+  {
+    "version": "after",
+    "frame_sha256": "72c4eaa2c37ae14bea3b0942e96dc46c8eac14f877d36a1f598a152cecb1b328",
+    "bots": 30,
+    "camera": "(446.5549, 1.900442, 13.63599)",
+    "draw_calls": 197,
+    "forward": "(0.894934, 0.0, -0.446198)",
+    "frames": 20,
+    "live_us": 5509200,
+    "map": "riyadh",
+    "objects": 801,
+    "paused": true,
+    "players": 31,
+    "primitives": 289268,
+    "restored": [
+      197,
+      801,
+      289268
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 380,
+    "shops_off": [
+      195,
+      799,
+      288888
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night",
+    "fps": 3.63,
+    "frame_ms": 275.46
+  },
+  {
+    "version": "before",
+    "frame_sha256": "2b4d17367979e024fa858d26d6d39913a0c63641cbfb7bba7376945ae7c41db1",
+    "bots": 30,
+    "camera": "(446.5549, 1.900442, 13.63599)",
+    "draw_calls": 197,
+    "forward": "(0.894934, -0.0, -0.446198)",
+    "frames": 20,
+    "live_us": 5638249,
+    "map": "riyadh",
+    "objects": 801,
+    "paused": true,
+    "players": 31,
+    "primitives": 289268,
+    "restored": [
+      197,
+      801,
+      289268
+    ],
+    "seed": 0,
+    "shop_calls": 2,
+    "shop_primitives": 380,
+    "shops_off": [
+      195,
+      799,
+      288888
+    ],
+    "size": "(1280, 720)",
+    "tier": 0,
+    "time": "night",
+    "fps": 3.547,
+    "frame_ms": 281.912
+  }
+]
