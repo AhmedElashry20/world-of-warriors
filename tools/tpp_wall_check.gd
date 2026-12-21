@@ -46,6 +46,8 @@ func _run() -> void:
 		var near_hit := 0
 		var near_open_hit := 0
 		var open_views := 0
+		var cut_new := 0
+		var cut_old := 0
 		for b: Dictionary in c.data["buildings"]:
 			if tried >= MOST:
 				break
@@ -134,6 +136,22 @@ func _run() -> void:
 										near_open_hit += 1
 								if full:
 									open_views += 1
+									# The near plane's own box (third-person field of view, kept by width, 16:9):
+									# what a near clip of TPP_NEAR would actually cut, and of the eye's NEAR.
+									for k_near: int in 2:
+										var n: float = np.TPP_NEAR if k_near == 0 else np.NEAR
+										var bq := PhysicsShapeQueryParameters3D.new()
+										var bx := BoxShape3D.new()
+										var hw := n * tan(deg_to_rad(90.0 * np.TPP_FOV) * 0.5)
+										bx.size = Vector3(hw * 2.0, hw * 2.0 * 9.0 / 16.0, n)
+										bq.shape = bx
+										bq.transform = Transform3D(swing, cam + fwd * n * 0.5)
+										bq.collision_mask = 1
+										if not space.intersect_shape(bq, 1).is_empty():
+											if k_near == 0:
+												cut_new += 1
+											else:
+												cut_old += 1
 							if c._in_building(Vector2(cam.x, cam.z)) and cam.y < 12.0:
 								bad += 1
 								if shown < 4:
@@ -141,6 +159,7 @@ func _run() -> void:
 									print("TPP %s: camera in a house at (%.1f, %.1f, %.1f), feet (%.1f, %.1f), yaw %d, pitch %.1f, %.2f of %.2f m out" % [name, cam.x, cam.y, cam.z, feet2.x, feet2.y, k * 45, pitch, got, reach])
 		print("TPP %s: %d of %d third-person views had the camera inside a house (%d buildings), %d had the head filling the middle, %d went to first person" % [name, bad, views, tried, head, first])
 		print("NEAR %s: %d of %d third-person views had something within %.2f m of the camera; of the %d not pulled in, %d" % [name, near_hit, views, NEAR_R, open_views, near_open_hit])
+		print("CUT %s: of %d clear views, the near plane's box met a wall in %d at TPP_NEAR, %d at NEAR" % [name, open_views, cut_new, cut_old])
 		print("FP %s: %d of %d first-person eyes (lying at a wall, leaning into one) were inside a house" % [name, fp_bad, fp_views])
 		_bad_total += bad + fp_bad
 		c.queue_free()
