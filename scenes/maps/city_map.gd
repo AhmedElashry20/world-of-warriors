@@ -1550,6 +1550,11 @@ func set_view(d: float) -> void:
 	# (Baghdad's buildings give way to their proxies nearer on the low tier: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		d = BaghdadiStyle.detail_reach(d)
+	# (Damascus's, Beirut's and Amman's too, where their windows end, DamasceneStyle.FACADE_REACH: past
+	# it their walls stood bare to the low tier's 260 m, blank beige boxes, before the proxies' painted
+	# windows took over; the QA look review, Beirut and Amman on Low, Dec 21.)
+	if String(data.get("style", "")) == "damascene" and d > 0.0 and d <= 300.0:
+		d = minf(d, DamasceneStyle.FACADE_REACH)
 	detail_distance = d
 	for n in _detail_nodes:
 		if is_instance_valid(n):
