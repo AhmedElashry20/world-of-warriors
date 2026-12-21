@@ -9,6 +9,16 @@ night,2,front_40,before,421,2800917,0,,,887108bb607389a9e6fefeb5dfa99cc6667e4818
 night,2,front_40,after,421,2801337,0,,,5739bfb7e4062c499e425bd0e5d4f21e9ddbce40a5a4b80167a656d5bda7dc7a,night_2_after_front_40.webp
 night,2,merit,before,326,1747917,16,1.12,889.79,ac55b426d645340c71f974901851e84b71d3a3fc18d694ca9531c7795b68df4b,night_2_before_merit.webp
 night,2,merit,after,326,1748337,16,1.15,871.46,9e213f9fd58393428da28f83c2680d0e87201e36b0585d547b565ab51096d9fc,night_2_after_merit.webp
+noon,2,front_5,before,339,2878788,0,,,fb56e3642878b32e284b10fddce52c3b8910b269c0ab7dc6c420c3dbe88767c1,noon_2_before_front_5.webp
+noon,2,front_5,prior,340,2879292,0,,,35d07de7a12fd332e47fddfd92093a4419fbdf8cca54a8fb4fb2677d868c5ae5,noon_2_prior_front_5.webp
+noon,2,front_5,after,340,2879292,0,,,77c55cb09117bd3d6534009e7c95503b3492a6aba4933b17e53344a1f01d4ec0,noon_2_after_front_5.webp
+noon,2,front_15,before,346,2518389,16,0.61,1652.21,df10d0e08cb2371838f89ed043e611884b2372f9ba53821015d5d78553f62555,noon_2_before_front_15.webp
+noon,2,front_15,prior,347,2518893,0,,,bef3cb990af010e8a4f111f80f20bf9b5ee7f4a35fae0c1cf0ec0b61f4749739,noon_2_prior_front_15.webp
+noon,2,front_15,after,347,2518893,16,0.63,1592.03,116005c17bae8d11b33b5b067d71f9ad3f842744f06e0c217ad80686bc993b5f,noon_2_after_front_15.webp
+noon,2,front_40,before,387,2272102,0,,,f81e894acc2e79d8b2d2c2c1a9fea32a1b43e1666dc7bf614b871173ce50d6e1,noon_2_before_front_40.webp
+noon,2,front_40,after,388,2272606,0,,,eef82e8a7375edfeb799d6d84f649caaa12700d6c997573d0856779cfd482ac0,noon_2_after_front_40.webp
+noon,2,merit,before,330,1729796,16,1.17,857.33,5223b2d12fe5b6869fd6cd94ab99a9479c4a08fe60bb0a0eabe20d8727b7bce9,noon_2_before_merit.webp
+noon,2,merit,after,331,1730300,16,1.12,889.61,b8a48d2fbb352528b24fe70948f667c8b4fe39d787c72f7ab2883ed5c4b6be10,noon_2_after_merit.webp
 night,0,front_5,before,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_before_front_5.webp
 night,0,front_5,after,177,607020,0,,,6c3b696f4bb0a738296fe753157fa05ca6fe252f1de93a99131fee54b44b4258,night_0_after_front_5.webp
 night,0,front_15,before,164,583147,16,3.25,307.95,6c8877636c2d2789d4ab33e177a8554c55a4d56f0d5c387c922912097fbcd0e0,night_0_before_front_15.webp

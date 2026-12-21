@@ -23,6 +23,31 @@ PAIR merit before draws=326 prim=1747917 frames=16 fps=1.12 ms=889.79
 PAIR merit after draws=326 prim=1748337 frames=16 fps=1.15 ms=871.46
 RESTORE merit true
 SPOT done
+PROFILE city=cairo_downtown time=noon night=false gfx=2 panel=true count=42
+PROFILE walls=42 zero_tags=0 distinct=27 pairs=40 repeats=0 nearest_repeat=29.52 surfaces=1 triangles=504 lit=false
+CAMERA front_5 (-22.1775, 1.7, 16.98643) (0.700279, 0.222295, -0.678377)
+PAIR front_5 verify draws=340 prim=2879292 frames=0 fps=0.00 ms=0.00
+PAIR front_5 before draws=339 prim=2878788 frames=0 fps=0.00 ms=0.00
+PAIR front_5 prior draws=340 prim=2879292 frames=0 fps=0.00 ms=0.00
+PAIR front_5 after draws=340 prim=2879292 frames=0 fps=0.00 ms=0.00
+RESTORE front_5 true
+CAMERA front_15 (-29.35999, 1.7, 23.94429) (0.716184, 0.075781, -0.693785)
+PAIR front_15 verify draws=347 prim=2518893 frames=0 fps=0.00 ms=0.00
+PAIR front_15 before draws=346 prim=2518389 frames=16 fps=0.61 ms=1652.21
+PAIR front_15 prior draws=347 prim=2518893 frames=0 fps=0.00 ms=0.00
+PAIR front_15 after draws=347 prim=2518893 frames=16 fps=0.63 ms=1592.03
+RESTORE front_15 true
+CAMERA front_40 (-15.7334, 1.7, 53.40564) (-0.071292, 0.028488, -0.997049)
+PAIR front_40 verify draws=388 prim=2272606 frames=0 fps=0.00 ms=0.00
+PAIR front_40 before draws=387 prim=2272102 frames=0 fps=0.00 ms=0.00
+PAIR front_40 after draws=388 prim=2272606 frames=0 fps=0.00 ms=0.00
+RESTORE front_40 true
+CAMERA merit (-122.28, 1.7, -152.81) (-0.207542, 0.003357, -0.97822)
+PAIR merit verify draws=331 prim=1730300 frames=0 fps=0.00 ms=0.00
+PAIR merit before draws=330 prim=1729796 frames=16 fps=1.17 ms=857.33
+PAIR merit after draws=331 prim=1730300 frames=16 fps=1.12 ms=889.61
+RESTORE merit true
+SPOT done
 PROFILE city=cairo_downtown time=night night=true gfx=0 panel=false count=42
 PROFILE low_layers=3 bytes=1048576 same=true
 CAMERA front_5 (-22.1775, 1.7, 16.98643) (0.700279, 0.222295, -0.678377)
