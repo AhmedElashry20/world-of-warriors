@@ -12,6 +12,8 @@ const WALL_OUT := 0.45
 var MOST := int(OS.get_environment("WOW_TPP_MOST")) if OS.get_environment("WOW_TPP_MOST") != "" else 120
 
 var _bad_total := 0
+## (WOW_TPP_NEAR_R: the radius of the camera's near-plane check, m.)
+var NEAR_R := float(OS.get_environment("WOW_TPP_NEAR_R")) if OS.get_environment("WOW_TPP_NEAR_R") != "" else 0.2
 
 
 func _initialize() -> void:
@@ -41,6 +43,9 @@ func _run() -> void:
 		var tried := 0
 		var fp_views := 0
 		var fp_bad := 0
+		var near_hit := 0
+		var near_open_hit := 0
+		var open_views := 0
 		for b: Dictionary in c.data["buildings"]:
 			if tried >= MOST:
 				break
@@ -93,6 +98,8 @@ func _run() -> void:
 							var none: Array[RID] = []
 							var got: float = np.clear_reach(space, eye, dir, reach, none) if OS.get_environment("WOW_TPP_OLD") != "" else np.tpp_reach(space, eye, dir, reach, none, c._in_building)
 							var cam := eye + dir * got
+							var side_w: Vector3 = swing * Vector3(np.TPP_OFFSET.x, np.TPP_OFFSET.y, 0.0) + Vector3.UP * np.tpp_lift(0.0)
+							var back_w: Vector3 = swing * Vector3(0.0, 0.0, np.TPP_OFFSET.z)
 							if OS.get_environment("WOW_TPP_OLD") == "":
 								var side: Vector3 = swing * Vector3(np.TPP_OFFSET.x, np.TPP_OFFSET.y, 0.0) + Vector3.UP * np.tpp_lift(0.0)
 								var back: Vector3 = swing * Vector3(0.0, 0.0, np.TPP_OFFSET.z)
@@ -111,12 +118,29 @@ func _run() -> void:
 							elif v.length() >= 0.6 and v.length() < 1.6 and lateral < 0.3:
 								head += 1
 							views += 1
+							# Anything within the near plane's reach of the camera (its corners, for a
+							# near clip of NEAR_R / 1.6 m at the third-person field of view): a wall cut open.
+							if not np.tpp_too_close(cam - eye, fwd, false):
+								var sq := PhysicsShapeQueryParameters3D.new()
+								var ball := SphereShape3D.new()
+								ball.radius = NEAR_R
+								sq.shape = ball
+								sq.transform = Transform3D(Basis(), cam)
+								sq.collision_mask = 1
+								var full := OS.get_environment("WOW_TPP_OLD") == "" and (cam - eye).length() >= (side_w + back_w).length() - 0.05
+								if not space.intersect_shape(sq, 1).is_empty():
+									near_hit += 1
+									if full:
+										near_open_hit += 1
+								if full:
+									open_views += 1
 							if c._in_building(Vector2(cam.x, cam.z)) and cam.y < 12.0:
 								bad += 1
 								if shown < 4:
 									shown += 1
 									print("TPP %s: camera in a house at (%.1f, %.1f, %.1f), feet (%.1f, %.1f), yaw %d, pitch %.1f, %.2f of %.2f m out" % [name, cam.x, cam.y, cam.z, feet2.x, feet2.y, k * 45, pitch, got, reach])
 		print("TPP %s: %d of %d third-person views had the camera inside a house (%d buildings), %d had the head filling the middle, %d went to first person" % [name, bad, views, tried, head, first])
+		print("NEAR %s: %d of %d third-person views had something within %.2f m of the camera; of the %d not pulled in, %d" % [name, near_hit, views, NEAR_R, open_views, near_open_hit])
 		print("FP %s: %d of %d first-person eyes (lying at a wall, leaning into one) were inside a house" % [name, fp_bad, fp_views])
 		_bad_total += bad + fp_bad
 		c.queue_free()
