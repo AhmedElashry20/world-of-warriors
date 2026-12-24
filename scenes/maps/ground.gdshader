@@ -38,6 +38,12 @@ const float RING_CELL = 0.55;
 // pixel, sand where there was none and puddles in the dry, Dec 24.)
 global uniform float lite_surfaces;
 
+// By day the ground looks straight up at the whole sky, which a phone's flat shade fill (the same on
+// every face) leaves out: a shadow on Jeddah's paving was sRGB 47,37,31 beside 140 in the sun, near
+// black on a phone held outdoors (Dec 24). The sky's own light on it, the preset's (TimeOfDay.
+// ground_sky_of): noon only, nothing at night or in the rain.
+global uniform vec3 ground_sky;
+
 global uniform float wet;
 global uniform float rain;
 // The foot of the walls (CityMap.make_contact_map): the buildings' outlines in a grey map over the
@@ -205,6 +211,7 @@ void fragment() {
 	vec3 n = normalize(vec3(1.0, 0.0, 0.0) * nt.x + vec3(0.0, 0.0, -1.0) * nt.y + vec3(0.0, 1.0, 0.0) * nt.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
+	EMISSION = col * ground_sky;
 	float dry_rough = clamp(mix(mix(rough, 1.0, sand), 1.0, gap) - stain * 0.25 - worn * 0.18, 0.0, 1.0);
 	ROUGHNESS = mix(mix(dry_rough, dry_rough * 0.38, soak), 0.04, pool);
 }

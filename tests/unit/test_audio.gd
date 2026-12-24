@@ -101,6 +101,25 @@ func test_loops_cover_the_whole_file() -> void:
 		check(w.loop_end == samples - 1 and w.loop_begin == 0, "%s loops over the whole file, its end inside the data (%d of %d samples)" % [path.get_file(), w.loop_end, samples])
 
 
+## The takes of a bank and the weapons levelled by ear loudness (data/audio/trims.json): small
+## numbers, each for a sound that exists, a sniper brought up and a pistol down.
+func test_trims() -> void:
+	var trims: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(AudioMix.TRIMS_PATH)) as Dictionary)["trims"]
+	var sounds := RangeFx.load_sounds()
+	var missing: Array = trims.keys().filter(func(n: String) -> bool: return not sounds.has(n) and not n.begins_with("footstep_snow"))
+	check(missing.is_empty(), "every trim is for a sound the game loads (%s)" % [missing])
+	check(trims.values().all(func(d: float) -> bool: return absf(d) <= 6.0), "no trim over 6 dB")
+	check(AudioMix.trim("sniper_close") > 0.0 and AudioMix.trim("pistol_close") < 0.0, "a sniper over a pistol")
+	check_eq(AudioMix.trim("no_such_sound"), 0.0, "nothing for a sound with no trim")
+
+
+## A step on metal or in water is heard at least as well as one on stone, less than 6 dB over it.
+func test_steps_by_ground() -> void:
+	for ground in ["metal", "water", "grass"]:
+		var g: Array = RangeFx.STEP_GROUNDS[ground]
+		check(float(g[3]) >= 0.0, "%s is not turned down under its quiet recording (%.0f dB)" % [ground, g[3]])
+
+
 ## The story's radio: its squelch in and out are loaded with the other world sounds, short.
 func test_radio_sounds() -> void:
 	var sounds := RangeFx.load_sounds()

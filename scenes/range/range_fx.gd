@@ -1198,7 +1198,7 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, p
 	var v := _voices2d[_voice2d_i]
 	_voice2d_i = (_voice2d_i + 1) % _voices2d.size()
 	v.stream = s
-	v.volume_db = volume_db
+	v.volume_db = volume_db + AudioMix.trim(sound)
 	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
 
@@ -1227,7 +1227,7 @@ func step(at: Vector3, ground: Variant, volume_db: float, indoor := false) -> vo
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at)
-	v.volume_db = volume_db + float(pick[2])
+	v.volume_db = volume_db + float(pick[2]) + AudioMix.trim(String(pick[0]))
 	v.pitch_scale = randf_range(0.92, 1.08) * float(pick[1])
 	v.play()
 	var heard := "step_tile" if indoor and name != "rug" else "step_" + name
@@ -1261,7 +1261,7 @@ func _body_sound(name: String, at: Vector3, volume_db: float, heard: String) -> 
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at)
-	v.volume_db = volume_db
+	v.volume_db = volume_db + AudioMix.trim(name)
 	v.pitch_scale = randf_range(0.94, 1.06)
 	v.play()
 	played[heard] = played.get(heard, 0) + 1
@@ -1383,7 +1383,7 @@ func _play_echo(sound: String, volume_db: float, pitch: float) -> void:
 		return
 	played["echo"] = played.get("echo", 0) + 1
 	_echo_voice.stream = st
-	_echo_voice.volume_db = volume_db
+	_echo_voice.volume_db = volume_db + AudioMix.trim(sound)
 	_echo_voice.pitch_scale = pitch
 	_echo_voice.play()
 
@@ -1402,15 +1402,17 @@ static func step_sound(hard: bool, indoor := false) -> String:
 ## dB]. Stone is boots, sand and earth gravel, gravel the gravel played higher and louder (small
 ## stones), rock the concrete's clack a little lower. Grass, a shallow's wading and a metal floor
 ## (a roof, a tank, a container) have their own CC0 recordings (tools/audio/import_cc0_foley.py).
+## (Levels by ear loudness, Dec 24, tools/audio/level_sounds.py: a metal roof rang 6 dB quieter than
+## stone and wading 10 dB quieter, so the two loudest grounds were the best to creep on.)
 const STEP_GROUNDS := {
 	"stone": ["footstep_boots_%03d", 9, 1.0, 0.0],
 	"road": ["footstep_boots_%03d", 9, 1.0, 0.0],
 	"sand": ["footstep_gravel_%03d", 10, 1.0, 0.0],
 	"gravel": ["footstep_gravel_%03d", 10, 1.14, 1.5],
-	"grass": ["footstep_grass_%03d", 6, 1.0, -3.0],
-	"rock": ["footstep_concrete_%03d", 5, 0.9, 0.0],
-	"water": ["footstep_water_%03d", 4, 1.0, -5.0],
-	"metal": ["footstep_metal_%03d", 8, 1.0, -1.0],
+	"grass": ["footstep_grass_%03d", 6, 1.0, 0.0],
+	"rock": ["footstep_concrete_%03d", 5, 0.9, 2.0],
+	"water": ["footstep_water_%03d", 4, 1.0, 3.0],
+	"metal": ["footstep_metal_%03d", 8, 1.0, 7.0],
 	# Planks (Kenney's Impact Sounds, CC0, already in the footsteps folder).
 	"wood": ["footstep_wood_%03d", 5, 1.0, -2.0],
 	# A rug in a house: the grass's soft brush played lower and much quieter (a cue to creep).
@@ -1493,7 +1495,7 @@ func _play_own(v: AudioStreamPlayer, sound: String, db: float, jitter: float, pi
 	# (A new stream stops what still plays; the same weapon's shots overlap.)
 	if v.stream != s:
 		v.stream = s
-	v.volume_db = db
+	v.volume_db = db + AudioMix.trim(sound)
 	v.pitch_scale = pitch + randf_range(-jitter, jitter)
 	v.play()
 
@@ -1626,7 +1628,7 @@ func _play_distant(sound: String, at: Vector3, volume_db: float, pitch: float) -
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at, sound)
-	v.volume_db = volume_db
+	v.volume_db = volume_db + AudioMix.trim(sound)
 	v.pitch_scale = pitch * randf_range(0.97, 1.0)
 	v.play()
 
@@ -1810,7 +1812,7 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at, sound)
-	v.volume_db = volume_db
+	v.volume_db = volume_db + AudioMix.trim(sound)
 	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
 

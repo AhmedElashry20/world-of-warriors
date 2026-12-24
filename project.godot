@@ -72,6 +72,10 @@ contact_rect={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ground_sky={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 lite_surfaces={
 "type": "float",
 "value": 0.0

@@ -29,7 +29,7 @@ const PRESETS := {
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
 		"shade_color": Color(0.76, 0.72, 0.72),
-		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6,
+		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6, "day_blue": 1.0, "ground_sky": Vector3(0.8, 0.9, 1.02),
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
 	# pure sky). The noon panorama above is a South African desert with mountains on its horizon,
@@ -39,7 +39,7 @@ const PRESETS := {
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
 		"shade_color": Color(0.76, 0.72, 0.72),
-		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42,
+		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42, "day_blue": 1.0, "ground_sky": Vector3(0.8, 0.9, 1.02),
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
@@ -89,11 +89,18 @@ static func wet_of(preset: String) -> float:
 	return float((PRESETS.get(preset, {}) as Dictionary).get("wet", 0.0))
 
 
-## The shaders' globals for a preset (`wet`, `rain`, `sun_toward`): set by the range as it builds its world, back
+## The open sky's light on flat ground, on top of the shade's plain fill (ground.gdshader): the
+## preset's "ground_sky", nothing where the sky's picture lights the shade itself.
+static func ground_sky_of(preset: String) -> Vector3:
+	return (PRESETS.get(preset, {}) as Dictionary).get("ground_sky", Vector3.ZERO) if plain_shade() else Vector3.ZERO
+
+
+## The shaders' globals for a preset (`wet`, `rain`, `ground_sky`, `sun_toward`): set by the range as it builds its world, back
 ## to dry when it goes (the menus' scenes are dry).
 static func apply_weather(preset: String) -> void:
 	RenderingServer.global_shader_parameter_set(&"wet", wet_of(preset))
 	RenderingServer.global_shader_parameter_set(&"rain", rain_of(preset))
+	RenderingServer.global_shader_parameter_set(&"ground_sky", ground_sky_of(preset))
 	RenderingServer.global_shader_parameter_set(&"sun_toward", panorama_direction((PRESETS.get(preset, PRESETS["noon"]) as Dictionary)["sun_uv"]))
 
 
@@ -203,6 +210,7 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sky_mat.set_shader_parameter("energy", p["sky"])
 	sky_mat.set_shader_parameter("saturation", p.get("sky_saturation", 1.0))
 	sky_mat.set_shader_parameter("haze_amount", p.get("sky_haze", 0.0))
+	sky_mat.set_shader_parameter("day_blue", p.get("day_blue", 0.0))
 	sky_mat.set_shader_parameter("haze_color", p["fog"])
 	sky_mat.set_shader_parameter("land_haze", float(p.get("land_haze", 0.0)))
 	if float(p.get("clouds", 0.0)) > 0.0:

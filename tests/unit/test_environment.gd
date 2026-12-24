@@ -105,6 +105,15 @@ func test_shade_fill_colours() -> void:
 	check(TimeOfDay.SHADE_ENERGY * 2.0 > 1.0 and TimeOfDay.SHADE_ENERGY < float(TimeOfDay.PRESETS["noon"]["sun"]), "the fill is under the sun's own strength")
 
 
+## The sky's light on flat ground: noon's, a little blue; nothing at night or in the rain.
+func test_ground_sky() -> void:
+	for preset: String in ["noon", "noon_city"]:
+		var s := TimeOfDay.ground_sky_of(preset)
+		check(not TimeOfDay.plain_shade() or (s.x > 0.0 and s.z > s.x and s.z < 1.5), "%s: the ground sees the sky (%s)" % [preset, s])
+	for preset: String in ["night", "rain", "night_rain"]:
+		check(TimeOfDay.ground_sky_of(preset) == Vector3.ZERO, "%s: none" % preset)
+
+
 ## The plain shade fill is used wherever the sky's light does not reach the shade: phones, and the
 ## compatibility renderer on every desktop (Riyadh door view, Nov 27: wall 31 -> 54 sRGB with it).
 func test_shade_fill_where() -> void:
