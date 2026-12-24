@@ -970,7 +970,8 @@ static func _merge_life(map: CityMap, picks: Dictionary, reach: Array = LIFE_FAR
 			var mesh: ArrayMesh = meshes[p[0]]
 			for s in mesh.get_surface_count():
 				st.append_from(mesh, s, xf)
-		var out := st.commit()
+		# (Packed: 16 bytes a vertex for 28; 2.7 million of them in Old Cairo's carts and stalls.)
+		var out := st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		out.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new()
 		mi.name = "%s_%d_%d" % [label, key.x, key.y]

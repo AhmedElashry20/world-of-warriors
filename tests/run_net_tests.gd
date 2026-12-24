@@ -1038,6 +1038,22 @@ func _voice_checks() -> void:
 	_a.send_voice(codec.ALL, bad)
 	await _seconds(0.5)
 	check(heard.is_empty(), "an over-long packet is dropped by the server")
+	# A report: kept once by the server, and the reported person silenced for who reported them.
+	_server.reports.dir = "user://net_test_reports"
+	DirAccess.remove_absolute(_server.reports.path())
+	_b.report_player(_id(_a), "voice")
+	_b.report_player(_id(_a), "cheat")
+	_b._rpc_report.rpc_id(1, _id(_a), "voice")
+	_b._rpc_report.rpc_id(1, 424242, "voice")
+	_b._rpc_report.rpc_id(1, _id(_a), 5)
+	await _seconds(0.5)
+	var kept := FileAccess.get_file_as_string(_server.reports.path()).strip_edges().split("\n", false)
+	check(kept.size() == 1 and kept[0].contains("\"reason\":\"voice\""), "B reports A: the server keeps it once, and nothing made up (%s)" % [kept])
+	heard.clear()
+	_a.send_voice(codec.ALL, pkt)
+	await _seconds(0.5)
+	check(heard.is_empty() and _b.is_voice_muted(_id(_a)), "and B no longer hears A")
+	_b.set_voice_muted(_id(_a), false)
 
 
 func _tap() -> void:

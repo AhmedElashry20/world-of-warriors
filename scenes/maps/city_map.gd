@@ -224,12 +224,12 @@ var _openings: ShaderMaterial
 var _tint := Color.WHITE
 var _lit_windows: ShaderMaterial
 ## Facades to draw, by chunk ("x_z_w" -> [[footprint, height, floors, kind, open, open upper floor,
-## door wall, draw the facade, wind tower or []], ...]), the worker task drawing them, and what each
-## chunk's task made (the mesh arrays of the openings and of the lit windows).
+## door wall, draw the facade, wind tower or []], ...]) and not made yet; the worker task drawing
+## some of them, those chunks' keys and jobs.
 var _facade_jobs := {}
 var _facade_task := -1
 var _facade_keys: Array = []
-var _facade_made: Array = []
+var _facade_doing: Array = []
 ## True from the build until the facades are drawn and added (facades_done is then emitted).
 var facades_pending := false
 signal facades_done
@@ -508,6 +508,78 @@ func _build_lap(step: String) -> void:
 ## since part 16: from 15 m it was; the street's own shop floor keeps its full frames.)
 var _plain_high := false
 const PLAIN_FROM := 7.0
+## The windows are made only where they can be seen: in the squares (_facade_jobs) within the view of
+## someone in the fighting area, the tier's view distance and FACADE_SPARE metres past its edges. All
+## of a big district's were made and kept whatever the view (Cairo: 25 million vertices, 860 MB, and a
+## peak of 2.2 GB while loading, Dec 24), though a phone on Low never draws one past 260 m. The rest
+## stay as jobs, made in the background if the view is ever set farther (set_view).
+const FACADE_SPARE := 60.0
+## How far past the fighting area they are made or being made (INF: everywhere).
+var _facade_within := 0.0
+## Whether the view's distance was set since (set_view), and so what detail_distance says counts.
+var _view_set := false
+## Made everywhere at once (tools that show or export the whole district).
+var facades_everywhere := false
+## Chunks made and not yet added (worker threads fill it; the main thread empties it as it goes, so
+## a district's meshes are never all held twice).
+var _facade_ready: Array = []
+var _facade_lock := Mutex.new()
+## The near-only work of the chunks made so far, by its square: [mesh arrays, ...] (HijaziStyle).
+var work_parts := {}
+
+
+## The keys of the squares of `jobs` within `reach` metres of the rectangle `area` (squares of `side`).
+static func facade_keys_within(jobs: Dictionary, area: Rect2, reach: float, side: float) -> Array:
+	if reach == INF:
+		return jobs.keys()
+	var near := area.grow(reach)
+	return jobs.keys().filter(func(key: String) -> bool:
+		var at := key.split("_")
+		return near.intersects(Rect2(int(at[0]) * side, int(at[1]) * side, side, side)))
+
+
+## Whether anyone flies over it (a combat operation's plane and drop); the range says not in the
+## other matches, before build.
+var seen_from_air := true
+
+
+## How far past the fighting area windows can be seen with the view set to `d` metres (0: as far as
+## there is). In a match with no plane every eye is a street's or a roof's, and the old towns'
+## windows end nearer for those (_facade_reach).
+func _facades_seen(d: float) -> float:
+	if d <= 0.0 or facades_everywhere:
+		return INF
+	if not seen_from_air and String(data.get("style", "")) in NEAR_FACADE_STYLES:
+		return _street_reach(d) + FACADE_SPARE
+	return d + FACADE_SPARE
+
+
+## More of the windows, for a view of `d` metres from the fighting area.
+func _more_facades(d: float) -> void:
+	var reach := _facades_seen(d)
+	# (_facade_within 0: still building, _start_facades makes the first of them.)
+	if _facade_within == 0.0 or reach <= _facade_within or facades_pending or _facade_task >= 0 or _facade_jobs.is_empty() or server_only:
+		return
+	_facade_within = reach
+	_queue_facades()
+	_run_facades()
+
+
+func _queue_facades() -> void:
+	var side := DamasceneStyle.FACADE_CHUNK if String(data.get("style", "")) == "damascene" else CHUNK
+	_facade_keys = facade_keys_within(_facade_jobs, Rect2(_play_centre - play_half(), play_half() * 2.0), _facade_within, side)
+	_facade_doing.clear()
+	for key: String in _facade_keys:
+		_facade_doing.append(_facade_jobs[key])
+		_facade_jobs.erase(key)
+
+
+func _run_facades() -> void:
+	if _facade_keys.is_empty():
+		return
+	_facade_task = WorkerThreadPool.add_group_task(_facades_for, _facade_keys.size(), -1, true, "facades")
+
+
 func _start_facades() -> void:
 	_near(Vector2.ZERO)
 	_openings_material()
@@ -515,10 +587,12 @@ func _start_facades() -> void:
 	if String(data.get("style", "")) == "baghdadi":
 		BaghdadiStyle.warm(self)
 	_plain_high = _gfx_level() == 0
-	_facade_keys = _facade_jobs.keys()
-	_facade_made.resize(_facade_keys.size())
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	# (Built with no game round it, a test's or a tool's district is whole.)
+	_facade_within = _facades_seen(float(Quality.tier(_gfx_level())["far"])) if settings and has_skyline() else INF
+	_queue_facades()
 	facades_pending = true
-	_facade_task = WorkerThreadPool.add_group_task(_facades_for, _facade_keys.size(), -1, true, "facades")
+	_run_facades()
 
 
 ## How many of the facades' chunks are made (0..1), while they are being made.
@@ -540,9 +614,13 @@ func _facades_for(i: int) -> void:
 	var glass := SurfaceTool.new()
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any_lit := false
+	# (Jeddah's rawasheen's work and frames, near only, in meshes of their own: HijaziStyle.work_tool.)
+	var work := {}
+	if String(data.get("style", "")) == "hijazi":
+		sw.set_meta("work", work)
 	for tool: SurfaceTool in [sw, lit, glass]:
 		tool.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
-	for job: Array in _facade_jobs[_facade_keys[i]]:
+	for job: Array in _facade_doing[i]:
 		var fall_tag := Color(float(int(job[9]) + 1) if job.size() > 9 else 0.0, 0.0, 0.0, 0.0)
 		for tool: SurfaceTool in [sw, lit, glass]:
 			tool.set_custom(0, fall_tag)
@@ -552,7 +630,15 @@ func _facades_for(i: int) -> void:
 			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit, glass)
 		if not (job[8] as Array).is_empty():
 			_tower_slots(sw, job[8])
-	_facade_made[i] = [_facade_arrays(sw), _facade_arrays(lit), _facade_arrays(glass)]
+	var made := [_facade_arrays(sw), _facade_arrays(lit), _facade_arrays(glass)]
+	var near_work := HijaziStyle.work_arrays(work) if not work.is_empty() else {}
+	_facade_lock.lock()
+	_facade_ready.append(made)
+	for key: Vector2i in near_work:
+		if not work_parts.has(key):
+			work_parts[key] = []
+		(work_parts[key] as Array).append(near_work[key])
+	_facade_lock.unlock()
 
 
 ## Occlusion culling (the project's rendering/occlusion_culling): the solid buildings' walls, a
@@ -762,11 +848,41 @@ func _process(_dt: float) -> void:
 
 
 func _process_timed(_dt: float) -> void:
-	if _facade_task < 0 or not WorkerThreadPool.is_group_task_completed(_facade_task):
+	if _facade_task < 0:
+		if facades_pending and _facade_keys.is_empty():
+			facades_pending = false
+			facades_done.emit()
+		return
+	var last := WorkerThreadPool.is_group_task_completed(_facade_task)
+	_facade_lock.lock()
+	var ready := _facade_ready
+	_facade_ready = []
+	_facade_lock.unlock()
+	_add_facades(ready)
+	if not last:
 		return
 	WorkerThreadPool.wait_for_group_task_completion(_facade_task)
 	_facade_task = -1
-	for made: Array in _facade_made:
+	_facade_doing.clear()
+	_facade_keys.clear()
+	if facades_pending:
+		facades_pending = false
+		facades_done.emit()
+		# (The view set farther while they were being made.)
+		if _view_set:
+			_more_facades(detail_distance)
+		return
+	# (More of them, made during the match: what the styles do once theirs are drawn.)
+	match String(data.get("style", "")):
+		"hijazi":
+			HijaziStyle._roshan_meshes(self)
+		"damascene":
+			DamasceneStyle.near_facade_shadows(self)
+
+
+## Chunks' windows made on the worker threads, put in the scene.
+func _add_facades(chunks: Array) -> void:
+	for made: Array in chunks:
 		for k in made.size():
 			var arrays: Array = made[k][0]
 			# (A chunk with nothing lit gives back empty arrays.)
@@ -774,7 +890,11 @@ func _process_timed(_dt: float) -> void:
 				continue
 			var mesh := ArrayMesh.new()
 			var lods: Dictionary = made[k][1]
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, FALL_FORMAT if _has_fall_tags(arrays) else 0)
+			# (The frames, doors and shutters packed: 16-bit positions, under 2 mm over a square's
+			# 100 m, and normals; 20 bytes a vertex for 28, less for a phone's chip to fetch too. Not
+			# the glass: its UVs' whole part is the window's number, which rounding would change.)
+			var packed: int = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if k == 0 else 0
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, (FALL_FORMAT if _has_fall_tags(arrays) else 0) | packed)
 			_note_lods(arrays, lods)
 			mesh.surface_set_material(0, _lit_material() if k == 1 else _openings_material())
 			var mi := MeshInstance3D.new()
@@ -788,21 +908,18 @@ func _process_timed(_dt: float) -> void:
 			if k >= 1 or _gfx_level() == 0 or String(data.get("style", "")) == "gulf":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+			_facade_nodes.append(mi)
 			# (Bur Dubai's, Deira's, Riyadh's, Baghdad's and the Levant's windows end nearer: _facade_reach.
 			# And Tripoli's and Algiers': their shutters, balcony rails and grilles were the most
 			# triangles of every street view on the low tier, 110-300 thousand, Dec 13. Cairo's,
 			# downtown's and Khartoum's too: up to a million in a downtown street view.)
-			if String(data.get("style", "")) in ["gulf", "najdi", "baghdadi", "damascene", "maghrebi", "cairene"]:
+			if String(data.get("style", "")) in NEAR_FACADE_STYLES:
 				_near_facades.append(mi)
 				mi.visibility_range_end = _facade_reach(detail_distance)
 				continue
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:
 				mi.visibility_range_end = _detail_end(detail_distance)
-	_facade_made.clear()
-	_facade_jobs.clear()
-	facades_pending = false
-	facades_done.emit()
 
 
 func _exit_tree() -> void:
@@ -1463,6 +1580,9 @@ var _detail_nodes: Array[GeometryInstance3D] = []
 ## past that is a pixel or two; their facades' squares cost about 90 draw calls of a street view, a
 ## third of them past it (tools/draw_cost.gd, Dec 13).
 var _near_facades: Array[GeometryInstance3D] = []
+## Every facade mesh, near ones and the rest.
+var _facade_nodes: Array[GeometryInstance3D] = []
+const NEAR_FACADE_STYLES := ["gulf", "najdi", "baghdadi", "damascene", "maghrebi", "cairene"]
 const GULF_FACADE_REACH := 200.0
 ## Bur Dubai's and Deira's own buildings, from a player's eyes (under FAR_FLAT_HIGH): drawn in full to
 ## GULF_STREET_DETAIL metres, their proxies on from there. Past it, down a long creekside road or over
@@ -1476,8 +1596,10 @@ func _detail_end(d: float) -> float:
 ## (From the plane, the drop or a roof far up, FAR_FLAT_HIGH and over, the windows go on to d:
 ## seen from above, a town of bare blocks.)
 func _facade_reach(d: float) -> float:
-	if not _far_flat_low:
-		return d
+	return _street_reach(d) if _far_flat_low else d
+
+
+func _street_reach(d: float) -> float:
 	# (Baghdad's own reach, by the tier's view distance: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		return BaghdadiStyle.facade_reach(d)
@@ -1546,7 +1668,10 @@ func fit_view(cam: Camera3D) -> void:
 ## to twice that past their nearest edge, FLAT_REACH; the ground itself and the big ones always.
 const FLAT_REACH := 2.0
 const FLAT_MOST := 400.0
-func set_view(d: float) -> void:
+## `from_above`: for the map's picture taken straight down (HudMinimap), which sees no windows: no more
+## of them are made for it, and those there are left out of it (every window of the district, some
+## seven million triangles in Cairo, were drawn in that one frame a second into the match).
+func set_view(d: float, from_above := false) -> void:
 	# (Baghdad's buildings give way to their proxies nearer on the low tier: styles/baghdadi.gd.)
 	if String(data.get("style", "")) == "baghdadi":
 		d = BaghdadiStyle.detail_reach(d)
@@ -1556,6 +1681,12 @@ func set_view(d: float) -> void:
 	if String(data.get("style", "")) == "damascene" and d > 0.0 and d <= 300.0:
 		d = minf(d, DamasceneStyle.FACADE_REACH)
 	detail_distance = d
+	for n in _facade_nodes:
+		if is_instance_valid(n):
+			n.visible = not from_above
+	if not from_above:
+		_view_set = _facade_within > 0.0
+		_more_facades(d)
 	for n in _detail_nodes:
 		if is_instance_valid(n):
 			n.visibility_range_end = _detail_end(d)
@@ -4582,8 +4713,6 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_window_frame(frame_st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 					_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null, house_paint)
-				if frame_st != st:
-					HijaziStyle.work_done()
 				# (Downtown Cairo's and Khartoum's own: styles/cairene.gd.)
 				if style == "cairene" and CaireneStyle.window_extra(self, st, wp, dir, out, float(w[0]), y0, float(w[1]), f, floor_h, wh):
 					continue

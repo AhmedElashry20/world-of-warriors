@@ -594,6 +594,13 @@ func _process(delta: float) -> void:
 		save_game()
 
 
+## The phone put the game in the background, where it may be ended without a word: the life saved
+## now, not at the next autosave.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and time_running and character != null:
+		save_game()
+
+
 ## The heirloom (Lineage, docs/IDEAS.md 4): the warrior played retires today, carrying the long
 ## gun the lobby has him start with; saved. "" when done (or already), else why not (a key).
 func retire_character() -> String:

@@ -1545,3 +1545,15 @@ wardrobe.c_c_snow,Snow,ثلجي
 wardrobe.c_c_royal,Royal,ملكي
 wardrobe.c_c_falcon,Falcon,الصقر
 wardrobe.c_c_gold,Gold,ذهبي
+range.waited,The match waited for you. Nothing moved while you were away.,الماتش استناك. مفيش حاجة اتحركت وإنت بعيد.
+players.title,Players,اللاعبين
+players.hint,Mute a player so you no longer hear them or report them to whoever runs the match.,اكتم أي لاعب علشان متسمعوش أو بلّغ عنه لصاحب السيرفر.
+players.nobody,Nobody else is here. Only bots.,مفيش لاعبين تانيين. بوتات بس.
+players.mute,Mute,كتم
+players.unmute,Unmute,إلغاء الكتم
+players.report,Report,بلاغ
+players.reported,Reported,تم البلاغ
+players.why_voice,Abusive voice,كلام مسيء
+players.why_cheat,Cheating,غش
+players.why_other,Something else,حاجة تانية
+players.thanks,Report sent. You will not hear them any more.,البلاغ اتبعت. ومش هتسمعه تاني.

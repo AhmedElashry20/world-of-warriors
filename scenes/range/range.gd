@@ -60,7 +60,7 @@ const FAR_BOT := 45.0
 ## a match their fights far from every player only need to come out right, not look smooth (100
 ## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
 const VERY_FAR_BOT := 140.0
-const PROTOCOL := 36
+const PROTOCOL := 37
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -730,6 +730,10 @@ func _ready() -> void:
 		voice_mic.name = "VoiceMic"
 		voice_mic.send = send_voice
 		add_child(voice_mic)
+		if ui_enabled:
+			app_pause = AppPause.new()
+			app_pause.session = self
+			add_child(app_pause)
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -871,6 +875,8 @@ static func server_frame_cap(tick_rate: int, ratio: float, cli: Variant = "") ->
 
 
 func leave() -> void:
+	if app_pause:
+		app_pause.release()
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
@@ -2853,6 +2859,7 @@ func _on_peer_disconnected(id: int) -> void:
 		_send_squad_mates()
 	_despawn(id)
 	# (Whom it muted, and its place in the others' lists.)
+	reports.forget(id)
 	_voice_muted.erase(id)
 	for by: int in _voice_muted:
 		(_voice_muted[by] as Dictionary).erase(id)
@@ -8519,6 +8526,8 @@ func _build_world() -> void:
 		add_child(district)
 		if match_mode == "op":
 			district.area_half = CityMap.OP_HALF
+		# (The pictures' tools look down on it in any match.)
+		district.seen_from_air = match_mode == "op" or GameState.cli.has("spot-shots")
 		if war_chapter > 0:
 			district.landmark_index = WarCampaign.landmark_index(war_chapter)
 		district.build(map_name, is_server_only())
@@ -8835,8 +8844,11 @@ func _voice_heard(sender: int, channel: int, bytes: PackedByteArray) -> void:
 		voice.play_packet(sender, bytes)
 
 
-## This machine's player stops (or starts again) hearing `peer`.
+## This machine's player stops (or starts again) hearing `peer`: here at once, and the server no
+## longer sends their voice.
 func set_voice_muted(peer: int, muted: bool) -> void:
+	if voice:
+		voice.set_muted(peer, muted)
 	if multiplayer.multiplayer_peer == null:
 		return
 	if multiplayer.is_server():
@@ -8862,6 +8874,79 @@ func _server_mute(by: int, peer: int, muted: bool) -> void:
 	else:
 		set.erase(peer)
 	_voice_muted[by] = set
+
+
+func is_voice_muted(peer: int) -> bool:
+	return voice != null and voice.muted.has(peer)
+
+
+## The other people (not the bots) in this match, by their number.
+func other_people() -> Array:
+	if multiplayer.multiplayer_peer == null:
+		return []
+	var me := my_id()
+	var out: Array = players.keys().filter(func(id: int) -> bool: return id > 0 and id != me)
+	out.sort()
+	return out
+
+
+## Server: the reports kept (ReportLog). On this machine: whom its player reported.
+var reports := ReportLog.new()
+var _reported := {}
+
+
+## This machine's player reports `peer` (a ReportLog.REASONS): told to whoever runs the match, and
+## silenced here.
+func report_player(peer: int, reason: String) -> void:
+	if multiplayer.multiplayer_peer == null or not peer in other_people() or _reported.has(peer):
+		return
+	_reported[peer] = true
+	set_voice_muted(peer, true)
+	if multiplayer.is_server():
+		_server_report(my_id(), peer, reason)
+	else:
+		_rpc_report.rpc_id(1, peer, reason)
+
+
+func has_reported(peer: int) -> bool:
+	return _reported.has(peer)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_report(peer: Variant, reason: Variant) -> void:
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()) or typeof(peer) != TYPE_INT or typeof(reason) != TYPE_STRING:
+		return
+	_server_report(multiplayer.get_remote_sender_id(), peer, reason)
+
+
+func _server_report(by: int, peer: int, reason: String) -> void:
+	if not players.has(by) or not players.has(peer):
+		return
+	if reports.add(by, peer, reason, {"map": map_name, "match": match_mode}):
+		print("[range:%s] report: player %d reported player %d (%s)" % [mode, by, peer, reason])
+
+
+# --- The phone taking the player away (AppPause) ----------------------------------------------------
+
+var app_pause: AppPause
+
+
+## Whether this match can stop and wait for its player: it runs on this device, its doors are not
+## open to friends (LanRoom), and nobody else is in it or on the way in.
+func can_wait() -> bool:
+	return mode == "host" and not lan and local_player != null and _peers.keys().all(func(id: int) -> bool: return id < 0 or id == my_id()) and other_people().is_empty()
+
+
+## What is only written now and then, written now.
+func keep_now() -> void:
+	if _districts_kept:
+		_districts_save()
+
+
+## The match menu up, saying the match waited.
+func show_waiting() -> void:
+	if _hud:
+		_hud.show_waiting()
 
 
 # --- Daily and weekly challenges -------------------------------------------------------------------
