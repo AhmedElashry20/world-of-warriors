@@ -13920,7 +13920,7 @@ bots, killcam, fire mode, bot TTK, movement, health, match: all pass.
   cut from eight impact and landing recordings (these replace assets: the owner's yes first), and
   birds by day, crickets and a far dog by night.
 
-**Test results** (Godot 4.7.2, cloud build machine): unit 954, 0 failed (run in twelve
+**Test results** (Godot 4.7.2, cloud build machine): unit 953, 0 failed (run in twelve
 parts; `test_rain` needs `test_audio` before it, which makes the buses); net 149/0, op 72/0, match 45/0, bots
 59/0, movement 95/0, audio 20/0, story 43/0, squad, case, cp, dom, hp, kc, killcam, fire mode, badline and
 streak: 0 failed; city 568, 1 failed and bot TTK 6, 1 failed ("normal sits between them at 20 m", four
