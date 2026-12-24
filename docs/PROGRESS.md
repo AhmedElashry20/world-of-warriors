@@ -13932,3 +13932,12 @@ random trials; it fails the same on 25b1f64).
 - Voice mute was checked between sessions on one machine, not with people talking.
 - `run_city_tests`: "baghdad ... goods behind the shops' glass (0.8)" fails since 25b1f64 set
   `shop_goods` to 0.75 and the check still asks for 1.0; left for its author.
+
+## 2026-12-25 — The lobby's evening (branch dev/january, not pushed)
+
+- The lobby stands in a yard at sunset (`scenes/main_menu/lobby/`): the sun low behind the soldier over the fort, its
+  light through the dust, a fire in a barrel, the town's roofs and lit windows beyond, date palms, the
+  pickup in matt sand paint. The front of him is lit cool from the eye's side, his edge gold.
+- Cost (lobby alone, build machine, software): 721 → about 780 ms a frame, draws 89 → about 110; the squad's
+  line-up 1067 → 1013 ms. No new picture or model files: shaders, one generated mesh, models already here.
+- Tests: lobby files 16/0. NOT VERIFIED on a phone.

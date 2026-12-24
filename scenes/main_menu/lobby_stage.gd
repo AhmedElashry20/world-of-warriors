@@ -45,6 +45,7 @@ const DRIFT := Vector3(0.26, 0.07, 0.12)
 const DRIFT_PERIOD := 18.0
 var _t := 0.0
 var _lantern: OmniLight3D
+var _fire: OmniLight3D
 var _flag: MeshInstance3D
 
 
@@ -60,26 +61,17 @@ func _ready() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	# The real sky at sunset (Poly Haven's industrial_sunset_puresky, CC0), as the battle's.
-	var sky := Sky.new()
-	var hdr: Texture2D = load("res://assets/hdri/industrial_sunset_puresky_1k.hdr")
-	if hdr:
-		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = hdr
-		pano.energy_multiplier = 0.9
-		sky.sky_material = pano
-	else:
-		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color("1b2235")
-		sky_mat.sky_horizon_color = Color("c8805a")
-		sky.sky_material = sky_mat
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	# (LobbyYard's own evening over the sunset panorama's clouds, Dec 25: the panorama alone was a pale lilac.)
+	env.sky = LobbyYard.sky()
+	# A plain cool fill for what faces the eye, out of the sun: the same on every phone (the sky's
+	# picture does not reach the shade there: TimeOfDay.plain_shade).
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("7f8fb8")
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.98
+	env.tonemap_exposure = 1.0
 	env.fog_enabled = true
-	env.fog_light_color = Color("b9785a")
+	env.fog_light_color = Color("a85c3c")
 	# Haze by distance only (part 43): none on the soldier and what stands by him, more and more
 	# from the yard's end to the fort and beyond, so the fort sits back in the warm air.
 	env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -101,11 +93,12 @@ func _ready() -> void:
 	we.environment = env
 	world.add_child(we)
 
-	# A low warm sun from the side behind, and a cooler fill from the front.
+	# The sun itself, low behind him over the wall: a bright edge on him and on all that stands in
+	# the yard, their shadows long toward the eye.
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-14), deg_to_rad(-130), 0)
-	sun.light_color = Color("ffb27a")
-	sun.light_energy = 1.6
+	sun.basis = Basis.looking_at(-LobbyYard.TOWARD_SUN.normalized())
+	sun.light_color = Color("ffb27c")
+	sun.light_energy = 1.05
 	sun.shadow_enabled = true
 	# Two cascades out to the fort, not four out to 100 m (Dec 14: the sun's shadow passes were
 	# 120 of the stage's 215 draw calls; the stage is 45 m deep).
@@ -113,44 +106,35 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = SUN_SHADOW_REACH
 	sun.directional_shadow_split_1 = 0.25
 	world.add_child(sun)
-	var fill := DirectionalLight3D.new()
-	fill.rotation = Vector3(deg_to_rad(-25), deg_to_rad(20), 0)
-	fill.light_color = Color("9fb3d6")
-	fill.light_energy = 0.45
-	world.add_child(fill)
-
 	# An outpost at the day's end (the owner, Dec 12: better than PUBG's lobby): sand underfoot, the
 	# fort's wall and its gate behind, a sandbag post and stacked ammunition on one side, the pickup
 	# on the other, palms over the wall, a lantern lit, dust drifting in the low sun.
-	_box(world, Vector3(60, 0.2, 60), Vector3(0, -0.1, 0), MapKit.pbr("gravelly_sand", 3.0))
+	_box(world, Vector3(60, 0.2, 60), Vector3(0, -0.1, 0), MapKit.pbr("gravelly_sand", 3.0, "1k", Color(0.56, 0.54, 0.55)))
 	# (Further back than before, Dec 14: the wall filled the screen; now the sky shows over it.)
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thin_gate_01", Vector3(1.5, 0, -32.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_01", Vector3(-9.5, 0, -32.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -32.0), 90.0)
-	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-17.0, 0, -36.0), 0.0)
-	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(21.0, 0, -36.0), 0.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thin_gate_01", Vector3(1.5, 0, -24.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_01", Vector3(-9.5, 0, -24.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_wall_thick_straight_02", Vector3(12.0, 0, -24.0), 90.0)
+	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(-21.5, 0, -33.0), 0.0)
+	_part(world, "modular_fort_01", "modular_fort_01_tower_round", Vector3(20.5, 0, -28.0), 0.0)
 	_part(world, "sandbag_wall_01", "", Vector3(-8.8, 0, -5.6), 18.0)
 	_part(world, "sandbag_wall_01", "", Vector3(-10.5, 0, -4.2), 70.0)
 	_part(world, "old_military_crate", "old_military_crate_a", Vector3(3.9, 0, -3.6), -20.0)
 	_part(world, "ammo_box", "", Vector3(3.3, 0, -2.7), 25.0)
 	_part(world, "ammo_box", "", Vector3(3.55, 0.0, -3.05), -10.0)
 	_part(world, "metal_jerrycan", "", Vector3(-4.6, 0, -3.4), 40.0)
-	_part(world, "Barrel_01", "", Vector3(5.4, 0, -7.6), 0.0)
-	_part(world, "barrel_03", "", Vector3(4.7, 0, -7.9), 30.0)
-	var pick: PackedScene = load(CarModel.PICKUP_SCENE)
-	if pick:
-		var car: Node3D = pick.instantiate()
-		car.position = Vector3(7.4, 0, -5.4)
-		car.rotation.y = deg_to_rad(-120)
-		world.add_child(car)
-	var palm := CityMap._palm_mesh()
-	for at: Vector3 in [Vector3(-4.6, 0, -35.5), Vector3(5.4, 0, -36.2), Vector3(-12.0, 0, -36.5), Vector3(13.5, 0, -37.0), Vector3(-1.0, 0, -38.0), Vector3(9.0, 0, -22.0)]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = palm
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = at
-		mi.rotation.y = at.x
-		world.add_child(mi)
+	# (Sand paint, matt, as an army's: the model's own glossy green took the eye off the soldier.)
+	var truck := Node3D.new()
+	truck.position = Vector3(7.0, 0, -6.4)
+	truck.rotation.y = deg_to_rad(-120)
+	world.add_child(truck)
+	CarModel.build_real(truck, Color(0.42, 0.36, 0.26), true)
+	world.add_child(LobbyYard.skyline())
+	world.add_child(LobbyYard.shafts())
+	_part(world, "Barrel_01", "", LobbyYard.FIRE_AT, 40.0)
+	_fire = LobbyYard.fire(world)
+	# (The street palms' model, not the far one: seven flat fronds read as paper this near.)
+	for p: Array in [["date_palm_01", Vector3(-9.6, 0, -29.5)], ["date_palm_02", Vector3(6.6, 0, -29.0)], ["date_palm_03", Vector3(8.6, 0, -15.5)], ["date_palm_02", Vector3(-13.0, 0, -18.0)]]:
+		_part(world, p[0], "", p[1], (p[1] as Vector3).x * 40.0)
 	# The lantern on the crate, lit warm.
 	_part(world, "Lantern_01", "", Vector3(2.85, 0.0, -3.0), 0.0)
 	var glow := OmniLight3D.new()
@@ -163,7 +147,7 @@ func _ready() -> void:
 	# Dust in the air, slow, lit by the sun.
 	world.add_child(_dust())
 	# The game's flag on a pole by the gate, waving; smoke rising far off, over the wall.
-	_flag = _flag_pole(world, Vector3(-5.2, 0, -28.5))
+	_flag = _flag_pole(world, Vector3(-4.6, 0, -21.0))
 	world.add_child(_smoke(Vector3(22.0, 0.0, -70.0)))
 	world.add_child(_smoke(Vector3(-34.0, 0.0, -95.0)))
 
@@ -181,33 +165,22 @@ func _ready() -> void:
 		soldiers.append(s)
 	soldier = soldiers[0]
 
-	# A soft warm light on the soldier from the camera's side, as a lobby lights its hero.
-	var key := OmniLight3D.new()
-	key.position = Vector3(1.4, 2.3, 2.4)
-	key.light_color = Color("ffd2a8")
-	key.light_energy = 1.9
-	key.omni_range = 6.0
+	# His own light from the eye's side, cool as the open sky in front of him, so he is read against
+	# the fire's and the sun's gold; and a rim of light from behind that draws his outline.
+	var key := SpotLight3D.new()
+	key.look_at_from_position(Vector3(-2.2, 3.0, 4.2), Vector3(0.0, 1.05, 0.0))
+	key.light_color = Color("cfdcff")
+	key.light_energy = 5.5
+	key.spot_range = 9.0
+	key.spot_angle = 24.0 if count == 1 else 46.0
+	key.spot_angle_attenuation = 1.4
 	world.add_child(key)
-	# A pool of light from above on where the squad stands, and a rim of light from behind that
-	# draws his outline against the fort (the phone shooters' lobbies light their soldiers so).
-	var pool := SpotLight3D.new()
-	pool.position = Vector3(0.4, 7.0, 2.2)
-	pool.look_at_from_position(pool.position, Vector3(-0.6, 0.0, -0.4))
-	pool.light_color = Color("ffd9b0")
-	pool.light_energy = 1.3
-	pool.spot_range = 12.0
-	pool.spot_angle = 30.0
-	pool.spot_attenuation = 0.6
-	# (No shadow of its own: the sun's already lays one under him, and this one cost 62 draw calls.)
-	pool.shadow_enabled = false
-	world.add_child(pool)
 	var rim := SpotLight3D.new()
-	rim.position = Vector3(-1.2, 2.6, -3.4)
-	rim.look_at_from_position(rim.position, Vector3(0.0, 1.3, 0.3))
-	rim.light_color = Color("ffb070")
+	rim.look_at_from_position(Vector3(-1.6, 2.9, -3.2), Vector3(0.0, 1.3, 0.3))
+	rim.light_color = Color("ff9f58")
 	rim.light_energy = 6.0
-	rim.spot_range = 7.0
-	rim.spot_angle = 35.0
+	rim.spot_range = 8.0
+	rim.spot_angle = 38.0 if count == 1 else 60.0
 	world.add_child(rim)
 	if count == 1:
 		for i in SQUAD_AT.size():
@@ -259,6 +232,8 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _lantern:
 		_lantern.light_energy = lantern_energy(_t)
+	if _fire:
+		_fire.light_energy = LobbyYard.flicker(_t)
 	for i in _place_marks.size():
 		_place_marks[i].visible = i < places and not close
 	if count == 1 and _cam:
@@ -416,12 +391,14 @@ func _dust() -> GPUParticles3D:
 	pm.color_ramp = gt
 	p.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.018, 0.018)
+	q.size = Vector2(0.02, 0.02)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _puff()
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = mat
 	p.draw_pass_1 = q
 	return p
@@ -578,7 +555,7 @@ func _smoke(at: Vector3) -> GPUParticles3D:
 	return p
 
 
-## A soft round puff (a radial gradient) for the smoke.
+## A soft round puff (a radial gradient) for the smoke and the dust.
 static func _puff() -> GradientTexture2D:
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
