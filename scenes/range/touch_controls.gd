@@ -389,6 +389,30 @@ func _input(event: InputEvent) -> void:
 			_drag(0, event.position, event.relative)
 
 
+## Every finger let go at once (the phone took the screen: a call, another app), and nothing left
+## running by itself: no run lock, no shot from a tap still waiting.
+func release_all() -> void:
+	_over_lock = false
+	var held: Array = _fingers.keys() + _map_fingers.keys()
+	if _stick_finger >= 0:
+		held.append(_stick_finger)
+	for finger: int in held:
+		_touch(finger, _stick_at, false)
+	_dragging.clear()
+	_map_fingers.clear()
+	_map_down.clear()
+	move = Vector2.ZERO
+	run_locked = false
+	firing = false
+	_fire_tap = false
+	_sprint = false
+	_tactical = false
+	free_looking = false
+	_look = Vector2.ZERO
+	_free_look = Vector2.ZERO
+	queue_redraw()
+
+
 func _touch(finger: int, at: Vector2, down: bool) -> void:
 	if editing:
 		if down:

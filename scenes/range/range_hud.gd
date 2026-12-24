@@ -67,6 +67,10 @@ var _center_tone := "-"
 var _pause: Control
 var _pause_box: VBoxContainer
 var _pause_scroll: ScrollContainer
+var _match_hud: MatchHud
+## The match menu's line that the match waited (AppPause), and its way to the other people.
+var _waited: Label
+var _people: Button
 const PAUSE_DIM := Color(0.0, 0.0, 0.0, 0.55)
 var _crosshair: Control
 var _refresh := 0.0
@@ -276,6 +280,8 @@ func _ready() -> void:
 
 	_pause = UIKit.full_rect(UIKit.margin(0))
 	_pause.visible = false
+	# (It still answers while the match waits for its player, AppPause.)
+	_pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	root.add_child(_pause)
 	# The game dimmed behind it (as PUBG Mobile's menus over a match): the HUD and the teammates'
 	# names stayed bright around the panel and over it.
@@ -293,7 +299,24 @@ func _ready() -> void:
 	box.custom_minimum_size.x = 340
 	var in_range: bool = session.get("map_name") == "range"
 	box.add_child(UIKit.label("range.title" if in_range else "range.match_menu", &"Heading"))
+	_waited = UIKit.label("range.waited", &"Caption")
+	_waited.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_waited.visible = false
+	box.add_child(_waited)
 	box.add_child(UIKit.button("range.resume", func() -> void: _set_paused(false), &"Primary"))
+	# The other people in the match: silence or report one (shown when there are any).
+	_people = UIKit.button("players.title", func() -> void:
+		box.get_parent().visible = false
+		var list := PlayersPanel.new()
+		list.session = session
+		list.name_of = _match_hud.display_name
+		var sc := SettingsPanel.in_scroll(list, minf(get_viewport().get_visible_rect().size.y * 0.8, 420.0))
+		sc.custom_minimum_size.x = 640
+		page.add_child(sc)
+		list.closed.connect(func() -> void:
+			sc.queue_free()
+			box.get_parent().visible = true), &"Ghost")
+	box.add_child(_people)
 	# The settings in the match too, the same panel as the lobby's; back comes back here.
 	box.add_child(UIKit.button("menu.settings", func() -> void:
 		box.get_parent().visible = false
@@ -421,6 +444,7 @@ func _ready() -> void:
 	root.add_child(_where)
 	var match_hud := MatchHud.new()
 	match_hud.session = session
+	_match_hud = match_hud
 	root.add_child(UIKit.full_rect(match_hud))
 	var story_hud := StoryHud.new()
 	story_hud.session = session
@@ -1253,6 +1277,11 @@ static func pause_height(content: float, view_h: float) -> float:
 ## The game keeps running while paused: it is online, so the world cannot stop.
 func _set_paused(on: bool) -> void:
 	_pause.visible = on
+	if not on:
+		_waited.visible = false
+		if session.app_pause:
+			session.app_pause.release()
+	_people.visible = not session.other_people().is_empty()
 	if on:
 		# Over everything of the HUD (the match's pills and the teammates' names were added after it),
 		# and the panel as tall as what it holds (it had an empty half under the buttons).
@@ -1264,6 +1293,12 @@ func _set_paused(on: bool) -> void:
 	_show_touch()
 	if on:
 		(_pause.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
+
+
+## The phone took the player away and this match waited for them (AppPause): the menu, saying so.
+func show_waiting() -> void:
+	_waited.visible = true
+	_set_paused(true)
 
 
 ## The match's results screen is up (MatchHud): the on-screen controls step aside and the pointer

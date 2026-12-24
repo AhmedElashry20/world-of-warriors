@@ -14,10 +14,14 @@ const QUIET_MS := 5000
 var _speakers := {}
 ## Who is talking now (peer id -> the time of their last packet, msec), for the screen to show.
 var talking := {}
+## Who this player silenced (peer id -> true): dropped here too, whatever the server passes down.
+var muted := {}
 
 
 ## A packet from `sender`: decoded and queued on their stream.
 func play_packet(sender: int, bytes: PackedByteArray) -> void:
+	if muted.has(sender):
+		return
 	var s: Array = _speakers.get(sender, [])
 	if s.is_empty():
 		var player := AudioStreamPlayer.new()
@@ -37,6 +41,18 @@ func play_packet(sender: int, bytes: PackedByteArray) -> void:
 		playback.push_frame(Vector2(samples[i], samples[i]))
 	s[2] = Time.get_ticks_msec()
 	talking[sender] = s[2]
+
+
+## Silences `sender` at once (what they were saying stops mid-word), or lets them be heard again.
+func set_muted(sender: int, on: bool) -> void:
+	if not on:
+		muted.erase(sender)
+		return
+	muted[sender] = true
+	talking.erase(sender)
+	if _speakers.has(sender):
+		(_speakers[sender][0] as Node).queue_free()
+		_speakers.erase(sender)
 
 
 func _process(_dt: float) -> void:

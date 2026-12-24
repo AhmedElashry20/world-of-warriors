@@ -13892,3 +13892,43 @@ The owner played v14 on his phone: the fire button felt weak.
 
 **Test results** (Godot 4.7.2, cloud build machine): unit 729/0, city 549/0, audio 20/0, net,
 bots, killcam, fire mode, bot TTK, movement, health, match: all pass.
+
+## 2026-12-24 — Leaving mid-match, mute and report, lighter cities, noon's light, sound levels
+
+**Completed**
+- **Leaving the app mid-match** (D4): `scenes/range/app_pause.gd` lets go of every touch, closes the
+  mic and saves; alone with bots the match waits behind its menu until the player is back.
+- **Mute and report a player** from the match menu (`ui/players_panel.gd`). Reports are kept as lines
+  in `user://reports/reports.jsonl` on the machine that runs the match (`core/net/report_log.gd`);
+  nothing sends them to anyone yet. PROTOCOL 36 → 37: older builds cannot join.
+- **Windows and doors made only where the fighting area can see them** (`CityMap.facade_keys_within`),
+  their vertices packed (28 → 20 bytes). Low, build machine, before → after, load / peak memory:
+  Cairo tdm 38.4 → 23 s, 2854 → 1458 MB; Jeddah tdm 25.8 → 22.0 s, 2950 → 1347 MB; Damascus tdm
+  20.4 → 15.7 s, 1427 → 994 MB; Abu Dhabi op 25.1 → 17.5 s, 1682 → 1114 MB; Dubai op 21.8 → 18.0 s,
+  1255 → 1097 MB.
+- **Walls and ground read only the textures a pixel needs**; Low, and a phone's Medium, read the
+  relief once (`Quality.lite_surfaces`).
+- **Noon**: the sky a day's blue instead of navy (`day_blue` in `hazy_sky.gdshader`), white clouds, the
+  open sky's light on ground in shade (`ground_sky`; Jeddah's shaded paving sRGB 47,37,31 → 65,54,50),
+  the day grade's shade a little lighter and its colour calmer. Painted shutters flake along the grain,
+  not in round patches. Night and rain are as they were.
+  Low, 6 street views, time to draw them on the build machine (software), before → after: Dubai 1650 → 1378
+  ms, Jeddah 1567 → 1340, Riyadh 1264 → 1081, Cairo 1419 → 1300.
+- **Sound**: every take and weapon levelled by ear loudness (`tools/audio/level_sounds.py`,
+  `data/audio/trims.json`: a pistol had been as loud as a sniper); steps on metal, water and grass
+  brought up to stone's. No sound file is changed. Made but kept back: both explosions again, silence
+  cut from eight impact and landing recordings (these replace assets: the owner's yes first), and
+  birds by day, crickets and a far dog by night.
+
+**Test results** (Godot 4.7.2, cloud build machine): unit 953, 0 failed (run in twelve
+parts; `test_rain` needs `test_audio` before it, which makes the buses); net 149/0, op 72/0, match 45/0, bots
+59/0, movement 95/0, audio 20/0, story 43/0, squad, case, cp, dom, hp, kc, killcam, fire mode, badline and
+streak: 0 failed; city 568, 1 failed and bot TTK 6, 1 failed ("normal sits between them at 20 m", four
+random trials; it fails the same on 25b1f64).
+
+**Known defects and blockers**
+- NOT VERIFIED on a phone: frame rate, heat, a real call during a match, the look and the sound. The
+  sounds were checked by measuring, nobody has listened to them yet.
+- Voice mute was checked between sessions on one machine, not with people talking.
+- `run_city_tests`: "baghdad ... goods behind the shops' glass (0.8)" fails since 25b1f64 set
+  `shop_goods` to 0.75 and the check still asks for 1.0; left for its author.

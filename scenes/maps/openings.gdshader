@@ -266,8 +266,11 @@ void fragment() {
 		vec3 wood = mix(col * g * 0.85, bare_wood * g * 0.55, 0.22);
 		if (part < 0.62) {
 			// Painted: worn through in patches to old grey wood, the paint a little faded.
-			float wear = texture(noise_tex, wpos.xz / 1.7 + wpos.y / 2.3 + vec2(0.17, 0.61)).r;
-			float chip = smoothstep(0.58, 0.64, wear + (1.0 - g) * 0.12);
+			// (Flakes along the grain, a hand long and a finger wide: in round patches of half a metre
+			// the paint read as a camouflage print, Dec 24.)
+			float across = abs(wnor.x) > abs(wnor.z) ? wpos.z : wpos.x;
+			float wear = texture(noise_tex, vec2(across / 0.55, wpos.y / 2.1) + vec2(0.17, 0.61)).r;
+			float chip = smoothstep(0.62, 0.68, wear + (1.0 - g) * 0.16);
 			vec3 paint = mix(col, col * 1.12 + 0.03, 0.4) * mix(0.92, 1.05, g);
 			ALBEDO = mix(paint, bare_wood * g * 0.55, chip);
 			rough = mix(0.55, grough, chip);

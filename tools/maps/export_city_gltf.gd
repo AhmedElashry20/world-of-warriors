@@ -39,6 +39,7 @@ func _initialize() -> void:
 	get_root().add_child(_city)
 	_city.build(args[0], false)
 	_style = String(_city.data.get("style", "generic"))
+	_city.facades_everywhere = true
 	_city.facades_done.connect(_export)
 
 

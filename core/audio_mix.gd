@@ -6,7 +6,10 @@ extends RefCounted
 ## nothing here is read by the server or changes a rule.
 
 const PATH := "res://data/audio/mix.json"
+## Each sound's own levelling (dB), measured and written by tools/audio/level_sounds.py.
+const TRIMS_PATH := "res://data/audio/trims.json"
 static var _data: Dictionary = {}
+static var _trims: Dictionary = {}
 
 
 static func data() -> Dictionary:
@@ -19,6 +22,18 @@ static func data() -> Dictionary:
 static func num(section: String, key: String, fallback := 0.0) -> float:
 	var s: Variant = data().get(section, {})
 	return float((s as Dictionary).get(key, fallback)) if s is Dictionary else fallback
+
+
+## What is added to `sound`'s level (dB) so that a bank's takes are heard equally loud and each
+## weapon has its place (a sniper over a rifle over a pistol): 0 for a sound that needs nothing.
+## (Before, Dec 24: a pistol was heard as loud as a sniper, a rifle 3 dB under both, and one
+## gravel step in ten 5 dB over the others.)
+static func trim(sound: String) -> float:
+	if _trims.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TRIMS_PATH))
+		_trims = (parsed as Dictionary).get("trims", {}) if parsed is Dictionary else {}
+		_trims["_read"] = 0.0
+	return float(_trims.get(sound, 0.0))
 
 
 ## 0..1 of the way from calm to a gale for a wind of `speed` m/s.

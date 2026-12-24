@@ -90,6 +90,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |
 | `data/maps/jeddah.json` (Jeddah Al-Balad) | OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0: cut from the owner's Geofabrik extract `gcc-states-261024.osm.pbf` by `tools/maps/pbf_extract.py` (2026-10-28); no footprint tile; attribution in CREDITS.md |
 | `assets/audio/ambience/wind.wav`, `crowd.wav`, `traffic.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
+| `data/audio/trims.json` | Levels measured by `tools/audio/level_sounds.py` (2026-12-24): run it again after adding or changing a sound. |
 | `assets/audio/ambience/rain.wav` | Synthesised loop by `tools/audio/make_ambience.py rain` (2026-11-23): rain on a street, our own work |
 
 ## Our own generated assets (2026-10-20)

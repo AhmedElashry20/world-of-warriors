@@ -384,7 +384,7 @@ func _take_aerial(map: Node) -> void:
 	var was := -1.0
 	if map.has_method("set_view") and map.get("detail_distance") != null:
 		was = float(map.get("detail_distance"))
-		map.call("set_view", 0.0)
+		map.call("set_view", 0.0, true)
 	# Smoke, dust and sparks are left out (from above a fire's column lies across whole streets).
 	var hid: Array[Node3D] = []
 	for n in (session as Node).find_children("*", "GeometryInstance3D", true, false):

@@ -57,3 +57,43 @@ func test_parts_of_the_openings() -> void:
 	check(glass_meshes > 0 and bad_glass == 0 and stray_uv == 0, "all the glass on meshes of its own with UVs, nothing else on them (%d off)" % [bad_glass + stray_uv])
 	check(numbers.size() == 16 and numbers.keys().all(func(i: int) -> bool: return i >= 0 and i <= 15), "its windows numbered 0..15 in their UVs (%d numbers)" % numbers.size())
 	c.free()
+
+
+## The windows made only in the squares near enough to the fighting area to be seen from it.
+func test_facades_made_in_view() -> void:
+	var jobs := {}
+	for x in range(-10, 10):
+		for z in range(-10, 10):
+			jobs["%d_%d_w" % [x, z]] = []
+	var area := Rect2(-180, -180, 360, 360)
+	check_eq(CityMap.facade_keys_within(jobs, area, INF, 100.0).size(), 400, "no limit: every square")
+	var keys := CityMap.facade_keys_within(jobs, area, 320.0, 100.0)
+	check_eq(keys.size(), 100, "to 500 m each way")
+	check("4_-5_w" in keys and "-5_0_w" in keys and not "5_0_w" in keys and not "-6_0_w" in keys, "the edges' squares in, the next out")
+	var far := CityMap.facade_keys_within(jobs, area, 0.0, 100.0)
+	check_eq(far.size(), 16, "the squares it touches")
+
+
+## The packed frames keep their places and colours (the shader reads the part from the alpha).
+func test_packed_frames() -> void:
+	var c := CityMap.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
+	var at: Array[Vector3] = [Vector3(300, 0, 500), Vector3(400, 0, 500), Vector3(400, 30, 600), Vector3(333.337, 7.123, 555.551), Vector3(333.4, 7.123, 555.551), Vector3(333.4, 7.3, 555.551)]
+	for p in at:
+		st.set_custom(0, Color(77.0, 0, 0, 0))
+		st.set_color(Color(0.4, 0.3, 0.2, CityMap.PART_WOOD))
+		st.set_normal(Vector3.BACK)
+		st.add_vertex(p)
+	c._add_facades([[[st.commit_to_arrays(), {}]]])
+	var m: ArrayMesh = (c.get_child(0) as MeshInstance3D).mesh
+	check(m.surface_get_format(0) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES != 0, "packed")
+	var got := m.surface_get_arrays(0)
+	var worst := 0.0
+	for i in at.size():
+		worst = maxf(worst, (got[Mesh.ARRAY_VERTEX][i] as Vector3).distance_to(at[i]))
+	check(worst < 0.003, "every corner within 3 mm (%.4f m)" % worst)
+	check(absf((got[Mesh.ARRAY_COLOR][0] as Color).a - CityMap.PART_WOOD) < 0.01, "the part still told")
+	check(absf(float(got[Mesh.ARRAY_CUSTOM0][0]) - 77.0) < 0.01 and (got[Mesh.ARRAY_NORMAL][0] as Vector3).dot(Vector3.BACK) > 0.999, "the building's number and the normal kept")
+	c.free()

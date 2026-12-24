@@ -48,7 +48,7 @@ Status words: OPEN, FIX IN PROGRESS, FIX COMMITTED (code changed; result NOT VER
 | D1 | No Windows/macOS export preset; PC client never exported (PLATFORM_COMPATIBILITY.md) |
 | D2 | iOS never run on a device; needs macOS + Xcode + Apple Developer account (owner); not buildable from the Linux cloud machine |
 | D3 | `export_presets.cfg` is git-ignored: the iOS / Android Play / emulator presets exist only on the owner's Mac (not reproducible from the repo) |
-| D4 | No `NOTIFICATION_APPLICATION_PAUSED/RESUMED` handling in a match (phone backgrounding, calls); behaviour NOT VERIFIED |
+| D4 | Leaving the app mid-match (calls, backgrounding) handled since Dec 24 (`scenes/range/app_pause.gd`): alone with bots the match waits, online the player stands still with the mic off. Checked on the build machine only; on a phone, with a real call, NOT VERIFIED |
 | D5 | Forward+ desktop path only seen on software Vulkan (lavapipe); colour/haze tuning may be wrong on real GPUs |
 | D6 | Package size: APK 404 MB / AAB 504 MB / iOS pck 566 MB (docs) |
 

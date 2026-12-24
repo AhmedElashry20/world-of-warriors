@@ -531,9 +531,6 @@ const LATTICE_BACK := Color(0.07, 0.05, 0.04)
 const DETAIL_CELL := 40.0
 const DETAIL_FAR := [55.0, 85.0, 130.0, 180.0]
 const ROSHAN_FAR_SHADE := 0.55
-static var _detail_lock := Mutex.new()
-## Each map's (by its instance id) {DETAIL_CELL square: SurfaceTool} while its facades are drawn.
-static var _roshan_tools := {}
 ## The walls' material (CityMap._style_materials) toned for Al-Balad (the lead's look, 2026-12-13: the
 ## coral stone through the plaster read as a pink camouflage print, big hard blotches, and the flat
 ## roofs burned out to pure white in the sun): the patches where the plaster is off smaller
@@ -718,35 +715,63 @@ static func roshan(map: Node, st: SurfaceTool, at: Vector2, dir: Vector2, out: V
 	# million triangles, a third of them the rawasheen's bars across the town).
 	var work := work_tool(map, at, st)
 	_roshan_work(map, work, at, dir, out, y0, height, wood, dark, width, depth, front, apron, body0, body_h)
-	if work != st:
-		_detail_lock.unlock()
 
 
-## The near-only work's SurfaceTool (the rawasheen's work, the copings' teeth, the windows' frames) for the DETAIL_CELL square holding `at`, with _detail_lock held
-## (the caller unlocks it once drawn, when this is not `st`); `st` itself where the map keeps no work
-## apart (built with no roofs(), as a tool's or a test's map can be).
-static func work_tool(map: Node, at: Vector2, st: SurfaceTool) -> SurfaceTool:
-	_detail_lock.lock()
-	var tools: Variant = _roshan_tools.get(map.get_instance_id(), null)
-	if not tools is Dictionary:
-		_detail_lock.unlock()
+## The near-only work's SurfaceTool (the rawasheen's work, the copings' teeth, the windows' frames) for
+## the DETAIL_CELL square holding `at`: one of the facade chunk being drawn (its tool `st` carries them,
+## "work": CityMap._facades_for), or `st` itself where there is none. (They were one set for the whole
+## town behind a lock, kept loose, a hundred-odd bytes a corner, until the last house was drawn:
+## Jeddah's loading held 3 GB at its worst, and the worker threads waited for each other, Dec 24.)
+static func work_tool(_map: Node, at: Vector2, st: SurfaceTool) -> SurfaceTool:
+	if st == null or not st.has_meta("work"):
 		return st
+	var tools: Dictionary = st.get_meta("work")
 	var key := Vector2i(floori(at.x / DETAIL_CELL), floori(at.y / DETAIL_CELL))
-	if not (tools as Dictionary).has(key):
+	if not tools.has(key):
 		var made := SurfaceTool.new()
 		made.begin(Mesh.PRIMITIVE_TRIANGLES)
 		# (Its building's number for the shelling, as the facade it is drawn on carries it: the
 		# rawasheen and the windows' frames come down with their house, CityMap.collapse.)
 		made.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
-		(tools as Dictionary)[key] = made
-	var work: SurfaceTool = (tools as Dictionary)[key]
-	work.set_custom(0, st.get_meta("fall_tag", Color(0, 0, 0, 0)) if st else Color(0, 0, 0, 0))
+		tools[key] = made
+	var work: SurfaceTool = tools[key]
+	work.set_custom(0, st.get_meta("fall_tag", Color(0, 0, 0, 0)))
 	return work
 
 
-## Done drawing into what work_tool gave (when that was not the caller's own `st`).
-static func work_done() -> void:
-	_detail_lock.unlock()
+## Worker thread: a chunk's near-only work, its corners joined: {square: mesh arrays}.
+static func work_arrays(tools: Dictionary) -> Dictionary:
+	var out := {}
+	for key: Vector2i in tools:
+		var st: SurfaceTool = tools[key]
+		st.index()
+		var arrays := st.commit_to_arrays()
+		if arrays.size() > Mesh.ARRAY_INDEX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			out[key] = arrays
+	return out
+
+
+## Several mesh arrays of the same kind as one (a square over two chunks or four).
+static func joined(parts: Array) -> Array:
+	var out: Array = (parts[0] as Array).duplicate()
+	for p in range(1, parts.size()):
+		var part: Array = parts[p]
+		var base := (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for k in Mesh.ARRAY_MAX:
+			if out[k] == null or part[k] == null:
+				continue
+			if k != Mesh.ARRAY_INDEX:
+				var all: Variant = out[k]
+				all.append_array(part[k])
+				out[k] = all
+				continue
+			var idx: PackedInt32Array = out[k]
+			var more: PackedInt32Array = part[k]
+			for i in more.size():
+				more[i] += base
+			idx.append_array(more)
+			out[k] = idx
+	return out
 
 
 static func _roshan_work(map: Node, st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float,
@@ -844,8 +869,6 @@ static func wall(map: Node, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vect
 		# (Its teeth near only, with the rawasheen's work: from afar the band alone.)
 		var work := work_tool(map, mid, st)
 		_crenels(work, mid + out * 0.02, dir, out, piece, h, COPING)
-		if work != st:
-			_detail_lock.unlock()
 
 
 static func _crenels(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float, col: Color) -> void:
@@ -1450,32 +1473,21 @@ static func roofs(map: Node) -> Dictionary:
 	counts["cells"] = tools.size()
 	# (The rawasheen's work, drawn with the facades on worker threads, put in once they are done.)
 	if not map.server_only:
-		_detail_lock.lock()
-		# (A map freed before its facades were drawn, as a test's can be, leaves its tools here.)
-		for id: int in _roshan_tools.keys():
-			if not is_instance_id_valid(id):
-				_roshan_tools.erase(id)
-		_roshan_tools[map.get_instance_id()] = {}
-		_detail_lock.unlock()
 		map.facades_done.connect(func() -> void: _roshan_meshes(map), CONNECT_ONE_SHOT)
 	return counts
 
 
 ## The rawasheen's work's meshes, one per DETAIL_CELL square (after the facades, main thread).
 static func _roshan_meshes(map: Node) -> void:
-	_detail_lock.lock()
-	var tools: Dictionary = _roshan_tools.get(map.get_instance_id(), {})
-	_roshan_tools.erase(map.get_instance_id())
-	_detail_lock.unlock()
+	var parts: Dictionary = map.work_parts
+	map.work_parts = {}
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	var made := 0
-	for key: Vector2i in tools:
-		var st: SurfaceTool = tools[key]
-		st.index()
-		var mesh := st.commit()
-		if mesh.get_surface_count() == 0:
-			continue
+	for key: Vector2i in parts:
+		var arrays := joined(parts[key])
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, (CityMap.FALL_FORMAT if CityMap._has_fall_tags(arrays) else 0) | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mesh.surface_set_material(0, map._openings_material())
 		var mi := MeshInstance3D.new()
 		mi.name = "HijaziRoshanWork_%d_%d" % [key.x, key.y]

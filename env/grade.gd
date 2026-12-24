@@ -14,7 +14,9 @@ const MOODS := {
 	# (Day deeper since Dec 13: the owner rated the look 4/10 on his phone, the pictures flat and
 	# washed, the sand near white. Shade a little darker and cooler, the lit side warmer, more
 	# contrast and colour.)
-	"day": [Color(0.172, 0.186, 0.198), Color(0.815, 0.795, 0.765), 1.1, 1.08],
+	# (Shade a little lighter and the colour a little calmer, Dec 24: a palm's shadow on the road was
+	# black on a phone in daylight, and brown walls in the shade glowed orange.)
+	"day": [Color(0.186, 0.201, 0.216), Color(0.815, 0.798, 0.772), 1.1, 1.03],
 	"dusk": [Color(0.19, 0.2, 0.225), Color(0.83, 0.78, 0.75), 1.04, 0.98],
 	"night": [Color(0.17, 0.21, 0.235), Color(0.76, 0.8, 0.82), 1.02, 0.82],
 	# Rain: cool and grey, a little more contrast so the wet ground's shine stands out.

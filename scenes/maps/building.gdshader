@@ -79,6 +79,11 @@ uniform float streak_width = 1.6;
 uniform float contact = 0.2;
 // How wet the walls are outside (rain: TimeOfDay.apply_weather).
 global uniform float wet;
+// The low tiers' phones (Quality.apply): the relief and the AO read once, the plaster's colour,
+// whose repeat is what shows, still twice. (On every tier only what a wall needs is read: the
+// bricks where the plaster is off, the sand on faces looking up, the streaks on faces that stand;
+// each wall read 23 textures a pixel whatever it was, Dec 24.)
+global uniform float lite_surfaces;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -111,6 +116,7 @@ void fragment() {
 	}
 	uv /= metres;
 	vec3 plaster = texture(albedo_tex, uv).rgb;
+	float relief_light = dot(plaster, vec3(0.3, 0.59, 0.11));
 	// (The second look's place and share, for the albedo here and the relief and AO below.)
 	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73 + vec2(0.37, 0.61);
 	float second = 0.0;
@@ -122,7 +128,7 @@ void fragment() {
 	// Whitewash: the plaster's own colour taken out and lifted to lime white, its relief (its light
 	// and dark) kept faintly; the house's own tint still shifts it a little.
 	if (whitewash > 0.0) {
-		float relief = dot(texture(albedo_tex, uv).rgb, vec3(0.3, 0.59, 0.11));
+		float relief = relief_light;
 		// (A warm off-white of about 0.8, not 0.9: in the sun Tripoli's walls burned out to pure white,
 		// no relief left, 2026-12-13. LIME in city_map.gd's far colour must match.)
 		vec3 lime = vec3(0.82, 0.8, 0.76) * (0.86 + 0.28 * relief) * mix(vec3(1.0), vcol(COLOR.rgb), 0.5);
@@ -149,7 +155,7 @@ void fragment() {
 	// `wear_metres` along a street).
 	vec2 house = vec2(COLOR.r * 13.7 + COLOR.b * 5.3, COLOR.g * 11.9 - COLOR.b * 7.1);
 	buv += house * 3.0;
-	float slow = texture(wear_tex, uv * metres / wear_metres + house).r;
+	float slow = worn > 0.0 ? texture(wear_tex, uv * metres / wear_metres + house).r : 0.0;
 	float low = 1.0 - smoothstep(0.3, 3.0, world_pos.y);
 	float w = slow + low * 0.25 + noise * 0.06;
 	// (Outside only: inside the open houses the rooms are plastered and lime-washed, and the
@@ -161,12 +167,16 @@ void fragment() {
 	// (The bricks repeat every `brick_metres`, as the plaster did: a second look, turned and at
 	// another scale, blended in by slow patches of the wear noise, as `second_look` does.)
 	vec2 buv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * buv * 0.77 + vec2(0.29, 0.47);
-	float bsecond = worn > 0.0 ? smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.45) + vec2(0.23, 0.71)).r) * 0.7 : 0.0;
-	vec3 brick = texture(brick_tex, buv).rgb;
-	if (worn > 0.0) {
-		brick = mix(brick, texture(brick_tex, buv2).rgb, bsecond);
+	float bsecond = 0.0;
+	vec2 bdx = dFdx(buv);
+	vec2 bdy = dFdy(buv);
+	vec2 bdx2 = dFdx(buv2);
+	vec2 bdy2 = dFdy(buv2);
+	if (bare > 0.0) {
+		bsecond = smoothstep(0.35, 0.65, textureLod(wear_tex, uv * metres / (wear_metres * 0.45) + vec2(0.23, 0.71), 0.0).r) * 0.7;
+		vec3 brick = mix(textureGrad(brick_tex, buv, bdx, bdy).rgb, textureGrad(brick_tex, buv2, bdx2, bdy2).rgb, bsecond);
+		col = mix(col, brick * tint.rgb * vcol(COLOR.rgb) * brick_tint, bare);
 	}
-	col = mix(col, brick * tint.rgb * vcol(COLOR.rgb) * brick_tint, bare);
 	col *= 1.0 - rim * 0.09;
 	float lit = smoothstep(0.0, 0.5, dot(world_normal, sun_toward));
 	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, mix(1.0, mix(chroma, chroma_sun, lit), COLOR.a));
@@ -177,17 +187,22 @@ void fragment() {
 	float along = (abs(world_normal.x) > abs(world_normal.z)) ? world_pos.z : world_pos.x;
 	// (From the seamless noise, centred on a half whatever the wall: the wall texture's own green was
 	// below the threshold on brown plaster, and no streak showed.)
-	float runs = texture(wear_tex, vec2(along / streak_width, world_pos.y * 0.05) * 0.37).r;
-	runs = smoothstep(0.6, 0.78, runs);
-	// Each streak its own length (a second look at the noise along the wall): all the same length,
-	// they read as a row of dashes under every ledge, like a bar code.
-	float length_here = streak_run * (0.25 + 1.1 * texture(wear_tex, vec2(along / streak_width * 0.37 + 0.43, 0.17)).r);
-	// How far below the next ledge up this point is (metres): darkest just under it.
-	float under = (1.0 - fract((world_pos.y - 0.9) / floor_height)) * floor_height;
-	float below_ledge = 1.0 - smoothstep(0.0, length_here, under);
-	float where = smoothstep(0.2, 0.5, texture(wear_tex, vec2(along, floor((world_pos.y - 0.9) / floor_height) * 3.7) / wear_metres).r);
-	float streak = runs * below_ledge * where * wall * step(ground_y + 0.6, world_pos.y) * COLOR.a;
-	col *= 1.0 - streak * streaks;
+	// (The noise has no mipmaps, so it can be read by level inside a branch.)
+	if (wall > 0.0 && COLOR.a > 0.0 && streaks > 0.0) {
+		float runs = textureLod(wear_tex, vec2(along / streak_width, world_pos.y * 0.05) * 0.37, 0.0).r;
+		runs = smoothstep(0.6, 0.78, runs);
+		// Each streak its own length (a second look at the noise along the wall): all the same length,
+		// they read as a row of dashes under every ledge, like a bar code.
+		if (runs > 0.0) {
+			float length_here = streak_run * (0.25 + 1.1 * textureLod(wear_tex, vec2(along / streak_width * 0.37 + 0.43, 0.17), 0.0).r);
+			// How far below the next ledge up this point is (metres): darkest just under it.
+			float under = (1.0 - fract((world_pos.y - 0.9) / floor_height)) * floor_height;
+			float below_ledge = 1.0 - smoothstep(0.0, length_here, under);
+			float where = smoothstep(0.2, 0.5, textureLod(wear_tex, vec2(along, floor((world_pos.y - 0.9) / floor_height) * 3.7) / wear_metres, 0.0).r);
+			float streak = runs * below_ledge * where * wall * step(ground_y + 0.6, world_pos.y) * COLOR.a;
+			col *= 1.0 - streak * streaks;
+		}
+	}
 
 	// A whitewashed town's painted skirting: on some houses the wall's lowest metre is painted blue
 	// or green (the Maghreb's old towns; which houses, and which paint, by the house's own tint),
@@ -217,9 +232,12 @@ void fragment() {
 	// Sand settled on faces looking up, in patches.
 	float up = smoothstep(0.75, 0.95, world_normal.y);
 	col *= mix(vec3(1.0), roof_tint, up);
-	vec3 sand = texture(sand_tex, world_pos.xz / 2.5).rgb;
 	float settled = up * smoothstep(0.3, 0.7, noise) * 0.75 * sand_settle;
-	col = mix(col, sand, settled);
+	vec2 sdx = dFdx(world_pos.xz) / 2.5;
+	vec2 sdy = dFdy(world_pos.xz) / 2.5;
+	if (settled > 0.0) {
+		col = mix(col, textureGrad(sand_tex, world_pos.xz / 2.5, sdx, sdy).rgb, settled);
+	}
 
 	// Normal maps are stored with two channels (compressed); the third is rebuilt here, as
 	// Godot does for NORMAL_MAP.
@@ -227,15 +245,18 @@ void fragment() {
 	// The plaster's relief takes the second look too (its light and dark repeated every `metres`
 	// as plainly as the colour did): read turned, so its slopes are turned back (the transpose).
 	vec2 relief = texture(normal_tex, uv).rg * 2.0 - 1.0;
-	if (second > 0.0) {
+	if (second_look > 0.0 && lite_surfaces < 0.5) {
 		vec2 relief2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (texture(normal_tex, uv2).rg * 2.0 - 1.0);
 		relief = mix(relief, relief2, second);
 	}
-	vec2 brelief = texture(brick_normal_tex, buv).rg * 2.0 - 1.0;
-	if (worn > 0.0) {
-		brelief = mix(brelief, mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (texture(brick_normal_tex, buv2).rg * 2.0 - 1.0), bsecond);
+	if (bare > 0.0) {
+		vec2 brelief = textureGrad(brick_normal_tex, buv, bdx, bdy).rg * 2.0 - 1.0;
+		if (lite_surfaces < 0.5) {
+			brelief = mix(brelief, mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (textureGrad(brick_normal_tex, buv2, bdx2, bdy2).rg * 2.0 - 1.0), bsecond);
+		}
+		relief = mix(relief, brelief, bare);
 	}
-	nt.xy = mix(relief, brelief, bare);
+	nt.xy = relief;
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	vec3 n = normalize(t * nt.x + b * nt.y + world_normal * nt.z);
 	n = normalize(mix(n, world_normal, settled * 0.6));
@@ -247,7 +268,7 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(texture(rough_tex, uv).r, 1.0, max(base, settled) * 0.5) * mix(1.0, 0.62, soak);
 	float ao_here = texture(ao_tex, uv).r;
-	if (second > 0.0) {
+	if (second_look > 0.0 && lite_surfaces < 0.5) {
 		ao_here = mix(ao_here, texture(ao_tex, uv2).r, second);
 	}
 	AO = mix(1.0, ao_here, ao_strength);

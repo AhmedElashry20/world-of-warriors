@@ -15,6 +15,13 @@ uniform float haze_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float haze_top = 0.45;
 // How much brighter the greyed sky and the haze are than the panorama's own blue.
 uniform float lift = 1.6;
+// A clear desert day's own blue under the panorama's (0: the panorama alone): away from the sun the
+// noon panorama, drawn deep by the compatibility renderer and the grade, came out navy (sRGB
+// 51,71,107 at 40 degrees up, over a street in full sun), a night's sky over a day's town. The
+// sky is never darker than this gradient, pale low down and deeper overhead.
+uniform float day_blue : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 day_low = vec3(0.62, 0.86, 1.18);
+uniform vec3 day_high = vec3(0.2, 0.4, 0.85);
 // Clouds over the panorama (the cities' noon sky was one flat blue: the owner, Nov 27, "the game is
 // weak"): a tiling noise laid on a flat cloud deck, `cloud_amount` of the sky covered (0: none),
 // lit from the sun's side, darker underneath, a bright rim towards the sun, thinning into the haze
@@ -53,6 +60,13 @@ void sky() {
 	// Dust scatters light: the greyer the sky, the brighter (a pale sky, not a dark grey one).
 	vec3 grey = mix(vec3(lum) * lift, c, saturation);
 	float up = clamp(EYEDIR.y, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (day_blue > 0.0) {
+		vec3 day = mix(day_low, day_high, sqrt(up));
+		grey = mix(grey, max(grey, day), day_blue);
+		lum = max(lum, dot(day, vec3(0.2126, 0.7152, 0.0722)) / lift * day_blue);
+	}
+#endif
 	if (cloud_amount > 0.0 && EYEDIR.y > 0.0) {
 		vec2 uv = EYEDIR.xz / (EYEDIR.y + 0.12) * cloud_scale;
 		float n = texture(cloud_noise, uv).r * 0.65 + texture(cloud_noise, uv * 2.7 + vec2(0.31, 0.17)).r * 0.35;
@@ -66,6 +80,10 @@ void sky() {
 		vec3 sunlit = mix(vec3(1.0), LIGHT0_COLOR, 0.35);
 		// White cloud a good deal brighter than the sky behind it, as on a dusty noon.
 		vec3 cloud = sunlit * max(lum, 0.15) * lift * (1.9 * shade + rim);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		// (Over the day's own blue: white in the sun, a pale grey underneath.)
+		cloud = mix(cloud, sunlit * (2.6 * shade * shade + rim), day_blue);
+#endif
 		grey = mix(grey, cloud, d * 0.92);
 	}
 	float low = 1.0 - smoothstep(0.0, haze_top, up);
