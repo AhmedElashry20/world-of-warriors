@@ -384,6 +384,12 @@ static func rescale(vp: Viewport) -> void:
 		vp.scaling_3d_scale = clampf(_base_scale * dyn_scale, 0.35, 1.0)
 
 
+## Whether the walls and the ground read their relief once a pixel, not twice (building.gdshader,
+## ground.gdshader): Low, and a phone's Medium.
+static func lite_surfaces(level: int, mobile: bool) -> bool:
+	return level == LOW or (mobile and level == MEDIUM)
+
+
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
@@ -393,6 +399,7 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 	vp.scaling_3d_scale = clampf(_base_scale * dyn_scale, 0.35, 1.0)
 	vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else t["msaa"]
 	vp.mesh_lod_threshold = 8.0 if "lod" in off else t["lod"]
+	RenderingServer.global_shader_parameter_set("lite_surfaces", 1.0 if lite_surfaces(level, OS.has_feature("mobile")) else 0.0)
 	if sun:
 		sun.shadow_enabled = t["shadows"] > 0.0 and bool(_settings().get("shadows")) and not "shadows" in off
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
