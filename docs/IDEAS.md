@@ -24,6 +24,37 @@ None copies another game's mechanic, name or art.
    people friendly; districts you wrecked shutter and send you away.
 7. **Navigating by the stars**: at night the map's marker is gone outside the towns; the stars,
    the moon and the wind's direction are how you find your way (with a compass if you carry one).
+8. **The city's light in your hand (نور المدينة في إيدك)** (2026-12-25, built: `CityLights`): by night every street lamp and
+   wall lantern can be shot out, by a round or a grenade, and each of a city's four quarters has a power
+   box on a wall that puts the whole quarter in the dark (75 s, or until someone throws it back). The street
+   is dark for everyone: out of the light the bots see a player from about 21 m, under a lamp from about
+   52, and whoever fires shows himself. Shooting lamps out is old in stealth games played alone; a whole
+   city's lamps, real for every player online, on a phone, is what is new here. `MatchRules.lights` or
+   `--wow-no-lights` switches it off.
+9. **The one under protection (الدخيل)** (2026-12-25, built: `Havens`): the old law that whoever is hurt and chased and
+   reaches a house is its guest. A few houses of each city keep a lantern lit and a woven band by a carved door.
+   A wounded player who knocks is taken in: he sits in the house's own room, heals, and nothing can reach him for
+   9 s. The knock carries down the street and the lantern goes out, so whoever chases him knows the house, but not
+   the door: he leaves by the one he turns to. From inside he hears the street through the wood and sees the
+   shadow of the feet of whoever waits, in the light under each door. One guest a house a match. Safe rooms are
+   old in story games; one that the other side can stand outside of, live, is what is new. `MatchRules.havens` or
+   `--wow-no-havens` switches it off.
+10. **The tracker (قصّاص الأثر)** (2026-12-25, built: `Trail`): the desert's old craft of reading the sand. Everyone who walks on
+   sand leaves his prints and every car its wheels', at the right depth and gait, for every player online. Crouch and
+   look at them: how many, running or stealing along, how long ago, which way; then follow them, in gold. The wind
+   wears them, the haboob takes them all, and whoever walks backwards sends his hunter the wrong way. Prints in
+   snow or mud are old in games as decoration; reading the age, the gait and the count, and being fooled, between
+   players online is what is rare. `MatchRules.trails` or `--wow-no-trails` switches it off.
+11. **The pigeons tell (حمام المدينة)** (2026-12-25, built: `Flocks`): by day flocks feed on the lanes and pavements. Whoever runs
+   into one puts it up: it climbs with a clatter and wheels over the roofs for 24 s, and the whole quarter sees and
+   hears that someone is there, bots too. Crouched, one goes by them unseen; a shot or a blast nearby puts them up
+   as well, so a flock that rises with no shot is a man on foot. By night they roost. `MatchRules.flocks` or
+   `--wow-no-flocks` switches it off.
+12. **Night falls on the match (الغروب)** (2026-12-25, built: `Nightfall`): a match that begins at sunset in a city ends by night.
+   Two minutes in, the light reddens and sinks behind the houses for everyone at the same moment; then the lamps come on
+   quarter after quarter, with the neon and the windows; the pigeons go to roost, the crickets start, the bots see less far
+   and the city's lights can be shot out: the ground one learnt by day has to be learnt again. `MatchRules.nightfall` or
+   `--wow-no-nightfall` switches it off.
 
 Order: the falcon first (unique, small enough for a few blocks, online from day one), then the
 haboob (the wind is already in), then the heirloom (aging is already in).

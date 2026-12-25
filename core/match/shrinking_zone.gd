@@ -48,6 +48,18 @@ var next_centre := Vector2.ZERO
 var next_radius := 0.0
 var _area := Rect2()
 var _rng := RandomNumberGenerator.new()
+## How crowded the match still is for this phase (set by the server each tick, `pace`): 1 as many
+## standing as a full match has by now; fewer, and the waits and closes are cut (WAIT_LEAST and
+## CLOSE_LEAST of their length at the least), so a match that lost most of its people early is not
+## 20 minutes of nobody. A full match keeps the owner's 25 minutes (PHASES).
+var crowd := 1.0
+const WAIT_LEAST := 0.33
+const CLOSE_LEAST := 0.5
+## The share of a match's people a full one still has standing in each phase (a big mobile
+## battle's usual curve: about half gone by the second circle).
+const STANDING := [1.0, 0.6, 0.42, 0.3, 0.2, 0.13, 0.08, 0.05]
+## How long the close under way takes in all (PHASES's, or less: `crowd`).
+var _close_total := 0.0
 
 
 ## A zone over `area` (the fighting area, metres in X/Z): the first circle holds all of it.
@@ -62,6 +74,20 @@ func _init(area := Rect2(-180, -180, 360, 360), seed_value := 1) -> void:
 	_pick_next()
 
 
+## Server, each tick: `up` of the `lobby` who started are still standing. A wait longer than the
+## crowd earns is cut there and then (every side sees the clock drop and says so, MatchCalls).
+func pace(up: int, lobby: int) -> void:
+	crowd = crowd_at(phase, up, lobby)
+	if state == State.WAITING and not (hold and phase == 0):
+		clock = minf(clock, float(PHASES[mini(phase, PHASES.size() - 1)][0]) * maxf(crowd, WAIT_LEAST))
+
+
+## How crowded phase `p` is with `up` of `lobby` standing: 1 as a full match or more, down to 0.
+static func crowd_at(p: int, up: int, lobby: int) -> float:
+	var due := float(lobby) * float(STANDING[clampi(p, 0, STANDING.size() - 1)])
+	return clampf(float(up) / maxf(due, 1.0), 0.0, 1.0)
+
+
 func tick(dt: float) -> void:
 	if state == State.DONE:
 		return
@@ -69,7 +95,7 @@ func tick(dt: float) -> void:
 		return
 	clock -= dt
 	if state == State.SHRINKING:
-		var total: float = PHASES[phase][1]
+		var total: float = _close_total if _close_total > 0.0 else float(PHASES[phase][1])
 		var t := clampf(1.0 - clock / total, 0.0, 1.0)
 		centre = _from_centre.lerp(next_centre, t)
 		radius = lerpf(_from_radius, next_radius, t)
@@ -77,7 +103,8 @@ func tick(dt: float) -> void:
 		return
 	if state == State.WAITING:
 		state = State.SHRINKING
-		clock = PHASES[phase][1]
+		_close_total = float(PHASES[phase][1]) * maxf(crowd, CLOSE_LEAST)
+		clock = _close_total
 		_from_centre = centre
 		_from_radius = radius
 		return

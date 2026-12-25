@@ -1,0 +1,75 @@
+[
+ {
+  "at": 2.1,
+  "for": 2.6,
+  "who": "story.who.salem",
+  "say": "film.l1"
+ },
+ {
+  "at": 6.0,
+  "for": 2.6,
+  "who": "",
+  "say": "film.l2"
+ },
+ {
+  "at": 10.01,
+  "for": 2.2,
+  "who": "",
+  "say": "film.l3"
+ },
+ {
+  "at": 13.42,
+  "for": 2.2,
+  "who": "",
+  "say": "film.l4"
+ },
+ {
+  "at": 16.74,
+  "for": 2.4,
+  "who": "story.who.rashid",
+  "say": "film.l5"
+ },
+ {
+  "at": 20.54,
+  "for": 1.5,
+  "who": "story.who.salem",
+  "say": "film.l6"
+ },
+ {
+  "at": 33.85,
+  "for": 2.6,
+  "who": "story.who.rashid",
+  "say": "film.l7"
+ },
+ {
+  "at": 39.23,
+  "for": 2.8,
+  "who": "story.who.salem",
+  "say": "film.l8"
+ },
+ {
+  "at": 0.3,
+  "for": 2.6,
+  "place": "film.place_riyadh"
+ },
+ {
+  "at": 5.3,
+  "for": 2.6,
+  "place": "film.place_baghdad"
+ },
+ {
+  "at": 9.51,
+  "for": 2.6,
+  "place": "film.place_dubai"
+ },
+ {
+  "at": 12.92,
+  "for": 2.6,
+  "place": "film.place_cairo"
+ },
+ {
+  "at": 20.34,
+  "for": 2.12,
+  "place": "film.place_damascus"
+ }
+]

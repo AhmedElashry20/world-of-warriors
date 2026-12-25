@@ -6,7 +6,6 @@ extends CanvasLayer
 
 const MESSAGE_TIME := 5.0
 const MULTI_KILL_MS := 4000
-const HITMARK_TIME := 0.28
 ## Seconds the damage direction arc stays.
 const HURT_ARC_TIME := 1.6
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
@@ -449,6 +448,12 @@ func _ready() -> void:
 	var story_hud := StoryHud.new()
 	story_hud.session = session
 	root.add_child(UIKit.full_rect(story_hud))
+	var drill_hud := DrillHud.new()
+	drill_hud.session = session
+	root.add_child(UIKit.full_rect(drill_hud))
+	var coach := CoachView.new()
+	coach.session = session
+	root.add_child(UIKit.full_rect(coach))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
 	session.tag_taken.connect(func(confirmed: bool) -> void:
@@ -516,6 +521,11 @@ func _show_place(dt: float) -> void:
 		_place_t = 0.0
 	# Not over the pause panel.
 	_place.suppressed = _pause.visible
+	# On a phone beside the small map: where it was, it lay over the aim button (over the left fire
+	# button in English) for its first seconds.
+	if session.touch and _place.visible and _minimap and not _minimap.full:
+		var at := _minimap.get_global_rect()
+		_place.global_position = Vector2(at.position.x - _place.size.x - 14.0, at.position.y)
 
 
 ## The corner card on arriving in a war chapter: "الفصل التالت · قلب السوق", where, and the
@@ -555,9 +565,14 @@ func _on_primary(index: int, now: bool) -> void:
 
 
 func _on_hit(head: bool, killed: bool) -> void:
-	_hit_t = HITMARK_TIME
-	_hit_head = head
-	_hit_kill = killed
+	# (A kill's mark stays while the last rounds of the same burst go into the body.)
+	if killed or not _hit_kill or _hit_t < 0.3:
+		_hit_t = HitMark.LIFE[HitMark.kind_of(head, killed)]
+		_hit_head = head
+		_hit_kill = killed
+	Haptics.play("kill" if killed else ("head" if head else "hit"))
+	if killed and session.local_player:
+		session.local_player.kill_beat()
 	session.ui_sound("kill" if killed else ("hit_head" if head else "hit_body"), -1.0 if killed else -3.0)
 	if killed:
 		# In a match the kill banner under the crosshair says it, with whom (MatchHud, part 47).
@@ -576,6 +591,12 @@ func _on_hit(head: bool, killed: bool) -> void:
 			message(Loc.fmt("range.streak", {"n": _streak}), "good")
 
 
+## Screen pixels to one of the marks' design pixels: by the screen's height, a little larger under
+## thumbs (a phone's screen is a hand across).
+static func mark_scale(height: float) -> float:
+	return maxf(height / 720.0, 0.75) * (1.2 if DisplayServer.is_touchscreen_available() else 1.0)
+
+
 ## A score popup just under the crosshair that rises and fades.
 func _popup(text: String) -> void:
 	var l := UIKit.label(text, &"Title", false)
@@ -584,6 +605,8 @@ func _popup(text: String) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", 5)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# ("+100", not "100+", in Arabic too.)
+	l.text_direction = Control.TEXT_DIRECTION_LTR
 	add_child(l)
 	l.size = Vector2(320, 30)
 	l.position = get_viewport().get_visible_rect().size * 0.5 + Vector2(-160, 34)
@@ -795,6 +818,20 @@ const HINT_WIDTH := 360.0
 const HINT_MARGIN := 18.0
 
 
+## Whether the player stands in a city's dark by night, out of the lamps' light: there he is seen from
+## far less far. Looked at four times a second.
+var _dark_t := 0.0
+var _dark := false
+func _in_the_dark(p: NetPlayer) -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _dark_t > 0.25:
+		_dark_t = now
+		var lights: CityLights = session.city_lights() if session.has_method("city_lights") else null
+		var lit := lights.light_at(p.global_position) if lights else 1.0
+		_dark = lights != null and p.alive and not p.freefall and not p.in_plane and lit < (0.12 if _dark else 0.07)
+	return _dark
+
+
 func _place_hint() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var s := view.y / 720.0
@@ -890,6 +927,12 @@ func _light_distance(at: Vector3) -> float:
 	var here := Vector2(at.x, at.z)
 	if map is CityMap:
 		var best := INF
+		var lights: CityLights = (map as CityMap).lights
+		if lights:
+			for i in lights.spots.size():
+				if lights.is_lit(i):
+					best = minf(best, Vector2(lights.spots[i].x, lights.spots[i].z).distance_squared_to(here))
+			return sqrt(best)
 		for s: Vector2 in (map as CityMap).lamp_spots:
 			best = minf(best, s.distance_squared_to(here))
 		return sqrt(best)
@@ -936,6 +979,12 @@ func _process_timed(dt: float) -> void:
 			session.touch.drop_word = ""
 		session.touch.drop_wait = drop_wait(drop, session.local_player.ramp_down, session.plane_seconds() if session.has_method("plane_seconds") else 0.0)
 		session.touch.use_context = session.use_context()
+		var gun: Variant = session.local_player.weapon if session.local_player and not session.touch.holster else null
+		if gun and gun.data and gun.magazine() > 0:
+			session.touch.set_gun(clampf(float(gun.ammo) / gun.magazine(), 0.0, 1.0),
+					clampf(1.0 - gun.reload_left / maxf(gun.data.reload_time, 0.1), 0.0, 1.0) if gun.is_reloading() else -1.0)
+		else:
+			session.touch.set_gun(-1.0, -1.0)
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
 		var lo = session.local_player.loadout if session.local_player else null
@@ -1008,11 +1057,18 @@ func _process_timed(dt: float) -> void:
 				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": _key("Space")})
 		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
-			if not door.is_empty():
+			var box: Dictionary = session.power_in_reach()
+			if session.haven_play.room != null:
+				_prompt.text = Loc.fmt("haven.leave", {"key": key}) if Havens.STAY - p.haven_left > Havens.LEAST else ""
+			elif session.haven_play.in_reach() >= 0:
+				_prompt.text = Loc.fmt("haven.knock", {"key": key})
+			elif not box.is_empty():
+				_prompt.text = Loc.fmt("lights.box_off" if box["on"] else "lights.box_on", {"key": key})
+			elif not door.is_empty():
 				_prompt.text = Loc.fmt("range.door_close" if door["open"] else "range.door_open", {"key": key})
 		_prompt.text = _touch_clean(_prompt.text)
 		# What the weapon in the hands is doing (its name was noise: the bar shows its picture).
-		_state.text = tr("range.reloading") if w.is_reloading() else ""
+		_state.text = tr("range.reloading") if w.is_reloading() else (tr("lights.hidden") if _in_the_dark(p) else "")
 		_hp_bar.value = p.hp
 		_armor_bar.value = p.armor
 		_armor_bar.visible = p.armor > 0.0
@@ -1453,6 +1509,11 @@ func _draw_overlay() -> void:
 		return
 	if p.freefall or p.chute or p.in_plane:
 		_draw_drop(p, size)
+	if session.haven_play.room != null:
+		_draw_guest(p, size)
+		return
+	_draw_haven_mark(p, size)
+	_draw_reading(p, size)
 	if p.weapon.data.scope and p.viewmodel and p.viewmodel.aim_shown > SCOPE_IN:
 		_draw_scope(c, size)
 	_draw_grenade_warnings(p, c)
@@ -1468,22 +1529,106 @@ func _draw_overlay() -> void:
 		var across := size.x if p.camera.keep_aspect == Camera3D.KEEP_WIDTH else size.y
 		var focal := (across * 0.5) / tan(deg_to_rad(p.camera.fov) * 0.5)
 		var gap := clampf(tan(deg_to_rad(p.current_spread())) * focal, 3.0, 120.0)
-		var arm := 9.0
+		# (Sized by the screen since Dec 25: 1.5 px lines on a phone's 1080 lines were lost on a
+		# sunlit wall. The gap is the real cone, whatever the screen.)
+		var ms := mark_scale(size.y)
+		var arm := 9.0 * ms
 		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(0, 0, 0, 0.5 * vis), 3.0)
-			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(mark.r, mark.g, mark.b, mark.a * vis), 2.0 if on_enemy else 1.5)
+			_crosshair.draw_line(c + d * (gap - 1.2 * ms), c + d * (gap + arm + 1.2 * ms), Color(0, 0, 0, 0.55 * vis), 4.4 * ms)
+			_crosshair.draw_line(c + d * gap, c + d * (gap + arm), Color(mark.r, mark.g, mark.b, mark.a * vis), (2.4 if on_enemy else 2.0) * ms)
+		_crosshair.draw_circle(c, 1.9 * ms, Color(0, 0, 0, 0.5 * vis))
+		_crosshair.draw_circle(c, 1.1 * ms, Color(mark.r, mark.g, mark.b, mark.a * vis))
 	if _hit_t > 0.0:
-		var t := _hit_t / HITMARK_TIME
-		var col := Color(1.0, 0.25, 0.2, t) if _hit_kill else (Color(1.0, 0.85, 0.3, t) if _hit_head else Color(1, 1, 1, t))
-		# (Larger on a phone's screen: at 2400x1080 the v14 marks were too small to feel, Dec 13.)
-		var k := maxf(1.0, _crosshair.size.y / 720.0) * (1.35 if DisplayServer.is_touchscreen_available() else 1.0)
-		var inner := (6.0 + (1.0 - t) * 4.0) * k
-		var outer := inner + (13.0 if _hit_kill else 9.0) * k
-		var width := (3.0 if _hit_kill or _hit_head else 2.0) * k
-		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			var n := d.normalized()
-			_crosshair.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, 0.4 * t), width + 2.0)
-			_crosshair.draw_line(c + n * inner, c + n * outer, col, width)
+		var kind := HitMark.kind_of(_hit_head, _hit_kill)
+		HitMark.draw(_crosshair, c, kind, HitMark.LIFE[kind] - _hit_t, mark_scale(size.y))
+
+
+## In the house that took him in: how long he may still stay, and which of its doors he faces.
+func _draw_guest(p: NetPlayer, size: Vector2) -> void:
+	var s := size.y / 720.0
+	var c := Vector2(size.x * 0.5, size.y * 0.68)
+	var gold := Color(1.0, 0.8, 0.42)
+	var share := clampf(p.haven_left / Havens.STAY, 0.0, 1.0)
+	_crosshair.draw_circle(c, 27.0 * s, Color(0, 0, 0, 0.45))
+	_crosshair.draw_arc(c, 24.0 * s, -PI * 0.5, -PI * 0.5 + TAU * share, 40, gold, 4.0 * s, true)
+	var font := UITheme.font(true)
+	var n := str(ceili(p.haven_left))
+	var big := int(24 * s)
+	_crosshair.draw_string(font, c + Vector2(-font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x * 0.5, 8.5 * s), n, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color.WHITE)
+	var room: HavenRoom = session.haven_play.room
+	var words := tr("haven.turn") if Havens.STAY - p.haven_left < Havens.LEAST else tr("haven.front" if room.faced(p.yaw) == 0 else "haven.back")
+	var small := int(19 * s)
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	var at := c + Vector2(-wide * 0.5, 54.0 * s)
+	_crosshair.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, small, int(5 * s), Color(0, 0, 0, 0.7))
+	_crosshair.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, small, gold)
+
+
+## The prints he is reading (TrailPlay): an arrow the way they went, what went by and how long ago.
+func _draw_reading(p: NetPlayer, size: Vector2) -> void:
+	var r: Dictionary = session.trail_play.reading
+	if r.is_empty() or p.camera == null:
+		return
+	var s := size.y / 720.0
+	var gold := Color(1.0, 0.8, 0.42)
+	var c := Vector2(size.x * 0.5, size.y * 0.73)
+	var font := UITheme.font(true)
+	var age: float = r["age"]
+	var what := tr(["trail.walk", "trail.run", "trail.sneak", "trail.crawl", "trail.car"][int(r["gait"])])
+	if int(r["many"]) > 1:
+		what += " · " + Loc.fmt("trail.many", {"n": r["many"]})
+	var when := tr("trail.now") if age < 6.0 else (Loc.fmt("trail.seconds", {"n": roundi(age / 5.0) * 5}) if age < 62.0 else tr("trail.minute"))
+	var small := int(20 * s)
+	var wide := maxf(font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x, font.get_string_size(when, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * s)).x)
+	var box := Rect2(c + Vector2(-wide * 0.5 - 46.0 * s, -30.0 * s), Vector2(wide + 72.0 * s, 60.0 * s))
+	_crosshair.draw_rect(box, Color(0.05, 0.04, 0.03, 0.55))
+	_crosshair.draw_rect(Rect2(box.position, Vector2(3.0 * s, box.size.y)), gold)
+	# (Up on the screen is the way he faces.)
+	var turn := float(p.yaw) - float(r["way"])
+	var to := Vector2(sin(turn), -cos(turn))
+	var at := Vector2(box.position.x + 28.0 * s, c.y)
+	var side := to.orthogonal()
+	_crosshair.draw_colored_polygon(PackedVector2Array([at + to * 17.0 * s, at - to * 11.0 * s + side * 11.0 * s, at - to * 4.0 * s, at - to * 11.0 * s - side * 11.0 * s]), gold)
+	var x := box.position.x + 54.0 * s
+	_crosshair.draw_string(font, Vector2(x, c.y - 4.0 * s), what, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color.WHITE)
+	_crosshair.draw_string(font, Vector2(x, c.y + 19.0 * s), when, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * s), Color(1, 1, 1, 0.75))
+
+
+## Hurt, with a house that shelters one near: its lantern's mark over its door, at the screen's edge when
+## it is behind; and at the door, how far the knock has come.
+const HAVEN_SEEN := 70.0
+var _haven_icon: Texture2D
+func _draw_haven_mark(p: NetPlayer, size: Vector2) -> void:
+	var h: Havens = session.havens()
+	if h == null or p.camera == null:
+		return
+	var s := size.y / 720.0
+	var gold := Color(1.0, 0.8, 0.42)
+	var knock: float = session.haven_play.knock_share()
+	if knock > 0.0:
+		var c := size * 0.5
+		_crosshair.draw_arc(c, 34.0 * s, -PI * 0.5, -PI * 0.5 + TAU * knock, 32, gold, 5.0 * s, true)
+	var i: int = session.haven_play.marked()
+	if i < 0:
+		return
+	if _haven_icon == null:
+		_haven_icon = IconAtlas.icon("res://assets/ui/icons/hud_haven.png")
+	var step := h.step_of(i, 0, 0.0)
+	var at := Vector3(step.x, 3.1, step.y)
+	var far := p.global_position.distance_to(Vector3(step.x, p.global_position.y, step.y))
+	var view := Rect2(Vector2(size.x * 0.08, size.y * 0.16), Vector2(size.x * 0.84, size.y * 0.5))
+	var to: Vector3 = p.camera.global_transform.basis.inverse() * (at - p.camera.global_position)
+	var sp := p.camera.unproject_position(at) if to.z < -0.1 else Vector2(size.x * (0.92 if to.x > 0.0 else 0.08), size.y * 0.42)
+	sp = sp.clamp(view.position, view.end)
+	var r := 15.0 * s
+	_crosshair.draw_circle(sp, r + 4.0 * s, Color(0, 0, 0, 0.45))
+	_crosshair.draw_texture_rect(_haven_icon, Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), false, gold)
+	var font := UITheme.font(true)
+	var words := tr("hud.metres") % roundi(far)
+	var small := int(15 * s)
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	_crosshair.draw_string_outline(font, sp + Vector2(-wide * 0.5, r + 20.0 * s), words, HORIZONTAL_ALIGNMENT_LEFT, -1, small, int(4 * s), Color(0, 0, 0, 0.7))
+	_crosshair.draw_string(font, sp + Vector2(-wide * 0.5, r + 20.0 * s), words, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color.WHITE)
 
 
 ## A live grenade within reach of its blast: its icon where it is or, behind or off screen, on a

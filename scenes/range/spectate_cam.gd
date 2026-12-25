@@ -31,17 +31,41 @@ func _ready() -> void:
 	near = 0.05
 
 
+## Seconds after the squad's last one falls before the others are watched, and how long it is out.
+const RIVALS_AFTER := 3.0
+var _out_for := 0.0
+
+
+## Everyone still standing, in order (for a squad that is out).
+static func rivals_left(s: Node) -> Array:
+	var out: Array = []
+	for id: int in s.players:
+		var p: NetPlayer = s.players[id]
+		if p.alive and not p.in_plane and p != s.local_player:
+			out.append(id)
+	out.sort()
+	return out
+
+
 func _process(dt: float) -> void:
 	var me: NetPlayer = session.local_player if session else null
 	var tdm: TdmMatch = session.get("tdm") if session else null
 	var on: bool = me != null and not me.alive and tdm != null and session.get("match_mode") == "op" and tdm.phase == TdmMatch.Phase.PLAYING
 	if not on:
 		_asked = 0
+		_out_for = 0.0
 		if current and me and me.camera:
 			me.camera.make_current()
 		watching = 0
 		return
 	var mates := team_left(session, tdm.team_of(me.peer_id))
+	_out_for = _out_for + dt if mates.is_empty() else 0.0
+	# The squad is out: the rest of the match can be watched to its end, whoever brought the player
+	# down first. ("Spectate" on the card left the view on their own body until the round was over.)
+	if _out_for > RIVALS_AFTER:
+		mates = rivals_left(session)
+		if watching == 0 and mates.has(session.killed_by):
+			watching = session.killed_by
 	if mates.is_empty():
 		watching = 0
 		return

@@ -818,6 +818,14 @@ static func shopfront(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, o
 			map._opening(st, at + out * 0.006, dir, out, w, 0.12, 0.3, paint.lerp(Color(0.095, 0.040, 0.017), 0.45))
 			map._opening(st, at + out * 0.01, dir, out, w, 0.12, 0.07, IRON)
 			map._opening(st, at + out * 0.016, dir, out, 0.07, 0.19, 0.1, Color(0.319, 0.263, 0.133))
+		elif st.has_meta("wares"):
+			# (Our own room full of goods behind it, and what it sells on the step: OwnWares. Its board
+			# says the same, shop_signs.)
+			var wares: OwnWares.Batch = st.get_meta("wares")
+			var fall := (st.get_meta("fall_tag") as Color).r if st.has_meta("fall_tag") else 0.0
+			var room := OwnWares.room_at(at)
+			wares.front(room, Vector3(at.x, 0.13, at.y) + o3 * 0.035, d3, o3, w, top - 0.45, fall)
+			OwnWares.set_out(wares, room, Vector3(at.x, 0.0, at.y) + o3 * 0.42, d3, o3, w * 0.9, 0.4, top - 0.35, h, fall)
 		else:
 			map._opening(st, at, dir, out, w, 0.12, top - 0.45, DARK_INSIDE)
 			# A counter or shelves seen just inside (a lighter band low down).
@@ -834,23 +842,23 @@ static func shopfront(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, o
 				else:
 					_box(map, st, Vector3(at.x, 0.12, at.y) + o3 * 0.55 + d3 * side, d3, o3, Vector3(0.52, 0.3, 0.36), Color(0.342, 0.171, 0.064))
 					map._face(st, Vector3(at.x, 0.43, at.y) + o3 * 0.55 + d3 * side, Vector3.UP, o3, 0.22, 0.14, col)
-			# The awning: cloth sloping out and down from over the frame, in stripes, a valance.
-			if (h / 100000 + h / 7) % 2 == 0:
-				var cloth: Array = AWNING_CLOTH[(h / 13) % AWNING_CLOTH.size()]
-				var y0 := top + 0.18
-				var reach := 1.1
-				var drop := 0.42
-				var stripes := maxi(2, roundi((w + 0.2) / 0.45))
-				for s in stripes:
-					var x0 := -(w + 0.2) * 0.5 + (w + 0.2) * s / stripes
-					var x1 := -(w + 0.2) * 0.5 + (w + 0.2) * (s + 1) / stripes
-					var col: Color = cloth[s % 2]
-					var p0 := Vector3(at.x, y0, at.y) + o3 * 0.04 + d3 * x0
-					var p1 := Vector3(at.x, y0, at.y) + o3 * 0.04 + d3 * x1
-					var q0 := p0 + o3 * reach - Vector3.UP * drop
-					var q1 := p1 + o3 * reach - Vector3.UP * drop
-					_quad2(map, st, p0, p1, q1, q0, col)
-					_quad2(map, st, q0, q1, q1 - Vector3.UP * 0.2, q0 - Vector3.UP * 0.2, col.darkened(0.1))
+		# The awning: cloth sloping out and down from over the frame, in stripes, a valance.
+		if not shut and (h / 100000 + h / 7) % 2 == 0:
+			var cloth: Array = AWNING_CLOTH[(h / 13) % AWNING_CLOTH.size()]
+			var y0 := top + 0.18
+			var reach := 1.1
+			var drop := 0.42
+			var stripes := maxi(2, roundi((w + 0.2) / 0.45))
+			for s in stripes:
+				var x0 := -(w + 0.2) * 0.5 + (w + 0.2) * s / stripes
+				var x1 := -(w + 0.2) * 0.5 + (w + 0.2) * (s + 1) / stripes
+				var col: Color = cloth[s % 2]
+				var p0 := Vector3(at.x, y0, at.y) + o3 * 0.04 + d3 * x0
+				var p1 := Vector3(at.x, y0, at.y) + o3 * 0.04 + d3 * x1
+				var q0 := p0 + o3 * reach - Vector3.UP * drop
+				var q1 := p1 + o3 * reach - Vector3.UP * drop
+				_quad2(map, st, p0, p1, q1, q0, col)
+				_quad2(map, st, q0, q1, q1 - Vector3.UP * 0.2, q0 - Vector3.UP * 0.2, col.darkened(0.1))
 		# The box the shutter rolls into, over the opening.
 		_box(map, st, Vector3(at.x, top - 0.3, at.y) + o3 * 0.1, d3, o3, Vector3(w + 0.1, 0.3, 0.2), paint.darkened(0.15))
 
@@ -1199,13 +1207,18 @@ static func shop_signs(map: CityMap, by_sign: Dictionary) -> int:
 				if hh % 2 != 0:
 					continue
 				var pick := hh / 2 % CityMap.SIGNS + 1
-				if not texs.has(pick):
-					texs[pick] = load(CityMap.SIGN_DIR % pick)
-				var tex: Texture2D = texs[pick]
+				var aspect := OwnWares.SIGN_ASPECT
+				if OwnWares.signs_ready():
+					pick = OwnWares.sign_of(OwnWares.room_at(at), hh / 2) + 1
+				else:
+					if not texs.has(pick):
+						texs[pick] = load(CityMap.SIGN_DIR % pick)
+					var tex: Texture2D = texs[pick]
+					aspect = float(tex.get_width()) / tex.get_height()
 				var w := edge / bays - 0.5
 				var height := 0.5
-				var width := minf(height * tex.get_width() / tex.get_height(), w + 0.2)
-				height = width * tex.get_height() / tex.get_width()
+				var width := minf(height * aspect, w + 0.2)
+				height = width / aspect
 				var at3 := Vector3(at.x + out.x * 0.05, top + 0.2 + 0.275, at.y + out.y * 0.05)
 				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at3))
@@ -1319,6 +1332,10 @@ static func seafront(map: CityMap) -> Dictionary:
 	body.set_meta("surface", 2)
 	map.add_child(body)
 	_young_palms.clear()
+	for k in _own_trees.size():
+		_own_trees[k].clear()
+		_own_kiosks[k].clear()
+	_own_shrubs.clear()
 	var tools := {}
 	var reach := map.area_half + SEA_REACH
 	for e: Array in map._deep_water:
@@ -1413,6 +1430,18 @@ static func seafront(map: CityMap) -> Dictionary:
 		palms.append_array(_young_palms)
 		map._draw_palms(palms)
 	_young_palms.clear()
+	# (Our own trees, OwnWares.tree: the two kinds a multimesh each a square.)
+	var level := map._gfx_level()
+	for k in _own_trees.size():
+		if not _own_trees[k].is_empty():
+			map._instances(OwnWares.tree("ficus_%d" % k), _own_trees[k], TREE_SEEN[level], level >= 1, 0.0, [], 100.0)
+			_own_trees[k].clear()
+		if not _own_kiosks[k].is_empty():
+			map._instances(OwnWares.named_mesh("promenade_kiosk_%d" % k), _own_kiosks[k], TREE_SEEN[level], level >= 1, 0.0, [], 100.0)
+			_own_kiosks[k].clear()
+	if not _own_shrubs.is_empty():
+		map._instances(OwnWares.tree("shrub"), _own_shrubs, TREE_SEEN[level] * 0.6, level >= 2, 0.0, [], 100.0)
+		_own_shrubs.clear()
 	return counts
 
 
@@ -1783,6 +1812,10 @@ static func _planter(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3
 	_box(map, st, c + Vector3.UP * (size.y - 0.1), d3, n3, Vector3(size.x + 0.08, 0.1, size.z + 0.08), PLANTER.lightened(0.08))
 	_box(map, st, c + Vector3.UP * (size.y - 0.06), d3, n3, Vector3(size.x - 0.2, 0.08, size.z - 0.2), PLANTER_SOIL)
 	var r := minf(size.x, size.z) * (0.42 + float(hp % 9) / 100.0)
+	if OwnWares.tree("shrub") != null:
+		# (Our own, a multimesh with the trees: OwnWares.tree.)
+		_own_shrubs.append(Transform3D(Basis(Vector3.UP, float(hp % 628) / 100.0).scaled(Vector3(r, r * (0.95 + float(hp % 5) * 0.08), r) * 1.12), c + Vector3.UP * (size.y - 0.02)))
+		return
 	_clump(map, st, c + Vector3.UP * (size.y + r * 0.35), r, SHRUB.lightened(float(hp % 5) * 0.02))
 
 
@@ -1854,7 +1887,12 @@ static func _post_lamp(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, 
 
 ## A tea kiosk: a painted box with its hatch open toward the sea (`n3` toward the land), a flat roof
 ## over, the trim along its top and a blank sign band.
+static var _own_shrubs: Array[Transform3D] = []
+static var _own_kiosks: Array[Array] = [[] as Array[Transform3D], [] as Array[Transform3D]]
 static func _kiosk(map: CityMap, st: SurfaceTool, at: Vector2, d3: Vector3, n3: Vector3, hp: int) -> void:
+	if OwnWares.named_mesh("promenade_kiosk_0") != null:
+		_own_kiosks[hp % 2].append(Transform3D(Basis(Vector3.UP, atan2(-n3.x, -n3.z)), _v3(at, 0.0)))
+		return
 	var paint: Array = KIOSK_PAINT[hp % KIOSK_PAINT.size()]
 	var c := _v3(at, 0.0)
 	_box(map, st, c, d3, n3, Vector3(2.6, 2.7, 2.6), paint[0])
@@ -2336,6 +2374,8 @@ const CROWN_CLUMPS := 12
 static var _old_trees := OS.get_environment("WOW_OLD_TREES") == "1"
 
 
+const TREE_SEEN := [150.0, 200.0, 280.0, 340.0]
+static var _own_trees: Array[Array] = [[] as Array[Transform3D], [] as Array[Transform3D]]
 static func _street_tree(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) -> void:
 	var d3 := Vector3(1.0, 0.0, 0.0)
 	var o3 := Vector3(0.0, 0.0, 1.0)
@@ -2347,6 +2387,10 @@ static func _street_tree(map: CityMap, st: SurfaceTool, at: Vector2, hp: int) ->
 	var fork := foot + Vector3.UP * tall * 0.45 + lean * tall
 	var leaves: Color = TREE_LEAVES[hp % TREE_LEAVES.size()]
 	var spread := 1.15 + float((hp / 11) % 8) / 10.0
+	if not _old_trees and OwnWares.tree("ficus_0") != null:
+		var s := tall / 5.7
+		_own_trees[hp % 2].append(Transform3D(Basis(Vector3.UP, float(hp % 628) / 100.0).scaled(Vector3(s, s, s)), foot))
+		return
 	if _old_trees:
 		_limb(map, st, foot, fork, 0.18, 0.14, TREE_BARK)
 		for k in 3:
@@ -2607,7 +2651,9 @@ static func street_cover(map: CityMap) -> Dictionary:
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	var no_tints: Array[Color] = []
 	if not fruits.is_empty():
-		var mesh := MapKit.merged_mesh(String(DamasceneStyle.COVER_FRUIT[0]))
+		var mesh: Mesh = OwnWares.street_mesh(String(DamasceneStyle.COVER_FRUIT[0]))
+		if mesh == null:
+			mesh = MapKit.merged_mesh(String(DamasceneStyle.COVER_FRUIT[0]))
 		if mesh:
 			map._instances(mesh, fruits, DamasceneStyle.COVER_FAR[level], level >= 1, 0.0, no_tints, STREET_COVER_CELL)
 	if not jerseys.is_empty():

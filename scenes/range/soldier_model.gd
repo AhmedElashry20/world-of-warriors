@@ -562,6 +562,7 @@ func _wear_nimr(avatar: Node3D) -> void:
 	nimr = NimrModel.instantiate()
 	add_child(nimr)
 	NimrModel.set_team(nimr, team)
+	NimrModel.set_side(nimr, side)
 	_dress_outfit()
 	# It faces +Z, as the Rocketbox avatar does.
 	nimr.rotation.y = PI
@@ -643,6 +644,16 @@ func set_kit(helmet: int, vest: int, pack: int) -> void:
 		var bone := skel.find_bone(String(CarriedGuns.PLACES[place]["bone"]))
 		for k: String in _carry_built[place]:
 			(_carry_built[place][k] as Node3D).transform = _carry_rest(skel, bone, place)
+
+
+## The side he is on for this screen's player (NimrModel.set_side): 1 with them, -1 against, 0 none.
+var side := 0
+func set_side(s: int) -> void:
+	if s == side:
+		return
+	side = s
+	if nimr:
+		NimrModel.set_side(nimr, side)
 
 
 func set_team(t: int) -> void:
@@ -1021,6 +1032,7 @@ func _long_gun(model: String, scoped: bool) -> Dictionary:
 	out["mag"] = mag
 	out["mag_rest"] = mag.transform if mag else Transform3D.IDENTITY
 	out["bolt"] = Viewmodel._find_slide(node)
+	WeaponFinish.apply(node, WeaponFinish.TONE if ClassicGun.GLB.has(model) else WeaponFinish.PACK_TONE)
 	return out
 
 
@@ -1120,6 +1132,7 @@ func _carry(place: String, data: WeaponData) -> void:
 	gun.reparent(_carry_mounts[place], false)
 	gun.transform = at_rest
 	built[key] = gun
+	WeaponFinish.apply(gun, WeaponFinish.TONE if key.begins_with("carbine") else WeaponFinish.PACK_TONE)
 	_paint_gun(gun)
 	# Seen from the eyes the own body is drawn only into the shadows (NetPlayer): what is put on
 	# it then is drawn so too, at once (a pistol in its holster showed under the eyes otherwise,
@@ -1159,6 +1172,7 @@ func _short_gun(model: String) -> Dictionary:
 	if well != null:
 		holder.position += PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT - (well as Transform3D).origin
 	var fire: Variant = ClassicGun.bone_at(gun, "FX_FIRE", _pistol)
+	WeaponFinish.apply(node, WeaponFinish.PACK_TONE)
 	return {"node": node, "muzzle": (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.0, -0.1),
 			"slide": Viewmodel._find_slide(node)}
 
@@ -3158,6 +3172,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# its trigger where the carbine's is (behind the magazine well), with its scope on its mount.
 	_carbine_parts.assign(_rifle.get_children())
 	_far_carbine()
+	# (The guns toned as in the hands, WeaponFinish: in a sunlit street they were pale blue and white
+	# against dark uniforms.)
+	WeaponFinish.apply(_rifle)
 	var body: AABB = built["body"]
 	var carbine_well: AABB = built["magbox"]
 	_carbine_trigger = Vector3(body.get_center().x, carbine_well.end.y + 0.015, carbine_well.end.z + 0.095)
@@ -3171,6 +3188,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_shotgun.visible = false
 	_aim_pivot.add_child(_shotgun)
 	var sg := ShotgunModel.build(_shotgun)
+	WeaponFinish.apply(_shotgun)
 	_shotgun_pump = sg["pump"]
 	_shotgun_pump_rest = _shotgun_pump.position
 	_pistol = Node3D.new()

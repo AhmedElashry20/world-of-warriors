@@ -63,6 +63,15 @@ static func night_db(kind: String, night: bool) -> float:
 	return num("night", kind + "_db", 0.0) if night else 0.0
 
 
+## The birds, crickets and dogs of a place ("birds", "night", "dogs"): their level (dB) from a spot
+## as enclosed as `enclosure`, `since` seconds after the last shot or blast close by. They stop
+## at once, stay quiet for hush_seconds and come back over return_seconds, as birds do.
+static func life_db(kind: String, enclosure: float, since: float) -> float:
+	var back := clampf((since - num("life", "hush_seconds", 9.0)) / maxf(num("life", "return_seconds", 14.0), 0.01), 0.0, 1.0)
+	return num("life", kind + "_db", -80.0) + num("life", "indoor_db", -9.0) * clampf(enclosure, 0.0, 1.0) \
+		+ num("life", "hush_db", -26.0) * (1.0 - back)
+
+
 ## How enclosed a class of spot ("open", "alley", "covered", "inside") sounds, 0..1.
 static func enclosure_of(place: String) -> float:
 	var e: Variant = data().get("enclosure", {})

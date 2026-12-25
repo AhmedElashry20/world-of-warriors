@@ -1,10 +1,15 @@
 {
+	"flocks": true,
 	"friendly_fire": false,
 	"haboob": true,
+	"havens": true,
+	"lights": true,
+	"nightfall": true,
 	"respawn_time": 3.0,
 	"results": 10.0,
 	"score_limit": 30,
 	"team_size": 4,
 	"time_limit": 480.0,
+	"trails": true,
 	"warmup": 5.0
 }

@@ -174,7 +174,27 @@ func _ready() -> void:
 	ebox.add_child(row)
 	_end.visible = false
 	add_child(_end)
+	_call_view = MatchCallView.new()
+	add_child(UIKit.full_rect(_call_view))
 	session.story_line.connect(_on_line)
+
+
+## The two moments a mission's end is made of, said large with the drums under them: a hold's last
+## attack, and the run to the car with some after the player.
+var _call_view: MatchCallView
+var _called := -1
+const DRUMS_LEFT := 20.0
+func _call_out(m: StoryMission, playing: bool) -> void:
+	var push := playing and m.last_push()
+	var run := playing and m.chase() > 0
+	if (push or run) and _called != m.index:
+		_called = m.index
+		_call_view.show_call(tr("story.call_push") if push else tr("story.call_run"), tr("story.call_push_sub") if push else tr("story.call_run_sub"))
+		if session.has_method("call_sound"):
+			session.call_sound("call_big")
+	if not playing:
+		_called = -1
+	_call_view.set_drums(push or run or (playing and m.limit_seconds() > 0.0 and m.limit_left() < DRUMS_LEFT))
 
 
 func _on_line(who: String, say: String) -> void:
@@ -258,6 +278,7 @@ func _process(dt: float) -> void:
 		_end_t -= dt
 		if _end_t < 0.0:
 			_show_end(m)
+	_call_out(m, playing)
 	_brief.visible = m.state == StoryMission.State.BRIEFING
 	# The on-screen controls step aside for the briefing and the end, as for the results.
 	# (Only what this hid is shown again: the pause panel and the results hide them too.)
@@ -273,10 +294,8 @@ func _process(dt: float) -> void:
 		for b in m.briefing:
 			lines.append(tr(b))
 		_brief_text.text = "\n\n".join(lines)
-		# A checkpoint kept on the character (the server checks it when it is offered back).
-		var gs: Node = get_tree().root.get_node_or_null("GameState")
-		var ch: Variant = gs.get("character") if gs else null
-		var cp: Dictionary = (ch.story_checkpoints.get(m.id, {}) as Dictionary) if ch else {}
+		# A checkpoint this player holds (the server checks it when it is offered back).
+		var cp: Dictionary = session.story_kept(m.id)
 		var step := int(cp.get("s", 0))
 		_resume_btn.visible = not cp.is_empty() and step >= 1 and step < m.steps.size()
 		if _resume_btn.visible:
@@ -304,6 +323,13 @@ func _process(dt: float) -> void:
 		_objective.text = "◆  " + text
 		# The last seconds of a limit in red.
 		var urgent := m.limit_seconds() > 0.0 and m.limit_left() <= URGENT_LEFT
+		var ward := m.escort_ally()
+		var friends: Array = session.get("story_friends")
+		if ward >= 0 and ward < mini(friends.size(), m.allies.size()):
+			var f: NetPlayer = session.players.get(friends[ward])
+			if f != null and f.alive and f.hp < NetPlayer.MAX_HP * ESCORT_LOW:
+				_objective.text += "   " + Loc.fmt("story.escort_hurt", {"who": tr(m.allies[ward])})
+				urgent = true
 		if urgent:
 			_objective.add_theme_color_override("font_color", URGENT_COLOR)
 		else:
@@ -407,6 +433,8 @@ func _draw_marker() -> void:
 ## The allies' names over their heads (as the campaigns name their companions), within 60 m
 ## and in front of the camera.
 const ALLY := Color("8fc4ec")
+## Under this share of their health the objective says the one to keep alive is hurt, in red.
+const ESCORT_LOW := 0.45
 func _draw_allies() -> void:
 	var m: StoryMission = session.get("story_view")
 	var p: NetPlayer = session.get("local_player")
@@ -426,6 +454,12 @@ func _draw_allies() -> void:
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18).x
 		_marker.draw_string_outline(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.85))
 		_marker.draw_string(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ALLY)
+		# The one the step must keep alive: how much is left of them.
+		if i == m.escort_ally():
+			var left := clampf(f.hp / NetPlayer.MAX_HP, 0.0, 1.0)
+			var bar := Rect2(sp + Vector2(-32, 6), Vector2(64, 5))
+			_marker.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.7))
+			_marker.draw_rect(Rect2(bar.position, Vector2(64.0 * left, 5)), URGENT_COLOR if left < ESCORT_LOW else ALLY)
 
 
 ## The points of a search not yet collected (a small diamond over each in front of the camera,

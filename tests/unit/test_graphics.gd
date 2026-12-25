@@ -160,3 +160,29 @@ func test_city_noon_sky() -> void:
 	var b := TimeOfDay.panorama_direction(TimeOfDay.PRESETS["noon"]["sun_uv"])
 	check(a.angle_to(b) < deg_to_rad(5.0) and a.y > 0.6, "the sun high, as at noon (%.1f° from noon's)" % rad_to_deg(a.angle_to(b)))
 	check(not "noon_city" in TimeOfDay.NAMES, "not a time of day to choose")
+
+
+## With no glow the picture is kept darker in its buffer and brought back by the grade's curve: a grey
+## comes out as it did, one past the buffer's end goes on to white, and taken off, all is as before.
+func test_room_for_bright_things() -> void:
+	var sun := DirectionalLight3D.new()
+	var env := TimeOfDay.environment("morning", sun)
+	var exposure := env.tonemap_exposure
+	var contrast := env.adjustment_contrast
+	var grad := env.adjustment_color_correction as GradientTexture1D
+	var film := func(light: float) -> float: return Color(minf(Grade.film_curve(light, env.tonemap_agx_contrast, env.tonemap_agx_white), 1.0), 0, 0).linear_to_srgb().r
+	Grade.give_room(env, true)
+	var im: Image = env.adjustment_color_correction.get_image()
+	check(is_equal_approx(env.tonemap_exposure, exposure * Grade.ROOM) and env.adjustment_contrast == 1.0, "kept darker")
+	var worst := 0.0
+	for light: float in [0.02, 0.05, 0.1, 0.18, 0.3, 0.6, 0.9, 1.5, 2.0]:
+		var was := grad.gradient.sample(clampf(lerpf(0.5, film.call(light), contrast), 0.0, 1.0))
+		var now: Color = im.get_pixel(roundi(float(film.call(light * Grade.ROOM)) * (im.get_width() - 1)), 0)
+		worst = maxf(worst, maxf(absf(was.r - now.r), absf(was.b - now.b)))
+	check(worst < 0.012, "every grey comes out as it did (worst %.3f)" % worst)
+	check(im.get_pixel(roundi(0.8 * (im.get_width() - 1)), 0).g > 0.87, "what was cut at 0.80 goes on")
+	Grade.give_room(env, true)
+	check(is_equal_approx(env.tonemap_exposure, exposure * Grade.ROOM), "given twice, once")
+	Grade.give_room(env, false)
+	check(env.tonemap_exposure == exposure and env.adjustment_contrast == contrast and env.adjustment_color_correction == grad, "taken off, as before")
+	sun.free()

@@ -876,7 +876,9 @@ static func rasheed(map: CityMap) -> void:
 	if not jersey.is_empty():
 		map._instances(map._scanned_barrier(), jersey, float(CityMap.COVER_FAR[level]) * STREET_COVER_FAR, level >= 1, 0.0, [], CityMap.GRASS_CELL * 4.0)
 	for m: String in goods:
-		var mesh := MapKit.merged_mesh(m)
+		var mesh := OwnWares.street_mesh(m)
+		if mesh == null:
+			mesh = MapKit.merged_mesh(m)
 		if mesh == null:
 			continue
 		var xforms: Array[Transform3D] = []

@@ -116,7 +116,7 @@
 			]
 		},
 		{
-			"kind": "extract",
+			"kind": "extract", "chase": 5,
 			"at": "extract",
 			"radius": 6,
 			"objective": "story.m15.obj5",

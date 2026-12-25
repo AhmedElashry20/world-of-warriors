@@ -102,13 +102,20 @@ func test_grass_colours_vary() -> void:
 	var b := CityMap.grass_colours(xforms, 5)
 	check(a.size() == 400, "one colour a tuft (%d)" % a.size())
 	check(a == b, "the same place, the same colour every time")
-	var green := 0
+	var kinds := {}
 	var dark := 0
+	var shades := {}
 	for c in a:
-		green += 1 if c.g > c.r * 1.1 else 0
-		dark += 1 if c.r < 0.8 and c.b < 0.7 else 0
-	check(green > 40 and green < 140, "about a fifth grey-green (%d of 400)" % green)
+		var kind := roundi((1.0 - c.a) * 4.0)
+		kinds[kind] = kinds.get(kind, 0) + 1
+		shades[roundi(c.r * 20.0)] = true
+		dark += 1 if c.r < 0.9 and c.b < 0.72 else 0
+	check_eq(kinds.size(), 4, "every kind of plant (%s)" % kinds)
+	check(kinds.get(MapKit.Plant.GRASS, 0) > 140 and kinds.get(MapKit.Plant.RUSH, 0) < 60, "dry grass the most, green rushes few (%s)" % kinds)
+	check(shades.size() > 6, "of many shades (%d)" % shades.size())
 	check(dark > 10, "some dark, dead ones (%d)" % dark)
+	var rushes := func(cols: Array[Color]) -> int: return cols.filter(func(c: Color) -> bool: return is_equal_approx(c.a, MapKit.plant_alpha(MapKit.Plant.RUSH))).size()
+	check(rushes.call(CityMap.grass_colours(xforms, 5, true)) > 2 * rushes.call(a), "more of them in a green city")
 
 
 func test_old_paving_wears() -> void:

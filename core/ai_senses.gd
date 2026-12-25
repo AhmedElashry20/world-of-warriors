@@ -53,6 +53,15 @@ static func sight_range_for(alive: bool, spawn_protected: bool, stance: int, nig
 	return r * tactical_factor(tactical) * air
 
 
+## The share of the night's sight range for someone standing in this much light (`lit` 0 the dark, 1 under
+## a lamp: CityLights.light_at): from two thirds in the dark to half as far again under a lamp. (Only
+## here, not in the Unreal rules yet.)
+const DARK_SHARE := 0.62
+const LIT_SHARE := 1.55
+static func light_sight(lit: float) -> float:
+	return lerpf(DARK_SHARE, LIT_SHARE, smoothstep(0.02, 0.6, lit)) if is_finite(lit) else 1.0
+
+
 ## Half-angle of the view cone in this light.
 static func sight_cone(night: bool) -> float:
 	return SIGHT_CONE * (NIGHT_CONE if night else 1.0)

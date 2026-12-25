@@ -816,7 +816,8 @@ static func finish(map: CityMap) -> void:
 		var fl: SurfaceTool = pair[1]
 		main.set_material(mat)
 		fl.set_material(floor_mat)
-		var mesh := main.commit()
+		# (Packed, as the facades: 2.7 million vertices of cushions, beds and shelves were 94 MB.)
+		var mesh := main.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mesh = fl.commit(mesh)
 		var mi := MeshInstance3D.new()
 		mi.name = "BaghdadHome_%d_%d" % [key.x, key.y]
@@ -1093,7 +1094,7 @@ static func roofs(map: CityMap) -> void:
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	for cell: Vector2i in tools:
-		var mesh: ArrayMesh = (tools[cell] as SurfaceTool).commit()
+		var mesh: ArrayMesh = (tools[cell] as SurfaceTool).commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		if mesh.get_surface_count() == 0:
 			continue
 		mesh.surface_set_material(0, m)

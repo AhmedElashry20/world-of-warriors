@@ -72,6 +72,24 @@ func test_facades_made_in_view() -> void:
 	check("4_-5_w" in keys and "-5_0_w" in keys and not "5_0_w" in keys and not "-6_0_w" in keys, "the edges' squares in, the next out")
 	var far := CityMap.facade_keys_within(jobs, area, 0.0, 100.0)
 	check_eq(far.size(), 16, "the squares it touches")
+	# With no plane: only those whose middle is within the reach, round the corners too.
+	var drawn := CityMap.facade_keys_drawn(keys, area, 205.0, 100.0)
+	check("3_0_w" in drawn and not "4_0_w" in drawn, "a middle 170 m off is drawn, one 270 m off is not")
+	check(not "3_3_w" in drawn and "3_1_w" in drawn, "the corner's, 240 m off, is not")
+	check_eq(CityMap.square_off(Vector2(280, 0), area), 100.0, "100 m past the edge")
+
+
+## A bay far outside the fighting area on the low tier keeps its shape without its small parts.
+func test_plain_bay() -> void:
+	var c := CityMap.new()
+	var sizes: Array[int] = []
+	for plain: bool in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		c._mashrabiya(st, Vector2.ZERO, Vector2.RIGHT, Vector2(0, -1), 3.0, 2.2, CityMap.BAY_WOOD, 1.5, plain)
+		sizes.append((st.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	check(sizes[1] * 2 < sizes[0] and sizes[1] > 40, "a plain bay is under half (%s vertices)" % [sizes])
+	c.free()
 
 
 ## The packed frames keep their places and colours (the shader reads the part from the alpha).

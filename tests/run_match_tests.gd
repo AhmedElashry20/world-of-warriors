@@ -15,6 +15,9 @@ var _b: Node
 var _feed_a: Array = []
 ## Ticks of USE held by client A.
 var _use_a := 0
+## The way ClientA looks.
+var _yaw_a := 0.0
+var _walk_a := false
 ## Where the shooting checks are staged (see _find_arena).
 var _arena := Vector3.ZERO
 
@@ -191,12 +194,19 @@ func _run() -> void:
 		# A bot shut in a house with somewhere to go outside opens the door to get out.
 		var door_playing := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.PLAYING, 20.0)
 		print("  door test: playing %s, clock %.1f" % [door_playing, m.clock])
-		pa.global_position = door_mid + front * 4.0 + Vector3(0, 0.05, 0)
+		# (A well away behind the house: four metres before the door it was seen through a window in half
+		# of the runs, and a bot that sees its enemy fights from where it stands.)
+		pa.global_position = door_mid - front * 60.0 + Vector3(0, 0.05, 0)
 		# The test took the bots' brains away (they stand still); this one gets a brain back.
 		var bid: int = _server.players.find_key(bot)
 		var brain: Variant = load("res://scenes/range/bot_brain.gd").new(bot, 77)
 		_server._bots[bid] = brain
+		# (It fights no one here: with an enemy in sight from the window it stays and shoots.)
+		var saw: bool = not _server.bots_oblivious
+		_server.bots_oblivious = true
 		var inside: Variant = bot
+		# (Nor is it sent after anyone meanwhile: at the wrong moment that took it from the door.)
+		inside.set_meta("hunt_at", 1 << 40)
 		inside.global_position = door_mid + Vector3(0, 0.05, 0)
 		await _frames(4)
 		_server._server_set_door(0, false)
@@ -207,6 +217,8 @@ func _run() -> void:
 		var got_out := await _wait_until(func() -> bool: return town.doors_list[0]["open"] and (_a.map as TownMap).doors_list[0]["open"], 8.0)
 		check(got_out, "a bot behind a shut door opens it to go out (server %s, A %s, phase %d, state %d, %.2f m from the doorway)" % [town.doors_list[0]["open"], (_a.map as TownMap).doors_list[0]["open"], m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length()])
 		_server._bots.erase(bid)
+		_server.bots_oblivious = not saw
+		inside.remove_meta("hunt_at")
 
 	# A kill streak (as in Call of Duty): three kills in a row give A's team a UAV, on the server
 	# and at A.
@@ -308,6 +320,8 @@ func _haboob_checks(m: TdmMatch) -> void:
 	s.ui_enabled = true
 	check(m.rules.haboob and s._haboob_wanted(), "HABOOB: a team mode's rules allow one by default")
 	# A match runs out and the next one starts: results, warm-up, play.
+	# (No overtime here: these level matches are to end when their time does.)
+	m.overtime = 0.0
 	var next_phase := func(want: int) -> bool:
 		m.clock = 0.01
 		return await _wait_until(func() -> bool: return m.phase == want, 3.0)
@@ -455,6 +469,9 @@ func _make_side(side_name: String, mode: String, port: int, map: String) -> Node
 		if side_name == "ClientA" and _use_a > 0:
 			f.buttons = NetInput.USE
 			_use_a -= 1
+		if side_name == "ClientA":
+			f.yaw = _yaw_a
+			f.move = Vector2(0, -1) if _walk_a else Vector2.ZERO
 		return f
 	vp.add_child(r)
 	return r

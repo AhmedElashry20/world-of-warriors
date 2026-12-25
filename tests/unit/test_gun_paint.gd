@@ -14,7 +14,11 @@ func test_three_sides_sell() -> void:
 			check(String(item["grant"]).begins_with("gun:"), "%s: a weapon look is a paint" % item["id"])
 		if t == "chutes":
 			check(String(item["grant"]).begins_with("chute:"), "%s: a parachute look is a canopy's paint" % item["id"])
-		# (The owner, Dec 18: everything sold for the store's own coin, elite.)
+		# (The owner, Dec 18: everything sold for the store's own coin, elite. The city collection,
+		# Dec 25, is the one thing the stars earned in play buy.)
+		if t == "cities":
+			check(int(item["stars"]) > 0 and int(item["gold"]) == 0, "%s is bought with stars earned in play" % item["id"])
+			continue
 		check(int(item["gold"]) > 0 and int(item["stars"]) == 0, "%s is sold for elite" % item["id"])
 	for side: String in Shop.SIDES:
 		check(int(count.get(side, 0)) >= 10, "the %s side sells at least ten (%d)" % [side, count.get(side, 0)])

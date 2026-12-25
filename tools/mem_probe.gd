@@ -50,6 +50,7 @@ func _run() -> void:
 	var krows: Array = kinds.keys()
 	krows.sort_custom(func(x: String, y: String) -> bool: return kinds[x] > kinds[y])
 	print("MEM nodes by kind: %s" % ", ".join(krows.slice(0, 20).map(func(k: String) -> String: return "%s x%d" % [k, kinds[k]])))
+	print("MEM buffers: %s" % _buffers())
 	# The textures the scene's materials and pictures hold, biggest first (width x height x 4, the mipmaps
 	# a third more; compressed ones are smaller: this ranks them).
 	var seen := {}
@@ -88,3 +89,51 @@ func _run() -> void:
 	rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	print("MEM %d textures in use, about %.0f MB uncompressed; biggest: %s" % [seen.size(), total / 1048576.0, ", ".join(rows.slice(0, 25).map(func(rw: Array) -> String: return "%s (%.0f MB)" % [rw[1], rw[0] / 1048576.0]))])
 	get_tree().quit()
+
+
+## The vertex, index and instance buffers the scene's meshes hold, by what they belong to, biggest first:
+## MB, bytes a vertex, and whether the vertices are packed.
+func _buffers() -> String:
+	var seen := {}
+	var by := {}
+	var all := 0
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = null
+		var key := String(n.name).rstrip("0123456789-_")
+		if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh:
+			var mm := (n as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			if not seen.has(mm):
+				seen[mm] = true
+				var b := mm.buffer.size() * 4
+				by["instances"] = (by.get("instances", Vector3.ZERO) as Vector3) + Vector3(b, 0, 0)
+				all += b
+		elif n is MeshInstance3D:
+			mesh = (n as MeshInstance3D).mesh
+		if mesh == null or seen.has(mesh):
+			continue
+		seen[mesh] = true
+		for i in mesh.get_surface_count():
+			var s := RenderingServer.mesh_get_surface(mesh.get_rid(), i)
+			var v := (s["vertex_data"] as PackedByteArray).size() + (s.get("attribute_data", PackedByteArray()) as PackedByteArray).size() + (s.get("skin_data", PackedByteArray()) as PackedByteArray).size()
+			var x := (s.get("index_data", PackedByteArray()) as PackedByteArray).size()
+			for l: Dictionary in s.get("lods", []):
+				x += (l["index_data"] as PackedByteArray).size()
+			var mat := mesh.surface_get_material(i)
+			if (n as GeometryInstance3D).material_override:
+				mat = (n as GeometryInstance3D).material_override
+			var what := key if not key.begins_with("@") else String(n.get_parent().name).rstrip("0123456789-_")
+			if mat is ShaderMaterial and (mat as ShaderMaterial).shader:
+				what += ":" + (mat as ShaderMaterial).shader.resource_path.get_file()
+			elif mat is StandardMaterial3D:
+				var t := (mat as StandardMaterial3D).albedo_texture
+				what += ":" + (t.resource_path.get_file() if t else (mat as StandardMaterial3D).albedo_color.to_html(false))
+			if int(s["format"]) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES:
+				what += " packed"
+			by[what] = (by.get(what, Vector3.ZERO) as Vector3) + Vector3(v, int(s["vertex_count"]), x)
+			all += v + x
+	var keys: Array = by.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return by[a].x + by[a].z > by[b].x + by[b].z)
+	return "%.0f MB; " % (all / 1048576.0) + ", ".join(keys.slice(0, 45).map(func(k: String) -> String:
+		var r: Vector3 = by[k]
+		return "%s %.1f+%.1f MB (%d B)" % [k, r.x / 1048576.0, r.z / 1048576.0, int(r.x / maxf(r.y, 1.0))]))

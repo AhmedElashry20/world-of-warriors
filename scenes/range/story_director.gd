@@ -17,6 +17,20 @@ const HOLD_EVERY := 18.0
 const HOLD_WAVE := DifficultyLevels.HOLD_WAVE
 const HOLD_FROM := Vector2(55.0, 85.0)
 const HOLD_MAX := DifficultyLevels.HOLD_MAX
+## A hold's last push: waves this often, and this many more alive at once.
+const PUSH_EVERY := 9.0
+const PUSH_MORE := 2
+## What of a hit the one to keep alive takes in the last push and on the run to the car.
+const ESCORT_DOWN := 0.3
+## And before it.
+const ESCORT_SHARE := 0.5
+## Out of the fire this long, they patch themselves up, this much a second.
+const ESCORT_BREATH := 4.0
+const ESCORT_MEND := 7.0
+## The chase to the way out: from this far behind the player, kept off the car, the second half later.
+const CHASE_FROM := Vector2(38.0, 70.0)
+const CHASE_OFF_CAR := 32.0
+const CHASE_AGAIN := 12.0
 ## The level of the player who started the mission: sets the mercenaries' aim
 ## (StoryMission.enemy_skill).
 var hero_level := 1
@@ -54,6 +68,14 @@ var _fallen := {}
 ## Friends that fell in the step in play (the step's escort ally falling loses the mission).
 var _friends_down := {}
 var _wave_left := 0.0
+var _pushing := false
+## Those of the chase still to come, and when.
+var _chase_left := 0
+var _chase_wait := 0.0
+var _chase_fell := false
+## The one to keep alive: their health last seen, and how long since it fell.
+var _ward_hp := 0.0
+var _ward_safe := 0.0
 ## The points of the search in play (a "search" step): the server picks them when the step begins,
 ## clients are sent them (Range._rpc_story_points) to mark. Empty in other steps.
 var search_points := PackedVector3Array()
@@ -269,6 +291,8 @@ func _rescue_place() -> String:
 
 func _enter_step() -> void:
 	_friends_down.clear()
+	_pushing = false
+	_chase_fell = false
 	var s := mission.step()
 	# A search that ended: the guards that roamed it withdraw.
 	if _search_guards:
@@ -289,6 +313,11 @@ func _enter_step() -> void:
 				enemies.append(_new_bot(1, p))
 		"hold":
 			_wave_left = 3.0
+			_pushing = false
+		"extract":
+			# (Those left of the hold are part of it.)
+			_chase_left = maxi(_scaled(mission.chase()) - _alive_enemies().size(), 1) if mission.chase() > 0 else 0
+			_chase_wait = 0.0
 		"search":
 			search_points = _search_points(place(String(s["at"])), float(s.get("radius", 60.0)), int(s.get("count", 1)))
 			if mission.unseen():
@@ -392,11 +421,28 @@ func tick(dt: float) -> void:
 			alive += 1
 	if String(mission.step()["kind"]) == "hold":
 		_wave_left -= dt
+		var last := mission.last_push()
+		if last and not _pushing:
+			_pushing = true
+			_wave_left = 0.0
 		if _wave_left <= 0.0:
-			_wave_left = HOLD_EVERY
-			var room := DifficultyLevels.hold_max(difficulty) - _alive_enemies().size()
+			_wave_left = PUSH_EVERY if last else HOLD_EVERY
+			var room := DifficultyLevels.hold_max(difficulty) + (PUSH_MORE if last else 0) - _alive_enemies().size()
 			var wave := DifficultyLevels.hold_wave(difficulty)
 			for p in _spots_around(at, HOLD_FROM.x, HOLD_FROM.y, mini(wave, room)):
+				enemies.append(_new_bot(1, p))
+	# The way out, with some after the player.
+	if String(mission.step()["kind"]) == "extract" and me != null:
+		if _chase_fell and me.alive:
+			_regroup(me)
+		_chase_fell = not me.alive
+	if _chase_left > 0 and String(mission.step()["kind"]) == "extract" and me != null and me.alive:
+		_chase_wait -= dt
+		if _chase_wait <= 0.0:
+			_chase_wait = CHASE_AGAIN
+			var n := ceili(_chase_left * 0.5) if mission.step_time < 1.0 else _chase_left
+			_chase_left -= n
+			for p in _spots_around(me.global_position, CHASE_FROM.x, CHASE_FROM.y, n, at, CHASE_OFF_CAR):
 				enemies.append(_new_bot(1, p))
 	# The last few, a minute into clearing and still not down, have fled (one stuck behind a wall
 	# 4 m from the player held the mission for minutes).
@@ -405,6 +451,14 @@ func tick(dt: float) -> void:
 			enemies.erase(e.peer_id)
 			session._remove_bot(e.peer_id)
 		alive = 0
+	# A rescue's guards, called and still not come: those the player cannot see have fled (some are
+	# shut in by the walls: Jeddah's rescue could not be finished, Algiers' waited on one for ever).
+	if String(mission.step()["kind"]) == "rescue" and mission.step_time > GUARDS_FLEE and me != null and me.alive:
+		for e in _alive_enemies():
+			if not session._clear_way(me.eye_position(), e.eye_position()):
+				enemies.erase(e.peer_id)
+				session._remove_bot(e.peer_id)
+				alive = maxi(alive - 1, 0)
 	# A search: a point reached is collected (at once to the clients).
 	if String(mission.step()["kind"]) == "search" and me != null and me.alive:
 		var got := false
@@ -414,6 +468,12 @@ func tick(dt: float) -> void:
 		if got:
 			_send()
 	var ally := mission.escort_ally()
+	var ward: NetPlayer = session.players.get(friends[ally]) if ally >= 0 and ally < friends.size() else null
+	if ward != null and ward.alive:
+		_ward_safe = _ward_safe + dt if ward.hp >= _ward_hp else 0.0
+		if _ward_safe > ESCORT_BREATH:
+			ward.hp = minf(ward.hp + ESCORT_MEND * dt, NetPlayer.MAX_HP)
+		_ward_hp = ward.hp
 	var escort_down := ally >= 0 and ally < friends.size() and _friends_down.has(friends[ally])
 	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false), escort_down, mission.unseen() and spotted())
 	if mission.state == StoryMission.State.FAILED:
@@ -499,7 +559,33 @@ func damage_factor(attacker_id: int, victim_id: int) -> float:
 	if mission == null or mission.state != StoryMission.State.PLAYING or not attacker_id in enemies:
 		return 1.0
 	var me := _hero()
+	# The one to keep alive keeps their head down in the last attack and on the run to the car: a
+	# mission is not lost to a bullet its player could do nothing about.
+	if mission != null and friends.find(victim_id) >= 0 and friends.find(victim_id) == mission.escort_ally():
+		return ESCORT_DOWN if _pushing or _chasing() else ESCORT_SHARE
 	return DifficultyLevels.mult(difficulty, "damage") if me != null and me.peer_id == victim_id else 1.0
+
+
+## Back on their feet after falling on the way to the car: those standing over the place they came
+## back to have moved off, and half of the rest have given up, those nearest the car first (four at
+## the checkpoint killed the same player twelve times over in Cairo; six between it and the car, six
+## times in Algiers). A few come again.
+func _regroup(me: NetPlayer) -> void:
+	var car := place(String(mission.step().get("at", "extract")))
+	var left := _alive_enemies()
+	left.sort_custom(func(a: NetPlayer, b: NetPlayer) -> bool:
+		return a.global_position.distance_squared_to(car) < b.global_position.distance_squared_to(car))
+	var going := ceili(left.size() * 0.5)
+	for i in left.size():
+		if i < going or left[i].global_position.distance_to(me.global_position) < CHASE_FROM.x:
+			enemies.erase(left[i].peer_id)
+			session._remove_bot(left[i].peer_id)
+	_chase_left = mini(_chase_left, 1) if left.size() > 1 else 0
+	_chase_wait = CHASE_AGAIN * 0.5
+
+
+func _chasing() -> bool:
+	return mission.chase() > 0
 
 
 ## `n` enemies the mission sends, at this level.
@@ -540,6 +626,9 @@ func steer(id: int, brain: BotBrain) -> PackedVector3Array:
 	# The last of a square to clear come for the player (one hid in a house for minutes).
 	if id in enemies and _stragglers() and _hero():
 		goal = _hero().global_position
+	# (On the way out they are after the player, not the car.)
+	if id in enemies and String(mission.step().get("kind", "")) == "extract" and _hero():
+		goal = _hero().global_position
 	brain.objective = goal
 	brain.objective_radius = 6.0
 	brain.hurry = true
@@ -551,7 +640,13 @@ func steer(id: int, brain: BotBrain) -> PackedVector3Array:
 const STRAGGLERS := 2
 const STRAGGLE_AFTER := 25.0
 const STRAGGLERS_FLEE := 60.0
+## A rescue's guards all come, once they have been waited for long enough: Jeddah's stood three walls
+## off while the time ran out.
+const GUARDS_COME := 35.0
+const GUARDS_FLEE := 65.0
 func _stragglers() -> bool:
+	if String(mission.step().get("kind", "")) == "rescue":
+		return mission.step_time > GUARDS_COME and not _alive_enemies().is_empty()
 	return String(mission.step().get("kind", "")) == "clear" and mission.step_time > STRAGGLE_AFTER and _alive_enemies().size() <= STRAGGLERS
 
 

@@ -5,10 +5,12 @@ extends RefCounted
 ## challenges (GameState) until there is an account server.
 ##
 ## Two coins:
-## - warrior stars, earned in play: the challenges pay them (Challenges) and every match adds a few
-##   (match_reward). They are the challenges state's own "stars", so one number is shown and spent.
+## - warrior stars, earned in play: the challenges pay them (Challenges), every match adds a few
+##   (match_reward) and so does every level (WarriorLevel). They are the challenges state's own
+##   "stars", so one number is shown and spent. They buy the city collection (CityLooks) and nothing
+##   else; they cannot be bought.
 ## - elite ("نخبة"; kept as "gold" in the save and the data, so nothing saved changes): the coin
-##   everything in the store is sold for (the owner, Dec 18: "اي حاجه بتتباع عن طريق عمله تيكت").
+##   the rest of the store is sold for (the owner, Dec 18: "اي حاجه بتتباع عن طريق عمله تيكت").
 ##   Bought through Billing, which is not connected (no real payment anywhere yet); never traded for
 ##   stars (the owner, Dec 18: "شيله"); the paid track of the season pass gives a little back.
 ##
@@ -16,12 +18,16 @@ extends RefCounted
 ## sets ("set:name", every piece of Outfits.SETS[name]), and the season's two tracks of rewards.
 ## A choice that any item or reward grants is locked until owned; every other choice stays free, so
 ## nothing a player had before the store is taken away.
+##
+## Fair by rule: every price is a number on the card, nothing is drawn by chance, no offer runs out,
+## a look given that is owned already pays its price in stars, a set costs less by the pieces of it
+## already owned, and what a season's rewards were earned for is handed over when it ends.
 
 const DATA := "res://data/shop.json"
 const TRACKS := ["free", "paid"]
-## The store's sides (the owner, Dec 18): civilian clothes, military clothes, the weapon's paint,
-## the parachute.
-const SIDES := ["civilian", "military", "weapons", "chutes"]
+## The store's sides: the city collection (CityLooks, sold for the stars earned in play), then the
+## owner's (Dec 18): civilian clothes, military clothes, the weapon's paint, the parachute.
+const SIDES := ["cities", "civilian", "military", "weapons", "chutes"]
 const MAX_PRICE := 100000
 ## Transaction ids kept (newest last): a match's or a purchase's, so a repeat never pays twice.
 const MAX_TXNS := 128
@@ -68,7 +74,7 @@ static func pieces(g: String) -> Array:
 
 ## A catalog from the JSON's parsed data. Broken entries are dropped; a broken file sells nothing.
 static func parse(d: Variant) -> Dictionary:
-	var out := {"items": [], "by_id": {}, "gold_packs": [], "season": {}, "match": {}, "locked": {}}
+	var out := {"items": [], "by_id": {}, "gold_packs": [], "season": {}, "past": {}, "match": {}, "levels": {}, "locked": {}}
 	if not d is Dictionary:
 		return out
 	var dd := d as Dictionary
@@ -95,21 +101,14 @@ static func parse(d: Variant) -> Dictionary:
 	for e: Variant in (packs as Array if packs is Array else []):
 		if e is Dictionary and String((e as Dictionary).get("sku", "")) != "" and _int((e as Dictionary).get("gold", 0), 0) > 0:
 			(out["gold_packs"] as Array).append({"sku": String(e["sku"]), "gold": _int(e["gold"], 0)})
-	var s: Variant = dd.get("season", {})
-	if s is Dictionary:
-		var sd := s as Dictionary
-		var season := {"id": String(sd.get("id", "")), "name": String(sd.get("name", "")),
-			"tiers": clampi(_int(sd.get("tiers", 0), 0), 0, 200),
-			"xp_per_tier": clampi(_int(sd.get("xp_per_tier", 0), 0), 0, 100000),
-			"premium_gold": clampi(_int(sd.get("premium_gold", 0), 0), 0, MAX_PRICE), "free": {}, "paid": {}}
-		if season["id"] != "" and int(season["tiers"]) > 0 and int(season["xp_per_tier"]) > 0:
-			for track: String in TRACKS:
-				var list: Variant = sd.get(track, [])
-				for r: Variant in (list as Array if list is Array else []):
-					var rw := _reward(r, int(season["tiers"]))
-					if not rw.is_empty() and not (season[track] as Dictionary).has(rw["tier"]):
-						season[track][rw["tier"]] = rw
-			out["season"] = season
+	out["season"] = _season(dd.get("season", {}))
+	# Seasons over: what a player reached in one and had not taken is still theirs (_season_start).
+	var past: Variant = dd.get("past_seasons", [])
+	for e: Variant in (past as Array if past is Array else []):
+		var old := _season(e)
+		if not old.is_empty():
+			out["past"][old["id"]] = old
+	out["levels"] = _levels(dd.get("levels", {}))
 	var m: Variant = dd.get("match", {})
 	var md: Dictionary = m if m is Dictionary else {}
 	out["match"] = {"stars_per_xp": clampf(float(md.get("stars_per_xp", 0.1)) if (md.get("stars_per_xp", 0.1) is float or md.get("stars_per_xp", 0.1) is int) else 0.1, 0.0, 1.0),
@@ -125,6 +124,40 @@ static func parse(d: Variant) -> Dictionary:
 	for name: String in Outfits.SETS:
 		if not name in Outfits.FREE_SETS:
 			out["locked"]["set:" + name] = true
+	return out
+
+
+## A season from its data ({} when it cannot be used).
+static func _season(s: Variant) -> Dictionary:
+	if not s is Dictionary:
+		return {}
+	var sd := s as Dictionary
+	var season := {"id": String(sd.get("id", "")), "name": String(sd.get("name", "")),
+		"tiers": clampi(_int(sd.get("tiers", 0), 0), 0, 200),
+		"xp_per_tier": clampi(_int(sd.get("xp_per_tier", 0), 0), 0, 100000),
+		"premium_gold": clampi(_int(sd.get("premium_gold", 0), 0), 0, MAX_PRICE), "free": {}, "paid": {}}
+	if season["id"] == "" or int(season["tiers"]) <= 0 or int(season["xp_per_tier"]) <= 0:
+		return {}
+	for track: String in TRACKS:
+		var list: Variant = sd.get(track, [])
+		for r: Variant in (list as Array if list is Array else []):
+			var rw := _reward(r, int(season["tiers"]))
+			if not rw.is_empty() and not (season[track] as Dictionary).has(rw["tier"]):
+				season[track][rw["tier"]] = rw
+	return season
+
+
+## What the player's levels pay (WarriorLevel.reward): {"each", "fifth", "grants": {level: grant}}.
+static func _levels(d: Variant) -> Dictionary:
+	if not d is Dictionary:
+		return {}
+	var dd := d as Dictionary
+	var out := {"each": clampi(_int(dd.get("each", 0), 0), 0, 1000), "fifth": clampi(_int(dd.get("fifth", 0), 0), 0, 1000), "grants": {}}
+	var g: Variant = dd.get("grants", {})
+	for k: Variant in (g as Dictionary if g is Dictionary else {}):
+		var level := int(String(k)) if String(k).is_valid_int() else 0
+		if level >= 2 and level <= WarriorLevel.MAX and grant_ok(String(g[k])):
+			out["grants"][level] = String(g[k])
 	return out
 
 
@@ -148,7 +181,8 @@ static func _reward(r: Variant, tiers: int) -> Dictionary:
 # --- State ---------------------------------------------------------------------------------------
 
 static func new_state() -> Dictionary:
-	return {"gold": 0, "owned": [], "pass": {"season": "", "xp": 0, "premium": false, "free": [], "paid": []}, "txns": []}
+	return {"gold": 0, "owned": [], "pass": {"season": "", "xp": 0, "premium": false, "free": [], "paid": []}, "txns": [],
+		"total_xp": 0, "paid_level": 1, "goal": "", "owed": 0}
 
 
 ## A state from saved data, every field checked (a hand-edited file must not unlock or mint).
@@ -157,6 +191,7 @@ static func from_dict(d: Variant, cat: Dictionary = {}) -> Dictionary:
 		cat = catalog()
 	var s := new_state()
 	if not d is Dictionary:
+		_season_start(s, cat)
 		return s
 	var dd := d as Dictionary
 	s["gold"] = maxi(_int(dd.get("gold", 0), 0), 0)
@@ -180,6 +215,12 @@ static func from_dict(d: Variant, cat: Dictionary = {}) -> Dictionary:
 	for t: Variant in (txns as Array if txns is Array else []):
 		if t is String:
 			(s["txns"] as Array).append(t)
+	# (A save from before the levels: all it earned so far is what the pass counted.)
+	s["total_xp"] = maxi(_int(dd.get("total_xp", s["pass"]["xp"]), 0), 0)
+	s["paid_level"] = clampi(_int(dd.get("paid_level", 1), 1), 1, WarriorLevel.MAX)
+	s["owed"] = clampi(_int(dd.get("owed", 0), 0), 0, MAX_PRICE)
+	var goal := String(dd.get("goal", ""))
+	s["goal"] = goal if (cat["by_id"] as Dictionary).has(goal) else ""
 	_season_start(s, cat)
 	return s
 
@@ -188,11 +229,71 @@ static func to_dict(s: Dictionary) -> Dictionary:
 	return s.duplicate(true)
 
 
-## A new season starts the pass over (its xp and claims); what was owned stays.
+## A new season starts the pass over (its xp and claims); what was owned stays, and what the last
+## season's experience had reached and nobody had taken is handed over: its looks at once, its stars
+## owed (settle() pays them into the wallet).
 static func _season_start(s: Dictionary, cat: Dictionary) -> void:
 	var id := String((cat["season"] as Dictionary).get("id", ""))
-	if String(s["pass"]["season"]) != id:
-		s["pass"] = {"season": id, "xp": 0, "premium": false, "free": [], "paid": []}
+	if String(s["pass"]["season"]) == id:
+		return
+	# (No season written: a new player's first day, whose pass was saved without its season's name
+	# until Dec 25, and so started over at the second launch. It is this season's: kept.)
+	if String(s["pass"]["season"]) == "":
+		s["pass"]["season"] = id
+		return
+	var old: Dictionary = (cat.get("past", {}) as Dictionary).get(String(s["pass"]["season"]), {})
+	if not old.is_empty():
+		var reached := int(s["pass"]["xp"]) / int(old["xp_per_tier"])
+		for track: String in TRACKS:
+			if track == "paid" and not s["pass"]["premium"]:
+				continue
+			for t: int in (old[track] as Dictionary):
+				if t <= reached and not t in s["pass"][track]:
+					_give(s, s, "owed", old[track][t], cat)
+	s["pass"] = {"season": id, "xp": 0, "premium": false, "free": [], "paid": []}
+
+
+## Hands over one reward: stars into `purse[coin]`, elite, or a look (its price in stars when it is
+## owned already, so no reward is ever empty). Returns what was given: {"stars", "gold", "grant"}.
+static func _give(s: Dictionary, purse: Dictionary, coin: String, rw: Dictionary, cat: Dictionary) -> Dictionary:
+	var stars := int(rw.get("stars", 0))
+	var out := {"gold": int(rw.get("gold", 0)), "grant": ""}
+	if rw.has("grant"):
+		var g := String(rw["grant"])
+		if owns_item(s, {"grant": g}):
+			stars += star_value(g, cat)
+		else:
+			out["grant"] = g
+			_unlock(s, g)
+	out["stars"] = stars
+	purse[coin] = int(purse.get(coin, 0)) + stars
+	s["gold"] = int(s["gold"]) + int(out["gold"])
+	return out
+
+
+## What the store asks in stars for grant `g` (0 when it does not sell it for stars).
+static func star_value(g: String, cat: Dictionary) -> int:
+	for item: Dictionary in cat["items"]:
+		if String(item["grant"]) == g:
+			return int(item["stars"])
+	return 0
+
+
+## Pays what is due: stars owed from a season gone, and every level reached and not yet paid.
+## Returns the levels' rewards, lowest first: [{"level", "stars", "grant"}].
+static func settle(s: Dictionary, wallet: Dictionary, cat: Dictionary = {}) -> Array:
+	if cat.is_empty():
+		cat = catalog()
+	wallet["stars"] = int(wallet.get("stars", 0)) + int(s.get("owed", 0))
+	s["owed"] = 0
+	var out := []
+	var reached := int(WarriorLevel.at(int(s.get("total_xp", 0)))["level"])
+	while int(s.get("paid_level", 1)) < reached:
+		var l := int(s.get("paid_level", 1)) + 1
+		s["paid_level"] = l
+		var got := _give(s, wallet, "stars", WarriorLevel.reward(l, cat.get("levels", {})), cat)
+		out.append({"level": l, "stars": int(got["stars"]), "grant": String(got["grant"])})
+	return out
 
 
 static func _txn_seen(s: Dictionary, txn: String) -> bool:
@@ -259,6 +360,24 @@ static func owns_item(s: Dictionary, item: Dictionary) -> bool:
 	return true
 
 
+## What item `item` costs this player now: its price, less for a set sold for stars by the share of
+## its pieces (those the store sells) already owned, to the nearest ten.
+static func price_now(s: Dictionary, item: Dictionary, cat: Dictionary = {}) -> int:
+	var full := int(item["stars"]) if int(item["stars"]) > 0 else int(item["gold"])
+	if int(item["stars"]) <= 0 or not String(item["grant"]).begins_with("set:"):
+		return full
+	if cat.is_empty():
+		cat = catalog()
+	var all := 0
+	var had := 0
+	for p: String in pieces(String(item["grant"])):
+		var v := star_value(p, cat) if not p.begins_with("set:") else 0
+		all += v
+		if p in s["owned"]:
+			had += v
+	return full if all == 0 or had == 0 else maxi(roundi(full * (1.0 - float(had) / all) / 10.0) * 10, 10)
+
+
 ## Why item `id` cannot be bought now ("" when it can): shop.owned, shop.no_stars, shop.no_gold,
 ## shop.unknown. `stars` is what the player holds.
 static func why_not(s: Dictionary, stars: int, id: String, cat: Dictionary = {}) -> String:
@@ -269,7 +388,7 @@ static func why_not(s: Dictionary, stars: int, id: String, cat: Dictionary = {})
 		return "shop.unknown"
 	if owns_item(s, item):
 		return "shop.owned"
-	if int(item["stars"]) > stars:
+	if int(item["stars"]) > 0 and price_now(s, item, cat) > stars:
 		return "shop.no_stars"
 	if int(item["gold"]) > int(s["gold"]):
 		return "shop.no_gold"
@@ -284,9 +403,12 @@ static func buy(s: Dictionary, wallet: Dictionary, id: String, cat: Dictionary =
 	if why_not(s, int(wallet.get("stars", 0)), id, cat) != "":
 		return false
 	var item: Dictionary = cat["by_id"][id]
-	wallet["stars"] = int(wallet.get("stars", 0)) - int(item["stars"])
+	if int(item["stars"]) > 0:
+		wallet["stars"] = int(wallet.get("stars", 0)) - price_now(s, item, cat)
 	s["gold"] = int(s["gold"]) - int(item["gold"])
 	_unlock(s, String(item["grant"]))
+	if String(s.get("goal", "")) == id:
+		s["goal"] = ""
 	return true
 
 
@@ -336,13 +458,7 @@ static func claim(s: Dictionary, wallet: Dictionary, track: String, t: int, cat:
 		cat = catalog()
 	if why_not_claim(s, track, t, cat) != "":
 		return false
-	var rw: Dictionary = cat["season"][track][t]
-	if rw.has("stars"):
-		wallet["stars"] = int(wallet.get("stars", 0)) + int(rw["stars"])
-	if rw.has("gold"):
-		s["gold"] = int(s["gold"]) + int(rw["gold"])
-	if rw.has("grant"):
-		_unlock(s, String(rw["grant"]))
+	_give(s, wallet, "stars", cat["season"][track][t], cat)
 	(s["pass"][track] as Array).append(t)
 	return true
 
@@ -388,6 +504,7 @@ static func add_xp(s: Dictionary, wallet: Dictionary, xp: int, cat: Dictionary) 
 	var before := tier(s, cat)
 	wallet["stars"] = int(wallet.get("stars", 0)) + int(r["stars"])
 	s["pass"]["xp"] = int(s["pass"]["xp"]) + int(r["pass_xp"])
+	s["total_xp"] = int(s.get("total_xp", 0)) + int(r["pass_xp"])
 	r["tiers"] = tier(s, cat) - before
 	return r
 
@@ -398,7 +515,22 @@ static func add_pass_xp(s: Dictionary, n: int, cat: Dictionary = {}) -> int:
 		cat = catalog()
 	var before := tier(s, cat)
 	s["pass"]["xp"] = int(s["pass"]["xp"]) + maxi(n, 0)
+	s["total_xp"] = int(s.get("total_xp", 0)) + maxi(n, 0)
 	return tier(s, cat) - before
+
+
+# --- The goal -------------------------------------------------------------------------------------
+
+## The look the player is saving for, set by them ("" none): {"id", "have", "price"}, {} when none
+## or it is owned by now.
+static func goal(s: Dictionary, stars: int, cat: Dictionary = {}) -> Dictionary:
+	if cat.is_empty():
+		cat = catalog()
+	var item: Dictionary = (cat["by_id"] as Dictionary).get(String(s.get("goal", "")), {})
+	if item.is_empty() or int(item["stars"]) <= 0 or owns_item(s, item):
+		return {}
+	var price := price_now(s, item, cat)
+	return {"id": String(item["id"]), "have": mini(stars, price), "price": price}
 
 
 # --- Gold ----------------------------------------------------------------------------------------

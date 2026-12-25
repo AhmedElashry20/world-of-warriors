@@ -1,6 +1,8 @@
 shader_type spatial;
 #include "res://scenes/maps/collapse.gdshaderinc"
 #include "res://scenes/maps/vcol.gdshaderinc"
+#include "res://scenes/maps/night_light.gdshaderinc"
+#include "res://scenes/maps/own_shops.gdshaderinc"
 // The windows, doors, shutters and wooden bays on the walls (CityMap._facade). Their vertex colour's
 // alpha tells the part (CityMap.PART_*), the colour itself its stain or paint:
 //   wood (0.75): the grain of a scanned set of old planks (Poly Haven's Old Planks 02, laid in world
@@ -63,6 +65,13 @@ uniform vec3 wall_b : source_color = vec3(0.74, 0.8, 0.74);
 uniform vec3 wall_c : source_color = vec3(0.82, 0.84, 0.86);
 uniform vec3 wall_d : source_color = vec3(0.9, 0.86, 0.8);
 uniform vec3 floor_col : source_color = vec3(0.52, 0.42, 0.33);
+
+// The sheet of what hangs on the walls (tools/assets/blender/own/make_details.py), and the awnings'
+// two colours by their number.
+uniform sampler2D details : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float own_details = 0.0;
+uniform vec3 awning_a[12] : source_color;
+uniform vec3 awning_b[12] : source_color;
 
 varying vec3 wpos;
 varying vec3 wnor;
@@ -130,7 +139,10 @@ vec3 shop_seen(float id, vec3 c, vec3 q, vec3 lo, vec3 hi, bool is_back, bool is
 	return g * (e < 0.06 || e > 0.94 ? 0.6 : 1.0);
 }
 
-vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec3 n, bool as_shop) {
+// (Our own shops' rooms, own_shops.gdshaderinc, in place of the shelves drawn above when own_rooms is 1.)
+uniform float own_rooms = 0.0;
+
+vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec3 n, bool as_shop, float foot) {
 	vec3 p = vec3(u * w, v * h, 0.0);
 	vec3 r = vec3(dot(d, t), d.y, max(dot(d, -n), 0.001));
 	float sill = h > 2.0 ? 0.15 : 0.9;
@@ -143,6 +155,10 @@ vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec
 	float tz = (hi.z - p.z) / r.z;
 	float k = min(min(tx, ty), tz);
 	vec3 q = p + r * k;
+	if (as_shop && own_rooms > 0.5) {
+		// (Pictured by its own lamps already: shop_light would burn it out at noon.)
+		return own_shop(id, p, q, lo, hi, foot) * 0.55;
+	}
 	float m = mod(id, 4.0);
 	vec3 wall = m < 1.0 ? wall_a : (m < 2.0 ? wall_b : (m < 3.0 ? wall_c : wall_d));
 	vec3 c;
@@ -191,6 +207,7 @@ vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec
 
 void fragment() {
 	float part = COLOR.a;
+	float foot = max(length(dFdx(wpos)), length(dFdy(wpos))) * 0.7;
 	vec3 col = vcol(COLOR.rgb);
 	float rough = 0.35;
 	float spec = 0.7;
@@ -226,11 +243,21 @@ void fragment() {
 		// dark teal, empty-looking from the street, the QA look review, Dec 21.)
 		tint = mix(tint, vec3(1.0), shop * 0.8);
 		vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
-		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n, shop > 0.5) * tint;
+		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n, shop > 0.5, foot) * tint;
 		// Lit by the day through its own window; at night the lit ones are the glow's (lit_windows).
 		float day = 1.0 - night;
 		ALBEDO = mix(room * 0.4, cc * 0.6 * folds, on);
-		EMISSION = inside * mix(inside_light, shop_light, shop) * day * (1.0 - on);
+		// (By night the shops still open, most of them, by their own lamps, and here and there a room
+		// whose curtain is not drawn: every shop front was a black slab, Dec 25.)
+		float open = max(shop * step(fract(id * 0.383 + 0.07), 0.72), (1.0 - shop) * step(0.8, fract(id * 0.707 + 0.31)));
+		// (A shop shut for the night still shows what stands in it, by the street's light.)
+		open = max(open, shop * own_rooms * 0.14);
+		vec3 lamp = mix(vec3(1.25, 0.78, 0.42), vec3(1.3, 1.12, 0.86), shop);
+		EMISSION = inside * mix(inside_light, shop_light, shop) * (day + night * open * night_current(wpos.xz) * lamp) * (1.0 - on);
+		// (Dark glass by night is not black: the sky's last blue in it and the street's lamps, more
+		// along it than straight in.)
+		float graze = 0.5 + 0.5 * pow(1.0 - abs(dot(d, n)), 2.0);
+		EMISSION += night * (1.0 - on) * graze * (vec3(0.022, 0.030, 0.050) + night_light(wpos, wnor) * 0.22);
 		rough = mix(0.03, 0.55, on);
 		spec = mix(0.5, 0.3, on);
 	} else if (part < 0.42) {
@@ -281,8 +308,27 @@ void fragment() {
 		spec = 0.35;
 		ALBEDO *= mix(1.0, 0.78, wet);
 		rough *= mix(1.0, 0.6, wet);
+	} else if (part < 0.96 && own_details > 0.5) {
+		// Our own fittings (make_details.py; the face carries its place on its tile in COLOR.rg and
+		// which it is in COLOR.b): 0 an air conditioner's front, 1 its sides, 2.. awnings by their cloth.
+		float which = floor(COLOR.b * 15.0 + 0.5);
+		vec2 q = clamp(COLOR.rg, 0.01, 0.99);
+		if (which < 1.5) {
+			ALBEDO = texture(details, which < 0.5 ? q * vec2(0.5, 0.6875) : vec2(0.5 + q.x * 0.171875, q.y * 0.6875)).rgb;
+			rough = 0.6;
+			spec = 0.35;
+		} else {
+			vec3 cloth = texture(details, vec2(0.671875 + q.x * 0.328125, q.y * 0.6875)).rgb;
+			int k = clamp(int(which) - 2, 0, 11);
+			ALBEDO = mix(awning_a[k], awning_b[k], cloth.g) * cloth.r;
+			rough = 0.9;
+			spec = 0.2;
+		}
 	} else {
 		ALBEDO = col;
+	}
+	if (part >= 0.37) {
+		EMISSION = ALBEDO * night_light(wpos, wnor);
 	}
 	ROUGHNESS = rough;
 	SPECULAR = spec;

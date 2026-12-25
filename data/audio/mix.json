@@ -20,6 +20,16 @@
     "traffic_db": -12.0,
     "wind_db": 0.0
   },
+  "life": {
+    "birds_db": -21.0,
+    "night_db": -27.0,
+    "dogs_db": -25.0,
+    "indoor_db": -9.0,
+    "hush_db": -26.0,
+    "hush_within_m": 160.0,
+    "hush_seconds": 9.0,
+    "return_seconds": 14.0
+  },
   "underwater": {
     "cutoff_hz": 650.0,
     "sfx_db": -5.0,

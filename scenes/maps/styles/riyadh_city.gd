@@ -79,6 +79,9 @@ static func look(name: String, mat: Material) -> Material:
 			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 1.0, 0.97))
 		"stone":
 			m = MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.93, 0.8))
+		"painted":
+			# (Riyadh's own cream and white blocks under a coat of paint, each its own: HousePaint.)
+			m = MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.98, 0.93, 0.84), "", HousePaint.RIYADH_COAT)
 	if m == null:
 		return mat
 	# Forty years of sun and the odd rain on painted concrete: dark runs under every sill and ledge,
@@ -147,7 +150,7 @@ static func dress(map: Node3D) -> Dictionary:
 	# (The street shops and the street dressing are Riyadh's own: the other grown districts, Al-Olaya,
 	# Dubai, Jeddah and the rest, are dressed here for their roofs and walls only.)
 	var najdi := String(map.data.get("style", "")) == "najdi"
-	tops.merge(_shop_rows(map, play, najdi))
+	tops.merge(_shop_rows(map))
 	tops.merge(_lots(map))
 	if najdi:
 		tops.merge(_open_ground(map, play))
@@ -254,6 +257,10 @@ static func dress(map: Node3D) -> Dictionary:
 static func _lodded(model: String) -> Mesh:
 	if _lods.has(model):
 		return _lods[model]
+	var own := OwnWares.street_mesh(model)
+	if own != null:
+		_lods[model] = own
+		return own
 	var full := MapKit.merged_mesh(model)
 	if full == null:
 		return null
@@ -292,6 +299,10 @@ const SHOP_FAR := 160.0
 const SHUTTER_MODELS := ["res://assets/models/rollershutter_window_01/rollershutter_window_01_lite.res",
 	"res://assets/models/rollershutter_door/rollershutter_door_lite.res"]
 const SHUTTER_SIZES := [Vector2(2.1, 1.85), Vector2(1.08, 2.4)]
+## Of a hundred shops, how many have their shutter up, our own rooms full of goods behind (OwnWares.street_shop; 0:
+## every shutter down as before), one mesh a FRONT_CELL square.
+const OPEN_SHOPS := 66
+const FRONT_CELL := 100.0
 const SHOP_SIGN_DIR := "res://assets/ui/street/sign_%02d.jpg"
 const SHOP_SIGNS := 10
 
@@ -333,16 +344,24 @@ static func _streets() -> GDScript:
 const SHOP_REACH := 220.0
 
 
-static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictionary:
-	var shutters: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
-	var signs := {}
-	var bays := 0
-	var street_bays := 0
+## Every wall with a row of shops: [its corner, along it, out of it, its length, whether it is its house's longest,
+## a floor's height, whether only its street side has them]. Worked out once, before the odds and ends hang on
+## the walls and the windows are drawn (both keep clear of the shops: shop_wall).
+static func shop_walls(map: Node3D) -> Array:
+	if map.has_meta("riyadh_shop_walls"):
+		return map.get_meta("riyadh_shop_walls")
+	var street_shops := String(map.data.get("style", "")) == "najdi"
+	var play := Rect2(map._play_centre - map.play_half(), map.play_half() * 2.0)
 	var area := play.grow(SHOP_REACH)
 	var rs := _streets()
+	var walls := []
+	var keys := {}
 	for b: Dictionary in map.data["buildings"]:
 		var whole := _is_shop_row(b)
 		if not whole and (not street_shops or String(b["kind"]) not in ["house", "commercial"]):
+			continue
+		# (A landmark dressed as itself has no shops along it: OwnLandmarks.)
+		if OwnLandmarks.which(b) != "":
 			continue
 		var poly: PackedVector2Array = map._poly(b["poly"])
 		if poly.size() < 3:
@@ -361,7 +380,6 @@ static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictiona
 			if len_i > longest_len:
 				longest_len = len_i
 				longest = i
-		var shut_top := minf(2.3, storey - 0.9)
 		for i in n:
 			var a := poly[i]
 			var edge := poly[(i + 1) % n].distance_to(a)
@@ -372,48 +390,190 @@ static func _shop_rows(map: Node3D, play: Rect2, street_shops: bool) -> Dictiona
 			var mid := a + dir * edge * 0.5
 			if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
 				out = -out
-			if not (play if whole else area).has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 3.0):
+			if not area.has_point(mid) or map._in_building(mid + out * 1.2) or map._in_building(mid + out * 3.0):
 				continue
-			if not whole and not rs.faces_main(map, mid, out):
+			# (Past the fighting area a shop row has them on the main streets alone, as any house.)
+			var all_round := whole and play.has_point(mid)
+			if not all_round and (not street_shops or not rs.faces_main(map, mid, out)):
 				continue
-			if not whole:
-				street_bays += 1
-			var count := floori((edge - 0.6) / SHOP_BAY)
-			var bay := (edge - 0.6) / count
-			var face := atan2(out.x, out.y)
-			for k in count:
-				var t := 0.3 + (k + 0.5) * bay
-				# (The facade's door, in the middle of the longest wall, and its sign stay clear.)
-				if i == longest and absf(t - edge * 0.5) < bay * 0.5 + 0.9:
+			walls.append([a, dir, out, edge, i == longest, storey, not all_round])
+			keys[_wall_key(mid)] = true
+	map.set_meta("riyadh_shop_walls", walls)
+	map.shop_wall_keys = keys
+	return walls
+
+
+static func _wall_key(mid: Vector2) -> Vector2i:
+	return Vector2i(roundi(mid.x * 5.0), roundi(mid.y * 5.0))
+
+
+## Whether the wall from `a` to `b` has our own shops along its foot (shop_walls, once worked out).
+static func shop_wall(map: Node3D, a: Vector2, b: Vector2) -> bool:
+	return OPEN_SHOPS > 0 and map.shop_wall_keys.has(_wall_key((a + b) * 0.5))
+
+
+## The night's lit words (NightShops.fronts' rows) hung over the shops' own boards, not across them.
+static func lift_neon(map: Node3D, rows: Array) -> Array:
+	if OPEN_SHOPS <= 0:
+		return rows
+	for row: Array in rows:
+		for wall: Array in shop_walls(map):
+			var a: Vector2 = wall[0]
+			if Geometry2D.get_closest_point_to_segment(row[0], a, a + (wall[1] as Vector2) * float(wall[3])).distance_to(row[0]) < 0.3:
+				row.append(minf(2.62, float(wall[5]) - 0.95) + 1.45)
+				break
+	return rows
+
+
+static func _shop_rows(map: Node3D) -> Dictionary:
+	var shutters: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
+	var signs := {}
+	var bays := 0
+	var street_bays := 0
+	var open := 0
+	var fronts := {}
+	var aprons := {}
+	var paved: Dictionary = map.get_meta("paved_tiles", {})
+	var own: bool = OPEN_SHOPS > 0 and OwnWares.signs_ready() and not map.server_only
+	for wall: Array in shop_walls(map):
+		var a: Vector2 = wall[0]
+		var dir: Vector2 = wall[1]
+		var out: Vector2 = wall[2]
+		var edge: float = wall[3]
+		var storey: float = wall[5]
+		var shut_top := minf(2.3, storey - 0.9)
+		street_bays += int(wall[6])
+		if own:
+			_apron(map, aprons, paved, a, dir, out, edge)
+		var last := -1
+		var count := floori((edge - 0.6) / SHOP_BAY)
+		var bay := (edge - 0.6) / count
+		var face := atan2(out.x, out.y)
+		for k in count:
+			var t := 0.3 + (k + 0.5) * bay
+			# (The facade's door, in the middle of the longest wall, and its sign stay clear.)
+			if wall[4] and absf(t - edge * 0.5) < bay * 0.5 + 0.9:
+				continue
+			var at := a + dir * t
+			if map._by_a_door(at + out * 0.6):
+				continue
+			var hh := posmod(hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0))), 1000)
+			var top := shut_top
+			# (Our own shops, two in three open for the day, between plastered piers under a band each: OwnWares.)
+			if own:
+				top = minf(2.62, storey - 0.95)
+				var key := Vector2i(floori(at.x / FRONT_CELL), floori(at.y / FRONT_CELL))
+				if not fronts.has(key):
+					fronts[key] = OwnWares.Batch.new()
+				var a3 := Vector3(at.x, 0.03, at.y)
+				var d3 := Vector3(dir.x, 0.0, dir.y)
+				var o3 := Vector3(out.x, 0.0, out.y)
+				var fall := float(map.fall_at(at - out * 0.4) + 1)
+				# (No two next door the same.)
+				var room := OwnWares.room_at(at)
+				if room == last:
+					room = (room + 5) % 16
+				last = room
+				var band_top := minf(top + 0.92, storey + 0.1)
+				var says := OwnWares.sign_of(room, hh / 2) + 1
+				var sh := minf(0.78, band_top - top - 0.12)
+				var sw := minf(sh * OwnWares.SIGN_ASPECT, bay - 0.5)
+				sh = sw / OwnWares.SIGN_ASPECT
+				(signs.get_or_add(says, [] as Array[Transform3D]) as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, face) * Basis.from_scale(Vector3(sw, sh, 1.0)),
+					Vector3(at.x + out.x * 0.205, (top + band_top) * 0.5, at.y + out.y * 0.205)))
+				if posmod(hash(Vector2i(roundi(at.x * 7.0), roundi(at.y * 7.0))), 100) < OPEN_SHOPS:
+					OwnWares.street_shop(fronts[key], room, a3, d3, o3, bay, 0.22, top, band_top, posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), 100000), fall)
+					bays += 1
+					open += 1
 					continue
-				var at := a + dir * t
-				if map._by_a_door(at + out * 0.6):
-					continue
-				var hh := posmod(hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0))), 1000)
-				var model := hh % 3 / 2
-				var size: Vector2 = SHUTTER_SIZES[model]
-				var sb := Basis(Vector3.UP, face) * Basis.from_scale(Vector3((bay - 0.4) / size.x, (shut_top - 0.05) / size.y, 1.0))
-				(shutters[model] as Array[Transform3D]).append(Transform3D(sb, Vector3(at.x + out.x * 0.2, 0.05, at.y + out.y * 0.2)))
-				bays += 1
-				if hh / 3 % 2 != 0:
-					continue
-				var pick := hh / 6 % SHOP_SIGNS + 1
+				OwnWares.street_band(fronts[key], room, a3, d3, o3, bay, 0.22, top, band_top, fall)
+			var model := hh % 3 / 2
+			var size: Vector2 = SHUTTER_SIZES[model]
+			var sb := Basis(Vector3.UP, face) * Basis.from_scale(Vector3((bay - 0.4) / size.x, (top - 0.05) / size.y, 1.0))
+			(shutters[model] as Array[Transform3D]).append(Transform3D(sb, Vector3(at.x + out.x * 0.2, 0.05, at.y + out.y * 0.2)))
+			bays += 1
+			if own or hh / 3 % 2 != 0:
+				continue
+			var pick := hh / 6 % SHOP_SIGNS + 1
+			var aspect := OwnWares.SIGN_ASPECT
+			if OwnWares.signs_ready():
+				pick = hh / 6 % OwnWares.SIGN_COUNT + 1
+			else:
 				var tex: Texture2D = load(SHOP_SIGN_DIR % pick)
-				var height := minf(0.85, storey - shut_top - 0.35)
-				var width := minf(height * tex.get_width() / tex.get_height(), bay - 0.3)
-				height = width * tex.get_height() / tex.get_width()
-				var sat := Vector3(at.x + out.x * 0.22, shut_top + 0.2 + height * 0.5, at.y + out.y * 0.22)
-				var xf := Transform3D(Basis(Vector3.UP, face) * Basis.from_scale(Vector3(width, height, 1.0)), sat)
-				(signs.get_or_add(pick, [] as Array[Transform3D]) as Array[Transform3D]).append(xf)
+				aspect = float(tex.get_width()) / tex.get_height()
+			var height := minf(0.85, storey - shut_top - 0.35)
+			var width := minf(height * aspect, bay - 0.3)
+			height = width / aspect
+			var sat := Vector3(at.x + out.x * 0.22, shut_top + 0.2 + height * 0.5, at.y + out.y * 0.22)
+			var xf := Transform3D(Basis(Vector3.UP, face) * Basis.from_scale(Vector3(width, height, 1.0)), sat)
+			(signs.get_or_add(pick, [] as Array[Transform3D]) as Array[Transform3D]).append(xf)
 	for model in SHUTTER_MODELS.size():
 		if not (shutters[model] as Array).is_empty() and ResourceLoader.exists(SHUTTER_MODELS[model]):
 			map._instances(load(SHUTTER_MODELS[model]), shutters[model], SHOP_FAR + PROP_REACH, false, 0.0, NO_TINTS, PROP_CELL)
+	if not aprons.is_empty():
+		map.set_meta("paved_tiles", paved)
+		var slabs: Material = MapKit.ground(map.paving_set(), 1.2 * float(CityMap.PAVING_SCALE[map.paving_set()]), "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+		for key: Vector2i in aprons:
+			var mi := MeshInstance3D.new()
+			mi.name = "RiyadhAprons_%d_%d" % [key.x, key.y]
+			mi.mesh = (aprons[key] as SurfaceTool).commit()
+			mi.material_override = slabs
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = SHOP_FAR + PROP_REACH
+			map.add_child(mi)
+	for key: Vector2i in fronts:
+		var mi := MeshInstance3D.new()
+		mi.name = "RiyadhShops_%d_%d" % [key.x, key.y]
+		mi.mesh = (fronts[key] as OwnWares.Batch).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = SHOP_FAR + PROP_REACH
+		map.add_child(mi)
 	var hung := 0
 	for pick: int in signs:
 		hung += (signs[pick] as Array).size()
 	# (All in one picture: one draw call a cell, not one for each of the ten pictures.)
 	map._atlas_signs(signs, SHOP_FAR + PROP_REACH, PROP_CELL, "RiyadhShopSigns")
-	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung, "riyadh_street_shop_walls": street_bays}
+	return {"riyadh_shop_bays": bays, "riyadh_shop_signs": hung, "riyadh_street_shop_walls": street_bays, "riyadh_open_shops": open}
+
+
+## The paving before a row of shops, from the wall to APRON m out (less where a street is nearer), a few
+## centimetres over the sand and drawn only; no tufts grow on it (CityMap._unpaved).
+const APRON := 2.8
+const APRON_Y := 0.05
+const APRON_PIECE := 4.0
+
+
+static func _apron(map: Node3D, aprons: Dictionary, paved: Dictionary, a: Vector2, dir: Vector2, out: Vector2, edge: float) -> void:
+	var n := maxi(1, roundi(edge / APRON_PIECE))
+	for k in n:
+		var p := a + dir * edge * k / n
+		var q := a + dir * edge * (k + 1) / n
+		var mid := (p + q) * 0.5
+		var deep := APRON
+		while deep > 0.8 and (map._on_street(mid + out * deep, -1) or map._in_building(mid + out * deep)):
+			deep -= 0.5
+		if deep <= 0.8:
+			continue
+		var key := Vector2i(floori(mid.x / FRONT_CELL), floori(mid.y / FRONT_CELL))
+		if not aprons.has(key):
+			var made := SurfaceTool.new()
+			made.begin(Mesh.PRIMITIVE_TRIANGLES)
+			aprons[key] = made
+		var st: SurfaceTool = aprons[key]
+		var c: Array[Vector2] = [p, q, q + out * deep, p + out * deep]
+		# (Wound to face up whichever way the wall runs.)
+		var turned := (c[1] - c[0]).cross(c[2] - c[0]) < 0.0
+		for i: int in ([0, 2, 1, 0, 3, 2] if turned else [0, 1, 2, 0, 2, 3]):
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(c[i].x, APRON_Y, c[i].y))
+		var along := 0.4
+		while along < p.distance_to(q) + 0.4:
+			var into := 0.3
+			while into < deep + 0.5:
+				var at := p + dir * along + out * into
+				paved[Vector2i(floori(at.x / CityMap.GulfStyle.PAVE_STEP), floori(at.y / CityMap.GulfStyle.PAVE_STEP))] = true
+				into += 0.5
+			along += 0.5
 
 
 ## The open lots (data "lots", tools/maps/riyadh_lots.py) as Riyadh's vacant lots are: patches of
@@ -493,6 +653,8 @@ static func _patch_material() -> StandardMaterial3D:
 	m.albedo_color = PATCH_TINT
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# (Part of the ground: under the prints left on it, TrailView.)
+	m.render_priority = -4
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / 3.0
@@ -559,7 +721,7 @@ static func _lots(map: Node3D) -> Dictionary:
 		pickups.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(p[0], 0.0, p[1])))
 		paints.append(PICKUP_PAINTS[absi(hash(Vector2i(roundi(p[0]), roundi(p[1])))) % PICKUP_PAINTS.size()])
 	if not pickups.is_empty():
-		map._instances(CarModel.parked_pickup_mesh(), pickups, LOT_FAR, true, 0.0, paints, ROOF_CHUNK)
+		map._instances(CarModel.parked_sets(pickups, paints, true)[0][1], pickups, LOT_FAR, true, 0.0, paints, ROOF_CHUNK)
 	return {"riyadh_lot_patches": (lots.get("patches", []) as Array).size(), "riyadh_lot_tracks": (lots.get("tracks", []) as Array).size(),
 		"riyadh_lot_rubble": (lots.get("rubble", []) as Array).size(), "riyadh_lot_walls": (lots.get("walls", []) as Array).size(),
 		"riyadh_lot_pickups": pickups.size()}
@@ -620,6 +782,8 @@ static func _open_ground(map: Node3D, play: Rect2) -> Dictionary:
 	m.albedo_texture = load(MobileRes.pick("res://assets/textures/dry_ground_rocks/dry_ground_rocks_diff_1k.jpg"))
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# (Part of the ground: under the prints left on it, TrailView.)
+	m.render_priority = -4
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / 2.5
@@ -924,7 +1088,7 @@ static func _roof_tops(map: Node3D, play: Rect2) -> Dictionary:
 	for key: Vector2i in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = "RiyadhRoofs_%d_%d" % [key.x, key.y]
-		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.mesh = (tools[key] as SurfaceTool).commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		map.add_child(mi)
 	for key: Vector2i in dress_tools:
@@ -1132,7 +1296,7 @@ static func cover_mesh(name: String) -> Mesh:
 			var peak := Vector3(0.0, 0.96, 0.0)
 			for k in 10:
 				_tri(st, top[k], top[(k + 1) % 10], peak, Vector3.UP, Color.WHITE)
-			mat = MapKit.pbr("gravelly_sand", 1.5, "1k", Color(0.8, 0.75, 0.68))
+			mat = MapKit.pbr("dry_ground_rocks", 1.4, "1k", Color(0.78, 0.7, 0.6))
 		_:
 			_cover_meshes[name] = null
 			return null
@@ -1245,3 +1409,49 @@ static func _streetside(map: Node3D, p: Vector2) -> bool:
 		if one and two:
 			return true
 	return false
+
+
+## White gypsum on about half the houses, as Najd's builders finished them: the teeth of the parapet tipped with
+## it, a band round each window with three small triangles over it, a zigzag line under the top floor.
+const GYPSUM := Color(0.80, 0.77, 0.69)
+const GYPSUM_SHARE := 52
+static func gypsum(poly: PackedVector2Array) -> bool:
+	return HousePaint.OWN and posmod(hash(Vector2i(roundi(poly[0].x * 2.0), roundi(poly[0].y * 2.0))), 100) < GYPSUM_SHARE
+
+
+static func gypsum_wall(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, floors: int, floor_h: float, w: Array, count: int, door_wall: bool, shops: bool, painted: Array, open_upper: bool) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var top := h + CityMap.PARAPET
+	var teeth := floori(edge / 0.9)
+	for k in teeth:
+		var c := a + dir * ((k + 0.5) / teeth * edge)
+		var m := Vector3(c.x, top, c.y) + o3 * 0.015
+		_white(st, m - d3 * 0.153 + Vector3.UP * 0.25, m + d3 * 0.153 + Vector3.UP * 0.25, m + Vector3.UP * 0.552, o3)
+	for f in mini(floors, 3):
+		var y0: float = f * floor_h + float(w[2])
+		if y0 + float(w[1]) > h - 0.3 or (f == 0 and shops) or (f == 1 and open_upper and not door_wall):
+			continue
+		for k in count:
+			var t := (k + 0.5) / count * edge
+			if f == 0 and ((door_wall and absf(t - edge * 0.5) < 1.6) or (not painted.is_empty() and t > float(painted[0]) - 0.6 and t < float(painted[1]) + 0.6)):
+				continue
+			var c := a + dir * t
+			if map.beside_height(c, out) > y0 - 0.3:
+				continue
+			var hw := float(w[0]) * 0.5 + 0.13
+			var m := Vector3(c.x, y0 + float(w[1]) * 0.5, c.y) + o3 * 0.018
+			var hh := float(w[1]) * 0.5 + 0.13
+			for side: float in [-1.0, 1.0]:
+				map._face(st, m + d3 * side * (hw + 0.05), o3, Vector3.UP, 0.05, hh + 0.10, GYPSUM)
+				map._face(st, m + Vector3.UP * side * (hh + 0.05), o3, Vector3.UP, hw, 0.05, GYPSUM)
+			for j: float in [-1.0, 0.0, 1.0]:
+				var b := m + d3 * j * hw * 0.68 + Vector3.UP * (hh + 0.15)
+				_white(st, b - d3 * hw * 0.26, b + d3 * hw * 0.26, b + Vector3.UP * 0.24, o3)
+
+
+static func _white(st: SurfaceTool, l: Vector3, r: Vector3, tip: Vector3, n: Vector3) -> void:
+	for v: Vector3 in ([l, r, tip] if (r - l).cross(tip - l).dot(n) < 0.0 else [r, l, tip]):
+		st.set_color(GYPSUM)
+		st.set_normal(n)
+		st.add_vertex(v)

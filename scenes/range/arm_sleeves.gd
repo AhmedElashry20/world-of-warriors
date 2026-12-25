@@ -92,13 +92,13 @@ static func _root(parent: PackedInt32Array, x: int) -> int:
 	return x
 
 
-## The sleeves' colour for outfit `o` (sRGB): a plain colour or a civilian body's, or the skin's
+## The sleeves' colour for outfit `o` (sRGB): a plain colour, a civilian body's or a city cloth's, or the skin's
 ## for bare arms; null for the map's own (the issued uniform and the camouflages).
 static func colour_of(o: Dictionary) -> Variant:
 	var top := String(o.get("top", "default"))
 	if top in BARE:
 		return SKIN
-	if Outfits.BODIES.has(top) or top in Outfits.PLAIN:
+	if Outfits.BODIES.has(top) or top in Outfits.PLAIN or CityLooks.layer(top) >= 0.0:
 		return Outfits.swatch("top", top)
 	return null
 
@@ -123,10 +123,13 @@ static func dress(mi: MeshInstance3D, o: Dictionary) -> void:
 	if mi == null or mi.mesh == null or mi.mesh.get_surface_count() < 2:
 		return
 	var c: Variant = colour_of(o)
-	if c == null:
-		mi.set_surface_override_material(1, null)
-		return
 	var base := mi.mesh.surface_get_material(1) as BaseMaterial3D
+	# The gloves, and the issued camo, toned as the gun in them is (WeaponFinish).
+	if base:
+		mi.set_surface_override_material(0, WeaponFinish.toned(base, WeaponFinish.ARM_TONE))
+	if c == null:
+		mi.set_surface_override_material(1, WeaponFinish.toned(base, WeaponFinish.ARM_TONE) if base else null)
+		return
 	var key := "%s|%s" % [base.get_instance_id() if base else 0, (c as Color).to_html()]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()

@@ -42,6 +42,23 @@ func next_position() -> Vector2:
 	return places[(index + 1) % places.size()] if not places.is_empty() else Vector2.ZERO
 
 
+## The place after this one chosen: of those neither here nor the one before, the nearest to `near`
+## (the start of the side behind), put next in the order. (In a fixed order a side that held the
+## first places ran away with it: 149 to 3 in Cairo, the mode probe, 2026-12-25.)
+func choose_next(near: Vector2) -> void:
+	if places.size() < 4:
+		return
+	var next := (index + 1) % places.size()
+	var before := (index - 1 + places.size()) % places.size()
+	var best := next
+	for i in places.size():
+		if i != index and i != before and places[i].distance_to(near) < places[best].distance_to(near):
+			best = i
+	var swap := places[next]
+	places[next] = places[best]
+	places[best] = swap
+
+
 ## `n0` / `n1`: how many of each team stand in the zone. Moves it on when its time is up; returns
 ## the points each team earned this tick (whole points, the rest kept).
 func tick(dt: float, n0: int, n1: int) -> PackedInt32Array:

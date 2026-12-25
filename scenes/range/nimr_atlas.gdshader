@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/night_light.gdshaderinc"
 // NIMR's body as one surface on one atlas (NimrModel.ATLAS, tools/nimr_atlas_bake.gd): the eight
 // body materials it was (each a draw of its own, and again in every shadow split) in one, the part
 // a pixel belongs to read from its cell of the atlas. Everything those materials did lives here:
@@ -13,7 +14,10 @@ uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D orm_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D camo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D print_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D pattern_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+// The city collection's prints (CityLooks: a layer a city), and last the shemagh's check (one
+// texture for both: a phone's renderer has few places for more).
+const float WOVEN_LAYER = 12.0;
+uniform sampler2DArray city_tex : filter_linear_mipmap, repeat_enable;
 
 // Per part, in NimrModel.ATLAS_PARTS order (sRGB colours, as a material's albedo_color: see col()).
 uniform vec3 tone[8];
@@ -36,6 +40,8 @@ uniform float wear[8];
 uniform float print_amount[8];
 uniform float print_scale[8];
 uniform float lum_mid[8];
+// The print's layer in city_tex, below 0 the camouflage's own (print_tex).
+uniform float city_layer[8];
 uniform vec3 stops[32];
 uniform float ao_strength = 0.55;
 
@@ -46,7 +52,14 @@ instance uniform vec4 kit = vec4(2.0, 2.0, 0.0, 0.0);
 // a > 1.5: creation-screen replacement; a < 0: muted city blend, whose bits select top/pants/head.
 instance uniform vec4 cloth_tint = vec4(1.0);
 
+// In a team match, whose side he is on as this screen's player sees it (SoldierModel.set_side):
+// the colour (sRGB) and how strongly (0: no side shown). His arm bands and the strip round his
+// helmet are that colour (orm_map's alpha, tools/make_team_bands.gd), and his edge takes it with distance.
+instance uniform vec4 side = vec4(0.0);
+
 varying flat int part;
+// The street lamps' light where he stands (NightLight), worked out at the corners: it changes slowly.
+varying vec3 lamps;
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -81,6 +94,7 @@ vec3 band(int b, float p) {
 }
 
 void vertex() {
+	lamps = night_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(MODEL_MATRIX) * NORMAL * 0.3);
 	part = clamp(int(UV.x * 4.0), 0, 3) + 4 * clamp(int(UV.y * 2.0), 0, 1);
 	// The helmet (3) with no helmet, the plates (4) with no vest, the pouches (6) under level 2.
 	// In civilian clothes (kit.z, SoldierModel._wear_civilian) only the kit is his: the shirt (0),
@@ -96,7 +110,7 @@ void vertex() {
 
 void fragment() {
 	vec3 rgb = texture(color_map, UV).rgb;
-	vec3 orm = texture(orm_map, UV).rgb;
+	vec4 orm = texture(orm_map, UV);
 	vec2 local = UV * vec2(4.0, 2.0) - vec2(float(part % 4), float(part / 4));
 	vec3 lin;
 	vec3 glow_out;
@@ -119,10 +133,11 @@ void fragment() {
 			int b = part * 4;
 			vec3 c;
 			if (w > 1.5) {
-				float thread = 1.0 - texture(pattern_tex, own * print_scale[part]).r;
+				float thread = 1.0 - texture(city_tex, vec3(own * print_scale[part], WOVEN_LAYER)).r;
 				c = mix(stops[b + 3], stops[b], thread);
 			} else {
-				float p = texture(print_tex, own * print_scale[part]).r;
+				float p = city_layer[part] < -0.5 ? texture(print_tex, own * print_scale[part]).r
+						: texture(city_tex, vec3(own * print_scale[part], city_layer[part])).r;
 				c = mix(mix(stops[b + 1], stops[b + 2], 0.5), band(b, p), print_amount[part]);
 			}
 			// Outfits.worn resolves issued clothes to a print. Dye it before restoring folds.
@@ -173,5 +188,21 @@ void fragment() {
 	RIM_TINT = rim_tint[part];
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;
-	EMISSION = glow_out;
+	EMISSION = glow_out + lin * lamps;
+	if (side.a > 0.0) {
+		vec3 own_side = col(side.rgb);
+		float on_band = orm.a;
+		// Cloth in the light, and a little of its own so it is told in a doorway's shade.
+		float weave = 0.75 + 0.5 * dot(rgb, vec3(0.333));
+		ALBEDO = mix(ALBEDO, own_side * weave, on_band);
+		EMISSION = mix(EMISSION, own_side * (weave * lamps + 0.28 * side.a), on_band);
+		// From 7 to 26 metres the edge comes up and widens: a body thirty pixels tall is nearly
+		// all edge, and its camouflage is the wall's colour by then.
+		float far = smoothstep(7.0, 26.0, -VERTEX.z);
+		float edge = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+		// (Over the cloth as well as in its own light: on a white city cloth the light alone was lost.)
+		float over = side.a * pow(edge, mix(3.0, 1.1, far));
+		ALBEDO = mix(ALBEDO, own_side, over * far * 0.65);
+		EMISSION += own_side * over * mix(0.25, 0.6, far);
+	}
 }

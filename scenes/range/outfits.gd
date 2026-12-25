@@ -52,13 +52,26 @@ const CLOTH := {
 	"arid": ["6e5a3c", "8c7552", "a9916c", "c2ab86"],
 	"jungle": ["18200e", "2a3818", "3f5226", "5a6d3a"],
 	"slate": ["24282e", "363c44", "4c535d", "666e79"],
-	# The civilian bodies (BODIES), kept last so every other choice's number on the wire stays.
+	# The civilian bodies (BODIES), after every choice there was before them (the wire's numbers).
 	"civ_tee": ["6e6a62", "a8a49a", "d0ccc2", "e8e4da"],
 	"civ_shirt": ["8a8780", "b5b2aa", "d8d5ce", "ecebe6"],
 	"civ_blazer": ["3a3530", "5a5148", "7a7064", "968a7c"],
 	"civ_track": ["15171a", "24272b", "3a3d42", "50545a"],
 	"civ_safari": ["2e3a22", "45542f", "5e6e3e", "788a52"],
 	"civ_blue": ["5d7590", "7f98b4", "a5bdd6", "c5d7ea"],
+	# The city collection (CityLooks): last of all, so every number already on the wire stays.
+	"k_riyadh": ["33241b", "54392a", "7a5a40", "b0916a"],
+	"k_jeddah": ["14282a", "234743", "4a716a", "a3ab98"],
+	"k_cairo": ["182234", "27425f", "8a5a36", "b5a486"],
+	"k_damascus": ["18181a", "34302d", "5f5447", "a19680"],
+	"k_dubai": ["121924", "212f41", "6f5a34", "b09660"],
+	"k_abudhabi": ["17303c", "8a7642", "aeb9b2", "2d5a6a"],
+	"k_amman": ["38262a", "5e4038", "7d5b4c", "9b7c6b"],
+	"k_baghdad": ["142238", "244c60", "75613f", "ae9d78"],
+	"k_tripoli": ["182d28", "8a7038", "b3aa8c", "35594b"],
+	"k_algiers": ["211917", "5c3026", "8f6a32", "b3a282"],
+	"k_beirut": ["212536", "5d3833", "8d6d55", "b5a695"],
+	"k_khartoum": ["1b252f", "a8823f", "b3aa94", "6d3c2b"],
 }
 ## The civilian bodies (the owner, Dec 18: "لبس ... مدني" for sale): a top that is a whole person
 ## in his own clothes, a Microsoft Rocketbox man (MIT, assets/characters), not the uniform's cut in
@@ -104,6 +117,19 @@ const HELMETS := {
 	"arid": ["6e5a3c", "8c7552", "a9916c", "c2ab86"],
 	"jungle": ["18200e", "2a3818", "3f5226", "5a6d3a"],
 	"slate": ["24282e", "363c44", "4c535d", "666e79"],
+	# The city collection (CityLooks): last of all, so every number already on the wire stays.
+	"k_riyadh": ["33241b", "54392a", "7a5a40", "b0916a"],
+	"k_jeddah": ["14282a", "234743", "4a716a", "a3ab98"],
+	"k_cairo": ["182234", "27425f", "8a5a36", "b5a486"],
+	"k_damascus": ["18181a", "34302d", "5f5447", "a19680"],
+	"k_dubai": ["121924", "212f41", "6f5a34", "b09660"],
+	"k_abudhabi": ["17303c", "8a7642", "aeb9b2", "2d5a6a"],
+	"k_amman": ["38262a", "5e4038", "7d5b4c", "9b7c6b"],
+	"k_baghdad": ["142238", "244c60", "75613f", "ae9d78"],
+	"k_tripoli": ["182d28", "8a7038", "b3aa8c", "35594b"],
+	"k_algiers": ["211917", "5c3026", "8f6a32", "b3a282"],
+	"k_beirut": ["212536", "5d3833", "8d6d55", "b5a695"],
+	"k_khartoum": ["1b252f", "a8823f", "b3aa94", "6d3c2b"],
 }
 ## The weapon's paint (the owner, Dec 18: "اشكال اسلحه للبيع"): a colour over the gun's own maps
 ## (GunPaint), the same gun in the hands of anyone wearing it. The stops are for the store's cards;
@@ -122,6 +148,20 @@ const GUNS := {
 	"g_white": ["8f9194", "b6b8bb", "dcdddf", "f2f2f2"],
 	"g_royal": ["1a1430", "2a2150", "463a82", "5e50a8"],
 	"g_gold": ["5e4a1c", "86692a", "c09a40", "e0c060"],
+	# The city collection (CityLooks): last of all, so every number already on the wire stays; the
+	# pattern itself is a picture, GunPaint).
+	"gk_riyadh": ["2c1710", "6b3a22", "9c5f38", "ecd3a2"],
+	"gk_jeddah": ["10312f", "1f6a62", "7fb5a4", "f0e6d2"],
+	"gk_cairo": ["14233f", "1f4f8a", "c8742c", "f1dfb6"],
+	"gk_damascus": ["17171a", "4a4038", "a88c66", "ece2cf"],
+	"gk_dubai": ["10161f", "23384f", "b98a3a", "f0cf86"],
+	"gk_abudhabi": ["0e2a38", "c7a55a", "e8dfc4", "2f7486"],
+	"gk_amman": ["3c2420", "8e4a38", "b27f64", "cfa588"],
+	"gk_baghdad": ["0e2548", "1a6f8e", "c2955a", "eed9ad"],
+	"gk_tripoli": ["0f2b27", "d6a23f", "f3ead2", "2b7560"],
+	"gk_algiers": ["2a1a16", "a63d22", "e0a23a", "f2e4c8"],
+	"gk_beirut": ["23284a", "9c4338", "c9724f", "efd9bd"],
+	"gk_khartoum": ["1b2733", "e7b13f", "f3ecdc", "9c4328"],
 }
 ## The parachute's canopy (the owner, Dec 18: "واشكال برشوت"): its cells in two colours by turns,
 ## the first stop and the last (dark to light; each twice, for the store's cards). ChuteModel
@@ -139,11 +179,25 @@ const CHUTES := {
 	"c_royal": ["342a78", "342a78", "c8a24a", "c8a24a"],
 	"c_falcon": ["4a4c50", "4a4c50", "d9d4c6", "d9d4c6"],
 	"c_gold": ["1c1a16", "1c1a16", "d9b04a", "d9b04a"],
+	# The city collection (CityLooks): last of all, so every number already on the wire stays; all
+	# four colours across the canopy, ChuteModel).
+	"ck_riyadh": ["2c1710", "6b3a22", "9c5f38", "ecd3a2"],
+	"ck_jeddah": ["10312f", "1f6a62", "7fb5a4", "f0e6d2"],
+	"ck_cairo": ["14233f", "1f4f8a", "c8742c", "f1dfb6"],
+	"ck_damascus": ["17171a", "4a4038", "a88c66", "ece2cf"],
+	"ck_dubai": ["10161f", "23384f", "b98a3a", "f0cf86"],
+	"ck_abudhabi": ["0e2a38", "c7a55a", "e8dfc4", "2f7486"],
+	"ck_amman": ["3c2420", "8e4a38", "b27f64", "cfa588"],
+	"ck_baghdad": ["0e2548", "1a6f8e", "c2955a", "eed9ad"],
+	"ck_tripoli": ["0f2b27", "d6a23f", "f3ead2", "2b7560"],
+	"ck_algiers": ["2a1a16", "a63d22", "e0a23a", "f2e4c8"],
+	"ck_beirut": ["23284a", "9c4338", "c9724f", "efd9bd"],
+	"ck_khartoum": ["1b2733", "e7b13f", "f3ecdc", "9c4328"],
 }
 ## How far the paint is lifted over the gun's dark maps (their middle is about a fifth of white).
 const GUN_LIFT := 2.6
 ## What covers the face under the helmet: the issued olive mask, a black or sand one, or a shemagh
-## wrapped round it (red and white, or white), its check woven from shemagh_pattern.png. The
+## wrapped round it (red and white, or white), its check woven from CityLooks.prints()' last layer. The
 ## stops: the thread's colour first, the base's last.
 const FACES := {
 	"default": [],
@@ -155,7 +209,6 @@ const FACES := {
 	"shemagh_green": ["1d4a2a", "25603a", "e6e0d2", "f2eee6"],
 }
 const PATTERNED: Array[String] = ["shemagh_red", "shemagh_white", "shemagh_black", "shemagh_green"]
-const PATTERN := preload("res://assets/characters/nimr/textures/shemagh_pattern.png")
 ## The plain colours (NIMR wears them without the print; the others are camos).
 const PLAIN: Array[String] = ["olive", "navy", "sand", "maroon", "black", "charcoal", "leather", "jeans", "khaki",
 	"crimson", "copper", "royal", "linen", "denim", "ash", "rust", "teal", "plum"]
@@ -196,6 +249,20 @@ const SETS := {
 	"arid_scout": {"top": "arid", "pants": "arid", "shoes": "tan", "head": "arid", "face": "sand"},
 	"jungle_raider": {"top": "jungle", "pants": "jungle", "shoes": "olive", "head": "jungle", "face": "shemagh_green"},
 	"slate_ops": {"top": "slate", "pants": "slate", "shoes": "grey", "head": "slate", "face": "black"},
+	# The city collection's (CityLooks): the city's cloth on the shirt and the
+	# helmet over plain trousers (its trousers are sold apart); the plain pieces are the free ones.
+	"city_riyadh": {"top": "k_riyadh", "pants": "khaki", "shoes": "tan", "head": "k_riyadh", "face": "shemagh_red"},
+	"city_jeddah": {"top": "k_jeddah", "pants": "khaki", "shoes": "brown", "head": "k_jeddah", "face": "shemagh_white"},
+	"city_cairo": {"top": "k_cairo", "pants": "navy", "shoes": "black", "head": "k_cairo", "face": "sand"},
+	"city_damascus": {"top": "k_damascus", "pants": "charcoal", "shoes": "black", "head": "k_damascus", "face": "black"},
+	"city_dubai": {"top": "k_dubai", "pants": "black", "shoes": "black", "head": "k_dubai", "face": "black"},
+	"city_abudhabi": {"top": "k_abudhabi", "pants": "sand", "shoes": "tan", "head": "k_abudhabi", "face": "shemagh_white"},
+	"city_amman": {"top": "k_amman", "pants": "khaki", "shoes": "brown", "head": "k_amman", "face": "shemagh_red"},
+	"city_baghdad": {"top": "k_baghdad", "pants": "navy", "shoes": "brown", "head": "k_baghdad", "face": "sand"},
+	"city_tripoli": {"top": "k_tripoli", "pants": "olive", "shoes": "olive", "head": "k_tripoli", "face": "shemagh_white"},
+	"city_algiers": {"top": "k_algiers", "pants": "black", "shoes": "brown", "head": "k_algiers", "face": "sand"},
+	"city_beirut": {"top": "k_beirut", "pants": "navy", "shoes": "brown", "head": "k_beirut", "face": "black"},
+	"city_khartoum": {"top": "k_khartoum", "pants": "khaki", "shoes": "tan", "head": "k_khartoum", "face": "shemagh_white"},
 }
 ## The store's colours (Shop): locked in every slot until owned.
 const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "crimson", "copper", "royal",
@@ -203,7 +270,12 @@ const STORE_CHOICES: Array[String] = ["falcon", "midnight", "dune", "forest", "c
 	"arid", "jungle", "slate", "sneaker", "grey", "g_black", "g_desert", "g_olive", "g_urban", "g_midnight",
 	"g_forest", "g_crimson", "g_copper", "g_ice", "g_white", "g_royal", "g_gold", "c_night", "c_desert", "c_sky",
 	"c_sunset", "c_forest", "c_crimson", "c_teal", "c_snow", "c_royal", "c_falcon", "c_gold",
-	"civ_tee", "civ_shirt", "civ_blazer", "civ_track", "civ_safari", "civ_blue"]
+	"civ_tee", "civ_shirt", "civ_blazer", "civ_track", "civ_safari", "civ_blue",
+	"k_riyadh", "k_jeddah", "k_cairo", "k_damascus", "k_dubai", "k_abudhabi", "k_amman", "k_baghdad", "k_tripoli",
+	"k_algiers", "k_beirut", "k_khartoum", "gk_riyadh", "gk_jeddah", "gk_cairo", "gk_damascus", "gk_dubai",
+	"gk_abudhabi", "gk_amman", "gk_baghdad", "gk_tripoli", "gk_algiers", "gk_beirut", "gk_khartoum", "ck_riyadh",
+	"ck_jeddah", "ck_cairo", "ck_damascus", "ck_dubai", "ck_abudhabi", "ck_amman", "ck_baghdad", "ck_tripoli",
+	"ck_algiers", "ck_beirut", "ck_khartoum"]
 ## The civilian sets (the store's civilian side; every other store set is military).
 const CIVILIAN_SETS: Array[String] = ["civilian", "street", "city_casual", "denim_day", "souq_walker", "teal_street",
 	"night_out", "grey_hood"]
@@ -236,8 +308,6 @@ static func nimr_material(name: String, base: StandardMaterial3D, o: Dictionary)
 	m.shader = SHADER
 	var woven := choice in PATTERNED
 	m.set_shader_parameter("mode", 2 if woven else 1)
-	if woven:
-		m.set_shader_parameter("pattern_tex", PATTERN)
 	m.set_shader_parameter("keep_skin", slot == "face")
 	m.set_shader_parameter("albedo_tex", base.albedo_texture)
 	if base.normal_texture:
@@ -253,14 +323,23 @@ static func nimr_material(name: String, base: StandardMaterial3D, o: Dictionary)
 	m.set_shader_parameter("rim_tint", base.rim_tint)
 	m.set_shader_parameter("ao_light", base.ao_light_affect)
 	m.set_shader_parameter("print_tex", PRINT)
+	m.set_shader_parameter("city_tex", CityLooks.prints())
+	m.set_shader_parameter("city_layer", CityLooks.layer(choice))
 	m.set_shader_parameter("lum_mid", float(NIMR_SLOTS[name][1]))
 	# Boots and plain colours plain; a helmet's print smaller (its map is the helmet's whole).
 	m.set_shader_parameter("print_amount", 0.0 if slot in ["shoes", "face"] or choice in PLAIN else 1.0)
-	m.set_shader_parameter("print_scale", {"head": 6.0, "face": 5.0}.get(slot, 2.0))
+	m.set_shader_parameter("print_scale", print_scale(slot, choice))
 	m.set_shader_parameter("shirt", stop_vectors(s))
 	m.set_shader_parameter("on", Vector4(1, 0, 0, 0))
 	_nimr_mats[key] = m
 	return m
+
+
+## How many times a print repeats over a garment's own map.
+static func print_scale(slot: String, choice: String) -> float:
+	if CityLooks.layer(choice) >= 0.0:
+		return float(CityLooks.CLOTH_SCALE.get(slot, 2.0))
+	return float({"head": 6.0, "face": 5.0}.get(slot, 2.0))
 
 
 ## The vest is the shirt's colour a little darker, as a plate carrier over a combat shirt.
@@ -280,7 +359,7 @@ static func choices(slot: String) -> Array:
 		"chute":
 			return CHUTES.keys()
 		"pants":
-			# (A whole body is a top: BODIES last in CLOTH, so the trousers' numbers stay.)
+			# (A whole body is a top; the city cloths after BODIES take the trousers' next numbers.)
 			return CLOTH.keys().filter(func(k: String) -> bool: return not BODIES.has(k))
 	return CLOTH.keys()
 
@@ -325,6 +404,9 @@ static func swatch(slot: String, choice: String) -> Color:
 	if s.is_empty():
 		# NIMR's own: the olive cloth, the dark boots, the grey-green helmet.
 		return {"shoes": Color("3a3630"), "head": Color("4d5046"), "face": Color("4b4a3a"), "gun": Color("2a2b2c"), "chute": Color("6b6c4c")}.get(slot, Color("5f6244"))
+	var city := CityLooks.city_of(choice)
+	if city != "":
+		return Color(String(s[int(CityLooks.MAIN[city])]))
 	return Color(String(s[1])).lerp(Color(String(s[2])), 0.5)
 
 
@@ -365,11 +447,12 @@ static func for_seed(seed: int) -> Dictionary:
 	rng.seed = hash(seed * 4099 + 17)
 	if rng.randf() < 0.4:
 		return clean({})
-	var names := SETS.keys().slice(1)
+	# (Not the city collection: what a player earned or bought is told at a glance from a bot's.)
+	var names := SETS.keys().slice(1).filter(func(n: String) -> bool: return not n.begins_with("city_") or n == "city_casual")
 	var o: Dictionary = (SETS[names[rng.randi() % names.size()]] as Dictionary).duplicate()
 	if rng.randf() < 0.33:
 		# (Not a civilian body: those are the store's, and each costs a bot two draws more.)
-		var tops := CLOTH.keys().slice(1).filter(func(k: String) -> bool: return not BODIES.has(k))
+		var tops := CLOTH.keys().slice(1).filter(func(k: String) -> bool: return not BODIES.has(k) and CityLooks.layer(k) < 0.0)
 		o["top"] = tops[rng.randi() % tops.size()]
 	return clean(o)
 

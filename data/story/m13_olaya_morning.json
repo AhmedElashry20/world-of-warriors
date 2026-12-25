@@ -83,7 +83,7 @@
 			]
 		},
 		{
-			"kind": "extract",
+			"kind": "extract", "chase": 4,
 			"at": "extract",
 			"radius": 6,
 			"objective": "story.m13.obj4",

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, world_vertex_coords;
 #include "res://scenes/maps/vcol.gdshaderinc"
+#include "res://scenes/maps/night_light.gdshaderinc"
 
 // Layer and distance from the shop to the curb in UV2. Position and normal
 // come from the same front as the lettering. No screen texture or extra lights.
@@ -15,6 +16,8 @@ void vertex() {
 	float d = length(ray);
 	float layer = UV2.x;
 	fade = 1.0 - smoothstep(45.0, layer > 2.5 ? 125.0 : 85.0, d);
+	// (Out with the quarter's power, and a lamp with its own bulb: CityLights.)
+	fade *= layer > 2.5 ? night_lamp(VERTEX.xz) : night_current(VERTEX.xz);
 	peak = 0.0;
 	curb = 0.0;
 	if (layer > 2.5) {

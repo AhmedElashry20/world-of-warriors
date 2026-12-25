@@ -1029,12 +1029,16 @@ static func souq(map: Node) -> Dictionary:
 	counts["lanterns"] = walls[1]
 	counts["street_things"] = walls[2]
 	if counts.has("trees"):
-		var tree_mesh := MapKit.merged_mesh("hijazi_neem_01")
+		var tree_mesh: Mesh = OwnWares.tree("neem")
+		if tree_mesh == null:
+			tree_mesh = MapKit.merged_mesh("hijazi_neem_01")
 		if tree_mesh:
 			var one: Array[Transform3D] = [tree_at]
 			map._instances(tree_mesh, one, TREE_FAR, true, 0.0, no_tints, map.GRASS_CELL)
 	for m: String in picks:
-		var mesh := MapKit.merged_mesh(m)
+		var mesh := OwnWares.street_mesh(m)
+		if mesh == null:
+			mesh = MapKit.merged_mesh(m)
 		if mesh == null:
 			push_warning("HijaziStyle: souq model missing: %s" % m)
 			continue
@@ -1466,7 +1470,7 @@ static func roofs(map: Node) -> Dictionary:
 	for key: Vector3i in tools:
 		var mi := MeshInstance3D.new()
 		mi.name = "HijaziRoofs_%s_%d_%d" % [["skin", "props"][key.z], key.x, key.y]
-		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.mesh = (tools[key] as SurfaceTool).commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = ROOF_FAR if key.z == 0 else float(ROOF_PROPS_FAR[level]) + ROOF_PROPS_CELL * 0.71
 		map.add_child(mi)
@@ -1484,7 +1488,12 @@ static func _roshan_meshes(map: Node) -> void:
 	var settings: Node = map.get_tree().root.get_node_or_null("Settings") if map.is_inside_tree() else null
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	var made := 0
+	var reach := float(DETAIL_FAR[level]) + DETAIL_CELL * 0.71
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0)
 	for key: Vector2i in parts:
+		# (Not the squares nobody in the fighting area comes near enough to see: CityMap.square_off.)
+		if not map.seen_from_air and CityMap.square_off((Vector2(key) + Vector2(0.5, 0.5)) * DETAIL_CELL, area) > reach + DETAIL_CELL * 0.5:
+			continue
 		var arrays := joined(parts[key])
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, (CityMap.FALL_FORMAT if CityMap._has_fall_tags(arrays) else 0) | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
@@ -1493,7 +1502,7 @@ static func _roshan_meshes(map: Node) -> void:
 		mi.name = "HijaziRoshanWork_%d_%d" % [key.x, key.y]
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = float(DETAIL_FAR[level]) + DETAIL_CELL * 0.71
+		mi.visibility_range_end = reach
 		map.add_child(mi)
 		made += 1
 	map.set_meta("hijazi_roshan_cells", made)
@@ -1874,7 +1883,7 @@ static func _shopfronts(map: Node, level: int) -> Array:
 					var t2 := SurfaceTool.new()
 					t2.begin(Mesh.PRIMITIVE_TRIANGLES)
 					t2.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
-					tools[key] = [t1, t2]
+					tools[key] = [t1, t2, OwnWares.Batch.new() if OwnWares.ready() else null]
 				var st_shut: SurfaceTool = tools[key][0]
 				var st_sign: SurfaceTool = tools[key][1]
 				st_shut.set_custom(0, fall_tag)
@@ -1902,8 +1911,17 @@ static func _shopfronts(map: Node, level: int) -> Array:
 					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, 0.0, BAY_H - 0.35, o3, SHOP_DARK.darkened(0.25),
 						Vector2(0.01, 0.01), Vector2.ZERO, false)
 					# A counter across the front, as the shops of the souq set their goods on.
-					_box_on_wall(st_shut, base, d3, o3, w - 0.2, 0.4, 0.85, COUNTER, true)
-					_shop_inside(st_shut, base, d3, o3, w, h)
+					var goods: OwnWares.Batch = tools[key][2]
+					if goods != null:
+						# (One of our own rooms seen through the front, and what it sells before most.)
+						var hh := posmod(hash(Vector2i(roundi(at.x * 7.0) + 3, roundi(at.y * 7.0))), 1000000)
+						var shop := OwnWares.souq_shop(hh)
+						goods.front(shop, base + o3 * 0.005, d3, o3, w, BAY_H - 0.35, fall_tag.r)
+						if hh % 10 < 7:
+							OwnWares.set_out(goods, shop, base, d3, o3, w, 0.6, BAY_H - 0.36, hh, fall_tag.r)
+					else:
+						_box_on_wall(st_shut, base, d3, o3, w - 0.2, 0.4, 0.85, COUNTER, true)
+						_shop_inside(st_shut, base, d3, o3, w, h)
 					_wall_quad(st_shut, base - d3 * w * 0.5, base + d3 * w * 0.5, BAY_H - 0.35, BAY_H, o3, col,
 						Vector2(0.0, 0.0), Vector2(0.3, w * 0.8), true)
 				# The roll's box over the bay.
@@ -1911,15 +1929,21 @@ static func _shopfronts(map: Node, level: int) -> Array:
 				bays += 1
 				# A sign over an open shop, and over some shut ones (the shop is still there).
 				if not shut or h % 3 == 0:
+					var own := OwnWares.signs_ready()
 					var pick: int = SIGN_PICKS[(h / 7) % SIGN_PICKS.size()]
+					var aspect := float(SIGN_ASPECT[pick])
+					if own:
+						# (What the shop sells, shut or open: its room above.)
+						pick = OwnWares.sign_of(OwnWares.souq_shop(posmod(hash(Vector2i(roundi(at.x * 7.0) + 3, roundi(at.y * 7.0))), 1000000)), h / 7)
+						aspect = OwnWares.SIGN_ASPECT
 					var sw := minf(w, 2.6)
-					var sh := minf(sw / float(SIGN_ASPECT[pick]), 0.9)
-					sw = sh * float(SIGN_ASPECT[pick])
+					var sh := minf(sw / aspect, 0.9)
+					sw = sh * aspect
 					var top := BAY_H + 0.3 + sh
 					if top > float(b["height"]) / maxf(1.0, float(b["levels"])) + 0.2:
 						continue
 					var sb := base + o3 * 0.12
-					var uv: Rect2 = SIGN_UV[pick]
+					var uv: Rect2 = OwnWares.sign_uv(pick) if own else SIGN_UV[pick]
 					# (Its writing left to right as seen from the street: along the wall the other way
 					# round, a sign read backwards.)
 					var right := (-o3).cross(Vector3.UP)
@@ -1940,7 +1964,7 @@ static func _shopfronts(map: Node, level: int) -> Array:
 	shut_mat.set_shader_parameter("metallic", 0.3)
 	var sign_mat := ShaderMaterial.new()
 	sign_mat.shader = CityMap.SIGNS_SHADER
-	sign_mat.set_shader_parameter("texture_albedo", load(SIGN_ATLAS))
+	sign_mat.set_shader_parameter("texture_albedo", OwnWares.signs_picture() if OwnWares.signs_ready() else load(SIGN_ATLAS))
 	for key: Vector2i in tools:
 		for j in 2:
 			var st: SurfaceTool = tools[key][j]
@@ -1957,6 +1981,18 @@ static func _shopfronts(map: Node, level: int) -> Array:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			# (The range is measured from the middle of the mesh's box, a cell's middle: plus half
 			# the cell's diagonal, so a shop SHOP_FAR off is still drawn.)
+			mi.visibility_range_end = SHOP_FAR[level] + SHOP_CELL * 0.71
+			map.add_child(mi)
+		var goods: OwnWares.Batch = tools[key][2]
+		if goods != null and not goods.empty():
+			var made := goods.made()
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1], CityMap.FALL_FORMAT)
+			var mi := MeshInstance3D.new()
+			mi.name = "HijaziShops_goods_%d_%d" % [key.x, key.y]
+			mi.mesh = mesh
+			mi.material_override = OwnWares.material(level == 0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = SHOP_FAR[level] + SHOP_CELL * 0.71
 			map.add_child(mi)
 	return [bays, signs]
@@ -2248,7 +2284,7 @@ static func _facades(map: Node, level: int) -> Array:
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.name = "HijaziFacades_%d_%d" % [key.x, key.y]
-		mi.mesh = st.commit()
+		mi.mesh = st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		if mi.mesh.get_surface_count() == 0:
 			mi.free()
 			continue

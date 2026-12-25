@@ -9,12 +9,18 @@ extends RefCounted
 ## it has lain untouched for IDLE_RETURN seconds and goes back to the landmark.
 ## Pure logic: decided by the server, sent to clients as a small array (to_array / from_array).
 
-const LIMIT := 3
+const LIMIT := 5
 ## Metres from the case that pick it up, and from a side's home that bring it in.
 const REACH := 2.2
 const HOME_RADIUS := 8.0
 const IDLE_RETURN := 25.0
 const PING_EVERY := 5.0
+const CUT_OFF := 0.6
+## A new case waits this much of the way from the landmark to the home of the side behind, for each
+## case it is behind (the side that brought one home was back for the next before the others got
+## there: 0 to 3 in 93 s in Baghdad, the mode probe, 2026-12-25).
+const TOWARDS := 0.15
+const UNFAIR := 1.4
 ## Points to the one who brings it home, and to the one who stops a carrier.
 const RUN_POINTS := 300
 const STOP_POINTS := 100
@@ -85,6 +91,54 @@ func tick(dt: float, bodies: Array) -> Dictionary:
 			out["picked"] = holder
 			break
 	return out
+
+
+## The new case's place, the landmark at `at` and the sides on `scores`.
+func next_start(at: Vector2, scores: PackedInt32Array) -> Vector2:
+	var gap := scores[0] - scores[1]
+	return at.lerp(homes[1] if gap > 0 else homes[0], minf(absi(gap) * TOWARDS, 0.45))
+
+
+## Whether a match whose time is up waits for the one who has it: carried for the side one behind,
+## which would be level with it home.
+func holds_time(team: int, scores: PackedInt32Array) -> bool:
+	return holder != 0 and team in [0, 1] and scores[1 - team] - scores[team] == 1
+
+
+## Where to cut a carrier off: on the way to their home, further along it the further there is to go.
+static func cut_off(at: Vector3, way: Array, share := CUT_OFF) -> Vector3:
+	var left := walk(at, way) * share
+	var last := at
+	for p: Vector3 in way:
+		var step := last.distance_to(p)
+		if step >= left:
+			return last.lerp(p, left / maxf(step, 0.01))
+		left -= step
+		last = p
+	return last
+
+
+## The two sides' homes as good as each other: with one's walk (`way0`, `way1`: from the landmark at
+## `at` to each) over UNFAIR times the other's, it is brought in along its way to the other's length.
+static func fair_homes(at: Vector3, way0: Array, way1: Array) -> Array[Vector2]:
+	var ways := [way0, way1]
+	var w := [walk(at, way0), walk(at, way1)]
+	var out: Array[Vector2] = []
+	for side in 2:
+		var home: Vector3 = (ways[side] as Array).back()
+		if w[side] > w[1 - side] * UNFAIR:
+			home = cut_off(at, ways[side], w[1 - side] / w[side])
+		out.append(Vector2(home.x, home.z))
+	return out
+
+
+static func walk(from: Vector3, way: Array) -> float:
+	var length := 0.0
+	var last := from
+	for p: Vector3 in way:
+		length += last.distance_to(p)
+		last = p
+	return length
 
 
 func to_array() -> Array:

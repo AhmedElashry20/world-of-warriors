@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://scenes/maps/collapse.gdshaderinc"
 #include "res://scenes/maps/vcol.gdshaderinc"
+#include "res://scenes/maps/night_light.gdshaderinc"
 // Plastered walls of the old town. The texture is projected along the face's main axis (the
 // buildings are axis-aligned boxes, so one sample per map is enough, which keeps it cheap on
 // phones), with the normal map turned into that frame. On top: each house's own tint (vertex
@@ -277,5 +278,5 @@ void fragment() {
 	float inside = 1.0 - COLOR.a;
 	AO *= mix(1.0, inside_sky, inside);
 	ALBEDO = mix(col, col * 1.25 + 0.06, inside);
-	EMISSION = ALBEDO * bounce * inside;
+	EMISSION = ALBEDO * (bounce * inside + night_light(world_pos, world_normal) * COLOR.a);
 }

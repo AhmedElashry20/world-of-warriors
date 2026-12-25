@@ -6,6 +6,8 @@ extends Control
 
 const SHOW := 2.4
 const FADE := 0.6
+const FILM := "res://scenes/boot/film.gd"
+const SHOW_FILM := true
 var _t := 0.0
 var _done := false
 var _logo: TextureRect
@@ -107,4 +109,9 @@ func _leave() -> void:
 		return
 	# On to the lobby through a loading screen of pictures (the owner, Dec 14: no videos anywhere
 	# in the game, pictures and a line that fills; the opening video is no longer played).
+	# (Dec 25: the opening film, our own, once, the first time the game is opened: docs/FILM.md. It waits for
+	# the owner's word: SHOW_FILM = false and the game opens as before.)
+	if SHOW_FILM and load(FILM).due():
+		get_tree().change_scene_to_file(FILM.replace(".gd", ".tscn"))
+		return
 	GameState.go_loading(GameState.MAIN_MENU, {"start": true})

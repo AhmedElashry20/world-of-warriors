@@ -9,9 +9,11 @@ extends TestCase
 
 func test_bodies_are_tops_sold_and_never_on_bots() -> void:
 	var keys := Outfits.CLOTH.keys()
-	var first := keys.size() - Outfits.BODIES.size()
+	# (The city collection came later still, after the bodies.)
+	var cities := keys.filter(func(k: String) -> bool: return CityLooks.layer(k) >= 0.0)
+	var first := keys.size() - Outfits.BODIES.size() - cities.size()
 	for k: String in Outfits.BODIES:
-		check(keys.find(k) >= first, "%s comes after every other choice (the wire's numbers stay)" % k)
+		check(keys.find(k) >= first and keys.find(k) < first + Outfits.BODIES.size(), "%s comes after every choice there was before it (the wire's numbers stay)" % k)
 		check(Outfits.valid("top", k), "%s is a top" % k)
 		check(not Outfits.valid("pants", k), "%s is no trousers" % k)
 		check(k in Outfits.STORE_CHOICES, "%s is the store's" % k)
@@ -20,7 +22,7 @@ func test_bodies_are_tops_sold_and_never_on_bots() -> void:
 		check_eq(Outfits.body_of(Outfits.clean({"top": k})), avatar, "%s wears %s" % [k, avatar])
 		check(Outfits.swatch("top", k) != Color("5f6244"), "%s has a swatch of its own" % k)
 	check_eq(Outfits.body_of(Outfits.clean({"top": "denim"})), "", "a colour is no body")
-	check_eq(Outfits.choices("pants"), keys.slice(0, first), "the trousers' choices as before")
+	check_eq(Outfits.choices("pants"), keys.slice(0, first) + cities, "the trousers' choices as before, then the cities'")
 	var o := {"top": "civ_track", "pants": "woodland", "shoes": "brown"}
 	check_eq(Outfits.unpack(Outfits.pack(o)), Outfits.clean(o), "a civilian body over the wire and back")
 	for i in 300:

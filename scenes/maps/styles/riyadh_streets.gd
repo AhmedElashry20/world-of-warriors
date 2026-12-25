@@ -55,7 +55,9 @@ const REACH := 283.0
 const WEAR_CHUNK := 100.0
 const WEAR_REACH := 71.0
 const OIL := Color(0.1, 0.09, 0.08)
-const SAND := Color(0.86, 0.73, 0.55)
+## (The sand's own colour as the ground is lit, not as it looks: at 0.86 the drifts shone white along
+## the lanes at sunset and by moonlight, Dec 25.)
+const SAND := Color(0.42, 0.3, 0.19)
 ## The asphalt's own wear on the main streets (phase 3, the owner's AAA brief: "ground detail"): the
 ## dark band down the middle of each lane where cars drip, patches where the road was dug up and
 ## filled (fresh, darker; or old, gone grey), and the iron covers of the drains and cables.
@@ -140,6 +142,9 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 				t = t1
 	# The bins, cabinets and litter, outside the fighting area and clear of lamps, palms and doors.
 	var taken: Array[Vector2] = []
+	# (Our own bin, OwnWares, in one multimesh a square; the plain boxes where it is not there.)
+	var own_bin: Mesh = OwnWares.street_mesh("cairene_bin")
+	var bins: Array[Transform3D] = []
 	for sp: Array in spots:
 		var at: Vector2 = sp[0]
 		var dir: Vector2 = sp[1]
@@ -160,6 +165,9 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 			RC._box(st, base, Vector3(0.45, 1.3, 0.2), yaw, CABINET, true)
 			RC._box(st, base + Vector3(0, 1.3, 0), Vector3(0.48, 0.04, 0.23), yaw, CABINET * Color(0.85, 0.85, 0.85), true)
 			counts["riyadh_cabinets"] += 1
+		elif own_bin != null:
+			bins.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), base))
+			counts["riyadh_bins"] += 1
 		else:
 			# A 1100-litre wheelie bin: its body on four small wheels, its lid a shade darker.
 			RC._box(st, base + Vector3(0, 0.12, 0), Vector3(0.62, 0.95, 0.5), yaw, BIN_GREEN, true)
@@ -176,6 +184,8 @@ static func dress(map: Node3D, play: Rect2) -> Dictionary:
 			var col: Color = LITTER[(h + i) % LITTER.size()]
 			RC._box(st, Vector3(p.x, KERB_H + 0.01, p.y), Vector3(0.08 + float(i % 3) * 0.05, 0.01, 0.06 + float(i % 2) * 0.05), float(posmod(h * 7 + i * 41, 314)) / 100.0, col, false)
 			counts["riyadh_litter"] += 1
+	if not bins.is_empty():
+		map._instances(own_bin, bins, STUFF_FAR, false, 0.0, [] as Array[Color], 100.0)
 	_commit(map, walks, null, STUFF_FAR + REACH)
 	_commit(map, solid, _vertex_material(false), STUFF_FAR + REACH)
 	# (The wear in its own smaller squares, each piece where it lies: in CHUNK squares, kept to
@@ -625,6 +635,7 @@ static func _vertex_material(see_through: bool) -> StandardMaterial3D:
 	m.roughness = 0.9
 	if see_through:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.render_priority = -4
 		m.roughness = 1.0
 	return m
 

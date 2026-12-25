@@ -33,6 +33,8 @@ vec3 view_at(vec2 uv, mat4 inv_proj) {
 }
 
 void fragment() {
+	vec2 quad = floor(FRAGCOORD.xy);
+	float occ_all = 0.0;
 	vec3 p = view_at(SCREEN_UV, INV_PROJECTION_MATRIX);
 	float dist = -p.z;
 	float ao = 1.0;
@@ -51,9 +53,11 @@ void fragment() {
 			n = -n;
 		}
 		// A spiral of samples over the half-ball above the surface, none lying flat along it (depth
-		// is too coarse there: a flat wall shaded itself in a fine pattern). The same spiral at
-		// every pixel: turned per pixel it drew a cross-hatch along every outline (no blur pass).
-		float turn = 0.0;
+		// is too coarse there: a flat wall shaded itself in a fine pattern). The spiral is turned a
+		// quarter step between the four pixels of each 2x2 block the chip shades together, and the four
+		// are averaged below from their differences, so each reads four times the samples: one spiral
+		// for all printed copies of a post's outline round its foot, hard blocks on the ground.
+		float turn = (mod(quad.x, 2.0) + mod(quad.y, 2.0) * 2.0) * 0.6;
 		vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
 		vec3 b = cross(n, t);
 		float occ = 0.0;
@@ -84,8 +88,17 @@ void fragment() {
 			float range = 1.0 - smoothstep(0.3 * r, 0.6 * r, abs(p.z - sz));
 			occ += hide * range;
 		}
+		occ_all = occ / float(samples);
+	}
+	// The block's average (dFdx is the right pixel less the left one). Across an edge in depth each
+	// keeps its own.
+	float same = 1.0 - smoothstep(0.02, 0.06, fwidth(dist) / max(dist, 0.1));
+	float dx_occ = dFdx(occ_all);
+	occ_all -= dx_occ * (mod(quad.x, 2.0) - 0.5) * same;
+	occ_all -= dFdy(occ_all) * (mod(quad.y, 2.0) - 0.5) * same;
+	if (dist > near && dist < far_fade) {
 		// Squared: the open stays open, the tight corners go clearly dark (as the eye sees them).
-		ao = clamp(1.0 - strength * occ / float(samples), 0.0, 1.0);
+		ao = clamp(1.0 - strength * occ_all, 0.0, 1.0);
 		ao *= ao;
 		ao = mix(ao, 1.0, smoothstep(far_fade * 0.6, far_fade, dist));
 	}

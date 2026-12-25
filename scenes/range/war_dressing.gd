@@ -26,7 +26,7 @@ const PUFF_BORN := 0.25
 const RISE := Vector2(2.5, 3.4)
 const RISE_SPREAD := 6.0
 ## A flame's width at its birth (m; 0.8 to 1.6 of it): it shrinks to a fifth as it licks up.
-const FLAME_SIZE := 3.0
+const FLAME_SIZE := 4.0
 
 var plumes: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
@@ -40,7 +40,6 @@ var _t := 0.0
 func build(center: Vector3, radius: float, wind: Vector2, night: bool, darkness := -1.0) -> void:
 	if darkness < 0.0:
 		darkness = 1.0 if night else 0.0
-	var tex := _soft_texture()
 	for p: Array in PLUMES:
 		var a := float(p[0]) * TAU
 		var d := radius + float(p[1])
@@ -49,8 +48,8 @@ func build(center: Vector3, radius: float, wind: Vector2, night: bool, darkness 
 		root.name = "Plume%d" % plumes.size()
 		root.position = at
 		add_child(root)
-		root.add_child(_column(float(p[2]), wind, tex, darkness, night))
-		root.add_child(_fire(float(p[2]), tex))
+		root.add_child(_column(float(p[2]), wind, darkness, night))
+		root.add_child(_fire(float(p[2])))
 		# Their glow on the walls about them by night only: by day it hardly showed, yet each wall,
 		# tree and roof in its reach was drawn a second time for it and built that lit look on
 		# first sight, a freeze of half a second to a second each on the phone's renderer
@@ -85,7 +84,7 @@ func _process_timed(dt: float) -> void:
 
 ## The column: dark puffs born at the fire, rising and spreading, drifting with the wind, fading
 ## out high up (already standing when the map opens: preprocessed).
-func _column(strength: float, wind: Vector2, tex: Texture2D, darkness: float, night: bool) -> CPUParticles3D:
+func _column(strength: float, wind: Vector2, darkness: float, night: bool) -> CPUParticles3D:
 	var c := CPUParticles3D.new()
 	c.name = "Smoke"
 	c.amount = int(PUFFS * strength)
@@ -103,15 +102,18 @@ func _column(strength: float, wind: Vector2, tex: Texture2D, darkness: float, ni
 	c.gravity = Vector3(w.x, 0.25, w.y)
 	c.damping_min = 0.05
 	c.damping_max = 0.15
-	c.angle_min = 0.0
-	c.angle_max = 360.0
-	c.angular_velocity_min = -6.0
-	c.angular_velocity_max = 6.0
+	# (Billows lit from above, as a blast's: turned a little only.)
+	RangeFx._turn(c, RangeFx.Burst.SMOKE)
+	c.angular_velocity_min = -2.0
+	c.angular_velocity_max = 2.0
 	c.scale_amount_min = 0.7 * PUFF_SIZE * strength
 	c.scale_amount_max = 1.3 * PUFF_SIZE * strength
 	c.scale_amount_curve = puff_growth()
 	c.color_ramp = smoke_ramp(darkness, night)
-	c.mesh = _quad(1.0, tex, false)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE
+	sheet.material = RangeFx.burst_material(RangeFx.Burst.SMOKE, false)
+	c.mesh = sheet
 	c.visibility_aabb = AABB(Vector3(-120, -10, -120), Vector3(240, 220, 240))
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return c
@@ -134,19 +136,20 @@ static func puff_growth() -> Curve:
 static func smoke_ramp(darkness: float, night: bool) -> Gradient:
 	var g := Gradient.new()
 	g.set_color(0, Color(0.06, 0.055, 0.05, 0.0))
-	g.add_point(0.04, RangeFx.lit(Color(0.07, 0.065, 0.06, 1.0), darkness) if not night else Color(0.34, 0.14, 0.05, 1.0))
+	g.add_point(0.04, RangeFx.lit(Color(0.095, 0.088, 0.08, 1.0), darkness) if not night else Color(0.34, 0.14, 0.05, 1.0))
 	if night:
-		g.add_point(0.13, RangeFx.lit(Color(0.07, 0.065, 0.06, 1.0), darkness))
-	g.add_point(0.5, RangeFx.lit(Color(0.16, 0.15, 0.14, 0.9), darkness))
+		g.add_point(0.13, RangeFx.lit(Color(0.095, 0.088, 0.08, 1.0), darkness))
+	g.add_point(0.5, RangeFx.lit(Color(0.2, 0.185, 0.17, 0.95), darkness))
 	g.set_color(g.get_point_count() - 1, RangeFx.lit(Color(0.36, 0.34, 0.32, 0.0), darkness))
 	return g
 
 
-## The fire at its foot: bright flames licking up (added light).
-func _fire(strength: float, tex: Texture2D) -> CPUParticles3D:
+## The fire at its foot: balls of flame rolling up out of it, tearing as they go (RangeFx's fireball,
+## from when it has opened to when it goes to soot).
+func _fire(strength: float) -> CPUParticles3D:
 	var f := CPUParticles3D.new()
 	f.name = "Fire"
-	f.amount = 24
+	f.amount = 18
 	f.lifetime = 0.9
 	f.preprocess = 1.0
 	f.local_coords = false
@@ -162,14 +165,23 @@ func _fire(strength: float, tex: Texture2D) -> CPUParticles3D:
 	f.scale_amount_max = 1.6 * strength
 	var shrink := Curve.new()
 	shrink.add_point(Vector2(0.0, 1.0))
-	shrink.add_point(Vector2(1.0, 0.2))
+	shrink.add_point(Vector2(1.0, 0.25))
 	f.scale_amount_curve = shrink
 	var g := Gradient.new()
-	g.set_color(0, Color(1.0, 0.85, 0.45, 0.9))
-	g.add_point(0.4, Color(1.0, 0.45, 0.12, 0.7))
-	g.set_color(g.get_point_count() - 1, Color(0.4, 0.1, 0.02, 0.0))
+	g.set_color(0, Color(1.3, 1.15, 1.0, 0.0))
+	g.add_point(0.1, Color(1.3, 1.15, 1.0, 1.0))
+	g.add_point(0.6, Color(1.2, 1.0, 0.9, 1.0))
+	g.set_color(g.get_point_count() - 1, Color(1.0, 0.8, 0.7, 0.0))
 	f.color_ramp = g
-	f.mesh = _quad(FLAME_SIZE, tex, true)
+	RangeFx._turn(f, RangeFx.Burst.FIRE)
+	f.anim_offset_min = 0.12
+	f.anim_offset_max = 0.2
+	f.anim_speed_min = 0.35
+	f.anim_speed_max = 0.35
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * FLAME_SIZE
+	sheet.material = RangeFx.burst_material(RangeFx.Burst.FIRE, false)
+	f.mesh = sheet
 	# (The engine goes by the flames' flat boxes as they lie unturned: SmokeCloud.)
 	f.extra_cull_margin = FLAME_SIZE * 1.6 * strength
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

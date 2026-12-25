@@ -105,12 +105,17 @@ func test_shade_fill_colours() -> void:
 	check(TimeOfDay.SHADE_ENERGY * 2.0 > 1.0 and TimeOfDay.SHADE_ENERGY < float(TimeOfDay.PRESETS["noon"]["sun"]), "the fill is under the sun's own strength")
 
 
-## The sky's light on flat ground: noon's, a little blue; nothing at night or in the rain.
+## The sky's light on flat ground: a little blue under any clear day's sky, the most at noon; a
+## glimmer by night; nothing in the rain.
 func test_ground_sky() -> void:
-	for preset: String in ["noon", "noon_city"]:
+	for preset: String in ["noon", "noon_city", "morning", "sunset"]:
 		var s := TimeOfDay.ground_sky_of(preset)
-		check(not TimeOfDay.plain_shade() or (s.x > 0.0 and s.z > s.x and s.z < 1.5), "%s: the ground sees the sky (%s)" % [preset, s])
-	for preset: String in ["night", "rain", "night_rain"]:
+		check(not TimeOfDay.plain_shade() or (s.x > 0.0 and s.z > 0.0 and maxf(s.x, s.z) < 1.5), "%s: the ground sees the sky (%s)" % [preset, s])
+		# (Dec 25: bluer than this, Riyadh's sand-coloured paving read as blue tiles in every shade.)
+		check(preset == "sunset" or s.z <= s.x, "%s: no blue laid over the paving (%s)" % [preset, s])
+		check(s.length() <= TimeOfDay.ground_sky_of("noon").length(), "%s: no more than noon's" % preset)
+	check(TimeOfDay.ground_sky_of("night").length() < 0.4, "night: a glimmer")
+	for preset: String in ["rain", "night_rain"]:
 		check(TimeOfDay.ground_sky_of(preset) == Vector3.ZERO, "%s: none" % preset)
 
 
@@ -128,7 +133,7 @@ func test_shade_fill_where() -> void:
 ## Nov 27: wall in shade 54 -> 77 sRGB with the sunlit street 145 -> 151), within reason everywhere.
 func test_shade_fill_strength() -> void:
 	check(TimeOfDay.shade_energy("noon_city") > TimeOfDay.SHADE_ENERGY, "noon's shade is filled brighter")
-	check(TimeOfDay.shade_energy("morning") == TimeOfDay.SHADE_ENERGY, "a preset with no \"shade\" keeps SHADE_ENERGY")
+	check(TimeOfDay.shade_energy("rain") == TimeOfDay.SHADE_ENERGY, "a preset with no \"shade\" keeps SHADE_ENERGY")
 	for preset: String in TimeOfDay.PRESETS:
 		var e := TimeOfDay.shade_energy(preset)
 		check(e >= 0.5 and e <= 3.5, "%s: the shade fill %.2f is within reason" % [preset, e])

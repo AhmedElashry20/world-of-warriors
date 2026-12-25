@@ -43,7 +43,9 @@ const RIYADH := {
 ## contrast multiplier and the mobile High profile's ambient energy alone.
 static func apply_riyadh(env: Environment, district: String, preset: String, tier: int) -> void:
 	var active := district in ["riyadh", "riyadh_olaya"] and (tier in [Quality.MEDIUM, Quality.HIGH] or (tier == Quality.ULTRA and Quality.is_phone())) and RIYADH.has(preset)
-	_city_sky(env, active and tier >= Quality.HIGH and preset == "night")
+	# (Every city's, on every tier: the night's panorama is a desert's, with a ridge of mountains on its
+	# horizon, and stood behind Dubai and Riyadh, both flat, Dec 25.)
+	_city_sky(env, preset == "night")
 	if not active:
 		if env.has_meta("riyadh_grade"):
 			var original: Array = env.get_meta("riyadh_grade")
@@ -63,7 +65,7 @@ static func apply_riyadh(env: Environment, district: String, preset: String, tie
 	env.ambient_light_color = p[4]
 
 
-## The clear night only. Leave rain, quality settings and the separate Ultra
+## A city's clear night only. Leave rain, quality settings and the separate Ultra
 ## fog/glow pass alone. Keep the original material for downgrade in the same match.
 static func _city_sky(env: Environment, on: bool) -> void:
 	if not env.sky:
@@ -96,6 +98,23 @@ static func apply(env: Environment, mood: String) -> void:
 	env.adjustment_color_correction = lut(mood)
 
 
+## Between two moods, `k` of the way from `a` to `b` (Nightfall), in the city's own grade where it has one
+## (apply_riyadh). Made for this once and not kept.
+static func between(env: Environment, a: String, b: String, k: float) -> void:
+	var own := env.has_meta("riyadh_grade")
+	var from: Array = RIYADH[a] if own else MOODS["dusk"]
+	var to: Array = RIYADH[b] if own else MOODS["night"]
+	# (High's and Ultra's own contrast over the grade's, Quality.apply, kept.)
+	if not env.has_meta("dusk_contrast"):
+		env.set_meta("dusk_contrast", env.adjustment_contrast / float(from[2]) if not own else 1.0)
+	env.adjustment_color_correction = _made((from[0] as Color).lerp(to[0], k), (from[1] as Color).lerp(to[1], k))
+	env.adjustment_saturation = lerpf(from[3], to[3], k)
+	if own:
+		env.tonemap_agx_contrast = lerpf(from[2], to[2], k)
+	else:
+		env.adjustment_contrast = lerpf(from[2], to[2], k) * float(env.get_meta("dusk_contrast"))
+
+
 ## The curves as a gradient: black stays black and white white; the quarter and three-quarter
 ## points carry the mood's tints.
 static func lut(mood: String) -> GradientTexture1D:
@@ -104,13 +123,90 @@ static func lut(mood: String) -> GradientTexture1D:
 
 
 static func _curve(key: String, shade: Color, light: Color) -> GradientTexture1D:
-	if _luts.has(key):
-		return _luts[key]
+	if not _luts.has(key):
+		_luts[key] = _made(shade, light)
+	return _luts[key]
+
+
+static func _made(shade: Color, light: Color) -> GradientTexture1D:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
 	g.colors = PackedColorArray([Color.BLACK, shade, light, Color.WHITE])
 	var t := GradientTexture1D.new()
 	t.gradient = g
 	t.width = 256
+	return t
+
+
+## Room for the bright things on the tiers with no glow. The compatibility renderer keeps such a picture
+## in a buffer that ends at 1.0 before the film curve: a white wall, a lamp, a neon sign, the sky by the
+## sun all came out as one same dull 0.80 grey (measured, Dec 25; High's buffer has no such end). Here the
+## picture is kept ROOM as bright (a share of its light) in the buffer, and the grade's own curve (a texture, looked up as
+## before) brings it back: the film curve taken off at the low light and put on at the full one. Greys
+## come out exactly as they were, up to where they were cut; past it they go on to white. Costs nothing.
+const ROOM := 0.45
+## By night less of it: there is no bright sky to keep, and what is nearly black took a tint of its own.
+const ROOM_NIGHT := 0.7
+const ROOM_WIDTH := 512
+
+
+## Call after the grade is set, and with `on` false before anything sets it again.
+static func give_room(env: Environment, on: bool) -> void:
+	if env.has_meta("room"):
+		var was: Array = env.get_meta("room")
+		env.tonemap_exposure = was[0]
+		env.adjustment_contrast = was[1]
+		env.adjustment_color_correction = was[2]
+		env.remove_meta("room")
+	var grad := (env.adjustment_color_correction as GradientTexture1D) if env.adjustment_enabled else null
+	if not on or grad == null or env.tonemap_mode != Environment.TONE_MAPPER_AGX:
+		return
+	env.set_meta("room", [env.tonemap_exposure, env.adjustment_contrast, grad])
+	var room := ROOM if env.tonemap_exposure < 1.3 else ROOM_NIGHT
+	env.adjustment_color_correction = _room_curve(grad, env.tonemap_agx_contrast, env.tonemap_agx_white, env.adjustment_contrast, room)
+	env.adjustment_contrast = 1.0
+	env.tonemap_exposure *= room
+
+
+static func _room_curve(grad: GradientTexture1D, film: float, white: float, contrast: float, room := ROOM) -> Texture2D:
+	var key := "room %d %.3f %.3f %.3f %.2f" % [grad.get_instance_id(), film, white, contrast, room]
+	if _luts.has(key):
+		return _luts[key]
+	var im := Image.create_empty(ROOM_WIDTH, 1, false, Image.FORMAT_RGBAH)
+	# The scene's light from black up, a little more each step: what it comes to when it is kept in the room is
+	# the place on the curve, what it comes to in full (through the grade) is what stands there.
+	var i := 0
+	var u0 := 0.0
+	var c0 := grad.gradient.sample(clampf(lerpf(0.5, 0.0, contrast), 0.0, 1.0))
+	var x := 0.0002
+	while i < ROOM_WIDTH and x < 64.0:
+		var u1 := Color(film_curve(x * room, film, white), 0, 0).linear_to_srgb().r
+		var v := Color(minf(film_curve(x, film, white), 1.0), 0, 0).linear_to_srgb().r
+		var c1 := grad.gradient.sample(clampf(lerpf(0.5, v, contrast), 0.0, 1.0))
+		while i < ROOM_WIDTH and float(i) / (ROOM_WIDTH - 1) <= u1:
+			im.set_pixel(i, 0, c0.lerp(c1, inverse_lerp(u0, u1, float(i) / (ROOM_WIDTH - 1))))
+			i += 1
+		u0 = u1
+		c0 = c1
+		x *= 1.02
+	while i < ROOM_WIDTH:
+		im.set_pixel(i, 0, c0)
+		i += 1
+	var t := ImageTexture.create_from_image(im)
 	_luts[key] = t
 	return t
+
+
+## The engine's AgX curve for a grey (servers/rendering, allenwp_curve): what linear light `x` comes to.
+static func film_curve(x: float, contrast: float, white: float) -> float:
+	const KNEE := 0.18
+	const REST := 1.0 - KNEE
+	var toe := (1.0 / KNEE - 1.0) * pow(KNEE, contrast)
+	if x < KNEE:
+		var t := pow(maxf(x, 0.0), contrast)
+		return t / (t + toe)
+	var d := pow(KNEE, contrast) + toe
+	var slope := contrast * pow(KNEE, contrast - 1.0) * toe / (d * d)
+	var w := (white - KNEE) * (white - KNEE) / REST * slope
+	var s := slope * (x - KNEE)
+	return s * (1.0 + s / w) / (1.0 + s / REST) + KNEE

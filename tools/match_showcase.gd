@@ -62,6 +62,28 @@ func _run() -> void:
 		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, route)
 	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
 		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))
+	# --wow-match-results (with --wow-save-dir=<a scratch folder>): no play: the player given a
+	# score and a look he saves for, the match ended at once, and one picture of what it earned.
+	if GameState.cli.has("match-results"):
+		GameState.challenges_state()["stars"] = 95
+		GameState.shop_state()["goal"] = "city_gun_riyadh"
+		while r.tdm.phase != TdmMatch.Phase.PLAYING:
+			r.tdm.clock = minf(r.tdm.clock, 0.1)
+			await get_tree().process_frame
+		var mine_id: int = r.my_id()
+		r.tdm.stats[mine_id] = [9, 3, 1240]
+		r.tdm.scores[r.tdm.team_of(mine_id)] = 30
+		r.tdm.clock = 0.05
+		while r.tdm.phase != TdmMatch.Phase.RESULTS or r.last_match_xp < 0:
+			await get_tree().process_frame
+		for i in 6:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_results.png"))
+		print("MATCH pay %s" % [r.last_match_shop])
+		var hud: Control = r.find_children("*", "MatchHud", true, false)[0]
+		print("MATCH board %s of %s, scale %.3f" % [hud._board_panel.get_global_rect(), hud.size, hud._board.scale.y])
+		get_tree().quit()
+		return
 	# --wow-match-loot (a combat operation, with --wow-touch): once landed, stand on a long gun
 	# with a vest beside it and take one shot (match_loot.png) of the nearby list, then quit
 	# (with --wow-match-crate, by a fallen bot's death crate instead).

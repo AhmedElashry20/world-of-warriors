@@ -38,6 +38,86 @@ const MODEL_TURN := 0.0
 static var _sedan_model: ArrayMesh
 static var _pickup_model: ArrayMesh
 
+## Our own cars (tools/assets/blender/own/make_cars.py; Dec 25, the owner of the ask: "design them
+## yourself, buy nothing"): drawn here in code, no real make. Each is one mesh of two surfaces, the car
+## and its glass (the pack's had four), its cabin fitted out behind clear glass, and a far shape of
+## one. OWN false brings the pack's back: its files stay where they were.
+const OWN := true
+const OWN_DIR := "res://assets/vehicles/own/"
+## The two saloons: today's, and the square-cut one of thirty years ago.
+const SALOONS := ["sedan", "classic"]
+static var _own := {}
+
+
+## The own car `style` ("sedan", "classic", "pickup") as one mesh painted by each instance's colour:
+## near, or `far` (one surface).
+static func own_mesh(style: String, far := false) -> ArrayMesh:
+	var key := style + ("/far" if far else "/near")
+	if _own.has(key):
+		return _own[key]
+	var root: Node = (load("%s%s/%s.glb" % [OWN_DIR, style, style]) as PackedScene).instantiate()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mi.mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			var glass := mesh.surface_get_material(s).resource_name == "Glass"
+			mesh.surface_set_material(s, own_material(style, glass))
+		_own[style + "/" + String(mi.name)] = mesh
+	root.free()
+	return _own[key]
+
+
+static func own_material(style: String, glass := false) -> ShaderMaterial:
+	var key := "mat/%s/%s" % [style, glass]
+	if _own.has(key):
+		return _own[key]
+	var mat := ShaderMaterial.new()
+	mat.resource_name = "Glass" if glass else "Body"
+	mat.shader = load("res://scenes/range/own_car_glass.gdshader" if glass else "res://scenes/range/own_car.gdshader")
+	var base := "%s%s/%s" % [OWN_DIR, style, style]
+	mat.set_shader_parameter("diff", load(MobileRes.pick(base + "_diff_2k.png")))
+	mat.set_shader_parameter("mre", load(base + "_mre_1k.png"))
+	if not glass:
+		mat.set_shader_parameter("nor", load(base + "_nor_1k.png"))
+		mat.set_shader_parameter("by_instance", true)
+	_own[key] = mat
+	return mat
+
+
+## How many saloons in a hundred are the old square one, by a city's style (and name).
+const CLASSICS := {"cairene": 45, "baghdadi": 45, "damascene": 50, "maghrebi": 40, "hijazi": 22, "najdi": 15, "gulf": 12, "gulf_modern": 0}
+## The taxis' paints (Baghdad's orange, Algiers' and Khartoum's yellow, old Cairo's black): the old saloon.
+const TAXIS := [Color(0.92, 0.48, 0.12), Color(0.92, 0.74, 0.14), Color(0.88, 0.7, 0.12), Color(0.95, 0.76, 0.1), Color(0.1, 0.1, 0.11)]
+
+
+## The parked saloons at `xforms` sorted into their styles: {style: [places, colours]}. By each one's
+## place, the same on every machine; a taxi's paint (TAXIS) goes on the old one.
+static func sort_saloons(xforms: Array[Transform3D], colours: Array[Color], classics: int) -> Dictionary:
+	var out := {}
+	for i in xforms.size():
+		var o := xforms[i].origin
+		var h := absi(hash(Vector2i(roundi(o.x * 3.0) + 17, roundi(o.z * 3.0))))
+		var style: String = SALOONS[1] if h % 100 < classics or colours[i] in TAXIS else SALOONS[0]
+		if not out.has(style):
+			out[style] = [[] as Array[Transform3D], [] as Array[Color]]
+		(out[style][0] as Array[Transform3D]).append(xforms[i])
+		(out[style][1] as Array[Color]).append(colours[i])
+	return out
+
+
+## What to draw for the parked `xforms` (saloons or pickups): [[near mesh, far mesh, places, colours]].
+static func parked_sets(xforms: Array[Transform3D], colours: Array[Color], pickup: bool, classics := 0) -> Array:
+	if xforms.is_empty():
+		return []
+	if not OWN:
+		return [[pickup_model() if pickup else sedan_model(), parked_pickup_mesh() if pickup else parked_mesh(), xforms, colours]]
+	if pickup:
+		return [[own_mesh("pickup"), own_mesh("pickup", true), xforms, colours]]
+	var out := []
+	var by := sort_saloons(xforms, colours, classics)
+	for style: String in by:
+		out.append([own_mesh(style), own_mesh(style, true), by[style][0], by[style][1]])
+	return out
+
 
 static func sedan_model() -> ArrayMesh:
 	if _sedan_model == null:
@@ -92,6 +172,15 @@ static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
 ## The drivable car's look: the real sedan (as sedan_model) in `paint`, its glass clear enough to
 ## see the driver and passengers.
 static func build_real(parent: Node3D, paint: Color, pickup := false) -> Node3D:
+	if OWN:
+		var own := MeshInstance3D.new()
+		var style := "pickup" if pickup else "sedan"
+		own.mesh = own_mesh(style)
+		parent.add_child(own)
+		for i in own.mesh.get_surface_count():
+			if own.mesh.surface_get_material(i).resource_name == "Body":
+				own.set_surface_override_material(i, own_painted(style, paint))
+		return own
 	var mi := MeshInstance3D.new()
 	mi.mesh = pickup_model() if pickup else sedan_model()
 	parent.add_child(mi)
@@ -111,6 +200,17 @@ static func build_real(parent: Node3D, paint: Color, pickup := false) -> Node3D:
 			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mi.set_surface_override_material(i, glass)
 	return mi
+
+
+## One own car's paint as its own material (a car that is driven, the lobby's), kept by colour.
+static func own_painted(style: String, paint: Color) -> ShaderMaterial:
+	var key := "paint/%s/%s" % [style, paint.to_html()]
+	if not _own.has(key):
+		var m := own_material(style).duplicate() as ShaderMaterial
+		m.set_shader_parameter("by_instance", false)
+		m.set_shader_parameter("paint", paint)
+		_own[key] = m
+	return _own[key]
 
 
 static var _parked: ArrayMesh

@@ -13,6 +13,12 @@ static func _read() -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+## Whether the game has a server of its own (its address is set). Without one there is no match between
+## homes: what needs it (a squad's code, sent to friends) is not offered, only friends on one Wi-Fi.
+static func any(list: Variant = null) -> bool:
+	return String((list if list is Dictionary else _read()).get("host", "")) != ""
+
+
 ## The server to join for `map` in `match_mode`, as {"address", "port", "map", "match"}: that map
 ## and mode, else the same mode on another map; {} when there is none. `list` in place of the file's
 ## (tests).

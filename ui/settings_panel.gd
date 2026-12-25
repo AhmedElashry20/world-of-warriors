@@ -39,7 +39,7 @@ const PAGE_SETTINGS := [
 	["master_volume", "sfx_volume", "ambience_volume", "music_volume", "voice_mic", "sound_marks"],
 	["third_person", "mouse_sensitivity", "invert_y", "aim_assist", "touch_look_sensitivity", "touch_aim_sensitivity",
 			"touch_scope_sensitivity", "touch_turn_accel", "touch_fire_sensitivity", "touch_fire_mode", "touch_gyro",
-			"touch_gyro_sensitivity", "touch_size", "touch_opacity", "touch_left_fire", "touch_icon_style", "touch_more_buttons"],
+			"touch_gyro_sensitivity", "touch_vibration", "touch_size", "touch_opacity", "touch_left_fire", "touch_icon_style", "touch_more_buttons"],
 	["screen_shake", "boarding_scene", "bot_difficulty"],
 ]
 ## How long the reset button waits for its second press.
@@ -180,6 +180,8 @@ func _build() -> void:
 		_choice("settings.touch_gyro", ["settings.gyro_off", "settings.gyro_aim", "settings.gyro_always"], Settings.touch_gyro,
 				func(i: int) -> void: Settings.set_value("touch_gyro", i))
 		_slider("settings.touch_gyro_sensitivity", 0.3, 3.0, 0.1, Settings.touch_gyro_sensitivity, "touch_gyro_sensitivity")
+		_choice("settings.touch_vibration", ["settings.vibration_off", "settings.vibration_light", "settings.vibration_full"], Settings.touch_vibration,
+				func(i: int) -> void: Settings.set_value("touch_vibration", i))
 		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
 		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
 		_toggle("settings.touch_left_fire", Settings.touch_left_fire, "touch_left_fire")
@@ -205,6 +207,18 @@ func _build() -> void:
 	var credits := UIKit.button("settings.credits", func() -> void: open_credits(), &"Small")
 	credits.custom_minimum_size.y = 48
 	_page.add_child(credits)
+	# The opening film again (from the lobby only: in a match it would leave it).
+	if side_list and ResourceLoader.exists("res://assets/ui/film/opening.ogv"):
+		var film := UIKit.button("settings.film", func() -> void: get_tree().change_scene_to_file("res://scenes/boot/film.tscn"), &"Small")
+		film.custom_minimum_size.y = 48
+		_page.add_child(film)
+	# What to send when something goes wrong: this phone and the game's own log, copied to paste to whoever
+	# gave him the game.
+	var problem := UIKit.button("report.copy", func() -> void: GameState.copy_report(), &"Small")
+	problem.name = "CopyReport"
+	problem.custom_minimum_size.y = 48
+	problem.pressed.connect(func() -> void: problem.text = "report.copied")
+	_page.add_child(problem)
 
 	for k in _pages.size():
 		_page = _pages[k]

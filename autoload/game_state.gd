@@ -156,6 +156,8 @@ static func released_cli(all: Dictionary) -> Dictionary:
 
 func _ready() -> void:
 	cli = _parse_cli()
+	if not cli.has("server"):
+		ProblemReport.start()
 	if not OS.is_debug_build():
 		cli = released_cli(cli)
 	# (--wow-phone-look: the phones' own tiers on this computer, for measuring them here: Quality.)
@@ -431,6 +433,10 @@ func _ready() -> void:
 			var review: Node = load("res://tools/feel_review.gd").new()
 			review.name = "FeelReview"
 			add_child.call_deferred(review)
+		if cli.has("feel-shots"):
+			var hands: Node = load("res://tools/feel_shots.gd").new()
+			hands.name = "FeelShots"
+			add_child.call_deferred(hands)
 		if cli.has("map-shots"):
 			var ms: Node = load("res://tools/map_shot.gd").new()
 			ms.name = "MapShot"
@@ -592,6 +598,15 @@ func _process(delta: float) -> void:
 	if config.autosave_interval_sec > 0.0 and _autosave_timer >= config.autosave_interval_sec:
 		_autosave_timer = 0.0
 		save_game()
+
+
+## The report of a problem to the clipboard (ProblemReport), without his warriors' names or squad's code.
+func copy_report() -> void:
+	var names: Array = [Settings.squad_code]
+	for s: Dictionary in (saves.list_slots() if saves else []):
+		if s["ok"]:
+			names.append(str((s["summary"] as Dictionary).get("name", "")))
+	ProblemReport.copy(names)
 
 
 ## The phone put the game in the background, where it may be ended without a word: the life saved
@@ -851,6 +866,8 @@ func _challenge_data() -> Dictionary:
 				player += "%02x" % rng.randi_range(0, 255)
 		var shop: Variant = (parsed as Dictionary).get("shop") if parsed is Dictionary else null
 		_challenge_file = {"player": player, "state": Challenges.from_dict(state), "shop": Shop.from_dict(shop)}
+		# (Levels reached before they paid anything, and what a season gone still owed.)
+		_settle_levels()
 	return _challenge_file
 
 
@@ -864,7 +881,7 @@ func challenges_state() -> Dictionary:
 
 ## What the challenges screen shows (Challenges.to_client).
 func challenges_view() -> Dictionary:
-	return Challenges.to_client(challenges_state(), int(Time.get_unix_time_from_system()))
+	return Challenges.to_client(challenges_state(), int(Time.get_unix_time_from_system()), {}, _challenge_data()["player"])
 
 
 ## One event from a match's server: counted, saved. Returns the ids finished by it.
@@ -874,6 +891,10 @@ func challenge_event(ev: Dictionary) -> Array:
 	# A finished challenge also moves the season pass on, by its stars' worth.
 	for id: Variant in done:
 		Shop.add_pass_xp(shop_state(), int(Challenges.def_of(String(id)).get("reward", 0)))
+		_earning += int(Challenges.def_of(String(id)).get("reward", 0))
+	for l: Dictionary in _settle_levels():
+		_earning += int(l["stars"])
+		_ups.append(l)
 	_save_challenges()
 	return done
 
@@ -920,6 +941,50 @@ func shop_claim(track: String, tier: int) -> String:
 	return ""
 
 
+## Stars paid by challenges, and by the levels they reached, since the last match's pay, and those
+## levels (shop_take_match tells them with it).
+var _earning := 0
+var _ups: Array = []
+
+
+## The player's level over every mode (WarriorLevel.at).
+func warrior_level() -> Dictionary:
+	return WarriorLevel.at(int(shop_state()["total_xp"]))
+
+
+## Levels reached and not yet shown to the player: [{"level", "stars", "grant"}], cleared by the
+## lobby when it has shown them (take_level_news).
+var level_news: Array = []
+
+
+func take_level_news() -> Array:
+	var out := level_news
+	level_news = []
+	return out
+
+
+## Pays every level reached and not yet paid (Shop.settle). Returns them.
+func _settle_levels() -> Array:
+	var got := Shop.settle(_challenge_file["shop"], _challenge_file["state"])
+	level_news.append_array(got)
+	return got
+
+
+## The look saved for (Shop.goal), and setting it ("" for none).
+func shop_goal() -> Dictionary:
+	return Shop.goal(shop_state(), shop_stars())
+
+
+func set_shop_goal(id: String) -> void:
+	shop_state()["goal"] = id if (Shop.catalog()["by_id"] as Dictionary).has(id) else ""
+	_save_challenges()
+
+
+## Whether the season has a reward ready to take (the lobby's mark on the store).
+func shop_waiting() -> int:
+	return Shop.claimable(shop_state()).size()
+
+
 ## Opens the pass's paid track with gold. True when opened (and saved).
 func shop_unlock_premium() -> bool:
 	if not Shop.unlock_premium(shop_state()):
@@ -932,6 +997,14 @@ func shop_unlock_premium() -> bool:
 func shop_take_match(txn: String, xp: int) -> Dictionary:
 	var got := Shop.take_match(shop_state(), challenges_state(), txn, xp)
 	if not got.is_empty():
+		# All it brought: its own stars, its challenges' and its levels'.
+		var levels := _settle_levels()
+		got["earned"] = int(got["stars"]) + _earning
+		for l: Dictionary in levels:
+			got["earned"] = int(got["earned"]) + int(l["stars"])
+		got["levels"] = _ups + levels
+		_earning = 0
+		_ups = []
 		_save_challenges()
 	return got
 

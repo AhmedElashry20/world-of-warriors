@@ -128,15 +128,15 @@ func _box(world: Node3D, size: Vector3, at: Vector3, col: Color) -> void:
 	_things.append(mi)
 
 
-func _count_material(like: BaseMaterial3D) -> StandardMaterial3D:
+func _count_material(like: Material) -> StandardMaterial3D:
 	var one := StandardMaterial3D.new()
 	one.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	one.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	one.albedo_color = Color(LAYER, LAYER, LAYER)
 	one.disable_fog = true
 	if like:
-		one.billboard_mode = like.billboard_mode
-		one.billboard_keep_scale = like.billboard_keep_scale
+		one.billboard_mode = (like as BaseMaterial3D).billboard_mode if like is BaseMaterial3D else BaseMaterial3D.BILLBOARD_PARTICLES
+		one.billboard_keep_scale = (like as BaseMaterial3D).billboard_keep_scale if like is BaseMaterial3D else true
 	return one
 
 
@@ -174,9 +174,9 @@ func _count() -> Vector2:
 		if c is CPUParticles3D:
 			var p := c as CPUParticles3D
 			# A sheet's material is on its mesh or over it.
-			var over := p.material_override as BaseMaterial3D
+			var over := p.material_override
 			var quad := p.mesh as QuadMesh
-			var was: BaseMaterial3D = over if over else quad.material as BaseMaterial3D
+			var was: Material = over if over else quad.material
 			if over:
 				p.material_override = _count_material(was)
 				swapped.append([p, was, true])

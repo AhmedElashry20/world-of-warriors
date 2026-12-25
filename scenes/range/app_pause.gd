@@ -21,6 +21,9 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
 			step_away()
+			ProblemReport.away(true)
+		NOTIFICATION_APPLICATION_RESUMED:
+			ProblemReport.away(false)
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			# A phone's call screen or notification shade over the game. (On a computer another window
 			# in front is ordinary, and the engine lets go of the held keys itself.)

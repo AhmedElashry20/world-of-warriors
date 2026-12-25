@@ -206,7 +206,7 @@ static func _materials(map: CityMap) -> Dictionary:
 		DOWNTOWN:
 			# (Smooth render, no brick under it: grey_plaster_03 tinted to the cream of the
 			# Khedivial facades; its own relief keeps it from reading as flat paint.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.4, "1k", Color(1.0, 0.93, 0.8)),
+			return {"wall": MapKit.building("grey_plaster_03", 2.4, "1k", Color(1.0, 0.93, 0.8), "", HousePaint.coat(map.data)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.94, 0.86)),
 				# (The lots between the blocks packed grey-brown dirt, as Downtown's car parks and
 				# empty plots are: the pale sanded cobbles read white from the street and the plane.)
@@ -216,7 +216,7 @@ static func _materials(map: CityMap) -> Dictionary:
 			# plaster's patch shift, fewer and smaller patches than old Cairo's.)
 			# (Fewer patches than before, their blocks nearer the render's colour: on the phone they
 			# read as dark blotches.)
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.85, 0.72), "clay_block_wall", 0.0, 0.18, Color(0.94, 0.84, 0.75)),
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(1.0, 0.85, 0.72), "clay_block_wall", HousePaint.coat(map.data), 0.18, Color(0.94, 0.84, 0.75)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.86, 0.74)),
 				# (Its open ground the town's gravel sand: brown_mud_dry tried, 2026-12-13, read
 				# greyer and paler from the street; the footways have the mud: sidewalk.)
@@ -300,6 +300,64 @@ static func shops(map: CityMap, floors: int, kind: String, floor_h: float) -> bo
 		KHARTOUM:
 			return floors >= 2
 	return false
+
+
+## The boards over Downtown's and Khartoum's glass shops, on their coloured bands (as
+## CityMap._shopfront lays the bays out), nearly all of them, in the fighting area and a little past it:
+## each says what stands behind its glass (OwnWares.room_at). Into `by_sign` (CityMap._atlas_signs:
+## all of them one mesh and one picture a square). Drawn only. How many.
+static func shop_signs(map: CityMap, by_sign: Dictionary) -> int:
+	var hung := 0
+	var area := Rect2(map.play_centre() - map.play_half(), map.play_half() * 2.0).grow(LIFE_MARGIN)
+	for b: Dictionary in map.data["buildings"]:
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := float(b["height"]) / floors
+		if not shops(map, floors, String(b["kind"]), floor_h):
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(poly[0]):
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for i in n:
+			var l := poly[i].distance_to(poly[(i + 1) % n])
+			if l > longest_len:
+				longest_len = l
+				longest = i
+		var glass_top := minf(2.9, floor_h - 0.75)
+		for i in n:
+			var a := poly[i]
+			var edge := poly[(i + 1) % n].distance_to(a)
+			if edge < 2.2:
+				continue
+			var dir := (poly[(i + 1) % n] - a) / edge
+			var out := Vector2(dir.y, -dir.x)
+			if map._in_building(a + dir * edge * 0.5 + out * 1.2):
+				continue
+			var bays := maxi(1, floori((edge - 0.6) / CityMap.SHOP_BAY))
+			for k in bays:
+				var t := (k + 0.5) / bays * edge
+				if i == longest and absf(t - edge * 0.5) < CityMap.SHOP_BAY * 0.5 + 0.4:
+					continue
+				var at := a + dir * t
+				var hh := posmod(hash(Vector2i(roundi(at.x * 5.0), roundi(at.y * 5.0))), 1000)
+				var khartoum := _city(map) == KHARTOUM
+				if hh % (3 if khartoum else 6) == 0:
+					continue
+				# (Khartoum's hang on the front edge of the canopy over the pavement, where there is one.)
+				var over := khartoum and not map._in_building(at + out * (CANOPY_OUT + 0.4))
+				var height := 0.8 if over else 0.78
+				var width := minf(height * OwnWares.SIGN_ASPECT, edge / bays - 0.5)
+				height = width / OwnWares.SIGN_ASPECT
+				var pick := OwnWares.sign_of(OwnWares.room_at(at), hh / 3) + 1
+				(by_sign.get_or_add(pick, []) as Array).append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0)),
+					Vector3(at.x + out.x * 0.16, glass_top - 0.12 + 0.39, at.y + out.y * 0.16) if not over else
+					Vector3(at.x + out.x * (CANOPY_OUT + 0.06), minf(floor_h - 0.25, 3.2) + 0.12 + height * 0.5 - 0.2, at.y + out.y * (CANOPY_OUT + 0.06))))
+				hung += 1
+	return hung
 
 
 ## A window's own dressing after its frame (upper floors `f` >= 1 only). True when it replaces the
@@ -422,6 +480,15 @@ static func _iron_balcony(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vecto
 	map._face(st, base + Vector3.UP * 0.14, Vector3.UP, o3, hw, ho, slab)
 	map._face(st, base, Vector3.DOWN, o3, hw, ho, slab.darkened(0.3))
 	map._face(st, base + o3 * ho + Vector3.UP * 0.07, o3, Vector3.UP, hw, 0.07, slab)
+	var fronts := OwnFronts.tool_of(st)
+	if fronts != null:
+		# (Its ends too, two scrolled consoles, and our own wrought railing with a belly: OwnFronts.)
+		for side: float in [-1.0, 1.0]:
+			map._face(st, base + d3 * side * hw + Vector3.UP * 0.07, d3 * side, Vector3.UP, ho, 0.07, slab.darkened(0.06))
+			map._merlon(st, base + d3 * side * hw * 0.72 - o3 * ho * 0.4 - Vector3.UP * 0.2, d3, o3, 0.06, 0.2, ho * 0.55, slab.darkened(0.12))
+		var bh := posmod(hash(Vector3i(roundi(at.x * 4.0), roundi(y * 2.0), roundi(at.y * 4.0))), 99991)
+		OwnFronts.railing(fronts, OwnFronts.Tile.RAIL_SCROLL, Vector3(at.x, 0.0, at.y) + o3 * 0.03, o3, width, BALCONY_OUT - 0.09, y + 0.14, Color.WHITE, 0.09, bh)
+		return
 	# Two stone consoles under it.
 	for side: float in [-0.7, 0.7]:
 		map._face(st, base + d3 * side * hw + o3 * 0.0 - Vector3.UP * 0.16, o3, Vector3.UP, 0.06, 0.16, slab.darkened(0.1))
@@ -477,24 +544,21 @@ static func _awnings(map: CityMap, st: SurfaceTool, a: Vector2, dir: Vector2, ou
 		if map.beside_height(at, out) > lo - 0.1 or map._in_building(at + out * (AWNING_OUT + 0.2)):
 			continue
 		var width := edge / bays - 0.35
-		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), AWNING_CLOTH.size())
-		for p in 3:
-			var col: Color = (AWNING_CLOTH[hb] as Color).lightened(0.06 if p == 1 else 0.0)
-			var x0 := -width * 0.5 + width * p / 3.0
-			var x1 := x0 + width / 3.0
-			var w0 := at + dir * x0
-			var w1 := at + dir * x1
-			var f0 := w0 + out * AWNING_OUT
-			var f1 := w1 + out * AWNING_OUT
-			var q: Array[Vector3] = [Vector3(w0.x, hi, w0.y), Vector3(w1.x, hi, w1.y), Vector3(f1.x, lo, f1.y), Vector3(f0.x, lo, f0.y)]
-			var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
-			if n.y < 0.0:
-				n = -n
-			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], n, col)
-			map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], -n, col.darkened(0.35))
+		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), 97)
+		# (One sheet of our own striped or plain cloth, sagging between its seams on the sheet, its
+		# underside its own colour in shade.)
+		var l := at - dir * width * 0.5
+		var r := at + dir * width * 0.5
+		var q: Array = [Vector3(l.x, hi, l.y), Vector3(r.x, hi, r.y), Vector3(r.x + out.x * AWNING_OUT, lo, r.y + out.y * AWNING_OUT), Vector3(l.x + out.x * AWNING_OUT, lo, l.y + out.y * AWNING_OUT)]
+		var n: Vector3 = ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[3] as Vector3) - (q[0] as Vector3)).normalized()
+		if n.y < 0.0:
+			n = -n
+		var cloth := hb % CityMap.AWNINGS.size()
+		CityMap._detail_quad(st, q, n, CityMap.DETAIL_AWNING + cloth)
+		map._quad_facing(st, PackedVector3Array(), q[0], q[1], q[2], q[3], -n, (CityMap.AWNINGS[cloth][0] as Color).darkened(0.45))
 		# The valance: a short hanging edge along the front.
 		var fc := at + out * (AWNING_OUT + 0.03)
-		map._face(st, Vector3(fc.x, lo - 0.1, fc.y), Vector3(out.x, 0, out.y), Vector3.UP, width * 0.5, 0.1, (AWNING_CLOTH[hb] as Color).darkened(0.15))
+		map._face(st, Vector3(fc.x, lo - 0.1, fc.y), Vector3(out.x, 0, out.y), Vector3.UP, width * 0.5, 0.1, (CityMap.AWNINGS[cloth][0] as Color).darkened(0.15))
 
 
 ## Each city's own street props (tools/assets/blender/props_cairene.py), added to what is set down
@@ -699,6 +763,9 @@ const TAXI_PAINTS := {
 	"cairene_taxi": [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.1, 0.1, 0.11)],
 	"cairene_khartoum_taxi": [Color(0.88, 0.7, 0.12)],
 }
+## The minibuses, and what they are painted: white mostly, a cream, a faded blue, a dark red.
+const BUSES := ["cairene_microbus", "cairene_amjad"]
+const BUS_PAINTS := [Color(0.92, 0.92, 0.9), Color(0.92, 0.92, 0.9), Color(0.86, 0.8, 0.66), Color(0.42, 0.56, 0.68), Color(0.5, 0.14, 0.12)]
 ## In a 6.5-12 m street, a slot every LANE_STEP metres on one side (which side by the street),
 ## taken about LANE_SHARE % of the time; on the wider streets between _parked_cars' slots.
 const LANE_STEP := 6.5
@@ -904,6 +971,14 @@ static func _park(map: CityMap, body: StaticBody3D, picks: Dictionary, mine: Arr
 		var sb := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if posmod(h / 7, 2) == 0 else 0.0))
 		(map._car_sets[0] as Array[Transform3D]).append(Transform3D(sb, Vector3(spot.x, 0.0, spot.y)))
 		(map._car_sets[1] as Array[Color]).append(paints[posmod(h / 13, paints.size())])
+	elif CarModel.OWN and String(spec[0]) in BUSES and map._car_sets.size() == 5:
+		# (Our own minibus, where the palette strip's was a few boxes: CarModel.own_mesh.)
+		var sb := Basis(Vector3.UP, atan2(-dir.x, -dir.y) + (PI if posmod(h / 7, 2) == 0 else 0.0))
+		# (An amjad is a smaller one of the same.)
+		if spec[0] == "cairene_amjad":
+			sb = sb.scaled_local(Vector3(0.95, 0.88, 0.92))
+		(map.parked_buses[0] as Array[Transform3D]).append(Transform3D(sb, Vector3(spot.x, 0.0, spot.y)))
+		(map.parked_buses[1] as Array[Color]).append(BUS_PAINTS[posmod(h / 13, BUS_PAINTS.size())])
 	else:
 		_pick_life(picks, spec[0], Transform3D(basis, Vector3(spot.x, 0.0, spot.y)))
 	mine.append([spot, dir, hl, hw])
@@ -942,9 +1017,14 @@ static func _merge_life(map: CityMap, picks: Dictionary, reach: Array = LIFE_FAR
 	if settings and "clutter" in settings.perf_off:
 		return 0
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	OwnWares.warm()
 	var meshes := {}
 	var mat: Material = null
 	for m: String in picks:
+		# (Our own piece in its place, OwnWares.STREET_PIECES: gathered below in one mesh a square.)
+		if not OwnWares.street_piece(m, 0).is_empty():
+			meshes[m] = null
+			continue
 		var mesh := MapKit.merged_mesh(m)
 		if mesh == null or mesh.get_surface_count() == 0:
 			push_warning("CaireneStyle: street model missing: %s" % m)
@@ -964,23 +1044,35 @@ static func _merge_life(map: CityMap, picks: Dictionary, reach: Array = LIFE_FAR
 		var centre := Vector3((key.x + 0.5) * size, 0.0, (key.y + 0.5) * size)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var own := OwnWares.Batch.new()
+		var old := 0
 		for p: Array in chunks[key]:
 			var xf: Transform3D = p[1]
+			var hh := hash(Vector2i(roundi(xf.origin.x * 5.0), roundi(xf.origin.z * 5.0)))
 			xf.origin -= centre
 			var mesh: ArrayMesh = meshes[p[0]]
+			if mesh == null:
+				own.add(OwnWares.piece(OwnWares.street_piece(p[0], hh)), xf, 0.0)
+				continue
+			old += 1
 			for s in mesh.get_surface_count():
 				st.append_from(mesh, s, xf)
-		# (Packed: 16 bytes a vertex for 28; 2.7 million of them in Old Cairo's carts and stalls.)
-		var out := st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-		out.surface_set_material(0, mat)
-		var mi := MeshInstance3D.new()
-		mi.name = "%s_%d_%d" % [label, key.x, key.y]
-		mi.mesh = out
-		mi.position = centre
-		mi.visibility_range_end = far
-		if level < 2:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		map.add_child(mi)
+		var made: Array[ArrayMesh] = []
+		if old > 0:
+			# (Packed: 16 bytes a vertex for 28; 2.7 million of them in Old Cairo's carts and stalls.)
+			made.append(st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES))
+			made[0].surface_set_material(0, mat)
+		if not own.empty():
+			made.append(own.commit())
+		for k in made.size():
+			var mi := MeshInstance3D.new()
+			mi.name = "%s_%d_%d%s" % [label, key.x, key.y, "" if k == 0 else "_own"]
+			mi.mesh = made[k]
+			mi.position = centre
+			mi.visibility_range_end = far
+			if level < 2:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			map.add_child(mi)
 	return chunks.size()
 
 

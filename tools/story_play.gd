@@ -2,6 +2,7 @@ extends Node
 ## Plays a story mission by itself, for a video of it (the owner judges by video):
 ##   godot --path . --resolution 1280x720 --write-movie <file.avi> --fixed-fps 30 -- --wow-host
 ##     --wow-map=riyadh --wow-time=sunset --wow-match=story --wow-story-auto --wow-story-play=300
+## --wow-story-from=N starts at step N (0-based): the steps before it, a stealth one say, are skipped.
 ## The player is driven by the same BotBrain as the bots, sent to the step's place (fighting on
 ## the way, as a bot does for an objective). Prints each step as it starts; quits when the mission
 ## ends or after the given seconds.
@@ -11,6 +12,9 @@ var _last_move := Vector2.ZERO
 var _deaths := 0
 var _was_alive := true
 var _way: Array = []
+var _slow := 0
+var _aside := 0
+var _side := 1.0
 
 
 func _ready() -> void:
@@ -31,6 +35,8 @@ func _run() -> void:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return me.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	var city := r.map as CityMap
+	# (The bots' ways, bent round what stands in them, where the range has them.)
+	var way: Callable = Callable(r, "_bot_way") if r.has_method("_bot_way") else (Callable(city, "route") if city else Callable())
 	r.input_source = func() -> NetInput:
 		var m: StoryMission = r.story_view
 		if m == null or m.state != StoryMission.State.PLAYING or r.story_target == Vector3.INF:
@@ -43,7 +49,9 @@ func _run() -> void:
 		var holding := String(m.step().get("kind", "")) == "hold"
 		if me.global_position.distance_to(r.story_target) > far and (holding or not (brain.target and brain.target.alive and brain._visible)):
 			if _way.is_empty() or (_way.back() as Vector3).distance_to(r.story_target) > 2.0:
-				_way = (city.route(me.global_position, r.story_target) if city else []) + [r.story_target]
+				# (In sight of it, straight there: the streets' way out of Masmak's yard led it round and round.)
+				var seen: bool = clear.call(me.global_position + Vector3(0, 0.6, 0), r.story_target + Vector3(0, 0.6, 0))
+				_way = (way.call(me.global_position, r.story_target) if city and not seen else []) + [r.story_target]
 			# (At 0.8 m: passing a point at 2 m cut a Cairo lane's corner into a house and stuck.)
 			while _way.size() > 1 and Vector2(me.global_position.x - (_way[0] as Vector3).x, me.global_position.z - (_way[0] as Vector3).z).length() < 0.8:
 				_way.pop_front()
@@ -52,6 +60,17 @@ func _run() -> void:
 			go.yaw = atan2(-to.x, -to.z)
 			go.move = Vector2(0.0, -1.0)
 			go.buttons = NetInput.SPRINT
+			# Against something (a stall by the start): a sidestep round it, then the way afresh.
+			_slow = _slow + 1 if Vector2(me.velocity.x, me.velocity.z).length() < 0.6 else 0
+			if _slow > 40 and _aside == 0:
+				_aside = 60
+				_side = -_side
+			if _aside > 0:
+				_aside -= 1
+				go.move = Vector2(_side, 0.35)
+				if _aside == 0:
+					_way = []
+					_slow = 0
 			brain._yaw = go.yaw
 			_last_move = go.move
 			return go
@@ -65,7 +84,7 @@ func _run() -> void:
 		brain.objective = r.story_target
 		brain.objective_radius = 3.0
 		brain.hurry = true
-		var f: NetInput = brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, PackedVector3Array([r.story_target]), city.route if city else Callable())
+		var f: NetInput = brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, PackedVector3Array([r.story_target]), way if city else Callable())
 		_last_move = f.move
 		return f
 	var t := 0.0
@@ -74,6 +93,15 @@ func _run() -> void:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		var m: StoryMission = r.story_view
+		if GameState.cli.has("story-from") and m and m.state == StoryMission.State.PLAYING:
+			var from := int(GameState.cli["story-from"])
+			GameState.cli.erase("story-from")
+			for id: int in r.story.enemies.duplicate():
+				r._remove_bot(id)
+			r.story.enemies.clear()
+			r.story.mission._enter(from)
+			r.story._enter_step()
+			me.global_position = r.story.checkpoint
 		if not me.alive and _was_alive:
 			_deaths += 1
 		_was_alive = me.alive
@@ -85,12 +113,14 @@ func _run() -> void:
 				var f: Node = r.players.get(fid)
 				if f:
 					ds.append(roundi(f.global_position.distance_to(me.global_position)))
+			if m.step_time > 60.0 and not r.story.enemies.is_empty():
+				print("STORY enemies at %s" % [r.story._alive_enemies().map(func(e: Node3D) -> Vector3: return e.global_position.snapped(Vector3.ONE * 0.1))])
 			print("STORY friends at %s m from the player (step %s)" % [ds, m.step().get("kind", "")])
 		if m and m.index != last:
 			last = m.index
 			print("STORY step %d (%s) at %.0f s" % [m.index, m.step().get("kind", ""), t])
 		if m and m.state in [StoryMission.State.WON, StoryMission.State.FAILED]:
-			print("STORY %s at %.0f s" % ["WON" if m.state == StoryMission.State.WON else "FAILED", t])
+			print("STORY %s at %.0f s %s" % ["WON" if m.state == StoryMission.State.WON else "FAILED", t, m.fail_key])
 			var hold := 0.0
 			while hold < 5.0:
 				await get_tree().process_frame

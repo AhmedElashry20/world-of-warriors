@@ -215,7 +215,8 @@ var use_context := "door":
 		if v != use_context:
 			use_context = v
 			queue_redraw()
-const USE_ICONS := {"pickup": "hud_pickup", "car": "hud_vehicle_enter", "exit": "hud_vehicle_enter", "revive": "hud_revive"}
+const USE_ICONS := {"pickup": "hud_pickup", "car": "hud_vehicle_enter", "exit": "hud_vehicle_enter", "revive": "hud_revive", "power": "hud_power",
+	"haven": "hud_haven", "haven_out": "hud_haven_out"}
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_at := Vector2.ZERO
@@ -274,6 +275,16 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The layout is in shares of the screen: draw again whenever the screen size is known or changes.
 	resized.connect(queue_redraw)
+	# (The pictures are drawn at half their size and less: without smaller copies their lines broke up.)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_gauge = Control.new()
+	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_gauge)
+	# (The whole screen from its left: an empty box sits at the right edge in Arabic, and so would
+	# all that is drawn from it.)
+	_gauge.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_gauge.draw.connect(_draw_gauge)
 
 
 ## Whether to use these controls: a touch screen, or --wow-touch to try them with a mouse.
@@ -292,6 +303,75 @@ func _process(delta: float) -> void:
 func _process_timed(delta: float) -> void:
 	if visible:
 		_look += gyro_turn(Input.get_gyroscope(), delta, Settings.touch_gyro, aiming, Settings.touch_gyro_sensitivity)
+		if not _press_at.is_empty():
+			var now := Time.get_ticks_msec()
+			for name: String in _press_at.keys():
+				if now - int(_press_at[name]) > PRESS_MS:
+					_press_at.erase(name)
+			queue_redraw()
+
+
+## A button answers the thumb: it gives a little and lights up, and comes back within this time
+## (milliseconds); until Dec 25 a jump, a reload or a dressing pressed showed nothing.
+const PRESS_MS := 170
+## The buttons pressed just now: name -> when (Time.get_ticks_msec).
+var _press_at := {}
+
+
+## How far into its press button `name` is: 1 as the thumb lands, 0 when it is back.
+func press_part(name: String) -> float:
+	if not _press_at.has(name):
+		return 0.0
+	return clampf(1.0 - float(Time.get_ticks_msec() - int(_press_at[name])) / PRESS_MS, 0.0, 1.0)
+
+
+## The magazine round the fire button and the reload round its own, on a layer of their own (only
+## it is drawn again as they run). `mag`: the share of the magazine left (-1: nothing to show);
+## `reload`: how far the reload is (-1: none going).
+var _gauge: Control
+var gun_mag := -1.0
+var gun_reload := -1.0
+## The magazine this far down turns the ring red and lights the reload button.
+const MAG_LOW := 0.3
+
+
+func set_gun(mag: float, reload: float) -> void:
+	# (In steps the eye takes for smooth: not a new drawing each frame.)
+	mag = snappedf(mag, 0.01)
+	reload = snappedf(reload, 0.025) if reload >= 0.0 else -1.0
+	if mag == gun_mag and reload == gun_reload:
+		return
+	var low := mag_low()
+	gun_mag = mag
+	gun_reload = reload
+	if _gauge:
+		_gauge.queue_redraw()
+	if mag_low() != low:
+		queue_redraw()
+
+
+func mag_low() -> bool:
+	return gun_mag >= 0.0 and gun_mag <= MAG_LOW and gun_reload < 0.0
+
+
+func _draw_gauge() -> void:
+	if editing or out:
+		return
+	var s := _scale()
+	var a := Settings.touch_opacity
+	if gun_mag >= 0.0 and _shows("fire") and not grenade_ready:
+		var r := button_rect("fire")
+		var c := r.get_center()
+		var rad := r.size.x * 0.5 - 5.0 * s
+		var alpha := a * button_alpha("fire")
+		var col := Color(1.0, 0.33, 0.2, alpha) if gun_mag <= MAG_LOW else Color(1.0, 0.78, 0.35, 0.95 * alpha)
+		if gun_mag > 0.0:
+			_gauge.draw_arc(c, rad, -PI * 0.5, -PI * 0.5 + TAU * gun_mag, 48, col, 4.0 * s, true)
+	if gun_reload >= 0.0 and _shows("reload"):
+		var r := button_rect("reload")
+		_gauge.draw_arc(r.get_center(), r.size.x * 0.5 - 2.5 * s, -PI * 0.5, -PI * 0.5 + TAU * gun_reload, 32,
+				Color(1.0, 0.78, 0.35, a * button_alpha("reload")), 4.0 * s, true)
+
 
 
 ## The view turn (radians: x yaw, y pitch) for the phone turning at `rate` (rad/s about the
@@ -430,6 +510,10 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 		var hit := _button_at(at)
 		if hit != "":
 			_fingers[finger] = hit
+			_press_at[hit] = Time.get_ticks_msec()
+			# (A tick under the thumb: the button took it. Not fire's, which the shot itself knocks.)
+			if not hit in ["fire", "fire_l"]:
+				Haptics.play("tap")
 			match hit:
 				"fire", "fire_l":
 					if grenade_ready:
@@ -725,8 +809,10 @@ func _scale() -> float:
 func _draw() -> void:
 	var s := _scale()
 	var a := Settings.touch_opacity
-	var edge := Color(1, 1, 1, 0.38 * a)
-	var fill := Color(0.05, 0.06, 0.07, 0.3 * a)
+	# (Rims and pictures each carry a dark edge in the atlas since Dec 25: on a sunlit wall the white
+	# lines alone were lost, on the phone in daylight most of all.)
+	var edge := Color(1, 1, 1, 0.62 * a)
+	var fill := Color(0.04, 0.05, 0.06, 0.46 * a)
 	# The stick: where the thumb is, else resting at home so it is always there to find (not while
 	# out of the fight: nothing to walk).
 	if (not out and dropping != "plane") or editing:
@@ -738,14 +824,19 @@ func _draw_stick(s: float, a: float, edge: Color, fill: Color) -> void:
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
 	_disc(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
 	_ring(origin, STICK_RADIUS * s, edge)
-	_disc(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.3 * a))
-	_ring(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.55 * a))
+	_disc(origin + move * STICK_RADIUS * s, 36.0 * s, Color(1, 1, 1, 0.62 * a) if _stick_finger >= 0 or run_locked else Color(1, 1, 1, 0.42 * a))
+	_ring(origin + move * STICK_RADIUS * s, 36.0 * s, Color(1, 1, 1, 0.9 * a))
 	# Pushed far forward: running (a mark at the top of the ring).
 	# The run zone above the ring, lit while the thumb is in it.
 	var run_at := origin + Vector2(0, -STICK_RADIUS * s * (SPRINT_PAST + 0.25))
-	_ring(run_at, 16.0 * s, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a))
-	if _sprint:
-		draw_circle(run_at, 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
+	# (A running man since Dec 25; it was an empty ring, which said nothing.)
+	var run := _icon_for("run")
+	if run:
+		_flush_atlas()
+		var region: Rect2 = _icon_regions[_icon_key("run")]
+		var big := region.size * 34.0 * s / maxf(region.size.x, region.size.y)
+		var rim := Vector2(EDGE, EDGE) * big.x / region.size.x
+		draw_texture_rect_region(run, Rect2(run_at - big * 0.5 - rim, big + rim * 2.0), region.grow(EDGE), Color(1, 0.75, 0.3, a) if _sprint else Color(1, 1, 1, 0.55 * a))
 	# The run lock, furthest on: a padlock shown while running, lit with the thumb over it; locked,
 	# it sits lit over the resting stick.
 	if _sprint or run_locked:
@@ -768,7 +859,8 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 	var shown_now: Array = []
 	for b: Array in BUTTONS:
 		if _shows(b[0]):
-			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0]) * drop_size(b[0])])
+			var give := press_part(b[0])
+			shown_now.append([b, _centre(b), float(b[2]) * s * Settings.touch_size * button_size(b[0]) * drop_size(b[0]) * (1.0 - 0.1 * give)])
 	for item: Array in shown_now:
 		var b: Array = item[0]
 		var c: Vector2 = item[1]
@@ -793,8 +885,19 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 		if drop_size(b[0]) > 1.0 and drop_word != "":
 			on = true
 			lit = Color(0.1, 0.09, 0.07, 0.72 * a) if _door_wait() else Color(0.91, 0.69, 0.23, 0.82 * a)
+		# Pressed just now: lit, going out as it comes back.
+		var glow := press_part(b[0])
+		if glow > 0.0 and not on:
+			fill_b = fill_b.lerp(Color(1.0, 0.62, 0.22, 0.6 * a), glow)
+			edge_b = edge_b.lerp(Color(1, 0.85, 0.5, a), glow)
+		# The magazine nearly out: the reload's button says so.
+		elif b[0] == "reload" and mag_low():
+			fill_b = Color(0.8, 0.16, 0.06, 0.62 * a * _btn_alpha)
 		_disc(c, r, lit if on else fill_b)
 		_ring(c, r, Color(1, 0.8, 0.45, 0.9 * a) if on else edge_b)
+		# The one that fires stands out from the rest: a second rim inside, where its magazine runs.
+		if b[0] == "fire":
+			_ring(c, r - 10.0 * s, Color(edge_b, edge_b.a * 0.45))
 	# Every picture into the atlas before any is drawn: the atlas sent to the screen once.
 	for item: Array in shown_now:
 		_icon_for((item[0] as Array)[0])
@@ -812,6 +915,7 @@ func _draw_buttons(s: float, a: float, edge: Color, fill: Color) -> void:
 			_symbol(b[0], item[1], float(item[2]) * 0.5, s)
 	_btn_alpha = 1.0
 	_btn_held = false
+	_gauge.queue_redraw()
 	# The drop's word under the big jump button (or, the door still shut, how long until it opens).
 	for item: Array in shown_now:
 		if drop_size((item[0] as Array)[0]) > 1.0:
@@ -854,7 +958,7 @@ const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim
 	"prone": "btn_lie", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
 	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory", "talk": "btn_mic",
 	"lean_l": "btn_peek_left", "lean_r": "btn_peek_right", "fists": "btn_fist",
-	"view": "btn_view", "look": "btn_look", "boost": "btn_boost", "falcon": "btn_falcon"}
+	"view": "btn_view", "look": "btn_look", "boost": "btn_boost", "falcon": "btn_falcon", "run": "btn_sprint"}
 ## The realistic style keeps the owner's own stance pictures (it has none drawn here).
 const REAL_NAMES := {"btn_kneel": "btn_crouch", "btn_lie": "btn_prone"}
 var _button_icons := {}
@@ -869,20 +973,36 @@ func _icon_name(kind: String) -> String:
 	return String(BUTTON_ICONS.get(kind, ""))
 
 
-func _icon_for(kind: String) -> Texture2D:
+## The picture's name with its style before it (as `_button_icons` and `_icon_regions` keep it):
+## the thin line pictures (the default), the owner's flat white ones or his realistic ones, as
+## chosen in the settings; a style without this picture falls back to his flat one.
+var _keys := {}
+func _icon_key(kind: String) -> String:
 	var name := _icon_name(kind)
 	if name == "":
+		return ""
+	var ask := name + str(Settings.touch_icon_style)
+	if not _keys.has(ask):
+		if Settings.touch_icon_style == 2 and ResourceLoader.exists("res://assets/ui/icons_real/%s.png" % String(REAL_NAMES.get(name, name))):
+			_keys[ask] = "real:" + name
+		elif Settings.touch_icon_style == 0 and ResourceLoader.exists("res://assets/ui/icons_line/%s.png" % name):
+			_keys[ask] = "line:" + name
+		else:
+			_keys[ask] = name
+	return _keys[ask]
+
+
+func _icon_for(kind: String) -> Texture2D:
+	var name := _icon_key(kind)
+	if name == "":
 		return null
-	# The thin line pictures (the default), the owner's flat white ones or his realistic ones, as
-	# chosen in the settings; a style without this picture falls back to his flat one.
-	var real := "res://assets/ui/icons_real/%s.png" % String(REAL_NAMES.get(name, name))
-	var line := "res://assets/ui/icons_line/%s.png" % name
-	if Settings.touch_icon_style == 2 and ResourceLoader.exists(real):
-		name = "real:" + name
-	elif Settings.touch_icon_style == 0 and ResourceLoader.exists(line):
-		name = "line:" + name
 	if not _button_icons.has(name):
-		var path := real if name.begins_with("real:") else (line if name.begins_with("line:") else "res://assets/ui/icons/%s.png" % name)
+		var file := name.get_slice(":", 1) if ":" in name else name
+		var path := "res://assets/ui/icons/%s.png" % file
+		if name.begins_with("real:"):
+			path = "res://assets/ui/icons_real/%s.png" % String(REAL_NAMES.get(file, file))
+		elif name.begins_with("line:"):
+			path = "res://assets/ui/icons_line/%s.png" % file
 		var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 		_button_icons[name] = tex
 		# The part of it the shape takes (the pictures have wide empty margins): drawn alone.
@@ -916,20 +1036,44 @@ func _to_atlas(name: String, tex: Texture2D) -> void:
 	if used.size.x <= 0 or used.size.y <= 0:
 		return
 	var shape := img.get_region(used)
-	var most := float(ATLAS_CELL - 4)
+	var most := float(ATLAS_CELL - 4 - 2 * EDGE)
 	var k := minf(1.0, most / float(maxi(used.size.x, used.size.y)))
 	if k < 1.0:
 		shape.resize(maxi(1, roundi(used.size.x * k)), maxi(1, roundi(used.size.y * k)), Image.INTERPOLATE_LANCZOS)
 	_ensure_atlas()
 	var cell := Vector2i((_atlas_used % per_row) * ATLAS_CELL, (_atlas_used / per_row) * ATLAS_CELL) + Vector2i(2, 2)
-	_atlas_img.blit_rect(shape, Rect2i(Vector2i.ZERO, shape.get_size()), cell)
+	cell += Vector2i(EDGE, EDGE)
+	var whole := Rect2i(Vector2i.ZERO, shape.get_size())
+	# The line pictures drawn a little bolder, and every picture with a soft dark edge round it, laid
+	# down as copies of its shape set round it (the engine's own copying: quick on a phone).
+	var dark := Image.create_empty(shape.get_width(), shape.get_height(), false, Image.FORMAT_RGBA8)
+	dark.fill(Color(0.02, 0.025, 0.03, 0.16))
+	for ring: int in [EDGE - 1, EDGE / 2 + 1]:
+		for step in 12:
+			_atlas_img.blend_rect_mask(dark, shape, whole, cell + Vector2i((Vector2.from_angle(TAU * step / 12.0) * ring).round()))
+	if name.begins_with("line:"):
+		for to: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			_atlas_img.blend_rect(shape, whole, cell + to)
+	_atlas_img.blend_rect(shape, whole, cell)
 	_atlas_used += 1
 	if _atlas_tex == null:
-		_atlas_tex = ImageTexture.create_from_image(_atlas_img)
+		_atlas_tex = ImageTexture.create_from_image(_small_copies(_atlas_img))
 	else:
 		_atlas_dirty = true
 	_button_icons[name] = _atlas_tex
 	_icon_regions[name] = Rect2(cell, shape.get_size())
+
+
+## The dark edge round a picture in the atlas, in its pixels (a picture is up to 144 across, and
+## 40 to 70 on the screen).
+const EDGE := 6
+
+
+## The atlas with its smaller copies, for the screen.
+static func _small_copies(img: Image) -> Image:
+	var out := img.duplicate() as Image
+	out.generate_mipmaps()
+	return out
 
 
 ## The atlas made, with its first two cells a soft-edged white disc and a thin white ring: the
@@ -944,19 +1088,23 @@ func _ensure_atlas() -> void:
 	for y in side:
 		for x in side:
 			var d := Vector2(x + 0.5 - half, y + 0.5 - half).length()
-			var disc := clampf(half - d, 0.0, 1.0)
-			var ring := clampf(1.0 - absf(d - (half - RING_W * 0.5 - 0.5)) + RING_W * 0.5 - 0.5, 0.0, 1.0)
+			# The disc a little lighter in its middle: a button, not a hole. The rim white with a dark
+			# line on either side of it.
+			var disc := clampf(half - d, 0.0, 1.0) * lerpf(0.72, 1.0, smoothstep(0.25, 0.95, d / half))
+			var off := absf(d - (half - RING_W * 0.5 - RING_EDGE))
+			var ring := clampf(RING_W * 0.5 + 0.5 - off, 0.0, 1.0)
+			var round_it := clampf((RING_W * 0.5 + RING_EDGE - off) / RING_EDGE, 0.0, 1.0) * 0.6
 			_atlas_img.set_pixel(x + 2, y + 2, Color(1, 1, 1, disc))
-			_atlas_img.set_pixel(ATLAS_CELL + x + 2, y + 2, Color(1, 1, 1, ring))
+			_atlas_img.set_pixel(ATLAS_CELL + x + 2, y + 2, Color(ring, ring, ring, maxf(ring, round_it)))
 	_atlas_used = 2
 	_disc_region = Rect2(2, 2, side, side)
 	_ring_region = Rect2(ATLAS_CELL + 2, 2, side, side)
-	_atlas_tex = ImageTexture.create_from_image(_atlas_img)
+	_atlas_tex = ImageTexture.create_from_image(_small_copies(_atlas_img))
 
 
-## The ring's width in the atlas (pixels across 156): about the old rim's 1.6 px at a button's
-## size on a phone.
-const RING_W := 3.0
+## The ring's width in the atlas (pixels across 156), and the dark line's on either side of it.
+const RING_W := 4.0
+const RING_EDGE := 3.0
 var _disc_region: Rect2
 var _ring_region: Rect2
 
@@ -975,7 +1123,7 @@ func _ring(c: Vector2, r: float, col: Color) -> void:
 
 func _flush_atlas() -> void:
 	if _atlas_dirty and _atlas_tex:
-		_atlas_tex.update(_atlas_img)
+		_atlas_tex.update(_small_copies(_atlas_img))
 		_atlas_dirty = false
 
 
@@ -996,12 +1144,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if real:
 			col = Color(1, 1, 1, Settings.touch_opacity * _btn_alpha)
 		elif line:
-			# A soft light grey, as the phone shooters draw their line icons.
-			col = Color(0.93, 0.93, 0.9, 0.92 * Settings.touch_opacity * _btn_alpha)
+			col = Color(1.0, 0.99, 0.96, minf(1.15 * Settings.touch_opacity, 1.0) * _btn_alpha)
 		# The shape fitted into 55% of the button across (the big fire button's 40%; `r` is half the
 		# button's radius): at 35% (before 2026-12-12) the owner could not make out the figures on his
 		# phone.
-		var region: Rect2 = _icon_regions.get(("real:" if real else ("line:" if line else "")) + _icon_name(kind), Rect2())
+		var region: Rect2 = _icon_regions.get(_icon_key(kind), Rect2())
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
 		# (The lying figure is long and flat: it takes 75% across, to be seen.)
@@ -1013,7 +1160,9 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 		if kind == "falcon" and falcon_rest > 0.0:
 			col = Color(col, col.a * 0.4)
 		var size := region.size * fit
-		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
+		# (With its dark edge, which lies outside the shape itself.)
+		var rim := Vector2(EDGE, EDGE) * fit
+		draw_texture_rect_region(icon, Rect2(c - size * 0.5 - rim, size + rim * 2.0), region.grow(EDGE), col)
 		if kind == "falcon" and falcon_rest > 0.0:
 			draw_arc(c, r * 1.84, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - falcon_rest), 40, Color(1.0, 0.75, 0.3, col.a * 2.5), w, true)
 		return

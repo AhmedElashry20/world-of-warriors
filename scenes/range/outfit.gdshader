@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/night_light.gdshaderinc"
 // The soldier's own clothes (the lobby's wardrobe): the uniform's grey cloth recoloured region by
 // region (shirt, vest, trousers, boots; the helmet in its own material) through a gradient map on
 // its brightness, so the weave, the folds and the print stay; skin, straps and metal keep their
@@ -32,9 +33,12 @@ uniform sampler2D print_tex : filter_linear_mipmap, repeat_enable;
 uniform float print_scale = 2.0;
 uniform float print_amount = 1.0;
 uniform float lum_mid = 0.2;
-// 2: a woven pattern (the shemagh's check, pattern_tex: black the coloured thread, white the
-// base) in the stops' darkest (the thread) over their lightest (the base), shaded as mode 1.
-uniform sampler2D pattern_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+// The city collection's prints (CityLooks: a layer a city), laid instead of the blobs from 0 up.
+uniform sampler2DArray city_tex : filter_linear_mipmap, repeat_enable;
+uniform float city_layer = -1.0;
+// 2: a woven pattern (the shemagh's check, city_tex's last layer: black the coloured thread, white
+// the base) in the stops' darkest (the thread) over their lightest (the base), shaded as mode 1.
+const float WOVEN_LAYER = 12.0;
 // The face mask's map holds the skin round the eyes: kept as it is.
 uniform bool keep_skin = false;
 // R: 1 the shirt, 0.5 the vest; G: the trousers; B: the boots (body_regions.png). Without a
@@ -90,6 +94,13 @@ vec3 band(vec3 s[4], float p) {
 	return s[3];
 }
 
+// The street lamps' light where he stands (NightLight), worked out at the corners: it changes slowly.
+varying vec3 lamps;
+
+void vertex() {
+	lamps = night_light((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(MODEL_MATRIX) * NORMAL * 0.3);
+}
+
 void fragment() {
 	vec3 rgb = texture(albedo_tex, UV).rgb;
 	AO = mix(1.0, texture(ao_tex, UV).r, ao_strength);
@@ -100,10 +111,11 @@ void fragment() {
 			float lum1 = dot(rgb, vec3(0.299, 0.587, 0.114));
 			vec3 c;
 			if (mode == 2) {
-				float thread = 1.0 - texture(pattern_tex, UV * print_scale).r;
+				float thread = 1.0 - texture(city_tex, vec3(UV * print_scale, WOVEN_LAYER)).r;
 				c = mix(shirt[3], shirt[0], thread);
 			} else {
-				float p = texture(print_tex, UV * print_scale).r;
+				float p = city_layer < -0.5 ? texture(print_tex, UV * print_scale).r
+						: texture(city_tex, vec3(UV * print_scale, city_layer)).r;
 				vec3 plain = mix(shirt[1], shirt[2], 0.5);
 				c = mix(plain, band(shirt, p), print_amount);
 			}
@@ -141,5 +153,5 @@ void fragment() {
 	RIM_TINT = rim_tint;
 	AO_LIGHT_AFFECT = ao_light;
 	ROUGHNESS = texture(rough_tex, UV).r * roughness;
-	EMISSION = ALBEDO * shade_lift;
+	EMISSION = ALBEDO * (vec3(shade_lift) + lamps);
 }

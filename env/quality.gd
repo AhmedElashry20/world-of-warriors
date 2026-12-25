@@ -390,6 +390,10 @@ static func lite_surfaces(level: int, mobile: bool) -> bool:
 	return level == LOW or (mobile and level == MEDIUM)
 
 
+## See apply: metres toward the sun.
+const SHADOW_TOWARD_SUN := 150.0
+
+
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
@@ -405,11 +409,12 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if t["splits"] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_blend_splits = level >= HIGH
-		# No pancaking: with the engine's 20 m, a tall building 50-60 m off toward the sun was flattened
-		# onto the shadow camera's near plane and its shadow stretched over the street, a dark block
-		# with a ruler-straight edge 10-28 m ahead where the true shadow ended at 15 m (the QA look
-		# review, Olaya, Damascus, Amman on Low, Dec 21: a ray toward the sun found nothing past 15 m).
-		sun.directional_shadow_pancake_size = 0.0
+		# How far toward the sun a split still draws what throws a shadow into it, each at its own depth. With
+		# the engine's 20 m, a tall building 50-60 m off was flattened onto the shadow camera's near plane and
+		# its shadow stretched over the street (Dec 21); with none, the near split saw only what stood in
+		# it, and every building's shadow was cut off along a straight line 9 m ahead of the player,
+		# walking with them (Dec 25: Riyadh, Dubai, Cairo, at any low sun).
+		sun.directional_shadow_pancake_size = SHADOW_TOWARD_SUN
 		RenderingServer.directional_shadow_atlas_set_size(2048 if "atlas" in off else t["atlas"], true)
 		if "soft" in off:
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
@@ -422,6 +427,7 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 			sun.set_meta("blur_base", sun.shadow_blur)
 		sun.shadow_blur = float(sun.get_meta("blur_base")) * (RICH_SHADOW_BLUR if is_rich else 1.0)
 	if env:
+		Grade.give_room(env, false)
 		# (Forward+ blooms from Medium up: its glow costs little there.)
 		env.glow_enabled = (t["glow"] or (is_rich and level >= MEDIUM)) and not "glow" in off
 		apply_rich(level, env, is_rich)

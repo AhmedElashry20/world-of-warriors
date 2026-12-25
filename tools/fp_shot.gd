@@ -3,7 +3,7 @@ extends Node
 ## open, with a post 10 m straight ahead at eye height (the crosshair should sit on it):
 ##   godot --path . -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-touch --wow-fp-shots=<dir>
 ## fp_hip.png, fp_ads.png, and with --wow-fp-tag=<t> fp_<t>_hip.png ...; --wow-fp-top=<choice> in
-## that top (the sleeves: ArmSleeves). Each prints where the gun's
+## that top (the sleeves: ArmSleeves), --wow-fp-gun=<paint> with that paint on the gun. Each prints where the gun's
 ## muzzle points against the crosshair (degrees off), and the camera's place in the head.
 
 var _dir := ""
@@ -30,6 +30,9 @@ func _run() -> void:
 	# (--wow-fp-top=<choice>: the arms in that top, Outfits' "top": a colour or a civilian body.)
 	if GameState.cli.has("fp-top"):
 		me.set_outfit(Outfits.clean({"top": String(GameState.cli["fp-top"])}))
+	# (--wow-fp-gun=<paint>: Outfits' "gun".)
+	if GameState.cli.has("fp-gun"):
+		me.set_outfit(Outfits.clean({"top": String(GameState.cli.get("fp-top", "default")), "gun": String(GameState.cli["fp-gun"])}))
 	r._look_pitch = 0.0
 	# A post ahead, at eye height.
 	var post := MeshInstance3D.new()

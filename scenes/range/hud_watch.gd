@@ -175,7 +175,11 @@ func _fill_watch() -> void:
 	var kills := int((tdm.stats.get(id, [0]) as Array)[0]) if tdm else 0
 	_line.text = Loc.fmt("watch.kills", {"n": kills})
 	var left := SpectateCam.team_left(session, tdm.team_of(me.peer_id)).size() if tdm else 0
-	_foot.text = Loc.fmt("watch.left", {"n": left}) + ("  ·  " + tr("watch.switch") if left > 1 else "")
+	# (The squad out: everyone still standing can be watched.)
+	var rivals := left == 0
+	if rivals:
+		left = SpectateCam.rivals_left(session).size()
+	_foot.text = Loc.fmt("watch.left_all" if rivals else "watch.left", {"n": left}) + ("  ·  " + tr("watch.switch") if left > 1 else "")
 	_prev.disabled = left < 2
 	_next.disabled = left < 2
 	for m in _marks:

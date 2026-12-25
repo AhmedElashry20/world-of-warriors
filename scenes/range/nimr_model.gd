@@ -113,6 +113,31 @@ static func _atlas_own(node: Node3D, team: int, helmet: int, vest: int) -> void:
 	body.set_instance_shader_parameter("cloth_tint", Vector4.ONE)
 
 
+## The side `node`'s soldier is on for this screen's player: 1 with them, -1 against, 0 neither (no
+## bands, no edge): blue and red-orange, told apart by any eye, as the match's names and scores are.
+const SIDE_COLOUR := {1: Color(0.08, 0.38, 1.0), -1: Color(1.0, 0.2, 0.05)}
+## (After dark, `side_night`, set by the Range with its light: the bands give next to no light of
+## their own on a mate and none on a foe, whose colour then shows only where a lamp falls on him:
+## who stands in a dark lane is hidden.)
+static var side_night := false
+const NIGHT_MATE := 0.3
+const NIGHT_FOE := 0.004
+
+
+static func set_side(node: Node3D, side: int) -> void:
+	var body := node.find_child("NimrBody", true, false) as MeshInstance3D
+	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
+		return
+	var c: Color = SIDE_COLOUR.get(side, Color(0, 0, 0))
+	body.set_instance_shader_parameter("side", Vector4(c.r, c.g, c.b, side_light(side)))
+
+
+static func side_light(side: int) -> float:
+	if side == 0:
+		return 0.0
+	return 1.0 if not side_night else (NIGHT_MATE if side > 0 else NIGHT_FOE)
+
+
 ## In civilian clothes (`on`, SoldierModel._wear_civilian): only the helmet, the vest and its
 ## pouches drawn of him (his shirt, trousers, head, gloves and boots folded away in the atlas
 ## shader; the eyes and the glasses not drawn), the civilian body under them.
@@ -485,6 +510,8 @@ static func atlas_material(o: Dictionary = {}) -> ShaderMaterial:
 	var amount := PackedFloat32Array([1, 1, 1, 1, 1, 1, 1, 1])
 	var scale := PackedFloat32Array([2, 2, 2, 2, 2, 2, 2, 2])
 	var lum := PackedFloat32Array([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2])
+	# (The city collection's print, CityLooks: its layer, -1 the camouflage's own blobs.)
+	var layer := PackedFloat32Array([-1, -1, -1, -1, -1, -1, -1, -1])
 	var stops := PackedVector3Array()
 	stops.resize(32)
 	for name: String in Outfits.NIMR_SLOTS:
@@ -496,7 +523,8 @@ static func atlas_material(o: Dictionary = {}) -> ShaderMaterial:
 			continue
 		wear[i] = 2.0 if choice in Outfits.PATTERNED else 1.0
 		amount[i] = 0.0 if slot in ["shoes", "face"] or choice in Outfits.PLAIN else 1.0
-		scale[i] = float({"head": 6.0, "face": 5.0}.get(slot, 2.0))
+		scale[i] = Outfits.print_scale(slot, choice)
+		layer[i] = CityLooks.layer(choice)
 		lum[i] = float(Outfits.NIMR_SLOTS[name][1])
 		var v := Outfits.stop_vectors(s)
 		for k in 4:
@@ -504,6 +532,7 @@ static func atlas_material(o: Dictionary = {}) -> ShaderMaterial:
 	m.set_shader_parameter("wear", wear)
 	m.set_shader_parameter("print_amount", amount)
 	m.set_shader_parameter("print_scale", scale)
+	m.set_shader_parameter("city_layer", layer)
 	m.set_shader_parameter("lum_mid", lum)
 	m.set_shader_parameter("stops", stops)
 	_materials[key] = m
@@ -528,10 +557,10 @@ static func _rgb(c: Color) -> Vector3:
 static func _atlas_defaults(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("color_map", load(ATLAS_DIR + "body_color.png"))
 	m.set_shader_parameter("normal_map", load(ATLAS_DIR + "body_normal.png"))
-	m.set_shader_parameter("orm_map", load(ATLAS_DIR + "body_orm.png"))
+	m.set_shader_parameter("orm_map", load(ATLAS_DIR + "body_orm_bands.png"))
 	m.set_shader_parameter("camo_map", load(ATLAS_DIR + "body_camo.png"))
 	m.set_shader_parameter("print_tex", Outfits.PRINT)
-	m.set_shader_parameter("pattern_tex", Outfits.PATTERN)
+	m.set_shader_parameter("city_tex", CityLooks.prints())
 	var tone := PackedVector3Array()
 	var glow := PackedVector3Array()
 	var depth := PackedFloat32Array()

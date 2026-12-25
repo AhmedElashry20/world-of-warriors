@@ -32,6 +32,7 @@ func _run() -> void:
 	if not playing:
 		_finish()
 		return
+	await _check_ways(server.get_world_3d())
 	var synced := await _wait_until(func() -> bool: return client.hardpoint != null and client.hardpoint.position().is_equal_approx(server.hardpoint.position()), 2.0)
 	check(synced and client.tdm.limit() == server.HP_LIMIT, "the client has the zone and the mode's limit (%d)" % client.tdm.limit())
 	# Keep everyone else out of the zone: the checks measure one player holding it.
@@ -166,3 +167,39 @@ func _wait_until(cond: Callable, timeout: float) -> bool:
 		await physics_frame
 		t += 1.0 / Engine.physics_ticks_per_second
 	return cond.call()
+
+
+## The bots' ways walked before use (ClearWays): one through a wall is bent round it, a clear one is
+## left as it was, one shut in on all sides stays as the map drew it.
+func _check_ways(world: World3D) -> void:
+	var made := Node3D.new()
+	root.add_child(made)
+	var walls: Array[RID] = []
+	for w: Array in [[Vector3(5000, 1.5, 5000), Vector3(1, 3, 6)], [Vector3(5000, 1.5, 5037), Vector3(8, 3, 1)], [Vector3(5000, 1.5, 5043), Vector3(8, 3, 1)],
+			[Vector3(4996, 1.5, 5040), Vector3(1, 3, 7)], [Vector3(5004, 1.5, 5040), Vector3(1, 3, 7)]]:
+		var body := PhysicsServer3D.body_create()
+		var box := BoxShape3D.new()
+		box.size = w[1]
+		made.set_meta("box%d" % walls.size(), box)
+		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_add_shape(body, box.get_rid())
+		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis.IDENTITY, w[0]))
+		PhysicsServer3D.body_set_space(body, world.space)
+		walls.append(body)
+	await _frames(3)
+	var g := AStar3D.new()
+	for p: Array in [[1, Vector3(4990, 0.1, 5000)], [2, Vector3(5010, 0.1, 5000)], [3, Vector3(4990, 0.1, 5020)], [4, Vector3(5000, 0.1, 5040)]]:
+		g.add_point(p[0], p[1])
+	g.connect_points(1, 2)
+	g.connect_points(1, 3)
+	g.connect_points(3, 4)
+	var ways := ClearWays.new(g, world.direct_space_state, Vector2(5000, 5020), 100.0)
+	while not ways.step(100000):
+		pass
+	check(ways.bent == 1 and not g.are_points_connected(1, 2) and g.get_id_path(1, 2).size() == 3, "a bots' way through a wall is bent round it")
+	check(g.are_points_connected(1, 3) and g.are_points_connected(3, 4) and ways.kept == 1, "a clear one and one with no other way are as the map drew them")
+	var way := ways.start(Vector3(4995, 0.0, 5001), [Vector3(5010, 0.1, 5000)], func(_from: Vector3) -> Array: return [])
+	check(way.size() == 2, "and a bot starts round what stands in front of it (%s)" % str(way))
+	for body in walls:
+		PhysicsServer3D.free_rid(body)
+	made.queue_free()

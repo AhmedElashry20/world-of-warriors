@@ -18,7 +18,7 @@ func test_place_card_has_picture_name_and_modes() -> void:
 	check(title != null and title.text == "Riyadh", "the name sits on the picture")
 	check(band.get_child_count() >= 3, "picture (or dark band), shade and name")
 	var modes := col.get_child(1) as HBoxContainer
-	check(modes != null and modes.get_child_count() == 6, "six modes under it (%d)" % (modes.get_child_count() if modes else -1))
+	check(modes != null and modes.get_child_count() == 7, "seven modes under it (%d)" % (modes.get_child_count() if modes else -1))
 	var town: PanelContainer = menu.match_card("town", "Town")
 	var tband := (town.get_child(0) as VBoxContainer).get_child(0) as Control
 	check(not (tband.get_child(0) is ColorRect), "the town has a picture too, not a bare band")
