@@ -26,11 +26,11 @@ const LOW_RING := 0.78
 const HIGH_RING := 0.65
 const PUFF_SIZES: Array[float] = [4.2, 4.0, 3.7, 3.8]
 const FADE := 4.0
-const GREY := Color(0.84, 0.84, 0.82, 1.0)
+const GREY := Color(1.02, 1.02, 1.0, 1.0)
 ## A puff is painted lighter at its top than at its foot (they take no light: it is painted on),
 ## so the cloud has a lit top and a shaded underside and its puffs read as rounds, not one flat
 ## shape. The foot's tone, of the top's.
-const FOOT_TONE := 0.7
+const FOOT_TONE := 0.86
 ## A puff thins as the eye comes up to it: clear within NEAR_CLEAR metres, whole from NEAR_THICK.
 ## A puff is a sheet turned to the eye, and is gone at once when the eye passes it: the last one
 ## on the way out of the cloud cleared the whole view in one step. Now it thins over its last
@@ -42,8 +42,10 @@ const NEAR_THICK := 0.6
 ## How far a sheet of 1 m reaches from its middle, turned any way (its corner: half its diagonal).
 const SHEET_REACH := 0.71
 
-static var _soft: GradientTexture2D
-static var _quad: ArrayMesh
+## Four billows on round soft sheets (tools/textures/make_burst_sheets.py, our own work).
+const SHEET := preload("res://assets/textures/fx/smoke_screen.png")
+## The four puffs' meshes, one for each of them.
+static var _quads: Array[ArrayMesh] = []
 
 
 static func spawn(parent: Node, at: Vector3, radius: float, spread: float, life: float, darkness := 0.0) -> SmokeCloud:
@@ -60,51 +62,42 @@ static func tone(darkness: float) -> Color:
 	return RangeFx.lit(GREY, darkness)
 
 
-## A puff's sheet: a square of 1 m (sized by its node), its top edge white and its foot FOOT_TONE.
-static func puff_mesh() -> ArrayMesh:
-	if _quad == null:
+## A puff's sheet: a square of 1 m (sized by its node), its top edge white and its foot FOOT_TONE,
+## showing billow `kind` of the four drawn ones.
+static func puff_mesh(kind := 0) -> ArrayMesh:
+	while _quads.size() < 4:
+		var k := _quads.size()
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, 0.5, 0)])
 		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
-		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 0)])
+		var cell := Vector2(0.5 * (k % 2), 0.5 * floorf(k * 0.5))
+		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([cell + Vector2(0, 0.5), cell + Vector2(0.5, 0.5), cell, cell + Vector2(0.5, 0)])
 		var foot := Color(FOOT_TONE, FOOT_TONE, FOOT_TONE)
 		arrays[Mesh.ARRAY_COLOR] = PackedColorArray([foot, foot, Color.WHITE, Color.WHITE])
 		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 1, 3])
-		_quad = ArrayMesh.new()
-		_quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var quad := ArrayMesh.new()
+		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		# A box that holds the sheet turned any way. The engine leaves out of the picture what
 		# its box says is out of view, and a sheet's own box is flat and faces north whichever
 		# way the sheet is turned to the eye: looking along it, a puff still over half the
 		# screen was dropped at once (the view cleared by 0.58 in one step of 5 cm).
-		_quad.custom_aabb = AABB(Vector3.ONE * -SHEET_REACH, Vector3.ONE * SHEET_REACH * 2.0)
-	return _quad
+		quad.custom_aabb = AABB(Vector3.ONE * -SHEET_REACH, Vector3.ONE * SHEET_REACH * 2.0)
+		_quads.append(quad)
+	return _quads[kind % 4]
 
 
-## The puffs' material: soft, turned to the eye, and keeping its node's size (a puff is a sheet of
+## The puffs' material: a drawn billow's light and shade on a sheet as thick as puff_thick says
+## (thick through its middle, thinning over its outer half: when it thinned from the middle out, a man
+## behind three puffs still showed as a shade), turned to the eye, and keeping its node's size (a puff is a sheet of
 ## 1 m sized by its node as it swells); of the colour for `darkness`, thinning near the eye.
 static func puff_material(darkness := 0.0) -> StandardMaterial3D:
-	if _soft == null:
-		_soft = GradientTexture2D.new()
-		_soft.fill = GradientTexture2D.FILL_RADIAL
-		_soft.fill_from = Vector2(0.5, 0.5)
-		_soft.fill_to = Vector2(1.0, 0.5)
-		# Thick through its middle, thinning over its outer half (it thinned from the middle out:
-		# a man behind three puffs still showed as a shade).
-		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 1))
-		g.set_color(1, Color(1, 1, 1, 0))
-		g.add_point(0.45, Color(1, 1, 1, 0.94))
-		g.add_point(0.72, Color(1, 1, 1, 0.5))
-		_soft.gradient = g
-		_soft.width = 64
-		_soft.height = 64
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.billboard_keep_scale = true
-	mat.albedo_texture = _soft
+	mat.albedo_texture = SHEET
 	mat.albedo_color = tone(darkness)
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
@@ -176,11 +169,10 @@ static func thin_through(radius: float, angle: float, aside: float, height: floa
 
 func _build(radius: float, spread: float, life: float, darkness: float) -> void:
 	var mat := puff_material(darkness)
-	var quad := puff_mesh()
 	var places := puff_places(global_position, radius)
 	for i in PUFFS:
 		var mi := MeshInstance3D.new()
-		mi.mesh = quad
+		mi.mesh = puff_mesh(i)
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# A dense wall from the ground to about head height and a little over (as PUBG's).

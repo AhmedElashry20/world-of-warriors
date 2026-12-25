@@ -3,9 +3,11 @@ extends TestCase
 
 
 func test_muzzle_bursts_differ_and_are_warm() -> void:
-	var a := RangeFx.flash_image(0)
-	var b := RangeFx.flash_image(1)
-	check_eq(a.get_width(), 64, "size")
+	var sheet := Image.load_from_file(ProjectSettings.globalize_path(RangeFx.FX_FLASH.resource_path))
+	var a := sheet.get_region(Rect2i(0, 0, 256, 256))
+	var b := sheet.get_region(Rect2i(256, 0, 256, 256))
+	a.resize(64, 64)
+	b.resize(64, 64)
 	var differ := 0
 	var warm := 0
 	var lit := 0

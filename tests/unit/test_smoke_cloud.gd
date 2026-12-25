@@ -33,10 +33,19 @@ func test_a_turned_puff_is_not_left_out_of_the_picture() -> void:
 ## What the texture is: thick through its middle, thinning over its outer half; puff_thick says
 ## the same (thin_through reckons by it).
 func test_a_puff_is_thick_through_its_middle() -> void:
-	var tex := SmokeCloud.puff_material().albedo_texture as GradientTexture2D
-	check_eq(tex.fill, GradientTexture2D.FILL_RADIAL, "round")
-	for r: float in [0.0, 0.2, 0.45, 0.6, 0.72, 0.85, 1.0]:
-		check_near(SmokeCloud.puff_thick(r), tex.gradient.sample(r).a * SmokeCloud.GREY.a, "as the texture at %.2f of its width" % r, 0.01)
+	check_eq(SmokeCloud.puff_material().albedo_texture, SmokeCloud.SHEET, "its picture")
+	var img := Image.load_from_file(ProjectSettings.globalize_path(SmokeCloud.SHEET.resource_path))
+	var cell := img.get_width() / 2
+	for k in 4:
+		var mid := Vector2(k % 2 + 0.5, floorf(k * 0.5) + 0.5) * cell
+		for r: float in [0.0, 0.2, 0.45, 0.6, 0.72, 0.85, 0.98]:
+			for deg in range(0, 360, 45):
+				var a := img.get_pixelv(Vector2i(mid + Vector2.from_angle(deg_to_rad(deg)) * r * cell * 0.5)).a
+				check_near(SmokeCloud.puff_thick(r), a * SmokeCloud.GREY.a, "billow %d as thick as reckoned at %.2f of its width" % [k, r], 0.03)
+	var uvs: Array[Vector2] = []
+	for k in 4:
+		uvs.append((SmokeCloud.puff_mesh(k).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[2])
+	check_eq(uvs, [Vector2(0, 0), Vector2(0.5, 0), Vector2(0, 0.5), Vector2(0.5, 0.5)] as Array[Vector2], "a sheet for each billow")
 	check(SmokeCloud.puff_thick(0.45) > 0.9, "nothing shows through its middle half")
 	check_near(SmokeCloud.puff_thick(1.0), 0.0, "clear at its edge", 0.001)
 	check_near(SmokeCloud.puff_thick(1.3), 0.0, "and past it", 0.001)

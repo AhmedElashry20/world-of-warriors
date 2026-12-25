@@ -78,6 +78,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | What | Source |
 |---|---|
 | Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
+| `assets/textures/fx/{smoke_puffs,smoke_screen,dust_puffs,fireball,muzzle_flash,chips,scorch}.png` | Drawn by `tools/textures/make_burst_sheets.py` (2026-12-25; numpy, no pictures read): the fight's smoke, dust, fire, muzzle flashes, broken stone and burn marks, our own work |
 | Desert terrain heightmap | Generated from fixed-seed noise (`RangeMap.height_at`) |
 | `assets/audio/weapons/explosion_*.wav`, `grenade_bounce_*.wav`, `pin_pull.wav`, `pump.wav`, `shell_in.wav` | Synthesised by `tools/audio/make_explosion_sounds.py` (2026-10-23) |
 | `assets/audio/weapons/mortar_whistle.wav` | Synthesised by `tools/audio/make_mortar_sounds.py` (2026-10-24) |

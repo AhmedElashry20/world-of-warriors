@@ -84,13 +84,44 @@ const BLAST_FLASHES := 3
 ## sheets of 2.6 m and the smoke 36 of 4 m, each at its full size from its first moment to its
 ## last, and a blast 4 m off filled the screen some twenty times over for a second. With the
 ## sizes kept there are fewer, each born small.)
+## (Dec 25: the fire is a drawn ball of flame that tears open and goes to soot, FIRE_BURNS of its life
+## alight; the smoke and dust are drawn billows with a lit top; the grit tumbling stones; the sparks
+## streaks. Six fires for eight, fourteen smokes for sixteen: a picture with edges covers with less.)
 const BLAST_LAYERS := [
-	[0.5, 8, 0.3, Color(1.7, 0.9, 0.32, 0.9), Color(0.7, 0.2, 0.04, 0.0), 1.0, 4.5, 2.4, 0.0, true, 0.0, 0.25],
-	[0.9, 16, 3.6, Color(0.4, 0.36, 0.3, 0.85), Color(0.6, 0.56, 0.5, 0.0), 5.0, 12.0, 3.2, 0.8, false, 0.0, 0.25],
-	[0.25, 14, 2.0, Color(0.74, 0.65, 0.5, 0.7), Color(0.78, 0.7, 0.56, 0.0), 7.0, 11.0, 2.4, 0.3, false, 0.92, 0.2],
-	[0.1, 36, 1.1, Color(0.18, 0.15, 0.11, 1.0), Color(0.18, 0.15, 0.11, 0.0), 6.0, 14.0, 0.07, -9.8, false, 0.0, 1.0],
-	[0.3, 14, 0.45, Color(3.0, 2.0, 0.8, 1.0), Color(1.2, 0.35, 0.05, 0.0), 9.0, 20.0, 0.05, -9.8, true, 0.0, 1.0],
+	[0.7, 6, 0.9, Color(1.35, 1.25, 1.15, 1.0), Color(0.9, 0.85, 0.8, 0.0), 1.5, 5.0, 3.0, 0.4, Burst.FIRE, 0.0, 0.3],
+	[1.0, 14, 3.6, Color(0.27, 0.25, 0.225, 1.0), Color(0.56, 0.52, 0.47, 0.0), 5.0, 12.0, 3.4, 0.8, Burst.SMOKE, 0.0, 0.25],
+	[0.35, 14, 2.0, Color(0.74, 0.65, 0.5, 0.95), Color(0.78, 0.7, 0.56, 0.0), 7.0, 11.0, 2.4, 0.3, Burst.SMOKE, 0.92, 0.2],
+	[0.1, 40, 1.2, Color(0.34, 0.29, 0.22, 1.0), Color(0.34, 0.29, 0.22, 0.6), 6.0, 15.0, 0.13, -9.8, Burst.GRIT, 0.0, 1.0],
+	[0.3, 22, 0.6, Color(1.5, 0.76, 0.22, 1.0), Color(1.1, 0.3, 0.05, 0.3), 8.0, 21.0, 0.55, -9.8, Burst.SPARK, 0.0, 1.0],
 ]
+## A layer's sheets on graphics tier `tier`: on the low one the smoke, the dust and the fire are fewer
+## (they are what fills the screen), so that a blast costs a weak phone no more than it did.
+const LOW_SHEETS := 0.7
+static func blast_amount(layer: Array, tier: int) -> int:
+	var sheet: bool = layer[9] in [Burst.SMOKE, Burst.FIRE]
+	return ceili(int(layer[1]) * LOW_SHEETS) if sheet and tier == Quality.LOW else int(layer[1])
+
+
+## What a burst's sheets are: a billow of thick smoke or dust, a wisp of thin dust, a ball of fire, tumbling bits, streaks of
+## light along the way they fly.
+enum Burst { SMOKE, DUST, FIRE, GRIT, SPARK }
+const BURST_SHADER := preload("res://scenes/range/burst.gdshader")
+## The drawn pictures (tools/textures/make_burst_sheets.py, our own work).
+const FX_SMOKE := preload("res://assets/textures/fx/smoke_puffs.png")
+const FX_DUST := preload("res://assets/textures/fx/dust_puffs.png")
+const FX_FIRE := preload("res://assets/textures/fx/fireball.png")
+const FX_FLASH := preload("res://assets/textures/fx/muzzle_flash.png")
+const FX_CHIPS := preload("res://assets/textures/fx/chips.png")
+const FX_SCORCH := preload("res://assets/textures/fx/scorch.png")
+## The share of its life a fireball is alight (the rest is soot thinning away).
+const FIRE_BURNS := 0.5
+## A billow is lit from above in its own picture, so it is turned only this far either way (degrees):
+## turned about, its light would come from the ground.
+const BILLOW_TURN := 28.0
+## The billows' picture is darker than white by its shade: made up here, so that a puff's colour is
+## the colour it is given.
+const BILLOW_GAIN := 1.4
+const DUST_GAIN := 1.2
 
 static var _flash_mat: StandardMaterial3D
 static var _pool_mat: StandardMaterial3D
@@ -111,6 +142,9 @@ var _hole_mats := {}
 var _hole_i := 0
 var _puffs: Array[CPUParticles3D] = []
 var _puff_i := 0
+## The three things a hit throws: a blot of dust, a broken bit, a streak (Throw).
+enum Throw { DUST, BITS, STREAKS }
+var _bits: Array[Mesh] = []
 ## While true the puffs are not set up nor thrown (a hit behind the eye), see `shot`.
 var _unseen_puffs := false
 var _voices3d: Array[AudioStreamPlayer3D] = []
@@ -138,7 +172,6 @@ var _scorch_i := 0
 var _blast_flashes: Array[MeshInstance3D] = []
 var _blast_flash_i := 0
 static var _soft: Texture2D
-static var _billow: Texture2D
 
 
 ## Smoke's or dust's colour `col` in a scene of `dark` (0 day .. 1 full night): see NIGHT_LIGHT.
@@ -148,9 +181,9 @@ static func lit(col: Color, dark: float) -> Color:
 
 
 ## Shared additive muzzle flash, generated once: FLASH_KINDS ragged bursts, one picked per shot
-## (flash_material(-1) a random one). Each is a small hot core, yellow-white, inside uneven orange
-## prongs of different lengths broken up by noise, as a filmed flash is from behind the gun. (Until
-## Dec 17 it was one even six-point star tinted near white: a drawn star, the same every shot.)
+## (flash_material(-1) a random one). Each is a small hot core, yellow-white, inside torn, curling
+## orange tongues of different lengths, as a filmed flash is from behind the gun. (Until Dec 17 it was
+## one even six-point star tinted near white; until Dec 25 a blurred one of 64 px.)
 const FLASH_KINDS := 4
 static var _flash_mats: Array[StandardMaterial3D] = []
 
@@ -159,7 +192,9 @@ static func flash_material(kind := 0) -> StandardMaterial3D:
 	if _flash_mats.is_empty():
 		for k in FLASH_KINDS:
 			var m := StandardMaterial3D.new()
-			m.albedo_texture = ImageTexture.create_from_image(flash_image(k))
+			m.albedo_texture = FX_FLASH
+			m.uv1_scale = Vector3(0.5, 0.5, 1.0)
+			m.uv1_offset = Vector3(0.5 * (k % 2), 0.5 * floorf(k * 0.5), 0.0)
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			# Laid over, not added: added onto a sunlit wall or sand a flash came out white, the
@@ -172,45 +207,24 @@ static func flash_material(kind := 0) -> StandardMaterial3D:
 	return _flash_mats[randi() % FLASH_KINDS if kind < 0 else kind % FLASH_KINDS]
 
 
-## One burst's picture (64 px): `kind` picks its prongs.
-static func flash_image(kind: int) -> Image:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7919 * (kind + 1)
-	var prongs: Array[Vector3] = []  # angle, length, width
-	var count := 4 + kind % 3
-	var start := rng.randf() * TAU
-	for i in count:
-		var a := start + TAU * (float(i) + rng.randf_range(-0.22, 0.22)) / count
-		prongs.append(Vector3(a, rng.randf_range(0.3, 0.6), rng.randf_range(0.3, 0.55)))
-	var n := FastNoiseLite.new()
-	n.seed = 31 + kind
-	n.frequency = 0.09
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var hot := Color(1.0, 0.93, 0.6)
-	var warm := Color(1.0, 0.5, 0.12)
-	for y in 64:
-		for x in 64:
-			var p := Vector2(x - 31.5, y - 31.5) / 31.5
-			var r := p.length()
-			var a := atan2(p.y, p.x)
-			var reach := 0.34
-			for pr in prongs:
-				var d := absf(wrapf(a - pr.x, -PI, PI))
-				reach += pr.y * exp(-pow(d / pr.z, 2.0))
-			reach = minf(reach * (0.85 + 0.3 * n.get_noise_2d(a * 9.0, r * 30.0)), 0.98)
-			var v := clampf(1.0 - r / reach, 0.0, 1.0)
-			v = pow(v, 1.4) * (0.8 + 0.3 * n.get_noise_2d(x * 1.7, y * 1.7))
-			var core := 1.0 - smoothstep(0.05, 0.3, r)
-			v = clampf(maxf(v, core), 0.0, 1.0)
-			var c := warm.lerp(hot, clampf(core + v * v * 0.6, 0.0, 1.0))
-			img.set_pixel(x, y, Color(c.r, c.g, c.b, clampf(v * 2.4, 0.0, 1.0)))
-	return img
+## A blast's flash: a round glare added to what is behind it, no shape of its own.
+static var _glare_mat: StandardMaterial3D
+static func glare_material() -> StandardMaterial3D:
+	if _glare_mat == null:
+		_glare_mat = StandardMaterial3D.new()
+		_glare_mat.albedo_texture = _soft_texture()
+		_glare_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glare_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glare_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_glare_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_glare_mat.albedo_color = Color(1.0, 0.68, 0.32)
+	return _glare_mat
 
 
 func _ready() -> void:
 	_sounds = load_sounds()
 	for i in DUSTS:
-		var d := _make_burst(10, 1.2, DUST_COLOUR, Color(DUST_COLOUR, 0.0), 0.35, 1.0, 0.8, 0.1, false, 0.7, 0.3)
+		var d := _make_burst(10, 1.2, DUST_COLOUR, Color(DUST_COLOUR, 0.0), 0.35, 1.0, 0.8, 0.1, Burst.DUST, 0.7, 0.3)
 		# It rolls out along the ground and settles slowly, not stopping at once.
 		d.damping_min = 1.0
 		d.damping_max = 1.8
@@ -267,6 +281,10 @@ func _ready() -> void:
 	var blot := QuadMesh.new()
 	blot.size = Vector2.ONE
 	blot.material = puff_material()
+	var bit := QuadMesh.new()
+	bit.size = Vector2.ONE
+	bit.material = chip_material()
+	_bits = [blot, bit, streak_mesh()]
 	for i in MAX_PUFFS:
 		var p := CPUParticles3D.new()
 		p.emitting = false
@@ -275,16 +293,16 @@ func _ready() -> void:
 		p.local_coords = false
 		p.mesh = blot
 		p.extra_cull_margin = 0.5
-		# Each blot turned its own way (a lumpy blot, no two alike).
-		p.angle_min = 0.0
-		p.angle_max = 360.0
 		add_child(p)
 		_idle_hidden(p)
 		_puffs.append(p)
+	# (Looked up, not named: a test's own script compiles this before the autoloads exist.)
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var tier := int(settings.graphics) if settings else Quality.MEDIUM
 	for i in BLAST_SETS:
 		var blast := []
 		for l: Array in BLAST_LAYERS:
-			var p := _make_burst(l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9], l[10], l[11])
+			var p := _make_burst(blast_amount(l, tier), l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9], l[10], l[11])
 			add_child(p)
 			_idle_hidden(p)
 			blast.append(p)
@@ -354,12 +372,12 @@ func _ready() -> void:
 	_own_shot = _own_voice(OWN_SHOT_VOICES)
 	_own_body = _own_voice(OWN_BODY_VOICES)
 	var scorch_mat := StandardMaterial3D.new()
-	scorch_mat.albedo_texture = _soft_texture()
-	scorch_mat.albedo_color = Color(0.06, 0.05, 0.04, 0.85)
+	scorch_mat.albedo_texture = FX_SCORCH
+	scorch_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.9)
 	scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	scorch_mat.roughness = 1.0
 	var scorch_quad := QuadMesh.new()
-	scorch_quad.size = Vector2(3.2, 3.2)
+	scorch_quad.size = Vector2(4.4, 4.4)
 	for i in SCORCHES:
 		var m := MeshInstance3D.new()
 		m.mesh = scorch_quad
@@ -374,7 +392,7 @@ func _ready() -> void:
 	for i in BLAST_FLASHES:
 		var m := MeshInstance3D.new()
 		m.mesh = flash_quad
-		m.material_override = flash_material()
+		m.material_override = glare_material()
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visible = false
 		add_child(m)
@@ -386,7 +404,7 @@ func _ready() -> void:
 func warm_up(cam: Camera3D) -> void:
 	var at := cam.global_transform * Vector3(0, 0, -2.0)
 	var n := cam.global_basis.z
-	for kind in [Surface.SAND, Surface.CONCRETE, Surface.FLESH]:
+	for kind in [Surface.SAND, Surface.CONCRETE, Surface.FLESH, Surface.METAL]:
 		impact(at, n, kind)
 	# Tiny, every one of them (a body's hit lets out three; the next hit gives each its size).
 	for p in _puffs:
@@ -712,28 +730,25 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 	match hit:
 		Surface.SAND:
 			# A little fountain of sand that stops within a step and hangs as dust.
-			_setup_puff(p, 12, 0.6, lit(Color(0.62, 0.5, 0.36, 0.85), darkness), 1.2, 3.4, 0.34, 0.4)
+			_setup_puff(p, 12, 0.8, lit(Color(0.62, 0.5, 0.36, 1.0), darkness), 0.5, 4.0, 0.55, 0.3)
+			p.spread = 16.0
 			p.gravity = Vector3(0, -2.0, 0)
 			p.damping_min = 7.0
 			p.damping_max = 12.0
+			if pellet == 0:
+				_throw_bits(at, normal, 9, 0.5, Color(0.6, 0.49, 0.35), 2.0, 4.6, 0.035)
 			if heard: play_3d("impact_sand_%d" % (randi() % 2 + 1), at, -6.0)
 		Surface.CONCRETE:
 			# Dust blown out of the wall along the way the round came.
-			_setup_puff(p, 14, 0.6, lit(Color(0.7, 0.68, 0.64, 0.85), darkness), 2.5, 6.0, WALL_DUST_SIZE, 0.35)
-			p.gravity = Vector3(0, -1.5, 0)
-			p.damping_min = 10.0
-			p.damping_max = 16.0
+			_setup_puff(p, 14, 0.75, lit(Color(0.72, 0.7, 0.65, 1.0), darkness), 0.4, 5.0, WALL_DUST_SIZE, 0.25)
+			p.spread = 20.0
+			p.gravity = Vector3(0, -1.0, 0)
+			p.damping_min = 12.0
+			p.damping_max = 18.0
 			# And bits of the wall knocked out, falling (a round's hit read as a soft puff alone; the
 			# owner, Dec 13: the fire felt weak). Not for a shotgun's other pellets.
 			if pellet == 0:
-				var chips := _puffs[_puff_i]
-				_puff_i = (_puff_i + 1) % _puffs.size()
-				chips.global_position = at + normal * 0.03
-				chips.direction = normal
-				chips.spread = 40.0
-				_setup_puff(chips, WALL_CHIPS, 0.5, lit(Color(0.42, 0.4, 0.37, 1.0), darkness), 3.0, 6.5, CHIP_SIZE, 1.0)
-				chips.gravity = Vector3(0, -14.0, 0)
-				_emit(chips)
+				_throw_bits(at, normal, WALL_CHIPS, 0.65, Color(0.6, 0.57, 0.52), 2.5, 7.0, CHIP_SIZE)
 			if heard: play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
 		Surface.FLESH:
 			# Back out of the wound toward the shooter: a small quick spray.
@@ -771,7 +786,9 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 			# Sparks: few, small, bright, quick, falling, burning out as they go (a car's body,
 			# a barrel). The clinks and thuds are recordings (BMacZero's "metal impact sounds",
 			# CC0, the owner's download).
-			_setup_puff(p, 10, 0.16, Color(1.0, 0.82, 0.45, 1.0), 3.0, 8.0, SPARK_SIZE, 2.5)
+			_setup_puff(p, 12, 0.28, Color(1.5, 0.72, 0.2, 1.0), 3.0, 11.0, SPARK_SIZE, 1.5, Throw.STREAKS)
+			p.spread = 48.0
+			p.gravity = Vector3(0, -12.0, 0)
 			if heard: play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
 		Surface.WOOD:
 			# A door or a bench: splinters thrown out and falling (bigger and fewer than a wall's
@@ -782,14 +799,7 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 			p.damping_min = 8.0
 			p.damping_max = 12.0
 			if pellet == 0:
-				var splinters := _puffs[_puff_i]
-				_puff_i = (_puff_i + 1) % _puffs.size()
-				splinters.global_position = at + normal * 0.03
-				splinters.direction = normal
-				splinters.spread = 32.0
-				_setup_puff(splinters, WOOD_SPLINTERS, 0.6, lit(WOOD_SPLINTER, darkness), 2.5, 5.5, SPLINTER_SIZE, 1.0)
-				splinters.gravity = Vector3(0, -12.0, 0)
-				_emit(splinters)
+				_throw_bits(at, normal, WOOD_SPLINTERS, 0.6, WOOD_SPLINTER, 2.5, 5.5, SPLINTER_SIZE)
 			if heard: play_3d("impact_wood_%d" % (randi() % 3 + 1), at, -3.0, 0.06)
 		Surface.WATER:
 			# A thin white column thrown up and falling back, and a ring of mist low on the face.
@@ -823,6 +833,21 @@ func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
 		h.material_override = _hole_mats.get(hit, _hole_mats.get(Surface.CONCRETE))
 		# Each its own size (a ricochet's graze, a full hit); smaller in sand, which closes over.
 		h.scale = Vector3.ONE * randf_range(0.75, 1.3) * (HOLE_SAND if hit == Surface.SAND else 1.0) * (PELLET_HOLE if pellet > 0 else 1.0)
+
+
+## Broken bits of colour `col` knocked out of what a round hit, tumbling as they fall: `size` metres
+## each, thrown at vmin..vmax m/s about `normal`.
+func _throw_bits(at: Vector3, normal: Vector3, amount: int, life: float, col: Color, vmin: float, vmax: float, size: float) -> void:
+	var bits := _puffs[_puff_i]
+	_puff_i = (_puff_i + 1) % _puffs.size()
+	bits.global_position = at + normal * 0.03
+	bits.direction = normal
+	bits.spread = 38.0
+	_setup_puff(bits, amount, life, lit(col, darkness), vmin, vmax, size, 1.0, Throw.BITS)
+	# (Stone does not thin into the air: it is whole until it is gone.)
+	bits.color_ramp.add_point(0.8, bits.color_ramp.get_color(0))
+	bits.gravity = Vector3(0, -13.0, 0)
+	_emit(bits)
 
 
 ## The flash lights the ground under a muzzle for a moment: a soft additive disc on the ground
@@ -898,6 +923,7 @@ func explosion(at: Vector3) -> void:
 	else:
 		play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
 	_blast_flash(at + Vector3(0, 0.6, 0), 6.0, 0.1)
+	var ground := _scorch(at)
 	var blast: Array = _blasts[_blast_i]
 	_blast_i = (_blast_i + 1) % _blasts.size()
 	for k in blast.size():
@@ -908,16 +934,16 @@ func explosion(at: Vector3) -> void:
 		full_size(p)
 		# Smoke and dust (not the fireball or the falling grit) are carried off by the wind.
 		var rise: float = BLAST_LAYERS[k][8]
-		if not BLAST_LAYERS[k][9] and rise >= 0.0:
+		if BLAST_LAYERS[k][9] == Burst.SMOKE and rise >= 0.0:
 			p.gravity = Vector3(wind.x * WIND_PUSH, rise, wind.z * WIND_PUSH)
 		# And all that is not fire has only the scene's light.
-		if not BLAST_LAYERS[k][9]:
+		if BLAST_LAYERS[k][9] in [Burst.SMOKE, Burst.GRIT]:
 			var from := lit(BLAST_LAYERS[k][3], darkness)
 			p.color_ramp.set_color(0, Color(from, 0.0))
 			p.color_ramp.set_color(1, from)
 			p.color_ramp.set_color(2, lit(BLAST_LAYERS[k][4], darkness))
+		_stand_on(p, ground)
 		_emit(p)
-	_scorch(at)
 	for i in 3:
 		light_pool(at + Vector3(randf_range(-0.5, 0.5), 0.8, randf_range(-0.5, 0.5)))
 
@@ -930,7 +956,7 @@ func explosion(at: Vector3) -> void:
 ## particle was drawn at the sheet's full size all its life, and those not born yet, of no size
 ## and opaque black, stood as a black disc where the burst was let out, the first time each was
 ## drawn.)
-func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, vmax: float, size: float, gravity: float, additive: bool, flat: float, born := 0.4) -> CPUParticles3D:
+func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, vmax: float, size: float, gravity: float, kind: int, flat: float, born := 0.4) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.one_shot = true
@@ -952,7 +978,7 @@ func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, 
 	if flat > 0.0:
 		p.damping_min = 9.0
 		p.damping_max = 12.0
-	if gravity >= 0.0 and flat == 0.0 and not additive:
+	if gravity >= 0.0 and flat == 0.0 and kind == Burst.SMOKE:
 		# Thrown out hard and stopped by the air within a third of a second, then free to rise and
 		# to drift with the wind (a steady drag strong enough to stop it would hold it down for
 		# good; a weak one let the puffs fly apart, each on its own).
@@ -964,19 +990,14 @@ func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, 
 		drag.add_point(Vector2(0.18, 0.0))
 		drag.add_point(Vector2(1.0, 0.0))
 		p.damping_curve = drag
-	if not additive:
-		# Each puff turned its own way and turning slowly: the sheet is a lumpy blot, not a disc.
-		p.angle_min = 0.0
-		p.angle_max = 360.0
-		p.angular_velocity_min = -25.0
-		p.angular_velocity_max = 25.0
+	_turn(p, kind)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.4
 	p.scale_amount_curve = swell_curve(born, gravity >= 0.0)
 	var g := Gradient.new()
 	g.set_color(0, from)
 	g.set_color(1, to)
-	if not additive:
+	if kind in [Burst.SMOKE, Burst.DUST, Burst.GRIT]:
 		# Smoke and dust thicken just after the fire instead of covering it from the first frame:
 		# within THICK_BY seconds (a share of their life was a second for long-lived smoke, and
 		# a blast showed no smoke until then).
@@ -985,15 +1006,62 @@ func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, 
 		# Born spread over a ball, not all on one point.
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = 0.2 if gravity < 0.0 else size * 0.08
+	if kind == Burst.FIRE:
+		g.add_point(FIRE_BURNS, from)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = size * 0.12
 	p.color_ramp = g
-	var m := QuadMesh.new()
-	m.size = Vector2(size, size)
-	m.material = burst_material(additive, size >= NEAR_FADE_FROM)
-	p.mesh = m
+	if kind == Burst.SPARK:
+		p.mesh = streak_mesh(size)
+	else:
+		var m := QuadMesh.new()
+		m.size = Vector2(size, size)
+		m.material = burst_material(kind, size >= NEAR_FADE_FROM)
+		p.mesh = m
 	# The engine goes by a flat box about the sheets as they lie unturned: looking along them it
 	# would leave out of the picture a burst whose sheets still reach into it (SmokeCloud).
 	p.extra_cull_margin = size
 	return p
+
+
+## Turns a burst's sheets as their kind asks: billows a little either way (their light is from above)
+## and slowly, one of their four pictures each; fire any way, its picture running once through its
+## life; bits any way and tumbling; streaks along the way they fly.
+static func _turn(p: CPUParticles3D, kind: int) -> void:
+	var turn: float = {Burst.SMOKE: BILLOW_TURN, Burst.DUST: BILLOW_TURN * 2.0, Burst.SPARK: 0.0}.get(kind, 180.0)
+	var spin: float = {Burst.SMOKE: 10.0, Burst.DUST: 25.0, Burst.FIRE: 20.0, Burst.GRIT: 540.0}.get(kind, 0.0)
+	p.angle_min = -turn
+	p.angle_max = turn
+	p.angular_velocity_min = -spin
+	p.angular_velocity_max = spin
+	p.anim_speed_min = 1.0 if kind == Burst.FIRE else 0.0
+	p.anim_speed_max = p.anim_speed_min
+	p.anim_offset_min = 0.0
+	p.anim_offset_max = 0.05 if kind == Burst.FIRE else 1.0
+	p.particle_flag_align_y = kind == Burst.SPARK
+
+
+## A streak of light `length` m long (made once for each length), two crossed slivers, bright at the head and
+## clear at the tail. No texture: two triangles a spark.
+static var _streaks := {}
+static func streak_mesh(length := 1.0) -> ArrayMesh:
+	if not _streaks.has(length):
+		var at := PackedVector3Array()
+		var col := PackedColorArray()
+		for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+			at.append_array([side * length * STREAK_WIDE * 0.5, side * length * STREAK_WIDE * -0.5, Vector3(0, -length, 0)])
+			col.append_array([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = at
+		arrays[Mesh.ARRAY_COLOR] = col
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		m.surface_set_material(0, burst_material(Burst.SPARK, false))
+		_streaks[length] = m
+	return _streaks[length]
+## A streak's width at its head, as a share of its length.
+const STREAK_WIDE := 0.05
 
 
 ## A particle's size over its life, as a share of its size at its end: `born` at its birth. Smoke
@@ -1011,29 +1079,33 @@ static func swell_curve(born: float, bursting: bool) -> Curve:
 
 
 ## Seconds for a burst's smoke or dust to come to its full thickness.
-const THICK_BY := 0.2
+const THICK_BY := 0.3
 ## A sheet this wide or wider thins as the eye comes up to it (a player may stand in a blast's
 ## smoke; a sheet is gone at once when the eye passes it: SmokeCloud.NEAR_CLEAR).
 const NEAR_FADE_FROM := 1.0
 
 
-## A burst's material: soft, unshaded, turned to the eye and keeping the particle's size,
-## coloured by the particle.
-static func burst_material(additive: bool, near_fade: bool) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = _soft_texture() if additive else _billow_texture()
-	if additive:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	elif near_fade:
-		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		mat.distance_fade_min_distance = SmokeCloud.NEAR_CLEAR
-		mat.distance_fade_max_distance = SmokeCloud.NEAR_THICK
+## A burst's material by its kind: unshaded, turned to the eye and keeping the particle's size,
+## coloured by the particle (burst.gdshader). A streak lies along its flight, not to the eye, and
+## has no picture: laid over, not added (on sunlit sand an added orange is white).
+static func burst_material(kind: int, near_fade: bool) -> Material:
+	if kind == Burst.SPARK:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return m
+	var mat := ShaderMaterial.new()
+	mat.shader = BURST_SHADER
+	mat.set_shader_parameter("sheet", [FX_SMOKE, FX_DUST, FX_FIRE, FX_CHIPS][kind])
+	mat.set_shader_parameter("frames", 4 if kind == Burst.FIRE else 2)
+	mat.set_shader_parameter("gain", {Burst.FIRE: 1.0, Burst.DUST: DUST_GAIN}.get(kind, BILLOW_GAIN))
+	mat.set_shader_parameter("eaten", 1.0 if kind == Burst.SMOKE else 0.0)
+	mat.set_shader_parameter("near", Vector2(SmokeCloud.NEAR_CLEAR, SmokeCloud.NEAR_THICK) if near_fade else Vector2(-1.0, 0.0))
+	# The fire burns through the smoke it makes: drawn over it.
+	mat.render_priority = 1 if kind == Burst.FIRE else 0
 	return mat
 
 
@@ -1058,10 +1130,7 @@ static func signal_smoke(col: Color, wind: Vector2, dark: float) -> CPUParticles
 	p.initial_velocity_max = 2.6
 	var w := wind.limit_length(12.0) * 0.06
 	p.gravity = Vector3(w.x, 0.3, w.y)
-	p.angle_min = 0.0
-	p.angle_max = 360.0
-	p.angular_velocity_min = -15.0
-	p.angular_velocity_max = 15.0
+	_turn(p, Burst.SMOKE)
 	p.scale_amount_min = 0.7 * SIGNAL_SIZE
 	p.scale_amount_max = 1.3 * SIGNAL_SIZE
 	p.scale_amount_curve = swell_curve(SIGNAL_BORN, false)
@@ -1075,7 +1144,7 @@ static func signal_smoke(col: Color, wind: Vector2, dark: float) -> CPUParticles
 	var m := QuadMesh.new()
 	m.size = Vector2.ONE
 	# (A player stands in it to take what came down: its sheets thin near the eye.)
-	m.material = burst_material(false, true)
+	m.material = burst_material(Burst.SMOKE, true)
 	p.mesh = m
 	p.extra_cull_margin = SIGNAL_SIZE * 1.3
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1113,10 +1182,11 @@ func _blast_flash(at: Vector3, size: float, life: float) -> void:
 
 ## The mark a blast leaves on the ground under `at` (the oldest of the pool when all are down): dark
 ## for SCORCH_TIME/2, then fading out over as long.
-func _scorch(at: Vector3) -> void:
+## Returns the ground's height there, or far below where there is none near.
+func _scorch(at: Vector3) -> float:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 1.5, 1))
 	if r.is_empty():
-		return
+		return NO_GROUND
 	var n: Vector3 = r["normal"]
 	var m := _scorches[_scorch_i]
 	_scorch_left[_scorch_i] = SCORCH_TIME
@@ -1126,6 +1196,16 @@ func _scorch(at: Vector3) -> void:
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
 	m.transparency = 0.0
 	m.visible = true
+	return (r["position"] as Vector3).y
+
+
+## Tells a burst's sheets where the ground is: they thin into it over a hand's breadth or two (a
+## sheet standing in the ground showed a straight cut along it). Each blast has materials of its own.
+const NO_GROUND := -10000.0
+static func _stand_on(p: CPUParticles3D, ground: float) -> void:
+	var mat := p.mesh.surface_get_material(0) as ShaderMaterial
+	if mat and p.mesh.get_aabb().size.x >= NEAR_FADE_FROM:
+		mat.set_shader_parameter("ground", ground)
 
 
 ## How see-through a blast mark is with `left` of its SCORCH_TIME seconds left.
@@ -1144,24 +1224,6 @@ static func _soft_texture() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - r, 0.0, 1.0), 1.5)))
 	_soft = ImageTexture.create_from_image(img)
 	return _soft
-
-
-## A puff of smoke or dust: thick through its middle, soft at a lumpy edge (each particle is
-## turned its own way: no two alike), a little mottled.
-static func _billow_texture() -> Texture2D:
-	if _billow:
-		return _billow
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var v := Vector2(x - 31.5, y - 31.5) / 31.5
-			var a := v.angle()
-			# Its edge between 0.7 and 1 of the sheet's half width.
-			var r := v.length() * (1.21 + 0.1 * sin(3.0 * a + 1.3) + 0.07 * sin(5.0 * a + 4.1) + 0.04 * sin(8.0 * a + 0.7))
-			var tone := 0.9 + 0.1 * cos(2.6 * v.x + 1.0) * cos(2.3 * v.y - 0.6)
-			img.set_pixel(x, y, Color(tone, tone, tone, 1.0 - smoothstep(0.3, 1.0, r)))
-	_billow = ImageTexture.create_from_image(img)
-	return _billow
 
 
 ## Muzzle flash at a world point (other players' rifles).
@@ -1926,9 +1988,12 @@ func _tracer(from: Vector3, to: Vector3, tracer := false, ahead := 1.5, speed :=
 ## 1 it swells as it thins (dust, mist), over 1 it shrinks (a spark burning out).
 ## (Until 2026-11-27 a blot's size did not reach the picture: every blot of a hit was one size
 ## all its life, a spray of equal discs.)
-func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: float, vmax: float, size: float, born := 0.3) -> void:
+func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: float, vmax: float, size: float, born := 0.3, what := Throw.DUST) -> void:
 	if _unseen_puffs:
 		return
+	if not _bits.is_empty() and p.mesh != _bits[what]:
+		p.mesh = _bits[what]
+	_turn(p, [Burst.DUST, Burst.GRIT, Burst.SPARK][what])
 	if p.amount != amount:
 		p.amount = amount
 	p.lifetime = life
@@ -1947,19 +2012,14 @@ func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: 
 	p.color_ramp = g
 
 
-## The hits' material: a soft blot, unshaded, turned to the eye, sized and coloured by the
-## particle.
-static func puff_material() -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	# A soft lumpy blot, not a hard square (the hits were little coloured tiles) nor a disc.
-	mat.albedo_texture = _billow_texture()
-	return mat
+## The hits' materials: a drawn billow, and a broken bit, unshaded, turned to the eye, sized and
+## coloured by the particle.
+static func puff_material() -> Material:
+	return burst_material(Burst.DUST, false)
+
+
+static func chip_material() -> Material:
+	return burst_material(Burst.GRIT, false)
 
 
 ## A hit on a body: the near spray and the mist out of the far side (a darker, thinner red: the mist
@@ -1968,15 +2028,15 @@ const BLOOD_FRONT := Color(0.5, 0.03, 0.03, 0.9)
 const BLOOD_EXIT := Color(0.42, 0.04, 0.04, 0.5)
 const BLOOD_CLOUD := Color(0.42, 0.06, 0.05, 0.28)
 ## Their blots' widths at their ends (m): the near spray's drops, the mist's, the hanging cloud's;
-## and a spark's.
+## and a spark's length.
 const BLOOD_FRONT_SIZE := 0.1
 const BLOOD_EXIT_SIZE := 0.14
 const BLOOD_CLOUD_SIZE := 0.4
 ## A round in a wall: its dust (size) and the bits it knocks out (how many, size).
-const WALL_DUST_SIZE := 0.36
-const WALL_CHIPS := 7
+const WALL_DUST_SIZE := 0.6
+const WALL_CHIPS := 9
 const CHIP_SIZE := 0.05
-const SPARK_SIZE := 0.02
+const SPARK_SIZE := 0.17
 ## Wood's hit (Surface.WOOD): a few pale splinters and a little fibre dust.
 const WOOD_SPLINTERS := 8
 const SPLINTER_SIZE := 0.055
@@ -2086,11 +2146,11 @@ func collapse_dust(at: Vector3, radius: float, height: float) -> void:
 		for n in 2:
 			var set := [
 				# The cloud rolling out along the ground, past the heap into the street.
-				_make_burst(22, 9.0, Color(0.72, 0.64, 0.54, 0.85), Color(0.7, 0.64, 0.56, 0.0), 5.0, 11.0, 9.0, 0.0, false, 1.0, 0.3),
+				_make_burst(22, 9.0, Color(0.72, 0.64, 0.54, 0.85), Color(0.7, 0.64, 0.56, 0.0), 5.0, 11.0, 9.0, 0.0, Burst.SMOKE, 1.0, 0.3),
 				# The column over it, rising slowly and drifting.
-				_make_burst(18, 11.0, Color(0.66, 0.6, 0.52, 0.8), Color(0.62, 0.58, 0.52, 0.0), 1.0, 3.5, 12.0, 0.7, false, 0.0, 0.35),
+				_make_burst(18, 11.0, Color(0.66, 0.6, 0.52, 0.8), Color(0.62, 0.58, 0.52, 0.0), 1.0, 3.5, 12.0, 0.7, Burst.SMOKE, 0.0, 0.35),
 				# Grit and small pieces falling back.
-				_make_burst(40, 2.2, Color(0.4, 0.36, 0.32, 1.0), Color(0.36, 0.32, 0.28, 0.6), 4.0, 9.0, 0.35, -9.0, false, 0.0, 1.0),
+				_make_burst(40, 2.2, Color(0.4, 0.36, 0.32, 1.0), Color(0.36, 0.32, 0.28, 0.6), 4.0, 9.0, 0.35, -9.0, Burst.GRIT, 0.0, 1.0),
 			]
 			for p: CPUParticles3D in set:
 				add_child(p)
@@ -2104,6 +2164,7 @@ func collapse_dust(at: Vector3, radius: float, height: float) -> void:
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = r * [0.8, 0.6, 0.7][k]
 		full_size(p)
+		_stand_on(p, at.y)
 		if k < 2:
 			p.gravity = Vector3(wind.x * WIND_PUSH, [0.0, 0.7][k], wind.z * WIND_PUSH)
 			var from := lit(Color(0.72, 0.64, 0.54), darkness)

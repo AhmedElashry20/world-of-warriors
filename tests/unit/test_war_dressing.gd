@@ -78,9 +78,9 @@ func test_an_airdrops_smoke_is_smoke() -> void:
 	var red := Color(0.85, 0.15, 0.1, 0.55)
 	var p := RangeFx.signal_smoke(red, Vector2(3.0, -1.0), 0.0)
 	check_eq(p.amount, RangeFx.SIGNAL_PUFFS, "its puffs")
-	var mat := (p.mesh as QuadMesh).material as StandardMaterial3D
-	check(mat.billboard_keep_scale and mat.albedo_texture != null, "soft puffs sized by the particle (they were bare squares)")
-	check_eq(mat.distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA, "thinning near the eye: a player stands in it")
+	var mat := (p.mesh as QuadMesh).material as ShaderMaterial
+	check(mat.shader == RangeFx.BURST_SHADER and mat.get_shader_parameter("sheet") == RangeFx.FX_SMOKE, "drawn billows sized by the particle (they were bare squares)")
+	check((mat.get_shader_parameter("near") as Vector2).y > 0.0, "thinning near the eye: a player stands in it")
 	check_near(p.scale_amount_curve.sample(0.0), RangeFx.SIGNAL_BORN, "born half its size: a column from the ground up", 0.001)
 	check_near(p.scale_amount_max, 1.3 * RangeFx.SIGNAL_SIZE, "its widest puff at its end", 0.001)
 	check_near(p.color_ramp.sample(0.0).a, 0.0, "clear at its birth", 0.001)

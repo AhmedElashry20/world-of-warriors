@@ -194,14 +194,17 @@ func _box(world: Node3D, size: Vector3, at: Vector3, col: Color) -> void:
 	_things.append(mi)
 
 
-func _count_material(like: BaseMaterial3D) -> StandardMaterial3D:
+func _count_material(like: Material) -> StandardMaterial3D:
 	var one := StandardMaterial3D.new()
 	one.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	one.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	one.albedo_color = Color(LAYER, LAYER, LAYER)
-	if like:
-		one.billboard_mode = like.billboard_mode
-		one.billboard_keep_scale = like.billboard_keep_scale
+	if like is BaseMaterial3D:
+		one.billboard_mode = (like as BaseMaterial3D).billboard_mode
+		one.billboard_keep_scale = (like as BaseMaterial3D).billboard_keep_scale
+	elif like is ShaderMaterial:
+		one.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		one.billboard_keep_scale = true
 	return one
 
 
@@ -239,11 +242,11 @@ func _count(save := "") -> Vector2:
 	for c: Node in _fx.get_children():
 		if c is CPUParticles3D and (c as CPUParticles3D).visible:
 			# (A sheet may be shared by several systems: turned once, turned back once.)
-			var quad := (c as CPUParticles3D).mesh as QuadMesh
+			var quad := (c as CPUParticles3D).mesh
 			if not quad in seen:
 				seen[quad] = true
-				var was := quad.material as BaseMaterial3D
-				quad.material = _count_material(was)
+				var was := quad.surface_get_material(0)
+				quad.surface_set_material(0, _count_material(was))
 				swapped.append([quad, was])
 		elif c is Node3D and (c as Node3D).visible:
 			(c as Node3D).visible = false
@@ -263,7 +266,7 @@ func _count(save := "") -> Vector2:
 		if is_instance_valid(c):
 			c.visible = true
 	for s: Array in swapped:
-		(s[0] as QuadMesh).material = s[1]
+		(s[0] as Mesh).surface_set_material(0, s[1])
 	var sum := 0.0
 	var deepest := 0.0
 	var n := 0

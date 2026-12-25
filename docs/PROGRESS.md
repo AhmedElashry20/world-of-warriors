@@ -13933,7 +13933,7 @@ random trials; it fails the same on 25b1f64).
 - `run_city_tests`: "baghdad ... goods behind the shops' glass (0.8)" fails since 25b1f64 set
   `shop_goods` to 0.75 and the check still asks for 1.0; left for its author.
 
-## 2026-12-25 — The lobby's evening (branch dev/january, not pushed)
+## 2026-12-25 — The lobby's evening (branch feat/lobby-evening-fight-effects)
 
 - The lobby stands in a yard at sunset (`scenes/main_menu/lobby/`): the sun low behind the soldier over the fort, its
   light through the dust, a fire in a barrel, the town's roofs and lit windows beyond, date palms, the
@@ -13941,3 +13941,20 @@ random trials; it fails the same on 25b1f64).
 - Cost (lobby alone, build machine, software): 721 → about 780 ms a frame, draws 89 → about 110; the squad's
   line-up 1067 → 1013 ms. No new picture or model files: shaders, one generated mesh, models already here.
 - Tests: lobby files 16/0. NOT VERIFIED on a phone.
+
+## 2026-12-25 — The fight's smoke and fire drawn (branch feat/lobby-evening-fight-effects)
+
+- A blast is a ball of fire that tears open and goes to soot inside black billows lit from above, dust
+  rolling out along the ground (thinning into it, no cut edge), tumbling stones, streaks of sparks, a
+  glare, and a burn of rays on the ground. A round throws dust and broken bits out of walls and sand,
+  sparks as streaks out of metal, splinters out of wood. Muzzle flashes of 256 px for 64. The smoke
+  grenade's cloud, the airdrop's marker, the horizon's columns and their fires use the same sheets.
+- `scenes/range/burst.gdshader`: one shader for every sheet; a puff is eaten away from its thin parts
+  instead of fading whole; a sheet that shows nothing is not drawn. `RangeFx.Burst` names the kinds.
+- The smoke grenade hides exactly as before: the sheet's thickness is `SmokeCloud.puff_thick`'s
+  (checked against the picture itself in test_smoke_cloud).
+- Fill (tools/blast_shot.gd, times the screen, at 0.03/0.1/0.3/0.8/1.5/3 s from 12 m): 0.08/0.15/0.35/
+  0.47/0.61/0.53 before, 0.06/0.17/0.44/0.70/0.76/0.57 now. New pictures: 1.4 MB in memory (ETC2).
+- NOT VERIFIED on a phone.
+- The seven sheets are kept in plain git, not LFS (`.gitattributes`): the build machine cannot reach the LFS
+  server. 0.8 MB in all.

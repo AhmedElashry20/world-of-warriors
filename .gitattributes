@@ -21,3 +21,6 @@ assets/models/**/*.bin filter=lfs diff=lfs merge=lfs -text
 # The Arab world map (tools/maps/world_merge.py, 2026-11-02): 17 MB of borders, places and roads.
 data/world/*.json filter=lfs diff=lfs merge=lfs -text
 assets/characters/nimr/*.res filter=lfs diff=lfs merge=lfs -text
+# The fight's effect sheets (7 small pictures, 0.8 MB in all, tools/textures/make_burst_sheets.py): plain git,
+# 2026-12-25, as the machine that drew them cannot reach the LFS server. Move them to LFS any time.
+assets/textures/fx/*.png -filter -diff -merge -text
