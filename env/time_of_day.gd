@@ -20,8 +20,9 @@ const NAMES: Array[String] = ["morning", "noon", "sunset", "night", "rain", "nig
 const PRESETS := {
 	"morning": {
 		"hdri": "res://assets/hdri/kloppenheim_06_puresky_2k.hdr", "sun_uv": Vector2(0.606, 0.455),
-		"sun_color": Color(1.0, 0.76, 0.52), "sun": 1.45, "sky": 1.05, "ambient": 0.55, "exposure": 0.9,
+		"sun_color": Color(1.0, 0.8, 0.56), "sun": 1.6, "sky": 1.05, "ambient": 0.55, "exposure": 0.95,
 		"fog": Color(0.78, 0.72, 0.64), "fog_density": 0.002, "scatter": 0.55, "bounce": 0.3,
+		"shade": 2.1, "shade_color": Color(0.68, 0.67, 0.74), "ground_sky": Vector3(0.7, 0.66, 0.65),
 		"sky_saturation": 0.9, "sky_haze": 0.3,
 	},
 	"noon": {
@@ -29,7 +30,7 @@ const PRESETS := {
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
 		"shade_color": Color(0.76, 0.72, 0.72),
-		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6, "day_blue": 1.0, "ground_sky": Vector3(0.8, 0.9, 1.02),
+		"sky_saturation": 0.9, "sky_haze": 0.35, "land_haze": 0.6, "day_blue": 1.0, "ground_sky": Vector3(0.93, 0.88, 0.82),
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
 	# pure sky). The noon panorama above is a South African desert with mountains on its horizon,
@@ -39,19 +40,23 @@ const PRESETS := {
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.4, "shade_sky": 0.75,
 		"shade_color": Color(0.76, 0.72, 0.72),
-		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42, "day_blue": 1.0, "ground_sky": Vector3(0.8, 0.9, 1.02),
+		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42, "day_blue": 1.0, "ground_sky": Vector3(0.93, 0.88, 0.82),
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
-		"sun_color": Color(1.0, 0.5, 0.24), "sun": 1.6, "sky": 0.85, "ambient": 0.38, "exposure": 1.0,
+		"sun_color": Color(1.0, 0.6, 0.32), "sun": 1.75, "sky": 0.85, "ambient": 0.38, "exposure": 1.05,
 		"fog": Color(0.85, 0.52, 0.32), "fog_density": 0.0025, "scatter": 0.9, "bounce": 0.22,
+		# (The low sun hardly touches the ground: it is lit by the bright sky over it. Without that it
+		# was a dark blood-red sheet under orange walls, Dec 25.)
+		"shade": 2.1, "shade_color": Color(0.64, 0.6, 0.74), "ground_sky": Vector3(0.62, 0.6, 0.74),
 		"sky_saturation": 0.9, "sky_haze": 0.35,
 	},
 	# No sun: a dim blue light from the brightest part of the night sky stands in for the moon,
 	# and exposure is raised so the night stays playable.
 	"night": {
 		"hdri": "res://assets/hdri/rogland_clear_night_2k.hdr", "sun_uv": Vector2(0.081, 0.232),
-		"sun_color": Color(0.55, 0.66, 1.0), "sun": 0.42, "sky": 0.75, "ambient": 1.8, "exposure": 1.6,
+		"sun_color": Color(0.6, 0.7, 1.0), "sun": 0.34, "sky": 0.75, "ambient": 2.9, "exposure": 1.6,
+		"ground_sky": Vector3(0.15, 0.19, 0.3),
 		"ambient_color": Color(0.26, 0.31, 0.44),
 		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1, "bounce": 0.0,
 	},
@@ -176,11 +181,12 @@ static func set_bounce(preset: String, sun: DirectionalLight3D, bounce: Directio
 	bounce.light_specular = 0.0
 
 
-## The clouds' tiling noise (hazy_sky.gdshader): made once, kept.
-static var _cloud_noise: NoiseTexture2D
+## The clouds' tiling noise (hazy_sky.gdshader): made once, kept. Made here and now, not in a thread
+## (NoiseTexture2D): a sky drawn before its noise was ready kept yellow clouds for the whole match.
+static var _cloud_noise: ImageTexture
 
 
-static func cloud_noise() -> NoiseTexture2D:
+static func cloud_noise() -> ImageTexture:
 	if _cloud_noise == null:
 		var n := FastNoiseLite.new()
 		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -188,12 +194,9 @@ static func cloud_noise() -> NoiseTexture2D:
 		n.fractal_type = FastNoiseLite.FRACTAL_FBM
 		n.fractal_octaves = 5
 		n.seed = 11
-		_cloud_noise = NoiseTexture2D.new()
-		_cloud_noise.width = 256
-		_cloud_noise.height = 256
-		_cloud_noise.seamless = true
-		_cloud_noise.generate_mipmaps = true
-		_cloud_noise.noise = n
+		var im := n.get_seamless_image(256, 256)
+		im.generate_mipmaps()
+		_cloud_noise = ImageTexture.create_from_image(im)
 	return _cloud_noise
 
 

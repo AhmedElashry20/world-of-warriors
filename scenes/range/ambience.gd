@@ -9,6 +9,14 @@ extends Node3D
 const WIND := "res://assets/audio/ambience/wind.wav"
 const CROWD := "res://assets/audio/ambience/crowd.wav"
 const TRAFFIC := "res://assets/audio/ambience/traffic.wav"
+## A district's living things (tools/audio/make_ambience.py, 2026-12-24: at night, with the crowd and
+## the traffic turned down, a city had nothing left but wind): birds by day, crickets and a far
+## dog by night, none in the rain. They fall quiet when a shot goes off close by.
+const LIFE := {
+	"birds": "res://assets/audio/ambience/birds.wav",
+	"night": "res://assets/audio/ambience/night.wav",
+	"dogs": "res://assets/audio/ambience/dogs.wav",
+}
 const CHECK_EVERY := 0.25
 ## A crowd's own level by day.
 const CROWD_DB := -4.0
@@ -38,6 +46,8 @@ var _traffic: AudioStreamPlayer
 var _traffic_db := -80.0
 var _crowds: Array[AudioStreamPlayer3D] = []
 var _check := 0.0
+## The living things playing here: LIFE's name -> its loop.
+var _life: Dictionary = {}
 
 
 func _ready() -> void:
@@ -88,6 +98,15 @@ static func is_alley(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	return false
 
 
+## The living things heard at a time of day (a TimeOfDay preset): LIFE's names.
+static func life_of(preset: String) -> Array[String]:
+	if TimeOfDay.rain_of(preset) > 0.0:
+		return []
+	if TimeOfDay.is_night(preset):
+		return ["night", "dogs"]
+	return ["birds"]
+
+
 ## The wind's loop for a wind of `speed` m/s, heard from a spot as enclosed as `enclosure`: its
 ## level (dB) and pitch (a harder wind is louder and higher).
 static func wind_mix(speed: float, enclosure: float) -> Dictionary:
@@ -98,6 +117,25 @@ func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
 	_process_timed(dt)
 	FrameCost.add("ambience", frame_t0)
+
+
+## The living things of the time it is now, in place of those there were (night falls on a match: Nightfall).
+func new_time() -> void:
+	var now := life_of(String(session.get("time_of_day")))
+	for kind: String in _life.keys():
+		if kind not in now:
+			(_life[kind] as Node).queue_free()
+			_life.erase(kind)
+	for kind in now:
+		if _life.has(kind):
+			continue
+		var l := AudioStreamPlayer.new()
+		l.stream = looped(LIFE[kind])
+		l.bus = AudioSetup.AMBIENCE
+		l.volume_db = -80.0
+		add_child(l)
+		l.play(randf() * 15.0)
+		_life[kind] = l
 
 
 func _process_timed(dt: float) -> void:
@@ -113,6 +151,7 @@ func _process_timed(dt: float) -> void:
 			_traffic.volume_db = _traffic_db
 			add_child(_traffic)
 			_traffic.play(randf() * 20.0)
+		new_time()
 		for spot: Vector3 in spots:
 			var c := AudioStreamPlayer3D.new()
 			c.stream = looped(CROWD)
@@ -141,6 +180,13 @@ func _process_timed(dt: float) -> void:
 	_wind.pitch_scale = float(wind["pitch"])
 	if _traffic:
 		_traffic.volume_db = _traffic_db - 8.0 * enclosure + AudioMix.night_db("traffic", night)
+	if not _life.is_empty():
+		var fx := session.get("_fx") as RangeFx
+		var since := Time.get_ticks_msec() / 1000.0 - fx.last_bang if fx else 1000.0
+		for kind: String in _life:
+			var l := _life[kind] as AudioStreamPlayer
+			# (Down within a quarter of a second, not cut.)
+			l.volume_db = move_toward(l.volume_db, AudioMix.life_db(kind, enclosure, since), dt * 120.0)
 	for c in _crowds:
 		c.volume_db = CROWD_DB + AudioMix.night_db("crowd", night)
 

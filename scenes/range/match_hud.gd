@@ -96,6 +96,12 @@ const ZONE_COLOR := Color(0.86, 0.42, 0.1, 0.88)
 const WANTED_COLOR := Color(0.72, 0.1, 0.08, 0.92)
 ## Case Run's banner (the case's light, amber).
 const CASE_COLOR := Color(0.62, 0.42, 0.08, 0.92)
+## The match's calls (MatchCalls), and the big ones' view.
+var _calls := MatchCalls.new()
+var _clock_color := Color.WHITE
+var _call_view: MatchCallView
+const GOOD_COLOR := Color(0.12, 0.4, 0.62, 0.92)
+const PLAIN_COLOR := Color(0.1, 0.11, 0.13, 0.88)
 var _zone_state := -1
 var _zone_clock := INF
 ## Combat operation: the card when your squad is out, over the game (place, kills, damage, time
@@ -110,7 +116,13 @@ var _run_tiles: HBoxContainer
 var _run_watch: Button
 var _run_hidden := false
 var _board_tiles: HBoxContainer
-var _board_cols: HBoxContainer
+## What the match earned (stars, level, season, the look saved for).
+var _board_rewards: MatchRewards
+var _board_cols: BoxContainer
+## The end's two halves (Dec 25): your squad on its stage with your numbers under it, and beside
+## them the two teams' lists one over the other. While playing only the lists show, side by side.
+var _end_side: VBoxContainer
+var _moment: ResultMoment
 
 
 func _ready() -> void:
@@ -206,6 +218,8 @@ func _ready() -> void:
 	add_child(_feed)
 	_kill_banner = KillBanner.make()
 	add_child(_kill_banner)
+	_call_view = MatchCallView.new()
+	add_child(_call_view)
 
 	# Behind the results: the owner's video of the end (soldiers raising their rifles on a rooftop
 	# for a win, smoke settling over a ruined street for a defeat), once, then its last picture.
@@ -249,18 +263,23 @@ func _ready() -> void:
 	# (Kept for its words, read by the tools; the tiles under it show them.)
 	_board_me.visible = false
 	box.add_child(_board_me)
-	_board_stats = UIKit.hbox(8)
-	_board_stats.alignment = BoxContainer.ALIGNMENT_CENTER
-	_board_stats.visible = false
-	box.add_child(_board_stats)
 	_board_sub = UIKit.label("", &"Body", false)
 	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
 	box.add_child(_board_sub)
 	# At the end, your team standing on a stage with their names and kills (as PUBG's end screen).
+	var body := UIKit.hbox(28)
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	_end_side = UIKit.vbox(8)
+	_end_side.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(_end_side)
 	_stage_box = UIKit.vbox(2)
 	_stage_box.visible = false
-	box.add_child(_stage_box)
+	_end_side.add_child(_stage_box)
+	_board_stats = UIKit.hbox(8)
+	_board_stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	_board_stats.visible = false
+	_end_side.add_child(_board_stats)
 	_stage_names = UIKit.hbox(0)
 	_stage_names.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stage_names.layout_direction = Control.LAYOUT_DIRECTION_LTR
@@ -268,14 +287,19 @@ func _ready() -> void:
 	_board_tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	_board_tiles.visible = false
 	box.add_child(_board_tiles)
-	var cols := UIKit.hbox(36)
+	box.add_child(body)
+	var cols := BoxContainer.new()
+	cols.add_theme_constant_override("separation", 36)
+	cols.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_board_cols = cols
-	box.add_child(cols)
+	body.add_child(cols)
 	# Each team a list of striped rows under its name and score (BoardList; part 46).
 	for team_color in [FRIEND, ENEMY]:
 		var list := BoardList.make("match.your_team" if team_color == FRIEND else "match.enemy_team", team_color)
 		cols.add_child(list)
 		_board_lists.append(list)
+	_board_rewards = MatchRewards.make()
+	box.add_child(_board_rewards)
 	# Under the teams at the end: when the next match starts, and the way out.
 	_board_next = UIKit.label("", &"Caption", false)
 	_board_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -284,6 +308,8 @@ func _ready() -> void:
 	_board_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(_board_buttons)
 	_board_buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
+	_moment = ResultMoment.new()
+	add_child(_moment)
 	_build_run_card()
 	if session.has_signal("run_card_came"):
 		session.run_card_came.connect(func(_card: Dictionary) -> void: _run_hidden = false)
@@ -334,16 +360,24 @@ func _process_timed(dt: float) -> void:
 	_theirs.text = str(theirs)
 	var secs := ceili(maxf(m.clock, 0.0))
 	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
+	if m.is_overtime():
+		var over := int(-m.clock)
+		_clock.text = "\u200e+%d:%02d" % [over / 60, over % 60]
 	# A combat operation's bars: the squad out of its size, the others out of all who are left; the
 	# other modes' out of the score to win.
 	_score = [ours, theirs, maxi(theirs, 1) if op else m.limit(), _clock.text]
 	if op:
 		_score.append(maxi(m.rules.team_size, 1))
+	# The clock in the last minute gold, its last ten seconds red and beating, overtime gold.
+	_clock_color = Color.WHITE
+	if not op and m.phase == TdmMatch.Phase.PLAYING and m.clock <= MatchCalls.LAST_MINUTE:
+		_clock_color = GOLD if m.clock > MatchCalls.LAST_SECONDS or m.is_overtime() else ENEMY.lerp(Color.WHITE, 0.5 + 0.5 * sin(m.clock * TAU))
 	var mine_stats: Array = m.stats.get(_me(), [0, 0, 0])
 	if op and m.rules.team_size > 1:
 		_left_line = Loc.fmt("match.left_squads", {"left": all_up, "squads": squads, "kills": mine_stats[0]})
 	else:
 		_left_line = Loc.fmt("match.left_kills", {"left": all_up, "kills": mine_stats[0]}) if op else ""
+	_call_out(m, op, ours, theirs, squads, dt)
 	_update_banner(dt, session.get("zone") if op and m.phase == TdmMatch.Phase.PLAYING else null)
 	_feed.offset_top = 112.0 * size.y / 720.0
 	if op:
@@ -372,8 +406,10 @@ func _process_timed(dt: float) -> void:
 				_phase.text = tr("match.zone_closing")
 			elif op:
 				_phase.text = tr("match.last_standing")
+			elif m.is_overtime():
+				_phase.text = tr({"kc": "match.overtime_tag", "dom": "match.overtime_flags", "hp": "match.overtime_zone", "cp": "match.overtime_zone"}.get(String(session.get("match_mode")), "match.overtime_kill"))
 			elif session.get("dom") != null:
-				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
+				_phase.text = Loc.fmt("match.dom_close" if m.in_stretch() else "match.dom_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "cp":
 				_phase.text = Loc.fmt("match.cp_goal", {"name": _landmark_name(), "n": m.limit()})
 			elif session.get("match_mode") == "case":
@@ -381,9 +417,11 @@ func _process_timed(dt: float) -> void:
 			elif session.get("match_mode") == "hp":
 				_phase.text = Loc.fmt("match.hp_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "kc":
-				_phase.text = Loc.fmt("match.kc_goal", {"n": m.limit()})
+				_phase.text = Loc.fmt("match.kc_goal_double" if m.worth() > 1 else "match.kc_goal", {"n": m.limit()})
+			elif m.worth() > 1:
+				_phase.text = Loc.fmt("match.first_to_double", {"n": m.limit()})
 			else:
-				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+				_phase.text = Loc.fmt("match.first_to", {"n": m.limit()})
 	var top_y := top_clear(_phase.get_minimum_size().x if _phase.visible else 0.0)
 	if not is_equal_approx(_top.offset_top, top_y):
 		_top.offset_top = top_y
@@ -466,7 +504,119 @@ func _process_timed(dt: float) -> void:
 	if show_board and _refresh <= 0.0:
 		_refresh = 0.5
 		_fill_board(m, mine)
+	if show_board:
+		_fit_board()
+	# The end's word first, the table after it.
+	if results and not _moment_done:
+		_moment_done = true
+		_play_moment(m, mine, op, card)
+	elif not results and _moment_done:
+		_moment_done = false
+		_moment.stop()
+	_board.modulate.a = _moment.table_in()
+	# (The squad's stage is a viewport's picture and does not fade with the rest: it comes with the
+	# table nearly there.)
+	if _stage:
+		_stage.visible = _board.modulate.a > 0.7
 	_markers.queue_redraw()
+
+
+## Whether this match's end has had its word (ResultMoment).
+var _moment_done := false
+
+
+func _play_moment(m: TdmMatch, mine: int, op: bool, card: Dictionary) -> void:
+	if op and not card.is_empty():
+		var first := int(card["place"]) == 1
+		var word := tr("match.victory") if first else Loc.fmt("op.place", {"place": card["place"]})
+		var line := op_title(card, m.rules.team_size) if first else Loc.fmt("op.of_squads" if m.rules.team_size > 1 else "op.of_solo", {"of": card["of"]})
+		_moment.play(word, line, ResultMoment.GOLD if first else ResultMoment.EVEN)
+		return
+	var even := m.winner == TdmMatch.DRAW
+	var won := m.winner == mine
+	var points: Array = [m.scores[mine], m.scores[1 - mine]] if m.scores.size() == 2 and mine in [0, 1] else []
+	_moment.play(tr("match.draw" if even else ("match.victory" if won else "match.defeat")), "",
+			ResultMoment.EVEN if even else (ResultMoment.GOLD if won else ResultMoment.LOST), points)
+
+
+## What the match is won by, said large as play starts (a new player saw a line of small grey words at
+## the top, and stood where they were). The war says its chapter's own rule instead (MatchCalls).
+var _aim_said := -1
+func _say_aim(m: TdmMatch, op: bool) -> void:
+	if op or m.phase != TdmMatch.Phase.PLAYING:
+		if m.phase != TdmMatch.Phase.PLAYING:
+			_aim_said = -1
+		return
+	if _aim_said == m.round:
+		return
+	_aim_said = m.round
+	var mode := String(session.get("match_mode"))
+	if mode == "story" or int(session.get("war_chapter")) > 0 or m.clock < m.rules.time_limit - 8.0:
+		return
+	_call_view.show_call(tr("mode." + mode), Loc.fmt("aim." + mode, {"n": m.limit()}))
+
+
+## What there is to call out now (MatchCalls), said: the big ones across the screen, the others in
+## the banner under the score, each with its sound; and the end's drums in or out.
+func _call_out(m: TdmMatch, op: bool, ours: int, theirs: int, squads: int, dt: float) -> void:
+	var now := {"playing": m.phase == TdmMatch.Phase.PLAYING, "round": m.round, "op": op, "clock": m.clock,
+		"mine": ours, "theirs": theirs, "limit": m.limit()}
+	if op:
+		var z: ShrinkingZone = session.get("zone")
+		# (Not before the squads are in, nor while they are still coming down.)
+		now["playing"] = now["playing"] and z != null and squads > 0 and not z.hold
+		now["squads"] = squads
+		now["mine_up"] = ours > 0
+		now["zone_wait"] = z.clock if z and z.state == ShrinkingZone.State.WAITING else -1.0
+		now["zone_phase"] = z.phase if z else 0
+	else:
+		var mode := String(session.get("match_mode"))
+		now["minute_sub"] = ("call.double_tags" if mode == "kc" else "call.double_kills") if m.double_last else ""
+		now["overtime_sub"] = {"kc": "call.golden_tag", "dom": "call.golden_flags", "hp": "call.golden_zone", "cp": "call.golden_zone", "case": "call.golden_case"}.get(mode, "call.golden_kill")
+		now["stretch"] = m.in_stretch()
+		now["stretch_sub"] = {"dom": "call.stretch_dom", "hp": "call.stretch_hp", "cp": "call.stretch_cp", "case": "call.stretch_case"}.get(mode, "")
+		var mine := maxi(m.team_of(_me()), 0)
+		var d: Domination = session.get("dom")
+		if d:
+			now["flags"] = d.flags.map(func(f: Array) -> int: return -1 if int(f[2]) < 0 else (0 if int(f[2]) == mine else 1))
+		var cr: CaseRun = session.get("case_run")
+		if cr and mode == "case":
+			now["last_run"] = cr.holds_time(m.team_of(cr.holder), m.scores)
+			var side := m.team_of(cr.holder) if cr.holder != 0 else -1
+			now["case_near"] = -1
+			if side in [0, 1] and Vector2(cr.pos.x, cr.pos.z).distance_to(cr.homes[side]) < CASE_NEAR:
+				now["case_near"] = 0 if side == mine else 1
+		var hz: Hardpoint = session.get("hardpoint")
+		var chapter := int(session.get("war_chapter"))
+		if hz and chapter > 0:
+			now["war"] = chapter
+			now["holder"] = hz.holder if hz.holder < 0 or hz.holder > 1 else (0 if hz.holder == mine else 1)
+			now["wave"] = WarRules.to_wave(m.clock)
+			if chapter in [1, 5]:
+				now["stretch_sub"] = "call.war_help"
+		if hz and mode == "hp":
+			now["zone"] = hz.index
+			now["zone_left"] = hz.clock
+	_say_aim(m, op)
+	for c: Dictionary in _calls.look(now, dt):
+		if String(c["sound"]) != "" and session.has_method("call_sound"):
+			session.call_sound(String(c["sound"]))
+		if String(c["key"]) == "":
+			continue
+		var text := Loc.fmt(String(c["key"]), c["args"])
+		if op and m.rules.team_size == 1 and TranslationServer.translate(String(c["key"]) + "_solo") != StringName(String(c["key"]) + "_solo"):
+			text = Loc.fmt(String(c["key"]) + "_solo", c["args"])
+		if int(c["tone"]) == MatchCalls.Tone.BIG:
+			var sub := String(c["sub"])
+			if op and m.rules.team_size == 1 and sub != "":
+				sub += "_solo"
+			# (What was still waiting to be said is old news now.)
+			_banner_next.clear()
+			_banner_left = 0.0
+			_call_view.show_call(text, tr(sub) if sub != "" else "")
+			continue
+		_say(text, GOOD_COLOR if int(c["tone"]) == MatchCalls.Tone.GOOD else (WANTED_COLOR if int(c["tone"]) == MatchCalls.Tone.BAD else PLAIN_COLOR))
+	_call_view.set_drums(MatchCalls.drums(now))
 
 
 ## The end's video behind the results: "win" or "lose" by the result (none for a draw), from the
@@ -763,9 +913,7 @@ func _slide_in(strip: Control) -> void:
 ## Challenges finished in this match: a gold line each in the feed, with the stars they paid.
 ## The wanted hunt's news, in the banner under the score, red.
 func _on_case(text: String) -> void:
-	_banner_text.text = "▣  " + text
-	_banner_style.bg_color = CASE_COLOR
-	_banner_left = BANNER_TIME
+	_say("▣  " + text, CASE_COLOR)
 
 
 ## Case Run's line under the score: who has the case and how far it is to bring it, or to go
@@ -788,9 +936,7 @@ func _case_line() -> String:
 
 
 func _on_bounty(text: String) -> void:
-	_banner_text.text = "◆  " + text
-	_banner_style.bg_color = WANTED_COLOR
-	_banner_left = BANNER_TIME
+	_say("◆  " + text, WANTED_COLOR)
 
 
 func _on_challenges(ids: Array) -> void:
@@ -902,7 +1048,7 @@ func _draw_score() -> void:
 	var cap := int(13 * s)
 	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75)))
 	_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
-	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE))
+	_top_later.append(_score_panel.draw_string.bind(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), _clock_color))
 	if _left_line != "":
 		var lx := at.x + 56.0 * s
 		_top_later.append(_score_panel.draw_string_outline.bind(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6)))
@@ -1171,10 +1317,35 @@ func _minimap() -> Control:
 	return _minimap_node
 
 
+## Says `text` in the banner under the score: at once, or after the one just put up has had
+## BANNER_LEAST seconds (two said together wrote over each other: "5 squads left" was never seen
+## when the circle spoke in the same moment), and not over a big call. No more than two wait.
+const BANNER_LEAST := 1.8
+## Metres from a side's home at which the case is said to be close to it.
+const CASE_NEAR := 35.0
+var _banner_next: Array = []
+func _say(text: String, color: Color) -> void:
+	if _banner_left > BANNER_TIME - BANNER_LEAST or _call_view.visible:
+		_banner_next.append([text, color])
+		if _banner_next.size() > 2:
+			_banner_next.pop_front()
+		return
+	_put(text, color)
+
+
+func _put(text: String, color: Color) -> void:
+	_banner_text.text = text
+	_banner_style.bg_color = color
+	_banner_left = BANNER_TIME
+
+
 ## The circle's banner: shown BANNER_TIME seconds when the wait before it closes passes a mark in
 ## BANNER_MARKS, and when it starts closing (zone_banner).
 func _update_banner(dt: float, z: ShrinkingZone) -> void:
 	_banner_left -= dt
+	if not _banner_next.is_empty() and _banner_left <= BANNER_TIME - BANNER_LEAST and not _call_view.visible:
+		var n: Array = _banner_next.pop_front()
+		_put(n[0], n[1])
 	if z == null:
 		_zone_state = -1
 		_zone_clock = INF
@@ -1182,9 +1353,7 @@ func _update_banner(dt: float, z: ShrinkingZone) -> void:
 		var say := zone_banner(_zone_state, z.state, _zone_clock, z.clock)
 		if not say.is_empty():
 			var t: int = say[1]
-			_banner_text.text = "⚠  " + Loc.fmt(say[0], {"t": "%d:%02d" % [t / 60, t % 60]})
-			_banner_style.bg_color = ZONE_COLOR
-			_banner_left = BANNER_TIME
+			_say("⚠  " + Loc.fmt(say[0], {"t": "%d:%02d" % [t / 60, t % 60]}), ZONE_COLOR)
 		_zone_state = z.state
 		_zone_clock = z.clock
 	_banner.visible = _banner_left > 0.0
@@ -1296,7 +1465,13 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 				_board_stats.add_child(StatTile.make("+" + Loc.num(xp_now), "match.xp_short", true))
 	_board_next.visible = at_end
 	_board_buttons.visible = at_end
-	_show_stage(m, mine, at_end)
+	var paid: Variant = session.get("last_match_shop")
+	_board_rewards.show_for(paid if at_end and paid is Dictionary and int(session.get("last_match_xp")) >= 0 else {})
+	# (The stage only beside short lists: over ten a side it pushed the way out off the screen.)
+	_show_stage(m, mine, at_end and m.rules.team_size <= STAGE_MOST)
+	_end_side.visible = _stage_box.visible or _board_stats.visible
+	_board_cols.vertical = _stage_box.visible
+	_board_cols.add_theme_constant_override("separation", 14 if _board_cols.vertical else 36)
 	if at_end:
 		_board_next.text = Loc.fmt("match.next", {"s": ceili(maxf(m.clock, 0.0))})
 	# The match's best player (by score, as everywhere on the board) and your place, at the end.
@@ -1323,12 +1498,7 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 					more.append(Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))}))
 					if int(session.get("last_match_levels")) > 0:
 						more.append(tr("match.level_up"))
-				# The store's pay: the warrior stars and the season pass's tiers (Shop).
-				var got: Variant = session.get("last_match_shop")
-				if got is Dictionary and int((got as Dictionary).get("stars", 0)) > 0:
-					more.append(Loc.fmt("shop.match_stars", {"n": int(got["stars"])}))
-					if int((got as Dictionary).get("tiers", 0)) > 0:
-						more.append(tr("shop.tier_up"))
+				# (The stars, the season and the player's level: _board_rewards.)
 				# (No empty second line when there is nothing to put on it.)
 				if not more.is_empty():
 					line += "\n" + "   ·   ".join(PackedStringArray(more))
@@ -1357,9 +1527,11 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 ## when the results come up and freed after (its 3D scene is not drawn during play).
 func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
 	var ids: Array = []
+	var top := 0
 	if at_end:
 		ids = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == mine)
 		ids.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
+		top = ids[0] if not ids.is_empty() else 0
 		ids = stage_order(ids.slice(0, 4))
 	if ids == _stage_ids and (_stage != null) == at_end:
 		return
@@ -1378,24 +1550,45 @@ func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
 	_stage.count = ids.size()
 	_stage.strip = true
 	_stage.team = mine
-	_stage.custom_minimum_size = Vector2(640, 136)
-	_stage_box.add_child(_stage)
+	_stage.custom_minimum_size = STAGE_SIZE
+	var place := Control.new()
+	place.custom_minimum_size = STAGE_SIZE
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_box.add_child(place)
+	place.add_child(_stage)
 	_stage.size = _stage.custom_minimum_size
 	_stage_box.add_child(_stage_names)
 	# Each name under its soldier: cells as wide as the gap between them on screen.
-	var cell_w := 640.0 * _stage.gap_share() if _stage.is_node_ready() else 640.0 / ids.size()
+	var cell_w := STAGE_SIZE.x * (_stage.gap_share() if _stage.is_node_ready() else 1.0 / ids.size())
 	for id: int in ids:
 		var cell := UIKit.vbox(0)
 		cell.custom_minimum_size.x = cell_w
-		var n := UIKit.label(display_name(id), &"Body", false)
+		# (The one who scored most on it is starred; your own name gold, as your row beside it.)
+		var n := UIKit.label(("★ " if id == top and int(m.stats[id][2]) > 0 else "") + display_name(id), &"Body", false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_theme_font_size_override("font_size", 19)
 		if id == _me():
-			n.add_theme_color_override("font_color", FRIEND)
+			n.add_theme_color_override("font_color", BoardList.YOU)
 		cell.add_child(n)
 		var k := UIKit.label(Loc.fmt("match.stage_kills", {"n": m.stats[id][0]}), &"Caption", false)
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(k)
 		_stage_names.add_child(cell)
+
+
+## The results' stage is shown for teams up to this size.
+const STAGE_MOST := 6
+## The stage at the end: large enough to know your squad on (it was a strip 136 high until Dec 25).
+const STAGE_SIZE := Vector2(620, 292)
+## The board drawn smaller when it is taller than the screen, so its last button is always in reach.
+func _fit_board() -> void:
+	var need := _board_panel.get_combined_minimum_size()
+	var k := 1.0
+	if need.y > 0.0 and need.x > 0.0 and size.y > 0.0:
+		# (By its width too since the squad stands beside the lists: a 4:3 tablet is narrower.)
+		k = minf(1.0, minf((size.y - 8.0) / need.y, (size.x - 16.0) / need.x))
+	_board.pivot_offset = Vector2(_board.size.x * 0.5, 0.0 if need.y > size.y - 8.0 else _board.size.y * 0.5)
+	_board.scale = Vector2(k, k)
 
 
 ## Stage order for ids best first: the best in the middle, the next either side of them (as

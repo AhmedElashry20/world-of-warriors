@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scenes/maps/night_light.gdshaderinc"
 // The ground and the streets: a Poly Haven set laid flat in world space, its repeat broken up (the
 // owner: the paving's repeat showed). The set is sampled twice, the second time turned and at
 // another scale, and a slow noise chooses between them. A second, slower noise darkens and warms
@@ -28,6 +29,11 @@ uniform vec3 stain_color : source_color = vec3(0.32, 0.29, 0.26);
 // blown into long drifts, and trodden lanes worn smooth (the owner: the paving looked one tile repeated).
 uniform float variety = 0.0;
 
+// Open desert (0 on everything else): bare sand is one flat pale sheet in the noon sun, so it is
+// given what the eye finds on real ground: stretches of darker gravel, combed ripples where the
+// wind has laid clean sand, stones, and a deeper colour than the scan has under this sun.
+uniform float desert = 0.0;
+
 // Puddles: how much of the wet ground lies under standing water, and their rings' size (m).
 uniform float puddles = 1.0;
 const float RING_CELL = 0.55;
@@ -51,6 +57,8 @@ global uniform float rain;
 global uniform sampler2D contact_map : filter_linear_mipmap, repeat_disable;
 global uniform vec4 contact_rect;
 
+// How smooth it is under the lamps by night (asphalt; 0: it mirrors nothing).
+uniform float gloss = 0.0;
 varying vec3 world_pos;
 
 // One layer of rain rings: in each RING_CELL square a drop lands at its own time and its ring
@@ -94,6 +102,32 @@ void fragment() {
 	float broad = texture(noise_tex, p / 61.0 + vec2(0.5, 0.2)).r;
 	col *= mix(0.88, 1.08, broad);
 	col = mix(col, col * vec3(1.05, 1.0, 0.92), smoothstep(0.55, 0.8, broad) * 0.6);
+
+	vec2 ripple = vec2(0.0);
+	if (desert > 0.0) {
+		col *= mix(vec3(1.0), vec3(0.84, 0.73, 0.605), desert);
+		// Gravel lies where the sand has been blown away, clean sand where it has settled.
+		float swept = texture(noise_tex, p / 29.0 + vec2(0.64, 0.38)).r;
+		float gravel = smoothstep(0.5, 0.36, swept) * desert;
+		float dune = smoothstep(0.5, 0.64, swept) * desert;
+		col = mix(col, col * vec3(0.76, 0.78, 0.82), gravel);
+		float reach = distance(world_pos, INV_VIEW_MATRIX[3].xyz);
+		float near = 1.0 - smoothstep(16.0, 42.0, reach);
+		if (near > 0.0) {
+			float fine = textureLod(noise_tex, p / 1.9 + vec2(0.31, 0.07), 0.0).r;
+			// Stones: dark ones, each with its lit upper edge, thick on the gravel.
+			float grain = textureLod(noise_tex, p / 0.62 + vec2(0.83, 0.59), 0.0).r;
+			float edge = textureLod(noise_tex, (p + vec2(0.012, 0.018)) / 0.62 + vec2(0.83, 0.59), 0.0).r;
+			float bar = mix(0.79, 0.655, gravel);
+			float stone = smoothstep(bar, bar + 0.03, grain);
+			col = mix(col, col * mix(0.5, 1.25, clamp((grain - edge) * 9.0 + 0.4, 0.0, 1.0)), stone * near);
+			// Ripples a hand apart, bending with the ground, only where the sand is clean.
+			float phase = (p.x * 0.52 + p.y * 0.86) * 34.0 + fine * 11.0;
+			float comb = dune * near * (0.35 + 0.65 * smoothstep(0.35, 0.6, fine)) * (1.0 - smoothstep(9.0, 26.0, reach));
+			col *= 1.0 + sin(phase) * 0.13 * comb;
+			ripple = vec2(0.52, 0.86) * cos(phase) * 0.35 * comb;
+		}
+	}
 
 	// Sand: in patches, and first in the low parts of the surface (its joints and hollows, which the
 	// set's own brightness gives: darker texels are lower).
@@ -169,7 +203,7 @@ void fragment() {
 	// The lightest texels held back (Beirut's open squares came out near-white at noon, Dec 14:
 	// sun and the phone's flat shade fill on top of each other). Above KNEE the colour rises at
 	// half rate, so pale stones keep their shading and the joints are untouched.
-	const float KNEE = 0.3;
+	float KNEE = mix(0.3, 0.2, max(desert, variety * 0.6));
 	float la = dot(col, vec3(0.299, 0.587, 0.114));
 	if (la > KNEE) {
 		col *= (KNEE + (la - KNEE) * 0.5) / la;
@@ -206,12 +240,19 @@ void fragment() {
 		// (Ground x, z into the map's frame: u along +x, v against +z.)
 		nt.xy += vec2(rings.x, -rings.y) * 0.45 * pool * rain * near;
 	}
+	nt.xy += vec2(ripple.x, -ripple.y);
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	// World frame of a face looking up: u along +x, the OpenGL map's green against +z.
 	vec3 n = normalize(vec3(1.0, 0.0, 0.0) * nt.x + vec3(0.0, 0.0, -1.0) * nt.y + vec3(0.0, 1.0, 0.0) * nt.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
-	EMISSION = col * ground_sky;
+	EMISSION = col * (ground_sky + night_light(world_pos, vec3(0.0)));
+	if (night_rect.z > 0.0 && gloss + wet > 0.0) {
+		// Asphalt worn smooth by the wheels, oily here and dull there; under the rain all of it.
+		float shine = max(gloss * smoothstep(0.62, 0.36, textureLod(noise_tex, p / 11.0 + vec2(0.44, 0.27), 0.0).r + (lum - 0.5) * 0.25), wet * 0.8);
+		vec3 mirror = night_mirror(world_pos, world_pos - INV_VIEW_MATRIX[3].xyz, clamp(nt.xy * 2.0, -1.0, 1.0), 1.0 - lite_surfaces);
+		EMISSION += mirror * shine * (1.0 - sand);
+	}
 	float dry_rough = clamp(mix(mix(rough, 1.0, sand), 1.0, gap) - stain * 0.25 - worn * 0.18, 0.0, 1.0);
 	ROUGHNESS = mix(mix(dry_rough, dry_rough * 0.38, soak), 0.04, pool);
 }

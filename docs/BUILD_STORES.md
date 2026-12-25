@@ -1,5 +1,18 @@
 # Store builds
 
+## An APK given out directly (the trial of Jan 20)
+
+1. `cp tools/build/android_apk.cfg export_presets.cfg` (not in git), then in the editor: the real package name, the
+   version, the launch icons and the release keystore. **Keep one keystore and one package name for good**: a phone
+   installs a newer APK over the old one, with the player's progress, only when both are the same and
+   `version/code` is higher.
+2. No Gradle here: `godot --headless --path . --export-release "Android APK" builds/wow.apk`. arm64 only.
+3. `*_2k.*` is left out (phones read the `_1k` copies: `core/mobile_res.gd`). Measured Dec 25: 739 MB of files, about
+   490 MB as a zip packs them, so an APK of about 520 MB (counted, not built: this machine has no export templates).
+4. Before giving it out: `GODOT=<engine> tools/build/check_pack.sh riyadh case` packs the same files and starts the game
+   from the pack alone. Dec 25: the opening film, Riyadh's Case Run and Cairo's team match started with no error.
+5. Players must allow "install unknown apps" for the app they open the file with; Play Protect may ask once more.
+
 ## Google Play (AAB)
 
 1. Once: the Gradle template: unpack `android_source.zip` from Godot's export templates into `android/build`, write the

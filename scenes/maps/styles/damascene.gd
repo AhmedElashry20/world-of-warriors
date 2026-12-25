@@ -34,14 +34,14 @@ static func materials(data: Dictionary) -> Dictionary:
 			# Old ochre plaster, fallen off here and there over the sandstone (Ramleh stone) under it.
 			# (Till Dec 13 the patches took a third of every wall and read as camouflage, and the
 			# plaster a strong orange: fewer patches now, the plaster a paler ochre, greyer in shade.)
-			return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.88, 0.72), "large_sandstone_blocks_01", 0.0, 0.14, Color(0.93, 0.84, 0.7), 0.8, 0.95), 0.75, 0.45),
+			return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.97, 0.88, 0.72), "large_sandstone_blocks_01", HousePaint.coat(data), 0.14, Color(0.93, 0.84, 0.7), 0.8, 0.95), 0.75, 0.45),
 				"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.98, 0.9, 0.76), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.8, 0.95), 0.75, 0.35), "ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 	# Damascus (and any other district of the style): the monuments in plain cream limestone, their
 	# ablaq only a few thin courses of warm basalt grey along the foot of their walls (paint_ablaq).
 	# (The stone was all ablaq till Dec 13, damascus_ablaq: from the roofs and the plane every
 	# mosque, dome and the city walls read as zebra stripes.) The houses' plaster has fewer bare
 	# patches than before (Dec 13: they read as camouflage) and is greyer out of the sun.
-	return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.89, 0.8), "large_sandstone_blocks_01", 0.0, 0.12, Color(0.92, 0.9, 0.86), 0.75, 0.9), 0.75, 0.45),
+	return {"wall": _aged(MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.89, 0.8), "large_sandstone_blocks_01", HousePaint.coat(data), 0.12, Color(0.92, 0.9, 0.86), 0.75, 0.9), 0.75, 0.45),
 		"stone": _aged(MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(1.0, 0.98, 0.92), "", 0.0, 0.0, Color(0.88, 0.88, 0.88), 0.6, 0.7), 0.75, 0.35),
 		"ground": "cobblestone_square", "ground_tint": GROUND_TINT, "ground_sand": GROUND_SAND}
 
@@ -340,9 +340,16 @@ static func iron_balcony(map: CityMap, st: SurfaceTool, at: Vector2, dir: Vector
 	map._face(st, base, Vector3.DOWN, o3, hw + 0.05, ho + 0.04, slab.darkened(0.3))
 	map._face(st, base + o3 * (ho + 0.04) + Vector3.UP * 0.06, o3, Vector3.UP, hw + 0.05, 0.06, slab.darkened(0.05))
 	# Two carved consoles under it, deeper at the wall.
+	# (Slim ones over the street's shops: the deep ones stood across the shops' boards.)
+	var tall := 0.09 if OwnFronts.OWN and y < 4.6 else 0.22
 	for side: float in [-0.75, 0.75]:
-		var c := base + d3 * side * hw - o3 * ho * 0.45 - Vector3.UP * 0.22
-		map._merlon(st, c, d3, o3, 0.07, 0.22, ho * 0.55, slab.darkened(0.12))
+		var c := base + d3 * side * hw - o3 * ho * 0.45 - Vector3.UP * tall
+		map._merlon(st, c, d3, o3, 0.07, tall, ho * 0.55, slab.darkened(0.12))
+	var fronts := OwnFronts.tool_of(st)
+	if fronts != null:
+		var bh := posmod(hash(Vector3i(roundi(at.x * 4.0), roundi(y * 2.0), roundi(at.y * 4.0))), 99991)
+		OwnFronts.railing(fronts, OwnFronts.Tile.RAIL_RINGS, Vector3(at.x, 0.0, at.y) + o3 * 0.03, o3, width, BALCONY_OUT - 0.03, y + 0.12, Color.WHITE, 0.0, bh)
+		return
 	var top := 0.12 + RAIL_H
 	var front := base + o3 * (ho - 0.02)
 	var iron := BEIRUT_IRON
@@ -465,6 +472,15 @@ const VAULT_HIGH := 10.0
 const VAULT_NAMES := ["Souq"]
 
 
+## Whether the street `s` is one of Damascus's covered souqs: laid in stone whatever OpenStreetMap calls it,
+## with no centre line and no palm under the iron (Dec 25).
+static func covered(map: CityMap, s: Dictionary) -> bool:
+	if String(map.data.get("city", "")) != "Damascus":
+		return false
+	var name := String(s.get("name", ""))
+	return VAULT_NAMES.any(func(n: String) -> bool: return name.contains(n))
+
+
 ## The iron vaults over Damascus's covered souqs: a bay every VAULT_BAY m along each souq street,
 ## wherever a facade stands on both sides (an open stretch, a square, a mosque's court: none), its
 ## springing on the lower of the two. Drawn only (one MultiMesh). Returns how many bays.
@@ -473,11 +489,7 @@ static func souq_vaults(map: CityMap) -> int:
 		return 0
 	var xforms: Array[Transform3D] = []
 	for s: Dictionary in map.data["streets"]:
-		var name := String(s.get("name", ""))
-		var covered := false
-		for n: String in VAULT_NAMES:
-			covered = covered or name.contains(n)
-		if not covered:
+		if not covered(map, s):
 			continue
 		var pts := CityMap._poly(s["pts"])
 		var bays: Array = []
@@ -490,17 +502,12 @@ static func souq_vaults(map: CityMap) -> int:
 			var step := seg.length() / n
 			var d := seg / seg.length()
 			for k in n:
-				bays.append(_vault_bay(map, a + d * step * (k + 0.5), d, step))
-		# (The springing evened out along the street: no step of more than a metre between bays.)
-		for k in bays.size():
-			if bays[k].is_empty():
-				continue
-			var hs: Array[float] = []
-			for j in range(maxi(0, k - 1), mini(bays.size(), k + 2)):
-				if not bays[j].is_empty():
-					hs.append(float(bays[j]["y"]))
-			hs.sort()
-			bays[k]["y"] = hs[0] + minf(1.0, hs[hs.size() - 1] - hs[0]) * 0.5
+				var p := a + d * step * (k + 0.5)
+				var bay := _vault_bay(map, p, d, step)
+				# (Without one: where it would stand, for close_vaults.)
+				bays.append(bay if not bay.is_empty() else {"none": true, "p": p, "along": d, "step": step})
+				bays[-1]["p"] = p
+		close_vaults(map, bays)
 		for bay: Dictionary in bays:
 			if bay.is_empty():
 				continue
@@ -518,6 +525,8 @@ static func souq_vaults(map: CityMap) -> int:
 					_spot(map, Vector3(at.x, 1.7, at.y), Vector3(at.x + along.x * 2.5, 7.0, at.y + along.y * 2.5))
 	if xforms.is_empty() or map.server_only:
 		return xforms.size()
+	# (The holes in the iron and the sun through them: SouqLight.)
+	map.set_meta("souq_vault_xforms", xforms)
 	var mesh := MapKit.mesh(VAULT_MODEL)
 	if mesh == null:
 		push_warning("DamasceneStyle: no %s model" % VAULT_MODEL)
@@ -533,6 +542,64 @@ static func souq_vaults(map: CityMap) -> int:
 	mmi.multimesh = mm
 	map.add_child(mmi)
 	return xforms.size()
+
+
+## The souq's roof made whole: a stretch of up to VAULT_GAP bays with no facade on one side, between two that
+## have both (a lane's mouth, a small yard), is vaulted over too, going from the one's width to the other's;
+## and the bays of a stretch share one width and height, so the iron runs on as one roof and not as hoops of
+## every size with the sky between them (Dec 25). Longer openings stay open to the sky.
+const VAULT_GAP := 6
+static func close_vaults(map: CityMap, bays: Array) -> void:
+	var last := -1
+	for k in bays.size():
+		if bays[k].has("none"):
+			continue
+		var gap := k - last - 1
+		if last >= 0 and gap > 0 and gap <= VAULT_GAP and (bays[last]["along"] as Vector2).dot(bays[k]["along"]) > 0.9:
+			var a: Dictionary = bays[last]
+			var b: Dictionary = bays[k]
+			for j in range(last + 1, k):
+				var t := float(j - last) / (gap + 1)
+				var d: Vector2 = bays[j]["along"]
+				var p: Vector2 = bays[j]["p"]
+				if map._in_building(p):
+					continue
+				var side := Vector2(-d.y, d.x)
+				var off := lerpf(a["off"], b["off"], t)
+				bays[j] = {"at": p + side * off, "p": p, "off": off, "across": side, "along": d, "step": bays[j]["step"],
+					"span": lerpf(a["span"], b["span"], t), "y": lerpf(a["y"], b["y"], t)}
+		last = k
+	# One width, one height and one line for as long as the walls allow it, then a step to the next.
+	var from := 0
+	while from < bays.size():
+		if bays[from].has("none"):
+			bays[from] = {}
+			from += 1
+			continue
+		var to := from
+		var run: Array = []
+		while to < bays.size() and not bays[to].has("none"):
+			var next: Array = run + [bays[to]]
+			if next.any(func(x: Dictionary) -> bool: return absf(float(x["span"]) - _middle(next, "span")) > VAULT_SWAY or absf(float(x["y"]) - _middle(next, "y")) > VAULT_SWAY):
+				break
+			run = next
+			to += 1
+		var span := _middle(run, "span") + 0.4
+		var y := _middle(run, "y")
+		var off := _middle(run, "off")
+		for bay: Dictionary in run:
+			bay["span"] = span
+			bay["y"] = y
+			bay["at"] = (bay["p"] as Vector2) + (bay["across"] as Vector2) * off
+		from = maxi(to, from + 1)
+
+
+## How far a bay's own width and height may be from its stretch's (m).
+const VAULT_SWAY := 2.4
+static func _middle(bays: Array, key: String) -> float:
+	var all := bays.map(func(x: Dictionary) -> float: return float(x[key]))
+	all.sort()
+	return all[all.size() / 2]
 
 
 ## One bay at `p` on a street going `d`: {"at", "across", "along", "span", "y", "step"}, or {} when a
@@ -570,7 +637,7 @@ static func _vault_bay(map: CityMap, p: Vector2, d: Vector2, step: float) -> Dic
 	if span < VAULT_MIN_SPAN or span > VAULT_MAX_SPAN:
 		return {}
 	var mid := p + side * ((d0 - d1) * 0.5)
-	return {"at": mid, "across": side, "along": d, "span": span, "step": step,
+	return {"at": mid, "off": (d0 - d1) * 0.5, "across": side, "along": d, "span": span, "step": step,
 		"y": clampf(minf(float(hits[0][1]), float(hits[1][1])), VAULT_LOW, VAULT_HIGH)}
 
 
@@ -2035,7 +2102,7 @@ static func souq_shops(map: CityMap) -> Dictionary:
 	# souq_shops.gdshader.)
 	var shop_mat := ShaderMaterial.new()
 	shop_mat.shader = SOUQ_SHOPS_SHADER
-	shop_mat.set_shader_parameter("texture_albedo", load(SOUQ_ATLAS))
+	shop_mat.set_shader_parameter("texture_albedo", OwnWares.signs_picture() if OwnWares.signs_ready() else load(SOUQ_ATLAS))
 	if CityMap._lamp_glow == null:
 		CityMap._lamp_mesh()
 	# (Triangles in all, and in all at the coarsest level: for tests and tools.)
@@ -2053,6 +2120,14 @@ static func souq_shops(map: CityMap) -> Dictionary:
 		if int(cell[5]) > 0:
 			(cell[2] as SurfaceTool).commit(mesh)
 			mats.append(CityMap._lamp_glow)
+		# (The open shops' rooms and goods: one more surface.)
+		var goods := cell[6] as OwnWares.Batch
+		if goods != null and not goods.empty():
+			var made := goods.made()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[0], [], made[1], CityMap.FALL_FORMAT)
+			lod_counts[0] += (made[0][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			lod_counts[1] += made[2]
+			mats.append(OwnWares.material(level == 0))
 		if mesh.get_surface_count() == 0:
 			continue
 		for j in mats.size():
@@ -2115,7 +2190,7 @@ static func _painted_and_signs(painted: SurfaceTool, has_painted: bool, signs: S
 		colours.append_array(a[Mesh.ARRAY_COLOR])
 		var white := PackedVector2Array()
 		white.resize(v.size())
-		white.fill(SOUQ_WHITE_UV)
+		white.fill(OwnWares.SIGN_WHITE if OwnWares.signs_ready() else SOUQ_WHITE_UV)
 		uvs.append_array(white)
 	if has_signs:
 		var a := signs.commit_to_arrays()
@@ -2150,7 +2225,7 @@ static func _shop_street(p: Vector2, segs: Array, grid: Dictionary) -> Array:
 	return best
 
 
-## The cell's [painted, signs, glass, painted count, sign count, glass count].
+## The cell's [painted, signs, glass, painted count, sign count, glass count, our own goods].
 static func _souq_cell(cells: Dictionary, at: Vector2) -> Array:
 	var key := Vector2i(floori(at.x / SOUQ_CELL), floori(at.y / SOUQ_CELL))
 	if not cells.has(key):
@@ -2161,7 +2236,7 @@ static func _souq_cell(cells: Dictionary, at: Vector2) -> Array:
 			if j < 2:
 				st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
 			row.append(st)
-		row.append_array([0, 0, 0])
+		row.append_array([0, 0, 0, OwnWares.Batch.new() if OwnWares.ready() else null])
 		cells[key] = row
 	for j in 2:
 		(cells[key][j] as SurfaceTool).set_custom(0, _souq_tag)
@@ -2206,6 +2281,21 @@ static func _souq_bay(cell: Array, at: Vector2, dir: Vector2, out: Vector2, w: f
 		if (hh / 7) % 4 == 0:
 			_box(st, base + out * 0.5 + dir * (w * 0.2), dir.rotated(0.3), 0.35, 0.25, 0.0, 0.025, SOUQ_CARDBOARD)
 			counts["goods"] = int(counts["goods"]) + 1
+	elif cell[6] != null:
+		counts["open"] = int(counts["open"]) + 1
+		# The shop: one of our own rooms seen through its front, its shutter rolled up under the lintel,
+		# and before most of the souq's what it sells.
+		var goods: OwnWares.Batch = cell[6]
+		var shop := OwnWares.souq_shop(hh)
+		var o3 := Vector3(out.x, 0.0, out.y)
+		var d3 := Vector3(dir.x, 0.0, dir.y)
+		goods.front(shop, _v3(at + out * 0.03, 0.0), d3, o3, w, top - 0.25, _souq_tag.r)
+		_strip(st, _v3(at + out * 0.03 - dir * w * 0.5, top - 0.25), _v3(at + out * 0.03 + dir * w * 0.5, top - 0.25),
+			_v3(base + dir * w * 0.5, top - 0.25), _v3(base - dir * w * 0.5, top - 0.25), Vector3.DOWN, SOUQ_BACK.lightened(0.1))
+		_face_out(st, base, dir, out, w, top - 0.25, top, paint)
+		if (hh / 13) % 10 < (7 if souq else 3):
+			if OwnWares.set_out(goods, shop, _v3(at, 0.0), d3, o3, w, 0.62, top - 0.28, hh, _souq_tag.r) > 0:
+				counts["goods"] = int(counts["goods"]) + 1
 	else:
 		counts["open"] = int(counts["open"]) + 1
 		# The shop: dark behind, its ceiling, the shutter rolled up under the lintel.
@@ -2257,7 +2347,8 @@ static func _souq_bay(cell: Array, at: Vector2, dir: Vector2, out: Vector2, w: f
 							SOUQ_GOODS[(hh / (29 + j)) % SOUQ_GOODS.size()])
 	# A sign over an open shop and over some shut ones (the shop is still there).
 	if not shut or hh % 3 == 0:
-		var pick: int = SOUQ_SIGNS[(hh / 37) % SOUQ_SIGNS.size()]
+		# (What the shop sells, shut or open.)
+		var pick: int = OwnWares.sign_of(OwnWares.souq_shop(hh), hh / 37) if OwnWares.signs_ready() else SOUQ_SIGNS[(hh / 37) % SOUQ_SIGNS.size()]
 		var room := minf(0.85, floor_h - top - 0.45)
 		if room >= 0.35:
 			_sign(cell, base + out * 0.08, dir, out, minf(w, 2.6), room, top + 0.26, pick)
@@ -2284,11 +2375,16 @@ static func _glass_shop_signs(map: CityMap, cells: Dictionary, a: Vector2, dir: 
 			continue
 		var cell := _souq_cell(cells, at)
 		if hh % 2 == 0:
-			var pick: int = SOUQ_SIGNS[(hh / 7) % SOUQ_SIGNS.size()]
+			var pick: int = OwnWares.sign_of(OwnWares.room_at(at), hh / 7) if OwnWares.signs_ready() else SOUQ_SIGNS[(hh / 7) % SOUQ_SIGNS.size()]
 			_sign(cell, at + out * 0.06, dir, out, width - 0.2, 0.56, glass_top + 0.2, pick)
 			counts["glass_signs"] = int(counts["glass_signs"]) + 1
 		# Goods out on the pavement before one shop in four on a shop street.
 		if not street.is_empty() and (hh / 11) % 4 == 0:
+			if cell[6] != null:
+				OwnWares.set_out(cell[6], OwnWares.room_at(at), _v3(at + out * 0.1, 0.0), Vector3(dir.x, 0.0, dir.y),
+					Vector3(out.x, 0.0, out.y), width, 0.6, glass_top, hh, _souq_tag.r)
+				counts["goods"] = int(counts["goods"]) + 1
+				continue
 			var st: SurfaceTool = cell[0]
 			cell[3] = int(cell[3]) + 1
 			var c := at + out * 0.45
@@ -2311,8 +2407,9 @@ static func _face_out(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, w
 static func _sign(cell: Array, c: Vector2, dir: Vector2, out: Vector2, w: float, hmax: float, y0: float, pick: int) -> void:
 	var st: SurfaceTool = cell[1]
 	cell[4] = int(cell[4]) + 1
-	var uv: Rect2 = SIGN_UV[pick]
-	var aspect := float(SIGN_ASPECT[pick])
+	var own := OwnWares.signs_ready()
+	var uv: Rect2 = OwnWares.sign_uv(pick) if own else SIGN_UV[pick]
+	var aspect := OwnWares.SIGN_ASPECT if own else float(SIGN_ASPECT[pick])
 	var sh := minf(hmax, w / aspect)
 	var sw := sh * aspect
 	# (Its writing left to right as seen from the street, looking at the wall: that one's right.)
@@ -2450,10 +2547,9 @@ static func lane_cars(map: CityMap) -> int:
 	# it in squares of two sizes, a car 5 m off was its light shape, a red box by the kerb (Amman,
 	# the tester, Dec 19). Each square is the one or the other.)
 	var corner := LANE_CAR_CELL * 0.7072
-	map._instances(CarModel.sedan_model(), sedans, CityMap.CAR_DETAIL + corner, true, 0.0, sedan_cols, LANE_CAR_CELL)
-	map._instances(CarModel.pickup_model(), pickups, CityMap.CAR_DETAIL + corner, true, 0.0, pickup_cols, LANE_CAR_CELL)
-	map._instances(CarModel.parked_mesh(), sedans, LANE_CAR_FAR + corner, true, 0.0, sedan_cols, LANE_CAR_CELL, CityMap.CAR_DETAIL + corner)
-	map._instances(CarModel.parked_pickup_mesh(), pickups, LANE_CAR_FAR + corner, true, 0.0, pickup_cols, LANE_CAR_CELL, CityMap.CAR_DETAIL + corner)
+	for set: Array in CarModel.parked_sets(sedans, sedan_cols, false, int(CarModel.CLASSICS["damascene"])) + CarModel.parked_sets(pickups, pickup_cols, true):
+		map._instances(set[0], set[2], CityMap.CAR_DETAIL + corner, true, 0.0, set[3], LANE_CAR_CELL)
+		map._instances(set[1], set[2], LANE_CAR_FAR + corner, true, 0.0, set[3], LANE_CAR_CELL, CityMap.CAR_DETAIL + corner)
 	return count
 
 
@@ -2599,7 +2695,9 @@ static func street_cover(map: CityMap) -> Dictionary:
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	var no_tints: Array[Color] = []
 	if not fruits.is_empty():
-		var mesh := MapKit.merged_mesh(String(COVER_FRUIT[0]))
+		var mesh := OwnWares.street_mesh(String(COVER_FRUIT[0]))
+		if mesh == null:
+			mesh = MapKit.merged_mesh(String(COVER_FRUIT[0]))
 		if mesh:
 			map._instances(mesh, fruits, COVER_FAR[level], level >= 1, 0.0, no_tints, COVER_CELL)
 	if not jerseys.is_empty():

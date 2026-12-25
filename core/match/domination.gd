@@ -29,7 +29,8 @@ func _init(area := Rect2(-180, -180, 360, 360)) -> void:
 
 ## Moves each flag towards whichever team alone stands at it (`at_flags[i]` = [count team 0,
 ## count team 1]); returns the points each team earned this tick (whole points, the rest kept).
-func tick(dt: float, at_flags: Array) -> PackedInt32Array:
+## `heavy`: the flag that pays double now (-1: none).
+func tick(dt: float, at_flags: Array, heavy := -1) -> PackedInt32Array:
 	for i in flags.size():
 		var n0: int = at_flags[i][0]
 		var n1: int = at_flags[i][1]
@@ -47,12 +48,38 @@ func tick(dt: float, at_flags: Array) -> PackedInt32Array:
 				f[2] = -1
 	var earned := PackedInt32Array([0, 0])
 	for t in 2:
-		for f: Array in flags:
-			if int(f[2]) == t:
-				_points[t] += POINTS_PER_SECOND * dt
+		for i in flags.size():
+			if int(flags[i][2]) == t:
+				_points[t] += POINTS_PER_SECOND * dt * (2.0 if i == heavy else 1.0)
 		earned[t] = int(floor(_points[t]))
 		_points[t] -= earned[t]
 	return earned
+
+
+## How many flags `team` holds.
+func held(team: int) -> int:
+	return flags.filter(func(f: Array) -> bool: return int(f[2]) == team).size()
+
+
+## The flag in the middle, which pays double in the last stretch, and how many flags a side must
+## hold to win: the last point waits for them, so the match is closed by taking ground.
+const MIDDLE := 1
+const TO_CLOSE := 2
+
+
+## `earned` as it counts for sides on `scores` out of `limit`: a side short of TO_CLOSE flags stops a
+## point before the end.
+func closing(earned: PackedInt32Array, scores: PackedInt32Array, limit: int) -> PackedInt32Array:
+	for t in 2:
+		if held(t) < TO_CLOSE:
+			earned[t] = clampi(earned[t], 0, maxi(limit - 1 - scores[t], 0))
+	return earned
+
+
+## Where the flags stand round `at`: along the line between the two sides' starts, `gap` apart.
+static func line(at: Vector2, side0: Vector2, side1: Vector2, gap: float) -> Array[Vector2]:
+	var dir := (side1 - side0).normalized() if side0.distance_to(side1) > 1.0 else Vector2.RIGHT
+	return [at - dir * gap, at, at + dir * gap]
 
 
 func position(i: int) -> Vector2:

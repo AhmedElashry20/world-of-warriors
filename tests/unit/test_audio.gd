@@ -70,7 +70,7 @@ func test_audio_buses() -> void:
 
 ## The ambience loops load and loop over their whole length.
 func test_ambience_loops() -> void:
-	for path: String in [Ambience.WIND, Ambience.CROWD, RainFx.SOUND]:
+	for path: String in [Ambience.WIND, Ambience.CROWD, RainFx.SOUND] + Ambience.LIFE.values():
 		var s := Ambience.looped(path) as AudioStreamWAV
 		# (It used to expect loop_end == data / 2, true only for uncompressed 16-bit data: the
 		# compressed loops played their first fifth. test_loops_cover_the_whole_file checks the end.)
@@ -93,12 +93,25 @@ func test_city_traffic() -> void:
 
 ## The ambience loops run over their whole length, set where they are imported (uncompressed).
 func test_loops_cover_the_whole_file() -> void:
-	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC, RainFx.SOUND]:
+	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC, RainFx.SOUND] + Ambience.LIFE.values():
 		var w := Ambience.looped(path) as AudioStreamWAV
 		var samples := int(round(w.get_length() * w.mix_rate))
 		# The last sample's index, inside the data: the sample count itself (as it was set at run
 		# time) is one past the end, and an Android phone's mixer crashed reading there.
 		check(w.loop_end == samples - 1 and w.loop_begin == 0, "%s loops over the whole file, its end inside the data (%d of %d samples)" % [path.get_file(), w.loop_end, samples])
+
+
+## Birds by day, crickets and a far dog by night, nothing in the rain; quiet right after a shot, back
+## later, and softer from inside a house.
+func test_living_things() -> void:
+	check_eq(Ambience.life_of("noon"), ["birds"] as Array[String], "birds at noon")
+	check_eq(Ambience.life_of("night"), ["night", "dogs"] as Array[String], "crickets and a dog at night")
+	check(Ambience.life_of("rain").is_empty() and Ambience.life_of("night_rain").is_empty(), "none in the rain")
+	var calm := AudioMix.life_db("birds", 0.0, 1000.0)
+	check(calm > -30.0 and calm < -12.0, "birds are a background (%.0f dB)" % calm)
+	check(AudioMix.life_db("birds", 0.0, 1.0) < calm - 20.0, "birds stop after a shot")
+	check(AudioMix.life_db("birds", 0.0, 15.0) > calm - 20.0 and AudioMix.life_db("birds", 0.0, 15.0) < calm, "and come back slowly")
+	check(AudioMix.life_db("birds", 1.0, 1000.0) < calm, "softer from inside")
 
 
 ## The takes of a bank and the weapons levelled by ear loudness (data/audio/trims.json): small

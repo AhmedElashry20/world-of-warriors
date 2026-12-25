@@ -25,7 +25,7 @@
 			"lines": [{"who": "story.who.hana", "say": "story.m8.l9", "after": 0},
 				{"who": "story.who.salem", "say": "story.m8.l10", "after": 25},
 				{"who": "story.who.rashid", "say": "story.m8.l11", "after": 42}]},
-		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m8.obj6",
+		{"kind": "extract", "chase": 5, "at": "extract", "radius": 6, "objective": "story.m8.obj6",
 			"lines": [{"who": "story.who.salem", "say": "story.m8.l12", "after": 0}]}
 	]
 }

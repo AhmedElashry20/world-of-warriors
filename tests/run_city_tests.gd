@@ -504,6 +504,14 @@ func _canopy_posts_ok(c: Node, name: String) -> void:
 					var b2 := Vector2(pb.x, pb.z)
 					on_points += 1 if post.distance_to(Geometry2D.get_closest_point_to_segment(post, a2, b2)) < 0.7 else 0
 	check((canopies == 0 or c.canopy_posts.size() >= 3 * canopies) and by_door == 0 and on_points == 0, "%s: %d canopies on %d posts, none before a doorway (%d) or on a bot's way (%d)" % [name, canopies, c.canopy_posts.size(), by_door, on_points])
+	var sets: Variant = c.radios
+	check(sets.places.size() >= 2, "%s: %d radios by its doors" % [name, sets.places.size()])
+	# The pigeons (Flocks): some in every city, each on clear ground, found in no time.
+	var flocks_t := Time.get_ticks_msec()
+	var flocks: Variant = c.flocks()
+	flocks_t = Time.get_ticks_msec() - flocks_t
+	var shut_in: int = flocks.places.filter(func(f: Array) -> bool: return c._in_building(f[0]) or c._in_water(f[0])).size()
+	check(flocks.places.size() >= 5 and shut_in == 0, "%s: %d flocks of pigeons, on open ground (%d not), in %d ms" % [name, flocks.places.size(), shut_in, flocks_t])
 
 
 ## Parked cars: some along the wide streets, none in a building or before a doorway, and no
@@ -597,7 +605,7 @@ func _place_names(c: Node, name: String) -> void:
 	var landmark := ""
 	var got := ""
 	for b: Dictionary in c.data["buildings"]:
-		if String(b.get("name_ar", "")) != "" and String(b["kind"]) in ["mosque", "fort"]:
+		if CityMap.arabic_or_none(String(b.get("name_ar", ""))) != "" and String(b["kind"]) in ["mosque", "fort"]:
 			var poly: PackedVector2Array = c._poly(b["poly"])
 			var tri := Geometry2D.triangulate_polygon(poly)
 			if tri.size() < 3:
@@ -610,7 +618,8 @@ func _place_names(c: Node, name: String) -> void:
 	# share expected there, not names made up.)
 	# Tripoli's old city: 8 of its lanes' 58 points near the fighting are named in the data (its
 	# zanqas mostly are not): the same.
-	var share: float = {"jeddah": 0.25, "tripoli": 0.1}.get(name, 0.4)
+	# (Names in Arabic only, Dec 25: Jeddah's are half in English, Baghdad's lanes mostly numbers, Dubai's too.)
+	var share: float = {"jeddah": 0.1, "tripoli": 0.1, "baghdad": 0.2, "dubai": 0.3}.get(name, 0.4)
 	check(tried > 0 and named >= tried * share and (landmark == "" or got == landmark), "%s: places have names under the minimap (%d of %d street points near the fighting named, e.g. \"%s\"; inside \"%s\": \"%s\")" % [name, named, tried, sample, landmark, got])
 
 

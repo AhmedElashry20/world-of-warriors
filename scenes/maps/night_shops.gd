@@ -25,7 +25,7 @@ static func fronts(data: Dictionary, city: String) -> Array:
 			roads.append([point(r.pts[j-1]),point(r.pts[j]),r.width*0.5])
 	var result := []
 	for b: Dictionary in data.buildings:
-		if b.kind not in ["house","commercial"] or b.height < 3.5:
+		if b.kind not in ["house","commercial"] or b.height < 3.5 or OwnLandmarks.which(b) != "":
 			continue
 		var poly := PackedVector2Array()
 		for pair: Array in b.poly:
@@ -93,7 +93,8 @@ func build(rows: Array, high: bool) -> void:
 			var road: Vector2 = row[2]
 			var dir := road.direction_to(mid)
 			var x := Vector3(n.y,0,-n.x)
-			var anchor := Vector3(mid.x,2.84,mid.y)+Vector3(n.x,0,n.y)*0.21
+			# (row[4]: how high it hangs where a shop's own board has its place, RiyadhCity.lift_neon.)
+			var anchor := Vector3(mid.x,row[4] if row.size() > 4 else 2.84,mid.y)+Vector3(n.x,0,n.y)*0.21
 			var width := x*3.2
 			var depth := Vector3.DOWN*0.8
 			if mode != 0:

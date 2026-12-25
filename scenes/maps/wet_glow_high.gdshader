@@ -7,6 +7,7 @@ shader_type spatial;
 // rough wet surface smears a light along the view). Added light, no shadows; it fades with distance
 // as the night's haze would, and is as strong as `strength` (how wet times night).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://scenes/maps/night_light.gdshaderinc"
 
 uniform float strength = 0.0;
 uniform float head_h = 5.72;
@@ -35,7 +36,7 @@ void vertex() {
 	float across = VERTEX.x * mix(0.9, 2.4, clamp(len / 25.0, 0.0, 1.0));
 	vec2 p = foot.xz + dir * along + side * across;
 	asphalt = p;
-	far = 1.0 - smoothstep(fade_from, fade_to, d);
+	far = (1.0 - smoothstep(fade_from, fade_to, d)) * night_lamp(foot.xz);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(p.x, foot.y + 0.035, p.y, 1.0)).xyz;
 }
 

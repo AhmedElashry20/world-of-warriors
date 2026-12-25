@@ -46,9 +46,9 @@ func test_split_and_dressed() -> void:
 	check(ArmSleeves.split(_arms().mesh) == mi.mesh, "split once for every pair of arms")
 	ArmSleeves.dress(mi, Outfits.clean({"top": "civ_blue"}))
 	check(mi.get_surface_override_material(1) is ShaderMaterial, "a civilian shirt: the sleeves in its colour")
-	check(mi.get_surface_override_material(0) == null, "the gloves as they are")
+	check((mi.get_surface_override_material(0) as BaseMaterial3D).albedo_texture == (mi.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture, "the gloves in their own map (toned, WeaponFinish)")
 	ArmSleeves.dress(mi, Outfits.clean({}))
-	check(mi.get_surface_override_material(1) == null, "the issued uniform: the map's own sleeves")
+	check((mi.get_surface_override_material(1) as BaseMaterial3D).albedo_texture == (mi.mesh.surface_get_material(1) as BaseMaterial3D).albedo_texture, "the issued uniform: the map's own sleeves")
 	mi.get_parent().free()
 
 

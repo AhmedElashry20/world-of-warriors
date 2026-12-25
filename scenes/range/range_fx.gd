@@ -707,9 +707,23 @@ func ricochet(at: Vector3, dir: Vector3, normal: Vector3) -> void:
 	p.gravity = Vector3(0, -6.0, 0)
 	_setup_puff(p, 8, 0.18, Color(1.0, 0.85, 0.5, 1.0), 5.0, 10.0, SPARK_SIZE * 1.3, 2.5)
 	_emit(p)
-	var cam := get_viewport().get_camera_3d()
-	if cam == null or cam.global_position.distance_to(at) < RICOCHET_HEARD:
+	if ear(at).distance_to(at) < RICOCHET_HEARD:
 		play_3d("ricochet_%d" % (randi() % 4 + 1), at, -5.0, 0.1)
+
+
+## A street lamp or a lantern shot out: its glass in bits, a spit of sparks, and the tinkle on the
+## ground.
+func glass_out(at: Vector3) -> void:
+	_throw_bits(at, Vector3.DOWN, 14, 0.9, Color(0.85, 0.88, 0.8), 0.6, 2.6, 0.03)
+	var p := _puffs[_puff_i]
+	_puff_i = (_puff_i + 1) % _puffs.size()
+	p.global_position = at
+	p.direction = Vector3.DOWN
+	p.spread = 80.0
+	p.gravity = Vector3(0, -7.0, 0)
+	_setup_puff(p, 14, 0.5, Color(1.0, 0.8, 0.4), 1.0, 4.5, 0.1, 0.05)
+	p.restart()
+	play_3d("glass_out", at, 2.0)
 
 
 func impact(at: Vector3, normal: Vector3, hit: Surface, pellet := 0) -> void:
@@ -845,7 +859,8 @@ func _throw_bits(at: Vector3, normal: Vector3, amount: int, life: float, col: Co
 	bits.spread = 38.0
 	_setup_puff(bits, amount, life, lit(col, darkness), vmin, vmax, size, 1.0, Throw.BITS)
 	# (Stone does not thin into the air: it is whole until it is gone.)
-	bits.color_ramp.add_point(0.8, bits.color_ramp.get_color(0))
+	if not _unseen_puffs and bits.color_ramp != null:
+		bits.color_ramp.add_point(0.8, bits.color_ramp.get_color(0))
 	bits.gravity = Vector3(0, -13.0, 0)
 	_emit(bits)
 
@@ -915,9 +930,19 @@ func flashbang(at: Vector3) -> void:
 	played["flashbang"] = played.get("flashbang", 0) + 1
 
 
-func explosion(at: Vector3) -> void:
+## Where the fight is heard from: the eye, or the door of the house the player sits in (HavenPlay; INF: the
+## eye). `at` when there is no eye.
+var ear_at := Vector3.INF
+func ear(at: Vector3) -> Vector3:
+	if ear_at != Vector3.INF:
+		return ear_at
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var d := cam.global_position.distance_to(at) if cam else 0.0
+	return cam.global_position if cam else at
+
+
+func explosion(at: Vector3) -> void:
+	var d := ear(at).distance_to(at)
+	_bang(d * 0.5)
 	if d > DISTANT_FROM:
 		_distant_shot("explosion_far", at, d, DISTANT_BLAST_REACH, 6.0, 1.0)
 	else:
@@ -1562,17 +1587,28 @@ func _play_own(v: AudioStreamPlayer, sound: String, db: float, jitter: float, pi
 	v.play()
 
 
+## When a shot or a blast last went off close by (s, the process's clock): the birds are quiet
+## after it (Ambience).
+var last_bang := -1000.0
+
+
+func _bang(distance: float) -> void:
+	if distance < AudioMix.num("life", "hush_within_m", 160.0):
+		last_bang = Time.get_ticks_msec() / 1000.0
+
+
 func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0, suppressed := false) -> void:
 	if suppressed:
 		_suppressed_shot(kind, at, own, pitch)
 		return
 	if own:
+		_bang(0.0)
 		_play_own(_own_shot, gunshot_sound(kind, 0.0), OWN_SHOT_DB, 0.04, pitch)
 		_play_own(_own_body, body_sound(kind), OWN_BODY_DB, 0.03, pitch)
 		_echo(kind, 0.0, pitch)
 		return
-	var cam := get_viewport().get_camera_3d()
-	var d := cam.global_position.distance_to(at) if cam else 0.0
+	var d := ear(at).distance_to(at)
+	_bang(d)
 	if d > DISTANT_FROM:
 		_distant_shot(gunshot_sound(kind, d), at, d, distant_reach(kind), 4.0, pitch)
 		return
@@ -1718,8 +1754,7 @@ func _suppressed_shot(kind: String, at: Vector3, own: bool, pitch: float) -> voi
 	if own:
 		play_2d(sound, suppressed_db(0.0), 0.04, pitch)
 		return
-	var cam := get_viewport().get_camera_3d()
-	var d := cam.global_position.distance_to(at) if cam else 0.0
+	var d := ear(at).distance_to(at)
 	var db := suppressed_db(d)
 	if db == -INF:
 		return
@@ -1833,22 +1868,21 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var ear := cam.global_position if cam else at
+	var here := ear(at)
 	var kind := sound.rstrip("0123456789").trim_suffix("_")
 	played[kind] = played.get(kind, 0) + 1
 	# (Past the voices' reach it would be silent and only take a voice from one heard: a far hit's
 	# thud cut a near step. Dec 18: half of a match's sounds are a far fight's.)
-	if out_of_reach(ear, at):
+	if out_of_reach(here, at):
 		played["out_of_reach"] = played.get("out_of_reach", 0) + 1
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var prio := voice_prio(sound)
-	var db := heard_db(volume_db, ear.distance_to(at), 0.0)
+	var db := heard_db(volume_db, here.distance_to(at), 0.0)
 	var states := []
 	for i in _voices3d.size():
 		var p := _voices3d[i]
-		states.append([p.playing, _voice_prio[i], heard_db(_voice_db[i], ear.distance_to(p.global_position), now - _voice_born[i]),
+		states.append([p.playing, _voice_prio[i], heard_db(_voice_db[i], here.distance_to(p.global_position), now - _voice_born[i]),
 			p.global_position.distance_to(at) < SAME_SOURCE])
 	var pick := pick_voice(states, prio, db)
 	# (A place that holds its share but whose own voices are all more important, a car crashing while
@@ -1883,8 +1917,7 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 ## wall comes muffled, so one knows it is behind the wall and not in the open): `v` goes through
 ## the Muffled bus when something solid stands between the listener and `at`, else straight to SFX.
 func _through_walls(v: AudioStreamPlayer3D, at: Vector3, sound := "") -> void:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	v.bus = AudioSetup.bus_for(sound, cam != null and occluded(get_world_3d().direct_space_state, cam.global_position, at))
+	v.bus = AudioSetup.bus_for(sound, is_inside_tree() and occluded(get_world_3d().direct_space_state, ear(at), at))
 	if v.bus == AudioSetup.MUFFLED:
 		played["muffled"] = played.get("muffled", 0) + 1
 

@@ -97,9 +97,9 @@ func build(dedicated: bool) -> void:
 
 
 func _build_terrain() -> void:
-	MapKit.build_terrain(self, HALF, height_at, server_only, MapKit.terrain_material())
+	MapKit.build_terrain(self, HALF, height_at, server_only, MapKit.desert())
 	if not server_only:
-		MapKit.apron(self, Vector2(HALF, HALF), height_at, MapKit.terrain_material())
+		MapKit.apron(self, Vector2(HALF, HALF), height_at, MapKit.desert())
 
 
 func _build_props() -> void:

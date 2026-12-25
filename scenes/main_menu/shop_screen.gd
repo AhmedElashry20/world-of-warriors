@@ -5,31 +5,37 @@ extends Control
 ## civilian clothes, military clothes, the weapon's paint; then the season pass and gold) and their
 ## cards on the right, sets over pieces, with what is chosen and its price at the bottom.
 ## Cosmetics only; gold cannot be bought yet (Billing).
+##
+## Every card shows a picture of the thing itself (ShopPictures) and its whole price. The cities'
+## side comes first: each city's look, bought with the stars play earns. A look too dear for now can
+## be made the goal: how far to it is shown here, on the challenges and after a match. Buying asks
+## once, with what will be left; nothing here counts down, runs out or is drawn by chance.
 
 const GOLD := Color("e0b35a")
-const TABS := [["civilian", "shirt", "shop.tab_civilian"], ["military", "helmet", "shop.tab_military"],
+const TABS := [["cities", "globe", "shop.tab_cities"], ["civilian", "shirt", "shop.tab_civilian"], ["military", "helmet", "shop.tab_military"],
 	["weapons", "gun", "shop.tab_weapons"], ["chutes", "chute", "shop.tab_chutes"], ["pass", "star", "shop.tab_pass"],
 	["gold", "elite", "shop.tab_gold"]]
 
 var stage: LobbyStage
-var tab := "military"
-var _coins: Label
+var tab := "cities"
+## The city whose looks are shown (the lobby's own at first).
+static var city := ""
+var _coins: VBoxContainer
 var _title: Label
 var _list: Container
 var _scroll: Control
-var _bar: HBoxContainer
-var _bar_name: Label
-var _bar_price: Label
-var _bar_btn: Button
+var _bar: VBoxContainer
+var _goal_box: VBoxContainer
+var _said := ""
 var _chosen := ""
 var _icons: Array[RoundIcon] = []
 var _note: Label
 
 
-static func make(on_stage: LobbyStage, first_tab := "military") -> ShopScreen:
+static func make(on_stage: LobbyStage, first_tab := "cities") -> ShopScreen:
 	var s := ShopScreen.new()
 	s.stage = on_stage
-	s.tab = first_tab if first_tab in Shop.SIDES or first_tab in ["pass", "gold"] else "military"
+	s.tab = first_tab if first_tab in Shop.SIDES or first_tab in ["pass", "gold"] else "cities"
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return s
 
@@ -50,12 +56,12 @@ func _ready() -> void:
 	var lcol := UIKit.vbox(12)
 	left.add_child(lcol)
 	lcol.add_child(UIKit.label("shop.title", &"Heading"))
-	_coins = UIKit.label("", &"Body", false)
+	_coins = UIKit.vbox(4)
 	lcol.add_child(_coins)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 22)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8)
 	lcol.add_child(grid)
 	for row: Array in TABS:
 		var t: String = row[0]
@@ -64,10 +70,8 @@ func _ready() -> void:
 		_icons.append(icon)
 		grid.add_child(icon)
 	lcol.add_child(UIKit.spacer())
-	var earn := UIKit.label("shop.earn", &"Caption")
-	earn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	earn.modulate.a = 0.8
-	lcol.add_child(earn)
+	_goal_box = UIKit.vbox(4)
+	lcol.add_child(_goal_box)
 	var back := UIKit.button("common.back", func() -> void: queue_free(), &"Primary")
 	back.custom_minimum_size.y = 64
 	lcol.add_child(back)
@@ -88,6 +92,8 @@ func _ready() -> void:
 	cols.add_child(right)
 	var rcol := UIKit.vbox(10)
 	right.add_child(rcol)
+	rcol.layout_direction = Control.LAYOUT_DIRECTION_LOCALE
+	lcol.layout_direction = Control.LAYOUT_DIRECTION_LOCALE
 	_title = UIKit.label("", &"Eyebrow", false)
 	rcol.add_child(_title)
 	_note = UIKit.label("", &"Caption", false)
@@ -99,18 +105,10 @@ func _ready() -> void:
 	_scroll = SettingsPanel.in_scroll(_list, 0.0)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rcol.add_child(_scroll)
-	_bar = UIKit.hbox(10)
-	_bar_name = UIKit.label("", &"Body", false)
-	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bar_name.clip_text = true
-	_bar.add_child(_bar_name)
-	_bar_price = UIKit.label("", &"Value", false)
-	_bar.add_child(_bar_price)
-	_bar_btn = UIKit.button("shop.buy", _act, &"Primary")
-	_bar_btn.custom_minimum_size = Vector2(120, 56)
-	_bar.add_child(_bar_btn)
+	_bar = UIKit.vbox(6)
 	rcol.add_child(_bar)
 	tree_exiting.connect(func() -> void:
+		ShopPictures.forget()
 		if is_instance_valid(stage):
 			stage.show_chute("")
 			stage.dress(Settings.outfit))
@@ -130,8 +128,35 @@ static func glass_panel() -> PanelContainer:
 
 
 func _show_coins() -> void:
-	_coins.text = "%s\n%s" % [Loc.fmt("shop.stars", {"n": GameState.shop_stars()}),
-		Loc.fmt("shop.gold", {"n": int(GameState.shop_state()["gold"])})]
+	for c in _coins.get_children():
+		c.queue_free()
+	_coins.add_child(RewardUI.amount(GameState.shop_stars(), &"Value"))
+	var elite := int(GameState.shop_state()["gold"])
+	if elite > 0 or Billing.available():
+		_coins.add_child(RewardUI.amount(elite, &"Body", RewardUI.STAR, false, true))
+	for c in _goal_box.get_children():
+		c.queue_free()
+	var g := GameState.shop_goal()
+	if g.is_empty():
+		var earn := RewardUI.wrapped(tr("shop.earn"), &"Caption", 3)
+		earn.modulate.a = 0.8
+		_goal_box.add_child(earn)
+	else:
+		_goal_box.add_child(goal_line(g))
+
+
+## The goal in a line: its name, a bar and how many stars of its price are held.
+static func goal_line(g: Dictionary) -> Control:
+	var item: Dictionary = Shop.catalog()["by_id"][String(g["id"])]
+	var box := UIKit.vbox(3)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(RewardUI.wrapped(Loc.fmt("shop.goal", {"look": grant_name(String(item["grant"]))}), &"Caption"))
+	box.add_child(RewardUI.bar(int(g["have"]), int(g["price"])))
+	var ready := int(g["have"]) >= int(g["price"])
+	var l := UIKit.label(TranslationServer.translate("shop.goal_ready") if ready else Loc.fmt("shop.have_of", {"have": int(g["have"]), "need": int(g["price"])}), &"Caption", false)
+	l.add_theme_color_override("font_color", RewardUI.DONE if ready else RewardUI.STAR)
+	box.add_child(l)
+	return box
 
 
 func _open(t: String) -> void:
@@ -140,6 +165,7 @@ func _open(t: String) -> void:
 		i.set_selected(i.get_meta("tab") == t)
 	_chosen = ""
 	stage.dress(Settings.outfit)
+	stage.focus = ""
 	stage.show_chute(String(Settings.outfit.get("chute", "default")) if t == "chutes" else "")
 	_show_coins()
 	for c in _list.get_children():
@@ -147,6 +173,8 @@ func _open(t: String) -> void:
 	_note.visible = false
 	_bar.visible = false
 	match t:
+		"cities":
+			_fill_cities()
 		"civilian", "military", "weapons", "chutes":
 			_title.text = tr("shop.tab_" + t)
 			_fill_items(t)
@@ -156,16 +184,75 @@ func _open(t: String) -> void:
 			_fill_gold()
 
 
+# --- The cities ----------------------------------------------------------------------------------
+
+## A city's own pattern on a chip each, then the chosen city's looks: the outfit first.
+func _fill_cities() -> void:
+	if not city in CityLooks.CITIES:
+		city = CityLooks.of_map(Settings.lobby_map)
+		if city == "":
+			city = CityLooks.CITIES[0]
+	_title.text = TranslationServer.translate(Outfits.label_key("k_" + city))
+	_note.text = tr("shop.cities_note")
+	_note.visible = true
+	var chips := GridContainer.new()
+	chips.columns = 6
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 6)
+	_list.add_child(chips)
+	for c: String in CityLooks.CITIES:
+		chips.add_child(_city_chip(c))
+	var grid := _grid()
+	for item: Dictionary in Shop.catalog()["items"]:
+		if String(item["tab"]) == "cities" and city_of(String(item["grant"])) == city:
+			grid.add_child(_card(item))
+	_list.add_child(grid)
+
+
+## The city grant `g` belongs to ("" none).
+static func city_of(g: String) -> String:
+	return CityLooks.city_of(g.substr(g.find(":") + 1))
+
+
+func _city_chip(c: String) -> Button:
+	var b := Button.new()
+	UIKit.press_feel(b, 0.95)
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(61, 58)
+	b.clip_contents = true
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var tex := CityLooks.gun_pattern("gk_" + c)
+	var on := c == city
+	b.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, b.size)
+		# (Half the tile: at this size the whole of it was a blur.)
+		b.draw_texture_rect_region(tex, r, Rect2(0, 0, 128, 128.0 * b.size.y / b.size.x), Color.WHITE if on else Color(0.72, 0.72, 0.72))
+		b.draw_rect(Rect2(0, b.size.y - 20.0, b.size.x, 20.0), Color(0.03, 0.04, 0.05, 0.82))
+		b.draw_rect(r.grow(-1.0), GOLD if on else Color(1, 1, 1, 0.18), false, 2.0 if on else 1.0)
+		b.draw_string(UITheme.font(on), Vector2(0, b.size.y - 6.0), TranslationServer.translate("city." + c), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 11, Color(1, 1, 1, 0.95)))
+	b.pressed.connect(func() -> void:
+		GameState.ui_sound("click")
+		city = c
+		_open("cities"))
+	return b
+
+
+static func _grid() -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	return grid
+
+
 # --- Outfits and pieces --------------------------------------------------------------------------
 
 func _fill_items(t: String) -> void:
 	# The civilian bodies first (whole people in their own clothes), then the whole outfits, then
 	# the pieces (the weapon's paints are all pieces).
 	for kind: String in ["body", "set", "piece"]:
-		var grid := GridContainer.new()
-		grid.columns = 3
-		grid.add_theme_constant_override("h_separation", 10)
-		grid.add_theme_constant_override("v_separation", 10)
+		var grid := _grid()
 		for item: Dictionary in Shop.catalog()["items"]:
 			if String(item["tab"]) == t and kind_of(String(item["grant"])) == kind:
 				grid.add_child(_card(item))
@@ -216,9 +303,9 @@ static func grant_name(grant: String) -> String:
 	if grant.begins_with("set:"):
 		return TranslationServer.translate("wardrobe.set_" + grant.substr(4))
 	var slot := grant.substr(0, grant.find(":"))
-	if slot in ["gun", "chute"] or kind_of(grant) == "body":
+	if (slot in ["gun", "chute"] and city_of(grant) == "") or kind_of(grant) == "body":
 		return TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1)))
-	return Loc.fmt("shop.piece", {"piece": TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1))),
+	return Loc.fmt("shop.city_piece" if city_of(grant) != "" else "shop.piece", {"piece": TranslationServer.translate(Outfits.label_key(grant.substr(grant.find(":") + 1))),
 		"slot": TranslationServer.translate("wardrobe.slot_" + slot)})
 
 
@@ -228,73 +315,169 @@ static func price_text(item: Dictionary) -> String:
 	return Loc.fmt("shop.price_gold", {"n": int(item["gold"])})
 
 
+## A card's picture: across its top, a little in from the edge.
+static func card_picture(grant: String) -> Control:
+	var pic := RewardUI.picture({"grant": grant}, 0.0)
+	pic.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	pic.offset_left = 4.0
+	pic.offset_right = -4.0
+	pic.offset_top = 4.0
+	pic.offset_bottom = 124.0
+	return pic
+
+
+## What the card says of a city's look, its city being chosen above: the outfit's name, else the
+## slot's alone.
+static func short_name(grant: String) -> String:
+	if city_of(grant) == "" or grant.begins_with("set:"):
+		return grant_name(grant)
+	return TranslationServer.translate("wardrobe.slot_" + grant.get_slice(":", 0))
+
+
 func _card(item: Dictionary) -> Button:
-	var owned := Shop.owns_item(GameState.shop_state(), item)
+	var state := GameState.shop_state()
+	var owned := Shop.owns_item(state, item)
+	var grant := String(item["grant"])
+	var id := String(item["id"])
 	var b := Button.new()
+	b.name = "Card_" + id
 	UIKit.press_feel(b, 0.97)
-	b.custom_minimum_size = Vector2(128, 148)
+	b.custom_minimum_size = Vector2(128, 180)
 	b.focus_mode = Control.FOCUS_NONE
-	var on := String(item["id"]) == _chosen
+	b.clip_contents = true
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
 	sb.set_corner_radius_all(10)
-	sb.border_color = GOLD if on else Color(1, 1, 1, 0.12)
-	sb.set_border_width_all(3 if on else 1)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, sb)
-	var cols := bands(String(item["grant"]))
-	var gold := int(item["gold"]) > 0
-	b.draw.connect(func() -> void:
-		var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 54))
-		for k in 4:
-			b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), cols[k])
-		b.draw_rect(r, GOLD if gold else Color(1, 1, 1, 0.2), false, 1.5 if gold else 1.0))
+	b.add_child(card_picture(grant))
+	# (The chosen card's ring over the picture; drawn again at each choice, the card is not made anew.)
+	var ring := Control.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(UIKit.full_rect(ring))
+	ring.draw.connect(func() -> void:
+		var on := id == _chosen
+		var rs := StyleBoxFlat.new()
+		rs.draw_center = false
+		rs.border_color = GOLD if on else Color(1, 1, 1, 0.12)
+		rs.set_border_width_all(3 if on else 1)
+		rs.set_corner_radius_all(10)
+		ring.draw_style_box(rs, Rect2(Vector2.ZERO, ring.size)))
+	b.set_meta("ring", ring)
 	var col := UIKit.vbox(0)
 	col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	col.offset_top = -80.0
-	col.offset_bottom = -6.0
-	col.offset_left = 6.0
-	col.offset_right = -6.0
+	col.offset_top = -55.0
+	col.offset_bottom = -3.0
+	col.offset_left = 4.0
+	col.offset_right = -4.0
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name_l := UIKit.label(grant_name(String(item["grant"])), &"Caption", false)
-	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# (On two lines, then cut with an ellipsis: one clipped line cut the long names mid-word, "قميص
 	# بلون رمادي الصـ", the playtest, Dec 19.)
-	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_l.max_lines_visible = 2
-	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_l.custom_minimum_size.x = 100.0
-	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_l := RewardUI.wrapped(short_name(grant), &"Caption", 2, HORIZONTAL_ALIGNMENT_CENTER)
+	name_l.add_theme_font_size_override("font_size", 13)
+	name_l.add_theme_constant_override("line_spacing", -4)
 	col.add_child(name_l)
-	var price_l := UIKit.label(tr("shop.owned") if owned else price_text(item), &"Caption", false)
-	price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	price_l.modulate = Color(0.7, 0.9, 0.7) if owned else (GOLD if gold else Color.WHITE)
-	price_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(price_l)
+	if owned:
+		var have := UIKit.label("shop.owned", &"Caption")
+		have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		have.add_theme_color_override("font_color", RewardUI.DONE)
+		have.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(have)
+	else:
+		var price := RewardUI.amount(Shop.price_now(state, item), &"Caption", RewardUI.STAR, false, int(item["gold"]) > 0)
+		price.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(price)
 	b.add_child(col)
-	var id := String(item["id"])
-	b.pressed.connect(func() -> void: _choose(id))
+	b.pressed.connect(func() -> void:
+		GameState.ui_sound("click")
+		_choose(id))
 	return b
 
 
 ## Shows item `id` on the soldier and in the bar.
 func _choose(id: String) -> void:
 	_chosen = id
+	_said = ""
 	var item: Dictionary = Shop.catalog()["by_id"][id]
 	var tried := try_on(Settings.outfit, String(item["grant"]))
 	stage.dress(tried)
-	if tab == "chutes":
-		stage.show_chute(String(tried["chute"]))
-	var owned := Shop.owns_item(GameState.shop_state(), item)
-	_bar.visible = true
-	_bar_name.text = grant_name(String(item["grant"]))
-	_bar_price.text = "" if owned else price_text(item)
-	_bar_btn.text = tr("shop.wear" if owned else "shop.buy")
-	_bar_btn.disabled = false
-	# The cards again, the chosen one ringed.
-	for c in _list.get_children():
+	var slot := String(item["grant"]).get_slice(":", 0)
+	stage.focus = slot if slot in ["top", "pants", "shoes", "head", "face", "gun"] and kind_of(String(item["grant"])) == "piece" else ""
+	if slot == "chute" or tab == "cities":
+		stage.show_chute(String(tried["chute"]) if slot == "chute" else "")
+	for b in _list.find_children("Card_*", "Button", true, false):
+		(b.get_meta("ring") as Control).queue_redraw()
+	_fill_bar()
+
+
+## The bar under the cards: the chosen look, its price and what can be done about it. `asking`:
+## the one question before it is bought.
+func _fill_bar(asking := false) -> void:
+	for c in _bar.get_children():
+		_bar.remove_child(c)
 		c.queue_free()
-	_fill_items(tab)
+	_bar.visible = _chosen != ""
+	if _chosen == "":
+		return
+	var item: Dictionary = Shop.catalog()["by_id"][_chosen]
+	var state := GameState.shop_state()
+	var look := grant_name(String(item["grant"]))
+	var elite := int(item["gold"]) > 0
+	var price := Shop.price_now(state, item)
+	var held := int(state["gold"]) if elite else GameState.shop_stars()
+	if asking:
+		_bar.add_child(RewardUI.wrapped(Loc.fmt("shop.confirm_gold" if elite else "shop.confirm", {"look": look, "n": price, "left": held - price}), &"Body", 3))
+		var yes_no := UIKit.hbox(10)
+		_bar.add_child(yes_no)
+		for row: Array in [["shop.yes_buy", _buy, &"Primary"], ["shop.not_now", _fill_bar, &"Small"]]:
+			var act: Callable = row[1]
+			var b := UIKit.button(row[0], func() -> void: act.call(), row[2])
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.y = 52
+			yes_no.add_child(b)
+		return
+	var row := UIKit.hbox(10)
+	_bar.add_child(row)
+	var words := UIKit.vbox(2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	words.add_child(RewardUI.wrapped(look, &"Body"))
+	if Shop.owns_item(state, item):
+		if _said != "":
+			words.add_child(UIKit.label(_said, &"Caption", false))
+		row.add_child(_bar_button("shop.wear", _wear, &"Primary"))
+		return
+	words.add_child(RewardUI.amount(price, &"Value", RewardUI.STAR, false, elite))
+	if price < (int(item["gold"]) if elite else int(item["stars"])):
+		words.add_child(UIKit.label("shop.set_less", &"Caption"))
+	if held >= price:
+		row.add_child(_bar_button("shop.buy", func() -> void: _fill_bar(true), &"Primary"))
+	elif elite:
+		# (Elite cannot be bought yet, Billing: said plainly instead of a button that refuses.)
+		var soon := RewardUI.wrapped(tr("shop.no_gold" if Billing.available() else "shop.elite_soon"), &"Caption", 3, HORIZONTAL_ALIGNMENT_CENTER)
+		soon.custom_minimum_size.x = 130
+		soon.size_flags_horizontal = Control.SIZE_SHRINK_END
+		row.add_child(soon)
+	else:
+		words.add_child(RewardUI.bar(held, price))
+		words.add_child(UIKit.label(Loc.fmt("shop.have_of", {"have": held, "need": price}), &"Caption", false))
+		if String(state["goal"]) == _chosen:
+			var is_goal := UIKit.label("shop.goal_on", &"Body")
+			is_goal.add_theme_color_override("font_color", RewardUI.DONE)
+			row.add_child(is_goal)
+		else:
+			row.add_child(_bar_button("shop.goal_set", func() -> void:
+				GameState.set_shop_goal(_chosen)
+				_show_coins()
+				_fill_bar(), &"Small"))
+
+
+func _bar_button(key: String, act: Callable, look: StringName) -> Button:
+	var b := UIKit.button(key, act, look)
+	b.custom_minimum_size = Vector2(130, 56)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b
 
 
 ## `o` with what `grant` unlocks put on.
@@ -306,27 +489,44 @@ static func try_on(o: Dictionary, grant: String) -> Dictionary:
 	return Outfits.clean(out)
 
 
-## The bar's button: buy the chosen item (then wear it), or wear it when it is owned.
-func _act() -> void:
-	if _chosen == "":
+## Buys the chosen look and puts it on.
+func _buy() -> void:
+	var why := GameState.shop_buy(_chosen)
+	if why != "":
+		_fill_bar()
+		_bar.add_child(UIKit.label(why, &"Error"))
 		return
+	GameState.ui_sound("confirm")
+	_wear(tr("shop.bought"))
+	# The cards again: this one owned, a set's price less by it.
+	var keep := _chosen
+	var at := _scroll_at()
+	_open(tab)
+	_choose(keep)
+	_said = tr("shop.bought")
+	_fill_bar()
+	(func() -> void: _set_scroll(at)).call_deferred()
+
+
+func _wear(said := "") -> void:
 	var item: Dictionary = Shop.catalog()["by_id"][_chosen]
-	if not Shop.owns_item(GameState.shop_state(), item):
-		var why := GameState.shop_buy(_chosen)
-		if why != "":
-			_flash(tr(why))
-			return
 	Settings.outfit = GameState.wearable_outfit(try_on(Settings.outfit, String(item["grant"])))
 	Settings.save_settings()
 	stage.dress(Settings.outfit)
 	_show_coins()
-	var keep := _chosen
-	_choose(keep)
-	_flash(tr("shop.worn"))
+	_said = said if said != "" else tr("shop.worn")
+	_fill_bar()
 
 
-func _flash(text: String) -> void:
-	_bar_price.text = text
+func _scroll_at() -> int:
+	return (_scroll as ScrollContainer).scroll_vertical if _scroll is ScrollContainer else 0
+
+
+func _set_scroll(y: int) -> void:
+	if is_inside_tree():
+		await get_tree().process_frame
+		if _scroll is ScrollContainer:
+			(_scroll as ScrollContainer).scroll_vertical = y
 
 
 # --- The season pass -----------------------------------------------------------------------------
@@ -340,39 +540,59 @@ func _fill_pass() -> void:
 	var s := GameState.shop_state()
 	var t := Shop.tier(s)
 	_title.text = tr(String(season["name"]))
-	var head := UIKit.vbox(6)
+	var head := UIKit.vbox(5)
 	_list.add_child(head)
 	head.add_child(UIKit.label(Loc.fmt("shop.pass_level", {"tier": t, "tiers": int(season["tiers"])}), &"Value", false))
 	var need := int(season["xp_per_tier"])
-	var bar := UIKit.bar(GOLD, 8.0, float(need))
-	bar.value = float(int(s["pass"]["xp"]) % need) if t < int(season["tiers"]) else float(need)
-	head.add_child(bar)
-	head.add_child(UIKit.label(Loc.fmt("shop.pass_xp", {"xp": int(s["pass"]["xp"]) % need, "need": need}), &"Caption", false))
+	var last := t >= int(season["tiers"])
+	head.add_child(RewardUI.bar(need if last else int(s["pass"]["xp"]) % need, need))
+	if not last:
+		head.add_child(UIKit.label(Loc.fmt("shop.pass_xp", {"xp": int(s["pass"]["xp"]) % need, "need": need}), &"Caption", false))
+	var open_note := RewardUI.wrapped(tr("shop.pass_open"), &"Caption")
+	open_note.modulate.a = 0.8
+	head.add_child(open_note)
 	var row := UIKit.hbox(8)
 	head.add_child(row)
-	if s["pass"]["premium"]:
-		row.add_child(UIKit.label("shop.premium_on", &"Body"))
-	else:
-		var open := UIKit.button(Loc.fmt("shop.premium", {"n": int(season["premium_gold"])}), func() -> void:
-			if GameState.shop_unlock_premium():
-				_open("pass")
-			else:
-				_note.text = tr("shop.no_gold") + " · " + tr("shop.gold_soon")
-				_note.visible = true, &"Small")
-		row.add_child(open)
 	var ready := Shop.claimable(s)
 	if ready.size() > 0:
 		row.add_child(UIKit.button(Loc.fmt("shop.claim_all", {"n": ready.size()}), func() -> void:
 			for r: Array in Shop.claimable(GameState.shop_state()):
 				GameState.shop_claim(String(r[0]), int(r[1]))
 			_open("pass"), &"Primary"))
-	# A row for every tier that pays something, the free reward beside the gold one.
+	if s["pass"]["premium"]:
+		row.add_child(UIKit.label("shop.premium_on", &"Body"))
+	elif int(s["gold"]) >= int(season["premium_gold"]):
+		row.add_child(UIKit.button(Loc.fmt("shop.premium", {"n": int(season["premium_gold"])}), func() -> void:
+			if GameState.shop_unlock_premium():
+				_open("pass"), &"Small"))
+	else:
+		var soon := RewardUI.wrapped(Loc.fmt("shop.premium", {"n": int(season["premium_gold"])}) + " · " + tr("shop.no_gold" if Billing.available() else "shop.elite_soon"), &"Caption")
+		soon.modulate.a = 0.8
+		row.add_child(soon)
+	# A row for every tier that pays something, the free reward beside the elite one; opened at the
+	# first one not taken yet.
+	var show_at: Control = null
+	var show_tier := 0
 	for tier_n in range(1, int(season["tiers"]) + 1):
 		var free: Dictionary = (season["free"] as Dictionary).get(tier_n, {})
 		var paid: Dictionary = (season["paid"] as Dictionary).get(tier_n, {})
 		if free.is_empty() and paid.is_empty():
 			continue
-		_list.add_child(_tier_row(tier_n, free, paid, t))
+		var line := _tier_row(tier_n, free, paid, t)
+		_list.add_child(line)
+		if show_at == null and (tier_n > t or Shop.why_not_claim(s, "free", tier_n) == "" or Shop.why_not_claim(s, "paid", tier_n) == ""):
+			show_at = line
+			show_tier = tier_n
+	if show_at != null and show_tier > 2 and _scroll is ScrollContainer:
+		_scroll_to(show_at)
+
+
+## Brings row `c` near the top of the list, the row before it still in sight.
+func _scroll_to(c: Control) -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if is_instance_valid(c) and is_instance_valid(_scroll):
+		(_scroll as ScrollContainer).scroll_vertical = maxi(int(c.position.y) - 60, 0)
 
 
 static func reward_text(rw: Dictionary) -> String:
@@ -384,43 +604,67 @@ static func reward_text(rw: Dictionary) -> String:
 
 
 func _tier_row(tier_n: int, free: Dictionary, paid: Dictionary, reached: int) -> Control:
-	var panel := UIKit.panel()
-	panel.modulate.a = 1.0 if tier_n <= reached else 0.62
-	var row := UIKit.hbox(10)
+	var here := tier_n <= reached
+	var panel := RewardUI.plate(Color(GOLD, 0.5) if here else Color(1, 1, 1, 0.1), 8, 10, Color(0.1, 0.11, 0.12, 0.9))
+	var row := UIKit.hbox(8)
 	panel.add_child(row)
-	var n := UIKit.label(str(tier_n), &"Value", false)
-	n.custom_minimum_size.x = 36
+	var n := UIKit.label(Loc.num(tier_n), &"Value", false)
+	n.custom_minimum_size.x = 30
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.add_theme_color_override("font_color", GOLD if here else Color(1, 1, 1, 0.55))
 	row.add_child(n)
 	for track: String in Shop.TRACKS:
-		var rw := free if track == "free" else paid
-		var cell := UIKit.vbox(2)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(cell)
-		var top := UIKit.hbox(6)
-		cell.add_child(top)
-		var tag := UIKit.label("shop.%s_track" % track, &"Caption")
-		tag.modulate = GOLD if track == "paid" else Color(1, 1, 1, 0.7)
-		tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(tag)
-		if rw.is_empty():
-			cell.add_child(UIKit.label("—", &"Caption", false))
-			continue
-		if rw.has("grant"):
-			var g := String(rw["grant"])
-			top.add_child(UIKit.button("shop.try", func() -> void: stage.dress(try_on(Settings.outfit, g)), &"Ghost"))
-		var why := Shop.why_not_claim(GameState.shop_state(), track, tier_n)
-		if why == "":
-			var t2 := track
-			top.add_child(UIKit.button("shop.claim", func() -> void:
-				GameState.shop_claim(t2, tier_n)
-				_open("pass"), &"Small"))
-		elif why == "shop.claimed":
-			top.add_child(UIKit.label(why, &"Caption"))
-		var what := UIKit.label(reward_text(rw), &"Body", false)
-		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cell.add_child(what)
+		row.add_child(_tier_cell(track, tier_n, free if track == "free" else paid))
 	return panel
+
+
+## One reward of a tier: its picture (a tap tries a look on), its name, and Take when it is ready.
+func _tier_cell(track: String, tier_n: int, rw: Dictionary) -> Control:
+	var cell := UIKit.hbox(6)
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.size_flags_stretch_ratio = 1.0
+	cell.custom_minimum_size = Vector2(170, 62)
+	if rw.is_empty():
+		return cell
+	var why := Shop.why_not_claim(GameState.shop_state(), track, tier_n)
+	var pic := RewardUI.picture(rw, 58.0)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pic.modulate = Color.WHITE if why == "" or why == "shop.claimed" else Color(0.62, 0.62, 0.62)
+	cell.add_child(pic)
+	if rw.has("grant"):
+		var g := String(rw["grant"])
+		pic.mouse_filter = Control.MOUSE_FILTER_PASS
+		pic.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and not (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				var tried := try_on(Settings.outfit, g)
+				stage.dress(tried)
+				stage.show_chute(String(tried["chute"]) if g.begins_with("chute:") else ""))
+	var col := UIKit.vbox(2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	cell.add_child(col)
+	var tag := UIKit.label("shop.%s_track" % track, &"Caption")
+	tag.add_theme_font_size_override("font_size", 12)
+	tag.add_theme_color_override("font_color", RewardUI.ELITE if track == "paid" else Color(1, 1, 1, 0.65))
+	col.add_child(tag)
+	if why == "":
+		tag.text = reward_text(rw)
+		tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tag.max_lines_visible = 2
+		var t := tier_n
+		var take := UIKit.button("shop.claim", func() -> void:
+			GameState.shop_claim(track, t)
+			_open("pass"), &"Small")
+		take.custom_minimum_size.y = 38
+		col.add_child(take)
+	else:
+		var what := RewardUI.wrapped(reward_text(rw), &"Caption", 2)
+		col.add_child(what)
+		if why == "shop.claimed":
+			tag.text = tr(why)
+			tag.add_theme_color_override("font_color", RewardUI.DONE)
+	return cell
 
 
 # --- Gold ----------------------------------------------------------------------------------------

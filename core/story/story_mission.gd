@@ -11,7 +11,8 @@ extends RefCounted
 ##   "hold"    stay within `radius` m of `at` for `seconds` while enemies come (being away pauses it)
 ##   "plant"   at `at` (within `radius` m), hold USE for `seconds` (charges, a device); what is done
 ##             stays done if let go
-##   "extract" reach `at` to end the mission (won)
+##   "extract" reach `at` to end the mission (won); with `"chase": <count>`, that many enemies come
+##             after the player from behind on the way there (half at once, half CHASE_AGAIN s on)
 ##   "search"  (Chapter 2) `count` points (the server picks them from the map's street points, spread
 ##             round `at` within `radius` m); reach each, in any order, to collect what is there
 ##             (SEARCH_REACH m). The HUD counts n/count and marks the nearest left.
@@ -44,6 +45,10 @@ const SEARCH_MAX := 12
 const UNSEEN_KINDS := ["goto", "search", "plant"]
 const LIMIT_MIN := 10.0
 const LIMIT_MAX := 900.0
+## A hold's last seconds: its waves come twice as fast (last_push). Holds shorter than this many
+## times it have none.
+const LAST_PUSH := 16.0
+const CHASE_MAX := 8
 enum State { BRIEFING, PLAYING, WON, FAILED }
 
 var id := ""
@@ -222,6 +227,8 @@ func _step_problems_ext(i: int, s: Dictionary, out: PackedStringArray) -> void:
 		var lim: Variant = s["limit"]
 		if not (lim is float or lim is int) or not is_finite(float(lim)) or float(lim) < LIMIT_MIN or float(lim) > LIMIT_MAX:
 			out.append("step %d: limit is seconds, %d to %d" % [i, int(LIMIT_MIN), int(LIMIT_MAX)])
+	if s.has("chase") and (kind != "extract" or int(s["chase"]) < 1 or int(s["chase"]) > CHASE_MAX):
+		out.append("step %d: chase is for an extract, 1 to %d" % [i, CHASE_MAX])
 	if s.has("lost") and (not s["lost"] is String or (s["lost"] as String).is_empty()):
 		out.append("step %d: lost is a text key" % i)
 	var unseen: Variant = s.get("unseen", false)
@@ -456,6 +463,16 @@ func lost_text(fallback: String) -> String:
 ## Seconds left to hold (a "hold" or "plant" step), else 0.
 func hold_left() -> float:
 	return maxf(seconds() - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
+
+
+## The end of a hold: the last attack is on.
+func last_push() -> bool:
+	return String(step().get("kind", "")) == "hold" and seconds() >= LAST_PUSH * 1.8 and hold_left() <= LAST_PUSH and hold_left() > 0.0
+
+
+## How many come after the player in the step in play.
+func chase() -> int:
+	return clampi(int(step().get("chase", 0)), 0, CHASE_MAX) if String(step().get("kind", "")) == "extract" else 0
 
 
 ## The seconds the step in play takes (a hold, a plant): its data's, times the level's `time`.

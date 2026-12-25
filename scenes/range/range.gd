@@ -60,7 +60,7 @@ const FAR_BOT := 45.0
 ## a match their fights far from every player only need to come out right, not look smooth (100
 ## bodies were 12 ms a tick on the server's machine, 9 of them the bots).
 const VERY_FAR_BOT := 140.0
-const PROTOCOL := 37
+const PROTOCOL := 41
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -274,6 +274,15 @@ const SHELL_DROP := 90.0
 const UAV_TIME := 20.0
 ## Domination: the score that wins.
 const DOM_LIMIT := 150
+## Seconds of overtime a level team match plays on for (the next kill wins).
+const TDM_OVERTIME := 90.0
+## Case Run: a run home takes most of a minute; four of five home is the match point.
+const CASE_OVERTIME := 120.0
+const CASE_STRETCH := 0.8
+## The last stretch of Domination, Hardpoint and the landmark: from two thirds of the score on.
+const STRETCH := 0.66
+## Domination in a city: the flags' distance along the line between the sides, round the landmark.
+const DOM_GAP := 80.0
 ## Hardpoint: the score that wins.
 const HP_LIMIT := 150
 ## Kill Confirmed: the score that wins, and how near a tag must be to be picked up (metres).
@@ -293,7 +302,7 @@ var _red_falls := 0
 var _fall_hits := {}
 const RED_WARN := 8.0
 const RED_SPAN := 10.0
-const KC_LIMIT := 40
+const KC_LIMIT := 25
 const TAG_REACH := 1.4
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
@@ -323,9 +332,12 @@ const TEAM_SPAWNS := {
 ## Half a second: shots are checked against where targets were up to this far in the past.
 const MAX_REWIND_TICKS := 30
 ## Practice targets: steel silhouettes with the same hitboxes as a standing player.
-const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(0, 2.5, -31)]
+const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(0, 2.5, -31),
+	Vector3(8, 0, 3.5), Vector3(-8, 0, -19), Vector3(4.5, 2.5, -29)]
 ## Bots on the range when nothing else is asked (--wow-bots=N); the town is peaceful by default.
 const RANGE_BOTS := 5
+## The training round, on the machine that runs the range (null in every match).
+var drill: DrillPlay
 ## Range: bots start and come back near the fort in the north, and patrol between the cover.
 const BOT_SPAWNS: Array[Vector3] = [Vector3(-20, 0.5, -48), Vector3(-8, 0.5, -50), Vector3(6, 0.5, -48),
 	Vector3(18, 0.5, -46), Vector3(30, 0.5, -40), Vector3(-32, 0.5, -40)]
@@ -545,11 +557,13 @@ var plane: Array = []
 ## out or wins: [damage dealt to enemies, metres on foot or wheels, seconds alive in play, last x,
 ## last z]; and how many squads the round started with.
 var _runs := {}
+## Combat operation: how many started this round (players and bots).
+var _op_lobby := 0
 var _squads_in_round := 0
 ## Client: this player's card ({place, of, kills, damage, seconds, metres}; empty until it comes).
 var my_run := {}
-## Each bot's share of the plane's path at which it jumps.
-var _bot_jump := {}
+## Combat operation: the squads' bots kept together (drop, landing, by their leader).
+var squad_play := SquadPlay.new(self)
 var _plane_node: Node3D
 var _was_in_plane := false
 ## Boarding, the view looks the way the plane flies and a little down, as PUBG's start.
@@ -701,7 +715,7 @@ func _ready() -> void:
 	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
 	if is_server_only():
 		Engine.max_fps = server_frame_cap(Engine.physics_ticks_per_second, cfg.server_frame_cap_ratio, GameState.cli.get("server-fps", ""))
-	var t := String(GameState.cli.get("time", time_of_day))
+	var t := String(GameState.cli.get("time", GameState.net_launch.get("time", time_of_day)))
 	if t in TimeOfDay.NAMES:
 		time_of_day = t
 	var mm := String(GameState.cli.get("match", GameState.net_launch.get("match", match_mode)))
@@ -734,6 +748,7 @@ func _ready() -> void:
 			app_pause = AppPause.new()
 			app_pause.session = self
 			add_child(app_pause)
+			ProblemReport.playing({"map": map_name, "match": match_mode, "mode": mode})
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -912,6 +927,12 @@ func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 		_fx.play_ui(sound, volume_db)
 
 
+## A match's call (MatchCalls): on a voice of the world's 2D ones, so a hit marker does not cut it.
+func call_sound(sound: String) -> void:
+	if _fx:
+		_fx.play_2d(sound, -5.0)
+
+
 ## A city district takes seconds to build (Cairo: about 6 s on this Mac): the same screen as the
 ## loading before it (LoadingView: the city's picture and the thin line, on from where it was), up
 ## before the build starts. Nothing on a dedicated server or without a UI.
@@ -1011,6 +1032,15 @@ func _warm_materials(cam: Camera3D) -> void:
 	if map is CityMap:
 		(map as CityMap)._props_index()
 	var looks := warm_looks(map)
+	# A match the night will fall on (Nightfall): its lamps, neon and night sky too, built here.
+	var night_to_come: bool = nightfall.may() and not nightfall.turned
+	if night_to_come:
+		(map as CityMap).set_night(true)
+		Grade._city_sky(_env, true)
+		var seen := {}
+		for look: Dictionary in looks:
+			seen[_look_key(look)] = true
+		looks.append_array(warm_looks(map).filter(func(look: Dictionary) -> bool: return not seen.has(_look_key(look))))
 	# And the townsfolk's (their clothes' shader met first in a street, 1.2 s on a Jeddah walk),
 	# drawn unskinned: the phone's renderer skins in a pass of its own, so a body's look is its
 	# material's alone.
@@ -1032,6 +1062,10 @@ func _warm_materials(cam: Camera3D) -> void:
 			soldiers.append(players[id])
 			break
 	looks = merge_looks(looks, soldiers)
+	# And a gun in a city's pattern (GunPaint): another player may come in with one mid-match.
+	if local_player and is_instance_valid(local_player) and local_player.get("_soldier"):
+		var body: Node = local_player.get("_soldier")
+		looks.append_array(GunPaint.warm_looks([body.get("_rifle"), body.get("_pistol")]))
 	if looks.is_empty():
 		return
 	var rig := Node3D.new()
@@ -1087,6 +1121,9 @@ func _warm_materials(cam: Camera3D) -> void:
 			await RenderingServer.frame_post_draw
 		at += n
 	rig.queue_free()
+	if night_to_come:
+		(map as CityMap).set_night(false)
+		Grade._city_sky(_env, false)
 	if glow:
 		glow.queue_free()
 	print("[range:%s] warmed %d looks in %d ms" % [mode, looks.size(), Time.get_ticks_msec() - t0])
@@ -1242,6 +1279,11 @@ func _start_server() -> void:
 		return
 	if bot_count < 0:
 		bot_count = int(GameState.cli.get("bots", RANGE_BOTS if map_name == "range" else 0)) if ui_enabled else 0
+		# Training: a round with an end (steel, then the raid), not bots about for ever.
+		# (--wow-bots=N asks for the old free range.)
+		if map_name == "range" and ui_enabled and match_mode == "ffa" and not GameState.cli.has("bots"):
+			drill = DrillPlay.new(self)
+			bot_count = 0
 	for i in bot_count:
 		_add_bot(-(i + 1))
 	_set_status("range.connected")
@@ -1347,7 +1389,7 @@ func _deal_start_places() -> void:
 			continue
 		var at := SpawnDeal.place_for(pts, next[side], placed[side], _spawn_room)
 		(placed[side] as Array).append(at)
-		(players[id] as NetPlayer).respawn(at)
+		(players[id] as NetPlayer).respawn(war_fight.start(id, at) if war_fight else at)
 		next[side] += 1
 		if match_mode == "op":
 			(players[id] as NetPlayer).loadout.strip_primary()
@@ -1379,6 +1421,13 @@ func _team_spawn(team: int) -> Vector3:
 		points = points.duplicate()
 		points.shuffle()
 		points.resize(TEAM_SPAWN_TRIES)
+	# (The case lying where a new one does counts as a zone.)
+	var goal_at := hardpoint.position() if hardpoint else (case_run.start if case_run else Vector2.INF)
+	var to_zone := goal_at != Vector2.INF and tdm != null and tdm.phase == TdmMatch.Phase.PLAYING \
+			and team in [0, 1] and tdm.scores[team] - tdm.scores[1 - team] < tdm.limit() * TdmMatch.BEHIND
+	if to_zone and map is CityMap and (tdm.scores[1 - team] - tdm.scores[team] >= tdm.limit() * TdmMatch.BEHIND
+			or zone_starts.worse_off(goal_at, points, _team_points(1 - team))):
+		points = points + zone_starts.close_to(goal_at, (map as CityMap).waypoints)
 	var best: Vector3 = points[0]
 	var best_score := -INF
 	for pt: Vector3 in points:
@@ -1390,6 +1439,9 @@ func _team_spawn(team: int) -> Vector3:
 			taken = taken or (p.alive and d < SPAWN_ROOM)
 			if p.alive and tdm and tdm.team_of(id) != team:
 				nearest = minf(nearest, d)
+		# (Hardpoint, Landmark, Case Run: the shortest walk back to the zone, for a side not well ahead.)
+		if to_zone:
+			nearest = zone_starts.score(goal_at, pt, nearest)
 		var score := nearest - (1000.0 if taken else 0.0) + randf() * 0.5
 		if score > best_score:
 			best = pt
@@ -1412,11 +1464,45 @@ func _team_points(team: int) -> Array:
 	# 220 m apart.)
 	# (Hardpoint too: from the districts' ends one side reached the first point long before the other
 	# and held it, Cairo 122 to 0, the tester, Dec 19.)
-	if match_mode in ["cp", "case", "tdm", "kc", "hp"] and map is CityMap:
+	if match_mode in ["cp", "case", "tdm", "kc", "hp", "dom"] and map is CityMap:
 		var near: Array = _cp_spawns()[side]
 		if near.size() >= 3:
 			points = near
 	return points
+
+
+## The bots' ways round where the match is fought, walked once a map, WAYS_USEC of it a tick (from
+## the warm-up on).
+const WAYS_REACH := 420.0
+const WAYS_USEC := 1500
+func _clear_ways() -> void:
+	var graph: AStar3D = (map as CityMap)._open_graph
+	if graph == null:
+		return
+	if _ways == null or _ways.graph != graph:
+		var skip: Array[RID] = []
+		for vid: int in vehicles:
+			skip.append((vehicles[vid] as Vehicle).get_rid())
+		for id: int in players:
+			skip.append((players[id] as NetPlayer).get_rid())
+		var centre: Vector2 = landmark().get("pos", fight_area().get_center())
+		_ways = ClearWays.new(graph, get_world_3d().direct_space_state, centre, WAYS_REACH, skip)
+	_ways.step(WAYS_USEC)
+
+
+## A bot's way from where it stands, begun round whatever is parked or standing in front of it.
+func _bot_way(from: Vector3, to: Vector3) -> Array:
+	var way := (map as CityMap).route_open(from, to)
+	return _ways.start(from, way, (map as CityMap).route_open.bind(to)) if _ways else way
+
+
+## The middle (X/Z) of where `team` starts.
+func _side_middle(team: int) -> Vector2:
+	var pts: Array = _team_points(team)
+	var c := Vector2.ZERO
+	for q: Vector3 in pts:
+		c += Vector2(q.x, q.z)
+	return c / maxf(pts.size(), 1.0)
 
 
 ## The control point's spawns: the landmark's own (CityMap.landmark_sides: as long a walk to it on
@@ -2030,6 +2116,255 @@ func _hunted_here(ids: PackedInt32Array, at: PackedVector3Array) -> void:
 		hunted_marks[ids[i]] = [at[i], now]
 
 
+# --- The city's light in your hand (docs/IDEAS.md 8) -----------------------------------------
+
+## The city's lamps and quarters by night (CityLights, on the map), or null: by day, in the desert, in a
+## mode whose rules switch it off, with --wow-no-lights.
+func city_lights() -> CityLights:
+	if not map is CityMap or not (map as CityMap).night or GameState.cli.has("no-lights") or (tdm and not tdm.rules.lights):
+		return null
+	return (map as CityMap).lights
+
+
+## Someone who has just fired is seen by his own flash (server: the tick of each one's last shot).
+const FLASH_SEEN := 1.2
+var _fired_at := {}
+func lit_share(p: NetPlayer) -> float:
+	var l := city_lights()
+	if l == null:
+		return 1.0
+	if _tick - int(_fired_at.get(p.peer_id, -100000)) < FLASH_SEEN * Engine.physics_ticks_per_second:
+		return AiSenses.light_sight(1.0)
+	return AiSenses.light_sight(l.light_at(p.global_position))
+
+
+## Server: a round from `from` along `dir` that flew `dist`: the lamp it went through goes out.
+func _lights_hit(from: Vector3, dir: Vector3, dist: float) -> void:
+	if radios():
+		var set_hit := radios().hit(from, dir, dist)
+		if set_hit >= 0:
+			_break_radios(PackedInt32Array([set_hit]))
+	var l := city_lights()
+	if l == null:
+		return
+	var i := l.hit(from, dir, dist)
+	if i >= 0:
+		_put_out(PackedInt32Array([i]))
+
+
+func _put_out(which: PackedInt32Array) -> void:
+	_rpc_lights_out.rpc(which)
+	_rpc_lights_out(which)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_lights_out(which: PackedInt32Array) -> void:
+	if not map is CityMap or (map as CityMap).lights == null:
+		return
+	var city := map as CityMap
+	for i in which:
+		if i < 0 or i >= city.lights.broken.size() or city.lights.broken[i]:
+			continue
+		city.lights.broken[i] = 1
+		city.show_light(i)
+		if _fx and not is_server_only():
+			_fx.glass_out(city.lights.spots[i])
+	city.repaint_lights(which)
+
+
+## Server: `p` at a power box: his quarter goes dark, or is lit again.
+func _server_use_power(p: NetPlayer) -> bool:
+	var l := city_lights()
+	var q := l.box_near(p.global_position) if l else -1
+	if q < 0:
+		return false
+	_set_power(q, not l.power[q], p.peer_id)
+	return true
+
+
+func _set_power(q: int, on: bool, by: int) -> void:
+	_rpc_power.rpc(q, on, by)
+	_rpc_power(q, on, by)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_power(q: int, on: bool, by: int) -> void:
+	if not map is CityMap or (map as CityMap).lights == null or q < 0 or q > 3:
+		return
+	var city := map as CityMap
+	city.lights.set_power(q, on)
+	city.show_lights()
+	if is_server_only():
+		return
+	var box: Array = city.lights.boxes[q]
+	if _fx and not box.is_empty():
+		_fx.play_3d("power_on" if on else "power_off", box[0], 6.0, 0.0)
+	if _hud:
+		var place := tr("lights.quarter_%d" % q)
+		if by == 0 and nightfall.t >= 0.0 and nightfall.t < Nightfall.NIGHT:
+			# (The lamps coming on at dusk, one quarter after another: said once, Nightfall.)
+			pass
+		elif by == 0:
+			_hud.message(Loc.fmt("lights.back", {"place": place}))
+		else:
+			_hud.message(Loc.fmt("lights.on_by" if on else "lights.off_by", {"name": _hud._name_of(by), "place": place}), "" if on else "warn")
+
+
+## The whole of it: a new match, or one who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_lights(state: Array) -> void:
+	if map is CityMap and (map as CityMap).lights and state.size() == 2:
+		(map as CityMap).lights.from_array(state)
+		(map as CityMap).show_lights()
+
+
+func _lights_step(dt: float) -> void:
+	var l := city_lights()
+	if l:
+		for q in l.tick(dt):
+			_set_power(q, true, 0)
+
+
+## Server: a new match starts with every lamp whole.
+func _lights_restore() -> void:
+	var l := city_lights()
+	if l and not l.is_whole():
+		var whole := [PackedInt32Array(), 0]
+		_rpc_lights.rpc(whole)
+		_rpc_lights(whole)
+
+
+## The power box the local player could use: {"on"} (empty: none in reach).
+func power_in_reach() -> Dictionary:
+	var l := city_lights()
+	if l == null or local_player == null or not local_player.alive:
+		return {}
+	var q := l.box_near(local_player.global_position)
+	return {} if q < 0 else {"on": l.power[q]}
+
+
+# --- The one under protection (docs/IDEAS.md 9) ------------------------------------------------
+
+## The houses that take a wounded player in (Havens, on the map; HavenPlay the session's side), or null:
+## in the desert, in a story, in a mode whose rules switch it off, with --wow-no-havens.
+var haven_play := HavenPlay.new(self)
+func havens() -> Havens:
+	if not map is CityMap or story or GameState.cli.has("no-havens") or (tdm and not tdm.rules.havens):
+		return null
+	var h := (map as CityMap).havens
+	return null if h.houses.is_empty() else h
+
+
+## The prints in the sand (Trail; docs/IDEAS.md 10; --wow-no-trails), and who reads them.
+var trail_play := TrailPlay.new(self)
+
+
+## The pigeons that whoever runs into them puts up (Flocks; docs/IDEAS.md 11; --wow-no-flocks).
+var flock_play := FlockPlay.new(self)
+
+
+## The radios by the doors (Radios; --wow-no-radios), or null off the cities.
+func radios() -> Radios:
+	return (map as CityMap).radios if map is CityMap and not GameState.cli.has("no-radios") else null
+
+
+## Server: these radios are shot to pieces.
+func _break_radios(which: PackedInt32Array) -> void:
+	if which.is_empty():
+		return
+	var now := radios().broken.duplicate()
+	for i in which:
+		now[i] = 1
+	_rpc_radios.rpc(now)
+	_rpc_radios(now)
+
+
+## Which are broken now: after a shot, at a new match, or for one who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_radios(broken: PackedByteArray) -> void:
+	var r := radios()
+	if r == null or broken.size() != r.broken.size():
+		return
+	var was := r.broken
+	r.broken = broken
+	var view := (map as CityMap).radio_view
+	for i in broken.size():
+		if was[i] == broken[i]:
+			continue
+		if view:
+			view.show_set(i)
+		if broken[i] and _fx and not is_server_only():
+			_fx.glass_out(r.places[i][0])
+
+
+## Whether radio `i` has its power: by night its quarter's.
+func _radio_live(i: int) -> bool:
+	var l := city_lights()
+	var at: Vector3 = radios().places[i][0]
+	return l == null or l.power[l.quarter_of(Vector2(at.x, at.z))]
+
+
+## Server: these flocks go up, for everyone.
+func tell_flocks(which: PackedInt32Array) -> void:
+	_rpc_flocks.rpc(which)
+	_rpc_flocks(which)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_flocks(which: PackedInt32Array) -> void:
+	flock_play.told(which)
+
+
+## Server: something happened at house `i`: "knock", "in" (taken in; its lantern goes out) or "out" (by
+## door `d`), to `id`.
+func tell_haven(what: String, i: int, d: int, id: int) -> void:
+	_rpc_haven.rpc(what, i, d, id)
+	_rpc_haven(what, i, d, id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_haven(what: String, i: int, d: int, id: int) -> void:
+	var h := havens()
+	if h == null or i < 0 or i >= h.houses.size() or d < 0 or d > 1:
+		return
+	var me := local_player != null and local_player.peer_id == id
+	var at := h.step_of(i, d, 0.2)
+	if what == "in":
+		h.used[i] = 1
+		(map as CityMap).show_haven(i)
+	if me:
+		haven_play.told(what, i)
+	if is_server_only():
+		return
+	if _fx:
+		_fx.play_3d("knock" if what == "knock" else "haven_door", Vector3(at.x, 1.3, at.y), 7.0 if what == "knock" else 0.0)
+	if me and _hud and what == "in":
+		_hud.message(tr("haven.welcome"), "good")
+
+
+## All of them: a new match, or one who has just joined.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_havens(used: PackedByteArray) -> void:
+	var h := havens()
+	if h == null or used.size() != h.used.size():
+		return
+	h.restore()
+	h.used = used
+	haven_play.clear()
+	(map as CityMap).show_havens()
+
+
+## Server: a new match starts with every lantern lit.
+func _havens_restore() -> void:
+	haven_play.clear()
+	var h := havens()
+	if h and not h.is_whole():
+		var none := PackedByteArray()
+		none.resize(h.used.size())
+		_rpc_havens.rpc(none)
+		_rpc_havens(none)
+
+
 # --- The haboob (docs/IDEAS.md 2) ---------------------------------------------------------
 
 ## Server and clients: the haboob on its way or here (HaboobSim), or null.
@@ -2249,15 +2584,14 @@ const HUNT_MISS := 12.0
 const HUNT_NEAR := 40.0
 const HUNT_NEAR_EVERY := 3.0
 ## The nearest living enemy of bot `id` (INF: none).
-## Kill Confirmed: the tags lying within TAG_RUN of `at`, worth running over (to confirm or deny).
-const TAG_RUN := 30.0
-func _tags_near(at: Vector3) -> PackedVector3Array:
-	var tags := PackedVector3Array()
-	for pid: int in _pickups:
-		var tk: int = _pickups[pid]["kind"]
-		if (tk == KIND_TAG0 or tk == KIND_TAG1) and (_pickups[pid]["pos"] as Vector3).distance_to(at) < TAG_RUN:
-			tags.append(_pickups[pid]["pos"])
-	return tags
+## Kill Confirmed: who runs for which tag.
+var tag_run := TagRun.new(self)
+var flag_run := FlagRun.new(self)
+var zone_starts := ZoneStarts.new()
+## Server: a chapter of the war's own (null: no chapter).
+var war_fight: WarFight
+## The bots' ways of this map being walked and mended.
+var _ways: ClearWays
 
 
 ## How far off a hunt is sent: none within HUNT_NEAR, up to HUNT_MISS each way from twice that.
@@ -2292,6 +2626,9 @@ func _run_bots(dt: float) -> void:
 		# The streets, and the places inside the open houses (a bot may go and hold one).
 		patrol = (map as CityMap).bot_patrol()
 		route = (map as CityMap).route_open
+		if not _bots.is_empty():
+			_clear_ways()
+			route = _bot_way
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		if smoke_between(from, to):
 			return false
@@ -2321,6 +2658,14 @@ func _run_bots(dt: float) -> void:
 	var bots_night := TimeOfDay.is_night(time_of_day)
 	var bots_air := AiSenses.rain_sight(TimeOfDay.rain_of(time_of_day), cfg)
 	var bots_hearing := AiSenses.rain_hearing(TimeOfDay.rain_of(time_of_day), cfg)
+	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING:
+		tag_run.step()
+	if dom and tdm and tdm.phase == TdmMatch.Phase.PLAYING:
+		flag_run.step()
+	if war_chapter > 0 and tdm:
+		if war_fight == null:
+			war_fight = WarFight.new(self, war_chapter)
+		war_fight.step()
 	var stride := far_bot_stride(_phone_cpu(), "bots_half" in Settings.perf_off)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
@@ -2328,6 +2673,7 @@ func _run_bots(dt: float) -> void:
 		brain.night = bots_night
 		brain.sight_scale = bots_air
 		brain.hear_scale = bots_hearing
+		brain.lit = lit_share if bots_night and city_lights() else Callable()
 		# In a haboob's dust: SIGHT_IN metres of sight, the world's sounds a share of their range.
 		if haboob:
 			var d := haboob.density_at(brain.body.global_position, haboob.t)
@@ -2339,10 +2685,10 @@ func _run_bots(dt: float) -> void:
 		# squad's radio would say), within HUNT_MISS of it. Patrolling their half of a 900 m city at
 		# a walk, a team match in Cairo went 300 s with one kill, the two sides 400 to 530 m apart
 		# (the playtest, Dec 19).
-		# (Kill Confirmed: not while a tag lies near to run over: sent after the enemy every 3 s, the
-		# bots ran past them, Cairo 0 to 0 after 2,000 points of damage, the tester, Dec 19.)
+		# (Kill Confirmed: not while running for a tag: sent after the enemy every 3 s, the bots ran
+		# past them, Cairo 0 to 0 after 2,000 points of damage, the tester, Dec 19.)
 		if tdm and match_mode in HUNT_MODES and tdm.phase == TdmMatch.Phase.PLAYING and brain.state != BotBrain.State.COMBAT \
-				and brain.target == null and not (match_mode == "kc" and not _tags_near(brain.body.global_position).is_empty()) \
+				and brain.target == null and not (match_mode == "kc" and tag_run.goal(id) != Vector3.INF) \
 				and _tick >= int(brain.body.get_meta("hunt_at", posmod(id * 7, int(HUNT_EVERY * Engine.physics_ticks_per_second)))):
 			var hunt := _nearest_enemy(id, brain.body.global_position)
 			var d := brain.body.global_position.distance_to(hunt) if hunt != Vector3.INF else INF
@@ -2395,45 +2741,17 @@ func _run_bots(dt: float) -> void:
 			ps.last_done = kept.seq
 			continue
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
-		# Kill Confirmed: tags lying within 30 m are worth running over (to confirm or to deny).
-		if match_mode == "kc":
-			var tags := _tags_near(brain.body.global_position)
-			if not tags.is_empty() and not brain.target:
-				bot_patrol = tags
-				# (Straight from a hunt to the tag: the hunt's place was where it was going.)
-				if brain.state == BotBrain.State.INVESTIGATE:
-					brain._set_state(BotBrain.State.PATROL)
-		# Domination: go for the flags the team does not hold (all of them once it holds all).
+		# Domination: the flag it was sent to (FlagRun), under fire too.
 		var dom_objective := Vector3.INF
 		if dom:
-			var goals := PackedVector3Array()
-			for i in 3:
-				if int(dom.flags[i][2]) != tdm.team_of(id):
-					goals.append(Vector3(dom.flags[i][0], 0.1, dom.flags[i][1]))
-			if goals.is_empty():
-				for i in 3:
-					goals.append(Vector3(dom.flags[i][0], 0.1, dom.flags[i][1]))
-			# At a flag the team does not hold yet: stay on it until it is taken.
-			var bp := Vector2(brain.body.global_position.x, brain.body.global_position.z)
-			for i in 3:
-				if int(dom.flags[i][2]) != tdm.team_of(id) and bp.distance_to(dom.position(i)) < Domination.RADIUS:
-					goals = PackedVector3Array([Vector3(dom.flags[i][0], 0.1, dom.flags[i][1])])
-					# (Dropping a way to somewhere else it was still following.)
-					if brain._goal.distance_to(goals[0]) > 1.0:
-						brain._route = []
-						brain._goal = goals[0]
-			bot_patrol = goals
-			# The flag to push for under fire: the nearest one the team does not hold.
-			var near := INF
-			for i in 3:
-				if int(dom.flags[i][2]) != tdm.team_of(id):
-					var fp := Vector3(dom.flags[i][0], 0.1, dom.flags[i][1])
-					var fd := fp.distance_to(brain.body.global_position)
-					if fd < near:
-						near = fd
-						dom_objective = fp
+			dom_objective = flag_run.goal(id)
 			if dom_objective != Vector3.INF:
 				brain.objective_radius = Domination.RADIUS
+				bot_patrol = PackedVector3Array([dom_objective])
+				if brain._goal.distance_to(dom_objective) > 1.0:
+					brain._route = []
+					brain._goal = dom_objective
+					brain._wait = 0.0
 		# Hardpoint: everyone heads for the zone and stays in it, fighting on the way.
 		brain.objective = dom_objective
 		if bots_objective != Vector3.INF:
@@ -2441,11 +2759,23 @@ func _run_bots(dt: float) -> void:
 			brain.objective_radius = 6.0
 		if story and story.mission and story.mission.state == StoryMission.State.PLAYING:
 			bot_patrol = story.steer(id, brain)
+		# Kill Confirmed: the tag this one runs for (TagRun), under fire too.
+		if match_mode == "kc":
+			var tag := tag_run.goal(id)
+			if tag != Vector3.INF:
+				brain.objective = tag
+				brain.objective_radius = 1.2
+				bot_patrol = PackedVector3Array([tag])
+				if brain._goal.distance_to(tag) > 1.0:
+					brain._route = []
+					brain._goal = tag
+					brain._wait = 0.0
 		if case_run and tdm.phase == TdmMatch.Phase.PLAYING:
 			var cgoal := _case_goal(id, brain.body)
 			if cgoal != Vector3.INF:
 				brain.objective = cgoal
-				brain.objective_radius = 1.5
+				# (At a place to lie in wait or to cut a carrier off it stands and fights.)
+				brain.objective_radius = 1.5 if case_run.holder == id or cgoal == case_run.pos else 9.0
 				bot_patrol = PackedVector3Array([cgoal])
 				if brain._goal.distance_to(cgoal) > 4.0:
 					brain._route = []
@@ -2455,10 +2785,25 @@ func _run_bots(dt: float) -> void:
 			var goal := Vector3(hpos.x, 0.1, hpos.y)
 			brain.objective = goal
 			brain.objective_radius = Hardpoint.RADIUS
+			brain.post = war_fight.post(id) if war_fight else Vector3.INF
+			if brain.post != Vector3.INF:
+				brain.objective = Vector3.INF
+				goal = brain.post
 			bot_patrol = PackedVector3Array([goal])
 			if brain._goal.distance_to(goal) > 1.0:
 				brain._route = []
 				brain._goal = goal
+		# A combat operation: a bot at ease keeps by its squad's leader (its player, else its first
+		# bot up), near enough to fight beside them and to pick them up.
+		if match_mode == "op" and brain.body.alive and not brain.body.knocked and not brain.target \
+				and not brain.body.in_plane and not brain.body.freefall and not brain.body.chute and zone:
+			var by := squad_play.keep_by(id, brain.body)
+			if by != Vector3.INF:
+				var off := brain.body.global_position.distance_to(by)
+				bot_patrol = PackedVector3Array([by])
+				if off > SquadPlay.KEEP and brain.state == BotBrain.State.PATROL and brain._goal.distance_to(by) > SquadPlay.NEAR:
+					brain._route = []
+					brain._wait = 0.0
 		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
 		# picks one up when it passes over it.
 		# A teammate knocked down nearby and nobody to fight: go to them (standing next to them
@@ -2486,6 +2831,23 @@ func _run_bots(dt: float) -> void:
 				var flat := Vector3(wear.x - brain.body.global_position.x, 0.0, wear.z - brain.body.global_position.z)
 				brain._route = [wear + flat.normalized() * (BotBrain.PATROL_THERE + 0.4) if flat.length() > 0.01 else wear]
 				brain._goal = wear
+		trail_play.bot_reads(id, brain)
+		# Hurt, with nothing to bind itself with, and no one in sight: to a house that takes it in.
+		var roof := haven_play.bot_goal(brain) if brain.body.alive else Vector3.INF
+		if roof != Vector3.INF:
+			bot_patrol = PackedVector3Array([roof])
+			if brain._goal.distance_to(roof) > 1.0 or brain.state != BotBrain.State.PATROL:
+				brain._set_state(BotBrain.State.PATROL)
+				brain._route = []
+				brain._wait = 0.0
+			if brain.body.global_position.distance_to(roof) < 9.0:
+				brain._route = [roof]
+				brain._goal = roof
+			brain.hurry = true
+			brain.set_meta("to_a_roof", true)
+		elif brain.has_meta("to_a_roof"):
+			brain.remove_meta("to_a_roof")
+			brain.hurry = false
 		# The technicals' guns (the owner, Nov 2): a bot not fighting goes to an unmanned gun within
 		# BOT_GUN_REACH and gets up behind it; at it, the brain's fight fires it (the gun is what it
 		# holds); BOT_GUN_IDLE seconds with no one to fight, it gets down. (Not before it has put on
@@ -2529,6 +2891,8 @@ func _run_bots(dt: float) -> void:
 			f.yaw = brain.body.yaw
 		# Under the chute over a building: steered to the street nearest (a bot landing on a roof
 		# with no way down stayed there all match: 6 of 30 in Baghdad, QA Dec 20).
+		if match_mode == "op" and (brain.body.freefall or brain.body.chute):
+			squad_play.steer(id, brain.body, f)
 		if brain.body.chute:
 			var to := _chute_street(brain.body)
 			if to != Vector3.INF:
@@ -2912,6 +3276,15 @@ func _rpc_hello(version: Variant) -> void:
 			var shut_at_first: bool = map is CityMap
 			if bool(dm.doors_list[i]["open"]) == shut_at_first:
 				_rpc_door.rpc_id(id, i, shut_at_first)
+	# The lamps already out and the quarters in the dark.
+	if city_lights() and not city_lights().is_whole():
+		_rpc_lights.rpc_id(id, city_lights().to_array())
+	if havens() and not havens().is_whole():
+		_rpc_havens.rpc_id(id, havens().used)
+	if nightfall.t >= 0.0 and not nightfall.turned:
+		_rpc_nightfall.rpc_id(id, nightfall.t)
+	if radios() and not radios().is_whole():
+		_rpc_radios.rpc_id(id, radios().broken)
 	# A haboob already on its way; a caravan on the road.
 	if haboob:
 		_rpc_haboob.rpc_id(id, haboob.to_array())
@@ -3208,7 +3581,10 @@ func _server_tick(dt: float) -> void:
 	if costing:
 		_lap("vehicles, pickups")
 	if tdm:
-		var started := tdm.tick(dt)
+		# (Playing here alone, the countdown waits for the loading screen to go: on a slow phone the
+		# match had begun, the plane half across the city, before the player saw anything.)
+		var waits := _loading != null and mode == "host" and tdm.phase == TdmMatch.Phase.WARMUP and _humans() <= 1
+		var started := tdm.tick(0.0 if waits else dt)
 		# A combat operation on a server opens with a lobby of players only (OP_LOBBY seconds, or
 		# until it is full); the bots fill the empty places when it ends (the owner, Nov 7: "as
 		# PUBG: 100 players within a minute, if not full the rest are bots"). (Before the circle's
@@ -3236,6 +3612,16 @@ func _server_tick(dt: float) -> void:
 			if story.mission and story.mission.state == StoryMission.State.BRIEFING and GameState.cli.has("story-auto") and tdm.clock < tdm.rules.time_limit - 2.0:
 				story.begin()
 		if started == TdmMatch.Phase.WARMUP:
+			_lights_restore()
+			if nightfall.t >= 0.0:
+				tell_nightfall(-1.0)
+			_havens_restore()
+			flock_play.clear()
+			if radios() and not radios().is_whole():
+				var whole := PackedByteArray()
+				whole.resize(radios().broken.size())
+				_rpc_radios.rpc(whole)
+				_rpc_radios(whole)
 			_clear_tags()
 			_haboob_end()
 		elif started == TdmMatch.Phase.PLAYING:
@@ -3263,7 +3649,8 @@ func _server_tick(dt: float) -> void:
 			if p.respawn_left <= 0.0:
 				var t_spawn := Time.get_ticks_usec()
 				if tdm:
-					p.respawn(_team_spawn(tdm.team_of(id)))
+					var back := _team_spawn(tdm.team_of(id))
+					p.respawn(war_fight.start(id, back) if war_fight else back)
 				else:
 					p.respawn(_ffa_spawn(id))
 				cost["respawns"] = int(cost.get("respawns", 0)) + Time.get_ticks_usec() - t_spawn
@@ -3281,6 +3668,8 @@ func _server_tick(dt: float) -> void:
 			_rpc_npcs.rpc(_tick, townsfolk.snapshot())
 	if costing:
 		_lap("townsfolk")
+	if drill:
+		drill.tick(dt)
 	for t in _targets:
 		if not t[2]:
 			t[3] -= dt
@@ -3375,7 +3764,10 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
-		if not _server_pick_up(p) and not _server_enter_vehicle(p):
+		# (Hurt at a guest house's door: he knocks, before all else. Inside: he asks to go.)
+		if p.haven_left > 0.0:
+			haven_play.ask_out(p)
+		elif not haven_play.knock(p) and not _server_pick_up(p) and not _server_enter_vehicle(p) and not _server_use_power(p):
 			_server_use_door(p)
 	p.set_meta("use_held", use)
 	var falcon_now := f.has(NetInput.FALCON)
@@ -3462,6 +3854,7 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 		surface = applied["surface"]
 		result = applied["result"]
 	var end := origin + dir * dist
+	_lights_hit(origin, dir, dist)
 	_heard_shot(shooter)
 	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
 	if mode == "host" and shooter != local_player:
@@ -3471,6 +3864,8 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 
 ## The bots and the townspeople who hear `shooter` fire.
 func _heard_shot(shooter: NetPlayer) -> void:
+	_fired_at[shooter.peer_id] = _tick
+	flock_play.bang(shooter.global_position, Flocks.SHOT_QUIET if shooter.loadout.current() and shooter.loadout.current().mods & Attachments.SUPPRESSOR else Flocks.SHOT)
 	if _town_remembers() and shooter.peer_id > 0:
 		districts.change(shooter.global_position, DistrictMemory.SHOT)
 	for id in _bots:
@@ -3487,7 +3882,7 @@ func _bullet_best(shooter: NetPlayer, origin: Vector3, dir: Vector3, max_d: floa
 	var best := {}
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p == shooter or not p.alive:
+		if p == shooter or not p.alive or p.haven_left > 0.0:
 			continue
 		# Team match: bullets pass teammates. Free-for-all: bots do not shoot each other.
 		if (tdm and not tdm.can_damage(shooter.peer_id, id)) or (tdm == null and shooter.peer_id < 0 and id < 0):
@@ -3541,6 +3936,9 @@ func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist:
 		if killed:
 			t[2] = false
 			t[3] = RESPAWN_TIME
+			if drill:
+				drill.target_down(shooter.peer_id)
+				t[3] = drill.target_back(RESPAWN_TIME)
 		surface = RangeFx.Surface.CONCRETE
 	if notify:
 		_notify_hit(shooter.peer_id, best["head"], killed)
@@ -3611,6 +4009,7 @@ func _step_bullets(dt: float) -> void:
 		var length := seg.length()
 		var dir := seg / maxf(length, 0.0001)
 		var world := _world_ray(from, dir, length)
+		_lights_hit(from, dir, world["dist"])
 		var best := {}
 		if is_instance_valid(shooter):
 			best = _bullet_best(shooter, from, dir, world["dist"], minf(float(b["vt"]) + float(b["age"]), float(_tick)))
@@ -3725,6 +4124,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
 		return false
+	# Under someone's roof no one touches him.
+	if v.haven_left > 0.0:
+		return false
 	# A story at a level: what a mercenary's hit does to the player (1.0 at Normal).
 	if story and attacker_id != ZONE_KILLER:
 		dmg *= story.damage_factor(attacker_id, v.peer_id)
@@ -3810,13 +4212,18 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			_call_mortar(attacker_id)
 		if match_mode != "story" and bounty.on_streak(attacker_id, int(_streaks[attacker_id])):
 			_bounty_say("new", attacker_id, attacker.global_position, 0)
-	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	v.respawn_left = tdm.respawn_wait(tdm.team_of(v.peer_id)) if tdm else RESPAWN_TIME
+	var war_wait := war_fight.wait(v.peer_id) if war_fight else -1.0
+	if war_wait >= 0.0:
+		v.respawn_left = war_wait
 	# A caravan's guard down stays down (it is taken away with the caravan).
 	if _caravan_guards.has(v.peer_id):
 		v.respawn_left = INF
 	# The town remembers a killing by a player in its streets (a caravan's guard the more).
 	if _town_remembers() and attacker_id > 0 and attacker_id != v.peer_id:
 		districts.change(v.global_position, DistrictMemory.GUARD if _caravan_guards.has(v.peer_id) else DistrictMemory.KILL)
+	if drill:
+		drill.on_down(v, attacker_id, head)
 	# A story's enemy stays down (taken away later); nobody comes back for it.
 	if story and story.is_enemy(v.peer_id):
 		v.respawn_left = INF
@@ -4295,6 +4702,7 @@ func _drop_in(lead := PLANE_APPROACH) -> void:
 	plane = [from, vel, t0, t0 + int(half * 2.0 / PLANE_SPEED * tps)]
 	_plane_path = half * 2.0
 	_run_since.clear()
+	squad_play.clear()
 	for id in players:
 		_seat(id)
 
@@ -4305,8 +4713,7 @@ var _plane_path := 0.0
 
 
 ## Server, combat operation: `id` in their seat aboard the plane where it is now, alive and with
-## no gun of their own yet. Bots jump somewhere along the middle of the path, each at its own point,
-## before the last one out (over the small town the path is short: they were all put out together).
+## no gun of their own yet. (When the bots jump and where to: SquadPlay.)
 func _seat(id: int) -> void:
 	var p: NetPlayer = players[id]
 	var vel: Vector3 = plane[1]
@@ -4321,8 +4728,6 @@ func _seat(id: int) -> void:
 	p.in_plane = true
 	p.plane_run = 0.0
 	p.ramp_down = false
-	if id < 0:
-		_bot_jump[id] = _plane_rng.randf_range(0.15, 0.8) * minf(1.0, _plane_last_out(_plane_path) / 0.85)
 
 
 ## Server, combat operation, through the lobby: everyone aboard from the moment they come in (the
@@ -4372,7 +4777,7 @@ func _tick_plane() -> void:
 		if not p.in_plane:
 			continue
 		p.ramp_down = share >= 0.0
-		if share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5))):
+		if share >= last_out or (id < 0 and squad_play.jumps(id, share)):
 			p.start_run()
 		# (A run the body's own steps did not finish, a connection gone quiet: out all the same.)
 		if p.plane_run > 0.0:
@@ -4552,6 +4957,11 @@ func plane_position() -> Vector3:
 		return Vector3.INF
 	var now := float(_tick) / Engine.physics_ticks_per_second if serving() else _render_time + INTERP_DELAY
 	return (plane[0] as Vector3) + (plane[1] as Vector3) * (now - float(int(plane[2])) / Engine.physics_ticks_per_second)
+
+
+## The street points people can walk to (a battle's landings, a squad keeping together).
+func squad_places() -> PackedVector3Array:
+	return (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
 
 
 ## Server, combat operation: when play starts, things lie in every open house of the fighting area
@@ -4841,6 +5251,17 @@ func loot_near(at: Vector3, reach: float) -> PackedVector3Array:
 	return out
 
 
+## The long guns with rounds lying within `reach` of `at` (the lesson that points a new player at one).
+func guns_near(at: Vector3, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for pid: int in _pickups_near(at, reach):
+		var pk: Dictionary = _pickups.get(pid, {})
+		var kind := int(pk.get("kind", 1 << 20))
+		if kind != 1 and kind < weapon_datas.size() and _flat_distance(pk["pos"], at) < reach:
+			out.append(pk["pos"])
+	return out
+
+
 static func _pickup_cell(at: Vector3) -> Vector2i:
 	return Vector2i(floori(at.x / PICKUP_CELL), floori(at.z / PICKUP_CELL))
 
@@ -5112,6 +5533,10 @@ func use_context() -> String:
 		return ""
 	if p.in_vehicle != 0:
 		return "exit"
+	if p.haven_left > 0.0:
+		return "haven_out" if Havens.STAY - p.haven_left > Havens.LEAST else ""
+	if haven_play.in_reach() >= 0:
+		return "haven"
 	if p.in_plane or p.freefall or p.chute or p.knocked:
 		return ""
 	if not pickups_in_reach().is_empty():
@@ -5124,6 +5549,8 @@ func use_context() -> String:
 	# showed the door's button where the revive's was wanted.)
 	if tdm and _knocked_mate_near(p, REVIVE_REACH) != Vector3.INF:
 		return "revive"
+	if not power_in_reach().is_empty():
+		return "power"
 	if _door_map() and int(_door_map().door_near(p.global_position, DOOR_REACH)) >= 0:
 		return "door"
 	return ""
@@ -5212,6 +5639,8 @@ func _place_vehicles() -> void:
 					clear = clear and w.distance_to(s[0]) > 8.0
 				if not clear:
 					continue
+				if not _room_to_pass(w):
+					continue
 				# Along the street: towards the nearest other street point.
 				var along := Vector3.ZERO
 				for w2 in pts:
@@ -5240,6 +5669,7 @@ func _place_vehicles() -> void:
 const BOT_GUN_REACH := 90.0
 const BOT_GUN_IDLE := 20.0
 const BOT_GUN_REST := 30.0
+const BOT_GUN_WORTH := 60.0
 ## Every other bot cares for the guns (not all of them running to the same pickup).
 const BOT_GUN_SHARE := 2
 func _bot_technical(id: int, brain: BotBrain, patrol: PackedVector3Array) -> PackedVector3Array:
@@ -5247,15 +5677,21 @@ func _bot_technical(id: int, brain: BotBrain, patrol: PackedVector3Array) -> Pac
 	if not b.alive or b.knocked or b.in_plane or b.chute or b.freefall:
 		return patrol
 	if b.at_mounted_gun():
-		var idle := float(b.get_meta("gun_idle", 0.0))
-		idle = 0.0 if brain.target else idle + get_physics_process_delta_time() * BOT_THINKS
-		b.set_meta("gun_idle", idle)
-		if idle > BOT_GUN_IDLE:
-			b.set_meta("gun_idle", 0.0)
+		# (By whether it is fighting: sent after someone out of sight it still had the last one it
+		# fought for a target; and by the match's ticks, since a bot far from every player thinks
+		# seldom and counted slowly: it sat behind the gun for minutes, the mode probe, Baghdad.)
+		if brain.state == BotBrain.State.COMBAT or not b.has_meta("gun_since"):
+			b.set_meta("gun_since", _tick)
+		if _tick - int(b.get_meta("gun_since")) > int((BOT_GUN_IDLE if brain.objective == Vector3.INF else BOT_GUN_IDLE * 0.3) * Engine.physics_ticks_per_second):
+			b.remove_meta("gun_since")
 			b.set_meta("gun_rest", Time.get_ticks_msec())
 			_server_leave_vehicle(b)
 		return patrol
 	if b.in_vehicle != 0 or brain.target or posmod(id, BOT_GUN_SHARE) != 0:
+		return patrol
+	# (Sent to a flag, a zone, a tag or the case: that first. Sent to both at once it turned round
+	# at every thought and stood between them all match: the mode probe, 2026-12-25.)
+	if brain.objective != Vector3.INF:
 		return patrol
 	# (Off a gun for want of anyone to fight: not straight back onto it.)
 	if Time.get_ticks_msec() - int(b.get_meta("gun_rest", -100000)) < int(BOT_GUN_REST * 1000.0):
@@ -5269,6 +5705,10 @@ func _bot_technical(id: int, brain: BotBrain, patrol: PackedVector3Array) -> Pac
 		if d < BOT_GUN_REACH and (best == null or d < best.global_position.distance_to(b.global_position)):
 			best = car
 	if best == null:
+		return patrol
+	# (In a team match a gun is worth it with someone to fire at: half of a side stood at two of them
+	# with the fight 100 m off.)
+	if match_mode in HUNT_MODES and _nearest_enemy(id, best.global_position).distance_to(best.global_position) > BOT_GUN_WORTH:
 		return patrol
 	if best.global_position.distance_to(b.global_position) < Vehicle.REACH + best.half_length() * 0.5:
 		_server_enter_seat(b, best, Vehicle.GUNNER_SEAT)
@@ -5354,7 +5794,7 @@ func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
 			clear = clear and w.distance_to(sp) > TECHNICAL_FROM_START
 		for s: Array in taken + out:
 			clear = clear and w.distance_to(s[0]) > TECHNICAL_APART
-		if not clear:
+		if not clear or not _room_to_pass(w):
 			continue
 		var along := Vector3.ZERO
 		for w2 in pts:
@@ -5362,6 +5802,24 @@ func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
 				along = w2 - w
 		out.append([w, atan2(-along.x, -along.z) if along != Vector3.ZERO else 0.0])
 	return out
+
+
+## Whether a car standing at `at` leaves room to walk by: the walls either side of it, whichever way
+## they run, ROOM_ACROSS m apart or more. (One parked where two alleys meet in Baghdad shut one side
+## off from the landmark all match, 0 to 149: the mode probe, 2026-12-25.)
+const ROOM_ACROSS := 7.0
+func _room_to_pass(at: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var from := at + Vector3(0.0, 0.8, 0.0)
+	for k in 6:
+		var dir := Vector3(cos(PI * k / 6.0), 0.0, sin(PI * k / 6.0))
+		var across := 0.0
+		for s: float in [1.0, -1.0]:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * ROOM_ACROSS * s, 1))
+			across += from.distance_to(hit["position"]) if not hit.is_empty() else ROOM_ACROSS
+		if across < ROOM_ACROSS:
+			return false
+	return true
 
 
 func _add_vehicle(vid: int, paint: Color, kind := Vehicle.Kind.CAR) -> Vehicle:
@@ -6003,6 +6461,13 @@ func _server_explode(gid: int) -> void:
 ## Server: a blast at `at` set off by `owner` (a grenade or a mortar shell): damage with falloff to
 ## everyone with a clear line to it, under the same rules as bullets; heard by bots and townsfolk.
 func _blast(at: Vector3, owner: int) -> void:
+	flock_play.bang(at, Flocks.BLAST)
+	if radios():
+		_break_radios(radios().around(at, Radios.BLAST))
+	if city_lights():
+		var near := city_lights().around(at, CityLights.BLAST)
+		if not near.is_empty():
+			_put_out(near)
 	var thrower: NetPlayer = players.get(owner)
 	var hit_any := false
 	var killed_any := false
@@ -6033,6 +6498,9 @@ func _blast(at: Vector3, owner: int) -> void:
 			if t[1] <= 0.0:
 				t[2] = false
 				t[3] = RESPAWN_TIME
+				if drill:
+					drill.target_down(owner)
+					t[3] = drill.target_back(RESPAWN_TIME)
 				killed_any = true
 	if hit_any and owner != ZONE_KILLER:
 		_notify_hit(owner, false, killed_any)
@@ -6209,6 +6677,8 @@ func _explode_fx(gid: int, at: Vector3) -> void:
 	if local_player and local_player.alive:
 		var d := local_player.global_position.distance_to(at)
 		_blast_rings(d)
+		if d < 25.0:
+			Haptics.play("blast", lerpf(1.0, 0.25, d / 25.0))
 		if d < 30.0 and Settings.screen_shake:
 			local_player.kick(deg_to_rad(lerpf(7.0, 0.4, d / 30.0)))
 		if d < GrenadeSim.OUTER + 1.0:
@@ -6273,6 +6743,9 @@ func _apply_mode_rules() -> void:
 		tdm.rules = tdm.rules.duplicate()
 		tdm.rules.team_size = size
 	match match_mode:
+		"tdm":
+			tdm.double_last = true
+			tdm.overtime = TDM_OVERTIME
 		# Long enough for the whole circle (ShrinkingZone.PHASES, about 14 minutes) after the drop:
 		# the 8 minutes of a team match ended a round with the circle still wide.
 		"op":
@@ -6285,15 +6758,24 @@ func _apply_mode_rules() -> void:
 		"dom":
 			tdm.kills_score = false
 			tdm.score_limit = DOM_LIMIT
+			tdm.stretch_from = STRETCH
+			tdm.overtime = TDM_OVERTIME
 		"kc":
 			tdm.kills_score = false
 			tdm.score_limit = KC_LIMIT
+			tdm.double_last = true
+			tdm.overtime = TDM_OVERTIME
 		"hp", "cp":
 			tdm.kills_score = false
-			tdm.score_limit = HP_LIMIT
+			tdm.score_limit = HP_LIMIT if war_chapter == 0 else WarRules.limit(war_chapter)
+			tdm.stretch_from = STRETCH
+			tdm.overtime = TDM_OVERTIME
 		"case":
 			tdm.kills_score = false
 			tdm.score_limit = CaseRun.LIMIT
+			# (A side behind is back sooner; the match point is called.)
+			tdm.stretch_from = CASE_STRETCH
+			tdm.overtime = CASE_OVERTIME
 		"story":
 			# No teams filled with bots, no clock: the mission sends whom it needs and ends itself.
 			tdm.rules = tdm.rules.duplicate()
@@ -6348,6 +6830,7 @@ func _tick_zone(dt: float, started: int) -> void:
 		for t: int in tdm.teams.values():
 			in_round[t] = true
 		_squads_in_round = in_round.size()
+		_op_lobby = tdm.teams.size()
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		plane = []
 		return
@@ -6391,6 +6874,11 @@ func _tick_zone(dt: float, started: int) -> void:
 	# (The first wait runs from the last landing: nobody aboard, falling or under a canopy.)
 	zone.hold = players.values().any(func(q: NetPlayer) -> bool:
 		return q.alive and (q.in_plane or q.freefall or q.chute))
+	# (Fewer standing than a full match has by now: the waits are cut, ShrinkingZone.pace.)
+	var up := 0
+	for n in alive:
+		up += n
+	zone.pace(up, _op_lobby)
 	zone.tick(dt)
 	# (The supply crate and the red zone count from the last landing too.)
 	_tick_airdrop(dt)
@@ -6552,15 +7040,17 @@ func _rpc_story_line(who: String, say: String) -> void:
 
 
 ## The briefing's Start (a client asks; the server begins the mission). `resume`: from the
-## checkpoint the character holds for this mission, if any (the server checks it is its own).
+## checkpoint the player holds for this mission, if any (the server checks it is its own).
 func request_story_begin(resume := false, difficulty := "") -> void:
 	var ch: CharacterData = GameState.character
 	var level := ch.level if ch else 1
-	var char_id := ch.id if ch else ""
-	var mid := story.mission.id if story and story.mission else (story_view.id if story_view else "")
-	var cp: Dictionary = (ch.story_checkpoints.get(mid, {}) as Dictionary) if resume and ch else {}
-	# The level: the one given, else the one remembered in the Settings (the server checks either).
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	if ch == null and settings:
+		settings.set_value("story_kept", StoryKeep.named(String(settings.story_kept)))
+	var char_id := ch.id if ch else (String(StoryKeep.read(String(settings.story_kept))["id"]) if settings else "")
+	var mid := story.mission.id if story and story.mission else (story_view.id if story_view else "")
+	var cp := story_kept(mid) if resume else {}
+	# The level: the one given, else the one remembered in the Settings (the server checks either).
 	var lv := difficulty if not difficulty.is_empty() else (String(settings.get("story_difficulty")) if settings else "normal")
 	if story:
 		story.begin(level, char_id, cp, lv)
@@ -6588,6 +7078,10 @@ func _rpc_story_checkpoint(mission_id: String, cp: Dictionary) -> void:
 func _take_story_checkpoint(mission_id: String, cp: Dictionary) -> void:
 	var ch: CharacterData = GameState.character
 	if ch == null:
+		# (No character: in the settings, StoryKeep.)
+		var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+		if settings:
+			settings.set_value("story_kept", StoryKeep.with(String(settings.story_kept), mission_id, cp))
 		return
 	if cp.is_empty():
 		ch.story_checkpoints.erase(mission_id)
@@ -6598,6 +7092,15 @@ func _take_story_checkpoint(mission_id: String, cp: Dictionary) -> void:
 		ch.story_checkpoints[mission_id] = c
 	if GameState.saves != null and GameState.saves.is_valid_slot(GameState.active_slot):
 		GameState.save_game()
+
+
+## The checkpoint this player holds for a mission ({}: none): the character's, or the one in the settings.
+func story_kept(mission_id: String) -> Dictionary:
+	var ch: CharacterData = GameState.character
+	if ch:
+		return ch.story_checkpoints.get(mission_id, {})
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	return (StoryKeep.read(String(settings.story_kept))["at"] as Dictionary).get(mission_id, {}) if settings else {}
 
 
 ## The story mission to play: `story_id` if set (tests), --wow-story=<id>, else the next one the
@@ -6691,6 +7194,13 @@ func _tick_dom(dt: float, started: int) -> void:
 		return
 	if started == TdmMatch.Phase.PLAYING or (dom == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		dom = Domination.new(fight_area())
+		# (In a city, along the line between the sides' starts round the landmark, DOM_GAP apart: down
+		# the 900 m fighting area they stood 270 m apart, and the first was taken a minute in and more.)
+		if map is CityMap and landmark().has("pos"):
+			var spots := Domination.line(landmark()["pos"], _side_middle(0), _side_middle(1), DOM_GAP)
+			for i in 3:
+				dom.flags[i][0] = spots[i].x
+				dom.flags[i][1] = spots[i].y
 		# Each flag on the open street point nearest its place (the area's line may cross houses,
 		# where nobody can stand by it).
 		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
@@ -6718,7 +7228,13 @@ func _tick_dom(dt: float, started: int) -> void:
 			if Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
 				at[i][t] += 1
 	var owners: Array = dom.flags.map(func(f: Array) -> int: return int(f[2]))
-	tdm.add_points(dom.tick(dt, at))
+	var got := dom.tick(dt, at, Domination.MIDDLE if tdm.in_stretch() else -1)
+	if tdm.is_overtime():
+		# (Level at the end of the time: the first side holding two flags has it.)
+		got = PackedInt32Array([1 if dom.held(0) >= Domination.TO_CLOSE else 0, 1 if dom.held(1) >= Domination.TO_CLOSE else 0])
+	else:
+		got = dom.closing(got, tdm.scores, tdm.limit())
+	tdm.add_points(got)
 	# A flag just taken: everyone of the taking side standing at it scores for it.
 	for i in 3:
 		var now_owner := int(dom.flags[i][2])
@@ -6820,8 +7336,17 @@ func _take_match_xp(xp: int, kills := 0, txn := "") -> void:
 ## The control point's landmark (cp): CityMap.landmark, or the fighting area's middle with the
 ## place's name there when the map has none. The same on every machine (it comes from the map).
 var _fallback_landmark: Dictionary = {}
+## Said in every mode fought there, so said as people say them: the survey had a carpet shop's name for
+## the Khan in Cairo, and a theatre's in English for downtown.
+const LANDMARK_NAMES := {
+	"cairo": ["Khan el-Khalili", "خان الخليلي"],
+	"cairo_downtown": ["the theatre", "مسرح وسط البلد"],
+}
 func landmark() -> Dictionary:
 	var lm: Dictionary = (map as CityMap).landmark() if map is CityMap else {}
+	if LANDMARK_NAMES.has(map_name) and not lm.is_empty():
+		lm["en"] = LANDMARK_NAMES[map_name][0]
+		lm["ar"] = LANDMARK_NAMES[map_name][1]
 	if lm.is_empty() and not _fallback_landmark.is_empty():
 		return _fallback_landmark
 	if lm.is_empty():
@@ -6853,6 +7378,7 @@ func _tick_hardpoint(dt: float, started: int) -> void:
 		return
 	if started == TdmMatch.Phase.WARMUP:
 		hardpoint = null
+		zone_starts = ZoneStarts.new()
 	if started == TdmMatch.Phase.PLAYING or (hardpoint == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		# (In a city, its places round the landmark the teams start round, HP_REACH each way: over
 		# the whole 600 m fighting area a place was 180 to 270 m from both sides, a minute's run,
@@ -6879,6 +7405,8 @@ func _tick_hardpoint(dt: float, started: int) -> void:
 				hardpoint.places[i] = Vector2(best.x, best.z)
 	if hardpoint == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
+	if map is CityMap:
+		zone_starts.step(hardpoint.position(), _team_points(0) + _team_points(1), _bot_way)
 	var inside: Array[int] = []
 	var n := [0, 0]
 	for id in players:
@@ -6887,8 +7415,16 @@ func _tick_hardpoint(dt: float, started: int) -> void:
 		if p.alive and not p.knocked and t >= 0 and Vector2(p.global_position.x, p.global_position.z).distance_to(hardpoint.position()) < Hardpoint.RADIUS:
 			n[t] += 1
 			inside.append(id)
+	var was_at := hardpoint.index
 	var earned := hardpoint.tick(dt, n[0], n[1])
-	tdm.add_points(earned)
+	if hardpoint.index != was_at and tdm.scores[0] != tdm.scores[1]:
+		# (The one after this nearer the side behind.)
+		hardpoint.choose_next(_side_middle(0 if tdm.scores[0] < tdm.scores[1] else 1))
+	var paid := earned.duplicate()
+	if tdm.in_stretch():
+		for i in 2:
+			paid[i] *= 2
+	tdm.add_points(paid)
 	for id in inside:
 		var got: int = earned[tdm.team_of(id)]
 		if got > 0:
@@ -6923,7 +7459,7 @@ func _tick_tags() -> void:
 			tdm.add_score(id, TdmMatch.TAG_POINTS)
 			if confirmed:
 				var earned := PackedInt32Array([0, 0])
-				earned[team] = 1
+				earned[team] = tdm.worth()
 				tdm.add_points(earned)
 			_rpc_tag.rpc(id, confirmed)
 			if id == my_id():
@@ -7428,6 +7964,7 @@ func _local_effects(res: Dictionary) -> void:
 		_fx.play_2d("mag_out", -4.0)
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
+		Haptics.play("dry")
 	# The fire-mode selector turned: a small, higher click.
 	if res.has("mode"):
 		_fx.play_2d("dry_fire", -10.0, 0.0, 1.45)
@@ -7488,6 +8025,8 @@ func _local_effects(res: Dictionary) -> void:
 		if vm:
 			vm.fire(w.data, w.ads)
 		local_player.kick(deg_to_rad(w.data.camera_punch))
+		local_player.shot_beat(w.data.camera_punch)
+		Haptics.shot(w.data.sound_kind(), w.data.camera_punch, canned)
 		local_player.shot_at = Time.get_ticks_msec()
 		if w.data.reload_per_round:
 			# Pump action: the slide goes back and forward after each shot.
@@ -7685,6 +8224,7 @@ func _interpolate_remotes(dt: float) -> void:
 		p.armor_level = gear[2]
 		p.helmet_level = gear[3]
 		p.knocked = sb[NetPlayer.S_KNOCK][0] == 1
+		p.haven_left = float(sb[NetPlayer.S_KNOCK][2])
 		var drop := NetPlayer.read_drop(sb[NetPlayer.S_CHUTE])
 		p.in_plane = drop[0]
 		p.chute = drop[1]
@@ -7720,6 +8260,12 @@ func _physics_process(_dt: float) -> void:
 		_uav_sweep(_tick_dt())
 		_falcon_step(_tick_dt())
 		_haboob_step(_tick_dt())
+		_lights_step(_tick_dt())
+		haven_play.step(_tick_dt())
+		flock_play.step(_tick_dt())
+		nightfall.step(_tick_dt())
+		if is_server_only():
+			trail_play.step(_tick_dt())
 		_caravan_step(_tick_dt())
 		_district_step(_tick_dt())
 		var spent := Time.get_ticks_usec() - t0
@@ -7767,6 +8313,7 @@ func _reload_sounds() -> void:
 	var t := 1.0 - w.reload_left / maxf(_rl_total, 0.01)
 	for snd in ReloadAnim.sounds_between(_rl_was, t, _rl_empty):
 		_fx.play_2d(snd, -3.0, 0.0, w.data.reload_pitch)
+		Haptics.play(snd)
 	_rl_was = t
 
 
@@ -7982,9 +8529,12 @@ func _water_tint(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if app_pause:
+		ProblemReport.forget()
 	Outfits.city = ""
 	AudioSetup.set_underwater(0.0)
 	AudioSetup.set_blast_duck(0.0)
+	haven_play.close()
 
 
 func _process(dt: float) -> void:
@@ -8039,6 +8589,13 @@ func _process_timed(dt: float) -> void:
 	_show_throw_arc()
 	_death_cam(dt)
 	_brief_cam(dt)
+	if not is_server_only():
+		haven_play.show(_look_yaw, _look_pitch)
+		trail_play.step(dt)
+		flock_play.show(dt)
+		nightfall.show(dt)
+		if radios() and (map as CityMap).radio_view and get_viewport().get_camera_3d():
+			(map as CityMap).radio_view.step(get_viewport().get_camera_3d().global_position, _radio_live)
 	_shells_falling()
 	if _fx:
 		var steps_t0 := Time.get_ticks_usec()
@@ -8056,8 +8613,10 @@ func _process_timed(dt: float) -> void:
 					choose_primary(Settings.loadout_primary)
 		_was_alive = local_player.alive
 	if tdm:
+		var my_team := tdm.team_of(local_player.peer_id) if local_player else -1
 		for id in players:
 			var np := players[id] as NetPlayer
+			np.set_side(side_seen(match_mode, my_team, tdm.team_of(id)))
 			# A story's enemies are the mercenaries, in their own dark uniform.
 			np.set_look(MERC_LOOK if match_mode == "story" and tdm.team_of(id) == 1 else -1)
 			np.set_team(tdm.team_of(id))
@@ -8325,6 +8884,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 
 
+## The side a soldier wears for this screen's player (SoldierModel.set_side): 1 a teammate's, -1 an
+## enemy's, 0 none. In the combat operation an enemy wears none: there, being hard to see is the game.
+static func side_seen(mode_now: String, mine: int, theirs: int) -> int:
+	if mine < 0 or theirs < 0:
+		return 0
+	if mine == theirs:
+		return 1
+	return 0 if mode_now == "op" else -1
+
+
 ## Aim assist on touch (AimAssist, Settings.aim_assist): the nearest enemy to the crosshair that
 ## can be seen slows the look, and aiming down the sights draws the aim onto them. Returns the look
 ## to use; the pull turns _look_yaw and _look_pitch here.
@@ -8505,6 +9074,7 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
+	NimrModel.side_night = TimeOfDay.is_night(time_of_day)
 	# Soldiers in "as issued" clothes wear this city's camouflage (Outfits.CITY_CAMO).
 	Outfits.city = map_name
 	if map_name == "town":
@@ -8549,6 +9119,10 @@ func _build_world() -> void:
 		townsfolk.shelters = district.shelters()
 		townsfolk.clear_walk = district.clear_walk
 		townsfolk.depth_at = district.inside_depth
+		# (The lamps are the server's too: who stands in their light, which are out. Drawn with the light.)
+		if is_server_only():
+			nightfall.make_ready()
+			district.set_night(TimeOfDay.is_night(time_of_day))
 	else:
 		_build_range()
 	if not is_server_only():
@@ -8568,6 +9142,7 @@ func _build_world() -> void:
 		# A city at night: its lamps and some windows lit; the haze over its towers the fog's; on
 		# a wet night the lamps' light on the streets.
 		if map is CityMap:
+			nightfall.make_ready()
 			(map as CityMap).set_night(TimeOfDay.is_night(time_of_day))
 			(map as CityMap).set_haze(_env, _sun)
 			(map as CityMap).set_wet(TimeOfDay.wet_of(time_of_day), TimeOfDay.is_night(time_of_day))
@@ -8618,9 +9193,45 @@ func _build_lighting() -> void:
 	bounce.name = "Bounce"
 	TimeOfDay.set_bounce(sky_preset(), _sun, bounce)
 	add_child(bounce)
-	var we := WorldEnvironment.new()
-	we.environment = _env
-	add_child(we)
+	_sky_node = WorldEnvironment.new()
+	_sky_node.environment = _env
+	add_child(_sky_node)
+
+
+## The sun going down on a match that begins at sunset (Nightfall; docs/IDEAS.md 12; --wow-no-nightfall).
+var nightfall := Nightfall.new(self)
+var _sky_node: WorldEnvironment
+
+
+## Server: the dusk begins, `at` seconds in; or (under 0) a new match begins at sunset again.
+func tell_nightfall(at: float) -> void:
+	_rpc_nightfall.rpc(at)
+	_rpc_nightfall(at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_nightfall(at: float) -> void:
+	if map is CityMap:
+		nightfall.told(at)
+
+
+## The sky and light of `time_of_day` in place of those there now, with all that goes by them, in the
+## middle of a match.
+func set_sky() -> void:
+	var night := TimeOfDay.is_night(time_of_day)
+	_env = TimeOfDay.environment(sky_preset(), _sun)
+	_sky_node.environment = _env
+	TimeOfDay.set_bounce(sky_preset(), _sun, get_node("Bounce"))
+	TimeOfDay.apply_weather(time_of_day)
+	_apply_graphics()
+	NimrModel.side_night = night
+	if _fx:
+		_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
+		if _fx.ambience:
+			_fx.ambience.new_time()
+	if map is CityMap:
+		(map as CityMap).set_haze(_env, _sun)
+		(map as CityMap).set_wet(TimeOfDay.wet_of(time_of_day), night)
 
 
 ## This phone's processor test (Settings.cpu_test_usec), 0 on a computer.
@@ -8685,6 +9296,10 @@ func _apply_graphics() -> void:
 	# The night on "فائقة": its haze, glow and damp streets (UltraNight; the other tiers as they were),
 	# after High's city profile, which keeps its own base.
 	UltraNight.apply(_env, Settings.graphics, sky_preset())
+	if _env:
+		Grade.give_room(_env, not _env.glow_enabled and not Quality.rich())
+		if _air_k > 0.0:
+			_air_fog[3] = _env.tonemap_exposure
 	# (Not headless: tests and servers keep the engine's own catching up.)
 	if DisplayServer.get_name() != "headless":
 		Engine.max_physics_steps_per_frame = Quality.catch_up(Settings.graphics, _phone_cpu())
@@ -9122,34 +9737,37 @@ func _tick_case(dt: float, started: int) -> void:
 	if started == TdmMatch.Phase.PLAYING or (case_run == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		var homes: Array[Vector2] = []
 		for side in 2:
-			var pts: Array = _team_points(side)
-			var c := Vector2.ZERO
-			for q: Vector3 in pts:
-				c += Vector2(q.x, q.z)
-			homes.append(c / maxf(pts.size(), 1.0))
+			homes.append(_street_near(_side_middle(side)))
 		# (On the open street point nearest the landmark: its middle can be inside it, as
 		# Riyadh's, Al-Masmak, where nobody could reach it.)
 		var at: Vector2 = landmark()["pos"]
-		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
-		var best := Vector2.INF
-		for q in pts:
-			if best == Vector2.INF or Vector2(q.x, q.z).distance_to(at) < best.distance_to(at):
-				best = Vector2(q.x, q.z)
-		case_run = CaseRun.new(best if best != Vector2.INF else at, homes[0], homes[1])
+		if map is CityMap:
+			var from := _street_near(at)
+			var mid := Vector3(from.x, 0.1, from.y)
+			homes = CaseRun.fair_homes(mid, _bot_way(mid, Vector3(homes[0].x, 0.1, homes[0].y)), _bot_way(mid, Vector3(homes[1].x, 0.1, homes[1].y)))
+		_case_first = at
+		case_run = CaseRun.new(_street_near(at), homes[0], homes[1])
+		_case_watch.clear()
+		zone_starts = ZoneStarts.new()
 		_case_say("new", 0)
 	if case_run == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
+	if map is CityMap:
+		zone_starts.step(case_run.start, _team_points(0) + _team_points(1), _bot_way)
 	var bodies: Array = []
 	for id: int in players:
 		var p: NetPlayer = players[id]
 		bodies.append([id, tdm.team_of(id), p.global_position, p.alive and not p.knocked])
 	var dropped_by := case_run.holder
 	var ev := case_run.tick(dt, bodies)
+	tdm.last_run = case_run.holds_time(tdm.team_of(case_run.holder), tdm.scores)
 	if ev.has("home"):
 		var who: int = ev["home"][0]
 		var earned := PackedInt32Array([0, 0])
 		earned[int(ev["home"][1])] = 1
 		tdm.add_points(earned)
+		case_run.start = _street_near(case_run.next_start(_case_first, tdm.scores))
+		case_run.reset()
 		tdm.add_score(who, CaseRun.RUN_POINTS)
 		_case_say("home", who)
 	elif ev.has("picked"):
@@ -9188,11 +9806,58 @@ func _case_goal(id: int, body: NetPlayer) -> Vector3:
 	if case_run.holder != 0 and players.has(case_run.holder):
 		var carrier: NetPlayer = players[case_run.holder]
 		if tdm.enemies(id, case_run.holder):
-			return carrier.global_position
+			return _case_cut_off(carrier) if posmod(id, 2) == 0 else carrier.global_position
 		# (Escorting: a few metres off the carrier, each bot to its own side.)
 		var off := Vector3(cos(id * 1.7), 0.0, sin(id * 1.7)) * 5.0
 		return carrier.global_position + off
+	# (One of a side's four lies in wait on the other side's way home: with everyone after the case
+	# itself, whoever got it first walked home unseen, a match in Baghdad without one fall.)
+	if posmod(id, 4) == 0:
+		return _case_ambush(1 - team)
 	return case_run.pos
+
+
+## Where the way from the case home is watched from, `team`'s way.
+func _case_ambush(team: int) -> Vector3:
+	var key := [team, case_run.start]
+	if not _case_watch.has(key):
+		var home: Vector2 = case_run.homes[team]
+		var from := Vector3(case_run.start.x, 0.1, case_run.start.y)
+		var to := Vector3(home.x, 0.1, home.y)
+		_case_watch[key] = CaseRun.cut_off(from, _bot_way(from, to) if map is CityMap else [to])
+	return _case_watch[key]
+
+
+## Server: half of those after a carrier go for a place on the way to the carrier's home, made again
+## every second.
+var _case_cut := Vector3.INF
+## Where this match's first case waited.
+var _case_first := Vector2.ZERO
+## [side, the case's place] -> where that side's way home is watched from.
+var _case_watch := {}
+var _case_cut_until := 0
+func _case_cut_off(carrier: NetPlayer) -> Vector3:
+	if _tick >= _case_cut_until or _case_cut == Vector3.INF:
+		_case_cut_until = _tick + Engine.physics_ticks_per_second
+		var home: Vector2 = case_run.homes[tdm.team_of(case_run.holder)]
+		var to := Vector3(home.x, 0.1, home.y)
+		_case_cut = CaseRun.cut_off(carrier.global_position, _bot_way(carrier.global_position, to) if map is CityMap else [to])
+	return _case_cut
+
+
+## The street point nearest `at` (itself where the map has none): the middle of a side's starts can
+## fall inside a house, and the case carried there never came home (Riyadh, 90 s in hand, the mode
+## probe, 2026-12-25).
+func _street_near(at: Vector2) -> Vector2:
+	var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
+	var best := at
+	var best_d := INF
+	for q in pts:
+		var d := Vector2(q.x, q.z).distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = Vector2(q.x, q.z)
+	return best
 
 
 ## Server: tells everyone the case's state and, with `kind`, what just happened ("new", "picked",

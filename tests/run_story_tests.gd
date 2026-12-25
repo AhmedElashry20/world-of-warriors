@@ -223,6 +223,27 @@ func _play_step(si: int, variant: String, server: Node, client: Node, d, m: Stor
 			check(set_ok, "%s: holding use there sets it, on to the next" % tag)
 		"extract":
 			check(d.place("extract").distance_to(d.place("landmark")) > 20.0, "the car is off the place (%.0f m)" % d.place("extract").distance_to(d.place("landmark")))
+			# With a chase, from where the last step ended: they come from behind, not from the car.
+			if m.chase() > 0:
+				var was: Array = d.enemies.duplicate()
+				var sent := []
+				var from: Vector3 = d.checkpoint
+				me.global_position = from
+				d._chase_wait = 0.0
+				d._chase_left = DifficultyLevels.scaled(m.chase(), DifficultyLevels.mult(_level, "enemies"))
+				m.step_time = 0.0
+				await _wait_until(func() -> bool:
+					me.global_position = from
+					for id: int in d.enemies:
+						if not id in was and not id in sent:
+							sent.append(id)
+							var p: Node = server.players[id]
+							check(p.global_position.distance_to(from) > 25.0, "%s: one after the player, %.0f m from them and %.0f m from the car" % [tag, p.global_position.distance_to(from), p.global_position.distance_to(d.place("extract"))])
+					return not sent.is_empty(), 3.0)
+				check(not sent.is_empty() and d._chase_left > 0 or m.chase() == 1, "%s: half of the chase now, the rest later (%d and %d)" % [tag, sent.size(), d._chase_left])
+				check(client.story_view.chase() == m.chase(), "%s: the client knows of it" % tag)
+				if m.escort_ally() >= 0 and not sent.is_empty():
+					check(d.damage_factor(sent[0], d.friends[m.escort_ally()]) < 1.0, "%s: the one to bring out keeps their head down" % tag)
 			var won := await _wait_until(func() -> bool:
 				me.global_position = d.place("extract")
 				return m.state == StoryMission.State.WON, 3.0)
@@ -484,10 +505,15 @@ func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: Stor
 		return false
 	await _seconds(2.0)
 	check(m.held > 1.0 and absf(client.story_view.held - m.held) < 1.0, "%s: held: %.1f s, the client sees %.1f s" % [tag, m.held, client.story_view.held])
+	# (On their feet first: the guards of a rescue had often shot them, and they came back at the
+	# place itself in the middle of this check.)
+	await _wait_until(func() -> bool: return me.alive, 8.0)
+	me.hp = 100.0
 	me.global_position = d.place("start")
+	await _seconds(0.1)
 	var before := m.held
 	await _seconds(1.0)
-	check(is_equal_approx(m.held, before), "%s: away from the place, the hold pauses" % tag)
+	check(is_equal_approx(m.held, before), "%s: away from the place, the hold pauses (%.2f s more, %.0f m off it)" % [tag, m.held - before, (me as Node3D).global_position.distance_to(d.place(at_name))])
 	# Away while the enemies take it: it starts falling, and the client sees it. (At Easy a wave is one
 	# man: the place falls only when three are in it, which takes longer than this waits.)
 	var falling := _level == "easy" or await _wait_until(func() -> bool:
@@ -517,6 +543,16 @@ func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: Stor
 		return false
 	me.global_position = d.place(at_name)
 	m.overrun = 0.0
+	# The last push: with those there down, a fresh wave at once, not a wave's wait later.
+	if m.seconds() >= StoryMission.LAST_PUSH * 1.8:
+		for foe: Node in d._alive_enemies():
+			server._damage(me.peer_id, me, foe, 5000.0, false)
+		d._wave_left = 15.0
+		m.held = m.seconds() - StoryMission.LAST_PUSH + 0.1
+		var push := await _wait_until(func() -> bool:
+			me.global_position = d.place(at_name)
+			return not d._alive_enemies().is_empty() and client.story_view.last_push(), 3.0)
+		check(push, "%s: the last push comes at once, and the client knows it (%d alive)" % [tag, d._alive_enemies().size()])
 	# (The rest of the hold, not waited out: the mission's own test counts it.)
 	m.held = m.seconds() - 0.5
 	var held := await _wait_until(func() -> bool:

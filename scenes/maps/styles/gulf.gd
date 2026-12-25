@@ -1623,9 +1623,9 @@ static func street_dress(map: Node3D) -> Dictionary:
 	var stain := StandardMaterial3D.new()
 	stain.vertex_color_use_as_albedo = true
 	stain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stain.render_priority = -4
 	stain.albedo_texture = RangeFx._soft_texture()
 	stain.roughness = 1.0
-	stain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for key: Vector2i in chunks:
 		for kind in 2:
 			var st: SurfaceTool = (chunks[key] as Array)[kind]
@@ -1903,7 +1903,7 @@ static func _wear(map: Node3D, chunks: Dictionary, area: Rect2) -> int:
 					var sg := 1.0 if (h / 7) % 2 == 0 else -1.0
 					var p := at + side * sg * (w * 0.5 - 0.35)
 					if not map._in_building(p):
-						_blot(_dress_st(chunks, p, 1), p, 0.05, dir, 2.4, 0.55, Color(0.8, 0.7, 0.52, 0.55))
+						_blot(_dress_st(chunks, p, 1), p, 0.05, dir, 2.4, 0.55, Color(0.44, 0.34, 0.22, 0.6))
 						n += 1
 				# Litter at the wall's foot past the pavement.
 				if (h / 11) % 100 < 22:
@@ -1925,7 +1925,9 @@ static func _blot(st: SurfaceTool, at: Vector2, y: float, dir: Vector2, along: f
 	var c := [at - u - v, at + u - v, at + u + v, at - u + v]
 	var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 	for k: int in [0, 1, 2, 0, 2, 3]:
+		# (Lit as the ground is: unshaded, the drifts shone in the dark.)
 		st.set_color(col)
+		st.set_normal(Vector3.UP)
 		st.set_uv(uv[k])
 		st.add_vertex(_v(c[k], y))
 

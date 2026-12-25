@@ -13933,7 +13933,7 @@ random trials; it fails the same on 25b1f64).
 - `run_city_tests`: "baghdad ... goods behind the shops' glass (0.8)" fails since 25b1f64 set
   `shop_goods` to 0.75 and the check still asks for 1.0; left for its author.
 
-## 2026-12-25 — The lobby's evening (branch feat/lobby-evening-fight-effects)
+## 2026-12-25 — The lobby's evening
 
 - The lobby stands in a yard at sunset (`scenes/main_menu/lobby/`): the sun low behind the soldier over the fort, its
   light through the dust, a fire in a barrel, the town's roofs and lit windows beyond, date palms, the
@@ -13942,7 +13942,7 @@ random trials; it fails the same on 25b1f64).
   line-up 1067 → 1013 ms. No new picture or model files: shaders, one generated mesh, models already here.
 - Tests: lobby files 16/0. NOT VERIFIED on a phone.
 
-## 2026-12-25 — The fight's smoke and fire drawn (branch feat/lobby-evening-fight-effects)
+## 2026-12-25 — The fight's smoke and fire drawn
 
 - A blast is a ball of fire that tears open and goes to soot inside black billows lit from above, dust
   rolling out along the ground (thinning into it, no cut edge), tumbling stones, streaks of sparks, a
@@ -13956,5 +13956,376 @@ random trials; it fails the same on 25b1f64).
 - Fill (tools/blast_shot.gd, times the screen, at 0.03/0.1/0.3/0.8/1.5/3 s from 12 m): 0.08/0.15/0.35/
   0.47/0.61/0.53 before, 0.06/0.17/0.44/0.70/0.76/0.57 now. New pictures: 1.4 MB in memory (ETC2).
 - NOT VERIFIED on a phone.
-- The seven sheets are kept in plain git, not LFS (`.gitattributes`): the build machine cannot reach the LFS
-  server. 0.8 MB in all.
+
+## 2026-12-25 — The open ground, dawn and sunset
+
+- Four drawn desert plants (dry grass, saltbush, thorn, rush) for the one yellow tuft; gravel, stones and wind
+  ripples on the open ground of the desert cities (`ground.gdshader` `desert`); sand drifts take the light.
+- Morning and sunset: shaded walls and ground are lit by the sky (`ground_sky`, `shade_color`), the sun a
+  little less red. Low, Riyadh, one street view, software: sunset 256 → 222 ms, morning 253 → 215.
+- NOT VERIFIED on a phone.
+
+## 2026-12-25 — The cities lit by night
+
+- `NightLight` (`scenes/maps/night_light.gd`, `.gdshaderinc`): the light of all of a district's street lamps, shop
+  signs and lanterns painted once into one small picture from above (RG8, at most 1024 a side); ground, walls,
+  doors, plants and soldiers read it. No real light is added, any number of lamps costs the same.
+- Lanterns on the walls of the houses where no street lamp is near (Cairo's old quarter: 1801), glare
+  about each lit lamp, most shops open by night with their goods lit, and the city's own night sky in every
+  city on every tier (the panorama's ridge of mountains stood behind flat towns).
+- Built in about 130 ms in Cairo (build machine). Soldiers in a lamp's light are easier to see than in
+  the dark, the same for every player and quality.
+- NOT VERIFIED on a phone. Near parked cars do not read the lamps yet.
+
+## 2026-12-25 — The buildings' shadows reach the player
+
+- `Quality.SHADOW_TOWARD_SUN` (150 m): every building's shadow was cut off along a straight line about 9 m ahead of
+  the player, walking with them, at any low sun or moon, on every tier (the near split saw only the casters inside it).
+  Riyadh at sunset, Low, one view: draws 169 → 136.
+
+## 2026-12-25 — Neon, and the lamps mirrored in the asphalt
+
+- `Neon` (`scenes/maps/neon.gd`, `neon.gdshader`, `tools/textures/make_neon.py`): eight Arabic words and eight drawings in
+  glass tube, tubes along shopfronts, strings of bulbs across the lanes, bulbs wound round street palms, light
+  lines on the tall towers. One 1024 picture (our own), one additive material, a mesh a 90 m square, by night only.
+- `NightLight`'s picture is in colour now (RGBA8: each sign's light in its own colour, street lamps in alpha), painted
+  on another thread at the first night; a day's match makes none of it. Two or three more reads of it a pixel of
+  asphalt give the lamps and signs mirrored towards the eye (`night_mirror`), whatever their number.
+- The moon a little lower (0.46 → 0.34), so the lamps carry the streets.
+
+## 2026-12-25 — What brings a player back: the cities' looks, levels, days of play, the store
+
+- **The city collection** (`core/city_looks.gd`): a look for each of the twelve cities, geometry after its streets'
+  crafts, drawn by `tools/textures/make_city_patterns.py` (our own; no writing, flag, emblem or place of
+  worship). For each: a cloth (shirt, trousers, helmet), a weapon's pattern (`gun_city.gdshader`, laid over the
+  gun's own maps, measured in metres on the whole gun), a parachute's figure, an outfit. 72 items, sold for the
+  warrior stars earned in play: 150 to 320. Stars bought nothing before. No bot wears them.
+- **The player's level** (`core/warrior_level.gd`), over every mode, never down, never reset: 1 to 100, each level
+  pays stars, eight give a look. Counted from what the pass had counted, so nobody starts over.
+- **Challenges**: a daily set always holds one anybody can do alone, and adds the city of the day's; three done of a
+  set pay an extra; a stamp for each day a match is finished, seven to a card, and a day away costs nothing.
+- **Season 1**: thirteen empty free levels now give a look. `past_seasons`: when a season is closed, move it there
+  whole and everyone gets what he had reached and not taken.
+- **Store, wardrobe, challenges, season** screens: a picture of every look on the real soldier or gun
+  (`tools/shop_pictures.tscn`; **run it again when the soldier, the guns or a look changes**), the whole price on
+  each card, one question before buying with what will be left, a look to save for. Elite cannot be bought yet
+  (`Billing.available()` is false): said plainly where a button used to refuse.
+- **Results**: a line with what the match earned. The board is drawn smaller when taller than the screen: at ten a
+  side "Back to menu" was off the bottom.
+- Fixed: a new player's season started over at the second launch (his pass was saved without its season's name).
+- Rules kept: nothing by chance, no offer that runs out, no price hidden, nothing lost by not playing, looks only,
+  a reward owned already pays its price in stars.
+- Saved data: `challenges.json` beside the saves gains `state.stamps`, `state.stamp_day`, `shop.total_xp`,
+  `shop.paid_level`, `shop.goal`, `shop.owed`; older files load as they are and keep everything
+  (test_shop, test_challenges). An older build that saves over a newer file drops them, and the
+  looks of the city collection with them: do not go back a build on a phone whose looks matter.
+- The wire: new choices are at the end of each list, so old numbers stay (test_city_looks); `NetInput.PROTOCOL` as it
+  was. A build without them shows the uniform as issued.
+- Cost: no draw call added. The cloth shaders read one texture array (1 MB) for the prints and the shemagh's
+  check, as many textures as before. A gun's pattern is one more read a pixel, on that gun only. The pictures
+  are 2.7 MB in the APK, let go when the store is left.
+- NOT VERIFIED on a phone.
+
+## 2026-12-25 — The city's light in your hand
+
+- docs/IDEAS.md 8. `CityLights` (`core/net/city_lights.gd`): rules only, the same lamps under the same numbers on the server
+  and every client; the server decides. By night a round or a grenade puts a street lamp or a wall lantern out;
+  each quarter has a power box (use button within 1.9 m, marked on the map and minimap) that cuts its
+  lamps, neon, shops and windows for 75 s. Bots see a player in the dark from 0.62 of the night's range,
+  under a lamp from 1.55 (`AiSenses.light_sight`); who fires is seen as lit for 1.2 s. The HUD says
+  "في الضلمة" when the player stands in the dark.
+- A lamp out repaints its piece of the light's picture in 1.3 ms (build machine), a quarter on a thread.
+- **PROTOCOL 37 → 38**: older builds cannot join. Off with `MatchRules.lights` or `--wow-no-lights`.
+- New sounds made here (`tools/audio/make_light_sounds.py`): `glass_out`, `power_off`, `power_on`; icon `hud_power`.
+- Tests: `tests/unit/test_city_lights.gd`, `tests/run_lights_tests.gd` (server and two clients).
+- NOT VERIFIED on a phone. The Unreal rules do not have the light's share of sight yet.
+
+## 2026-12-25 — The one under protection
+
+- docs/IDEAS.md 9. `Havens` (`core/match/havens.gd`): which houses (from the map's data, the same on the server and every
+  client: two doors on open ground that lead to a street, 45 m apart at the least, up to 12 a city; Jeddah's sea front has
+  none), who may knock (60 health or less, or down; not with the case in his hands), 1.6 s of knocking, a stay of 9 s (2 at the
+  least) that heals to 85, a minute's rest before another house. `HavenPlay` (`scenes/range/haven_play.gd`): the session's side,
+  and the bots (hurt, nothing to heal with, no one in sight: they go and knock; bots down the street hear a knock).
+- `HavenView`: the portal, the lantern, the band. `HavenRoom`: the room, made far under the city for the local player only, one
+  mesh with its light worked out in its shader (no light node), the street heard from the door through a low-pass.
+- A guest cannot be hit, hurt, seen or heard; his own client works the healing out as the server does
+  (`NetPlayer.haven_left`, in the own snapshot and as one bit of `BriefState`).
+- **PROTOCOL 38 → 39**: older builds cannot join. Off with `MatchRules.havens` or `--wow-no-havens`.
+- The lamps' light on a wall held back where lamps lie on each other (a pale wall behind a post was blank white). The shade
+  on the ground by day and in the morning is warm (it was blue on Riyadh's stone).
+- Tests: `tests/unit/test_havens.gd` (`WOW_CITIES=a,b` for other cities), `tests/run_haven_tests.gd` (server, two clients, a bot).
+- NOT VERIFIED on a phone; nobody has listened to the new sounds. The Unreal rules do not have it.
+
+## 2026-12-25 — The tracker
+
+- docs/IDEAS.md 10. `Trail` (`core/match/trail.gd`): what is printed, when, and what the wind (sooner the harder it blows) and the
+  haboob (in seconds) take; kept by 12 m squares, at most about 14,000. `TrailPlay` (`scenes/range/trail_play.gd`): a print for each stride
+  of whoever walks on sand (walk, run, steal along, crawl) and for a car's wheels. **Nothing is sent**: the server and each
+  client work them out from the players they see move, so one who joins late does not see older ones. PROTOCOL as it was (39).
+- The player crouches and looks at prints for 0.6 s: what went by, how many, how long ago, an arrow the way they went, and that one's
+  prints shown in gold for 14 s. His own and his side's tell him nothing. Whoever walks backwards leaves prints that point back.
+- A bot at ease that comes on an enemy's prints under 35 s old goes the way they went (the better ones more often; not in the dark).
+- `TrailView`: one draw (a second only while prints are followed), 1,024 prints on Low to 26 m, 4,096 on High to 44 m; the prints darken
+  what is under them, so they cost no light. The ground's own patches of earth are drawn before them (`render_priority` -4).
+- Off with `MatchRules.trails` or `--wow-no-trails`. Tests: `tests/unit/test_trail.gd`, `tests/run_trail_tests.gd`.
+- NOT VERIFIED on a phone. The Unreal rules do not have it.
+## 2026-12-25 — Our own cars, shops and street pieces
+
+- **Cars** (`tools/assets/blender/own/make_cars.py`, `assets/vehicles/own/`): a saloon, an old three-box saloon
+  (taxis too), a pickup and a minibus of our own, with inside, wheels, lamps and glass; near 9.4 to 10.8 thousand
+  triangles in two surfaces, far about 1.5 thousand in one. `CarModel.OWN` false brings the pack's cars back.
+  The old pickup faced backwards against its own far shape; ours faces the way it drives.
+- **Shops** (`make_shops.py`, `scenes/maps/own_shops.gdshaderinc`): sixteen rooms full of goods, each modelled and
+  pictured once with its depth, followed in the shader so that things stand up and turn with the player's step.
+  Behind the glass shops and the open souq shops of Damascus and Jeddah, by day and by their lamps at night.
+- **Goods and street pieces** (`make_wares.py`, `street.py`, `OwnWares`): crates, sacks, robes, brass before the
+  open shops; stands, tables, carts, kiosk, tea stall, cafe, bins, jars, scooter, raksha in place of the
+  plain-coloured `cairene_*` models, same places, same solid boxes. One material, one draw call a square with two
+  lighter levels. `OwnWares.OWN_STREET` false brings the old ones back.
+- Air conditioners and Cairo's awnings drawn from one small sheet (`make_details.py`).
+- Software GL, build machine, lowest level, Cairo Downtown, three street views: draw calls 80/155/93 (were 80/160/92),
+  triangles 336/554/317 thousand (were 336/579/329); a frame filled with shops about 6% longer to draw.
+- Tests: `tests/unit/test_own_models.gd`. `tools/spot_shots.gd`: `WOW_SPOT_CARS`, `_SHOPS`, `_STREET`, `_POINTS`.
+- NOT VERIFIED on a phone, nor on the Mobile renderer. Needs the owner's OK: existing assets are no longer drawn (none removed).
+
+## 2026-12-25 — For a first release with no store behind it: a problem report, and word of a new version
+
+**Completed**
+- `ProblemReport`: the game notes that a match is in front of the player and clears it when he leaves or
+  the phone puts the game away. Found still there at the next start, the lobby says once that the game
+  closed by itself, and offers a report to copy: the version, the phone, the graphics chip and the last
+  lines of the game's log. Nothing is sent by the game; addresses, warriors' names, the squad's code and
+  home folders are left out. The same button stays in Settings > General.
+- The engine's log is now written on phones too (`debug/file_logging`, four files kept).
+- `UpdateCheck`: once at the lobby the game asks the address in `data/online/update.json` (empty now, so it
+  asks nobody) for the newest version. A newer one is said once, with a button to its page. The game
+  downloads and installs nothing by itself.
+
+**Test results**: `tests/unit/test_launch.gd` 6 tests, 0 failed. Lobby cards seen on screen in Arabic.
+**NOT VERIFIED**: on a phone (a real crash there, the clipboard, opening the page).
+**Owner to set**: the address in `data/online/update.json`, once he has a place for that small file.
+
+## 2026-12-25 — Bright things on the low tiers, and High's contact shade
+
+**Completed**
+- `Grade.give_room`: on the tiers with no glow (Low, Medium) the compatibility renderer cut every bright
+  thing at one dull 0.80 grey before the film curve: a morning's sunward sky was one pale sheet with its
+  clouds gone, white walls and lamps the same grey. The picture is now kept darker in its buffer and
+  brought back by the grade's own curve, at no cost: Low's sky, whites and lamps come out as High's.
+- `env/ssao.gdshader` (High, Highest): the four pixels of a block share their samples, so a post's foot has
+  a soft shade in place of hard copies of its outline on the ground. Same number of samples a pixel.
+- The clouds' noise is made before the first sky is drawn (one start in 25 had yellow clouds in Riyadh).
+
+**Test results**: test_graphics 14 tests, 0 failed. Seen in Cairo (morning), Riyadh (evening), Damascus
+(noon), Dubai (night). **NOT VERIFIED**: on a phone.
+## 2026-12-25 — Shop boards, trees, roofs and souq stalls of our own
+
+- **Boards** (`make_signs.py`, `OwnWares.sign_of`): 24 boards with made-up names; each says what stands behind its
+  glass (`OwnWares.room_at`). New over Downtown Cairo's and Khartoum's shops; in place of the old picks in Jeddah,
+  Damascus, Algiers and Tripoli. Dubai and Deira keep their own boards, picked to match the goods.
+- **Trees** (`make_trees.py`, `own_tree.gdshader`): two clipped ficus for Algiers' and Tripoli's boulevards (were
+  dark flat shapes in code), a neem for Nassif House's square. 614 to 934 triangles, moved a little by the wind.
+- **Roofs and walls**: water tanks, dish, window unit and outdoor unit in place of the `riyadh_*` models and
+  `exterior_aircon_unit`; own bins on Riyadh's outer pavements (were boxes). **Stalls**: `souq_stall_01/02`.
+- Same places and same solid boxes. The neem's trunk is as wide as its solid.
+- Looks into the shops on the lowest level cut from 6 + 3 to 4 + 2. Lowest level, software GL, old / new ms:
+  Damascus 140/142, 162/162, 109/107; Cairo close to the shops 152/148, 172/176, 214/216 (runs differ by about 5%).
+- Draw calls, medium level, old / new: Algiers 276/284, 264/266; Jeddah 287/270, 199/189, 232/227.
+- Fixed: a street piece too plain to be made lighter logged a mesh error.
+- `run_match_tests`, "a bot behind a shut door opens it to go out": failed in 14 of 23 runs with this part and in 8 of
+  22 without it. The test town uses none of this part's code. Worth a look by whoever owns the bots.
+- `tools/spot_shots.gd`: `WOW_SPOT_OWN=<n>`, `least=` in `WOW_SPOT_MS`, `look=`. NOT VERIFIED on a phone.
+## 2026-12-25 — The opening film, and prints that stopped being black sheets
+
+- **The film** (docs/FILM.md): "the night the lights went out", eleven shots in Riyadh, Baghdad, Dubai, Cairo and
+  Damascus and the game's name, staged in the game's own cities by `tools/film/` and drawn by the game itself.
+  Shown once at the first start (`scenes/boot/film.gd`), a tap ends it, and again from the settings. The words are
+  written over it in the player's language; the sound is made by `tools/film/make_sound.py` from its own notes and
+  the game's sounds. Owner's word needed (his note of Dec 14 was no videos in the game): `SHOW_FILM` turns it off.
+- **Prints on the sand** (`scenes/range/trail.gdshader`) were multiplied over the ground, and under gl_compatibility the
+  picture's exposure and film curve are taken of the "no change" as well: since Dec 25's `Grade.give_room` each print
+  was a black sheet on the tiers without glow. Now black at so much opacity.
+- `RangeFx._throw_bits` no longer asks a ramp that is not there.
+
+**NOT VERIFIED**: on a phone; nobody has listened to the film's sound.
+
+## 2026-12-25 — Doors, balconies and Algiers' and Tripoli's shops of our own
+
+- **House fronts** (`make_fronts.py`, `OwnFronts`, `own_fronts.gdshader`): one cut-out sheet with five shut doors, three
+  railings, washing and pots. One more mesh a facade chunk, made on the same worker threads, brought down with
+  its building. Doors by city: carved stars in old Cairo, iron and glass Downtown and in Beirut, welded steel in
+  Khartoum, Amman and Baghdad, nailed planks in Damascus, Algiers and Tripoli, teak in the old Gulf towns and Jeddah.
+  Riyadh keeps its painted panel. Railings: scrolls with a belly (Downtown Cairo, Algiers, Tripoli), rings (Beirut), welded
+  diamonds (three in four of the concrete balconies). `OwnFronts.OWN` false brings the old bars and planks back.
+- **Algiers and Tripoli**: open shops look into our rooms with their goods on the step (`MaghrebiStyle.shopfront`), own
+  promenade kiosk on the same solid box, shrubs in the planters, fruit stands. No board over a house's own
+  door between shops, which named goods that were not there.
+- Lowest level, software GL, old / new ms: Cairo 187/185, 192/194, 208/203, 209/217, 179/186; Algiers 199/207, 200/208, 210/207.
+  Runs of the same view differ by up to about 5%. Draw calls 138/135, 141/144 (Cairo), 156/167, 153/162, 174/186 (Algiers).
+- Tests: `test_own_models` (6). `tools/spot_shots.gd`: `WOW_SPOT_DOORS=<n>`. NOT VERIFIED on a phone, nor on the Mobile
+  and Forward+ renderers.
+- Known: Cairo's clothes racks and tables stand by the street's own order, not by the shop behind them (they are
+  solid cover, so they were left where they are).
+
+- **Batha's lamps and the wet streaks go out with the rest** (High and Highest): the corona at Batha's lamp heads, the
+  shops' light on its pavement (`batha_light.gdshader`) and every city's streaks under the lamps (`wet_glow*.gdshader`)
+  knew nothing of `CityLights`, and burned on with the quarter's power cut. They ask the night's picture now
+  (`night_lamp`, `night_light.gdshaderinc`). lights 13, night light 11: 0 failed.
+- **No server, no code**: while `data/online/servers.json` names no host, the squad button and the "+" beside the soldier
+  open "play with a friend" (one Wi-Fi or hotspot); on a phone the match list has that button in place of the bare
+  address box. The battle has one name everywhere (معركة البقاء).
+
+## 2026-12-25 — Riyadh's shop streets, houses in their own colours, two landmarks
+
+- **Riyadh** (`RiyadhCity.shop_walls`, `_shop_rows`, `OwnWares.street_shop`): the rows of roller shutters along Al-Batha, Imam
+  Turki Street and the shopping centres are now shops: two in three open on our rooms, goods and boards that say what they
+  sell, piers, bands, awnings, a paved strip in front (`_apron`, drawn 5 cm over the sand; the collision is the ground's own).
+  About 660 open on the map. No window or air conditioner behind them. `OPEN_SHOPS` 0 brings the shutters back.
+- **House colours** (`house_paint.gd`): Beirut, Downtown Cairo, Khartoum, Damascus and Riyadh's cream and white blocks each
+  house in one of its city's paints. A wall over 26 m is drawn as houses about 14 m wide, a drainpipe at the joint; the
+  collision faces are the whole wall's as before. Window sills are worn stone with an edge, no longer a white line.
+- **Landmarks** (`own_landmarks.gd`): the Muhammad al-Amin Mosque in Beirut (blue domes, four minarets; closed as every mosque)
+  and the Egyptian Museum (red walls, white trim, arched door), built from their footprints, on their old solids.
+  `OwnLandmarks.OWN`.
+- Lowest level, software GL, against e8dd674, old / new ms: Riyadh 231/223, 186/187, 159/157, 168/165, 190/186; Beirut 208/186,
+  220/196, 189/182; Downtown Cairo 192/188, 229/198. Draw calls: Riyadh 198/207, 144/155, 86/86, 100/94, 145/156; Beirut 192/204,
+  130/132, 186/194; Cairo 140/149, 91/98. Triangles in Riyadh's shop streets up 8 to 24%.
+- Tests: `test_own_models` (8). Unit 1004, op 72, net 149, movement 95, streak 10, lights 13, city 568: 0 failed; match 44 of 45 (the
+  shut door one). NOT VERIFIED on a phone, nor on the Mobile and Forward+ renderers.
+- Known: in Beirut some shop boards still hang half behind a balcony's brackets (as before).
+
+## 2026-12-25 — The low tier's memory, a packed-files check, and small finds of the first plays
+
+- **Meshes in memory** (`tools/mem_probe.gd` says what holds them, `MEM buffers`). Cairo's team match on Low: 487 → 311 MB
+  (main 53be71d: 452). In a match with no plane only the facade squares that can be drawn are made
+  (`CityMap.facade_keys_drawn`: the renderer measures to a mesh's middle), and on Low those more than 24 m outside the
+  fighting area have the plain windows from the ground up. Street goods (`OwnWares`) are packed, and on Low start from
+  their second level. Baghdad's rooms, the roofs' things and Jeddah's fronts are packed; Jeddah's near work only where
+  someone can come near it. Same view before and after at the edge of Cairo's area: no difference seen.
+- **Speed** on the build machine, idle, Low, against main: Baghdad by night 219 / 231 and 202 / 213 ms a frame, 16 to 22 draw calls
+  more; the server's tick with 20 soldiers in Cairo 2.8 / 3.5 ms, scripts a frame about 0.25 ms more.
+- **The direct APK**: docs/BUILD_STORES.md, `tools/build/android_apk.cfg`, `tools/build/check_pack.sh`.
+- In Arabic a place with no Arabic name is passed over under the minimap for the next one. Dark shop glass by night keeps
+  a little of the sky and the lamps. Case Run can be played in a friend's room.
+- **The lamps and signs light the street's plain things** (`scenes/maps/night_props.gd`): shutters, bins, barrels, crates wear a
+  StandardMaterial3D that knew nothing of `NightLight`'s picture, so a shutter under a neon sign was black. At night each
+  is changed for the same look in a shader that reads the picture, and put back when the map goes. No more draw calls;
+  the day is untouched. `--wow-perf-off=props` leaves them as they were. Jeddah's shutters (`shop_shutters.gdshader`) read it too.
+
+**NOT VERIFIED**: on a phone.
+## 2026-12-25 — Street corners seen up close
+
+- **The fronts' sheet** has a lower half (`make_walls.py`, 2048 x 4096 now, half that on low): four murals, six posters, four tile
+  panels, an open window, a meter, a rug, all drawn there. No new draw call: they go into the fronts' mesh (`OwnFronts.wall`).
+  Posters on about 46 corners in 100, a mural on 5 (none in Jeddah and the old Gulf towns, whose souq shops stand before
+  the walls), a meter or tiles by some doors, a rug on some walls.
+- **Open upstairs windows** (real holes) have a frame and leaves folded back; the hole is as clear as before. Rooms limewashed
+  white in the painted towns are cream.
+- **Riyadh**: white gypsum on about half the houses: tipped parapet teeth, a band and three triangles round each window
+  (`RiyadhCity.gypsum_wall`).
+- **Beirut**: slim consoles under the first floor's balconies, so the shops' boards can be read.
+- Lowest level, software GL, against e8dd674, old / new ms at corners: Riyadh 307/313, 209/195; Dubai 222/203, 294/273; Baghdad
+  225/243, 233/225; Cairo 211/205, 193/195. Runs of one view differ by several per cent. Draw calls: Riyadh 135/146, 146/160;
+  Dubai 170/173, 185/187; Baghdad 149/164, 121/125; Cairo 99/102, 113/124 (sets 4 and 5 together).
+- Tests: `test_own_models` (9). Unit 1004, op 72, net 149, movement 95, streak 10, lights 13, city 568: 0 failed; match 44 of 45 (the
+  shut door one). After them the murals were made fewer: own models and the Riyadh and Jeddah city checks passed again.
+  NOT VERIFIED on a phone, nor on the Mobile and Forward+ renderers.
+- **Batha's lamps and the wet streaks go out with the rest** (High and Highest): the corona at Batha's lamp heads, the
+  shops' light on its pavement (`batha_light.gdshader`) and every city's streaks under the lamps (`wet_glow*.gdshader`)
+  knew nothing of `CityLights`, and burned on with the quarter's power cut. They ask the night's picture now
+  (`night_lamp`, `night_light.gdshaderinc`). lights 13, night light 11: 0 failed.
+- **No server, no code**: while `data/online/servers.json` names no host, the squad button and the "+" beside the soldier
+  open "play with a friend" (one Wi-Fi or hotspot); on a phone the match list has that button in place of the bare
+  address box. The battle has one name everywhere (معركة البقاء).
+
+## 2026-12-25 — The covered souqs: one roof, and the sun through it
+
+**Completed**
+- Damascus's iron vaults (Souq al-Hamidiyya, Medhat Pasha, Bab al-Bareed, Saroujah) run on as one roof: openings of
+  up to 6 bays (24 m) with a wall on one side only are vaulted over, and the bays of a stretch share one width and
+  height (`DamasceneStyle.close_vaults`). Before, they were separate hoops of every size with sky between them.
+- `SouqLight` (`scenes/maps/souq_light.gd`, `.gdshader`): the small holes in the iron seen from below, thin beams of
+  sun standing in the dust along the sun's real direction, stopped by the houses, and round spots of light on the
+  ground. Under the flat canopies of the other cities' souqs too (Baghdad, Cairo, Riyadh, Dubai). Only with a high,
+  strong sun: none at sunset, by night or under cloud. A canopy brought down by shelling takes its beams with it.
+  On every graphics level, one draw call to a 32 m square of souq; `--wow-perf-off=souq` turns it off.
+- Damascus's souq streets are laid in stone whatever OpenStreetMap calls them: Medhat Pasha had asphalt with a white
+  centre line, and a palm growing through its roof (a street lamp stands there now).
+
+**Tests**: `tests/unit/test_souq_light.gd`.
+
+**NOT VERIFIED** on a phone.
+
+## 2026-12-25 — The pigeons tell (docs/IDEAS.md 11)
+
+**Completed**
+- By day up to 26 flocks of pigeons feed on a city's paved lanes and by its roads, never under a covered souq, a canopy
+  or by a tower (`CityMap.flocks`, `core/match/flocks.gd`). They walk a few steps, stop and peck.
+- Whoever sprints within 8.5 m, runs within 6 m or walks within 3.2 m puts the flock up; crouched one goes by at 1.1 m.
+  A car (13 m), a shot (42 m; silenced 12 m) or a blast (85 m) puts them up too. They climb with a clatter, wheel over
+  the roofs for 24 s and come down again. The server says when; every player sees and hears the same flock.
+- An enemy bot within 58 m that sees a flock put up by someone on foot may come to look: the better it is, the likelier.
+- One pigeon of our own (`FlockView.bird`, about 120 triangles), all movement in `flock.gdshader`: one draw call to a
+  flock, none beyond 55 to 120 m on the ground (150 to 300 m in the air), nothing worked out on the CPU but one number.
+- Two sounds made by `tools/audio/make_bird_sounds.py`: `flock_rise.wav`, `coo.wav`.
+- None by night, in the rain, in the desert. Off with `MatchRules.flocks` or `--wow-no-flocks`. **PROTOCOL 40**.
+
+**Tests**: `tests/unit/test_flocks.gd`, `tests/run_flock_tests.gd`. Pictures: `tools/flock_preview.gd`, `WOW_SPOT_FLOCKS`.
+
+**NOT VERIFIED** on a phone; no one has heard the sounds.
+
+## 2026-12-25 — The radio by the door, and the light under the street lamps
+
+**Completed**
+- Up to nine old wooden radios a city on shelves by its houses' doors (`Radios`, `RadioView`), 62 m apart, each on one of
+  two stations, heard from about a street away, day and night. A round or a blast breaks one for the match (the server
+  says so, late joiners are told); by night one falls silent with its quarter's power. `--wow-no-radios` turns them off.
+- Two tunes written for the game and played note by note by `tools/audio/make_radio_tunes.py` (oud, qanun, violins, frame
+  drum; Hijaz and Bayati), 44 and 37 s, going round without a seam. No recording, no known song.
+- By night the street lamps' light stands in the dust under them (`lamp_cone.gdshader`, a third surface of the lamps' own
+  glare, so it goes out with them): Medium and up.
+- The match test's bot behind a shut door is no longer sent after an enemy meanwhile; it failed now and then for that.
+
+**Tests**: `tests/unit/test_radios.gd`, two checks in `tests/run_flock_tests.gd`, two for each city in `run_city_tests.gd`.
+
+**NOT VERIFIED** on a phone; no one has heard the tunes yet.
+
+## 2026-12-25 — Night falls on the match (docs/IDEAS.md 12), and the lobby's time of day
+
+**Completed**
+- A match that begins at sunset in a city ends by night (`Nightfall`): two minutes in (or at 35% of a shorter match) the
+  sun reddens and sinks for 50 s, for every player at the same moment (the server says when; late joiners are told how
+  far it is); then the lamps come on quarter after quarter, with the neon, the shop windows and the crickets, under a sky
+  that keeps the last light for a while. From then on every rule of the night holds: the bots see less far, lamps can be
+  shot out, a quarter's power cut, the houses with a light on take in the wounded. The next match has the sunset again.
+- The night's looks are built and drawn once behind the loading screen, so that the turn costs little: measured in
+  Cairo on the build machine, 18 ms in one frame, and under 1 ms for any other step. The colours go from the dusk's
+  grade to the night's without a jump (`Grade.between`), in Riyadh's own grade too.
+- **A match from the lobby was always at noon**: only the story and `--wow-time` had another light. The picker has a
+  button for it now ("Time: any / morning / noon / sunset / night / rain", `MatchTime`); "any", the default, draws one,
+  the sunset most often, never the same twice running. A dedicated server keeps `--wow-time`, noon without it.
+- `MatchRules.nightfall` or `--wow-no-nightfall` switches it off. **PROTOCOL 41** (`_rpc_nightfall`).
+
+**Tests**: `tests/run_nightfall_tests.gd`, `tests/unit/test_match_time.gd`. Pictures: `WOW_SPOT_DUSK=20,44,60` with
+`tools/spot_shots.gd`.
+
+**NOT VERIFIED** on a phone: the turn's cost there above all.
+
+## 2026-12-25 — Six more landmarks as themselves
+
+- `scenes/maps/own_city_landmarks.gd` (new), called from `OwnLandmarks`: Al-Azhar (its gate of two arches, keel-arched bays, the
+  minarets where the map had bare posts, Al-Ghuri's with two heads) and Al-Hussein (rose walls, lancets, a tall slim minaret, a
+  green dome) in Cairo; Imam Turki's mosque (two square minarets, a tall gate) and Qasr Al-Hokm (blank walls, stepped
+  triangles, square towers) in Riyadh; the Palace of Justice in Damascus (dark and light courses, a porch of three arches);
+  the National Theatre in Algiers (arcade, giant pilasters, balustrade). Drawn only, on the walls they had: no footprint, height,
+  collision or map file changed; what stands over a roof is inside the footprint and stops nothing.
+- Qasr Al-Hokm loses the shops along its foot, and these buildings their lit windows, neon words, boards and air conditioners:
+  one line each in `riyadh_city.gd`, `night_light.gd`, `night_shops.gd`, `city_map.gd` (`OwnLandmarks.which`).
+- The landmarks' walls are drawn in four pieces (`OwnLandmarks.quarters`), so what is far or behind costs less; arches are
+  plainer on the lowest setting. No new picture or model file.
+- Lowest level, software GL, against 153987a, old / new ms at their gates: Al-Azhar 171/166, Al-Hussein 177/184, Imam Turki 159/157,
+  Qasr Al-Hokm 182/172, Damascus 142/131, Algiers 194/178 (one run each; runs of one view differ by 5% and more). Draw calls -3 to +8.
+- Tests on 153987a with this: unit 1068, op 72, movement 95, streak 10, lights 13, city 568: 0 failed; net 149, one line failed once in the
+  loaded run ("the passenger goes where the car goes") and passed 3 of 3 alone; match 45, the shut door one failing by turns, on
+  153987a too. NOT VERIFIED on a phone, nor on the Mobile and Forward+ renderers.

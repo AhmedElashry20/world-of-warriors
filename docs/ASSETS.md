@@ -78,9 +78,17 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | What | Source |
 |---|---|
 | Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
+| `assets/textures/plants/desert_plants.png` | Drawn by `tools/textures/make_desert_plants.py` (2026-12-25; numpy, no pictures read): the open ground's dry grass, saltbush, thorn and rush, our own work |
+| `assets/audio/world/{glass_out,power_off,power_on}.wav`, `assets/ui/icons*/hud_power.png` | Made by `tools/audio/make_light_sounds.py` and drawn here (2026-12-25), our own work |
+| `assets/textures/haven/{door,band}.png` | Drawn from nothing by `tools/textures/make_haven.py` (2026-12-25): the guest houses' carved door and woven band, our own work |
+| `assets/audio/world/{knock,haven_door}.wav`, `assets/ui/icons*/{hud_haven,hud_haven_out}.png` | Made by `tools/audio/make_haven_sounds.py` and drawn here (2026-12-25), our own work |
+| `assets/audio/ambience/radio_{1,2}.wav` | Written and played note by note by `tools/audio/make_radio_tunes.py` (2026-12-25), our own melodies and work; the radio is modelled in code (`RadioView.mesh`) |
+| `assets/audio/world/{flock_rise,coo}.wav` | Made by `tools/audio/make_bird_sounds.py` (2026-12-25), our own work; the pigeon itself is modelled in code (`FlockView.bird`) |
+| `assets/textures/trail/prints.png` | Drawn from nothing by `tools/textures/make_prints.py` (2026-12-25): boots and a tyre in sand, our own work |
+| `assets/textures/neon/neon_signs.png` | Drawn by `tools/textures/make_neon.py` (2026-12-25; words set in the game's own IBM Plex Sans Arabic, OFL): the cities' neon, our own work |
 | `assets/textures/fx/{smoke_puffs,smoke_screen,dust_puffs,fireball,muzzle_flash,chips,scorch}.png` | Drawn by `tools/textures/make_burst_sheets.py` (2026-12-25; numpy, no pictures read): the fight's smoke, dust, fire, muzzle flashes, broken stone and burn marks, our own work |
 | Desert terrain heightmap | Generated from fixed-seed noise (`RangeMap.height_at`) |
-| `assets/audio/weapons/explosion_*.wav`, `grenade_bounce_*.wav`, `pin_pull.wav`, `pump.wav`, `shell_in.wav` | Synthesised by `tools/audio/make_explosion_sounds.py` (2026-10-23) |
+| `assets/audio/weapons/explosion_*.wav`, `grenade_bounce_*.wav`, `pin_pull.wav`, `pump.wav`, `shell_in.wav` | Synthesised by `tools/audio/make_explosion_sounds.py` (2026-10-23; the two explosions made again 2026-12-24) |
 | `assets/audio/weapons/mortar_whistle.wav` | Synthesised by `tools/audio/make_mortar_sounds.py` (2026-10-24) |
 | `assets/audio/world/door_open.wav`, `door_shut.wav` | Synthesised by `tools/audio/make_door_sounds.py` (2026-10-23) |
 | `assets/audio/world/case_tinkle_*.wav`, `shell_drop_*.wav`, `case_hit_{hard,soft}_*.wav`, `shell_hit_{hard,soft}_*.wav` | Synthesised by `tools/audio/make_case_sounds.py` (2026-10-23; one strike per surface 2026-11-01) |
@@ -91,8 +99,24 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |
 | `data/maps/jeddah.json` (Jeddah Al-Balad) | OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0: cut from the owner's Geofabrik extract `gcc-states-261024.osm.pbf` by `tools/maps/pbf_extract.py` (2026-10-28); no footprint tile; attribution in CREDITS.md |
 | `assets/audio/ambience/wind.wav`, `crowd.wav`, `traffic.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
-| `data/audio/trims.json` | Levels measured by `tools/audio/level_sounds.py` (2026-12-24): run it again after adding or changing a sound. |
+| `assets/audio/ambience/birds.wav`, `night.wav`, `dogs.wav` | Synthesised loops by `tools/audio/make_ambience.py birds night dogs` (2026-12-24): sparrows and a dove by day, crickets and a far dog by night, our own work, no samples |
+| `data/audio/trims.json` | Levels measured by `tools/audio/level_sounds.py` (2026-12-24): run it again after adding or changing a sound. `tools/audio/trim_lead.py` cut the silence before the metal and two water impacts and one landing (same sources and licences) |
 | `assets/audio/ambience/rain.wav` | Synthesised loop by `tools/audio/make_ambience.py rain` (2026-11-23): rain on a street, our own work |
+
+## Our own cars, shops and street pieces (2026-12-25)
+
+Modelled and pictured from code by `tools/assets/blender/own/*.py` (Blender 5.3, numpy, PIL). No outside model,
+photograph, brand, badge or sign: the names on packs and the kiosk are made up. Free to use as the project's own.
+
+| Files | What |
+|---|---|
+| `assets/vehicles/own/{sedan,classic,pickup,minibus}/` | Cars: a .glb (near and far) and their picture sheets |
+| `assets/models/own/shops/` | Sixteen shop rooms (2K and 1K) and how deep everything in them stands |
+| `assets/models/own/wares/` | `wares.glb` (goods), `street.glb` (street pieces), their shared sheet |
+| `assets/models/own/details/` | Air conditioners and awnings |
+| `assets/models/own/signs/` | 24 shop boards, names made up, set in IBM Plex Sans Arabic (OFL) |
+| `assets/models/own/trees/` | Two ficus, a neem and a shrub, their leaves and bark on one picture |
+| `assets/models/own/fronts/` | Doors, balcony railings, washing and pots of plants, one sheet |
 
 ## Our own generated assets (2026-10-20)
 

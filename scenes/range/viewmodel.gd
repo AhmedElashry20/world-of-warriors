@@ -157,6 +157,19 @@ const RETICLE_FROM := 0.45
 ## nearer, so its back plate (4 cm behind its middle) stays beyond the camera's near plane (3 cm)
 ## when a burst kicks the rifle back (5.3 cm at the hip, tools/recoil_strip.gd; 0.45 of it aimed).
 const HOLO_EYE := 0.11
+## The carbine's sight is our own open one (tools/models/make_open_sight.py) since Dec 25: a window
+## 37 by 28.5 mm in a thin frame on a cut-through riser. Aimed with the model's own holographic sight
+## (kept in the file, `open_sights` false) its housing and the blank plate under its window covered a
+## block 0.24 of the phone's screen across and to the bottom of it, the window itself 0.09 by 0.16.
+## The eye's distance to its window aimed; the window's middle over the rail; its ring's size.
+static var open_sights := true
+const OPEN_SIGHT := "res://assets/weapons/open_sight/open_sight.glb"
+const OPEN_EYE := 0.125
+const OPEN_RISE := 0.0366
+const OPEN_WINDOW := Vector2(0.037, 0.0285)
+const OPEN_RETICLE := 0.0125
+## On the pack's guns the foot sits this far down into the mount (their mount's point is on its top).
+const OPEN_SUNK := 0.003
 ## Length of the marksman rifle's scope (metres).
 const SCOPE_LENGTH := 0.3
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
@@ -1299,6 +1312,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 
 	var fl := flash_step(_flash_t, dt)
 	_flash.visible = fl[0]
+	_glare.visible = fl[0]
+	if _glare.visible:
+		_glare.position = _flash.position
+		_glare_mat.albedo_color.a = lerpf(GLARE_HIP, GLARE_AIMED, ads) * clampf(_flash_jet, 0.8, 1.2)
 	_flash_t = fl[1]
 	_smoke_t -= dt
 	if _smoke:
@@ -1525,10 +1542,52 @@ static func build_rifle(parent: Node3D, length: float, join_sight := true) -> Di
 		sfirst = false
 	var out := {"mag": mag, "scope_mesh": scope, "body": to_space.call(body), "scope": to_space.call(scope_box),
 		"fore": to_space.call(FORE_BOX), "magbox": to_space.call(magbox), "window": to_space.call(window)}
+	if open_sights:
+		# Our own open sight on the rail in the model's sight's place (measured above: the hold at the
+		# hip is still set from it).
+		holder.remove_child(scope)
+		scope.free()
+		scope = open_sight(parent, out["scope"], out["window"])
+		out["scope_mesh"] = scope
 	# (Measured from the pieces as they were, then joined: the hands, the sight and the IK are placed
 	# from the same boxes as before.)
 	_join_pieces(holder, scene, mag, scope, join_sight)
 	return out
+
+
+## Our open sight under `parent`, standing on the rail where the model's own sight (`sc`) stood, its
+## window's middle at its origin; its pane of glass with it.
+static var _open_packed: PackedScene
+static func open_sight(parent: Node3D, sc: AABB, window: AABB) -> Node3D:
+	var at := Node3D.new()
+	at.name = "Scope"
+	parent.add_child(at)
+	at.position = Vector3(window.get_center().x, sc.position.y + OPEN_RISE, sc.get_center().z + 0.004)
+	_fill_open_sight(at)
+	return at
+
+
+static func _fill_open_sight(at: Node3D) -> void:
+	if _open_packed == null:
+		_open_packed = load(OPEN_SIGHT)
+	var model: Node3D = _open_packed.instantiate()
+	at.add_child(model)
+	# (The file's +Z is ahead; the weapon looks along -Z.)
+	model.rotation.y = PI
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pane := MeshInstance3D.new()
+	pane.name = "Glass"
+	if _open_pane == null:
+		_open_pane = QuadMesh.new()
+		_open_pane.size = OPEN_WINDOW
+		_open_pane.material = lens_glass()
+	pane.mesh = _open_pane
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	at.add_child(pane)
+
+
+static var _open_pane: QuadMesh
 
 
 ## The carbine's pieces joined into one mesh a material once it is built: the model comes as 32
@@ -1902,6 +1961,7 @@ func _build_rifle(scoped := false) -> void:
 	var mg: AABB = r["magbox"]
 	_muzzle = Vector3(b.get_center().x, b.position.y + b.size.y * 0.72, b.position.z)
 	var sight := Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.62, sc.get_center().z)
+	var hip_from := Vector3.INF
 	if scoped:
 		(r["scope_mesh"] as Node3D).visible = false
 		var axis := Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02)
@@ -1922,6 +1982,12 @@ func _build_rifle(scoped := false) -> void:
 		_ads_eye = HOLO_EYE
 		# Where the model's own reticle plate was: between the panes, in the window's middle.
 		_ads_sight = build_reticle(_root, win.get_center())
+		hip_from = sight
+		if open_sights:
+			sight = (r["scope_mesh"] as Node3D).position
+			_ads_eye = OPEN_EYE
+			_ads_sight.position = sight + Vector3(0.0, 0.0, 0.0005)
+			(_ads_sight.get("mesh") as QuadMesh).size = Vector2.ONE * OPEN_RETICLE
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.03, mg.end.z + 0.17)
 	# The left hand on the handguard just ahead of the vertical foregrip, palm up under it (as
@@ -1930,7 +1996,7 @@ func _build_rifle(scoped := false) -> void:
 	_fore = Vector3(_muzzle.x + FORE_RIGHT, _muzzle.y - FORE_UNDER, fo.position.z - FORE_AHEAD)
 	_ads_pose = Vector3(0.0, 0.0, -_ads_eye) - sight
 	# The hip hold is set from the sight's place at SIGHT_DISTANCE, whatever the eye's own distance aimed.
-	_hip_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight + CARBINE_HIP_OFFSET
+	_hip_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - (hip_from if hip_from != Vector3.INF else sight) + CARBINE_HIP_OFFSET
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
@@ -2287,9 +2353,11 @@ static func scope_mesh() -> ArrayMesh:
 	rubber.roughness = 0.92
 	var lens := StandardMaterial3D.new()
 	# Multi-coated glass: dark, mirror-smooth, tinted so the sky comes back green and amber.
-	lens.albedo_color = Color(0.1, 0.26, 0.2)
-	lens.metallic = 0.75
-	lens.roughness = 0.04
+	# (Less of a mirror since Dec 25: under the phone's open sky it was a flat teal disc.)
+	lens.albedo_color = Color(0.035, 0.05, 0.075)
+	lens.metallic = 0.2
+	lens.metallic_specular = 0.7
+	lens.roughness = 0.12
 	lens.emission_enabled = true
 	lens.emission = Color(0.02, 0.05, 0.035)
 	lens.rim_enabled = true
@@ -2448,8 +2516,27 @@ func _build_flash() -> void:
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.layers |= VIEWMODEL_LAYER
 		_flash.add_child(f)
+	# The air lit round the muzzle: a soft light laid over what is behind it. Aimed, the flash itself
+	# is behind the sight's foot, and the shot showed only as the weapon's small push back.
+	_glare = MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2.ONE * GLARE_SIZE
+	_glare.mesh = gq
+	_glare_mat = RangeFx.glare_material().duplicate()
+	_glare_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_glare.material_override = _glare_mat
+	_glare.visible = false
+	add_child(_glare)
 	_smoke = muzzle_smoke()
 	add_child(_smoke)
+
+
+## The glare round the muzzle: across (m), and how strong at the hip and aimed.
+const GLARE_SIZE := 0.5
+const GLARE_HIP := 0.14
+const GLARE_AIMED := 0.26
+var _glare: MeshInstance3D
+var _glare_mat: StandardMaterial3D
 
 
 ## The flames' length and width along the barrel (metres, at the flash's scale 1).
@@ -2617,6 +2704,7 @@ func _build_arms() -> void:
 	for mi: MeshInstance3D in _arms.find_children("*", "MeshInstance3D", true, false):
 		mi.mesh = ArmSleeves.split(mi.mesh)
 		_arm_meshes.append(mi)
+		ArmSleeves.dress(mi, {})
 	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
 	# The left shoulder (for within_reach).
 	_skel = skel
@@ -2723,6 +2811,9 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 	holder.rotation.y = PI
 	var gun := ClassicGun.instantiate(name)
 	holder.add_child(gun)
+	# (Not the machine gun, from another maker, its light grey steel lifted in ClassicGun.)
+	if not ClassicGun.GLB.has(name):
+		_root.set_meta("pack", true)
 	var length := ClassicGun.length(gun)
 	if not pistol and length > LONG_GUN_MAX:
 		holder.scale = Vector3.ONE * (LONG_GUN_MAX / length)
@@ -2740,6 +2831,20 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	_ads_tilt = 0.0
 	_ads_eye = PISTOL_SIGHT_DISTANCE if pistol else SIGHT_DISTANCE
+	if open_sights and not scoped and not pistol:
+		# The carbine's open sight on its scope mount too (Dec 25). Along their iron sights the eye was
+		# 13 cm behind the rear notch, over the middle of the receiver: aimed, an AK's cover filled the
+		# lower half of the picture, cut open by the near plane, and an MP5 was a black wedge.
+		var on := Node3D.new()
+		on.name = "OpenSight"
+		_root.add_child(on)
+		on.position = (at.call("ATTACH_SCOPE") as Vector3) + Vector3(0.0, OPEN_RISE - OPEN_SUNK, 0.0)
+		_fill_open_sight(on)
+		sight = on.position
+		_ads_tilt = HOLO_TILT
+		_ads_eye = OPEN_EYE
+		_ads_sight = build_reticle(_root, sight + Vector3(0.0, 0.0, 0.0005))
+		(_ads_sight.get("mesh") as QuadMesh).size = Vector2.ONE * OPEN_RETICLE
 	if pistol:
 		_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
 		var hands := pistol_hands(mag, trigger)
@@ -2748,7 +2853,7 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 		_hip_pose = pistol_hip(_grip)
 		_case_kind = "pistol"
 	else:
-		_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
+		_ads_pose = Vector3(0.0, 0.0, -_ads_eye) - sight
 		# Behind and below the trigger; the left hand under the handguard, between the magazine
 		# and the muzzle.
 		_grip = trigger + Vector3(0.03, -0.045, 0.075)
@@ -2828,6 +2933,16 @@ func _dress(node: Node) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).layers |= VIEWMODEL_LAYER
+	# The guns' maps toned for the eye (the arms' are ArmSleeves' own).
+	if node == self:
+		for kit: Dictionary in _kits:
+			_finish(kit["root"])
+	else:
+		_finish(node)
+
+
+func _finish(root: Node) -> void:
+	WeaponFinish.apply(root, WeaponFinish.PACK_TONE if root.has_meta("pack") else WeaponFinish.TONE)
 
 
 ## The kit of weapon `index` (`data`): the four built-in ones are kits 0-3; one from the owner's

@@ -227,6 +227,9 @@ const SEAT_DROP := 0.72
 var seat := 0
 ## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
 ## unseen; JUMP leaves it under a parachute.
+## A guest under someone's roof (Havens): seconds of the stay left, nothing can reach him; the
+## server ends it (a client's own count stops just short of the end).
+var haven_left := 0.0
 var in_plane := false
 ## Aboard: where the plane is (set by the session each frame for the local player; INF elsewhere).
 var ride_anchor := Vector3.INF
@@ -576,6 +579,25 @@ func _slide(dt: float) -> void:
 	velocity /= k
 
 
+## Coming down faster than this (m/s) a landing is looked at (_out_of_the_floor).
+const LAND_SINK_FROM := 1.0
+
+
+## A landing's last step put right: it carries the body into the ground (4 m/s over a tick: 6 cm at
+## 60 ticks a second, 13 at a phone host's 30, more from a height), and the engine lets it out over
+## the next ticks, so after every jump the view sank through the street and popped back up. Lifted
+## onto the floor in the same tick instead. (Found Dec 25; the same world and the same answer on the
+## server and in the client's prediction. Standing on a slope or an edge the ray under the middle
+## meets the floor below the feet, and nothing is moved.)
+func _out_of_the_floor() -> void:
+	var feet := global_position
+	var q := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.9, feet, collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < cos(floor_max_angle):
+		return
+	global_position.y = (hit["position"] as Vector3).y
+
+
 ## One fixed tick from one input frame: movement, then the weapon. Used by the server and by
 ## client prediction. Returns the weapon step result (shots are aim angles in radians).
 func simulate(input: NetInput, dt: float) -> Dictionary:
@@ -606,6 +628,13 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	loadout.kick_factor = (cfg.wound_arm_kick if arm_wound else 1.0) * (TOUCH_KICK if thumb else 1.0)
 	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0) \
 			* (TOUCH_SPREAD if thumb else 1.0)
+	if haven_left > 0.0:
+		haven_left = maxf(haven_left - dt, 0.01)
+		hp = Havens.mend(hp, dt)
+		velocity = Vector3.ZERO
+		sprinting = false
+		slide_left = 0.0
+		return {"shots": []}
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
@@ -738,6 +767,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		_slide(dt)
 		slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
+	# (Before the engine calls it the floor too: it can be a tick late, the feet under it already.)
+	if coming_down > LAND_SINK_FROM:
+		_out_of_the_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	if landed_at > 0.0:
 		last_landing = landed_at
@@ -933,7 +965,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], drop_code(), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], drop_code(), [1 if knocked else 0, revive, haven_left], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
 
 
 ## Whether a server's state `server` (a snapshot, perhaps with the ack after it) is the one this client
@@ -994,6 +1026,7 @@ func set_state(s: Array) -> void:
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
+	haven_left = float(kn[2]) if kn.size() > 2 else 0.0
 	var v: Array = s[S_VAULT]
 	vault_left = v[0] if v.size() == 6 else 0.0
 	if v.size() == 6:
@@ -1310,6 +1343,7 @@ func respawn(at: Vector3) -> void:
 	chute = false
 	freefall = false
 	in_plane = false
+	haven_left = 0.0
 	plane_run = 0.0
 	in_vehicle = 0
 	vehicle_node = null
@@ -1330,6 +1364,25 @@ const SHOT_KICK := 30.0
 
 func kick(strength: float) -> void:
 	_punch_vel += Vector2(strength * 1.0, randf_range(-0.5, 0.5) * strength) * SHOT_KICK
+
+
+## The view's beat on a shot and on a kill: it opens by a hair as the weapon goes off (SHOT_OPEN by
+## its camera_punch) and closes in on the target as they fall (KILL_CLOSE), gone in a tenth and a
+## quarter of a second. A share of the field of view: the aim does not move.
+const SHOT_OPEN := 0.008
+const KILL_CLOSE := 0.035
+const SHOT_OPEN_RATE := 22.0
+const KILL_CLOSE_RATE := 9.0
+var _shot_open := 0.0
+var _kill_close := 0.0
+
+
+func shot_beat(camera_punch: float) -> void:
+	_shot_open = minf(_shot_open + SHOT_OPEN * clampf(camera_punch, 0.5, 2.0), SHOT_OPEN * 2.5)
+
+
+func kill_beat() -> void:
+	_kill_close = KILL_CLOSE
 
 
 func _process(dt: float) -> void:
@@ -1434,14 +1487,14 @@ func _process_body(dt: float) -> void:
 	# In a car the rider is drawn in their seat (seen through its glass), the local one too: the car
 	# is always watched from behind.
 	var riding := in_vehicle != 0 and vehicle_node != null
-	_visual.visible = (alive or _down) and (not is_local or riding or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane \
+	_visual.visible = (alive or _down) and (not is_local or riding or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane and haven_left <= 0.0 \
 			and (in_vehicle == 0 or riding)
 	# Seen from the eyes, the own body is not drawn (the camera is inside the head), but it still
 	# throws its shadow on the ground and the walls, walking, crouching and turning with the player
 	# (it had none: a body with no shadow in the sun).
 	# (From the medium graphics tier up, with shadows on: the body is animated for its shadow, a
 	# cost the lowest tier is spared.)
-	var shadow_only := is_local and alive and not _visual.visible and not replay_hidden and not in_plane and in_vehicle == 0 \
+	var shadow_only := is_local and alive and not _visual.visible and not replay_hidden and not in_plane and haven_left <= 0.0 and in_vehicle == 0 \
 			and Settings.graphics >= Quality.MEDIUM and Settings.shadows
 	if shadow_only:
 		_visual.visible = true
@@ -1754,7 +1807,7 @@ func _process_body(dt: float) -> void:
 		# Looking through a scope: the scope view replaces the rifle. Another camera on (the killcam,
 		# watching a teammate): the hands are not ours to see (the pistol stood over the watch card,
 		# UI agent, Dec 13).
-		viewmodel.visible = alive and camera.current and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and camera.current and haven_left <= 0.0 and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	# High in the drop the near clip moves out (drop_near): from 230 m the ground, the asphalt and
 	# its paint lie a few centimetres apart, and with the eye's 3 cm near plane their depths tied and
@@ -1795,7 +1848,9 @@ func _process_body(dt: float) -> void:
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone) - ROLL_VIEW_PITCH * rolled_view, yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
-		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8)) * lerpf(1.0, TPP_FOV, ease(_tpp, -1.6))
+		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8)) * lerpf(1.0, TPP_FOV, ease(_tpp, -1.6)) * (1.0 + _shot_open - _kill_close)
+		_shot_open *= exp(-SHOT_OPEN_RATE * dt)
+		_kill_close *= exp(-KILL_CLOSE_RATE * dt)
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
 			_vm_holder.scale = Vector3(k, k, 1.0)
@@ -1910,6 +1965,8 @@ func _camera_feel(dt: float) -> Dictionary:
 		_fall_speed = maxf(-velocity.y, 0.0)
 	elif not _was_grounded and _fall_speed > 2.0:
 		_land_vel -= clampf(_fall_speed * 0.12, 0.0, 1.2)
+		if _fall_speed > 3.5:
+			Haptics.play("land", clampf(_fall_speed / 11.0, 0.35, 1.0))
 	_was_grounded = grounded
 	var left := minf(dt, 0.1)
 	while left > 0.0:
@@ -1931,6 +1988,7 @@ func _camera_feel(dt: float) -> Dictionary:
 		var fresh := hit_dir != Vector3.ZERO and Time.get_ticks_msec() - hit_at < 300
 		var along := Basis(Vector3.UP, yaw).inverse() * hit_dir.normalized() if fresh else Vector3.ZERO
 		_punch_vel += hurt_punch(_cam_hp - hp, along)
+		Haptics.play("hurt", clampf((_cam_hp - hp) / 30.0, 0.35, 1.0))
 	_cam_hp = hp
 	# Over a wall or up onto it: the head goes down to the hands on the edge, then up and over,
 	# rolling to the side the legs swing to.
@@ -2401,6 +2459,11 @@ static func punch_reach(t: float) -> float:
 	if t < 0.4:
 		return 1.0
 	return 1.0 - smoothstep(0.4, 1.0, t)
+
+
+func set_side(s: int) -> void:
+	if _soldier:
+		_soldier.set_side(s)
 
 
 func set_team(t: int) -> void:

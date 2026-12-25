@@ -22,6 +22,7 @@ func test_no_host_no_server() -> void:
 	var no_host := LIST.duplicate(true)
 	no_host["host"] = ""
 	check(OfficialServers.find("riyadh", "op", no_host).is_empty(), "no host set: played on the device")
+	check(not OfficialServers.any(no_host) and OfficialServers.any(LIST), "and no squad code is offered, only friends beside him")
 
 
 func test_unknown_mode() -> void:

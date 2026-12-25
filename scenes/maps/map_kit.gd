@@ -227,8 +227,21 @@ static func ground(set_name: String, metres: float, res := "1k", tint := Color.W
 	m.set_shader_parameter("stain_amount", stains)
 	m.set_shader_parameter("stain_color", stain)
 	m.set_shader_parameter("variety", variety)
+	m.set_shader_parameter("gloss", 0.55 if set_name.contains("asphalt") else 0.16 if variety > 0.0 else 0.0)
 	_material_cache[key] = m
 	return m
+
+
+## Open desert ground: gravelly sand with the wind's work on it (ground.gdshader's `desert`).
+static func desert(res := "2k", stains := 0.2) -> ShaderMaterial:
+	if bare:
+		return _bare_shader()
+	var key := "desert/%s/%s" % [res, stains]
+	if not _material_cache.has(key):
+		var m := ground("gravelly_sand", 3.0, res, Color.WHITE, 0.0, stains).duplicate() as ShaderMaterial
+		m.set_shader_parameter("desert", 1.0)
+		_material_cache[key] = m
+	return _material_cache[key]
 
 
 ## World-aligned PBR material from a Poly Haven texture set (cached).
@@ -538,6 +551,8 @@ static func grass(parent: Node3D, seed_value: int, count: int, extent: float, he
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _tuft_mesh(seed_value)
 	var xforms: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	mm.use_colors = true
 	for i in count:
 		var x := rng.randf_range(-extent, extent)
 		var z := rng.randf_range(-extent, extent)
@@ -545,69 +560,57 @@ static func grass(parent: Node3D, seed_value: int, count: int, extent: float, he
 			continue
 		var s := rng.randf_range(0.6, 1.3) * size
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
+		var shade := rng.randf_range(0.82, 1.1)
+		colours.append(Color(shade, shade, shade, plant_alpha([Plant.GRASS, Plant.GRASS, Plant.GRASS, Plant.THORN, Plant.SALTBUSH][rng.randi() % 5])))
 		xforms.append(Transform3D(b, Vector3(x, height_fn.call(x, z) - 0.02, z)))
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colours[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 
 
+## The plants of the open ground, drawn (tools/textures/make_desert_plants.py, our own work): four to
+## a picture, which one a plant is told by its colour's alpha (plant_alpha). (Until Dec 25 every one
+## was a tuft of 128 px drawn in code: a few metres off its blades ran together into a yellow board.)
+enum Plant { GRASS, SALTBUSH, THORN, RUSH }
+const PLANTS := preload("res://assets/textures/plants/desert_plants.png")
+
+
+## The alpha a plant's instance colour carries for its `kind` (1, a colour's own, is grass).
+static func plant_alpha(kind: int) -> float:
+	return 1.0 - kind * 0.25
+
+
+## One plant: three cards about its foot, each tipped out a little and turned a little off the
+## others (a clump spreads as it grows, and no two read as crossed boards). 0.45 m to the top of a
+## picture, 0.6 m across it.
 static func _tuft_mesh(seed_value: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Four blade cards round the middle, each tipped out a little from the foot (a clump spreads
-	# as it grows) and turned a little off the others, so no two read as crossed boards.
-	for k in 4:
-		var a := k * PI / 4.0 + (0.18 if k % 2 == 1 else 0.0)
-		var d := Vector3(cos(a), 0.0, sin(a)) * 0.3
-		var lean := Vector3(-sin(a), 0.0, cos(a)) * (0.06 if k % 2 == 0 else -0.06)
-		var top := Vector3(0, 0.45, 0) + lean
-		var quad := [[-d * 0.7, Vector2(0, 1)], [d * 0.7, Vector2(1, 1)], [d + top, Vector2(1, 0)], [-d + top, Vector2(0, 0)]]
-		for idx in [0, 1, 2, 0, 2, 3]:
-			# Normals mostly up: lit like the ground under them, never a dark card edge-on.
-			st.set_normal(Vector3.UP.lerp(Vector3(-sin(a), 0, cos(a)), 0.25).normalized())
-			st.set_uv(quad[idx][1])
-			st.add_vertex(quad[idx][0])
-	var out := st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scenes/range/grass.gdshader")
-	m.set_shader_parameter("tuft", _tuft_texture(seed_value + 1))
-	out.surface_set_material(0, m)
-	return out
-
-
-## Our own dry-grass texture: straw-coloured blades on transparent background.
-static func _tuft_texture(seed_value: int) -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var w := 128
-	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.55, 0.47, 0.32, 0.0))
-	# Thin blades, each tapering to a point and curving over, in straws, khakis and a few with
-	# green left in them; lighter towards the tips.
-	for blade in 110:
-		var x0 := rng.randf_range(0.25, 0.75) * w
-		var lean := rng.randf_range(-0.5, 0.5) * w
-		var height := rng.randf_range(0.4, 1.0) * w
-		var greenish := rng.randf() < 0.25
-		var col := Color.from_hsv(rng.randf_range(0.17, 0.22) if greenish else rng.randf_range(0.09, 0.14), rng.randf_range(0.25, 0.45), rng.randf_range(0.42, 0.7))
-		var steps := int(height)
-		for s in steps:
-			var t := float(s) / steps
-			var px := x0 + lean * t * t
-			var py := w - 1 - s
-			var width := lerpf(2.6, 0.6, t)
-			var lit := 0.75 + 0.35 * t
-			for dx in range(-1, 3):
-				var cover := clampf(width - absf(float(dx) - 0.5), 0.0, 1.0)
-				if cover <= 0.0:
-					continue
-				var xx := clampi(int(px) + dx, 0, w - 1)
-				var c := Color(col.r * lit, col.g * lit, col.b * lit, 1.0 if cover > 0.45 else 0.0)
-				if c.a > 0.0:
-					img.set_pixel(xx, py, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var a := k * PI / 3.0 + rng.randf_range(-0.15, 0.15)
+		var along := Vector3(cos(a), 0.0, sin(a))
+		var out := Vector3(-along.z, 0.0, along.x) * (1.0 if k % 2 == 0 else -1.0)
+		var d := along * 0.31
+		var foot := out * 0.03
+		var top := Vector3(0, 0.5, 0) + out * 0.11
+		var quad := [[-d + foot, Vector2(0, 1)], [d + foot, Vector2(1, 1)], [d + top, Vector2(1, 0)], [-d + top, Vector2(0, 0)]]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			# Normals mostly up: lit like the ground under them, never a dark card edge-on; spread
+			# to the sides, so that a plant has a lit side and a shaded one.
+			var side := along * (-0.45 if quad[idx][1].x < 0.5 else 0.45)
+			st.set_normal((Vector3.UP + side + out * 0.25).normalized())
+			st.set_uv(quad[idx][1])
+			st.add_vertex(quad[idx][0])
+	var out_mesh := st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/range/grass.gdshader")
+	m.set_shader_parameter("plants", PLANTS)
+	out_mesh.surface_set_material(0, m)
+	return out_mesh

@@ -38,6 +38,17 @@ var winner := DRAW
 var kills_score := true
 ## The score that wins (rules.score_limit unless a mode sets its own).
 var score_limit := 0
+## The last LAST_MINUTE seconds count every kill (and tag) twice, so the side behind can still come
+## back (set by the modes that score by kills; false: every point as always).
+var double_last := false
+const LAST_MINUTE := 60.0
+## The last stretch of a match won by holding places: from this share of the score to win on (either
+## side's), the middle flag or the zone pays double (0: none).
+var stretch_from := 0.0
+## Level when the time runs out: play goes on this many seconds more, and the next point wins
+## (0: a draw at once). The clock then runs under zero, which is how every side knows (is_overtime);
+## still level at its end, it is a draw.
+var overtime := 0.0
 ## Matches played on this server (a new one starts after each results screen).
 var round := 1
 ## How many teams play: TEAMS in the team modes; a combat operation's squads, each a team of
@@ -121,13 +132,17 @@ func leave(id: int) -> void:
 var fill_bots := true
 
 
+## Bots a side has on top of the rules' team size (the war's chapters, WarRules).
+var extra: Array[int] = [0, 0]
+
+
 ## Bots to add (as team numbers) and bot ids to remove, so each team has team_size members
 ## (with fill_bots off: no bots at all). Humans always keep their place; bots make up the difference.
 func balance_bots(next_bot_id: int) -> Dictionary:
 	var add: Array[int] = []
 	var remove: Array[int] = []
-	var size := rules.team_size if fill_bots else 0
 	for team in team_count:
+		var size := rules.team_size + (extra[team] if team < extra.size() else 0) if fill_bots else 0
 		var have := _count(team)
 		while have > size:
 			var bot := _a_bot(team, remove)
@@ -195,11 +210,46 @@ func on_kill(killer: int, victim: int, head := false) -> bool:
 		add_score(killer, KILL_POINTS + (HEAD_BONUS if head else 0))
 		if not kills_score:
 			return false
-		scores[team_of(killer)] += 1
-		if scores[team_of(killer)] >= limit():
+		scores[team_of(killer)] += worth()
+		if scores[team_of(killer)] >= limit() or is_overtime():
 			_finish()
 			return true
 	return false
+
+
+## Points a kill or a tag is worth now.
+func worth() -> int:
+	return 2 if double_last and phase == Phase.PLAYING and clock <= LAST_MINUTE and clock > 0.0 else 1
+
+
+## Either side within the last stretch of the score to win.
+func in_stretch() -> bool:
+	return stretch_from > 0.0 and phase == Phase.PLAYING and maxi(scores[0], scores[1]) >= roundi(limit() * stretch_from)
+
+
+## Seconds a fallen member of `team` waits: rules.respawn_time; in a match won by holding places,
+## less for a side well behind and more for the one well in front (`BEHIND` of the score to win),
+## so a side that lost the place has a way back to it.
+const BEHIND := 0.2
+const RESPAWN_BEHIND := 2.0
+const RESPAWN_AHEAD := 5.0
+func respawn_wait(team: int) -> float:
+	if stretch_from <= 0.0 or team < 0 or team > 1:
+		return rules.respawn_time
+	var gap := scores[team] - scores[1 - team]
+	if gap <= -limit() * BEHIND:
+		return minf(RESPAWN_BEHIND, rules.respawn_time)
+	return maxf(RESPAWN_AHEAD, rules.respawn_time) if gap >= limit() * BEHIND else rules.respawn_time
+
+
+## Case Run: the side a case behind has it on the way home as the time runs out: play goes on until
+## it is stopped or home (set by the server each tick).
+var last_run := false
+
+
+## Play past the end of the time, the sides level: the next point wins.
+func is_overtime() -> bool:
+	return phase == Phase.PLAYING and clock < 0.0
 
 
 ## Advances the clock. Returns the phase that just started, or -1 if none did.
@@ -212,6 +262,10 @@ func tick(dt: float) -> int:
 			phase = Phase.PLAYING
 			clock = rules.time_limit
 		Phase.PLAYING:
+			if (scores[0] == scores[1] or last_run) and clock > -overtime:
+				# (Never exactly zero: under it is what overtime is.)
+				clock = minf(clock, -0.001)
+				return -1
 			_finish()
 		Phase.RESULTS:
 			_restart()
@@ -240,7 +294,7 @@ func add_points(earned: PackedInt32Array) -> bool:
 		return false
 	for t in mini(team_count, earned.size()):
 		scores[t] += earned[t]
-	if scores[0] >= limit() or scores[1] >= limit():
+	if scores[0] >= limit() or scores[1] >= limit() or (is_overtime() and scores[0] != scores[1]):
 		_finish()
 		return true
 	return false

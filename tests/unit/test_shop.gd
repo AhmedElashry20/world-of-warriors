@@ -135,6 +135,104 @@ func test_season_pass() -> void:
 	check(Shop.can_wear(again, "top", "crimson", c), "what was owned stays")
 
 
+func test_levels_pay_once_and_keep_old_progress() -> void:
+	var c := Shop.catalog()
+	# A save from before the levels: what its pass had counted is its experience, and the levels
+	# that reaches are paid on the first settling, once.
+	var old := Shop.from_dict({"gold": 7, "owned": ["top:crimson"], "pass": {"season": "s1", "xp": 1000, "premium": true, "free": [2], "paid": [1]}, "txns": []}, c)
+	check_eq(int(old["total_xp"]), 1000, "the pass's experience counts")
+	check_eq(int(old["pass"]["xp"]), 1000, "the pass is where it was")
+	check(old["pass"]["premium"] and old["pass"]["free"] == [2] and old["pass"]["paid"] == [1], "its track and what was taken too")
+	check(int(old["gold"]) == 7 and Shop.can_wear(old, "top", "crimson", c), "elite and looks kept")
+	var level := int(WarriorLevel.at(1000)["level"])
+	var wallet := {"stars": 5}
+	var got := Shop.settle(old, wallet, c)
+	check_eq(got.size(), level - 1, "every level reached is paid")
+	check(int(wallet["stars"]) > 5, "in stars")
+	check(Shop.settle(old, wallet, c).is_empty(), "once")
+	var again := Shop.from_dict(Shop.to_dict(old), c)
+	check(Shop.settle(again, wallet, c).is_empty(), "and not again after a save and load")
+	check(not Shop.can_wear(Shop.new_state(), "head", "k_riyadh", c), "a level's look is locked before it")
+	check(Shop.can_wear(again, "head", "k_riyadh", c), "level 5's helmet is worn")
+	# The curve: always up, the last level the end.
+	for l in range(1, WarriorLevel.MAX - 1):
+		check(WarriorLevel.need(l + 1) >= WarriorLevel.need(l), "level %d asks no less than the one before" % (l + 1))
+	check_eq(int(WarriorLevel.at(100000000)["level"]), WarriorLevel.MAX, "stops at the last")
+	check_eq(int(WarriorLevel.at(0)["level"]), 1, "starts at 1")
+	check_eq(int(WarriorLevel.at(100)["level"]), 2, "100 XP: level 2")
+
+
+func test_the_first_days_season_is_kept() -> void:
+	# A new player's pass has its season's name from the start, so a second launch keeps it.
+	var c := Shop.catalog()
+	var s := Shop.from_dict(null, c)
+	check_eq(String(s["pass"]["season"]), String(c["season"]["id"]), "a new player is in this season")
+	Shop.add_pass_xp(s, 700, c)
+	check_eq(int(Shop.from_dict(Shop.to_dict(s), c)["pass"]["xp"]), 700, "his first day's progress is there the next time")
+	# And one saved before that, without the name.
+	var old := Shop.to_dict(s)
+	old["pass"]["season"] = ""
+	old["pass"]["free"] = [2]
+	var back := Shop.from_dict(old, c)
+	check(int(back["pass"]["xp"]) == 700 and back["pass"]["free"] == [2], "an older first day's too")
+
+
+func test_owned_look_pays_its_price() -> void:
+	var c := Shop.catalog()
+	var s := Shop.from_dict({"owned": ["head:k_cairo"]}, c)
+	Shop.add_pass_xp(s, int(c["season"]["xp_per_tier"]), c)
+	var wallet := {"stars": 0}
+	check(Shop.claim(s, wallet, "free", 1, c), "tier 1's helmet, owned already")
+	check_eq(int(wallet["stars"]), Shop.star_value("head:k_cairo", c), "pays its price in stars")
+
+
+func test_set_costs_less_by_what_is_owned() -> void:
+	var c := Shop.catalog()
+	var s := Shop.from_dict({}, c)
+	var item: Dictionary = c["by_id"]["city_set_cairo"]
+	var full := int(item["stars"])
+	var apart := Shop.star_value("top:k_cairo", c) + Shop.star_value("head:k_cairo", c)
+	check(full < apart, "a set is less than its pieces (%d, %d)" % [full, apart])
+	check_eq(Shop.price_now(s, item, c), full, "nothing owned: its price")
+	var wallet := {"stars": 1000}
+	check(Shop.buy(s, wallet, "city_top_cairo", c), "its shirt bought alone")
+	check_eq(int(wallet["stars"]), 1000 - 220, "for stars")
+	var now := Shop.price_now(s, item, c)
+	check(now < full - 100 and now > 0, "the set costs less now (%d)" % now)
+	var had := int(wallet["stars"])
+	check(Shop.buy(s, wallet, "city_set_cairo", c), "bought")
+	check_eq(int(wallet["stars"]), had - now, "at that price")
+	check_eq(int(s["gold"]), 0, "no elite in it")
+
+
+func test_goal() -> void:
+	var c := Shop.catalog()
+	var s := Shop.from_dict({"goal": "city_gun_dubai"}, c)
+	var g := Shop.goal(s, 120, c)
+	check(int(g["have"]) == 120 and int(g["price"]) == 300, "how far to the look saved for")
+	check_eq(int(Shop.goal(s, 900, c)["have"]), 300, "never past its price")
+	check(Shop.buy(s, {"stars": 300}, "city_gun_dubai", c) and Shop.goal(s, 0, c).is_empty(), "gone once bought")
+	check(Shop.goal(Shop.from_dict({"goal": "nonsense"}, c), 10, c).is_empty(), "an unknown one is none")
+
+
+func test_season_over_hands_over_what_was_reached() -> void:
+	var data := {"items": [{"id": "h", "grant": "head:k_cairo", "stars": 150, "tab": "cities"}],
+		"season": {"id": "s2", "tiers": 10, "xp_per_tier": 100, "free": [], "paid": []},
+		"past_seasons": [{"id": "s1", "tiers": 10, "xp_per_tier": 100,
+			"free": [{"tier": 1, "stars": 50}, {"tier": 2, "stars": 70}, {"tier": 3, "grant": "top:k_cairo"}, {"tier": 9, "stars": 900}],
+			"paid": [{"tier": 1, "stars": 500}]}]}
+	var c := Shop.parse(data)
+	var s := Shop.from_dict({"pass": {"season": "s1", "xp": 350, "premium": false, "free": [1], "paid": []}}, c)
+	check_eq(String(s["pass"]["season"]), "s2", "the new season")
+	check_eq(int(s["pass"]["xp"]), 0, "from its start")
+	check(Shop.can_wear(s, "top", "k_cairo", c), "the look reached and not taken is his")
+	var wallet := {"stars": 0}
+	Shop.settle(s, wallet, c)
+	check_eq(int(wallet["stars"]), 70, "and the stars reached: not those taken, not reached, or of a track he had not opened")
+	Shop.settle(s, wallet, c)
+	check_eq(int(wallet["stars"]), 70, "once")
+
+
 func test_match_pay_once() -> void:
 	var c := Shop.catalog()
 	var s := Shop.from_dict({}, c)

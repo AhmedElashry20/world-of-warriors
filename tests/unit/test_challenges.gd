@@ -128,6 +128,93 @@ func test_filters() -> void:
 	check(not Challenges.matches(hard, {"kind": "story_won", "difficulty": "easy"}), "a value outside the list")
 
 
+func _extras() -> Dictionary:
+	return Challenges.parse({"reset_hour_utc": 1, "daily_count": 3, "weekly_count": 1,
+		"daily_bonus": {"need": 2, "reward": 80}, "stamps": [20, 30, 100],
+		"daily": [
+			{"id": "easy1", "event": "match_played", "count": 1, "reward": 10, "text": "t", "easy": true},
+			{"id": "easy2", "event": "match_played", "count": 1, "reward": 10, "text": "t", "easy": true},
+			{"id": "b", "event": "headshot", "count": 1, "reward": 40, "text": "t"},
+			{"id": "c", "event": "revive", "count": 1, "reward": 30, "text": "t"},
+			{"id": "e", "event": "bounty_claimed", "count": 1, "reward": 30, "text": "t"}],
+		"city": [
+			{"id": "c_riyadh", "event": "match_played", "count": 1, "reward": 60, "text": "t", "filter": {"map": ["riyadh"]}},
+			{"id": "c_cairo", "event": "match_played", "count": 1, "reward": 60, "text": "t", "filter": {"map": ["cairo"]}}]})
+
+
+func test_daily_set_has_an_easy_one_and_the_city_of_the_day() -> void:
+	var c := _extras()
+	for p in 20:
+		var d := Challenges.daily_set(c, "p%d" % p, 300 + p)
+		check_eq(d.size(), 4, "three and the city's")
+		check(String(d[0]).begins_with("easy") and not String(d[1]).begins_with("easy") and not String(d[2]).begins_with("easy"), "one easy, first")
+		check_eq(d[3], Challenges.city_of_day(c, 300 + p)["id"], "the city of the day")
+	check(Challenges.city_of_day(c, 5) != Challenges.city_of_day(c, 6), "another city the next day")
+	# In the real data every city has its day, and its maps are the game's.
+	var real := Challenges.catalog()
+	var seen := {}
+	for d in 12:
+		seen[Challenges.city_of_day(real, d)["id"]] = true
+	check_eq(seen.size(), CityLooks.CITIES.size(), "every city once in twelve days")
+	for def: Dictionary in real["city"]:
+		check_eq(def["filter"]["map"], Array(CityLooks.maps_of(String(def["id"]).substr(2))), "%s: the city's own maps" % def["id"])
+		for m: String in def["filter"]["map"]:
+			check(FileAccess.file_exists("res://data/maps/%s.json" % m), "%s is a map" % m)
+	var s := Challenges.new_state()
+	Challenges.refresh(s, "p1", THU_RESET, c)
+	check(not Challenges.reroll(s, 3, "p1", c), "the city's is not changed for another")
+
+
+func test_bonus_pays_once_and_not_for_all() -> void:
+	var c := _extras()
+	var s := Challenges.new_state()
+	s["day"] = 5
+	s["week"] = 0
+	s["daily"] = Challenges._items(["easy1", "b", "c", "c_riyadh"])
+	check_eq(Challenges.record(s, "p1", {"kind": "headshot"}, c), ["b"], "one done")
+	check(not Challenges.bonus_paid(s, "p1", "daily"), "not yet")
+	var done := Challenges.record(s, "p1", {"kind": "revive"}, c)
+	check_eq(done, ["c", "bonus_daily"], "two done: the extra")
+	check_eq(int(s["stars"]), 40 + 30 + 80, "paid")
+	check_eq(Challenges.record(s, "p1", {"kind": "match_played", "map": "riyadh"}, c), ["easy1", "c_riyadh", "stamp_1"], "the rest pay, the extra not again")
+	check_eq(int(Challenges.def_of("bonus_daily", c)["reward"]), 80, "the extra has a name and a price for the screens")
+	var back := Challenges.from_dict(Challenges.to_dict(s))
+	check(Challenges.bonus_paid(back, "p1", "daily"), "still paid after a save and load")
+
+
+func test_stamps_wait_for_the_player() -> void:
+	var c := _extras()
+	var s := Challenges.new_state()
+	Challenges.refresh(s, "p1", THU_RESET, c)
+	Challenges.record(s, "p1", {"kind": "kill"}, c)
+	check_eq(int(s["stamps"]), 0, "a kill is no stamp: a match played to its end is")
+	check("stamp_1" in Challenges.record(s, "p1", {"kind": "match_played"}, c), "the first day's")
+	check(not "stamp_2" in Challenges.record(s, "p1", {"kind": "match_played"}, c), "one a day")
+	# Ten days away: the card is where it was, the next stamp pays the next place.
+	Challenges.refresh(s, "p1", THU_RESET + 10 * 86400, c)
+	check_eq(int(Challenges.to_client(s, THU_RESET + 10 * 86400, c)["stamps"]["got"]), 1, "nothing lost by staying away")
+	var had := int(s["stars"])
+	s["daily"] = []
+	s["weekly"] = []
+	check_eq(Challenges.record(s, "p1", {"kind": "match_played"}, c), ["stamp_2"], "the second")
+	check_eq(int(s["stars"]), had + 30, "the second place's stars")
+	Challenges.refresh(s, "p1", THU_RESET + 11 * 86400, c)
+	s["daily"] = []
+	Challenges.record(s, "p1", {"kind": "match_played"}, c)
+	check_eq(int(Challenges.to_client(s, THU_RESET + 11 * 86400, c)["stamps"]["got"]), 3, "a full card, shown full")
+	Challenges.refresh(s, "p1", THU_RESET + 12 * 86400, c)
+	check_eq(int(Challenges.to_client(s, THU_RESET + 12 * 86400, c)["stamps"]["got"]), 0, "then a new one")
+	check_eq(Challenges.stamp_reward(4, c), 20, "from its first place")
+
+
+func test_a_save_from_before_the_extras() -> void:
+	var s := Challenges.from_dict({"day": 5, "week": 0, "stars": 340, "rerolls": 1,
+		"daily": [{"id": "d_revives", "progress": 2, "seen": [], "paid": false}], "weekly": [], "txns": ["ch:p1:daily:4:d_headshots"]})
+	check_eq(int(s["stars"]), 340, "its stars kept")
+	check_eq(int(s["daily"][0]["progress"]), 2, "and its progress")
+	check_eq(int(s["stamps"]), 0, "the card starts empty")
+
+
 func test_finished_challenges_pay_once() -> void:
 	var c := _cat()
 	var s := Challenges.new_state()
@@ -208,7 +295,7 @@ func test_a_players_challenges_count_and_keep() -> void:
 	GameState.cli["save-dir"] = dir
 	GameState._challenge_file = {}
 	var view := GameState.challenges_view()
-	check_eq((view["daily"] as Array).size(), int(Challenges.catalog()["daily_count"]), "today's set is rolled")
+	check_eq((view["daily"] as Array).size(), int(Challenges.catalog()["daily_count"]) + 1, "today's set is rolled, the city of the day's with it")
 	# Finish today's first challenge with events made to fit it.
 	var first: Dictionary = (view["daily"] as Array)[0]
 	var def := Challenges.def_of(first["id"])
@@ -227,13 +314,17 @@ func test_a_players_challenges_count_and_keep() -> void:
 		ev["map"] = "map%d" % i
 		ev["mode"] = String(ev["mode"]) if not def.get("distinct", "") == "mode" else "mode%d" % i
 		done += GameState.challenge_event(ev)
-	check_eq(done, [first["id"]], "the challenge is finished by its count of events")
-	check_eq(int(GameState.challenges_view()["stars"]), int(def["reward"]), "and pays its stars")
+	# (A match played to its end also stamps the day.)
+	var stamp := String(def["event"]) == "match_played"
+	done.sort()
+	check_eq(done, [first["id"], "stamp_1"] if stamp else [first["id"]], "the challenge is finished by its count of events")
+	var stars := int(def["reward"]) + (Challenges.stamp_reward(1) if stamp else 0)
+	check_eq(int(GameState.challenges_view()["stars"]), stars, "and pays its stars")
 	# Read back from the file: the same player, the same stars.
 	var player: String = GameState._challenge_file["player"]
 	GameState._challenge_file = {}
 	check_eq(GameState._challenge_data()["player"], player, "the player's id is kept")
-	check_eq(int(GameState.challenges_view()["stars"]), int(def["reward"]), "the stars are kept")
+	check_eq(int(GameState.challenges_view()["stars"]), stars, "the stars are kept")
 	GameState.cli = saved_cli
 	GameState._challenge_file = {}
 	DirAccess.remove_absolute(dir.path_join("challenges.json"))

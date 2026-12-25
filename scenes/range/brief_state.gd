@@ -25,7 +25,7 @@ static func encode(p: Node) -> PackedByteArray:
 	b.put_u16(roundi(wrapf(p.yaw, 0.0, TAU) / TAU * 65535.0))
 	b.put_16(clampi(roundi(p.pitch / PI * 65534.0), -32767, 32767))
 	var fall: int = 2 if p.in_plane else (1 if p.chute else (3 if p.freefall else 0))
-	b.put_u8((1 if p.grounded else 0) | (2 if p.alive else 0) | (4 if p.knocked else 0) | (8 if p.vault_dive else 0) | (fall << 4) | (64 if w.ads > 0.5 else 0))
+	b.put_u8((1 if p.grounded else 0) | (2 if p.alive else 0) | (4 if p.knocked else 0) | (8 if p.vault_dive else 0) | (fall << 4) | (64 if w.ads > 0.5 else 0) | (128 if p.haven_left > 0.0 else 0))
 	b.put_u8(p.stance())
 	b.put_u8(clampi(roundi(p.hp * 2.0), 0, 255))
 	b.put_8(clampi(roundi(p.lean * 100.0), -127, 127))
@@ -83,5 +83,5 @@ static func decode_all(bytes: PackedByteArray) -> Array:
 		hands.append(b.get_u8())
 		var vault: Array = [vault_left, Vector3.ZERO, Vector3.ZERO, 0.0, 1 if flags & 8 != 0 else 0, vault_total] if vault_left > 0.0 else []
 		out.append([id, x, y, z, vx, vy, vz, yaw, pitch, flags & 1, stance, hp, 1 if flags & 2 != 0 else 0, hands, slide, lean, vault,
-			[100.0 if armor > 0 else 0.0, 100.0 if helmet > 0 else 0.0, armor, helmet, 0, 0.0, 0], (flags >> 4) & 3, [1 if flags & 4 != 0 else 0, 0.0], [0.0, 0.0], 0])
+			[100.0 if armor > 0 else 0.0, 100.0 if helmet > 0 else 0.0, armor, helmet, 0, 0.0, 0], (flags >> 4) & 3, [1 if flags & 4 != 0 else 0, 0.0, 1.0 if flags & 128 != 0 else 0.0], [0.0, 0.0], 0])
 	return out

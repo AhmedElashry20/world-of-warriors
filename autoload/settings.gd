@@ -65,6 +65,10 @@ var ambience_volume: float = 0.8
 var music_volume: float = 0.6
 ## The lobby's how-to-play has been gone through (or skipped) once: not shown by itself again.
 var tutorial_done: bool = false
+## The newest version of the game he was told is out (UpdateCheck): said once.
+var told_version := ""
+## The opening film has been shown (scenes/boot/film.gd): once by itself, then from the settings.
+var film_seen := false
 ## Voice chat's microphone, off until the player turns it on (opening it asks the device for leave).
 var voice_mic: bool = false
 ## Phone controls (as the phone shooters offer): the buttons' size and opacity, the look speed
@@ -105,6 +109,9 @@ var lobby_mode: String = "op"
 var lobby_map: String = "riyadh"
 ## The battle's squad: 1 alone, 2 a pair, 4 a squad.
 var lobby_squad: int = 4
+## The time of day of the next match (MatchTime.CHOICES), and the last one played at.
+var lobby_time := "any"
+var lobby_time_last := ""
 ## The squad the player plays with (Squads: a code shared with friends; "" for none). Sent to a team
 ## match's server so friends land on one team.
 var squad_code: String = ""
@@ -112,6 +119,12 @@ var squad_code: String = ""
 var loadout_primary: int = 0
 ## The story missions finished, by id, comma separated (the lobby's Story plays the next one).
 var story_done: String = ""
+## The story's checkpoints of a player with no character (StoryKeep's text).
+var story_kept: String = ""
+## What the lessons in play (Lessons) have been done, by id, comma separated.
+var learnt: String = ""
+## The most points made in a training round (TrainingDrill).
+var drill_best: int = 0
 ## The war of armies' progress: chapters won per city ("riyadh:2,cairo:1"; WarCampaign).
 var war_progress: String = ""
 ## The mission the lobby's Story plays (empty: the next not done).
@@ -125,6 +138,8 @@ const BOT_LEVELS := ["easy", "normal", "hard"]
 ## Aim assist on touch (NetPlayer.aim_assist_turn): the look slows over an enemy and aiming down
 ## the sights draws it a little onto them.
 var aim_assist: bool = true
+## The phone's vibration in a match (Haptics): 0 none, 1 light, 2 full.
+var touch_vibration: int = Haptics.FULL
 var touch_gyro_sensitivity: float = 1.0
 ## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
 ## speed while aiming, the turn acceleration and the look speed while firing, set together.
@@ -249,6 +264,8 @@ func load_settings() -> void:
 	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
 	music_volume = clampf(_num(cf.get_value("audio", "music_volume", music_volume), music_volume), 0.0, 1.0)
 	tutorial_done = cf.get_value("tutorial", "done", tutorial_done) == true
+	film_seen = cf.get_value("tutorial", "film_seen", film_seen) == true
+	told_version = String(cf.get_value("tutorial", "told_version", told_version))
 	voice_mic = cf.get_value("voice", "mic", voice_mic) == true
 	touch_size = clampf(_num(cf.get_value("touch", "size", touch_size), touch_size), 0.7, 1.4)
 	touch_opacity = clampf(_num(cf.get_value("touch", "opacity", touch_opacity), touch_opacity), 0.3, 1.0)
@@ -273,9 +290,14 @@ func load_settings() -> void:
 	lobby_squad = int(_num(cf.get_value("lobby", "squad_size", 4), 4))
 	if not lobby_squad in [1, 2, 4]:
 		lobby_squad = 4
+	lobby_time = MatchTime.clean(String(cf.get_value("lobby", "time", "any")))
+	lobby_time_last = String(cf.get_value("lobby", "time_last", ""))
 	squad_code = Squads.clean(cf.get_value("lobby", "squad", ""))
 	loadout_primary = int(_num(cf.get_value("lobby", "primary", loadout_primary), loadout_primary))
 	story_done = String(cf.get_value("story", "done", story_done))
+	story_kept = String(cf.get_value("story", "kept", story_kept))
+	drill_best = maxi(int(cf.get_value("training", "best", drill_best)), 0)
+	learnt = String(cf.get_value("training", "learnt", learnt))
 	war_progress = WarCampaign.dump(WarCampaign.parse(String(cf.get_value("war", "progress", war_progress))))
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	story_difficulty = DifficultyLevels.normalize(cf.get_value("story", "difficulty", story_difficulty))
@@ -283,6 +305,8 @@ func load_settings() -> void:
 	if not bot_difficulty in BOT_LEVELS:
 		bot_difficulty = "easy"
 	aim_assist = bool(cf.get_value("touch", "aim_assist", aim_assist))
+	touch_vibration = clampi(int(cf.get_value("touch", "vibration", touch_vibration)), 0, Haptics.LEVELS - 1)
+	Haptics.level = touch_vibration
 	var worn := {}
 	for slot in Outfits.SLOTS:
 		worn[slot] = cf.get_value("outfit", slot, "default")
@@ -332,6 +356,8 @@ func save_settings() -> void:
 	cf.set_value("audio", "ambience_volume", ambience_volume)
 	cf.set_value("audio", "music_volume", music_volume)
 	cf.set_value("tutorial", "done", tutorial_done)
+	cf.set_value("tutorial", "told_version", told_version)
+	cf.set_value("tutorial", "film_seen", film_seen)
 	cf.set_value("voice", "mic", voice_mic)
 	cf.set_value("touch", "size", touch_size)
 	cf.set_value("touch", "opacity", touch_opacity)
@@ -347,15 +373,24 @@ func save_settings() -> void:
 	cf.set_value("touch", "fire_mode", touch_fire_mode)
 	cf.set_value("touch", "gyro", touch_gyro)
 	cf.set_value("touch", "aim_assist", aim_assist)
+	cf.set_value("touch", "vibration", touch_vibration)
 	cf.set_value("match", "bots", bot_difficulty)
 	cf.set_value("lobby", "mode", lobby_mode)
 	cf.set_value("lobby", "battle_first", true)
 	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("lobby", "squad_size", lobby_squad)
+	cf.set_value("lobby", "time", lobby_time)
+	cf.set_value("lobby", "time_last", lobby_time_last)
 	cf.set_value("lobby", "squad", squad_code)
 	cf.set_value("lobby", "primary", loadout_primary)
 	if not story_done.is_empty():
 		cf.set_value("story", "done", story_done)
+	if not story_kept.is_empty():
+		cf.set_value("story", "kept", story_kept)
+	if not learnt.is_empty():
+		cf.set_value("training", "learnt", learnt)
+	if drill_best > 0:
+		cf.set_value("training", "best", drill_best)
 	if not war_progress.is_empty():
 		cf.set_value("war", "progress", war_progress)
 	if not lobby_story.is_empty():
@@ -445,6 +480,10 @@ func set_value(key: String, value: Variant) -> void:
 			ambience_volume = clampf(float(value), 0.0, 1.0)
 		"music_volume":
 			music_volume = clampf(float(value), 0.0, 1.0)
+		"film_seen":
+			film_seen = value == true
+		"told_version":
+			told_version = String(value)
 		"tutorial_done":
 			tutorial_done = bool(value)
 		"voice_mic":
@@ -481,12 +520,22 @@ func set_value(key: String, value: Variant) -> void:
 			lobby_map = String(value)
 		"lobby_squad":
 			lobby_squad = int(value) if int(value) in [1, 2, 4] else 4
+		"lobby_time":
+			lobby_time = MatchTime.clean(String(value))
+		"lobby_time_last":
+			lobby_time_last = String(value)
 		"squad_code":
 			squad_code = Squads.clean(value)
 		"loadout_primary":
 			loadout_primary = int(value)
 		"story_done":
 			story_done = String(value)
+		"story_kept":
+			story_kept = String(value)
+		"learnt":
+			learnt = String(value)
+		"drill_best":
+			drill_best = maxi(int(value), 0)
 		"war_progress":
 			war_progress = WarCampaign.dump(WarCampaign.parse(String(value)))
 		"lobby_story":
@@ -499,6 +548,11 @@ func set_value(key: String, value: Variant) -> void:
 			bot_difficulty = String(value) if String(value) in BOT_LEVELS else "easy"
 		"aim_assist":
 			aim_assist = bool(value)
+		"touch_vibration":
+			touch_vibration = clampi(int(value), 0, Haptics.LEVELS - 1)
+			Haptics.level = touch_vibration
+			# (Felt as it is chosen.)
+			Haptics.play("kill")
 		"touch_gyro_sensitivity":
 			touch_gyro_sensitivity = clampf(float(value), 0.3, 3.0)
 		"touch_fire_sensitivity":

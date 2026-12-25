@@ -23,6 +23,8 @@ var soldiers: Array[Node3D] = []
 var _view: SubViewport
 ## Metres between soldiers in a line-up.
 const LINE_GAP := 1.5
+## In the results' line (`strip`) they stand closer and the eye nearer, filling the picture (Dec 25).
+const STRIP_GAP := 1.04
 var _cam: Camera3D
 ## Where the squad's other three stand (as PUBG's lobby puts the squad beside you): left, right,
 ## and further left, a step back. Their places are marked on the ground while empty.
@@ -158,7 +160,7 @@ func _ready() -> void:
 			s.set_outfit(outfit)
 		world.add_child(s)
 		# Facing the camera (the model faces -Z), a little turned; side by side, LINE_GAP apart.
-		s.position.x = (i - (count - 1) * 0.5) * LINE_GAP
+		s.position.x = (i - (count - 1) * 0.5) * _gap()
 		if count == 1:
 			s.position.z = 0.3
 		s.rotation.y = PI - deg_to_rad(18) + (i - (count - 1) * 0.5) * 0.12
@@ -199,8 +201,8 @@ func _ready() -> void:
 		_cam.look_at(REST_LOOK)
 	else:
 		_cam.fov = 30.0
-		_cam.position = Vector3(0.0, 1.45, 3.4 + count * 0.8)
-		_cam.look_at(Vector3(0.0, 1.15, 0.0))
+		_cam.position = Vector3(0.0, 1.45, 3.4 + count * 0.8) if not strip else Vector3(0.0, 1.05, 4.15)
+		_cam.look_at(Vector3(0.0, 1.15 if not strip else 0.98, 0.0))
 	_cam.current = true
 	# The lens (part 43): one pass over the picture, only for the lone soldier's lobby.
 	_lens = ShaderMaterial.new()
@@ -223,6 +225,7 @@ const FOCUS := {"": [Vector3(0.0, 1.15, 3.3), Vector3(0.0, 1.0, 0.0)],
 	"pants": [Vector3(0.0, 0.85, 2.3), Vector3(0.0, 0.7, 0.0)],
 	"shoes": [Vector3(0.0, 0.45, 1.75), Vector3(0.0, 0.2, 0.0)],
 	"face": [Vector3(0.0, 1.62, 1.35), Vector3(0.0, 1.58, 0.0)],
+	"gun": [Vector3(0.0, 1.2, 1.75), Vector3(0.0, 1.08, 0.0)],
 	# The store's parachute side: stepped back and looking up, the canopy whole over him.
 	"chute": [Vector3(0.0, 1.3, 7.2), Vector3(0.0, 2.35, 0.0)]}
 var _look := Vector3(0.0, 1.25, 0.0)
@@ -346,7 +349,11 @@ func gap_share() -> float:
 		return 0.25
 	var aspect := size.x / maxf(size.y, 1.0) if size.y > 0.0 else custom_minimum_size.x / maxf(custom_minimum_size.y, 1.0)
 	var half_w := tan(deg_to_rad(_cam.fov) * 0.5) * aspect * _cam.position.z
-	return LINE_GAP / (2.0 * half_w)
+	return _gap() / (2.0 * half_w)
+
+
+func _gap() -> float:
+	return STRIP_GAP if strip else LINE_GAP
 
 
 func _part(parent: Node3D, model: String, node_name: String, at: Vector3, yaw_deg: float) -> MeshInstance3D:

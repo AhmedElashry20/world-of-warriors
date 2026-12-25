@@ -5,25 +5,22 @@ const SkyLight = preload("res://env/riyadh_night_sky.gdshader")
 const Ultra = preload("res://env/ultra_night.gd")
 
 
-func test_clear_sky_only_on_high_riyadh_nights() -> void:
+func test_a_clear_night_over_every_city() -> void:
 	var sun := DirectionalLight3D.new()
 	var env := TimeOfDay.environment("night", sun)
 	var original := env.sky.sky_material as ShaderMaterial
 	var panorama: Texture2D = original.get_shader_parameter("panorama")
-	for level in [Quality.LOW, Quality.MEDIUM]:
-		Grade.apply_riyadh(env, "riyadh", "night", level)
-		check_eq(env.sky.sky_material, original, "lower levels keep the installed sky")
-	for city in ["riyadh", "riyadh_olaya"]:
-		Grade.apply_riyadh(env, city, "night", Quality.HIGH)
-		var sky := env.sky.sky_material as ShaderMaterial
-		check_eq(sky.shader, SkyLight, "city horizon at midnight")
-		check_eq(sky.get_shader_parameter("panorama"), panorama, "reuse original stars")
-		Grade.apply_riyadh(env, city, "night", Quality.HIGH)
-		check_eq(env.sky.sky_material, sky, "settings signals must not allocate another sky")
-		Grade.apply_riyadh(env, city, "night", Quality.LOW)
-		check_eq(env.sky.sky_material, original, "downgrade restores the same material")
-	Grade.apply_riyadh(env, "cairo_downtown", "night", Quality.HIGH)
-	check_eq(env.sky.sky_material, original, "no change in Cairo")
+	# (Every city on every tier since Dec 25: the panorama's mountains stood behind flat towns.)
+	for level in [Quality.LOW, Quality.MEDIUM, Quality.HIGH]:
+		for city in ["riyadh", "riyadh_olaya", "cairo_downtown", "dubai"]:
+			Grade.apply_riyadh(env, city, "night", level)
+			var sky := env.sky.sky_material as ShaderMaterial
+			check_eq(sky.shader, SkyLight, "city horizon at midnight")
+			check_eq(sky.get_shader_parameter("panorama"), panorama, "reuse original stars")
+			Grade.apply_riyadh(env, city, "night", level)
+			check_eq(env.sky.sky_material, sky, "settings signals must not allocate another sky")
+	Grade.apply_riyadh(env, "riyadh", "noon_city", Quality.LOW)
+	check_eq(env.sky.sky_material, original, "another hour restores the same material")
 	for preset in ["night_rain", "sunset", "morning", "noon_city"]:
 		var other := TimeOfDay.environment(preset, sun)
 		var old := other.sky.sky_material
@@ -37,7 +34,6 @@ func test_phone_ultra_keeps_its_fog_and_bloom() -> void:
 	Quality.phone_look = true
 	var sun := DirectionalLight3D.new()
 	var env := TimeOfDay.environment("night", sun)
-	var old := env.sky.sky_material
 	var fog := env.fog_light_color
 	var bloom := env.glow_bloom
 	Grade.apply_riyadh(env, "riyadh", "night", Quality.ULTRA)
@@ -47,7 +43,7 @@ func test_phone_ultra_keeps_its_fog_and_bloom() -> void:
 	check_near(env.glow_bloom, Ultra.GLOW_BLOOM, "Ultra bloom is independent")
 	Grade.apply_riyadh(env, "riyadh", "night", Quality.LOW)
 	Ultra.apply(env, Quality.LOW, "night")
-	check_eq(env.sky.sky_material, old, "automatic downgrade")
+	check_eq((env.sky.sky_material as ShaderMaterial).shader, SkyLight, "the city's night sky on every tier")
 	check_eq(env.fog_light_color, fog, "fog restored")
 	check_near(env.glow_bloom, bloom, "bloom restored")
 	Quality.phone_look = phone

@@ -102,7 +102,7 @@ func _run() -> void:
 	# The store (--wow-menu-shop; use with --wow-save-dir=<a scratch folder>): each tab, then with
 	# stars given, the falcon outfit chosen and bought, and the pass with a few tiers reached.
 	if GameState.cli.has("menu-shop"):
-		for t: String in ["civilian", "military", "weapons", "chutes", "pass", "gold"]:
+		for t: String in ["cities", "civilian", "military", "weapons", "chutes", "pass", "gold"]:
 			menu._show_shop(t)
 			await get_tree().create_timer(0.8).timeout
 			await RenderingServer.frame_post_draw
@@ -135,7 +135,7 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_chosen.png"))
-		screen._act()
+		screen._buy()
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_bought.png"))
@@ -148,6 +148,65 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_shop_wardrobe_sets.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
+	# What brings a player back (--wow-menu-rewards; with --wow-save-dir=<a scratch folder>): a player
+	# of some weeks, his level card, the lobby, the challenges, the cities' store, a look saved for,
+	# the question before buying, bought, the season.
+	if GameState.cli.has("menu-rewards"):
+		var st := GameState.challenges_state()
+		var shop := GameState.shop_state()
+		Shop.add_pass_xp(shop, 2450)
+		GameState.take_level_news()
+		GameState._settle_levels()
+		var news: Array = GameState.take_level_news()
+		st["stars"] = 410
+		for i in 3:
+			(st["daily"][i] as Dictionary)["progress"] = 1
+		(st["daily"][1] as Dictionary)["paid"] = true
+		(st["daily"][1] as Dictionary)["progress"] = int(Challenges.def_of(st["daily"][1]["id"])["count"])
+		(st["weekly"][0] as Dictionary)["paid"] = true
+		(st["weekly"][0] as Dictionary)["progress"] = int(Challenges.def_of(st["weekly"][0]["id"])["count"])
+		st["stamps"] = 4
+		st["stamp_day"] = st["day"]
+		shop["goal"] = "city_gun_dubai"
+		var shot := func(name: String, wait := 0.7) -> void:
+			await get_tree().create_timer(wait).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("rewards_%s.png" % name))
+		menu._refresh()
+		await shot.call("lobby")
+		GameState.level_news = news.slice(-3)
+		menu._show_news()
+		await shot.call("level")
+		for c in menu.get_children():
+			if c is LevelCard:
+				c.queue_free()
+		menu._show_challenges()
+		await shot.call("challenges")
+		ShopScreen.city = "cairo"
+		menu._show_shop("cities")
+		await shot.call("cities")
+		var screen := menu._wardrobe as ShopScreen
+		await get_tree().process_frame
+		screen._choose("city_set_cairo")
+		await shot.call("chosen")
+		screen._fill_bar(true)
+		await shot.call("asked")
+		screen._buy()
+		await shot.call("bought")
+		ShopScreen.city = "dubai"
+		menu._show_shop("cities")
+		await get_tree().process_frame
+		(menu._wardrobe as ShopScreen)._choose("city_gun_dubai")
+		await shot.call("goal")
+		menu._show_shop("military")
+		await get_tree().process_frame
+		(menu._wardrobe as ShopScreen)._choose("set_falcon")
+		await shot.call("elite")
+		menu._show_shop("pass")
+		await shot.call("season")
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return

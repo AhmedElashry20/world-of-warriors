@@ -4,8 +4,8 @@ game.eyebrow,A life of combat begins at eighteen,حياة المحارب تبد�
 game.tagline,"Start as a young fighter with 50% combat proficiency. Train, endure and grow into a professional warrior.",ابدأ شابًا بإتقان قتالي ٥٠٪. تدرّب واصمد وتطوّر حتى تصبح محاربًا محترفًا.
 common.back,Back,رجوع
 common.cancel,Cancel,إلغاء
-menu.new_game,New game,لعبة جديدة
-menu.continue,Continue,متابعة
+menu.new_game,Warrior's life (early look),حياة المحارب (تجريبي)
+menu.continue,Go on with it,كمّل حياة المحارب
 menu.settings,Settings,الإعدادات
 menu.quit,Quit,خروج
 menu.slots_new,Choose a save slot,اختر خانة الحفظ
@@ -282,6 +282,109 @@ range.host_tdm,Team match in the town (4 v 4),مباراة فرق في البل�
 match.title,Team deathmatch,مواجهة الفرق
 match.warmup,Match starts in {s},المباراة تبدأ بعد {s}
 match.first_to,First to {n} kills,الفوز لأول فريق يصل إلى {n} إسقاطًا
+match.first_to_double,"First to {n}: every kill counts twice","الفوز لأول فريق يوصل {n}: كل إسقاط بنقطتين"
+match.overtime_kill,"Overtime: the next kill wins","وقت إضافي: أول إسقاط يكسب"
+call.lead_ours,We take the lead,عدّيناهم وبقينا قدّام
+call.lead_theirs,The enemy takes the lead,العدو عدّى وبقى قدّام
+call.near_win,{n} to go and we win,فاضل {n} ونكسب
+call.near_loss,{n} to go and they win: stop them,فاضلهم {n} ويكسبوا: وقّفوهم
+call.last_minute,The last minute,آخر دقيقة
+call.double_kills,Every kill counts twice,كل إسقاط بنقطتين
+call.overtime,Overtime,وقت إضافي
+call.golden_kill,The next kill wins,أول إسقاط يكسب الماتش
+match.kc_goal_double,"Every tag counts twice: first to {n}","كل شارة بنقطتين: أول فريق يوصل {n}"
+match.dom_close,"B pays double. Hold two flags to win ({n})","علم B بنقطتين. لازم علمين عشان تقفلوا الماتش ({n})"
+match.overtime_tag,"Overtime: the next tag wins","وقت إضافي: أول شارة تكسب"
+match.overtime_flags,"Overtime: hold two flags to win","وقت إضافي: امسكوا علمين تكسبوا"
+match.overtime_zone,"Overtime: the first to hold it wins","وقت إضافي: أول فريق يمسكها يكسب"
+call.double_tags,Every tag counts twice,كل شارة بنقطتين
+call.golden_tag,The next tag wins,أول شارة تكسب الماتش
+call.golden_flags,Hold two flags to win,امسكوا علمين تكسبوا
+call.golden_zone,The first to hold it wins,أول فريق يمسكها يكسب
+call.golden_case,The next case home wins,أول حقيبة توصل تكسب
+call.stretch,The final stretch,النهاية قرّبت
+call.stretch_dom,Flag B now pays double,علم B بقى بنقطتين
+call.stretch_hp,The zone now pays double,المنطقة بقت بنقطتين
+call.stretch_cp,The landmark now pays double,المَعلم بقى بنقطتين
+call.stretch_case,The next case can end it,الحقيبة الجاية ممكن تقفل الماتش
+call.war_help,"Help has arrived, and the landmark pays double",وصل الدعم، والمَعلم بقى بنقطتين
+call.war_2,The Legion's marksmen are on the roofs,قناصة الفيلق فوق الأسطح
+call.war_3,Hold the landmark to cut their supplies,امسك المَعلم عشان تقطع إمدادهم
+call.war_4,The Legion attacks in waves,الفيلق بيهجم موجات
+call.war_5,The last landmark: first to 200,آخر مَعلم: أول فريق يوصل 200
+call.war_cut,Supplies cut: their fallen come back slowly,إمدادهم اتقطع وبيرجعوا أبطأ
+call.war_fed,Their supplies are through: they come back fast,إمدادهم وصل وبيرجعوا أسرع
+call.war_wave,A new wave is coming,موجة جديدة جاية
+first.title,"Welcome, warrior",أهلًا بيك يا محارب
+first.text,"Two minutes on the training ground and you are ready: you learn the buttons as you play.",دقيقتين في ساحة التدريب وتبقى جاهز. هتتعلم الأزرار وإنت بتلعب.
+first.train,Train first,يلا نتدرب
+first.skip,"I know how to play",عارف ألعب، ادخل على طول
+lesson.done,Well done,تمام
+lesson.metres,{n} m,{n} م
+lesson.look_touch,Drag a finger here to look round,اسحب صباعك هنا عشان تبص حواليك
+lesson.look_keys,Move the mouse to look round,حرّك الماوس عشان تبص حواليك
+lesson.move_touch,"The stick moves you, push it far to run",العصا بتمشّيك، زقّها لآخرها تجري
+lesson.move_keys,"W A S D move you, Shift runs",الحركة بالحروف W A S D والجري Shift
+lesson.shoot_touch,Put the cross on a yellow target and press fire,حط العلامة على هدف أصفر ودوس الضرب
+lesson.shoot_keys,"Put the cross on a yellow target, left button fires",حط العلامة على هدف أصفر واضرب بالزر الشمال
+lesson.reload_touch,The magazine is low: press reload,الخزنة قرّبت تفضى، دوس التعمير
+lesson.reload_keys,The magazine is low: press R,الخزنة قرّبت تفضى، دوس R
+lesson.heal_touch,"You are hurt: get behind something, then press heal",إنت متصاب، استخبى ودوس العلاج
+lesson.heal_keys,"You are hurt: get behind something, then press H",إنت متصاب، استخبى ودوس H
+lesson.cover_touch,They are coming: get behind the barriers and crouch,جايين عليك، روح ورا الحواجز وانحني
+lesson.cover_keys,They are coming: get behind the barriers and press C,جايين عليك، روح ورا الحواجز ودوس C
+lesson.jump_touch,"When you like what is below, press jump",لما يعجبك المكان اللي تحت دوس اقفز
+lesson.jump_keys,"When you like what is below, press Space",لما يعجبك المكان اللي تحت دوس Space
+lesson.gun_touch,"A pistol is all you have: look for a gun in the houses, walk over it",معاك مسدس بس، دوّر على سلاح في البيوت وامشي عليه
+lesson.gun_keys,"A pistol is all you have: look for a gun in the houses, F takes it",معاك مسدس بس، دوّر على سلاح في البيوت وخده بزر F
+lesson.circle_touch,"You are outside the circle and it hurts: follow the white line on the map",إنت برا الدايرة وده بيأذيك، امشي ورا الخط الأبيض على الخريطة
+lesson.circle_keys,"You are outside the circle and it hurts: follow the white line on the map",إنت برا الدايرة وده بيأذيك، امشي ورا الخط الأبيض على الخريطة
+aim.tdm,"You are blue. Bring down {n} of the red, before they do",إنت أزرق. نزّلوا {n} من الأحمر قبلهم
+aim.kc,"You are blue. Drop the red and take their tags, first to {n}",إنت أزرق. نزّل الأحمر وخد شاراتهم، أول {n} يكسب
+aim.dom,"Stand by a flag to take it. The more flags, the faster to {n}",اقف جنب العلم تاخده. أعلام أكتر توصل أسرع لـ{n}
+aim.hp,"Hold the marked zone. It moves, first to {n}",امسك النقطة المعلّمة. بتتنقل، وأول {n} يكسب
+aim.cp,"Take the landmark and hold it, first to {n}",خدوا المَعلم واثبتوا فيه، وأول {n} يكسب
+aim.case,"Take the case and carry it home, first to {n}",هات الحقيبة ورجّعها عندكم، وأول {n} يكسب
+drill.to_match,On to the matches,يلا على الماتشات
+drill.again,Another round,جولة تانية
+drill.call_steel_first,"25 seconds, as many as you can",٢٥ ثانية، نزّل أكتر عدد تقدر عليه
+drill.free,Shoot down a steel target to start the round,نزّل هدف حديد عشان تبدأ الجولة
+drill.steel,Steel down: {n}   ·   {s} s,أهداف نزلت: {n}   ·   {s} ث
+drill.breath,Wave {n} in {s} s,الموجة {n} بعد {s} ث
+drill.wave,Wave {n} of {all}   ·   {left} left,الموجة {n} من {all}   ·   باقي {left}
+drill.points,{n} points,{n} نقطة
+drill.last_life,Last life,آخر فرصة
+drill.call_steel,STEEL,اضرب الحديد
+drill.call_steel_sub,"40 seconds, as many as you can",٤٠ ثانية، نزّل أكتر عدد تقدر عليه
+drill.call_raid,A RAID IS COMING,هجوم جاي
+drill.call_raid_sub,Take cover: they come over the wall in the north,خد ساتر، جايين من ناحية السور
+drill.call_last,THE LAST WAVE,آخر موجة
+drill.call_last_sub,Drop them all and the round is yours,نزّلهم كلهم والجولة ليك
+drill.call_life,LAST LIFE,آخر فرصة
+drill.call_life_sub,One more fall ends the round,لو وقعت تاني الجولة تخلص
+drill.won,ROUND WON,كسبت الجولة
+drill.over,ROUND OVER,الجولة خلصت
+drill.record,Your new best,ده أحسن رقم ليك
+drill.best,Your best: {n},أحسن رقم ليك: {n}
+story.escort_hurt,{who} is hurt: cover them!,{who} متصاب، غطّي عليه!
+story.call_push,THE LAST ATTACK,آخر هجمة
+story.call_push_sub,Hold on: they are throwing everything in,اثبت، بيهجموا بكل اللي عندهم
+story.call_run,RUN FOR IT,اجري للعربية
+story.call_run_sub,They are right behind you,وراك على طول
+call.last_run,LAST RUN,آخر جرية
+call.last_run_sub,Play goes on until the case falls or gets home,الماتش مكمّل لحد ما الحقيبة توصل أو تقع
+call.case_near_ours,The case is nearly home,الحقيبة قربت توصل بيتنا
+call.case_near_theirs,They nearly have the case home,الحقيبة قربت توصل بيتهم
+call.flag_ours,We took flag {l},خدنا علم {l}
+call.flag_theirs,The enemy took flag {l},العدو خد علم {l}
+call.zone_moves,The zone moves in {n} seconds,المنطقة هتتنقل بعد {n} ثواني
+call.zone_moved,The zone has moved,المنطقة اتنقلت: الحقوها
+call.zone_forward,The circle comes early: it closes in {t},الدايرة قدّمت معادها: هتقفل بعد {t}
+call.squads_left,{n} squads left,فاضل {n} فرق
+call.squads_left_solo,{n} players left,فاضل {n} لاعبين
+call.last_two,The last stand,المواجهة الأخيرة
+call.last_two_sub,Your squad against the last one,فرقتك قصاد آخر فرقة
+call.last_two_sub_solo,You against the last one,إنت قصاد آخر واحد
 match.next,Next match in {s},المباراة التالية بعد {s}
 match.victory,Victory,فوز
 match.defeat,Defeat,هزيمة
@@ -314,7 +417,7 @@ match.left_kills,{left} left · {kills} kills,متبقي {left} · قتلاتك 
 match.left_squads,{left} alive · {squads} squads · {kills} kills,{left} عايش · {squads} فرق · قتلاتك {kills}
 match.zone_banner_wait,The circle closes in {t},الدايرة هتقفل بعد {t}
 match.zone_banner_closing,The circle is closing — get inside,الدايرة بتقفل — ادخل جوه
-range.operation_in,Combat operation: {place},عملية قتالية: {place}
+range.operation_in,Battle: {place},معركة البقاء: {place}
 match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
 match.zone_closing,The circle is closing,الدايرة بتقفل
 match.zone_after_landing,The circle closes {s} s after everyone lands,الدايرة هتقفل بعد ما الكل ينزل بـ {s} ث
@@ -364,7 +467,7 @@ match.hp_theirs,"Zone theirs — moves in {t}","المنطقة مع العدو �
 match.hp_contested,"Zone contested — moves in {t}","المنطقة عليها اشتباك — بتتنقل بعد {t}"
 range.hp_in,Hardpoint: {place},النقطة الساخنة: {place}
 mode.tdm,Team match,مباراة فرق
-mode.op,Operation,عملية قتالية
+mode.op,Battle,معركة البقاء
 mode.dom,Domination,سيطرة
 mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
@@ -1026,6 +1129,8 @@ difficulty.easy,Easy,سهل
 difficulty.normal,Normal,عادي
 difficulty.hard,Hard,صعب
 difficulty.veteran,Veteran,محارب
+lobby.time,Time: {time},الوقت: {time}
+lobby.time_any,Any,أي وقت
 lobby.difficulty,Difficulty: {level},الصعوبة: {level}
 story.difficulty_line,Difficulty: {level},مستوى الصعوبة: {level}
 story.difficulty_hint,"Harder levels send more enemies who aim better and hit harder, and pay more experience.","كل ما المستوى يصعب بييجي أعداء أكتر، بيصوّبوا أحسن وضربتهم أوجع، والخبرة أكتر."
@@ -1289,7 +1394,7 @@ story.m16.l9,My old unit. Then I know where he started. Move.,وحدتي الق�
 story.m16.l10,So it was never me. You will say sorry later.,يعني عمره ما كان أنا. هتعتذروا بعدين.
 lobby.squad,Squad,السكواد
 squad.title,Play with friends,العب مع صحابك
-squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and holding K talks to them alone.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، ولو ضغطت K مع الاستمرار بتكلمهم هما بس."
+squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and you can talk to them alone.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، وتقدر تكلمهم هما بس."
 squad.none,No squad,من غير سكواد
 squad.open,Invite,ادعي صاحب
 squad.make,Make a new code,اعمل كود جديد
@@ -1451,6 +1556,7 @@ perf.scan.cpu_scripts,"Dearest scripts: %s","أغلى السكربتات: %s"
 ping.ms,ms,مللي
 watch.watching,Watching,بتتفرج على
 watch.kills,{n} kills,{n} قتلات
+watch.left_all,{n} still standing,لسه واقف {n}
 watch.left,{n} of your squad standing,{n} من فرقتك لسه عايشين
 watch.switch,Arrows to switch teammate,الأسهم عشان تغيّر الزميل
 watch.killed_by,Killed by,اللي قتلك
@@ -1557,3 +1663,177 @@ players.why_voice,Abusive voice,كلام مسيء
 players.why_cheat,Cheating,غش
 players.why_other,Something else,حاجة تانية
 players.thanks,Report sent. You will not hear them any more.,البلاغ اتبعت. ومش هتسمعه تاني.
+lights.quarter_0,the north-west quarter,الحي الشمالي الغربي
+lights.quarter_1,the north-east quarter,الحي الشمالي الشرقي
+lights.quarter_2,the south-west quarter,الحي الجنوبي الغربي
+lights.quarter_3,the south-east quarter,الحي الجنوبي الشرقي
+lights.off_by,{name} put {place} in the dark,{name} طفى نور {place}
+lights.on_by,{name} lit {place} again,{name} رجّع نور {place}
+range.nightfall,The sun is down. The city's lights are coming on,الشمس غابت، والمدينة بتنوّر
+lights.back,The power is back in {place},الكهربا رجعت في {place}
+lights.box_off,"{key}  Cut the quarter's power","{key}  اطفي نور الحي"
+lights.box_on,"{key}  Put the power back","{key}  رجّع نور الحي"
+lights.hidden,In the dark,في الضلمة
+settings.touch_vibration,Vibration,اهتزاز الموبايل
+settings.touch_vibration_hint,"The phone knocks with each shot, hit and kill",الموبايل بيهتز مع كل طلقة وإصابة وقتلة
+settings.vibration_off,Off,مقفول
+settings.vibration_light,Light,خفيف
+settings.vibration_full,Full,قوي
+wardrobe.c_k_riyadh,Najdi triangles,مثلثات نجد
+wardrobe.c_gk_riyadh,Najdi triangles,مثلثات نجد
+wardrobe.c_ck_riyadh,Najdi triangles,مثلثات نجد
+wardrobe.set_city_riyadh,Najd guard,حارس نجد
+wardrobe.c_k_jeddah,Balad lattice,رواشين البلد
+wardrobe.c_gk_jeddah,Balad lattice,رواشين البلد
+wardrobe.c_ck_jeddah,Balad lattice,رواشين البلد
+wardrobe.set_city_jeddah,Balad mariner,بحّار البلد
+wardrobe.c_k_cairo,Khayamiya,خيامية القاهرة
+wardrobe.c_gk_cairo,Khayamiya,خيامية القاهرة
+wardrobe.c_ck_cairo,Khayamiya,خيامية القاهرة
+wardrobe.set_city_cairo,Son of Cairo,ابن المحروسة
+wardrobe.c_k_damascus,Striped stone,أبلق دمشق
+wardrobe.c_gk_damascus,Striped stone,أبلق دمشق
+wardrobe.c_ck_damascus,Striped stone,أبلق دمشق
+wardrobe.set_city_damascus,Damascus rider,فارس الشام
+wardrobe.c_k_dubai,Dune ridges,كثبان دبي
+wardrobe.c_gk_dubai,Dune ridges,كثبان دبي
+wardrobe.c_ck_dubai,Dune ridges,كثبان دبي
+wardrobe.set_city_dubai,Dune rider,فارس الكثبان
+wardrobe.c_k_abudhabi,Woven palm,خوص أبوظبي
+wardrobe.c_gk_abudhabi,Woven palm,خوص أبوظبي
+wardrobe.c_ck_abudhabi,Woven palm,خوص أبوظبي
+wardrobe.set_city_abudhabi,Pearl diver,غوّاص اللؤلؤ
+wardrobe.c_k_amman,Mosaic,فسيفساء عمّان
+wardrobe.c_gk_amman,Mosaic,فسيفساء عمّان
+wardrobe.c_ck_amman,Mosaic,فسيفساء عمّان
+wardrobe.set_city_amman,Son of the seven hills,ابن الجبال السبعة
+wardrobe.c_k_baghdad,Glazed brick,آجر بغداد
+wardrobe.c_gk_baghdad,Glazed brick,آجر بغداد
+wardrobe.c_ck_baghdad,Glazed brick,آجر بغداد
+wardrobe.set_city_baghdad,Tigris guard,حارس دجلة
+wardrobe.c_k_tripoli,Courtyard tile,بلاط طرابلس
+wardrobe.c_gk_tripoli,Courtyard tile,بلاط طرابلس
+wardrobe.c_ck_tripoli,Courtyard tile,بلاط طرابلس
+wardrobe.set_city_tripoli,Tripoli mariner,بحّار طرابلس
+wardrobe.c_k_algiers,Casbah zigzag,زرابي القصبة
+wardrobe.c_gk_algiers,Casbah zigzag,زرابي القصبة
+wardrobe.c_ck_algiers,Casbah zigzag,زرابي القصبة
+wardrobe.set_city_algiers,Son of the Casbah,ابن القصبة
+wardrobe.c_k_beirut,Arcades,قناطر بيروت
+wardrobe.c_gk_beirut,Arcades,قناطر بيروت
+wardrobe.c_ck_beirut,Arcades,قناطر بيروت
+wardrobe.set_city_beirut,Son of the Corniche,ابن الكورنيش
+wardrobe.c_k_khartoum,Nile houses,بيوت النيل
+wardrobe.c_gk_khartoum,Nile houses,بيوت النيل
+wardrobe.c_ck_khartoum,Nile houses,بيوت النيل
+wardrobe.set_city_khartoum,Son of the two Niles,ابن النيلين
+shop.tab_cities,Cities,المدن
+shop.city_piece,{slot} · {piece},{slot} من {piece}
+challenge.d_play,Play %d matches to the end,العب %d ماتش للآخر
+challenge.d_kills,Get %d kills with any weapon,اقتل %d بأي سلاح
+challenge.d_rifle_kills,Get %d kills with an assault rifle,اقتل %d بالرشاش الهجومي
+challenge.d_day_kills,Get %d kills by day,اقتل %d بالنهار
+challenge.c_riyadh,Play a match in Riyadh,العب ماتش في الرياض
+challenge.c_jeddah,Play a match in Jeddah,العب ماتش في جدة
+challenge.c_cairo,Play a match in Cairo,العب ماتش في القاهرة
+challenge.c_damascus,Play a match in Damascus,العب ماتش في دمشق
+challenge.c_dubai,Play a match in Dubai,العب ماتش في دبي
+challenge.c_abudhabi,Play a match in Abu Dhabi,العب ماتش في أبوظبي
+challenge.c_amman,Play a match in Amman,العب ماتش في عمّان
+challenge.c_baghdad,Play a match in Baghdad,العب ماتش في بغداد
+challenge.c_tripoli,Play a match in Tripoli,العب ماتش في طرابلس
+challenge.c_algiers,Play a match in Algiers,العب ماتش في الجزائر
+challenge.c_beirut,Play a match in Beirut,العب ماتش في بيروت
+challenge.c_khartoum,Play a match in Khartoum,العب ماتش في الخرطوم
+challenge.bonus_daily,Finish %d of today's challenges,خلّص %d من تحديات النهارده
+challenge.bonus_weekly,Finish %d of this week's challenges,خلّص %d من تحديات الأسبوع
+challenge.stamp,Day %d of play,يوم اللعب رقم %d
+challenges.city_day,City of the day,مدينة اليوم
+challenges.stamps,Days of play,أيام اللعب
+challenges.stamps_note,A stamp for each day you finish a match. Miss a day and your card waits.,ختم عن كل يوم تخلّص فيه ماتش. ولو غبت، ختمك مستنيك مكانه.
+challenges.stamped,Stamped today,اتختم النهارده
+challenges.no_loss,Unfinished ones cost you nothing: new ones come and what you earned stays.,اللي متخلصش ميضيّعش حاجة: بييجي غيره، واللي كسبته بيفضل.
+level.short,Level {n},المستوى {n}
+level.to_next,{have} / {need} XP,{have} / {need} خبرة
+level.next_look,At level {n}: {look},في المستوى {n}: {look}
+level.max,The last level,آخر مستوى
+level.up,Level {n},وصلت المستوى {n}
+level.up_stars,+{n} stars,+{n} نجمة
+level.up_look,New look: {look},شكل جديد: {look}
+level.great,Great,تمام
+level.t_recruit,Recruit,مستجد
+level.t_fighter,Fighter,مقاتل
+level.t_scout,Scout,كشّاف
+level.t_hunter,Hunter,صيّاد
+level.t_rider,Rider,فارس
+level.t_captain,Captain,نقيب
+level.t_leader,Leader,قائد
+level.t_falcon,Falcon,صقر
+level.t_leopard,Leopard,نمر
+level.t_legend,Legend,أسطورة
+shop.cities_note,Bought with the stars you earn by playing. Looks only.,بتشتريها بالنجوم اللي بتكسبها من اللعب. للشكل بس.
+shop.goal_set,Make it my goal,خليه هدفي
+shop.goal_on,Your goal,هدفك
+shop.goal,Your goal: {look},هدفك: {look}
+shop.goal_ready,You can buy it now,تقدر تشتريه دلوقتي
+shop.have_of,{have} / {need} stars,{have} / {need} نجمة
+shop.confirm,Buy {look} for {n} stars? You will have {left} left.,تشتري {look} بـ{n} نجمة؟ هيفضل معاك {left}.
+shop.confirm_gold,Buy {look} for {n} elite? You will have {left} left.,تشتري {look} بـ{n} نخبة؟ هيفضل معاك {left}.
+shop.yes_buy,Buy,اشتري
+shop.not_now,Not now,مش دلوقتي
+shop.set_less,Less for the pieces you own,أقل عشان قطع منه معاك
+shop.pass_open,No closing date: what you reach here stays yours.,من غير معاد قفل: اللي توصله هنا بيفضل ليك.
+shop.pass_next,Next reward at level {tier},الجايزة الجاية في المستوى {tier}
+shop.elite_soon,Elite is not on sale yet,النخبة لسه مش للبيع
+shop.all_cities,All cities,كل المدن
+city.riyadh,Riyadh,الرياض
+city.jeddah,Jeddah,جدة
+city.cairo,Cairo,القاهرة
+city.damascus,Damascus,دمشق
+city.dubai,Dubai,دبي
+city.abudhabi,Abu Dhabi,أبوظبي
+city.amman,Amman,عمّان
+city.baghdad,Baghdad,بغداد
+city.tripoli,Tripoli,طرابلس
+city.algiers,Algiers,الجزائر
+city.beirut,Beirut,بيروت
+city.khartoum,Khartoum,الخرطوم
+challenges.go_city,Choose it,اختارها
+match.season_at,Season level {tier},الموسم: المستوى {tier}
+haven.knock,"{key}  Knock: a house that shelters the hurt","{key}  خبّط: بيت بيحمي المصاب"
+haven.leave,"{key}  Leave by the door you face","{key}  اخرج من الباب اللي قدامك"
+haven.welcome,You are safe under this roof,البيت بيتك.. محدش يقربلك هنا
+haven.front,the door you came by,الباب اللي دخلت منه
+haven.back,the other door,الباب التاني
+haven.turn,Turn to the door you want,بص على الباب اللي هتخرج منه
+trail.walk,Walking,ماشي
+trail.run,Running,بيجري
+trail.sneak,Stealing along,بيتسحب
+trail.crawl,Crawling,بيزحف
+trail.car,A car,عربية
+trail.many,{n} of them,{n} مع بعض
+trail.now,just now,لسه حالًا
+trail.seconds,{n} s ago,من {n} ثانية
+trail.minute,over a minute ago,من أكتر من دقيقة
+report.copy,Copy a problem report,نسخ تقرير بالمشكلة
+report.copied,Copied: paste it to whoever gave you the game,اتنسخ: الصقه لصاحب اللعبة
+report.fell,The game closed by itself,اللعبة قفلت لوحدها
+report.fell_body,"Last time it closed during a match ({place}). Copy a report and send it to whoever gave you the game, so it can be fixed. It holds the phone's model and the game's log, with no name or number.","المرة اللي فاتت قفلت وانت في ماتش ({place}). انسخ التقرير وابعته لصاحب اللعبة علشان يتصلح. فيه نوع الموبايل وسجل اللعبة بس، من غير اسمك ولا رقمك."
+report.copied_body,Copied. Open any chat with whoever gave you the game and paste it there.,اتنسخ. افتح المحادثة مع صاحب اللعبة والصقه هناك.
+update.title,Version {v} is out,نزلت النسخة {v}
+update.body,"There is a newer version of the game. Your progress stays as it is.",فيه نسخة أحدث من اللعبة، وتقدمك هيفضل زي ما هو.
+update.get,Get it,افتح صفحتها
+film.place_riyadh,"Riyadh, 3:40 AM",الرياض ٣:٤٠ فجرًا
+film.place_baghdad,Baghdad,بغداد
+film.place_dubai,Dubai,دبي
+film.place_cairo,Cairo,القاهرة
+film.place_damascus,Damascus,دمشق
+film.l1,All cities. Do you hear me?,كل المدن... سامعيني؟
+film.l2,Baghdad is ready.,بغداد جاهزة.
+film.l3,Dubai is ready.,دبي جاهزة.
+film.l4,Cairo is ready.,القاهرة جاهزة.
+film.l5,They're here. Three cars.,وصلوا. تلات عربيات.
+film.l6,Put out the lights.,اطفوا النور.
+film.l7,Somebody open up!,حد يفتح!
+film.l8,"The city is awake. Go home, all of you.",المدينة صحيت. ارجعوا بيوتكم.
+settings.film,Watch the opening film,شوف فيلم البداية

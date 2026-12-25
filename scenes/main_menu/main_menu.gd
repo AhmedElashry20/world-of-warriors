@@ -31,7 +31,38 @@ func _ready() -> void:
 	_refresh()
 	# A new player is shown how to play once, by itself (after that from "How to play").
 	if not Settings.tutorial_done and not GameState.cli.has("autoplay") and not GameState.cli.has("menu-shots"):
-		show_tutorial.call_deferred()
+		_show_first_time.call_deferred()
+	else:
+		_show_news.call_deferred()
+		_show_fall.call_deferred()
+	var check := UpdateCheck.new()
+	check.found.connect(_show_update)
+	add_child(check)
+
+
+## The game had closed by itself in the last match: said once, with a report to send if he likes.
+func _show_fall() -> void:
+	if ProblemReport.last_fall.is_empty() or not is_inside_tree():
+		return
+	var words := Loc.fmt("report.fell_body", {"place": _map_name(String(ProblemReport.last_fall.get("map", "")))})
+	var card := NoteCard.make(tr("report.fell"), words, "report.copy", func() -> String:
+		GameState.copy_report()
+		return tr("report.copied_body"))
+	card.closed.connect(func() -> void: ProblemReport.last_fall = {})
+	add_child(UIKit.full_rect(card))
+
+
+## A newer version is out (UpdateCheck), said once for each version: its page is opened if he wants.
+func _show_update(news: Dictionary) -> void:
+	if Settings.told_version == String(news["version"]):
+		return
+	Settings.set_value("told_version", String(news["version"]))
+	var page := String(news["page"])
+	var body := String(news["ar" if Settings.language == "ar" else "en"])
+	add_child(UIKit.full_rect(NoteCard.make(Loc.fmt("update.title", {"v": news["version"]}),
+		body if body != "" else tr("update.body"), "update.get" if page != "" else "", func() -> String:
+			OS.shell_open(page)
+			return "")))
 
 
 ## The lobby (laid out as the big phone shooters' lobbies are, in our own art): the soldier standing
@@ -192,9 +223,12 @@ func _build() -> void:
 	right.add_child(UIKit.spacer())
 	var icons := UIKit.hbox(16)
 	right.add_child(icons)
-	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["store", "lobby.shop", _show_shop],
+	for row: Array in [["bag", "lobby.loadout", _show_loadout], ["shirt", "wardrobe.title", _show_wardrobe], ["store", "lobby.shop", _open_shop],
 			["squad", "lobby.squad", _show_squad], ["trophy", "challenges.title", _show_challenges], ["list", "lobby.all_matches_short", _show_range]]:
-		icons.add_child(RoundIcon.make(row[0], row[1], row[2]))
+		var icon := RoundIcon.make(row[0], row[1], row[2])
+		icons.add_child(icon)
+		if row[0] == "store":
+			_shop_icon = icon
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), &"Caption", false))
 
 	# The performance box (Settings.perf_stats) in the lobby too, at the top in the middle over the
@@ -241,8 +275,9 @@ static func shuts_panel(e: InputEvent) -> bool:
 			or (e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed)
 
 
-## The player's card: a badge with the initial, the name and the level of the latest good save
-## (a new warrior without one).
+## The player's card: a badge with the initial, the name of the latest good save (a new warrior
+## without one), and the player's own level over every mode (WarriorLevel) with how far to the
+## next. A tap opens the challenges, where the level is told in full.
 func _profile_card() -> Control:
 	var card := UIKit.panel()
 	var row := UIKit.hbox(10)
@@ -267,7 +302,15 @@ func _profile_card() -> Control:
 	var col := UIKit.vbox(2)
 	row.add_child(col)
 	col.add_child(UIKit.label(name, &"Body", false))
-	col.add_child(UIKit.label(Loc.fmt("lobby.level", {"n": int(best.get("level", 1))}), &"Caption", false))
+	var at := GameState.warrior_level()
+	col.add_child(UIKit.label("%s · %s" % [Loc.fmt("level.short", {"n": int(at["level"])}), tr(WarriorLevel.title_key(int(at["level"])))], &"Caption", false))
+	var bar := RewardUI.bar(int(at["into"]) if int(at["need"]) > 0 else 1, maxi(int(at["need"]), 1), RewardUI.GOLD, 5.0)
+	bar.custom_minimum_size.x = 130
+	col.add_child(bar)
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_show_challenges())
 	return card
 
 
@@ -282,6 +325,7 @@ func _show_loadout() -> void:
 	_content.add_child(p)
 
 
+var _shop_icon: RoundIcon
 var _stage: LobbyStage
 var _place_layer: Control
 var _frame: Control
@@ -290,7 +334,7 @@ var _ward_slot := "top"
 
 
 ## The store (ShopScreen): as the wardrobe, over the soldier, the lobby's buttons aside while open.
-func _show_shop(first_tab := "military") -> void:
+func _show_shop(first_tab := "cities") -> void:
 	if is_instance_valid(_wardrobe):
 		_wardrobe.queue_free()
 	var root := ShopScreen.make(_stage, first_tab)
@@ -303,7 +347,8 @@ func _show_shop(first_tab := "military") -> void:
 		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
 			_frame.visible = true
 			_stage.close = false
-			_stage.focus = "")
+			_stage.focus = ""
+			_mark_icons())
 
 
 ## The wardrobe (the owner, Dec 12: "اللاعب بيلبس وعنده لبس"; as the big phone shooters' own):
@@ -322,6 +367,9 @@ func _show_wardrobe() -> void:
 	_stage.close = true
 	_stage.focus = _ward_slot
 	root.tree_exiting.connect(func() -> void:
+		ShopPictures.forget()
+		if is_instance_valid(_stage):
+			_stage.show_chute("")
 		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
 			_frame.visible = true
 			_stage.close = false
@@ -417,9 +465,14 @@ func _glass_panel() -> PanelContainer:
 	return p
 
 
-## The cards of the chosen slot: a swatch of the colour over its name, the worn one ringed.
+## The cards of the chosen slot: each choice's picture (ShopPictures) over its name, the worn one ringed.
 func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 	slot_title.text = tr("wardrobe.slot_" + _ward_slot)
+	# (The parachute shown over him while its colours are chosen, as in the store.)
+	_stage.show_chute(String(Settings.outfit.get("chute", "default")) if _ward_slot == "chute" else "")
+	if _ward_slot != "chute":
+		_stage.close = true
+		_stage.focus = _ward_slot
 	for c in choices.get_children():
 		c.queue_free()
 	if _ward_slot == "sets":
@@ -436,7 +489,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
-		b.custom_minimum_size = Vector2(120, 112)
+		b.custom_minimum_size = Vector2(122, 164)
 		b.focus_mode = Control.FOCUS_NONE
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
@@ -446,18 +499,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, sb)
 		var slot := _ward_slot
-		var swatch_col := Outfits.swatch(slot, choice)
-		var stops := Outfits.stops(slot, choice)
-		b.draw.connect(func() -> void:
-			var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 58))
-			if stops.size() == 4:
-				# The four tones as bands, as the cloth's own print reads.
-				for k in 4:
-					b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), Color(String(stops[k])))
-			else:
-				# The uniform as it comes: its own colour.
-				b.draw_rect(r, swatch_col)
-			b.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0))
+		b.add_child(ShopScreen.card_picture("%s:%s" % [slot, choice]))
 		var name_l := UIKit.label(Outfits.label_key(choice), &"Caption")
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -479,8 +521,7 @@ func _fill_wardrobe(choices: GridContainer, slot_title: Label) -> void:
 		choices.add_child(b)
 
 
-## The whole outfits (Outfits.SETS) as cards: a band for the shirt, trousers, boots and face
-## each, over the outfit's name; a press dresses the soldier in all of it.
+## The whole outfits (Outfits.SETS) as cards: each one's picture over its name; a press dresses the soldier in all of it.
 func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 	var shop := GameState.shop_state()
 	for name: String in Outfits.SETS:
@@ -491,7 +532,7 @@ func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 			continue
 		var b := Button.new()
 		UIKit.press_feel(b, 0.97)
-		b.custom_minimum_size = Vector2(120, 112)
+		b.custom_minimum_size = Vector2(122, 164)
 		b.focus_mode = Control.FOCUS_NONE
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.1, 0.11, 0.12, 0.9)
@@ -501,14 +542,7 @@ func _fill_sets(choices: GridContainer, slot_title: Label) -> void:
 		sb.set_border_width_all(3 if on else 1)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, sb)
-		var cols: Array[Color] = []
-		for slot: String in ["top", "pants", "shoes", "face"]:
-			cols.append(Outfits.swatch(slot, String(o[slot])))
-		b.draw.connect(func() -> void:
-			var r := Rect2(Vector2(14, 12), Vector2(b.size.x - 28, 58))
-			for k in 4:
-				b.draw_rect(Rect2(r.position + Vector2(r.size.x * k / 4.0, 0), Vector2(r.size.x / 4.0, r.size.y)), cols[k])
-			b.draw_rect(r, Color(1, 1, 1, 0.2), false, 1.0))
+		b.add_child(ShopScreen.card_picture("set:" + name))
 		var name_l := UIKit.label("wardrobe.set_" + name, &"Caption")
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -613,6 +647,19 @@ func _show_picker() -> void:
 	var title := UIKit.label("lobby.pick_title", &"Heading")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	# The time of day, a press for the next (a story has its own, the training range is by day).
+	var time := UIKit.button("", func() -> void: pass, &"Small")
+	time.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	time.custom_minimum_size.x = 190
+	var show_time := func() -> void:
+		time.text = Loc.fmt("lobby.time", {"time": tr(MatchTime.name_key(Settings.lobby_time))})
+	show_time.call()
+	time.pressed.connect(func() -> void:
+		Settings.set_value("lobby_time", MatchTime.next(Settings.lobby_time))
+		show_time.call()
+		_refresh())
+	time.visible = not _pick_tab in ["story", "training"]
+	head.add_child(time)
 	var back := UIKit.button("common.back", func() -> void: root.queue_free(), &"Small")
 	back.custom_minimum_size.x = 120
 	head.add_child(back)
@@ -626,6 +673,7 @@ func _show_picker() -> void:
 		var id: String = card[0]
 		var t := UIKit.button(card[1], func() -> void:
 			_pick_tab = id
+			time.visible = not id in ["story", "training"]
 			_fill_picker(body, root), &"Tab")
 		t.toggle_mode = true
 		t.button_group = group
@@ -1037,6 +1085,7 @@ func _map_name(map: String) -> String:
 
 
 func _refresh() -> void:
+	_mark_icons()
 	# Under the globe: the other language, in its own words.
 	_lang_icon.caption.text = "English" if Settings.language == "ar" else "العربية"
 	var mode_key := "mode.tdm"
@@ -1061,6 +1110,8 @@ func _refresh() -> void:
 		var mode_name := tr("mode.battle") if Settings.lobby_mode == "op" else tr(mode_key)
 		_chosen.text = mode_name + dash + String(names[0])
 		_chosen_sub.text = String(names[1])
+	if Settings.lobby_time != "any" and _chosen_sub.text != "" and Settings.lobby_mode != "story":
+		_chosen_sub.text += " · " + tr(MatchTime.name_key(Settings.lobby_time))
 	if _map_card:
 		var card_map := Settings.lobby_map
 		if Settings.lobby_mode == "story":
@@ -1092,7 +1143,7 @@ func _toggle_language() -> void:
 ## combat operation and Call of Duty's Domination, Kill Confirmed and Hardpoint).
 func _mode_row(map: String) -> HBoxContainer:
 	var row := UIKit.hbox(6)
-	for pair: Array in [["tdm", "mode.tdm"], ["op", "mode.op"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"]]:
+	for pair: Array in [["tdm", "mode.tdm"], ["op", "mode.op"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"], ["case", "mode.case"]]:
 		var mode_id: String = pair[0]
 		var b := UIKit.button(pair[1], func() -> void: _launch_range("host", "", map, mode_id), &"Ghost" if mode_id != "tdm" else &"")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1130,6 +1181,15 @@ func _drags_scroll(root: Control) -> void:
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 
+## The first time of all: a minute on the training ground, or into the lobby (FirstTimeCard).
+func _show_first_time() -> void:
+	var c := FirstTimeCard.new()
+	c.chosen.connect(func(train: bool) -> void:
+		if train:
+			_launch_range("host", "", "range", "ffa", 7777, 0, {"first": true}))
+	add_child(UIKit.full_rect(c))
+
+
 ## The how-to-play pages over the lobby.
 func show_tutorial() -> void:
 	var t := TutorialPanel.new()
@@ -1160,6 +1220,10 @@ func _show_settings() -> void:
 ## friend's. Everyone with the same code who joins the same team match lands on one team (up to
 ## the team's size); the code stays in the Settings until the player leaves the squad.
 func _show_squad() -> void:
+	# (A code finds friends on a server. With none, they play from one Wi-Fi or hotspot.)
+	if not OfficialServers.any():
+		_show_local()
+		return
 	_mode = ""
 	var box := _clear()
 	box.add_child(UIKit.label("squad.title", &"Heading"))
@@ -1209,7 +1273,7 @@ func _show_squad() -> void:
 ## team match on a city, else the battle in the first city), and the squad size it plays at (at
 ## least two: the friend is on the host's team).
 static func local_match(lobby_map: String, lobby_mode: String, squad: int) -> Dictionary:
-	var kinds := ["op", "tdm", "dom", "kc", "hp", "cp"]
+	var kinds := ["op", "tdm", "dom", "kc", "hp", "cp", "case"]
 	var m := lobby_mode if lobby_mode in kinds else "op"
 	var where := lobby_map if lobby_map in CityMap.CITIES else String(CityMap.CITIES[0])
 	return {"map": where, "match": m, "squad": maxi(squad, 2)}
@@ -1403,68 +1467,51 @@ func _player_name() -> String:
 	return tr("lobby.new_warrior")
 
 
-## Daily and weekly challenges (GameState.challenges_view): the stars, each challenge with its
-## progress and reward, one free change of a daily one, and the time to the next sets.
+## Daily and weekly challenges, the player's level and the days of play (ChallengesScreen), over the
+## lobby as the store is.
 func _show_challenges() -> void:
 	_mode = ""
-	var view := GameState.challenges_view()
-	var box := _clear()
-	box.add_child(UIKit.label("challenges.title", &"Heading"))
-	box.add_child(UIKit.label(tr("challenges.stars") % int(view["stars"]), &"Value", false))
-	for kind: String in Challenges.KINDS:
-		var head := UIKit.hbox(8)
-		head.add_child(UIKit.label("challenges.%s" % kind, &"Eyebrow"))
-		var left := UIKit.label(tr("challenges.resets_in") % _challenge_time(int(view["%s_left" % kind])), &"Caption", false)
-		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		head.add_child(left)
-		box.add_child(head)
-		var rows: Array = view[kind]
-		for i in rows.size():
-			box.add_child(_challenge_row(rows[i], i if kind == "daily" and int(view["rerolls_left"]) > 0 else -1))
-	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+	_content.visible = false
+	if is_instance_valid(_wardrobe):
+		_wardrobe.queue_free()
+	var root := ChallengesScreen.new()
+	_wardrobe = root
+	root.wants_shop.connect(_show_shop)
+	# (The city of the day: the lobby's card set to it, ready to start in the mode chosen there.)
+	root.wants_city.connect(func(map: String) -> void:
+		Settings.lobby_map = map
+		if Settings.lobby_mode in ["story", "training"]:
+			Settings.lobby_mode = "op"
+		Settings.save_settings()
+		_refresh()
+		root.queue_free())
+	add_child(UIKit.full_rect(root))
+	UIKit.fade_in(root, 0.0)
+	_frame.visible = false
+	root.tree_exiting.connect(func() -> void:
+		if is_instance_valid(_frame) and (_wardrobe == root or not is_instance_valid(_wardrobe)):
+			_frame.visible = true)
 
 
-## One challenge: its words, a bar of its progress, the count and its stars (or Done); with a
-## change button when `reroll` is its index and it can still be changed.
-func _challenge_row(row: Dictionary, reroll: int) -> Control:
-	var panel := UIKit.panel()
-	var col := UIKit.vbox(4)
-	panel.add_child(col)
-	var top := UIKit.hbox(8)
-	col.add_child(top)
-	var words := UIKit.label(Challenges.words(row["text"], int(row["count"])), &"Body", false)
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(words)
-	var done: bool = row["done"]
-	top.add_child(UIKit.label(tr("challenges.done") if done else tr("challenges.reward") % int(row["reward"]), &"Caption", false))
-	var bottom := UIKit.hbox(8)
-	col.add_child(bottom)
-	var bar := UIKit.bar(Color("e8b84a"), 8.0, float(row["count"]))
-	bar.value = float(row["progress"])
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(bar)
-	var count := UIKit.label("%d / %d" % [int(row["progress"]), int(row["count"])], &"Caption", false)
-	count.text_direction = Control.TEXT_DIRECTION_LTR
-	bottom.add_child(count)
-	if reroll >= 0 and not done and int(row["progress"]) == 0:
-		bottom.add_child(UIKit.button("challenges.reroll", func() -> void: _challenge_reroll(reroll), &"Ghost"))
-	return panel
+## The levels reached since the lobby was last seen, once (LevelCard), and the marks on the icons
+## with something ready to take.
+func _show_news() -> void:
+	if not is_inside_tree():
+		return
+	var news := GameState.take_level_news()
+	if not news.is_empty():
+		add_child(UIKit.full_rect(LevelCard.make(news)))
+		GameState.ui_sound("confirm")
 
 
-func _challenge_reroll(index: int) -> void:
-	GameState.challenge_reroll(index)
-	_show_challenges()
+## The store from its icon: at the season when a reward waits there, else at the cities.
+func _open_shop() -> void:
+	_show_shop("pass" if GameState.shop_waiting() > 0 else "cities")
 
 
-## Seconds as "2 days 5 h" or "5 h 12 min".
-func _challenge_time(sec: int) -> String:
-	var h := sec / 3600
-	if h >= 24:
-		return tr("challenges.days") % [h / 24, h % 24]
-	return tr("challenges.hours") % [h, (sec % 3600) / 60]
+func _mark_icons() -> void:
+	if is_instance_valid(_shop_icon):
+		RewardUI.mark(_shop_icon._button, GameState.shop_waiting())
 
 
 var _squad_field: LineEdit
@@ -1511,6 +1558,11 @@ func _show_range() -> void:
 		if CityMap.load_data(city).is_empty():
 			continue
 		box.add_child(match_card(city, _map_name(city)))
+	# (On a phone, the way to a friend beside him; the bare address box is for trying the game on a computer.)
+	if Quality.is_phone():
+		box.add_child(UIKit.button("lan.play_friend", _show_local, &"Primary"))
+		box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+		return
 	# Playing over this computer's network (two windows, or two devices at home) at the foot.
 	box.add_child(UIKit.label("range.lan", &"Eyebrow"))
 	var cap := UIKit.label("range.menu_hint", &"Caption")
@@ -1662,6 +1714,11 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
 		GameState.net_launch["story"] = sm.id if sm else ""
 		GameState.net_launch["map"] = sm.map_name if sm else map
+	# The city's time of day (MatchTime): the host's choice; a client is told by the server.
+	if mode == "host" and match_mode != "story" and map in CityMap.CITIES:
+		var time := MatchTime.pick(Settings.lobby_time, Settings.lobby_time_last)
+		GameState.net_launch["time"] = time
+		Settings.set_value("lobby_time_last", time)
 	# The loading picture (LoadingView.picture_for): a story mission's own, training's card, else
 	# the city's (the owner's picture, else our render of it). Straight to the loading screen: no
 	# video before a match any more (the owner, Dec 14: "no videos; pictures and a loading line").

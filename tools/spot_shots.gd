@@ -229,6 +229,9 @@ const VIEWS := {
 		["bassiouni", "near", "Mahmoud Bassiouni Street", 0.0],
 		["maamari", "near", "Hussain Pasha Al Maamari Street", 0.0],
 		["wasem", "near", "Wasem Hassn Street", 0.0],
+		["front_talaat", "facade", "Talaat Harb Street", [0.4, 1.0]],
+		["front_kasr", "facade", "Kasr El Nil Street", [0.5, 1.0]],
+		["front_kasr_r", "facade", "Kasr El Nil Street", [0.35, -1.0]],
 		# (Tahrir Square from its east side, over the lawn to the obelisk and the Mogamma: the
 		# tester's desert lot, Dec 19.)
 		["tahrir", "point", "", [-215.0, 1.7, -60.0, -280.0, 6.0, -75.0]],
@@ -356,7 +359,24 @@ func _run() -> void:
 	if me and "camera_held" in me:
 		me.set("camera_held", true)
 	var focus := Vector2(city.data["focus"][0], city.data["focus"][1]) if city.data.has("focus") else Vector2.ZERO
-	for v: Array in VIEWS.get(city.city, DEFAULT_VIEWS):
+	# (WOW_SPOT_CARS=<n>: n more views, cars_0.., each a few steps from a parked car with others round
+	# it; WOW_SPOT_STREET=<n>: street_0.., before the goods and stands that stand solid in the street; WOW_SPOT_SHOPS=<n>: shops_0.., before an open souq shop (OwnWares); WOW_SPOT_POINTS="name:x,y,z,look x,y,z;...": views given by hand.)
+	var views: Array = (VIEWS.get(city.city, DEFAULT_VIEWS) as Array) + _car_views(city, focus, int(OS.get_environment("WOW_SPOT_CARS")))
+	views += _street_views(city, focus, int(OS.get_environment("WOW_SPOT_STREET")))
+	views += _shop_views(city, focus, int(OS.get_environment("WOW_SPOT_SHOPS")))
+	views += _door_views(city, focus, int(OS.get_environment("WOW_SPOT_DOORS")))
+	views += _own_views(city, focus, int(OS.get_environment("WOW_SPOT_OWN")))
+	views += _lamp_views(city, focus, int(OS.get_environment("WOW_SPOT_LAMPS")))
+	# (WOW_SPOT_RADIOS=<n>: radio_0.., before the radios by the doors.)
+	for i in mini(int(OS.get_environment("WOW_SPOT_RADIOS")), city.radios.places.size()):
+		var set_at: Vector3 = city.radios.places[i][0]
+		var set_out: Vector2 = city.radios.places[i][1]
+		var set_eye := set_at + Vector3(set_out.x, 0.05, set_out.y) * 3.0 + Vector3(-set_out.y, 0, set_out.x) * 1.6
+		views.append(["radio_%d" % i, "point", "", [set_eye.x, 1.65, set_eye.z, set_at.x, 1.5, set_at.z]])
+	views += _flock_views(r, city, focus, int(OS.get_environment("WOW_SPOT_FLOCKS")))
+	for one: String in OS.get_environment("WOW_SPOT_POINTS").split(";", false):
+		views.append([one.get_slice(":", 0), "point", "", Array(one.get_slice(":", 1).split_floats(","))])
+	for v: Array in views:
 		# (WOW_SPOT_ONLY=<text>[,<text>...]: only the views whose names start with one of them.)
 		if OS.get_environment("WOW_SPOT_ONLY") != "" and not Array(OS.get_environment("WOW_SPOT_ONLY").split(",")).any(func(o: String) -> bool: return String(v[0]).begins_with(o)):
 			continue
@@ -399,10 +419,23 @@ func _run() -> void:
 		var t := 0.0
 		while t < 1.5:
 			cam.current = true
+			# (A flock in the air so many seconds: held there, this machine's frames being slow.)
+			if v.size() > 4:
+				var fl: Flocks = r.get("flock_play").flocks()
+				fl.settle()
+				fl.since[v[4]] = v[5]
+				if v[5] < Flocks.UP:
+					r.get("flock_play").view.rise(v[4])
 			await get_tree().process_frame
 			t += get_process_delta_time()
 		cam.current = true
 		await get_tree().process_frame
+		# (WOW_SPOT_DUSK=<s>,<s>...: with --wow-time=sunset, the view as night falls on the match (Nightfall), so many
+		# seconds in: dusk_<s>.)
+		if OS.get_environment("WOW_SPOT_DUSK") != "":
+			await _shoot_dusk(r, cam, String(v[0]))
+			get_tree().quit()
+			return
 		var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		var ob := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
 		var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
@@ -412,7 +445,7 @@ func _run() -> void:
 			push_error("Could not capture " + path)
 			get_tree().quit(1)
 			return
-		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s" % [v[0], dc, ob, pr, at])
+		print("SPOT %s draw_calls=%d objects=%d primitives=%d at=%s look=%s" % [v[0], dc, ob, pr, at, look])
 		# (WOW_SPOT_CASTERS=1: the shadow casters drawn only from some way off, visibility_range_begin
 		# over 0, within 60 m: what the far shadow split draws that the near one does not.)
 		if OS.get_environment("WOW_SPOT_SUNRAY") == "1":
@@ -456,6 +489,8 @@ func _run() -> void:
 			RenderingServer.viewport_set_measure_render_time(vp, true)
 			var cpu := 0.0
 			var gpu := 0.0
+			# (The quickest frame too: a busy machine only ever adds to one.)
+			var least := INF
 			var started := 0
 			for f in 24:
 				if f == 4:
@@ -465,10 +500,11 @@ func _run() -> void:
 				if f >= 4:
 					cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 					gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+					least = minf(least, RenderingServer.viewport_get_measured_render_time_gpu(vp))
 			var elapsed := Time.get_ticks_usec() - started
 			print("SPOT %s wall_fps=%.2f wall_ms=%.2f frames=20 tier=%s" % [v[0], 20000000.0 / maxf(1, elapsed), elapsed / 20000.0, Settings.graphics])
 			RenderingServer.viewport_set_measure_render_time(vp, false)
-			print("SPOT %s render_ms cpu=%.1f gpu=%.1f" % [v[0], cpu / 20.0, gpu / 20.0])
+			print("SPOT %s render_ms cpu=%.1f gpu=%.1f least=%.1f" % [v[0], cpu / 20.0, gpu / 20.0, least])
 		if OS.get_environment("WOW_SPOT_DEPTH") == "1" and v[0] == "fight_top" and Settings.graphics == Quality.HIGH:
 			var saved := await _check_depth(cam, v[0])
 			if not saved:
@@ -528,6 +564,156 @@ func _check_depth(cam: Camera3D, view: String) -> bool:
 	cam.near = previous
 	get_tree().paused = was_paused
 	return saved
+
+
+## `n` views of parked cars near the fighting area: from the front corner of a car with the most
+## others within 16 m, at eye height, out of the buildings, no two within 60 m.
+static func _car_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var found: Array = []
+	for c: Array in city.cars:
+		var at: Vector2 = c[0]
+		if at.distance_to(focus) > 260.0:
+			continue
+		var near := 0
+		for o: Array in city.cars:
+			near += 1 if (o[0] as Vector2).distance_to(at) < 16.0 else 0
+		found.append([near * 100.0 - at.distance_to(focus) * 0.5, at, c[1]])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var out: Array = []
+	var taken: Array[Vector2] = []
+	for f: Array in found:
+		if out.size() >= n:
+			break
+		var at: Vector2 = f[1]
+		if taken.any(func(t: Vector2) -> bool: return t.distance_to(at) < 60.0):
+			continue
+		var dir: Vector2 = f[2]
+		var side := Vector2(dir.y, -dir.x)
+		for e: Vector2 in [dir * 4.0 + side * 2.6, dir * 4.0 - side * 2.6, -dir * 4.0 + side * 2.6, -dir * 4.0 - side * 2.6]:
+			var eye := at + e
+			if city._in_building(eye) or city._in_building(at + e * 0.6) or city._in_a_car(eye, 0.6):
+				continue
+			taken.append(at)
+			out.append(["cars_%d" % out.size(), "point", "", [eye.x, 1.6, eye.y, at.x, 0.7, at.y]])
+			break
+	return out
+
+
+func _shoot_dusk(r: Node, cam: Camera3D, view: String) -> void:
+	var fall: Nightfall = r.get("nightfall")
+	print("SPOT dusk: may fall %s" % fall.may())
+	for k in 2:
+		var tt := Time.get_ticks_usec()
+		fall.told(Nightfall.TURN - 0.1)
+		fall._go(0.05)
+		var a := Time.get_ticks_usec()
+		(r.map as CityMap).set_night(true)
+		var b := Time.get_ticks_usec()
+		(r.map as CityMap).show_lights()
+		var c := Time.get_ticks_usec()
+		r.call("set_sky")
+		print("SPOT dusk cost: night %.1f lights %.1f sky %.1f ms" % [(b - a) / 1000.0, (c - b) / 1000.0, (Time.get_ticks_usec() - c) / 1000.0])
+		fall.back()
+	fall.told(0.0)
+	for one: String in OS.get_environment("WOW_SPOT_DUSK").split(","):
+		var took := Time.get_ticks_usec()
+		var worst := 0
+		while fall.t < float(one) and fall.t < Nightfall.NIGHT:
+			var t0 := Time.get_ticks_usec()
+			fall._go(Nightfall.STEP)
+			worst = maxi(worst, Time.get_ticks_usec() - t0)
+			if fall.turned:
+				r.call("_lights_step", Nightfall.STEP)
+		for i in 6:
+			cam.current = true
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("%s_%s_dusk_%s.png" % [_tag, view, one]))
+		print("SPOT dusk %s: t %.1f turned %s, the worst step %.1f ms" % [one, fall.t, fall.turned, worst / 1000.0])
+
+
+## The `n` lit street lamps nearest the fighting area's middle, from 11 m off in the open (WOW_SPOT_LAMPS=<n>: lamp_0, ...).
+static func _lamp_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var out: Array = []
+	if n <= 0 or city.lights == null:
+		return out
+	var lamps: Array[Vector2] = []
+	for i in city.lights.spots.size():
+		if city.lights.kinds[i] == CityLights.STREET:
+			lamps.append(Vector2(city.lights.spots[i].x, city.lights.spots[i].z))
+	lamps.sort_custom(func(a: Vector2, b: Vector2) -> bool: return focus.distance_to(a) < focus.distance_to(b))
+	for at in lamps:
+		if out.size() >= n:
+			break
+		for k in 16:
+			var e := at + Vector2.from_angle(TAU * k / 16.0) * 15.0
+			if range(-3, 12).all(func(j: int) -> bool: return not city._in_building(at.lerp(e, j / 11.0))) and not lamps.any(func(o: Vector2) -> bool: return o.distance_to(e) < 3.0):
+				out.append(["lamp_%d" % out.size(), "point", "", [e.x, 1.6, e.y, at.x, 2.9, at.y]])
+				break
+	return out
+
+
+## The `n` flocks (Flocks) nearest the fighting area's middle: feeding, going up, and wheeling over the roofs
+## (WOW_SPOT_FLOCKS=<n>: flock_0, flock_0_up, flock_0_air, ...).
+static func _flock_views(r: Node, city: CityMap, focus: Vector2, n: int) -> Array:
+	var out: Array = []
+	var fl: Flocks = r.get("flock_play").flocks() if n > 0 else null
+	if fl == null:
+		return out
+	print("SPOT flocks %d" % fl.places.size())
+	var order := range(fl.places.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return focus.distance_to(fl.places[a][0]) < focus.distance_to(fl.places[b][0]))
+	for i: int in order.slice(0, n):
+		var at: Vector2 = fl.places[i][0]
+		var eye := at + Vector2(4.5, 0)
+		for k in 12:
+			var e := at + Vector2.from_angle(TAU * k / 12.0) * 5.0
+			if range(1, 6).all(func(j: int) -> bool: return not city._in_building(at.lerp(e, j / 5.0))):
+				eye = e
+				break
+		var tag := "flock_%d" % (out.size() / 3)
+		out.append([tag, "point", "", [eye.x, 1.3, eye.y, at.x, 0.2, at.y], i, 1000.0])
+		out.append([tag + "_up", "point", "", [eye.x, 1.6, eye.y, at.x, 3.2, at.y], i, 1.5])
+		var back := at + (eye - at) * 1.6
+		out.append([tag + "_air", "point", "", [back.x, 1.6, back.y, at.x, float(fl.places[i][1]) * 0.8, at.y], i, 9.0])
+	return out
+
+
+## `n` views of the souqs' open shops (OwnWares.Batch.front) nearest the fighting area, each from
+## 3.4 m out in the street and a little along it, no two within 25 m.
+func _shop_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var found: Array = []
+	if n > 0:
+		for mi: MeshInstance3D in city.find_children("*", "MeshInstance3D", true, false):
+			for s in (mi.mesh.get_surface_count() if mi.mesh else 0):
+				var m := mi.get_active_material(s) as ShaderMaterial
+				if m == null or m.shader == null or not m.shader.resource_path.ends_with("own_wares.gdshader"):
+					continue
+				var a := mi.mesh.surface_get_arrays(s)
+				for i in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+					if (a[Mesh.ARRAY_COLOR] as PackedColorArray)[i].a < 0.5 and fract_low(a[Mesh.ARRAY_TEX_UV][i]):
+						var v: Vector3 = mi.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i]
+						found.append([v, (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i], (a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i].x, floori((a[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i].x)])
+	print("SPOT open shops %d" % found.size())
+	found.sort_custom(func(p: Array, q: Array) -> bool: return Vector2(p[0].x, p[0].z).distance_to(focus) < Vector2(q[0].x, q[0].z).distance_to(focus))
+	var out: Array = []
+	var taken: Array[Vector3] = []
+	for f: Array in found:
+		if out.size() >= n:
+			break
+		var o: Vector3 = f[1]
+		var mid: Vector3 = (f[0] as Vector3) + o.cross(Vector3.UP) * float(f[2]) * 0.5
+		var eye := mid + o * 3.4 + o.cross(Vector3.UP) * 1.5
+		if taken.any(func(t: Vector3) -> bool: return t.distance_to(mid) < 25.0) or city._in_building(Vector2(eye.x, eye.z)):
+			continue
+		taken.append(mid)
+		print("SPOT shops_%d is shop %d POINT shops_%d:%.2f,1.6,%.2f,%.2f,1.1,%.2f;" % [out.size(), f[3], out.size(), eye.x, eye.z, mid.x, mid.z])
+		out.append(["shops_%d" % out.size(), "point", "", [eye.x, 1.6, eye.z, mid.x, 1.1, mid.z]])
+	return out
+
+
+## A front's foot on its left: the start of its picture.
+static func fract_low(uv: Vector2) -> bool:
+	return uv.x - floorf(uv.x) < 0.5 and uv.y < 0.1
 
 
 var _anon_seen := {}
@@ -1037,3 +1223,98 @@ func _shoot_fall(r: Node, city: CityMap, cam: Camera3D, view: String) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("%s_%s_fall_%02d.png" % [_tag, view, int(at * 10.0)]))
 		print("SPOT %s fall t=%.1f draw_calls=%d primitives=%d" % [view, at, dc, pr])
+
+
+## `n` views of what stands solid out in the street (Cairo's and Khartoum's goods, stands and bins),
+## each from 3.6 m before it, no two within 22 m.
+## (WOW_SPOT_OWN=<n>: own_<piece>_0.., n views of each of our own trees, stalls and roof pieces that
+## stand in multimeshes, from a few steps off and a little over their own height.)
+## (And WOW_SPOT_DOORS=<n>: door_0.., before houses' doors, from 4.5 m off, the first floor in view.)
+static func _door_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var found: Array = []
+	for b: Dictionary in city.data["buildings"] if n > 0 else []:
+		var poly := CityMap._poly(b["poly"])
+		if poly.size() < 3 or poly[0].distance_to(focus) > 260.0 or String(b["kind"]) in ["roof", "landmark"]:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var best := 0.0
+		var mid := Vector2.ZERO
+		var out2 := Vector2.ZERO
+		for i in poly.size():
+			var q := poly[(i + 1) % poly.size()] - poly[i]
+			if q.length() > best:
+				best = q.length()
+				mid = poly[i] + q * 0.5
+				out2 = Vector2(q.y, -q.x).normalized()
+		var eye := mid + out2 * 4.5 + out2.orthogonal() * 1.5
+		if city._in_building(eye) or city._in_building(mid + out2 * 1.2) or city._in_building(mid + out2 * 2.6) or city._in_a_car(eye, 0.8):
+			continue
+		found.append([poly[0].distance_to(focus), eye, mid])
+	found.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+	var out: Array = []
+	for k in mini(n, found.size()):
+		var f: Array = found[k * maxi(1, mini(4, found.size() / maxi(1, n)))]
+		out.append(["door_%d" % k, "point", "", [f[1].x, 1.6, f[1].y, f[2].x, 1.7, f[2].y]])
+	return out
+
+
+static func _own_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var out: Array = []
+	if n <= 0:
+		return out
+	var kinds := {}
+	for t in ["ficus_0", "ficus_1", "neem", "shrub"]:
+		kinds[t] = OwnWares.tree(t)
+	for m: String in OwnWares.STREET_PIECES:
+		for k in int(OwnWares.STREET_PIECES[m][1]):
+			kinds[m + ("_%d" % k if k > 0 else "")] = OwnWares.street_mesh(m, k)
+	for kind: String in kinds:
+		var mesh: Mesh = kinds[kind]
+		var found: Array[Transform3D] = []
+		for mi: MultiMeshInstance3D in city.find_children("*", "MultiMeshInstance3D", true, false):
+			if mesh != null and mi.multimesh and mi.multimesh.mesh == mesh:
+				for i in mi.multimesh.instance_count:
+					found.append(mi.multimesh.get_instance_transform(i))
+		if found.is_empty():
+			continue
+		found.sort_custom(func(p: Transform3D, q: Transform3D) -> bool: return Vector2(p.origin.x, p.origin.z).distance_to(focus) < Vector2(q.origin.x, q.origin.z).distance_to(focus))
+		print("SPOT own ", kind, " x", found.size())
+		var tree := kind.begins_with("ficus") or kind == "neem"
+		var taken := 0
+		for t: Transform3D in found:
+			if taken >= n:
+				break
+			var at := t.origin
+			for turn in 8:
+				var a := TAU * turn / 8.0 + 0.3
+				var off := Vector3(cos(a), 0.0, sin(a)) * (11.0 if tree else 3.4)
+				var eye := at + off + Vector3.UP * (1.7 if at.y < 1.0 else 0.9)
+				if at.y < 1.0 and (city._in_building(Vector2(eye.x, eye.z)) or city._in_building(Vector2(at.x + off.x * 0.5, at.z + off.z * 0.5)) or city._in_a_car(Vector2(eye.x, eye.z), 0.8)):
+					continue
+				out.append(["own_%s_%d" % [kind, taken], "point", "", [eye.x, eye.y, eye.z, at.x, at.y + (3.0 if tree else 0.7), at.z]])
+				taken += 1
+				break
+	return out
+
+
+static func _street_views(city: CityMap, focus: Vector2, n: int) -> Array:
+	var found: Array[Transform3D] = []
+	for body: String in ["CaireneStreetLife", "CaireneLaneCover"]:
+		var b := city.get_node_or_null(body)
+		if b:
+			for c: CollisionShape3D in b.find_children("*", "CollisionShape3D", true, false):
+				found.append(c.global_transform)
+	found.sort_custom(func(p: Transform3D, q: Transform3D) -> bool: return Vector2(p.origin.x, p.origin.z).distance_to(focus) < Vector2(q.origin.x, q.origin.z).distance_to(focus))
+	var out: Array = []
+	var taken: Array[Vector3] = []
+	for t: Transform3D in found:
+		if out.size() >= n:
+			break
+		var at := t.origin
+		var eye := at + t.basis.z * 3.6 + t.basis.x * 1.6
+		if taken.any(func(o: Vector3) -> bool: return o.distance_to(at) < 22.0) or city._in_building(Vector2(eye.x, eye.z)) or city._in_a_car(Vector2(eye.x, eye.z), 0.8):
+			continue
+		taken.append(at)
+		out.append(["street_%d" % out.size(), "point", "", [eye.x, 1.6, eye.z, at.x, 0.8, at.z]])
+	return out

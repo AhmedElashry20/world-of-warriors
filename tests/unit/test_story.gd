@@ -719,3 +719,28 @@ func test_new_fields_are_validated() -> void:
 	arr[7] = INF
 	seen.set_from_array(arr)
 	check(is_equal_approx(seen.step_time, 0.0), "infinity in it: zero")
+
+
+## Every mission ends on a run to the car with some behind, and a long enough hold on a last push.
+func test_mission_ends() -> void:
+	for id in StoryMission.order():
+		var m := StoryMission.load_mission(id)
+		check(int((m.steps.back() as Dictionary).get("chase", 0)) >= 2, "%s: the way out is a chase" % id)
+	var m := StoryMission.from_dict({"id": "x", "title": "t", "map": "riyadh", "steps": [
+		{"kind": "hold", "at": "a", "objective": "o", "radius": 10, "seconds": 50},
+		{"kind": "extract", "at": "b", "objective": "o", "chase": 3}]})
+	m.begin()
+	check(m.chase() == 0 and not m.last_push(), "the hold starts with neither")
+	m.held = 50.0 - StoryMission.LAST_PUSH + 0.5
+	check(m.last_push(), "its last seconds are the last push")
+	m.held = 50.0
+	m.tick(0.1, 0.0, 0)
+	check(m.chase() == 3 and not m.last_push(), "then the chase")
+	var short := StoryMission.from_dict({"id": "x", "title": "t", "map": "riyadh", "steps": [
+		{"kind": "hold", "at": "a", "objective": "o", "seconds": 20}]})
+	short.begin()
+	short.held = 15.0
+	check(not short.last_push(), "a short hold has no last push")
+	var bad := StoryMission.from_dict({"id": "x", "title": "t", "map": "riyadh", "steps": [
+		{"kind": "goto", "at": "a", "objective": "o", "chase": 3}]})
+	check(" ".join(bad.problems()).contains("chase"), "a chase outside an extract is told")

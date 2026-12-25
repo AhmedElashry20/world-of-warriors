@@ -294,6 +294,12 @@ func _process_timed(_dt: float) -> void:
 		var area := Rect2(-EXTENT, -EXTENT, EXTENT * 2.0, EXTENT * 2.0)
 		if map.has_method("minimap_area"):
 			area = map.call("minimap_area")
+			# (A battle's first circle reaches past the fighting area's corners: whoever landed out
+			# there, on open ground inside the circle, walked on a black map with no arrow on it.)
+			if session.get("match_mode") == "op" and session.has_method("fight_area"):
+				var fight: Rect2 = session.call("fight_area")
+				var out := fight.size.length() * 0.5 + 20.0
+				area = area.merge(Rect2(fight.get_center() - Vector2(out, out), Vector2(out, out) * 2.0))
 		_corner = area.position
 		_px = maxf(PX, area.size.x / 900.0)
 		_side = int(area.size.x / _px)
@@ -844,6 +850,26 @@ func _draw() -> void:
 		if not icon.call("map_plane", now3, 28.0, Color(1, 0.86, 0.45), fwd.angle() + PI * 0.5):
 			draw_colored_polygon(PackedVector2Array([at2 + fwd * 9.0, at2 - fwd * 6.0 + side * 6.0, at2 - fwd * 3.0, at2 - fwd * 6.0 - side * 6.0]), Color(1, 0.86, 0.45))
 	flush.call()
+	# The quarters' power boxes by night: the current's mark, yellow, red where it is cut.
+	var lights: CityLights = session.city_lights() if session.has_method("city_lights") else null
+	if lights:
+		for q in 4:
+			if (lights.boxes[q] as Array).is_empty():
+				continue
+			var bp := xf * to_pixel(lights.boxes[q][0], _corner, _px)
+			if not Rect2(Vector2.ZERO, size).grow(-8.0).has_point(bp):
+				continue
+			draw_circle(bp, 8.0, Color(0, 0, 0, 0.55))
+			draw_polyline(PackedVector2Array([bp + Vector2(2.5, -6), bp + Vector2(-3, 0.5), bp + Vector2(3, -0.5), bp + Vector2(-2.5, 6)]),
+				Color(1.0, 0.8, 0.2) if lights.power[q] else Color(1.0, 0.25, 0.2), 2.0, true)
+	# The houses that shelter the hurt, while the player is hurt himself: the lantern's mark.
+	var hv: Havens = session.havens() if session.has_method("havens") else null
+	if hv and Havens.is_hurt(p.hp, p.knocked):
+		for i in hv.houses.size():
+			if hv.used[i] == 0:
+				var door := hv.step_of(i, 0)
+				icon.call("hud_haven", Vector3(door.x, 0, door.y), 17.0, Color(1.0, 0.8, 0.42))
+		flush.call()
 	# Domination's flags: a disc in the holder's colour with the letter.
 	var dm: Domination = session.get("dom")
 	if dm:

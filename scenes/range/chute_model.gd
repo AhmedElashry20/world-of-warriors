@@ -39,11 +39,38 @@ class Fabric extends MeshInstance3D:
 		set_blend_shape_value(0, 0.5 + 0.32 * sin(phase * 1.3) + 0.18 * sin(phase * 2.7))
 
 
+## The colour of cell `c` (across), `k` of `along` back from the front edge: the two colours by
+## turns, or a city's four laid in its own figure, the same on both sides of the middle.
+static func cell_colour(cols: Array, c: int, k: int, along: int) -> Color:
+	if cols.size() < 5:
+		return cols[c % 2]
+	var lay: Array = cols[4]
+	var out := absi(c - CELLS / 2)
+	var seq := String(lay[1])
+	var i := 0
+	match String(lay[0]):
+		"chevron":
+			i = k + out * int(lay[2])
+		"diamond":
+			i = int(absf(k - (along - 1) * 0.5)) + out
+		"check":
+			i = (k / 2 + out) % 2 * 2 + (k % 2)
+		"arcade":
+			i = 0 if k == 0 else (1 + out % 2 + (2 if k > along / 2 else 0))
+	return cols[int(seq[i % seq.length()])]
+
+
 ## The two colours of paint `paint` (Outfits.CHUTES), the issued pair for "default".
 static func colours(paint: String) -> Array:
 	var st: Array = Outfits.CHUTES.get(paint, [])
 	if st.size() < 4:
 		return COLOURS
+	# (A city's canopy, CityLooks: all four, and how they are laid over it.)
+	var city := CityLooks.city_of(paint)
+	if city != "":
+		var out: Array = st.map(func(h: String) -> Color: return Color(h))
+		out.append(CityLooks.CHUTE_LAY[city])
+		return out
 	return [Color(String(st[0])), Color(String(st[st.size() - 1]))]
 
 
@@ -129,12 +156,12 @@ static func _canopy_mesh(crown := 0.0, cols: Array = COLOURS) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var along := 8
 	for c in CELLS:
-		var col: Color = cols[c % 2]
 		var u0 := -1.0 + 2.0 * c / CELLS
 		var u1 := -1.0 + 2.0 * (c + 1) / CELLS
 		for k in along:
 			var v0 := float(k) / along
 			var v1 := float(k + 1) / along
+			var col := cell_colour(cols, c, k, along)
 			for top in [true, false]:
 				var shade := col if top else col.darkened(0.25)
 				if top and crown > 0.0:

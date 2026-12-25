@@ -94,6 +94,11 @@ const PUSH_NEAR := 12.0
 const PUSH_HURT := 40.0
 const PUSH_FIGHT_MAX := 6.0
 const PUSH_BREAK := 8.0
+## Pushing with an enemy in sight within PUSH_FIRE m it fires on the walk, PUSH_BEAT s of it to
+## PUSH_BEAT s of running (it used to run past them without a shot: a domination match in Riyadh
+## saw 4 people fall in 200 s, the mode probe, 2026-12-25).
+const PUSH_FIRE := 45.0
+const PUSH_BEAT := 2.5
 ## Stuck on a route: JAM_AFTER s of walking it without getting JAM_MOVE m from where it was, and
 ## the way is made again (twice running: the bot also steps aside and tries a straight line).
 const JAM_AFTER := 4.0
@@ -106,6 +111,10 @@ const JAM_JUMP := 1.5
 const JAM_SKIP := 3.0
 ## The clear line a stuck bot looks for to get out along, at least this long (m).
 const ESCAPE_MIN := 3.0
+## Kept within HELD_NEAR m of one place for HELD_AFTER s while walking a route, however much it
+## shuffled about there: something the ways know nothing of stands across it (_way_round).
+const HELD_NEAR := 6.0
+const HELD_AFTER := 9.0
 ## A way's last point this far above or below the bot (m) is on another floor or a roof: not walked
 ## to straight, and once the bot stands within UNDER_THERE m of it flat, it is there (it looks up or
 ## down). The walk probe, Baghdad op, Dec 21: bots heard someone on a roof and walked into the wall
@@ -123,6 +132,8 @@ var dangers: PackedVector3Array = []
 ## less far and less wide, in rain less far (AiSenses.sight_range_for and rain_sight).
 var night := false
 var sight_scale := 1.0
+## How lit another is by night (Range.lit_share: a share of the sight range), where the lamps count.
+var lit := Callable()
 ## The share of footsteps' range heard (set by the server each tick): rain covers them
 ## (AiSenses.rain_hearing).
 var hear_scale := 1.0
@@ -241,12 +252,22 @@ var _throw_smoke := false
 var _throw_flash := false
 var _look_away_left := 0.0
 var _rush_left := 0.0
+## How long this cover has been held, and what is left of a push out of it.
+const HOLD_MOST := 11.0
+const HOLD_BREAK := 5.0
+var _held_for := 0.0
+var _press_left := 0.0
+## A place it does not leave (INF: none).
+var post := Vector3.INF
 var _pushing := false
+var _push_clock := 0.0
 var _close_fight := 0.0
 var _break_left := 0.0
 var _jam_at := Vector3.INF
 var _jam_t := 0.0
 var _jam_run := 0
+var _held_at := Vector3.INF
+var _held := 0.0
 var _unjam_left := 0.0
 ## How many times a stuck bot has re-planned (for the tests and the logs).
 var replans := 0
@@ -300,10 +321,18 @@ func hear_report(at: Vector3, reach := REPORT_RANGE) -> bool:
 ## Team matches (Range._run_bots): sent towards where an enemy is now, its way made again from
 ## here even when already on the way to an older place (a place reported 10 s before was empty by
 ## the time it got there: the sides chased each other's old places 40 to 130 m apart, Dec 19).
+const HUNT_KEEP_FROM := 45.0
+const HUNT_KEEP := 30.0
 func hunt(at: Vector3) -> void:
 	if state == State.COMBAT or not body.alive:
 		return
 	last_known = at
+	# On its way to near there already, and not close: the way kept. (Made again every few seconds
+	# from where it stood, it started now at the street point ahead, now at the one behind, and the
+	# bot went back and forth between the two.)
+	if state == State.INVESTIGATE and _route.size() > 1 and body.global_position.distance_to(at) > HUNT_KEEP_FROM \
+			and (_route[-1] as Vector3).distance_to(at) < HUNT_KEEP:
+		return
 	if state != State.PATROL:
 		state = State.PATROL
 	_set_state(State.INVESTIGATE)
@@ -434,6 +463,13 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	var move_to := Vector3.INF
 	var look_at := Vector3.INF
 	var buttons := 0
+	var firing_on := false
+	# (Up again once the fight or the bandage is over: a bot stayed crouched from then on, crawling
+	# at 1.5 m/s to where it was sent, and a team match in Dubai went three minutes without a kill,
+	# the mode probe, 2026-12-25.)
+	if state != State.COMBAT:
+		_crouch = false
+		_held_for = 0.0
 	match state:
 		State.PATROL:
 			if _wait > 0.0:
@@ -463,10 +499,15 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		State.COMBAT:
 			var fought := _fight(dt)
 			move_to = _combat_step(dt)
-			if _pushing:
+			_push_clock += dt
+			firing_on = _pushing and _visible and target != null and fmod(_push_clock, PUSH_BEAT * 2.0) < PUSH_BEAT \
+					and body.global_position.distance_to(last_known) < PUSH_FIRE
+			if _pushing and not firing_on:
 				# On the run to the objective: no aiming or shooting on the way.
 				fought &= ~(NetInput.AIM | NetInput.FIRE)
 				buttons |= NetInput.SPRINT
+			elif firing_on:
+				fought &= ~NetInput.AIM
 			buttons |= fought
 	if state != State.COMBAT:
 		_pushing = false
@@ -476,7 +517,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 			look_at = Vector3(move_to.x, body.eye_position().y, move_to.z)
 	if state == State.COMBAT and target:
 		look_at = _aim_point()
-	if _pushing and move_to != Vector3.INF:
+	if _pushing and not firing_on and move_to != Vector3.INF:
 		look_at = Vector3(move_to.x, body.eye_position().y, move_to.z)
 	if look_at != Vector3.INF:
 		_turn_towards(look_at, dt, state == State.COMBAT)
@@ -502,6 +543,10 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	f.yaw = wrapf(_yaw - deg_to_rad(r.y) * RECOIL_CONTROL, -PI, PI)
 	f.pitch = clampf(_pitch - deg_to_rad(r.x) * RECOIL_CONTROL, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 	f.buttons = buttons
+	# At a post (a marksman on a roof): it turns, aims and fires, and stays where it is.
+	if post != Vector3.INF:
+		f.move = Vector2.ZERO
+		f.buttons &= ~(NetInput.SPRINT | NetInput.JUMP | NetInput.WALK)
 	_falcon_wait -= dt
 	if _wants_falcon():
 		_falcon_wait = FalconSim.COOLDOWN + _rng.randf_range(5.0, 30.0)
@@ -510,6 +555,10 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		f.pitch = clampf(asin(d.y), -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 		f.buttons |= NetInput.FALCON
 	return f
+
+
+func is_seeing() -> bool:
+	return _visible or _out_of_sight < 1.5
 
 
 func _wants_falcon() -> bool:
@@ -530,6 +579,9 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 	var best_d := INF
 	var heard: NetPlayer = null
 	for e: NetPlayer in enemies:
+		# (A guest under someone's roof: neither seen nor heard, nor chased further.)
+		if e.haven_left > 0.0:
+			continue
 		var stance := FpsMovement.PRONE if e.prone else (FpsMovement.CROUCH if e.crouching else FpsMovement.STAND)
 		var chest := e.global_position + Vector3(0, e.eye_height() - 0.3, 0)
 		var d := chest.distance_to(eye)
@@ -540,6 +592,8 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 			# stays in view a little longer, out of the cone too.
 			var safe := e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE
 			var reach := AiSenses.sight_range_for(e.alive, safe, stance, night, 5.0, sight_scale)
+			if lit.is_valid() and reach > 0.0 and d < reach * AiSenses.LIT_SHARE:
+				reach *= float(lit.call(e))
 			if AiSenses.can_see(eye, forward, chest, reach, night, e == target, clear):
 				best = e
 				best_d = d
@@ -819,6 +873,20 @@ func _combat_step(dt: float) -> Vector3:
 			_cover = _find_cover() if d > NEAR else Vector3.INF
 			_cover_lean = _cover_kind(_cover) if _cover != Vector3.INF and _cover_kind(_cover) != 2 else 0
 	_lean_now = 0
+	# Held the same cover for HOLD_MOST s: out of it and at them for a while (two bots each peeking
+	# from their own corner stood 25 s and more at a time).
+	_held_for = _held_for + dt if _cover != Vector3.INF else maxf(_held_for - dt * 2.0, 0.0)
+	if _held_for > HOLD_MOST and body.hp >= PUSH_HURT:
+		_held_for = 0.0
+		_cover = Vector3.INF
+		_cover_check = HOLD_BREAK
+		_press_left = HOLD_BREAK
+	if _press_left > 0.0:
+		_press_left -= dt
+		_hiding = false
+		_crouch = false
+		if not _visible or d > NEAR * 1.5:
+			return last_known
 	if _cover != Vector3.INF:
 		var at := Vector2(_cover.x - me.x, _cover.z - me.z).length()
 		if at > 0.7:
@@ -987,7 +1055,19 @@ func _unstick(dt: float, routed: bool) -> void:
 	if not routed or _jam_at == Vector3.INF:
 		_jam_t = 0.0
 		_jam_at = me
+		_held = 0.0
+		_held_at = me
 		return
+	_held += dt
+	if Vector2(me.x - _held_at.x, me.z - _held_at.z).length() > HELD_NEAR:
+		_held = 0.0
+		_held_at = me
+	elif _held > HELD_AFTER:
+		_held = 0.0
+		if _way_round():
+			_jam_t = 0.0
+			_jam_run = 0
+			return
 	var d := Vector2(me.x - _jam_at.x, me.z - _jam_at.z).length()
 	if d > JAM_MOVE:
 		_jam_at = me
@@ -1059,6 +1139,47 @@ func _replan() -> void:
 		_route = _route_fn.call(me, goal) if _route_fn.is_valid() else [goal]
 	_goal = goal
 	_wait = 0.0
+
+
+## Round what holds it up: of the open ground on every side, the spot from which the way on starts
+## in clear view, the nearest to where it is going. (Its sidesteps against a kiosk in Cairo took it
+## 2 m either way and counted as getting on: a bot stood there most of a match, the mode probe,
+## 2026-12-25.) False: none, or no way being walked.
+func _way_round() -> bool:
+	if _route.is_empty() or not _clear.is_valid() or not _route_fn.is_valid():
+		return false
+	var me := body.global_position
+	var goal: Vector3 = _route[-1]
+	var best: Array = []
+	var best_len := INF
+	for k in COVER_DIRECTIONS:
+		var dir := Vector3(cos(TAU * k / COVER_DIRECTIONS), 0.0, sin(TAU * k / COVER_DIRECTIONS))
+		for r: float in [6.0, 12.0]:
+			var spot := me + dir * r
+			if not _seen_low(me, spot + dir):
+				break
+			var way: Array = _route_fn.call(spot, goal)
+			if way.is_empty() or not _seen_low(spot, way[0]):
+				continue
+			var length := r + spot.distance_to(way[0])
+			for i in range(1, way.size()):
+				length += (way[i - 1] as Vector3).distance_to(way[i])
+			if length < best_len:
+				best_len = length
+				best = [spot] + way
+	if best.is_empty():
+		return false
+	replans += 1
+	_route = best
+	_goal = goal
+	_wait = 0.0
+	return true
+
+
+## Nothing standing between two places at the height of a knee or of a chest.
+func _seen_low(a: Vector3, b: Vector3) -> bool:
+	return _clear.call(a + Vector3(0.0, 0.4, 0.0), b + Vector3(0.0, 0.4, 0.0)) \
+			and _clear.call(a + Vector3(0.0, 1.1, 0.0), b + Vector3(0.0, 1.1, 0.0))
 
 
 ## The way out of a tight spot: a point on the longest clear line from the bot, over ESCAPE_MIN m
@@ -1157,4 +1278,8 @@ func _set_state(s: State) -> void:
 				or absf(last_known.y - body.global_position.y) > CLIMB_STRAIGHT
 		_route = _route_fn.call(body.global_position, last_known) if far and _route_fn.is_valid() else [last_known]
 	elif s == State.PATROL:
+		# (The fight is over: nobody is the enemy it is on. Kept, a bot that had fought once was
+		# never again sent after anyone, nor went for a gun, a vest or a fallen mate, all of which
+		# ask for a bot with no target: the mode probe, 2026-12-25.)
+		target = null
 		_route.clear()

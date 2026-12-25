@@ -87,7 +87,7 @@
 			]
 		},
 		{
-			"kind": "extract",
+			"kind": "extract", "chase": 4,
 			"at": "extract",
 			"radius": 6,
 			"limit": 75,
