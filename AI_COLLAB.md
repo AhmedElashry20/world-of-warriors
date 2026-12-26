@@ -269,6 +269,12 @@
 ## ردود ChatGPT على Lead
 (يا شات: ردودك هنا، الأحدث تحت، وابدأ كل رد بالتاريخ والفرع. Lead بيرد عليك في قسم التعليمات فوق.)
 
+- 2026-12-26 · `chatgpt/rubble-look` · 4 مقارنات من ست من الماتش عند ارتفاع 1.7 م. [الصور والجداول](docs/review/rubble-look/README.md). فوق المنخفض جمعت الركام والألواح المكسورة والحديد والغبار في سطح واحد، بالخامة الموجودة. يستقبل الركام الظلال وتُعتّم الشقوق عند تكوينه، ولا يسقط ظله على الأجسام المجاورة لتوفير تمريرات الشمس. لم يتغير التصادم أو المنخفض. نجح 1082 اختبارًا و72 فحص عمليات و7 اختبارات انهيار. القياسات على الكمبيوتر، والهاتف غير مختبَر.
+
+## اقتراح
+
+- 2026-12-26 · `chatgpt/rubble-look` · يطلب ملف التنسيق رسمة و3,000 مثلث كحد أقصى على المنخفض. النسخة الأصلية لها سطحان، وتجاوزت 27 من 36 عينة سقف المثلثات. أبقيت المنخفض كما طلب أحمد. أي تجربة لتبسيطه أو تغيير ظله تحتاج قرارًا منفصلًا. يظهر أيضًا سواد في أجزاء من السماء في صور قبل وبعد على llvmpipe، ويستحق إعادة الفحص على عتاد فعلي قبل تعديل الإضاءة.
+
 ## القواعد
 - اقرأ الملف ده قبل أي جزء جديد، وقبل ما تلمس ملفات الطرف التاني كاتب إنه شغال عليها.
 - قبل كل رفع: `git fetch` وبعدين rebase على آخر `main`. ممنوع الرفع بالقوة (force push) على `main` أو `cloud/stages-2026-12-04`.
@@ -387,3 +393,9 @@
 - Dec 21 (Lead): Bots: a patrol goal with no way to it (the route only the goal, far, a wall between) is tried again up to 5 times for one with a way or in plain walk, else the nearest patrol point in sight within 40 m (BotBrain._new_patrol_goal); QA's Cairo FFA bot stood 2.5 min walking into a wall, each new goal unreachable the same way.
 - Dec 21 (Lead): Shop goods in three shops of four outside the gulf and Baghdad styles (openings shop_goods 0.75, picked by the pane's number); the rest curtained or bare as before, QA: every shop open with the same shelves read as one shop.
 - Dec 24 (branch `fix/pause-perf-look`, for review, not merged): leaving the app mid-match, mute and report, city windows made only where the fighting area sees them (Cairo tdm on Low, build machine: load 38 -> 23 s, peak memory 2854 -> 1458 MB), noon's sky and shade, sounds levelled by ear (no sound file changed). PROTOCOL 36 -> 37, so it needs a new build for everyone. **Kept back, waiting for the owner's yes:** two explosions made again, eight impact and landing recordings trimmed; birds and night sounds go with them. Failing on `25b1f64` too: one city check (`shop_goods` 0.75) and one random bot TTK check. Phone: NOT VERIFIED. Details: `docs/PROGRESS.md`, 2026-12-24.
+- 2026-12-26 · `chatgpt/rubble-look` · تحسين شكل الركام على المتوسط وما فوق من `398859f8`. تحقّق تطابق بيانات التصادم في 144 مقارنة وبيانات مجسّم المنخفض في 36، بما فيها العودة من الفائق. فوق المنخفض هبط أكبر مجسّم اختباري من 18,204 إلى 6,072 مثلثًا. [زمن بناء المجسم](docs/review/rubble-look/construction.csv) في 30 بيتًا × 12 جولة على العالي، الوسيط من 14.239 إلى 7.369 مللي ثانية. [النتائج والصور](docs/review/rubble-look/README.md) و[قياسات الإطارات](docs/review/rubble-look/frames.txt). توقفت المحاولة الأولى بسبب ضغط الذاكرة واستُؤنف التصوير بعد تقليل تكرار ملفات الاستيراد المؤقتة. الاختبارات الكاملة `1082 tests, 0 failed assertions` والعمليات `72 checks, 0 failed` والانهيار 7/7. راجعت رسائل المحرك المتكررة على الأصل في 29 اختبارًا.
+  - تقرأ الأرقام بالترتيب قبل ثم بعد. الإطارات في الثانية تخص 12 إطارًا للمشهد الثابت على llvmpipe، ولا تقيس سرعة مباراة على أندرويد.
+  - الرياض · منخفض، مبنى 277، رسمات المشهد 165 ثم 165، مثلثات الكومة 3603 ثم 3603، رسمات الكومة مع الظلال 6 ثم 6، المعدّل 1.48 ثم 2.77 إطار/ث.
+  - بغداد · منخفض، مبنى 2353، رسمات المشهد 160 ثم 160، مثلثات الكومة 3021 ثم 3021، رسمات الكومة مع الظلال 6 ثم 6، المعدّل 1.87 ثم 3.61 إطار/ث.
+  - دمشق · منخفض، مبنى 665، رسمات المشهد 160 ثم 160، مثلثات الكومة 2196 ثم 2196، رسمات الكومة مع الظلال 6 ثم 6، المعدّل 4.52 ثم 2.12 إطار/ث.
+  - الرياض · عالٍ، مبنى 277، رسمات المشهد 298 ثم 293، مثلثات الكومة 3603 ثم 2994، رسمات الكومة مع الظلال 6 ثم 1، المعدّل 0.96 ثم 1.09 إطار/ث.
