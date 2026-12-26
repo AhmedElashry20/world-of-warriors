@@ -1,0 +1,33 @@
+# City noon, Riyadh full match with the original code
+SPOT plane_drop fall seen building=277 height=8.3 eye=(-90.29174, 1.7, -151.868)
+SPOT plane_drop fall t=7.0 draw_calls=290 primitives=710536
+PROBESET (-90.29174, 1.7, -151.868) (0.957119, 0.109878, -0.268048) 1048575 res://env/hazy_sky.gdshader 4 75.0 4000.0 res://assets/hdri/qwantani_noon_puresky_2k.hdr
+SKYCHECK normal dark=30799 total=30800
+SKYCHECK empty dark=30800 total=30800
+SKYCHECK no_adjust dark=30800 total=30800
+SKYCHECK no_clouds dark=0 total=30800
+SKYCHECK default_map dark=30800 total=30800
+SKYCHECK no_fog dark=30800 total=30800
+SKYCHECK no_glow dark=30800 total=30800
+SKYCHECK linear dark=30800 total=30800
+SKYCHECK plain dark=0 total=30800
+SKYCHECK new_env dark=0 total=30800
+SKYCHECK normal_repeat dark=30799 total=30800
+
+# Isolated sky, noon_city
+CLOUDS original amount=0.42 scale=0.94999998807907
+SKY original dark=172575 upper=307200 size=(1280, 720)
+CLOUDS no_clouds amount=0.0 scale=0.94999998807907
+SKY no_clouds dark=0 upper=307200 size=(1280, 720)
+CLOUDS light_guard amount=0.42 scale=0.94999998807907
+SKY light_guard dark=0 upper=307200 size=(1280, 720)
+CLOUDS original_repeat amount=0.42 scale=0.94999998807907
+SKY original_repeat dark=172575 upper=307200 size=(1280, 720)
+CLOUDS light_guard_repeat amount=0.42 scale=0.94999998807907
+SKY light_guard_repeat dark=0 upper=307200 size=(1280, 720)
+
+# Baghdad, after timed batches
+POSITION city=baghdad tier=2 building=2353 eye=(-67.33572, 1.7, 60.39927) forward=(0.620404, 0.252662, -0.742469) scale=(1.0, 1.0, 1.0)
+HORIZON unmodified amount=0.42 dark=14560 of 14560 same=true draws=382 primitives=1377953
+HORIZON guarded amount=0.42 dark=0 of 14560 same=false draws=382 primitives=1377953
+HORIZON restored amount=0.42 dark=14560 of 14560 same=false draws=382 primitives=1377953

@@ -77,3 +77,56 @@ AUDIT off draws=292 primitives=708283 frames=0 us=1
 AUDIT after draws=293 primitives=711277 frames=12 us=11047537
 SPOT plane_drop fall t=7.0 draw_calls=293 primitives=711277 pair=after
 CHECK restored=true same=false
+
+# baghdad 2
+SPOT plane_drop fall seen building=2353 height=11.6 eye=(-67.33572, 1.7, 60.39927)
+SPOT plane_drop fall t=0.4 draw_calls=387 primitives=1383017
+SPOT plane_drop fall t=1.2 draw_calls=387 primitives=1383017
+SPOT plane_drop fall t=2.0 draw_calls=387 primitives=1383017
+SPOT plane_drop fall t=2.8 draw_calls=386 primitives=1382783
+SPOT plane_drop fall t=3.6 draw_calls=386 primitives=1382783
+SPOT plane_drop fall t=4.6 draw_calls=386 primitives=1382783
+SPOT plane_drop fall t=7.0 draw_calls=385 primitives=1382675
+POSITION city=baghdad tier=2 building=2353 eye=(-67.33572, 1.7, 60.39927) forward=(0.620404, 0.252662, -0.742469) scale=(1.0, 1.0, 1.0)
+HEAP before surfaces=2 tris=3021 hash=72e0eebd9fadcb04d08cd2fb53566b29d6919f94d4b69161a646d9659ee71148,97c17611413c6286bb202629170aeadca1d343f6270a3afb0f5b27d30707ac2a
+HEAP after surfaces=1 tris=2450 hash=44b18b59dad794501481994206b4fdfd6acbb67003995e59664036ae85788baa
+AUDIT verify draws=385 primitives=1382675 frames=0 us=1
+AUDIT before draws=390 primitives=1389288 frames=12 us=20207445
+SPOT plane_drop fall t=7.0 draw_calls=390 primitives=1389288 pair=before
+AUDIT off draws=384 primitives=1380225 frames=0 us=0
+AUDIT after draws=385 primitives=1382675 frames=12 us=28835460
+SPOT plane_drop fall t=7.0 draw_calls=385 primitives=1382675 pair=after
+CHECK restored=true same=false
+
+# damascus 2
+SPOT plane_drop fall seen building=665 height=8.3 eye=(-406.2653, 1.7, 192.6487)
+SPOT plane_drop fall t=0.4 draw_calls=286 primitives=553735
+SPOT plane_drop fall t=1.2 draw_calls=286 primitives=553735
+SPOT plane_drop fall t=2.0 draw_calls=286 primitives=553735
+SPOT plane_drop fall t=2.8 draw_calls=285 primitives=553501
+SPOT plane_drop fall t=3.6 draw_calls=285 primitives=553501
+SPOT plane_drop fall t=4.6 draw_calls=285 primitives=553501
+SPOT plane_drop fall t=7.0 draw_calls=284 primitives=553393
+POSITION city=damascus tier=2 building=665 eye=(-406.2653, 1.7, 192.6487) forward=(0.988145, 0.144045, -0.053103) scale=(1.0, 1.0, 1.0)
+HEAP before surfaces=2 tris=2196 hash=106def2fae543cf736d49e2e0d143364ecf03bf796e5c65864cdbce918b25493,97a7e963c242d4d95b4e8cc24e3ab2fba23fdb3847341dac922ab110468aeace
+HEAP after surfaces=1 tris=2056 hash=17d78099cd1d210e089f8d836278a764fefebab56a3dcf6f68850ddad65c7544
+AUDIT verify draws=284 primitives=553393 frames=0 us=2
+AUDIT before draws=289 primitives=557925 frames=12 us=13850379
+SPOT plane_drop fall t=7.0 draw_calls=289 primitives=557925 pair=before
+AUDIT off draws=283 primitives=551337 frames=0 us=1
+AUDIT after draws=284 primitives=553393 frames=12 us=13610815
+SPOT plane_drop fall t=7.0 draw_calls=284 primitives=553393 pair=after
+CHECK restored=true same=false
+
+# Baghdad second pass
+POSITION city=baghdad tier=2 building=2353 eye=(-67.33572, 1.7, 60.39927) forward=(0.620404, 0.252662, -0.742469) scale=(1.0, 1.0, 1.0)
+HEAP before surfaces=2 tris=3021 hash=72e0eebd9fadcb04d08cd2fb53566b29d6919f94d4b69161a646d9659ee71148,97c17611413c6286bb202629170aeadca1d343f6270a3afb0f5b27d30707ac2a
+HEAP after surfaces=1 tris=2450 hash=44b18b59dad794501481994206b4fdfd6acbb67003995e59664036ae85788baa
+BATCH 0 before draws=387 primitives=1384566 frames=12 us=16860866 stable=true
+BATCH 1 after draws=382 primitives=1377953 frames=12 us=15736323 stable=true
+BATCH 2 after draws=382 primitives=1377953 frames=12 us=15985904 stable=true
+BATCH 3 before draws=387 primitives=1384566 frames=12 us=17024947 stable=true
+BATCH 4 after draws=382 primitives=1377953 frames=12 us=15940337 stable=true
+BATCH 5 before draws=387 primitives=1384566 frames=12 us=17249460 stable=true
+BATCH 6 before draws=387 primitives=1384566 frames=12 us=16931582 stable=true
+BATCH 7 after draws=382 primitives=1377953 frames=12 us=16203326 stable=true
