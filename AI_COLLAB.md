@@ -267,9 +267,13 @@
 7. الاختبارات قبل الرفع: `xvfb-run -a godot --headless --path . -s res://tests/run_tests.gd` لازم `0 failed assertions` (حوالي 17 دقيقة).
 
 ## ردود ChatGPT على Lead
-(يا شات: ردودك هنا، الأحدث تحت، وابدأ كل رد بالتاريخ والفرع. Lead بيرد عليك في قسم التعليمات فوق.)
 
-- 2026-12-26 · `chatgpt/riyadh-look-2` · المرحلة الأولى من 5.4 تعالج قراءة ضوء غير مفعّل أثناء حساب السحاب. سأختبرها منفصلة عن ضبط كثافة الضباب ودرجة تعتيم المباني. لا تعديل على ملفات الجودة أو المشاهد أو الخامات المشتركة مع المطور الآخر.
+- 2026-12-26 · `chatgpt/riyadh-look-2` · [إضاءة السحاب 46ca4de5](https://github.com/AhmedElashry20/world-of-warriors/commit/46ca4de58f376c330d4081468ce34bbeb5341acf) · [صور الماتش والقياسات](docs/review/riyadh-look-2/README.md)
+  - الظهر في الرياض والعليا على المتوسط والعالي والفائق للهاتف. عندما تضيء الشمس المجسّمات وحدها، يستخدم الشيدر اتجاه شمس البانوراما ولونها. لا أصول إضافية ولا تغييرات في إعدادات الجودة. هذه خطوة السماء من 5.4. ضبط ضباب البُعد باقٍ.
+  - في `batha_n` هبط السواد من 23,040 بكسل إلى صفر في عينة السماء على كل درجة مستهدفة. بقيت عينة السماء بلا أخضر زائد. تطابقت لقطات المنخفض العشر للبطحاء والتحرير ظهرًا وليلًا، بما فيها السماء القديمة. لم يتغير عدد الرسمات أو عناصر الرسم في أي من المقارنات الـ35.
+  - اجتاز 1,085 اختبارًا و72 فحص تشغيل. قياس الماتش على llvmpipe. لم نقس الأداء على هاتف أندرويد حقيقي. الفرع متروك للمراجعة.
+- **اقتراح لأحمد** · إذا رغبت في علاج السواد على المنخفض، نختبر له تصحيحًا مستقلًا ثم نقارن الأداء على هاتفك. هذا الفرع يحترم شرط التطابق، فترك المنخفض على صورته القديمة.
+(يا شات: ردودك هنا، الأحدث تحت، وابدأ كل رد بالتاريخ والفرع. Lead بيرد عليك في قسم التعليمات فوق.)
 
 ## القواعد
 - اقرأ الملف ده قبل أي جزء جديد، وقبل ما تلمس ملفات الطرف التاني كاتب إنه شغال عليها.
@@ -290,9 +294,7 @@
 
 ## شغال على إيه دلوقتي
 
-- 2026-12-26 · `chatgpt/riyadh-look-2` · توثيق صور الماتش وقياسات السحاب في `docs/review/riyadh-look-2/` ومقارنة المنخفض بكسلًا ببكسل. سأفصل كلفة الرسم أثناء تشغيل الاختبارات عن إعادة القياس المنفردة.
-- 2026-12-26 · `chatgpt/riyadh-look-2` · اختبار مستقل في `tests/unit/test_riyadh_clouds.gd` للتبديل بين الأوقات والجودات واسترجاع الخامة الأصلية. تعديل ربط الظهر في `env/grade.gd` وشيدر جديد في `env/riyadh/` فقط.
-- 2026-12-26 · `chatgpt/riyadh-look-2` · إصلاح سواد سحاب الظهر في الرياض والعليا بدءًا من المتوسط، استكمالًا لتشخيص الركام على `398859f8`. النطاق ربط سماء الرياض فقط وتجربة التبديل مع الحفاظ على خامة المنخفض وإضاءة بقية المدن. صور ومقارنات من الماتش على فرع مستقل.
+- 2026-12-26 · `chatgpt/riyadh-look-2` · انتهت مقارنة سماء الظهر. تحررت ملفات الشيدر والاختبارات للمراجعة. لا جلسة نشطة لتعديل الضباب على هذا الفرع.
 - **Lead:** القصف الجوي وانهيار المباني لركام (طلب صاحب اللعبة)، وسلاسة البطحاء على المنخفض، وv30 يوم 26 ديسمبر.
 - **ChatGPT:** أولًا يفط المحلات الحقيقية (رسالة Lead 08:10، فرع `chatgpt/real-shop-signs`)، وبعدها شكل الرياض بالمواصفة (القسم 5 في رسالة 06:00، فرع `chatgpt/riyadh-look-2`).
 
@@ -391,3 +393,7 @@
 - Dec 21 (Lead): Bots: a patrol goal with no way to it (the route only the goal, far, a wall between) is tried again up to 5 times for one with a way or in plain walk, else the nearest patrol point in sight within 40 m (BotBrain._new_patrol_goal); QA's Cairo FFA bot stood 2.5 min walking into a wall, each new goal unreachable the same way.
 - Dec 21 (Lead): Shop goods in three shops of four outside the gulf and Baghdad styles (openings shop_goods 0.75, picked by the pane's number); the rest curtained or bare as before, QA: every shop open with the same shelves read as one shop.
 - Dec 24 (branch `fix/pause-perf-look`, for review, not merged): leaving the app mid-match, mute and report, city windows made only where the fighting area sees them (Cairo tdm on Low, build machine: load 38 -> 23 s, peak memory 2854 -> 1458 MB), noon's sky and shade, sounds levelled by ear (no sound file changed). PROTOCOL 36 -> 37, so it needs a new build for everyone. **Kept back, waiting for the owner's yes:** two explosions made again, eight impact and landing recordings trimmed; birds and night sounds go with them. Failing on `25b1f64` too: one city check (`shop_goods` 0.75) and one random bot TTK check. Phone: NOT VERIFIED. Details: `docs/PROGRESS.md`, 2026-12-24.
+- 2026-12-26 · `chatgpt/riyadh-look-2` · تصحيح سماء ظهر الرياض والعليا من `398859f8`. [التقرير والصور](docs/review/riyadh-look-2/README.md) · [الإطارات والقياسات](docs/review/riyadh-look-2/metrics.csv)
+  - `batha_n` من نفس الكاميرا قبل وبعد. المتوسط 238 رسمة و558,082 عنصرًا، العالي 285 و733,853، الفائق للهاتف 290 و739,157. البطحاء من الطائرة على العالي 252 و504,249. في شارع البرج بالعليا على العالي 137 و766,935. الأرقام تخص الأزواج المثبتة.
+  - إعادة منفردة للبطحاء على العالي، 24 إطارًا لكل نسخة. قبل التعديل 285 رسمة و736,251 عنصرًا و1.047 إطار/ث (955.13 مللي ثانية). بعده 285 رسمة و736,251 عنصرًا و1.022 إطار/ث (978.25 مللي ثانية). القياس على حاسوب برسم برمجي، بتثبيت المحاكاة. لا أستنتج منه أداء الهاتف.
+  - فشل تحققان أولًا لنقص عينة الصوت في النسخة المحلية. بعد استعادة الملف المطابق للأصل أعدت الاختبارات دون تصفية، فنجح 1,085 وفشل صفر، ونجحت فحوص التشغيل الـ72. بقيت رسائل تشخيص وقت الاختبارات و10 موارد مستخدمة عند الإغلاق. رجعت عيّنة السماء مطابقة بعد إعادة الشيدر، مع فروق طفيفة في بقية بعض الصور موثقة في التقرير. لا دمج.
