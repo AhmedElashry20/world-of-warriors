@@ -45,7 +45,13 @@ static func apply_riyadh(env: Environment, district: String, preset: String, tie
 	var active := district in ["riyadh", "riyadh_olaya"] and (tier in [Quality.MEDIUM, Quality.HIGH] or (tier == Quality.ULTRA and Quality.is_phone())) and RIYADH.has(preset)
 	# (Every city's, on every tier: the night's panorama is a desert's, with a ridge of mountains on its
 	# horizon, and stood behind Dubai and Riyadh, both flat, Dec 25.)
+	# Restore the daytime shader before entering the separate night panorama.
+	var noon := active and preset == "noon_city"
+	if not noon:
+		_noon_sky(env, false)
 	_city_sky(env, preset == "night")
+	if noon:
+		_noon_sky(env, true)
 	if not active:
 		if env.has_meta("riyadh_grade"):
 			var original: Array = env.get_meta("riyadh_grade")
@@ -63,6 +69,28 @@ static func apply_riyadh(env: Environment, district: String, preset: String, tie
 	env.tonemap_agx_contrast = p[2]
 	env.adjustment_saturation = p[3]
 	env.ambient_light_color = p[4]
+
+
+## Keep the existing material, panorama, cloud noise and current High haze setting.
+## Range lights the world only. The sky needs the preset sun when no light feeds it.
+static func _noon_sky(env: Environment, enabled: bool) -> void:
+	if not env.sky:
+		return
+	var mat := env.sky.sky_material as ShaderMaterial
+	if not mat:
+		return
+	const DAY := preload("res://env/hazy_sky.gdshader")
+	const CITY := preload("res://env/riyadh/noon_sky.gdshader")
+	if not enabled:
+		if mat.shader == CITY:
+			mat.shader = DAY
+		return
+	if mat.shader != DAY:
+		return
+	var preset: Dictionary = TimeOfDay.PRESETS.noon_city
+	mat.shader = CITY
+	mat.set_shader_parameter("noon_direction", TimeOfDay.panorama_direction(preset.sun_uv))
+	mat.set_shader_parameter("noon_tint", preset.sun_color)
 
 
 ## A city's clear night only. Leave rain, quality settings and the separate Ultra
