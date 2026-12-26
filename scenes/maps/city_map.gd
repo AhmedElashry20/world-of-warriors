@@ -10993,6 +10993,11 @@ const RUBBLE_GRAVEL := 50
 const RUBBLE_CHUNK_AREA := 18.0
 const RUBBLE_GRAVEL_AREA := 3.0
 const RUBBLE_GRAVEL_MOST := 450
+## Medium and up: at most 160 * 11 rim triangles, 104 * 20 fragments,
+## 18 * 24 for exposed bars and 450 * 4 small stones, on one surface.
+const RUBBLE_RIM_MAX := 160
+const RUBBLE_PLATES_MAX := 80
+const RUBBLE_BAR_INTERVAL := 6
 
 ## A building starting to come down (every side): its number, its middle on the ground and height.
 signal building_falls(id: int, centre: Vector3, height: float)
@@ -11320,15 +11325,29 @@ func _rubble_heap(id: int) -> void:
 	var rr := _rubble_ring(id)
 	var c: Vector2 = rr[0]
 	var ring: PackedVector2Array = rr[1]
+	var detailed := _gfx_level() >= Quality.MEDIUM
+	if detailed:
+		# Resample only this visual copy. The collider always uses the original footprint.
+		var dense := PackedVector2Array()
+		var count := mini(ring.size() * 2, RUBBLE_RIM_MAX)
+		for i in count:
+			var t := float(i) * ring.size() / count
+			var k := floori(t)
+			dense.append(ring[k].lerp(ring[(k + 1) % ring.size()], t - k))
+		ring = dense
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id * 7919 + 17
 	# The heap's ground (broken stone and grit, RUBBLE_GROUND) and its pieces (the building's own walls).
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# (Greyer and darker than the standing walls: broken, dusty.)
-	st.set_color(Color(0.74, 0.71, 0.67, 0.0))
+	var st := ground if detailed else SurfaceTool.new()
+	if detailed:
+		# Flat faces, with shade, grain, steel and dust coverage in the four colour channels.
+		st.set_smooth_group(-1)
+		st.set_color(Color(0.8, 1.0, 0.0))
+	else:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_color(Color(0.74, 0.71, 0.67, 0.0))
 	# Rings from the spill at the ground past the walls to the crown, each point pushed in or out
 	# and raised or lowered of its own: a lumpy heap, not a dune.
 	var rings: Array = []
@@ -11336,6 +11355,14 @@ func _rubble_heap(id: int) -> void:
 		var pts := PackedVector3Array()
 		for p: Vector2 in ring:
 			var out := (p - c)
+			if detailed:
+				# Bound relief in metres even for very tall or long buildings.
+				var jitter := rng.randf_range(0.7, 1.5) if r[0] == 1.0 else rng.randf_range(-0.28, 0.28)
+				var q := c + out * float(r[0]) + out.normalized() * jitter
+				var bump := minf(0.72, top * 0.32)
+				var up := top * float(r[1]) + rng.randf_range(-bump, bump)
+				pts.append(Vector3(q.x, up if r[1] > 0.0 else CURB_H + 0.02, q.y))
+				continue
 			var reach := float(r[0]) * (1.0 + rng.randf_range(-0.12, 0.12))
 			var at := c + out * reach + (out.normalized() * RUBBLE_SPILL * rng.randf_range(0.5, 1.3) if r[0] == 1.0 else Vector2.ZERO)
 			var y := top * float(r[1]) * (1.0 + rng.randf_range(-float(r[2]), float(r[2])))
@@ -11349,8 +11376,31 @@ func _rubble_heap(id: int) -> void:
 			var j := (i + 1) % lo.size()
 			var out := (lo[i] + lo[j]) * 0.5 - Vector3(c.x, 0.0, c.y)
 			out = Vector3(out.x, (out.length() * 0.6), out.z)
+			if detailed:
+				var base_y := top * (float(RUBBLE_RINGS[k][1]) + float(RUBBLE_RINGS[k + 1][1])) * 0.5
+				var rise := (lo[i].y + lo[j].y + hi[i].y + hi[j].y) * 0.25 - base_y
+				ground.set_color(Color(clampf(0.73 + rise * 0.64, 0.39, 1.0), 1.0, 0.0))
 			_rubble_tri(ground, lo[i], lo[j], hi[j], out)
 			_rubble_tri(ground, lo[i], hi[j], hi[i], out)
+	if detailed:
+		# One shared edge per neighbouring strip. Fade the dust back into the actual street.
+		var rim: PackedVector3Array = rings[0]
+		var toe := PackedVector3Array()
+		for v in rim:
+			var ray := Vector3(v.x - c.x, 0.0, v.z - c.y).normalized()
+			var p := v + ray * rng.randf_range(1.5, 3.0)
+			p.y = 0.025
+			toe.append(p)
+		for k in rim.size():
+			var i := k
+			var j := (k + 1) % rim.size()
+			if (toe[i] - rim[i]).cross(rim[j] - rim[i]).y > 0.0:
+				i = j
+				j = k
+			for v: Vector3 in [rim[i], toe[i], rim[j], rim[j], toe[i], toe[j]]:
+				ground.set_color(Color(0.79, 0.24, 0.0, 1.0 if v.y > 0.1 else 0.0))
+				ground.add_vertex(v)
+		ground.set_color(Color(0.87, 1.0, 0.0))
 	var last: PackedVector3Array = rings[rings.size() - 1]
 	for i in last.size():
 		_rubble_tri(ground, last[i], last[(i + 1) % last.size()], crown)
@@ -11375,39 +11425,67 @@ func _rubble_heap(id: int) -> void:
 				var piece: float = len * [0.45, 0.33, 0.22][step]
 				var up: float = tall * [1.0, rng.randf_range(0.55, 0.8), rng.randf_range(0.25, 0.5)][step]
 				var mid: Vector2 = a + along * (from_a + piece * 0.5) + inward
-				_rubble_box(st, Transform3D(basis, Vector3(mid.x, up * 0.5 - 0.2, mid.y)), Vector3(piece, up, 0.32))
+				var tr := Transform3D(basis, Vector3(mid.x, up * 0.5 - 0.2, mid.y))
+				_rubble_box(st, tr, Vector3(piece, up, 0.32), &"wall" if detailed else &"", step == 1 and side == 1)
 				from_a += piece
 	# The broken floors and walls: slabs and blocks lying about on the heap and round it, tilted,
 	# some on end.
 	var area := absf(_area(falls[id][0]))
 	var chunks := rng.randi_range(RUBBLE_CHUNKS[0], RUBBLE_CHUNKS[1]) + int(h * 1.5) + int(area / RUBBLE_CHUNK_AREA)
-	for n in chunks:
-		var p: Vector2 = ring[rng.randi() % ring.size()]
-		var share := rng.randf_range(0.05, 1.15)
-		var at2 := c + (p - c) * share
-		var y := _rubble_height(top, share)
-		var slab := rng.randf() < 0.4
-		var size := Vector3(rng.randf_range(1.5, 3.5), rng.randf_range(0.2, 0.35), rng.randf_range(1.0, 2.5)) if slab \
-			else Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.3, 1.0), rng.randf_range(0.4, 1.4))
-		var tilt := 0.9 if slab else 0.6
-		var basis := Basis.from_euler(Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt)))
-		_rubble_box(st, Transform3D(basis, Vector3(at2.x, y + size.y * 0.15, at2.y)), size)
-	# Broken stone and plaster all over it: the heap's surface rough at a step's scale.
-	for n in mini(RUBBLE_GRAVEL + int(h * 4.0) + int(area / RUBBLE_GRAVEL_AREA), RUBBLE_GRAVEL_MOST):
-		var p: Vector2 = ring[rng.randi() % ring.size()]
-		var share := sqrt(rng.randf()) * 1.05
-		var at3 := c + (p - c) * share
-		var size := Vector3(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.45), rng.randf_range(0.2, 0.7))
-		_rubble_box(st, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7))), Vector3(at3.x, _rubble_height(top, share), at3.y)), size)
-	ground.generate_normals()
-	st.generate_normals()
-	var mesh := ground.commit()
-	mesh.surface_set_material(0, _rubble_ground(falls[id][6]))
-	st.commit(mesh)
-	mesh.surface_set_material(1, falls[id][6] if falls[id][6] != null else _rubble_material())
+	var mesh: ArrayMesh
+	if detailed:
+		# Sample real triangles of the irregular heap so the broken plates touch the ground.
+		chunks = mini(ceili(chunks * 0.65), RUBBLE_PLATES_MAX)
+		var gravel := mini(RUBBLE_GRAVEL + int(h * 4.0) + int(area / RUBBLE_GRAVEL_AREA), RUBBLE_GRAVEL_MOST)
+		for n in chunks + gravel:
+			var level := mini(int(rng.randf() * rng.randf() * rings.size()), rings.size() - 2)
+			var i := rng.randi_range(0, ring.size() - 1)
+			var j := (i + 1) % ring.size()
+			var a: Vector3 = rings[level][i]
+			var b: Vector3 = rings[level + 1][j]
+			var edge: Vector3 = rings[level][j] if rng.randf() < 0.5 else rings[level + 1][i]
+			var at := edge.lerp(a.lerp(b, rng.randf()), sqrt(rng.randf()))
+			var piece: Vector3
+			if n < chunks:
+				piece = Vector3(rng.randf_range(1.4, 3.5), rng.randf_range(0.18, 0.42), rng.randf_range(0.7, 2.1))
+			else:
+				piece = Vector3(rng.randf_range(0.18, 0.68), rng.randf_range(0.12, 0.42), rng.randf_range(0.2, 0.65))
+			var rot := Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7)))
+			_rubble_box(st, Transform3D(rot, at), piece, &"slab" if n < chunks else &"chip", n % RUBBLE_BAR_INTERVAL == 0)
+		st.generate_normals()
+		mesh = st.commit()
+		mesh.surface_set_material(0, _rubble_ground(falls[id][6]))
+	else:
+		for n in chunks:
+			var p: Vector2 = ring[rng.randi() % ring.size()]
+			var share := rng.randf_range(0.05, 1.15)
+			var at2 := c + (p - c) * share
+			var y := _rubble_height(top, share)
+			var slab := rng.randf() < 0.4
+			var size := Vector3(rng.randf_range(1.5, 3.5), rng.randf_range(0.2, 0.35), rng.randf_range(1.0, 2.5)) if slab \
+				else Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.3, 1.0), rng.randf_range(0.4, 1.4))
+			var tilt := 0.9 if slab else 0.6
+			var basis := Basis.from_euler(Vector3(rng.randf_range(-tilt, tilt), rng.randf() * TAU, rng.randf_range(-tilt, tilt)))
+			_rubble_box(st, Transform3D(basis, Vector3(at2.x, y + size.y * 0.15, at2.y)), size)
+		# Broken stone and plaster all over it: the heap's surface rough at a step's scale.
+		for n in mini(RUBBLE_GRAVEL + int(h * 4.0) + int(area / RUBBLE_GRAVEL_AREA), RUBBLE_GRAVEL_MOST):
+			var p: Vector2 = ring[rng.randi() % ring.size()]
+			var share := sqrt(rng.randf()) * 1.05
+			var at3 := c + (p - c) * share
+			var size := Vector3(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.45), rng.randf_range(0.2, 0.7))
+			_rubble_box(st, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7))), Vector3(at3.x, _rubble_height(top, share), at3.y)), size)
+		ground.generate_normals()
+		st.generate_normals()
+		mesh = ground.commit()
+		mesh.surface_set_material(0, _rubble_ground(falls[id][6]))
+		st.commit(mesh)
+		mesh.surface_set_material(1, falls[id][6] if falls[id][6] != null else _rubble_material())
 	var mi := MeshInstance3D.new()
 	mi.name = "Rubble_%d" % id
 	mi.mesh = mesh
+	if detailed:
+		# Receive shadows. Crevices are shaded in the mesh, without redrawing debris per sun split.
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3(1.0, 0.01, 1.0)
 	add_child(mi)
 	_rubble[id] = mi
@@ -11424,12 +11502,65 @@ func _rubble_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward :=
 	st.add_vertex(c)
 
 
-func _rubble_box(st: SurfaceTool, t: Transform3D, size: Vector3) -> void:
+func _rubble_box(st: SurfaceTool, t: Transform3D, size: Vector3, kind := &"", bars := false) -> void:
 	# (Each piece a shade of its own, some dark with soot and shade, some pale broken plaster: the
 	# heap reads as broken pieces, not one surface.)
 	var shade := 0.55 + fposmod(sin(t.origin.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453, 1.0) * 0.45
-	st.set_color(Color(shade * 0.98, shade * 0.95, shade * 0.9, 0.0))
 	var h := size * 0.5
+	if kind == &"chip":
+		# Four faces per stone, with the base partly buried.
+		st.set_color(Color(shade * 0.94, 0.64, 0.0))
+		var left := t * Vector3(-h.x, -h.y, h.z)
+		var right := t * Vector3(h.x, -h.y, h.z)
+		var back := t * Vector3(0, -h.y, -h.z)
+		var apex := t * Vector3(h.x * (shade - 0.75), h.y, 0)
+		_rubble_tri(st, left, right, apex, t.basis.z)
+		_rubble_tri(st, back, left, apex, -t.basis.x)
+		_rubble_tri(st, right, back, apex, t.basis.x)
+		_rubble_tri(st, right, left, back, -t.basis.y)
+		return
+	if kind != &"":
+		# A sheared slab with snapped corners and darker, rougher fracture faces.
+		var bottom := PackedVector3Array()
+		var upper := PackedVector3Array()
+		var cut := 0.28 + (shade - 0.55) * 1.1
+		for p: Vector2 in [Vector2(-1, -cut), Vector2(-cut, -1), Vector2(1, -1), Vector2(1, cut), Vector2(cut, 1), Vector2(-1, 1)]:
+			bottom.append(t * Vector3(p.x * h.x, -h.y, p.y * h.z))
+			upper.append(t * Vector3((p.x * 0.94 + 0.04) * h.x, h.y * (0.85 - p.x * 0.16 + p.y * 0.11), p.y * h.z))
+		for i in 6:
+			var j := (i + 1) % 6
+			var out := bottom[i].lerp(upper[j], 0.5) - t.origin
+			st.set_color(Color(shade * (0.88 if i % 3 == 0 else 0.64), 0.87, 0.0))
+			_rubble_tri(st, bottom[i], upper[i], upper[j], out)
+			_rubble_tri(st, bottom[i], upper[j], bottom[j], out)
+		for i in range(1, 5):
+			st.set_color(Color(shade, 0.34, 0.0))
+			_rubble_tri(st, upper[0], upper[i], upper[i + 1], t.basis.y)
+			st.set_color(Color(shade * 0.56, 0.43, 0.0))
+			_rubble_tri(st, bottom[0], bottom[i + 1], bottom[i], -t.basis.y)
+		if bars:
+			# Twin bent bars embedded in the concrete. Two connected triangular prisms per bar.
+			st.set_color(Color(0.69, 0.1, 1.0))
+			var upright := kind == &"wall"
+			var axis := t.basis.y if upright else t.basis.x
+			var across := t.basis.x if upright else t.basis.z
+			var bend := axis.cross(across)
+			var start := t.origin + axis * (h.y * 0.63 if upright else h.x * 0.68)
+			var gap := minf(0.22, (h.x if upright else h.z) * 0.45)
+			var section := [across * 0.027, bend * 0.023 - across * 0.013, -bend * 0.023 - across * 0.013]
+			for side: int in [-1, 1]:
+				var root := start + across * side * gap
+				var elbow := root + axis * (1.02 + 0.1 * side)
+				var end := elbow + axis * (0.32 + 0.42 * shade) + bend * (shade - 0.5) + across * side * 0.17
+				for i in 3:
+					var a: Vector3 = section[i]
+					var b: Vector3 = section[(i + 1) % 3]
+					_rubble_tri(st, root + a, elbow + a, elbow + b, a + b)
+					_rubble_tri(st, root + a, elbow + b, root + b, a + b)
+					_rubble_tri(st, elbow + a, end + a, end + b, a + b)
+					_rubble_tri(st, elbow + a, end + b, elbow + b, a + b)
+		return
+	st.set_color(Color(shade * 0.98, shade * 0.95, shade * 0.9, 0.0))
 	var corners: Array[Vector3] = []
 	for k in 8:
 		corners.append(t * Vector3(h.x * (1 if k & 1 else -1), h.y * (1 if k & 2 else -1), h.z * (1 if k & 4 else -1)))
@@ -11446,6 +11577,17 @@ const RUBBLE_GROUND := "dry_riverbed_rock"
 var _rubble_grounds := {}
 func _rubble_ground(wall: Material) -> Material:
 	var key := wall.get_instance_id() if wall else 0
+	if _gfx_level() >= Quality.MEDIUM:
+		# Reuse the wall's entry warmed by _fall_looks, keeping Low's key separate.
+		var detail_key := "debris_%d" % key
+		if not _rubble_grounds.has(detail_key):
+			var mat := ShaderMaterial.new()
+			mat.shader = load("res://scenes/maps/rubble.gdshader")
+			mat.set_shader_parameter("rock", load(MapKit.TEXTURES % [RUBBLE_GROUND, RUBBLE_GROUND, "diff", "1k"]))
+			var plaster := _wall_mean(wall) if wall else Color(0.25, 0.2, 0.15)
+			mat.set_shader_parameter("plaster", plaster.linear_to_srgb())
+			_rubble_grounds[detail_key] = mat
+		return _rubble_grounds[detail_key]
 	if not _rubble_grounds.has(key):
 		var mean := _wall_mean(wall) if wall else Color(0.62, 0.56, 0.48)
 		var lum := maxf(mean.get_luminance(), 0.05)
