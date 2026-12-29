@@ -1,0 +1,314 @@
+// The surfaces of a combat operation: the transport's painted skin and its hold, the parachute's cloth,
+// the things on the ground, the closing circle's wall. Drawn by rule, with no pictures: the places
+// (`Uv`) are metres on the surface, and every pattern is thinned as it shrinks under a pixel. A
+// corner's colour (Tools/make_plane.py writes it): red dirt, green soot, blue a painted band, alpha
+// the shade. Used by the Custom nodes of the materials that Tools/import_plane.py builds.
+#pragma once
+
+struct FOpSurface
+{
+	float3 Color;
+	float3 Normal;   // (on the surface: x along u, y along v)
+	float3 Glow;
+	float3 Through;  // light let through the cloth
+	float Rough;
+	float Metal;
+	float Spec;
+	float AO;
+	float Opacity;
+};
+
+FOpSurface OpPlain(float3 Color, float Rough)
+{
+	FOpSurface S = (FOpSurface)0;
+	S.Color = Color; S.Normal = float3(0, 0, 1); S.Rough = Rough; S.Spec = 0.5; S.AO = 1; S.Opacity = 1;
+	return S;
+}
+
+float OpHash(float2 P) { P = frac(P * float2(0.1031, 0.1130)); P += dot(P, P.yx + 33.33); return frac((P.x + P.y) * P.x * 57.31); }
+float OpHash3(float3 P) { P = frac(P * 0.1031); P += dot(P, P.zyx + 31.32); return frac((P.x + P.y) * P.z * 43.7); }
+
+// Smooth noise, 0 to 1.
+float OpNoise(float2 P)
+{
+	float2 I = floor(P), F = P - I;
+	F = F * F * (3 - 2 * F);
+	return lerp(lerp(OpHash(I), OpHash(I + float2(1, 0)), F.x), lerp(OpHash(I + float2(0, 1)), OpHash(I + 1), F.x), F.y);
+}
+
+float OpNoise3(float3 P)
+{
+	float3 I = floor(P), F = P - I;
+	F = F * F * (3 - 2 * F);
+	float4 A = float4(OpHash3(I), OpHash3(I + float3(1, 0, 0)), OpHash3(I + float3(0, 1, 0)), OpHash3(I + float3(1, 1, 0)));
+	float4 B = float4(OpHash3(I + float3(0, 0, 1)), OpHash3(I + float3(1, 0, 1)), OpHash3(I + float3(0, 1, 1)), OpHash3(I + 1));
+	float4 C = lerp(A, B, F.z);
+	float2 D = lerp(C.xz, C.yw, F.x);
+	return lerp(D.x, D.y, F.y);
+}
+
+// Three octaves, each gone to its mean as it shrinks under a pixel (`Px`: a pixel in P's units).
+float OpFbm(float2 P, float Px)
+{
+	float V = 0, W = 0.55;
+	[unroll] for (int K = 0; K < 4; ++K)
+	{
+		V += W * lerp(OpNoise(P), 0.5, saturate(Px * 1.6 - 0.3));
+		P = P * 2.13 + 17.7; Px *= 2.13; W *= 0.5;
+	}
+	return V;
+}
+
+// How much of a pixel a line `W` half wide covers, `D` away from its middle.
+float OpLine(float D, float W, float Px) { return saturate((W + 0.5 * Px - D) / max(Px, 1e-6)) * saturate(2 * W / max(Px, 1e-6)); }
+
+float OpPixel(float2 Uvx, float2 Uvy) { return max(length(Uvx), length(Uvy)); }
+
+// ---- The transport's skin: sheets of aluminium riveted on frames, painted in the desert's colours
+// over a pale belly, the wear of sand on its edges, streaks behind every joint, smoke behind the pipes.
+struct FOpSheet { float Joint; float Rivet; float2 Id; float Near; float2 In; };
+
+FOpSheet OpSheets(float2 Uv, float Px)
+{
+	const float2 Size = float2(0.82, 1.55);
+	FOpSheet S;
+	float Row = floor(Uv.x / Size.x);
+	float2 At = float2(Uv.x / Size.x, Uv.y / Size.y + 0.5 * fmod(abs(Row), 2) + 0.13 * OpHash(float2(Row, 5)));
+	S.Id = floor(At);
+	S.In = (At - S.Id) * Size;
+	float2 D = min(S.In, Size - S.In);
+	S.Near = min(D.x, D.y);
+	S.Joint = max(OpLine(D.x, 0.0022, Px), OpLine(D.y, 0.0022, Px));
+	// A row of rivets each side of a joint, 38 mm apart.
+	float Along = D.x < D.y ? S.In.y : S.In.x;
+	float2 R = float2(frac(Along / 0.038) - 0.5, 0) * 0.038;
+	R.y = S.Near - 0.02;
+	S.Rivet = OpLine(length(R), 0.0042, Px);
+	return S;
+}
+
+float OpSkinHeight(float2 Uv, float Px)
+{
+	FOpSheet S = OpSheets(Uv, Px);
+	// The thin sheet lies a little hollow between its frames.
+	float Can = 0.0016 * (OpNoise(Uv * float2(2.3, 1.7) + S.Id * 3.1) - 0.5) + 0.0013 * smoothstep(0.0, 0.10, S.Near);
+	return Can - 0.0012 * S.Joint + 0.0011 * S.Rivet * saturate(1.5 - Px * 220);
+}
+
+float3 OpBump(float H, float Hu, float Hv, float E) { return normalize(float3((H - Hu) / E, (H - Hv) / E, 1)); }
+
+FOpSurface OpSkin(float2 Uv, float2 Uvx, float2 Uvy, float3 Local, float3 Facing, float4 Mark, float3 Sand, float3 Earth, float3 Belly, float3 Band)
+{
+	float Px = OpPixel(Uvx, Uvy);
+	FOpSheet Sheet = OpSheets(Uv, Px);
+	float3 M = Local * 0.01;
+	// The camouflage: broad soft-edged patches, the pale belly's edge wavering below them.
+	float Patch = OpNoise3(M * float3(0.27, 0.42, 0.55) + 4.3) * 0.68 + OpNoise3(M * float3(0.7, 0.9, 1.1) + 9.1) * 0.32;
+	float3 C = lerp(Sand, Earth, smoothstep(0.49, 0.525, Patch));
+	float Under = smoothstep(0.10, -0.12, Facing.z + 0.45 * (Patch - 0.5));
+	C = lerp(C, Belly, Under);
+	C = lerp(C, Band, saturate(Mark.b));
+	float Pick = OpHash(Sheet.Id + 7.7);
+	C *= 0.95 + 0.09 * Pick;
+	// Sun-bleached above, uneven all over.
+	float Broad = OpFbm(Uv * 0.8 + 3.0, Px * 0.8);
+	C = lerp(C, C * 1.12 + 0.02, saturate(Facing.z) * (0.4 + 0.6 * Broad)) * (0.93 + 0.14 * Broad);
+
+	// Streaks: thin along the flow (v), thrown back from the joints.
+	float Streak = OpNoise(float2(Uv.x * 21.0, Uv.y * 0.7 + 11.0)) * OpNoise(float2(Uv.x * 5.3, Uv.y * 0.35)) * 1.6;
+	float Run = smoothstep(0.55, 0.0, Sheet.In.y) * smoothstep(0.5, 0.9, OpNoise(float2(Uv.x * 34.0, Sheet.Id.y * 7.0)));
+	float Dirt = saturate(Mark.r * (0.35 + 1.1 * Streak + 0.35 * Broad) + 0.35 * Run * (0.3 + Mark.r));
+	C = lerp(C, float3(0.20, 0.155, 0.105), Dirt * 0.62);
+	float Soot = saturate(Mark.g * (0.75 + 0.6 * Streak));
+	C = lerp(C, float3(0.022, 0.020, 0.018), Soot * 0.86);
+	C *= 1 - 0.55 * Sheet.Joint;
+
+	// Bare metal where hands, boots and sand have been: by the joints and the rivets.
+	float Chip = OpFbm(Uv * 23.0 + Pick * 40, Px * 23.0);
+	float Edge = smoothstep(0.035, 0.0, Sheet.Near);
+	float Worn = smoothstep(0.70, 0.76, Chip * 0.75 + 0.18 * Edge + 0.22 * smoothstep(0.55, 0.8, OpNoise(Uv * 1.3 + 21)) * saturate(Mark.r)) * (1 - Soot);
+	Worn = max(Worn, 0.35 * Sheet.Rivet * step(0.75, OpHash(Sheet.Id * 3.3 + floor(Sheet.In * 26))));
+	Worn *= saturate(1.4 - Px * 60);
+
+	FOpSurface S = OpPlain(lerp(C, float3(0.36, 0.35, 0.33), Worn), 0.5);
+	S.Metal = Worn * 0.5;
+	S.Rough = saturate(lerp(0.50 + 0.12 * Broad + 0.28 * Dirt + 0.25 * Soot, 0.42, Worn));
+	S.Spec = 0.45;
+	S.AO = 1 - 0.35 * Sheet.Joint;
+	float E = max(0.0016, Px * 0.75);
+	S.Normal = OpBump(OpSkinHeight(Uv, Px), OpSkinHeight(Uv + float2(E, 0), Px), OpSkinHeight(Uv + float2(0, E), Px), E);
+	S.Normal = normalize(lerp(S.Normal, float3(0, 0, 1), saturate(Px * 26 - 0.4)));
+	return S;
+}
+
+// ---- Made hard things: paint or bare metal, plastic, rubber, glass. `Wear` lets the metal through
+// at scratches, `Grit` raises a floor's teeth.
+float OpHardHeight(float2 Uv, float Grit, float Px)
+{
+	float H = 0.0004 * OpFbm(Uv * 26.0, Px * 26.0);
+	if (Grit > 0)
+	{
+		// Raised bars in a basket weave, for boots to hold on.
+		float2 At = Uv / 0.052;
+		float2 I = floor(At), F = At - I - 0.5;
+		if (fmod(abs(I.x + I.y), 2) > 0.5) F = F.yx;
+		float Bar = smoothstep(0.17, 0.05, abs(F.x)) * smoothstep(0.47, 0.36, abs(F.y));
+		H += Grit * 0.0016 * Bar * saturate(1.3 - Px * 40);
+	}
+	return H;
+}
+
+FOpSurface OpHard(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Paint, float Metal, float Rough, float Wear, float Grit)
+{
+	float Px = OpPixel(Uvx, Uvy);
+	float Broad = OpFbm(Uv * 2.1 + 5.0, Px * 2.1);
+	float Fine = OpFbm(Uv * 31.0, Px * 31.0);
+	float3 C = Paint * (0.86 + 0.28 * Broad);
+	// Scratches along and across, and worn patches where they gather.
+	float Cut = 1 - smoothstep(0.0, 0.05 + Px * 2, abs(OpNoise(float2(Uv.x * 40, Uv.y * 3) + 3) - 0.5)) ;
+	Cut += 1 - smoothstep(0.0, 0.05 + Px * 2, abs(OpNoise(float2(Uv.x * 2.6, Uv.y * 47) + 9) - 0.5));
+	float Worn = saturate(Wear * (smoothstep(0.60, 0.74, Broad * 0.5 + Fine * 0.6) + 0.5 * Cut * smoothstep(0.4, 0.7, Broad))) * saturate(1.5 - Px * 24);
+	C = lerp(C, float3(0.50, 0.50, 0.49), Worn);
+	float Dirt = saturate(Mark.r * (0.45 + 0.9 * Broad));
+	C = lerp(C, float3(0.23, 0.18, 0.125), Dirt * 0.55);
+	C = lerp(C, float3(0.02, 0.018, 0.016), saturate(Mark.g) * 0.85);
+	FOpSurface S = OpPlain(C, saturate(lerp(Rough, 0.36, Worn) + 0.16 * (Fine - 0.5) + 0.3 * Dirt));
+	S.Metal = max(Metal * (1 - 0.7 * Dirt), Worn);
+	S.AO = Mark.a;
+	float E = max(0.0012, Px * 0.75);
+	S.Normal = OpBump(OpHardHeight(Uv, Grit, Px), OpHardHeight(Uv + float2(E, 0), Grit, Px), OpHardHeight(Uv + float2(0, E), Grit, Px), E);
+	S.Normal = normalize(lerp(S.Normal, float3(0, 0, 1), saturate(Px * 30 - 0.5)));
+	return S;
+}
+
+// ---- Cloth: canvas, nylon webbing, the hold's quilts. `Weave` threads to the metre; `Quilt` the side
+// of its sewn squares (0: none).
+float OpClothHeight(float2 Uv, float Weave, float Quilt, float Px)
+{
+	float2 T = Uv * Weave;
+	float Over = fmod(abs(floor(T.x) + floor(T.y)), 2);
+	float2 F = abs(frac(T) - 0.5);
+	float H = (Over > 0.5 ? 0.5 - F.x : 0.5 - F.y) / Weave * 0.7 * saturate(1.2 - Px * Weave * 1.5);
+	H += 0.004 * OpNoise(Uv * 6.0) + 0.0015 * OpNoise(Uv * 23.0);
+	if (Quilt > 0)
+	{
+		float2 Q = abs(frac(Uv / Quilt) - 0.5) * 2;
+		H += 0.012 * sqrt(saturate((1 - pow(Q.x, 6)) * (1 - pow(Q.y, 6)))) * saturate(1.4 - Px * 12);
+	}
+	return H;
+}
+
+FOpSurface OpCloth(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Dye, float Weave, float Quilt, float Shine)
+{
+	float Px = OpPixel(Uvx, Uvy);
+	float Broad = OpFbm(Uv * 3.0 + 2.0, Px * 3.0);
+	float2 T = Uv * Weave;
+	float Thread = lerp(0.82 + 0.36 * OpHash(floor(T)), 1.0, saturate(Px * Weave * 1.4));
+	float3 C = Dye * Thread * (0.80 + 0.4 * Broad);
+	float Dirt = saturate(Mark.r * (0.4 + 0.9 * Broad));
+	C = lerp(C, float3(0.25, 0.20, 0.14), Dirt * 0.5);
+	float Sewn = 0;
+	if (Quilt > 0)
+	{
+		float2 Q = min(frac(Uv / Quilt), 1 - frac(Uv / Quilt)) * Quilt;
+		Sewn = max(OpLine(Q.x, 0.004, Px), OpLine(Q.y, 0.004, Px));
+		C *= 1 - 0.45 * Sewn;
+	}
+	FOpSurface S = OpPlain(C, 0.86 - Shine * 0.35);
+	S.Spec = 0.28 + 0.2 * Shine;
+	S.AO = Mark.a * (1 - 0.4 * Sewn);
+	float E = max(0.0014, Px * 0.75);
+	S.Normal = OpBump(OpClothHeight(Uv, Weave, Quilt, Px), OpClothHeight(Uv + float2(E, 0), Weave, Quilt, Px), OpClothHeight(Uv + float2(0, E), Weave, Quilt, Px), E);
+	S.Normal = normalize(lerp(S.Normal, float3(0, 0, 1), saturate(Px * 20 - 0.5)));
+	return S;
+}
+
+// ---- The strip: swept hard ground with the wheels' marks, the sand it was cleared from.
+FOpSurface OpGround(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Sand, float3 Hard, float Packed)
+{
+	float Px = OpPixel(Uvx, Uvy);
+	float Broad = OpFbm(Uv * 0.13, Px * 0.13), Mid = OpFbm(Uv * 1.4, Px * 1.4), Fine = OpFbm(Uv * 17.0, Px * 17.0);
+	float Drift = saturate(Mark.r + smoothstep(0.52, 0.72, Broad * 0.65 + Mid * 0.4));
+	float Lay = lerp(1.0, Drift, Packed);
+	float3 C = lerp(Hard, Sand, Lay) * (0.78 + 0.28 * Mid + 0.16 * Broad);
+	C *= 0.88 + 0.24 * Fine;
+	if (Packed > 0)
+	{
+		// The wheels' two tracks, black where they land and brake.
+		float Track = max(OpLine(abs(abs(Uv.x) - 2.15), 0.36, max(Px, 0.12)), 0.6 * OpLine(abs(Uv.x), 0.25, max(Px, 0.12)));
+		C *= 1 - 0.5 * Track * smoothstep(0.35, 0.7, OpNoise(float2(Uv.x * 9.0, Uv.y * 0.045))) * (1 - 0.7 * Lay);
+		float Crack = 1 - smoothstep(0.0, 0.03 + Px, abs(OpFbm(Uv * 0.55 + 31.0, Px * 0.55) - 0.5));
+		C *= 1 - 0.28 * Crack * (1 - Lay);
+	}
+	// Pebbles.
+	float2 G = floor(Uv * 7.0), F = Uv * 7.0 - G - 0.5 - 0.5 * (float2(OpHash(G), OpHash(G + 9)) - 0.5);
+	float Stone = step(0.80, OpHash(G + 3)) * smoothstep(0.17, 0.12, length(F)) * saturate(1.3 - Px * 16);
+	C = lerp(C, C * 0.62 + 0.03, Stone);
+	FOpSurface S = OpPlain(C, 0.93);
+	S.Spec = 0.2;
+	float E = max(0.012, Px);
+#define OP_GROUND(P) (0.05 * OpFbm((P) * 1.4, Px * 1.4) + 0.006 * OpFbm((P) * 17.0, Px * 17.0) + 0.010 * Lay * sin((P).y * 34 + 5 * OpNoise((P) * 1.1)) * 0.3)
+	float H = OP_GROUND(Uv);
+	S.Normal = OpBump(H, OP_GROUND(Uv + float2(E, 0)), OP_GROUND(Uv + float2(0, E)), E);
+	S.Normal = normalize(lerp(S.Normal, float3(0, 0, 1), saturate(Px * 2.5 - 0.3)));
+	return S;
+}
+
+// ---- The canopy. Its places: 0 to 1 across the span and along the chord. The cells' seams, the ripstop's
+// little squares, the folds the air shakes along it; the sun comes through.
+FOpSurface OpCanopy(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Dye, float3 Second, float Time, float Flutter, float Crumple)
+{
+	float2 M = float2(Uv.x * 7.4, frac(Uv.y * 0.5) * 2 * 2.7);
+	float Px = max(length(Uvx) * 7.4, length(Uvy) * 2.7);
+	float3 C = lerp(Dye, Second, smoothstep(0.4, 0.6, Mark.b));
+	float2 Rip = abs(frac(M / 0.006) - 0.5) * 0.006;
+	C *= 1 - 0.18 * max(OpLine(0.003 - Rip.x, 0.0004, Px), OpLine(0.003 - Rip.y, 0.0004, Px));
+	C *= 0.90 + 0.2 * OpFbm(M * 0.9, Px * 0.9);
+	C *= lerp(0.55, 1.0, Mark.a);
+	// Folds running along the chord, gathered at the seams and shaken.
+	float Loose = Mark.g * (0.5 + 0.5 * Flutter) + 1.5 * Crumple;
+	float2 W = float2(M.x * 5.2, M.y * 0.8 - Time * (0.9 + 1.6 * Flutter));
+	float E = 0.02;
+#define OP_FOLD(P) (OpNoise(P) * 0.65 + OpNoise((P) * 2.3 + 7.1) * 0.35)
+	float H = OP_FOLD(W);
+	float2 Slope = float2(OP_FOLD(W + float2(E * 5.2, 0)) - H, OP_FOLD(W + float2(0, E * 0.8)) - H) / E;
+	FOpSurface S = OpPlain(C, 0.55);
+	S.Normal = normalize(float3(-Slope * 0.045 * Loose, 1));
+	S.Spec = 0.35;
+	S.AO = lerp(0.7, 1.0, Mark.a);
+	S.Through = C * (0.75 + 0.35 * H) * lerp(0.35, 1.0, Mark.a);
+	return S;
+}
+
+// What bends it (cm, in its own space: x ahead, y right, z up).
+float3 OpCanopyBend(float3 P, float4 Mark, float Time, float Flutter, float BrakeL, float BrakeR, float Crumple)
+{
+	float Right = smoothstep(-40, 330, P.y), Left = smoothstep(40, -330, P.y);
+	float Pull = Mark.r * Mark.r * (BrakeR * Right + BrakeL * Left);
+	float3 D = float3(Pull * 16, 0, -Pull * 62);
+	float Wave = sin(P.x * 0.050 + P.y * 0.021 + Time * 17.0) + 0.6 * sin(P.x * 0.083 - P.y * 0.034 + Time * 26.0);
+	D.z += Wave * Mark.g * Flutter * 1.9;
+	D.x += sin(P.y * 0.045 + Time * 12.0) * Mark.g * Flutter * 0.9;
+	// Folding up: heaps and hollows of its own, kept as it sinks.
+	float3 N = float3(OpNoise(P.xy * 0.017 + 3), OpNoise(P.yx * 0.021 + 11), OpNoise(P.xy * 0.026 + 29)) - 0.5;
+	D += Crumple * N * float3(95, 60, 120);
+	D.z += Crumple * 14 * sin(P.y * 0.055 + P.x * 0.02);
+	return D;
+}
+
+// ---- The closing circle's wall: a thin blue veil, bright at its foot and where it meets anything,
+// faint bands climbing it. `Up` 0 to 1; `Meets` 0 to 1 near what stands in it.
+float4 OpZone(float2 Uv, float Round, float High, float Foot, float Time, float Meets, float Far, float3 Hue)
+{
+	float2 M = float2(Uv.x * Round, max(0, Uv.y * High - Foot));
+	float Fade = pow(saturate(1 - Uv.y), 1.6);
+	float Band = smoothstep(0.80, 1.0, sin((M.y - Time * 1.5 + 0.45 * sin(M.x * 0.11 + Time * 0.3)) * 1.15) * 0.5 + 0.5);
+	float Post = smoothstep(0.94, 1.0, abs(frac(M.x / 6.0) - 0.5) * 2);
+	float Mist = OpNoise(float2(M.x * 0.16 + Time * 0.12, M.y * 0.10 - Time * 0.35)) * 0.6 + OpNoise(float2(M.x * 0.5 - Time * 0.2, M.y * 0.3 - Time * 0.6)) * 0.4;
+	float Low = exp(-M.y * 0.55);
+	float A = Fade * (0.10 + 0.16 * Mist + 0.13 * Band * (0.4 + Mist) + 0.10 * Post) + 0.42 * Low + 0.75 * Meets * Meets;
+	// Seen thinner as one comes right up to it: through it one still has to see.
+	A *= lerp(0.35, 1.0, smoothstep(100, 1500, Far));
+	float3 C = Hue * (0.65 + 0.8 * Band * Fade + 1.7 * Low + 2.4 * Meets * Meets + 0.4 * Mist);
+	return float4(C, saturate(A));
+}
