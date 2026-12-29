@@ -316,7 +316,9 @@ TArray<FVector> AWowStoryGameMode::SpotsAround(const FVector& At, double Near, d
 		const double Dist = FMath::Lerp(Near, Far, FMath::FRand()) * 100.0;
 		FVector P = At + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.0);
 		FHitResult Ground;
-		if (GetWorld()->LineTraceSingleByObjectType(Ground, P + FVector(0.0, 0.0, 3000.0), P - FVector(0.0, 0.0, 3000.0),
+		// (As far up and down as a steep hill goes on the way there.)
+		const FVector Up(0.0, 0.0, FMath::Max(3000.0, Dist));
+		if (GetWorld()->LineTraceSingleByObjectType(Ground, P + Up, P - Up,
 				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
 		{
 			P = Ground.ImpactPoint;

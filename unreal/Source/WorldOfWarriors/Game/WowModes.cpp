@@ -48,6 +48,15 @@ namespace
 		}
 		return 0.0;
 	}
+
+	// A rules' place on the ground there: on a hill each place has its own height (`FloorZ`: a map's that
+	// lists no streets).
+	FVector OnGround(const UWorld* World, const Wow::Vec2& P, double FloorZ)
+	{
+		const FVector At = WowConvert::GroundToUnreal(P, FloorZ);
+		const AWowPlayArea* Place = AWowPlayArea::In(World);
+		return Place ? FVector(At.X, At.Y, Place->GroundAt(FVector2D(At), FloorZ)) : At;
+	}
 }
 
 // ---- Combat operation ----------------------------------------------------------------------
@@ -154,7 +163,7 @@ TArray<FVector> AWowCombatOpGameMode::FindSpots(uint64 Seed) const
 	{
 		const FVector2D Flat(R.Range(FightArea.Min.X, FightArea.Max.X), R.Range(FightArea.Min.Y, FightArea.Max.Y));
 		FNavLocation On;
-		if (!Nav->ProjectPointToNavigation(FVector(Flat, AreaGround + 100.0), On, FVector(600.0, 600.0, 1500.0)))
+		if (!Nav->ProjectPointToNavigation(OnGround(GetWorld(), WowConvert::GroundToRules(FVector(Flat, 0.0)), AreaGround) + FVector(0.0, 0.0, 100.0), On, FVector(600.0, 600.0, 1500.0)))
 		{
 			continue;
 		}
@@ -206,7 +215,10 @@ AWowPlane* AWowCombatOpGameMode::PlaneOfRound()
 	PlaneRound = Round;
 	InFile = 0;
 	AboardFor = 0.0;
+	// (Over hills it keeps its height off the highest of them.)
+	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
 	AreaGround = GroundHeight(GetWorld());
+	AreaGround = Place ? Place->GroundForPlane(FightArea, AreaGround) : AreaGround;
 	const uint64 Seed = static_cast<uint64>(Round) * 15485863u + 3u;
 	const Wow::Drop::Flight F = Wow::Drop::Flight::For(WowConvert::AreaToRules<Wow::Rect>(FightArea), AreaGround / 100.0, Seed);
 	// The strip lies out behind where the plane will come from, a little across its line.
@@ -363,7 +375,7 @@ bool AWowCombatOpGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	Out = WowConvert::GroundToUnreal(Spot, Body->GetActorLocation().Z);
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	FNavLocation On;
-	if (Nav && Nav->ProjectPointToNavigation(FVector(Out.X, Out.Y, AreaGround + 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
+	if (Nav && Nav->ProjectPointToNavigation(OnGround(GetWorld(), WowConvert::GroundToRules(Out), AreaGround) + FVector(0.0, 0.0, 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
 	{
 		Out = On.Location;
 	}

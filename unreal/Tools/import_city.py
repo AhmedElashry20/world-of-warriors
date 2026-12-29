@@ -24,6 +24,8 @@ import import_look  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
 import import_town_desert  # noqa: E402
+import relief  # noqa: E402
+import relief_materials  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 # How far round Al-Dirah's middle its scanned desert keeps clear of boulders (metres).
@@ -49,9 +51,9 @@ def spawn(cls, where=None, turn=None, label="", folder="Light"):
     return a
 
 
-def desert(ground):
+def desert(ground, low=0.0):
     """The plain past the map's edge, out to the horizon: a little lower than the streets' own ground."""
-    a = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, -60), label="Plain")
+    a = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, low * 100.0 - 60), label="Plain")
     c = a.static_mesh_component
     c.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"))
     c.set_material(0, ground)
@@ -168,10 +170,11 @@ def play(world, city, box):
     """The match's own things: its ground, landmark, street points and loot places (AWowPlayArea), and the starts."""
     nav = unreal.NavigationSystemV1
     x, z = city["landmark"]["at"]
-    near = [at(*p) for p in city["streets"] if inside(box, p[0], p[2])]
+    name = city["name"]
+    near = [at(*p) for p in relief.on_ground(name, city["streets"]) if inside(box, p[0], p[2])]
     spots = [q for q in (clear(world, p) for p in near) if q]
     say("%d of %d street points are clear to stand on" % (len(spots), len(near)))
-    aim = at(x, 0.2, z)
+    aim = at(x, relief.height_at(name, x, z) + 0.2, z)
     spots.sort(key=lambda q: math.hypot(q.x - aim.x, q.y - aim.y))
     if not spots:
         return unreal.log_error("[city] nowhere to stand: no starts placed")
@@ -202,7 +205,7 @@ def play(world, city, box):
                 s = spawn(unreal.PlayerStart, p, unreal.Rotator(0, 0, turn.yaw), "Start_%d_%d" % (team, i), "Starts")
                 s.set_editor_property("player_start_tag", "Team%d" % team)
             say("team %d: %d starts, %.0f m on foot from the landmark" % (team, len(side), mean[team]))
-    loot = [at(*p) for p in city["loot"] if inside(box, p[0], p[2])]
+    loot = [at(p[0], p[1] + relief.floor_at(name, p[0], p[2]), p[2]) for p in city["loot"] if inside(box, p[0], p[2])]
     corners = open_to[::max(1, len(open_to) // 200)]
     a = spawn(unreal.WowPlayArea, at(box[0], 0.0, box[1]), label="PlayArea", folder="Play")
     foot = unreal.Vector(0, 0, 100)
@@ -220,6 +223,7 @@ def main(name, opts):
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
+    city["name"] = name
     if name == "town":
         import_town_desert.widen(city)
     box = ground_of(city)
@@ -252,6 +256,10 @@ def main(name, opts):
         levels.new_level(level)
     if not only_scene:
         say("%d of %d far blocks stood in water" % dry_land.main(export, city))
+        hills = relief.prepare(name)
+        if hills:
+            say(hills)
+            looks = looks + relief_materials.make(looks[0])
     proxy = [i for i, m in enumerate(city["materials"]) if m["params"].get("proxy", 0) > 0.5]
     far = [i for i, m in enumerate(city["materials"]) if (m["kind"].startswith("skyline") or m["kind"] == "ground") and i not in proxy]
     said = "the streets left as they are" if only_scene else unreal.WowCityLibrary.import_city(export, folder + "/Meshes", looks, far, proxy, cx, cz, radius)
@@ -262,6 +270,7 @@ def main(name, opts):
     if not only_scene:
         import_fronts.main(name)
         import_palms.main(name)
+        say("%d boulders, bushes and tufts of dry grass on the hill" % relief_materials.scatter(name, export))
     import_night.main(name)
     import_look.main(name, only_scene)
     if name == "town":
@@ -269,15 +278,16 @@ def main(name, opts):
             import_town_desert.main(city)
         desert(unreal.load_asset("%s/Materials/MI_%02d_terrain" % (folder, len(city["materials"]) - 1)))
     else:
-        desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
+        desert(unreal.load_asset(folder + "/Materials/MI_00_ground"), relief.span(name)[2])
     # (Saved and read again: a level just made keeps no navigation until it has been.)
     levels.save_current_level()
     if name == "riyadh" and not only_scene:
         import_desert.main(name, cx, cz, DESERT_CLEAR)
     levels.load_level(level)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    bounds = spawn(unreal.NavMeshBoundsVolume, at(cx, 4.0, cz), label="Walkable", folder="Play")
-    bounds.set_actor_scale3d(unreal.Vector(box[3], box[2], 12))
+    low, high = relief.span(name)
+    bounds = spawn(unreal.NavMeshBoundsVolume, at(cx, (low + high) / 2 + 4.0, cz), label="Walkable", folder="Play")
+    bounds.set_actor_scale3d(unreal.Vector(box[3], box[2], 12 + (high - low) / 2))
     nav = unreal.NavigationSystemV1.get_navigation_system(world)
     nav.on_navigation_bounds_updated(bounds)
     unreal.WowCityLibrary.settle()

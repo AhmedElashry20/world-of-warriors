@@ -27,6 +27,7 @@
 #include "StaticMeshCompiler.h"
 #include "WowFacades.h"
 #include "WowFronts.h"
+#include "WowRelief.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowCity, Log, All);
 
@@ -70,7 +71,56 @@ namespace
 		TArray<FVector2f> Uv3, Uv4;    // (walls only: what WowFacades writes)
 		TArray<FColor> C;
 		TArray<int32> I;
+		TArray<float> Lift;           // how far up the slope each corner stands (none: the district lies flat)
 	};
+
+	// Where the shaders find a corner's Lift (Tools/city_materials.py LIFT_UV). Nanite keeps four channels, and the
+	// walls and their openings need all four for what WowFacades writes: theirs is in a number they have (StandUp).
+	constexpr int32 LiftUv = 2;
+	constexpr float LiftMark = -4096.f;   // (no texture's own place)
+
+	// The walls are told what they are part of (WowFacades.h) as they stand on the flat district; then they go up again.
+	void LayFlat(FSection& S)
+	{
+		if (S.Lift.IsEmpty())
+		{
+			return;
+		}
+		// (Stamping gives each face corners of its own.)
+		TArray<float> Lift;
+		Lift.Reserve(S.I.Num());
+		for (const int32 J : S.I)
+		{
+			Lift.Add(S.Lift[J]);
+		}
+		for (int32 K = 0; K < S.V.Num(); ++K)
+		{
+			S.V[K].Y -= S.Lift[K];
+		}
+		S.Lift = MoveTemp(Lift);
+	}
+
+	// Below zero, where no wall's or window's own number is, the lift is kept too (Shaders/WowRelief.ush WowWallLift,
+	// WowOpeningLift): a wall gives the far end of its house for it, a window most of its own number.
+	void StandUp(FSection& S, bool bOpenings)
+	{
+		if (S.Lift.Num() != S.V.Num() || S.Uv4.Num() != S.V.Num())
+		{
+			return;
+		}
+		for (int32 K = 0; K < S.V.Num(); ++K)
+		{
+			S.V[K].Y += S.Lift[K];
+			if (!bOpenings)
+			{
+				S.Uv4[K].Y = -1.f - S.Lift[K];
+				continue;
+			}
+			const int32 Own = FMath::RoundToInt32(S.Uv3[K].Y);
+			S.Uv3[K].X += Own >= 1024 ? 2048.f : 0.f;
+			S.Uv3[K].Y = -1.f - static_cast<float>(FMath::RoundToInt32(S.Lift[K] * 8.f) * 16 + (Own & 15));
+		}
+	}
 
 	FSection ReadSection(FBin& Bin, const FJsonObject& J)
 	{
@@ -146,7 +196,9 @@ namespace
 		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
 		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
 		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
-		Uvs.SetNumChannels(Sections.ContainsByPredicate([](const FSection& S) { return S.Uv4.Num() > 0; }) ? 4 : 2);
+		const bool bLifted = Sections.ContainsByPredicate([](const FSection& S) { return S.Lift.Num() > 0; });
+		const bool bWalls = Sections.ContainsByPredicate([](const FSection& S) { return S.Uv4.Num() > 0; });
+		Uvs.SetNumChannels(bWalls ? 4 : bLifted ? LiftUv + 1 : 2);
 		int32 Triangles = 0;
 		bool bTranslucent = false;
 		for (const FSection& S : Sections)
@@ -176,6 +228,10 @@ namespace
 				{
 					Uvs.Set(C, 2, S.Uv3[K]);
 					Uvs.Set(C, 3, S.Uv4[K]);
+				}
+				else if (bLifted)
+				{
+					Uvs.Set(C, LiftUv, FVector2f(S.Lift.IsValidIndex(K) ? S.Lift[K] : 0.f, LiftMark));
 				}
 				// (The build writes them as sRGB: undone here, so the shader reads the bytes as they were.)
 				Col[C] = FVector4f(FLinearColor(S.C[K]));
@@ -284,6 +340,10 @@ namespace
 						To.Uv.Add(S.Uv[J]);
 						To.Uv2.Add(S.Uv2[J]);
 						To.C.Add(S.C[J]);
+						if (S.Lift.Num())
+						{
+							To.Lift.Add(S.Lift[J]);
+						}
 					}
 					To.I.Add(There);
 				}
@@ -352,7 +412,40 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		return (Mid - FVector2f(X, Z)).Size() - Reach <= Radius;
 	};
 
+	// The slope the district stands on (WowRelief.h), if it has one.
+	FWowRelief Relief;
+	const bool bRelief = Relief.Load(Folder);
+	TArray<EWowLies> Lies;
+	for (const FString& How : Relief.LiesOf)
+	{
+		Lies.Add(How == TEXT("ground") ? EWowLies::Ground : How == TEXT("walls") ? EWowLies::Walls : How == TEXT("water") ? EWowLies::Water : How == TEXT("far") ? EWowLies::Far : EWowLies::Fronts);
+	}
+	const auto Raised = [&](FSection& S, const FVector3f& Origin, FWowRelief::FTouches Where)
+	{
+		if (bRelief && Lies.IsValidIndex(S.Material))
+		{
+			Relief.Raise({S.V, S.N, {&S.Uv, &S.Uv2}, S.C, S.I, S.Lift}, Origin, Lies[S.Material], Where);
+		}
+	};
+	const auto Whole = [](const FVector3f&, const FVector3f&, const FVector3f&) { return true; };
+
 	// The props' places first: a prop nobody sees here needs no mesh.
+	TMap<FString, FBox3f> Sizes;
+	for (const TSharedPtr<FJsonValue>& V : City->GetArrayField(TEXT("meshes")))
+	{
+		const TSharedPtr<FJsonObject> O = V->AsObject();
+		if (bRelief && !O->HasField(TEXT("origin")))
+		{
+			FBox3f& B = Sizes.Add(O->GetStringField(TEXT("name")), FBox3f(ForceInit));
+			for (const TSharedPtr<FJsonValue>& S : O->GetArrayField(TEXT("sections")))
+			{
+				for (const FVector3f& P : Bin.Read<FVector3f>(static_cast<int64>(S->AsObject()->GetNumberField(TEXT("at"))), static_cast<int64>(S->AsObject()->GetNumberField(TEXT("vertices")))))
+				{
+					B += P;
+				}
+			}
+		}
+	}
 	TMap<FString, TArray<float>> Places;
 	for (const TSharedPtr<FJsonValue>& V : City->GetArrayField(TEXT("instances")))
 	{
@@ -364,6 +457,11 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 			if (Near(All[K + 9], All[K + 11]))
 			{
 				Kept.Append(&All[K], 20);
+				const FBox3f* B = Sizes.Find(O->GetStringField(TEXT("mesh")));
+				if (B && !Relief.RaisePlace(&Kept[Kept.Num() - 20], B->Min, B->Max))
+				{
+					Kept.SetNum(Kept.Num() - 20);
+				}
 			}
 		}
 		if (Kept.Num())
@@ -405,13 +503,40 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 					{
 						for (TPair<int32, FWowCorners>& Part : Fronts.Cut({MoveTemp(Read.V), MoveTemp(Read.N), MoveTemp(Read.Uv), MoveTemp(Read.Uv2), MoveTemp(Read.C), MoveTemp(Read.I)}, At, Mat))
 						{
-							Squares.Add(SectionOf(Part.Key, MoveTemp(Part.Value)), At, Touches);
+							FSection Left = SectionOf(Part.Key, MoveTemp(Part.Value));
+							Raised(Left, At, Touches);
+							Squares.Add(Left, At, Touches);
 						}
 					}
 					else
 					{
+						Raised(Read, At, Touches);
 						Squares.Add(Read, At, Touches);
 					}
+				}
+				continue;
+			}
+			if (bRelief && Lies.IsValidIndex(Mat) && Lies[Mat] == EWowLies::Ground && Materials.IsValidIndex(Mat) && Materials[Mat])
+			{
+				// The ground in many small pieces near by, in one beyond.
+				FSection Read = ReadSection(Bin, *O->GetArrayField(TEXT("sections"))[0]->AsObject());
+				Raised(Read, At, Whole);
+				const auto Close = [&](const FVector3f& A, const FVector3f& B, const FVector3f& C) { return FVector2f((A.X + B.X + C.X) / 3.f - X, (A.Z + B.Z + C.Z) / 3.f - Z).Size() <= Radius + 60.f; };
+				Squares.Add(Read, At, Close);
+				TArray<int32> Outer;
+				for (int32 K = 0; K + 2 < Read.I.Num(); K += 3)
+				{
+					if (!Close(Read.V[Read.I[K]] + At, Read.V[Read.I[K + 1]] + At, Read.V[Read.I[K + 2]] + At))
+					{
+						Outer.Append(&Read.I[K], 3);
+					}
+				}
+				Read.I = MoveTemp(Outer);
+				UStaticMesh* M = Read.I.Num() ? NewMesh(Package, Name.Replace(TEXT("-"), TEXT("m")) + TEXT("_far")) : nullptr;
+				if (M && Fill(M, {Read}, Materials, false))
+				{
+					Built.Add(M);
+					Cells.Emplace(M, FVector(Place(At)));
 				}
 				continue;
 			}
@@ -427,6 +552,10 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 			if (Beyond.Contains(Read.Material))
 			{
 				LeaveOutside(Read, At, FVector2f(X, Z), Radius);
+			}
+			if (bCell)
+			{
+				Raised(Read, At, Whole);
 			}
 		}
 		UStaticMesh* M = NewMesh(Package, Name.Replace(TEXT("-"), TEXT("m")));
@@ -447,7 +576,9 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 
 	for (TPair<int32, FWowCorners>& W : Fronts.Walls)
 	{
-		Squares.Add(SectionOf(W.Key, MoveTemp(W.Value)), FVector3f::ZeroVector, Touches);
+		FSection Wall = SectionOf(W.Key, MoveTemp(W.Value));
+		Raised(Wall, FVector3f::ZeroVector, Touches);
+		Squares.Add(Wall, FVector3f::ZeroVector, Touches);
 	}
 
 	// (Each wall told what it is part of, for its shader: WowFacades.h.)
@@ -461,11 +592,20 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 			if (Kind == TEXT("building") || Kind == TEXT("openings"))
 			{
 				FSection& S = One.Value;
+				LayFlat(S);
 				(Kind == TEXT("building") ? Walls : Openings).Add({FSquares::Middle(One.Key.Key), &S.V, &S.N, &S.Uv, &S.Uv2, &S.Uv3, &S.Uv4, &S.C, &S.I});
 			}
 		}
 		Plan.Stamp(Walls, City->GetStringField(TEXT("style")));
 		Plan.StampOpenings(Openings, City->GetStringField(TEXT("style")));
+		for (auto& One : Squares.Made)
+		{
+			const FString Kind = Kinds.IsValidIndex(One.Key.Value) ? Kinds[One.Key.Value]->AsObject()->GetStringField(TEXT("kind")) : FString();
+			if (Kind == TEXT("building") || Kind == TEXT("openings"))
+			{
+				StandUp(One.Value, Kind == TEXT("openings"));
+			}
+		}
 		FString Tops;
 		for (const FWowPlan::FBuilding& B : Plan.Buildings)
 		{
@@ -473,6 +613,26 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		}
 		// (How high each building's walls came out, in the plan's order: what stands on the roofs needs it.)
 		FFileHelper::SaveStringToFile(Tops + TEXT("]"), *(Folder / TEXT("tops.json")));
+	}
+
+	// What the slope needed built, in materials that come after the district's own (Tools/relief.py).
+	for (FWowRelief::FBuilt& B : Relief.Built)
+	{
+		FSection S;
+		S.Material = Materials.IndexOfByPredicate([&B](const UMaterialInterface* M) { return M && M->GetName() == B.Material; });
+		if (S.Material == INDEX_NONE)
+		{
+			UE_LOG(LogWowCity, Warning, TEXT("No material %s for what was built on the slope"), *B.Material);
+			continue;
+		}
+		S.V = MoveTemp(B.V);
+		S.N = MoveTemp(B.N);
+		S.Uv = MoveTemp(B.Uv);
+		S.Uv2 = MoveTemp(B.Uv2);
+		S.C = MoveTemp(B.C);
+		S.I = MoveTemp(B.I);
+		S.Lift.SetNumZeroed(S.V.Num());
+		Squares.Add(S, FVector3f::ZeroVector, Whole);
 	}
 
 	for (const auto& One : Squares.Made)
@@ -488,8 +648,36 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 
 	// What stops bodies and bullets: the test bed's own boxes (one unseen cube, many places) and faces.
 	const TSharedPtr<FJsonObject> Hard = City->GetObjectField(TEXT("colliders"));
-	const TArray<float> Boxes = Bin.Read<float>(static_cast<int64>(Hard->GetNumberField(TEXT("boxes_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("boxes"))) * 12);
-	const TArray<FVector3f> Faces = Bin.Read<FVector3f>(static_cast<int64>(Hard->GetNumberField(TEXT("tris_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("tris"))) * 3);
+	TArray<float> Boxes = Bin.Read<float>(static_cast<int64>(Hard->GetNumberField(TEXT("boxes_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("boxes"))) * 12);
+	TArray<FVector3f> Faces = Bin.Read<FVector3f>(static_cast<int64>(Hard->GetNumberField(TEXT("tris_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("tris"))) * 3);
+	if (bRelief)
+	{
+		TArray<FVector3f> Here;
+		for (int32 K = 0; K + 2 < Faces.Num(); K += 3)
+		{
+			if (Touches(Faces[K], Faces[K + 1], Faces[K + 2]))
+			{
+				Here.Append(&Faces[K], 3);
+			}
+		}
+		Faces = MoveTemp(Here);
+		Relief.RaiseFaces(Faces);
+		Relief.GroundFaces(X, Z, Radius, Faces);
+		Faces.Append(Relief.BuiltFaces);
+		TArray<float> Stand;
+		for (int32 K = 0; K + 12 <= Boxes.Num(); K += 12)
+		{
+			if (Near(Boxes[K + 9], Boxes[K + 11]) || FMath::Max(FMath::Abs(Boxes[K]), FMath::Abs(Boxes[K + 8])) > 100.f)
+			{
+				Stand.Append(&Boxes[K], 12);
+				if (!Relief.RaiseBox(&Stand[Stand.Num() - 12]))
+				{
+					Stand.SetNum(Stand.Num() - 12);
+				}
+			}
+		}
+		Boxes = MoveTemp(Stand);
+	}
 	FSection Solid;
 	for (int32 K = 0; K + 2 < Faces.Num(); K += 3)
 	{

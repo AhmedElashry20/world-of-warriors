@@ -1,0 +1,130 @@
+// A district on its hills (Tools/relief.py, WowRelief.cpp): the shaders of the flat district go on working in the
+// flat district (WowFlat), the ground turns with the slope and is earth and rock where nobody paved it (WowOnSlope),
+// and the stone that the slope needed built (WowHillStone).
+#pragma once
+#include "/Project/WowCity.ush"
+
+// A corner's lift is kept with its texture places (WowCityLibrary.cpp LiftUv); no mark, no lift.
+bool WowLifted(float2 L) { return abs(L.y + 4096.0) < 0.5; }
+float3 WowFlat(float3 Pu, float2 L) { return Pu - float3(0, 0, WowLifted(L) ? L.x * 100.0 : 0.0); }
+
+// The walls and the openings keep it in a number of their own (WowCityLibrary.cpp StandUp), below zero: taken out
+// of there, and the number put back as near as it can be.
+void WowWallLift(inout float3 Pu, float2 Uv, inout float2 Ends)
+{
+	if (Ends.y < -0.5)
+	{
+		Pu.z += (Ends.y + 1.0) * 100.0;
+		Ends.y = max(Uv.y, Ends.x);
+	}
+}
+
+void WowOpeningLift(inout float3 Pu, inout float3 Eye, inout float2 Own)
+{
+	if (Own.y < -0.5)
+	{
+		float Kept = floor(-Own.y - 1.0 + 0.5), Lift = floor(Kept / 16.0), Which = Kept - Lift * 16.0;
+		Pu.z -= Lift * 12.5;
+		Eye.z -= Lift * 12.5;
+		bool bStands = fmod(floor(Own.x / 2048.0 + 0.0001), 2.0) > 0.5;
+		Own = float2(Own.x - (bStands ? 2048.0 : 0.0), Which * 61.0 + (bStands ? 1024.0 : 0.0));
+	}
+}
+
+// Stone of one kind on a face that looks any way: across along the wall, down its height.
+void WowHillFrame(float3 N, float Round, out float3 T, out float3 B)
+{
+	if (abs(N.y) > 0.75 || Round > 0.5)
+	{
+		WowFrame(N, T, B);
+		return;
+	}
+	T = normalize(float3(N.z, 0, -N.x));
+	B = normalize(cross(N, T));
+	B *= B.y > 0.0 ? -1.0 : 1.0;
+}
+
+// The ground: `S` as it is on the flat, `Nu` the slope's own normal, `Wild` how little of it was ever paved.
+FWowSurface WowOnSlope(FWowSurface S, float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float2 L, float Wild, float3 Eye,
+	Texture2D Earth, Texture2D EarthN, Texture2D Rock, Texture2D RockN, Texture2D NoiseT)
+{
+	if (!WowLifted(L))
+	{
+		return S;
+	}
+	float3 P = WowPoint(Pu + float3(0, 0, L.x * 100.0)), N = normalize(WowDir(Nu));
+	float3 Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float N1 = NoiseT.SampleLevel(WOW_WRAP, P.xz / 11.0, 0).r, N2 = NoiseT.SampleLevel(WOW_WRAP, P.xz / 2.3 + 0.37, 0).r, N3 = NoiseT.SampleLevel(WOW_WRAP, P.xz / 47.0 + 0.61, 0).r;
+	float Steep = 1.0 - N.y;
+	float Bare = smoothstep(0.42, 0.58, Wild * 1.35 + (N1 - 0.5) * 0.8 + (N2 - 0.5) * 0.35 - 0.12) * step(0.004, Wild);
+	float3 Up = WowDir(S.Normal);
+	float2 Slope = Up.xz / max(Up.y, 0.2);
+	if (Bare > 0.0)
+	{
+		// Pale limestone earth, trodden here and grown over there, stones lying in it.
+		float2 E1 = P.xz / 2.7, E2 = WowTurn(P.xz) / 4.3;
+		float3 Soil = lerp(Earth.SampleGrad(WOW_WRAP, E1, Dx.xz / 2.7, Dy.xz / 2.7).rgb, Earth.SampleGrad(WOW_WRAP, E2, WowTurn(Dx.xz) / 4.3, WowTurn(Dy.xz) / 4.3).rgb, smoothstep(0.35, 0.65, N1));
+		float Grain = WowLuma(Soil);
+		Soil = lerp(Grain, Soil, 0.7) * float3(1.28, 1.16, 0.96);
+		float Grown = smoothstep(0.46, 0.66, N3 * 0.75 + N2 * 0.35 - Steep * 0.4);
+		Soil = lerp(Soil, float3(0.36, 0.30, 0.155) * (0.55 + 1.5 * Grain) * (0.8 + 0.4 * N2), Grown * 0.72);
+		float2 SoilN = WowRelief(EarthN.SampleGrad(WOW_WRAP, E1, Dx.xz / 2.7, Dy.xz / 2.7)) * 1.1;
+		// Beds of limestone come through where it is steep, and here and there on the flat.
+		float Stone = smoothstep(0.42, 0.60, Steep * 2.6 + (N1 - 0.5) * 1.1 + (N2 - 0.5) * 0.5 + 0.10);
+		float3 W = WowSides(N);
+		float K = 1.0 / 3.6;
+		float3 Face = WowTri(Rock, P * K, Dx * K, Dy * K, W);
+		float Lum = WowLuma(Face);
+		float Bed = NoiseT.SampleLevel(WOW_WRAP, float2(P.x * 0.012 + P.z * 0.009, P.y * 0.42), 0).r;
+		Face = lerp(Lum, Face, 0.55) * float3(1.62, 1.46, 1.20) * (0.78 + 0.5 * Bed);
+		float3 FaceN = WowTriRelief(RockN, P * K, Dx * K, Dy * K, W);
+		float3 C = lerp(Soil, Face, Stone);
+		S.Color = lerp(S.Color, saturate(C), Bare);
+		S.Rough = lerp(S.Rough, lerp(0.96, 0.86, Stone), Bare);
+		S.AO = lerp(S.AO, saturate(0.45 + 1.3 * lerp(Grain, Lum, Stone)), Bare * 0.6);
+		Slope = lerp(Slope, lerp(SoilN, FaceN.xz * 1.2, Stone), Bare);
+	}
+	S.Normal = WowBack(normalize(float3(N.x / max(N.y, 0.2) + Slope.x, 1.0, N.z / max(N.y, 0.2) + Slope.y)));
+	return S;
+}
+
+// What was built for the slope. `Block`: a course's height (0: the picture's own stones); vertex colour 128 leaves
+// the stone its own; with the last number at 0 it is paint on it.
+FWowSurface WowHillStone(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
+	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Wear, float3 Tint, float Metres, float Block, float Round, float Relief, float Metal, float Grown)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu), T, B;
+	WowHillFrame(N, Round, T, B);
+	float2 M = float2(dot(P, T), dot(P, B)), Mx = float2(dot(Dx, T), dot(Dx, B)), My = float2(dot(Dy, T), dot(Dy, B));
+	float3 C = Albedo.SampleGrad(WOW_WRAP, M / Metres, Mx / Metres, My / Metres).rgb;
+	float2 Slope = WowRelief(Normal.SampleGrad(WOW_WRAP, M / Metres, Mx / Metres, My / Metres)) * Relief;
+	float R = Rough.SampleGrad(WOW_WRAP, M / Metres, Mx / Metres, My / Metres).r, Ao = 1.0;
+	C *= Tint;
+	if (Block > 0.0 && abs(N.y) < 0.75)
+	{
+		float3 Cut = Tint;
+		WowAshlar(M, Mx, My, float2(1.9, 1.0) * Block, Albedo, Normal, Wear, Cut, Slope, R, Ao);
+		// Old: the edges gone round, some blocks fallen dark, lichen.
+		float Old = Wear.SampleLevel(WOW_WRAP, M / 3.7 + 0.21, 0).r, Fine = Wear.SampleLevel(WOW_WRAP, M / 0.7, 0).r;
+		Cut *= lerp(1.0, 0.62 + 0.5 * Fine, smoothstep(0.5, 0.75, Old));
+		C = lerp(Cut, WowLuma(Cut) * float3(1.02, 1.0, 0.86), Grown * smoothstep(0.55, 0.8, Wear.SampleLevel(WOW_WRAP, M / 1.9 + 0.5, 0).r));
+		Slope += (float2(Fine, Old) - 0.5) * 0.35 * Grown;
+	}
+	else
+	{
+		float Old = Wear.SampleLevel(WOW_WRAP, P.xz / 2.9 + P.y * 0.17, 0).r;
+		C *= 0.82 + 0.36 * Old;
+	}
+	float3 Hue = WowLinear(VC.rgb);
+	float Painted = 1.0 - VC.a;
+	float Worn = smoothstep(0.52, 0.72, Wear.SampleLevel(WOW_WRAP, M / 0.9 + P.xz * 0.21, 0).r) * (Metal > 0.5 ? 0.35 : 0.8);
+	C = lerp(C * VC.rgb * 2.0, lerp(Hue, C * (Metal > 0.5 ? float3(0.9, 0.5, 0.3) : 1.0), Worn), Painted);
+	S.Color = saturate(C);
+	S.Normal = WowBack(WowBump(clamp(Slope, -0.85, 0.85), T, B, N));
+	S.Rough = lerp(R, lerp(0.5, 0.85, Worn), Painted);
+	S.Metal = 0.0;
+	S.Spec = lerp(0.35, 0.5, Metal);
+	S.AO = Ao;
+	return S;
+}

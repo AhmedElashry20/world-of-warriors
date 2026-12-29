@@ -1,0 +1,14 @@
+{
+	"cities": {
+		"amman": {
+			"datum": 748.0,
+			"strength": 1.0,
+			"flats": [{"at": [352, -62], "r": 20, "soft": 22, "h": 4.6}],
+			"bowls": [{"at": [361, -27], "in": 13.5, "out": 49.5, "open": [-0.24, -0.97], "h": 5.2}],
+			"paved": [{"at": [355, -75], "r": 48}],
+			"gone": ["معبد هيراكليس", "Roman Theatre", "Umayyad monumental gateway", "Roman Temenos", "Gate of Ammon", "الكنيسة البيزنطية"],
+			"make": ["citadel", "theatre"]
+		},
+		"algiers": {"datum": 0.0, "strength": 1.0}
+	}
+}
