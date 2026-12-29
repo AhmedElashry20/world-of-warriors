@@ -267,3 +267,164 @@ TEST(hardpoint_hold_contest_and_move)
 	Check(std::fabs(Ticks * 0.1 + 15.2 - Hardpoint::RotateTime) < 0.15, "after ROTATE_TIME in all");
 	Check(H.Clock > Hardpoint::RotateTime - 0.15, "with a fresh clock");
 }
+
+TEST(match_last_minute_and_overtime)
+{
+	MatchRules R;
+	R.ScoreLimit = 30;
+	R.TimeLimit = 100.0;
+	TeamMatch M(R);
+	M.bDoubleLast = true;
+	M.Overtime = 90.0;
+	const int A = M.Join(1);
+	M.BalanceBots(-1);
+	const int Foe = FirstWhere(M, false, A, false);
+	M.Tick(R.Warmup + 0.01);
+	M.OnKill(1, Foe);
+	Check(M.Scores[static_cast<size_t>(A)] == 1, "a kill is one point before the last minute");
+	M.Tick(45.0);
+	M.OnKill(1, Foe);
+	Check(M.Scores[static_cast<size_t>(A)] == 3, "and two in it");
+	for (int I = 0; I < 3; ++I)
+	{
+		M.OnKill(Foe, 1);
+	}
+	M.OnKill(1, Foe);
+	M.Tick(56.0);
+	Check(M.CurrentPhase == TeamMatch::Phase::Results, "not level at the end of the time: over");
+
+	TeamMatch L(R);
+	L.Overtime = 90.0;
+	L.Join(1);
+	L.BalanceBots(-1);
+	L.Tick(R.Warmup + 0.01);
+	Check(L.Tick(R.TimeLimit + 0.01) == -1 && L.IsOvertime(), "level at the end of the time: overtime");
+	Check(L.OnKill(1, FirstWhere(L, false, L.TeamFor(1), false)) && L.Winner == L.TeamFor(1), "the next kill wins it");
+
+	TeamMatch D(R);
+	D.Overtime = 90.0;
+	D.Tick(R.Warmup + 0.01);
+	D.Tick(R.TimeLimit + 0.01);
+	Check(D.IsOvertime(), "level again");
+	D.Tick(90.1);
+	Check(D.CurrentPhase == TeamMatch::Phase::Results && D.Winner == TeamMatch::Draw, "still level at its end: a draw");
+}
+
+TEST(match_free_for_all)
+{
+	MatchRules R;
+	R.TeamSize = 1;
+	R.ScoreLimit = 2;
+	TeamMatch M(R);
+	M.SetTeamCount(6);
+	const int A = M.Join(1);
+	const int B = M.Join(2);
+	Check(A != B, "two people are on two sides");
+	const auto Bots = M.BalanceBots(-1);
+	Check(Bots.Added.size() == 4 && M.TeamOf.size() == 6, "bots make up six");
+	Check(M.Enemies(Bots.Added[0], Bots.Added[1]) && M.Enemies(1, Bots.Added[2]), "everybody is everybody's enemy");
+	M.Tick(R.Warmup + 0.01);
+	M.OnKill(1, 2);
+	M.OnKill(Bots.Added[0], 1);
+	Check(M.BestOther(A) == 1 && M.BestScore() == 1, "whom one is up against");
+	Check(M.OnKill(1, 2) && M.Winner == A, "the first to the limit wins");
+	M.Tick(R.Results + 0.01);
+	Check(M.Scores.size() == 6 && M.BestScore() == 0, "and the next match starts from nothing for all");
+}
+
+TEST(match_places_waits_and_stretch)
+{
+	MatchRules R;
+	R.ScoreLimit = 150;
+	TeamMatch M(R);
+	M.StretchFrom = 0.66;
+	M.Tick(R.Warmup + 0.01);
+	Near(M.RespawnWait(0), R.RespawnTime, "level: the rules' wait");
+	M.AddPoints({40, 0});
+	Near(M.RespawnWait(1), TeamMatch::RespawnBehind, "well behind: sooner back");
+	Near(M.RespawnWait(0), TeamMatch::RespawnAhead, "well in front: later");
+	Check(!M.InStretch(), "not yet the last stretch");
+	M.AddPoints({59, 0});
+	Check(M.InStretch(), "from two thirds of the score on it is");
+}
+
+TEST(match_extra_bots)
+{
+	TeamMatch M;
+	M.Extra = {0, 1};
+	M.BalanceBots(-1);
+	Check(M.Count(0) == M.Rules.TeamSize && M.Count(1) == M.Rules.TeamSize + 1, "one more for the Legion");
+	M.Extra = {0, 0};
+	Check(M.BalanceBots(-20).Removed.size() == 1 && M.Count(1) == M.Rules.TeamSize, "and gone again");
+}
+
+TEST(zone_hold_and_pace)
+{
+	ShrinkingZone Z({-180, -180, 360, 360}, 5);
+	Z.bHold = true;
+	Z.Tick(60.0);
+	Near(Z.Clock, ShrinkingZone::Phases[0].Wait, "nobody down yet: the wait has not begun");
+	Z.bHold = false;
+	Z.Pace(8, 8);
+	Near(Z.Clock, ShrinkingZone::Phases[0].Wait, "all standing: the whole wait");
+	Z.Pace(2, 8);
+	Near(Z.Clock, ShrinkingZone::Phases[0].Wait * ShrinkingZone::WaitLeast, "most gone: a third of it", 0.01);
+	double All = 0.0;
+	for (const auto& P : ShrinkingZone::Phases)
+	{
+		All += P.Wait + P.Close;
+	}
+	Near(All, 1500.0, "twenty-five minutes in all");
+}
+
+TEST(domination_closing_and_the_middle)
+{
+	Domination D;
+	D.Flags[1].Owner = 0;
+	int Plain = 0;
+	int Heavy = 0;
+	Domination E = D;
+	for (int I = 0; I < 300; ++I)
+	{
+		const std::vector<std::array<int, 2>> None(3, {0, 0});
+		Plain += D.Tick(0.1, None)[0];
+		Heavy += E.Tick(0.1, None, Domination::Middle)[0];
+	}
+	Check(Plain >= 9 && Plain <= 10 && Heavy >= 19 && Heavy <= 20, "the middle flag pays double in the last stretch");
+	Check(D.Closing({5, 0}, {147, 100}, 150)[0] == 2, "with one flag a side stops a point before the end");
+	D.Flags[0].Owner = 0;
+	Check(D.Closing({5, 0}, {147, 100}, 150)[0] == 5, "with two it may win");
+}
+
+TEST(hardpoint_next_place_nearer_the_side_behind)
+{
+	Hardpoint H({0, 0, 400, 100});
+	const Vec2 Here = H.Position();
+	const bool bMoved = H.ChooseNext({400, 100});
+	Check((H.NextPosition() - Vec2{400, 100}).Length() < 180.0, "the next place is the one nearest the side behind");
+	Check(H.Position().X == Here.X && H.Position().Y == Here.Y, "the place of now stays");
+	Check(bMoved, "and the order changed");
+	H.Clock = Hardpoint::Warn + 1.0;
+	Check(!H.IsWarning(), "no warning yet");
+	H.Clock = Hardpoint::Warn - 1.0;
+	Check(H.IsWarning(), "a warning before it moves");
+}
+
+TEST(domination_pairs_choose)
+{
+	Domination D({0, 0, 300, 100});
+	const std::vector<std::array<int, 2>> None(3, {0, 0});
+	const int First = Objective::ChooseFlag(D, 0, {0, 50}, None, None, -1, false);
+	Check(First == 0, "the first pair goes to the nearest");
+	std::vector<std::array<int, 2>> Going = None;
+	Going[0][0] = 2;
+	Check(Objective::ChooseFlag(D, 0, {80, 50}, Going, None, -1, false) == 1, "the second to the one after");
+	D.Flags[0].Owner = 0;
+	Check(Objective::ChooseFlag(D, 0, {70, 50}, None, None, 0, false) == 1, "one's own and quiet: on to the next");
+	D.Flags[1].Owner = 0;
+	Check(Objective::ChooseFlag(D, 0, {70, 50}, None, None, 0, false) == 0, "with enough of them held: he guards it");
+	D.Flags[1].Owner = -1;
+	std::vector<std::array<int, 2>> Here = None;
+	Here[0][1] = 1;
+	Check(Objective::ChooseFlag(D, 0, {60, 50}, None, Here, 0, false) == 0, "an enemy at it: back");
+}

@@ -24,6 +24,46 @@ int TeamMatch::Count(int Team, bool bHumansOnly) const
 	return N;
 }
 
+void TeamMatch::SetTeamCount(int N)
+{
+	TeamCount = std::max(N, static_cast<int>(Teams));
+	Scores.assign(static_cast<size_t>(TeamCount), 0);
+}
+
+bool TeamMatch::InStretch() const
+{
+	return StretchFrom > 0.0 && CurrentPhase == Phase::Playing && BestScore() >= static_cast<int>(std::lround(Limit() * StretchFrom));
+}
+
+double TeamMatch::RespawnWait(int Team) const
+{
+	if (StretchFrom <= 0.0 || Team < 0 || Team > 1)
+	{
+		return Rules.RespawnTime;
+	}
+	const int Gap = Scores[static_cast<size_t>(Team)] - Scores[static_cast<size_t>(1 - Team)];
+	if (Gap <= -Limit() * Behind)
+	{
+		return std::min(RespawnBehind, Rules.RespawnTime);
+	}
+	return Gap >= Limit() * Behind ? std::max(RespawnAhead, Rules.RespawnTime) : Rules.RespawnTime;
+}
+
+int TeamMatch::BestScore() const
+{
+	return *std::max_element(Scores.begin(), Scores.end());
+}
+
+int TeamMatch::BestOther(int Team) const
+{
+	int Best = 0;
+	for (size_t T = 0; T < Scores.size(); ++T)
+	{
+		Best = static_cast<int>(T) == Team ? Best : std::max(Best, Scores[T]);
+	}
+	return Best;
+}
+
 int TeamMatch::Join(int Id)
 {
 	const auto It = TeamOf.find(Id);
@@ -31,9 +71,14 @@ int TeamMatch::Join(int Id)
 	{
 		return It->second;
 	}
-	const int H0 = Count(0, true);
-	const int H1 = Count(1, true);
-	const int Team = H0 < H1 || (H0 == H1 && Count(0) <= Count(1)) ? 0 : 1;
+	// The one with the fewest people, then the fewest of any.
+	int Team = 0;
+	for (int T = 1; T < TeamCount; ++T)
+	{
+		const int H = Count(T, true);
+		const int Least = Count(Team, true);
+		Team = H < Least || (H == Least && Count(T) < Count(Team)) ? T : Team;
+	}
 	TeamOf[Id] = Team;
 	PlayerStats[Id] = {};
 	return Team;
@@ -61,10 +106,11 @@ TeamMatch::BotChange TeamMatch::BalanceBots(int NextBotId)
 {
 	BotChange Change;
 	std::vector<int> AddTeams;
-	for (int Team = 0; Team < Teams; ++Team)
+	for (int Team = 0; Team < TeamCount; ++Team)
 	{
+		const int Size = Rules.TeamSize + (Team < Teams ? Extra[static_cast<size_t>(Team)] : 0);
 		int Have = Count(Team);
-		while (Have > Rules.TeamSize)
+		while (Have > Size)
 		{
 			const int Bot = ABot(Team, Change.Removed);
 			if (Bot == 0)
@@ -74,7 +120,7 @@ TeamMatch::BotChange TeamMatch::BalanceBots(int NextBotId)
 			Change.Removed.push_back(Bot);
 			--Have;
 		}
-		while (Have < Rules.TeamSize)
+		while (Have < Size)
 		{
 			AddTeams.push_back(Team);
 			++Have;
@@ -150,8 +196,8 @@ bool TeamMatch::OnKill(int Killer, int Victim, bool bHead)
 			return false;
 		}
 		int& S = Scores[static_cast<size_t>(TeamFor(Killer))];
-		++S;
-		if (S >= Limit())
+		S += Worth();
+		if (S >= Limit() || IsOvertime())
 		{
 			Finish();
 			return true;
@@ -174,6 +220,12 @@ int TeamMatch::Tick(double Dt)
 		Clock = Rules.TimeLimit;
 		break;
 	case Phase::Playing:
+		if (BestScore() == Scores[0] && Scores[0] == Scores[1] && Clock > -Overtime)
+		{
+			// (Never exactly zero: under it is what overtime is.)
+			Clock = std::min(Clock, -0.001);
+			return -1;
+		}
 		Finish();
 		break;
 	case Phase::Results:
@@ -202,7 +254,7 @@ bool TeamMatch::AddPoints(const std::array<int, 2>& Earned)
 	}
 	Scores[0] += Earned[0];
 	Scores[1] += Earned[1];
-	if (Scores[0] >= Limit() || Scores[1] >= Limit())
+	if (Scores[0] >= Limit() || Scores[1] >= Limit() || (IsOvertime() && Scores[0] != Scores[1]))
 	{
 		Finish();
 		return true;
@@ -214,14 +266,16 @@ void TeamMatch::Finish()
 {
 	CurrentPhase = Phase::Results;
 	Clock = Rules.Results;
-	Winner = Scores[0] == Scores[1] ? Draw : (Scores[0] > Scores[1] ? 0 : 1);
+	// The one ahead of all the others; two level at the top is a draw.
+	const auto Best = std::max_element(Scores.begin(), Scores.end());
+	Winner = std::count(Scores.begin(), Scores.end(), *Best) > 1 ? Draw : static_cast<int>(Best - Scores.begin());
 }
 
 void TeamMatch::Restart()
 {
 	CurrentPhase = Phase::Warmup;
 	Clock = Rules.Warmup;
-	Scores = {0, 0};
+	Scores.assign(static_cast<size_t>(TeamCount), 0);
 	Winner = Draw;
 	++Round;
 	for (auto& [Id, S] : PlayerStats)
@@ -242,9 +296,24 @@ ShrinkingZone::ShrinkingZone(const Rect& InArea, uint64_t Seed) : Area(InArea), 
 	PickNext();
 }
 
+double ShrinkingZone::CrowdAt(int P, int Up, int Lobby)
+{
+	const double Due = Lobby * Standing[static_cast<size_t>(std::clamp(P, 0, static_cast<int>(Standing.size()) - 1))];
+	return Math::Clamp(Up / std::max(Due, 1.0), 0.0, 1.0);
+}
+
+void ShrinkingZone::Pace(int Up, int Lobby)
+{
+	Crowd = CrowdAt(PhaseIndex, Up, Lobby);
+	if (CurrentState == State::Waiting && !(bHold && PhaseIndex == 0))
+	{
+		Clock = std::min(Clock, Phases[static_cast<size_t>(PhaseIndex)].Wait * std::max(Crowd, WaitLeast));
+	}
+}
+
 void ShrinkingZone::Tick(double Dt)
 {
-	if (CurrentState == State::Done)
+	if (CurrentState == State::Done || (bHold && PhaseIndex == 0 && CurrentState == State::Waiting))
 	{
 		return;
 	}
@@ -252,7 +321,7 @@ void ShrinkingZone::Tick(double Dt)
 	const PhaseSpec& P = Phases[static_cast<size_t>(PhaseIndex)];
 	if (CurrentState == State::Shrinking)
 	{
-		const double T = Math::Clamp(1.0 - Clock / P.Close, 0.0, 1.0);
+		const double T = Math::Clamp(1.0 - Clock / (CloseTotal > 0.0 ? CloseTotal : P.Close), 0.0, 1.0);
 		Centre = FromCentre + (NextCentre - FromCentre) * T;
 		Radius = Math::Lerp(FromRadius, NextRadius, T);
 	}
@@ -263,7 +332,8 @@ void ShrinkingZone::Tick(double Dt)
 	if (CurrentState == State::Waiting)
 	{
 		CurrentState = State::Shrinking;
-		Clock = P.Close;
+		CloseTotal = P.Close * std::max(Crowd, CloseLeast);
+		Clock = CloseTotal;
 		FromCentre = Centre;
 		FromRadius = Radius;
 		return;
@@ -329,7 +399,7 @@ std::array<Vec2, 3> Domination::Line(const Vec2& At, const Vec2& Side0, const Ve
 	return {At - Dir * Apart, At, At + Dir * Apart};
 }
 
-std::array<int, 2> Domination::Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags)
+std::array<int, 2> Domination::Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags, int Heavy)
 {
 	for (size_t I = 0; I < Flags.size() && I < AtFlags.size(); ++I)
 	{
@@ -359,15 +429,33 @@ std::array<int, 2> Domination::Tick(double Dt, const std::vector<std::array<int,
 	std::array<int, 2> Earned{0, 0};
 	for (int T = 0; T < 2; ++T)
 	{
-		for (const Flag& F : Flags)
+		for (size_t I = 0; I < Flags.size(); ++I)
 		{
-			if (F.Owner == T)
+			if (Flags[I].Owner == T)
 			{
-				Points[static_cast<size_t>(T)] += PointsPerSecond * Dt;
+				Points[static_cast<size_t>(T)] += PointsPerSecond * Dt * (static_cast<int>(I) == Heavy ? 2.0 : 1.0);
 			}
 		}
 		Earned[static_cast<size_t>(T)] = static_cast<int>(std::floor(Points[static_cast<size_t>(T)]));
 		Points[static_cast<size_t>(T)] -= Earned[static_cast<size_t>(T)];
+	}
+	return Earned;
+}
+
+int Domination::Held(int Team) const
+{
+	return static_cast<int>(std::count_if(Flags.begin(), Flags.end(), [Team](const Flag& F) { return F.Owner == Team; }));
+}
+
+std::array<int, 2> Domination::Closing(std::array<int, 2> Earned, const std::vector<int>& Scores, int Limit) const
+{
+	for (int T = 0; T < 2; ++T)
+	{
+		const size_t I = static_cast<size_t>(T);
+		if (Held(T) < ToClose)
+		{
+			Earned[I] = std::clamp(Earned[I], 0, std::max(Limit - 1 - Scores[I], 0));
+		}
 	}
 	return Earned;
 }
@@ -396,6 +484,28 @@ Vec2 Hardpoint::NextPosition() const
 	return Places.empty() ? Vec2{} : Places[static_cast<size_t>(Index + 1) % Places.size()];
 }
 
+bool Hardpoint::ChooseNext(const Vec2& Near)
+{
+	const size_t N = Places.size();
+	if (N < 4)
+	{
+		return false;
+	}
+	const size_t Here = static_cast<size_t>(Index);
+	const size_t Next = (Here + 1) % N;
+	const size_t Before = (Here + N - 1) % N;
+	size_t Best = Next;
+	for (size_t I = 0; I < N; ++I)
+	{
+		if (I != Here && I != Before && (Places[I] - Near).Length() < (Places[Best] - Near).Length())
+		{
+			Best = I;
+		}
+	}
+	std::swap(Places[Next], Places[Best]);
+	return Best != Next;
+}
+
 std::array<int, 2> Hardpoint::Tick(double Dt, int N0, int N1)
 {
 	Clock -= Dt;
@@ -415,6 +525,37 @@ std::array<int, 2> Hardpoint::Tick(double Dt, int N0, int N1)
 		Points[H] -= Earned[H];
 	}
 	return Earned;
+}
+
+int Objective::ChooseFlag(const Domination& D, int Team, const Vec2& At, const std::vector<std::array<int, 2>>& Going,
+	const std::vector<std::array<int, 2>>& Here, int Had, bool bStretch)
+{
+	int Best = 0;
+	double BestCost = 1e300;
+	for (size_t I = 0; I < D.Flags.size(); ++I)
+	{
+		const double Off = (D.Flags[I].Position - At).Length();
+		const bool bOwn = D.Flags[I].Owner == Team;
+		// Standing at one not yet its side's: that one, until it is taken.
+		if (!bOwn && Off < Domination::Radius)
+		{
+			return static_cast<int>(I);
+		}
+		double Cost = Off + Crowded * Going[I][static_cast<size_t>(Team)];
+		if (bOwn)
+		{
+			Cost += Here[I][static_cast<size_t>(1 - Team)] > 0 ? Trouble : Guard;
+		}
+		Cost -= bStretch && static_cast<int>(I) == Domination::Middle ? Double : 0.0;
+		// (A side that holds too few to win leaves a quiet one of its own for the next.)
+		Cost -= static_cast<int>(I) == Had && (!bOwn || D.Held(Team) >= Domination::ToClose) ? Keep : 0.0;
+		if (Cost < BestCost)
+		{
+			BestCost = Cost;
+			Best = static_cast<int>(I);
+		}
+	}
+	return Best;
 }
 
 Vec2 Objective::ForDomination(const Domination& D, int Team, const Vec2& Me)

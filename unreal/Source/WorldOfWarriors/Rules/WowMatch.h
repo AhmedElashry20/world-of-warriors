@@ -39,7 +39,8 @@ struct Rect
 	}
 };
 
-// Two teams, who is on which (players positive ids, bots negative), score, clock and phase.
+// The teams, who is on which (players positive ids, bots negative), score, clock and phase. Two in the
+// team modes; free for all is as many teams as men (SetTeamCount), each its own score.
 class TeamMatch
 {
 public:
@@ -65,15 +66,29 @@ public:
 	MatchRules Rules;
 	Phase CurrentPhase = Phase::Warmup;
 	double Clock = 0.0;
-	std::array<int, 2> Scores{0, 0};
+	std::vector<int> Scores{0, 0};
 	std::map<int, int> TeamOf;
 	std::map<int, Stats> PlayerStats;
 	int Winner = Draw;
 	bool bKillsScore = true;
 	int ScoreLimitOverride = 0;
 	int Round = 1;
+	int TeamCount = Teams;
+	// The last LastMinute seconds count every kill twice, so the side behind can still come back.
+	bool bDoubleLast = false;
+	static constexpr double LastMinute = 60.0;
+	// A match won by holding places: from this share of the score to win on (either side's) the middle
+	// flag or the zone pays double, and a fallen man's wait goes by who is ahead (0: neither).
+	double StretchFrom = 0.0;
+	// Level when the time runs out: this many seconds more, and the next point wins (the clock runs
+	// under zero, which is how every side knows). Still level at its end: a draw.
+	double Overtime = 0.0;
+	// Bots a side has on top of the rules' team size (the war's chapters).
+	std::array<int, 2> Extra{0, 0};
 
 	explicit TeamMatch(const MatchRules& R = MatchRules());
+	// Plays with `N` teams (two at least).
+	void SetTeamCount(int N);
 	int Join(int Id);
 	void Leave(int Id);
 	struct BotChange
@@ -93,6 +108,20 @@ public:
 	void EndRound(int Team);
 	int Limit() const { return ScoreLimitOverride > 0 ? ScoreLimitOverride : Rules.ScoreLimit; }
 	bool AddPoints(const std::array<int, 2>& Earned);
+	// Points a kill is worth now.
+	int Worth() const { return bDoubleLast && CurrentPhase == Phase::Playing && Clock <= LastMinute && Clock > 0.0 ? 2 : 1; }
+	// Either side within the last stretch of the score to win.
+	bool InStretch() const;
+	bool IsOvertime() const { return CurrentPhase == Phase::Playing && Clock < 0.0; }
+	// Seconds a fallen member of `Team` waits: the rules'; in a match won by holding places less for a
+	// side `Behind` of the limit down and more for the one that far in front.
+	static constexpr double Behind = 0.2;
+	static constexpr double RespawnBehind = 2.0;
+	static constexpr double RespawnAhead = 5.0;
+	double RespawnWait(int Team) const;
+	// The highest score, and the highest of anybody but `Team` (free for all: whom one is up against).
+	int BestScore() const;
+	int BestOther(int Team) const;
 	int Count(int Team, bool bHumansOnly = false) const;
 
 private:
@@ -101,7 +130,9 @@ private:
 	int ABot(int Team, const std::vector<int>& Skip) const;
 };
 
-// The combat operation's safe circle (PUBG): waits, shows the next, closes; hurts outside.
+// The combat operation's safe circle (PUBG): waits, shows the next, closes; hurts outside. Eight
+// phases, 25 minutes from the last landing in a match that keeps its people; one that loses them early
+// closes sooner (Pace).
 class ShrinkingZone
 {
 public:
@@ -113,16 +144,26 @@ public:
 		double Share;
 		double DamagePerSecond;
 	};
-	static constexpr std::array<PhaseSpec, 5> Phases{{
-		{40.0, 30.0, 0.6, 2.0},
-		{30.0, 25.0, 0.6, 4.0},
-		{25.0, 20.0, 0.55, 6.0},
-		{20.0, 15.0, 0.5, 9.0},
-		{15.0, 15.0, 0.0, 14.0},
+	static constexpr std::array<PhaseSpec, 8> Phases{{
+		{180.0, 240.0, 0.55, 0.4},
+		{150.0, 150.0, 0.6, 1.0},
+		{120.0, 110.0, 0.55, 2.0},
+		{100.0, 80.0, 0.55, 4.0},
+		{90.0, 60.0, 0.5, 6.0},
+		{70.0, 45.0, 0.5, 9.0},
+		{45.0, 30.0, 0.5, 12.0},
+		{15.0, 15.0, 0.0, 16.0},
 	}};
+	// The share of a match's people a full one still has standing in each phase; with fewer the waits and
+	// the closes are cut, to WaitLeast and CloseLeast of their length at the least.
+	static constexpr std::array<double, 8> Standing{{1.0, 0.6, 0.42, 0.3, 0.2, 0.13, 0.08, 0.05}};
+	static constexpr double WaitLeast = 0.33;
+	static constexpr double CloseLeast = 0.5;
 
 	State CurrentState = State::Waiting;
 	int PhaseIndex = 0;
+	// While true the first wait does not count down: somebody is still aboard, falling or under a canopy.
+	bool bHold = false;
 	double Clock = 0.0;
 	Vec2 Centre;
 	double Radius = 0.0;
@@ -131,6 +172,10 @@ public:
 
 	explicit ShrinkingZone(const Rect& Area = {-180, -180, 360, 360}, uint64_t Seed = 1);
 	void Tick(double Dt);
+	// Each tick, before Tick: `Up` of the `Lobby` who started are still standing.
+	void Pace(int Up, int Lobby);
+	// How crowded phase `P` is with that many: 1 as a full match or more, down to 0.
+	static double CrowdAt(int P, int Up, int Lobby);
 	bool Contains(Vec2 P) const { return (P - Centre).Length() <= Radius; }
 	double DamagePerSecond() const;
 
@@ -140,6 +185,8 @@ private:
 	Math::Random Rng;
 	Vec2 FromCentre;
 	double FromRadius = 0.0;
+	double Crowd = 1.0;
+	double CloseTotal = 0.0;
 };
 
 // Call of Duty's Domination: three flags; standing alone at one takes it; held flags earn points.
@@ -162,8 +209,17 @@ public:
 	// Where the flags stand round `At`: along the line between the two sides' starts, `Gap` apart.
 	static constexpr double Gap = 80.0;
 	static std::array<Vec2, 3> Line(const Vec2& At, const Vec2& Side0, const Vec2& Side1, double Apart = Gap);
-	// AtFlags[i] = {count of team 0, count of team 1} at flag i. Whole points earned this tick.
-	std::array<int, 2> Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags);
+	// The flag in the middle, which pays double in the last stretch, and how many flags a side must hold
+	// to win: the last point waits for them, so a match is closed by taking ground.
+	static constexpr int Middle = 1;
+	static constexpr int ToClose = 2;
+	// AtFlags[i] = {count of team 0, count of team 1} at flag i; `Heavy`: the flag that pays double now
+	// (-1: none). Whole points earned this tick.
+	std::array<int, 2> Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags, int Heavy = -1);
+	int Held(int Team) const;
+	// `Earned` as it counts for sides on `Scores` out of `Limit`: a side short of ToClose flags stops a
+	// point before the end.
+	std::array<int, 2> Closing(std::array<int, 2> Earned, const std::vector<int>& Scores, int Limit) const;
 
 private:
 	std::array<double, 2> Points{0.0, 0.0};
@@ -188,8 +244,16 @@ public:
 	int Holder = Nobody;
 
 	explicit Hardpoint(const Rect& Area = {-180, -180, 360, 360});
+	// The next place is settled and called this long before the zone moves: time to get there first.
+	static constexpr double Warn = 20.0;
+
 	Vec2 Position() const;
 	Vec2 NextPosition() const;
+	// The place after this one chosen: of those neither here nor the one before, the nearest to `Near` (the
+	// start of the side behind), put next in the order. (In a fixed order a side that held the first
+	// places ran away with it.) True when the order changed.
+	bool ChooseNext(const Vec2& Near);
+	bool IsWarning() const { return Clock <= Warn; }
 	std::array<int, 2> Tick(double Dt, int N0, int N1);
 
 private:
@@ -199,6 +263,18 @@ private:
 // Where a bot goes when nothing else is going on, in the objective modes (the brain's patrol).
 namespace Objective
 {
+	// Domination, for a whole pair at a time: what a flag costs in metres of walking, for each of the side
+	// already going there, for being one's own and quiet, for being one's own with an enemy at it; the
+	// middle one draws them in the last stretch; the one they are on their way to is kept unless another is
+	// this much better. (Each going for the nearest at that thought walked to and fro between two.)
+	constexpr double Crowded = 45.0;
+	constexpr double Guard = 90.0;
+	constexpr double Trouble = 10.0;
+	constexpr double Double = 40.0;
+	constexpr double Keep = 40.0;
+	// `Going[i]`, `Here[i]`: each side's men sent to and standing at flag i; `Had`: theirs now, or -1.
+	int ChooseFlag(const Domination& D, int Team, const Vec2& At, const std::vector<std::array<int, 2>>& Going,
+		const std::vector<std::array<int, 2>>& Here, int Had, bool bStretch);
 	// Domination: the nearest flag its team does not hold; all held: the nearest one being taken
 	// back (progress against it), else the nearest.
 	Vec2 ForDomination(const Domination& D, int Team, const Vec2& Me);
