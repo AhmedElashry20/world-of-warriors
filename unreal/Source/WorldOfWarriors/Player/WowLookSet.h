@@ -11,8 +11,10 @@
 
 class UAnimSequence;
 class UMaterialInterface;
+class UPhysicsAsset;
 class USkeletalMesh;
 class UStaticMesh;
+class UWowMotionSet;
 
 UCLASS(BlueprintType)
 class WORLDOFWARRIORS_API UWowLookSet : public UPrimaryDataAsset
@@ -74,4 +76,13 @@ public:
 	// The weapons and the player's own arms (Player/WowGunSet.h).
 	UPROPERTY(Config, EditAnywhere, Category = "Wow")
 	TSoftObjectPtr<class UWowGunSet> GunSet;
+
+	// The body's motion, made on each machine by Tools/import_epic.py; where there is none, the look
+	// set's own clips are played.
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UWowMotionSet> MotionSet;
+
+	// What the body falls with when he dies (Tools/import_soldier_limbs.py); none: the mesh's own.
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UPhysicsAsset> Limbs;
 };

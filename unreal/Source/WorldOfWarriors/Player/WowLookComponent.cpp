@@ -8,19 +8,74 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Game/WowGameState.h"
+#include "Misc/PackageName.h"
+#include "Player/WowBodyAnim.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowChute.h"
 #include "Player/WowArmsComponent.h"
 #include "Player/WowGunSet.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
+#include "Player/WowMotionSet.h"
 #include "Player/WowMovementComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Rules/WowCombat.h"
+
+// Where the player's own arms and every weapon's own model are kept by another (UWowArmsComponent), the
+// arms are its, and others see the weapon that is truly held; else both are the look set's.
+#if __has_include("Player/WowArmsComponent.h")
+#include "Player/WowArmsComponent.h"
+#include "Player/WowGunSet.h"
+#define WOW_OWN_ARMS 1
+#else
+#define WOW_OWN_ARMS 0
+#endif
 
 namespace
 {
 	const FName WeaponBone(TEXT("weapon"));
 	const FName MagBone(TEXT("mag"));
+
+	// The soldier tells of his hits where he has a word for it (AWowCharacter::OnWowHit); asked for in
+	// this way, the look is the same with and without it.
+	template <typename SoldierType>
+	void ListenForHits(SoldierType* S, UWowLookComponent* Me)
+	{
+		if constexpr (requires { S->OnWowHit; })
+		{
+			S->OnWowHit.AddWeakLambda(Me, [Me](const auto& Hit) { Me->Struck(Hit.Where, Hit.Direction, Hit.Amount); });
+		}
+	}
+}
+
+namespace
+{
+	// The model in his hands, and whether it is put away, where the weapon tells of them.
+	template <typename WeaponType>
+	FName ModelIn(const WeaponType* W)
+	{
+		if constexpr (requires { W->HeldKey(); })
+		{
+			return W->HeldKey();
+		}
+		else
+		{
+			return NAME_None;
+		}
+	}
+	template <typename WeaponType>
+	bool IsAway(const WeaponType* W)
+	{
+		if constexpr (requires { W->GetState().bAway; })
+		{
+			return W && W->GetState().bAway;
+		}
+		else
+		{
+			return false;
+		}
+	}
 }
 
 UWowLookComponent::UWowLookComponent()
@@ -72,7 +127,23 @@ void UWowLookComponent::Dress()
 	// The body: its owner does not see it (the arms are theirs) but does see its shadow.
 	USkeletalMeshComponent* Body = S->GetMesh();
 	Body->SetSkeletalMesh(Set->Body);
-	Body->SetAnimInstanceClass(UWowLookAnim::StaticClass());
+	Body->SetAnimInstanceClass(UWowBodyAnim::StaticClass());
+	if (UPhysicsAsset* Limbs = GetDefault<UWowLookSettings>()->Limbs.LoadSynchronous())
+	{
+		Body->SetPhysicsAsset(Limbs);
+	}
+	// (Moved, then thought of, then drawn: no part of him a frame behind another.)
+	AddTickPrerequisiteComponent(S->GetCharacterMovement());
+	Body->AddTickPrerequisiteComponent(this);
+	const TSoftObjectPtr<UWowMotionSet>& Theirs = GetDefault<UWowLookSettings>()->MotionSet;
+	Moves = !Theirs.IsNull() && FPackageName::DoesPackageExist(Theirs.GetLongPackageName()) ? Theirs.LoadSynchronous() : nullptr;
+	Frame = MakeShared<FWowBody>();
+	Frame->Rig = FWowBody::Learn(Set->Body);
+	ListenForHits(S, this);
+	if (S->GetWeapon())
+	{
+		S->GetWeapon()->OnShot.AddDynamic(this, &UWowLookComponent::HeardShot);
+	}
 	Body->SetOwnerNoSee(true);
 	Body->bCastHiddenShadow = true;
 	BodyGun = Piece(Body, WeaponBone);
@@ -85,36 +156,24 @@ void UWowLookComponent::Dress()
 	HoldWeapon(FName("rifle"), NAME_None);
 }
 
-void UWowLookComponent::HoldWeapon(FName NewHold, FName NewKey)
+void UWowLookComponent::HoldWeapon(FName NewHold, FName NewModel)
 {
 	Hold = NewHold;
-	Key = NewKey;
-	const auto Of = [this](const TMap<FName, UStaticMesh*>& From) { UStaticMesh* const* M = From.Find(Hold); return M ? *M : nullptr; };
-	const FVector* Shift = Set->BodyShifts.Find(Hold);
-	UStaticMesh* Gun = Of(Set->Guns);
-	FVector At = Shift ? *Shift : FVector::ZeroVector;
-	// The weapon's own model where there is one, its grip where the hold's first weapon has its own:
-	// the clips' right hand closes on it there.
-	static const TMap<FName, FName> First = {{FName("rifle"), FName("carbine")}, {FName("marksman"), FName("m14_scope")},
-		{FName("shotgun"), FName("shotgun")}, {FName("pistol"), FName("m1911")}};
-	const UWowGunSet* Guns = UWowArmsComponent::GunSet();
-	const FWowGunLook* Own = Guns ? Guns->Guns.Find(Key) : nullptr;
-	const Wow::Arms::Book* Facts = Own && Own->Whole ? UWowArmsComponent::Facts() : nullptr;
-	if (Facts)
+	Model = NewModel;
+	UStaticMesh* Own = nullptr;
+#if WOW_OWN_ARMS
+	if (const UWowGunSet* Guns = UWowArmsComponent::GunSet())
 	{
-		Gun = Own->Whole;
-		const Wow::Arms::Grip* Mine = Facts->GripOf(std::string(TCHAR_TO_UTF8(*Key.ToString())) + ".grip");
-		const Wow::Arms::Grip* Its = Facts->GripOf(std::string(TCHAR_TO_UTF8(*First.FindRef(Hold).ToString())) + ".grip");
-		if (Mine && Its)
-		{
-			const Wow::Vec3 Off = Its->Hand.P - Mine->Hand.P;
-			At += FVector(Off.X, Off.Z, Off.Y) * 100.0;
-		}
+		const FWowGunLook* Look = Guns->Guns.Find(Model);
+		Own = Look ? Look->Whole : nullptr;
 	}
-	BodyGun->SetStaticMesh(Gun);
-	BodyGun->SetRelativeLocation(At);
-	// (A shell in the hand is seen only by the player, whose own arms carry it.)
-	BodyMag->SetStaticMesh(!Facts && Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
+#endif
+	bOwnModel = Own != nullptr;
+	const auto Of = [this](const TMap<FName, UStaticMesh*>& From) { UStaticMesh* const* M = From.Find(Hold); return M ? *M : nullptr; };
+	BodyGun->SetStaticMesh(Own ? Own : Of(Set->Guns));
+	// (A weapon's own model has its magazine in it. A shell in the hand is seen only by the player,
+	// whose clip carries it.)
+	BodyMag->SetStaticMesh(!Own && Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
 }
 
 void UWowLookComponent::ShowTeam(int32 Team)
@@ -138,28 +197,6 @@ const UAnimSequence* UWowLookComponent::Clip(bool bBody, const TCHAR* Name) cons
 	return C ? *C : nullptr;
 }
 
-void UWowLookComponent::Lead(TMap<const UAnimSequence*, float>& Weights, const TMap<const UAnimSequence*, float>& To, float DeltaTime, float Rate) const
-{
-	const bool bFirst = Weights.IsEmpty();
-	const float K = bFirst ? 1.f : 1.f - FMath::Exp(-Rate * DeltaTime);
-	for (const TPair<const UAnimSequence*, float>& T : To)
-	{
-		if (T.Key)
-		{
-			Weights.FindOrAdd(T.Key, 0.f);
-		}
-	}
-	for (auto It = Weights.CreateIterator(); It; ++It)
-	{
-		const float* Want = To.Find(It->Key);
-		It->Value += ((Want ? *Want : 0.f) - It->Value) * K;
-		if (!Want && It->Value < 0.01f)
-		{
-			It.RemoveCurrent();
-		}
-	}
-}
-
 void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, TickFunction);
@@ -174,40 +211,42 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		ShowTeam(PS->Team);
 	}
 	const bool bHands = S->IsAlive() && !S->HandsBusy();
-	const bool bAway = S->GetWeapon() && S->GetWeapon()->GetState().bAway;
-	const bool bBodyGun = S->GetMesh()->IsVisible() && ((bHands && !bAway) || !S->IsAlive());
+	const bool bBodyGun = S->GetMesh()->IsVisible() && ((bHands && !IsAway(S->GetWeapon())) || !S->IsAlive());
 	BodyGun->SetVisibility(bBodyGun);
-	BodyMag->SetVisibility(bBodyGun);
+	BodyMag->SetVisibility(bBodyGun && (!S->IsAlive() || Frame->Mover.bMagazineShown));
 	if (!S->IsAlive())
 	{
-		return;  // the ragdoll has the body
+		MoveFall(DeltaTime);
+		return;
 	}
 	if (const UWowWeaponComponent* W = S->GetWeapon())
 	{
 		const FName Now = W->HeldHold();
-		const FName Model = W->HeldKey();
-		if (Now != Hold || Model != Key)
+		const FName NowModel = ModelIn(W);
+		if (Now != Hold || NowModel != Model)
 		{
-			HoldWeapon(Now, Model);
+			HoldWeapon(Now, NowModel);
 			ReloadFor = -1.f;
 		}
 		const bool bReloading = W->GetState().bReloading;
 		ReloadFor = !bReloading ? -1.f : ReloadFor < 0.f ? 0.f : ReloadFor + DeltaTime;
 	}
 	ReloadBy = FMath::FInterpConstantTo(ReloadBy, ReloadFor >= 0.f ? 1.f : 0.f, DeltaTime, 6.f);
-	Clock += DeltaTime;
 	MoveBody(DeltaTime);
+}
+
+float UWowLookComponent::ReloadShare() const
+{
+	const AWowCharacter* S = Soldier();
+	const Wow::WeaponData* Data = S->GetWeapon() ? S->GetWeapon()->HeldData() : nullptr;
+	const float Whole = Data ? FMath::Max(0.2f, static_cast<float>(Data->ReloadTime)) : 2.f;
+	return ReloadFor < 0.f ? 1.f : FMath::Clamp(ReloadFor / Whole, 0.f, 1.f);
 }
 
 void UWowLookComponent::LayReload(FWowPlay& Play, const UAnimSequence* Clip) const
 {
-	if (!Clip || ReloadBy <= 0.f)
+	if (Clip && ReloadBy > 0.f)
 	{
-		return;
+		Play.Over = {Clip, ReloadShare() * Clip->GetPlayLength(), FMath::SmoothStep(0.f, 1.f, ReloadBy)};
 	}
-	const AWowCharacter* S = Soldier();
-	const Wow::WeaponData* Data = S->GetWeapon() ? S->GetWeapon()->HeldData() : nullptr;
-	const float Whole = Data ? FMath::Max(0.2f, static_cast<float>(Data->ReloadTime)) : 2.f;
-	const float Share = ReloadFor < 0.f ? 1.f : FMath::Clamp(ReloadFor / Whole, 0.f, 1.f);
-	Play.Over = {Clip, Share * Clip->GetPlayLength(), FMath::SmoothStep(0.f, 1.f, ReloadBy)};
 }

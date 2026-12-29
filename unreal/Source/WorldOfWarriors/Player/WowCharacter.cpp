@@ -77,6 +77,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepTraverse, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bKnocked);
 	DOREPLIFETIME(AWowCharacter, Reviving);
+	DOREPLIFETIME_CONDITION(AWowCharacter, RepAds, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
 	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
@@ -118,6 +119,11 @@ FVector AWowCharacter::EyeLocation() const
 FVector AWowCharacter::FeetLocation() const
 {
 	return GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+float AWowCharacter::SeenAds() const
+{
+	return !HasAuthority() && !IsLocallyControlled() ? RepAds / 252.f : (Weapon ? Weapon->AdsAmount() : 0.f);
 }
 
 Wow::Pose AWowCharacter::CurrentPose() const
@@ -283,6 +289,8 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	}
 	RepStance = static_cast<uint8>(Stance());
 	RepTraverse = static_cast<uint8>(Moves && Moves->IsTraversing() ? Moves->BodyMoves().Path.Kind : Wow::Movement::Traverse::None);
+	// (In steps of a quarter: enough to draw by, and sent seldom.)
+	RepAds = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(SeenAds(), 0.f, 1.f) * 4.f) * 63);
 	// The goggles come off when they are no longer carried (sold, dropped) or the body dies.
 	if (bNightVision && (bDead || !Vitals || !Wow::NightVision::Owns(Vitals->GetSheet())))
 	{
@@ -845,6 +853,11 @@ void AWowCharacter::GoLimp()
 {
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// (Where he is seen he falls first, by the way the shot went, and is limp then.)
+	if (LookOf && LookOf->FallDown())
+	{
+		return;
+	}
 	if (USkeletalMeshComponent* Body = GetMesh())
 	{
 		Body->SetCollisionProfileName(TEXT("Ragdoll"));
