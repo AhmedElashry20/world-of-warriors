@@ -17,6 +17,10 @@ STEEPEST = {"trunk": 0.10, "primary": 0.12, "secondary": 0.13, "tertiary": 0.14,
 FOOT = 0.52          # a stair's own steepest
 STAIR_FROM = 0.18    # a lane steeper than this has steps
 APART = 4.0          # between a street's known heights (metres)
+SEA_FROM = 20000.0   # water larger than this is the sea (square metres)
+QUAY = 2.2           # the least the land stands over it at its edge
+WALL_FROM = 1.3      # a bank by a street steeper than this over WALL_OUT is held by a wall (metres)
+WALL_OUT = 7.0
 LAND = 0.012         # what the land's own height weighs beside a street's or a house's
 
 
@@ -149,8 +153,9 @@ class Surface:
     SIDE = 1.6            # and holds it level this far past it: the pavement
     YARD = 5.0            # a house draws the ground to its floor this far out
 
-    def __init__(self, city, plan, middle, half, spec):
-        """`plan`: data/maps/<city>.json. `middle`, `half`: the playable square (metres)."""
+    def __init__(self, city, plan, middle, half, spec, open_to=None):
+        """`plan`: data/maps/<city>.json. `middle`, `half`: the playable square (metres). `open_to(x, z)`: whether no
+        house stands there (a retaining wall may)."""
         self.spec = spec
         self.real = Real(city, spec.get("blur", 1.0))
         self.datum, self.strength = spec["datum"], spec["strength"]
@@ -160,17 +165,28 @@ class Surface:
         self.middle = (cx, cz)
         self.grids = [Grid(cx - r, cz - r, int(2 * r / c), int(2 * r / c), c) for r, c in ((r0, 2.0), (r1, 4.0), (4096.0 + 32.0 * 8, 32.0), (256.0 * 60, 256.0))]
         # (The two coarse ones share corners with the finer: their own are multiples of the coarser square.)
-        for k in (2, 3):
-            g, c = self.grids[k], self.grids[k].cell
-            n = g.nx
-            self.grids[k] = Grid(c * round((cx - n * c / 2) / c), c * round((cz - n * c / 2) / c), n, n, c)
+        for k, c, on in ((2, 32.0, 256.0), (3, 256.0, 256.0)):
+            n = self.grids[k].nx
+            self.grids[k] = Grid(on * round((cx - n * c / 2) / on), on * round((cz - n * c / 2) / on), n, n, c)
+        # The sea: the water that is no pool.
+        self.sea = [w["poly"] for w in plan.get("water", ()) if abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(w["poly"], w["poly"][1:] + w["poly"][:1]))) > 2 * SEA_FROM]
+        self.open = open_to or (lambda x, z: True)
         self.box = (cx - r1, cz - r1, cx + r1, cz + r1)
         self.streets = []
         for i, s in enumerate(plan["streets"]):
             pts = s["pts"]
             if any(self.box[0] - 60 < p[0] < self.box[2] + 60 and self.box[1] - 60 < p[1] < self.box[3] + 60 for p in pts):
                 self.streets.append(Street(i, s["kind"], float(s["width"]), s.get("name_ar") or s.get("name") or "", pts))
+        self._by = {}
+        for s in self.streets:
+            for p in s.pts:
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        at = self._by.setdefault((int(p[0] // 16) + i, int(p[1] // 16) + j), [])
+                        if s not in at[-1:]:
+                            at.append(s)
         self._profiles()
+        self._banks()
         self._lay()
 
     # ---- What the land does by itself
@@ -182,11 +198,7 @@ class Surface:
                 k = min(max((f["r"] + f["soft"] - d) / f["soft"], 0.0), 1.0)
                 k = k * k * (3 - 2 * k)
                 h += (f["h"] - h) * k
-        for e in self.edges:
-            h += e.push(x, z)
         return h
-
-    edges = ()
 
     # ---- The streets' own heights
     def _profiles(self):
@@ -239,6 +251,42 @@ class Surface:
             s.h = [h[i] for i in run]
         self.crossings = [joined[i] for i in range(len(h))]
 
+    def _banks(self):
+        """Which stretches of which street's sides are held by a wall: where the land beside climbs or falls away
+        and no house stands in between. By street: {side: [a rise for each of its points, or None]}."""
+        x0, z0, x1, z1 = self.grids[0].x0 + 4, self.grids[0].z0 + 4, self.grids[0].x1 - 4, self.grids[0].z1 - 4
+        for s in self.streets:
+            s.banks = {1: [None] * len(s.pts), -1: [None] * len(s.pts)}
+            if s.long < 8.0:
+                continue
+            for q, p in enumerate(s.pts):
+                if not (x0 < p[0] < x1 and z0 < p[1] < z1):
+                    continue
+                a, b = s.pts[max(q - 1, 0)], s.pts[min(q + 1, len(s.pts) - 1)]
+                n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+                ox, oz = -(b[1] - a[1]) / n, (b[0] - a[0]) / n
+                for side in (1, -1):
+                    at = [(p[0] + ox * side * (s.width / 2 + e), p[1] + oz * side * (s.width / 2 + e)) for e in (self.SIDE - 0.3, self.SIDE + 1.5, self.SIDE + 3.5, WALL_OUT)]
+                    if not all(self.open(*w) for w in at) or any(self._street_at(w, s) for w in at):
+                        continue
+                    rise = self.land(*at[-1]) - s.h[q]
+                    if abs(rise) > WALL_FROM:
+                        s.banks[side][q] = rise
+            for side in (1, -1):        # (no wall of one post)
+                b = s.banks[side]
+                for q in range(len(b)):
+                    if b[q] is not None and (q == 0 or b[q - 1] is None) and (q == len(b) - 1 or b[q + 1] is None):
+                        b[q] = None
+
+    def _street_at(self, p, but):
+        """Whether another street runs there."""
+        for t in self._by.get((int(p[0] // 16), int(p[1] // 16)), ()):
+            if t is not but:
+                for q in range(len(t.pts) - 1):
+                    if near(p, t.pts[q], t.pts[q + 1])[1] < t.width / 2 + 1.0:
+                        return True
+        return False
+
     def _lay(self):
         """The corners' heights: each street's own inside it, the land's away from them, one easing into the other."""
         g0, g1, g2, g3 = self.grids
@@ -273,9 +321,9 @@ class Surface:
                             k = j * w + i
                             had = best.get(k)
                             if had is None or d < had[0]:
-                                best[k] = (d, ha + (hb - ha) * t)
+                                best[k] = (d, ha + (hb - ha) * t, q if t < 0.5 else q + 1, 1 if dx * ez - dz * ex > 0 else -1)
                 side = half + self.SIDE
-                for k, (d, h) in best.items():
+                for k, (d, h, q, hand) in best.items():
                     d = math.sqrt(d)
                     if d > reach:
                         continue
@@ -285,6 +333,8 @@ class Surface:
                     e = 0.0 if e < 0 else e
                     v = 1.0 - e / self.REACH
                     v = v * v / (e * e + 0.12)
+                    if e > 0.6 and s.banks[hand][q] is not None:
+                        v *= 0.02            # (past the wall the land is its own)
                     top[k] += v * h
                     low[k] += v
             land = array.array("d", (self.land(x, z) for _, x, z in g.corners()))
@@ -292,6 +342,39 @@ class Surface:
                 g.h[k] = (top[k] + LAND * land[k]) / (low[k] + LAND)
             self.off.append(off)
             self.pulls.append((top, low, land))
+        self._seams()
+
+    def bowls(self):
+        """The ground under a theatre's seats lies below them: it was cut into the hill (places.py lays the seats)."""
+        for b in self.spec.get("bowls", ()):
+            for g in self.grids[:2]:
+                for k, x, z in g.corners():
+                    dx, dz = x - b["at"][0], z - b["at"][1]
+                    r = math.hypot(dx, dz)
+                    if r < b["out"] + 0.8 and dx * b["open"][0] + dz * b["open"][1] < 4.0:
+                        g.h[k] = min(g.h[k], b["h"] - (0.02 if r < b["in"] - 1.5 else 0.6)) if r > b["in"] - 1.5 else b["h"] - 0.02
+        self._seams()
+
+    def shore(self):
+        """The sea's bed, and the quay's edge over it. Last of all, over what the streets and houses asked for."""
+        if not self.sea:
+            return
+        for g in self.grids:
+            w = g.nx + 1
+            wet = bytearray(len(g.h))
+            for poly in self.sea:
+                for j in range(g.nz + 1):
+                    z = g.z0 + j * g.cell + 0.01
+                    cut = sorted(a[0] + (z - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in zip(poly, poly[1:] + poly[:1]) if (a[1] > z) != (b[1] > z))
+                    for q in range(0, len(cut) - 1, 2):
+                        i0, i1 = max(0, int(math.ceil((cut[q] - g.x0) / g.cell))), min(g.nx, int((cut[q + 1] - g.x0) / g.cell))
+                        for i in range(i0, i1 + 1):
+                            wet[j * w + i] = 1
+            for k in range(len(g.h)):
+                if wet[k]:
+                    g.h[k] = -3.0
+                elif g.h[k] < QUAY:
+                    g.h[k] = QUAY
         self._seams()
 
     def terraces(self, houses):
@@ -317,7 +400,7 @@ class Surface:
                                 best[k] = e
                 for k, e in best.items():
                     v = 1.0 - math.sqrt(e) / r
-                    v = 0.45 * v * v / (e + 0.6)
+                    v = (0.45 if h.door else 0.12) * v * v / (e + 0.6)
                     top[k] += v * h.floor
                     low[k] += v
             for k in range(len(g.h)):

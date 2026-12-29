@@ -5,7 +5,13 @@ import math
 
 NEAR = 1.75          # what hangs on a wall, a balcony or an awning, stands out no further than this (metres)
 CELL = 0.5           # the squares a house is looked up by
-FLOOR_AT = 0.6       # a house's floor: this share of the ground along its street walls lies under it
+# A house's floor: this share of the ground along its street walls lies under it. High, for its shops and doors
+# go down to the pavement each by itself (shifts), and only what is under the pavement would be lost.
+FLOOR_AT = 0.86
+FLOOR_AT_MONUMENT = 0.6      # (a mosque's front is one: it does not step)
+MONUMENTS = ("mosque", "worship", "public")
+SHOP_BAY = {"maghrebi": (0.5, 3.3)}             # city_map.gd SHOP_BAY, styles/maghrebi.gd BAY: (what is left at a wall's ends, a bay)
+WINDOW_BAY = {"najdi": 3.6, "gulf": 3.2, "cairene": 3.0, "damascene": 3.2, "gulf_modern": 3.0, "hijazi": 3.0, "baghdadi": 3.2, "maghrebi": 3.4}     # city_map.gd WINDOWS
 STEP_IN = 0.02       # and its floor is this much over its doorstep
 NOBODY = -1
 
@@ -137,12 +143,25 @@ class Plan:
                 h.floor = surface.height(*h.door) + STEP_IN
                 continue
             seen.sort()
-            left = FLOOR_AT * sum(w for _, w in seen)
+            left = (FLOOR_AT_MONUMENT if h.kind in MONUMENTS else FLOOR_AT) * sum(w for _, w in seen)
             for y, w in seen:
                 left -= w
                 if left <= 0:
                     h.floor = y + STEP_IN
                     break
+
+
+def shifts(house, style, surface):
+    """How far each bay of each wall's ground floor stands under (less than 0) or over its house's own level, to meet
+    the pavement: by wall, (the shops' bays, the windows' bays, the door's), laid out as city_map.gd lays them."""
+    out = []
+    ends, bay = SHOP_BAY.get(style, (0.6, 4.2))
+    for a, b, long, d, o in house.edges():
+        def ground(t):
+            return surface.height(a[0] + d[0] * t + o[0] * 0.8, a[1] + d[1] * t + o[1] * 0.8) + STEP_IN - house.floor
+        shops, wins = max(1, int((long - ends) / bay)), max(1, int((long - 1.0) / WINDOW_BAY.get(style, 3.2)))
+        out.append((a, b, long, d, o, [ground((k + 0.5) / shops * long) for k in range(shops)], [ground((k + 0.5) / wins * long) for k in range(wins)], ground(long / 2)))
+    return out
 
 
 def doors(plan, faces):
@@ -169,3 +188,15 @@ def doors(plan, faces):
                 found += 1
                 break
     return found
+
+
+def has_shops(plan, house):
+    """Whether a house's ground floor is shops, as the Godot styles decide it (styles/damascene.gd, maghrebi.gd ... shops())."""
+    if house.kind not in ("house", "commercial") or house.height / max(house.storeys, 1) < 2.9:
+        return False
+    style, city = plan.get("style", ""), plan.get("city", "")
+    if style == "damascene":
+        return {"Amman": 2, "Beirut": 3}.get(city, 99) <= house.storeys
+    if style == "gulf_modern":
+        return house.storeys >= 3
+    return style in ("cairene", "maghrebi", "gulf", "baghdadi") and house.storeys >= 2
