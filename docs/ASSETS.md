@@ -79,6 +79,8 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 |---|---|
 | Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
 | `assets/textures/plants/desert_plants.png` | Drawn by `tools/textures/make_desert_plants.py` (2026-12-25; numpy, no pictures read): the open ground's dry grass, saltbush, thorn and rush, our own work |
+| Unreal: `Content/Cities/Desert/{Tuwaiq,Heap_*,MudWall,MudLump,Grass_*}` | Made by `unreal/Tools/make_desert.py` (2026-12-29; plain Python, nothing read): the escarpment and dunes, the heaps, the mud walls, the dry grass, our own work. `Boulder_*`, `Stone_*` and `Bush_*` beside them are the Namaqualand and Wild Rooibos Bush scans listed here, each stone by itself |
+| Unreal: `Content/Cities/Textures/T_street_names` | Drawn by `unreal/Tools/godot/export_city_raw.gd`: the streets' names (OpenStreetMap, ODbL) set in IBM Plex Sans Arabic (OFL) |
 | `assets/audio/world/{glass_out,power_off,power_on}.wav`, `assets/ui/icons*/hud_power.png` | Made by `tools/audio/make_light_sounds.py` and drawn here (2026-12-25), our own work |
 | `assets/textures/haven/{door,band}.png` | Drawn from nothing by `tools/textures/make_haven.py` (2026-12-25): the guest houses' carved door and woven band, our own work |
 | `assets/audio/world/{knock,haven_door}.wav`, `assets/ui/icons*/{hud_haven,hud_haven_out}.png` | Made by `tools/audio/make_haven_sounds.py` and drawn here (2026-12-25), our own work |
@@ -268,7 +270,7 @@ fixed earlier sets that had been imported lossless without mipmaps.
 | `assets/textures/aerial_asphalt_01` | Aerial Asphalt 01 (30 m scan) | Rob Tuytel | https://polyhaven.com/a/aerial_asphalt_01 | city roads (`city_map.gd` `_streets`) |
 | `assets/textures/cracked_concrete_wall` | Cracked Concrete Wall | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/cracked_concrete_wall | not yet (war damage) |
 | `assets/textures/broken_wall` | Broken Wall | Rob Tuytel | https://polyhaven.com/a/broken_wall | not yet (war damage) |
-| `assets/textures/rock_face_03` | Rock Face 03 | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 | not yet (cliffs) |
+| `assets/textures/rock_face_03` | Rock Face 03 | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 | Tuwaiq's cliffs in Unreal (`unreal/Tools/import_desert.py`) |
 | `assets/textures/weathered_brown_planks` | Weathered Brown Planks | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/weathered_brown_planks | not yet (doors, shacks) |
 
 The phones' 1K copies of these five sets are the 2K files halved (Lanczos, JPEG quality 90), made here

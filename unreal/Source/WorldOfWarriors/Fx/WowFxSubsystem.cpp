@@ -276,6 +276,17 @@ void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, do
 		}
 	}
 	const Wow::Weather::SunAt S = Wow::Weather::Sun(Wow::Life::HourAt(GS.CalendarNow(), B), Dust, B);
+	// The windows' lamps come on as the sun goes under.
+	const float Night = 1.f - FMath::SmoothStep(-5.f, 3.f, static_cast<float>(S.SunElevation));
+	if (FMath::Abs(Night - ShownNight) > 0.004f)
+	{
+		City = City ? City : GetDefault<UWowFxSettings>()->City.LoadSynchronous();
+		if (City)
+		{
+			UKismetMaterialLibrary::SetScalarParameterValue(this, City, TEXT("Night"), Night);
+		}
+		ShownNight = Night;
+	}
 	// A directional light shines along its forward vector: pitched down by the light's height (the
 	// sun's, or the moon's at night). Moved only when it has moved enough to see (a moved light
 	// throws its cached shadows away).

@@ -53,6 +53,8 @@ func _export() -> void:
 			_light(n, lights)
 		elif n is GeometryInstance3D:
 			_geometry(n)
+	_city.visible = false     # (all of it is read by now: not drawn again with every name)
+	_names(texts)
 	var meshes := []
 	for key: Array in _merged:
 		var b: Dictionary = _merged[key]
@@ -141,6 +143,11 @@ func _geometry(g: GeometryInstance3D) -> void:
 		var t := g.global_transform * mm.get_instance_transform(i)
 		var c := mm.get_instance_color(i) if mm.use_colors else Color.WHITE
 		var d := mm.get_instance_custom_data(i) if mm.use_custom_data else Color(0, 0, 0, 0)
+		if String(_mats[mats[0]].kind) == "grass":
+			# (Its shader's own stretch: a desert bush is wider than it is tall.)
+			var plant := floorf((1.0 - c.a) * 4.0 + 0.5)
+			if plant == 1.0 or plant == 2.0:
+				t.basis = t.basis * Basis.from_scale(Vector3(1.45, 1.05, 1.45))
 		places.append_array([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z,
 			t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z,
 			c.r, c.g, c.b, c.a, d.r, d.g, d.b, d.a])
@@ -296,6 +303,83 @@ func _text(l: Label3D, into: Array) -> void:
 	into.append({"text": l.text, "basis": [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z],
 		"at": [t.origin.x, t.origin.y, t.origin.z], "size": l.font_size * l.pixel_size, "width": l.width * l.pixel_size,
 		"colour": [l.modulate.r, l.modulate.g, l.modulate.b], "node": String(l.name), "shown": l.is_visible_in_tree()})
+
+
+## The street signs' names, shaped and set here (Unreal's text in the world does not join Arabic
+## letters): each once on a sheet, white on the plate's blue, and a face with it for every sign.
+func _names(texts: Array) -> void:
+	if texts.is_empty():
+		return
+	const TILE := Vector2i(1024, 96)
+	const ACROSS := 4
+	const HIGH := 0.46     # metres of the plate a tile covers
+	var signs: Script = load("res://scenes/maps/styles/riyadh_streets.gd")
+	# The plate's blue as Unreal shows it (measured on a picture: the plate's paint is darker there
+	# than its number, so the names' ground would stand out on it as a lighter box).
+	var full: Color = signs.SIGN_BLUE.srgb_to_linear()
+	var blue := Color(full.r * 0.25, full.g * 0.52, full.b * 0.62).linear_to_srgb()
+	var px := TILE.y / HIGH
+	var place := {}
+	for t: Dictionary in texts:
+		if not place.has(t.text):
+			place[t.text] = place.size()
+	var size := Vector2i(TILE.x * ACROSS, nearest_po2(ceili(float(place.size()) / ACROSS) * TILE.y))
+	var view := SubViewport.new()
+	view.size = TILE
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	# (Drawn by hand, now: macOS gives no frames to a window behind others, so none is waited for.)
+	var ink := RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(ink, view.find_world_2d().canvas)
+	var font: Font = load("res://assets/fonts/IBMPlexSansArabic-Bold.ttf")
+	var tall := roundi(float(texts[0].size) * px * 0.88)     # (a little air round the letters)
+	var step: float = font.get_height(tall) - 14.0 * tall / signs.SIGN_FONT
+	var wide := {}
+	var sheet := Image.create(size.x, size.y, false, Image.FORMAT_RGB8)
+	sheet.fill(blue)
+	for text: String in place:
+		var lines := text.split("\n")
+		var y: float = (TILE.y - step * (lines.size() - 1) - font.get_height(tall)) * 0.5 + font.get_ascent(tall)
+		var w := 0.0
+		RenderingServer.canvas_item_clear(ink)
+		RenderingServer.canvas_item_add_rect(ink, Rect2(Vector2.ZERO, TILE), blue)
+		for line in lines:
+			font.draw_string(ink, Vector2(0.0, y), line, HORIZONTAL_ALIGNMENT_CENTER, TILE.x, tall, Color(0.97, 0.97, 0.97))
+			w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x)
+			y += step
+		RenderingServer.force_draw(false)
+		var one := view.get_texture().get_image()
+		one.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(one, Rect2i(Vector2i.ZERO, TILE), Vector2i(place[text] % ACROSS, place[text] / ACROSS) * TILE)
+		wide[text] = minf(w + 8.0, TILE.x)
+	sheet.save_png(_out.path_join("textures/street_names.png"))
+	RenderingServer.free_rid(ink)
+	view.queue_free()
+	_mats.append({"kind": "street_names", "params": {}, "textures": {"albedo_tex": "textures/street_names.png"}})
+	for t: Dictionary in texts:
+		var b: Array = t.basis
+		var x := Vector3(b[0], b[1], b[2])
+		var y := Vector3(b[3], b[4], b[5])
+		var z := Vector3(b[6], b[7], b[8])
+		var o := Vector3(t.at[0], t.at[1], t.at[2])
+		var half: float = wide[t.text] / px * 0.5
+		var mid := Vector2((place[t.text] % ACROSS + 0.5) * TILE.x, (place[t.text] / ACROSS + 0.5) * TILE.y)
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		var v := PackedVector3Array()
+		var uv := PackedVector2Array()
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			v.append(o + x * (c.x * half) + y * (c.y * HIGH * 0.5))
+			uv.append((mid + Vector2(c.x * wide[t.text] * 0.5, -c.y * TILE.y * 0.5)) / Vector2(size))
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([z, z, z, z])
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		var key := [_mats.size() - 1, floori(o.x / CELL), floori(o.z / CELL)]
+		if not _merged.has(key):
+			_merged[key] = _new_builder(Vector3((key[1] + 0.5) * CELL, 0.0, (key[2] + 0.5) * CELL))
+		_append(_merged[key], a, Transform3D.IDENTITY)
+	print("export: %d street names on a sheet of %s, %d signs" % [place.size(), size, texts.size()])
 
 
 ## Boxes as [middle, half sizes, basis]; everything else as triangles in the bin file.

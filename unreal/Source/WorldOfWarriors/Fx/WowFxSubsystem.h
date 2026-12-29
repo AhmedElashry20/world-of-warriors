@@ -106,6 +106,9 @@ private:
 	TWeakObjectPtr<class ADirectionalLight> SunLight;
 	float SunIntensity = 0.f;
 	double SunYaw = 0.0;
+	UPROPERTY(Transient)
+	UMaterialParameterCollection* City = nullptr;
+	float ShownNight = -1.f;
 	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
 	TArray<FHeardShot> Heard;  // one per shooter, the latest

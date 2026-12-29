@@ -56,4 +56,8 @@ class WORLDOFWARRIORS_API UWowFxSettings : public UDeveloperSettings
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "Wow")
 	TSoftObjectPtr<UWowFxSet> FxSet;
+
+	// What the cities' materials are told (scalar "Night", 0 to 1: their windows' lamps).
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UMaterialParameterCollection> City;
 };

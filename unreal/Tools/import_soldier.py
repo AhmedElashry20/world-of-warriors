@@ -101,6 +101,7 @@ def master(name, clear=False):
         glow = node(unreal.MaterialExpressionVectorParameter, parameter_name="Glow", default_value=unreal.LinearColor(0, 0, 0, 1))
         MEL.connect_material_property(glow, "", P.MP_EMISSIVE_COLOR)
     MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True)
+    MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE, True)     # (the weapons)
     for e in MEL.recompile_material(m) or []:
         unreal.log_error("[soldier] %s: %s" % (name, e))
     EAL.save_loaded_asset(m)
@@ -325,6 +326,12 @@ def main():
                 bring(source, raw)
                 mesh = move(found(raw, unreal.StaticMesh)[0], "%s/Meshes/SM_%s_%s" % (HOME, part.capitalize(), hold))
                 slots(mesh, looks, True)
+                # (Nanite draws no glass: the rifle's sight would lose its lens.)
+                if any(m.material_interface and m.material_interface.get_base_material().get_editor_property("blend_mode") not in
+                       (unreal.BlendMode.BLEND_OPAQUE, unreal.BlendMode.BLEND_MASKED) for m in mesh.static_materials):
+                    nanite = mesh.get_editor_property("nanite_settings")
+                    nanite.set_editor_property("enabled", False)
+                    mesh.set_editor_property("nanite_settings", nanite)
                 into[hold] = mesh
                 keep.append(mesh)
     # From the frame a weapon has in the player's view to the one it has in the body's hands, in the

@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
+import import_desert  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 # Where in each district the match is: Riyadh's between Al-Masmak's walls and the Grand Mosque's square.
@@ -182,8 +183,9 @@ def main(name, opts):
         actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] in (("Light", "Starts", "Play") if only_scene else ("Cities", "Light", "Starts", "Play"))])
     else:
         levels.new_level(level)
-    far = [i for i, m in enumerate(city["materials"]) if m["kind"].startswith("skyline") or i == 0]
-    said = "the streets left as they are" if only_scene else unreal.WowCityLibrary.import_city(export, folder + "/Meshes", looks, far, cx, cz, radius)
+    proxy = [i for i, m in enumerate(city["materials"]) if m["params"].get("proxy", 0) > 0.5]
+    far = [i for i, m in enumerate(city["materials"]) if (m["kind"].startswith("skyline") or m["kind"] == "ground") and i not in proxy]
+    said = "the streets left as they are" if only_scene else unreal.WowCityLibrary.import_city(export, folder + "/Meshes", looks, far, proxy, cx, cz, radius)
     if not said:
         return
     say(said)
@@ -200,6 +202,8 @@ def main(name, opts):
         starts(world, json.load(f)["streets"], cx, cz)
     levels.save_current_level()
     say("saved %s" % level)
+    if name == "riyadh" and not only_scene:
+        import_desert.main(name, cx, cz, PLAY)
 
 
 if __name__ == "__main__":

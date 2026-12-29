@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Engine/CollisionProfile.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
 #include "HAL/FileManager.h"
@@ -272,6 +273,30 @@ namespace
 		TMap<TPair<FIntPoint, int32>, FSection> Made;   // [square, material]
 	};
 
+	// Only the faces whose middle is outside the circle, drawn in a little: where a real wall crosses the
+	// circle it stands in front of its stand-in.
+	void LeaveOutside(FSection& S, const FVector3f& Origin, const FVector2f& Centre, float Radius)
+	{
+		TArray<int32> Kept;
+		for (int32 K = 0; K + 2 < S.I.Num(); K += 3)
+		{
+			if (!S.V.IsValidIndex(S.I[K]) || !S.V.IsValidIndex(S.I[K + 1]) || !S.V.IsValidIndex(S.I[K + 2]))
+			{
+				continue;
+			}
+			const FVector3f Mid = (S.V[S.I[K]] + S.V[S.I[K + 1]] + S.V[S.I[K + 2]]) / 3.f + Origin;
+			if ((FVector2f(Mid.X, Mid.Z) - Centre).Size() > Radius)
+			{
+				Kept.Append(&S.I[K], 3);
+			}
+		}
+		S.I = MoveTemp(Kept);
+		for (int32 K = 0; K < S.V.Num(); ++K)
+		{
+			S.V[K] -= S.N[K] * 0.12f;
+		}
+	}
+
 	// A basis (three columns) and a place in the rules' axes, as Unreal's. The mesh was turned into
 	// Unreal's axes already, so the basis is turned on both sides.
 	FTransform PlacedAt(const float* F)
@@ -283,7 +308,7 @@ namespace
 }
 
 FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Package, const TArray<UMaterialInterface*>& Materials,
-	const TArray<int32>& Everywhere, float X, float Z, float Radius)
+	const TArray<int32>& Everywhere, const TArray<int32>& Beyond, float X, float Z, float Radius)
 {
 	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
 	FString Text;
@@ -340,7 +365,7 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		{
 			At = FVector3f((*Origin)[0]->AsNumber(), (*Origin)[1]->AsNumber(), (*Origin)[2]->AsNumber());
 			const int32 Mat = O->GetArrayField(TEXT("sections"))[0]->AsObject()->GetIntegerField(TEXT("material"));
-			if (!Everywhere.Contains(Mat))
+			if (!Everywhere.Contains(Mat) && !Beyond.Contains(Mat))
 			{
 				if (Materials.IsValidIndex(Mat) && Materials[Mat])
 				{
@@ -356,7 +381,11 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		TArray<FSection> Sections;
 		for (const TSharedPtr<FJsonValue>& S : O->GetArrayField(TEXT("sections")))
 		{
-			Sections.Add(ReadSection(Bin, *S->AsObject()));
+			FSection& Read = Sections.Add_GetRef(ReadSection(Bin, *S->AsObject()));
+			if (Beyond.Contains(Read.Material))
+			{
+				LeaveOutside(Read, At, FVector2f(X, Z), Radius);
+			}
 		}
 		UStaticMesh* M = NewMesh(Package, Name.Replace(TEXT("-"), TEXT("m")));
 		if (!Fill(M, Sections, Materials, false))
@@ -441,6 +470,9 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		I->SetCanEverAffectNavigation(false);
 		I->SetNumCustomDataFloats(4);
+		// (Plants sway only close by, and their shadows stay as they are: moving ones are drawn anew each frame.)
+		I->SetWorldPositionOffsetDisableDistance(4000);
+		I->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
 		TArray<FTransform> T;
 		for (int32 K = 0; K < At.Num(); K += 20)
 		{
@@ -524,4 +556,68 @@ int32 UWowCityLibrary::Settle()
 		}
 	}
 	return Tiles;
+}
+
+TArray<FTransform> UWowCityLibrary::InstancesOf(UStaticMesh* Mesh, bool bTake)
+{
+	TArray<FTransform> Out;
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Mesh)
+	{
+		return Out;
+	}
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TArray<UInstancedStaticMeshComponent*> All;
+		It->GetComponents(All);
+		for (UInstancedStaticMeshComponent* C : All)
+		{
+			if (C->GetStaticMesh() != Mesh)
+			{
+				continue;
+			}
+			for (int32 K = 0; K < C->GetInstanceCount(); ++K)
+			{
+				C->GetInstanceTransform(K, Out.AddDefaulted_GetRef(), true);
+			}
+			if (bTake)
+			{
+				It->Modify();
+				It->RemoveInstanceComponent(C);
+				C->DestroyComponent();
+			}
+		}
+	}
+	return Out;
+}
+
+void UWowCityLibrary::SetSolid(UStaticMesh* Mesh, bool bSolid)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	Mesh->CreateBodySetup();
+	UBodySetup* Body = Mesh->GetBodySetup();
+	Body->Modify();
+	Body->RemoveSimpleCollision();
+	Body->CollisionTraceFlag = bSolid ? CTF_UseComplexAsSimple : CTF_UseSimpleAsComplex;
+	Body->DefaultInstance.SetCollisionProfileName(bSolid ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	Body->InvalidatePhysicsData();
+	Body->CreatePhysicsMeshes();
+	Mesh->MarkPackageDirty();
+}
+
+void UWowCityLibrary::Scatter(UStaticMesh* Mesh, const TArray<FTransform>& At, const FString& Label, const FString& Folder, float CullMetres, bool bSolid)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Mesh || At.Num() == 0)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* C = NewInstances(NewActor(World, Label, FName(*Folder)), Mesh);
+	C->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(bSolid);
+	C->SetCullDistances(0, FMath::RoundToInt32(CullMetres * 100.f));
+	C->AddInstances(At, false, true);
 }

@@ -14379,6 +14379,48 @@ random trials; it fails the same on 25b1f64).
 - Pictures: `docs/screens/2026-12-29_unreal/stage3_*.png`.
 - Known: in two runs right after the scope's material was remade, its picture looked at the ground; not again in the four
   runs since, and the cause was not found (`poses.sh` now fails if the view is not level).
-- Not drawn yet: street-name signs, plants, the haven's doors, lit windows, the far skyline.
+- (Street-name signs, plants, the haven's doors, lit windows and the far skyline: drawn in the next entry.)
 - Not tried: listening to the sounds (the tests run silent), the second team's cloth close up, walking into a mosque
   (closed by the test bed's own collision), two real clients, a packaged build, a person at the keys.
+
+## 2026-12-29 (evening) — Unreal: the rest of Al-Dirah, its stone, and the desert round it
+
+The owner asked for what was still undrawn, then: why the stone is not real, everything of the
+Middle East, and truer dunes, mountains and stones. The Godot game and its files are untouched.
+
+**Completed**
+- **What was missing**: 275 street-name plates (135 names, on one sheet the export draws), the guest
+  houses' carved doors and lanterns, windows with a lamp behind them (they come on with Life mode's
+  night), and the plain city beyond the 320 m that is brought in, so that no street ends in a void.
+- **The stone**: two causes. The wall shader blends in a second look at its picture turned 37 degrees,
+  which hides a plaster's repeat and lays a stone wall's courses askew; and the picture is a scan of a
+  damp, lichened wall. In Unreal the stone is now cut by the shader: level courses of limestone in
+  running bond, each block its own tone and grain, sunk joints (`WowAshlar`, `Shaders/WowCity.ush`).
+- **Relief the right way up**: the walls' and the ground's normal maps were added with their vertical
+  upside down (hollows lit as bumps), as the test bed has it. Turned round in Unreal (`WowRelief`).
+- **The desert** (`Tools/make_desert.py` makes the shapes, `Tools/import_desert.py` brings them in):
+  the Tuwaiq escarpment to the west at about 4 km, dunes across the north wind, low hills; heaps of
+  slid sand and stone and worn mud walls in place of the cones and boxes; 20,888 stones, 422 boulders,
+  6,295 bushes and 8,177 clumps of grass in place of the painted plants. The stones, boulders and
+  bushes are scans that were in the repo already (CC0).
+- The cover's collision is the rules' own, as it was. The boulders are solid, and stand only outside
+  the match's 150 m.
+- The rifle's sight glass and the weapons' materials would have been drawn grey in a packaged game
+  (Nanite flags): set right, no warning left.
+
+**Checked** (M3 Max, 14 cores, 36 GB)
+- Play test on the finished level: Success. 53.9 frames a second at 1280 x 720 over 65 s, the slowest
+  frame 169.8 ms; the bots walked 897 m and made 1 kill. The same level without the desert: 56.5.
+- At 1920 x 1080, nothing else on the GPU: 48.3 and 52.7 on King Turki's street, 64.2 and 48.0 by
+  Al-Masmak, 55.2 on Al-Thumairi, 41.3 from the air (before the desert: 52.7, 56.6, 68.5, 53.8, 61.4, 44.1).
+- A fault the play test found: the import had wrapped the mountains in a collision hull that took in
+  the whole city, so no soldier could come in. The hulls are gone, and the import now reports any
+  start that something stands on.
+
+**Not done, not tried**
+- Night is very dark: the street lamps give no light yet.
+- On some walls a roof beam sticks out through the name plate, as in the Godot game.
+- With another program holding 19 GB or more of the GPU's memory the game can run out and stop.
+- A packaged build, two real clients, a person playing.
+
+Pictures: `docs/screens/2026-12-29_unreal/stage3b_*.png`.

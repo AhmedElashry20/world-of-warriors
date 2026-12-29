@@ -56,6 +56,20 @@ def texture(path, repo, export):
     return t
 
 
+def night():
+    """How far on the night is, 0 to 1: set by the game's clock (UWowFxSubsystem::StepSun)."""
+    path = MASTERS + "/MPC_City"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    c = TOOLS.create_asset("MPC_City", MASTERS, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    p = unreal.CollectionScalarParameter()
+    p.set_editor_property("parameter_name", "Night")
+    p.set_editor_property("default_value", 0.0)
+    c.set_editor_property("scalar_parameters", [p])
+    EAL.save_loaded_asset(c)
+    return c
+
+
 class Graph:
     """One master material: a Custom node that calls into WowCity.ush, its inputs, its outputs."""
 
@@ -116,6 +130,11 @@ class Graph:
         if slope:
             self.slope(name, n)
 
+    def night(self):
+        n = self.node(unreal.MaterialExpressionCollectionParameter, collection=night())
+        n.set_editor_property("parameter_name", "Night")
+        self.add("Night", n)
+
     def finish(self, code, tangent=False, mask=False, metal=True, spec=True):
         c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
         c.set_editor_property("output_type", F3)
@@ -171,10 +190,10 @@ def masters(pick):
                  ("brick_tex", "colour"), ("brick_normal_tex", "normal"), ("wear_tex", "mask")):
         g.picture(n, pick("building", n), k)
     g.colour("tint")
-    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4)):
+    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0)):
         g.scalar(n, v)
     out["building"] = g.finish("FWowSurface S = WowWall(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), albedo_tex, normal_tex, rough_tex, ao_tex, sand_tex, brick_tex, brick_normal_tex, wear_tex, "
-                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief);")
+                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar);")
 
     g = Graph("M_CityGround")
     g.world(normal=False, eye=True)
@@ -193,8 +212,9 @@ def masters(pick):
     for n, k in (("wood_tex", "colour"), ("wood_rough", "mask"), ("noise_tex", "mask"), ("door_tex", "colour"), ("door_rough", "mask"), ("door_ao", "mask"),
                  ("shutter_tex", "colour"), ("shutter_rough", "mask"), ("shutter_ao", "mask"), ("details", "colour"), ("shop_rooms", "colour"), ("shop_depth", "mask")):
         g.picture(n, pick("openings", n), k)
+    g.night()
     out["openings"] = g.finish("FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
-                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth);")
+                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);")
 
     g = Graph("M_CityWares")
     g.world(eye=True)
@@ -280,7 +300,63 @@ S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""", tangent=True)
     g.vertex_colour()
     g.uv()
     g.colour("win", (0.25, 0.75, 0.3, 0.75), "RGBA")
-    out["skyline"] = g.finish("FWowSurface S = WowSkyline(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win);")
+    g.night()
+    out["skyline"] = g.finish("FWowSurface S = WowSkyline(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, Night);")
+
+    g = Graph("M_CityLitWindow")
+    g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
+    g.vertex_colour()
+    g.uv(slope=False)
+    g.night()
+    out["lit_windows"] = g.finish("FWowSurface S = WowLitWindow(Nw, float4(VRgb, VA), Uv, Night);")
+
+    g = Graph("M_CityHaven", two_sided=True)
+    g.world()
+    g.vertex_colour()
+    g.uv()
+    for n, k in (("door_tex", "colour"), ("band_tex", "colour"), ("noise_tex", "mask")):
+        g.picture(n, pick("haven", n), k)
+    g.scalar("lit", 1.0)
+    g.night()
+    out["haven"] = g.finish("FWowSurface S = WowHaven(Pw, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, door_tex, band_tex, noise_tex, lit, Night);")
+
+    # The open ground's plants: four pictures on one sheet, which one in the instance's fourth number.
+    g = Graph("M_CityPlant", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=0.45, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    g.uv()
+    g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
+    g.add("Inst", g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=0, const_default_value=unreal.LinearColor(1, 1, 1, 1)))
+    which = g.add("Which", g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=3, const_default_value=1.0))
+    g.picture("plants", pick("grass", "plants"), "colour")
+    g.colour("tint")
+    through = MEL.create_material_expression(g.m, unreal.MaterialExpressionConstant3Vector, -300, 500)
+    through.set_editor_property("constant", unreal.LinearColor(0.09, 0.085, 0.045, 1))
+    MEL.connect_material_property(through, "", P.MP_SUBSURFACE_COLOR)
+    # A little sway in the wind, most at the tip, the woody ones stiffer.
+    sway = MEL.create_material_expression(g.m, unreal.MaterialExpressionCustom, -300, 700)
+    ins = []
+    for n in ("At", "Uv", "T", "Which"):
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", n)
+        ins.append(i)
+    sway.set_editor_property("inputs", ins)
+    sway.set_editor_property("output_type", F3)
+    sway.set_editor_property("code", "float Kind = floor((1 - Which) * 4 + 0.5); float Up = 1 - Uv.y; float3 W = At * 0.01;\n"
+                             "float Bend = 6 * Up * Up * (Kind == 1 || Kind == 2 ? 0.45 : 1);\n"
+                             "return float3(cos(T * 1.3 + W.x * 0.3) * 0.6, sin(T * 1.7 + W.y * 0.35 + W.x * 0.2), 0) * Bend;")
+    where = g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    for n, node in (("At", where), ("Uv", g.node(unreal.MaterialExpressionTextureCoordinate)), ("T", g.node(unreal.MaterialExpressionTime)), ("Which", which)):
+        if not MEL.connect_material_expressions(node, "", sway, n):
+            unreal.log_error("[city] M_CityPlant: %s not connected" % n)
+    MEL.connect_material_property(sway, "", P.MP_WORLD_POSITION_OFFSET)
+    out["grass"] = g.finish("""FWowSurface S = (FWowSurface)0;
+float Kind = floor((1.0 - Which) * 4.0 + 0.5);
+float2 At = (clamp(Uv, 0.004, 0.996) + float2(fmod(Kind, 2.0), floor(Kind * 0.5))) * 0.5;
+float4 A = plants.SampleGrad(WOW_CLAMP, At, Uvx * 0.5, Uvy * 0.5);
+float2 Dx = Uvx * 512.0, Dy = Uvy * 512.0;
+float Level = max(0.0, 0.5 * log2(max(max(dot(Dx, Dx), dot(Dy, Dy)), 1e-6)));
+S.Color = A.rgb * tint * WowLinear(Inst) * (0.62 + 0.38 * smoothstep(0.0, 0.4, 1.0 - Uv.y));
+S.Normal = Nw; S.Rough = 0.95; S.Spec = 0.2; S.AO = 1.0;
+OutMask = A.a * (1.0 + Level * 0.16);""", mask=True)
     return out
 
 
@@ -293,11 +369,16 @@ def instance(index, spec, made, repo, export, folder):
         vectors["tint"] = p.get("tint", [1, 1, 1, 1])
         names = ("metres", "worn", "whitewash", "streaks", "chroma_sun", "sand_settle") if kind == "building" else ("metres", "sand_amount", "stain_amount", "variety", "desert")
         scalars = {n: p[n] for n in names if n in p}
+        if kind == "building" and "large_sandstone_blocks" in str(t.get("albedo_tex")):
+            # Riyadh's limestone, cut and laid by the shader (WowAshlar); its grain is the plaster scan's
+            # (the sandstone scan is a damp, lichened wall: green and dark in this light).
+            for n in [n for n in pictures if n in ("albedo_tex", "normal_tex", "rough_tex", "ao_tex")]:
+                pictures[n] = pictures[n].replace("large_sandstone_blocks_01", "grey_plaster_03")
+            vectors["tint"] = [1, 1, 1, 1]
+            scalars["ashlar"] = 0.34
     elif kind in ("openings", "own_wares", "own_car"):
         parent = made[kind]
     elif kind.startswith("skyline"):
-        if p.get("proxy", 0) > 0.5:
-            return None      # a stand-in for a building that is here itself
         parent = made["skyline"]
         vectors["win"] = p.get("win", [0.25, 0.75, 0.3, 0.75])
     elif kind == "own_car_glass":
@@ -305,6 +386,17 @@ def instance(index, spec, made, repo, export, folder):
         pictures = {}
         vectors["tint"] = [0.012, 0.014, 0.016, 1]
         scalars = {"roughness": 0.04, "specular": 0.8}
+    elif kind == "lit_windows":
+        parent = made[kind]
+    elif kind == "haven":
+        parent = made[kind]
+        scalars["lit"] = p.get("lit", 1.0)
+    elif kind == "grass":
+        parent = made[kind]
+        vectors["tint"] = p.get("tint", [1, 1, 1, 1])
+    elif kind == "street_names":
+        parent = made["M_CityProp"]
+        scalars = {"roughness": 0.45}
     elif kind == "shop_signs":
         parent = made["M_CityProp"]
         pictures = {"albedo_tex": t["texture_albedo"]}

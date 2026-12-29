@@ -9,3 +9,5 @@ for n in "${@:-riyadh}"; do
 	"$GODOT" --path "${GODOT_PROJECT:-$ROOT}" --rendering-driver opengl3 --resolution 640x360 \
 		--script "$ROOT/unreal/Tools/godot/export_city_raw.gd" -- "$n" "$ROOT/unreal/Import/Cities/$n" 2>&1 | grep -E "^export|SCRIPT ERROR"
 done
+# The desert round Al-Dirah (its shapes are made, not exported).
+python3 "$ROOT/unreal/Tools/make_desert.py"
