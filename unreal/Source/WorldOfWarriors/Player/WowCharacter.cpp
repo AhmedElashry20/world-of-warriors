@@ -11,6 +11,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
@@ -41,13 +42,13 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	Arms->SetOnlyOwnerSee(true);
 	Arms->SetCastShadow(false);
 	Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Arms->SetRelativeLocation(ArmsRest);
 
 	Vitals = CreateDefaultSubobject<UWowVitalsComponent>(TEXT("Vitals"));
 	Weapon = CreateDefaultSubobject<UWowWeaponComponent>(TEXT("Weapon"));
 	// The body stands on the capsule's foot and faces its front (its mesh looks along -Y).
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, 90.f, 0.f));
 	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
+	HandsOf = CreateDefaultSubobject<UWowArmsComponent>(TEXT("Hands"));
 }
 
 void AWowCharacter::BeginPlay()
@@ -383,8 +384,10 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Pitch += static_cast<float>(Recoil.X + Kick.X);
 	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
+	// (What the hands' own work does to the head: a throw, a blow. Seen only.)
+	View += HandsOf ? HandsOf->Head() : FRotator::ZeroRotator;
 	Camera->SetWorldRotation(View);
-	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
+	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, FMath::SmoothStep(0.0, 1.0, Ads))) : BaseFov);
 }
 
 void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll)
@@ -446,14 +449,6 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 	LastLook = Breathed;
 	bHasLastLook = true;
 	OutRoll = Out.CameraRoll;
-	if (Arms)
-	{
-		// Rules view space (x right, y up, z back) -> the camera's (x forward, y right, z up), cm.
-		const FVector Offset(-Out.Offset.Z * 100.0, Out.Offset.X * 100.0, Out.Offset.Y * 100.0);
-		const FRotator Turn(static_cast<float>(Out.Angles.X), static_cast<float>(-Out.Angles.Y), static_cast<float>(Out.Angles.Z));
-		const FTransform Rest(ArmsRestRotation, ArmsRest);
-		Arms->SetRelativeTransform(Rest * FTransform(Turn, Offset));
-	}
 }
 
 void AWowCharacter::Die()

@@ -294,8 +294,12 @@ def story_files() -> dict[pathlib.Path, str]:
 
 
 def strings() -> list[tuple[str, str, str]]:
-    with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
-        return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
+    """The Godot game's texts, and those only this one shows (strings_unreal.csv)."""
+    out: list[tuple[str, str, str]] = []
+    for path in (ROOT / "localization" / "strings.csv", pathlib.Path(__file__).with_name("strings_unreal.csv")):
+        with open(path, encoding="utf-8", newline="") as f:
+            out += [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
+    return out
 
 
 def string_table_csv() -> str:

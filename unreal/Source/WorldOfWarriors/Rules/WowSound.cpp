@@ -121,11 +121,16 @@ std::vector<Cue> Handling(const LoadoutStepResult& Step, const WeaponSim& Held)
 	if (Step.bReloadStarted)
 	{
 		const double Total = Held.ReloadLeft;
-		Out.push_back({"mag_out", 0.0, -4.0});
-		Out.push_back({"mag_in", Total * 0.55, -3.0});
-		if (Held.Ammo == 0)
+		// (At the moments the hands do it: Wow::Arms::Motion::Reload.)
+		const bool bEmpty = Held.Ammo == 0;
+		if (!Held.Data.bReloadPerRound)
 		{
-			Out.push_back({"bolt", Total * 0.85, -3.0});
+			Out.push_back({"mag_out", Total * (bEmpty ? 0.14 : 0.20), -4.0});
+			Out.push_back({"mag_in", Total * (bEmpty ? 0.57 : 0.72), -3.0});
+			if (bEmpty)
+			{
+				Out.push_back({"bolt", Total * 0.80, -3.0});
+			}
 		}
 	}
 	if (Step.bDry)

@@ -163,6 +163,9 @@ WeaponData WeaponData::Marksman()
 	W.RecoilRecovery = 4.5;
 	W.bScope = true;
 	W.AdsFovFactor = 0.3;
+	W.KickBack = 0.07;
+	W.KickRot = 6.5;
+	W.CameraPunch = 1.2;
 	return W;
 }
 
@@ -201,6 +204,9 @@ WeaponData WeaponData::Pistol()
 	W.RecoilAdsFactor = 0.8;
 	W.RecoilRecovery = 7.0;
 	W.AdsFovFactor = 0.85;
+	W.KickBack = 0.03;
+	W.KickRot = 7.0;
+	W.CameraPunch = 0.8;
 	return W;
 }
 
@@ -243,6 +249,9 @@ WeaponData WeaponData::Shotgun()
 	W.RecoilAdsFactor = 0.85;
 	W.RecoilRecovery = 3.0;
 	W.AdsFovFactor = 0.85;
+	W.KickBack = 0.09;
+	W.KickRot = 10.0;
+	W.CameraPunch = 2.2;
 	return W;
 }
 

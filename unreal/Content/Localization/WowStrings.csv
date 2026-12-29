@@ -827,3 +827,10 @@ range.found_light,In the light again: you know where you are
 item.compass,Compass
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
 range.compass_found,A compass: at night you will not lose your way
+fire_mode.auto,Automatic
+fire_mode.burst,Burst of three
+fire_mode.single,Single shots
+toast.fire_mode,Fire mode: {item}
+toast.throwable,{item} ({n})
+toast.weapon_taken,{item} is in your hands
+toast.weapon_next_life,{item}: yours from your next life

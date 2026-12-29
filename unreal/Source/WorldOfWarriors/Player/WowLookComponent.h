@@ -1,5 +1,5 @@
-// How a soldier looks: the body and the weapon in its hands as others see them, and the arms and
-// weapon the player sees. Drawing only: nothing here decides a hit or a move, and a dedicated server
+// How a soldier looks: the body and the weapon in its hands as others see them (what the player sees of
+// his own is UWowArmsComponent's). Drawing only: nothing here decides a hit or a move, and a dedicated server
 // has none of it. The models and clips are the look set's (UWowLookSet); a Blueprint child of
 // AWowCharacter that sets a mesh keeps it.
 #pragma once
@@ -11,7 +11,6 @@
 
 class AWowCharacter;
 class UAnimSequence;
-class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class UWowLookSet;
 struct FWowPlay;
@@ -33,10 +32,10 @@ public:
 private:
 	AWowCharacter* Soldier() const;
 	void Dress();
-	void HoldWeapon(FName NewHold);
+	// How it is held (the clips) and which model it is (UWowGunSet's key).
+	void HoldWeapon(FName NewHold, FName NewKey);
 	void ShowTeam(int32 Team);
 	void MoveBody(float DeltaTime);   // (WowLookBody.cpp)
-	void MoveArms(float DeltaTime);   // (WowLookArms.cpp)
 	// The reload's clip at the share of the weapon's own time that has gone.
 	void LayReload(FWowPlay& Play, const UAnimSequence* Clip) const;
 	const UAnimSequence* Clip(bool bBody, const TCHAR* Name) const;
@@ -45,20 +44,11 @@ private:
 
 	UPROPERTY(Transient)
 	UWowLookSet* Set = nullptr;
-	// The weapon and its magazine in the body's hand, and in the player's view.
+	// The weapon and its magazine in the body's hand.
 	UPROPERTY(Transient)
 	UStaticMeshComponent* BodyGun = nullptr;
 	UPROPERTY(Transient)
 	UStaticMeshComponent* BodyMag = nullptr;
-	UPROPERTY(Transient)
-	UStaticMeshComponent* ViewGun = nullptr;
-	UPROPERTY(Transient)
-	UStaticMeshComponent* ViewMag = nullptr;
-	// The ring and dot in the aimed sight's window.
-	UPROPERTY(Transient)
-	UStaticMeshComponent* ViewRing = nullptr;
-	UPROPERTY(Transient)
-	UMaterialInstanceDynamic* RingLook = nullptr;
 
 	// (The clips are kept by Set.)
 	TMap<const UAnimSequence*, float> BodyWeights;
@@ -68,8 +58,8 @@ private:
 	float ReloadFor = -1.f;
 	float ReloadBy = 0.f;
 	float PitchSeen = 0.f;
-	float Sprint = 0.f;
 	FName Hold;
+	FName Key;
 	bool bDressed = false;
 	int32 ShownTeam = -2;
 };

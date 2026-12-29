@@ -1,6 +1,7 @@
 #include "Game/WowGameMode.h"
 
 #include "AI/WowBotController.h"
+#include "Combat/WowWeaponComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
@@ -55,6 +56,7 @@ void AWowGameMode::InitGameState()
 	{
 		return;
 	}
+	GS->bChooseWeapons = bChooseWeapons;
 	GS->WeatherSeed = WeatherSeed >= 0 ? WeatherSeed : FMath::RandRange(1, MAX_int32 - 1);
 	// ?time=morning|noon|sunset|night|rain|night_rain: the light a match is played in.
 	Wow::Weather::TimeOfDay Time;
@@ -132,6 +134,11 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Super::SetPlayerDefaults(PlayerPawn);
 	const AWowPlayerState* PS = PlayerPawn ? PlayerPawn->GetPlayerState<AWowPlayerState>() : nullptr;
 	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
+	// The long gun he picked, from this life on.
+	if (PS && Soldier && Soldier->GetWeapon())
+	{
+		Soldier->GetWeapon()->TakeChosen(PS->Primary);
+	}
 	if (!PS || !PS->Record.IsSet() || !Soldier || !Soldier->GetVitals())
 	{
 		return;

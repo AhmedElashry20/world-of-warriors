@@ -3314,3 +3314,31 @@ msgstr "بالليل بعيد عن النور خريطتك مش هتعرف إن�
 msgctxt "WowStrings,range.compass_found"
 msgid "A compass: at night you will not lose your way"
 msgstr "بوصلة: بالليل مش هتتوه تاني"
+
+msgctxt "WowStrings,fire_mode.auto"
+msgid "Automatic"
+msgstr "آلي"
+
+msgctxt "WowStrings,fire_mode.burst"
+msgid "Burst of three"
+msgstr "دفعة من تلات طلقات"
+
+msgctxt "WowStrings,fire_mode.single"
+msgid "Single shots"
+msgstr "طلقة طلقة"
+
+msgctxt "WowStrings,toast.fire_mode"
+msgid "Fire mode: {item}"
+msgstr "وضع الضرب: {item}"
+
+msgctxt "WowStrings,toast.throwable"
+msgid "{item} ({n})"
+msgstr "{item} ({n})"
+
+msgctxt "WowStrings,toast.weapon_taken"
+msgid "{item} is in your hands"
+msgstr "{item} بقى في إيدك"
+
+msgctxt "WowStrings,toast.weapon_next_life"
+msgid "{item}: yours from your next life"
+msgstr "{item}: هيبقى معاك من المرة الجاية"

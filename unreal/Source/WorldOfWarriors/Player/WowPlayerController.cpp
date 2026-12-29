@@ -7,9 +7,11 @@
 #include "EnhancedPlayerInput.h"
 #include "Game/WowGameState.h"
 #include "Game/WowModes.h"
+#include "Combat/WowWeaponComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
@@ -74,7 +76,8 @@ void AWowPlayerController::SetupInputComponent()
 		{EKeys::Q, Wow::Input::LeanLeft}, {EKeys::E, Wow::Input::LeanRight},
 		{EKeys::G, Wow::Input::Grenade}, {EKeys::Gamepad_RightShoulder, Wow::Input::Grenade},
 		{EKeys::F, Wow::Input::Use},
-		{EKeys::B, Wow::Input::Heal},
+		{EKeys::H, Wow::Input::Heal},
+		{EKeys::L, Wow::Input::FireMode},
 		{EKeys::J, Wow::Input::Boost},
 		{EKeys::MiddleMouseButton, Wow::Input::Melee}, {EKeys::Gamepad_RightThumbstick, Wow::Input::Melee},
 	};
@@ -89,12 +92,28 @@ void AWowPlayerController::SetupInputComponent()
 		}
 		Context->MapKey(Action, K.Key);
 	}
-	// The pistol: 2 takes it out, 1 the long gun (a level, as the rules want).
+	// The weapons: 1 the long gun, 2 the pistol, 3 a second long gun; the wheel (the gamepad's top button)
+	// goes from one to the next; 4 puts the weapon away. T changes what G throws, I looks the weapon over,
+	// B picks the next long gun there is (for the next life).
 	UInputAction* One = MakeAction(TEXT("Primary"), false);
 	UInputAction* Two = MakeAction(TEXT("Pistol"), false);
+	UInputAction* Three = MakeAction(TEXT("Second"), false);
+	UInputAction* Next = MakeAction(TEXT("NextWeapon"), false);
+	UInputAction* Last = MakeAction(TEXT("LastWeapon"), false);
+	UInputAction* Away = MakeAction(TEXT("Holster"), false);
+	UInputAction* Kind = MakeAction(TEXT("Throwable"), false);
+	UInputAction* Over = MakeAction(TEXT("LookOver"), false);
+	UInputAction* Gun = MakeAction(TEXT("NextGun"), false);
 	Context->MapKey(One, EKeys::One);
 	Context->MapKey(Two, EKeys::Two);
-	Context->MapKey(Two, EKeys::Gamepad_FaceButton_Top);
+	Context->MapKey(Three, EKeys::Three);
+	Context->MapKey(Next, EKeys::MouseScrollDown);
+	Context->MapKey(Next, EKeys::Gamepad_FaceButton_Top);
+	Context->MapKey(Last, EKeys::MouseScrollUp);
+	Context->MapKey(Away, EKeys::Four);
+	Context->MapKey(Kind, EKeys::T);
+	Context->MapKey(Over, EKeys::I);
+	Context->MapKey(Gun, EKeys::B);
 	// Life mode: X eats the best food carried, V drinks from the flask (asked of the server).
 	UInputAction* Eat = MakeAction(TEXT("Eat"), false);
 	UInputAction* Drink = MakeAction(TEXT("Drink"), false);
@@ -126,6 +145,13 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnLook);
 		EIC->BindAction(One, ETriggerEvent::Started, this, &AWowPlayerController::OnPrimary);
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
+		EIC->BindAction(Three, ETriggerEvent::Started, this, &AWowPlayerController::OnSecond);
+		EIC->BindAction(Next, ETriggerEvent::Started, this, &AWowPlayerController::OnNext);
+		EIC->BindAction(Last, ETriggerEvent::Started, this, &AWowPlayerController::OnLast);
+		EIC->BindAction(Away, ETriggerEvent::Started, this, &AWowPlayerController::OnHolster);
+		EIC->BindAction(Kind, ETriggerEvent::Started, this, &AWowPlayerController::OnThrowable);
+		EIC->BindAction(Over, ETriggerEvent::Started, this, &AWowPlayerController::OnLookOver);
+		EIC->BindAction(Gun, ETriggerEvent::Started, this, &AWowPlayerController::OnNextGun);
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
@@ -509,14 +535,129 @@ void AWowPlayerController::OnMove(const FInputActionValue& Value)
 	MoveValue = Value.Get<FVector2D>();
 }
 
+int32 AWowPlayerController::HeldSlot() const
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	return W && W->GetLoadout() ? W->GetLoadout()->Slot : AskedSlot;
+}
+
 void AWowPlayerController::OnPrimary()
 {
-	bPistol = false;
+	AskedSlot = 0;
+	bHolster = false;
 }
 
 void AWowPlayerController::OnPistol()
 {
-	bPistol = !bPistol;
+	AskedSlot = 1;
+	bHolster = false;
+}
+
+void AWowPlayerController::OnSecond()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	if (W && W->GetLoadout() && W->GetLoadout()->Primary2 >= 0)
+	{
+		AskedSlot = 2;
+		bHolster = false;
+	}
+}
+
+void AWowPlayerController::OnSwitch(int32 Way)
+{
+	if (bHolster)
+	{
+		bHolster = false;  // (drawn again before it is changed)
+		return;
+	}
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	const Wow::Loadout* Kit = W ? W->GetLoadout() : nullptr;
+	// In the order they are on the keys: the long gun, the pistol, the second long gun if there is one.
+	const int32 Count = Kit && Kit->Primary2 >= 0 ? 3 : 2;
+	AskedSlot = (HeldSlot() + Way + Count) % Count;
+	if (AskedSlot == 0 && Kit && Kit->PrimaryEmpty())
+	{
+		AskedSlot = Count == 3 && HeldSlot() == 1 ? 2 : 1;
+	}
+}
+
+void AWowPlayerController::OnHolster()
+{
+	bHolster = !bHolster;
+}
+
+void AWowPlayerController::OnThrowable()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	const Wow::Loadout* Kit = W ? W->GetLoadout() : nullptr;
+	const int32 Have[] = {Kit ? Kit->GrenadeCount : 0, Kit ? Kit->SmokeCount : 0, Kit ? Kit->FlashCount : 0};
+	for (int32 Step = 1; Step <= 3; ++Step)
+	{
+		const int32 Next = (ThrowKind + Step) % 3;
+		if (Have[Next] > 0)
+		{
+			ThrowKind = Next;
+			break;
+		}
+	}
+	static const TCHAR* const Names[] = {TEXT("item.frag"), TEXT("item.smoke"), TEXT("item.flash")};
+	ClientToast_Implementation(TEXT("toast.throwable"), FName(Names[ThrowKind]), Have[ThrowKind]);
+}
+
+void AWowPlayerController::OnLookOver()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (UWowArmsComponent* Hands = S ? S->GetHands() : nullptr)
+	{
+		Hands->LookOver();
+	}
+}
+
+void AWowPlayerController::OnNextGun()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	const AWowPlayerState* PS = GetPlayerState<AWowPlayerState>();
+	if (!W || !PS || !W->GetLoadout())
+	{
+		return;
+	}
+	// From the one picked last (or the one issued) to the next he may have, in the table's order.
+	const TArray<FName>& Rows = W->GetRowNames();
+	const int32 From = PS->Primary.IsNone() ? W->GetLoadout()->Primary : W->IndexOf(PS->Primary);
+	for (int32 Step = 1; Step < Rows.Num(); ++Step)
+	{
+		const FName Row = Rows[(FMath::Max(From, 0) + Step) % Rows.Num()];
+		if (W->MayChoose(Row))
+		{
+			W->ServerChoosePrimary(Row);
+			return;
+		}
+	}
+}
+
+void AWowPlayerController::TellMode()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const Wow::Loadout* Kit = S && S->GetWeapon() ? S->GetWeapon()->GetLoadout() : nullptr;
+	if (!Kit)
+	{
+		return;
+	}
+	const Wow::WeaponSim& Held = Kit->Current();
+	const FName Weapon(UTF8_TO_TCHAR(Held.Data.Id.c_str()));
+	if (Weapon == SeenWeapon && Held.Mode != SeenMode)
+	{
+		const Wow::FireMode Mode = Held.ModeNow();
+		ClientToast_Implementation(TEXT("toast.fire_mode"),
+			Mode == Wow::FireMode::Auto ? FName("fire_mode.auto") : Mode == Wow::FireMode::Burst ? FName("fire_mode.burst") : FName("fire_mode.single"), 0);
+	}
+	SeenWeapon = Weapon;
+	SeenMode = Held.Mode;
 }
 
 void AWowPlayerController::OnLook(const FInputActionValue& Value)
@@ -560,10 +701,25 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	{
 		Frame.Buttons = 0;
 	}
-	if (bPistol)
+	// A gun picked up is put in the hands by the server: what is asked for follows it, so that the next
+	// key pressed is a change (the rules hear only those).
+	SlotApart = HeldSlot() == AskedSlot ? 0.f : SlotApart + DeltaTime;
+	if (SlotApart > 0.4f)
 	{
-		Frame.Buttons |= Wow::Input::Secondary;
+		AskedSlot = HeldSlot();
+		SlotApart = 0.f;
 	}
+	Frame.Buttons |= AskedSlot == 1 ? Wow::Input::Secondary : AskedSlot == 2 ? Wow::Input::Weapon2 : 0u;
+	if (ThrowKind != 0)
+	{
+		Frame.Buttons |= ThrowKind == 1 ? Wow::Input::Smoke : Wow::Input::Flash;
+	}
+	if (bHolster)
+	{
+		// The weapon put away: the trigger strikes.
+		Frame.Buttons |= Wow::Input::Holster | ((Frame.Buttons & Wow::Input::Fire) != 0 ? Wow::Input::Melee : 0u);
+	}
+	TellMode();
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
 		Frame.ViewTick = static_cast<float>(GS->ViewTick());

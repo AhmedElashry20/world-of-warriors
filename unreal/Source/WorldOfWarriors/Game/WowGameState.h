@@ -109,6 +109,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	bool bWorld = false;
 
+	// Each player picks his own long gun here (AWowGameMode::MayChooseWeapons), taken with the next life.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	bool bChooseWeapons = false;
+
 	// Added to the server's clock for the in-game calendar (Life mode: seconds since the world's
 	// epoch, the same on every server, so a day is the same day everywhere).
 	UPROPERTY(Replicated)
@@ -206,6 +210,10 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	int32 MatchScore = 0;
+
+	// The long gun he has picked (its row in the weapon table; none: the one everybody is issued).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FName Primary;
 
 	// The id the rules' match knows this player by (players positive, bots negative).
 	int32 MatchId = 0;

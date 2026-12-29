@@ -1,7 +1,8 @@
 // One thing lying on the ground (the rules' Wow::Loot::Item): a gun with its rounds, an ammo box,
 // a vest or helmet with its condition, meds, grenades. The server decides who takes it
 // (UWowLootSubsystem); everyone sees it through replication. The look per kind is set on a
-// Blueprint child (meshes are art; none is needed for the rules to work).
+// Blueprint child (meshes are art; none is needed for the rules to work); a gun and what is thrown or
+// taken for the health have the weapons' set's own (Player/WowGunSet.h).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -74,4 +75,7 @@ protected:
 
 	UFUNCTION()
 	void OnRep_Item();
+
+private:
+	void ShowModel();
 };

@@ -1,0 +1,8 @@
+keys,en,ar
+fire_mode.auto,Automatic,آلي
+fire_mode.burst,Burst of three,دفعة من تلات طلقات
+fire_mode.single,Single shots,طلقة طلقة
+toast.fire_mode,Fire mode: {item},وضع الضرب: {item}
+toast.throwable,{item} ({n}),{item} ({n})
+toast.weapon_taken,{item} is in your hands,{item} بقى في إيدك
+toast.weapon_next_life,"{item}: yours from your next life","{item}: هيبقى معاك من المرة الجاية"

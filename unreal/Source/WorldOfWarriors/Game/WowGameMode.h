@@ -61,6 +61,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	int32 WeatherSeed = 0;
 
+	// Each player picks his own long gun (not where guns are found, bought or issued).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bChooseWeapons = true;
+
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.

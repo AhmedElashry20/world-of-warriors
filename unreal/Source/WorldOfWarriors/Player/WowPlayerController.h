@@ -117,6 +117,8 @@ public:
 	void SpendPoint(int32 Attribute);
 	// The attribute the gamepad has chosen on the open sheet (the d-pad moves it, right spends).
 	int32 SheetPick() const { return SheetChoice; }
+	// What the throw key throws now: Wow::Throwables' Frag, Smoke or Flash (for the HUD).
+	int32 GetThrowKind() const { return ThrowKind; }
 
 protected:
 	virtual void SetupInputComponent() override;
@@ -134,6 +136,20 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnPrimary();
 	void OnPistol();
+	void OnSecond();
+	void OnSwitch(int32 Way);
+	void OnNext() { OnSwitch(1); }
+	void OnLast() { OnSwitch(-1); }
+	void OnHolster();
+	void OnThrowable();
+	void OnLookOver();
+	void OnNextGun();
+	// The slot in the hands now, as this machine predicts it (0 the long gun, 1 the pistol, 2 the second).
+	int32 HeldSlot() const;
+	// The held weapon's fire mode changed: said once.
+	void TellMode();
+	int32 SeenMode = -1;
+	FName SeenWeapon;
 	void OnEat();
 	void OnDrink();
 	void OnSheet();
@@ -162,8 +178,11 @@ private:
 	double FrameAccumulator = 0.0;
 	// Buttons pressed since the last weapon tick (a click between ticks still counts).
 	uint32 HeldSinceTick = 0;
-	// The secondary weapon and the grenade kind are levels the player toggles.
-	bool bPistol = false;
+	// The weapon asked for, whether it is put away and what is thrown are levels the player sets.
+	int32 AskedSlot = 0;
+	float SlotApart = 0.f;  // seconds the hands have held another than the one asked for
+	bool bHolster = false;
+	int32 ThrowKind = 0;  // Wow::Throwables: 0 frag, 1 smoke, 2 flash
 	FText Toast;
 	FText Prompt;
 	double PromptAt = -1.0;

@@ -12,8 +12,8 @@ void Kick::Shot(const WeaponData& Data, double Ads, uint64_t Seed)
 	const double K = Math::Lerp(1.0, Data.RecoilAdsFactor, Math::Clamp(Ads, 0.0, 1.0));
 	Math::Random Rng(Seed);
 	const double Side = Rng.Range(-1.0, 1.0);
-	Vel.X += Data.RecoilUp * K * KickSpeed;
-	Vel.Y += Data.RecoilSide * K * KickSpeed * 0.5 * Side;
+	Vel.X += Data.CameraPunch * K * KickSpeed;
+	Vel.Y += Data.RecoilSide * K * SideSpeed * Side;
 	Vel.Z += Data.RecoilSide * K * RollSpeed * (Side < 0.0 ? -1.0 : 1.0);
 }
 
