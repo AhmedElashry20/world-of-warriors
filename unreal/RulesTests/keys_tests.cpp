@@ -73,6 +73,23 @@ TEST(keys_taps)
 	Check(T.Step(Input::Sprint, Mask) == Input::Sprint, "running ends them");
 	T.Step(0, Mask);
 	T.Step(Input::Crouch, Mask);
+	T.Drop(Input::Crouch);
+	Check(T.Step(Input::Crouch, Mask) == 0, "dropped, and not tapped anew while still held");
+	T.Step(0, Mask);
+	T.Step(Input::Crouch, Mask);
 	Check(T.Step(0, 0) == 0, "set back to hold: nothing stays");
 	Check(T.Step(Input::Crouch, 0) == Input::Crouch, "and it is held");
+}
+
+TEST(keys_cleared)
+{
+	Keys::Bindings K({{"Use", "F", ""}, {"Reload", "R", ""}});
+	K.Clear("Use:F");
+	Eq(K.Key("Use:F"), "", "no key");
+	Check(K.Unbound().size() == 1, "and told so");
+	Keys::Bindings Again({{"Use", "F", ""}, {"Reload", "R", ""}});
+	Again.Load(K.Changes());
+	Eq(Again.Key("Use:F"), "", "kept in the settings");
+	K.Reset("Use:F");
+	Eq(K.Key("Use:F"), "F", "and back");
 }

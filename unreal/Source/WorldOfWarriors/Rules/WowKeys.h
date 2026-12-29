@@ -64,6 +64,8 @@ public:
 	// The buttons to send for those held down now; `Mask` may change between calls.
 	uint32_t Step(uint32_t Held, uint32_t Mask);
 	void Clear() { On = 0; }
+	// Off, though it was not tapped again (a run ends when he stops).
+	void Drop(uint32_t Which) { On &= ~Which; }
 	uint32_t Latched() const { return On; }
 
 private:

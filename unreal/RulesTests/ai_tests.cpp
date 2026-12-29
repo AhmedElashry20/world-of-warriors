@@ -218,3 +218,16 @@ TEST(ai_blinded_by_a_stun_grenade)
 	}
 	Check(!B.IsBlind() && B.Mode == State::Combat, "its sight back, it sees the player again");
 }
+
+TEST(ai_skill_by_level)
+{
+	using Ai::Level;
+	Near(Ai::SkillFor(Level::Easy, 0.0), 0.5, "the weakest of the easy", 1e-9);
+	Near(Ai::SkillFor(Level::Hard, 1.0), 1.15, "the best of the hard", 1e-9);
+	for (int I = 0; I <= 20; ++I)
+	{
+		const double Roll = I / 20.0;
+		Check(Ai::SkillFor(Level::Easy, Roll) < Ai::SkillFor(Level::Hard, Roll), "hard is harder, whoever comes up");
+	}
+	Check(Ai::SkillFor(Level::Normal, 0.69) < Ai::SkillFor(Level::Normal, 0.71), "the good ones are better than the rest");
+}
