@@ -171,6 +171,70 @@ Ring RingOf(Place P)
 	}
 }
 
+double ShotReach(const std::string& SoundKind)
+{
+	static const struct { const char* Kind; double Reach; } Each[] = {{"sniper", 1150.0}, {"battle", 1000.0}, {"lmg", 1000.0},
+		{"dmr", 1000.0}, {"shotgun", 650.0}, {"smg", 600.0}, {"mp", 600.0}, {"pistol", 550.0}, {"pistol45", 550.0}, {"revolver", 650.0}};
+	for (const auto& E : Each)
+	{
+		if (SoundKind == E.Kind)
+		{
+			return E.Reach;
+		}
+	}
+	return 850.0;
+}
+
+double ShotDb(const std::string& SoundKind, double Distance, bool bSuppressed)
+{
+	const double D = std::isfinite(Distance) ? std::max(Distance, 0.0) : 1e9;
+	const double Fall = -20.0 * std::log10(std::max(D, ShotUnit) / ShotUnit);
+	if (bSuppressed)
+	{
+		return D > SuppressedReach ? -80.0 : Math::Lerp(-6.0, -14.0, D / SuppressedReach) + Fall;
+	}
+	return D > ShotReach(SoundKind) ? -80.0 : (D > 45.0 ? 4.0 : 2.0) + Fall;
+}
+
+double BlastDb(double Distance)
+{
+	const double D = std::isfinite(Distance) ? std::max(Distance, 0.0) : 1e9;
+	return D > 1200.0 ? -80.0 : 6.0 - 20.0 * std::log10(std::max(D, ShotUnit) / ShotUnit);
+}
+
+double AirTop(double Distance)
+{
+	const double D = std::isfinite(Distance) ? std::max(Distance, 0.0) : 1e9;
+	return std::max(20000.0 * std::exp(-std::max(D - 40.0, 0.0) / 190.0), 1300.0);
+}
+
+std::string BodyKey(const std::string& SoundKind)
+{
+	if (SoundKind == "pistol" || SoundKind == "smg" || SoundKind == "revolver")
+	{
+		return "shot_body_light";
+	}
+	return SoundKind == "shotgun" || SoundKind == "sniper" || SoundKind == "battle" ? "shot_body_heavy" : "shot_body";
+}
+
+std::string SuppressedKey(const std::string& SoundKind)
+{
+	return SoundKind + "_sup";
+}
+
+bool Passing(const Vec3& From, const Vec3& To, const Vec3& Ear, double Within, Vec3& Where)
+{
+	const Vec3 Way = To - From;
+	const double T = Math::Clamp((Ear - From).Dot(Way) / std::max(Way.Dot(Way), 0.001), 0.0, 1.0);
+	Where = From + Way * T;
+	return T > 0.05 && T < 0.999 && (Where - Ear).Length() < Within;
+}
+
+std::string WhizzKey(int Take)
+{
+	return "whizz_" + std::to_string((Take % WhizzTakes + WhizzTakes) % WhizzTakes + 1);
+}
+
 double Frightens(bool bSuppressed)
 {
 	return bSuppressed ? 25.0 : 160.0;
@@ -215,6 +279,11 @@ double DuckOfShot(double Distance, bool bOwn, bool bSuppressed)
 double RingAfterBlast(double Distance)
 {
 	return Distance < BlastRing && Distance >= 0.0 ? Math::Lerp(-1.0, -20.0, Distance / BlastRing) : -80.0;
+}
+
+double RingAfterFlash(double Distance)
+{
+	return Distance < BlastRing && Distance >= 0.0 ? Math::Lerp(-2.0, -14.0, Distance / BlastRing) : -80.0;
 }
 
 } // namespace Wow::Acoustics

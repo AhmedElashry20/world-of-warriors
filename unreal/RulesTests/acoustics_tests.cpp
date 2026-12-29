@@ -124,3 +124,20 @@ TEST(acoustics_loud_things_push_the_city_down)
 	Near(Frightens(false), Ambience::HushWithin, "a shot frightens as far as the city's rule has it", 1e-12);
 	Near(Frightens(true), Ambience::HushQuiet, "and a suppressed one", 1e-12);
 }
+
+TEST(acoustics_a_shot_falls_with_its_way_as_in_the_test_bed)
+{
+	Near(ShotDb("rifle", 10.0, false), 2.0, "near: the close recording, a little up", 1e-9);
+	Near(ShotDb("rifle", 120.0, false) - ShotDb("rifle", 240.0, false), 6.02, "six decibels with each doubling", 0.01);
+	Check(ShotDb("sniper", 1100.0, false) > -79.0 && ShotDb("pistol", 1100.0, false) <= -79.0, "a sniper's rifle carries where a pistol does not");
+	Check(ShotDb("rifle", 70.0, true) <= -79.0 && ShotDb("rifle", 30.0, true) > -79.0, "a can keeps it near");
+	Check(ShotDb("rifle", 30.0, true) < ShotDb("rifle", 30.0, false) - 10.0, "and quiet");
+	Check(AirTop(20.0) > 19000.0 && AirTop(300.0) < 6000.0 && AirTop(5000.0) >= 1300.0, "the air takes the top first");
+	Check(BlastDb(900.0) > -40.0 && BlastDb(1300.0) <= -79.0, "a blast is heard out to twelve hundred metres");
+	Vec3 Where;
+	const Vec3 From{0, 1.6, 0}, To{100, 1.6, 0};
+	Check(Passing(From, To, {50, 1.6, 5}, WhizzWithin, Where) && std::fabs(Where.X - 50.0) < 1e-9, "a bullet five metres off hisses by, at its nearest");
+	Check(!Passing(From, To, {50, 1.6, 12}, WhizzWithin, Where), "not at twelve");
+	Check(!Passing(From, To, {101, 1.6, 0.5}, WhizzWithin, Where), "nor where it struck");
+	Check(WhizzKey(0) == "whizz_1" && WhizzKey(5) == "whizz_6" && WhizzKey(-1) == "whizz_6", "six takes of it");
+}

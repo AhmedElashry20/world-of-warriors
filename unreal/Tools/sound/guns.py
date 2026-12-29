@@ -93,21 +93,3 @@ def whizz(r, take):
     ph = 2 * np.pi * np.cumsum(hz) / SR
     tone = (low(x * np.cos(ph), 420) * np.cos(ph) + low(x * np.sin(ph), 420) * np.sin(ph)) * 3.0
     return (tone + 0.25 * band(x, 1200, 8000)) * (1.0 / (0.4 + d)) ** 0.9 * ease(n, 0.01, 0.12)
-
-
-@once(7, folder="Tails")
-def ricochet(r, take):
-    """A spent bullet off stone, tumbling away."""
-    n = secs(r.uniform(0.45, 0.8))
-    t = times(n)
-    u = t / t[-1]
-    hz = r.uniform(2400, 3600) * (1 - 0.62 * u ** r.uniform(0.5, 0.9))
-    spin = r.uniform(70, 130) * (1 - 0.3 * u)
-    ph = 2 * np.pi * np.cumsum(hz) / SR
-    x = (np.sin(ph) + 0.4 * np.sin(2 * ph + 1)) * (0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(spin) / SR))
-    air = band(r.standard_normal(n), 900, 5000)
-    tone = low(air * np.cos(ph), 160) * np.cos(ph)
-    x = (x * 0.35 + tone / (tone.std() + 1e-9) * 0.5) * np.exp(-3.6 * u) * ease(n, 0.004, 0.15)
-    hit = band(r.standard_normal(secs(0.012)) * np.exp(-times(secs(0.012)) / 0.0016), 1200, 9000)
-    add(x, 0, hit / np.abs(hit).max(), 0.9)
-    return resonances(x, [(1500, 900, 0.4)], 0.8)

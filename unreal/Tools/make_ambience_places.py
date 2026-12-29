@@ -35,6 +35,8 @@ HEARD = {"BRASS": "smith", "CAFE": "cafe", "BAKERY": "bakery", "CLOTH": "tailor"
 SMITHS = {"cairo": ((58.0, 200.0), 60.0), "damascus": ((-74.0, 135.0), 70.0)}
 WATER = {"beirut": "sea", "tripoli": "sea", "algiers": "sea", "abudhabi": "sea", "dubai": "creek", "deira": "creek", "khartoum": "river", "baghdad": "river",
          "damascus": "stream", "jeddah": "", "jeddah_hamra": "sea"}
+# Where most of what one walks on is earth.
+UNPAVED = {"town", "khartoum"}
 REGION = {"riyadh": "najd", "riyadh_olaya": "najd", "town": "najd", "dubai": "gulf", "deira": "gulf", "abudhabi": "gulf", "jeddah": "hijaz", "jeddah_hamra": "hijaz",
           "cairo": "egypt", "cairo_downtown": "egypt", "khartoum": "sudan", "damascus": "levant", "beirut": "levant", "amman": "levant", "baghdad": "iraq",
           "tripoli": "maghreb", "algiers": "maghreb"}
@@ -348,7 +350,7 @@ def make(name):
     generators(c)
     places = thin(c)
     data = {"city": name, "region": REGION.get(name, "levant"), "style": c.d["style"], "water": WATER.get(name, ""),
-            "centre": [round(q, 1) for q in c.centre], "half": c.d["play"]["half"], "places": places}
+            "centre": [round(q, 1) for q in c.centre], "half": c.d["play"]["half"], "paved": name not in UNPAVED, "places": places}
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, level_of(name) + ".json")
     lines = ['\t\t"%s": %s' % (k, json.dumps(v, separators=(",", ":"))) for k, v in places.items()]

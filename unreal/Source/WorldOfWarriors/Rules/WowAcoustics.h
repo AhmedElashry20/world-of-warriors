@@ -64,6 +64,28 @@ struct Ring
 };
 Ring RingOf(Place P);
 
+// How a shot falls with the way it comes (the test bed's voices, scenes/range/range_fx.gd): as one over the
+// distance from ShotUnit on, out to its kind's own reach; the air takes the top first.
+constexpr double ShotUnit = 12.0;          // metres
+constexpr double SuppressedReach = 60.0;   // metres: a can keeps it a near sound
+double ShotReach(const std::string& SoundKind);
+// dB under the recording's own level (-80: past its reach).
+double ShotDb(const std::string& SoundKind, double Distance, bool bSuppressed);
+double BlastDb(double Distance);
+// What is left of the top (Hz) after `Distance` metres of air.
+double AirTop(double Distance);
+// The body under one's own shot: the punch in the shoulder ("shot_body", _light, _heavy).
+std::string BodyKey(const std::string& SoundKind);
+// Which take of a shot is heard: the close or the far one (Wow::Sound), or the can's.
+std::string SuppressedKey(const std::string& SoundKind);
+
+// A bullet going by without a crack: where it is nearest the ear, when within `Within` metres of it (never
+// its own shooter's beginning, nor where it struck).
+bool Passing(const Vec3& From, const Vec3& To, const Vec3& Ear, double Within, Vec3& Where);
+constexpr double WhizzWithin = 8.0;    // metres
+constexpr int WhizzTakes = 6;
+std::string WhizzKey(int Take);
+
 // How far a shot silences those who live there (Wow::Ambience::Scene::Bang).
 double Frightens(bool bSuppressed);
 
@@ -88,7 +110,8 @@ double DuckOfShot(double Distance, bool bOwn, bool bSuppressed);
 constexpr double BlastDuckDb = -14.0;
 constexpr double BlastDuckSeconds = 2.5;
 constexpr double BlastRing = 14.0;         // metres: nearer, the ears ring
-// The ringing after a blast (dB; -80: none).
+// The ringing after a blast (dB; -80: none), and after a stun grenade.
 double RingAfterBlast(double Distance);
+double RingAfterFlash(double Distance);
 
 } // namespace Wow::Acoustics
