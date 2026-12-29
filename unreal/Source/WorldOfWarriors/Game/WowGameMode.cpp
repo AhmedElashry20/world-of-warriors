@@ -1,6 +1,7 @@
 #include "Game/WowGameMode.h"
 
 #include "AI/WowBotController.h"
+#include "Combat/WowWeaponComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
@@ -36,6 +37,15 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 	Wow::MatchRules R;
+	// ?squad=2..6: soldiers a side, as the lobby asked (the modes that are fought side against side).
+	const FString Squad = UGameplayStatics::ParseOption(Options, TEXT("squad"));
+	if (bBots && !Squad.IsEmpty())
+	{
+		TeamSize = FMath::Clamp(FCString::Atoi(*Squad), 2, 6);
+	}
+	// ?bots=easy|normal|hard: how well they fight (none asked for: as strong as a player).
+	const FString Bots = UGameplayStatics::ParseOption(Options, TEXT("bots")).ToLower();
+	BotLevel = Bots == TEXT("easy") ? 0 : (Bots == TEXT("normal") ? 1 : (Bots == TEXT("hard") ? 2 : -1));
 	R.TeamSize = TeamSize;
 	R.ScoreLimit = ScoreLimit;
 	R.TimeLimit = TimeLimit;
@@ -132,6 +142,7 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Super::SetPlayerDefaults(PlayerPawn);
 	const AWowPlayerState* PS = PlayerPawn ? PlayerPawn->GetPlayerState<AWowPlayerState>() : nullptr;
 	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
+	GiveChosenGun(Soldier);
 	if (!PS || !PS->Record.IsSet() || !Soldier || !Soldier->GetVitals())
 	{
 		return;
@@ -145,6 +156,32 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Sheet.Practices = PS->Record->Sheet.Practices;
 	Sheet.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
 	Soldier->GetVitals()->SetCharacter(Sheet);
+}
+
+void AWowGameMode::GiveChosenGun(AWowCharacter* Soldier)
+{
+	const AWowPlayerController* PC = Soldier ? Soldier->GetController<AWowPlayerController>() : nullptr;
+	UWowWeaponComponent* Gun = Soldier ? Soldier->GetWeapon() : nullptr;
+	Wow::Loadout* L = Gun ? Gun->GetLoadout() : nullptr;
+	const int32 I = PC && L && !PC->ChosenGun().IsNone() && MayChooseGun() ? Gun->IndexOf(PC->ChosenGun()) : INDEX_NONE;
+	if (I != INDEX_NONE)
+	{
+		// (A pistol, or nothing the catalog has, leaves the soldier with what he came with.)
+		L->ChoosePrimary(I);
+		L->Refill();
+		Gun->Changed();
+	}
+}
+
+void AWowGameMode::ChangeName(AController* Other, const FString& S, bool bNameChange)
+{
+	// A character of the backend's keeps the name it has there; a guest's is cut to what fits a list.
+	const AWowPlayerState* PS = StateOf(Other);
+	const FString Name = S.TrimStartAndEnd().Left(20);
+	if (!Name.IsEmpty() && !(PS && PS->Record.IsSet()))
+	{
+		Super::ChangeName(Other, Name, bNameChange);
+	}
 }
 
 void AWowGameMode::RecordResults()
@@ -441,6 +478,10 @@ void AWowGameMode::BalanceBots()
 			PS->Team = Match->TeamFor(Id);
 			PS->SetPlayerName(FString::Printf(TEXT("BOT %d"), -Id));
 		}
+		if (BotLevel >= 0)
+		{
+			Bot->Skill = static_cast<float>(Wow::Ai::SkillFor(static_cast<Wow::Ai::Level>(BotLevel), FMath::FRand()));
+		}
 		ById.Add(Id, Bot);
 		RestartPlayer(Bot);
 	}
@@ -473,6 +514,10 @@ void AWowGameMode::OnSoldierKilled(AController* Victim, AController* Killer, boo
 			*With.ToString(), bHead ? TEXT(" (head)") : TEXT(""));
 	}
 	SyncState();
+	if (AWowGameState* GS = GetGameState<AWowGameState>())
+	{
+		GS->MulticastFallen(K, V, With, bHead);
+	}
 	if (Victim && CanRespawn(Victim))
 	{
 		FTimerHandle Handle;

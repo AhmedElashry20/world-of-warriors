@@ -8,6 +8,7 @@
 #include "Core/WowConvert.h"
 #include "Data/WowBalanceAsset.h"
 #include "Game/WowGameState.h"
+#include "Game/WowUserSettings.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
@@ -384,7 +385,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
 	Camera->SetWorldRotation(View);
-	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
+	const float Wide = UWowUserSettings::Get().Fov;  // (the player's own setting; 90 unless he changed it)
+	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(Wide, *Data, Ads)) : Wide);
 }
 
 void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll)

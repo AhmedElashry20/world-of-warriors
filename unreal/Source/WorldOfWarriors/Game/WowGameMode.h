@@ -75,6 +75,11 @@ public:
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+	virtual void ChangeName(AController* Other, const FString& S, bool bNameChange) override;
+	// The long gun a player chose in the lobby (AWowPlayerController::ChosenGun) in his soldier's hands.
+	void GiveChosenGun(AWowCharacter* Soldier);
+	// Whether this mode's soldiers come in with the gun they chose (not where guns are found, or kept).
+	virtual bool MayChooseGun() const { return true; }
 
 protected:
 	// The modes' own parts (the combat operation, Domination): whether a fallen soldier comes
@@ -176,6 +181,8 @@ private:
 	// This server process, in the ids of what it records (so two servers' matches never collide).
 	FString ServerTag;
 
+	// The lobby's level for the bots: Wow::Ai::Level, below 0 as strong as a player.
+	int32 BotLevel = -1;
 	int32 NextPlayerId = 1;
 	int32 NextBotId = -1;
 	bool bBalancing = false;

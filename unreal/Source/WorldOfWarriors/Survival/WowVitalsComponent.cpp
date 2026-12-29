@@ -145,6 +145,8 @@ float UWowVitalsComponent::SpeedFactor() const
 bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With, bool bArmoured, bool bReact)
 {
 	LastDamageThrough = 0.0;
+	const TOptional<FVector> There = HurtFrom;
+	HurtFrom.Reset();
 	if (!GetOwner()->HasAuthority() || Amount <= 0.f || Sheet.Health <= 0.0)
 	{
 		return false;
@@ -163,6 +165,16 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	}
 	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
 	Publish();
+	// The player's screen shows where it came from.
+	const APawn* Hurt = Cast<APawn>(GetOwner());
+	if (AWowPlayerController* Player = Cast<AWowPlayerController>(Hurt ? Hurt->GetController() : nullptr))
+	{
+		const APawn* By = Instigator && Instigator != Player ? Instigator->GetPawn() : nullptr;
+		if (There.IsSet() || By)
+		{
+			Player->ClientHurt(There.IsSet() ? There.GetValue() : By->GetActorLocation(), static_cast<uint8>(FMath::Clamp(FMath::CeilToInt(Through), 1, 255)));
+		}
+	}
 	// A bot that is hit knows where it came from, and its morale falls (an attack, not the water,
 	// the circle or hunger).
 	if (const AWowCharacter* Mine = bReact && (bFromWeapon || Instigator) ? Cast<AWowCharacter>(GetOwner()) : nullptr)

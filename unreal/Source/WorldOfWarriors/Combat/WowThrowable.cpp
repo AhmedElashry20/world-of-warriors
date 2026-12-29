@@ -155,6 +155,7 @@ void AWowThrowable::Blast(const FVector& Where)
 				const Wow::Pose Stood = C->CurrentPose();
 				const double Hips = Stood.Stance == Wow::Movement::Crouch ? 0.5 : (Stood.Stance == Wow::Movement::Stand ? 0.9 : 0.0);
 				const Wow::Wounds::Zone Hit = WowConvert::ToRules(Where).Y < Stood.Feet.Y + Hips ? Wow::Wounds::Zone::Leg : Wow::Wounds::Zone::Torso;
+				V->CameFrom(Where);
 				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")), Hit == Wow::Wounds::Zone::Torso);
 				// They open wounds (what got through).
 				if (!bDied)

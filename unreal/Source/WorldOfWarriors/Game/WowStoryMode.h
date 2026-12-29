@@ -37,6 +37,7 @@ class WORLDOFWARRIORS_API AWowStoryGameMode : public AWowGameMode
 
 public:
 	AWowStoryGameMode();
+	virtual bool MayChooseGun() const override { return false; }  // (the mission's own)
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
