@@ -1,0 +1,137 @@
+// The surfaces of what stands in the streets (Tools/import_streets.py builds the materials that call these).
+// One material draws nearly everything solid: which look a corner has (wood, tin, sacking...) is a number in
+// its colour's fourth byte, and the look's own numbers come from Tools/streets/looks.py.
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+// The number a shape's part carries (Tools/streets/kit.py, write).
+int WowLookOf(float Alpha) { return int(floor(Alpha * 255.0 / 8.0)); }
+
+float3 WowReliefAt(Texture2DArray Relief, float3 At, float2 Gx, float2 Gy, float Deep)
+{
+	float2 B = (Relief.SampleGrad(WOW_WRAP, At, Gx, Gy).rg * 2.0 - 1.0) * Deep;
+	return float3(B, sqrt(saturate(1.0 - dot(B, B))));
+}
+
+// A: which picture, repeats to a metre, roughness, how much it varies.
+// B: metal, how strongly the picture shows, how deep its relief, how much paint has chipped.
+FWowSurface WowStreet(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float3 Inst, float Any,
+	Texture2DArray Grain, Texture2DArray Relief, float4 A, float4 B, float BlotLayer)
+{
+	FWowSurface S = (FWowSurface)0;
+	float2 At = Uv * A.y + float2(Any * 7.3, Any * 3.1), Gx = Uvx * A.y, Gy = Uvy * A.y;
+	float4 G = Grain.SampleGrad(WOW_WRAP, float3(At, A.x), Gx, Gy);
+	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.6 + Any * float2(5.1, 2.7), BlotLayer), Uvx * 0.6, Uvy * 0.6).rgb;
+	float3 Own = WowLinear(V.rgb) * lerp(1.0, WowLinear(Inst), Share.x);
+	float3 C = Own * lerp(1.0, G.rgb * 2.0, B.y) * (0.82 + 0.36 * Blot.g);
+	float Rough = saturate(A.z + (G.a - 0.5) * 2.0 * A.w);
+	// Paint gone in chips, rust under it: more on some than on others.
+	float Bare = B.w * smoothstep(0.03, -0.01, Blot.r - 0.14 * B.w * (0.35 + 1.3 * Any));
+	C = lerp(C, float3(0.13, 0.066, 0.036) * (0.7 + 0.6 * G.a), Bare);
+	Rough = lerp(Rough, 0.88, Bare);
+	// The street's dust, on whatever looks up.
+	float Film = pow(saturate(Nw.z), 2.0) * (0.1 + 0.4 * Blot.g);
+	S.Color = lerp(C, float3(0.34, 0.262, 0.175), Film);
+	S.Rough = lerp(Rough, 0.96, Film);
+	S.Metal = B.x * (1.0 - Bare) * (1.0 - Film);
+	S.Spec = 0.5;
+	S.AO = 1.0;
+	S.Normal = WowReliefAt(Relief, float3(At, A.x), Gx, Gy, B.z);
+	return S;
+}
+
+// Cloth and leaves: thin, lit through. Kind 0: woven; 1: a leaf.
+FWowSurface WowStreetCloth(float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float3 Inst, float Any,
+	Texture2DArray Grain, Texture2DArray Relief, float WeaveLayer, float BlotLayer, out float3 Through)
+{
+	FWowSurface S = (FWowSurface)0;
+	bool bLeaf = WowLookOf(V.a) == 1;
+	float2 At = Uv * 8.0, Gx = Uvx * 8.0, Gy = Uvy * 8.0;
+	float4 G = Grain.SampleGrad(WOW_WRAP, float3(At, WeaveLayer), Gx, Gy);
+	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.45 + Any * float2(5.1, 2.7), BlotLayer), Uvx * 0.45, Uvy * 0.45).rgb;
+	float3 Own = WowLinear(V.rgb) * lerp(1.0, WowLinear(Inst), Share.x);
+	// Sun and washing took some of the dye, dust lies in the folds.
+	float3 Faded = lerp(Own, WowLuma(Own).xxx * 1.15 + 0.03, 0.12 + 0.25 * Blot.r);
+	S.Color = bLeaf ? Own : lerp(Faded * lerp(1.0, G.rgb * 2.0, 0.5), float3(0.34, 0.262, 0.175), 0.12 * Blot.g);
+	S.Rough = bLeaf ? 0.55 : 0.95;
+	S.Spec = bLeaf ? 0.4 : 0.15;
+	S.AO = 1.0;
+	S.Normal = bLeaf ? float3(0, 0, 1) : WowReliefAt(Relief, float3(At, WeaveLayer), Gx, Gy, 0.7);
+	Through = bLeaf ? Own * float3(0.9, 1.1, 0.4) * 0.7 : S.Color * 0.55;
+	return S;
+}
+
+// How far the wind takes a point (cm): along its own normal, in gusts that pass down the street.
+float3 WowStreetWind(float3 At, float3 N, float Sway, float T)
+{
+	float Along = dot(At.xy, float2(0.0021, 0.0013));
+	float Gust = 0.55 + 0.45 * sin(T * 0.43 - Along * 0.6);
+	float Beat = sin(T * 2.3 - Along * 3.0 + At.z * 0.011) + 0.45 * sin(T * 5.1 - Along * 7.0 + At.z * 0.03);
+	return N * Sway * Gust * (5.0 * Beat + 3.0);
+}
+
+// What is printed or painted: kind 0 a bill, a plate; 1 a shop's board, another at each shop; 2 a wall's painting.
+FWowSurface WowStreetPrint(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, float Any, Texture2D Sheet, Texture2DArray Grain, float BlotLayer, float3 Pw, out float Mask)
+{
+	FWowSurface S = (FWowSurface)0;
+	int Kind = WowLookOf(V.a);
+	float2 At = Uv;
+	if (Kind == 1)
+	{
+		float Which = floor(Any * 47.99);
+		At = float2(frac(Uv.x + 0.25 * fmod(Which, 4.0)), Uv.y + 0.03125 * floor(Which * 0.25));
+	}
+	float3 P = Sheet.SampleGrad(WOW_CLAMP, At, Uvx, Uvy).rgb;
+	float2 Wall = float2(Pw.x + Pw.y, -Pw.z) * 0.006;
+	float3 Blot = Grain.SampleLevel(WOW_WRAP, float3(Wall, BlotLayer), 1.0).rgb;
+	float Old = Kind == 2 ? 0.42 : 0.14;
+	P = lerp(P, WowLuma(P).xxx * 0.8 + float3(0.17, 0.145, 0.11), Old * (0.5 + Blot.g));
+	S.Color = P * WowLinear(V.rgb) * (0.86 + 0.2 * Blot.b);
+	S.Rough = Kind == 2 ? 0.92 : 0.5 + 0.3 * Blot.g;
+	S.Spec = 0.4;
+	S.AO = 1.0;
+	S.Normal = float3(0, 0, 1);
+	// A painted wall has lost its paint in places.
+	Mask = Kind == 2 ? smoothstep(0.1, 0.2, Blot.r) : 1.0;
+	return S;
+}
+
+// Bulbs, lanterns' panes, coals. Kind 0: a bulb; 1: coloured glass; 2: a street lantern's; 3: embers.
+FWowSurface WowStreetGlow(float4 V, float Any, float Night, float T)
+{
+	FWowSurface S = (FWowSurface)0;
+	int Kind = WowLookOf(V.a);
+	float3 C = WowLinear(V.rgb);
+	S.Color = Kind == 3 ? C * 0.15 : C * (Kind == 1 ? 0.5 : 0.7);
+	S.Rough = Kind == 3 ? 0.95 : 0.15;
+	S.Spec = 0.5;
+	S.AO = 1.0;
+	S.Normal = float3(0, 0, 1);
+	float Breath = 0.75 + 0.25 * sin(T * 1.7 + Any * 40.0) * sin(T * 0.6 + Any * 17.0);
+	S.Glow = Kind == 3 ? C * 2.2 * Breath : C * Night * (Kind == 0 ? 9.0 : Kind == 1 ? 1.6 : 4.0);
+	return S;
+}
+
+// Where a card of steam stands: born at its instance's middle, rising and widening for its few seconds.
+// Share: when in its round it starts, and whether it is steam (0) or smoke (1).
+float WowSteamAge(float2 Share, float T) { return frac(T * (Share.y > 0.5 ? 0.16 : 0.33) + Share.x); }
+
+float3 WowSteamRise(float3 At, float3 O, float3 Eye, float2 Uv, float2 Share, float T)
+{
+	float Age = WowSteamAge(Share, T);
+	bool bSmoke = Share.y > 0.5;
+	float Size = lerp(bSmoke ? 22.0 : 9.0, bSmoke ? 150.0 : 46.0, sqrt(Age));
+	float3 Right = normalize(cross(float3(0, 0, 1), Eye - O) + float3(1e-3, 0, 0));
+	float3 Drift = float3(sin(Share.x * 31.0 + T * 0.4), cos(Share.x * 17.0 + T * 0.3), 0) * (bSmoke ? 45.0 : 9.0) * Age * Age;
+	float3 Middle = O + Drift + float3(0, 0, (bSmoke ? 330.0 : 75.0) * Age + Size * 0.3);
+	return Middle + Right * (Uv.x - 0.5) * Size + float3(0, 0, 1) * (0.5 - Uv.y) * Size - At;
+}
+
+float WowSteamThick(float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float T, Texture2DArray Grain, float BlotLayer)
+{
+	float Age = WowSteamAge(Share, T);
+	float Round = saturate(1.0 - length(Uv - 0.5) * 2.0);
+	float K = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.33 + Share.x * float2(3.7, 1.9) + float2(0, T * 0.05), BlotLayer), Uvx * 0.33, Uvy * 0.33).r;
+	return smoothstep(0.0, 0.75, Round * (0.45 + 0.9 * K)) * sin(3.14159 * pow(Age, 0.6)) * (Share.y > 0.5 ? 0.3 : 0.26);
+}

@@ -1,0 +1,98 @@
+{
+	"about": "The places each district is known by, on the ground a match uses (the rules' metres, x and z, as in data/maps). The first is the one the sides meet round (AWowPlayArea's landmark). `monuments`: what Tools/streets/landmarks.py models because the map has a plain block or nothing there: shape, x, z, turn. Places of prayer are named as closed ground beside a square, never as the thing fought over.",
+	"districts": {
+		"cairo": {
+			"landmarks": [
+				{"ar": "بين القصرين، شارع المعز", "en": "Bayn al-Qasrayn, al-Muizz Street", "at": [-41.5, 24.0]},
+				{"ar": "بوابة البادستان، خان الخليلي", "en": "Bab al-Badistan, Khan al-Khalili", "at": [51.9, 155.0]},
+				{"ar": "وكالة بازرعة", "en": "Wikala of Bazaraa", "at": [141.0, -145.0]},
+				{"ar": "قصر الأمير بشتاك", "en": "Beshtak Palace", "at": [2.0, -118.0]}],
+			"monuments": [["mark_sabil", -33.312, 15.36, 0.0], ["mark_gate_khan", 51.9, 155.0, -113.6]]},
+		"cairo_downtown": {
+			"landmarks": [
+				{"ar": "ساحة المتحف المصري", "en": "Egyptian Museum forecourt", "at": [-225.0, -180.0]},
+				{"ar": "ميدان طلعت حرب", "en": "Talaat Harb Square", "at": [240.0, -233.0]},
+				{"ar": "ميدان التحرير", "en": "Tahrir Square", "at": [14.0, 126.0]}],
+			"monuments": []},
+		"khartoum": {
+			"landmarks": [
+				{"ar": "السوق العربي", "en": "Souq al-Arabi", "at": [60.0, -90.0]},
+				{"ar": "شارع البلدية", "en": "Al-Baladiya Avenue", "at": [120.0, -225.0]}],
+			"monuments": []},
+		"damascus": {
+			"landmarks": [
+				{"ar": "خان أسعد باشا", "en": "Khan As'ad Pasha", "at": [-71.9, 162.0]},
+				{"ar": "معبد جوبيتر، آخر سوق الحميدية", "en": "Temple of Jupiter, end of Souq al-Hamidiyah", "at": [-187.0, -85.0]},
+				{"ar": "قصر العظم", "en": "Azm Palace", "at": [-70.0, 95.0]}],
+			"monuments": [["mark_jupiter", -186.6, -82.1, 4.6]]},
+		"amman": {
+			"landmarks": [
+				{"ar": "المدرج الروماني", "en": "Roman Theatre", "at": [222.0, -36.0]},
+				{"ar": "سبيل الحوريات", "en": "Nymphaeum", "at": [80.0, 105.0]},
+				{"ar": "معبد هرقل، جبل القلعة", "en": "Temple of Hercules, the Citadel", "at": [-60.0, -225.0]}],
+			"monuments": [["mark_theatre", 228.0, -18.0, 180.0]]},
+		"beirut": {
+			"landmarks": [
+				{"ar": "ساحة النجمة", "en": "Nejmeh Square", "at": [-208.0, 38.0]},
+				{"ar": "ساحة الشهداء", "en": "Martyrs' Square", "at": [14.0, 82.0]},
+				{"ar": "المسرح الكبير", "en": "Grand Theatre", "at": [-240.0, 245.0]}],
+			"monuments": [["mark_clock_star", -208.0, 38.0, 8.0]]},
+		"riyadh": {
+			"landmarks": [
+				{"ar": "قلعة المصمك", "en": "Al Masmak Fort", "at": [61.0, -36.0]},
+				{"ar": "بوابة الثميري", "en": "Al-Thumairi Gate", "at": [252.0, -27.2]}],
+			"monuments": [["mark_gate_najd", 252.1, -27.2, -74.2]]},
+		"riyadh_olaya": {
+			"landmarks": [
+				{"ar": "برج العليا", "en": "Olaya Tower", "at": [-170.0, -100.0]},
+				{"ar": "شارع العليا العام", "en": "Olaya Street", "at": [-331.0, -57.0]}],
+			"monuments": []},
+		"jeddah": {
+			"landmarks": [
+				{"ar": "بيت نصيف، سوق العلوي", "en": "Nasseef House, Souq al-Alawi", "at": [96.0, 60.0]},
+				{"ar": "بيت باعشن", "en": "Baeshen House", "at": [-25.0, -163.0]},
+				{"ar": "بيت متبولي", "en": "Matbouli House", "at": [190.0, 48.0]}],
+			"monuments": []},
+		"jeddah_hamra": {
+			"landmarks": [
+				{"ar": "ميدان الأمير عبدالمجيد", "en": "Prince Abdulmajeed Square", "at": [-366.0, -201.0]},
+				{"ar": "شارع الحمراء", "en": "Al-Hamra Street", "at": [-240.0, -250.0]}],
+			"monuments": []},
+		"dubai": {
+			"landmarks": [
+				{"ar": "حصن الفهيدي", "en": "Al Fahidi Fort", "at": [-150.3, 0.0]},
+				{"ar": "حي الفهيدي التاريخي", "en": "Al Fahidi Historical Neighbourhood", "at": [200.0, -60.0]}],
+			"monuments": []},
+		"deira": {
+			"landmarks": [
+				{"ar": "سوق الذهب", "en": "The Gold Souq", "at": [-194.0, 191.0]},
+				{"ar": "شارع السوق الكبير", "en": "Al Souq Al Kabeer Street", "at": [-63.0, 428.0]}],
+			"monuments": []},
+		"abudhabi": {
+			"landmarks": [
+				{"ar": "قصر الحصن", "en": "Qasr Al Hosn", "at": [-20.0, -25.0]},
+				{"ar": "المجمع الثقافي", "en": "Cultural Foundation", "at": [200.0, -30.0]}],
+			"monuments": []},
+		"algiers": {
+			"landmarks": [
+				{"ar": "دار حسن باشا", "en": "Dar Hassan Pacha", "at": [389.0, -43.0]},
+				{"ar": "ساحة الشهداء", "en": "Martyrs' Square", "at": [495.0, -53.0]},
+				{"ar": "دار عزيزة", "en": "Dar Aziza", "at": [425.0, -5.0]}],
+			"monuments": []},
+		"tripoli": {
+			"landmarks": [
+				{"ar": "قوس ماركوس أوريليوس", "en": "Arch of Marcus Aurelius", "at": [-4.0, -765.0]},
+				{"ar": "السراي الحمراء", "en": "The Red Castle", "at": [375.0, -340.0]},
+				{"ar": "سجن الأتراك", "en": "The Turkish Prison", "at": [-10.0, -640.0]}],
+			"monuments": [["mark_arch_marcus", -16.34, -765.8, 207.0]]},
+		"baghdad": {
+			"landmarks": [
+				{"ar": "ساعة القشلة", "en": "Qishla Clock Tower", "at": [-150.0, 98.0]},
+				{"ar": "شارع المتنبي", "en": "Al-Mutanabbi Street", "at": [-20.0, 55.0]},
+				{"ar": "المدرسة المستنصرية", "en": "Mustansiriya Madrasa", "at": [64.0, 270.0]}],
+			"monuments": [["mark_clock_qishla", -158.0, 106.0, 38.0]]},
+		"town": {
+			"landmarks": [{"ar": "ساحة البلدة", "en": "The Town Square", "at": [0.0, 0.0]}],
+			"monuments": []}
+	}
+}
