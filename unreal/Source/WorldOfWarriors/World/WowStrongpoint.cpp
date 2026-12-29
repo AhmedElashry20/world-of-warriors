@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/WowConvert.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -20,6 +21,8 @@ namespace
 	constexpr float Foot = 210.f;        // cm the flag's top is off the ground when it is down
 	constexpr float HoldRaise = 0.28f;   // of the mast a second, where nobody tells how far the hold is
 }
+
+const FName AWowStrongpoint::Dressing(TEXT("ModeDressing"));
 
 AWowStrongpoint::AWowStrongpoint()
 {
@@ -94,13 +97,53 @@ TArray<AWowStrongpoint*> AWowStrongpoint::Of(UWorld* World, EFor What, const TAr
 		if (AWowStrongpoint* S = World->SpawnActor<AWowStrongpoint>(At, FRotator::ZeroRotator, Params))
 		{
 			(What == EFor::Flags ? S->FlagNo : (What == EFor::Zones ? S->ZoneNo : S->FrontNo)) = I;
-			S->NameAr = Place ? Place->LandmarkAr : FString();
-			S->NameEn = Place ? Place->LandmarkEn : FString();
 			S->FindWays();
 			Out.Add(S);
 		}
 	}
 	return Out;
+}
+
+FVector AWowStrongpoint::GroundAt(const UObject* Context, const FVector& At, double Reach)
+{
+	const UWorld* World = GEngine->GetWorldFromContextObject(Context, EGetWorldErrorMode::ReturnNull);
+	const UNavigationSystemV1* Nav = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FNavLocation On;
+	return Nav && Nav->ProjectPointToNavigation(At, On, FVector(Reach, Reach, 600.0)) ? On.Location : At;
+}
+
+TArray<FVector> AWowStrongpoint::WayTo(const UObject* Context, const FVector& From, const FVector& To)
+{
+	TArray<FVector> Out;
+	UWorld* World = GEngine->GetWorldFromContextObject(Context, EGetWorldErrorMode::ReturnNull);
+	UNavigationSystemV1* Nav = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	const ANavigationData* Data = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+	FNavLocation A;
+	FNavLocation B;
+	if (Data && Nav->ProjectPointToNavigation(From, A, FVector(300.0, 300.0, 600.0)) && Nav->ProjectPointToNavigation(To, B, FVector(200.0, 200.0, 600.0)))
+	{
+		const FPathFindingResult Path = Nav->FindPathSync(FPathFindingQuery(nullptr, *Data, A.Location, B.Location));
+		if (Path.IsSuccessful() && !Path.IsPartial())
+		{
+			for (const FNavPathPoint& P : Path.Path->GetPathPoints())
+			{
+				Out.Add(P.Location);
+			}
+		}
+	}
+	return Out;
+}
+
+void AWowStrongpoint::ClearAway(UWorld* World)
+{
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(Dressing))
+		{
+			It->SetActorHiddenInGame(true);
+			It->SetActorEnableCollision(false);
+		}
+	}
 }
 
 void AWowStrongpoint::FindWays()

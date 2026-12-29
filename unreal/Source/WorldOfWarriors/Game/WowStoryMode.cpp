@@ -66,6 +66,7 @@ void AWowStoryGameMode::InitGameState()
 
 void AWowStoryGameMode::StartPlay()
 {
+	GetGameState<AWowGameState>()->OnRep_World();
 	// The places before anyone is placed (the first body goes to the start).
 	FindPlaces();
 	Super::StartPlay();

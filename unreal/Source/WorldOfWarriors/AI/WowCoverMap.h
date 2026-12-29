@@ -10,7 +10,7 @@
 
 #include "WowCoverMap.generated.h"
 
-UCLASS(NotPlaceable)
+UCLASS()
 class WORLDOFWARRIORS_API AWowCoverMap : public AActor
 {
 	GENERATED_BODY()

@@ -72,11 +72,8 @@ FVector AWowGameMode::HomeOf(int32 Side) const
 	}
 	if (Mine.IsEmpty())
 	{
-		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
-		{
-			return It->GetActorLocation();
-		}
-		return Place ? Place->Landmark : FVector::ZeroVector;
+		const TActorIterator<APlayerStart> Any(GetWorld());
+		return Any ? Any->GetActorLocation() : (Place ? Place->Landmark : FVector::ZeroVector);
 	}
 	const FVector Middle = Sum / Mine.Num();
 	Mine.Sort([&](const FVector& A, const FVector& B) { return FVector::DistSquared2D(A, Middle) < FVector::DistSquared2D(B, Middle); });

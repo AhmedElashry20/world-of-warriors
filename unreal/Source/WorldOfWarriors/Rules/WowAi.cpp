@@ -172,6 +172,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 		}
 		Target = Best->Id;
 		LastKnown = Best->Position;
+		FoeChest = Best->ChestHeight;
 		Unseen = 0.0;
 		if (Mode != State::Combat && Mode != State::Retreat)
 		{
@@ -259,7 +260,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 		}
 		Out.Target = Target;
 		Out.bLook = true;
-		Out.LookAt = LastKnown + Vec3{0.0, 1.3, 0.0};
+		Out.LookAt = LastKnown + Vec3{0.0, FoeChest, 0.0};
 		const double Dist = Flat(Me, LastKnown);
 		Out.bAim = Dist > 14.0;
 		Out.bCrouch = Dist > 20.0;
@@ -301,7 +302,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 	{
 		Out.Target = Target;
 		Out.bLook = true;
-		Out.LookAt = LastKnown + Vec3{0.0, 1.3, 0.0};
+		Out.LookAt = LastKnown + Vec3{0.0, FoeChest, 0.0};
 		if (Morale > RallyAbove || InState > RetreatMax)
 		{
 			SetState(State::Search);

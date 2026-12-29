@@ -7,6 +7,15 @@
 
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
+#include "World/WowStrongpoint.h"
+
+void AWowGameState::OnRep_World()
+{
+	if (bWorld)
+	{
+		AWowStrongpoint::ClearAway(GetWorld());
+	}
+}
 
 void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {

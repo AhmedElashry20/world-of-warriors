@@ -114,8 +114,12 @@ public:
 	FVector StoryTarget = FVector::ZeroVector;
 
 	// Life mode: a world, not a match (no teams to score, no clock): the HUD shows no score line.
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	// (Nor the fighting posts at the crossings: AWowStrongpoint::ClearAway.)
+	UPROPERTY(ReplicatedUsing = OnRep_World, BlueprintReadOnly, Category = "Wow")
 	bool bWorld = false;
+
+	UFUNCTION()
+	void OnRep_World();
 
 	// Added to the server's clock for the in-game calendar (Life mode: seconds since the world's
 	// epoch, the same on every server, so a day is the same day everywhere).

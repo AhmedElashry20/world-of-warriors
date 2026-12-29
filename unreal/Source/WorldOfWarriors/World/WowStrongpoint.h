@@ -66,6 +66,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wow")
 	void FindWays();
 
+	// For the level step that looks for the places: the ground a man can stand on within `Reach` cm of `At`
+	// (the same point back: none), and the way he walks from one point to another (empty: there is none).
+	UFUNCTION(BlueprintCallable, Category = "Wow", meta = (WorldContext = "Context"))
+	static FVector GroundAt(const UObject* Context, const FVector& At, double Reach);
+
+	UFUNCTION(BlueprintCallable, Category = "Wow", meta = (WorldContext = "Context"))
+	static TArray<FVector> WayTo(const UObject* Context, const FVector& From, const FVector& To);
+
+	// What dresses the places (actors with this tag) belongs to a fight: where the city is lived in
+	// (Life mode) it is taken away.
+	static const FName Dressing;
+	static void ClearAway(UWorld* World);
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
 

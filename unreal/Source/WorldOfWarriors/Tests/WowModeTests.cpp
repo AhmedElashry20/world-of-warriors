@@ -142,6 +142,7 @@ private:
 			Contact = -1.0;
 			Kills = 0;
 			Captures = 0;
+			ZoneOwner = -1;
 			Returns = 0;
 			SeenReturns = 0;
 			NearReturns = 0;
@@ -262,8 +263,9 @@ private:
 		if (GS.HardpointRadius > 0.f)
 		{
 			const int32 H = GS.HardpointHolder;
-			Captures += (H == 0 || H == 1) && H != Owners[0].Get(-1) ? 1 : 0;
-			Owners[0] = H == 0 || H == 1 ? H : Owners[0].Get(-1);
+			// (The war's front is told by its flags.)
+			Captures += GS.WarChapter == 0 && (H == 0 || H == 1) && H != ZoneOwner ? 1 : 0;
+			ZoneOwner = H == 0 || H == 1 ? H : ZoneOwner;
 		}
 	}
 
@@ -378,6 +380,7 @@ private:
 	int32 Kills = 0;
 	int32 ZoneDeaths = 0;
 	int32 Captures = 0;
+	int32 ZoneOwner = -1;
 	int32 Returns = 0;
 	int32 SeenReturns = 0;
 	int32 NearReturns = 0;

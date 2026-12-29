@@ -288,6 +288,7 @@ void AWowLifeGameMode::InitGameState()
 void AWowLifeGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	GetGameState<AWowGameState>()->OnRep_World();
 	if (UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr)
 	{
 		Backend->OnSettled.AddUObject(this, &AWowLifeGameMode::OnEntrySettled);

@@ -139,6 +139,7 @@ private:
 	Math::Random Rng;
 	double Seen = 0.0;
 	double Unseen = 0.0;
+	double FoeChest = 1.3;   // how high over his feet the target's chest is (crouched, he is lower)
 	double InState = 0.0;
 	double FireLeft = 0.0;
 	double Pause = 0.0;

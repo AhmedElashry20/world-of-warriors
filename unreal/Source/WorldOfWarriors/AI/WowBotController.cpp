@@ -213,6 +213,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 		const Wow::Pose P = Other->CurrentPose();
 		C.Position = P.Feet;
 		C.Stance = P.Stance;
+		C.ChestHeight = P.Stance == Wow::Movement::Stand ? 1.3 : (P.Stance == Wow::Movement::Crouch ? 0.8 : 0.22);
 		C.Speed = Other->GetVelocity().Size2D() / 100.0;
 		const UWowMovementComponent* Move = Cast<UWowMovementComponent>(Other->GetCharacterMovement());
 		C.bSprinting = Move && Move->CanSprintNow();
