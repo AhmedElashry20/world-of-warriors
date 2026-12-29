@@ -8,6 +8,6 @@ public class WorldOfWarriorsEditor : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Cpp20;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "Json", "MeshDescription", "StaticMeshDescription", "AssetRegistry", "NavigationSystem", "PhysicsCore", "Chaos", "WorldOfWarriors" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "Json", "MeshDescription", "StaticMeshDescription", "AssetRegistry", "NavigationSystem", "PhysicsCore", "Chaos", "ImageCore", "WorldOfWarriors" });
 	}
 }
