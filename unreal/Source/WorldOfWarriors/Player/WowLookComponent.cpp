@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowFaceComponent.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
@@ -73,6 +74,8 @@ void UWowLookComponent::Dress()
 	Body->SetAnimInstanceClass(UWowLookAnim::StaticClass());
 	Body->SetOwnerNoSee(true);
 	Body->bCastHiddenShadow = true;
+	// (His own face under the helmet, where the heads have been made; the mask otherwise.)
+	UWowFaceComponent::PutOn(Body);
 	BodyGun = Piece(Body, WeaponBone);
 	BodyMag = Piece(Body, MagBone);
 	for (UStaticMeshComponent* G : {BodyGun, BodyMag})
