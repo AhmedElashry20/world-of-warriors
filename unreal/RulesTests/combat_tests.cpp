@@ -963,3 +963,74 @@ TEST(backpack_levels)
 	L.Refill();
 	Check(L.Backpack == 0 && L.Pills == 0 && L.Boost == 0.0, "a respawn: none");
 }
+
+// ---- Fire modes, the weapon put away (weapon_sim.gd's fire modes, data/weapons/fire_modes.json) ----
+
+TEST(weapon_fire_modes)
+{
+	WeaponData D = WeaponData::Rifle();
+	D.FireModes = FireModesOf("auto burst single");
+	D.BurstRpm = 937.5;
+	WeaponSim W(D);
+	const auto Held = [&W](uint32_t Buttons, int Ticks)
+	{
+		Input I;
+		I.Buttons = Buttons;
+		int Shots = 0;
+		for (int N = 0; N < Ticks; ++N)
+		{
+			I.Seq = static_cast<uint32_t>(N);
+			Shots += W.Step(I, 1.0 / 60.0, 0.0, true, false, 4.6, 7).Fired;
+		}
+		return Shots;
+	};
+	Check(Held(Input::Fire, 60) > 10, "automatic: it fires as long as it is held");
+	Held(0, 30);
+	Held(Input::FireMode, 10);
+	Check(W.ModeNow() == FireMode::Burst, "one press, one mode on, however long it is held");
+	Held(0, 2);
+	Check(Held(Input::Fire, 1) + Held(0, 60) == 3, "a burst: three for one touch, all of them");
+	Check(Held(Input::Fire, 90) == 3, "and no more while it is held");
+	Held(0, 10);
+	Held(Input::FireMode, 1);
+	Held(0, 1);
+	Check(W.ModeNow() == FireMode::Single && Held(Input::Fire, 60) == 1, "single: one a press");
+	Held(0, 2);
+	Held(Input::FireMode, 1);
+	Check(W.ModeNow() == FireMode::Auto, "and round again");
+	WeaponSim One(WeaponData::Marksman());
+	Input Ask;
+	Ask.Buttons = Input::FireMode;
+	Check(!One.Step(Ask, 1.0 / 60.0, 0.0, true, false, 4.6, 7).bModeChanged && One.ModeNow() == FireMode::Single, "a weapon with one mode keeps it");
+}
+
+TEST(weapon_put_away)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	const auto Held = [&L](uint32_t Buttons, int Ticks)
+	{
+		Input I;
+		I.Buttons = Buttons;
+		int Shots = 0;
+		for (int N = 0; N < Ticks; ++N)
+		{
+			Shots += L.Step(I, 1.0 / 60.0, 0.0, true, false, 4.6, 7).Fired;
+		}
+		return Shots;
+	};
+	Check(Held(Input::Holster | Input::Fire | Input::Aim, 60) == 0 && L.bAway && L.Current().Ads == 0.0, "away: no shot and no aim");
+	Check(Held(Input::Fire, 20) == 0 && L.IsEquipping(), "it has to be drawn again first");
+	Held(0, 60);
+	Check(Held(Input::Fire, 10) > 0, "then it fires");
+}
+
+TEST(weapon_recoil_pattern_of_its_data)
+{
+	WeaponData D = WeaponData::Rifle();
+	D.PatternStraight = 1;
+	D.PatternWidth = 0.5;
+	D.PatternPace = 0.6;
+	D.PatternSide = -1;
+	Near(WeaponSim::PatternSide(D, 1), 0.0, "straight up at first");
+	Near(WeaponSim::PatternSide(D, 3), -0.5 * std::sin(1.2), "then its own swing, to its own side");
+}

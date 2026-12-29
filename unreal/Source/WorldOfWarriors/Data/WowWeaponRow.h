@@ -153,6 +153,46 @@ struct WORLDOFWARRIORS_API FWowWeaponRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
 	float ZeroRange = 100.f;
 
+	// The fire modes it has, the first the one it starts in ("auto burst single"), a burst's rounds
+	// and its rate (0: the weapon's own).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
+	FString FireModes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
+	int32 BurstRounds = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
+	float BurstRpm = 0.f;
+
+	// Its burst's own way (Wow::WeaponData).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	int32 PatternStraight = -1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	float PatternClimb = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	float PatternWidth = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	float PatternPace = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	int32 PatternSide = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recoil")
+	float PatternJitter = -1.f;
+
+	// What a shot does in the player's hands and to his head (seen only).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	float KickBack = 0.045f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	float KickRot = 4.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	float CameraPunch = 0.6f;
+
 	// The rules' weapon, its id the row's name.
 	Wow::WeaponData ToRules(const FName& RowName) const;
 };

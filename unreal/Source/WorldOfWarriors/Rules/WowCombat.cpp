@@ -248,6 +248,47 @@ WeaponData WeaponData::Shotgun()
 
 // ---- Weapon simulation -------------------------------------------------------------------
 
+std::vector<FireMode> FireModesOf(const std::string& Text)
+{
+	std::vector<FireMode> Out;
+	size_t At = 0;
+	while (At < Text.size())
+	{
+		size_t End = Text.find(' ', At);
+		End = End == std::string::npos ? Text.size() : End;
+		const std::string Word = Text.substr(At, End - At);
+		if (Word == "auto")
+		{
+			Out.push_back(FireMode::Auto);
+		}
+		else if (Word == "burst")
+		{
+			Out.push_back(FireMode::Burst);
+		}
+		else if (Word == "single")
+		{
+			Out.push_back(FireMode::Single);
+		}
+		At = End + 1;
+	}
+	return Out;
+}
+
+std::vector<FireMode> WeaponData::Modes() const
+{
+	if (!FireModes.empty())
+	{
+		return FireModes;
+	}
+	return bAutomatic ? std::vector<FireMode>{FireMode::Auto, FireMode::Single} : std::vector<FireMode>{FireMode::Single};
+}
+
+FireMode WeaponSim::ModeNow() const
+{
+	const std::vector<FireMode> M = Data.Modes();
+	return M[static_cast<size_t>(std::clamp(Mode, 0, static_cast<int>(M.size()) - 1))];
+}
+
 WeaponSim::WeaponSim(const WeaponData& D) : Data(D) { Refill(); }
 
 void WeaponSim::Refill()
@@ -260,6 +301,7 @@ void WeaponSim::Refill()
 	Bloom = 0.0;
 	Recoil = {};
 	Burst = 0;
+	BurstLeft = 0;
 	SprintOut = 0.0;
 }
 
@@ -282,8 +324,25 @@ double WeaponSim::Spread(double Speed, bool bGrounded, bool bCrouching, double R
 WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool bGrounded, bool bSprinting, double RunSpeed, uint64_t SeedBase)
 {
 	WeaponStepResult Out;
+	// The fire-mode switch: once a press, to the weapon's next mode (not in the middle of a burst).
+	const bool bSwitch = In.Has(Input::FireMode);
+	if (bSwitch && !bModeHeld && BurstLeft <= 0)
+	{
+		if (const int Count = static_cast<int>(Data.Modes().size()); Count > 1)
+		{
+			Mode = (Mode + 1) % Count;
+			Out.bModeChanged = true;
+		}
+	}
+	bModeHeld = bSwitch;
+	const FireMode M = ModeNow();
 	Ads = Math::MoveToward(Ads, In.Has(Input::Aim) && !bSprinting ? 1.0 : 0.0, Dt / std::max(Data.AdsTime, 0.01));
 	SprintOut = bSprinting ? Data.SprintOutTime : std::max(SprintOut - Dt, 0.0);
+	if (In.Has(Input::Fire) && !bSprinting)
+	{
+		// The first touch of the trigger out of a run brings the gun up at once.
+		SprintOut = std::min(SprintOut, Data.SprintOutTime * TriggerSprintOut);
+	}
 	Bloom = Math::MoveToward(Bloom, 0.0, Data.SpreadRecovery * Dt);
 
 	if (ReloadLeft > 0.0 && Data.bReloadPerRound && Ammo > 0 && In.Has(Input::Fire) && Cooldown <= 0.0)
@@ -319,12 +378,24 @@ WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool 
 	{
 		ReloadLeft = Ammo == 0 ? Data.ReloadEmptyTime : Data.ReloadTime;
 		Burst = 0;
+		BurstLeft = 0;
 		Out.bReloadStarted = true;
 	}
 
-	const bool bTrigger = In.Has(Input::Fire) && ReloadLeft <= 0.0 && SprintOut <= 0.0 && !bSprinting;
-	// Semi-automatic: `Burst` counts this press's shots (reset on release).
-	bool bPressSpent = !Data.bAutomatic && Burst > 0;
+	const bool bPressed = In.Has(Input::Fire);
+	const bool bReady = ReloadLeft <= 0.0 && SprintOut <= 0.0 && !bSprinting;
+	// A burst: a fresh press lets out all its rounds, even if the trigger is let go.
+	if (M == FireMode::Burst && bPressed && Burst == 0 && BurstLeft <= 0 && bReady)
+	{
+		BurstLeft = std::max(1, Data.BurstRounds);
+	}
+	if (!bReady || M != FireMode::Burst)
+	{
+		BurstLeft = 0;
+	}
+	const bool bTrigger = (bPressed || BurstLeft > 0) && bReady;
+	// Single, and a burst's end: `Burst` counts this press's shots (reset on release).
+	bool bPressSpent = (M == FireMode::Single && Burst > 0) || (M == FireMode::Burst && BurstLeft <= 0 && Burst > 0);
 	Cooldown -= Dt;
 	if (bTrigger && Ammo <= 0 && Cooldown <= 0.0)
 	{
@@ -355,19 +426,33 @@ WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool 
 		++Out.Fired;
 		--Ammo;
 		++Burst;
-		Cooldown += Data.FireInterval();
 		Bloom = std::min(Bloom + Data.SpreadPerShot, Data.SpreadMaxBloom);
-		bPressSpent = !Data.bAutomatic;
+		if (M == FireMode::Burst)
+		{
+			--BurstLeft;
+			Cooldown += BurstLeft > 0 ? Data.BurstInterval() : std::max(Data.FireInterval(), Data.BurstInterval());
+			bPressSpent = BurstLeft <= 0;
+		}
+		else
+		{
+			Cooldown += Data.FireInterval();
+			bPressSpent = M == FireMode::Single;
+		}
 		const double K = Math::Lerp(1.0, Data.RecoilAdsFactor, Ads);
-		const double Side = PatternSide(Data, Burst) * Data.RecoilSide + Rng.Range(-1.0, 1.0) * Data.RecoilSide * PatternJitter;
-		Recoil.X = std::min(Recoil.X + Data.RecoilUp * K, MaxRecoilUp);
+		const double Side = PatternSide(Data, Burst) * Data.RecoilSide + Rng.Range(-1.0, 1.0) * Data.RecoilSide * (Data.PatternJitter >= 0.0 ? Data.PatternJitter : PatternJitter);
+		const double Up = Data.RecoilUp * (Burst > StraightOf(Data) ? Data.PatternClimb : 1.0);
+		Recoil.X = std::min(Recoil.X + Up * K, MaxRecoilUp);
 		Recoil.Y = Math::Clamp(Recoil.Y + Side * K, -MaxRecoilSide, MaxRecoilSide);
 	}
 	if (!bTrigger || Ammo <= 0)
 	{
 		Cooldown = std::max(Cooldown, 0.0);
 	}
-	if (!In.Has(Input::Fire))
+	if (Ammo <= 0)
+	{
+		BurstLeft = 0;
+	}
+	if (!bPressed && BurstLeft <= 0)
 	{
 		Burst = 0;
 	}
@@ -379,17 +464,23 @@ WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool 
 	return Out;
 }
 
+int WeaponSim::StraightOf(const WeaponData& D)
+{
+	return D.PatternStraight >= 0 ? D.PatternStraight : PatternStraight;
+}
+
 double WeaponSim::PatternSide(const WeaponData& D, int BurstShot)
 {
-	if (BurstShot <= PatternStraight)
+	const int Straight = StraightOf(D);
+	if (BurstShot <= Straight)
 	{
 		return 0.0;
 	}
 	const uint64_t H = Math::HashString(D.Id);
-	const double Sign = H % 2 == 0 ? 1.0 : -1.0;
-	const double Width = 0.7 + static_cast<double>((H / 2) % 50) / 100.0;
-	const double Pace = 0.3 + static_cast<double>((H / 100) % 20) / 100.0;
-	return Sign * Width * std::sin(static_cast<double>(BurstShot - PatternStraight) * Pace);
+	const double Sign = D.PatternSide != 0 ? (D.PatternSide > 0 ? 1.0 : -1.0) : (H % 2 == 0 ? 1.0 : -1.0);
+	const double Width = D.PatternWidth > 0.0 ? D.PatternWidth : 0.7 + static_cast<double>((H / 2) % 50) / 100.0;
+	const double Pace = D.PatternPace > 0.0 ? D.PatternPace : 0.3 + static_cast<double>((H / 100) % 20) / 100.0;
+	return Sign * Width * std::sin(static_cast<double>(BurstShot - Straight) * Pace);
 }
 
 // ---- Hit geometry ------------------------------------------------------------------------
@@ -958,10 +1049,24 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 		Old.ReloadLeft = 0.0;
 		Old.Ads = 0.0;
 		Old.Burst = 0;
+		Old.BurstLeft = 0;
 		Slot = Wanted;
 		EquipLeft = Current().Data.EquipTime;
 		bSwitched = true;
 	}
+	// Put away, the hands do anything but shoot; drawing it again takes its time.
+	const bool bAsksAway = In.Has(Input::Holster);
+	if (bAway && !bAsksAway)
+	{
+		EquipLeft = std::max(EquipLeft, Current().Data.EquipTime);
+	}
+	else if (!bAway && bAsksAway)
+	{
+		Current().ReloadLeft = 0.0;
+		Current().Ads = 0.0;
+		Current().BurstLeft = 0;
+	}
+	bAway = bAsksAway;
 	const std::string Healed = StepHeal(In, Dt, bSprinting);
 	double Thrown = -1.0;
 	bool bPulled = false;
@@ -1012,12 +1117,12 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 		}
 	}
 	LoadoutStepResult Out;
-	if (IsBusy())
+	if (IsBusy() || bAway)
 	{
 		EquipLeft = std::max(EquipLeft - Dt, 0.0);
 		// Drawing, throwing or healing: the weapon only settles; trigger, aim and reload wait.
 		Input Held = In;
-		Held.Buttons = In.Buttons & ~(Input::Fire | Input::Aim | Input::Reload);
+		Held.Buttons = In.Buttons & ~(Input::Fire | Input::Aim | Input::Reload | Input::FireMode);
 		Current().AimScale = AimFactor;
 		static_cast<WeaponStepResult&>(Out) = Current().Step(Held, Dt, Speed, bGrounded, bSprinting, RunSpeed, SeedBase);
 		// A trigger held through the draw does not fire a semi-automatic the moment it is ready.
