@@ -5,6 +5,7 @@
 #include "WowBodySums.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace Wow::Body
 {
@@ -411,6 +412,27 @@ Shape Mover::GoOver(const Rig& G) const
 	return S;
 }
 
+Shape Mover::Swim() const
+{
+	// Going, he lies in the water with his legs kicking out behind; staying, he hangs in it and treads.
+	const double Go = Smooth(Moving), A = Stroke * 2.0 * Pi;
+	Shape S;
+	const double Bob = 0.025 * std::sin(A);
+	S.Hip = {Pitched(Math::Lerp(-10.0, -62.0, Go) * Deg), {0.0, Math::Lerp(0.80, 0.98, Go) + Bob, Math::Lerp(0.0, 0.18, Go)}};
+	S.Chest = Pitched(Math::Lerp(-14.0, -54.0, Go) * Deg);
+	for (int K = 0; K < 2; ++K)
+	{
+		const double Out = K == L ? -1.0 : 1.0;
+		const double Kicks = std::sin(3.0 * A + (K == L ? 0.0 : Pi)), Treads = A * 2.0 + (K == L ? 0.0 : Pi);
+		const Place Behind{Pitched((-104.0 + 16.0 * Kicks) * Deg), S.Hip.P + Vec3{0.10 * Out, -0.36 + 0.11 * Kicks, 0.66}};
+		const Place Below{Yawed(-0.25 * Out) * Pitched((-34.0 + 14.0 * std::sin(Treads)) * Deg), S.Hip.P + Vec3{(0.17 + 0.05 * std::cos(Treads)) * Out, -0.66 + 0.09 * std::sin(Treads), -0.02 + 0.14 * std::cos(Treads)}};
+		S.Foot[K] = Below.Toward(Behind, Go);
+		S.Knee[K] = Vec3{0.35 * Out * (1.0 - Go) + 0.12 * Out, -0.55 * Go + 0.1, -1.0}.Normalized();
+		S.Toe[K] = Quat{};
+	}
+	return S;
+}
+
 // ---- The whole body --------------------------------------------------------------------------
 
 void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
@@ -500,6 +522,13 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 	{
 		Now_ = Now_.Toward(GoOver(G), Smooth(OverNow));
 		HandDown = std::max(HandDown, Smooth(OverNow) * std::min(1.0, std::sin(Math::Clamp(OverAt, 0.0, 1.0) * Pi) * 1.6));
+	}
+	if (Swims > 0.0)
+	{
+		Shape In = Swim();
+		In.Toe[L] = G.ToeRest[L];
+		In.Toe[R] = G.ToeRest[R];
+		Now_ = Now_.Toward(In, Smooth(Swims));
 	}
 	if (Landing > 0.0)
 	{
@@ -646,7 +675,42 @@ void Mover::Arms(Work& W, double HandDown)
 	if (bBare)
 	{
 		const double Down = std::max(Lying, HandDown);
-		if (Down > 0.0)
+		if (Swims > 0.0)
+		{
+			// Both hands reach ahead together, sweep out and are drawn in under the chest; staying in one
+			// place they push the water to and fro at his sides.
+			struct Mark
+			{
+				double When;
+				Vec3 At;
+				double Turned;   // the palm: 0 down, 1 out and back
+			};
+			static const Mark Way[] = {{0.0, {0.07, -0.02, -0.64}, 0.0}, {0.22, {0.09, -0.02, -0.66}, 0.15}, {0.50, {0.50, -0.14, -0.34}, 1.0}, {0.68, {0.30, -0.30, -0.16}, 0.7}, {0.82, {0.10, -0.24, -0.26}, 0.1}, {1.0, {0.07, -0.02, -0.64}, 0.0}};
+			const double T = Math::Wrap(Stroke, 0.0, 1.0), Sculls = std::sin(Stroke * 4.0 * Pi);
+			size_t K = 0;
+			while (K + 2 < std::size(Way) && Way[K + 1].When <= T)
+			{
+				++K;
+			}
+			const double S_ = Smooth((T - Way[K].When) / (Way[K + 1].When - Way[K].When));
+			const Vec3 Swept = Way[K].At.Lerp(Way[K + 1].At, S_);
+			const double Turned = Math::Lerp(Way[K].Turned, Way[K + 1].Turned, S_);
+			for (int S = 0; S < 2; ++S)
+			{
+				const double Out = S == L ? -1.0 : 1.0;
+				const Vec3 V = Vec3{0.40 + 0.10 * Sculls, -0.26, -0.30}.Lerp(Swept, Go);
+				const double Edge = Math::Lerp(0.35 * Sculls, Turned, Go);
+				const Vec3 X = Vec3{0.75 * Edge * Out, -1.0, 0.55 * Edge * Go}.Normalized() * G.HandAcross[S].X;
+				const Vec3 Y = Square(Vec3{(-0.25 + 0.75 * Edge * Go) * Out, -0.10, -1.0}, X, Ahead);
+				const Place Water{Quat::Of(X, Y, Quat::Cross(X, Y)), Shoulders + Vec3{V.X * Out, V.Y, V.Z}};
+				W.ReachArm(S, W.In[I(G.Hand[S])].Toward(Water, Smooth(Swims)), Vec3{0.85 * Out, -0.55, 0.35});
+				for (int F = 1; F < 5; ++F)
+				{
+					W.Curl(S, F, 6 * Deg, 9 * Deg, 6 * Deg);
+				}
+			}
+		}
+		else if (Down > 0.0)
 		{
 			// Nothing in them: the forearms on the ground before him, one after the other when he crawls.
 			for (int S = 0; S < 2; ++S)

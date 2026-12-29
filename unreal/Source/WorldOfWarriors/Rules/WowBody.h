@@ -138,6 +138,7 @@ struct Order
 	// Going over (1), up (2), over a thin wall (3) or through a window (4), and how far through it (0 .. 1).
 	int Over = 0;
 	double OverShare = 0.0;
+	bool bSwims = false;    // in water too deep to stand in
 	bool bGone = false;     // seen for the first time, or moved at a stroke: take the pose at once
 	// The ground under each foot (left, right): how high over `Feet`, and the way it faces.
 	double Floor[2] = {0.0, 0.0};
@@ -208,6 +209,7 @@ private:
 	Shape Crawl(const Rig& G) const;
 	Shape SlideDown(const Rig& G) const;
 	Shape GoOver(const Rig& G) const;
+	Shape Swim() const;
 	void Arms(Work& W, double HandDown);
 	// The left hand through a reload, and the magazine with it.
 	Place Loading(const Work& W, const Gun& Of, const Place& At, const Place& Belt, double& Open);
@@ -227,6 +229,7 @@ private:
 	double PitchNow = 0.0, LeanNow = 0.0;
 	int OverKind = 0;         // what he last went over, how far, and how much of that pose he is in
 	double OverAt = 0.0, OverNow = 0.0;
+	double Swims = 0.0, Stroke = 0.0;   // how much he swims, and the strokes gone
 	double Twist = 0.0;       // the hips' yaw off the way he faces
 	double Drop[2] = {0.0, 0.0}, HipDrop = 0.0;
 	Vec3 FloorNow[2] = {{0.0, 1.0, 0.0}, {0.0, 1.0, 0.0}};

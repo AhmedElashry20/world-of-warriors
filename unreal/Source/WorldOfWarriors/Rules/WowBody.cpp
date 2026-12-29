@@ -124,6 +124,8 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 		OverAt = In.OverShare;
 	}
 	Walk(OverNow, In.Over > 0 ? 1.0 : 0.0, 8.0);
+	Walk(Swims, In.bSwims ? 1.0 : 0.0, 2.5);
+	Stroke = Math::Wrap(Stroke + Dt * Math::Lerp(0.55, 0.85, Moving), 0.0, 64.0);
 	if (!In.bGrounded)
 	{
 		FallSpeed = std::min(FallSpeed, In.Velocity.Y);
@@ -303,7 +305,7 @@ void Mover::Gait(double Dt, const IClips& Clips)
 void Mover::Plant(double Dt)
 {
 	const auto World = [this](const Vec3& V) { return Now.Feet + Math::RotateYaw(V, Now.Yaw); };
-	const bool bStands = Now.bGrounded && Flat < 0.3 && Sliding < 0.1 && OverNow < 0.1 && Moving < 0.75;
+	const bool bStands = Now.bGrounded && Flat < 0.3 && Sliding < 0.1 && OverNow < 0.1 && Swims < 0.1 && Moving < 0.75;
 	if (!bStands)
 	{
 		Held = Math::MoveToward(Held, 0.0, 8.0 * Dt);

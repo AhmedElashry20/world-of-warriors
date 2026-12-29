@@ -142,7 +142,7 @@ namespace
 	// How far a hand's palm is from the middle of what it should hold.
 	double Off(const Actor& A, int S)
 	{
-		const Body::Gun& G = Body::GunOf(A.Order.Kind);
+		const Body::Gun& G = Body::GunOf(A.Order.Kind, A.Order.Key);
 		const Body::Grip& On = S == Body::L ? G.Left : G.Right;
 		return (A.Bone(Man().Rig.Finger[S][2][0]).P - A.Mover.WeaponAt.At(On.At * G.Size)).Length();
 	}
@@ -187,6 +187,87 @@ TEST(body_hands_stay_on_the_weapon)
 			}
 		}
 	}
+}
+
+TEST(body_holds_each_weapon_by_its_own_grips)
+{
+	for (const char* Key : {"ak47", "m14", "m14_scope", "m700_scope", "lmg", "mp5", "mac10", "tec9"})
+	{
+		for (int Aimed = 0; Aimed < 2; ++Aimed)
+		{
+			Actor A;
+			A.Order.Key = Key;
+			A.Order.Ads = Aimed;
+			A.Go(2.0);
+			const std::string What = std::string(Key) + (Aimed ? " aimed" : "");
+			Check(Off(A, Body::R) < 0.075, What + ": the right hand on the grip (" + std::to_string(Off(A, Body::R)) + " m)");
+			Check(Off(A, Body::L) < 0.095, What + ": the left hand on its own (" + std::to_string(Off(A, Body::L)) + " m)");
+			if (Aimed)
+			{
+				const Body::Gun& G = Body::GunOf(A.Order.Kind, Key);
+				const Vec3 Eye = A.Mover.WeaponAt.Inverse().At(A.Bone(Man().Rig.Head).At(Man().Rig.HeadEye)) - G.Sight * G.Size;
+				Check(std::hypot(Eye.X, Eye.Y) < 0.025 && Eye.Z > 0.03, What + ": the eye behind the sight (" + std::to_string(std::hypot(Eye.X, Eye.Y)) + " m off)");
+			}
+		}
+	}
+	Check(&Body::GunOf(Body::Hold::Shotgun, "no such") == &Body::GunOf(Body::Hold::Shotgun), "a model that is not known is held as its kind");
+}
+
+TEST(body_goes_upright_at_ease_and_at_a_run)
+{
+	const auto Bare = [](const Actor& A)
+	{
+		double Share = 0.0;
+		for (const Body::Played& P : A.Mover.Clips())
+		{
+			Share += P.Name.rfind("bare_", 0) == 0 ? P.Weight : 0.0;
+		}
+		return Share;
+	};
+	Actor A;
+	A.Order.Velocity = {0.0, 0.0, -1.6};
+	A.Order.bThreat = false;
+	A.Go(3.0);
+	Check(Bare(A) > 0.95, "at ease he walks upright");
+	A.Order.bThreat = true;
+	A.Order.Ads = 1.0;
+	A.Go(1.5);
+	Check(Bare(A) < 0.5, "aiming he goes in a fighter's step");
+	A.Order.Ads = 0.0;
+	A.Order.bSprinting = true;
+	A.Order.Velocity = {0.0, 0.0, -5.8};
+	A.Go(1.5);
+	Check(Bare(A) > 0.9, "and runs with a runner's stride");
+	A.Order.bSprinting = false;
+	A.Order.Stance = Movement::Crouch;
+	A.Order.Velocity = {0.0, 0.0, -1.6};
+	A.Go(1.5);
+	Check(Bare(A) < 0.1, "crouched he keeps low");
+}
+
+TEST(body_swims)
+{
+	Actor A;
+	A.Order.bHandsFree = true;
+	A.Order.bSwims = true;
+	A.Go(1.5);
+	const Body::Rig& G = Man().Rig;
+	Check(A.Bone(G.Head).P.Y - A.Bone(G.Hip).P.Y > 0.5, "staying in one place he hangs upright in the water");
+	A.Order.Velocity = {0.0, 0.0, -1.5};
+	double Near_ = 1e9, Far = 0.0;
+	for (int I = 0; I < 180; ++I)
+	{
+		A.Go(1.0 / 60.0);
+		if (I < 60)
+		{
+			continue;
+		}
+		const double Apart = (A.Bone(G.Hand[Body::L]).P - A.Bone(G.Hand[Body::R]).P).Length();
+		Near_ = std::min(Near_, Apart);
+		Far = std::max(Far, Apart);
+		Check(A.Bone(G.Foot[Body::L]).P.Z > A.Bone(G.Hip).P.Z + 0.2 && A.Bone(G.Head).P.Y > 1.2, "going, his legs are behind him and his head is out of the water");
+	}
+	Check(Near_ < 0.3 && Far > 0.7, "his hands come together ahead and sweep out (" + std::to_string(Near_) + " to " + std::to_string(Far) + " m)");
 }
 
 TEST(body_eye_is_at_the_sight)

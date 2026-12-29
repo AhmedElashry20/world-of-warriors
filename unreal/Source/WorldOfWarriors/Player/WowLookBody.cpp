@@ -236,6 +236,7 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	const bool bKnocked = IsDown(S);
 	O.Stance = bKnocked || S->IsAsleep() ? static_cast<int>(Wow::Movement::Prone) : S->Stance();
 	O.bGrounded = !S->GetCharacterMovement()->IsFalling();
+	O.bSwims = S->GetCharacterMovement()->IsSwimming();
 	// (Whether he sprints is told by his pace: his buttons are known on his own machine only.)
 	O.bSprinting = S->GetVelocity().Size2D() > (S->Rules().RunSpeed + 0.5) * 100.0;
 	// (Where he aims, not where the camera is: the pawn's own word for it is the view's, which may be
@@ -265,7 +266,7 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	WasAt = Feet;
 	bSeenBefore = true;
 	FVector Up[2] = {FVector::UpVector, FVector::UpVector};
-	if (O.bGrounded && O.Stance != Wow::Movement::Prone)
+	if (O.bGrounded && !O.bSwims && O.Stance != Wow::Movement::Prone)
 	{
 		FeelGround(O.Floor, Up);
 	}
