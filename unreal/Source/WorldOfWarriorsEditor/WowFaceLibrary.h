@@ -57,6 +57,9 @@ struct FWowHairWish
 	float MoustacheLength = 0.9f;
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Wow")
 	float Brows = 1.f;
+	// The cropped hair of the temples and the nape, below the helmet.
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Wow")
+	float Crop = 1.f;
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Wow")
 	int32 Seed = 1;
 };
@@ -100,10 +103,21 @@ public:
 	static USkeletalMesh* MakeHead(const FString& File, USkeletalMesh* Body, const FString& Path, const FString& SkeletonPath, const TMap<FName, UMaterialInterface*>& Materials,
 		const TMap<FName, FString>& Moves, const FWowHairWish& Hair);
 
+	// The soldier's body for a man with a face of his own, at `Path`: without the masked head (`HeadSlot`) and the
+	// glasses it wore, which are a loose piece of the helmet.
 	UFUNCTION(BlueprintCallable, Category = "Wow|Face")
-	static void Peek();
+	static USkeletalMesh* MakeBare(USkeletalMesh* Body, const FString& Path, FName HeadSlot);
+
+	// A shemagh at `Path` (WowFaceCloth.cpp): a cloth laid round the soldier's neck, and over his nose and mouth too
+	// when `bVeil`, let fall on `Body` and `Heads` until it lies. On the heads' own bones, to follow whichever is worn.
+	// `Materials` by slot: Cloth, Fringe.
 	UFUNCTION(BlueprintCallable, Category = "Wow|Face")
-	static bool WriteObj(const FString& File, const FString& Obj);
+	static USkeletalMesh* MakeShemagh(USkeletalMesh* Body, const TArray<USkeletalMesh*>& Heads, bool bVeil, const FString& Path, const TMap<FName, UMaterialInterface*>& Materials);
+
+	// A shemagh's weave, one tile of it, as <Out>_W.png (the coloured threads of the field and of the border's
+	// bands, and how high each thread lies), <Out>_N.png (its relief) and <Out>_F.png (the knotted fringe).
+	UFUNCTION(BlueprintCallable, Category = "Wow|Face")
+	static bool DrawShemagh(const FString& Out, int32 Size);
 
 	// Where some of the archetype's head vertices are.
 	UFUNCTION(BlueprintCallable, Category = "Wow|Face")

@@ -6,6 +6,9 @@
 
 class IDNAReader;
 class USkeletalMesh;
+struct FMeshDescription;
+struct FReferenceSkeleton;
+struct FSkeletalMaterial;
 
 namespace WowFace
 {
@@ -79,4 +82,9 @@ namespace WowFace
 	float BrowAt(FVector2f UV);
 	float LipsAt(FVector2f UV);
 	float ScalpAt(FVector2f UV);
+
+	// A skeletal mesh at `Path`, afresh, of these levels of detail (the first the finest), on these bones; the skeleton
+	// is made at `SkeletonPath` when there is none. `Sizes`: how large on the screen it must be for each level.
+	USkeletalMesh* Made(const FString& Path, const TArray<FMeshDescription>& Levels, const FReferenceSkeleton& Bone, const TArray<FSkeletalMaterial>& Looks,
+		const FString& SkeletonPath, TConstArrayView<float> Sizes);
 }

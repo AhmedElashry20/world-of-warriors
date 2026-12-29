@@ -34,8 +34,8 @@ namespace
 	// How much of the hair's cards each has, and how much wider they are for it.
 	const float HairShare[] = {1.f, 0.4f, 0.14f, 0.f};
 
-	const FName Slots[] = {TEXT("Skin"), TEXT("Eye"), TEXT("Shade"), TEXT("Teeth"), TEXT("Lash"), TEXT("Hair")};
-	enum ESlot : int32 { Skin, Eye, Shade, Teeth, Lash, Hair, SlotCount };
+	const FName Slots[] = {TEXT("Skin"), TEXT("Eye"), TEXT("Shade"), TEXT("Teeth"), TEXT("Lash"), TEXT("Hair"), TEXT("Beard")};
+	enum ESlot : int32 { Skin, Eye, Shade, Teeth, Lash, Hair, Beard, SlotCount };
 
 	// A point on the first level's head: a face of it and the corners' shares.
 	struct FOn
@@ -55,6 +55,7 @@ namespace
 		float Bend = 0.f;           // sideways, in turns
 		int32 Column = 0;
 		float Chance = 0.f;
+		int32 Slot = 0;
 	};
 
 	// One level of detail as it is put together.
@@ -274,7 +275,7 @@ namespace
 			B.UV.Append({FVector2f(U0, V0), FVector2f(U1, V0), FVector2f(U0, V1)});
 			B.Faces.Add(FIntVector3(I + 1, I + 3, I + 2));
 			B.UV.Append({FVector2f(U1, V0), FVector2f(U1, V1), FVector2f(U0, V1)});
-			B.Slot.Append({Hair, Hair});
+			B.Slot.Append({C.Slot, C.Slot});
 		}
 	}
 }
@@ -288,13 +289,13 @@ bool UWowFaceLibrary::DrawHair(const FString& File, int32 Size)
 	for (int32 C = 0; C < 8; ++C)
 	{
 		const bool bBrow = C >= 6;
-		const int32 Strands = bBrow ? 7 : 17;
+		const int32 Strands = bBrow ? 9 : 26;
 		for (int32 S = 0; S < Strands; ++S)
 		{
 			// Each strand waves on its own way and thins to its tip; the later lie over the earlier.
 			const float From = Chance.FRandRange(0.12f, 0.88f), To = FMath::Clamp(From + Chance.FRandRange(-0.16f, 0.16f), 0.05f, 0.95f);
 			const float Length = Chance.FRandRange(bBrow ? 0.6f : 0.5f, 1.f), Wave = Chance.FRandRange(0.f, bBrow ? 0.02f : 0.055f), Turns = Chance.FRandRange(1.f, 2.6f), Phase = Chance.FRandRange(0.f, 6.28f);
-			const float Thick = Chance.FRandRange(bBrow ? 0.03f : 0.016f, bBrow ? 0.045f : 0.028f) * Column;
+			const float Thick = Chance.FRandRange(bBrow ? 0.024f : 0.011f, bBrow ? 0.036f : 0.019f) * Column;
 			const uint8 Shade = static_cast<uint8>(Chance.RandRange(70, 220));
 			const uint8 Depth = static_cast<uint8>(255 * (S + 1) / Strands);
 			for (int32 Y = 0; Y < static_cast<int32>(Length * Size); ++Y)
@@ -558,12 +559,12 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 		}
 		const TArray<FVector3f> Facing = NormalsOf(Now, Head.Faces);
 		TMap<FIntVector, TArray<FVector3f>> Taken;
-		// How close cards may grow, by kind.
-		const float Apart[] = {0.17f, 0.12f, 0.085f};
-		for (int32 Kind = 0; Kind < 3; ++Kind)
+		// How close cards may grow, by kind: beard, moustache, brows, and the cropped hair that the helmet leaves in sight.
+		const float Apart[] = {0.15f, 0.11f, 0.08f, 0.2f};
+		for (int32 Kind = 0; Kind < 4; ++Kind)
 		{
 			Taken.Reset();
-			const float Share = Kind == 0 ? HairWish.Beard : Kind == 1 ? HairWish.Moustache : HairWish.Brows;
+			const float Share = Kind == 0 ? HairWish.Beard : Kind == 1 ? HairWish.Moustache : Kind == 2 ? HairWish.Brows : HairWish.Crop;
 			if (Share <= 0.f)
 			{
 				continue;
@@ -572,8 +573,16 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 			{
 				const FIntVector3& T = Head.Faces[F];
 				const FVector2f UV[3] = {Head.UV[F * 3], Head.UV[F * 3 + 1], Head.UV[F * 3 + 2]};
-				const auto There = [Kind](FVector2f P) { return Kind == 0 ? BeardAt(P) : Kind == 1 ? MoustacheAt(P) : BrowAt(P); };
-				if (UV[0].Y < 0.29f || UV[0].Y > 0.82f || FMath::Max(There((UV[0] + UV[1] + UV[2]) / 3.f), There(UV[0])) <= 0.f)
+				const auto There = [Kind, &HairWish](FVector2f P)
+				{
+					// (With no beard to run into, a moustache ends beside the mouth.)
+					return Kind == 0 ? BeardAt(P) : Kind == 1 ? MoustacheAt(P) * (HairWish.Beard > 0.f ? 1.f : 1.f - FMath::SmoothStep(0.575f, 0.602f, P.Y)) : Kind == 2 ? BrowAt(P) : ScalpAt(P);
+				};
+				if (Kind == 3 ? Now[T.X].Z > HisEyes.Z + 5.f || (Now[T.X].Y > HisEyes.Y - 3.f && UV[0].Y < 0.2f) : UV[0].Y < 0.29f || UV[0].Y > 0.82f)
+				{
+					continue;
+				}
+				if ( FMath::Max(There((UV[0] + UV[1] + UV[2]) / 3.f), There(UV[0])) <= 0.f)
 				{
 					continue;
 				}
@@ -635,6 +644,13 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 						C.Lift = Chance.FRandRange(0.3f, 0.5f);
 						C.Column = Chance.RandRange(0, 5);
 					}
+					else if (Kind == 3)
+					{
+						C.Length = Chance.FRandRange(0.5f, 0.85f);
+						C.Wide = Chance.FRandRange(0.34f, 0.5f);
+						C.Lift = Chance.FRandRange(0.12f, 0.35f);
+						C.Column = Chance.RandRange(0, 5);
+					}
 					else
 					{
 						// (Up at the nose's end, over along the arch, down at the tail.)
@@ -645,6 +661,7 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 						C.Lift = Chance.FRandRange(0.12f, 0.3f);
 						C.Column = Chance.RandRange(6, 7);
 					}
+					C.Slot = Kind < 2 ? Beard : Hair;
 					C.Bend = Chance.FRandRange(-0.25f, 0.25f);
 					// The map's way on the face.
 					const FVector2f D1 = UV[1] - UV[0], D2 = UV[2] - UV[0];
@@ -654,7 +671,8 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 						continue;
 					}
 					const FVector3f Du = (E1 * D2.Y - E2 * D1.Y) / Det, Dv = (E2 * D1.X - E1 * D2.X) / Det;
-					C.Way = Du.GetSafeNormal() * On.X + Dv.GetSafeNormal() * On.Y;
+					// (Cropped hair lies down and back on the head itself, whatever way the map goes there.)
+					C.Way = Kind == 3 ? FVector3f(Chance.FRandRange(-0.2f, 0.2f), -0.55f, -1.f) : Du.GetSafeNormal() * On.X + Dv.GetSafeNormal() * On.Y;
 					C.Way = (C.Way - C.Up * FVector3f::DotProduct(C.Way, C.Up)).GetSafeNormal();
 					Cards.Add(C);
 				}
@@ -664,6 +682,16 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 		for (int32 K = Cards.Num() - 1; K > 0; --K)
 		{
 			Cards.Swap(K, Chance.RandRange(0, K));
+		}
+	}
+
+	// How far back in the mouth a tooth is, as light: the front ones have it all.
+	float Front = -FLT_MAX;
+	for (int32 M = 1; M < Rest.Num(); ++M)
+	{
+		for (int32 K = 0; Dna->GetMeshName(M).StartsWith(TEXT("teeth")) && K < Rest[M].At.Num(); ++K)
+		{
+			Front = FMath::Max(Front, Rest[M].At[K].Y);
 		}
 	}
 
@@ -721,7 +749,21 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 				}
 				B.Weights.Add(W);
 				B.Facing.Add(FVector3f::ZeroVector);
-				B.Colour.Add(FVector4f(1.f, 1.f, 1.f, 1.f));
+				float Told = 1.f;
+				if (Slot == Shade)
+				{
+					// The lids' shadow: deep where they meet the eye, and further down from the upper one.
+					int32 F;
+					FVector3f Share;
+					const float Far = Find[0]->Find(S.At[K], 1.2f, F, Share) ? FVector3f::Dist(S.At[K], Blend<FVector3f>(Rest[0].At, Rest[0].Faces[F], Share)) : 1.2f;
+					const bool bUpper = Far < 1.2f && Blend<FVector3f>(Rest[0].At, Rest[0].Faces[F], Share).Z > S.At[K].Z;
+					Told = FMath::Pow(FMath::Clamp(1.f - Far / (bUpper ? 0.42f : 0.2f), 0.f, 1.f), 1.3f) * (bUpper ? 1.f : 0.75f);
+				}
+				else if (Slot == Teeth)
+				{
+					Told = FMath::SmoothStep(Front - 2.8f, Front - 0.4f, S.At[K].Y);
+				}
+				B.Colour.Add(FVector4f(Told, 1.f, 1.f, 1.f));
 			}
 			for (int32 F = 0; F < S.Faces.Num(); ++F)
 			{
@@ -761,6 +803,18 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 			Change.Add(FMeshBoneInfo(Bones[B], Bones[B], Parent), Parent == INDEX_NONE ? Places[B] : Places[B].GetRelativeTransform(Places[Parent]));
 		}
 	}
+	TArray<FSkeletalMaterial> Looks;
+	for (const FName& S : Slots)
+	{
+		UMaterialInterface* const* M = Materials.Find(S);
+		Looks.Add(FSkeletalMaterial(M ? *M : nullptr, S, S));
+	}
+	return Made(Path, Levels, Bone, Looks, SkeletonPath, LodSize);
+}
+
+USkeletalMesh* WowFace::Made(const FString& Path, const TArray<FMeshDescription>& Levels, const FReferenceSkeleton& Bone, const TArray<FSkeletalMaterial>& Looks,
+	const FString& SkeletonPath, TConstArrayView<float> Sizes)
+{
 	UPackage* Package = CreatePackage(*Path);
 	// (The one made before is let in first: saving would bring it back over the new.)
 	Package->FullyLoad();
@@ -770,17 +824,12 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 		Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors);
 	}
 	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(Package, *Name, RF_Public | RF_Standalone);
-	TArray<FSkeletalMaterial> Looks;
-	for (const FName& S : Slots)
-	{
-		UMaterialInterface* const* M = Materials.Find(S);
-		Looks.Add(FSkeletalMaterial(M ? *M : nullptr, S, S));
-	}
 	TArray<const FMeshDescription*> All;
 	for (const FMeshDescription& D : Levels)
 	{
 		All.Add(&D);
 	}
+	Mesh->SetHasVertexColors(true);
 	FStaticToSkeletalMeshConverter::FInitializationParams Params;
 	Params.Materials = Looks;
 	if (!FStaticToSkeletalMeshConverter::InitializeSkeletalMeshFromMeshDescriptions(Mesh, All, Bone, Params))
@@ -797,13 +846,113 @@ USkeletalMesh* UWowFaceLibrary::MakeHead(const FString& File, USkeletalMesh* Bod
 	Skeleton->MergeAllBonesToBoneTree(Mesh);
 	Skeleton->MarkPackageDirty();
 	Mesh->SetSkeleton(Skeleton);
-	for (int32 L = 0; L < UE_ARRAY_COUNT(LodSize); ++L)
+	for (int32 L = 0; L < Mesh->GetLODNum() && L < Sizes.Num(); ++L)
 	{
-		Mesh->GetLODInfo(L)->ScreenSize = LodSize[L];
+		Mesh->GetLODInfo(L)->ScreenSize = Sizes[L];
+	}
+	Mesh->SetHasVertexColors(true);
+	Mesh->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Mesh);
+	Mesh->MarkPackageDirty();
+	UE_LOG(LogWowHead, Display, TEXT("%s: %d morph targets, %d levels, colours %d"), *Path, Mesh->GetMorphTargets().Num(), Mesh->GetLODNum(), Mesh->GetHasVertexColors() ? 1 : 0);
+	return Mesh;
+}
+
+USkeletalMesh* UWowFaceLibrary::MakeBare(USkeletalMesh* Body, const FString& Path, FName HeadSlot)
+{
+	if (!Body)
+	{
+		return nullptr;
+	}
+	UPackage* Package = CreatePackage(*Path);
+	Package->FullyLoad();
+	const FString Name = FPackageName::GetLongPackageAssetName(Path);
+	if (UObject* Old = StaticFindObject(UObject::StaticClass(), Package, *Name))
+	{
+		Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors);
+	}
+	USkeletalMesh* Mesh = DuplicateObject<USkeletalMesh>(Body, Package, *Name);
+	Mesh->SetFlags(RF_Public | RF_Standalone);
+	for (int32 L = 0; L < Mesh->GetLODNum(); ++L)
+	{
+		FMeshDescription* D = Mesh->HasMeshDescription(L) ? Mesh->GetMeshDescription(L) : nullptr;
+		if (!D)
+		{
+			continue;   // (made from the first one)
+		}
+		Mesh->ModifyMeshDescription(L);
+		FSkeletalMeshAttributes A(*D);
+		const auto At = A.GetVertexPositions();
+		const auto Names = A.GetPolygonGroupMaterialSlotNames();
+		// Loose pieces: what hangs together by its corners' places (a seam of the map parts vertices, not the piece).
+		TMap<FIntVector, int32> Spot;
+		TArray<int32> Root;
+		const auto Top = [&Root](int32 K)
+		{
+			while (Root[K] != K)
+			{
+				K = Root[K] = Root[Root[K]];
+			}
+			return K;
+		};
+		TMap<int32, int32> Of;
+		for (const FVertexID V : D->Vertices().GetElementIDs())
+		{
+			const FVector3f P = At[V] * 50.f;
+			int32& K = Spot.FindOrAdd(FIntVector(FMath::RoundToInt32(P.X), FMath::RoundToInt32(P.Y), FMath::RoundToInt32(P.Z)), INDEX_NONE);
+			if (K == INDEX_NONE)
+			{
+				K = Root.Add(Root.Num());
+			}
+			Of.Add(V.GetValue(), K);
+		}
+		for (const FTriangleID T : D->Triangles().GetElementIDs())
+		{
+			const TArrayView<const FVertexID> C = D->GetTriangleVertices(T);
+			Root[Top(Of[C[0].GetValue()])] = Top(Of[C[1].GetValue()]);
+			Root[Top(Of[C[1].GetValue()])] = Top(Of[C[2].GetValue()]);
+		}
+		TMap<int32, FBox3f> Boxes;
+		TMap<int32, int32> Count;
+		for (const FTriangleID T : D->Triangles().GetElementIDs())
+		{
+			for (const FVertexID V : D->GetTriangleVertices(T))
+			{
+				Boxes.FindOrAdd(Top(Of[V.GetValue()]), FBox3f(ForceInit)) += At[V];
+			}
+			++Count.FindOrAdd(Top(Of[D->GetTriangleVertices(T)[0].GetValue()]));
+		}
+		// The glasses: before the eyes, as wide as the face, and thin.
+		TSet<int32> Glasses;
+		for (const TPair<int32, FBox3f>& B : Boxes)
+		{
+			const FVector3f Is = B.Value.GetSize();
+			const bool bWorn = B.Value.Max.Y > 10.f && Is.X > 11.f && B.Value.Min.Z > 158.f && B.Value.Max.Z < 176.f;
+			if (bWorn)
+			{
+				Glasses.Add(B.Key);
+			}
+			if (L == 0 && (bWorn || (B.Value.Max.Y > 4.f && B.Value.Max.Z > 150.f && Count[B.Key] > 8)))
+			{
+				UE_LOG(LogWowHead, Display, TEXT("piece: %d faces, %s to %s%s"), Count[B.Key], *B.Value.Min.ToString(), *B.Value.Max.ToString(), bWorn ? TEXT(" (glasses: off)") : TEXT(""));
+			}
+		}
+		TArray<FTriangleID> Off;
+		for (const FTriangleID T : D->Triangles().GetElementIDs())
+		{
+			if (Names[D->GetTrianglePolygonGroup(T)] == HeadSlot || Glasses.Contains(Top(Of[D->GetTriangleVertices(T)[0].GetValue()])))
+			{
+				Off.Add(T);
+			}
+		}
+		D->DeleteTriangles(Off);
+		FElementIDRemappings Moved;
+		D->Compact(Moved);
+		Mesh->CommitMeshDescription(L);
+		UE_LOG(LogWowHead, Display, TEXT("%s, level %d: %d faces taken off, %d left"), *Path, L, Off.Num(), D->Triangles().Num());
 	}
 	Mesh->PostEditChange();
 	FAssetRegistryModule::AssetCreated(Mesh);
 	Mesh->MarkPackageDirty();
-	UE_LOG(LogWowHead, Display, TEXT("%s: %d morph targets, %d levels"), *Path, Mesh->GetMorphTargets().Num(), Mesh->GetLODNum());
 	return Mesh;
 }

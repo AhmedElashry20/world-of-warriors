@@ -232,6 +232,19 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 		}
 	}
 	Mean = Mean / FMath::Max(Count, 1.f);
+	// The hair of the photograph on the brow, the temples and over the ears is flat paint: taken off, his tone there.
+	ParallelFor(Size, [&](int32 Y)
+	{
+		for (int32 X = 0; X < Size; ++X)
+		{
+			const FVector2f P((X + 0.5f) / Size, (Y + 0.5f) / Size);
+			const float Off_ = FMath::Abs(P.X - 0.5f), L = Bright(Skin[Y * Size + X]) / FMath::Max(Bright(Mean), 1e-4f);
+			const float Brow = (1.f - FMath::SmoothStep(0.265f, 0.295f, P.Y)) * (1.f - FMath::SmoothStep(0.55f, 0.8f, L));
+			const float Ear = FMath::SmoothStep(0.355f, 0.375f, Off_) * FMath::SmoothStep(0.30f, 0.33f, P.Y) * (1.f - FMath::SmoothStep(0.55f, 0.58f, P.Y));
+			const float Temple = FMath::SmoothStep(0.27f, 0.30f, Off_) * (1.f - FMath::SmoothStep(0.40f, 0.44f, P.Y));
+			Share[Y * Size + X] *= 1.f - FMath::Max3(Brow, Ear, Temple);
+		}
+	});
 	// The wide light and shade of the photograph's day, to be taken out.
 	TArray<float> Wide, WideShare;
 	for (int32 K = 0; K < Skin.Num(); ++K)
@@ -256,6 +269,20 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 	const FLinearColor Tone(Wish.Tone);
 	const FLinearColor Hair(Wish.Hair);
 	const FLinearColor Gain(Tone.R / Mean.R, Tone.G / Mean.G, Tone.B / Mean.B);
+	// What his skin is where no photograph shows it: as the whole of what is shown, not only the redder nose and cheeks.
+	FLinearColor Whole = FLinearColor::Black;
+	float Seen = 0.f;
+	for (int32 K = 0; K < Skin.Num(); K += 7)
+	{
+		const FVector2f P((K % Size + 0.5f) / Size, (K / Size + 0.5f) / Size);
+		const float L = Bright(Skin[K]) / Bright(Mean);
+		if (Share[K] > 0.95f && L > 0.7f && L < 1.6f && BeardAt(P) <= 0.f && LipsAt(P) <= 0.f)
+		{
+			Whole += Skin[K] * FMath::Pow(FMath::Clamp(Bright(Mean) / FMath::Max(Wide[K], 1e-3f), 0.5f, 2.f), Wish.Even) * Gain;
+			Seen += 1.f;
+		}
+	}
+	const FLinearColor Even = Seen > 100.f ? Whole / Seen : Tone;
 	TArray<FColor> D, N, M;
 	D.SetNumUninitialized(Size * Size);
 	N.SetNumUninitialized(Size * Size);
@@ -271,7 +298,7 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 			FLinearColor C = Skin[K] * Light * Gain;
 			// Where there is no photograph: his tone, blotched as skin is.
 			const float Blotch = Noise(P * 26.f, Wish.Seed) * 0.5f + Noise(P * 61.f, Wish.Seed + 1) * 0.3f + Noise(P * 170.f, Wish.Seed + 2) * 0.2f;
-			const FLinearColor Plain(Tone.R * (1.f + 0.10f * Blotch), Tone.G * (0.97f + 0.13f * Blotch), Tone.B * (0.96f + 0.15f * Blotch));
+			const FLinearColor Plain(Even.R * (1.f + 0.08f * Blotch), Even.G * (0.98f + 0.11f * Blotch), Even.B * (0.97f + 0.13f * Blotch));
 			// (The mouth's and the lids' insides have their own place in the corners.)
 			const float Lips = LipsAt(P);
 			const float Inner = P.Y < 0.15f && FMath::Abs(P.X - 0.5f) > 0.4f && Share[K] > 0.f && ScalpAt(P) > 0.f && (P.Y < 0.06f || FMath::Abs(P.X - 0.5f) > 0.455f) ? 1.f : 0.f;
@@ -281,10 +308,10 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 			C *= 1.f + 0.07f * Grain;
 			// Hair under the skin.
 			const float Dots = FMath::Clamp(0.5f + 1.2f * Noise(P * 900.f, Wish.Seed + 7), 0.f, 1.f);
-			const float Grown = FMath::Clamp(BeardAt(P) * Wish.Beard + MoustacheAt(P) * Wish.Moustache, 0.f, 1.f);
+			const float Grown = FMath::Clamp(BeardAt(P) * Wish.Beard + MoustacheAt(P) * (Wish.Beard > 0.2f ? 1.f : 1.f - FMath::SmoothStep(0.575f, 0.602f, P.Y)) * Wish.Moustache, 0.f, 1.f);
 			const float Brow = BrowAt(P) * Wish.Brows;
 			const float Crop = ScalpAt(P) * Wish.Scalp * (1.f - Inner);
-			C = FMath::Lerp(C, FMath::Lerp(Hair, C, 0.25f), FMath::Clamp(Grown * (0.45f + 0.55f * Dots) + (Brow + Crop) * (0.6f + 0.4f * Dots), 0.f, 0.95f));
+			C = FMath::Lerp(C, FMath::Lerp(Hair, C, 0.12f), FMath::Clamp(Grown * (0.45f + 0.55f * Dots) + Brow * (0.6f + 0.4f * Dots) + Crop * (0.82f + 0.3f * Dots), 0.f, 0.96f));
 			C.A = 1.f;
 			D[K] = C.GetClamped().ToFColorSRGB();
 			// The relief: his own, and what the fine of the photograph tells.

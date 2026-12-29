@@ -3,7 +3,7 @@
 #include "AnimationRuntime.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Engine/SkeletalMesh.h"
-#include "GameFramework/PlayerState.h"
+#include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Survival/WowVitalsComponent.h"
@@ -97,6 +97,8 @@ UWowFaceComponent* UWowFaceComponent::PutOn(USkeletalMeshComponent* Body)
 	{
 		return nullptr;
 	}
+	// (The bare body has the same bones and clips; only the mask and its glasses are gone from it.)
+	const bool bBare = Set->Bare && Set->BareOf == Body->GetSkeletalMeshAsset();
 	UWowFaceComponent* C = NewObject<UWowFaceComponent>(Body->GetOwner());
 	C->Faces = Set;
 	C->SetupAttachment(Body);
@@ -109,6 +111,11 @@ UWowFaceComponent* UWowFaceComponent::PutOn(USkeletalMeshComponent* Body)
 	{
 		C->DestroyComponent();
 		return nullptr;
+	}
+	if (bBare)
+	{
+		Body->SetSkeletalMesh(Set->Bare);
+		return C;
 	}
 	// The masked head is not drawn, at any level of detail.
 	const int32 Slot = Body->GetMaterialIndex(Set->Hides);
@@ -140,6 +147,102 @@ int32 UWowFaceComponent::FaceOf() const
 	return static_cast<int32>(FCrc::StrCrc32(*PS->GetPlayerName()) % Faces->Heads.Num());
 }
 
+// His face and his shemagh once his name and team are known (they come a moment after the soldier), and again
+// when they change.
+void UWowFaceComponent::DressByName()
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	const AWowPlayerState* PS = P ? P->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!PS || (PS->GetPlayerName() == SeenName && PS->Team == SeenTeam))
+	{
+		return;
+	}
+	SeenName = PS->GetPlayerName();
+	SeenTeam = PS->Team;
+	if (!bChosen)
+	{
+		Wear(FaceOf());
+	}
+	if (!bClothChosen)
+	{
+		// (Of five men two have none, two wear it round the neck and one over his face.)
+		const uint32 Told = FCrc::StrCrc32(*SeenName) / 31;
+		const uint32 Fifth = Told % 5;
+		Wrap(Fifth < 2 ? EWowShemagh::None : Fifth < 4 ? EWowShemagh::Neck : EWowShemagh::Veil, SeenTeam == 0 || SeenTeam == 1 ? SeenTeam : static_cast<int32>(Told / 5 % 2));
+	}
+}
+
+void UWowFaceComponent::ChooseShemagh(EWowShemagh What, int32 Colour)
+{
+	bClothChosen = true;
+	Wrap(What, Colour);
+}
+
+void UWowFaceComponent::Wrap(EWowShemagh What, int32 Colour)
+{
+	USkeletalMesh* Mesh = !Faces || What == EWowShemagh::None ? nullptr : What == EWowShemagh::Veil ? Faces->Veil : Faces->Neckcloth;
+	if (What == Wrapped && Colour == ClothColour)
+	{
+		return;
+	}
+	Wrapped = What;
+	ClothColour = Colour;
+	if (!Mesh)
+	{
+		if (Cloth)
+		{
+			Cloth->SetVisibility(false);
+		}
+	}
+	else
+	{
+		if (!Cloth)
+		{
+			Cloth = NewObject<USkeletalMeshComponent>(GetOwner());
+			Cloth->SetupAttachment(this);
+			Cloth->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Cloth->SetCanEverAffectNavigation(false);
+			Cloth->SetGenerateOverlapEvents(false);
+			Cloth->bUseAttachParentBound = true;
+			Cloth->bCastHiddenShadow = bCastHiddenShadow;
+			Cloth->SetOwnerNoSee(bOwnerNoSee);
+			Cloth->RegisterComponent();
+			// (It has the head's own bones and goes where they go.)
+			Cloth->SetLeaderPoseComponent(this);
+		}
+		Cloth->SetSkeletalMesh(Mesh);
+		Cloth->SetVisibility(IsVisible());
+		const int32 Look = Mesh->GetMaterials().IndexOfByPredicate([](const FSkeletalMaterial& M) { return M.MaterialSlotName == TEXT("Cloth"); });
+		const int32 Edge = Mesh->GetMaterials().IndexOfByPredicate([](const FSkeletalMaterial& M) { return M.MaterialSlotName == TEXT("Fringe"); });
+		if (Look != INDEX_NONE && Faces->ClothLooks.IsValidIndex(Colour))
+		{
+			Cloth->SetMaterial(Look, Faces->ClothLooks[Colour]);
+		}
+		if (Edge != INDEX_NONE && Faces->FringeLooks.IsValidIndex(Colour))
+		{
+			Cloth->SetMaterial(Edge, Faces->FringeLooks[Colour]);
+		}
+	}
+	// A beard would stand through the cloth that is drawn over it.
+	const int32 Beard = GetMaterialIndex(TEXT("Beard"));
+	if (Beard != INDEX_NONE && GetSkeletalMeshAsset())
+	{
+		if (const FSkeletalMeshRenderData* Data = GetSkeletalMeshAsset()->GetResourceForRendering())
+		{
+			for (int32 L = 0; L < Data->LODRenderData.Num(); ++L)
+			{
+				for (int32 K = 0; K < Data->LODRenderData[L].RenderSections.Num(); ++K)
+				{
+					if (Data->LODRenderData[L].RenderSections[K].MaterialIndex == Beard)
+					{
+						ShowMaterialSection(Beard, K, What != EWowShemagh::Veil || !Mesh, L);
+					}
+				}
+			}
+		}
+	}
+}
+
 void UWowFaceComponent::ChooseFace(int32 Index)
 {
 	bChosen = true;
@@ -168,6 +271,14 @@ void UWowFaceComponent::Wear(int32 Index)
 	}
 	HeadBone = Mine.FindBoneIndex(Skull);
 	HeadRest = HeadBone == INDEX_NONE ? FTransform::Identity : FAnimationRuntime::GetComponentSpaceTransformRefPose(Mine, HeadBone);
+	// (Another head's beard: hidden or shown anew.)
+	const EWowShemagh Has = Wrapped;
+	const int32 Colour = ClothColour;
+	ClothColour = INDEX_NONE;
+	if (Has != EWowShemagh::None)
+	{
+		Wrap(Has, Colour);
+	}
 }
 
 void UWowFaceComponent::Place(TArray<FTransform, TInlineAllocator<8>>& Out) const
@@ -260,12 +371,12 @@ void UWowFaceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		if (B->IsVisible() != IsVisible())
 		{
 			SetVisibility(B->IsVisible());
+			if (Cloth)
+			{
+				Cloth->SetVisibility(B->IsVisible() && Wrapped != EWowShemagh::None);
+			}
 		}
-		if (!bChosen)
-		{
-			// (The name comes a moment after the soldier.)
-			Wear(FaceOf());
-		}
+		DressByName();
 		if (WasRecentlyRendered(0.25f) || !Held.IsEmpty())
 		{
 			Live(DeltaTime);

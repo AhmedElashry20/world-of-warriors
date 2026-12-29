@@ -15,6 +15,7 @@
 #include "WowFaceComponent.generated.h"
 
 class AWowCharacter;
+class UMaterialInterface;
 class USkeletalMesh;
 
 // The heads there are, and which part of the body they stand in for.
@@ -29,6 +30,29 @@ public:
 	// The body's material slot that is not drawn once a head is on.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	FName Hides = TEXT("Mark_HeadMasked");
+	// The body without that head and its glasses, and which body it stands in for.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	USkeletalMesh* Bare = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	USkeletalMesh* BareOf = nullptr;
+	// Shemaghs on the heads' own bones: round the neck, and drawn up over the nose.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	USkeletalMesh* Neckcloth = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	USkeletalMesh* Veil = nullptr;
+	// Its colours by team (red and white, black and white), and its fringe's.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TArray<UMaterialInterface*> ClothLooks;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TArray<UMaterialInterface*> FringeLooks;
+};
+
+// What a soldier has of the shemagh.
+enum class EWowShemagh : uint8
+{
+	None,
+	Neck,
+	Veil,
 };
 
 // Which face set the game draws with (Project Settings > Game > World of Warriors Faces).
@@ -79,6 +103,8 @@ public:
 	// Which of the set's heads it is; choosing one by hand (a mirror, a picture) keeps it.
 	int32 GetFace() const { return Face; }
 	void ChooseFace(int32 Index);
+	// The same for the shemagh, and its colours (0 red, 1 black).
+	void ChooseShemagh(EWowShemagh What, int32 Colour);
 	// He winces, this much (0 to 1): for whoever knows of a blow before his health does.
 	void Wince(float Much);
 	// Holds one of the face's moves (a picture's); none: all are his own again.
@@ -93,12 +119,16 @@ private:
 	USkeletalMeshComponent* Body() const;
 	int32 FaceOf() const;
 	void Wear(int32 Index);
+	void Wrap(EWowShemagh What, int32 Colour);
+	void DressByName();
 	void Live(float DeltaTime);
 	void Look(float DeltaTime);
 	void Set(FName Move, float To, float DeltaTime, float Rate);
 
 	UPROPERTY(Transient)
 	UWowFaceSet* Faces = nullptr;
+	UPROPERTY(Transient)
+	USkeletalMeshComponent* Cloth = nullptr;
 
 	// The body's bone of each of the head's (none: an eye), and the eyes' place in the head at rest.
 	TArray<int32, TInlineAllocator<8>> From;
@@ -110,6 +140,11 @@ private:
 	FRandomStream Chance;
 	int32 Face = INDEX_NONE;
 	bool bChosen = false;
+	bool bClothChosen = false;
+	EWowShemagh Wrapped = EWowShemagh::None;
+	int32 ClothColour = INDEX_NONE;
+	FString SeenName;
+	int32 SeenTeam = INDEX_NONE;
 
 	// The eyes: where they turn (degrees, right and up, in the head), and the darting about it.
 	FVector2f Gaze = FVector2f::ZeroVector;
