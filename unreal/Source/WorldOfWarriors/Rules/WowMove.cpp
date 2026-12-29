@@ -75,7 +75,12 @@ void Posture::Step(bool bCrouch, bool bProne, bool bSlide, double Dt)
 	}
 	bDown = bProne;
 	Lying = Math::MoveToward(Lying, bProne ? 1.0 : 0.0, Dt / (bProne ? DownTime : UpTime));
-	// Lying, it comes up onto its knees first when the crouch is held.
+	if (bProne)
+	{
+		// (From standing or from a crouch alike: it goes to the ground from where it was.)
+		Low = Lying >= 1.0 ? 0.0 : Low;
+		return;
+	}
 	const bool bLow = bCrouch || bSlide;
 	Low = Math::MoveToward(Low, bLow ? 1.0 : 0.0, Dt / (bSlide ? SlideDownTime : (bLow ? CrouchTime : RiseTime)));
 }

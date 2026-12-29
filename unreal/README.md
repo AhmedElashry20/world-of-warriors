@@ -151,7 +151,7 @@ What drives them:
 Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one in-game hour, the world starting at 08:00).
 - **HUD:** a compass strip at the top (the heading, the winds, the mode's objectives at their bearing). Aiming down a scope shows the range to what is under the cross and the hold in mils (up/down for the drop, left/right for the wind now).
 - **Night vision:** goggles (`item.nvg`, 0.6 kg) are sold at the camp's stall; carried, N (the gamepad's d-pad left) puts them down or up (the server checks they are carried and the body alive). Through them the owner's camera is amplified for the scene's light (`Wow::NightVision::For`: up to 12 times under the moon), green, grainy, washed out by daylight.
-- **Keys:** X eats the best food carried (raw only when nothing else is left), V drinks from the flask, F uses what is near. The middle mouse button (right stick press) strikes with the fists: the nearest soldier or animal within 2.2 m ahead, damage by Strength, the Melee skill and age; it costs stamina and a little fatigue (the server's, in every mode).
+- **Keys:** X eats the best food carried (raw only when nothing else is left), H drinks from the flask, V looks from behind the shoulder and back, F uses what is near. The middle mouse button (right stick press) strikes with the fists: the nearest soldier or animal within 2.2 m ahead, damage by Strength, the Melee skill and age; it costs stamina and a little fatigue (the server's, in every mode).
 - **In the level (`Survival/WowInteractable`, placed by hand):**
   - `AWowCampfire`: put raw meat on; it is grilled in 8 s and burnt 15 s after.
   - `AWowWaterSource`: a Well, River or Sea. The first two let you drink your fill and fill the flask; the sea is salt.

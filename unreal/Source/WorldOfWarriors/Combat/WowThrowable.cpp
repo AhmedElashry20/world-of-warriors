@@ -156,6 +156,12 @@ void AWowThrowable::Blast(const FVector& Where)
 				const double Hips = Stood.Stance == Wow::Movement::Crouch ? 0.5 : (Stood.Stance == Wow::Movement::Stand ? 0.9 : 0.0);
 				const Wow::Wounds::Zone Hit = WowConvert::ToRules(Where).Y < Stood.Feet.Y + Hips ? Wow::Wounds::Zone::Leg : Wow::Wounds::Zone::Torso;
 				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")), Hit == Wow::Wounds::Zone::Torso);
+				const FVector Blown = (Chest - Where).GetSafeNormal();
+				C->MulticastHit(Chest - Blown * 25.0, -Blown, Blown, static_cast<uint8>(Hit), static_cast<float>(V->LastThrough()), bDied);
+				if (!bDied)
+				{
+					C->ClientHurt(Where, static_cast<float>(V->LastThrough()), false);
+				}
 				// They open wounds (what got through).
 				if (!bDied)
 				{
@@ -246,6 +252,10 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
 		{
 			Fx->Burst(Kind, Where);
+		}
+		if (Kind == Wow::Throwables::Frag)
+		{
+			AWowCharacter::FeelBlast(GetWorld(), Where);
 		}
 	}
 }

@@ -128,6 +128,10 @@ public:
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
+	// Whether a soldier out of health falls and may be raised instead of dying (the combat operation:
+	// while a mate of his still stands); told when one has fallen.
+	virtual bool MateStands(const AWowCharacter* /*Who*/) const { return false; }
+	virtual void OnSoldierKnocked(AWowCharacter* /*Who*/) {}
 	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
 	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
 protected:

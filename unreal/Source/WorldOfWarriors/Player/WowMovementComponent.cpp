@@ -12,6 +12,7 @@
 #include "Rules/WowLife.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
+#include "Survival/WowVitalsComponent.h"
 
 UWowMovementComponent::UWowMovementComponent()
 	: bWantsToSprint(false), bWantsToWalk(false), bWantsToProne(false), bWantsToAim(false)
@@ -24,12 +25,67 @@ UWowMovementComponent::UWowMovementComponent()
 	JumpZVelocity = 320.f;
 	AirControl = 0.2f;
 	// The rules' ground acceleration feel: quick but not instant.
+	// (On the ground CalcVelocity steps it by Movement::GroundVelocity; these are the push in the air.)
 	MaxAcceleration = 1800.f;
 	BrakingDecelerationWalking = 1600.f;
 	GroundFriction = 8.f;
+	SetCrouchedHalfHeight(static_cast<float>(Wow::Movement::HalfCrouch * 100.0));
 	// Floating with the head out (1 would settle the body under the surface).
 	Buoyancy = 1.15f;
 	SetNetworkMoveDataContainer(MoveDataContainer);
+	SetMoveResponseDataContainer(MoveResponseContainer);
+}
+
+void FWowBodyMoves::Serialize(FArchive& Ar)
+{
+	uint8 Low = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(Posture.Low, 0.0, 1.0) * 255.0));
+	uint8 Lying = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(Posture.Lying, 0.0, 1.0) * 255.0));
+	uint8 Down = Posture.bDown ? 1 : 0;
+	uint8 Kind = static_cast<uint8>(Path.Active() ? Path.Kind : Wow::Movement::Traverse::None);
+	Ar << Low << Lying << Down << SlideLeft << Kind;
+	if (Kind != 0)
+	{
+		Ar << Path.From.X << Path.From.Y << Path.From.Z << Path.To.X << Path.To.Y << Path.To.Z << Path.Peak << Path.Total << Path.Left;
+	}
+	if (Ar.IsLoading())
+	{
+		Posture.Low = Low / 255.0;
+		Posture.Lying = Lying / 255.0;
+		Posture.bDown = Down != 0;
+		Path.Kind = static_cast<Wow::Movement::Traverse>(FMath::Min<uint8>(Kind, static_cast<uint8>(Wow::Movement::Traverse::Window)));
+	}
+}
+
+void FWowMoveResponseContainer::ServerFillResponseData(const UCharacterMovementComponent& CharacterMovement, const FClientAdjustment& PendingAdjustment)
+{
+	FCharacterMoveResponseDataContainer::ServerFillResponseData(CharacterMovement, PendingAdjustment);
+	if (const UWowMovementComponent* Move = Cast<UWowMovementComponent>(&CharacterMovement))
+	{
+		Moves = Move->BodyMoves();
+	}
+}
+
+bool FWowMoveResponseContainer::Serialize(UCharacterMovementComponent& CharacterMovement, FArchive& Ar, UPackageMap* PackageMap)
+{
+	if (!FCharacterMoveResponseDataContainer::Serialize(CharacterMovement, Ar, PackageMap))
+	{
+		return false;
+	}
+	if (IsCorrection())
+	{
+		Moves.Serialize(Ar);
+	}
+	return !Ar.IsError();
+}
+
+void UWowMovementComponent::OnClientCorrectionReceived(FNetworkPredictionData_Client_Character& ClientData, float TimeStamp, FVector NewLocation, FVector NewVelocity,
+	FMovementBaseInterfaceData* NewMovementBaseInterfaceData, FName NewBaseBoneName, bool bHasBase, bool bBaseRelativePosition, uint8 ServerMovementMode,
+	FVector ServerGravityDirection)
+{
+	Super::OnClientCorrectionReceived(ClientData, TimeStamp, NewLocation, NewVelocity, NewMovementBaseInterfaceData, NewBaseBoneName, bHasBase, bBaseRelativePosition,
+		ServerMovementMode, ServerGravityDirection);
+	// The server's word on what the body was in the middle of: the moves since are replayed from it.
+	Body = MoveResponseContainer.Moves;
 }
 
 FWowNetworkMoveDataContainer::FWowNetworkMoveDataContainer()
@@ -74,7 +130,12 @@ double UWowMovementComponent::AirClock() const
 
 bool UWowMovementComponent::CanSprintNow() const
 {
-	if (!bWantsToSprint || IsCrouching() || bWantsToProne || !CharacterOwner || IsSwimming())
+	if (!bWantsToSprint || IsCrouching() || bWantsToProne || !CharacterOwner || IsSwimming() || Body.Posture.Lying > 0.0 || Body.Posture.Low > 0.6 || IsTraversing())
+	{
+		return false;
+	}
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	if (Wc && Wc->GetVitals() && !Wc->GetVitals()->CanSprint())
 	{
 		return false;
 	}
@@ -105,11 +166,21 @@ float UWowMovementComponent::GetMaxSpeed() const
 	const Wow::Balance& B = Wc ? Wc->Rules() : Defaults;
 	const double AimSlow = bWantsToAim && Wc && Wc->GetWeapon() ? Wc->GetWeapon()->AdsMoveFactor() : 1.0;
 	double Speed;
-	if (bWantsToProne)
+	const int Stance = Body.Posture.Stance(IsSliding());
+	if (Wc && Wc->IsKnocked())
+	{
+		Speed = Wow::Movement::ProneSpeed * Wow::Downed::CrawlFactor;
+	}
+	else if (Body.Posture.Busy())
+	{
+		// On its way to the ground or up: the feet have other work.
+		Speed = Wow::Movement::ProneSpeed * 0.7;
+	}
+	else if (Stance == Wow::Movement::Prone)
 	{
 		Speed = Wow::Movement::ProneSpeed;
 	}
-	else if (IsCrouching())
+	else if (IsCrouching() || Stance == Wow::Movement::Crouch)
 	{
 		Speed = B.CrouchSpeed * AimSlow;
 	}
@@ -227,6 +298,7 @@ void FSavedMove_Wow::Clear()
 	bSavedWantsToWalk = false;
 	bSavedWantsToProne = false;
 	bSavedWantsToAim = false;
+	bSavedBusy = false;
 	SavedAirTime = 0.0;
 }
 
@@ -257,7 +329,7 @@ bool FSavedMove_Wow::CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* In
 	const FSavedMove_Wow* Other = static_cast<const FSavedMove_Wow*>(NewMove.Get());
 	if (bSavedWantsToSprint != Other->bSavedWantsToSprint || bSavedWantsToWalk != Other->bSavedWantsToWalk
 		|| bSavedWantsToProne != Other->bSavedWantsToProne || bSavedWantsToAim != Other->bSavedWantsToAim
-		|| FMath::Abs(SavedAirTime - Other->SavedAirTime) > 0.1)
+		|| bSavedBusy || Other->bSavedBusy || FMath::Abs(SavedAirTime - Other->SavedAirTime) > 0.1)
 	{
 		return false;
 	}
@@ -277,6 +349,7 @@ void FSavedMove_Wow::SetMoveFor(ACharacter* C, float InDeltaTime, FVector const&
 		bSavedWantsToWalk = Move->bWantsToWalk;
 		bSavedWantsToProne = Move->bWantsToProne;
 		bSavedWantsToAim = Move->bWantsToAim;
+		bSavedBusy = Move->IsSliding() || Move->IsTraversing() || !Move->BodyMoves().Posture.Settled();
 	}
 }
 
@@ -290,6 +363,7 @@ void FSavedMove_Wow::PrepMoveFor(ACharacter* C)
 		Move->bWantsToProne = bSavedWantsToProne;
 		Move->bWantsToAim = bSavedWantsToAim;
 		Move->ReplayPitch = static_cast<float>(SavedControlRotation.Pitch);
+		Move->ReplayYaw = static_cast<float>(SavedControlRotation.Yaw);
 		Move->AirTime = SavedAirTime;
 	}
 }
@@ -359,7 +433,22 @@ void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSecond
 		bWantsToCrouch = false;
 		bWantsToProne = false;
 	}
+	// Knocked down: on the ground, whatever is asked.
+	if (Wc && Wc->IsKnocked())
+	{
+		bWantsToCrouch = true;
+		bWantsToProne = true;
+	}
+	// Crouching out of a sprint: a slide (before the engine crouches the body).
+	if (bWantsToCrouch && !bWantsToProne && !IsCrouching() && !IsSliding()
+		&& Wow::Movement::SlideStarts(Velocity.Size2D() / 100.0, IsMovingOnGround(), Wc ? Wc->Rules() : Wow::Balance()))
+	{
+		Body.SlideLeft = static_cast<float>(Wow::Movement::SlideTime);
+		Velocity.X *= Wow::Movement::SlideBoost;
+		Velocity.Y *= Wow::Movement::SlideBoost;
+	}
 	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	StepBody(DeltaSeconds);
 	bDropJump = CharacterOwner && CharacterOwner->bPressedJump;
 	// Wading deeper or coming out within one water volume: the depth decides (on the owner and in
 	// the server's replay alike, from the position).
@@ -439,6 +528,11 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 	{
 		return;
 	}
+	if (CustomMovementMode == TraverseMode)
+	{
+		PhysTraverse(DeltaTime, Iterations);
+		return;
+	}
 	++Iterations;
 	if (Now == Wow::Drop::Phase::Ground)
 	{
@@ -482,5 +576,203 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 			return;
 		}
 		SlideAlongSurface(Delta, 1.f - Hit.Time, Hit.Normal, Hit, true);
+	}
+}
+
+// ---- The body's own moves --------------------------------------------------------------------
+
+namespace
+{
+	// The solid world as the rules' search for a way over sees it: what does not move, by the
+	// collision the body itself meets.
+	struct FSolidWorld : Wow::Movement::ISolid
+	{
+		const UWorld* World = nullptr;
+		const ACharacter* Me = nullptr;
+
+		virtual bool Ray(const Wow::Vec3& From, const Wow::Vec3& To, Wow::Vec3& OutHit) const override
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(WowTraverse), false, Me);
+			if (!World->LineTraceSingleByChannel(Hit, WowConvert::ToUnreal(From), WowConvert::ToUnreal(To), ECC_Pawn, Params, Statics()))
+			{
+				return false;
+			}
+			OutHit = WowConvert::ToRules(Hit.bStartPenetrating ? FVector(Hit.TraceStart) : FVector(Hit.ImpactPoint));
+			return true;
+		}
+		virtual bool Room(const Wow::Vec3& Feet, double Height) const override
+		{
+			const double Half = Height * 50.0 - 2.0;
+			const FCollisionShape Shape = FCollisionShape::MakeCapsule(28.f, static_cast<float>(Half));
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(WowTraverseRoom), false, Me);
+			return !World->OverlapBlockingTestByChannel(WowConvert::ToUnreal(Feet) + FVector(0.0, 0.0, Half + 4.0), FQuat::Identity, ECC_Pawn, Shape, Params, Statics());
+		}
+		// Not other soldiers: they walk off, and each machine has them elsewhere.
+		static FCollisionResponseParams Statics()
+		{
+			FCollisionResponseParams Out(ECR_Block);
+			Out.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+			Out.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
+			return Out;
+		}
+	};
+}
+
+void UWowMovementComponent::StepBody(float DeltaSeconds)
+{
+	if (IsSliding())
+	{
+		Body.SlideLeft = FMath::Max(0.f, Body.SlideLeft - DeltaSeconds);
+		if (!bWantsToCrouch || bWantsToProne || !IsMovingOnGround() || Velocity.Size2D() < Wow::Movement::SlideMinSpeed * 100.0)
+		{
+			Body.SlideLeft = 0.f;
+		}
+	}
+	const bool bFlat = CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() < 0.5f * 100.f * static_cast<float>(Wow::Movement::HalfProne + Wow::Movement::HalfCrouch);
+	const bool bFits = !bFlat || bWantsToProne || [this]()
+	{
+		// Under something low it stays down until it has crawled out.
+		FSolidWorld Solid;
+		Solid.World = GetWorld();
+		Solid.Me = CharacterOwner;
+		const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector(0.0, 0.0, CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		return Solid.Room(WowConvert::ToRules(Feet), 2.0 * Wow::Movement::HalfCrouch);
+	}();
+	const bool bLie = (bWantsToProne || !bFits) && !IsFalling() && MovementMode != MOVE_Custom && MovementMode != MOVE_Swimming;
+	Body.Posture.Step(IsCrouching(), bLie, IsSliding(), DeltaSeconds);
+	FitCapsule();
+}
+
+void UWowMovementComponent::FitCapsule()
+{
+	if (!CharacterOwner || !IsCrouching())
+	{
+		return;
+	}
+	const bool bLies = Body.Posture.Stance(false) == Wow::Movement::Prone;
+	const float Want = static_cast<float>((bLies ? Wow::Movement::HalfProne : Wow::Movement::HalfCrouch) * 100.0);
+	if (!FMath::IsNearlyEqual(GetCrouchedHalfHeight(), Want))
+	{
+		SetCrouchedHalfHeight(Want);
+	}
+	if (!FMath::IsNearlyEqual(CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), Want, 0.1f))
+	{
+		Crouch(CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy);
+	}
+}
+
+void UWowMovementComponent::StepProxy(int32 Stance, bool bSliding, float DeltaSeconds)
+{
+	Body.SlideLeft = bSliding ? 1.f : 0.f;
+	Body.Posture.Step(Stance == Wow::Movement::Crouch, Stance == Wow::Movement::Prone, bSliding, DeltaSeconds);
+	FitCapsule();
+}
+
+void UWowMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
+{
+	// On the ground a soldier has weight (Movement::GroundVelocity); anything else moves as the engine has it.
+	if (!HasValidData() || !IsMovingOnGround() || bHasRequestedVelocity || HasAnimRootMotion() || DeltaTime < MIN_TICK_TIME
+		|| CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
+		return;
+	}
+	const Wow::Vec3 Now = WowConvert::DirToRules(FVector(Velocity.X, Velocity.Y, 0.0) / 100.0);
+	Wow::Vec3 Next;
+	if (IsSliding())
+	{
+		const FVector Floor = CurrentFloor.IsWalkableFloor() ? FVector(CurrentFloor.HitResult.ImpactNormal) : FVector::UpVector;
+		Next = Wow::Movement::SlideStep(Now, WowConvert::DirToRules(Floor), -GetGravityZ() / 100.0, DeltaTime);
+	}
+	else
+	{
+		const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+		static const Wow::Balance Defaults;
+		const float MaxA = GetMaxAcceleration();
+		const FVector Wish = MaxA > 0.f ? FVector(Acceleration / MaxA) : FVector::ZeroVector;
+		Next = Wow::Movement::GroundVelocity(Now, WowConvert::DirToRules(Wish), GetMaxSpeed() / 100.0, Wc ? Wc->Rules().RunSpeed : Defaults.RunSpeed, DeltaTime,
+			Body.Posture.Lying > 0.0);
+	}
+	const FVector Out = WowConvert::DirToUnreal(Next) * 100.0;
+	Velocity = FVector(Out.X, Out.Y, Velocity.Z);
+}
+
+void UWowMovementComponent::ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations)
+{
+	// The harder the landing, the less of the pace is left after it.
+	const double Keep = Wow::Movement::LandKeep(-Velocity.Z / 100.0);
+	Velocity.X *= Keep;
+	Velocity.Y *= Keep;
+	Super::ProcessLanded(Hit, RemainingTime, Iterations);
+}
+
+void UWowMovementComponent::MoveSmooth(const FVector& InVelocity, const float DeltaSeconds, FStepDownResult* OutStepDownResult)
+{
+	// Another machine's soldier on its way over a wall is carried through it as the server says.
+	if (MovementMode == MOVE_Custom && CustomMovementMode == TraverseMode && UpdatedComponent)
+	{
+		MoveUpdatedComponent(InVelocity * DeltaSeconds, UpdatedComponent->GetComponentQuat(), false);
+		return;
+	}
+	Super::MoveSmooth(InVelocity, DeltaSeconds, OutStepDownResult);
+}
+
+bool UWowMovementComponent::TryTraverse()
+{
+	if (IsTraversing())
+	{
+		return true;
+	}
+	const bool bRising = MovementMode == MOVE_Falling && Velocity.Z > -100.f;
+	if (!CharacterOwner || !UpdatedComponent || !GetWorld() || (!IsMovingOnGround() && !bRising) || bWantsToCrouch || bWantsToProne || IsCrouching()
+		|| !Body.Posture.Settled() || IsSliding())
+	{
+		return false;
+	}
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	if (Wc && (Wc->IsAsleep() || Wc->IsKnocked()))
+	{
+		return false;
+	}
+	FSolidWorld Solid;
+	Solid.World = GetWorld();
+	Solid.Me = CharacterOwner;
+	const double Half = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector(0.0, 0.0, Half);
+	const double Yaw = CharacterOwner->bClientUpdating ? static_cast<double>(ReplayYaw) : CharacterOwner->GetActorRotation().Yaw;
+	Wow::Movement::TraversePath Path;
+	if (!Wow::Movement::FindTraverse(Solid, WowConvert::ToRules(Feet), WowConvert::YawToRules(Yaw), Path))
+	{
+		return false;
+	}
+	Body.Path = Path;
+	Velocity = FVector::ZeroVector;
+	SetMovementMode(MOVE_Custom, TraverseMode);
+	return true;
+}
+
+void UWowMovementComponent::PhysTraverse(float DeltaTime, int32 Iterations)
+{
+	Wow::Movement::TraversePath& Path = Body.Path;
+	const double Half = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	if (Path.Active())
+	{
+		Path.Left = FMath::Max(0.0, Path.Left - static_cast<double>(DeltaTime));
+		const FVector To = WowConvert::ToUnreal(Path.At(Path.Share())) + FVector(0.0, 0.0, Half);
+		Velocity = (To - From) / DeltaTime;
+		// Through nothing that matters: the way was found clear, and the edge itself is gone over.
+		MoveUpdatedComponent(To - From, UpdatedComponent->GetComponentQuat(), false);
+	}
+	if (!Path.Active())
+	{
+		// Out of it ahead, quicker if the stick is still pushed.
+		const FVector Ahead = CharacterOwner->GetActorForwardVector();
+		const bool bOn = FVector::DotProduct(Acceleration.GetSafeNormal2D(), Ahead) > 0.5;
+		Path = Wow::Movement::TraversePath();
+		Velocity = Ahead * Wow::Movement::TraverseExit * (bOn ? 200.0 : 100.0);
+		bForceNextFloorCheck = true;
+		SetMovementMode(MOVE_Walking);
 	}
 }

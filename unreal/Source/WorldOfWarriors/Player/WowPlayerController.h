@@ -10,6 +10,7 @@
 
 #include "WowPlayerController.generated.h"
 
+class AWowCharacter;
 class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -86,6 +87,16 @@ public:
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
 
+	// The view from behind the soldier's shoulder (V), kept from one life to the next.
+	bool IsThirdPerson() const { return bThirdPerson; }
+	void SetThirdPerson(bool bOn) { bThirdPerson = bOn; }
+
+	// Server: our soldier died, by whom (none: a fall, the zone, or too far off to be known here)
+	// and with what: the fall is watched, then the killer's view of it (UWowDeathView).
+	UFUNCTION(Client, Reliable)
+	void ClientDied(AWowCharacter* By, FName With, bool bHead);
+	class UWowDeathView* GetDeathView() const { return DeathView; }
+
 	// Living World: the talk window with person `Npc` (opened by the server when Use reached them).
 	UFUNCTION(Client, Reliable)
 	void ClientOpenTalk(FName Npc);
@@ -136,6 +147,7 @@ private:
 	void OnPistol();
 	void OnEat();
 	void OnDrink();
+	void OnThirdPerson();
 	void OnSheet();
 	void OnNightVision();
 	void OnSheetUp();
@@ -143,6 +155,10 @@ private:
 	void OnSheetSpend();
 	int32 SheetChoice = 0;
 	void RefreshPrompt();
+
+	bool bThirdPerson = false;
+	UPROPERTY()
+	class UWowDeathView* DeathView = nullptr;
 
 	UPROPERTY()
 	UInputMappingContext* Context = nullptr;

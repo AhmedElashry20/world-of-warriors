@@ -11,6 +11,7 @@
 #include "Rules/WowCombat.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
+#include "Rules/WowMove.h"
 #include "Rules/WowRules.h"
 
 #include "WowVitalsComponent.generated.h"
@@ -150,6 +151,8 @@ public:
 	// Living World's people do not talk to someone in a fight (Wow::Living::CanTalk).
 	double LastCombatAt() const { return CombatAt; }
 	void MarkCombat();
+	// Server: knocked down with nobody left standing on its side: the end.
+	void GiveUp();
 	// Server: a bandage or a kit finished: health up to `To` (never down).
 	void HealTo(float To);
 	// Server: armour put on (condition 0..100).
@@ -163,6 +166,16 @@ public:
 	}
 	// The movement factor from agility, age, fatigue and injury (the server's).
 	float SpeedFactor() const;
+	// Whether the body can sprint at all: not with a hurt leg, not winded. The server's word; the
+	// owner predicts by its copy.
+	bool CanSprint() const;
+	bool IsWinded() const { return bWinded; }
+	// What a jump costs of the stamina shown (a fight's breath, or the needs' stamina in Life mode).
+	double JumpCost() const;
+	// Server: pays for a jump; false when there is not the breath.
+	bool PayJump();
+	// How much more a weapon kicks in these arms (Wow::Wounds::KickFactor), as AimFactor is known.
+	double KickFactor() const;
 
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -321,6 +334,10 @@ protected:
 	UPROPERTY(Replicated)
 	float MaxStamina = 100.f;
 
+	// Run right out of breath (the arena's matches: Movement::FightBreath).
+	UPROPERTY(Replicated)
+	bool bWinded = false;
+
 	UPROPERTY(Replicated)
 	float Hunger = 100.f;
 
@@ -394,7 +411,15 @@ private:
 	void Publish();
 	Wow::Character Sheet;
 	Wow::Vitals Body;
+	Wow::Movement::FightBreath Breath;
 	Wow::Armour Armour;
+	// Knocked down (AWowCharacter::IsKnocked): who did it, credited if the body bleeds out there.
+	Wow::Downed::State Down;
+	TWeakObjectPtr<AController> KnockedBy;
+	FName KnockedWith;
+	void StepDown(float DeltaTime);
+	bool IsHelped() const;
+	void TellDeath(AController* Instigator, FName With, bool bHead) const;
 	bool bHasSheet = false;
 	Wow::Life::Daily Taken;
 	int32 TakenDay = -1;

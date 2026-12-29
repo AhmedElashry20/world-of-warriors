@@ -1,7 +1,9 @@
 #include "Survival/WowVitalsComponent.h"
 
 #include "AI/WowBotController.h"
+#include "Combat/WowWeaponComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/WowGameMode.h"
 #include "GameFramework/Controller.h"
 #include "Game/WowGameState.h"
@@ -27,6 +29,7 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UWowVitalsComponent, bInjured);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Stamina, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, MaxStamina, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, bWinded, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Hunger, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Thirst, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Fatigue, COND_OwnerOnly);
@@ -79,6 +82,7 @@ void UWowVitalsComponent::SetCharacter(const Wow::Character& InSheet)
 	AgedDay = AWowGameMode::WorldDay(Rules());
 	Wow::Progression::CatchUpBirthdays(Sheet, AgedDay, Rules());
 	Body.Reset(Sheet, Rules());
+	Breath.Reset(Rules());
 	Publish();
 }
 
@@ -123,7 +127,8 @@ double UWowVitalsComponent::AimFactor() const
 	{
 		// From the same float numbers the owner is sent (Publish), so both land on the same step.
 		return bHasSheet ? Wow::Vitals::AimFactor(static_cast<float>(Sheet.Skill(Wow::Skill::Marksmanship)),
-			static_cast<float>(Sheet.Attr(Wow::Attr::Reflexes)), static_cast<float>(Sheet.Fatigue), B) * Wow::Wounds::AimFactor(Sheet, B) : 1.0;
+			static_cast<float>(Sheet.Attr(Wow::Attr::Reflexes)), static_cast<float>(Sheet.Fatigue), B) * Wow::Wounds::AimFactor(Sheet, B)
+			* (bNeedsEnabled ? 1.0 : Breath.AimFactor(B)) : 1.0;
 	}
 	const int32 Marks = static_cast<int32>(Wow::Skill::Marksmanship);
 	const int32 Quick = static_cast<int32>(Wow::Attr::Reflexes);
@@ -133,7 +138,32 @@ double UWowVitalsComponent::AimFactor() const
 	}
 	Wow::Character Arm;
 	Arm.bArmWound = Progress.bArmWound;
-	return Wow::Vitals::AimFactor(Progress.Skills[Marks], Progress.Attributes[Quick], Fatigue, B) * Wow::Wounds::AimFactor(Arm, B);
+	Wow::Movement::FightBreath Mine;
+	Mine.Stamina = Stamina;
+	return Wow::Vitals::AimFactor(Progress.Skills[Marks], Progress.Attributes[Quick], Fatigue, B) * Wow::Wounds::AimFactor(Arm, B)
+		* (bNeedsEnabled ? 1.0 : Mine.AimFactor(B));
+}
+
+double UWowVitalsComponent::KickFactor() const
+{
+	Wow::Character Arm;
+	Arm.bArmWound = GetOwner()->HasAuthority() ? Sheet.bArmWound : Progress.bArmWound;
+	return Wow::Wounds::KickFactor(Arm, Rules());
+}
+
+bool UWowVitalsComponent::CanSprint() const
+{
+	return !bWinded && !(GetOwner()->HasAuthority() ? Sheet.bLegWound : Progress.bLegWound);
+}
+
+double UWowVitalsComponent::JumpCost() const
+{
+	return bNeedsEnabled ? Rules().JumpStaminaCost : Rules().FightJumpCost;
+}
+
+bool UWowVitalsComponent::PayJump()
+{
+	return bNeedsEnabled ? SpendStrike(Rules().JumpStaminaCost, 0.0) : Breath.Jump(Rules());
 }
 
 float UWowVitalsComponent::SpeedFactor() const
@@ -161,7 +191,28 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	{
 		MarkCombat();
 	}
-	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
+	AWowCharacter* Me = Cast<AWowCharacter>(GetOwner());
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	if (Down.bDown)
+	{
+		// Already on the ground: what is left of it bleeds and is shot from another store.
+		Sheet.Health = Down.Hurt(Through) ? FMath::Max(1.0, Down.Hp) : 0.0;
+	}
+	else
+	{
+		Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
+		// A squad's soldier falls first, and may be raised (Wow::Downed).
+		if (Sheet.Health <= 0.0 && Me && Mode && Down.Falls(Mode->MateStands(Me)))
+		{
+			Down.Knock();
+			KnockedBy = Instigator;
+			KnockedWith = With;
+			Wow::Wounds::Bandage(Sheet);
+			Sheet.Health = Down.Hp;
+			Me->SetKnocked(true);
+			Mode->OnSoldierKnocked(Me);
+		}
+	}
 	Publish();
 	// A bot that is hit knows where it came from, and its morale falls (an attack, not the water,
 	// the circle or hunger).
@@ -185,8 +236,8 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		ToastJob(Lost);
 		JobChanged();
 	}
-	AWowCharacter* Me = Cast<AWowCharacter>(GetOwner());
-	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	TellDeath(Instigator, With, bHead);
+	if (Mode)
 	{
 		Mode->OnSoldierKilled(Me ? Me->GetController() : nullptr, Instigator, bHead, With);
 		if (Me && !Me->GetController())
@@ -199,6 +250,65 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		Me->Die();
 	}
 	return true;
+}
+
+void UWowVitalsComponent::TellDeath(AController* Instigator, FName With, bool bHead) const
+{
+	// Its player is shown how it happened (AWowPlayerController::ClientDied).
+	const APawn* Mine = Cast<APawn>(GetOwner());
+	if (AWowPlayerController* PC = Mine ? Cast<AWowPlayerController>(Mine->GetController()) : nullptr)
+	{
+		PC->ClientDied(Instigator ? Cast<AWowCharacter>(Instigator->GetPawn()) : nullptr, With, bHead);
+	}
+}
+
+bool UWowVitalsComponent::IsHelped() const
+{
+	const AWowCharacter* Me = Cast<AWowCharacter>(GetOwner());
+	const AWowPlayerState* Mine = Me ? Me->GetPlayerState<AWowPlayerState>() : nullptr;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); Mine && It; ++It)
+	{
+		const AWowPlayerState* PS = *It == Me || !It->IsAlive() || It->IsKnocked() ? nullptr : It->GetPlayerState<AWowPlayerState>();
+		if (PS && PS->Team == Mine->Team && It->GetWeapon() && It->GetWeapon()->IsUseHeld()
+			&& FVector::Dist(It->FeetLocation(), Me->FeetLocation()) <= Wow::Downed::ReviveReach * 100.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UWowVitalsComponent::StepDown(float DeltaTime)
+{
+	AWowCharacter* Me = Cast<AWowCharacter>(GetOwner());
+	if (!Me || !Down.bDown)
+	{
+		return;
+	}
+	const int Now = Down.Step(IsHelped(), DeltaTime);
+	Me->SetReviveShare(static_cast<float>(Down.Share()));
+	if (Now > 0)
+	{
+		Me->SetKnocked(false);
+		Sheet.Health = Wow::Downed::RevivedHp;
+	}
+	else if (Now < 0)
+	{
+		GiveUp();
+	}
+	else
+	{
+		Sheet.Health = FMath::Max(1.0, Down.Hp);
+	}
+}
+
+void UWowVitalsComponent::GiveUp()
+{
+	if (Down.bDown && Sheet.Health > 0.0)
+	{
+		Down.Hp = 0.0;
+		ApplyDamage(1.f, false, false, KnockedBy.Get(), KnockedWith.IsNone() ? FName(TEXT("bleeding")) : KnockedWith, false, false);
+	}
 }
 
 void UWowVitalsComponent::MarkCombat()
@@ -220,6 +330,15 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0)
 	{
+		return;
+	}
+	if (Down.bDown)
+	{
+		StepDown(DeltaTime);
+		if (Sheet.Health > 0.0)
+		{
+			Publish();
+		}
 		return;
 	}
 	const Wow::Balance& B = Rules();
@@ -272,7 +391,13 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const Wow::Going Go = Move && !bSleeping && C->GetVelocity().Size2D() > 30.0 ? Move->CurrentGoing() : Wow::Going();
 	const double Effort = FMath::IsFinite(Go.Effort) ? FMath::Max(1.0, Go.Effort) : 1.0;
 	// Stamina: sprinting drains it (less with Fitness), resting recovers it faster; thirst slows it.
-	if (bSprinting)
+	if (!bNeedsEnabled)
+	{
+		// A match is fought on one breath (no hunger, no training behind it).
+		const Wow::Loadout* Kit = C && C->GetWeapon() ? C->GetWeapon()->GetLoadout() : nullptr;
+		Breath.Step(bSprinting, Effort, Kit && Kit->Boost > 0.0, DeltaTime, B);
+	}
+	else if (bSprinting)
 	{
 		Body.Drain(Sheet, B.SprintStaminaPerSec * Wow::Vitals::SprintCostFactor(Sheet) * Effort * DeltaTime, B);
 	}
@@ -357,8 +482,9 @@ void UWowVitalsComponent::Publish()
 	const Wow::Balance& B = Rules();
 	Health = static_cast<float>(Sheet.Health);
 	MaxHealth = static_cast<float>(Wow::Vitals::MaxHealth(Sheet, B));
-	Stamina = static_cast<float>(Body.Stamina);
-	MaxStamina = static_cast<float>(Wow::Vitals::MaxStamina(Sheet, B));
+	Stamina = static_cast<float>(bNeedsEnabled ? Body.Stamina : Breath.Stamina);
+	MaxStamina = static_cast<float>(bNeedsEnabled ? Wow::Vitals::MaxStamina(Sheet, B) : B.FightStamina);
+	bWinded = !bNeedsEnabled && Breath.bWinded;
 	Hunger = static_cast<float>(Sheet.Hunger);
 	Thirst = static_cast<float>(Sheet.Thirst);
 	Fatigue = static_cast<float>(Sheet.Fatigue);
@@ -499,6 +625,10 @@ void UWowVitalsComponent::Fell(double ImpactSpeed)
 	if (Damage > 0.0 && ApplyDamage(static_cast<float>(Damage), false, false, nullptr, FName(TEXT("fall")), false, false))
 	{
 		return;  // (a death needs no word on the leg)
+	}
+	if (AWowCharacter* Me = Damage > 0.0 ? Cast<AWowCharacter>(GetOwner()) : nullptr)
+	{
+		Me->ClientHurt(Me->GetActorLocation(), static_cast<float>(Damage), false);
 	}
 	if (Sheet.bLegWound && !bWasHurt)
 	{
