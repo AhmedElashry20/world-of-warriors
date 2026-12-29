@@ -45,6 +45,15 @@ namespace
 		}
 		return 0.0;
 	}
+
+	// A rules' place on the ground there: on a hill each place has its own height (`FloorZ`: a map's that
+	// lists no streets).
+	FVector OnGround(const UWorld* World, const Wow::Vec2& P, double FloorZ)
+	{
+		const FVector At = WowConvert::GroundToUnreal(P, FloorZ);
+		const AWowPlayArea* Place = AWowPlayArea::In(World);
+		return Place ? FVector(At.X, At.Y, Place->GroundAt(FVector2D(At), FloorZ)) : At;
+	}
 }
 
 // ---- Combat operation ----------------------------------------------------------------------
@@ -82,7 +91,8 @@ void AWowCombatOpGameMode::OnPlayStarted()
 	}
 	if (bDropFromPlane && Any)
 	{
-		StartPlane(GroundHeight(GetWorld()));
+		const double Ground = GroundHeight(GetWorld());
+		StartPlane(Place ? Place->GroundForPlane(FightArea, Ground) : Ground);
 	}
 	UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 	if (!Loot || !Any)
@@ -343,7 +353,7 @@ void AWowDominationGameMode::SyncModeState()
 	for (int32 I = 0; I < GS->Flags.Num(); ++I)
 	{
 		const Wow::Domination::Flag& F = Flags->Flags[static_cast<size_t>(I)];
-		GS->Flags[I].Position = WowConvert::GroundToUnreal(F.Position, FloorZ);
+		GS->Flags[I].Position = OnGround(GetWorld(), F.Position, FloorZ);
 		GS->Flags[I].Owner = F.Owner;
 		GS->Flags[I].Progress = static_cast<float>(F.Progress);
 	}
@@ -358,7 +368,7 @@ bool AWowDominationGameMode::BotGoal(const AController* Bot, FVector& Out) const
 		return false;
 	}
 	const Wow::Vec2 Goal = Wow::Objective::ForDomination(*Flags, PS->Team, WowConvert::GroundToRules(Body->GetActorLocation()));
-	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Domination::Radius, PS->MatchId), FloorZ);
+	Out = OnGround(GetWorld(), Wow::Objective::SpotIn(Goal, Wow::Domination::Radius, PS->MatchId), FloorZ);
 	return true;
 }
 
@@ -437,8 +447,8 @@ void AWowHardpointGameMode::SyncModeState()
 	{
 		return;
 	}
-	GS->HardpointCentre = WowConvert::GroundToUnreal(Zone->Position(), FloorZ);
-	GS->HardpointNext = WowConvert::GroundToUnreal(Zone->NextPosition(), FloorZ);
+	GS->HardpointCentre = OnGround(GetWorld(), Zone->Position(), FloorZ);
+	GS->HardpointNext = OnGround(GetWorld(), Zone->NextPosition(), FloorZ);
 	GS->HardpointRadius = static_cast<float>(Wow::Hardpoint::Radius * 100.0);
 	GS->HardpointHolder = Zone->Holder;
 	GS->HardpointClock = static_cast<float>(Zone->Clock);
@@ -452,7 +462,7 @@ bool AWowHardpointGameMode::BotGoal(const AController* Bot, FVector& Out) const
 		return false;
 	}
 	const Wow::Vec2 Goal = Wow::Objective::ForHardpoint(*Zone);
-	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Hardpoint::Radius, PS->MatchId), FloorZ);
+	Out = OnGround(GetWorld(), Wow::Objective::SpotIn(Goal, Wow::Hardpoint::Radius, PS->MatchId), FloorZ);
 	return true;
 }
 

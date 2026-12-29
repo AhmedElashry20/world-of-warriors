@@ -3,6 +3,8 @@
 #include "Components/SceneComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "Core/WowConvert.h"
+#include "Rules/WowGround.h"
 
 AWowPlayArea::AWowPlayArea()
 {
@@ -42,6 +44,29 @@ FVector2D AWowPlayArea::OnStreet(const FVector2D& At) const
 		}
 	}
 	return Best;
+}
+
+const std::vector<Wow::Vec3>& AWowPlayArea::Known() const
+{
+	if (KnownStreets.size() != static_cast<size_t>(Streets.Num()))
+	{
+		KnownStreets.clear();
+		for (const FVector& P : Streets)
+		{
+			KnownStreets.push_back(WowConvert::ToRules(P));
+		}
+	}
+	return KnownStreets;
+}
+
+double AWowPlayArea::GroundAt(const FVector2D& At, double Else) const
+{
+	return Wow::Ground::At(Known(), WowConvert::GroundToRules(FVector(At, 0.0)), Else / 100.0) * 100.0;
+}
+
+double AWowPlayArea::GroundForPlane(const FBox2D& Area, double Else) const
+{
+	return Wow::Ground::ForPlane(Known(), WowConvert::AreaToRules<Wow::Rect>(Area), Else / 100.0) * 100.0;
 }
 
 FVector2D AWowPlayArea::StartsOf(int32 Team) const
