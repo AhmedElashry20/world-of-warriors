@@ -7,6 +7,9 @@ public class WorldOfWarriorsEditor : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Cpp20;
+		// Each file compiled by itself: many hands write here, and what one file names for itself (its
+		// constants, its `using`) must not meet the next one's.
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "Json", "MeshDescription", "StaticMeshDescription", "AssetRegistry", "NavigationSystem", "PhysicsCore", "Chaos", "WorldOfWarriors" });
 	}
