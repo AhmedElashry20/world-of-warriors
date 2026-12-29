@@ -255,6 +255,21 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 			Alert();
 		}
 	}
+	const uint8 Do = S->SeenHands();
+	const uint8 Doing = Do & 3;
+	if (bSeenBefore)
+	{
+		Throws += Doing == AWowCharacter::HandsThrew && (HandsWere & 3) != Doing ? 1 : 0;
+		Strikes += (Do >> 2) != (HandsWere >> 2) ? 1 : 0;
+	}
+	if (Doing == AWowCharacter::HandsCook || Doing == AWowCharacter::HandsThrew || (Do >> 2) != (HandsWere >> 2))
+	{
+		Alert();
+	}
+	HandsWere = Do;
+	O.Does = Doing == AWowCharacter::HandsCook ? 1 : Doing == AWowCharacter::HandsTreat ? 2 : 0;
+	O.Throws = Throws;
+	O.Strikes = Strikes;
 	O.Shots = Shots;
 	O.Reload = ReloadFor >= 0.f ? static_cast<double>(ReloadShare()) : -1.0;
 	if (O.Ads > 0.05 || ReloadFor >= 0.f)

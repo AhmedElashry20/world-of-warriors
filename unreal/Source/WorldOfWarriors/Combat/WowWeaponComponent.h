@@ -129,6 +129,8 @@ public:
 	static FName ModelOf(FName Row);
 	// The held weapon's ADS amount 0..1 (for the camera's zoom).
 	float AdsAmount() const;
+	// Server: blows struck so far (the body strikes with them, for the others to see).
+	uint32 GetStrikes() const { return StrikesMade; }
 	// Whether the eye is at the held weapon's scope.
 	bool IsScoped() const;
 	// The held weapon's recoil, degrees (added to the view).
@@ -213,6 +215,7 @@ private:
 	void HandlingSounds(const Wow::LoadoutStepResult& Out) const;
 	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.
 	void SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out);
+	uint32 StrikesMade = 0;
 
 	TUniquePtr<Wow::Loadout> Loadout;
 	TArray<FName> RowNames;

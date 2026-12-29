@@ -270,6 +270,43 @@ TEST(body_swims)
 	Check(Near_ < 0.3 && Far > 0.7, "his hands come together ahead and sweep out (" + std::to_string(Near_) + " to " + std::to_string(Far) + " m)");
 }
 
+TEST(body_throws_strikes_and_treats)
+{
+	const Body::Rig& G = Man().Rig;
+	for (int Stance = 0; Stance < 3; ++Stance)
+	{
+		const std::string Who = Stance == 0 ? "standing" : Stance == 1 ? "crouched" : "prone";
+		Actor A;
+		A.Order.Stance = Stance;
+		A.Go(2.0);
+		A.Order.Does = 1;
+		A.Go(0.6);
+		const Vec3 Head = A.Bone(G.Head).P, Back = A.Bone(G.Hand[Body::R]).P;
+		Check(Back.Y > Head.Y - 0.15 && Back.Z > Head.Z - 0.05, Who + ": the grenade is held back beside the head");
+		Check(Off(A, Body::L) < 0.06, Who + ": the weapon stays in the other hand");
+		A.Order.Does = 0;
+		++A.Order.Throws;
+		double Furthest = 1e9;
+		for (int I = 0; I < 30; ++I)
+		{
+			A.Go(1.0 / 60.0);
+			Furthest = std::min(Furthest, A.Bone(G.Hand[Body::R]).P.Z);
+		}
+		Check(Furthest < Head.Z - 0.35, Who + ": and goes over and forward (" + std::to_string(Head.Z - Furthest) + " m ahead of the head)");
+		A.Go(1.0);
+		Check(Off(A, Body::R) < 0.06, Who + ": the hand is back on the grip after it");
+		const double Before = A.Bone(G.Hand[Body::R]).P.Z;
+		++A.Order.Strikes;
+		A.Go(0.15);
+		Check(A.Bone(G.Hand[Body::R]).P.Z < Before - 0.12, Who + ": a blow goes out");
+		A.Go(1.0);
+		Check(Off(A, Body::R) < 0.06, Who + ": and comes back");
+		A.Order.Does = 2;
+		A.Go(1.0);
+		Check((A.Bone(G.Hand[Body::R]).P - A.Bone(G.Hand[Body::L]).P).Length() < 0.25, Who + ": treating himself, one hand works at the other arm");
+	}
+}
+
 TEST(body_eye_is_at_the_sight)
 {
 	for (int K = 0; K < 4; ++K)

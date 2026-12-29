@@ -223,6 +223,9 @@ int main(int N, char** A)
 				O.Floor[1] = FloorR;
 				O.Over = static_cast<int>(Word(T, "over", 0.0));
 				O.bSwims = Word(T, "swim", 0.0) > 0.0;
+				O.Does = static_cast<int>(Word(T, "does", 0.0));
+				O.Throws += Word(T, "throw", 0.0) > 0.0 ? 1 : 0;
+				O.Strikes += Word(T, "strike", 0.0) > 0.0 ? 1 : 0;
 				const double OverFor = Word(T, "overfor", 0.8);
 				Spin = Word(T, "spin", 0.0) * Wow::Math::Pi / 180.0;
 				const double Long = Word(T, "t", 1.5), Every = Word(T, "every", 0.1), Reload = Word(T, "reload", 0.0), Hit = Word(T, "hit", 0.0), Fire = Word(T, "fire", 0.0);
