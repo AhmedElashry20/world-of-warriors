@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
+import dry_land  # noqa: E402
 import import_desert  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
@@ -239,13 +240,14 @@ def main(name, opts):
         return
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level = level_of(name)
-    new = not EAL.does_asset_exist(level)
-    if not new:
+    if EAL.does_asset_exist(level):
         levels.load_level(level)
         actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
         actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] in (("Light", "Starts", "Play") if only_scene else ("Cities", "Light", "Starts", "Play"))])
     else:
         levels.new_level(level)
+    if not only_scene:
+        say("%d of %d far blocks stood in water" % dry_land.main(export, city))
     proxy = [i for i, m in enumerate(city["materials"]) if m["params"].get("proxy", 0) > 0.5]
     far = [i for i, m in enumerate(city["materials"]) if (m["kind"].startswith("skyline") or m["kind"] == "ground") and i not in proxy]
     said = "the streets left as they are" if only_scene else unreal.WowCityLibrary.import_city(export, folder + "/Meshes", looks, far, proxy, cx, cz, radius)
@@ -273,14 +275,13 @@ def main(name, opts):
     nav = unreal.NavigationSystemV1.get_navigation_system(world)
     nav.on_navigation_bounds_updated(bounds)
     unreal.WowCityLibrary.settle()
-    if new:
-        # (A new level's navigation is only made by that first build, and is empty until the level has
-        # been left and come back to.)
-        levels.save_current_level()
-        levels.load_level("/Engine/Maps/Entry")
-        levels.load_level(level)
-        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-        unreal.WowCityLibrary.settle()
+    # (The navigation just built is empty to ask of until the level has been left and come back to: a new
+    # level's, and one's whose old navigation went with its old streets.)
+    levels.save_current_level()
+    levels.load_level("/Engine/Maps/Entry")
+    levels.load_level(level)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    unreal.WowCityLibrary.settle()
     play(world, city, box)
     levels.save_current_level()
     say("saved %s" % level)
