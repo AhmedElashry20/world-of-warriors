@@ -580,11 +580,19 @@ private:
 				const float Left = Foe->GetVitals()->GetHealth();
 				Test->TestTrue(FString::Printf(TEXT("Shots land where that view's crosshair is (health %.0f, then %.0f)"), FoeHealth, Left), Left < FoeHealth);
 				Hold(PC, EKeys::RightMouseButton, false);
-				Hold(PC, EKeys::V, true);
-				Hold(PC, EKeys::V, false);
+				Hold(PC, EKeys::Q, true);
 				Phase = 4;
 			}
-			else if (Phase == 4 && T - Mark > 2.6)
+			else if (Phase == 4 && T - Mark > 2.7)
+			{
+				const double Right = FVector::DotProduct(PC->PlayerCameraManager->GetCameraLocation() - Me->GetActorLocation(), Me->GetActorRightVector()) / 100.0;
+				Test->TestTrue(FString::Printf(TEXT("Leaning left it goes over that shoulder (%.2f m)"), Right), Right < -0.4);
+				Hold(PC, EKeys::Q, false);
+				Hold(PC, EKeys::V, true);
+				Hold(PC, EKeys::V, false);
+				Phase = 5;
+			}
+			else if (Phase == 5 && T - Mark > 3.6)
 			{
 				Test->TestTrue(TEXT("V again: by the soldier's own eyes"), !Me->IsSeenFromBehind() && Me->GetMesh()->bOwnerNoSee && !Me->GetArms()->bOwnerNoSee);
 				Test->TestTrue(TEXT("and the body is a shadow again"), Me->GetMesh()->FirstPersonPrimitiveType == EFirstPersonPrimitiveType::WorldSpaceRepresentation);
@@ -755,7 +763,7 @@ private:
 	void Picture(UWorld* World, APlayerController* PC, const AWowCharacter* Me, double T)
 	{
 		static const TMap<EMove, double> Long = {{EMove::Slide, 1.2}, {EMove::Prone, 2.0}, {EMove::Vault, 0.7}, {EMove::Climb, 1.1}, {EMove::Over, 1.0}, {EMove::Window, 1.0},
-			{EMove::Lean, 1.0}, {EMove::Behind, 1.8}, {EMove::Hit, 0.55}, {EMove::Down, 2.6}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
+			{EMove::Lean, 1.0}, {EMove::Behind, 2.6}, {EMove::Hit, 0.55}, {EMove::Down, 2.6}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
 		const double* Whole = Long.Find(Moves[Index]);
 		const bool bOwn = bEyes || Moves[Index] == EMove::Behind || Moves[Index] == EMove::Death || Moves[Index] == EMove::Hit;
 		if (!Whole)

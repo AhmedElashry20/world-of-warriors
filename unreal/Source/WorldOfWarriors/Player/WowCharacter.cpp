@@ -454,6 +454,7 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	Head.bSliding = IsSliding();
 	Head.Over = TraverseKind();
 	Head.OverShare = TraverseShare();
+	Head.Shake = ViewShake;
 	const Wow::View::HeadOut Out = HeadFeel.Step(Head);
 
 	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
@@ -468,8 +469,9 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	Camera->AddRelativeLocation(FVector(-Out.Offset.Z, Out.Offset.X, Out.Offset.Y) * 100.0);
 	StepShoulder(DeltaSeconds, Ads);
 	// From behind, aiming brings the camera in and narrows the view less than the sight does.
-	const double Zoom = Data ? Wow::View::Fov(BaseFov, *Data, Ads) : static_cast<double>(BaseFov);
-	const double Behind = BaseFov * Wow::View::BoomFov * FMath::Lerp(1.0, 0.8, Ads);
+	const double Wide = BaseFov;
+	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, Ads) : Wide;
+	const double Behind = Wide * Wow::View::BoomFov * FMath::Lerp(1.0, 0.8, Ads);
 	const double Share = bFromBehind ? FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare)) : 0.0;
 	Camera->SetFieldOfView(static_cast<float>(FMath::Lerp(Zoom, Behind, Share) * Out.Fov));
 }
@@ -629,6 +631,7 @@ void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	{
 		bBoomClose = false;
 		BoomLong = 1.0;
+		Shoulder = WantShoulder = 1.0;
 		return;
 	}
 	const double Share = FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare));
@@ -644,7 +647,11 @@ void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	const FRotationMatrix Axes(Turn);
 	// From the eye without the head's bobbing: seen from behind the body moves, not the camera.
 	const FVector Eye = EyeLocation();
-	const FVector Side = Axes.GetScaledAxis(EAxis::Y) * Boom.Side.X * 100.0 * Far * Share + FVector(0.0, 0.0, Boom.Side.Y * 100.0 * Far * Share);
+	// A lean to the left brings the view over that shoulder (round a corner on that side the right one
+	// sees only the wall), one to the right back again.
+	WantShoulder = FMath::Abs(Lean) > 0.35f ? FMath::Sign(static_cast<double>(Lean)) : WantShoulder;
+	Shoulder = FMath::FInterpTo(Shoulder, WantShoulder, static_cast<double>(DeltaTime), 7.0);
+	const FVector Side = Axes.GetScaledAxis(EAxis::Y) * Boom.Side.X * Shoulder * 100.0 * Far * Share + FVector(0.0, 0.0, Boom.Side.Y * 100.0 * Far * Share);
 	const FVector Back = Axes.GetScaledAxis(EAxis::X) * -Boom.Back.Z * 100.0 * Far * Share;
 	// First out to the shoulder, then back from there: against a wall behind, the head stays to one side.
 	const FVector Out = Eye + Side.GetSafeNormal() * Clear(Eye, Side);

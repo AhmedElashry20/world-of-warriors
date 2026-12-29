@@ -92,7 +92,8 @@ HeadOut Head::Step(const HeadIn& In)
 	const double Low = Math::Clamp(In.Body.Low, 0.0, 1.0);
 	const double WantBob = bUp ? BobOf(In.Speed, In.RunSpeed) * Math::Lerp(1.0, 0.8, Low) : 0.0;
 	Bob = Math::Lerp(Bob, WantBob, 1.0 - std::exp(-9.0 * Dt));
-	const double Amp = Bob * Steady;
+	const double Shown = Math::Clamp(In.Shake, 0.0, 1.0);
+	const double Amp = Bob * Steady * Math::Lerp(0.3, 1.0, Shown);
 	Out.Offset.X = std::cos(Phase) * Amp * Math::Lerp(0.5, 1.6, Crawl);
 	Out.Offset.Y = std::sin(2.0 * Phase) * Amp * Math::Lerp(1.0, 0.5, Crawl);
 	Out.Pitch += std::sin(2.0 * Phase) * Amp * 11.0;
@@ -142,7 +143,7 @@ HeadOut Head::Step(const HeadIn& In)
 	if (Shock > 0.0)
 	{
 		ShockTime += Dt * 24.0;
-		const double Size = Shock * Shock * Math::Lerp(1.0, 0.45, Ads);
+		const double Size = Shock * Shock * Math::Lerp(1.0, 0.45, Ads) * Shown;
 		Out.Pitch += 2.6 * Size * Wander(ShockTime, 0.4);
 		Out.Yaw += 2.0 * Size * Wander(ShockTime, 2.1);
 		Out.Roll += 3.4 * Size * Wander(ShockTime * 0.8, 4.2);

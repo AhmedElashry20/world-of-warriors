@@ -108,6 +108,9 @@ public:
 	// The look a shot must have to land where the crosshair of that view is (the recoil taken out:
 	// the weapon adds it).
 	FRotator ShoulderAim() const;
+	// The player's own settings of his view (this machine's): how much of the shaking and the head's
+	// bobbing he is shown, 0 .. 1.
+	static inline float ViewShake = 1.f;
 	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
 
 	virtual void CheckJumpInput(float DeltaTime) override;
@@ -251,6 +254,9 @@ private:
 	bool bFromBehind = false;
 	bool bBoomClose = false;
 	double BoomLong = 1.0;
+	// Over which shoulder, 1 right .. -1 left: the one he last leaned to.
+	double Shoulder = 1.0;
+	double WantShoulder = 1.0;
 	bool bBodyShown = false;
 	FVector ShoulderAt = FVector::ZeroVector;
 	void StepShoulder(float DeltaSeconds, double Ads);

@@ -28,6 +28,7 @@ struct HeadIn
 	bool bSliding = false;
 	Movement::Traverse Over = Movement::Traverse::None;
 	double OverShare = 0.0;  // how far through it, 0 .. 1
+	double Shake = 1.0;      // the player's own choice, 0 .. 1: how much of the shaking he is shown
 };
 
 struct HeadOut
