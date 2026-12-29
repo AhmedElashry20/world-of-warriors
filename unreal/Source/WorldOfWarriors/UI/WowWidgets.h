@@ -29,8 +29,10 @@ public:
 	TFunction<void()> OnLit;       // the player moved to it
 	TFunction<bool()> IsChosen;    // the one in use of its group
 	FName PressSound = FName("click");
+	// Off for a button over the match itself: a click must not leave Space, or the pad's A, pressing it again.
+	bool bTakesKeys = true;
 
-	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual bool SupportsKeyboardFocus() const override { return bTakesKeys; }
 	virtual void Tick(const FGeometry& Geo, const double Now, const float Dt) override;
 	virtual FReply OnMouseMove(const FGeometry& Geo, const FPointerEvent& Event) override;
 	virtual void OnMouseLeave(const FPointerEvent& Event) override;

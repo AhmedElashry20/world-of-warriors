@@ -86,6 +86,8 @@ public:
 	// Made into words only when the number is a new one.
 	void SetNumber(int64 N);
 	void SetClock(float Seconds);
+	// The table's words for `Key`, looked up only when it (or the language) is another one.
+	void SetKey(const TCHAR* Key);
 	void SetSize(float InSize);
 	void Clear() { Set(FText::GetEmpty()); }
 	bool IsEmpty() const { return Shown.IsEmpty(); }
@@ -96,6 +98,7 @@ public:
 private:
 	FText Text;
 	FString Shown;
+	FString Key;
 	int64 Held = MIN_int64;
 	uint8 HeldAs = 0;
 	float Size;
@@ -126,6 +129,13 @@ struct WORLDOFWARRIORS_API FWowPen
 	float Lead() const { return bRtl ? 1.f : 0.f; }
 	// A part of a picture, its corners in shares of it.
 	void Part(const FSlateBrush* Brush, FVector2f At, FVector2f Extent, FBox2f Uv, const FLinearColor& C, int32 Up = 0) const;
+	// A picture `Side` wide with its middle there, seen in a mirror when `bMirror` (a gun pointing the way
+	// the words are read).
+	void Mirrored(FName Picture, FVector2f Middle, float Side, bool bMirror, const FLinearColor& C, int32 Up = 1, bool bShade = false) const;
+	// A round piece of a picture: `UvMiddle` in its middle, `UvRadius` (in shares of it) at its rim, turned
+	// so that what lies `Heading` degrees clockwise of the picture's top is up.
+	void Disc(const FSlateBrush* Brush, FVector2f Middle, float Radius, FVector2f UvMiddle, float UvRadius, float Heading, const FLinearColor& C, int32 Up = 0) const;
+	void Ring(FVector2f Middle, float Radius, const FLinearColor& C, float Thickness, float From = 0.f, float To = 360.f, int32 Up = 0) const;
 
 	const FGeometry& Geo;
 	FSlateWindowElementList& Out;

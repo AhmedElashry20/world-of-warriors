@@ -2022,6 +2022,7 @@ ui.act.aim,Aim
 ui.act.reload,Reload
 ui.act.primary,Long gun
 ui.act.pistol,Pistol
+ui.act.next_gun,Next weapon
 ui.act.grenade,Grenade
 ui.act.kind,Change the grenade
 ui.act.melee,Strike
@@ -2110,3 +2111,35 @@ ui.key.SpaceBar,Space
 ui.key.LeftShift,Shift
 ui.key.LeftControl,Ctrl
 ui.key.LeftAlt,Alt
+ui.bot.0,Saqr
+ui.bot.1,Laith
+ui.bot.2,Fahd
+ui.bot.3,Nimr
+ui.bot.4,Theeb
+ui.bot.5,Asif
+ui.bot.6,Raad
+ui.bot.7,Saif
+ui.bot.8,Hamza
+ui.bot.9,Tariq
+ui.bot.10,Basil
+ui.bot.11,Ghazi
+ui.bot.12,Jassar
+ui.bot.13,Miqdam
+ui.bot.14,Nawaf
+ui.bot.15,Barq
+ui.hud.starts_in,The match starts in
+ui.hud.goal_dom,Hold the flags
+ui.hud.goal_hp,Hold the zone
+ui.hud.goal_tdm,Bring down the enemy
+ui.hud.goal_op,The last team standing wins
+ui.hud.zone_wait,The circle closes in
+ui.hud.zone_closing,The circle is closing
+ui.hud.jump,Jump from the plane
+ui.hud.chute,Open the parachute
+ui.hud.breath_hint,Stand still and hold to steady
+ui.hud.breath_hold,Holding your breath
+ui.hud.breath_gasp,Out of breath
+ui.hud.out_of_round,Your side fights on
+ui.board.ours,Your team
+ui.board.theirs,The enemy
+ui.sheet.raise,Raise an attribute

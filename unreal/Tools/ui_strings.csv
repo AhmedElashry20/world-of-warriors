@@ -184,6 +184,7 @@ ui.act.aim,Aim,التصويب
 ui.act.reload,Reload,التلقيم
 ui.act.primary,Long gun,السلاح الأساسي
 ui.act.pistol,Pistol,المسدس
+ui.act.next_gun,Next weapon,السلاح التالي
 ui.act.grenade,Grenade,القنبلة
 ui.act.kind,Change the grenade,تبديل نوع القنبلة
 ui.act.melee,Strike,الضرب باليد
@@ -272,3 +273,35 @@ ui.key.SpaceBar,Space,مسافة
 ui.key.LeftShift,Shift,Shift
 ui.key.LeftControl,Ctrl,Ctrl
 ui.key.LeftAlt,Alt,Alt
+ui.bot.0,Saqr,صقر
+ui.bot.1,Laith,ليث
+ui.bot.2,Fahd,فهد
+ui.bot.3,Nimr,نمر
+ui.bot.4,Theeb,ذيب
+ui.bot.5,Asif,عاصف
+ui.bot.6,Raad,راعد
+ui.bot.7,Saif,سيف
+ui.bot.8,Hamza,حمزة
+ui.bot.9,Tariq,طارق
+ui.bot.10,Basil,باسل
+ui.bot.11,Ghazi,غازي
+ui.bot.12,Jassar,جسّار
+ui.bot.13,Miqdam,مقدام
+ui.bot.14,Nawaf,نواف
+ui.bot.15,Barq,برق
+ui.hud.starts_in,The match starts in,تبدأ المباراة بعد
+ui.hud.goal_dom,Hold the flags,احتفظ بالأعلام
+ui.hud.goal_hp,Hold the zone,احتفظ بالمنطقة
+ui.hud.goal_tdm,Bring down the enemy,أسقط الأعداء
+ui.hud.goal_op,The last team standing wins,آخر فريق باقٍ يفوز
+ui.hud.zone_wait,The circle closes in,تضيق الدائرة بعد
+ui.hud.zone_closing,The circle is closing,الدائرة تضيق
+ui.hud.jump,Jump from the plane,اقفز من الطائرة
+ui.hud.chute,Open the parachute,افتح المظلة
+ui.hud.breath_hint,Stand still and hold to steady,اثبت مكانك واضغط باستمرار للتثبيت
+ui.hud.breath_hold,Holding your breath,تحبس نفسك
+ui.hud.breath_gasp,Out of breath,انقطع نفسك
+ui.hud.out_of_round,Your side fights on,فريقك ما زال يقاتل
+ui.board.ours,Your team,فريقك
+ui.board.theirs,The enemy,العدو
+ui.sheet.raise,Raise an attribute,رفع سمة

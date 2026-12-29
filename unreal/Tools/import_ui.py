@@ -2,13 +2,14 @@
 the game draws its menus with (/Game/UI/WowUiSet, UI/WowUiSet.h). Run Tools/draw_ui.py first (it makes
 unreal/Import/Ui), then this inside the editor:
 
-    sh Tools/... UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script=Tools/import_ui.py
+    UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script=Tools/import_ui.py
 
 - unreal/Import/Ui/{Icons,Guns,Shapes,Maps}: made by draw_ui.py (the owner's icons and our own shapes).
 - assets/ui/art: the owner's pictures of the modes, the city and the name.
 - assets/ui/items: the owner's pictures of the things carried.
 - assets/fonts: IBM Plex Sans Arabic (SIL OFL 1.1), DejaVu Sans for signs.
-- assets/audio/ui: Kenney's Interface Sounds (CC0); assets/audio/music: the lobby's (CC0, docs/ASSETS.md).
+- assets/audio/ui: Kenney's Interface Sounds (CC0); assets/audio/world/call_*: our own (made by
+  tools/audio/make_match_calls.py); assets/audio/music: the lobby's (CC0, docs/ASSETS.md).
 
 Running it again replaces what is there. Nothing is downloaded.
 """
@@ -130,7 +131,8 @@ def sound_classes() -> tuple[dict[str, unreal.SoundClass], unreal.SoundMix]:
 
 
 def sounds(classes) -> tuple[dict[str, unreal.SoundWave], list[unreal.SoundWave]]:
-    ui = bring([(ROOT / "assets" / "audio" / "ui" / f"{n}.ogg", "Sounds", n) for n in ("click", "confirm", "back", "toggle")])
+    ui = bring([(ROOT / "assets" / "audio" / "ui" / f"{n}.ogg", "Sounds", n) for n in ("click", "confirm", "back", "toggle")]
+        + [(ROOT / "assets" / "audio" / "world" / f"{n}.wav", "Sounds", n) for n in ("call_good", "call_bad", "call_big", "call_tick")])
     music = bring([(ROOT / "assets" / "audio" / "music" / f"{n}.mp3", "Music", n) for n in MUSIC])
     for wave in ui.values():
         wave.set_editor_property("sound_class_object", classes["Interface"])

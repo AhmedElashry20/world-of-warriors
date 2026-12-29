@@ -249,6 +249,29 @@ def drawn() -> dict[str, Canvas]:
 
     # ---- stances ----
     person(new("stand"), 31, 62, 1.0)
+
+    # ---- the body's needs, and the air ----
+    c = new("need_food")                                                   # a leg of meat, its bone
+    c.ellipse(25, 24, 20, 14.6, -42).line([(33, 33), (49, 50)], 7).disc(53, 49, 5.6).disc(48, 54, 5.6)
+    c.arc(25, 24, 8.6, 172, 262, 3.2, on=False)
+    c = new("need_water")                                                  # a drop with its light
+    c.disc(32, 40, 18).poly([(32, 5), (47.6, 31), (16.4, 31)]).arc(32, 40, 11, 98, 168, 4, on=False)
+    c = new("need_rest")                                                   # a bed
+    c.rect(5, 14, 6, 40, 3).rect(53, 32, 6, 22, 3).rect(8, 38, 48, 8, 2).disc(20, 29, 6.4)
+    c.poly([(29, 35), (29, 25), (48, 25), (54, 30), (54, 35)])
+    c = new("need_flask")
+    c.rect(26, 5, 12, 8, 2).rect(28, 11, 8, 6).rect(15, 16, 34, 43, 11).rect(20, 33, 24, 4, 2, on=False)
+    c.arc(49, 28, 9, -80, 80, 3.4)
+    c = new("wind")
+    for y, x0, x1, r in ((21, 10, 35, 7), (34, 4, 50, 7.4), (45, 14, 31, 7)):
+        c.line([(x0, y), (x1, y)], 4.6)
+        if y == 45:
+            c.arc(x1, y + r, r, -90, 110, 4.6)
+        else:
+            c.arc(x1, y - r, r, -110, 90, 4.6)
+    c = new("storm")                                                       # a dust devil
+    for i, (w, x) in enumerate(((50, 32), (40, 34), (30, 31), (20, 34), (11, 32))):
+        c.rect(x - w / 2, 8 + i * 10.4, w, 6, 3)
     return out
 
 

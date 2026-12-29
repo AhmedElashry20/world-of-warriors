@@ -76,9 +76,14 @@ namespace
 	}
 
 	// Actions of a window of its own share keys with the fight on purpose.
-	std::string PlaceOf(const FString& Action)
+	// (Up on the d-pad is the map in a match and a meal in Life mode's world.)
+	std::string PlaceOf(const FString& Action, const FKey& Default)
 	{
-		return Action.StartsWith(TEXT("Sheet")) && Action != TEXT("Sheet") ? "sheet" : "";
+		if (Action == TEXT("Map") && Default.IsGamepadKey())
+		{
+			return "match";
+		}
+		return Action.StartsWith(TEXT("Sheet")) && Action != TEXT("Sheet") && Action != TEXT("SheetOnly") ? "sheet" : "";
 	}
 }
 
@@ -447,7 +452,7 @@ void UWowUiSubsystem::TakeKeys(UInputMappingContext* InContext)
 			continue;
 		}
 		const FString Action = M.Action->GetName();
-		Slots.push_back({TCHAR_TO_UTF8(*Action), TCHAR_TO_UTF8(*M.Key.GetFName().ToString()), PlaceOf(Action)});
+		Slots.push_back({TCHAR_TO_UTF8(*Action), TCHAR_TO_UTF8(*M.Key.GetFName().ToString()), PlaceOf(Action, M.Key)});
 		SlotOfMapping.Add(UTF8_TO_TCHAR(Slots.back().Id().c_str()));
 	}
 	Bound = Wow::Keys::Bindings(std::move(Slots));

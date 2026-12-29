@@ -8095,6 +8095,10 @@ msgctxt "WowStrings,ui.act.pistol"
 msgid "Pistol"
 msgstr "المسدس"
 
+msgctxt "WowStrings,ui.act.next_gun"
+msgid "Next weapon"
+msgstr "السلاح التالي"
+
 msgctxt "WowStrings,ui.act.grenade"
 msgid "Grenade"
 msgstr "القنبلة"
@@ -8446,3 +8450,131 @@ msgstr "Ctrl"
 msgctxt "WowStrings,ui.key.LeftAlt"
 msgid "Alt"
 msgstr "Alt"
+
+msgctxt "WowStrings,ui.bot.0"
+msgid "Saqr"
+msgstr "صقر"
+
+msgctxt "WowStrings,ui.bot.1"
+msgid "Laith"
+msgstr "ليث"
+
+msgctxt "WowStrings,ui.bot.2"
+msgid "Fahd"
+msgstr "فهد"
+
+msgctxt "WowStrings,ui.bot.3"
+msgid "Nimr"
+msgstr "نمر"
+
+msgctxt "WowStrings,ui.bot.4"
+msgid "Theeb"
+msgstr "ذيب"
+
+msgctxt "WowStrings,ui.bot.5"
+msgid "Asif"
+msgstr "عاصف"
+
+msgctxt "WowStrings,ui.bot.6"
+msgid "Raad"
+msgstr "راعد"
+
+msgctxt "WowStrings,ui.bot.7"
+msgid "Saif"
+msgstr "سيف"
+
+msgctxt "WowStrings,ui.bot.8"
+msgid "Hamza"
+msgstr "حمزة"
+
+msgctxt "WowStrings,ui.bot.9"
+msgid "Tariq"
+msgstr "طارق"
+
+msgctxt "WowStrings,ui.bot.10"
+msgid "Basil"
+msgstr "باسل"
+
+msgctxt "WowStrings,ui.bot.11"
+msgid "Ghazi"
+msgstr "غازي"
+
+msgctxt "WowStrings,ui.bot.12"
+msgid "Jassar"
+msgstr "جسّار"
+
+msgctxt "WowStrings,ui.bot.13"
+msgid "Miqdam"
+msgstr "مقدام"
+
+msgctxt "WowStrings,ui.bot.14"
+msgid "Nawaf"
+msgstr "نواف"
+
+msgctxt "WowStrings,ui.bot.15"
+msgid "Barq"
+msgstr "برق"
+
+msgctxt "WowStrings,ui.hud.starts_in"
+msgid "The match starts in"
+msgstr "تبدأ المباراة بعد"
+
+msgctxt "WowStrings,ui.hud.goal_dom"
+msgid "Hold the flags"
+msgstr "احتفظ بالأعلام"
+
+msgctxt "WowStrings,ui.hud.goal_hp"
+msgid "Hold the zone"
+msgstr "احتفظ بالمنطقة"
+
+msgctxt "WowStrings,ui.hud.goal_tdm"
+msgid "Bring down the enemy"
+msgstr "أسقط الأعداء"
+
+msgctxt "WowStrings,ui.hud.goal_op"
+msgid "The last team standing wins"
+msgstr "آخر فريق باقٍ يفوز"
+
+msgctxt "WowStrings,ui.hud.zone_wait"
+msgid "The circle closes in"
+msgstr "تضيق الدائرة بعد"
+
+msgctxt "WowStrings,ui.hud.zone_closing"
+msgid "The circle is closing"
+msgstr "الدائرة تضيق"
+
+msgctxt "WowStrings,ui.hud.jump"
+msgid "Jump from the plane"
+msgstr "اقفز من الطائرة"
+
+msgctxt "WowStrings,ui.hud.chute"
+msgid "Open the parachute"
+msgstr "افتح المظلة"
+
+msgctxt "WowStrings,ui.hud.breath_hint"
+msgid "Stand still and hold to steady"
+msgstr "اثبت مكانك واضغط باستمرار للتثبيت"
+
+msgctxt "WowStrings,ui.hud.breath_hold"
+msgid "Holding your breath"
+msgstr "تحبس نفسك"
+
+msgctxt "WowStrings,ui.hud.breath_gasp"
+msgid "Out of breath"
+msgstr "انقطع نفسك"
+
+msgctxt "WowStrings,ui.hud.out_of_round"
+msgid "Your side fights on"
+msgstr "فريقك ما زال يقاتل"
+
+msgctxt "WowStrings,ui.board.ours"
+msgid "Your team"
+msgstr "فريقك"
+
+msgctxt "WowStrings,ui.board.theirs"
+msgid "The enemy"
+msgstr "العدو"
+
+msgctxt "WowStrings,ui.sheet.raise"
+msgid "Raise an attribute"
+msgstr "رفع سمة"

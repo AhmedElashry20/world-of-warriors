@@ -74,7 +74,7 @@ void SWowItem::Tick(const FGeometry&, const double, const float Dt)
 		bFirstTick = false;
 		On = bChosen ? 1.f : 0.f;
 	}
-	Lit = Ease(Lit, HasAnyUserFocus().IsSet() ? 1.f : 0.f, Dt, 0.14f);
+	Lit = Ease(Lit, (bTakesKeys ? HasAnyUserFocus().IsSet() : IsHovered() && IsActive()) ? 1.f : 0.f, Dt, 0.14f);
 	Held = Ease(Held, bDown ? 1.f : 0.f, Dt, 0.07f);
 	On = Ease(On, bChosen ? 1.f : 0.f, Dt, 0.16f);
 	if (Lit > 0.f || Held > 0.f || On > 0.f)
@@ -87,7 +87,7 @@ FReply SWowItem::OnMouseMove(const FGeometry&, const FPointerEvent& Event)
 {
 	// (Only a hand that moves the mouse chooses: a list scrolling under a mouse at rest does not. And the
 	// words being typed keep the keyboard.)
-	if (!HasAnyUserFocus().IsSet() && !Event.GetCursorDelta().IsNearlyZero() && IsActive())
+	if (bTakesKeys && !HasAnyUserFocus().IsSet() && !Event.GetCursorDelta().IsNearlyZero() && IsActive())
 	{
 		const TSharedPtr<SWidget> Now = FSlateApplication::Get().GetKeyboardFocusedWidget();
 		if (!Now || Now->GetType() != FName("SEditableText"))
@@ -111,7 +111,8 @@ FReply SWowItem::OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event)
 		return FReply::Unhandled();
 	}
 	bDown = true;
-	return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse).CaptureMouse(AsShared());
+	const FReply Mine = FReply::Handled().CaptureMouse(AsShared());
+	return bTakesKeys ? FReply(Mine).SetUserFocus(AsShared(), EFocusCause::Mouse) : Mine;
 }
 
 FReply SWowItem::OnMouseButtonUp(const FGeometry& Geo, const FPointerEvent& Event)

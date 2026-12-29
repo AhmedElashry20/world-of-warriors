@@ -213,6 +213,7 @@ const FSlateBrush* Frame(float Radius, float Thickness, const FLinearColor& Colo
 void FWowLabel::Set(const FText& T)
 {
 	Held = MIN_int64;
+	Key.Reset();
 	if (T.IdenticalTo(Text) && Revision == FTextLocalizationManager::Get().GetTextRevision())
 	{
 		return;
@@ -245,6 +246,15 @@ void FWowLabel::SetClock(float Seconds)
 		Set(WowUi::Clock(static_cast<float>(N)));
 		Held = N;
 		HeldAs = 2;
+	}
+}
+
+void FWowLabel::SetKey(const TCHAR* InKey)
+{
+	if (Key != InKey || Revision != FTextLocalizationManager::Get().GetTextRevision())
+	{
+		Set(WowUi::Str(InKey));
+		Key = InKey;
 	}
 }
 
@@ -354,6 +364,65 @@ void FWowPen::Part(const FSlateBrush* Brush, FVector2f At, FVector2f Extent, FBo
 	FSlateBrush Piece = *Brush;
 	Piece.SetUVRegion(Uv);
 	FSlateDrawElement::MakeBox(Out, Layer + Up, Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(At)), &Piece, ESlateDrawEffect::None, WowUi::Fade(C, Alpha));
+}
+
+void FWowPen::Mirrored(FName Picture, FVector2f Middle, float Side, bool bMirror, const FLinearColor& C, int32 Up, bool bShade) const
+{
+	const FSlateBrush* B = WowUi::PictureOf(Picture);
+	const FVector2f Extent = B->ImageSize.X > 0.f ? FVector2f(Side, Side * B->ImageSize.Y / B->ImageSize.X) : FVector2f(Side, Side);
+	FBox2f Uv(FVector2f(bMirror ? 1.f : 0.f, 0.f), FVector2f(bMirror ? 0.f : 1.f, 1.f));
+	Uv.bIsValid = true;
+	if (bShade)
+	{
+		Part(B, Middle - Extent * 0.5f + FVector2f(1.f, 1.5f), Extent, Uv, FLinearColor(0.f, 0.f, 0.f, 0.6f * C.A), Up);
+	}
+	Part(B, Middle - Extent * 0.5f, Extent, Uv, C, Up);
+}
+
+void FWowPen::Disc(const FSlateBrush* Brush, FVector2f Middle, float Radius, FVector2f UvMiddle, float UvRadius, float Heading, const FLinearColor& C, int32 Up) const
+{
+	const FSlateResourceHandle Handle = Brush ? FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush) : FSlateResourceHandle();
+	if (!Handle.IsValid() || C.A * Alpha <= 0.002f)
+	{
+		return;
+	}
+	constexpr int32 Sides = 64;
+	const FSlateRenderTransform& Way = Geo.GetAccumulatedRenderTransform();
+	const FColor Tint = WowUi::Fade(C, Alpha).ToFColorSRGB();
+	const float Turn = FMath::DegreesToRadians(Heading);
+	const float Cos = FMath::Cos(Turn), Sin = FMath::Sin(Turn);
+	TArray<FSlateVertex> Verts;
+	TArray<SlateIndex> Order;
+	Verts.Reserve(Sides + 1);
+	Order.Reserve(Sides * 3);
+	const auto Put = [&](FVector2f Off) {
+		// (The picture's right is east and its foot south: forward is (sin, -cos), right (cos, sin).)
+		const FVector2f World(Cos * Off.X - Sin * Off.Y, Sin * Off.X + Cos * Off.Y);
+		const FVector2f Uv = UvMiddle + World * (UvRadius / Radius);
+		Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Way, Middle + Off, Uv, Tint));
+	};
+	Put(FVector2f::ZeroVector);
+	for (int32 I = 0; I < Sides; ++I)
+	{
+		const float A = UE_TWO_PI * I / Sides;
+		Put(FVector2f(FMath::Cos(A), FMath::Sin(A)) * Radius);
+		Order.Append({static_cast<SlateIndex>(0), static_cast<SlateIndex>(I + 1), static_cast<SlateIndex>(I + 1 == Sides ? 1 : I + 2)});
+	}
+	FSlateDrawElement::MakeCustomVerts(Out, Layer + Up, Handle, Verts, Order, nullptr, 0, 0);
+}
+
+void FWowPen::Ring(FVector2f Middle, float Radius, const FLinearColor& C, float Thickness, float From, float To, int32 Up) const
+{
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt(FMath::Abs(To - From) / 360.f * FMath::Clamp(Radius * 0.9f, 16.f, 96.f)), 2, 96);
+	TArray<FVector2f> Points;
+	Points.Reserve(Steps + 1);
+	for (int32 I = 0; I <= Steps; ++I)
+	{
+		// (Clockwise from the top.)
+		const float A = FMath::DegreesToRadians(FMath::Lerp(From, To, static_cast<float>(I) / Steps) - 90.f);
+		Points.Add(Middle + FVector2f(FMath::Cos(A), FMath::Sin(A)) * Radius);
+	}
+	Line(Points, C, Thickness, Up);
 }
 
 namespace WowKey
