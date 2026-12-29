@@ -151,11 +151,30 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 	To(PitchNow, bLying ? Math::Clamp(In.Pitch, -0.35, 0.5) : In.Pitch, 20.0);
 	To(LeanNow, In.Lean, 14.0);
 
-	// A shot's kick, a hit's jolt.
+	// What the hands do besides.
 	if (bFirst)
 	{
 		SeenShots = In.Shots;
+		SeenThrows = In.Throws;
+		SeenStrikes = In.Strikes;
 	}
+	Walk(Cocked, In.Does == 1 ? 1.0 : 0.0, 4.5);
+	Walk(Treats, In.Does == 2 ? 1.0 : 0.0, 3.0);
+	ThrowFor = In.Throws != SeenThrows ? 0.0 : ThrowFor < 0.0 || ThrowFor > ThrowTime ? -1.0 : ThrowFor + Dt;
+	if (In.Strikes != SeenStrikes)
+	{
+		StrikeFor = 0.0;
+		// (Fist after fist; with a weapon in them, the right one.)
+		StrikeSide = (In.bHandsFree || In.Kind == Hold::Bare) && StrikeSide == R ? L : R;
+	}
+	else
+	{
+		StrikeFor = StrikeFor < 0.0 || StrikeFor > StrikeTime ? -1.0 : StrikeFor + Dt;
+	}
+	SeenThrows = In.Throws;
+	SeenStrikes = In.Strikes;
+
+	// A shot's kick, a hit's jolt.
 	const uint32_t New = std::min<uint32_t>(In.Shots - SeenShots, 3);
 	SeenShots = In.Shots;
 	const double Heavy = Now.Kind == Hold::Shotgun ? 2.0 : Now.Kind == Hold::Marksman ? 1.6 : Now.Kind == Hold::Pistol ? 1.0 : 0.8;

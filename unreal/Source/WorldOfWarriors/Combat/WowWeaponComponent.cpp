@@ -187,6 +187,7 @@ void UWowWeaponComponent::Strike(double Yaw)
 	}
 	// Who is there: soldiers it may hurt, and the game animals.
 	const Wow::Vec3 Feet = S->CurrentPose().Feet;
+	++StrikesMade;
 	std::vector<Wow::Vec3> At;
 	TArray<AActor*> Who;
 	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();

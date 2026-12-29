@@ -433,6 +433,59 @@ Shape Mover::Swim() const
 	return S;
 }
 
+// ---- What a hand does off the weapon ---------------------------------------------------------
+
+double Mover::Doing(const Rig& G, int S, const Vec3& By, Place& At, double& Shut) const
+{
+	const double Out = S == L ? -1.0 : 1.0;
+	// A hand by the way its palm faces and its fingers point, at a place off the shoulders' middle.
+	const auto Laid = [&](const Vec3& Palm, const Vec3& Points, const Vec3& P)
+	{
+		const Vec3 X = Palm.Normalized() * G.HandAcross[S].X, Y = Square(Points, X, Ahead);
+		return Place{Quat::Of(X, Y, Quat::Cross(X, Y)), {By.X + P.X, std::max(By.Y + P.Y, 0.05), By.Z + P.Z}};
+	};
+	double Is = 0.0;
+	if (S == R && (Cocked > 0.0 || ThrowFor >= 0.0))
+	{
+		// Drawn back beside the head, whipped over the shoulder, and through across the body.
+		const Place Back = Laid({0.15, 0.30, -1.0}, {0.25, 1.0, 0.35}, {0.40, 0.17, 0.20});
+		const Place Over = Laid({-0.20, 0.25, -1.0}, {-0.05, 1.0, -0.10}, {0.27, 0.42, -0.06});
+		const Place Away = Laid({-0.10, -0.75, -0.70}, {-0.10, 0.45, -1.0}, {0.12, 0.27, -0.52});
+		const Place Through = Laid({-0.35, -0.70, 0.65}, {-0.45, -0.75, -0.65}, {-0.10, -0.24, -0.42});
+		At = Back;
+		Shut = 0.62;
+		Is = Smooth(Cocked);
+		if (ThrowFor >= 0.0)
+		{
+			const double T = ThrowFor;
+			At = T < 0.07 ? Back.Toward(Over, T / 0.07) : T < 0.14 ? Over.Toward(Away, (T - 0.07) / 0.07) : Away.Toward(Through, Smooth((T - 0.14) / 0.20));
+			Shut = Math::Lerp(0.62, 0.12, Smooth((T - 0.09) / 0.05));
+			Is = std::max(Is * (1.0 - Smooth((T - 0.42) / 0.36)), 1.0 - Smooth((T - 0.42) / 0.36));
+		}
+	}
+	if (S == StrikeSide && StrikeFor >= 0.0)
+	{
+		const double T = StrikeFor, Goes = Smooth(T / 0.12) * (1.0 - Smooth((T - 0.17) / 0.18));
+		const double Part = Smooth(T / 0.07) * (1.0 - Smooth((T - 0.28) / 0.16));
+		if (Part > Is)
+		{
+			At = Laid({-0.65 * Out * (1.0 - Goes), -1.0, 0.0}, {-0.10 * Out, 0.10, -1.0}, Vec3{0.15 * Out, -0.10, -0.30}.Lerp({0.02 * Out, 0.03, -0.66}, Goes));
+			Shut = 1.0;
+			Is = Part;
+		}
+	}
+	if (Treats > 0.0 && Smooth(Treats) > Is)
+	{
+		// The left forearm held out before him, the right hand winding round it.
+		const double A = Clock * 2.0 * Pi * 0.9;
+		At = S == L ? Laid({0.15, 0.80, 0.60}, {0.90, 0.10, -0.55}, {0.00, -0.33 + 0.008 * std::sin(A), -0.37})
+			: Laid({-0.35, -0.75 * std::cos(A) - 0.3, 0.65 * std::sin(A) + 0.2}, {-1.0, 0.05, -0.15}, {-0.02 + 0.02 * std::sin(A * 0.5), -0.30 + 0.055 * std::cos(A), -0.34 + 0.055 * std::sin(A)});
+		Shut = S == L ? 0.45 : 0.40;
+		Is = Smooth(Treats);
+	}
+	return Is;
+}
+
 // ---- The whole body --------------------------------------------------------------------------
 
 void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
@@ -579,6 +632,22 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 	Now_.Hip.P += Vec3{0.115 * Leans, -0.015 * std::fabs(Leans), 0.0};
 	Now_.Hip.Q = Rolled(7 * Deg * Leans) * Now_.Hip.Q;
 	Now_.Chest = Rolled(21 * Deg * Leans) * Now_.Chest;
+	if (Cocked > 0.0 || ThrowFor >= 0.0)
+	{
+		// The shoulders are wound up for a throw and turned through with it.
+		const double Goes = ThrowFor < 0.0 ? 0.0 : Smooth(ThrowFor / 0.20), Over = ThrowFor < 0.0 ? 0.0 : Smooth((ThrowFor - 0.36) / 0.40);
+		const double Wound = std::max(Smooth(Cocked), ThrowFor < 0.0 ? 0.0 : 1.0) * (1.0 - Over);
+		Now_.Chest = Yawed(Math::Lerp(-27.0, 24.0, Goes) * Deg * Wound) * Pitched(Math::Lerp(7.0, -15.0, Goes) * Deg * Wound * Stood) * Now_.Chest;
+		Now_.Hip.Q = Yawed(Math::Lerp(-9.0, 9.0, Goes) * Deg * Wound * Stood) * Now_.Hip.Q;
+		Now_.Hip.P.Z += Math::Lerp(0.04, -0.07, Goes) * Wound * Stood;
+	}
+	if (StrikeFor >= 0.0)
+	{
+		const double Goes = Smooth(StrikeFor / 0.12) * (1.0 - Smooth((StrikeFor - 0.17) / 0.25)) * (StrikeSide == R ? 1.0 : -1.0);
+		Now_.Chest = Yawed(26 * Deg * Goes) * Pitched(-7 * Deg * std::fabs(Goes)) * Now_.Chest;
+		Now_.Hip.P.Z -= 0.06 * std::fabs(Goes) * Stood;
+	}
+	Now_.Chest = Pitched(-9 * Deg * Smooth(Treats) * Stood) * Now_.Chest;
 	const double Breath = std::sin(Clock * 1.55);
 	Now_.Chest = Pitched(0.007 * Breath * (1.0 - Go * 0.5)) * Now_.Chest;
 	Now_.Chest = Vector(Jolt.At) * Now_.Chest;
@@ -671,7 +740,7 @@ void Mover::Arms(Work& W, double HandDown)
 	const double Glance = std::sin(Clock * 0.43) * std::sin(Clock * 0.29 + 1.0);
 	const double Easy = (1.0 - Up) * Stood * (1.0 - Go);
 	const double Loaded = Smooth(Loads);
-	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03 - 0.20 * Loaded), 1.0);
+	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03 - 0.20 * Loaded - 0.52 * Smooth(Treats)), 1.0);
 	if (bBare)
 	{
 		const double Down = std::max(Lying, HandDown);
@@ -724,6 +793,19 @@ void Mover::Arms(Work& W, double HandDown)
 				for (int F = 1; F < 5; ++F)
 				{
 					W.Curl(S, F, 10 * Deg, 14 * Deg, 10 * Deg);
+				}
+			}
+		}
+		for (int S = 0; S < 2; ++S)
+		{
+			Place At;
+			double Shut = 0.0;
+			if (const double Is = Doing(G, S, Shoulders, At, Shut); Is > 0.0)
+			{
+				W.ReachArm(S, W.In[I(G.Hand[S])].Toward(At, Is), {S == L ? -0.7 : 0.7, -0.8, 0.35});
+				for (int F = 1; F < 5; ++F)
+				{
+					W.Curl(S, F, 78 * Deg * Shut * Is, 98 * Deg * Shut * Is, 60 * Deg * Shut * Is);
 				}
 			}
 		}
@@ -803,6 +885,21 @@ void Mover::Arms(Work& W, double HandDown)
 		Gun_ = Gun_.Toward(Off, HandDown * 0.9);
 	}
 
+	Place Doings[2];
+	double Closed[2] = {0.0, 0.0};
+	const double Busy[2] = {Doing(G, L, Shoulders, Doings[L], Closed[L]), Doing(G, R, Shoulders, Doings[R], Closed[R])};
+	if (const double Freed = std::max(Busy[R], Busy[L]); Freed > 0.0)
+	{
+		// The weapon is left to the other hand, low across him; or, both hands busy, to its sling.
+		const Quat Q = Yawed(74 * Deg) * Pitched(-20 * Deg) * Rolled(-12 * Deg), Q2 = Yawed(66 * Deg) * Pitched(-52 * Deg) * Rolled(-16 * Deg);
+		const Place Kept{Q, Shoulders + Vec3{-0.20, -0.31, -0.33} - Q.Turn(Held_.Left.At * Size)};
+		// (A pistol goes to its holster, at the right hip.)
+		const Quat Belt = W.Turned(G.Hip), Q3 = Belt * Pitched(-84 * Deg);
+		const Place Slung = Now.Kind == Hold::Pistol ? Place{Q3, W.P(G.Hip) + Belt.Turn({0.20, 0.03, 0.0}) - Q3.Turn(Held_.Right.At * Size)}
+			: Place{Q2, Shoulders + Vec3{-0.02, -0.40, -0.25} - Q2.Turn((Butt + Held_.Muzzle * Size) * 0.5)};
+		Gun_ = Gun_.Toward(Kept.Toward(Slung, Freed > 0.0 ? Busy[L] / Freed : 0.0), Freed);
+	}
+
 	if (Loaded > 0.0)
 	{
 		// Reloading: the muzzle up a little and the well turned to the left hand, the butt where it was.
@@ -871,6 +968,10 @@ void Mover::Arms(Work& W, double HandDown)
 		{
 			for (int S = 0; S < 2; ++S)
 			{
+				if (Busy[S] > 0.5)
+				{
+					continue;
+				}
 				const double Long = (G.ArmLong[S] + G.ForeLong[S]) * 0.97;
 				const Vec3 D = W.HandOn(S, Gun_, S == L ? Held_.Left : Held_.Right, Size).P - W.P(G.Arm[S]);
 				const double On = D.Dot(Along);
@@ -919,6 +1020,7 @@ void Mover::Arms(Work& W, double HandDown)
 	}
 	for (int S = 0; S < 2; ++S)
 	{
+		Hands[S] = Hands[S].Toward(Doings[S], Busy[S]);
 		const Vec3 From = W.P(G.Arm[S]);
 		const Vec3 D = Hands[S].P - From;
 		const double Long = G.ArmLong[S] + G.ForeLong[S];
@@ -938,6 +1040,11 @@ void Mover::Arms(Work& W, double HandDown)
 		const double A = std::sin(Step);
 		Pole[L] = Pole[L].Lerp(Vec3{-0.55, -1.0, 0.1}.Lerp({-0.75, -0.75, 0.15 + 0.5 * A}, Go), Lying);
 		Pole[R] = Pole[R].Lerp(Vec3{0.60, -1.0, 0.1}.Lerp({0.75, -0.75, 0.15 - 0.5 * A}, Go), Lying);
+	}
+	if (Cocked > 0.0 || ThrowFor >= 0.0)
+	{
+		// (The throwing elbow is out at the side and high.)
+		Pole[R] = Pole[R].Lerp({1.0, -0.25, ThrowFor > 0.10 ? -0.10 : 0.30}, Busy[R]);
 	}
 	for (int S = 0; S < 2; ++S)
 	{
@@ -961,6 +1068,13 @@ void Mover::Arms(Work& W, double HandDown)
 		else
 		{
 			W.Thumb(S, {0.35, 0.25, 0.90}, {0.72, 0.25, 0.65}, {0.85, 0.35, 0.40});
+		}
+	}
+	for (int S = 0; S < 2; ++S)
+	{
+		for (int F = 1; F < 5 && Busy[S] > 0.5; ++F)
+		{
+			W.Curl(S, F, 78 * Deg * Closed[S], 98 * Deg * Closed[S], 60 * Deg * Closed[S]);
 		}
 	}
 	if (HandDown > 0.5)

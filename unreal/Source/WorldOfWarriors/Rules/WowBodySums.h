@@ -9,6 +9,8 @@ namespace Wow::Body::Sums
 {
 
 constexpr double Pi = Math::Pi;
+// How long a throw is, and a blow, to where the hand is back, seconds.
+constexpr double ThrowTime = 0.80, StrikeTime = 0.45;
 constexpr double Deg = Pi / 180.0;
 inline const Vec3 Top{0.0, 1.0, 0.0};
 inline const Vec3 Ahead{0.0, 0.0, -1.0};

@@ -41,6 +41,8 @@ public:
 	bool FallDown();
 	// Something to be ready for (a shot near by, a hit): the weapon comes up and stays up a while.
 	void Alert();
+	// He stands at ease whatever happens near him (the menu's soldier).
+	bool bAtEase = false;
 
 private:
 	AWowCharacter* Soldier() const;
@@ -91,6 +93,10 @@ private:
 	TMap<const UAnimSequence*, float> AirWeights;
 	uint32 Shots = 0;
 	uint32 SeenOwnShots = 0;
+	// What his hands did last (AWowCharacter::SeenHands), and the throws and blows counted from it.
+	uint8 HandsWere = 0;
+	uint32 Throws = 0;
+	uint32 Strikes = 0;
 	double AlertAt = -100.0;
 	FVector WasAt = FVector::ZeroVector;
 	bool bSeenBefore = false;

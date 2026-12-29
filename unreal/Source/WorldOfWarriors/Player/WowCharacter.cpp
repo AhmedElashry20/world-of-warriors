@@ -69,6 +69,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, Lean, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepAds, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(AWowCharacter, RepHands, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
 	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
@@ -101,6 +102,21 @@ FVector AWowCharacter::EyeLocation() const
 float AWowCharacter::SeenAds() const
 {
 	return !HasAuthority() && !IsLocallyControlled() ? RepAds / 252.f : (Weapon ? Weapon->AdsAmount() : 0.f);
+}
+
+uint8 AWowCharacter::SeenHands() const
+{
+	if (!HasAuthority() && !IsLocallyControlled())
+	{
+		return RepHands;
+	}
+	const Wow::Loadout* Kit = Weapon ? Weapon->GetLoadout() : nullptr;
+	if (!Kit)
+	{
+		return HandsIdle;
+	}
+	const uint8 Do = Kit->ThrowLeft > 0.0 ? HandsThrew : Kit->Cook > 0.0 ? HandsCook : Kit->HealLeft > 0.0 ? HandsTreat : HandsIdle;
+	return static_cast<uint8>(Do | (Weapon->GetStrikes() << 2));
 }
 
 Wow::Pose AWowCharacter::CurrentPose() const
@@ -237,6 +253,7 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	RepStance = static_cast<uint8>(Stance());
 	// (In steps of a quarter: enough to draw by, and sent seldom.)
 	RepAds = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(SeenAds(), 0.f, 1.f) * 4.f) * 63);
+	RepHands = SeenHands();
 	// The goggles come off when they are no longer carried (sold, dropped) or the body dies.
 	if (bNightVision && (bDead || !Vitals || !Wow::NightVision::Owns(Vitals->GetSheet())))
 	{

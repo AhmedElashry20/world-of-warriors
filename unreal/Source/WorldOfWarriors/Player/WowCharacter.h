@@ -87,6 +87,9 @@ public:
 	FVector EyeLocation() const;
 	// How far the sights are to the eye (0 .. 1), as any machine sees it.
 	float SeenAds() const;
+	// What the hands do besides, as any machine sees it: one of these, and above it the blows struck (6 bits).
+	enum EHandsDo : uint8 { HandsIdle, HandsCook, HandsTreat, HandsThrew };
+	uint8 SeenHands() const;
 
 	// Lag compensation (server): where this character was at a past tick.
 	const Wow::PoseHistory& History() const { return PoseLog; }
@@ -146,6 +149,9 @@ protected:
 	// The aimed weapon, for the other machines (0 .. 255: SeenAds).
 	UPROPERTY(Replicated)
 	uint8 RepAds = 0;
+	// ... and what the hands do (SeenHands).
+	UPROPERTY(Replicated)
+	uint8 RepHands = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;

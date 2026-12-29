@@ -139,6 +139,8 @@ struct Order
 	int Over = 0;
 	double OverShare = 0.0;
 	bool bSwims = false;    // in water too deep to stand in
+	int Does = 0;           // with his hands: 1 a grenade held ready, 2 treats a wound
+	uint32_t Throws = 0, Strikes = 0;   // grenades thrown and blows struck so far
 	bool bGone = false;     // seen for the first time, or moved at a stroke: take the pose at once
 	// The ground under each foot (left, right): how high over `Feet`, and the way it faces.
 	double Floor[2] = {0.0, 0.0};
@@ -214,6 +216,9 @@ private:
 	// The left hand through a reload, and the magazine with it.
 	Place Loading(const Work& W, const Gun& Of, const Place& At, const Place& Belt, double& Open);
 	void Fit(const Rig& G);
+	// What a hand does off the weapon (a throw, a blow, a dressing): where it is then, how far closed,
+	// and how much of that it is in (0 .. 1). `By`: the shoulders' middle.
+	double Doing(const Rig& G, int S, const Vec3& By, Place& At, double& Shut) const;
 
 	Order Now;
 	double Dt_ = 0.0;
@@ -229,6 +234,9 @@ private:
 	double PitchNow = 0.0, LeanNow = 0.0;
 	int OverKind = 0;         // what he last went over, how far, and how much of that pose he is in
 	double OverAt = 0.0, OverNow = 0.0;
+	double Cocked = 0.0, ThrowFor = -1.0, StrikeFor = -1.0, Treats = 0.0;
+	int StrikeSide = R;
+	uint32_t SeenThrows = 0, SeenStrikes = 0;
 	double Swims = 0.0, Stroke = 0.0;   // how much he swims, and the strokes gone
 	double Twist = 0.0;       // the hips' yaw off the way he faces
 	double Drop[2] = {0.0, 0.0}, HipDrop = 0.0;
