@@ -25,11 +25,10 @@ if [ "$STEP" != cook ]; then
 	[ "$STEP" = build ] && exit 0
 fi
 
-if [ -n "$MAPS" ]; then
-	set -- "-map=$(echo "$MAPS" | tr ' ' '+')"
-else
-	set -- "-allmaps"
-fi
+# (UAT's own -allmaps does not reach the cook: only the start map came out. Every map is named.)
+[ -n "$MAPS" ] || MAPS=$(cd "$ROOT/Content/Maps" && ls *.umap | sed 's/\.umap$//' | tr '\n' ' ')
+MAPS=$(echo $MAPS)
+set -- "-map=$(echo "$MAPS" | tr ' ' '+')"
 echo "Cooking and packing ($*)"
 START=$(date +%s)
 # (A Mac set to the Hijri calendar: Unreal's packer writes a file's date from before 1900, which that
