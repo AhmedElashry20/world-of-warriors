@@ -52,6 +52,7 @@ AWowStoryGameMode::AWowStoryGameMode()
 	TimeLimit = 1.0e9f;
 	bBots = false;
 	bChooseWeapons = false;  // (the mission issues them)
+	bSquadPlay = false;
 	Warmup = 0.5f;  // (the briefing is the client's: play starts at once)
 }
 
@@ -66,6 +67,7 @@ void AWowStoryGameMode::InitGameState()
 
 void AWowStoryGameMode::StartPlay()
 {
+	GetGameState<AWowGameState>()->OnRep_World();
 	// The places before anyone is placed (the first body goes to the start).
 	FindPlaces();
 	Super::StartPlay();

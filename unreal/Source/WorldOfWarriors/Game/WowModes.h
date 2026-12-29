@@ -2,12 +2,10 @@
 //   AWowCombatOpGameMode: PUBG's combat operation: everyone drops from a plane (free fall, then
 //     a parachute), starts with a pistol, loots the houses; a shrinking circle hurts outside, no
 //     coming back, the last team standing wins.
-//   AWowDominationGameMode: Call of Duty's Domination: three flags, held flags earn the points.
 //   AWowLifeGameMode: Life mode's world: hunger, thirst and fatigue on, campfires, wells, palms;
 //     a death evacuates the body to base (a start tagged "Base"), costs 20% of the money (through
 //     the backend, once per death), and keeps the gear.
-//   AWowHardpointGameMode: Call of Duty's Hardpoint: one zone that moves every minute; a team
-//     alone in it earns a point a second.
+// Domination, Hardpoint, the war and free for all are in WowFieldModes.h, training in WowDrillMode.h.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -99,50 +97,6 @@ private:
 	double AboardFor = 0.0;
 	double AreaGround = 0.0;
 	static constexpr double BoardingTime = 24.0;
-};
-
-UCLASS()
-class WORLDOFWARRIORS_API AWowDominationGameMode : public AWowGameMode
-{
-	GENERATED_BODY()
-
-public:
-	AWowDominationGameMode();
-
-	UPROPERTY(EditAnywhere, Category = "Wow")
-	FBox2D FightArea = FBox2D(FVector2D(-9000.0, -6000.0), FVector2D(9000.0, 6000.0));
-
-protected:
-	virtual void OnPlayStarted() override;
-	virtual void TickPlay(float DeltaSeconds) override;
-	virtual void SyncModeState() override;
-	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
-
-private:
-	TUniquePtr<Wow::Domination> Flags;
-	double FloorZ = 0.0;
-};
-
-UCLASS()
-class WORLDOFWARRIORS_API AWowHardpointGameMode : public AWowGameMode
-{
-	GENERATED_BODY()
-
-public:
-	AWowHardpointGameMode();
-
-	UPROPERTY(EditAnywhere, Category = "Wow")
-	FBox2D FightArea = FBox2D(FVector2D(-9000.0, -6000.0), FVector2D(9000.0, 6000.0));
-
-protected:
-	virtual void OnPlayStarted() override;
-	virtual void TickPlay(float DeltaSeconds) override;
-	virtual void SyncModeState() override;
-	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
-
-private:
-	TUniquePtr<Wow::Hardpoint> Zone;
-	double FloorZ = 0.0;
 };
 
 UCLASS()

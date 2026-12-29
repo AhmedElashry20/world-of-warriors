@@ -545,6 +545,14 @@ void AWowPlayerController::ClientDied_Implementation(AWowCharacter* By, FName Wi
 	DeathView->Died(GetPawn<AWowCharacter>(), By, With, bHead);
 }
 
+void AWowPlayerController::ClientSquadRadio_Implementation(const FWowRadioCall& Call)
+{
+	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
+	{
+		GS->OnRadio.Broadcast(Call);
+	}
+}
+
 void AWowPlayerController::ClientRadio_Implementation(FName Who, FName Say)
 {
 	const FName Table(TEXT("WowStrings"));

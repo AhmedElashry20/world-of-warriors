@@ -6,6 +6,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Game/WowBackendSubsystem.h"
+#include "Game/WowRadio.h"
 #include "Rules/WowWeather.h"
 
 #include "WowGameState.generated.h"
@@ -34,6 +35,13 @@ struct FWowFlagState
 	// -1 (team 0) .. +1 (team 1).
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	float Progress = 0.f;
+
+	// The place's real name (AWowStrongpoint), in Arabic and in English.
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	FString NameAr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	FString NameEn;
 };
 
 // A soldier fell: what every screen's list of the fallen shows (kept on each machine for a while).
@@ -126,8 +134,12 @@ public:
 	FVector StoryTarget = FVector::ZeroVector;
 
 	// Life mode: a world, not a match (no teams to score, no clock): the HUD shows no score line.
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	// (Nor the fighting posts at the crossings: AWowStrongpoint::ClearAway.)
+	UPROPERTY(ReplicatedUsing = OnRep_World, BlueprintReadOnly, Category = "Wow")
 	bool bWorld = false;
+
+	UFUNCTION()
+	void OnRep_World();
 
 	// Each player picks his own long gun here (AWowGameMode::MayChooseWeapons), taken with the next life.
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
@@ -167,9 +179,54 @@ public:
 	static Wow::Weather::Sky SkyIn(const UWorld* World, const Wow::Balance& B);
 	static Wow::Vec2 WindIn(const UWorld* World, const Wow::Balance& B);
 
-	// Domination's flags (none in other modes).
+	// Domination's flags, and the war's front from the first side's end (none in other modes).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	TArray<FWowFlagState> Flags;
+
+	// The briefing before a match: the mode and what is to be done (string keys), where (the place's real
+	// name); the hour is MatchHour, the count Clock. bHeld: the squads stand ready at their starts and
+	// nobody moves until the count is over.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FName ModeKey;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FName OrderKey;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString PlaceAr;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString PlaceEn;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	bool bHeld = false;
+
+	// Every side's score, where there are more than two (free for all: a side is one man).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	TArray<int32> TeamScores;
+
+	// The war: the chapter (0: no war) and which of Flags is fought over now.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 WarChapter = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 FrontAt = -1;
+
+	// The names of the hardpoint's place and of the next.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString HardpointAr;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString HardpointEn;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString HardpointNextAr;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FString HardpointNextEn;
+
+	// The player's own machine: something was said on the radio of his side (AWowPlayerController::ClientRadio).
+	FOnWowRadio OnRadio;
 
 	// Hardpoint: the zone (radius 0: not this mode), the next one, who holds it (-1 nobody, 0 or
 	// 1, 2 contested) and the seconds until it moves.

@@ -2211,3 +2211,30 @@ ui.map.khartoum,Khartoum: the Arab Souq
 ui.map.khartoum_line,A wide market where two rivers meet
 ui.map.town,The walled town
 ui.map.town_line,"High walls, one gate, and dunes all round"
+mode.ffa,Every man for himself
+brief.tdm,"Hold together, move as one, bring more of us home than of them"
+brief.dom,"Raise our flag over the three places, and keep it there"
+brief.hp,"Take the position and hold it. When it moves, get there first"
+brief.war,"Push the front forward, one position after another. Never give ground"
+brief.ffa,You are alone. Everyone you see is against you
+brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
+brief.training,"The range is yours: steel first, then men"
+radio.command,Command
+radio.contact,"Contact, near {place}"
+radio.covering,"Covering, move"
+radio.driven_out,They pushed us out of {place}
+radio.fall_back,"Fall back, fall back"
+radio.flanking,Going around their side
+radio.front_moved,The front is at {place} now
+radio.help_here,I need help here
+radio.in_position,In position
+radio.man_down,Man down
+radio.move_out,Move out
+radio.moving,Moving
+radio.place_lost,We lost {place}
+radio.place_taken,{place} is ours
+radio.smoke,Smoke out
+radio.storm_comes,The storm is closing in. Get to {place}
+radio.supply_drop,Supply drop coming down near {place}. Follow the smoke
+radio.zone_moved,The position is {place} now. Go
+radio.zone_next,Next position: {place}. Get ready

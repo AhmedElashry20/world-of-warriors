@@ -238,6 +238,11 @@ void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds
 	// From the plane to the ground the weapon is put away (the same on the server and the owner).
 	FWowInputFrame Frame = InFrame;
 	In.Buttons = Weapon->BusyButtons(In.Buttons, HandsBusy() || IsWeaponAway());
+	// (Nor does anybody fire before the count of a match is over.)
+	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>(); GS && GS->bHeld)
+	{
+		In.Buttons &= ~(Wow::Input::Fire | Wow::Input::Grenade | Wow::Input::Melee);
+	}
 	Frame.Buttons = In.Buttons;
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	const bool bGrounded = Move ? Move->IsMovingOnGround() : true;

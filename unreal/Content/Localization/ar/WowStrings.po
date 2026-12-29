@@ -8850,3 +8850,111 @@ msgstr "البلدة المسوّرة"
 msgctxt "WowStrings,ui.map.town_line"
 msgid "High walls, one gate, and dunes all round"
 msgstr "أسوار عالية وبوابة واحدة وكثبان من كل جهة"
+
+msgctxt "WowStrings,mode.ffa"
+msgid "Every man for himself"
+msgstr "كل واحد لنفسه"
+
+msgctxt "WowStrings,brief.tdm"
+msgid "Hold together, move as one, bring more of us home than of them"
+msgstr "خلّيكم مع بعض واتحركوا كتلة واحدة، واللي يرجع منّا أكتر يكسب"
+
+msgctxt "WowStrings,brief.dom"
+msgid "Raise our flag over the three places, and keep it there"
+msgstr "ارفعوا علمنا على المواقع التلاتة وحافظوا عليه"
+
+msgctxt "WowStrings,brief.hp"
+msgid "Take the position and hold it. When it moves, get there first"
+msgstr "خدوا الموقع واثبتوا فيه، ولما يتنقل كونوا هناك الأول"
+
+msgctxt "WowStrings,brief.war"
+msgid "Push the front forward, one position after another. Never give ground"
+msgstr "ادفعوا الجبهة لقدّام، موقع ورا موقع، ومن غير ما نرجع خطوة"
+
+msgctxt "WowStrings,brief.ffa"
+msgid "You are alone. Everyone you see is against you"
+msgstr "إنت لوحدك، وكل اللي تشوفه ضدك"
+
+msgctxt "WowStrings,brief.op"
+msgid "Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
+msgstr "انزلوا، سلّحوا نفسكم، واسبقوا العاصفة. آخر فريق واقف هو اللي يكسب"
+
+msgctxt "WowStrings,brief.training"
+msgid "The range is yours: steel first, then men"
+msgstr "الميدان ليك: الحديد الأول وبعده الرجالة"
+
+msgctxt "WowStrings,radio.command"
+msgid "Command"
+msgstr "القيادة"
+
+msgctxt "WowStrings,radio.contact"
+msgid "Contact, near {place}"
+msgstr "اشتباك عند {place}"
+
+msgctxt "WowStrings,radio.covering"
+msgid "Covering, move"
+msgstr "باغطّيك، اتحرك"
+
+msgctxt "WowStrings,radio.driven_out"
+msgid "They pushed us out of {place}"
+msgstr "طردونا من {place}"
+
+msgctxt "WowStrings,radio.fall_back"
+msgid "Fall back, fall back"
+msgstr "ارجعوا، ارجعوا"
+
+msgctxt "WowStrings,radio.flanking"
+msgid "Going around their side"
+msgstr "هلف عليهم من الجنب"
+
+msgctxt "WowStrings,radio.front_moved"
+msgid "The front is at {place} now"
+msgstr "الجبهة دلوقتي عند {place}"
+
+msgctxt "WowStrings,radio.help_here"
+msgid "I need help here"
+msgstr "محتاج مساعدة هنا"
+
+msgctxt "WowStrings,radio.in_position"
+msgid "In position"
+msgstr "في موقعي"
+
+msgctxt "WowStrings,radio.man_down"
+msgid "Man down"
+msgstr "راجل وقع"
+
+msgctxt "WowStrings,radio.move_out"
+msgid "Move out"
+msgstr "اتحركوا"
+
+msgctxt "WowStrings,radio.moving"
+msgid "Moving"
+msgstr "باتحرك"
+
+msgctxt "WowStrings,radio.place_lost"
+msgid "We lost {place}"
+msgstr "خسرنا {place}"
+
+msgctxt "WowStrings,radio.place_taken"
+msgid "{place} is ours"
+msgstr "{place} بقى معانا"
+
+msgctxt "WowStrings,radio.smoke"
+msgid "Smoke out"
+msgstr "رميت دخان"
+
+msgctxt "WowStrings,radio.storm_comes"
+msgid "The storm is closing in. Get to {place}"
+msgstr "العاصفة بتقفل. اتحركوا ناحية {place}"
+
+msgctxt "WowStrings,radio.supply_drop"
+msgid "Supply drop coming down near {place}. Follow the smoke"
+msgstr "صندوق إمداد نازل عند {place}. اتبعوا الدخان"
+
+msgctxt "WowStrings,radio.zone_moved"
+msgid "The position is {place} now. Go"
+msgstr "الموقع بقى {place}. يلا"
+
+msgctxt "WowStrings,radio.zone_next"
+msgid "Next position: {place}. Get ready"
+msgstr "الموقع الجاي: {place}. استعدوا"

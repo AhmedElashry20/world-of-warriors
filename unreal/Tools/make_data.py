@@ -298,9 +298,9 @@ def story_files() -> dict[pathlib.Path, str]:
 
 def strings() -> list[tuple[str, str, str]]:
     out: dict[str, tuple[str, str]] = {}
-    # The Godot game's texts, the interface's own (ui_strings.csv) and those of the weapons (strings_unreal.csv).
+    # The Godot game's texts, and this engine's own by their area (ui_strings.csv, strings_unreal.csv, …).
     tools = ROOT / "unreal" / "Tools"
-    for path in (ROOT / "localization" / "strings.csv", tools / "ui_strings.csv", tools / "strings_unreal.csv"):
+    for path in (ROOT / "localization" / "strings.csv", tools / "strings_unreal.csv", *sorted(tools.glob("*_strings.csv"))):
         with open(path, encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f):
                 if r["keys"] and r["keys"] in out and path.parent == tools:

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/WowRadio.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
 #include "Rules/WowKeys.h"
@@ -64,6 +65,11 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	// Server: the body leaves with the player (a logout): Life mode keeps its gear first.
 	virtual void PawnLeavingGame() override;
+
+	// Something said on this player's side's radio: passed to whoever listens on this machine
+	// (AWowGameState::OnRadio: the HUD, the sound).
+	UFUNCTION(Client, Reliable)
+	void ClientSquadRadio(const FWowRadioCall& Call);
 
 	// A stun grenade went off in view: the screen goes white, holds, then fades (the HUD draws it).
 	UFUNCTION(Client, Reliable)

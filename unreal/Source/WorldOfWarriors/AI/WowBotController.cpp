@@ -2,6 +2,7 @@
 
 #include "AI/WowGround.h"
 
+#include "AI/WowSquads.h"
 #include "Combat/WowSmokeSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Combat/WowWeaponComponent.h"
@@ -167,6 +168,11 @@ void AWowBotController::HearShot(const FVector& From, const AController* By)
 		const AWowPlayerState* Theirs = By ? By->GetPlayerState<AWowPlayerState>() : nullptr;
 		const bool bMate = Mine && Theirs && Mine->Team >= 0 && Mine->Team == Theirs->Team;
 		Brain->HearShot(WowConvert::ToRules(From), WowConvert::ToRules(GetPawn()->GetActorLocation()), bMate);
+		UWowSquads* Squads = GetWorld()->GetSubsystem<UWowSquads>();
+		if (!bMate && Squads && FVector::Dist(From, GetPawn()->GetActorLocation()) < Wow::Ai::Senses::Hearing * 100.0)
+		{
+			Squads->Seen(this, From, false);
+		}
 	}
 }
 
@@ -304,6 +310,34 @@ void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
 	}
 }
 
+void AWowBotController::StandBy(const FVector& Facing, float DeltaSeconds)
+{
+	AWowCharacter* Me = GetPawn<AWowCharacter>();
+	if (LastMoveGoal.X != FLT_MAX)
+	{
+		StopMovement();
+		LastMoveGoal = FVector(FLT_MAX);
+	}
+	HoldLeft = 0.0;
+	bReleasing = false;
+	const AWowPlayerState* PS = GetPlayerState<AWowPlayerState>();
+	const int32 Id = PS ? FMath::Abs(PS->MatchId) : 0;
+	// The way out, a look to the side now and then, the muzzle down; every other man on a knee.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FRotator Want(-16.0, (Facing - Me->GetActorLocation()).Rotation().Yaw + 24.0 * FMath::Sin(Now * 0.45 + Id * 1.9), 0.0);
+	SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, 70.f));
+	FWowInputFrame Frame;
+	Frame.Seq = ++Seq;
+	Frame.Yaw = static_cast<float>(GetControlRotation().Yaw);
+	Frame.Pitch = static_cast<float>(FRotator::NormalizeAxis(GetControlRotation().Pitch));
+	Frame.Buttons = Id % 2 == 0 ? Wow::Input::Crouch : 0u;
+	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
+	{
+		Frame.ViewTick = static_cast<float>(GS->ViewTick(0.0));
+	}
+	Me->ApplyInput(Frame, DeltaSeconds);
+}
+
 void AWowBotController::Hurt(float Amount, float MaxHealth, const FVector& From)
 {
 	if (Brain)
@@ -375,6 +409,15 @@ void AWowBotController::Tick(float DeltaSeconds)
 		SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look, DeltaSeconds, 5.f));
 		return;
 	}
+	if (const AWowGameMode* Referee = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		FVector Facing;
+		if (Referee->StandsBy(this, Facing))
+		{
+			StandBy(Facing, DeltaSeconds);
+			return;
+		}
+	}
 	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
 	// What the bot might know about: every living enemy soldier (the senses decide what it does).
 	std::vector<Wow::Ai::Contact> Enemies;
@@ -406,6 +449,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 		const Wow::Pose P = Other->CurrentPose();
 		C.Position = P.Feet;
 		C.Stance = P.Stance;
+		C.ChestHeight = P.Stance == Wow::Movement::Stand ? 1.3 : (P.Stance == Wow::Movement::Crouch ? 0.8 : 0.22);
 		C.Speed = Other->GetVelocity().Size2D() / 100.0;
 		const UWowMovementComponent* Move = Cast<UWowMovementComponent>(Other->GetCharacterMovement());
 		C.bSprinting = Move && Move->CanSprintNow();
@@ -482,16 +526,32 @@ void AWowBotController::Tick(float DeltaSeconds)
 			Brain->Dangers.push_back(WowConvert::ToRules(It->GetActorLocation()));
 		}
 	}
+	const Wow::Ai::State Was = Brain->Mode;
 	Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->FeetLocation()),
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);
 
+	// Nothing of his own going on: as his squad's leader says.
+	UWowSquads* Squads = GetWorld()->GetSubsystem<UWowSquads>();
+	const Wow::Squad::Order* Told = Squads ? Squads->OrderFor(this) : nullptr;
+	if (Told)
+	{
+		Wow::Squad::Carry(*Told, WowConvert::ToRules(Me->GetActorLocation() - FVector(0.0, 0.0, Me->GetSimpleCollisionHalfHeight())), I);
+	}
+	if (Squads && I.Mode == Wow::Ai::State::Retreat && Was != I.Mode)
+	{
+		Squads->Tell(this, Wow::Squad::Say::FallBack, Me->GetActorLocation());
+	}
 	// In a fight and seeing its target: the teammates near enough hear where (every few seconds).
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (I.Mode == Wow::Ai::State::Combat && I.Target != 0 && Brain->UnseenFor() < 0.5 && Now - ReportedAt >= ReportEvery)
 	{
 		ReportedAt = Now;
 		const FVector At = WowConvert::ToUnreal(Brain->LastKnown);
+		if (Squads)
+		{
+			Squads->Seen(this, At, true);
+		}
 		const AWowCharacter* Foe = Seen.FindRef(I.Target);
 		const AWowGameMode* Judge = GetWorld()->GetAuthGameMode<AWowGameMode>();
 		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
@@ -556,6 +616,18 @@ void AWowBotController::Tick(float DeltaSeconds)
 	}
 	// A grenade: where the target went behind cover (the brain decides, a player's throw does it).
 	UWowWeaponComponent* Gun = Me->GetWeapon();
+	// A smoke before the squad crosses the open (his leader's order, thrown once).
+	if (HoldLeft <= 0.0 && !bReleasing && Gun && Kit && !Kit->IsBusy() && Told && Squads->TakeSmoke(this))
+	{
+		const FVector Hand = Me->EyeLocation() - FVector(0.0, 0.0, 15.0);
+		const Wow::Ai::ThrowPlan P = Wow::Ai::Thrower::Aim(WowConvert::ToRules(Hand), Told->SmokeAt, Sight, 1.0);
+		if (P.bThrow)
+		{
+			Throw = P;
+			Throw.Kind = Wow::Ai::ThrowKind::Smoke;
+			HoldLeft = 0.4;
+		}
+	}
 	if (HoldLeft <= 0.0 && !bReleasing && Thrower && Gun && Kit && !Kit->IsBusy() && Me->TraverseKind() == Wow::Movement::Traverse::None)
 	{
 		const FVector Hand = Me->EyeLocation() - FVector(0.0, 0.0, 15.0);

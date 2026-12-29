@@ -62,6 +62,8 @@ private:
 	double HoldLeft = 0.0;
 	bool bReleasing = false;  // the frame that lets go, still facing the throw
 	static constexpr double ThrowTurnRate = 720.0;  // degrees per second
+	// The count before a match and the result after it: ready behind his cover, weapon low, going nowhere.
+	void StandBy(const FVector& Facing, float DeltaSeconds);
 	uint32 Seq = 0;
 	// The two sides' ends and this bot's lane between them (a map with team starts).
 	void PlanRounds();
