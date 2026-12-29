@@ -71,18 +71,22 @@ def air(name, actors):
         say("%s: the sun %.0f degrees up, %.0f past south" % (name, up, past))
     sky = of.get("SkyAtmosphere")
     if sky:
-        # The haze is in the air itself, so that far walls, hills and the sky's foot are one with it.
-        put(sky.get_component_by_class(unreal.SkyAtmosphereComponent), mie_scattering_scale=0.045 * a["haze"], mie_scattering=unreal.LinearColor(hue[0], hue[1], hue[2], 1.0),
-            mie_absorption_scale=0.0045 * a["haze"], mie_absorption=unreal.LinearColor(1.05 - hue[0], 1.05 - hue[1], 1.05 - hue[2], 1.0), mie_anisotropy=0.72,
-            mie_exponential_distribution=a["tall"], multi_scattering_factor=1.0, aerial_pespective_view_distance_scale=1.0, height_fog_contribution=1.0, aerial_perspective_start_depth=0.05)
+        # The haze is in the air itself, so that far walls, hills and the sky's foot are one with it. Dust
+        # scatters nearly white and takes the blue out of what passes; it throws light back as well as on
+        # (a sky away from the sun is not dark).
+        pale = [1.0 - 0.2 * (1.0 - v / max(hue)) for v in hue]
+        put(sky.get_component_by_class(unreal.SkyAtmosphereComponent), mie_scattering_scale=0.0185 * a["haze"], mie_scattering=unreal.LinearColor(*pale, 1.0),
+            mie_absorption_scale=0.0006 * a["haze"], mie_absorption=unreal.LinearColor(1.05 - hue[0], 1.05 - hue[1], 1.05 - hue[2], 1.0), mie_anisotropy=0.65,
+            mie_exponential_distribution=1.3 * a["tall"], multi_scattering_factor=1.0, aerial_pespective_view_distance_scale=1.0, height_fog_contribution=1.0, aerial_perspective_start_depth=0.05)
     light = of.get("SkyLight")
     if light:
         put(light.get_component_by_class(unreal.SkyLightComponent), intensity=a["sky"], real_time_capture=True, lower_hemisphere_is_black=False)
     fog = of.get("ExponentialHeightFog")
     if fog:
-        # What is left to the fog: the dust and damp of the street itself, for the sun to stand in. Thin, and
-        # thinning slowly with height: a thick low layer ends in a grey line across the sky.
-        put(fog.get_component_by_class(unreal.ExponentialHeightFogComponent), fog_density=0.0011 * a["mist"], fog_height_falloff=0.025, fog_max_opacity=0.85, start_distance=0.0,
+        # What is left to the fog: the dust and damp of the street itself, for the sun to stand in. Thin,
+        # thinning slowly with height, and never hiding what is far: it lies on the plain and not on the sky,
+        # and a thick one ends in a grey line between the two.
+        put(fog.get_component_by_class(unreal.ExponentialHeightFogComponent), fog_density=0.0008 * a["mist"], fog_height_falloff=0.025, fog_max_opacity=0.2, start_distance=0.0,
             fog_cutoff_distance=1500000.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.62, volumetric_fog_distance=9000.0, volumetric_fog_extinction_scale=3.0,
             volumetric_fog_albedo=unreal.Color(r=int(255 * min(1.0, hue[0] ** 0.45)), g=int(255 * min(1.0, hue[1] ** 0.45)), b=int(255 * min(1.0, hue[2] ** 0.45)), a=255),
             sky_atmosphere_ambient_contribution_color_scale=unreal.LinearColor(1.0, 1.0, 1.0, 1.0), directional_inscattering_exponent=6.0)
@@ -104,8 +108,8 @@ def air(name, actors):
     if view:
         s = view.get_editor_property("settings")
         four = lambda v: unreal.Vector4(1.0, 1.0, 1.0, v)       # noqa: E731
-        for k, v in dict(white_temp=film["warm"], color_saturation=four(film["sat"]), color_contrast=four(film["contrast"]), auto_exposure_bias=0.3 + film["bright"],
-                         bloom_intensity=0.4, vignette_intensity=0.22, film_toe=0.52, film_slope=0.86, film_shoulder=0.28).items():
+        for k, v in dict(white_temp=film["warm"], color_saturation=four(film["sat"]), color_contrast=four(film["contrast"]), auto_exposure_bias=1.0 + film["bright"],
+                         bloom_intensity=0.4, vignette_intensity=0.22, film_toe=0.55, film_slope=0.9, film_shoulder=0.26).items():
             put(s, **{"override_" + k: True, k: v})
         view.set_editor_property("settings", s)
     lamps = of.get("WowStreetLights")

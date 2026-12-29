@@ -50,6 +50,12 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 	float2 DirtSlope = WowRelief(EarthN.SampleGrad(WOW_WRAP, Euv, Ex, Ey)) * 0.9;
 	// (Drier and paler where feet keep it hard, darker where it is loose and damp.)
 	Dirt = lerp(Dirt, Dirt * float3(0.80, 0.76, 0.72), smoothstep(0.62, 0.9, Wide.x) * 0.7);
+	// (A plot is never one brown: rubble spread over it, ash and oil, the pale ways people take across it.)
+	float4 Plot = WeatherT.SampleGrad(WOW_WRAP, WowTurn(P) / 29.0 + 0.19, WowTurn(Dx) / 29.0, WowTurn(Dy) / 29.0);
+	Dirt *= 1.0 - 0.26 * smoothstep(0.66, 0.92, Plot.x + 0.16 * (Mid.x - 0.5));
+	Dirt = lerp(Dirt, WowLuma(Dirt) * float3(1.20, 1.10, 0.96), 0.75 * smoothstep(0.70, 0.84, Plot.y + 0.20 * (Mid.w - 0.5)));
+	float Path = 1.0 - smoothstep(0.03, 0.085, abs(Plot.w - 0.5) + 0.05 * (Mid.x - 0.5));
+	Dirt *= 1.0 + 0.24 * Path * (bOpen ? 1.0 : 0.3);
 	float3 Dust = lerp(EarthC.rgb * 1.10, EarthC.rgb * clamp(WowLuma(Sand.SampleGrad(WOW_WRAP, P / 2.5, Dx / 2.5, Dy / 2.5).rgb) / 0.28, 0.6, 1.5) * 1.12, 0.6);
 
 	// ---- What it is laid with.
