@@ -1,6 +1,6 @@
-#include "Rules/WowMedic.h"
+#include "WowMedic.h"
 
-#include "Rules/WowCombat.h"
+#include "WowCombat.h"
 
 #include <algorithm>
 #include <cmath>

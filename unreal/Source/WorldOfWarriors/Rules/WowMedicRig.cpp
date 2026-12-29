@@ -1,4 +1,4 @@
-#include "Rules/WowMedicRig.h"
+#include "WowMedicRig.h"
 
 #include <algorithm>
 #include <cmath>
@@ -202,8 +202,19 @@ namespace Wow::Medic
 				}
 				F.Along[0] = (F.Rest[1].At - F.Rest[0].At).Normalized();
 				F.Along[1] = (F.Rest[2].At - F.Rest[1].At).Normalized();
-				// (Nothing to point at past the last joint: both rigs' bones lie along their own Y.)
-				F.Along[2] = F.Rest[2].By * Vec3{0.0, 1.0, 0.0};
+				// (Nothing to point at past the last joint: it goes on along whichever of its own axes is
+				// nearest the way the one before it goes.)
+				double Near = -1.0;
+				for (const Vec3& Axis : {Vec3{1.0, 0.0, 0.0}, Vec3{0.0, 1.0, 0.0}, Vec3{0.0, 0.0, 1.0}})
+				{
+					const Vec3 Own = F.Rest[2].By * Axis;
+					const double Along = Own.Dot(F.Along[1]);
+					if (std::fabs(Along) > Near)
+					{
+						Near = std::fabs(Along);
+						F.Along[2] = Own * (Along < 0.0 ? -1.0 : 1.0);
+					}
+				}
 			}
 			if (S.TwistBone < 0)
 			{

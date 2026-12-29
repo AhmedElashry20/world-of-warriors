@@ -462,6 +462,9 @@ public:
 	int Backpack = 0;    // the backpack's level (0: none)
 	double HealLeft = 0.0;
 	std::string HealKind;
+	// The one asked for by its name (its own key; HEAL picks for itself): begun at the next step if it is
+	// carried and would do anything.
+	std::string HealAsk;
 	double HpNow = 100.0;
 	double HpMax = 100.0;  // full health (a syringe's end), set by the body before each step
 	double HealedTo = -1.0;  // set on the tick a bandage or kit finishes: the new health
@@ -481,6 +484,8 @@ public:
 	bool IsEquipping() const { return EquipLeft > 0.0; }
 	bool IsBusy() const { return EquipLeft > 0.0 || Cook > 0.0 || ThrowLeft > 0.0 || HealLeft > 0.0; }
 	std::string HealChoice() const;
+	// Whether `Kind` ("bandage", "kit", "syringe", "pills") is carried and worth using now.
+	bool MayUse(const std::string& Kind) const;
 	// The most of `What` ("bandages", "kits", "grenades", "smokes", "flashes", "syringes",
 	// "pills") carried with the backpack worn; -1 for anything else.
 	int MaxOf(const std::string& What) const;

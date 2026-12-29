@@ -4,7 +4,7 @@
 // rig's own space has its face toward +Z and its left at +X, as both models are made.
 #pragma once
 
-#include "Rules/WowMath.h"
+#include "WowMath.h"
 
 #include <array>
 #include <string>
@@ -106,6 +106,7 @@ namespace Wow::Medic
 		double ForearmLength() const { return Sides[Left].Fore; }
 		Vec3 RestShoulder(int Side) const { return Sides[static_cast<size_t>(Side)].RestShoulder; }
 		// The bone what is put on the forearm hangs from.
+		int UpperBone(int Side) const { return Sides[static_cast<size_t>(Side)].UpperBone; }
 		int ForearmBone(int Side) const { return Sides[static_cast<size_t>(Side)].TwistBone; }
 
 	private:

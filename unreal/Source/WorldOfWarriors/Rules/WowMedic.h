@@ -5,7 +5,7 @@
 // own arms and for the body others see (WowMedicRig.h). Drawing: nothing here decides anything.
 #pragma once
 
-#include "Rules/WowMedicRig.h"
+#include "WowMedicRig.h"
 
 #include <array>
 #include <string>
