@@ -362,7 +362,7 @@ void UWowDeathView::StepReplay(double Clock)
 				Look.Yaw = To.Yaw + FMath::Clamp(FRotator::NormalizeAxis(Look.Yaw - To.Yaw), -9.0, 9.0);
 				Look.Pitch = To.Pitch + FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch - To.Pitch), -7.0, 7.0);
 			}
-			LookFrom(Eye, Look, FVector(-200.0, 55.0, 25.0), 72.f, GetWorld()->GetDeltaSeconds(), 14.0);
+			LookFrom(Eye, Look, FVector(-190.0, 78.0, 38.0), 72.f, GetWorld()->GetDeltaSeconds(), 14.0);
 		}
 	}
 }

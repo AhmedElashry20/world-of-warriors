@@ -8,7 +8,7 @@ UE=${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}
 BIN="$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 rm -f "$ROOT/Saved/Logs/NetServer.log"
 LAG="-PktLag=${2:-40} -PktLoss=${3:-1}"
-"$BIN" "$ROOT/WorldOfWarriors.uproject" "/Game/Maps/${1:-Test}" -server -port=7790 -unattended -nosplash -nosound $LAG \
+"$BIN" "$ROOT/WorldOfWarriors.uproject" "/Game/Maps/${1:-Test}" -server -ExecCmds="p.NetShowCorrections 1" -port=7790 -unattended -nosplash -nosound $LAG \
 	-abslog="$ROOT/Saved/Logs/NetServer.log" > /dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT INT TERM

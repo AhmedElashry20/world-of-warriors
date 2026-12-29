@@ -74,6 +74,8 @@ namespace
 		A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 		A->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 		A->SetActorScale3D(FVector(Deep, Wide, High));
+		// (Not a thing that moves: a client is told where he is in the world, not on it.)
+		A->SetMobility(EComponentMobility::Static);
 		A->Tags.Add(StageTag);
 	}
 

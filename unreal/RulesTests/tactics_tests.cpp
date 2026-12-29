@@ -182,6 +182,34 @@ TEST(tactics_fights_from_cover)
 	Check(bLeft && Kept < 26.0, "and does not stay there for good: out and at him");
 }
 
+TEST(tactics_bounds_from_cover_to_cover)
+{
+	// Low walls every dozen metres, the enemy sixty off: it works its way up to him by them.
+	Yard Y;
+	for (int K = 0; K < 5; ++K)
+	{
+		const double Z = -2.0 - 11.0 * K;
+		Y.All.push_back({{-6.0 + 3.0 * (K % 2), 0.0, Z - 0.2}, {-2.0 + 3.0 * (K % 2), 1.2, Z}});
+	}
+	int Came = 0;
+	double Safe = 0.0;
+	double Whole = 0.0;
+	for (uint64_t Seed = 1; Seed <= 10; ++Seed)
+	{
+		Puppet P(Seed);
+		P.B.Skill = 1.0;
+		for (double T = 0.0; T < 40.0; T += 1.0 / 60.0)
+		{
+			P.Step(1.0 / 60.0, {Foe(0.0, -62.0)}, {}, Y);
+			Safe += P.B.InCover() ? 1.0 / 60.0 : 0.0;
+			Whole += 1.0 / 60.0;
+		}
+		Came += Flat(P.At, {0.0, 0.0, -62.0}) < 35.0 ? 1 : 0;
+	}
+	Check(Came >= 7, "it does not stay sixty metres off");
+	Check(Safe > Whole * 0.35, "and is behind something much of the way");
+}
+
 TEST(tactics_open_ground)
 {
 	const Yard Y;

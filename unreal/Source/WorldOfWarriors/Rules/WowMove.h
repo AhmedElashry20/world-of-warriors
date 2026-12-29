@@ -84,7 +84,9 @@ Vec3 SlideStep(const Vec3& Vel, const Vec3& FloorNormal, double Gravity, double 
 // ---- Over, onto and through ----------------------------------------------------------------------
 enum class Traverse : int { None, Vault, Climb, Over, Window };
 constexpr double OverTime = 0.75;
-constexpr double OverBeyond = 0.55;     // set down this far past a thin wall's face
+constexpr double OverBeyond = 0.42;     // set down this far past a thin wall's far face
+constexpr double OverThickest = 0.8;    // (what is thicker is vaulted onto)
+constexpr double OverDown = 1.25;       // and at most this far below its top: the rest it drops
 constexpr double TraverseExit = 1.5;    // m/s ahead on coming out of one
 constexpr double BodyRadius = 0.3;
 constexpr double BodyHeight = 1.8;
@@ -94,7 +96,7 @@ struct TraversePath
 	Traverse Kind = Traverse::None;
 	Vec3 From;
 	Vec3 To;
-	double Peak = 0.0;     // the arc's rise over the straight way
+	double Peak = 0.0;     // the arc's rise over the straight way (over a wall: the top's over the feet)
 	double Total = 0.0;
 	double Left = 0.0;
 

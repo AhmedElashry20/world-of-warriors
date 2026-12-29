@@ -200,6 +200,22 @@ TEST(move_vault_climb_over)
 	Check(P.At(0.5).Y > 0.9, "above its top halfway");
 	Near(P.At(0.0).Y, 0.0, "from the feet");
 	Near((P.At(1.0) - P.To).Length(), 0.0, "to the end of it");
+	Near(P.To.Y, 0.02, "down to the ground behind it");
+	double Lowest = 9.0;
+	double Highest = 0.0;
+	for (double T = 0.0; T <= 1.0; T += 0.01)
+	{
+		const Vec3 F = P.At(T);
+		Highest = std::max(Highest, F.Y);
+		if (F.Z < -1.0 && F.Z > -1.2)
+		{
+			Lowest = std::min(Lowest, F.Y);
+		}
+	}
+	Check(Lowest > 0.94 && Highest < 1.2, "close over its top, neither through it nor in a great leap");
+	// The same wall with a drop behind it.
+	W.All = {{{-9, -0.2, -1.2}, {9, 0.0, 9}}, {{-3, 0, -1.2}, {3, 0.95, -1.0}}};
+	Check(FindTraverse(W, {}, 0.0, P) && P.Kind == Traverse::Over && P.To.Y < -0.1 && P.To.Y > -0.6, "over a drop it lets itself down, and falls from there");
 }
 
 TEST(move_window)

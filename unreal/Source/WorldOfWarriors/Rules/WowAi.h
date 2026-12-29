@@ -137,6 +137,9 @@ public:
 	// Cover: held this long at most, then out of it and at them.
 	static constexpr double HoldMost = 11.0;
 	static constexpr double PressFor = 5.0;
+	// Far off it gets nowhere by looking out: sooner on to the next cover nearer to him, at a run.
+	static constexpr double BoundBeyond = 26.0;
+	static constexpr double BoundAfter = 5.5;
 	// A place to be taken: pushed on to unless the enemy is this near or it is this badly hurt; a
 	// fight that stays near is broken off after a while; firing on the walk, by turns.
 	static constexpr double PushNear = 12.0;
@@ -247,6 +250,7 @@ private:
 	double Held = 0.0;
 	double Press = 0.0;
 	bool bPressFlank = false;
+	bool bBound = false;     // on the run to the next cover
 	Vec3 PressVia;
 	double Prone = 0.0;
 	double StrafeLeft = 0.0;

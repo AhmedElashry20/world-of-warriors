@@ -156,6 +156,14 @@ Vec3 TraversePath::At(double T) const
 		const double K = SmoothStep(0.0, 1.0, T);
 		return {Math::Lerp(From.X, To.X, K), Math::Lerp(From.Y, To.Y, T) + Arc, Math::Lerp(From.Z, To.Z, K)};
 	}
+	if (Kind == Traverse::Over)
+	{
+		// Up to its top, across, and down behind it.
+		const double On = SmoothStep(0.1, 0.95, T);
+		const double High = From.Y + Peak;
+		const double Y = Math::Lerp(Math::Lerp(From.Y, High, SmoothStep(0.0, 0.4, T)), To.Y, SmoothStep(0.66, 1.0, T));
+		return {Math::Lerp(From.X, To.X, On), Y, Math::Lerp(From.Z, To.Z, On)};
+	}
 	// Up first, then over.
 	const double Up = SmoothStep(0.0, 0.6, T);
 	const double On = SmoothStep(0.25, 1.0, T);
@@ -264,17 +272,30 @@ bool FindOver(const ISolid& World, const Vec3& Feet, const Vec3& Ahead, const Ve
 	{
 		return false;
 	}
-	const Vec3 Over = Vec3{Face.X, Feet.Y + Top + 0.1, Face.Z} + Ahead * OverBeyond;
-	if (World.Ray(Feet + Up * (Top + 0.1), Over, Hit) || !World.Room(Over, BodyHeight))
+	// Where it ends: back at it from beyond, at the height it was met.
+	const Vec3 Beyond = Vec3{Face.X, Feet.Y + VaultMin, Face.Z} + Ahead * OverThickest;
+	Vec3 Back;
+	const double Thick = World.Ray(Beyond, Beyond - Ahead * OverThickest, Back) ? OverThickest - (Beyond - Back).Length() : 0.1;
+	const Vec3 Over = Vec3{Face.X, Feet.Y + Top + 0.1, Face.Z} + Ahead * (Thick + OverBeyond);
+	if (World.Ray(Feet + Up * (Top + 0.1), Over, Hit))
+	{
+		return false;
+	}
+	// Down behind it to the ground, or, with a drop there, as far as it can let itself down.
+	Vec3 Ground;
+	const double Low = Feet.Y + Top - OverDown;
+	const bool bGround = World.Ray(Over, {Over.X, Low - 0.02, Over.Z}, Ground);
+	const Vec3 Land{Over.X, bGround ? Ground.Y + 0.02 : Low, Over.Z};
+	if (!World.Room(Land, BodyHeight))
 	{
 		return false;
 	}
 	Out.Kind = Traverse::Over;
 	Out.From = Feet;
-	Out.To = Over;
+	Out.To = Land;
 	Out.Total = OverTime;
 	Out.Left = OverTime;
-	Out.Peak = 0.15;
+	Out.Peak = Top + 0.08;
 	return true;
 }
 }  // namespace
