@@ -374,6 +374,12 @@ void Townsfolk::Choose(size_t I)
 	}
 	P.G = G;
 	P.Route = Way(P.Pos, G.At);
+	if (Route && G.Partner < 0 && P.Route.size() == 1 && Flat(G.At - P.Pos).Length() > NoWayApart && Route(P.Pos, G.At).empty())
+	{
+		// (No way there: a look round where he is, not a walk through the walls.)
+		P.G = {true, Doing::Look, P.Pos, P.Yaw, Between(2.0, 4.0), -1};
+		P.Route = {P.Pos};
+	}
 }
 
 void Townsfolk::HearShot(const Vec3& From)

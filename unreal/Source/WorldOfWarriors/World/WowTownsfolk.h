@@ -125,6 +125,8 @@ public:
 
 	// How many are out in the street now (for tests).
 	int32 Outside() const;
+	// Where these stand, on the ground (for tests).
+	TArray<FVector> Seen() const;
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

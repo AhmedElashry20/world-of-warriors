@@ -11,6 +11,7 @@
 #include "NavigationSystem.h"
 #include "Player/WowCharacter.h"
 #include "World/WowCrowd.h"
+#include "World/WowPigeons.h"
 
 // ---- A spot ------------------------------------------------------------------------------
 
@@ -58,6 +59,19 @@ int32 AWowTownsfolk::Outside() const
 		N += P.Doing != static_cast<uint8>(Wow::Town::Doing::Inside);
 	}
 	return N;
+}
+
+TArray<FVector> AWowTownsfolk::Seen() const
+{
+	TArray<FVector> Out;
+	for (const FWowTownsperson& P : Update.People)
+	{
+		if (P.Doing != static_cast<uint8>(Wow::Town::Doing::Inside))
+		{
+			Out.Add(P.Pos);
+		}
+	}
+	return Out;
 }
 
 void AWowTownsfolk::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -118,13 +132,24 @@ void AWowTownsfolk::BeginPlay()
 		Town->SetRouter([Weak](const Wow::Vec3& From, const Wow::Vec3& To) {
 			std::vector<Wow::Vec3> Out;
 			AWowTownsfolk* Self = Weak.Get();
-			UNavigationPath* Path = Self ? UNavigationSystemV1::FindPathToLocationSynchronously(Self->GetWorld(), WowConvert::ToUnreal(From), WowConvert::ToUnreal(To)) : nullptr;
-			if (Path && Path->IsValid())
+			UNavigationSystemV1* Nav = Self ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(Self->GetWorld()) : nullptr;
+			if (!Nav)
 			{
-				for (int32 I = 1; I < Path->PathPoints.Num(); ++I)
+				return Out;
+			}
+			// (A stall's keeper and a man in his chair are a step off the ground one walks on.)
+			const FVector Wide(300.0, 300.0, 200.0);
+			FNavLocation A, B;
+			const FVector Start = Nav->ProjectPointToNavigation(WowConvert::ToUnreal(From), A, Wide) ? A.Location : WowConvert::ToUnreal(From);
+			const FVector End = Nav->ProjectPointToNavigation(WowConvert::ToUnreal(To), B, Wide) ? B.Location : WowConvert::ToUnreal(To);
+			UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Self->GetWorld(), Start, End);
+			if (Path && Path->IsValid() && !Path->IsPartial())
+			{
+				for (int32 I = FVector::Dist2D(Start, WowConvert::ToUnreal(From)) > 40.0 ? 0 : 1; I < Path->PathPoints.Num(); ++I)
 				{
 					Out.push_back(WowConvert::ToRules(Path->PathPoints[I]));
 				}
+				Out.push_back(To);
 			}
 			return Out;
 		});
@@ -251,6 +276,7 @@ void AWowTownsfolk::HeardShot(UWorld* World, const FVector& From)
 	{
 		return;
 	}
+	AWowPigeons::Startle(World, From, Wow::Flocks::Shot);
 	for (TActorIterator<AWowTownsfolk> It(World); It; ++It)
 	{
 		if (It->HasAuthority() && It->Town)

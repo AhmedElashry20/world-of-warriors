@@ -236,7 +236,8 @@ FString UWowPeopleLibrary::ImportPieces(const FString& File, const FString& Pack
 						SlotAt[Slot] = M->GetStaticMaterials().Add(FStaticMaterial(Mine ? *Mine : nullptr, SlotNames[Slot], SlotNames[Slot]));
 					}
 				}
-				D.CreateTriangle(Groups[Slot], {Corner[I0], Corner[I1], Corner[I2]});
+				// (The tailor turns his triangles the other way round from the engine.)
+				D.CreateTriangle(Groups[Slot], {Corner[I0], Corner[I2], Corner[I1]});
 			}
 			Triangles += L == 0 ? Faces : 0;
 			FStaticMeshSourceModel& Source = M->AddSourceModel();
@@ -287,4 +288,102 @@ FString UWowPeopleLibrary::ImportPieces(const FString& File, const FString& Pack
 	}
 	Save(Set);
 	return FString::Printf(TEXT("%d pieces, %lld triangles, %d clips"), Set->Pieces.Num(), Triangles, Set->Clips.Num());
+}
+
+UStaticMesh* UWowPeopleLibrary::MakePigeon(const FString& Package, UMaterialInterface* Material)
+{
+	UStaticMesh* M = Fresh<UStaticMesh>(Package, TEXT("SM_Pigeon"));
+	M->PreEditChange(nullptr);
+	M->SetNumSourceModels(0);
+	M->GetStaticMaterials().Reset();
+	FMeshDescription D;
+	FStaticMeshAttributes A(D);
+	A.Register();
+	TVertexAttributesRef<FVector3f> Position = A.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Normal = A.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> Uv = A.GetVertexInstanceUVs();
+	Uv.SetNumChannels(2);
+	const FPolygonGroupID Group = D.CreatePolygonGroup();
+	A.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("bird");
+	// (Written as the test bed has it: metres, y up, looking along -z.)
+	const auto Corner = [&](const FVector3f& P, const FVector3f& N, const FVector2f& Part, const FVector2f& Shade) {
+		const FVertexID V = D.CreateVertex();
+		Position[V] = FVector3f(-P.Z, P.X, P.Y) * 100.f;
+		const FVertexInstanceID C = D.CreateVertexInstance(V);
+		Normal[C] = FVector3f(-N.Z, N.X, N.Y);
+		Uv.Set(C, 0, Part);
+		Uv.Set(C, 1, Shade);
+		return C;
+	};
+	constexpr float Body = 0.f, Head = 0.25f, Feet = 0.5f, Wing = 0.75f;
+	// Rings from the beak's root to the tail: z, y, half width, half height, part, forward, shade.
+	static const float Rings[][7] = {
+		{-0.170f, 0.196f, 0.006f, 0.006f, Head, 1.f, 0.15f}, {-0.140f, 0.202f, 0.021f, 0.023f, Head, 0.9f, 0.3f}, {-0.112f, 0.196f, 0.022f, 0.025f, Head, 0.7f, 0.3f},
+		{-0.092f, 0.168f, 0.030f, 0.030f, Head, 0.35f, 0.42f}, {-0.060f, 0.134f, 0.050f, 0.045f, Body, 0.f, 0.5f}, {0.f, 0.116f, 0.058f, 0.052f, Body, 0.f, 0.62f},
+		{0.060f, 0.104f, 0.042f, 0.038f, Body, 0.f, 0.7f}, {0.105f, 0.098f, 0.024f, 0.014f, Body, 0.f, 0.62f}, {0.180f, 0.090f, 0.046f, 0.004f, Body, 0.f, 0.25f}};
+	constexpr int32 Round = 8;
+	for (int32 I = 0; I + 1 < static_cast<int32>(UE_ARRAY_COUNT(Rings)); ++I)
+	{
+		for (int32 K = 0; K < Round; ++K)
+		{
+			FVertexInstanceID C[4];
+			const int32 At[4][2] = {{I, K}, {I, K + 1}, {I + 1, K + 1}, {I + 1, K}};
+			for (int32 Q = 0; Q < 4; ++Q)
+			{
+				const float* R = Rings[At[Q][0]];
+				const float Turn = UE_TWO_PI * static_cast<float>(At[Q][1]) / Round, X = FMath::Cos(Turn), Y = FMath::Sin(Turn);
+				C[Q] = Corner(FVector3f(X * R[2], R[1] + Y * R[3], R[0]), FVector3f(X, Y, 0.f), FVector2f(R[4], R[5]), FVector2f(R[6], 0.5f));
+			}
+			D.CreateTriangle(Group, {C[0], C[1], C[2]});
+			D.CreateTriangle(Group, {C[0], C[2], C[3]});
+		}
+	}
+	for (const float Side : {-1.f, 1.f})
+	{
+		// The wing: shoulder, wrist, tip, and the feathers behind; how far out, and the shade.
+		const FVector3f W[] = {{0.035f * Side, 0.142f, -0.050f}, {0.150f * Side, 0.146f, -0.085f}, {0.330f * Side, 0.142f, -0.010f}, {0.185f * Side, 0.140f, 0.055f}, {0.035f * Side, 0.134f, 0.070f}};
+		static const float Out[] = {0.f, 0.45f, 1.f, 0.55f, 0.f}, Dark[] = {0.55f, 0.6f, 0.2f, 0.35f, 0.45f};
+		static const int32 Faces[][3] = {{0, 1, 4}, {1, 3, 4}, {1, 2, 3}};
+		for (const int32 (&F)[3] : Faces)
+		{
+			FVertexInstanceID C[3];
+			for (int32 K = 0; K < 3; ++K)
+			{
+				C[K] = Corner(W[F[K]], FVector3f(0.f, 1.f, 0.f), FVector2f(Wing, Out[F[K]]), FVector2f(Dark[F[K]], Side < 0.f ? 0.f : 1.f));
+			}
+			D.CreateTriangle(Group, {C[0], C[1], C[2]});
+		}
+		const FVector3f Leg[] = {{0.018f * Side - 0.004f, 0.07f, 0.f}, {0.018f * Side + 0.004f, 0.07f, 0.f}, {0.020f * Side, 0.f, -0.012f}};
+		FVertexInstanceID C[3];
+		for (int32 K = 0; K < 3; ++K)
+		{
+			C[K] = Corner(Leg[K], FVector3f(0.f, 0.f, -1.f), FVector2f(Feet, 0.f), FVector2f(0.f, 0.5f));
+		}
+		D.CreateTriangle(Group, {C[0], C[1], C[2]});
+	}
+	const int32 Slot = M->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("bird"), TEXT("bird")));
+	FStaticMeshSourceModel& Source = M->AddSourceModel();
+	Source.BuildSettings.bRecomputeNormals = false;
+	Source.BuildSettings.bRecomputeTangents = true;
+	Source.BuildSettings.bUseMikkTSpace = false;
+	Source.BuildSettings.bGenerateLightmapUVs = false;
+	Source.BuildSettings.DistanceFieldResolutionScale = 0.f;
+	*M->CreateMeshDescription(0) = MoveTemp(D);
+	M->CommitMeshDescription(0);
+	M->GetSectionInfoMap().Set(0, 0, FMeshSectionInfo(Slot));
+	FMeshNaniteSettings Nanite = M->GetNaniteSettings();
+	Nanite.bEnabled = false;
+	M->SetNaniteSettings(Nanite);
+	M->bGenerateMeshDistanceField = false;
+	M->CreateBodySetup();
+	M->GetBodySetup()->DefaultInstance.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M->GetBodySetup()->CollisionTraceFlag = CTF_UseSimpleAsComplex;
+	// (All the room its flight takes: up over the roofs, and round.)
+	M->SetPositiveBoundsExtension(FVector(1500.0, 1500.0, 2900.0));
+	M->SetNegativeBoundsExtension(FVector(1500.0, 1500.0, 10.0));
+	M->Build(true);
+	M->CalculateExtendedBounds();
+	M->PostEditChange();
+	Save(M);
+	return M;
 }

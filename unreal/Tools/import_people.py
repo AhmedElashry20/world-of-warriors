@@ -15,6 +15,8 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 MADE = os.path.join(PROJECT, "Import", "People")
 HOME = "/Game/People"
 MEL = unreal.MaterialEditingLibrary
@@ -143,6 +145,11 @@ class Sheet:
     def three(self, at):
         return self.code("return float3(R, G, B);", 3, R=self.number(at), G=self.number(at + 1), B=self.number(at + 2))
 
+    def mark(self):
+        """A corner's four plain numbers (its colour)."""
+        c = self.node("VertexColor")
+        return self.code("return float4(C, A);", 4, C=c, A=(c, "A"))
+
     def across(self, a):
         """Worked out at the corners, spread over the pixels."""
         n = self.node("VertexInterpolator")
@@ -266,7 +273,7 @@ return saturate(lerp(cloth, Photo.rgb * Skin, Photo.a));
 def cloth_material():
     s = Sheet("M_PeopleCloth")
     s.m.set_editor_property("two_sided", True)
-    mark = s.node("VertexColor")
+    mark = s.mark()
     way = s.moved()
     metres, place = s.uv(0), s.uv(1)
     check = s.picture("Check", unreal.load_asset(HOME + "/Textures/T_check"), KIND.SAMPLERTYPE_MASKS, s.code("return M / 0.052;", 2, M=metres))
@@ -289,8 +296,8 @@ float3 base = lerp(Main, Second, saturate(ink) * chequered * 0.95);
 base = lerp(base, Second, Trim);
 // The breast's fastening and the seams, on a cotton robe.
 float cotton = step(Mark.b, 0.1);
-float line = 1 - smoothstep(0.0006, 0.0006 + max(fwidth(Place.y), 0.0012), abs(abs(Place.y) - 0.017));
-base *= 1 - 0.30 * line * cotton * step(Metres.y, 0.40) * step(0.0, Metres.y);
+float seam = 1 - smoothstep(0.0006, 0.0006 + max(fwidth(Place.y), 0.0012), abs(abs(Place.y) - 0.017));
+base *= 1 - 0.30 * seam * cotton * step(Metres.y, 0.40) * step(0.0, Metres.y);
 float hem = 1 - smoothstep(0.0005, 0.0005 + max(edge, 0.0012), abs(Place.x - 0.022));
 base *= 1 - 0.22 * hem * (1 - step(0.5, Mark.a));
 return base * lerp(0.62, 1.0, Mark.g) * (Mark.g < 0.1 ? 0.03 : 1);
@@ -327,6 +334,121 @@ def of(master, name, **pictures):
     return mi
 
 
+# A flock of pigeons (the test bed's scenes/maps/flock.gdshader): where each bird is and how it holds itself,
+# from the seconds since its flock went up. In its own metres, y up, as it was written.
+FLOCK = """
+#define FL_UP 24.0
+#define FL_SPREAD 2.3
+#define FL_WHEEL 11.0
+struct Bird
+{
+    float2 Ground(float4 r, float t)
+    {
+        float a = r.x * 6.2832;
+        float2 home = float2(cos(a), sin(a)) * sqrt(r.y) * FL_SPREAD;
+        float q = t * 0.16 + r.z * 40.0;
+        float leg = floor(q) + smoothstep(0.62, 1.0, frac(q));
+        return home + float2(sin(leg * 2.4 + r.w * 9.0), cos(leg * 1.9 + r.x * 7.0)) * 0.42;
+    }
+    float3 Place(float4 r, float s, float t, float high)
+    {
+        float mine = s - r.w * 0.55, late = (r.z - 0.5) * 1.6;
+        float up = smoothstep(0.0, 2.8, mine) * (1.0 - smoothstep(FL_UP - 5.0 + late, FL_UP - 0.9 + late * 0.4, s));
+        float away = smoothstep(0.7, 4.0, mine) * (1.0 - smoothstep(FL_UP - 7.0 + late, FL_UP - 2.0 + late * 0.4, s));
+        float2 g = Ground(r, t);
+        float turn = r.x * 1.5 + s * 0.62 + 2.0 * sin(s * 0.21);
+        float far = FL_WHEEL * (0.72 + 0.4 * r.y) * (0.86 + 0.14 * sin(s * 0.5 + r.x));
+        float2 sky = float2(cos(turn), sin(turn)) * far;
+        float h = high + (r.z - 0.4) * 2.6 + sin(turn * 2.0 + r.y * 3.0) * 0.7;
+        return float3(lerp(g.x, sky.x, away), h * up, lerp(g.y, sky.y, away));
+    }
+};
+Bird b;
+float4 r = float4(R0, R1, R2, R3);
+float s = clamp(T - Rose, 0.0, 1000.0), part = U0.x;
+float3 at = b.Place(r, s, T, High * 0.01), go = b.Place(r, s + 0.08, T + 0.08, High * 0.01) - at;
+float flying = smoothstep(0.03, 0.5, at.y), climbs = clamp(go.y / 0.4, -1.0, 1.0);
+float3 v = float3(P.y, P.z, -P.x) * 0.01, n = float3(N.y, N.z, -N.x);
+if (part > 0.7)
+{
+    float beat = 34.0 + r.y * 8.0;
+    float glide = smoothstep(0.55, 0.8, sin(s * 0.9 + r.z * 6.0)) * step(5.0, s) * (1.0 - max(climbs, 0.0));
+    glide = max(glide, smoothstep(FL_UP - 6.0, FL_UP - 4.5, s) * 0.8 * step(1.0, at.y));
+    float lift = lerp(sin(T * beat + r.x * 6.28) * 0.95 + 0.15, 0.22, glide), side = U1.y * 2.0 - 1.0;
+    float3 open = v;
+    open.y += lift * U0.y * 0.26;
+    open.x = side * lerp(0.035, abs(v.x), 1.0 - 0.28 * abs(lift) * U0.y);
+    float3 shut = float3(side * (0.052 - 0.030 * U0.y), 0.148 - 0.045 * U0.y, -0.045 + (v.z + 0.05) * 0.55 + U0.y * 0.16);
+    v = lerp(shut, open, flying);
+    n = normalize(float3(side * (0.8 - 0.7 * flying), 1.0, 0.0));
+}
+else if (part > 0.4) { v.y = lerp(v.y, 0.075, flying); }
+else if (part > 0.1)
+{
+    float q = T * (0.55 + r.y * 0.3) + r.w * 20.0;
+    float peck = smoothstep(0.35, 0.5, frac(q)) * (1.0 - smoothstep(0.8, 0.95, frac(q)));
+    peck *= 0.75 + 0.25 * sin(T * 13.0 + r.x * 20.0);
+    peck *= step(0.35, frac(sin(floor(q) * 12.9 + r.z * 78.2) * 43758.5)) * (1.0 - flying);
+    v.y -= peck * U0.y * 0.165 + flying * U0.y * 0.055;
+    v.z -= peck * U0.y * 0.012 + flying * U0.y * 0.015;
+}
+float own = r.w * 6.2832 + floor(T * 0.16 + r.z * 40.0) * 1.7;
+float2 look = length(go.xz) > 0.012 ? normalize(go.xz) : float2(sin(own), cos(own));
+float pitch = flying * clamp(climbs, -0.5, 0.8) * 0.8, cp = cos(pitch), sp = sin(pitch);
+v.yz = float2(cp * v.y - sp * v.z, sp * v.y + cp * v.z);
+float bank = -flying * 0.45 * smoothstep(3.0, 6.0, s), cb = cos(bank), sb = sin(bank);
+v.y -= 0.12 * flying;
+v.xy = float2(cb * v.x - sb * v.y, sb * v.x + cb * v.y);
+float3 ax = float3(-look.y, 0, look.x), az = float3(-look.x, 0, -look.y);
+v = (ax * v.x + float3(0, v.y, 0) + az * v.z) * (0.95 + r.z * 0.2) + at;
+n = ax * n.x + float3(0, n.y, 0) + az * n.z;
+Way = float3(-n.z, n.x, n.y);
+return float3(-v.z, v.x, v.y) * 100.0 - P;
+"""
+
+
+def pigeon():
+    """The bird and what flies it (World/WowPigeons.h)."""
+    s = Sheet("M_Pigeon")
+    s.m.set_editor_property("two_sided", True)
+    chance = [s.node("PerInstanceCustomData", data_index=k, const_default_value=0.3) for k in range(4)]
+    part, shade = s.uv(0), s.uv(1)
+    fly = s.code(FLOCK, 3, (("Way", 3),), P=s.node("PreSkinnedPosition"), N=s.node("PreSkinnedNormal"), U0=part, U1=shade, T=s.node("Time"), R0=chance[0], R1=chance[1], R2=chance[2], R3=chance[3],
+                 Rose=s.node("PerInstanceCustomData", data_index=4, const_default_value=-10000.0), High=s.node("PerInstanceCustomData", data_index=5, const_default_value=1200.0))
+    out = []
+    for pin in ("return", "Way"):
+        t = s.node("Transform", transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        s.join((fly, pin), t, "")
+        out.append(t)
+    s.to(out[0], P.MP_WORLD_POSITION_OFFSET)
+    way = s.across(out[1])
+    # Blue-grey, a few white and a few brown; dark wing tips, bars and tail; the neck's green and violet.
+    s.to(s.code("""
+float3 coat = Which < 0.16 ? float3(0.40, 0.37, 0.32) : (Which < 0.3 ? float3(0.075, 0.033, 0.017) : (Which < 0.45 ? float3(0.015, 0.015, 0.02) : float3(0.078, 0.095, 0.133)));
+float3 tint = coat * pow(0.5 + Shade.x * 0.95, 2.2);
+if (Part.x > 0.4 && Part.x < 0.6) { tint = float3(0.26, 0.033, 0.024); }
+float shine = Part.x > 0.1 && Part.x < 0.4 ? saturate((1 - abs(Part.y - 0.4) * 2.2) * 0.8) : 0;
+float edge = 1 - saturate(dot(normalize(N), V));
+return lerp(tint, lerp(float3(0.005, 0.028, 0.014), float3(0.022, 0.006, 0.026), edge), shine);
+""", 3, Which=s.across(chance[1]), Part=part, Shade=shade, N=way, V=s.node("CameraVectorWS")), P.MP_BASE_COLOR)
+    s.to(s.node("Constant", r=0.6), P.MP_ROUGHNESS)
+    s.to(s.node("Constant", r=0.3), P.MP_SPECULAR)
+    s.to(s.code("return normalize(N);", 3, N=way), P.MP_NORMAL)
+    unreal.WowPeopleLibrary.make_pigeon(HOME, s.done())
+
+
+def materials():
+    """The materials alone, from the pictures already here (what wears them keeps them)."""
+    for make in (head_material, hair_material, body_material, cloth_material, thing_material):
+        make()
+
+
+def pieces():
+    """The shapes alone, with the materials already here."""
+    worn = {k: unreal.load_asset("%s/Materials/%s" % (HOME, v)) for k, v in dict(cloth="M_PeopleCloth", thing="M_PeopleThing", **{"%s_%s" % (p, a): "MI_%s_%s" % (p, a) for a in AVATARS for p in ("head", "body", "hair")}).items()}
+    say(unreal.WowPeopleLibrary.import_pieces(os.path.join(MADE, "people.bin"), HOME, worn) or "FAILED")
+
+
 def assets():
     lib = unreal.WowPeopleLibrary
     made = os.path.join(MADE, "people.bin")
@@ -340,15 +462,373 @@ def assets():
         for part, kind in (("head_" + a, "colour"), ("body_" + a, "colour"), ("hair_" + a, "colour"), ("head_%s_normal" % a, "normal"), ("body_%s_normal" % a, "normal")):
             pictures[part] = texture(part, kind)
     head, hair, body = head_material(), hair_material(), body_material()
-    materials = {"cloth": cloth_material(), "thing": thing_material()}
+    worn = {"cloth": cloth_material(), "thing": thing_material()}
     for a in AVATARS:
-        materials["head_" + a] = of(head, "MI_head_" + a, Photo=pictures["head_" + a], Relief=pictures["head_%s_normal" % a])
-        materials["body_" + a] = of(body, "MI_body_" + a, Photo=pictures["body_" + a], Relief=pictures["body_%s_normal" % a])
-        materials["hair_" + a] = of(hair, "MI_hair_" + a, Photo=pictures["hair_" + a])
-    say(lib.import_pieces(made, HOME, materials) or "FAILED")
+        worn["head_" + a] = of(head, "MI_head_" + a, Photo=pictures["head_" + a], Relief=pictures["head_%s_normal" % a])
+        worn["body_" + a] = of(body, "MI_body_" + a, Photo=pictures["body_" + a], Relief=pictures["body_%s_normal" % a])
+        worn["hair_" + a] = of(hair, "MI_hair_" + a, Photo=pictures["hair_" + a])
+    say(lib.import_pieces(made, HOME, worn) or "FAILED")
+    pigeon()
+
+
+# ---- A level's people --------------------------------------------------------------------------
+# Everything is found in the city itself: the walls and shop fronts of its export, what the streets' own
+# step set out (Tools/import_streets.py: stalls, cafe tables, benches), the ground and the walkable ways.
+
+CITIES = os.path.join(PROJECT, "Import", "Cities")
+KIT = "/Game/Streets/Meshes/"
+# (Wow::Town::Doing and Wow::People::Work, by number.)
+SIT, LOOK, WAIT, SELL, ARRANGE, SWEEP, TEA, PLAY, CHAT = 2, 5, 6, 8, 9, 10, 11, 12, 13
+PASSING, SELLER, WAITER, SITTER, ELDER, SWEEPER, BAKER = range(7)
+CLIP_SEAT = 0.48      # metres: how high the sitting clips' own seat is (Tools/people/acts.cpp)
+HEART = 95.0          # metres round the landmark: where most of them are, close enough to be a crowd
+WHOLE = 170.0         # and how far out the last of them go
+PEOPLE = 76
+KEEPERS = 42          # at most this many of them have a place of their own
+TRACE = unreal.TraceTypeQuery.TRACE_TYPE_QUERY1
+
+
+def at(x, y, z):
+    """The rules' metres to Unreal (WowConvert.h)."""
+    return unreal.Vector(-z * 100.0, x * 100.0, y * 100.0)
+
+
+def flat(a, b):
+    return math.hypot(a.x - b.x, a.y - b.y) / 100.0
+
+
+def facing(way):
+    return unreal.Rotator(0, 0, math.degrees(math.atan2(way.y, way.x)))
+
+
+class Ground:
+    """What the open level can tell of a place."""
+
+    def __init__(self, world):
+        self.world = world
+        self.nav = unreal.NavigationSystemV1
+
+    def ray(self, a, b):
+        hit = unreal.SystemLibrary.line_trace_single(self.world, a, b, TRACE, False, [], unreal.DrawDebugTrace.NONE, True)
+        return hit.to_tuple() if hit else None
+
+    def floor(self, p, up=60.0, down=200.0):
+        """Where a boot stands at `p`, or nothing."""
+        hit = self.ray(p + unreal.Vector(0, 0, up), p - unreal.Vector(0, 0, down))
+        return hit[4] if hit and not hit[1] else None
+
+    def roofed(self, p):
+        return self.ray(p + unreal.Vector(0, 0, 120), p + unreal.Vector(0, 0, 900)) is not None
+
+    def room(self, p, wide=26.0):
+        """Whether someone can stand on the floor at `p` with nothing through him."""
+        mid = p + unreal.Vector(0, 0, 112)
+        return unreal.SystemLibrary.capsule_trace_single(self.world, mid, mid + unreal.Vector(0, 0, 4), wide, 82, TRACE, False, [], unreal.DrawDebugTrace.NONE, True) is None
+
+    def reach(self, a, b):
+        """Metres on foot from one to the other, or nothing."""
+        path = self.nav.find_path_to_location_synchronously(self.world, a, b)
+        return path.get_path_length() / 100.0 if path and path.is_valid() and not path.is_partial() else None
+
+
+def seats_of_kit():
+    """The seats and the seller's side of everything the streets' kit has, from the shapes themselves
+    (Tools/streets): by the mesh's name, places as (what, x, y, z, facing x, facing z) in the thing's own metres."""
+    home = os.path.join(HERE, "streets")
+    if not os.path.isdir(home):
+        return {}
+    if home not in sys.path:
+        sys.path.insert(0, home)
+    try:
+        import market
+        import shops
+        import street
+    except ImportError as e:
+        say("the streets' kit cannot be read (%s): its seats are left empty" % e)
+        return {}
+    out, now = {}, []
+
+    def noting(make, high):
+        def made(s, *more, **named):
+            o, z = s.now.point((0, high, 0.02)), s.now.way((0, 0, 1))
+            now.append(("seat", o[0], o[1], o[2], z[0], z[2]))
+            return make(s, *more, **named)
+        return made
+    for module in (street, shops, market):
+        for name, high in (("cafe_chair", 0.472), ("plastic_chair", 0.43)):
+            if hasattr(module, name):
+                setattr(module, name, noting(getattr(module, name), high))
+    for module in (street, shops, market):
+        for name, make in list(vars(module).items()):
+            kind = name.split("_")[0]
+            if not callable(make) or getattr(make, "__module__", "") != module.__name__ or kind not in ("cafe", "chairs", "dikka", "stall", "foul", "corn", "juice", "cart", "kiosk", "shop") or name == "cafe_chair":
+                continue
+            count = make.__code__.co_argcount
+            for k in range(8 if count else 1):
+                now.clear()
+                try:
+                    shape = make(k) if count else make()
+                except Exception:  # noqa: BLE001 (a number the shape has not)
+                    break
+                if not hasattr(shape, "solid"):
+                    break
+                places = list(now) if kind != "chairs" or k != 2 else []      # (2: a stack of them)
+                deep = max([b[2] + b[5] / 2 for b in shape.solid] or [0.6])
+                back = min([b[2] - b[5] / 2 for b in shape.solid] or [-0.6])
+                if kind == "dikka":
+                    places = [("bench", -0.46, 0.455, 0.06, 0.12, 1.0), ("bench", 0.44, 0.455, 0.06, -0.2, 1.0)]
+                elif kind in ("stall", "foul", "corn", "juice", "cart"):
+                    places += [("seller", 0.25, 0, back - 0.38, 0, 1), ("seller", -0.3, 0, back - 0.55, 0, 1), ("buyer", -0.45, 0, deep + 0.42, 0, -1), ("buyer", 0.5, 0, deep + 0.5, 0, -1)]
+                elif kind in ("shop", "kiosk") and k >= 0 and name not in ("shop_shut",):
+                    places += [("keeper", 1.05, 0, deep + 0.45, 0, 1), ("buyer", 0.1, 0, deep + 0.6, 0, -1)]
+                if places:
+                    out[shape.name] = places
+    return out
+
+
+def fronts(city, name, mark, reach):
+    """The shop fronts of a district near `mark` (x, z): (x, z, out x, out z, wide), the rules' metres. A front
+    is a pane as high as a door, down to the street (openings.gdshader's glass)."""
+    import array
+    glass = {i for i, m in enumerate(city["materials"]) if m["kind"] == "openings"}
+    out = []
+    with open(os.path.join(CITIES, name, "city.bin"), "rb") as f:
+        for m in city["meshes"]:
+            o = m.get("origin")
+            if not o or math.hypot(o[0] - mark[0], o[2] - mark[1]) > reach + 40:
+                continue
+            for s in m["sections"]:
+                if s["material"] not in glass:
+                    continue
+                n = s["vertices"]
+                f.seek(s["at"])
+                v, w, i = array.array("f"), array.array("f"), array.array("i")
+                v.frombytes(f.read(12 * n))
+                w.frombytes(f.read(12 * n))
+                f.seek(16 * n, 1)
+                part = f.read(4 * n)[3::4]
+                i.frombytes(f.read(4 * s["indices"]))
+                for t in range(0, len(i) - 5, 6):
+                    q = set(i[t:t + 6])
+                    if any(part[k] > 94 for k in q):
+                        continue
+                    ys = [v[3 * k + 1] for k in q]
+                    if max(ys) - min(ys) < 1.95 or max(ys) > 4.6 or min(ys) > 0.75:
+                        continue
+                    xs, zs = [v[3 * k] for k in q], [v[3 * k + 2] for k in q]
+                    k = next(iter(q))
+                    wide = math.hypot(max(xs) - min(xs), max(zs) - min(zs))
+                    if 1.2 < wide < 9.0:
+                        out.append((o[0] + sum(xs) / len(xs), o[2] + sum(zs) / len(zs), w[3 * k], w[3 * k + 2], wide))
+    return out
+
+
+def told_apart(places, apart, start=()):
+    """Of these (nearest first) those that are not within `apart` metres of one already taken."""
+    kept = list(start)
+    n = len(kept)
+    for p in places:
+        if all(flat(p, q) > apart for q in kept):
+            kept.append(p)
+    return kept[n:]
+
+
+def pigeons_at(ground, streets, mark, kept):
+    """Where flocks feed (core/match/flocks.gd): open ground under the sky with room for one, apart from each
+    other, and how high over it the roofs let them wheel (cm)."""
+    out = []
+    for p in streets:
+        if len(out) == 26:
+            break
+        if flat(p, mark) < 7.0 or any(flat(p, q) < 34.0 for q, _ in out) or any(flat(p, q) < 4.0 for q in kept):
+            continue
+        rim = [p + unreal.Vector(math.cos(k * math.pi / 4) * 270, math.sin(k * math.pi / 4) * 270, 0) for k in range(8)]
+        floors = [ground.floor(q) for q in rim]
+        if any(f is None or abs(f.z - p.z) > 12 for f in floors) or ground.roofed(p):
+            continue
+        high = 0.0
+        for k in range(24):
+            r, a = (5.0, 9.0, 14.0)[k % 3] * 100, k * math.pi / 12
+            hit = ground.ray(p + unreal.Vector(math.cos(a) * r, math.sin(a) * r, 5000), p + unreal.Vector(math.cos(a) * r, math.sin(a) * r, 0))
+            high = max(high, hit[4].z - p.z if hit else 0.0)
+        high = max(high + 450.0, 1000.0)
+        if high <= 2600.0:
+            out.append((p, high))
+    return out
+
+
+def level_people(name):
+    import import_city
+    key = "".join(("_" + c.lower()) if c.isupper() and i and not name[i - 1].isupper() else c.lower() for i, c in enumerate(name))
+    if not os.path.exists(os.path.join(CITIES, key, "city.json")):
+        key = name.lower()
+    with open(os.path.join(CITIES, key, "city.json"), encoding="utf-8") as f:
+        city = json.load(f)
+    levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    level = import_city.level_of(key)
+    if not EAL.does_asset_exist(level) or not levels.load_level(level):
+        return unreal.log_error("[people] no level %s" % level)
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    everything = actors.get_all_level_actors()
+    actors.destroy_actors([a for a in everything if str(a.get_folder_path()).split("/")[0] == "People"])
+    area = next((a for a in everything if isinstance(a, unreal.WowPlayArea)), None)
+    if not area:
+        return unreal.log_error("[people] %s has no ground of its own (import_city.py)" % level)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    ground = Ground(world)
+    mark = area.get_editor_property("landmark")
+    streets = sorted(area.get_editor_property("streets"), key=lambda p: flat(p, mark))
+    near = [p for p in streets if flat(p, mark) < HEART]
+    if len(near) < 60:
+        near = streets[:60]
+    heart = max(flat(p, mark) for p in near) + 8.0
+
+    # Where they walk to: not only the middle of the street but along its sides, before the walls.
+    walks = []
+    for p in near + [q for q in streets if heart <= flat(q, mark) < WHOLE][::4]:
+        eye = p + unreal.Vector(0, 0, 90)
+        for k in range(8):
+            a = math.pi * k / 4 + 0.3
+            way = unreal.Vector(math.cos(a), math.sin(a), 0)
+            hit = ground.ray(eye, eye + way * 700)
+            far = (min(hit[2], 700.0) if hit else 700.0) - 75.0
+            if far > 60.0:
+                q = ground.floor(p + way * min(far, 520.0))
+                if q and abs(q.z - p.z) < 45 and ground.room(q, 34.0):
+                    walks.append(q)
+    walks = told_apart([p for p in near if ground.room(p)] + walks, 2.6)
+    walks = [p for p in walks if ground.reach(p, mark) is not None][:420]
+
+    # The places of their own. (at, facing, what he does, what he is), those sitting together as one group.
+    groups, stalls, benches = [], [], []
+
+    def placed(t, spot, high=0.0):
+        what, x, y, z, fx, fz = spot
+        p = t.transform_position(at(x, y, z))
+        way = t.transform_direction(at(fx, 0, fz))
+        return what, p, facing(way)
+
+    def standing(p, turn):
+        q = ground.floor(p + unreal.Vector(0, 0, 40))
+        return q if q and ground.room(q, 22.0) else None
+
+    kit = seats_of_kit()
+    for shape, spots in sorted(kit.items()):
+        mesh = unreal.load_asset(KIT + shape) if EAL.does_asset_exist(KIT + shape) else None
+        for t in (unreal.WowCityLibrary.instances_of(mesh, False) if mesh else []):
+            if flat(t.translation, mark) > WHOLE:
+                continue
+            sat, sold = [], None
+            for spot in spots:
+                what, p, turn = placed(t, spot)
+                if what in ("seat", "bench"):
+                    sat.append((p - unreal.Vector(0, 0, CLIP_SEAT * 100), turn, what))
+                elif what == "buyer":
+                    q = standing(p, turn)
+                    if q:
+                        stalls.append((q, turn))
+                elif not sold:
+                    q = standing(p, turn)
+                    if q:
+                        sold = (q, turn, SELL if what == "seller" else WAIT, SELLER)
+            if sold:
+                groups.append([sold])
+            if sat:
+                board = shape in ("cafe_1", "cafe_4", "cafe_7")
+                groups.append([(p, turn, CHAT if what == "bench" else PLAY if board else TEA if k % 2 == 0 else CHAT, ELDER if what == "bench" else SITTER) for k, (p, turn, what) in enumerate(sat[:3])])
+
+    # A chair left before a door is somebody's.
+    chairs = [m["name"] for m in city["meshes"] if m["name"].startswith("Prop") and any("plastic_monobloc" in (v or "") for s in m["sections"] for v in city["materials"][s["material"]]["textures"].values())]
+    for prop in chairs:
+        path = "/Game/Cities/%s/Meshes/%s" % (key, prop)
+        for t in (unreal.WowCityLibrary.instances_of(unreal.load_asset(path), False) if EAL.does_asset_exist(path) else []):
+            if flat(t.translation, mark) < heart:
+                _, p, turn = placed(t, ("seat", 0, 0.44, 0.02, 0, 1))
+                groups.append([(p - unreal.Vector(0, 0, CLIP_SEAT * 100), turn, CHAT if len(groups) % 2 else SIT, ELDER)])
+
+    # The shops: their keepers by the door, and those who look at what is in the window.
+    keepers = []
+    lm = city["landmark"]["at"]
+    for x, z, ox, oz, wide in fronts(city, key, lm, heart):
+        side = 0.5 * wide - 0.35
+        out = at(ox, 0, oz)
+        door = at(x + oz * side + ox * 0.62, 0.3, z - ox * side + oz * 0.62)
+        q = ground.floor(door + unreal.Vector(0, 0, 60))
+        if q and flat(q, mark) < heart and ground.room(q, 24.0):
+            keepers.append((q, facing(out)))
+            w = ground.floor(at(x - oz * side * 0.2 + ox * 1.05, 0.6, z + ox * side * 0.2 + oz * 1.05))
+            if w and ground.room(w, 24.0):
+                stalls.append((w, facing(out * -1)))
+    keepers.sort(key=lambda k: flat(k[0], mark))
+    for n, (q, turn) in enumerate(keepers):
+        groups.append([(q, turn, SWEEP if n % 6 == 4 else WAIT if n % 3 == 1 else SELL, SWEEPER if n % 6 == 4 else SELLER)])
+
+    # Nearest first, no two groups on top of each other, each one's place reached on foot (he runs from it).
+    def fair(g):
+        # (What the streets set out is taken before a bare doorway.)
+        return flat(g[0][0], mark) + (45.0 if g[0][3] in (SELLER, SWEEPER) and g[0][2] != SELL else 0.0)
+    groups.sort(key=fair)
+    posts, taken, kinds = [], [], {}
+    for g in groups:
+        p = g[0][0]
+        if len(posts) + len(g) > KEEPERS or any(flat(p, q) < 3.4 for q in taken):
+            continue
+        kind = g[0][3]
+        if kinds.get(kind, 0) >= {SELLER: 22, SWEEPER: 4, SITTER: 14, ELDER: 12}[kind]:
+            continue
+        foot = min(walks, key=lambda w: flat(w, p), default=None)
+        if not foot or flat(foot, p) > 9.0:
+            continue
+        taken.append(p)
+        kinds[kind] = kinds.get(kind, 0) + len(g)
+        posts += g
+    stalls = [s for s in stalls if min((flat(s[0], w) for w in walks), default=99) < 5.0]
+    stalls = [s for s in stalls if s[0] in told_apart([q for q, _ in stalls], 1.1)][:90]
+
+    # The houses' own rooms, to run into: where the loot of the ground floor lies, under a roof.
+    rooms = []
+    for p in sorted((at(*q) for q in city["loot"] if q[1] < 0.8), key=lambda q: flat(q, mark)):
+        if flat(p, mark) < WHOLE + 30 and all(flat(p, r) > 5.0 for r in rooms) and ground.roofed(p):
+            q = ground.floor(p)
+            if q and ground.reach(q, mark) is not None:
+                rooms.append(q)
+
+    folk = actors.spawn_actor_from_class(unreal.WowTownsfolk, mark)
+    folk.set_actor_label("People")
+    folk.set_folder_path("People")
+
+    def turned(pairs):
+        return [unreal.Transform(p, r, unreal.Vector(1, 1, 1)) for p, r in pairs]
+    own = []
+    for p, turn, doing, work in posts:
+        o = unreal.WowTownPost()
+        o.set_editor_property("at", unreal.Transform(p, turn, unreal.Vector(1, 1, 1)))
+        o.set_editor_property("doing", doing)
+        o.set_editor_property("work", work)
+        own.append(o)
+    for k, v in dict(city=key, count=min(PEOPLE, 80), streets=walks, stalls=turned(stalls), benches=[], posts=own, doors=[unreal.Transform(p, unreal.Rotator(), unreal.Vector(1, 1, 1)) for p in rooms]).items():
+        folk.set_editor_property(k, v)
+    flocks = pigeons_at(ground, streets, mark, [p for p, *_ in posts])
+    if flocks:
+        birds = actors.spawn_actor_from_class(unreal.WowPigeons, mark)
+        birds.set_actor_label("Pigeons")
+        birds.set_folder_path("People")
+        birds.set_editor_property("places", [p for p, _ in flocks])
+        birds.set_editor_property("heights", [h for _, h in flocks])
+    say("%s: %d flocks of pigeons" % (key, len(flocks)))
+    levels.save_current_level()
+    say("%s: %d people round %.0f m; %d places to walk to, %d with a place of their own (%s), %d fronts and stalls to look at, %d houses to run into" % (
+        key, min(PEOPLE, 80), heart, len(walks), len(posts), ", ".join("%d %s" % (n, ("passing", "sellers", "waiters", "at tea", "elders", "sweepers", "bakers")[k]) for k, n in sorted(kinds.items())), len(stalls), len(rooms)))
+
+
+def main(name, opts=None):
+    level_people(name)
 
 
 if __name__ == "__main__":
-    words = [w for w in sys.argv[1:] if not w.startswith("-")]
-    if words == ["assets"]:
-        assets()
+    # (Several in one go: "pieces pigeon cairo dubai".)
+    parts = dict(assets=assets, materials=materials, pieces=pieces, pigeon=pigeon)
+    todo = [w for w in sys.argv[1:] if not w.startswith("-")]
+    if todo == ["pieces"]: todo += ["cairo", "damascus", "dubai", "jeddah", "riyadh", "beirut"]  # TEMP
+    for word in todo:
+        parts[word]() if word in parts else main(word)

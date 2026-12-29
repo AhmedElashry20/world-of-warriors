@@ -9,6 +9,7 @@
 #include "WowPeopleLibrary.generated.h"
 
 class UMaterialInterface;
+class UStaticMesh;
 class UTexture2D;
 
 UCLASS()
@@ -26,4 +27,10 @@ public:
 	// "cloth", "thing". Returns a line saying what was made; empty when it failed.
 	UFUNCTION(BlueprintCallable, Category = "Wow|People")
 	static FString ImportPieces(const FString& File, const FString& Package, const TMap<FName, UMaterialInterface*>& Materials);
+
+	// One pigeon, 34 cm long, standing with its wings open (the test bed's scenes/maps/flock_view.gd): its
+	// material folds, beats and flies it. First texture coordinates: the part (0 body, 1/4 head, 1/2 feet,
+	// 3/4 wing) and how far out along the wing or forward on the neck; second: the shade and the side.
+	UFUNCTION(BlueprintCallable, Category = "Wow|People")
+	static UStaticMesh* MakePigeon(const FString& Package, UMaterialInterface* Material);
 };

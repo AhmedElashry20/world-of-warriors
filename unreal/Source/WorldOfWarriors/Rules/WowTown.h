@@ -32,6 +32,7 @@ constexpr double ShelterReach = 40.0;   // m: a house whose door is this near is
 constexpr double ShelterWay = 65.0;     // m: and whose way along the streets is no longer than this
 constexpr int ShelterPeople = 5;        // at most this many in each
 constexpr size_t ShelterTried = 5;      // the ways to the nearest few weighed
+constexpr double NoWayApart = 3.0;      // m: further than this a spot without a way to it is not walked to
 constexpr int FleePerTick = 5;          // a crowd turns to run over a few tenths of a second, not in one
 
 enum class Doing : uint8_t
