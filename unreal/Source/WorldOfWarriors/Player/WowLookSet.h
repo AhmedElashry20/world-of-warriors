@@ -11,6 +11,7 @@
 
 class UAnimSequence;
 class UMaterialInterface;
+class UPhysicsAsset;
 class USkeletalMesh;
 class UStaticMesh;
 class UWowMotionSet;
@@ -77,4 +78,8 @@ public:
 	// set's own clips are played.
 	UPROPERTY(Config, EditAnywhere, Category = "Wow")
 	TSoftObjectPtr<UWowMotionSet> MotionSet;
+
+	// What the body falls with when he dies (Tools/import_soldier_limbs.py); none: the mesh's own.
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UPhysicsAsset> Limbs;
 };

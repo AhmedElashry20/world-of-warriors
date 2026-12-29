@@ -31,7 +31,7 @@ namespace
 	// The ground is felt for under the feet of those this near the eye, cm.
 	constexpr double FeltWithin = 4000.0;
 	// How long he falls by the clip before he is limp, seconds.
-	constexpr float FallTime = 0.42f;
+	constexpr float FallTime = 0.3f;
 	constexpr float WaitForBlow = 0.07f;
 
 	// The clip of a name, and how it steps: from the motion set, or as near as the look set has it.
@@ -250,6 +250,8 @@ bool UWowLookComponent::FallDown()
 		return false;
 	}
 	FallenFor = 0.f;
+	// (Seen or not, his limbs must be where he is when they are let go.)
+	S->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	return true;
 }
 
@@ -300,8 +302,8 @@ void UWowLookComponent::MoveFall(float DeltaTime)
 	if (bBlow)
 	{
 		const FName Bone = Mesh->FindClosestBone(BlowAt, nullptr, 0.f, true);
-		Mesh->AddImpulseAtLocation(BlowWay * 2600.0 * BlowHard, BlowAt, Bone);
-		Mesh->AddImpulse(BlowWay * 55.0 * BlowHard, NAME_None, true);
+		Mesh->AddImpulseAtLocation(BlowWay * 1900.0 * BlowHard, BlowAt, Bone);
+		Mesh->AddImpulse(BlowWay * 28.0 * BlowHard, NAME_None, true);
 	}
 }
 
@@ -322,14 +324,14 @@ void UWowLookComponent::DropWeapon(const FVector& Push)
 	Dropped->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Dropped->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	Dropped->SetCanEverAffectNavigation(false);
-	Dropped->SetHiddenInGame(true);
 	Dropped->RegisterComponent();
 	BodyGun->AttachToComponent(Dropped, FAttachmentTransformRules::KeepWorldTransform);
 	BodyMag->AttachToComponent(Dropped, FAttachmentTransformRules::KeepWorldTransform);
-	Dropped->SetHiddenInGame(false, true);
 	Dropped->SetSimulatePhysics(true);
 	Dropped->SetMassOverrideInKg(NAME_None, 3.6f);
-	Dropped->SetAngularDamping(1.2f);
+	Dropped->SetAngularDamping(0.3f);
+	// (It must not fall asleep standing on its muzzle.)
+	Dropped->BodyInstance.SleepFamily = ESleepFamily::Sensitive;
 	Dropped->SetPhysicsLinearVelocity(Push + FVector(0.0, 0.0, 40.0));
 	Dropped->SetPhysicsAngularVelocityInDegrees(FVector(FMath::FRandRange(-90.0, 90.0), FMath::FRandRange(-90.0, 90.0), FMath::FRandRange(-60.0, 60.0)));
 }

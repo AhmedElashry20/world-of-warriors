@@ -123,13 +123,13 @@ int main(int N, char** A)
 			for (int I = 0; I < std::stoi(A[K + 2]); ++I)
 			{
 				std::vector<Place> P = At(C, C.Seconds * I / std::stoi(A[K + 2]));
-				P[0].P = {};
+				P[0].P = Quat{0, 1, 0, 0}.Turn(P[0].P);
 				P[0].Q = Quat{0, 1, 0, 0} * P[0].Q;
 				std::vector<Tri> T3;
 				Skin(Body, InBody(Body, P), T3);
 				View V;
 				V.Yaw = std::stod(A[K + 1]);
-				V.Wide = 1.6;
+				V.Wide = 2.0;
 				S.Add(T3, V);
 			}
 		}

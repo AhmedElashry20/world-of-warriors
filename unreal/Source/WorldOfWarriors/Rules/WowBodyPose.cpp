@@ -13,6 +13,8 @@ using namespace Sums;
 
 namespace
 {
+	// Where a butt sits, from the shoulder's joint: in the hollow beside it.
+	const Vec3 PocketOff{-0.052, -0.005, -0.085};
 	constexpr double PalmThick = 0.021, FingerThick = 0.0085, FingerEnd = 0.021;  // of a gloved hand, metres
 }
 
@@ -305,12 +307,12 @@ Shape Mover::Lie(const Rig& G) const
 	// Flat behind the weapon, on the elbows, the legs apart and the feet turned out, heels down.
 	Shape F;
 	const double Breath = std::sin(Clock * 1.4) * 0.004;
-	F.Hip = {Yawed(-5 * Deg) * Pitched(-86 * Deg), {0.05, 0.125 + Breath * 0.5, 0.17}};
-	F.Chest = Yawed(-3 * Deg) * Pitched((-71.0 + PitchNow / Deg * 0.25) * Deg);
+	F.Hip = {Yawed(-5 * Deg) * Pitched(-86 * Deg), {-0.05, 0.125 + Breath * 0.5, 0.05}};
+	F.Chest = Yawed(-3 * Deg) * Pitched((-74.0 + PitchNow / Deg * 0.25) * Deg);
 	for (int S = 0; S < 2; ++S)
 	{
 		const double Out = S == L ? -1.0 : 1.0;
-		F.Foot[S] = {Quat::Look({0.80 * Out, -0.10, 0.60}, {0.15 * Out, 0.10, -1.0}), {0.05 + 0.27 * Out, 0.075, S == L ? 0.945 : 0.905}};
+		F.Foot[S] = {Quat::Look({0.80 * Out, -0.10, 0.60}, {0.15 * Out, 0.10, -1.0}), {-0.05 + 0.27 * Out, 0.075, S == L ? 0.825 : 0.785}};
 		F.Knee[S] = Vec3{0.75 * Out, -0.55, -0.15}.Normalized();
 		F.Toe[S] = G.ToeRest[S];
 	}
@@ -324,7 +326,7 @@ Shape Mover::Crawl(const Rig& G) const
 	Shape C;
 	const double A = Strides * 2.0 * Pi;
 	const double Sway = std::sin(A);
-	C.Hip = {Yawed(10 * Deg * Sway) * Rolled(7 * Deg * Sway) * Pitched(-80 * Deg), {0.035 * Sway, 0.205 + 0.018 * std::cos(2.0 * A), 0.17}};
+	C.Hip = {Yawed(10 * Deg * Sway) * Rolled(7 * Deg * Sway) * Pitched(-80 * Deg), {0.035 * Sway, 0.205 + 0.018 * std::cos(2.0 * A), 0.10}};
 	C.Chest = Yawed(-9 * Deg * Sway) * Rolled(-6 * Deg * Sway) * Pitched(-71 * Deg);
 	for (int S = 0; S < 2; ++S)
 	{
@@ -345,7 +347,7 @@ Shape Mover::Crawl(const Rig& G) const
 			Lift = 0.035 * std::sin(U * Pi);
 		}
 		const double Drawn = 0.5 - Z / Far;  // 0: out behind, 1: drawn up
-		C.Foot[S] = {Quat::Look({0.55 * Out, -0.25, 0.80}, {0.35 * Out, -0.35, -0.85}), {(0.20 + 0.10 * Drawn) * Out, 0.085 + Lift, 0.735 + Z}};
+		C.Foot[S] = {Quat::Look({0.55 * Out, -0.25, 0.80}, {0.35 * Out, -0.35, -0.85}), {(0.20 + 0.10 * Drawn) * Out, 0.085 + Lift, 0.665 + Z}};
 		C.Knee[S] = Vec3{(0.7 + 0.5 * Drawn) * Out, -0.50 + 0.1 * Drawn, -0.3}.Normalized();
 		C.Toe[S] = G.ToeRest[S] * Quat::About(ToRight, -14 * Deg);
 	}
@@ -531,6 +533,27 @@ void Mover::Arms(Work& W, double HandDown)
 	const double Size = Held_.Size;
 	const double Lying = Smooth((Flat - 0.45) / 0.55), Stood = 1.0 - Smooth(Flat);
 	const double Go = Smooth(Moving);
+	if (Held_.bShouldered && !bBare)
+	{
+		// A weapon held far out: he turns his left shoulder to it, as far as that arm needs.
+		const double Reaches = std::max(Smooth(Up), Smooth(Aimed)) * (1.0 - Port) * (1.0 - Go * Lying);
+		const Quat To = Pitched(PitchNow);
+		const double Long = (G.ArmLong[L] + G.ForeLong[L]) * 0.965;
+		for (int Try = 0; Try < 4 && Reaches > 0.0; ++Try)
+		{
+			const Place At{To, W.P(G.Arm[R]) + W.Turned(G.Spine[2]).Turn(PocketOff) - To.Turn(Held_.Butt * Size)};
+			const double Short = (W.HandOn(L, At, Held_.Left, Size).P - W.P(G.Arm[L])).Length() - Long;
+			if (Short < 0.003)
+			{
+				break;
+			}
+			const Quat By = Yawed(-std::min(Short * 3.2, 0.2) * Reaches);
+			for (int K = 0; K < 3; ++K)
+			{
+				W.Turn(G.Spine[K], By.Part(1.0 / 3.0));
+			}
+		}
+	}
 	const Quat Chest = W.Turned(G.Spine[2]);
 	const Vec3 Shoulders = (W.P(G.Arm[L]) + W.P(G.Arm[R])) * 0.5;
 	const auto OnChest = [&](const Vec3& V) { return Shoulders + Chest.Turn(V); };
@@ -554,6 +577,24 @@ void Mover::Arms(Work& W, double HandDown)
 	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03 - 0.20 * Loaded), 1.0);
 	if (bBare)
 	{
+		const double Down = std::max(Lying, HandDown);
+		if (Down > 0.0)
+		{
+			// Nothing in them: the forearms on the ground before him, one after the other when he crawls.
+			for (int S = 0; S < 2; ++S)
+			{
+				const double Out = S == L ? -1.0 : 1.0;
+				const double A = std::sin(Strides * 2.0 * Pi) * Out;
+				const Vec3 X = Vec3{0.0, -1.0, 0.0} * G.HandAcross[S].X;
+				const Vec3 Y = Vec3{-0.35 * Out, 0.0, -1.0}.Normalized();
+				const Place Ground{Quat::Of(X, Y, Quat::Cross(X, Y)), {Shoulders.X + (0.15 + 0.03 * A) * Out, 0.05 + 0.05 * Go * Smooth(-A), Shoulders.Z - 0.26 - 0.13 * A * Go}};
+				W.ReachArm(S, W.In[I(G.Hand[S])].Toward(Ground, Down), Vec3{0.75 * Out, -0.45, 0.45});
+				for (int F = 1; F < 5; ++F)
+				{
+					W.Curl(S, F, 10 * Deg, 14 * Deg, 10 * Deg);
+				}
+			}
+		}
 		bMagazineShown = false;
 		WeaponAt = W.In[I(G.Hand[R])];
 		MagazineAt = WeaponAt;
@@ -569,7 +610,7 @@ void Mover::Arms(Work& W, double HandDown)
 	const double Step = Strides * 2.0 * Pi;
 	const double Sway = Go * (1.0 - 0.75 * Aimed);
 	const Quat Swing = Yawed((0.020 * std::sin(Step) + 0.004 * std::sin(Clock * 0.9)) * (0.2 + Sway)) * Pitched((0.013 * std::sin(2.0 * Step + 0.6) + 0.004 * std::sin(Clock * 1.55)) * (0.3 + Sway));
-	const Vec3 Pocket = W.P(G.Arm[R]) + Chest.Turn({-0.052, -0.005, -0.085});
+	const Vec3 Pocket = W.P(G.Arm[R]) + Chest.Turn(PocketOff);
 	const Vec3 Butt = Held_.Butt * Size;
 	Place Gun_;
 	if (Held_.bShouldered)

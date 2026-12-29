@@ -15,6 +15,7 @@
 #include "Player/WowLookSet.h"
 #include "Player/WowMotionSet.h"
 #include "Player/WowMovementComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules/WowCombat.h"
 
@@ -85,6 +86,10 @@ void UWowLookComponent::Dress()
 	USkeletalMeshComponent* Body = S->GetMesh();
 	Body->SetSkeletalMesh(Set->Body);
 	Body->SetAnimInstanceClass(UWowBodyAnim::StaticClass());
+	if (UPhysicsAsset* Limbs = GetDefault<UWowLookSettings>()->Limbs.LoadSynchronous())
+	{
+		Body->SetPhysicsAsset(Limbs);
+	}
 	// (Moved, then thought of, then drawn: no part of him a frame behind another.)
 	AddTickPrerequisiteComponent(S->GetCharacterMovement());
 	Body->AddTickPrerequisiteComponent(this);
