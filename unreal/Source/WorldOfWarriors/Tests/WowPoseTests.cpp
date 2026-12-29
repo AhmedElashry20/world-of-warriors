@@ -262,7 +262,8 @@ public:
 			PC->SetViewTarget(Me);
 		}
 		const Wow::WeaponData* Data = Gun->HeldData();
-		const double First = P.After >= 0.f ? P.After : P.Pose == EPose::Reload && Data ? Data->ReloadTime * 0.45 : Lies(P.Pose) || Dies(P.Pose) ? 2.0 : 1.0;
+		// (At ease the weapon comes down only when all has been quiet for a while.)
+		const double First = P.After >= 0.f ? P.After : P.Pose == EPose::Reload && Data ? Data->ReloadTime * 0.45 : P.bSeen && P.Pose == EPose::Stand ? 7.0 : Lies(P.Pose) || Dies(P.Pose) ? 2.0 : 1.0;
 		// (From another side: a moment for the picture to settle.)
 		if (For < Settled + First + Taken * (P.Count > 0 ? P.Every : 0.3f))
 		{

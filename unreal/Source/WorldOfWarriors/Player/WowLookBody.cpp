@@ -231,7 +231,9 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	O.bGrounded = !S->GetCharacterMovement()->IsFalling();
 	// (Whether he sprints is told by his pace: his buttons are known on his own machine only.)
 	O.bSprinting = S->GetVelocity().Size2D() > (S->Rules().RunSpeed + 0.5) * 100.0;
-	O.Pitch = WowConvert::PitchToRules(S->GetBaseAimRotation().Pitch);
+	// (Where he aims, not where the camera is: the pawn's own word for it is the view's, which may be
+	// another's. Without a controller here it is what the server tells of him.)
+	O.Pitch = WowConvert::PitchToRules(FRotator::NormalizeAxis(S->GetController() ? S->GetControlRotation().Pitch : S->GetBaseAimRotation().Pitch));
 	O.Lean = S->CurrentPose().Lean;
 	O.Kind = Wow::Body::HoldOf(TCHAR_TO_UTF8(*Hold.ToString()));
 	O.bHandsFree = S->HandsBusy();

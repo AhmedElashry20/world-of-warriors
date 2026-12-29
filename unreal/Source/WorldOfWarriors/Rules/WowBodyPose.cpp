@@ -444,6 +444,16 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 		}
 		Clip.Hip.P.Y += (1.0 - Low) * Less * 0.10;
 	}
+	if (Air > 0.0)
+	{
+		// The clip leaps over something, its knees at the belt: a hop in place lets them hang more.
+		for (int S = 0; S < 2; ++S)
+		{
+			const double Out = S == L ? -1.0 : 1.0;
+			const Place Hangs{Yawed(-0.12 * Out) * Pitched(-28 * Deg), Clip.Hip.P + Vec3{0.11 * Out, -0.76 + 0.05 * Out, 0.10 + 0.07 * Out}};
+			Clip.Foot[S] = Clip.Foot[S].Toward(Hangs, 0.55 * Air);
+		}
+	}
 	Shape Now_ = Clip;
 
 	// ---- The stance
@@ -799,6 +809,14 @@ void Mover::Arms(Work& W, double HandDown)
 	const double K = Kick.At;
 	Gun_.P += Gun_.Q.Turn({0.0, 0.004 * K, 0.021 * K * (Held_.bShouldered ? 1.0 : 1.4)});
 	Gun_.Q = Gun_.Q * Pitched(0.020 * K * (Held_.bShouldered ? 1.0 : 3.0));
+
+	// ---- A hit knocks it off its line, about the butt, and the muzzle drops
+	if (const double Hurt = Jolt.At.Length(); Hurt > 0.001)
+	{
+		const Vec3 Stock = Gun_.At(Butt);
+		Gun_.Q = Vector(Jolt.At * 0.75) * Gun_.Q * Pitched(-0.35 * Hurt) * Rolled(0.5 * Hurt);
+		Gun_.P = Stock - Gun_.Q.Turn(Butt) + Vec3{0.0, -0.10 * Hurt, 0.0};
+	}
 
 	// ---- The shoulders go with what the hands hold, a little
 	Place Hands[2] = {W.HandOn(L, Gun_, Held_.Left, Size), W.HandOn(R, Gun_, Held_.Right, Size)};

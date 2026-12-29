@@ -68,9 +68,9 @@ void Mover::Hit(const Blow& B)
 	const double High = Math::Clamp((B.At.Y - 0.9) / 0.6, 0.0, 1.0);
 	const Vec3 Bend = Quat::Cross({0.0, 1.0, 0.0}, Push);
 	const Vec3 Round{0.0, (B.At.Z * Push.X - B.At.X * Push.Z) * 5.0, 0.0};
-	Jolt.Speed += (Bend * (0.6 + 1.6 * High) + Round) * (3.2 * B.Hard);
-	JoltHead.Speed += (Bend * (B.At.Y > 1.45 ? 6.5 : 2.0) + Round * 0.6) * (1.8 * B.Hard);
-	Shove.Speed += Vec3{Push.X * 0.5, -0.45 * (1.0 - 0.6 * High), Push.Z * 0.5} * B.Hard;
+	Jolt.Speed += (Bend * (0.6 + 1.6 * High) + Round) * (4.2 * B.Hard);
+	JoltHead.Speed += (Bend * (B.At.Y > 1.45 ? 6.5 : 2.0) + Round * 0.6) * (2.4 * B.Hard);
+	Shove.Speed += Vec3{Push.X * 1.2, -2.7 * (1.0 - 0.75 * High), Push.Z * 1.2} * B.Hard;
 }
 
 void Mover::Step(const Order& In, double Dt, const IClips& Clips)
@@ -148,9 +148,9 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 	const double Heavy = In.Kind == Hold::Shotgun ? 2.0 : In.Kind == Hold::Marksman ? 1.6 : In.Kind == Hold::Pistol ? 1.0 : 0.8;
 	Kick.Speed += 26.0 * Heavy * static_cast<double>(New);
 	Kick.Step(0.0, Dt, 24.0, 0.75);
-	Jolt.Step({}, Dt, 11.0, 0.6);
+	Jolt.Step({}, Dt, 9.0, 0.6);
 	JoltHead.Step({}, Dt, 13.0, 0.55);
-	Shove.Step({}, Dt, 10.0, 0.7);
+	Shove.Step({}, Dt, 8.0, 0.7);
 
 	for (int S = 0; S < 2; ++S)
 	{
