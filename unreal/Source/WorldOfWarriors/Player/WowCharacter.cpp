@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowInputFrame.h"
+#include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowWeather.h"
@@ -44,6 +45,9 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 
 	Vitals = CreateDefaultSubobject<UWowVitalsComponent>(TEXT("Vitals"));
 	Weapon = CreateDefaultSubobject<UWowWeaponComponent>(TEXT("Weapon"));
+	// The body stands on the capsule's foot and faces its front (its mesh looks along -Y).
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, 90.f, 0.f));
+	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
 }
 
 void AWowCharacter::BeginPlay()
@@ -447,7 +451,8 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 		// Rules view space (x right, y up, z back) -> the camera's (x forward, y right, z up), cm.
 		const FVector Offset(-Out.Offset.Z * 100.0, Out.Offset.X * 100.0, Out.Offset.Y * 100.0);
 		const FRotator Turn(static_cast<float>(Out.Angles.X), static_cast<float>(-Out.Angles.Y), static_cast<float>(Out.Angles.Z));
-		Arms->SetRelativeLocationAndRotation(ArmsRest + Offset, ArmsRestRotation + Turn);
+		const FTransform Rest(ArmsRestRotation, ArmsRest);
+		Arms->SetRelativeTransform(Rest * FTransform(Turn, Offset));
 	}
 }
 

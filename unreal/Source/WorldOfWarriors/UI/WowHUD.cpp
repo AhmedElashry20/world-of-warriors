@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowCompass.h"
@@ -27,6 +28,9 @@
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
@@ -233,9 +237,19 @@ namespace
 			Owner = Args._Owner;
 			const FSlateFontInfo Big = FCoreStyle::GetDefaultFontStyle("Bold", 26);
 			const FSlateFontInfo Small = FCoreStyle::GetDefaultFontStyle("Regular", 16);
+			if (UWowLookSet* Looks = GetDefault<UWowLookSettings>()->LookSet.LoadSynchronous(); Looks && Looks->ScopeMaterial)
+			{
+				Scope.Reset(Looks->ScopeMaterial);
+				ScopeBrush.SetResourceObject(Looks->ScopeMaterial);
+			}
 			ChildSlot
 			[
 				SNew(SOverlay)
+				// Through a scope: under everything else.
+				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+				[
+					SNew(SImage).Image(&ScopeBrush).Visibility_Lambda([this] { return Scope && Scoped() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				]
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 6.f)
 				[
 					SNew(SWowCompass).Owner(Owner)
@@ -422,12 +436,13 @@ namespace
 		// milliradians. Arrows: up/down the elevation, left/right the wind (where to hold).
 		// The breath through a scope (Wow::View::Hands, the character's BreathState): the same lines
 		// as the test bed's scope.
+		TStrongObjectPtr<UMaterialInterface> Scope;
+		FSlateBrush ScopeBrush;
 		bool Scoped() const
 		{
 			const AWowCharacter* S = Soldier();
 			const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
-			const Wow::WeaponData* Data = W ? W->HeldData() : nullptr;
-			return S && S->IsAlive() && Data && Data->bScope && W->AdsAmount() >= 0.9;
+			return S && S->IsAlive() && W && W->IsScoped();
 		}
 
 		FText BreathText() const

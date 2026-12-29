@@ -66,7 +66,8 @@ platforms, the glTF importer plugin for the district tiles, and render settings 
 
 Nothing to import for it: the game mode, character, controller, HUD and game state are C++ and set
 as the project's defaults (`GlobalDefaultGameMode`), and without a weapons table the rules' four
-built-in weapons are used. The bodies are capsules until a mesh is set (a later step).
+built-in weapons are used. The bodies, arms and weapons are drawn from `/Game/Soldier/WowLookSet` (`Tools/export_soldier.sh`, then
+`Tools/import_soldier.py`; both are only needed to remake it). Pictures of every pose: `Tools/poses.sh`.
 
 1. File > New Level > Empty Level. Save it as `Content/Maps/Test` (the folder the story mode looks in).
 2. From Place Actors: a `Directional Light` (the sun: the effects code turns it with the time of

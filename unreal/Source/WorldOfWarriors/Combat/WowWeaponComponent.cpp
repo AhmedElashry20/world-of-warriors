@@ -78,6 +78,14 @@ void UWowWeaponComponent::BeginPlay()
 	PublishState();
 }
 
+FName UWowWeaponComponent::HeldHold() const
+{
+	const FWowWeaponRow* Row = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(State.WeaponId, TEXT("WowLook"), false) : nullptr;
+	const FString Kind = Row ? Row->Category : State.WeaponId.ToString();
+	return Kind == TEXT("pistol") ? FName("pistol") : Kind == TEXT("shotgun") ? FName("shotgun")
+		: Kind == TEXT("dmr") || Kind == TEXT("sniper") ? FName("marksman") : FName("rifle");
+}
+
 float UWowWeaponComponent::AdsMoveFactor() const
 {
 	return Loadout ? static_cast<float>(Loadout->Current().Data.AdsMoveFactor) : 1.f;
@@ -86,6 +94,12 @@ float UWowWeaponComponent::AdsMoveFactor() const
 float UWowWeaponComponent::AdsAmount() const
 {
 	return Loadout ? static_cast<float>(Loadout->Current().Ads) : 0.f;
+}
+
+bool UWowWeaponComponent::IsScoped() const
+{
+	const Wow::WeaponData* Data = HeldData();
+	return Data && Data->bScope && AdsAmount() >= 0.9f;
 }
 
 FVector2D UWowWeaponComponent::RecoilDegrees() const

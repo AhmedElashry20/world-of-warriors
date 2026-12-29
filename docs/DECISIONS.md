@@ -1449,3 +1449,7 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   to 27.9 and the project builds with it, so it stays.
 - The GitHub repository is public: Epic's template content (the mannequins) may be used in the game but not
   published as source files, so it is never committed here.
+- **The soldier's motion is recorded, not remade:** the test bed bends its bodies with code (IK, layers), so each hold's
+  poses and gaits are recorded from it as plain clips and played in Unreal. Change one there, run the two scripts again.
+- **Lumen without hardware ray tracing:** the game ran out of graphics memory three times when another program (a language
+  model, over 20 GB) shared the 36 GB. Software Lumen and a 1500 MB texture pool use less.

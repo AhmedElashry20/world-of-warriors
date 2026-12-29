@@ -114,8 +114,12 @@ public:
 	// The catalog index of a weapon row (-1: not carried in this catalog).
 	int32 IndexOf(FName Row) const { return RowNames.IndexOfByKey(Row); }
 	const TArray<FName>& GetRowNames() const { return RowNames; }
+	// How the weapon in the hands is held, for every machine: rifle, marksman, shotgun or pistol.
+	FName HeldHold() const;
 	// The held weapon's ADS amount 0..1 (for the camera's zoom).
 	float AdsAmount() const;
+	// Whether the eye is at the held weapon's scope.
+	bool IsScoped() const;
 	// The held weapon's recoil, degrees (added to the view).
 	FVector2D RecoilDegrees() const;
 	// The held weapon's numbers (none before BeginPlay).

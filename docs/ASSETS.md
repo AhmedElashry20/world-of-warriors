@@ -249,6 +249,13 @@ editor, imports the same files listed above from `assets/audio/{weapons,footstep
 licences; the CC-BY 3.0 footsteps keep their credit in CREDITS.md) into `/Game/Audio/` and fills
 `/Game/Audio/WowSoundSet`.
 
+## The Unreal project's city, soldier and weapons (2026-12-29)
+
+Nothing new was downloaded. `/Game/Cities` and `/Game/Soldier` are made from the files listed in this document, under
+the same licences and credits (CREDITS.md): the city's textures and props, the NIMR body, the FP arms, the carbine and
+the classic weapons, and the recorded motion. `/Engine` content is used where it is and not copied. No template or
+marketplace content is in the repository.
+
 ## Poly Haven textures (CC0 1.0), downloaded 2026-10-31 (owner-approved)
 
 Fetched with `tools/assets/fetch_polyhaven.py --textures 2k` (MD5-checked; credits in

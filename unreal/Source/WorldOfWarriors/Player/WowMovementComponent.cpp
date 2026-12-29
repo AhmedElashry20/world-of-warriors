@@ -17,6 +17,8 @@ UWowMovementComponent::UWowMovementComponent()
 	: bWantsToSprint(false), bWantsToWalk(false), bWantsToProne(false), bWantsToAim(false)
 {
 	GetNavAgentPropertiesRef().bCanCrouch = true;
+	// A bot is walked by acceleration, as a player: it gathers speed, and its legs are seen to move.
+	GetNavMovementProperties()->bUseAccelerationForPaths = true;
 	bCanWalkOffLedgesWhenCrouching = true;
 	// A soldier with kit: about half a metre of jump (the rules' JumpVelocity 3.2 m/s).
 	JumpZVelocity = 320.f;

@@ -1,4 +1,4 @@
-// The test map played by simulated keys: who comes in where, looking which way; walking, running,
+// The open map (Maps/Test, Maps/Riyadh) played by simulated keys: who comes in where, looking which way; walking, running,
 // aiming, hitting an enemy, dying and coming back; then a stretch of the bots' own match, with the
 // frame rate measured. Run in the game itself, with a picture written to
 // Saved/Screenshots (Tools/play_test.sh):
@@ -19,6 +19,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "InputCoreTypes.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowLookComponent.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Survival/WowVitalsComponent.h"
 #include "UnrealClient.h"
 
@@ -44,6 +47,7 @@ namespace
 	enum class EPlayStep : uint8 { Arrive, Walk, Run, Settle, Fire, Aim, Hunt, Shoot, Fall, Return, Battle };
 
 	constexpr double BattleSeconds = 60.0;
+	constexpr double BattleLongest = 150.0;   // (for the bots' first kill: the sides may start far apart)
 }
 
 // Steps through the play, one phase after another; true when finished.
@@ -59,7 +63,7 @@ public:
 		{
 			Began = Now;
 		}
-		if (Now - Began > 180.0)
+		if (Now - Began > 270.0)
 		{
 			Test->AddError(FString::Printf(TEXT("Timed out in step %d"), static_cast<int32>(Step)));
 			return true;
@@ -72,7 +76,7 @@ public:
 			{
 				bReopened = true;
 				Before = World;
-				UGameplayStatics::OpenLevel(World, TEXT("/Game/Maps/Test"));
+				UGameplayStatics::OpenLevel(World, FName(*UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())));
 			}
 			return false;
 		}
@@ -127,6 +131,10 @@ public:
 					Test->TestTrue(FString::Printf(TEXT("Soldiers %d and %d come in apart (%.0f cm)"), I, J, Apart), Apart > 120.0);
 				}
 			}
+			for (const AWowCharacter* S : Soldiers)
+			{
+				Test->TestTrue(FString::Printf(TEXT("%s has a body to be seen"), *S->GetName()), S->GetLook() && S->GetLook()->IsDressed());
+			}
 			const APlayerStart* Start = nullptr;
 			for (TActorIterator<APlayerStart> It(World); It; ++It)
 			{
@@ -177,6 +185,17 @@ public:
 		}
 		case EPlayStep::Settle:
 			if (World->GetTimeSeconds() - StepAt < 0.7 || Gun->GetState().bEquipping)
+			{
+				return false;
+			}
+			// (Taken before the trigger: the picture is of the end of this frame, lit by a flash if there is one.)
+			if (!bHipPictured)
+			{
+				bHipPictured = true;
+				FScreenshotRequest::RequestScreenshot(TEXT("WowPlayHip"), true, false);
+				return false;
+			}
+			if (FScreenshotRequest::IsScreenshotRequested())
 			{
 				return false;
 			}
@@ -309,7 +328,7 @@ private:
 	}
 
 	// The bots left to it: they walk, shoot, and die on both sides, and the frames are counted.
-	bool Battle(const UWorld* World)
+	bool Battle(UWorld* World)
 	{
 		for (TActorIterator<AWowCharacter> It(World); It; ++It)
 		{
@@ -324,6 +343,44 @@ private:
 		}
 		Slowest = FMath::Max(Slowest, FApp::GetDeltaTime());
 		const double For = FPlatformTime::Seconds() - BattleAt;
+		// A bot followed for a few seconds in the middle: a body as others see it, from its front and side.
+		APlayerController* PC = World->GetFirstPlayerController();
+		if (For > 15.0 && For < 25.0 && PC)
+		{
+			if (!Watched.IsValid() || !Watched->IsAlive())
+			{
+				Watched = nullptr;
+				for (TActorIterator<AWowCharacter> It(World); It; ++It)
+				{
+					if (It->IsAlive() && !It->IsPlayerControlled() && It->GetVelocity().Size2D() > 100.0)
+					{
+						Watched = *It;
+						break;
+					}
+				}
+			}
+			if (Watched.IsValid())
+			{
+				if (!Watcher.IsValid())
+				{
+					Watcher = PC->GetWorld()->SpawnActor<ACameraActor>();
+					Watcher->GetCameraComponent()->SetFieldOfView(60.f);
+				}
+				const FVector At = Watched->GetActorLocation();
+				Watcher->SetActorLocation(At + Watched->GetActorForwardVector() * 260.0 + Watched->GetActorRightVector() * 150.0 + FVector(0, 0, 40));
+				Watcher->SetActorRotation((At - Watcher->GetActorLocation()).Rotation());
+				PC->SetViewTarget(Watcher.Get());
+				if (Pictures < 4 && For > 16.0 + Pictures * 2.0)
+				{
+					FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("WowPlayBody%d"), Pictures++), false, false);
+				}
+			}
+		}
+		else if (Watcher.IsValid() && PC)
+		{
+			PC->SetViewTarget(PC->GetPawn());
+			Watcher->Destroy();
+		}
 		if (!bPictured && For > BattleSeconds * 0.5)
 		{
 			bPictured = true;
@@ -337,6 +394,10 @@ private:
 		for (TActorIterator<AWowPlayerState> It(World); It; ++It)
 		{
 			BotKills += It->IsABot() ? It->Kills : 0;
+		}
+		if (BotKills == 0 && For < BattleLongest)
+		{
+			return false;
 		}
 		const double Fps = static_cast<double>(GFrameCounter - BattleFrom) / For;
 		Test->AddInfo(FString::Printf(TEXT("FRAMES %.1f a second over %.0f s, the slowest %.1f ms"), Fps, For, Slowest * 1000.0));
@@ -370,9 +431,13 @@ private:
 	double BattleAt = 0.0;
 	uint64 BattleFrom = 0;
 	bool bPictured = false;
+	bool bHipPictured = false;
+	TWeakObjectPtr<AWowCharacter> Watched;
+	TWeakObjectPtr<ACameraActor> Watcher;
+	int32 Pictures = 0;
 };
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowPlayTest, "WorldOfWarriors.Play.TestMap",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowPlayTest, "WorldOfWarriors.Play.Map",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 bool FWowPlayTest::RunTest(const FString&)
 {
