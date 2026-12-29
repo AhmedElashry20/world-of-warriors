@@ -12,7 +12,7 @@ class UMaterialInterface;
 
 enum class EWowCard : uint8
 {
-	Plume,   // a jet of dust out of a wall: stands on its place, along its axis (a film of 64 pictures)
+	Struck,  // dust and grit beaten out of a wall (a film: its first half from the side, along its axis; the other from before)
 	Puff,    // a billow (a film)
 	Wisp,    // a thread of smoke rising (a film)
 	Blast,   // a grenade's burst: fire, soot and dust (a film)
@@ -21,7 +21,7 @@ enum class EWowCard : uint8
 	Glow,    // a round glow
 	Bits,    // a stone, a splinter, a shard, a drop (cells)
 	Splash,  // a raindrop breaking
-	Spray,   // blood thrown apart: a picture's worth of droplets, the thin ones gone first (cells of the blood sheet)
+	Gush,    // blood leaving a man (a film: its first half from the side, along its axis; the other half from before)
 	Count
 };
 
@@ -102,6 +102,7 @@ public:
 	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 	virtual void GetUsedMaterials(TArray<UMaterialInterface*>& OutMaterials, bool bGetDebugMaterials = false) const override;
 	virtual void SendRenderDynamicData_Concurrent() override;
+	virtual void CreateRenderState_Concurrent(FRegisterComponentContext* Context) override;
 	virtual int32 GetNumMaterials() const override { return Looks.Num(); }
 	virtual UMaterialInterface* GetMaterial(int32 I) const override { return Looks.IsValidIndex(I) ? Looks[I] : nullptr; }
 

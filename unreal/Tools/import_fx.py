@@ -41,8 +41,8 @@ def bring(file, name=None, folder=HOME):
 
 # ---- Pictures: which hold colour, and how each is kept
 
-PICTURES = {"T_FxBlast": "BC7", "T_FxBlastHeat": "MASKS", "T_FxPlume": "BC7", "T_FxPuff": "BC7", "T_FxWisp": "BC7", "T_FxBits": "BC7", "T_FxHoles": "COLOUR",
-            "T_FxHolesShape": "BC7", "T_FxBlood": "GREY", "T_FxScorch": "BC7", "T_FxFlash": "GREY", "T_FxScreen": "MASKS"}
+PICTURES = {"T_FxBlast": "BC7", "T_FxBlastHeat": "MASKS", "T_FxPuff": "BC7", "T_FxWisp": "BC7", "T_FxBits": "BC7", "T_FxHoles": "COLOUR",
+            "T_FxHolesShape": "BC7", "T_FxBlood": "GREY", "T_FxGush": "MASKS", "T_FxDust": "MASKS", "T_FxScorch": "BC7", "T_FxFlash": "GREY", "T_FxScreen": "MASKS"}
 
 
 def pictures():
@@ -305,9 +305,20 @@ def mark(name, sheets, code, shine=None):
 
 def looks():
     weather()
-    for name, sheet in (("Plume", "T_FxPlume"), ("Puff", "T_FxPuff"), ("Wisp", "T_FxWisp")):
+    for name, sheet in (("Puff", "T_FxPuff"), ("Wisp", "T_FxWisp")):
         smoke_card(name, sheet)
     smoke_card("Blast", "T_FxBlast", True)
+
+    # Dust and grit struck out of a wall.
+    g = card("Struck", True, material_domain=D.MD_SURFACE, blend_mode=B.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT,
+             translucency_lighting_mode=T.TLM_VOLUMETRIC_DIRECTIONAL, translucency_directional_lighting_intensity=1.3)
+    g.picture("Sheet", "T_FxDust", "MASKS")
+    g.picture("Noise", "VT_FxNoise", "LINEAR")
+    c = g.custom(NEAR + "float3 C = FxStruck(Sheet, SheetSampler, Noise, Uv0, Uv1, Uv2.x, Uv3.y, Rgb, A, Normal, Cover); Cover *= Near; return C;", 3, (("Normal", 3), ("Cover", 1)))
+    for pin, where in (("return", P.MP_BASE_COLOR), ("Normal", P.MP_NORMAL), ("Cover", P.MP_OPACITY)):
+        g.to(c, pin, where)
+    g.to(g.node("Constant", r=1.0), "", P.MP_ROUGHNESS)
+    g.done()
     glow_card("Flash", "return FxFlash(Sheet, SheetSampler, Uv0, Rgb, A, Uv2.y) * Near;", "T_FxFlash")
     glow_card("Streak", "return FxStreak(float2(1.0 - Uv0.y, Uv0.x), Rgb, A, Uv2.y) * Near;")
     glow_card("Glow", "return FxGlow(Uv0, Rgb, A, Uv2.y) * Near;")
@@ -324,13 +335,13 @@ return FxCardColour(Rgb) * (0.35 + 0.75 * S.b);""", 3, (("Normal", 3), ("Rough",
     g.done()
 
     # Blood in the air.
-    g = card("Spray", material_domain=D.MD_SURFACE, blend_mode=B.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT,
+    g = card("Gush", True, material_domain=D.MD_SURFACE, blend_mode=B.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT,
              translucency_lighting_mode=T.TLM_SURFACE_PER_PIXEL_LIGHTING, enable_responsive_aa=True)
-    g.picture("Sheet", "T_FxBlood", "GREY")
-    c = g.custom("Cover = FxSpray(Sheet, SheetSampler, Uv0, A, Uv2.x, Normal); return FxCardColour(Rgb);", 3, (("Normal", 3), ("Cover", 1)))
+    g.picture("Sheet", "T_FxGush", "MASKS")
+    c = g.custom(NEAR + "float3 C = FxGush(Sheet, SheetSampler, Uv0, Uv1, Uv2.x, Rgb, A, Normal, Cover); Cover *= Near; return C;", 3, (("Normal", 3), ("Cover", 1)))
     for pin, where in (("return", P.MP_BASE_COLOR), ("Normal", P.MP_NORMAL), ("Cover", P.MP_OPACITY)):
         g.to(c, pin, where)
-    g.to(g.node("Constant", r=0.25), "", P.MP_ROUGHNESS)
+    g.to(g.node("Constant", r=0.3), "", P.MP_ROUGHNESS)
     g.done()
 
     g = card("Splash", material_domain=D.MD_SURFACE, blend_mode=B.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, enable_responsive_aa=True)
@@ -443,7 +454,7 @@ def made(cls, name):
     return TOOLS.create_asset(name, HOME, None, f)
 
 
-LOOKS = ("Plume", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Spray", "Hole", "Blood", "BloodCloth", "Scorch", "Case", "Cloud", "Haboob", "Rain", "View")
+LOOKS = ("Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush", "Hole", "Blood", "BloodCloth", "Scorch", "Case", "Cloud", "Haboob", "Rain", "View")
 
 
 def effect_set():

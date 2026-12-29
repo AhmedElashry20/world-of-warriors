@@ -74,16 +74,40 @@ float3 FxGlow(float2 At, float3 Colour, float Alpha, float Gain)
 	return FxCardColour(Colour) * (exp(-R * R * 9.0) - 0.0001) * saturate(1.0 - R) * Alpha * Gain;
 }
 
-// Blood in the air: a sheet of drops (which are thickest is in it), the thin ones gone first as `Age` runs.
-float FxSpray(Texture2D Sheet, SamplerState Smp, float2 Uv, float Alpha, float Age, out float3 Normal)
+// Blood in the air: the film holds how much of it stands before each place, as drops (red) and as mist
+// (green). Little of it is a light red the light comes through; much of it is dark and wet.
+float3 FxGush(Texture2D Sheet, SamplerState Smp, float2 UvA, float2 UvB, float Blend, float3 Colour, float Alpha, out float3 Normal, out float Cover)
 {
-	float T = Sheet.Sample(Smp, Uv).r;
-	const float E = 1.2 / 2048.0;
-	float2 Slope = float2(Sheet.Sample(Smp, Uv + float2(E, 0)).r - T, Sheet.Sample(Smp, Uv - float2(0, E)).r - T);
-	Normal = normalize(float3(-Slope * 5.0, 1.0));
-	// (Torn into nothing and not faded: a ghost of blood in the air looks like paint on glass.)
-	float Line = lerp(0.04, 1.0, pow(Age, 1.5));
-	return smoothstep(Line, Line + 0.10, T) * Alpha;
+	float2 S = lerp(Sheet.Sample(Smp, UvA).rg, Sheet.Sample(Smp, UvB).rg, Blend);
+	const float E = 1.0 / 2048.0;
+	float2 Slope = float2(Sheet.Sample(Smp, UvA + float2(E, 0)).r - Sheet.Sample(Smp, UvA - float2(E, 0)).r, Sheet.Sample(Smp, UvA - float2(0, E)).r - Sheet.Sample(Smp, UvA + float2(0, E)).r);
+	Normal = normalize(float3(-Slope * 1.6 * S.r, 1.0));
+	float Drops = saturate(S.r * 1.25), Mist = S.g * 0.62;
+	Cover = saturate(1.0 - (1.0 - Drops) * (1.0 - Mist)) * Alpha;
+	float Thick = saturate(Drops * 1.1 + Mist * 0.25);
+	float3 C = FxCardColour(Colour);
+	// (Through a thin veil of it the light comes red.)
+	return lerp(C * 3.4 + float3(0.02, 0.0, 0.0), C, Thick);
+}
+
+// Dust (red) and grit (green) struck out of a wall: streaks at first; later it hangs, and the air's own
+// whirls eat it from its thin places.
+float3 FxStruck(Texture2D Sheet, SamplerState Smp, Texture3D Noise, float2 UvA, float2 UvB, float Blend, float Seed, float3 Colour, float Alpha, out float3 Normal, out float Cover)
+{
+	float2 S = lerp(Sheet.Sample(Smp, UvA).rg, Sheet.Sample(Smp, UvB).rg, Blend);
+	float2 In = frac(UvA * 8.0);
+	float2 Cell = floor(UvA * 8.0);
+	float Old = frac((Cell.y * 8.0 + Cell.x + Blend) / 32.0);
+	float3 N = Noise.SampleLevel(FX_WRAP, float3(In * 0.85 + Seed * 0.37, Seed * 0.13 + Old * 0.35), 0).rgb;
+	float Heaps = saturate(((N.r - 0.5) * 0.7 + (N.g - 0.5) * 0.5) * 2.6 + 0.62);
+	S.r = saturate(S.r * lerp(1.0, Heaps * 1.35, smoothstep(0.15, 0.75, Old)));
+	const float E = 3.0 / 2048.0;
+	float2 Slope = float2(Sheet.Sample(Smp, UvA + float2(E, 0)).r - Sheet.Sample(Smp, UvA - float2(E, 0)).r, Sheet.Sample(Smp, UvA - float2(0, E)).r - Sheet.Sample(Smp, UvA + float2(0, E)).r);
+	Normal = normalize(float3(-Slope * 2.2 + (N.gb - 0.5) * 0.7 * Old, 0.75));
+	float Grit = S.g * 0.9;
+	Cover = saturate(1.0 - (1.0 - S.r * 0.92) * (1.0 - Grit)) * Alpha;
+	float3 C = FxCardColour(Colour);
+	return C * lerp(lerp(1.08, 0.84, S.r), 0.5, Grit * (1.0 - 0.5 * S.r));
 }
 
 // ---- Marks on walls, ground and clothes (decals). A mark's numbers come in the decal's colour.
@@ -174,7 +198,7 @@ float3 FxRain(float3 Place, float Order, float2 Corner, float3 Eye, float3 Falle
 	int N = int(RoofCells);
 	int2 In = ((Cell % N) + N) % N;
 	float Open = Roof.Load(int3(In, 0)).r;
-	Shown = (Order < Amount ? 1.0 : 0.0) * step(Open, P.z - Long * 0.5) * saturate((Away - 40.0) / 120.0) * min(1.0, Thick / Wide + 0.12);
+	Shown = (Order < Amount ? 1.0 : 0.0) * step(Open, P.z - Long * 0.5) * saturate((Away - 40.0) / 120.0) * min(1.0, Thick / Wide + 0.16);
 	Shown *= 1.0 - smoothstep(0.38, 0.5, max(abs(P.x - Eye.x) / Box.x, abs(P.y - Eye.y) / Box.y));
 	return Shown > 0.0 ? At : float3(Eye.x, Eye.y, Eye.z - 100000.0);
 }
@@ -187,7 +211,7 @@ float4 FxRainLook(float2 Corner, float Shown, float3 WorldP, float3 Eye)
 	float3 C = FxSky(float3(0, 0, 1)) * 0.95 + FxSun() * (0.05 + 0.5 * Behind);
 	float Across = 1.0 - abs(Corner.x * 2.0 - 1.0);
 	float Along = smoothstep(0.0, 0.25, Corner.y) * smoothstep(1.0, 0.6, Corner.y);
-	return float4(C, Across * Along * Shown * 0.42);
+	return float4(C, Across * Along * Shown * 0.62);
 }
 
 // A drop breaking on the ground: a crown of droplets thrown up and out, `Age` 0 to 1.
@@ -330,12 +354,12 @@ float4 FxHaboob(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore
 		}
 		if (Seen < 0.0) { Seen = T; }
 		float Dt = min(6.0 + D * 0.35 + T * 0.002, 60.0);
-		float Dens = saturate(D / 28.0) / 26.0 * Amount;
+		float Dens = saturate(D / 28.0) / 26.0;
 		// Sun on the heaps: how deep a place lies toward it.
 		float Shade = max(FxWallDepth(Noise, P + SunWay * 26.0, Way, Front, Roll, true), 0.0) * 0.55 + max(FxWallDepth(Noise, P + SunWay * 95.0, Way, Front, Roll, false), 0.0) * 0.4;
 		float Lit = exp(-Shade / 24.0) + 0.22 * exp(-Shade / 110.0);
 		float High = saturate(P.z / FxWallHigh);
-		float3 Dust = lerp(float3(0.42, 0.235, 0.125), float3(0.66, 0.45, 0.27), High);
+		float3 Dust = lerp(float3(0.30, 0.150, 0.070), float3(0.46, 0.275, 0.145), High);
 		// (Deep in it the light comes from everywhere: passed from grain to grain, and warmed.)
 		float Deep = saturate(D / 140.0);
 		float3 Light = Sun * (Lit * Ph + 0.10 * Deep) + Up * lerp(0.42, 0.95, High) * lerp(1.0, 0.85, saturate(D / 60.0)) + Up * 0.34 * Deep;
@@ -347,9 +371,10 @@ float4 FxHaboob(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore
 	float A = 1.0 - Left;
 	float3 Colour = Sum / max(A, 0.001);
 	// Far off, the air's own haze lies before it.
-	float Haze = 1.0 - exp(-max(Seen, 0.0) / 2600.0);
+	float Haze = 1.0 - exp(-max(Seen, 0.0) / 5200.0);
 	float3 Air = FxSky(normalize(float3(Ray.xy, 0.12))) * 0.8 + FxSun() * 0.10;
-	return float4(lerp(Colour, Air, Haze), A);
+	// (`Amount` fades what is seen, not the dust: a tenth of so much dust still hides everything.)
+	return float4(lerp(Colour, Air, Haze), A * Amount);
 }
 
 // ---- What a hurt man sees, over the picture as shown (after the eye's own exposure and curve).

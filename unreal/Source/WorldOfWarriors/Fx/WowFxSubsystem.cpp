@@ -73,7 +73,7 @@ void UWowFxSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (Set)
 	{
-		static const FName Kinds[] = {"Plume", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Spray"};
+		static const FName Kinds[] = {"Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush"};
 		static_assert(UE_ARRAY_COUNT(Kinds) == static_cast<int32>(EWowCard::Count));
 		TArray<UMaterialInterface*> Looks;
 		for (const FName& K : Kinds)
@@ -143,7 +143,32 @@ void UWowFxSubsystem::Tick(float DeltaTime)
 	StepView(DeltaTime);
 	if (Cards)
 	{
+		Warm();
 		Cards->Step(DeltaTime, Wind * 100.0);
+	}
+}
+
+void UWowFxSubsystem::Warm()
+{
+	// Each look drawn once at the start, a speck too faint to see: the first shot of a match does not
+	// wait for the graphics card to learn how.
+	FVector Camera;
+	if (WarmLeft <= 0 || !Ear(Camera))
+	{
+		return;
+	}
+	--WarmLeft;
+	const FVector Fore = GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraRotation().Vector();
+	for (int32 K = 0; K < static_cast<int32>(EWowCard::Count); ++K)
+	{
+		FWowCard C;
+		C.Kind = static_cast<EWowCard>(K);
+		C.At = Camera + Fore * 150.0;
+		C.Wide = C.WideTo = 0.2f;
+		C.From = C.To = FLinearColor(0.f, 0.f, 0.f, 0.004f);
+		C.FadeOut = 0.f;
+		C.Gain = 0.f;
+		Cards->Now(C);
 	}
 }
 

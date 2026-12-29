@@ -26,7 +26,6 @@ namespace
 	const FName MuzzleSocket(TEXT("Muzzle"));
 	const FName WeaponBone(TEXT("weapon"));
 	// How much of its picture a film's smoke fills when it stands full: a card is drawn this much larger.
-	constexpr float PlumeFills = 0.82f;
 	constexpr float PuffFills = 0.72f;
 }
 
@@ -585,59 +584,42 @@ void UWowFxSubsystem::Marked(Wow::Fx::Surface What, const FVector& At, const FVe
 	const FLinearColor Tone = ToColour(I.Dust) * FMath::Lerp(0.75f, 1.15f, Pale);
 	if (I.DustAmount > 0.0)
 	{
-		// A jet straight out of the hole (seen from the side: looked at along its way it is only the burst
-		// round it), the burst itself, and the cloud they leave hanging.
+		// Beaten out in a fan of streaks and stopped by the air: a film of it from the side, and another for
+		// who looks at the wall squarely (or stands behind the gun).
 		FVector Camera;
 		const double Facing = Ear(Camera) ? FMath::Abs(Jet.Dot((Camera - At).GetSafeNormal())) : 0.0;
-		const float Aside = static_cast<float>(1.0 - FMath::SmoothStep(0.5, 0.86, Facing));
+		const float Before = static_cast<float>(FMath::SmoothStep(0.55, 0.85, Facing));
 		const float Big = static_cast<float>(I.DustSize * 100.0);
-		FWowCard P;
-		P.Kind = EWowCard::Plume;
-		P.Facing = EWowFacing::Stand;
-		P.Axis = Jet;
-		P.At = At - Jet * 1.0;
-		P.Life = static_cast<float>(I.DustLife * Between(0.7, 0.95));
-		P.WideTo = Big * static_cast<float>(Between(0.85, 1.2)) / PlumeFills;
-		P.Wide = P.WideTo * 0.3f;
-		P.Grow = 0.2f;
-		P.Velocity = Jet * 12.0;
-		P.Drag = 1.5f;
-		P.Wind = 0.35f;
-		P.From = P.To = Tone;
-		P.From.A = P.To.A = static_cast<float>(FMath::Min(1.0, I.DustAmount * 1.15)) * Aside;
-		P.FadeOut = 0.85f;
-		P.FilmFrom = 0.03f;
-		P.FilmTo = 0.85f;
-		P.Soft = 6.f;
-		if (Aside > 0.03f)
+		for (int32 K = 0; K < 3; ++K)
 		{
+			// (The third is a second, smaller throw from the side it is seen on: no two fans alike.)
+			const bool bFront = K == 1 || (K == 2 && Before > 0.5f);
+			const float Shown = bFront ? Before : 1.f - Before;
+			if (Shown < 0.03f)
+			{
+				continue;
+			}
+			FWowCard P;
+			P.Kind = EWowCard::Struck;
+			P.Facing = bFront ? EWowFacing::Eye : EWowFacing::Stand;
+			P.Axis = K == 2 ? Around(Jet, 24.0) : Jet;
+			P.At = At + Normal * (bFront ? 5.0 : 0.5);
+			P.Life = static_cast<float>(I.DustLife * Between(0.75, 1.0));
+			P.Wide = Big * static_cast<float>(Between(1.05, 1.4)) * (K == 2 ? 0.7f : 1.f);
+			P.WideTo = P.Wide * 1.12f;
+			P.Velocity = Jet * 14.0;
+			P.Drag = 1.6f;
+			P.Wind = 0.3f;
+			P.Gravity = 6.f;
+			P.From = P.To = Tone;
+			P.From.A = P.To.A = static_cast<float>(FMath::Min(1.0, I.DustAmount * 1.1)) * Shown;
+			P.FadeOut = 0.8f;
+			P.FilmFrom = bFront ? 0.508f : 0.f;
+			P.FilmTo = P.FilmFrom + 0.492f;
+			P.Pace = 0.53f;
+			P.Roll = bFront ? static_cast<float>(Between(0.0, 6.28)) : 0.f;
+			P.Soft = bFront ? 3.f : 5.f;
 			Cards->Add(P);
-		}
-		// Thrown flat over the wall and out from it, quick and soon thin.
-		const int32 Burst = Aside < 0.5f ? 5 : 3;
-		for (int32 K = 0; K < Burst; ++K)
-		{
-			FWowCard C;
-			C.Kind = EWowCard::Puff;
-			C.Velocity = Around(Jet, 78.0) * (Big * Between(2.2, 5.5));
-			C.At = At + Normal * 2.5 + C.Velocity * 0.004;
-			C.Drag = 9.f;
-			C.Wind = 0.4f;
-			C.Gravity = 30.f;
-			C.Life = static_cast<float>(I.DustLife * Between(0.35, 0.65));
-			C.WideTo = Big * static_cast<float>(Between(0.38, 0.62)) / PuffFills;
-			C.Wide = C.WideTo * 0.16f;
-			C.Grow = 0.3f;
-			C.From = C.To = Tone;
-			C.From.A = static_cast<float>(FMath::Min(1.0, I.DustAmount * 1.1));
-			C.To.A = C.From.A * 0.7f;
-			C.FadeOut = 0.8f;
-			C.Roll = static_cast<float>(Between(0.0, 6.28));
-			C.Spin = static_cast<float>(Between(-1.5, 1.5));
-			C.FilmFrom = 0.02f;
-			C.FilmTo = 0.8f;
-			C.Soft = 5.f;
-			Cards->Add(C);
 		}
 		const int32 N = I.DustSize > 0.6 ? 2 : 1;
 		for (int32 K = 0; K < N; ++K)
@@ -654,12 +636,12 @@ void UWowFxSubsystem::Marked(Wow::Fx::Surface What, const FVector& At, const FVe
 			C.WideTo = static_cast<float>(I.DustSize * Between(52.0, 82.0)) / PuffFills;
 			C.Grow = 0.42f;
 			C.From = C.To = Tone;
-			C.From.A = C.To.A = static_cast<float>(I.DustAmount * 0.5);
-			C.FadeIn = 0.1f;
+			C.From.A = C.To.A = static_cast<float>(I.DustAmount * 0.26);
+			C.FadeIn = 0.22f;
 			C.FadeOut = 0.9f;
 			C.Roll = static_cast<float>(Between(0.0, 6.28));
 			C.Spin = static_cast<float>(Between(-0.6, 0.6));
-			C.FilmFrom = 0.08f;
+			C.FilmFrom = 0.3f;
 			C.Soft = 14.f;
 			Cards->Add(C);
 		}

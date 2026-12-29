@@ -1,7 +1,7 @@
 """Draws everything the effects are made of (Tools/import_fx.py brings it in): the sheets of smoke, dust
 and fire from a simulation of our own (fx/smoke_sim.cpp), chips and splinters, bullet holes, blood,
 scorch marks, the spent cases, the rain, and the thunder and the sandstorm's roar.
-    python3 unreal/Tools/make_fx.py [only what is named: sheets bits holes blood scorch flash screen noise meshes sounds]
+    python3 unreal/Tools/make_fx.py [only what is named: sheets bits holes blood gush struck scorch flash screen noise meshes sounds]
 Plain Python 3 with numpy, scipy and Pillow, and a C++ compiler (clang++); some ten minutes in all.
 Writes to unreal/Import/Fx. All of it is our own work: nothing drawn or recorded by others is used."""
 
@@ -73,19 +73,10 @@ def sheet(cells, columns):
 def sheets():
     tool = os.path.join(OUT, "smoke_sim")
     subprocess.check_call(["clang++", "-std=c++17", "-O3", "-ffast-math", "-march=native", "-o", tool, os.path.join(HERE, "fx", "smoke_sim.cpp")])
-    # (The last number: how much of the box is kept, about the middle of its foot. A jet off a wall needs
-    # room beside it to swirl in, but its picture has none to waste.)
-    for name, what, seed, cells, pixels, kept in (("T_FxBlast", "blast", 1, 192, 256, 1), ("T_FxPlume", "plume", 4, 176, 200, 0.64), ("T_FxPuff", "puff", 3, 176, 256, 1), ("T_FxWisp", "wisp", 1, 128, 128, 1)):
+    for name, what, seed, cells, pixels in (("T_FxBlast", "blast", 1, 192, 256), ("T_FxPuff", "puff", 3, 176, 256), ("T_FxWisp", "wisp", 1, 128, 128)):
         raw = os.path.join(OUT, what + ".raw")
         subprocess.check_call([tool, what, str(seed), str(cells), str(pixels), raw], stderr=subprocess.DEVNULL)
         a = np.fromfile(raw, np.uint8).reshape(64, pixels, pixels, 6) / 255.0
-        if kept < 1:
-            whole, pixels = pixels, round(pixels * kept)
-            side = (whole - pixels) // 2
-            a = a[:, whole - pixels:, side:side + pixels].copy()
-            # (Nothing may be cut off straight at the new sides.)
-            t = (np.arange(pixels) + 0.5) / pixels
-            a[..., 3] *= (smooth(0, 0.08, t) * smooth(1, 0.92, t))[None, None, :] * smooth(0, 0.08, t)[None, :, None]
         os.remove(raw)
         # (Under nothing, the light's colour is carried out from the smoke's edge: no dark fringe.)
         for f in a:
@@ -367,6 +358,154 @@ def blood():
             drop(h, math.cos(a) * d, math.sin(a) * d, 0.0025 + 0.011 * r.random() ** 4, 0.5 + 0.4 * r.random())
         out.append(np.clip(h, 0, 1))
     save("T_FxBlood", sheet(out, 4))
+
+
+# ---- Blood as it leaves a man: thrown out of the hole in a cone, each drop slowed by the air the more
+# the smaller it is, so that the fine ones hang as a red breath and the heavy ones fly on. A film of
+# half a second, seen from the side (the first 32 pictures, leaving from the foot of the picture up)
+# and from before (the other 32). Red the drops, green the mist.
+
+def gush():
+    n, pictures, long = 256, 32, 1.25       # (a picture is `long` metres high)
+    r = np.random.default_rng(1401)
+    many = 52000
+    # Sheets of blood tear into threads, and these into drops: most fly together in a few dozen of them.
+    threads = 64
+    lean = np.abs(r.normal(size=threads)) * 0.30
+    turn = r.random(threads) * 6.283
+    pace = 0.35 + 0.65 * r.random(threads) ** 0.8
+    share = r.random(threads) ** 2.2
+    of = r.choice(threads, many, p=share / share.sum())
+    loose = r.random(many) < 0.34
+    tilt = np.where(loose, np.abs(r.normal(size=many)) * 0.52, lean[of] + r.normal(size=many) * 0.03)
+    about = np.where(loose, r.random(many) * 6.283, turn[of] + r.normal(size=many) * 0.10)
+    size = np.exp(r.normal(size=many) * 0.74) * 0.00027                       # metres
+    size = np.where(loose, size * 0.6, size)
+    speed = np.where(loose, 3.0 + 15.0 * r.random(many), 15.0 * pace[of] * (0.45 + 0.6 * r.random(many)))
+    way = np.stack([np.sin(tilt) * np.cos(about), np.sin(tilt) * np.sin(about), np.cos(tilt)], 1)
+    slow = np.clip(8.0 * (0.0004 / size) ** 1.3, 2.2, 70.0)                   # 1/s: how the air holds it
+    born = 0.018 * r.random(many) ** 1.5
+    foot = r.normal(size=(many, 2)) * 0.009
+    # The mist is stirred by what flew through it.
+    k = [r.normal(size=(3, 9)) * f for f in (9.0, 21.0)]
+    ph = [r.random((3, 9)) * 6.283 for _ in k]
+    out = []
+    times = 0.5 * (np.arange(pictures) / (pictures - 1)) ** 1.55 + 0.004
+
+    def where(t):
+        a = np.maximum(t - born, 0)
+        far = speed * (1 - np.exp(-slow * a)) / slow
+        p = way * far[:, None]
+        p[:, :2] += foot
+        if t > 0.02:
+            light = np.clip(slow / 45.0, 0, 1)[:, None] * min(t, 0.4)
+            for f, h in zip(k, ph):
+                wave = np.stack([np.sin(p @ f + h[c] * 1.0).mean(1) for c in range(3)], 1)
+                p = p + wave * light * 0.55
+        return p, a > 0
+
+    for front in (False, True):
+        for t in times:
+            sharp, soft = np.zeros((n, n)), np.zeros((n, n))
+            for back in np.linspace(0, 0.0045, 6):                            # (as an eye sees it: drawn out)
+                p, on = where(max(t - back, 0.0))
+                x = p[:, 0]
+                y = p[:, 1] if front else p[:, 2]
+                j = (x / long + 0.5) * n
+                i = (0.5 - y / long) * n if front else (1 - y / long) * n - 2.5
+                area = 3.14 * size ** 2 / (long / n) ** 2 * 5.0
+                gone = np.exp(-np.maximum(t - 0.05, 0) * np.clip(slow / 9.0, 0, 6.0))   # (the finest dry in the air)
+                for heavy, to in ((slow < 21.0, sharp), (slow >= 21.0, soft)):
+                    m = on & heavy & (i > 1) & (i < n - 2) & (j > 1) & (j < n - 2)
+                    a, b = np.floor(i[m] - 0.5).astype(int), np.floor(j[m] - 0.5).astype(int)
+                    u, v = i[m] - 0.5 - a, j[m] - 0.5 - b
+                    w = area[m] * gone[m] / 6
+                    for da, db, q in ((0, 0, (1 - u) * (1 - v)), (0, 1, (1 - u) * v), (1, 0, u * (1 - v)), (1, 1, u * v)):
+                        np.add.at(to, (a + da, b + db), w * q)
+            wide = 1.3 + 9.0 * t
+            soft = 0.65 * ndimage.gaussian_filter(soft, wide) + 0.35 * ndimage.gaussian_filter(soft, wide * 2.6)
+            sharp = 0.8 * ndimage.gaussian_filter(sharp, 0.55) + 0.2 * ndimage.gaussian_filter(sharp, 1.6)
+            x, y = square(n)
+            rim = smooth(1.0, 0.86, np.abs(x)) * smooth(1.0, 0.86, y) * smooth(1.0, 0.86 if front else 0.95, -y)
+            out.append(np.dstack([1 - np.exp(-sharp * 1.9), 1 - np.exp(-soft * 11.0), np.zeros((n, n))]) * rim[..., None])
+    save("T_FxGush", sheet(out, 8))
+
+
+# ---- Dust and grit struck out of a wall or the ground: beaten out in a wide fan of streaks, held by
+# the air within half a metre, then torn by its own whirls. A film as the blood's: the first 32
+# pictures from the side, the other 32 from before. Red the dust, green the grit.
+
+def struck():
+    n, pictures, long = 256, 32, 1.0
+    r = np.random.default_rng(1502)
+    many = 230000
+    # The whirls: the curl of three smooth noises, so that nothing gathers or thins.
+    side = 48
+    a = [clouds((side,) * 3, 2.1, 1510 + k, 1.5) - 0.5 for k in range(3)]
+    step = lambda f, axis: np.roll(f, -1, axis) - np.roll(f, 1, axis)
+    curl = [step(a[2], 1) - step(a[1], 2), step(a[0], 2) - step(a[2], 0), step(a[1], 0) - step(a[0], 1)]
+    curl = [c / np.sqrt(np.mean(c * c)) for c in curl]
+
+    def whirl(p, scale):
+        q = (p / scale * side).T
+        return np.stack([ndimage.map_coordinates(c, q, order=1, mode="grid-wrap") for c in curl], 1)
+
+    # Rays: where the stone gave, more is thrown.
+    rays = 46
+    lean = np.arccos(1 - r.random(rays) ** 1.2 * (1 - math.cos(0.92)))
+    turn = r.random(rays) * 6.283
+    push = 0.35 + 0.65 * r.random(rays)
+    share = r.random(rays) ** 1.6
+    of = r.choice(rays, many, p=share / share.sum())
+    loose = r.random(many) < 0.38
+    tilt = np.where(loose, np.arccos(1 - r.random(many) * (1 - math.cos(1.12))), np.abs(lean[of] + r.normal(size=many) * 0.055))
+    about = np.where(loose, r.random(many) * 6.283, turn[of] + r.normal(size=many) * 0.09)
+    way = np.stack([np.sin(tilt) * np.cos(about), np.sin(tilt) * np.sin(about), np.cos(tilt)], 1)
+    grit = r.random(many) < 0.05
+    slow = np.where(grit, 1.5 + 3.5 * r.random(many), 13.0 + 26.0 * r.random(many))
+    reach = np.where(loose, 0.16 + 0.40 * r.random(many) ** 0.8, (0.22 + 0.62 * r.random(many) ** 0.7) * push[of]) * (1.0 - 0.35 * np.sin(tilt) ** 2)
+    speed = np.where(grit, 2.5 + 4.5 * r.random(many) ** 2, reach * slow)
+    born = 0.012 * r.random(many) ** 2
+    foot = r.normal(size=(many, 2)) * 0.012
+    times = 1.0 * (np.arange(pictures) / (pictures - 1)) ** 1.9 + 0.006
+    out = []
+
+    def where(t):
+        since = np.maximum(t - born, 0)
+        p = way * (speed * (1 - np.exp(-slow * since)) / slow)[:, None]
+        p[:, :2] += foot
+        return p
+
+    def splat(i, j, w):
+        a, b = np.floor(i - 0.5).astype(int), np.floor(j - 0.5).astype(int)
+        u, v = i - 0.5 - a, j - 0.5 - b
+        to = np.zeros(n * n)
+        for da, db, q in ((0, 0, (1 - u) * (1 - v)), (0, 1, (1 - u) * v), (1, 0, u * (1 - v)), (1, 1, u * v)):
+            to += np.bincount((a + da) * n + b + db, w * q, n * n)
+        return to.reshape(n, n)
+
+    x, y = square(n)
+    for front in (False, True):
+        for t in times:
+            dust, grain = np.zeros((n, n)), np.zeros((n, n))
+            stir = 0.085 * (1 - math.exp(-t * 4.0)) + 0.05 * t
+            late = where(t)
+            moved = (whirl(late, 0.95) + 0.6 * whirl(late + 0.3, 0.42) + 0.28 * whirl(late + 0.7, 0.19)) * stir if t > 0.02 else 0.0
+            for back in np.linspace(0, 0.006, 4):
+                p = where(max(t - back, 0.0)) + np.where(grit[:, None], 0.0, moved)
+                i = (0.5 - p[:, 1] / long) * n if front else (1 - p[:, 2] / long) * n - 3.0
+                j = (p[:, 0] / long + 0.5) * n
+                inside = (i > 1) & (i < n - 2) & (j > 1) & (j < n - 2) & (t - back > born)
+                m = inside & ~grit
+                dust += splat(i[m], j[m], np.full(m.sum(), 0.25))
+                m = inside & grit
+                grain += splat(i[m], j[m], np.full(m.sum(), 0.25))
+            wide = 0.9 + 2.0 * t
+            dust = 0.75 * ndimage.gaussian_filter(dust, wide) + 0.25 * ndimage.gaussian_filter(dust, wide * 3)
+            grain = ndimage.gaussian_filter(grain, 0.6)
+            rim = smooth(1.0, 0.8, np.abs(x)) * smooth(1.0, 0.8, y) * smooth(1.0, 0.8 if front else 0.97, -y)
+            out.append(np.dstack([1 - np.exp(-dust * 0.085), 1 - np.exp(-grain * 0.55 * math.exp(-t * 2.0)), np.zeros((n, n))]) * rim[..., None])
+    save("T_FxDust", sheet(out, 8))
 
 
 def scorch():
@@ -664,7 +803,7 @@ def sounds():
     sound("drips", np.tanh(out * 2.0))
 
 
-ALL = dict(sheets=sheets, bits=bits, holes=holes, blood=blood, scorch=scorch, flash=flash, screen=screen, noise=noise, meshes=meshes, sounds=sounds)
+ALL = dict(sheets=sheets, bits=bits, holes=holes, blood=blood, gush=gush, struck=struck, scorch=scorch, flash=flash, screen=screen, noise=noise, meshes=meshes, sounds=sounds)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

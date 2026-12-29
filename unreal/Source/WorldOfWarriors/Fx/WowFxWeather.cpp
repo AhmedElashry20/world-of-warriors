@@ -389,7 +389,7 @@ void UWowFxSubsystem::StepStorm(float DeltaTime, const Wow::Weather::Sky& Sky, c
 			WallLook->SetVectorParameterValue(TEXT("Way"), FLinearColor(static_cast<float>(WallWay.X), static_cast<float>(WallWay.Y), static_cast<float>(Front), 0.f));
 			WallLook->SetVectorParameterValue(TEXT("Roll"), FLinearColor(WallRoll));
 			// It rises out of the horizon's haze, and once we are in it the storm's own fog takes over.
-			const double Here = FMath::Clamp((4000.0 - Front) / 900.0, 0.0, 1.0) * FMath::Clamp((Front + 380.0) / 330.0, 0.0, 1.0);
+			const double Here = FMath::Clamp((4000.0 - Front) / 900.0, 0.0, 1.0) * FMath::Clamp((Front + 150.0) / 170.0, 0.0, 1.0);
 			WallLook->SetScalarParameterValue(TEXT("Amount"), static_cast<float>(Here));
 		}
 	}
@@ -656,6 +656,8 @@ void UWowFxSubsystem::StepClouded(const Wow::Weather::Sky& Sky)
 				SkyLook = UMaterialInstanceDynamic::Create(Look, Host);
 				Look->GetScalarParameterValue(FName("Cloud_GlobalCoverage"), ClearCover);
 				Look->GetScalarParameterValue(FName("Cloud_GlobalDensity"), ClearThick);
+				ClearFoot = C->LayerBottomAltitude;
+				ClearHigh = C->LayerHeight;
 				C->SetMaterial(SkyLook);
 				ShownCloud = -1.0;
 				break;
@@ -668,9 +670,13 @@ void UWowFxSubsystem::StepClouded(const Wow::Weather::Sky& Sky)
 	}
 	ShownCloud = Want;
 	const float S = static_cast<float>(FMath::SmoothStep(0.0, 0.7, Want));
-	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(ClearCover, 0.42f, S));
-	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), FMath::Lerp(ClearThick, 0.028f, S));
-	SkyLook->SetScalarParameterValue(TEXT("StormClouds"), S);
+	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(ClearCover, 0.09f, S));
+	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), FMath::Lerp(ClearThick, 0.05f, S));
+	SkyLook->SetScalarParameterValue(TEXT("StormClouds"), 0.6f * S);
+	SkyLook->SetVectorParameterValue(TEXT("Storm_AlbedoColor"), FLinearColor(0.43f, 0.44f, 0.46f, 0.333f));
+	// (Rain clouds hang low, and their bellies show.)
+	Sky3d->SetLayerBottomAltitude(FMath::Lerp(ClearFoot, 1.6f, S));
+	Sky3d->SetLayerHeight(FMath::Lerp(ClearHigh, 5.f, S));
 }
 
 // ---- The sun, the moon, the night
@@ -710,12 +716,19 @@ void UWowFxSubsystem::StepSun(double Hour, const Wow::Balance& B, double Dust)
 		StepNight(S);
 	}
 	// (Under rain clouds the light comes from all the sky: no sharp shadows.)
-	const float Intensity = SunIntensity * static_cast<float>(S.Light * FMath::Lerp(1.0, 0.12, FMath::Clamp(ShownRain, 0.0, 1.0)));
+	const float Intensity = SunIntensity * static_cast<float>(S.Light * FMath::Lerp(1.0, 0.06, FMath::Clamp(ShownRain, 0.0, 1.0)));
 	ULightComponent* L = SunLight->GetLightComponent();
 	if ((Intensity == 0.f && L->Intensity != 0.f)
 		|| !FMath::IsNearlyEqual(L->Intensity, Intensity, FMath::Max(0.001f, 0.02f * FMath::Max(Intensity, L->Intensity))))
 	{
 		L->SetIntensity(Intensity);
+	}
+	// (The rain clouds themselves are lit by the sun as it is, whatever little of it comes to the ground.)
+	const float Lets = FMath::Lerp(1.f, 8.f, static_cast<float>(FMath::SmoothStep(0.0, 0.7, FMath::Clamp(ShownRain, 0.0, 1.0))));
+	if (UDirectionalLightComponent* Sun = Cast<UDirectionalLightComponent>(L); Sun && !FMath::IsNearlyEqual(Sun->CloudScatteredLuminanceScale.R, Lets, 0.02f))
+	{
+		Sun->CloudScatteredLuminanceScale = FLinearColor(Lets, Lets, Lets);
+		Sun->MarkRenderStateDirty();
 	}
 }
 

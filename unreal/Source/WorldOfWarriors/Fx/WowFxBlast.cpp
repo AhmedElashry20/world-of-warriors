@@ -162,7 +162,7 @@ void UWowFxSubsystem::Frag(const FVector& Where)
 	for (int32 I = 0; I < 9; ++I)
 	{
 		FWowCard P;
-		P.Kind = EWowCard::Plume;
+		P.Kind = EWowCard::Struck;
 		P.Facing = EWowFacing::Stand;
 		P.Axis = Around(N, 68.0);
 		P.At = Foot + P.Axis * 20.0;
@@ -171,14 +171,15 @@ void UWowFxSubsystem::Frag(const FVector& Where)
 		P.Gravity = 60.f;
 		P.Life = static_cast<float>(Between(0.7, 1.4));
 		P.Wide = static_cast<float>(Between(380.0, 700.0));
-		P.WideTo = P.Wide * 1.35f;
+		P.WideTo = P.Wide * 1.2f;
 		P.From = Earth * static_cast<float>(Between(0.45, 0.8));
 		P.From.A = 0.95f;
 		P.To = Earth;
 		P.To.A = 0.8f;
 		P.FadeOut = 0.8f;
-		P.FilmFrom = 0.05f;
-		P.FilmTo = 0.75f;
+		P.FilmFrom = 0.f;
+		P.FilmTo = 0.492f;
+		P.Pace = 0.53f;
 		P.Soft = 20.f;
 		Cards->Add(P);
 	}

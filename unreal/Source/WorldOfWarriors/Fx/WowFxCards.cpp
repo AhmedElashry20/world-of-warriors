@@ -42,15 +42,15 @@ namespace
 	{
 		switch (Kind)
 		{
-		case EWowCard::Plume:
+		case EWowCard::Struck:
 		case EWowCard::Puff:
 		case EWowCard::Wisp:
 		case EWowCard::Blast:
+		case EWowCard::Gush:
 			return FVector2f(8.f, 8.f);
 		case EWowCard::Flash:
 			return FVector2f(4.f, 2.f);
 		case EWowCard::Bits:
-		case EWowCard::Spray:
 			return FVector2f(4.f, 4.f);
 		default:
 			return FVector2f(1.f, 1.f);
@@ -59,7 +59,7 @@ namespace
 
 	bool IsFilm(EWowCard Kind)
 	{
-		return Kind == EWowCard::Plume || Kind == EWowCard::Puff || Kind == EWowCard::Wisp || Kind == EWowCard::Blast;
+		return Kind == EWowCard::Struck || Kind == EWowCard::Puff || Kind == EWowCard::Wisp || Kind == EWowCard::Blast || Kind == EWowCard::Gush;
 	}
 
 	class FWowCardsProxy final : public FPrimitiveSceneProxy
@@ -356,7 +356,7 @@ void UWowFxCards::SendRenderDynamicData_Concurrent()
 		S.Colour = FColor(AsByte(FMath::Sqrt(Col.R)), AsByte(FMath::Sqrt(Col.G)), AsByte(FMath::Sqrt(Col.B)), AsByte(A));
 		const FVector2f Sheet = SheetOf(C.Kind);
 		S.Cell = FVector2f(1.f / Sheet.X, 1.f / Sheet.Y);
-		S.Blend = C.Kind == EWowCard::Splash || C.Kind == EWowCard::Spray ? T : 0.f;
+		S.Blend = C.Kind == EWowCard::Splash ? T : 0.f;
 		const auto CellAt = [&Sheet](int32 N) {
 			return FVector2f(static_cast<float>(N % static_cast<int32>(Sheet.X)) / Sheet.X, static_cast<float>(N / static_cast<int32>(Sheet.X)) / Sheet.Y);
 		};
@@ -392,6 +392,13 @@ void UWowFxCards::SendRenderDynamicData_Concurrent()
 	LastDrawn = New.Cards.Num();
 	FWowCardsProxy* Proxy = static_cast<FWowCardsProxy*>(SceneProxy);
 	ENQUEUE_RENDER_COMMAND(WowCards)([Proxy, Data = MoveTemp(New)](FRHICommandListImmediate&) mutable { Proxy->Show(MoveTemp(Data)); });
+}
+
+void UWowFxCards::CreateRenderState_Concurrent(FRegisterComponentContext* Context)
+{
+	// (Made anew, the proxy knows of no card until it is told: else all of them blink.)
+	Super::CreateRenderState_Concurrent(Context);
+	SendRenderDynamicData_Concurrent();
 }
 
 FPrimitiveSceneProxy* UWowFxCards::CreateSceneProxy()

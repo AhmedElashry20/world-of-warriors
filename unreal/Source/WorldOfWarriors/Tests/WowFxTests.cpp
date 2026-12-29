@@ -16,6 +16,7 @@
 #include "Camera/CameraComponent.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Core/WowConvert.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -130,8 +131,17 @@ public:
 		if (!bBegun)
 		{
 			Look(S);
+			// (What it costs: the real time of the last two seconds' frames before its pictures.)
+			if (Clock < S.Settle - 2.0 || CostFrames == 0)
+			{
+				CostFrom = FPlatformTime::Seconds();
+				CostFrames = 0;
+			}
+			++CostFrames;
 			if (Clock > S.Settle)
 			{
+				CostMs = CostFrames > 1 ? (FPlatformTime::Seconds() - CostFrom) * 1000.0 / (CostFrames - 1) : 0.0;
+				CostFrames = 0;
 				bBegun = true;
 				Clock = 0.0;
 				S.Begin();
@@ -149,7 +159,7 @@ public:
 			{
 				if (Shot == 0)
 				{
-					Test->AddInfo(FString::Printf(TEXT("FX %s: %d cards in the air"), *S.Name, Fx->GetCards() ? Fx->GetCards()->Num() : -1));
+					Test->AddInfo(FString::Printf(TEXT("FX %s: %d cards in the air, %.1f ms a frame before it"), *S.Name, Fx->GetCards() ? Fx->GetCards()->Num() : -1, CostMs));
 				}
 				FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Fx_%s_%d"), *S.Name, Shot), S.bOwn, false);
 				++Shot;
@@ -189,6 +199,7 @@ private:
 		bool bWallHim = false;      // the other soldier before that wall
 		bool bHimAhead = false;     // the other soldier in the player's sight
 		bool bHimSide = false;      // the other soldier faces the way the player does
+		bool bFollow = false;       // the camera turns after the other soldier, wherever he falls
 	};
 
 	FVector Of(const FVector& In) const { return Home + Ahead * In.X + FVector(-Ahead.Y, Ahead.X, 0.0) * In.Y + FVector(0.0, 0.0, In.Z); }
@@ -229,7 +240,7 @@ private:
 			S.Fov = 45.f;
 			S.Settle = 0.4;
 			S.Eye = bGround ? FVector(60.0, Along + 40.0, 60.0) : FVector(0.0, 0.0, 0.0);
-			S.Sees = FVector(250.0, Along, bGround ? 20.0 : 0.0);
+			S.Sees = FVector(265.0, Along, bGround ? -72.0 : 0.0);
 			S.Aside = Along;
 			S.Begin = [this, What, bGround, Along]() {
 				FVector At, N;
@@ -313,8 +324,9 @@ private:
 			S.Name = TEXT("dies");
 			S.At = {0.05, 0.4, 1.0, 2.5, 5.0, 10.0, 20.0, 60.0};
 			S.Fov = 45.f;
-			S.Eye = FVector(180.0, 260.0, 90.0);
+			S.Eye = FVector(210.0, 330.0, 110.0);
 			S.Sees = FVector(330.0, 0.0, -60.0);
+			S.bFollow = true;
 			S.Begin = [this]() {
 				if (AWowCharacter* H = Him())
 				{
@@ -332,7 +344,7 @@ private:
 			{
 				FScene S;
 				S.Name = FString::Printf(TEXT("fire_%s_%s"), Row, bOwn ? TEXT("own") : TEXT("side"));
-				S.At = {0.017, 0.034, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6};
+				S.At = {0.0, 0.017, 0.034, 0.05, 0.1, 0.2, 0.6, 1.4};
 				S.bOwn = bOwn;
 				S.Fov = 45.f;
 				S.Eye = FVector(430.0, 250.0, 55.0);
@@ -358,7 +370,7 @@ private:
 						const Wow::WeaponData* Data = Gun ? Gun->HeldData() : nullptr;
 						if (Data && T >= NextShot && T < (Data->bAutomatic ? 0.75 : 0.1))
 						{
-							NextShot += FMath::Max(0.05, Data->Cooldown);
+							NextShot += FMath::Max(0.05, Data->FireInterval());
 							const FVector From = H->EyeLocation();
 							TArray<FVector> Ends;
 							for (int32 K = 0; K < FMath::Max(1, Data->Pellets); ++K)
@@ -380,6 +392,8 @@ private:
 			S.Eye = FVector(0.0, 0.0, 60.0);
 			S.Sees = FVector(3000.0, 0.0, 100.0);
 			S.Begin = [this]() { Fx->Volley(nullptr, Of(FVector(200.0, 300.0, 40.0)), {Of(FVector(9000.0, 100.0, 150.0))}); };
+			// (Every fourth round is one.)
+			S.Ready = [this]() { for (int32 K = 0; K < 3; ++K) { Fx->Volley(nullptr, Of(FVector(200.0, 300.0, -400.0)), {Of(FVector(260.0, 300.0, -400.0))}); } };
 			Add(MoveTemp(S));
 		}
 		{
@@ -496,7 +510,8 @@ private:
 			};
 			Add(MoveTemp(S));
 		};
-		Sky(TEXT("rain"), 3, {0.0, 0.1}, 1.0e12, FVector(0.0, 0.0, 60.0), FVector(1500.0, 0.0, 20.0), 75.f);
+		Sky(TEXT("rain"), 3, {15.0, 15.1}, 1.0e12, FVector(0.0, 0.0, 60.0), FVector(1500.0, 0.0, 20.0), 75.f);
+		Sky(TEXT("rainsky"), 3, {12.0}, 1.0e12, FVector(0.0, 0.0, 60.0), FVector(1500.0, 0.0, 420.0), 85.f);
 		Sky(TEXT("wetground"), 3, {0.0}, 1.0e12, FVector(0.0, 0.0, 10.0), FVector(330.0, 0.0, -100.0), 60.f);
 		Sky(TEXT("storm"), 2, {0.0, 0.5}, 1.0e12, FVector(0.0, 0.0, 60.0), FVector(1500.0, 0.0, 20.0), 75.f);
 		{
@@ -588,7 +603,13 @@ private:
 			Me->GetWeapon()->GetLoadout()->Refill();
 			Me->GetWeapon()->Changed();
 		}
-		if (AWowCharacter* H = Him(); H && (S.Name.StartsWith(TEXT("wound")) || S.Name == TEXT("clothes") || S.Name == TEXT("dies") || S.bHimAhead || S.bHimSide))
+		const bool bNeedsHim = S.Name.StartsWith(TEXT("wound")) || S.Name == TEXT("clothes") || S.Name == TEXT("dies") || S.bHimAhead || S.bHimSide;
+		if (!bNeedsHim)
+		{
+			// (Hidden with the others: Still.)
+			Victim = nullptr;
+		}
+		else if (AWowCharacter* H = Him())
 		{
 			H->SetActorHiddenInGame(false);
 			FVector Stands(330.0, 0.0, 0.0);
@@ -661,7 +682,16 @@ private:
 			PC->SetViewTarget(Camera.Get());
 		}
 		const FVector Eye = S.bWallEye ? WallEye : Of(S.Eye);
-		Camera->SetActorLocationAndRotation(Eye, ((S.bWallEye ? WallSees : Of(S.Sees)) - Eye).Rotation());
+		if (!bBegun)
+		{
+			Followed = Of(S.Sees);
+		}
+		else if (S.bFollow && Victim.IsValid() && Victim->GetMesh() && Victim->GetMesh()->IsVisible())
+		{
+			const FVector Lies = Victim->GetMesh()->Bounds.Origin;
+			Followed = FVector::Dist(Lies, Of(S.Sees)) < 600.0 ? Lies : Followed;
+		}
+		Camera->SetActorLocationAndRotation(Eye, ((S.bWallEye ? WallSees : Followed) - Eye).Rotation());
 		Camera->GetCameraComponent()->SetFieldOfView(S.Fov);
 	}
 
@@ -753,6 +783,9 @@ private:
 	double Since = -1.0;
 	double NextShot = 0.0;
 	double Clock = 0.0;
+	double CostFrom = 0.0;
+	double CostMs = 0.0;
+	int32 CostFrames = 0;
 	bool bBegun = false;
 	bool bPlaced = false;
 	bool bDied = false;
@@ -761,6 +794,7 @@ private:
 	FVector Ahead = FVector::ForwardVector;
 	FVector WallEye = FVector::ZeroVector;
 	FVector WallSees = FVector::ForwardVector;
+	FVector Followed = FVector::ZeroVector;
 	TFunction<void()> Later;
 	TWeakObjectPtr<ACameraActor> Camera;
 	TWeakObjectPtr<AActor> Stage;

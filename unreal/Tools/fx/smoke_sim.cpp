@@ -1,7 +1,7 @@
 // A small smoke and fire simulation, to draw the effects' sheets from (Tools/make_fx.py builds and
 // runs it): air in a box of cells, moved by its own flow, by heat and by what bursts into it; the
 // smoke lit from six sides and looked at from the front. Plain C++17, no engine.
-//     smoke_sim <what: blast | plume | puff | wisp> <seed> <cells across> <pixels a frame> <out.raw>
+//     smoke_sim <what: blast | puff | wisp> <seed> <cells across> <pixels a frame> <out.raw>
 // Writes 64 frames, each pixels x pixels x 6 bytes, the top row first:
 //     light from the right less the left, from above less below (128: even), how light it is
 //     (its own shade), how thick; how hot, how much of it is soot.
@@ -387,7 +387,7 @@ int main(int Argc, char** Argv)
 {
 	if (Argc != 6)
 	{
-		std::fprintf(stderr, "smoke_sim <blast|plume|puff|wisp> <seed> <cells> <pixels> <out.raw>\n");
+		std::fprintf(stderr, "smoke_sim <blast|puff|wisp> <seed> <cells> <pixels> <out.raw>\n");
 		return 2;
 	}
 	const std::string What = Argv[1];
@@ -399,10 +399,10 @@ int main(int Argc, char** Argv)
 	std::mt19937 Rng(Seed);
 	std::uniform_real_distribution<float> Unit(0.f, 1.f);
 
-	const bool bBlast = What == "blast", bPlume = What == "plume", bWisp = What == "wisp";
-	Box Air(bBlast || bPlume);
+	const bool bBlast = What == "blast", bWisp = What == "wisp";
+	Box Air(bBlast);
 	const float S = N / 128.f;       // (cells for each of a box of 128)
-	const int Steps = bBlast || bPlume ? 5 : 3;  // a frame
+	const int Steps = bBlast ? 5 : 3;  // a frame
 	const float Dt = 1.f;
 	// The jets a blast tears out in, each its own way and strength.
 	struct Jet
@@ -410,10 +410,10 @@ int main(int Argc, char** Argv)
 		float X, Y, Z, Hard;
 	};
 	std::vector<Jet> Jets;
-	for (int I = 0; I < (bBlast || bPlume ? 15 : 9); ++I)
+	for (int I = 0; I < (bBlast ? 15 : 9); ++I)
 	{
 		// (A bullet's: a cone off the wall, its fingers uneven.)
-		const float Turn = Unit(Rng) * 6.2832f, Up = bBlast ? 0.05f + 0.95f * Unit(Rng) : (bPlume ? 1.f - 0.72f * Unit(Rng) : 2.f * Unit(Rng) - 1.f), Flat = std::sqrt(std::max(0.f, 1.f - Up * Up));
+		const float Turn = Unit(Rng) * 6.2832f, Up = bBlast ? 0.05f + 0.95f * Unit(Rng) : 2.f * Unit(Rng) - 1.f, Flat = std::sqrt(std::max(0.f, 1.f - Up * Up));
 		Jets.push_back({std::cos(Turn) * Flat, Up, std::sin(Turn) * Flat, 0.35f + 0.9f * Unit(Rng)});
 	}
 	std::vector<uint8_t> Out;
@@ -424,14 +424,14 @@ int main(int Argc, char** Argv)
 		{
 			const float Done = (Frame * Steps + Sub) / (64.f * Steps);
 			// (A burst is quick at first: its time slows down along the sheet.)
-			const float Pace = bBlast ? 0.62f + 0.9f * std::exp(-Done * 7.f) : (bWisp ? 1.f : (bPlume ? 0.5f + 0.9f * std::exp(-Done * 6.f) : 0.8f + 0.8f * std::exp(-Done * 6.f)));
+			const float Pace = bBlast ? 0.62f + 0.9f * std::exp(-Done * 7.f) : (bWisp ? 1.f : 0.8f + 0.8f * std::exp(-Done * 6.f));
 			const float Step = Dt * Pace;
 			Time += Step;
 			std::fill(Air.Swell.begin(), Air.Swell.end(), 0.f);
-			if (bBlast || bPlume || (!bWisp && Frame < 3))
+			if (bBlast || (!bWisp && Frame < 3))
 			{
-				const float Cy = bBlast ? 0.06f * N : (bPlume ? 0.03f * N : 0.5f * N), R = (bBlast ? 0.13f : (bPlume ? 0.07f : 0.17f)) * N;
-				const float On = bBlast ? std::exp(-Time * 0.24f) : (bPlume ? std::exp(-Time * 0.12f) : 1.f);
+				const float Cy = bBlast ? 0.06f * N : 0.5f * N, R = (bBlast ? 0.13f : 0.17f) * N;
+				const float On = bBlast ? std::exp(-Time * 0.24f) : 1.f;
 				if (On > 0.02f)
 				{
 					Layers([&](int Z) {
@@ -463,17 +463,6 @@ int main(int Argc, char** Argv)
 										Air.W[I] += Dz * Un * Sp;
 										Air.Heat[I] = std::max(Air.Heat[I], 1.5f * std::min(1.f, On * 2.f) * K);
 										Air.Soot[I] = std::max(Air.Soot[I], 0.9f * std::min(1.f, On * 2.5f) * K);
-									}
-									else if (bPlume)
-									{
-										// Off the wall in fingers.
-										const float Finger = 0.35f + 1.3f * std::max(0.f, Rough.Sum(X / (3.2f * S), Time * 0.35f, Z / (3.2f * S), 2) + 0.35f);
-										Air.Swell[I] += 0.8f * On * K * Finger;
-										const float Sp = 16.f * S * On * K * Finger;
-										Air.V[I] += (0.08f + Push * std::max(0.f, Dy * Un)) * Sp;
-										Air.U[I] += 1.7f * Dx * Un * Push * Sp;
-										Air.W[I] += 1.7f * Dz * Un * Push * Sp;
-										Air.Dust[I] = std::max(Air.Dust[I], 1.25f * std::min(1.f, On * 1.6f) * K * Finger);
 									}
 									else
 									{
@@ -528,10 +517,10 @@ int main(int Argc, char** Argv)
 				}
 			}
 			// Heat lifts, dust falls; the flow and what it carries slow and thin.
-			const float Lift = (bBlast ? 0.15f : (bWisp ? 0.05f : 0.f)) * S, Fall = (bPlume ? 0.007f : (bBlast ? 0.0035f : 0.f)) * S;
-			const float Cool = std::exp(-Step * (bBlast ? 0.045f : 0.02f)), Slow = std::exp(-Step * (bPlume ? 0.008f : (bBlast ? 0.010f : (bWisp ? 0.004f : 0.02f))));
-			const float ThinS = std::exp(-Step * (bBlast ? 0.0042f : 0.012f)), ThinD = std::exp(-Step * (bBlast ? 0.012f : (bPlume ? 0.011f : (bWisp ? 0.011f : 0.012f))));
-			const float Stir = (bBlast ? 0.05f : (bPlume ? 0.05f : (bWisp ? 0.016f : 0.075f))) * S;
+			const float Lift = (bBlast ? 0.15f : (bWisp ? 0.05f : 0.f)) * S, Fall = (bBlast ? 0.0035f : 0.f) * S;
+			const float Cool = std::exp(-Step * (bBlast ? 0.045f : 0.02f)), Slow = std::exp(-Step * (bBlast ? 0.010f : (bWisp ? 0.004f : 0.02f)));
+			const float ThinS = std::exp(-Step * (bBlast ? 0.0042f : 0.012f)), ThinD = std::exp(-Step * (bBlast ? 0.012f : (bWisp ? 0.011f : 0.012f)));
+			const float Stir = (bBlast ? 0.05f : (bWisp ? 0.016f : 0.075f)) * S;
 			Layers([&](int Z) {
 				for (int Y = 0; Y < N; ++Y)
 				{
@@ -569,7 +558,7 @@ int main(int Argc, char** Argv)
 			Air.V.swap(V);
 			Air.W.swap(W);
 		}
-		Draw(Air, Pixels, bBlast ? 0.55f : (bPlume ? 0.33f : (bWisp ? 0.30f : 0.16f)), Out);
+		Draw(Air, Pixels, bBlast ? 0.55f : (bWisp ? 0.30f : 0.16f), Out);
 		std::fprintf(stderr, ".");
 	}
 	std::fprintf(stderr, "\n");

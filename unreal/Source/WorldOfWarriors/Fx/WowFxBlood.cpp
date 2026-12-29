@@ -27,7 +27,7 @@ namespace
 {
 	// The blood sheet's cells (Tools/make_fx.py): wall spatters, drops on the ground, pools, stains in
 	// cloth, smears, fine mist.
-	enum : int32 { Spatters = 0, Drops = 4, PoolCells = 8, ClothCells = 10, Mists = 14 };
+	enum : int32 { Spatters = 0, Drops = 4, PoolCells = 8, ClothCells = 10 };
 
 	// What the blood materials read from the decal's colour (FxBlood in Shaders/WowFx.ush).
 	FLinearColor BloodMark(int32 Cell, float Share, float Dry, float Plain)
@@ -105,52 +105,33 @@ void UWowFxSubsystem::Hit(const AWowCharacter* Who, const FVector& Where, const 
 	const float Seen = bMe ? 0.f : 1.f;
 	if (!bMe)
 	{
-		// The droplets too small to follow one by one: thrown apart as they leave him, gone in a blink.
-		for (int32 K = 0; K < 4; ++K)
-		{
-			static const uint8 Cells[] = {14, 15, 3, 14};
-			const bool bBack = K == 3;
-			FWowCard M;
-			M.Kind = EWowCard::Spray;
-			M.Cell = Cells[bBack ? 2 + Rng.Next() % 2 : (K + Rng.Next()) % 4];
-			M.At = Where + Way * (bBack ? -5.0 : 17.0 + 7.0 * K);
-			M.Velocity = Around(bBack ? -Way : Way, 14.0) * (W.Speed * (bBack ? 40.0 : Between(60.0, 135.0)));
-			M.Drag = 5.f;
-			M.Gravity = 420.f;
-			M.Life = static_cast<float>(Between(0.2, 0.36));
-			M.Wide = 9.f;
-			M.WideTo = static_cast<float>(W.Mist * 100.0 * (bBack ? 1.0 : Between(1.5, 2.6)));
-			M.Grow = 0.6f;
-			M.From = FLinearColor(0.085f, 0.0022f, 0.0018f, 1.f);
-			M.To = FLinearColor(0.06f, 0.0014f, 0.0012f, 1.f);
-			M.FadeOut = 0.12f;
-			M.Roll = static_cast<float>(Between(0.0, 6.28));
-			M.Soft = 1.f;
-			Cards->Add(M);
-		}
-		// The mist: a fine red breath along the bullet's way, gone in less than half a second; less of it
-		// back out of the entry.
+		// What is too fine to follow drop by drop is a film: out along the bullet's way, and less of it back
+		// out of the entry. Seen along its way it is another: a burst round the hole.
+		const double Facing = Ear(Camera) ? FMath::Abs(Way.Dot((Camera - Where).GetSafeNormal())) : 0.0;
+		const bool bAlong = Facing > 0.8;
 		for (int32 K = 0; K < 3; ++K)
 		{
 			const bool bBack = K == 2;
+			const FVector Out = Around(bBack ? -Way : Way, bBack ? 16.0 : 9.0);
 			FWowCard M;
-			M.Kind = EWowCard::Puff;
-			M.At = Where + Way * (bBack ? -4.0 : 14.0 + 10.0 * K);
-			M.Velocity = Around(bBack ? -Way : Way, 18.0) * (bBack ? 110.0 : W.Speed * Between(70.0, 130.0));
-			M.Drag = 7.f;
-			M.Wind = 0.6f;
-			M.Gravity = 60.f;
-			M.Life = static_cast<float>(W.MistLife * Between(0.75, 1.15));
-			M.Wide = 9.f;
-			M.WideTo = static_cast<float>(W.Mist * 100.0 * (bBack ? 0.55 : Between(0.75, 1.1))) / 0.62f;
-			M.Grow = 0.45f;
-			M.From = FLinearColor(0.085f, 0.0025f, 0.002f, bBack ? 0.7f : 0.95f);
-			M.To = FLinearColor(0.12f, 0.005f, 0.004f, bBack ? 0.35f : 0.55f);
-			M.FadeOut = 0.95f;
-			M.FilmFrom = 0.06f;
-			M.FilmTo = 0.8f;
-			M.Roll = static_cast<float>(Between(0.0, 6.28));
-			M.Soft = 10.f;
+			M.Kind = EWowCard::Gush;
+			M.Facing = bAlong ? EWowFacing::Eye : EWowFacing::Stand;
+			M.Axis = Out;
+			M.At = Where + Way * (bBack ? -3.0 : 15.0 - 4.0 * K);
+			M.Velocity = Out * (bBack ? 30.0 : 90.0);
+			M.Drag = 5.f;
+			M.Wind = 0.35f;
+			M.Gravity = 130.f;
+			M.Life = static_cast<float>(W.MistLife * (bBack ? 0.7 : Between(0.95, 1.2)));
+			M.Wide = M.WideTo = static_cast<float>(W.Mist * 100.0 * (bBack ? 0.75 : K == 0 ? Between(1.7, 2.1) : Between(1.0, 1.4)));
+			M.From = FLinearColor(0.085f, 0.0022f, 0.0018f, 1.f);
+			M.To = FLinearColor(0.07f, 0.0018f, 0.0015f, 1.f);
+			M.FadeOut = 0.45f;
+			M.FilmFrom = bAlong ? 0.52f : 0.02f;
+			M.FilmTo = M.FilmFrom + 0.46f;
+			M.Pace = 0.65f;
+			M.Roll = bAlong ? static_cast<float>(Between(0.0, 6.28)) : 0.f;
+			M.Soft = 4.f;
 			Cards->Add(M);
 		}
 	}
@@ -187,9 +168,9 @@ void UWowFxSubsystem::Hit(const AWowCharacter* Who, const FVector& Where, const 
 				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
 		{
 			const double Off = FVector::Dist(Where, Wall.ImpactPoint) / 100.0;
-			const double Size = W.Spatter * (0.7 + 0.45 * Off);
+			const double Size = W.Spatter * (0.95 + 0.5 * Off);
 			const int32 Cell = Spatters + static_cast<int32>(Rng.Next() % 4);
-			const float Plain = static_cast<float>(FMath::Lerp(1.0, 0.45, Off / Wow::Fx::SpatterWithin));
+			const float Plain = static_cast<float>(FMath::Lerp(1.0, 0.7, Off / Wow::Fx::SpatterWithin));
 			const bool bWall = FMath::Abs(Wall.ImpactNormal.Z) < 0.6;
 			UDecalComponent* D = Decal(Set->Look("Blood"), Wall.ImpactPoint, Wall.ImpactNormal, Size, 0.12, BloodMark(Cell, 0.3f, 0.f, Plain), 120.f, 90.f,
 				bWall ? Between(-14.0, 14.0) : Between(0.0, 360.0));

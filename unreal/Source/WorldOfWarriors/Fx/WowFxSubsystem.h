@@ -126,6 +126,7 @@ private:
 	void StepWounded(float DeltaTime);
 	void StepMarks(float DeltaTime);
 	void StepView(float DeltaTime);
+	void Warm();
 
 	// ---- Grenades (WowFxBlast.cpp)
 	void Frag(const FVector& Where);
@@ -313,6 +314,7 @@ private:
 	FVector2D WallWay = FVector2D::ZeroVector;
 	double HeldFront = 1.0e12;                // (less than 1e11: held, for the pictures)
 	double SandDue = 0.0;
+	int32 WarmLeft = 45;  // frames
 
 	TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>> Palms;
 	bool bPalmsBlow = false;
@@ -328,6 +330,8 @@ private:
 	UMaterialInstanceDynamic* SkyLook = nullptr;
 	float ClearCover = -0.2f;
 	float ClearThick = 0.008f;
+	float ClearFoot = 5.f;   // km
+	float ClearHigh = 10.f;
 	double SkyLookLeft = 0.0;
 	double ShownCloud = -1.0;
 
