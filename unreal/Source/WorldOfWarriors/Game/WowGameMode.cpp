@@ -496,12 +496,15 @@ void AWowGameMode::Respawn(AController* C)
 
 AActor* AWowGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
-	// A start tagged with the player's team ("Team0" / "Team1"), else any; the one furthest from
-	// living enemies.
+	// A start tagged with the player's team ("Team0" / "Team1"), else any: one with nobody standing
+	// on it if there is one, then the furthest from living enemies. (With no enemy alive, as at the
+	// match's start, every distance ties: without the first test a whole team came in on one start.)
+	constexpr double ClearRadius = 120.0;  // cm: two bodies' width and room to step out
 	const AWowPlayerState* PS = StateOf(Player);
 	const FName Tag = PS && PS->Team >= 0 ? FName(*FString::Printf(TEXT("Team%d"), PS->Team)) : NAME_None;
 	APlayerStart* Best = nullptr;
 	double BestScore = -1.0;
+	bool bBestClear = false;
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
 		APlayerStart* Start = *It;
@@ -510,17 +513,25 @@ AActor* AWowGameMode::ChoosePlayerStart_Implementation(AController* Player)
 			continue;
 		}
 		double Nearest = 1e12;
+		bool bClear = true;
 		for (TActorIterator<AWowCharacter> C(GetWorld()); C; ++C)
 		{
-			const AWowPlayerState* Other = C->GetPlayerState<AWowPlayerState>();
-			if (C->IsAlive() && Other && PS && Other->Team != PS->Team)
+			if (!C->IsAlive())
 			{
-				Nearest = FMath::Min(Nearest, FVector::Dist(C->GetActorLocation(), Start->GetActorLocation()));
+				continue;
+			}
+			const double Distance = FVector::Dist(C->GetActorLocation(), Start->GetActorLocation());
+			bClear = bClear && Distance > ClearRadius;
+			const AWowPlayerState* Other = C->GetPlayerState<AWowPlayerState>();
+			if (Other && PS && Other->Team != PS->Team)
+			{
+				Nearest = FMath::Min(Nearest, Distance);
 			}
 		}
-		if (Nearest > BestScore)
+		if (!Best || (bClear && !bBestClear) || (bClear == bBestClear && Nearest > BestScore))
 		{
 			BestScore = Nearest;
+			bBestClear = bClear;
 			Best = Start;
 		}
 	}

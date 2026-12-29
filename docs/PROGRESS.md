@@ -14342,3 +14342,21 @@ random trials; it fails the same on 25b1f64).
   - `WorldOfWarriorsEditor Mac Development`: Result: Succeeded.
   - The editor opens; `WorldOfWarriors.Rules`: Character, Life and World succeed.
 - Not run: the dedicated server (needs a source engine), Windows, phones.
+
+## 2026-12-29: Unreal 5.9, stage 2: the match on a test map
+
+- `Content/Maps/Test`: a 100 x 100 m yard with walls and mirrored cover, sun, sky, haze, four starts a team
+  (Player Start Tag `Team0` / `Team1`), a navigation mesh. It is the project's start map.
+- `Content/Data/DT_Weapons` from `Weapons.csv` (84 rows of `WowWeaponRow`), used when no other table is set;
+  Jobs, Shops, Animals and Escorts as tables too.
+- The Arabic words compiled for the game (`Tools/build_localization.sh`: 828 texts, all in Arabic); the clock in
+  the language's digits.
+- Fixed: a whole team came in on one start (`ChoosePlayerStart` now takes a clear one first).
+- `unreal/Tools/play_test.sh` plays it by simulated keys in the real game. Success on 2026-12-29:
+  - W walks, Shift runs faster, the trigger fires, the right button narrows the view;
+  - aimed shots kill an enemy bot (the test moves the player to 10 m from it first);
+  - the player dies at no health and is back within 6 s, whole, at a start of its own team;
+  - in 60 s the bots walked 204 m together and made 6 kills;
+  - 37 frames a second at 1280x720 in the editor build, the slowest frame 291 ms. Not looked into yet.
+- Picture: `docs/screens/2026-12-29_unreal/stage2_test_map.png`.
+- Not tried: two real clients over a network, a packaged build, a person at the keys.

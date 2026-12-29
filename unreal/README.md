@@ -72,8 +72,8 @@ built-in weapons are used. The bodies are capsules until a mesh is set (a later 
 2. From Place Actors: a `Directional Light` (the sun: the effects code turns it with the time of
    day), a `Sky Light`, a `Sky Atmosphere`, an `Exponential Height Fog` (the dust and haze drive
    it), and a floor: Basic > `Plane` (or a `Cube`) scaled to about 100 x 100 x 1.
-3. Place four `Player Start`s on the floor; select two and add the tag `Team0` (Details > Actor >
-   Tags), the other two `Team1`.
+3. Place four `Player Start`s on the floor; on two set `Player Start Tag` to `Team0`
+   (Details > Object; not the actor's Tags), on the other two `Team1`.
 4. Place a `Nav Mesh Bounds Volume` covering the floor (the bots walk on the navigation mesh; press P
    to see it green).
 5. A few cubes as walls to hide behind.

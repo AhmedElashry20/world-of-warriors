@@ -47,7 +47,10 @@ namespace
 	FText Clock(float Seconds)
 	{
 		const int32 S = FMath::Max(0, FMath::CeilToInt(Seconds));
-		return FText::FromString(FString::Printf(TEXT("%d:%02d"), S / 60, S % 60));
+		// In the language's own digits, as every other number on the HUD.
+		FNumberFormattingOptions Two;
+		Two.SetMinimumIntegralDigits(2);
+		return FText::Format(INVTEXT("{0}:{1}"), FText::AsNumber(S / 60), FText::AsNumber(S % 60, &Two));
 	}
 
 	// The compass strip across the top (Wow::Compass; the test bed's hud_compass.gd): the heading

@@ -47,6 +47,11 @@ void UWowWeaponComponent::BeginPlay()
 	// The catalog: rifle first, pistol second (the loadout's slots), then the rest in table order.
 	std::vector<Wow::WeaponData> Catalog;
 	RowNames.Reset();
+	if (!WeaponTable)
+	{
+		// The project's own table (Content/Data/Weapons.csv imported), unless a Blueprint set another.
+		WeaponTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Weapons.DT_Weapons"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 	if (WeaponTable)
 	{
 		TArray<FName> Names = WeaponTable->GetRowNames();
