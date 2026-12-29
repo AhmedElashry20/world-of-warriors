@@ -8,9 +8,11 @@
 #include "EnhancedPlayerInput.h"
 #include "Game/WowGameState.h"
 #include "Game/WowModes.h"
+#include "Combat/WowWeaponComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowChute.h"
 #include "Player/WowDeathView.h"
@@ -87,6 +89,7 @@ void AWowPlayerController::SetupInputComponent()
 		{EKeys::G, Wow::Input::Grenade}, {EKeys::Gamepad_RightShoulder, Wow::Input::Grenade},
 		{EKeys::F, Wow::Input::Use},
 		{EKeys::B, Wow::Input::Heal},
+		{EKeys::L, Wow::Input::FireMode},
 		{EKeys::J, Wow::Input::Boost},
 		{EKeys::MiddleMouseButton, Wow::Input::Melee}, {EKeys::Gamepad_RightThumbstick, Wow::Input::Melee},
 	};
@@ -101,12 +104,23 @@ void AWowPlayerController::SetupInputComponent()
 		}
 		Context->MapKey(Action, K.Key);
 	}
-	// The pistol: 2 takes it out, 1 the long gun (a level, as the rules want).
+	// The weapons: 1 the long gun, 2 the pistol, 3 a second long gun; the wheel (the gamepad's top button)
+	// goes from one to the next; 4 puts the weapon away. K looks the weapon over, P picks the next long
+	// gun there is (for the next life).
 	UInputAction* One = MakeAction(TEXT("Primary"), false);
 	UInputAction* Two = MakeAction(TEXT("Pistol"), false);
+	UInputAction* Three = MakeAction(TEXT("Second"), false);
+	UInputAction* Last = MakeAction(TEXT("LastWeapon"), false);
+	UInputAction* Away = MakeAction(TEXT("Holster"), false);
+	UInputAction* Over = MakeAction(TEXT("LookOver"), false);
+	UInputAction* Pick = MakeAction(TEXT("PickGun"), false);
 	Context->MapKey(One, EKeys::One);
 	Context->MapKey(Two, EKeys::Two);
-	Context->MapKey(Two, EKeys::Gamepad_FaceButton_Top);
+	Context->MapKey(Three, EKeys::Three);
+	Context->MapKey(Last, EKeys::MouseScrollUp);
+	Context->MapKey(Away, EKeys::Four);
+	Context->MapKey(Over, EKeys::K);
+	Context->MapKey(Pick, EKeys::P);
 	// Life mode: X eats the best food carried, H drinks from the flask (asked of the server).
 	UInputAction* Eat = MakeAction(TEXT("Eat"), false);
 	UInputAction* Drink = MakeAction(TEXT("Drink"), false);
@@ -133,6 +147,7 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(Kind, EKeys::Gamepad_DPad_Right);
 	UInputAction* NextGun = MakeAction(TEXT("NextGun"), false);
 	Context->MapKey(NextGun, EKeys::MouseScrollDown);
+	Context->MapKey(NextGun, EKeys::Gamepad_FaceButton_Top);
 	// The sheet with a gamepad (its "+" buttons are for the mouse): while it is open the d-pad's up
 	// and down choose an attribute (eating and drinking wait) and right spends a free point on it.
 	UInputAction* SheetUp = MakeAction(TEXT("SheetUp"), false);
@@ -157,6 +172,11 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(StickAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnStick);
 		EIC->BindAction(One, ETriggerEvent::Started, this, &AWowPlayerController::OnPrimary);
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
+		EIC->BindAction(Three, ETriggerEvent::Started, this, &AWowPlayerController::OnSecond);
+		EIC->BindAction(Last, ETriggerEvent::Started, this, &AWowPlayerController::OnLast);
+		EIC->BindAction(Away, ETriggerEvent::Started, this, &AWowPlayerController::OnHolster);
+		EIC->BindAction(Over, ETriggerEvent::Started, this, &AWowPlayerController::OnLookOver);
+		EIC->BindAction(Pick, ETriggerEvent::Started, this, &AWowPlayerController::OnPickGun);
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Behind, ETriggerEvent::Started, this, &AWowPlayerController::OnThirdPerson);
@@ -609,7 +629,8 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	{
 		Frame.Buttons = 0;
 	}
-	Frame.Buttons = ScreenButtons(Frame.Buttons);
+	Frame.Buttons = ScreenButtons(Frame.Buttons, DeltaTime);
+	TellMode();
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
 		Frame.ViewTick = static_cast<float>(GS->ViewTick());

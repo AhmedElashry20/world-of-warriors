@@ -48,7 +48,14 @@ COLUMNS = [
     ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"), ("Sound", "sound"), ("SoundPitch", "sound_pitch"),
     ("WeightKg", "weight_kg"), ("RoundKg", "round_kg"), ("DriftK", "drift_k"),
     ("MuzzleSpeed", "muzzle_mps"), ("ZeroRange", "zero_m"),
+    ("FireModes", "fire_modes"), ("BurstRounds", "burst_rounds"), ("BurstRpm", "burst_rpm"),
+    ("PatternStraight", "pattern_straight"), ("PatternClimb", "pattern_climb"), ("PatternWidth", "pattern_width"),
+    ("PatternPace", "pattern_pace"), ("PatternSide", "pattern_side"), ("PatternJitter", "pattern_jitter"),
+    ("KickBack", "kick_back"), ("KickRot", "kick_rot"), ("CameraPunch", "camera_punch"),
 ]
+# Taken as the running Godot game says them (data/export/weapons.json: fire_modes.json and
+# recoil_patterns.json already laid on each weapon).
+AS_EXPORTED = COLUMNS[-12:]
 # WeaponData's defaults (core/net/weapon_data.gd): a .tres lists only what differs from them.
 DEFAULTS = {
     "name_key": "", "category": "", "unlock_level": 1, "model": "", "damage": 25.0, "headshot_multiplier": 2.0,
@@ -143,6 +150,8 @@ def weapons_csv() -> str:
     rows = builtins()
     rows.update(catalog_rows(dict(rows)))
     table = weights()
+    said = json.loads((ROOT / "data" / "export" / "weapons.json").read_text(encoding="utf-8"))["weapons"]
+    said = {w["id"]: w for w in (said.values() if isinstance(said, dict) else said)}
     for name, row in rows.items():
         if row["category"] not in table:
             sys.exit(f"data/weapons/weights.json: no weight for {row['category']} ({name})")
@@ -152,6 +161,9 @@ def weapons_csv() -> str:
         row["drift_k"] = f'{table[row["category"]]["drift_k"]:.9f}'.rstrip("0")
         row["muzzle_mps"] = float(table[row["category"]]["muzzle_mps"])
         row["zero_m"] = float(table[row["category"]]["zero_m"])
+        for _, key in AS_EXPORTED:
+            v = said[name][key]
+            row[key] = " ".join(v) if isinstance(v, list) else round(v, 6) if isinstance(v, float) else v
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["Name"] + [c for c, _ in COLUMNS])
@@ -286,11 +298,13 @@ def story_files() -> dict[pathlib.Path, str]:
 
 def strings() -> list[tuple[str, str, str]]:
     out: dict[str, tuple[str, str]] = {}
-    for path in (ROOT / "localization" / "strings.csv", ROOT / "unreal" / "Tools" / "ui_strings.csv"):
+    # The Godot game's texts, the interface's own (ui_strings.csv) and those of the weapons (strings_unreal.csv).
+    tools = ROOT / "unreal" / "Tools"
+    for path in (ROOT / "localization" / "strings.csv", tools / "ui_strings.csv", tools / "strings_unreal.csv"):
         with open(path, encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f):
-                if r["keys"] and r["keys"] in out and path.name == "ui_strings.csv":
-                    raise SystemExit(f"{path.name}: {r['keys']} is already in strings.csv")
+                if r["keys"] and r["keys"] in out and path.parent == tools:
+                    raise SystemExit(f"{path.name}: {r['keys']} is there already")
                 if r["keys"]:
                     out[r["keys"]] = (r["en"], r["ar"])
     return [(key, en, ar) for key, (en, ar) in out.items()]

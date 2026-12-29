@@ -11,6 +11,7 @@
 #include "Game/WowGameState.h"
 #include "Game/WowUserSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowHudMath.h"
@@ -178,42 +179,110 @@ void AWowPlayerController::Turn(double Right, double Up)
 
 // ---------------------------------------------------------------- The guns and the grenades
 
+int32 AWowPlayerController::HeldSlot() const
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	return W && W->GetLoadout() ? W->GetLoadout()->Slot : AskedSlot;
+}
+
 void AWowPlayerController::OnPrimary()
 {
-	// Again: the other long gun, when he carries two.
-	const AWowCharacter* S = GetPawn<AWowCharacter>();
-	const bool bTwo = S && S->GetWeapon() && S->GetWeapon()->GetState().Primary2 >= 0;
-	bSecondGun = bTwo && !bPistol && !bSecondGun;
-	bPistol = false;
+	AskedSlot = 0;
+	bHolster = false;
 }
 
 void AWowPlayerController::OnPistol()
 {
-	if (UWowUiSubsystem::UsingPad())
-	{
-		OnNextGun();  // (one button on the gamepad for all of them)
-		return;
-	}
-	bPistol = !bPistol;
+	AskedSlot = 1;
+	bHolster = false;
 }
 
-void AWowPlayerController::OnNextGun()
+void AWowPlayerController::OnSecond()
 {
 	const AWowCharacter* S = GetPawn<AWowCharacter>();
-	const bool bTwo = S && S->GetWeapon() && S->GetWeapon()->GetState().Primary2 >= 0;
-	if (bPistol)
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	if (W && W->GetLoadout() && W->GetLoadout()->Primary2 >= 0)
 	{
-		bPistol = false;
-		bSecondGun = false;
+		AskedSlot = 2;
+		bHolster = false;
 	}
-	else if (bTwo && !bSecondGun)
+}
+
+void AWowPlayerController::OnSwitch(int32 Way)
+{
+	if (bHolster)
 	{
-		bSecondGun = true;
+		bHolster = false;  // (drawn again before it is changed)
+		return;
 	}
-	else
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	const Wow::Loadout* Kit = W ? W->GetLoadout() : nullptr;
+	// In the order they are on the keys: the long gun, the pistol, the second long gun if there is one.
+	const int32 Count = Kit && Kit->Primary2 >= 0 ? 3 : 2;
+	AskedSlot = (HeldSlot() + Way + Count) % Count;
+	if (AskedSlot == 0 && Kit && Kit->PrimaryEmpty())
 	{
-		bPistol = true;
+		AskedSlot = Count == 3 && HeldSlot() == 1 ? 2 : 1;
 	}
+}
+
+void AWowPlayerController::OnHolster()
+{
+	bHolster = !bHolster;
+}
+
+void AWowPlayerController::OnLookOver()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (UWowArmsComponent* Hands = S ? S->GetHands() : nullptr)
+	{
+		Hands->LookOver();
+	}
+}
+
+void AWowPlayerController::OnPickGun()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+	const AWowPlayerState* PS = GetPlayerState<AWowPlayerState>();
+	if (!W || !PS || !W->GetLoadout())
+	{
+		return;
+	}
+	// From the one picked last (or the one issued) to the next he may have, in the table's order.
+	const TArray<FName>& Rows = W->GetRowNames();
+	const int32 From = PS->Primary.IsNone() ? W->GetLoadout()->Primary : W->IndexOf(PS->Primary);
+	for (int32 Step = 1; Step < Rows.Num(); ++Step)
+	{
+		const FName Row = Rows[(FMath::Max(From, 0) + Step) % Rows.Num()];
+		if (W->MayChoose(Row))
+		{
+			W->ServerChoosePrimary(Row);
+			return;
+		}
+	}
+}
+
+void AWowPlayerController::TellMode()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const Wow::Loadout* Kit = S && S->GetWeapon() ? S->GetWeapon()->GetLoadout() : nullptr;
+	if (!Kit)
+	{
+		return;
+	}
+	const Wow::WeaponSim& Held = Kit->Current();
+	const FName Gun(UTF8_TO_TCHAR(Held.Data.Id.c_str()));
+	if (Gun == SeenWeapon && Held.Mode != SeenMode)
+	{
+		const Wow::FireMode Mode = Held.ModeNow();
+		ClientToast_Implementation(TEXT("toast.fire_mode"),
+			Mode == Wow::FireMode::Auto ? FName("fire_mode.auto") : Mode == Wow::FireMode::Burst ? FName("fire_mode.burst") : FName("fire_mode.single"), 0);
+	}
+	SeenWeapon = Gun;
+	SeenMode = Held.Mode;
 }
 
 void AWowPlayerController::OnGrenadeKind()
@@ -240,7 +309,7 @@ void AWowPlayerController::OnGrenadeKind()
 	}
 }
 
-uint32 AWowPlayerController::ScreenButtons(uint32 Held)
+uint32 AWowPlayerController::ScreenButtons(uint32 Held, float DeltaTime)
 {
 	const UWowUserSettings& S = UWowUserSettings::Get();
 	const uint32 Tapped = (S.bToggleAim ? Wow::Input::Aim : 0u) | (S.bToggleCrouch ? Wow::Input::Crouch | Wow::Input::Prone : 0u)
@@ -259,7 +328,6 @@ uint32 AWowPlayerController::ScreenButtons(uint32 Held)
 	if (Gun)
 	{
 		const FWowWeaponState& St = Gun->GetState();
-		bSecondGun = bSecondGun && St.Primary2 >= 0;
 		// Out of this kind: the first there is.
 		const int32 Have[] = {St.Grenades, St.Smokes, St.Flashes};
 		for (int32 I = 0; I < 3 && Have[ThrowKind] <= 0; ++I)
@@ -267,17 +335,21 @@ uint32 AWowPlayerController::ScreenButtons(uint32 Held)
 			ThrowKind = Have[I] > 0 ? I : ThrowKind;
 		}
 	}
-	if ((Out & Wow::Input::Grenade) != 0)
+	// (What is thrown is a level, as the weapon is: the hands show it before it goes.)
+	Out |= ThrowKind == Wow::Throwables::Smoke ? Wow::Input::Smoke : ThrowKind == Wow::Throwables::Flash ? Wow::Input::Flash : 0u;
+	// A gun picked up is put in the hands by the server: what is asked for follows it, so that the next
+	// key pressed is a change (the rules hear only those).
+	SlotApart = HeldSlot() == AskedSlot ? 0.f : SlotApart + DeltaTime;
+	if (SlotApart > 0.4f)
 	{
-		Out |= ThrowKind == Wow::Throwables::Smoke ? Wow::Input::Smoke : ThrowKind == Wow::Throwables::Flash ? Wow::Input::Flash : 0u;
+		AskedSlot = HeldSlot();
+		SlotApart = 0.f;
 	}
-	if (bPistol)
+	Out |= AskedSlot == 1 ? Wow::Input::Secondary : AskedSlot == 2 ? Wow::Input::Weapon2 : 0u;
+	if (bHolster)
 	{
-		Out |= Wow::Input::Secondary;
-	}
-	else if (bSecondGun)
-	{
-		Out |= Wow::Input::Weapon2;
+		// The weapon put away: the trigger strikes.
+		Out |= Wow::Input::Holster | ((Out & Wow::Input::Fire) != 0 ? Wow::Input::Melee : 0u);
 	}
 	return Out;
 }
@@ -296,25 +368,15 @@ void AWowPlayerController::TellChoices()
 	{
 		SetName(S.PlayerName);
 	}
-	ServerChooseGun(S.Primary);
+	ChooseGun(S.Primary);
 }
 
 void AWowPlayerController::ChooseGun(FName Row)
 {
-	ServerChooseGun(Row);
-}
-
-void AWowPlayerController::ServerChooseGun_Implementation(FName Row)
-{
-	Chosen = Row;
-	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
-	AWowCharacter* S = GetPawn<AWowCharacter>();
-	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
-	// This body only while the match has not begun, or it has only just come in (not a full magazine in
-	// the middle of a fight).
-	constexpr float JustCame = 3.f;
-	if (Mode && Mode->MayChooseGun() && S && S->IsAlive() && GS && (GS->Phase == EWowMatchPhase::Warmup || S->GetGameTimeSinceCreation() < JustCame))
+	// (The server gives it when the mode and his level allow: UWowWeaponComponent::MayChoose.)
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (UWowWeaponComponent* W = S && !Row.IsNone() ? S->GetWeapon() : nullptr)
 	{
-		Mode->GiveChosenGun(S);
+		W->ServerChoosePrimary(Row);
 	}
 }

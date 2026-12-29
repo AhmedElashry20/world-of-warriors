@@ -14,6 +14,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/WowChute.h"
 #include "Player/WowDeathView.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
@@ -45,7 +46,6 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	Arms->SetOnlyOwnerSee(true);
 	Arms->SetCastShadow(false);
 	Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Arms->SetRelativeLocation(ArmsRest);
 
 	Vitals = CreateDefaultSubobject<UWowVitalsComponent>(TEXT("Vitals"));
 	Weapon = CreateDefaultSubobject<UWowWeaponComponent>(TEXT("Weapon"));
@@ -53,6 +53,7 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, 90.f, 0.f));
 	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
 	Chute = CreateDefaultSubobject<UWowChute>(TEXT("Chute"));
+	HandsOf = CreateDefaultSubobject<UWowArmsComponent>(TEXT("Hands"));
 }
 
 void AWowCharacter::BeginPlay()
@@ -466,12 +467,14 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Pitch += static_cast<float>(Recoil.X + Kick.X + Out.Pitch);
 	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y + Out.Yaw);
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll + Out.Roll);
+	// (What the hands' own work does to the head: a throw, a blow. Seen only.)
+	View += HandsOf ? HandsOf->Head() : FRotator::ZeroRotator;
 	Camera->SetWorldRotation(View);
 	Camera->AddRelativeLocation(FVector(-Out.Offset.Z, Out.Offset.X, Out.Offset.Y) * 100.0);
 	StepShoulder(DeltaSeconds, Ads);
 	// From behind, aiming brings the camera in and narrows the view less than the sight does.
 	const float Wide = UWowUserSettings::Get().Fov;  // (the player's own setting; 90 unless he changed it)
-	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, Ads) : static_cast<double>(Wide);
+	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, FMath::SmoothStep(0.0, 1.0, Ads)) : static_cast<double>(Wide);
 	const double Behind = Wide * Wow::View::BoomFov * FMath::Lerp(1.0, 0.8, Ads);
 	const double Share = bFromBehind ? FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare)) : 0.0;
 	Camera->SetFieldOfView(static_cast<float>(FMath::Lerp(Zoom, Behind, Share) * Out.Fov));
@@ -816,14 +819,6 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 	LastLook = Breathed;
 	bHasLastLook = true;
 	OutRoll = Out.CameraRoll;
-	if (Arms)
-	{
-		// Rules view space (x right, y up, z back) -> the camera's (x forward, y right, z up), cm.
-		const FVector Offset(-Out.Offset.Z * 100.0, Out.Offset.X * 100.0, Out.Offset.Y * 100.0);
-		const FRotator Turn(static_cast<float>(Out.Angles.X), static_cast<float>(-Out.Angles.Y), static_cast<float>(Out.Angles.Z));
-		const FTransform Rest(ArmsRestRotation, ArmsRest);
-		Arms->SetRelativeTransform(Rest * FTransform(Turn, Offset));
-	}
 }
 
 void AWowCharacter::Die()

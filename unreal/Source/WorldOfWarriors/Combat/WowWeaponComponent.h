@@ -77,6 +77,13 @@ struct FWowWeaponState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	int32 Backpack = 0;
+
+	// Put away (bare fists), and which of its fire modes the weapon is set to.
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bAway = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 FireMode = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWowShotEvent, FVector, From, FVector, To);
@@ -116,6 +123,10 @@ public:
 	const TArray<FName>& GetRowNames() const { return RowNames; }
 	// How the weapon in the hands is held, for every machine: rifle, marksman, shotgun or pistol.
 	FName HeldHold() const;
+	// Which model it is (a key of UWowGunSet::Guns), for every machine.
+	FName HeldKey() const;
+	// ... and of a row of the project's own table.
+	static FName ModelOf(FName Row);
 	// The held weapon's ADS amount 0..1 (for the camera's zoom).
 	float AdsAmount() const;
 	// Whether the eye is at the held weapon's scope.
@@ -128,6 +139,17 @@ public:
 	uint32 GetLocalShots() const { return LocalShots; }
 	// Server: when it last fired (world seconds): the flash gives its owner away (a bot's eyes).
 	double GetShotAt() const { return ShotAt; }
+	// The same of the things thrown and the blows struck, and the buttons held at the last step.
+	uint32 GetLocalThrows() const { return LocalThrows; }
+	uint32 GetLocalStrikes() const { return LocalStrikes; }
+	uint32 GetHeldButtons() const { return HeldButtons; }
+	// The owner asks for another long gun (its row in the table); the server gives it when it may.
+	UFUNCTION(Server, Reliable)
+	void ServerChoosePrimary(FName Row);
+	// Whether this soldier may choose it: the mode lets him, and his level has reached it.
+	bool MayChoose(FName Row) const;
+	// Server: the chosen long gun in place of the issued one, everything full (a life's beginning).
+	void TakeChosen(FName Row);
 	// Fragmentation grenades left (a bot's brain counts them).
 	int32 GrenadesLeft() const { return Loadout ? Loadout->GrenadeCount : 0; }
 
@@ -201,7 +223,20 @@ private:
 	uint32 HeldLevels = 0;
 	// Fist strikes (server): one per press and cooldown.
 	Wow::Melee::Striker Fists;
-	void Strike(double Yaw);
+	// (False: too tired for it.)
+	bool Strike(double Yaw);
 	bool bUseHeld = false;
 	uint32 LocalShots = 0;
+	uint32 LocalThrows = 0;
+	uint32 LocalStrikes = 0;
+	uint32 HeldButtons = 0;
+	void CountOwn(const Wow::LoadoutStepResult& Out, bool bStruck);
+	// What the server last said of the slot and the fire mode, and when the owner last changed his own:
+	// a state sent before that does not undo it.
+	int32 ServerSlot = 0;
+	int32 ServerMode = 0;
+	double ChangedAt = -10.0;
+	// (A gun picked in the first moments of a life is taken at once.)
+	double BornAt = 0.0;
+	static constexpr double ChooseWithin = 12.0;
 };

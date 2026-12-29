@@ -61,6 +61,7 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 	Warmup = static_cast<float>(BoardingTime);
 	// Each match its own air: now and then a sandstorm.
 	WeatherSeed = -1;
+	bChooseWeapons = false;  // (long guns are found)
 }
 
 void AWowCombatOpGameMode::StripGuns(AWowCharacter* Soldier) const
@@ -732,6 +733,7 @@ AWowLifeGameMode::AWowLifeGameMode()
 	TimeLimit = 1.0e9f;
 	// One world's weather, the same on every server (by the shared calendar).
 	WeatherSeed = 7;
+	bChooseWeapons = false;  // (what he owns he carries)
 	bBots = false;
 }
 

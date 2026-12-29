@@ -197,6 +197,11 @@ ui.act.nvg,Night vision,الرؤية الليلية
 ui.act.board,Score table,جدول النتائج
 ui.act.sheet,Character sheet,ورقة الشخصية
 ui.act.map,City map,خريطة المدينة
+ui.act.second,Second long gun,السلاح الطويل الثاني
+ui.act.holster,Put the weapon away,إبعاد السلاح
+ui.act.fire_mode,Fire mode,وضع الإطلاق
+ui.act.look_over,Look the weapon over,تفقّد السلاح
+ui.act.pick_gun,Pick another long gun,اختيار سلاح آخر
 ui.act.behind,View from behind,المنظور من الخلف
 ui.set.language.hint,The game's language. Takes effect at once.,لغة اللعبة. تتغير في الحال.
 ui.set.crosshair,Crosshair,علامة التصويب

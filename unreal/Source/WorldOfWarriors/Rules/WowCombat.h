@@ -39,7 +39,9 @@ struct Input
 	static constexpr uint32_t Flash = 65536;     // with Grenade: a stun grenade
 	static constexpr uint32_t Melee = 131072;    // a strike with the fists (pressed)
 	static constexpr uint32_t Boost = 262144;    // held: take pills (energy), at any health
-	static constexpr uint32_t AllButtons = 524287;
+	static constexpr uint32_t Holster = 524288;  // a level: the weapon put away, bare fists
+	static constexpr uint32_t FireMode = 1048576;  // pressed: the weapon's next fire mode
+	static constexpr uint32_t AllButtons = 2097151;
 	static constexpr double PitchLimit = 1.45;
 
 	uint32_t Seq = 0;
@@ -93,6 +95,15 @@ namespace Movement
 }
 
 // ---- A firearm's tunables (a Data Table row in Unreal) ------------------------------------
+enum class FireMode : unsigned char
+{
+	Auto,
+	Burst,
+	Single,
+};
+// "auto burst single" (data/weapons/fire_modes.json, in its order: the first is the one it starts in).
+std::vector<FireMode> FireModesOf(const std::string& Text);
+
 struct WeaponData
 {
 	std::string Id = "rifle";
@@ -110,6 +121,9 @@ struct WeaponData
 	// Handling
 	bool bAutomatic = true;
 	double RoundsPerMinute = 750.0;
+	std::vector<FireMode> FireModes;  // none: automatic and single, or single alone (Modes)
+	int BurstRounds = 3;
+	double BurstRpm = 0.0;            // 0: the weapon's own rate
 	int Magazine = 30;
 	int Reserve = 120;
 	double ReloadTime = 2.1;
@@ -133,11 +147,23 @@ struct WeaponData
 	double RecoilSide = 0.22;
 	double RecoilAdsFactor = 0.75;
 	double RecoilRecovery = 5.0;
+	// Its burst's own way (data/weapons/recoil_patterns.json): how many shots go straight up, how much
+	// it climbs after them, how wide and how fast it swings aside, to which side, and the chance in it.
+	// Unset (-1 or 0) comes from the weapon's id.
+	int PatternStraight = -1;
+	double PatternClimb = 1.0;
+	double PatternWidth = 0.0;
+	double PatternPace = 0.0;
+	int PatternSide = 0;
+	double PatternJitter = -1.0;
 	// Presentation (client only)
 	bool bScope = false;
 	double AdsFovFactor = 0.72;
 	std::string Sound;        // the recording its shots use (empty: the id)
 	double SoundPitch = 1.0;
+	double KickBack = 0.045;     // metres the weapon jumps back in the hands
+	double KickRot = 4.0;        // degrees its muzzle jumps
+	double CameraPunch = 0.6;    // how hard a shot shakes the head
 	// Weight (data/weapons/weights.json by category): the gun empty, one round.
 	double WeightKg = 3.6;
 	double RoundKg = 0.012;
@@ -150,6 +176,8 @@ struct WeaponData
 	const std::string& SoundKind() const { return Sound.empty() ? Id : Sound; }
 
 	double FireInterval() const { return 60.0 / RoundsPerMinute; }
+	double BurstInterval() const { return BurstRpm > 0.0 ? 60.0 / BurstRpm : FireInterval(); }
+	std::vector<FireMode> Modes() const;
 	double DamageAt(double Distance, bool bHeadshot) const;
 
 	// The four built-in weapons (data/weapons/*.tres in the test bed).
@@ -174,6 +202,7 @@ struct WeaponStepResult
 	bool bReloadDone = false;
 	bool bRoundIn = false;
 	bool bDry = false;
+	bool bModeChanged = false;
 };
 
 // ---- One held firearm: ammo, timing, reload, aim, spread, recoil --------------------------
@@ -185,6 +214,8 @@ struct WeaponSim
 	static constexpr double MaxRecoilUp = 9.0;
 	static constexpr double MaxRecoilSide = 4.0;
 	static constexpr double PatternJitter = 0.25;
+	// The trigger pulled out of a run brings the gun up in this share of its wait.
+	static constexpr double TriggerSprintOut = 1.0 / 6.0;
 	static constexpr int PatternStraight = 3;
 
 	WeaponData Data;
@@ -197,12 +228,16 @@ struct WeaponSim
 	Vec2 Recoil;  // degrees: X up, Y side (positive turns left)
 	int Burst = 0;
 	double SprintOut = 0.0;
+	int Mode = 0;            // which of the weapon's fire modes is set
+	bool bModeHeld = false;
+	int BurstLeft = 0;       // rounds of a burst still to come
 	// The shooter's own steadiness on the cone (Vitals::AimFactor: Marksmanship, Reflexes,
 	// fatigue; 1 average). Set by the loadout each step.
 	double AimScale = 1.0;
 	// On its kick (Wounds::KickFactor: a hurt arm cannot hold it down).
 	double KickScale = 1.0;
 
+	FireMode ModeNow() const;
 	explicit WeaponSim(const WeaponData& D = WeaponData());
 	void Refill();
 	bool IsReloading() const { return ReloadLeft > 0.0; }
@@ -212,6 +247,8 @@ struct WeaponSim
 	// The side kick (in RecoilSide units) of shot `Burst` (1: the first) of a burst: each weapon
 	// its own swing, the same every burst, so a player learns to pull against it.
 	static double PatternSide(const WeaponData& D, int Burst);
+	// How many of its shots go straight up before it swings aside.
+	static int StraightOf(const WeaponData& D);
 };
 
 // ---- Hit geometry (lag compensation tests past poses without moving physics bodies) -------
@@ -473,6 +510,7 @@ public:
 	// at full health, a first-aid kit to mend a hurt limb.
 	bool bBleeding = false;
 	bool bLimbHurt = false;
+	bool bAway = false;      // the weapon put away: the hands are free (Input::Holster)
 	double Cook = 0.0;       // seconds cooking (0 none; -1 the button must be released first)
 	double ThrowLeft = 0.0;
 

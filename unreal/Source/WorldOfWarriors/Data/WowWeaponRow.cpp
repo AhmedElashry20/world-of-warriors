@@ -46,5 +46,17 @@ Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
 	W.DriftK = FMath::IsFinite(DriftK) ? FMath::Clamp(static_cast<double>(DriftK), 0.0, 1.0e-4) : 1.0e-6;
 	W.MuzzleSpeed = FMath::IsFinite(MuzzleSpeed) ? FMath::Clamp(static_cast<double>(MuzzleSpeed), 50.0, 2000.0) : 900.0;
 	W.ZeroRange = FMath::IsFinite(ZeroRange) ? FMath::Clamp(static_cast<double>(ZeroRange), 5.0, 1000.0) : 100.0;
+	W.FireModes = Wow::FireModesOf(TCHAR_TO_UTF8(*FireModes));
+	W.BurstRounds = FMath::Clamp(BurstRounds, 1, 10);
+	W.BurstRpm = FMath::Max(0.f, BurstRpm);
+	W.PatternStraight = PatternStraight;
+	W.PatternClimb = PatternClimb;
+	W.PatternWidth = PatternWidth;
+	W.PatternPace = PatternPace;
+	W.PatternSide = PatternSide;
+	W.PatternJitter = PatternJitter;
+	W.KickBack = KickBack;
+	W.KickRot = KickRot;
+	W.CameraPunch = CameraPunch;
 	return W;
 }

@@ -51,6 +51,8 @@ public:
 	USkeletalMeshComponent* GetArms() const { return Arms; }
 	UWowLookComponent* GetLook() const { return LookOf; }
 	UWowChute* GetChute() const { return Chute; }
+	class UWowArmsComponent* GetHands() const { return HandsOf; }
+	float GetLean() const { return Lean; }
 
 	// The night-vision goggles: worn now (as the server says), and the owner's request to put them
 	// down or up (the server refuses without them or when dead).
@@ -170,16 +172,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
 	UWowChute* Chute = nullptr;
 
-	// The first-person arms and weapon (the art sets the mesh: licensed arms, docs/ASSETS.md): on
-	// the camera, seen only by the owner, moved each frame by the view's feel (Wow::View::Hands).
+	// The first-person arms: on the camera, seen only by the owner; what they and the weapon in them
+	// do is the arms component's (Player/WowArmsComponent.h).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
 	USkeletalMeshComponent* Arms = nullptr;
-
-	// Where the arms rest in front of the eye (cm, degrees), before the feel moves them.
-	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	FVector ArmsRest = FVector::ZeroVector;
-	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	FRotator ArmsRestRotation = FRotator(0.f, 90.f, 0.f);  // (the clips are in the eye's own space, looking along -Y)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	class UWowArmsComponent* HandsOf = nullptr;
 
 	// The tuning; none: the rules' defaults.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")

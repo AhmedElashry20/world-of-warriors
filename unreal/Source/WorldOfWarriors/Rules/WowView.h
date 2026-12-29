@@ -18,7 +18,8 @@ class Kick
 {
 public:
 	static constexpr double Stiffness = 32.0;     // rad/s of the spring (critically damped)
-	static constexpr double KickSpeed = 100.0;    // deg/s of punch per degree of RecoilUp
+	static constexpr double KickSpeed = 87.0;     // deg/s of punch per degree of CameraPunch (so high it jumps)
+	static constexpr double SideSpeed = 50.0;     // deg/s aside per degree of RecoilSide
 	static constexpr double RollSpeed = 60.0;     // deg/s of roll per degree of RecoilSide
 	static constexpr double MaxAngle = 6.0;       // the punch never shows more than this
 	static constexpr double MaxStep = 1.0 / 120.0;

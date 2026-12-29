@@ -121,7 +121,6 @@ public:
 	// The long gun chosen in the lobby: asked of the server, in the hands from the next body on (at
 	// once while this one has only just come in).
 	void ChooseGun(FName Row);
-	FName ChosenGun() const { return Chosen; }
 
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
@@ -177,8 +176,6 @@ protected:
 	void ServerLivingAnswer(const FString& MissionId, bool bAccept);
 	UFUNCTION(Server, Reliable)
 	void ServerLivingAbandon();
-	UFUNCTION(Server, Reliable)
-	void ServerChooseGun(FName Row);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
@@ -187,6 +184,19 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnPrimary();
 	void OnPistol();
+	void OnSecond();
+	void OnSwitch(int32 Way);
+	void OnNextGun() { OnSwitch(1); }
+	void OnLast() { OnSwitch(-1); }
+	void OnHolster();
+	void OnLookOver();
+	void OnPickGun();
+	// The slot in the hands now, as this machine predicts it (0 the long gun, 1 the pistol, 2 the second).
+	int32 HeldSlot() const;
+	// The held weapon's fire mode changed: said once.
+	void TellMode();
+	int32 SeenMode = -1;
+	FName SeenWeapon;
 	void OnEat();
 	void OnDrink();
 	void OnThirdPerson();
@@ -196,12 +206,11 @@ private:
 	void OnMap();
 	void OnStick(const FInputActionValue& Value);
 	void OnGrenadeKind();
-	void OnNextGun();
 	void NoteHit(bool bHead, bool bKilled, bool bArmour);
 	// Turns the view by so many degrees, slower through a sight as the player set it.
 	void Turn(double Right, double Up);
 	// The screens' own part of a frame: the taps instead of holds, the grenade's kind, which gun.
-	uint32 ScreenButtons(uint32 Held);
+	uint32 ScreenButtons(uint32 Held, float DeltaTime);
 	// Once his soldier stands: the name and the gun chosen in the lobby go to the server.
 	void TellChoices();
 	void OnNightVision();
@@ -237,10 +246,11 @@ private:
 	double FrameAccumulator = 0.0;
 	// Buttons pressed since the last weapon tick (a click between ticks still counts).
 	uint32 HeldSinceTick = 0;
-	// The secondary weapon and the grenade kind are levels the player toggles.
-	bool bPistol = false;
-	bool bSecondGun = false;
-	int32 ThrowKind = 0;
+	// The weapon asked for, whether it is put away and what is thrown are levels the player sets.
+	int32 AskedSlot = 0;
+	float SlotApart = 0.f;  // seconds the hands have held another than the one asked for
+	bool bHolster = false;
+	int32 ThrowKind = 0;  // Wow::Throwables: 0 frag, 1 smoke, 2 flash
 	Wow::Keys::Toggles Taps;
 	TArray<FHurt> LastHurts;
 	FHit Hit;
@@ -248,7 +258,6 @@ private:
 	bool bBoard = false;
 	bool bMap = false;
 	bool bTold = false;
-	FName Chosen;
 	FText Toast;
 	FText Prompt;
 	double PromptAt = -1.0;

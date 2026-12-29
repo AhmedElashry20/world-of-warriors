@@ -8,6 +8,7 @@
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
+#include "Rules/WowArms.h"
 #include "Rules/WowWounds.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
@@ -75,6 +76,7 @@ void UWowWeaponComponent::BeginPlay()
 		RowNames = {FName("rifle"), FName("pistol"), FName("dmr"), FName("shotgun")};
 	}
 	Loadout = MakeUnique<Wow::Loadout>(Catalog);
+	BornAt = GetWorld()->GetTimeSeconds();
 	PublishState();
 }
 
@@ -84,6 +86,30 @@ FName UWowWeaponComponent::HeldHold() const
 	const FString Kind = Row ? Row->Category : State.WeaponId.ToString();
 	return Kind == TEXT("pistol") ? FName("pistol") : Kind == TEXT("shotgun") ? FName("shotgun")
 		: Kind == TEXT("dmr") || Kind == TEXT("sniper") ? FName("marksman") : FName("rifle");
+}
+
+namespace
+{
+	FName KeyOfRow(const FWowWeaponRow* Row, FName Id)
+	{
+		const FString Kind = Row ? Row->Category : Id.ToString();
+		return FName(UTF8_TO_TCHAR(Wow::Arms::KeyOf(Row ? TCHAR_TO_UTF8(*Row->Model) : "", TCHAR_TO_UTF8(*Kind), Row && Row->bScope).c_str()));
+	}
+}
+
+FName UWowWeaponComponent::HeldKey() const
+{
+	// (The owner's own prediction is a moment ahead of the state.)
+	const AWowCharacter* S = Soldier();
+	const int32 Held = Loadout && S && S->IsLocallyControlled() ? Loadout->HeldIndex() : INDEX_NONE;
+	const FName Id = RowNames.IsValidIndex(Held) ? RowNames[Held] : State.WeaponId;
+	return KeyOfRow(WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(Id, TEXT("WowLook"), false) : nullptr, Id);
+}
+
+FName UWowWeaponComponent::ModelOf(FName Row)
+{
+	const UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Weapons.DT_Weapons"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	return KeyOfRow(Table ? Table->FindRow<FWowWeaponRow>(Row, TEXT("WowLook"), false) : nullptr, Row);
 }
 
 float UWowWeaponComponent::AdsMoveFactor() const
@@ -121,6 +147,70 @@ uint64 UWowWeaponComponent::SeedFor(uint32 Seq) const
 	return Wow::Math::Mix((Player << 32) ^ Seq);
 }
 
+namespace
+{
+	// A blow with the fists or the weapon's own weight needs the hands: not firing, aiming, reloading,
+	// healing or throwing.
+	bool HandsFree(const Wow::Input& In, const Wow::LoadoutStepResult& Out, const Wow::Loadout& Kit)
+	{
+		constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Boost | Wow::Input::Grenade;
+		return Out.Fired == 0 && !In.Has(Kit.bAway ? GunBusy & ~(Wow::Input::Fire | Wow::Input::Aim) : GunBusy) && !Kit.Current().IsReloading();
+	}
+}
+
+void UWowWeaponComponent::CountOwn(const Wow::LoadoutStepResult& Out, bool bStruck)
+{
+	LocalShots += static_cast<uint32>(Out.Fired);
+	LocalThrows += Out.Throw >= 0.0 ? 1u : 0u;
+	LocalStrikes += bStruck ? 1u : 0u;
+	if (Out.bSwitched || Out.bModeChanged)
+	{
+		ChangedAt = GetWorld()->GetTimeSeconds();
+	}
+}
+
+bool UWowWeaponComponent::MayChoose(FName Row) const
+{
+	const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr;
+	const AWowCharacter* S = Soldier();
+	const FWowWeaponRow* Asked = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(Row, TEXT("WowLoadout"), false) : nullptr;
+	const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+	return GS && GS->bChooseWeapons && Asked && Asked->Category != TEXT("pistol") && IndexOf(Row) != INDEX_NONE
+		&& (!V || !V->HasSheet() || Asked->UnlockLevel <= FMath::Max(1, V->GetSheet().Level));
+}
+
+void UWowWeaponComponent::TakeChosen(FName Row)
+{
+	if (Loadout && MayChoose(Row))
+	{
+		Loadout->ChoosePrimary(IndexOf(Row));
+		Loadout->Refill();
+		PublishState();
+	}
+}
+
+void UWowWeaponComponent::ServerChoosePrimary_Implementation(FName Row)
+{
+	AWowCharacter* S = Soldier();
+	AWowPlayerState* PS = S ? S->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!PS || !MayChoose(Row))
+	{
+		return;
+	}
+	PS->Primary = Row;
+	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
+	const bool bNow = S->IsAlive() && !S->HandsBusy() && ((GS && GS->Phase == EWowMatchPhase::Warmup) || GetWorld()->GetTimeSeconds() - BornAt < ChooseWithin);
+	if (bNow)
+	{
+		TakeChosen(Row);
+	}
+	if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
+	{
+		const FWowWeaponRow* Asked = WeaponTable->FindRow<FWowWeaponRow>(Row, TEXT("WowLoadout"), false);
+		PC->ClientToast(bNow ? TEXT("toast.weapon_taken") : TEXT("toast.weapon_next_life"), FName(*Asked->NameKey), 0);
+	}
+}
+
 void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
 {
 	if (!Loadout)
@@ -135,10 +225,20 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	// Prediction: the same rules with the same frame and seed, to show the shots at once.
 	const AWowCharacter* S = Soldier();
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
-	Loadout->AimFactor = S && S->GetVitals() ? S->GetVitals()->AimFactor() : 1.0;
-	Loadout->KickFactor = S && S->GetVitals() ? S->GetVitals()->KickFactor() : 1.0;
+	if (const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
+	{
+		Loadout->AimFactor = V->AimFactor();
+		Loadout->KickFactor = V->KickFactor();
+		// (Whether there is anything to heal, as the server will ask it.)
+		Loadout->HpNow = V->GetHealth();
+		Loadout->HpMax = V->GetMaxHealth();
+		Loadout->bBleeding = V->GetSheet().BleedRate > 0.0;
+		Loadout->bLimbHurt = V->GetSheet().bLegWound || V->GetSheet().bArmWound;
+	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
-	LocalShots += static_cast<uint32>(Out.Fired);
+	HeldButtons = In.Buttons;
+	const bool bTired = S && S->GetVitals() && S->GetVitals()->GetStamina() < static_cast<float>(S->Rules().FistStamina);
+	CountOwn(Out, S && Fists.Step(In.Has(Wow::Input::Melee) && HandsFree(In, Out, *Loadout), DeltaSeconds, S->Rules()) && !bTired);
 	HandlingSounds(Out);
 	if (!Out.Shots.empty() && S)
 	{
@@ -172,19 +272,19 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	ServerInput(Frame);
 }
 
-void UWowWeaponComponent::Strike(double Yaw)
+bool UWowWeaponComponent::Strike(double Yaw)
 {
 	AWowCharacter* S = Soldier();
 	UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
 	if (!S || !V)
 	{
-		return;
+		return false;
 	}
 	const Wow::Balance& B = S->Rules();
 	if (!V->SpendStrike(B.FistStamina, B.FistFatigue))
 	{
 		Fists.Refused(B);
-		return;
+		return false;
 	}
 	// Who is there: soldiers it may hurt, and the game animals.
 	const Wow::Vec3 Feet = S->CurrentPose().Feet;
@@ -240,7 +340,7 @@ void UWowWeaponComponent::Strike(double Yaw)
 	}
 	if (Hit < 0)
 	{
-		return;
+		return true;  // (struck at the air)
 	}
 	const double Damage = Wow::Melee::Damage(V->GetSheet(), B);
 	// Asked before the blow lands (a killing blow trains too).
@@ -269,11 +369,12 @@ void UWowWeaponComponent::Strike(double Yaw)
 	{
 		PC->ClientHitConfirm(false, bKilled);
 	}
+	return true;
 }
 
 uint32 UWowWeaponComponent::BusyButtons(uint32 Buttons, bool bBusy)
 {
-	constexpr uint32 Levels = Wow::Input::Secondary | Wow::Input::Weapon2;
+	constexpr uint32 Levels = Wow::Input::Secondary | Wow::Input::Weapon2 | Wow::Input::Holster;
 	if (!bBusy)
 	{
 		HeldLevels = Buttons & Levels;
@@ -343,17 +444,14 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
 	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
 	// the hands free of the gun (not firing, aiming, reloading, healing or throwing).
-	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Boost | Wow::Input::Grenade;
-	const bool bFree = Out.Fired == 0 && !In.Has(GunBusy) && !Loadout->Current().IsReloading();
+	const bool bFree = HandsFree(In, Out, *Loadout);
 	UWowVitalsComponent* Hands = S->GetVitals();
 	const double Quick = Hands && Hands->HasSheet() ? Wow::Vitals::StrikeTimeFactor(Hands->GetSheet(), S->Rules()) : 1.0;
-	if (Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules(), Quick))
-	{
-		Strike(In.Yaw);
-	}
+	const bool bStruck = Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules(), Quick) && Strike(In.Yaw);
 	if (S->IsPlayerControlled() && S->IsLocallyControlled())
 	{
-		LocalShots += static_cast<uint32>(Out.Fired);  // the host's own view
+		HeldButtons = In.Buttons;  // the host's own view
+		CountOwn(Out, bStruck);
 		HandlingSounds(Out);
 	}
 	if (!Out.Shots.empty())
@@ -738,7 +836,18 @@ void UWowWeaponComponent::OnRep_State()
 		Loadout->Primary = State.Primary;
 	}
 	Loadout->Primary2 = State.Primary2 >= 0 && State.Primary2 < N ? State.Primary2 : -1;
-	Loadout->Slot = State.Slot;
+	// (A state sent before the owner's own change reached the server does not undo it.)
+	const bool bSettled = GetWorld()->GetTimeSeconds() - ChangedAt > 0.6;
+	if (State.Slot != ServerSlot || bSettled)
+	{
+		Loadout->Slot = State.Slot;
+	}
+	if (State.FireMode != ServerMode || bSettled)
+	{
+		Loadout->Current().Mode = State.FireMode;
+	}
+	ServerSlot = State.Slot;
+	ServerMode = State.FireMode;
 	Loadout->SmokeCount = State.Smokes;
 	Loadout->FlashCount = State.Flashes;
 	Wow::WeaponSim& W = Loadout->Current();
@@ -783,4 +892,6 @@ void UWowWeaponComponent::PublishState()
 	State.Pills = Loadout->Pills;
 	State.Boost = static_cast<float>(Loadout->Boost);
 	State.Backpack = Loadout->Backpack;
+	State.bAway = Loadout->bAway;
+	State.FireMode = W.Mode;
 }

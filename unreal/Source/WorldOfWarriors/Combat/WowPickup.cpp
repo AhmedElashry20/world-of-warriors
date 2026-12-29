@@ -1,13 +1,16 @@
 #include "Combat/WowPickup.h"
 
 #include "Combat/WowLootSubsystem.h"
+#include "Combat/WowWeaponComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowGunSet.h"
 #include "Player/WowLookSet.h"
 #include "World/WowOpSet.h"
 
@@ -105,15 +108,15 @@ UStaticMesh* AWowPickup::Model(bool& bGun) const
 	bGun = K == Wow::Loot::Kind::Gun;
 	if (bGun)
 	{
+		// Its own model; with no weapons' set, the one the look set has for how it is held.
+		const UWowGunSet* Guns = UWowArmsComponent::GunSet();
+		const FWowGunLook* Own = Guns ? Guns->Guns.Find(UWowWeaponComponent::ModelOf(Item.Weapon)) : nullptr;
+		if (Own && Own->Whole)
+		{
+			return Own->Whole;
+		}
 		const UWowLookSet* Look = GetDefault<UWowLookSettings>()->LookSet.LoadSynchronous();
-		static const TSoftObjectPtr<UDataTable> Table(FSoftObjectPath(TEXT("/Game/Data/DT_Weapons.DT_Weapons")));
-		const UDataTable* Rows = Table.LoadSynchronous();
-		const FWowWeaponRow* Row = Rows ? Rows->FindRow<FWowWeaponRow>(Item.Weapon, TEXT("WowPickup"), false) : nullptr;
-		// (As the hands hold it: UWowWeaponComponent::HeldHold.)
-		const FString Kind = Row ? Row->Category : Item.Weapon.ToString();
-		const FName Hold = Kind == TEXT("pistol") ? FName("pistol") : Kind == TEXT("shotgun") ? FName("shotgun")
-			: Kind == TEXT("dmr") || Kind == TEXT("sniper") ? FName("marksman") : FName("rifle");
-		UStaticMesh* const* M = Look ? Look->Guns.Find(Hold) : nullptr;
+		UStaticMesh* const* M = Look ? Look->Guns.Find(FName("rifle")) : nullptr;
 		return M ? *M : nullptr;
 	}
 	const UWowOpSet* Set = UWowOpSet::Get();

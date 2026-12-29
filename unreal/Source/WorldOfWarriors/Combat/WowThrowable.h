@@ -41,8 +41,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Wow")
 	UStaticMeshComponent* Body = nullptr;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_Kind)
 	int32 Kind = Wow::Throwables::Frag;
+	// Its model, by what it is (the weapons' set; a Blueprint's own art stays).
+	UFUNCTION()
+	void OnRep_Kind();
 
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastBurst(FVector Where);

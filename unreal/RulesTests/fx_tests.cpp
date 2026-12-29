@@ -76,9 +76,9 @@ TEST(sound_handling_cues)
 	const auto Cues = Sound::Handling(R, L.Current());
 	Check(Cues.size() == 3, "out, in, bolt (it was empty)");
 	const double Total = L.Current().ReloadLeft;
-	Check(Cues[0].Key == "mag_out" && Cues[0].Delay == 0.0, "the magazine out at once");
-	Check(Cues[1].Key == "mag_in" && std::fabs(Cues[1].Delay - Total * 0.55) < 1e-9, "in at 55%");
-	Check(Cues[2].Key == "bolt" && std::fabs(Cues[2].Delay - Total * 0.85) < 1e-9, "the bolt at 85%");
+	Check(Cues[0].Key == "mag_out" && std::fabs(Cues[0].Delay - Total * 0.14) < 1e-9, "the magazine out at once");
+	Check(Cues[1].Key == "mag_in" && std::fabs(Cues[1].Delay - Total * 0.57) < 1e-9, "in as the hands put it in");
+	Check(Cues[2].Key == "bolt" && std::fabs(Cues[2].Delay - Total * 0.80) < 1e-9, "the bolt let go at 80%");
 	LoadoutStepResult Shot;
 	Shot.Fired = 1;
 	Shot.bDry = true;

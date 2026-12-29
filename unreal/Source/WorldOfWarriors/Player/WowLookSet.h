@@ -71,4 +71,7 @@ class WORLDOFWARRIORS_API UWowLookSettings : public UDeveloperSettings
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "Wow")
 	TSoftObjectPtr<UWowLookSet> LookSet;
+	// The weapons and the player's own arms (Player/WowGunSet.h).
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<class UWowGunSet> GunSet;
 };

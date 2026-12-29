@@ -51,6 +51,7 @@ AWowStoryGameMode::AWowStoryGameMode()
 	ScoreLimit = 1000000000;
 	TimeLimit = 1.0e9f;
 	bBots = false;
+	bChooseWeapons = false;  // (the mission issues them)
 	Warmup = 0.5f;  // (the briefing is the client's: play starts at once)
 }
 

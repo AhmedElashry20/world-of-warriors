@@ -4107,6 +4107,34 @@ msgctxt "WowStrings,range.compass_found"
 msgid "A compass: at night you will not lose your way"
 msgstr "بوصلة: بالليل مش هتتوه تاني"
 
+msgctxt "WowStrings,fire_mode.auto"
+msgid "Automatic"
+msgstr "آلي"
+
+msgctxt "WowStrings,fire_mode.burst"
+msgid "Burst of three"
+msgstr "دفعة من تلات طلقات"
+
+msgctxt "WowStrings,fire_mode.single"
+msgid "Single shots"
+msgstr "طلقة طلقة"
+
+msgctxt "WowStrings,toast.fire_mode"
+msgid "Fire mode: {item}"
+msgstr "وضع الضرب: {item}"
+
+msgctxt "WowStrings,toast.throwable"
+msgid "{item} ({n})"
+msgstr "{item} ({n})"
+
+msgctxt "WowStrings,toast.weapon_taken"
+msgid "{item} is in your hands"
+msgstr "{item} بقى في إيدك"
+
+msgctxt "WowStrings,toast.weapon_next_life"
+msgid "{item}: yours from your next life"
+msgstr "{item}: هيبقى معاك من المرة الجاية"
+
 msgctxt "WowStrings,story.m4.title"
 msgid "Dusk at the Caravan Khan"
 msgstr "غروب عند خان القوافل"
@@ -8150,6 +8178,26 @@ msgstr "خريطة المدينة"
 msgctxt "WowStrings,ui.act.behind"
 msgid "View from behind"
 msgstr "المنظور من الخلف"
+
+msgctxt "WowStrings,ui.act.second"
+msgid "Second long gun"
+msgstr "السلاح الطويل الثاني"
+
+msgctxt "WowStrings,ui.act.holster"
+msgid "Put the weapon away"
+msgstr "إبعاد السلاح"
+
+msgctxt "WowStrings,ui.act.fire_mode"
+msgid "Fire mode"
+msgstr "وضع الإطلاق"
+
+msgctxt "WowStrings,ui.act.look_over"
+msgid "Look the weapon over"
+msgstr "تفقّد السلاح"
+
+msgctxt "WowStrings,ui.act.pick_gun"
+msgid "Pick another long gun"
+msgstr "اختيار سلاح آخر"
 
 msgctxt "WowStrings,ui.set.language.hint"
 msgid "The game's language. Takes effect at once."

@@ -71,6 +71,7 @@ void AWowGameMode::InitGameState()
 	{
 		return;
 	}
+	GS->bChooseWeapons = bChooseWeapons;
 	GS->WeatherSeed = WeatherSeed >= 0 ? WeatherSeed : FMath::RandRange(1, MAX_int32 - 1);
 	// ?time=morning|noon|sunset|night|rain|night_rain: the light a match is played in.
 	Wow::Weather::TimeOfDay Time;
@@ -148,7 +149,11 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Super::SetPlayerDefaults(PlayerPawn);
 	const AWowPlayerState* PS = PlayerPawn ? PlayerPawn->GetPlayerState<AWowPlayerState>() : nullptr;
 	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
-	GiveChosenGun(Soldier);
+	// The long gun he picked, from this life on.
+	if (PS && Soldier && Soldier->GetWeapon())
+	{
+		Soldier->GetWeapon()->TakeChosen(PS->Primary);
+	}
 	if (!PS || !PS->Record.IsSet() || !Soldier || !Soldier->GetVitals())
 	{
 		return;
@@ -162,21 +167,6 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Sheet.Practices = PS->Record->Sheet.Practices;
 	Sheet.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
 	Soldier->GetVitals()->SetCharacter(Sheet);
-}
-
-void AWowGameMode::GiveChosenGun(AWowCharacter* Soldier)
-{
-	const AWowPlayerController* PC = Soldier ? Soldier->GetController<AWowPlayerController>() : nullptr;
-	UWowWeaponComponent* Gun = Soldier ? Soldier->GetWeapon() : nullptr;
-	Wow::Loadout* L = Gun ? Gun->GetLoadout() : nullptr;
-	const int32 I = PC && L && !PC->ChosenGun().IsNone() && MayChooseGun() ? Gun->IndexOf(PC->ChosenGun()) : INDEX_NONE;
-	if (I != INDEX_NONE)
-	{
-		// (A pistol, or nothing the catalog has, leaves the soldier with what he came with.)
-		L->ChoosePrimary(I);
-		L->Refill();
-		Gun->Changed();
-	}
 }
 
 void AWowGameMode::ChangeName(AController* Other, const FString& S, bool bNameChange)

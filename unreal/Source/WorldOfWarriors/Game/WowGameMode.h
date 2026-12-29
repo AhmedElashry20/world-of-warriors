@@ -66,6 +66,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	int32 WeatherSeed = 0;
 
+	// Each player picks his own long gun (not where guns are found, bought or issued).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bChooseWeapons = true;
+
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
@@ -81,10 +85,6 @@ public:
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 	virtual void ChangeName(AController* Other, const FString& S, bool bNameChange) override;
-	// The long gun a player chose in the lobby (AWowPlayerController::ChosenGun) in his soldier's hands.
-	void GiveChosenGun(AWowCharacter* Soldier);
-	// Whether this mode's soldiers come in with the gun they chose (not where guns are found, or kept).
-	virtual bool MayChooseGun() const { return true; }
 
 protected:
 	// The modes' own parts (the combat operation, Domination): whether a fallen soldier comes

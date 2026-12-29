@@ -10,10 +10,11 @@
 #include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowChute.h"
+#include "Player/WowArmsComponent.h"
+#include "Player/WowGunSet.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Rules/WowCombat.h"
 
 namespace
@@ -81,57 +82,39 @@ void UWowLookComponent::Dress()
 		G->SetOwnerNoSee(true);
 		G->bCastHiddenShadow = true;
 	}
-	if (USkeletalMeshComponent* Arms = S->GetArms(); Arms && Set->Arms && !Arms->GetSkeletalMeshAsset())
-	{
-		Arms->SetSkeletalMesh(Set->Arms);
-		Arms->SetAnimInstanceClass(UWowLookAnim::StaticClass());
-		// (Its bounds are its rest pose's, behind the eye: never culled for them.)
-		Arms->SetBoundsScale(4.f);
-		ViewGun = Piece(Arms, WeaponBone);
-		ViewMag = Piece(Arms, MagBone);
-		for (UStaticMeshComponent* G : {ViewGun, ViewMag})
-		{
-			G->SetOnlyOwnerSee(true);
-			G->SetCastShadow(false);
-		}
-		if (Set->RingMesh && Set->RingMaterial)
-		{
-			ViewRing = NewObject<UStaticMeshComponent>(S);
-			ViewRing->SetupAttachment(ViewGun);
-			ViewRing->SetRelativeRotation(FRotator(0.0, 0.0, 90.0));
-			ViewRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			ViewRing->SetCanEverAffectNavigation(false);
-			ViewRing->SetOnlyOwnerSee(true);
-			ViewRing->SetCastShadow(false);
-			// (Over the sight's glass, whichever is nearer.)
-			ViewRing->SetTranslucentSortPriority(1);
-			ViewRing->SetStaticMesh(Set->RingMesh);
-			RingLook = ViewRing->CreateDynamicMaterialInstance(0, Set->RingMaterial);
-			ViewRing->RegisterComponent();
-		}
-	}
-	HoldWeapon(FName("rifle"));
+	HoldWeapon(FName("rifle"), NAME_None);
 }
 
-void UWowLookComponent::HoldWeapon(FName NewHold)
+void UWowLookComponent::HoldWeapon(FName NewHold, FName NewKey)
 {
 	Hold = NewHold;
+	Key = NewKey;
 	const auto Of = [this](const TMap<FName, UStaticMesh*>& From) { UStaticMesh* const* M = From.Find(Hold); return M ? *M : nullptr; };
 	const FVector* Shift = Set->BodyShifts.Find(Hold);
-	BodyGun->SetStaticMesh(Of(Set->Guns));
-	BodyGun->SetRelativeLocation(Shift ? *Shift : FVector::ZeroVector);
-	// (A shell in the hand is seen only by the player, whose clip carries it.)
-	BodyMag->SetStaticMesh(Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
-	if (ViewGun)
+	UStaticMesh* Gun = Of(Set->Guns);
+	FVector At = Shift ? *Shift : FVector::ZeroVector;
+	// The weapon's own model where there is one, its grip where the hold's first weapon has its own:
+	// the clips' right hand closes on it there.
+	static const TMap<FName, FName> First = {{FName("rifle"), FName("carbine")}, {FName("marksman"), FName("m14_scope")},
+		{FName("shotgun"), FName("shotgun")}, {FName("pistol"), FName("m1911")}};
+	const UWowGunSet* Guns = UWowArmsComponent::GunSet();
+	const FWowGunLook* Own = Guns ? Guns->Guns.Find(Key) : nullptr;
+	const Wow::Arms::Book* Facts = Own && Own->Whole ? UWowArmsComponent::Facts() : nullptr;
+	if (Facts)
 	{
-		ViewGun->SetStaticMesh(Of(Set->Guns));
-		ViewMag->SetStaticMesh(Of(Set->Mags));
+		Gun = Own->Whole;
+		const Wow::Arms::Grip* Mine = Facts->GripOf(std::string(TCHAR_TO_UTF8(*Key.ToString())) + ".grip");
+		const Wow::Arms::Grip* Its = Facts->GripOf(std::string(TCHAR_TO_UTF8(*First.FindRef(Hold).ToString())) + ".grip");
+		if (Mine && Its)
+		{
+			const Wow::Vec3 Off = Its->Hand.P - Mine->Hand.P;
+			At += FVector(Off.X, Off.Z, Off.Y) * 100.0;
+		}
 	}
-	if (const FVector4* Ring = ViewRing ? Set->Rings.Find(Hold) : nullptr)
-	{
-		ViewRing->SetRelativeLocation(FVector(*Ring));
-		ViewRing->SetRelativeScale3D(FVector(Ring->W / 100.0));
-	}
+	BodyGun->SetStaticMesh(Gun);
+	BodyGun->SetRelativeLocation(At);
+	// (A shell in the hand is seen only by the player, whose own arms carry it.)
+	BodyMag->SetStaticMesh(!Facts && Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
 }
 
 void UWowLookComponent::ShowTeam(int32 Team)
@@ -191,15 +174,8 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		ShowTeam(PS->Team);
 	}
 	const bool bHands = S->IsAlive() && !S->HandsBusy();
-	if (S->GetArms())
-	{
-		// (Through a scope only what it shows is seen, if there is one to draw: the HUD's.)
-		const bool bScoped = Set->ScopeMaterial && S->GetWeapon() && S->GetWeapon()->IsScoped();
-		// (Nor while the view is still outside, coming down from the drop.)
-		const bool bOutside = S->GetChute() && S->GetChute()->IsOutside();
-		S->GetArms()->SetVisibility(bHands && !bScoped && !bOutside, true);
-	}
-	const bool bBodyGun = S->GetMesh()->IsVisible() && (bHands || !S->IsAlive());
+	const bool bAway = S->GetWeapon() && S->GetWeapon()->GetState().bAway;
+	const bool bBodyGun = S->GetMesh()->IsVisible() && ((bHands && !bAway) || !S->IsAlive());
 	BodyGun->SetVisibility(bBodyGun);
 	BodyMag->SetVisibility(bBodyGun);
 	if (!S->IsAlive())
@@ -209,9 +185,10 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (const UWowWeaponComponent* W = S->GetWeapon())
 	{
 		const FName Now = W->HeldHold();
-		if (Now != Hold)
+		const FName Model = W->HeldKey();
+		if (Now != Hold || Model != Key)
 		{
-			HoldWeapon(Now);
+			HoldWeapon(Now, Model);
 			ReloadFor = -1.f;
 		}
 		const bool bReloading = W->GetState().bReloading;
@@ -220,10 +197,6 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	ReloadBy = FMath::FInterpConstantTo(ReloadBy, ReloadFor >= 0.f ? 1.f : 0.f, DeltaTime, 6.f);
 	Clock += DeltaTime;
 	MoveBody(DeltaTime);
-	if (S->GetArms() && S->IsLocallyControlled() && S->IsPlayerControlled())
-	{
-		MoveArms(DeltaTime);
-	}
 }
 
 void UWowLookComponent::LayReload(FWowPlay& Play, const UAnimSequence* Clip) const

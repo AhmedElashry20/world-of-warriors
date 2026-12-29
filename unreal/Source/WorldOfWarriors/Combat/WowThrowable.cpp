@@ -12,7 +12,9 @@
 #include "EngineUtils.h"
 #include "Game/WowGameMode.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowGunSet.h"
 #include "Player/WowPlayerController.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
@@ -67,9 +69,21 @@ void AWowThrowable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowThrowable, Kind);
 }
 
+void AWowThrowable::OnRep_Kind()
+{
+	const UWowGunSet* Set = GetNetMode() == NM_DedicatedServer || Body->GetStaticMesh() ? nullptr : UWowArmsComponent::GunSet();
+	const FWowGunLook* Look = Set ? Set->Guns.Find(Kind == Wow::Throwables::Smoke ? FName("smoke") : Kind == Wow::Throwables::Flash ? FName("flash") : FName("frag")) : nullptr;
+	if (Look && Look->Whole)
+	{
+		Body->SetStaticMesh(Look->Whole);
+	}
+}
+
 void AWowThrowable::Launch(int32 InKind, const FVector& Velocity, double FuseLeft, AController* InThrower)
 {
 	Kind = InKind;
+	OnRep_Kind();
+	SetActorRotation(FRotator(20.0, Velocity.Rotation().Yaw, 35.0));
 	Thrower = InThrower;
 	Sim.Position = WowConvert::ToRules(GetActorLocation());
 	Sim.Velocity = WowConvert::DirToRules(Velocity / 100.0);
@@ -93,6 +107,10 @@ void AWowThrowable::Tick(float DeltaSeconds)
 	const FGrenadeWorld World(GetWorld(), this);
 	const bool bGone = Sim.Step(DeltaSeconds, World);
 	SetActorLocation(WowConvert::ToUnreal(Sim.Position));
+	// It tumbles as it goes, the faster it flies (seen only: the rules' grenade is a ball).
+	const double Speed = Sim.Velocity.Length();
+	AddActorWorldRotation(FQuat(FVector::CrossProduct(FVector::UpVector, WowConvert::DirToUnreal(Sim.Velocity)).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector),
+		FMath::Min(Speed, 9.0) * 1.1 * DeltaSeconds));
 	if (bGone)
 	{
 		Burst();

@@ -26,6 +26,7 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
 	DOREPLIFETIME(AWowGameState, Flags);
 	DOREPLIFETIME(AWowGameState, bWorld);
+	DOREPLIFETIME(AWowGameState, bChooseWeapons);
 	DOREPLIFETIME(AWowGameState, StoryState);
 	DOREPLIFETIME(AWowGameState, StoryStep);
 	DOREPLIFETIME(AWowGameState, StoryHoldLeft);
@@ -59,6 +60,7 @@ void AWowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AWowPlayerState, Kills);
 	DOREPLIFETIME(AWowPlayerState, Deaths);
 	DOREPLIFETIME(AWowPlayerState, MatchScore);
+	DOREPLIFETIME_CONDITION(AWowPlayerState, Primary, COND_OwnerOnly);
 }
 
 double AWowGameState::PlaneShare() const

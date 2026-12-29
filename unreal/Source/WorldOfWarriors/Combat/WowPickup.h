@@ -90,4 +90,7 @@ protected:
 
 	UFUNCTION()
 	void OnRep_Item();
+
+private:
+	void ShowModel();
 };
