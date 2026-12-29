@@ -218,7 +218,7 @@ static Look look(const Instance& it, int slot, const uint8_t* c, float u, float 
 	V3 wall{it.wall[0], it.wall[1], it.wall[2]}, paint{it.paint[0], it.paint[1], it.paint[2]}, trim{it.trim[0], it.trim[1], it.trim[2]};
 	float tone = c[2] / 255.f, grain = noise({at.x * 60, at.y * 60, at.z * 60}), broad = noise(at * 3.f);
 	if (slot == 0) return {wall * (0.85f + 0.15f * grain + 0.1f * broad) * mix(0.6f, 1.f, ao), 0.9f};
-	if (slot == 2) return {V3{0.03f, 0.04f, 0.05f} * (c[3] / 16 ? 3.f : 1.f), 0.05f};
+	if (slot == 2) return {V3{0.03f, 0.04f, 0.05f} * (c[3] / 16 == 1 ? 3.f : 1.f), 0.05f};
 	if (su > 0) edge = std::max(edge, 1 - sat(std::min({u, su - u, v, sv - v}) / 0.008f));
 	V3 k;
 	float along = noise({u * 90, v * 4, tone * 50});

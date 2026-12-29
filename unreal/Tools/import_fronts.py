@@ -25,12 +25,14 @@ TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 MASTERS = "/Game/Cities/Materials"
 STACKS = "/Game/Cities/Textures"
 PYTHON = "/usr/bin/python3"
-# The finishes' names in the order plan.json's `bands` has them (Tools/kit/place.py Layer.bases), and what each is
-# laid of: its scan, how many metres the scan covers, its courses' height (0: as the scan has them), its colour.
+# The mean colour of old Cairo's plaster, which each house's tint is laid on (a style's own: kit.wall).
+WALL_COLOUR = (0.30, 0.216, 0.128, 1)
+# The finishes in the order plan.json's `bands` names them (Tools/kit/place.py Layer.bases), as WowFronts.ush WowFinish
+# draws them: brick or stone, a stone course's height, two-coloured or not, the colour, and what the second is of it.
 FINISHES = {
-    "ashlar": dict(scan="grey_plaster_03", metres=1.7, ashlar=0.34, tint=(1.10, 0.98, 0.80, 1)),
-    "ablaq": dict(scan="grey_plaster_03", metres=1.7, ashlar=0.34, tint=(1.14, 1.02, 0.84, 1)),
-    "brick": dict(scan="brick_wall_12", metres=1.55, ashlar=0.0, tint=(0.86, 0.62, 0.66, 1)),
+    "ashlar": dict(numbers=dict(brick=0.0, course=0.34, striped=0.0), colours=dict(body=(0.345, 0.285, 0.198, 1), second=(1, 1, 1, 1))),
+    "ablaq": dict(numbers=dict(brick=0.0, course=0.34, striped=1.0), colours=dict(body=(0.375, 0.315, 0.222, 1), second=(0.74, 0.50, 0.38, 1))),
+    "brick": dict(numbers=dict(brick=1.0, course=0.34, striped=0.0), colours=dict(body=(0.80, 0.60, 0.62, 1), second=(1, 1, 1, 1))),
 }
 
 
@@ -105,7 +107,7 @@ WALL = ("WowWall(Pw, Pdx, Pdy, Nw, %s, albedo_tex, normal_tex, rough_tex, ao_tex
 
 
 def masters(looks, export):
-    """The kit's own materials, the same for every city: solid things, glass, a piece's share of the wall, two-coloured stone."""
+    """The kit's own materials, the same for every city: solid things, glass, a piece's share of the wall, the finishes."""
     colours, normals = stacks()
     out = {}
     g = Graph("M_FrontSolid")
@@ -117,10 +119,11 @@ def masters(looks, export):
     g.custom("Seed", 3, 1, 0.5)
     g.custom("Paint", 4, 3, 0.2)
     g.custom("Trim", 7, 3, 0.4)
+    g.colour("plaster", WALL_COLOUR)
     g.stack("colours", colours, False)
     g.stack("normals", normals, True)
     g.night()
-    out["solid"] = g.finish("FWowSurface S = WowKit(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Size, Tint, Seed, Paint, Trim, colours, normals, Night);")
+    out["solid"] = g.finish("FWowSurface S = WowKit(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Size, Tint, Seed, Paint, Trim, plaster, colours, normals, Night);")
 
     g = Graph("M_FrontGlass")
     g.world(eye=True)
@@ -136,15 +139,25 @@ def masters(looks, export):
     g = Graph("M_FrontWall")
     g.world()
     g.custom("House", 0, 3, 0.9)          # (not "Tint": the engine takes it for `tint`)
-    wall_inputs(g)
-    out["wall"] = g.finish("FWowSurface S = %s;" % (WALL % "float4(House, 1.0)"))
+    if hasattr(city_materials, "Walls"):
+        # (The walls' later shader, WowWalls.ush, asks each corner which house it is of: a piece has its own plaster.)
+        g.stack("colours", colours, False)
+        g.stack("normals", normals, True)
+        g.colour("plaster", WALL_COLOUR)
+        out["wall"] = g.finish("FWowSurface S = WowKitPlaster(Pw, Pdx, Pdy, Nw, House, plaster, colours, normals);")
+    else:
+        wall_inputs(g)
+        out["wall"] = g.finish("FWowSurface S = %s;" % (WALL % "float4(House, 1.0)"))
 
-    g = Graph("M_FrontTwoStones")
+    g = Graph("M_FrontFinish")
     g.world()
-    g.vertex_colour()
-    wall_inputs(g)
+    g.stack("colours", colours, False)
+    g.stack("normals", normals, True)
+    for n, v in (("brick", 0.0), ("course", 0.34), ("striped", 0.0)):
+        g.scalar(n, v)
+    g.colour("body", (0.345, 0.285, 0.198, 1))
     g.colour("second", (0.74, 0.50, 0.38, 1))
-    out["ablaq"] = g.finish("FWowSurface S = %s; S = WowTwoStones(S, Pw, Nw, ashlar, second);" % (WALL % "float4(VRgb, VA)"))
+    out["finish"] = g.finish("FWowSurface S = WowFinish(Pw, Pdx, Pdy, Nw, colours, normals, brick, course, striped, body, second);")
     return out
 
 
@@ -155,11 +168,14 @@ def dress(name, parent, folder, like, pictures=(), numbers=(), colours=()):
     MEL.clear_all_material_instance_parameters(m)
     MEL.set_material_instance_parent(m, parent)
     if like:
-        for n in MEL.get_scalar_parameter_names(parent):
+        # (Only what the wall's own material knows too: asked for anything else, it answers nought.)
+        its = like.get_base_material()
+        both = lambda names: set(map(str, names(parent))) & set(map(str, names(its)))  # noqa: E731
+        for n in both(MEL.get_scalar_parameter_names):
             MEL.set_material_instance_scalar_parameter_value(m, n, MEL.get_material_instance_scalar_parameter_value(like, n))
-        for n in MEL.get_vector_parameter_names(parent):
+        for n in both(MEL.get_vector_parameter_names):
             MEL.set_material_instance_vector_parameter_value(m, n, MEL.get_material_instance_vector_parameter_value(like, n))
-        for n in MEL.get_texture_parameter_names(parent):
+        for n in both(MEL.get_texture_parameter_names):
             t = MEL.get_material_instance_texture_parameter_value(like, n)
             if t:
                 MEL.set_material_instance_texture_parameter_value(m, n, t)
@@ -175,13 +191,18 @@ def dress(name, parent, folder, like, pictures=(), numbers=(), colours=()):
     return m
 
 
-def scan(name, export):
-    """A wall's four pictures of one of the repository's scans."""
+def style_of(name):
+    import kit
+    with open(os.path.join(folder_of(name), "city.json"), encoding="utf-8") as f:
+        return kit.style_of(json.load(f))
+
+
+def place_finishes(name):
+    """The finishes as the city's own style wants them (`kit.finishes` in Tools/kit/<style>.py), over those above."""
     out = {}
-    for slot, kind in (("albedo_tex", "diff"), ("normal_tex", "nor_gl"), ("rough_tex", "rough"), ("ao_tex", "ao")):
-        path = "assets/textures/%s/%s_%s_1k.jpg" % (name, name, kind)
-        if os.path.exists(os.path.join(REPO, path)):
-            out[slot] = city_materials.texture("res://" + path, REPO, export)
+    for b, v in style_of(name).finishes.items():
+        f = FINISHES.get(b, FINISHES["ashlar"])
+        out[b] = dict(numbers=dict(f["numbers"], **v.get("numbers", {})), colours=dict(f["colours"], **v.get("colours", {})))
     return out
 
 
@@ -189,33 +210,45 @@ def folder_of(name):
     return os.path.join(REPO, "unreal", "Import", "Cities", name)
 
 
-def lay_out(name):
+def lay_out(name, near=None):
     """Tools/kit/build.py on this city, by the system's Python (it uses every core); whether it has a style of its own."""
     if not os.path.exists(os.path.join(folder_of(name), "fronts.json")):
         say("%s: no fronts.json (export the city again): its old fronts stay" % name)
         return False
-    done = subprocess.run([PYTHON, os.path.join(HERE, "kit", "build.py"), name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={k: v for k, v in os.environ.items() if not k.startswith("PYTHON")})
+    done = subprocess.run([PYTHON, os.path.join(HERE, "kit", "build.py"), name] + [str(k) for k in near or ()], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={k: v for k, v in os.environ.items() if not k.startswith("PYTHON")})
     for line in done.stdout.decode("utf-8", "replace").strip().splitlines()[-12:]:
         say(line)
     return done.returncode == 0 and os.path.exists(os.path.join(folder_of(name), "kit", "plan.json"))
 
 
-def prepare(name, city, looks):
+def prepare(name, city, looks, near=None):
     """Before import_city reads the walls: lays the fronts out and gives back `looks` with the finishes' materials after
-    the city's own (the walls are cut and finished by WowFronts.cpp)."""
-    if not lay_out(name):
+    the city's own (the walls are cut and finished by WowFronts.cpp). `near`: (x, z, metres), only the houses there."""
+    if not lay_out(name, near):
         return looks
     export, folder = folder_of(name), "/Game/Cities/%s/Materials" % name
     made = masters(city["materials"], export)
-    like = next((looks[i] for i, m in enumerate(city["materials"]) if m["kind"] == "building" and looks[i]), None)
     out = list(looks)
     with open(os.path.join(export, "kit", "plan.json"), encoding="utf-8") as f:
         bands = json.load(f)["bands"]
+    own = dict(FINISHES, **place_finishes(name))
     for b in bands:
-        f = FINISHES[b]
-        out.append(dress("MI_front_" + b, made["ablaq"] if b == "ablaq" else EAL.load_asset(MASTERS + "/M_CityWall"), folder, like, scan(f["scan"], export),
-                         dict(metres=f["metres"], ashlar=f["ashlar"], worn=0.0, whitewash=0.0, relief=1.6, second_look=0.0 if b == "brick" else 0.8), dict(tint=f["tint"])))
+        f = own[b]
+        out.append(dress("MI_front_" + b, made["finish"], folder, None, (), f["numbers"], f["colours"]))
     return out
+
+
+def take_down():
+    """Godot's own air conditioners, hung by a hash at 2.3 m wherever that fell on a wall: across the kit's windows now,
+    which has better ones and hangs them where there is room."""
+    for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+        if a.get_actor_label() != "CityProps":
+            continue
+        for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
+            n = c.get_instance_count()
+            if n and all(abs(c.get_instance_transform(k, True).translation.z - 230.0) < 0.5 for k in range(0, n, max(1, n // 20))):
+                c.clear_instances()
+                say("%d of Godot's air conditioners taken down" % n)
 
 
 def main(name):
@@ -227,12 +260,16 @@ def main(name):
         looks = json.load(f)["materials"]
     folder = "/Game/Cities/%s/Materials" % name
     solid, glass, wall = (EAL.load_asset("%s/%s" % (MASTERS, n)) for n in ("M_FrontSolid", "M_FrontGlass", "M_FrontWall"))
+    plaster = dict(plaster=tuple(style_of(name).wall) + (1,))
+    solid = dress("MI_front_solid", solid, folder, None, (), (), plaster)
     walls = []
     for i, m in enumerate(looks):
         own = "%s/MI_%02d_%s" % (folder, i, m["kind"])
-        walls.append(dress("MI_front_wall_%02d" % i, wall, folder, EAL.load_asset(own)) if m["kind"] == "building" and EAL.does_asset_exist(own) else None)
+        walls.append(dress("MI_front_wall_%02d" % i, wall, folder, EAL.load_asset(own), (), (), plaster if hasattr(city_materials, "Walls") else ()) if m["kind"] == "building" and EAL.does_asset_exist(own) else None)
     said = unreal.WowFrontsLibrary.build(export, "/Game/Cities/%s/Fronts" % name, walls, solid, glass)
     say(said or "%s: no fronts were made" % name)
+    if said:
+        take_down()
     return said
 
 

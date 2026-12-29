@@ -39,6 +39,13 @@ A PIECE
   STONE2 the second stone of ablaq. Put bevels on all that catches light; m.settle() bends the piece a little.
   Weathering comes by itself: baked occlusion (build.py) becomes dust and soot, edges lose their paint.
 
+  For a house of prayer's window: of=(1.0, 3.035), down=0.62 say what opening the piece is drawn round, where it is larger
+  than that (cairene.mamluk_bay: a recess the height of the wall); where it has not the room the next `arch` piece stands.
+  fill=True, cut=False: a panel of a tower's skin, drawn w x h and stretched over its whole column and floor (the character
+  then has margin=0; its ground floor takes the piece as role "low" with lows=1). It lies on the wall: z from 0 out.
+  m.pane(..., dim=True): no glass, the unlit room behind a lattice, with a lamp in it at night.
+  What every city has need not be made again: kit.borrow("cairene", "ac", "dish", "pipe", "roller", courses=("string",)).
+
 A COURSE  runs round the house, mitred at its corners: kit.course("cornice", [(out, up), ...], STONE,
   every=0.44, piece=[("modillions", 5), ("modillion", 1)]). The profile's points go from its lower inner end out and up and back in to the
   wall; `piece`s (role "loose") are set along it `every` metres: the one that is five in a row, then single ones. `cap=True`: a coping, its profile measured from the parapet's
@@ -52,9 +59,12 @@ A CHARACTER  is one kind of house: kit.character("khedivial", weight=3, when=lam
     sill=0.85         a window's foot above the floor (a piece's own `sill` comes first)
     shops=0.4         the share of ground bays on open streets that are shops;  lows=0.5: with a low window
     courses=[("plinth", 0), ("string", 1), ("cornice", "top"), ("coping", "cap")]   floor line, "top", "cap"
-    finish=[("ashlar", 0, 1)]  the wall from one floor line to another: ashlar, ablaq, brick
+    finish=[("ashlar", 0, 1)]  the wall from one floor line to another: ashlar, ablaq, brick; how this city's look:
+                      kit.finishes = {"ashlar": {"numbers": {"course": 0.4}, "colours": {"body": (0.5, 0.45, 0.36, 1)}}}
+                      (numbers: brick 0/1, course (m), striped 0..1; colours: body, second (times body)); any new name is one more
     frame=0.3         a concrete frame shown at each column and floor (brick infill)
-    paints=[...], trims=[...]   linear colours 0..1;  extras=[("ac", 0.3, "under"), ("dish", 0.4, "roof")]
+    paints=[...], trims=[...]   linear colours 0..1: 0.25-0.35 is light stone under dust, 0.4 newly painted, more glares;  extras=[("ac", 0.3, "under"), ("dish", 0.4, "roof")]
+  kit.wall = (0.30, 0.216, 0.128): the mean colour of the city's own plaster (the pieces' WALL and PLASTER are laid on it).
   kit.pick = function(b, city): a character's name, to choose by hand (by district, by kind).
 
 SEE IT  (seconds, no Unreal)
@@ -62,7 +72,10 @@ SEE IT  (seconds, no Unreal)
     python3 Tools/kit/see.py cairene tall,iron_a     those only, close
     python3 Tools/kit/see.py cairene --street 3      a street of made-up houses of each character (3: a seed)
     python3 Tools/kit/see.py cairene --city cairo 82 40 104 24   the real city from (x, z) towards (x, z)
-THEN  python3 Tools/kit/build.py cairo; import_city.py cairo in the editor; Tools/look.sh for pictures.
+THEN  in the engine: Tools/import_city.py cairo (4 minutes; it lays out by itself), Tools/look.sh for pictures.
+      Tools/import_city.py cairo x=100 z=30 radius=110     only what stands there (quicker; the whole city again at the end)
+      Tools/import_fronts.py cairo             the pieces again, the walls' holes as they are (a piece's look has changed)
+      Tools/import_fronts.py cairo materials   Shaders/WowFronts.ush has changed
 """
 
 from .mesh import *            # noqa: F401,F403
@@ -110,6 +123,9 @@ class Style:
         self.name = name
         self.pieces, self.courses, self.characters = {}, {}, {}
         self.pick = None
+        self.borrowed = set()
+        self.wall = (0.30, 0.216, 0.128)      # the mean colour (linear) of the city's own plaster, which a house's tint is laid on
+        self.finishes = {}                    # {"ashlar": {"numbers": {"course": 0.4}, "colours": {"body": (r, g, b, 1)}}}: this city's stone
 
     def piece(self, name, role, **more):
         def keep(make):
@@ -119,6 +135,18 @@ class Style:
 
     def course(self, name, profile, s, every=0.0, piece=(), out=0.0, down=0.0, cap=False, inset=0.0):
         self.courses[name] = types.SimpleNamespace(name=name, profile=profile, s=s, every=every, piece=piece, out=out, down=down, cap=cap, inset=inset)
+
+    def borrow(self, other, *pieces, courses=()):
+        """Another style's pieces and courses as this one's own (what every city has: air conditioners, dishes, pipes, a roller
+        shutter). A row (`dentils`) comes with its single one (`dentil`) only when both are named."""
+        its = style(other)
+        self.borrowed.add(other)
+        for n in pieces:
+            self.pieces[n] = its.pieces[n]
+        for n in courses:
+            self.courses[n] = its.courses[n]
+            for q, _ in its.courses[n].piece:
+                self.pieces[q] = its.pieces[q]
 
     def character(self, name, **values):
         self.characters[name] = Character(name, **values)

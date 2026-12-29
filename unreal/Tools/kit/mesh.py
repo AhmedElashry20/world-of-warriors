@@ -17,7 +17,7 @@ import random
 
 # What a face is made of. (The number goes into the vertex colour's alpha; WowKit.ush has the same list.)
 WOOD, PAINT, IRON, STONE, PLASTER, CONCRETE, BRICK, CLOTH, METAL, BRASS, CABLE, STONE2, TILE, STEEL, TIMBER, LEAF = range(16)
-GLASS, SHOP = 0, 1                  # (in the "glass" slot: a room behind it; a shop's)
+GLASS, SHOP, DIM = 0, 1, 2          # (in the "glass" slot: a room behind it; a shop's; a lattice's, without glass)
 WALL = "wall"                       # the house's own plaster, brick or stone, as the wall round it
 NAMES = "WOOD PAINT IRON STONE PLASTER CONCRETE BRICK CLOTH METAL BRASS CABLE STONE2 TILE STEEL TIMBER LEAF".split()
 
@@ -129,10 +129,11 @@ class Mesh:
         self.face([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], s, uv=uv or [(0, 0), (x1 - x0, 0), (x1 - x0, y1 - y0), (0, y1 - y0)], tone=tone,
                   size=size or (0.0, 0.0))
 
-    def pane(self, x0, y0, x1, y1, z, shop=False, of=None):
-        """Glass with a room behind it. `of`: the whole window it is a pane of (x0, y0, x1, y1), one room for all."""
+    def pane(self, x0, y0, x1, y1, z, shop=False, of=None, dim=False):
+        """Glass with a room behind it. `of`: the whole window it is a pane of (x0, y0, x1, y1), one room for all.
+        `dim`: no glass, the unlit room behind a lattice (a lamp in it at night)."""
         X0, Y0, X1, Y1 = of or (x0, y0, x1, y1)
-        self.quad(x0, y0, x1, y1, z, (SHOP if shop else GLASS,), uv=[(x0 - X0, y0 - Y0), (x1 - X0, y0 - Y0), (x1 - X0, y1 - Y0), (x0 - X0, y1 - Y0)],
+        self.quad(x0, y0, x1, y1, z, (DIM if dim else SHOP if shop else GLASS,), uv=[(x0 - X0, y0 - Y0), (x1 - X0, y0 - Y0), (x1 - X0, y1 - Y0), (x0 - X0, y1 - Y0)],
                   tone=0.5, size=(X1 - X0, Y1 - Y0))
 
     # ---- the joiner's and the mason's

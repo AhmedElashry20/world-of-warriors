@@ -239,7 +239,7 @@ def main(name, opts):
     if "materials" in opts:
         return
     if not only_scene:
-        looks = import_fronts.prepare(name, city, looks)
+        looks = import_fronts.prepare(name, city, looks, (cx, cz, radius) if "radius" in opts else None)
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level = level_of(name)
     if EAL.does_asset_exist(level):

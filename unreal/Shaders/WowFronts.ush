@@ -46,16 +46,17 @@ struct FWowSkin
 	float Rough, Metal, Spec;
 };
 
+// `Plaster`: the city's own wall's mean colour, which a house's tint is laid on (kit.wall).
 // `Tint` below nought: not an instance but a course, whose colour is its vertices' own (Tools/kit/place.py).
 FWowSurface WowKit(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float2 Size,
-	float3 Tint, float Seed, float3 Paint, float3 Trim, Texture2DArray Colours, Texture2DArray Normals, float Night)
+	float3 Tint, float Seed, float3 Paint, float3 Trim, float3 Plaster, Texture2DArray Colours, Texture2DArray Normals, float Night)
 {
 	FWowSurface S = (FWowSurface)0;
 	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
 	int Kind = (int)floor(VC.a * 255.0f / 16.0f + 0.02f);
 	bool bCourse = Tint.r < 0.0f;
 	float Edge = bCourse ? Size.y : VC.r, Open = bCourse ? Size.x : VC.g, Part = bCourse ? 0.5f : VC.b;
-	float3 House = bCourse ? WowLinear(VC.rgb) : WowLinear(Tint) * float3(0.30f, 0.216f, 0.128f);
+	float3 House = bCourse ? WowLinear(VC.rgb) : WowLinear(Tint) * Plaster;
 	float3 Stone = bCourse ? House : Trim;
 	if (bCourse) { Paint = House; Seed = frac(P.y * 0.013f + 0.37f); }
 	float Foot = max(length(WowPoint(Dxu)), length(WowPoint(Dyu)));    // (metres a pixel covers)
@@ -167,12 +168,23 @@ FWowSurface WowKit(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, floa
 		WOW_TAKE(Layer, Kind == 5 ? 1.9f : (Kind == 4 ? 2.0f : 0.9f))
 		float Mean = Kind == 5 ? 0.238f : (Kind == 4 ? 0.261f : 0.172f);
 		float Grain = clamp(WowLuma(C.rgb) / Mean, 0.45f, 1.6f);
-		float3 Body = Kind == 5 ? (bCourse ? House : float3(0.33f, 0.315f, 0.285f)) : (Kind == 4 ? lerp(House, Stone, 0.35f) : (Kind == 6 ? float3(0.29f, 0.115f, 0.062f) * lerp(0.7f, 1.35f, Part) : (Kind == 11 ? Stone * float3(0.80f, 0.58f, 0.45f) : Stone)));
+		float3 Body = Kind == 5 ? (bCourse ? House : float3(0.225f, 0.212f, 0.188f)) : (Kind == 4 ? lerp(House, Stone, 0.35f) : (Kind == 6 ? float3(0.29f, 0.115f, 0.062f) * lerp(0.7f, 1.35f, Part) : (Kind == 11 ? Stone * float3(0.74f, 0.50f, 0.38f) : Stone)));
 		K.Color = Body * Grain * lerp(0.90f, 1.10f, Part) * lerp(0.88f, 1.08f, Broad);
+		if (bCourse && Kind == 3)
+		{
+			// Cut stones, not one cast length: a joint every 0.85 m, no two of quite the same bed.
+			float A = Uv.y / 0.85f, Joint = 1.0f - abs(frac(A) - 0.5f) * 2.0f;
+			K.Color *= lerp(0.84f, 1.10f, WowHash(float2(floor(A) + 3.0f, floor(P.y * 2.0f) + floor(P.x * 0.05f))));
+			K.Color *= 1.0f - 0.6f * (1.0f - smoothstep(0.008f, 0.024f, Joint)) * saturate(0.012f / max(Foot, 0.0001f));
+		}
 		if (Kind == 3 || Kind == 11) { K.Slope += float2(Mid - 0.5f, Fine - 0.5f) * 0.10f; }
 		// Black crust under the ledges and runs of rain down from them.
-		float Run = smoothstep(0.52f, 0.80f, WowSmooth3(float3(Q.x * 9.0f, Q.y * 0.7f, Q.z * 9.0f))) * (1.0f - Up);
+		float Run = smoothstep(0.52f, 0.80f, WowSmooth3(float3(Q.x * 9.0f, Q.y * 0.7f, Q.z * 9.0f))) * (1.0f - Up) * saturate(P.y - 1.2f);
 		K.Color *= 1.0f - Run * 0.26f;
+		// What the street throws up: mud and hands' grease, thickest at the foot, its upper line never level.
+		float Low = saturate(1.0f - P.y / (0.35f + 0.75f * Broad)), Mud = saturate(Low * (0.75f + 0.9f * Mid));
+		K.Color = lerp(K.Color, float3(0.105f, 0.078f, 0.050f) * (0.65f + 0.7f * Grain * Fine), Mud * 0.72f);
+		K.Color *= lerp(1.0f, 0.80f, saturate(1.6f - P.y) * smoothstep(0.35f, 0.7f, WowSmooth3(Q * 3.1f)));
 		K.Color = lerp(K.Color, K.Color * 1.22f + 0.01f, Edge * (0.35f + 0.5f * Mid));
 		K.Slope *= 1.1f;
 		K.Rough = clamp(K.Rough, 0.7f, 1.0f);
@@ -205,7 +217,7 @@ FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye
 	float3 N = normalize(WowDir(Nu));
 	float3 Flat = normalize(float3(N.x, 0.0001f, N.z));
 	float Id = floor(Seed * 977.0f);
-	bool bShop = Which > 0.03f;
+	bool bShop = Which > 0.03f && Which < 0.09f, bLattice = Which >= 0.09f;
 	float W = max(Size.x, 0.05f), H = max(Size.y, 0.05f);
 	// (From the left as one looks in: a piece's own x runs that way.)
 	float3 At = float3(Uv, 0.0f), R = WowInto(Pu, Eye, Flat);
@@ -238,6 +250,17 @@ FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye
 		S.Glow = In * lerp(0.85f, WOW_NIGHT_GLOW * 1.4f, Night) * lerp(1.0f, float3(1.0f, 0.82f, 0.58f), Night);
 		return S;
 	}
+	if (bLattice)
+	{
+		// The dim room of a wooden bay, no glass before it: what there is shows through the turned wood.
+		S.Rough = 1.0f;
+		S.Spec = 0.0f;
+		S.Color = 0.006f;
+		S.AO = 0.4f;
+		float Lit = step(0.45f, frac(Id * 0.619f)) * Night;
+		S.Glow = In * lerp(0.05f, 0.001f, Night) + (In * 0.5f + 0.10f) * float3(1.0f, 0.50f, 0.17f) * Lit * WOW_NIGHT_GLOW * 2.2f;
+		return S;
+	}
 	// A curtain over part of it, in folds; some a blind of paper gone yellow.
 	float X = fmod(Id, 2.0f) > 0.5f ? Uv.x / W : 1.0f - Uv.x / W;
 	float On = step(0.45f, frac(Id * 0.217f)) * step(X, lerp(0.25f, 1.05f, frac(Id * 0.37f)));
@@ -250,11 +273,114 @@ FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye
 	return S;
 }
 
-// A mosque's or an old house's courses in two colours: `WowWall`'s dressed stone, every other course warmer.
-FWowSurface WowTwoStones(FWowSurface S, float3 Pu, float3 Nu, float Course, float3 Second)
+// How a wall is laid out for what follows: along it and up it (metres), and how both run across the screen.
+struct FWowWallFrame
 {
-	float3 P = WowPoint(Pu);
-	float Other = step(0.5f, frac(P.y / Course * 0.5f)) * (1.0f - smoothstep(0.6f, 0.9f, abs(Nu.z)));
-	S.Color *= lerp(1.0f, Second, Other);
+	float3 T, B;
+	float2 M, Mx, My;
+	float Foot;
+};
+
+FWowWallFrame WowLay(float3 P, float3 N, float3 Dx, float3 Dy)
+{
+	FWowWallFrame F;
+	bool bFlat = abs(N.y) > 0.7f;
+	F.T = bFlat ? float3(1.0f, 0.0f, 0.0f) : normalize(float3(N.z, 0.0001f, -N.x));
+	F.B = bFlat ? float3(0.0f, 0.0f, -1.0f) : float3(0.0f, 1.0f, 0.0f);
+	F.M = float2(dot(P, F.T), dot(P, F.B));
+	F.Mx = float2(dot(Dx, F.T), dot(Dx, F.B));
+	F.My = float2(dot(Dy, F.T), dot(Dy, F.B));
+	F.Foot = max(max(length(F.Mx), length(F.My)), 0.0001f);
+	return F;
+}
+
+// What weather and the street do to any wall: mud thrown up at its foot, runs of rain, slow pale patches.
+void WowWear(float3 P, float3 N, inout float3 C, inout float R)
+{
+	float Broad = WowSmooth3(P * 0.9f), Mid = WowSmooth3(P * 5.3f + 7.0f);
+	C *= lerp(0.86f, 1.10f, Broad);
+	float Run = smoothstep(0.50f, 0.85f, WowSmooth3(float3(P.x * 6.0f, P.y * 0.45f, P.z * 6.0f))) * saturate(P.y * 0.6f - 0.6f) * (1.0f - abs(N.y));
+	C *= 1.0f - 0.22f * Run;
+	float Low = saturate(1.0f - P.y / (0.5f + 1.1f * Broad)) * (1.0f - abs(N.y));
+	C = lerp(C, float3(0.115f, 0.085f, 0.054f) * (0.6f + 0.8f * Mid), saturate(Low * (0.6f + 0.8f * Mid)) * 0.6f);
+	R = lerp(R, 0.96f, Low);
+}
+
+// A finish laid over part of a wall (Tools/import_fronts.py FINISHES). `Kind` 0: dressed stone in level courses,
+// every other one of `Second` colour where `Striped`; 1: bare brick.
+FWowSurface WowFinish(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, Texture2DArray Colours, Texture2DArray Normals, float Kind, float Course, float Striped,
+	float3 Body, float3 Second)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
+	FWowWallFrame F = WowLay(P, N, WowPoint(Dxu), WowPoint(Dyu));
+	float3 C;
+	float2 Slope;
+	float R;
+	BRANCH
+	if (Kind > 0.5f)
+	{
+		float2 G = F.M / 1.55f, Gx = F.Mx / 1.55f, Gy = F.My / 1.55f;
+		float4 T = Colours.SampleGrad(WOW_WRAP, float3(G, WOW_BRICK), Gx, Gy);
+		Slope = WowRelief(Normals.SampleGrad(WOW_WRAP, float3(G, WOW_BRICK), Gx, Gy)) * 1.3f;
+		// (Each lot of bricks fired a little differently; cement smeared over in passing.)
+		float Lot = WowSmooth3(P * float3(0.35f, 1.1f, 0.35f) + 3.0f), Smear = smoothstep(0.60f, 0.78f, WowSmooth3(P * 1.9f + 11.0f)) * 0.55f;
+		C = T.rgb * Body * lerp(0.72f, 1.20f, Lot);
+		C = lerp(C, float3(0.235f, 0.215f, 0.185f) * (0.6f + 1.4f * WowLuma(T.rgb)), Smear);
+		R = max(T.a, 0.8f);
+	}
+	else
+	{
+		float Row = floor(F.M.y / Course), Shift = WowHash(float2(Row, 5.0f));
+		float Long = Course * lerp(1.45f, 2.1f, WowHash(float2(Row, 9.0f)));
+		float2 At = float2(F.M.x / Long + 0.5f * Row + 0.35f * Shift, F.M.y / Course), Id = floor(At), In = (At - Id) * float2(Long, Course);
+		float A = WowHash(Id + 3.7f), B = WowHash(Id + 41.3f), D = WowHash(Id + 87.1f);
+		// Each block cut from another part of the quarry, and another part of the scan.
+		float2 G = F.M / 0.9f + float2(A, B) * 7.0f, Gx = F.Mx / 0.9f, Gy = F.My / 0.9f;
+		float4 T = Colours.SampleGrad(WOW_WRAP, float3(G, WOW_STONE), Gx, Gy);
+		float Grain = clamp(WowLuma(T.rgb) / 0.172f, 0.5f, 1.55f);
+		float Odd = Striped * step(0.5f, frac(Row * 0.5f));
+		C = lerp(Body, Body * Second, Odd) * lerp(0.80f, 1.12f, A) * lerp(float3(1.0f, 1.0f, 1.0f), float3(1.05f, 0.95f, 0.84f), B) * lerp(1.0f, Grain, 0.8f);
+		Slope = WowRelief(Normals.SampleGrad(WOW_WRAP, float3(G, WOW_STONE), Gx, Gy)) * 1.1f;
+		// The joint, and the arris worn round beside it, more on some blocks than on others; a corner knocked off.
+		float2 Edge = min(In, float2(Long, Course) - In);
+		float Near = min(Edge.x, Edge.y), Half = 0.0035f, Worn = 0.007f + 0.020f * D * D;
+		float Joint = (1.0f - smoothstep(Half, Half + max(F.Foot, 0.0015f), Near)) * saturate(2.0f * Half / F.Foot + 0.12f);
+		float2 Bevel = (1.0f - smoothstep(Half, Half + Worn, Edge)) * saturate(Worn / F.Foot) * sign(In - float2(Long, Course) * 0.5f);
+		float Chip = (1.0f - smoothstep(0.012f, 0.05f, Edge.x + Edge.y)) * step(0.66f, D);
+		C *= 1.0f - 0.35f * Chip;
+		C = lerp(C, float3(0.115f, 0.092f, 0.066f), Joint * 0.85f);
+		Slope += Bevel * 0.7f + (float2(B, D) - 0.5f) * 0.07f;
+		R = lerp(max(T.a, 0.72f), 0.95f, Joint);
+		S.AO = 1.0f - 0.5f * Joint;
+	}
+	if (Kind > 0.5f) { S.AO = 1.0f; }
+	WowWear(P, N, C, R);
+	S.Color = saturate(C);
+	S.Rough = saturate(R);
+	S.Spec = 0.3f;
+	Slope *= 1.0f - smoothstep(0.01f, 0.06f, F.Foot);
+	S.Normal = WowBack(normalize(N + F.T * Slope.x + F.B * Slope.y));
+	return S;
+}
+
+// The house's own plaster on a piece (a hole's reveal, a balcony's front), where the walls' own shader wants to know more of
+// the house than a piece can say.
+FWowSurface WowKitPlaster(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 House, float3 Plaster, Texture2DArray Colours, Texture2DArray Normals)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
+	FWowWallFrame F = WowLay(P, N, WowPoint(Dxu), WowPoint(Dyu));
+	float2 G = F.M / 2.0f, Gx = F.Mx / 2.0f, Gy = F.My / 2.0f;
+	float4 T = Colours.SampleGrad(WOW_WRAP, float3(G, WOW_PLASTER), Gx, Gy);
+	float2 Slope = WowRelief(Normals.SampleGrad(WOW_WRAP, float3(G, WOW_PLASTER), Gx, Gy));
+	float3 C = WowLinear(House) * Plaster * clamp(WowLuma(T.rgb) / 0.261f, 0.5f, 1.6f);
+	float R = max(T.a, 0.8f);
+	WowWear(P, N, C, R);
+	S.Color = saturate(C);
+	S.Rough = R;
+	S.Spec = 0.3f;
+	S.AO = 1.0f;
+	S.Normal = WowBack(normalize(N + F.T * Slope.x + F.B * Slope.y));
 	return S;
 }

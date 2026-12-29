@@ -236,7 +236,7 @@ def mashrabiya(m, w, h, d, p, fronts, pitch=0.052, crown=True, roof=0.16, open_=
         m.box(x + 0.002, -0.10, 0.0, x + (w - 0.04) / int(w / 0.17) - 0.002, -0.072, d - 0.01, WOOD, bevel=0.004, grain="z", skip="z")
     round_(-0.075, [(-0.03, -0.03), (0.0, -0.03), (0.012, -0.02), (0.03, 0.0), (0.045, 0.012), (0.045, 0.05), (0.03, 0.06), (0.018, 0.075), (0.0, 0.085), (-0.03, 0.085)])
     # The dark room behind, with what light there is in it.
-    m.pane(-a + 0.05, low * 0.5, a - 0.05, h - 0.1, 0.012, of=(-a, -0.4, a, h))
+    m.pane(-a + 0.05, low * 0.5, a - 0.05, h - 0.1, 0.012, of=(-a, -0.4, a, h), dim=True)
     y_low, y_top = low, h - 0.30 - top
     ys = [(0.02, y_low), (y_low + 0.055, y_top), (y_top + 0.05, h - 0.30)]
     # Corner posts and rails, with a turned bead up each corner.
@@ -321,16 +321,16 @@ def mashrabiya(m, w, h, d, p, fronts, pitch=0.052, crown=True, roof=0.16, open_=
             m.plate(pts if area(pts) > 0 else pts[::-1], -0.012, 0.012, WOOD)
 
 
-def fret(m, x0, x1, y, z0, z1, high):
+def fret(m, x0, x1, y, z0, z1, high, s=WOOD):
     """A board cut into a little arch, hung between two posts."""
     w = x1 - x0
     c = (x0 + x1) / 2
     top = [(c + q[0], y - high * 1.0 + q[1]) for q in arch(w * 0.94, 0.0, high * 0.74, "pointed", 14)]
     # (Two halves, so that each is a simple shape.)
     half = [q for q in top if q[0] >= c - 1e-6]
-    m.plate(clean([(x1, y - high), (x1, y), (c, y)] + half[::-1]), z0, z1, WOOD, bevel=0.003)
+    m.plate(clean([(x1, y - high), (x1, y), (c, y)] + half[::-1]), z0, z1, s, bevel=0.003)
     half = [q for q in top if q[0] <= c + 1e-6]
-    m.plate(clean([(c, y), (x0, y), (x0, y - high)] + half[::-1]), z0, z1, WOOD, bevel=0.003)
+    m.plate(clean([(c, y), (x0, y), (x0, y - high)] + half[::-1]), z0, z1, s, bevel=0.003)
 
 
 @kit.piece("mash_s", role="bay", w=1.15, h=2.1, weight=2, cut=False, sill=0.62, states={"": 3, "open": 1}, stretch=(0.92, 1.1), room=0.1)
@@ -355,7 +355,7 @@ def screen(m, p):
     m.recess(rect(-w / 2, 0, w / 2, h), p.deep)
     parts.sill(m, w, STONE, out=0.07, over=0.1)
     m.surround(w, h, [(0.09, 0.0), (0.09, 0.03), (0.075, 0.042), (0.02, 0.042), (0.0, 0.028), (0.0, -0.03)], WOOD)
-    m.pane(-w / 2, 0, w / 2, h, -min(p.deep, 0.2) + 0.004)
+    m.pane(-w / 2, 0, w / 2, h, -min(p.deep, 0.2) + 0.004, dim=True)
     z = -0.05
     m.box(-0.022, 0, z - 0.03, 0.022, h, z + 0.02, WOOD, bevel=0.006)
     for x in (-1, 1):
@@ -823,6 +823,84 @@ def arch_window(m, p):
     m.plate_flat(line, -p.deep + 0.02, (GLASS,))
 
 
+@kit.piece("mamluk_bay", role="arch", w=2.1, h=7.2, weight=2, deep=0.26, variants=2, of=(1.0, 3.035), down=0.62, settle=0.0015)
+def mamluk_bay(m, p):
+    """What the fronts on Al-Muizz street are made of: a shallow recess nearly as tall as the wall, banded in two stones,
+    a grilled window at its foot, an arched light of pierced plaster over it, rows of stalactites to bring it out again."""
+    w, h, d = p.w, p.h, p.deep
+    a = w / 2
+    m.recess(rect(-a, 0, a, h), d, STONE, lip=0.05, soft=0.016)
+    foot, low_w, low_h = 0.50, 1.12, 2.05
+    up, up_w, up_h = 3.62, 0.92, 1.86
+    head = h - 1.36
+    holes = [(-low_w / 2, low_w / 2, foot, foot + low_h), (-up_w / 2, up_w / 2, up, up + up_h)]
+    # Its back, course by course, each stone its own.
+    n = round(head / 0.335)
+    for k in range(n):
+        y0, y1 = head * k / n, head * (k + 1) / n
+        s = (STONE, STONE2)[k % 2]
+        spans = [(-a, a)]
+        for x0, x1, h0, h1 in holes:
+            if y1 > h0 + 1e-4 and y0 < h1 - 1e-4:
+                spans = [(-a, x0), (x1, a)]
+        cut = [(h0, h1) for _, _, h0, h1 in holes if y0 < h0 < y1 or y0 < h1 < y1]
+        for x0, x1 in spans:
+            x = x0
+            while x < x1 - 1e-4:
+                e = min(x1, x + p.rng.uniform(0.42, 0.75))
+                e = x1 if x1 - e < 0.2 else e
+                m.quad(x, y0, e, y1, -d + p.rng.uniform(0.0, 0.004), s, size=(e - x, y1 - y0))
+                x = e
+        for h0, h1 in cut:                       # (a course a window ends in: made good beside its frame)
+            for x0, x1, q0, q1 in holes:
+                if (q0, q1) == (h0, h1):
+                    lo, hi = (y0, h0) if y0 < h0 < y1 else (h1, y1)
+                    m.quad(x0, lo, x1, hi, -d + 0.001, s, size=(x1 - x0, hi - lo))
+    # The window at a man's height: marble jambs, an iron grille, a flat arch of joggled stones, a relieving slit.
+    with m.at(0, foot, -d):
+        m.recess(rect(-low_w / 2, 0, low_w / 2, low_h), 0.16, STONE, lip=0.0, soft=0.01)
+        jambs(m, low_w, low_h, 0.17, z=0.03)
+        with m.at(0, 0.0, 0.0):
+            flat_arch(m, low_w, low_h, 0.36, n=9, z=0.035)
+        parts.sill(m, low_w, STONE, out=0.08, over=0.2)
+        parts.bars(m, low_w, low_h, -0.05, IRON, pitch=0.14, rails=6, scrolls=p.variant == 0)
+        m.pane(-low_w / 2, 0, low_w / 2, low_h, -0.155, dim=True)
+    # A moulded band between the two lights, with bosses along it.
+    m.run(-a + 0.002, a - 0.002, 3.16, [(-0.002, -0.05), (0.03, -0.05), (0.045, -0.03), (0.045, 0.11), (0.03, 0.13), (-0.002, 0.13)], STONE, z=-d)
+    for k in range(9):
+        with m.at(-a + w * (k + 0.5) / 9, 3.20, -d + 0.045, pitch=90):
+            m.lathe([(0.062, 0.0), (0.056, 0.008), (0.03, 0.014), (0.026, 0.022), (0.0, 0.026)], STONE2 if k % 2 else STONE, 8)
+    # The arched light: a ring of two stones, stars of plaster, coloured glass a lamp shows at night.
+    rise = up_w * 0.6
+    line = opening(up_w, up_h - rise, rise, "pointed", n=20)
+    with m.at(0, up, -d):
+        m.recess(line, 0.15, STONE, lip=0.0, soft=0.012)
+        spandrels(m, up_w, up_h, line, STONE, z=0.005)
+        m.ring_of_stones(up_w, up_h - rise, rise, 0.19, 0.0, 0.035, (STONE, STONE2), 11, "pointed", joggle=0.018)
+        jambs(m, up_w, up_h - rise, 0.16, z=0.03, course=0.21)
+        tracery(m, line, up_w, up_h, -0.09, 0.03, p.variant)
+        m.plate_flat(line, -0.125, (GLASS,))
+    # Stalactites: four rows of little pointed niches, each standing out over the one below, to the wall's own face.
+    rows = 4
+    high = (h - head) / rows
+    m.box(-a, head - 0.05, -d, a, head + 0.01, -d + 0.05, STONE, bevel=0.01, grain="x", skip="xXz")
+    for q in range(rows):
+        y0, y1 = head + high * q, head + high * (q + 1)
+        z0, z1 = -d + 0.03 + (d - 0.03) * q / rows, -d + 0.03 + (d - 0.03) * (q + 1) / rows
+        cells = 7 if q % 2 else 8
+        g = w / cells
+        m.box(-a + 0.001, y1 - 0.035, -d, a - 0.001, y1, z1 - 0.004, STONE, bevel=0.006, grain="x", skip="xXz")
+        with m.shade(0.8):
+            m.quad(-a, y0, a, y1, z0 - 0.012, STONE)
+        for k in range(cells):
+            x = -a + g * k
+            fret(m, x + 0.002, x + g - 0.002, y1 - 0.03, z1 - 0.05, z1, high * 0.80, STONE if (k + q) % 2 else STONE2)
+            if k:
+                # The drop that hangs between two of them.
+                with m.at(x, y0 + high * 0.17, z1 - 0.028):
+                    m.lathe([(0.0, -0.085), (0.012, -0.07), (0.020, -0.045), (0.034, -0.01), (0.036, 0.012), (0.02, 0.03)], STONE, 6)
+
+
 @kit.piece("portal", role="portal", w=2.1, h=4.734, weight=1, deep=0.6)
 def portal(m, p):
     """A mosque's shut door under a trefoil: ablaq stones, stone benches, bronze-studded leaves, a stucco light over it."""
@@ -1030,7 +1108,9 @@ kit.course("leaves", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0),
 GREENS = [(0.05, 0.10, 0.07), (0.11, 0.17, 0.12), (0.20, 0.26, 0.19), (0.08, 0.16, 0.16)]
 BROWNS = [(0.14, 0.07, 0.04), (0.19, 0.12, 0.07), (0.09, 0.05, 0.03)]
 GREYS = [(0.21, 0.22, 0.20), (0.15, 0.20, 0.23), (0.30, 0.30, 0.26)]
-STONES = [(0.42, 0.335, 0.225), (0.47, 0.395, 0.28), (0.37, 0.30, 0.21), (0.50, 0.44, 0.34)]
+# Dressed stone and painted stucco under a century's dust: 0.3 is a light one, 0.4 newly painted.
+STONES = [(0.285, 0.222, 0.148), (0.33, 0.268, 0.186), (0.245, 0.195, 0.132), (0.36, 0.305, 0.225), (0.30, 0.255, 0.20)]
+LIMESTONE = [(0.40, 0.33, 0.225), (0.43, 0.36, 0.255)]
 
 kit.character(
     "old_house", weight=3, when=lambda b: 2 <= b.levels <= 5,
@@ -1068,8 +1148,8 @@ kit.character(
     paints=GREENS + BROWNS + GREYS, trims=STONES, extras=[("ac", 0.25, "under"), ("wash", 0.2, "under"), ("dish", 0.9, "roof"), ("rebar", 0.8, "columns"), ("pipe", 0.28, "corner"), ("cables", 0.6, "run"), ("meter", 0.6, "foot"), ("awning", 0.4, "shop")])
 
 kit.character(
-    "prayer", weight=0, bay=(3.4, 4.4), columns=[("A", 1)], arch={"arch_window": 1}, door={"door_studded": 1}, window={"stucco": 1}, low={"slit": 1}, shops=0, lows=0, real_door={"way_ablaq": 1},
-    courses=[("plinth", 0), ("string", 1), ("cornice_small", "top"), ("leaves", "cap")], finish=[("ablaq", 0, "cap")], paints=BROWNS, trims=STONES, extras=[("lantern", 0.8, "door")])
+    "prayer", weight=0, bay=(3.4, 4.4), columns=[("A", 1)], arch={"mamluk_bay": 5, "arch_window": 1}, door={"door_studded": 1}, window={"stucco": 1}, low={"slit": 1}, shops=0, lows=0, real_door={"way_ablaq": 1},
+    courses=[("plinth", 0), ("string", 1), ("cornice_small", "top"), ("leaves", "cap")], finish=[("ablaq", 0, "cap")], paints=BROWNS, trims=LIMESTONE, extras=[("lantern", 0.8, "door")])
 
 
 def pick(b, city):

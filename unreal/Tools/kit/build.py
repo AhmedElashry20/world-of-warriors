@@ -1,5 +1,6 @@
 """Models a style's pieces and lays them out on a city, outside the editor.
     python3 Tools/kit/build.py cairo            -> Import/Cities/cairo/kit/{pieces,plan}.{bin,txt,json}
+    python3 Tools/kit/build.py cairo 90 30 120  only the houses within 120 m of (x, z)
 The pieces are kept in Saved/kit and only made again when the kit's own sources change."""
 
 import array
@@ -36,7 +37,7 @@ def pieces(style):
     `box` is set to what all its states and variants take up together."""
     os.makedirs(SAVED, exist_ok=True)
     h = hashlib.sha1()
-    for f in ("mesh.py", "parts.py", "__init__.py", "tool.cpp", style.name + ".py"):
+    for f in ("mesh.py", "parts.py", "__init__.py", "tool.cpp", style.name + ".py") + tuple(q + ".py" for q in sorted(style.borrowed)):
         with open(os.path.join(HERE, f), "rb") as q:
             h.update(q.read())
     where = os.path.join(SAVED, style.name + "_pieces")
@@ -65,7 +66,7 @@ def pieces(style):
     for k, b in boxes.items():
         p = style.pieces[k]
         if p.cut and "open" in p.states:
-            m = kit.style(style.name).pieces[k].model(next(s for s in p.states if s == "shut" or s != "open")).box_of()
+            m = p.model(next(s for s in p.states if s == "shut" or s != "open")).box_of()
             b[0], b[3] = min(m[0], b[0] + 0.22), max(m[3], b[3] - 0.22)
         p.box = tuple(b)
     index, key = {}, None
@@ -107,7 +108,7 @@ def gather(where, index, keys, more, to):
         f.write("\n".join(text) + "\n")
 
 
-def main(name):
+def main(name, near=None):
     t = time.time()
     city = place.City(name)
     style = kit.style_of(city.record)
@@ -115,7 +116,7 @@ def main(name):
         print("%s: no style written for %s yet" % (name, city.record.get("style")))
         return False
     where, index = pieces(style)
-    layer = place.Layer(style, city)
+    layer = place.Layer(style, city, near)
     out = layer.run()
     folder = os.path.join(place.CITIES, name, "kit")
     os.makedirs(folder, exist_ok=True)
@@ -147,5 +148,7 @@ def main(name):
 
 
 if __name__ == "__main__":
-    for city_name in sys.argv[1:] or ["cairo"]:
-        main(city_name)
+    names = [a for a in sys.argv[1:] if not a.lstrip("-").replace(".", "").isdigit()]
+    spot = tuple(float(a) for a in sys.argv[1:] if a not in names)
+    for city_name in names or ["cairo"]:
+        main(city_name, spot if len(spot) == 3 else None)

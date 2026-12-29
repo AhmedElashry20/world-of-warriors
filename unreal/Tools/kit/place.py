@@ -155,7 +155,8 @@ class Layer:
         """`near`: only what stands within (x, z, metres) of a place, for a look at it."""
         self.style, self.city, self.out = style, city, Layout()
         self.near = near
-        self.bases = {"ashlar": len(city.looks), "ablaq": len(city.looks) + 1, "brick": len(city.looks) + 2}
+        names = ["ashlar", "ablaq", "brick"] + sorted(k for k in style.finishes if k not in ("ashlar", "ablaq", "brick"))
+        self.bases = {k: len(city.looks) + i for i, k in enumerate(names)}
 
     def run(self):
         c = self.city
@@ -232,9 +233,11 @@ class Layer:
             else:
                 r.taken.append((o["t"] - o["w"] / 2, o["t"] + o["w"] / 2, o["y"], o["y"] + o["h"], True))
         for o in mine:
-            if o["what"] in ("arch", "portal"):
+            if o["what"] == "portal":
                 if r.clear(o["t"] - o["w"] / 2, o["t"] + o["w"] / 2, 1.0):
                     self.put_role(s, r, o["what"], o["t"], o["y"], o["w"], o["h"], 0, exact=True)
+            elif o["what"] == "arch":
+                self.arched(s, r, o, mine)
             elif o["what"] == "shop":
                 self.put_role(s, r, "shopfront", o["t"], 0.0, o["w"], None, 0, exact=True)
         if s.prayer:
@@ -331,6 +334,15 @@ class Layer:
         roof = b.height - (0.42 if f == b.levels - 1 else 0.12) if f == b.levels - 1 else base + b.floor - 0.10
         for name in order:
             p = self.style.pieces[name]
+            if p.more.get("fill"):
+                # A panel of a tower's skin: the whole of its column and its floor, edge to edge.
+                if not r.clear(t - w * 0.5, t + w * 0.5, base + 0.5):
+                    return False
+                if self.taken(r, t - w * 0.5 + 0.06, t + w * 0.5 - 0.06, base + 0.06, base + b.floor - 0.06):
+                    continue
+                self.put(s, r, p, t, base, w / p.w, b.floor / p.h, f)
+                r.last[k] = base + b.floor
+                return True
             x0, y0, _, x1, y1, z1 = p.box
             half = max(-x0, x1)
             sx = min(p.stretch[1], max(p.stretch[0], min(1.0 + rng.uniform(-0.03, 0.05), (w - 0.06 - 2 * p.room) / (2 * half))))
@@ -360,6 +372,23 @@ class Layer:
     @staticmethod
     def taken(r, lo, hi, y0, y1):
         return any(lo < b and hi > a and y0 < d and y1 > c for a, b, c, d, _ in r.taken)
+
+    def arched(self, s, r, o, mine):
+        """The window of a house of prayer: the style's own for it, or the next where that has not the room."""
+        items = self.role_pieces(s, "arch")
+        first = s.own.setdefault("arch", weighted(s.rng, items)) if items else None
+        t = o["t"]
+        for name in sorted(items, key=lambda n: (n != first, -items[n])):
+            p = self.style.pieces[name]
+            w, h = p.more.get("of", (p.w, p.h))      # (the window it is drawn round)
+            sx, sy = o["w"] / w, o["h"] / h
+            half, y = p.w * sx * 0.5, o["y"] - p.more.get("down", 0.0) * sy
+            if "of" in p.more and (t - half < r.t0 + 0.3 or t + half > r.t1 - 0.3 or y + p.h * sy > s.b.height - 0.5
+                                   or any(q is not o and abs(q["t"] - t) < half + q["w"] / 2 + 0.25 for q in mine)):
+                continue
+            if r.clear(t - half, t + half, 1.0):
+                self.put(s, r, p, t, y, sx, sy, 0)
+                return
 
     def put_role(self, s, r, role, t, y, w, h, f, exact=False):
         items = self.role_pieces(s, role)
@@ -456,7 +485,7 @@ class Layer:
     def course(self, s, c, path, y):
         b = s.b
         n = len(b.poly)
-        colour = {mesh.STONE: s.trim, mesh.STONE2: tuple(q * k for q, k in zip(s.trim, (0.80, 0.58, 0.45)))}.get(c.s, s.paint if c.s in (mesh.PAINT, mesh.CLOTH) else s.trim)
+        colour = {mesh.STONE: s.trim, mesh.STONE2: tuple(q * k for q, k in zip(s.trim, (0.74, 0.50, 0.38)))}.get(c.s, s.paint if c.s in (mesh.PAINT, mesh.CLOTH) else s.trim)
         (r0, u0, _), (r1, _, u1) = path[0], path[-1]
         closed = len(path) == n and (r1.i + 1) % n == r0.i and u0 == 0.0 and abs(u1 - r1.edge) < 1e-6 and len({q[0].i for q in path}) == n
         # (Along the edge's own direction the street is to the right seen from above: the profile's `out`.)
@@ -530,7 +559,8 @@ class Layer:
             m = self.out.courses.setdefault(key, None) or mesh.Mesh(b.seed)
             self.out.courses[key] = m
             ox, oz = (key[0] + 0.5) * CELL, (key[1] + 0.5) * CELL
-            grey = tuple(0.40 * k * s.rng.uniform(0.9, 1.1) for k in (1.0, 0.95, 0.87))
+            shade = 0.25 * s.rng.uniform(0.85, 1.15)
+            grey = tuple(shade * k for k in (1.0, 0.94, 0.84))
             posts = [r.t0 + w * 0.5] + [(a[0] + q[0]) * 0.5 for a, q in zip(r.columns, r.columns[1:])] + [r.t1 - w * 0.5]
             r.posts = posts
             for t in posts:
