@@ -164,7 +164,7 @@ void AWowPickup::Show()
 	Ring->SetRelativeLocation(FVector(0.0, 0.0, 1.5));
 	const bool bBest = HasLevels(static_cast<Wow::Loot::Kind>(Item.Kind)) && Item.Level >= 3;
 	Ring->SetCustomPrimitiveDataVector4(0, bGun ? GunHue : (bBest ? BestHue : ThingHue));
-	Ring->SetRelativeScale3D(FVector(bGun ? 0.95 : 0.7));
+	Ring->SetRelativeScale3D(FVector(bGun ? 1.1 : 0.72));
 }
 
 FText AWowPickup::Label() const

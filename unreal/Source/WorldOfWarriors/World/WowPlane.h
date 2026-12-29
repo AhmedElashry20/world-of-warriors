@@ -14,7 +14,6 @@
 
 class AWowCharacter;
 class UAudioComponent;
-class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USpotLightComponent;
@@ -137,7 +136,14 @@ private:
 	UPROPERTY(Transient)
 	TArray<UStaticMeshComponent*> Heat;
 	UPROPERTY(Transient)
-	UInstancedStaticMeshComponent* Clouds = nullptr;
+	UStaticMeshComponent* Desert = nullptr;
+	// The map's own hills and sea, out of the way while the plane stands on its strip.
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Country;
+	bool bCountryAway = false;
+	void ShowCountry(bool bShow);
+	UPROPERTY(Transient)
+	TArray<UStaticMeshComponent*> Dust;
+	void BlowDust(bool bGround);
 	UPROPERTY(Transient)
 	TArray<UMaterialInstanceDynamic*> Skins;
 	UPROPERTY(Transient)

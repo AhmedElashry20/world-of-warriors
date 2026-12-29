@@ -34,11 +34,11 @@ BODY = (
     (-14.22, 0.52, 0.17, 0.17, 0.18, 1.0),
     (-13.95, 0.53, 0.42, 0.40, 0.44, 1.0),
     (-13.40, 0.56, 0.80, 0.70, 0.84, 0.98),
-    (-12.80, 0.62, 1.12, 0.94, 1.20, 0.96),
-    (-12.20, 0.72, 1.62, 1.17, 1.52, 0.94),
-    (-11.60, 0.86, 2.08, 1.42, 1.78, 0.94),
-    (-10.90, 1.04, 2.24, 1.72, 1.97, 0.95),
-    (-10.00, 1.20, 2.18, 1.98, 2.08, 0.97),
+    (-12.80, 0.62, 1.12, 0.86, 1.20, 0.96),
+    (-12.20, 0.72, 1.62, 1.02, 1.52, 0.94),
+    (-11.60, 0.86, 2.08, 1.22, 1.78, 0.94),
+    (-10.90, 1.04, 2.24, 1.50, 1.97, 0.95),
+    (-10.00, 1.20, 2.18, 1.82, 2.08, 0.97),
     (-8.60, 1.28, 2.12, 2.08, 2.12, 1.0),
     (4.40, 1.28, 2.12, 2.08, 2.12, 1.0),
     (5.60, 1.32, 2.08, 2.02, 2.11, 0.98),
@@ -138,10 +138,39 @@ def window(m, z0, z1, a0, a1, frame=0.05, out=0.012):
 
     def at(u, w, o):
         return skin(lerp(z0, z1, u), lerp(a0, a1, w), o)
-    m.patch([[at(i / n, j / n, out) for j in range(n + 1)] for i in range(n + 1)], "glass")
+    m.patch([[at(i / n, j / n, out) for j in range(n + 1)] for i in range(n + 1)], "glass", None, None, False, a1 < a0)
     ring = [(i / n, 0) for i in range(n)] + [(1, j / n) for j in range(n)] + [(1 - i / n, 1) for i in range(n)] + [(0, 1 - j / n) for j in range(n)]
     path = [at(u, w, out) for u, w in ring]
     m.tube(path + [path[0]], frame * 0.5, "dark", 6, caps=False)
+
+
+def outline(m, z0, z1, a0, a1, wide, slot, round_by=0.12, out=0.006):
+    """A painted or cut line round a door in the skin, its corners rounded."""
+    ring, n = [], 8
+    za, aa = round_by / (z1 - z0), round_by / (abs(a1 - a0) * 2.1)
+    for cu, cw, a in ((1 - za, 1 - aa, 0.0), (za, 1 - aa, 0.5 * PI), (za, aa, PI), (1 - za, aa, 1.5 * PI)):
+        for k in range(n + 1):
+            t = a + 0.5 * PI * k / n
+            ring.append((cu + za * math.cos(t), cw + aa * math.sin(t)))
+    # (The straights go round the body's curve too.)
+    path = []
+    for i, (u, w) in enumerate(ring):
+        nu, nw = ring[(i + 1) % len(ring)]
+        steps = 8 if abs(nu - u) + abs(nw - w) > 0.15 else 1
+        path += [(lerp(u, nu, q / steps), lerp(w, nw, q / steps)) for q in range(steps)]
+    rows = []
+    for u, w in path + [path[0]]:
+        du, dw = u - 0.5, w - 0.5
+        g = wide / (z1 - z0), wide / (abs(a1 - a0) * 2.1)
+        inner = (0.5 + du * (1 - 2 * g[0]), 0.5 + dw * (1 - 2 * g[1]))
+        rows.append([skin(lerp(z0, z1, q[0]), lerp(a0, a1, q[1]), out) for q in ((u, w), inner)])
+    m.patch(rows, slot, None, lambda p, nn: (0.35, 0, 0, 1), False, a1 > a0)
+
+
+def stripe(m, z, wide, a0, a1, slot, out=0.005):
+    """A band painted round the body between two angles."""
+    n = 26
+    m.patch([[skin(z + s * wide / 2, lerp(a0, a1, k / n), out) for k in range(n + 1)] for s in (-1, 1)], slot, None, lambda p, nn: (0.45, 0, 0, 1), False, a1 < a0)
 
 
 def port(m, z, a, r=0.2):
@@ -266,8 +295,7 @@ def tail(m):
         rows.append([(foil(j / n, thick)[1] * c - 0.02 * c * (1 - (2 * foil(j / n, thick)[0] - 0.8) ** 2) * (foil(j / n, thick)[0] < 0.9), y, nose + foil(j / n, thick)[0] * c) for j in range(n + 1)])
 
     def fin(p, nn):
-        band = 1.0 if 8.2 < p[1] - (p[2] - 12.0) * 0.55 < 9.15 else 0.0
-        return (0.2 + 0.2 * max(0.0, noise(p[1], p[2], 5.0)), 0.0, band, 1.0)
+        return (0.2 + 0.2 * max(0.0, noise(p[1], p[2], 5.0)), 0.0, 0.0, 1.0)
     m.patch(rows, "paint", lambda i, j, p: (p[1] + 100, p[2] + (0 if j <= n / 2 else 30)), fin, False, False)
     top = rows[-1]
     m.patch([[p, (0, 10.58, 13.7)] for p in top], "paint", None, fin, False, True)
@@ -331,6 +359,15 @@ def hull():
         window(m, -12.75, -12.30, side * 1.36, side * 1.62, 0.04)
         for z in (-7.6, -4.6, 3.55):
             port(m, z, side * 1.30)
+        # Cut and painted into the skin: the crew's door, the troops' doors, the ways out in yellow, the
+        # red band that says where the propellers turn.
+        if side > 0:
+            outline(m, -9.75, -8.85, side * 1.42, side * 2.12, 0.016, "dark")
+        outline(m, 3.15, 4.15, side * 1.14, side * 2.0, 0.016, "dark")
+        outline(m, -5.02, -4.18, side * 1.10, side * 1.50, 0.035, "yellow", 0.10)
+        outline(m, -7.98, -7.22, side * 1.10, side * 1.50, 0.012, "dark", 0.10)
+        for z in (-5.56, -4.06):
+            stripe(m, z, 0.055, side * 0.62, side * 2.05, "warning")
     m.write(OUT, "hull")
     for side, name in ((-1, "flap_l"), (1, "flap_r")):
         f = Mesh()
@@ -349,9 +386,9 @@ def props():
         for k in range(steps + 1):
             t = k / steps
             r = 0.27 + 1.78 * t
-            c = 0.36 * (0.42 + 0.58 * smooth(0.0, 0.35, t)) * (1 - 0.5 * smooth(0.72, 1.0, t) ** 2)
+            c = 0.315 * (0.50 + 0.50 * smooth(0.0, 0.35, t)) * (1 - 0.42 * smooth(0.70, 1.0, t) ** 2)
             twist = lerp(1.05, 0.38, t ** 0.7)
-            sweep = 0.34 * smooth(0.55, 1.0, t) ** 2 * 0.62
+            sweep = 0.13 * smooth(0.50, 1.0, t) ** 2
             thick = lerp(0.22, 0.045, t ** 0.5)
             row = []
             for j in range(n):
@@ -365,8 +402,10 @@ def props():
         def spin(p, a=turn):
             return (p[0] * math.cos(a) - p[1] * math.sin(a), p[0] * math.sin(a) + p[1] * math.cos(a), p[2])
         part = Mesh()
-        part.patch(rows, "blade", lambda i, j, p: (p[0], i / steps), None, True, True)
-        part.face(rows[-1], "blade")
+        tip = steps - 2
+        part.patch(rows[:tip + 1], "blade", lambda i, j, p: (p[0], p[1]), None, True, True)
+        part.patch(rows[tip:], "yellow", lambda i, j, p: (p[0], p[1]), None, True, True)
+        part.face(rows[-1], "yellow")
         m.add_mesh(part, spin, spin)
     m.write(OUT, "prop")
     # Their blur: a shallow dish, its place in the turn and out from the hub.
@@ -748,11 +787,20 @@ def strip():
 # ---- The air
 
 def sky():
-    """A puff of thin cloud (a ball: its look is the material's), and the wind's streaks past the eye."""
+    """A cloud (a ball seen by its far side, so the eye may be inside it: what is between is the material's),
+    the desert as far as the eye reaches from up there, and the wind's streaks past the eye."""
     m = Mesh()
     rows = [[(math.sin(PI * i / 14) * math.cos(2 * PI * j / 28), math.cos(PI * i / 14), math.sin(PI * i / 14) * math.sin(2 * PI * j / 28)) for j in range(28)] for i in range(15)]
-    m.patch(rows, "cloud", None, None, True, True)
+    m.patch(rows, "cloud", None, None, True, False)
     m.write(OUT, "cloud")
+    m = Mesh()
+    rows, r = [], 0.0
+    while r < 90000.0:
+        r = r * 1.35 + 400.0
+        # (It falls away as the earth does, and a little more than the flat ground it meets.)
+        rows.append([(math.cos(2 * PI * j / 72) * r, -r * r / 1.27e7, math.sin(2 * PI * j / 72) * r) for j in range(72)])
+    m.patch([[(math.cos(2 * PI * j / 72) * 0.01, 0.0, math.sin(2 * PI * j / 72) * 0.01) for j in range(72)]] + rows, "far", lambda i, j, p: (p[0] / 1000.0, p[2] / 1000.0), None, True, True)
+    m.write(OUT, "far")
     m = Mesh()
     pick = random.Random(3)
     # Long thin threads round a tube 0.9 to 5 m out, along y (turned to the wind's way each frame).

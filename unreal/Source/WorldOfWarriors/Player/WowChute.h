@@ -79,6 +79,8 @@ private:
 	UPROPERTY(Transient)
 	UStaticMeshComponent* Streaks = nullptr;
 	UPROPERTY(Transient)
+	UStaticMeshComponent* Puff = nullptr;
+	UPROPERTY(Transient)
 	UMaterialInstanceDynamic* Cloth = nullptr;
 	UPROPERTY(Transient)
 	UMaterialInstanceDynamic* StreakLook = nullptr;
@@ -121,4 +123,5 @@ private:
 	// The canopy after the landing: where it was left, and how long ago.
 	float Lying = -1.f;
 	FTransform LeftAt;
+	FTransform LieOn;
 };

@@ -280,8 +280,35 @@ FOpSurface OpCanopy(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Dye, 
 	return S;
 }
 
+// The folds of the cloth lying on the ground: how high (cm) over it, at `M` metres on the cloth. Long
+// soft ridges that run into each other, smaller ones across them.
+float OpRidge(float2 P) { float R = 1 - abs(2 * OpNoise(P) - 1); return R * R; }
+
+float OpFolds(float2 M)
+{
+	float2 W = M + 0.6 * float2(OpNoise(M * 1.3 + 5.0), OpNoise(M * 1.1 + 19.0));
+	float Heap = OpNoise(M * 0.62 + 41.0);
+	float H = 21.0 * OpRidge(W * float2(1.05, 0.62)) * OpRidge(W * float2(0.7, 0.9) + 51.0) * (0.5 + 1.3 * Heap);
+	H += 11.0 * OpRidge(W.yx * float2(1.7, 3.1) + 31.0) * (0.25 + Heap) + 6.0 * OpRidge(W * float2(4.4, 1.7) + 7.0) + 2.4 * OpRidge(W * float2(9.5, 5.0) + 13.0);
+	// (The hems lie flat.)
+	float2 Hem = min(M, float2(7.4, 2.7) - M);
+	return 1.0 + H * lerp(0.10, 1.0, smoothstep(0.0, 0.55, Hem.x) * smoothstep(0.0, 0.42, Hem.y));
+}
+
+float2 OpClothMetres(float2 Uv) { return float2(Uv.x * 7.4, frac(Uv.y * 0.5) * 2 * 2.7); }
+
+// The way the folded cloth faces (its own space: x ahead, y right, z up).
+float3 OpFoldFacing(float2 Uv, float Px)
+{
+	float2 M = OpClothMetres(Uv);
+	float E = max(0.03, Px);
+	float H = OpFolds(M);
+	float2 S = float2(OpFolds(M + float2(E, 0)) - H, OpFolds(M + float2(0, E)) - H) / (E * 100.0);
+	return normalize(float3(S.y / 0.7, -S.x / 0.6, 1));
+}
+
 // What bends it (cm, in its own space: x ahead, y right, z up).
-float3 OpCanopyBend(float3 P, float4 Mark, float Time, float Flutter, float BrakeL, float BrakeR, float Crumple)
+float3 OpCanopyBend(float3 P, float2 Uv, float4 Mark, float Time, float Flutter, float BrakeL, float BrakeR, float Crumple)
 {
 	float Right = smoothstep(-40, 330, P.y), Left = smoothstep(40, -330, P.y);
 	float Pull = Mark.r * Mark.r * (BrakeR * Right + BrakeL * Left);
@@ -289,26 +316,102 @@ float3 OpCanopyBend(float3 P, float4 Mark, float Time, float Flutter, float Brak
 	float Wave = sin(P.x * 0.050 + P.y * 0.021 + Time * 17.0) + 0.6 * sin(P.x * 0.083 - P.y * 0.034 + Time * 26.0);
 	D.z += Wave * Mark.g * Flutter * 1.9;
 	D.x += sin(P.y * 0.045 + Time * 12.0) * Mark.g * Flutter * 0.9;
-	// Folding up: heaps and hollows of its own, kept as it sinks.
-	float3 N = float3(OpNoise(P.xy * 0.017 + 3), OpNoise(P.yx * 0.021 + 11), OpNoise(P.xy * 0.026 + 29)) - 0.5;
-	D += Crumple * N * float3(95, 60, 120);
-	D.z += Crumple * 14 * sin(P.y * 0.055 + P.x * 0.02);
+	if (Crumple > 0)
+	{
+		// Out of air: it buckles, comes down on itself and lies in folds (the ground is this space's z 0).
+		float2 M = OpClothMetres(Uv);
+		float Under = step(1.5, Uv.y);
+		float2 Slip = float2(OpNoise(M * 0.9 + 3.0), OpNoise(M * 0.8 + 23.0)) - 0.5;
+		float2 Tuck = float2(OpNoise(M * 2.6 + 61.0), OpNoise(M * 2.9 + 83.0)) - 0.5;
+		float Drawn = lerp(0.55, 1.0, OpNoise(float2(M.x * 0.8, 3.0)));     // (gathered more in some places)
+		float3 Flat = float3(-(M.y - 1.35) * 88 * Drawn + 120 * Slip.y + 26 * Tuck.y, (M.x - 3.7) * 58 + 130 * Slip.x + 24 * Tuck.x, OpFolds(M) + 1.2 - 1.6 * Under);
+		// (The middle goes first, the ends after: each place at its own time.)
+		float At = saturate(Crumple * 1.75 - 0.5 * OpNoise(M * 0.45 + 13.0) - 0.06 * abs(M.x - 3.7));
+		At = At * At * (3 - 2 * At);
+		float Buckle = 4 * At * (1 - At);
+		float3 N = float3(OpNoise(M * 1.5 + 3), OpNoise(M.yx * 1.7 + 11), OpNoise(M * 2.1 + 29)) - 0.5;
+		D = lerp(D, Flat - P, At) + Buckle * N * float3(70, 60, 110);
+	}
 	return D;
 }
 
-// ---- The closing circle's wall: a thin blue veil, bright at its foot and where it meets anything,
-// faint bands climbing it. `Up` 0 to 1; `Meets` 0 to 1 near what stands in it.
+// ---- The closing circle's wall: a thin blue veil one sees through, threads of light rising in it,
+// bright only along its foot and where it meets anything. `Meets` 0 to 1 near what stands in it.
 float4 OpZone(float2 Uv, float Round, float High, float Foot, float Time, float Meets, float Far, float3 Hue)
 {
 	float2 M = float2(Uv.x * Round, max(0, Uv.y * High - Foot));
-	float Fade = pow(saturate(1 - Uv.y), 1.6);
-	float Band = smoothstep(0.80, 1.0, sin((M.y - Time * 1.5 + 0.45 * sin(M.x * 0.11 + Time * 0.3)) * 1.15) * 0.5 + 0.5);
-	float Post = smoothstep(0.94, 1.0, abs(frac(M.x / 6.0) - 0.5) * 2);
-	float Mist = OpNoise(float2(M.x * 0.16 + Time * 0.12, M.y * 0.10 - Time * 0.35)) * 0.6 + OpNoise(float2(M.x * 0.5 - Time * 0.2, M.y * 0.3 - Time * 0.6)) * 0.4;
-	float Low = exp(-M.y * 0.55);
-	float A = Fade * (0.10 + 0.16 * Mist + 0.13 * Band * (0.4 + Mist) + 0.10 * Post) + 0.42 * Low + 0.75 * Meets * Meets;
+	float Fade = exp(-M.y / 26.0) * smoothstep(1.0, 0.7, Uv.y);
+	float Veil = OpNoise(float2(M.x * 0.045 + Time * 0.03, M.y * 0.03 - Time * 0.06)) * 0.6 + OpNoise(float2(M.x * 0.16 - Time * 0.05, M.y * 0.09 - Time * 0.16)) * 0.4;
+	// (The threads are gone before they get thinner than a pixel.)
+	float Near = smoothstep(16000, 2500, Far);
+	float Own = OpHash(float2(floor(M.x * 2.2), 7));
+	float Thread = Near * step(0.72, Own) * smoothstep(0.5, 0.0, abs(frac(M.x * 2.2) - 0.5) * 2) * smoothstep(0.45, 1.0, OpNoise(float2(floor(M.x * 2.2) * 3.7, M.y * 0.42 - Time * (0.5 + 1.1 * Own))));
+	float Low = exp(-M.y * 1.1);
+	float Line = exp(-M.y * 0.28);
+	float A = Fade * (0.035 + 0.085 * Veil * Veil) + 0.20 * Thread * exp(-M.y / 9.0) + 0.05 * Line + 0.34 * Low + 0.60 * Meets * Meets;
 	// Seen thinner as one comes right up to it: through it one still has to see.
 	A *= lerp(0.35, 1.0, smoothstep(100, 1500, Far));
-	float3 C = Hue * (0.65 + 0.8 * Band * Fade + 1.7 * Low + 2.4 * Meets * Meets + 0.4 * Mist);
+	float3 C = Hue * (0.75 + 0.5 * Veil + 1.5 * Thread + 1.5 * Low + 2.0 * Meets * Meets);
 	return float4(C, saturate(A));
+}
+
+// ---- A cloud in a ball: walked through from where the eye's ray enters it to where it leaves (or meets
+// something), its edge eaten by noise, its base flat, the sun reaching less of it the deeper it lies.
+// Everything in the ball's own space (its radius 1). `Seed`: which cloud.
+float OpCloudAt(float3 P, float3 Seed, bool bFine)
+{
+	float R = length(P * float3(1, 1, P.z < 0 ? 1.75 : 1.0));
+	float3 Q = P * float3(2.4, 2.4, 1.3) + Seed;
+	float N = OpNoise3(Q) * 0.55;
+	// (Where even the thickest noise makes nothing of it, the rest need not be asked; the light's own
+	// samples are content with the first.)
+	if ((1.0 - R) * 1.35 + (N + 0.45 - 0.60) * 2.1 <= 0) return 0;
+	N += bFine ? OpNoise3(Q * 2.6 + 5.0) * 0.29 + OpNoise3(Q * 6.1 + 9.0) * 0.16 : 0.225;
+	return saturate((1.0 - R) * 1.35 + (N - 0.60) * 2.1) * smoothstep(1.0, 0.86, R);
+}
+
+float4 OpCloud(float3 Eye, float3 Far, float Shut, float3 Seed, float3 ToSun, float3 Sun, float3 Sky, float Jitter)
+{
+	float3 D = Far - Eye;
+	float Long = length(D);
+	D /= max(Long, 1e-5);
+	// (`Far` is on the ball's far side: the way in is the other root.)
+	float Half = -dot(Eye, D);
+	float In = max(0, 2 * Half - Long), Out = min(Long, Long * Shut);
+	if (Out <= In) return 0;
+	const int Steps = 12;
+	float Step = (Out - In) / Steps, T = In + Step * Jitter, Left = 1;
+	float3 C = 0;
+	float Ahead = saturate(dot(D, ToSun));
+	float Phase = 0.85 + 1.6 * pow(Ahead, 9);
+	[loop] for (int K = 0; K < Steps && Left > 0.03; ++K, T += Step)
+	{
+		float3 P = Eye + D * T;
+		float Thick = OpCloudAt(P, Seed, true);
+		if (Thick > 0.004)
+		{
+			float Over = OpCloudAt(P + ToSun * 0.14, Seed, false) + 0.8 * OpCloudAt(P + ToSun * 0.36, Seed, false);
+			float Lit = exp(-Over * 1.9) * 0.88 + 0.12;
+			float Own = 1 - exp(-Thick * Step * 7.5);
+			C += Left * Own * (Sun * Lit * Phase + Sky * (0.62 + 0.38 * saturate(P.z * 1.4 + 0.5)));
+			Left *= 1 - Own;
+		}
+	}
+	float A = 1 - Left;
+	return float4(C / max(A, 1e-3), A);
+}
+
+// ---- The desert to the horizon, as it is from high up: gravel plain and drifts of sand, dry river beds,
+// low dark hills, all of it long gone under a pixel on the ground. `Km` kilometres.
+FOpSurface OpFar(float2 Km, float2 Kmx, float2 Kmy, float3 Sand, float3 Stone)
+{
+	float Px = OpPixel(Kmx, Kmy);
+	float Broad = OpFbm(Km * 0.32 + 7.0, Px * 0.32), Mid = OpFbm(Km * 1.9 + 3.0, Px * 1.9), Fine = OpFbm(Km * 17.0, Px * 17.0);
+	float3 C = lerp(Sand, Stone, smoothstep(0.42, 0.66, Broad * 0.75 + Mid * 0.3));
+	float Bed = 1 - smoothstep(0.0, 0.022 + Px * 0.6, abs(OpFbm(Km * 0.55 + 41.0, Px * 0.55) - 0.5));
+	C = lerp(C, Sand * 1.18, 0.55 * Bed);
+	C *= 0.80 + 0.26 * Mid + 0.16 * Fine;
+	FOpSurface S = OpPlain(C, 0.95);
+	S.Spec = 0.15;
+	return S;
 }

@@ -31,7 +31,7 @@ namespace
 	constexpr float ShowExit = 1.6f;       // seconds the leap is watched from close by
 	constexpr float RollTimeDown = 0.95f;  // the roll on landing
 	constexpr float RollFrom = 2.3f;       // metres a second across that ask for one
-	constexpr float LieFor = 7.f;          // seconds the canopy lies on the ground, the last fading
+	constexpr float LieFor = 14.f;         // seconds the canopy lies on the ground, the last fading
 	constexpr float CanopyBank = 0.24f;    // radians at a full turn
 	constexpr float CanopyFlare = 0.35f;
 	const TCHAR* const Backs[] = {TEXT("CC_Base_Spine02"), TEXT("spine_04"), TEXT("spine_03"), TEXT("Spine2"), TEXT("spine_02")};
@@ -181,6 +181,18 @@ void UWowChute::Enter(Phase Was, Phase Now)
 		Dropped = 0.f;
 		TouchDown = static_cast<float>(Gliding);
 		bRolled = TouchDown > RollFrom && S->IsAlive();
+		if (!Puff)
+		{
+			Puff = Piece(TEXT("cloud"), S->GetRootComponent(), false);
+		}
+		if (Puff)
+		{
+			// The dust the boots throw up.
+			Puff->SetUsingAbsoluteLocation(true);
+			Puff->SetUsingAbsoluteRotation(true);
+			Puff->SetWorldLocation(S->GetActorLocation() - FVector(0.0, 0.0, S->GetSimpleCollisionHalfHeight() - 14.0));
+			Puff->SetCustomPrimitiveDataVector4(4, FVector4(FMath::FRandRange(0.f, 60.f), FMath::FRandRange(0.f, 60.f), 5.0, 0.0));
+		}
 		if (Was == Phase::Chute && Canopy)
 		{
 			Lying = 0.f;
@@ -220,6 +232,17 @@ void UWowChute::TickComponent(float DeltaTime, ELevelTick TickType, FActorCompon
 	StepCanopy(DeltaTime);
 	StepPack();
 	StepAir(DeltaTime);
+	if (Puff)
+	{
+		constexpr float Lives = 2.2f;
+		Puff->SetVisibility(Dropped < Lives);
+		if (Dropped < Lives)
+		{
+			const float Size = 0.45f + 1.25f * (1.f - FMath::Exp(-2.6f * Dropped));
+			Puff->SetWorldScale3D(FVector(Size, Size, Size * 0.42f));
+			Puff->SetCustomPrimitiveDataVector4(0, FVector4(0.86, 0.66, 0.45, 0.62f * Soft(0.f, 0.12f, Dropped) * (1.f - Soft(0.3f, Lives, Dropped))));
+		}
+	}
 	StepSounds(DeltaTime);
 }
 
@@ -561,21 +584,31 @@ void UWowChute::Shroud(float DeltaTime)
 		Canopy->SetVisibility(false);
 		return;
 	}
-	// The air goes out of it: it sails on past the body, folds down on itself and lies there, then is
-	// gone.
-	const float Down = Soft(0.1f, 2.1f, Lying);
+	// The air goes out of it: it sinks behind whoever hung under it, folding down on itself (the cloth's own
+	// bending lays it on the ground: WowOp.ush), lies there, then is gone.
+	const float Down = Soft(0.f, 2.3f, Lying);
 	const FRotator Was = LeftAt.Rotator();
 	const FVector Along = FRotator(0.0, Was.Yaw, 0.0).Vector();
-	const FVector Ground = LeftAt.GetLocation() - FVector(0.0, 0.0, Risers.Z + Soldier()->GetSimpleCollisionHalfHeight());
-	// Its foot stays with the risers; the cloth comes down behind.
+	const FVector Aside = FRotator(0.0, Was.Yaw + 90.0, 0.0).Vector();
+	const double Foot = Risers.Z + Soldier()->GetSimpleCollisionHalfHeight();
+	const FVector Spot = LeftAt.GetLocation() - Along * 400.0 + Aside * 60.0;
+	if (Lying - DeltaTime <= 0.f)
+	{
+		// (The ground where it will lie, and how it slopes.)
+		FHitResult Hit;
+		LieOn = FTransform(FRotator(0.0, Was.Yaw, 0.0), Spot - FVector(0.0, 0.0, Foot));
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, Spot + FVector(0.0, 0.0, 60.0), Spot - FVector(0.0, 0.0, Foot + 400.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)) && Hit.ImpactNormal.Z > 0.75)
+		{
+			LieOn = FTransform(FRotationMatrix::MakeFromZX(Hit.ImpactNormal, Along).ToQuat(), Hit.ImpactPoint);
+		}
+	}
 	const float Fall = Down * Down;
-	const FRotator Lie(FMath::Lerp(static_cast<float>(Was.Pitch), 76.f, Fall), Was.Yaw, FMath::Lerp(static_cast<float>(Was.Roll), 14.f, Fall));
-	const FVector Size(FMath::Lerp(1.f, 0.62f, Down), FMath::Lerp(1.f, 0.72f, Down), FMath::Lerp(1.f, 0.86f, Down));
-	Canopy->SetWorldTransform(FTransform(Lie, FMath::Lerp(LeftAt.GetLocation(), Ground + FVector(0.0, 0.0, 22.0), Fall) - Along * 60.0 * Down, Size));
+	const FQuat Hung(FRotator(FMath::Lerp(static_cast<float>(Was.Pitch), 24.f, FMath::Min(1.f, 3.f * Down)), Was.Yaw, Was.Roll));
+	Canopy->SetWorldTransform(FTransform(FQuat::Slerp(Hung, LieOn.GetRotation(), Fall), FMath::Lerp(LeftAt.GetLocation(), LieOn.GetLocation(), Soft(0.f, 1.f, Down))));
 	Canopy->SetVisibility(true);
 	if (Cloth)
 	{
-		Cloth->SetScalarParameterValue(TEXT("Flutter"), FMath::Lerp(2.4f, 0.5f, Down));
+		Cloth->SetScalarParameterValue(TEXT("Flutter"), FMath::Lerp(2.4f, 0.12f, Down));
 		Cloth->SetScalarParameterValue(TEXT("Crumple"), Down);
 		Cloth->SetScalarParameterValue(TEXT("BrakeL"), 0.f);
 		Cloth->SetScalarParameterValue(TEXT("BrakeR"), 0.f);
@@ -715,7 +748,10 @@ void UWowChute::View(UCameraComponent* Camera, float DeltaTime)
 	Outside = To > Outside ? 1.f : FMath::FInterpConstantTo(Outside, To, DeltaTime, 1.7f);
 	// In the hold the eye stays half set for the light outside: a dim hold is dim.
 	const AWowPlane* Hull = PhaseWas == Phase::Plane ? AWowPlane::In(GetWorld()) : nullptr;
-	const float Dim = Hull && Hull->ToHold(Camera->GetComponentLocation()).Z < Wow::Drop::Hold::Hinge + 0.6 ? 1.f : 0.f;
+	// (More so with the ramp down: the land below is what one looks at, and those by the ramp stand dark
+	// against it.)
+	const float OpenTo = Hull && Hull->Leg() == AWowPlane::ELeg::Fly ? static_cast<float>(FMath::Clamp(1.0 - Hull->Hold().Ramp / Wow::Drop::Hold::RampShut, 0.0, 1.0)) : 0.f;
+	const float Dim = Hull && Hull->ToHold(Camera->GetComponentLocation()).Z < Wow::Drop::Hold::Hinge + 0.6 ? 1.f + 0.75f * OpenTo : 0.f;
 	Dimmed = Lead(Dimmed, Dim, 2.5f, DeltaTime);
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = Dimmed > 0.01f;
 	Camera->PostProcessSettings.AutoExposureBias = -1.15f * Dimmed;
