@@ -366,6 +366,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		bool bHurt = false;
 		bool bHead = false;
 		bool bKilled = false;
+		bool bArmour = false;
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
@@ -378,6 +379,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 			bHurt |= R.bHurt;
 			bHead |= R.bHead;
 			bKilled |= R.bKilled;
+			bArmour |= R.bArmour;
 		}
 		MulticastShots(Ends, Eye, IndexOf(FName(UTF8_TO_TCHAR(Loadout->Current().Data.Id.c_str()))), Bodies);
 		// The shooter hears what the volley did, once (a shotgun's eight pellets: one marker).
@@ -385,7 +387,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		{
 			if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
 			{
-				PC->ClientHitConfirm(bHead, bKilled);
+				PC->ClientHitConfirm(bHead, bKilled, bArmour);
 			}
 		}
 		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
@@ -604,6 +606,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 					const bool bArmoured = Zone == Wow::Wounds::Zone::Torso || Zone == Wow::Wounds::Zone::Head;
 					const FName With(UTF8_TO_TCHAR(Data.Id.c_str()));
 					Result.bKilled = V->ApplyDamage(static_cast<float>(Damage), Best.bHead, true, Shooter->GetController(), With, bArmoured);
+					Result.bArmour = V->LastThrough() < Damage - 0.5;
 					if (!Result.bKilled)
 					{
 						V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);

@@ -172,6 +172,7 @@ private:
 		bool bHurt = false;
 		bool bHead = false;
 		bool bKilled = false;
+		bool bArmour = false;  // the vest or the helmet took some of it
 	};
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result);
 	// The bullet's way from `From` aimed along `Aimed` (Wow::Ballistics::Path, in the world's units):

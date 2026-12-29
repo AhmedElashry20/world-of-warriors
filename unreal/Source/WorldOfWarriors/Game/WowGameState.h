@@ -36,12 +36,32 @@ struct FWowFlagState
 	float Progress = 0.f;
 };
 
+// A soldier fell: what every screen's list of the fallen shows (kept on each machine for a while).
+struct FWowFallen
+{
+	FString Killer;  // empty: nobody (a fall, the circle)
+	FString Victim;
+	int32 KillerTeam = -1;
+	int32 VictimTeam = -1;
+	int32 KillerId = 0;
+	int32 VictimId = 0;
+	FName With;
+	bool bHead = false;
+	double At = 0.0;  // this machine's clock
+};
+
 UCLASS()
 class WORLDOFWARRIORS_API AWowGameState : public AGameStateBase
 {
 	GENERATED_BODY()
 
 public:
+	// Server: `Victim` fell to `Killer` (none, or himself: nobody's) by `With`.
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastFallen(APlayerState* Killer, APlayerState* Victim, FName With, bool bHead);
+	// The last ones, the newest at the end.
+	const TArray<FWowFallen>& Fallen() const { return LastFallen; }
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	EWowMatchPhase Phase = EWowMatchPhase::Warmup;
 
@@ -191,6 +211,9 @@ public:
 	double ViewTick(double InterpSeconds = 0.1) const;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+private:
+	TArray<FWowFallen> LastFallen;
 };
 
 UCLASS()

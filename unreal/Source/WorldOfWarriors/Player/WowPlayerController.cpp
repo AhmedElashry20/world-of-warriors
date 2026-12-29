@@ -17,6 +17,8 @@
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
+#include "UI/WowUiSet.h"
+#include "UI/WowUiSubsystem.h"
 #include "World/WowLivingNpc.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -53,10 +55,16 @@ void AWowPlayerController::SetupInputComponent()
 		Context->MapKey(MoveAction, EKeys::D);
 		Context->MapKey(MoveAction, EKeys::Gamepad_Left2D);
 	}
-	// Look: the mouse and the right stick.
+	// Look: the mouse (so far a count) and the right stick (so fast at its end).
 	LookAction = MakeAction(TEXT("Look"), true);
 	Context->MapKey(LookAction, EKeys::Mouse2D);
-	Context->MapKey(LookAction, EKeys::Gamepad_Right2D);
+	StickAction = MakeAction(TEXT("Stick"), true);
+	{
+		FEnhancedActionKeyMapping& Right = Context->MapKey(StickAction, EKeys::Gamepad_Right2D);
+		UInputModifierDeadZone* Still = NewObject<UInputModifierDeadZone>(this);
+		Still->LowerThreshold = 0.12f;
+		Right.Modifiers.Add(Still);
+	}
 
 	// Held buttons, by the rules' bits (the test bed's keys).
 	struct FKeyBit
@@ -104,10 +112,22 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(Drink, EKeys::V);
 	Context->MapKey(Eat, EKeys::Gamepad_DPad_Up);
 	Context->MapKey(Drink, EKeys::Gamepad_DPad_Down);
-	// Tab (the gamepad's view button) opens and closes the character sheet.
-	UInputAction* Sheet = MakeAction(TEXT("Sheet"), false);
-	Context->MapKey(Sheet, EKeys::Tab);
-	Context->MapKey(Sheet, EKeys::Gamepad_Special_Left);
+	// Tab (the gamepad's view button) holds up the score table in a match and opens the character sheet
+	// in Life mode's world; I the sheet anywhere; M (up on the d-pad) the whole map.
+	UInputAction* Board = MakeAction(TEXT("Sheet"), false);
+	Context->MapKey(Board, EKeys::Tab);
+	Context->MapKey(Board, EKeys::Gamepad_Special_Left);
+	UInputAction* Sheet = MakeAction(TEXT("SheetOnly"), false);
+	Context->MapKey(Sheet, EKeys::I);
+	UInputAction* Map = MakeAction(TEXT("Map"), false);
+	Context->MapKey(Map, EKeys::M);
+	Context->MapKey(Map, EKeys::Gamepad_DPad_Up);
+	// T (right on the d-pad) takes another kind of grenade; the wheel the next gun.
+	UInputAction* Kind = MakeAction(TEXT("GrenadeKind"), false);
+	Context->MapKey(Kind, EKeys::T);
+	Context->MapKey(Kind, EKeys::Gamepad_DPad_Right);
+	UInputAction* NextGun = MakeAction(TEXT("NextGun"), false);
+	Context->MapKey(NextGun, EKeys::MouseScrollDown);
 	// The sheet with a gamepad (its "+" buttons are for the mouse): while it is open the d-pad's up
 	// and down choose an attribute (eating and drinking wait) and right spends a free point on it.
 	UInputAction* SheetUp = MakeAction(TEXT("SheetUp"), false);
@@ -121,16 +141,25 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(Nvg, EKeys::N);
 	Context->MapKey(Nvg, EKeys::Gamepad_DPad_Left);
 
+	// (Not among the keys to change, so no action of its own: the way out is always where it was.)
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AWowPlayerController::OpenPause);
+	InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AWowPlayerController::OpenPause);
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
 	{
 		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnMove);
 		EIC->BindAction(MoveAction, ETriggerEvent::Completed, this, &AWowPlayerController::OnMove);
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnLook);
+		EIC->BindAction(StickAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnStick);
 		EIC->BindAction(One, ETriggerEvent::Started, this, &AWowPlayerController::OnPrimary);
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
+		EIC->BindAction(Board, ETriggerEvent::Started, this, &AWowPlayerController::OnBoard);
+		EIC->BindAction(Board, ETriggerEvent::Completed, this, &AWowPlayerController::OnBoardOff);
+		EIC->BindAction(Map, ETriggerEvent::Started, this, &AWowPlayerController::OnMap);
+		EIC->BindAction(Kind, ETriggerEvent::Started, this, &AWowPlayerController::OnGrenadeKind);
+		EIC->BindAction(NextGun, ETriggerEvent::Started, this, &AWowPlayerController::OnNextGun);
 		EIC->BindAction(Nvg, ETriggerEvent::Started, this, &AWowPlayerController::OnNightVision);
 		EIC->BindAction(SheetUp, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetUp);
 		EIC->BindAction(SheetDown, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetDown);
@@ -139,6 +168,11 @@ void AWowPlayerController::SetupInputComponent()
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Sub->AddMappingContext(Context, 0);
+	}
+	// The keys the player changed (UWowUserSettings::KeyChanges) take their places.
+	if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(this))
+	{
+		Ui->TakeKeys(Context);
 	}
 }
 
@@ -301,6 +335,10 @@ void AWowPlayerController::ClientLivingVoice_Implementation(FName Npc, int32 Lin
 	Wave->NumChannels = 1;
 	Wave->Duration = static_cast<float>(Samples.size()) / static_cast<float>(Rate);
 	Wave->SoundGroup = SOUNDGROUP_Voice;
+	if (const UWowUiSet* Ui = UWowUiSet::Get())
+	{
+		Wave->SoundClassObject = Ui->Classes.FindRef(FName("Voice"));  // (the settings' voices)
+	}
 	Wave->bLooping = false;
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.data()), static_cast<int32>(Samples.size() * sizeof(std::int16_t)));
 	// One line at a time: the last one stops.
@@ -478,11 +516,13 @@ void AWowPlayerController::RefreshPrompt()
 	// (In deep water or asleep, F does nothing: no prompt.)
 	const AWowInteractable* Thing = S && !S->HandsBusy() ? AWowInteractable::Nearest(S) : nullptr;
 	const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
-	Prompt = P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+	Prompt = P;  // (the HUD draws the key beside it)
+	bPromptKey = true;
 	if (P.IsEmpty() && S)
 	{
 		// The plane and the canopy, then what lies at the feet.
 		const FText Air = S->GetChute() ? S->GetChute()->Hint() : FText::GetEmpty();
+		bPromptKey = Air.IsEmpty();
 		Prompt = Air.IsEmpty() ? AWowPickup::PromptFor(S) : Air;
 	}
 }
@@ -492,8 +532,9 @@ FText AWowPlayerController::ToastText() const
 	return GetWorld() && GetWorld()->GetTimeSeconds() - ToastAt < ToastSeconds ? Toast : FText::GetEmpty();
 }
 
-void AWowPlayerController::ClientHitConfirm_Implementation(bool bHead, bool bKilled)
+void AWowPlayerController::ClientHitConfirm_Implementation(bool bHead, bool bKilled, bool bArmour)
 {
+	NoteHit(bHead, bKilled, bArmour);
 	if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
 	{
 		Sounds->Handling({Wow::Sound::HitCue(bHead, bKilled)});
@@ -517,26 +558,6 @@ void AWowPlayerController::OnMove(const FInputActionValue& Value)
 	MoveValue = Value.Get<FVector2D>();
 }
 
-void AWowPlayerController::OnPrimary()
-{
-	bPistol = false;
-}
-
-void AWowPlayerController::OnPistol()
-{
-	bPistol = !bPistol;
-}
-
-void AWowPlayerController::OnLook(const FInputActionValue& Value)
-{
-	if (bSheetOpen || IsTalkOpen())
-	{
-		return;  // the mouse is the sheet's (or the talk window's)
-	}
-	const FVector2D V = Value.Get<FVector2D>();
-	AddYawInput(V.X * LookSensitivity);
-	AddPitchInput(-V.Y * LookSensitivity);
-}
 
 void AWowPlayerController::PlayerTick(float DeltaTime)
 {
@@ -547,6 +568,7 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 		return;
 	}
 	RefreshPrompt();
+	TellChoices();
 	FWowInputFrame Frame;
 	// The rules' stick: X right, Y back.
 	Frame.Move = FVector2D(static_cast<float>(MoveValue.X), static_cast<float>(-MoveValue.Y));
@@ -568,10 +590,7 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	{
 		Frame.Buttons = 0;
 	}
-	if (bPistol)
-	{
-		Frame.Buttons |= Wow::Input::Secondary;
-	}
+	Frame.Buttons = ScreenButtons(Frame.Buttons);
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
 		Frame.ViewTick = static_cast<float>(GS->ViewTick());

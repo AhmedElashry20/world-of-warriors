@@ -1,0 +1,134 @@
+// What the interface keeps across maps, one for each running game: the way from the menu into a match
+// and back, with the picture held over the screen while a map loads; the buttons' sounds, the menu's
+// music and the player's volumes; whether the hand is on the gamepad or on the keyboard (the prompts
+// follow); the player's keys. Nothing of it exists on a dedicated server.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+#include "Rules/WowKeys.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+
+#include "WowUiSubsystem.generated.h"
+
+class IInputProcessor;
+class SWidget;
+class SWowCurtain;
+class UAudioComponent;
+class UInputMappingContext;
+
+// A mode, a map or an hour as the lobby offers it.
+struct FWowOffer
+{
+	FName Id;
+	FString NameKey;
+	FString NoteKey;
+	FName Icon;
+	FName Picture;
+};
+
+// What is played: the lobby's choice, and what the loading screen shows.
+struct FWowMatchChoice
+{
+	FName Mode = FName("tdm");
+	FName Map = FName("Riyadh");
+	FName Time = FName("noon");
+	int32 Squad = 4;
+	int32 Bots = 2;
+
+	FString Options() const;  // "game=tdm?time=noon?squad=4?bots=hard"
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API UWowUiSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+
+public:
+	static UWowUiSubsystem* Get(const UObject* World);
+
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+	virtual bool IsTickableWhenPaused() const override { return true; }
+	virtual bool IsTickableInEditor() const override { return false; }
+	virtual UWorld* GetTickableGameObjectWorld() const override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UWowUiSubsystem, STATGROUP_Tickables); }
+
+	// ---- What is offered ---- (only maps and modes that are there)
+	static const TArray<FWowOffer>& Modes();
+	static const TArray<FWowOffer>& Hours();
+	static TArray<FWowOffer> Maps();
+	static const TArray<int32>& Squads();
+	static const FWowOffer* FindMode(FName Id);
+
+	// ---- Going there ----
+	void StartMatch(const FWowMatchChoice& Choice);
+	void GoToMenu();
+	// Everything stands behind the picture until the map is up, its soldier there and its first light in.
+	bool IsTravelling() const { return Curtain.IsValid(); }
+
+	// ---- Sound ----
+	static void Play(FName Sound, float Volume = 1.f, float Pitch = 1.f);
+	void PlayMusic(bool bOn);
+	void ApplyVolumes();
+
+	// ---- The hands ----
+	static bool UsingPad() { return bPadInHand; }
+	static void NotePad(bool bPad);
+
+	// ---- The keys ---- (the controller hands over the context it built; the settings page changes it)
+	void TakeKeys(UInputMappingContext* Context);
+	const Wow::Keys::Bindings& Keys() const { return Bound; }
+	FKey KeyOf(const FString& Slot) const;
+	// The first key of an action for the hand in use ("Button256"), for the HUD's prompts.
+	FKey KeyFor(FName Action, bool bPad) const;
+	// The key of a button of the rules as it is written in a sentence, for what the player holds now.
+	static FText KeyName(const APlayerController* PC, uint32 Button);
+	void Rebind(const FString& Slot, const FKey& Key);
+	void ResetKeys();
+	// The actions the last Rebind left with no key.
+	const TArray<FString>& LastLosers() const { return Losers; }
+
+private:
+	void ShowCurtain(FName Map, FName Mode, FName Picture);
+	void DropCurtain();
+	void Travel(const FString& Map, const FString& Options);
+	void ApplyKeys();
+	void SaveKeys();
+
+	static bool bPadInHand;
+	static TWeakObjectPtr<UWowUiSubsystem> Last;
+
+	TSharedPtr<IInputProcessor> Watcher;
+	TSharedPtr<SWowCurtain> Curtain;
+	// The journey: a frame for the picture to be seen, the map's package read beside it, then the map itself.
+	enum class ELeg : uint8 { None, Shown, Reading, Opening, Settling, Lifting };
+	ELeg Leg = ELeg::None;
+	int32 LegFrames = 0;
+	double LegAt = 0.0;
+	FString GoingTo;
+	FString GoingWith;
+	TWeakObjectPtr<UWorld> LeftBehind;
+	// What was read ahead, held until the map is opened from it.
+	UPROPERTY()
+	TObjectPtr<UPackage> ReadAhead = nullptr;
+	UPROPERTY()
+	TObjectPtr<UWorld> ReadWorld = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> Music = nullptr;
+	int32 Track = -1;
+	bool bMusic = false;
+	TWeakObjectPtr<UWorld> VolumesIn;
+
+	Wow::Keys::Bindings Bound;
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> Context = nullptr;
+	// Each mapping of the context, by its slot.
+	TArray<FString> SlotOfMapping;
+	TArray<FString> Losers;
+};

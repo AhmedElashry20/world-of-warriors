@@ -146,6 +146,8 @@ public:
 	bool ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With, bool bArmoured = true, bool bReact = true);
 	// The damage the last ApplyDamage let through (after the armour).
 	double LastThrough() const { return LastDamageThrough; }
+	// Where the next damage comes from, when it is not from where who did it stands (a blast).
+	void CameFrom(const FVector& Where) { HurtFrom = Where; }
 	// Server: when the body last fired or was hurt by a weapon (world seconds), and marking it: the
 	// Living World's people do not talk to someone in a fight (Wow::Living::CanTalk).
 	double LastCombatAt() const { return CombatAt; }
@@ -409,6 +411,7 @@ private:
 	double AimedHitAt = -100.0;
 	double SpentAt = -100.0;
 	double LastDamageThrough = 0.0;
+	TOptional<FVector> HurtFrom;
 	double CombatAt = -1.0e9;
 	// Who opened the wounds last and when: a bleed-out is theirs (within WoundCredit seconds).
 	TWeakObjectPtr<AController> WoundedBy;

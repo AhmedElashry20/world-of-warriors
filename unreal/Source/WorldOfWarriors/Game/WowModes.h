@@ -73,6 +73,7 @@ public:
 
 protected:
 	virtual bool CanRespawn(AController* /*C*/) const override { return false; }
+	virtual bool MayChooseGun() const override { return false; }  // (guns are found)
 	virtual void OnPlayStarted() override;
 	virtual void TickPlay(float DeltaSeconds) override;
 	virtual void SyncModeState() override;
@@ -152,6 +153,7 @@ public:
 	virtual void InitGameState() override;
 	virtual void BeginPlay() override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+	virtual bool MayChooseGun() const override { return false; }  // (what he owns)
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void Logout(AController* Exiting) override;

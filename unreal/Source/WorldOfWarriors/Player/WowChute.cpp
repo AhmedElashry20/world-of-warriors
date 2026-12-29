@@ -15,6 +15,9 @@
 #include "Player/WowLookAnim.h"
 #include "Player/WowMovementComponent.h"
 #include "Sound/SoundAttenuation.h"
+#include "GameFramework/PlayerController.h"
+#include "Rules/WowCombat.h"
+#include "UI/WowUiSubsystem.h"
 #include "World/WowOpSet.h"
 #include "World/WowPlane.h"
 
@@ -671,7 +674,7 @@ FText UWowChute::Hint() const
 	const AWowCharacter* S = Soldier();
 	const auto Said = [](const TCHAR* Key) { return FText::FromStringTable(TEXT("WowStrings"), Key); };
 	FFormatNamedArguments Args;
-	Args.Add(TEXT("key"), INVTEXT("F"));
+	Args.Add(TEXT("key"), UWowUiSubsystem::KeyName(S->GetController<APlayerController>(), Wow::Input::Use));
 	switch (PhaseWas)
 	{
 	case Phase::Plane:

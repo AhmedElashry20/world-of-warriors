@@ -448,4 +448,18 @@ bool Care::WantsPills(int Pills, double Boost, bool bBusy, bool bEnemyInSight, d
 	return OutOfSight(S, UnseenFor);
 }
 
+double SkillFor(Level L, double Roll)
+{
+	struct Band
+	{
+		double Ordinary;  // the share of them
+		double A, B;      // their skill, from .. to
+		double C, D;      // and the good ones'
+	};
+	static const Band Bands[] = {{0.8, 0.5, 0.65, 0.7, 0.9}, {0.7, 0.55, 0.75, 0.8, 0.95}, {0.6, 0.8, 0.95, 1.0, 1.15}};
+	const Band& X = Bands[static_cast<int>(L)];
+	const double R = Math::Clamp(Roll, 0.0, 1.0);
+	return R < X.Ordinary ? Math::Lerp(X.A, X.B, R / X.Ordinary) : Math::Lerp(X.C, X.D, (R - X.Ordinary) / (1.0 - X.Ordinary));
+}
+
 } // namespace Wow::Ai

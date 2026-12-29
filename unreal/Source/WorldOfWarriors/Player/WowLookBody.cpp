@@ -78,7 +78,7 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 		const float Run = PaceOf(TEXT("run")), Fast = PaceOf(TEXT("sprint"));
 		const auto Between = [Speed](float A, float B) { return FMath::Clamp((Speed - A) / FMath::Max(B - A, 0.01f), 0.f, 1.f); };
 		const float A = Between(0.f, Walk), B = Between(Walk, Jog), C = Way[0] > 0.6f ? Between(Jog, Run) : 0.f, D = Way[0] > 0.6f ? Between(Run, Fast) : 0.f;
-		Add(TEXT("idle"), 1.f - A);
+		Add(bAtEase && Clip(true, TEXT("ease")) ? TEXT("ease") : TEXT("idle"), 1.f - A);
 		for (int32 K = 0; K < 4; ++K)
 		{
 			Add(*FString::Printf(TEXT("walk_%s"), Ways[K]), A * (1.f - B) * Way[K]);

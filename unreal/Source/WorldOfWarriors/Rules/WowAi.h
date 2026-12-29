@@ -203,4 +203,10 @@ namespace Care
 	bool WantsPills(int Pills, double Boost, bool bBusy, bool bEnemyInSight, double Health, State S, double UnseenFor);
 }
 
+// How well a bot fights at the level the player chose in the lobby (the test bed's LEVEL_SKILL): most
+// of a side are ordinary, the rest are its good ones. `Roll` 0..1 picks which; 1 is a bot as strong as
+// a player, what every bot is when no level was asked for.
+enum class Level : int { Easy, Normal, Hard };
+double SkillFor(Level L, double Roll);
+
 } // namespace Wow::Ai

@@ -87,6 +87,35 @@ void AWowGameState::MulticastBlast_Implementation(FVector Where)
 	}
 }
 
+void AWowGameState::MulticastFallen_Implementation(APlayerState* Killer, APlayerState* Victim, FName With, bool bHead)
+{
+	if (GetNetMode() == NM_DedicatedServer || !Victim)
+	{
+		return;
+	}
+	FWowFallen F;
+	const AWowPlayerState* V = Cast<AWowPlayerState>(Victim);
+	F.Victim = Victim->GetPlayerName();
+	F.VictimTeam = V ? V->Team : -1;
+	F.VictimId = Victim->GetPlayerId();
+	if (Killer && Killer != Victim)
+	{
+		const AWowPlayerState* K = Cast<AWowPlayerState>(Killer);
+		F.Killer = Killer->GetPlayerName();
+		F.KillerTeam = K ? K->Team : -1;
+		F.KillerId = Killer->GetPlayerId();
+	}
+	F.With = With;
+	F.bHead = bHead;
+	F.At = GetWorld()->GetTimeSeconds();
+	constexpr int32 Keep = 12;
+	LastFallen.Add(F);
+	if (LastFallen.Num() > Keep)
+	{
+		LastFallen.RemoveAt(0, LastFallen.Num() - Keep);
+	}
+}
+
 double AWowGameState::CalendarNow() const
 {
 	return GetServerWorldTimeSeconds() + CalendarSeconds;

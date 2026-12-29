@@ -193,7 +193,7 @@ FText AWowPickup::PromptFor(const AWowCharacter* Soldier)
 		return FText::GetEmpty();
 	}
 	FFormatNamedArguments Args;
-	Args.Add(TEXT("key"), INVTEXT("[F]"));
+	Args.Add(TEXT("key"), FText::GetEmpty());  // (the HUD draws the key beside it)
 	Args.Add(TEXT("w"), P->Label());
-	return FText::Format(Said(TEXT("range.pickup")), Args);
+	return FText::TrimPrecedingAndTrailing(FText::Format(Said(TEXT("range.pickup")), Args));
 }

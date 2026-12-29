@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
+#include "Rules/WowKeys.h"
 #include "Rules/WowVoice.h"
 
 #include "WowPlayerController.generated.h"
@@ -13,6 +14,7 @@
 class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
+class SWowShell;
 
 // A mission a person of the Living World offers, as the owner's screen shows it (the server keeps
 // the card itself: Wow::Living::Card).
@@ -54,9 +56,9 @@ class WORLDOFWARRIORS_API AWowPlayerController : public APlayerController
 public:
 	AWowPlayerController();
 
-	// Mouse look, degrees per unit.
+	// Mouse look, degrees a count at a sensitivity of 1 (the test bed's 0.0025 of a radian).
 	UPROPERTY(EditAnywhere, Category = "Wow")
-	float LookSensitivity = 0.25f;
+	float LookSensitivity = 0.1432f;
 
 	virtual void PlayerTick(float DeltaTime) override;
 	// Server: the body leaves with the player (a logout): Life mode keeps its gear first.
@@ -78,10 +80,48 @@ public:
 	FText ToastText() const;
 	// What Use (F) would do here (the nearest interactable's prompt, refreshed ten times a second).
 	const FText& PromptText() const { return Prompt; }
+	// Whether Use does it (else it is only a word of advice: how to steer the canopy).
+	bool PromptHasKey() const { return bPromptKey; }
 
-	// Server: one of our shots hit someone (the hit marker's sound: a body, a head, a kill).
+	// Server: one of our shots hit someone (the hit mark and its sound: a body, a head, a kill, or the
+	// vest or the helmet that took part of it).
 	UFUNCTION(Client, Unreliable)
-	void ClientHitConfirm(bool bHead, bool bKilled);
+	void ClientHitConfirm(bool bHead, bool bKilled, bool bArmour = false);
+
+	// ---- What the player's screen shows, and the lobby's choices ---- (Player/WowPlayerScreens.cpp)
+	// Server: this player's soldier was hurt, by something at `From`.
+	UFUNCTION(Client, Unreliable)
+	void ClientHurt(FVector_NetQuantize From, uint8 Amount);
+	struct FHurt
+	{
+		FVector From;
+		float Amount = 0.f;
+		double At = -100.0;
+	};
+	// The last few hurts, and the last of our own hits (a Wow::Hud::Hit; `Count` tells two apart).
+	const TArray<FHurt>& Hurts() const { return LastHurts; }
+	struct FHit
+	{
+		int32 Kind = 0;
+		int32 Count = 0;
+		double At = -100.0;
+	};
+	const FHit& LastHit() const { return Hit; }
+	// The menu over the match (Escape, the gamepad's menu button). Alone, the match waits behind it.
+	void OpenPause();
+	void ClosePause();
+	bool IsPauseOpen() const { return Pause.IsValid(); }
+	TSharedPtr<SWowShell> GetPause() const { return Pause; }
+	// The score table, while its key is held; the whole map, opened and closed.
+	bool IsBoardOpen() const { return bBoard; }
+	bool IsMapOpen() const { return bMap; }
+	void ShowMap(bool bOn) { bMap = bOn; }
+	// The grenade the next throw takes (Wow::Throwables::Kind).
+	int32 GrenadeKind() const { return ThrowKind; }
+	// The long gun chosen in the lobby: asked of the server, in the hands from the next body on (at
+	// once while this one has only just come in).
+	void ChooseGun(FName Row);
+	FName ChosenGun() const { return Chosen; }
 
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
@@ -127,6 +167,9 @@ protected:
 	void ServerLivingAnswer(const FString& MissionId, bool bAccept);
 	UFUNCTION(Server, Reliable)
 	void ServerLivingAbandon();
+	UFUNCTION(Server, Reliable)
+	void ServerChooseGun(FName Row);
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D);
@@ -137,12 +180,26 @@ private:
 	void OnEat();
 	void OnDrink();
 	void OnSheet();
+	void OnBoard();
+	void OnBoardOff();
+	void OnMap();
+	void OnStick(const FInputActionValue& Value);
+	void OnGrenadeKind();
+	void OnNextGun();
+	void NoteHit(bool bHead, bool bKilled, bool bArmour);
+	// Turns the view by so many degrees, slower through a sight as the player set it.
+	void Turn(double Right, double Up);
+	// The screens' own part of a frame: the taps instead of holds, the grenade's kind, which gun.
+	uint32 ScreenButtons(uint32 Held);
+	// Once his soldier stands: the name and the gun chosen in the lobby go to the server.
+	void TellChoices();
 	void OnNightVision();
 	void OnSheetUp();
 	void OnSheetDown();
 	void OnSheetSpend();
 	int32 SheetChoice = 0;
 	void RefreshPrompt();
+	bool bPromptKey = true;
 
 	UPROPERTY()
 	UInputMappingContext* Context = nullptr;
@@ -157,6 +214,9 @@ private:
 	UPROPERTY()
 	UInputAction* LookAction = nullptr;
 
+	UPROPERTY()
+	UInputAction* StickAction = nullptr;
+
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	uint32 Seq = 0;
 	double FrameAccumulator = 0.0;
@@ -164,6 +224,16 @@ private:
 	uint32 HeldSinceTick = 0;
 	// The secondary weapon and the grenade kind are levels the player toggles.
 	bool bPistol = false;
+	bool bSecondGun = false;
+	int32 ThrowKind = 0;
+	Wow::Keys::Toggles Taps;
+	TArray<FHurt> LastHurts;
+	FHit Hit;
+	TSharedPtr<SWowShell> Pause;
+	bool bBoard = false;
+	bool bMap = false;
+	bool bTold = false;
+	FName Chosen;
 	FText Toast;
 	FText Prompt;
 	double PromptAt = -1.0;

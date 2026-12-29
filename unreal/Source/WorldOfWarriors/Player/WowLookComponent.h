@@ -30,6 +30,9 @@ public:
 	// Whether the body has a mesh to be seen by.
 	bool IsDressed() const;
 
+	// Standing with the weapon lowered (the menu's soldier): the clip "ease" for "idle".
+	bool bAtEase = false;
+
 private:
 	AWowCharacter* Soldier() const;
 	void Dress();
