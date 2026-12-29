@@ -365,7 +365,8 @@ void UWowArmsComponent::Pose()
 	bMoved.SetNumZeroed(At.Num());
 	for (int32 I = 0; I < BoneOf.Num(); ++I)
 	{
-		if (BoneOf[I] != INDEX_NONE)
+		// (The root stays where it is: the mesh is culled by where its root is.)
+		if (BoneOf[I] != INDEX_NONE && ParentOf[BoneOf[I]] >= 0)
 		{
 			const size_t K = static_cast<size_t>(I);
 			At[BoneOf[I]] = Rest[BoneOf[I]] * Put(Shown.Bones[K] * Book->Skeleton.Bones[K].Rest.Back());

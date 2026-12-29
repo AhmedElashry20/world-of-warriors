@@ -10,6 +10,7 @@
 
 #include "AI/WowBotController.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -179,7 +180,7 @@ public:
 		{
 			if (For >= S.At[NextShot])
 			{
-				const bool bSeen = Me->GetHands() && (Me->GetHands()->IsSeen() || Gun->IsScoped());
+				const bool bSeen = Me->GetHands() && ((Me->GetHands()->IsSeen() && Me->GetArms()->WasRecentlyRendered(0.1f)) || Gun->IsScoped());
 				Test->TestTrue(FString::Printf(TEXT("%s: the hands are seen at %.2f"), *S.Name, S.At[NextShot]), bSeen);
 				FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Hands_%s_%02d"), *S.Name, NextShot), false, false);
 				++NextShot;
