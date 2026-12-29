@@ -62,6 +62,31 @@ Kind KindOf(uint32_t Seed, int64_t Period, const Balance& B)
 	return H < Storm + Dusty + Rain ? Kind::Rain : Kind::Clear;
 }
 
+double StormFront(const Sky& S, const Balance& B)
+{
+	const double Length = std::max(60.0, B.WeatherPeriod);
+	const double Blend = std::min(std::max(1.0, B.WeatherBlend), Length);
+	// Over the map's middle when half the change is done.
+	const double Arrives = Blend * 0.5;
+	if (S.Now == Kind::Storm)
+	{
+		return S.Was == Kind::Storm ? -1e9 : (Arrives - (Length - S.NextIn)) * FrontSpeed;
+	}
+	if (S.Next == Kind::Storm && S.NextIn < FrontSeen)
+	{
+		return (Arrives + S.NextIn) * FrontSpeed;
+	}
+	return 1e9;
+}
+
+double DustHaze(double Dust, const Balance& B)
+{
+	const double D = Math::Clamp(Dust, 0.0, 1.0);
+	// (75 m: the enemy's sight in clear air, Ai::SightRange.)
+	const double Sight = 75.0 * SightFactor(1.0, B);
+	return 1.9 / std::max(5.0, Sight) * std::pow(D, 2.4);
+}
+
 double RainOf(Kind K)
 {
 	return K == Kind::Rain ? 1.0 : 0.0;

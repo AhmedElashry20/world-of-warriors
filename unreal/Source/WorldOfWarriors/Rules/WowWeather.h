@@ -85,6 +85,17 @@ double SightIn(const Sky& S, const Balance& B);
 double ThirstIn(const Sky& S, const Balance& B);
 double FogIn(const Sky& S, double ClearDensity, const Balance& B);
 double HearingIn(const Sky& S, const Balance& B);
+// ---- How a sandstorm comes: a wall of dust seen for minutes, rolling in from the desert, over the
+// map in the first half of the change and past it before the storm is full. From the clock alone, as
+// the weather is.
+constexpr double FrontSpeed = 12.0;      // m/s
+constexpr double FrontSeen = 260.0;      // seconds before the change it stands on the horizon
+// How far (metres) the wall still is from the map's middle: less than none once it has passed; very
+// far (1e9, or -1e9 in a storm that was there before) when there is none to see.
+double StormFront(const Sky& S, const Balance& B);
+// How thick the dust hangs for the eye: the share of light lost a metre (natural), so that a man as far
+// off as the enemy's sight reaches in it is all but gone from view too: a storm hides both sides alike.
+double DustHaze(double Dust, const Balance& B);
 // The rain of a kind (1 for rain, else 0).
 double RainOf(Kind K);
 // A sky that is always `K` (the development option -WowWeather=): no blending, the ground as wet as
