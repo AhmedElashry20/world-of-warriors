@@ -28,7 +28,8 @@ const CLASSIC := {
 ## (muzzle +Z), and its cocking handle is a part of the body.
 ## The carbine's charging handle: what of it lies in this box (the weapon's own space).
 const CARBINE_HANDLE := AABB(Vector3(-0.03, 0.0698, 0.1455), Vector3(0.06, 0.019, 0.0235))
-const LMG_BOX := AABB(Vector3(-0.09, -0.12, 0.035), Vector3(0.18, 0.115, 0.18))
+## The machine gun's ammunition box (in the weapon's space: every piece lying wholly inside).
+const LMG_BOX := AABB(Vector3(-0.068, -0.087, -0.174), Vector3(0.124, 0.121, 0.0885))
 
 # (Loaded as the script runs: named outright they are compiled before the game's own singletons are.)
 var Viewmodel: GDScript
@@ -97,21 +98,34 @@ func _put(key: String, part: String, mesh: Mesh, surface: int, at: Transform3D, 
 
 
 ## A surface whose triangles wholly inside a box (in the weapon's space) are another part's.
-func _cut(key: String, mesh: Mesh, surface: int, place: Transform3D, look: Material, boxes: Dictionary) -> void:
+func _cut(key: String, mesh: Mesh, surface: int, place: Transform3D, look: Material, boxes: Dictionary, whole := false) -> void:
 	var a := mesh.surface_get_arrays(surface)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var by := {"body": PackedInt32Array()}
+	var piece := _pieces(v, idx) if whole else PackedInt32Array()
+	var inside := {}  # (piece -> whether all of it lies in the box)
 	for t in range(0, idx.size(), 3):
 		var part := "body"
 		for name: String in boxes:
 			var b: AABB = boxes[name]
-			if b.has_point(place * v[idx[t]]) and b.has_point(place * v[idx[t + 1]]) and b.has_point(place * v[idx[t + 2]]):
+			var here := b.has_point(place * v[idx[t]]) and b.has_point(place * v[idx[t + 1]]) and b.has_point(place * v[idx[t + 2]])
+			if whole:
+				inside[piece[idx[t]]] = inside.get(piece[idx[t]], true) and here
+			elif here:
 				part = name
+		if whole:
+			continue
 		if not by.has(part):
 			by[part] = PackedInt32Array()
 		var into: PackedInt32Array = by[part]
 		into.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	if whole:
+		for name: String in boxes:
+			by[name] = PackedInt32Array()
+			for t in range(0, idx.size(), 3):
+				var to: PackedInt32Array = by[name if inside[piece[idx[t]]] else "body"]
+				to.append_array([idx[t], idx[t + 1], idx[t + 2]])
 	for part: String in by:
 		if (by[part] as PackedInt32Array).is_empty():
 			continue
@@ -120,6 +134,29 @@ func _cut(key: String, mesh: Mesh, surface: int, place: Transform3D, look: Mater
 		var cut := ArrayMesh.new()
 		cut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, one)
 		_put(key, part, cut, 0, place, look)
+
+
+## Which piece each vertex is of: triangles that touch are one (the seams' doubled points too).
+static func _pieces(v: PackedVector3Array, idx: PackedInt32Array) -> PackedInt32Array:
+	var up := PackedInt32Array()
+	up.resize(v.size())
+	var at := {}
+	for i in v.size():
+		var where := v[i].snappedf(0.0002)
+		up[i] = at.get(where, i)
+		at[where] = up[i]
+	var top := func(i: int) -> int:
+		while up[i] != i:
+			up[i] = up[up[i]]
+			i = up[i]
+		return i
+	for t in range(0, idx.size(), 3):
+		var a: int = top.call(idx[t])
+		up[top.call(idx[t + 1])] = a
+		up[top.call(idx[t + 2])] = a
+	for i in v.size():
+		up[i] = top.call(i)
+	return up
 
 
 static func _shown(n: Node, top: Node) -> bool:
@@ -254,9 +291,8 @@ func _machine_gun() -> void:
 	var there := func(n: String) -> Vector3: return at.global_transform.affine_inverse() * gun.global_transform * (points[n] as Vector3)
 	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
 		var place := at.global_transform.affine_inverse() * mi.global_transform
-		var own := gun.global_transform.affine_inverse() * mi.global_transform
 		for s in mi.mesh.get_surface_count():
-			_cut("lmg", mi.mesh, s, place, mi.mesh.surface_get_material(s), {"mag": place * own.affine_inverse() * LMG_BOX})
+			_cut("lmg", mi.mesh, s, place, mi.mesh.surface_get_material(s), {"mag": LMG_BOX}, true)
 	var on := Node3D.new()
 	at.add_child(on)
 	on.position = (there.call("ATTACH_SCOPE") as Vector3) + Vector3(0.0, Viewmodel.OPEN_RISE - Viewmodel.OPEN_SUNK - 0.008, 0.0)

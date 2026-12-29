@@ -1,7 +1,7 @@
 """Closes the player's hands on every weapon and thing he holds, after `sh unreal/Tools/export_weapons.sh`:
     python3 unreal/Tools/solve_grips.py [name ...]
 Tools/grips/grips.cpp does the pressing and closing; here is where each hand is asked to go. Writes
-Tools/weapon_grips.json (read by Tools/import_weapons.py): each hand's place on the weapon and its
+Tools/weapon_facts.json (read by Tools/import_weapons.py): each hand's place on the weapon and its
 fingers' turns. With names, only those are solved again.
 
 A weapon's space: its right +X, up +Y, its muzzle toward -Z, metres (as exported)."""
@@ -17,7 +17,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 EXPORT = os.path.join(REPO, "unreal", "Import", "Weapons")
 RULES = os.path.join(REPO, "unreal", "Source", "WorldOfWarriors", "Rules")
 TOOL = os.path.join(REPO, "unreal", "Saved", "grips")
-KEPT = os.path.join(HERE, "weapon_grips.json")
+KEPT = os.path.join(HERE, "weapon_facts.json")
 
 
 def unit(v):
@@ -110,13 +110,13 @@ ASKED = [
     under("lmg.fore", "lmg", 0.0111, -0.330),
     pistol_grip("shotgun", (-0.030, 0.156), (-0.130, 0.188), 0.0166, (-0.0470, 0.0890)),
     under("shotgun.fore", "shotgun", -0.0400, -0.175),
-    pistol_grip("m1911", (0.042, -0.010), (-0.053, 0.017), 0.0155, (0.0260, -0.0490), low=0.030, idle=(0.022, -0.026), idle_x=0.012),
+    pistol_grip("m1911", (0.042, -0.010), (-0.053, 0.017), 0.0155, (0.0260, -0.0490), low=0.050, idle=(0.022, -0.026), idle_x=0.012),
     ask("m1911.fore", "m1911", "L", [-0.034, -0.012, -0.012], [0.32, -0.42, -0.85], [0.97, 0.1, 0.25], thumbto=[0.1, 0.35, -0.93],
         **{"with": "m1911.grip"}),
     pistol_grip("mac10", (0.024, 0.003), (-0.050, 0.009), 0.0165, (0.0225, -0.0375), but=["mag"], idle=(0.024, -0.024)),
     ask("mac10.fore", "mac10", "L", [-0.036, -0.020, -0.006], [0.32, -0.42, -0.85], [0.97, 0.1, 0.25], thumbto=[0.1, 0.35, -0.93],
         **{"with": "mac10.grip"}),
-    pistol_grip("tec9", (0.046, -0.017), (-0.041, 0.012), 0.0145, (0.0400, -0.0665)),
+    pistol_grip("tec9", (0.046, -0.017), (-0.041, 0.012), 0.0145, (0.0400, -0.0665), low=0.056),
     ask("tec9.fore", "tec9", "L", [-0.018, -0.035, -0.118], [0.30, 0.12, -0.94], [0.95, 0.0, 0.3], thumbto=[0.2, 0.7, -0.6]),
 
     # The left hand on the magazine (the weapon round it left out: it is held as it comes and goes).
@@ -134,10 +134,10 @@ ASKED = [
     ask("mac10.seat", "mac10", "L", [0.000, -0.1680, -0.004], [0.42, 0.20, -0.88], [0.05, 0.97, 0.22], held=True, open=[18, 28, 18], loose=0.5),
     # On the cocking handle, the bolt or the slide.
     ask("carbine.handle", "carbine", "L", [-0.030, 0.098, 0.176], [0.62, -0.42, -0.66], [0.25, -0.72, 0.64], held=True, open=[42, 78, 45], loose=0.0, set=[0.2, -0.3, 0.0, 0.5, 0.3]),
-    ask("ak47.handle", "ak47", "L", [0.012, 0.176, -0.196], [0.80, -0.52, -0.30], [-0.35, -0.80, 0.48], held=True, open=[30, 72, 45], loose=0.0),
+    ask("ak47.handle", "ak47", "R", [0.058, 0.126, -0.206], [-0.30, 0.10, -0.95], [-0.80, -0.50, 0.25], held=True, open=[48, 62, 35], loose=0.0, set=[0.4, 0.2, 0.0, 0.35, 0.3]),
     ask("mp5.handle", "mp5", "L", [-0.062, 0.163, -0.268], [0.52, 0.10, -0.85], [0.82, -0.25, 0.50], held=True, open=[40, 80, 50], loose=0.0),
     ask("m14.handle", "m14", "L", [-0.075, 0.062, -0.176], [0.42, 0.05, -0.90], [0.88, -0.22, 0.42], held=True, open=[38, 80, 50], loose=0.0),
-    ask("lmg.handle", "lmg", "L", [0.020, 0.150, -0.130], [0.80, -0.52, -0.30], [-0.35, -0.80, 0.48], held=True, open=[30, 72, 45], loose=0.0),
+    ask("lmg.handle", "lmg", "R", [0.066, 0.102, -0.158], [-0.30, 0.10, -0.95], [-0.80, -0.50, 0.25], held=True, open=[48, 62, 35], loose=0.0, set=[0.4, 0.2, 0.0, 0.35, 0.3]),
     ask("tec9.handle", "tec9", "L", [-0.060, 0.122, -0.098], [0.45, 0.02, -0.89], [0.86, -0.25, 0.44], held=True, open=[38, 80, 50], loose=0.0),
     ask("mac10.handle", "mac10", "L", [-0.012, 0.142, 0.020], [0.70, -0.20, -0.69], [0.05, -0.95, 0.30], held=True, open=[42, 72, 45], loose=0.0),
     ask("m1911.handle", "m1911", "L", [-0.002, 0.0905, 0.004], [0.90, -0.10, -0.42], [0.0, -0.98, 0.18], open=[10, 25, 10], thumbto=[0.0, -0.6, 0.8]),
@@ -152,11 +152,13 @@ ASKED = [
     round_it("injector.hold", "injector", "R", (0.086, 0.0), (0.0, 0.0), 0.0145, 0.046, up=0.0),
     round_it("bottle.hold", "bottle", "R", (0.04, 0.0), (-0.04, 0.0), 0.0240, 0.050, up=0.0),
     # Closed on nothing: a fist, a hand at rest.
-    ask("fist.r", "frag", "R", [0.5, 0, 0], [0, 0, -1], [-1, 0, 0], held=True, open=[82, 98, 62], loose=0.0, thumb="rest", set=[0.15, 0.45, 0.2, 0.55, 0.75]),
-    ask("fist.l", "frag", "L", [0.5, 0, 0], [0, 0, -1], [1, 0, 0], held=True, open=[82, 98, 62], loose=0.0, thumb="rest", set=[0.15, 0.45, 0.2, 0.55, 0.75]),
+    ask("fist.r", "frag", "R", [0.5, 0, 0], [0, 0, -1], [-1, 0, 0], held=True, open=[82, 98, 62], loose=0.0, thumb="over"),
+    ask("fist.l", "frag", "L", [0.5, 0, 0], [0, 0, -1], [1, 0, 0], held=True, open=[82, 98, 62], loose=0.0, thumb="over"),
     ask("ease.r", "frag", "R", [0.5, 0, 0], [0, 0, -1], [-1, 0, 0], held=True, open=[22, 34, 20], loose=0.0, thumb="rest", spread=2.5),
     ask("ease.l", "frag", "L", [0.5, 0, 0], [0, 0, -1], [1, 0, 0], held=True, open=[22, 34, 20], loose=0.0, thumb="rest", spread=2.5),
 ]
+# What the game is told of each weapon besides (Wow::Arms::Book).
+FACTS = ("kind", "muzzle", "sight", "mag", "trigger", "eject", "parts")
 # The scoped rifle is held as the plain one.
 SAME = {"m14_scope": "m14"}
 
@@ -176,7 +178,7 @@ def solve(names):
     kept = {}
     if names and os.path.exists(KEPT):
         with open(KEPT, encoding="utf-8") as f:
-            kept = json.load(f)
+            kept = json.load(f)["grips"]
     with open(found, encoding="utf-8") as f:
         for line in f:
             p = line.split()
@@ -185,8 +187,15 @@ def solve(names):
     for gun, other in SAME.items():
         for name in [n for n in kept if n.split(".")[0] == other]:
             kept[gun + "." + name.split(".")[1]] = kept[name]
+    def short(v):
+        return round(v, 5) if isinstance(v, float) else [short(x) for x in v] if isinstance(v, list) else v
+    guns = {k: {n: short(v) for n, v in g.items() if n in FACTS or n.endswith("_box")} for k, g in said["guns"].items()}
+    bones = [{n: short(b[n]) for n in ("name", "parent", "at", "x", "y", "z")} for b in said["arms"]["bones"]]
+    lines = ['"guns": {\n%s\n}' % ",\n".join('"%s": %s' % (k, json.dumps(guns[k])) for k in sorted(guns)),
+             '"arms": {"bones": [\n%s\n]}' % ",\n".join(json.dumps(b) for b in bones),
+             '"grips": {\n%s\n}' % ",\n".join('"%s": %s' % (k, json.dumps(kept[k])) for k in sorted(kept))]
     with open(KEPT, "w", encoding="utf-8") as f:
-        f.write("{\n" + ",\n".join('"%s": %s' % (k, json.dumps(kept[k])) for k in sorted(kept)) + "\n}\n")
+        f.write("{\n" + ",\n".join(lines) + "\n}\n")
 
 
 if __name__ == "__main__":

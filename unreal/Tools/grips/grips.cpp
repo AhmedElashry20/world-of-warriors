@@ -551,6 +551,17 @@ Found Solve(const Hand& H, const Asked& A, const Field& F, uint64_t Seed)
 				Near += Sq(std::max(D, 0.0) / 0.01);
 			}
 			E += (bWrap ? 0.03 : 0.05) * Near;
+			if (A.Thumb == "over")
+			{
+				// Across the closed fingers, as a fist is made.
+				const auto At = [&](int Fi, int J) { return P.At[static_cast<size_t>(H.Joint[Fi][J])].P; };
+				const Vec3 Knuckles = (At(0, 1) + At(0, 2) + At(1, 1) + At(1, 2)) * 0.25 + A.Face.Normalized() * 0.013;
+				const Vec3 First = P.At[static_cast<size_t>(H.Joint[4][2])].P;
+				const Vec3 Tip = First + P.At[static_cast<size_t>(H.Joint[4][2])].R * Vec3{0, 0.022, 0};
+				E += 0.5 * Sq((Tip - Knuckles).Length() / 0.02);
+				const Vec3 Side = (At(0, 1) + At(0, 0)) * 0.5 + A.Face.Normalized() * 0.012;
+				E += 0.15 * Sq((First - Side).Length() / 0.02);
+			}
 			if (A.ThumbTo.Length() > 0.0)
 			{
 				const Vec3 Tip = P.At[static_cast<size_t>(H.Joint[4][2])].P + P.At[static_cast<size_t>(H.Joint[4][2])].R * Vec3{0, 0.02, 0} - P.At[static_cast<size_t>(H.Joint[4][0])].P;
@@ -561,7 +572,7 @@ Found Solve(const Hand& H, const Asked& A, const Field& F, uint64_t Seed)
 		Search(2600, [&](Shape& S, double Wide) {
 			for (int I = 0; I < 5; ++I)
 			{
-				S.Thumb[I] = Math::Clamp(S.Thumb[I] + G(Rng) * 0.35 * Wide, -Free[I] * 1.7, Free[I] * 1.7);
+				S.Thumb[I] = Math::Clamp(S.Thumb[I] + G(Rng) * 0.35 * Wide, -Free[I] * (A.Thumb == "over" ? 2.6 : 1.7), Free[I] * (A.Thumb == "over" ? 2.6 : 1.7));
 			}
 			S.Thumb[3] = Math::Clamp(S.Thumb[3], -0.35, 1.1);
 			S.Thumb[4] = Math::Clamp(S.Thumb[4], -0.35, 1.1);
