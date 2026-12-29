@@ -1,136 +1,335 @@
-// The body as others see it: its steps, its stance, where it looks and how it reloads.
+// The body as others see it: what he does is told to his Mover (Rules/WowBody.h) each frame, and the
+// clips it asks for are given to the mesh (WowBodyAnim.h). Then his death: a clip by the way the shot
+// went, then limp, with the bullet's push; the weapon let go.
 #include "Player/WowLookComponent.h"
 
 #include "Animation/AnimSequence.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/WowConvert.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/WowBodyAnim.h"
 #include "Player/WowCharacter.h"
-#include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
+#include "Player/WowMotionSet.h"
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowCombat.h"
 
 namespace
 {
-	// The body bends from here up for a look up or down and for a reload.
-	const FName UpperBody(TEXT("CC_Base_Waist"));
-	// The look the aim clips were made at (radians: export_soldier.gd's AIM).
-	constexpr float AimedAt = 1.f;
-	const TCHAR* const Ways[] = {TEXT("f"), TEXT("b"), TEXT("l"), TEXT("r")};
+	// The weapon stays up this long after the last shot or hit near by, seconds; shots are near within
+	// this far, cm.
+	constexpr double AlertFor = 6.0;
+	constexpr double AlertNear = 3500.0;
+	// The ground is felt for under the feet of those this near the eye, cm.
+	constexpr double FeltWithin = 4000.0;
+	// How long he falls by the clip before he is limp, seconds.
+	constexpr float FallTime = 0.42f;
+	constexpr float WaitForBlow = 0.07f;
+
+	// The clip of a name, and how it steps: from the motion set, or as near as the look set has it.
+	class FShelf : public Wow::Body::IClips
+	{
+	public:
+		FShelf(const UWowMotionSet* InMoves, const UWowLookSet* InSet) : Moves(InMoves), Set(InSet) {}
+
+		const UAnimSequence* Clip(const std::string& Name, Wow::Body::ClipFacts& Out) const
+		{
+			const FName Key(UTF8_TO_TCHAR(Name.c_str()));
+			if (Moves)
+			{
+				const FWowMotion* M = Moves->Clips.Find(Key);
+				if (!M || !M->Clip)
+				{
+					return nullptr;
+				}
+				Out = {M->Clip->GetPlayLength(), M->Pace, M->Cycles, M->At};
+				return M->Clip;
+			}
+			// (It has four ways, not eight, and no clips of bare hands.)
+			FString Word = Key.ToString().Replace(TEXT("bare_"), TEXT("rifle_"));
+			if (Word == TEXT("jump") || Word == TEXT("fall"))
+			{
+				Word = TEXT("rifle_air");
+			}
+			for (const TCHAR* End : {TEXT("_fl"), TEXT("_fr"), TEXT("_bl"), TEXT("_br")})
+			{
+				if (Word.EndsWith(End))
+				{
+					Word.LeftChopInline(1);
+				}
+			}
+			UAnimSequence* const* C = Set->BodyClips.Find(FName(*Word));
+			if (!C || !*C)
+			{
+				return nullptr;
+			}
+			const float* Pace = Set->Paces.Find(FName(*Word));
+			Out = {(*C)->GetPlayLength(), Pace ? *Pace : 0.0, 1.0, 0.0};
+			return *C;
+		}
+		virtual bool Find(const std::string& Name, Wow::Body::ClipFacts& Out) const override { return Clip(Name, Out) != nullptr; }
+
+	private:
+		const UWowMotionSet* Moves;
+		const UWowLookSet* Set;
+	};
+
+	// Knocked down he lies and crawls, his hands empty (AWowCharacter::IsKnocked, where there is one).
+	template <typename SoldierType>
+	bool IsDown(const SoldierType* S)
+	{
+		if constexpr (requires { S->IsKnocked(); })
+		{
+			return S->IsKnocked();
+		}
+		else
+		{
+			return false;
+		}
+	}
+}
+
+const UAnimSequence* UWowLookComponent::Motion(const FName& Name) const
+{
+	Wow::Body::ClipFacts F;
+	return FShelf(Moves, Set).Clip(TCHAR_TO_UTF8(*Name.ToString()), F);
+}
+
+void UWowLookComponent::Alert()
+{
+	AlertAt = GetWorld()->GetTimeSeconds();
+}
+
+void UWowLookComponent::HeardShot(FVector From, FVector To)
+{
+	// (One soldier's own weapon tells of each of its shots, a pellet at a time.)
+	++Shots;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->GetLook() && FMath::PointDistToSegmentSquared(It->GetActorLocation(), From, To) < FMath::Square(AlertNear))
+		{
+			It->GetLook()->Alert();
+		}
+	}
+}
+
+void UWowLookComponent::FeelGround(double (&Floor)[2], FVector (&Up)[2]) const
+{
+	const AWowCharacter* S = Soldier();
+	const FVector Feet = S->GetMesh()->GetComponentLocation();
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager || FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), Feet) > FMath::Square(FeltWithin))
+	{
+		return;
+	}
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowFeet), false, S);
+	for (int32 K = 0; K < 2; ++K)
+	{
+		const FVector Foot = WowConvert::ToUnreal(Frame->Mover.FootAt[K]);
+		const FVector At(Foot.X, Foot.Y, Feet.Z);
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, 45.0), At - FVector(0.0, 0.0, 45.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params)
+			&& !Hit.bStartPenetrating && Hit.ImpactNormal.Z > 0.6)
+		{
+			Floor[K] = (Hit.ImpactPoint.Z - Feet.Z) / 100.0;
+			Up[K] = Hit.ImpactNormal;
+		}
+	}
 }
 
 void UWowLookComponent::MoveBody(float DeltaTime)
 {
 	AWowCharacter* S = Soldier();
-	UWowLookAnim* Anim = Cast<UWowLookAnim>(S->GetMesh()->GetAnimInstance());
+	USkeletalMeshComponent* Mesh = S->GetMesh();
+	UWowBodyAnim* Anim = Cast<UWowBodyAnim>(Mesh->GetAnimInstance());
 	if (!Anim)
 	{
 		return;
 	}
-	const FVector Going = S->GetActorRotation().UnrotateVector(S->GetVelocity());
-	const float Speed = static_cast<float>(FVector2D(Going).Size()) / 100.f;
-	TMap<const UAnimSequence*, float> To;
-	const auto Add = [this, &To](const TCHAR* Name, float W)
+	const UWowWeaponComponent* W = S->GetWeapon();
+	const double Now = GetWorld()->GetTimeSeconds();
+	// The body stands on the capsule's foot, whatever its height now.
+	const FVector At(0.0, 0.0, -S->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	if (!At.Equals(Mesh->GetRelativeLocation(), 0.05) && S->GetLocalRole() != ROLE_SimulatedProxy)
 	{
-		if (const UAnimSequence* C = W > 0.f ? Clip(true, Name) : nullptr)
-		{
-			To.FindOrAdd(C) += W;
-		}
-	};
-	const auto PaceOf = [this](const TCHAR* Name)
-	{
-		const float* P = Set->Paces.Find(FName(*FString::Printf(TEXT("%s_%s"), *Hold.ToString(), Name)));
-		return P ? *P : 1.f;
-	};
-	const int32 Stance = S->Stance();
-	const bool bLying = Stance == Wow::Movement::Prone;
-	if (S->GetCharacterMovement()->IsFalling())
-	{
-		Add(TEXT("air"), 1.f);
+		Mesh->SetRelativeLocation(At);
 	}
-	else if (bLying || Stance == Wow::Movement::Crouch)
+	if (!At.Equals(S->GetBaseTranslationOffset(), 0.05))
 	{
-		const float Moving = FMath::Clamp(Speed / 0.4f, 0.f, 1.f);
-		Add(bLying ? TEXT("lie") : TEXT("crouch"), 1.f - Moving);
-		Add(bLying ? TEXT("crawl") : TEXT("sneak"), Moving);
-	}
-	else
-	{
-		// The way it goes, shared among ahead, back, left and right; and how fast, between the gaits
-		// whose own paces are either side (a run and a sprint only go ahead).
-		const FVector2D Dir = FVector2D(Going).GetSafeNormal();
-		float Way[4] = {FMath::Max(0.f, float(Dir.X)), FMath::Max(0.f, float(-Dir.X)), FMath::Max(0.f, float(-Dir.Y)), FMath::Max(0.f, float(Dir.Y))};
-		const float Sum = Way[0] + Way[1] + Way[2] + Way[3];
-		float Walk = 0.f, Jog = 0.f;
-		for (int32 K = 0; K < 4; ++K)
-		{
-			Way[K] = Sum > 0.f ? Way[K] / Sum : (K == 0 ? 1.f : 0.f);
-			Walk += Way[K] * PaceOf(*FString::Printf(TEXT("walk_%s"), Ways[K]));
-			Jog += Way[K] * PaceOf(*FString::Printf(TEXT("jog_%s"), Ways[K]));
-		}
-		const float Run = PaceOf(TEXT("run")), Fast = PaceOf(TEXT("sprint"));
-		const auto Between = [Speed](float A, float B) { return FMath::Clamp((Speed - A) / FMath::Max(B - A, 0.01f), 0.f, 1.f); };
-		const float A = Between(0.f, Walk), B = Between(Walk, Jog), C = Way[0] > 0.6f ? Between(Jog, Run) : 0.f, D = Way[0] > 0.6f ? Between(Run, Fast) : 0.f;
-		Add(TEXT("idle"), 1.f - A);
-		for (int32 K = 0; K < 4; ++K)
-		{
-			Add(*FString::Printf(TEXT("walk_%s"), Ways[K]), A * (1.f - B) * Way[K]);
-			Add(*FString::Printf(TEXT("jog_%s"), Ways[K]), B * (1.f - C) * Way[K]);
-		}
-		Add(TEXT("run"), C * (1.f - D));
-		Add(TEXT("sprint"), D);
-	}
-	Lead(BodyWeights, To, DeltaTime, 12.f);
-
-	// The steps go on as far as the feet carry it: the gaits in the mix share them, so they stay in time.
-	FWowPlay& Play = Anim->Play;
-	float Stride = 0.f, Stepping = 0.f;
-	Play = FWowPlay();
-	for (const TPair<const UAnimSequence*, float>& W : BodyWeights)
-	{
-		FWowClip& C = Play.Clips.AddDefaulted_GetRef();
-		C.Clip = W.Key;
-		C.Weight = W.Value;
-		const FName* Name = Set->BodyClips.FindKey(const_cast<UAnimSequence*>(W.Key));
-		const float* Pace = Name ? Set->Paces.Find(*Name) : nullptr;
-		if (Pace && *Pace > 0.f)
-		{
-			// (The run's clip is two whole cycles.)
-			const float Cycles = W.Key->GetPlayLength() > 1.3f && Name->ToString().EndsWith(TEXT("_run")) ? 2.f : 1.f;
-			C.Time = FMath::Fmod(Step, Cycles) / Cycles * W.Key->GetPlayLength();
-			Stride += W.Value * *Pace * W.Key->GetPlayLength() / Cycles;
-			Stepping += W.Value;
-		}
-		else
-		{
-			C.Time = FMath::Fmod(Clock, FMath::Max(0.01f, W.Key->GetPlayLength()));
-		}
-	}
-	if (Stepping > 0.01f)
-	{
-		Step = FMath::Fmod(Step + FMath::Min(DeltaTime * Speed / FMath::Max(Stride / Stepping, 0.2f), 0.2f), 2.f);
-	}
-
-	// The look up and down (others get it with the aim), and the reload, on the upper body.
-	const float Pitch = bLying ? 0.f : FMath::DegreesToRadians(FRotator::NormalizeAxis(S->GetBaseAimRotation().Pitch));
-	PitchSeen = FMath::FInterpTo(PitchSeen, Pitch, DeltaTime, 18.f);
-	Play.UpperFrom = UpperBody;
-	Play.Level = Clip(true, TEXT("idle"));
-	Play.Aimed = Clip(true, PitchSeen > 0.f ? TEXT("up") : TEXT("down"));
-	Play.AimBy = FMath::Min(FMath::Abs(PitchSeen) / AimedAt, 1.3f);
-	if (!bLying)
-	{
-		LayReload(Play, Clip(true, TEXT("reload")));
-	}
-	const float Half = S->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FVector Foot(bLying ? -85.f : 0.f, 0.f, -Half + (bLying ? 14.f : 0.f));
-	const FVector Was = S->GetMesh()->GetRelativeLocation();
-	const FVector At(FMath::FInterpTo(Was.X, Foot.X, DeltaTime, 10.f), 0.f, Foot.Z);
-	if (!At.Equals(Was, 0.05f))
-	{
-		S->GetMesh()->SetRelativeLocation(At);
 		// (What the movement smooths other machines' soldiers about.)
-		S->CacheInitialMeshOffset(At, S->GetMesh()->GetRelativeRotation());
+		S->CacheInitialMeshOffset(At, Mesh->GetRelativeRotation());
 	}
+
+	Wow::Body::Order O;
+	const FVector Feet = Mesh->GetComponentLocation();
+	O.Feet = WowConvert::ToRules(Feet);
+	O.Yaw = WowConvert::YawToRules(Mesh->GetComponentRotation().Yaw - 90.0);
+	O.Velocity = WowConvert::DirToRules(S->GetVelocity() / 100.0);
+	const bool bKnocked = IsDown(S);
+	O.Stance = bKnocked || S->IsAsleep() ? static_cast<int>(Wow::Movement::Prone) : S->Stance();
+	O.bGrounded = !S->GetCharacterMovement()->IsFalling();
+	// (Whether he sprints is told by his pace: his buttons are known on his own machine only.)
+	O.bSprinting = S->GetVelocity().Size2D() > (S->Rules().RunSpeed + 0.5) * 100.0;
+	O.Pitch = WowConvert::PitchToRules(S->GetBaseAimRotation().Pitch);
+	O.Lean = S->CurrentPose().Lean;
+	O.Kind = Wow::Body::HoldOf(TCHAR_TO_UTF8(*Hold.ToString()));
+	O.bHandsFree = S->HandsBusy();
+	if (W)
+	{
+		O.Ads = S->SeenAds();
+		if (const uint32 Own = W->GetLocalShots(); Own != SeenOwnShots)
+		{
+			SeenOwnShots = Own;
+			Alert();
+		}
+	}
+	O.Shots = Shots;
+	O.Reload = ReloadFor >= 0.f ? static_cast<double>(ReloadShare()) : -1.0;
+	if (O.Ads > 0.05 || ReloadFor >= 0.f)
+	{
+		Alert();
+	}
+	O.bThreat = Now - AlertAt < AlertFor;
+	O.bGone = !bSeenBefore || FVector::DistSquared(WasAt, Feet) > FMath::Square(300.0);
+	WasAt = Feet;
+	bSeenBefore = true;
+	FVector Up[2] = {FVector::UpVector, FVector::UpVector};
+	if (O.bGrounded && O.Stance != Wow::Movement::Prone)
+	{
+		FeelGround(O.Floor, Up);
+	}
+	for (int32 K = 0; K < 2; ++K)
+	{
+		O.FloorUp[K] = Wow::Math::RotateYaw(WowConvert::DirToRules(Up[K]), -O.Yaw);
+	}
+	const FShelf Shelf(Moves, Set);
+	Frame->Mover.Step(O, static_cast<double>(DeltaTime), Shelf);
+
+	Anim->Play = FWowPlay();
+	for (const Wow::Body::Played& P : Frame->Mover.Clips())
+	{
+		Wow::Body::ClipFacts F;
+		Anim->Play.Clips.Add({Shelf.Clip(P.Name, F), static_cast<float>(P.Time), static_cast<float>(P.Weight)});
+	}
+	Anim->Body = Frame;
+	Anim->bTurned = Moves && Moves->bTurned;
+	Anim->Fall = FWowClip();
+}
+
+void UWowLookComponent::Struck(const FVector& Where, const FVector& Direction, float Amount)
+{
+	const AWowCharacter* S = Soldier();
+	if (!S || !Frame)
+	{
+		return;
+	}
+	Alert();
+	BlowAt = Where;
+	BlowWay = Direction.GetSafeNormal();
+	BlowHard = FMath::Clamp(Amount / 35.f, 0.35f, 2.f);
+	BlowWhen = GetWorld()->GetTimeSeconds();
+	const USkeletalMeshComponent* Mesh = S->GetMesh();
+	const double Yaw = WowConvert::YawToRules(Mesh->GetComponentRotation().Yaw - 90.0);
+	const auto Own = [Yaw](const FVector& V) { return Wow::Math::RotateYaw(WowConvert::DirToRules(V), -Yaw); };
+	Frame->Mover.Hit({Own((Where - Mesh->GetComponentLocation()) / 100.0), Own(BlowWay), static_cast<double>(BlowHard)});
+}
+
+bool UWowLookComponent::FallDown()
+{
+	AWowCharacter* S = Soldier();
+	if (!bDressed || !Frame || !S || !S->GetMesh() || GetNetMode() == NM_DedicatedServer)
+	{
+		return false;
+	}
+	FallenFor = 0.f;
+	return true;
+}
+
+void UWowLookComponent::MoveFall(float DeltaTime)
+{
+	AWowCharacter* S = Soldier();
+	USkeletalMeshComponent* Mesh = S->GetMesh();
+	UWowBodyAnim* Anim = Cast<UWowBodyAnim>(Mesh->GetAnimInstance());
+	if (FallenFor < 0.f || bLimp || !Anim)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bBlow = Now - BlowWhen < 0.5;
+	if (!Falls)
+	{
+		// (The word of the last hit may come a moment after the word of the death.)
+		FallenFor += DeltaTime;
+		if (!bBlow && FallenFor < WaitForBlow)
+		{
+			return;
+		}
+		FVector Way = bBlow ? BlowWay : S->GetVelocity().GetSafeNormal2D();
+		Way = Way.IsNearlyZero() ? -S->GetActorForwardVector() : Way;
+		const FVector Own = S->GetActorRotation().UnrotateVector(Way);
+		// From the front he is thrown back, from behind forward, from a side to the other.
+		const TCHAR* Name = Own.X < -0.6 ? TEXT("die_f_%d") : Own.X > 0.6 ? TEXT("die_b_1") : Own.Y > 0.0 ? TEXT("die_l_1") : TEXT("die_r_1");
+		Falls = S->Stance() == Wow::Movement::Prone || !Moves ? nullptr : Motion(FName(*FString::Printf(TEXT("%s"), Own.X < -0.6 ? *FString::Printf(TEXT("die_f_%d"), 1 + GetUniqueID() % 3) : Name)));
+		DropWeapon(Way * 60.0 + S->GetVelocity());
+		FallenFor = 0.f;
+		if (!Falls)
+		{
+			FallenFor = FallTime;
+		}
+	}
+	FallenFor += DeltaTime;
+	if (Falls && FallenFor < FallTime)
+	{
+		Anim->Fall = {Falls, FMath::Min(FallenFor, Falls->GetPlayLength()), FMath::SmoothStep(0.f, 1.f, FallenFor / 0.16f)};
+		return;
+	}
+	// Limp: he goes on as he was going, the bullet's push where it struck.
+	bLimp = true;
+	Mesh->SetCollisionProfileName(TEXT("Ragdoll"));
+	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	Mesh->SetSimulatePhysics(true);
+	Mesh->SetAllPhysicsLinearVelocity(S->GetVelocity() * 0.6, true);
+	if (bBlow)
+	{
+		const FName Bone = Mesh->FindClosestBone(BlowAt, nullptr, 0.f, true);
+		Mesh->AddImpulseAtLocation(BlowWay * 2600.0 * BlowHard, BlowAt, Bone);
+		Mesh->AddImpulse(BlowWay * 55.0 * BlowHard, NAME_None, true);
+	}
+}
+
+void UWowLookComponent::DropWeapon(const FVector& Push)
+{
+	const UStaticMesh* Gun = BodyGun ? BodyGun->GetStaticMesh() : nullptr;
+	if (!Gun || Dropped || !BodyGun->IsVisible())
+	{
+		return;
+	}
+	// The weapons have no shape of their own to fall by: a box round one does it.
+	const FBoxSphereBounds Size = Gun->GetBounds();
+	const FTransform At = BodyGun->GetComponentTransform();
+	Dropped = NewObject<UBoxComponent>(GetOwner());
+	Dropped->SetBoxExtent(FVector::Max(Size.BoxExtent * At.GetScale3D() * 0.9, FVector(1.5)), false);
+	Dropped->SetWorldTransform(FTransform(At.GetRotation(), At.TransformPosition(Size.Origin)));
+	Dropped->SetCollisionProfileName(TEXT("Ragdoll"));
+	Dropped->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Dropped->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Dropped->SetCanEverAffectNavigation(false);
+	Dropped->SetHiddenInGame(true);
+	Dropped->RegisterComponent();
+	BodyGun->AttachToComponent(Dropped, FAttachmentTransformRules::KeepWorldTransform);
+	BodyMag->AttachToComponent(Dropped, FAttachmentTransformRules::KeepWorldTransform);
+	Dropped->SetHiddenInGame(false, true);
+	Dropped->SetSimulatePhysics(true);
+	Dropped->SetMassOverrideInKg(NAME_None, 3.6f);
+	Dropped->SetAngularDamping(1.2f);
+	Dropped->SetPhysicsLinearVelocity(Push + FVector(0.0, 0.0, 40.0));
+	Dropped->SetPhysicsAngularVelocityInDegrees(FVector(FMath::FRandRange(-90.0, 90.0), FMath::FRandRange(-90.0, 90.0), FMath::FRandRange(-60.0, 60.0)));
 }

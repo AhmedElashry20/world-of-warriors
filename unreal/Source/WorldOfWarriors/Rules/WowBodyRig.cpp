@@ -1,21 +1,22 @@
 // The skeleton as the body's code knows it, and what a hand finds on each weapon (WowBody.h).
 #include "WowBody.h"
 
+#include "WowBodySums.h"
+
 #include <algorithm>
 
 namespace Wow::Body
 {
 
+using namespace Sums;
+
 namespace
 {
-	int Of(const std::vector<std::string>& Names, const std::string& Name)
+	int IndexOf(const std::vector<std::string>& Names, const std::string& Name)
 	{
 		const auto It = std::find(Names.begin(), Names.end(), Name);
 		return It == Names.end() ? -1 : static_cast<int>(It - Names.begin());
 	}
-	size_t I(int Index) { return static_cast<size_t>(Index); }
-	// `V` with none of it along `N` (unit), made unit.
-	Vec3 Square(const Vec3& V, const Vec3& N) { return (V - N * V.Dot(N)).Normalized(); }
 }
 
 bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& Parents, const std::vector<Place>& InRest)
@@ -23,44 +24,44 @@ bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& P
 	*this = Rig();
 	Parent = Parents;
 	Rest = InRest;
-	Root = Of(Names, "RL_BoneRoot");
-	Hip = Of(Names, "CC_Base_Hip");
-	Pelvis = Of(Names, "CC_Base_Pelvis");
-	Spine[0] = Of(Names, "CC_Base_Waist");
-	Spine[1] = Of(Names, "CC_Base_Spine01");
-	Spine[2] = Of(Names, "CC_Base_Spine02");
-	Neck[0] = Of(Names, "CC_Base_NeckTwist01");
-	Neck[1] = Of(Names, "CC_Base_NeckTwist02");
-	Weapon = Of(Names, "weapon");
-	Mag = Of(Names, "mag");
+	Root = IndexOf(Names, "RL_BoneRoot");
+	Hip = IndexOf(Names, "CC_Base_Hip");
+	Pelvis = IndexOf(Names, "CC_Base_Pelvis");
+	Spine[0] = IndexOf(Names, "CC_Base_Waist");
+	Spine[1] = IndexOf(Names, "CC_Base_Spine01");
+	Spine[2] = IndexOf(Names, "CC_Base_Spine02");
+	Neck[0] = IndexOf(Names, "CC_Base_NeckTwist01");
+	Neck[1] = IndexOf(Names, "CC_Base_NeckTwist02");
+	Weapon = IndexOf(Names, "weapon");
+	Mag = IndexOf(Names, "mag");
 	static const char* const Fingers[5] = {"Thumb", "Index", "Mid", "Ring", "Pinky"};
 	bool bAll = Root >= 0 && Hip >= 0 && Spine[0] >= 0 && Spine[1] >= 0 && Spine[2] >= 0 && Neck[0] >= 0;
 	for (int S = 0; S < 2; ++S)
 	{
 		const std::string B = S == L ? "CC_Base_L_" : "CC_Base_R_";
-		Clavicle[S] = Of(Names, B + "Clavicle");
-		Arm[S] = Of(Names, B + "Upperarm");
-		Fore[S] = Of(Names, B + "Forearm");
-		Hand[S] = Of(Names, B + "Hand");
-		Thigh[S] = Of(Names, B + "Thigh");
-		Calf[S] = Of(Names, B + "Calf");
-		Foot[S] = Of(Names, B + "Foot");
-		Toe[S] = Of(Names, B + "ToeBase");
+		Clavicle[S] = IndexOf(Names, B + "Clavicle");
+		Arm[S] = IndexOf(Names, B + "Upperarm");
+		Fore[S] = IndexOf(Names, B + "Forearm");
+		Hand[S] = IndexOf(Names, B + "Hand");
+		Thigh[S] = IndexOf(Names, B + "Thigh");
+		Calf[S] = IndexOf(Names, B + "Calf");
+		Foot[S] = IndexOf(Names, B + "Foot");
+		Toe[S] = IndexOf(Names, B + "ToeBase");
 		bAll = bAll && Clavicle[S] >= 0 && Arm[S] >= 0 && Fore[S] >= 0 && Hand[S] >= 0 && Thigh[S] >= 0 && Calf[S] >= 0 && Foot[S] >= 0 && Toe[S] >= 0;
 		for (int K = 0; K < 2; ++K)
 		{
-			ArmTwist[S][K] = Of(Names, B + "UpperarmTwist0" + std::to_string(K + 1));
-			ForeTwist[S][K] = Of(Names, B + "ForearmTwist0" + std::to_string(K + 1));
+			ArmTwist[S][K] = IndexOf(Names, B + "UpperarmTwist0" + std::to_string(K + 1));
+			ForeTwist[S][K] = IndexOf(Names, B + "ForearmTwist0" + std::to_string(K + 1));
 		}
 		for (int F = 0; F < 5; ++F)
 		{
 			for (int K = 0; K < 3; ++K)
 			{
-				Finger[S][F][K] = Of(Names, B + Fingers[F] + std::to_string(K + 1));
+				Finger[S][F][K] = IndexOf(Names, B + Fingers[F] + std::to_string(K + 1));
 			}
 		}
 	}
-	const int HeadBone = Of(Names, "CC_Base_Head");
+	const int HeadBone = IndexOf(Names, "CC_Base_Head");
 	if (!bAll || HeadBone < 0)
 	{
 		return false;
@@ -78,7 +79,7 @@ bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& P
 	// However the model was laid, it is stood up here: its head up, its toes ahead (-Z).
 	const auto At = [this](int B) { return RestIn[I(B)].P; };
 	const Vec3 UpWas = (At(HeadBone) - At(Hip)).Normalized();
-	const Vec3 AheadWas = Square((At(Toe[L]) - At(Foot[L])) + (At(Toe[R]) - At(Foot[R])), UpWas);
+	const Vec3 AheadWas = Square((At(Toe[L]) - At(Foot[L])) + (At(Toe[R]) - At(Foot[R])), UpWas, Ahead);
 	const Quat Stand = Quat::Look(AheadWas, UpWas).Inverse();
 	double Low = 1e9;
 	for (Place& P : RestIn)
@@ -97,7 +98,6 @@ bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& P
 	}
 
 	const auto In = [this](int B, const Vec3& V) { return RestIn[I(B)].Q.Inverse().Turn(V); };
-	const Vec3 Ahead{0.0, 0.0, -1.0}, Top{0.0, 1.0, 0.0}, Right{1.0, 0.0, 0.0};
 	for (int S = 0; S < 2; ++S)
 	{
 		const Vec3 A = At(Arm[S]), F = At(Fore[S]), H = At(Hand[S]);
@@ -107,16 +107,16 @@ bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& P
 		ForeAlong[S] = In(Fore[S], (H - F).Normalized());
 		// An elbow bends its forearm ahead when the arm hangs: as the rest pose, a little bent, shows.
 		const Vec3 Bend = Quat::Cross((F - A).Normalized(), (H - F).Normalized());
-		const Vec3 Hinge = Bend.Length() > 0.05 ? Bend.Normalized() : Square(Top * (S == L ? -1.0 : 1.0), (F - A).Normalized());
+		const Vec3 Hinge = Bend.Length() > 0.05 ? Bend.Normalized() : Square(Top * (S == L ? -1.0 : 1.0), (F - A).Normalized(), Ahead);
 		ElbowHinge[S] = In(Arm[S], Hinge);
-		ForeHinge[S] = In(Fore[S], Square(Hinge, (H - F).Normalized()));
+		ForeHinge[S] = In(Fore[S], Square(Hinge, (H - F).Normalized(), Ahead));
 		const Vec3 T = At(Thigh[S]), C = At(Calf[S]), O = At(Foot[S]);
 		ThighLong[S] = (C - T).Length();
 		CalfLong[S] = (O - C).Length();
 		ThighAlong[S] = In(Thigh[S], (C - T).Normalized());
 		CalfAlong[S] = In(Calf[S], (O - C).Normalized());
-		KneeHinge[S] = In(Thigh[S], Square(-Right, (C - T).Normalized()));
-		CalfHinge[S] = In(Calf[S], Square(-Right, (O - C).Normalized()));
+		KneeHinge[S] = In(Thigh[S], Square(-ToRight, (C - T).Normalized(), Ahead));
+		CalfHinge[S] = In(Calf[S], Square(-ToRight, (O - C).Normalized(), Ahead));
 		// The foot flat and straight ahead: its rest turn, the toes' own outward turn taken off.
 		const Vec3 Toes = At(Toe[S]) - O;
 		const double Out = std::atan2(-Toes.X, -Toes.Z);
@@ -128,7 +128,7 @@ bool Rig::Learn(const std::vector<std::string>& Names, const std::vector<int>& P
 	FootLong = (At(Toe[L]) - At(Foot[L])).Length();
 	HeadAhead = In(HeadBone, Ahead);
 	HeadUp = In(HeadBone, Top);
-	const int Eyes[2] = {Of(Names, "CC_Base_L_Eye"), Of(Names, "CC_Base_R_Eye")};
+	const int Eyes[2] = {IndexOf(Names, "CC_Base_L_Eye"), IndexOf(Names, "CC_Base_R_Eye")};
 	const Vec3 Guess = At(HeadBone) + Vec3{0.032, 0.075, -0.085};
 	HeadEye = RestIn[I(HeadBone)].Inverse().At(Eyes[R] >= 0 ? At(Eyes[R]) : Guess);
 	Head = HeadBone;

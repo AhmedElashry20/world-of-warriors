@@ -85,6 +85,8 @@ public:
 	int32 Stance() const;
 	// Where the eyes are, in the world.
 	FVector EyeLocation() const;
+	// How far the sights are to the eye (0 .. 1), as any machine sees it.
+	float SeenAds() const;
 
 	// Lag compensation (server): where this character was at a past tick.
 	const Wow::PoseHistory& History() const { return PoseLog; }
@@ -140,6 +142,10 @@ protected:
 	// The stance, for the other machines (prone travels only in the owner's moves to the server).
 	UPROPERTY(Replicated)
 	uint8 RepStance = 0;
+
+	// The aimed weapon, for the other machines (0 .. 255: SeenAds).
+	UPROPERTY(Replicated)
+	uint8 RepAds = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;

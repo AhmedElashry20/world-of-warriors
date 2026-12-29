@@ -2,47 +2,17 @@
 // legs; then the weapon where it is held; then the head, the arms and the fingers to it.
 #include "WowBody.h"
 
+#include "WowBodySums.h"
+
 #include <algorithm>
 
 namespace Wow::Body
 {
 
+using namespace Sums;
+
 namespace
 {
-	constexpr double Pi = Math::Pi;
-	const Vec3 Top{0.0, 1.0, 0.0};
-	const Vec3 Ahead{0.0, 0.0, -1.0};
-	const Vec3 Right{1.0, 0.0, 0.0};
-	constexpr double Deg = Pi / 180.0;
-
-	size_t I(int Index) { return static_cast<size_t>(Index); }
-	double Smooth(double T)
-	{
-		const double C = Math::Clamp(T, 0.0, 1.0);
-		return C * C * (3.0 - 2.0 * C);
-	}
-	// `V` with none of it along `N` (unit), made unit; `Else` when nothing is left.
-	Vec3 Square(const Vec3& V, const Vec3& N, const Vec3& Else)
-	{
-		const Vec3 D = V - N * V.Dot(N);
-		return D.Length() > 1e-4 ? D.Normalized() : (Else - N * Else.Dot(N)).Normalized();
-	}
-	// The turn that takes one pair of directions to another (each pair unit and square to itself).
-	Quat Match(const Vec3& A, const Vec3& B, const Vec3& ToA, const Vec3& ToB)
-	{
-		return Quat::Of(ToA, ToB, Quat::Cross(ToA, ToB)) * Quat::Of(A, B, Quat::Cross(A, B)).Inverse();
-	}
-	// A turn given as its axis times its angle.
-	Quat Vector(const Vec3& V)
-	{
-		const double A = V.Length();
-		return A > 1e-6 ? Quat::About(V * (1.0 / A), Math::Clamp(A, 0.0, 0.9)) : Quat{};
-	}
-	Quat Yawed(double A) { return Quat::About(Top, A); }
-	Quat Pitched(double A) { return Quat::About(Right, A); }
-	// The right side down.
-	Quat Rolled(double A) { return Quat::About({0.0, 0.0, 1.0}, -A); }
-
 	constexpr double PalmThick = 0.021, FingerThick = 0.0085, FingerEnd = 0.021;  // of a gloved hand, metres
 }
 
@@ -163,7 +133,7 @@ struct Mover::Work
 	// The thumb's three bones, each along a direction given in the hand's space (X out of the palm).
 	void Thumb(int S, const Vec3& A, const Vec3& B, const Vec3& C)
 	{
-		const Vec3 Ways[3] = {A, B, C};
+		const Vec3 Along[3] = {A, B, C};
 		for (int K = 0; K < 3; ++K)
 		{
 			const int Bone = G.Finger[S][0][K];
@@ -172,23 +142,23 @@ struct Mover::Work
 				return;
 			}
 			Bend(Bone, {});
-			const Vec3 Wanted = Q(G.Hand[S]).Turn(Vec3{Ways[K].X * G.HandAcross[S].X, Ways[K].Y, Ways[K].Z}.Normalized());
+			const Vec3 Wanted = Q(G.Hand[S]).Turn(Vec3{Along[K].X * G.HandAcross[S].X, Along[K].Y, Along[K].Z}.Normalized());
 			const Vec3 Now_ = Q(Bone).Turn(Top);  // (a finger bone runs along its own Y)
 			Turn(Bone, Quat::Between(Now_, Wanted));
 		}
 	}
 	// The hand's place for its palm to close on a grip.
-	Place HandOn(int S, const Place& Held, const Grip& On, double Size) const
+	Place HandOn(int S, const Place& Weapon, const Grip& On, double Size) const
 	{
-		const Vec3 Bar = Held.Q.Turn(On.Bar).Normalized();
-		const Vec3 Palm = Square(Held.Q.Turn(On.Palm), Bar, Right);
+		const Vec3 Bar = Weapon.Q.Turn(On.Bar).Normalized();
+		const Vec3 Palm = Square(Weapon.Q.Turn(On.Palm), Bar, ToRight);
 		// X out of the palm; the fingers run square to the bar, but for the slant.
 		const Vec3 X = Palm * G.HandAcross[S].X;
-		const Vec3 Fingers = Quat::Cross(Bar, X);
-		const Vec3 Y = Fingers * std::cos(On.Slant) + Bar * std::sin(On.Slant);
+		const Vec3 Along = Quat::Cross(Bar, X);
+		const Vec3 Y = Along * std::cos(On.Slant) + Bar * std::sin(On.Slant);
 		const Quat Turn_ = Quat::Of(X, Y, Quat::Cross(X, Y));
 		const Vec3 InHand{(On.Thick * Size + PalmThick) * G.HandAcross[S].X, On.Along, 0.004};
-		return {Turn_, Held.At(On.At * Size) - Turn_.Turn(InHand)};
+		return {Turn_, Weapon.At(On.At * Size) - Turn_.Turn(InHand)};
 	}
 };
 
@@ -204,7 +174,7 @@ void Mover::Fit(const Rig& G)
 	{
 		const Grip& On = S == L ? Of.Left : Of.Right;
 		const Place Hand = W.HandOn(S, {}, On, Of.Size);
-		const Vec3 Bar = On.Bar.Normalized(), Palm = Square(On.Palm, Bar, Right), Over = Quat::Cross(Bar, Palm);
+		const Vec3 Bar = On.Bar.Normalized(), Palm = Square(On.Palm, Bar, ToRight), Over = Quat::Cross(Bar, Palm);
 		// How far a point is from the grip's skin: a bar with rounded edges.
 		const auto Off = [&](const Vec3& P)
 		{
@@ -295,7 +265,7 @@ Shape Mover::Kneel(const Rig& G) const
 	K.Knee[L] = Vec3{-0.30, 0.6, -0.8}.Normalized();
 	K.Knee[R] = Vec3{0.35, -0.9, -0.5}.Normalized();
 	K.Toe[L] = G.ToeRest[L];
-	K.Toe[R] = G.ToeRest[R] * Quat::About(Right, -58 * Deg);
+	K.Toe[R] = G.ToeRest[R] * Quat::About(ToRight, -58 * Deg);
 	return K;
 }
 
@@ -325,7 +295,7 @@ Shape Mover::AllFours(const Rig& G) const
 		const double Out = S == L ? -1.0 : 1.0;
 		A.Foot[S] = {Yawed(-12 * Deg * Out) * Pitched(-68 * Deg), {0.15 * Out, 0.17, S == L ? 0.70 : 0.60}};
 		A.Knee[S] = Vec3{0.2 * Out, -0.9, -0.45}.Normalized();
-		A.Toe[S] = G.ToeRest[S] * Quat::About(Right, -52 * Deg);
+		A.Toe[S] = G.ToeRest[S] * Quat::About(ToRight, -52 * Deg);
 	}
 	return A;
 }
@@ -377,7 +347,7 @@ Shape Mover::Crawl(const Rig& G) const
 		const double Drawn = 0.5 - Z / Far;  // 0: out behind, 1: drawn up
 		C.Foot[S] = {Quat::Look({0.55 * Out, -0.25, 0.80}, {0.35 * Out, -0.35, -0.85}), {(0.20 + 0.10 * Drawn) * Out, 0.085 + Lift, 0.735 + Z}};
 		C.Knee[S] = Vec3{(0.7 + 0.5 * Drawn) * Out, -0.50 + 0.1 * Drawn, -0.3}.Normalized();
-		C.Toe[S] = G.ToeRest[S] * Quat::About(Right, -14 * Deg);
+		C.Toe[S] = G.ToeRest[S] * Quat::About(ToRight, -14 * Deg);
 	}
 	return C;
 }
@@ -500,7 +470,7 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 	// ---- What bends him: his own start and stop, the look up and down, a lean, a hit
 	const double Stood = 1.0 - Smooth(Flat);
 	const Vec3 Into = Pull * (0.016 * Stood * (1.0 - Air));
-	const Quat Leant = Quat::About(Right, Into.Z) * Quat::About({0.0, 0.0, 1.0}, -Into.X);
+	const Quat Leant = Quat::About(ToRight, Into.Z) * Quat::About({0.0, 0.0, 1.0}, -Into.X);
 	Now_.Chest = Leant * Now_.Chest;
 	Now_.Hip.Q = Leant.Part(0.4) * Now_.Hip.Q;
 	const double Tip = PitchNow * (PitchNow > 0.0 ? 0.40 : 0.48) * Stood;
@@ -667,9 +637,9 @@ void Mover::Arms(Work& W, double HandDown)
 		Vec3 P = Gun_.P;
 		if (Held_.bShouldered)
 		{
-			const Vec3 Held = Gun_.At(Butt);
+			const Vec3 Stock = Gun_.At(Butt);
 			Q = Gun_.Q * Pitched(13 * Deg) * Rolled(24 * Deg);
-			P = Held + Chest.Turn({-0.01, -0.045, 0.0}) - Q.Turn(Butt);
+			P = Stock + Chest.Turn({-0.01, -0.045, 0.0}) - Q.Turn(Butt);
 		}
 		else
 		{
@@ -844,7 +814,7 @@ Place Mover::Loading(const Work& W, const Gun& Of, const Place& At, const Place&
 	if (Of.Kind == Hold::Shotgun)
 	{
 		// Shell after shell from the belt up into the gun, then the pump worked.
-		const Place Port = On(Of.Magazine + Vec3{0.0, -0.035, 0.0}, {0.0, 0.1, -1.0}, {0.35, 1.0, 0.0}, 0.012);
+		const Place Gate = On(Of.Magazine + Vec3{0.0, -0.035, 0.0}, {0.0, 0.1, -1.0}, {0.35, 1.0, 0.0}, 0.012);
 		constexpr int Shells = 4;
 		Way.push_back({0.0, Fore, 0.6});
 		for (int K = 0; K < Shells; ++K)
@@ -852,8 +822,8 @@ Place Mover::Loading(const Work& W, const Gun& Of, const Place& At, const Place&
 			const double A = 0.02 + 0.80 * K / Shells, B = 0.80 / Shells;
 			Way.push_back({A + 0.40 * B, Belt, 0.35});
 			Way.push_back({A + 0.50 * B, Belt, 0.1});
-			Way.push_back({A + 0.85 * B, {Port.Q, Port.P + At.Q.Turn({0.0, -0.05, 0.03})}, 0.2});
-			Way.push_back({A + B, Port, 0.3});
+			Way.push_back({A + 0.85 * B, {Gate.Q, Gate.P + At.Q.Turn({0.0, -0.05, 0.03})}, 0.2});
+			Way.push_back({A + B, Gate, 0.3});
 		}
 		const Place Back{Fore.Q, Fore.P + At.Q.Turn({0.0, 0.0, 0.085})};
 		Way.push_back({0.88, Fore, 0.3});

@@ -6,14 +6,18 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Templates/SharedPointer.h"
 
 #include "WowLookComponent.generated.h"
 
 class AWowCharacter;
 class UAnimSequence;
 class UMaterialInstanceDynamic;
+class UBoxComponent;
 class UStaticMeshComponent;
 class UWowLookSet;
+class UWowMotionSet;
+struct FWowBody;
 struct FWowPlay;
 
 UCLASS(ClassGroup = (Wow))
@@ -30,18 +34,32 @@ public:
 	// Whether the body has a mesh to be seen by.
 	bool IsDressed() const;
 
+	// The body was struck at `Where` by what was going along `Direction`, `Amount` of its health gone:
+	// it gives way there, and falls that way if it was the last. (AWowCharacter::OnWowHit where there is one.)
+	void Struck(const FVector& Where, const FVector& Direction, float Amount);
+	// The soldier has died: he falls, then lies limp, his weapon beside him. False: nothing here to do it.
+	bool FallDown();
+	// Something to be ready for (a shot near by, a hit): the weapon comes up and stays up a while.
+	void Alert();
+
 private:
 	AWowCharacter* Soldier() const;
 	void Dress();
 	void HoldWeapon(FName NewHold);
 	void ShowTeam(int32 Team);
 	void MoveBody(float DeltaTime);   // (WowLookBody.cpp)
+	void MoveFall(float DeltaTime);
+	void DropWeapon(const FVector& Push);
+	void FeelGround(double (&Floor)[2], FVector (&Up)[2]) const;
+	// A body clip by its name, from the motion set or the look set.
+	const UAnimSequence* Motion(const FName& Name) const;
+	UFUNCTION()
+	void HeardShot(FVector From, FVector To);
 	void MoveArms(float DeltaTime);   // (WowLookArms.cpp)
 	// The reload's clip at the share of the weapon's own time that has gone.
 	void LayReload(FWowPlay& Play, const UAnimSequence* Clip) const;
+	float ReloadShare() const;
 	const UAnimSequence* Clip(bool bBody, const TCHAR* Name) const;
-	// A clip's weight led toward `To`; every one not asked for this frame falls away.
-	void Lead(TMap<const UAnimSequence*, float>& Weights, const TMap<const UAnimSequence*, float>& To, float DeltaTime, float Rate) const;
 
 	UPROPERTY(Transient)
 	UWowLookSet* Set = nullptr;
@@ -60,14 +78,31 @@ private:
 	UPROPERTY(Transient)
 	UMaterialInstanceDynamic* RingLook = nullptr;
 
-	// (The clips are kept by Set.)
-	TMap<const UAnimSequence*, float> BodyWeights;
-	// Where in its steps the body is (whole cycles), and seconds for what does not step.
-	float Step = 0.f;
-	float Clock = 0.f;
+	UPROPERTY(Transient)
+	UWowMotionSet* Moves = nullptr;
+	// The weapon let go of: a box that falls, the weapon in it.
+	UPROPERTY(Transient)
+	UBoxComponent* Dropped = nullptr;
+
+	// (The clips are kept by Set and Moves.)
+	TSharedPtr<FWowBody> Frame;
+	uint32 Shots = 0;
+	uint32 SeenOwnShots = 0;
+	double AlertAt = -100.0;
+	FVector WasAt = FVector::ZeroVector;
+	bool bSeenBefore = false;
+	// The last blow: where and which way (the world's), how hard, when.
+	FVector BlowAt = FVector::ZeroVector;
+	FVector BlowWay = FVector::ZeroVector;
+	float BlowHard = 0.f;
+	double BlowWhen = -100.0;
+	// Since he died (-1: alive), and the clip he falls by.
+	float FallenFor = -1.f;
+	bool bLimp = false;
+	const UAnimSequence* Falls = nullptr;
+	float FallsFrom = 0.f;
 	float ReloadFor = -1.f;
 	float ReloadBy = 0.f;
-	float PitchSeen = 0.f;
 	float Sprint = 0.f;
 	FName Hold;
 	bool bDressed = false;

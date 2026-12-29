@@ -2,6 +2,7 @@
 // and the feet (WowBody.h). WowBodyPose.cpp sets the bones by it.
 #include "WowBody.h"
 
+#include "WowBodySums.h"
 #include "WowCombat.h"
 
 #include <algorithm>
@@ -9,17 +10,13 @@
 namespace Wow::Body
 {
 
+using namespace Sums;
+
 namespace
 {
-	constexpr double Pi = Math::Pi;
 	// Led toward `To` by the same share each moment, whatever the frame rate.
 	double Ease(double From, double To, double Dt, double Rate) { return To + (From - To) * std::exp(-Rate * Dt); }
 	Vec3 Ease(const Vec3& From, const Vec3& To, double Dt, double Rate) { return To + (From - To) * std::exp(-Rate * Dt); }
-	double Smooth(double T)
-	{
-		const double C = Math::Clamp(T, 0.0, 1.0);
-		return C * C * (3.0 - 2.0 * C);
-	}
 	double Near(double A) { return Math::Wrap(A, -Pi, Pi); }
 	const char* const Ways[8] = {"f", "fl", "l", "bl", "b", "br", "r", "fr"};
 }

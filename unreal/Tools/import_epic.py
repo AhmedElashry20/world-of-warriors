@@ -166,7 +166,8 @@ def main():
         made[name] = got[0].get_asset()
     say("%d clips of %d" % (len(made), len(CLIPS)))
     steps = {name: facts(a) for name, a in made.items()}
-    for a in list(made.values()) + [their_rig, our_rig, t]:
+    keep = listed(made, steps)
+    for a in list(made.values()) + [their_rig, our_rig, t, keep]:
         EAL.save_loaded_asset(a, False)
     if len(args) == 2 and args[0] == "dump":
         for name, a in made.items():
@@ -176,6 +177,26 @@ def main():
         with open(os.path.join(args[1], "facts.json"), "w") as f:
             json.dump(steps, f, indent=1, sort_keys=True)
         say("dumped")
+
+
+def listed(made, steps):
+    """The set the game reads (Player/WowMotionSet.h)."""
+    path = "/Game/Epic/WowMotionSet"
+    the_set = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
+    if not the_set:
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.WowMotionSet)
+        the_set = fresh("WowMotionSet", "/Game/Epic", unreal.WowMotionSet, factory)
+    clips = {}
+    for name, a in made.items():
+        m = unreal.WowMotion()
+        m.set_editor_property("clip", a)
+        m.set_editor_property("pace", steps[name]["pace"])
+        m.set_editor_property("cycles", float(steps[name]["cycles"]))
+        m.set_editor_property("at", steps[name]["at"])
+        clips[name] = m
+    the_set.set_editor_property("clips", clips)
+    return the_set
 
 
 def facts(clip):

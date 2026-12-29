@@ -13,6 +13,7 @@ class UAnimSequence;
 class UMaterialInterface;
 class USkeletalMesh;
 class UStaticMesh;
+class UWowMotionSet;
 
 UCLASS(BlueprintType)
 class WORLDOFWARRIORS_API UWowLookSet : public UPrimaryDataAsset
@@ -71,4 +72,9 @@ class WORLDOFWARRIORS_API UWowLookSettings : public UDeveloperSettings
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "Wow")
 	TSoftObjectPtr<UWowLookSet> LookSet;
+
+	// The body's motion, made on each machine by Tools/import_epic.py; where there is none, the look
+	// set's own clips are played.
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UWowMotionSet> MotionSet;
 };

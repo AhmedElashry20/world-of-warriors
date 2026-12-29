@@ -1,11 +1,13 @@
 #include "Player/WowBodyAnim.h"
 
+#include "Animation/AnimSequence.h"
+#include "Animation/AttributesRuntime.h"
 #include "Engine/SkeletalMesh.h"
 
 namespace
 {
-	using Wow::Body::Place;
-	using Wow::Body::Quat;
+	using Wow::Place;
+	using Wow::Quat;
 
 	// A bone's place in the mesh's own space, or in its parent's, and the rules' (metres, Y up, he looks
 	// along -Z as the mesh does along -Y): the same mirroring for every bone, so it can be done in place.
@@ -48,6 +50,7 @@ void FWowBodyProxy::PreUpdate(UAnimInstance* In, float DeltaSeconds)
 	FWowLookProxy::PreUpdate(In, DeltaSeconds);
 	const UWowBodyAnim* A = CastChecked<UWowBodyAnim>(In);
 	Body = A->Body;
+	Fall = A->Fall;
 	bTurned = A->bTurned;
 }
 
@@ -82,6 +85,27 @@ bool FWowBodyProxy::Evaluate(FPoseContext& Output)
 	}
 	Straighten(Pose[0]);
 	Body->Mover.Solve(Rig, Pose);
+	if (Fall.Clip && Fall.Weight > 0.f)
+	{
+		FCompactPose Falling;
+		Falling.SetBoneContainer(&Bones);
+		FBlendedCurve Curve;
+		Curve.InitFrom(Bones);
+		UE::Anim::FStackAttributeContainer None;
+		FAnimationPoseData Data(Falling, Curve, None);
+		Fall.Clip->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Fall.Time), false));
+		for (const FCompactPoseBoneIndex I : Falling.ForEachBoneIndex())
+		{
+			Place P = ToRules(Falling[I]);
+			if (I.GetInt() == 0 && bTurned)
+			{
+				// (Here its root's way goes with it: he staggers as he falls.)
+				P = Place{Quat{0.0, 1.0, 0.0, 0.0}, {}} * P;
+			}
+			Place& Own = Pose[static_cast<size_t>(Bones.MakeMeshPoseIndex(I).GetInt())];
+			Own = Own.Toward(P, Fall.Weight);
+		}
+	}
 	for (const FCompactPoseBoneIndex I : Output.Pose.ForEachBoneIndex())
 	{
 		const int32 B = Bones.MakeMeshPoseIndex(I).GetInt();

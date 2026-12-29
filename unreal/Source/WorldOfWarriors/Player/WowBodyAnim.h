@@ -30,6 +30,7 @@ struct FWowBodyProxy : public FWowLookProxy
 	virtual bool Evaluate(FPoseContext& Output) override;
 
 	TSharedPtr<FWowBody> Body;
+	FWowClip Fall;
 	bool bTurned = false;
 };
 
@@ -41,6 +42,8 @@ class UWowBodyAnim : public UWowLookAnim
 public:
 	// What sets the bones after the clips; null: the clips alone (dead, falling from the plane).
 	TSharedPtr<FWowBody> Body;
+	// A clip laid over the whole of him by its weight, after his bones are set: the way he falls.
+	FWowClip Fall;
 	// The clips look the other way than the body does (UWowMotionSet).
 	bool bTurned = false;
 
