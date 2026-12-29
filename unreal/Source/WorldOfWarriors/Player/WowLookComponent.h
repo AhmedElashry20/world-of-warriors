@@ -43,8 +43,6 @@ public:
 	bool FallDown();
 	// Something to be ready for (a shot near by, a hit): the weapon comes up and stays up a while.
 	void Alert();
-	// He stands at ease whatever happens near him (the menu's soldier).
-	bool bAtEase = false;
 
 private:
 	AWowCharacter* Soldier() const;

@@ -14,6 +14,7 @@
 #include "Player/WowChute.h"
 #include "Player/WowArmsComponent.h"
 #include "Player/WowGunSet.h"
+#include "Player/WowFaceComponent.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMotionSet.h"
@@ -146,6 +147,8 @@ void UWowLookComponent::Dress()
 	}
 	Body->SetOwnerNoSee(true);
 	Body->bCastHiddenShadow = true;
+	// (His own face under the helmet, where the heads have been made; the mask otherwise.)
+	UWowFaceComponent::PutOn(Body);
 	BodyGun = Piece(Body, WeaponBone);
 	BodyMag = Piece(Body, MagBone);
 	for (UStaticMeshComponent* G : {BodyGun, BodyMag})

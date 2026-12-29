@@ -1,5 +1,6 @@
 // World of Warriors: turns and places in space (standard C++ only), for what is drawn: the player's
-// arms and the weapon in them (WowArms) and the tool that closes the fingers on it (Tools/grips).
+// arms and the weapon in them (WowArms), the bodies' bones (WowPose) and the tool that closes the
+// fingers on the weapon (Tools/grips).
 // Axes as WowMath.h: X right, Y up, -Z ahead, metres.
 #pragma once
 
@@ -114,6 +115,28 @@ struct Quat
 		}
 		B *= Sign;
 		return Quat{X * A + To.X * B, Y * A + To.Y * B, Z * A + To.Z * B, W * A + To.W * B}.Unit();
+	}
+	// Only `T` of this turn.
+	Quat Part(double T) const { return Quat{}.Slerp(*this, T); }
+
+	// The same by the names the body's bones use (WowPose.h).
+	Quat Inverse() const { return Back(); }
+	Quat Normalized() const { return Unit(); }
+	Vec3 Turn(const Vec3& V) const { return *this * V; }
+	Quat Toward(const Quat& To, double T) const { return Slerp(To, T); }
+	static Vec3 Cross(const Vec3& A, const Vec3& B) { return Wow::Cross(A, B); }
+	static Quat Of(const Vec3& AX, const Vec3& AY, const Vec3& AZ) { return Axes(AX, AY, AZ); }
+	// Looks along `Ahead` (its own -Z), its top toward `Up`.
+	static Quat Look(const Vec3& Ahead, const Vec3& Up)
+	{
+		const Vec3 AZ = -Ahead.Normalized();
+		const Vec3 AX = Wow::Cross(Up, AZ).Normalized();
+		return Axes(AX, Wow::Cross(AZ, AX), AZ);
+	}
+	// Yaw about +Y (left positive), then pitch up, then roll (the right side down positive), radians.
+	static Quat Turned(double Yaw, double Pitch, double Roll = 0.0)
+	{
+		return About({0.0, 1.0, 0.0}, Yaw) * About({1.0, 0.0, 0.0}, Pitch) * About({0.0, 0.0, 1.0}, -Roll);
 	}
 	// The part of the turn that is about `Axis` (radians, -Pi .. Pi).
 	double TwistAbout(const Vec3& Axis) const
