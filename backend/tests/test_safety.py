@@ -4,6 +4,8 @@ names its test here or in test_front.py, test_identity.py, test_match.py, test_l
 from __future__ import annotations
 
 import json
+import pathlib
+import re
 import secrets
 
 import pytest
@@ -78,10 +80,12 @@ def test_a_flood_from_one_address_is_turned_away(app_url):
 
 def test_accounts_are_not_made_by_the_thousand(app_url, db_url):
     doors = Doors(PsqlDatabase, app_url, {**WIDE, "new_account": LIMITS["new_account"]})
+    first, _ = doors.device()
     codes = [doors.device()[1].status_code for _ in range(60)]
     assert codes.count(201) <= 41 and codes[-1] == 429
-    assert int(sql(db_url, "SELECT count(*) FROM players;")[0]) <= 41
-    # Whoever has an account there already still gets in.
+    assert int(sql(db_url, "SELECT count(*) FROM players;")[0]) <= 42
+    # Whoever has an account there already still gets in: a whole town may share one address.
+    assert doors.device(first)[1].status_code == 200
 
 
 def test_move_codes_are_not_guessed(app_url):
@@ -172,3 +176,13 @@ def test_the_keys_must_be_long():
     with pytest.raises(ValueError):
         Signer("k" * 40, "short")
     assert len(SERVICE) >= 32
+
+
+def test_the_example_has_every_setting_and_no_value():
+    """The repository is public: the example names what is needed and never holds any of it."""
+    root = pathlib.Path(__file__).resolve().parents[1]
+    code = "".join(f.read_text(encoding="utf-8") for d in ("app", "ops") for f in (root / d).glob("*.py"))
+    # (A stand-in for development, and what ops/local.py tells its own tools: neither is for a real server.)
+    used = set(re.findall(r"WOW_[A-Z_]+[A-Z]", code)) - {"WOW_LIVING_DEV", "WOW_LOCAL_DATABASE"}
+    named = dict(re.findall(r"^#?(WOW_[A-Z_]+)=(.*)$", (root / ".env.example").read_text(encoding="utf-8"), re.M))
+    assert set(named) == used and not any(named.values())

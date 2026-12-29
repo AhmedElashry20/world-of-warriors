@@ -49,7 +49,7 @@ LIMITS = {
     "address": (30.0, 300.0),     # every request
     "sign_in": (5.0, 60.0),       # by address
     "new_account": (0.05, 40.0),  # by address: 40 at once, then three a minute
-    "guess": (0.02, 10.0),        # by address: codes that were not right
+    "guess": (0.02, 10.0),        # by address: move codes tried: ten, then about one a minute
     "account": (4.0, 40.0),       # by account, every request
     "start": (0.2, 12.0),         # by account: searches, rooms, squads begun
     "copy": (0.002, 3.0),         # by account: the copy of everything
@@ -166,7 +166,7 @@ def create_front(db: Database, signer: Signer, matchmaker: Matchmaker, identitie
         raw, replace = body.get("code"), body.get("replace", False)
         if not isinstance(raw, str) or not isinstance(replace, bool):
             raise Bad("bad_request")
-        # Wrong codes are what is counted: ten characters are not guessed at a few a minute.
+        # Every try is counted, right or wrong: ten characters are not guessed at one a minute.
         hold("sign_in", request.state.ip)
         hold("guess", request.state.ip)
         code = re.sub(r"[\s-]", "", raw).upper()[:64]
