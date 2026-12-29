@@ -44,6 +44,7 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, PlaneVelocity);
 	DOREPLIFETIME(AWowGameState, PlaneStart);
 	DOREPLIFETIME(AWowGameState, PlaneDuration);
+	DOREPLIFETIME(AWowGameState, bZoneHeld);
 }
 
 double AWowGameState::ViewTick(double InterpSeconds) const

@@ -25,6 +25,8 @@
 #include "Survival/WowAnimal.h"
 #include "World/WowLivingNpc.h"
 #include "World/WowPlayArea.h"
+#include "World/WowPlane.h"
+#include "WorldOfWarriors.h"
 
 namespace
 {
@@ -54,8 +56,21 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 	// Rounds end by the last team standing (or the circle); the limit is out of reach.
 	ScoreLimit = 1000;
 	TimeLimit = 1200.f;
+	// The boarding at most.
+	Warmup = static_cast<float>(BoardingTime);
 	// Each match its own air: now and then a sandstorm.
 	WeatherSeed = -1;
+}
+
+void AWowCombatOpGameMode::StripGuns(AWowCharacter* Soldier) const
+{
+	// Everyone starts with the pistol only; long guns are found.
+	UWowWeaponComponent* W = Soldier ? Soldier->GetWeapon() : nullptr;
+	if (Wow::Loadout* L = W ? W->GetLoadout() : nullptr)
+	{
+		L->StripPrimary();
+		W->Changed();
+	}
 }
 
 void AWowCombatOpGameMode::OnPlayStarted()
@@ -66,23 +81,18 @@ void AWowCombatOpGameMode::OnPlayStarted()
 		FightArea = Place->Box();
 	}
 	Zone = MakeUnique<Wow::ShrinkingZone>(WowConvert::AreaToRules<Wow::Rect>(FightArea), static_cast<uint64>(Match->Round) * 104729u + 7u);
-	// Everyone starts with the pistol only; long guns are found.
 	AWowCharacter* Any = nullptr;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
-		if (UWowWeaponComponent* W = It->GetWeapon())
+		if (It->IsAlive() && It->GetController())
 		{
-			if (Wow::Loadout* L = W->GetLoadout())
-			{
-				L->StripPrimary();
-				W->Changed();
-			}
+			StripGuns(*It);
+			Any = Any ? Any : *It;
 		}
-		Any = Any ? Any : *It;
 	}
 	if (bDropFromPlane && Any)
 	{
-		StartPlane(GroundHeight(GetWorld()));
+		StartPlane();
 	}
 	UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 	if (!Loot || !Any)
@@ -90,6 +100,7 @@ void AWowCombatOpGameMode::OnPlayStarted()
 		return;
 	}
 	Loot->Clear();
+	const uint64 Seed = static_cast<uint64>(Match->Round) * 7919u + 1u;
 	TArray<FVector> Spots;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -108,78 +119,250 @@ void AWowCombatOpGameMode::OnPlayStarted()
 			Spots.Swap(I, Deal.RandRange(0, I));
 		}
 	}
+	const bool bFound = Spots.IsEmpty();
+	if (bFound)
+	{
+		Spots = FindSpots(Seed);
+	}
 	TArray<FName> Guns = LootGuns;
 	if (Guns.IsEmpty() && Any->GetWeapon())
 	{
 		Guns = Any->GetWeapon()->GetRowNames();
 	}
-	Loot->FillSpots(Spots, static_cast<uint64>(Match->Round) * 7919u + 1u, Guns, Any);
+	Loot->FillSpots(Spots, Seed, Guns, Any);
+	UE_LOG(LogWow, Log, TEXT("operation: round %d, %d places of loot%s"), Match->Round, Spots.Num(), bFound ? TEXT(" (found)") : TEXT(""));
 }
 
-void AWowCombatOpGameMode::StartPlane(double GroundZ)
+TArray<FVector> AWowCombatOpGameMode::FindSpots(uint64 Seed) const
 {
-	AWowGameState* GS = GetGameState<AWowGameState>();
-	if (!GS)
+	TArray<FVector> Out;
+	UWorld* World = GetWorld();
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	if (!Nav)
 	{
-		return;
+		return Out;
 	}
-	const uint64 Seed = static_cast<uint64>(Match->Round) * 15485863u + 3u;
-	const Wow::Drop::Flight F = Wow::Drop::Flight::For(WowConvert::AreaToRules<Wow::Rect>(FightArea), GroundZ / 100.0, Seed);
-	GS->PlaneFrom = WowConvert::ToUnreal(F.From);
-	GS->PlaneVelocity = WowConvert::DirToUnreal(F.Velocity) * 100.0;
-	GS->PlaneStart = GS->GetServerWorldTimeSeconds();
-	GS->PlaneDuration = static_cast<float>(F.Duration);
-	BotJump.Empty();
-	const FVector Across = FVector::CrossProduct(GS->PlaneVelocity.GetSafeNormal(), FVector::UpVector);
-	int32 Seat = 0;
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	Wow::Math::Random R(Wow::Math::Mix(Seed));
+	const FVector2D Size = FightArea.GetSize();
+	const int32 Want = FMath::Clamp(FMath::RoundToInt(Size.X * Size.Y / 10000.0 / FMath::Max(LootSpread, 50.f)), 60, Wow::Loot::LootMax);
+	const FCollisionObjectQueryParams Ground(FCollisionObjectQueryParams::AllStaticObjects);
+	for (int32 Try = 0; Try < Want * 12 && Out.Num() < Want; ++Try)
 	{
-		AWowCharacter* C = *It;
-		UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement());
-		if (!C->IsAlive() || !Move)
+		const FVector2D Flat(R.Range(FightArea.Min.X, FightArea.Max.X), R.Range(FightArea.Min.Y, FightArea.Max.Y));
+		FNavLocation On;
+		if (!Nav->ProjectPointToNavigation(FVector(Flat, AreaGround + 100.0), On, FVector(600.0, 600.0, 1500.0)))
 		{
 			continue;
 		}
-		// Seated two by two along the cabin (the plane carries them through nothing: no overlap).
-		const FVector At = GS->PlaneFrom + Across * ((Seat % 2) * 120.0 - 60.0) - GS->PlaneVelocity.GetSafeNormal() * (Seat / 2) * 90.0;
-		Move->StartDrop(At, GS->PlaneVelocity);
-		++Seat;
-		if (!C->IsPlayerControlled())
+		FVector At = On.Location;
+		// Two in three by a wall: what people leave lies at the foot of a house.
+		if (Try % 3 != 0)
 		{
-			const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
-			BotJump.Add(C, Wow::Drop::BotJumpShare(Seed ^ static_cast<uint64>(PS ? PS->MatchId : Seat)));
+			double Nearest = 700.0;
+			FVector Beside = At;
+			for (int32 K = 0; K < 8; ++K)
+			{
+				const FVector Way = FRotator(0.0, 45.0 * K, 0.0).Vector();
+				FHitResult Hit;
+				if (World->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, 90.0), At + FVector(0.0, 0.0, 90.0) + Way * Nearest, Ground) && FMath::Abs(Hit.ImpactNormal.Z) < 0.3)
+				{
+					Nearest = FMath::Max(Hit.Distance, 1.0f);
+					Beside = At + Way * FMath::Max(0.0, Nearest - 75.0);
+				}
+			}
+			At = Beside;
+		}
+		// On the ground itself (the mesh floats a little over it), in the open air above.
+		FHitResult Floor;
+		if (!World->LineTraceSingleByObjectType(Floor, At + FVector(0.0, 0.0, 80.0), At - FVector(0.0, 0.0, 120.0), Ground) || Floor.ImpactNormal.Z < 0.8)
+		{
+			continue;
+		}
+		At = Floor.ImpactPoint;
+		if (!FightArea.IsInside(FVector2D(At)) || Out.ContainsByPredicate([&At](const FVector& O) { return FVector::DistSquared2D(O, At) < FMath::Square(350.0); }))
+		{
+			continue;
+		}
+		Out.Add(At);
+	}
+	return Out;
+}
+
+AWowPlane* AWowCombatOpGameMode::PlaneOfRound()
+{
+	const int32 Round = Match ? Match->Round : 1;
+	if (Plane.IsValid() && PlaneRound == Round)
+	{
+		return Plane.Get();
+	}
+	if (AWowPlane* Old = Plane.Get())
+	{
+		Old->Destroy();
+	}
+	PlaneRound = Round;
+	InFile = 0;
+	AboardFor = 0.0;
+	AreaGround = GroundHeight(GetWorld());
+	const uint64 Seed = static_cast<uint64>(Round) * 15485863u + 3u;
+	const Wow::Drop::Flight F = Wow::Drop::Flight::For(WowConvert::AreaToRules<Wow::Rect>(FightArea), AreaGround / 100.0, Seed);
+	// The strip lies out behind where the plane will come from, a little across its line.
+	const FVector Line = WowConvert::DirToUnreal(F.Velocity).GetSafeNormal2D();
+	const FVector2D Mid = FightArea.GetCenter();
+	const FVector Strip = FVector(Mid, AreaGround + StripHigh + Wow::Drop::Hold::Sill * 100.0) - Line * StripFar;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AWowPlane* New = GetWorld()->SpawnActor<AWowPlane>(AWowPlane::StaticClass(), Strip, FRotator::ZeroRotator, Params);
+	if (New)
+	{
+		New->Prepare(F, Strip, static_cast<float>(Line.Rotation().Yaw - 32.0 * F.Turn));
+	}
+	Plane = New;
+	return New;
+}
+
+void AWowCombatOpGameMode::RestartPlayer(AController* NewPlayer)
+{
+	Super::RestartPlayer(NewPlayer);
+	if (bDropFromPlane && Match && NewPlayer && NewPlayer->GetPawn())
+	{
+		Board(NewPlayer);
+	}
+}
+
+void AWowCombatOpGameMode::Board(AController* C)
+{
+	AWowCharacter* Soldier = C->GetPawn<AWowCharacter>();
+	UWowMovementComponent* Move = Soldier ? Cast<UWowMovementComponent>(Soldier->GetCharacterMovement()) : nullptr;
+	const bool bWarm = Match->CurrentPhase == Wow::TeamMatch::Phase::Warmup;
+	AWowPlane* On = bWarm ? PlaneOfRound() : Plane.Get();
+	if (!Move || !On || (!bWarm && On->Seconds() > 0.0))
+	{
+		return;
+	}
+	StripGuns(Soldier);
+	const FRotator Ahead(0.0, On->GetActorRotation().Yaw, 0.0);
+	Soldier->SetActorRotation(Ahead);
+	Move->StartDrop(On, bWarm ? Wow::Drop::Hold::Queue(InFile++) : Wow::Drop::Hold::Seat(On->SeatOf(Soldier)));
+	C->SetControlRotation(Ahead);
+	if (APlayerController* PC = Cast<APlayerController>(C))
+	{
+		PC->ClientSetRotation(Ahead, true);
+	}
+}
+
+void AWowCombatOpGameMode::StartPlane()
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	AWowPlane* On = PlaneOfRound();
+	if (!GS || !On)
+	{
+		return;
+	}
+	GS->PlaneStart = On->Roll();
+	GS->PlaneFrom = On->GetSortie().From;
+	GS->PlaneVelocity = On->GetSortie().Velocity;
+	GS->PlaneDuration = On->GetSortie().Duration;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		UWowMovementComponent* Move = Cast<UWowMovementComponent>(It->GetCharacterMovement());
+		if (!It->IsAlive() || !It->GetController() || !Move)
+		{
+			continue;
+		}
+		const bool bIn = Move->DropPhase() == Wow::Drop::Phase::Plane
+			&& On->ToHold(It->GetActorLocation()).Z < Wow::Drop::Hold::Hinge - 0.2;
+		if (!bIn)
+		{
+			Move->StartDrop(On, Wow::Drop::Hold::Seat(On->SeatOf(*It)));
 		}
 	}
+	UE_LOG(LogWow, Log, TEXT("operation: the plane rolls, over the area in %.1f s, across it in %.1f s"), Wow::Drop::RollTime + Wow::Drop::Approach, GS->PlaneDuration);
+}
+
+void AWowCombatOpGameMode::Tick(float DeltaSeconds)
+{
+	// The boarding ends as soon as all are in the hold and still for a moment.
+	if (bDropFromPlane && Match && Match->CurrentPhase == Wow::TeamMatch::Phase::Warmup && Plane.IsValid())
+	{
+		AboardFor = Plane->AllAboard() ? AboardFor + DeltaSeconds : 0.0;
+		if (AboardFor > 2.5)
+		{
+			Match->Clock = 0.0;
+		}
+	}
+	Super::Tick(DeltaSeconds);
 }
 
 void AWowCombatOpGameMode::TickPlane()
 {
 	AWowGameState* GS = GetGameState<AWowGameState>();
-	if (!GS || GS->PlaneDuration <= 0.f)
+	AWowPlane* On = Plane.Get();
+	if (!GS || !On || GS->PlaneDuration <= 0.f)
 	{
 		return;
 	}
-	const double Share = GS->PlaneShare();
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	const double Left = On->GetSortie().Duration - On->Seconds();
+	if (On->Seconds() > 0.0 && Left < 5.0)
 	{
-		AWowCharacter* C = *It;
-		UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement());
-		if (!Move || Move->DropPhase() != Wow::Drop::Phase::Plane)
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 		{
-			continue;
-		}
-		const double* Jump = BotJump.Find(C);
-		if (Share >= 1.0 || (Jump && Share >= *Jump))
-		{
-			Move->LeavePlane(GS->PlaneVelocity);
+			UWowMovementComponent* Move = Cast<UWowMovementComponent>(It->GetCharacterMovement());
+			if (Move && Move->DropPhase() == Wow::Drop::Phase::Plane)
+			{
+				// The last of them run for it; at the area's edge it is out, wherever it stands.
+				if (Left <= 0.0)
+				{
+					Move->LeavePlane();
+				}
+				else
+				{
+					Move->RunOut();
+				}
+			}
 		}
 	}
 	// The plane flies off and is gone.
-	if (Share > 1.5)
+	if (On->Leg() == AWowPlane::ELeg::Gone)
 	{
 		GS->PlaneDuration = 0.f;
-		BotJump.Empty();
+		On->Destroy();
+		Plane = nullptr;
 	}
+}
+
+bool AWowCombatOpGameMode::BotGoal(const AController* Bot, FVector& Out) const
+{
+	const AWowCharacter* Body = Bot ? Bot->GetPawn<AWowCharacter>() : nullptr;
+	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!Zone || !Body || !PS || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing)
+	{
+		return false;
+	}
+	const Wow::Vec2 Here = WowConvert::GroundToRules(Body->GetActorLocation());
+	const UWowWeaponComponent* W = Body->GetWeapon();
+	const Wow::Loadout* L = W ? W->GetLoadout() : nullptr;
+	const UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
+	// (Out in the harm of the circle the circle comes first.)
+	if (L && Loot && L->PrimaryEmpty() && Zone->Contains(Here))
+	{
+		if (const AWowPickup* Gun = Loot->NearestGun(Body->GetActorLocation(), 12000.0))
+		{
+			Out = Gun->GetActorLocation();
+			return true;
+		}
+	}
+	// A place of its own in the circle to come, another every so often: they meet.
+	const int32 Turn = static_cast<int32>((GetWorld()->GetTimeSeconds() + 7.0 * (FMath::Abs(PS->MatchId) % 5)) / 26.0);
+	const double Reach = FMath::Max(Zone->NextRadius * 0.7, 6.0);
+	const Wow::Vec2 Spot = Wow::Objective::SpotIn(Zone->NextCentre, Reach, PS->MatchId * 31 + Turn);
+	Out = WowConvert::GroundToUnreal(Spot, Body->GetActorLocation().Z);
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation On;
+	if (Nav && Nav->ProjectPointToNavigation(FVector(Out.X, Out.Y, AreaGround + 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
+	{
+		Out = On.Location;
+	}
+	return true;
 }
 
 void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
@@ -201,8 +384,21 @@ void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
 	{
 		return;
 	}
-	Zone->Tick(DeltaSeconds);
 	TickPlane();
+	// The first wait runs from the last landing: nobody aboard, falling or under a canopy.
+	bool bInAir = false;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It && !bInAir; ++It)
+	{
+		bInAir = It->IsAlive() && It->GetController() && Wow::Drop::InAir(It->DropPhase());
+	}
+	if (AWowGameState* GS = GetGameState<AWowGameState>())
+	{
+		GS->bZoneHeld = bInAir;
+	}
+	if (!bInAir)
+	{
+		Zone->Tick(DeltaSeconds);
+	}
 	// Outside the circle hurts (armour does not help); who is left standing on each side.
 	// (Not aboard, falling or under a parachute: the circle counts from the ground, as PUBG's.)
 	int32 Alive[2] = {0, 0};

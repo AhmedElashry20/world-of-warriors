@@ -178,6 +178,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	float PlaneDuration = 0.f;
 
+	// The circle's first wait has not begun: somebody is still aboard, falling or under a canopy.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	bool bZoneHeld = false;
+
 	// 0 at the start of the path, 1 at the far edge of the area (more after); 0 with no plane.
 	double PlaneShare() const;
 	FVector PlanePosition() const;

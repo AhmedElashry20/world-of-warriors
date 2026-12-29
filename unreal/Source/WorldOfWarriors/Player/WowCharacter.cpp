@@ -11,6 +11,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/WowChute.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
@@ -48,6 +49,7 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	// The body stands on the capsule's foot and faces its front (its mesh looks along -Y).
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, 90.f, 0.f));
 	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
+	Chute = CreateDefaultSubobject<UWowChute>(TEXT("Chute"));
 }
 
 void AWowCharacter::BeginPlay()
@@ -94,6 +96,10 @@ int32 AWowCharacter::Stance() const
 
 FVector AWowCharacter::EyeLocation() const
 {
+	if (Chute && Chute->IsOutside())
+	{
+		return Chute->Eye();
+	}
 	return Camera ? Camera->GetComponentLocation() : GetActorLocation();
 }
 
@@ -156,7 +162,8 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	{
 		UnCrouch();
 	}
-	if (In.Has(Wow::Input::Jump) && !In.Has(Wow::Input::Crouch) && !In.Has(Wow::Input::Prone))
+	// (In the plane and falling, Use leaps and opens the parachute as Jump does.)
+	if ((In.Has(Wow::Input::Jump) && !In.Has(Wow::Input::Crouch) && !In.Has(Wow::Input::Prone)) || (bInAir && In.Has(Wow::Input::Use)))
 	{
 		Jump();
 	}
@@ -338,11 +345,6 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	{
 		return;
 	}
-	// Aboard the plane nobody is seen (as PUBG's).
-	if (USkeletalMeshComponent* Body = GetMesh())
-	{
-		Body->SetVisibility(DropPhase() != Wow::Drop::Phase::Plane);
-	}
 	// The side step of the lean, on every machine: the server's shots leave from this eye too.
 	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
 	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
@@ -385,6 +387,10 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
 	Camera->SetWorldRotation(View);
 	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
+	if (Chute)
+	{
+		Chute->View(Camera, DeltaSeconds);
+	}
 }
 
 void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll)

@@ -5,6 +5,8 @@
 // replays them (Unreal's server-authoritative movement with client prediction).
 // The combat operation's drop (the rules' Wow::Drop: the plane, the free fall, the parachute) is a
 // custom movement mode, predicted and replayed the same way; its sub-mode is the drop's phase.
+// Aboard, the body walks the plane's hold by the rules (Wow::Drop::Hold), based on the plane: its
+// place is sent in the plane's own space, however the plane banks.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -17,6 +19,7 @@
 #include "WowMovementComponent.generated.h"
 
 class APhysicsVolume;
+class AWowPlane;
 
 // A move as sent to the server, with the calendar time the owner made it at (the wind and the
 // weather in its going), so the server simulates the same air the owner predicted.
@@ -77,10 +80,16 @@ public:
 
 	// The drop's phase (Ground when not in it).
 	Wow::Drop::Phase DropPhase() const;
-	// Server: aboard the plane at `At`, carried at `PlaneVelocity` (cm/s) until Jump.
-	void StartDrop(const FVector& At, const FVector& PlaneVelocity);
-	// Server: out of the plane now (the far edge of the area; a bot's jump point).
-	void LeavePlane(const FVector& PlaneVelocity);
+	// Server: aboard `Plane` with the feet at `Local` (the rules' plane space).
+	void StartDrop(AWowPlane* Plane, const Wow::Vec3& Local);
+	// Server: up and out now (a bot's jump point, the far edge of the area near): runs down the hold.
+	void RunOut();
+	// Server: out of the plane now (the far edge of the area).
+	void LeavePlane();
+	// Running down the hold to the leap.
+	bool IsRunningOut() const { return MovementMode == MOVE_Custom && CustomMovementMode == RunningOut; }
+	// The plane under the feet (null: not aboard, or not known here yet).
+	AWowPlane* PlaneUnder() const;
 	// Metres down to whatever is under the feet (up to 2 km).
 	double HeightOverGround() const;
 
@@ -108,9 +117,11 @@ public:
 	// The look's pitch of the move being replayed on the owner after a correction (the saved
 	// move's; the live control rotation is the newest frame's).
 	float ReplayPitch = 0.f;
+	float ReplayYaw = 0.f;
 
 protected:
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
+	virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
 	virtual void MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel) override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
 
@@ -118,6 +129,12 @@ private:
 	// Jump as this move had it: latched before the engine clears the jump input (which it does
 	// before the physics runs), so the drop sees it on the owner, in replays and on the server.
 	bool bDropJump = false;
+	// Still the plane's phase, but running for the ramp: a sub-mode of its own, so the owner and the
+	// server cannot differ about it.
+	static constexpr uint8 RunningOut = 4;
+	void StepAboard(float DeltaTime);
+	// The plane as what it stands on: carried along by it, turned with it, told in its own space.
+	void HoldOn(AWowPlane* Plane);
 };
 
 class FSavedMove_Wow : public FSavedMove_Character

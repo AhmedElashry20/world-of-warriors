@@ -827,3 +827,10 @@ range.found_light,In the light again: you know where you are
 item.compass,Compass
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
 range.compass_found,A compass: at night you will not lose your way
+op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once"
+op.wait,Aboard: take-off when everybody is in
+op.stand_by,Stand by the ramp: jump on the green light
+op.fall,"Forward to dive, back to lie flat and fall slower"
+op.steer,Turn with left and right; back is the brake
+op.flare,Pull back now for a soft landing
+op.zone_held,The circle starts when everybody is on the ground

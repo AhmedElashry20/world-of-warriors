@@ -27,8 +27,12 @@ public:
 	bool PickUp(AWowCharacter* Soldier, bool bUse);
 	// Server: a fallen soldier leaves what was carried round where they fell.
 	void DropAll(AWowCharacter* Soldier);
-	// Server: fills up to Wow::Loot::LootMax of `Spots` with loot, the same for the same seed.
-	void FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom);
+	// Server: fills up to `Most` of `Spots` with loot, the same for the same seed.
+	void FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom, int32 Most = Wow::Loot::LootMax);
+	// Server: the nearest long gun lying within `Reach` cm of `From` (null: none).
+	const AWowPickup* NearestGun(const FVector& From, double Reach) const;
+	// Any machine: what USE would take now for a soldier standing at `Feet` (null: nothing in reach).
+	static const AWowPickup* AtFeet(const UWorld* World, const FVector& Feet);
 	// Server: everything on the ground goes (a new round).
 	void Clear();
 

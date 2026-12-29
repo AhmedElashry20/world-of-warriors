@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowChute.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
@@ -194,7 +195,9 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		// (Through a scope only what it shows is seen, if there is one to draw: the HUD's.)
 		const bool bScoped = Set->ScopeMaterial && S->GetWeapon() && S->GetWeapon()->IsScoped();
-		S->GetArms()->SetVisibility(bHands && !bScoped, true);
+		// (Nor while the view is still outside, coming down from the drop.)
+		const bool bOutside = S->GetChute() && S->GetChute()->IsOutside();
+		S->GetArms()->SetVisibility(bHands && !bScoped && !bOutside, true);
 	}
 	const bool bBodyGun = S->GetMesh()->IsVisible() && (bHands || !S->IsAlive());
 	BodyGun->SetVisibility(bBodyGun);
