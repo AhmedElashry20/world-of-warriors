@@ -70,6 +70,15 @@ struct SunAt
 };
 SunAt Sun(double Hour, double Dust, const Balance& B);
 
+// The times of day a match is offered in, by the names the Godot version gives them (morning, noon,
+// sunset, night, rain, night_rain): the hour, and whether it rains. False: no such name.
+struct TimeOfDay
+{
+	double Hour = 12.0;
+	bool bRain = false;
+};
+bool TimeNamed(const std::string& Name, const Balance& B, TimeOfDay& Out);
+
 // The whole sky's air together (dust and rain): the sight left, thirst's rate, the fog's density
 // (the thicker of the dust's and the rain's), the share of footsteps heard.
 double SightIn(const Sky& S, const Balance& B);

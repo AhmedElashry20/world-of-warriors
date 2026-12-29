@@ -669,3 +669,97 @@ void WowDust(inout FWowSurface S, float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, 
 	S.Color = lerp(S.Color, Loose, Deep);
 	S.Rough = lerp(S.Rough, 0.95, Deep);
 }
+
+// ---- A street lamp or a door's lantern (city_map.gd, _lamp_material): one picture two pixels wide,
+// the iron on the left and the glass on the right, which burns at night.
+FWowSurface WowLamp(float2 Uv, float3 Nt, float3 Flame, float Night)
+{
+	FWowSurface S = (FWowSurface)0;
+	float Glass = step(0.5, Uv.x);
+	S.Color = lerp(float3(0.045, 0.045, 0.043), float3(0.62, 0.6, 0.55), Glass);
+	S.Normal = Nt;
+	S.Rough = lerp(0.55, 0.25, Glass);
+	S.Metal = lerp(0.7, 0.0, Glass);
+	S.Spec = 0.5;
+	S.AO = 1.0;
+	S.Glow = Flame * Glass * Night;
+	return S;
+}
+
+// ---- The sky: the air's own light (the engine's atmosphere), the sun's disc by day, and on the
+// night's part the stars, the Milky Way and the moon (riyadh_night_sky.gdshader, night_sky.gd).
+float WowHash3(float3 P)
+{
+	P = frac(P * float3(0.1031, 0.1030, 0.0973));
+	P += dot(P, P.yxz + 33.33);
+	return frac((P.x + P.y) * P.z);
+}
+
+float WowCloud3(float3 P)
+{
+	float Sum = 0.0, Part = 0.5;
+	for (int K = 0; K < 5; ++K)
+	{
+		float3 I = floor(P), F = frac(P);
+		F = F * F * (3.0 - 2.0 * F);
+		float4 Low = float4(WowHash3(I), WowHash3(I + float3(1, 0, 0)), WowHash3(I + float3(0, 1, 0)), WowHash3(I + float3(1, 1, 0)));
+		float4 Top = float4(WowHash3(I + float3(0, 0, 1)), WowHash3(I + float3(1, 0, 1)), WowHash3(I + float3(0, 1, 1)), WowHash3(I + float3(1, 1, 1)));
+		float4 Z = lerp(Low, Top, F.z);
+		float2 Y = lerp(Z.xy, Z.zw, F.y);
+		Sum += lerp(Y.x, Y.y, F.x) * Part;
+		Part *= 0.5;
+		P = P * 2.03 + 7.1;
+	}
+	return Sum;
+}
+
+// One sheet of stars: at most one a cell, `Share` of the cells, the bright ones few.
+float3 WowStarSheet(float3 D, float Cells, float Share, float Pixel)
+{
+	float3 P = D * Cells, Id = floor(P);
+	float Pick = WowHash3(Id + 3.1);
+	if (Pick > Share)
+	{
+		return 0.0;
+	}
+	float3 At = Id + 0.25 + 0.5 * float3(WowHash3(Id + 11.0), WowHash3(Id + 23.0), WowHash3(Id + 37.0));
+	// (The star is on the sphere: its cell's point drawn out to it.)
+	float Off = length(normalize(At) - D);
+	float Size = max(0.00055, Pixel * 0.62);
+	float Bright = pow(WowHash3(Id + 53.0), 14.0) * 5.0 + 0.07;
+	float Heat = WowHash3(Id + 71.0);
+	float3 Hue = Heat < 0.5 ? lerp(float3(0.62, 0.76, 1.0), 1.0, Heat * 2.0) : lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.78, 0.55), Heat * 2.0 - 1.0);
+	// (Its light kept as it shrinks under a pixel.)
+	return Hue * Bright * exp(-Off * Off / (Size * Size)) * saturate(0.00055 * 0.00055 / (Size * Size) * 3.0);
+}
+
+float3 WowSky(float3 D, float3 Air, float3 Disc, float3 Light, float Night, float Pixel)
+{
+	float3 Sky = Air + Disc * (1.0 - Night);
+	if (Night <= 0.001 || D.z < -0.02)
+	{
+		return Sky;
+	}
+	float High = smoothstep(0.02, 0.34, D.z);
+	float3 Stars = WowStarSheet(D, 38.0, 0.20, Pixel) + WowStarSheet(D.yzx, 91.0, 0.16, Pixel) * 0.4;
+	// The Milky Way, a leaning band with dark lanes in it.
+	float Off = dot(D, normalize(float3(0.52, -0.62, 0.58)));
+	float Band = exp(-Off * Off * 15.0);
+	float Dust = WowCloud3(D * 5.0 + 3.0);
+	float3 Way = lerp(float3(0.34, 0.40, 0.62), float3(0.66, 0.54, 0.46), saturate(Dust * 1.2)) * Band * pow(saturate(Dust * 1.5 - 0.22), 2.0);
+	Sky += (Stars * 0.42 + Way * 0.030) * High * Night;
+	// The city's own light in the dust low over the roofs.
+	float Low = 1.0 - smoothstep(0.0, 0.42, D.z);
+	Sky += float3(0.030, 0.019, 0.011) * Low * Low * Night;
+	// The moon: a disc with its seas, a little larger than life (1.3 degrees), and its glow.
+	float3 M = -normalize(Light);
+	float R = acos(clamp(dot(D, M), -1.0, 1.0));
+	float Disk = 1.0 - smoothstep(0.0113 - Pixel, 0.0113 + Pixel, R);
+	float3 Side = normalize(cross(float3(0, 0, 1), M)), Up = cross(M, Side);
+	float2 Q = float2(dot(D, Side), dot(D, Up)) / 0.0113;
+	float Seas = smoothstep(0.42, 0.62, WowCloud3(float3(Q * 1.7 + 4.0, 2.0)));
+	float Ball = sqrt(saturate(1.0 - dot(Q, Q)));
+	Sky += float3(1.0, 0.97, 0.88) * Disk * lerp(1.0, 0.55, Seas) * (0.65 + 0.35 * Ball) * 1.6 * Night;
+	Sky += float3(0.62, 0.74, 1.0) * (0.055 / (1.0 + R * R * 900.0) + 0.012 / (1.0 + R * R * 40.0)) * Night;
+	return Sky;
+}

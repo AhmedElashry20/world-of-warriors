@@ -76,7 +76,13 @@ public:
 			{
 				bReopened = true;
 				Before = World;
-				UGameplayStatics::OpenLevel(World, FName(*UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())));
+				// (With its options: ?game=, ?time=.)
+				FString Options;
+				for (const FString& Op : World->URL.Op)
+				{
+					Options += TEXT("?") + Op;
+				}
+				UGameplayStatics::OpenLevel(World, FName(*UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())), true, Options.RightChop(1));
 			}
 			return false;
 		}

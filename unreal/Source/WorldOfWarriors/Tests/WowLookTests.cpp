@@ -1,7 +1,7 @@
 // Pictures of the open map from chosen places at a chosen hour, with the frame rate at each: to judge
 // the look by, and to lay beside the Godot version's (docs/review). Tools/look.sh runs it:
 //   -WowViews="name,x,y,z,tx,ty,tz;..."  the eye and what it looks at, in the map's own metres
-//   -WowHour=16.5                        Life mode's hour (default: a match's light, the map's own)
+//   -WowHour=16.5                        the hour of the day (default: the map's own light)
 // The pictures are Saved/Screenshots/*/Look_<name>.png.
 
 #include "Misc/AutomationTest.h"
@@ -17,7 +17,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "Rules/WowLife.h"
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 
@@ -129,18 +128,11 @@ private:
 	static void SetHour(AWowGameState& GS)
 	{
 		float Hour = -1.f;
-		const Wow::Balance B;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("WowHour="), Hour) || Hour < 0.f)
 		{
 			return;
 		}
-		// Only Life mode's world has hours (a match keeps the map's own sun).
-		GS.bWorld = true;
-		// The first moment from now on whose hour is the one asked for.
-		for (int32 K = 0; K < 200000 && FMath::Abs(Wow::Life::HourAt(GS.CalendarNow(), B) - Hour) > 0.05; ++K)
-		{
-			GS.CalendarSeconds += 1.0;
-		}
+		GS.MatchHour = Hour;
 	}
 
 	FAutomationTestBase* Test = nullptr;

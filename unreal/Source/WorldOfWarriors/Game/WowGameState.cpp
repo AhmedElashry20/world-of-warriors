@@ -3,6 +3,7 @@
 #include "Audio/WowSoundSubsystem.h"
 #include "Fx/WowFxSubsystem.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowLife.h"
 
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
@@ -31,6 +32,7 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, StoryObjective);
 	DOREPLIFETIME(AWowGameState, StoryTarget);
 	DOREPLIFETIME(AWowGameState, CalendarSeconds);
+	DOREPLIFETIME(AWowGameState, MatchHour);
 	DOREPLIFETIME(AWowGameState, WeatherSeed);
 	DOREPLIFETIME(AWowGameState, WeatherForce);
 	DOREPLIFETIME(AWowGameState, HardpointCentre);
@@ -87,6 +89,11 @@ void AWowGameState::MulticastBlast_Implementation(FVector Where)
 double AWowGameState::CalendarNow() const
 {
 	return GetServerWorldTimeSeconds() + CalendarSeconds;
+}
+
+double AWowGameState::HourNow(const Wow::Balance& B) const
+{
+	return bWorld ? Wow::Life::HourAt(CalendarNow(), B) : static_cast<double>(MatchHour);
 }
 
 Wow::Weather::Sky AWowGameState::SkyAt(double T, const Wow::Balance& B) const

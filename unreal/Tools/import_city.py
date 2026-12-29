@@ -18,6 +18,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import import_desert  # noqa: E402
+import import_night  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 # Where in each district the match is: Riyadh's between Al-Masmak's walls and the Grand Mosque's square.
@@ -190,6 +191,7 @@ def main(name, opts):
         return
     say(said)
     light()
+    import_night.main(name)
     desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     side = PLAY

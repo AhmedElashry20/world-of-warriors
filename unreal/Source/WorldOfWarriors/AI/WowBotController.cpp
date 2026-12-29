@@ -200,10 +200,13 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const Wow::Weather::Sky Sky = AWowGameState::SkyIn(GetWorld(), Me->Rules());
 	Brain->SightScale = Wow::Weather::SightIn(Sky, Me->Rules());
 	Brain->HearScale = Wow::Weather::HearingIn(Sky, Me->Rules());
-	// Life mode's world has its hours (the sun follows them): at night it sees less.
-	if (const AWowGameState* Clock = GetWorld()->GetGameState<AWowGameState>(); Clock && Clock->bWorld)
+	// Where there is an hour (Life mode's world, a match with a time of its own): at night it sees less.
+	if (const AWowGameState* Clock = GetWorld()->GetGameState<AWowGameState>())
 	{
-		bNight = Wow::Needs::IsNight(Wow::Life::HourAt(Clock->CalendarNow(), Me->Rules()), Me->Rules());
+		if (const double Hour = Clock->HourNow(Me->Rules()); Hour >= 0.0)
+		{
+			bNight = Wow::Needs::IsNight(Hour, Me->Rules());
+		}
 	}
 	const Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->GetActorLocation()),
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,

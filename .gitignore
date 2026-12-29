@@ -51,3 +51,8 @@ unreal/Plugins/*/Intermediate/
 unreal/.vs/
 unreal/*.sln
 unreal/Import/
+# Made on each machine from what comes with the engine (Epic's animations, MetaHuman): not ours to publish.
+# unreal/Tools/import_epic.py and import_faces.py make them; the game runs without them, plainer.
+unreal/Content/Epic/
+unreal/Content/MetaHumans/
+unreal/Content/Characters/

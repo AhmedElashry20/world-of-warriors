@@ -50,6 +50,9 @@ public:
 	// (AWowGameState::WindNow); a world without the game state keeps the one set here.
 	void SetWind(const FVector& MetresPerSecond) { Wind = MetresPerSecond; }
 
+	// How far on the night is, 0 (day) to 1: the city's lamps burn by it.
+	float NightShare() const { return FMath::Max(0.f, ShownNight); }
+
 private:
 	void Puff(const Wow::Fx::Puff& Look, const FVector& At, const FVector& Direction);
 	void Light(const FVector& At, float Intensity, double Seconds);
@@ -59,9 +62,9 @@ private:
 	bool Ear(FVector& Out) const;
 	// The air each tick: the wind, and the map's height fog thickened by the dust (Wow::Weather).
 	void StepAir(float DeltaTime);
-	// Life mode: the map's sun (its first directional light) moved by the world's hour
+	// The map's sun (its first directional light) moved by the hour of the world or the match
 	// (Wow::Weather::Sun): day and night. The light must be Movable.
-	void StepSun(const class AWowGameState& GS, const Wow::Balance& B, double Dust);
+	void StepSun(double Hour, const Wow::Balance& B, double Dust);
 	// The rain round the camera (the set's Rain, its rate by the sky's rain) and the weather's
 	// parameters for the materials (the set's Weather: Wet, Rain, Dust).
 	void StepRain(float DeltaTime, const Wow::Weather::Sky& Sky);
@@ -105,10 +108,15 @@ private:
 	static constexpr float RainMostPerSec = 12000.f;  // streaks a second in the heaviest rain
 	TWeakObjectPtr<class ADirectionalLight> SunLight;
 	float SunIntensity = 0.f;
+	float SunWarmth = 5200.f;
+	static constexpr float MoonWarmth = 9000.f;  // K
 	double SunYaw = 0.0;
 	UPROPERTY(Transient)
 	UMaterialParameterCollection* City = nullptr;
 	float ShownNight = -1.f;
+	UPROPERTY(Transient)
+	class UPostProcessComponent* Eye = nullptr;
+	static constexpr float NightExposure = -0.15f;  // (by day the level's own: 0.3)
 	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
 	TArray<FHeardShot> Heard;  // one per shooter, the latest

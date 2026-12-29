@@ -2,6 +2,7 @@
 A few master materials (their code: Shaders/WowCity.ush), and one instance for each of the district's
 materials, with its own textures and numbers. Used by import_city.py, inside the editor."""
 
+import json
 import os
 
 import unreal
@@ -178,6 +179,29 @@ FLAT = "/Engine/EngineMaterials/DefaultNormal"
 WHITE = "/Engine/EngineResources/WhiteSquareTexture"
 
 
+def is_lamp(spec):
+    """The street lamps' and lanterns' material (city_map.gd _lamp_material): plain, with a glow of its own colour."""
+    glow = spec["params"].get("emission") or [0]
+    return spec["kind"] == "standard" and max(glow[:3]) > 0.5 and "made_0" in str(spec["textures"].get("albedo_tex")) and "metal_tex" in spec["textures"]
+
+
+def lamp():
+    g = Graph("M_CityLamp")
+    g.uv(slope=False)
+    g.colour("flame", (9.0, 5.4, 2.7, 1.0))
+    g.night()
+    return g.finish("FWowSurface S = WowLamp(Uv, float3(0, 0, 1), flame, Night);", tangent=True)
+
+
+def lamp_looks(name, repo):
+    """The lamps' material by itself, for a district already imported."""
+    export = os.path.join(repo, "unreal", "Import", "Cities", name)
+    with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
+        looks = json.load(f)["materials"]
+    made = {"M_CityLamp": lamp()}
+    return [instance(i, m, made, repo, export, "/Game/Cities/%s/Materials" % name) for i, m in enumerate(looks) if is_lamp(m)]
+
+
 def masters(pick):
     """`pick(kind, name)`: a district texture to stand in the master (every instance sets its own)."""
     flat, white = unreal.load_asset(FLAT), unreal.load_asset(WHITE)   # (the engine's own)
@@ -303,6 +327,8 @@ S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""", tangent=True)
     g.night()
     out["skyline"] = g.finish("FWowSurface S = WowSkyline(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, Night);")
 
+    out["M_CityLamp"] = lamp()
+
     g = Graph("M_CityLitWindow")
     g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
     g.vertex_colour()
@@ -411,6 +437,8 @@ def instance(index, spec, made, repo, export, folder):
         scalars = {"vertex_colour": 1.0, "roughness": 0.95}
     elif kind == "standard":
         clear = p["transparency"]
+        if is_lamp(spec):
+            return dressed(index, kind, folder, made["M_CityLamp"], {}, {}, {}, repo, export)
         if p["unlit"] > 0.5 and clear > 0:
             return None      # painted halos: the light itself does that here
         if p["triplanar"] > 0.5 and clear == 0:
@@ -436,6 +464,11 @@ def instance(index, spec, made, repo, export, folder):
             scalars["has_rough"] = 0.0
     else:
         return None
+    return dressed(index, kind, folder, parent, scalars, vectors, pictures, repo, export)
+
+
+def dressed(index, kind, folder, parent, scalars, vectors, pictures, repo, export):
+    """The instance itself, made or made again."""
     name = "MI_%02d_%s" % (index, kind)
     path = "%s/%s" % (folder, name)
     m = EAL.load_asset(path) if EAL.does_asset_exist(path) else TOOLS.create_asset(name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())

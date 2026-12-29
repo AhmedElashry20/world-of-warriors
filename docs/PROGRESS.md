@@ -14424,3 +14424,24 @@ Middle East, and truer dunes, mountains and stones. The Godot game and its files
 - A packaged build, two real clients, a person playing.
 
 Pictures: `docs/screens/2026-12-29_unreal/stage3b_*.png`.
+
+## 2026-12-29 (night) — Unreal: the night, its lamps, and a match's time of day
+
+**Completed**
+- **Lamps that light**: Al-Dirah's 1,618 street lamps and 1,670 door lanterns are where the Godot map hangs them, and
+  burn at night. Real lights (24 for the lamps, with shadows; 40 for the lanterns) stand at the ones nearest the eye and
+  move on with it (`AWowStreetLights`); their glass glows by the same clock (`M_CityLamp`). Colours are the Godot ones.
+- **The sky**: stars, the Milky Way, a moon with its seas where the night's light comes from, the city's glow low down
+  (`WowSky`, `Tools/import_night.py`); the eye opens further at night, and the moon's light is cooler than the sun's.
+- **A match has a time of day**: `?time=morning|noon|sunset|night|rain|night_rain`, the names the Godot version uses
+  (`Wow::Weather::TimeNamed`), sent to every client; bots see less at night, as in Life mode. The numbers are the rules' own.
+
+**Tried**
+- Rules tests: 255 tests, 22,510 checks, none failed. Pictures at 22:00, 23:30, 18:06 and in the map's own light.
+- A night match in Al-Dirah: 52.2 frames a second over 150 s at 1280x720, slowest 176.4 ms.
+- **That play test did not pass**: the bots walked 1,116 m and killed nobody in 150 s (by day too, in the next run:
+  987 m, none). They do not look for each other enough; it is the next batch's work.
+
+**Known**
+- A lamp cannot be shot out yet, and a quarter's power cannot be cut (the Godot version has both).
+- The soldier's stance came over wrong (his head bowed, the rifle against his chest): being redone.

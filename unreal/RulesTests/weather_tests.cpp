@@ -408,3 +408,21 @@ TEST(ballistics_scope_hold)
 	const Hold None = HoldFor(North, {10.0, 0.0}, std::nan(""), 1.0e-6, 900.0, 100.0);
 	Check(None.Range == 0.0 && None.ElevationMil == 0.0 && None.WindMil == 0.0, "no range: no reading");
 }
+
+TEST(weather_times_of_day)
+{
+	using namespace Wow::Weather;
+	const Balance B;
+	TimeOfDay T;
+	for (const char* Name : {"morning", "noon", "sunset", "night", "rain", "night_rain"})
+	{
+		Check(TimeNamed(Name, B, T), "a time the Godot version offers");
+		const bool bNight = std::string(Name).find("night") == 0;
+		Check(Wow::Needs::IsNight(T.Hour, B) == bNight, "the needs' night is the lamps' night");
+		Check(Sun(T.Hour, 0.0, B).bMoon == bNight, "the moon's light by night only");
+		Check(Sun(T.Hour, 0.0, B).Light > 0.0, "and never pitch dark");
+		Check(T.bRain == (std::string(Name).find("rain") != std::string::npos), "rain where it says so");
+	}
+	T.Hour = 3.0;
+	Check(!TimeNamed("", B, T) && !TimeNamed("dawn", B, T) && T.Hour == 3.0, "no such time: nothing changed");
+}

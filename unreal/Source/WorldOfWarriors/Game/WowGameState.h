@@ -114,6 +114,14 @@ public:
 	UPROPERTY(Replicated)
 	double CalendarSeconds = 0.0;
 
+	// The hour a match is played at (its ?time=; below 0: the map's own light, a clock of no hour).
+	// Life mode's world has its calendar's hour instead.
+	UPROPERTY(Replicated)
+	float MatchHour = -1.f;
+
+	// The hour of the day now (0 to 24), below 0 where the map keeps its own light.
+	double HourNow(const Wow::Balance& B) const;
+
 	// The weather's seed (Wow::Weather; 0: always clear). With the calendar it gives every machine
 	// the same sky and wind without sending them. WeatherForce >= 0 holds one kind (a development
 	// option: -WowWeather=storm).

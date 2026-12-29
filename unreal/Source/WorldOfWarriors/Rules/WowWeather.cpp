@@ -234,6 +234,34 @@ SunAt Sun(double Hour, double Dust, const Balance& B)
 	return S;
 }
 
+bool TimeNamed(const std::string& Name, const Balance& B, TimeOfDay& Out)
+{
+	TimeOfDay T;
+	if (Name == "morning")
+	{
+		T.Hour = B.NightEndHour + 1.6;
+	}
+	else if (Name == "noon" || Name == "rain")
+	{
+		T.Hour = (B.NightEndHour + B.NightStartHour) * 0.5;
+	}
+	else if (Name == "sunset")
+	{
+		T.Hour = B.NightStartHour - 0.5;
+	}
+	else if (Name == "night" || Name == "night_rain")
+	{
+		T.Hour = 22.0;
+	}
+	else
+	{
+		return false;
+	}
+	T.bRain = Name == "rain" || Name == "night_rain";
+	Out = T;
+	return true;
+}
+
 } // namespace Wow::Weather
 
 namespace Wow

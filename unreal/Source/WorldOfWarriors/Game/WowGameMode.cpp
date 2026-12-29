@@ -14,6 +14,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowLife.h"
+#include "Rules/WowWeather.h"
 #include "Survival/WowAnimal.h"
 #include "Rules/WowTraining.h"
 #include "TimerManager.h"
@@ -55,6 +56,17 @@ void AWowGameMode::InitGameState()
 		return;
 	}
 	GS->WeatherSeed = WeatherSeed >= 0 ? WeatherSeed : FMath::RandRange(1, MAX_int32 - 1);
+	// ?time=morning|noon|sunset|night|rain|night_rain: the light a match is played in.
+	Wow::Weather::TimeOfDay Time;
+	const FString Asked = UGameplayStatics::ParseOption(OptionsString, TEXT("time"));
+	if (!Asked.IsEmpty() && Wow::Weather::TimeNamed(TCHAR_TO_UTF8(*Asked.ToLower()), Wow::Balance(), Time))
+	{
+		GS->MatchHour = static_cast<float>(Time.Hour);
+		if (Time.bRain)
+		{
+			GS->WeatherForce = static_cast<int32>(Wow::Weather::Kind::Rain);
+		}
+	}
 #if !UE_BUILD_SHIPPING
 	// Development: -WowWeather=clear|dusty|storm|rain holds that weather, to see it without waiting.
 	FString Forced;

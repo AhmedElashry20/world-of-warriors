@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "Fx/WowFxSet.h"
@@ -157,10 +158,10 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	Shown.Rain = ShownRain;
 	Shown.Wet = ShownWet;
 	StepRain(DeltaTime, Shown);
-	if (const AWowGameState* GS = World->GetGameState<AWowGameState>(); GS && GS->bWorld)
+	if (const AWowGameState* GS = World->GetGameState<AWowGameState>(); GS && GS->HourNow(B) >= 0.0)
 	{
 		// Rain clouds dim the sun as dust does.
-		StepSun(*GS, B, FMath::Max(ShownDust, 0.8 * ShownRain));
+		StepSun(GS->HourNow(B), B, FMath::Max(ShownDust, 0.8 * ShownRain));
 	}
 	// The map's fog: found once (looked for again every few seconds while there is none).
 	if (!Fog.IsValid())
@@ -250,7 +251,7 @@ void UWowFxSubsystem::StepRain(float DeltaTime, const Wow::Weather::Sky& Sky)
 	R->SetVariableVec3(TEXT("Wind"), Wind * 100.0);
 }
 
-void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, double Dust)
+void UWowFxSubsystem::StepSun(double Hour, const Wow::Balance& B, double Dust)
 {
 	if (!SunLight.IsValid())
 	{
@@ -266,6 +267,7 @@ void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, do
 			{
 				SunLight = *It;
 				SunIntensity = It->GetLightComponent()->Intensity;
+				SunWarmth = It->GetLightComponent()->Temperature;
 				SunYaw = It->GetActorRotation().Yaw;
 				break;
 			}
@@ -275,7 +277,7 @@ void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, do
 			return;
 		}
 	}
-	const Wow::Weather::SunAt S = Wow::Weather::Sun(Wow::Life::HourAt(GS.CalendarNow(), B), Dust, B);
+	const Wow::Weather::SunAt S = Wow::Weather::Sun(Hour, Dust, B);
 	// The windows' lamps come on as the sun goes under.
 	const float Night = 1.f - FMath::SmoothStep(-5.f, 3.f, static_cast<float>(S.SunElevation));
 	if (FMath::Abs(Night - ShownNight) > 0.004f)
@@ -286,6 +288,23 @@ void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, do
 			UKismetMaterialLibrary::SetScalarParameterValue(this, City, TEXT("Night"), Night);
 		}
 		ShownNight = Night;
+		// (The moon's light looks blue beside the lamps'.)
+		SunLight->GetLightComponent()->SetTemperature(FMath::Lerp(SunWarmth, MoonWarmth, Night));
+		// The eye opens to the night, but a night still looks like one.
+		if (Host && !Eye)
+		{
+			Eye = NewObject<UPostProcessComponent>(Host);
+			Eye->SetupAttachment(Host->GetRootComponent());
+			Eye->bUnbound = true;
+			Eye->Priority = 1.f;
+			Eye->Settings.bOverride_AutoExposureBias = true;
+			Eye->Settings.AutoExposureBias = NightExposure;
+			Eye->RegisterComponent();
+		}
+		if (Eye)
+		{
+			Eye->BlendWeight = Night;
+		}
 	}
 	// A directional light shines along its forward vector: pitched down by the light's height (the
 	// sun's, or the moon's at night). Moved only when it has moved enough to see (a moved light
