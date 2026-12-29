@@ -138,26 +138,24 @@ On the first run, with the Python Editor Script Plugin on (it is listed in the p
 
 ## Effects
 
-Drawn from the rules' `Wow::Fx` (ported from the test bed's range_fx.gd, tested) by `UWowFxSubsystem` with four assets in `/Game/Fx/WowFxSet` (a `UWowFxSet`; `Config/DefaultGame.ini` points the game at it). They are to be made in the editor on the first run; until then nothing is drawn and the game runs.
+By the rules' `Wow::Fx` and `Wow::Weather` (tested), drawn by `UWowFxSubsystem` on each player's machine, never on a dedicated server. Everything they need is in `/Game/Fx`, made by script:
 
-| Asset | What | User parameters it must read (set per spawn) |
-|---|---|---|
-| `Puff` | Niagara system, one burst of soft camera-facing cards (impacts, dust, the blast's four layers, muzzle and blast flashes) | `Count` int, `Life` float s, `ColourFrom` / `ColourTo` linear colours over its life, `SpeedMin` / `SpeedMax` float cm/s, `Size` float cm, `Spread` float degrees around `Direction` vector, `Gravity` vector cm/s², `Additive` bool (sparks, fire), `Flat` float 0..1 (keep it near the ground) |
-| `Tracer` | Niagara system, a thin bright beam | `Tail`, `Head` of the Position type (world, updated every frame) |
-| `Hole` | deferred decal material | none (a 9 cm bullet hole; the 64 newest kept) |
-| `Scorch` | deferred decal material | none (3.2 m, fades over its last 15 s of 30) |
-| `Rain` | Niagara system, falling streaks in a box round the camera (about 20 m), simulated in **world space** (the component follows the eye every frame), the streaks colliding with the depth buffer (none under a roof) and a small splash where they land | `Rate` float streaks a second (0 .. 12000 by the sky's rain), `Wind` vector cm/s (the clock-made wind: the slant) |
-| `Weather` | Material Parameter Collection | scalars `Wet`, `Rain`, `Dust` (0 .. 1, set every frame from the sky). The ground and wall materials read `Wet`: darker albedo, lower roughness, puddles in their low parts (a height or a mask); dries as `Wet` falls |
+```
+python3 unreal/Tools/make_fx.py                 # pictures (smoke and fire simulated by Tools/fx/smoke_sim.cpp), shapes, sounds, into Import/Fx
+python3 unreal/Tools/make_surfaces.py riyadh    # what a district's walls are made of, square by square
+UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_fx.py" -AllowCommandletRendering
+UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_city.py riyadh materials" -AllowCommandletRendering   # the city's materials (they get wet)
+```
 
-Give `Puff` an Effect Type with distance and instance-count culling. Effects are spawned only near the camera (marks within 150 m, flash lights within 50 m), and puffs are pooled. The fog of the map's Exponential Height Fog thickens in dust and rain (`Wow::Weather::FogIn`) and the sun dims under rain clouds as in dust; test with `-WowWeather=rain` (or clear, dusty, storm).
+`Shaders/WowFx.ush` is the looks' code; `/Game/Fx/WowFxSet` (a `UWowFxSet`) names the materials, shapes and sounds. Without the set nothing is drawn and the game runs.
 
-What drives them:
-- **Shots:** the tracer at 420 m/s, a 2.2 m streak, starting 1.5 m out. Others' muzzle flash card, and a 60 ms light for everyone.
-- **Impacts:** a puff and sound by the surface struck (sand, concrete, metal sparks, blood) and a hole except in flesh.
-- **Dust:** steps and landings in the sand.
-- **A frag:** four layers, a flash, three lights and the scorch mark. A stun grenade: a bright light.
-- **Hit markers:** the shooter hears a body hit, a head hit or a kill.
-- **Handling sounds:** the magazine out and in, the bolt, a dry click, a weapon drawn, the pin, a shell in, the pump.
+- **Cards** (`Fx/WowFxCards`): smoke, dust, fire, sparks, chips and drops are flat pictures moved on the game thread and drawn by one component, sorted from back to front.
+- **Shots** (`WowFxShots.cpp`): the muzzle's flame and gas by the weapon in hand, a short light, the hot barrel's thread of smoke, spent cases that bounce and ring, a tracer every fourth round, and what the bullet strikes: dust, chips, sparks and a hole by the surface (sand, plaster, limestone, mud brick, asphalt, concrete, tile, metal, wood, glass, water, cloth). A flat hit may skip on. The muzzle is the weapon mesh's `Muzzle` socket if it has one, else the set's own point (`Tools/fx/muzzles.json`).
+- **Blood** (`WowFxBlood.cpp`): `UWowFxSubsystem::Hit(who, where, direction, amount, killed)`. Fine mist and drops out of the wound along the bullet's way and a little back (films made from thousands of simulated drops, `gush` in `Tools/make_fx.py`), drops that fall and stain, a spatter on a wall close behind, stains on the clothes, drips from a wounded man, a pool that spreads under a dead one and dries. The player's own hurt is seen at the view's edge it came from, with a moment's blur; near death the colour goes and the heart is heard. `wow.Blood 0` draws no blood (the view's edge stays, colourless); `wow.DeathFall 0` keeps the dead man's camera still.
+- **Grenades** (`WowFxBlast.cpp`): the frag's flash, fire, dust, stones, scorch and a column the wind takes; the smoke grenade's cloud is marched through at the rules' own radius, so what it hides is hidden from players and bots alike.
+- **Weather** (`WowFxWeather.cpp`): rain round the eye that stops at roofs (a map of their heights is traced as one walks), splashes, wet ground with pools and rings (`/Game/Fx/MPC_Weather`: `Wet`, `Rain`, `Dust`, `Wind`; read by `WowRained` in `Shaders/WowCity.ush`), clouds, lightning and its thunder after the sound's delay, and the storm: a dust wall that crosses the land at `Wow::Weather::FrontSpeed` by the match's clock alone, so every client sees it in the same place. Hold a sky with `-WowWeather=rain` (or clear, dusty, storm).
+
+Pictures of each, moment by moment: `sh Tools/fx.sh [map] ["frag,rain"]`.
 
 ## Life mode (`?game=life`)
 
@@ -243,7 +241,7 @@ among the map's places (`CityNear`: Tripoli is Libya's), a city's districts (`In
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
 - A plane model and a parachute canopy (the drop works without them: riders are hidden aboard; licensed models to come).
 - A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
-- The effect assets (the Niagara puff and tracer, the two decal materials: see Effects), the first-person weapon model and its animations, spent cases.
+- The first-person weapon model and its animations.
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
 - To check on the first run: that the editor imports the .ogg footsteps (`Tools/import_sounds.py` names any it cannot read). Tag the houses' roofs `Roof` so steps under them sound indoors.
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

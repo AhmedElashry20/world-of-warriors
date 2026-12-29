@@ -79,6 +79,15 @@ def night():
     return c
 
 
+def weather():
+    """How wet it is, how hard it rains (made by import_fx.py, set by UWowFxSubsystem::StepRain)."""
+    path = "/Game/Fx/MPC_Weather"
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    unreal.log_warning("[city] no %s: the rain will not wet the city (run import_fx.py first)" % path)
+    return None
+
+
 class Graph:
     """One master material: a Custom node that calls into WowCity.ush, its inputs, its outputs."""
 
@@ -145,6 +154,14 @@ class Graph:
         n = self.node(unreal.MaterialExpressionCollectionParameter, collection=night())
         n.set_editor_property("parameter_name", "Night")
         self.add("Night", n)
+
+    def weather(self):
+        c = weather()
+        for name in ("Wet", "Rain"):
+            n = self.node(unreal.MaterialExpressionCollectionParameter, collection=c) if c else self.node(unreal.MaterialExpressionConstant, r=0.0)
+            if c:
+                n.set_editor_property("parameter_name", name)
+            self.add(name, n)
 
     def finish(self, code, tangent=False, mask=False, metal=True, spec=True):
         c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
@@ -223,6 +240,31 @@ def made_before():
     return out if len(out) == len(MASTER_NAMES) else None
 
 
+def leaves_in_wind(g):
+    """Fronds bent by a storm's wind, the tips most (the game lets them move only then: UWowFxSubsystem::StepPalms)."""
+    c = weather()
+    if c is None:
+        return
+    wind = g.node(unreal.MaterialExpressionCollectionParameter, collection=c)
+    wind.set_editor_property("parameter_name", "Wind")
+    bend = MEL.create_material_expression(g.m, unreal.MaterialExpressionCustom, -300, 700)
+    parts = (("Mine", g.node(unreal.MaterialExpressionLocalPosition)), ("At", g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)),
+             ("Wind", wind), ("T", g.node(unreal.MaterialExpressionTime)))
+    ins = []
+    for n, _ in parts:
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", n)
+        ins.append(i)
+    bend.set_editor_property("inputs", ins)
+    bend.set_editor_property("output_type", F3)
+    bend.set_editor_property("include_file_paths", ["/Project/WowCity.ush"])
+    bend.set_editor_property("code", "return WowFrond(Mine, At, Wind.xy, T);")
+    for n, node in parts:
+        if not MEL.connect_material_expressions(node, "", bend, n):
+            unreal.log_error("[city] M_CityLeaf: %s not connected" % n)
+    MEL.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
+
+
 def masters(pick):
     """`pick(kind, name)`: a district texture to stand in the master (every instance sets its own)."""
     flat, white = unreal.load_asset(FLAT), unreal.load_asset(WHITE)   # (the engine's own)
@@ -238,10 +280,11 @@ def masters(pick):
     for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0), ("patch_shift", 0.0),
                  ("second_look", 0.8), ("wear_metres", 11.0)):
         g.scalar(n, v)
+    g.weather()
     g.colour("roof_tint")
     g.colour("brick_tint", (0.88, 0.88, 0.88, 1))
     out["building"] = g.finish("FWowSurface S = WowWall(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), albedo_tex, normal_tex, rough_tex, ao_tex, sand_tex, brick_tex, brick_normal_tex, wear_tex, "
-                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres);")
+                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres);\nWowRained(S, Nw, Wet, 1.0);")
 
     g = Graph("M_CityGround")
     g.world(normal=False, eye=True)
@@ -250,7 +293,11 @@ def masters(pick):
     g.colour("tint")
     for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0), ("pale", 0.0)):
         g.scalar(n, v)
-    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);")
+    g.weather()
+    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);\n"
+                             "float2 Pm = WowPoint(Pw).xz;\n"
+                             "float Low = Wet > 0.001 ? noise_tex.SampleLevel(WOW_WRAP, Pm / 11.0 + 0.23, 0).r * 0.72 + noise_tex.SampleLevel(WOW_WRAP, Pm / 2.7 + 0.61, 0).r * 0.28 : 0.0;\n"
+                             "WowRainedGround(S, Pw, Eye, Wet, Rain, View.GameTime, Low, 1.0 - saturate(desert + sand_amount * 0.6));")
 
     g = Graph("M_CityOpenings")
     g.world(eye=True)
@@ -261,8 +308,9 @@ def masters(pick):
                  ("shutter_tex", "colour"), ("shutter_rough", "mask"), ("shutter_ao", "mask"), ("details", "colour"), ("shop_rooms", "colour"), ("shop_depth", "mask")):
         g.picture(n, pick("openings", n), k)
     g.night()
+    g.weather()
     out["openings"] = g.finish("FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
-                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);")
+                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
 
     g = Graph("M_CityWares")
     g.world(eye=True)
@@ -312,7 +360,9 @@ S.Glow = S.Color * glow;
             through = MEL.create_material_expression(g.m, unreal.MaterialExpressionConstant3Vector, -300, 500)
             through.set_editor_property("constant", unreal.LinearColor(0.12, 0.17, 0.03, 1))
             MEL.connect_material_property(through, "", P.MP_SUBSURFACE_COLOR)
-        out[name] = g.finish(body + extra, tangent=True, mask=bool(extra))
+            leaves_in_wind(g)
+        g.weather()
+        out[name] = g.finish(body + "WowRained(S, float3(0, 0, 0.35), Wet, lerp(0.7, 0.2, max(metallic, S.Metal)));\n" + extra, tangent=True, mask=bool(extra))
 
     g = Graph("M_CityBox")
     g.world()
@@ -322,7 +372,8 @@ S.Glow = S.Color * glow;
     g.colour("tint")
     g.scalar("scale", 0.5)
     g.scalar("relief", 1.0)
-    out["M_CityBox"] = g.finish("FWowSurface S = WowBox(Pw, Pdx, Pdy, Nw, albedo_tex, normal_tex, rough_tex, tint, scale, relief);")
+    g.weather()
+    out["M_CityBox"] = g.finish("FWowSurface S = WowBox(Pw, Pdx, Pdy, Nw, albedo_tex, normal_tex, rough_tex, tint, scale, relief);\nWowRained(S, Nw, Wet, 0.8);")
 
     g = Graph("M_CityCar")
     g.uv()
@@ -332,16 +383,19 @@ S.Glow = S.Color * glow;
     g.add("Any", g.node(unreal.MaterialExpressionPerInstanceRandom))
     for n, k in (("diff", "colour"), ("mre", "mask"), ("nor", "normal")):
         g.picture(n, pick("own_car", n), k)
+    g.weather()
     out["own_car"] = g.finish("""FWowSurface S = (FWowSurface)0;
 float4 D = diff.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy);
 float3 M = mre.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rgb;
 float Film = saturate(pow(saturate(Nw.z), 2.0) * 0.35 * (0.3 + 1.1 * Any)) * Shade.x;
+Film *= 1.0 - Wet;   // (the rain washes the dust off)
 S.Color = lerp(D.rgb * lerp(1.0, WowLinear(Inst), D.a), float3(0.27, 0.196, 0.119), Film);
 S.Rough = lerp(M.g, 0.9, Film);
 S.Metal = M.b * (1.0 - Film);
 S.Spec = 0.5; S.AO = Shade.x;
 float2 B = nor.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rg * 2.0 - 1.0; B.y = -B.y;
-S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""", tangent=True)
+S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));
+WowRained(S, Nw, Wet, 0.0);""", tangent=True)
 
     g = Graph("M_CitySkyline")
     g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
@@ -368,7 +422,8 @@ S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""", tangent=True)
         g.picture(n, pick("haven", n), k)
     g.scalar("lit", 1.0)
     g.night()
-    out["haven"] = g.finish("FWowSurface S = WowHaven(Pw, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, door_tex, band_tex, noise_tex, lit, Night);")
+    g.weather()
+    out["haven"] = g.finish("FWowSurface S = WowHaven(Pw, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, door_tex, band_tex, noise_tex, lit, Night);\nWowRained(S, Nw, Wet, 0.8);")
 
     # The open ground's plants: four pictures on one sheet, which one in the instance's fourth number.
     g = Graph("M_CityPlant", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=0.45, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)

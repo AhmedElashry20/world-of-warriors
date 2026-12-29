@@ -1,7 +1,8 @@
-// Effects on a player's machine (never on a dedicated server), from the rules' Wow::Fx: tracers,
-// the muzzle flash (a card and a short light), what a bullet strikes (a puff and its sound by the
-// surface, a hole except in flesh), dust kicked up in the sand, a grenade's blast (four layers, a
-// flash, lights, a scorch mark that fades).
+// Effects on a player's machine (never on a dedicated server), by the rules' Wow::Fx: the muzzle's
+// flash, gas and spent cases, tracers, what a bullet strikes (dust, chips, sparks, a hole, by what the
+// wall is made of), blood, grenades, and the weather: rain, lightning, the dust storm's wall, the sun and
+// the night. In parts: WowFxShots.cpp, WowFxBlood.cpp, WowFxBlast.cpp, WowFxWeather.cpp; the cards they
+// all draw with are WowFxCards'.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -13,12 +14,22 @@
 
 #include "WowFxSubsystem.generated.h"
 
+class APlayerController;
 class AWowCharacter;
+class UAudioComponent;
 class UDecalComponent;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
-class UNiagaraComponent;
+class UMaterialParameterCollection;
 class UPointLightComponent;
+class UPostProcessComponent;
+class UStaticMeshComponent;
+class UTexture2D;
+class UWowFxCards;
 class UWowFxSet;
+class UWowFxSurfaces;
+struct FHitResult;
+struct FWowCard;
 
 UCLASS()
 class WORLDOFWARRIORS_API UWowFxSubsystem : public UTickableWorldSubsystem
@@ -28,12 +39,19 @@ class WORLDOFWARRIORS_API UWowFxSubsystem : public UTickableWorldSubsystem
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	// One tick's shots from `Shooter` (its muzzle `From`, each pellet's end; bit i of `Bodies`: pellet
-	// i struck a soldier, as the server says).
-	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, int32 Bodies = 0);
+	// One tick's shots from `Shooter` (its eye `From`, each pellet's end; bit i of `Bodies`: pellet
+	// i struck a body, as the server says), fired with `Data` (null: what he holds).
+	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, int32 Bodies = 0, const Wow::WeaponData* Data = nullptr);
+	// The bodies of a volley this machine drew already as its own prediction (the server's word on them
+	// comes after): their blood alone.
+	void Bodies(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, int32 Bits, const Wow::WeaponData* Data = nullptr);
+	// A soldier struck: where, the bullet's way, what it took off him (health points), whether it was his
+	// last. The same hit told twice (by the volley and by the soldier) is drawn once.
+	void Hit(const AWowCharacter* Who, const FVector& Where, const FVector& Direction, float Amount, bool bKilled);
 	// A grenade going off (Wow::Throwables kind).
 	void Burst(int32 Kind, const FVector& Where);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
@@ -52,38 +70,119 @@ public:
 
 	// How far on the night is, 0 (day) to 1: the city's lamps burn by it.
 	float NightShare() const { return FMath::Max(0.f, ShownNight); }
+	// How open the sky is over the eye (0 under a roof .. 1), while it rains.
+	float OpenSky() const { return EyeOpen; }
+
+	// ---- For the pictures' test (Tests/WowFxTests.cpp).
+	// Something struck of a given stuff, whatever is really there.
+	void Struck(Wow::Fx::Surface What, const FVector& At, const FVector& Normal, const FVector& Way, float Light = 0.7f);
+	UWowFxCards* GetCards() const { return Cards; }
+	// The storm's wall held this far off (metres), the next bolt now.
+	void HoldFront(double Metres) { HeldFront = Metres; }
+	void StrikeNow(double Bearing, double Distance);
+	// The way the wall runs over the ground (zero while there is none).
+	FVector2D FrontWay() const { return WallWay; }
 
 private:
-	void Puff(const Wow::Fx::Puff& Look, const FVector& At, const FVector& Direction);
-	void Light(const FVector& At, float Intensity, double Seconds);
-	void Impact(const FVector& From, const FVector& End, bool bBody, bool bSound);
-	UDecalComponent* Decal(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, double Depth, float LifeSpan,
-		float FadeDelay);
+	// ---- The whole (WowFxSubsystem.cpp)
 	bool Ear(FVector& Out) const;
+	AWowCharacter* Mine() const;
+	const Wow::Balance& Numbers() const;
+	FVector Around(const FVector& Way, double Degrees);
+	double Between(double A, double B) { return Rng.Range(A, B); }
+	// A short light: `Power` 1 a rifle's flash, warm unless told.
+	void Light(const FVector& At, float Power, double Seconds, double RangeM, const FLinearColor& Colour = FLinearColor(1.f, 0.62f, 0.3f));
+	void StepLights(float DeltaTime);
+	UDecalComponent* Decal(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, double Depth, const FLinearColor& Mark,
+		float LifeSpan, float FadeDelay, double Roll);
+	void PlayAt(const char* Key, const FVector& At, double Db);
+	UAudioComponent* Loop(UAudioComponent*& Slot, FName Sound, float Volume);
+	static void Keep(TArray<TWeakObjectPtr<UDecalComponent>>& Slots, Wow::Fx::Ring& Ring, UDecalComponent* New);
+
+	// ---- Shots (WowFxShots.cpp)
+	struct FMuzzle
+	{
+		FVector At = FVector::ZeroVector;
+		FVector Fore = FVector::ForwardVector;
+		FVector Right = FVector::RightVector;
+		FVector Up = FVector::UpVector;
+		bool bKnown = false;
+	};
+	FMuzzle MuzzleOf(const AWowCharacter* Shooter, const FVector& Eye, const FVector& Toward, FName Hold) const;
+	void Flash(const AWowCharacter* Shooter, const FMuzzle& From, const Wow::Fx::Muzzle& Look, bool bOwn, bool bQuiet);
+	void Impact(const FVector& From, const FVector& End, bool bSound);
+	void Marked(Wow::Fx::Surface What, const FVector& At, const FVector& Normal, const FVector& Way, float Pale, bool bSound, bool bHole);
+	Wow::Fx::Surface SurfaceAt(const FHitResult& Hit, float& Pale) const;
+	void Fly(const FVector& From, const FVector& To, double Speed, double Length, bool bRicochet);
+	void StepTracers(float DeltaTime);
+	void Eject(const FMuzzle& From, const Wow::Fx::Muzzle& Look, const FVector& Carried);
+	void StepCases(float DeltaTime);
+	void StepBarrels(float DeltaTime);
+
+	// ---- Blood (WowFxBlood.cpp)
+	bool Bleeds() const;
+	void Stain(const FVector& At, const FVector& Normal, const FVector& Flew, float Size);
+	void OnBodyOf(const AWowCharacter* Who, const FVector& Where, const FVector& Direction, float Amount, bool bEntry);
+	void StepWounded(float DeltaTime);
+	void StepMarks(float DeltaTime);
+	void StepView(float DeltaTime);
+	void Warm();
+
+	// ---- Grenades (WowFxBlast.cpp)
+	void Frag(const FVector& Where);
+	void StepClouds(float DeltaTime);
+
+	// ---- The weather (WowFxWeather.cpp)
 	// The air each tick: the wind, and the map's height fog thickened by the dust (Wow::Weather).
 	void StepAir(float DeltaTime);
 	// The map's sun (its first directional light) moved by the hour of the world or the match
 	// (Wow::Weather::Sun): day and night. The light must be Movable.
 	void StepSun(double Hour, const Wow::Balance& B, double Dust);
-	// The rain round the camera (the set's Rain, its rate by the sky's rain) and the weather's
-	// parameters for the materials (the set's Weather: Wet, Rain, Dust).
+	// Where the sun or the moon stands, the city's lamps, the eye that opens to the dark.
+	void StepNight(const Wow::Weather::SunAt& S);
 	void StepRain(float DeltaTime, const Wow::Weather::Sky& Sky);
+	void StepRoofs(const FVector& Eye);
+	void StepStorm(float DeltaTime, const Wow::Weather::Sky& Sky, const Wow::Balance& B);
+	void StepPalms(float DeltaTime);
+	void StepLightning(float DeltaTime, const Wow::Weather::Sky& Sky);
+	struct FBoltNow
+	{
+		double At = 0.0;      // the world's clock
+		double Bearing = 0.0;
+		double Distance = 0.0;
+		uint32 Seed = 0;
+		bool bHeard = false;
+		TArray<TPair<FVector, FVector>> Line;
+		TArray<float> Wide;
+	};
+	void Draw(FBoltNow& Bolt) const;
+	void StepClouded(const Wow::Weather::Sky& Sky);
+	float RoofAt(const FVector& At) const;
 
-	UPROPERTY()
+	UPROPERTY(Transient)
 	UWowFxSet* Set = nullptr;
-
-	// The actor holding the flash lights (components need an owner).
-	UPROPERTY()
+	UPROPERTY(Transient)
+	UWowFxSurfaces* Surfaces = nullptr;
+	// The actor holding what is drawn (components need an owner).
+	UPROPERTY(Transient)
 	AActor* Host = nullptr;
+	UPROPERTY(Transient)
+	UWowFxCards* Cards = nullptr;
 
-	UPROPERTY()
+	UPROPERTY(Transient)
 	TArray<UPointLightComponent*> Lights;
-	TArray<double> LightLeft;
+	struct FLightNow
+	{
+		double Left = 0.0;
+		double Whole = 1.0;
+		float Power = 0.f;
+	};
+	TArray<FLightNow> LightNow;
 
 	struct FTracerSlot
 	{
 		Wow::Fx::Tracer Rules;
-		TWeakObjectPtr<UNiagaraComponent> Beam;
+		bool bRicochet = false;
 	};
 	TArray<FTracerSlot> Tracers;
 
@@ -91,21 +190,151 @@ private:
 	Wow::Fx::Ring HoleRing{Wow::Fx::MaxHoles};
 	TArray<TWeakObjectPtr<UDecalComponent>> Scorches;
 	Wow::Fx::Ring ScorchRing{8};
+	TArray<TWeakObjectPtr<UDecalComponent>> Stains;
+	Wow::Fx::Ring StainRing{72};
+	TArray<TWeakObjectPtr<UDecalComponent>> Pools;
+	Wow::Fx::Ring PoolRing{12};
+	TArray<TWeakObjectPtr<UDecalComponent>> Clothes;
+	Wow::Fx::Ring ClothRing{40};
+
+	// Blood that still spreads and dries.
+	struct FMark
+	{
+		TWeakObjectPtr<UDecalComponent> On;
+		FLinearColor Look = FLinearColor::Black;
+		double Born = 0.0;
+		double Spreads = 0.0;   // seconds until it is all there (0: at once)
+		float Most = 1.f;
+		bool bPool = false;
+	};
+	TArray<FMark> Marks;
+	double MarksLeft = 0.0;
+
+	// What each soldier near does: his barrel's heat, his rounds, his blood.
+	struct FSoldierNow
+	{
+		int32 Rounds = 0;
+		double LastShot = -100.0;
+		float Heat = 0.f;
+		double WispLeft = 0.0;
+		double DripLeft = 1.0;
+		double LastHit = -100.0;
+		FVector LastHitAt = FVector::ZeroVector;
+		float Health = -1.f;
+		bool bDead = false;
+		double DeadFor = 0.0;
+		bool bPooled = false;
+	};
+	TMap<TWeakObjectPtr<const AWowCharacter>, FSoldierNow> Soldiers;
+
+	UPROPERTY(Transient)
+	TArray<UStaticMeshComponent*> CaseBodies;
+	struct FCase
+	{
+		FVector At = FVector::ZeroVector;
+		FVector Velocity = FVector::ZeroVector;
+		FQuat Turn = FQuat::Identity;
+		FVector Spin = FVector::ZeroVector;  // radians/s
+		double Delay = 0.0;
+		double Age = -1.0;                   // (less than none: free)
+		int32 Kind = 0;
+		int32 Bounces = 0;
+		bool bRests = false;
+		float Half = 0.4f;
+	};
+	TArray<FCase> Cases;
+	int32 CaseNext = 0;
+
+	struct FCloud
+	{
+		FVector At = FVector::ZeroVector;
+		double Born = 0.0;
+		FVector Drift = FVector::ZeroVector;
+		FVector Slid = FVector::ZeroVector;
+		float Seed = 0.f;
+	};
+	TArray<FCloud> Clouds;
+	UPROPERTY(Transient)
+	TArray<UStaticMeshComponent*> CloudBodies;
+	UPROPERTY(Transient)
+	TArray<UMaterialInstanceDynamic*> CloudLooks;
+	FVector LastBlast = FVector::ZeroVector;
+	double LastBlastAt = -100.0;
+
+	// What a hurt man sees.
+	Wow::Fx::Hurt HurtNow;
+	UPROPERTY(Transient)
+	UPostProcessComponent* ViewPost = nullptr;
+	UPROPERTY(Transient)
+	UMaterialInstanceDynamic* ViewLook = nullptr;
+	TWeakObjectPtr<const AWowCharacter> HurtWho;
+
 	// Beyond these (metres from the camera) shots leave no marks and flashes no light.
 	static constexpr double MarksWithin = 150.0;
-	static constexpr double LightsWithin = 50.0;
+	static constexpr double LightsWithin = 80.0;
 	FVector Wind = FVector::ZeroVector;
 	// The map's height fog and its own density (the clear air); looked for again now and then.
 	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 	float ClearFog = 0.f;
+	FLinearColor ClearFogColour = FLinearColor::Black;
+	FColor ClearFogWhite = FColor::White;
 	double FogLookLeft = 0.0;
 	double ShownDust = -1.0;  // (-1: none shown yet)
 	double ShownRain = -1.0;
 	double ShownWet = -1.0;
 	double ShownFog = -1.0;
-	TWeakObjectPtr<UNiagaraComponent> RainNow;
-	double RainRetryLeft = 0.0;
-	static constexpr float RainMostPerSec = 12000.f;  // streaks a second in the heaviest rain
+
+	UPROPERTY(Transient)
+	UStaticMeshComponent* RainBody = nullptr;
+	UPROPERTY(Transient)
+	UMaterialInstanceDynamic* RainLook = nullptr;
+	UPROPERTY(Transient)
+	UTexture2D* RoofMap = nullptr;
+	static constexpr int32 RoofCells = 96;
+	static constexpr double RoofCell = 50.0;  // cm
+	TArray<float> Roofs;                      // the height of the first thing under the sky
+	TArray<FIntPoint> RoofOf;                 // which square of the world each holds
+	int32 RoofNext = 0;
+	int32 RoofsUnknown = RoofCells * RoofCells;
+	FVector RainFallen = FVector::ZeroVector;
+	float EyeOpen = 1.f;
+	double SplashDue = 0.0;
+	UPROPERTY(Transient)
+	UAudioComponent* RainLoop = nullptr;
+	UPROPERTY(Transient)
+	UAudioComponent* DripLoop = nullptr;
+	UPROPERTY(Transient)
+	UAudioComponent* StormLoop = nullptr;
+
+	UPROPERTY(Transient)
+	UStaticMeshComponent* WallBody = nullptr;
+	UPROPERTY(Transient)
+	UMaterialInstanceDynamic* WallLook = nullptr;
+	FVector WallRoll = FVector::ZeroVector;
+	FVector2D WallWay = FVector2D::ZeroVector;
+	double HeldFront = 1.0e12;                // (less than 1e11: held, for the pictures)
+	double SandDue = 0.0;
+	int32 WarmLeft = 45;  // frames
+
+	TArray<TWeakObjectPtr<class UInstancedStaticMeshComponent>> Palms;
+	bool bPalmsBlow = false;
+	double PalmsLeft = 0.0;
+
+	TArray<FBoltNow> Bolts;
+	double LastBolt = -1.0e9;
+	UPROPERTY(Transient)
+	class UDirectionalLightComponent* BoltLamp = nullptr;
+
+	TWeakObjectPtr<class UVolumetricCloudComponent> Sky3d;
+	UPROPERTY(Transient)
+	UMaterialInstanceDynamic* SkyLook = nullptr;
+	float ClearCover = -0.2f;
+	float ClearThick = 0.008f;
+	float ClearFoot = 5.f;   // km
+	float ClearHigh = 10.f;
+	double SkyLookLeft = 0.0;
+	double ShownCloud = -1.0;
+
 	TWeakObjectPtr<class ADirectionalLight> SunLight;
 	float SunIntensity = 0.f;
 	float SunWarmth = 5200.f;
@@ -115,7 +344,7 @@ private:
 	UMaterialParameterCollection* City = nullptr;
 	float ShownNight = -1.f;
 	UPROPERTY(Transient)
-	class UPostProcessComponent* Eye = nullptr;
+	UPostProcessComponent* NightEye = nullptr;
 	static constexpr float NightExposure = -0.15f;  // (by day the level's own: 0.3)
 	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
