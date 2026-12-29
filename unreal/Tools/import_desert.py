@@ -284,4 +284,6 @@ def main(name, cx, cz, play):
 if __name__ == "__main__":
     import import_city
     town = sys.argv[1] if len(sys.argv) > 1 else "riyadh"
-    main(town, import_city.PLACES[town][0], import_city.PLACES[town][1], import_city.PLAY)
+    with open(os.path.join(REPO, "unreal", "Import", "Cities", town, "city.json"), encoding="utf-8") as f:
+        ground = import_city.ground_of(json.load(f))
+    main(town, ground[0], ground[1], import_city.DESERT_CLEAR)    # (then import_city.py scene: the navigation knows nothing of the new boulders)

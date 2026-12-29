@@ -162,6 +162,19 @@ TEST(domination_flags_across_the_area)
 		"A, B, C along the long side");
 }
 
+TEST(domination_flags_on_the_line_between_the_sides)
+{
+	const auto L = Domination::Line({10, 20}, {10, -100}, {10, 140});
+	Near(L[0].X, 10.0, "the first flag, across");
+	Near(L[0].Y, 20.0 - Domination::Gap, "the first flag, along");
+	Near(L[1].Y, 20.0, "the middle flag at the landmark");
+	Near(L[2].Y, 20.0 + Domination::Gap, "the last flag, along");
+	// Both sides from one place: along X, not a division by nothing.
+	const auto Same = Domination::Line({0, 0}, {5, 5}, {5, 5}, 30.0);
+	Near(Same[0].X, -30.0, "one place: along X");
+	Near(Same[2].X, 30.0, "one place: along X, the other way");
+}
+
 TEST(domination_capture_contest_and_points)
 {
 	Domination D;

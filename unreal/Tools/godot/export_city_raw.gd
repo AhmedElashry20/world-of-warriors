@@ -2,7 +2,8 @@ extends SceneTree
 ## Writes a district as the Godot test bed builds it, with everything Unreal needs to draw it better:
 ## every material's shader and settings (not flattened, as a glTF must), the props once each with
 ## their places, the lamps, the signs' texts, and the collision the game was tuned on.
-##   Godot --path <godot repo> --rendering-driver opengl3 --script <this file> -- <city> <out dir>
+##   Godot --path <godot repo> --rendering-driver opengl3 --script <this file> -- <city> <out dir> [half]
+## `half`: the fighting area at least this many metres each way (doors, stairs and rooms are built in it).
 ## Read by UWowCityLibrary (Source/WorldOfWarriorsEditor); see Tools/import_city.py.
 ##
 ## <out dir>/city.json : materials, meshes, instances, lights, texts, colliders, spawns
@@ -12,6 +13,8 @@ extends SceneTree
 const CELL := 48.0            # merged meshes: one per material and square of this side (m)
 
 var _city: CityMap
+var _town: TownMap              # (the walled town of Najd, "town": a map drawn in code, not a district)
+var _map: Node3D
 var _out := ""
 var _bin: FileAccess
 var _mats := []               # the manifest's materials
@@ -26,13 +29,23 @@ var _dropped := {}
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 2:
-		push_error("usage: -- <city> <out dir>")
+		push_error("usage: -- <city> <out dir> [half]")
 		quit(2)
 		return
 	_out = args[1]
 	DirAccess.make_dir_recursive_absolute(_out.path_join("textures"))
+	if args[0] == "town":
+		_town = TownMap.new()
+		_map = _town
+		get_root().add_child(_town)
+		_town.build(false)
+		_export.call_deferred()
+		return
 	_city = CityMap.new()
+	_map = _city
 	get_root().add_child(_city)
+	if args.size() > 2:
+		_city.area_half = float(args[2])
 	_city.build(args[0], false)
 	_city.facades_everywhere = true
 	_city.facades_done.connect(_export)
@@ -46,14 +59,14 @@ func _export() -> void:
 	_bin = FileAccess.open(_out.path_join("city.bin"), FileAccess.WRITE)
 	var lights := []
 	var texts := []
-	for n: Node in _city.find_children("*", "Node3D", true, false):
+	for n: Node in _map.find_children("*", "Node3D", true, false):
 		if n is Label3D:
 			_text(n, texts)
 		elif n is OmniLight3D or n is SpotLight3D:
 			_light(n, lights)
 		elif n is GeometryInstance3D:
 			_geometry(n)
-	_city.visible = false     # (all of it is read by now: not drawn again with every name)
+	_map.visible = false     # (all of it is read by now: not drawn again with every name)
 	_names(texts)
 	var meshes := []
 	for key: Array in _merged:
@@ -75,14 +88,8 @@ func _export() -> void:
 		_bin.store_buffer((p.places as PackedFloat32Array).to_byte_array())
 		instances.append({"mesh": "Prop_%03d" % pi, "at": at, "count": (p.places as PackedFloat32Array).size() / 20})
 		pi += 1
-	var info := {
-		"city": _city.data.get("city", ""), "city_ar": _city.data.get("city_ar", ""),
-		"district": _city.data.get("district", ""), "district_ar": _city.data.get("district_ar", ""),
-		"style": _city.data.get("style", ""), "size": _city.data.get("size", []), "credits": _city.data.get("credits", []),
-		"materials": _mats, "meshes": meshes, "instances": instances, "lights": lights, "texts": texts,
-		"colliders": _colliders(), "spawns": _spawns(),
-		"play": {"centre": [_city.play_centre().x, _city.play_centre().y], "half": [_city.play_half().x, _city.play_half().y]},
-	}
+	var info := {"materials": _mats, "meshes": meshes, "instances": instances, "lights": lights, "texts": texts, "colliders": _colliders()}
+	info.merge(_about_town() if _town else _about_city())
 	_bin.close()
 	var f := FileAccess.open(_out.path_join("city.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(info))
@@ -387,7 +394,7 @@ func _colliders() -> Dictionary:
 	var boxes := PackedFloat32Array()
 	var tris := PackedVector3Array()
 	var skipped := {}
-	for c: CollisionShape3D in _city.find_children("*", "CollisionShape3D", true, false):
+	for c: CollisionShape3D in _map.find_children("*", "CollisionShape3D", true, false):
 		if c.disabled or c.shape == null or not c.get_parent() is StaticBody3D:
 			continue
 		# (Only what stops a soldier: the world's own layer.)
@@ -400,6 +407,17 @@ func _colliders() -> Dictionary:
 				b.z.x * h.z, b.z.y * h.z, b.z.z * h.z, t.origin.x, t.origin.y, t.origin.z])
 		elif s is ConcavePolygonShape3D:
 			tris.append_array(t * (s as ConcavePolygonShape3D).get_faces())
+		elif s is HeightMapShape3D:
+			var hm := s as HeightMapShape3D
+			var w := hm.map_width
+			var d := hm.map_depth
+			var data := hm.map_data
+			for j in d - 1:
+				for i in w - 1:
+					var q := []
+					for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						q.append(t * Vector3(i + o.x - (w - 1) * 0.5, data[(j + o.y) * w + i + o.x], j + o.y - (d - 1) * 0.5))
+					tris.append_array(PackedVector3Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
 		else:
 			var m := s.get_debug_mesh()
 			if m and s is CylinderShape3D:
@@ -432,6 +450,71 @@ func _colliders() -> Dictionary:
 	_bin.store_buffer(tris.to_byte_array())
 	print("export: collision %d boxes, %d triangles, skipped %s" % [boxes.size() / 12, tris.size() / 3, skipped])
 	return {"boxes_at": at, "boxes": boxes.size() / 12, "tris_at": at2, "tris": tris.size() / 3}
+
+
+func _about_city() -> Dictionary:
+	return {
+		"city": _city.data.get("city", ""), "city_ar": _city.data.get("city_ar", ""),
+		"district": _city.data.get("district", ""), "district_ar": _city.data.get("district_ar", ""),
+		"style": _city.data.get("style", ""), "size": _city.data.get("size", []), "credits": _city.data.get("credits", []),
+		"spawns": _spawns(), "landmark": _landmark(), "streets": _flat(_city.waypoints), "loot": _loot(),
+		"play": {"centre": [_city.play_centre().x, _city.play_centre().y], "half": [_city.play_half().x, _city.play_half().y]},
+	}
+
+
+## The walled town: fought over round its square, from its east and west gates (range.gd TEAM_SPAWNS).
+func _about_town() -> Dictionary:
+	var sides := [[], []]
+	for w: Vector3 in _town.waypoints:
+		if absf(w.x) > 40.0:
+			sides[0 if w.x < 0.0 else 1].append([w.x, 0.1, w.z])
+	var loot := []
+	for h: Dictionary in _town.open_houses:
+		var t: Transform3D = h["at"]
+		for q: Vector2 in [Vector2(-0.25, -0.2), Vector2(0.25, 0.2)]:
+			var p := t * Vector3(q.x * float(h["w"]), 0.1, q.y * float(h["d"]))
+			loot.append([p.x, p.y, p.z])
+	return {
+		"city": "Najd", "city_ar": "نجد", "district": "The walled town", "district_ar": "البلدة المسوّرة", "style": "najdi",
+		"size": [TownMap.HALF * 2.0, TownMap.HALF * 2.0], "credits": [], "spawns": [], "streets": _flat(_town.waypoints), "loot": loot,
+		"landmark": {"at": [0.0, 0.0], "ar": "الساحة", "en": "the square", "sides": sides},
+		"play": {"centre": [0.0, 0.0], "half": [TownMap.HALF - 6.0, TownMap.HALF - 6.0]},
+	}
+
+
+## Where the fight is held: the landmark's place, its names, and the street points each side starts from.
+func _landmark() -> Dictionary:
+	var lm := _city.landmark()
+	if lm.is_empty():
+		var c := _city.play_centre()
+		var sides := _city.landmark_sides(c)
+		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
+			sides = _city.landmark_sides_straight(c)
+		lm = {"pos": c, "ar": "", "en": "", "spawns": sides}
+	return {"at": [lm["pos"].x, lm["pos"].y], "ar": lm["ar"], "en": lm["en"], "sides": [_flat(lm["spawns"][0]), _flat(lm["spawns"][1])]}
+
+
+## The places the houses keep their loot (range.gd _place_loot): in the rooms, on every other roof.
+func _loot() -> Array:
+	var out := []
+	var roofs := 0
+	for hs: Dictionary in _city.house_spots:
+		if hs.has("loot"):
+			out.append_array(_flat(hs["loot"]))
+			continue
+		if hs.get("roof", false):
+			roofs += 1
+			if roofs % 2:
+				continue
+		out.append_array(_flat([hs["to"]]))
+	return out
+
+
+func _flat(points: Variant) -> Array:
+	var out := []
+	for p: Vector3 in points:
+		out.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)])
+	return out
 
 
 func _spawns() -> Array:

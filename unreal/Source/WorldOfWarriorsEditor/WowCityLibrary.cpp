@@ -144,7 +144,8 @@ namespace
 			const FPolygonGroupID Group = D.CreatePolygonGroup();
 			Slot[Group] = SlotName;
 			M->GetStaticMaterials().Add(FStaticMaterial(Mat, SlotName, SlotName));
-			bTranslucent |= Mat && IsTranslucentBlendMode(*Mat);
+			// (Nanite draws neither glass nor water.)
+			bTranslucent |= Mat && (IsTranslucentBlendMode(*Mat) || Mat->GetShadingModels().HasShadingModel(MSM_SingleLayerWater));
 			TArray<FVertexInstanceID> Corner;
 			Corner.Reserve(S.V.Num());
 			for (int32 K = 0; K < S.V.Num(); ++K)

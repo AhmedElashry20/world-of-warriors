@@ -17,7 +17,7 @@ enum class Kind : int { Gun, Ammo, Vest, Helmet, Bandage, Kit, Grenade, Smoke, F
 
 constexpr int AmmoMags = 3;       // an ammo box: three magazines of the long gun in the hands
 constexpr double Reach = 1.2;     // metres: walking over it
-constexpr int LootMax = 60;       // places filled at the start of a round
+constexpr int LootMax = 400;      // places filled at the start of a round (a district keeps some 1,100)
 constexpr int BandageRoll = 3;    // bandages in a found roll
 constexpr int PillPack = 2;       // pills in a found bottle
 // The share of each level among the vests, helmets and backpacks found: level 1 below the first,

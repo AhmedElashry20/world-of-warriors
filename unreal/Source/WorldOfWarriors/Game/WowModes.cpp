@@ -24,6 +24,7 @@
 #include "Rules/WowTraining.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowLivingNpc.h"
+#include "World/WowPlayArea.h"
 
 namespace
 {
@@ -59,6 +60,11 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 
 void AWowCombatOpGameMode::OnPlayStarted()
 {
+	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
+	if (Place)
+	{
+		FightArea = Place->Box();
+	}
 	Zone = MakeUnique<Wow::ShrinkingZone>(WowConvert::AreaToRules<Wow::Rect>(FightArea), static_cast<uint64>(Match->Round) * 104729u + 7u);
 	// Everyone starts with the pistol only; long guns are found.
 	AWowCharacter* Any = nullptr;
@@ -90,6 +96,16 @@ void AWowCombatOpGameMode::OnPlayStarted()
 		if (It->ActorHasTag(LootSpotTag))
 		{
 			Spots.Add(It->GetActorLocation());
+		}
+	}
+	if (Place)
+	{
+		Spots.Append(Place->Loot);
+		// (More places than things: which of them are filled is the round's, not the list's first ones.)
+		FRandomStream Deal(Match->Round * 7907 + 13);
+		for (int32 I = Spots.Num() - 1; I > 0; --I)
+		{
+			Spots.Swap(I, Deal.RandRange(0, I));
 		}
 	}
 	TArray<FName> Guns = LootGuns;
@@ -247,6 +263,17 @@ AWowDominationGameMode::AWowDominationGameMode()
 void AWowDominationGameMode::OnPlayStarted()
 {
 	Flags = MakeUnique<Wow::Domination>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
+	// A city's flags: on the line between the sides' starts round its landmark, each on the open
+	// street nearest its place (the line may cross houses, where nobody can stand by it).
+	if (const AWowPlayArea* Place = AWowPlayArea::In(GetWorld()))
+	{
+		const auto Line = Wow::Domination::Line(WowConvert::GroundToRules(Place->Landmark), WowConvert::GroundToRules(FVector(Place->StartsOf(0), 0.0)),
+			WowConvert::GroundToRules(FVector(Place->StartsOf(1), 0.0)));
+		for (size_t I = 0; I < Flags->Flags.size() && I < Line.size(); ++I)
+		{
+			Flags->Flags[I].Position = WowConvert::GroundToRules(FVector(Place->OnStreet(FVector2D(WowConvert::GroundToUnreal(Line[I], 0.0))), 0.0));
+		}
+	}
 	// Flags earn the points; kills only add to the players' own scores.
 	Match->bKillsScore = false;
 	// The flags stand on the ground.
@@ -345,7 +372,17 @@ AWowHardpointGameMode::AWowHardpointGameMode()
 
 void AWowHardpointGameMode::OnPlayStarted()
 {
+	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
+	if (Place)
+	{
+		const FVector2D Reach(Wow::Hardpoint::Reach * 100.0, Wow::Hardpoint::Reach * 100.0);
+		FightArea = FBox2D(FVector2D(Place->Landmark) - Reach, FVector2D(Place->Landmark) + Reach);
+	}
 	Zone = MakeUnique<Wow::Hardpoint>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
+	for (Wow::Vec2& P : Zone->Places)
+	{
+		P = Place ? WowConvert::GroundToRules(FVector(Place->OnStreet(FVector2D(WowConvert::GroundToUnreal(P, 0.0))), 0.0)) : P;
+	}
 	// The zone earns the points; kills only add to the players' own scores.
 	Match->bKillsScore = false;
 	FloorZ = GroundHeight(GetWorld());

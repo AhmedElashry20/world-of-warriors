@@ -132,7 +132,7 @@ def main(name):
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "riyadh"
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-    levels.load_level("/Game/Maps/%s" % which.capitalize())
+    levels.load_level("/Game/Maps/" + "".join(w.capitalize() for w in which.split("_")))
     cm.lamp_looks(which, REPO)
     main(which)
     levels.save_current_level()

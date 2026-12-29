@@ -26,10 +26,16 @@ def role(path):
     return "mask" if any(k in name for k in MASKS) else "colour"
 
 
-def texture(path, repo, export):
-    """The picture as an asset (made once): normals and masks are not colours."""
-    source = os.path.join(repo, path[6:]) if path.startswith("res://") else os.path.join(export, path)
-    name = "T_" + os.path.splitext(os.path.basename(source))[0].replace("-", "_")
+SLOT_MASKS = ("noise_tex", "wear_tex", "shop_depth", "ripples", "shore_tex")
+
+
+def texture(path, repo, export, slot=""):
+    """The picture as an asset (made once): normals and masks are not colours. One the export drew
+    (not the game's own file) is its district's, and what it is goes by where it is used."""
+    own = not path.startswith("res://")
+    source = os.path.join(export, path) if own else os.path.join(repo, path[6:])
+    town = os.path.basename(os.path.normpath(export))
+    name = "T_" + (town + "_" if own and town != "riyadh" else "") + os.path.splitext(os.path.basename(source))[0].replace("-", "_")
     asset = "%s/%s" % (TEXTURES, name)
     if EAL.does_asset_exist(asset):
         return EAL.load_asset(asset)
@@ -44,13 +50,15 @@ def texture(path, repo, export):
     if t is None:
         return None
     kind = role(source)
+    if own and town != "riyadh":
+        kind = "mask" if slot in SLOT_MASKS or "rough" in slot else "colour"
     if kind == "normal":
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
         t.set_editor_property("srgb", False)
     elif kind == "mask":
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         t.set_editor_property("srgb", False)
-    if "shop_depth" in asset:
+    if "shop_depth" in asset or slot == "shop_depth":
         t.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
     t.set_editor_property("virtual_texture_streaming", False)
     EAL.save_loaded_asset(t)
@@ -73,6 +81,8 @@ def night():
 
 class Graph:
     """One master material: a Custom node that calls into WowCity.ush, its inputs, its outputs."""
+
+    INCLUDE = "/Project/WowCity.ush"
 
     def __init__(self, name, **props):
         path = "%s/%s" % (MASTERS, name)
@@ -140,7 +150,7 @@ class Graph:
         c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
         c.set_editor_property("output_type", F3)
         c.set_editor_property("description", self.m.get_name())
-        c.set_editor_property("include_file_paths", ["/Project/WowCity.ush"])
+        c.set_editor_property("include_file_paths", [self.INCLUDE])
         ins = []
         for name, _, _ in self.inputs:
             i = unreal.CustomInput()
@@ -202,6 +212,17 @@ def lamp_looks(name, repo):
     return [instance(i, m, made, repo, export, "/Game/Cities/%s/Materials" % name) for i, m in enumerate(looks) if is_lamp(m)]
 
 
+MASTER_NAMES = {"building": "M_CityWall", "ground": "M_CityGround", "openings": "M_CityOpenings", "own_wares": "M_CityWares", "own_car": "M_CityCar", "skyline": "M_CitySkyline",
+                "lit_windows": "M_CityLitWindow", "haven": "M_CityHaven", "grass": "M_CityPlant", "M_CityLamp": "M_CityLamp", "M_CityBox": "M_CityBox",
+                "M_CityProp": "M_CityProp", "M_CityCut": "M_CityCut", "M_CityLeaf": "M_CityLeaf", "M_CityPatch": "M_CityPatch"}
+
+
+def made_before():
+    """The masters as they are, made with Al-Dirah's (None: not made yet)."""
+    out = {k: EAL.load_asset("%s/%s" % (MASTERS, n)) for k, n in MASTER_NAMES.items() if EAL.does_asset_exist("%s/%s" % (MASTERS, n))}
+    return out if len(out) == len(MASTER_NAMES) else None
+
+
 def masters(pick):
     """`pick(kind, name)`: a district texture to stand in the master (every instance sets its own)."""
     flat, white = unreal.load_asset(FLAT), unreal.load_asset(WHITE)   # (the engine's own)
@@ -214,19 +235,22 @@ def masters(pick):
                  ("brick_tex", "colour"), ("brick_normal_tex", "normal"), ("wear_tex", "mask")):
         g.picture(n, pick("building", n), k)
     g.colour("tint")
-    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0)):
+    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0), ("patch_shift", 0.0),
+                 ("second_look", 0.8), ("wear_metres", 11.0)):
         g.scalar(n, v)
+    g.colour("roof_tint")
+    g.colour("brick_tint", (0.88, 0.88, 0.88, 1))
     out["building"] = g.finish("FWowSurface S = WowWall(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), albedo_tex, normal_tex, rough_tex, ao_tex, sand_tex, brick_tex, brick_normal_tex, wear_tex, "
-                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar);")
+                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres);")
 
     g = Graph("M_CityGround")
     g.world(normal=False, eye=True)
     for n, k in (("albedo_tex", "colour"), ("normal_tex", "normal"), ("rough_tex", "mask"), ("sand_tex", "colour"), ("noise_tex", "mask")):
         g.picture(n, pick("ground", n), k)
     g.colour("tint")
-    for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0)):
+    for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0), ("pale", 0.0)):
         g.scalar(n, v)
-    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert);")
+    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);")
 
     g = Graph("M_CityOpenings")
     g.world(eye=True)
@@ -389,18 +413,32 @@ OutMask = A.a * (1.0 + Level * 0.16);""", mask=True)
 def instance(index, spec, made, repo, export, folder):
     """The Unreal material of one of the district's (None: not drawn here)."""
     kind, p, t = spec["kind"], spec["params"], spec["textures"]
+    if kind in town_materials.KINDS:
+        return town_materials.dress(index, spec, repo, export, folder)
     scalars, vectors, pictures = {}, {}, dict(t)
     if kind in ("building", "ground"):
         parent = made[kind]
         vectors["tint"] = p.get("tint", [1, 1, 1, 1])
-        names = ("metres", "worn", "whitewash", "streaks", "chroma_sun", "sand_settle") if kind == "building" else ("metres", "sand_amount", "stain_amount", "variety", "desert")
+        names = ("metres", "worn", "whitewash", "streaks", "chroma_sun", "sand_settle", "patch_shift", "second_look", "wear_metres") if kind == "building" else ("metres", "sand_amount", "stain_amount", "variety", "desert")
         scalars = {n: p[n] for n in names if n in p}
+        if kind == "ground":
+            najd = os.path.basename(os.path.normpath(export)) == "riyadh"
+            scalars["pale"] = 0.0 if najd else 0.75
+            if "asphalt" in str(t.get("albedo_tex")):
+                # (Grey under its dust: half the sand, a cooler stone.)
+                scalars["sand_amount"] = 0.5 * scalars.get("sand_amount", 0.0)
+                vectors["tint"] = [c * k for c, k in zip(vectors["tint"], (0.93, 0.97, 1.03, 1.0))]
+            elif not najd:
+                scalars["sand_amount"] = 0.7 * scalars.get("sand_amount", 0.0)
+        if kind == "building":
+            vectors.update({n: (list(p[n])[:3] + [1.0],) for n in ("roof_tint", "brick_tint") if n in p})
         if kind == "building" and "large_sandstone_blocks" in str(t.get("albedo_tex")):
             # Riyadh's limestone, cut and laid by the shader (WowAshlar); its grain is the plaster scan's
             # (the sandstone scan is a damp, lichened wall: green and dark in this light).
             for n in [n for n in pictures if n in ("albedo_tex", "normal_tex", "rough_tex", "ao_tex")]:
                 pictures[n] = pictures[n].replace("large_sandstone_blocks_01", "grey_plaster_03")
-            vectors["tint"] = [1, 1, 1, 1]
+            if os.path.basename(os.path.normpath(export)) == "riyadh":
+                vectors["tint"] = [1, 1, 1, 1]
             scalars["ashlar"] = 0.34
     elif kind in ("openings", "own_wares", "own_car"):
         parent = made[kind]
@@ -426,17 +464,21 @@ def instance(index, spec, made, repo, export, folder):
     elif kind == "shop_signs":
         parent = made["M_CityProp"]
         pictures = {"albedo_tex": t["texture_albedo"]}
-        scalars = {"roughness": 0.5}
+        # (Bur Dubai's and Deira's are lit boxes: a little light of their own in the souk's shade.)
+        scalars = {"roughness": 0.5, "glow": 0.35 * p.get("glow", 0.0)}
     elif kind == "own_fronts":
         parent = made["M_CityCut"]
         pictures = {"albedo_tex": t["sheet"]}
         scalars = {"vertex_colour": 1.0, "roughness": 0.7}
-    elif kind == "furniture":
+    elif kind in ("furniture", "cloth"):
         parent = made["M_CityProp"]
         pictures = {"albedo_tex": t["weave"]} if t.get("weave") else {}
         scalars = {"vertex_colour": 1.0, "roughness": 0.95}
     elif kind == "standard":
         clear = p["transparency"]
+        made_up = town_materials.plain_look(index, spec, repo, export, folder)
+        if made_up:
+            return made_up
         if is_lamp(spec):
             return dressed(index, kind, folder, made["M_CityLamp"], {}, {}, {}, repo, export)
         if p["unlit"] > 0.5 and clear > 0:
@@ -477,12 +519,18 @@ def dressed(index, kind, folder, parent, scalars, vectors, pictures, repo, expor
         MEL.set_material_instance_scalar_parameter_value(m, k, v)
     for k, v in vectors.items():
         # (Godot's colours in the manifest are sRGB; the shaders' vectors are plain numbers.)
+        if isinstance(v, tuple):     # (already as the shader wants it)
+            MEL.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*v[0]))
+            continue
         c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v[:3]] + [1.0] if k == "tint" and kind != "own_car_glass" else v
         MEL.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*c))
     for k, v in pictures.items():
-        a = texture(v, repo, export) if v else None
+        a = texture(v, repo, export, k) if v else None
         if a:
             MEL.set_material_instance_texture_parameter_value(m, k, a)
     MEL.update_material_instance(m)
     EAL.save_loaded_asset(m)
     return m
+
+
+import town_materials  # noqa: E402 (it builds on this module)

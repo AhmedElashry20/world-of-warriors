@@ -6,6 +6,9 @@
 AWowPickup::AWowPickup()
 {
 	bReplicates = true;
+	// (Hundreds lie about a city, still until somebody takes one: nothing to send, nor to tick.)
+	NetDormancy = DORM_DormantAll;
+	PrimaryActorTick.bCanEverTick = false;
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RootComponent = Body;
@@ -20,6 +23,7 @@ void AWowPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 void AWowPickup::SetItem(const FWowLootItem& In)
 {
 	Item = In;
+	FlushNetDormancy();
 	OnItemChanged();
 }
 

@@ -95,7 +95,8 @@ void WowAshlar(float2 M, float2 Mx, float2 My, float2 Block, Texture2D Albedo, T
 // ---- Plastered and stone walls (building.gdshader)
 FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Occl, Texture2D Sand, Texture2D Brick, Texture2D BrickN, Texture2D Wear,
-	float3 Tint, float Metres, float Worn, float Whitewash, float Streaks, float Chroma, float SandSettle, float Relief, float Ashlar)
+	float3 Tint, float Metres, float Worn, float Whitewash, float Streaks, float Chroma, float SandSettle, float Relief, float Ashlar,
+	float3 RoofTint, float3 BrickTint, float PatchShift, float SecondLook, float WearM)
 {
 	FWowSurface S = (FWowSurface)0;
 	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
@@ -105,7 +106,6 @@ FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	float2 M = float2(dot(P, T), dot(P, B)), Mx = float2(dot(Dx, T), dot(Dx, B)), My = float2(dot(Dy, T), dot(Dy, B));
 	float2 Uv = M / Metres, Ux = Mx / Metres, Uy = My / Metres;
 	float2 Uv2 = WowTurn(Uv) * 0.73 + float2(0.37, 0.61), Ux2 = WowTurn(Ux) * 0.73, Uy2 = WowTurn(Uy) * 0.73;
-	const float WearM = 11.0;
 	float3 House = WowLinear(VC.rgb);
 	float Out = VC.a;
 	float Upright = 1.0 - smoothstep(0.6, 0.9, abs(N.y));
@@ -113,7 +113,7 @@ FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	// The plaster, and a second look at it turned and scaled, in slow patches: no repeat to be seen.
 	float3 Plaster = Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb;
 	float Light = WowLuma(Plaster);
-	float Second = smoothstep(0.35, 0.65, Wear.SampleLevel(WOW_WRAP, M / (WearM * 0.6) + float2(0.52, 0.11), 0).r) * 0.8;
+	float Second = smoothstep(0.35, 0.65, Wear.SampleLevel(WOW_WRAP, M / (WearM * 0.6) + float2(0.52, 0.11), 0).r) * SecondLook;
 	Plaster = lerp(Plaster, Albedo.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).rgb, Second);
 	float3 C = Plaster * Tint * House;
 	if (Whitewash > 0.0)
@@ -152,14 +152,14 @@ FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 		float2 Wuv = M / WearM + HouseAt;
 		float Low = 1.0 - smoothstep(0.3, 3.0, P.y);
 		float Slow = Wear.SampleLevel(WOW_WRAP, Wuv, 0).r;
-		float W = Slow + Low * 0.25 + Noise * 0.06;
+		float W = Slow + Low * 0.25 + Noise * 0.06 - PatchShift;
 		float Bare = smoothstep(0.675, 0.70, W) * Worn * Upright * Out;
 		float Rim = (smoothstep(0.645, 0.675, W) - smoothstep(0.675, 0.70, W)) * Worn * Upright * Out;
 		if (Bare > 0.0)
 		{
 			float2 Buv = M / 3.0 + HouseAt * 3.0;
 			float3 Br = Brick.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0).rgb;
-			C = lerp(C, Br * Tint * House * 0.88, Bare);
+			C = lerp(C, Br * Tint * House * BrickTint, Bare);
 			Slope = lerp(Slope, (WowRelief(BrickN.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0))) * 1.3, Bare);
 			R = lerp(R, 0.95, Bare);
 		}
@@ -189,6 +189,7 @@ FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	C = lerp(C, C * float3(0.64, 0.48, 0.3) * 1.35, Base * 0.7 * (1.0 - 0.55 * Whitewash));
 	// Sand settled on what looks up.
 	float Up = smoothstep(0.75, 0.95, N.y);
+	C *= lerp(1.0, RoofTint, Up);
 	float Settled = Up * smoothstep(0.3, 0.7, Noise) * 0.75 * SandSettle;
 	if (Settled > 0.0)
 	{
@@ -205,7 +206,7 @@ FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 // ---- The ground, the paving and the asphalt (ground.gdshader)
 FWowSurface WowGround(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Sand, Texture2D NoiseT,
-	float3 Tint, float Metres, float SandAmount, float StainAmount, float Variety, float Desert)
+	float3 Tint, float Metres, float SandAmount, float StainAmount, float Variety, float Desert, float Pale)
 {
 	FWowSurface S = (FWowSurface)0;
 	float3 W = WowPoint(Pu);
@@ -235,6 +236,8 @@ FWowSurface WowGround(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		Slope += float2(0.52, 0.86) * cos(Phase) * 0.3 * Comb;
 	}
 	float3 SandC = Sand.SampleGrad(WOW_WRAP, P / 2.5, Px / 2.5, Py / 2.5).rgb;
+	// (`Pale`: a town's grey dust, not Najd's red sand.)
+	SandC = lerp(SandC, WowLuma(SandC) * float3(1.08, 1.0, 0.88), Pale);
 	float Drift = smoothstep(0.45, 0.75, WOW_NOISE(P / 17.0 + float2(0.13, 0.61)) + (0.5 - Lum) * 0.6) * SandAmount;
 	C = lerp(C, SandC, Drift);
 	float Smooth = 0.0;

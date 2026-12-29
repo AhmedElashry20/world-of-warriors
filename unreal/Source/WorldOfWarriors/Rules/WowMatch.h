@@ -159,6 +159,9 @@ public:
 	std::vector<Flag> Flags;
 
 	explicit Domination(const Rect& Area = {-180, -180, 360, 360});
+	// Where the flags stand round `At`: along the line between the two sides' starts, `Gap` apart.
+	static constexpr double Gap = 80.0;
+	static std::array<Vec2, 3> Line(const Vec2& At, const Vec2& Side0, const Vec2& Side1, double Apart = Gap);
 	// AtFlags[i] = {count of team 0, count of team 1} at flag i. Whole points earned this tick.
 	std::array<int, 2> Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags);
 
@@ -173,6 +176,9 @@ public:
 	static constexpr double Radius = 7.0;
 	static constexpr double RotateTime = 60.0;
 	static constexpr double PointsPerSecond = 1.0;
+	// In a city its places are within this of the landmark, each way (over a whole district it moved
+	// on before most got there).
+	static constexpr double Reach = 90.0;
 	static constexpr int Nobody = -1;
 	static constexpr int Contested = 2;
 

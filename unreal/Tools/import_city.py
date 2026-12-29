@@ -19,12 +19,14 @@ sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import import_desert  # noqa: E402
 import import_night  # noqa: E402
+import import_palms  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
-# Where in each district the match is: Riyadh's between Al-Masmak's walls and the Grand Mosque's square.
-# The match keeps to the inner PLAY metres of it; the rest is there to be seen.
-PLACES = {"riyadh": (0.0, -50.0, 320.0)}
-PLAY = 150.0
+# How far round Al-Dirah's middle its scanned desert keeps clear of boulders (metres).
+DESERT_CLEAR = 150.0
+# A side starts this far from the landmark (metres, straight; nearer on a small ground), and has this many starts.
+START_NEAR = 65.0
+STARTS = 8
 
 
 def say(text):
@@ -107,60 +109,115 @@ def clear(world, p):
     return stand if block is None else None
 
 
-def starts(world, streets, cx, cz):
-    """Eight starts a team at the two ends of the longest walk between streets in reach of each other."""
-    random.seed(7)
-    spots = []
-    for s in streets:
-        pts = s["pts"]
-        for a, b in zip(pts, pts[1:]):
-            n = max(1, int(math.dist(a, b) / 3.0))
-            for i in range(n):
-                x, z = a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n
-                if math.hypot(x - cx, z - cz) < PLAY * 0.83:
-                    p = clear(world, at(x, 0.2, z))
-                    if p:
-                        spots.append(p)
-    say("%d places to stand on the streets" % len(spots))
+def ground_of(city):
+    """The part of the district the match may use: (x, z, half x, half z), the rules' metres. What Godot
+    built doors and rooms in (play), as far as the district itself goes."""
+    (cx, cz), (hx, hz) = city["play"]["centre"], city["play"]["half"]
+    sx, sz = city["size"][0] / 2.0, city["size"][1] / 2.0
+    x0, x1, z0, z1 = max(cx - hx, -sx), min(cx + hx, sx), max(cz - hz, -sz), min(cz + hz, sz)
+    return (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+
+
+def inside(box, x, z, margin=4.0):
+    return abs(x - box[0]) < box[2] - margin and abs(z - box[1]) < box[3] - margin
+
+
+def fair(world, mark, spots, close):
+    """The two sides' places to start from: across the landmark from each other, about as long a walk to it.
+    `close`: the nearest one may be (metres)."""
     nav = unreal.NavigationSystemV1
-    best = None
-    ends = random.sample(spots, min(26, len(spots)))
-    for i, a in enumerate(ends):
-        for b in ends[i + 1:]:
-            if not 9000 < (a - b).length() < 20000:
-                continue
-            path = nav.find_path_to_location_synchronously(world, a, b)
+    walks = []
+    for p in spots:
+        d = math.hypot(p.x - mark.x, p.y - mark.y) / 100.0
+        if close < d < close * 2.1:
+            path = nav.find_path_to_location_synchronously(world, p, mark)
             if path and path.is_valid() and not path.is_partial():
-                near = [[p for p in spots if (p - e).length() < 2500] for e in (a, b)]
-                score = min(len(near[0]), len(near[1]), 8) * 1000 + min(path.get_path_length() / 100.0, 170)
-                if best is None or score > best[0]:
-                    best = (score, a, b, near, path.get_path_length() / 100.0)
-    if best is None:
-        unreal.log_error("[city] no two ends of the streets joined by a walk: no starts placed")
-        return
-    _, a, b, near, length = best
-    for team, (here, there) in enumerate(((a, b), (b, a))):
+                walks.append((p, path.get_path_length() / 100.0))
+    best = None
+    for k in range(24):
+        a = k * math.pi / 24
+        dx, dy = math.cos(a), math.sin(a)
+        sides = [[], []]
+        for p, walk in walks:
+            along = ((p.x - mark.x) * dx + (p.y - mark.y) * dy) / 100.0
+            if abs(along) > close * 0.8:
+                sides[along > 0].append((abs(math.hypot(p.x - mark.x, p.y - mark.y) / 100.0 - close * 1.55) + walk * 0.25, walk, p))
+        if min(len(sides[0]), len(sides[1])) < 3:
+            continue
         kept = []
-        for p in sorted(near[team], key=lambda q: (q - here).length()):
-            if all((p - q).length() > 220 for q in kept) and nav.find_path_to_location_synchronously(world, p, there):
-                kept.append(p)
-            if len(kept) == 8:
-                break
-        for i, p in enumerate(kept):
-            s = spawn(unreal.PlayerStart, p, unreal.MathLibrary.find_look_at_rotation(p, there), "Start_%d_%d" % (team, i), "Starts")
-            r = s.get_actor_rotation()
-            s.set_actor_rotation(unreal.Rotator(0, 0, r.yaw), False)
-            s.set_editor_property("player_start_tag", "Team%d" % team)
-        say("team %d: %d starts" % (team, len(kept)))
-    say("the two ends are %.0f m apart on foot" % length)
+        for side in sides:
+            here = []
+            for _, walk, p in sorted(side, key=lambda e: e[0]):
+                if all((p - q).length() > 220 for _, q in here):
+                    here.append((walk, p))
+                if len(here) == STARTS:
+                    break
+            kept.append(here)
+        mean = [sum(w for w, _ in h) / len(h) for h in kept]
+        score = abs(mean[0] - mean[1]) + max(mean) * 0.3 + (STARTS - min(len(h) for h in kept)) * 15
+        if best is None or score < best[0]:
+            best = (score, kept, mean)
+    return best
+
+
+def play(world, city, box):
+    """The match's own things: its ground, landmark, street points and loot places (AWowPlayArea), and the starts."""
+    nav = unreal.NavigationSystemV1
+    x, z = city["landmark"]["at"]
+    near = [at(*p) for p in city["streets"] if inside(box, p[0], p[2])]
+    spots = [q for q in (clear(world, p) for p in near) if q]
+    say("%d of %d street points are clear to stand on" % (len(spots), len(near)))
+    aim = at(x, 0.2, z)
+    spots.sort(key=lambda q: math.hypot(q.x - aim.x, q.y - aim.y))
+    if not spots:
+        return unreal.log_error("[city] nowhere to stand: no starts placed")
+    # The landmark's own spot: the nearest street point most of the streets walk to.
+    mark, best = None, -1
+    probe = random.Random(7).sample(spots, min(40, len(spots)))
+    for q in spots[:6]:
+        joined = 0
+        for p in probe:
+            path = nav.find_path_to_location_synchronously(world, p, q)
+            joined += bool(path and path.is_valid() and not path.is_partial())
+        if joined > best * 1.2:
+            mark, best = q, joined
+    say("the landmark's place is walked to from %d of %d street points" % (best, len(probe)))
+    open_to = []
+    for p in spots:
+        path = nav.find_path_to_location_synchronously(world, p, mark)
+        if path and path.is_valid() and not path.is_partial():
+            open_to.append(p)
+    found = fair(world, mark, open_to, min(START_NEAR, 0.36 * min(box[2], box[3])))
+    if found is None:
+        unreal.log_error("[city] no two fair sides round the landmark: no starts placed")
+    else:
+        _, sides, mean = found
+        for team, side in enumerate(sides):
+            for i, (_, p) in enumerate(side):
+                turn = unreal.MathLibrary.find_look_at_rotation(p, mark)
+                s = spawn(unreal.PlayerStart, p, unreal.Rotator(0, 0, turn.yaw), "Start_%d_%d" % (team, i), "Starts")
+                s.set_editor_property("player_start_tag", "Team%d" % team)
+            say("team %d: %d starts, %.0f m on foot from the landmark" % (team, len(side), mean[team]))
+    loot = [at(*p) for p in city["loot"] if inside(box, p[0], p[2])]
+    corners = open_to[::max(1, len(open_to) // 200)]
+    a = spawn(unreal.WowPlayArea, at(box[0], 0.0, box[1]), label="PlayArea", folder="Play")
+    foot = unreal.Vector(0, 0, 100)
+    put(a, half=unreal.Vector2D(box[3] * 100, box[2] * 100), landmark=mark - foot, landmark_ar=city["landmark"]["ar"], landmark_en=city["landmark"]["en"],
+        streets=[p - foot for p in open_to], loot=loot + [p - foot for p in corners])
+    say("the ground is %.0f x %.0f m, %d street points, %d places for loot" % (box[2] * 2, box[3] * 2, len(open_to), len(loot) + len(corners)))
+
+
+def level_of(name):
+    """/Game/Maps/CairoDowntown from cairo_downtown."""
+    return "/Game/Maps/" + "".join(w.capitalize() for w in name.split("_"))
 
 
 def main(name, opts):
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
-    cx, cz, radius = PLACES.get(name, (city["play"]["centre"][0], city["play"]["centre"][1], 200.0))
-    cx, cz, radius = float(opts.get("x", cx)), float(opts.get("z", cz)), float(opts.get("radius", radius))
+    box = ground_of(city)
+    cx, cz, radius = float(opts.get("x", box[0])), float(opts.get("z", box[1])), float(opts.get("radius", math.hypot(box[2], box[3]) + 60.0))
 
     def pick(kind, slot):
         for m in city["materials"]:
@@ -171,14 +228,16 @@ def main(name, opts):
 
     folder = "/Game/Cities/%s" % name
     only_scene = "scene" in opts     # the light, the starts and the navigation again; the streets as they are
-    made = {} if only_scene else city_materials.masters(pick)
+    # (The masters are remade with Al-Dirah's only: every other town's materials are instances of them.)
+    made = {} if only_scene else (None if name == "riyadh" else city_materials.made_before()) or city_materials.masters(pick)
     looks = [] if only_scene else [city_materials.instance(i, m, made, REPO, export, folder + "/Materials") for i, m in enumerate(city["materials"])]
     say("%d materials, %d not drawn" % (sum(1 for m in looks if m), sum(1 for m in looks if not m)))
     if "materials" in opts:
         return
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-    level = "/Game/Maps/%s" % name.capitalize()
-    if EAL.does_asset_exist(level):
+    level = level_of(name)
+    new = not EAL.does_asset_exist(level)
+    if not new:
         levels.load_level(level)
         actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
         actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] in (("Light", "Starts", "Play") if only_scene else ("Cities", "Light", "Starts", "Play"))])
@@ -191,21 +250,32 @@ def main(name, opts):
         return
     say(said)
     light()
+    if not only_scene:
+        import_palms.main(name)
     import_night.main(name)
     desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
+    # (Saved and read again: a level just made keeps no navigation until it has been.)
+    levels.save_current_level()
+    if name == "riyadh" and not only_scene:
+        import_desert.main(name, cx, cz, DESERT_CLEAR)
+    levels.load_level(level)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    side = PLAY
     bounds = spawn(unreal.NavMeshBoundsVolume, at(cx, 4.0, cz), label="Walkable", folder="Play")
-    bounds.set_actor_scale3d(unreal.Vector(side, side, 10))
+    bounds.set_actor_scale3d(unreal.Vector(box[3], box[2], 12))
     nav = unreal.NavigationSystemV1.get_navigation_system(world)
     nav.on_navigation_bounds_updated(bounds)
-    say("%d tiles of ground to walk on" % unreal.WowCityLibrary.settle())
-    with open(os.path.join(REPO, "data", "maps", name + ".json"), encoding="utf-8") as f:
-        starts(world, json.load(f)["streets"], cx, cz)
+    unreal.WowCityLibrary.settle()
+    if new:
+        # (A new level's navigation is only made by that first build, and is empty until the level has
+        # been left and come back to.)
+        levels.save_current_level()
+        levels.load_level("/Engine/Maps/Entry")
+        levels.load_level(level)
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        unreal.WowCityLibrary.settle()
+    play(world, city, box)
     levels.save_current_level()
     say("saved %s" % level)
-    if name == "riyadh" and not only_scene:
-        import_desert.main(name, cx, cz, PLAY)
 
 
 if __name__ == "__main__":

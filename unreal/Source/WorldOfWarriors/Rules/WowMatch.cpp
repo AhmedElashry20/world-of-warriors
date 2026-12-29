@@ -321,6 +321,14 @@ Domination::Domination(const Rect& Area)
 	}
 }
 
+std::array<Vec2, 3> Domination::Line(const Vec2& At, const Vec2& Side0, const Vec2& Side1, double Apart)
+{
+	const Vec2 D = Side1 - Side0;
+	const double L = D.Length();
+	const Vec2 Dir = L > 1.0 ? D * (1.0 / L) : Vec2{1.0, 0.0};
+	return {At - Dir * Apart, At, At + Dir * Apart};
+}
+
 std::array<int, 2> Domination::Tick(double Dt, const std::vector<std::array<int, 2>>& AtFlags)
 {
 	for (size_t I = 0; I < Flags.size() && I < AtFlags.size(); ++I)
