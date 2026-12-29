@@ -271,6 +271,7 @@ void SWowTile::Construct(const FArguments& Args)
 	Icon = Args._Icon;
 	Label.Set(Args._Text);
 	Note.Set(Args._Note);
+	Caption.Set(Args._Caption);
 	OnPress = Args._OnPress;
 	IsChosen = Args._IsChosen;
 	Wide = Args._Width;
@@ -289,16 +290,28 @@ void SWowTile::Draw(const FWowPen& Pen) const
 	// The words' ground: dark at the foot.
 	Pen.Part(PictureOf("shade_up"), {0.f, Whole.Y * 0.3f}, {Whole.X, Whole.Y * 0.7f}, FBox2f(FVector2f(0.f, 0.f), FVector2f(1.f, 1.f)), Rgb(0x050807, 0.94f), 2);
 	const bool bNote = !Note.IsEmpty();
-	const float Foot = Whole.Y - 20.f;
+	const float Foot = Whole.Y - 20.f, Named = Foot - (bNote ? 40.f : 16.f);
+	// Its sign stands beside the name, or over it where the tile is too narrow for both.
+	const bool bNarrow = !Icon.IsNone() && Whole.X < 290.f;
+	const FLinearColor Warm = Mix(Colour::Sand, Colour::Bright, FMath::Max(Lit, On));
 	if (!Icon.IsNone())
 	{
-		Pen.Icon(Icon, Pen.Side(38.f, Foot - (bNote ? 40.f : 16.f)), 40.f, Mix(Colour::Sand, Colour::Bright, FMath::Max(Lit, On)), 3, true);
+		Pen.Icon(Icon, bNarrow ? Pen.Side(40.f, Named - 50.f) : Pen.Side(38.f, Named), bNarrow ? 46.f : 40.f, Warm, 3, true);
 	}
-	const float TextFrom = Icon.IsNone() ? 20.f : 70.f;
-	Pen.Text(Label, Pen.Side(TextFrom, Foot - (bNote ? 40.f : 16.f)), Mix(Colour::Sand, FLinearColor::White, FMath::Max(Lit, On)), {Pen.Lead(), 0.5f}, 3);
+	const float TextFrom = Icon.IsNone() || bNarrow ? 20.f : 70.f;
+	// (Words longer than the tile are set smaller: they never leave it.)
+	Label.Fit(Pen.Geo.Scale, Whole.X - TextFrom - 16.f, 26.f);
+	Pen.Text(Label, Pen.Side(TextFrom, Named), Mix(Colour::Sand, FLinearColor::White, FMath::Max(Lit, On)), {Pen.Lead(), 0.5f}, 3);
 	if (bNote)
 	{
+		Note.Fit(Pen.Geo.Scale, Whole.X - 36.f, 17.f);
 		Pen.Text(Note, Pen.Side(20.f, Foot), Colour::Dim, {Pen.Lead(), 0.75f}, 3);
+	}
+	if (!Caption.IsEmpty())
+	{
+		Pen.Part(PictureOf("shade_up"), {0.f, 0.f}, {Whole.X, FMath::Min(96.f, Whole.Y * 0.4f)}, FBox2f(FVector2f(0.f, 1.f), FVector2f(1.f, 0.f)), Rgb(0x050807, 0.9f), 2);
+		Caption.Fit(Pen.Geo.Scale, Whole.X - 90.f, 17.f);
+		Pen.Text(Caption, Pen.Side(20.f, 28.f), Colour::Bright, {Pen.Lead(), 0.5f}, 3);
 	}
 	Pen.Box({0.f, 0.f}, Whole, FLinearColor(1.f, 1.f, 1.f, 0.6f), Frame(Radius, 1.f, Colour::Edge), 4);
 	if (On > 0.01f || Lit > 0.01f)

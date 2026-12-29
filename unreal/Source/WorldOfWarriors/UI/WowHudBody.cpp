@@ -59,7 +59,7 @@ void SWowGlass::DrawBody(const FWowPen& Pen) const
 	const FLinearColor Life = Level == Wow::Hud::Level::Low ? FMath::Lerp(Colour::Red, FLinearColor::White, 0.25f * Beat) : Level == Wow::Hud::Level::Half ? Colour::Bright : Rgb(0xF4EFE4);
 
 	// A soft dark behind it all, so the numbers hold on sand and on sky.
-	Pen.Box({X - 70.f, Foot - 126.f}, {560.f, 190.f}, FLinearColor(0.f, 0.f, 0.f, 0.42f), PictureOf("shadow"));
+	Pen.Haze({X + 170.f, Foot - 34.f}, {400.f, 150.f}, 0.72f);
 
 	// How he stands.
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(Now.Me->GetCharacterMovement());
@@ -226,7 +226,7 @@ void SWowGlass::DrawGun(const FWowPen& Pen) const
 	const FWowWeaponState& St = Now.Gun->GetState();
 	const Wow::Loadout* L = Now.Gun->GetLoadout();
 	const float Right = Size.X - Safe.Right, Foot = Size.Y - Safe.Bottom;
-	Pen.Box({Right - 500.f, Foot - 176.f}, {580.f, 240.f}, FLinearColor(0.f, 0.f, 0.f, 0.46f), PictureOf("shadow"));
+	Pen.Haze({Right - 150.f, Foot - 72.f}, {430.f, 200.f}, 0.76f);
 
 	// ---- What is in it ----
 	const int32 Ammo = L ? L->Current().Ammo : St.Ammo;
@@ -320,22 +320,23 @@ void SWowGlass::DrawGun(const FWowPen& Pen) const
 		Things.Add({"btn_boost", St.Pills, KeyFor(Wow::Input::Boost), true});
 	}
 	float X = Right;
-	constexpr float Box = 44.f;
+	constexpr float Picture = 36.f, Gap = 14.f;
 	for (int32 I = 0; I < Things.Num(); ++I)
 	{
 		const FThing& T = Things[I];
 		const float Kw = T.Key.IsValid() ? WowKey::Width(T.Key, 21.f, Pen.Geo.Scale) + 5.f : 0.f;
-		const float All = Box + Kw + 8.f;
-		X -= All;
+		// (The number stands beside its picture, not on it: "10" would hide it.)
+		FWowLabel& N = SayAt(TEXT("thing"), I, 19.f, true);
+		N.SetNumber(T.N);
+		const float Nw = N.Measure(Pen.Geo.Scale).X;
+		X -= Kw + Picture + 3.f + Nw + (I == 0 ? 0.f : Gap);
 		const float Y = Foot - 24.f;
 		const float A = T.N > 0 ? (T.bReady ? 1.f : 0.6f) : 0.3f;
 		if (T.Key.IsValid())
 		{
-			WowKey::Paint(Pen, T.Key, {X + 4.f, Y - 10.f}, 21.f, 0.9f * A, 2);
+			WowKey::Paint(Pen, T.Key, {X, Y - 10.f}, 21.f, 0.9f * A, 2);
 		}
-		Pen.Icon(T.Icon, {X + Kw + 21.f, Y}, 38.f, Fade(Colour::Sand, A), 2, true);
-		FWowLabel& N = SayAt(TEXT("thing"), I, 18.f, true);
-		N.SetNumber(T.N);
-		Pen.Text(N, {X + Kw + Box, Y + 11.f}, Fade(T.N > 0 ? FLinearColor::White : Colour::Red, FMath::Max(A, 0.7f)), {1.f, 0.5f}, 2);
+		Pen.Icon(T.Icon, {X + Kw + Picture * 0.5f, Y}, Picture, Fade(Colour::Sand, A), 2, true);
+		Pen.Text(N, {X + Kw + Picture + 3.f, Y}, Fade(T.N > 0 ? FLinearColor::White : Colour::Red, FMath::Max(A, 0.7f)), {0.f, 0.5f}, 2);
 	}
 }

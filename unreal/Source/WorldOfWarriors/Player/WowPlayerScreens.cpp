@@ -364,10 +364,8 @@ void AWowPlayerController::TellChoices()
 	}
 	bTold = true;
 	const UWowUserSettings& S = UWowUserSettings::Get();
-	if (!S.PlayerName.IsEmpty())
-	{
-		SetName(S.PlayerName);
-	}
+	// (Without a name of his own he is "the warrior" in everyone's language, never the machine's name.)
+	SetName(S.PlayerName.IsEmpty() ? TEXT("WARRIOR") : S.PlayerName);
 	ChooseGun(S.Primary);
 }
 

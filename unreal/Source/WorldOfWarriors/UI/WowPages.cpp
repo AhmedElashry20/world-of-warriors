@@ -78,6 +78,8 @@ namespace
 		C.Time = UWowUiSubsystem::Hours().ContainsByPredicate([&S](const FWowOffer& H) { return H.Id == S.LastTime; }) ? S.LastTime : FName("noon");
 		C.Squad = UWowUiSubsystem::Squads().Contains(S.LastSquad) ? S.LastSquad : 4;
 		C.Bots = FMath::Clamp(S.LastBots, 0, 2);
+		const TArray<FWowOffer>& Missions = UWowUiSubsystem::Missions();
+		C.Mission = Missions.ContainsByPredicate([&S](const FWowOffer& M) { return M.Id == S.LastMission; }) || Missions.IsEmpty() ? S.LastMission : Missions[0].Id;
 		return C;
 	}
 
@@ -90,8 +92,32 @@ namespace
 			S->LastTime = C.Time;
 			S->LastSquad = C.Squad;
 			S->LastBots = C.Bots;
+			S->LastMission = C.Mission;
 			S->Changed();
 		}
+	}
+
+	const FWowOffer* MissionOf(const FWowMatchChoice& C)
+	{
+		return C.Mode == FName("story") ? UWowUiSubsystem::Missions().FindByPredicate([&C](const FWowOffer& M) { return M.Id == C.Mission; }) : nullptr;
+	}
+
+	// The match in a line: the place, the hour and, where they are the player's to choose, the sides.
+	FText LineOf(const FWowMatchChoice& C)
+	{
+		if (const FWowOffer* M = MissionOf(C))
+		{
+			return FText::Format(INVTEXT("{0}  \u00B7  {1}"), Str(M->NameKey), MapName(M->Level));
+		}
+		if (C.Mode == FName("life"))
+		{
+			return MapName(C.Map);
+		}
+		if (C.Mode == FName("ffa"))
+		{
+			return FText::Format(INVTEXT("{0}  \u00B7  {1}  \u00B7  {2}"), MapName(C.Map), HourName(C.Time), BotsName(C.Bots));
+		}
+		return FText::Format(INVTEXT("{0}  \u00B7  {1}  \u00B7  {2}  \u00B7  {3}"), MapName(C.Map), HourName(C.Time), SquadName(C.Squad), BotsName(C.Bots));
 	}
 
 	void AskQuit(SWowShell& Shell)
@@ -133,7 +159,7 @@ public:
 		// The match as it was last played: one press and it starts.
 		const FWowMatchChoice Last = LastChoice();
 		const FWowOffer* Mode = UWowUiSubsystem::FindMode(Last.Mode);
-		const FText Line = FText::Format(INVTEXT("{0}  \u00B7  {1}  \u00B7  {2}  \u00B7  {3}"), MapName(Last.Map), HourName(Last.Time), SquadName(Last.Squad), BotsName(Last.Bots));
+		const FWowOffer* Mission = MissionOf(Last);
 		FString Version;
 		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
 		TSharedRef<FWowLabel> Name = MakeShared<FWowLabel>(43.f, true), Motto = MakeShared<FWowLabel>(15.f);
@@ -168,21 +194,16 @@ public:
 			+ SHorizontalBox::Slot().FillWidth(1.f)[SNew(SSpacer)]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 10.f)[Heading(TEXT("ui.home.again"))]
-				+ SVerticalBox::Slot().AutoHeight()
+				SNew(SBox).WidthOverride(540.f).HeightOverride(270.f)
 				[
-					SNew(SBox).WidthOverride(520.f).HeightOverride(230.f)
-					[
-						SNew(SWowTile).Picture(Last.Map == FName("Riyadh") ? FName("art_map_riyadh") : Mode->Picture).Icon(Mode->Icon).Text(Str(Mode->NameKey)).Note(Line).Aspect(0.f)
-							.OnPress([S, Last]() {
-								UWowUiSubsystem::Play("confirm");
-								if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
-								{
-									Ui->StartMatch(Last);
-								}
-							})
-					]
+					SNew(SWowTile).Picture(Mission ? Mission->Picture : UWowUiSubsystem::PictureOfMap(Last.Map)).Icon(Mode->Icon).Text(Str(Mode->NameKey)).Note(LineOf(Last))
+						.Caption(Str(TEXT("ui.home.again"))).Aspect(0.f).OnPress([S, Last]() {
+							UWowUiSubsystem::Play("confirm");
+							if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
+							{
+								Ui->StartMatch(Last);
+							}
+						})
 				]
 			]
 		];
@@ -215,7 +236,7 @@ public:
 		};
 		Add("ui_play", Str(TEXT("pause.resume")), [S]() { S->Resume(); });
 		Add("btn_settings", Str(TEXT("menu.settings")), [S]() { S->Go(EWowPage::Settings); });
-		Add("ui_prev", Str(TEXT("ui.pause.leave")), [S]() {
+		Add("ui_leave", Str(TEXT("ui.pause.leave")), [S]() {
 			S->Ask(Str(TEXT("ui.leave.ask")), Str(TEXT("ui.leave.body")), Str(TEXT("ui.pause.leave")), Str(TEXT("ui.stay")), [S]() {
 				if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
 				{
@@ -260,6 +281,7 @@ private:
 
 // ---------------------------------------------------------------- Play
 
+// The mode above, the place (or the mission) and the match's terms under it, the start at the end.
 class SWowPlay : public SWowPage
 {
 public:
@@ -269,63 +291,27 @@ public:
 	void Construct(const FArguments&, SWowShell& Of)
 	{
 		Choice = LastChoice();
-		SWowShell* S = &Of;
+		Shell = &Of;
 		const TSharedRef<SHorizontalBox> Modes = SNew(SHorizontalBox);
 		const TArray<FWowOffer>& All = UWowUiSubsystem::Modes();
 		for (int32 I = 0; I < All.Num(); ++I)
 		{
 			const FName Id = All[I].Id;
 			TSharedRef<SWowTile> T = SNew(SWowTile).Picture(All[I].Picture).Icon(All[I].Icon).Text(Str(All[I].NameKey)).Aspect(0.f)
-				.IsChosen([this, Id]() { return Choice.Mode == Id; }).OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Mode = Id; }); });
+				.IsChosen([this, Id]() { return Choice.Mode == Id; }).OnPress([this, Id]() {
+					Choose([Id](FWowMatchChoice& C) { C.Mode = Id; });
+					Fill();
+				});
 			if (Choice.Mode == Id)
 			{
 				Start = T;
 			}
-			Modes->AddSlot().FillWidth(1.f).Padding(I == 0 ? 0.f : 10.f, 0.f, I + 1 == All.Num() ? 0.f : 10.f, 0.f)[T];
-		}
-		const TSharedRef<SHorizontalBox> Maps = SNew(SHorizontalBox);
-		const TArray<FWowOffer> Places = UWowUiSubsystem::Maps();
-		for (int32 I = 0; I < Places.Num(); ++I)
-		{
-			const FName Id = Places[I].Id;
-			Maps->AddSlot().FillWidth(Id == FName("Riyadh") ? 1.7f : 1.f).Padding(I == 0 ? 0.f : 10.f, 0.f, I + 1 == Places.Num() ? 0.f : 10.f, 0.f)
-			[
-				SNew(SWowTile).Picture(Places[I].Picture).Text(Str(Places[I].NameKey)).Note(Str(Places[I].NoteKey)).Aspect(0.f)
-					.IsChosen([this, Id]() { return Choice.Map == Id; }).OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Map = Id; }); })
-			];
-		}
-		const TSharedRef<SHorizontalBox> Hours = SNew(SHorizontalBox);
-		for (const FWowOffer& H : UWowUiSubsystem::Hours())
-		{
-			const FName Id = H.Id;
-			Hours->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
-			[
-				SNew(SWowChip).Icon(H.Icon).Text(Str(H.NameKey)).Height(92.f).IsChosen([this, Id]() { return Choice.Time == Id; })
-					.OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Time = Id; }); })
-			];
-		}
-		const TSharedRef<SHorizontalBox> Squads = SNew(SHorizontalBox);
-		for (const int32 N : UWowUiSubsystem::Squads())
-		{
-			Squads->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
-			[
-				SNew(SWowChip).Text(Fill(TEXT("ui.squad.vs"), {{TEXT("n"), Number(N)}})).Height(56.f).IsChosen([this, N]() { return Choice.Squad == N; })
-					.OnPress([this, N]() { Choose([N](FWowMatchChoice& C) { C.Squad = N; }); })
-			];
-		}
-		const TSharedRef<SHorizontalBox> Bots = SNew(SHorizontalBox);
-		for (int32 L = 0; L < 3; ++L)
-		{
-			Bots->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
-			[
-				SNew(SWowChip).Text(BotsName(L)).Height(56.f).IsChosen([this, L]() { return Choice.Bots == L; })
-					.OnPress([this, L]() { Choose([L](FWowMatchChoice& C) { C.Bots = L; }); })
-			];
+			Modes->AddSlot().FillWidth(1.f).Padding(I == 0 ? 0.f : 9.f, 0.f, I + 1 == All.Num() ? 0.f : 9.f, 0.f)[T];
 		}
 		ChildSlot
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().FillHeight(1.06f)[Modes]
+			+ SVerticalBox::Slot().FillHeight(0.96f)[Modes]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 16.f)
 			[
 				// What the chosen mode is, in a line.
@@ -343,37 +329,18 @@ public:
 			+ SVerticalBox::Slot().FillHeight(1.f)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 24.f, 0.f)[Maps]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 24.f, 0.f)[SAssignNew(Where, SBox)]
 				+ SHorizontalBox::Slot().FillWidth(1.f)
 				[
 					SNew(SWowPanel).Padding(FMargin(24.f, 18.f, 24.f, 20.f)).Shade(0.88f)
 					[
 						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.time"))]
-						+ SVerticalBox::Slot().AutoHeight()[Hours]
-						+ SVerticalBox::Slot().FillHeight(1.f)[SNew(SSpacer)]
-						+ SVerticalBox::Slot().AutoHeight()
+						+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Terms, SBox)]
+						+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 14.f, 4.f, 0.f)
 						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.35f).Padding(0.f, 0.f, 12.f, 0.f)
-							[
-								SNew(SVerticalBox)
-								+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.squad"))]
-								+ SVerticalBox::Slot().AutoHeight()[Squads]
-							]
-							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f)
-							[
-								SNew(SVerticalBox)
-								+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.bots"))]
-								+ SVerticalBox::Slot().AutoHeight()[Bots]
-							]
-						]
-						+ SVerticalBox::Slot().FillHeight(1.f)[SNew(SSpacer)]
-						+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f)
-						[
-							SNew(SWowButton).Look(SWowButton::ELook::Main).Icon("ui_play").Text(Str(TEXT("ui.play.start"))).Height(72.f).TextSize(28.f).OnPress([this, S]() {
+							SNew(SWowButton).Look(SWowButton::ELook::Main).Icon("ui_play").Text(Str(TEXT("ui.play.start"))).Height(72.f).TextSize(28.f).OnPress([this]() {
 								KeepChoice(Choice);
-								if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
+								if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(Shell->Owner()))
 								{
 									Ui->StartMatch(Choice);
 								}
@@ -383,6 +350,11 @@ public:
 				]
 			]
 		];
+		Fill();
+		if (Of.CameFrom() == EWowPage::Maps && City)
+		{
+			Start = City;  // (back from the cities: the hand is where it left)
+		}
 	}
 	virtual TSharedPtr<SWidget> First() const override { return Start; }
 	virtual FText Title() const override { return Str(TEXT("ui.home.play")); }
@@ -394,7 +366,211 @@ private:
 		KeepChoice(Choice);
 	}
 
+	// What there is to choose under the mode: made again when a mode of another kind is taken.
+	void Fill()
+	{
+		const bool bStory = Choice.Mode == FName("story"), bLife = Choice.Mode == FName("life"), bEach = Choice.Mode == FName("ffa");
+		const int32 Kind = bStory ? 1 : bLife ? 2 : bEach ? 3 : 0;
+		if (Kind == Filled)
+		{
+			return;
+		}
+		Filled = Kind;
+		City.Reset();
+		if (bStory)
+		{
+			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+			const TArray<FWowOffer>& All = UWowUiSubsystem::Missions();
+			for (int32 I = 0; I < All.Num(); ++I)
+			{
+				const FName Id = All[I].Id;
+				Row->AddSlot().FillWidth(1.f).Padding(I == 0 ? 0.f : 9.f, 0.f, I + 1 == All.Num() ? 0.f : 9.f, 0.f)
+				[
+					SNew(SWowTile).Picture(All[I].Picture).Text(Str(All[I].NameKey)).Note(MapName(All[I].Level)).Aspect(0.f).IsChosen([this, Id]() { return Choice.Mission == Id; })
+						.OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Mission = Id; }); })
+				];
+			}
+			Where->SetContent(Row);
+			Terms->SetContent(StoryTerms());
+			return;
+		}
+		// The city, large: pressed, the page of all of them opens.
+		const TArray<FWowOffer> Places = UWowUiSubsystem::Maps();
+		const FWowOffer* At = Places.FindByPredicate([this](const FWowOffer& M) { return M.Id == Choice.Map; });
+		SAssignNew(City, SWowTile).Picture(UWowUiSubsystem::PictureOfMap(Choice.Map)).Icon("btn_map").Text(MapName(Choice.Map)).Note(At ? Str(At->NoteKey) : FText::GetEmpty())
+			.Caption(Str(TEXT("ui.play.change"))).Aspect(0.f).OnPress([this]() { Shell->Go(EWowPage::Maps); });
+		Where->SetContent(City.ToSharedRef());
+		if (bLife)
+		{
+			Terms->SetContent(LifeTerms());
+			return;
+		}
+		Terms->SetContent(MatchTerms(!bEach));
+	}
+
+	// The hour, the sides' size and how good the enemy is.
+	TSharedRef<SWidget> MatchTerms(bool bSides)
+	{
+		const TSharedRef<SHorizontalBox> Hours = SNew(SHorizontalBox);
+		for (const FWowOffer& H : UWowUiSubsystem::Hours())
+		{
+			const FName Id = H.Id;
+			Hours->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
+			[
+				SNew(SWowChip).Icon(H.Icon).Text(Str(H.NameKey)).Height(92.f).IsChosen([this, Id]() { return Choice.Time == Id; })
+					.OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Time = Id; }); })
+			];
+		}
+		const TSharedRef<SHorizontalBox> Squads = SNew(SHorizontalBox);
+		for (const int32 N : UWowUiSubsystem::Squads())
+		{
+			Squads->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
+			[
+				SNew(SWowChip).Text(WowUi::Fill(TEXT("ui.squad.vs"), {{TEXT("n"), Number(N)}})).Height(56.f).IsChosen([this, N]() { return Choice.Squad == N; })
+					.OnPress([this, N]() { Choose([N](FWowMatchChoice& C) { C.Squad = N; }); })
+			];
+		}
+		const TSharedRef<SHorizontalBox> Bots = SNew(SHorizontalBox);
+		for (int32 L = 0; L < 3; ++L)
+		{
+			Bots->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
+			[
+				SNew(SWowChip).Text(BotsName(L)).Height(56.f).IsChosen([this, L]() { return Choice.Bots == L; })
+					.OnPress([this, L]() { Choose([L](FWowMatchChoice& C) { C.Bots = L; }); })
+			];
+		}
+		const TSharedRef<SHorizontalBox> Sides = SNew(SHorizontalBox);
+		if (bSides)
+		{
+			Sides->AddSlot().FillWidth(1.35f).Padding(0.f, 0.f, 12.f, 0.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.squad"))]
+				+ SVerticalBox::Slot().AutoHeight()[Squads]
+			];
+		}
+		Sides->AddSlot().FillWidth(1.f).Padding(bSides ? 12.f : 0.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.bots"))]
+			+ SVerticalBox::Slot().AutoHeight()[Bots]
+		];
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 8.f)[Heading(TEXT("ui.play.time"))]
+			+ SVerticalBox::Slot().AutoHeight()[Hours]
+			+ SVerticalBox::Slot().FillHeight(1.f)[SNew(SSpacer)]
+			+ SVerticalBox::Slot().AutoHeight()[Sides]
+			+ SVerticalBox::Slot().FillHeight(1.f)[SNew(SSpacer)];
+	}
+
+	// The mission taken: its name, what is told of it, and that it has an hour of its own.
+	TSharedRef<SWidget> StoryTerms()
+	{
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 6.f)[Heading(TEXT("ui.play.mission"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 10.f)
+			[
+				Words(TAttribute<FText>::CreateLambda([this]() { const FWowOffer* M = MissionOf(Choice); return M ? Str(M->NameKey) : FText::GetEmpty(); }), 32.f, true, FLinearColor::White)
+			]
+			+ SVerticalBox::Slot().FillHeight(1.f).Padding(4.f, 0.f)
+			[
+				Words(TAttribute<FText>::CreateLambda([this]() { const FWowOffer* M = MissionOf(Choice); return M ? Str(M->NoteKey) : FText::GetEmpty(); }), 21.f, false, Colour::Sand, true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f)
+			[
+				Words(TAttribute<FText>::CreateLambda([this]() {
+					const FWowOffer* M = MissionOf(Choice);
+					return M ? FText::Format(INVTEXT("{0}  \u00B7  {1}"), HourName(M->Hour), Str(TEXT("ui.play.own_time"))) : FText::GetEmpty();
+				}), 19.f, false, Colour::Dim)
+			];
+	}
+
+	TSharedRef<SWidget> LifeTerms()
+	{
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f, 4.f, 10.f)[Words(Str(TEXT("ui.mode.life")), 32.f, true, FLinearColor::White)]
+			+ SVerticalBox::Slot().FillHeight(1.f).Padding(4.f, 0.f)[Words(Str(TEXT("ui.mode.life_line")), 21.f, false, Colour::Sand, true)];
+	}
+
 	FWowMatchChoice Choice;
+	int32 Filled = -1;
+	TSharedPtr<SWidget> Start;
+	TSharedPtr<SWidget> City;
+	TSharedPtr<SBox> Where;
+	TSharedPtr<SBox> Terms;
+};
+
+// ---------------------------------------------------------------- The cities
+
+class SWowPlaces : public SWowPage
+{
+public:
+	SLATE_BEGIN_ARGS(SWowPlaces) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments&, SWowShell& Of)
+	{
+		SWowShell* S = &Of;
+		const FName Now = LastChoice().Map;
+		All = UWowUiSubsystem::Maps();
+		// Up to six in a line, and no more lines than they need: few cities, larger pictures.
+		const int32 Across = All.Num() <= 4 ? FMath::Max(1, All.Num()) : All.Num() <= 8 ? 4 : All.Num() <= 10 ? 5 : 6;
+		const int32 Lines = FMath::DivideAndRoundUp(All.Num(), Across);
+		const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox);
+		for (int32 L = 0; L < Lines; ++L)
+		{
+			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+			for (int32 C = 0; C < Across; ++C)
+			{
+				const int32 I = L * Across + C;
+				const FMargin Room(C == 0 ? 0.f : 8.f, L == 0 ? 0.f : 8.f, C + 1 == Across ? 0.f : 8.f, L + 1 == Lines ? 0.f : 8.f);
+				if (!All.IsValidIndex(I))
+				{
+					Row->AddSlot().FillWidth(1.f).Padding(Room)[SNew(SSpacer)];
+					continue;
+				}
+				const FName Id = All[I].Id;
+				TSharedRef<SWowTile> T = SNew(SWowTile).Picture(All[I].Picture).Text(Str(All[I].NameKey)).Aspect(0.f).IsChosen([Now, Id]() { return Now == Id; }).OnPress([S, Id]() {
+					FWowMatchChoice Choice = LastChoice();
+					Choice.Map = Id;
+					KeepChoice(Choice);
+					S->Go(EWowPage::Play);
+				});
+				T->OnLit = [this, I]() { Lit = I; };
+				if (Id == Now || !Start)
+				{
+					Start = T;
+					Lit = I;
+				}
+				Row->AddSlot().FillWidth(1.f).Padding(Room)[T];
+			}
+			Table->AddSlot().FillHeight(1.f)[Row];
+		}
+		ChildSlot
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().FillHeight(1.f).MaxHeight(Lines == 1 ? 520.f : 900.f)[Table]
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 18.f, 4.f, 0.f)
+			[
+				// What there is in the one under his hand.
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 16.f, 0.f)
+				[
+					Words(TAttribute<FText>::CreateLambda([this]() { return All.IsValidIndex(Lit) ? Str(All[Lit].NameKey) : FText::GetEmpty(); }), 26.f, true, Colour::Bright)
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					Words(TAttribute<FText>::CreateLambda([this]() { return All.IsValidIndex(Lit) ? Str(All[Lit].NoteKey) : FText::GetEmpty(); }), 20.f, false, Colour::Sand)
+				]
+			]
+		];
+	}
+	virtual TSharedPtr<SWidget> First() const override { return Start; }
+	virtual FText Title() const override { return Str(TEXT("ui.play.places")); }
+
+private:
+	TArray<FWowOffer> All;
+	int32 Lit = INDEX_NONE;
 	TSharedPtr<SWidget> Start;
 };
 
@@ -942,6 +1118,8 @@ TSharedRef<SWowPage> WowPages::Make(EWowPage Which, SWowShell& Shell)
 	{
 	case EWowPage::Play:
 		return SNew(SWowPlay, Shell);
+	case EWowPage::Maps:
+		return SNew(SWowPlaces, Shell);
 	case EWowPage::Weapons:
 		return SNew(SWowGuns, Shell);
 	case EWowPage::Soldier:

@@ -14,6 +14,7 @@
 
 class IInputProcessor;
 class SWidget;
+class AGameStateBase;
 class SWowCurtain;
 class UAudioComponent;
 class UInputMappingContext;
@@ -26,6 +27,11 @@ struct FWowOffer
 	FString NoteKey;
 	FName Icon;
 	FName Picture;
+	// A mode's class ("/Script/WorldOfWarriors.WowGameMode"): offered only when this build has it.
+	FString Class;
+	// A mission's level and its own hour (Content/Data/Story/<id>.story).
+	FName Level;
+	FName Hour;
 };
 
 // What is played: the lobby's choice, and what the loading screen shows.
@@ -36,6 +42,7 @@ struct FWowMatchChoice
 	FName Time = FName("noon");
 	int32 Squad = 4;
 	int32 Bots = 2;
+	FName Mission;
 
 	FString Options() const;  // "game=tdm?time=noon?squad=4?bots=hard"
 };
@@ -64,6 +71,11 @@ public:
 	static TArray<FWowOffer> Maps();
 	static const TArray<int32>& Squads();
 	static const FWowOffer* FindMode(FName Id);
+	static const TArray<FWowOffer>& Missions();
+	// The mode being played, by its class (also on a client); null for one the lobby does not know.
+	static const FWowOffer* ModeOf(const AGameStateBase* State);
+	// The picture of a level ("art_map_riyadh"), the general one when it has none.
+	static FName PictureOfMap(FName Level);
 
 	// ---- Going there ----
 	void StartMatch(const FWowMatchChoice& Choice);
@@ -94,7 +106,7 @@ public:
 	const TArray<FString>& LastLosers() const { return Losers; }
 
 private:
-	void ShowCurtain(FName Map, FName Mode, FName Picture);
+	void ShowCurtain(FName Map, FName Mode, FName Hour, FName Picture, const FText& Title = FText::GetEmpty());
 	void DropCurtain();
 	void Travel(const FString& Map, const FString& Options);
 	void ApplyKeys();

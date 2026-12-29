@@ -28,6 +28,8 @@ void SWowGlass::StepMatch(float Dt)
 	{
 		return;
 	}
+	const FWowOffer* Mode = UWowUiSubsystem::ModeOf(G);
+	bEach = Mode && Mode->Id == FName("ffa");
 	const bool bEnd = G->Phase == EWowMatchPhase::Results && !G->bWorld;
 	BoardIn = WowUi::Ease(BoardIn, Now.PC->IsBoardOpen() ? 1.f : 0.f, Dt, 0.14f);
 	EndIn = WowUi::Ease(EndIn, bEnd ? 1.f : 0.f, Dt, bEnd ? 0.35f : 0.15f);
@@ -66,6 +68,11 @@ void SWowGlass::StepMatch(float Dt)
 		Table.Sort([](const FPlace& A, const FPlace& B) {
 			return Wow::Hud::Above({A.Score, A.Kills, A.Deaths, A.Id}, {B.Score, B.Kills, B.Deaths, B.Id});
 		});
+		MyDown = BestDown = 0;
+		for (const FPlace& P : Table)
+		{
+			(P.bMe ? MyDown : BestDown) = P.bMe ? P.Kills : FMath::Max(BestDown, P.Kills);
+		}
 	}
 
 	// What Use would do, and the last message: each kept while it fades.
@@ -201,8 +208,8 @@ void SWowGlass::StepCalls(float Dt)
 	S.bPlaying = G->Phase == EWowMatchPhase::Playing && !G->bWorld && G->StoryState < 0 && Now.Team >= 0;
 	S.Round = G->Round;
 	S.Clock = G->Clock;
-	S.Mine = Ours == 0 ? G->ScoreTeam0 : G->ScoreTeam1;
-	S.Theirs = Ours == 0 ? G->ScoreTeam1 : G->ScoreTeam0;
+	S.Mine = bEach ? MyDown : Ours == 0 ? G->ScoreTeam0 : G->ScoreTeam1;
+	S.Theirs = bEach ? BestDown : Ours == 0 ? G->ScoreTeam1 : G->ScoreTeam0;
 	S.Limit = G->ScoreLimit;
 	for (const FWowFlagState& F : G->Flags)
 	{
@@ -271,7 +278,7 @@ void SWowGlass::DrawScore(const FWowPen& Pen) const
 		const int32 Team = I == 0 ? Ours : 1 - Ours;
 		const float X = I == 0 ? Mid - ClockW * 0.5f - Gap - SideW : Mid + ClockW * 0.5f + Gap;
 		const FLinearColor C = I == 0 ? UWowUserSettings::Friend() : UWowUserSettings::Foe();
-		const int32 Score = bBattle ? Standing[Team] : Team == 0 ? G->ScoreTeam0 : G->ScoreTeam1;
+		const int32 Score = bEach ? (I == 0 ? MyDown : BestDown) : bBattle ? Standing[Team] : Team == 0 ? G->ScoreTeam0 : G->ScoreTeam1;
 		Plate(Pen, {X, Y}, {SideW, Tall}, 0.58f, 6.f);
 		FWowLabel& L = SayAt(TEXT("score"), I, 33.f, true);
 		L.SetNumber(Score);
@@ -287,7 +294,9 @@ void SWowGlass::DrawScore(const FWowPen& Pen) const
 	const float Under = Y + Tall + 34.f;
 	if (G->Phase == EWowMatchPhase::Warmup)
 	{
-		const TCHAR* Goal = G->HardpointRadius > 0.f ? TEXT("ui.hud.goal_hp") : !G->Flags.IsEmpty() ? TEXT("ui.hud.goal_dom") : bBattle ? TEXT("ui.hud.goal_op") : TEXT("ui.hud.goal_tdm");
+		const FWowOffer* Mode = UWowUiSubsystem::ModeOf(G);
+		const TCHAR* Goal = Mode && Mode->Id == FName("war") ? TEXT("ui.hud.goal_war") : bEach ? TEXT("ui.hud.goal_ffa") : G->HardpointRadius > 0.f ? TEXT("ui.hud.goal_hp")
+			: !G->Flags.IsEmpty() ? TEXT("ui.hud.goal_dom") : bBattle ? TEXT("ui.hud.goal_op") : TEXT("ui.hud.goal_tdm");
 		FWowLabel& Starts = Say("starts", 28.f, true);
 		Starts.SetKey(TEXT("ui.hud.starts_in"));
 		FWowLabel& N = Say("starts_n", 92.f, true);
@@ -295,7 +304,7 @@ void SWowGlass::DrawScore(const FWowPen& Pen) const
 		FWowLabel& What = Say("goal", 23.f);
 		What.SetKey(Goal);
 		const float Top = Size.Y * 0.27f;
-		Pen.Box({Mid - 330.f, Top - 80.f}, {660.f, 250.f}, FLinearColor(0.f, 0.f, 0.f, 0.45f), PictureOf("shadow"));
+		Pen.Haze({Mid, Top + 60.f}, {460.f, 210.f}, 0.74f);
 		Pen.Text(Starts, {Mid, Top}, Colour::Sand, {0.5f, 0.5f}, 2);
 		Pen.Text(N, {Mid, Top + 62.f}, Colour::Bright, {0.5f, 0.5f}, 2);
 		Pen.Text(What, {Mid, Top + 126.f}, Colour::Dim, {0.5f, 0.5f}, 2);
@@ -374,9 +383,10 @@ void SWowGlass::DrawLines(const FWowPen& Pen) const
 		const FLine& L = Lines[I];
 		FWowLabel& W = SayAt(TEXT("told"), I, 19.f, L.Colour.Equals(Colour::Bright));
 		W.Set(L.Text);
-		Pen.Icon(L.Icon, {Safe.Left + 13.f, Y}, 25.f, L.Colour, 2, true);
-		Pen.Text(W, {Safe.Left + 34.f, Y}, L.Colour, {0.f, 0.5f}, 2);
-		Y += 32.f;
+		Plate(Pen, {Safe.Left - 4.f, Y - 16.f}, {W.Measure(Pen.Geo.Scale).X + 52.f, 32.f}, 0.6f, 6.f);
+		Pen.Icon(L.Icon, {Safe.Left + 14.f, Y}, 24.f, L.Colour, 2);
+		Pen.Text(W, {Safe.Left + 36.f, Y}, L.Colour, {0.f, 0.5f}, 2);
+		Y += 36.f;
 	}
 }
 
@@ -449,7 +459,7 @@ void SWowGlass::DrawCall(const FWowPen& Pen) const
 	const FWowLabel& L = Say("call", 38.f, true);
 	const float W = L.Measure(Pen.Geo.Scale).X;
 	const FVector2f At(Size.X * 0.5f, Size.Y * 0.245f - 14.f * (1.f - In));
-	Pen.Box(At - FVector2f(W * 0.5f + 130.f, 64.f), {W + 260.f, 140.f}, FLinearColor(0.f, 0.f, 0.f, 0.5f * A), PictureOf("shadow"));
+	Pen.Haze(At + FVector2f(0.f, 8.f), {W * 0.5f + 220.f, 100.f}, 0.76f * A);
 	Pen.Text(L, At, Fade(C, A), {0.5f, 0.5f}, 2);
 	const float Band = FMath::Min(W, 240.f) * In;
 	Pen.Box(At + FVector2f(-Band * 0.5f, 34.f), {Band, 9.f}, Fade(Colour::Brass, A), PictureOf("band_najdi"), 2);
@@ -502,7 +512,7 @@ void SWowGlass::DrawDeath(const FWowPen& Pen) const
 	const float A = Smooth((DeadFor - 0.25f) / 0.4f);
 	const float Mid = Size.X * 0.5f, Y = Size.Y * 0.62f;
 	Pen.Box({0.f, 0.f}, Size, Fade(FLinearColor::Black, 0.75f * A), PictureOf("vignette"));
-	Pen.Box({Mid - 480.f, Y - 110.f}, {960.f, 300.f}, FLinearColor(0.f, 0.f, 0.f, 0.6f * A), PictureOf("shadow"));
+	Pen.Haze({Mid, Y + 66.f}, {640.f, 230.f}, 0.8f * A);
 	FWowLabel& Down = Say("down", 46.f, true);
 	Down.SetKey(TEXT("ui.hud.spectate"));
 	Pen.Text(Down, {Mid, Y}, Fade(Colour::Red, A), {0.5f, 0.5f}, 2);
@@ -541,11 +551,13 @@ void SWowGlass::DrawDeath(const FWowPen& Pen) const
 }
 
 // One side's players, the best first: `At` its corner, `W` its width; `First` tells the two sides' words apart.
+// Where every man is a side of his own, all of them (`Team` under 0), the two halves one after the other.
 void SWowGlass::DrawTeam(const FWowPen& Pen, int32 Team, FVector2f At, float W, float Alpha, int32 First) const
 {
 	using namespace WowUi;
-	const FLinearColor C = SideColour(Team);
+	const FLinearColor C = Team < 0 ? Colour::Brass : SideColour(Team);
 	const float Row = RowTall();
+	const int32 HalfOf = (Table.Num() + 1) / 2;
 	// A place `From` in from the side reading starts at; words there keep to that side, numbers to their middle.
 	const auto In = [&](float From) { return Pen.bRtl ? At.X + W - From : At.X + From; };
 	const auto Middle = [&](float FromEnd) { return Pen.bRtl ? At.X + FromEnd : At.X + W - FromEnd; };
@@ -553,11 +565,14 @@ void SWowGlass::DrawTeam(const FWowPen& Pen, int32 Team, FVector2f At, float W, 
 	Pen.Box(At, {W, 62.f}, Fade(C, 0.24f * Alpha), nullptr, 1);
 	Pen.Box(At, {W, 3.f}, Fade(C, Alpha), nullptr, 2);
 	FWowLabel& Name = SayAt(TEXT("side"), First, 27.f, true);
-	Name.SetKey(IsOurs(Team) ? TEXT("ui.board.ours") : TEXT("ui.board.theirs"));
+	Name.SetKey(Team < 0 ? TEXT("ui.board.all") : IsOurs(Team) ? TEXT("ui.board.ours") : TEXT("ui.board.theirs"));
 	Pen.Text(Name, {In(22.f), At.Y + 32.f}, Fade(Colour::Sand, Alpha), {Lead, 0.5f}, 3);
 	FWowLabel& Points = SayAt(TEXT("side_points"), First, 38.f, true);
-	Points.SetNumber(Now.Match->ZoneRadius > 0.f ? Standing[FMath::Clamp(Team, 0, 1)] : Team == 0 ? Now.Match->ScoreTeam0 : Now.Match->ScoreTeam1);
-	Pen.Text(Points, {In(W - 22.f), At.Y + 31.f}, Fade(C, Alpha), {1.f - Lead, 0.5f}, 3);
+	Points.SetNumber(Team < 0 ? FMath::Max(MyDown, BestDown) : Now.Match->ZoneRadius > 0.f ? Standing[FMath::Clamp(Team, 0, 1)] : Team == 0 ? Now.Match->ScoreTeam0 : Now.Match->ScoreTeam1);
+	if (Team >= 0 || First == 0)
+	{
+		Pen.Text(Points, {In(W - 22.f), At.Y + 31.f}, Fade(C, Alpha), {1.f - Lead, 0.5f}, 3);
+	}
 
 	// What each column is (its middle, from the far side).
 	struct FColumn
@@ -581,11 +596,15 @@ void SWowGlass::DrawTeam(const FWowPen& Pen, int32 Team, FVector2f At, float W, 
 	int32 Place = 0;
 	for (const FPlace& P : Table)
 	{
-		if (P.Team != Team)
+		if (Team >= 0 && P.Team != Team)
 		{
 			continue;
 		}
 		const int32 Id = First * 100 + Place++;
+		if (Team < 0 && (Place > HalfOf) != (First == 1))
+		{
+			continue;
+		}
 		if (P.bMe)
 		{
 			Pen.Box({At.X, Y}, {W, Row - 3.f}, Fade(Colour::Brass, 0.3f * Alpha), nullptr, 1);
@@ -633,17 +652,19 @@ void SWowGlass::DrawBoard(const FWowPen& Pen) const
 	using namespace WowUi;
 	const int32 Ours = Now.Team == 1 ? 1 : 0;
 	int32 Most = 0;
-	for (int32 T = 0; T < 2; ++T)
+	for (int32 T = 0; T < 2 && !bEach; ++T)
 	{
 		Most = FMath::Max(Most, Table.FilterByPredicate([T](const FPlace& P) { return P.Team == T; }).Num());
 	}
+	Most = bEach ? (Table.Num() + 1) / 2 : Most;
 	const float W = FMath::Min(1480.f, Size.X - 120.f), Half = (W - 24.f) * 0.5f, Tall = 176.f + 26.f + Most * RowTall();
 	const FVector2f At(Size.X * 0.5f - W * 0.5f, FMath::Max(150.f, Size.Y * 0.5f - Tall * 0.5f));
 	Pen.Box(At - FVector2f(28.f, 24.f), {W + 56.f, Tall + 48.f}, Fade(Colour::Ink, 0.88f), Round(10.f));
 	Pen.Box(At - FVector2f(28.f, 24.f), {W + 56.f, Tall + 48.f}, Fade(FLinearColor::White, 0.5f), Frame(10.f, 1.5f, Colour::Brass), 1);
 	// The mode and the place, over both sides.
 	const AWowGameState* G = Now.Match;
-	const TCHAR* Mode = G->HardpointRadius > 0.f ? TEXT("ui.mode.hp") : !G->Flags.IsEmpty() ? TEXT("ui.mode.dom") : G->ZoneRadius > 0.f ? TEXT("ui.mode.op") : TEXT("ui.mode.tdm");
+	const FWowOffer* Known = UWowUiSubsystem::ModeOf(G);
+	const TCHAR* Mode = Known ? *Known->NameKey : G->HardpointRadius > 0.f ? TEXT("ui.mode.hp") : !G->Flags.IsEmpty() ? TEXT("ui.mode.dom") : G->ZoneRadius > 0.f ? TEXT("ui.mode.op") : TEXT("ui.mode.tdm");
 	FWowLabel& Title = Say("board_title", 32.f, true);
 	Title.SetKey(Mode);
 	const float Lead = Pen.Lead();
@@ -654,8 +675,8 @@ void SWowGlass::DrawBoard(const FWowPen& Pen) const
 	Pen.Text(Where, {Pen.bRtl ? At.X : At.X + W, At.Y + 22.f}, Colour::Dim, {1.f - Lead, 0.5f}, 3);
 	const float Top = At.Y + 62.f;
 	const float FirstX = Pen.bRtl ? At.X + Half + 24.f : At.X, OtherX = Pen.bRtl ? At.X : At.X + Half + 24.f;
-	DrawTeam(Pen, Ours, {FirstX, Top}, Half, 1.f, 0);
-	DrawTeam(Pen, 1 - Ours, {OtherX, Top}, Half, 1.f, 1);
+	DrawTeam(Pen, bEach ? -1 : Ours, {FirstX, Top}, Half, 1.f, 0);
+	DrawTeam(Pen, bEach ? -1 : 1 - Ours, {OtherX, Top}, Half, 1.f, 1);
 }
 
 void SWowGlass::DrawResults(const FWowPen& Pen) const
@@ -663,12 +684,12 @@ void SWowGlass::DrawResults(const FWowPen& Pen) const
 	using namespace WowUi;
 	const AWowGameState* G = Now.Match;
 	const int32 Ours = Now.Team == 1 ? 1 : 0;
-	const bool bWon = G->Winner == Ours, bDraw = G->Winner < 0;
+	const bool bWon = G->Winner == (bEach ? Now.Team : Ours), bDraw = G->Winner < 0;
 	const FLinearColor C = bDraw ? Colour::Sand : bWon ? Colour::Bright : Colour::Red;
 	const float Mid = Size.X * 0.5f;
-	Pen.Box({0.f, 0.f}, Size, Fade(Colour::Ink, 0.8f));
+	Pen.Box({0.f, 0.f}, Size, Fade(Colour::Ink, 0.9f));
 	Pen.Box({0.f, 0.f}, Size, Fade(Colour::Brass, 0.05f), PictureOf("pattern_star"), 1);
-	Pen.Box({Mid - 620.f, -60.f}, {1240.f, 420.f}, Fade(C, 0.14f), PictureOf("shadow"), 1);
+	Pen.Box({Mid - 900.f, -170.f}, {1800.f, 560.f}, Fade(C, 0.16f), PictureOf("glow"), 1);
 
 	FWowLabel& Word = Say("end_word", 104.f, true);
 	Word.SetKey(bDraw ? TEXT("ui.end.draw") : bWon ? TEXT("ui.end.win") : TEXT("ui.end.loss"));
@@ -685,8 +706,8 @@ void SWowGlass::DrawResults(const FWowPen& Pen) const
 		Pen.Text(L, {Mid, 232.f}, Colour::Sand, {0.5f, 0.5f}, 3);
 	}
 	const float W = FMath::Min(1480.f, Size.X - 120.f), Half = (W - 24.f) * 0.5f, X = Mid - W * 0.5f, Top = 286.f;
-	DrawTeam(Pen, Ours, {Pen.bRtl ? X + Half + 24.f : X, Top}, Half, 1.f, 0);
-	DrawTeam(Pen, 1 - Ours, {Pen.bRtl ? X : X + Half + 24.f, Top}, Half, 1.f, 1);
+	DrawTeam(Pen, bEach ? -1 : Ours, {Pen.bRtl ? X + Half + 24.f : X, Top}, Half, 1.f, 0);
+	DrawTeam(Pen, bEach ? -1 : 1 - Ours, {Pen.bRtl ? X : X + Half + 24.f, Top}, Half, 1.f, 1);
 
 	const float Foot = Size.Y - Safe.Bottom - 60.f;
 	if (Table.Num() > 0 && Table[0].Score > 0)

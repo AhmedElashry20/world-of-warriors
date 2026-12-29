@@ -79,14 +79,14 @@ AWowMenuStage::FShot AWowMenuStage::ShotOf(EWowPage Page)
 	case EWowPage::Play:
 		return {560.f, 120.f, 150.f, 0.1f, 44.f, 1.2f};
 	case EWowPage::Weapons:
-		return {300.f, 122.f, 134.f, 0.f, 38.f, 2.f};
+		return {300.f, 122.f, 106.f, 0.f, 38.f, 2.f};
 	case EWowPage::Soldier:
-		return {520.f, 93.f, 112.f, 0.3f, 40.f, 2.8f};
+		return {520.f, 93.f, 92.f, 0.3f, 40.f, 2.8f};
 	case EWowPage::Settings:
 	case EWowPage::Credits:
 		return {560.f, 110.f, 140.f, 0.72f, 44.f, 1.4f};
 	default:
-		return {390.f, 116.f, 128.f, 0.36f, 38.f, 2.8f};
+		return {390.f, 116.f, 92.f, 0.36f, 38.f, 2.8f};
 	}
 }
 

@@ -117,6 +117,7 @@ public:
 		SLATE_ARGUMENT(FName, Icon)
 		SLATE_ARGUMENT(FText, Text)
 		SLATE_ARGUMENT(FText, Note)
+		SLATE_ARGUMENT(FText, Caption)    // what pressing it does, small over its head
 		SLATE_ARGUMENT(float, Width)
 		SLATE_ARGUMENT(float, Height)
 		SLATE_ARGUMENT(float, Aspect)     // the picture's own (width by height)
@@ -130,8 +131,9 @@ protected:
 	FName Picture;
 	FName Icon;
 	float Aspect = 1.f;
-	FWowLabel Label{26.f, true};
-	FWowLabel Note{17.f};
+	mutable FWowLabel Label{26.f, true};
+	mutable FWowLabel Note{17.f};
+	mutable FWowLabel Caption{17.f, true};
 };
 
 // ---- One of a line of choices with a picture each: the hours, the squad, the tabs ----

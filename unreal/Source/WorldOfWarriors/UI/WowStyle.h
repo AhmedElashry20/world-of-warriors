@@ -93,6 +93,8 @@ public:
 	bool IsEmpty() const { return Shown.IsEmpty(); }
 	// In the widget's own units.
 	FVector2f Measure(float Scale) const;
+	// No wider than `Room`: set smaller when the words are longer (never larger than `Most`).
+	void Fit(float Scale, float Room, float Most);
 	FShapedGlyphSequencePtr Shape(float Scale) const;
 
 private:
@@ -101,6 +103,8 @@ private:
 	FString Key;
 	int64 Held = MIN_int64;
 	uint8 HeldAs = 0;
+	FVector3f FittedIn = FVector3f::ZeroVector;
+	FString Fitted;
 	float Size;
 	bool bBold;
 	mutable FShapedGlyphSequencePtr Shaped;
@@ -120,6 +124,8 @@ struct WORLDOFWARRIORS_API FWowPen
 	// Centred on `Middle`, turned clockwise.
 	void Turned(FVector2f Middle, FVector2f Extent, float Degrees, const FLinearColor& C, const FSlateBrush* Brush = nullptr, int32 Up = 0) const;
 	void Icon(FName Picture, FVector2f Middle, float Side, const FLinearColor& C, int32 Up = 1, bool bShade = false) const;
+	// A dark that has no edge, so that light words hold on sand and on sky: gone `Half` from its middle.
+	void Haze(FVector2f Middle, FVector2f Half, float Dark, int32 Up = 0) const;
 	void Line(const TArray<FVector2f>& Points, const FLinearColor& C, float Thickness, int32 Up = 0) const;
 	// `Anchor`: which part of the words sits at `At` (0,0 the top left; 0.5,0.5 the middle).
 	void Text(const FWowLabel& Words, FVector2f At, const FLinearColor& C, FVector2f Anchor = FVector2f(0.f, 0.f), int32 Up = 1, bool bShade = true) const;

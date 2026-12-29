@@ -7484,8 +7484,8 @@ msgid "Domination"
 msgstr "سيطرة"
 
 msgctxt "WowStrings,ui.mode.dom_line"
-msgid "Three flags: hold them, and each scores for your team every few seconds."
-msgstr "ثلاثة أعلام: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ."
+msgid "Flags over the city: hold them, and each scores for your team every few seconds."
+msgstr "أعلام في المدينة: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ."
 
 msgctxt "WowStrings,ui.mode.hp"
 msgid "Hardpoint"
@@ -8658,3 +8658,195 @@ msgstr "اسحب لورا دلوقتي عشان تنزل بهدوء"
 msgctxt "WowStrings,op.zone_held"
 msgid "The circle starts when everybody is on the ground"
 msgstr "الدايرة هتبدأ لما الكل ينزل على الأرض"
+
+msgctxt "WowStrings,ui.mode.war"
+msgid "The war"
+msgstr "الحرب"
+
+msgctxt "WowStrings,ui.mode.war_line"
+msgid "Two armies over the city, street by street: take the front's next place and push the enemy back to his start."
+msgstr "جيشان على المدينة شارعًا بعد شارع: خذ الموقع التالي على الجبهة وادفع العدو إلى بدايته."
+
+msgctxt "WowStrings,ui.mode.ffa"
+msgid "Every man for himself"
+msgstr "كل واحد لنفسه"
+
+msgctxt "WowStrings,ui.mode.ffa_line"
+msgid "No team and no friend: everyone you see is an enemy. The first to the limit wins."
+msgstr "لا فريق ولا صديق: كل من تراه عدو، والفوز لمن يصل إلى الحد أولًا."
+
+msgctxt "WowStrings,ui.mode.story_line"
+msgid "Missions with a squad and a voice on the radio: Riyadh, Cairo and Jeddah."
+msgstr "مهمات مع فصيلة وصوت على اللاسلكي: الرياض والقاهرة وجدة."
+
+msgctxt "WowStrings,ui.mode.life_line"
+msgid "Live in the city: work, eat, buy, hunt, and grow from eighteen into a warrior."
+msgstr "عِش في المدينة: اعمل وكُل واشترِ واصطد، واكبر من الثامنة عشرة حتى تصير محاربًا."
+
+msgctxt "WowStrings,ui.hud.goal_war"
+msgid "Take the front"
+msgstr "تقدّم على الجبهة"
+
+msgctxt "WowStrings,ui.hud.goal_ffa"
+msgid "Everyone is an enemy"
+msgstr "الجميع أعداء"
+
+msgctxt "WowStrings,ui.board.all"
+msgid "Everyone"
+msgstr "الجميع"
+
+msgctxt "WowStrings,ui.board.best"
+msgid "Leader"
+msgstr "المتصدر"
+
+msgctxt "WowStrings,ui.soldier.unnamed"
+msgid "Warrior"
+msgstr "المحارب"
+
+msgctxt "WowStrings,ui.play.where"
+msgid "Where"
+msgstr "المكان"
+
+msgctxt "WowStrings,ui.play.mission"
+msgid "The mission"
+msgstr "المهمة"
+
+msgctxt "WowStrings,ui.play.places"
+msgid "Choose the city"
+msgstr "اختر المدينة"
+
+msgctxt "WowStrings,ui.play.change"
+msgid "Change the city"
+msgstr "غيّر المدينة"
+
+msgctxt "WowStrings,ui.play.own_time"
+msgid "The mission has its own hour"
+msgstr "للمهمة وقتها الخاص"
+
+msgctxt "WowStrings,ui.map.riyadholaya"
+msgid "Riyadh: Al-Olaya"
+msgstr "الرياض: العليا"
+
+msgctxt "WowStrings,ui.map.riyadholaya_line"
+msgid "Glass towers and wide avenues"
+msgstr "أبراج زجاجية وشوارع عريضة"
+
+msgctxt "WowStrings,ui.map.jeddah"
+msgid "Jeddah: Al-Balad"
+msgstr "جدة: البلد"
+
+msgctxt "WowStrings,ui.map.jeddah_line"
+msgid "Coral-stone houses and carved wooden windows"
+msgstr "بيوت الحجر المنقبي والرواشين"
+
+msgctxt "WowStrings,ui.map.jeddahhamra"
+msgid "Jeddah: Al-Hamra"
+msgstr "جدة: الحمراء"
+
+msgctxt "WowStrings,ui.map.jeddahhamra_line"
+msgid "White villas and palms by the sea"
+msgstr "فلل بيضاء ونخيل بجوار البحر"
+
+msgctxt "WowStrings,ui.map.cairo"
+msgid "Cairo: Al-Muizz Street"
+msgstr "القاهرة: شارع المعز"
+
+msgctxt "WowStrings,ui.map.cairo_line"
+msgid "A thousand years of stone, minarets and markets"
+msgstr "ألف عام من الحجر والمآذن والأسواق"
+
+msgctxt "WowStrings,ui.map.cairodowntown"
+msgid "Cairo: Downtown"
+msgstr "القاهرة: وسط البلد"
+
+msgctxt "WowStrings,ui.map.cairodowntown_line"
+msgid "Old apartment blocks round wide squares"
+msgstr "عمارات قديمة حول ميادين واسعة"
+
+msgctxt "WowStrings,ui.map.damascus"
+msgid "Damascus: the old city"
+msgstr "دمشق: المدينة القديمة"
+
+msgctxt "WowStrings,ui.map.damascus_line"
+msgid "Covered markets, black and white stone"
+msgstr "أسواق مسقوفة وحجر أبلق"
+
+msgctxt "WowStrings,ui.map.dubai"
+msgid "Dubai: Al Fahidi"
+msgstr "دبي: الفهيدي"
+
+msgctxt "WowStrings,ui.map.dubai_line"
+msgid "Wind towers over narrow lanes"
+msgstr "براجيل فوق سكك ضيقة"
+
+msgctxt "WowStrings,ui.map.deira"
+msgid "Dubai: Deira"
+msgstr "دبي: ديرة"
+
+msgctxt "WowStrings,ui.map.deira_line"
+msgid "The gold market and the creek"
+msgstr "سوق الذهب والخور"
+
+msgctxt "WowStrings,ui.map.abudhabi"
+msgid "Abu Dhabi: Qasr Al Hosn"
+msgstr "أبوظبي: قصر الحصن"
+
+msgctxt "WowStrings,ui.map.abudhabi_line"
+msgid "The white fort among the towers"
+msgstr "الحصن الأبيض بين الأبراج"
+
+msgctxt "WowStrings,ui.map.amman"
+msgid "Amman: Downtown"
+msgstr "عمّان: وسط البلد"
+
+msgctxt "WowStrings,ui.map.amman_line"
+msgid "Stone houses climbing the hills"
+msgstr "بيوت حجرية تصعد الجبال"
+
+msgctxt "WowStrings,ui.map.baghdad"
+msgid "Baghdad: Al-Mutanabbi"
+msgstr "بغداد: المتنبي"
+
+msgctxt "WowStrings,ui.map.baghdad_line"
+msgid "The booksellers' street by the Tigris"
+msgstr "شارع الكتب عند دجلة"
+
+msgctxt "WowStrings,ui.map.beirut"
+msgid "Beirut: Downtown"
+msgstr "بيروت: وسط البلد"
+
+msgctxt "WowStrings,ui.map.beirut_line"
+msgid "Arcades, a clock tower and the sea behind"
+msgstr "قناطر وبرج الساعة والبحر خلفها"
+
+msgctxt "WowStrings,ui.map.tripoli"
+msgid "Tripoli: the old city"
+msgstr "طرابلس: المدينة القديمة"
+
+msgctxt "WowStrings,ui.map.tripoli_line"
+msgid "White lanes within the old walls"
+msgstr "أزقة بيضاء داخل الأسوار القديمة"
+
+msgctxt "WowStrings,ui.map.algiers"
+msgid "Algiers: the Casbah"
+msgstr "الجزائر: القصبة"
+
+msgctxt "WowStrings,ui.map.algiers_line"
+msgid "White steps and roofs above the bay"
+msgstr "أدراج وسطوح بيضاء فوق الخليج"
+
+msgctxt "WowStrings,ui.map.khartoum"
+msgid "Khartoum: the Arab Souq"
+msgstr "الخرطوم: السوق العربي"
+
+msgctxt "WowStrings,ui.map.khartoum_line"
+msgid "A wide market where two rivers meet"
+msgstr "سوق واسع حيث يلتقي النيلان"
+
+msgctxt "WowStrings,ui.map.town"
+msgid "The walled town"
+msgstr "البلدة المسوّرة"
+
+msgctxt "WowStrings,ui.map.town_line"
+msgid "High walls, one gate, and dunes all round"
+msgstr "أسوار عالية وبوابة واحدة وكثبان من كل جهة"

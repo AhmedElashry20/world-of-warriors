@@ -65,14 +65,15 @@ namespace
 	TSharedPtr<FSlateBrush> BrushOf(FName Name)
 	{
 		const UWowUiSet* Set = UWowUiSet::Get();
-		UTexture2D* const* Found = Set ? Set->Pictures.Find(Name) : nullptr;
-		if (!Found || !*Found)
+		// ("haze": the shadow's softness over the whole of what it is drawn on, not only its edges.)
+		UTexture2D* Found = Set ? Set->PictureNamed(Name == FName("haze") ? FName("shadow") : Name) : nullptr;
+		if (!Found)
 		{
 			return nullptr;
 		}
 		TSharedRef<FSlateBrush> B = MakeShared<FSlateBrush>();
-		B->SetResourceObject(*Found);
-		B->ImageSize = FVector2f(static_cast<float>((*Found)->GetSizeX()), static_cast<float>((*Found)->GetSizeY()));
+		B->SetResourceObject(Found);
+		B->ImageSize = FVector2f(static_cast<float>(Found->GetSizeX()), static_cast<float>(Found->GetSizeY()));
 		B->DrawAs = ESlateBrushDrawType::Image;
 		if (Name == FName("pattern_star") || Name == FName("band_najdi"))
 		{
@@ -170,7 +171,7 @@ const FSlateBrush* PictureOf(FName Name)
 bool HasPicture(FName Name)
 {
 	const UWowUiSet* Set = UWowUiSet::Get();
-	return Set && Set->Pictures.Contains(Name);
+	return Set && Set->Has(Name);
 }
 
 FName GunPicture(FName Row)
@@ -267,6 +268,24 @@ void FWowLabel::SetSize(float InSize)
 	}
 }
 
+void FWowLabel::Fit(float Scale, float Room, float Most)
+{
+	// (Worked out once for the same words in the same room: it shapes them anew.)
+	const FVector3f Asked(Scale, Room, Most);
+	if (FittedIn.Equals(Asked, 0.01f) && Fitted == Shown)
+	{
+		return;
+	}
+	FittedIn = Asked;
+	Fitted = Shown;
+	SetSize(Most);
+	const float Wide = Measure(Scale).X;
+	if (Wide > Room && Room > 1.f)
+	{
+		SetSize(FMath::Max(9.f, FMath::FloorToFloat(Most * Room / Wide * 2.f) / 2.f));
+	}
+}
+
 FShapedGlyphSequencePtr FWowLabel::Shape(float Scale) const
 {
 	if (Shown.IsEmpty() || Scale <= 0.f)
@@ -326,6 +345,11 @@ void FWowPen::Icon(FName Picture, FVector2f Middle, float Side, const FLinearCol
 		Box(Middle - Extent * 0.5f + FVector2f(1.f, 1.5f), Extent, FLinearColor(0.f, 0.f, 0.f, 0.6f * C.A), B, Up);
 	}
 	Box(Middle - Extent * 0.5f, Extent, C, B, Up);
+}
+
+void FWowPen::Haze(FVector2f Middle, FVector2f Half, float Dark, int32 Up) const
+{
+	Box(Middle - Half, Half * 2.f, FLinearColor(0.f, 0.f, 0.f, Dark), WowUi::PictureOf("haze"), Up);
 }
 
 void FWowPen::Line(const TArray<FVector2f>& Points, const FLinearColor& C, float Thickness, int32 Up) const

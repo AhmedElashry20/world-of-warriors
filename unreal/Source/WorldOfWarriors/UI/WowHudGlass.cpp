@@ -24,7 +24,7 @@ FText WowHud::NameOf(const FString& PlayerName)
 		const FText Name = WowUi::Str(FString::Printf(TEXT("ui.bot.%d"), N % Signs));
 		return N < Signs ? Name : FText::Format(INVTEXT("{0} {1}"), Name, WowUi::Number(N / Signs + 1));
 	}
-	return FText::AsCultureInvariant(PlayerName);
+	return PlayerName == TEXT("WARRIOR") ? WowUi::Str(TEXT("ui.soldier.unnamed")) : FText::AsCultureInvariant(PlayerName);
 }
 
 FText WowHud::GunName(FName Row)
@@ -61,7 +61,7 @@ FWowLabel& SWowGlass::SayAt(const TCHAR* Place, int32 I, float Px, bool bBold) c
 
 FLinearColor SWowGlass::SideColour(int32 Team) const
 {
-	return Team < 0 || Team > 1 ? WowUi::Colour::Sand : IsOurs(Team) ? UWowUserSettings::Friend() : UWowUserSettings::Foe();
+	return Team < 0 || (Team > 1 && !bEach) ? WowUi::Colour::Sand : IsOurs(Team) ? UWowUserSettings::Friend() : UWowUserSettings::Foe();
 }
 
 FKey SWowGlass::KeyFor(FName Action) const
@@ -229,7 +229,8 @@ int32 SWowGlass::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	}
 	if (!bEnd)
 	{
-		FWowPen Pen(Mine, Out, Layer + 8, FadeIn * (1.f - EndIn));
+		// (The whole map has the screen to itself: its name stands where these do.)
+		FWowPen Pen(Mine, Out, Layer + 8, FadeIn * (1.f - EndIn) * (1.f - MapIn));
 		if (!Now.Match->bWorld)
 		{
 			DrawScore(Pen);

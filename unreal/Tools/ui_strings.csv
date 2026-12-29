@@ -24,7 +24,7 @@ ui.pause.match,This match,هذه المباراة
 ui.mode.tdm,Team match,مباراة فرق
 ui.mode.tdm_line,Two teams in the city: every enemy down is a point. The first to the limit wins.,فريقان في المدينة، وكل عدو يسقط بنقطة، والفوز لمن يصل إلى الحد أولًا.
 ui.mode.dom,Domination,سيطرة
-ui.mode.dom_line,"Three flags: hold them, and each scores for your team every few seconds.",ثلاثة أعلام: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ.
+ui.mode.dom_line,"Flags over the city: hold them, and each scores for your team every few seconds.","أعلام في المدينة: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ."
 ui.mode.hp,Hardpoint,النقطة الساخنة
 ui.mode.hp_line,One zone that moves round the city: the team that holds it alone scores.,منطقة واحدة تنتقل في المدينة، والنقاط للفريق الذي يمسكها وحده.
 ui.mode.op,Battle,معركة البقاء
@@ -311,3 +311,51 @@ ui.hud.out_of_round,Your side fights on,فريقك ما زال يقاتل
 ui.board.ours,Your team,فريقك
 ui.board.theirs,The enemy,العدو
 ui.sheet.raise,Raise an attribute,رفع سمة
+ui.mode.war,The war,الحرب
+ui.mode.war_line,"Two armies over the city, street by street: take the front's next place and push the enemy back to his start.",جيشان على المدينة شارعًا بعد شارع: خذ الموقع التالي على الجبهة وادفع العدو إلى بدايته.
+ui.mode.ffa,Every man for himself,كل واحد لنفسه
+ui.mode.ffa_line,No team and no friend: everyone you see is an enemy. The first to the limit wins.,لا فريق ولا صديق: كل من تراه عدو، والفوز لمن يصل إلى الحد أولًا.
+ui.mode.story_line,"Missions with a squad and a voice on the radio: Riyadh, Cairo and Jeddah.",مهمات مع فصيلة وصوت على اللاسلكي: الرياض والقاهرة وجدة.
+ui.mode.life_line,"Live in the city: work, eat, buy, hunt, and grow from eighteen into a warrior.",عِش في المدينة: اعمل وكُل واشترِ واصطد، واكبر من الثامنة عشرة حتى تصير محاربًا.
+ui.hud.goal_war,Take the front,تقدّم على الجبهة
+ui.hud.goal_ffa,Everyone is an enemy,الجميع أعداء
+ui.board.all,Everyone,الجميع
+ui.board.best,Leader,المتصدر
+ui.soldier.unnamed,Warrior,المحارب
+ui.play.where,Where,المكان
+ui.play.mission,The mission,المهمة
+ui.play.places,Choose the city,اختر المدينة
+ui.play.change,Change the city,غيّر المدينة
+ui.play.own_time,The mission has its own hour,للمهمة وقتها الخاص
+ui.map.riyadholaya,Riyadh: Al-Olaya,الرياض: العليا
+ui.map.riyadholaya_line,Glass towers and wide avenues,أبراج زجاجية وشوارع عريضة
+ui.map.jeddah,Jeddah: Al-Balad,جدة: البلد
+ui.map.jeddah_line,Coral-stone houses and carved wooden windows,بيوت الحجر المنقبي والرواشين
+ui.map.jeddahhamra,Jeddah: Al-Hamra,جدة: الحمراء
+ui.map.jeddahhamra_line,White villas and palms by the sea,فلل بيضاء ونخيل بجوار البحر
+ui.map.cairo,Cairo: Al-Muizz Street,القاهرة: شارع المعز
+ui.map.cairo_line,"A thousand years of stone, minarets and markets",ألف عام من الحجر والمآذن والأسواق
+ui.map.cairodowntown,Cairo: Downtown,القاهرة: وسط البلد
+ui.map.cairodowntown_line,Old apartment blocks round wide squares,عمارات قديمة حول ميادين واسعة
+ui.map.damascus,Damascus: the old city,دمشق: المدينة القديمة
+ui.map.damascus_line,"Covered markets, black and white stone",أسواق مسقوفة وحجر أبلق
+ui.map.dubai,Dubai: Al Fahidi,دبي: الفهيدي
+ui.map.dubai_line,Wind towers over narrow lanes,براجيل فوق سكك ضيقة
+ui.map.deira,Dubai: Deira,دبي: ديرة
+ui.map.deira_line,The gold market and the creek,سوق الذهب والخور
+ui.map.abudhabi,Abu Dhabi: Qasr Al Hosn,أبوظبي: قصر الحصن
+ui.map.abudhabi_line,The white fort among the towers,الحصن الأبيض بين الأبراج
+ui.map.amman,Amman: Downtown,عمّان: وسط البلد
+ui.map.amman_line,Stone houses climbing the hills,بيوت حجرية تصعد الجبال
+ui.map.baghdad,Baghdad: Al-Mutanabbi,بغداد: المتنبي
+ui.map.baghdad_line,The booksellers' street by the Tigris,شارع الكتب عند دجلة
+ui.map.beirut,Beirut: Downtown,بيروت: وسط البلد
+ui.map.beirut_line,"Arcades, a clock tower and the sea behind",قناطر وبرج الساعة والبحر خلفها
+ui.map.tripoli,Tripoli: the old city,طرابلس: المدينة القديمة
+ui.map.tripoli_line,White lanes within the old walls,أزقة بيضاء داخل الأسوار القديمة
+ui.map.algiers,Algiers: the Casbah,الجزائر: القصبة
+ui.map.algiers_line,White steps and roofs above the bay,أدراج وسطوح بيضاء فوق الخليج
+ui.map.khartoum,Khartoum: the Arab Souq,الخرطوم: السوق العربي
+ui.map.khartoum_line,A wide market where two rivers meet,سوق واسع حيث يلتقي النيلان
+ui.map.town,The walled town,البلدة المسوّرة
+ui.map.town_line,"High walls, one gate, and dunes all round",أسوار عالية وبوابة واحدة وكثبان من كل جهة
