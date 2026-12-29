@@ -119,6 +119,8 @@ func _geometry(g: GeometryInstance3D) -> void:
 		mesh = mm.mesh if mm else null
 	if mesh == null:
 		return _drop("no mesh: " + g.get_class())
+	if _town and mesh.get_aabb().size.x > 1000.0:
+		return _drop("the town's plain, which is made again")
 	var surfaces := _surfaces(mesh)
 	var mats := []
 	for s in surfaces.size():
@@ -403,6 +405,9 @@ func _colliders() -> Dictionary:
 		if s is BoxShape3D:
 			var b := t.basis
 			var h := (s as BoxShape3D).size
+			# (The town's unseen walls: in Unreal its desert goes on, Tools/make_town_desert.py.)
+			if _town and h.y == 30.0 and maxf(h.x, h.z) == TownMap.HALF * 2.0:
+				continue
 			boxes.append_array([b.x.x * h.x, b.x.y * h.x, b.x.z * h.x, b.y.x * h.y, b.y.y * h.y, b.y.z * h.y,
 				b.z.x * h.z, b.z.y * h.z, b.z.z * h.z, t.origin.x, t.origin.y, t.origin.z])
 		elif s is ConcavePolygonShape3D:
@@ -478,8 +483,19 @@ func _about_town() -> Dictionary:
 		"city": "Najd", "city_ar": "نجد", "district": "The walled town", "district_ar": "البلدة المسوّرة", "style": "najdi",
 		"size": [TownMap.HALF * 2.0, TownMap.HALF * 2.0], "credits": [], "spawns": [], "streets": _flat(_town.waypoints), "loot": loot,
 		"landmark": {"at": [0.0, 0.0], "ar": "الساحة", "en": "the square", "sides": sides},
-		"play": {"centre": [0.0, 0.0], "half": [TownMap.HALF - 6.0, TownMap.HALF - 6.0]},
+		"play": {"centre": [0.0, 0.0], "half": [TownMap.HALF - 6.0, TownMap.HALF - 6.0]}, "rim": _rim(),
 	}
+
+
+## The town's ground at its edge, a height a metre: north, east, south, west (x or z rising).
+func _rim() -> Array:
+	var out := [[], [], [], []]
+	var h := TownMap.HALF
+	for k in int(h * 2.0) + 1:
+		var t := k - h
+		for s: Array in [[0, t, -h], [1, h, t], [2, t, h], [3, -h, t]]:
+			(out[s[0]] as Array).append(TownMap.height_at(s[1], s[2]))
+	return out
 
 
 ## Where the fight is held: the landmark's place, its names, and the street points each side starts from.
