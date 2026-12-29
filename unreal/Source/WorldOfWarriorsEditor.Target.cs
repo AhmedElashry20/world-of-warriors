@@ -6,6 +6,6 @@ public class WorldOfWarriorsEditorTarget : TargetRules
 	{
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
-		ExtraModuleNames.Add("WorldOfWarriors");
+		ExtraModuleNames.AddRange(new string[] { "WorldOfWarriors", "WorldOfWarriorsEditor" });
 	}
 }

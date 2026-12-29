@@ -1,0 +1,527 @@
+#include "WowCityLibrary.h"
+
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/WowConvert.h"
+#include "DistanceFieldAtlas.h"
+#include "Dom/JsonObject.h"
+#include "Editor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "FileHelpers.h"
+#include "HAL/FileManager.h"
+#include "Materials/Material.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "NavigationSystem.h"
+#include "Physics/Experimental/PhysScene_Chaos.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "StaticMeshAttributes.h"
+#include "StaticMeshCompiler.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWowCity, Log, All);
+
+namespace
+{
+	// A place and a direction from the rules' axes (Core/WowConvert.h, in floats).
+	FVector3f Place(const FVector3f& P) { return FVector3f(-P.Z, P.X, P.Y) * 100.f; }
+	FVector3f Turn(const FVector3f& D) { return FVector3f(-D.Z, D.X, D.Y); }
+
+	// The arrays of city.bin, read where city.json points.
+	class FBin
+	{
+	public:
+		bool Open(const FString& Path)
+		{
+			Ar.Reset(IFileManager::Get().CreateFileReader(*Path));
+			return Ar.IsValid();
+		}
+		template <typename T>
+		TArray<T> Read(int64 At, int64 Count)
+		{
+			TArray<T> Out;
+			if (Count > 0 && At >= 0 && At + Count * static_cast<int64>(sizeof(T)) <= Ar->TotalSize())
+			{
+				Out.SetNumUninitialized(Count);
+				Ar->Seek(At);
+				Ar->Serialize(Out.GetData(), Count * sizeof(T));
+			}
+			return Out;
+		}
+
+	private:
+		TUniquePtr<FArchive> Ar;
+	};
+
+	struct FSection
+	{
+		int32 Material = 0;
+		TArray<FVector3f> V, N;
+		TArray<FVector2f> Uv, Uv2;
+		TArray<FColor> C;
+		TArray<int32> I;
+	};
+
+	FSection ReadSection(FBin& Bin, const FJsonObject& J)
+	{
+		FSection S;
+		S.Material = J.GetIntegerField(TEXT("material"));
+		int64 At = static_cast<int64>(J.GetNumberField(TEXT("at")));
+		const int64 Nv = static_cast<int64>(J.GetNumberField(TEXT("vertices")));
+		const int64 Ni = static_cast<int64>(J.GetNumberField(TEXT("indices")));
+		S.V = Bin.Read<FVector3f>(At, Nv);
+		At += Nv * 12;
+		S.N = Bin.Read<FVector3f>(At, Nv);
+		At += Nv * 12;
+		S.Uv = Bin.Read<FVector2f>(At, Nv);
+		At += Nv * 8;
+		S.Uv2 = Bin.Read<FVector2f>(At, Nv);
+		At += Nv * 8;
+		const TArray<uint8> Rgba = Bin.Read<uint8>(At, Nv * 4);
+		At += Nv * 4;
+		S.C.SetNumUninitialized(Rgba.Num() / 4);
+		for (int32 K = 0; K < S.C.Num(); ++K)
+		{
+			S.C[K] = FColor(Rgba[K * 4], Rgba[K * 4 + 1], Rgba[K * 4 + 2], Rgba[K * 4 + 3]);
+		}
+		S.I = Bin.Read<int32>(At, Ni);
+		return S;
+	}
+
+	UStaticMesh* NewMesh(const FString& Package, const FString& Name)
+	{
+		UPackage* P = CreatePackage(*(Package / Name));
+		P->FullyLoad();
+		UStaticMesh* M = FindObject<UStaticMesh>(P, *Name);
+		if (!M)
+		{
+			M = NewObject<UStaticMesh>(P, *Name, RF_Public | RF_Standalone);
+			FAssetRegistryModule::AssetCreated(M);
+		}
+		else
+		{
+			// Made before: what still works on the old one, on other threads, ends first.
+			FStaticMeshCompilingManager::Get().FinishCompilation({M});
+			if (GDistanceFieldAsyncQueue)
+			{
+				GDistanceFieldAsyncQueue->BlockUntilBuildComplete(M, false);
+			}
+		}
+		M->SetNumSourceModels(0);
+		M->GetStaticMaterials().Reset();
+		return M;
+	}
+
+	// The mesh from its sections. `bSolid`: collided with by its own triangles, and never drawn.
+	bool Fill(UStaticMesh* M, const TArray<FSection>& Sections, const TArray<UMaterialInterface*>& Materials, bool bSolid)
+	{
+		FMeshDescription D;
+		FStaticMeshAttributes A(D);
+		A.Register();
+		TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Nor = A.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
+		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
+		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
+		Uvs.SetNumChannels(2);
+		int32 Triangles = 0;
+		bool bTranslucent = false;
+		for (const FSection& S : Sections)
+		{
+			UMaterialInterface* Mat = Materials.IsValidIndex(S.Material) ? Materials[S.Material] : nullptr;
+			if ((!Mat && !bSolid) || S.V.IsEmpty() || S.N.Num() != S.V.Num() || S.C.Num() != S.V.Num())
+			{
+				continue;
+			}
+			const FName SlotName(*FString::Printf(TEXT("M%d"), S.Material));
+			const FPolygonGroupID Group = D.CreatePolygonGroup();
+			Slot[Group] = SlotName;
+			M->GetStaticMaterials().Add(FStaticMaterial(Mat, SlotName, SlotName));
+			bTranslucent |= Mat && IsTranslucentBlendMode(*Mat);
+			TArray<FVertexInstanceID> Corner;
+			Corner.Reserve(S.V.Num());
+			for (int32 K = 0; K < S.V.Num(); ++K)
+			{
+				const FVertexID V = D.CreateVertex();
+				Pos[V] = Place(S.V[K]);
+				const FVertexInstanceID C = D.CreateVertexInstance(V);
+				Nor[C] = Turn(S.N[K]).GetSafeNormal();
+				Uvs.Set(C, 0, S.Uv[K]);
+				Uvs.Set(C, 1, S.Uv2[K]);
+				// (The build writes them as sRGB: undone here, so the shader reads the bytes as they were.)
+				Col[C] = FVector4f(FLinearColor(S.C[K]));
+				Corner.Add(C);
+			}
+			for (int32 K = 0; K + 2 < S.I.Num(); K += 3)
+			{
+				int32 T[3] = {S.I[K], S.I[K + 1], S.I[K + 2]};
+				if (!S.V.IsValidIndex(T[0]) || !S.V.IsValidIndex(T[1]) || !S.V.IsValidIndex(T[2]))
+				{
+					continue;
+				}
+				const FVector3f P0 = Place(S.V[T[0]]), P1 = Place(S.V[T[1]]), P2 = Place(S.V[T[2]]);
+				const FVector3f Face = FVector3f::CrossProduct(P2 - P0, P1 - P0);
+				if (Face.SizeSquared() < 1e-4f)
+				{
+					continue;
+				}
+				// Faces look the way their normals do (the test bed draws some walls from either side).
+				if (FVector3f::DotProduct(Face, Turn(S.N[T[0]] + S.N[T[1]] + S.N[T[2]])) < 0.f)
+				{
+					Swap(T[1], T[2]);
+				}
+				D.CreateTriangle(Group, {Corner[T[0]], Corner[T[1]], Corner[T[2]]});
+				++Triangles;
+			}
+		}
+		if (Triangles == 0)
+		{
+			return false;
+		}
+		FStaticMeshSourceModel& Source = M->AddSourceModel();
+		Source.BuildSettings.bRecomputeNormals = false;
+		Source.BuildSettings.bRecomputeTangents = true;
+		Source.BuildSettings.bUseMikkTSpace = false;
+		Source.BuildSettings.bRemoveDegenerates = true;
+		Source.BuildSettings.bUseFullPrecisionUVs = true;
+		Source.BuildSettings.bGenerateLightmapUVs = false;
+		*M->CreateMeshDescription(0) = MoveTemp(D);
+		M->CommitMeshDescription(0);
+		FMeshNaniteSettings Nanite = M->GetNaniteSettings();
+		Nanite.bEnabled = !bSolid && !bTranslucent;
+		M->SetNaniteSettings(Nanite);
+		M->SetLightingGuid();
+		M->CreateBodySetup();
+		M->GetBodySetup()->CollisionTraceFlag = bSolid ? CTF_UseComplexAsSimple : CTF_UseDefault;
+		M->bSupportRayTracing = !bSolid;
+		M->MarkPackageDirty();
+		return true;
+	}
+
+	AActor* NewActor(UWorld* World, const FString& Label, const FName& Folder)
+	{
+		AActor* A = World->SpawnActor<AActor>();
+		USceneComponent* Root = NewObject<USceneComponent>(A, TEXT("Root"), RF_Transactional);
+		A->SetRootComponent(Root);
+		A->AddInstanceComponent(Root);
+		Root->SetMobility(EComponentMobility::Static);
+		Root->RegisterComponent();
+		A->SetActorLabel(Label);
+		A->SetFolderPath(Folder);
+		return A;
+	}
+
+	UInstancedStaticMeshComponent* NewInstances(AActor* A, UStaticMesh* Mesh)
+	{
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(A, NAME_None, RF_Transactional);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetStaticMesh(Mesh);
+		C->SetupAttachment(A->GetRootComponent());
+		A->AddInstanceComponent(C);
+		C->RegisterComponent();
+		return C;
+	}
+
+	// The streets' own surfaces, cut into squares: the export's pieces run on for hundreds of metres (a
+	// whole road, a row of houses), so each triangle goes to the square its middle is in.
+	class FSquares
+	{
+	public:
+		static constexpr float Side = 48.f;
+
+		template <typename TNear>
+		void Add(const FSection& S, const FVector3f& Origin, const TNear& Touches)
+		{
+			TMap<TPair<FIntPoint, int32>, int32> Seen;   // [square, vertex of S] -> vertex there
+			for (int32 K = 0; K + 2 < S.I.Num(); K += 3)
+			{
+				const int32 T[3] = {S.I[K], S.I[K + 1], S.I[K + 2]};
+				if (!S.V.IsValidIndex(T[0]) || !S.V.IsValidIndex(T[1]) || !S.V.IsValidIndex(T[2]) || !Touches(S.V[T[0]] + Origin, S.V[T[1]] + Origin, S.V[T[2]] + Origin))
+				{
+					continue;
+				}
+				const FVector3f Mid = (S.V[T[0]] + S.V[T[1]] + S.V[T[2]]) / 3.f + Origin;
+				const FIntPoint At(FMath::FloorToInt32(Mid.X / Side), FMath::FloorToInt32(Mid.Z / Side));
+				FSection& To = Made.FindOrAdd({At, S.Material});
+				To.Material = S.Material;
+				const FVector3f Shift = Origin - Middle(At);
+				for (const int32 J : T)
+				{
+					int32& There = Seen.FindOrAdd({At, J}, INDEX_NONE);
+					if (There == INDEX_NONE)
+					{
+						There = To.V.Add(S.V[J] + Shift);
+						To.N.Add(S.N[J]);
+						To.Uv.Add(S.Uv[J]);
+						To.Uv2.Add(S.Uv2[J]);
+						To.C.Add(S.C[J]);
+					}
+					To.I.Add(There);
+				}
+			}
+		}
+
+		static FVector3f Middle(const FIntPoint& At) { return FVector3f((At.X + 0.5f) * Side, 0.f, (At.Y + 0.5f) * Side); }
+
+		TMap<TPair<FIntPoint, int32>, FSection> Made;   // [square, material]
+	};
+
+	// A basis (three columns) and a place in the rules' axes, as Unreal's. The mesh was turned into
+	// Unreal's axes already, so the basis is turned on both sides.
+	FTransform PlacedAt(const float* F)
+	{
+		const FVector3f X(F[0], F[1], F[2]), Y(F[3], F[4], F[5]), Z(F[6], F[7], F[8]);
+		const FMatrix M(FVector(-Turn(Z)), FVector(Turn(X)), FVector(Turn(Y)), FVector(Place(FVector3f(F[9], F[10], F[11]))));
+		return FTransform(M);
+	}
+}
+
+FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Package, const TArray<UMaterialInterface*>& Materials,
+	const TArray<int32>& Everywhere, float X, float Z, float Radius)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	FString Text;
+	TSharedPtr<FJsonObject> City;
+	FBin Bin;
+	if (!World || !FFileHelper::LoadFileToString(Text, *(Folder / TEXT("city.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), City)
+		|| !City || !Bin.Open(Folder / TEXT("city.bin")))
+	{
+		UE_LOG(LogWowCity, Error, TEXT("No district in %s (Tools/godot/export_city_raw.gd writes it)"), *Folder);
+		return FString();
+	}
+	const auto Near = [X, Z, Radius](double Px, double Pz) { return FMath::Square(Px - X) + FMath::Square(Pz - Z) <= FMath::Square(static_cast<double>(Radius)); };
+
+	// (Whatever of it is within: a long wall's middle may well be outside.)
+	const auto Touches = [X, Z, Radius](const FVector3f& A, const FVector3f& B, const FVector3f& C)
+	{
+		const FVector2f Mid((A.X + B.X + C.X) / 3.f, (A.Z + B.Z + C.Z) / 3.f);
+		const float Reach = FMath::Sqrt(FMath::Max3((FVector2f(A.X, A.Z) - Mid).SizeSquared(), (FVector2f(B.X, B.Z) - Mid).SizeSquared(), (FVector2f(C.X, C.Z) - Mid).SizeSquared()));
+		return (Mid - FVector2f(X, Z)).Size() - Reach <= Radius;
+	};
+
+	// The props' places first: a prop nobody sees here needs no mesh.
+	TMap<FString, TArray<float>> Places;
+	for (const TSharedPtr<FJsonValue>& V : City->GetArrayField(TEXT("instances")))
+	{
+		const TSharedPtr<FJsonObject> O = V->AsObject();
+		const TArray<float> All = Bin.Read<float>(static_cast<int64>(O->GetNumberField(TEXT("at"))), static_cast<int64>(O->GetNumberField(TEXT("count"))) * 20);
+		TArray<float> Kept;
+		for (int32 K = 0; K + 20 <= All.Num(); K += 20)
+		{
+			if (Near(All[K + 9], All[K + 11]))
+			{
+				Kept.Append(&All[K], 20);
+			}
+		}
+		if (Kept.Num())
+		{
+			Places.Add(O->GetStringField(TEXT("mesh")), MoveTemp(Kept));
+		}
+	}
+
+	TArray<UStaticMesh*> Built;
+	TArray<TPair<UStaticMesh*, FVector>> Cells;
+	TArray<TPair<UStaticMesh*, FString>> Props;
+	FSquares Squares;
+	for (const TSharedPtr<FJsonValue>& V : City->GetArrayField(TEXT("meshes")))
+	{
+		const TSharedPtr<FJsonObject> O = V->AsObject();
+		const FString Name = O->GetStringField(TEXT("name"));
+		const TArray<TSharedPtr<FJsonValue>>* Origin = nullptr;
+		const bool bCell = O->TryGetArrayField(TEXT("origin"), Origin);
+		FVector3f At = FVector3f::ZeroVector;
+		if (bCell)
+		{
+			At = FVector3f((*Origin)[0]->AsNumber(), (*Origin)[1]->AsNumber(), (*Origin)[2]->AsNumber());
+			const int32 Mat = O->GetArrayField(TEXT("sections"))[0]->AsObject()->GetIntegerField(TEXT("material"));
+			if (!Everywhere.Contains(Mat))
+			{
+				if (Materials.IsValidIndex(Mat) && Materials[Mat])
+				{
+					Squares.Add(ReadSection(Bin, *O->GetArrayField(TEXT("sections"))[0]->AsObject()), At, Touches);
+				}
+				continue;
+			}
+		}
+		else if (!Places.Contains(Name))
+		{
+			continue;
+		}
+		TArray<FSection> Sections;
+		for (const TSharedPtr<FJsonValue>& S : O->GetArrayField(TEXT("sections")))
+		{
+			Sections.Add(ReadSection(Bin, *S->AsObject()));
+		}
+		UStaticMesh* M = NewMesh(Package, Name.Replace(TEXT("-"), TEXT("m")));
+		if (!Fill(M, Sections, Materials, false))
+		{
+			continue;
+		}
+		Built.Add(M);
+		if (bCell)
+		{
+			Cells.Emplace(M, FVector(Place(At)));
+		}
+		else
+		{
+			Props.Emplace(M, Name);
+		}
+	}
+
+	for (const auto& One : Squares.Made)
+	{
+		const FIntPoint At = One.Key.Key;
+		UStaticMesh* M = NewMesh(Package, FString::Printf(TEXT("Cell_%d_%d_%d"), At.X, At.Y, One.Key.Value).Replace(TEXT("-"), TEXT("m")));
+		if (Fill(M, {One.Value}, Materials, false))
+		{
+			Built.Add(M);
+			Cells.Emplace(M, FVector(Place(FSquares::Middle(At))));
+		}
+	}
+
+	// What stops bodies and bullets: the test bed's own boxes (one unseen cube, many places) and faces.
+	const TSharedPtr<FJsonObject> Hard = City->GetObjectField(TEXT("colliders"));
+	const TArray<float> Boxes = Bin.Read<float>(static_cast<int64>(Hard->GetNumberField(TEXT("boxes_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("boxes"))) * 12);
+	const TArray<FVector3f> Faces = Bin.Read<FVector3f>(static_cast<int64>(Hard->GetNumberField(TEXT("tris_at"))), static_cast<int64>(Hard->GetNumberField(TEXT("tris"))) * 3);
+	FSection Solid;
+	for (int32 K = 0; K + 2 < Faces.Num(); K += 3)
+	{
+		if (!Touches(Faces[K], Faces[K + 1], Faces[K + 2]))
+		{
+			continue;
+		}
+		// (Godot's faces are wound clockwise.)
+		const FVector3f N = FVector3f::CrossProduct(Faces[K + 2] - Faces[K], Faces[K + 1] - Faces[K]).GetSafeNormal();
+		for (int32 J = 0; J < 3; ++J)
+		{
+			Solid.I.Add(Solid.V.Add(Faces[K + J]));
+			Solid.N.Add(N);
+			Solid.Uv.Add(FVector2f::ZeroVector);
+			Solid.Uv2.Add(FVector2f::ZeroVector);
+			Solid.C.Add(FColor::White);
+		}
+	}
+	UStaticMesh* SolidMesh = nullptr;
+	if (Solid.V.Num())
+	{
+		SolidMesh = NewMesh(Package, TEXT("Solid"));
+		if (Fill(SolidMesh, {Solid}, {UMaterial::GetDefaultMaterial(MD_Surface)}, true))
+		{
+			Built.Add(SolidMesh);
+		}
+		else
+		{
+			SolidMesh = nullptr;
+		}
+	}
+	UStaticMesh::BatchBuild(Built, true);
+
+	const FName Outliner(*FString::Printf(TEXT("Cities/%s"), *FPaths::GetBaseFilename(Package)));
+	for (const TPair<UStaticMesh*, FVector>& C : Cells)
+	{
+		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(C.Value, FRotator::ZeroRotator);
+		A->GetStaticMeshComponent()->SetStaticMesh(C.Key);
+		A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		A->GetStaticMeshComponent()->SetCanEverAffectNavigation(false);
+		A->SetActorLabel(C.Key->GetName());
+		A->SetFolderPath(Outliner);
+	}
+	int32 Placed = 0;
+	AActor* PropActor = NewActor(World, TEXT("CityProps"), Outliner);
+	for (const TPair<UStaticMesh*, FString>& P : Props)
+	{
+		const TArray<float>& At = Places[P.Value];
+		UInstancedStaticMeshComponent* I = NewInstances(PropActor, P.Key);
+		I->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		I->SetCanEverAffectNavigation(false);
+		I->SetNumCustomDataFloats(4);
+		TArray<FTransform> T;
+		for (int32 K = 0; K < At.Num(); K += 20)
+		{
+			T.Add(PlacedAt(&At[K]));
+		}
+		I->AddInstances(T, false, true);
+		for (int32 K = 0; K < T.Num(); ++K)
+		{
+			I->SetCustomData(K, MakeArrayView(&At[K * 20 + 12], 4));
+		}
+		Placed += T.Num();
+	}
+	AActor* Wall = NewActor(World, TEXT("CitySolid"), Outliner);
+	UInstancedStaticMeshComponent* Cubes = NewInstances(Wall, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Cubes->SetCollisionProfileName(TEXT("BlockAll"));
+	Cubes->SetHiddenInGame(true);
+	Cubes->SetVisibility(false);
+	Cubes->SetCastShadow(false);
+	TArray<FTransform> Bodies;
+	for (int32 K = 0; K + 12 <= Boxes.Num(); K += 12)
+	{
+		// (From its middle to its corner, seen from above; the ground is one box.)
+		const FVector3f Half = FVector3f(FMath::Abs(Boxes[K]) + FMath::Abs(Boxes[K + 3]) + FMath::Abs(Boxes[K + 6]), 0.f, FMath::Abs(Boxes[K + 2]) + FMath::Abs(Boxes[K + 5]) + FMath::Abs(Boxes[K + 8])) * 0.5f;
+		if (FVector2D(Boxes[K + 9] - X, Boxes[K + 11] - Z).Size() - Half.Size() <= Radius)
+		{
+			Bodies.Add(PlacedAt(&Boxes[K]));
+		}
+	}
+	Cubes->AddInstances(Bodies, false, true);
+	if (SolidMesh)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Wall, TEXT("Faces"), RF_Transactional);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetStaticMesh(SolidMesh);
+		C->SetCollisionProfileName(TEXT("BlockAll"));
+		C->SetHiddenInGame(true);
+		C->SetVisibility(false);
+		C->SetCastShadow(false);
+		C->SetupAttachment(Wall->GetRootComponent());
+		Wall->AddInstanceComponent(C);
+		C->RegisterComponent();
+	}
+	TArray<UPackage*> Packages;
+	for (const UStaticMesh* M : Built)
+	{
+		Packages.Add(M->GetPackage());
+	}
+	const bool bSaved = UEditorLoadingAndSavingUtils::SavePackages(Packages, true);
+	const FString Said = FString::Printf(TEXT("%d meshes (%d of them props in %d places), %d boxes and %d faces to collide with, saved: %s"),
+		Built.Num(), Props.Num(), Placed, Bodies.Num(), Solid.V.Num() / 3, bSaved ? TEXT("yes") : TEXT("NO"));
+	UE_LOG(LogWowCity, Display, TEXT("%s"), *Said);
+	return Said;
+}
+
+int32 UWowCityLibrary::Settle()
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	UNavigationSystemV1* Nav = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+	FStaticMeshCompilingManager::Get().FinishAllCompilation();
+	if (!Nav)
+	{
+		UE_LOG(LogWowCity, Error, TEXT("no navigation system in the level"));
+		return 0;
+	}
+	World->UpdateWorldComponents(true, false);
+	World->SendAllEndOfFrameUpdates();
+	if (FPhysScene* Scene = World->GetPhysicsScene())
+	{
+		Scene->Flush();
+	}
+	// (held since the level was loaded, until a tick that does not come inside a script)
+	Nav->RemoveNavigationBuildLock(ENavigationBuildLock::AsyncLoadLock | ENavigationBuildLock::InitialLock, UNavigationSystemV1::ELockRemovalRebuildAction::NoRebuild);
+	Nav->Build();
+	int32 Tiles = 0;
+	for (TActorIterator<ARecastNavMesh> It(World); It; ++It)
+	{
+		for (int32 K = 0; K < It->GetNavMeshTilesCount(); ++K)
+		{
+			TArray<FNavPoly> Polys;
+			Tiles += It->GetPolysInTile(K, Polys) && Polys.Num() > 0 ? 1 : 0;
+		}
+	}
+	return Tiles;
+}

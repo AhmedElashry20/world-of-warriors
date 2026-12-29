@@ -1,0 +1,470 @@
+// The city's surfaces in Unreal: the looks of the Godot test bed's shaders (scenes/maps/building,
+// ground, openings, own_shops .gdshader), rewritten for deferred shading. What Lumen and the virtual
+// shadow maps do for real is left out (contact shade, bounced light, painted occlusion, night fill).
+// Used by the Custom nodes of the materials that Tools/city_materials.py builds.
+//
+// All of it works in the rules' frame (metres; x east, y up, z south): Unreal (X, Y, Z) cm is
+// (-z, x, y) x 100, as Core/WowConvert.h has it. Textures are read with given derivatives, because
+// Nanite shades in compute, where the hardware's own are not to be had inside a Custom node.
+#pragma once
+
+#define WOW_WRAP View.MaterialTextureBilinearWrapedSampler
+#define WOW_CLAMP View.MaterialTextureBilinearClampedSampler
+
+struct FWowSurface
+{
+	float3 Color;
+	float3 Normal;
+	float3 Glow;
+	float Rough;
+	float Metal;
+	float Spec;
+	float AO;
+};
+
+float3 WowPoint(float3 P) { return float3(P.y, P.z, -P.x) * 0.01; }
+float3 WowDir(float3 N) { return float3(N.y, N.z, -N.x); }
+float3 WowBack(float3 N) { return float3(-N.z, N.x, N.y); }
+float WowLuma(float3 C) { return dot(C, float3(0.3, 0.59, 0.11)); }
+// The vertex colours are written as sRGB.
+float3 WowLinear(float3 C) { return lerp(pow(max(C + 0.055, 0) / 1.055, 2.4), C / 12.92, step(C, 0.04045)); }
+float WowHash(float2 P) { return frac(sin(dot(P, float2(12.9898, 78.233))) * 43758.5453); }
+
+// A direction turned by the rules' "second look": 37 degrees.
+float2 WowTurn(float2 V) { return float2(0.8 * V.x - 0.6 * V.y, 0.6 * V.x + 0.8 * V.y); }
+float2 WowUnturn(float2 V) { return float2(0.8 * V.x + 0.6 * V.y, -0.6 * V.x + 0.8 * V.y); }
+
+// A face's own flat frame: its texture's across (T) and down (B) in the world.
+void WowFrame(float3 N, out float3 T, out float3 B)
+{
+	float3 A = abs(N);
+	if (A.y >= A.x && A.y >= A.z) { T = float3(1, 0, 0); B = float3(0, 0, 1); }
+	else if (A.x >= A.z) { T = float3(0, 0, -sign(N.x)); B = float3(0, -1, 0); }
+	else { T = float3(sign(N.z), 0, 0); B = float3(0, -1, 0); }
+}
+
+float3 WowBump(float2 Slope, float3 T, float3 B, float3 N)
+{
+	return normalize(T * Slope.x + B * Slope.y + N * sqrt(saturate(1.0 - dot(Slope, Slope))));
+}
+
+// ---- Plastered and stone walls (building.gdshader)
+FWowSurface WowWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
+	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Occl, Texture2D Sand, Texture2D Brick, Texture2D BrickN, Texture2D Wear,
+	float3 Tint, float Metres, float Worn, float Whitewash, float Streaks, float Chroma, float SandSettle, float Relief)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
+	float3 Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float3 T, B;
+	WowFrame(N, T, B);
+	float2 M = float2(dot(P, T), dot(P, B)), Mx = float2(dot(Dx, T), dot(Dx, B)), My = float2(dot(Dy, T), dot(Dy, B));
+	float2 Uv = M / Metres, Ux = Mx / Metres, Uy = My / Metres;
+	float2 Uv2 = WowTurn(Uv) * 0.73 + float2(0.37, 0.61), Ux2 = WowTurn(Ux) * 0.73, Uy2 = WowTurn(Uy) * 0.73;
+	const float WearM = 11.0;
+	float3 House = WowLinear(VC.rgb);
+	float Out = VC.a;
+	float Upright = 1.0 - smoothstep(0.6, 0.9, abs(N.y));
+
+	// The plaster, and a second look at it turned and scaled, in slow patches: no repeat to be seen.
+	float3 Plaster = Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb;
+	float Light = WowLuma(Plaster);
+	float Second = smoothstep(0.35, 0.65, Wear.SampleLevel(WOW_WRAP, M / (WearM * 0.6) + float2(0.52, 0.11), 0).r) * 0.8;
+	Plaster = lerp(Plaster, Albedo.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).rgb, Second);
+	float3 C = Plaster * Tint * House;
+	if (Whitewash > 0.0)
+	{
+		float3 Lime = float3(0.82, 0.8, 0.76) * (0.86 + 0.28 * Light) * lerp(1.0, House, 0.5);
+		Lime *= 0.9 + 0.16 * smoothstep(0.3, 0.7, Wear.SampleLevel(WOW_WRAP, M / (WearM * 2.3) + float2(0.13, 0.57), 0).r);
+		float Thin = smoothstep(0.58, 0.74, Wear.SampleLevel(WOW_WRAP, M / (WearM * 0.8) + float2(0.71, 0.29), 0).r);
+		Lime = min(lerp(Lime, Lime * float3(0.86, 0.8, 0.7), Thin * 0.42), float3(0.86, 0.84, 0.8));
+		C = lerp(C, Lime, Whitewash);
+	}
+	float Noise = smoothstep(0.25, 0.75, Albedo.SampleGrad(WOW_WRAP, Uv * 0.11 + float2(0.31, 0.17), Ux * 0.11, Uy * 0.11).g);
+
+	float2 Slope = Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rg * 2.0 - 1.0;
+	Slope = lerp(Slope, WowUnturn(Normal.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).rg * 2.0 - 1.0), Second) * Relief;
+	float R = lerp(Rough.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r, Rough.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).r, Second);
+	float Ao = lerp(Occl.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r, Occl.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).r, Second);
+
+	// Plaster fallen off in patches, each house its own: mud bricks under a broken edge that stands
+	// proud of them (the edge is given a real slope here, which the sun rakes).
+	if (Worn > 0.0 && Upright > 0.0 && Out > 0.0)
+	{
+		float2 HouseAt = float2(VC.r * 13.7 + VC.b * 5.3, VC.g * 11.9 - VC.b * 7.1);
+		float2 Wuv = M / WearM + HouseAt;
+		float Low = 1.0 - smoothstep(0.3, 3.0, P.y);
+		float Slow = Wear.SampleLevel(WOW_WRAP, Wuv, 0).r;
+		float W = Slow + Low * 0.25 + Noise * 0.06;
+		float Bare = smoothstep(0.675, 0.70, W) * Worn * Upright * Out;
+		float Rim = (smoothstep(0.645, 0.675, W) - smoothstep(0.675, 0.70, W)) * Worn * Upright * Out;
+		if (Bare > 0.0)
+		{
+			float2 Buv = M / 3.0 + HouseAt * 3.0;
+			float3 Br = Brick.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0).rgb;
+			C = lerp(C, Br * Tint * House * 0.88, Bare);
+			Slope = lerp(Slope, (BrickN.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0).rg * 2.0 - 1.0) * 1.3, Bare);
+			R = lerp(R, 0.95, Bare);
+		}
+		if (Rim > 0.01)
+		{
+			const float Step = 0.012;
+			float2 Grad = float2(Wear.SampleLevel(WOW_WRAP, Wuv + float2(Step, 0), 0).r, Wear.SampleLevel(WOW_WRAP, Wuv + float2(0, Step), 0).r) - Slow;
+			Slope += clamp(Grad * 9.0, -0.6, 0.6) * Rim;
+			C *= 1.0 - Rim * 0.12;
+		}
+	}
+	C = lerp(WowLuma(C), C, lerp(1.0, Chroma, Out));
+
+	// Streaks down from each floor's ledges, where rain washed the dust.
+	float Along = abs(N.x) > abs(N.z) ? P.z : P.x;
+	if (Upright > 0.0 && Out > 0.0 && Streaks > 0.0)
+	{
+		float Runs = smoothstep(0.6, 0.78, Wear.SampleLevel(WOW_WRAP, float2(Along / 1.6, P.y * 0.05) * 0.37, 0).r);
+		float Long = 1.7 * (0.25 + 1.1 * Wear.SampleLevel(WOW_WRAP, float2(Along / 1.6 * 0.37 + 0.43, 0.17), 0).r);
+		float Under = (1.0 - frac((P.y - 0.9) / 3.4)) * 3.4;
+		float Where = smoothstep(0.2, 0.5, Wear.SampleLevel(WOW_WRAP, float2(Along, floor((P.y - 0.9) / 3.4) * 3.7) / WearM, 0).r);
+		C *= 1.0 - Runs * (1.0 - smoothstep(0.0, Long, Under)) * Where * Upright * step(1.2, P.y) * Out * Streaks;
+	}
+	// Dust and grime at the foot, uneven.
+	float Reach = 1.1 * (0.6 + 0.8 * Noise) * (1.0 - 0.45 * Whitewash);
+	float Base = (1.0 - smoothstep(0.0, Reach, P.y - 0.62)) * Upright;
+	C = lerp(C, C * float3(0.64, 0.48, 0.3) * 1.35, Base * 0.7 * (1.0 - 0.55 * Whitewash));
+	// Sand settled on what looks up.
+	float Up = smoothstep(0.75, 0.95, N.y);
+	float Settled = Up * smoothstep(0.3, 0.7, Noise) * 0.75 * SandSettle;
+	if (Settled > 0.0)
+	{
+		C = lerp(C, Sand.SampleGrad(WOW_WRAP, P.xz / 2.5, Dx.xz / 2.5, Dy.xz / 2.5).rgb, Settled);
+	}
+	S.Color = saturate(C);
+	S.Normal = WowBack(normalize(lerp(WowBump(Slope, T, B, N), N, Settled * 0.6)));
+	S.Rough = lerp(R, 1.0, max(Base, Settled) * 0.5);
+	S.AO = lerp(1.0, Ao, 0.7);
+	S.Spec = 0.35;
+	return S;
+}
+
+// ---- The ground, the paving and the asphalt (ground.gdshader)
+FWowSurface WowGround(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
+	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Sand, Texture2D NoiseT,
+	float3 Tint, float Metres, float SandAmount, float StainAmount, float Variety, float Desert)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 W = WowPoint(Pu);
+	float2 P = W.xz, Px = WowPoint(Dxu).xz, Py = WowPoint(Dyu).xz;
+	float Far = distance(Pu, Eye) * 0.01;
+	float2 Uv = P / Metres, Ux = Px / Metres, Uy = Py / Metres;
+	float2 Uv2 = WowTurn(Uv) / 1.37 + float2(0.31, 0.77), Ux2 = WowTurn(Ux) / 1.37, Uy2 = WowTurn(Uy) / 1.37;
+	#define WOW_NOISE(At) NoiseT.SampleLevel(WOW_WRAP, At, 0).r
+	float Pick = smoothstep(0.4, 0.6, WOW_NOISE(P / 23.0));
+	float3 C = lerp(Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb, Albedo.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).rgb, Pick) * Tint;
+	float2 Slope = lerp(Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rg * 2.0 - 1.0, WowUnturn(Normal.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).rg * 2.0 - 1.0), Pick);
+	float R = lerp(Rough.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r, Rough.SampleGrad(WOW_WRAP, Uv2, Ux2, Uy2).r, Pick);
+	float Broad = WOW_NOISE(P / 61.0 + float2(0.5, 0.2));
+	C *= lerp(0.88, 1.08, Broad);
+	C = lerp(C, C * float3(1.05, 1.0, 0.92), smoothstep(0.55, 0.8, Broad) * 0.6);
+	float Lum = WowLuma(C) / max(WowLuma(Tint), 0.01);
+	if (Desert > 0.0)
+	{
+		C *= lerp(1.0, float3(0.84, 0.73, 0.605), Desert);
+		float Swept = WOW_NOISE(P / 29.0 + float2(0.64, 0.38));
+		float Gravel = smoothstep(0.5, 0.36, Swept) * Desert, Dune = smoothstep(0.5, 0.64, Swept) * Desert;
+		C = lerp(C, C * float3(0.76, 0.78, 0.82), Gravel);
+		float Fine = WOW_NOISE(P / 1.9 + float2(0.31, 0.07));
+		float Comb = Dune * (1.0 - smoothstep(9.0, 26.0, Far)) * (0.35 + 0.65 * smoothstep(0.35, 0.6, Fine));
+		float Phase = (P.x * 0.52 + P.y * 0.86) * 34.0 + Fine * 11.0;
+		C *= 1.0 + sin(Phase) * 0.06 * Comb;
+		Slope += float2(0.52, 0.86) * cos(Phase) * 0.3 * Comb;
+	}
+	float3 SandC = Sand.SampleGrad(WOW_WRAP, P / 2.5, Px / 2.5, Py / 2.5).rgb;
+	float Drift = smoothstep(0.45, 0.75, WOW_NOISE(P / 17.0 + float2(0.13, 0.61)) + (0.5 - Lum) * 0.6) * SandAmount;
+	C = lerp(C, SandC, Drift);
+	float Smooth = 0.0;
+	if (Variety > 0.0)
+	{
+		float Near = 1.0 - smoothstep(22.0, 55.0, Far);
+		float Stone = smoothstep(0.38, 0.62, Lum);
+		float Tone = WOW_NOISE(P / 0.43 + float2(0.17, 0.83)), Tone2 = WOW_NOISE(P / 0.19 + float2(0.59, 0.07));
+		float3 Toned = C * lerp(0.74, 1.2, Tone) * lerp(0.9, 1.08, Tone2);
+		Toned = lerp(Toned, Toned * float3(1.06, 0.99, 0.9), smoothstep(0.55, 0.75, Tone2) * 0.7);
+		C = lerp(C, Toned, Stone * Near * Variety);
+		Smooth = smoothstep(0.58, 0.78, WOW_NOISE(P / 13.0 + float2(0.41, 0.93))) * Variety;
+		C = lerp(C, WowLuma(C) * float3(1.08, 1.04, 0.98), Smooth * 0.3);
+		float Long = smoothstep(0.64, 0.86, WOW_NOISE(float2(P.x / 38.0, P.y / 6.5) + float2(0.23, 0.47)) + (0.5 - Lum) * 0.5) * 0.55 * Variety;
+		C = lerp(C, SandC, Long);
+		Drift = max(Drift, Long);
+		float Cn = abs(WOW_NOISE(P / 1.7 + float2(0.77, 0.21)) - 0.5);
+		float Crack = (1.0 - smoothstep(0.004, 0.014, Cn)) * smoothstep(0.55, 0.72, WOW_NOISE(P / 7.3 + float2(0.05, 0.66)));
+		C = lerp(C, C * 0.5, Crack * Stone * Near * Variety);
+		float Hole = WOW_NOISE(P / 2.9 + float2(0.88, 0.34)) + (WOW_NOISE(P / 0.6 + float2(0.3, 0.9)) - 0.5) * 0.3;
+		float Gap = smoothstep(0.805, 0.83, Hole) * Variety;
+		C = lerp(C, C * 0.62, (smoothstep(0.77, 0.805, Hole) * Variety - Gap) * 0.8);
+		C = lerp(C, lerp(SandC, WowLuma(SandC), 0.45) * 0.66, Gap);
+		Slope *= 1.0 - max(Gap * 0.8, Smooth * 0.45);
+		R = lerp(R, 1.0, Gap);
+	}
+	float Stain = smoothstep(0.64, 0.8, WOW_NOISE(P / 5.3 + float2(0.71, 0.29))) * StainAmount;
+	C = lerp(C, C * float3(0.32, 0.29, 0.26) * 1.6, Stain);
+	S.Color = saturate(C);
+	S.Normal = WowBack(WowBump(clamp(Slope * (1.0 - Drift * 0.7), -0.9, 0.9), float3(1, 0, 0), float3(0, 0, 1), float3(0, 1, 0)));
+	S.Rough = saturate(lerp(R, 1.0, Drift) - Stain * 0.25 - Smooth * 0.18);
+	S.AO = 1.0;
+	S.Spec = 0.35;
+	return S;
+	#undef WOW_NOISE
+}
+
+// ---- Rooms seen through glass and open fronts (own_shops.gdshaderinc, openings.gdshader)
+float2 WowShopAt(float3 K) { return 1.0 - (0.5 + (K.xy - 0.5) * 1.5 / (1.5 + K.z)); }
+
+float WowShopFar(Texture2D Depth, float2 At, float2 Tile)
+{
+	return Depth.SampleLevel(WOW_CLAMP, (Tile + clamp(At, float2(0.004, 0.008), float2(0.996, 0.992))) / float2(2, 8), 0).r;
+}
+
+float3 WowShop(Texture2D Rooms, Texture2D Depth, float Id, float3 P, float3 Q, float3 Lo, float3 Hi, float Foot)
+{
+	float Nr = fmod(Id, 16.0);
+	float2 Tile = float2(fmod(Nr, 2.0), floor(Nr * 0.5));
+	float3 A = saturate((P - Lo) / (Hi - Lo)), B = saturate((Q - Lo) / (Hi - Lo)), K = B;
+	float S0 = 0.0, S1 = 1.0;
+	bool bMet = false;
+	const int Steps = 14;
+	float Thick = 1.3 * (B.z - A.z) / Steps + 0.1;
+	if (Foot < 0.03)
+	{
+		for (int I = 1; I <= Steps; ++I)
+		{
+			float At = float(I) / Steps;
+			K = lerp(A, B, At);
+			float In = K.z - WowShopFar(Depth, WowShopAt(K), Tile) - 0.012;
+			if (In > 0.0 && In < Thick) { S1 = At; bMet = true; break; }
+			S0 = At;
+		}
+		for (int J = 0; bMet && J < 4; ++J)
+		{
+			float At = 0.5 * (S0 + S1);
+			K = lerp(A, B, At);
+			if (K.z > WowShopFar(Depth, WowShopAt(K), Tile) + 0.012) { S1 = At; } else { S0 = At; }
+		}
+		K = lerp(A, B, S1);
+	}
+	float2 At = WowShopAt(K), Size;
+	Rooms.GetDimensions(Size.x, Size.y);
+	float Lod = clamp(log2(max(Foot * Size.x * 0.5 / (Hi.x - Lo.x), 1.0)), 0.0, 5.0);
+	float2 Edge = exp2(Lod) * float2(2, 8) / Size;
+	return Rooms.SampleLevel(WOW_CLAMP, (Tile + clamp(At, Edge, 1.0 - Edge)) / float2(2, 8), Lod).rgb;
+}
+
+// Where the eye's ray, entering at P, meets the box's far side.
+float WowBoxOut(float3 P, float3 R, float3 Lo, float3 Hi, out int Side)
+{
+	float3 Safe = select(abs(R) > 0.0001, R, (float3)0.0001);
+	float3 K = (select(R > 0.0, Hi, Lo) - P) / Safe;
+	float M = min(min(K.x, K.y), K.z);
+	Side = M == K.z ? 2 : (M == K.y ? 1 : 0);
+	return M;
+}
+
+// A plain room: plaster, a skirting, something soft along the back wall, a picture, tiles, a lamp.
+float3 WowRoom(float Id, float3 Q, float3 Lo, float3 Hi, int Side)
+{
+	float M = fmod(Id, 4.0);
+	float3 Wall = M < 1.0 ? float3(0.71, 0.6, 0.42) : (M < 2.0 ? float3(0.51, 0.6, 0.51) : (M < 3.0 ? float3(0.64, 0.67, 0.71) : float3(0.79, 0.71, 0.6)));
+	float3 C;
+	float Edge;
+	if (Side == 2)
+	{
+		float Fy = Q.y - Lo.y, Rw = Hi.x - Lo.x;
+		C = Wall * (Fy < 0.12 ? 0.55 : 1.0);
+		float A0 = Lo.x + Rw * lerp(0.15, 0.45, frac(Id * 0.29)), A1 = A0 + Rw * 0.4, Pc = 0.5 * (A0 + A1);
+		if (Fy < 0.8 && Q.x > A0 && Q.x < A1) { C = (frac(Id * 0.41) < 0.5 ? float3(0.15, 0.07, 0.05) : float3(0.07, 0.09, 0.13)) * (Fy > 0.7 ? 1.3 : 1.0); }
+		if (Fy > 1.35 && Fy < 1.95 && abs(Q.x - Pc) < 0.4) { C = (Fy < 1.4 || Fy > 1.9 || abs(Q.x - Pc) > 0.35) ? float3(0.05, 0.03, 0.02) : float3(0.26, 0.21, 0.11); }
+		Edge = min(min(Q.x - Lo.x, Hi.x - Q.x), min(Fy, Hi.y - Q.y));
+	}
+	else if (Side == 1)
+	{
+		float2 Tile = floor(Q.xz / 0.6);
+		C = Q.y < 0.5 * (Lo.y + Hi.y) ? float3(0.23, 0.15, 0.09) * (0.8 + 0.2 * fmod(abs(Tile.x + Tile.y), 2.0)) : float3(0.8, 0.78, 0.74);
+		Edge = min(min(Q.x - Lo.x, Hi.x - Q.x), Hi.z - Q.z);
+	}
+	else
+	{
+		C = Wall * 0.85;
+		Edge = min(min(Q.y - Lo.y, Hi.y - Q.y), Hi.z - Q.z);
+	}
+	return C * lerp(1.0, 0.3, saturate(Q.z / (Hi.z - Lo.z))) * lerp(0.55, 1.0, smoothstep(0.0, 0.4, Edge));
+}
+
+// The eye's ray into an opening of normal N, in the opening's frame (across, up, in).
+float3 WowInto(float3 Pu, float3 Eye, float3 N)
+{
+	float3 D = WowDir(normalize(Pu - Eye));
+	return float3(dot(D, float3(-N.z, 0, N.x)), D.y, max(dot(D, -N), 0.001));
+}
+
+// ---- Windows, doors, shutters, wooden bays, awnings (openings.gdshader); the vertex alpha says which
+static const float3 WowAwningA[8] = { float3(0.62, 0.16, 0.13), float3(0.16, 0.34, 0.27), float3(0.17, 0.3, 0.5), float3(0.74, 0.52, 0.2), float3(0.56, 0.5, 0.4), float3(0.5, 0.19, 0.15), float3(0.24, 0.36, 0.3), float3(0.8, 0.74, 0.62) };
+static const float3 WowAwningB[8] = { float3(0.9, 0.86, 0.76), float3(0.88, 0.85, 0.74), float3(0.9, 0.88, 0.8), float3(0.9, 0.84, 0.7), float3(0.56, 0.5, 0.4), float3(0.5, 0.19, 0.15), float3(0.24, 0.36, 0.3), float3(0.62, 0.42, 0.28) };
+
+FWowSurface WowOpening(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 VC, float4 Dvc, float2 Uv, float2 Size,
+	Texture2D Wood, Texture2D WoodR, Texture2D NoiseT, Texture2D Door, Texture2D DoorR, Texture2D DoorAo,
+	Texture2D Shut, Texture2D ShutR, Texture2D ShutAo, Texture2D Details, Texture2D Rooms, Texture2D Depth)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float Part = VC.a;
+	float3 Paint = WowLinear(VC.rgb);
+	S.Normal = Nu;
+	S.AO = 1.0;
+	S.Spec = 0.5;
+	S.Rough = 0.35;
+	if (Part < 0.37)
+	{
+		// Glass, and behind it a room that moves as one walks past; the sky in it is Lumen's.
+		float Id = floor(Uv.x + 0.0005), U = saturate(Uv.x - Id);
+		float3 Flat = normalize(float3(N.x, 0.0001, N.z));
+		float W = clamp(Size.x, 0.3, 12.0), H = clamp(Size.y, 0.3, 8.0);
+		float3 At = float3(U * W, (1.0 - Uv.y) * H, 0.0), R = WowInto(Pu, Eye, Flat);
+		bool bShop = H > 2.0 && P.y < 4.0;
+		float Foot = max(length(Dx), length(Dy)) * 0.7;
+		float Sill = H > 2.0 ? 0.15 : 0.9;
+		float Rw = max(W + 1.6, 3.0) + 1.5 * frac(Id * 0.73);
+		float3 Lo = float3(0.5 * (W - Rw), -Sill, 0.0), Hi = float3(0.5 * (W + Rw), max(H + 0.35, 2.7 - Sill), 3.2 + 1.8 * frac(Id * 0.61));
+		int Side;
+		float3 Q = At + R * WowBoxOut(At, R, Lo, Hi, Side);
+		float3 In = bShop ? WowShop(Rooms, Depth, Id, At, Q, Lo, Hi, Foot) * 0.75 : WowRoom(Id, Q, Lo, Hi, Side) * 0.28;
+		float X = fmod(Id, 2.0) > 0.5 ? U : 1.0 - U;
+		float On = bShop ? 0.0 : step(6.0, fmod(Id * 7.0, 16.0)) * step(X, lerp(0.3, 0.6, frac(Id * 0.37)));
+		float3 Cloth = Id < 4.0 ? float3(0.57, 0.48, 0.32) : (Id < 8.0 ? float3(0.21, 0.02, 0.017) : (Id < 12.0 ? float3(0.07, 0.12, 0.07) : float3(0.32, 0.34, 0.42)));
+		float3 Hue = lerp(1.0, Paint / max(max(Paint.r, Paint.g), max(Paint.b, 0.001)), bShop ? 0.1 : 0.5);
+		S.Color = lerp(0.004, Cloth * 0.6 * (0.7 + 0.3 * sin(X * 64.0)), On);
+		// (The room's own light, dim beside the sun: exposure is set for the street, city_scene.py.)
+		S.Glow = In * Hue * (1.0 - On);
+		S.Rough = lerp(0.04, 0.3, On);
+		return S;
+	}
+	if (Part < 0.47)
+	{
+		// A painted door or a pair of shutters, scanned whole, laid once across (its place in the colour).
+		bool bDoor = Part < 0.42;
+		float2 At = VC.rg, Gx = Dvc.xy, Gy = Dvc.zw;
+		float3 C = bDoor ? Door.SampleGrad(WOW_CLAMP, At, Gx, Gy).rgb : Shut.SampleGrad(WOW_CLAMP, At, Gx, Gy).rgb;
+		float R = bDoor ? DoorR.SampleGrad(WOW_CLAMP, At, Gx, Gy).r : ShutR.SampleGrad(WOW_CLAMP, At, Gx, Gy).r;
+		float Ao = bDoor ? DoorAo.SampleGrad(WOW_CLAMP, At, Gx, Gy).r : ShutAo.SampleGrad(WOW_CLAMP, At, Gx, Gy).r;
+		S.Color = C * lerp(0.65, 1.0, Ao);
+		S.Rough = clamp(R, 0.35, 1.0);
+		S.AO = Ao;
+		S.Spec = 0.35;
+		return S;
+	}
+	if (Part < 0.87)
+	{
+		// Wood, its grain in the world; painted wood worn through to grey in flakes along it.
+		float3 A = abs(N);
+		float2 At, Gx, Gy;
+		if (A.y > A.x && A.y > A.z) { At = P.xz; Gx = Dx.xz; Gy = Dy.xz; }
+		else if (A.x > A.z) { At = P.zy; Gx = Dx.zy; Gy = Dy.zy; }
+		else { At = P.xy; Gx = Dx.xy; Gy = Dy.xy; }
+		float3 Grain = Wood.SampleGrad(WOW_WRAP, At / 1.1, Gx / 1.1, Gy / 1.1).rgb;
+		float G = clamp(WowLuma(Grain) / max(WowLuma(Wood.SampleLevel(WOW_WRAP, At, 10).rgb), 0.001), 0.4, 1.6);
+		float Gr = WoodR.SampleGrad(WOW_WRAP, At / 1.1, Gx / 1.1, Gy / 1.1).r;
+		const float3 Bare = float3(0.18, 0.133, 0.089);
+		if (Part < 0.62)
+		{
+			float Chip = smoothstep(0.62, 0.68, NoiseT.SampleLevel(WOW_WRAP, float2(At.x / 0.55, P.y / 2.1) + float2(0.17, 0.61), 0).r + (1.0 - G) * 0.16);
+			S.Color = lerp(Paint * lerp(0.85, 1.08, G), Bare * G * 0.7, Chip);
+			S.Rough = lerp(0.55, Gr, Chip);
+		}
+		else
+		{
+			S.Color = lerp(Paint * G * 0.9, Bare * G * 0.6, 0.2);
+			S.Rough = lerp(0.55, 0.9, Gr);
+		}
+		S.Spec = 0.35;
+		return S;
+	}
+	if (Part < 0.96)
+	{
+		// Air conditioners and awnings off our own sheet.
+		float Which = floor(VC.b * 15.0 + 0.5);
+		float2 Q = clamp(VC.rg, 0.01, 0.99);
+		if (Which < 1.5)
+		{
+			float2 K = Which < 0.5 ? float2(0.5, 0.6875) : float2(0.171875, 0.6875);
+			S.Color = Details.SampleGrad(WOW_CLAMP, float2(Which < 0.5 ? 0.0 : 0.5, 0.0) + Q * K, Dvc.xy * K, Dvc.zw * K).rgb;
+			S.Rough = 0.6;
+		}
+		else
+		{
+			float2 K = float2(0.328125, 0.6875);
+			float3 Cloth = Details.SampleGrad(WOW_CLAMP, float2(0.671875, 0.0) + Q * K, Dvc.xy * K, Dvc.zw * K).rgb;
+			int I = (int)clamp(Which - 2.0, 0.0, 11.0) % 8;
+			S.Color = WowLinear(lerp(WowAwningA[I], WowAwningB[I], Cloth.g)) * Cloth.r;
+			S.Rough = 0.9;
+		}
+		return S;
+	}
+	S.Color = Paint;
+	return S;
+}
+
+// ---- The souq's goods and its open fronts (own_wares.gdshader)
+FWowSurface WowWares(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float2 Uv2,
+	Texture2D Wares, Texture2D Rooms, Texture2D Depth)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.Normal = Nu;
+	S.AO = 1.0;
+	if (VC.a < 0.5)
+	{
+		float3 N = WowDir(Nu);
+		N = normalize(float3(N.x, 0.0001, N.z));
+		float Id = floor(Uv.x + 0.0005), W = Uv2.x, H = Uv2.y;
+		float3 At = float3(saturate(Uv.x - Id) * W, Uv.y * H, 0.0), R = WowInto(Pu, Eye, N);
+		float Rw = max(W + 0.9, 3.0);
+		float3 Lo = float3(0.5 * (W - Rw), 0.0, 0.0), Hi = float3(0.5 * (W + Rw), H + 0.35, 3.2);
+		int Side;
+		float3 Q = At + R * WowBoxOut(At, R, Lo, Hi, Side);
+		S.Glow = WowShop(Rooms, Depth, Id, At, Q, Lo, Hi, max(length(Dxu), length(Dyu)) * 0.007) * 0.75;
+		S.Rough = 1.0;
+		return S;
+	}
+	S.Color = Wares.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rgb * lerp(0.6, 1.0, Uv2.x);
+	S.AO = Uv2.x;
+	S.Metal = Uv2.y * 0.85;
+	S.Rough = lerp(0.75, 0.34, Uv2.y);
+	S.Spec = 0.35;
+	return S;
+}
+
+// ---- A picture laid on by the world's axes (the props that carry no places of their own)
+FWowSurface WowBox(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, Texture2D Albedo, Texture2D Normal, Texture2D Rough, float3 Tint, float Scale, float Wavy)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu), T, B;
+	WowFrame(N, T, B);
+	float2 Uv = float2(dot(P, T), dot(P, B)) * Scale, Ux = float2(dot(Dx, T), dot(Dx, B)) * Scale, Uy = float2(dot(Dy, T), dot(Dy, B)) * Scale;
+	S.Color = Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb * Tint;
+	S.Normal = WowBack(WowBump((Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rg * 2.0 - 1.0) * Wavy, T, B, N));
+	S.Rough = Rough.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r;
+	S.AO = 1.0;
+	S.Spec = 0.4;
+	return S;
+}
+
+// ---- The city beyond (skyline.gdshaderinc): rows of windows on plain walls
+FWowSurface WowSkyline(float3 Nu, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float4 Win)
+{
+	FWowSurface S = (FWowSurface)0;
+	float2 F = frac(Uv), Wide = max(abs(Uvx) + abs(Uvy), 0.0001);
+	float2 In = smoothstep(Win.xz - Wide, Win.xz + Wide, F) * (1.0 - smoothstep(Win.yw - Wide, Win.yw + Wide, F));
+	float Pane = In.x * In.y * step(abs(Nu.z), 0.5) * (1.0 - smoothstep(0.5, 1.5, max(Wide.x, Wide.y)));
+	S.Color = lerp(VC.rgb, float3(0.05, 0.06, 0.075), Pane);
+	S.Rough = lerp(0.9, 0.15, Pane);
+	S.Normal = Nu;
+	S.AO = 1.0;
+	S.Spec = 0.4;
+	return S;
+}
