@@ -20,7 +20,7 @@ const Vec3 TacticalAt{0.0, -0.01, -0.03};
 const Vec3 TacticalTurn{0.98, 0.10, -0.10};
 const Vec3 PistolSprintAt{-0.03, 0.03, 0.05};
 const Vec3 PistolSprintTurn{0.75, 0.25, 0.1};
-const Vec3 WallAt{-0.01, 0.045, 0.09};
+const Vec3 WallAt{-0.01, 0.0, 0.07};
 const Vec3 WallTurn{-0.42, 0.50, 0.18};
 const Vec3 LowAt{0.03, -0.28, 0.08};
 const Vec3 LowTurn{-0.95, 0.2, 0.4};
@@ -155,17 +155,17 @@ Motion::HandAt Along(const std::vector<Motion::HandKey>& K, double T, const Fing
 // ---- Each weapon's hold. ----
 const Style Styles[] = {
 	// key         right wrist at the hip      turned there            eye   shoulder            bolt        way    handle    way    magazine: way, tip         one hand  heavy
-	{"carbine",    {0.150, -0.160, -0.285},    {0.030, 0.045, 0.050},   0.150, {0.0, 0.02, 0.38},  "",         0.0,   "handle", 0.062, {0.0, -0.985, -0.17}, 0.0,  false, 1.0},
-	{"ak47",       {0.150, -0.165, -0.290},    {0.030, 0.045, 0.050},   0.165, {0.0, 0.02, 0.28},  "bolt",     0.075, "bolt",   0.075, {0.0, -0.88, -0.47},  0.55, false, 1.05},
+	{"carbine",    {0.152, -0.170, -0.285},    {0.030, 0.045, 0.050},   0.150, {0.0, 0.02, 0.38},  "",         0.0,   "handle", 0.062, {0.0, -0.985, -0.17}, 0.0,  false, 1.0},
+	{"ak47",       {0.152, -0.191, -0.290},    {0.030, 0.045, 0.050},   0.165, {0.0, 0.02, 0.28},  "bolt",     0.075, "bolt",   0.075, {0.0, -0.88, -0.47},  0.55, false, 1.05},
 	{"m14",        {0.146, -0.150, -0.270},    {0.030, 0.045, 0.040},    0.165, {0.0, -0.05, 0.30}, "bolt",     0.070, "bolt",   0.070, {0.0, -1.0, -0.05},   0.35, false, 1.15},
 	{"m14_scope",  {0.146, -0.155, -0.270},    {0.030, 0.045, 0.040},    0.105, {0.0, -0.05, 0.30}, "bolt",     0.070, "bolt",   0.070, {0.0, -1.0, -0.05},   0.35, false, 1.25},
 	{"m700_scope", {0.146, -0.150, -0.265},    {0.030, 0.045, 0.040},    0.105, {0.0, -0.07, 0.32}, "",         0.0,   "bolt",   0.078, {0.0, -1.0, 0.0},     0.0,  false, 1.35},
-	{"mp5",        {0.142, -0.160, -0.300},    {0.030, 0.050, 0.050},    0.165, {0.0, 0.05, 0.25},  "bolt",     0.040, "handle", 0.065, {0.0, -0.90, -0.44},  0.0,  false, 0.85},
-	{"mac10",      {0.130, -0.145, -0.345},    {0.040, 0.060, 0.060},    0.200, {0.0, 0.05, 0.20},  "bolt",     0.045, "bolt",   0.050, {0.0, -1.0, 0.0},     0.0,  false, 0.75},
+	{"mp5",        {0.146, -0.187, -0.300},    {0.030, 0.050, 0.050},    0.165, {0.0, 0.05, 0.25},  "bolt",     0.040, "handle", 0.065, {0.0, -0.90, -0.44},  0.0,  false, 0.85},
+	{"mac10",      {0.132, -0.174, -0.345},    {0.040, 0.060, 0.060},    0.200, {0.0, 0.05, 0.20},  "bolt",     0.045, "bolt",   0.050, {0.0, -1.0, 0.0},     0.0,  false, 0.75},
 	{"tec9",       {0.128, -0.150, -0.350},    {0.040, 0.060, 0.060},    0.300, {0.0, 0.05, 0.16},  "bolt",     0.050, "bolt",   0.050, {0.0, -1.0, 0.0},     0.0,  true,  0.8},
-	{"lmg",        {0.156, -0.172, -0.265},    {0.025, 0.040, 0.040},     0.165, {0.0, 0.0, 0.36},   "",         0.0,   "",       0.0,   {-0.35, -0.94, 0.0},  0.0,  false, 1.5},
+	{"lmg",        {0.160, -0.203, -0.265},    {0.025, 0.040, 0.040},     0.165, {0.0, 0.0, 0.36},   "",         0.0,   "",       0.0,   {-0.35, -0.94, 0.0},  0.0,  false, 1.5},
 	{"shotgun",    {0.146, -0.155, -0.275},    {0.030, 0.045, 0.040},    0.200, {0.0, -0.05, 0.40}, "",         0.0,   "",       0.0,   {0.0, -1.0, 0.0},     0.0,  false, 1.1},
-	{"m1911",      {0.118, -0.142, -0.375},    {0.045, 0.080, 0.070},     0.370, {0.0, -0.02, 0.10}, "slide",    0.033, "slide",  0.033, {0.0, -0.945, 0.33},  0.0,  true,  0.7},
+	{"m1911",      {0.136, -0.158, -0.350},    {0.060, 0.100, 0.050},     0.370, {0.0, -0.02, 0.10}, "slide",    0.033, "slide",  0.033, {0.0, -0.945, 0.33},  0.0,  true,  0.7},
 };
 
 const char* PropOf(int Grenade)
@@ -679,7 +679,9 @@ void Motion::Place(const In& I)
 	G.P += Work.At;
 
 	// Down out of sight: put away, or let down for the hands' other work.
-	const double Low = std::max({1.0 - Eased(Drawn), Eased(Lowered), Eased(AwayBy)});
+	// (It gathers speed going down, and comes up quickly and settles.)
+	const double Gone = 1.0 - Drawn;
+	const double Low = std::max({bLeaving ? Gone * Gone : Eased(Gone), Eased(Lowered), Eased(AwayBy)});
 	G = About(G, LowAt, LowTurn, Low);
 
 	// The kick, about the shoulder.
@@ -720,8 +722,9 @@ const Out& Motion::Step(const In& Given)
 	const double Equip = std::max(I.EquipTime, 0.2);
 	if (bWants && !bChange)
 	{
+		bLeaving = false;
 		const double Was = Drawn;
-		Drawn = std::min(1.0, Drawn + Dt / (Equip * 0.68));
+		Drawn = std::min(1.0, Drawn + Dt / (Equip * 0.58));
 		if (Was < 0.8 && Drawn >= 0.8 && bStarted)
 		{
 			// It arrives with weight.
@@ -731,7 +734,8 @@ const Out& Motion::Step(const In& Given)
 	}
 	else
 	{
-		Drawn = std::max(0.0, Drawn - Dt / (Equip * 0.32));
+		bLeaving = true;
+		Drawn = std::max(0.0, Drawn - Dt / (Equip * 0.42));
 	}
 	if (bChange && Drawn <= 0.0)
 	{
@@ -1240,9 +1244,11 @@ void Motion::Throw()
 		{
 			Drawn_.At = ThrowFrom.At.Lerp(Up.At, 0.75);
 		}
-		const std::vector<HandKey> Keys = {{0.0, ThrowFrom, {}}, {0.12, Drawn_, {}}, {0.235, Gone, {0.0, 0.03, 0.0}}, {0.26, Let, {}}, {0.36, After, {}}, {0.64, Fore, {-0.04, 0.0, 0.0}}};
+		// (A hand already drawn back has only to go: what is thrown is seen flying from the moment it lets go.)
+		const double Go = T > PullTo + 0.2 ? 0.04 : 0.06;
+		const std::vector<HandKey> Keys = {{0.0, ThrowFrom, {}}, {Go, Drawn_, {}}, {LetsGo, Gone, {0.0, 0.03, 0.0}}, {LetsGo + 0.025, Let, {}}, {0.27, After, {}}, {0.60, Fore, {-0.04, 0.0, 0.0}}};
 		L = Along(Keys, ThrowFor, Open);
-		bShown = bShown && ThrowFor < 0.23;
+		bShown = bShown && ThrowFor < LetsGo;
 		const double Swing = std::sin(Pi * Part01(ThrowFor, 0.05, 0.42));
 		Head = Vec3{-1.8 * Swing, -1.4 * Swing, 1.2 * Swing};
 	}

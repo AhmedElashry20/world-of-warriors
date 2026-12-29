@@ -20,6 +20,7 @@ namespace Wow::Arms
 
 constexpr int Left = 0;
 constexpr int Right = 1;
+constexpr double LetsGo = 0.13;  // seconds from the throw to the hand's letting go, as it is seen
 constexpr int Joints = 15;  // point, middle, ring, pink, thumb: three each
 
 using Fingers = std::array<Quat, Joints>;
@@ -247,6 +248,7 @@ private:
 	std::string Shown;
 	unsigned SeenPull = 0;
 	double Drawn = 0.0;         // 0 put away below .. 1 up
+	bool bLeaving = false;      // on its way down
 	double Clock = 0.0;
 	double LastDt = 0.0;
 

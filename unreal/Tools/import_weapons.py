@@ -2,7 +2,8 @@
 fills the set the game draws them with (/Game/Weapons/WowGunSet; Player/WowGunSet.h). After
 `sh unreal/Tools/export_weapons.sh` and `python3 unreal/Tools/solve_grips.py`:
     UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_weapons.py" -AllowCommandletRendering
-With a word after it ("carbine"), only the models that begin with it; with "looks", only the materials.
+With a word after it ("carbine"), only the models that begin with it; with "looks", only the materials;
+with "facts", only what weapon_facts.json says (where the hands go: the set's text and the weapons' sockets).
 Where each model came from and its licence: docs/ASSETS.md and CREDITS.md."""
 
 import json
@@ -343,6 +344,17 @@ def main():
     with open(os.path.join(HERE, "weapon_facts.json"), encoding="utf-8") as f:
         told = f.read()
     facts = json.loads(told)
+    if ONLY == "facts":
+        the_set = unreal.load_asset(HOME + "/WowGunSet")
+        the_set.set_editor_property("facts", told)
+        for key, gun in facts["guns"].items():
+            whole = unreal.load_asset(HOME + "/Meshes/SM_Gun_" + key)
+            if whole and gun["kind"] != "prop":
+                sockets(whole, spots_of(key, facts))
+                EAL.save_loaded_asset(whole, False)
+        EAL.save_loaded_asset(the_set, False)
+        say("the facts of %d models" % len(facts["guns"]))
+        return
     drawn = os.path.join(EXPORT, "surfaces")
     weapon_surfaces.draw(drawn)
     wear = texture(os.path.join(drawn, "wear.png"), "T_wear", "mask")
