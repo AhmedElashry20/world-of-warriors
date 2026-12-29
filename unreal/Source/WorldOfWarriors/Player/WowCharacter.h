@@ -17,6 +17,7 @@ class UCameraComponent;
 class USkeletalMeshComponent;
 class UWowBalanceAsset;
 class UWowLookComponent;
+class UWowMedView;
 class UWowVitalsComponent;
 class UWowWeaponComponent;
 struct FWowInputFrame;
@@ -46,6 +47,7 @@ public:
 
 	USkeletalMeshComponent* GetArms() const { return Arms; }
 	UWowLookComponent* GetLook() const { return LookOf; }
+	UWowMedView* GetMed() const { return MedOf; }
 
 	// The night-vision goggles: worn now (as the server says), and the owner's request to put them
 	// down or up (the server refuses without them or when dead).
@@ -115,6 +117,10 @@ protected:
 	// What is seen of it: the body, the weapon, the arms (drawing only).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
 	UWowLookComponent* LookOf = nullptr;
+
+	// A wound being dressed, seen and heard (drawing only).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	UWowMedView* MedOf = nullptr;
 
 	// The first-person arms and weapon (the art sets the mesh: licensed arms, docs/ASSETS.md): on
 	// the camera, seen only by the owner, moved each frame by the view's feel (Wow::View::Hands).

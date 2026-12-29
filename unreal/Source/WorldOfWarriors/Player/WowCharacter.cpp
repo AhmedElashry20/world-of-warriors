@@ -2,6 +2,7 @@
 
 #include "AIController.h"
 #include "Camera/CameraComponent.h"
+#include "Combat/WowMedView.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -48,6 +49,7 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	// The body stands on the capsule's foot and faces its front (its mesh looks along -Y).
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -90.f), FRotator(0.f, 90.f, 0.f));
 	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
+	MedOf = CreateDefaultSubobject<UWowMedView>(TEXT("Med"));
 }
 
 void AWowCharacter::BeginPlay()

@@ -31,10 +31,26 @@ public:
 	void FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom);
 	// Server: everything on the ground goes (a new round).
 	void Clear();
+	// What USE would take for this soldier: in reach, and of what is, the one he looks at. The server and
+	// the player's own machine ask the same (null: nothing to take).
+	AWowPickup* Before(const AWowCharacter* Soldier) const;
+	// Everything that lies about on this machine tells of itself (AWowPickup).
+	void Add(AWowPickup* P) { All.AddUnique(P); }
+	void Remove(AWowPickup* P) { All.RemoveSwap(P); }
+	const TArray<TWeakObjectPtr<AWowPickup>>& Lying() const { return All; }
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
 private:
+	// Where a thing put down near `At` comes to lie: on the ground, on a table or a counter near by, by a
+	// wall where there is one; how it is turned; whether a gun leans there.
+	FTransform Settle(const FVector& At, const FWowLootItem& Item, bool bFind, bool& bLeans) const;
+	void ShowNear();
+
 	TArray<TWeakObjectPtr<AWowPickup>> Items;
+	TArray<TWeakObjectPtr<AWowPickup>> All;
+	TWeakObjectPtr<AWowPickup> Near;
+	double NearAt = 0.0;
+	bool bFilling = false;
 };

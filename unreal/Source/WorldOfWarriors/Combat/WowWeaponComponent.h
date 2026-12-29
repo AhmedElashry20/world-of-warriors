@@ -126,6 +126,11 @@ public:
 	const Wow::WeaponData* HeldData() const { return Loadout ? &Loadout->Current().Data : nullptr; }
 	// Shots fired by the player at this machine (predicted, or the host's own): the view's punch.
 	uint32 GetLocalShots() const { return LocalShots; }
+	// The owner asks for one kind of healing by name ("bandage", "kit", "syringe", "pills"); the rules
+	// begin it if it is carried and would help. (Wow::Input::Heal picks by itself.)
+	void HealWith(FName Kind);
+	UFUNCTION(Server, Reliable)
+	void ServerHealWith(FName Kind);
 	// Fragmentation grenades left (a bot's brain counts them).
 	int32 GrenadesLeft() const { return Loadout ? Loadout->GrenadeCount : 0; }
 

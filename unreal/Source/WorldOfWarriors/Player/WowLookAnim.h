@@ -38,8 +38,11 @@ struct FWowLookProxy : public FAnimInstanceProxy
 
 	virtual void PreUpdate(UAnimInstance* In, float DeltaSeconds) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
+	// (After the last word on his pose, whoever has it.)
+	virtual bool Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode) override;
 
 	FWowPlay Play;
+	TSharedPtr<struct FWowMedPose> Med;
 };
 
 UCLASS(Transient, NotBlueprintable)
@@ -49,6 +52,8 @@ class UWowLookAnim : public UAnimInstance
 
 public:
 	FWowPlay Play;
+	// A wound being dressed, laid over it all (UWowMedView sets it).
+	TSharedPtr<struct FWowMedPose> Med;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FWowLookProxy(this); }

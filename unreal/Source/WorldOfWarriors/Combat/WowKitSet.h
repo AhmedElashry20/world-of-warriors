@@ -30,6 +30,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	TMap<FName, FTransform> Pivots;
 
+	// Laid over a gun that is near enough to take: the light along its edges.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	UMaterialInterface* Sheen = nullptr;
+
 	UStaticMesh* Thing(const FName& Name) const
 	{
 		UStaticMesh* const* M = Things.Find(Name);

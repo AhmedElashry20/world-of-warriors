@@ -29,6 +29,9 @@ public:
 
 	// Whether the body has a mesh to be seen by.
 	bool IsDressed() const;
+	// The weapon in the body's hands and its magazine (null: none), for what else moves them (UWowMedView).
+	UStaticMeshComponent* GetBodyGun() const { return BodyGun; }
+	UStaticMeshComponent* GetBodyMag() const { return BodyMag; }
 
 private:
 	AWowCharacter* Soldier() const;

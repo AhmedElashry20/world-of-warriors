@@ -134,6 +134,7 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnPrimary();
 	void OnPistol();
+	void OnHealWith(FName Kind);
 	void OnEat();
 	void OnDrink();
 	void OnSheet();

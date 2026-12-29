@@ -2,7 +2,7 @@
 draws them from (/Game/Kit/WowKitSet; Combat/WowKitSet.h). After `sh unreal/Tools/make_kit.sh`:
     UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_kit.py" -AllowCommandletRendering
 Everything here is this project's own work, made out of formulas (Tools/kit): no one's models or sounds.
-`looks` after the script's name makes only the materials again."""
+`looks` after the script's name makes only the materials again, `sheen` only the one laid over guns."""
 
 import os
 import sys
@@ -165,6 +165,31 @@ return lerp(float3(0.045, 0.012, 0.009), float3(0.115, 0.004, 0.004), Wet) * (0.
     return kit_m, wrap_m, stain_m
 
 
+def sheen():
+    """The light along the edges of a gun near enough to take, laid over whatever it is made of."""
+    m = fresh("M_KitSheen", HOME + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(m)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    rim = MEL.create_material_expression(m, unreal.MaterialExpressionFresnel, -900, 0)
+    rim.set_editor_property("exponent", 2.4)
+    rim.set_editor_property("base_reflect_fraction", 0.05)
+    colour = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -900, 200)
+    colour.set_editor_property("constant", unreal.LinearColor(0.16, 0.149, 0.125, 1.0))
+    lit = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -600, 60)
+    seen = MEL.create_material_expression(m, unreal.MaterialExpressionEyeAdaptationInverse, -350, 60)
+    one = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -600, 260)
+    one.set_editor_property("r", 1.0)
+    for a, b, to in ((rim, lit, "A"), (colour, lit, "B"), (lit, seen, "LightValue"), (one, seen, "Alpha")):
+        if not MEL.connect_material_expressions(a, "", b, to):
+            unreal.log_error("[kit] M_KitSheen: %s not connected" % to)
+    MEL.connect_material_property(seen, "", P.MP_EMISSIVE_COLOR)
+    for e in MEL.recompile_material(m) or []:
+        unreal.log_error("[kit] M_KitSheen: %s" % e)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def pivots():
     out = {}
     path = os.path.join(FROM, "places.txt")
@@ -176,6 +201,11 @@ def pivots():
 
 
 def main():
+    if "sheen" in sys.argv[1:]:
+        kit = EAL.load_asset(HOME + "/WowKitSet")
+        kit.set_editor_property("sheen", sheen())
+        EAL.save_loaded_asset(kit)
+        return
     kit_m, wrap_m, stain_m = looks()
     if "looks" in sys.argv[1:]:
         return
@@ -207,6 +237,7 @@ def main():
     kit = fresh("WowKitSet", HOME, None, factory)
     kit.set_editor_property("things", {unreal.Name(k): v for k, v in things.items()})
     kit.set_editor_property("sounds", {unreal.Name(k): v for k, v in sounds.items() if v})
+    kit.set_editor_property("sheen", sheen())
     kit.set_editor_property("pivots", {unreal.Name(k): v for k, v in pivots().items()})
     EAL.save_loaded_asset(kit)
     say("%d things of %d triangles in all, %d sounds" % (len(things), faces, len(sounds)))
