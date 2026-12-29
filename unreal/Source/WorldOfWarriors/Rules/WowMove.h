@@ -87,6 +87,7 @@ constexpr double OverTime = 0.75;
 constexpr double OverBeyond = 0.42;     // set down this far past a thin wall's far face
 constexpr double OverThickest = 0.8;    // (what is thicker is vaulted onto)
 constexpr double OverDown = 1.25;       // and at most this far below its top: the rest it drops
+constexpr double LegsDrawn = 0.2;       // the way over a thin wall passes this far under its top
 constexpr double TraverseExit = 1.5;    // m/s ahead on coming out of one
 constexpr double BodyRadius = 0.3;
 constexpr double BodyHeight = 1.8;
@@ -105,6 +106,14 @@ struct TraversePath
 	// The feet at `T` (0 .. 1) of the way.
 	Vec3 At(double T) const;
 };
+
+// The eye of a body bent over what it climbs: how far under a standing one's, and ahead of it (metres).
+struct EyeOver
+{
+	double Down = 0.0;
+	double Ahead = 0.0;
+};
+EyeOver OverEye(Traverse Kind, double Share);
 
 // What the search asks of the world: the solid things that do not move.
 class ISolid

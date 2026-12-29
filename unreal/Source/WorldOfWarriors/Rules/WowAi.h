@@ -136,6 +136,7 @@ public:
 	static constexpr double AimBeyond = 14.0;       // sights to the eye from here on
 	// Cover: held this long at most, then out of it and at them.
 	static constexpr double HoldMost = 11.0;
+	static constexpr double HoldHurt = 24.0;        // badly hurt (below PushHurt): longer, not for good
 	static constexpr double PressFor = 5.0;
 	// Far off it gets nowhere by looking out: sooner on to the next cover nearer to him, at a run.
 	static constexpr double BoundBeyond = 26.0;
@@ -248,6 +249,7 @@ private:
 	double Peek = 0.0;
 	bool bHiding = false;
 	double Held = 0.0;
+	double BoundRest = 0.0;  // before the next look for a cover further on
 	double Press = 0.0;
 	bool bPressFlank = false;
 	bool bBound = false;     // on the run to the next cover

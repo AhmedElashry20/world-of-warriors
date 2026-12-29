@@ -122,6 +122,18 @@ void UWowDeathView::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 		const FVector At = FMath::Lerp(FellAt, Out, K);
 		const FQuat Turn = FQuat::Slerp(FellLook.Quaternion(), (Lies - At).Rotation().Quaternion(), K);
 		Camera(At, Turn.Rotator(), 80.f);
+		// (Not from inside his own helmet: he is seen once the camera is clear of him.)
+		if (AWowCharacter* Own = Mine.Get())
+		{
+			if (FVector::Dist(At, FellAt) < Clearance)
+			{
+				PC->HiddenActors.AddUnique(Own);
+			}
+			else
+			{
+				PC->HiddenActors.Remove(Own);
+			}
+		}
 		if (Since >= FallTime && Since < FallTime + 0.5 && KilledBy.IsValid() && Tracks.Contains(KilledBy) && Tracks.Contains(Mine))
 		{
 			StartReplay();
@@ -280,6 +292,7 @@ bool UWowDeathView::MakeStandIn(AWowCharacter* Of)
 		{
 			P->SetOwnerNoSee(false);
 			P->SetOnlyOwnerSee(false);
+			P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
 		}
 		Copy->RegisterComponent();
 		Copies.Add(Part, Copy);

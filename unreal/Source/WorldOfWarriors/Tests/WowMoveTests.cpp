@@ -44,9 +44,9 @@
 
 namespace
 {
-	enum class EMove : uint8 { Pace, Slide, Prone, Vault, Climb, Over, Window, Lean, Behind, Hit, Drop, Death };
+	enum class EMove : uint8 { Pace, Slide, Prone, Vault, Climb, Over, Window, Lean, Behind, Hit, Down, Drop, Death };
 	const TCHAR* const MoveNames[] = {TEXT("pace"), TEXT("slide"), TEXT("prone"), TEXT("vault"), TEXT("climb"), TEXT("over"), TEXT("window"), TEXT("lean"),
-		TEXT("behind"), TEXT("hit"), TEXT("drop"), TEXT("death")};
+		TEXT("behind"), TEXT("hit"), TEXT("down"), TEXT("drop"), TEXT("death")};
 
 	void Hold(APlayerController* PC, const FKey& K, bool bDown)
 	{
@@ -184,6 +184,10 @@ public:
 		}
 		if (Floor.IsValid() && Moves[Index] != EMove::Death && !Me->IsAlive())
 		{
+			if (At < 0.0)
+			{
+				return false;  // (shot by the map's own fight before the move began: when he is back)
+			}
 			Test->AddError(FString::Printf(TEXT("The player died in the move %s"), MoveNames[static_cast<int32>(Moves[Index])]));
 			return Done();
 		}
@@ -516,6 +520,10 @@ private:
 				const double Out = (Me->EyeLocation().Y - Spot.Y) / 100.0;
 				Test->TestTrue(FString::Printf(TEXT("Q leans left (%.2f m)"), Out), FMath::Abs(Out + Wow::Movement::LeanOffset) < 0.04);
 				Hold(PC, EKeys::Q, false);
+				if (Me->GetNetMode() == NM_Client)
+				{
+					return true;  // (being put by the wall would itself count as put right)
+				}
 				// Beside a wall, 40 cm from the shoulder's side to its face.
 				Put(PC, Me, -6.0, 15.45, 0.0);
 				Hold(PC, EKeys::E, true);
@@ -540,6 +548,8 @@ private:
 				}
 				Foe->TeleportTo(Base + FVector(6.0, -20.0, 0.92) * 100.0, FRotator(0.0, 180.0, 0.0), false, true);
 				FoeHealth = Foe->GetVitals()->GetHealth();
+				// (As first-person arms have it: the body there for its shadow alone.)
+				Me->GetMesh()->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 				Hold(PC, EKeys::V, true);
 				Hold(PC, EKeys::V, false);
 				Begin(T);
@@ -549,7 +559,7 @@ private:
 			{
 				const double Out = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Me->EyeLocation()) / 100.0;
 				Test->TestTrue(FString::Printf(TEXT("V steps back behind the shoulder (%.2f m)"), Out), PC->IsThirdPerson() && Me->IsSeenFromBehind() && Out > 1.5);
-				Test->TestFalse(TEXT("the body is seen"), Me->GetMesh()->bOwnerNoSee);
+				Test->TestTrue(TEXT("the body is seen"), !Me->GetMesh()->bOwnerNoSee && Me->GetMesh()->FirstPersonPrimitiveType == EFirstPersonPrimitiveType::None);
 				Hold(PC, EKeys::RightMouseButton, true);
 				Phase = 2;
 			}
@@ -577,6 +587,8 @@ private:
 			else if (Phase == 4 && T - Mark > 2.6)
 			{
 				Test->TestTrue(TEXT("V again: by the soldier's own eyes"), !Me->IsSeenFromBehind() && Me->GetMesh()->bOwnerNoSee && !Me->GetArms()->bOwnerNoSee);
+				Test->TestTrue(TEXT("and the body is a shadow again"), Me->GetMesh()->FirstPersonPrimitiveType == EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+				Me->GetMesh()->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
 				return true;
 			}
 			return T > 8.0 && Fail(TEXT("the view from behind"));
@@ -594,7 +606,7 @@ private:
 				Foe->GetController()->SetControlRotation(FRotator(0.0, 180.0, 0.0));
 				Me->OnWowHit.AddLambda([this](const FWowHit& H) { ++Hits; LastHit = H; });
 				Me->OnWowHurt.AddLambda([this](const FVector& From, float, bool) { ++Hurts; HurtFrom = From; });
-				Begin(T);
+				Mark = T;
 				Phase = 1;
 			}
 			else if (Phase == 1 && Hits > 0 && Hurts > 0)
@@ -605,6 +617,7 @@ private:
 				Test->TestTrue(TEXT("going away from the shooter"), FVector::DotProduct(LastHit.Direction, (Me->GetActorLocation() - Foe->GetActorLocation()).GetSafeNormal()) > 0.8);
 				Test->TestTrue(TEXT("and to the hurt player, from where"), FVector::Dist(HurtFrom, Foe->EyeLocation()) < 150.0);
 				Late = T;
+				StripFrom = T;  // (the pictures are of the blow, not of the wait for it)
 				Phase = 2;
 			}
 			else if (Phase == 2)
@@ -620,6 +633,35 @@ private:
 				}
 			}
 			return T > 14.0 && Fail(TEXT("being hit"));
+
+		case EMove::Down:
+			// (A squad's soldier knocked down, as the combat operation does it: on this stage he has none.)
+			if (Phase == 0 && T > 0.3)
+			{
+				Begin(T);
+				Me->SetKnocked(true);
+				Hold(PC, EKeys::W, true);
+				Spot = Me->GetActorLocation();
+				Phase = 1;
+			}
+			else if (Phase == 1 && T - Mark > 2.6)
+			{
+				const double Way = FVector::Dist2D(Spot, Me->GetActorLocation()) / 100.0;
+				Test->TestEqual(TEXT("Knocked down he lies"), Me->Stance(), static_cast<int32>(Wow::Movement::Prone));
+				Test->TestTrue(FString::Printf(TEXT("and crawls, slower than who lies down of himself (%.2f m)"), Way), Way > 0.3 && Way < 1.6);
+				Test->TestTrue(TEXT("his hands empty"), Me->HandsBusy());
+				Test->TestFalse(TEXT("and is told what he waits for"), PC->ToastText().IsEmpty());
+				Me->SetKnocked(false);
+				Hold(PC, EKeys::W, false);
+				Phase = 2;
+			}
+			else if (Phase == 2 && T - Mark > 4.0)
+			{
+				Test->TestTrue(FString::Printf(TEXT("Raised he stands (the eye at %.2f m)"), Eye(Me)), FMath::Abs(Eye(Me) - Wow::Movement::EyeStand) < 0.05);
+				Test->TestTrue(TEXT("and nothing more is said of it"), PC->ToastText().IsEmpty());
+				return true;
+			}
+			return T > 6.0 && Fail(TEXT("being knocked down"));
 
 		case EMove::Drop:
 			if (Phase == 0 && T > 0.2)
@@ -713,7 +755,7 @@ private:
 	void Picture(UWorld* World, APlayerController* PC, const AWowCharacter* Me, double T)
 	{
 		static const TMap<EMove, double> Long = {{EMove::Slide, 1.2}, {EMove::Prone, 2.0}, {EMove::Vault, 0.7}, {EMove::Climb, 1.1}, {EMove::Over, 1.0}, {EMove::Window, 1.0},
-			{EMove::Lean, 1.0}, {EMove::Behind, 1.8}, {EMove::Hit, 0.9}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
+			{EMove::Lean, 1.0}, {EMove::Behind, 1.8}, {EMove::Hit, 0.55}, {EMove::Down, 2.6}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
 		const double* Whole = Long.Find(Moves[Index]);
 		const bool bOwn = bEyes || Moves[Index] == EMove::Behind || Moves[Index] == EMove::Death || Moves[Index] == EMove::Hit;
 		if (!Whole)
@@ -730,9 +772,10 @@ private:
 			}
 			const FVector Here(Me->GetActorLocation().X, Me->GetActorLocation().Y, Me->FeetLocation().Z);
 			const bool bFixed = Moves[Index] == EMove::Vault || Moves[Index] == EMove::Climb || Moves[Index] == EMove::Over || Moves[Index] == EMove::Window;
-			const FVector Middle = bFixed ? FVector(Base.X, Here.Y, Base.Z + 130.0) : Here + FVector(0.0, 0.0, 80.0);
+			const double Up = Moves[Index] == EMove::Climb ? 190.0 : 130.0;
+			const FVector Middle = bFixed ? FVector(Base.X, Here.Y, Base.Z + Up) : Here + FVector(0.0, 0.0, 80.0);
 			// (What is climbed is looked at from the side he comes from.)
-			Side->SetActorLocation(Middle + (bFixed ? FVector(-330.0, 300.0, 60.0) : FVector(110.0, 330.0, 40.0)));
+			Side->SetActorLocation(Middle + (bFixed ? FVector(-330.0 - (Up - 130.0), 300.0 + (Up - 130.0) * 1.5, 60.0) : FVector(110.0, 330.0, 40.0)));
 			Side->SetActorRotation((Middle - Side->GetActorLocation()).Rotation());
 			if (PC->GetViewTarget() != Side.Get())
 			{

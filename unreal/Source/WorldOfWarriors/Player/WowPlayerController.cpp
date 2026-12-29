@@ -11,6 +11,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Player/WowCharacter.h"
+#include "EngineUtils.h"
 #include "Player/WowDeathView.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
@@ -492,10 +493,53 @@ void AWowPlayerController::RefreshPrompt()
 	}
 	PromptAt = Now;
 	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (TellDown(S))
+	{
+		return;
+	}
 	// (In deep water or asleep, F does nothing: no prompt.)
 	const AWowInteractable* Thing = S && !S->HandsBusy() ? AWowInteractable::Nearest(S) : nullptr;
 	const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
 	Prompt = P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+}
+
+bool AWowPlayerController::TellDown(const AWowCharacter* S)
+{
+	const FName Table(TEXT("WowStrings"));
+	FFormatNamedArguments Args;
+	const bool bDownNow = S && S->IsAlive() && S->IsKnocked();
+	if (bDownNow)
+	{
+		// He waits for a mate, and sees how far that one has got.
+		Args.Add(TEXT("p"), FText::AsNumber(FMath::RoundToInt(S->ReviveShare() * 100.f)));
+		Toast = FText::Format(FText::FromStringTable(Table, TEXT("range.knocked")), Args);
+		ToastAt = GetWorld()->GetTimeSeconds();
+		Prompt = FText::GetEmpty();
+	}
+	else if (bToldDown)
+	{
+		ToastAt = -1000.0;
+	}
+	bToldDown = bDownNow;
+	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+	if (bDownNow || !S || !S->IsAlive() || !Mine || Mine->Team < 0)
+	{
+		return bDownNow;
+	}
+	// A mate down at his side: Use held raises him.
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		const AWowPlayerState* PS = It->IsAlive() && It->IsKnocked() ? It->GetPlayerState<AWowPlayerState>() : nullptr;
+		if (PS && PS->Team == Mine->Team && FVector::Dist(It->FeetLocation(), S->FeetLocation()) <= Wow::Downed::ReviveReach * 100.0)
+		{
+			Args.Add(TEXT("key"), INVTEXT("[F]"));
+			Args.Add(TEXT("name"), FText::FromString(PS->GetPlayerName()));
+			Args.Add(TEXT("p"), FText::AsNumber(FMath::RoundToInt(It->ReviveShare() * 100.f)));
+			Prompt = FText::Format(FText::FromStringTable(Table, TEXT("range.revive")), Args);
+			return true;
+		}
+	}
+	return false;
 }
 
 FText AWowPlayerController::ToastText() const

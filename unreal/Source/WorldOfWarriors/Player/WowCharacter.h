@@ -17,6 +17,7 @@
 
 class APlayerController;
 class UCameraComponent;
+class UPrimitiveComponent;
 class USkeletalMeshComponent;
 class UWowBalanceAsset;
 class UWowLookComponent;
@@ -255,4 +256,6 @@ private:
 	void StepShoulder(float DeltaSeconds, double Ads);
 	// The body and what it holds shown to its own player (and the arms not), or the other way round.
 	void ShowBody(bool bShow);
+	// The parts that are there for their shadow alone when the player sees with his own eyes.
+	TSet<TWeakObjectPtr<UPrimitiveComponent>> ShadowOnly;
 };

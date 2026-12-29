@@ -188,6 +188,20 @@ TEST(move_vault_climb_over)
 	W.All.back().Hi.Y = 2.0;
 	Check(FindTraverse(W, {}, 0.0, P) && P.Kind == Traverse::Climb && P.Total == ClimbTime, "a high ledge is climbed");
 	W.All.back().Hi.Y = 2.6;
+	{
+		// Pulled up along it, not flung up: halfway through the feet are still under its edge, and the
+		// body goes in over it only once they are nearly there.
+		TraversePath C;
+		W.All.back().Hi.Y = 2.0;
+		FindTraverse(W, {}, 0.0, C);
+		Check(C.At(0.35).Y < 1.0 && C.At(0.5).Y < 1.75, "a high ledge takes its time");
+		for (double T = 0.0; T <= 1.0; T += 0.01)
+		{
+			Check(C.At(T).Z > -0.75 || C.At(T).Y > 2.0 - 0.36, "not through its face");
+			Check(C.At(T).Y < 2.12, "nor high over it");
+		}
+		W.All.back().Hi.Y = 2.6;
+	}
 	Check(!FindTraverse(W, {}, 0.0, P), "one out of reach is not");
 	W.All.back().Hi.Y = 1.0;
 	W.All.push_back({{-3, 2.0, -4}, {3, 3.0, -1}});
@@ -197,7 +211,7 @@ TEST(move_vault_climb_over)
 	W.All.push_back({{-3, 0, -1.2}, {3, 0.95, -1.0}});
 	Check(FindTraverse(W, {}, 0.0, P) && P.Kind == Traverse::Over, "a thin wall is gone over");
 	Check(P.To.Z < -1.2 - 0.2, "set down past it");
-	Check(P.At(0.5).Y > 0.9, "above its top halfway");
+	Check(P.At(0.5).Y > 0.95 - 0.25, "at its top halfway, the legs drawn up");
 	Near(P.At(0.0).Y, 0.0, "from the feet");
 	Near((P.At(1.0) - P.To).Length(), 0.0, "to the end of it");
 	Near(P.To.Y, 0.02, "down to the ground behind it");
@@ -212,7 +226,7 @@ TEST(move_vault_climb_over)
 			Lowest = std::min(Lowest, F.Y);
 		}
 	}
-	Check(Lowest > 0.94 && Highest < 1.2, "close over its top, neither through it nor in a great leap");
+	Check(Lowest > 0.95 - 0.36 && Highest < 1.0, "close over its top with the legs drawn up, not in a great leap");
 	// The same wall with a drop behind it.
 	W.All = {{{-9, -0.2, -1.2}, {9, 0.0, 9}}, {{-3, 0, -1.2}, {3, 0.95, -1.0}}};
 	Check(FindTraverse(W, {}, 0.0, P) && P.Kind == Traverse::Over && P.To.Y < -0.1 && P.To.Y > -0.6, "over a drop it lets itself down, and falls from there");
@@ -240,6 +254,12 @@ TEST(move_window)
 		}
 	}
 	Check(Lowest > 0.9, "over the sill, not through it");
+	for (double T = 0.0; T <= 1.0; T += 0.01)
+	{
+		const EyeOver E = OverEye(P.Kind, T);
+		const Vec3 Eye = P.At(T) + Vec3{0.0, EyeStand - E.Down, -E.Ahead};
+		Check(Eye.Z > -0.85 || Eye.Z < -1.4 || (Eye.Y > 0.95 && Eye.Y < 1.9), "the eye through the opening too, not through the wall over it");
+	}
 	Check(!FindTraverse(W, {-0.7, 0, 0}, 0.0, P), "not where a shoulder would catch");
 	// A narrow slot is no window.
 	W.All[3].Hi.X = -0.15;

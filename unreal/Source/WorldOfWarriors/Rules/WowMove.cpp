@@ -161,13 +161,45 @@ Vec3 TraversePath::At(double T) const
 		// Up to its top, across, and down behind it.
 		const double On = SmoothStep(0.1, 0.95, T);
 		const double High = From.Y + Peak;
-		const double Y = Math::Lerp(Math::Lerp(From.Y, High, SmoothStep(0.0, 0.4, T)), To.Y, SmoothStep(0.66, 1.0, T));
+		const double Y = Math::Lerp(Math::Lerp(From.Y, High, SmoothStep(0.0, 0.42, T)), To.Y, SmoothStep(0.6, 1.0, T));
 		return {Math::Lerp(From.X, To.X, On), Y, Math::Lerp(From.Z, To.Z, On)};
 	}
-	// Up first, then over.
-	const double Up = SmoothStep(0.0, 0.6, T);
-	const double On = SmoothStep(0.25, 1.0, T);
+	// Up first, then over: a high ledge is pulled up along with the arms, nearly all of the time it
+	// takes, and only then stepped onto; a low one is sprung onto.
+	const bool bHigh = Kind == Traverse::Climb;
+	const double Up = SmoothStep(0.0, bHigh ? 0.82 : 0.72, T);
+	const double On = SmoothStep(bHigh ? 0.45 : 0.15, 1.0, T);
 	return {Math::Lerp(From.X, To.X, On), Math::Lerp(From.Y, To.Y, Up) + Arc, Math::Lerp(From.Z, To.Z, On)};
+}
+
+EyeOver OverEye(Traverse Kind, double Share)
+{
+	EyeOver E;
+	const double T = Math::Clamp(Share, 0.0, 1.0);
+	const double Mid = std::sin(T * Math::Pi);
+	switch (Kind)
+	{
+	case Traverse::Window:
+	{
+		// Level, head first, well under the lintel by the time it is there; drawn up again to land.
+		const double In = SmoothStep(0.0, 0.25, T) * (1.0 - SmoothStep(0.62, 1.0, T));
+		E.Down = (EyeStand - 0.5) * In;
+		E.Ahead = 0.55 * In;
+		break;
+	}
+	case Traverse::Climb:
+		E.Down = 0.5 * Mid;
+		E.Ahead = 0.2 * Mid;
+		break;
+	case Traverse::Vault:
+	case Traverse::Over:
+		E.Down = 0.32 * Mid;
+		E.Ahead = 0.2 * Mid;
+		break;
+	default:
+		break;
+	}
+	return E;
 }
 
 namespace
@@ -295,7 +327,8 @@ bool FindOver(const ISolid& World, const Vec3& Feet, const Vec3& Ahead, const Ve
 	Out.To = Land;
 	Out.Total = OverTime;
 	Out.Left = OverTime;
-	Out.Peak = Top + 0.08;
+	// (The legs are drawn up over it: the way the feet would hang is lower than its top.)
+	Out.Peak = Top - LegsDrawn;
 	return true;
 }
 }  // namespace
@@ -330,7 +363,7 @@ bool FindTraverse(const ISolid& World, const Vec3& Feet, double Yaw, TraversePat
 	Out.To = Top + Up * 0.02;
 	Out.Total = Which == 1 ? VaultTime : ClimbTime;
 	Out.Left = Out.Total;
-	Out.Peak = 0.12;
+	Out.Peak = 0.04;
 	return true;
 }
 

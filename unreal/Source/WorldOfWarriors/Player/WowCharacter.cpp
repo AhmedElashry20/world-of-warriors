@@ -537,10 +537,12 @@ double AWowCharacter::Clear(const FVector& From, const FVector& Way) const
 void AWowCharacter::PlaceEye()
 {
 	const Wow::Movement::Posture& Body = Posture();
-	const double Up = Body.Eye(IsSliding()) * 100.0 - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	// Over a wall or through a window the body is bent: the eye goes where the head does.
+	const Wow::Movement::EyeOver Bent = Wow::Movement::OverEye(TraverseKind(), TraverseShare());
+	const double Up = (Body.Eye(IsSliding()) - Bent.Down) * 100.0 - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
 	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
-	const FVector Out(Body.Ahead() * 100.0 - Side.Z * 100.0, Side.X * 100.0, Side.Y * 100.0);
+	const FVector Out((Body.Ahead() + Bent.Ahead) * 100.0 - Side.Z * 100.0, Side.X * 100.0, Side.Y * 100.0);
 	EyeOffset = FVector(0.0, 0.0, Up);
 	const double Far = Out.Size();
 	if (Far > 0.5)
@@ -584,16 +586,32 @@ void AWowCharacter::ShowBody(bool bShow)
 		return;
 	}
 	bBodyShown = bShow;
-	const auto Turn = [](USceneComponent* Root, bool bHide)
+	const auto Turn = [this](USceneComponent* Root, bool bHide)
 	{
 		TArray<USceneComponent*> Parts;
 		Root->GetChildrenComponents(true, Parts);
 		Parts.Add(Root);
 		for (USceneComponent* C : Parts)
 		{
-			if (UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C); P && P->bOwnerNoSee != bHide)
+			UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C);
+			if (!P)
+			{
+				continue;
+			}
+			if (P->bOwnerNoSee != bHide)
 			{
 				P->SetOwnerNoSee(bHide);
+			}
+			// (A body drawn for its shadow alone beside first-person arms is never seen by its player,
+			// whatever the flag above says: it is of the world while he sees it from behind.)
+			if (!bHide && P->FirstPersonPrimitiveType == EFirstPersonPrimitiveType::WorldSpaceRepresentation)
+			{
+				ShadowOnly.Add(P);
+				P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
+			}
+			else if (bHide && ShadowOnly.Remove(P) > 0)
+			{
+				P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 			}
 		}
 	};
