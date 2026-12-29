@@ -45,10 +45,12 @@ public:
 private:
 	AWowCharacter* Soldier() const;
 	void Dress();
-	void HoldWeapon(FName NewHold);
+	// How it is held, and which model it is (none: its kind's own).
+	void HoldWeapon(FName NewHold, FName NewModel);
 	void ShowTeam(int32 Team);
 	void MoveBody(float DeltaTime);   // (WowLookBody.cpp)
 	void MoveFall(float DeltaTime);
+	void LieStill(float DeltaTime);
 	void DropWeapon(const FVector& Push);
 	void FeelGround(double (&Floor)[2], FVector (&Up)[2]) const;
 	// A body clip by its name, from the motion set or the look set.
@@ -99,13 +101,18 @@ private:
 	double BlowWhen = -100.0;
 	// Since he died (-1: alive), and the clip he falls by.
 	float FallenFor = -1.f;
-	bool bLimp = false;
+	bool bFalls = false;
+	bool bHeadShot = false;
 	const UAnimSequence* Falls = nullptr;
-	float FallsFrom = 0.f;
+	// Since his weight took him.
+	bool bLimp = false;
+	float LimpFor = 0.f;
 	float ReloadFor = -1.f;
 	float ReloadBy = 0.f;
 	float Sprint = 0.f;
 	FName Hold;
+	FName Model;
+	bool bOwnModel = false;
 	bool bDressed = false;
 	int32 ShownTeam = -2;
 };

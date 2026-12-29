@@ -98,7 +98,7 @@ public:
 			const FString Name = FString::Printf(TEXT("Strip_%s"), Word);
 			if (Wanted(Name))
 			{
-				Poses.Add({Name, FName(Row), Pose, true, {Side}, Count, Every, After, Dies(Pose) ? 520.f : 400.f});
+				Poses.Add({Name, FName(Row), Pose, true, {Side}, Count, Every, After, Dies(Pose) ? 480.f : 400.f});
 			}
 		};
 		for (const TCHAR* Row : {TEXT("rifle"), TEXT("dmr"), TEXT("shotgun"), TEXT("pistol")})
@@ -148,6 +148,10 @@ public:
 		Strip(EPose::DeadLeft, TEXT("deadleft"), 20.f, 8, 0.16f, 0.03f);
 		Strip(EPose::DeadHead, TEXT("deadhead"), 70.f, 8, 0.16f, 0.03f, TEXT("pistol"));
 		Strip(EPose::DeadRun, TEXT("deadrun"), 90.f, 8, 0.16f, 0.03f);
+		// How he comes to lie, and that he lies still.
+		Strip(EPose::Dead, TEXT("restfront"), 70.f, 2, 1.5f, 3.f);
+		Strip(EPose::DeadBack, TEXT("restback"), 70.f, 2, 1.5f, 3.f);
+		Strip(EPose::DeadLeft, TEXT("restleft"), 20.f, 2, 1.5f, 3.f);
 	}
 
 	virtual bool Update() override
@@ -250,8 +254,14 @@ public:
 				Camera->GetCameraComponent()->bConstrainAspectRatio = false;
 				Camera->GetCameraComponent()->SetFieldOfView(55.f);
 			}
-			// (A death is watched from where it began: the capsule stays there.)
-			const FVector At = Me->GetActorLocation() - FVector(0.0, 0.0, Me->GetSimpleCollisionHalfHeight() - (Lies(P.Pose) && P.Count == 0 ? 35.0 : 85.0));
+			// (A death began where the capsule stays.)
+			FVector At = Me->GetActorLocation() - FVector(0.0, 0.0, Me->GetSimpleCollisionHalfHeight() - (Lies(P.Pose) && P.Count == 0 ? 35.0 : 85.0));
+			if (Dies(P.Pose) && Me->GetMesh()->GetBoneIndex(FName("CC_Base_Hip")) != INDEX_NONE)
+			{
+				// (Between there and where he has fallen to.)
+				const FVector Off = Me->GetMesh()->GetBoneLocation(FName("CC_Base_Hip")) - At;
+				At += FVector(Off.X, Off.Y, 0.0) * 0.6;
+			}
 			const FRotator Way(0.0, Ahead.Yaw + P.Sides[FMath::Min(Taken, P.Sides.Num() - 1)], 0.0);
 			Camera->SetActorLocation(At + Way.RotateVector(FVector(P.Far, 0.0, 35.0)));
 			Camera->SetActorRotation((At - Camera->GetActorLocation()).Rotation());

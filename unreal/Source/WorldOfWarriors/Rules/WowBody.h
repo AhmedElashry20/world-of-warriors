@@ -89,6 +89,8 @@ struct Gun
 	bool bShouldered = true;
 };
 const Gun& GunOf(Hold Kind);
+// A model of its own (Wow::Arms::KeyOf: "ak47", "mp5" ...); one not known here: as its kind is held.
+const Gun& GunOf(Hold Kind, const std::string& Key);
 
 // ---- Clips -----------------------------------------------------------------------------------
 // How a clip steps (Tools/import_epic.py measures it).
@@ -127,6 +129,7 @@ struct Order
 	double Pitch = 0.0;     // where he looks, up positive
 	double Lean = 0.0;      // -1 left .. 1 right
 	Hold Kind = Hold::Rifle;
+	std::string Key;        // which model it is ("": its kind's own)
 	bool bHandsFree = false;  // nothing in the hands
 	uint32_t Shots = 0;     // fired so far
 	double Reload = -1.0;   // the share of a reload that is done; -1: none
@@ -249,7 +252,7 @@ private:
 	Spring3 Jolt, JoltHead;   // a hit's turns: the back, the head
 	Spring3 Shove;            // and its push at the hips
 	// How far each finger's joints close on the weapon he holds now (found once for each weapon).
-	Hold Fitted = Hold::Bare;
+	const Gun* Fitted = nullptr;
 	double Fingers[2][5][3] = {};
 	double Trigger[2][4] = {};  // the first finger: along the guard, on the trigger (three joints, and aside)
 	bool bFirst = true;

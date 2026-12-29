@@ -53,6 +53,15 @@ namespace
 		std::map<std::string, std::pair<Clip, Wow::Body::ClipFacts>> All;
 	};
 
+	// The look set's four weapons are named by how they are held, the others (Tools/export_weapons.sh) by their keys.
+	std::string GunFile(const std::string& Import, const std::string& Name)
+	{
+		const bool bHold = Name == "rifle" || Name == "marksman" || Name == "pistol" || Name == "shotgun";
+		return Import + (bHold ? "/gun_" : "/../Weapons/gun_") + Name + ".glb";
+	}
+	bool Small(const std::string& Name) { return Name == "pistol" || Name == "mac10" || Name == "tec9" || Name == "m1911"; }
+	const std::map<std::string, int> Others = {{"ak47", 0}, {"m14", 1}, {"m14_scope", 1}, {"m700_scope", 1}, {"mp5", 0}, {"mac10", 0}, {"tec9", 0}, {"lmg", 0}};
+
 	double Word(const std::string& Text, const std::string& Key, double Else, double* Second = nullptr)
 	{
 		const size_t P = (" " + Text).find(" " + Key + "=");
@@ -138,9 +147,11 @@ int main(int N, char** A)
 	{
 		// Each weapon from its right side (muzzle to the right) and from above, 0.05 m squares: to read its grips off.
 		S = {900, 420, 2, {}};
-		for (const char* G : {"rifle", "marksman", "shotgun", "pistol"})
+		std::vector<std::string> Names(A + 5, A + N);
+		if (Names.empty()) Names = {"rifle", "marksman", "shotgun", "pistol"};
+		for (const std::string& G : Names)
 		{
-			const Model Gun = Load(Import + "/gun_" + G + ".glb");
+			const Model Gun = Load(GunFile(Import, G));
 			for (const double Pitch : {0.0, 89.9})
 			{
 				std::vector<Tri> T3;
@@ -156,9 +167,9 @@ int main(int N, char** A)
 				View V;
 				V.Yaw = 90.0;
 				V.Pitch = Pitch;
-				V.Wide = G[0] == 'p' ? 0.45 : 1.05;
+				V.Wide = Small(G) ? 0.45 : 1.05;
 				V.Ground = -0.6;
-				V.Middle = {0.0, 0.0, G[0] == 'p' ? -0.05 : -0.08};
+				V.Middle = {0.0, 0.0, Small(G) ? -0.05 : -0.08};
 				S.Add(T3, V);
 			}
 		}
@@ -201,6 +212,13 @@ int main(int N, char** A)
 				O.Lean = Word(T, "lean", 0.0);
 				O.Kind = static_cast<Wow::Body::Hold>(static_cast<int>(Word(T, "gun", 0.0)));
 				O.bHandsFree = Word(T, "bare", 0.0) > 0.0;
+				// "key=ak47": a weapon of its own model.
+				O.Key.clear();
+				if (const size_t At = (" " + T).find(" key="); At != std::string::npos)
+				{
+					O.Key = T.substr(At + 4, T.find(' ', At + 4) - At - 4);
+					O.Kind = static_cast<Wow::Body::Hold>(Others.at(O.Key));
+				}
 				O.Floor[0] = Word(T, "floor", 0.0, &FloorR);
 				O.Floor[1] = FloorR;
 				O.Over = static_cast<int>(Word(T, "over", 0.0));
@@ -233,10 +251,10 @@ int main(int N, char** A)
 						const int G = static_cast<int>(O.Kind);
 						if (!O.bHandsFree && G < 4)
 						{
-							Model Gun = Guns.at(G);
-							for (Bench::Part& Q : Gun.Parts) for (Vertex& X : Q.V) X.P = X.P * Wow::Body::GunOf(O.Kind).Size;
+							Model Gun = O.Key.empty() ? Guns.at(G) : Load(GunFile(Import, O.Key));
+							for (Bench::Part& Q : Gun.Parts) for (Vertex& X : Q.V) X.P = X.P * M.WeaponSize;
 							Stand(Gun, M.WeaponAt, T3);
-							if (G == 0 && M.bMagazineShown) Stand(Magazine, M.MagazineAt, T3);
+							if (G == 0 && O.Key.empty() && M.bMagazineShown) Stand(Magazine, M.MagazineAt, T3);
 						}
 						if (Word(T, "shape", 0.0) > 0.0)
 						{

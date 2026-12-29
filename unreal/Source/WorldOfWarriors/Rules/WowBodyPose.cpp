@@ -168,8 +168,8 @@ struct Mover::Work
 // Each joint is closed until its bone touches the grip, from the knuckle out, as a hand does.
 void Mover::Fit(const Rig& G)
 {
-	Fitted = Now.Kind;
-	const Gun& Of = GunOf(Now.Kind);
+	const Gun& Of = GunOf(Now.Kind, Now.Key);
+	Fitted = &Of;
 	std::vector<Place> Rest = G.Rest;
 	const Work W(G, Rest);
 	for (int S = 0; S < 2; ++S)
@@ -446,13 +446,24 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 	}
 	if (Air > 0.0)
 	{
-		// The clip leaps over something, its knees at the belt: a hop in place lets them hang more.
+		// The clip leaps over something, its knees at the belt. A hop pushes off with the legs near
+		// straight and the toes last, draws them up at the top with one knee ahead, and reaches down
+		// for the ground with the soles level.
+		const double Rise = Math::Clamp(Now.Velocity.Y / 3.0, 0.0, 1.0), Fall = Math::Clamp(-Now.Velocity.Y / 3.0, 0.0, 1.0);
+		const double Top_ = 1.0 - std::max(Rise, Fall), Run = Smooth(std::hypot(Going.X, Going.Z) / 3.5);
+		const Vec3 Way = Run > 0.0 ? Vec3{Going.X, 0.0, Going.Z}.Normalized() : Ahead;
 		for (int S = 0; S < 2; ++S)
 		{
-			const double Out = S == L ? -1.0 : 1.0;
-			const Place Hangs{Yawed(-0.12 * Out) * Pitched(-28 * Deg), Clip.Hip.P + Vec3{0.11 * Out, -0.76 + 0.05 * Out, 0.10 + 0.07 * Out}};
-			Clip.Foot[S] = Clip.Foot[S].Toward(Hangs, 0.55 * Air);
+			const double Out = S == L ? -1.0 : 1.0, Led = S == L ? 1.0 : 0.0;
+			const double Along = Math::Lerp(-0.13 - 0.10 * Top_, 0.05 + 0.14 * Top_ * Run, Led) + Run * (0.24 * Led - 0.12);
+			const double Up_ = 0.03 + (0.12 + 0.07 * Led) * Top_ + 0.05 * Fall * (1.0 - Led);
+			const double Toes = -(30.0 * Rise + (30.0 - 16.0 * Led) * Top_ + 5.0 * Fall) - 16.0 * (1.0 - Led) * Top_ * Run;
+			const Place Hangs{Yawed(-0.12 * Out) * Pitched(Toes * Deg), Clip.Hip.P + Way * Along + Vec3{0.115 * Out, -0.80 + Up_, 0.02}};
+			Clip.Foot[S] = Clip.Foot[S].Toward(Hangs, 0.9 * Air);
+			Clip.Knee[S] = Clip.Knee[S].Lerp(Vec3{0.22 * Out, 0.15, -1.0}.Normalized(), 0.9 * Air).Normalized();
 		}
+		Clip.Hip.Q = Pitched(-7 * Deg * Air) * Clip.Hip.Q;
+		Clip.Chest = Pitched(-6 * Deg * Air * (Top_ + Fall)) * Clip.Chest;
 	}
 	Shape Now_ = Clip;
 
@@ -586,7 +597,7 @@ void Mover::Arms(Work& W, double HandDown)
 {
 	const Rig& G = W.G;
 	const bool bBare = Now.bHandsFree || Now.Kind == Hold::Bare;
-	const Gun& Held_ = GunOf(bBare ? Hold::Rifle : Now.Kind);
+	const Gun& Held_ = bBare ? GunOf(Hold::Rifle) : GunOf(Now.Kind, Now.Key);
 	const double Size = Held_.Size;
 	const double Lying = Smooth((Flat - 0.45) / 0.55), Stood = 1.0 - Smooth(Flat);
 	const double Go = Smooth(Moving);
@@ -658,7 +669,7 @@ void Mover::Arms(Work& W, double HandDown)
 		return;
 	}
 
-	if (Fitted != Now.Kind)
+	if (Fitted != &GunOf(Now.Kind, Now.Key))
 	{
 		Fit(G);
 	}

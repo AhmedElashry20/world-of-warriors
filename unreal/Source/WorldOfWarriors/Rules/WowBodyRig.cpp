@@ -4,6 +4,7 @@
 #include "WowBodySums.h"
 
 #include <algorithm>
+#include <map>
 
 namespace Wow::Body
 {
@@ -198,6 +199,101 @@ const Gun& GunOf(Hold Kind)
 		return G;
 	}();
 	return All[static_cast<size_t>(Kind)];
+}
+
+const Gun& GunOf(Hold Kind, const std::string& Key)
+{
+	static const Vec3 Heel = Vec3{-1.0, 0.0, -0.38}.Normalized();
+	static const std::map<std::string, Gun> All = []
+	{
+		std::map<std::string, Gun> G;
+		const Vec3 Under{0.25, 1.0, 0.0}, Along{0.0, 0.0, -1.0};
+		const auto Bar = [](double Y, double Z) { return Vec3{0.0, Y, Z}.Normalized(); };
+		Gun& Ak = G["ak47"];
+		Ak.Butt = {0.0, 0.040, 0.307};
+		Ak.Sight = {0.0, 0.174, -0.168};
+		Ak.Relief = 0.09;
+		Ak.Muzzle = {0.0, 0.096, -0.70};
+		Ak.Right = {{0.0, 0.010, -0.003}, Bar(0.10, -0.030), Heel, 0.30, 0.017, 0.023};
+		Ak.Left = {{0.0, 0.098, -0.285}, Along, Under, 0.55, 0.030, 0.026, 0.078, false};
+		Ak.Trigger = {0.0, 0.057, -0.074};
+		Ak.Magazine = {0.0, -0.055, -0.205};
+
+		// (The same rifle as the look set's marksman's, at its full size.)
+		Gun& Scoped = G["m14_scope"];
+		Scoped = GunOf(Hold::Marksman);
+		constexpr double Full = 1.216;
+		for (Vec3* P : {&Scoped.Butt, &Scoped.Sight, &Scoped.Muzzle, &Scoped.Trigger, &Scoped.Magazine, &Scoped.Right.At, &Scoped.Left.At})
+		{
+			*P = *P * Full;
+		}
+		for (Grip* On : {&Scoped.Right, &Scoped.Left})
+		{
+			On->Thick *= Full;
+			On->Wide *= Full;
+		}
+		Scoped.Relief *= Full;
+		Scoped.Size = 1.0;
+		Gun& Open = G["m14"];
+		Open = Scoped;
+		Open.Sight = {0.0, 0.113, -0.19};
+		Open.Relief = 0.09;
+
+		Gun& Bolt = G["m700_scope"];
+		Bolt.Kind = Hold::Marksman;
+		Bolt.Butt = {0.0, -0.050, 0.313};
+		Bolt.Sight = {0.0, 0.083, 0.0};
+		Bolt.Relief = 0.075;
+		Bolt.Muzzle = {0.0, 0.031, -0.737};
+		Bolt.Right = {{0.0, -0.022, 0.040}, Bar(0.05, -0.032), Heel, 0.42, 0.019, 0.023};
+		Bolt.Left = {{0.0, 0.017, -0.25}, Along, Under, 0.55, 0.021, 0.022, 0.078, false};
+		Bolt.Trigger = {0.0, -0.014, -0.049};
+		Bolt.Magazine = {0.0, -0.030, -0.10};
+
+		Gun& Belt = G["lmg"];
+		Belt.Butt = {0.0, 0.045, 0.335};
+		Belt.Sight = {0.0, 0.174, -0.12};
+		Belt.Relief = 0.09;
+		Belt.Muzzle = {0.0, 0.084, -0.673};
+		Belt.Right = {{0.0, -0.016, 0.006}, Bar(0.09, -0.032), Heel, 0.30, 0.017, 0.024};
+		Belt.Left = {{0.0, 0.048, -0.245}, Along, Under, 0.55, 0.040, 0.030, 0.078, false};
+		Belt.Trigger = {0.0, 0.016, -0.043};
+		Belt.Magazine = {0.0, -0.030, -0.13};
+
+		Gun& Sub = G["mp5"];
+		Sub.Butt = {0.0, 0.080, 0.292};
+		Sub.Sight = {0.0, 0.2065, -0.121};
+		Sub.Relief = 0.09;
+		Sub.Muzzle = {0.0, 0.119, -0.416};
+		Sub.Right = {{0.0, 0.016, 0.001}, Bar(0.093, -0.034), Heel, 0.30, 0.017, 0.025};
+		Sub.Left = {{0.0, 0.114, -0.245}, Along, Under, 0.55, 0.027, 0.026, 0.078, false};
+		Sub.Trigger = {0.0, 0.055, -0.068};
+		Sub.Magazine = {0.0, -0.030, -0.195};
+
+		// The two small ones are held out in both hands, as a pistol is.
+		Gun& Mac = G["mac10"];
+		Mac = GunOf(Hold::Pistol);
+		Mac.Relief = 0.42;
+		Mac.Sight = {0.0, 0.136, -0.032};
+		Mac.Muzzle = {0.0, 0.060, -0.161};
+		Mac.Right = {{0.0, -0.006, 0.004}, Bar(1.0, -0.05), Heel, 0.26, 0.016, 0.028};
+		Mac.Left = {{-0.004, -0.014, -0.012}, Bar(1.0, -0.05), Vec3{1.0, 0.0, 0.25}, 0.36, 0.027, 0.044, 0.086};
+		Mac.Trigger = {0.0, 0.020, -0.037};
+		Mac.Magazine = {0.0, -0.090, 0.0};
+		Gun& Tec = G["tec9"];
+		Tec = GunOf(Hold::Pistol);
+		Tec.Relief = 0.42;
+		Tec.Sight = {0.0, 0.118, 0.02};
+		Tec.Muzzle = {0.0, 0.088, -0.277};
+		Tec.Right = {{0.0, 0.012, -0.003}, Bar(0.096, -0.024), Heel, 0.26, 0.015, 0.024};
+		// (Its magazine, ahead of the trigger, is what the other hand has.)
+		Tec.Left = {{0.0, -0.030, -0.123}, {0.0, 1.0, 0.0}, Vec3{1.0, 0.0, -0.25}, 0.14, 0.012, 0.019, 0.092};
+		Tec.Trigger = {0.0, 0.052, -0.065};
+		Tec.Magazine = {0.0, -0.070, -0.123};
+		return G;
+	}();
+	const auto It = All.find(Key);
+	return It == All.end() ? GunOf(Kind) : It->second;
 }
 
 } // namespace Wow::Body

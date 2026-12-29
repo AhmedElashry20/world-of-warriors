@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "PhysicsEngine/ConstraintInstance.h"
 #include "Player/WowBodyAnim.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowLookSet.h"
@@ -38,8 +39,14 @@ namespace
 	constexpr double AlertNear = 3500.0;
 	// The ground is felt for under the feet of those this near the eye, cm.
 	constexpr double FeltWithin = 4000.0;
-	// How long he falls by the clip before he is limp, seconds.
-	constexpr float FallTime = 0.3f;
+	// How long he falls by the clip before his weight takes him, and how long his muscles still hold
+	// something of the clip's pose after that, seconds; a shot in the head puts them out at once.
+	constexpr float FallTime = 0.36f, HoldTime = 0.85f;
+	constexpr float HeadFallTime = 0.12f, HeadHoldTime = 0.3f;
+	// How fast a limb may go as he is let go, cm/s and degrees/s: a man falls, he is not thrown.
+	constexpr double FallSpeed = 260.0, FallSpin = 420.0;
+	// When what is left of the fall is taken out of him, so that he comes to rest, seconds.
+	constexpr float RestFrom = 1.1f, RestBy = 2.2f;
 	constexpr float WaitForBlow = 0.07f;
 
 	// The clip of a name, and how it steps: from the motion set, or as near as the look set has it.
@@ -236,6 +243,7 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	O.Pitch = WowConvert::PitchToRules(FRotator::NormalizeAxis(S->GetController() ? S->GetControlRotation().Pitch : S->GetBaseAimRotation().Pitch));
 	O.Lean = S->CurrentPose().Lean;
 	O.Kind = Wow::Body::HoldOf(TCHAR_TO_UTF8(*Hold.ToString()));
+	O.Key = bOwnModel ? std::string(TCHAR_TO_UTF8(*Model.ToString().ToLower())) : std::string();
 	O.bHandsFree = S->HandsBusy();
 	if (W)
 	{
@@ -320,13 +328,18 @@ void UWowLookComponent::MoveFall(float DeltaTime)
 	AWowCharacter* S = Soldier();
 	USkeletalMeshComponent* Mesh = S->GetMesh();
 	UWowBodyAnim* Anim = Cast<UWowBodyAnim>(Mesh->GetAnimInstance());
-	if (FallenFor < 0.f || bLimp || !Anim)
+	if (FallenFor < 0.f || !Anim)
 	{
 		return;
 	}
+	if (bLimp)
+	{
+		LieStill(DeltaTime);
+		return;
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bBlow = Now - BlowWhen < 0.5;
-	if (!Falls)
+	const bool bBlow = Now - BlowWhen < 0.6;
+	if (!bFalls)
 	{
 		// (The word of the last hit may come a moment after the word of the death.)
 		FallenFor += DeltaTime;
@@ -334,36 +347,96 @@ void UWowLookComponent::MoveFall(float DeltaTime)
 		{
 			return;
 		}
+		bFalls = true;
 		FVector Way = bBlow ? BlowWay : S->GetVelocity().GetSafeNormal2D();
 		Way = Way.IsNearlyZero() ? -S->GetActorForwardVector() : Way;
 		const FVector Own = S->GetActorRotation().UnrotateVector(Way);
 		// From the front he is thrown back, from behind forward, from a side to the other.
-		const TCHAR* Name = Own.X < -0.6 ? TEXT("die_f_%d") : Own.X > 0.6 ? TEXT("die_b_1") : Own.Y > 0.0 ? TEXT("die_l_1") : TEXT("die_r_1");
-		Falls = S->Stance() == Wow::Movement::Prone || !Moves ? nullptr : Motion(FName(*FString::Printf(TEXT("%s"), Own.X < -0.6 ? *FString::Printf(TEXT("die_f_%d"), 1 + GetUniqueID() % 3) : Name)));
+		const FString Name = Own.X < -0.6 ? FString::Printf(TEXT("die_f_%d"), 1 + GetUniqueID() % 3) : Own.X > 0.6 ? FString(TEXT("die_b_1")) : FString(Own.Y > 0.0 ? TEXT("die_l_1") : TEXT("die_r_1"));
+		Falls = S->Stance() == Wow::Movement::Prone || !Moves ? nullptr : Motion(FName(*Name));
+		bHeadShot = bBlow && FVector::DistSquared(BlowAt, Mesh->GetBoneLocation(FName("CC_Base_Head")) + FVector(0.0, 0.0, 8.0)) < FMath::Square(20.0);
 		DropWeapon(Way * 60.0 + S->GetVelocity());
 		FallenFor = 0.f;
-		if (!Falls)
-		{
-			FallenFor = FallTime;
-		}
 	}
+	const float Clip = !Falls ? 0.f : bHeadShot ? HeadFallTime : FallTime;
 	FallenFor += DeltaTime;
-	if (Falls && FallenFor < FallTime)
+	if (Falls)
 	{
-		Anim->Fall = {Falls, FMath::Min(FallenFor, Falls->GetPlayLength()), FMath::SmoothStep(0.f, 1.f, FallenFor / 0.16f)};
+		Anim->Fall = {Falls, FMath::Min(FallenFor, Falls->GetPlayLength() - 0.02f), FMath::SmoothStep(0.f, 1.f, FallenFor / 0.16f)};
+	}
+	if (FallenFor < Clip)
+	{
 		return;
 	}
-	// Limp: he goes on as he was going, the bullet's push where it struck.
+	// His weight takes him: he goes on as he was going, the bullet's push where it struck.
 	bLimp = true;
+	LimpFor = 0.f;
 	Mesh->SetCollisionProfileName(TEXT("Ragdoll"));
 	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	Mesh->SetSimulatePhysics(true);
-	Mesh->SetAllPhysicsLinearVelocity(S->GetVelocity() * 0.6, true);
+	const FVector Going = S->GetVelocity() * 0.6;
+	for (FBodyInstance* B : Mesh->Bodies)
+	{
+		if (B && B->IsValidBodyInstance())
+		{
+			B->SetLinearVelocity((B->GetUnrealWorldVelocity() + Going).GetClampedToMaxSize(FallSpeed), false);
+			B->SetAngularVelocityInRadians(B->GetUnrealWorldAngularVelocityInRadians().GetClampedToMaxSize(FMath::DegreesToRadians(FallSpin)), false);
+		}
+	}
+	for (FConstraintInstance* C : Mesh->Constraints)
+	{
+		if (C)
+		{
+			C->SetAngularDriveMode(EAngularDriveMode::SLERP);
+			C->SetOrientationDriveSLERP(true);
+			C->SetAngularVelocityDriveSLERP(true);
+		}
+	}
+	Mesh->bUpdateJointsFromAnimation = true;
+	LieStill(0.f);
 	if (bBlow)
 	{
 		const FName Bone = Mesh->FindClosestBone(BlowAt, nullptr, 0.f, true);
-		Mesh->AddImpulseAtLocation(BlowWay * 1900.0 * BlowHard, BlowAt, Bone);
-		Mesh->AddImpulse(BlowWay * 28.0 * BlowHard, NAME_None, true);
+		Mesh->AddImpulseAtLocation(BlowWay * 1500.0 * BlowHard, BlowAt, Bone);
+	}
+}
+
+void UWowLookComponent::LieStill(float DeltaTime)
+{
+	// The muscles go: the legs first, that they may give under him, the back and the arms after. Then
+	// what is left of the fall is damped away.
+	USkeletalMeshComponent* Mesh = Soldier()->GetMesh();
+	const float Holds = bHeadShot ? HeadHoldTime : HoldTime, Was = LimpFor;
+	LimpFor += DeltaTime;
+	if (Was < Holds)
+	{
+		const float Left = FMath::Square(1.f - FMath::Clamp(LimpFor / Holds, 0.f, 1.f));
+		for (FConstraintInstance* C : Mesh->Constraints)
+		{
+			if (C)
+			{
+				const FString Joint = C->JointName.ToString();
+				const bool bLeg = Joint.Contains(TEXT("Thigh")) || Joint.Contains(TEXT("Calf"));
+				C->SetAngularDriveParams((bLeg ? 130.f : 380.f) * Left, 5.f + (bLeg ? 9.f : 26.f) * Left, 0.f);
+			}
+		}
+		if (LimpFor >= Holds)
+		{
+			Mesh->bUpdateJointsFromAnimation = false;
+		}
+	}
+	if (LimpFor > RestFrom && Was < RestBy)
+	{
+		const float Rest = FMath::Clamp((LimpFor - RestFrom) / (RestBy - RestFrom), 0.f, 1.f);
+		for (FBodyInstance* B : Mesh->Bodies)
+		{
+			if (B && B->IsValidBodyInstance())
+			{
+				B->LinearDamping = FMath::Lerp(0.08f, 1.2f, Rest);
+				B->AngularDamping = FMath::Lerp(1.6f, 9.f, Rest);
+				B->UpdateDampingProperties();
+			}
+		}
 	}
 }
 

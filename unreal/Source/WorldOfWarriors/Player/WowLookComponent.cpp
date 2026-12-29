@@ -19,6 +19,16 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules/WowCombat.h"
 
+// Where the player's own arms and every weapon's own model are kept by another (UWowArmsComponent), the
+// arms are its, and others see the weapon that is truly held; else both are the look set's.
+#if __has_include("Player/WowArmsComponent.h")
+#include "Player/WowArmsComponent.h"
+#include "Player/WowGunSet.h"
+#define WOW_OWN_ARMS 1
+#else
+#define WOW_OWN_ARMS 0
+#endif
+
 namespace
 {
 	const FName WeaponBone(TEXT("weapon"));
@@ -32,6 +42,35 @@ namespace
 		if constexpr (requires { S->OnWowHit; })
 		{
 			S->OnWowHit.AddWeakLambda(Me, [Me](const auto& Hit) { Me->Struck(Hit.Where, Hit.Direction, Hit.Amount); });
+		}
+	}
+}
+
+namespace
+{
+	// The model in his hands, and whether it is put away, where the weapon tells of them.
+	template <typename WeaponType>
+	FName ModelIn(const WeaponType* W)
+	{
+		if constexpr (requires { W->HeldKey(); })
+		{
+			return W->HeldKey();
+		}
+		else
+		{
+			return NAME_None;
+		}
+	}
+	template <typename WeaponType>
+	bool IsAway(const WeaponType* W)
+	{
+		if constexpr (requires { W->GetState().bAway; })
+		{
+			return W && W->GetState().bAway;
+		}
+		else
+		{
+			return false;
 		}
 	}
 }
@@ -111,6 +150,7 @@ void UWowLookComponent::Dress()
 		G->SetOwnerNoSee(true);
 		G->bCastHiddenShadow = true;
 	}
+#if !WOW_OWN_ARMS
 	if (USkeletalMeshComponent* Arms = S->GetArms(); Arms && Set->Arms && !Arms->GetSkeletalMeshAsset())
 	{
 		Arms->SetSkeletalMesh(Set->Arms);
@@ -140,16 +180,28 @@ void UWowLookComponent::Dress()
 			ViewRing->RegisterComponent();
 		}
 	}
-	HoldWeapon(FName("rifle"));
+#endif
+	HoldWeapon(FName("rifle"), NAME_None);
 }
 
-void UWowLookComponent::HoldWeapon(FName NewHold)
+void UWowLookComponent::HoldWeapon(FName NewHold, FName NewModel)
 {
 	Hold = NewHold;
+	Model = NewModel;
+	UStaticMesh* Own = nullptr;
+#if WOW_OWN_ARMS
+	if (const UWowGunSet* Guns = UWowArmsComponent::GunSet())
+	{
+		const FWowGunLook* Look = Guns->Guns.Find(Model);
+		Own = Look ? Look->Whole : nullptr;
+	}
+#endif
+	bOwnModel = Own != nullptr;
 	const auto Of = [this](const TMap<FName, UStaticMesh*>& From) { UStaticMesh* const* M = From.Find(Hold); return M ? *M : nullptr; };
-	BodyGun->SetStaticMesh(Of(Set->Guns));
-	// (A shell in the hand is seen only by the player, whose clip carries it.)
-	BodyMag->SetStaticMesh(Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
+	BodyGun->SetStaticMesh(Own ? Own : Of(Set->Guns));
+	// (A weapon's own model has its magazine in it. A shell in the hand is seen only by the player,
+	// whose clip carries it.)
+	BodyMag->SetStaticMesh(!Own && Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
 	if (ViewGun)
 	{
 		ViewGun->SetStaticMesh(Of(Set->Guns));
@@ -197,13 +249,15 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		ShowTeam(PS->Team);
 	}
 	const bool bHands = S->IsAlive() && !S->HandsBusy();
+#if !WOW_OWN_ARMS
 	if (S->GetArms())
 	{
 		// (Through a scope only what it shows is seen, if there is one to draw: the HUD's.)
 		const bool bScoped = Set->ScopeMaterial && S->GetWeapon() && S->GetWeapon()->IsScoped();
 		S->GetArms()->SetVisibility(bHands && !bScoped, true);
 	}
-	const bool bBodyGun = S->GetMesh()->IsVisible() && (bHands || !S->IsAlive());
+#endif
+	const bool bBodyGun = S->GetMesh()->IsVisible() && ((bHands && !IsAway(S->GetWeapon())) || !S->IsAlive());
 	BodyGun->SetVisibility(bBodyGun);
 	BodyMag->SetVisibility(bBodyGun && (!S->IsAlive() || Frame->Mover.bMagazineShown));
 	if (!S->IsAlive())
@@ -214,9 +268,10 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (const UWowWeaponComponent* W = S->GetWeapon())
 	{
 		const FName Now = W->HeldHold();
-		if (Now != Hold)
+		const FName NowModel = ModelIn(W);
+		if (Now != Hold || NowModel != Model)
 		{
-			HoldWeapon(Now);
+			HoldWeapon(Now, NowModel);
 			ReloadFor = -1.f;
 		}
 		const bool bReloading = W->GetState().bReloading;
@@ -224,10 +279,12 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	ReloadBy = FMath::FInterpConstantTo(ReloadBy, ReloadFor >= 0.f ? 1.f : 0.f, DeltaTime, 6.f);
 	MoveBody(DeltaTime);
+#if !WOW_OWN_ARMS
 	if (S->GetArms() && S->IsLocallyControlled() && S->IsPlayerControlled())
 	{
 		MoveArms(DeltaTime);
 	}
+#endif
 }
 
 float UWowLookComponent::ReloadShare() const

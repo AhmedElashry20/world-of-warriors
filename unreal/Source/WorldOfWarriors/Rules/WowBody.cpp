@@ -77,7 +77,18 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 {
 	const Order Was = Now;
 	Now = In;
+	if (!In.Key.empty() && In.Kind != Hold::Bare)
+	{
+		// (Its own model's way of being held, which is not always its kind's.)
+		Now.Kind = GunOf(In.Kind, In.Key).Kind;
+	}
 	Dt_ = Dt;
+	if (Clock <= 0.0)
+	{
+		// No two men breathe or step together.
+		Clock = Math::Wrap(In.Feet.X * 7.31 + In.Feet.Z * 3.77 + In.Yaw, 0.0, 40.0);
+		Strides = Math::Wrap(Clock * 1.7, 0.0, 12.0);
+	}
 	Clock += Dt;
 	if (In.bGone)
 	{
@@ -145,7 +156,7 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 	}
 	const uint32_t New = std::min<uint32_t>(In.Shots - SeenShots, 3);
 	SeenShots = In.Shots;
-	const double Heavy = In.Kind == Hold::Shotgun ? 2.0 : In.Kind == Hold::Marksman ? 1.6 : In.Kind == Hold::Pistol ? 1.0 : 0.8;
+	const double Heavy = Now.Kind == Hold::Shotgun ? 2.0 : Now.Kind == Hold::Marksman ? 1.6 : Now.Kind == Hold::Pistol ? 1.0 : 0.8;
 	Kick.Speed += 26.0 * Heavy * static_cast<double>(New);
 	Kick.Step(0.0, Dt, 24.0, 0.75);
 	Jolt.Step({}, Dt, 9.0, 0.6);
@@ -197,7 +208,14 @@ void Mover::Gait(double Dt, const IClips& Clips)
 		Add("fall", Air * (1.0 - Rising));
 	}
 	const double Legs = 1.0 - Air;
-	Add(Kind + "_idle", Legs * (1.0 - Moving));
+	// The clips with a weapon go in a half crouch, which is a fighter's step; at ease and at a run he
+	// goes upright on the clips of empty hands (the arms are set to the weapon all the same).
+	const double Tall = bBare ? 0.0 : (1.0 - std::max(Low, Flat)) * std::max(Port, Math::Lerp(1.0, Math::Lerp(0.7, 0.35, Aimed), Smooth(Up)));
+	const std::string Kinds[2] = {Kind, "bare"};
+	const double Of[2] = {1.0 - Tall, Tall};
+	const double Rests = bBare ? 0.0 : 0.65 * (1.0 - Smooth(Up)) * (1.0 - std::max(Low, Flat));
+	Add(Kinds[0] + "_idle", Legs * (1.0 - Moving) * (1.0 - Rests));
+	Add(Kinds[1] + "_idle", Legs * (1.0 - Moving) * Rests);
 	if (Moving > 0.0)
 	{
 		// The way he goes, between the two nearest of eight; how fast, between the walk and the jog.
@@ -207,26 +225,28 @@ void Mover::Gait(double Dt, const IClips& Clips)
 		double Share[2] = {1.0 - T, T};
 		double WalkPace = 0.0, JogPace = 0.0, WalkLong = 0.0, JogLong = 0.0;
 		const int At[2] = {A, B};
-		for (int K = 0; K < 2; ++K)
+		for (int K = 0; K < 4; ++K)
 		{
-			if (Clips.Find(Kind + "_walk_" + Ways[At[K]], F))
+			const double Part = Share[K % 2] * Of[K / 2];
+			if (Clips.Find(Kinds[K / 2] + "_walk_" + Ways[At[K % 2]], F))
 			{
-				WalkPace += Share[K] * F.Pace;
-				WalkLong += Share[K] * F.Pace * F.Seconds / F.Cycles;
+				WalkPace += Part * F.Pace;
+				WalkLong += Part * F.Pace * F.Seconds / F.Cycles;
 			}
-			if (Clips.Find(Kind + "_jog_" + Ways[At[K]], F))
+			if (Clips.Find(Kinds[K / 2] + "_jog_" + Ways[At[K % 2]], F))
 			{
-				JogPace += Share[K] * F.Pace;
-				JogLong += Share[K] * F.Pace * F.Seconds / F.Cycles;
+				JogPace += Part * F.Pace;
+				JogLong += Part * F.Pace * F.Seconds / F.Cycles;
 			}
 		}
 		WalkPace = std::max(WalkPace, 0.5);
 		JogPace = std::max(JogPace, WalkPace + 0.1);
 		const double J = std::max(Low, Flat) > 0.5 ? 0.0 : Math::Clamp((Speed - WalkPace) / (JogPace - WalkPace), 0.0, 1.0);
-		for (int K = 0; K < 2; ++K)
+		for (int K = 0; K < 4; ++K)
 		{
-			Add(Kind + "_walk_" + Ways[At[K]], Legs * Moving * Share[K] * (1.0 - J));
-			Add(Kind + "_jog_" + Ways[At[K]], Legs * Moving * Share[K] * J);
+			const double Part = Legs * Moving * Share[K % 2] * Of[K / 2];
+			Add(Kinds[K / 2] + "_walk_" + Ways[At[K % 2]], Part * (1.0 - J));
+			Add(Kinds[K / 2] + "_jog_" + Ways[At[K % 2]], Part * J);
 		}
 		Long = std::max(0.5, Math::Lerp(WalkLong, JogLong, J));
 		Pace = Math::Lerp(WalkPace, JogPace, J);
