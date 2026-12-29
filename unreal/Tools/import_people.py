@@ -437,6 +437,42 @@ return lerp(tint, lerp(float3(0.005, 0.028, 0.014), float3(0.022, 0.006, 0.026),
     unreal.WowPeopleLibrary.make_pigeon(HOME, s.done())
 
 
+def shutter():
+    """A shop's roller shutter: slats of painted steel, worn at the foot, let down from its box (World/WowShutters.h)."""
+    s = Sheet("M_Shutter")
+    s.m.set_editor_property("two_sided", True)
+    moved, way, high, paint = (s.node("PerInstanceCustomData", data_index=k, const_default_value=v) for k, v in enumerate((0.0, 0.0, 260.0, 0.5)))
+    # How far down the sheet, 0 at its top.
+    uv = s.code("return float2(0, 0.5 - At.y * 0.01);", 2, At=s.node("PreSkinnedPosition"))
+    down = s.code("""
+float t = max(T - Moved, 0.0);
+float fall = saturate(t / 1.7); fall = fall * fall * (3 - 2 * fall);
+fall = saturate(fall + 0.012 * sin(t * 40.0) * step(t, 1.7) * step(0.01, t));
+return Way > 0.5 ? fall : (Way < -0.5 ? 1 - saturate(t / 4.0) : 0);
+""", 1, T=s.node("Time"), Moved=moved, Way=way)
+    s.to(s.code("return float3(0, 0, UV.y * (1 - Down) * High);", 3, UV=uv, Down=down, High=high), P.MP_WORLD_POSITION_OFFSET)
+    shown, tall, coat, uv = s.across(down), s.across(high), s.across(paint), s.across(uv)
+    slats = s.code("""
+float up = (1 - UV.y) * Down * High;
+float foot = fwidth(up);
+float slat = up / 7.5, w = frac(slat), soft = saturate(foot / 5.0);
+Bend = lerp((w - 0.5) * 2.0, 0, soft);
+float gap = 1 - smoothstep(0.03, 0.03 + foot / 7.5 + 0.04, min(w, 1 - w));
+float bar = 1 - smoothstep(9.0, 9.0 + foot, up);
+float3 coat = Paint < 0.30 ? float3(0.27, 0.29, 0.29) : (Paint < 0.5 ? float3(0.045, 0.13, 0.17) : (Paint < 0.68 ? float3(0.055, 0.12, 0.085) : (Paint < 0.85 ? float3(0.36, 0.34, 0.29) : float3(0.17, 0.075, 0.045))));
+float3 w3 = World * 0.01;
+float rough = frac(sin(dot(floor(w3.xy * 19 + w3.yx * 7), float2(12.9, 78.2))) * 43758.5) * 0.5 + 0.5 * frac(sin(dot(floor(float2(slat, w3.x * 3 + w3.y * 3)), float2(39.3, 11.1))) * 24634.6);
+float rust = smoothstep(0.72, 1.0, rough * 0.55 + 0.6 * exp(-up / 38.0)) * 0.7;
+Wear = rust;
+return lerp(coat * lerp(0.86, 1.08, rough), float3(0.13, 0.055, 0.026), rust) * lerp(1, 0.28, gap * (1 - soft)) * lerp(1, 0.55, bar);
+""", 3, (("Bend", 1), ("Wear", 1)), UV=uv, Down=shown, High=tall, Paint=coat, World=s.node("WorldPosition"))
+    s.to(slats, P.MP_BASE_COLOR)
+    s.to(s.code("return lerp(0.42, 0.85, Wear);", 1, Wear=(slats, "Wear")), P.MP_ROUGHNESS)
+    s.to(s.code("return 0.35 * (1 - Wear);", 1, Wear=(slats, "Wear")), P.MP_METALLIC)
+    s.to(s.code("return normalize(normalize(N) * Side + float3(0, 0, Bend * 0.55));", 3, N=s.node("VertexNormalWS"), Side=s.node("TwoSidedSign"), Bend=(slats, "Bend")), P.MP_NORMAL)
+    s.done()
+
+
 def materials():
     """The materials alone, from the pictures already here (what wears them keeps them)."""
     for make in (head_material, hair_material, body_material, cloth_material, thing_material):
@@ -469,6 +505,7 @@ def assets():
         worn["hair_" + a] = of(hair, "MI_hair_" + a, Photo=pictures["hair_" + a])
     say(lib.import_pieces(made, HOME, worn) or "FAILED")
     pigeon()
+    shutter()
 
 
 # ---- A level's people --------------------------------------------------------------------------
@@ -587,7 +624,7 @@ def seats_of_kit():
 
 
 def fronts(city, name, mark, reach):
-    """The shop fronts of a district near `mark` (x, z): (x, z, out x, out z, wide), the rules' metres. A front
+    """The shop fronts of a district near `mark` (x, z): (x, z, out x, out z, wide, foot, head), the rules' metres. A front
     is a pane as high as a door, down to the street (openings.gdshader's glass)."""
     import array
     glass = {i for i, m in enumerate(city["materials"]) if m["kind"] == "openings"}
@@ -619,7 +656,7 @@ def fronts(city, name, mark, reach):
                     k = next(iter(q))
                     wide = math.hypot(max(xs) - min(xs), max(zs) - min(zs))
                     if 1.2 < wide < 9.0:
-                        out.append((o[0] + sum(xs) / len(xs), o[2] + sum(zs) / len(zs), w[3 * k], w[3 * k + 2], wide))
+                        out.append((o[0] + sum(xs) / len(xs), o[2] + sum(zs) / len(zs), w[3 * k], w[3 * k + 2], wide, min(ys), max(ys)))
     return out
 
 
@@ -749,7 +786,8 @@ def level_people(name):
     # The shops: their keepers by the door, and those who look at what is in the window.
     keepers = []
     lm = city["landmark"]["at"]
-    for x, z, ox, oz, wide in fronts(city, key, lm, heart):
+    shops = fronts(city, key, lm, WHOLE)
+    for x, z, ox, oz, wide, *_ in shops:
         side = 0.5 * wide - 0.35
         out = at(ox, 0, oz)
         door = at(x + oz * side + ox * 0.62, 0.3, z - ox * side + oz * 0.62)
@@ -815,7 +853,18 @@ def level_people(name):
         birds.set_folder_path("People")
         birds.set_editor_property("places", [p for p, _ in flocks])
         birds.set_editor_property("heights", [h for _, h in flocks])
-    say("%s: %d flocks of pigeons" % (key, len(flocks)))
+    seen, sheets = set(), []
+    for x, z, ox, oz, wide, foot, head in shops:
+        spot = (round(x * 2), round(z * 2), round(foot))
+        if spot not in seen:
+            seen.add(spot)
+            sheets.append(unreal.Transform(at(x + ox * 0.07, (foot + head) / 2, z + oz * 0.07), facing(at(ox, 0, oz)), unreal.Vector(1, wide, head - foot)))
+    if sheets and hasattr(unreal, "WowShutters"):  # TEMP
+        doors = actors.spawn_actor_from_class(unreal.WowShutters, mark)
+        doors.set_actor_label("Shutters")
+        doors.set_folder_path("People")
+        doors.set_editor_property("fronts", sheets[:400])
+    say("%s: %d flocks of pigeons, %d shutters" % (key, len(flocks), len(sheets)))
     levels.save_current_level()
     say("%s: %d people round %.0f m; %d places to walk to, %d with a place of their own (%s), %d fronts and stalls to look at, %d houses to run into" % (
         key, min(PEOPLE, 80), heart, len(walks), len(posts), ", ".join("%d %s" % (n, ("passing", "sellers", "waiters", "at tea", "elders", "sweepers", "bakers")[k]) for k, n in sorted(kinds.items())), len(stalls), len(rooms)))
@@ -827,8 +876,8 @@ def main(name, opts=None):
 
 if __name__ == "__main__":
     # (Several in one go: "pieces pigeon cairo dubai".)
-    parts = dict(assets=assets, materials=materials, pieces=pieces, pigeon=pigeon)
+    parts = dict(assets=assets, materials=materials, pieces=pieces, pigeon=pigeon, shutter=shutter)
     todo = [w for w in sys.argv[1:] if not w.startswith("-")]
-    if todo == ["pieces"]: todo += ["cairo", "damascus", "dubai", "jeddah", "riyadh", "beirut"]  # TEMP
+    if todo == ["pieces"]: todo += ["pigeon", "shutter", "cairo", "damascus", "dubai", "jeddah", "riyadh", "beirut"]  # TEMP
     for word in todo:
         parts[word]() if word in parts else main(word)

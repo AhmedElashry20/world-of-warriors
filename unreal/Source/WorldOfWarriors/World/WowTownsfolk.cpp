@@ -12,6 +12,7 @@
 #include "Player/WowCharacter.h"
 #include "World/WowCrowd.h"
 #include "World/WowPigeons.h"
+#include "World/WowShutters.h"
 
 // ---- A spot ------------------------------------------------------------------------------
 
@@ -33,14 +34,14 @@ AWowTownsfolk::AWowTownsfolk()
 }
 
 // What each of them is there for: those with a place of their own first, then the passers-by. One in
-// twenty-five of these carries bread through the street.
+// twenty-five of these carries bread through the street, and one a tray of tea to the shops.
 std::vector<Wow::People::Work> AWowTownsfolk::Works() const
 {
 	std::vector<Wow::People::Work> Out;
 	for (int32 I = 0; I < Count; ++I)
 	{
 		Out.push_back(Posts.IsValidIndex(I) ? static_cast<Wow::People::Work>(FMath::Min<uint8>(Posts[I].Work, static_cast<uint8>(Wow::People::Work::Baker)))
-			: I % 25 == 12 ? Wow::People::Work::Baker : Wow::People::Work::Passing);
+			: I % 25 == 12 ? Wow::People::Work::Baker : I % 25 == 3 ? Wow::People::Work::Waiter : Wow::People::Work::Passing);
 	}
 	return Out;
 }
@@ -277,6 +278,7 @@ void AWowTownsfolk::HeardShot(UWorld* World, const FVector& From)
 		return;
 	}
 	AWowPigeons::Startle(World, From, Wow::Flocks::Shot);
+	AWowShutters::HeardShot(World, From);
 	for (TActorIterator<AWowTownsfolk> It(World); It; ++It)
 	{
 		if (It->HasAuthority() && It->Town)

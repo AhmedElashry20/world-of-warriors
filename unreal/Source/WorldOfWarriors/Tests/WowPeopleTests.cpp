@@ -25,6 +25,8 @@
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 #include "World/WowCrowd.h"
+#include "World/WowPigeons.h"
+#include "World/WowShutters.h"
 #include "World/WowTownsfolk.h"
 
 namespace
@@ -306,6 +308,14 @@ public:
 			const int32 Left = Close(ShotAt), Out = Town->Outside();
 			Test->AddInfo(FString::Printf(TEXT("SHOT: %d of them within 40 m before it, %d after twenty-four seconds; %d out in the whole city before, %d now"), Near, Left, Before, Out));
 			Test->TestTrue(TEXT("The street empties when there is shooting"), Left * 3 <= Near);
+			for (TActorIterator<AWowPigeons> It(World); It; ++It)
+			{
+				Test->AddInfo(FString::Printf(TEXT("SHOT: %d of %d flocks went up"), It->Risen(), It->Places.Num()));
+			}
+			for (TActorIterator<AWowShutters> It(World); It; ++It)
+			{
+				Test->AddInfo(FString::Printf(TEXT("SHOT: %d of %d shutters came down"), It->Down(), It->Fronts.Num()));
+			}
 			Phase = 6;
 			return false;
 		}
