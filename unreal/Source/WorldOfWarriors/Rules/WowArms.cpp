@@ -20,7 +20,7 @@ const Vec3 TacticalAt{0.0, -0.01, -0.03};
 const Vec3 TacticalTurn{0.98, 0.10, -0.10};
 const Vec3 PistolSprintAt{-0.03, 0.03, 0.05};
 const Vec3 PistolSprintTurn{0.75, 0.25, 0.1};
-const Vec3 WallAt{-0.01, 0.0, 0.07};
+const Vec3 WallAt{-0.01, 0.022, 0.07};
 const Vec3 WallTurn{-0.42, 0.50, 0.18};
 const Vec3 LowAt{0.03, -0.28, 0.08};
 const Vec3 LowTurn{-0.95, 0.2, 0.4};
