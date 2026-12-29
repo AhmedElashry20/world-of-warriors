@@ -190,7 +190,7 @@ def play(world, city, box):
         path = nav.find_path_to_location_synchronously(world, p, mark)
         if path and path.is_valid() and not path.is_partial():
             open_to.append(p)
-    found = fair(world, mark, open_to, min(START_NEAR, 0.36 * min(box[2], box[3])))
+    found = fair(world, mark, open_to, city.get("starts_near") or min(START_NEAR, 0.36 * min(box[2], box[3])))
     if found is None:
         unreal.log_error("[city] no two fair sides round the landmark: no starts placed")
     else:
