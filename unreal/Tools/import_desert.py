@@ -30,8 +30,8 @@ def say(text):
     unreal.log_warning("[desert] " + text)
 
 
-def mesh(name, looks, solid=False, thin=False):
-    """A shape of make_desert.py's as a Nanite mesh."""
+def mesh(name, looks, solid=False, thin=False, nanite=True):
+    """A shape of make_desert.py's as a Nanite mesh (or a plain one)."""
     path = "%s/%s" % (HOME, name)
     task = unreal.AssetImportTask()
     for k, v in dict(filename=os.path.join(SHAPES, name + ".gltf"), destination_path=HOME + "/New", automated=True, replace_existing=True, save=False).items():
@@ -50,7 +50,7 @@ def mesh(name, looks, solid=False, thin=False):
     m = EAL.load_asset(path)
     m.set_material(0, looks)
     n = m.get_editor_property("nanite_settings")
-    n.set_editor_property("enabled", True)
+    n.set_editor_property("enabled", nanite)
     if thin:      # (leaves and blades: they keep their mass far off, where they would thin out to nothing)
         for k, v in (("preserve_area", True), ("shape_preservation", getattr(getattr(unreal, "NaniteShapePreservation", None), "PRESERVE_AREA", None))):
             try:

@@ -20,6 +20,7 @@ import city_materials  # noqa: E402
 import import_desert  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
+import import_town_desert  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 # How far round Al-Dirah's middle its scanned desert keeps clear of boulders (metres).
@@ -216,6 +217,8 @@ def main(name, opts):
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
+    if name == "town":
+        import_town_desert.widen(city)
     box = ground_of(city)
     cx, cz, radius = float(opts.get("x", box[0])), float(opts.get("z", box[1])), float(opts.get("radius", math.hypot(box[2], box[3]) + 60.0))
 
@@ -253,7 +256,12 @@ def main(name, opts):
     if not only_scene:
         import_palms.main(name)
     import_night.main(name)
-    desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
+    if name == "town":
+        if not only_scene:
+            import_town_desert.main(city)
+        desert(unreal.load_asset("%s/Materials/MI_%02d_terrain" % (folder, len(city["materials"]) - 1)))
+    else:
+        desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
     # (Saved and read again: a level just made keeps no navigation until it has been.)
     levels.save_current_level()
     if name == "riyadh" and not only_scene:
