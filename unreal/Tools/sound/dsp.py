@@ -372,16 +372,16 @@ def loudest(x, sr=SR, window=0.1):
 
 # ---------------------------------------------------------------- Out
 
-def level(x, db, loop=False, peak=-1.5, press=3.0):
-    """`x` (samples, or left and right together under one gain) at `db`: a loop's whole loudness, a short
-    sound's loudest tenth of a second. No standing offset, its ends at nothing. Its peaks are bent softly
+def level(x, db, loop=False, whole=False, peak=-1.5, press=3.0):
+    """`x` (samples, or left and right together under one gain) at `db`: its loudness as a
+    `whole` (a loop, music), or that of its loudest tenth of a second. No standing offset, its ends at nothing. Its peaks are bent softly
     under `peak` dB, and by no more than `press` dB: a sharp knock is left quieter rather than flattened."""
     x = np.asarray(x, float)
     one = x.ndim == 1
     # (No offset, and nothing under what a loudspeaker moves.)
     x = np.stack([high(c - c.mean(), 24.0, 2, loop) for c in np.atleast_2d(x)])
     top = 10 ** (peak / 20.0)
-    now = lufs(x) if loop else max(loudest(c) for c in x)
+    now = lufs(x) if whole else max(loudest(c) for c in x)
     most = 20 * np.log10(top / (np.abs(x).max() + 1e-12)) + press
     x = x * 10 ** (min(db - now, most) / 20.0)
     over = np.abs(x) > top * 0.7

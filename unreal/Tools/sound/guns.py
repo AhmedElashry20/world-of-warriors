@@ -10,7 +10,7 @@ from dsp import SR, add, band, ease, high, low, resonances, secs, shape, times
 # Each place: its first walls (metres to them, how many, how strong), how long it rings (s), how much of
 # that is there, how bright it stays, the lowest it carries.
 PLACES = {
-    "open": dict(walls=((55, 3, 0.10), (140, 5, 0.16), (320, 7, 0.14)), ring=2.6, tail=0.30, top=1500, low=45, gap=0.05),
+    "open": dict(walls=((70, 2, 0.08), (150, 3, 0.15), (290, 2, 0.12)), ring=2.6, tail=0.42, top=1500, low=45, gap=0.05),
     "square": dict(walls=((14, 3, 0.20), (32, 7, 0.40), (58, 7, 0.34)), ring=1.7, tail=0.50, top=3200, low=60, gap=0.03),
     "street": dict(walls=((5, 6, 0.42), (13, 6, 0.32), (45, 6, 0.30), (95, 4, 0.18)), ring=1.35, tail=0.62, top=3800, low=70, gap=0.015),
     "lane": dict(walls=((1.6, 9, 0.60), (4, 9, 0.42), (17, 5, 0.22)), ring=0.75, tail=0.8, top=4800, low=95, gap=0.006),
@@ -29,10 +29,10 @@ def answer(place, r):
         for k in range(count):
             d = metres * r.uniform(0.8, 1.45) * (1 + 0.12 * k)
             at = secs(2 * d / 343.0)
-            m = secs(0.004 + 0.0007 * d ** 0.8)
+            m = secs(0.004 + 0.00025 * d ** 1.1)
             bits = r.standard_normal(m) * np.exp(-np.linspace(0, 4, m)) * (r.random(m) < 0.3)
             bits[0] = 1.5
-            bits = low(bits, max(900, 7000 - 45 * d), 1)
+            bits = low(bits, max(420, 7000 * np.exp(-d / 75.0)), 1 if d < 40 else 2)
             add(out, at, bits / np.sqrt((bits ** 2).sum()), strength * r.choice([-1, 1]) * r.uniform(0.55, 1.0) / (1 + d / 160.0))
     t = times(n)
     tail = np.zeros(n)
@@ -51,7 +51,8 @@ def crack(weight, r):
     t = times(n)
     x = (1 - t / push) * np.exp(-t / push) * 1.4
     x += band(r.standard_normal(n), 120, 5000 if weight != "boom" else 1600, 1) * np.exp(-t / gas) * 0.55
-    x += np.sin(2 * np.pi * (75 if weight != "boom" else 38) * t) * np.exp(-t / (gas * 2.2)) * deep * 0.5
+    x = high(x, 40)
+    x += np.sin(2 * np.pi * (75 if weight != "boom" else 46) * t) * np.exp(-t / (gas * 2.2)) * deep * 0.5
     return x
 
 

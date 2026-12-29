@@ -43,10 +43,10 @@ def make(job):
     else:
         x = e.make(r, take)
     x = np.atleast_2d(x)
-    x = dsp.level(x, e.db, e.loop)
+    x = dsp.level(x, e.db, e.loop, e.whole)
     dsp.write(e.folder, file_of(name, take), x, to=e.sr)
     y, sr = dsp.read(os.path.join(dsp.OUT, e.folder, file_of(name, take) + ".wav"))
-    return name, take, measure.facts(y, sr, e.loop), time.time() - began
+    return name, take, measure.facts(y, sr, e.loop, e.whole), time.time() - began
 
 
 def main():
@@ -63,7 +63,7 @@ def main():
     if a.measure:
         for n, k in jobs:
             y, sr = dsp.read(os.path.join(dsp.OUT, BOOK[n].folder, file_of(n, k) + ".wav"))
-            f = measure.facts(y, sr, BOOK[n].loop)
+            f = measure.facts(y, sr, BOOK[n].loop, BOOK[n].whole)
             bad += bool(f["faults"])
             print(measure.line(file_of(n, k), f))
     else:

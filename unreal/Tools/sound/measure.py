@@ -8,12 +8,12 @@ import numpy as np
 from dsp import k_weight, loudest, lufs
 
 
-def facts(x, sr, loop):
+def facts(x, sr, loop, whole):
     """x: (channels, n). A dict of numbers and the faults they show."""
     m = x.mean(axis=0)
     peak = 20 * np.log10(np.abs(x).max() + 1e-9)
     out = {"seconds": x.shape[1] / sr, "peak": peak, "offset": float(np.abs(x.mean(axis=1)).max())}
-    out["loud"] = lufs(x, sr) if loop else loudest(m, sr)
+    out["loud"] = lufs(x, sr) if whole else loudest(m, sr)
     faults = []
     if peak > -0.5:
         faults.append("peak")
