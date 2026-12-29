@@ -9,8 +9,6 @@ namespace Wow::Ai
 {
 namespace
 {
-	double Flat(const Vec3& A, const Vec3& B) { return std::hypot(A.X - B.X, A.Z - B.Z); }
-
 	// One draw of the bell curve (Box and Muller).
 	double Bell(Math::Random& Rng, double Deviation)
 	{

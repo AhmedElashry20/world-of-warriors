@@ -9,8 +9,6 @@ namespace Wow::Ai
 {
 namespace
 {
-	double Flat(const Vec3& A, const Vec3& B) { return std::hypot(A.X - B.X, A.Z - B.Z); }
-
 	double TacticalFactor(double Tactical)
 	{
 		return Math::Clamp(1.0 - (Tactical - 5.0) * Senses::TacticalPerPoint, Senses::TacticalFloor, 1.0);

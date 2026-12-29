@@ -9,8 +9,12 @@
 
 #include "WowMath.h"
 
+#include <cmath>
+
 namespace Wow::Ai
 {
+// How far apart two places are on the map, whatever their heights.
+inline double Flat(const Vec3& A, const Vec3& B) { return std::hypot(A.X - B.X, A.Z - B.Z); }
 
 // What a bot asks of the world.
 class IAiWorld

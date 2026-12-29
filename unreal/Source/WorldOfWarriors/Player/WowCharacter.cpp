@@ -350,10 +350,12 @@ void AWowCharacter::CheckJumpInput(float DeltaTime)
 	// The jump key at a wall, a ledge or a window goes over it, up it or through it (on the owner,
 	// in its replays and on the server alike: all of them ask here).
 	UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
-	if (bPressedJump) { UE_LOG(LogTemp, Warning, TEXT("DBGJ role %d upd %d mode %d/%d at %s yaw %.2f vel %.0f wasIn %d crouch %d settled %d"), (int32)GetLocalRole(), (int32)bClientUpdating, (int32)Move->MovementMode, (int32)Move->CustomMovementMode, *GetActorLocation().ToString(), GetActorRotation().Yaw, Move->Velocity.Size2D(), Move->IsTraversing(), Move->IsCrouching(), Move->BodyMoves().Posture.Settled()); }
 	if (bPressedJump && Move && Move->TryTraverse())
 	{
 		JumpCurrentCountPreJump = JumpCurrentCount;
+		// (The engine lets go of the key when the body leaves its feet: this move must still say it
+		// was down, or the server walks this one and starts the climb a move later.)
+		bPressedJump = true;
 		return;
 	}
 	Super::CheckJumpInput(DeltaTime);
