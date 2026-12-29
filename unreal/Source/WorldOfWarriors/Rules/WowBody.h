@@ -177,15 +177,13 @@ public:
 	void Hit(const Blow& B);
 	// The clips to be laid over each other, by weight (they sum to 1).
 	const std::vector<Played>& Clips() const { return Mix; }
-	// The clip of a reload, and what of it: laid over nothing, its hands are read from it (Solve).
-	const Played& ReloadClip() const { return Loading; }
 
 	// `Pose`: every bone in its parent, as the clips mixed left them (the root at rest); set in place.
-	// `Load`: the same from ReloadClip alone, or null.
-	void Solve(const Rig& Rig, std::vector<Place>& Pose, const std::vector<Place>* Load);
+	void Solve(const Rig& Rig, std::vector<Place>& Pose);
 
-	// Where the weapon came to be, in the body, and its magazine (after Solve).
+	// Where the weapon came to be, in the body, and its magazine (after Solve; its bones are there too).
 	Place WeaponAt, MagazineAt;
+	double WeaponSize = 1.0;
 	bool bMagazineShown = true;
 	// Where each foot stands, in the world: what the ground is looked for under (after Solve).
 	Vec3 FootAt[2];
@@ -201,13 +199,14 @@ private:
 	Shape Lie(const Rig& G) const;
 	Shape Crawl(const Rig& G) const;
 	Shape SlideDown(const Rig& G) const;
-	void Arms(Work& W, const std::vector<Place>* Load, double HandDown);
+	void Arms(Work& W, double HandDown);
+	// The left hand through a reload, and the magazine with it.
+	Place Loading(const Work& W, const Gun& Of, const Place& At, const Place& Belt, double& Open);
 	void Fit(const Rig& G);
 
 	Order Now;
 	double Dt_ = 0.0;
 	std::vector<Played> Mix;
-	Played Loading;
 	double Clock = 0.0;
 	double Strides = 0.0;     // whole strides gone (wraps at 12)
 	double StrideSize = 1.0;  // against the clips' own
@@ -215,7 +214,7 @@ private:
 	Vec3 Pull;                // the change in it, eased: he leans into it
 	double Moving = 0.0;
 	double Low = 0.0, Flat = 0.0, Sliding = 0.0, Air = 0.0, Landing = 0.0, FallSpeed = 0.0;
-	double Up = 1.0, Aimed = 0.0, Port = 0.0, Loads = 0.0;
+	double Up = 1.0, Aimed = 0.0, Port = 0.0, Loads = 0.0, LoadAt = 0.0;
 	double PitchNow = 0.0, LeanNow = 0.0;
 	double Twist = 0.0;       // the hips' yaw off the way he faces
 	double Drop[2] = {0.0, 0.0}, HipDrop = 0.0;

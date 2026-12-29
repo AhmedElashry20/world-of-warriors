@@ -399,7 +399,7 @@ Shape Mover::SlideDown(const Rig& G) const
 
 // ---- The whole body --------------------------------------------------------------------------
 
-void Mover::Solve(const Rig& G, std::vector<Place>& Pose, const std::vector<Place>* Load)
+void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 {
 	Work W(G, Pose);
 	Shape Clip;
@@ -549,11 +549,11 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose, const std::vector<Plac
 		FootAt[S] = Been[S];
 	}
 	bPosed = true;
-	Arms(W, Load, HandDown);
+	Arms(W, HandDown);
 	W.Done();
 }
 
-void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
+void Mover::Arms(Work& W, double HandDown)
 {
 	const Rig& G = W.G;
 	const bool bBare = Now.bHandsFree || Now.Kind == Hold::Bare;
@@ -580,7 +580,8 @@ void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
 	};
 	const double Glance = std::sin(Clock * 0.43) * std::sin(Clock * 0.29 + 1.0);
 	const double Easy = (1.0 - Up) * Stood * (1.0 - Go);
-	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03), 1.0);
+	const double Loaded = Smooth(Loads);
+	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03 - 0.20 * Loaded), 1.0);
 	if (bBare)
 	{
 		bMagazineShown = false;
@@ -659,8 +660,27 @@ void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
 		Gun_ = Gun_.Toward(Off, HandDown * 0.9);
 	}
 
+	if (Loaded > 0.0)
+	{
+		// Reloading: the muzzle up a little and the well turned to the left hand, the butt where it was.
+		Quat Q = Gun_.Q;
+		Vec3 P = Gun_.P;
+		if (Held_.bShouldered)
+		{
+			const Vec3 Held = Gun_.At(Butt);
+			Q = Gun_.Q * Pitched(13 * Deg) * Rolled(24 * Deg);
+			P = Held + Chest.Turn({-0.01, -0.045, 0.0}) - Q.Turn(Butt);
+		}
+		else
+		{
+			Q = Gun_.Q * Pitched(24 * Deg) * Rolled(16 * Deg);
+			P = OnChest({0.07, 0.0, -0.36}) - Q.Turn(Held_.Right.At * Size);
+		}
+		Gun_ = Gun_.Toward({Q, P}, Loaded * (1.0 - 0.5 * Lying));
+	}
+
 	// ---- Aimed: the sights to the eye, and the eye down to the sights
-	const double Eyes = Smooth(Aimed) * (1.0 - Go * Lying) * (1.0 - Port);
+	const double Eyes = Smooth(Aimed) * (1.0 - Go * Lying) * (1.0 - Port) * (1.0 - Loaded);
 	if (Eyes > 0.0)
 	{
 		const Quat Q = Look * Swing.Part(0.35) * Rolled(-0.02);
@@ -724,7 +744,18 @@ void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
 
 	// ---- The shoulders go with what the hands hold, a little
 	Place Hands[2] = {W.HandOn(L, Gun_, Held_.Left, Size), W.HandOn(R, Gun_, Held_.Right, Size)};
-	(void)Load;
+	double Open = 0.0;
+	MagazineAt = Gun_;
+	bMagazineShown = true;
+	if (Loaded > 0.0)
+	{
+		// The pouches on the front of his belt, the hand let down into them from above.
+		const Quat Hips = W.Turned(G.Hip);
+		const Vec3 X = Hips.Turn(Vec3{0.35, 0.0, 0.94}) * G.HandAcross[L].X, Y = Square(Hips.Turn({0.25, -1.0, 0.0}), X, Ahead);
+		const Place Belt{Quat::Of(X, Y, Quat::Cross(X, Y)), W.P(G.Hip) + Hips.Turn({-0.135, 0.265, -0.235})};
+		Hands[L] = Hands[L].Toward(Loading(W, Held_, Gun_, Belt, Open), Loaded);
+		Open *= Loaded;
+	}
 	if (HandDown > 0.0)
 	{
 		// One hand on the ground, its fingers spread ahead.
@@ -761,7 +792,8 @@ void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
 		const Grip& On = S == L ? Held_.Left : Held_.Right;
 		for (int F = S == R ? 2 : 1; F < 5; ++F)
 		{
-			W.Curl(S, F, Fingers[S][F][0], Fingers[S][F][1], Fingers[S][F][2]);
+			const double Shut = S == L ? 1.0 - 0.55 * Open : 1.0;
+			W.Curl(S, F, Fingers[S][F][0] * Shut, Fingers[S][F][1] * Shut, Fingers[S][F][2] * Shut);
 		}
 		if (S == R)
 		{
@@ -787,8 +819,95 @@ void Mover::Arms(Work& W, const std::vector<Place>* Load, double HandDown)
 		W.Thumb(L, {0.1, 0.6, 0.8}, {0.05, 0.8, 0.6}, {0.05, 0.9, 0.4});
 	}
 	WeaponAt = Gun_;
-	MagazineAt = Gun_;
-	bMagazineShown = true;
+	WeaponSize = Size;
+	W.Put(G.Weapon, WeaponAt);
+	W.Put(G.Mag, MagazineAt);
+}
+
+Place Mover::Loading(const Work& W, const Gun& Of, const Place& At, const Place& Belt, double& Open)
+{
+	// Where the hand goes, one after another, each reached at its share of the reload.
+	struct Stop
+	{
+		double When;
+		Place Where;
+		double Open;
+	};
+	const double T = Math::Clamp(LoadAt, 0.0, 1.0);
+	const auto On = [&](const Vec3& P, const Vec3& Bar, const Vec3& Palm, double Thick)
+	{
+		Grip G_ = {P, Bar.Normalized(), Palm.Normalized(), 0.15, Thick, 0.03, 0.090};
+		return W.HandOn(L, At, G_, Of.Size);
+	};
+	const Place Fore = W.HandOn(L, At, Of.Left, Of.Size);
+	std::vector<Stop> Way;
+	if (Of.Kind == Hold::Shotgun)
+	{
+		// Shell after shell from the belt up into the gun, then the pump worked.
+		const Place Port = On(Of.Magazine + Vec3{0.0, -0.035, 0.0}, {0.0, 0.1, -1.0}, {0.35, 1.0, 0.0}, 0.012);
+		constexpr int Shells = 4;
+		Way.push_back({0.0, Fore, 0.6});
+		for (int K = 0; K < Shells; ++K)
+		{
+			const double A = 0.02 + 0.80 * K / Shells, B = 0.80 / Shells;
+			Way.push_back({A + 0.40 * B, Belt, 0.35});
+			Way.push_back({A + 0.50 * B, Belt, 0.1});
+			Way.push_back({A + 0.85 * B, {Port.Q, Port.P + At.Q.Turn({0.0, -0.05, 0.03})}, 0.2});
+			Way.push_back({A + B, Port, 0.3});
+		}
+		const Place Back{Fore.Q, Fore.P + At.Q.Turn({0.0, 0.0, 0.085})};
+		Way.push_back({0.88, Fore, 0.3});
+		Way.push_back({0.90, Fore, 0.0});
+		Way.push_back({0.94, Back, 0.0});
+		Way.push_back({0.99, Fore, 0.0});
+	}
+	else
+	{
+		const bool bPistol = Of.Kind == Hold::Pistol;
+		const Place Mag = bPistol ? On(Of.Magazine + Vec3{0.0, -0.045, 0.0}, {0.0, 1.0, -0.25}, {1.0, 0.25, 0.0}, 0.012) : On(Of.Magazine, {0.0, 1.0, 0.1}, {1.0, 0.15, -0.1}, 0.014);
+		const Vec3 Down = At.Q.Turn(bPistol ? Vec3{0.0, -0.13, 0.03} : Vec3{-0.01, -0.17, 0.03});
+		const Place Under{Mag.Q, Mag.P + Down};
+		// The bolt's catch on its left side; a pistol's slide from above.
+		const Place Bolt = bPistol ? On(Of.Sight + Vec3{0.0, -0.012, -0.01}, {0.0, 0.0, -1.0}, {0.25, -1.0, 0.0}, 0.012) : On(Of.Trigger + Vec3{-0.028, 0.045, -0.075}, {0.0, 0.5, -1.0}, {1.0, 0.0, 0.0}, 0.004);
+		if (bPistol)
+		{
+			// (The empty one drops by itself.)
+			Way = {{0.0, Fore, 0.5}, {0.24, Belt, 0.4}, {0.36, Belt, 0.1}, {0.58, Under, 0.1}, {0.68, Mag, 0.1}, {0.72, Mag, 0.2}, {0.82, Bolt, 0.2}, {0.86, {Bolt.Q, Bolt.P + At.Q.Turn({0.0, 0.0, 0.035})}, 0.1}, {1.0, Fore, 0.3}};
+		}
+		else
+		{
+			Way = {{0.0, Fore, 0.6}, {0.10, Mag, 0.3}, {0.13, Mag, 0.0}, {0.22, Under, 0.0}, {0.38, Belt, 0.1}, {0.46, Belt, 0.1}, {0.62, Under, 0.0}, {0.69, Mag, 0.0}, {0.74, Mag, 0.2}, {0.83, Bolt, 0.6}, {0.86, Bolt, 0.6}, {0.97, Fore, 0.4}, {1.0, Fore, 0.0}};
+		}
+		if (T > 0.13 && T < 0.69)
+		{
+			// The magazine goes with the hand: the empty one away, the full one back.
+			bMagazineShown = bPistol ? T > 0.42 : T < 0.36 || T > 0.45;
+		}
+		if (T > (bPistol ? 0.40 : 0.13) && T < (bPistol ? 0.68 : 0.69))
+		{
+			MagazineAt = Mag.Inverse() * At;
+		}
+	}
+	size_t K = 0;
+	while (K + 1 < Way.size() && Way[K + 1].When <= T)
+	{
+		++K;
+	}
+	Place Hand = Way[K].Where;
+	Open = Way[K].Open;
+	if (K + 1 < Way.size())
+	{
+		const double S = Smooth((T - Way[K].When) / (Way[K + 1].When - Way[K].When));
+		Hand = Hand.Toward(Way[K + 1].Where, S);
+		// (Round, not through what lies between: out from the body a little on the long ways.)
+		Hand.P += Vec3{-0.05, 0.0, -0.05} * (std::sin(S * Pi) * Math::Clamp((Way[K + 1].Where.P - Way[K].Where.P).Length() / 0.3, 0.0, 1.0));
+		Open = Math::Lerp(Open, Way[K + 1].Open, S);
+	}
+	if (T > (Of.Kind == Hold::Pistol ? 0.40 : 0.13) && T < (Of.Kind == Hold::Pistol ? 0.68 : 0.69) && Of.Kind != Hold::Shotgun)
+	{
+		MagazineAt = Hand * MagazineAt;
+	}
+	return Hand;
 }
 
 } // namespace Wow::Body

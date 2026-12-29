@@ -125,7 +125,8 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 	Walk(Port, bPort && In.Ads < 0.05 && In.Reload < 0.0 ? 1.0 : 0.0, 4.0);
 	Walk(Up, bWants ? 1.0 : 0.0, bWants ? 4.5 : 1.3);
 	To(Aimed, In.Ads, 30.0);
-	Walk(Loads, In.Reload >= 0.0 && In.Reload < 0.93 ? 1.0 : 0.0, 6.0);
+	Walk(Loads, In.Reload >= 0.0 ? 1.0 : 0.0, 6.0);
+	LoadAt = In.Reload >= 0.0 ? In.Reload : LoadAt;
 	To(PitchNow, bLying ? Math::Clamp(In.Pitch, -0.35, 0.5) : In.Pitch, 20.0);
 	To(LeanNow, In.Lean, 14.0);
 
@@ -268,13 +269,6 @@ void Mover::Gait(double Dt, const IClips& Clips)
 		{
 			P.Time = Math::Wrap(Clock, 0.0, std::max(F.Seconds, 0.01));
 		}
-	}
-
-	Loading = Played();
-	const std::string Reload = Kind + "_reload";
-	if (Now.Reload >= 0.0 && Loads > 0.0 && Clips.Find(Reload, F))
-	{
-		Loading = {Reload, Math::Clamp(Now.Reload, 0.0, 1.0) * F.Seconds, Loads};
 	}
 }
 

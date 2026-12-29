@@ -174,6 +174,7 @@ int main(int N, char** A)
 		static const char* const Kinds[] = {"rifle", "marksman", "shotgun", "pistol"};
 		std::map<int, Model> Guns;
 		for (int K = 0; K < 4; ++K) Guns[K] = Load(Import + "/gun_" + Kinds[K] + ".glb");
+		const Model Magazine = Load(Import + "/mag_rifle.glb");
 		for (int K = 6; K < N; ++K)
 		{
 			Wow::Body::Mover M;
@@ -220,9 +221,7 @@ int main(int N, char** A)
 					M.Step(O, Dt, Clips_);
 					O.bGone = false;
 					std::vector<Place> P = Clips_.Mixed(M.Clips());
-					std::vector<Place> Load_;
-					if (M.ReloadClip().Weight > 0.0) Load_ = Clips_.At(M.ReloadClip().Name, M.ReloadClip().Time);
-					M.Solve(Rig, P, Load_.empty() ? nullptr : &Load_);
+					M.Solve(Rig, P);
 					if (bLast && Taken < Shots && At + 1e-9 >= Long + Every * Taken)
 					{
 						++Taken;
@@ -234,6 +233,7 @@ int main(int N, char** A)
 							Model Gun = Guns.at(G);
 							for (Bench::Part& Q : Gun.Parts) for (Vertex& X : Q.V) X.P = X.P * Wow::Body::GunOf(O.Kind).Size;
 							Stand(Gun, M.WeaponAt, T3);
+							if (G == 0 && M.bMagazineShown) Stand(Magazine, M.MagazineAt, T3);
 						}
 						if (Word(T, "shape", 0.0) > 0.0)
 						{
