@@ -15,6 +15,7 @@
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
+#include "UI/WowUiSubsystem.h"
 #include "World/WowLivingNpc.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -137,6 +138,11 @@ void AWowPlayerController::SetupInputComponent()
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Sub->AddMappingContext(Context, 0);
+	}
+	// The keys the player changed (UWowUserSettings::KeyChanges) take their places.
+	if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(this))
+	{
+		Ui->TakeKeys(Context);
 	}
 }
 

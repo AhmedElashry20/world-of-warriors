@@ -17,6 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowLookComponent.h"
 #include "Rules/WowWeather.h"
 #include "UI/WowShell.h"
 #include "UI/WowUiSubsystem.h"
@@ -76,16 +77,16 @@ AWowMenuStage::FShot AWowMenuStage::ShotOf(EWowPage Page)
 	switch (Page)
 	{
 	case EWowPage::Play:
-		return {520.f, 120.f, 150.f, 0.1f, 44.f, 1.2f};
+		return {560.f, 120.f, 150.f, 0.1f, 44.f, 1.2f};
 	case EWowPage::Weapons:
-		return {225.f, 124.f, 134.f, 0.02f, 38.f, 2.f};
+		return {300.f, 122.f, 134.f, 0.f, 38.f, 2.f};
 	case EWowPage::Soldier:
-		return {420.f, 92.f, 118.f, 0.3f, 32.f, 2.8f};
+		return {520.f, 93.f, 112.f, 0.3f, 40.f, 2.8f};
 	case EWowPage::Settings:
 	case EWowPage::Credits:
-		return {470.f, 120.f, 150.f, 0.72f, 44.f, 1.4f};
+		return {560.f, 110.f, 140.f, 0.72f, 44.f, 1.4f};
 	default:
-		return {300.f, 116.f, 126.f, 0.42f, 38.f, 2.8f};
+		return {390.f, 116.f, 128.f, 0.36f, 38.f, 2.8f};
 	}
 }
 
@@ -121,6 +122,7 @@ void AWowMenuStage::Raise()
 	if (Man)
 	{
 		Man->GetCharacterMovement()->bRunPhysicsWithNoController = true;
+		Man->GetLook()->bAtEase = true;
 	}
 	Camera = World->SpawnActor<ACameraActor>(Feet, FRotator::ZeroRotator, Spawn);
 	UCameraComponent* C = Camera->GetCameraComponent();
@@ -225,8 +227,8 @@ void AWowMenuStage::Tick(float DeltaSeconds)
 		L->SetIntensity(Candelas);
 		L->SetTemperature(Kelvin);
 	};
-	Aim(Key, Foot - Ahead * 210.0 + Right * (150.0 * Mirror) + FVector(0.0, 0.0, 255.0), 26.f, 3900.f);
-	Aim(Rim, Foot + Ahead * 190.0 - Right * (170.0 * Mirror) + FVector(0.0, 0.0, 250.0), 30.f, 6400.f);
+	Aim(Key, Foot - Ahead * 210.0 + Right * (150.0 * Mirror) + FVector(0.0, 0.0, 255.0), 9.f, 4300.f);
+	Aim(Rim, Foot + Ahead * 190.0 - Right * (170.0 * Mirror) + FVector(0.0, 0.0, 250.0), 18.f, 6800.f);
 }
 
 // ---------------------------------------------------------------- The menu's player

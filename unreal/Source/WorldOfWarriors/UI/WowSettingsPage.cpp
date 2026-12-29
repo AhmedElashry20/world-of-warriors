@@ -282,7 +282,7 @@ private:
 		static const TCHAR* Presets[] = {TEXT("settings.gfx_low"), TEXT("settings.gfx_medium"), TEXT("settings.gfx_high"), TEXT("settings.gfx_ultra")};
 		Row(SNew(SWowChoiceRow).Name(Str(TEXT("ui.set.preset"))).Hint(Hint(TEXT("ui.set.preset"))).Count([]() { return 4; })
 			.NameOf([](int32 I) { return I < 0 ? Str(TEXT("settings.preset_custom")) : Str(Presets[FMath::Clamp(I, 0, 3)]); })
-			.Get([]() { return FMath::Min(3, UWowUserSettings::Get().PresetNow()); })
+			.Get([]() { return FMath::Min(3, Scalability::GetQualityLevels().GetSingleQualityLevel()); })
 			.Set([](int32 I) {
 				if (UWowUserSettings* S = Mine())
 				{

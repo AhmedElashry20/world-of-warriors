@@ -9,6 +9,6 @@ UE=${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}
 LOG="$ROOT/Saved/Logs/MenuTest.log"
 caffeinate -i "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$ROOT/WorldOfWarriors.uproject" "/Game/Maps/${3:-Riyadh}?game=menu$4" \
 	-game -RenderOffscreen -windowed -ResX="${WIDTH:-1920}" -ResY="${HEIGHT:-1080}" -culture="${1:-ar}" -unattended -nosplash -nosound -abslog="$LOG" \
-	-WowPages="$2" -ExecCmds="r.VSync 0,Automation RunTests WorldOfWarriors.Menu; Quit"
+	${2:+-WowPages=$2} -ExecCmds="r.VSync 0,Automation RunTests WorldOfWarriors.Menu; Quit"
 grep -E "LogAutomationController.*(Test Completed|Error)|LogAutomationCommandLine" "$LOG"
 grep -q "Test Completed. Result={Success}" "$LOG" && ! grep -q "Test Completed. Result={Fail" "$LOG"

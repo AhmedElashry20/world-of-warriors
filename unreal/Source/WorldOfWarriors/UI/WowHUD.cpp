@@ -43,7 +43,7 @@
 
 namespace
 {
-	FText Str(const TCHAR* Key)
+	FText HudStr(const TCHAR* Key)
 	{
 		return FText::FromStringTable(FName(TEXT("WowStrings")), Key);
 	}
@@ -213,7 +213,7 @@ namespace
 			{
 				return *Have;
 			}
-			return Labels.Add(Degrees, Str(UTF8_TO_TCHAR(Key)));
+			return Labels.Add(Degrees, HudStr(UTF8_TO_TCHAR(Key)));
 		}
 		const FText& NumberLabel(int32 Degrees) const
 		{
@@ -361,7 +361,7 @@ namespace
 		FText SleepText() const
 		{
 			const UWowVitalsComponent* V = MyVitals();
-			return V && V->IsSleeping() ? Str(TEXT("hud.sleeping")) : FText::GetEmpty();
+			return V && V->IsSleeping() ? HudStr(TEXT("hud.sleeping")) : FText::GetEmpty();
 		}
 
 		FSlateColor FlashColour() const
@@ -378,10 +378,10 @@ namespace
 			{
 				return FText::GetEmpty();
 			}
-			FText Line = FText::Format(INVTEXT("{0} {1}"), Str(TEXT("hud.health")), FText::AsNumber(FMath::CeilToInt(V->GetHealth())));
+			FText Line = FText::Format(INVTEXT("{0} {1}"), HudStr(TEXT("hud.health")), FText::AsNumber(FMath::CeilToInt(V->GetHealth())));
 			if (V->GetVest() > 0.f)
 			{
-				Line = FText::Format(INVTEXT("{0}   {1} {2}%"), Line, Str(TEXT("item.vest")), FText::AsNumber(FMath::RoundToInt(V->GetVest())));
+				Line = FText::Format(INVTEXT("{0}   {1} {2}%"), Line, HudStr(TEXT("item.vest")), FText::AsNumber(FMath::RoundToInt(V->GetVest())));
 			}
 			// The syringes and pills carried and the pills' energy (Wow::Loadout; the owner, Nov 1).
 			if (const UWowWeaponComponent* W = S->GetWeapon())
@@ -389,15 +389,15 @@ namespace
 				const FWowWeaponState& St = W->GetState();
 				if (St.Syringes > 0)
 				{
-					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, Str(TEXT("item.syringe")), FText::AsNumber(St.Syringes));
+					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, HudStr(TEXT("item.syringe")), FText::AsNumber(St.Syringes));
 				}
 				if (St.Pills > 0)
 				{
-					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, Str(TEXT("item.pills")), FText::AsNumber(St.Pills));
+					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, HudStr(TEXT("item.pills")), FText::AsNumber(St.Pills));
 				}
 				if (St.Boost > 0.f)
 				{
-					Line = FText::Format(INVTEXT("{0}\n{1} {2}"), Line, Str(TEXT("hud.energy")), FText::AsNumber(FMath::RoundToInt(St.Boost)));
+					Line = FText::Format(INVTEXT("{0}\n{1} {2}"), Line, HudStr(TEXT("hud.energy")), FText::AsNumber(FMath::RoundToInt(St.Boost)));
 				}
 			}
 			// Wounds (the owner's sheet): what to treat and with what.
@@ -408,7 +408,7 @@ namespace
 			{
 				if (Key)
 				{
-					Line = FText::Format(INVTEXT("{0}\n{1}"), Line, Str(Key));
+					Line = FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(Key));
 				}
 			}
 			return Line;
@@ -425,7 +425,7 @@ namespace
 			const FWowWeaponState& St = W->GetState();
 			if (St.bReloading)
 			{
-				return Str(TEXT("range.reloading"));
+				return HudStr(TEXT("range.reloading"));
 			}
 			return FText::Format(INVTEXT("{0} / {1}"), FText::AsNumber(St.Ammo), FText::AsNumber(St.Reserve));
 		}
@@ -452,7 +452,7 @@ namespace
 				return FText::GetEmpty();
 			}
 			const int32 State = Soldier()->GetBreathState();
-			return Str(State == 2 ? TEXT("range.breath_gasp") : (State == 1 ? TEXT("range.breath_hold") : TEXT("range.breath_hint")));
+			return HudStr(State == 2 ? TEXT("range.breath_gasp") : (State == 1 ? TEXT("range.breath_hold") : TEXT("range.breath_hint")));
 		}
 
 		FSlateColor BreathColour() const
@@ -484,7 +484,7 @@ namespace
 			FHitResult Hit;
 			if (!S->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * Reach, ECC_Visibility, Q))
 			{
-				ScopeShown = Str(TEXT("hud.scope_far"));
+				ScopeShown = HudStr(TEXT("hud.scope_far"));
 				return ScopeShown;
 			}
 			// The rangefinder rounds to 5 m, as a real one shows it.
@@ -507,7 +507,7 @@ namespace
 			Args.Add(TEXT("range"), FText::AsNumber(FMath::RoundToInt(Range)));
 			Args.Add(TEXT("elev"), Signed(H.ElevationMil, TEXT("\u2191"), TEXT("\u2193")));
 			Args.Add(TEXT("wind"), Signed(H.WindMil, TEXT("\u2192"), TEXT("\u2190")));
-			ScopeShown = FText::Format(Str(TEXT("hud.scope")), Args);
+			ScopeShown = FText::Format(HudStr(TEXT("hud.scope")), Args);
 			return ScopeShown;
 		}
 		mutable double ScopeNext = 0.0;
@@ -535,31 +535,31 @@ namespace
 			{
 			case EWowMatchPhase::Warmup:
 				Args.Add(TEXT("s"), FText::AsNumber(FMath::CeilToInt(G->Clock)));
-				return FText::Format(Str(TEXT("match.warmup")), Args);
+				return FText::Format(HudStr(TEXT("match.warmup")), Args);
 			case EWowMatchPhase::Playing:
 				Args.Add(TEXT("n"), FText::AsNumber(G->ScoreLimit));
 				if (G->HardpointRadius > 0.f)
 				{
-					return FText::Format(Str(TEXT("match.hp_goal")), Args);
+					return FText::Format(HudStr(TEXT("match.hp_goal")), Args);
 				}
 				if (!G->Flags.IsEmpty())
 				{
-					return FText::Format(Str(TEXT("match.dom_goal")), Args);
+					return FText::Format(HudStr(TEXT("match.dom_goal")), Args);
 				}
 				if (G->ZoneRadius > 0.f)
 				{
-					return Str(TEXT("match.last_standing"));
+					return HudStr(TEXT("match.last_standing"));
 				}
-				return FText::Format(Str(TEXT("match.first_to")), Args);
+				return FText::Format(HudStr(TEXT("match.first_to")), Args);
 			case EWowMatchPhase::Results:
 			{
 				const APlayerController* PC = Owner.Get();
 				const AWowPlayerState* Me = PC ? PC->GetPlayerState<AWowPlayerState>() : nullptr;
 				if (G->Winner < 0)
 				{
-					return Str(TEXT("match.draw"));
+					return HudStr(TEXT("match.draw"));
 				}
-				return Str(Me && Me->Team == G->Winner ? TEXT("match.victory") : TEXT("match.defeat"));
+				return HudStr(Me && Me->Team == G->Winner ? TEXT("match.victory") : TEXT("match.defeat"));
 			}
 			}
 			return FText::GetEmpty();
@@ -574,18 +574,18 @@ namespace
 			{
 				return FText::GetEmpty();
 			}
-			const FText Line = FText::Format(INVTEXT("{0} {1}   {2} {3}   {4} {5}   {6} {7}"), Str(TEXT("hud.hunger")),
-				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), Str(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
-				Str(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
-				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), Str(TEXT("unit.ml")));
-			const FText Wet0 = V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
+			const FText Line = FText::Format(INVTEXT("{0} {1}   {2} {3}   {4} {5}   {6} {7}"), HudStr(TEXT("hud.hunger")),
+				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), HudStr(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
+				HudStr(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
+				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), HudStr(TEXT("unit.ml")));
+			const FText Wet0 = V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, HudStr(TEXT("hud.swimming"))) : Line;
 			// The money, once the backend's is known (Life mode).
 			FText Wet = Wet0;
 			if (V->GetMoney() >= 0)
 			{
 				FFormatNamedArguments M;
 				M.Add(TEXT("n"), FText::AsNumber(V->GetMoney()));
-				Wet = FText::Format(INVTEXT("{0}   {1}"), Wet0, FText::Format(Str(TEXT("hud.money")), M));
+				Wet = FText::Format(INVTEXT("{0}   {1}"), Wet0, FText::Format(HudStr(TEXT("hud.money")), M));
 			}
 			// A caravan escorted: how far and its health, or that it waits.
 			if (V->GetEscortProgress() >= 0.f)
@@ -593,7 +593,7 @@ namespace
 				FFormatNamedArguments E;
 				E.Add(TEXT("pct"), FText::AsNumber(FMath::FloorToInt(V->GetEscortProgress() * 100.f)));
 				E.Add(TEXT("hp"), FText::AsNumber(FMath::CeilToInt(V->GetEscortHealth())));
-				const FText Line2 = V->IsEscortWaiting() ? Str(TEXT("hud.escort_wait")) : FText::Format(Str(TEXT("hud.escort")), E);
+				const FText Line2 = V->IsEscortWaiting() ? HudStr(TEXT("hud.escort_wait")) : FText::Format(HudStr(TEXT("hud.escort")), E);
 				Wet = FText::Format(INVTEXT("{0}\n{1}"), Wet, Line2);
 			}
 			// A mission from a conversation (Living World): what to do, how far along, the hours left.
@@ -604,7 +604,7 @@ namespace
 				// (Only the name the step's kind has: a person's, or a place's.)
 				const bool bPerson = V->GetLivingKind() == TEXT("talk");
 				const bool bPlace = !bPerson && V->GetLivingKind() != TEXT("escort") && V->GetLivingKind() != TEXT("hunt");
-				L.Add(TEXT("place"), bPlace && !Target.IsNone() ? Str(*(TEXT("place.") + Target.ToString())) : FText::GetEmpty());
+				L.Add(TEXT("place"), bPlace && !Target.IsNone() ? HudStr(*(TEXT("place.") + Target.ToString())) : FText::GetEmpty());
 				L.Add(TEXT("name"), bPerson && !Target.IsNone() ? AWowLivingNpc::NameOf(Target) : FText::GetEmpty());
 				L.Add(TEXT("got"), FText::AsNumber(V->GetLivingGot()));
 				L.Add(TEXT("need"), FText::AsNumber(V->GetLivingNeed()));
@@ -616,7 +616,7 @@ namespace
 				const FText Step = V->GetLivingSteps() > 1
 					? FText::Format(INVTEXT(" ({0}/{1})"), FText::AsNumber(V->GetLivingStep() + 1), FText::AsNumber(V->GetLivingSteps()))
 					: FText::GetEmpty();
-				Wet = FText::Format(INVTEXT("{0}\n{1}{2}"), Wet, FText::Format(Str(*LineKey), L), Step);
+				Wet = FText::Format(INVTEXT("{0}\n{1}{2}"), Wet, FText::Format(HudStr(*LineKey), L), Step);
 			}
 			// A parcel carried: where to and the in-game hours left.
 			if (V->GetJobTo().IsNone())
@@ -624,9 +624,9 @@ namespace
 				return Wet;
 			}
 			FFormatNamedArguments Args;
-			Args.Add(TEXT("item"), Str(*(TEXT("place.") + V->GetJobTo().ToString())));
+			Args.Add(TEXT("item"), HudStr(*(TEXT("place.") + V->GetJobTo().ToString())));
 			Args.Add(TEXT("hours"), FText::AsNumber(FMath::Max(0, FMath::CeilToInt(V->GetJobDeadline() - V->ClockHours()))));
-			return FText::Format(INVTEXT("{0}\n{1}"), Wet, FText::Format(Str(TEXT("hud.job")), Args));
+			return FText::Format(INVTEXT("{0}\n{1}"), Wet, FText::Format(HudStr(TEXT("hud.job")), Args));
 		}
 
 		FText PromptText() const
@@ -671,30 +671,30 @@ namespace
 				FFormatNamedArguments A;
 				A.Add(TEXT("level"), FText::AsNumber(P ? P->Level : 1));
 				A.Add(TEXT("age"), FText::AsNumber(P ? P->Age : 18));
-				return FText::Format(Str(TEXT("sheet.summary")), A);
+				return FText::Format(HudStr(TEXT("sheet.summary")), A);
 			}, 0.f);
 			Line([this]() {
 				const FWowProgress* P = Progress();
-				return FText::Format(INVTEXT("{0}: {1} / {2}"), Str(TEXT("sheet.xp")), FText::AsNumber(FMath::FloorToInt(P ? P->Xp : 0.f)),
+				return FText::Format(INVTEXT("{0}: {1} / {2}"), HudStr(TEXT("sheet.xp")), FText::AsNumber(FMath::FloorToInt(P ? P->Xp : 0.f)),
 					FText::AsNumber(FMath::RoundToInt(P ? P->XpNext : 0.f)));
 			});
 			Line([this]() {
 				FFormatNamedArguments A;
 				A.Add(TEXT("n"), FText::AsNumber(Progress() ? Progress()->FreePoints : 0));
-				return FText::Format(Str(TEXT("sheet.free_points")), A);
+				return FText::Format(HudStr(TEXT("sheet.free_points")), A);
 			});
 			Line([this]() {
 				const FWowProgress* P = Progress();
-				return P && P->Money >= 0 ? FText::Format(INVTEXT("{0}: {1}"), Str(TEXT("sheet.money")), FText::AsNumber(P->Money)) : FText::GetEmpty();
+				return P && P->Money >= 0 ? FText::Format(INVTEXT("{0}: {1}"), HudStr(TEXT("sheet.money")), FText::AsNumber(P->Money)) : FText::GetEmpty();
 			});
 			Line([this]() {
 				const FWowProgress* P = Progress();
 				FNumberFormattingOptions One;
 				One.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
-				return FText::Format(INVTEXT("{0}: {1} / {2} {3}"), Str(TEXT("sheet.load")), FText::AsNumber(P ? P->LoadKg : 0.f, &One),
-					FText::AsNumber(P ? P->CarryKg : 0.f, &One), Str(TEXT("unit.kg")));
+				return FText::Format(INVTEXT("{0}: {1} / {2} {3}"), HudStr(TEXT("sheet.load")), FText::AsNumber(P ? P->LoadKg : 0.f, &One),
+					FText::AsNumber(P ? P->CarryKg : 0.f, &One), HudStr(TEXT("unit.kg")));
 			});
-			Line([]() { return Str(TEXT("sheet.attributes")); }, 10.f);
+			Line([]() { return HudStr(TEXT("sheet.attributes")); }, 10.f);
 			for (int32 I = 0; I < static_cast<int32>(Wow::Attr::Count); ++I)
 			{
 				const FString Key = FString(TEXT("attr.")) + UTF8_TO_TCHAR(Wow::AttrKey(static_cast<Wow::Attr>(I)));
@@ -709,7 +709,7 @@ namespace
 							// The gamepad's choice is marked (the d-pad moves it, right spends).
 							const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
 							const FText Mark = FText::FromString(PC && PC->SheetPick() == I ? TEXT("\u25B8 ") : TEXT("   "));
-							return FText::Format(INVTEXT("{0}{1}  {2}"), Mark, Str(*Key), FText::AsNumber(FMath::RoundToInt(V)));
+							return FText::Format(INVTEXT("{0}{1}  {2}"), Mark, HudStr(*Key), FText::AsNumber(FMath::RoundToInt(V)));
 						})
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
@@ -730,7 +730,7 @@ namespace
 					]
 				];
 			}
-			Line([]() { return Str(TEXT("sheet.skills")); }, 10.f);
+			Line([]() { return HudStr(TEXT("sheet.skills")); }, 10.f);
 			for (int32 I = 0; I < static_cast<int32>(Wow::Skill::Count); ++I)
 			{
 				const FString Key = FString(TEXT("skill.")) + UTF8_TO_TCHAR(Wow::SkillKey(static_cast<Wow::Skill>(I)));
@@ -739,14 +739,14 @@ namespace
 					const float V = P && P->Skills.IsValidIndex(I) ? P->Skills[I] : 0.f;
 					FNumberFormattingOptions One;
 					One.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
-					return FText::Format(INVTEXT("{0}  {1}"), Str(*Key), FText::AsNumber(V, &One));
+					return FText::Format(INVTEXT("{0}  {1}"), HudStr(*Key), FText::AsNumber(V, &One));
 				});
 			}
 			Line([this]() {
 				const FWowProgress* P = Progress();
-				return FText::Format(INVTEXT("{0}  {1}%"), Str(TEXT("sheet.proficiency")), FText::AsNumber(FMath::RoundToInt(P ? P->Proficiency : 0.f)));
+				return FText::Format(INVTEXT("{0}  {1}%"), HudStr(TEXT("sheet.proficiency")), FText::AsNumber(FMath::RoundToInt(P ? P->Proficiency : 0.f)));
 			}, 10.f);
-			Line([]() { return Str(TEXT("create.prof_note")); });
+			Line([]() { return HudStr(TEXT("create.prof_note")); });
 			// A mission from a conversation: given up here (pressed twice).
 			Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 			[
@@ -766,12 +766,12 @@ namespace
 				[
 					SNew(STextBlock).Font(Font).Text_Lambda([this]() {
 						const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
-						return Str(PC && PC->IsAbandonArmed() ? TEXT("living.abandon_confirm") : TEXT("living.abandon"));
+						return HudStr(PC && PC->IsAbandonArmed() ? TEXT("living.abandon_confirm") : TEXT("living.abandon"));
 					})
 				]
 			];
-			Line([]() { return Str(TEXT("sheet.close_hint")); }, 10.f);
-			Line([]() { return Str(TEXT("sheet.pad_hint")); });
+			Line([]() { return HudStr(TEXT("sheet.close_hint")); }, 10.f);
+			Line([]() { return HudStr(TEXT("sheet.pad_hint")); });
 			return SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.7f))
@@ -803,7 +803,7 @@ namespace
 						Do(PC);
 					}
 					return FReply::Handled();
-				})[SNew(STextBlock).Font(Font).Text(Str(Key))];
+				})[SNew(STextBlock).Font(Font).Text(HudStr(Key))];
 			};
 			return SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -876,12 +876,12 @@ namespace
 									for (int32 I = 0; I < C.StepKinds.Num(); ++I)
 									{
 										const FText Line = C.StepLines.IsValidIndex(I) && !C.StepLines[I].IsEmpty() ? FText::FromString(C.StepLines[I]) : FText::GetEmpty();
-										Card.AppendLine(FText::Format(INVTEXT("{0}. {1}  {2}"), FText::AsNumber(I + 1), Str(*(TEXT("living.kind.") + C.StepKinds[I])), Line));
+										Card.AppendLine(FText::Format(INVTEXT("{0}. {1}  {2}"), FText::AsNumber(I + 1), HudStr(*(TEXT("living.kind.") + C.StepKinds[I])), Line));
 									}
 									FFormatNamedArguments A;
 									A.Add(TEXT("money"), FText::AsNumber(C.Money));
 									A.Add(TEXT("xp"), FText::AsNumber(C.Xp));
-									Card.AppendLine(FText::Format(Str(TEXT("living.reward")), A));
+									Card.AppendLine(FText::Format(HudStr(TEXT("living.reward")), A));
 									return Card.ToText();
 								})
 							]
@@ -902,7 +902,7 @@ namespace
 						[
 							SAssignNew(TalkInput, SEditableTextBox)
 							.Font(Font)
-							.HintText(Str(TEXT("living.say_hint")))
+							.HintText(HudStr(TEXT("living.say_hint")))
 							.ClearKeyboardFocusOnCommit(false)
 							.OnTextCommitted_Lambda([this](const FText& Said, ETextCommit::Type How) {
 								AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
@@ -927,7 +927,7 @@ namespace
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
 						[
 							SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
-								.AutoWrapText(true).Text(Str(TEXT("living.paid_note")))
+								.AutoWrapText(true).Text(HudStr(TEXT("living.paid_note")))
 						]
 					]
 				];
@@ -966,37 +966,37 @@ namespace
 			const FVector Way = Vel.SizeSquared2D() > 900.0 ? Vel : S->GetActorForwardVector();
 			const double Along = Wow::Wind::Along(WowConvert::DirToRules(Way.GetSafeNormal2D()), W) / FMath::Max(0.001, W.Length());
 			const TCHAR* WayKey = Along < -0.35 ? TEXT("hud.headwind") : (Along > 0.35 ? TEXT("hud.tailwind") : TEXT("hud.crosswind"));
-			FText Line = FText::Format(INVTEXT("{0} {1} {2}  \u00B7  {3}"), Str(TEXT("hud.wind")), FText::AsNumber(FMath::RoundToInt(Kmh)),
-				Str(TEXT("unit.kmh")), Str(WayKey));
+			FText Line = FText::Format(INVTEXT("{0} {1} {2}  \u00B7  {3}"), HudStr(TEXT("hud.wind")), FText::AsNumber(FMath::RoundToInt(Kmh)),
+				HudStr(TEXT("unit.kmh")), HudStr(WayKey));
 			// Carrying too much: slower (PROJECT_NOTES.md section 4: -35%), in every mode.
 			if (const UWowVitalsComponent* V = S->GetVitals(); V && V->GetProgress().bOverloaded)
 			{
-				Line = FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("hud.overloaded")));
+				Line = FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(TEXT("hud.overloaded")));
 			}
 			const Wow::Weather::Sky Sky = G->SkyNow(B);
 			if (Sky.Dust >= 0.6)
 			{
-				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.storm")));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(TEXT("weather.storm")));
 			}
 			// A storm on its way is told first (in dust too).
 			if (Sky.Next == Wow::Weather::Kind::Storm && Sky.Now != Wow::Weather::Kind::Storm && Sky.NextIn <= 300.0)
 			{
 				FFormatNamedArguments Args;
 				Args.Add(TEXT("n"), FText::AsNumber(FMath::Max(1, FMath::CeilToInt(Sky.NextIn / 60.0))));
-				return FText::Format(INVTEXT("{0}\n{1}"), Line, FText::Format(Str(TEXT("weather.storm_coming")), Args));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, FText::Format(HudStr(TEXT("weather.storm_coming")), Args));
 			}
 			if (Sky.Dust >= 0.05)
 			{
-				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.dusty")));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(TEXT("weather.dusty")));
 			}
 			if (Sky.Rain >= 0.3)
 			{
-				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.rain")));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(TEXT("weather.rain")));
 			}
 			// After the rain, while the ground dries.
 			if (Sky.Wet >= 0.3)
 			{
-				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.wet")));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, HudStr(TEXT("weather.wet")));
 			}
 			return Line;
 		}
@@ -1017,17 +1017,17 @@ namespace
 				const int32 Failed = static_cast<int32>(Wow::Story::State::Failed);
 				if (G->StoryState == Won || G->StoryState == Failed)
 				{
-					return Str(G->StoryState == Won ? TEXT("story.won") : TEXT("story.failed"));
+					return HudStr(G->StoryState == Won ? TEXT("story.won") : TEXT("story.failed"));
 				}
 				if (G->StoryObjective.IsNone())
 				{
 					return FText::GetEmpty();
 				}
-				const FText Obj = Str(*G->StoryObjective.ToString());
+				const FText Obj = HudStr(*G->StoryObjective.ToString());
 				if (G->StoryHoldLeft > 0.f)
 				{
 					Args.Add(TEXT("n"), FText::AsNumber(FMath::CeilToInt(G->StoryHoldLeft)));
-					return FText::Format(INVTEXT("{0}  ({1})"), Obj, FText::Format(Str(TEXT("story.seconds_left")), Args));
+					return FText::Format(INVTEXT("{0}  ({1})"), Obj, FText::Format(HudStr(TEXT("story.seconds_left")), Args));
 				}
 				return Obj;
 			}
@@ -1039,11 +1039,11 @@ namespace
 				Args.Add(TEXT("key"), EKeys::SpaceBar.GetDisplayName());
 				if (P == Wow::Drop::Phase::Plane)
 				{
-					return FText::Format(Str(TEXT("range.plane_jump")), Args);
+					return FText::Format(HudStr(TEXT("range.plane_jump")), Args);
 				}
 				if (P == Wow::Drop::Phase::FreeFall && Move && Move->HeightOverGround() <= Wow::Drop::ChuteEarliest)
 				{
-					return FText::Format(Str(TEXT("range.chute_open")), Args);
+					return FText::Format(HudStr(TEXT("range.chute_open")), Args);
 				}
 			}
 			if (G->HardpointRadius > 0.f)
@@ -1054,16 +1054,16 @@ namespace
 				const TCHAR* Key = H == 2 ? TEXT("match.hp_contested")
 					: (H < 0 ? TEXT("match.hp_nobody") : (Me && Me->Team == H ? TEXT("match.hp_ours") : TEXT("match.hp_theirs")));
 				Args.Add(TEXT("t"), Clock(G->HardpointClock));
-				return FText::Format(Str(Key), Args);
+				return FText::Format(HudStr(Key), Args);
 			}
 			if (G->ZoneRadius > 0.f)
 			{
 				if (G->ZoneState == 0)
 				{
 					Args.Add(TEXT("s"), FText::AsNumber(FMath::CeilToInt(G->ZoneClock)));
-					return FText::Format(Str(TEXT("match.zone_wait")), Args);
+					return FText::Format(HudStr(TEXT("match.zone_wait")), Args);
 				}
-				return G->ZoneState == 1 ? Str(TEXT("match.zone_closing")) : FText::GetEmpty();
+				return G->ZoneState == 1 ? HudStr(TEXT("match.zone_closing")) : FText::GetEmpty();
 			}
 			return FText::GetEmpty();
 		}

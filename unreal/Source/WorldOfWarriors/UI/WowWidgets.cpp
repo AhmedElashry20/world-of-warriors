@@ -133,7 +133,7 @@ FReply SWowItem::OnTouchEnded(const FGeometry& Geo, const FPointerEvent& Event)
 	return OnMouseButtonUp(Geo, Event);
 }
 
-FReply SWowItem::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
+FReply SWowItem::OnKeyDown(const FGeometry& Geo, const FKeyEvent& Event)
 {
 	if (FSlateApplication::Get().GetNavigationActionFromKey(Event) == EUINavigationAction::Accept && IsActive())
 	{
@@ -144,7 +144,7 @@ FReply SWowItem::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 		}
 		return FReply::Handled();
 	}
-	return FReply::Unhandled();
+	return SLeafWidget::OnKeyDown(Geo, Event);  // the arrows
 }
 
 FReply SWowItem::OnFocusReceived(const FGeometry&, const FFocusEvent& Event)
@@ -900,7 +900,7 @@ int32 SWowPrompts::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlate
 		WowKey::Paint(Pen, Key, Pen.Side(X, Mid - High * 0.5f, W), High);
 		Labels[I].Set(All[I].Does);
 		Pen.Text(Labels[I], Pen.Side(X + W + 10.f, Mid), Colour::Sand, {Pen.Lead(), 0.5f});
-		X += W + 10.f + Labels[I].Measure(Geo.Scale).X + 34.f;
+		X += All[I].Does.IsEmpty() ? W + 8.f : W + 10.f + Labels[I].Measure(Geo.Scale).X + 34.f;  // (two keys, one meaning)
 	}
 	return Layer + 3;
 }

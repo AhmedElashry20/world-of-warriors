@@ -204,7 +204,6 @@ const FSlateBrush* Frame(float Radius, float Thickness, const FLinearColor& Colo
 	if (!B)
 	{
 		B = MakeShared<FSlateRoundedBoxBrush>(FLinearColor::Transparent, Radius, Whole, Thickness);
-		B->OutlineSettings.bUseBrushTransparency = true;
 	}
 	return B.Get();
 }
@@ -283,6 +282,17 @@ void FWowPen::Box(FVector2f At, FVector2f Extent, const FLinearColor& C, const F
 {
 	if (Extent.X > 0.f && Extent.Y > 0.f && C.A * Alpha > 0.002f)
 	{
+		if (Brush && Brush->DrawAs == ESlateBrushDrawType::RoundedBox && Brush->OutlineSettings.Width > 0.f)
+		{
+			// Only an outline (WowUi::Frame): the tint is a round box's inside to the engine, its line has a
+			// colour of its own.
+			FSlateBrush Line = *Brush;
+			FLinearColor Ink = Line.OutlineSettings.Color.GetSpecifiedColor() * C;
+			Ink.A *= Alpha;
+			Line.OutlineSettings.Color = Ink;
+			FSlateDrawElement::MakeBox(Out, Layer + Up, Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(At)), &Line, ESlateDrawEffect::None, FLinearColor(Ink.R, Ink.G, Ink.B, 0.f));
+			return;
+		}
 		FSlateDrawElement::MakeBox(Out, Layer + Up, Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(At)), Brush ? Brush : WowUi::Flat(), ESlateDrawEffect::None,
 			WowUi::Fade(C, Alpha));
 	}

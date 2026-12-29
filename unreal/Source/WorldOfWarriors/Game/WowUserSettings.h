@@ -165,8 +165,6 @@ public:
 	virtual void SetToDefaults() override;
 	virtual void ApplyNonResolutionSettings() override;
 
-	// The graphics levels that are offered: 0 low .. 3 ultra; -1 when the parts differ.
-	int32 PresetNow() const { return GetOverallScalabilityLevel(); }
 
 	static FLinearColor CrosshairTint(int32 Index);
 	static constexpr int32 CrosshairTints = 6;
