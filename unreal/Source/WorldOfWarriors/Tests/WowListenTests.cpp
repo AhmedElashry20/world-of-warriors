@@ -193,6 +193,7 @@ private:
 	void Record(UWorld* World)
 	{
 		bRecording = true;
+		RecordFrom = FPlatformTime::Seconds();
 		UAudioMixerBlueprintLibrary::StartRecordingOutput(World, static_cast<float>(For) + 40.f);
 	}
 	void PutAway(UWorld* World, const FString& Name)
@@ -240,11 +241,31 @@ private:
 		Sounds->Volley(bOwn ? Me.Get() : nullptr, From, {To}, Gun, bCan);
 	}
 
-	// `Metres` off, round by `Turn` (radians) from where the ear looks.
-	FVector Off(double Metres, double Turn) const
+	// `Metres` off, round by `Turn` (radians) from where the ear looks; `bClear`: in sight of it, as near to that
+	// side as the houses leave it (else where a shot of theirs has to go round them).
+	FVector Off(double Metres, double Turn, bool bClear = false) const
 	{
-		const FVector Way = Ear->GetActorRotation().Vector().RotateAngleAxis(FMath::RadiansToDegrees(Turn), FVector::UpVector);
-		return Ear->GetActorLocation() + Way * Metres * 100.0;
+		const FVector Eye = Ear->GetActorLocation();
+		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+		for (int32 I = 0; bClear && I < 72; ++I)
+		{
+			const FVector To = Off(Metres, Turn + FMath::DegreesToRadians((I % 2 ? 2.5 : -2.5) * I));
+			FHitResult Hit;
+			if (!Ear->GetWorld()->LineTraceSingleByObjectType(Hit, Eye, To, Statics))
+			{
+				return To;
+			}
+		}
+		return Eye + Ear->GetActorRotation().Vector().RotateAngleAxis(FMath::RadiansToDegrees(Turn), FVector::UpVector) * Metres * 100.0;
+	}
+
+	// One whose bullet goes by the ear, a metre and a half beside it.
+	void PassBy(double Metres)
+	{
+		const FVector From = Off(Metres, 0.25, true);
+		const FVector Eye = Ear->GetActorLocation();
+		const FVector Way = (Eye - From).GetSafeNormal();
+		Shoot(TEXT("rifle"), false, From, Eye + Way * 3000.0 + FVector::CrossProduct(Way, FVector::UpVector) * 150.0 * (1.0 + 3000.0 / FMath::Max(1.0, FVector::Dist(From, Eye))));
 	}
 
 	bool DuringStop(UWorld* World, double T)
@@ -282,6 +303,8 @@ private:
 			{
 				return false;
 			}
+			// (The whole game without drawing, its sounds mixed in the same thread: no more than this is the mixing.)
+			const double Took = (FPlatformTime::Seconds() - RecordFrom) / For * 100.0;
 			PutAway(World, S.Name);
 			Done = 2;
 			const Wow::Vec3 At = Here();
@@ -291,8 +314,8 @@ private:
 			{
 				What += FString::Printf(TEXT(" %s x%d %.0f,"), *H.Key, H.Value.Key, H.Value.Value);
 			}
-			Test->AddInfo(FString::Printf(TEXT("LISTEN %s %s at (%.0f, %.0f) %.1fh wind %.0f rain %.1f, %s: %d voices at most, %d playing:%s"), *Level, *S.Name, At.X,
-				At.Z, S.Air.Hour, S.Air.Wind, S.Air.Rain, UTF8_TO_TCHAR(Wow::Acoustics::PlaceName(Sounds->Place())), Most, MostPlaying, *What));
+			Test->AddInfo(FString::Printf(TEXT("LISTEN %s %s at (%.0f, %.0f) %.1fh wind %.0f rain %.1f, %s: %d voices at most, %d playing, %.0f %% of a core:%s"), *Level, *S.Name,
+				At.X, At.Z, S.Air.Hour, S.Air.Wind, S.Air.Rain, UTF8_TO_TCHAR(Wow::Acoustics::PlaceName(Sounds->Place())), Most, MostPlaying, Took, *What));
 			Test->TestTrue(FString::Printf(TEXT("%s: something is heard at the %s"), *Level, *S.Name), Heard.Num() >= 2);
 			Test->TestTrue(FString::Printf(TEXT("%s: the %s keeps within its voices"), *Level, *S.Name), Most <= Wow::Ambience::MaxVoices);
 			// (What sounds has a recording and a component: the rules' voices are really playing.)
@@ -438,11 +461,11 @@ private:
 			switch (Done)
 			{
 			case 2: Shoot(TEXT("rifle"), true, Off(0.8, 0.0), Off(120.0, 0.0)); break;
-			case 3: Shoot(TEXT("rifle"), false, Off(40.0, 0.9), Off(60.0, 2.4)); break;
+			case 3: Shoot(TEXT("rifle"), false, Off(40.0, 0.9, true), Off(60.0, 2.4)); break;
 			case 4: Shoot(TEXT("sniper"), false, Off(150.0, -0.9), Off(170.0, 2.2)); break;
-			case 5: Shoot(TEXT("rifle"), false, Off(60.0, 0.25), Off(90.0, 3.4)); break;
+			case 5: PassBy(60.0); break;
 			case 6: Shoot(TEXT("rifle"), true, Off(0.8, 0.0), Off(120.0, 0.0), true); break;
-			default: Sounds->Burst(Wow::Throwables::Frag, Off(30.0, 0.5)); break;
+			default: Sounds->Burst(Wow::Throwables::Frag, Off(30.0, 0.5, true)); break;
 			}
 			++Done;
 		}
@@ -496,7 +519,7 @@ private:
 			}
 			if (Boomed < 2 && T > 5.0 + 3.0 * Boomed)
 			{
-				Sounds->Burst(Wow::Throwables::Frag, Off(Boomed ? 45.0 : 12.0, 1.0));
+				Sounds->Burst(Wow::Throwables::Frag, Off(Boomed ? 45.0 : 12.0, 1.0, true));
 				++Boomed;
 			}
 			if (T > Long + 4.0)
@@ -559,6 +582,7 @@ private:
 	int32 Done = 0;
 	double Since = 0.0;
 	double Written = 0.0;
+	double RecordFrom = 0.0;
 	bool bRecording = false;
 	FString Folder, Level;
 	TWeakObjectPtr<ACameraActor> Ear;

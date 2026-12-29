@@ -328,6 +328,7 @@ def far(x, metres, r, loop=False):
 def k_weight(x, sr=SR):
     """BS.1770's weighting, its two filters as they are at any sample rate."""
     n = len(x) + sr // 5
+    n = min(m << k for m in (1, 3, 5, 9, 15) for k in range(1, 40) if m << k >= n)   # (a length the transform is quick with)
     f = np.fft.rfftfreq(n, 1.0 / sr)
     z1 = np.exp(-2j * np.pi * f / sr)
     k = np.tan(np.pi * 1681.974450955533 / sr)

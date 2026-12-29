@@ -60,6 +60,12 @@ const std::vector<Place> NoPlaces;
 
 } // namespace
 
+double BareWind(double Strength)
+{
+	const double S = std::isfinite(Strength) ? std::min(std::max(Strength, 0.0), 1.0) : 0.0;
+	return -20.0 * (1.0 - S) * (1.0 - 0.35 * S);
+}
+
 double StormComing(bool bWorse, double NextIn)
 {
 	return bWorse && std::isfinite(NextIn) ? Unit(1.0 - NextIn / StormAhead) : 0.0;

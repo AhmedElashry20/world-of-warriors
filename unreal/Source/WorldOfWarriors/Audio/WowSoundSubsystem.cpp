@@ -32,7 +32,7 @@ namespace
 	const FName RoofTag(TEXT("Roof"));
 
 	constexpr double OwnShotDb = -1.0;
-	constexpr double OwnBodyDb = -4.0;       // under it, as the test bed has them
+	constexpr double OwnBodyDb = -10.0;      // the thump under it: felt, and the crack heard over it
 	constexpr double TailEvery = 0.09;       // seconds: a burst's tails run into one another
 	constexpr double EchoEvery = 0.16;
 	constexpr double EchoReach = 160.0;      // metres: of a shot farther off only the tail comes back
@@ -94,18 +94,22 @@ void UWowSoundSubsystem::SetUpMix()
 	FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr;
 	if (Devices && World->GetAudioDeviceRaw())
 	{
+		// The engine takes some decibels off every sound to leave room (6 on this machine, 3 on another, none on a
+		// third); the limiter at the end keeps that room here, the same on all.
+		World->GetAudioDeviceRaw()->SetPlatformAudioHeadroom(1.f);
 		// A fight's loudest and its next to loudest brought nearer to each other (data/audio/mix.json "weapons").
 		Press = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
 		FSubmixEffectDynamicsProcessorSettings P;
 		P.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor;
 		P.LinkMode = ESubmixEffectDynamicsChannelLinkMode::Peak;
-		P.ThresholdDb = -14.f;
-		P.Ratio = 3.f;
+		P.ThresholdDb = -13.f;
+		P.Ratio = 2.5f;
 		P.KneeBandwidthDb = 6.f;
-		P.LookAheadMsec = 2.f;
-		P.AttackTimeMsec = 1.f;
-		P.ReleaseTimeMsec = 180.f;
-		P.OutputGainDb = 2.f;
+		// (Late on purpose: the crack that begins a shot goes through whole, what follows it is pressed.)
+		P.LookAheadMsec = 0.f;
+		P.AttackTimeMsec = 6.f;
+		P.ReleaseTimeMsec = 160.f;
+		P.OutputGainDb = 3.f;
 		Press->SetSettings(P);
 		Fight = NewObject<USoundSubmix>(this, TEXT("WowFightMix"));
 		Fight->SubmixEffectChain.Add(Press);
@@ -299,11 +303,19 @@ void UWowSoundSubsystem::StepWind(float DeltaTime)
 	const APlayerController* PC = World->GetFirstPlayerController();
 	const AWowCharacter* Me = PC ? Cast<AWowCharacter>(PC->GetPawn()) : nullptr;
 	const Wow::Balance& B = Me ? Me->Rules() : Defaults;
-	const double Strength = Wow::Wind::Strength(AWowGameState::WindIn(World, B), B);
+	double Strength = Wow::Wind::Strength(AWowGameState::WindIn(World, B), B);
+	double Dust = AWowGameState::SkyIn(World, B).Dust;
+	double Under = 0.0;
 	const UWowAmbienceSubsystem* City = World->GetSubsystem<UWowAmbienceSubsystem>();
-	const double Storm = City && City->IsLoaded() ? City->Air().Coming : 0.0;
-	const double Db = Wow::Sound::WindDb(Enclosure, FMath::Min(1.0, Strength + 0.6 * Storm), AWowGameState::SkyIn(World, B).Dust)
-		+ 0.6 * CityDuck.Db();
+	if (City && City->IsLoaded())
+	{
+		// (What moves in the wind there sounds for itself: the city's own air, with a storm on its way in it.)
+		const Wow::Ambience::Air& Air = City->Air();
+		Strength = FMath::Min(1.0, Wow::Wind::Strength({Wow::Ambience::WindFelt(Air.Wind, Air.Coming), 0.0}, B));
+		Dust = Air.Dust;
+		Under = Wow::Ambience::BareWind(FMath::Max(Strength, Dust));
+	}
+	const double Db = Wow::Sound::WindDb(Enclosure, Strength, Dust) + Under + 0.6 * CityDuck.Db();
 	WindLoop->SetVolumeMultiplier(Linear(Db));
 }
 
@@ -421,7 +433,9 @@ void UWowSoundSubsystem::Answer(const FString& ShotKey, Wow::Acoustics::Weight W
 	EchoAt = Clock;
 	for (const Echo& E : Echoes(WowConvert::ToRules(Ear), WowConvert::ToRules(From), Walls, 2))
 	{
-		Play(ShotKey, EWay::Echo, WowConvert::ToUnreal(E.At), ShotDb + E.Db, Pitch * 0.98f, Late + E.Delay, 3200.0);
+		// (From before the wall, not from in it.)
+		const FVector Wall = WowConvert::ToUnreal(E.At);
+		Play(ShotKey, EWay::Echo, Wall + (Ear - Wall).GetSafeNormal() * 80.0, ShotDb + E.Db, Pitch * 0.98f, Late + E.Delay, 3200.0);
 	}
 }
 

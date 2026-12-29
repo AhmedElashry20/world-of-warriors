@@ -274,6 +274,8 @@ TEST(ambience_weather_and_storm)
 	Near(StormComing(true, 90.0), 0.0, "a storm a minute and a half off is not felt yet", 1e-12);
 	Near(StormComing(true, 0.0), 1.0, "it is here", 1e-12);
 	Near(StormComing(false, 5.0), 0.0, "clearing weather brings no wind", 1e-12);
+	Near(BareWind(1.0), 0.0, "a gale is all of it", 1e-12);
+	Check(BareWind(0.2) < -12.0 && BareWind(0.2) > -20.0 && BareWind(0.7) > -7.0, "a light air leaves the street to itself");
 	Check(WindFelt(4.0, 0.7) > 7.0 && WindFelt(4.0, 0.7) < 10.0, "the wind gets up before a storm");
 	Near(WindFelt(14.0, 1.0), 14.0, "a strong wind is not made weaker by it", 1e-12);
 	Scene S;

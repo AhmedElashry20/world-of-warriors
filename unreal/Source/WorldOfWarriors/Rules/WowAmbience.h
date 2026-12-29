@@ -108,6 +108,9 @@ struct Voice
 	double Distance = 0.0;
 };
 
+// The bare wind's loop under all this (dB, 0 or less; `Strength` 0 .. 1, Wow::Wind::Strength): where palms, cloth
+// and sand sound for themselves, a light air is hardly heard by itself, and a gale is all of it.
+double BareWind(double Strength);
 // How much of a storm is felt before it is here: `NextIn` seconds to a change of weather, for the worse.
 double StormComing(bool bWorse, double NextIn);
 // The wind as it is heard with a storm coming (m/s).

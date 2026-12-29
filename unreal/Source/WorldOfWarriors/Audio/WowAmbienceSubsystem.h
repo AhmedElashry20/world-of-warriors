@@ -66,6 +66,9 @@ private:
 		bool bLoop = false;
 		bool bFlat = false;
 		double Distance = 0.0;
+		float Shut = 0.f;            // how much stands between it and the ear, 0 .. 1
+		float ShutTo = 0.f;
+		double LookLeft = 0.0;
 	};
 	struct FMoving
 	{
@@ -73,12 +76,16 @@ private:
 		float Gain = 0.f;
 		float Db = 0.f;
 		double Unseen = 0.0;
-		FVector At = FVector::ZeroVector;
+		float Shut = 0.f;
+		float ShutTo = 0.f;
+		double LookLeft = 0.0;
 	};
+	// Whether a house stands between: what sounds at a shop's front or in its doorway is not behind it.
+	float Walled(const FVector& Ear, const FVector& At) const;
 	bool Start(FPlaying& P, USoundBase* Sound, const FVector& At, float Pitch);
 	int32 Take();
 	void Give(int32 Slot);
-	void Hold(int32 Slot, float Db, float Gain, double Metres, bool bFlat) const;
+	void Hold(int32 Slot, float Db, float Gain, double Metres, bool bFlat, float Shut) const;
 	void SeeAir(float DeltaTime);
 
 	Wow::Ambience::Scene Scene;

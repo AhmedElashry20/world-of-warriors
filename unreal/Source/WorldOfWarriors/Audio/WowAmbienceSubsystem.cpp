@@ -25,6 +25,11 @@ namespace
 	constexpr double MoverForgotten = 0.33;
 	constexpr double MoverReach = 90.0;    // metres
 	constexpr double MoverNear = 6.0;
+	constexpr double LookThrough = 0.35;   // seconds between two looks for a wall between
+	constexpr double LookFor = 90.0;       // metres: what is farther is dulled by the way alone
+	constexpr double Doorway = 3.0;        // metres round a sound that are its own place
+	constexpr double BehindDb = -5.5;      // a street's worth of houses between: round the corner it still comes
+	constexpr double BehindTop = 1900.0;   // Hz
 
 	bool ReadJson(const FString& Name, Wow::Json::Value& Out)
 	{
@@ -125,17 +130,13 @@ int32 UWowAmbienceSubsystem::Take()
 	C->bIsUISound = false;
 	C->bOverrideAttenuation = true;
 	FSoundAttenuationSettings A;
-	// The rules know the distance; the engine is asked for the side it comes from and what stands between.
+	// The rules know the distance, Walled() what stands between; the engine is asked for the side it comes from.
 	A.bAttenuate = false;
 	A.bSpatialize = true;
 	A.bAttenuateWithLPF = false;
 	A.NonSpatializedRadiusStart = 260.f;
 	A.NonSpatializedRadiusEnd = 60.f;
-	A.bEnableOcclusion = true;
-	A.OcclusionTraceChannel = ECC_Visibility;
-	A.OcclusionLowPassFilterFrequency = 1500.f;
-	A.OcclusionVolumeAttenuation = 0.6f;
-	A.OcclusionInterpolationTime = 0.5f;
+	A.bEnableOcclusion = false;
 	C->AttenuationOverrides = A;
 	C->SetLowPassFilterEnabled(true);
 	C->RegisterComponentWithWorld(World);
@@ -156,15 +157,28 @@ void UWowAmbienceSubsystem::Give(int32 Slot)
 	}
 }
 
-void UWowAmbienceSubsystem::Hold(int32 Slot, float Db, float Gain, double Metres, bool bFlat) const
+float UWowAmbienceSubsystem::Walled(const FVector& Ear, const FVector& At) const
+{
+	const double Way = FVector::Dist(Ear, At);
+	if (Way > LookFor * 100.0 || Way < 100.0)
+	{
+		return 0.f;
+	}
+	const FVector End = At + (Ear - At) / Way * FMath::Min(Doorway * 100.0, Way * 0.5);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(WowWalled), false);
+	return GetWorld()->LineTraceTestByObjectType(Ear, End, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params) ? 1.f : 0.f;
+}
+
+void UWowAmbienceSubsystem::Hold(int32 Slot, float Db, float Gain, double Metres, bool bFlat, float Shut) const
 {
 	UAudioComponent* C = Pool.IsValidIndex(Slot) ? Pool[Slot] : nullptr;
 	if (!C)
 	{
 		return;
 	}
-	C->SetVolumeMultiplier(FMath::Max(0.0001f, Gain * static_cast<float>(FMath::Pow(10.0, (Db + CityDb) / 20.0))));
-	C->SetLowPassFilterFrequency(TopLeft(Metres, Now.Enclosure, bFlat));
+	C->SetVolumeMultiplier(FMath::Max(0.0001f, Gain * static_cast<float>(FMath::Pow(10.0, (Db + CityDb + BehindDb * Shut) / 20.0))));
+	const double Top = TopLeft(Metres, Now.Enclosure, bFlat);
+	C->SetLowPassFilterFrequency(static_cast<float>(Top * FMath::Pow(FMath::Min(1.0, BehindTop / Top), static_cast<double>(Shut))));
 }
 
 bool UWowAmbienceSubsystem::Start(FPlaying& P, USoundBase* Sound, const FVector& At, float Pitch)
@@ -177,10 +191,9 @@ bool UWowAmbienceSubsystem::Start(FPlaying& P, USoundBase* Sound, const FVector&
 	}
 	C->SetSound(Sound);
 	C->bAllowSpatialization = !P.bFlat;
-	C->AttenuationOverrides.bEnableOcclusion = !P.bFlat && P.Distance < 90.0;
 	C->SetWorldLocation(At);
 	C->SetPitchMultiplier(Pitch);
-	Hold(P.Slot, P.Db, P.Gain, P.Distance, P.bFlat);
+	Hold(P.Slot, P.Db, P.Gain, P.Distance, P.bFlat, P.Shut);
 	// (A loop from anywhere in it: two of a kind are never in step.)
 	const float Long = Sound->GetDuration();
 	C->Play(P.bLoop && Long > 1.f && Long < 1000.f ? FMath::FRandRange(0.f, Long * 0.9f) : 0.f);
@@ -236,21 +249,28 @@ void UWowAmbienceSubsystem::Mover(int32 Id, FName Sound, FVector Where, float Vo
 		FPlaying P;
 		P.bLoop = true;
 		P.Distance = Metres;
+		P.Shut = Walled(PC->PlayerCameraManager->GetCameraLocation(), Where);
 		if (!Start(P, S, Where, Pitch))
 		{
 			return;
 		}
 		M = &Moving.Add(Id);
 		M->Slot = P.Slot;
+		M->Shut = M->ShutTo = P.Shut;
+		M->LookLeft = LookThrough;
 	}
-	M->At = Where;
+	if (M->LookLeft <= 0.0)
+	{
+		M->LookLeft = LookThrough;
+		M->ShutTo = Walled(PC->PlayerCameraManager->GetCameraLocation(), Where);
+	}
 	M->Unseen = 0.0;
 	M->Db = VolumeDb + static_cast<float>(Wow::Ambience::FallOff(Metres, MoverNear, MoverReach));
 	if (Pool.IsValidIndex(M->Slot) && Pool[M->Slot])
 	{
 		Pool[M->Slot]->SetWorldLocation(Where);
 		Pool[M->Slot]->SetPitchMultiplier(Pitch);
-		Hold(M->Slot, M->Db, M->Gain, Metres, false);
+		Hold(M->Slot, M->Db, M->Gain, Metres, false, M->Shut);
 	}
 }
 
@@ -267,6 +287,8 @@ void UWowAmbienceSubsystem::Tick(float DeltaTime)
 	{
 		FMoving& M = It->Value;
 		M.Unseen += DeltaTime;
+		M.LookLeft -= DeltaTime;
+		M.Shut = FMath::FInterpConstantTo(M.Shut, M.ShutTo, DeltaTime, 2.5f);
 		M.Gain = FMath::Clamp(M.Gain + (M.Unseen > MoverForgotten ? -3.f : 2.f) * DeltaTime, 0.f, 1.f);
 		if (M.Unseen > MoverForgotten && M.Gain <= 0.f)
 		{
@@ -300,6 +322,8 @@ void UWowAmbienceSubsystem::Tick(float DeltaTime)
 			New.Db = static_cast<float>(V.Db);
 			New.Distance = V.Distance;
 			New.Gain = V.bLoop ? 0.f : 1.f;
+			New.Shut = New.ShutTo = V.bFlat ? 0.f : Walled(Ear, At);
+			New.LookLeft = LookThrough * FMath::FRandRange(0.5, 1.5);
 			if (!Sound)
 			{
 				if (!Missing.Contains(Key))
@@ -321,6 +345,13 @@ void UWowAmbienceSubsystem::Tick(float DeltaTime)
 		if (Pool.IsValidIndex(P->Slot) && Pool[P->Slot] && !P->bFlat)
 		{
 			Pool[P->Slot]->SetWorldLocation(At);
+			P->LookLeft -= DeltaTime;
+			if (P->LookLeft <= 0.0)
+			{
+				P->LookLeft = LookThrough;
+				P->ShutTo = Walled(Ear, At);
+			}
+			P->Shut = FMath::FInterpConstantTo(P->Shut, P->ShutTo, DeltaTime, 2.5f);
 		}
 	}
 	for (int32 I = Playing.Num() - 1; I >= 0; --I)
@@ -334,7 +365,7 @@ void UWowAmbienceSubsystem::Tick(float DeltaTime)
 			Playing.RemoveAtSwap(I);
 			continue;
 		}
-		Hold(P.Slot, P.Db, P.Gain, P.Distance, P.bFlat);
+		Hold(P.Slot, P.Db, P.Gain, P.Distance, P.bFlat, P.Shut);
 	}
 }
 
