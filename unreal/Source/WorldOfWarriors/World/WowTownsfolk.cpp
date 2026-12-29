@@ -7,20 +7,16 @@
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationPath.h"
+#include "Misc/PackageName.h"
 #include "NavigationSystem.h"
 #include "Player/WowCharacter.h"
+#include "World/WowCrowd.h"
 
-// ---- A spot and a view -----------------------------------------------------------------------
+// ---- A spot ------------------------------------------------------------------------------
 
 AWowTownSpot::AWowTownSpot()
 {
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
-}
-
-AWowTownspersonView::AWowTownspersonView()
-{
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
-	// (Not replicated: the town's actor sends them all; each machine draws its own.)
 }
 
 // ---- The town ----------------------------------------------------------------------------------
@@ -32,19 +28,36 @@ AWowTownsfolk::AWowTownsfolk()
 	bAlwaysRelevant = true;
 	SetNetUpdateFrequency(10.f);  // (it changes ten times a second)
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	Crowd = CreateDefaultSubobject<UWowCrowd>(TEXT("Crowd"));
 }
 
-void AWowTownsfolk::EndPlay(const EEndPlayReason::Type Reason)
+// What each of them is there for: those with a place of their own first, then the passers-by. One in
+// twenty-five of these carries bread through the street.
+std::vector<Wow::People::Work> AWowTownsfolk::Works() const
 {
-	for (AWowTownspersonView* V : Views)
+	std::vector<Wow::People::Work> Out;
+	for (int32 I = 0; I < Count; ++I)
 	{
-		if (V)
-		{
-			V->Destroy();
-		}
+		Out.push_back(Posts.IsValidIndex(I) ? static_cast<Wow::People::Work>(FMath::Min<uint8>(Posts[I].Work, static_cast<uint8>(Wow::People::Work::Baker)))
+			: I % 25 == 12 ? Wow::People::Work::Baker : Wow::People::Work::Passing);
 	}
-	Views.Reset();
-	Super::EndPlay(Reason);
+	return Out;
+}
+
+// (The same on every machine: the map's name, not this machine's.)
+uint64 AWowTownsfolk::Seed() const
+{
+	return Wow::Math::HashString(TCHAR_TO_UTF8(*City.ToLower())) + 17u;
+}
+
+int32 AWowTownsfolk::Outside() const
+{
+	int32 N = 0;
+	for (const FWowTownsperson& P : Update.People)
+	{
+		N += P.Doing != static_cast<uint8>(Wow::Town::Doing::Inside);
+	}
+	return N;
 }
 
 void AWowTownsfolk::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -56,28 +69,50 @@ void AWowTownsfolk::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void AWowTownsfolk::BeginPlay()
 {
 	Super::BeginPlay();
+	if (City.IsEmpty())
+	{
+		City = FPackageName::GetShortName(UWorld::RemovePIEPrefix(GetOutermost()->GetName()));
+	}
 	if (HasAuthority())
 	{
-		std::vector<Wow::Vec3> Streets;
-		std::vector<Wow::Town::Spot> Stalls;
-		std::vector<Wow::Town::Spot> Benches;
+		const auto Spots = [](const TArray<FTransform>& From) {
+			std::vector<Wow::Town::Spot> Out;
+			for (const FTransform& T : From)
+			{
+				Out.push_back({WowConvert::ToRules(T.GetLocation()), WowConvert::YawToRules(T.Rotator().Yaw)});
+			}
+			return Out;
+		};
+		std::vector<Wow::Vec3> Ways;
+		for (const FVector& S : Streets)
+		{
+			Ways.push_back(WowConvert::ToRules(S));
+		}
+		std::vector<Wow::Town::Spot> Shops = Spots(Stalls), Seats = Spots(Benches);
 		for (TActorIterator<AWowTownSpot> It(GetWorld()); It; ++It)
 		{
 			const Wow::Town::Spot S{WowConvert::ToRules(It->GetActorLocation()), WowConvert::YawToRules(It->GetActorRotation().Yaw)};
 			switch (It->Kind)
 			{
 			case EWowTownSpot::Stall:
-				Stalls.push_back(S);
+				Shops.push_back(S);
 				break;
 			case EWowTownSpot::Bench:
-				Benches.push_back(S);
+				Seats.push_back(S);
 				break;
 			default:
-				Streets.push_back(S.At);
+				Ways.push_back(S.At);
 				break;
 			}
 		}
-		Town = MakeUnique<Wow::Town::Townsfolk>(Streets, Stalls, Benches, Count, Wow::Math::HashString(TCHAR_TO_UTF8(*GetName())));
+		Town = MakeUnique<Wow::Town::Townsfolk>(Ways, Shops, Seats, Count, Seed());
+		std::vector<Wow::Town::Post> Own;
+		for (const FWowTownPost& P : Posts)
+		{
+			Own.push_back({{WowConvert::ToRules(P.At.GetLocation()), WowConvert::YawToRules(P.At.Rotator().Yaw)}, static_cast<Wow::Town::Doing>(FMath::Min<uint8>(P.Doing, static_cast<uint8>(Wow::Town::Doing::Chat)))});
+		}
+		Town->SetPosts(Own);
+		Town->SetShelters(Spots(Doors));
 		// Their ways on the level's navigation (straight where it has none).
 		TWeakObjectPtr<AWowTownsfolk> Weak(this);
 		Town->SetRouter([Weak](const Wow::Vec3& From, const Wow::Vec3& To) {
@@ -105,8 +140,8 @@ void AWowTownsfolk::Publish()
 	{
 		const Wow::Town::Person& P = Town->People()[static_cast<size_t>(I)];
 		People[I].Pos = WowConvert::ToUnreal(P.Pos);
-		People[I].Yaw = static_cast<float>(WowConvert::YawToUnreal(P.Yaw));
-		People[I].Speed = static_cast<float>(P.Vel.Length() * 100.0);
+		People[I].Yaw = FRotator::CompressAxisToByte(WowConvert::YawToUnreal(P.Yaw));
+		People[I].Speed = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(P.Vel.Length() * 50.0), 0, 255));
 		People[I].Doing = static_cast<uint8>(P.Now);
 	}
 	Update.Time = static_cast<float>(GetWorld()->GetTimeSeconds());
@@ -193,31 +228,20 @@ void AWowTownsfolk::Draw(float DeltaSeconds)
 	const double Span = B->Time - A->Time;
 	const float T = Span > 1e-4 ? static_cast<float>(FMath::Clamp((Render - A->Time) / Span, 0.0, 1.0)) : 1.f;
 	const TArray<FWowTownsperson>& Now = B->People;
-	// One view per person (made the first time, on this machine only).
-	while (Views.Num() < Now.Num())
+	if (!bDressed)
 	{
-		FActorSpawnParameters Params;
-		Params.Owner = this;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AWowTownspersonView* V = GetWorld()->SpawnActor<AWowTownspersonView>(ViewClass ? *ViewClass : AWowTownspersonView::StaticClass(), Params);
-		if (!V)
-		{
-			return;
-		}
-		V->Index = Views.Num();
-		Views.Add(V);
+		bDressed = true;
+		const std::vector<Wow::People::Work> Each = Works();
+		Crowd->Dress(Wow::People::Dress(Wow::People::CityOf(TCHAR_TO_UTF8(*City)), Each, Seed()), Each);
 	}
-	for (int32 I = 0; I < Now.Num() && I < Views.Num(); ++I)
+	for (int32 I = 0; I < Now.Num() && I < Crowd->Num(); ++I)
 	{
-		AWowTownspersonView* V = Views[I];
 		const FWowTownsperson& From = A->People.IsValidIndex(I) ? A->People[I] : Now[I];
 		const FWowTownsperson& To = Now[I];
 		// (The height is the server's: its ways run on the ground.)
 		const FVector At = FMath::Lerp(FVector(From.Pos), FVector(To.Pos), static_cast<double>(T));
-		const float Yaw = FMath::Lerp(FRotator(0.0, From.Yaw, 0.0), FRotator(0.0, To.Yaw, 0.0), T).Yaw;
-		V->SetActorLocationAndRotation(At, FRotator(0.0, Yaw, 0.0));
-		V->Speed = FMath::Lerp(From.Speed, To.Speed, T);
-		V->Doing = To.Doing;
+		const float Yaw = static_cast<float>(FRotator::DecompressAxisFromByte(From.Yaw) + FRotator::NormalizeAxis(FRotator::DecompressAxisFromByte(To.Yaw) - FRotator::DecompressAxisFromByte(From.Yaw)) * T);
+		Crowd->Place(I, At, Yaw, FMath::Lerp(static_cast<float>(From.Speed), static_cast<float>(To.Speed), T) * 2.f, static_cast<Wow::Town::Doing>(To.Doing));
 	}
 }
 
