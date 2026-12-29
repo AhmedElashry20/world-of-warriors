@@ -11,7 +11,7 @@ namespace Wow::Squad
 
 namespace
 {
-	double Flat(const Vec3& A, const Vec3& B)
+	double FlatWay(const Vec3& A, const Vec3& B)
 	{
 		return std::hypot(A.X - B.X, A.Z - B.Z);
 	}
@@ -21,7 +21,7 @@ namespace
 		double L = 0.0;
 		for (size_t I = 1; I < Way.size(); ++I)
 		{
-			L += Flat(Way[I - 1], Way[I]);
+			L += FlatWay(Way[I - 1], Way[I]);
 		}
 		return L;
 	}
@@ -43,7 +43,7 @@ namespace
 				continue;
 			}
 			const double T = Math::Clamp(((P.X - A.X) * D.X + (P.Z - A.Z) * D.Z) / L, 0.0, L);
-			const double Away = Flat(P, A + D * (T / L));
+			const double Away = FlatWay(P, A + D * (T / L));
 			if (Away < Off)
 			{
 				Off = Away;
@@ -62,7 +62,7 @@ namespace
 	{
 		for (size_t I = 1; I < Way.size(); ++I)
 		{
-			const double L = Flat(Way[I - 1], Way[I]);
+			const double L = FlatWay(Way[I - 1], Way[I]);
 			if (Far <= L && L > 1e-6)
 			{
 				return Way[I - 1].Lerp(Way[I], Far / L);
@@ -73,7 +73,7 @@ namespace
 	}
 
 	constexpr double Eye = 1.55;
-	constexpr double Chest = 1.2;
+	constexpr double ChestHigh = 1.2;
 }
 
 int Sector(const Vec3& From, const Vec3& To)
@@ -91,7 +91,7 @@ Vec3 SectorDir(int K)
 
 namespace
 {
-	bool Bit(uint16_t Mask, int K)
+	bool SectorBit(uint16_t Mask, int K)
 	{
 		return (Mask >> (((K % Sectors) + Sectors) % Sectors) & 1) != 0;
 	}
@@ -99,13 +99,13 @@ namespace
 
 bool Hides(const Spot& S, int Toward)
 {
-	return Bit(S.Low, Toward) && (Bit(S.Low, Toward - 1) || Bit(S.Low, Toward + 1));
+	return SectorBit(S.Low, Toward) && (SectorBit(S.Low, Toward - 1) || SectorBit(S.Low, Toward + 1));
 }
 
 bool Shoots(const Spot& S, int Toward)
 {
 	// Over it, or round a corner two sectors off at most.
-	return !Bit(S.High, Toward) || !Bit(S.High, Toward - 1) || !Bit(S.High, Toward + 1) || !Bit(S.High, Toward - 2) || !Bit(S.High, Toward + 2);
+	return !SectorBit(S.High, Toward) || !SectorBit(S.High, Toward - 1) || !SectorBit(S.High, Toward + 1) || !SectorBit(S.High, Toward - 2) || !SectorBit(S.High, Toward + 2);
 }
 
 int Worth(const Spot& S, int Toward)
@@ -211,7 +211,7 @@ bool Leader::Taken(const Vec3& At, int By) const
 {
 	for (const auto& [Id, S] : Men)
 	{
-		if (Id != By && S.bCover && Flat(S.Cover.At, At) < Room)
+		if (Id != By && S.bCover && FlatWay(S.Cover.At, At) < Room)
 		{
 			return true;
 		}
@@ -258,7 +258,7 @@ void Leader::Step(double Dt, const std::vector<Man>& Now, const std::vector<Goal
 			Mate = O.Id != M.Id && PairOf(O.Id, Now) == S.Pair ? &O : Mate;
 		}
 		const Vec3 Threat = Knows(Fresh * 2.0) ? EnemyAt : Front;
-		const bool bCareful = Knows(Fresh) || Flat(M.At, G.At) < Careful;
+		const bool bCareful = Knows(Fresh) || FlatWay(M.At, G.At) < Careful;
 		StepMan(M, S, Mate, Mate ? &Men[Mate->Id] : nullptr, G, Now, Threat, bCareful, Ground);
 	}
 }
@@ -267,7 +267,7 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 	const IGround& Ground)
 {
 	// Another place to go to: a new way.
-	if (Flat(S.Goal, G.At) > 1.0)
+	if (FlatWay(S.Goal, G.At) > 1.0)
 	{
 		S.Goal = G.At;
 		S.bCover = false;
@@ -276,7 +276,7 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 		S.WayIn = -1;
 		S.Way.clear();
 		// The second pair by the way in that is most to the side of the straight one.
-		if (S.Pair % 2 == 1 && G.Ways.size() > 1 && Flat(M.At, G.At) > 30.0)
+		if (S.Pair % 2 == 1 && G.Ways.size() > 1 && FlatWay(M.At, G.At) > 30.0)
 		{
 			const Vec3 Here = (M.At - G.At).Normalized();
 			double Best = 0.35;
@@ -286,7 +286,7 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 				const double Dot = Here.X * D.X + Here.Z * D.Z;
 				// (Off to a side, not past the place and back.)
 				const double Side = 1.0 - std::fabs(Dot - 0.1);
-				if (Side > Best && Flat(M.At, W) > 12.0)
+				if (Side > Best && FlatWay(M.At, W) > 12.0)
 				{
 					Best = Side;
 					S.Via = W;
@@ -308,15 +308,15 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 		S.Does = Order();
 		return;
 	}
-	if (S.bVia && Flat(M.At, S.Via) < 9.0)
+	if (S.bVia && FlatWay(M.At, S.Via) < 9.0)
 	{
 		S.bVia = false;
 		S.Way.clear();
 	}
 	const Vec3 To = S.bVia ? S.Via : G.At;
-	const bool bAtPlace = !S.bVia && Flat(M.At, G.At) < G.Radius + 5.0;
+	const bool bAtPlace = !S.bVia && FlatWay(M.At, G.At) < G.Radius + 5.0;
 
-	if (S.bCover && Flat(M.At, S.Cover.At) < There)
+	if (S.bCover && FlatWay(M.At, S.Cover.At) < There)
 	{
 		S.Going = 0.0;
 	}
@@ -324,10 +324,10 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 	{
 		S.Since = 0.0;
 	}
-	const bool bIn = S.bCover && Flat(M.At, S.Cover.At) < There;
+	const bool bIn = S.bCover && FlatWay(M.At, S.Cover.At) < There;
 
 	// At the place: a post of his own.
-	if (S.bPost && Flat(S.Cover.At, G.At) < G.Radius + 6.0 && (bIn || S.Going < S.Late))
+	if (S.bPost && FlatWay(S.Cover.At, G.At) < G.Radius + 6.0 && (bIn || S.Going < S.Late))
 	{
 		const Vec3 Look = S.WayIn >= 0 && static_cast<size_t>(S.WayIn) < G.Ways.size() ? G.Ways[static_cast<size_t>(S.WayIn)] : Threat;
 		if (bIn && S.Does.What != Order::Kind::Hold)
@@ -380,13 +380,13 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 	// By bounds: he goes when the other is in cover and looking, and he is the one behind.
 	if (bCareful && Mate && MateS && !Mate->bBusy && bIn)
 	{
-		const bool bMateIn = MateS->bCover && Flat(Mate->At, MateS->Cover.At) < There;
+		const bool bMateIn = MateS->bCover && FlatWay(Mate->At, MateS->Cover.At) < There;
 		double Off = 0.0;
 		const double Mine = LengthOf(S.Way) - Along(S.Way, M.At, Off);
-		const double His = Flat(Mate->At, To) < Flat(M.At, To) ? Mine - 1.0 : Mine + 1.0;
+		const double His = FlatWay(Mate->At, To) < FlatWay(M.At, To) ? Mine - 1.0 : Mine + 1.0;
 		const bool bMyTurn = bMateIn && MateS->Since > Breath && S.Since > Breath && (Mine > His || (std::fabs(Mine - His) < 0.5 && M.Id < Mate->Id));
 		// (Both waiting for ever, one of them held up: he goes on.)
-		if (!bMyTurn && S.Since < 9.0 && Flat(M.At, Mate->At) < 45.0)
+		if (!bMyTurn && S.Since < 9.0 && FlatWay(M.At, Mate->At) < 45.0)
 		{
 			const Vec3 Ahead = Knows(Fresh) ? EnemyAt : PointAt(S.Way, Along(S.Way, M.At, Off) + 25.0);
 			S.Does = Order();
@@ -416,16 +416,16 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 		if (PickCover(M, S, MateS, G, Now, Threat, bCareful, Ground))
 		{
 			// An open crossing where somebody was just seen: a smoke first.
-			const double Leg = Flat(M.At, S.Cover.At);
-			const Vec3 Mid = M.At.Lerp(S.Cover.At, 0.5) + Vec3{0.0, Chest, 0.0};
-			if (Knows(SmokeFresh) && Leg > Crossing && Flat(EnemyAt, Mid) > 14.0 && Ground.Clear(EnemyAt + Vec3{0.0, Eye, 0.0}, Mid))
+			const double Leg = FlatWay(M.At, S.Cover.At);
+			const Vec3 Mid = M.At.Lerp(S.Cover.At, 0.5) + Vec3{0.0, ChestHigh, 0.0};
+			if (Knows(SmokeFresh) && Leg > Crossing && FlatWay(EnemyAt, Mid) > 14.0 && Ground.Clear(EnemyAt + Vec3{0.0, Eye, 0.0}, Mid))
 			{
 				if (SinceSmoke > SmokeEvery && M.Smokes > 0)
 				{
 					const Vec3 D = (EnemyAt - Mid);
 					const Vec3 Dir = Vec3{D.X, 0.0, D.Z}.Normalized();
-					const Vec3 At = Vec3{Mid.X, M.At.Y, Mid.Z} + Dir * std::min(8.0, Flat(EnemyAt, Mid) * 0.35);
-					if (Flat(M.At, At) < SmokeReach && Flat(M.At, At) > 5.0)
+					const Vec3 At = Vec3{Mid.X, M.At.Y, Mid.Z} + Dir * std::min(8.0, FlatWay(EnemyAt, Mid) * 0.35);
+					if (FlatWay(M.At, At) < SmokeReach && FlatWay(M.At, At) > 5.0)
 					{
 						SinceSmoke = 0.0;
 						SmokeLeft = SmokeSpread;
@@ -475,7 +475,7 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 	S.Does.To = S.Cover.At;
 	S.Does.bRun = !bCareful || Knows(Fresh);
 	// (On his way he looks where he goes; the last steps under a known enemy's eye, at him.)
-	if (bCareful && Knows(5.0) && Flat(M.At, EnemyAt) < 40.0 && !S.Does.bRun)
+	if (bCareful && Knows(5.0) && FlatWay(M.At, EnemyAt) < 40.0 && !S.Does.bRun)
 	{
 		S.Does.bLook = true;
 		S.Does.LookAt = EnemyAt + Vec3{0.0, 1.4, 0.0};
@@ -508,7 +508,7 @@ bool Leader::PickCover(const Man& M, State& S, const State* MateS, const Goal& G
 		double Away = 0.0;
 		double Side = 0.0;
 		const double At = Along(S.Way, C.At, Away, &Side);
-		if (At < From || At > To || Away > Aside || Flat(C.At, M.At) > BoundMost * 1.3 || std::fabs(C.At.Y - Middle.Y) > 2.2 || Taken(C.At, M.Id))
+		if (At < From || At > To || Away > Aside || FlatWay(C.At, M.At) > BoundMost * 1.3 || std::fabs(C.At.Y - Middle.Y) > 2.2 || Taken(C.At, M.Id))
 		{
 			continue;
 		}
@@ -524,12 +524,12 @@ bool Leader::PickCover(const Man& M, State& S, const State* MateS, const Goal& G
 		Score -= std::fabs(Side - Mine) * 0.5;
 		if (MateS && MateS->bCover)
 		{
-			const double Between = Flat(MateS->Cover.At, C.At);
+			const double Between = FlatWay(MateS->Cover.At, C.At);
 			Score += Between > 5.0 && Between < 22.0 ? 3.0 : (Between < 4.0 ? -6.0 : 0.0);
 		}
 		for (const Man& O : Now)
 		{
-			Score -= O.Id != M.Id && Flat(O.At, C.At) < 3.5 ? 5.0 : 0.0;
+			Score -= O.Id != M.Id && FlatWay(O.At, C.At) < 3.5 ? 5.0 : 0.0;
 		}
 		if (Score > BestScore)
 		{
@@ -554,7 +554,7 @@ bool Leader::PickPost(const Man& M, State& S, const Goal& G, const std::vector<M
 	std::vector<int> Watched(std::max<size_t>(G.Ways.size(), 1), 0);
 	for (const auto& [Id, O] : Men)
 	{
-		if (Id != M.Id && O.bPost && O.WayIn >= 0 && static_cast<size_t>(O.WayIn) < Watched.size() && Flat(O.Goal, G.At) < 1.0)
+		if (Id != M.Id && O.bPost && O.WayIn >= 0 && static_cast<size_t>(O.WayIn) < Watched.size() && FlatWay(O.Goal, G.At) < 1.0)
 		{
 			++Watched[static_cast<size_t>(O.WayIn)];
 		}
@@ -563,7 +563,7 @@ bool Leader::PickPost(const Man& M, State& S, const Goal& G, const std::vector<M
 	double Least = 1e18;
 	for (size_t I = 0; I < G.Ways.size(); ++I)
 	{
-		const double Cost = Watched[I] * 1000.0 + Flat(G.Ways[I], Threat);
+		const double Cost = Watched[I] * 1000.0 + FlatWay(G.Ways[I], Threat);
 		if (Cost < Least)
 		{
 			Least = Cost;
@@ -578,15 +578,15 @@ bool Leader::PickPost(const Man& M, State& S, const Goal& G, const std::vector<M
 	double BestScore = -1e9;
 	for (const Spot& C : Near)
 	{
-		if (Flat(C.At, G.At) > Reach || std::fabs(C.At.Y - G.At.Y) > 2.2 || Taken(C.At, M.Id))
+		if (FlatWay(C.At, G.At) > Reach || std::fabs(C.At.Y - G.At.Y) > 2.2 || Taken(C.At, M.Id))
 		{
 			continue;
 		}
-		double Score = Worth(C, Sector(C.At, Face)) * 8.0 - Flat(M.At, C.At) * 0.25;
-		Score += Ground.Clear(C.At + Vec3{0.0, Eye, 0.0}, Face + Vec3{0.0, Chest, 0.0}) ? 5.0 : 0.0;
+		double Score = Worth(C, Sector(C.At, Face)) * 8.0 - FlatWay(M.At, C.At) * 0.25;
+		Score += Ground.Clear(C.At + Vec3{0.0, Eye, 0.0}, Face + Vec3{0.0, ChestHigh, 0.0}) ? 5.0 : 0.0;
 		for (const Man& O : Now)
 		{
-			Score -= O.Id != M.Id && Flat(O.At, C.At) < 3.0 ? 4.0 : 0.0;
+			Score -= O.Id != M.Id && FlatWay(O.At, C.At) < 3.0 ? 4.0 : 0.0;
 		}
 		if (Score > BestScore)
 		{
@@ -610,7 +610,7 @@ bool Leader::PickPost(const Man& M, State& S, const Goal& G, const std::vector<M
 		S.Cover = Spot();
 		S.Cover.At = G.At + Vec3{std::cos(A), 0.0, std::sin(A)} * (G.Radius * 0.5);
 	}
-	S.Late = 5.0 + Flat(M.At, S.Cover.At) * 0.7;
+	S.Late = 5.0 + FlatWay(M.At, S.Cover.At) * 0.7;
 	return true;
 }
 
@@ -620,7 +620,7 @@ void Carry(const Order& O, const Vec3& Me, Ai::Intent& I)
 	{
 		return;
 	}
-	const double Off = Flat(Me, O.To);
+	const double Off = FlatWay(Me, O.To);
 	I.bMove = Off > (O.What == Order::Kind::Go ? 0.5 : 1.0);
 	I.MoveTo = O.To;
 	I.bSprint = I.bMove && O.bRun && Off > 4.0;

@@ -1,0 +1,150 @@
+#include "World/WowStormWall.h"
+
+#include "Components/AudioComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Game/WowGameState.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
+#include "World/WowPlayArea.h"
+
+// (Named: the module's files are compiled several in one.)
+namespace WowStorm
+{
+	const TCHAR* RoomPath = TEXT("/Game/Modes/SM_Room.SM_Room");
+	const TCHAR* LookPath = TEXT("/Game/Modes/Materials/M_ModeStorm.M_ModeStorm");
+	const TCHAR* RoarPath = TEXT("/Game/Modes/Sounds/S_StormRoar.S_StormRoar");
+	constexpr double LowWall = 68.0;     // m: its height far off at first, so that the city's sky is left
+	constexpr double HighWall = 128.0;   // and at the last, when it stands over the street
+	constexpr double Gathers = 6.0;      // seconds it takes to come up, and to fall when a round is over
+	constexpr double Heard = 70.0;       // m from its face its roar is a third of itself
+}
+
+bool UWowStormSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	const UWorld* World = Cast<UWorld>(Outer);
+	return Super::ShouldCreateSubsystem(Outer) && World && World->IsGameWorld() && !IsRunningDedicatedServer();
+}
+
+TStatId UWowStormSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UWowStormSubsystem, STATGROUP_Tickables);
+}
+
+bool UWowStormSubsystem::Make()
+{
+	if (Air || bMissing)
+	{
+		return Air != nullptr;
+	}
+	UStaticMesh* Room = LoadObject<UStaticMesh>(nullptr, WowStorm::RoomPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Dust = LoadObject<UMaterialInterface>(nullptr, WowStorm::LookPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Room || !Dust)
+	{
+		bMissing = true;
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	Host = GetWorld()->SpawnActor<AActor>(Params);
+	USceneComponent* Root = NewObject<USceneComponent>(Host);
+	Host->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Air = NewObject<UStaticMeshComponent>(Host);
+	Air->SetupAttachment(Root);
+	Air->SetMobility(EComponentMobility::Movable);
+	Air->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Air->SetCanEverAffectNavigation(false);
+	Air->SetCastShadow(false);
+	Air->SetStaticMesh(Room);
+	// (Behind every other thing that is seen through: smoke, glass, the fire of a gun.)
+	Air->SetTranslucentSortPriority(-9);
+	Air->SetWorldScale3D(FVector(140.0));
+	Air->RegisterComponent();
+	Look = Air->CreateDynamicMaterialInstance(0, Dust);
+	if (USoundWave* Wave = LoadObject<USoundWave>(nullptr, WowStorm::RoarPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		// From the side it is nearest on; how loud is worked out here, not by the distance to it.
+		Roar = NewObject<UAudioComponent>(Host);
+		Roar->SetupAttachment(Root);
+		Roar->SetSound(Wave);
+		Roar->bAutoActivate = false;
+		Roar->bOverrideAttenuation = true;
+		Roar->AttenuationOverrides.bAttenuate = false;
+		Roar->AttenuationOverrides.bSpatialize = true;
+		Roar->AttenuationOverrides.NonSpatializedRadiusStart = 900.f;
+		Roar->RegisterComponent();
+	}
+	return true;
+}
+
+void UWowStormSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
+	const bool bOn = GS && GS->ZoneRadius > 0.f && GS->Phase == EWowMatchPhase::Playing;
+	if ((!bOn && Amount <= 0.f) || !Make())
+	{
+		return;
+	}
+	if (bOn)
+	{
+		const FVector2D Want(GS->ZoneCentre);
+		if (Amount <= 0.f || GS->ZoneRadius > Radius + 6000.0)
+		{
+			// A round begins (or he has just come in): where it stands.
+			const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
+			Ground = Place ? Place->Landmark.Z : 0.0;
+			Centre = Want;
+			Radius = First = GS->ZoneRadius;
+		}
+		const double K = 1.0 - FMath::Exp(-4.0 * DeltaTime);
+		Centre += (Want - Centre) * K;
+		Radius += (GS->ZoneRadius - Radius) * K;
+	}
+	Amount = static_cast<float>(FMath::Clamp(Amount + (bOn ? DeltaTime : -DeltaTime) / WowStorm::Gathers, 0.0, 1.0));
+	Air->SetVisibility(Amount > 0.f);
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (Amount <= 0.f || !PC)
+	{
+		if (Roar && Roar->IsPlaying())
+		{
+			Roar->Stop();
+		}
+		return;
+	}
+	FVector Eye;
+	FRotator Facing;
+	PC->GetPlayerViewPoint(Eye, Facing);
+	Air->SetWorldLocation(Eye);
+	// It rolls up its own face, drifts round, and drives in: faster while it comes on.
+	const bool bComes = GS && GS->ZoneState == static_cast<int32>(Wow::ShrinkingZone::State::Shrinking);
+	Roll += FVector(bComes ? 0.030 : 0.012, -0.020, 0.008) * DeltaTime;
+	if (Look)
+	{
+		const double Closed = 1.0 - FMath::Clamp(Radius / FMath::Max(First, 1.0), 0.0, 1.0);
+		Look->SetVectorParameterValue(TEXT("Ring"), FLinearColor(static_cast<float>(Centre.X / 100.0), static_cast<float>(Centre.Y / 100.0), static_cast<float>(Radius / 100.0), static_cast<float>(Ground / 100.0)));
+		Look->SetVectorParameterValue(TEXT("Roll"), FLinearColor(Roll));
+		Look->SetScalarParameterValue(TEXT("Tall"), static_cast<float>(FMath::Lerp(WowStorm::LowWall, WowStorm::HighWall, FMath::Sqrt(Closed))));
+		Look->SetScalarParameterValue(TEXT("Amount"), Amount);
+	}
+	if (Roar)
+	{
+		const FVector2D Off = FVector2D(Eye) - Centre;
+		const double Before = FMath::Max(0.0, -Behind(Eye)) / 100.0;
+		const FVector Side = (Off.IsNearlyZero() ? FVector::ForwardVector : FVector(Off, 0.0).GetSafeNormal()) * FMath::Clamp(Before * 100.0, 1.0, 2500.0);
+		Roar->SetWorldLocation(Eye + Side);
+		const double Loud = (0.10 + 0.90 * FMath::Exp(-Before / WowStorm::Heard)) * (bComes ? 1.0 : 0.75);
+		if (!Roar->IsPlaying())
+		{
+			Roar->Play();
+		}
+		Roar->SetVolumeMultiplier(static_cast<float>(Loud) * Amount);
+		// (Far off only the deep of it carries.)
+		Roar->SetLowPassFilterEnabled(true);
+		Roar->SetLowPassFilterFrequency(static_cast<float>(500.0 + 15000.0 * FMath::Exp(-Before / 24.0)));
+	}
+}

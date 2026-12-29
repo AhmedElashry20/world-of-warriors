@@ -31,6 +31,19 @@ public:
 	UPROPERTY()
 	TArray<uint16> High;
 
+	// What the briefing calls the ground fought over: the district and its city, by their real names.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FString PlaceAr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FString PlaceEn;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FString CityAr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FString CityEn;
+
 	// Works the map out: round every street point of the play area and every place held. The level must
 	// answer traces and have its navigation mesh. Returns how many places it found.
 	UFUNCTION(BlueprintCallable, Category = "Wow")

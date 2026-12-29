@@ -1,6 +1,7 @@
 #include "Game/WowGameMode.h"
 
 #include "AI/WowBotController.h"
+#include "AI/WowCoverMap.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
@@ -19,6 +20,7 @@
 #include "Rules/WowTraining.h"
 #include "TimerManager.h"
 #include "UI/WowHUD.h"
+#include "World/WowPlayArea.h"
 #include "WorldOfWarriors.h"
 
 AWowGameMode::AWowGameMode()
@@ -669,6 +671,13 @@ void AWowGameMode::SyncState()
 	}
 	GS->ModeKey = ModeKey;
 	GS->OrderKey = OrderKey;
+	if (GS->PlaceAr.IsEmpty() && GetWorld()->HasBegunPlay())
+	{
+		const AWowCoverMap* Map = AWowCoverMap::In(GetWorld(), false);
+		const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
+		GS->PlaceAr = Map && !Map->PlaceAr.IsEmpty() ? Map->PlaceAr : (Place ? Place->LandmarkAr : FString());
+		GS->PlaceEn = Map && !Map->PlaceEn.IsEmpty() ? Map->PlaceEn : (Place ? Place->LandmarkEn : FString());
+	}
 	GS->bHeld = bSquadPlay && Match->CurrentPhase == Wow::TeamMatch::Phase::Warmup;
 	GS->ScoreLimit = Match->Limit();
 	GS->Winner = Match->Winner;

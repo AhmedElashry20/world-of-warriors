@@ -24,12 +24,12 @@ msgid "Cancel"
 msgstr "إلغاء"
 
 msgctxt "WowStrings,menu.new_game"
-msgid "New game"
-msgstr "لعبة جديدة"
+msgid "Warrior's life (early look)"
+msgstr "حياة المحارب (تجريبي)"
 
 msgctxt "WowStrings,menu.continue"
-msgid "Continue"
-msgstr "متابعة"
+msgid "Go on with it"
+msgstr "كمّل حياة المحارب"
 
 msgctxt "WowStrings,menu.settings"
 msgid "Settings"
@@ -442,6 +442,22 @@ msgstr "احفظ وارجع للقائمة"
 msgctxt "WowStrings,settings.title"
 msgid "Settings"
 msgstr "الإعدادات"
+
+msgctxt "WowStrings,settings.tab_display"
+msgid "Display"
+msgstr "الصورة"
+
+msgctxt "WowStrings,settings.tab_sound"
+msgid "Sound"
+msgstr "الصوت"
+
+msgctxt "WowStrings,settings.tab_controls"
+msgid "Controls"
+msgstr "التحكم"
+
+msgctxt "WowStrings,settings.tab_general"
+msgid "General"
+msgstr "عام"
 
 msgctxt "WowStrings,settings.language"
 msgid "Language"
@@ -1027,9 +1043,17 @@ msgctxt "WowStrings,range.weak_line"
 msgid "Weak connection"
 msgstr "الاتصال ضعيف"
 
+msgctxt "WowStrings,range.line_lost"
+msgid "No answer from the server ({s} s)"
+msgstr "السيرفر لا يرد ({s} ث)"
+
 msgctxt "WowStrings,range.fps"
 msgid "{fps} FPS"
 msgstr "{fps} إطار/ث"
+
+msgctxt "WowStrings,range.perf"
+msgid "CPU {ms} ms · {dc} draws · {k}k tris · {mb} MB"
+msgstr "معالج {ms} م.ث · {dc} رسمة · {k} ألف مثلث · {mb} م.ب"
 
 msgctxt "WowStrings,range.hint"
 msgid "WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu"
@@ -1084,8 +1108,8 @@ msgid "Primary weapon"
 msgstr "السلاح الأساسي"
 
 msgctxt "WowStrings,range.next_primary"
-msgid "Next life: {w}"
-msgstr "في الحياة الجاية: {w}"
+msgid "Your pick is ready for the next life"
+msgstr "اختيارك جاهز للحياة الجاية"
 
 msgctxt "WowStrings,range.host_town"
 msgid "Host the town"
@@ -1110,6 +1134,418 @@ msgstr "المباراة تبدأ بعد {s}"
 msgctxt "WowStrings,match.first_to"
 msgid "First to {n} kills"
 msgstr "الفوز لأول فريق يصل إلى {n} إسقاطًا"
+
+msgctxt "WowStrings,match.first_to_double"
+msgid "First to {n}: every kill counts twice"
+msgstr "الفوز لأول فريق يوصل {n}: كل إسقاط بنقطتين"
+
+msgctxt "WowStrings,match.overtime_kill"
+msgid "Overtime: the next kill wins"
+msgstr "وقت إضافي: أول إسقاط يكسب"
+
+msgctxt "WowStrings,call.lead_ours"
+msgid "We take the lead"
+msgstr "عدّيناهم وبقينا قدّام"
+
+msgctxt "WowStrings,call.lead_theirs"
+msgid "The enemy takes the lead"
+msgstr "العدو عدّى وبقى قدّام"
+
+msgctxt "WowStrings,call.near_win"
+msgid "{n} to go and we win"
+msgstr "فاضل {n} ونكسب"
+
+msgctxt "WowStrings,call.near_loss"
+msgid "{n} to go and they win: stop them"
+msgstr "فاضلهم {n} ويكسبوا: وقّفوهم"
+
+msgctxt "WowStrings,call.last_minute"
+msgid "The last minute"
+msgstr "آخر دقيقة"
+
+msgctxt "WowStrings,call.double_kills"
+msgid "Every kill counts twice"
+msgstr "كل إسقاط بنقطتين"
+
+msgctxt "WowStrings,call.overtime"
+msgid "Overtime"
+msgstr "وقت إضافي"
+
+msgctxt "WowStrings,call.golden_kill"
+msgid "The next kill wins"
+msgstr "أول إسقاط يكسب الماتش"
+
+msgctxt "WowStrings,match.kc_goal_double"
+msgid "Every tag counts twice: first to {n}"
+msgstr "كل شارة بنقطتين: أول فريق يوصل {n}"
+
+msgctxt "WowStrings,match.dom_close"
+msgid "B pays double. Hold two flags to win ({n})"
+msgstr "علم B بنقطتين. لازم علمين عشان تقفلوا الماتش ({n})"
+
+msgctxt "WowStrings,match.overtime_tag"
+msgid "Overtime: the next tag wins"
+msgstr "وقت إضافي: أول شارة تكسب"
+
+msgctxt "WowStrings,match.overtime_flags"
+msgid "Overtime: hold two flags to win"
+msgstr "وقت إضافي: امسكوا علمين تكسبوا"
+
+msgctxt "WowStrings,match.overtime_zone"
+msgid "Overtime: the first to hold it wins"
+msgstr "وقت إضافي: أول فريق يمسكها يكسب"
+
+msgctxt "WowStrings,call.double_tags"
+msgid "Every tag counts twice"
+msgstr "كل شارة بنقطتين"
+
+msgctxt "WowStrings,call.golden_tag"
+msgid "The next tag wins"
+msgstr "أول شارة تكسب الماتش"
+
+msgctxt "WowStrings,call.golden_flags"
+msgid "Hold two flags to win"
+msgstr "امسكوا علمين تكسبوا"
+
+msgctxt "WowStrings,call.golden_zone"
+msgid "The first to hold it wins"
+msgstr "أول فريق يمسكها يكسب"
+
+msgctxt "WowStrings,call.golden_case"
+msgid "The next case home wins"
+msgstr "أول حقيبة توصل تكسب"
+
+msgctxt "WowStrings,call.stretch"
+msgid "The final stretch"
+msgstr "النهاية قرّبت"
+
+msgctxt "WowStrings,call.stretch_dom"
+msgid "Flag B now pays double"
+msgstr "علم B بقى بنقطتين"
+
+msgctxt "WowStrings,call.stretch_hp"
+msgid "The zone now pays double"
+msgstr "المنطقة بقت بنقطتين"
+
+msgctxt "WowStrings,call.stretch_cp"
+msgid "The landmark now pays double"
+msgstr "المَعلم بقى بنقطتين"
+
+msgctxt "WowStrings,call.stretch_case"
+msgid "The next case can end it"
+msgstr "الحقيبة الجاية ممكن تقفل الماتش"
+
+msgctxt "WowStrings,call.war_help"
+msgid "Help has arrived, and the landmark pays double"
+msgstr "وصل الدعم، والمَعلم بقى بنقطتين"
+
+msgctxt "WowStrings,call.war_2"
+msgid "The Legion's marksmen are on the roofs"
+msgstr "قناصة الفيلق فوق الأسطح"
+
+msgctxt "WowStrings,call.war_3"
+msgid "Hold the landmark to cut their supplies"
+msgstr "امسك المَعلم عشان تقطع إمدادهم"
+
+msgctxt "WowStrings,call.war_4"
+msgid "The Legion attacks in waves"
+msgstr "الفيلق بيهجم موجات"
+
+msgctxt "WowStrings,call.war_5"
+msgid "The last landmark: first to 200"
+msgstr "آخر مَعلم: أول فريق يوصل 200"
+
+msgctxt "WowStrings,call.war_cut"
+msgid "Supplies cut: their fallen come back slowly"
+msgstr "إمدادهم اتقطع وبيرجعوا أبطأ"
+
+msgctxt "WowStrings,call.war_fed"
+msgid "Their supplies are through: they come back fast"
+msgstr "إمدادهم وصل وبيرجعوا أسرع"
+
+msgctxt "WowStrings,call.war_wave"
+msgid "A new wave is coming"
+msgstr "موجة جديدة جاية"
+
+msgctxt "WowStrings,first.title"
+msgid "Welcome, warrior"
+msgstr "أهلًا بيك يا محارب"
+
+msgctxt "WowStrings,first.text"
+msgid "Two minutes on the training ground and you are ready: you learn the buttons as you play."
+msgstr "دقيقتين في ساحة التدريب وتبقى جاهز. هتتعلم الأزرار وإنت بتلعب."
+
+msgctxt "WowStrings,first.train"
+msgid "Train first"
+msgstr "يلا نتدرب"
+
+msgctxt "WowStrings,first.skip"
+msgid "I know how to play"
+msgstr "عارف ألعب، ادخل على طول"
+
+msgctxt "WowStrings,lesson.done"
+msgid "Well done"
+msgstr "تمام"
+
+msgctxt "WowStrings,lesson.metres"
+msgid "{n} m"
+msgstr "{n} م"
+
+msgctxt "WowStrings,lesson.look_touch"
+msgid "Drag a finger here to look round"
+msgstr "اسحب صباعك هنا عشان تبص حواليك"
+
+msgctxt "WowStrings,lesson.look_keys"
+msgid "Move the mouse to look round"
+msgstr "حرّك الماوس عشان تبص حواليك"
+
+msgctxt "WowStrings,lesson.move_touch"
+msgid "The stick moves you, push it far to run"
+msgstr "العصا بتمشّيك، زقّها لآخرها تجري"
+
+msgctxt "WowStrings,lesson.move_keys"
+msgid "W A S D move you, Shift runs"
+msgstr "الحركة بالحروف W A S D والجري Shift"
+
+msgctxt "WowStrings,lesson.shoot_touch"
+msgid "Put the cross on a yellow target and press fire"
+msgstr "حط العلامة على هدف أصفر ودوس الضرب"
+
+msgctxt "WowStrings,lesson.shoot_keys"
+msgid "Put the cross on a yellow target, left button fires"
+msgstr "حط العلامة على هدف أصفر واضرب بالزر الشمال"
+
+msgctxt "WowStrings,lesson.reload_touch"
+msgid "The magazine is low: press reload"
+msgstr "الخزنة قرّبت تفضى، دوس التعمير"
+
+msgctxt "WowStrings,lesson.reload_keys"
+msgid "The magazine is low: press R"
+msgstr "الخزنة قرّبت تفضى، دوس R"
+
+msgctxt "WowStrings,lesson.heal_touch"
+msgid "You are hurt: get behind something, then press heal"
+msgstr "إنت متصاب، استخبى ودوس العلاج"
+
+msgctxt "WowStrings,lesson.heal_keys"
+msgid "You are hurt: get behind something, then press H"
+msgstr "إنت متصاب، استخبى ودوس H"
+
+msgctxt "WowStrings,lesson.cover_touch"
+msgid "They are coming: get behind the barriers and crouch"
+msgstr "جايين عليك، روح ورا الحواجز وانحني"
+
+msgctxt "WowStrings,lesson.cover_keys"
+msgid "They are coming: get behind the barriers and press C"
+msgstr "جايين عليك، روح ورا الحواجز ودوس C"
+
+msgctxt "WowStrings,lesson.jump_touch"
+msgid "When you like what is below, press jump"
+msgstr "لما يعجبك المكان اللي تحت دوس اقفز"
+
+msgctxt "WowStrings,lesson.jump_keys"
+msgid "When you like what is below, press Space"
+msgstr "لما يعجبك المكان اللي تحت دوس Space"
+
+msgctxt "WowStrings,lesson.gun_touch"
+msgid "A pistol is all you have: look for a gun in the houses, walk over it"
+msgstr "معاك مسدس بس، دوّر على سلاح في البيوت وامشي عليه"
+
+msgctxt "WowStrings,lesson.gun_keys"
+msgid "A pistol is all you have: look for a gun in the houses, F takes it"
+msgstr "معاك مسدس بس، دوّر على سلاح في البيوت وخده بزر F"
+
+msgctxt "WowStrings,lesson.circle_touch"
+msgid "You are outside the circle and it hurts: follow the white line on the map"
+msgstr "إنت برا الدايرة وده بيأذيك، امشي ورا الخط الأبيض على الخريطة"
+
+msgctxt "WowStrings,lesson.circle_keys"
+msgid "You are outside the circle and it hurts: follow the white line on the map"
+msgstr "إنت برا الدايرة وده بيأذيك، امشي ورا الخط الأبيض على الخريطة"
+
+msgctxt "WowStrings,aim.tdm"
+msgid "You are blue. Bring down {n} of the red, before they do"
+msgstr "إنت أزرق. نزّلوا {n} من الأحمر قبلهم"
+
+msgctxt "WowStrings,aim.kc"
+msgid "You are blue. Drop the red and take their tags, first to {n}"
+msgstr "إنت أزرق. نزّل الأحمر وخد شاراتهم، أول {n} يكسب"
+
+msgctxt "WowStrings,aim.dom"
+msgid "Stand by a flag to take it. The more flags, the faster to {n}"
+msgstr "اقف جنب العلم تاخده. أعلام أكتر توصل أسرع لـ{n}"
+
+msgctxt "WowStrings,aim.hp"
+msgid "Hold the marked zone. It moves, first to {n}"
+msgstr "امسك النقطة المعلّمة. بتتنقل، وأول {n} يكسب"
+
+msgctxt "WowStrings,aim.cp"
+msgid "Take the landmark and hold it, first to {n}"
+msgstr "خدوا المَعلم واثبتوا فيه، وأول {n} يكسب"
+
+msgctxt "WowStrings,aim.case"
+msgid "Take the case and carry it home, first to {n}"
+msgstr "هات الحقيبة ورجّعها عندكم، وأول {n} يكسب"
+
+msgctxt "WowStrings,drill.to_match"
+msgid "On to the matches"
+msgstr "يلا على الماتشات"
+
+msgctxt "WowStrings,drill.again"
+msgid "Another round"
+msgstr "جولة تانية"
+
+msgctxt "WowStrings,drill.call_steel_first"
+msgid "25 seconds, as many as you can"
+msgstr "٢٥ ثانية، نزّل أكتر عدد تقدر عليه"
+
+msgctxt "WowStrings,drill.free"
+msgid "Shoot down a steel target to start the round"
+msgstr "نزّل هدف حديد عشان تبدأ الجولة"
+
+msgctxt "WowStrings,drill.steel"
+msgid "Steel down: {n}   ·   {s} s"
+msgstr "أهداف نزلت: {n}   ·   {s} ث"
+
+msgctxt "WowStrings,drill.breath"
+msgid "Wave {n} in {s} s"
+msgstr "الموجة {n} بعد {s} ث"
+
+msgctxt "WowStrings,drill.wave"
+msgid "Wave {n} of {all}   ·   {left} left"
+msgstr "الموجة {n} من {all}   ·   باقي {left}"
+
+msgctxt "WowStrings,drill.points"
+msgid "{n} points"
+msgstr "{n} نقطة"
+
+msgctxt "WowStrings,drill.last_life"
+msgid "Last life"
+msgstr "آخر فرصة"
+
+msgctxt "WowStrings,drill.call_steel"
+msgid "STEEL"
+msgstr "اضرب الحديد"
+
+msgctxt "WowStrings,drill.call_steel_sub"
+msgid "40 seconds, as many as you can"
+msgstr "٤٠ ثانية، نزّل أكتر عدد تقدر عليه"
+
+msgctxt "WowStrings,drill.call_raid"
+msgid "A RAID IS COMING"
+msgstr "هجوم جاي"
+
+msgctxt "WowStrings,drill.call_raid_sub"
+msgid "Take cover: they come over the wall in the north"
+msgstr "خد ساتر، جايين من ناحية السور"
+
+msgctxt "WowStrings,drill.call_last"
+msgid "THE LAST WAVE"
+msgstr "آخر موجة"
+
+msgctxt "WowStrings,drill.call_last_sub"
+msgid "Drop them all and the round is yours"
+msgstr "نزّلهم كلهم والجولة ليك"
+
+msgctxt "WowStrings,drill.call_life"
+msgid "LAST LIFE"
+msgstr "آخر فرصة"
+
+msgctxt "WowStrings,drill.call_life_sub"
+msgid "One more fall ends the round"
+msgstr "لو وقعت تاني الجولة تخلص"
+
+msgctxt "WowStrings,drill.won"
+msgid "ROUND WON"
+msgstr "كسبت الجولة"
+
+msgctxt "WowStrings,drill.over"
+msgid "ROUND OVER"
+msgstr "الجولة خلصت"
+
+msgctxt "WowStrings,drill.record"
+msgid "Your new best"
+msgstr "ده أحسن رقم ليك"
+
+msgctxt "WowStrings,drill.best"
+msgid "Your best: {n}"
+msgstr "أحسن رقم ليك: {n}"
+
+msgctxt "WowStrings,story.escort_hurt"
+msgid "{who} is hurt: cover them!"
+msgstr "{who} متصاب، غطّي عليه!"
+
+msgctxt "WowStrings,story.call_push"
+msgid "THE LAST ATTACK"
+msgstr "آخر هجمة"
+
+msgctxt "WowStrings,story.call_push_sub"
+msgid "Hold on: they are throwing everything in"
+msgstr "اثبت، بيهجموا بكل اللي عندهم"
+
+msgctxt "WowStrings,story.call_run"
+msgid "RUN FOR IT"
+msgstr "اجري للعربية"
+
+msgctxt "WowStrings,story.call_run_sub"
+msgid "They are right behind you"
+msgstr "وراك على طول"
+
+msgctxt "WowStrings,call.last_run"
+msgid "LAST RUN"
+msgstr "آخر جرية"
+
+msgctxt "WowStrings,call.last_run_sub"
+msgid "Play goes on until the case falls or gets home"
+msgstr "الماتش مكمّل لحد ما الحقيبة توصل أو تقع"
+
+msgctxt "WowStrings,call.case_near_ours"
+msgid "The case is nearly home"
+msgstr "الحقيبة قربت توصل بيتنا"
+
+msgctxt "WowStrings,call.case_near_theirs"
+msgid "They nearly have the case home"
+msgstr "الحقيبة قربت توصل بيتهم"
+
+msgctxt "WowStrings,call.flag_ours"
+msgid "We took flag {l}"
+msgstr "خدنا علم {l}"
+
+msgctxt "WowStrings,call.flag_theirs"
+msgid "The enemy took flag {l}"
+msgstr "العدو خد علم {l}"
+
+msgctxt "WowStrings,call.zone_moves"
+msgid "The zone moves in {n} seconds"
+msgstr "المنطقة هتتنقل بعد {n} ثواني"
+
+msgctxt "WowStrings,call.zone_moved"
+msgid "The zone has moved"
+msgstr "المنطقة اتنقلت: الحقوها"
+
+msgctxt "WowStrings,call.zone_forward"
+msgid "The circle comes early: it closes in {t}"
+msgstr "الدايرة قدّمت معادها: هتقفل بعد {t}"
+
+msgctxt "WowStrings,call.squads_left"
+msgid "{n} squads left"
+msgstr "فاضل {n} فرق"
+
+msgctxt "WowStrings,call.squads_left_solo"
+msgid "{n} players left"
+msgstr "فاضل {n} لاعبين"
+
+msgctxt "WowStrings,call.last_two"
+msgid "The last stand"
+msgstr "المواجهة الأخيرة"
+
+msgctxt "WowStrings,call.last_two_sub"
+msgid "Your squad against the last one"
+msgstr "فرقتك قصاد آخر فرقة"
+
+msgctxt "WowStrings,call.last_two_sub_solo"
+msgid "You against the last one"
+msgstr "إنت قصاد آخر واحد"
 
 msgctxt "WowStrings,match.next"
 msgid "Next match in {s}"
@@ -1153,11 +1589,11 @@ msgstr "الاسم"
 
 msgctxt "WowStrings,match.kills"
 msgid "Kills"
-msgstr "إسقاطات"
+msgstr "قتل"
 
 msgctxt "WowStrings,match.deaths"
 msgid "Deaths"
-msgstr "سقطات"
+msgstr "موت"
 
 msgctxt "WowStrings,compass.n"
 msgid "N"
@@ -1207,13 +1643,13 @@ msgctxt "WowStrings,range.map_credits"
 msgid "Map data: {credits}"
 msgstr "بيانات الخريطة: {credits}"
 
+msgctxt "WowStrings,range.lan"
+msgid "On this network (for testing)"
+msgstr "على نفس الشبكة (للتجربة)"
+
 msgctxt "WowStrings,range.cities"
 msgid "Arab cities (team match with bots)"
 msgstr "مدن عربية (مباراة فرق مع بوتات)"
-
-msgctxt "WowStrings,range.loading_map"
-msgid "Loading {map}…"
-msgstr "جاري التحميل: {map}…"
 
 msgctxt "WowStrings,range.gfx_lowered"
 msgid "The game was running slowly: graphics lowered to {tier} (Settings)"
@@ -1227,6 +1663,10 @@ msgctxt "WowStrings,match.left_kills"
 msgid "{left} left · {kills} kills"
 msgstr "متبقي {left} · قتلاتك {kills}"
 
+msgctxt "WowStrings,match.left_squads"
+msgid "{left} alive · {squads} squads · {kills} kills"
+msgstr "{left} عايش · {squads} فرق · قتلاتك {kills}"
+
 msgctxt "WowStrings,match.zone_banner_wait"
 msgid "The circle closes in {t}"
 msgstr "الدايرة هتقفل بعد {t}"
@@ -1236,8 +1676,8 @@ msgid "The circle is closing — get inside"
 msgstr "الدايرة بتقفل — ادخل جوه"
 
 msgctxt "WowStrings,range.operation_in"
-msgid "Combat operation: {place}"
-msgstr "عملية قتالية: {place}"
+msgid "Battle: {place}"
+msgstr "معركة البقاء: {place}"
 
 msgctxt "WowStrings,match.zone_wait"
 msgid "The circle closes in {s} s"
@@ -1247,9 +1687,17 @@ msgctxt "WowStrings,match.zone_closing"
 msgid "The circle is closing"
 msgstr "الدايرة بتقفل"
 
+msgctxt "WowStrings,match.zone_after_landing"
+msgid "The circle closes {s} s after everyone lands"
+msgstr "الدايرة هتقفل بعد ما الكل ينزل بـ {s} ث"
+
 msgctxt "WowStrings,match.last_standing"
 msgid "Last team standing wins"
 msgstr "آخر فريق عايش يكسب"
+
+msgctxt "WowStrings,item.weapon"
+msgid "the weapon"
+msgstr "السلاح"
 
 msgctxt "WowStrings,item.vest"
 msgid "armour vest"
@@ -1291,6 +1739,10 @@ msgctxt "WowStrings,range.double_kill"
 msgid "Double kill"
 msgstr "قتلتين ورا بعض"
 
+msgctxt "WowStrings,kill.banner"
+msgid "You took down"
+msgstr "قتلت"
+
 msgctxt "WowStrings,range.multi_kill"
 msgid "{n} kills at once"
 msgstr "{n} قتلات ورا بعض"
@@ -1320,8 +1772,12 @@ msgid "Domination: {place}"
 msgstr "سيطرة: {place}"
 
 msgctxt "WowStrings,range.killed_by"
-msgid "Killed by {name} — {gun}, {m} m — {hp} health left"
-msgstr "قتلك {name} — {gun}، من {m} م — باقي له {hp} صحة"
+msgid "Killed by {name} from {m} m — {hp} health left"
+msgstr "قتلك {name} من {m} م — باقي له {hp} صحة"
+
+msgctxt "WowStrings,range.killed_by_mortar"
+msgid "Shelled by {name} from {m} m"
+msgstr "قصفك {name} من {m} م"
 
 msgctxt "WowStrings,item.tag"
 msgid "dog tag"
@@ -1420,8 +1876,8 @@ msgid "Team match"
 msgstr "مباراة فرق"
 
 msgctxt "WowStrings,mode.op"
-msgid "Operation"
-msgstr "عملية قتالية"
+msgid "Battle"
+msgstr "معركة البقاء"
 
 msgctxt "WowStrings,mode.dom"
 msgid "Domination"
@@ -1438,6 +1894,66 @@ msgstr "النقطة الساخنة"
 msgctxt "WowStrings,mode.cp"
 msgid "Landmark"
 msgstr "المَعلم"
+
+msgctxt "WowStrings,mode.case"
+msgid "Case Run"
+msgstr "الحقيبة"
+
+msgctxt "WowStrings,mode.case_line"
+msgid "Grab the case at the landmark, carry it home"
+msgstr "خد الحقيبة من المَعلم ووصّلها لبيتك"
+
+msgctxt "WowStrings,match.case_goal"
+msgid "Bring the case home {n} times"
+msgstr "وصّل الحقيبة لبيتك {n} مرات"
+
+msgctxt "WowStrings,case.new"
+msgid "The case is at {name}"
+msgstr "الحقيبة عند {name}"
+
+msgctxt "WowStrings,case.you_have"
+msgid "You have the case: take it home"
+msgstr "الحقيبة معاك: وصّلها لبيتك"
+
+msgctxt "WowStrings,case.ours_has"
+msgid "{name} has the case: cover them"
+msgstr "الحقيبة مع {name}: احميه"
+
+msgctxt "WowStrings,case.theirs_has"
+msgid "The enemy has the case: stop them"
+msgstr "العدو خد الحقيبة: وقّفه"
+
+msgctxt "WowStrings,case.dropped"
+msgid "The case is down: grab it"
+msgstr "الحقيبة وقعت: خدها"
+
+msgctxt "WowStrings,case.home_ours"
+msgid "Case brought home: a point for us"
+msgstr "وصّلنا الحقيبة: نقطة لينا"
+
+msgctxt "WowStrings,case.home_theirs"
+msgid "They brought the case home"
+msgstr "العدو وصّل الحقيبة"
+
+msgctxt "WowStrings,case.back"
+msgid "The case is back at the landmark"
+msgstr "الحقيبة رجعت للمَعلم"
+
+msgctxt "WowStrings,case.line_mine"
+msgid "Home in {m} m"
+msgstr "البيت على بُعد {m} م"
+
+msgctxt "WowStrings,case.line_free"
+msgid "The case is {m} m away"
+msgstr "الحقيبة على بُعد {m} م"
+
+msgctxt "WowStrings,case.line_ours"
+msgid "Our carrier is {m} m away"
+msgstr "اللي شايل الحقيبة مننا على بُعد {m} م"
+
+msgctxt "WowStrings,case.line_theirs"
+msgid "Enemy carrier {m} m away"
+msgstr "اللي شايل الحقيبة من العدو على بُعد {m} م"
 
 msgctxt "WowStrings,lobby.go"
 msgid "GO"
@@ -1484,8 +2000,28 @@ msgid "All online matches"
 msgstr "كل مباريات الأونلاين"
 
 msgctxt "WowStrings,lobby.map_next"
-msgid "Map ▸"
-msgstr "الخريطة ◂"
+msgid "Cities ▸"
+msgstr "المدن ◂"
+
+msgctxt "WowStrings,lobby.cities"
+msgid "Choose the city"
+msgstr "اختار المدينة"
+
+msgctxt "WowStrings,lobby.change"
+msgid "Change ▾"
+msgstr "تغيير ▾"
+
+msgctxt "WowStrings,lobby.pick_title"
+msgid "Mode and city"
+msgstr "الطور والمدينة"
+
+msgctxt "WowStrings,lobby.range"
+msgid "The range"
+msgstr "ميدان الرماية"
+
+msgctxt "WowStrings,lobby.all_matches_short"
+msgid "Matches"
+msgstr "المباريات"
 
 msgctxt "WowStrings,lobby.modes"
 msgid "Modes"
@@ -1502,6 +2038,22 @@ msgstr "المستوى {n}"
 msgctxt "WowStrings,lobby.town"
 msgid "The town"
 msgstr "البلدة"
+
+msgctxt "WowStrings,lobby.map_hint"
+msgid "Tap a city on the map"
+msgstr "دوس على مدينة في الخريطة"
+
+msgctxt "WowStrings,lobby.districts_1"
+msgid "One area"
+msgstr "منطقة واحدة"
+
+msgctxt "WowStrings,lobby.districts_2"
+msgid "Two areas"
+msgstr "منطقتين"
+
+msgctxt "WowStrings,lobby.districts_n"
+msgid "{n} areas"
+msgstr "{n} مناطق"
 
 msgctxt "WowStrings,lobby.loadout"
 msgid "Loadout"
@@ -1592,8 +2144,8 @@ msgid "Red zone: shelling soon — get under a roof!"
 msgstr "منطقة حمرا: قصف جاي — ادخل تحت سقف!"
 
 msgctxt "WowStrings,range.mosque_closed"
-msgid "No one goes into the mosques: you are back in the street."
-msgstr "المساجد ممنوع الدخول فيها: رجعناك للشارع."
+msgid "No one goes into mosques or churches: you are back in the street."
+msgstr "المساجد والكنايس ممنوع الدخول فيها: رجعناك للشارع."
 
 msgctxt "WowStrings,settings.touch_size"
 msgid "Button size"
@@ -1638,6 +2190,18 @@ msgstr "الظلال"
 msgctxt "WowStrings,settings.screen_shake"
 msgid "Shake on explosions"
 msgstr "اهتزاز الشاشة مع الانفجار"
+
+msgctxt "WowStrings,settings.boarding_scene"
+msgid "Plane boarding scene"
+msgstr "مشهد ركوب الطيارة"
+
+msgctxt "WowStrings,settings.perf_stats"
+msgid "Show performance (FPS)"
+msgstr "اعرض الأداء (الفريمات)"
+
+msgctxt "WowStrings,settings.ping_shown"
+msgid "Show ping"
+msgstr "اعرض البنج"
 
 msgctxt "WowStrings,settings.touch_preset"
 msgid "Sensitivity"
@@ -1807,6 +2371,10 @@ msgctxt "WowStrings,story.failed"
 msgid "Mission failed"
 msgstr "المهمة فشلت"
 
+msgctxt "WowStrings,story.xp_earned"
+msgid "Experience earned: {xp}"
+msgstr "الخبرة المكتسبة: {xp}"
+
 msgctxt "WowStrings,story.start"
 msgid "Start mission"
 msgstr "ابدأ المهمة"
@@ -1906,6 +2474,10 @@ msgstr "{h} م · {v} كم/س — بص لتحت عشان تنزل أسرع"
 msgctxt "WowStrings,range.chute_open"
 msgid "Open the parachute [{key}]"
 msgstr "افتح الباراشوت [{key}]"
+
+msgctxt "WowStrings,range.freefall_tip"
+msgid "Look down to dive"
+msgstr "بص لتحت عشان تنزل أسرع"
 
 msgctxt "WowStrings,story.m3.title"
 msgid "Noon in Al-Balad"
@@ -2436,12 +3008,100 @@ msgid "War"
 msgstr "الحرب"
 
 msgctxt "WowStrings,mode.war_line"
-msgid "Armies occupy the city"
-msgstr "جيوش بتحتل المدينة"
+msgid "Take the city back, district by district"
+msgstr "حرّر المدينة حي بحي"
+
+msgctxt "WowStrings,war.chapter_title.1"
+msgid "Chapter 1 · The foothold"
+msgstr "الفصل الأول · موطئ القدم"
+
+msgctxt "WowStrings,war.chapter_title.2"
+msgid "Chapter 2 · Narrow streets"
+msgstr "الفصل التاني · الشوارع الضيقة"
+
+msgctxt "WowStrings,war.chapter_title.3"
+msgid "Chapter 3 · Heart of the market"
+msgstr "الفصل التالت · قلب السوق"
+
+msgctxt "WowStrings,war.chapter_title.4"
+msgid "Chapter 4 · The counter-attack"
+msgstr "الفصل الرابع · الهجوم المضاد"
+
+msgctxt "WowStrings,war.chapter_title.5"
+msgid "Chapter 5 · Liberation"
+msgstr "الفصل الخامس · التحرير"
+
+msgctxt "WowStrings,war.chapter_story.1"
+msgid "The Grey Legion, a mercenary army, slipped into {city} at night and closed its streets. Your unit of the Shield Force goes in first: take the first landmark and hold it until help arrives."
+msgstr "الفيلق الرمادي، جيش مرتزقة، دخل {city} بالليل وقفل شوارعها. وحدتك من قوات الدرع أول من يدخل: امسكوا أول مَعلم واثبتوا فيه لحد ما الدعم يوصل."
+
+msgctxt "WowStrings,war.chapter_story.2"
+msgid "The Legion fell back, but left marksmen on the roofs. Push on to the next landmark and hold it, and watch every window."
+msgstr "الفيلق رجع لورا بس ساب قناصة فوق الأسطح. اتقدموا للمَعلم اللي بعده وامسكوه، وخلوا بالكم من كل شباك."
+
+msgctxt "WowStrings,war.chapter_story.3"
+msgid "The Legion keeps its supplies near the market. Take the landmark there and their supply line is cut."
+msgstr "الفيلق مخزّن إمداداته جنب السوق. خدوا المَعلم هناك وخط إمدادهم يتقطع."
+
+msgctxt "WowStrings,war.chapter_story.4"
+msgid "The Legion has gathered everything it has left and is coming back. Hold the landmark whatever happens."
+msgstr "الفيلق لمّ كل اللي باقي عنده وراجع بكل قوته. اثبتوا في المَعلم مهما حصل."
+
+msgctxt "WowStrings,war.chapter_story.5"
+msgid "One landmark is still in the Legion's hands. Take it and {city} is its people's again."
+msgstr "آخر مَعلم لسه في إيد الفيلق. خدوه و{city} ترجع لأهلها."
+
+msgctxt "WowStrings,war.chapter_of"
+msgid "Chapter {n} of {all}"
+msgstr "الفصل {n} من {all}"
+
+msgctxt "WowStrings,war.liberated"
+msgid "Liberated"
+msgstr "اتحررت"
+
+msgctxt "WowStrings,war.won"
+msgid "Chapter won: the next one is open"
+msgstr "كسبتوا الفصل: اللي بعده اتفتح"
+
+msgctxt "WowStrings,war.city_free"
+msgid "{city} is free"
+msgstr "{city} اتحررت"
+
+msgctxt "WowStrings,war.goal.1"
+msgid "Take the first landmark and hold it"
+msgstr "خدوا أول مَعلم واثبتوا فيه"
+
+msgctxt "WowStrings,war.goal.2"
+msgid "Hold the landmark, watch the roofs"
+msgstr "امسكوا المَعلم وخلوا بالكم من الأسطح"
+
+msgctxt "WowStrings,war.goal.3"
+msgid "Take the market landmark and cut their supplies"
+msgstr "خدوا مَعلم السوق واقطعوا إمدادهم"
+
+msgctxt "WowStrings,war.goal.4"
+msgid "Hold the landmark whatever comes"
+msgstr "اثبتوا في المَعلم مهما حصل"
+
+msgctxt "WowStrings,war.goal.5"
+msgid "Take the last landmark and free the city"
+msgstr "خدوا آخر مَعلم وحرروا المدينة"
+
+msgctxt "WowStrings,war.goal_label"
+msgid "Objective"
+msgstr "الهدف"
+
+msgctxt "WowStrings,war.brief_eyebrow"
+msgid "War · {city}"
+msgstr "الحرب · {city}"
+
+msgctxt "WowStrings,war.brief_won"
+msgid "{n} of {all} chapters won"
+msgstr "كسبتوا {n} من {all} فصول"
 
 msgctxt "WowStrings,mode.story_line"
-msgid "The missions: Riyadh, Cairo, Jeddah"
-msgstr "المهمات: الرياض، القاهرة، جدة"
+msgid "Three chapters, twelve missions across the region"
+msgstr "تلات فصول، اتناشر مهمة في المنطقة"
 
 msgctxt "WowStrings,mode.soon"
 msgid "Soon"
@@ -2471,9 +3131,101 @@ msgctxt "WowStrings,bag.drop"
 msgid "Drop"
 msgstr "ارمي"
 
+msgctxt "WowStrings,bag.ground"
+msgid "On the ground"
+msgstr "على الأرض"
+
+msgctxt "WowStrings,bag.items"
+msgid "In the bag"
+msgstr "في الشنطة"
+
+msgctxt "WowStrings,bag.gear"
+msgid "Gear"
+msgstr "العتاد"
+
+msgctxt "WowStrings,bag.take"
+msgid "Take"
+msgstr "خد"
+
+msgctxt "WowStrings,bag.space"
+msgid "Space"
+msgstr "المساحة"
+
+msgctxt "WowStrings,bag.none_near"
+msgid "Nothing in reach"
+msgstr "مفيش حاجة جنبك"
+
+msgctxt "WowStrings,bag.empty"
+msgid "Nothing in the bag yet"
+msgstr "الشنطة فاضية"
+
+msgctxt "WowStrings,bag.slot_empty"
+msgid "Empty"
+msgstr "فاضي"
+
+msgctxt "WowStrings,bag.no_pack"
+msgid "No backpack"
+msgstr "من غير شنطة ظهر"
+
+msgctxt "WowStrings,bag.pack_level"
+msgid "Backpack Lv. {n}"
+msgstr "شنطة مستوى {n}"
+
+msgctxt "WowStrings,bag.none_near_hint"
+msgid "Walk up to anything on the ground and it shows here"
+msgstr "قرّب من أي حاجة على الأرض وهتظهر هنا"
+
+msgctxt "WowStrings,bag.empty_hint"
+msgid "What you take from the ground goes in here"
+msgstr "اللي تاخده من على الأرض بيتحط هنا"
+
+msgctxt "WowStrings,bag.weapons"
+msgid "Weapons"
+msgstr "السلاح"
+
+msgctxt "WowStrings,bag.protection"
+msgid "Protection"
+msgstr "الحماية"
+
 msgctxt "WowStrings,hud.metres"
 msgid "%d m"
 msgstr "%d م"
+
+msgctxt "WowStrings,hud.alive"
+msgid "Alive"
+msgstr "عايش"
+
+msgctxt "WowStrings,hud.kills"
+msgid "Kills"
+msgstr "قتل"
+
+msgctxt "WowStrings,hud.zone_held"
+msgid "After landing"
+msgstr "بعد النزول"
+
+msgctxt "WowStrings,hud.zone_closing"
+msgid "Closing"
+msgstr "بتقفل"
+
+msgctxt "WowStrings,hud.map_title"
+msgid "Map"
+msgstr "الخريطة"
+
+msgctxt "WowStrings,hud.map_inside"
+msgid "Inside the safe circle"
+msgstr "انت جوه الأمان"
+
+msgctxt "WowStrings,hud.map_to_safety"
+msgid "%d m to safety"
+msgstr "%d م للأمان"
+
+msgctxt "WowStrings,hud.map_unmark"
+msgid "Remove marker"
+msgstr "شيل العلامة"
+
+msgctxt "WowStrings,hud.zone_done"
+msgid "Last circle"
+msgstr "آخر دايرة"
 
 msgctxt "WowStrings,hud.kmh"
 msgid "%d km/h"
@@ -2482,6 +3234,10 @@ msgstr "%d كم/س"
 msgctxt "WowStrings,settings.touch_real_icons"
 msgid "Realistic button icons"
 msgstr "أيقونات أزرار واقعية"
+
+msgctxt "WowStrings,settings.touch_more_buttons"
+msgid "More buttons on screen (map; swap; view; peek)"
+msgstr "أزرار أكتر على الشاشة (الخريطة، تبديل السلاح، الكاميرا، الميل)"
 
 msgctxt "WowStrings,range.leave_match"
 msgid "Leave the match"
@@ -2668,8 +3424,44 @@ msgid "Flash grenade"
 msgstr "قنبلة صوت وضوء"
 
 msgctxt "WowStrings,settings.voice_mic"
-msgid "Voice chat microphone (hold Y: team, U: everyone)"
-msgstr "مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)"
+msgid "Voice chat microphone (hold K: squad, Y: team, U: everyone; on a phone, hold the mic button)"
+msgstr "مايك الكلام بالصوت (اضغط مع الاستمرار K: السكواد، Y: الفريق، U: الكل، وعلى الموبايل زرار المايك)"
+
+msgctxt "WowStrings,voice.mic_off"
+msgid "Turn on the voice chat microphone in Settings to talk"
+msgstr "شغّل مايك الكلام من الإعدادات علشان تتكلم"
+
+msgctxt "WowStrings,bounty.new"
+msgid "%s is wanted: everyone sees where every 8 s. Bring them down for +300"
+msgstr "%s بقى مطلوب: مكانه بيبان للكل كل 8 ثواني. اللي يوقّعه ياخد +300"
+
+msgctxt "WowStrings,bounty.you"
+msgid "You're wanted! Everyone sees where you are every 8 s. Last %d s for +500"
+msgstr "إنت بقيت مطلوب! مكانك بيبان للكل كل 8 ثواني. اصمد %d ثانية وخد +500"
+
+msgctxt "WowStrings,bounty.seen"
+msgid "They've seen where you are! %d s to go"
+msgstr "مكانك بان! فاضل %d ثانية"
+
+msgctxt "WowStrings,bounty.claimed"
+msgid "%s brought down the wanted %s"
+msgstr "%s وقّع المطلوب %s"
+
+msgctxt "WowStrings,bounty.you_claimed"
+msgid "You brought down the wanted! +%d"
+msgstr "وقّعت المطلوب! +%d"
+
+msgctxt "WowStrings,bounty.down"
+msgid "The wanted %s is down"
+msgstr "المطلوب %s وقع"
+
+msgctxt "WowStrings,bounty.survived"
+msgid "%s lasted as the wanted"
+msgstr "%s نجا وهو مطلوب"
+
+msgctxt "WowStrings,bounty.you_survived"
+msgid "You lasted as the wanted! +%d"
+msgstr "نجيت وإنت مطلوب! +%d"
 
 msgctxt "WowStrings,prompt.job_take"
 msgid "Take a parcel to {item} (pay {n})"
@@ -3314,3 +4106,3359 @@ msgstr "بالليل بعيد عن النور خريطتك مش هتعرف إن�
 msgctxt "WowStrings,range.compass_found"
 msgid "A compass: at night you will not lose your way"
 msgstr "بوصلة: بالليل مش هتتوه تاني"
+
+msgctxt "WowStrings,story.m4.title"
+msgid "Dusk at the Caravan Khan"
+msgstr "غروب عند خان القوافل"
+
+msgctxt "WowStrings,story.m4.brief1"
+msgid "Damascus, the old city. The mercenaries have cut the road to the caravan khan to starve the traders of their last convoy."
+msgstr "دمشق، المدينة القديمة. المرتزقة قطعوا الطريق على خان القوافل علشان يمنعوا آخر قافلة للتجار."
+
+msgctxt "WowStrings,story.m4.brief2"
+msgid "Hana's cousins are the drivers inside. They cannot leave while armed men hold the lane."
+msgstr "ولاد عم هنا هما السواقين جوّا الخان. مش هيعرفوا يطلعوا طول ما رجالة مسلّحة ماسكة الزقاق."
+
+msgctxt "WowStrings,story.m4.brief3"
+msgid "Reach the khan, clear the lane, hold the gate while the convoy gets out, then take the car."
+msgstr "وصّل للخان، نضّف الزقاق، اثبت عند البوابة لحد ما القافلة تخرج، وبعدين اركب العربية."
+
+msgctxt "WowStrings,story.m4.obj1"
+msgid "Reach the caravan khan"
+msgstr "وصّل لخان القوافل"
+
+msgctxt "WowStrings,story.m4.obj2"
+msgid "Clear the lane in front of the khan"
+msgstr "نضّف الزقاق قدام الخان"
+
+msgctxt "WowStrings,story.m4.obj3"
+msgid "Hold the gate while the convoy leaves"
+msgstr "اثبت عند البوابة لحد ما القافلة تخرج"
+
+msgctxt "WowStrings,story.m4.obj4"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m4.l1"
+msgid "The light is going. The drivers are waiting behind the khan's gate."
+msgstr "النور بيروح. السواقين مستنيين ورا بوابة الخان."
+
+msgctxt "WowStrings,story.m4.l2"
+msgid "Stay close to the walls. They watch the lane from the roofs."
+msgstr "خليك جنب الحيطان. بيراقبوا الزقاق من فوق السطوح."
+
+msgctxt "WowStrings,story.m4.l3"
+msgid "Four of them in the lane. Take them before the dark."
+msgstr "أربعة في الزقاق. خلّصهم قبل ما يضلّم."
+
+msgctxt "WowStrings,story.m4.l4"
+msgid "One at the corner by the well, watch your left!"
+msgstr "واحد عند الناصية جنب البير، خلّي بالك من شمالك!"
+
+msgctxt "WowStrings,story.m4.l5"
+msgid "The first carts are rolling out. Keep the gate clear."
+msgstr "أول العربيات بتتحرك. خلّي البوابة فاضية."
+
+msgctxt "WowStrings,story.m4.l6"
+msgid "Last cart is through. A few more seconds."
+msgstr "آخر عربية عدّت. كمان ثواني."
+
+msgctxt "WowStrings,story.m4.l7"
+msgid "All of them are out and safe. The car is past the corner, go!"
+msgstr "كلهم خرجوا وبخير. العربية ورا الناصية، يلا!"
+
+msgctxt "WowStrings,story.campaign_complete"
+msgid "Campaign complete"
+msgstr "الحملة اكتملت"
+
+msgctxt "WowStrings,story.resume"
+msgid "Resume: %s"
+msgstr "كمّل من: %s"
+
+msgctxt "WowStrings,story.start_over"
+msgid "Start over"
+msgstr "ابدأ من الأول"
+
+msgctxt "WowStrings,story.m2.escort_lost"
+msgid "Mission failed: Hana fell"
+msgstr "المهمة فشلت: هنا وقعت"
+
+msgctxt "WowStrings,story.m3.escort_lost"
+msgid "Mission failed: Yasser fell"
+msgstr "المهمة فشلت: ياسر وقع"
+
+msgctxt "WowStrings,story.chapter_short.1"
+msgid "Chapter 1"
+msgstr "الفصل الأول"
+
+msgctxt "WowStrings,story.chapter_short.2"
+msgid "Chapter 2"
+msgstr "الفصل الثاني"
+
+msgctxt "WowStrings,story.chapter_name.1"
+msgid "Chapter 1 · The Shipment"
+msgstr "الفصل الأول · الشحنة"
+
+msgctxt "WowStrings,story.chapter_name.2"
+msgid "Chapter 2 · Follow the Money"
+msgstr "الفصل الثاني · ورا الفلوس"
+
+msgctxt "WowStrings,story.chapter_done.1"
+msgid "Chapter 1 complete"
+msgstr "الفصل الأول اكتمل"
+
+msgctxt "WowStrings,story.search_count"
+msgid "Found %d of %d"
+msgstr "لقيت %d من %d"
+
+msgctxt "WowStrings,story.who.munir"
+msgid "Munir"
+msgstr "منير"
+
+msgctxt "WowStrings,story.card_time.rain"
+msgid "Rain"
+msgstr "مطر"
+
+msgctxt "WowStrings,story.card_time.night_rain"
+msgid "Rainy night"
+msgstr "ليلة ممطرة"
+
+msgctxt "WowStrings,story.m5.title"
+msgid "Night in Al-Rusafa"
+msgstr "ليل في الرصافة"
+
+msgctxt "WowStrings,story.m5.brief1"
+msgid "Baghdad, the old quarter by the river. The papers from Jeddah lead here: the mercenaries are paid in cash, through couriers who never meet twice."
+msgstr "بغداد، الحي القديم على النهر. الأوراق اللي جت من جدة بتوصّل هنا: المرتزقة بيقبضوا كاش على إيد سعاة عمرهم ما قابلوا بعض مرتين."
+
+msgctxt "WowStrings,story.m5.brief2"
+msgid "Yasser can read their ledgers. Four of the couriers' drops are hidden in the lanes round the old hall, and he needs every one."
+msgstr "ياسر بيعرف يقرا دفاترهم. فيه أربع نقط تسليم مستخبية في الحواري حوالين القاعة القديمة، وهو محتاجهم كلهم."
+
+msgctxt "WowStrings,story.m5.brief3"
+msgid "Search the lanes in the dark and collect the four drops, deal with the guards who come for you, and get out."
+msgstr "فتّش الحواري في الضلمة وهات النقط الأربعة، وخلّص الحراس اللي هييجوا عليك، واطلع."
+
+msgctxt "WowStrings,story.m5.obj1"
+msgid "Reach the old hall"
+msgstr "وصّل للقاعة القديمة"
+
+msgctxt "WowStrings,story.m5.obj2"
+msgid "Search the lanes for the couriers' drops"
+msgstr "فتّش الحواري على نقط السعاة"
+
+msgctxt "WowStrings,story.m5.obj3"
+msgid "Clear the guards who found you"
+msgstr "نضّف الحراس اللي لقوك"
+
+msgctxt "WowStrings,story.m5.obj4"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m5.l1"
+msgid "Night over the river. Keep your lamp off and your steps quiet."
+msgstr "ليل على النهر. طفّي النور وامشي بهدوء."
+
+msgctxt "WowStrings,story.m5.l2"
+msgid "Four drops, four pouches. Each one has a seal, and I need to see them all."
+msgstr "أربع نقط، أربع شنط. كل واحدة ليها ختم، ولازم أشوفهم كلهم."
+
+msgctxt "WowStrings,story.m5.l3"
+msgid "Check the corners, the doorways, the stalls shut for the night."
+msgstr "دوّر في الأركان وعند الأبواب وعلى الدكاكين المقفولة."
+
+msgctxt "WowStrings,story.m5.l4"
+msgid "Someone is watching the lane. Keep moving."
+msgstr "فيه حد بيراقب الزقاق. كمّل حركة."
+
+msgctxt "WowStrings,story.m5.l5"
+msgid "Nearly there. Don't stop, they change shifts at midnight."
+msgstr "قربنا. ماتوقفش، بيبدّلوا الورديات عند نص الليل."
+
+msgctxt "WowStrings,story.m5.l6"
+msgid "They found out! Hold the lane, don't let them reach the pouches!"
+msgstr "عرفوا! امسك الزقاق، ماتخليهمش يوصلوا للشنط!"
+
+msgctxt "WowStrings,story.m5.l7"
+msgid "Keep your head down. I'm reading, you shoot."
+msgstr "وطّي راسك. أنا بقرا وانت اضرب."
+
+msgctxt "WowStrings,story.m5.l8"
+msgid "Yasser has the seals. All four are stamped the same: a consortium. The car is round the corner, go!"
+msgstr "ياسر معاه الأختام. الأربعة بنفس الختم: كونسورتيوم. العربية ورا الناصية، يلا!"
+
+msgctxt "WowStrings,story.m6.title"
+msgid "Morning over the Harbour"
+msgstr "صباح على الميناء"
+
+msgctxt "WowStrings,story.m6.brief1"
+msgid "Tripoli, the old city by the sea. The seals name one Consortium and one cargo: crates leaving the old harbour this morning."
+msgstr "طرابلس، المدينة القديمة على البحر. الأختام بتدل على كونسورتيوم واحد وشحنة واحدة: صناديق خارجة من الميناء القديم الصبح."
+
+msgctxt "WowStrings,story.m6.brief2"
+msgid "The crates are stacked in the yards round the big compound by the old harbour. Hana must photograph their tags and plant a tracking beacon, so we can follow the ship."
+msgstr "الصناديق متكدسة في الساحات حوالين المجمّع الكبير جنب الميناء القديم. هنا لازم تصوّر بياناتها وتركّب جهاز تتبّع، علشان نمشي ورا المركب."
+
+msgctxt "WowStrings,story.m6.brief3"
+msgid "Find the crates, set the beacon quietly, then hold while it syncs. After that, out."
+msgstr "لاقي الصناديق، ركّب الجهاز بهدوء، واثبت لحد ما يتزامن. وبعدها اطلع."
+
+msgctxt "WowStrings,story.m6.obj1"
+msgid "Reach the old harbour yards"
+msgstr "وصّل لساحات الميناء القديم"
+
+msgctxt "WowStrings,story.m6.obj2"
+msgid "Find the three marked crates"
+msgstr "لاقي الصناديق التلاتة المعلّمة"
+
+msgctxt "WowStrings,story.m6.obj3"
+msgid "Set the tracking beacon [hold use]"
+msgstr "ركّب جهاز التتبع [اضغط مطولًا على الاستخدام]"
+
+msgctxt "WowStrings,story.m6.obj4"
+msgid "Hold while the beacon syncs"
+msgstr "اثبت لحد ما الجهاز يتزامن"
+
+msgctxt "WowStrings,story.m6.obj5"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m6.l1"
+msgid "Morning light, the harbour is waking up. Walk like a dockhand."
+msgstr "ضوء الصبح والميناء بيصحى. امشي زي عامل الرصيف."
+
+msgctxt "WowStrings,story.m6.l2"
+msgid "The marked crates have blue tape. Three of them, spread round the yards."
+msgstr "الصناديق المعلّمة عليها شريط أزرق. تلاتة، متفرقين في الساحات."
+
+msgctxt "WowStrings,story.m6.l3"
+msgid "Read the tags, don't touch the locks. Quietly."
+msgstr "اقرا البيانات ومتلمسش الأقفال. بهدوء."
+
+msgctxt "WowStrings,story.m6.l4"
+msgid "Two men on the wall. They haven't looked down yet."
+msgstr "اتنين فوق السور. لسه ما بصّوش تحت."
+
+msgctxt "WowStrings,story.m6.l5"
+msgid "That's all three. Set the beacon in the last crate and hold it till it clicks."
+msgstr "ده التلاتة. ركّب الجهاز في آخر صندوق وامسكه لحد ما يطقّ."
+
+msgctxt "WowStrings,story.m6.l6"
+msgid "It's syncing. Forty seconds, and they've noticed the dock gate."
+msgstr "بيتزامن. أربعين ثانية، وهم لاحظوا بوابة الرصيف."
+
+msgctxt "WowStrings,story.m6.l7"
+msgid "More trucks at the gate. Hold your ground!"
+msgstr "عربيات زيادة عند البوابة. اثبت مكانك!"
+
+msgctxt "WowStrings,story.m6.l8"
+msgid "Signal confirmed. The ship is heading east, to the Gulf. The car is at the quay, go!"
+msgstr "الإشارة وصلت. المركب رايح شرق، ناحية الخليج. العربية عند الرصيف، يلا!"
+
+msgctxt "WowStrings,story.m7.title"
+msgid "Rain on the Casbah"
+msgstr "مطر على القصبة"
+
+msgctxt "WowStrings,story.m7.brief1"
+msgid "Algiers, the old Casbah, in the rain. The seals led us to a clerk named Munir: he kept the Consortium's books, and they took him when he began copying them."
+msgstr "الجزائر، القصبة القديمة، تحت المطر. الأختام وصّلتنا لموظف اسمه منير: كان ماسك دفاتر الكونسورتيوم، وخطفوه لما بدأ ينسخها."
+
+msgctxt "WowStrings,story.m7.brief2"
+msgid "He is held in the old palace compound, with five guards on the doors. He knows whose hand signs the cheques."
+msgstr "محبوس في مجمّع القصر القديم وخمسة حراس على الأبواب. هو عارف إيد مين اللي بتمضي الشيكات."
+
+msgctxt "WowStrings,story.m7.brief3"
+msgid "Take out the guards, reach him, and keep him alive while he talks. Then get him out."
+msgstr "خلّص الحراس، وصّل له، وحافظ عليه حي وهو بيتكلم. وبعدين اطلع بيه."
+
+msgctxt "WowStrings,story.m7.obj1"
+msgid "Reach the old palace compound"
+msgstr "وصّل لمجمّع القصر القديم"
+
+msgctxt "WowStrings,story.m7.obj2"
+msgid "Free Munir: clear his guards and reach him"
+msgstr "حرّر منير: خلّص حراسه ووصّل له"
+
+msgctxt "WowStrings,story.m7.obj3"
+msgid "Keep Munir alive while he talks"
+msgstr "حافظ على منير وهو بيتكلم"
+
+msgctxt "WowStrings,story.m7.obj4"
+msgid "Get Munir to the car"
+msgstr "وصّل منير للعربية"
+
+msgctxt "WowStrings,story.m7.l1"
+msgid "Heavy rain. Their scouts can't hear you, but you can't hear them either."
+msgstr "مطر تقيل. الكشافة بتوعهم مش هيسمعوك، بس انت كمان مش هتسمعهم."
+
+msgctxt "WowStrings,story.m7.l2"
+msgid "Munir is on the upper floor. Five guards, and the rain hides the rest."
+msgstr "منير في الدور اللي فوق. خمسة حراس، والمطر مخبّي الباقي."
+
+msgctxt "WowStrings,story.m7.l3"
+msgid "Take the guards first. I'll cover the stairs."
+msgstr "خلّص الحراس الأول. أنا هغطي السلم."
+
+msgctxt "WowStrings,story.m7.l4"
+msgid "Here! I'm here! Please, hurry!"
+msgstr "هنا! أنا هنا! بالله عليكم، بسرعة!"
+
+msgctxt "WowStrings,story.m7.l5"
+msgid "Listen. The cheques are signed by one hand only: the Director. His office is in Riyadh, in a tower of glass."
+msgstr "اسمع. الشيكات بتتمضي بإيد واحدة بس: المدير. مكتبه في الرياض، في برج من الزجاج."
+
+msgctxt "WowStrings,story.m7.l6"
+msgid "They're coming back for him! Keep him safe, hold the door."
+msgstr "راجعين عشانه! حافظ عليه وامسك الباب."
+
+msgctxt "WowStrings,story.m7.l7"
+msgid "Munir talked. The Director's tower in Riyadh moves the last transfer tonight. The car is at the end of the lane, go!"
+msgstr "منير اتكلم. برج المدير في الرياض هيحرّك آخر تحويل الليلة. العربية آخر الزقاق، يلا!"
+
+msgctxt "WowStrings,story.m7.escort_lost"
+msgid "Mission failed: Munir fell"
+msgstr "المهمة فشلت: منير وقع"
+
+msgctxt "WowStrings,story.m8.title"
+msgid "The Glass Tower"
+msgstr "البرج الزجاجي"
+
+msgctxt "WowStrings,story.m8.brief1"
+msgid "Riyadh, tonight, in the rain. The Director's tower stands over Al-Olaya, and the Consortium moves its last transfer before dawn."
+msgstr "الرياض، الليلة، تحت المطر. برج المدير واقف فوق العليا، والكونسورتيوم بيحرّك آخر تحويل قبل الفجر."
+
+msgctxt "WowStrings,story.m8.brief2"
+msgid "Four relay boxes in the streets round the tower carry the transfer. Cut them all, or the money slips away."
+msgstr "أربع صناديق إرسال في الشوارع حوالين البرج شايلة التحويل. اقطعهم كلهم، وإلا الفلوس هتهرب."
+
+msgctxt "WowStrings,story.m8.brief3"
+msgid "Then take the tower's yard, set the charge on the vault, hold while Hana wipes the backups, and get out. This ends tonight."
+msgstr "وبعدين خد ساحة البرج، ركّب الشحنة على الخزنة، واثبت لحد ما هنا تمسح النسخ الاحتياطية، واطلع. ده بيخلص الليلة."
+
+msgctxt "WowStrings,story.m8.obj1"
+msgid "Reach the tower"
+msgstr "وصّل للبرج"
+
+msgctxt "WowStrings,story.m8.obj2"
+msgid "Cut the four relay boxes"
+msgstr "اقطع صناديق الإرسال الأربعة"
+
+msgctxt "WowStrings,story.m8.obj3"
+msgid "Clear the tower's yard"
+msgstr "نضّف ساحة البرج"
+
+msgctxt "WowStrings,story.m8.obj4"
+msgid "Set the charge on the vault [hold use]"
+msgstr "ركّب الشحنة على الخزنة [اضغط مطولًا على الاستخدام]"
+
+msgctxt "WowStrings,story.m8.obj5"
+msgid "Hold while Hana wipes the backups"
+msgstr "اثبت لحد ما هنا تمسح النسخ الاحتياطية"
+
+msgctxt "WowStrings,story.m8.obj6"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m8.l1"
+msgid "This is the last one. The Consortium's money ends tonight, in this tower."
+msgstr "دي آخر واحدة. فلوس الكونسورتيوم بتخلص الليلة، في البرج ده."
+
+msgctxt "WowStrings,story.m8.l2"
+msgid "I've waited for this since the gate at Al-Dirah."
+msgstr "مستني اللحظة دي من بوابة الديرة."
+
+msgctxt "WowStrings,story.m8.l3"
+msgid "Relay boxes: grey, locked, humming. They'll be on the corners."
+msgstr "صناديق الإرسال: رمادي ومقفولة وليها أزيز. هتلاقيها عند النواصي."
+
+msgctxt "WowStrings,story.m8.l4"
+msgid "Their patrols are circling. Watch yourself, the rain hides them."
+msgstr "دورياتهم بتلف. خلّي بالك، المطر بيخبّيهم."
+
+msgctxt "WowStrings,story.m8.l5"
+msgid "The transfer is thinning out. Hurry, there are still two!"
+msgstr "التحويل بيضعف. بسرعة، لسه فاضل اتنين!"
+
+msgctxt "WowStrings,story.m8.l6"
+msgid "The yard is full of them. You take the left, I'll take the right."
+msgstr "الساحة مليانة منهم. انت على الشمال وأنا على اليمين."
+
+msgctxt "WowStrings,story.m8.l7"
+msgid "Don't let them shut the gates behind us!"
+msgstr "ماتخليهمش يقفلوا البوابات ورانا!"
+
+msgctxt "WowStrings,story.m8.l8"
+msgid "The vault. Set the charge and hold it till the light turns green."
+msgstr "الخزنة. ركّب الشحنة وامسكها لحد ما النور يبقى أخضر."
+
+msgctxt "WowStrings,story.m8.l9"
+msgid "I'm wiping the backups. Fifty seconds, and they know it."
+msgstr "بمسح النسخ الاحتياطية. خمسين ثانية، وهم عارفين."
+
+msgctxt "WowStrings,story.m8.l10"
+msgid "Everything they have is coming at you. Hold!"
+msgstr "كل اللي عندهم جاي عليك. اثبت!"
+
+msgctxt "WowStrings,story.m8.l11"
+msgid "Almost. Almost."
+msgstr "قربنا. قربنا."
+
+msgctxt "WowStrings,story.m8.l12"
+msgid "It's done. The accounts are frozen, the Consortium is finished, and so is the mercenaries' pay. The car is on the avenue, let's go home!"
+msgstr "خلصت. الحسابات اتجمّدت، الكونسورتيوم انتهى، وفلوس المرتزقة معاه. العربية في الشارع، يلا نرجع!"
+
+msgctxt "WowStrings,difficulty.easy"
+msgid "Easy"
+msgstr "سهل"
+
+msgctxt "WowStrings,difficulty.normal"
+msgid "Normal"
+msgstr "عادي"
+
+msgctxt "WowStrings,difficulty.hard"
+msgid "Hard"
+msgstr "صعب"
+
+msgctxt "WowStrings,difficulty.veteran"
+msgid "Veteran"
+msgstr "محارب"
+
+msgctxt "WowStrings,lobby.time"
+msgid "Time: {time}"
+msgstr "الوقت: {time}"
+
+msgctxt "WowStrings,lobby.time_any"
+msgid "Any"
+msgstr "أي وقت"
+
+msgctxt "WowStrings,lobby.difficulty"
+msgid "Difficulty: {level}"
+msgstr "الصعوبة: {level}"
+
+msgctxt "WowStrings,story.difficulty_line"
+msgid "Difficulty: {level}"
+msgstr "مستوى الصعوبة: {level}"
+
+msgctxt "WowStrings,story.difficulty_hint"
+msgid "Harder levels send more enemies who aim better and hit harder, and pay more experience."
+msgstr "كل ما المستوى يصعب بييجي أعداء أكتر، بيصوّبوا أحسن وضربتهم أوجع، والخبرة أكتر."
+
+msgctxt "WowStrings,story.difficulty_change"
+msgid "Change difficulty"
+msgstr "غيّر الصعوبة"
+
+msgctxt "WowStrings,story.xp_paid_before"
+msgid "Experience already earned on this level or a harder one"
+msgstr "الخبرة دي اتاخدت قبل كده على المستوى ده أو على مستوى أصعب"
+
+msgctxt "WowStrings,story.chapter_short.3"
+msgid "Chapter 3"
+msgstr "الفصل الثالث"
+
+msgctxt "WowStrings,story.chapter_name.3"
+msgid "Chapter 3 · The Unpaid"
+msgstr "الفصل الثالث · اللي ماقبضوش"
+
+msgctxt "WowStrings,story.chapter_done.2"
+msgid "Chapter 2 complete"
+msgstr "الفصل الثاني اكتمل"
+
+msgctxt "WowStrings,story.who.jaber"
+msgid "Colonel Jaber"
+msgstr "العقيد جابر"
+
+msgctxt "WowStrings,story.time_left"
+msgid "Time: %d:%02d"
+msgstr "الوقت: %d:%02d"
+
+msgctxt "WowStrings,story.unseen"
+msgid "Stay unseen"
+msgstr "من غير ما حد يشوفك"
+
+msgctxt "WowStrings,story.lost_spotted"
+msgid "Mission failed: you were spotted"
+msgstr "المهمة فشلت: حد شافك"
+
+msgctxt "WowStrings,story.lost_time"
+msgid "Mission failed: time ran out"
+msgstr "المهمة فشلت: الوقت خلص"
+
+msgctxt "WowStrings,story.m9.lost_time"
+msgid "Mission failed: the ledgers burned"
+msgstr "المهمة فشلت: الدفاتر اتحرقت"
+
+msgctxt "WowStrings,story.m10.lost_time"
+msgid "Mission failed: the road was sealed"
+msgstr "المهمة فشلت: الطريق اتقفل"
+
+msgctxt "WowStrings,story.m10.escort_lost"
+msgid "Mission failed: Rashid fell"
+msgstr "المهمة فشلت: راشد وقع"
+
+msgctxt "WowStrings,story.m11.lost_spotted"
+msgid "Mission failed: the sentries saw you"
+msgstr "المهمة فشلت: الحراس شافوك"
+
+msgctxt "WowStrings,story.m12.lost_spotted"
+msgid "Mission failed: the guards raised the alarm"
+msgstr "المهمة فشلت: الحراس دقّوا الإنذار"
+
+msgctxt "WowStrings,story.m12.lost_time"
+msgid "Mission failed: the charge was set too late"
+msgstr "المهمة فشلت: الشحنة اتركّبت متأخر"
+
+msgctxt "WowStrings,story.m9.title"
+msgid "No Pay, No Orders"
+msgstr "من غير مرتب، من غير أوامر"
+
+msgctxt "WowStrings,story.m9.brief1"
+msgid "Beirut, downtown, at noon. The Consortium's money is frozen, and its mercenaries have not been paid for a week. Their commander, Colonel Jaber, keeps them in line with one thing: a paymaster's ledgers, which say who owes whom."
+msgstr "بيروت، وسط البلد، وقت الضهر. فلوس الكونسورتيوم اتجمّدت، والمرتزقة ما قبضوش من أسبوع. قائدهم العقيد جابر ماسكهم بحاجة واحدة: دفاتر الصرّاف، اللي مكتوب فيها مين له عند مين."
+
+msgctxt "WowStrings,story.m9.brief2"
+msgid "The ledgers are in an old building in the middle of the quarter. If we hold them, we know every officer Jaber can still count on. But the paymaster's crew has already started to feed the stoves."
+msgstr "الدفاتر في مبنى قديم في نص الحي. لو مسكناها نعرف كل ظابط لسه جابر معتمد عليه. بس عمّال الصرّاف بدأوا يولّعوا في الورق."
+
+msgctxt "WowStrings,story.m9.brief3"
+msgid "Clear the guards at the old building, then find the three ledgers before the paper burns. Be quick: paper burns fast."
+msgstr "نضّف حراس المبنى القديم، وبعدين لاقي الدفاتر التلاتة قبل ما الورق يتحرق. بسرعة: الورق بيتحرق بسرعة."
+
+msgctxt "WowStrings,story.m9.obj1"
+msgid "Reach the old building"
+msgstr "وصّل للمبنى القديم"
+
+msgctxt "WowStrings,story.m9.obj2"
+msgid "Clear the paymaster's guards"
+msgstr "نضّف حراس الصرّاف"
+
+msgctxt "WowStrings,story.m9.obj3"
+msgid "Find the three ledgers before they burn"
+msgstr "لاقي الدفاتر التلاتة قبل ما يتحرقوا"
+
+msgctxt "WowStrings,story.m9.obj4"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m9.l1"
+msgid "Noon, and the streets are full. Keep your weapon low until the doors."
+msgstr "الضهر والشوارع زحمة. نزّل سلاحك لحد الأبواب."
+
+msgctxt "WowStrings,story.m9.l2"
+msgid "No pay for a week. Half of them are only here because Jaber holds their passports."
+msgstr "أسبوع من غير مرتب. نصهم هنا بس علشان جابر ماسك جوازاتهم."
+
+msgctxt "WowStrings,story.m9.l3"
+msgid "The yard first. Nobody burns anything while we have their attention."
+msgstr "الساحة الأول. مفيش حد هيحرق حاجة وإحنا شاغلينهم."
+
+msgctxt "WowStrings,story.m9.l4"
+msgid "Smoke in the windows: they are burning the books. Three ledgers, green covers. Hurry!"
+msgstr "دخان في الشبابيك: بيحرقوا الدفاتر. تلات دفاتر، غلافهم أخضر. بسرعة!"
+
+msgctxt "WowStrings,story.m9.l5"
+msgid "Half the paper is ash. Move!"
+msgstr "نص الورق بقى رماد. اتحرك!"
+
+msgctxt "WowStrings,story.m9.l6"
+msgid "The last stack! Get it before the fire does!"
+msgstr "آخر كومة! هاتها قبل النار!"
+
+msgctxt "WowStrings,story.m9.l7"
+msgid "Three ledgers, three names: the officers Jaber trusts. And a fourth: his own paymaster has been skimming. The car is round the corner, go!"
+msgstr "تلات دفاتر، تلات أسماء: الظبّاط اللي جابر بيثق فيهم. ورابع: الصرّاف بتاعه نفسه كان بيسرق منه. العربية عند الناصية، يلا!"
+
+msgctxt "WowStrings,story.m10.title"
+msgid "The Offer at Sunset"
+msgstr "العرض عند الغروب"
+
+msgctxt "WowStrings,story.m10.brief1"
+msgid "Khartoum, the old souq, at sunset. Rashid's section was ambushed on the way to a meeting, and Jaber's men took him alive."
+msgstr "الخرطوم، السوق القديم، وقت الغروب. قسم راشد اتضرب عليه كمين وهو رايح على لقاء، ورجالة جابر خدوه حي."
+
+msgctxt "WowStrings,story.m10.brief2"
+msgid "Jaber has sent Salem an offer on the radio: Rashid for the ledgers. Salem said no. Rashid is held in a courtyard in the middle of the souq, behind four guards."
+msgstr "جابر بعت لسالم عرض على اللاسلكي: راشد مقابل الدفاتر. سالم رفض. راشد محبوس في حوش في نص السوق، وحواليه أربعة حراس."
+
+msgctxt "WowStrings,story.m10.brief3"
+msgid "Free him, hold the courtyard while he catches his breath, and get him to the car before Jaber closes the streets."
+msgstr "حرّره، واثبت في الحوش لحد ما ياخد نفسه، وطلّعه للعربية قبل ما جابر يقفل الشوارع."
+
+msgctxt "WowStrings,story.m10.obj1"
+msgid "Reach the souq courtyard"
+msgstr "وصّل لحوش السوق"
+
+msgctxt "WowStrings,story.m10.obj2"
+msgid "Free Rashid: clear his guards and reach him"
+msgstr "حرّر راشد: خلّص حراسه ووصّل له"
+
+msgctxt "WowStrings,story.m10.obj3"
+msgid "Hold the courtyard while Rashid catches his breath"
+msgstr "اثبت في الحوش لحد ما راشد ياخد نفسه"
+
+msgctxt "WowStrings,story.m10.obj4"
+msgid "Get Rashid to the car before the street is sealed"
+msgstr "وصّل راشد للعربية قبل ما الشارع يتقفل"
+
+msgctxt "WowStrings,story.m10.l1"
+msgid "Sunset over the souq. The lamps are coming on, and so are their lookouts."
+msgstr "الغروب على السوق. النور بيتولّع، والمراقبين بتوعهم كمان."
+
+msgctxt "WowStrings,story.m10.l2"
+msgid "Jaber's offer was a lie. He will never hand a man back."
+msgstr "عرض جابر كان كدب. عمره ما هيرجّع حد."
+
+msgctxt "WowStrings,story.m10.l3"
+msgid "Four guards on the courtyard. I'll watch the alley."
+msgstr "أربع حراس على الحوش. أنا هراقب الزقاق."
+
+msgctxt "WowStrings,story.m10.l4"
+msgid "I knew you'd come. Easy, my arm is no use."
+msgstr "كنت عارف إنكم هتيجوا. براحة، دراعي مش نافع."
+
+msgctxt "WowStrings,story.m10.l5"
+msgid "Salem. You still have a minute to be reasonable. After that my men stop being polite."
+msgstr "يا سالم. لسه معاك دقيقة تتعقّل. وبعدها رجالتي يبطّلوا أدب."
+
+msgctxt "WowStrings,story.m10.l6"
+msgid "Jaber is sending everyone he has. Hold the gate!"
+msgstr "جابر باعت كل اللي عنده. امسكوا البوابة!"
+
+msgctxt "WowStrings,story.m10.l7"
+msgid "They are closing the street behind them. Go, go, go! The car is at the end of the souq!"
+msgstr "بيقفلوا الشارع وراهم. يلا يلا يلا! العربية في آخر السوق!"
+
+msgctxt "WowStrings,story.m10.l8"
+msgid "Run! I'll keep up, just don't stop!"
+msgstr "اجري! هلحقك، بس ماتوقفش!"
+
+msgctxt "WowStrings,story.m11.title"
+msgid "The Silent Cache"
+msgstr "المخبأ الساكت"
+
+msgctxt "WowStrings,story.m11.brief1"
+msgid "Amman, the old downtown, in steady rain. Munir has traced Jaber's last cache: the crates he means to sell to pay his men, kept in a building off the main square."
+msgstr "عمّان، وسط البلد القديم، تحت مطر ثابت. منير تتبّع آخر مخبأ لجابر: الصناديق اللي ناوي يبيعها علشان يدفع لرجالته، في مبنى جنب الميدان الرئيسي."
+
+msgctxt "WowStrings,story.m11.brief2"
+msgid "A few sentries watch the way in. If one of them sees you or hears you, the cache is emptied in minutes and the trail ends. The rain helps: they see less and hear less. Crouch, use the walls, go slowly."
+msgstr "كام حارس بيراقبوا الطريق. لو واحد فيهم شافك أو سمعك، المخبأ بيتفضّى في دقايق والأثر بينتهي. المطر بيساعد: بيشوفوا أقل وبيسمعوا أقل. انحني، استخدم الحيطان، وامشي براحة."
+
+msgctxt "WowStrings,story.m11.brief3"
+msgid "Reach the cache unseen, set Hana's tracker on the crates, hold while it syncs, and leave."
+msgstr "وصّل للمخبأ من غير ما حد يشوفك، ركّب جهاز هنا على الصناديق، واثبت لحد ما يتزامن، واطلع."
+
+msgctxt "WowStrings,story.m11.obj1"
+msgid "Reach the old square"
+msgstr "وصّل للميدان القديم"
+
+msgctxt "WowStrings,story.m11.obj2"
+msgid "Reach the cache"
+msgstr "وصّل للمخبأ"
+
+msgctxt "WowStrings,story.m11.obj3"
+msgid "Set Hana's tracker on the crates [hold use]"
+msgstr "ركّب جهاز هنا على الصناديق [اضغط مطولًا على الاستخدام]"
+
+msgctxt "WowStrings,story.m11.obj4"
+msgid "Hold while the tracker syncs"
+msgstr "اثبت لحد ما الجهاز يتزامن"
+
+msgctxt "WowStrings,story.m11.obj5"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m11.l1"
+msgid "Rain on the stones. Good: it covers your steps and blinds the lookouts. Don't waste it."
+msgstr "مطر على الحجر. كويس: بيغطّي خطواتك وبيعمّي المراقبين. ماتضيّعوش."
+
+msgctxt "WowStrings,story.m11.l2"
+msgid "The cache is inside the old building. Their sentries walk the lanes round it. They are tired, and unpaid."
+msgstr "المخبأ جوّا المبنى القديم. حراسه بيلفّوا في الأزقة حواليه. تعبانين ومش قابضين."
+
+msgctxt "WowStrings,story.m11.l3"
+msgid "Crouch. Stay off the open ground, and wait at the corners until they turn their backs."
+msgstr "انحني. ابعد عن المكشوف، وانتظر عند النواصي لحد ما يدّوا ضهرهم."
+
+msgctxt "WowStrings,story.m11.l4"
+msgid "Slow is fast, and loud is over. Keep going."
+msgstr "البطيء هو السريع، والدوشة معناها الخلاص. كمّل."
+
+msgctxt "WowStrings,story.m11.l5"
+msgid "Here. The crates are under the tarpaulin. Set the tracker, quietly."
+msgstr "هنا. الصناديق تحت المشمّع. ركّب الجهاز بهدوء."
+
+msgctxt "WowStrings,story.m11.l6"
+msgid "It's syncing, but someone has found the open lock. Here they come!"
+msgstr "بيتزامن، بس حد لقى القفل مفتوح. جايين!"
+
+msgctxt "WowStrings,story.m11.l7"
+msgid "Hold the door. A little more."
+msgstr "امسك الباب. شوية كمان."
+
+msgctxt "WowStrings,story.m11.l8"
+msgid "Signal sent. Jaber's cache is moving to Dubai, to Deira. That is where it ends. The car is on the main street!"
+msgstr "الإشارة وصلت. مخبأ جابر رايح دبي، على ديرة. هناك هتنتهي. العربية في الشارع الرئيسي!"
+
+msgctxt "WowStrings,story.m12.title"
+msgid "The Last Payday"
+msgstr "آخر يوم قبض"
+
+msgctxt "WowStrings,story.m12.brief1"
+msgid "Dubai, Deira, at night. The ledgers, the cache and Munir's books lead to one man in one place: Colonel Jaber, in an old trading house, where the last of the shipment waits for a boat at dawn."
+msgstr "دبي، ديرة، بالليل. الدفاتر والمخبأ ودفاتر منير كلها بتوصّل لراجل واحد في مكان واحد: العقيد جابر، في بيت تجارة قديم، حيث آخر الشحنة مستنية مركب الفجر."
+
+msgctxt "WowStrings,story.m12.brief2"
+msgid "Three containers stand in the yard, with sentries round them. Tag all three without being seen, and Hana can lock the shipment where it lies. The night and the noise of the quarter are on your side."
+msgstr "تلات حاويات واقفة في الساحة، والحراس حواليها. علّم التلاتة من غير ما حد يشوفك، وهنا هتقفل الشحنة مكانها. الليل وزحمة الحي في صفك."
+
+msgctxt "WowStrings,story.m12.brief3"
+msgid "Then Jaber's own guard comes out. Clear it, set the charge on the cargo before the boat arrives, hold the yard until it is armed, and get out. After tonight nobody pays the mercenaries, and nobody hires them."
+msgstr "وبعدها حرس جابر نفسه هيطلع. خلّصه، وركّب الشحنة على الحمولة قبل ما المركب توصل، واثبت في الساحة لحد ما تتفعّل، واطلع. بعد الليلة محدش هيدفع للمرتزقة، ومحدش هيأجّرهم."
+
+msgctxt "WowStrings,story.m12.obj1"
+msgid "Reach the trading house"
+msgstr "وصّل لبيت التجارة"
+
+msgctxt "WowStrings,story.m12.obj2"
+msgid "Tag the three containers"
+msgstr "علّم الحاويات التلاتة"
+
+msgctxt "WowStrings,story.m12.obj3"
+msgid "Clear Jaber's guard"
+msgstr "نضّف حرس جابر"
+
+msgctxt "WowStrings,story.m12.obj4"
+msgid "Set the charge on the cargo [hold use]"
+msgstr "ركّب الشحنة على الحمولة [اضغط مطولًا على الاستخدام]"
+
+msgctxt "WowStrings,story.m12.obj5"
+msgid "Hold the yard until the charge is armed"
+msgstr "اثبت في الساحة لحد ما الشحنة تتفعّل"
+
+msgctxt "WowStrings,story.m12.obj6"
+msgid "Get to the car"
+msgstr "اركب العربية"
+
+msgctxt "WowStrings,story.m12.l1"
+msgid "The last night of the contract war. Jaber thinks we are still chasing his cache. Let him think so."
+msgstr "آخر ليلة في حرب المرتزقة. جابر فاكرنا لسه بنجري ورا مخبأه. سيبه يفتكر."
+
+msgctxt "WowStrings,story.m12.l2"
+msgid "I owe him one. A big one. But first, quietly."
+msgstr "له عندي واحدة. كبيرة. بس الأول، بهدوء."
+
+msgctxt "WowStrings,story.m12.l3"
+msgid "The containers are marked with white paint, in the yard between the sentries. Don't be hurried."
+msgstr "الحاويات عليها دهان أبيض، في الساحة بين الحراس. ماتستعجلش."
+
+msgctxt "WowStrings,story.m12.l4"
+msgid "Wait at the corners. They turn every twenty seconds."
+msgstr "استنى عند النواصي. بيلفّوا كل عشرين ثانية."
+
+msgctxt "WowStrings,story.m12.l5"
+msgid "One more. Low and slow."
+msgstr "واحدة كمان. واطي وبطيء."
+
+msgctxt "WowStrings,story.m12.l6"
+msgid "I know you're there, Salem! Take them, all of them! I'll pay double!"
+msgstr "أنا عارف إنكم هنا يا سالم! خدوهم، كلهم! هدفع الضعف!"
+
+msgctxt "WowStrings,story.m12.l7"
+msgid "He can't pay double. He can't pay at all."
+msgstr "مش هيعرف يدفع الضعف. مش هيعرف يدفع خالص."
+
+msgctxt "WowStrings,story.m12.l8"
+msgid "The cargo is tagged. Set the charge now, the boat is minutes away!"
+msgstr "الحمولة اتعلّمت. ركّب الشحنة دلوقتي، المركب على بعد دقايق!"
+
+msgctxt "WowStrings,story.m12.l9"
+msgid "Armed. Hold the yard while it goes to green."
+msgstr "اتفعّلت. امسك الساحة لحد ما تبقى خضرا."
+
+msgctxt "WowStrings,story.m12.l10"
+msgid "Jaber's last men are coming. This is everything he has left."
+msgstr "آخر رجالة جابر جايين. ده كل اللي فاضل له."
+
+msgctxt "WowStrings,story.m12.l11"
+msgid "A little more. Don't give them the yard!"
+msgstr "شوية كمان. ماتدّوش لهم الساحة!"
+
+msgctxt "WowStrings,story.m12.l12"
+msgid "It's done. The Consortium is gone, and Jaber's men have no one left to follow. It's over. The car is waiting, let's go home!"
+msgstr "خلصت. الكونسورتيوم راح، ورجالة جابر مالهمش حد يمشوا وراه. انتهى الموضوع. العربية مستنية، يلا نرجع البيت!"
+
+msgctxt "WowStrings,story.m12.l13"
+msgid "Home. And then, finally, something to eat."
+msgstr "البيت. وبعدين، أخيرًا، أكل."
+
+msgctxt "WowStrings,challenges.title"
+msgid "Challenges"
+msgstr "التحديات"
+
+msgctxt "WowStrings,challenges.daily"
+msgid "Daily"
+msgstr "اليومية"
+
+msgctxt "WowStrings,challenges.weekly"
+msgid "Weekly"
+msgstr "الأسبوعية"
+
+msgctxt "WowStrings,challenges.stars"
+msgid "Warrior stars: %d"
+msgstr "نجوم المحارب: %d"
+
+msgctxt "WowStrings,challenges.reroll"
+msgid "Change"
+msgstr "غيّر"
+
+msgctxt "WowStrings,challenges.resets_in"
+msgid "New ones in %s"
+msgstr "الجديدة بعد %s"
+
+msgctxt "WowStrings,challenges.done"
+msgid "Done"
+msgstr "خلصت"
+
+msgctxt "WowStrings,challenges.reward"
+msgid "+%d stars"
+msgstr "+%d نجمة"
+
+msgctxt "WowStrings,challenges.finished"
+msgid "Challenge done: %s"
+msgstr "خلّصت تحدي: %s"
+
+msgctxt "WowStrings,challenges.days"
+msgid "%d days %d h"
+msgstr "%d يوم و%d ساعة"
+
+msgctxt "WowStrings,lobby.shop"
+msgid "Store"
+msgstr "المتجر"
+
+msgctxt "WowStrings,shop.title"
+msgid "Store"
+msgstr "المتجر"
+
+msgctxt "WowStrings,shop.stars"
+msgid "Stars: {n}"
+msgstr "النجوم: {n}"
+
+msgctxt "WowStrings,shop.gold"
+msgid "Elite: {n}"
+msgstr "النخبة: {n}"
+
+msgctxt "WowStrings,shop.tab_sets"
+msgid "Outfits"
+msgstr "الأطقم"
+
+msgctxt "WowStrings,shop.tab_pieces"
+msgid "Pieces"
+msgstr "القطع"
+
+msgctxt "WowStrings,shop.tab_pass"
+msgid "Season pass"
+msgstr "تذكرة الموسم"
+
+msgctxt "WowStrings,shop.tab_gold"
+msgid "Elite"
+msgstr "النخبة"
+
+msgctxt "WowStrings,shop.price_stars"
+msgid "{n} stars"
+msgstr "{n} نجمة"
+
+msgctxt "WowStrings,shop.price_gold"
+msgid "{n} elite"
+msgstr "{n} نخبة"
+
+msgctxt "WowStrings,shop.owned"
+msgid "Owned"
+msgstr "معاك"
+
+msgctxt "WowStrings,shop.buy"
+msgid "Buy"
+msgstr "اشتري"
+
+msgctxt "WowStrings,shop.wear"
+msgid "Wear"
+msgstr "البس"
+
+msgctxt "WowStrings,shop.bought"
+msgid "Bought and worn"
+msgstr "اشتريته ولبسته"
+
+msgctxt "WowStrings,shop.worn"
+msgid "Worn"
+msgstr "لبسته"
+
+msgctxt "WowStrings,shop.try"
+msgid "Try"
+msgstr "جرّب"
+
+msgctxt "WowStrings,shop.no_stars"
+msgid "Not enough stars"
+msgstr "نجومك مش كفاية"
+
+msgctxt "WowStrings,shop.no_gold"
+msgid "Not enough elite"
+msgstr "نخبتك مش كفاية"
+
+msgctxt "WowStrings,shop.unknown"
+msgid "Not available"
+msgstr "مش متاح"
+
+msgctxt "WowStrings,shop.claimed"
+msgid "Taken"
+msgstr "خدته"
+
+msgctxt "WowStrings,shop.not_yet"
+msgid "Not yet"
+msgstr "لسه"
+
+msgctxt "WowStrings,shop.need_premium"
+msgid "Needs the elite track"
+msgstr "محتاج مسار النخبة"
+
+msgctxt "WowStrings,shop.season_s1"
+msgid "Season 1: Desert falcons"
+msgstr "الموسم الأول: صقور الصحراء"
+
+msgctxt "WowStrings,shop.pass_level"
+msgid "Level {tier} of {tiers}"
+msgstr "المستوى {tier} من {tiers}"
+
+msgctxt "WowStrings,shop.pass_xp"
+msgid "{xp} / {need} XP to the next level"
+msgstr "{xp} / {need} خبرة للمستوى الجاي"
+
+msgctxt "WowStrings,shop.premium"
+msgid "Open the elite track ({n} elite)"
+msgstr "افتح مسار النخبة ({n} نخبة)"
+
+msgctxt "WowStrings,shop.premium_on"
+msgid "Elite track open"
+msgstr "مسار النخبة مفتوح"
+
+msgctxt "WowStrings,shop.free_track"
+msgid "Free"
+msgstr "مجاني"
+
+msgctxt "WowStrings,shop.paid_track"
+msgid "Elite"
+msgstr "النخبة"
+
+msgctxt "WowStrings,shop.claim"
+msgid "Take"
+msgstr "خد"
+
+msgctxt "WowStrings,shop.claim_all"
+msgid "Take all ({n})"
+msgstr "خد الكل ({n})"
+
+msgctxt "WowStrings,shop.reward_stars"
+msgid "+{n} stars"
+msgstr "+{n} نجمة"
+
+msgctxt "WowStrings,shop.reward_gold"
+msgid "+{n} elite"
+msgstr "+{n} نخبة"
+
+msgctxt "WowStrings,shop.gold_soon"
+msgid "Buying elite: coming soon"
+msgstr "شراء النخبة: قريباً"
+
+msgctxt "WowStrings,shop.gold_note"
+msgid "Elite buys everything in the store, for looks only: no power in play. Buying it opens soon."
+msgstr "كل حاجة في المتجر بالنخبة، وللشكل بس من غير أي قوة في اللعب. شراء النخبة هيفتح قريب."
+
+msgctxt "WowStrings,shop.pack"
+msgid "{n} elite"
+msgstr "{n} نخبة"
+
+msgctxt "WowStrings,shop.soon"
+msgid "Soon"
+msgstr "قريباً"
+
+msgctxt "WowStrings,shop.locked_pass"
+msgid "Pass {tier}"
+msgstr "التذكرة {tier}"
+
+msgctxt "WowStrings,shop.with_set"
+msgid "Comes with an outfit"
+msgstr "ييجي مع طقم"
+
+msgctxt "WowStrings,shop.match_stars"
+msgid "+{n} stars"
+msgstr "+{n} نجمة"
+
+msgctxt "WowStrings,shop.tier_up"
+msgid "New pass level"
+msgstr "مستوى جديد في التذكرة"
+
+msgctxt "WowStrings,shop.earn"
+msgid "Earn stars from daily and weekly challenges and every match."
+msgstr "اكسب نجوم من التحديات اليومية والأسبوعية وكل ماتش."
+
+msgctxt "WowStrings,shop.piece"
+msgid "{piece}: {slot}"
+msgstr "{slot} بلون {piece}"
+
+msgctxt "WowStrings,billing.unavailable"
+msgid "Purchases are not open yet"
+msgstr "الشراء مش متاح دلوقتي"
+
+msgctxt "WowStrings,challenges.hours"
+msgid "%d h %d min"
+msgstr "%d ساعة و%d دقيقة"
+
+msgctxt "WowStrings,challenge.d_pistol_kills"
+msgid "Get %d kills with a pistol"
+msgstr "اقتل %d بالمسدس"
+
+msgctxt "WowStrings,challenge.d_shotgun_kills"
+msgid "Get %d kills with a shotgun"
+msgstr "اقتل %d بالشوزن"
+
+msgctxt "WowStrings,challenge.d_smg_kills"
+msgid "Get %d kills with an SMG"
+msgstr "اقتل %d بالرشاش الصغير"
+
+msgctxt "WowStrings,challenge.d_headshots"
+msgid "Land %d headshots"
+msgstr "اضرب %d طلقة في الراس"
+
+msgctxt "WowStrings,challenge.d_story_hard"
+msgid "Win %d story mission on Hard or Veteran"
+msgstr "خلّص %d مهمة قصة على صعب أو محترف"
+
+msgctxt "WowStrings,challenge.d_revives"
+msgid "Revive %d teammates"
+msgstr "اسند %d من زمايلك"
+
+msgctxt "WowStrings,challenge.d_dom_flags"
+msgid "Capture %d flags in Domination"
+msgstr "امسك %d أعلام في السيطرة"
+
+msgctxt "WowStrings,challenge.d_hardpoint"
+msgid "Hold the hardpoint for %d seconds"
+msgstr "امسك النقطة %d ثانية"
+
+msgctxt "WowStrings,challenge.d_night_kills"
+msgid "Get %d kills at night"
+msgstr "اقتل %d بالليل"
+
+msgctxt "WowStrings,challenge.d_squad_win"
+msgid "Win %d match with a friend on your team"
+msgstr "اكسب %d ماتش وصاحبك في فريقك"
+
+msgctxt "WowStrings,challenge.d_squad_op_matches"
+msgid "Play %d combat operations with your squad"
+msgstr "العب %d عمليات قتالية مع فرقتك"
+
+msgctxt "WowStrings,challenge.d_falcon_spots"
+msgid "Spot %d enemies with your falcon"
+msgstr "اكشف %d أعداء بالصقر"
+
+msgctxt "WowStrings,challenge.d_bounty_claim"
+msgid "Bring down %d wanted enemy"
+msgstr "وقّع %d مطلوب من العدو"
+
+msgctxt "WowStrings,challenge.d_tdm_win"
+msgid "Win %d team deathmatches"
+msgstr "اكسب %d ماتشات فريق ضد فريق"
+
+msgctxt "WowStrings,challenge.d_long_shots"
+msgid "Get %d kills from over 100 m"
+msgstr "اقتل %d من أبعد من 100 متر"
+
+msgctxt "WowStrings,challenge.w_last_squad"
+msgid "Be the last team standing %d times in a combat operation"
+msgstr "خليك آخر فريق واقف %d مرات في العملية القتالية"
+
+msgctxt "WowStrings,challenge.w_sniper_150"
+msgid "Get %d sniper kills from over 150 m"
+msgstr "اقتل %d بالقناصة من أبعد من 150 متر"
+
+msgctxt "WowStrings,challenge.w_four_cities"
+msgid "Play matches in %d different cities"
+msgstr "العب ماتشات في %d مدن مختلفة"
+
+msgctxt "WowStrings,challenge.w_haboob_kills"
+msgid "Get %d kills during a haboob"
+msgstr "اقتل %d وقت الهبوب"
+
+msgctxt "WowStrings,challenge.w_story_three"
+msgid "Win %d story missions"
+msgstr "خلّص %d مهمات قصة"
+
+msgctxt "WowStrings,challenge.w_squad_revives"
+msgid "Revive %d squadmates who are real players"
+msgstr "اسند %d من زمايلك اللاعبين الحقيقيين"
+
+msgctxt "WowStrings,challenge.w_squad_wins"
+msgid "Win %d matches with a friend on your team"
+msgstr "اكسب %d ماتشات وصاحبك في فريقك"
+
+msgctxt "WowStrings,challenge.w_caravans"
+msgid "Bring %d caravans home safe"
+msgstr "وصّل %d قوافل بالسلامة"
+
+msgctxt "WowStrings,challenge.w_bounty_survive"
+msgid "Last %d times as the wanted"
+msgstr "اصمد وإنت مطلوب %d مرات"
+
+msgctxt "WowStrings,challenge.w_rifle_kills"
+msgid "Get %d kills with an assault rifle"
+msgstr "اقتل %d بالرشاش الهجومي"
+
+msgctxt "WowStrings,challenge.w_headshots"
+msgid "Land %d headshots"
+msgstr "اضرب %d طلقة في الراس"
+
+msgctxt "WowStrings,challenge.w_all_modes"
+msgid "Play %d different modes"
+msgstr "العب %d أوضاع مختلفة"
+
+msgctxt "WowStrings,story.who.sarab"
+msgid "Al-Sarab (intercepted)"
+msgstr "السراب (مكالمة ملتقطة)"
+
+msgctxt "WowStrings,story.chapter_name.4"
+msgid "Chapter 4 · The Mirage"
+msgstr "الفصل الرابع · السراب"
+
+msgctxt "WowStrings,story.chapter_short.4"
+msgid "Chapter 4"
+msgstr "الفصل الرابع"
+
+msgctxt "WowStrings,story.chapter_done.3"
+msgid "Chapter 3 complete"
+msgstr "الفصل الثالث اكتمل"
+
+msgctxt "WowStrings,story.m13.title"
+msgid "Old Debts"
+msgstr "ديون قديمة"
+
+msgctxt "WowStrings,story.m13.brief1"
+msgid "Riyadh, Al-Olaya, in the morning. Jaber is gone, but Munir's books do not close: someone kept paying the mercenaries after Deira. Every payment is signed with one word: Al-Sarab, the Mirage."
+msgstr "الرياض، العليا، الصبح. جابر راح، بس دفاتر منير ما اتقفلتش: فيه حد فضل يدفع للمرتزقة بعد ديرة. كل دفعة متمضية بكلمة واحدة: السراب."
+
+msgctxt "WowStrings,story.m13.brief2"
+msgid "A courier drops the money in the towers' car parks and never meets anyone. Find his four drops before he clears them, and do it unseen: if his lookouts see you, the Mirage changes everything and we start over."
+msgstr "فيه ساعي بيسيب الفلوس في جراجات الأبراج ومابيقابلش حد. لاقي أماكن التسليم الأربعة قبل ما يلمّها، ومن غير ما حد يشوفك: لو الناضورجية شافوك، السراب هيغيّر كل حاجة وهنبدأ من الأول."
+
+msgctxt "WowStrings,story.m13.brief3"
+msgid "Then the lookouts. Once the drops are ours, they are no use to him alive or awake. Clear them and get to the car."
+msgstr "وبعدها الناضورجية. أول ما التسليمات تبقى معانا، مالهمش لازمة عنده. خلّص عليهم واطلع على العربية."
+
+msgctxt "WowStrings,story.m13.obj1"
+msgid "Reach the towers"
+msgstr "اوصل للأبراج"
+
+msgctxt "WowStrings,story.m13.l1"
+msgid "Welcome back. I thought we were done too. The books say otherwise."
+msgstr "أهلاً بيك تاني. أنا كمان كنت فاكر إننا خلّصنا. الدفاتر بتقول غير كده."
+
+msgctxt "WowStrings,story.m13.l2"
+msgid "Four drops, always four, always in the car parks. He thinks concrete hides everything."
+msgstr "أربع تسليمات، دايمًا أربعة، ودايمًا في الجراجات. فاكر إن الخرسانة بتخبّي كل حاجة."
+
+msgctxt "WowStrings,story.m13.lost_spotted"
+msgid "Mission failed: a lookout saw you, and the Mirage moved the money"
+msgstr "المهمة فشلت: ناضورجي شافك، والسراب نقل الفلوس"
+
+msgctxt "WowStrings,story.m13.obj2"
+msgid "Find the courier's four drops unseen"
+msgstr "لاقي التسليمات الأربعة من غير ما حد يشوفك"
+
+msgctxt "WowStrings,story.m13.l3"
+msgid "Lookouts on the ramps. They watch the cars, not the stairs."
+msgstr "فيه ناضورجية على المطالع. بيبصّوا على العربيات مش على السلالم."
+
+msgctxt "WowStrings,story.m13.l4"
+msgid "The envelopes are marked with a mirage over sand. Somebody likes poetry."
+msgstr "الظروف عليها رسمة سراب فوق رمل. حد بيحب الشعر."
+
+msgctxt "WowStrings,story.m13.l5"
+msgid "Faster. The courier's route takes him back here within the hour."
+msgstr "أسرع. طريق الساعي هيرجّعه هنا قبل ما الساعة تخلص."
+
+msgctxt "WowStrings,story.m13.obj3"
+msgid "Clear the lookouts"
+msgstr "خلّص على الناضورجية"
+
+msgctxt "WowStrings,story.m13.l6"
+msgid "We have the drops. Now they know someone does."
+msgstr "التسليمات معانا. دلوقتي عرفوا إن فيه حد."
+
+msgctxt "WowStrings,story.m13.l7"
+msgid "Seven of them, and they fight like they were paid this morning."
+msgstr "سبعة، وبيضربوا كإنهم قابضين النهارده الصبح."
+
+msgctxt "WowStrings,story.m13.obj4"
+msgid "Get to the car"
+msgstr "اطلع على العربية"
+
+msgctxt "WowStrings,story.m13.l8"
+msgid "One envelope has a phone number in it. A Jeddah number."
+msgstr "واحد من الظروف فيه رقم تليفون. رقم من جدة."
+
+msgctxt "WowStrings,story.m13.l9"
+msgid "Then we go to Jeddah."
+msgstr "يبقى نروح جدة."
+
+msgctxt "WowStrings,story.m14.title"
+msgid "The Wrong Number"
+msgstr "الرقم الغلط"
+
+msgctxt "WowStrings,story.m14.brief1"
+msgid "Jeddah, Al-Hamra, at noon. Yasser called the number from the envelope and someone answered with his name. An hour later he stopped answering ours."
+msgstr "جدة، الحمرا، الضهر. ياسر اتصل بالرقم اللي في الظرف، وحد رد عليه باسمه. بعدها بساعة بطّل يرد علينا."
+
+msgctxt "WowStrings,story.m14.brief2"
+msgid "His phone is in an office block by the sea, with five of the Mirage's men round it. They are not waiting for a ransom: they are waiting to see who comes for him."
+msgstr "تليفونه في مبنى مكاتب جنب البحر، وحواليه خمسة من رجالة السراب. مش مستنيين فدية: مستنيين يشوفوا مين هييجي عشانه."
+
+msgctxt "WowStrings,story.m14.brief3"
+msgid "Get him out before they move him, hold until he can walk, and run. Somebody knew he would call. Keep that in mind."
+msgstr "طلّعه قبل ما ينقلوه، واثبت لحد ما يقدر يمشي، واجري. فيه حد كان عارف إنه هيتصل. خلي دي في بالك."
+
+msgctxt "WowStrings,story.m14.obj1"
+msgid "Reach the office block"
+msgstr "اوصل لمبنى المكاتب"
+
+msgctxt "WowStrings,story.m14.l1"
+msgid "How did they know his name? We never used it on that phone."
+msgstr "عرفوا اسمه منين؟ عمرنا ما قلناه على التليفون ده."
+
+msgctxt "WowStrings,story.m14.l2"
+msgid "Later. First we get him back."
+msgstr "بعدين. الأول نرجّعه."
+
+msgctxt "WowStrings,story.m14.lost_time"
+msgid "Mission failed: they moved Yasser before you reached him"
+msgstr "المهمة فشلت: نقلوا ياسر قبل ما توصله"
+
+msgctxt "WowStrings,story.m14.obj2"
+msgid "Free Yasser before they move him"
+msgstr "حرّر ياسر قبل ما ينقلوه"
+
+msgctxt "WowStrings,story.m14.l3"
+msgid "Five guards. A van is coming round the block for him."
+msgstr "خمسة حراس. وفيه فان لافّة حوالين المبنى عشانه."
+
+msgctxt "WowStrings,story.m14.l4"
+msgid "You came for him yourselves. Good. Now I have seen your faces."
+msgstr "جيتوا بنفسكم عشانه. كويس. دلوقتي شفت وشوشكم."
+
+msgctxt "WowStrings,story.m14.l5"
+msgid "He is on our channel. Ignore him and move."
+msgstr "ده على قناتنا. سيبك منه واتحرك."
+
+msgctxt "WowStrings,story.m14.escort_lost"
+msgid "Mission failed: Yasser fell"
+msgstr "المهمة فشلت: ياسر وقع"
+
+msgctxt "WowStrings,story.m14.obj3"
+msgid "Hold until Yasser can walk"
+msgstr "اثبت لحد ما ياسر يقدر يمشي"
+
+msgctxt "WowStrings,story.m14.l6"
+msgid "Give me a minute. They kept asking about the radios, not about us."
+msgstr "ادّيني دقيقة. كانوا بيسألوا عن أجهزة اللاسلكي، مش عننا."
+
+msgctxt "WowStrings,story.m14.l7"
+msgid "The radios? Why the radios?"
+msgstr "اللاسلكي؟ ليه اللاسلكي؟"
+
+msgctxt "WowStrings,story.m14.lost_late"
+msgid "Mission failed: the van cut you off"
+msgstr "المهمة فشلت: الفان قفل عليكم الطريق"
+
+msgctxt "WowStrings,story.m14.obj4"
+msgid "Run for the car before the van comes back"
+msgstr "اجري على العربية قبل ما الفان يرجع"
+
+msgctxt "WowStrings,story.m14.l8"
+msgid "Car's on the corniche. Run."
+msgstr "العربية على الكورنيش. اجري."
+
+msgctxt "WowStrings,story.m14.l9"
+msgid "He knew my name because he hears us. Every word."
+msgstr "عرف اسمي عشان بيسمعنا. كل كلمة."
+
+msgctxt "WowStrings,story.m15.title"
+msgid "Static"
+msgstr "تشويش"
+
+msgctxt "WowStrings,story.m15.brief1"
+msgid "Abu Dhabi, at sunset. Hana took our radios apart. One of them was never ours: it came in the crate Munir handed over in Damascus, and it sends everything it hears to three relays in this quarter."
+msgstr "أبوظبي، المغرب. هنا فكّت أجهزة اللاسلكي بتاعتنا. واحد منهم عمره ما كان بتاعنا: جه في الصندوق اللي منير سلّمه في دمشق، وبيبعت كل اللي بيسمعه لتلات محطات تقوية في الحي ده."
+
+msgctxt "WowStrings,story.m15.brief2"
+msgid "Munir swears he never opened that crate. Maybe. Find the three relays without being seen: if the Mirage learns we found his ear, he will close it and vanish."
+msgstr "منير بيحلف إنه عمره ما فتح الصندوق ده. يمكن. لاقي المحطات التلاتة من غير ما حد يشوفك: لو السراب عرف إننا لقينا ودنه، هيقفلها ويختفي."
+
+msgctxt "WowStrings,story.m15.brief3"
+msgid "Then we do not break it. We turn it round: plant Hana's device on the main relay, and from tonight the Mirage hears only what we want him to hear."
+msgstr "وبعدها مش هنكسرها. هنقلبها عليه: ركّب جهاز هنا على المحطة الكبيرة، ومن الليلة السراب مش هيسمع غير اللي احنا عاوزينه."
+
+msgctxt "WowStrings,story.m15.obj1"
+msgid "Reach the quarter"
+msgstr "اوصل للحي"
+
+msgctxt "WowStrings,story.m15.l1"
+msgid "From now on, nothing true on the radio. Only what we want him to hear."
+msgstr "من دلوقتي، مفيش كلمة حقيقية على اللاسلكي. بس اللي عاوزينه يسمعه."
+
+msgctxt "WowStrings,story.m15.l2"
+msgid "Then I will say it loud: we are going home. Nothing here."
+msgstr "يبقى هقولها بصوت عالي: احنا راجعين. مفيش حاجة هنا."
+
+msgctxt "WowStrings,story.m15.lost_spotted"
+msgid "Mission failed: a guard saw you at a relay, and the Mirage went silent"
+msgstr "المهمة فشلت: حارس شافك عند محطة، والسراب سكت"
+
+msgctxt "WowStrings,story.m15.obj2"
+msgid "Find the three relays unseen"
+msgstr "لاقي المحطات التلاتة من غير ما حد يشوفك"
+
+msgctxt "WowStrings,story.m15.l3"
+msgid "Short antennas on the roofs, painted like the water tanks."
+msgstr "إريالات قصيرة على الأسطح، متلوّنة زي خزانات المية."
+
+msgctxt "WowStrings,story.m15.l4"
+msgid "You went home, Rashid? Then who is walking on my roofs?"
+msgstr "رجعتوا يا راشد؟ أمال مين اللي ماشي على أسطحي؟"
+
+msgctxt "WowStrings,story.m15.l5"
+msgid "He is guessing. If he knew, he would not ask."
+msgstr "ده بيخمّن. لو كان عارف ماكانش سأل."
+
+msgctxt "WowStrings,story.m15.lost_plant"
+msgid "Mission failed: they saw the device go on"
+msgstr "المهمة فشلت: شافوا الجهاز وهو بيتركّب"
+
+msgctxt "WowStrings,story.m15.obj3"
+msgid "Plant Hana's device on the main relay unseen"
+msgstr "ركّب جهاز هنا على المحطة الكبيرة من غير ما حد يشوفك"
+
+msgctxt "WowStrings,story.m15.l6"
+msgid "Ten seconds. Keep your head below the parapet."
+msgstr "عشر ثواني. خلي راسك تحت السور."
+
+msgctxt "WowStrings,story.m15.l7"
+msgid "When it is on, say something boring."
+msgstr "أول ما يشتغل، قول حاجة مملة."
+
+msgctxt "WowStrings,story.m15.escort_lost"
+msgid "Mission failed: Hana fell, and the device with her"
+msgstr "المهمة فشلت: هنا وقعت، والجهاز معاها"
+
+msgctxt "WowStrings,story.m15.obj4"
+msgid "Hold the roof while the device takes over"
+msgstr "اثبت على السطح لحد ما الجهاز يمسك الخط"
+
+msgctxt "WowStrings,story.m15.l8"
+msgid "It is learning his codes. Do not let them near me."
+msgstr "بيتعلّم أكواده. ماتخلّيهمش يقرّبوا مني."
+
+msgctxt "WowStrings,story.m15.l9"
+msgid "They are coming to fix their radio. Let us explain."
+msgstr "جايين يصلّحوا اللاسلكي بتاعهم. خلّينا نفهّمهم."
+
+msgctxt "WowStrings,story.m15.l10"
+msgid "Done. He is ours now. Every word he hears, we write."
+msgstr "خلاص. بقى بتاعنا. كل كلمة هيسمعها، احنا اللي هنكتبها."
+
+msgctxt "WowStrings,story.m15.obj5"
+msgid "Get to the car"
+msgstr "اطلع على العربية"
+
+msgctxt "WowStrings,story.m15.l11"
+msgid "Now we tell him where we meet. And he comes to see."
+msgstr "دلوقتي نقوله احنا هنتقابل فين. وهو هييجي يشوف."
+
+msgctxt "WowStrings,story.m15.l12"
+msgid "And me? You still think it was me?"
+msgstr "وأنا؟ لسه فاكرين إنه أنا؟"
+
+msgctxt "WowStrings,story.m16.title"
+msgid "The Mirage"
+msgstr "السراب"
+
+msgctxt "WowStrings,story.m16.brief1"
+msgid "Dubai, a rainy night. For a week the Mirage has heard only what we wrote for him, and tonight he heard the best of it: that our team meets the buyer of Jaber's last cargo in an empty warehouse."
+msgstr "دبي، ليلة ممطرة. بقاله أسبوع السراب مابيسمعش غير اللي احنا كاتبينه، والليلة سمع أحلى حاجة: إن فريقنا هيقابل المشتري بتاع آخر شحنة لجابر في مخزن فاضي."
+
+msgctxt "WowStrings,story.m16.brief2"
+msgid "He came, as we wanted, and he brought his whole guard, as we feared. Get in unseen, clear his guard, and set the charge on the cars he came in: no one leaves."
+msgstr "جه، زي ما كنا عاوزين، وجاب حرسه كله، زي ما كنا خايفين. ادخل من غير ما حد يشوفك، وخلّص على حرسه، وركّب الشحنة على العربيات اللي جه بيها: محدش يمشي."
+
+msgctxt "WowStrings,story.m16.brief3"
+msgid "Then hold the warehouse until Hana has his phone, and run before the rest of his men arrive. Whoever he is, tonight he stops being a mirage."
+msgstr "وبعدها اثبت في المخزن لحد ما هنا تاخد تليفونه، واجري قبل ما باقي رجالته يوصلوا. مهما كان هو مين، الليلة هيبطّل يبقى سراب."
+
+msgctxt "WowStrings,story.m16.lost_spotted"
+msgid "Mission failed: the Mirage's guard saw you coming"
+msgstr "المهمة فشلت: حرس السراب شافك جاي"
+
+msgctxt "WowStrings,story.m16.obj1"
+msgid "Reach the warehouse unseen"
+msgstr "اوصل للمخزن من غير ما حد يشوفك"
+
+msgctxt "WowStrings,story.m16.l1"
+msgid "The rain is on our side. Their eyes are not."
+msgstr "المطر في صفنا. عينيهم لأ."
+
+msgctxt "WowStrings,story.m16.l2"
+msgid "I know you are listening, whoever you are. I came anyway. Curious, no?"
+msgstr "أنا عارف إنك بتسمع، مهما كنت مين. وجيت برضه. غريبة، مش كده؟"
+
+msgctxt "WowStrings,story.m16.obj2"
+msgid "Clear the Mirage's guard"
+msgstr "خلّص على حرس السراب"
+
+msgctxt "WowStrings,story.m16.l3"
+msgid "Nine of them. These are not hired men, they are his own."
+msgstr "تسعة. دول مش مأجورين، دول رجالته هو."
+
+msgctxt "WowStrings,story.m16.l4"
+msgid "He is not in the warehouse. He is watching from somewhere dry."
+msgstr "هو مش في المخزن. بيتفرّج من مكان ناشف."
+
+msgctxt "WowStrings,story.m16.lost_time"
+msgid "Mission failed: his cars got away"
+msgstr "المهمة فشلت: عربياته هربت"
+
+msgctxt "WowStrings,story.m16.obj3"
+msgid "Set the charge on his cars before they leave"
+msgstr "ركّب الشحنة على عربياته قبل ما تمشي"
+
+msgctxt "WowStrings,story.m16.l5"
+msgid "Engines are running. Fifty seconds, no more."
+msgstr "المكن شغّال. خمسين ثانية، مش أكتر."
+
+msgctxt "WowStrings,story.m16.escort_lost"
+msgid "Mission failed: Hana fell before she had his phone"
+msgstr "المهمة فشلت: هنا وقعت قبل ما تاخد تليفونه"
+
+msgctxt "WowStrings,story.m16.obj4"
+msgid "Hold until Hana has the Mirage's phone"
+msgstr "اثبت لحد ما هنا تاخد تليفون السراب"
+
+msgctxt "WowStrings,story.m16.l6"
+msgid "His phone is in the second car. Give me a minute."
+msgstr "تليفونه في العربية التانية. ادّيني دقيقة."
+
+msgctxt "WowStrings,story.m16.l7"
+msgid "You have my phone, not me. I have been a mirage for twenty years."
+msgstr "معاكم تليفوني، مش أنا. أنا بقالي عشرين سنة سراب."
+
+msgctxt "WowStrings,story.m16.l8"
+msgid "Twenty years, and one contact saved under 'Captain'. Salem, it is your old unit's number."
+msgstr "عشرين سنة، ورقم واحد متسجّل باسم 'النقيب'. يا سالم، ده رقم وحدتك القديمة."
+
+msgctxt "WowStrings,story.m16.lost_late"
+msgid "Mission failed: his men arrived before you got out"
+msgstr "المهمة فشلت: رجالته وصلوا قبل ما تطلع"
+
+msgctxt "WowStrings,story.m16.obj5"
+msgid "Get out before his men arrive"
+msgstr "اطلع قبل ما رجالته يوصلوا"
+
+msgctxt "WowStrings,story.m16.l9"
+msgid "My old unit. Then I know where he started. Move."
+msgstr "وحدتي القديمة. يبقى أنا عارف هو بدأ منين. اتحرك."
+
+msgctxt "WowStrings,story.m16.l10"
+msgid "So it was never me. You will say sorry later."
+msgstr "يعني عمره ما كان أنا. هتعتذروا بعدين."
+
+msgctxt "WowStrings,lobby.squad"
+msgid "Squad"
+msgstr "السكواد"
+
+msgctxt "WowStrings,squad.title"
+msgid "Play with friends"
+msgstr "العب مع صحابك"
+
+msgctxt "WowStrings,squad.hint"
+msgid "Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and you can talk to them alone."
+msgstr "اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، وتقدر تكلمهم هما بس."
+
+msgctxt "WowStrings,squad.none"
+msgid "No squad"
+msgstr "من غير سكواد"
+
+msgctxt "WowStrings,squad.open"
+msgid "Invite"
+msgstr "ادعي صاحب"
+
+msgctxt "WowStrings,squad.make"
+msgid "Make a new code"
+msgstr "اعمل كود جديد"
+
+msgctxt "WowStrings,squad.copy"
+msgid "Copy the code"
+msgstr "انسخ الكود"
+
+msgctxt "WowStrings,squad.code_hint"
+msgid "Friend's code"
+msgstr "كود صاحبك"
+
+msgctxt "WowStrings,squad.join"
+msgid "Join"
+msgstr "انضم"
+
+msgctxt "WowStrings,squad.bad_code"
+msgid "That is not a squad code: six letters and numbers."
+msgstr "ده مش كود سكواد: ستة حروف وأرقام."
+
+msgctxt "WowStrings,squad.leave"
+msgid "Leave the squad"
+msgstr "اخرج من السكواد"
+
+msgctxt "WowStrings,wardrobe.title"
+msgid "Wardrobe"
+msgstr "الخزانة"
+
+msgctxt "WowStrings,wardrobe.slot_top"
+msgid "Top"
+msgstr "القميص"
+
+msgctxt "WowStrings,wardrobe.slot_pants"
+msgid "Trousers"
+msgstr "البنطال"
+
+msgctxt "WowStrings,wardrobe.slot_shoes"
+msgid "Boots"
+msgstr "الحذاء"
+
+msgctxt "WowStrings,wardrobe.slot_head"
+msgid "Helmet"
+msgstr "الخوذة"
+
+msgctxt "WowStrings,wardrobe.reset"
+msgid "Back to the issued uniform"
+msgstr "الرجوع للزي الأصلي"
+
+msgctxt "WowStrings,wardrobe.c_default"
+msgid "As issued"
+msgstr "الأصلي"
+
+msgctxt "WowStrings,wardrobe.c_desert"
+msgid "Desert"
+msgstr "صحراوي"
+
+msgctxt "WowStrings,wardrobe.c_woodland"
+msgid "Woodland"
+msgstr "غابات"
+
+msgctxt "WowStrings,wardrobe.c_night"
+msgid "Night"
+msgstr "ليلي"
+
+msgctxt "WowStrings,wardrobe.c_olive"
+msgid "Olive"
+msgstr "زيتي"
+
+msgctxt "WowStrings,wardrobe.c_navy"
+msgid "Navy"
+msgstr "كحلي"
+
+msgctxt "WowStrings,wardrobe.c_urban"
+msgid "Urban"
+msgstr "حضري"
+
+msgctxt "WowStrings,wardrobe.c_sand"
+msgid "Sand"
+msgstr "رملي"
+
+msgctxt "WowStrings,wardrobe.c_snow"
+msgid "Snow"
+msgstr "ثلجي"
+
+msgctxt "WowStrings,wardrobe.c_maroon"
+msgid "Maroon"
+msgstr "عنابي"
+
+msgctxt "WowStrings,wardrobe.c_black"
+msgid "Black"
+msgstr "أسود"
+
+msgctxt "WowStrings,wardrobe.c_brown"
+msgid "Brown"
+msgstr "بني"
+
+msgctxt "WowStrings,wardrobe.c_tan"
+msgid "Tan"
+msgstr "بيج"
+
+msgctxt "WowStrings,wardrobe.slot_face"
+msgid "Face"
+msgstr "الوش"
+
+msgctxt "WowStrings,wardrobe.slot_sets"
+msgid "Outfits"
+msgstr "أطقم كاملة"
+
+msgctxt "WowStrings,wardrobe.c_charcoal"
+msgid "Charcoal"
+msgstr "فحمي"
+
+msgctxt "WowStrings,wardrobe.c_leather"
+msgid "Leather jacket"
+msgstr "جاكت جلد"
+
+msgctxt "WowStrings,wardrobe.c_jeans"
+msgid "Jeans"
+msgstr "جينز"
+
+msgctxt "WowStrings,wardrobe.c_khaki"
+msgid "Khaki"
+msgstr "كاكي"
+
+msgctxt "WowStrings,wardrobe.c_shemagh_red"
+msgid "Red shemagh"
+msgstr "شماغ أحمر"
+
+msgctxt "WowStrings,wardrobe.c_shemagh_white"
+msgid "White shemagh"
+msgstr "شماغ أبيض"
+
+msgctxt "WowStrings,wardrobe.set_military"
+msgid "Military (city camo)"
+msgstr "عسكري (تمويه المدينة)"
+
+msgctxt "WowStrings,wardrobe.set_tactical"
+msgid "Tactical black"
+msgstr "تكتيكي أسود"
+
+msgctxt "WowStrings,wardrobe.set_urban_ops"
+msgid "Urban ops"
+msgstr "عمليات مدن"
+
+msgctxt "WowStrings,wardrobe.set_civilian"
+msgid "Jacket and jeans"
+msgstr "جاكت وجينز"
+
+msgctxt "WowStrings,wardrobe.set_street"
+msgid "Street"
+msgstr "لبس شارع"
+
+msgctxt "WowStrings,wardrobe.set_shemagh"
+msgid "Shemagh and vest"
+msgstr "شماغ وسترة"
+
+msgctxt "WowStrings,wardrobe.c_falcon"
+msgid "Falcon grey"
+msgstr "رمادي الصقر"
+
+msgctxt "WowStrings,wardrobe.c_midnight"
+msgid "Midnight"
+msgstr "منتصف الليل"
+
+msgctxt "WowStrings,wardrobe.c_dune"
+msgid "Dune"
+msgstr "كثبان"
+
+msgctxt "WowStrings,wardrobe.c_forest"
+msgid "Forest"
+msgstr "غابة داكنة"
+
+msgctxt "WowStrings,wardrobe.c_crimson"
+msgid "Crimson"
+msgstr "قرمزي"
+
+msgctxt "WowStrings,wardrobe.c_copper"
+msgid "Copper"
+msgstr "نحاسي"
+
+msgctxt "WowStrings,wardrobe.c_royal"
+msgid "Royal"
+msgstr "ملكي"
+
+msgctxt "WowStrings,wardrobe.c_gold_sand"
+msgid "Golden sand"
+msgstr "رمل ذهبي"
+
+msgctxt "WowStrings,wardrobe.c_ice"
+msgid "Ice"
+msgstr "جليدي"
+
+msgctxt "WowStrings,wardrobe.c_suede"
+msgid "Suede"
+msgstr "شمواه"
+
+msgctxt "WowStrings,wardrobe.c_shemagh_black"
+msgid "Black shemagh"
+msgstr "شماغ أسود"
+
+msgctxt "WowStrings,wardrobe.c_shemagh_green"
+msgid "Green shemagh"
+msgstr "شماغ أخضر"
+
+msgctxt "WowStrings,wardrobe.set_falcon"
+msgid "Falcon"
+msgstr "الصقر"
+
+msgctxt "WowStrings,wardrobe.set_midnight_ops"
+msgid "Midnight ops"
+msgstr "عمليات ليلية"
+
+msgctxt "WowStrings,wardrobe.set_dune_ranger"
+msgid "Dune ranger"
+msgstr "حارس الكثبان"
+
+msgctxt "WowStrings,wardrobe.set_forest_guard"
+msgid "Forest guard"
+msgstr "حرس الغابة"
+
+msgctxt "WowStrings,wardrobe.set_copper_raider"
+msgid "Copper raider"
+msgstr "المغير النحاسي"
+
+msgctxt "WowStrings,wardrobe.set_crimson_guard"
+msgid "Crimson guard"
+msgstr "الحرس القرمزي"
+
+msgctxt "WowStrings,wardrobe.set_royal"
+msgid "Royal guard"
+msgstr "الحرس الملكي"
+
+msgctxt "WowStrings,wardrobe.set_ice"
+msgid "Ice"
+msgstr "الجليد"
+
+msgctxt "WowStrings,wardrobe.set_golden_falcon"
+msgid "Golden falcon"
+msgstr "الصقر الذهبي"
+
+msgctxt "WowStrings,touch.exit"
+msgid "Exit"
+msgstr "خروج"
+
+msgctxt "WowStrings,touch.saved"
+msgid "Layout saved"
+msgstr "اتحفظ ترتيب الأزرار"
+
+msgctxt "WowStrings,touch.reset_note"
+msgid "Back to the default layout. Press Save to keep it"
+msgstr "رجعت للترتيب الافتراضي، دوس حفظ عشان يتثبت"
+
+msgctxt "WowStrings,touch.unsaved"
+msgid "Save the changes before you leave?"
+msgstr "تحفظ التعديلات قبل ما تخرج؟"
+
+msgctxt "WowStrings,touch.save_exit"
+msgid "Save and exit"
+msgstr "حفظ وخروج"
+
+msgctxt "WowStrings,touch.discard"
+msgid "Exit without saving"
+msgstr "خروج بدون حفظ"
+
+msgctxt "WowStrings,touch.stay"
+msgid "Stay"
+msgstr "رجوع للتعديل"
+
+msgctxt "WowStrings,touch.name_stick"
+msgid "Move"
+msgstr "التحرك"
+
+msgctxt "WowStrings,touch.name_fire"
+msgid "Fire"
+msgstr "إطلاق"
+
+msgctxt "WowStrings,touch.name_fire_l"
+msgid "Left fire"
+msgstr "إطلاق يسار"
+
+msgctxt "WowStrings,touch.name_aim"
+msgid "Aim"
+msgstr "تصويب"
+
+msgctxt "WowStrings,touch.name_jump"
+msgid "Jump"
+msgstr "قفز"
+
+msgctxt "WowStrings,touch.name_crouch"
+msgid "Crouch"
+msgstr "انحناء"
+
+msgctxt "WowStrings,touch.name_prone"
+msgid "Prone"
+msgstr "انبطاح"
+
+msgctxt "WowStrings,touch.name_reload"
+msgid "Reload"
+msgstr "تعبئة"
+
+msgctxt "WowStrings,touch.name_grenade"
+msgid "Throw"
+msgstr "رمي"
+
+msgctxt "WowStrings,touch.name_smoke"
+msgid "Throwable"
+msgstr "نوع القنبلة"
+
+msgctxt "WowStrings,touch.name_swap"
+msgid "Switch weapon"
+msgstr "تبديل السلاح"
+
+msgctxt "WowStrings,touch.name_fists"
+msgid "Fists (weapon away)"
+msgstr "إيدك (نزّل السلاح)"
+
+msgctxt "WowStrings,touch.name_use"
+msgid "Use"
+msgstr "استخدام"
+
+msgctxt "WowStrings,touch.name_heal"
+msgid "Heal"
+msgstr "علاج"
+
+msgctxt "WowStrings,touch.name_boost"
+msgid "Boost"
+msgstr "منشّط"
+
+msgctxt "WowStrings,touch.name_falcon"
+msgid "Falcon"
+msgstr "الصقر"
+
+msgctxt "WowStrings,touch.name_pause"
+msgid "Settings"
+msgstr "الإعدادات"
+
+msgctxt "WowStrings,touch.name_map"
+msgid "Map"
+msgstr "الخريطة"
+
+msgctxt "WowStrings,touch.name_view"
+msgid "View"
+msgstr "المنظور"
+
+msgctxt "WowStrings,touch.name_look"
+msgid "Free look"
+msgstr "نظرة حرة"
+
+msgctxt "WowStrings,touch.name_lean_l"
+msgid "Lean left"
+msgstr "ميل يسار"
+
+msgctxt "WowStrings,touch.name_lean_r"
+msgid "Lean right"
+msgstr "ميل يمين"
+
+msgctxt "WowStrings,touch.name_bag"
+msgid "Backpack"
+msgstr "الشنطة"
+
+msgctxt "WowStrings,touch.name_talk"
+msgid "Mic"
+msgstr "الميكروفون"
+
+msgctxt "WowStrings,touch.drop_jump"
+msgid "Jump"
+msgstr "اقفز"
+
+msgctxt "WowStrings,touch.drop_chute"
+msgid "Open the parachute"
+msgstr "افتح الباراشوت"
+
+msgctxt "WowStrings,touch.drop_wait"
+msgid "The door opens in %d"
+msgstr "الباب يفتح بعد %d"
+
+msgctxt "WowStrings,settings.touch_icon_style"
+msgid "Button icons"
+msgstr "شكل أيقونات الأزرار"
+
+msgctxt "WowStrings,settings.icons_line"
+msgid "Thin lines"
+msgstr "خطوط رفيعة"
+
+msgctxt "WowStrings,settings.icons_flat"
+msgid "Flat"
+msgstr "مصمتة"
+
+msgctxt "WowStrings,settings.icons_real"
+msgid "Realistic"
+msgstr "واقعية"
+
+msgctxt "WowStrings,credit.osm"
+msgid "© OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright)"
+msgstr "© مساهمو OpenStreetMap، برخصة ODbL 1.0 (openstreetmap.org/copyright)"
+
+msgctxt "WowStrings,credit.footprints"
+msgid "Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0"
+msgstr "مخططات المباني: Microsoft Global ML Building Footprints، برخصة ODbL 1.0"
+
+msgctxt "WowStrings,credit.osm_short"
+msgid "Map data © OpenStreetMap contributors"
+msgstr "بيانات الخريطة © مساهمو OpenStreetMap"
+
+msgctxt "WowStrings,settings.sound_marks"
+msgid "Show the direction of enemy footsteps and shots"
+msgstr "اتجاه خطوات وضرب الأعداء حوالين النيشان"
+
+msgctxt "WowStrings,lobby.solo"
+msgid "Solo"
+msgstr "فردي"
+
+msgctxt "WowStrings,lobby.duo"
+msgid "Duo"
+msgstr "ثنائي"
+
+msgctxt "WowStrings,lobby.squad4"
+msgid "Squad of four"
+msgstr "فريق ٤"
+
+msgctxt "WowStrings,op.place"
+msgid "#{place}"
+msgstr "المركز {place}"
+
+msgctxt "WowStrings,op.of_squads"
+msgid "of {of} squads"
+msgstr "من {of} فرقة"
+
+msgctxt "WowStrings,op.of_solo"
+msgid "of {of} players"
+msgstr "من {of} لاعب"
+
+msgctxt "WowStrings,op.won_squad"
+msgid "Last squad standing, the city is yours!"
+msgstr "آخر فرقة واقفة، المدينة ليكم!"
+
+msgctxt "WowStrings,op.won_solo"
+msgid "Last one standing, the city is yours!"
+msgstr "آخر واحد واقف، المدينة ليك!"
+
+msgctxt "WowStrings,op.out_squad"
+msgid "Your squad is out"
+msgstr "فرقتك خرجت"
+
+msgctxt "WowStrings,op.out_solo"
+msgid "You're out"
+msgstr "خرجت من الماتش"
+
+msgctxt "WowStrings,op.kills"
+msgid "Kills"
+msgstr "قتلات"
+
+msgctxt "WowStrings,op.damage"
+msgid "Damage"
+msgstr "الضرر"
+
+msgctxt "WowStrings,op.alive"
+msgid "Survived"
+msgstr "وقت البقاء"
+
+msgctxt "WowStrings,op.distance"
+msgid "Distance"
+msgstr "المسافة"
+
+msgctxt "WowStrings,op.metres"
+msgid "{n} m"
+msgstr "{n} م"
+
+msgctxt "WowStrings,op.km"
+msgid "{n} km"
+msgstr "{n} كم"
+
+msgctxt "WowStrings,op.watch"
+msgid "Spectate"
+msgstr "اتفرج"
+
+msgctxt "WowStrings,item.suppressor"
+msgid "Suppressor"
+msgstr "كاتم صوت"
+
+msgctxt "WowStrings,item.compensator"
+msgid "Compensator"
+msgstr "معوّض ارتداد"
+
+msgctxt "WowStrings,item.extended_mag"
+msgid "Extended magazine"
+msgstr "مخزن ممتد"
+
+msgctxt "WowStrings,item.vertical_grip"
+msgid "Vertical grip"
+msgstr "مقبض عمودي"
+
+msgctxt "WowStrings,item.laser"
+msgid "Laser sight"
+msgstr "ليزر تصويب"
+
+msgctxt "WowStrings,item.attachment"
+msgid "Attachment"
+msgstr "ملحق سلاح"
+
+msgctxt "WowStrings,touch.button_size"
+msgid "Size"
+msgstr "الحجم"
+
+msgctxt "WowStrings,touch.button_alpha"
+msgid "See-through"
+msgstr "الشفافية"
+
+msgctxt "WowStrings,op.squad_kills"
+msgid "{n} kills"
+msgstr "{n} قتلات"
+
+msgctxt "WowStrings,wardrobe.spin_hint"
+msgid "Drag to turn your soldier"
+msgstr "اسحب عشان تلف الجندي"
+
+msgctxt "WowStrings,settings.bot_difficulty"
+msgid "Bot level"
+msgstr "مستوى البوتات"
+
+msgctxt "WowStrings,settings.bots_easy"
+msgid "Easy"
+msgstr "سهل"
+
+msgctxt "WowStrings,settings.bots_normal"
+msgid "Normal"
+msgstr "عادي"
+
+msgctxt "WowStrings,settings.bots_hard"
+msgid "Hard"
+msgstr "صعب"
+
+msgctxt "WowStrings,settings.credits"
+msgid "Credits"
+msgstr "الحقوق والمصادر"
+
+msgctxt "WowStrings,settings.aim_assist"
+msgid "Aim assist"
+msgstr "مساعدة التنشين"
+
+msgctxt "WowStrings,settings.touch_scope_sensitivity"
+msgid "Scope sensitivity"
+msgstr "حساسية السكوب"
+
+msgctxt "WowStrings,perf.fps"
+msgid "FPS"
+msgstr "فريم"
+
+msgctxt "WowStrings,perf.ms"
+msgid "ms"
+msgstr "مللي"
+
+msgctxt "WowStrings,perf.worst"
+msgid "worst"
+msgstr "أبطأ"
+
+msgctxt "WowStrings,perf.draws"
+msgid "draws"
+msgstr "رسمة"
+
+msgctxt "WowStrings,perf.scan.running"
+msgid "scan"
+msgstr "فحص"
+
+msgctxt "WowStrings,perf.scan.all"
+msgid "All on: %d fps, %.1f ms, slowest %d ms, %d draws"
+msgstr "كله شغال: %d فريم، %.1f مللي، أبطأ %d، %d رسمة"
+
+msgctxt "WowStrings,perf.scan.row"
+msgid "%s: %d fps (saves %.1f ms, %d draws)"
+msgstr "%s: %d فريم (بيوفر %.1f مللي، %d رسمة)"
+
+msgctxt "WowStrings,perf.scan.no_shadows"
+msgid "Shadows off"
+msgstr "من غير ظلال"
+
+msgctxt "WowStrings,perf.scan.no_far_city"
+msgid "Far city off"
+msgstr "من غير المدينة البعيدة"
+
+msgctxt "WowStrings,perf.scan.no_soldiers"
+msgid "Soldiers off"
+msgstr "من غير الجنود"
+
+msgctxt "WowStrings,perf.scan.half_res"
+msgid "Half resolution"
+msgstr "نص الدقة"
+
+msgctxt "WowStrings,perf.scan.no_hud"
+msgid "Screen buttons off"
+msgstr "من غير الأزرار"
+
+msgctxt "WowStrings,perf.scan.pace"
+msgid "The game ran at %d%% of real time (a frame catches up %d world steps at most)"
+msgstr "اللعبة كانت ماشية بـ%d٪ من السرعة الحقيقية (الفريم بيلحق %d خطوات بالكتير)"
+
+msgctxt "WowStrings,perf.scan.world_20"
+msgid "World at 20 steps a second"
+msgstr "العالم 20 خطوة في الثانية"
+
+msgctxt "WowStrings,perf.scan.all_again"
+msgid "All on again: %d fps, %.1f ms (%+.1f ms since the start; the steps are read against both)"
+msgstr "كله شغال تاني: %d فريم، %.1f مللي (%+.1f مللي عن الأول؛ الخطوات محسوبة على المتوسط)"
+
+msgctxt "WowStrings,perf.scan.setup"
+msgid "%s, 3D at %d%%, screen %dx%d, %dk triangles"
+msgstr "الجودة %s، الدقة %d٪، الشاشة %dx%d، %d ألف مثلث"
+
+msgctxt "WowStrings,perf.scan.bench"
+msgid "Processor test: %.1f ms (measuring machine 2.3; Low from %.1f)"
+msgstr "اختبار المعالج: %.1f مللي (جهاز القياس 2.3، المنخفضة من %.1f)"
+
+msgctxt "WowStrings,perf.scan.cpu"
+msgid "CPU frame %.1f ms: game scripts %.1f, drawing %.1f CPU and %s GPU, the rest %.1f waiting on the graphics chip and engine; physics %.1f ms (%.1f steps a frame, %.1f ms each)"
+msgstr "المعالج %.1f مللي في الفريم: سكربتات اللعبة %.1f، الرسم %.1f معالج و%s كارت، والباقي %.1f انتظار كارت الشاشة والمحرك؛ فيزياء %.1f مللي (%.1f خطوة في الفريم، الخطوة %.1f)"
+
+msgctxt "WowStrings,perf.scan.cpu_match"
+msgid "Match tick %.1f ms a frame: %s; bodies' moves %.1f, soldiers' animation %.1f"
+msgstr "حساب الجولة %.1f مللي في الفريم: %s؛ حركة الأجسام %.1f، أنيميشن الجنود %.1f"
+
+msgctxt "WowStrings,perf.scan.cpu_scripts"
+msgid "Dearest scripts: %s"
+msgstr "أغلى السكربتات: %s"
+
+msgctxt "WowStrings,ping.ms"
+msgid "ms"
+msgstr "مللي"
+
+msgctxt "WowStrings,watch.watching"
+msgid "Watching"
+msgstr "بتتفرج على"
+
+msgctxt "WowStrings,watch.kills"
+msgid "{n} kills"
+msgstr "{n} قتلات"
+
+msgctxt "WowStrings,watch.left_all"
+msgid "{n} still standing"
+msgstr "لسه واقف {n}"
+
+msgctxt "WowStrings,watch.left"
+msgid "{n} of your squad standing"
+msgstr "{n} من فرقتك لسه عايشين"
+
+msgctxt "WowStrings,watch.switch"
+msgid "Arrows to switch teammate"
+msgstr "الأسهم عشان تغيّر الزميل"
+
+msgctxt "WowStrings,watch.killed_by"
+msgid "Killed by"
+msgstr "اللي قتلك"
+
+msgctxt "WowStrings,watch.killer_line"
+msgid "{m} m away · {hp} health left"
+msgstr "على بعد {m} م · باقي له {hp} صحة"
+
+msgctxt "WowStrings,watch.back_soon"
+msgid "Back in a moment"
+msgstr "راجع خلال لحظات"
+
+msgctxt "WowStrings,settings.reset_page"
+msgid "Back to default"
+msgstr "رجّع الافتراضي"
+
+msgctxt "WowStrings,settings.reset_sure"
+msgid "Press again to confirm"
+msgstr "دوس تاني للتأكيد"
+
+msgctxt "WowStrings,settings.render_scale_hint"
+msgid "Lower is faster, but the picture is less sharp"
+msgstr "الأقل أسرع، بس الصورة أقل وضوح"
+
+msgctxt "WowStrings,settings.fov_hint"
+msgid "Wider shows more around you, narrower is a little faster"
+msgstr "الأوسع بيوريك أكتر حواليك، والأضيق أسرع شوية"
+
+msgctxt "WowStrings,settings.shadows_hint"
+msgid "Off makes the game faster on weak phones"
+msgstr "قفلها بيسرّع اللعبة على الموبايلات الضعيفة"
+
+msgctxt "WowStrings,settings.max_fps_hint"
+msgid "Higher is smoother, but warms the phone and uses more battery"
+msgstr "الأعلى أنعم، بس بيسخّن الموبايل ويصرف بطارية أكتر"
+
+msgctxt "WowStrings,settings.perf_stats_hint"
+msgid "A small box in the corner with the frames per second"
+msgstr "مربع صغير في الركن فيه عدد الفريمات"
+
+msgctxt "WowStrings,settings.ping_shown_hint"
+msgid "Your connection speed in the top corner"
+msgstr "سرعة اتصالك فوق في الركن"
+
+msgctxt "WowStrings,settings.aim_assist_hint"
+msgid "The aim slows a little as it passes over an enemy"
+msgstr "النيشان بيبطّأ شوية لما يعدّي على عدو"
+
+msgctxt "WowStrings,settings.touch_gyro_hint"
+msgid "Move the phone to aim"
+msgstr "حرّك الموبايل علشان تنشّن"
+
+msgctxt "WowStrings,settings.bot_difficulty_hint"
+msgid "Bots match your strength, this only changes how smart they play"
+msgstr "البوتات قوتها زي قوتك، ده بيغيّر بس ذكاؤهم في اللعب"
+
+msgctxt "WowStrings,settings.view"
+msgid "Match view"
+msgstr "منظور اللعب"
+
+msgctxt "WowStrings,settings.view_hint"
+msgid "How a match starts; the view button in the match still switches it"
+msgstr "المنظور اللي الماتش بيبدأ بيه، وزرار المنظور جوه الماتش بيغيّره برضه"
+
+msgctxt "WowStrings,settings.view_third"
+msgid "Third person"
+msgstr "من ورا الكتف"
+
+msgctxt "WowStrings,settings.view_first"
+msgid "First person"
+msgstr "من العين"
+
+msgctxt "WowStrings,boarding.skip"
+msgid "Skip"
+msgstr "تخطّي"
+
+msgctxt "WowStrings,match.xp_short"
+msgid "Experience"
+msgstr "خبرة"
+
+msgctxt "WowStrings,lan.play_friend"
+msgid "Play with a friend"
+msgstr "العب مع صاحبك"
+
+msgctxt "WowStrings,lan.hint"
+msgid "Two phones on the same Wi-Fi, or one phone's hotspot (no internet needed). One opens a room, the other taps Join. You're on one team; bots fill the rest."
+msgstr "تليفونين على نفس الواي فاي، أو واحد فاتح هوت سبوت للتاني (من غير نت). واحد يفتح أوضة والتاني يدوس انضم. انتو الاتنين في فريق واحد والبوتات تكمل الباقي."
+
+msgctxt "WowStrings,lan.open_room"
+msgid "Open a room: {what}"
+msgstr "افتح أوضة: {what}"
+
+msgctxt "WowStrings,lan.your_address"
+msgid "Your address: {ip}"
+msgstr "عنوانك: {ip}"
+
+msgctxt "WowStrings,lan.no_network"
+msgid "Not on a Wi-Fi network or hotspot"
+msgstr "مش متوصل بواي فاي ولا هوت سبوت"
+
+msgctxt "WowStrings,lan.rooms_near"
+msgid "Rooms near you"
+msgstr "أوض قريبة منك"
+
+msgctxt "WowStrings,lan.looking"
+msgid "Looking for rooms on this network…"
+msgstr "بدوّر على أوض على الشبكة دي…"
+
+msgctxt "WowStrings,lan.cant_listen"
+msgid "Can't look for rooms on this device now. Type the host's address below."
+msgstr "مش قادر أدوّر على أوض دلوقتي. اكتب عنوان صاحبك تحت."
+
+msgctxt "WowStrings,lan.by_address"
+msgid "Or type your friend's address"
+msgstr "أو اكتب عنوان صاحبك"
+
+msgctxt "WowStrings,lan.bad_address"
+msgid "That isn't a home or hotspot address (like 192.168.1.5)."
+msgstr "ده مش عنوان شبكة بيت أو هوت سبوت (زي 192.168.1.5)."
+
+msgctxt "WowStrings,lan.room_line"
+msgid "{what} · {n} players · {name}"
+msgstr "{what} · {n} لاعب · {name}"
+
+msgctxt "WowStrings,lan.other_version"
+msgid "Different version"
+msgstr "نسخة مختلفة"
+
+msgctxt "WowStrings,lan.open"
+msgid "Room open · your address {ip} · waiting for your friend"
+msgstr "الأوضة مفتوحة · عنوانك {ip} · مستني صاحبك"
+
+msgctxt "WowStrings,lan.open_no_ip"
+msgid "Room open · waiting for your friend"
+msgstr "الأوضة مفتوحة · مستني صاحبك"
+
+msgctxt "WowStrings,shop.tab_civilian"
+msgid "Civilian"
+msgstr "مدني"
+
+msgctxt "WowStrings,shop.tab_military"
+msgid "Military"
+msgstr "عسكري"
+
+msgctxt "WowStrings,shop.tab_weapons"
+msgid "Weapon looks"
+msgstr "أشكال السلاح"
+
+msgctxt "WowStrings,shop.head_bodies"
+msgid "Civilian clothes"
+msgstr "لبس مدني"
+
+msgctxt "WowStrings,shop.head_sets"
+msgid "Whole outfits"
+msgstr "أطقم كاملة"
+
+msgctxt "WowStrings,shop.head_pieces"
+msgid "Pieces"
+msgstr "قطع"
+
+msgctxt "WowStrings,wardrobe.slot_gun"
+msgid "Weapon paint"
+msgstr "لون السلاح"
+
+msgctxt "WowStrings,wardrobe.c_linen"
+msgid "Linen"
+msgstr "كتان"
+
+msgctxt "WowStrings,wardrobe.c_denim"
+msgid "Denim"
+msgstr "جينز فاتح"
+
+msgctxt "WowStrings,wardrobe.c_ash"
+msgid "Ash grey"
+msgstr "رمادي فاتح"
+
+msgctxt "WowStrings,wardrobe.c_rust"
+msgid "Rust"
+msgstr "صدأ"
+
+msgctxt "WowStrings,wardrobe.c_teal"
+msgid "Teal"
+msgstr "فيروزي"
+
+msgctxt "WowStrings,wardrobe.c_plum"
+msgid "Plum"
+msgstr "برقوقي"
+
+msgctxt "WowStrings,wardrobe.c_civ_tee"
+msgid "Tee and shorts"
+msgstr "تيشيرت وشورت"
+
+msgctxt "WowStrings,wardrobe.c_civ_shirt"
+msgid "White shirt"
+msgstr "قميص أبيض"
+
+msgctxt "WowStrings,wardrobe.c_civ_blazer"
+msgid "Check jacket"
+msgstr "جاكيت كاروهات"
+
+msgctxt "WowStrings,wardrobe.c_civ_track"
+msgid "Black jacket"
+msgstr "جاكيت أسود"
+
+msgctxt "WowStrings,wardrobe.c_civ_safari"
+msgid "Green shirt"
+msgstr "قميص زيتي"
+
+msgctxt "WowStrings,wardrobe.c_civ_blue"
+msgid "Blue shirt"
+msgstr "قميص سماوي"
+
+msgctxt "WowStrings,wardrobe.c_arid"
+msgid "Arid camo"
+msgstr "مموه جاف"
+
+msgctxt "WowStrings,wardrobe.c_jungle"
+msgid "Jungle camo"
+msgstr "مموه غابات"
+
+msgctxt "WowStrings,wardrobe.c_slate"
+msgid "Slate camo"
+msgstr "مموه رصاصي"
+
+msgctxt "WowStrings,wardrobe.c_sneaker"
+msgid "White sneakers"
+msgstr "كوتشي أبيض"
+
+msgctxt "WowStrings,wardrobe.c_grey"
+msgid "Grey"
+msgstr "رمادي"
+
+msgctxt "WowStrings,wardrobe.c_g_black"
+msgid "Matte black"
+msgstr "أسود مطفي"
+
+msgctxt "WowStrings,wardrobe.c_g_desert"
+msgid "Desert"
+msgstr "صحراوي"
+
+msgctxt "WowStrings,wardrobe.c_g_olive"
+msgid "Olive"
+msgstr "زيتي"
+
+msgctxt "WowStrings,wardrobe.c_g_urban"
+msgid "Urban grey"
+msgstr "رمادي مدني"
+
+msgctxt "WowStrings,wardrobe.c_g_midnight"
+msgid "Midnight blue"
+msgstr "كحلي ليلي"
+
+msgctxt "WowStrings,wardrobe.c_g_forest"
+msgid "Forest green"
+msgstr "أخضر غابات"
+
+msgctxt "WowStrings,wardrobe.c_g_crimson"
+msgid "Crimson"
+msgstr "قرمزي"
+
+msgctxt "WowStrings,wardrobe.c_g_copper"
+msgid "Copper"
+msgstr "نحاسي"
+
+msgctxt "WowStrings,wardrobe.c_g_ice"
+msgid "Ice"
+msgstr "ثلجي"
+
+msgctxt "WowStrings,wardrobe.c_g_white"
+msgid "Arctic white"
+msgstr "أبيض قطبي"
+
+msgctxt "WowStrings,wardrobe.c_g_royal"
+msgid "Royal purple"
+msgstr "بنفسجي ملكي"
+
+msgctxt "WowStrings,wardrobe.c_g_gold"
+msgid "Gold"
+msgstr "ذهبي"
+
+msgctxt "WowStrings,wardrobe.set_city_casual"
+msgid "City casual"
+msgstr "كاجوال المدينة"
+
+msgctxt "WowStrings,wardrobe.set_denim_day"
+msgid "Denim day"
+msgstr "يوم الجينز"
+
+msgctxt "WowStrings,wardrobe.set_souq_walker"
+msgid "Souq walker"
+msgstr "جولة السوق"
+
+msgctxt "WowStrings,wardrobe.set_teal_street"
+msgid "Teal street"
+msgstr "شارع فيروزي"
+
+msgctxt "WowStrings,wardrobe.set_night_out"
+msgid "Night out"
+msgstr "سهرة"
+
+msgctxt "WowStrings,wardrobe.set_grey_hood"
+msgid "Grey hood"
+msgstr "الرمادي"
+
+msgctxt "WowStrings,wardrobe.set_arid_scout"
+msgid "Arid scout"
+msgstr "كشاف الصحراء"
+
+msgctxt "WowStrings,wardrobe.set_jungle_raider"
+msgid "Jungle raider"
+msgstr "مغير الغابات"
+
+msgctxt "WowStrings,wardrobe.set_slate_ops"
+msgid "Slate ops"
+msgstr "عمليات رصاصية"
+
+msgctxt "WowStrings,shop.tab_chutes"
+msgid "Parachutes"
+msgstr "أشكال البراشوت"
+
+msgctxt "WowStrings,wardrobe.slot_chute"
+msgid "Parachute"
+msgstr "البراشوت"
+
+msgctxt "WowStrings,wardrobe.c_c_night"
+msgid "Night"
+msgstr "ليلي"
+
+msgctxt "WowStrings,wardrobe.c_c_desert"
+msgid "Desert"
+msgstr "صحراوي"
+
+msgctxt "WowStrings,wardrobe.c_c_sky"
+msgid "Sky"
+msgstr "سماوي"
+
+msgctxt "WowStrings,wardrobe.c_c_sunset"
+msgid "Sunset"
+msgstr "غروب"
+
+msgctxt "WowStrings,wardrobe.c_c_forest"
+msgid "Forest"
+msgstr "غابة"
+
+msgctxt "WowStrings,wardrobe.c_c_crimson"
+msgid "Crimson"
+msgstr "قرمزي"
+
+msgctxt "WowStrings,wardrobe.c_c_teal"
+msgid "Teal"
+msgstr "فيروزي"
+
+msgctxt "WowStrings,wardrobe.c_c_snow"
+msgid "Snow"
+msgstr "ثلجي"
+
+msgctxt "WowStrings,wardrobe.c_c_royal"
+msgid "Royal"
+msgstr "ملكي"
+
+msgctxt "WowStrings,wardrobe.c_c_falcon"
+msgid "Falcon"
+msgstr "الصقر"
+
+msgctxt "WowStrings,wardrobe.c_c_gold"
+msgid "Gold"
+msgstr "ذهبي"
+
+msgctxt "WowStrings,range.waited"
+msgid "The match waited for you. Nothing moved while you were away."
+msgstr "الماتش استناك. مفيش حاجة اتحركت وإنت بعيد."
+
+msgctxt "WowStrings,players.title"
+msgid "Players"
+msgstr "اللاعبين"
+
+msgctxt "WowStrings,players.hint"
+msgid "Mute a player so you no longer hear them or report them to whoever runs the match."
+msgstr "اكتم أي لاعب علشان متسمعوش أو بلّغ عنه لصاحب السيرفر."
+
+msgctxt "WowStrings,players.nobody"
+msgid "Nobody else is here. Only bots."
+msgstr "مفيش لاعبين تانيين. بوتات بس."
+
+msgctxt "WowStrings,players.mute"
+msgid "Mute"
+msgstr "كتم"
+
+msgctxt "WowStrings,players.unmute"
+msgid "Unmute"
+msgstr "إلغاء الكتم"
+
+msgctxt "WowStrings,players.report"
+msgid "Report"
+msgstr "بلاغ"
+
+msgctxt "WowStrings,players.reported"
+msgid "Reported"
+msgstr "تم البلاغ"
+
+msgctxt "WowStrings,players.why_voice"
+msgid "Abusive voice"
+msgstr "كلام مسيء"
+
+msgctxt "WowStrings,players.why_cheat"
+msgid "Cheating"
+msgstr "غش"
+
+msgctxt "WowStrings,players.why_other"
+msgid "Something else"
+msgstr "حاجة تانية"
+
+msgctxt "WowStrings,players.thanks"
+msgid "Report sent. You will not hear them any more."
+msgstr "البلاغ اتبعت. ومش هتسمعه تاني."
+
+msgctxt "WowStrings,lights.quarter_0"
+msgid "the north-west quarter"
+msgstr "الحي الشمالي الغربي"
+
+msgctxt "WowStrings,lights.quarter_1"
+msgid "the north-east quarter"
+msgstr "الحي الشمالي الشرقي"
+
+msgctxt "WowStrings,lights.quarter_2"
+msgid "the south-west quarter"
+msgstr "الحي الجنوبي الغربي"
+
+msgctxt "WowStrings,lights.quarter_3"
+msgid "the south-east quarter"
+msgstr "الحي الجنوبي الشرقي"
+
+msgctxt "WowStrings,lights.off_by"
+msgid "{name} put {place} in the dark"
+msgstr "{name} طفى نور {place}"
+
+msgctxt "WowStrings,lights.on_by"
+msgid "{name} lit {place} again"
+msgstr "{name} رجّع نور {place}"
+
+msgctxt "WowStrings,range.nightfall"
+msgid "The sun is down. The city's lights are coming on"
+msgstr "الشمس غابت، والمدينة بتنوّر"
+
+msgctxt "WowStrings,lights.back"
+msgid "The power is back in {place}"
+msgstr "الكهربا رجعت في {place}"
+
+msgctxt "WowStrings,lights.box_off"
+msgid "{key}  Cut the quarter's power"
+msgstr "{key}  اطفي نور الحي"
+
+msgctxt "WowStrings,lights.box_on"
+msgid "{key}  Put the power back"
+msgstr "{key}  رجّع نور الحي"
+
+msgctxt "WowStrings,lights.hidden"
+msgid "In the dark"
+msgstr "في الضلمة"
+
+msgctxt "WowStrings,settings.touch_vibration"
+msgid "Vibration"
+msgstr "اهتزاز الموبايل"
+
+msgctxt "WowStrings,settings.touch_vibration_hint"
+msgid "The phone knocks with each shot, hit and kill"
+msgstr "الموبايل بيهتز مع كل طلقة وإصابة وقتلة"
+
+msgctxt "WowStrings,settings.vibration_off"
+msgid "Off"
+msgstr "مقفول"
+
+msgctxt "WowStrings,settings.vibration_light"
+msgid "Light"
+msgstr "خفيف"
+
+msgctxt "WowStrings,settings.vibration_full"
+msgid "Full"
+msgstr "قوي"
+
+msgctxt "WowStrings,wardrobe.c_k_riyadh"
+msgid "Najdi triangles"
+msgstr "مثلثات نجد"
+
+msgctxt "WowStrings,wardrobe.c_gk_riyadh"
+msgid "Najdi triangles"
+msgstr "مثلثات نجد"
+
+msgctxt "WowStrings,wardrobe.c_ck_riyadh"
+msgid "Najdi triangles"
+msgstr "مثلثات نجد"
+
+msgctxt "WowStrings,wardrobe.set_city_riyadh"
+msgid "Najd guard"
+msgstr "حارس نجد"
+
+msgctxt "WowStrings,wardrobe.c_k_jeddah"
+msgid "Balad lattice"
+msgstr "رواشين البلد"
+
+msgctxt "WowStrings,wardrobe.c_gk_jeddah"
+msgid "Balad lattice"
+msgstr "رواشين البلد"
+
+msgctxt "WowStrings,wardrobe.c_ck_jeddah"
+msgid "Balad lattice"
+msgstr "رواشين البلد"
+
+msgctxt "WowStrings,wardrobe.set_city_jeddah"
+msgid "Balad mariner"
+msgstr "بحّار البلد"
+
+msgctxt "WowStrings,wardrobe.c_k_cairo"
+msgid "Khayamiya"
+msgstr "خيامية القاهرة"
+
+msgctxt "WowStrings,wardrobe.c_gk_cairo"
+msgid "Khayamiya"
+msgstr "خيامية القاهرة"
+
+msgctxt "WowStrings,wardrobe.c_ck_cairo"
+msgid "Khayamiya"
+msgstr "خيامية القاهرة"
+
+msgctxt "WowStrings,wardrobe.set_city_cairo"
+msgid "Son of Cairo"
+msgstr "ابن المحروسة"
+
+msgctxt "WowStrings,wardrobe.c_k_damascus"
+msgid "Striped stone"
+msgstr "أبلق دمشق"
+
+msgctxt "WowStrings,wardrobe.c_gk_damascus"
+msgid "Striped stone"
+msgstr "أبلق دمشق"
+
+msgctxt "WowStrings,wardrobe.c_ck_damascus"
+msgid "Striped stone"
+msgstr "أبلق دمشق"
+
+msgctxt "WowStrings,wardrobe.set_city_damascus"
+msgid "Damascus rider"
+msgstr "فارس الشام"
+
+msgctxt "WowStrings,wardrobe.c_k_dubai"
+msgid "Dune ridges"
+msgstr "كثبان دبي"
+
+msgctxt "WowStrings,wardrobe.c_gk_dubai"
+msgid "Dune ridges"
+msgstr "كثبان دبي"
+
+msgctxt "WowStrings,wardrobe.c_ck_dubai"
+msgid "Dune ridges"
+msgstr "كثبان دبي"
+
+msgctxt "WowStrings,wardrobe.set_city_dubai"
+msgid "Dune rider"
+msgstr "فارس الكثبان"
+
+msgctxt "WowStrings,wardrobe.c_k_abudhabi"
+msgid "Woven palm"
+msgstr "خوص أبوظبي"
+
+msgctxt "WowStrings,wardrobe.c_gk_abudhabi"
+msgid "Woven palm"
+msgstr "خوص أبوظبي"
+
+msgctxt "WowStrings,wardrobe.c_ck_abudhabi"
+msgid "Woven palm"
+msgstr "خوص أبوظبي"
+
+msgctxt "WowStrings,wardrobe.set_city_abudhabi"
+msgid "Pearl diver"
+msgstr "غوّاص اللؤلؤ"
+
+msgctxt "WowStrings,wardrobe.c_k_amman"
+msgid "Mosaic"
+msgstr "فسيفساء عمّان"
+
+msgctxt "WowStrings,wardrobe.c_gk_amman"
+msgid "Mosaic"
+msgstr "فسيفساء عمّان"
+
+msgctxt "WowStrings,wardrobe.c_ck_amman"
+msgid "Mosaic"
+msgstr "فسيفساء عمّان"
+
+msgctxt "WowStrings,wardrobe.set_city_amman"
+msgid "Son of the seven hills"
+msgstr "ابن الجبال السبعة"
+
+msgctxt "WowStrings,wardrobe.c_k_baghdad"
+msgid "Glazed brick"
+msgstr "آجر بغداد"
+
+msgctxt "WowStrings,wardrobe.c_gk_baghdad"
+msgid "Glazed brick"
+msgstr "آجر بغداد"
+
+msgctxt "WowStrings,wardrobe.c_ck_baghdad"
+msgid "Glazed brick"
+msgstr "آجر بغداد"
+
+msgctxt "WowStrings,wardrobe.set_city_baghdad"
+msgid "Tigris guard"
+msgstr "حارس دجلة"
+
+msgctxt "WowStrings,wardrobe.c_k_tripoli"
+msgid "Courtyard tile"
+msgstr "بلاط طرابلس"
+
+msgctxt "WowStrings,wardrobe.c_gk_tripoli"
+msgid "Courtyard tile"
+msgstr "بلاط طرابلس"
+
+msgctxt "WowStrings,wardrobe.c_ck_tripoli"
+msgid "Courtyard tile"
+msgstr "بلاط طرابلس"
+
+msgctxt "WowStrings,wardrobe.set_city_tripoli"
+msgid "Tripoli mariner"
+msgstr "بحّار طرابلس"
+
+msgctxt "WowStrings,wardrobe.c_k_algiers"
+msgid "Casbah zigzag"
+msgstr "زرابي القصبة"
+
+msgctxt "WowStrings,wardrobe.c_gk_algiers"
+msgid "Casbah zigzag"
+msgstr "زرابي القصبة"
+
+msgctxt "WowStrings,wardrobe.c_ck_algiers"
+msgid "Casbah zigzag"
+msgstr "زرابي القصبة"
+
+msgctxt "WowStrings,wardrobe.set_city_algiers"
+msgid "Son of the Casbah"
+msgstr "ابن القصبة"
+
+msgctxt "WowStrings,wardrobe.c_k_beirut"
+msgid "Arcades"
+msgstr "قناطر بيروت"
+
+msgctxt "WowStrings,wardrobe.c_gk_beirut"
+msgid "Arcades"
+msgstr "قناطر بيروت"
+
+msgctxt "WowStrings,wardrobe.c_ck_beirut"
+msgid "Arcades"
+msgstr "قناطر بيروت"
+
+msgctxt "WowStrings,wardrobe.set_city_beirut"
+msgid "Son of the Corniche"
+msgstr "ابن الكورنيش"
+
+msgctxt "WowStrings,wardrobe.c_k_khartoum"
+msgid "Nile houses"
+msgstr "بيوت النيل"
+
+msgctxt "WowStrings,wardrobe.c_gk_khartoum"
+msgid "Nile houses"
+msgstr "بيوت النيل"
+
+msgctxt "WowStrings,wardrobe.c_ck_khartoum"
+msgid "Nile houses"
+msgstr "بيوت النيل"
+
+msgctxt "WowStrings,wardrobe.set_city_khartoum"
+msgid "Son of the two Niles"
+msgstr "ابن النيلين"
+
+msgctxt "WowStrings,shop.tab_cities"
+msgid "Cities"
+msgstr "المدن"
+
+msgctxt "WowStrings,shop.city_piece"
+msgid "{slot} · {piece}"
+msgstr "{slot} من {piece}"
+
+msgctxt "WowStrings,challenge.d_play"
+msgid "Play %d matches to the end"
+msgstr "العب %d ماتش للآخر"
+
+msgctxt "WowStrings,challenge.d_kills"
+msgid "Get %d kills with any weapon"
+msgstr "اقتل %d بأي سلاح"
+
+msgctxt "WowStrings,challenge.d_rifle_kills"
+msgid "Get %d kills with an assault rifle"
+msgstr "اقتل %d بالرشاش الهجومي"
+
+msgctxt "WowStrings,challenge.d_day_kills"
+msgid "Get %d kills by day"
+msgstr "اقتل %d بالنهار"
+
+msgctxt "WowStrings,challenge.c_riyadh"
+msgid "Play a match in Riyadh"
+msgstr "العب ماتش في الرياض"
+
+msgctxt "WowStrings,challenge.c_jeddah"
+msgid "Play a match in Jeddah"
+msgstr "العب ماتش في جدة"
+
+msgctxt "WowStrings,challenge.c_cairo"
+msgid "Play a match in Cairo"
+msgstr "العب ماتش في القاهرة"
+
+msgctxt "WowStrings,challenge.c_damascus"
+msgid "Play a match in Damascus"
+msgstr "العب ماتش في دمشق"
+
+msgctxt "WowStrings,challenge.c_dubai"
+msgid "Play a match in Dubai"
+msgstr "العب ماتش في دبي"
+
+msgctxt "WowStrings,challenge.c_abudhabi"
+msgid "Play a match in Abu Dhabi"
+msgstr "العب ماتش في أبوظبي"
+
+msgctxt "WowStrings,challenge.c_amman"
+msgid "Play a match in Amman"
+msgstr "العب ماتش في عمّان"
+
+msgctxt "WowStrings,challenge.c_baghdad"
+msgid "Play a match in Baghdad"
+msgstr "العب ماتش في بغداد"
+
+msgctxt "WowStrings,challenge.c_tripoli"
+msgid "Play a match in Tripoli"
+msgstr "العب ماتش في طرابلس"
+
+msgctxt "WowStrings,challenge.c_algiers"
+msgid "Play a match in Algiers"
+msgstr "العب ماتش في الجزائر"
+
+msgctxt "WowStrings,challenge.c_beirut"
+msgid "Play a match in Beirut"
+msgstr "العب ماتش في بيروت"
+
+msgctxt "WowStrings,challenge.c_khartoum"
+msgid "Play a match in Khartoum"
+msgstr "العب ماتش في الخرطوم"
+
+msgctxt "WowStrings,challenge.bonus_daily"
+msgid "Finish %d of today's challenges"
+msgstr "خلّص %d من تحديات النهارده"
+
+msgctxt "WowStrings,challenge.bonus_weekly"
+msgid "Finish %d of this week's challenges"
+msgstr "خلّص %d من تحديات الأسبوع"
+
+msgctxt "WowStrings,challenge.stamp"
+msgid "Day %d of play"
+msgstr "يوم اللعب رقم %d"
+
+msgctxt "WowStrings,challenges.city_day"
+msgid "City of the day"
+msgstr "مدينة اليوم"
+
+msgctxt "WowStrings,challenges.stamps"
+msgid "Days of play"
+msgstr "أيام اللعب"
+
+msgctxt "WowStrings,challenges.stamps_note"
+msgid "A stamp for each day you finish a match. Miss a day and your card waits."
+msgstr "ختم عن كل يوم تخلّص فيه ماتش. ولو غبت، ختمك مستنيك مكانه."
+
+msgctxt "WowStrings,challenges.stamped"
+msgid "Stamped today"
+msgstr "اتختم النهارده"
+
+msgctxt "WowStrings,challenges.no_loss"
+msgid "Unfinished ones cost you nothing: new ones come and what you earned stays."
+msgstr "اللي متخلصش ميضيّعش حاجة: بييجي غيره، واللي كسبته بيفضل."
+
+msgctxt "WowStrings,level.short"
+msgid "Level {n}"
+msgstr "المستوى {n}"
+
+msgctxt "WowStrings,level.to_next"
+msgid "{have} / {need} XP"
+msgstr "{have} / {need} خبرة"
+
+msgctxt "WowStrings,level.next_look"
+msgid "At level {n}: {look}"
+msgstr "في المستوى {n}: {look}"
+
+msgctxt "WowStrings,level.max"
+msgid "The last level"
+msgstr "آخر مستوى"
+
+msgctxt "WowStrings,level.up"
+msgid "Level {n}"
+msgstr "وصلت المستوى {n}"
+
+msgctxt "WowStrings,level.up_stars"
+msgid "+{n} stars"
+msgstr "+{n} نجمة"
+
+msgctxt "WowStrings,level.up_look"
+msgid "New look: {look}"
+msgstr "شكل جديد: {look}"
+
+msgctxt "WowStrings,level.great"
+msgid "Great"
+msgstr "تمام"
+
+msgctxt "WowStrings,level.t_recruit"
+msgid "Recruit"
+msgstr "مستجد"
+
+msgctxt "WowStrings,level.t_fighter"
+msgid "Fighter"
+msgstr "مقاتل"
+
+msgctxt "WowStrings,level.t_scout"
+msgid "Scout"
+msgstr "كشّاف"
+
+msgctxt "WowStrings,level.t_hunter"
+msgid "Hunter"
+msgstr "صيّاد"
+
+msgctxt "WowStrings,level.t_rider"
+msgid "Rider"
+msgstr "فارس"
+
+msgctxt "WowStrings,level.t_captain"
+msgid "Captain"
+msgstr "نقيب"
+
+msgctxt "WowStrings,level.t_leader"
+msgid "Leader"
+msgstr "قائد"
+
+msgctxt "WowStrings,level.t_falcon"
+msgid "Falcon"
+msgstr "صقر"
+
+msgctxt "WowStrings,level.t_leopard"
+msgid "Leopard"
+msgstr "نمر"
+
+msgctxt "WowStrings,level.t_legend"
+msgid "Legend"
+msgstr "أسطورة"
+
+msgctxt "WowStrings,shop.cities_note"
+msgid "Bought with the stars you earn by playing. Looks only."
+msgstr "بتشتريها بالنجوم اللي بتكسبها من اللعب. للشكل بس."
+
+msgctxt "WowStrings,shop.goal_set"
+msgid "Make it my goal"
+msgstr "خليه هدفي"
+
+msgctxt "WowStrings,shop.goal_on"
+msgid "Your goal"
+msgstr "هدفك"
+
+msgctxt "WowStrings,shop.goal"
+msgid "Your goal: {look}"
+msgstr "هدفك: {look}"
+
+msgctxt "WowStrings,shop.goal_ready"
+msgid "You can buy it now"
+msgstr "تقدر تشتريه دلوقتي"
+
+msgctxt "WowStrings,shop.have_of"
+msgid "{have} / {need} stars"
+msgstr "{have} / {need} نجمة"
+
+msgctxt "WowStrings,shop.confirm"
+msgid "Buy {look} for {n} stars? You will have {left} left."
+msgstr "تشتري {look} بـ{n} نجمة؟ هيفضل معاك {left}."
+
+msgctxt "WowStrings,shop.confirm_gold"
+msgid "Buy {look} for {n} elite? You will have {left} left."
+msgstr "تشتري {look} بـ{n} نخبة؟ هيفضل معاك {left}."
+
+msgctxt "WowStrings,shop.yes_buy"
+msgid "Buy"
+msgstr "اشتري"
+
+msgctxt "WowStrings,shop.not_now"
+msgid "Not now"
+msgstr "مش دلوقتي"
+
+msgctxt "WowStrings,shop.set_less"
+msgid "Less for the pieces you own"
+msgstr "أقل عشان قطع منه معاك"
+
+msgctxt "WowStrings,shop.pass_open"
+msgid "No closing date: what you reach here stays yours."
+msgstr "من غير معاد قفل: اللي توصله هنا بيفضل ليك."
+
+msgctxt "WowStrings,shop.pass_next"
+msgid "Next reward at level {tier}"
+msgstr "الجايزة الجاية في المستوى {tier}"
+
+msgctxt "WowStrings,shop.elite_soon"
+msgid "Elite is not on sale yet"
+msgstr "النخبة لسه مش للبيع"
+
+msgctxt "WowStrings,shop.all_cities"
+msgid "All cities"
+msgstr "كل المدن"
+
+msgctxt "WowStrings,city.riyadh"
+msgid "Riyadh"
+msgstr "الرياض"
+
+msgctxt "WowStrings,city.jeddah"
+msgid "Jeddah"
+msgstr "جدة"
+
+msgctxt "WowStrings,city.cairo"
+msgid "Cairo"
+msgstr "القاهرة"
+
+msgctxt "WowStrings,city.damascus"
+msgid "Damascus"
+msgstr "دمشق"
+
+msgctxt "WowStrings,city.dubai"
+msgid "Dubai"
+msgstr "دبي"
+
+msgctxt "WowStrings,city.abudhabi"
+msgid "Abu Dhabi"
+msgstr "أبوظبي"
+
+msgctxt "WowStrings,city.amman"
+msgid "Amman"
+msgstr "عمّان"
+
+msgctxt "WowStrings,city.baghdad"
+msgid "Baghdad"
+msgstr "بغداد"
+
+msgctxt "WowStrings,city.tripoli"
+msgid "Tripoli"
+msgstr "طرابلس"
+
+msgctxt "WowStrings,city.algiers"
+msgid "Algiers"
+msgstr "الجزائر"
+
+msgctxt "WowStrings,city.beirut"
+msgid "Beirut"
+msgstr "بيروت"
+
+msgctxt "WowStrings,city.khartoum"
+msgid "Khartoum"
+msgstr "الخرطوم"
+
+msgctxt "WowStrings,challenges.go_city"
+msgid "Choose it"
+msgstr "اختارها"
+
+msgctxt "WowStrings,match.season_at"
+msgid "Season level {tier}"
+msgstr "الموسم: المستوى {tier}"
+
+msgctxt "WowStrings,haven.knock"
+msgid "{key}  Knock: a house that shelters the hurt"
+msgstr "{key}  خبّط: بيت بيحمي المصاب"
+
+msgctxt "WowStrings,haven.leave"
+msgid "{key}  Leave by the door you face"
+msgstr "{key}  اخرج من الباب اللي قدامك"
+
+msgctxt "WowStrings,haven.welcome"
+msgid "You are safe under this roof"
+msgstr "البيت بيتك.. محدش يقربلك هنا"
+
+msgctxt "WowStrings,haven.front"
+msgid "the door you came by"
+msgstr "الباب اللي دخلت منه"
+
+msgctxt "WowStrings,haven.back"
+msgid "the other door"
+msgstr "الباب التاني"
+
+msgctxt "WowStrings,haven.turn"
+msgid "Turn to the door you want"
+msgstr "بص على الباب اللي هتخرج منه"
+
+msgctxt "WowStrings,trail.walk"
+msgid "Walking"
+msgstr "ماشي"
+
+msgctxt "WowStrings,trail.run"
+msgid "Running"
+msgstr "بيجري"
+
+msgctxt "WowStrings,trail.sneak"
+msgid "Stealing along"
+msgstr "بيتسحب"
+
+msgctxt "WowStrings,trail.crawl"
+msgid "Crawling"
+msgstr "بيزحف"
+
+msgctxt "WowStrings,trail.car"
+msgid "A car"
+msgstr "عربية"
+
+msgctxt "WowStrings,trail.many"
+msgid "{n} of them"
+msgstr "{n} مع بعض"
+
+msgctxt "WowStrings,trail.now"
+msgid "just now"
+msgstr "لسه حالًا"
+
+msgctxt "WowStrings,trail.seconds"
+msgid "{n} s ago"
+msgstr "من {n} ثانية"
+
+msgctxt "WowStrings,trail.minute"
+msgid "over a minute ago"
+msgstr "من أكتر من دقيقة"
+
+msgctxt "WowStrings,report.copy"
+msgid "Copy a problem report"
+msgstr "نسخ تقرير بالمشكلة"
+
+msgctxt "WowStrings,report.copied"
+msgid "Copied: paste it to whoever gave you the game"
+msgstr "اتنسخ: الصقه لصاحب اللعبة"
+
+msgctxt "WowStrings,report.fell"
+msgid "The game closed by itself"
+msgstr "اللعبة قفلت لوحدها"
+
+msgctxt "WowStrings,report.fell_body"
+msgid "Last time it closed during a match ({place}). Copy a report and send it to whoever gave you the game, so it can be fixed. It holds the phone's model and the game's log, with no name or number."
+msgstr "المرة اللي فاتت قفلت وانت في ماتش ({place}). انسخ التقرير وابعته لصاحب اللعبة علشان يتصلح. فيه نوع الموبايل وسجل اللعبة بس، من غير اسمك ولا رقمك."
+
+msgctxt "WowStrings,report.copied_body"
+msgid "Copied. Open any chat with whoever gave you the game and paste it there."
+msgstr "اتنسخ. افتح المحادثة مع صاحب اللعبة والصقه هناك."
+
+msgctxt "WowStrings,update.title"
+msgid "Version {v} is out"
+msgstr "نزلت النسخة {v}"
+
+msgctxt "WowStrings,update.body"
+msgid "There is a newer version of the game. Your progress stays as it is."
+msgstr "فيه نسخة أحدث من اللعبة، وتقدمك هيفضل زي ما هو."
+
+msgctxt "WowStrings,update.get"
+msgid "Get it"
+msgstr "افتح صفحتها"
+
+msgctxt "WowStrings,film.place_riyadh"
+msgid "Riyadh, 3:40 AM"
+msgstr "الرياض ٣:٤٠ فجرًا"
+
+msgctxt "WowStrings,film.place_baghdad"
+msgid "Baghdad"
+msgstr "بغداد"
+
+msgctxt "WowStrings,film.place_dubai"
+msgid "Dubai"
+msgstr "دبي"
+
+msgctxt "WowStrings,film.place_cairo"
+msgid "Cairo"
+msgstr "القاهرة"
+
+msgctxt "WowStrings,film.place_damascus"
+msgid "Damascus"
+msgstr "دمشق"
+
+msgctxt "WowStrings,film.l1"
+msgid "All cities. Do you hear me?"
+msgstr "كل المدن... سامعيني؟"
+
+msgctxt "WowStrings,film.l2"
+msgid "Baghdad is ready."
+msgstr "بغداد جاهزة."
+
+msgctxt "WowStrings,film.l3"
+msgid "Dubai is ready."
+msgstr "دبي جاهزة."
+
+msgctxt "WowStrings,film.l4"
+msgid "Cairo is ready."
+msgstr "القاهرة جاهزة."
+
+msgctxt "WowStrings,film.l5"
+msgid "They're here. Three cars."
+msgstr "وصلوا. تلات عربيات."
+
+msgctxt "WowStrings,film.l6"
+msgid "Put out the lights."
+msgstr "اطفوا النور."
+
+msgctxt "WowStrings,film.l7"
+msgid "Somebody open up!"
+msgstr "حد يفتح!"
+
+msgctxt "WowStrings,film.l8"
+msgid "The city is awake. Go home, all of you."
+msgstr "المدينة صحيت. ارجعوا بيوتكم."
+
+msgctxt "WowStrings,settings.film"
+msgid "Watch the opening film"
+msgstr "شوف فيلم البداية"
+
+msgctxt "WowStrings,mode.ffa"
+msgid "Every man for himself"
+msgstr "كل واحد لنفسه"
+
+msgctxt "WowStrings,brief.tdm"
+msgid "Hold together, move as one, bring more of us home than of them"
+msgstr "خلّيكم مع بعض واتحركوا كتلة واحدة، واللي يرجع منّا أكتر يكسب"
+
+msgctxt "WowStrings,brief.dom"
+msgid "Raise our flag over the three places, and keep it there"
+msgstr "ارفعوا علمنا على المواقع التلاتة وحافظوا عليه"
+
+msgctxt "WowStrings,brief.hp"
+msgid "Take the position and hold it. When it moves, get there first"
+msgstr "خدوا الموقع واثبتوا فيه، ولما يتنقل كونوا هناك الأول"
+
+msgctxt "WowStrings,brief.war"
+msgid "Push the front forward, one position after another. Never give ground"
+msgstr "ادفعوا الجبهة لقدّام، موقع ورا موقع، ومن غير ما نرجع خطوة"
+
+msgctxt "WowStrings,brief.ffa"
+msgid "You are alone. Everyone you see is against you"
+msgstr "إنت لوحدك، وكل اللي تشوفه ضدك"
+
+msgctxt "WowStrings,brief.op"
+msgid "Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
+msgstr "انزلوا، سلّحوا نفسكم، واسبقوا العاصفة. آخر فريق واقف هو اللي يكسب"
+
+msgctxt "WowStrings,brief.training"
+msgid "The range is yours: steel first, then men"
+msgstr "الميدان ليك: الحديد الأول وبعده الرجالة"
+
+msgctxt "WowStrings,radio.command"
+msgid "Command"
+msgstr "القيادة"
+
+msgctxt "WowStrings,radio.contact"
+msgid "Contact, near {place}"
+msgstr "اشتباك عند {place}"
+
+msgctxt "WowStrings,radio.covering"
+msgid "Covering, move"
+msgstr "باغطّيك، اتحرك"
+
+msgctxt "WowStrings,radio.driven_out"
+msgid "They pushed us out of {place}"
+msgstr "طردونا من {place}"
+
+msgctxt "WowStrings,radio.fall_back"
+msgid "Fall back, fall back"
+msgstr "ارجعوا، ارجعوا"
+
+msgctxt "WowStrings,radio.flanking"
+msgid "Going around their side"
+msgstr "هلف عليهم من الجنب"
+
+msgctxt "WowStrings,radio.front_moved"
+msgid "The front is at {place} now"
+msgstr "الجبهة دلوقتي عند {place}"
+
+msgctxt "WowStrings,radio.help_here"
+msgid "I need help here"
+msgstr "محتاج مساعدة هنا"
+
+msgctxt "WowStrings,radio.in_position"
+msgid "In position"
+msgstr "في موقعي"
+
+msgctxt "WowStrings,radio.man_down"
+msgid "Man down"
+msgstr "راجل وقع"
+
+msgctxt "WowStrings,radio.move_out"
+msgid "Move out"
+msgstr "اتحركوا"
+
+msgctxt "WowStrings,radio.moving"
+msgid "Moving"
+msgstr "باتحرك"
+
+msgctxt "WowStrings,radio.place_lost"
+msgid "We lost {place}"
+msgstr "خسرنا {place}"
+
+msgctxt "WowStrings,radio.place_taken"
+msgid "{place} is ours"
+msgstr "{place} بقى معانا"
+
+msgctxt "WowStrings,radio.smoke"
+msgid "Smoke out"
+msgstr "رميت دخان"
+
+msgctxt "WowStrings,radio.storm_comes"
+msgid "The storm is closing in. Get to {place}"
+msgstr "العاصفة بتقفل. اتحركوا ناحية {place}"
+
+msgctxt "WowStrings,radio.supply_drop"
+msgid "Supply drop coming down near {place}. Follow the smoke"
+msgstr "صندوق إمداد نازل عند {place}. اتبعوا الدخان"
+
+msgctxt "WowStrings,radio.zone_moved"
+msgid "The position is {place} now. Go"
+msgstr "الموقع بقى {place}. يلا"
+
+msgctxt "WowStrings,radio.zone_next"
+msgid "Next position: {place}. Get ready"
+msgstr "الموقع الجاي: {place}. استعدوا"

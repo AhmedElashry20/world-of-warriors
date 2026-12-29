@@ -18,7 +18,7 @@ namespace
 	// Made by Tools/import_modes.py; without them the place is there, and has no mast.
 	const TCHAR* MastPath = TEXT("/Game/Modes/SM_Mast.SM_Mast");
 	const TCHAR* ClothPath = TEXT("/Game/Modes/SM_Flag.SM_Flag");
-	constexpr float Foot = 210.f;        // cm the flag's top is off the ground when it is down
+	constexpr float FlagFoot = 210.f;        // cm the flag's top is off the ground when it is down
 	constexpr float HoldRaise = 0.28f;   // of the mast a second, where nobody tells how far the hold is
 }
 
@@ -330,7 +330,7 @@ void AWowStrongpoint::Tick(float DeltaSeconds)
 	WindNow = FMath::FInterpTo(WindNow, Straight, DeltaSeconds, 0.5f);
 	const float Yaw = Speed > 0.05 ? static_cast<float>(Way.Rotation().Yaw) : 35.f;
 	Cloth->SetRelativeRotation(FRotator(0.f, Yaw + 7.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.37f), 0.f));
-	Cloth->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(Foot, static_cast<float>(MastHeight) - 12.f, Up)));
+	Cloth->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(FlagFoot, static_cast<float>(MastHeight) - 12.f, Up)));
 	if (Look)
 	{
 		Look->SetScalarParameterValue(TEXT("Side"), static_cast<float>(Shown));

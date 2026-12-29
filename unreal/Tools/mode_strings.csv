@@ -1,0 +1,28 @@
+keys,en,ar
+mode.ffa,Every man for himself,كل واحد لنفسه
+brief.tdm,"Hold together, move as one, bring more of us home than of them",خلّيكم مع بعض واتحركوا كتلة واحدة، واللي يرجع منّا أكتر يكسب
+brief.dom,"Raise our flag over the three places, and keep it there",ارفعوا علمنا على المواقع التلاتة وحافظوا عليه
+brief.hp,"Take the position and hold it. When it moves, get there first",خدوا الموقع واثبتوا فيه، ولما يتنقل كونوا هناك الأول
+brief.war,"Push the front forward, one position after another. Never give ground",ادفعوا الجبهة لقدّام، موقع ورا موقع، ومن غير ما نرجع خطوة
+brief.ffa,"You are alone. Everyone you see is against you",إنت لوحدك، وكل اللي تشوفه ضدك
+brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team standing wins",انزلوا، سلّحوا نفسكم، واسبقوا العاصفة. آخر فريق واقف هو اللي يكسب
+brief.training,"The range is yours: steel first, then men",الميدان ليك: الحديد الأول وبعده الرجالة
+radio.command,Command,القيادة
+radio.contact,"Contact, near {place}",اشتباك عند {place}
+radio.covering,"Covering, move",باغطّيك، اتحرك
+radio.driven_out,"They pushed us out of {place}",طردونا من {place}
+radio.fall_back,"Fall back, fall back",ارجعوا، ارجعوا
+radio.flanking,"Going around their side",هلف عليهم من الجنب
+radio.front_moved,"The front is at {place} now",الجبهة دلوقتي عند {place}
+radio.help_here,"I need help here",محتاج مساعدة هنا
+radio.in_position,"In position",في موقعي
+radio.man_down,"Man down",راجل وقع
+radio.move_out,"Move out",اتحركوا
+radio.moving,"Moving",باتحرك
+radio.place_lost,"We lost {place}",خسرنا {place}
+radio.place_taken,"{place} is ours",{place} بقى معانا
+radio.smoke,"Smoke out",رميت دخان
+radio.storm_comes,"The storm is closing in. Get to {place}",العاصفة بتقفل. اتحركوا ناحية {place}
+radio.supply_drop,"Supply drop coming down near {place}. Follow the smoke",صندوق إمداد نازل عند {place}. اتبعوا الدخان
+radio.zone_moved,"The position is {place} now. Go",الموقع بقى {place}. يلا
+radio.zone_next,"Next position: {place}. Get ready",الموقع الجاي: {place}. استعدوا

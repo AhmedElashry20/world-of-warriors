@@ -1,6 +1,7 @@
 """Makes the shapes of the places the modes are fought for: a mast and its flag, the gabions of a desert post
-(wire, cloth and earth), a canvas shade on poles, a field table, a wireless set, whitewashed stones.
-    python3 unreal/Tools/make_modes.py          (plain Python, a few seconds)
+(wire, cloth and earth), a canvas shade on poles, a field table, a wireless set, whitewashed stones; the
+supply drop's crate and its parachute, in the air and down; the storm's noise, its box and its sound.
+    python3 unreal/Tools/make_modes.py          (plain Python, a minute; `storm`, `drop`: only what those are made of)
 Writes glTF to unreal/Import/Modes; Tools/import_modes.py brings them in. All of it is our own work, but for
 the scans that are joined here into one piece each: Poly Haven's, CC0 (docs/ASSETS.md), already in assets/models.
 
@@ -13,6 +14,8 @@ import os
 import random
 import struct
 import sys
+import wave
+import zlib
 from array import array
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -392,7 +395,234 @@ def scan(name):
     s.write(name)
 
 
+def noise(n=64):
+    """Noise that fills space and repeats: heaps in heaps (red the coarse, green finer, blue finest), its `n`
+    slices side by side on one sheet, for the storm (Shaders/WowModes.ush). Worked out in plain Python: half a minute."""
+    def heaps(cells, seed):
+        r = random.Random(seed)
+        spot = [[(i + r.random(), j + r.random(), k + r.random()) for k in range(cells)] for i in range(cells) for j in range(cells)]
+        out = array("f", bytes(4 * n * n * n))
+        step = cells / n
+        for i in range(n):
+            x = (i + 0.5) * step
+            for j in range(n):
+                y = (j + 0.5) * step
+                ci, cj = int(x), int(y)
+                # The columns of points about this one, as far as they are across it.
+                near = []
+                for di in (-1, 0, 1):
+                    for dj in (-1, 0, 1):
+                        ii, jj = ci + di, cj + dj
+                        ox, oy = ii // cells * cells, jj // cells * cells
+                        for px, py, pz in spot[(ii % cells) * cells + jj % cells]:
+                            q = (px + ox - x) ** 2 + (py + oy - y) ** 2
+                            if q < 1.2:
+                                near += [(q, pz - cells), (q, pz), (q, pz + cells)]
+                for k in range(n):
+                    z = (k + 0.5) * step
+                    d = 1.2
+                    for q, pz in near:
+                        e = q + (pz - z) * (pz - z)
+                        if e < d:
+                            d = e
+                    out[(k * n + j) * n + i] = max(0.0, 1.0 - math.sqrt(d) / 1.05)
+        return out
+
+    a, b, c, d = heaps(4, 701), heaps(8, 702), heaps(16, 703), heaps(28, 704)
+    wide = 8
+    high = (n + wide - 1) // wide
+    rows = []
+    for y in range(high * n):
+        row = bytearray([0])
+        for x in range(wide * n):
+            at = ((y // n * wide + x // n) * n + y % n) * n + x % n
+            for v in (0.58 * a[at] + 0.28 * b[at] + 0.14 * c[at], 0.68 * b[at] + 0.32 * c[at], 0.62 * c[at] + 0.38 * d[at]):
+                row.append(min(255, int(v * 255 + 0.5)))
+        rows.append(bytes(row))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    with open(os.path.join(OUT, "StormNoise.png"), "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", wide * n, high * n, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+    print("StormNoise: %d slices of %d" % (n, n))
+
+
+def room():
+    """What the storm is painted on: a box a metre wide, seen from within."""
+    s = Shape()
+    for a, b, c in (((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((0, 1, 0), (0, 0, 1), (1, 0, 0)), ((0, 0, 1), (1, 0, 0), (0, 1, 0))):
+        for side in (-0.5, 0.5):
+            p = [tuple(a[k] * side + b[k] * u + c[k] * v for k in range(3)) for u, v in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
+            s.surface("storm", p if side < 0 else p[::-1], [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 1, 2), (0, 2, 3)])
+    s.write("Room")
+
+
+GORES = 24
+CANOPY = (4.6, 8.6, 11.9)      # metres: its half breadth, its hem and its top above the crate's lid
+
+
+def canopy():
+    """A cargo parachute of twenty-four gores, full: each belly between its seams, a vent at the top, its lines
+    down to the crate."""
+    s = Shape()
+    wide, hem, top = CANOPY
+    n, m = GORES * 6, 16
+    rows, uv = [], []
+    for j in range(m + 1):
+        v = j / m
+        row, t = [], []
+        for i in range(n + 1):
+            a = math.tau * i / n
+            lobe = abs(math.sin(a * GORES / 2))
+            # (Round at the shoulder, drawn in a little at the hem by its lines.)
+            r = 0.34 + (wide - 0.34) * math.sin(math.pi / 2 * min(1.0, 1.16 * v) ** 0.88) * (1.0 - 0.07 * max(0.0, v - 0.8) / 0.2)
+            r *= 1.0 + 0.055 * lobe * v ** 0.7
+            y = hem + (top - hem) * max(0.0, 1.0 - v ** 2.1) + 0.10 * lobe * v - (0.16 * (1.0 - lobe) if j == m else 0.0)
+            r *= 1.0 + 0.012 * fbm(math.cos(a) * 2 + 7, math.sin(a) * 2 + v * 3, 3)
+            row.append((r * math.cos(a), y, r * math.sin(a)))
+            t.append((a * wide * 0.7, v * 6.0))
+        rows.append(row)
+        uv.append(t)
+    s.grid("canopy", rows, uv)
+    # Its seams, as tapes over the cloth, and the lines from them.
+    for g in range(GORES):
+        i = g * 6
+        s.tube("line", [add(rows[j][i], (0, 0.012, 0)) for j in range(0, m + 1, 2)], 0.013, 4, False)
+        foot_ = (0.55 * math.cos(math.tau * g / GORES), 0.75, 0.42 * math.sin(math.tau * g / GORES))
+        low = rows[m][i]
+        s.tube("line", [add(low, sub(foot_, low), k / 4) for k in range(5)], 0.009, 4, False)
+    # The four straps from the ring to the lid's corners.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            s.tube("line", [(0.5 * sx, 0.78, 0.38 * sz), (0.62 * sx, 0.0, 0.46 * sz)], 0.018, 6, False)
+    s.write("Canopy")
+
+
+def canopy_down():
+    """The same cloth when its wind has gone out of it: heaped and trailing, downwind of the crate (along x)."""
+    s = Shape()
+    n, m = 64, 44
+    rows, uv = [], []
+    for j in range(m + 1):
+        v = -1 + 2 * j / m
+        row, t = [], []
+        for i in range(n + 1):
+            u = -1 + 2 * i / n
+            a, r = math.atan2(v, u), max(abs(u), abs(v))
+            edge = 1.0 + 0.22 * fbm(math.cos(a) * 1.6 + 3, math.sin(a) * 1.6 + 9, 3) + 0.07 * abs(math.sin(a * 9))
+            x, z = r * math.cos(a) * 3.3 * edge, r * math.sin(a) * 2.2 * edge
+            # Folds that run out from its middle and across, air still caught under a few of them.
+            f = abs(fbm(a * 2.3 + 4, r * 1.3, 3)) * 0.42 + abs(math.sin(a * 11 + 3 * r + 2 * fbm(u * 2, v * 2, 2))) * 0.13 * r
+            y = (0.05 + (0.34 + f) * (1.0 - r ** 2.6) ** 0.8 * (0.75 + 0.5 * fbm(x * 0.8 + 11, z * 0.8, 3)) + 0.05 * abs(fbm(x * 3, z * 3, 2))) if r < 1 else 0.012
+            row.append((x + 4.4, max(y, 0.012), z))
+            t.append((x, z))
+        rows.append(row)
+        uv.append(t)
+    rows.reverse()
+    uv.reverse()
+    s.grid("canopy", rows, uv)
+    rand = random.Random(5)
+    for k in range(9):
+        z1, bend = rand.uniform(-1.6, 1.6), rand.uniform(-0.5, 0.5)
+        s.tube("line", [(0.7 + 1.6 * q / 6, 0.03 + 0.05 * (q == 0), z1 * q / 6 + bend * math.sin(math.pi * q / 6)) for q in range(7)], 0.009, 4, False)
+    s.write("CanopyDown")
+
+
+def crate():
+    """What comes down under it: a boarded case on a skid, webbing round it, two cans of water and a smoke canister lashed on."""
+    s = Shape()
+    x, y, z = 1.24, 0.86, 0.92
+    for k in (-1, 0, 1):
+        s.box("wood", (0, 0.05, k * 0.36), (1.4, 0.1, 0.1), 0.008)
+    for k in range(7):
+        s.box("wood", (-0.6 + 0.2 * k, 0.115, 0), (0.17, 0.028, 1.0), 0.005)
+    low = 0.13
+    s.box("case", (0, low + y / 2, 0), (x - 0.04, y - 0.02, z - 0.04), 0.004)
+    boards = 5
+    for k in range(boards):
+        h = y / boards
+        for side in (-1, 1):
+            s.box("case", (0, low + h * (k + 0.5), side * z / 2), (x, h - 0.012, 0.022), 0.004)
+            s.box("case", (side * x / 2, low + h * (k + 0.5), 0), (0.022, h - 0.012, z), 0.004)
+    for side in (-1, 1):
+        for u in (-0.52, 0.52):
+            s.box("case", (u, low + y / 2, side * (z / 2 + 0.02)), (0.1, y + 0.01, 0.024), 0.004)
+        for u in (-0.36, 0.36):
+            s.box("case", (side * (x / 2 + 0.02), low + y / 2, u), (0.024, y + 0.01, 0.1), 0.004)
+    for k in range(5):
+        s.box("case", (0, low + y + 0.013, -0.372 + 0.186 * k), (x + 0.05, 0.026, 0.176), 0.004)
+    # Webbing: twice over it and once round.
+    for u in (-0.31, 0.31):
+        for side in (-1, 1):
+            s.box("strap", (u, low + y / 2, side * (z / 2 + 0.036)), (0.05, y + 0.06, 0.005), 0.001)
+        s.box("strap", (u, low + y + 0.03, 0), (0.05, 0.005, z + 0.07), 0.001)
+        s.box("steel", (u, low + y * 0.72, z / 2 + 0.043), (0.075, 0.055, 0.012), 0.003)
+    for side in (-1, 1):
+        s.box("strap", (0, low + 0.36, side * (z / 2 + 0.041)), (x + 0.09, 0.05, 0.005), 0.001)
+        s.box("strap", (side * (x / 2 + 0.041), low + 0.36, 0), (0.005, 0.05, z + 0.09), 0.001)
+        s.tube("rope", [(side * (x / 2 + 0.035), low + 0.56, -0.13), (side * (x / 2 + 0.075), low + 0.52, -0.09), (side * (x / 2 + 0.08), low + 0.51, 0.09), (side * (x / 2 + 0.035), low + 0.56, 0.13)], 0.012, 6)
+    # The canister its smoke comes from, strapped to a corner of the lid.
+    s.tube("olive", [(-0.5, low + y + 0.03, 0.3), (-0.5, low + y + 0.2, 0.3)], [0.034, 0.034], 12)
+    s.tube("steel", [(-0.5, low + y + 0.2, 0.3), (-0.5, low + y + 0.235, 0.3)], [0.016, 0.01], 8)
+    s.write("SupplyCrate")
+
+
+def roar():
+    """The storm's voice, going round: a deep roar that swells, its body, sand hissing on the walls."""
+    rate, long_, over = 32000, 13, 2
+    n, extra = rate * long_, rate * over
+    r = random.Random(77)
+    out = array("f", bytes(4 * (n + extra)))
+    a = b = c = d = e = f = h = 0.0
+    k1, k2, k3, k4 = (1 - math.exp(-math.tau * q / rate) for q in (95.0, 210.0, 620.0, 4200.0))
+    tau = math.tau / rate
+    for i in range(n + extra):
+        w = r.random() * 2 - 1
+        t = i * tau
+        gust = 0.62 + 0.23 * math.sin(t * 0.31 + 0.7) + 0.15 * math.sin(t * 0.83 + 2.1)
+        a += (w - a) * k1
+        b += (a - b) * k1
+        c += (w - c) * k2
+        d += (w - d) * k3
+        e += (d - e) * k3
+        f += (w - f) * k4
+        h += ((w - f) - h) * 0.5
+        whistle = 0.5 + 0.5 * math.sin(t * 1.7 + 3 * math.sin(t * 0.4))
+        out[i] = 9.0 * b * gust + 1.7 * (c - a) * gust * gust + 1.1 * (d - e) * (0.35 + 0.65 * whistle) * gust + 0.05 * h * (0.4 + 0.6 * gust * whistle)
+    # Its end runs into its start.
+    for i in range(extra):
+        q = i / extra
+        out[i] = out[i] * math.sqrt(q) + out[n + i] * math.sqrt(1 - q)
+    top = max(abs(v) for v in out[:n])
+    with wave.open(os.path.join(OUT, "StormRoar.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(array("h", (int(max(-1.0, min(1.0, v / top * 1.15)) * 32000) for v in out[:n])).tobytes())
+    print("StormRoar: %d s" % long_)
+
+
+def storm():
+    noise()
+    room()
+    roar()
+
+
+def drop():
+    canopy()
+    canopy_down()
+    crate()
+
+
 def main():
+    if "storm" in sys.argv or "drop" in sys.argv:
+        for what in (storm, drop):
+            if what.__name__ in sys.argv:
+                what()
+        return
+    storm()
+    drop()
     for name in SCANS:
         scan(name)
     mast()

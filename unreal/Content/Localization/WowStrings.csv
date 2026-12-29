@@ -4,8 +4,8 @@ game.eyebrow,A life of combat begins at eighteen
 game.tagline,"Start as a young fighter with 50% combat proficiency. Train, endure and grow into a professional warrior."
 common.back,Back
 common.cancel,Cancel
-menu.new_game,New game
-menu.continue,Continue
+menu.new_game,Warrior's life (early look)
+menu.continue,Go on with it
 menu.settings,Settings
 menu.quit,Quit
 menu.slots_new,Choose a save slot
@@ -109,6 +109,10 @@ pause.save,Save
 pause.character,Character
 pause.save_quit,Save and return to menu
 settings.title,Settings
+settings.tab_display,Display
+settings.tab_sound,Sound
+settings.tab_controls,Controls
+settings.tab_general,General
 settings.language,Language
 settings.graphics,Graphics
 settings.gfx_low,Low
@@ -255,7 +259,9 @@ range.version_mismatch,The server runs a different version
 range.players,Players: {n}
 range.ping,Ping: {ms} ms
 range.weak_line,Weak connection
+range.line_lost,No answer from the server ({s} s)
 range.fps,{fps} FPS
+range.perf,CPU {ms} ms · {dc} draws · {k}k tris · {mb} MB
 range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu
 range.resume,Resume
 range.leave,Leave the range
@@ -269,13 +275,116 @@ weapon.pistol,Pistol
 weapon.dmr,Marksman rifle
 weapon.shotgun,Shotgun
 range.primary,Primary weapon
-range.next_primary,Next life: {w}
+range.next_primary,Your pick is ready for the next life
 range.host_town,Host the town
 range.loading,Loading the map…
 range.host_tdm,Team match in the town (4 v 4)
 match.title,Team deathmatch
 match.warmup,Match starts in {s}
 match.first_to,First to {n} kills
+match.first_to_double,First to {n}: every kill counts twice
+match.overtime_kill,Overtime: the next kill wins
+call.lead_ours,We take the lead
+call.lead_theirs,The enemy takes the lead
+call.near_win,{n} to go and we win
+call.near_loss,{n} to go and they win: stop them
+call.last_minute,The last minute
+call.double_kills,Every kill counts twice
+call.overtime,Overtime
+call.golden_kill,The next kill wins
+match.kc_goal_double,Every tag counts twice: first to {n}
+match.dom_close,B pays double. Hold two flags to win ({n})
+match.overtime_tag,Overtime: the next tag wins
+match.overtime_flags,Overtime: hold two flags to win
+match.overtime_zone,Overtime: the first to hold it wins
+call.double_tags,Every tag counts twice
+call.golden_tag,The next tag wins
+call.golden_flags,Hold two flags to win
+call.golden_zone,The first to hold it wins
+call.golden_case,The next case home wins
+call.stretch,The final stretch
+call.stretch_dom,Flag B now pays double
+call.stretch_hp,The zone now pays double
+call.stretch_cp,The landmark now pays double
+call.stretch_case,The next case can end it
+call.war_help,"Help has arrived, and the landmark pays double"
+call.war_2,The Legion's marksmen are on the roofs
+call.war_3,Hold the landmark to cut their supplies
+call.war_4,The Legion attacks in waves
+call.war_5,The last landmark: first to 200
+call.war_cut,Supplies cut: their fallen come back slowly
+call.war_fed,Their supplies are through: they come back fast
+call.war_wave,A new wave is coming
+first.title,"Welcome, warrior"
+first.text,Two minutes on the training ground and you are ready: you learn the buttons as you play.
+first.train,Train first
+first.skip,I know how to play
+lesson.done,Well done
+lesson.metres,{n} m
+lesson.look_touch,Drag a finger here to look round
+lesson.look_keys,Move the mouse to look round
+lesson.move_touch,"The stick moves you, push it far to run"
+lesson.move_keys,"W A S D move you, Shift runs"
+lesson.shoot_touch,Put the cross on a yellow target and press fire
+lesson.shoot_keys,"Put the cross on a yellow target, left button fires"
+lesson.reload_touch,The magazine is low: press reload
+lesson.reload_keys,The magazine is low: press R
+lesson.heal_touch,"You are hurt: get behind something, then press heal"
+lesson.heal_keys,"You are hurt: get behind something, then press H"
+lesson.cover_touch,They are coming: get behind the barriers and crouch
+lesson.cover_keys,They are coming: get behind the barriers and press C
+lesson.jump_touch,"When you like what is below, press jump"
+lesson.jump_keys,"When you like what is below, press Space"
+lesson.gun_touch,"A pistol is all you have: look for a gun in the houses, walk over it"
+lesson.gun_keys,"A pistol is all you have: look for a gun in the houses, F takes it"
+lesson.circle_touch,You are outside the circle and it hurts: follow the white line on the map
+lesson.circle_keys,You are outside the circle and it hurts: follow the white line on the map
+aim.tdm,"You are blue. Bring down {n} of the red, before they do"
+aim.kc,"You are blue. Drop the red and take their tags, first to {n}"
+aim.dom,"Stand by a flag to take it. The more flags, the faster to {n}"
+aim.hp,"Hold the marked zone. It moves, first to {n}"
+aim.cp,"Take the landmark and hold it, first to {n}"
+aim.case,"Take the case and carry it home, first to {n}"
+drill.to_match,On to the matches
+drill.again,Another round
+drill.call_steel_first,"25 seconds, as many as you can"
+drill.free,Shoot down a steel target to start the round
+drill.steel,Steel down: {n}   ·   {s} s
+drill.breath,Wave {n} in {s} s
+drill.wave,Wave {n} of {all}   ·   {left} left
+drill.points,{n} points
+drill.last_life,Last life
+drill.call_steel,STEEL
+drill.call_steel_sub,"40 seconds, as many as you can"
+drill.call_raid,A RAID IS COMING
+drill.call_raid_sub,Take cover: they come over the wall in the north
+drill.call_last,THE LAST WAVE
+drill.call_last_sub,Drop them all and the round is yours
+drill.call_life,LAST LIFE
+drill.call_life_sub,One more fall ends the round
+drill.won,ROUND WON
+drill.over,ROUND OVER
+drill.record,Your new best
+drill.best,Your best: {n}
+story.escort_hurt,{who} is hurt: cover them!
+story.call_push,THE LAST ATTACK
+story.call_push_sub,Hold on: they are throwing everything in
+story.call_run,RUN FOR IT
+story.call_run_sub,They are right behind you
+call.last_run,LAST RUN
+call.last_run_sub,Play goes on until the case falls or gets home
+call.case_near_ours,The case is nearly home
+call.case_near_theirs,They nearly have the case home
+call.flag_ours,We took flag {l}
+call.flag_theirs,The enemy took flag {l}
+call.zone_moves,The zone moves in {n} seconds
+call.zone_moved,The zone has moved
+call.zone_forward,The circle comes early: it closes in {t}
+call.squads_left,{n} squads left
+call.squads_left_solo,{n} players left
+call.last_two,The last stand
+call.last_two_sub,Your squad against the last one
+call.last_two_sub_solo,You against the last one
 match.next,Next match in {s}
 match.victory,Victory
 match.defeat,Defeat
@@ -300,17 +409,20 @@ range.pickup,{key}  Pick up: {w}
 range.door_open,{key}  Open the door
 range.door_close,{key}  Shut the door
 range.map_credits,Map data: {credits}
+range.lan,On this network (for testing)
 range.cities,Arab cities (team match with bots)
-range.loading_map,Loading {map}…
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings)
 match.zone,The circle
 match.left_kills,{left} left · {kills} kills
+match.left_squads,{left} alive · {squads} squads · {kills} kills
 match.zone_banner_wait,The circle closes in {t}
 match.zone_banner_closing,The circle is closing — get inside
-range.operation_in,Combat operation: {place}
+range.operation_in,Battle: {place}
 match.zone_wait,The circle closes in {s} s
 match.zone_closing,The circle is closing
+match.zone_after_landing,The circle closes {s} s after everyone lands
 match.last_standing,Last team standing wins
+item.weapon,the weapon
 item.vest,armour vest
 item.medkit,first-aid kit
 range.watching,Watching {name} (fire: next teammate)
@@ -321,6 +433,7 @@ range.knocked,Knocked down — a teammate can revive you ({p}%)
 range.revive,Hold {key} to revive {name} ({p}%)
 range.headshot,Headshot
 range.double_kill,Double kill
+kill.banner,You took down
 range.multi_kill,{n} kills at once
 range.streak,{n} in a row
 range.uav_ours,UAV up: the enemies are on your minimap
@@ -328,7 +441,8 @@ range.uav_theirs,Enemy UAV up
 match.dom_goal,Hold the flags: first to {n} points
 range.host_dom,Domination
 range.dom_in,Domination: {place}
-range.killed_by,"Killed by {name} — {gun}, {m} m — {hp} health left"
+range.killed_by,Killed by {name} from {m} m — {hp} health left
+range.killed_by_mortar,Shelled by {name} from {m} m
 item.tag,dog tag
 range.kill_confirmed,+1  Kill confirmed
 range.kill_denied,Kill denied
@@ -353,11 +467,26 @@ match.hp_theirs,Zone theirs — moves in {t}
 match.hp_contested,Zone contested — moves in {t}
 range.hp_in,Hardpoint: {place}
 mode.tdm,Team match
-mode.op,Operation
+mode.op,Battle
 mode.dom,Domination
 mode.kc,Kill Confirmed
 mode.hp,Hardpoint
 mode.cp,Landmark
+mode.case,Case Run
+mode.case_line,"Grab the case at the landmark, carry it home"
+match.case_goal,Bring the case home {n} times
+case.new,The case is at {name}
+case.you_have,You have the case: take it home
+case.ours_has,{name} has the case: cover them
+case.theirs_has,The enemy has the case: stop them
+case.dropped,The case is down: grab it
+case.home_ours,Case brought home: a point for us
+case.home_theirs,They brought the case home
+case.back,The case is back at the landmark
+case.line_mine,Home in {m} m
+case.line_free,The case is {m} m away
+case.line_ours,Our carrier is {m} m away
+case.line_theirs,Enemy carrier {m} m away
 lobby.go,GO
 match.stage_kills,{n} kills
 tip.smoke,"A smoke grenade (the can beside the grenade button) hides you from the enemy's eyes, not from bullets."
@@ -369,11 +498,20 @@ tip.lean,Lean out from cover to shoot and show less of yourself.
 tip.revive,Stand by a knocked-down teammate to bring them back.
 lobby.life,The warrior's life
 lobby.all_matches,All online matches
-lobby.map_next,Map ▸
+lobby.map_next,Cities ▸
+lobby.cities,Choose the city
+lobby.change,Change ▾
+lobby.pick_title,Mode and city
+lobby.range,The range
+lobby.all_matches_short,Matches
 lobby.modes,Modes
 lobby.new_warrior,New warrior
 lobby.level,Level {n}
 lobby.town,The town
+lobby.map_hint,Tap a city on the map
+lobby.districts_1,One area
+lobby.districts_2,Two areas
+lobby.districts_n,{n} areas
 lobby.loadout,Loadout
 loadout.title,Loadout
 loadout.hint,The long gun you start a match with (the pistol is always the second). In a combat operation everyone starts empty-handed and finds theirs.
@@ -396,7 +534,7 @@ range.vehicle_in,Drive [{key}]
 range.vehicle_out,Get out [{key}]
 range.vehicle_ride,Ride [{key}]
 range.red_zone,Red zone: shelling soon — get under a roof!
-range.mosque_closed,No one goes into the mosques: you are back in the street.
+range.mosque_closed,No one goes into mosques or churches: you are back in the street.
 settings.touch_size,Button size
 settings.touch_opacity,Button opacity
 settings.touch_aim_sensitivity,Aiming look speed
@@ -408,6 +546,9 @@ settings.max_fps,Frame rate
 settings.fps_none,No limit
 settings.shadows,Shadows
 settings.screen_shake,Shake on explosions
+settings.boarding_scene,Plane boarding scene
+settings.perf_stats,Show performance (FPS)
+settings.ping_shown,Show ping
 settings.touch_preset,Sensitivity
 settings.preset_low,Low
 settings.preset_medium,Medium
@@ -450,6 +591,7 @@ story.m1.l7,The car is two minutes out. Hold on.
 story.m1.l8,"Car's here, west of the square. Go, go!"
 story.won,Mission complete
 story.failed,Mission failed
+story.xp_earned,Experience earned: {xp}
 story.start,Start mission
 story.hold_left,Hold: %d s
 story.chapter,Story
@@ -475,6 +617,7 @@ story.again,Play again
 story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths}
 range.freefall,{h} m · {v} km/h — look down to dive
 range.chute_open,Open the parachute [{key}]
+range.freefall_tip,Look down to dive
 story.m3.title,Noon in Al-Balad
 story.m3.brief1,"Jeddah, the old town. The stores in Cairo held the mercenaries' papers: their next shipment comes in through Jeddah."
 story.m3.brief2,"Their paymaster keeps his records in one of the merchants' houses, the Matbouli house."
@@ -607,8 +750,30 @@ mode.battle_line,"Drop from the plane, loot, the circle closes"
 mode.team,Team against team
 mode.team_line,"Team match, Domination, and more"
 mode.war,War
-mode.war_line,Armies occupy the city
-mode.story_line,"The missions: Riyadh, Cairo, Jeddah"
+mode.war_line,"Take the city back, district by district"
+war.chapter_title.1,Chapter 1 · The foothold
+war.chapter_title.2,Chapter 2 · Narrow streets
+war.chapter_title.3,Chapter 3 · Heart of the market
+war.chapter_title.4,Chapter 4 · The counter-attack
+war.chapter_title.5,Chapter 5 · Liberation
+war.chapter_story.1,"The Grey Legion, a mercenary army, slipped into {city} at night and closed its streets. Your unit of the Shield Force goes in first: take the first landmark and hold it until help arrives."
+war.chapter_story.2,"The Legion fell back, but left marksmen on the roofs. Push on to the next landmark and hold it, and watch every window."
+war.chapter_story.3,The Legion keeps its supplies near the market. Take the landmark there and their supply line is cut.
+war.chapter_story.4,The Legion has gathered everything it has left and is coming back. Hold the landmark whatever happens.
+war.chapter_story.5,One landmark is still in the Legion's hands. Take it and {city} is its people's again.
+war.chapter_of,Chapter {n} of {all}
+war.liberated,Liberated
+war.won,Chapter won: the next one is open
+war.city_free,{city} is free
+war.goal.1,Take the first landmark and hold it
+war.goal.2,"Hold the landmark, watch the roofs"
+war.goal.3,Take the market landmark and cut their supplies
+war.goal.4,Hold the landmark whatever comes
+war.goal.5,Take the last landmark and free the city
+war.goal_label,Objective
+war.brief_eyebrow,War · {city}
+war.brief_won,{n} of {all} chapters won
+mode.story_line,"Three chapters, twelve missions across the region"
 mode.soon,Soon
 item.bandages,Bandages
 hud.healing,Healing: %d s
@@ -616,9 +781,33 @@ hud.heal,Heal
 intro.skip,Tap to skip
 bag.title,Backpack
 bag.drop,Drop
+bag.ground,On the ground
+bag.items,In the bag
+bag.gear,Gear
+bag.take,Take
+bag.space,Space
+bag.none_near,Nothing in reach
+bag.empty,Nothing in the bag yet
+bag.slot_empty,Empty
+bag.no_pack,No backpack
+bag.pack_level,Backpack Lv. {n}
+bag.none_near_hint,Walk up to anything on the ground and it shows here
+bag.empty_hint,What you take from the ground goes in here
+bag.weapons,Weapons
+bag.protection,Protection
 hud.metres,%d m
+hud.alive,Alive
+hud.kills,Kills
+hud.zone_held,After landing
+hud.zone_closing,Closing
+hud.map_title,Map
+hud.map_inside,Inside the safe circle
+hud.map_to_safety,%d m to safety
+hud.map_unmark,Remove marker
+hud.zone_done,Last circle
 hud.kmh,%d km/h
 settings.touch_real_icons,Realistic button icons
+settings.touch_more_buttons,More buttons on screen (map; swap; view; peek)
 range.leave_match,Leave the match
 range.match_menu,Match
 settings.music_volume,Music volume
@@ -665,7 +854,16 @@ tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F
 item.frag,Frag grenade
 item.smoke,Smoke grenade
 item.flash,Flash grenade
-settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)"
+settings.voice_mic,"Voice chat microphone (hold K: squad, Y: team, U: everyone; on a phone, hold the mic button)"
+voice.mic_off,Turn on the voice chat microphone in Settings to talk
+bounty.new,%s is wanted: everyone sees where every 8 s. Bring them down for +300
+bounty.you,You're wanted! Everyone sees where you are every 8 s. Last %d s for +500
+bounty.seen,They've seen where you are! %d s to go
+bounty.claimed,%s brought down the wanted %s
+bounty.you_claimed,You brought down the wanted! +%d
+bounty.down,The wanted %s is down
+bounty.survived,%s lasted as the wanted
+bounty.you_survived,You lasted as the wanted! +%d
 prompt.job_take,Take a parcel to {item} (pay {n})
 prompt.job_deliver,Hand over the parcel
 toast.job_taken,Take the parcel to {item}: {hours} hours
@@ -827,3 +1025,842 @@ range.found_light,In the light again: you know where you are
 item.compass,Compass
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
 range.compass_found,A compass: at night you will not lose your way
+story.m4.title,Dusk at the Caravan Khan
+story.m4.brief1,"Damascus, the old city. The mercenaries have cut the road to the caravan khan to starve the traders of their last convoy."
+story.m4.brief2,Hana's cousins are the drivers inside. They cannot leave while armed men hold the lane.
+story.m4.brief3,"Reach the khan, clear the lane, hold the gate while the convoy gets out, then take the car."
+story.m4.obj1,Reach the caravan khan
+story.m4.obj2,Clear the lane in front of the khan
+story.m4.obj3,Hold the gate while the convoy leaves
+story.m4.obj4,Get to the car
+story.m4.l1,The light is going. The drivers are waiting behind the khan's gate.
+story.m4.l2,Stay close to the walls. They watch the lane from the roofs.
+story.m4.l3,Four of them in the lane. Take them before the dark.
+story.m4.l4,"One at the corner by the well, watch your left!"
+story.m4.l5,The first carts are rolling out. Keep the gate clear.
+story.m4.l6,Last cart is through. A few more seconds.
+story.m4.l7,"All of them are out and safe. The car is past the corner, go!"
+story.campaign_complete,Campaign complete
+story.resume,Resume: %s
+story.start_over,Start over
+story.m2.escort_lost,Mission failed: Hana fell
+story.m3.escort_lost,Mission failed: Yasser fell
+story.chapter_short.1,Chapter 1
+story.chapter_short.2,Chapter 2
+story.chapter_name.1,Chapter 1 · The Shipment
+story.chapter_name.2,Chapter 2 · Follow the Money
+story.chapter_done.1,Chapter 1 complete
+story.search_count,Found %d of %d
+story.who.munir,Munir
+story.card_time.rain,Rain
+story.card_time.night_rain,Rainy night
+story.m5.title,Night in Al-Rusafa
+story.m5.brief1,"Baghdad, the old quarter by the river. The papers from Jeddah lead here: the mercenaries are paid in cash, through couriers who never meet twice."
+story.m5.brief2,"Yasser can read their ledgers. Four of the couriers' drops are hidden in the lanes round the old hall, and he needs every one."
+story.m5.brief3,"Search the lanes in the dark and collect the four drops, deal with the guards who come for you, and get out."
+story.m5.obj1,Reach the old hall
+story.m5.obj2,Search the lanes for the couriers' drops
+story.m5.obj3,Clear the guards who found you
+story.m5.obj4,Get to the car
+story.m5.l1,Night over the river. Keep your lamp off and your steps quiet.
+story.m5.l2,"Four drops, four pouches. Each one has a seal, and I need to see them all."
+story.m5.l3,"Check the corners, the doorways, the stalls shut for the night."
+story.m5.l4,Someone is watching the lane. Keep moving.
+story.m5.l5,"Nearly there. Don't stop, they change shifts at midnight."
+story.m5.l6,"They found out! Hold the lane, don't let them reach the pouches!"
+story.m5.l7,"Keep your head down. I'm reading, you shoot."
+story.m5.l8,"Yasser has the seals. All four are stamped the same: a consortium. The car is round the corner, go!"
+story.m6.title,Morning over the Harbour
+story.m6.brief1,"Tripoli, the old city by the sea. The seals name one Consortium and one cargo: crates leaving the old harbour this morning."
+story.m6.brief2,"The crates are stacked in the yards round the big compound by the old harbour. Hana must photograph their tags and plant a tracking beacon, so we can follow the ship."
+story.m6.brief3,"Find the crates, set the beacon quietly, then hold while it syncs. After that, out."
+story.m6.obj1,Reach the old harbour yards
+story.m6.obj2,Find the three marked crates
+story.m6.obj3,Set the tracking beacon [hold use]
+story.m6.obj4,Hold while the beacon syncs
+story.m6.obj5,Get to the car
+story.m6.l1,"Morning light, the harbour is waking up. Walk like a dockhand."
+story.m6.l2,"The marked crates have blue tape. Three of them, spread round the yards."
+story.m6.l3,"Read the tags, don't touch the locks. Quietly."
+story.m6.l4,Two men on the wall. They haven't looked down yet.
+story.m6.l5,That's all three. Set the beacon in the last crate and hold it till it clicks.
+story.m6.l6,"It's syncing. Forty seconds, and they've noticed the dock gate."
+story.m6.l7,More trucks at the gate. Hold your ground!
+story.m6.l8,"Signal confirmed. The ship is heading east, to the Gulf. The car is at the quay, go!"
+story.m7.title,Rain on the Casbah
+story.m7.brief1,"Algiers, the old Casbah, in the rain. The seals led us to a clerk named Munir: he kept the Consortium's books, and they took him when he began copying them."
+story.m7.brief2,"He is held in the old palace compound, with five guards on the doors. He knows whose hand signs the cheques."
+story.m7.brief3,"Take out the guards, reach him, and keep him alive while he talks. Then get him out."
+story.m7.obj1,Reach the old palace compound
+story.m7.obj2,Free Munir: clear his guards and reach him
+story.m7.obj3,Keep Munir alive while he talks
+story.m7.obj4,Get Munir to the car
+story.m7.l1,"Heavy rain. Their scouts can't hear you, but you can't hear them either."
+story.m7.l2,"Munir is on the upper floor. Five guards, and the rain hides the rest."
+story.m7.l3,Take the guards first. I'll cover the stairs.
+story.m7.l4,"Here! I'm here! Please, hurry!"
+story.m7.l5,"Listen. The cheques are signed by one hand only: the Director. His office is in Riyadh, in a tower of glass."
+story.m7.l6,"They're coming back for him! Keep him safe, hold the door."
+story.m7.l7,"Munir talked. The Director's tower in Riyadh moves the last transfer tonight. The car is at the end of the lane, go!"
+story.m7.escort_lost,Mission failed: Munir fell
+story.m8.title,The Glass Tower
+story.m8.brief1,"Riyadh, tonight, in the rain. The Director's tower stands over Al-Olaya, and the Consortium moves its last transfer before dawn."
+story.m8.brief2,"Four relay boxes in the streets round the tower carry the transfer. Cut them all, or the money slips away."
+story.m8.brief3,"Then take the tower's yard, set the charge on the vault, hold while Hana wipes the backups, and get out. This ends tonight."
+story.m8.obj1,Reach the tower
+story.m8.obj2,Cut the four relay boxes
+story.m8.obj3,Clear the tower's yard
+story.m8.obj4,Set the charge on the vault [hold use]
+story.m8.obj5,Hold while Hana wipes the backups
+story.m8.obj6,Get to the car
+story.m8.l1,"This is the last one. The Consortium's money ends tonight, in this tower."
+story.m8.l2,I've waited for this since the gate at Al-Dirah.
+story.m8.l3,"Relay boxes: grey, locked, humming. They'll be on the corners."
+story.m8.l4,"Their patrols are circling. Watch yourself, the rain hides them."
+story.m8.l5,"The transfer is thinning out. Hurry, there are still two!"
+story.m8.l6,"The yard is full of them. You take the left, I'll take the right."
+story.m8.l7,Don't let them shut the gates behind us!
+story.m8.l8,The vault. Set the charge and hold it till the light turns green.
+story.m8.l9,"I'm wiping the backups. Fifty seconds, and they know it."
+story.m8.l10,Everything they have is coming at you. Hold!
+story.m8.l11,Almost. Almost.
+story.m8.l12,"It's done. The accounts are frozen, the Consortium is finished, and so is the mercenaries' pay. The car is on the avenue, let's go home!"
+difficulty.easy,Easy
+difficulty.normal,Normal
+difficulty.hard,Hard
+difficulty.veteran,Veteran
+lobby.time,Time: {time}
+lobby.time_any,Any
+lobby.difficulty,Difficulty: {level}
+story.difficulty_line,Difficulty: {level}
+story.difficulty_hint,"Harder levels send more enemies who aim better and hit harder, and pay more experience."
+story.difficulty_change,Change difficulty
+story.xp_paid_before,Experience already earned on this level or a harder one
+story.chapter_short.3,Chapter 3
+story.chapter_name.3,Chapter 3 · The Unpaid
+story.chapter_done.2,Chapter 2 complete
+story.who.jaber,Colonel Jaber
+story.time_left,Time: %d:%02d
+story.unseen,Stay unseen
+story.lost_spotted,Mission failed: you were spotted
+story.lost_time,Mission failed: time ran out
+story.m9.lost_time,Mission failed: the ledgers burned
+story.m10.lost_time,Mission failed: the road was sealed
+story.m10.escort_lost,Mission failed: Rashid fell
+story.m11.lost_spotted,Mission failed: the sentries saw you
+story.m12.lost_spotted,Mission failed: the guards raised the alarm
+story.m12.lost_time,Mission failed: the charge was set too late
+story.m9.title,"No Pay, No Orders"
+story.m9.brief1,"Beirut, downtown, at noon. The Consortium's money is frozen, and its mercenaries have not been paid for a week. Their commander, Colonel Jaber, keeps them in line with one thing: a paymaster's ledgers, which say who owes whom."
+story.m9.brief2,"The ledgers are in an old building in the middle of the quarter. If we hold them, we know every officer Jaber can still count on. But the paymaster's crew has already started to feed the stoves."
+story.m9.brief3,"Clear the guards at the old building, then find the three ledgers before the paper burns. Be quick: paper burns fast."
+story.m9.obj1,Reach the old building
+story.m9.obj2,Clear the paymaster's guards
+story.m9.obj3,Find the three ledgers before they burn
+story.m9.obj4,Get to the car
+story.m9.l1,"Noon, and the streets are full. Keep your weapon low until the doors."
+story.m9.l2,No pay for a week. Half of them are only here because Jaber holds their passports.
+story.m9.l3,The yard first. Nobody burns anything while we have their attention.
+story.m9.l4,"Smoke in the windows: they are burning the books. Three ledgers, green covers. Hurry!"
+story.m9.l5,Half the paper is ash. Move!
+story.m9.l6,The last stack! Get it before the fire does!
+story.m9.l7,"Three ledgers, three names: the officers Jaber trusts. And a fourth: his own paymaster has been skimming. The car is round the corner, go!"
+story.m10.title,The Offer at Sunset
+story.m10.brief1,"Khartoum, the old souq, at sunset. Rashid's section was ambushed on the way to a meeting, and Jaber's men took him alive."
+story.m10.brief2,"Jaber has sent Salem an offer on the radio: Rashid for the ledgers. Salem said no. Rashid is held in a courtyard in the middle of the souq, behind four guards."
+story.m10.brief3,"Free him, hold the courtyard while he catches his breath, and get him to the car before Jaber closes the streets."
+story.m10.obj1,Reach the souq courtyard
+story.m10.obj2,Free Rashid: clear his guards and reach him
+story.m10.obj3,Hold the courtyard while Rashid catches his breath
+story.m10.obj4,Get Rashid to the car before the street is sealed
+story.m10.l1,"Sunset over the souq. The lamps are coming on, and so are their lookouts."
+story.m10.l2,Jaber's offer was a lie. He will never hand a man back.
+story.m10.l3,Four guards on the courtyard. I'll watch the alley.
+story.m10.l4,"I knew you'd come. Easy, my arm is no use."
+story.m10.l5,Salem. You still have a minute to be reasonable. After that my men stop being polite.
+story.m10.l6,Jaber is sending everyone he has. Hold the gate!
+story.m10.l7,"They are closing the street behind them. Go, go, go! The car is at the end of the souq!"
+story.m10.l8,"Run! I'll keep up, just don't stop!"
+story.m11.title,The Silent Cache
+story.m11.brief1,"Amman, the old downtown, in steady rain. Munir has traced Jaber's last cache: the crates he means to sell to pay his men, kept in a building off the main square."
+story.m11.brief2,"A few sentries watch the way in. If one of them sees you or hears you, the cache is emptied in minutes and the trail ends. The rain helps: they see less and hear less. Crouch, use the walls, go slowly."
+story.m11.brief3,"Reach the cache unseen, set Hana's tracker on the crates, hold while it syncs, and leave."
+story.m11.obj1,Reach the old square
+story.m11.obj2,Reach the cache
+story.m11.obj3,Set Hana's tracker on the crates [hold use]
+story.m11.obj4,Hold while the tracker syncs
+story.m11.obj5,Get to the car
+story.m11.l1,Rain on the stones. Good: it covers your steps and blinds the lookouts. Don't waste it.
+story.m11.l2,"The cache is inside the old building. Their sentries walk the lanes round it. They are tired, and unpaid."
+story.m11.l3,"Crouch. Stay off the open ground, and wait at the corners until they turn their backs."
+story.m11.l4,"Slow is fast, and loud is over. Keep going."
+story.m11.l5,"Here. The crates are under the tarpaulin. Set the tracker, quietly."
+story.m11.l6,"It's syncing, but someone has found the open lock. Here they come!"
+story.m11.l7,Hold the door. A little more.
+story.m11.l8,"Signal sent. Jaber's cache is moving to Dubai, to Deira. That is where it ends. The car is on the main street!"
+story.m12.title,The Last Payday
+story.m12.brief1,"Dubai, Deira, at night. The ledgers, the cache and Munir's books lead to one man in one place: Colonel Jaber, in an old trading house, where the last of the shipment waits for a boat at dawn."
+story.m12.brief2,"Three containers stand in the yard, with sentries round them. Tag all three without being seen, and Hana can lock the shipment where it lies. The night and the noise of the quarter are on your side."
+story.m12.brief3,"Then Jaber's own guard comes out. Clear it, set the charge on the cargo before the boat arrives, hold the yard until it is armed, and get out. After tonight nobody pays the mercenaries, and nobody hires them."
+story.m12.obj1,Reach the trading house
+story.m12.obj2,Tag the three containers
+story.m12.obj3,Clear Jaber's guard
+story.m12.obj4,Set the charge on the cargo [hold use]
+story.m12.obj5,Hold the yard until the charge is armed
+story.m12.obj6,Get to the car
+story.m12.l1,The last night of the contract war. Jaber thinks we are still chasing his cache. Let him think so.
+story.m12.l2,"I owe him one. A big one. But first, quietly."
+story.m12.l3,"The containers are marked with white paint, in the yard between the sentries. Don't be hurried."
+story.m12.l4,Wait at the corners. They turn every twenty seconds.
+story.m12.l5,One more. Low and slow.
+story.m12.l6,"I know you're there, Salem! Take them, all of them! I'll pay double!"
+story.m12.l7,He can't pay double. He can't pay at all.
+story.m12.l8,"The cargo is tagged. Set the charge now, the boat is minutes away!"
+story.m12.l9,Armed. Hold the yard while it goes to green.
+story.m12.l10,Jaber's last men are coming. This is everything he has left.
+story.m12.l11,A little more. Don't give them the yard!
+story.m12.l12,"It's done. The Consortium is gone, and Jaber's men have no one left to follow. It's over. The car is waiting, let's go home!"
+story.m12.l13,"Home. And then, finally, something to eat."
+challenges.title,Challenges
+challenges.daily,Daily
+challenges.weekly,Weekly
+challenges.stars,Warrior stars: %d
+challenges.reroll,Change
+challenges.resets_in,New ones in %s
+challenges.done,Done
+challenges.reward,+%d stars
+challenges.finished,Challenge done: %s
+challenges.days,%d days %d h
+lobby.shop,Store
+shop.title,Store
+shop.stars,Stars: {n}
+shop.gold,Elite: {n}
+shop.tab_sets,Outfits
+shop.tab_pieces,Pieces
+shop.tab_pass,Season pass
+shop.tab_gold,Elite
+shop.price_stars,{n} stars
+shop.price_gold,{n} elite
+shop.owned,Owned
+shop.buy,Buy
+shop.wear,Wear
+shop.bought,Bought and worn
+shop.worn,Worn
+shop.try,Try
+shop.no_stars,Not enough stars
+shop.no_gold,Not enough elite
+shop.unknown,Not available
+shop.claimed,Taken
+shop.not_yet,Not yet
+shop.need_premium,Needs the elite track
+shop.season_s1,Season 1: Desert falcons
+shop.pass_level,Level {tier} of {tiers}
+shop.pass_xp,{xp} / {need} XP to the next level
+shop.premium,Open the elite track ({n} elite)
+shop.premium_on,Elite track open
+shop.free_track,Free
+shop.paid_track,Elite
+shop.claim,Take
+shop.claim_all,Take all ({n})
+shop.reward_stars,+{n} stars
+shop.reward_gold,+{n} elite
+shop.gold_soon,Buying elite: coming soon
+shop.gold_note,"Elite buys everything in the store, for looks only: no power in play. Buying it opens soon."
+shop.pack,{n} elite
+shop.soon,Soon
+shop.locked_pass,Pass {tier}
+shop.with_set,Comes with an outfit
+shop.match_stars,+{n} stars
+shop.tier_up,New pass level
+shop.earn,Earn stars from daily and weekly challenges and every match.
+shop.piece,{piece}: {slot}
+billing.unavailable,Purchases are not open yet
+challenges.hours,%d h %d min
+challenge.d_pistol_kills,Get %d kills with a pistol
+challenge.d_shotgun_kills,Get %d kills with a shotgun
+challenge.d_smg_kills,Get %d kills with an SMG
+challenge.d_headshots,Land %d headshots
+challenge.d_story_hard,Win %d story mission on Hard or Veteran
+challenge.d_revives,Revive %d teammates
+challenge.d_dom_flags,Capture %d flags in Domination
+challenge.d_hardpoint,Hold the hardpoint for %d seconds
+challenge.d_night_kills,Get %d kills at night
+challenge.d_squad_win,Win %d match with a friend on your team
+challenge.d_squad_op_matches,Play %d combat operations with your squad
+challenge.d_falcon_spots,Spot %d enemies with your falcon
+challenge.d_bounty_claim,Bring down %d wanted enemy
+challenge.d_tdm_win,Win %d team deathmatches
+challenge.d_long_shots,Get %d kills from over 100 m
+challenge.w_last_squad,Be the last team standing %d times in a combat operation
+challenge.w_sniper_150,Get %d sniper kills from over 150 m
+challenge.w_four_cities,Play matches in %d different cities
+challenge.w_haboob_kills,Get %d kills during a haboob
+challenge.w_story_three,Win %d story missions
+challenge.w_squad_revives,Revive %d squadmates who are real players
+challenge.w_squad_wins,Win %d matches with a friend on your team
+challenge.w_caravans,Bring %d caravans home safe
+challenge.w_bounty_survive,Last %d times as the wanted
+challenge.w_rifle_kills,Get %d kills with an assault rifle
+challenge.w_headshots,Land %d headshots
+challenge.w_all_modes,Play %d different modes
+story.who.sarab,Al-Sarab (intercepted)
+story.chapter_name.4,Chapter 4 · The Mirage
+story.chapter_short.4,Chapter 4
+story.chapter_done.3,Chapter 3 complete
+story.m13.title,Old Debts
+story.m13.brief1,"Riyadh, Al-Olaya, in the morning. Jaber is gone, but Munir's books do not close: someone kept paying the mercenaries after Deira. Every payment is signed with one word: Al-Sarab, the Mirage."
+story.m13.brief2,"A courier drops the money in the towers' car parks and never meets anyone. Find his four drops before he clears them, and do it unseen: if his lookouts see you, the Mirage changes everything and we start over."
+story.m13.brief3,"Then the lookouts. Once the drops are ours, they are no use to him alive or awake. Clear them and get to the car."
+story.m13.obj1,Reach the towers
+story.m13.l1,Welcome back. I thought we were done too. The books say otherwise.
+story.m13.l2,"Four drops, always four, always in the car parks. He thinks concrete hides everything."
+story.m13.lost_spotted,"Mission failed: a lookout saw you, and the Mirage moved the money"
+story.m13.obj2,Find the courier's four drops unseen
+story.m13.l3,"Lookouts on the ramps. They watch the cars, not the stairs."
+story.m13.l4,The envelopes are marked with a mirage over sand. Somebody likes poetry.
+story.m13.l5,Faster. The courier's route takes him back here within the hour.
+story.m13.obj3,Clear the lookouts
+story.m13.l6,We have the drops. Now they know someone does.
+story.m13.l7,"Seven of them, and they fight like they were paid this morning."
+story.m13.obj4,Get to the car
+story.m13.l8,One envelope has a phone number in it. A Jeddah number.
+story.m13.l9,Then we go to Jeddah.
+story.m14.title,The Wrong Number
+story.m14.brief1,"Jeddah, Al-Hamra, at noon. Yasser called the number from the envelope and someone answered with his name. An hour later he stopped answering ours."
+story.m14.brief2,"His phone is in an office block by the sea, with five of the Mirage's men round it. They are not waiting for a ransom: they are waiting to see who comes for him."
+story.m14.brief3,"Get him out before they move him, hold until he can walk, and run. Somebody knew he would call. Keep that in mind."
+story.m14.obj1,Reach the office block
+story.m14.l1,How did they know his name? We never used it on that phone.
+story.m14.l2,Later. First we get him back.
+story.m14.lost_time,Mission failed: they moved Yasser before you reached him
+story.m14.obj2,Free Yasser before they move him
+story.m14.l3,Five guards. A van is coming round the block for him.
+story.m14.l4,You came for him yourselves. Good. Now I have seen your faces.
+story.m14.l5,He is on our channel. Ignore him and move.
+story.m14.escort_lost,Mission failed: Yasser fell
+story.m14.obj3,Hold until Yasser can walk
+story.m14.l6,"Give me a minute. They kept asking about the radios, not about us."
+story.m14.l7,The radios? Why the radios?
+story.m14.lost_late,Mission failed: the van cut you off
+story.m14.obj4,Run for the car before the van comes back
+story.m14.l8,Car's on the corniche. Run.
+story.m14.l9,He knew my name because he hears us. Every word.
+story.m15.title,Static
+story.m15.brief1,"Abu Dhabi, at sunset. Hana took our radios apart. One of them was never ours: it came in the crate Munir handed over in Damascus, and it sends everything it hears to three relays in this quarter."
+story.m15.brief2,"Munir swears he never opened that crate. Maybe. Find the three relays without being seen: if the Mirage learns we found his ear, he will close it and vanish."
+story.m15.brief3,"Then we do not break it. We turn it round: plant Hana's device on the main relay, and from tonight the Mirage hears only what we want him to hear."
+story.m15.obj1,Reach the quarter
+story.m15.l1,"From now on, nothing true on the radio. Only what we want him to hear."
+story.m15.l2,Then I will say it loud: we are going home. Nothing here.
+story.m15.lost_spotted,"Mission failed: a guard saw you at a relay, and the Mirage went silent"
+story.m15.obj2,Find the three relays unseen
+story.m15.l3,"Short antennas on the roofs, painted like the water tanks."
+story.m15.l4,"You went home, Rashid? Then who is walking on my roofs?"
+story.m15.l5,"He is guessing. If he knew, he would not ask."
+story.m15.lost_plant,Mission failed: they saw the device go on
+story.m15.obj3,Plant Hana's device on the main relay unseen
+story.m15.l6,Ten seconds. Keep your head below the parapet.
+story.m15.l7,"When it is on, say something boring."
+story.m15.escort_lost,"Mission failed: Hana fell, and the device with her"
+story.m15.obj4,Hold the roof while the device takes over
+story.m15.l8,It is learning his codes. Do not let them near me.
+story.m15.l9,They are coming to fix their radio. Let us explain.
+story.m15.l10,"Done. He is ours now. Every word he hears, we write."
+story.m15.obj5,Get to the car
+story.m15.l11,Now we tell him where we meet. And he comes to see.
+story.m15.l12,And me? You still think it was me?
+story.m16.title,The Mirage
+story.m16.brief1,"Dubai, a rainy night. For a week the Mirage has heard only what we wrote for him, and tonight he heard the best of it: that our team meets the buyer of Jaber's last cargo in an empty warehouse."
+story.m16.brief2,"He came, as we wanted, and he brought his whole guard, as we feared. Get in unseen, clear his guard, and set the charge on the cars he came in: no one leaves."
+story.m16.brief3,"Then hold the warehouse until Hana has his phone, and run before the rest of his men arrive. Whoever he is, tonight he stops being a mirage."
+story.m16.lost_spotted,Mission failed: the Mirage's guard saw you coming
+story.m16.obj1,Reach the warehouse unseen
+story.m16.l1,The rain is on our side. Their eyes are not.
+story.m16.l2,"I know you are listening, whoever you are. I came anyway. Curious, no?"
+story.m16.obj2,Clear the Mirage's guard
+story.m16.l3,"Nine of them. These are not hired men, they are his own."
+story.m16.l4,He is not in the warehouse. He is watching from somewhere dry.
+story.m16.lost_time,Mission failed: his cars got away
+story.m16.obj3,Set the charge on his cars before they leave
+story.m16.l5,"Engines are running. Fifty seconds, no more."
+story.m16.escort_lost,Mission failed: Hana fell before she had his phone
+story.m16.obj4,Hold until Hana has the Mirage's phone
+story.m16.l6,His phone is in the second car. Give me a minute.
+story.m16.l7,"You have my phone, not me. I have been a mirage for twenty years."
+story.m16.l8,"Twenty years, and one contact saved under 'Captain'. Salem, it is your old unit's number."
+story.m16.lost_late,Mission failed: his men arrived before you got out
+story.m16.obj5,Get out before his men arrive
+story.m16.l9,My old unit. Then I know where he started. Move.
+story.m16.l10,So it was never me. You will say sorry later.
+lobby.squad,Squad
+squad.title,Play with friends
+squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and you can talk to them alone."
+squad.none,No squad
+squad.open,Invite
+squad.make,Make a new code
+squad.copy,Copy the code
+squad.code_hint,Friend's code
+squad.join,Join
+squad.bad_code,That is not a squad code: six letters and numbers.
+squad.leave,Leave the squad
+wardrobe.title,Wardrobe
+wardrobe.slot_top,Top
+wardrobe.slot_pants,Trousers
+wardrobe.slot_shoes,Boots
+wardrobe.slot_head,Helmet
+wardrobe.reset,Back to the issued uniform
+wardrobe.c_default,As issued
+wardrobe.c_desert,Desert
+wardrobe.c_woodland,Woodland
+wardrobe.c_night,Night
+wardrobe.c_olive,Olive
+wardrobe.c_navy,Navy
+wardrobe.c_urban,Urban
+wardrobe.c_sand,Sand
+wardrobe.c_snow,Snow
+wardrobe.c_maroon,Maroon
+wardrobe.c_black,Black
+wardrobe.c_brown,Brown
+wardrobe.c_tan,Tan
+wardrobe.slot_face,Face
+wardrobe.slot_sets,Outfits
+wardrobe.c_charcoal,Charcoal
+wardrobe.c_leather,Leather jacket
+wardrobe.c_jeans,Jeans
+wardrobe.c_khaki,Khaki
+wardrobe.c_shemagh_red,Red shemagh
+wardrobe.c_shemagh_white,White shemagh
+wardrobe.set_military,Military (city camo)
+wardrobe.set_tactical,Tactical black
+wardrobe.set_urban_ops,Urban ops
+wardrobe.set_civilian,Jacket and jeans
+wardrobe.set_street,Street
+wardrobe.set_shemagh,Shemagh and vest
+wardrobe.c_falcon,Falcon grey
+wardrobe.c_midnight,Midnight
+wardrobe.c_dune,Dune
+wardrobe.c_forest,Forest
+wardrobe.c_crimson,Crimson
+wardrobe.c_copper,Copper
+wardrobe.c_royal,Royal
+wardrobe.c_gold_sand,Golden sand
+wardrobe.c_ice,Ice
+wardrobe.c_suede,Suede
+wardrobe.c_shemagh_black,Black shemagh
+wardrobe.c_shemagh_green,Green shemagh
+wardrobe.set_falcon,Falcon
+wardrobe.set_midnight_ops,Midnight ops
+wardrobe.set_dune_ranger,Dune ranger
+wardrobe.set_forest_guard,Forest guard
+wardrobe.set_copper_raider,Copper raider
+wardrobe.set_crimson_guard,Crimson guard
+wardrobe.set_royal,Royal guard
+wardrobe.set_ice,Ice
+wardrobe.set_golden_falcon,Golden falcon
+touch.exit,Exit
+touch.saved,Layout saved
+touch.reset_note,Back to the default layout. Press Save to keep it
+touch.unsaved,Save the changes before you leave?
+touch.save_exit,Save and exit
+touch.discard,Exit without saving
+touch.stay,Stay
+touch.name_stick,Move
+touch.name_fire,Fire
+touch.name_fire_l,Left fire
+touch.name_aim,Aim
+touch.name_jump,Jump
+touch.name_crouch,Crouch
+touch.name_prone,Prone
+touch.name_reload,Reload
+touch.name_grenade,Throw
+touch.name_smoke,Throwable
+touch.name_swap,Switch weapon
+touch.name_fists,Fists (weapon away)
+touch.name_use,Use
+touch.name_heal,Heal
+touch.name_boost,Boost
+touch.name_falcon,Falcon
+touch.name_pause,Settings
+touch.name_map,Map
+touch.name_view,View
+touch.name_look,Free look
+touch.name_lean_l,Lean left
+touch.name_lean_r,Lean right
+touch.name_bag,Backpack
+touch.name_talk,Mic
+touch.drop_jump,Jump
+touch.drop_chute,Open the parachute
+touch.drop_wait,The door opens in %d
+settings.touch_icon_style,Button icons
+settings.icons_line,Thin lines
+settings.icons_flat,Flat
+settings.icons_real,Realistic
+credit.osm,"© OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright)"
+credit.footprints,"Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0"
+credit.osm_short,Map data © OpenStreetMap contributors
+settings.sound_marks,Show the direction of enemy footsteps and shots
+lobby.solo,Solo
+lobby.duo,Duo
+lobby.squad4,Squad of four
+op.place,#{place}
+op.of_squads,of {of} squads
+op.of_solo,of {of} players
+op.won_squad,"Last squad standing, the city is yours!"
+op.won_solo,"Last one standing, the city is yours!"
+op.out_squad,Your squad is out
+op.out_solo,You're out
+op.kills,Kills
+op.damage,Damage
+op.alive,Survived
+op.distance,Distance
+op.metres,{n} m
+op.km,{n} km
+op.watch,Spectate
+item.suppressor,Suppressor
+item.compensator,Compensator
+item.extended_mag,Extended magazine
+item.vertical_grip,Vertical grip
+item.laser,Laser sight
+item.attachment,Attachment
+touch.button_size,Size
+touch.button_alpha,See-through
+op.squad_kills,{n} kills
+wardrobe.spin_hint,Drag to turn your soldier
+settings.bot_difficulty,Bot level
+settings.bots_easy,Easy
+settings.bots_normal,Normal
+settings.bots_hard,Hard
+settings.credits,Credits
+settings.aim_assist,Aim assist
+settings.touch_scope_sensitivity,Scope sensitivity
+perf.fps,FPS
+perf.ms,ms
+perf.worst,worst
+perf.draws,draws
+perf.scan.running,scan
+perf.scan.all,"All on: %d fps, %.1f ms, slowest %d ms, %d draws"
+perf.scan.row,"%s: %d fps (saves %.1f ms, %d draws)"
+perf.scan.no_shadows,Shadows off
+perf.scan.no_far_city,Far city off
+perf.scan.no_soldiers,Soldiers off
+perf.scan.half_res,Half resolution
+perf.scan.no_hud,Screen buttons off
+perf.scan.pace,The game ran at %d%% of real time (a frame catches up %d world steps at most)
+perf.scan.world_20,World at 20 steps a second
+perf.scan.all_again,"All on again: %d fps, %.1f ms (%+.1f ms since the start; the steps are read against both)"
+perf.scan.setup,"%s, 3D at %d%%, screen %dx%d, %dk triangles"
+perf.scan.bench,Processor test: %.1f ms (measuring machine 2.3; Low from %.1f)
+perf.scan.cpu,"CPU frame %.1f ms: game scripts %.1f, drawing %.1f CPU and %s GPU, the rest %.1f waiting on the graphics chip and engine; physics %.1f ms (%.1f steps a frame, %.1f ms each)"
+perf.scan.cpu_match,"Match tick %.1f ms a frame: %s; bodies' moves %.1f, soldiers' animation %.1f"
+perf.scan.cpu_scripts,Dearest scripts: %s
+ping.ms,ms
+watch.watching,Watching
+watch.kills,{n} kills
+watch.left_all,{n} still standing
+watch.left,{n} of your squad standing
+watch.switch,Arrows to switch teammate
+watch.killed_by,Killed by
+watch.killer_line,{m} m away · {hp} health left
+watch.back_soon,Back in a moment
+settings.reset_page,Back to default
+settings.reset_sure,Press again to confirm
+settings.render_scale_hint,"Lower is faster, but the picture is less sharp"
+settings.fov_hint,"Wider shows more around you, narrower is a little faster"
+settings.shadows_hint,Off makes the game faster on weak phones
+settings.max_fps_hint,"Higher is smoother, but warms the phone and uses more battery"
+settings.perf_stats_hint,A small box in the corner with the frames per second
+settings.ping_shown_hint,Your connection speed in the top corner
+settings.aim_assist_hint,The aim slows a little as it passes over an enemy
+settings.touch_gyro_hint,Move the phone to aim
+settings.bot_difficulty_hint,"Bots match your strength, this only changes how smart they play"
+settings.view,Match view
+settings.view_hint,How a match starts; the view button in the match still switches it
+settings.view_third,Third person
+settings.view_first,First person
+boarding.skip,Skip
+match.xp_short,Experience
+lan.play_friend,Play with a friend
+lan.hint,"Two phones on the same Wi-Fi, or one phone's hotspot (no internet needed). One opens a room, the other taps Join. You're on one team; bots fill the rest."
+lan.open_room,Open a room: {what}
+lan.your_address,Your address: {ip}
+lan.no_network,Not on a Wi-Fi network or hotspot
+lan.rooms_near,Rooms near you
+lan.looking,Looking for rooms on this network…
+lan.cant_listen,Can't look for rooms on this device now. Type the host's address below.
+lan.by_address,Or type your friend's address
+lan.bad_address,That isn't a home or hotspot address (like 192.168.1.5).
+lan.room_line,{what} · {n} players · {name}
+lan.other_version,Different version
+lan.open,Room open · your address {ip} · waiting for your friend
+lan.open_no_ip,Room open · waiting for your friend
+shop.tab_civilian,Civilian
+shop.tab_military,Military
+shop.tab_weapons,Weapon looks
+shop.head_bodies,Civilian clothes
+shop.head_sets,Whole outfits
+shop.head_pieces,Pieces
+wardrobe.slot_gun,Weapon paint
+wardrobe.c_linen,Linen
+wardrobe.c_denim,Denim
+wardrobe.c_ash,Ash grey
+wardrobe.c_rust,Rust
+wardrobe.c_teal,Teal
+wardrobe.c_plum,Plum
+wardrobe.c_civ_tee,Tee and shorts
+wardrobe.c_civ_shirt,White shirt
+wardrobe.c_civ_blazer,Check jacket
+wardrobe.c_civ_track,Black jacket
+wardrobe.c_civ_safari,Green shirt
+wardrobe.c_civ_blue,Blue shirt
+wardrobe.c_arid,Arid camo
+wardrobe.c_jungle,Jungle camo
+wardrobe.c_slate,Slate camo
+wardrobe.c_sneaker,White sneakers
+wardrobe.c_grey,Grey
+wardrobe.c_g_black,Matte black
+wardrobe.c_g_desert,Desert
+wardrobe.c_g_olive,Olive
+wardrobe.c_g_urban,Urban grey
+wardrobe.c_g_midnight,Midnight blue
+wardrobe.c_g_forest,Forest green
+wardrobe.c_g_crimson,Crimson
+wardrobe.c_g_copper,Copper
+wardrobe.c_g_ice,Ice
+wardrobe.c_g_white,Arctic white
+wardrobe.c_g_royal,Royal purple
+wardrobe.c_g_gold,Gold
+wardrobe.set_city_casual,City casual
+wardrobe.set_denim_day,Denim day
+wardrobe.set_souq_walker,Souq walker
+wardrobe.set_teal_street,Teal street
+wardrobe.set_night_out,Night out
+wardrobe.set_grey_hood,Grey hood
+wardrobe.set_arid_scout,Arid scout
+wardrobe.set_jungle_raider,Jungle raider
+wardrobe.set_slate_ops,Slate ops
+shop.tab_chutes,Parachutes
+wardrobe.slot_chute,Parachute
+wardrobe.c_c_night,Night
+wardrobe.c_c_desert,Desert
+wardrobe.c_c_sky,Sky
+wardrobe.c_c_sunset,Sunset
+wardrobe.c_c_forest,Forest
+wardrobe.c_c_crimson,Crimson
+wardrobe.c_c_teal,Teal
+wardrobe.c_c_snow,Snow
+wardrobe.c_c_royal,Royal
+wardrobe.c_c_falcon,Falcon
+wardrobe.c_c_gold,Gold
+range.waited,The match waited for you. Nothing moved while you were away.
+players.title,Players
+players.hint,Mute a player so you no longer hear them or report them to whoever runs the match.
+players.nobody,Nobody else is here. Only bots.
+players.mute,Mute
+players.unmute,Unmute
+players.report,Report
+players.reported,Reported
+players.why_voice,Abusive voice
+players.why_cheat,Cheating
+players.why_other,Something else
+players.thanks,Report sent. You will not hear them any more.
+lights.quarter_0,the north-west quarter
+lights.quarter_1,the north-east quarter
+lights.quarter_2,the south-west quarter
+lights.quarter_3,the south-east quarter
+lights.off_by,{name} put {place} in the dark
+lights.on_by,{name} lit {place} again
+range.nightfall,The sun is down. The city's lights are coming on
+lights.back,The power is back in {place}
+lights.box_off,{key}  Cut the quarter's power
+lights.box_on,{key}  Put the power back
+lights.hidden,In the dark
+settings.touch_vibration,Vibration
+settings.touch_vibration_hint,"The phone knocks with each shot, hit and kill"
+settings.vibration_off,Off
+settings.vibration_light,Light
+settings.vibration_full,Full
+wardrobe.c_k_riyadh,Najdi triangles
+wardrobe.c_gk_riyadh,Najdi triangles
+wardrobe.c_ck_riyadh,Najdi triangles
+wardrobe.set_city_riyadh,Najd guard
+wardrobe.c_k_jeddah,Balad lattice
+wardrobe.c_gk_jeddah,Balad lattice
+wardrobe.c_ck_jeddah,Balad lattice
+wardrobe.set_city_jeddah,Balad mariner
+wardrobe.c_k_cairo,Khayamiya
+wardrobe.c_gk_cairo,Khayamiya
+wardrobe.c_ck_cairo,Khayamiya
+wardrobe.set_city_cairo,Son of Cairo
+wardrobe.c_k_damascus,Striped stone
+wardrobe.c_gk_damascus,Striped stone
+wardrobe.c_ck_damascus,Striped stone
+wardrobe.set_city_damascus,Damascus rider
+wardrobe.c_k_dubai,Dune ridges
+wardrobe.c_gk_dubai,Dune ridges
+wardrobe.c_ck_dubai,Dune ridges
+wardrobe.set_city_dubai,Dune rider
+wardrobe.c_k_abudhabi,Woven palm
+wardrobe.c_gk_abudhabi,Woven palm
+wardrobe.c_ck_abudhabi,Woven palm
+wardrobe.set_city_abudhabi,Pearl diver
+wardrobe.c_k_amman,Mosaic
+wardrobe.c_gk_amman,Mosaic
+wardrobe.c_ck_amman,Mosaic
+wardrobe.set_city_amman,Son of the seven hills
+wardrobe.c_k_baghdad,Glazed brick
+wardrobe.c_gk_baghdad,Glazed brick
+wardrobe.c_ck_baghdad,Glazed brick
+wardrobe.set_city_baghdad,Tigris guard
+wardrobe.c_k_tripoli,Courtyard tile
+wardrobe.c_gk_tripoli,Courtyard tile
+wardrobe.c_ck_tripoli,Courtyard tile
+wardrobe.set_city_tripoli,Tripoli mariner
+wardrobe.c_k_algiers,Casbah zigzag
+wardrobe.c_gk_algiers,Casbah zigzag
+wardrobe.c_ck_algiers,Casbah zigzag
+wardrobe.set_city_algiers,Son of the Casbah
+wardrobe.c_k_beirut,Arcades
+wardrobe.c_gk_beirut,Arcades
+wardrobe.c_ck_beirut,Arcades
+wardrobe.set_city_beirut,Son of the Corniche
+wardrobe.c_k_khartoum,Nile houses
+wardrobe.c_gk_khartoum,Nile houses
+wardrobe.c_ck_khartoum,Nile houses
+wardrobe.set_city_khartoum,Son of the two Niles
+shop.tab_cities,Cities
+shop.city_piece,{slot} · {piece}
+challenge.d_play,Play %d matches to the end
+challenge.d_kills,Get %d kills with any weapon
+challenge.d_rifle_kills,Get %d kills with an assault rifle
+challenge.d_day_kills,Get %d kills by day
+challenge.c_riyadh,Play a match in Riyadh
+challenge.c_jeddah,Play a match in Jeddah
+challenge.c_cairo,Play a match in Cairo
+challenge.c_damascus,Play a match in Damascus
+challenge.c_dubai,Play a match in Dubai
+challenge.c_abudhabi,Play a match in Abu Dhabi
+challenge.c_amman,Play a match in Amman
+challenge.c_baghdad,Play a match in Baghdad
+challenge.c_tripoli,Play a match in Tripoli
+challenge.c_algiers,Play a match in Algiers
+challenge.c_beirut,Play a match in Beirut
+challenge.c_khartoum,Play a match in Khartoum
+challenge.bonus_daily,Finish %d of today's challenges
+challenge.bonus_weekly,Finish %d of this week's challenges
+challenge.stamp,Day %d of play
+challenges.city_day,City of the day
+challenges.stamps,Days of play
+challenges.stamps_note,A stamp for each day you finish a match. Miss a day and your card waits.
+challenges.stamped,Stamped today
+challenges.no_loss,Unfinished ones cost you nothing: new ones come and what you earned stays.
+level.short,Level {n}
+level.to_next,{have} / {need} XP
+level.next_look,At level {n}: {look}
+level.max,The last level
+level.up,Level {n}
+level.up_stars,+{n} stars
+level.up_look,New look: {look}
+level.great,Great
+level.t_recruit,Recruit
+level.t_fighter,Fighter
+level.t_scout,Scout
+level.t_hunter,Hunter
+level.t_rider,Rider
+level.t_captain,Captain
+level.t_leader,Leader
+level.t_falcon,Falcon
+level.t_leopard,Leopard
+level.t_legend,Legend
+shop.cities_note,Bought with the stars you earn by playing. Looks only.
+shop.goal_set,Make it my goal
+shop.goal_on,Your goal
+shop.goal,Your goal: {look}
+shop.goal_ready,You can buy it now
+shop.have_of,{have} / {need} stars
+shop.confirm,Buy {look} for {n} stars? You will have {left} left.
+shop.confirm_gold,Buy {look} for {n} elite? You will have {left} left.
+shop.yes_buy,Buy
+shop.not_now,Not now
+shop.set_less,Less for the pieces you own
+shop.pass_open,No closing date: what you reach here stays yours.
+shop.pass_next,Next reward at level {tier}
+shop.elite_soon,Elite is not on sale yet
+shop.all_cities,All cities
+city.riyadh,Riyadh
+city.jeddah,Jeddah
+city.cairo,Cairo
+city.damascus,Damascus
+city.dubai,Dubai
+city.abudhabi,Abu Dhabi
+city.amman,Amman
+city.baghdad,Baghdad
+city.tripoli,Tripoli
+city.algiers,Algiers
+city.beirut,Beirut
+city.khartoum,Khartoum
+challenges.go_city,Choose it
+match.season_at,Season level {tier}
+haven.knock,{key}  Knock: a house that shelters the hurt
+haven.leave,{key}  Leave by the door you face
+haven.welcome,You are safe under this roof
+haven.front,the door you came by
+haven.back,the other door
+haven.turn,Turn to the door you want
+trail.walk,Walking
+trail.run,Running
+trail.sneak,Stealing along
+trail.crawl,Crawling
+trail.car,A car
+trail.many,{n} of them
+trail.now,just now
+trail.seconds,{n} s ago
+trail.minute,over a minute ago
+report.copy,Copy a problem report
+report.copied,Copied: paste it to whoever gave you the game
+report.fell,The game closed by itself
+report.fell_body,"Last time it closed during a match ({place}). Copy a report and send it to whoever gave you the game, so it can be fixed. It holds the phone's model and the game's log, with no name or number."
+report.copied_body,Copied. Open any chat with whoever gave you the game and paste it there.
+update.title,Version {v} is out
+update.body,There is a newer version of the game. Your progress stays as it is.
+update.get,Get it
+film.place_riyadh,"Riyadh, 3:40 AM"
+film.place_baghdad,Baghdad
+film.place_dubai,Dubai
+film.place_cairo,Cairo
+film.place_damascus,Damascus
+film.l1,All cities. Do you hear me?
+film.l2,Baghdad is ready.
+film.l3,Dubai is ready.
+film.l4,Cairo is ready.
+film.l5,They're here. Three cars.
+film.l6,Put out the lights.
+film.l7,Somebody open up!
+film.l8,"The city is awake. Go home, all of you."
+settings.film,Watch the opening film
+mode.ffa,Every man for himself
+brief.tdm,"Hold together, move as one, bring more of us home than of them"
+brief.dom,"Raise our flag over the three places, and keep it there"
+brief.hp,"Take the position and hold it. When it moves, get there first"
+brief.war,"Push the front forward, one position after another. Never give ground"
+brief.ffa,You are alone. Everyone you see is against you
+brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
+brief.training,"The range is yours: steel first, then men"
+radio.command,Command
+radio.contact,"Contact, near {place}"
+radio.covering,"Covering, move"
+radio.driven_out,They pushed us out of {place}
+radio.fall_back,"Fall back, fall back"
+radio.flanking,Going around their side
+radio.front_moved,The front is at {place} now
+radio.help_here,I need help here
+radio.in_position,In position
+radio.man_down,Man down
+radio.move_out,Move out
+radio.moving,Moving
+radio.place_lost,We lost {place}
+radio.place_taken,{place} is ours
+radio.smoke,Smoke out
+radio.storm_comes,The storm is closing in. Get to {place}
+radio.supply_drop,Supply drop coming down near {place}. Follow the smoke
+radio.zone_moved,The position is {place} now. Go
+radio.zone_next,Next position: {place}. Get ready

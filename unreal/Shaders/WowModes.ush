@@ -1,0 +1,183 @@
+// What the modes put in the air, marched through:
+//   ModeStorm: the storm the combat operation closes in with: a wall of dust standing round the ground
+//     that is left, boiling up over the houses, dense behind its face. Its foot is the circle of the rules,
+//     to a stride: he who stands out of the dust is out of harm. M_ModeStorm; told by World/WowStormWall.cpp.
+//     (The passing sandstorm of the weather is WowFx.ush's.)
+//   ModePlume: signal smoke where a supply drop comes down. M_ModePlume; told by World/WowSupplyDrop.cpp.
+// Their materials are made by Tools/import_modes.py.
+//
+// Metres and Unreal's own axes, except what comes in as centimetres (`Eye`, `To`, `Depth`).
+#pragma once
+
+#define MODE_WRAP View.MaterialTextureBilinearWrapedSampler
+
+// What a white wall facing `N` gives back of the sky's light, and facing the sun of the sun's.
+float3 ModeSky(float3 N)
+{
+	float4 V = float4(N, 1.0), B = V.xyzz * V.yzzx;
+	float3 A = float3(dot(View.SkyIrradianceEnvironmentMap[0], V), dot(View.SkyIrradianceEnvironmentMap[1], V), dot(View.SkyIrradianceEnvironmentMap[2], V));
+	A += float3(dot(View.SkyIrradianceEnvironmentMap[3], B), dot(View.SkyIrradianceEnvironmentMap[4], B), dot(View.SkyIrradianceEnvironmentMap[5], B));
+	A += View.SkyIrradianceEnvironmentMap[6].xyz * (N.x * N.x - N.y * N.y);
+	return max(A, 0.0) * View.SkyLightColor.rgb;
+}
+float3 ModeSunWay() { return View.AtmosphereLightDirection[0].xyz; }
+float3 ModeSun() { return View.AtmosphereLightIlluminanceOnGroundPostTransmittance[0].rgb * 0.3183; }
+float ModePhase(float C, float G) { return (1.0 - G * G) / pow(max(1.0 + G * G - 2.0 * G * C, 0.001), 1.5); }
+float ModeGrain(float2 Pixel) { return frac(52.9829189 * frac(dot(Pixel + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))); }
+
+static const float ModeReach = 46.0;   // how far its head can hang over the ground that is still clear
+
+// How deep in the dust a place is (metres behind the face, less than none before it). `Ring`: the circle's
+// middle, its radius and the height of the ground; `Tall`: the wall's height.
+float ModeDust(Texture3D Noise, float3 Pm, float4 Ring, float3 Roll, float Tall, bool bFine)
+{
+	float2 Off = Pm.xy - Ring.xy;
+	float R = max(length(Off), 0.01), High = (Pm.z - Ring.w) / Tall;
+	// It turns slowly round what it shuts in, and rolls up its own face.
+	float2 Out = Off / R;
+	float3 Turned = float3(Pm.xy + float2(-Out.y, Out.x) * Roll.z * 140.0, Pm.z);
+	float3 At = float3(Turned.xy, Turned.z * 0.85) + float3(Out * Roll.x, Roll.y) * 60.0;
+	float Big = Noise.SampleLevel(MODE_WRAP, At / 260.0, 0).r;
+	float Mid = Noise.SampleLevel(MODE_WRAP, At / 97.0 + 0.31, 0).r;
+	// At the ground its face is the rules' line; the higher, the wilder, and its shoulders lean in.
+	float Up = saturate(High * 2.6), Wild = lerp(0.07, 1.0, Up * Up);
+	float D = R - Ring.z + ((Big - 0.40) * 74.0 + (Mid - 0.40) * 34.0) * Wild + 15.0 * sin(3.14159 * saturate(High * 1.15)) - 26.0 * High * High;
+	float Before = -D;
+	float Top = (0.78 + (Big - 0.42) * 0.95 + (Mid - 0.4) * 0.45 - High) * Tall;
+	D = min(D, Top);
+	if (bFine && D > -16.0)
+	{
+		D += ((Noise.SampleLevel(MODE_WRAP, At / 34.0 + Roll.zxy * 0.6, 0).g - 0.42) * 17.0 + (Noise.SampleLevel(MODE_WRAP, At / 13.0 + Roll.yzx * 1.1, 0).b - 0.42) * 6.0) * lerp(0.3, 1.0, Up);
+	}
+	// What the wind under it drives on ahead: sand low over the ground, in streams, thinner the further out.
+	float Knee = Pm.z - Ring.w;
+	if (bFine && Before > 0.0 && Before < 38.0 && Knee < 3.0)
+	{
+		float2 Down = Pm.xy + Out * Roll.x * 900.0;
+		float Stream = Noise.SampleLevel(MODE_WRAP, float3(dot(Down, Out) / 31.0, dot(Down, float2(-Out.y, Out.x)) / 7.0 + Big, Knee / 9.0), 0).r;
+		D = max(D, (Stream - 0.36 - Before * 0.006) * 9.0 - max(Knee, 0.0) * 2.4);
+	}
+	return D;
+}
+
+float4 ModeStorm(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ring, float3 Roll, float Tall, float Amount, float2 Pixel)
+{
+	float3 Ray = normalize(To - Eye), E = Eye * 0.01;
+	float T1 = min(Depth / max(dot(Ray, Fore), 0.001) * 0.01, 3000.0), T0 = 0.0;
+	float Ceiling = Ring.w + Tall * 1.35;
+	if (Ray.z > 0.0001) { T1 = min(T1, (Ceiling - E.z) / Ray.z); }
+	else if (E.z > Ceiling) { T0 = (Ceiling - E.z) / min(Ray.z, -0.0001); }   // (seen from the aeroplane)
+	// From within: nothing before the ray leaves the clear ground (less how far the wall leans over it).
+	float2 O = E.xy - Ring.xy;
+	float Clear = max(Ring.z - ModeReach, 0.0), A2 = max(dot(Ray.xy, Ray.xy), 1e-6), B = dot(O, Ray.xy), C2 = dot(O, O) - Clear * Clear;
+	if (C2 < 0.0)
+	{
+		T0 = max(T0, (-B + sqrt(max(B * B - A2 * C2, 0.0))) / A2);
+	}
+	if (T1 <= T0) { return 0.0; }
+	const int Steps = 40;
+	float T = T0 + ModeGrain(Pixel) * 4.0;
+	float3 SunWay = ModeSunWay(), Sun = ModeSun(), Up = ModeSky(float3(0, 0, 1));
+	float Ph = 0.45 * ModePhase(dot(Ray, SunWay), 0.6) + 0.75;
+	float3 Sum = 0.0;
+	float Left = 1.0, Seen = -1.0;
+	for (int I = 0; I < Steps && T < T1 && Left > 0.012; ++I)
+	{
+		float3 P = E + Ray * T;
+		float D = ModeDust(Noise, P, Ring, Roll, Tall, true);
+		if (D <= 0.0)
+		{
+			T += max(2.6 + T * 0.006, -D * 0.6);
+			continue;
+		}
+		if (Seen < 0.0) { Seen = T; }
+		float Dt = min(min(2.8 + D * 0.3 + T * 0.003, 30.0), T1 - T);
+		// Thin at its rim, and never so thick that a man in it does not see the house before him.
+		float Dens = saturate(D / 11.0) / 15.0 * Amount;
+		float Shade = max(ModeDust(Noise, P + SunWay * 12.0, Ring, Roll, Tall, false), 0.0) * 0.7 + max(ModeDust(Noise, P + SunWay * 42.0, Ring, Roll, Tall, false), 0.0) * 0.4;
+		float Lit = exp(-Shade / 13.0) + 0.2 * exp(-Shade / 60.0);
+		float High = saturate((P.z - Ring.w) / Tall);
+		float3 Dust = lerp(float3(0.40, 0.225, 0.12), float3(0.66, 0.46, 0.28), High);
+		float Deep = saturate(D / 70.0);
+		float3 Light = Sun * (Lit * Ph + 0.09 * Deep) + Up * lerp(0.36, 0.95, High) * lerp(1.0, 0.8, saturate(D / 25.0)) + Up * 0.26 * Deep;
+		float Step = exp(-Dens * Dt);
+		Sum += Left * (1.0 - Step) * Light * Dust;
+		Left *= Step;
+		T += Dt;
+	}
+	float A = 1.0 - Left;
+	float3 Colour = Sum / max(A, 0.001);
+	float Haze = 1.0 - exp(-max(Seen, 0.0) / 2200.0);
+	float3 Air = ModeSky(normalize(float3(Ray.xy, 0.12))) * 0.8 + Sun * 0.10;
+	return float4(lerp(Colour, Air, Haze), A);
+}
+
+// ---- Signal smoke
+
+static const float PlumeHigh = 34.0;
+
+// How far the wind has carried it at `H` above its canister (it rises slower and slower).
+float2 PlumeOff(float H, float2 Blow) { return Blow * (0.07 * H + 0.006 * H * H); }
+float PlumeWide(float H) { return 0.20 + 0.17 * H + 0.35 * (1.0 - exp(-H / 1.5)); }
+
+// How deep in it a place is, in shares of its breadth there. `P`: from the canister (m).
+float PlumeAt(Texture3D Noise, float3 P, float2 Blow, float Clock, float Grown, bool bFine)
+{
+	float H = max(P.z, 0.0), R = PlumeWide(H);
+	float2 Q = P.xy - PlumeOff(H, Blow);
+	// It turns over on itself as it climbs.
+	float3 At = float3(Q + Clock * 0.12, H - Clock * (2.6 - 1.5 * saturate(H / 14.0)));
+	float Scale = lerp(1.6, 9.0, saturate(H / PlumeHigh));
+	float D = 1.0 - length(Q) / R + (Noise.SampleLevel(MODE_WRAP, At / Scale / 1.6, 0).r - 0.42) * 1.9;
+	if (bFine) { D += (Noise.SampleLevel(MODE_WRAP, At / Scale / 0.55 + 0.37, 0).g - 0.42) * 0.8 + (Noise.SampleLevel(MODE_WRAP, At / Scale / 0.21, 0).b - 0.42) * 0.35; }
+	float Top = PlumeHigh * Grown;
+	return P.z < -0.3 ? -1.0 : D - 1.6 * smoothstep(0.45, 1.0, P.z / max(Top, 0.1));
+}
+
+float4 ModePlume(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float3 From, float2 Blow, float Clock, float Grown, float3 Tint, float Amount, float2 Pixel)
+{
+	float3 Ray = normalize(To - Eye), E = Eye * 0.01 - From;
+	float T1 = Depth / max(dot(Ray, Fore), 0.001) * 0.01;
+	// The box it stays in.
+	float2 Off = PlumeOff(PlumeHigh, Blow);
+	float Wide = PlumeWide(PlumeHigh) * 1.35;
+	float3 Lo = float3(min(0.0, Off) - Wide, -0.3), Hi = float3(max(0.0, Off) + Wide, PlumeHigh * Grown);
+	float3 Inv = 1.0 / (abs(Ray) < 1e-5 ? 1e-5 : Ray), A = (Lo - E) * Inv, B = (Hi - E) * Inv;
+	float3 N = min(A, B), F = max(A, B);
+	float T = max(max(N.x, max(N.y, N.z)), 0.0);
+	T1 = min(T1, min(F.x, min(F.y, F.z)));
+	if (T1 <= T) { return 0.0; }
+	float Grain = ModeGrain(Pixel);
+	T += Grain * 0.25;
+	float3 SunWay = ModeSunWay(), Sun = ModeSun(), Up = ModeSky(float3(0, 0, 1));
+	float Ph = 0.5 * ModePhase(dot(Ray, SunWay), 0.55) + 0.7;
+	float3 Sum = 0.0;
+	float Left = 1.0;
+	for (int I = 0; I < 44 && T < T1 && Left > 0.015; ++I)
+	{
+		float3 P = E + Ray * T;
+		float R = PlumeWide(max(P.z, 0.0));
+		float Away = length(P.xy - PlumeOff(max(P.z, 0.0), Blow)) - R * 1.5;
+		if (Away > 0.0)
+		{
+			T += max(Away * 0.75, 0.12);
+			continue;
+		}
+		float D = PlumeAt(Noise, P, Blow, Clock, Grown, true);
+		float Dt = min(R * 0.24 * (0.8 + 0.4 * Grain), T1 - T);
+		if (D > 0.0)
+		{
+			float Dens = saturate(D * 1.7) * lerp(3.4, 0.30, sqrt(saturate(P.z / PlumeHigh))) * Amount;
+			float Shade = max(PlumeAt(Noise, P + SunWay * R * 0.45, Blow, Clock, Grown, false), 0.0) + 0.7 * max(PlumeAt(Noise, P + SunWay * R * 1.1, Blow, Clock, Grown, false), 0.0);
+			float Lit = exp(-Shade * 2.1) + 0.18;
+			float Step = exp(-Dens * Dt);
+			// (Coloured smoke is dye: what goes deep into it comes back deeper in colour.)
+			float3 Dye = lerp(Tint, Tint * Tint, 0.55 * saturate(D * 1.3));
+			Sum += Left * (1.0 - Step) * Dye * (Sun * Lit * Ph + Up * lerp(1.0, 0.6, saturate(D)));
+			Left *= Step;
+		}
+		T += Dt;
+	}
+	float Cover = 1.0 - Left;
+	return float4(Sum / max(Cover, 0.001), Cover);
+}

@@ -282,8 +282,17 @@ def story_files() -> dict[pathlib.Path, str]:
 
 
 def strings() -> list[tuple[str, str, str]]:
-    with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
-        return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
+    """The game's own texts, and this engine's on top of them (Tools/*_strings.csv). No key is said twice."""
+    out: dict[str, tuple[str, str]] = {}
+    shared = ROOT / "localization" / "strings.csv"
+    for path in (shared, *sorted((ROOT / "unreal" / "Tools").glob("*_strings.csv"))):
+        with open(path, encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r["keys"] in out and path != shared:
+                    raise SystemExit(f"{path.name}: {r['keys']} is already there")
+                if r["keys"]:
+                    out[r["keys"]] = (r["en"], r["ar"])
+    return [(key, en, ar) for key, (en, ar) in out.items()]
 
 
 def string_table_csv() -> str:

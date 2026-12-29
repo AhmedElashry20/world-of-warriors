@@ -27,7 +27,7 @@ namespace
 	constexpr double HoldQuiet = 22.0;      // seconds a quiet place is held in a team match before going on
 	constexpr double HuntFresh = 16.0;      // seconds a sighting is worth going after
 
-	bool Open(const UWorld* World, const FVector& A, const FVector& B)
+	bool OpenBetween(const UWorld* World, const FVector& A, const FVector& B)
 	{
 		const FCollisionQueryParams Params(SCENE_QUERY_STAT(WowReturn), false);
 		return !World->LineTraceTestByObjectType(A, B, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
@@ -41,7 +41,7 @@ namespace
 		{
 			for (const double Height : {170.0, 90.0})
 			{
-				if (Open(World, From, Foot + FVector(0.0, 0.0, Height)))
+				if (OpenBetween(World, From, Foot + FVector(0.0, 0.0, Height)))
 				{
 					return true;
 				}

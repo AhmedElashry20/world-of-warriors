@@ -24,7 +24,7 @@
 
 namespace
 {
-	UWorld* MatchWorld()
+	UWorld* ModeWorld()
 	{
 		for (const FWorldContext& Context : GEngine->GetWorldContexts())
 		{
@@ -36,7 +36,7 @@ namespace
 		return nullptr;
 	}
 
-	bool ClearLine(const UWorld* World, const FVector& A, const FVector& B)
+	bool ModeClearLine(const UWorld* World, const FVector& A, const FVector& B)
 	{
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowModeSight), false);
 		return !World->LineTraceTestByObjectType(A, B, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
@@ -54,7 +54,7 @@ public:
 
 	virtual bool Update() override
 	{
-		UWorld* World = MatchWorld();
+		UWorld* World = ModeWorld();
 		if (!World || !World->HasBegunPlay())
 		{
 			return false;
@@ -174,7 +174,7 @@ private:
 					if (TeamOf(A) < TeamOf(B))
 					{
 						Apart = FMath::Min(Apart, FVector::Dist(A->GetActorLocation(), B->GetActorLocation()) / 100.0);
-						bSeen = bSeen || ClearLine(World, A->EyeLocation(), B->EyeLocation());
+						bSeen = bSeen || ModeClearLine(World, A->EyeLocation(), B->EyeLocation());
 					}
 				}
 			}
@@ -275,7 +275,7 @@ private:
 		const FVector From = C->GetActorLocation() - FVector(0.0, 0.0, C->GetSimpleCollisionHalfHeight() - 70.0);
 		for (int32 K = 0; K < 12; ++K)
 		{
-			if (!ClearLine(World, From, From + FRotator(0.0, 30.0 * K, 0.0).Vector() * 190.0))
+			if (!ModeClearLine(World, From, From + FRotator(0.0, 30.0 * K, 0.0).Vector() * 190.0))
 			{
 				return false;
 			}
@@ -297,7 +297,7 @@ private:
 			}
 			const double Off = FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) / 100.0;
 			D = FMath::Min(D, Off);
-			if (ClearLine(World, It->EyeLocation(), C->EyeLocation()) || ClearLine(World, It->EyeLocation(), C->GetActorLocation()))
+			if (ModeClearLine(World, It->EyeLocation(), C->EyeLocation()) || ModeClearLine(World, It->EyeLocation(), C->GetActorLocation()))
 			{
 				bSeen = true;
 				By += FString::Printf(TEXT(" %.0f m"), Off);

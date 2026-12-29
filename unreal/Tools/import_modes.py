@@ -1,9 +1,10 @@
 """The places the modes are fought for, in a city's level: at each a mast for the flag, a dressed post
 round it (gabions, sandbags, concrete barriers, a canvas with a table, a map and a wireless under it,
-crates), its edge marked with whitewashed stones; and the level's map of cover. The places come from the
-city's own data (make_places.py). After `python3 unreal/Tools/make_modes.py`, on a level import_city.py has made:
+crates), its edge marked with whitewashed stones; and the level's map of cover; with them, for every city,
+the storm that closes in on a combat operation and the supply drop. The places come from the city's own
+data (make_places.py). After `python3 unreal/Tools/make_modes.py`, on a level import_city.py has made:
     UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_modes.py cairo" -AllowCommandletRendering
-Any number of cities; `assets`: make the shapes and their materials again. Run again it first takes out what it
+Any number of cities; `assets`: make the shapes and their materials again; `storm`: only the storm's and the smoke's. Run again it first takes out what it
 put in before. The city it is put in is the player's to see; nothing of it is in or against a mosque or a church."""
 
 import json
@@ -246,7 +247,7 @@ SCANS = {
     "old_tyre": ("assets/models/old_tyre/textures/old_tyre_%s_1k%s.jpg", (1.0, 0.95, 0.9), 0.8),
     "folding_wooden_stool": ("assets/models/folding_wooden_stool/textures/folding_wooden_stool_%s_1k%s.jpg", (1.0, 0.95, 0.9), 0.4),
 }
-SOLID = ("sandbag_wall_01", "concrete_road_barrier_02", "wooden_crate_01", "wooden_crate_02", "Gabion", "FieldTable", "MastFoot")
+SOLID = ("sandbag_wall_01", "concrete_road_barrier_02", "wooden_crate_01", "wooden_crate_02", "Gabion", "FieldTable", "MastFoot", "SupplyCrate")
 
 
 def looks():
@@ -275,19 +276,34 @@ def looks():
                                                  "arm_tex": picture(path % ("rough" if single else "arm", "_gltf" if single else ""), "mask")},
                              {"dust": dust, "single": 0.0, "metal": 1.0, "tile": 1.0}, tint)
 
-    g = Look("M_ModeMade", two_sided=True)
-    g.world()
-    g.uv()
-    for n, t, k in zip(("base_tex", "normal_tex"), plain, ("colour", "normal")):
-        g.picture(n, t, k)
-    g.picture("sand", sand, "colour")
-    g.picture("noise_tex", noise, "mask")
-    g.colour("tint")
     base = dict(metres=1.0, level=0.6, keep=0.0, relief=1.0, rough=0.8, metal=0.0, chips=0.0, wires=0.0, lines=0.0, dust=0.5)
-    for n, v in base.items():
-        g.scalar(n, v)
-    made = g.finish(MADE, tangent=True)
+    masters = []
+    for name, props in (("M_ModeMade", {}), ("M_ModeCanopy", dict(shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE))):
+        g = Look(name, two_sided=True, **props)
+        g.world()
+        g.uv()
+        for n, t, k in zip(("base_tex", "normal_tex"), plain, ("colour", "normal")):
+            g.picture(n, t, k)
+        g.picture("sand", sand, "colour")
+        g.picture("noise_tex", noise, "mask")
+        g.colour("tint")
+        for n, v in base.items():
+            g.scalar(n, v)
+        if props:
+            # (The sun comes through it.)
+            through = MEL.create_material_expression(g.m, unreal.MaterialExpressionConstant3Vector, -300, 500)
+            through.set_editor_property("constant", unreal.LinearColor(0.30, 0.27, 0.17, 1))
+            MEL.connect_material_property(through, "", P.MP_SUBSURFACE_COLOR)
+        masters.append(g.finish(MADE, tangent=True))
+    made, cloth_made = masters
+    out["storm"] = storm_look()
+    plume_look()
+    out["canopy"] = instance("MI_Mode_canopy", cloth_made, dict(zip(("base_tex", "normal_tex"), weave)), {**base, **dict(metres=0.3, rough=0.9, relief=0.35, dust=0.0, level=0.4)}, (0.40, 0.375, 0.25))
+    planks = [tex("weathered_brown_planks", "diff", "colour"), tex("weathered_brown_planks", "nor_gl", "normal")]
     for name, pics, tint, own in (
+            ("case", planks, (0.115, 0.12, 0.066), dict(metres=0.9, rough=0.8, chips=0.07, level=0.24, dust=0.4)),
+            ("strap", weave, (0.42, 0.37, 0.24), dict(metres=0.12, rough=0.9, relief=0.8, dust=0.2, level=0.4)),
+            ("line", weave, (0.55, 0.52, 0.42), dict(metres=0.1, rough=0.9, relief=0.0, dust=0.0, level=0.4)),
             ("white", plain, (0.74, 0.71, 0.64), dict(chips=0.06, rough=0.92, dust=0.8, metres=0.8)),
             ("pole", plain, (0.5, 0.5, 0.47), dict(metal=0.5, rough=0.5, chips=0.1, relief=0.2, dust=0.1)),
             ("rope", cloth, (0.5, 0.42, 0.28), dict(metres=0.06, rough=0.95, dust=0.0)),
@@ -295,7 +311,7 @@ def looks():
             ("earth", [sand, tex("gravelly_sand", "nor_gl", "normal")], (0.9, 0.85, 0.75), dict(keep=1.0, metres=1.3, rough=0.97, relief=1.3, dust=0.0)),
             ("wire", plain, (0.4, 0.39, 0.37), dict(metal=0.8, rough=0.5, chips=0.05, relief=0.0, dust=0.0)),
             ("canvas", weave, (0.36, 0.3, 0.19), dict(metres=0.45, rough=0.93, relief=0.7, dust=0.7, level=0.4)),
-            ("wood", [tex("weathered_brown_planks", "diff", "colour"), tex("weathered_brown_planks", "nor_gl", "normal")], (0.95, 0.9, 0.82), dict(keep=1.0, metres=0.7, rough=0.85, dust=0.2)),
+            ("wood", planks, (0.95, 0.9, 0.82), dict(keep=1.0, metres=0.7, rough=0.85, dust=0.2)),
             ("olive", plain, (0.085, 0.09, 0.052), dict(rough=0.6, chips=0.04, relief=0.3, dust=0.5)),
             ("steel", plain, (0.3, 0.3, 0.29), dict(metal=0.8, rough=0.45, chips=0.05, relief=0.1, dust=0.1)),
             ("rubber", plain, (0.022, 0.022, 0.021), dict(rough=0.7, relief=0.4, dust=0.25)),
@@ -303,6 +319,103 @@ def looks():
             ("paper", plain, (0.66, 0.62, 0.5), dict(rough=0.9, relief=0.1, lines=1.0, dust=0.0))):
         out[name] = instance("MI_Mode_" + name, made, dict(zip(("base_tex", "normal_tex"), pics)), {**base, **own}, tint)
     return out
+
+
+def storm_noise():
+    """The noise that fills space (make_modes.py noise()): its 64 slices lie side by side on one sheet."""
+    flat, whole = HOME + "/Textures/T_StormNoise", HOME + "/Textures/VT_StormNoise"
+    task = unreal.AssetImportTask()
+    for k, v in dict(filename=os.path.join(SHAPES, "StormNoise.png"), destination_path=HOME + "/Textures", destination_name="T_StormNoise", automated=True, replace_existing=True, save=False).items():
+        task.set_editor_property(k, v)
+    cm.TOOLS.import_asset_tasks([task])
+    t = EAL.load_asset(flat)
+    vt = EAL.load_asset(whole) if EAL.does_asset_exist(whole) else cm.TOOLS.create_asset("VT_StormNoise", HOME + "/Textures", unreal.VolumeTexture, unreal.VolumeTextureFactory())
+    for k, v in (("srgb", False), ("compression_settings", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP), ("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS), ("never_stream", True)):
+        t.set_editor_property(k, v)
+    EAL.save_loaded_asset(t)
+    for k, v in (("source2d_texture", t), ("source2d_tile_size_x", 64), ("source2d_tile_size_y", 64), ("srgb", False), ("compression_settings", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP),
+                 ("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)):
+        vt.set_editor_property(k, v)
+    EAL.save_loaded_asset(vt)
+    return vt
+
+
+class Marched(Look):
+    """Something in the air, marched through from the eye to what stands behind it."""
+
+    INCLUDE = "/Project/WowModes.ush"
+
+    def __init__(self, name):
+        super().__init__(name, material_domain=unreal.MaterialDomain.MD_SURFACE, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT,
+                         disable_depth_test=True, two_sided=False, use_translucency_vertex_fog=False)
+        self.add("Eye", self.node(unreal.MaterialExpressionCameraPositionWS))
+        self.add("At", self.node(unreal.MaterialExpressionWorldPosition))
+        self.add("Depth", self.node(unreal.MaterialExpressionSceneDepth))
+        self.add("Noise", self.node(unreal.MaterialExpressionTextureObject, texture=EAL.load_asset(HOME + "/Textures/VT_StormNoise"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR))
+
+    def four(self, name, value):
+        n = self.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value))
+        both = self.node(unreal.MaterialExpressionAppendVector)
+        MEL.connect_material_expressions(n, "", both, "A")
+        MEL.connect_material_expressions(n, "A", both, "B")
+        self.add(name, both)
+
+    def seen(self, call):
+        c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
+        c.set_editor_property("output_type", cm.F3)
+        c.set_editor_property("description", self.m.get_name())
+        c.set_editor_property("include_file_paths", [self.INCLUDE])
+        c.set_editor_property("code", "float4 S = %s;\nCover = S.a;\nreturn S.rgb;" % call)
+        ins = []
+        for name, _, _ in self.inputs:
+            i = unreal.CustomInput()
+            i.set_editor_property("input_name", name)
+            ins.append(i)
+        c.set_editor_property("inputs", ins)
+        o = unreal.CustomOutput()
+        o.set_editor_property("output_name", "Cover")
+        o.set_editor_property("output_type", cm.F1)
+        c.set_editor_property("additional_outputs", [o])
+        for name, node, pin in self.inputs:
+            if not MEL.connect_material_expressions(node, pin, c, name):
+                unreal.log_error("[modes] %s: input %s not connected" % (self.m.get_name(), name))
+        MEL.connect_material_property(c, "return", P.MP_EMISSIVE_COLOR)
+        MEL.connect_material_property(c, "Cover", P.MP_OPACITY)
+        for e in MEL.recompile_material(self.m) or []:
+            unreal.log_error("[modes] %s: %s" % (self.m.get_name(), e))
+        EAL.save_loaded_asset(self.m)
+        return self.m
+
+
+def storm_look():
+    storm_noise()
+    g = Marched("M_ModeStorm")
+    g.four("Ring", (0, 0, 180, 0))
+    g.four("Roll", (0, 0, 0, 0))
+    g.scalar("Tall", 90.0)
+    g.scalar("Amount", 1.0)
+    return g.seen("ModeStorm(Noise, Eye, At, Depth, View.ViewForward, Ring, Roll.xyz, Tall, Amount, Parameters.SvPosition.xy)")
+
+
+def plume_look():
+    g = Marched("M_ModePlume")
+    g.four("From", (0, 0, 0, 0))
+    g.four("Blow", (1.5, 0, 0, 0))
+    g.four("Tint", (0.95, 0.30, 0.05, 1))
+    g.scalar("Clock", 0.0)
+    g.scalar("Grown", 1.0)
+    g.scalar("Amount", 1.0)
+    return g.seen("ModePlume(Noise, Eye, At, Depth, View.ViewForward, From.xyz, Blow.xy, Clock, Grown, Tint.rgb, Amount, Parameters.SvPosition.xy)")
+
+
+def storm_sound():
+    task = unreal.AssetImportTask()
+    for k, v in dict(filename=os.path.join(SHAPES, "StormRoar.wav"), destination_path=HOME + "/Sounds", destination_name="S_StormRoar", automated=True, replace_existing=True, save=False).items():
+        task.set_editor_property(k, v)
+    cm.TOOLS.import_asset_tasks([task])
+    w = EAL.load_asset(HOME + "/Sounds/S_StormRoar")
+    w.set_editor_property("looping", True)
+    EAL.save_loaded_asset(w)
 
 
 def picture_of_noise():
@@ -338,7 +451,7 @@ def mesh(file, name, look):
     for i, s in enumerate(slots):
         m.set_material(i, look.get(str(s.get_editor_property("material_slot_name")), look.get(str(s.get_editor_property("imported_material_slot_name")), look.get(name))))
     EAL.delete_directory(new)
-    if name != "Flag":
+    if name not in PLAIN:
         n = m.get_editor_property("nanite_settings")
         n.set_editor_property("enabled", True)
         m.set_editor_property("nanite_settings", n)
@@ -347,16 +460,21 @@ def mesh(file, name, look):
     return m
 
 
-OURS = ("Mast", "MastFoot", "Flag", "Gabion", "Shade", "FieldTable", "Wireless", "Stone_0", "Stone_1", "Stone_2")
+OURS = ("Mast", "MastFoot", "Flag", "Gabion", "Shade", "FieldTable", "Wireless", "Stone_0", "Stone_1", "Stone_2", "SupplyCrate", "Canopy", "CanopyDown", "Room")
+PLAIN = ("Flag", "Canopy", "CanopyDown", "Room")     # (no Nanite: cloth that moves, and what is only looked through)
 
 
 def assets(again=False):
     """Everything placed, by name; made when it is not there yet."""
     names = list(OURS) + list(SCANS)
-    if not again and all(EAL.does_asset_exist("%s/SM_%s" % (HOME, n)) for n in names):
-        return {n: EAL.load_asset("%s/SM_%s" % (HOME, n)) for n in names}
-    look = looks()
-    return {n: mesh(os.path.join(SHAPES, n + ".gltf"), n, look) for n in names}
+    wanted = [n for n in names if again or not EAL.does_asset_exist("%s/SM_%s" % (HOME, n))]
+    if again or not EAL.does_asset_exist(HOME + "/Sounds/S_StormRoar"):
+        storm_sound()
+    if wanted:
+        look = looks()
+        for n in wanted:
+            mesh(os.path.join(SHAPES, n + ".gltf"), n, look)
+    return {n: EAL.load_asset("%s/SM_%s" % (HOME, n)) for n in names}
 
 
 # ---- A place dressed
@@ -545,6 +663,16 @@ def level_of(name):
     return "/Game/Maps/" + "".join(w.capitalize() for w in name.split("_"))
 
 
+def walkable(levels, name):
+    """The level's world, its navigation made for what stands in it now. (What is built inside a script is
+    only there to ask of once the level has been left and come back to.)"""
+    CITY.settle()
+    levels.save_current_level()
+    levels.load_level("/Engine/Maps/Entry")
+    levels.load_level(level_of(name))
+    return unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+
+
 def main(name, again=False):
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -553,10 +681,7 @@ def main(name, again=False):
         return False
     levels.load_level(level_of(name))
     actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()) == FOLDER])
-    if CITY.settle() == 0:
-        unreal.log_error("[modes] %s has no ground to walk on" % name)
-        return False
-    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    world = walkable(levels, name)
     starts = [a for a in actors.get_all_level_actors() if isinstance(a, unreal.PlayerStart)]
     homes = []
     for side in (0, 1):
@@ -564,7 +689,10 @@ def main(name, again=False):
         if own:
             mid = unreal.Vector(sum(p.x for p in own) / len(own), sum(p.y for p in own) / len(own), own[0].z)
             homes.append(min(own, key=lambda p: (p - mid).length()))
-    floor = homes[0].z if homes else 0.0
+    if len(homes) < 2 or len(POINT.way_to(world, homes[0], homes[1])) < 2:
+        unreal.log_error("[modes] %s has no way from one side's starts to the other's" % name)
+        return False
+    floor = homes[0].z
 
     def ground(x, z):
         want = unreal.Vector(-z * 100, x * 100, floor)
@@ -605,7 +733,7 @@ def main(name, again=False):
             sides.append(math.atan2(into.y - at.y, into.x - at.x))
         post = Post(world, at, ways, sides, rand)
         got = post.dress()
-        points.append((a, p, post))
+        points.append((str(a.get_actor_label()), p))
         for n, t in post.put:
             all_put.setdefault(n, []).append(t)
         say("%-12s %s | %s: %d ways in, cover %s" % (p["kind"], p["ar"], p["en"], len(ways), ", ".join(got) or "none"))
@@ -618,10 +746,17 @@ def main(name, again=False):
     for a in actors.get_all_level_actors():
         if str(a.get_folder_path()) == FOLDER and str(a.get_actor_label()).startswith("Post_"):
             a.set_editor_property("tags", [TAG])
-    CITY.settle()
+    world = walkable(levels, name)
     # Still reached by both sides, and the ways as they are with everything in place.
     shut = 0
-    for a, p, _ in points:
+    posts = {str(a.get_actor_label()): a for a in actors.get_all_level_actors() if isinstance(a, POINT)}
+    walls = [t.translation for n in ("Gabion", "sandbag_wall_01") for t in all_put.get(n, [])]
+    # (Its top is ground too, for whoever climbs it: only what goes through at the foot counts.)
+    through = sum(1 for w in walls if (POINT.ground_at(world, w, 12.0) - w).length_squared() > 1e-6 and abs(POINT.ground_at(world, w, 12.0).z - w.z) < 50)
+    if through:
+        unreal.log_error("[modes] %s: the walkable ground goes through %d of %d things set down" % (name, through, len(walls)))
+    for label, p in points:
+        a = posts[label]
         a.find_ways()
         if any(len(POINT.way_to(world, h, a.get_actor_location() + unreal.Vector(150, 0, 0))) < 2 and len(POINT.way_to(world, h, a.get_actor_location() - unreal.Vector(150, 0, 0))) < 2 for h in homes):
             shut += 1
@@ -631,6 +766,9 @@ def main(name, again=False):
     cover = actors.spawn_actor_from_class(unreal.WowCoverMap, unreal.Vector(), unreal.Rotator())
     cover.set_actor_label("CoverMap")
     cover.set_folder_path(FOLDER)
+    about = make_places.about(name, REPO)
+    for k, v in dict(place_ar=about["district_ar"], place_en=about["district"], city_ar=about["city_ar"], city_en=about["city"]).items():
+        cover.set_editor_property(k, v or "")
     spots = cover.build()
     say("%s: %d places, %d things set down, %d spots of cover, %d shut" % (name, len(points), sum(map(len, all_put.values())), spots, shut))
     levels.save_current_level()
@@ -639,8 +777,13 @@ def main(name, again=False):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    towns = [a for a in args if a != "assets"]
-    if not towns:
+    towns = [a for a in args if a not in ("assets", "storm")]
+    if "storm" in args:
+        storm_look()
+        plume_look()
+        storm_sound()
+        say("the storm made")
+    elif not towns:
         assets(True)
         say("assets made")
     for i, town in enumerate(towns):
