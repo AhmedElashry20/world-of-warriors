@@ -19,6 +19,10 @@ CITY = unreal.WowCityLibrary
 FOLDER = "Cities/TownDesert"
 
 
+# The two sides start out in the dunes, this far from the square (metres): the walls stand 124 m from it.
+STARTS_NEAR = 110.0
+
+
 def places():
     with open(os.path.join(import_desert.SHAPES, "TownDesert.json"), encoding="utf-8") as f:
         return json.load(f)
@@ -34,6 +38,7 @@ def widen(city):
                                   textures=dict(land["textures"], **{k: "res://assets/textures/desert_sand_ripples/desert_sand_ripples_%s.jpg" % v for k, v in sand.items()})))
     city["play"]["half"] = [more["play"]] * 2
     city["size"] = [more["play"] * 2 + 40] * 2
+    city["starts_near"] = STARTS_NEAR
     city["streets"] = city["streets"] + more["stand"]
     city["loot"] = city["loot"] + more["loot"]
 

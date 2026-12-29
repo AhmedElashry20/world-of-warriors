@@ -646,7 +646,7 @@ FWowSurface WowHills(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, Texture2D Roc
 FWowSurface WowHeap(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, Texture2D Grit, Texture2D GritN, Texture2D Sand, Texture2D SandN, Texture2D SandR, Texture2D NoiseT)
 {
 	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu), W = WowSides(N);
-	FWowSurface S = WowGround(Pu, Dxu, Dyu, Eye, Sand, SandN, SandR, Sand, NoiseT, 1.0, 3.0, 0.0, 0.2, 0.0, 1.0);
+	FWowSurface S = WowGround(Pu, Dxu, Dyu, Eye, Sand, SandN, SandR, Sand, NoiseT, 1.0, 3.0, 0.0, 0.2, 0.0, 1.0, 0.0);
 	float3 C = WowTri(Grit, P / 1.1, Dx / 1.1, Dy / 1.1, W);
 	float3 Fine = WowTri(Sand, P / 1.6, Dx / 1.6, Dy / 1.6, W) * WowDesertSand;
 	float Patch = NoiseT.SampleLevel(WOW_WRAP, P.xz / 2.3 + P.y * 0.21, 0).r;
