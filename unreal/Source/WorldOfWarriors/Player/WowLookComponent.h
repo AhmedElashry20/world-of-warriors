@@ -35,8 +35,10 @@ private:
 	void Dress();
 	void HoldWeapon(FName NewHold);
 	void ShowTeam(int32 Team);
-	void MoveBody(float DeltaTime);
-	void MoveArms(float DeltaTime);
+	void MoveBody(float DeltaTime);   // (WowLookBody.cpp)
+	void MoveArms(float DeltaTime);   // (WowLookArms.cpp)
+	// The reload's clip at the share of the weapon's own time that has gone.
+	void LayReload(FWowPlay& Play, const UAnimSequence* Clip) const;
 	const UAnimSequence* Clip(bool bBody, const TCHAR* Name) const;
 	// A clip's weight led toward `To`; every one not asked for this frame falls away.
 	void Lead(TMap<const UAnimSequence*, float>& Weights, const TMap<const UAnimSequence*, float>& To, float DeltaTime, float Rate) const;
