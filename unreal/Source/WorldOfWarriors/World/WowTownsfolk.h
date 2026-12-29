@@ -1,19 +1,24 @@
 // Townspeople in a level (the rules' Wow::Town::Townsfolk):
-//   AWowTownSpot        a place in town: a street spot (to walk to and look round), a stall (to
-//                       shop at, facing the way the spot faces) or a bench (to sit on)
+//   AWowTownSpot        a place in town set by hand: a street spot (to walk to and look round), a stall
+//                       (to shop at, facing the way the spot faces) or a bench (to sit on)
 //   AWowTownsfolk       the town's people: run by the server ten times a second on the level's
-//                       navigation, sent to clients as a small array, drawn there by
-//                       AWowTownspersonView actors (a Blueprint child gives the look and reads
-//                       Speed and Doing for its animation), interpolated between updates.
-// Gunfire nearby (AWowTownsfolk::HeardShot, from the guns and the grenades) sends them running.
+//                       navigation, sent to clients as a small array, drawn there by UWowCrowd (each
+//                       machine dresses them itself: Wow::People, the same everywhere), interpolated
+//                       between updates. Tools/import_people.py places one in every city, with the
+//                       places it found there.
+// Gunfire nearby (AWowTownsfolk::HeardShot, from the guns and the grenades) sends them running into the
+// houses; they stop neither bullets nor soldiers, and nobody gains anything by them.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Rules/WowPeople.h"
 #include "Rules/WowTown.h"
 #include "Templates/UniquePtr.h"
 
 #include "WowTownsfolk.generated.h"
+
+class UWowCrowd;
 
 UENUM(BlueprintType)
 enum class EWowTownSpot : uint8
@@ -35,20 +40,36 @@ public:
 	EWowTownSpot Kind = EWowTownSpot::Street;
 };
 
-// One person as clients get it.
+// Somebody's own place: what he does there all day (Wow::Town::Doing) and what he is (Wow::People::Work).
+USTRUCT(BlueprintType)
+struct FWowTownPost
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FTransform At;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	uint8 Doing = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	uint8 Work = 0;
+};
+
+// One person as clients get it: a dozen bytes, and none while he stands.
 USTRUCT()
 struct FWowTownsperson
 {
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FVector_NetQuantize10 Pos = FVector::ZeroVector;
+	FVector_NetQuantize Pos = FVector::ZeroVector;
 
 	UPROPERTY()
-	float Yaw = 0.f;  // Unreal degrees
+	uint8 Yaw = 0;    // 256 to a turn
 
 	UPROPERTY()
-	float Speed = 0.f;  // cm/s
+	uint8 Speed = 0;  // 2 cm/s each
 
 	UPROPERTY()
 	uint8 Doing = 0;  // Wow::Town::Doing
@@ -68,27 +89,6 @@ struct FWowTownUpdate
 };
 
 UCLASS()
-class WORLDOFWARRIORS_API AWowTownspersonView : public AActor
-{
-	GENERATED_BODY()
-
-public:
-	AWowTownspersonView();
-
-	// For the animation: how fast it goes (cm/s) and what it does (Wow::Town::Doing: 0 walk,
-	// 1 shop, 2 sit, 3 talk, 4 listen, 5 look, 6 wait, 7 idle).
-	UPROPERTY(BlueprintReadOnly, Category = "Wow")
-	float Speed = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Wow")
-	uint8 Doing = 0;
-
-	// Which of the town's people it is (the Blueprint may pick a look by it).
-	UPROPERTY(BlueprintReadOnly, Category = "Wow")
-	int32 Index = 0;
-};
-
-UCLASS()
 class WORLDOFWARRIORS_API AWowTownsfolk : public AActor
 {
 	GENERATED_BODY()
@@ -96,15 +96,39 @@ class WORLDOFWARRIORS_API AWowTownsfolk : public AActor
 public:
 	AWowTownsfolk();
 
-	UPROPERTY(EditAnywhere, Category = "Wow", meta = (ClampMin = "0", ClampMax = "40"))
+	UPROPERTY(EditAnywhere, Category = "Wow", meta = (ClampMin = "0", ClampMax = "80"))
 	int32 Count = 14;
 
-	// How each person is drawn (a Blueprint child of AWowTownspersonView with the look).
-	UPROPERTY(EditAnywhere, Category = "Wow")
-	TSubclassOf<AWowTownspersonView> ViewClass;
+	// Whose people they are ("cairo", "jeddah_hamra"); empty: by the level's name.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	FString City;
+
+	// The places found in the city (on the ground, facing as one faces there): where people walk to and
+	// look round, where they shop, where they sit, whose place is whose, and the doors they run in at.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FVector> Streets;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FTransform> Stalls;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FTransform> Benches;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FWowTownPost> Posts;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FTransform> Doors;
+
+	UPROPERTY(VisibleAnywhere, Category = "Wow")
+	TObjectPtr<UWowCrowd> Crowd;
+
+	// How many are out in the street now (for tests).
+	int32 Outside() const;
+	// Where these stand, on the ground (for tests).
+	TArray<FVector> Seen() const;
 
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -119,15 +143,16 @@ protected:
 	void OnRep_People();
 
 private:
+	std::vector<Wow::People::Work> Works() const;
+	uint64 Seed() const;
 	void Publish();
 	void Draw(float DeltaSeconds);
 	TUniquePtr<Wow::Town::Townsfolk> Town;
 	double SendLeft = 0.0;
 	static constexpr double SendEvery = 0.1;
-	// Client: the last few updates (by the server's time), the time drawn (Behind them), the views.
+	// Client: the last few updates (by the server's time), the time drawn (Behind them).
 	TArray<FWowTownUpdate> Samples;
 	double Render = 0.0;
 	static constexpr double Behind = 0.15;
-	UPROPERTY(Transient)
-	TArray<AWowTownspersonView*> Views;
+	bool bDressed = false;
 };

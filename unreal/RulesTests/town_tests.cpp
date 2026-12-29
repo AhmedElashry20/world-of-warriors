@@ -4,6 +4,7 @@
 #include "harness.h"
 
 #include <cmath>
+#include <map>
 #include <set>
 
 using namespace Wow;
@@ -154,4 +155,83 @@ TEST(town_flee_skips_unreachable_and_heights_follow)
 		T.Tick(0.1);
 	}
 	Check(T.People()[0].Pos.Y > 0.5 || T.People()[0].Pos.X > -25.0, "the height follows the way (or still on it)");
+}
+
+TEST(town_shelters_empty_the_street_and_fill_it_again)
+{
+	std::vector<Spot> Doors;
+	for (int X = -2; X <= 2; ++X)
+	{
+		Doors.push_back({{X * 10.0, 0.0, 26.0}, Math::Pi});
+		Doors.push_back({{X * 10.0, 0.0, -26.0}, 0.0});
+	}
+	Townsfolk T(Grid(), {{{5.0, 0.0, 5.0}, 0.0}}, {}, 40, 11);
+	T.SetPosts({{{{3.0, 0.0, 3.0}, 1.0}, Doing::Sell}, {{{-3.0, 0.0, 3.0}, 2.0}, Doing::Tea}});
+	T.SetShelters(Doors);
+	for (int I = 0; I < 300; ++I)
+	{
+		T.Tick(0.1);
+	}
+	Check(T.People()[0].Now == Doing::Sell && T.People()[1].Now == Doing::Tea, "the seller and the man at his tea keep to their places");
+	Near(T.People()[0].Pos.X, 3.0, "at his own stall", 0.05);
+	T.HearShot({0.0, 0.0, 0.0});
+	double Fastest = 0.0;
+	for (int I = 0; I < 160; ++I)
+	{
+		T.Tick(0.1);
+		for (const Person& P : T.People())
+		{
+			Fastest = std::max(Fastest, P.Vel.Length());
+		}
+	}
+	int In = 0;
+	int Most = 0;
+	std::map<int, int> Each;
+	for (const Person& P : T.People())
+	{
+		In += P.Now == Doing::Inside;
+		Most = std::max(Most, P.Shelter >= 0 ? ++Each[P.Shelter] : 0);
+	}
+	Check(Fastest > FleeSpeed - 0.6, "they ran");
+	Check(In >= 36, "the street is left to the fighters: " + std::to_string(In) + " of 40 inside");
+	Check(Most <= ShelterPeople, "no house takes more than its share");
+	// Shots again: they stay in.
+	T.HearShot({0.0, 0.0, 0.0});
+	for (int I = 0; I < 120; ++I)
+	{
+		T.Tick(0.1);
+	}
+	int Still = 0;
+	for (const Person& P : T.People())
+	{
+		Still += P.Now == Doing::Inside;
+	}
+	Check(Still >= In - 4, "while it goes on they stay in");
+	for (int I = 0; I < 1200; ++I)
+	{
+		T.Tick(0.1);
+	}
+	int Out = 0;
+	for (const Person& P : T.People())
+	{
+		Out += P.Now != Doing::Inside;
+	}
+	Check(Out == 40, "two quiet minutes later all are out again");
+	Check(T.People()[0].Now == Doing::Sell && std::abs(T.People()[0].Pos.X - 3.0) < 0.3, "and the seller is back at his stall");
+}
+
+TEST(town_no_door_reached_past_the_shot)
+{
+	// One door behind the shot, one a little further the other way: the second.
+	Townsfolk T({{0.0, 0.0, 0.0}}, {}, {}, 1, 2);
+	T.SetShelters({{{12.0, 0.0, 0.0}, 0.0}, {{-16.0, 0.0, 0.0}, 0.0}});
+	T.HearShot({6.0, 0.0, 0.0});
+	T.Tick(0.1);
+	Check(T.People()[0].Shelter == 1, "away from the shot, not past it");
+	Townsfolk Shut({{0.0, 0.0, 0.0}, {60.0, 0.0, 0.0}}, {}, {}, 1, 2);
+	Shut.SetShelters({{{12.0, 0.0, 0.0}, 0.0}});
+	Shut.SetRouter([](const Vec3&, const Vec3& To) { return To.X < 20.0 ? std::vector<Vec3>{} : std::vector<Vec3>{To}; });
+	Shut.HearShot({-6.0, 0.0, 0.0});
+	Shut.Tick(0.1);
+	Check(Shut.People()[0].Shelter < 0, "a door no way leads to is none");
 }
