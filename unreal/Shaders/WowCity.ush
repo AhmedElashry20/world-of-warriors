@@ -56,6 +56,88 @@ float3 WowBump(float2 Slope, float3 T, float3 B, float3 N)
 // which lights every hollow as a bump from above.
 float2 WowRelief(float4 Map) { return float2(Map.r * 2.0 - 1.0, 1.0 - Map.g * 2.0); }
 
+// ---- Rain on it (how wet, and how hard it rains: /Game/Fx/MPC_Weather, set by UWowFxSubsystem). A wet
+// thing is darker, for what light its pores let back out goes through water, and it shines; water stands
+// in the low places of the ground and the drops ring it.
+
+float2 WowHash2(float2 P) { return frac(sin(float2(dot(P, float2(127.1, 311.7)), dot(P, float2(269.5, 183.3)))) * 43758.5453); }
+
+// The rings of falling drops: the slope of the water at `P` (metres on the ground).
+float2 WowRings(float2 P, float T, float Rain)
+{
+	float2 Slope = 0.0;
+	for (int L = 0; L < 3; ++L)
+	{
+		float2 At = P * 3.6 + float2(L * 7.13, L * 3.71), Id = floor(At), In = At - Id - 0.5;
+		float2 H = WowHash2(Id + L * 17.0);
+		float Beat = T * (1.5 + H.x * 0.6) + H.y;
+		// (Another place each time, and none where no drop fell this time.)
+		float2 Next = WowHash2(Id + floor(Beat) * 0.731 + L * 5.0);
+		float Age = frac(Beat);
+		float2 Out = In - (Next - 0.5) * 0.5;
+		float R = length(Out), Front = Age * 0.46;
+		float Wave = sin((R - Front) * 46.0) * smoothstep(0.09, 0.0, abs(R - Front)) * smoothstep(0.5, 0.36, R);
+		Slope += Out / max(R, 0.001) * Wave * (1.0 - Age) * (1.0 - Age) * step(frac(Next.x * 13.0), Rain * 0.85 + 0.05);
+	}
+	return Slope;
+}
+
+// `Soak` how much it drinks (plaster, stone, sand: 1; paint and metal: near none).
+void WowRained(inout FWowSurface S, float3 Nu, float Wet, float Soak)
+{
+	if (Wet <= 0.001)
+	{
+		return;
+	}
+	// What looks up is wet through; a wall in streaks and less; what looks down, dry.
+	float On = Wet * smoothstep(-0.35, 0.65, Nu.z + 0.12);
+	S.Color *= lerp(1.0, lerp(0.86, 0.5, Soak), On);
+	S.Color = lerp(S.Color, S.Color * S.Color / max(WowLuma(S.Color), 0.02), On * Soak * 0.35);
+	S.Rough = lerp(S.Rough, max(S.Rough * lerp(0.35, 0.52, Soak), 0.07), On);
+	S.Spec = lerp(S.Spec, 0.4, On);
+}
+
+// The ground: as the rest, and pools. `Low` where the ground lies low (0 to 1), `Hold` how well it keeps
+// water on it (sand drinks it).
+void WowRainedGround(inout FWowSurface S, float3 Pu, float3 Eye, float Wet, float Rain, float T, float Low, float Hold)
+{
+	if (Wet <= 0.001)
+	{
+		return;
+	}
+	WowRained(S, float3(0, 0, 1), Wet, 1.0);
+	float2 P = Pu.xy * 0.01;
+	float Off = distance(Pu, Eye) * 0.01;
+	float Line = lerp(0.98, 0.52, saturate(Wet)) + (1.0 - Hold) * 0.22;
+	float Pool = smoothstep(Line, Line + 0.05, Low);
+	// (A film runs over the rest while it pours.)
+	float Film = Rain * 0.5 * Hold;
+	float2 Slope = 0.0;
+	if (Rain > 0.01 && Off < 22.0 && Pool + Film > 0.01)
+	{
+		Slope = WowRings(P, T, Rain) * 0.34 * smoothstep(22.0, 7.0, Off);
+	}
+	float Lie = max(Pool, Film * 0.55);
+	S.Normal = normalize(lerp(S.Normal, float3(0, 0, 1), Lie) + float3(Slope, 0.0) * max(Pool, Film));
+	S.Color *= lerp(1.0, 0.42, Pool);
+	S.Rough = lerp(lerp(S.Rough, 0.24, Film), 0.045, Pool);
+	S.Spec = lerp(S.Spec, 0.25, Pool);
+	S.AO = lerp(S.AO, 1.0, Pool);
+}
+
+// A palm's frond in the wind (m/s, Unreal's axes): `Mine` the place in the palm, `At` in the world (cm).
+// It hangs from the crown, over the trunk: the farther out, the more it gives, streaming down the wind.
+float3 WowFrond(float3 Mine, float3 At, float2 Wind, float T)
+{
+	float Hard = min(length(Wind), 24.0);
+	float2 Way = Wind / max(Hard, 0.01);
+	float Out = saturate(length(Mine.xy) / 260.0);
+	float Gust = 0.62 + 0.38 * sin(T * 0.83 + dot(At.xy, Way) * -0.0021) + 0.16 * sin(T * 2.7 + At.x * 0.004);
+	float Beat = sin(T * 9.0 + At.x * 0.021 + At.y * 0.017) * 0.22 + sin(T * 5.3 - At.y * 0.011) * 0.16;
+	float Give = pow(Out, 1.5) * Hard * 2.6;
+	return float3(Way * Give * (Gust + Beat), Give * (Beat * 0.9 - 0.18 * Gust));
+}
+
 // ---- Dressed limestone: level courses in running bond, each block cut from another part of the
 // quarry (its own tone, warmth and grain), sunk joints with a worn edge the sun rakes. `M` is
 // metres across and down the wall, `Block` a block's size. (Ours, not the test bed's: its scan is

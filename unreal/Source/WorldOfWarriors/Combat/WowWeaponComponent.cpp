@@ -632,6 +632,12 @@ void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& E
 	const AWowCharacter* S = Soldier();
 	if (S && S->IsLocallyControlled() && !GetOwner()->HasAuthority())
 	{
+		// (But not whom they struck: that is the server's to say.)
+		if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
+		{
+			const Wow::WeaponData Data = FiredWith(Weapon);
+			Fx->Bodies(S, From, Ends, Bodies, &Data);
+		}
 		return;
 	}
 	for (const FVector& End : Ends)
@@ -668,7 +674,7 @@ void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>
 	}
 	if (UWowFxSubsystem* Fx = World->GetSubsystem<UWowFxSubsystem>())
 	{
-		Fx->Volley(Soldier(), From, Ends, Bodies);
+		Fx->Volley(Soldier(), From, Ends, Bodies, &Data);
 	}
 }
 

@@ -11,12 +11,12 @@ public class WorldOfWarriors : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "NetCore",
-			"AIModule", "NavigationSystem", "GameplayTasks", "HTTP", "Json", "JsonUtilities", "DeveloperSettings", "PhysicsCore", "Niagara",
+			"AIModule", "NavigationSystem", "GameplayTasks", "HTTP", "Json", "JsonUtilities", "DeveloperSettings", "PhysicsCore",
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Slate", "SlateCore",
+			"Slate", "SlateCore", "RenderCore", "RHI",
 		});
 
 		// The engine-neutral rules (Rules/): standard C++, shared with unreal/RulesTests.

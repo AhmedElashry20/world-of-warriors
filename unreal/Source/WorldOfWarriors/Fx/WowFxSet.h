@@ -1,14 +1,13 @@
-// What the game draws its effects with. Every effect is the rules' Wow::Fx numbers fed to a few
-// assets (the parameters each one must take are in unreal/README.md, "Effects"):
-//   Puff     a Niagara system: a burst of soft cards (impacts, dust, the blast's layers, flashes)
-//   Tracer   a Niagara system: a beam from Tail to Head
-//   Hole     a decal material: a bullet hole
-//   Scorch   a decal material: a blast's mark on the ground
-//   Rain     a Niagara system round the camera: falling streaks (Rate, Wind); it simulates in
-//            world space (the component follows the eye each frame) and its streaks collide
-//            with the depth buffer, so none fall under a roof
-//   Weather  a material parameter collection the materials read: Wet, Rain, Dust (0 .. 1), so the
-//            ground darkens and shines in the rain and dries after (README, "Effects")
+// What the game draws its effects with, all of it made by Tools/make_fx.py and Tools/import_fx.py.
+// What each look is told (a card's numbers, a mark's colour) is in Fx/WowFxCards.h and
+// Fx/WowFxSubsystem.h; what it does with them, in Shaders/WowFx.ush. By name:
+//   Looks    Plume, Puff, Wisp (lit smoke), Blast, Flash, Streak, Glow, Bits, Splash: the cards;
+//            Hole, Blood, BloodCloth, Scorch: the marks; Case; Cloud: the smoke grenade's;
+//            Rain; Haboob: the dust wall; View: what a hurt man sees
+//   Shapes   CaseRifle, CasePistol, CaseShotgun, Rain, Ball, Box
+//   Sounds   thunder_1 .. 3 (near to far), sandstorm, drips, rain
+//   Muzzles  where each weapon's barrel ends, in the weapon's own frame (by the hold's name)
+//   Weather  a material parameter collection the cities' materials read: Wet, Rain, Dust (0 .. 1)
 // A missing one draws nothing (the game runs without them).
 #pragma once
 
@@ -20,7 +19,8 @@
 
 class UMaterialInterface;
 class UMaterialParameterCollection;
-class UNiagaraSystem;
+class USoundBase;
+class UStaticMesh;
 
 UCLASS(BlueprintType)
 class WORLDOFWARRIORS_API UWowFxSet : public UPrimaryDataAsset
@@ -29,22 +29,24 @@ class WORLDOFWARRIORS_API UWowFxSet : public UPrimaryDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	UNiagaraSystem* Puff = nullptr;
+	TMap<FName, UMaterialInterface*> Looks;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	UNiagaraSystem* Tracer = nullptr;
+	TMap<FName, UStaticMesh*> Shapes;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	UMaterialInterface* Hole = nullptr;
+	TMap<FName, USoundBase*> Sounds;
 
+	// Centimetres.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	UMaterialInterface* Scorch = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	UNiagaraSystem* Rain = nullptr;
+	TMap<FName, FVector> Muzzles;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	UMaterialParameterCollection* Weather = nullptr;
+
+	UMaterialInterface* Look(FName Name) const { return Looks.FindRef(Name); }
+	UStaticMesh* Shape(FName Name) const { return Shapes.FindRef(Name); }
+	USoundBase* Sound(FName Name) const { return Sounds.FindRef(Name); }
 };
 
 // Which effect set the game draws with (Project Settings > Game > World of Warriors Effects).

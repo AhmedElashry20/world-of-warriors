@@ -1,0 +1,445 @@
+// The effects' looks: smoke, fire, blood, holes, rain, the smoke grenade's cloud, the dust wall and
+// what a hurt man sees. Used by the Custom nodes of the materials that Tools/import_fx.py builds;
+// what each card and mark carries is written by Fx/WowFxCards.cpp and Fx/WowFxSubsystem.cpp.
+//
+// Centimetres and Unreal's own axes, unless a name ends in M (metres).
+#pragma once
+
+#define FX_WRAP View.MaterialTextureBilinearWrapedSampler
+#define FX_CLAMP View.MaterialTextureBilinearClampedSampler
+
+// ---- The light, for what no lamp or shadow map lights (cards of rain, clouds marched by hand)
+
+// What a white wall facing `N` gives back of the sky's light.
+float3 FxSky(float3 N)
+{
+	float4 V = float4(N, 1.0), B = V.xyzz * V.yzzx;
+	float3 A = float3(dot(View.SkyIrradianceEnvironmentMap[0], V), dot(View.SkyIrradianceEnvironmentMap[1], V), dot(View.SkyIrradianceEnvironmentMap[2], V));
+	A += float3(dot(View.SkyIrradianceEnvironmentMap[3], B), dot(View.SkyIrradianceEnvironmentMap[4], B), dot(View.SkyIrradianceEnvironmentMap[5], B));
+	A += View.SkyIrradianceEnvironmentMap[6].xyz * (N.x * N.x - N.y * N.y);
+	return max(A, 0.0) * View.SkyLightColor.rgb;
+}
+
+float3 FxSunWay() { return View.AtmosphereLightDirection[0].xyz; }
+// What a white wall facing the sun gives back of it.
+float3 FxSun() { return View.AtmosphereLightIlluminanceOnGroundPostTransmittance[0].rgb * 0.3183; }
+
+// Light carried through smoke: mostly onward, some back.
+float FxPhase(float C, float G) { return (1.0 - G * G) / pow(max(1.0 + G * G - 2.0 * G * C, 0.001), 1.5); }
+
+float FxHash(float2 P) { return frac(sin(dot(P, float2(12.9898, 78.233))) * 43758.5453); }
+float FxGrain(float2 Pixel) { return frac(52.9829189 * frac(dot(Pixel + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))); }
+
+// A glowing body's colour by its heat: 0 out, 1 a hot yellow, 1.5 near white.
+float3 FxHeat(float H)
+{
+	return float3(H * H * 1.0, pow(max(H, 0.0), 2.75) * 0.44, pow(max(H, 0.0), 5.5) * 0.10);
+}
+
+// ---- Cards (WowFxCards.cpp): the colour comes as a square root, so eight bits hold a dark red.
+
+float3 FxCardColour(float3 C) { return C * C; }
+
+// Smoke and dust: the sheet holds the light from the side and from above as a normal, how light it
+// is (deep folds darker) and how thick.
+float4 FxSmoke(Texture2D Sheet, SamplerState Smp, float2 UvA, float2 UvB, float Blend, float3 Colour, float Alpha, float Bend, out float3 Normal)
+{
+	float4 S = lerp(Sheet.Sample(Smp, UvA), Sheet.Sample(Smp, UvB), Blend);
+	float2 N = (S.rg * 255.0 - 128.0) / 127.0 * Bend;
+	Normal = normalize(float3(N, sqrt(saturate(1.0 - dot(N, N))) + 0.15));
+	return float4(FxCardColour(Colour) * (0.8 + 0.35 * S.b), S.a * Alpha);
+}
+
+// A bullet's flash, its heat drawn in the sheet; `Gain` how bright, `Cool` 0 to 1 as it dies.
+float3 FxFlash(Texture2D Sheet, SamplerState Smp, float2 Uv, float3 Colour, float Alpha, float Gain)
+{
+	float H = Sheet.Sample(Smp, Uv).r * Alpha;
+	return (FxHeat(H * 1.35) + pow(H, 3.0) * 0.12) * FxCardColour(Colour) * Gain;
+}
+
+// A streak of light: `At`.x along it (0 the tail, 1 the head), .y across.
+float3 FxStreak(float2 At, float3 Colour, float Alpha, float Gain)
+{
+	float Y = At.y * 2.0 - 1.0;
+	float Core = exp(-Y * Y * 22.0), Halo = exp(-Y * Y * 4.0) * 0.12 * saturate(1.0 - abs(Y));
+	// (A gain of less than none: lit evenly along, a bolt's piece and not a tracer.)
+	float Along = Gain < 0.0 ? 1.0 : pow(saturate(At.x), 1.6) * smoothstep(1.0, 0.94, At.x);
+	return FxCardColour(Colour) * (Core + Halo) * Along * Alpha * abs(Gain);
+}
+
+// A round glow (an ember, the light round a bolt).
+float3 FxGlow(float2 At, float3 Colour, float Alpha, float Gain)
+{
+	float R = length(At * 2.0 - 1.0);
+	return FxCardColour(Colour) * (exp(-R * R * 9.0) - 0.0001) * saturate(1.0 - R) * Alpha * Gain;
+}
+
+// Blood in the air: a sheet of drops (which are thickest is in it), the thin ones gone first as `Age` runs.
+float FxSpray(Texture2D Sheet, SamplerState Smp, float2 Uv, float Alpha, float Age, out float3 Normal)
+{
+	float T = Sheet.Sample(Smp, Uv).r;
+	const float E = 1.2 / 2048.0;
+	float2 Slope = float2(Sheet.Sample(Smp, Uv + float2(E, 0)).r - T, Sheet.Sample(Smp, Uv - float2(0, E)).r - T);
+	Normal = normalize(float3(-Slope * 5.0, 1.0));
+	// (Torn into nothing and not faded: a ghost of blood in the air looks like paint on glass.)
+	float Line = lerp(0.04, 1.0, pow(Age, 1.5));
+	return smoothstep(Line, Line + 0.10, T) * Alpha;
+}
+
+// ---- Marks on walls, ground and clothes (decals). A mark's numbers come in the decal's colour.
+
+float2 FxCell(float2 Uv, float Cell, float Across)
+{
+	float C = floor(Cell + 0.5);
+	return (clamp(Uv, 0.004, 0.996) + float2(fmod(C, Across), floor(C / Across))) / Across;
+}
+
+// A bullet's hole: `Mark` the wall's own tint and the cell.
+float3 FxHole(Texture2D Tone, Texture2D Shape, float2 Uv, float4 Mark, float Life, out float3 Normal, out float Rough, out float Metal, out float Alpha)
+{
+	float Cell = floor(Mark.a * 16.0 + 0.01);
+	float2 At = FxCell(Uv, Cell, 4.0);
+	float4 T = Tone.Sample(FX_CLAMP, At), S = Shape.Sample(FX_CLAMP, At);
+	float2 N = S.rg * 2.0 - 1.0;
+	Normal = normalize(float3(N.x, -N.y, sqrt(saturate(1.0 - dot(N, N)))));
+	Rough = S.b;
+	Metal = (Cell == 6.0 || Cell == 7.0) ? saturate(T.r * 2.5 - 0.3) * 0.8 : 0.0;
+	Alpha = T.a * Life;
+	return T.rgb * Mark.rgb * lerp(0.35, 1.0, S.a);
+}
+
+// Blood: `Mark`.x the cell, .y how much of it there is yet (a pool spreads, a stain soaks out), .z how
+// dry, .w how plain to see. The sheet says in which order it comes: thickest first.
+float3 FxBlood(Texture2D Sheet, float2 Uv, float4 Mark, float Life, float Cloth, out float3 Normal, out float Rough, out float Alpha)
+{
+	float Cell = floor(Mark.x * 16.0 + 0.01);
+	float2 At = FxCell(Uv, Cell, 4.0);
+	float T = Sheet.Sample(FX_CLAMP, At).r;
+	float Line = 1.0 - saturate(Mark.y);
+	float Dry = saturate(Mark.z);
+	float Over = T - Line;
+	float Soft = lerp(0.035, 0.22, Cloth);
+	float Cover = smoothstep(0.0, Soft, Over) * step(0.004, T);
+	float Deep = saturate(Over * lerp(2.6, 1.3, Cloth) + 0.12);
+	// Thin blood lets the ground through and is redder; deep blood is near black; dry, it browns.
+	float3 Wet = lerp(float3(0.19, 0.0045, 0.0035), float3(0.050, 0.0009, 0.0008), Deep);
+	float3 Old = lerp(float3(0.085, 0.022, 0.014), float3(0.022, 0.0052, 0.0038), Deep);
+	float3 Colour = lerp(Wet, Old, Dry);
+	// Its edge stands up a little, and the skin of a pool is flat: seen in what it mirrors.
+	const float E = 1.0 / 2048.0 * 1.5;
+	float2 Slope = float2(Sheet.Sample(FX_CLAMP, At + float2(E, 0)).r - T, Sheet.Sample(FX_CLAMP, At + float2(0, E)).r - T);
+	float Edge = saturate(1.0 - Over * 7.0);
+	Normal = normalize(float3(-Slope * 9.0 * Edge * (1.0 - 0.75 * Dry) * (1.0 - Cloth), 1.0));
+	Rough = lerp(lerp(0.20, 0.62, Dry), lerp(0.55, 0.88, Dry), Cloth);
+	Alpha = Cover * lerp(0.86 + 0.14 * Deep, 0.55 + 0.4 * Deep, Cloth) * Mark.w * Life;
+	return Colour;
+}
+
+// The mark a blast leaves: soot, thrown earth.
+float3 FxScorch(Texture2D Sheet, float2 Uv, float4 Mark, float Life, out float3 Normal, out float Rough, out float Alpha)
+{
+	float4 S = Sheet.Sample(FX_CLAMP, clamp(Uv, 0.002, 0.998));
+	float2 N = S.gb * 2.0 - 1.0;
+	Normal = normalize(float3(N.x, -N.y, sqrt(saturate(1.0 - dot(N, N)))));
+	Rough = 0.94;
+	Alpha = S.a * Mark.a * Life;
+	return S.r * 0.4 * Mark.rgb;
+}
+
+// ---- Rain: one mesh of thin cards, each with its own place (0 to 1) in a box that wraps round the eye.
+
+// Where a corner of a streak stands. `Fallen` how far the whole box has fallen (cm, wrapped), `Fall`
+// its velocity (cm/s). `Roof`: the height over which each square of ground lies open to the sky.
+float3 FxRain(float3 Place, float Order, float2 Corner, float3 Eye, float3 Fallen, float3 Fall, float Amount, Texture2D Roof, float RoofCells, float RoofCell,
+	out float Shown)
+{
+	// Two of three near the eye; the rest wide about it, larger, as the sheets seen farther off.
+	float Far = step(0.66, frac(Order * 97.0));
+	float3 Box = lerp(float3(2400, 2400, 1600), float3(8800, 8800, 3200), Far);
+	float3 P = Place * Box + Fallen;
+	float3 Low = Eye - Box * float3(0.5, 0.5, 0.42);
+	P = Low + frac((P - Low) / Box) * Box;
+	float Away = length(P - Eye);
+	float3 Along = normalize(Fall);
+	float Long = lerp(55.0, 150.0, Far) * (0.7 + 0.6 * frac(Order * 31.7));
+	// A drop's streak is a millimetre or two wide: never thinner than most of a pixel, but fainter for it.
+	float Pixel = Away * View.ViewSizeAndInvSize.w * 2.0 * View.ClipToView[1][1] * -1.0;
+	Pixel = abs(Pixel);
+	float Thick = lerp(0.18, 0.5, Far);
+	float Wide = max(Thick, Pixel * 0.9);
+	float3 Side = normalize(cross(Along, P - Eye));
+	float3 At = P + Along * (Corner.y - 0.5) * Long + Side * (Corner.x - 0.5) * Wide * 2.0;
+	// Under a roof none falls; the last of it stops at the roof.
+	int2 Cell = int2(floor(P.xy / RoofCell));
+	int N = int(RoofCells);
+	int2 In = ((Cell % N) + N) % N;
+	float Open = Roof.Load(int3(In, 0)).r;
+	Shown = (Order < Amount ? 1.0 : 0.0) * step(Open, P.z - Long * 0.5) * saturate((Away - 40.0) / 120.0) * min(1.0, Thick / Wide + 0.12);
+	Shown *= 1.0 - smoothstep(0.38, 0.5, max(abs(P.x - Eye.x) / Box.x, abs(P.y - Eye.y) / Box.y));
+	return Shown > 0.0 ? At : float3(Eye.x, Eye.y, Eye.z - 100000.0);
+}
+
+float4 FxRainLook(float2 Corner, float Shown, float3 WorldP, float3 Eye)
+{
+	// A drop is a lens: it shows the sky from over your head, and the sun's rim when he is behind it.
+	float3 Ray = normalize(WorldP - Eye);
+	float Behind = pow(saturate(dot(Ray, FxSunWay())), 6.0);
+	float3 C = FxSky(float3(0, 0, 1)) * 0.95 + FxSun() * (0.05 + 0.5 * Behind);
+	float Across = 1.0 - abs(Corner.x * 2.0 - 1.0);
+	float Along = smoothstep(0.0, 0.25, Corner.y) * smoothstep(1.0, 0.6, Corner.y);
+	return float4(C, Across * Along * Shown * 0.42);
+}
+
+// A drop breaking on the ground: a crown of droplets thrown up and out, `Age` 0 to 1.
+float4 FxSplash(float2 Uv, float Seed, float Age, float Alpha)
+{
+	float2 P = float2(Uv.x * 2.0 - 1.0, 1.0 - Uv.y);
+	float A = 0.0;
+	for (int I = 0; I < 7; ++I)
+	{
+		float Out = (FxHash(float2(I, Seed)) * 2.0 - 1.0), Up = 0.55 + 0.4 * FxHash(float2(Seed, I + 7.3));
+		float2 At = float2(Out * Age * 0.85, Up * (Age * 3.4 - Age * Age * 3.4) * (1.0 - 0.5 * abs(Out)) * 0.95);
+		float R = 0.03 + 0.035 * FxHash(float2(I * 3.1, Seed + 1.7));
+		A = max(A, smoothstep(R, R * 0.4, length((P - At) * float2(1.0, 1.0))));
+	}
+	float Ring = smoothstep(0.05, 0.0, abs(length(P * float2(1.0, 5.0)) - Age * 0.8)) * 0.6;
+	A = max(A, Ring * step(0.0, P.y));
+	return float4(FxSky(float3(0, 0, 1)) * 0.8 + FxSun() * 0.05, A * Alpha * (1.0 - Age * 0.5));
+}
+
+// ---- A smoke grenade's cloud, marched through. `Ball`: its middle and its radius (the rules' own: what
+// is behind that sphere no one sees, player or bot), `Thin` 1 while it stands, 0 when it is gone.
+
+float FxCloudAt(Texture3D Noise, float3 P, float4 Ball, float3 Drift, float Seed)
+{
+	float3 Q = (P - Ball.xyz) / Ball.w;
+	float R = length(Q * float3(1.0, 1.0, Q.z > 0.0 ? 1.0 : 0.8));
+	float3 At = (P - Drift) / 640.0 + Seed;
+	float Big = Noise.SampleLevel(FX_WRAP, At, 0).r;
+	// Solid to nine tenths of the rules' radius; the billows stand out of it.
+	float Rim = 0.92 + 0.42 * Big;
+	float D = saturate((Rim - R) / 0.22);
+	if (D <= 0.0)
+	{
+		return 0.0;
+	}
+	float Fine = Noise.SampleLevel(FX_WRAP, At * 3.1 + float3(0, 0, 0.35), 0).g;
+	float Loose = saturate((R - 0.8) / 0.3);
+	return saturate(D - Loose * (1.0 - Fine) * 0.75);
+}
+
+float4 FxCloud(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ball, float3 Drift, float Seed, float Thin, float3 Tint, float2 Pixel)
+{
+	float3 Ray = normalize(To - Eye);
+	float Far = Depth / max(dot(Ray, Fore), 0.001);
+	float3 O = Eye - Ball.xyz;
+	float B = dot(O, Ray), Outer = Ball.w * 1.4;
+	float Disc = B * B - dot(O, O) + Outer * Outer;
+	if (Disc <= 0.0)
+	{
+		return 0.0;
+	}
+	float S = sqrt(Disc), T0 = max(-B - S, 0.0), T1 = min(-B + S, Far);
+	if (T1 <= T0)
+	{
+		return 0.0;
+	}
+	const int Steps = 26;
+	float Dt = (T1 - T0) / Steps, T = T0 + Dt * FxGrain(Pixel);
+	float3 SunWay = FxSunWay(), Sun = FxSun(), Up = FxSky(float3(0, 0, 1)), Down = FxSky(float3(0, 0, -1));
+	float C = dot(Ray, SunWay);
+	float Ph = 0.55 * FxPhase(C, 0.55) + 0.75 * FxPhase(C, -0.15);
+	const float Thick = 0.022;  // (a centimetre: a hand's breadth inside, nothing is seen through it)
+	float3 Sum = 0.0;
+	float Left = 1.0;
+	for (int I = 0; I < Steps && Left > 0.01; ++I, T += Dt)
+	{
+		float3 P = Eye + Ray * T;
+		float D = FxCloudAt(Noise, P, Ball, Drift, Seed) * Thin;
+		if (D <= 0.001)
+		{
+			continue;
+		}
+		float Shade = FxCloudAt(Noise, P + SunWay * 45.0, Ball, Drift, Seed) * 60.0 + FxCloudAt(Noise, P + SunWay * 130.0, Ball, Drift, Seed) * 110.0;
+		float Through = exp(-Shade * Thick * 0.75 * Thin);
+		float High = saturate((P.z - Ball.z) / Ball.w * 0.5 + 0.5);
+		float3 Light = Sun * (Through * Ph + 0.16 * exp(-Shade * Thick * 0.12)) * 0.9 + lerp(Down, Up, High) * lerp(0.55, 1.05, High);
+		float Step = exp(-D * Thick * Dt);
+		Sum += Left * (1.0 - Step) * Light * Tint;
+		Left *= Step;
+	}
+	return float4(Sum / max(1.0 - Left, 0.001), 1.0 - Left);
+}
+
+// ---- The dust wall (the haboob) and the storm behind it. The front runs along the wind over the flat
+// land: `Front` how far (metres) it still is from the map's middle, less than none when it has passed.
+
+static const float FxWallHigh = 350.0;
+
+// How deep in the dust a place is (metres behind its face, less than none before it), and how thick there.
+float FxWallDepth(Texture3D Noise, float3 Pm, float2 Way, float Front, float3 Roll, bool bFine)
+{
+	float2 Side = float2(-Way.y, Way.x);
+	float3 Q = float3(dot(Pm.xy, Way) + Front, dot(Pm.xy, Side), Pm.z);  // (x: ahead of the front)
+	float High = Q.z / FxWallHigh;
+	float3 At = float3(Q.x * 0.6, Q.y, Q.z * 0.9);
+	// Great lobes, heaps on them, and curls on those; they roll up the face and over.
+	float Big = Noise.SampleLevel(FX_WRAP, At / 900.0 + Roll * 0.25, 0).r;
+	float Mid = Noise.SampleLevel(FX_WRAP, At / 330.0 + Roll * 0.7, 0).r;
+	float D = -Q.x + (Big - 0.42) * 260.0 + (Mid - 0.4) * 110.0 - 90.0 * High * High + 18.0 * (1.0 - High);
+	float Top = (0.72 + (Big - 0.42) * 0.9 + (Mid - 0.4) * 0.4 - High) * FxWallHigh;
+	D = min(D, Top);
+	if (bFine && D > -40.0)
+	{
+		D += (Noise.SampleLevel(FX_WRAP, At / 120.0 + Roll * 1.7, 0).g - 0.4) * 46.0 + (Noise.SampleLevel(FX_WRAP, At / 46.0 + Roll * 3.1, 0).b - 0.4) * 16.0;
+	}
+	return D;
+}
+
+float4 FxHaboob(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float2 Way, float Front, float3 Roll, float Amount, float2 Pixel)
+{
+	float3 Ray = normalize(To - Eye);
+	float Far = min(Depth / max(dot(Ray, Fore), 0.001) * 0.01, 9000.0);
+	float3 E = Eye * 0.01;
+	// The stretch of the ray that can hold dust: under the top, behind the farthest lobe.
+	float T0 = 0.0, T1 = Far;
+	if (Ray.z > 0.0001) { T1 = min(T1, (FxWallHigh * 1.15 - E.z) / Ray.z); }
+	else if (Ray.z < -0.0001) { T1 = min(T1, max(0.0, (E.z + 30.0) / -Ray.z)); }
+	float Ahead = dot(E.xy, Way) + Front - 210.0, Speed = dot(Ray.xy, Way);
+	if (Ahead > 0.0)
+	{
+		if (Speed >= -0.0001) { return 0.0; }
+		T0 = Ahead / -Speed;
+	}
+	if (T1 <= T0) { return 0.0; }
+	const int Steps = 44;
+	float T = T0 + FxGrain(Pixel) * 9.0;
+	float3 SunWay = FxSunWay(), Sun = FxSun(), Up = FxSky(float3(0, 0, 1));
+	float C = dot(Ray, SunWay);
+	float Ph = 0.4 * FxPhase(C, 0.6) + 0.8;
+	float3 Sum = 0.0;
+	float Left = 1.0, Seen = -1.0;
+	for (int I = 0; I < Steps && T < T1 && Left > 0.015; ++I)
+	{
+		float3 P = E + Ray * T;
+		float D = FxWallDepth(Noise, P, Way, Front, Roll, true);
+		if (D <= 0.0)
+		{
+			T += max(5.0 + T * 0.004, -D * 0.62);
+			continue;
+		}
+		if (Seen < 0.0) { Seen = T; }
+		float Dt = min(6.0 + D * 0.35 + T * 0.002, 60.0);
+		float Dens = saturate(D / 28.0) / 26.0 * Amount;
+		// Sun on the heaps: how deep a place lies toward it.
+		float Shade = max(FxWallDepth(Noise, P + SunWay * 26.0, Way, Front, Roll, true), 0.0) * 0.55 + max(FxWallDepth(Noise, P + SunWay * 95.0, Way, Front, Roll, false), 0.0) * 0.4;
+		float Lit = exp(-Shade / 24.0) + 0.22 * exp(-Shade / 110.0);
+		float High = saturate(P.z / FxWallHigh);
+		float3 Dust = lerp(float3(0.42, 0.235, 0.125), float3(0.66, 0.45, 0.27), High);
+		// (Deep in it the light comes from everywhere: passed from grain to grain, and warmed.)
+		float Deep = saturate(D / 140.0);
+		float3 Light = Sun * (Lit * Ph + 0.10 * Deep) + Up * lerp(0.42, 0.95, High) * lerp(1.0, 0.85, saturate(D / 60.0)) + Up * 0.34 * Deep;
+		float Step = exp(-Dens * Dt);
+		Sum += Left * (1.0 - Step) * Light * Dust;
+		Left *= Step;
+		T += Dt;
+	}
+	float A = 1.0 - Left;
+	float3 Colour = Sum / max(A, 0.001);
+	// Far off, the air's own haze lies before it.
+	float Haze = 1.0 - exp(-max(Seen, 0.0) / 2600.0);
+	float3 Air = FxSky(normalize(float3(Ray.xy, 0.12))) * 0.8 + FxSun() * 0.10;
+	return float4(lerp(Colour, Air, Haze), A);
+}
+
+// ---- What a hurt man sees, over the picture as shown (after the eye's own exposure and curve).
+
+// `Hurt` blood at the view's left, right, top, bottom (0 to 1); `State`: grey, blur, the heart's beat at
+// the rim, dark; `Lens`: rain on the glass, its clock, and whether blood is shown red (wow.Blood).
+// (Its picture comes from the post-process input, which the material holds.)
+#if MATERIALDOMAIN_POSTPROCESS
+float3 FxSeen(float2 Uv) { return SceneTextureLookup(ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14), 14, false).rgb; }
+
+// Uneven, smooth, drifting: 0 to 1.
+float FxWaver(float2 P)
+{
+	float2 I = floor(P), F = frac(P);
+	F = F * F * (3.0 - 2.0 * F);
+	return lerp(lerp(FxHash(I), FxHash(I + float2(1, 0)), F.x), lerp(FxHash(I + float2(0, 1)), FxHash(I + float2(1, 1)), F.x), F.y);
+}
+
+// (`Far`: how far off what stands here is, cm.)
+float3 FxView(float2 Uv, Texture2D Drops, float Far, float4 Hurt, float4 State, float4 Lens)
+{
+	float2 P = Uv * 2.0 - 1.0;
+	float Wide = View.ViewSizeAndInvSize.x * View.ViewSizeAndInvSize.w;
+	float Rim = saturate(length(P * float2(0.86, 0.94)) - 0.42);
+	// Rain on the glass: a few drops that bend what is behind them, running down.
+	float2 Shift = 0.0;
+	if (Lens.x > 0.001)
+	{
+		for (int L = 0; L < 2; ++L)
+		{
+			float2 Q = Uv * float2(Wide, 1.0) * (L == 0 ? 5.0 : 9.0) + L * 3.7;
+			float Col = floor(Q.x), Hc = FxHash(float2(Col, L));
+			Q.y -= Lens.y * (0.03 + 0.12 * Hc) + Hc * 9.0;
+			float2 Id = floor(Q), In = frac(Q) - 0.5;
+			float H = FxHash(Id + 13.1 * L), When = frac(H * 7.0 + Lens.y * 0.13);
+			float2 Mid = (float2(FxHash(Id + 2.3), FxHash(Id + 5.9)) - 0.5) * 0.6;
+			float R = (0.05 + 0.09 * frac(H * 31.0)) * smoothstep(0.0, 0.1, When) * smoothstep(1.0, 0.6, When);
+			float2 V = (In - Mid) * float2(1.0, 0.8);
+			float Off = length(V);
+			if (H < Lens.x * 0.3 && Off < R)
+			{
+				Shift += -V / max(R, 0.001) * (1.0 - Off / R) * 0.03;
+			}
+		}
+	}
+	// Hot ground at noon: what lies far off, near the horizon, swims in the rising air.
+	if (Lens.w > 0.01)
+	{
+		float3 Ray = normalize(View.ViewForward + View.ViewRight * P.x * View.ClipToView[0][0] - View.ViewUp * P.y * View.ClipToView[1][1]);
+		float Here = Lens.w * smoothstep(3000.0, 14000.0, Far) * smoothstep(0.075, 0.0, abs(Ray.z + 0.012));
+		if (Here > 0.01)
+		{
+			// (In the lens' own measure: through a scope it is seen as much larger as all else.)
+			float2 Q = Uv * float2(Wide, 1.0) * View.ClipToView[1][1] * float2(210.0, 330.0) + float2(0.0, Lens.y * 7.0);
+			float2 Sway = float2(FxWaver(Q) + 0.5 * FxWaver(Q * 2.3 + 7.1), FxWaver(Q + 31.7) + 0.5 * FxWaver(Q * 2.3 + 19.3)) - 0.75;
+			Shift += Sway * float2(1.0 / Wide, 0.8) * Here * 0.0024 / max(View.ClipToView[1][1], 0.05) * 0.5;
+		}
+	}
+	float2 At = Uv + Shift;
+	float Beat = State.z * smoothstep(0.35, 0.95, Rim * 1.5);
+	float Blur = State.y * (0.35 + Rim * 1.4) + Beat * 0.35;
+	float3 C = FxSeen(At);
+	if (Blur > 0.01)
+	{
+		float3 Sum = C;
+		for (int I = 0; I < 12; ++I)
+		{
+			float A = 2.399963 * I + 0.7, Off = sqrt((I + 0.5) / 12.0) * Blur * 0.014;
+			Sum += FxSeen(At + float2(cos(A) / Wide, sin(A)) * Off);
+		}
+		C = Sum / 13.0;
+	}
+	float Luma = dot(C, float3(0.3, 0.59, 0.11));
+	C = lerp(C, Luma * float3(1.0, 0.985, 0.96), saturate(State.x));
+	// Blood from the side it came: a dark wash at the rim, drops before it.
+	float4 Side = pow(float4(saturate(-P.x - 0.05), saturate(P.x - 0.05), saturate(-P.y - 0.05), saturate(P.y - 0.05)), 1.2);
+	float Here = saturate(dot(Side, Hurt) * 1.25);
+	if (Here > 0.001)
+	{
+		float3 Sheet = Drops.SampleLevel(FX_CLAMP, Uv, 0).rgb;
+		float Wash = Sheet.g * smoothstep(0.05, 0.85, Here);
+		float Drop = smoothstep(0.10, 0.75, Sheet.r) * smoothstep(1.0 - Here * 1.25, 1.10 - Here * 1.25, 1.0 - Sheet.b);
+		float3 Red = lerp(float3(0.05, 0.05, 0.05), float3(0.20, 0.006, 0.005), Lens.z);
+		float3 Through = lerp(float3(0.42, 0.42, 0.42), float3(0.54, 0.17, 0.145), Lens.z);
+		C = lerp(C, C * Through + Red * 0.05, Wash * 0.85);
+		C = lerp(C, Red * (0.55 + 0.35 * Sheet.r) + C * Through * 0.18, Drop * 0.75 * Lens.z);
+	}
+	// The heart's beat: the rim closes in, dark and red.
+	C *= 1.0 - Beat * lerp(float3(0.6, 0.6, 0.6), float3(0.45, 0.72, 0.72), Lens.z);
+	C *= 1.0 - saturate(State.w) * (0.72 + 0.28 * smoothstep(0.1, 0.8, Rim + State.w * 0.5));
+	return C;
+}
+#endif
