@@ -40,8 +40,8 @@ A PIECE
   Weathering comes by itself: baked occlusion (build.py) becomes dust and soot, edges lose their paint.
 
 A COURSE  runs round the house, mitred at its corners: kit.course("cornice", [(out, up), ...], STONE,
-  every=0.45, piece="modillion"). The profile's points go from its lower inner end out and up and back in to the
-  wall; `piece` (role "loose") is set along it. `cap=True`: a coping, its profile measured from the parapet's
+  every=0.44, piece=[("modillions", 5), ("modillion", 1)]). The profile's points go from its lower inner end out and up and back in to the
+  wall; `piece`s (role "loose") are set along it `every` metres: the one that is five in a row, then single ones. `cap=True`: a coping, its profile measured from the parapet's
   outer face at the parapet's top, right over to its inner face (-0.25).
 
 A CHARACTER  is one kind of house: kit.character("khedivial", weight=3, when=lambda b: b.levels >= 3, ...)
@@ -117,7 +117,7 @@ class Style:
             return make
         return keep
 
-    def course(self, name, profile, s, every=0.0, piece=None, out=0.0, down=0.0, cap=False, inset=0.0):
+    def course(self, name, profile, s, every=0.0, piece=(), out=0.0, down=0.0, cap=False, inset=0.0):
         self.courses[name] = types.SimpleNamespace(name=name, profile=profile, s=s, every=every, piece=piece, out=out, down=down, cap=cap, inset=inset)
 
     def character(self, name, **values):

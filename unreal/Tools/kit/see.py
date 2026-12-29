@@ -28,7 +28,7 @@ def draw(where, scene, out, size, eye, to, fov=45, sun=(0.42, 0.62, 0.66)):
     subprocess.check_call([store.tool(), "draw", where + ".bin", where + ".txt", where + ".scene", out, str(size[0]), str(size[1])] + [str(k) for k in tuple(eye) + tuple(to) + (fov,) + tuple(sun)])
 
 
-WALL_TINT, PAINT_TINT, TRIM_TINT = (0.62, 0.50, 0.36), (0.10, 0.17, 0.13), (0.66, 0.56, 0.42)
+WALL_TINT, PAINT_TINT, TRIM_TINT = (0.30, 0.216, 0.128), (0.10, 0.17, 0.13), (0.45, 0.37, 0.26)
 
 
 def wall_round(p, w, h):

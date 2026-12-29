@@ -387,7 +387,7 @@ class Layer:
         r.taken.append((t - x1 * sx, t - x0 * sx, y + y0 * sy, y + y1 * sy, False))
         if p.cut and p.role not in ("hole", "real_door"):
             half = p.w * sx * 0.5
-            self.out.cuts.append((r.a[0], r.a[1], r.d[0], r.d[1], t - half, t + half, y, y + p.h * sy))
+            self.out.cuts.append((r.a[0], r.a[1], r.d[0], r.d[1], r.edge, t - half, t + half, y, y + p.h * sy))
         if p.cut:
             r.taken.append((t - p.w * sx * 0.5, t + p.w * sx * 0.5, y, y + p.h * sy, True))
 
@@ -478,14 +478,18 @@ class Layer:
         ox, oz = (key[0] + 0.5) * CELL, (key[1] + 0.5) * CELL
         strip(m, [(p[0] - ox, y, p[1] - oz) for p in pts], c.profile, c.s, colour, closed, turns)
         if c.piece:
-            p = self.style.pieces[c.piece]
             for r, a, e in path:
-                q = max(1, int(round((e - a) / c.every)))
-                if e - a < c.every * 0.6:
+                left = int(round((e - a) / c.every))
+                if left < 1:
                     continue
-                for k in range(q):
-                    t = a + (e - a) * (k + 0.5) / q
-                    self.add(b, r, p.key(next(iter(p.states)), s.rng.randrange(p.variants), False), t, y + c.down, c.out, 1.0, s.rng.uniform(0.985, 1.015) if c.cap else 1.0, s.rng.random(), s)
+                step = (e - a) / left
+                t = a
+                for name, many in c.piece:        # (as many of the long ones as go in, then single ones)
+                    p = self.style.pieces[name]
+                    while left >= many:
+                        self.add(b, r, p.key("", s.rng.randrange(p.variants), False), t + step * many * 0.5, y + c.down, c.out, step / c.every if many > 1 else 1.0, 1.0, s.rng.random(), s)
+                        t += step * many
+                        left -= many
 
     def beyond(self, b, i, way):
         """The direction of the edge before or after edge i when the corner between them is an outer one; else None."""
@@ -511,7 +515,7 @@ class Layer:
                 continue
             y1 = b.top if y1 is None else y1
             for r in s.runs:
-                self.out.bands.append((r.a[0], r.a[1], r.d[0], r.d[1], r.t0, r.t1, y0 - (0.5 if a0 == 0 else 0.0), y1, float(self.bases[what])))
+                self.out.bands.append((r.a[0], r.a[1], r.d[0], r.d[1], r.edge, r.t0, r.t1, y0 - (0.5 if a0 == 0 else 0.0), y1, float(self.bases[what])))
             if s.ch.frame and what == "brick":
                 self.frame(s, y0, y1)
 
@@ -634,15 +638,15 @@ class Layer:
             after = self.beyond(b, r.i, 1)
             if after is None or abs(r.d[0] * after[0] + r.d[1] * after[2]) > 0.35:
                 continue
-            top = b.height - 0.62
-            rows = int((top - 0.72) / 0.35)
+            # Standing pillars of ten courses, one over another from the plinth to the cornice.
+            foot, top = max(0.72, r.near[-1], q.near[0]), b.height - 0.64
+            tall = p.box[4]
+            rows = int(round((top - foot) / tall))
             for k in range(rows):
-                y = 0.72 + k * 0.35
-                if min(r.near[-1], q.near[0]) > y or max(r.near[-1], q.near[0]) > y:
-                    continue
-                # (On the first wall the corner is at the piece's x = 0 going against the edge: its own way round.)
-                self.add(b, r, p.key("", k % 2, False), r.edge, y, 0.0, 1.0, 1.0, s.rng.random(), s)
-                self.add(b, q, p.key("", 1 - k % 2, False), 0.0, y, 0.0, -1.0, 1.0, s.rng.random(), s)
+                y, sy = foot + (top - foot) * k / rows, (top - foot) / rows / tall
+                # (On the first wall the corner is at the piece's x = 0; on the second it is seen in a mirror.)
+                self.add(b, r, p.key("", 0, False), r.edge, y, 0.0, 1.0, sy, s.rng.random(), s)
+                self.add(b, q, p.key("", 1, False), 0.0, y, 0.0, -1.0, sy, s.rng.random(), s)
 
     def slits(self, b, rng):
         """The narrow gap between two houses, closed a hand's depth behind their fronts."""
@@ -830,7 +834,7 @@ def scene(style, saved, seed, city):
         m = mesh.Mesh(1)
         cut_walls(m, b, [k for k in out.cuts if any(abs(k[0] - p[0]) < 1e-6 and abs(k[1] - p[1]) < 1e-6 for p in b.poly)])
         m.wind()
-        extra.append((m, tuple((k / 1.055 + 0.052) ** 2.4 * q for k, q in zip(b.tint, (0.62, 0.50, 0.36)))))
+        extra.append((m, tuple((k / 1.055 + 0.052) ** 2.4 * q for k, q in zip(b.tint, see.WALL_TINT))))
     ground = mesh.Mesh(2)
     ground.face([(-900, -0.02, -900), (900, -0.02, -900), (900, -0.02, 900), (-900, -0.02, 900)], mesh.CONCRETE, n=(0, 1, 0))
     extra.append((ground, (0.5, 0.5, 0.5)))
@@ -850,7 +854,7 @@ def scene(style, saved, seed, city):
             t.c[k], t.c[k + 1], t.c[k + 2] = int(255 * p.uv2[k // 2 + 1] * 0.8), int(255 * p.uv2[k // 2]), 128
         q.parts["solid"] = t
         q.wind()
-        extra.append((q, (0.62, 0.50, 0.36)))
+        extra.append((q, see.WALL_TINT))
     keys = sorted({k[0] for k in out.places})
     where2 = os.path.join(saved, style_name + "_scene")
     build.gather(where, index, keys, [("x%d" % i, m) for i, (m, _) in enumerate(extra)], where2)
@@ -858,7 +862,7 @@ def scene(style, saved, seed, city):
     s = []
     for (key, _, _), f in out.places.items():
         for i in range(0, len(f), 22):
-            s.append((number[key], f[i:i + 12], tuple((k / 1.055 + 0.052) ** 2.4 * q for k, q in zip(f[i + 12:i + 15], (0.62, 0.50, 0.36))), f[i + 16:i + 19], f[i + 19:i + 22]))
+            s.append((number[key], f[i:i + 12], tuple((k / 1.055 + 0.052) ** 2.4 * q for k, q in zip(f[i + 12:i + 15], see.WALL_TINT)), f[i + 16:i + 19], f[i + 19:i + 22]))
     for i, (_, colour) in enumerate(extra):
         s.append((len(keys) + i, (1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0), colour, (0.2, 0.2, 0.2), see.TRIM_TINT))
     print("%d pieces placed, characters %s" % (sum(out.count.values()), out.characters))
@@ -875,7 +879,7 @@ def cut_walls(m, b, cuts):
             continue
         d, out = ((q[0] - a[0]) / e, (q[1] - a[1]) / e), None
         out = (d[1], -d[0])
-        mine = [k[4:8] for k in cuts if abs(k[0] - a[0]) < 1e-6 and abs(k[1] - a[1]) < 1e-6 and abs(k[2] - d[0]) < 1e-6 and abs(k[3] - d[1]) < 1e-6]
+        mine = [k[5:9] for k in cuts if abs(k[0] - a[0]) < 1e-6 and abs(k[1] - a[1]) < 1e-6 and abs(k[2] - d[0]) < 1e-6 and abs(k[3] - d[1]) < 1e-6]
         mine += [(o["t"] - o["w"] / 2, o["t"] + o["w"] / 2, o["y"], o["y"] + o["h"]) for o in b.openings if o["edge"] == i and o.get("hole")]
         rects = [(0.0, e, 0.0, b.top)]
         for u0, u1, y0, y1 in mine:

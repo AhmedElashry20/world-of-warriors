@@ -883,19 +883,31 @@ def portal(m, p):
 
 # ---- what is set along courses and hung on walls
 
-@kit.piece("modillion", role="loose", cut=False)
+def row(name, step, many=5, **more):
+    """A thing set along a course, and `many` of it in a row `step` apart: one instance where there would be five."""
+    def keep(make):
+        kit.piece(name, role="loose", cut=False, **more)(make)
+
+        def rowed(m, p):
+            for k in range(many):
+                with m.at((k - (many - 1) / 2.0) * step):
+                    make(m, p)
+        kit.piece(name + "s", role="loose", cut=False, **more)(rowed)
+        return make
+    return keep
+
+
+@row("modillion", 0.44)
 def modillion(m, p):
     m.bracket(0.46, 0.24, 0.15, STONE)
 
 
-@kit.piece("dentils", role="loose", cut=False)
-def dentils(m, p):
-    for k in range(5):
-        x = -0.32 + 0.16 * k
-        m.box(x - 0.045, -0.085, 0, x + 0.045, 0, 0.075, STONE, bevel=0.005, skip="zY")
+@row("dentil", 0.16)
+def dentil(m, p):
+    m.box(-0.045, -0.085, 0, 0.045, 0, 0.075, STONE, bevel=0.005, skip="zY")
 
 
-@kit.piece("rafter", role="loose", cut=False)
+@row("rafter", 0.42)
 def rafter(m, p):
     """A roof beam's end under a wooden eave."""
     pts = [(0, 0), (0.62, 0), (0.62, -0.045), (0.58, -0.09), (0.5, -0.105), (0.46, -0.14), (0, -0.14)]
@@ -903,24 +915,25 @@ def rafter(m, p):
         m.plate(pts[::-1], -0.045, 0.045, WOOD, bevel=0.006)
 
 
-@kit.piece("merlon", role="loose", cut=False)
+@row("merlon", 0.62)
 def merlon(m, p):
     """A stepped merlon, on the coping of a stone house or a mosque."""
     pts = [(-0.27, 0), (0.27, 0), (0.27, 0.16), (0.19, 0.16), (0.19, 0.31), (0.11, 0.31), (0.11, 0.46), (0.045, 0.46), (0.045, 0.60), (-0.045, 0.60), (-0.045, 0.46), (-0.11, 0.46), (-0.11, 0.31), (-0.19, 0.31), (-0.19, 0.16), (-0.27, 0.16)]
     m.plate(pts, -0.22, -0.03, STONE, bevel=0.014)
 
 
-@kit.piece("leaf_merlon", role="loose", cut=False)
+@row("leaf_merlon", 0.56)
 def leaf_merlon(m, p):
     """The fleur-de-lis merlon of the Mamluk mosques."""
     half = [(0.17, 0.0), (0.15, 0.10), (0.09, 0.20), (0.115, 0.26), (0.20, 0.30), (0.235, 0.38), (0.215, 0.45), (0.165, 0.46), (0.15, 0.42), (0.10, 0.43), (0.11, 0.52), (0.085, 0.62), (0.04, 0.72), (0.0, 0.80)]
     m.plate(clean(half + [(-x, y) for x, y in half[-2::-1]]), -0.21, -0.04, STONE, bevel=0.014)
 
 
-@kit.piece("quoin", role="loose", cut=False, variants=2)
+@kit.piece("quoin", role="loose", cut=False, variants=2, settle=0)
 def quoin(m, p):
-    """A corner stone, from the corner along the wall; the next course's is short where this one is long."""
-    m.box(-0.022, 0.004, -0.02, 0.52 if p.variant == 0 else 0.30, 0.346, 0.024, STONE, bevel=0.012, grain="x", skip="z")
+    """Ten courses of corner stones, from the corner along the wall; the other wall's are short where these are long."""
+    for k in range(10):
+        m.box(-0.022, 0.35 * k + 0.004, -0.02, (0.52 if (k + p.variant) % 2 == 0 else 0.30) + p.rng.uniform(-0.02, 0.02), 0.35 * k + 0.346, 0.024 + p.rng.uniform(-0.003, 0.003), STONE, bevel=0.012, grain="x", skip="z")
 
 
 @kit.piece("ac", role="loose", cut=False, variants=2)
@@ -1002,14 +1015,14 @@ kit.course("string", [(0.0, -0.09), (0.02, -0.09), (0.028, -0.06), (0.055, -0.03
 kit.course("belt", [(0.0, -0.20), (0.03, -0.20), (0.03, -0.055), (0.05, -0.04), (0.08, -0.015), (0.11, -0.005), (0.11, 0.035), (0.095, 0.05), (0.0, 0.075)], STONE)
 kit.course("lip", [(0.0, -0.05), (0.045, -0.05), (0.05, -0.044), (0.05, 0.04), (0.042, 0.05), (0.0, 0.055)], PLASTER)
 kit.course("cornice", [(0.0, -0.62), (0.025, -0.62), (0.025, -0.40), (0.045, -0.385), (0.05, -0.345), (0.07, -0.33), (0.07, -0.22), (0.10, -0.205), (0.52, -0.20), (0.525, -0.19), (0.525, -0.11), (0.545, -0.10), (0.575, -0.075),
-                       (0.61, -0.035), (0.645, -0.02), (0.65, -0.01), (0.65, 0.02), (0.63, 0.03), (0.0, 0.075)], STONE, every=0.44, piece="modillion", out=0.045, down=-0.205)
+                       (0.61, -0.035), (0.645, -0.02), (0.65, -0.01), (0.65, 0.02), (0.63, 0.03), (0.0, 0.075)], STONE, every=0.44, piece=[("modillions", 5), ("modillion", 1)], out=0.045, down=-0.205)
 kit.course("cornice_small", [(0.0, -0.38), (0.02, -0.38), (0.02, -0.24), (0.04, -0.225), (0.045, -0.13), (0.13, -0.12), (0.135, -0.05), (0.16, -0.035), (0.20, -0.01), (0.235, 0.0), (0.24, 0.035), (0.225, 0.045), (0.0, 0.08)], STONE,
-           every=0.8, piece="dentils", out=0.044, down=-0.135)
-kit.course("eave", [(0.0, -0.16), (0.02, -0.16), (0.02, 0.0), (0.70, -0.025), (0.705, -0.02), (0.705, 0.035), (0.69, 0.045), (0.0, 0.11)], WOOD, every=0.42, piece="rafter", out=0.02, down=-0.002)
+           every=0.16, piece=[("dentils", 5), ("dentil", 1)], out=0.044, down=-0.135)
+kit.course("eave", [(0.0, -0.16), (0.02, -0.16), (0.02, 0.0), (0.70, -0.025), (0.705, -0.02), (0.705, 0.035), (0.69, 0.045), (0.0, 0.11)], WOOD, every=0.42, piece=[("rafters", 5), ("rafter", 1)], out=0.02, down=-0.002)
 kit.course("coping", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0), (0.06, 0.035), (0.045, 0.05), (-0.29, 0.065), (-0.31, 0.05), (-0.31, -0.02), (-0.25, -0.03)], STONE, cap=True)
 kit.course("coping_plain", [(0.0, -0.03), (0.03, -0.03), (0.035, 0.0), (0.035, 0.035), (0.025, 0.045), (-0.27, 0.05), (-0.28, 0.035), (-0.28, -0.02), (-0.25, -0.03)], CONCRETE, cap=True)
-kit.course("crest", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0), (0.06, 0.035), (0.045, 0.05), (-0.29, 0.065), (-0.31, 0.05), (-0.31, -0.02), (-0.25, -0.03)], STONE, cap=True, every=0.62, piece="merlon", down=0.055)
-kit.course("leaves", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0), (0.06, 0.035), (0.045, 0.05), (-0.29, 0.065), (-0.31, 0.05), (-0.31, -0.02), (-0.25, -0.03)], STONE, cap=True, every=0.56, piece="leaf_merlon", down=0.055)
+kit.course("crest", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0), (0.06, 0.035), (0.045, 0.05), (-0.29, 0.065), (-0.31, 0.05), (-0.31, -0.02), (-0.25, -0.03)], STONE, cap=True, every=0.62, piece=[("merlons", 5), ("merlon", 1)], down=0.055)
+kit.course("leaves", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0), (0.06, 0.035), (0.045, 0.05), (-0.29, 0.065), (-0.31, 0.05), (-0.31, -0.02), (-0.25, -0.03)], STONE, cap=True, every=0.56, piece=[("leaf_merlons", 5), ("leaf_merlon", 1)], down=0.055)
 
 
 # ---- the houses
@@ -1017,7 +1030,7 @@ kit.course("leaves", [(0.0, -0.05), (0.03, -0.05), (0.055, -0.035), (0.06, 0.0),
 GREENS = [(0.05, 0.10, 0.07), (0.11, 0.17, 0.12), (0.20, 0.26, 0.19), (0.08, 0.16, 0.16)]
 BROWNS = [(0.14, 0.07, 0.04), (0.19, 0.12, 0.07), (0.09, 0.05, 0.03)]
 GREYS = [(0.21, 0.22, 0.20), (0.15, 0.20, 0.23), (0.30, 0.30, 0.26)]
-STONES = [(0.60, 0.49, 0.34), (0.66, 0.57, 0.42), (0.54, 0.45, 0.33), (0.70, 0.63, 0.50)]
+STONES = [(0.42, 0.335, 0.225), (0.47, 0.395, 0.28), (0.37, 0.30, 0.21), (0.50, 0.44, 0.34)]
 
 kit.character(
     "old_house", weight=3, when=lambda b: 2 <= b.levels <= 5,
@@ -1025,34 +1038,34 @@ kit.character(
     bay_={"mash_s": 2, "mash_m": 3, "mash_l": 2}, window={"screen": 2, "tall": 2, "plain": 2, "barred": 1, "stucco": 1}, low={"grille": 1, "slit": 3}, door={"door_studded": 1},
     real_door={"way_ablaq": 1}, shop={"shut_shop": 3, "open_shop": 3, "roller": 1}, shops=0.35, lows=0.5,
     courses=[("plinth", 0), ("string", 1), ("cornice_small", "top"), ("coping", "cap")], finish=[("ashlar", 0, 1)],
-    paints=GREENS + BROWNS, trims=STONES, extras=[("lantern", 0.5, "door"), ("dish", 0.35, "roof"), ("cables", 0.35, "run"), ("pipe", 0.5, "corner"), ("ac", 0.05, "under"), ("meter", 0.4, "foot"), ("awning", 0.5, "shop")])
+    paints=GREENS + BROWNS, trims=STONES, extras=[("lantern", 0.5, "door"), ("dish", 0.35, "roof"), ("cables", 0.35, "run"), ("pipe", 0.28, "corner"), ("ac", 0.05, "under"), ("meter", 0.4, "foot"), ("awning", 0.5, "shop")])
 
 kit.character(
     "roshan_house", weight=1, when=lambda b: 3 <= b.levels <= 5,
     bay=(2.9, 3.5), columns=[("M", 2), ("MMW", 1)], top="W", bay_={"mash_m": 2, "mash_l": 3}, window={"screen": 2, "stucco": 1, "plain": 1}, low={"slit": 1}, door={"door_studded": 1}, real_door={"way_ablaq": 1},
     shop={"shut_shop": 2, "open_shop": 3}, shops=0.4, lows=0.6, courses=[("plinth", 0), ("belt", 1), ("eave", "top"), ("crest", "cap")], finish=[("ablaq", 0, 1)],
-    paints=BROWNS, trims=STONES, extras=[("lantern", 0.7, "door"), ("cables", 0.2, "run"), ("pipe", 0.3, "corner"), ("awning", 0.4, "shop")])
+    paints=BROWNS, trims=STONES, extras=[("lantern", 0.7, "door"), ("cables", 0.2, "run"), ("pipe", 0.28, "corner"), ("awning", 0.4, "shop")])
 
 kit.character(
     "khedivial", weight=3, when=lambda b: b.levels >= 3,
     bay=(2.6, 3.3), columns=[("BW", 3), ("WB", 2), ("W", 1)], floors={1: "W"}, window={"fine_flat": 3, "fine_pointed": 2, "fine_round": 1, "tall": 1}, balcony={"iron_a": 3, "iron_b": 2}, low={"grille": 1}, door={"door_glazed": 3, "door_studded": 1},
     real_door={"way_plain": 2, "way_ablaq": 1}, hole={"gap_louvre": 1}, shop={"roller": 3, "open_shop": 3, "shut_shop": 1}, shops=0.5, lows=0.7,
     courses=[("plinth", 0), ("belt", 1), ("string", "last"), ("cornice", "top"), ("coping", "cap")],
-    paints=GREENS + GREYS, trims=STONES, extras=[("quoin", 0.6, "quoins"), ("ac", 0.16, "under"), ("dish", 0.5, "roof"), ("pipe", 0.6, "corner"), ("wash", 0.06, "under"), ("cables", 0.3, "run"), ("meter", 0.4, "foot"), ("awning", 0.6, "shop"), ("lantern", 0.15, "door")])
+    paints=GREENS + GREYS, trims=STONES, extras=[("quoin", 0.6, "quoins"), ("ac", 0.16, "under"), ("dish", 0.5, "roof"), ("pipe", 0.28, "corner"), ("wash", 0.06, "under"), ("cables", 0.3, "run"), ("meter", 0.4, "foot"), ("awning", 0.6, "shop"), ("lantern", 0.15, "door")])
 
 kit.character(
     "plastered", weight=3, when=lambda b: b.levels >= 2,
     bay=(2.6, 3.4), columns=[("RW", 2), ("W", 2), ("WR", 2)], floors={1: "W"}, window={"plain": 4, "tall": 1, "barred": 1}, balcony={"rendered": 4, "iron_a": 1}, low={"grille": 2}, door={"door_sheet": 2, "door_glazed": 2},
     real_door={"way_plain": 1}, hole={"gap_louvre": 1, "gap_plain": 1}, shop={"roller": 4, "open_shop": 3}, shops=0.5, lows=0.6,
     courses=[("skirting", 0), ("lip", 1), ("lip", "last"), ("cornice_small", "top"), ("coping_plain", "cap")],
-    paints=GREENS + BROWNS + GREYS, trims=STONES, extras=[("ac", 0.22, "under"), ("wash", 0.14, "under"), ("dish", 0.7, "roof"), ("pipe", 0.8, "corner"), ("cables", 0.5, "run"), ("meter", 0.6, "foot"), ("awning", 0.6, "shop")])
+    paints=GREENS + BROWNS + GREYS, trims=STONES, extras=[("ac", 0.22, "under"), ("wash", 0.14, "under"), ("dish", 0.7, "roof"), ("pipe", 0.28, "corner"), ("cables", 0.5, "run"), ("meter", 0.6, "foot"), ("awning", 0.6, "shop")])
 
 kit.character(
     "brick_infill", weight=2, when=lambda b: b.levels >= 4 and not b.stone,
     bay=(2.7, 3.3), columns=[("RW", 2), ("W", 2), ("RWW", 1)], floors={1: "W"}, window={"sliding": 3, "small": 1, "plain": 2, "barred": 1, "blocked": 0.4}, balcony={"rendered": 2, "closed_in": 2}, low={"grille": 1}, door={"door_sheet": 1},
     real_door={"way_plain": 1}, hole={"gap_plain": 1}, shop={"roller": 4, "open_shop": 2}, shops=0.6, lows=0.5,
     courses=[("skirting", 0), ("lip", 1)], finish=[("brick", 2, "cap")], frame=0.26,
-    paints=GREENS + BROWNS + GREYS, trims=STONES, extras=[("ac", 0.25, "under"), ("wash", 0.2, "under"), ("dish", 0.9, "roof"), ("rebar", 0.8, "columns"), ("pipe", 0.8, "corner"), ("cables", 0.6, "run"), ("meter", 0.6, "foot"), ("awning", 0.4, "shop")])
+    paints=GREENS + BROWNS + GREYS, trims=STONES, extras=[("ac", 0.25, "under"), ("wash", 0.2, "under"), ("dish", 0.9, "roof"), ("rebar", 0.8, "columns"), ("pipe", 0.28, "corner"), ("cables", 0.6, "run"), ("meter", 0.6, "foot"), ("awning", 0.4, "shop")])
 
 kit.character(
     "prayer", weight=0, bay=(3.4, 4.4), columns=[("A", 1)], arch={"arch_window": 1}, door={"door_studded": 1}, window={"stucco": 1}, low={"slit": 1}, shops=0, lows=0, real_door={"way_ablaq": 1},

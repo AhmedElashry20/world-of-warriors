@@ -389,7 +389,7 @@ int main(int argc, char** argv)
 	});
 	const int OW = W / SS, OH = H / SS, row = (OW * 3 + 3) / 4 * 4;
 	std::vector<uint8_t> px(static_cast<size_t>(row) * OH);
-	auto tone = [](float x) { x *= 0.9f; x = x * (2.51f * x + 0.03f) / (x * (2.43f * x + 0.59f) + 0.14f); return static_cast<uint8_t>(255 * std::pow(sat(x), 1 / 2.2f)); };
+	auto tone = [](float x) { x *= 1.5f; x = x * (2.51f * x + 0.03f) / (x * (2.43f * x + 0.59f) + 0.14f); return static_cast<uint8_t>(255 * std::pow(sat(x), 1 / 2.2f)); };
 	for (int y = 0; y < OH; ++y)
 		for (int x = 0; x < OW; ++x)
 		{
