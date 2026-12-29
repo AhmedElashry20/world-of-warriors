@@ -1,8 +1,9 @@
 # World of Warriors — backend
 
 The service the dedicated game servers record lasting things in (PROJECT_NOTES.md section 5): players,
-characters, the economy ledger, the audit log. Game clients never call it; they talk to a game
-server, which decides and records.
+characters, the economy ledger, the audit log. Game clients never call that part; they talk to a game
+server, which decides and records. A second listener, for the clients, does two things only: it says who
+a player is and finds them a match ("Two doors" below).
 
 | Path | What |
 |---|---|
@@ -36,6 +37,72 @@ server, which decides and records.
 | `GET /v1/characters/{id}/story` | service | the story missions done |
 | `POST /v1/characters/{id}/story` `{mission}` | service | a mission won, once (200 `done` / `already`) |
 | `POST /v1/admin/players/{id}/ban` `{banned, reason}` | admin | ban / unban, with a reason, in the audit log |
+
+## Two doors
+
+The backend is one program with two listeners:
+
+| Listener | Who may reach it | What it serves |
+|---|---|---|
+| **Service API** (`backend.app.main`, port 8080) | our game servers only: a private network or this machine | everything under "API (v1)" above, plus the match routes marked *service* below |
+| **Client API** (`backend.app.front`, port 8081) | the game on anybody's device, behind HTTPS | the account and match routes marked *client* below, nothing else |
+
+A client's word is never taken for anything that matters: it cannot name a player, a character or a
+server to anyone. It proves who it is to the client API, is given a server and a signed ticket, and
+shows the ticket to that server; the server asks the service API who the ticket is for.
+
+Every reply that is not a success is `{"error": "<code>"}`; the codes are string-table keys where a
+player sees them (`online.err_*`). Times are whole seconds, ids are lower-case UUIDs.
+
+### Accounts (client)
+
+No form, no name, no e-mail, no birthday, no password. The device makes a secret (32 random bytes,
+base64url, 43 characters), keeps it in its own secure storage, and shows it to sign in. The backend
+keeps only the secret's hash.
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `POST /v1/auth/device` | `{secret, platform, lang}` | 200 (or 201 the first time) `{token, expires_in, account}`: finds the device's account, or makes one with a soldier of its own (a number for a name). The same secret twice is the same account, so a lost reply is asked again. `platform`: `mac` `windows` `ios` `android` `ps5` `xbox` |
+| `POST /v1/auth/nonce` | `{}` | `{nonce, expires_in}`: put its SHA-256 (hex) in an Apple or Google sign-in as the `nonce` |
+| `POST /v1/auth/identity` | `{provider, token, nonce, secret, platform}` | sign in on a new device with an identity already tied; the device's secret is added to that account. 404 `online.err_not_linked` when no account has it |
+| `POST /v1/auth/move` | `{code, secret, platform, replace}` | the code from the old device: this device's secret now opens that account. 409 `online.err_device_in_use` when this device already has an account of its own and `replace` is not `true` (the game asks the player first: that account is then erased if nothing else opens it) |
+| `GET /v1/account` | | `{id, created, guest, links, devices, characters, age}` |
+| `GET /v1/account/data` | | everything kept about the player, as JSON (their right to a copy) |
+| `POST /v1/account/links` | `{provider, token, nonce}` | tie `epic` `apple` `google` `psn` or `xbox`. 409 `online.err_link_taken` when another account has it |
+| `POST /v1/account/links/{provider}/remove` | `{}` | untie; 409 `online.err_last_key` when nothing else would open the account |
+| `POST /v1/account/move-code` | `{}` | `{code, expires_in}`: ten characters, once, ten minutes |
+| `POST /v1/account/age` | `{band}` | `child` (under 13), `teen` (13 to 17) or `adult`; asked once, only before voice or chat; until then the player counts as a child: no voice, no chat, no purchases |
+| `POST /v1/account/characters/{id}/name` | `{name}` | rename one's soldier (the game's name rules; once in 30 days after the first) |
+| `POST /v1/account/delete` | `{confirm: "delete"}` | the account and its data, erased now |
+
+All but the `auth` ones carry `Authorization: Bearer <token>` (one hour; then `auth/device` again).
+
+### Finding a match (client)
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /v1/match/options` | | `{version_ok, regions: [{id, host, port}], modes: [{id, size}], cities: [id]}` with `?version=<the game's version>`. Ping each region's `host:port` (UDP: up to 64 bytes come back as they were) |
+| `POST /v1/match/search` | `{mode, city, version, control, pings: {region: ms}, squad, mixed}` | `{search, state, waited, players, poll_after}`. `city` may be `any`; `control` is `touch` `pad` or `mouse`; `mixed: true` plays with every kind of control |
+| `GET /v1/match/search/{search}` | | `state` `waiting`, `starting` (a server is being made ready), `ready` (`{address, port, ticket, expires_in, city, mode, server}`: connect now) or `gone` |
+| `POST /v1/match/search/{search}/cancel` | `{}` | |
+| `POST /v1/match/squads` / `.../squads/{code}/join` / `.../squads/{code}/leave`, `GET .../squads/{code}` | `{version, control}` | a squad of up to four by a six-character code; its leader searches with `squad`, the others read the squad: `search` is there when the leader has started, and each asks for it themselves (each gets a ticket of their own) |
+| `POST /v1/match/rooms` | `{mode, city, version, control, pings, time, size, bots}` | a room of one's own: `{room, state, ...}` as a search |
+| `POST /v1/match/rooms/{code}/join` | `{version, control}` | as a search |
+
+The game connects with the ticket in the join URL: `open <address>:<port>?ticket=<ticket>`.
+
+### A game server's side (service)
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `POST /v1/match/servers` | `{server, address, port, region, version, map, mode, state, players, bots, size, match, tick_ms}` every 5 s | `{ttl, drain}`. `state`: `starting`, `open` (takes players) or `draining`. Silent for 15 s: forgotten. `drain: true`: take nobody new, end after this match |
+| `POST /v1/match/servers/{server}/gone` | `{}` | closing now |
+| `POST /v1/match/tickets/redeem` | `{server, ticket}` | once per ticket: 200 `{player, character, name, squad, room, control, age}`; 403 `online.err_ticket` (not ours, not for this server, late, or used before), 403 `online.err_banned`. Then the player is let in and `character` is loaded as before |
+| `POST /v1/match/hosts` | `{host, address, region, versions, slots, free, cpu, memory}` every 5 s | the supervisor's (`ops/supervisor.py`): `{start: [{match, mode, map, city, version, size, options}], drain}` |
+
+`PreLoginAsync` is where the server redeems (nobody is let in before the answer); a server without
+`WOW_BACKEND_URL` lets anyone in as before (a local match). `match` is the order the supervisor started the
+process for (`-WowMatch=<id>`), empty for a server that stands on its own.
 
 ## Run the tests
 
