@@ -11,6 +11,7 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Player/WowHands.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
@@ -383,6 +384,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Pitch += static_cast<float>(Recoil.X + Kick.X);
 	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
+	// (A finger on the free-look button turns the head alone.)
+	View += UWowHands::FreeLookOf(PC);
 	Camera->SetWorldRotation(View);
 	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
 }

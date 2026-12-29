@@ -18,6 +18,8 @@ public class WorldOfWarriors : ModuleRules
 		{
 			"Slate", "SlateCore",
 		});
+		// (Which gamepad is in the hands, the screen's size in the hand: Player/WowHands.cpp, UI/WowGlass.cpp.)
+		PrivateDependencyModuleNames.Add("ApplicationCore");
 
 		// The engine-neutral rules (Rules/): standard C++, shared with unreal/RulesTests.
 		PublicIncludePaths.Add(ModuleDirectory);

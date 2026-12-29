@@ -430,6 +430,11 @@ bool Buttons::Take(Act A)
 	return bWas;
 }
 
+bool Buttons::Holds(Act A) const
+{
+	return std::find(Doing.begin(), Doing.end(), A) != Doing.end();
+}
+
 void Buttons::Follow(bool bIsCrouched, bool bIsProne, bool bIsPistol)
 {
 	bCrouch = bIsCrouched;

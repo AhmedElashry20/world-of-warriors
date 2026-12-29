@@ -10,6 +10,7 @@
 
 #include "WowPlayerController.generated.h"
 
+class AWowPickup;
 class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -59,6 +60,11 @@ public:
 	float LookSensitivity = 0.25f;
 
 	virtual void PlayerTick(float DeltaTime) override;
+	// The gamepad and the glass turn the view here, once the frame's input is read (Player/WowHands.h).
+	virtual void PostProcessInput(const float DeltaTime, const bool bGamePaused) override;
+	// Asks for that one of the things in reach (the touch screen's list); the server judges it as any other.
+	UFUNCTION(Server, Reliable)
+	void ServerTake(AWowPickup* Thing);
 	// Server: the body leaves with the player (a logout): Life mode keeps its gear first.
 	virtual void PawnLeavingGame() override;
 
@@ -160,6 +166,7 @@ private:
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	uint32 Seq = 0;
 	double FrameAccumulator = 0.0;
+	double TookAt = -1.0;  // server: ServerTake's last
 	// Buttons pressed since the last weapon tick (a click between ticks still counts).
 	uint32 HeldSinceTick = 0;
 	// The secondary weapon and the grenade kind are levels the player toggles.

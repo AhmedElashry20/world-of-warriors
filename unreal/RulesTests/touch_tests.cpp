@@ -48,6 +48,31 @@ TEST(touch_every_button_has_its_place_and_none_lies_on_another)
 	}
 }
 
+TEST(touch_a_tablet_keeps_the_buttons_under_the_thumbs)
+{
+	Near(FitFor(0.0), 1.0, "not known: as a phone");
+	Near(FitFor(65.0), 1.0, "a phone");
+	Near(FitFor(160.0), 0.5, "an 11 inch tablet: half the share of the glass, as large in the hand");
+	Pad P;
+	P.Resize(1030.0);
+	P.Fit = 0.5;
+	Check(P.Where(Btn::Fire).X > 1030.0 * 0.9 && P.Where(Btn::Fire).Y > 720.0 * 0.75 && P.StickAt().X < 100.0, "in the corners");
+	Near(P.Radius(Btn::Fire), 35.0, "smaller on it");
+	P.bEditing = true;
+	for (int I = 0; I < Buttons; ++I)
+	{
+		for (int J = I + 1; J < Buttons; ++J)
+		{
+			const Btn A = static_cast<Btn>(I), B = static_cast<Btn>(J);
+			Check((P.Where(A) - P.Where(B)).Length() > (P.Radius(A) + P.Radius(B)) * 0.8, std::string(SpotOf(A).Name) + " and " + SpotOf(B).Name + " are apart on it");
+		}
+	}
+	P.bEditing = false;
+	P.Down(1, {80.0, 600.0}, 0.0);
+	P.Move(1, {80.0 + StickRadius * 0.5, 600.0}, 0.1);
+	Near(P.Stick().X, 1.0, "and the stick's way is as short in the hand");
+}
+
 TEST(touch_stick_walks_runs_and_locks)
 {
 	Pad P = Phone();

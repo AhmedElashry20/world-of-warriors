@@ -13,6 +13,7 @@
 #include "Game/WowGameMode.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowHands.h"
 #include "Player/WowPlayerController.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
@@ -246,6 +247,10 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
 		{
 			Fx->Burst(Kind, Where);
+		}
+		if (Kind == Wow::Throwables::Frag)
+		{
+			UWowHands::Blast(GetWorld(), Where);
 		}
 	}
 }

@@ -114,6 +114,9 @@ double SwiftGain(double UnitsPerSecond, double Swiftness);
 // `RightAxis`, `UpAxis`: the phone's turning about the screen's own axes, degrees a second.
 Vec GyroTurn(double RightAxis, double UpAxis, double Dt, const Options& O, bool bAiming);
 
+// From the height of the glass, millimetres (0: not known).
+double FitFor(double Millimetres);
+
 constexpr double StickRadius = 95.0, StickKnob = 36.0;
 constexpr double StickX = 0.15, StickY = 0.72;        // where it rests, shares of the screen
 constexpr double RunPast = 1.35, LockPast = 2.5;  // up, in ring radii
@@ -129,6 +132,9 @@ public:
 	bool bEditing = false;   // laying the buttons out: a finger drags what it lands on, nothing else
 	Layout Draft;            // where they are meanwhile
 	Btn Picked = Btn::None;
+	// How large 720 units are to a thumb: 1 on a phone, less on a tablet (FitFor), where the buttons keep
+	// to the corners the thumbs reach instead of growing with the glass.
+	double Fit = 1.0;
 
 	// The screen between the notches, in its own units (height 720), and time in seconds.
 	void Resize(double Width) { W = Width > 1.0 ? Width : 1.0; }
@@ -164,6 +170,10 @@ public:
 	int Leaning() const { return Lean; }
 	bool HoldsPistol() const { return bPistol; }
 	bool HoldsSecond() const { return bSecond; }
+	int Gun() const { return bPistol ? 1 : (bSecond ? 2 : 0); }
+	void HoldGun(int Which) { bPistol = Which == 1; bSecond = Which == 2; }
+	// Whether a finger rests on it.
+	bool IsDown(Btn B) const;
 	bool GrenadeReady() const { return bReady; }
 	int ThrowKind() const { return Kind; }  // 0 frag, 1 smoke, 2 stun
 	bool IsFiring() const { return bFire; }
@@ -181,6 +191,7 @@ public:
 
 private:
 	Vec Home() const;
+	Vec Reach(double X, double Y) const;
 	const Changed* OwnOf(Btn B) const;
 	void Press(Btn B, double Time);
 	void Turn(int Finger, Vec By, double Time);

@@ -225,7 +225,21 @@ const Changed* Pad::OwnOf(Btn B) const
 	return It == From.end() ? nullptr : &It->second;
 }
 
-Vec Pad::Home() const { return {Mirror(StickX) * W, StickY * 720.0}; }
+double FitFor(double Millimetres)
+{
+	// (A phone's glass is 58 to 72 mm high; from there on the same button is as large in the hand.)
+	return std::isfinite(Millimetres) && Millimetres > 72.0 ? Clamp(80.0 / Millimetres, 0.5, 1.0) : 1.0;
+}
+
+Vec Pad::Reach(double X, double Y) const
+{
+	// Held to its own side and to the bottom; the bar at the top to the top.
+	const double Down = Y < 0.15 ? Y * Fit : 1.0 - (1.0 - Y) * Fit;
+	const double Across = X < 0.5 ? X * Fit : 1.0 - (1.0 - X) * Fit;
+	return {Mirror(Across) * W, Down * 720.0};
+}
+
+Vec Pad::Home() const { return Reach(StickX, StickY); }
 
 Vec Pad::StickAt() const { return StickFinger >= 0 ? StickFrom : Home(); }
 
@@ -239,14 +253,14 @@ Vec Pad::Where(Btn B) const
 		return {C->X * W, C->Y * 720.0};
 	}
 	// The bar at the top stands clear of the middle, where the compass and the score are, on any width.
-	return {Mirror(S.X) * W, S.Y * 720.0};
+	return Reach(S.X, S.Y);
 }
 
 double Pad::Radius(Btn B) const
 {
 	const Changed* C = OwnOf(B);
 	const double Drop = B == Btn::Jump && Is.Drop != 0 && Is.bCanLeave && !bEditing ? DropSize : 1.0;
-	return SpotOf(B).Radius * Set.Size * (C ? C->Size : 1.0) * Drop;
+	return SpotOf(B).Radius * Fit * Set.Size * (C ? C->Size : 1.0) * Drop;
 }
 
 double Pad::Alpha(Btn B) const
@@ -467,7 +481,7 @@ void Pad::Move(int Id, Vec Point, double Time)
 	}
 	if (Id == StickFinger && !bEditing)
 	{
-		const Vec Raw = (Point - StickFrom) * (1.0 / StickRadius);
+		const Vec Raw = (Point - StickFrom) * (1.0 / (StickRadius * Fit));
 		const double L = Raw.Length();
 		Moved = L > 1.0 ? Raw * (1.0 / L) : Raw;
 		// Running needs the thumb well past the top of the ring: a full push is a jog.
@@ -571,6 +585,11 @@ void Pad::Up(int Id, Vec, double)
 	case Btn::Talk: bTalking = false; break;
 	default: break;
 	}
+}
+
+bool Pad::IsDown(Btn B) const
+{
+	return std::any_of(Held.begin(), Held.end(), [B](const auto& P) { return P.second.On == B; });
 }
 
 void Pad::ReleaseAll()

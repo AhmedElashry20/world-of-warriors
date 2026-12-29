@@ -2,6 +2,7 @@
 
 #include "Audio/WowSoundSubsystem.h"
 #include "Fx/WowFxSubsystem.h"
+#include "Player/WowHands.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowLife.h"
 
@@ -84,6 +85,7 @@ void AWowGameState::MulticastBlast_Implementation(FVector Where)
 	{
 		Fx->Burst(Wow::Throwables::Frag, Where);
 	}
+	UWowHands::Blast(GetWorld(), Where);
 }
 
 double AWowGameState::CalendarNow() const

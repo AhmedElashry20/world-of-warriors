@@ -120,8 +120,14 @@ public:
 	uint32_t Bits() const { return Now; }
 	// The acts that are no part of the frame (Swap .. View), each once per press.
 	bool Take(Act A);
+	// Whether a button is down that does it (the score table, shown while its button is held).
+	bool Holds(Act A) const;
 	bool Aiming() const { return bAim; }
 	bool HoldsPistol() const { return bPistol; }
+	// The gun in the hands: 0 the long one, 1 the pistol, 2 the second long one. Told from outside when the
+	// keyboard or the server changed it.
+	int Gun() const { return bPistol ? 1 : (bSecond ? 2 : 0); }
+	void HoldGun(int Which) { bPistol = Which == 1; bSecond = Which == 2; }
 	int ThrowKind() const { return Kind; }  // 1 smoke, 2 stun: the left bumper's
 	// The body changed otherwise: follow it.
 	void Follow(bool bIsCrouched, bool bIsProne, bool bIsPistol);
