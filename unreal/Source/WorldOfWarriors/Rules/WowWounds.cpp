@@ -144,4 +144,9 @@ double AimFactor(const Character& C, const Balance& B)
 	return C.bArmWound ? Math::Clamp(B.WoundArmAim, 1.0, 2.0) : 1.0;
 }
 
+double KickFactor(const Character& C, const Balance& B)
+{
+	return C.bArmWound ? Math::Clamp(B.WoundArmKick, 1.0, 3.0) : 1.0;
+}
+
 } // namespace Wow::Wounds

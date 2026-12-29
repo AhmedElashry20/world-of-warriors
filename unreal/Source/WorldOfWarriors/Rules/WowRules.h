@@ -224,8 +224,20 @@ struct Balance
 	double BleedMax = 1.5;
 	double BleedClotsBelow = 0.2;
 	double BleedClotPerSec = 0.002;
-	double WoundLegSpeed = 0.8;
-	double WoundArmAim = 1.3;
+	double WoundLegSpeed = 0.72;
+	double WoundArmAim = 1.6;
+	double WoundArmKick = 1.3;  // on every weapon's recoil
+	// Fight (Movement::FightBreath: the arena's matches): the breath, a second's sprint and a jump's
+	// cost, its return and the rest before it; run out, no sprint until this much is back; under
+	// this the hands shake, by this on the cone.
+	double FightStamina = 100.0;
+	double FightSprintPerSec = 2.5;
+	double FightJumpCost = 4.0;
+	double FightRegenPerSec = 18.0;
+	double FightRegenDelay = 0.8;
+	double FightStaminaBack = 25.0;
+	double FightStaminaShaky = 20.0;
+	double FightStaminaAim = 1.15;
 	// Falls (Wow::Wounds::Fall, m/s on landing): safe up to, health a m/s past it, a broken leg past.
 	double FallSafeSpeed = 8.0;
 	double FallDamagePerMps = 12.0;

@@ -439,10 +439,37 @@ public:
 	float BleedClotPerSec = 0.002f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
-	float WoundLegSpeed = 0.8f;
+	float WoundLegSpeed = 0.72f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
-	float WoundArmAim = 1.3f;
+	float WoundArmAim = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float WoundArmKick = 1.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightStamina = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightSprintPerSec = 2.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightJumpCost = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightRegenPerSec = 18.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightRegenDelay = 0.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightStaminaBack = 25.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightStaminaShaky = 20.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fight")
+	float FightStaminaAim = 1.15f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Falls")
 	float FallSafeSpeed = 8.0f;

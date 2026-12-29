@@ -45,5 +45,7 @@ double Fall(Character& C, double ImpactSpeed, const Balance& B);
 // On the body's speed (a leg: a limp) and on the aim's cone (an arm).
 double SpeedFactor(const Character& C, const Balance& B);
 double AimFactor(const Character& C, const Balance& B);
+// On every weapon's kick (an arm).
+double KickFactor(const Character& C, const Balance& B);
 
 } // namespace Wow::Wounds

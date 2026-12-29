@@ -200,6 +200,8 @@ struct WeaponSim
 	// The shooter's own steadiness on the cone (Vitals::AimFactor: Marksmanship, Reflexes,
 	// fatigue; 1 average). Set by the loadout each step.
 	double AimScale = 1.0;
+	// On its kick (Wounds::KickFactor: a hurt arm cannot hold it down).
+	double KickScale = 1.0;
 
 	explicit WeaponSim(const WeaponData& D = WeaponData());
 	void Refill();
@@ -466,6 +468,7 @@ public:
 	double HpMax = 100.0;  // full health (a syringe's end), set by the body before each step
 	double HealedTo = -1.0;  // set on the tick a bandage or kit finishes: the new health
 	double AimFactor = 1.0;  // the shooter's steadiness (Vitals::AimFactor), on every weapon's cone
+	double KickFactor = 1.0;  // a hurt arm's, on every weapon's recoil (Wounds::KickFactor)
 	// The body's wounds (the server's, each step): a bandage is worth using to stop a bleeding even
 	// at full health, a first-aid kit to mend a hurt limb.
 	bool bBleeding = false;
