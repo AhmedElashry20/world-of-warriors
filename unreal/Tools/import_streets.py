@@ -185,21 +185,35 @@ def main(name, opts=None):
     levels.load_level(level)
     with open(os.path.join(REPO, "unreal", "Import", "Cities", name, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
+    if name == "town" and os.path.exists(os.path.join(HERE, "import_town_desert.py")):
+        # (The walled town's match has the dunes round it for its ground.)
+        import import_town_desert
+        import_town_desert.widen(city)
     landmark_of(name, city)
     folders = (FOLDER,) if "only" in opts else (FOLDER, "Starts")
     level_actors().destroy_actors([a for a in level_actors().get_all_level_actors() if str(a.get_folder_path()).split("/")[0] in folders])
     plan = set_out(name, city)
     alive(plan)
     if "only" not in opts:
-        levels.save_current_level()
-        levels.load_level(level)
-        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
         for a in level_actors().get_all_level_actors():
             if isinstance(a, unreal.WowPlayArea):
                 level_actors().destroy_actor(a)
-            elif isinstance(a, unreal.NavMeshBoundsVolume):
-                unreal.NavigationSystemV1.get_navigation_system(world).on_navigation_bounds_updated(a)
+
+        def again():
+            """The level left and come back to: only then does the navigation know what was put in or built."""
+            levels.save_current_level()
+            levels.load_level("/Engine/Maps/Entry")
+            levels.load_level(level)
+        again()
+        nav = unreal.NavigationSystemV1.get_navigation_system(editor.get_editor_world())
+        for a in level_actors().get_all_level_actors():
+            if isinstance(a, unreal.NavMeshBoundsVolume):
+                nav.on_navigation_bounds_updated(a)
         unreal.WowCityLibrary.settle()
+        again()
+        unreal.WowCityLibrary.settle()
+        world = editor.get_editor_world()
         ic.play(world, city, ic.ground_of(city))
     levels.save_current_level()
     say("saved %s" % level)
