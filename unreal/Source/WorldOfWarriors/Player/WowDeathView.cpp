@@ -352,8 +352,17 @@ void UWowDeathView::StepReplay(double Clock)
 		}
 		if (S.Key == KilledBy)
 		{
-			LookFrom(FMath::Lerp(A.Eye, B.Eye, K), FQuat::Slerp(A.Look.Quaternion(), B.Look.Quaternion(), K).Rotator(), FVector(-200.0, 55.0, 25.0), 72.f,
-				GetWorld()->GetDeltaSeconds(), 14.0);
+			// Where the killer aims, but the one he kills is never out of the picture: he may have
+			// turned to him only at the last moment.
+			const FVector Eye = FMath::Lerp(A.Eye, B.Eye, K);
+			FRotator Look = FQuat::Slerp(A.Look.Quaternion(), B.Look.Quaternion(), K).Rotator();
+			if (const FStandIn* Him = StandIns.Find(Mine); Him && Him->Body.IsValid())
+			{
+				const FRotator To = (Him->Body->GetComponentLocation() + FVector(0.0, 0.0, 90.0) - Eye).Rotation();
+				Look.Yaw = To.Yaw + FMath::Clamp(FRotator::NormalizeAxis(Look.Yaw - To.Yaw), -9.0, 9.0);
+				Look.Pitch = To.Pitch + FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch - To.Pitch), -7.0, 7.0);
+			}
+			LookFrom(Eye, Look, FVector(-200.0, 55.0, 25.0), 72.f, GetWorld()->GetDeltaSeconds(), 14.0);
 		}
 	}
 }

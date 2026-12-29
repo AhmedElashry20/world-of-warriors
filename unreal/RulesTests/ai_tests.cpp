@@ -105,7 +105,8 @@ TEST(ai_patrol_to_combat_to_search_to_patrol)
 	}
 	Check(I.Mode == State::Search, "unseen past 3 s it searches");
 	Check(I.bMove && (I.MoveTo - Vec3{0, 0, -40}).Length() < 8.5, "round where the player was last seen");
-	for (int K = 0; K < 130; ++K)
+	// (Twelve seconds of it once it is there, and it has forty metres to go.)
+	for (int K = 0; K < 210; ++K)
 	{
 		I = B.Think(0.1, Me, Eye, 0.0, 1.0, false, {}, Patrol, W);
 	}
