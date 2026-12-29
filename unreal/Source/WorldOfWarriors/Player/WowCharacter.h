@@ -52,7 +52,6 @@ public:
 	UWowLookComponent* GetLook() const { return LookOf; }
 	UWowChute* GetChute() const { return Chute; }
 	class UWowArmsComponent* GetHands() const { return HandsOf; }
-	float GetLean() const { return Lean; }
 
 	// The night-vision goggles: worn now (as the server says), and the owner's request to put them
 	// down or up (the server refuses without them or when dead).
