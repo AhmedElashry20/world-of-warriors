@@ -25,6 +25,8 @@ the kinds of building its district has: `old` (plaster over brick or coral), `ne
            earth: bare ground's colour; stone: the laying's tint; sand: how much has blown in; wet: slops and drips
 """
 
+import math
+
 PLAIN = {
     "paint": [(26, "#cdb58c"), (20, "#bfa27a"), (18, "#d9c7a0"), (12, "#b8936a"), (14, "#c9b9a0"), (10, "#c9a184")],
     "stone": ("#cfbd98", "#b99b6e"), "course": 0.36,
@@ -401,3 +403,26 @@ def street(name, spec, index):
         side = p.get("metres", 2.0) < (0.7 if "PavingStones" in name_of else 1.6)
         kind, laid = (2.0, LAID[g["side"]]) if side else (1.0, LAID[g["lane"]])
     return {"earth_c": linear(g["earth"]) + [g["sand"]], "stone_c": linear(g["stone"]) + [g["wet"]], "kind": [kind, laid, 0.0, 0.0]}
+
+
+def house(name, kind, poly):
+    """What one house of the plan is painted and built of, as the walls' shader has it (WowWalls.ush, WowHouse
+    and WowWalls): (its paint as light, "stone" | "brick" | "topped": bare brick over the finished floors |
+    "plaster"). For whoever sets something of the house's own colour on its wall. `poly`: its outline in
+    data/maps, in metres; `kind`: role() of its walls. (Of a long block's houses: the first.)"""
+    def four(x, y):
+        k = [v % 1.0 for v in (x * 0.1031, y * 0.1030, x * 0.0973, y * 0.1099)]
+        d = k[0] * (k[3] + 33.33) + k[1] * (k[2] + 33.33) + k[2] * (k[0] + 33.33) + k[3] * (k[1] + 33.33)
+        x, y, z, w = (v + d for v in k)
+        return [v % 1.0 for v in ((x + y) * z, (x + z) * y, (y + z) * w, (z + w) * x)]
+    # (The house's number: WowFacades.cpp, FWowPlan::Load.)
+    a, b = (int(math.floor(sum(p[i] for p in poly) / len(poly) * 3.0 + 0.5)) & 0xFFFFFFFF for i in (0, 1))
+    seed = (a ^ ((b * 2654435761 + 0x9E3779B9 + (a << 6) + (a >> 2)) & 0xFFFFFFFF)) % 1024
+    r, own, more = row(name, kind), four(seed + 1.0, 7.0), four(seed + 212.7, 218.7)
+    paint = next(c for c in shares(r["paint"], 6) if own[0] <= c[3])[:3]
+    paint = [v * (0.90 + 0.20 * own[1]) for v in paint]
+    grey = 0.3 * paint[0] + 0.59 * paint[1] + 0.11 * paint[2]
+    paint = [v + (grey * k - v) * 0.35 * own[2] for v, k in zip(paint, (1.03, 1.0, 0.95))]
+    stone, brick, topped, _ = r["share"]
+    of = "stone" if more[0] < stone else "brick" if more[0] < stone + brick else "topped" if more[0] < stone + brick + topped else "plaster"
+    return paint, of
