@@ -98,6 +98,10 @@ public:
 				O.Longest = O.Still;
 				O.Where = At;
 				O.Doing = static_cast<int32>(It->GetBrain()->Mode);
+				O.Off = Wow::Ai::Flat(It->GetBrain()->LastKnown, WowConvert::ToRules(At));
+				O.Health = It->GetBrain()->Body.Health;
+				O.bCover = It->GetBrain()->InCover();
+				O.bPlace = It->GetBrain()->bObjective;
 			}
 			Spent[FMath::Clamp(static_cast<int32>(It->GetBrain()->Mode), 0, 4)] += Dt;
 			Covered += It->GetBrain()->InCover() ? Dt : 0.0;
@@ -163,8 +167,9 @@ private:
 			if (P.Value.Longest > 25.0)
 			{
 				const AWowPlayerState* PS = P.Key.IsValid() ? P.Key->GetPlayerState<AWowPlayerState>() : nullptr;
-				Test->AddInfo(FString::Printf(TEXT("STOOD %s (team %d) %.0f s at %s, in state %hs"), PS ? *PS->GetPlayerName() : TEXT("-"), PS ? PS->Team : -1, P.Value.Longest,
-					*P.Value.Where.ToCompactString(), Wow::Ai::StateName(static_cast<Wow::Ai::State>(P.Value.Doing))));
+				Test->AddInfo(FString::Printf(TEXT("STOOD %s (team %d) %.0f s at %s, in state %hs, health %.0f, he at %.0f m%s%s"), PS ? *PS->GetPlayerName() : TEXT("-"), PS ? PS->Team : -1, P.Value.Longest,
+					*P.Value.Where.ToCompactString(), Wow::Ai::StateName(static_cast<Wow::Ai::State>(P.Value.Doing)), P.Value.Health, P.Value.Off,
+					P.Value.bCover ? TEXT(", in cover") : TEXT(""), P.Value.bPlace ? TEXT(", a place to hold") : TEXT("")));
 			}
 		}
 		Test->AddInfo(FString::Printf(TEXT("WALKED %.0f m together, %.1f m a second each"), Way, Way / A));
@@ -194,6 +199,10 @@ private:
 		double Still = 0.0;
 		double Longest = 0.0;
 		int32 Doing = 0;
+		double Off = 0.0;
+		double Health = 0.0;
+		bool bCover = false;
+		bool bPlace = false;
 		double ShotAt = 0.0;
 	};
 	TSet<TWeakObjectPtr<const AWowCharacter>> Watched;

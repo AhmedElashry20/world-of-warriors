@@ -220,6 +220,9 @@ private:
 	int32 SheetChoice = 0;
 	void RefreshPrompt();
 	bool bPromptKey = true;
+	// What there is to say of a squad's man down, himself or a mate at his side; true: nothing else is.
+	bool TellDown(const class AWowCharacter* S);
+	bool bToldDown = false;
 
 	bool bThirdPerson = false;
 	UPROPERTY()

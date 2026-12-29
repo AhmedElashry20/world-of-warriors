@@ -69,6 +69,19 @@ as the project's defaults (`GlobalDefaultGameMode`), and without a weapons table
 built-in weapons are used. The bodies, arms and weapons are drawn from `/Game/Soldier/WowLookSet` (`Tools/export_soldier.sh`, then
 `Tools/import_soldier.py`; both are only needed to remake it). Pictures of every pose: `Tools/poses.sh`.
 
+**How a soldier moves** (`Rules/WowMove.h`, stepped by `Player/WowMovementComponent` on his player's machine and on the
+server from the same moves): he gathers and loses pace with his weight, slides when he crouches out of a sprint, goes
+down to the ground and up from it in his own time, leans (Q, E) as far as there is room, and Space at a wall, a ledge or
+a window takes him over it, up it or through it. V looks over his shoulder (the one he last leaned to) and shots still
+land where the crosshair is; dead, he sees his fall, then the last two seconds by his killer's shoulder, then a mate.
+Every hit is told to all machines (`AWowCharacter::OnWowHit`) and to the one who took it (`OnWowHurt`). In the combat
+operation a man of a squad is first knocked down: he crawls, and a mate beside him raises him with F held.
+- `Tools/moves.sh [slide,vault,...] [map] [eyes]` plays each of these by simulated keys, checks it, and lays eight
+  moments of it side by side in `Saved/Moves/`. `Tools/net_moves.sh [map] [delay ms] [losses %]` does it on a client of
+  a dedicated server and says how often the server had to put the client right.
+- `Tools/bots_test.sh [map] [options] [seconds] [least kills a minute]` watches a match of bots without drawing it:
+  kills a minute, what they did with their time, who stood about.
+
 1. File > New Level > Empty Level. Save it as `Content/Maps/Test` (the folder the story mode looks in).
 2. From Place Actors: a `Directional Light` (the sun: the effects code turns it with the time of
    day), a `Sky Light`, a `Sky Atmosphere`, an `Exponential Height Fog` (the dust and haze drive

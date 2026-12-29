@@ -49,6 +49,8 @@ public:
 	static constexpr double FallTime = 0.55;
 	static constexpr double Every = 0.05;
 	static constexpr double Keep = 4.5;
+	// The camera this far out of the eye (cm) is clear of the head it left.
+	static constexpr double Clearance = 70.0;
 	// Soldiers further than this from the player (cm) are not kept.
 	static constexpr double Near = 16000.0;
 

@@ -445,10 +445,13 @@ void Brain::Fight(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, const 
 	}
 	// The same cover long enough: out of it and at him, one time in two round his side.
 	Held = bCovered ? Held + Dt : std::max(0.0, Held - Dt * 2.0);
-	if (Held > BoundAfter && Dist > BoundBeyond && Body.Health >= PushHurt && !bOnWay)
+	BoundRest = std::max(0.0, BoundRest - Dt);
+	if (Held > BoundAfter && BoundRest <= 0.0 && Dist > BoundBeyond && Body.Health >= PushHurt && !bOnWay)
 	{
-		// The next one, ten to twenty metres on; tried again a little later when there is none.
-		Held = BoundAfter - 1.5;
+		// The next one, ten to twenty metres on; tried again a little later when there is none (and
+		// when there is none for long, out of this one all the same: two who shoot at each other from
+		// far off behind good walls would stay there for good).
+		BoundRest = 1.5;
 		const Vec3 Side{-To.Z, 0.0, To.X};
 		const Vec3 Ahead = Me + To * Rng.Range(12.0, std::min(20.0, Dist - Near)) + Side * Rng.Range(-8.0, 8.0);
 		Vec3 Ground;
@@ -464,7 +467,7 @@ void Brain::Fight(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, const 
 			CoverCheck = 8.0;
 		}
 	}
-	if (Held > HoldMost && Body.Health >= PushHurt)
+	if (Held > (Body.Health >= PushHurt ? HoldMost : HoldHurt))
 	{
 		Held = 0.0;
 		bCovered = false;

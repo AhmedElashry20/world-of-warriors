@@ -465,6 +465,7 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	Head.bSliding = IsSliding();
 	Head.Over = TraverseKind();
 	Head.OverShare = TraverseShare();
+	Head.Shake = ViewShake;
 	const Wow::View::HeadOut Out = HeadFeel.Step(Head);
 
 	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
@@ -481,8 +482,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	Camera->AddRelativeLocation(FVector(-Out.Offset.Z, Out.Offset.X, Out.Offset.Y) * 100.0);
 	StepShoulder(DeltaSeconds, Ads);
 	// From behind, aiming brings the camera in and narrows the view less than the sight does.
-	const float Wide = UWowUserSettings::Get().Fov;  // (the player's own setting; 90 unless he changed it)
-	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, FMath::SmoothStep(0.0, 1.0, Ads)) : static_cast<double>(Wide);
+	const double Wide = UWowUserSettings::Get().Fov;  // (the player's own setting; 90 unless he changed it)
+	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, FMath::SmoothStep(0.0, 1.0, Ads)) : Wide;
 	const double Behind = Wide * Wow::View::BoomFov * FMath::Lerp(1.0, 0.8, Ads);
 	const double Share = bFromBehind ? FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare)) : 0.0;
 	Camera->SetFieldOfView(static_cast<float>(FMath::Lerp(Zoom, Behind, Share) * Out.Fov));
@@ -555,10 +556,12 @@ double AWowCharacter::Clear(const FVector& From, const FVector& Way) const
 void AWowCharacter::PlaceEye()
 {
 	const Wow::Movement::Posture& Body = Posture();
-	const double Up = Body.Eye(IsSliding()) * 100.0 - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	// Over a wall or through a window the body is bent: the eye goes where the head does.
+	const Wow::Movement::EyeOver Bent = Wow::Movement::OverEye(TraverseKind(), TraverseShare());
+	const double Up = (Body.Eye(IsSliding()) - Bent.Down) * 100.0 - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
 	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
-	const FVector Out(Body.Ahead() * 100.0 - Side.Z * 100.0, Side.X * 100.0, Side.Y * 100.0);
+	const FVector Out((Body.Ahead() + Bent.Ahead) * 100.0 - Side.Z * 100.0, Side.X * 100.0, Side.Y * 100.0);
 	EyeOffset = FVector(0.0, 0.0, Up);
 	const double Far = Out.Size();
 	if (Far > 0.5)
@@ -604,16 +607,32 @@ void AWowCharacter::ShowBody(bool bShow)
 		return;
 	}
 	bBodyShown = bShow;
-	const auto Turn = [](USceneComponent* Root, bool bHide)
+	const auto Turn = [this](USceneComponent* Root, bool bHide)
 	{
 		TArray<USceneComponent*> Parts;
 		Root->GetChildrenComponents(true, Parts);
 		Parts.Add(Root);
 		for (USceneComponent* C : Parts)
 		{
-			if (UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C); P && P->bOwnerNoSee != bHide)
+			UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C);
+			if (!P)
+			{
+				continue;
+			}
+			if (P->bOwnerNoSee != bHide)
 			{
 				P->SetOwnerNoSee(bHide);
+			}
+			// (A body drawn for its shadow alone beside first-person arms is never seen by its player,
+			// whatever the flag above says: it is of the world while he sees it from behind.)
+			if (!bHide && P->FirstPersonPrimitiveType == EFirstPersonPrimitiveType::WorldSpaceRepresentation)
+			{
+				ShadowOnly.Add(P);
+				P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
+			}
+			else if (bHide && ShadowOnly.Remove(P) > 0)
+			{
+				P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 			}
 		}
 	};
@@ -631,6 +650,7 @@ void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	{
 		bBoomClose = false;
 		BoomLong = 1.0;
+		Shoulder = WantShoulder = 1.0;
 		return;
 	}
 	const double Share = FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare));
@@ -644,7 +664,11 @@ void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	const FRotationMatrix Axes(Turn);
 	// From the eye without the head's bobbing: seen from behind the body moves, not the camera.
 	const FVector Eye = EyeLocation();
-	const FVector Side = Axes.GetScaledAxis(EAxis::Y) * Boom.Side.X * 100.0 * Share + FVector(0.0, 0.0, Boom.Side.Y * 100.0 * Share);
+	// A lean to the left brings the view over that shoulder (round a corner on that side the right one
+	// sees only the wall), one to the right back again.
+	WantShoulder = FMath::Abs(Lean) > 0.35f ? FMath::Sign(static_cast<double>(Lean)) : WantShoulder;
+	Shoulder = FMath::FInterpTo(Shoulder, WantShoulder, static_cast<double>(DeltaTime), 7.0);
+	const FVector Side = Axes.GetScaledAxis(EAxis::Y) * Boom.Side.X * Shoulder * 100.0 * Share + FVector(0.0, 0.0, Boom.Side.Y * 100.0 * Share);
 	const FVector Back = Axes.GetScaledAxis(EAxis::X) * -Boom.Back.Z * 100.0 * Share;
 	// First out to the shoulder, then back from there: against a wall behind, the head stays to one side.
 	const FVector Out = Eye + Side.GetSafeNormal() * Clear(Eye, Side);

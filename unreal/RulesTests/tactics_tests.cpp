@@ -209,6 +209,31 @@ TEST(tactics_bounds_from_cover_to_cover)
 	Check(Safe > Whole * 0.35, "and is behind something much of the way");
 }
 
+TEST(tactics_leaves_a_cover_with_none_after_it)
+{
+	// One good wall and sixty bare metres to an enemy who stays: not a match-long duel from there.
+	Yard Y;
+	Y.All.push_back({{-3.0, 0.0, -2.2}, {3.0, 1.2, -2.0}});
+	int Came = 0;
+	int CameHurt = 0;
+	for (uint64_t Seed = 1; Seed <= 10; ++Seed)
+	{
+		for (const double Health : {100.0, 30.0})
+		{
+			Puppet P(Seed);
+			P.B.Skill = 1.0;
+			P.B.Body.Health = Health;
+			for (double T = 0.0; T < (Health > 50.0 ? 25.0 : 40.0); T += 1.0 / 60.0)
+			{
+				P.Step(1.0 / 60.0, {Foe(0.0, -60.0)}, {}, Y);
+			}
+			(Health > 50.0 ? Came : CameHurt) += Flat(P.At, {0.0, 0.0, -60.0}) < 50.0 ? 1 : 0;
+		}
+	}
+	Check(Came >= 8, "out of it and at him before long");
+	Check(CameHurt >= 6, "later when badly hurt, not never");
+}
+
 TEST(tactics_open_ground)
 {
 	const Yard Y;
