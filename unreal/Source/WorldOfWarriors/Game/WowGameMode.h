@@ -69,6 +69,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void InitGameState() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void PreLoginAsync(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, const FOnPreLoginCompleteDelegate& OnComplete) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -160,6 +161,8 @@ protected:
 	const FString& GetServerTag() const { return ServerTag; }
 
 private:
+	// The player plays the backend's character `Id` (its record read, then its body made from it).
+	void PlayAs(AWowPlayerState* PS, const FString& Id);
 	void BalanceBots();
 	void OnPhaseStarted(int32 Phase);
 	// Results: each player's match money and experience to the backend (once per match).

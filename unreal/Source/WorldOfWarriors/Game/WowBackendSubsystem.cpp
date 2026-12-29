@@ -139,6 +139,22 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UWowBackendSubsystem::Request(cons
 	return R;
 }
 
+void UWowBackendSubsystem::Ask(const FString& Verb, const FString& Path, const TSharedRef<FJsonObject>& Body, FWowAnswered Done) const
+{
+	if (!IsEnabled())
+	{
+		Done.ExecuteIfBound(0, nullptr);
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(Verb, Path);
+	R->SetContentAsString(ToJson(Body));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		const int32 Code = bReplied && Reply.IsValid() ? Reply->GetResponseCode() : 0;
+		Done.ExecuteIfBound(Code, Code ? FromJson(Reply->GetContentAsString()) : nullptr);
+	});
+	R->ProcessRequest();
+}
+
 int32 UWowBackendSubsystem::DropLane(const FString& Lane, const FString& Prefix)
 {
 	const int32 N = Outbox.DropLane(TCHAR_TO_UTF8(*Lane), TCHAR_TO_UTF8(*Prefix));

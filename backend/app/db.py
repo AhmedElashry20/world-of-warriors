@@ -290,6 +290,9 @@ class PsycopgDatabase:
 
         self.pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=10, open=True)
 
+    def close(self) -> None:
+        self.pool.close()
+
     def _one(self, sql: str, params: dict) -> Any:
         import re
 

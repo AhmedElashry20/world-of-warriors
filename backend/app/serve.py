@@ -20,7 +20,7 @@ import uvicorn
 
 from .front import create_front
 from .identity import Identities
-from .main import database, from_environment
+from .main import database, from_database
 from .match import Config, Matchmaker
 from .signing import Signer
 from .web import Address
@@ -31,14 +31,17 @@ def _bind(name: str, default: str) -> tuple[str, int]:
     return host.strip("[]"), int(port)
 
 
-def servers() -> list[uvicorn.Server]:
+def servers() -> tuple[list[uvicorn.Server], list]:
+    """Both doors, and the databases to close after them."""
     signer = Signer(os.environ.get("WOW_SIGNING_KEY", ""), os.environ.get("WOW_SIGNING_KEY_OLD", ""))
     matchmaker = Matchmaker(Config.load(), signer)
-    front_url = os.environ.get("WOW_FRONT_DATABASE_URL", "")
-    if not front_url:
-        raise RuntimeError("WOW_FRONT_DATABASE_URL is not set")
-    service = from_environment(matchmaker)
-    front = create_front(database(front_url), signer, matchmaker, Identities.from_environment(),
+    urls = [os.environ.get(name, "") for name in ("WOW_DATABASE_URL", "WOW_FRONT_DATABASE_URL")]
+    if not all(urls):
+        raise RuntimeError("WOW_DATABASE_URL and WOW_FRONT_DATABASE_URL are both needed")
+    # A role each: the clients' door can call the account functions and nothing else (migration 017).
+    databases = [database(url) for url in urls]
+    service = from_database(databases[0], matchmaker)
+    front = create_front(databases[1], signer, matchmaker, Identities.from_environment(),
                          address=Address(os.environ.get("WOW_TRUSTED_PROXIES", "")))
     out = []
     for app, (host, port), most in ((service, _bind("WOW_SERVICE_BIND", "127.0.0.1:8080"), 500),
@@ -48,11 +51,11 @@ def servers() -> list[uvicorn.Server]:
         out.append(uvicorn.Server(uvicorn.Config(app, host=host, port=port, access_log=False, proxy_headers=False, server_header=False,
                                                  limit_concurrency=most, timeout_keep_alive=20, timeout_graceful_shutdown=10,
                                                  h11_max_incomplete_event_size=16 * 1024, log_level="info", lifespan="off")))
-    return out
+    return out, databases
 
 
 async def run() -> None:
-    both = servers()
+    both, databases = servers()
     for s in both:
         s.capture_signals = contextlib.nullcontext  # type: ignore[method-assign] (one handler for the two, below)
 
@@ -68,6 +71,9 @@ async def run() -> None:
     await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     stop()
     await asyncio.gather(*tasks)
+    for db in databases:
+        if hasattr(db, "close"):
+            db.close()
 
 
 if __name__ == "__main__":

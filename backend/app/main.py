@@ -652,7 +652,10 @@ def from_environment(matchmaker: Matchmaker | None = None) -> Starlette:
     url = os.environ.get("WOW_DATABASE_URL", "")
     if not url:
         raise RuntimeError("WOW_DATABASE_URL is not set")
-    db = database(url)
+    return from_database(database(url), matchmaker)
+
+
+def from_database(db: Database, matchmaker: Matchmaker | None = None) -> Starlette:
     talker: living.Talker | None = living.AnthropicTalker.from_environment()
     world = living.load()
     if talker is None and os.environ.get("WOW_LIVING_DEV") == "1":
