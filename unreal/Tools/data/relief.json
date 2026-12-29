@@ -1,0 +1,6 @@
+{
+	"cities": {
+		"amman": {"datum": 748.0, "strength": 1.0},
+		"algiers": {"datum": 0.0, "strength": 1.0}
+	}
+}
