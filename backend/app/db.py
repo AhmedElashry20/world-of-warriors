@@ -49,6 +49,7 @@ class Database(Protocol):
     def living_history(self, character_id: str, npc: str) -> list: ...
     def voice_get(self, line_id: str) -> dict | None: ...
     def voice_put(self, line_id: str, audio: bytes) -> None: ...
+    def ask(self, statement: str, **values: Any) -> Any: ...
 
 
 # Each statement is a psql script; values arrive as psql variables only.
@@ -120,6 +121,20 @@ _SQL = {
     "voice_get": "SELECT json_build_object('provider', provider, 'voice', voice, 'lang', lang, 'line', line, "
                  "'audio', encode(audio, 'hex')) FROM living_voice WHERE id = :'id';",
     "voice_put": "SELECT wow_living_voice_put(:'id', decode(:'audio', 'hex'));",
+    # Accounts and tickets (schema 17); the clients' door runs these as wow_front, functions only.
+    "use_token": "SELECT wow_use_token(:'hash', (:'expires')::double precision);",
+    "account": "SELECT wow_account((:'player')::uuid);",
+    "account_data": "SELECT wow_account_data((:'player')::uuid);",
+    "device_account": "SELECT wow_device_account(:'hash', :'platform', :'word', (:'make')::boolean);",
+    "identity_account": "SELECT wow_identity_account(:'subject', :'hash', :'platform');",
+    "link_identity": "SELECT wow_link_identity((:'player')::uuid, :'provider', :'subject');",
+    "unlink_identity": "SELECT wow_unlink_identity((:'player')::uuid, :'provider');",
+    "new_move_code": "SELECT wow_new_move_code((:'player')::uuid, :'code', (:'ttl')::integer);",
+    "move_device": "SELECT wow_move_device(:'code', :'hash', :'platform', (:'replace')::boolean);",
+    "set_age": "SELECT wow_set_age((:'player')::uuid, :'band');",
+    "rename_character": "SELECT wow_rename_character((:'player')::uuid, (:'character')::uuid, :'name');",
+    "erase_player": "SELECT wow_erase_player((:'player')::uuid, :'actor');",
+    "ticket_player": "SELECT wow_ticket_player((:'player')::uuid, (:'character')::uuid);",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -143,6 +158,11 @@ class PsqlDatabase:
 
     def ping(self) -> bool:
         return self._run("ping") == ["1"]
+
+    def ask(self, statement: str, **values: Any) -> Any:
+        """One of the statements that answer with one JSON value (None: no row, or null)."""
+        rows = self._run(statement, **values)
+        return json.loads(rows[0]) if rows else None
 
     def create_player(self, external_id: str) -> str:
         return self._run("create_player", external_id=external_id)[0]
@@ -286,6 +306,10 @@ class PsycopgDatabase:
 
     def ping(self) -> bool:
         return self._one(_SQL["ping"], {}) == 1
+
+    def ask(self, statement: str, **values: Any) -> Any:
+        """One of the statements that answer with one JSON value (None: no row, or null)."""
+        return self._one(_SQL[statement], self._p(**values))
 
     def create_player(self, external_id: str) -> str:
         return str(self._one(_SQL["create_player"], self._p(external_id=external_id)))
