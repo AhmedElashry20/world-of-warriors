@@ -31,7 +31,15 @@ TEST(objective_domination)
 	D.Flags[2].Progress = -0.4;  // being taken
 	Check((Objective::ForDomination(D, 0, Me) - D.Flags[2].Position).Length() < 1e-9, "all ours: defend the one being taken");
 	D.Flags[2].Progress = -1.0;
-	Check((Objective::ForDomination(D, 0, Me) - D.Flags[0].Position).Length() < 1e-9, "all safe: stay near");
+	for (int Id = 0; Id < 6; ++Id)
+	{
+		Check((Objective::ForDomination(D, 0, Me, -Id) - D.Flags[static_cast<size_t>(Id % 3)].Position).Length() < 1e-9, "all safe: they are shared out");
+	}
+	D.Flags[2].Owner = 1;
+	D.Flags[2].Progress = 1.0;
+	Check((Objective::ForDomination(D, 0, Me, 5) - D.Flags[1].Position).Length() < 1e-9, "one in five stays with ours nearest theirs");
+	Check((Objective::ForDomination(D, 0, Me, 6) - D.Flags[2].Position).Length() < 1e-9, "the others go for theirs");
+	Check((Objective::ForDomination(D, 1, Me, 5) - D.Flags[2].Position).Length() < 1e-9, "theirs with their only one");
 	Domination None;
 	None.Flags.clear();
 	Check((Objective::ForDomination(None, 0, Me) - Me).Length() < 1e-9, "no flags: stay");

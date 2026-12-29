@@ -45,7 +45,7 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	}
 	// ?bots=easy|normal|hard: how well they fight (none asked for: as strong as a player).
 	const FString Bots = UGameplayStatics::ParseOption(Options, TEXT("bots")).ToLower();
-	BotLevel = Bots == TEXT("easy") ? 0 : (Bots == TEXT("normal") ? 1 : (Bots == TEXT("hard") ? 2 : -1));
+	BotLevel = Bots == TEXT("easy") ? 0 : (Bots == TEXT("normal") ? 1 : (Bots == TEXT("hard") ? 2 : BotLevel));
 	// ?limit=5..500: the score that wins, when not the mode's own.
 	const FString Limit = UGameplayStatics::ParseOption(Options, TEXT("limit"));
 	if (!Limit.IsEmpty())

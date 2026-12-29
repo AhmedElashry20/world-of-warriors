@@ -8147,6 +8147,10 @@ msgctxt "WowStrings,ui.act.map"
 msgid "City map"
 msgstr "خريطة المدينة"
 
+msgctxt "WowStrings,ui.act.behind"
+msgid "View from behind"
+msgstr "المنظور من الخلف"
+
 msgctxt "WowStrings,ui.set.language.hint"
 msgid "The game's language. Takes effect at once."
 msgstr "لغة اللعبة. تتغير في الحال."

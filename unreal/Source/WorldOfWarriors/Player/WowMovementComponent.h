@@ -7,11 +7,16 @@
 // custom movement mode, predicted and replayed the same way; its sub-mode is the drop's phase.
 // Aboard, the body walks the plane's hold by the rules (Wow::Drop::Hold), based on the plane: its
 // place is sent in the plane's own space, however the plane banks.
+// The body's own moves (Rules/WowMove.h: its weight, going down to crouch and prone, the slide, the
+// way over a wall, up a ledge or through a window) are stepped here too, on the owner and the server
+// from the same moves; a correction brings the server's state of them along, so the owner's replay
+// starts from it.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Rules/WowDrop.h"
+#include "Rules/WowMove.h"
 #include "Rules/WowWeather.h"
 
 #include <string>
@@ -37,6 +42,24 @@ struct FWowNetworkMoveDataContainer : public FCharacterNetworkMoveDataContainer
 	FWowNetworkMoveData Moves[3];
 };
 
+// What the body is in the middle of: sent with the server's corrections.
+struct FWowBodyMoves
+{
+	Wow::Movement::Posture Posture;
+	Wow::Movement::TraversePath Path;
+	float SlideLeft = 0.f;
+
+	void Serialize(FArchive& Ar);
+};
+
+struct FWowMoveResponseContainer : public FCharacterMoveResponseDataContainer
+{
+	FWowBodyMoves Moves;
+
+	virtual void ServerFillResponseData(const UCharacterMovementComponent& CharacterMovement, const FClientAdjustment& PendingAdjustment) override;
+	virtual bool Serialize(UCharacterMovementComponent& CharacterMovement, FArchive& Ar, UPackageMap* PackageMap) override;
+};
+
 UCLASS()
 class WORLDOFWARRIORS_API UWowMovementComponent : public UCharacterMovementComponent
 {
@@ -57,8 +80,23 @@ public:
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
 	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 
-	// Whether the sprint the owner asks for is allowed now (mostly forward, standing).
+	// Whether the sprint the owner asks for is allowed now (mostly forward, standing, the breath and
+	// both legs for it).
 	bool CanSprintNow() const;
+
+	// The body's own moves now (Rules/WowMove.h).
+	const FWowBodyMoves& BodyMoves() const { return Body; }
+	// Its own machine, on a server: how many times the server has put its moves right (the net test).
+	int32 GetCorrections() const { return Corrections; }
+	bool IsSliding() const { return Body.SlideLeft > 0.f; }
+	bool IsTraversing() const { return Body.Path.Active(); }
+	// On what the owner's Jump finds ahead (a low wall, a ledge, a window) the body goes over it, up it
+	// or through it instead of jumping. False: nothing there, jump.
+	bool TryTraverse();
+	// Seen from another machine: the posture eased towards the stance the server sends.
+	void StepProxy(int32 Stance, bool bSliding, float DeltaSeconds);
+	// The custom mode's sub-mode while traversing (1 to 3 are the drop's phases).
+	static constexpr uint8 TraverseMode = 4;
 
 	// The ground and the wind for the move now (Wow::GoingFor: surface, slope, wind): the factor on
 	// the gait's speed and the effort (the server's vitals tire the body by it). Standing, in the
@@ -114,18 +152,33 @@ private:
 
 public:
 
-	// The look's pitch of the move being replayed on the owner after a correction (the saved
-	// move's; the live control rotation is the newest frame's).
+	// The look of the move being replayed on the owner after a correction (the saved move's; the
+	// live control rotation is the newest frame's).
 	float ReplayPitch = 0.f;
 	float ReplayYaw = 0.f;
+
+	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
+	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
+	virtual void MoveSmooth(const FVector& InVelocity, const float DeltaSeconds, FStepDownResult* OutStepDownResult = nullptr) override;
 
 protected:
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 	virtual void OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode) override;
 	virtual void MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel) override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+	virtual void OnClientCorrectionReceived(class FNetworkPredictionData_Client_Character& ClientData, float TimeStamp, FVector NewLocation, FVector NewVelocity,
+		FMovementBaseInterfaceData* NewMovementBaseInterfaceData, FName NewBaseBoneName, bool bHasBase, bool bBaseRelativePosition, uint8 ServerMovementMode,
+		FVector ServerGravityDirection) override;
 
 private:
+	int32 Corrections = 0;
+	FWowBodyMoves Body;
+	FWowMoveResponseContainer MoveResponseContainer;
+	// One step of the body's moves: the slide's start and end, the posture, the capsule's height.
+	void StepBody(float DeltaSeconds);
+	void PhysTraverse(float DeltaTime, int32 Iterations);
+	// The capsule of a crouched body: lower once it lies down.
+	void FitCapsule();
 	// Jump as this move had it: latched before the engine clears the jump input (which it does
 	// before the physics runs), so the drop sees it on the owner, in replays and on the server.
 	bool bDropJump = false;
@@ -146,6 +199,8 @@ public:
 	uint8 bSavedWantsToWalk : 1;
 	uint8 bSavedWantsToProne : 1;
 	uint8 bSavedWantsToAim : 1;
+	// In the middle of something (going down, sliding, over a wall): such moves are not joined.
+	uint8 bSavedBusy : 1;
 	double SavedAirTime = 0.0;
 
 	virtual void Clear() override;

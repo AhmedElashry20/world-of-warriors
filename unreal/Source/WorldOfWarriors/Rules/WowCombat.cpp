@@ -358,7 +358,7 @@ WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool 
 		Cooldown += Data.FireInterval();
 		Bloom = std::min(Bloom + Data.SpreadPerShot, Data.SpreadMaxBloom);
 		bPressSpent = !Data.bAutomatic;
-		const double K = Math::Lerp(1.0, Data.RecoilAdsFactor, Ads);
+		const double K = Math::Lerp(1.0, Data.RecoilAdsFactor, Ads) * KickScale;
 		const double Side = PatternSide(Data, Burst) * Data.RecoilSide + Rng.Range(-1.0, 1.0) * Data.RecoilSide * PatternJitter;
 		Recoil.X = std::min(Recoil.X + Data.RecoilUp * K, MaxRecoilUp);
 		Recoil.Y = Math::Clamp(Recoil.Y + Side * K, -MaxRecoilSide, MaxRecoilSide);
@@ -1019,6 +1019,7 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 		Input Held = In;
 		Held.Buttons = In.Buttons & ~(Input::Fire | Input::Aim | Input::Reload);
 		Current().AimScale = AimFactor;
+		Current().KickScale = KickFactor;
 		static_cast<WeaponStepResult&>(Out) = Current().Step(Held, Dt, Speed, bGrounded, bSprinting, RunSpeed, SeedBase);
 		// A trigger held through the draw does not fire a semi-automatic the moment it is ready.
 		if (In.Has(Input::Fire))
@@ -1029,6 +1030,7 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 	else
 	{
 		Current().AimScale = AimFactor;
+		Current().KickScale = KickFactor;
 		static_cast<WeaponStepResult&>(Out) = Current().Step(In, Dt, Speed, bGrounded, bSprinting, RunSpeed, SeedBase);
 	}
 	Out.bSwitched = bSwitched;

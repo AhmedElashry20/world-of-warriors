@@ -4,10 +4,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/WowHit.h"
 #include "GameFramework/Character.h"
+#include "Rules/WowCamera.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowRules.h"
 #include "Rules/WowDrop.h"
+#include "Rules/WowMove.h"
 #include "Rules/WowView.h"
 
 #include "WowCharacter.generated.h"
@@ -67,6 +70,49 @@ public:
 	// A landing: a hard one hurts, a fall from about 5 m breaks a leg (Wow::Wounds::Fall; the server's).
 	virtual void Landed(const FHitResult& Hit) override;
 
+	// ---- Being hit ----
+	// On every machine: this soldier was struck (blood, a flinch, the way it falls).
+	FOnWowHit OnWowHit;
+	// Server: tells everyone (`Part`: Wow::Wounds::Zone).
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastHit(FVector_NetQuantize10 Where, FVector_NetQuantizeNormal Normal, FVector_NetQuantizeNormal Direction, uint8 Part, float Amount, bool bKilled);
+	// The hurt player's own machine: from where and how hard (the view is thrown; the screen's red).
+	UFUNCTION(Client, Unreliable)
+	void ClientHurt(FVector_NetQuantize From, float Amount, bool bHead);
+	FOnWowHurt OnWowHurt;
+	// The shock of a blast or of a round passing close, on the machine of whoever is near.
+	static void FeelBlast(const UWorld* World, const FVector& Where);
+	static void FeelShots(const UWorld* World, const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends);
+
+	// ---- Knocked down (a squad's soldier: Wow::Downed) ----
+	bool IsKnocked() const { return bKnocked; }
+	// How far a mate has got with raising it, 0 .. 1.
+	float ReviveShare() const { return Reviving / 255.f; }
+	void SetKnocked(bool bNow);
+	void SetReviveShare(float Share) { Reviving = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(Share, 0.f, 1.f) * 255.f)); }
+
+	// ---- The body's moves, for whoever draws it (every machine) ----
+	// Over, onto or through what, and how far into it (0 .. 1).
+	Wow::Movement::Traverse TraverseKind() const;
+	float TraverseShare() const;
+	bool IsSliding() const;
+	// On its way down to the ground or up from it (0 off the ground .. 1 lying), and crouched (0 .. 1).
+	const Wow::Movement::Posture& Posture() const;
+	FVector FeetLocation() const;
+	// -1 left .. 1 right.
+	float GetLean() const { return Lean; }
+
+	// ---- The view from behind (its player's machine) ----
+	// Drawn over the shoulder now, the body seen and the arms not (V; back to the eye through a
+	// scope, or with no room behind).
+	bool IsSeenFromBehind() const { return bFromBehind; }
+	// The look a shot must have to land where the crosshair of that view is (the recoil taken out:
+	// the weapon adds it).
+	FRotator ShoulderAim() const;
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
+
+	virtual void CheckJumpInput(float DeltaTime) override;
+
 	// The body's speed factor (fatigue, injury, age, load), from the server.
 	float GetSpeedFactor() const { return SpeedFactor; }
 
@@ -78,12 +124,14 @@ public:
 	// decided at once where this machine is the server.
 	void StepWeapon(const FWowInputFrame& Frame, float DeltaSeconds);
 
-	// Leans towards what the input holds (Q / E), not while sprinting.
+	// The weapon is in the hands but cannot be used: over a wall, going down to the ground or up.
+	bool IsWeaponAway() const;
+	// Leans towards what the input holds (Q / E), not while sprinting, nor into a wall.
 	void StepLean(const Wow::Input& In, float DeltaSeconds);
 
 	// The rules' pose now (for lag compensation and the AI's senses).
 	Wow::Pose CurrentPose() const;
-	// The rules' stance: Movement::Stand / Crouch / Prone.
+	// The rules' stance: Movement::Stand / Crouch / Prone / Slide.
 	int32 Stance() const;
 	// Where the eyes are, in the world.
 	FVector EyeLocation() const;
@@ -147,6 +195,16 @@ protected:
 	UPROPERTY(Replicated)
 	uint8 RepStance = 0;
 
+	// What it is climbing over (Wow::Movement::Traverse), for the other machines.
+	UPROPERTY(Replicated)
+	uint8 RepTraverse = 0;
+
+	UPROPERTY(Replicated)
+	bool bKnocked = false;
+
+	UPROPERTY(Replicated)
+	uint8 Reviving = 0;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;
 
@@ -181,5 +239,26 @@ private:
 	void StepNightVision();
 	bool bNightVisionShown = false;
 	static constexpr float BaseFov = 90.f;
-	static constexpr float EyeHeight = 72.f;  // cm over the capsule's centre: 1.62 m over the feet
+	// Where the eye is: over the feet by the posture, aside by the lean, ahead lying down, stopped short
+	// of walls; the camera sits there (with the head's small movements on the player's own machine).
+	void PlaceEye();
+	FVector EyeOffset = FVector(0.0, 0.0, 72.0);  // from the capsule's centre, turned with the body
+	// Aside and ahead of the body's middle as far as nothing solid is in the way.
+	double Clear(const FVector& From, const FVector& Way) const;
+	// What the head does (Wow::View::Head), and the last frame's look for its turning.
+	Wow::View::Head HeadFeel;
+	float LastYaw = 0.f;
+	bool bJumpWasDown = false;
+	double TraverseAt = 0.0;     // when this machine saw it begin
+	uint8 SeenTraverse = 0;
+	// From behind: how far out of the eye the view is (0 .. 1), the room the camera has.
+	float BehindShare = 0.f;
+	bool bFromBehind = false;
+	bool bBoomClose = false;
+	double BoomLong = 1.0;
+	bool bBodyShown = false;
+	FVector ShoulderAt = FVector::ZeroVector;
+	void StepShoulder(float DeltaSeconds, double Ads);
+	// The body and what it holds shown to its own player (and the arms not), or the other way round.
+	void ShowBody(bool bShow);
 };

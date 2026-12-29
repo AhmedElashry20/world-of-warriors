@@ -13,6 +13,7 @@
 #include "InputModifiers.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowChute.h"
+#include "Player/WowDeathView.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
@@ -28,6 +29,7 @@
 AWowPlayerController::AWowPlayerController()
 {
 	bShowMouseCursor = false;
+	DeathView = CreateDefaultSubobject<UWowDeathView>(TEXT("DeathView"));
 }
 
 UInputAction* AWowPlayerController::MakeAction(const TCHAR* Name, bool bAxis2D)
@@ -105,13 +107,16 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(One, EKeys::One);
 	Context->MapKey(Two, EKeys::Two);
 	Context->MapKey(Two, EKeys::Gamepad_FaceButton_Top);
-	// Life mode: X eats the best food carried, V drinks from the flask (asked of the server).
+	// Life mode: X eats the best food carried, H drinks from the flask (asked of the server).
 	UInputAction* Eat = MakeAction(TEXT("Eat"), false);
 	UInputAction* Drink = MakeAction(TEXT("Drink"), false);
 	Context->MapKey(Eat, EKeys::X);
-	Context->MapKey(Drink, EKeys::V);
+	Context->MapKey(Drink, EKeys::H);
 	Context->MapKey(Eat, EKeys::Gamepad_DPad_Up);
 	Context->MapKey(Drink, EKeys::Gamepad_DPad_Down);
+	// V: seen from behind the shoulder, or by the soldier's own eyes again.
+	UInputAction* Behind = MakeAction(TEXT("ThirdPerson"), false);
+	Context->MapKey(Behind, EKeys::V);
 	// Tab (the gamepad's view button) holds up the score table in a match and opens the character sheet
 	// in Life mode's world; I the sheet anywhere; M (up on the d-pad) the whole map.
 	UInputAction* Board = MakeAction(TEXT("Sheet"), false);
@@ -154,6 +159,7 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
+		EIC->BindAction(Behind, ETriggerEvent::Started, this, &AWowPlayerController::OnThirdPerson);
 		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
 		EIC->BindAction(Board, ETriggerEvent::Started, this, &AWowPlayerController::OnBoard);
 		EIC->BindAction(Board, ETriggerEvent::Completed, this, &AWowPlayerController::OnBoardOff);
@@ -481,6 +487,19 @@ void AWowPlayerController::OnDrink()
 	}
 }
 
+void AWowPlayerController::OnThirdPerson()
+{
+	if (!bSheetOpen && !IsTalkOpen())
+	{
+		bThirdPerson = !bThirdPerson;
+	}
+}
+
+void AWowPlayerController::ClientDied_Implementation(AWowCharacter* By, FName With, bool bHead)
+{
+	DeathView->Died(GetPawn<AWowCharacter>(), By, With, bHead);
+}
+
 void AWowPlayerController::ClientRadio_Implementation(FName Who, FName Say)
 {
 	const FName Table(TEXT("WowStrings"));
@@ -608,6 +627,13 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 		FWowInputFrame Step = Frame;
 		Step.Seq = ++Seq;
 		Step.Buttons |= HeldSinceTick;
+		if (Soldier->IsSeenFromBehind())
+		{
+			// The shot leaves the soldier's eye, for the point under the crosshair of the view behind it.
+			const FRotator Aim = Soldier->ShoulderAim();
+			Step.Yaw = static_cast<float>(Aim.Yaw);
+			Step.Pitch = static_cast<float>(Aim.Pitch);
+		}
 		HeldSinceTick = 0;
 		Soldier->StepWeapon(Step, static_cast<float>(1.0 / AWowCharacter::PoseRate));
 	}

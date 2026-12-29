@@ -11,6 +11,7 @@
 
 #include "WowPlayerController.generated.h"
 
+class AWowCharacter;
 class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -89,9 +90,8 @@ public:
 	void ClientHitConfirm(bool bHead, bool bKilled, bool bArmour = false);
 
 	// ---- What the player's screen shows, and the lobby's choices ---- (Player/WowPlayerScreens.cpp)
-	// Server: this player's soldier was hurt, by something at `From`.
-	UFUNCTION(Client, Unreliable)
-	void ClientHurt(FVector_NetQuantize From, uint8 Amount);
+	// This player's soldier was hurt, by something at `From` (AWowCharacter::ClientHurt).
+	void NoteHurt(const FVector& From, float Amount);
 	struct FHurt
 	{
 		FVector From;
@@ -125,6 +125,16 @@ public:
 
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
+
+	// The view from behind the soldier's shoulder (V), kept from one life to the next.
+	bool IsThirdPerson() const { return bThirdPerson; }
+	void SetThirdPerson(bool bOn) { bThirdPerson = bOn; }
+
+	// Server: our soldier died, by whom (none: a fall, the zone, or too far off to be known here)
+	// and with what: the fall is watched, then the killer's view of it (UWowDeathView).
+	UFUNCTION(Client, Reliable)
+	void ClientDied(AWowCharacter* By, FName With, bool bHead);
+	class UWowDeathView* GetDeathView() const { return DeathView; }
 
 	// Living World: the talk window with person `Npc` (opened by the server when Use reached them).
 	UFUNCTION(Client, Reliable)
@@ -179,6 +189,7 @@ private:
 	void OnPistol();
 	void OnEat();
 	void OnDrink();
+	void OnThirdPerson();
 	void OnSheet();
 	void OnBoard();
 	void OnBoardOff();
@@ -200,6 +211,10 @@ private:
 	int32 SheetChoice = 0;
 	void RefreshPrompt();
 	bool bPromptKey = true;
+
+	bool bThirdPerson = false;
+	UPROPERTY()
+	class UWowDeathView* DeathView = nullptr;
 
 	UPROPERTY()
 	UInputMappingContext* Context = nullptr;

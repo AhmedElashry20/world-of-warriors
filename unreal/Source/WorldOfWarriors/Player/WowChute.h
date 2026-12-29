@@ -44,6 +44,8 @@ public:
 	// What the soldier is told now: boarding, standing by, steering (empty: nothing).
 	FText Hint() const;
 	bool IsOutside() const { return Outside > 0.02f; }
+	// Far enough out to see the player's own body (AWowCharacter::ShowBody).
+	bool IsSeen() const { return Outside > 0.12f; }
 	// The eye itself while the camera is elsewhere.
 	FVector Eye() const { return EyeAt; }
 

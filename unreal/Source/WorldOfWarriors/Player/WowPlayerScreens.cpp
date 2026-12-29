@@ -116,8 +116,13 @@ void AWowPlayerController::NoteHit(bool bHead, bool bKilled, bool bArmour)
 	++Hit.Count;
 }
 
-void AWowPlayerController::ClientHurt_Implementation(FVector_NetQuantize From, uint8 Amount)
+void AWowPlayerController::NoteHurt(const FVector& From, float Amount)
 {
+	// (A fall comes from nowhere: nothing to point at.)
+	if (const APawn* Mine = GetPawn(); Mine && FVector::DistSquared(Mine->GetActorLocation(), From) < FMath::Square(60.0))
+	{
+		return;
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	LastHurts.RemoveAll([Now](const FHurt& H) { return Now - H.At > Wow::Hud::HurtShown; });
 	// The same gun again: its mark is lit anew, not doubled.
@@ -129,7 +134,7 @@ void AWowPlayerController::ClientHurt_Implementation(FVector_NetQuantize From, u
 			return;
 		}
 	}
-	LastHurts.Add({From, static_cast<float>(Amount), Now});
+	LastHurts.Add({From, Amount, Now});
 }
 
 // ---------------------------------------------------------------- Looking round

@@ -79,7 +79,7 @@ namespace
 				{Bit(Wow::Input::Melee), TEXT("ui.act.melee")}}},
 			{TEXT("ui.keys.body"), {{Bit(Wow::Input::Use), TEXT("ui.act.use")}, {Bit(Wow::Input::Heal), TEXT("ui.act.heal")}, {Bit(Wow::Input::Boost), TEXT("ui.act.boost")},
 				{TEXT("Eat"), TEXT("ui.act.eat")}, {TEXT("Drink"), TEXT("ui.act.drink")}, {TEXT("NightVision"), TEXT("ui.act.nvg")}}},
-			{TEXT("ui.keys.windows"), {{TEXT("Sheet"), TEXT("ui.act.board")}, {TEXT("SheetOnly"), TEXT("ui.act.sheet")}, {TEXT("Map"), TEXT("ui.act.map")}}},
+			{TEXT("ui.keys.windows"), {{TEXT("Sheet"), TEXT("ui.act.board")}, {TEXT("SheetOnly"), TEXT("ui.act.sheet")}, {TEXT("Map"), TEXT("ui.act.map")}, {TEXT("ThirdPerson"), TEXT("ui.act.behind")}}},
 		};
 		return All;
 	}

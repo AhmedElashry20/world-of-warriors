@@ -175,12 +175,12 @@ private:
 			const TMap<FString, FString> Kept = UWowUserSettings::Get().KeyChanges;
 			Ui->ResetKeys();
 			const FKey Was = Ui->KeyFor("Eat", false);
-			Ui->Rebind(TEXT("Eat:X"), EKeys::V);
-			Test->TestTrue(TEXT("The new key is the action's"), Ui->KeyFor("Eat", false) == EKeys::V && Was == EKeys::X);
+			Ui->Rebind(TEXT("Eat:X"), EKeys::H);
+			Test->TestTrue(TEXT("The new key is the action's"), Ui->KeyFor("Eat", false) == EKeys::H && Was == EKeys::X);
 			Test->TestEqual(TEXT("... taken from the one that had it"), Ui->LastLosers().Num(), 1);
 			Test->TestFalse(TEXT("... which has none now"), Ui->KeyFor("Drink", false).IsValid());
 			Ui->ResetKeys();
-			Test->TestTrue(TEXT("The defaults come back"), Ui->KeyFor("Drink", false) == EKeys::V && Ui->KeyFor("Eat", false) == EKeys::X);
+			Test->TestTrue(TEXT("The defaults come back"), Ui->KeyFor("Drink", false) == EKeys::H && Ui->KeyFor("Eat", false) == EKeys::X);
 			for (const TPair<FString, FString>& K : Kept)
 			{
 				Ui->Rebind(K.Key, K.Value == TEXT("None") ? EKeys::Invalid : FKey(*K.Value));

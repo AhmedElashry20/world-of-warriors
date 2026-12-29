@@ -200,8 +200,9 @@ private:
 namespace Objective
 {
 	// Domination: the nearest flag its team does not hold; all held: the nearest one being taken
-	// back (progress against it), else the nearest.
-	Vec2 ForDomination(const Domination& D, int Team, const Vec2& Me);
+	// back (progress against it), else the nearest. One in five of a side (by `Id`) stays with a flag
+	// it holds instead, the one nearest the enemy's; with all of them held they share them out.
+	Vec2 ForDomination(const Domination& D, int Team, const Vec2& Me, int Id = 1);
 	// Hardpoint: the zone; in its last `Soon` seconds, the next one (to be there first).
 	constexpr double HardpointSoon = 10.0;
 	Vec2 ForHardpoint(const Hardpoint& H);

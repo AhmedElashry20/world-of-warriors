@@ -2035,6 +2035,7 @@ ui.act.nvg,Night vision
 ui.act.board,Score table
 ui.act.sheet,Character sheet
 ui.act.map,City map
+ui.act.behind,View from behind
 ui.set.language.hint,The game's language. Takes effect at once.
 ui.set.crosshair,Crosshair
 ui.set.cross_shape,Shape

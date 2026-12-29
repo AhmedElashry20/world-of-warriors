@@ -136,6 +136,7 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	const AWowCharacter* S = Soldier();
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
 	Loadout->AimFactor = S && S->GetVitals() ? S->GetVitals()->AimFactor() : 1.0;
+	Loadout->KickFactor = S && S->GetVitals() ? S->GetVitals()->KickFactor() : 1.0;
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
 	LocalShots += static_cast<uint32>(Out.Fired);
 	HandlingSounds(Out);
@@ -250,6 +251,9 @@ void UWowWeaponComponent::Strike(double Yaw)
 		if (UWowVitalsComponent* Its = Other->GetVitals())
 		{
 			bKilled = Its->ApplyDamage(static_cast<float>(Damage), false, true, S->GetController(), FName(TEXT("fists")));
+			const FVector Blow = (Other->GetActorLocation() - S->GetActorLocation()).GetSafeNormal2D();
+			const FVector Struck = Other->GetActorLocation() - Blow * 25.0 + FVector(0.0, 0.0, 35.0);
+			Other->MulticastHit(Struck, -Blow, Blow, static_cast<uint8>(Wow::Wounds::Zone::Torso), static_cast<float>(Its->LastThrough()), bKilled);
 		}
 	}
 	else if (AWowAnimal* A = Cast<AWowAnimal>(Who[Hit]))
@@ -325,9 +329,10 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	}
 	// The server's own check, whatever a client sent: no weapon from the plane to the ground.
 	Wow::Input In = InFrame;
-	In.Buttons = BusyButtons(In.Buttons, S->HandsBusy());
+	In.Buttons = BusyButtons(In.Buttons, S->HandsBusy() || S->IsWeaponAway());
 	if (UWowVitalsComponent* V = S->GetVitals())
 	{
+		Loadout->KickFactor = V->KickFactor();
 		Loadout->HpNow = V->GetHealth();
 		Loadout->HpMax = V->GetMaxHealth();
 		Loadout->AimFactor = V->AimFactor();
@@ -390,12 +395,13 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 				PC->ClientHitConfirm(bHead, bKilled, bArmour);
 			}
 		}
-		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
+		ShotAt = GetWorld()->GetTimeSeconds();
+		// Every bot hears it (the brain decides what a shot that far off is to it).
 		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
 		{
 			if (It->GetPawn() != S)
 			{
-				It->HearShot(Eye);
+				It->HearShot(Eye, S->GetController());
 			}
 		}
 	}
@@ -611,6 +617,10 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 					{
 						V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);
 					}
+					// Out of the body where it went in (from the body's own axis, leaning back at the shooter).
+					const FVector Struck = Start + Dir * (Best.Dist * 100.0);
+					const FVector Out = ((Struck - WowConvert::ToUnreal(BestPose.Feet)).GetSafeNormal2D() - Dir).GetSafeNormal();
+					Victim->MulticastHit(Struck, Out, Dir, static_cast<uint8>(Zone), static_cast<float>(V->LastThrough()), Result.bKilled);
 					UWowVitalsComponent* Mine = Shooter->GetVitals();
 					if (bTrains && Mine)
 					{
@@ -673,6 +683,7 @@ void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>
 	{
 		Fx->Volley(Soldier(), From, Ends, Bodies);
 	}
+	AWowCharacter::FeelShots(World, Soldier(), From, Ends);
 }
 
 void UWowWeaponComponent::HandlingSounds(const Wow::LoadoutStepResult& Out) const

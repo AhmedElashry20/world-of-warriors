@@ -13,9 +13,11 @@
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowChute.h"
+#include "Player/WowDeathView.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowPlayerController.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowWeather.h"
 #include "Survival/WowVitalsComponent.h"
@@ -32,8 +34,8 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(GetCapsuleComponent());
-	// The rules' standing eye: 1.62 m over the feet (the capsule's centre is 0.9 m up).
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
+	// The rules' standing eye: 1.62 m over the feet (PlaceEye moves it with the posture).
+	Camera->SetRelativeLocation(EyeOffset);
 	// Turned each frame by UpdateView (the look plus recoil, punch and lean).
 	Camera->bUsePawnControlRotation = false;
 	Camera->SetFieldOfView(BaseFov);
@@ -71,6 +73,9 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowCharacter, SpeedFactor);
 	DOREPLIFETIME_CONDITION(AWowCharacter, Lean, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(AWowCharacter, RepTraverse, COND_SimulatedOnly);
+	DOREPLIFETIME(AWowCharacter, bKnocked);
+	DOREPLIFETIME(AWowCharacter, Reviving);
 	DOREPLIFETIME(AWowCharacter, bDead);
 	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
@@ -88,11 +93,16 @@ int32 AWowCharacter::Stance() const
 		return RepStance;
 	}
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
-	if (Move && Move->bWantsToProne)
+	if (!Move)
 	{
-		return Wow::Movement::Prone;
+		return bIsCrouched ? Wow::Movement::Crouch : Wow::Movement::Stand;
 	}
-	return bIsCrouched ? Wow::Movement::Crouch : Wow::Movement::Stand;
+	// Diving through a window the body is level.
+	if (Move->IsTraversing())
+	{
+		return Move->BodyMoves().Path.Kind == Wow::Movement::Traverse::Window ? Wow::Movement::Prone : Wow::Movement::Crouch;
+	}
+	return Move->BodyMoves().Posture.Stance(Move->IsSliding());
 }
 
 FVector AWowCharacter::EyeLocation() const
@@ -101,7 +111,12 @@ FVector AWowCharacter::EyeLocation() const
 	{
 		return Chute->Eye();
 	}
-	return Camera ? Camera->GetComponentLocation() : GetActorLocation();
+	return GetActorLocation() + GetActorRotation().RotateVector(EyeOffset);
+}
+
+FVector AWowCharacter::FeetLocation() const
+{
+	return GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 }
 
 Wow::Pose AWowCharacter::CurrentPose() const
@@ -163,8 +178,10 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	{
 		UnCrouch();
 	}
-	// (In the plane and falling, Use leaps and opens the parachute as Jump does.)
-	if ((In.Has(Wow::Input::Jump) && !In.Has(Wow::Input::Crouch) && !In.Has(Wow::Input::Prone)) || (bInAir && In.Has(Wow::Input::Use)))
+	// One jump a press; held in the air it still catches an edge just out of reach (and leaves the
+	// plane, opens the parachute: there Use does as Jump).
+	const bool bJump = (In.Has(Wow::Input::Jump) && !In.Has(Wow::Input::Crouch) && !In.Has(Wow::Input::Prone)) || (bInAir && In.Has(Wow::Input::Use));
+	if (bJump && (!bJumpWasDown || !Move || !Move->IsMovingOnGround() || bPathDriven))
 	{
 		Jump();
 	}
@@ -172,6 +189,7 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	{
 		StopJumping();
 	}
+	bJumpWasDown = bJump;
 	// The move: the rules' wish direction (yaw turns the stick), handed to the movement component.
 	if (!bPathDriven)
 	{
@@ -194,7 +212,7 @@ void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds
 	}
 	// From the plane to the ground the weapon is put away (the same on the server and the owner).
 	FWowInputFrame Frame = InFrame;
-	In.Buttons = Weapon->BusyButtons(In.Buttons, HandsBusy());
+	In.Buttons = Weapon->BusyButtons(In.Buttons, HandsBusy() || IsWeaponAway());
 	Frame.Buttons = In.Buttons;
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	const bool bGrounded = Move ? Move->IsMovingOnGround() : true;
@@ -204,12 +222,38 @@ void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds
 void AWowCharacter::StepLean(const Wow::Input& In, float DeltaSeconds)
 {
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
-	Lean = static_cast<float>(Wow::Movement::LeanToward(Lean, In, DeltaSeconds, !Move || !Move->CanSprintNow()));
+	const bool bMay = !Move || (!Move->CanSprintNow() && !Move->IsSliding() && !Move->IsTraversing() && !bKnocked);
+	Lean = static_cast<float>(Wow::Movement::LeanToward(Lean, In, DeltaSeconds, bMay));
+	// Only as far as there is room beside the head.
+	if (FMath::Abs(Lean) > 0.05f)
+	{
+		const FVector Up(0.0, 0.0, EyeOffset.Z);
+		const FVector Side = GetActorRightVector() * FMath::Sign(Lean) * Wow::Movement::LeanOffset * 100.0;
+		const double Room = Clear(GetActorLocation() + Up, Side) / (Wow::Movement::LeanOffset * 100.0);
+		Lean = FMath::Clamp(Lean, static_cast<float>(-Room), static_cast<float>(Room));
+	}
+}
+
+bool AWowCharacter::IsWeaponAway() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	return Move && (Move->IsTraversing() || Move->BodyMoves().Posture.Busy());
 }
 
 void AWowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UWowMovementComponent* Moves = Cast<UWowMovementComponent>(GetCharacterMovement());
+	if (Moves && GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		Moves->StepProxy(RepStance, RepStance == Wow::Movement::Slide, DeltaSeconds);
+	}
+	// When what it climbs over was first seen (another machine's: how far through it is by the clock).
+	if (const uint8 Kind = static_cast<uint8>(TraverseKind()); Kind != SeenTraverse)
+	{
+		SeenTraverse = Kind;
+		TraverseAt = GetWorld()->GetTimeSeconds();
+	}
 	UpdateView(DeltaSeconds);
 	// The jump by Agility (the server and the owner alike: the owner predicts it).
 	if (UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement()); Move && Vitals)
@@ -237,6 +281,7 @@ void AWowCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	RepStance = static_cast<uint8>(Stance());
+	RepTraverse = static_cast<uint8>(Moves && Moves->IsTraversing() ? Moves->BodyMoves().Path.Kind : Wow::Movement::Traverse::None);
 	// The goggles come off when they are no longer carried (sold, dropped) or the body dies.
 	if (bNightVision && (bDead || !Vitals || !Wow::NightVision::Owns(Vitals->GetSheet())))
 	{
@@ -303,15 +348,31 @@ bool AWowCharacter::CanJumpInternal_Implementation() const
 {
 	// A jump costs stamina (the rules' JumpStaminaCost): with too little, no jump (the owner
 	// predicts by the replicated stamina).
-	const bool bBreath = !Vitals || Vitals->GetStamina() >= static_cast<float>(CachedRules.JumpStaminaCost);
-	return !IsAsleep() && bBreath && Super::CanJumpInternal_Implementation();
+	const bool bBreath = !Vitals || Vitals->GetStamina() >= static_cast<float>(Vitals->JumpCost());
+	return !IsAsleep() && !bKnocked && bBreath && Super::CanJumpInternal_Implementation();
+}
+
+void AWowCharacter::CheckJumpInput(float DeltaTime)
+{
+	// The jump key at a wall, a ledge or a window goes over it, up it or through it (on the owner,
+	// in its replays and on the server alike: all of them ask here).
+	UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	if (bPressedJump && Move && Move->TryTraverse())
+	{
+		JumpCurrentCountPreJump = JumpCurrentCount;
+		// (The engine lets go of the key when the body leaves its feet: this move must still say it
+		// was down, or the server walks this one and starts the climb a move later.)
+		bPressedJump = true;
+		return;
+	}
+	Super::CheckJumpInput(DeltaTime);
 }
 
 void AWowCharacter::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
 	// Paid for on the server; only a jump paid for trains.
-	if (HasAuthority() && Vitals && Vitals->SpendStrike(CachedRules.JumpStaminaCost, 0.0))
+	if (HasAuthority() && Vitals && Vitals->PayJump())
 	{
 		Vitals->Train(TEXT("jump"));
 	}
@@ -331,7 +392,7 @@ void AWowCharacter::Landed(const FHitResult& Hit)
 bool AWowCharacter::HandsBusy() const
 {
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
-	return Wow::Drop::HandsBusy(DropPhase()) || (Move && Move->IsSwimming()) || IsAsleep();
+	return Wow::Drop::HandsBusy(DropPhase()) || (Move && Move->IsSwimming()) || IsAsleep() || bKnocked;
 }
 
 Wow::Drop::Phase AWowCharacter::DropPhase() const
@@ -346,10 +407,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	{
 		return;
 	}
-	// The side step of the lean, on every machine: the server's shots leave from this eye too.
-	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
-	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
-	Camera->SetRelativeLocation(FVector(-Side.Z * 100.0, Side.X * 100.0, EyeHeight + Side.Y * 100.0));
+	PlaceEye();
+	Camera->SetRelativeLocation(EyeOffset);
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !PC->IsLocalController())
@@ -360,6 +419,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 		bHasLastLook = false;
 		LastBreath = FVector2D::ZeroVector;
 		ViewHands.Reset();
+		HeadFeel.Reset();
+		ShowBody(false);
 		return;
 	}
 	const Wow::WeaponData* Data = Weapon ? Weapon->HeldData() : nullptr;
@@ -378,20 +439,321 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	StepFeel(PC, DeltaSeconds, Ads, FeelRoll);
 	StepNightVision();
 
+	// The head's own life: the steps, a landing, a blow, a shock, a sprint's wider view.
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	Wow::View::HeadIn Head;
+	Head.Dt = DeltaSeconds;
+	Head.Speed = GetVelocity().Size2D() / 100.0;
+	Head.RunSpeed = CachedRules.RunSpeed;
+	Head.TurnRate = DeltaSeconds > 0.f ? -FMath::DegreesToRadians(FRotator::NormalizeAxis(static_cast<float>(GetControlRotation().Yaw) - LastYaw)) / DeltaSeconds : 0.0;
+	LastYaw = static_cast<float>(GetControlRotation().Yaw);
+	Head.bGrounded = !Move || Move->IsMovingOnGround();
+	Head.Down = -GetVelocity().Z / 100.0;
+	Head.bSprinting = Move && Move->CanSprintNow() && Head.Speed > CachedRules.RunSpeed;
+	Head.bLimping = Vitals && Vitals->GetProgress().bLegWound;
+	Head.Ads = Ads;
+	Head.Body = Posture();
+	Head.bSliding = IsSliding();
+	Head.Over = TraverseKind();
+	Head.OverShare = TraverseShare();
+	const Wow::View::HeadOut Out = HeadFeel.Step(Head);
+
 	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
-	// Unreal roll: positive banks the right side down, as the rules' (to confirm on first run).
+	// Unreal roll: positive banks the right side down, as the rules'.
 	const FVector2D Recoil = Weapon ? Weapon->RecoilDegrees() : FVector2D::ZeroVector;
 	const Wow::Vec3 Kick = ViewKick.Angles();
 	FRotator View = GetControlRotation();
-	View.Pitch += static_cast<float>(Recoil.X + Kick.X);
-	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
-	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
+	View.Pitch += static_cast<float>(Recoil.X + Kick.X + Out.Pitch);
+	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y + Out.Yaw);
+	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll + Out.Roll);
 	Camera->SetWorldRotation(View);
+	Camera->AddRelativeLocation(FVector(-Out.Offset.Z, Out.Offset.X, Out.Offset.Y) * 100.0);
+	StepShoulder(DeltaSeconds, Ads);
+	// From behind, aiming brings the camera in and narrows the view less than the sight does.
 	const float Wide = UWowUserSettings::Get().Fov;  // (the player's own setting; 90 unless he changed it)
-	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(Wide, *Data, Ads)) : Wide);
+	const double Zoom = Data ? Wow::View::Fov(Wide, *Data, Ads) : static_cast<double>(Wide);
+	const double Behind = Wide * Wow::View::BoomFov * FMath::Lerp(1.0, 0.8, Ads);
+	const double Share = bFromBehind ? FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare)) : 0.0;
+	Camera->SetFieldOfView(static_cast<float>(FMath::Lerp(Zoom, Behind, Share) * Out.Fov));
 	if (Chute)
 	{
 		Chute->View(Camera, DeltaSeconds);
+	}
+}
+
+const Wow::Movement::Posture& AWowCharacter::Posture() const
+{
+	static const Wow::Movement::Posture Standing;
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	return Move ? Move->BodyMoves().Posture : Standing;
+}
+
+bool AWowCharacter::IsSliding() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	return Move && Move->IsSliding();
+}
+
+Wow::Movement::Traverse AWowCharacter::TraverseKind() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	if (GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		return static_cast<Wow::Movement::Traverse>(FMath::Min<uint8>(RepTraverse, static_cast<uint8>(Wow::Movement::Traverse::Window)));
+	}
+	return Move && Move->IsTraversing() ? Move->BodyMoves().Path.Kind : Wow::Movement::Traverse::None;
+}
+
+float AWowCharacter::TraverseShare() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	if (GetLocalRole() != ROLE_SimulatedProxy)
+	{
+		return Move && Move->IsTraversing() ? static_cast<float>(Move->BodyMoves().Path.Share()) : 0.f;
+	}
+	double Whole = 0.0;
+	switch (TraverseKind())
+	{
+	case Wow::Movement::Traverse::Vault: Whole = Wow::Movement::VaultTime; break;
+	case Wow::Movement::Traverse::Climb: Whole = Wow::Movement::ClimbTime; break;
+	case Wow::Movement::Traverse::Over: Whole = Wow::Movement::OverTime; break;
+	case Wow::Movement::Traverse::Window: Whole = Wow::Movement::WindowTime; break;
+	default: return 0.f;
+	}
+	return static_cast<float>(FMath::Clamp((GetWorld()->GetTimeSeconds() - TraverseAt) / Whole, 0.0, 1.0));
+}
+
+double AWowCharacter::Clear(const FVector& From, const FVector& Way) const
+{
+	const double Far = Way.Size();
+	if (Far < 0.5 || !GetWorld())
+	{
+		return Far;
+	}
+	constexpr float Skull = 11.f;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowEye), false, this);
+	if (GetWorld()->SweepSingleByObjectType(Hit, From, From + Way, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects),
+			FCollisionShape::MakeSphere(Skull), Params))
+	{
+		return Hit.bStartPenetrating ? 0.0 : static_cast<double>(Hit.Distance);
+	}
+	return Far;
+}
+
+void AWowCharacter::PlaceEye()
+{
+	const Wow::Movement::Posture& Body = Posture();
+	const double Up = Body.Eye(IsSliding()) * 100.0 - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
+	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
+	const FVector Out(Body.Ahead() * 100.0 - Side.Z * 100.0, Side.X * 100.0, Side.Y * 100.0);
+	EyeOffset = FVector(0.0, 0.0, Up);
+	const double Far = Out.Size();
+	if (Far > 0.5)
+	{
+		const FVector Way = GetActorRotation().RotateVector(Out);
+		EyeOffset += Out * (Clear(GetActorLocation() + EyeOffset, Way) / Far);
+	}
+}
+
+// ---- The view from behind ------------------------------------------------------------------------
+
+void AWowCharacter::StepShoulder(float DeltaSeconds, double Ads)
+{
+	const AWowPlayerController* PC = Cast<AWowPlayerController>(GetController());
+	const Wow::WeaponData* Data = Weapon ? Weapon->HeldData() : nullptr;
+	if (!IsAlive())
+	{
+		// The view leaves the eye (UWowDeathView): the body is there to be seen.
+		bFromBehind = false;
+		ShowBody(true);
+		return;
+	}
+	// Through a scope the eye is at it.
+	const bool bScope = Data && Data->bScope && Ads > 0.15;
+	// (From the plane to the ground the drop has a view of its own.)
+	const bool bDrop = Chute && Chute->IsOutside();
+	const bool bWant = PC && PC->IsThirdPerson() && !bScope && !bDrop;
+	BehindShare = FMath::FInterpConstantTo(BehindShare, bWant ? 1.f : 0.f, DeltaSeconds, bScope ? 9.f : 5.f);
+	bFromBehind = BehindShare > 0.3f && !bBoomClose;
+	ShowBody(bFromBehind || (Chute && Chute->IsSeen()));
+}
+
+void AWowCharacter::ShowBody(bool bShow)
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Body || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	// (Every frame while they differ: the look's parts are made and changed as it goes.)
+	if (!bShow && !bBodyShown)
+	{
+		return;
+	}
+	bBodyShown = bShow;
+	const auto Turn = [](USceneComponent* Root, bool bHide)
+	{
+		TArray<USceneComponent*> Parts;
+		Root->GetChildrenComponents(true, Parts);
+		Parts.Add(Root);
+		for (USceneComponent* C : Parts)
+		{
+			if (UPrimitiveComponent* P = Cast<UPrimitiveComponent>(C); P && P->bOwnerNoSee != bHide)
+			{
+				P->SetOwnerNoSee(bHide);
+			}
+		}
+	};
+	Turn(Body, !bShow);
+	if (Arms)
+	{
+		Turn(Arms, bShow);
+	}
+}
+
+void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (BehindShare <= 0.f)
+	{
+		bBoomClose = false;
+		BoomLong = 1.0;
+		return;
+	}
+	const double Share = FMath::SmoothStep(0.0, 1.0, static_cast<double>(BehindShare));
+	const double Ads = Weapon ? Weapon->AdsAmount() : 0.0;
+	const Wow::Movement::Posture& Body = Posture();
+	const Wow::View::Boom Boom = Wow::View::ShoulderBoom(Ads, Body.Low, Body.Lying);
+	// Looking up, the camera goes down only a little; then only the view turns up.
+	FRotator Turn = OutResult.Rotation;
+	Turn.Pitch = FMath::Min(FRotator::NormalizeAxis(Turn.Pitch), FMath::RadiansToDegrees(Wow::View::BoomUpSwing));
+	Turn.Roll = 0.0;
+	const FRotationMatrix Axes(Turn);
+	// From the eye without the head's bobbing: seen from behind the body moves, not the camera.
+	const FVector Eye = EyeLocation();
+	const FVector Side = Axes.GetScaledAxis(EAxis::Y) * Boom.Side.X * 100.0 * Share + FVector(0.0, 0.0, Boom.Side.Y * 100.0 * Share);
+	const FVector Back = Axes.GetScaledAxis(EAxis::X) * -Boom.Back.Z * 100.0 * Share;
+	// First out to the shoulder, then back from there: against a wall behind, the head stays to one side.
+	const FVector Out = Eye + Side.GetSafeNormal() * Clear(Eye, Side);
+	const double Whole = FMath::Max(1.0, Back.Size());
+	const double Room = Clear(Out, Back) / Whole;
+	// In at once when something comes between, out again gently.
+	BoomLong = Room < BoomLong ? Room : FMath::FInterpTo(BoomLong, Room, static_cast<double>(DeltaTime), 6.0);
+	const FVector At = Out + Back * BoomLong;
+	const FVector Moved = (At - Eye) / 100.0;
+	const FVector Look = OutResult.Rotation.Vector();
+	const double Aside = (Moved - Look * FVector::DotProduct(Moved, Look)).Size();
+	bBoomClose = BehindShare >= 1.f && Wow::View::BoomTooClose(Moved.Size(), Aside, bBoomClose);
+	ShoulderAt = At;
+	if (bBoomClose)
+	{
+		return;
+	}
+	OutResult.Location = FMath::Lerp(OutResult.Location, At, Share);
+	// (The head's rolling is the eye's; from behind only a trace of it.)
+	OutResult.Rotation.Roll *= 1.0 - 0.8 * Share;
+}
+
+FRotator AWowCharacter::ShoulderAim() const
+{
+	const FRotator Look = GetControlRotation();
+	if (!bFromBehind || !GetWorld())
+	{
+		return Look;
+	}
+	const FVector2D Recoil = Weapon ? Weapon->RecoilDegrees() : FVector2D::ZeroVector;
+	const FVector Way = FRotator(Look.Pitch + Recoil.X, Look.Yaw - Recoil.Y, 0.0).Vector();
+	const FVector Eye = EyeLocation();
+	// From abreast of the eye on (what is between the camera and the body is not aimed at).
+	const double Abreast = FMath::Max(0.0, FVector::DotProduct(Eye - ShoulderAt, Way));
+	const FVector From = ShoulderAt + Way * (Abreast + 30.0);
+	const FVector End = From + Way * 30000.0;
+	FCollisionObjectQueryParams Things(FCollisionObjectQueryParams::AllStaticObjects);
+	Things.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Things.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShoulderAim), true, this);
+	FHitResult Hit;
+	const FVector At = GetWorld()->LineTraceSingleByObjectType(Hit, From, End, Things, Params) ? FVector(Hit.ImpactPoint) : End;
+	const FVector To = At - Eye;
+	// Something right at the shoulder: straight on.
+	if (FVector::DotProduct(To, Way) < 80.0)
+	{
+		return Look;
+	}
+	const FRotator Aim = To.Rotation();
+	return FRotator(FRotator::NormalizeAxis(Aim.Pitch) - Recoil.X, Aim.Yaw + Recoil.Y, 0.0);
+}
+
+// ---- Being hit --------------------------------------------------------------------------------------
+
+void AWowCharacter::MulticastHit_Implementation(FVector_NetQuantize10 Where, FVector_NetQuantizeNormal Normal, FVector_NetQuantizeNormal Direction, uint8 Part, float Amount,
+	bool bKilled)
+{
+	FWowHit Hit;
+	Hit.Where = Where;
+	Hit.Normal = Normal;
+	Hit.Direction = Direction;
+	Hit.Part = Part;
+	Hit.Amount = Amount;
+	Hit.bKilled = bKilled;
+	OnWowHit.Broadcast(Hit);
+}
+
+void AWowCharacter::ClientHurt_Implementation(FVector_NetQuantize From, float Amount, bool bHead)
+{
+	// The blow goes from there through the body: in the body's own frame, to its right and back.
+	const FVector Along = GetActorRotation().UnrotateVector((GetActorLocation() - FVector(From)).GetSafeNormal2D());
+	HeadFeel.Hurt(Amount * (bHead ? 1.4 : 1.0), Along.Y, -Along.X);
+	if (AWowPlayerController* PC = Cast<AWowPlayerController>(GetController()))
+	{
+		PC->NoteHurt(From, Amount);
+	}
+	OnWowHurt.Broadcast(From, Amount, bHead);
+}
+
+namespace
+{
+	// The soldier whose eyes this machine's player sees with.
+	AWowCharacter* OwnSoldier(const UWorld* World)
+	{
+		const APlayerController* PC = World && World->GetNetMode() != NM_DedicatedServer ? World->GetFirstPlayerController() : nullptr;
+		return PC && PC->IsLocalController() ? PC->GetPawn<AWowCharacter>() : nullptr;
+	}
+}
+
+void AWowCharacter::FeelBlast(const UWorld* World, const FVector& Where)
+{
+	if (AWowCharacter* Me = OwnSoldier(World))
+	{
+		Me->HeadFeel.Shake(Wow::View::Head::BlastShake(FVector::Dist(Where, Me->EyeLocation()) / 100.0));
+	}
+}
+
+void AWowCharacter::FeelShots(const UWorld* World, const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends)
+{
+	UWowDeathView::NoteShots(World, Shooter, From, Ends);
+	AWowCharacter* Me = OwnSoldier(World);
+	if (!Me || Me == Shooter || !Me->IsAlive())
+	{
+		return;
+	}
+	const FVector Eye = Me->EyeLocation();
+	double Nearest = 1e9;
+	for (const FVector& End : Ends)
+	{
+		Nearest = FMath::Min(Nearest, FMath::PointDistToSegment(Eye, From, End));
+	}
+	Me->HeadFeel.Shake(Wow::View::Head::PassShake(Nearest / 100.0));
+}
+
+void AWowCharacter::SetKnocked(bool bNow)
+{
+	if (HasAuthority())
+	{
+		bKnocked = bNow;
+		Reviving = 0;
 	}
 }
 
@@ -425,7 +787,7 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 	In.Strafe = In.Speed > 0.1 ? FVector::DotProduct(Vel.GetSafeNormal2D(), GetActorRightVector()) : 0.0;
 	In.bGrounded = !Move || Move->IsMovingOnGround();
 	In.bSprinting = Move && Move->bWantsToSprint && Move->CanSprintNow();
-	In.bCrouched = bIsCrouched;
+	In.bCrouched = Stance() != Wow::Movement::Stand;
 	In.Ads = IsAlive() && !HandsBusy() ? Ads : 0.0;
 	if (Vitals && Vitals->GetMaxStamina() > 0.f)
 	{
@@ -471,6 +833,7 @@ void AWowCharacter::Die()
 		return;
 	}
 	bDead = true;
+	bKnocked = false;
 	GoLimp();
 	SetLifeSpan(10.f);
 }

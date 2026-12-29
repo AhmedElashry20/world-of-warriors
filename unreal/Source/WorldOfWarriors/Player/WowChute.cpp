@@ -713,11 +713,6 @@ void UWowChute::View(UCameraComponent* Camera, float DeltaTime)
 	// (Straight out as it begins; back into the eye over most of a second once it stands.)
 	const float To = bShown && (bDrop || Dropped < (bRolled ? 1.05f : 0.45f)) ? 1.f : 0.f;
 	Outside = To > Outside ? 1.f : FMath::FInterpConstantTo(Outside, To, DeltaTime, 1.7f);
-	const bool bSeen = Outside > 0.12f;
-	if (S->GetMesh() && S->GetMesh()->bOwnerNoSee == bSeen)
-	{
-		S->GetMesh()->SetOwnerNoSee(!bSeen);
-	}
 	// In the hold the eye stays half set for the light outside: a dim hold is dim.
 	const AWowPlane* Hull = PhaseWas == Phase::Plane ? AWowPlane::In(GetWorld()) : nullptr;
 	const float Dim = Hull && Hull->ToHold(Camera->GetComponentLocation()).Z < Wow::Drop::Hold::Hinge + 0.6 ? 1.f : 0.f;

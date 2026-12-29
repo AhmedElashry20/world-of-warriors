@@ -55,6 +55,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	TSubclassOf<AWowBotController> BotControllerClass;
 
+	// How good they are (Wow::Ai::Level: 0 easy, 1 normal, 2 hard; ?bots=easy|normal|hard asks for one),
+	// below 0 each as strong as a player.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 BotLevel = -1;
+
 	// The weather (Wow::Weather): 0 always clear (the team modes: the same air for both sides),
 	// above 0 that world's seed (Life mode: one seed, so every server has the same sky), -1 a
 	// fresh one each time the map starts (the combat operation).
@@ -133,6 +138,10 @@ public:
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
+	// Whether a soldier out of health falls and may be raised instead of dying (the combat operation:
+	// while a mate of his still stands); told when one has fallen.
+	virtual bool MateStands(const AWowCharacter* /*Who*/) const { return false; }
+	virtual void OnSoldierKnocked(AWowCharacter* /*Who*/) {}
 	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
 	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
 protected:
@@ -181,8 +190,6 @@ private:
 	// This server process, in the ids of what it records (so two servers' matches never collide).
 	FString ServerTag;
 
-	// The lobby's level for the bots: Wow::Ai::Level, below 0 as strong as a player.
-	int32 BotLevel = -1;
 	int32 NextPlayerId = 1;
 	int32 NextBotId = -1;
 	bool bBalancing = false;
