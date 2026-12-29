@@ -2,6 +2,8 @@
 
 #include "Audio/WowSoundSubsystem.h"
 #include "Combat/WowPickup.h"
+#include "Combat/WowLootSubsystem.h"
+#include "Combat/WowWeaponComponent.h"
 
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -122,6 +124,15 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(Away, EKeys::Four);
 	Context->MapKey(Over, EKeys::K);
 	Context->MapKey(Pick, EKeys::P);
+	// Each kind of healing by its own key (B picks for itself): 5 a bandage, 6 a first-aid kit, 7 a syringe, 8 pills.
+	UInputAction* Bandage = MakeAction(TEXT("Bandage"), false);
+	UInputAction* Kit = MakeAction(TEXT("Kit"), false);
+	UInputAction* Syringe = MakeAction(TEXT("Syringe"), false);
+	UInputAction* Pills = MakeAction(TEXT("Pills"), false);
+	Context->MapKey(Bandage, EKeys::Five);
+	Context->MapKey(Kit, EKeys::Six);
+	Context->MapKey(Syringe, EKeys::Seven);
+	Context->MapKey(Pills, EKeys::Eight);
 	// Life mode: X eats the best food carried, H drinks from the flask (asked of the server).
 	UInputAction* Eat = MakeAction(TEXT("Eat"), false);
 	UInputAction* Drink = MakeAction(TEXT("Drink"), false);
@@ -178,6 +189,10 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(Away, ETriggerEvent::Started, this, &AWowPlayerController::OnHolster);
 		EIC->BindAction(Over, ETriggerEvent::Started, this, &AWowPlayerController::OnLookOver);
 		EIC->BindAction(Pick, ETriggerEvent::Started, this, &AWowPlayerController::OnPickGun);
+		EIC->BindAction(Bandage, ETriggerEvent::Started, this, &AWowPlayerController::OnHealWith, FName("bandage"));
+		EIC->BindAction(Kit, ETriggerEvent::Started, this, &AWowPlayerController::OnHealWith, FName("kit"));
+		EIC->BindAction(Syringe, ETriggerEvent::Started, this, &AWowPlayerController::OnHealWith, FName("syringe"));
+		EIC->BindAction(Pills, ETriggerEvent::Started, this, &AWowPlayerController::OnHealWith, FName("pills"));
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Behind, ETriggerEvent::Started, this, &AWowPlayerController::OnThirdPerson);
@@ -474,6 +489,15 @@ void AWowPlayerController::OnSheetSpend()
 	}
 }
 
+void AWowPlayerController::OnHealWith(FName Kind)
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (S && S->IsAlive() && !S->HandsBusy() && S->GetWeapon())
+	{
+		S->GetWeapon()->HealWith(Kind);
+	}
+}
+
 void AWowPlayerController::OnEat()
 {
 	if (bSheetOpen)
@@ -564,10 +588,12 @@ void AWowPlayerController::RefreshPrompt()
 	bPromptKey = true;
 	if (P.IsEmpty() && S)
 	{
-		// The plane and the canopy, then what lies at the feet.
+		// The plane and the canopy, then what lies within reach, by its name.
 		const FText Air = S->GetChute() ? S->GetChute()->Hint() : FText::GetEmpty();
 		bPromptKey = Air.IsEmpty();
-		Prompt = Air.IsEmpty() ? AWowPickup::PromptFor(S) : Air;
+		const UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
+		const AWowPickup* Lying = Air.IsEmpty() && Loot && !S->HandsBusy() ? Loot->Before(S) : nullptr;
+		Prompt = Lying ? Lying->Name() : Air;
 	}
 }
 

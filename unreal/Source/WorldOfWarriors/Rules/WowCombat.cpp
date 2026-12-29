@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Wow
 {
@@ -924,8 +925,23 @@ std::string Loadout::HealChoice() const
 	return Kits > 0 ? "kit" : "";
 }
 
+bool Loadout::MayUse(const std::string& Kind) const
+{
+	if (Kind == "pills")
+	{
+		return Pills > 0 && Boost < BoostMax - 1.0;
+	}
+	if (Kind == "syringe")
+	{
+		return Syringes > 0 && HpNow < HpMax;
+	}
+	const bool bHelps = HpNow < HealCap || bBleeding;
+	return Kind == "kit" ? Kits > 0 && (bHelps || bLimbHurt) : Kind == "bandage" && Bandages > 0 && bHelps;
+}
+
 std::string Loadout::StepHeal(const Input& In, double Dt, bool bSprinting)
 {
+	const std::string Asked = std::exchange(HealAsk, std::string());
 	if (HealLeft > 0.0)
 	{
 		if (bSprinting || In.Has(Input::Jump))
@@ -973,9 +989,9 @@ std::string Loadout::StepHeal(const Input& In, double Dt, bool bSprinting)
 		return Used;
 	}
 	const bool bHealAsked = In.Has(Input::Heal);
-	if ((bHealAsked || In.Has(Input::Boost)) && !bSprinting && Cook == 0.0 && ThrowLeft <= 0.0)
+	if ((bHealAsked || In.Has(Input::Boost) || !Asked.empty()) && !bSprinting && Cook == 0.0 && ThrowLeft <= 0.0)
 	{
-		const std::string Pick = bHealAsked ? HealChoice() : (Pills > 0 && Boost < BoostMax - 1.0 ? "pills" : "");
+		const std::string Pick = !Asked.empty() ? (MayUse(Asked) ? Asked : "") : bHealAsked ? HealChoice() : (MayUse("pills") ? "pills" : "");
 		if (!Pick.empty())
 		{
 			HealKind = Pick;

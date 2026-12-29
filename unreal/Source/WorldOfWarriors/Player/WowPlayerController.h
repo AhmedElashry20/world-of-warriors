@@ -197,6 +197,7 @@ private:
 	void TellMode();
 	int32 SeenMode = -1;
 	FName SeenWeapon;
+	void OnHealWith(FName Kind);
 	void OnEat();
 	void OnDrink();
 	void OnThirdPerson();

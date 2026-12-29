@@ -3,11 +3,23 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AttributesRuntime.h"
 #include "AnimationRuntime.h"
+#include "Combat/WowMedView.h"
 
 void FWowLookProxy::PreUpdate(UAnimInstance* In, float DeltaSeconds)
 {
 	FAnimInstanceProxy::PreUpdate(In, DeltaSeconds);
 	Play = CastChecked<UWowLookAnim>(In)->Play;
+	Med = CastChecked<UWowLookAnim>(In)->Med;
+}
+
+bool FWowLookProxy::Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode)
+{
+	const bool bDone = FAnimInstanceProxy::Evaluate_WithRoot(Output, InRootNode);
+	if (bDone && Med)
+	{
+		Med->Lay(Output.Pose);
+	}
+	return bDone;
 }
 
 namespace

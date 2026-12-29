@@ -2,6 +2,7 @@
 
 #include "AIController.h"
 #include "Camera/CameraComponent.h"
+#include "Combat/WowMedView.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -54,6 +55,7 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	LookOf = CreateDefaultSubobject<UWowLookComponent>(TEXT("Look"));
 	Chute = CreateDefaultSubobject<UWowChute>(TEXT("Chute"));
 	HandsOf = CreateDefaultSubobject<UWowArmsComponent>(TEXT("Hands"));
+	MedOf = CreateDefaultSubobject<UWowMedView>(TEXT("Med"));
 }
 
 void AWowCharacter::BeginPlay()

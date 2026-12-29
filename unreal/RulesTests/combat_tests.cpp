@@ -715,6 +715,35 @@ TEST(healing)
 	Check(L.HealLeft == 0.0, "above 75: nothing to heal");
 }
 
+TEST(healing_by_its_own_key)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	L.Kits = 1;
+	L.Syringes = 1;
+	L.HpNow = 40.0;
+	L.HealAsk = "bandage";
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 1);
+	Check(L.HealKind == "bandage" && L.HealAsk.empty(), "a bandage asked for, though a syringe and a kit are carried: the bandage");
+	L.HealAsk = "kit";
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 2);
+	Check(L.HealKind == "bandage" && L.HealAsk.empty(), "another asked for meanwhile: the first goes on");
+	L.Step(In(0), 0.1, 0.0, true, true, 5.0, 3);
+	L.HealAsk = "pills";
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 4);
+	Check(L.HealLeft == 0.0, "pills asked for, none carried: nothing");
+	L.HpNow = 90.0;
+	L.HealAsk = "kit";
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 5);
+	Check(L.HealLeft == 0.0, "a kit asked for at 90 health, nothing hurt: kept");
+	L.HealAsk = "syringe";
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 6);
+	Check(L.HealKind == "syringe", "a syringe at 90 health: taken");
+	L.HealAsk = "kit";
+	L.Step(In(0), 0.1, 0.0, true, true, 5.0, 7);
+	L.Step(In(0), 0.1, 0.0, true, false, 5.0, 8);
+	Check(L.HealLeft == 0.0, "asked for while sprinting: not kept for later");
+}
+
 TEST(dropping_from_the_backpack)
 {
 	Loadout L({WeaponData::Rifle(), WeaponData::Pistol(), WeaponData::Marksman(), WeaponData::Shotgun()});

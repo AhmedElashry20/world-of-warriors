@@ -791,6 +791,24 @@ void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>
 	AWowCharacter::FeelShots(World, Soldier(), From, Ends);
 }
 
+void UWowWeaponComponent::HealWith(FName Kind)
+{
+	const std::string Name = TCHAR_TO_UTF8(*Kind.ToString());
+	if (Loadout && Loadout->MayUse(Name))
+	{
+		Loadout->HealAsk = Name;
+	}
+	if (!GetOwner()->HasAuthority())
+	{
+		ServerHealWith(Kind);
+	}
+}
+
+void UWowWeaponComponent::ServerHealWith_Implementation(FName Kind)
+{
+	HealWith(Kind);
+}
+
 void UWowWeaponComponent::HandlingSounds(const Wow::LoadoutStepResult& Out) const
 {
 	UWorld* World = GetWorld();
