@@ -7,6 +7,8 @@
 # Usage: sh Tools/online_test.sh [culture, default ar]
 #   PYTHON: one with backend/requirements.txt.   PG_BINDIR: PostgreSQL 16's programs.   UE_ROOT: the engine.
 #   MINUTES: a match's length (1).   GAME_BIN: a packed game's program for the client (default: the editor's).
+#   MACHINE=1: no server stands ready; a game machine's keeper (backend/ops/supervisor.py) is there
+#   instead, and starts a process for each match the search orders, as a rented machine would.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 UE=${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}
 BIN="$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -35,10 +37,22 @@ server() {  # port
 		-WowSize=8 -WowInstance="journey-$1" -WowServerDir="$OUT" -unattended -nosplash -nosound -nullrhi -NSAppSleepDisabled YES -abslog="$OUT/server-$1.log" >/dev/null 2>&1 &
 	PIDS="$PIDS $!"
 }
-server $PORT1; server $PORT2
 admin() { curl -s -H "Authorization: Bearer $WOW_ADMIN_TOKEN" -H 'content-type: application/json' "$@"; }
-T=0; until admin "$WOW_BACKEND_URL/admin/match" | grep -q '"servers": *2'; do sleep 1; T=$((T + 1)); [ $T -gt 240 ] && { echo "the servers never said a word"; tail -3 "$OUT"/server-*.log; stop; exit 1; }; done
-echo "both servers are up after $T s"
+if [ -n "$MACHINE" ]; then
+	METRICS=17900
+	mkdir -p "$OUT/builds/0.1.0"
+	printf '{"version": "0.1.0", "command": ["%s", "%s/WorldOfWarriors.uproject", "{url}?minutes=%s", "-server", "-nullrhi", "-nosound", "-nosplash", "-NSAppSleepDisabled", "YES"]}' \
+		"$BIN" "$ROOT" "${MINUTES:-1}" > "$OUT/builds/0.1.0/server.json"
+	(cd "$ROOT/.." && WOW_PUBLIC_ADDRESS=127.0.0.1 WOW_REGION=local WOW_HOST_NAME=machine exec "$PYTHON" -m backend.ops.supervisor --builds "$OUT/builds" --work "$OUT/machine" \
+		--slots 2 --port $PORT1 --echo 7700 --metrics "127.0.0.1:$METRICS" --drain-most 30) > "$OUT/machine.log" 2>&1 &
+	PIDS="$PIDS $!"
+	WANTED='"machines": *1'
+else
+	server $PORT1; server $PORT2
+	WANTED='"servers": *2'
+fi
+T=0; until admin "$WOW_BACKEND_URL/admin/match" | grep -q "$WANTED"; do sleep 1; T=$((T + 1)); [ $T -gt 240 ] && { echo "the servers never said a word"; tail -3 "$OUT"/server-*.log "$OUT/machine.log"; stop; exit 1; }; done
+echo "ready for players after $T s"
 CLIENT_PROJECT="$ROOT/WorldOfWarriors.uproject"; CLIENT="$BIN"
 [ -n "$GAME_BIN" ] && { CLIENT="$GAME_BIN"; CLIENT_PROJECT=""; }
 env -u WOW_SERVICE_TOKEN -u WOW_ADMIN_TOKEN -u WOW_BACKEND_URL -u WOW_LOCAL_DATABASE WOW_FRONT_URL="$WOW_FRONT_URL" \
@@ -52,11 +66,13 @@ while kill -0 "$PLAYER" 2>/dev/null; do
 		FIRST=$(sed -n 's/.*ONLINE_TEST first server \([A-Za-z0-9_.:-]*\).*/\1/p' "$OUT/client.log" 2>/dev/null | head -1)
 		[ -n "$FIRST" ] && { echo "the client is on $FIRST: told to drain"; admin -X POST -d "{\"name\": \"$FIRST\", \"on\": true}" "$WOW_BACKEND_URL/admin/match/drain"; echo; }
 	fi
-	sleep 1; T=$((T + 1)); [ $T -gt 540 ] && { echo "given up after $T s"; break; }
+	[ -n "$MACHINE" ] && curl -s "http://127.0.0.1:$METRICS/metrics" > "$OUT/metrics.now" && grep -q "wow_match_players.* [1-9]" "$OUT/metrics.now" && cp "$OUT/metrics.now" "$OUT/metrics.txt"
+	sleep 1; T=$((T + 1)); [ $T -gt 900 ] && { echo "given up after $T s"; break; }
 done
+[ -n "$MACHINE" ] && { echo "the machine's keeper:"; cat "$OUT/machine.log"; echo "its numbers during the match:"; cat "$OUT/metrics.txt"; }
 echo "in the database afterwards:"
 "${PG_BINDIR:+$PG_BINDIR/}psql" "$WOW_LOCAL_DATABASE" -X -At -c "SELECT c.name, 'level '||c.level, 'experience '||c.xp, 'money '||a.balance FROM characters c JOIN accounts a ON a.id = 'char:'||c.id"
 stop
-grep -h "LogWow: \(Server\|Backend\|Warning\|Error\)" "$OUT"/server-*.log | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240 | head -30
+grep -h "LogWow: \(Server\|Backend\|Warning\|Error\)" "$OUT"/server-*.log "$OUT"/machine/logs/*.log 2>/dev/null | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240 | head -30
 grep -E "LogAutomationController.*(Test Completed|Error|ACCOUNT|JOINED|PLAYED|EARNED|LEFT|REFUSED|KEPT|MOVED|NAMED|COPIED|ERASED)|LogAutomationCommandLine.*(Error|Test)" "$OUT/client.log" | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240
 grep -q "Test Completed. Result={Success}" "$OUT/client.log" && ! grep -q "Test Completed. Result={Fail" "$OUT/client.log"
