@@ -81,7 +81,7 @@ def put():
 put()
 
 
-@once(6, folder="Tails")
+@once(6, folder="Tails", sr=32000)
 def whizz(r, take):
     """A bullet that has lost its crack going past the ear: a hiss that drops as it goes."""
     n = secs(0.34)

@@ -10,7 +10,7 @@ class Entry:
         self.whole = whole   # (Levelled by all of it, as a loop and a piece of music are; else by its loudest moment.)
 
 
-def loop(takes, seconds, sr=32000, db=-24.0, folder="City"):
+def loop(takes, seconds, sr=24000, db=-24.0, folder="City"):
     """A sound that goes round: made as f(r, n, take) -> n samples without a seam."""
     def put(f):
         BOOK[f.__name__] = Entry(f, takes, True, seconds, sr, db, folder, True)
@@ -18,7 +18,7 @@ def loop(takes, seconds, sr=32000, db=-24.0, folder="City"):
     return put
 
 
-def once(takes, sr=32000, db=-16.0, folder="City", whole=False):
+def once(takes, sr=24000, db=-16.0, folder="City", whole=False):
     """A sound that comes and goes: made as f(r, take) -> samples."""
     def put(f):
         BOOK[f.__name__] = Entry(f, takes, False, 0, sr, db, folder, whole)

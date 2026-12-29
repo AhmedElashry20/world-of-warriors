@@ -19,7 +19,7 @@ def sheet(r, f0, count, ring, bright):
     return out
 
 
-@once(12)
+@once(12, sr=32000)
 def copper(r, take):
     """A coppersmith raising a tray on his stake: runs of quick even blows, the piece turned a little after
     each, now and then a second smith's hammer under his."""
@@ -111,7 +111,7 @@ def glass(r, f0, full=0.5):
     return split([(f0, ring, 1.0), (f0 * 2.32, ring * 0.7, 0.8), (f0 * 3.95, ring * 0.45, 0.45), (f0 * 5.6, ring * 0.3, 0.2)], r, 0.006)
 
 
-@once(14)
+@once(14, sr=32000)
 def tea(r, take):
     """Sugar stirred in a little glass, a glass set back on its saucer, tea poured from high up."""
     kind = ("stir", "stir", "set", "pour", "stir", "tray", "set")[take % 7]
@@ -259,7 +259,7 @@ def hooves(r, take):
     return out * ease(n, 1.2, 1.6)
 
 
-@once(6)
+@once(6, sr=32000)
 def bicycle(r, take):
     """A bicycle's bell, twice, its wheel ticking by."""
     n = secs(r.uniform(1.8, 2.6))
@@ -329,7 +329,7 @@ def sewing(r, take):
     return among(out + low(whirr, 1500) * 0.10, 0.12, 0.35, r, 6000, extra=0.2)
 
 
-@once(6)
+@once(6, sr=32000)
 def scissors(r, take):
     """A barber's scissors, snipping air between the cuts."""
     n = secs(r.uniform(1.6, 3.4))
@@ -399,7 +399,7 @@ def press(r, take):
     return among(x * ease(n, 0.05, 0.2), 0.14, 0.4, r)
 
 
-@once(5)
+@once(5, sr=32000)
 def pages(r, take):
     """A bookseller's street: leaves turned, a book shut."""
     n = secs(r.uniform(0.9, 1.7))
@@ -434,7 +434,7 @@ def gas_bottles(r, take):
     return among(out, 0.4, 1.0, r, 5000, extra=0.4)
 
 
-@once(5)
+@once(5, sr=32000)
 def brass_cups(r, take):
     """The liquorice-drink seller's two brass saucers, clapped in one hand as he walks."""
     f0 = r.uniform(1900, 2500)
@@ -575,3 +575,26 @@ def lattice(r, take):
         c = resonances(stick_slip(m, np.linspace(70, 130, m), 0.03, r, 0.4), [(520, 70, 1), (980, 110, 0.7), (1700, 200, 0.4)]) * ease(m, 0.15, 0.2)
         add(out, n - m, c / (np.abs(c).max() + 1e-9), 0.35)
     return among(out, 0.2, 0.5, r)
+
+
+# ---------------------------------------------------------------- People, and no word of theirs
+
+@loop(4, 15, 24000, db=-26.0)
+def murmur(r, n, take):
+    """A few stalls' worth of people: our own crowd (tools/audio/make_ambience.py: made voices, no words in
+    them) taken apart and put together again nearer, thinner and each time otherwise."""
+    import os
+    from dsp import OUT, drift, read
+    whole, sr = read(os.path.join(OUT, "..", "..", "..", "assets", "audio", "ambience", "crowd.wav"))
+    whole = whole.mean(axis=0)
+    out = np.zeros(n)
+    for voice in range((2, 3, 4, 3)[take]):
+        # (A little slower or faster is another man's throat.)
+        speed = r.uniform(0.86, 1.18)
+        m = n + secs(1.0)
+        at = (r.uniform(0, len(whole)) + np.arange(m) * speed) % (len(whole) - 1)
+        x = np.interp(at, np.arange(len(whole)), whole)
+        x = seamless(x, n, secs(1.0))
+        lo = r.uniform(180, 420)
+        out += band(x, lo, lo * r.uniform(5, 9), 2, True) * (0.35 + 0.65 * drift(n, 0.5, r)) * r.uniform(0.6, 1.0)
+    return among(out, 0.25, 0.7, r, 3500, True)

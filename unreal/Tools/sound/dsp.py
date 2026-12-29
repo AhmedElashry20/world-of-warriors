@@ -402,6 +402,7 @@ def write(folder, name, x, sr=None, to=None):
         half = min(n, x.shape[1]) // 2 + 1
         y = np.fft.rfft(x, axis=1)[:, :half]
         x = np.fft.irfft(y, n, axis=1) * (n / x.shape[1])
+        x *= min(1.0, 0.87 / (np.abs(x).max() + 1e-9))   # (Between two samples there can be more than at either.)
         sr = to
     r = np.random.default_rng(5)
     d = (r.random(x.shape) - r.random(x.shape)) * 0.5

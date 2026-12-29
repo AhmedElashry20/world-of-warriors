@@ -124,7 +124,7 @@ def leaves(r, n, take):
     return fit(painted(n // 256 * 256, picture, r), n)
 
 
-@loop(2, 20, db=-28.0)
+@loop(2, 20, db=-28.0, sr=32000)
 def hiss(r, n, take):
     """Sand running over the ground and against the walls: only grains, thicker and thinner."""
     gust = np.clip(0.18 + 0.82 * low(drift(n, 0.45, r) ** 1.4 * (0.5 + 0.5 * drift(n, 2.6, r)), 4, 1, True), 0, 1)
@@ -451,7 +451,7 @@ def hull(r, take):
     return among(out, 0.10, 0.5, r, 4000)
 
 
-@once(7)
+@once(7, sr=32000)
 def halyard(r, take):
     """A line slapping a mast."""
     out = np.zeros(secs(2.6))
@@ -465,3 +465,14 @@ def halyard(r, take):
         if t > 2.1:
             break
     return among(out[:secs(min(t + 0.4, 2.6))], 0.10, 0.6, r, 6000)
+
+
+@loop(3, 9, 24000, db=-22.0)
+def car_run(r, n, take):
+    """A car as it runs, for one that is seen to (its going past is the game's own doing): engine and tyres;
+    a saloon, a worn diesel, a three-wheeler."""
+    rpm, cylinders, how = ((1850, 4, dict(tube=1.5, muffle=420.0, rattle=0.15)), (2200, 4, dict(uneven=0.2, tube=1.8, muffle=560.0, rattle=0.9, grit=0.4)),
+                           (3300, 1, dict(uneven=0.0, tube=0.55, muffle=1250.0, rattle=1.0, grit=0.5)))[take]
+    x = running(r, n, rpm, cylinders, 0.02, **how)
+    tyre = band(r.standard_normal(n), 350, 2600, 1, True)
+    return x * (0.6 if take == 0 else 1.0) + tyre / tyre.std() * (0.8, 0.45, 0.3)[take]

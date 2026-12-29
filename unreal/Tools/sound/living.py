@@ -60,7 +60,7 @@ def chirp(r, f=None):
     return x
 
 
-@once(12)
+@once(12, sr=32000)
 def sparrow(r, take):
     """One or two sparrows on a wire."""
     n = secs(r.uniform(1.6, 3.4))
@@ -73,7 +73,7 @@ def sparrow(r, take):
     return among(out, 0.10, 0.4, r, 9000)
 
 
-@loop(2, 17, db=-24.0)
+@loop(2, 17, db=-24.0, sr=32000)
 def roost(r, n, take):
     """A tree full of sparrows before sunset."""
     out = np.zeros(n)
@@ -131,7 +131,7 @@ def wings(r, take):
     return among(out, 0.14, 0.4, r, 6000)
 
 
-@once(8)
+@once(8, sr=32000)
 def bulbul(r, take):
     """A bulbul's short round phrase, never twice the same."""
     out = np.zeros(secs(2.4))
@@ -145,7 +145,7 @@ def bulbul(r, take):
     return among(out[:secs(t + 0.35)], 0.14, 0.5, r, 8000)
 
 
-@once(8)
+@once(8, sr=32000)
 def myna(r, take):
     """A myna in a palm: a scold, a whistle, a gurgle, in any order (the Gulf's own street bird now)."""
     out = np.zeros(secs(2.8))
@@ -188,7 +188,7 @@ def crow(r, take):
     return among(out[:secs(min(t + 0.5, 3.6))], 0.25, 0.9, r, 4500, extra=0.2)
 
 
-@once(6)
+@once(6, sr=32000)
 def kite(r, take):
     """A kite turning over the river: one long note falling, and its trill."""
     f = r.uniform(2300, 2800)
@@ -218,7 +218,7 @@ def gull(r, take):
     return among(out[:secs(min(t + 0.4, 5.0))], 0.12, 1.2, r, 5000, extra=0.2)
 
 
-@once(6)
+@once(6, sr=32000)
 def swifts(r, take):
     """Swifts screaming round the roofs at dusk, near and gone."""
     n = secs(r.uniform(2.4, 3.6))
@@ -261,7 +261,7 @@ def rooster(r, take):
 
 # ---------------------------------------------------------------- The night's and the heat's own
 
-@loop(3, 13, db=-27.0)
+@loop(3, 13, db=-27.0, sr=32000)
 def cricket(r, n, take):
     """One corner's crickets, two or three of them: each a file drawn over a wing, its own note and time."""
     t = times(n)
@@ -283,7 +283,7 @@ def cricket(r, n, take):
     return out + 0.02 * band(r.standard_normal(n), 3500, 6000, 2, True)
 
 
-@loop(2, 15, db=-24.0)
+@loop(2, 15, db=-24.0, sr=32000)
 def cicada(r, n, take):
     """Cicadas in a pine at noon: the whole tree swelling and sinking."""
     swell = [drift(n, 0.5, r) for _ in range(4)]
