@@ -46,6 +46,7 @@ class Look(cm.Graph):
             self.m.set_editor_property(k, v)
         self.y = -600
         self.inputs = []
+        self.tangent = True     # (what comes out as Normal lies on the surface; else in the world)
 
     def mark(self):
         n = self.node(unreal.MaterialExpressionVertexColor)
@@ -62,6 +63,18 @@ class Look(cm.Graph):
 
     def time(self):
         self.add("Time", self.node(unreal.MaterialExpressionTime))
+
+    def into(self, name, source, place):
+        """A place or a way of the world's, in the mesh's own space."""
+        if place:
+            t = self.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        else:
+            t = self.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+        MEL.connect_material_expressions(source, "", t, "")
+        self.add(name, t)
+
+    def sample(self, name, default, kind, pin="RGB"):
+        self.add(name, self.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=name, texture=unreal.load_asset(default), sampler_type=kind), pin)
 
     def own(self, name, first, default=(1, 1, 1, 1)):
         """A colour set on the component itself (custom primitive data from `first`)."""
@@ -112,7 +125,7 @@ class Look(cm.Graph):
         return self.done()
 
     def done(self, nanite=True):
-        self.m.set_editor_property("tangent_space_normal", True)
+        self.m.set_editor_property("tangent_space_normal", self.tangent)
         for usage in ((unreal.MaterialUsage.MATUSAGE_NANITE,) if nanite and self.m.get_editor_property("blend_mode") == OPAQUE else ()) + (unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES,):
             MEL.set_base_material_usage(self.m, usage, True)
         for e in MEL.recompile_material(self.m) or []:
@@ -181,12 +194,14 @@ def masters():
     # The cloth overhead: bent by the brakes and the wind, the sun through it, dithered away at its end.
     g = Look("M_OpCanopy", blend_mode=MASKED, two_sided=False, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, opacity_mask_clip_value=0.5)
     bend = [("Flutter", 0.35), ("BrakeL", 0.0), ("BrakeR", 0.0), ("Crumple", 0.0)]
+    g.tangent = False
     g.add("Local", g.node(unreal.MaterialExpressionLocalPosition))
+    g.uv(slope=False)
     g.mark()
     g.time()
     for n, v in bend:
         g.scalar(n, v)
-    g.bend(MARK + "return OpCanopyBend(Local, Mark, Time, Flutter, BrakeL, BrakeR, Crumple);")
+    g.bend(MARK + "return OpCanopyBend(Local, Uv, Mark, Time, Flutter, BrakeL, BrakeR, Crumple);")
     g.uv()
     g.mark()
     g.time()
@@ -195,6 +210,18 @@ def masters():
     for n, v in (("Flutter", 0.35), ("Crumple", 0.0), ("Seen", 1.0)):
         g.scalar(n, v)
     out["canopy"] = g.surface(MARK + """FOpSurface S = OpCanopy(Uv, Uvx, Uvy, Mark, Dye, Second, Time, Flutter, Crumple);
+S.Normal = normalize(mul(S.Normal, Parameters.TangentToWorld));
+if (Crumple > 0)
+{
+	// Lying in folds: they face where the folds do, and are dark at their feet.
+	float Laid = smoothstep(0.45, 1.0, Crumple);
+	float3 Folded = normalize(TransformLocalVectorToWorld(Parameters, OpFoldFacing(Uv, max(length(Uvx) * 7.4, length(Uvy) * 2.7))));
+	S.Normal = normalize(lerp(S.Normal, Folded, Laid));
+	float Deep = saturate(OpFolds(OpClothMetres(Uv)) / 24.0);
+	S.AO *= lerp(1, 0.35 + 0.65 * Deep, Laid);
+	S.Color *= lerp(1, 0.62 + 0.42 * Deep, Laid);
+	S.Through *= lerp(1, 0.22, Laid);
+}
 S.Opacity = 0.51 + Seen - InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);""",
         dict(Color=P.MP_BASE_COLOR, Normal=P.MP_NORMAL, Rough=P.MP_ROUGHNESS, Spec=P.MP_SPECULAR, AO=P.MP_AMBIENT_OCCLUSION, Through=P.MP_SUBSURFACE_COLOR, Opacity=P.MP_OPACITY_MASK))
 
@@ -206,9 +233,9 @@ S.Opacity = 0.51 + Seen - InterleavedGradientNoise(Parameters.SvPosition.xy, Vie
     g = Look("M_OpBlur", two_sided=True, **lit)
     g.uv(slope=False)
     out["blur"] = g.surface("""float2 D = Uv * 2 - 1; float R = length(D), A = atan2(D.y, D.x);
-FOpSurface S = OpPlain(lerp(float3(0.055, 0.055, 0.06), float3(0.62, 0.42, 0.05), smoothstep(0.925, 0.935, R) * smoothstep(0.985, 0.975, R)), 0.5);
+FOpSurface S = OpPlain(lerp(float3(0.055, 0.055, 0.06), float3(0.42, 0.30, 0.06), 0.55 * smoothstep(0.90, 0.95, R)), 0.5);
 float Sweep = pow(0.5 + 0.5 * cos(A * 4 + R * 0.7), 3) + 0.5 * pow(0.5 + 0.5 * cos(A * 4 + 1.3), 8);
-S.Opacity = smoothstep(1.0, 0.985, R) * smoothstep(0.10, 0.2, R) * (0.10 + 0.20 * Sweep) * lerp(1.25, 0.8, R);""", thin)
+S.Opacity = smoothstep(1.0, 0.95, R) * smoothstep(0.10, 0.2, R) * (0.07 + 0.19 * Sweep) * lerp(1.3, 0.55, R * R);""", thin)
 
     # Behind the pipes: thin brown smoke, wavering.
     g = Look("M_OpHeat", two_sided=True, **lit)
@@ -220,17 +247,45 @@ S.Opacity = smoothstep(1.0, 0.985, R) * smoothstep(0.10, 0.2, R) * (0.10 + 0.20 
 float N = OpNoise(float2(Uv.x * 5, Uv.y * 7 - Time * 9)) * 0.6 + OpNoise(float2(Uv.x * 11, Uv.y * 17 - Time * 15)) * 0.4;
 S.Opacity = pow(saturate(1 - Rim), 2.2) * smoothstep(0.0, 0.05, Uv.y) * pow(saturate(1 - Uv.y), 1.7) * N * 0.34;""", thin)
 
-    # Thin cloud: a soft puff, gone at its rim, where it meets anything and close to the eye.
-    g = Look("M_OpCloud", two_sided=False, **lit)
-    g.add("Pw", g.node(unreal.MaterialExpressionWorldPosition))
-    g.time()
-    g.add("Rim", g.node(unreal.MaterialExpressionFresnel, exponent=1.0, base_reflect_fraction=0.0))
+    # Cloud, walked through inside its ball (WowOp.ush): drawn from the ball's far side, so the eye may be in
+    # it, over what stands in it, and thinned by that itself.
+    g = Look("M_OpCloud", two_sided=False, disable_depth_test=True, compute_fog_per_pixel=False, **glow)
+    g.into("Eye", g.node(unreal.MaterialExpressionCameraPositionWS), True)
+    g.add("Local", g.node(unreal.MaterialExpressionLocalPosition))
+    g.into("ToSun", g.node(unreal.MaterialExpressionSkyAtmosphereLightDirection), False)
+    g.add("Sky", g.node(unreal.MaterialExpressionSkyAtmosphereDistantLightScatteredLuminance))
+    dye = g.own("Dye", 0)          # (the component's own: its colour and how thick; which cloud it is)
+    g.add("Dense", dye, "A")
+    g.own("Seed", 4, (3.7, 11.3, 23.9, 0))
     g.add("Deep", g.node(unreal.MaterialExpressionPixelDepth))
     g.add("Behind", g.node(unreal.MaterialExpressionSceneDepth))
-    out["cloud"] = g.surface("""float3 Q = Pw * float3(0.00042, 0.00042, 0.00011) + float3(Time * 0.02, 0, 0);
-float N = OpNoise3(Q) * 0.5 + OpNoise3(Q * 2.3 + 5) * 0.3 + OpNoise3(Q * 5.1 + 9) * 0.2;
-FOpSurface S = OpPlain(float3(0.86, 0.86, 0.88), 1);
-S.Opacity = pow(saturate(1 - Rim), 2.0) * smoothstep(0.30, 0.72, N) * 0.55 * smoothstep(200, 4200, Deep) * saturate((Behind - Deep) / 2500);""", thin)
+    out["cloud"] = g.surface("""float3 Sun = View.AtmosphereLightIlluminanceOnGroundPostTransmittance[0].rgb * 0.30;
+float4 C = OpCloud(Eye * 0.01, Local * 0.01, Behind / max(Deep, 1.0), Seed, normalize(ToSun + 1e-5), Sun, Sky * 1.5, InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8));
+FOpSurface S = OpPlain(0, 1);
+S.Glow = C.rgb * Dye; S.Opacity = saturate(C.a * Dense);""", dict(Glow=P.MP_EMISSIVE_COLOR, Opacity=P.MP_OPACITY))
+
+    g = Look("M_OpFar")
+    g.uv()
+    g.colour("Sand", (0.42, 0.285, 0.185, 1))
+    g.colour("Stone", (0.255, 0.185, 0.135, 1))
+    out["far"] = g.surface("FOpSurface S = OpFar(Uv, Uvx, Uvy, Sand, Stone);", dict(Color=P.MP_BASE_COLOR, Rough=P.MP_ROUGHNESS, Spec=P.MP_SPECULAR))
+
+    # The soldier's own helmet and plates, off him: his pictures (made his by import_soldier.py), dyed.
+    g = Look("M_OpWorn")
+    g.uv(slope=False)
+    kind = unreal.MaterialSamplerType
+    white, flat = "/Engine/EngineResources/WhiteSquareTexture", "/Engine/EngineMaterials/DefaultNormal"
+    g.sample("Picture", white, kind.SAMPLERTYPE_COLOR)
+    g.sample("Bump", flat, kind.SAMPLERTYPE_NORMAL)
+    g.sample("Roughness", "/Game/Soldier/Textures/T_stand_in", kind.SAMPLERTYPE_MASKS, "G")
+    g.sample("Shade", "/Game/Soldier/Textures/T_stand_in", kind.SAMPLERTYPE_MASKS, "R")
+    g.colour("Dye", (1, 1, 1, 1))
+    g.scalar("Keep", 0.4)
+    out["worn"] = g.surface("""float L = dot(Picture, float3(0.3, 0.6, 0.1));
+FOpSurface S = OpPlain(lerp(L.xxx, Picture, Keep) * Dye, saturate(Roughness));
+// (Dust in its seams and low places.)
+S.Color = lerp(S.Color, float3(0.27, 0.205, 0.135), 0.35 * saturate(1.15 - Shade) + 0.10 * OpNoise(Uv * 14.0));
+S.Normal = Bump; S.AO = Shade; S.Spec = 0.4;""", dict(Color=P.MP_BASE_COLOR, Normal=P.MP_NORMAL, Rough=P.MP_ROUGHNESS, Spec=P.MP_SPECULAR, AO=P.MP_AMBIENT_OCCLUSION))
 
     # The air rushing by: hair-thin lines, more the faster one falls.
     g = Look("M_OpStreak", two_sided=True, **glow)
@@ -252,10 +307,10 @@ S.Opacity = Strength * step(Own, 0.25 + 0.75 * Strength) * smoothstep(0.0, 0.3, 
     out["ring"] = g.surface("""float R = length(Uv);
 FOpSurface S = OpPlain(0, 1);
 float Beat = 0.5 + 0.5 * sin(Time * 2.4);
-float Line = smoothstep(0.045, 0.012, abs(R - 0.86)) + 0.35 * smoothstep(0.03, 0.0, abs(R - 0.70 - 0.06 * Beat));
+float Line = smoothstep(0.030, 0.008, abs(R - 0.86));
 float Arc = 0.55 + 0.45 * smoothstep(-0.2, 0.2, sin(atan2(Uv.y, Uv.x) * 3 + Time * 0.8));
-S.Glow = Hue.rgb * (1.3 + 0.7 * Beat) * 1.6;
-S.Opacity = saturate(Line * Arc * 0.75 + 0.16 * smoothstep(0.86, 0.1, R)) * step(R, 0.95);""", dict(Glow=P.MP_EMISSIVE_COLOR, Opacity=P.MP_OPACITY))
+S.Glow = Hue.rgb * (1.2 + 0.5 * Beat) * 1.5;
+S.Opacity = saturate(Line * Arc * (0.42 + 0.16 * Beat) + 0.09 * smoothstep(0.55, 0.88, R) * step(R, 0.86) + 0.05 * smoothstep(0.86, 0.2, R));""", dict(Glow=P.MP_EMISSIVE_COLOR, Opacity=P.MP_OPACITY))
 
     g = Look("M_OpZone", **glow)
     g.uv(slope=False)
@@ -286,6 +341,13 @@ def C(c, weave=420.0, quilt=0.0, shine=0.2):
     return "cloth", dict(Dye=c), dict(Weave=weave, Quilt=quilt, Shine=shine)
 
 
+def W(part, dye, keep=0.4):
+    """A piece of the soldier's gear: his pictures of it, dyed."""
+    big = "_2k" if part == "Plate_1" else ""
+    named = dict(Picture="albedo" + big, Bump="normal" + big, Roughness="roughness", Shade="ao")
+    return "worn", dict(Dye=dye), dict(Keep=keep), {k: "/Game/Soldier/Textures/T_nimr_Mark_%s_%s" % (part, v) for k, v in named.items()}
+
+
 def L(c, power, on=1.0):
     return "lamp", dict(Hue=c), dict(Power=power, On=on)
 
@@ -300,14 +362,17 @@ SLOTS = {
     "yellow": H((0.68, 0.43, 0.025), 0.0, 0.5, 0.5), "white": H((0.66, 0.65, 0.60), 0.0, 0.7, 0.2),
     "quilt": C((0.150, 0.165, 0.135), 340.0, 0.24, 0.35), "seat": C((0.40, 0.030, 0.018), 260.0, 0.0, 0.45), "strap": C((0.26, 0.215, 0.115), 300.0, 0.0, 0.4), "duct": C((0.30, 0.30, 0.26), 300.0, 0.0, 0.3),
     "sand": ("ground", {}, dict(Packed=0.0)), "hard": ("ground", {}, dict(Packed=1.0)),
-    "lamp": L((1.0, 0.74, 0.46), 9.0), "lamp_red": L((1.0, 0.035, 0.02), 26.0, 0.0), "lamp_green": L((0.03, 1.0, 0.12), 20.0, 0.0),
+    "lamp": L((1.0, 0.74, 0.46), 9.0), "lamp_red": L((1.0, 0.045, 0.02), 14.0, 0.0), "lamp_green": L((0.04, 1.0, 0.16), 11.0, 0.0),
     "nav_red": L((1.0, 0.03, 0.02), 40.0), "nav_green": L((0.02, 1.0, 0.16), 34.0), "nav_white": L((1.0, 0.95, 0.85), 30.0), "strobe": L((1.0, 1.0, 1.0), 420.0, 0.0), "beacon": L((1.0, 0.04, 0.02), 10.0),
     "blur": ("blur", {}, {}), "heat": ("heat", {}, {}), "cloud": ("cloud", {}, {}), "streak": ("streak", {}, {}), "ring": ("ring", {}, {}), "zone": ("zone", {}, {}),
     "cloth": ("canopy", {}, {}), "line": H((0.46, 0.44, 0.38), 0.0, 0.8, 0.0), "webcloth": C((0.125, 0.115, 0.062), 420.0, 0.0, 0.25), "webbing": C((0.110, 0.098, 0.055), 300.0, 0.0, 0.2),
     "cloth1": C((0.265, 0.215, 0.130), 420.0), "cloth2": C((0.115, 0.120, 0.060), 420.0), "cloth3": C((0.042, 0.043, 0.042), 420.0),
-    "shell1": H((0.285, 0.235, 0.145), 0.0, 0.78, 0.12), "shell2": H((0.120, 0.125, 0.066), 0.0, 0.72, 0.16), "shell3": H((0.045, 0.046, 0.046), 0.0, 0.62, 0.16),
     "plastic": H((0.030, 0.030, 0.031), 0.0, 0.55, 0.06), "tin_green": H((0.080, 0.095, 0.042), 0.0, 0.5, 0.45), "tin_grey": H((0.27, 0.285, 0.285), 0.2, 0.45, 0.3),
     "band_yellow": H((0.70, 0.47, 0.03), 0.0, 0.5, 0.25), "band_white": H((0.68, 0.67, 0.62), 0.0, 0.5, 0.2), "brass": H((0.70, 0.46, 0.17), 1.0, 0.3, 0.0),
+    "warning": H((0.36, 0.022, 0.014), 0.0, 0.5, 0.25), "far": ("far", {}, {}),
+    "helmet1": W("Helmet1", (3.6, 2.85, 1.8)), "vest1": W("Plate_1", (3.6, 2.8, 1.75)),
+    "helmet2": W("Helmet1", (1.45, 1.45, 1.02), 0.7), "vest2": W("Plate_1", (1.45, 1.42, 0.98), 0.7), "pouch2": W("Pouches_1", (1.35, 1.32, 0.92), 0.7),
+    "helmet3": W("Helmet1", (0.62, 0.63, 0.66), 0.2), "vest3": W("Plate_1", (0.62, 0.63, 0.66), 0.2), "pouch3": W("Pouches_1", (0.60, 0.61, 0.64), 0.2),
     "gauze": C((0.74, 0.72, 0.66), 500.0, 0.0, 0.0), "kit_red": C((0.43, 0.022, 0.018), 420.0, 0.0, 0.4), "clear": H((0.55, 0.60, 0.62), 0.0, 0.08, 0.0), "amber": H((0.42, 0.13, 0.015), 0.0, 0.10, 0.0),
 }
 
@@ -315,7 +380,7 @@ SLOTS = {
 def looks():
     made = masters()
     out = {}
-    for name, (master, colours, numbers) in SLOTS.items():
+    for name, (master, colours, numbers, *pictures) in SLOTS.items():
         path = "%s/Materials/MI_Op_%s" % (HOME, name)
         m = EAL.load_asset(path) if EAL.does_asset_exist(path) else cm.TOOLS.create_asset("MI_Op_" + name, HOME + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         MEL.set_material_instance_parent(m, made[master])
@@ -323,6 +388,12 @@ def looks():
             MEL.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*(tuple(v) + (1.0,))))
         for k, v in numbers.items():
             MEL.set_material_instance_scalar_parameter_value(m, k, v)
+        for k, v in (pictures[0] if pictures else {}).items():
+            t = EAL.load_asset(v) if EAL.does_asset_exist(v) else None
+            if not t:
+                wrong("MI_Op_%s: no picture %s" % (name, v))
+                continue
+            MEL.set_material_instance_texture_parameter_value(m, k, t)
         MEL.update_material_instance(m)
         EAL.save_loaded_asset(m)
         out[name] = m
@@ -333,7 +404,7 @@ def looks():
 # ---- Shapes -----------------------------------------------------------------------------------
 
 # (Moved by their materials, seen through, or spun: drawn the plain way.)
-PLAIN = ("canopy", "lines", "prop", "disc", "heat", "cloud", "streaks", "ring", "zone")
+PLAIN = ("canopy", "lines", "prop", "disc", "heat", "cloud", "far", "streaks", "ring", "zone")
 WINGED = ("hull", "flap_l", "flap_r")
 
 

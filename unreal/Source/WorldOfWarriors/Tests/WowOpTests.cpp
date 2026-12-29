@@ -93,6 +93,7 @@ public:
 		}
 		if (FScreenshotRequest::IsScreenshotRequested())
 		{
+			bPictured = true;
 			return false;
 		}
 		Plane = AWowPlane::In(World);
@@ -104,6 +105,14 @@ public:
 			Was = Me->DropPhase();
 			PhaseAt = Now;
 		}
+		// (What a frame really took, whatever the test's own even clock says; those with a picture left out.)
+		const double Real = FPlatformTime::Seconds();
+		if (LastReal > 0.0 && !bPictured)
+		{
+			Took.Add(static_cast<float>((Real - LastReal) * 1000.0));
+		}
+		LastReal = Real;
+		bPictured = false;
 		Census();
 		Ground();
 		// Whoever is aboard stays aboard, however the plane goes.
@@ -203,6 +212,12 @@ private:
 			return;
 		}
 		ToldAt = Now;
+		if (Took.Num() > 10)
+		{
+			Took.Sort();
+			UE_LOG(LogTemp, Display, TEXT("OP %6.2f  FRAMES %d: half under %.1f ms, nine in ten under %.1f ms"), Now - Began, Took.Num(), Took[Took.Num() / 2], Took[Took.Num() * 9 / 10]);
+			Took.Reset();
+		}
 		int32 In[4] = {0, 0, 0, 0};
 		int32 Alive[2] = {0, 0};
 		int32 Guns = 0;
@@ -287,6 +302,9 @@ private:
 	int32 Step = 0;
 	int32 Told = -1;
 	int32 MostGuns = 0;
+	double LastReal = 0.0;
+	bool bPictured = false;
+	TArray<float> Took;
 	bool bDid = false;
 	bool bPlain = false;
 	double Farthest = 0.0;
@@ -701,6 +719,12 @@ bool FWowOpCommand::Direct()
 		else if (K == 1) { Watch(FVector(FVector2D(C), G + 16000.0) - FVector(Out, 0.0) * R * 1.9, FVector(FVector2D(C), G), 60.f); }
 		else if (K == 2) { Watch(FVector(FVector2D(GS->ZoneNextCentre) + Out * GS->ZoneNextRadius, G + 170.0) - FVector(Out, 0.0) * 900.0 + Along * 700.0, FVector(FVector2D(GS->ZoneNextCentre) + Out * GS->ZoneNextRadius, G), 75.f); }
 		else { Back(); Next(); return false; }
+		if (!bDid)
+		{
+			bDid = true;
+			Shots = 0;
+			ShotAt = -1e9;
+		}
 		if (T() - 2.0 - K * 0.5 > 0.2)
 		{
 			Strip(TEXT("circle"), 0.5, 3);

@@ -309,7 +309,8 @@ void AWowCombatOpGameMode::TickPlane()
 	if (On->Leg() == AWowPlane::ELeg::Gone)
 	{
 		GS->PlaneDuration = 0.f;
-		On->Destroy();
+		// (Seen going, by those still in the air.)
+		On->SetLifeSpan(40.f);
 		Plane = nullptr;
 	}
 }

@@ -4,11 +4,11 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
@@ -32,6 +32,10 @@ namespace
 	const FVector JumpLampAt(-520.0, 0.0, 225.0);
 	constexpr float HoldGlow = 1.3f;      // candela
 	constexpr double SoundSpeed = 340.0;  // m/s
+	constexpr int32 CloudCount = 30;
+	constexpr int32 DustCount = 26;
+	constexpr double DustLives = 5.2;     // seconds a puff the propellers raise is seen
+	constexpr double FarUnder = 5700.0;   // the far desert under the strip (cm)
 
 	double Lift(double Y, double Tip)
 	{
@@ -74,17 +78,23 @@ void AWowPlane::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 
 AWowPlane* AWowPlane::In(const UWorld* World)
 {
+	// (The last round's may still be on its way out of sight.)
+	AWowPlane* Going = nullptr;
 	if (World)
 	{
 		for (TActorIterator<AWowPlane> It(const_cast<UWorld*>(World)); It; ++It)
 		{
 			if (!It->IsActorBeingDestroyed())
 			{
-				return *It;
+				if (It->Leg() != ELeg::Gone)
+				{
+					return *It;
+				}
+				Going = *It;
 			}
 		}
 	}
-	return nullptr;
+	return Going;
 }
 
 // ---- Where it is ---------------------------------------------------------------------------
@@ -323,6 +333,10 @@ void AWowPlane::BeginPlay()
 
 void AWowPlane::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (bCountryAway)
+	{
+		ShowCountry(true);
+	}
 	if (Fade > 0.f)
 	{
 		Fade = 0.f;
@@ -466,32 +480,68 @@ void AWowPlane::Build()
 	JumpLight = Bulb(JumpLampAt - FVector(-20.0, 0.0, 10.0), FLinearColor(1.f, 0.06f, 0.03f), 0.f, 700.f);
 	Beacon = Bulb(FVector(-1230.0, 0.0, 1010.0), FLinearColor(1.f, 0.05f, 0.03f), 0.f, 900.f);
 
-	// Thin cloud along its way, at places of its own: the plane and whoever falls go through it.
-	if (UStaticMesh* Puff = Set->Mesh(TEXT("cloud")))
+	// The desert on to the horizon: what the map has round its city ends within sight from up there. A
+	// little under the map's own ground, which hides it from the streets. A map with hills and a sea of its
+	// own keeps them from the air, and only the strip lies in the open desert.
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
-		Clouds = NewObject<UInstancedStaticMeshComponent>(this);
-		Clouds->SetMobility(EComponentMobility::Movable);
-		Clouds->SetStaticMesh(Puff);
-		Clouds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Clouds->SetCanEverAffectNavigation(false);
-		Clouds->SetCastShadow(false);
-		Clouds->SetupAttachment(Base);
-		Clouds->SetUsingAbsoluteLocation(true);
-		Clouds->SetUsingAbsoluteRotation(true);
-		Clouds->RegisterComponent();
-		Clouds->SetWorldTransform(FTransform::Identity);
-		Wow::Math::Random R(Wow::Math::Mix(static_cast<uint64>(FMath::Abs(Sortie.From.X) + FMath::Abs(Sortie.From.Y))));
-		const FVector Along = Sortie.Velocity.GetSafeNormal2D();
-		const FVector Across(-Along.Y, Along.X, 0.0);
-		const double Long = Sortie.Velocity.Size() * Sortie.Duration;
-		for (int32 I = 0; I < 46; ++I)
+		UStaticMeshComponent* C = It->GetStaticMeshComponent();
+		const FVector E = C ? C->Bounds.BoxExtent : FVector::ZeroVector;
+		const double Broad = FMath::Max(E.X, E.Y);
+		if (Broad > 500000.0 && E.Z > 2000.0 && E.Z < 0.25 * Broad && C->IsVisible())
 		{
-			const double Side = R.Range(-26000.0, 26000.0);
-			const double High = R.Range(-15000.0, 7000.0);
-			const FVector At = Sortie.From + Along * R.Range(-60000.0, Long + 45000.0) + Across * Side + FVector(0.0, 0.0, High);
-			const double Wide = R.Range(22.0, 60.0);
-			Clouds->AddInstance(FTransform(FRotator(0.0, R.Range(0.0, 360.0), 0.0), At, FVector(Wide, Wide * R.Range(0.5, 0.9), Wide * R.Range(0.16, 0.3))), true);
+			Country.Add(C);
 		}
+	}
+	Desert = Part(TEXT("far"), Base);
+	if (Desert)
+	{
+		Desert->SetUsingAbsoluteLocation(true);
+		Desert->SetUsingAbsoluteRotation(true);
+		Desert->SetWorldLocationAndRotation(FVector(FVector2D(Sortie.From), Sortie.Strip.Z - FarUnder), FRotator::ZeroRotator);
+		Desert->SetCastShadow(false);
+		Desert->SetAffectDistanceFieldLighting(false);
+		Desert->SetAffectDynamicIndirectLighting(false);
+	}
+	// Cloud along its way, at places of its own: the plane and whoever falls go through it. (Each a
+	// component: seen through one another they have to be drawn far to near.)
+	Wow::Math::Random R(Wow::Math::Mix(static_cast<uint64>(FMath::Abs(Sortie.From.X) + FMath::Abs(Sortie.From.Y))));
+	const FVector Along = Sortie.Velocity.GetSafeNormal2D();
+	const FVector Across(-Along.Y, Along.X, 0.0);
+	const double Long = Sortie.Velocity.Size() * Sortie.Duration;
+	for (int32 I = 0; I < CloudCount; ++I)
+	{
+		// (Every third by the line itself, the rest well out to the sides and over it.)
+		const bool bNear = I % 3 == 0;
+		const double Side = bNear ? R.Range(-7000.0, 7000.0) : R.Range(12000.0, 75000.0) * (R.Unit() < 0.5 ? -1.0 : 1.0);
+		const double High = bNear ? R.Range(-9000.0, 2500.0) : R.Range(-7000.0, 16000.0);
+		const double Wide = bNear ? R.Range(20.0, 46.0) : R.Range(60.0, 170.0);
+		UStaticMeshComponent* C = Part(TEXT("cloud"), Base);
+		if (!C)
+		{
+			break;
+		}
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetCastShadow(false);
+		C->SetWorldLocationAndRotation(Sortie.From + Along * R.Range(-60000.0, Long + 45000.0) + Across * Side + FVector(0.0, 0.0, High), FRotator(0.0, R.Range(0.0, 360.0), 0.0));
+		C->SetWorldScale3D(FVector(Wide, Wide * R.Range(0.55, 0.9), Wide * R.Range(0.28, 0.42)));
+		C->SetCustomPrimitiveDataVector4(4, FVector4(R.Range(0.0, 60.0), R.Range(0.0, 60.0), R.Range(0.0, 60.0), 0.0));
+	}
+	// What the propellers blow off the strip: the same puffs, of dust.
+	for (int32 I = 0; I < DustCount; ++I)
+	{
+		UStaticMeshComponent* C = Part(TEXT("cloud"), Base);
+		if (!C)
+		{
+			break;
+		}
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetUsingAbsoluteScale(true);
+		C->SetCastShadow(false);
+		C->SetCustomPrimitiveDataVector4(4, FVector4(R.Range(0.0, 60.0), R.Range(0.0, 60.0), R.Range(0.0, 60.0), 0.0));
+		Dust.Add(C);
 	}
 	// Heard everywhere: near, the four engines; far off, a drone under the wind.
 	const UWowSoundSet* Sounds = GetDefault<UWowAudioSettings>()->SoundSet.LoadSynchronous();
@@ -526,8 +576,20 @@ void AWowPlane::Look(float DeltaSeconds)
 {
 	const ELeg Now = Leg();
 	const double S = Seconds();
-	SetActorHiddenInGame(Now == ELeg::Gone);
 	const bool bGround = Now == ELeg::Board || Now == ELeg::Roll;
+	// (Whoever is still high up goes on seeing the desert and the clouds, and it far off.)
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const bool bHigh = PC && PC->PlayerCameraManager && PC->PlayerCameraManager->GetCameraLocation().Z > Sortie.Strip.Z + 3000.0;
+	SetActorHiddenInGame(Now == ELeg::Gone && !bHigh);
+	if (Desert)
+	{
+		Desert->SetVisibility(bGround || (bHigh && Country.IsEmpty()));
+	}
+	BlowDust(bGround);
+	if (bGround != bCountryAway)
+	{
+		ShowCountry(!bGround);
+	}
 	if (Strip)
 	{
 		Strip->SetVisibility(bGround);
@@ -608,13 +670,55 @@ void AWowPlane::Look(float DeltaSeconds)
 	}
 	if (JumpLight)
 	{
-		JumpLight->SetLightColor(bGreen ? FLinearColor(0.05f, 1.f, 0.16f) : FLinearColor(1.f, 0.05f, 0.03f));
-		JumpLight->SetIntensity(bRed || bGreen ? 5.f : 0.f);
+		// (Coloured glass over a warm bulb: some of every colour still comes through.)
+		JumpLight->SetLightColor(bGreen ? FLinearColor(0.16f, 1.f, 0.30f) : FLinearColor(1.f, 0.13f, 0.07f));
+		JumpLight->SetIntensity(bRed ? 2.6f : (bGreen ? 1.5f : 0.f));
 	}
 	for (int32 I = 0; I < HoldLights.Num(); ++I)
 	{
 		// (Down to a glow once the jump lights are on.)
-		HoldLights[I]->SetIntensity((bRed || bGreen ? 0.3f : 1.f) * HoldGlow * (1.f + 0.05f * FMath::Sin(Clock * 31.0 + I * 2.0)));
+		HoldLights[I]->SetIntensity((bRed || bGreen ? 0.55f : 1.f) * HoldGlow * (1.f + 0.05f * FMath::Sin(Clock * 31.0 + I * 2.0)));
+	}
+}
+
+void AWowPlane::BlowDust(bool bGround)
+{
+	const FRotator Way(0.0, Sortie.StripYaw, 0.0);
+	const FVector Floor = Sortie.Strip - FVector(0.0, 0.0, Hold::Sill * 100.0);
+	for (int32 I = 0; I < Dust.Num(); ++I)
+	{
+		UStaticMeshComponent* C = Dust[I];
+		// Each is raised again and again, in its turn: thin at idle, a rolling bank of it as they wind up.
+		const double Turn = (Clock + DustLives * I / DustCount) / DustLives;
+		const double Age = FMath::Frac(Turn) * DustLives;
+		const double Raised = Clock - Age;
+		const double Rolling = Sortie.RollAt > 0.0 ? Raised - Sortie.RollAt : -1.0;
+		const double Power = Rolling > 0.0 ? FMath::Lerp(0.18, 1.0, static_cast<double>(Soft(0.0, 1.6, Rolling))) * (1.0 - Soft(0.0, 3.0, RollClimb(Rolling))) : 0.18;
+		const bool bShow = bGround && Power > 0.02;
+		C->SetVisibility(bShow);
+		if (!bShow)
+		{
+			continue;
+		}
+		const double Side = (I % 2 == 0 ? -1.0 : 1.0) * (I % 4 < 2 ? 1000.0 : 520.0) + 120.0 * FMath::Sin(FMath::FloorToDouble(Turn) * 2.4 + I * 1.7);
+		const double Back = 350.0 + (500.0 + 900.0 * Power) * (1.0 - FMath::Exp(-0.7 * Age)) / 0.7;
+		const double Size = (1.6 + 1.1 * Age) * (0.8 + 0.9 * Power);
+		C->SetWorldLocationAndRotation(Floor + Way.RotateVector(FVector((Rolling > 0.0 ? RollMetres(Rolling) * 100.0 : 0.0) - Back, Side * (1.0 + 0.10 * Age), 40.0 + 26.0 * Size)), FRotator(0.0, Sortie.StripYaw + 50.0 * I, 0.0));
+		C->SetWorldScale3D(FVector(Size * 1.25, Size * 1.1, Size * 0.62));
+		const double Seen = Soft(0.0, 0.7, Age) * (1.0 - Soft(DustLives * 0.35, DustLives, Age));
+		C->SetCustomPrimitiveDataVector4(0, FVector4(0.86, 0.66, 0.45, FMath::Min(0.8, 1.05 * Power) * Seen));
+	}
+}
+
+void AWowPlane::ShowCountry(bool bShow)
+{
+	bCountryAway = !bShow;
+	for (const TWeakObjectPtr<UStaticMeshComponent>& C : Country)
+	{
+		if (C.IsValid())
+		{
+			C->SetHiddenInGame(!bShow);
+		}
 	}
 }
 
