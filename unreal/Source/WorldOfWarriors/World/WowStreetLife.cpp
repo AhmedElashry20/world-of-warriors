@@ -272,7 +272,8 @@ void AWowStreetLife::Drive(float DeltaTime, const FVector& Eye)
 		const FVector Side(-Fore.Y, Fore.X, 0.0);
 		const FVector At = FMath::Lerp(Line[K - 1], Line[K], T) + Side * LaneOff;
 		const bool bSeen = !bDone && FVector::Dist2D(At, Eye) < RoadSeen;
-		const FTransform Where(Fore.Rotation(), bSeen ? At : OffTheRoad);
+		// (The kit's shapes look along their own -X.)
+		const FTransform Where((-Fore).Rotation(), bSeen ? At : OffTheRoad);
 		for (UInstancedStaticMeshComponent* C : Kinds[Car.Kind].Parts)
 		{
 			C->UpdateInstanceTransform(Car.Slot, Where, true, true, true);

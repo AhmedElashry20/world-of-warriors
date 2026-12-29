@@ -34,6 +34,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
 	static int32 TakeBoxes(const TArray<FVector>& At, float Reach, float Longest);
 
+	// Takes the city's props (import_city.py, "CityProps") away round these places: X, Y, and how far round (cm).
+	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
+	static int32 TakeProps(const TArray<FVector>& Round);
+
+	// How high above each place the first thing over it is (cm, looking down from `Up` above; under a roof or
+	// in a wall it is far more than nothing).
+	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
+	static TArray<float> RoofsOver(const TArray<FVector>& At, float Up);
+
 	// `Mesh` at each place, as one component of the actor `Label` (made where there is none). `Tints`: each
 	// one's paint (as many as the places, or none). `Instead`: other materials for some of its slots.
 	// `CullMetres`: not drawn past it (0: always). `bSolid`: stops soldiers, bullets and paths.

@@ -313,6 +313,61 @@ int32 UWowStreetLibrary::TakeBoxes(const TArray<FVector>& At, float Reach, float
 	return Taken;
 }
 
+int32 UWowStreetLibrary::TakeProps(const TArray<FVector>& Round)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	int32 Taken = 0;
+	for (TActorIterator<AActor> It(World); World && Round.Num() && It; ++It)
+	{
+		if (It->GetActorLabel() != TEXT("CityProps"))
+		{
+			continue;
+		}
+		TArray<UInstancedStaticMeshComponent*> All;
+		It->GetComponents(All);
+		for (UInstancedStaticMeshComponent* C : All)
+		{
+			TArray<int32> Out;
+			for (int32 K = 0; K < C->GetInstanceCount(); ++K)
+			{
+				FTransform Prop;
+				C->GetInstanceTransform(K, Prop, true);
+				for (const FVector& P : Round)
+				{
+					if (FVector2D(Prop.GetLocation() - P).SizeSquared() < P.Z * P.Z)
+					{
+						Out.Add(K);
+						break;
+					}
+				}
+			}
+			if (Out.Num())
+			{
+				C->Modify();
+				C->RemoveInstances(Out);
+				Taken += Out.Num();
+			}
+		}
+	}
+	return Taken;
+}
+
+TArray<float> UWowStreetLibrary::RoofsOver(const TArray<FVector>& At, float Up)
+{
+	TArray<float> Out;
+	Out.Init(0.f, At.Num());
+	const UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	for (int32 K = 0; World && K < At.Num(); ++K)
+	{
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, At[K] + FVector(0, 0, Up), At[K] - FVector(0, 0, 100), ECC_Visibility))
+		{
+			Out[K] = static_cast<float>(Hit.ImpactPoint.Z - At[K].Z);
+		}
+	}
+	return Out;
+}
+
 void UWowStreetLibrary::Place(UStaticMesh* Mesh, const TArray<FTransform>& At, const TArray<FLinearColor>& Tints, const TMap<FString, UMaterialInterface*>& Instead,
 	const FString& Label, const FString& Folder, float CullMetres, bool bSolid, bool bFine)
 {

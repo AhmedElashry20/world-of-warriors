@@ -26,7 +26,7 @@ struct FWowStreetRoad
 	TArray<FVector> Line;
 };
 
-// A kind of car: its parts (body, glass, sign), all with their middle on the ground, looking along +X.
+// A kind of car: its parts (body, glass, sign), all with their middle on the ground, looking along -X as every shape of the streets' kit does.
 USTRUCT(BlueprintType)
 struct FWowStreetCar
 {
