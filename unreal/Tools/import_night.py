@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_materials as cm  # noqa: E402
+import relief  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
@@ -43,11 +44,18 @@ def lamps(name):
             f.seek(s["at"])
             v = struct.unpack("<%df" % (3 * s["vertices"]), f.read(12 * s["vertices"]))
             tall = max(v[1::3]) - min(v[1::3])
-            f.seek(i["at"])
-            row = struct.iter_unpack("<%df" % STRIDE, f.read(4 * STRIDE * i["count"]))
             # Out along the lamp's own -z: the arm's head (city_map.gd _lamp_mesh), and the lantern's
             # light a little before its glass, off the wall (night_light.gd lantern_mesh).
             out, up, to = (1.35, 5.62, street) if tall > 3.0 else (0.75, -0.05, doors)
+            if relief.land(name):
+                # (On a slope they stand where the level has them.)
+                mesh = EAL.load_asset("/Game/Cities/%s/Meshes/%s" % (name, m["name"]))
+                for t in unreal.WowCityLibrary.instances_of(mesh, False) if mesh else []:
+                    p = t.transform_location(unreal.Vector(out * 100.0, 0.0, up * 100.0))
+                    to.append((p.y / 100.0, p.z / 100.0, -p.x / 100.0))
+                continue
+            f.seek(i["at"])
+            row = struct.iter_unpack("<%df" % STRIDE, f.read(4 * STRIDE * i["count"]))
             for t in row:
                 to.append((t[9] - out * t[6], t[10] + up, t[11] - out * t[8]))
     return street, doors

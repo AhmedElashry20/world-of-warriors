@@ -111,6 +111,9 @@ private:
 
 	const FGrid& GridAt(double X, double Z) const;
 	double WildAt(double X, double Z) const;
+	// The flat district strews barriers, drums and stalls over open ground as over streets. On a hill nobody paved,
+	// most of it goes, by squares, so that a thing and what stops you at it go together.
+	bool IsLitter(const FBox2& B) const;
 	int32 EdgeNear(const FVector2f& P, float Reach, float& Along, float& Off) const;
 	float ShiftAt(const FEdge& E, float Along, bool bShop) const;
 

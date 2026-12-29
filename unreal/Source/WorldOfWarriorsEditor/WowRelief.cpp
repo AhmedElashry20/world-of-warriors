@@ -239,6 +239,17 @@ double FWowRelief::WildAt(double X, double Z) const
 	return G.Wild.Num() ? On(G, G.Wild, X, Z) : 1.0;
 }
 
+bool FWowRelief::IsLitter(const FBox2& B) const
+{
+	const FVector3f M = B.Middle();
+	if (B.Hi.Y - B.Lo.Y > 2.2f || B.Lo.Y > 1.f || WildAt(M.X, M.Z) < 0.5)
+	{
+		return false;
+	}
+	const uint32 Square = HashCombineFast(GetTypeHash(FMath::FloorToInt32(M.X / 12.f)), GetTypeHash(FMath::FloorToInt32(M.Z / 12.f)));
+	return FMath::Frac(FMath::Sin(static_cast<float>(Square % 9973u)) * 437.5453f) < 0.8f;
+}
+
 FVector3f FWowRelief::NormalAt(double X, double Z, double Reach) const
 {
 	const double R = FMath::Max(Reach, GridAt(X, Z).Cell * 0.5);
@@ -851,8 +862,8 @@ bool FWowRelief::RaisePlace(float* P, const FVector3f& Lo, const FVector3f& Hi) 
 		B.Add(FVector3f(P[0], P[1], P[2]) * C.X + FVector3f(P[3], P[4], P[5]) * C.Y + FVector3f(P[6], P[7], P[8]) * C.Z + FVector3f(P[9], P[10], P[11]));
 	}
 	const FVector3f Size = B.Hi - B.Lo;
-	FFate F = Decide(B, false);
-	if (F.bGone)
+	const FFate F = Decide(B, false);
+	if (F.bGone || (F.bStands && IsLitter(B)))
 	{
 		return false;
 	}
@@ -896,7 +907,7 @@ bool FWowRelief::RaiseBox(float* P) const
 	B.Add(At - Half);
 	B.Add(At + Half);
 	const FFate F = Decide(B, false);
-	if (F.bGone)
+	if (F.bGone || (F.bStands && IsLitter(B)))
 	{
 		return false;
 	}

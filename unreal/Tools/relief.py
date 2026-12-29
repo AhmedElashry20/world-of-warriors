@@ -102,6 +102,15 @@ def on_ground(name, points):
     return [(p[0], p[1] + height_at(name, p[0], p[2]), p[2]) for p in points]
 
 
+def span(name):
+    """The ground's lowest and highest in the playable part, and its lowest anywhere."""
+    it = land(name)
+    if not it:
+        return 0.0, 0.0, 0.0
+    h = it.surface.grids[0].h
+    return min(h), max(h), min(min(g.h) for g in it.surface.grids) - 1.0
+
+
 def raise_level(name, folders):
     """In the editor: lifts what stands flat in the open level's outliner folders."""
     import unreal

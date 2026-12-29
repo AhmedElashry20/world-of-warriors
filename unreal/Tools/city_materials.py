@@ -7,6 +7,7 @@ import os
 
 import unreal
 
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -83,6 +84,9 @@ class Graph:
     """One master material: a Custom node that calls into WowCity.ush, its inputs, its outputs."""
 
     INCLUDE = "/Project/WowCity.ush"
+    # Where a corner's lift is kept, of a district that stands on a slope (WowCityLibrary.cpp LiftUv). What is given the
+    # world's place (`world`) gets it as it was on the flat district, so that a wall's foot is a wall's foot anywhere.
+    LIFT_UV = 4
 
     def __init__(self, name, **props):
         path = "%s/%s" % (MASTERS, name)
@@ -123,6 +127,7 @@ class Graph:
 
     def world(self, normal=True, eye=False):
         p = self.add("Pw", self.node(unreal.MaterialExpressionWorldPosition))
+        self.add("Lw", self.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=self.LIFT_UV))
         self.slope("Pd", p)
         if normal:
             self.add("Nw", self.node(unreal.MaterialExpressionVertexNormalWS))
@@ -150,7 +155,7 @@ class Graph:
         c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
         c.set_editor_property("output_type", F3)
         c.set_editor_property("description", self.m.get_name())
-        c.set_editor_property("include_file_paths", [self.INCLUDE])
+        c.set_editor_property("include_file_paths", [self.INCLUDE, "/Project/WowRelief.ush"])
         ins = []
         for name, _, _ in self.inputs:
             i = unreal.CustomInput()
@@ -164,7 +169,9 @@ class Graph:
             o.set_editor_property("output_type", kind)
             outs.append(o)
         c.set_editor_property("additional_outputs", outs)
-        c.set_editor_property("code", "OutMask = 1;\n" + code + "\nOutNormal = S.Normal; OutGlow = S.Glow; OutRough = S.Rough; OutMetal = S.Metal; OutSpec = S.Spec; OutAO = S.AO;\nreturn S.Color;")
+        given = [name for name, _, _ in self.inputs]
+        flat = "".join("%s = WowFlat(%s, Lw);\n" % (n, n) for n in ("Pw", "Eye") if n in given and "Lw" in given)
+        c.set_editor_property("code", "OutMask = 1;\n" + flat + code + "\nOutNormal = S.Normal; OutGlow = S.Glow; OutRough = S.Rough; OutMetal = S.Metal; OutSpec = S.Spec; OutAO = S.AO;\nreturn S.Color;")
         for name, node, pin in self.inputs:
             if not MEL.connect_material_expressions(node, pin, c, name):
                 unreal.log_error("[city] %s: input %s not connected" % (self.m.get_name(), name))
@@ -244,13 +251,19 @@ def masters(pick):
                                "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres);")
 
     g = Graph("M_CityGround")
-    g.world(normal=False, eye=True)
+    g.world(eye=True)
+    g.vertex_colour()
     for n, k in (("albedo_tex", "colour"), ("normal_tex", "normal"), ("rough_tex", "mask"), ("sand_tex", "colour"), ("noise_tex", "mask")):
         g.picture(n, pick("ground", n), k)
+    # (What is under the paving, where a slope or an old hill was never paved: WowRelief.ush.)
+    for n, scan in (("earth", "dry_ground_rocks"), ("rock", "rock_face_03")):
+        for slot, what, k in (("tex", "diff", "colour"), ("normal", "nor_gl", "normal")):
+            g.picture("%s_%s" % (n, slot), texture("res://assets/textures/%s/%s_%s_2k.jpg" % (scan, scan, what), REPO, ""), k)
     g.colour("tint")
     for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0), ("pale", 0.0)):
         g.scalar(n, v)
-    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);")
+    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale); "
+                             "S = WowOnSlope(S, Pw, Pdx, Pdy, Nw, Lw, VA, Eye, earth_tex, earth_normal, rock_tex, rock_normal, noise_tex);")
 
     g = Graph("M_CityOpenings")
     g.world(eye=True)

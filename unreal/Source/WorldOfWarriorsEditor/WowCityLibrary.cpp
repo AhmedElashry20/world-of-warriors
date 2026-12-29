@@ -73,7 +73,7 @@ namespace
 
 	// Where the shaders find a corner's Lift (Tools/city_materials.py LIFT_UV); 2 and 3 are the walls' own.
 	constexpr int32 LiftUv = 4;
-	constexpr float LiftMark = -7.f;
+	constexpr float LiftMark = -4096.f;   // (no texture's own place)
 
 	FSection ReadSection(FBin& Bin, const FJsonObject& J)
 	{
