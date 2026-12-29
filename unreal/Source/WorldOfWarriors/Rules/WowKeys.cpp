@@ -62,6 +62,14 @@ std::vector<std::string> Bindings::Bind(const std::string& Id, const std::string
 	return Lost;
 }
 
+void Bindings::Clear(const std::string& Id)
+{
+	if (Find(Id))
+	{
+		Now[Id].clear();
+	}
+}
+
 void Bindings::Reset()
 {
 	Now.clear();

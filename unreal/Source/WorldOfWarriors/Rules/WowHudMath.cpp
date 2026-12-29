@@ -1,4 +1,4 @@
-#include "WowHud.h"
+#include "WowHudMath.h"
 
 #include <algorithm>
 #include <cmath>

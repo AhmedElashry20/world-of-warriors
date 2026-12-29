@@ -10,11 +10,14 @@
 - Content/Data/Escorts.csv: Life mode's caravan escorts for FWowEscortRow (data/life/escorts.json).
 - Content/Data/Story/<id>.story and order.txt: the story missions (data/story/*.json) as the
   rules' Wow::Story::Parse reads them.
-- Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
+- Content/Data/Credits/credits.json: whom the game thanks (data/credits.json), as its credits page shows it.
+- Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE: the
+  test bed's words (localization/strings.csv) and this game's own (Tools/ui_strings.csv).
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
     python3 unreal/Tools/make_data.py           # write
     python3 unreal/Tools/make_data.py --check   # fail if the files are out of date
+    python3 unreal/Tools/make_data.py --strings # only the words and the credits
 """
 
 from __future__ import annotations
@@ -282,8 +285,62 @@ def story_files() -> dict[pathlib.Path, str]:
 
 
 def strings() -> list[tuple[str, str, str]]:
-    with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
-        return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
+    out: dict[str, tuple[str, str]] = {}
+    for path in (ROOT / "localization" / "strings.csv", ROOT / "unreal" / "Tools" / "ui_strings.csv"):
+        with open(path, encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r["keys"] and r["keys"] in out and path.name == "ui_strings.csv":
+                    raise SystemExit(f"{path.name}: {r['keys']} is already in strings.csv")
+                if r["keys"]:
+                    out[r["keys"]] = (r["en"], r["ar"])
+    return [(key, en, ar) for key, (en, ar) in out.items()]
+
+
+# The credits page: the shared list's sections by their string key, and what is said shorter there
+# (no real weapon is named on the screen; a long note about files is for the repository, not a player).
+CREDIT_SECTIONS = {
+    "Weapons and first-person arms (Sketchfab)": "weapons", "Soldier and gear (Sketchfab)": "soldier", "Vehicles": "vehicles",
+    "Characters and animations (Microsoft Rocketbox)": "people", "Motion capture (100STYLE)": "people",
+    "Animations (Quaternius Universal Animation Library)": "people", "Models and textures (Poly Haven)": "world",
+    "Textures (ambientCG)": "world", "Engine, fonts and sounds": "sound", "Map data": "maps",
+}
+CREDIT_ORDER = ["engine", "weapons", "soldier", "people", "vehicles", "world", "maps", "sound", "fonts"]
+CREDIT_NAMES = {"Lockheed C-130 Hercules": "Transport plane", "FP arms": "First-person arms", "LMG": "Machine gun"}
+# This game's own: its engine, and the lobby's music and buttons (docs/ASSETS.md).
+CREDIT_MORE = {
+    "engine": [{"what": "Unreal Engine", "who": "Epic Games, Inc.",
+                "licence": "Unreal, Unreal Engine and MetaHuman are trademarks of Epic Games, Inc. in the United States and elsewhere",
+                "link": "https://www.unrealengine.com"}],
+    "maps": [{"what": "Map data", "who": "\u00a9 OpenStreetMap contributors", "licence": "ODbL 1.0", "link": "https://www.openstreetmap.org/copyright"}],
+    "sound": [{"what": "Interface Sounds (buttons)", "who": "Kenney", "licence": "CC0 1.0", "link": "https://kenney.nl/assets/interface-sounds"}],
+}
+
+
+def credits_json() -> str:
+    by: dict[str, list[dict]] = {k: list(v) for k, v in CREDIT_MORE.items()}
+    for section in json.loads((ROOT / "data" / "credits.json").read_text(encoding="utf-8")):
+        where = CREDIT_SECTIONS.get(section["section"])
+        if where is None:
+            raise SystemExit(f"data/credits.json: no string key for the section {section['section']!r} (CREDIT_SECTIONS)")
+        for item in section["items"]:
+            what, who, licence = item["what"], item["who"], item["licence"]
+            if what == "Godot Engine":
+                continue  # (the other game's)
+            if not (who or licence or item["link"]):
+                continue  # (a note on how a building was drawn: OpenStreetMap is thanked once)
+            told = re.match(r'"(.+?)" by (.+?), licensed under ([^ ]+?)\.( |$)', what)
+            if told:
+                what, who, licence = told.group(1), told.group(2), told.group(3)
+            what = CREDIT_NAMES.get(what, what)
+            what = re.sub(r"\s*\(styles/[^)]*\)|, assets/[^);]*|, drawn by tools/[^);]*", "", what)
+            if len(what) > 110:
+                what = re.split(r": | \(|; |, ", what)[0].rstrip(".")
+            # (A model's page by its number: the maker's title in the address may name a real weapon.)
+            link = re.sub(r"(sketchfab\.com)/3d-models/.*-([0-9a-f]{32})$", r"\1/models/\2", item["link"])
+            entry = {"what": what, "who": re.sub(r"\s*\([^)]*[\u0600-\u06ff][^)]*\)", "", who), "licence": licence, "link": link}
+            by.setdefault("fonts" if "font" in what else where, []).append(entry)
+    out = [{"title": f"ui.credits.{k}", "items": by[k]} for k in CREDIT_ORDER if by.get(k)]
+    return json.dumps({"sections": out}, ensure_ascii=False, indent=1) + "\n"
 
 
 def string_table_csv() -> str:
@@ -306,6 +363,14 @@ def arabic_po() -> str:
     return "\n".join(lines)
 
 
+def words() -> dict[pathlib.Path, str]:
+    return {
+        OUT / "Data" / "Credits" / "credits.json": credits_json(),
+        OUT / "Localization" / "WowStrings.csv": string_table_csv(),
+        OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
+    }
+
+
 def outputs() -> dict[pathlib.Path, str]:
     return {
         **story_files(),
@@ -314,13 +379,12 @@ def outputs() -> dict[pathlib.Path, str]:
         OUT / "Data" / "Shops.csv": shops_csv(),
         OUT / "Data" / "Animals.csv": animals_csv(),
         OUT / "Data" / "Escorts.csv": escorts_csv(),
-        OUT / "Localization" / "WowStrings.csv": string_table_csv(),
-        OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
+        **words(),
     }
 
 
 if __name__ == "__main__":
-    files = outputs()
+    files = words() if "--strings" in sys.argv else outputs()
     if "--check" in sys.argv:
         stale = [str(p.relative_to(ROOT)) for p, t in files.items() if not p.exists() or p.read_text(encoding="utf-8") != t]
         if stale:

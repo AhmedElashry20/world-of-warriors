@@ -16,16 +16,16 @@ FINE = 4  # grid lines to a pixel, each way
 class Canvas:
     """Shapes in units of the picture's own pixels (or of `unit` of them), y down."""
 
-    def __init__(self, w: int, h: int, unit: float = 1.0):
-        self.w, self.h, self.unit = w, h, unit
-        self.gw, self.gh = w * FINE, h * FINE
+    def __init__(self, w: int, h: int, unit: float = 1.0, fine: int = FINE):
+        self.w, self.h, self.unit, self.fine = w, h, unit, fine
+        self.gw, self.gh = w * fine, h * fine
         self.rows = [bytearray(self.gw) for _ in range(self.gh)]
 
     # ---- shapes ----
 
     def poly(self, pts, on=True, holes=()):
         """A polygon (even-odd with its holes); on=False cuts it out of what is there."""
-        k = self.unit * FINE
+        k = self.unit * self.fine
         rings = [[(x * k, y * k) for x, y in ring] for ring in (pts, *holes)]
         ys = [y for ring in rings for _, y in ring]
         fill = b"\x01" if on else b"\x00"
@@ -98,11 +98,12 @@ class Canvas:
     def alpha(self) -> list[bytes]:
         """A row of alphas per picture row."""
         out = []
-        full = FINE * FINE
+        fine = self.fine
+        full = fine * fine
         level = bytes(min(255, round(i * 255 / full)) for i in range(full + 1)) + bytes(255 - full)
         for y in range(self.h):
-            rows = self.rows[y * FINE:(y + 1) * FINE]
-            sums = bytes(map(sum, zip(*(r[dx::FINE] for r in rows for dx in range(FINE)))))
+            rows = self.rows[y * fine:(y + 1) * fine]
+            sums = bytes(map(sum, zip(*(r[dx::fine] for r in rows for dx in range(fine)))))
             out.append(sums.translate(level))
         return out
 

@@ -40,6 +40,8 @@ public:
 	// another key of the same action, which takes this slot's old one; their ids are returned.
 	// Nothing changes (and nothing is returned) when the key is not allowed.
 	std::vector<std::string> Bind(const std::string& Id, const std::string& Key);
+	// Leaves the slot with no key.
+	void Clear(const std::string& Id);
 	void Reset();
 	void Reset(const std::string& Id);
 	// Only what differs from the defaults (saved), and back. Unknown slots and keys not allowed

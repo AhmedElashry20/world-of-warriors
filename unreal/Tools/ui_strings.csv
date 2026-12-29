@@ -1,0 +1,274 @@
+keys,en,ar
+ui.motto,A city worth standing for,مدينة تستحق أن تقف من أجلها
+ui.version,Version,الإصدار
+ui.tip,Good to know,معلومة تفيدك
+ui.on,On,مفعّل
+ui.off,Off,متوقف
+ui.stay,Stay,تراجع
+ui.do.choose,Choose,اختيار
+ui.do.back,Back,رجوع
+ui.do.tabs,Switch tab,تبديل القسم
+ui.do.unbind,Clear the key,إزالة المفتاح
+ui.do.turn,Turn the soldier,تدوير الجندي
+ui.home.play,Play,العب
+ui.home.weapons,Weapons,الأسلحة
+ui.home.soldier,The soldier,الجندي
+ui.home.credits,Credits and licences,الشكر والتراخيص
+ui.home.again,Play again,العب مرة أخرى
+ui.quit.ask,Leave the game?,هل تريد الخروج من اللعبة؟
+ui.quit.body,Your settings are saved. The match you are in is not.,إعداداتك محفوظة، أما المباراة الجارية فلا تُحفظ.
+ui.leave.ask,Leave the match?,هل تريد مغادرة المباراة؟
+ui.leave.body,You go back to the main menu and lose this match's score.,سترجع إلى القائمة الرئيسية وتفقد نتيجة هذه المباراة.
+ui.pause.leave,Leave the match,مغادرة المباراة
+ui.pause.match,This match,هذه المباراة
+ui.mode.tdm,Team match,مباراة فرق
+ui.mode.tdm_line,Two teams in the city: every enemy down is a point. The first to the limit wins.,فريقان في المدينة، وكل عدو يسقط بنقطة، والفوز لمن يصل إلى الحد أولًا.
+ui.mode.dom,Domination,سيطرة
+ui.mode.dom_line,"Three flags: hold them, and each scores for your team every few seconds.",ثلاثة أعلام: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ.
+ui.mode.hp,Hardpoint,النقطة الساخنة
+ui.mode.hp_line,One zone that moves round the city: the team that holds it alone scores.,منطقة واحدة تنتقل في المدينة، والنقاط للفريق الذي يمسكها وحده.
+ui.mode.op,Battle,معركة البقاء
+ui.mode.op_line,"Jump from the plane empty-handed, find your weapon, and stay inside the circle. The last team standing wins.",اقفز من الطائرة بلا سلاح، وابحث عن سلاحك، وابقَ داخل الدائرة. آخر فريق يبقى هو الفائز.
+ui.mode.story,Story,القصة
+ui.mode.life,The warrior's life,حياة المحارب
+ui.map.riyadh,Riyadh: Al-Dirah,الرياض: الديرة
+ui.map.riyadh_line,The old town: the clay palace and the markets,المدينة القديمة: قصر الطين والأسواق
+ui.map.test,The range,ميدان التدريب
+ui.map.test_line,An open yard to try your weapons in,ساحة مفتوحة لتجربة أسلحتك
+ui.time.morning,Morning,الصباح
+ui.time.noon,Noon,الظهيرة
+ui.time.sunset,Sunset,الغروب
+ui.time.night,Night,الليل
+ui.time.rain,Rain,مطر
+ui.time.night_rain,Night rain,ليل ماطر
+ui.play.time,Time and weather,الوقت والطقس
+ui.play.squad,Team size,حجم الفريق
+ui.play.bots,The enemy's skill,مستوى العدو
+ui.play.start,Start the match,ابدأ المباراة
+ui.squad.vs,{n} v {n},{n} ضد {n}
+ui.squad.n,{n} v {n},{n} ضد {n}
+ui.bots.easy,Easy,سهل
+ui.bots.normal,Normal,متوسط
+ui.bots.hard,Hard,صعب
+ui.gun.assault_rifle,Assault rifles,بنادق هجومية
+ui.gun.smg,Submachine guns,رشاشات قصيرة
+ui.gun.lmg,Machine guns,رشاشات ثقيلة
+ui.gun.dmr,Marksman rifles,بنادق رماة
+ui.gun.sniper,Sniper rifles,بنادق قنص
+ui.gun.shotgun,Shotguns,بنادق خرطوش
+ui.gun.pistol,Pistols,مسدسات
+ui.gun.take,Take it into the match,خذه إلى المباراة
+ui.gun.carried,This is your weapon,هذا سلاحك
+ui.gun.sidearm,Found in the field,تجده في الميدان
+ui.fire.auto,Automatic,آلي
+ui.fire.single,Single shots,طلقة بطلقة
+ui.stat.steady,Steadiness,الثبات
+ui.stat.reload,Reload,التلقيم
+ui.stat.weight,Weight,الوزن
+ui.stat.rpm,{n} a minute,{n} في الدقيقة
+ui.stat.m,{n} m,{n} م
+ui.stat.s,{n} s,{n} ث
+ui.stat.kg,{n} kg,{n} كجم
+ui.stat.pellets,{n} × {p},{n} × {p}
+ui.soldier.name,Your name,اسمك
+ui.soldier.name_hint,Write the name others see,اكتب الاسم الذي يراه الآخرون
+ui.soldier.face,Face,الوجه
+ui.soldier.cloth,Clothing,الملابس
+ui.soldier.kit,What he carries,ما يحمله
+ui.soldier.arms,Change the weapon,غيّر السلاح
+ui.credits.lead,This game stands on the work of these people. Thank you.,هذه اللعبة تقوم على عمل هؤلاء. شكرًا لهم.
+ui.credits.engine,Engine,المحرك
+ui.credits.weapons,Weapons and first-person arms,الأسلحة وأذرع المنظور الأول
+ui.credits.soldier,The soldier and his gear,الجندي وعتاده
+ui.credits.vehicles,Vehicles,المركبات
+ui.credits.people,People and their motion,الشخصيات وحركاتها
+ui.credits.world,The world and its textures,العالم وخاماته
+ui.credits.nature,Plants and nature,النباتات والطبيعة
+ui.credits.maps,Map data,بيانات الخرائط
+ui.credits.sound,Sound and music,الصوت والموسيقى
+ui.credits.fonts,Typefaces,الخطوط
+ui.credits.other,Also,وأيضًا
+ui.set.graphics,Graphics,الرسوميات
+ui.set.game,The game,اللعبة
+ui.set.reset,Back to the defaults,إعادة الإعدادات الأصلية
+ui.set.reset_keys,Default keys and controls,إعادة المفاتيح الأصلية
+ui.set.reset_body,What you changed here is lost.,سيضيع ما غيّرته هنا.
+ui.set.reset_yes,Restore,إعادة
+ui.set.preset,Quality,الجودة
+ui.set.preset.hint,"Sets everything below at once. Lower it if the game does not run smoothly.",يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة.
+ui.set.screen,The screen,الشاشة
+ui.set.window,Window,النافذة
+ui.set.window.hint,"Borderless changes to other programs fastest; full screen is the smoothest.",النافذة بلا إطار أسرع في التنقل بين البرامج، وملء الشاشة أكثر سلاسة.
+ui.window.full,Full screen,ملء الشاشة
+ui.window.borderless,Borderless,بلا إطار
+ui.window.window,In a window,داخل نافذة
+ui.set.resolution,Resolution,الدقة
+ui.set.resolution.hint,How many points the picture is made of. More is sharper and heavier.,عدد نقاط الصورة. كلما زاد كانت أوضح وأثقل.
+ui.set.render_scale.hint,"The world is drawn at this share of the resolution and sharpened up to it. The menus stay sharp.",يُرسم العالم بهذه النسبة من الدقة ثم تُكبّر الصورة بعناية. القوائم تبقى واضحة.
+ui.set.fps.hint,"The most frames in a second. A limit keeps the machine cool and quiet.",أقصى عدد من الإطارات في الثانية. الحد يبقي الجهاز باردًا وهادئًا.
+ui.set.vsync,Vertical sync,المزامنة العمودية
+ui.set.vsync.hint,"Stops the picture from tearing. Adds a small delay to your hand.",يمنع تقطع الصورة أفقيًا، ويضيف تأخيرًا بسيطًا إلى حركة يدك.
+ui.set.hdr,High dynamic range (HDR),المدى الديناميكي العالي (HDR)
+ui.set.hdr.hint,For screens that can show it: brighter lights and deeper darks.,للشاشات التي تدعمه: أضواء أسطع وظلال أعمق.
+ui.set.brightness,Brightness,السطوع
+ui.set.brightness.hint,Set it so that the first star can only just be seen.,اضبطه حتى تكاد النجمة الأولى تُرى.
+settings.fov.hint,"How wide you see. Wider shows more at the sides, and makes far things smaller.",اتساع ما تراه. الأوسع يكشف الجانبين أكثر ويصغّر البعيد.
+ui.set.blur,Motion blur,ضبابية الحركة
+ui.set.blur.hint,"Off, moving things stay sharp and easier to follow.",عند إيقافها تبقى الأشياء المتحركة واضحة وأسهل في التتبع.
+ui.set.detail,Detail,التفاصيل
+settings.shadows.hint,How sharp shadows are and how far they reach. Among the heaviest.,دقة الظلال ومدى وصولها. من أثقل الإعدادات.
+ui.set.light,Bounced light,الإضاءة المنعكسة
+ui.set.light.hint,Light that bounces off walls into shade and houses. The heaviest of all.,الضوء المرتد عن الجدران إلى الظل والبيوت. أثقل الإعدادات كلها.
+ui.set.reflections,Reflections,الانعكاسات
+ui.set.reflections.hint,"What wet ground, glass and metal mirror.",ما تعكسه الأرض المبتلة والزجاج والمعدن.
+ui.set.textures,Textures,الخامات
+ui.set.textures.hint,The sharpness of surfaces. Lower it if the graphics card has little memory.,وضوح الأسطح. اخفضه إذا كانت ذاكرة بطاقة الرسوميات قليلة.
+ui.set.far,View distance,مدى الرؤية
+ui.set.far.hint,How far small things are still drawn.,المسافة التي تبقى فيها الأشياء الصغيرة مرسومة.
+ui.set.foliage,Plants,النباتات
+ui.set.foliage.hint,How much grass and how many shrubs there are.,كثافة العشب والشجيرات.
+ui.set.effects,Effects,المؤثرات
+ui.set.effects.hint,"Smoke, dust, sparks and blood.",الدخان والغبار والشرر والدم.
+ui.set.post,Finishing,اللمسات الأخيرة
+ui.set.post.hint,"Glow, blur of what is near or far, and shading in the corners.",التوهج وضبابية القريب والبعيد وتظليل الزوايا.
+ui.set.edges,Smooth edges,تنعيم الحواف
+ui.set.edges.hint,How clean thin lines and far edges look.,نقاء الخطوط الرفيعة والحواف البعيدة.
+ui.set.show_fps,Show the frame rate,إظهار عدد الإطارات
+ui.set.show_fps.hint,A small number at the corner of the screen.,رقم صغير في زاوية الشاشة.
+ui.set.master,Everything,الصوت العام
+ui.set.master.hint,The volume of the whole game.,مستوى صوت اللعبة كلها.
+settings.sfx_volume.hint,"Shots, steps, bursts and the buttons.",الطلقات والخطوات والانفجارات والأزرار.
+settings.ambience_volume.hint,"The wind, the city and the desert.",الريح والمدينة والصحراء.
+ui.set.music,Music,الموسيقى
+ui.set.music.hint,The music of the menus.,موسيقى القوائم.
+ui.set.voice,Voices,الأصوات البشرية
+ui.set.voice.hint,What people say to you.,كلام الشخصيات معك.
+ui.set.look,Looking round,النظر
+settings.mouse_sensitivity.hint,How fast you turn with the mouse.,سرعة التفاتك بالفأرة.
+ui.set.aim_sensitivity,While aiming,أثناء التصويب
+ui.set.aim_sensitivity.hint,"At 1 your hand covers the same part of the screen as from the hip.",عند ١ تغطي يدك المساحة نفسها من الشاشة كما في الوضع العادي.
+ui.set.scope_sensitivity,Through a scope,من خلال المنظار
+ui.set.scope_sensitivity.hint,The same for weapons with a scope.,مثل السابق للأسلحة ذات المنظار.
+ui.set.stick_sensitivity,Right stick,العصا اليمنى
+ui.set.stick_sensitivity.hint,How fast you turn with the gamepad's stick at its end.,سرعة التفاتك بعصا يد التحكم في أقصاها.
+settings.invert_y.hint,Pushing up looks down.,الدفع إلى أعلى ينظر إلى أسفل.
+ui.set.hold,Press once or hold,ضغطة واحدة أم استمرار
+ui.set.toggle_aim,Aim with one press,التصويب بضغطة
+ui.set.toggle_aim.hint,"On: press to aim, press again to stop. Off: hold it.",مفعّل: اضغط لتصوّب واضغط ثانية لتتوقف. متوقف: استمر في الضغط.
+ui.set.toggle_crouch,Crouch and lie down with one press,القرفصة والانبطاح بضغطة
+ui.set.toggle_crouch.hint,"On: press to go down, press again to rise. Off: hold it.",مفعّل: اضغط لتنزل واضغط ثانية لتقوم. متوقف: استمر في الضغط.
+ui.set.toggle_lean,Lean with one press,الميل بضغطة
+ui.set.toggle_lean.hint,"On: press to lean, press again to stand straight. Off: hold it.",مفعّل: اضغط لتميل واضغط ثانية لتعتدل. متوقف: استمر في الضغط.
+ui.set.toggle_sprint,Run with one press,الجري بضغطة
+ui.set.toggle_sprint.hint,"On: press to run until you stop. Off: hold it.",مفعّل: اضغط لتجري حتى تتوقف. متوقف: استمر في الضغط.
+ui.keys.move,Moving,الحركة
+ui.keys.fight,Fighting,القتال
+ui.keys.body,Using and healing,الاستخدام والعلاج
+ui.keys.windows,Windows,النوافذ
+ui.keys.hint,"Press it, then the new key. A key that another action had is taken from it.",اضغط عليه ثم اضغط المفتاح الجديد. وإذا كان المفتاح لأمر آخر أُخذ منه.
+ui.keys.press,Press a key,اضغط مفتاحًا
+ui.keys.taken,"{key} was on: {act}. That has no key now.",كان {key} لأمر: {act}. وهو الآن بلا مفتاح.
+ui.act.forward,Forward,إلى الأمام
+ui.act.back,Back,إلى الخلف
+ui.act.left,Left,إلى اليسار
+ui.act.right,Right,إلى اليمين
+ui.act.sprint,Run,الجري
+ui.act.walk,Walk quietly,المشي بهدوء
+ui.act.jump,Jump,القفز
+ui.act.crouch,Crouch,القرفصة
+ui.act.prone,Lie down,الانبطاح
+ui.act.lean_left,Lean left,الميل يسارًا
+ui.act.lean_right,Lean right,الميل يمينًا
+ui.act.fire,Fire,إطلاق النار
+ui.act.aim,Aim,التصويب
+ui.act.reload,Reload,التلقيم
+ui.act.primary,Long gun,السلاح الأساسي
+ui.act.pistol,Pistol,المسدس
+ui.act.grenade,Grenade,القنبلة
+ui.act.kind,Change the grenade,تبديل نوع القنبلة
+ui.act.melee,Strike,الضرب باليد
+ui.act.use,Use,الاستخدام
+ui.act.heal,Bandage,الضماد
+ui.act.boost,Pills,الحبوب المنشطة
+ui.act.eat,Eat,الأكل
+ui.act.drink,Drink,الشرب
+ui.act.nvg,Night vision,الرؤية الليلية
+ui.act.board,Score table,جدول النتائج
+ui.act.sheet,Character sheet,ورقة الشخصية
+ui.act.map,City map,خريطة المدينة
+ui.set.language.hint,The game's language. Takes effect at once.,لغة اللعبة. تتغير في الحال.
+ui.set.crosshair,Crosshair,علامة التصويب
+ui.set.cross_shape,Shape,الشكل
+ui.set.cross_shape.hint,"It opens as your shots spread, and goes when you aim down the sights.",تتسع كلما تشتتت طلقاتك، وتختفي عندما تصوّب من المهداف.
+ui.set.cross_colour,Colour,اللون
+ui.set.cross_colour.hint,Choose one that stands out from sand and sky.,اختر لونًا يبرز على الرمل والسماء.
+ui.set.cross_size,Size,الحجم
+ui.set.cross_size.hint,The size of its lines. The opening is the weapon's own.,حجم خطوطها. أما اتساعها فمن السلاح نفسه.
+ui.cross.cross,Cross,صليب مفتوح
+ui.cross.cross_dot,Cross and dot,خطوط ونقطة
+ui.cross.circle,Circle,دائرة
+ui.cross.dot,Dot,نقطة
+ui.cross.corners,Corners,زوايا
+ui.set.hit_marker,Hit marks,علامة الإصابة
+ui.set.hit_marker.hint,"A small mark when your shot lands: white on the body, yellow on armour, larger for the head, red for a kill.",علامة صغيرة عند إصابة العدو: بيضاء للجسم، وصفراء للدرع، وأكبر للرأس، وحمراء عند إسقاطه.
+ui.set.sight,On the screen,على الشاشة
+ui.set.hud_scale,Size of what is on the screen,حجم عناصر الشاشة
+ui.set.hud_scale.hint,"The size of the map, the health and the ammunition during a match.",حجم الخريطة والصحة والذخيرة أثناء المباراة.
+ui.set.map_turns,The small map turns with you,الخريطة الصغيرة تدور معك
+ui.set.map_turns.hint,"Off: north is always up.",متوقف: الشمال دائمًا إلى أعلى.
+ui.set.subtitles,Subtitles,الترجمة المكتوبة
+ui.set.subtitles.hint,What is said to you is also written.,ما يُقال لك يُكتب أيضًا.
+ui.set.colour_sight,Colour vision,رؤية الألوان
+ui.set.colour_sight.hint,"Colours moved apart for eyes that confuse some of them. Friend and foe change with it.",تُباعَد الألوان لمن يصعب عليه تمييز بعضها، وتتغير معها ألوان الصديق والعدو.
+ui.set.colour_strength,Its strength,شدة التصحيح
+ui.set.colour_strength.hint,How far the colours are moved.,مقدار تغيير الألوان.
+ui.sight.normal,Ordinary,عادية
+ui.sight.deuter,Green weak,ضعف الأخضر
+ui.sight.protan,Red weak,ضعف الأحمر
+ui.sight.tritan,Blue weak,ضعف الأزرق
+ui.set.feel,Feel,الإحساس
+ui.set.blood,Blood,الدم
+ui.set.blood.hint,"Off: no blood on bodies, walls or the screen. Hits stay as clear.",متوقف: لا دم على الأجسام ولا الجدران ولا الشاشة، وتبقى الإصابة واضحة.
+ui.set.shake,Camera shake,اهتزاز الشاشة
+ui.set.shake.hint,How much blasts and shots shake the view.,مقدار اهتزاز الصورة مع الانفجار والطلقات.
+ui.team.you,You,أنت
+ui.screen.keep,Keep this screen?,هل تحتفظ بهذه الشاشة؟
+ui.screen.body,It goes back by itself in,تعود كما كانت وحدها بعد
+ui.screen.yes,Keep it,احتفظ بها
+ui.screen.no,Go back,أعد السابقة
+ui.hud.out,Get inside the circle,ادخل إلى الدائرة
+ui.hud.mag,Magazine,المخزن
+ui.hud.empty,Out of ammunition,نفدت الذخيرة
+ui.hud.reload,Reload,أعد التلقيم
+ui.hud.low,Low ammunition,الذخيرة قليلة
+ui.hud.next_in,Back in {n},تعود بعد {n}
+ui.hud.spectate,You are down,لقد سقطت
+ui.hud.killed_by,{name} got you,أسقطك {name}
+ui.hud.killed_by_with,{name} got you with {gun},أسقطك {name} بـ {gun}
+ui.hud.you_got,You got {name},أسقطت {name}
+ui.hud.alive,{n} left,بقي {n}
+ui.hud.near_grenade,Grenade!,قنبلة!
+ui.hud.first_to,First to {n},الفوز عند {n}
+ui.hud.moves_in,Moves in,تنتقل بعد
+ui.hud.zone_free,The zone is empty,المنطقة خالية
+ui.hud.zone_ours,The zone is ours,المنطقة معنا
+ui.hud.zone_theirs,The zone is theirs,المنطقة مع العدو
+ui.hud.zone_fight,The zone is contested,المنطقة عليها اشتباك
+ui.board.title,Score table,جدول النتائج
+ui.board.place,#,#
+ui.board.name,Name,الاسم
+ui.board.kills,Down,أسقط
+ui.board.deaths,Fell,سقط
+ui.board.score,Score,النقاط
+ui.board.ping,Ping,التأخير
+ui.end.win,Victory,نصر
+ui.end.loss,Defeat,هزيمة
+ui.end.draw,Draw,تعادل
+ui.end.best,Best of the match,أفضل لاعب في المباراة
+ui.end.next,The next match starts in {n},المباراة التالية بعد {n}
+ui.end.you,"You came {n} of {of}",مركزك {n} من {of}
+call.last_foe,One enemy left,بقي عدو واحد
+ui.key.SpaceBar,Space,مسافة
+ui.key.LeftShift,Shift,Shift
+ui.key.LeftControl,Ctrl,Ctrl
+ui.key.LeftAlt,Alt,Alt

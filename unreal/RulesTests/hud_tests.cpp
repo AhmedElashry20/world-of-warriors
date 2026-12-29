@@ -1,6 +1,6 @@
 // The heads-up display's numbers: the crosshair's gap, the hit mark, the side a hit came from, the
 // small map, ammunition and health, the score table's order.
-#include "../Source/WorldOfWarriors/Rules/WowHud.h"
+#include "../Source/WorldOfWarriors/Rules/WowHudMath.h"
 #include "harness.h"
 
 using namespace Wow;

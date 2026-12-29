@@ -1,0 +1,170 @@
+"""Brings the interface's pictures, typeface, sounds and music into the Unreal project and fills the set
+the game draws its menus with (/Game/UI/WowUiSet, UI/WowUiSet.h). Run Tools/draw_ui.py first (it makes
+unreal/Import/Ui), then this inside the editor:
+
+    sh Tools/... UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script=Tools/import_ui.py
+
+- unreal/Import/Ui/{Icons,Guns,Shapes,Maps}: made by draw_ui.py (the owner's icons and our own shapes).
+- assets/ui/art: the owner's pictures of the modes, the city and the name.
+- assets/ui/items: the owner's pictures of the things carried.
+- assets/fonts: IBM Plex Sans Arabic (SIL OFL 1.1), DejaVu Sans for signs.
+- assets/audio/ui: Kenney's Interface Sounds (CC0); assets/audio/music: the lobby's (CC0, docs/ASSETS.md).
+
+Running it again replaces what is there. Nothing is downloaded.
+"""
+
+from __future__ import annotations
+
+import pathlib
+
+import unreal
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MADE = ROOT / "unreal" / "Import" / "Ui"
+DEST = "/Game/UI"
+ART = {
+    "art_mode_tdm": "mode_team.jpg", "art_mode_op": "mode_battle.jpg", "art_mode_dom": "mode_war.jpg", "art_mode_hp": "mode_training.jpg",
+    "art_mode_story": "mode_story.jpg", "art_map_riyadh": "map_riyadh_dirah.jpg", "art_loading": "loading_main.jpg", "art_menu": "menu_background.jpg",
+    "logo_emblem": "logo_emblem_cut.png", "logo_name_ar": "logo_name_ar.png", "logo_game": "logo_game.png",
+}
+ITEMS = ["item_bandage", "item_first_aid", "item_syringe", "item_pills", "item_grenade_frag", "item_grenade_smoke", "item_flashbang", "item_ammo_box"]
+MUSIC = ["lobby_2", "lobby_3"]
+MAP_HALF = {"Riyadh": 400.0}
+CLASSES = ["Effects", "Ambience", "Music", "Voice", "Interface"]
+
+assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+
+
+def bring(files: list[tuple[pathlib.Path, str, str]], factory=None) -> dict[str, unreal.Object]:
+    """(file, folder, name) each imported and replaced; what came of them by name."""
+    tasks = []
+    for path, folder, name in files:
+        task = unreal.AssetImportTask()
+        task.filename = str(path)
+        task.destination_path = f"{DEST}/{folder}"
+        task.destination_name = name
+        task.replace_existing = True
+        task.automated = True
+        task.save = False
+        if factory:
+            task.factory = factory()
+        tasks.append(task)
+    tools.import_asset_tasks(tasks)
+    found = {}
+    for path, folder, name in files:
+        asset = assets.load_asset(f"{DEST}/{folder}/{name}")
+        if asset:
+            found[name] = asset
+        else:
+            unreal.log_error(f"UI: not imported: {path}")
+    return found
+
+
+def dress(texture: unreal.Texture2D, folder: str):
+    """Icons keep smaller copies of themselves (they are drawn at many sizes); the big pictures and maps
+    are packed; nothing is streamed: an icon must be sharp the first time it is seen."""
+    packed = unreal.TextureCompressionSettings.TC_BC7 if folder in ("Art", "Maps", "Items") else unreal.TextureCompressionSettings.TC_EDITOR_ICON
+    texture.set_editor_property("compression_settings", packed)
+    texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+    texture.set_editor_property("srgb", True)
+    texture.set_editor_property("never_stream", True)
+    texture.set_editor_property("filter", unreal.TextureFilter.TF_TRILINEAR)
+    if folder in ("Art", "Items"):
+        texture.set_editor_property("power_of_two_mode", unreal.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO)
+    small = folder in ("Icons", "Guns", "Art", "Maps", "Items")
+    texture.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE if small else unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    tile = folder == "Shapes" and str(texture.get_name()) in ("pattern_star", "band_najdi")
+    for axis in ("address_x", "address_y"):
+        texture.set_editor_property(axis, unreal.TextureAddress.TA_WRAP if tile else unreal.TextureAddress.TA_CLAMP)
+    assets.save_loaded_asset(texture, False)
+
+
+def pictures() -> dict[str, unreal.Texture2D]:
+    files = [(p, folder, p.stem) for folder in ("Icons", "Guns", "Shapes", "Maps") for p in sorted((MADE / folder).glob("*.png"))]
+    if not files:
+        raise SystemExit("unreal/Import/Ui is empty: run python3 unreal/Tools/draw_ui.py first")
+    files += [(ROOT / "assets" / "ui" / "art" / f, "Art", name) for name, f in ART.items()]
+    files += [(ROOT / "assets" / "ui" / "items" / f"{name}.png", "Items", name) for name in ITEMS]
+    found = bring(files)
+    for path, folder, name in files:
+        if name in found:
+            dress(found[name], folder)
+    return found
+
+
+def fonts() -> dict[str, unreal.FontFace]:
+    def factory():
+        f = unreal.FontFileImportFactory()
+        f.set_editor_property("batch_create_font_asset", unreal.BatchCreateFontAsset.NO)
+        return f
+
+    names = {"PlexArabic_Regular": "IBMPlexSansArabic-Regular.ttf", "PlexArabic_Bold": "IBMPlexSansArabic-Bold.ttf", "DejaVuSans": "DejaVuSans.ttf"}
+    found = bring([(ROOT / "assets" / "fonts" / f, "Fonts", name) for name, f in names.items()], factory)
+    for face in found.values():
+        assets.save_loaded_asset(face, False)
+    return found
+
+
+def made(name: str, folder: str, cls, factory):
+    path = f"{DEST}/{folder}/{name}"
+    return assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(name, f"{DEST}/{folder}", cls, factory)
+
+
+def sound_classes() -> tuple[dict[str, unreal.SoundClass], unreal.SoundMix]:
+    classes = {name: made(f"SC_{name}", "Sounds", unreal.SoundClass, unreal.SoundClassFactory()) for name in ["Master"] + CLASSES}
+    classes["Master"].set_editor_property("child_classes", [classes[n] for n in CLASSES])
+    for name in CLASSES:
+        classes[name].set_editor_property("parent_class", classes["Master"])
+    # The interface and the music are not lowered by distance, nor stopped by the pause menu.
+    for name in ("Interface", "Music"):
+        p = classes[name].get_editor_property("properties")
+        p.set_editor_property("is_ui_sound", True)
+        p.set_editor_property("is_music", name == "Music")
+        classes[name].set_editor_property("properties", p)
+    mix = made("SM_Volumes", "Sounds", unreal.SoundMix, unreal.SoundMixFactory())
+    mix.set_editor_property("initial_delay", 0.0)
+    for a in (*classes.values(), mix):
+        assets.save_loaded_asset(a, False)
+    return classes, mix
+
+
+def sounds(classes) -> tuple[dict[str, unreal.SoundWave], list[unreal.SoundWave]]:
+    ui = bring([(ROOT / "assets" / "audio" / "ui" / f"{n}.ogg", "Sounds", n) for n in ("click", "confirm", "back", "toggle")])
+    music = bring([(ROOT / "assets" / "audio" / "music" / f"{n}.mp3", "Music", n) for n in MUSIC])
+    for wave in ui.values():
+        wave.set_editor_property("sound_class_object", classes["Interface"])
+        assets.save_loaded_asset(wave, False)
+    for wave in music.values():
+        wave.set_editor_property("sound_class_object", classes["Music"])
+        wave.set_editor_property("compression_quality", 40)
+        assets.save_loaded_asset(wave, False)
+    return ui, [music[n] for n in MUSIC if n in music]
+
+
+def main():
+    seen = pictures()
+    faces = fonts()
+    classes, mix = sound_classes()
+    ui, music = sounds(classes)
+    path = f"{DEST}/WowUiSet"
+    if assets.does_asset_exist(path):
+        kit = assets.load_asset(path)
+    else:
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.load_class(None, "/Script/WorldOfWarriors.WowUiSet"))
+        kit = tools.create_asset("WowUiSet", DEST, None, factory)
+    kit.set_editor_property("pictures", {unreal.Name(k): v for k, v in sorted(seen.items())})
+    kit.set_editor_property("regular", faces.get("PlexArabic_Regular"))
+    kit.set_editor_property("bold", faces.get("PlexArabic_Bold"))
+    kit.set_editor_property("signs", faces.get("DejaVuSans"))
+    kit.set_editor_property("sounds", {unreal.Name(k): v for k, v in ui.items()})
+    kit.set_editor_property("music", music)
+    kit.set_editor_property("classes", {unreal.Name(k): v for k, v in classes.items()})
+    kit.set_editor_property("mix", mix)
+    kit.set_editor_property("map_half", {unreal.Name(k): v for k, v in MAP_HALF.items()})
+    assets.save_loaded_asset(kit, False)
+    unreal.log(f"UI: {len(seen)} pictures, {len(faces)} faces, {len(ui)} sounds, {len(music)} tracks in {path}")
+
+
+main()
