@@ -104,6 +104,14 @@ The game connects with the ticket in the join URL: `open <address>:<port>?ticket
 `WOW_BACKEND_URL` lets anyone in as before (a local match). `match` is the order the supervisor started the
 process for (`-WowMatch=<id>`), empty for a server that stands on its own.
 
+### In the Unreal client
+
+| File | What |
+|---|---|
+| `Source/WorldOfWarriors/Online/WowAccountSubsystem.{h,cpp}` | The device's account: its secret (made once, kept in the user's settings folder, readable by them only), signing in, the pass, the account's page actions (links, move code, age, name, copy, delete). `SignIn(Done)`, `HasPass()`, and `Call(Verb, Path, Body, Done)` for every other request to the client API (it adds the pass, signs in again when it has run out, and gives the error's code): the match search and the squads go through it. `WOW_FRONT_URL` (development) or `Online/FrontUrl` in `DefaultGame.ini` says where the client API is; empty: the online part is off. |
+| `Source/WorldOfWarriors/Game/WowServerLink.{h,cpp}` | The game server's side: its word every five seconds, taking tickets before anybody is let in (`AWowGameMode::PreLoginAsync`), draining, its metrics. |
+| Finding a match on the client (search, squads, rooms, joining) and its screens | the "online" work, on top of `UWowAccountSubsystem::Call` |
+
 ## Run the tests
 
 Needs PostgreSQL 16's server programs (`initdb`, `pg_ctl`) and `psql`, Python 3.11+, and the
