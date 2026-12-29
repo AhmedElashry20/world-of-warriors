@@ -369,6 +369,48 @@ Shape Mover::SlideDown(const Rig& G) const
 	return S;
 }
 
+Shape Mover::GoOver(const Rig& G) const
+{
+	// A hand on it and the weapon in the other, the legs drawn up and brought through.
+	const double T = Math::Clamp(OverAt, 0.0, 1.0), Up_ = std::sin(T * Pi);
+	Shape S;
+	S.Toe[L] = G.ToeRest[L];
+	S.Toe[R] = G.ToeRest[R];
+	if (OverKind == 4)
+	{
+		// Through a window level, head first, then drawn together to land.
+		const double In = Smooth(T / 0.25) * (1.0 - Smooth((T - 0.62) / 0.38));
+		S.Hip = {Pitched(Math::Lerp(-24.0, -80.0, In) * Deg), {0.0, Math::Lerp(0.62, 0.42, In), 0.12}};
+		S.Chest = Pitched(Math::Lerp(-38.0, -78.0, In) * Deg);
+		for (int K = 0; K < 2; ++K)
+		{
+			const double Out = K == L ? -1.0 : 1.0;
+			S.Foot[K] = {Pitched(Math::Lerp(0.0, -80.0, In) * Deg), {0.13 * Out, Math::Lerp(G.AnkleHigh, 0.44 + 0.05 * Out, In), Math::Lerp(-0.05 + 0.12 * Out, 0.86, In)}};
+			S.Knee[K] = Vec3{0.25 * Out, -0.55 * In + 0.1, -1.0}.Normalized();
+		}
+		return S;
+	}
+	if (OverKind == 2)
+	{
+		// Up onto a ledge: pulled up along it, one knee brought over the edge, then stood on.
+		S.Hip = {Pitched(-26 * Deg * Up_), {0.0, 0.92 - 0.24 * Up_, 0.10 * Up_}};
+		S.Chest = Pitched(-40 * Deg * Up_);
+		S.Foot[L] = {Pitched(-35 * Deg * Up_), {-0.11, G.AnkleHigh + 0.02 * Up_, 0.10 + 0.22 * Up_}};
+		S.Foot[R] = {Pitched(10 * Deg * Up_), {0.15, G.AnkleHigh + 0.42 * Up_, -0.05 - 0.20 * Up_}};
+		S.Knee[L] = Vec3{-0.2, 0.0, -1.0}.Normalized();
+		S.Knee[R] = Vec3{0.5, 0.5, -1.0}.Normalized();
+		return S;
+	}
+	// Over a low wall: the hips swung over the hand, both legs past on the right.
+	S.Hip = {Yawed(16 * Deg * Up_) * Rolled(-16 * Deg * Up_) * Pitched(-22 * Deg * Up_), {0.06 * Up_, 0.92 - 0.16 * Up_, 0.04}};
+	S.Chest = Rolled(-10 * Deg * Up_) * Pitched(-38 * Deg * Up_);
+	S.Foot[L] = {Pitched(-18 * Deg * Up_), {-0.11 + 0.16 * Up_, G.AnkleHigh + 0.36 * Up_, Math::Lerp(0.18, -0.30, Smooth(T))}};
+	S.Foot[R] = {Pitched(-30 * Deg * Up_), {0.13 + 0.16 * Up_, G.AnkleHigh + 0.30 * Up_, Math::Lerp(0.32, -0.08, Smooth(T))}};
+	S.Knee[L] = Vec3{0.1, 0.5, -1.0}.Normalized();
+	S.Knee[R] = Vec3{0.6, 0.4, -1.0}.Normalized();
+	return S;
+}
+
 // ---- The whole body --------------------------------------------------------------------------
 
 void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
@@ -432,6 +474,11 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 			Now_ = AllFours(G).Toward(Down, T);
 			HandDown = 1.0 - T;
 		}
+	}
+	if (OverNow > 0.0)
+	{
+		Now_ = Now_.Toward(GoOver(G), Smooth(OverNow));
+		HandDown = std::max(HandDown, Smooth(OverNow) * std::min(1.0, std::sin(Math::Clamp(OverAt, 0.0, 1.0) * Pi) * 1.6));
 	}
 	if (Landing > 0.0)
 	{
@@ -772,7 +819,9 @@ void Mover::Arms(Work& W, double HandDown)
 		// One hand on the ground, its fingers spread ahead.
 		const Vec3 X = Vec3{0.0, -1.0, 0.0} * G.HandAcross[L].X;
 		const Vec3 Y = Vec3{0.25, 0.0, -1.0}.Normalized();
-		const Place Ground{Quat::Of(X, Y, Quat::Cross(X, Y)), {-0.20, 0.045, Shoulders.Z - 0.10}};
+		// (Going over something it is on the top of that, which comes down to him as he goes.)
+		const double High = OverNow <= 0.0 ? 0.0 : Smooth(OverNow) * (OverKind == 2 ? Math::Lerp(1.45, 0.05, Smooth(OverAt)) : OverKind == 4 ? 0.35 : 0.22);
+		const Place Ground{Quat::Of(X, Y, Quat::Cross(X, Y)), {-0.20, 0.045 + High, Shoulders.Z - 0.10}};
 		Hands[L] = Hands[L].Toward(Ground, HandDown);
 	}
 	for (int S = 0; S < 2; ++S)

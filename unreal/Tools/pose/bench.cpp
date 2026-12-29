@@ -203,6 +203,8 @@ int main(int N, char** A)
 				O.bHandsFree = Word(T, "bare", 0.0) > 0.0;
 				O.Floor[0] = Word(T, "floor", 0.0, &FloorR);
 				O.Floor[1] = FloorR;
+				O.Over = static_cast<int>(Word(T, "over", 0.0));
+				const double OverFor = Word(T, "overfor", 0.8);
 				Spin = Word(T, "spin", 0.0) * Wow::Math::Pi / 180.0;
 				const double Long = Word(T, "t", 1.5), Every = Word(T, "every", 0.1), Reload = Word(T, "reload", 0.0), Hit = Word(T, "hit", 0.0), Fire = Word(T, "fire", 0.0);
 				const int Shots = static_cast<int>(Word(T, "n", 1.0));
@@ -217,6 +219,7 @@ int main(int N, char** A)
 					O.Feet += O.Velocity * Dt;
 					O.Feet.Y = 0.0;
 					O.Reload = Reload > 0.0 && At < Reload ? At / Reload : -1.0;
+					O.OverShare = std::min(1.0, At / OverFor);
 					O.Shots = Fire > 0.0 ? static_cast<uint32_t>(At * Fire) : 0;
 					M.Step(O, Dt, Clips_);
 					O.bGone = false;

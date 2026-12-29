@@ -22,6 +22,14 @@
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowCombat.h"
 
+// From the plane to the ground the pose is the drop's, where there is one (UWowChute).
+#if __has_include("Player/WowChute.h")
+#include "Player/WowChute.h"
+#define WOW_CHUTE 1
+#else
+#define WOW_CHUTE 0
+#endif
+
 namespace
 {
 	// The weapon stays up this long after the last shot or hit near by, seconds; shots are near within
@@ -93,6 +101,23 @@ namespace
 		else
 		{
 			return false;
+		}
+	}
+
+	// How far down he is and what he climbs over, where the movement tells of it (AWowCharacter::Posture,
+	// TraverseKind); else the stance alone is gone by.
+	template <typename SoldierType>
+	void TellMoves(const SoldierType* S, Wow::Body::Order& O)
+	{
+		if constexpr (requires { S->Posture().Lying; })
+		{
+			O.Low = S->Posture().Low;
+			O.Lying = S->Posture().Lying;
+		}
+		if constexpr (requires { S->TraverseShare(); })
+		{
+			O.Over = static_cast<int>(S->TraverseKind());
+			O.OverShare = S->TraverseShare();
 		}
 	}
 }
@@ -173,6 +198,34 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	O.Feet = WowConvert::ToRules(Feet);
 	O.Yaw = WowConvert::YawToRules(Mesh->GetComponentRotation().Yaw - 90.0);
 	O.Velocity = WowConvert::DirToRules(S->GetVelocity() / 100.0);
+#if WOW_CHUTE
+	if (TMap<const UAnimSequence*, float> Air; S->GetChute() && S->GetChute()->Pose(Air))
+	{
+		// (Led from one to another as the drop goes on; the body's own mind waits till he lands.)
+		for (const TPair<const UAnimSequence*, float>& A : Air)
+		{
+			AirWeights.FindOrAdd(A.Key, AirWeights.IsEmpty() ? A.Value : 0.f);
+		}
+		Anim->Play = FWowPlay();
+		for (auto It = AirWeights.CreateIterator(); It; ++It)
+		{
+			const float* Want = Air.Find(It->Key);
+			It->Value = FMath::FInterpTo(It->Value, Want ? *Want : 0.f, DeltaTime, 12.f);
+			if (!Want && It->Value < 0.01f)
+			{
+				It.RemoveCurrent();
+				continue;
+			}
+			Anim->Play.Clips.Add({It->Key, static_cast<float>(FMath::Fmod(Now, FMath::Max(0.01, static_cast<double>(It->Key->GetPlayLength())))), It->Value});
+		}
+		S->GetChute()->Finish(Anim->Play);
+		Anim->Body = nullptr;
+		Anim->bTurned = false;
+		bSeenBefore = false;
+		return;
+	}
+	AirWeights.Reset();
+#endif
 	const bool bKnocked = IsDown(S);
 	O.Stance = bKnocked || S->IsAsleep() ? static_cast<int>(Wow::Movement::Prone) : S->Stance();
 	O.bGrounded = !S->GetCharacterMovement()->IsFalling();
@@ -210,6 +263,11 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	{
 		O.FloorUp[K] = Wow::Math::RotateYaw(WowConvert::DirToRules(Up[K]), -O.Yaw);
 	}
+	TellMoves(S, O);
+	if (bKnocked)
+	{
+		O.Low = O.Lying = -1.0;
+	}
 	const FShelf Shelf(Moves, Set);
 	Frame->Mover.Step(O, static_cast<double>(DeltaTime), Shelf);
 
@@ -220,7 +278,7 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 		Anim->Play.Clips.Add({Shelf.Clip(P.Name, F), static_cast<float>(P.Time), static_cast<float>(P.Weight)});
 	}
 	Anim->Body = Frame;
-	Anim->bTurned = Moves && Moves->bTurned;
+	Anim->bTurned = !Moves ? false : Moves->bTurned;
 	Anim->Fall = FWowClip();
 }
 

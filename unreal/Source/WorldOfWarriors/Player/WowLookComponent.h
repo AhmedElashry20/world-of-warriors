@@ -86,6 +86,7 @@ private:
 
 	// (The clips are kept by Set and Moves.)
 	TSharedPtr<FWowBody> Frame;
+	TMap<const UAnimSequence*, float> AirWeights;
 	uint32 Shots = 0;
 	uint32 SeenOwnShots = 0;
 	double AlertAt = -100.0;

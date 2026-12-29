@@ -130,6 +130,11 @@ struct Order
 	bool bHandsFree = false;  // nothing in the hands
 	uint32_t Shots = 0;     // fired so far
 	double Reload = -1.0;   // the share of a reload that is done; -1: none
+	// Where the movement tells how far down he is (0 .. 1 crouched, 0 .. 1 lying); -1: by the stance alone.
+	double Low = -1.0, Lying = -1.0;
+	// Going over (1), up (2), over a thin wall (3) or through a window (4), and how far through it (0 .. 1).
+	int Over = 0;
+	double OverShare = 0.0;
 	bool bGone = false;     // seen for the first time, or moved at a stroke: take the pose at once
 	// The ground under each foot (left, right): how high over `Feet`, and the way it faces.
 	double Floor[2] = {0.0, 0.0};
@@ -199,6 +204,7 @@ private:
 	Shape Lie(const Rig& G) const;
 	Shape Crawl(const Rig& G) const;
 	Shape SlideDown(const Rig& G) const;
+	Shape GoOver(const Rig& G) const;
 	void Arms(Work& W, double HandDown);
 	// The left hand through a reload, and the magazine with it.
 	Place Loading(const Work& W, const Gun& Of, const Place& At, const Place& Belt, double& Open);
@@ -216,6 +222,8 @@ private:
 	double Low = 0.0, Flat = 0.0, Sliding = 0.0, Air = 0.0, Landing = 0.0, FallSpeed = 0.0;
 	double Up = 1.0, Aimed = 0.0, Port = 0.0, Loads = 0.0, LoadAt = 0.0;
 	double PitchNow = 0.0, LeanNow = 0.0;
+	int OverKind = 0;         // what he last went over, how far, and how much of that pose he is in
+	double OverAt = 0.0, OverNow = 0.0;
 	double Twist = 0.0;       // the hips' yaw off the way he faces
 	double Drop[2] = {0.0, 0.0}, HipDrop = 0.0;
 	Vec3 FloorNow[2] = {{0.0, 1.0, 0.0}, {0.0, 1.0, 0.0}};
