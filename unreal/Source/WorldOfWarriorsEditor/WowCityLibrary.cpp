@@ -25,6 +25,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
+#include "WowFacades.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowCity, Log, All);
 
@@ -65,6 +66,7 @@ namespace
 		int32 Material = 0;
 		TArray<FVector3f> V, N;
 		TArray<FVector2f> Uv, Uv2;
+		TArray<FVector2f> Uv3, Uv4;    // (walls only: what WowFacades writes)
 		TArray<FColor> C;
 		TArray<int32> I;
 	};
@@ -130,7 +132,7 @@ namespace
 		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
 		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
 		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
-		Uvs.SetNumChannels(2);
+		Uvs.SetNumChannels(Sections.ContainsByPredicate([](const FSection& S) { return S.Uv4.Num() > 0; }) ? 4 : 2);
 		int32 Triangles = 0;
 		bool bTranslucent = false;
 		for (const FSection& S : Sections)
@@ -156,6 +158,11 @@ namespace
 				Nor[C] = Turn(S.N[K]).GetSafeNormal();
 				Uvs.Set(C, 0, S.Uv[K]);
 				Uvs.Set(C, 1, S.Uv2[K]);
+				if (S.Uv4.Num() == S.V.Num())
+				{
+					Uvs.Set(C, 2, S.Uv3[K]);
+					Uvs.Set(C, 3, S.Uv4[K]);
+				}
 				// (The build writes them as sRGB: undone here, so the shader reads the bytes as they were.)
 				Col[C] = FVector4f(FLinearColor(S.C[K]));
 				Corner.Add(C);
@@ -404,6 +411,32 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		}
 	}
 
+	// (Each wall told what it is part of, for its shader: WowFacades.h.)
+	FWowPlan Plan;
+	if (Plan.Load(Folder / TEXT("../../../../data/maps") / FPaths::GetCleanFilename(Folder) + TEXT(".json")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>& Kinds = City->GetArrayField(TEXT("materials"));
+		TArray<FWowWallSection> Walls, Openings;
+		for (auto& One : Squares.Made)
+		{
+			const FString Kind = Kinds.IsValidIndex(One.Key.Value) ? Kinds[One.Key.Value]->AsObject()->GetStringField(TEXT("kind")) : FString();
+			if (Kind == TEXT("building") || Kind == TEXT("openings"))
+			{
+				FSection& S = One.Value;
+				(Kind == TEXT("building") ? Walls : Openings).Add({FSquares::Middle(One.Key.Key), &S.V, &S.N, &S.Uv, &S.Uv2, &S.Uv3, &S.Uv4, &S.C, &S.I});
+			}
+		}
+		Plan.Stamp(Walls, City->GetStringField(TEXT("style")));
+		Plan.StampOpenings(Openings, City->GetStringField(TEXT("style")));
+		FString Tops;
+		for (const FWowPlan::FBuilding& B : Plan.Buildings)
+		{
+			Tops += FString::Printf(TEXT("%s%.2f"), Tops.IsEmpty() ? TEXT("[") : TEXT(","), B.Top);
+		}
+		// (How high each building's walls came out, in the plan's order: what stands on the roofs needs it.)
+		FFileHelper::SaveStringToFile(Tops + TEXT("]"), *(Folder / TEXT("tops.json")));
+	}
+
 	for (const auto& One : Squares.Made)
 	{
 		const FIntPoint At = One.Key.Key;
@@ -621,4 +654,52 @@ void UWowCityLibrary::Scatter(UStaticMesh* Mesh, const TArray<FTransform>& At, c
 	C->SetCanEverAffectNavigation(bSolid);
 	C->SetCullDistances(0, FMath::RoundToInt32(CullMetres * 100.f));
 	C->AddInstances(At, false, true);
+}
+
+TArray<UStaticMesh*> UWowCityLibrary::MeshesFrom(const FString& File, const FString& Package, const TArray<UMaterialInterface*>& Materials, bool bKeepThin)
+{
+	TArray<UStaticMesh*> Out;
+	FString Text;
+	TSharedPtr<FJsonObject> Said;
+	FBin Bin;
+	if (!FFileHelper::LoadFileToString(Text, *(File + TEXT(".json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Said) || !Said || !Bin.Open(File + TEXT(".bin")))
+	{
+		UE_LOG(LogWowCity, Error, TEXT("No shapes in %s"), *File);
+		return Out;
+	}
+	TArray<UStaticMesh*> Built;
+	for (const TSharedPtr<FJsonValue>& V : Said->GetArrayField(TEXT("meshes")))
+	{
+		const TSharedPtr<FJsonObject> O = V->AsObject();
+		TArray<FSection> Sections;
+		for (const TSharedPtr<FJsonValue>& S : O->GetArrayField(TEXT("sections")))
+		{
+			Sections.Add(ReadSection(Bin, *S->AsObject()));
+		}
+		UStaticMesh* M = NewMesh(Package, O->GetStringField(TEXT("name")));
+		if (!Fill(M, Sections, Materials, false))
+		{
+			UE_LOG(LogWowCity, Error, TEXT("Nothing in the shape %s"), *O->GetStringField(TEXT("name")));
+			Out.Add(nullptr);
+			continue;
+		}
+		// (Nothing stops at it, and a hull round it would.)
+		M->GetBodySetup()->DefaultInstance.SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		if (bKeepThin)
+		{
+			FMeshNaniteSettings Nanite = M->GetNaniteSettings();
+			Nanite.ShapePreservation = ENaniteShapePreservation::PreserveArea;
+			M->SetNaniteSettings(Nanite);
+		}
+		Built.Add(M);
+		Out.Add(M);
+	}
+	UStaticMesh::BatchBuild(Built, true);
+	TArray<UPackage*> Packages;
+	for (const UStaticMesh* M : Built)
+	{
+		Packages.Add(M->GetPackage());
+	}
+	UEditorLoadingAndSavingUtils::SavePackages(Packages, true);
+	return Out;
 }

@@ -28,6 +28,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
 	TArray<FVector> Lanterns;
 
+	// Of the street lamps, the share that has been changed for cold white ones (0 to 1, Tools/city_looks.py).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	float Cold = 0.f;
+
 private:
 	// One kind of lamp: where they are, and the lights that stand at the nearest of them.
 	struct FKind

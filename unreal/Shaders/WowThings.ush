@@ -1,0 +1,51 @@
+// The things on the roofs (Tools/make_roofs.py): cement, paint, bare metal, plastic and cloth, told apart by
+// the vertices' alpha; each instance its own tone, all of it out in the sun and the dust for years.
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+static const float3 WowCloths[8] = { float3(0.62, 0.60, 0.55), float3(0.05, 0.10, 0.22), float3(0.42, 0.07, 0.06), float3(0.55, 0.40, 0.16), float3(0.10, 0.24, 0.20), float3(0.50, 0.32, 0.33), float3(0.72, 0.71, 0.68), float3(0.03, 0.03, 0.035) };
+
+// `Own`: the instance's tint (rgb), and how old it looks. `Any`: a number of its own.
+FWowSurface WowThing(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float3 Tint, float Age, float Any, Texture2D WeatherT, float3 Dust)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float2 At = abs(N.y) > 0.6 ? P.xz : float2(P.x + P.z, P.y), Gx = abs(N.y) > 0.6 ? Dx.xz : float2(Dx.x + Dx.z, Dx.y), Gy = abs(N.y) > 0.6 ? Dy.xz : float2(Dy.x + Dy.z, Dy.y);
+	float4 Near = WeatherT.SampleGrad(WOW_WRAP, At / 1.3 + Any, Gx / 1.3, Gy / 1.3);
+	float4 Runs = WeatherT.SampleGrad(WOW_WRAP, float2(At.x / 0.9, At.y / 7.0) + Any * 3.0, float2(Gx.x / 0.9, Gx.y / 7.0), float2(Gy.x / 0.9, Gy.y / 7.0));
+	bool bMetal = VC.a > 0.66 && VC.a < 0.85, bCloth = VC.a > 0.4 && VC.a < 0.66, bPlastic = VC.a < 0.4;
+	float3 C = WowLinear(VC.rgb) * lerp(0.82, 1.14, Any);
+	S.Rough = 0.9;
+	S.Spec = 0.35;
+	S.AO = 1.0;
+	if (bCloth)
+	{
+		C = WowCloths[(int)(frac(VC.r * 7.13 + Any * 5.7) * 7.99)] * (0.75 + 0.4 * Near.x);
+		S.Rough = 0.95;
+	}
+	else if (bMetal)
+	{
+		// Zinc gone dull, rust under every seam and running down from it.
+		float Rust = smoothstep(0.86 - 0.5 * Age, 1.0 - 0.35 * Age, Near.x * 0.55 + Runs.y * 0.6);
+		C = lerp(C * (0.8 + 0.35 * Near.y), float3(0.23, 0.095, 0.045) * (0.7 + 0.6 * Near.w), Rust * 0.85);
+		S.Metal = 0.75 * (1.0 - Rust);
+		S.Rough = lerp(0.42 + 0.2 * Near.x, 0.95, Rust);
+	}
+	else if (bPlastic)
+	{
+		C = lerp(C, WowLuma(C) + 0.06, 0.35 * Age);
+		S.Rough = 0.42 + 0.25 * Near.x;
+	}
+	else
+	{
+		C *= Tint * (0.76 + 0.34 * Near.x + 0.12 * (Near.w - 0.5));
+		C *= 1.0 - 0.38 * smoothstep(0.55, 0.9, Runs.y) * Age * saturate(1.0 - abs(N.y));
+	}
+	float Lies = (0.12 + 0.58 * smoothstep(0.55, 0.95, N.y)) * (0.45 + 0.8 * Near.y) * (bCloth ? 0.2 : 1.0);
+	S.Color = lerp(C, Dust, saturate(Lies * 0.85));
+	S.Rough = lerp(S.Rough, 0.95, saturate(Lies));
+	S.Metal *= 1.0 - saturate(Lies);
+	S.Normal = Nu;
+	return S;
+}

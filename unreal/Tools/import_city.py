@@ -18,6 +18,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import import_desert  # noqa: E402
+import import_look  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
 
@@ -253,6 +254,7 @@ def main(name, opts):
     if not only_scene:
         import_palms.main(name)
     import_night.main(name)
+    import_look.main(name, only_scene)
     desert(unreal.load_asset(folder + "/Materials/MI_00_ground"))
     # (Saved and read again: a level just made keeps no navigation until it has been.)
     levels.save_current_level()

@@ -268,7 +268,8 @@ void UWowFxSubsystem::StepSun(double Hour, const Wow::Balance& B, double Dust)
 				SunLight = *It;
 				SunIntensity = It->GetLightComponent()->Intensity;
 				SunWarmth = It->GetLightComponent()->Temperature;
-				SunYaw = It->GetActorRotation().Yaw;
+				// (A light that already stands at its true bearing: noon's is due south, Tools/import_look.py.)
+				SunYaw = It->ActorHasTag(TEXT("TrueSun")) ? 0.0 : It->GetActorRotation().Yaw;
 				break;
 			}
 		}

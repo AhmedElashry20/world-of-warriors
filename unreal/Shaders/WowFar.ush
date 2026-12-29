@@ -1,0 +1,152 @@
+// What is seen past the streets: the city's houses beyond the match's ground and out to the horizon, the
+// hills behind them, the sea. (Tools/make_horizon.py makes the shapes; the air between is the engine's own.)
+// Frame and units: WowCity.ush.
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+// A house of the city beyond: `Uv` counts bays across and floors up, `Win` is a window's place in one. No two
+// the same: windows of its own width, shutters down here and there, balconies on some bays, a blank side wall,
+// shops along its foot, bands of glass or a whole glass face on the newer ones; roofs with their tanks and stair
+// heads. Finer than a pixel, the walls keep the tone their windows give them. `Night`: some of them lit, warm
+// ones and cold ones.
+FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float4 Win, Texture2D WeatherT, float3 Dust, float LitShare, float Cold, float Night)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.Normal = Nu;
+	S.AO = 1.0;
+	S.Spec = 0.35;
+	S.Rough = 0.9;
+	float3 P = WowPoint(Pu), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float Seed = floor(dot(VC.rgb, float3(733.0, 397.0, 211.0)) * 37.0);
+	float4 One = float4(WowSkyHash(float2(Seed, 3.0)), WowSkyHash(float2(Seed, 11.0)), WowSkyHash(float2(Seed, 23.0)), WowSkyHash(float2(Seed, 41.0)));
+	float3 Base = VC.rgb;
+	if (Nu.z > 0.5)
+	{
+		// Roofs: dust over screed, tar on some; tanks, stair heads and lines throw small shadows.
+		float3 C = lerp(Base * 0.9, Dust, 0.45 + 0.3 * One.x);
+		C = lerp(C, float3(0.10, 0.098, 0.095), step(0.88, One.y) * 0.7);
+		float Px = max(length(Dx.xz), length(Dy.xz));
+		float4 Wide = WeatherT.SampleGrad(WOW_WRAP, P.xz / 37.0 + One.xy, Dx.xz / 37.0, Dy.xz / 37.0);
+		C *= 0.84 + 0.32 * Wide.x;
+		float2 At = P.xz / 5.6, Id = floor(At), In = (At - Id - 0.5) * 5.6;
+		float Pick = WowSkyHash(Id + Seed);
+		float2 Half = Pick > 0.93 ? float2(1.5, 1.2) : float2(0.6, 0.55);
+		float On = step(0.70, Pick) * (1.0 - smoothstep(0.6, 2.2, Px));
+		float Box = On * (1.0 - smoothstep(0.0, 0.1 + Px, max(abs(In.x) - Half.x, abs(In.y) - Half.y)));
+		float Shade = On * (1.0 - smoothstep(0.0, 0.2 + Px, max(abs(In.x - 0.8) - Half.x, abs(In.y + 0.6) - Half.y))) * (1.0 - Box);
+		C = lerp(C * (1.0 - 0.5 * Shade), Pick > 0.85 ? Base * 1.05 : float3(0.45, 0.45, 0.44) * (0.4 + Pick * 0.6), Box * 0.8);
+		S.Color = C * lerp(0.93, 1.0, smoothstep(0.6, 2.2, Px));
+		return S;
+	}
+	if (abs(Nu.z) > 0.5 || max(abs(Uvx.x) + abs(Uvy.x), abs(Uvx.y) + abs(Uvy.y)) < 1e-7)
+	{
+		S.Color = Base;
+		return S;
+	}
+	float2 F = frac(Uv), Id = floor(Uv), Wide = max(abs(Uvx) + abs(Uvy), 0.0001);
+	float Side = WowSkyHash(float2(Seed, round(atan2(Nu.y, Nu.x) * 2.5) + 60.0));
+	float4 Cell = float4(WowSkyHash(Id + Seed), WowSkyHash(Id + Seed + 91.0), WowSkyHash(float2(Id.x, Seed)), WowSkyHash(float2(Id.y, Seed + 7.0)));
+	// The wall: rain's streaks under each bay, darker at the foot, some floors painted over.
+	Base *= 0.90 + 0.16 * Cell.z * One.w;
+	Base *= lerp(0.80, 1.0, smoothstep(0.0, 1.6, Uv.y));
+	Base = lerp(Base, WowLuma(Base) * float3(1.04, 1.0, 0.94), 0.35 * step(0.7, WowSkyHash(float2(Id.x * 0.5, Seed + 19.0))));
+	float4 W = Win;
+	float Kind = One.x, Ribbon = 0.0;
+	float Half = 0.5 * (W.y - W.x) * lerp(0.75, 1.45, One.y);
+	W.xy = float2(0.5 - Half, 0.5 + Half);
+	W.w = lerp(W.w, min(W.w + 0.12, 0.93), One.z);
+	if (Kind > 0.80) { Ribbon = 1.0; W = float4(-1.0, 2.0, 0.34, 0.84); }
+	if (Kind > 0.94) { W = float4(0.03, 0.97, 0.10, 0.97); }
+	float Blank = step(Side, 0.22) * (1.0 - step(0.94, Kind));
+	float2 In = smoothstep(W.xz - Wide, W.xz + Wide, F) * (1.0 - smoothstep(W.yw - Wide, W.yw + Wide, F));
+	float Fine = 1.0 - smoothstep(0.45, 1.3, max(Wide.x, Wide.y));
+	float Pane = In.x * In.y * (1.0 - Blank);
+	float Cover = saturate(min(W.y, 1.0) - max(W.x, 0.0)) * (W.w - W.z) * (1.0 - Blank);
+	// A shutter down, a curtain, an air conditioner under it: the panes are not all black.
+	float3 Glass = lerp(float3(0.045, 0.055, 0.068), float3(0.11, 0.12, 0.13), Cell.y);
+	float Shut = step(0.60, Cell.x) * (1.0 - step(0.80, Kind));
+	Glass = lerp(Glass, lerp(Base * 0.62, float3(0.16, 0.12, 0.08), step(0.5, One.w)), Shut);
+	float3 C = lerp(Base, Glass, Pane * Fine);
+	S.Rough = lerp(0.9, lerp(0.18, 0.8, Shut), Pane * Fine);
+	// Balconies: a slab's shade under it and its rail across the window's foot, on every other bay of some.
+	float Hung = step(0.45, One.y) * step(fmod(Id.x + floor(One.z * 3.0), 2.0 + floor(One.w * 2.0)), 0.5) * step(1.0, Uv.y) * (1.0 - step(0.80, Kind)) * (1.0 - Blank);
+	C *= 1.0 - 0.42 * Hung * Fine * (smoothstep(0.80, 0.84, F.y) - smoothstep(0.96, 1.0, F.y));
+	C = lerp(C, Base * 1.10, Hung * Fine * (1.0 - smoothstep(0.26, 0.30, F.y)) * step(0.05, F.x) * step(F.x, 0.95) * 0.9);
+	// Shops along the street.
+	float Shop = (1.0 - step(1.0, Uv.y)) * step(0.35, One.z);
+	C = lerp(C, lerp(float3(0.07, 0.065, 0.06), lerp(float3(0.34, 0.12, 0.08), float3(0.10, 0.22, 0.26), Cell.y), step(0.74, F.y) * step(0.3, Cell.x)), Shop * Fine * (1.0 - Blank) * step(F.y, 0.9));
+	// (Too fine to see: what is left of them is a darker wall.)
+	C = lerp(C, Base * (1.0 - 0.62 * Cover), 1.0 - Fine);
+	float4 Cloud = WeatherT.SampleGrad(WOW_WRAP, float2(Uv.x * 0.13 + One.x, Uv.y * 0.04 + One.y), Uvx * float2(0.13, 0.04), Uvy * float2(0.13, 0.04));
+	C *= 0.90 + 0.20 * Cloud.x;
+	S.Color = lerp(C, Dust * 0.9, 0.10);
+	float Mine = WowSkyHash(Id + Seed + 17.0);
+	float Lit = step(Cell.y, LitShare) * (0.35 + 0.65 * Mine) * Pane * (1.0 - 0.8 * Shut);
+	Lit = lerp(Lit, 0.62 * LitShare * Cover, 1.0 - Fine);
+	float3 Lamp = lerp(float3(1.0, 0.50, 0.20), float3(0.70, 0.82, 1.0), step(1.0 - Cold * 0.6, WowSkyHash(Id + Seed + 53.0)));
+	S.Glow = Lamp * 1.15 * WOW_NIGHT_GLOW * Night * Lit;
+	// The street's lamps on the foot of its walls.
+	S.Glow += Base * float3(1.0, 0.62, 0.32) * 0.10 * WOW_NIGHT_GLOW * Night * (1.0 - smoothstep(0.0, 2.2, Uv.y));
+	return S;
+}
+
+// Bare hills: beds of rock standing out where it is steep, scree and thorn below; and where `Built` says
+// (the vertices' alpha), houses up the slope, too many and too far to be shapes.
+FWowSurface WowFarHill(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, Texture2D WeatherT, float3 House, float LitShare, float Night)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float4 Vast = WeatherT.SampleGrad(WOW_WRAP, P.xz / 2900.0, Dx.xz / 2900.0, Dy.xz / 2900.0);
+	float4 Wide = WeatherT.SampleGrad(WOW_WRAP, WowTurn(P.xz) / 610.0, WowTurn(Dx.xz) / 610.0, WowTurn(Dy.xz) / 610.0);
+	float4 Near = WeatherT.SampleGrad(WOW_WRAP, P.xz / 97.0, Dx.xz / 97.0, Dy.xz / 97.0);
+	float3 C = VC.rgb * (0.74 + 0.30 * Vast.x + 0.22 * Wide.x);
+	float Bed = P.y / 23.0 + 1.6 * Vast.y + 0.5 * Wide.y, Ledge = WowSkyHash(float2(floor(Bed), 3.0));
+	float Steep = smoothstep(0.96, 0.80, N.y);
+	C *= lerp(1.0, 0.70 + 0.55 * Ledge, 0.25 + 0.6 * Steep);
+	C *= lerp(1.0, 0.72, smoothstep(0.62, 0.86, Wide.y) * (1.0 - Steep));
+	C = lerp(C, C * float3(0.72, 0.82, 0.60), smoothstep(0.45, 0.85, Near.x) * 0.5);
+	float3 Bent = normalize(N + float3(Wide.x - 0.5, 0.0, Wide.y - 0.5) * 0.35 + float3(Near.x - 0.5, 0.0, Near.y - 0.5) * 0.25);
+	S.Rough = 0.95;
+	S.Spec = 0.2;
+	S.AO = 1.0;
+	// Snow lies over two thousand metres.
+	C = lerp(C, float3(0.80, 0.83, 0.88), smoothstep(1650.0, 2050.0, P.y + 500.0 * (Wide.x - 0.5)) * smoothstep(0.55, 0.8, N.y));
+	float Px = max(length(Dx), length(Dy));
+	if (VC.a > 0.02)
+	{
+		const float Size = 17.0;
+		float2 At = float2(P.x / Size + 0.4 * floor(P.z / Size), P.z / Size), Id = floor(At), In = abs(At - Id - 0.5);
+		float Pick = WowSkyHash(Id);
+		float On = step(Pick, VC.a * (0.45 + 0.9 * Wide.z) * smoothstep(0.1, 0.55, Vast.y + VC.a * 0.4));
+		float Fine = 1.0 - smoothstep(6.0, 24.0, Px);
+		float Body = On * (1.0 - smoothstep(0.30, 0.40, max(In.x, In.y)));
+		float Lum = 0.55 + 0.75 * WowSkyHash(Id + 9.0);
+		C = lerp(C, House * Lum, lerp(VC.a * 0.42, Body, Fine));
+		C *= 1.0 - 0.45 * Fine * On * (1.0 - Body) * step(In.x, 0.48);
+		float Lamp = On * step(WowSkyHash(Id + 31.0), LitShare) * (1.0 - smoothstep(0.05, 0.12 + Px / Size, length(In)));
+		S.Glow = float3(1.0, 0.56, 0.24) * 1.6 * WOW_NIGHT_GLOW * Night * lerp(0.05 * VC.a * LitShare, Lamp, Fine);
+	}
+	S.Color = saturate(C);
+	S.Normal = WowBack(Bent);
+	return S;
+}
+
+// The sea from the shore or the air: its colour deeper out, wind in patches on it, the sky on its skin.
+FWowSurface WowFarSea(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye, Texture2D WeatherT, float3 Deep, float T)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float2 Wind = T * float2(1.7, 0.6);
+	float4 A = WeatherT.SampleGrad(WOW_WRAP, (P.xz + Wind) / 71.0, Dx.xz / 71.0, Dy.xz / 71.0);
+	float4 B = WeatherT.SampleGrad(WOW_WRAP, (WowTurn(P.xz) - Wind * 1.4) / 19.0, WowTurn(Dx.xz) / 19.0, WowTurn(Dy.xz) / 19.0);
+	float4 Vast = WeatherT.SampleGrad(WOW_WRAP, P.xz / 1900.0, Dx.xz / 1900.0, Dy.xz / 1900.0);
+	float Px = max(length(Dx), length(Dy)), Fine = 1.0 - smoothstep(1.0, 9.0, Px);
+	S.Color = Deep * (0.75 + 0.5 * Vast.x);
+	float2 Slope = ((A.xy - 0.5) * 0.09 + (B.xy - 0.5) * 0.10) * Fine;
+	S.Normal = WowBack(normalize(float3(Slope.x, 1.0, Slope.y)));
+	S.Rough = lerp(0.34, 0.12, Fine) + 0.12 * smoothstep(0.4, 0.8, Vast.y);
+	S.Spec = 0.255;
+	S.AO = 1.0;
+	return S;
+}
