@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import dry_land  # noqa: E402
 import import_desert  # noqa: E402
+import import_fronts  # noqa: E402
 import import_look  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
@@ -239,6 +240,8 @@ def main(name, opts):
     say("%d materials, %d not drawn" % (sum(1 for m in looks if m), sum(1 for m in looks if not m)))
     if "materials" in opts:
         return
+    if not only_scene:
+        looks = import_fronts.prepare(name, city, looks, (cx, cz, radius) if "radius" in opts else None)
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level = level_of(name)
     if EAL.does_asset_exist(level):
@@ -257,6 +260,7 @@ def main(name, opts):
     say(said)
     light()
     if not only_scene:
+        import_fronts.main(name)
         import_palms.main(name)
     import_night.main(name)
     import_look.main(name, only_scene)

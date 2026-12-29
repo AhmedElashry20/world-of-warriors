@@ -26,6 +26,7 @@
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
 #include "WowFacades.h"
+#include "WowFronts.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowCity, Log, All);
 
@@ -94,6 +95,19 @@ namespace
 			S.C[K] = FColor(Rgba[K * 4], Rgba[K * 4 + 1], Rgba[K * 4 + 2], Rgba[K * 4 + 3]);
 		}
 		S.I = Bin.Read<int32>(At, Ni);
+		return S;
+	}
+
+	FSection SectionOf(int32 Material, FWowCorners&& C)
+	{
+		FSection S;
+		S.Material = Material;
+		S.V = MoveTemp(C.V);
+		S.N = MoveTemp(C.N);
+		S.Uv = MoveTemp(C.Uv);
+		S.Uv2 = MoveTemp(C.Uv2);
+		S.C = MoveTemp(C.C);
+		S.I = MoveTemp(C.I);
 		return S;
 	}
 
@@ -362,9 +376,18 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 	TArray<TPair<UStaticMesh*, FVector>> Cells;
 	TArray<TPair<UStaticMesh*, FString>> Props;
 	FSquares Squares;
+	// Where the kit has made the houses new fronts (WowFronts.h), the old ones stay out and the walls are cut.
+	FWowFronts Fronts;
+	const bool bFronts = Fronts.Load(Folder);
+	const TArray<TSharedPtr<FJsonValue>>& Kinds = City->GetArrayField(TEXT("materials"));
 	for (const TSharedPtr<FJsonValue>& V : City->GetArrayField(TEXT("meshes")))
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject();
+		bool bOldFront = false;
+		if (bFronts && O->TryGetBoolField(TEXT("front"), bOldFront) && bOldFront)
+		{
+			continue;
+		}
 		const FString Name = O->GetStringField(TEXT("name"));
 		const TArray<TSharedPtr<FJsonValue>>* Origin = nullptr;
 		const bool bCell = O->TryGetArrayField(TEXT("origin"), Origin);
@@ -377,7 +400,18 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 			{
 				if (Materials.IsValidIndex(Mat) && Materials[Mat])
 				{
-					Squares.Add(ReadSection(Bin, *O->GetArrayField(TEXT("sections"))[0]->AsObject()), At, Touches);
+					FSection Read = ReadSection(Bin, *O->GetArrayField(TEXT("sections"))[0]->AsObject());
+					if (bFronts && Kinds.IsValidIndex(Mat) && Kinds[Mat]->AsObject()->GetStringField(TEXT("kind")) == TEXT("building"))
+					{
+						for (TPair<int32, FWowCorners>& Part : Fronts.Cut({MoveTemp(Read.V), MoveTemp(Read.N), MoveTemp(Read.Uv), MoveTemp(Read.Uv2), MoveTemp(Read.C), MoveTemp(Read.I)}, At, Mat))
+						{
+							Squares.Add(SectionOf(Part.Key, MoveTemp(Part.Value)), At, Touches);
+						}
+					}
+					else
+					{
+						Squares.Add(Read, At, Touches);
+					}
 				}
 				continue;
 			}
@@ -411,11 +445,15 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 		}
 	}
 
+	for (TPair<int32, FWowCorners>& W : Fronts.Walls)
+	{
+		Squares.Add(SectionOf(W.Key, MoveTemp(W.Value)), FVector3f::ZeroVector, Touches);
+	}
+
 	// (Each wall told what it is part of, for its shader: WowFacades.h.)
 	FWowPlan Plan;
 	if (Plan.Load(Folder / TEXT("../../../../data/maps") / FPaths::GetCleanFilename(Folder) + TEXT(".json")))
 	{
-		const TArray<TSharedPtr<FJsonValue>>& Kinds = City->GetArrayField(TEXT("materials"));
 		TArray<FWowWallSection> Walls, Openings;
 		for (auto& One : Squares.Made)
 		{

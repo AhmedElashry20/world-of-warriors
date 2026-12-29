@@ -8,11 +8,17 @@ extends SceneTree
 ##
 ## <out dir>/city.json : materials, meshes, instances, lights, texts, colliders, spawns
 ## <out dir>/city.bin  : the arrays city.json points into (little endian; the rules' axes, metres)
+## <out dir>/fronts.json: every building's outline, floors, plaster and openings (fronts_map.gd)
 ## <out dir>/textures/ : the pictures made at run time (noise, sign sheets)
+##
+## A mesh marked "front" is a district's painted windows, doors, balconies and shop fronts: left out of
+## Unreal where Tools/kit has modelled ones for the district's style (Tools/import_fronts.py).
 
 const CELL := 48.0            # merged meshes: one per material and square of this side (m)
+## What the fronts' own meshes are drawn with (city_map.gd _add_facades): windows, frames, doors, railings.
+const FRONT_KINDS := ["openings", "lit_windows", "own_fronts"]
 
-var _city: CityMap
+var _city: Node3D               # fronts_map.gd: a CityMap that keeps its fronts
 var _town: TownMap              # (the walled town of Najd, "town": a map drawn in code, not a district)
 var _map: Node3D
 var _out := ""
@@ -41,7 +47,7 @@ func _initialize() -> void:
 		_town.build(false)
 		_export.call_deferred()
 		return
-	_city = CityMap.new()
+	_city = (load((get_script() as Script).resource_path.get_base_dir().path_join("fronts_map.gd")) as Script).new()
 	_map = _city
 	get_root().add_child(_city)
 	if args.size() > 2:
@@ -71,7 +77,7 @@ func _export() -> void:
 	var meshes := []
 	for key: Array in _merged:
 		var b: Dictionary = _merged[key]
-		meshes.append({"name": "Cell_%d_%d_%d" % [key[1], key[2], key[0]], "origin": [b.o.x, b.o.y, b.o.z],
+		meshes.append({"name": ("Front" if key[3] else "Cell") + "_%d_%d_%d" % [key[1], key[2], key[0]], "front": key[3], "origin": [b.o.x, b.o.y, b.o.z],
 			"sections": [_section(key[0], b.v, b.n, b.uv, b.uv2, b.c, b.i)]})
 	var instances := []
 	var pi := 0
@@ -94,6 +100,10 @@ func _export() -> void:
 	var f := FileAccess.open(_out.path_join("city.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(info))
 	f.close()
+	if _city:
+		f = FileAccess.open(_out.path_join("fronts.json"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(_city.written(func(m: Material) -> int: return _mat_of.get(m.get_instance_id(), -1))))
+		f.close()
 	var placed := 0
 	for i: Dictionary in instances:
 		placed += int(i.count)
@@ -135,7 +145,7 @@ func _geometry(g: GeometryInstance3D) -> void:
 		for s in surfaces.size():
 			var a: Array = surfaces[s]
 			var c := t * _middle(a[Mesh.ARRAY_VERTEX])
-			var key := [mats[s], floori(c.x / CELL), floori(c.z / CELL)]
+			var key := [mats[s], floori(c.x / CELL), floori(c.z / CELL), String(_mats[mats[s]].kind) in FRONT_KINDS]
 			if not _merged.has(key):
 				_merged[key] = _new_builder(Vector3((key[1] + 0.5) * CELL, 0.0, (key[2] + 0.5) * CELL))
 			_append(_merged[key], a, t)
@@ -384,7 +394,7 @@ func _names(texts: Array) -> void:
 		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([z, z, z, z])
 		a[Mesh.ARRAY_TEX_UV] = uv
 		a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-		var key := [_mats.size() - 1, floori(o.x / CELL), floori(o.z / CELL)]
+		var key := [_mats.size() - 1, floori(o.x / CELL), floori(o.z / CELL), false]
 		if not _merged.has(key):
 			_merged[key] = _new_builder(Vector3((key[1] + 0.5) * CELL, 0.0, (key[2] + 0.5) * CELL))
 		_append(_merged[key], a, Transform3D.IDENTITY)
@@ -500,10 +510,10 @@ func _rim() -> Array:
 
 ## Where the fight is held: the landmark's place, its names, and the street points each side starts from.
 func _landmark() -> Dictionary:
-	var lm := _city.landmark()
+	var lm: Dictionary = _city.landmark()
 	if lm.is_empty():
-		var c := _city.play_centre()
-		var sides := _city.landmark_sides(c)
+		var c: Vector2 = _city.play_centre()
+		var sides: Array = _city.landmark_sides(c)
 		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
 			sides = _city.landmark_sides_straight(c)
 		lm = {"pos": c, "ar": "", "en": "", "spawns": sides}
