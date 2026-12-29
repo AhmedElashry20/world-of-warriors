@@ -1,0 +1,649 @@
+// The houses' walls and roofs. Every wall knows what it is part of (Source/WorldOfWarriorsEditor/
+// WowFacades.h writes it into its corners' places when a district is brought in), so that each house
+// has a colour, an age and a finish of its own, a streak hangs under a sill, and a corner is worn
+// where it stands out into the street. What each city's houses are made of: Tools/city_looks.py.
+// Frame, units and textures' derivatives: WowCity.ush.
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+struct FWowHouse
+{
+	bool bKnown;                // the plan has this wall
+	bool bMonument;             // a mosque, a church, a fort: kept clean, with nothing of a street's neglect
+	bool bInner;                // it looks into the house or over its roof
+	bool bPlaced;               // where it is along its wall is known too
+	bool bFirst, bLast;         // the wall's ends are corners that stand out
+	float U, Long;              // along the wall, and its length (metres)
+	float Top;                  // the parapet's
+	float Floor, Pitch;         // a floor's height; from window to window (0: none)
+	float From, To;             // where this house of a long block begins and ends
+	float Seed;                 // the building's
+	float4 Any;                 // four numbers of the house's own
+	float4 More;
+};
+
+float4 WowFour(float2 P)
+{
+	float4 K = frac(float4(P.xyxy) * float4(0.1031, 0.1030, 0.0973, 0.1099));
+	K += dot(K, K.wzxy + 33.33);
+	return frac((K.xxyz + K.yzzw) * K.zywx);
+}
+
+FWowHouse WowHouse(float2 Uv0, float2 Uv1, float2 Uv2, float2 Uv3, float3 Paint, float Y)
+{
+	FWowHouse H = (FWowHouse)0;
+	int Code = (int)floor(Uv1.y + 0.5);
+	H.bKnown = Uv1.x > 0.5;
+	H.Seed = Code & 1023;
+	H.bFirst = (Code & 1024) != 0;
+	H.bLast = (Code & 2048) != 0;
+	H.bInner = (Code & 4096) != 0;
+	H.bMonument = (Code & 8192) != 0;
+	H.U = Uv0.x;
+	H.Long = Uv0.y;
+	H.Top = Uv1.x;
+	H.Floor = max(Uv2.x, 2.2);
+	H.Pitch = Uv2.y;
+	H.From = Uv3.x;
+	H.To = Uv3.y;
+	H.bPlaced = H.bKnown && H.Long > 0.1;
+	if (!H.bPlaced)
+	{
+		// (Of the house, but no wall of the plan; or of no house: far from every corner.)
+		H.U = 100.0;
+		H.Long = 200.0;
+		H.From = 0.0;
+		H.To = 200.0;
+		H.Pitch = 0.0;
+		H.Top = H.bKnown ? H.Top : Y + 6.0;
+		H.Floor = H.bKnown ? H.Floor : 3.4;
+	}
+	// (A wall the plan has not: by its paint, which is the house's own too.)
+	float2 Id = H.bKnown ? float2(H.Seed + 1.0, 7.0) : floor(Paint.rg * 255.0 + 0.5) + Paint.b * 91.0;
+	H.Any = WowFour(Id);
+	H.More = WowFour(Id + 211.7);
+	// (A long block is several houses, each with its own coat; what they are built of is the block's.)
+	if (H.bPlaced && H.From > 0.3)
+	{
+		H.Any = WowFour(Id + float2(floor(H.From * 2.0 + 0.25), 3.0));
+		H.More.yz = WowFour(Id + float2(floor(H.From * 2.0 + 0.25), 5.0)).yz;
+	}
+	return H;
+}
+
+// How much is left of a line `Half` wide at `Off` from it, once a pixel is `Px` across: thinner than a
+// pixel it goes fainter, not away.
+float WowLineAt(float Off, float Half, float Px)
+{
+	return (1.0 - smoothstep(Half, Half + max(Px, 0.0015), Off)) * saturate(2.0 * Half / max(Px, 0.0001) + 0.1);
+}
+
+// ---- Cut stone in level courses, `Block` across and up. `Stripe` (share, colour): every other course
+// of that colour, as the old builders of Cairo and Damascus laid them (ablaq).
+struct FWowLaid
+{
+	float3 Color;
+	float2 Slope;
+	float Rough;
+	float Joint;
+};
+
+FWowLaid WowStone(float2 M, float2 Px, float2 Block, float3 Light, float3 Warm, float3 Dark, float Striped, float3 Mortar, float Grain, float4 Weather, float2 Relief, float Seed)
+{
+	FWowLaid L;
+	float Row = floor(M.y / Block.y);
+	float Shift = WowHash(float2(Row, Seed));
+	float2 At = float2(M.x / Block.x + 0.5 * Row + 0.3 * (Shift - 0.5), M.y / Block.y);
+	float2 Id = floor(At), In = (At - Id) * Block;
+	float4 Own = WowFour(Id + Seed * 1.7 + 311.0);
+	float3 C = lerp(Light, Warm, Own.x * Own.x) * (0.84 + 0.26 * Own.y);
+	float Odd = step(0.5, frac(Row * 0.5));
+	C = lerp(C, Dark * (0.85 + 0.3 * Own.y), Striped * Odd);
+	C *= 1.0 + 0.55 * (Grain - 1.0) + 0.16 * (Weather.y - 0.5);
+	float2 Edge = min(In, Block - In);
+	const float Half = 0.0035;
+	float2 Line = float2(WowLineAt(Edge.x, Half, Px.x), WowLineAt(Edge.y, Half, Px.y));
+	L.Joint = max(Line.x, Line.y);
+	// (Arrises worn round, more on some blocks; the sun rakes them.)
+	float Worn = 0.006 + 0.016 * Own.z * Own.z;
+	float2 Bevel = (1.0 - smoothstep(Half, Half + Worn, Edge)) * saturate(Worn / Px) * sign(In - Block * 0.5);
+	// A chipped corner here and there.
+	float Chip = (1.0 - smoothstep(0.0, 0.05, Edge.x + Edge.y - 0.02 * Weather.w)) * step(0.72, Own.w);
+	C *= 1.0 - 0.25 * Chip;
+	L.Color = lerp(C, Mortar * (0.55 + 0.25 * Weather.y), L.Joint);
+	L.Slope = Relief * (1.0 - L.Joint) + Bevel * 0.55 * (1.0 - L.Joint) + (Own.xz - 0.5) * 0.045;
+	L.Rough = lerp(0.72 + 0.16 * Own.y, 0.95, L.Joint);
+	return L;
+}
+
+// ---- Bricks, bare: `Brick` one's length and height with its mortar.
+FWowLaid WowBricks(float2 M, float2 Px, float2 Brick, float3 Clay, float3 Mortar, float Rows, float4 Weather, float Grain, float Seed)
+{
+	FWowLaid L;
+	float Row = floor(M.y / Brick.y);
+	float2 At = float2(M.x / Brick.x + 0.5 * fmod(abs(Row), 2.0) + 0.12 * (WowHash(float2(Row, Seed)) - 0.5), M.y / Brick.y);
+	float2 Id = floor(At), In = (At - Id) * Brick;
+	float4 Own = WowFour(Id + Seed);
+	// (Fired unevenly: orange, red, a few nearly black.)
+	float3 C = Clay * (0.72 + 0.52 * Own.x) * lerp(float3(1.0, 1.0, 1.0), float3(0.94, 0.86, 0.82), Own.y);
+	C *= lerp(1.0, 0.62, step(0.94, Own.z));
+	C *= 1.0 + 0.5 * (Grain - 1.0);
+	float2 Edge = min(In, Brick - In);
+	float2 Half = float2(0.006, 0.0065) * (1.0 + 0.7 * (Weather.w - 0.5));
+	float2 Line = float2(WowLineAt(Edge.x, Half.x, Px.x), WowLineAt(Edge.y, Half.y, Px.y)) * Rows;
+	L.Joint = max(Line.x, Line.y);
+	// Mortar squeezed out and never struck off, smeared over a brick's edge.
+	float Smear = smoothstep(0.62, 0.9, Weather.x + 0.25 * (Weather.w - 0.5)) * 0.55;
+	float2 Bevel = (1.0 - smoothstep(Half, Half + 0.008, Edge)) * saturate(0.008 / Px) * sign(In - Brick * 0.5);
+	L.Color = lerp(C, Mortar * (0.8 + 0.4 * Weather.w), max(L.Joint, Smear));
+	L.Slope = Bevel * 0.5 * (1.0 - L.Joint) + (Own.yz - 0.5) * 0.09 * (1.0 - Smear);
+	L.Rough = 0.93;
+	return L;
+}
+
+// ---- What stands out from a good house's face, in metres: courses at the floors, a cornice, quoins,
+// frames and hoods round the windows, a rusticated foot. `X`: from its window's middle; `Y`: up the wall.
+float WowSoft(float D, float W) { return 1.0 - smoothstep(-W, W, D); }
+
+float WowMoulding(FWowHouse H, float X, float Y, float U, float4 Win, float Rich)
+{
+	const float E = 0.012;
+	float Fy = Y - floor(Y / H.Floor) * H.Floor, Level = floor(Y / H.Floor);
+	float Tall = 0.0;
+	float FromTop = H.Top - Y;
+	// The floors' courses, two steps.
+	float Off = min(Fy, H.Floor - Fy);
+	Tall = max(Tall, 0.045 * WowSoft(Off - 0.11, E) * step(0.5, Level + step(H.Floor * 0.5, Fy)));
+	Tall = max(Tall, 0.075 * WowSoft(Off - 0.045, E) * step(0.5, Level + step(H.Floor * 0.5, Fy)));
+	// The cornice under the parapet, on dentils.
+	Tall = max(Tall, 0.16 * WowSoft(abs(FromTop - 0.72) - 0.08, E));
+	float Tooth = WowSoft(abs(frac(U / 0.26) - 0.5) * 0.26 - 0.065, 0.008);
+	Tall = max(Tall, 0.10 * WowSoft(abs(FromTop - 0.89) - 0.075, E) * Tooth);
+	Tall = max(Tall, 0.05 * WowSoft(abs(FromTop - 1.12) - 0.06, E));
+	Tall = max(Tall, 0.06 * WowSoft(abs(FromTop - 0.05) - 0.06, E));
+	if (H.Pitch > 0.5 && Level > 0.5)
+	{
+		float Hw = Win.x * 0.5, Mid = Fy - Win.z - Win.y * 0.5, Hh = Win.y * 0.5;
+		// The frame, its sill on two brackets, its hood: flat on one floor, a gable on the next.
+		float Frame = max(abs(X) - Hw - 0.27, abs(Mid) - Hh - 0.22);
+		Tall = max(Tall, 0.055 * WowSoft(Frame, E));
+		Tall = max(Tall, 0.11 * WowSoft(max(abs(X) - Hw - 0.36, abs(Mid + Hh + 0.26) - 0.055), E));
+		Tall = max(Tall, 0.085 * WowSoft(max(abs(abs(X) - Hw - 0.12) - 0.07, abs(Mid + Hh + 0.42) - 0.13), E));
+		float Gable = fmod(Level + floor(H.Any.z * 2.0), 2.0) * step(0.25, Rich);
+		float Over = Mid - Hh - 0.34;
+		Tall = max(Tall, 0.13 * WowSoft(max(abs(X) - Hw - 0.40, abs(Over) - 0.05), E));
+		float Slant = (Over - 0.36 + abs(X) * 0.36) * 0.94;
+		Tall = max(Tall, Gable * 0.12 * WowSoft(max(abs(Slant) - 0.045, -Over), E) * step(abs(X), Hw + 0.40));
+		Tall = max(Tall, Gable * 0.03 * WowSoft(max(Slant, -Over), E) * step(abs(X), Hw + 0.40));
+		// A pilaster between every other pair of windows.
+		float Side = H.Pitch * 0.5 - abs(X);
+		Tall = max(Tall, 0.05 * WowSoft(Side - 0.17, E) * step(0.6, H.More.x) * step(1.35, FromTop));
+	}
+	if (Level < 0.5)
+	{
+		// The ground floor cut like great blocks.
+		float Row = floor(Y / 0.46), Gy = abs(Y - (Row + 0.5) * 0.46), Gx = abs(frac(U / 1.15 + 0.5 * Row) - 0.5) * 1.15;
+		float Cut = max(WowSoft(0.23 - Gy - 0.014, 0.010), WowSoft(0.575 - Gx - 0.014, 0.010));
+		Tall = max(Tall, 0.04 * (1.0 - Cut) * step(0.35, H.More.y));
+	}
+	// Quoins at the corners that stand out.
+	float End = min(H.bFirst ? H.U : 1e3, H.bLast ? H.Long - H.U : 1e3);
+	float Course = floor(Y / 0.42), In = abs(Y - (Course + 0.5) * 0.42);
+	Tall = max(Tall, 0.045 * WowSoft(max(End - (fmod(Course, 2.0) > 0.5 ? 0.62 : 0.40), In - 0.195), 0.010) * step(0.3, H.More.z));
+	return Tall;
+}
+
+// What a city's houses are like, as Tools/city_looks.py has it.
+struct FWowTown
+{
+	float4 Paint[6];            // a house's colour; w: up to which of a hundred houses has it (0..1)
+	float4 StoneA, StoneB;      // cut stone, pale and warm; w: a course's height, unused
+	float4 Stripe;              // the stripes' stone; w: of the stone houses, the share striped
+	float4 Clay;                // bricks; w: a brick's height with its mortar
+	float4 Mortar;              // w: a brick's length
+	float4 Share;               // of the houses: cut stone, brick all over, brick above the floors that were finished, a painted foot
+	float4 Age;                 // soot and grime; plaster fallen; dust; how high the damp climbs (metres)
+	float4 DustC;               // the dust; w: cracks
+	float4 Win;                 // a window's width, height and sill; w: of the plastered houses, the share with mouldings
+	float4 FootA, FootB;        // the painted foot's two colours; w: its height, how rich the mouldings are
+	float4 More;                // x: bare floors are timber, mud and straw between; y: the houses are painted from the table (0: each its own pieces' colours); z: the share with the marks of old fighting; w: mended with mud, not cement
+	float4 RoofA, RoofB, RoofC; // roofs: screed, tiles, felt; w: the share tiled, the share felted, a tile's size
+};
+
+// ---- A roof underfoot, or seen from a parachute: a screed in bays with its cracks and stains, cement
+// tiles with odd ones let in, sheets of felt; dust blown up against the parapets, water's rings where it lies.
+void WowRoof(FWowHouse H, FWowTown Town, float3 P, float3 Dx, float3 Dy, float Edge, Texture2D WeatherT, Texture2D Sand, float Grain, inout float3 C, inout float2 Slope, inout float R)
+{
+	float2 At = P.xz, Px = max(abs(Dx.xz), abs(Dy.xz));
+	float Foot = max(Px.x, Px.y);
+	float2 Off = H.Any.xy * 17.0;
+	float4 Wide = WeatherT.SampleGrad(WOW_WRAP, At / 14.0 + Off, Dx.xz / 14.0, Dy.xz / 14.0);
+	float4 Near = WeatherT.SampleGrad(WOW_WRAP, At / 3.1 + Off, Dx.xz / 3.1, Dy.xz / 3.1);
+	float Which = H.More.w;
+	// (Turned with the house: a roof is laid along its walls, near enough the way it stands.)
+	float Turn = H.Any.w * 1.57;
+	float2 Q = float2(At.x * cos(Turn) - At.y * sin(Turn), At.x * sin(Turn) + At.y * cos(Turn));
+	float3 Own = lerp(float3(1, 1, 1), float3(1.06, 1.0, 0.92), H.Any.y) * (0.82 + 0.36 * H.Any.x);
+	Slope = 0.0;
+	R = 0.92;
+	if (Which < Town.RoofA.w)
+	{
+		float Size = max(Town.RoofC.w, 0.1);
+		float2 T = Q / Size, Id = floor(T), In = abs(frac(T) - 0.5) * Size;
+		float4 One = WowFour(Id + H.Seed);
+		C = Town.RoofB.rgb * Own * (0.82 + 0.30 * One.x);
+		// A stretch mended with tiles of another batch.
+		C = lerp(C, C * float3(1.22, 1.08, 0.94), step(0.82, Wide.x) * 0.8);
+		C *= 1.0 - 0.45 * step(0.985, One.y);
+		float Line = max(WowLineAt(Size * 0.5 - In.x, 0.004, Foot), WowLineAt(Size * 0.5 - In.y, 0.004, Foot));
+		C *= 1.0 - 0.38 * Line;
+		Slope = (One.zw - 0.5) * 0.03;
+		R = 0.78;
+	}
+	else if (Which < Town.RoofA.w + Town.RoofB.w)
+	{
+		// Felt, its sheets a metre wide lapped over one another, silvered once, bubbled since.
+		float S = Q.x / 1.0, Id = floor(S), In = min(frac(S), 1.0 - frac(S));
+		C = lerp(Town.RoofC.rgb, float3(0.42, 0.42, 0.41), smoothstep(0.35, 0.8, Near.x) * 0.55 * H.More.x) * (0.8 + 0.4 * WowHash(float2(Id, H.Seed)));
+		C *= 1.0 - 0.5 * WowLineAt(In, 0.012, Foot);
+		C = lerp(C, float3(0.025, 0.025, 0.027), smoothstep(0.9, 0.95, Near.y) * 0.7);
+		Slope = (Near.xy - 0.5) * 0.12;
+		R = 0.7;
+	}
+	else
+	{
+		C = Town.RoofA.rgb * Own * (0.86 + 0.28 * Wide.y);
+		float2 Bay = float2(4.2, 3.6), In = abs(frac(Q / Bay) - 0.5) * Bay;
+		C *= 1.0 - 0.34 * max(WowLineAt(Bay.x * 0.5 - In.x, 0.010, Foot), WowLineAt(Bay.y * 0.5 - In.y, 0.010, Foot));
+		// Poured again where it leaked, or tarred.
+		float Mend = smoothstep(0.80, 0.815, Wide.x + 0.05 * (Near.w - 0.5));
+		C = lerp(C, H.More.y < 0.5 ? float3(0.055, 0.052, 0.05) : C * 1.28, Mend * 0.8);
+		C *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.16, Near.z)) * step(0.45, Wide.y);
+	}
+	C *= 1.0 + 0.4 * (Grain - 1.0);
+	// Where the rain last lay: a darker bed, a pale rim.
+	float Pool = Wide.y + 0.12 * (Near.x - 0.5);
+	C *= 1.0 - 0.28 * smoothstep(0.80, 0.86, Pool);
+	C = lerp(C, Town.DustC.rgb * 1.1, (smoothstep(0.75, 0.80, Pool) - smoothstep(0.80, 0.84, Pool)) * 0.5);
+	// Dust, deepest along the parapet.
+	float Lies = 0.26 * Town.Age.z * smoothstep(0.25, 0.8, Near.x) + (1.0 - smoothstep(0.0, 0.5 + 0.9 * Wide.x, Edge)) * 0.75 * saturate(Town.Age.z + 0.15);
+	float3 Loose = lerp(Town.DustC.rgb, Town.DustC.rgb * WowLuma(Sand.SampleGrad(WOW_WRAP, At / 2.5, Dx.xz / 2.5, Dy.xz / 2.5).rgb) / 0.30, 0.6);
+	C = lerp(C, Loose, saturate(Lies));
+	R = lerp(R, 1.0, saturate(Lies));
+	// The parapet's own foot in its shade, and the damp line there.
+	C *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.22, Edge));
+}
+
+// ---- A floor of poplar posts with mud brick between, limed over when there was money: Damascus's upper
+// storeys. `Bare`: how much of the lime has gone. The posts stand every 80 cm, braced at the ends.
+FWowLaid WowTimber(float2 M, float2 Px, FWowHouse H, float Fy, float3 Mud, float3 Lime, float4 Wide, float4 Mid, float Grain)
+{
+	FWowLaid L;
+	const float Every = 0.82;
+	float K = floor(H.U / Every), In = abs(H.U - (K + 0.5) * Every);
+	float4 Own = WowFour(float2(K, H.Seed + floor(M.y / H.Floor)));
+	float Post = abs(In - Every * 0.5) - 0.045 - 0.02 * Own.x;
+	float Rail = min(min(abs(Fy - 0.06), abs(H.Floor - 0.07 - Fy)), abs(Fy - H.Floor * (0.42 + 0.06 * Own.y))) - 0.055;
+	// (A brace leans across every third field.)
+	float Lean = (H.U - K * Every) / Every, Up = Fy / H.Floor;
+	float Brace = Own.z > 0.66 ? abs((Own.w > 0.5 ? Lean : 1.0 - Lean) - Up) * 0.76 - 0.04 : 1.0;
+	float Off = min(Post, min(Rail, Brace));
+	float Wood = 1.0 - smoothstep(0.0, 0.004 + max(Px.x, Px.y), Off);
+	// Mud with chopped straw in it, cracked as it dried.
+	float3 C = Mud * (0.78 + 0.34 * Mid.x) * (1.0 + 0.7 * (Grain - 1.0)) * (1.0 - 0.45 * (1.0 - smoothstep(0.04, 0.16, Mid.z)));
+	C = lerp(C, float3(0.62, 0.50, 0.29), step(0.93, Mid.w) * 0.35);
+	float Limed = 1.0 - smoothstep(0.48, 0.60, Wide.x * 0.8 + 0.25 * Mid.x + 0.1 * (Mid.w - 0.5));
+	C = lerp(C, Lime * (0.9 + 0.2 * (Grain - 1.0)), Limed);
+	float3 Plank = float3(0.155, 0.105, 0.070) * (0.7 + 0.6 * Own.x) * lerp(0.8, 1.25, Mid.w);
+	Plank = lerp(Plank, Lime * 0.55, Limed * 0.55);
+	L.Color = lerp(C * (1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, Off)) * (1.0 - Wood)), Plank, Wood);
+	L.Slope = float2(sign(H.U - (K + 0.5) * Every) * (1.0 - smoothstep(0.0, 0.03, abs(Post))) * -0.4, 0.0) + (Mid.xy - 0.5) * 0.22 * (1.0 - Wood);
+	L.Rough = 0.95;
+	L.Joint = Wood;
+	return L;
+}
+
+// Where a wall was shot at, years ago: strings of small craters, pale where the coat burst, dark at the bottom.
+void WowPocks(float2 M, float Foot, float Many, float Seed, float3 Under, inout float3 C, inout float2 Slope)
+{
+	const float Size = 0.17;
+	float2 At = M / Size, Id = floor(At);
+	float4 Own = WowFour(Id + Seed * 3.1);
+	float2 To = (At - Id - 0.25 - 0.5 * Own.xy) * Size;
+	float R = 0.012 + 0.045 * Own.z * Own.z * Own.z, D = length(To);
+	float On = step(1.0 - Many, Own.w) * saturate(R * 3.0 / max(Foot, 0.001) - 0.4);
+	float Hole = 1.0 - smoothstep(R * 0.45, R * 0.75, D), Burst = 1.0 - smoothstep(R * 1.1, R * 1.9 * (0.8 + 0.4 * Own.x), D);
+	C = lerp(C, Under * 1.12, Burst * On * 0.85);
+	C *= 1.0 - 0.6 * Hole * On;
+	Slope += To / max(D, 0.001) * (Burst - Hole) * On * -0.45;
+}
+
+FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float2 Uv0, float2 Uv0x, float2 Uv0y, float2 Uv1, float2 Uv2, float2 Uv3,
+	Texture2D Albedo, Texture2D Normal, Texture2D Sand, Texture2D Brick, Texture2D BrickN, Texture2D WeatherT, Texture2D Plan, float4 PlanRect,
+	float3 Tint, float Metres, float Worn, float Whitewash, float Streaks, float SandSettle, float Relief, float Ashlar,
+	float3 RoofTint, float3 BrickTint, float SecondLook, FWowTown Town)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.AO = 1.0;
+	S.Spec = 0.35;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu));
+	float3 Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	float3 Coat = WowLinear(VC.rgb);
+	FWowHouse H = WowHouse(Uv0, Uv1, Uv2, Uv3, VC.rgb, P.y);
+	bool bUpright = abs(N.y) < 0.6;
+	bool bHouse = !H.bMonument && Town.More.y > 0.5;
+	bool bWall = bUpright && H.bPlaced;
+	// (Its parapet's inner side is out in the weather like the street's.)
+	bool bParapet = H.bKnown && P.y > H.Top - 0.78, bIndoors = (H.bInner || VC.a < 0.5) && !bParapet;
+
+	// Metres across the wall and down it: along the wall itself where it is known, or by the world's axes.
+	float3 T, B;
+	float2 M, Mx, My;
+	if (bWall)
+	{
+		T = float3(N.z, 0, -N.x);
+		B = float3(0, -1, 0);
+		M = float2(Uv0.x, -P.y);
+		Mx = float2(Uv0x.x, -Dx.y);
+		My = float2(Uv0y.x, -Dy.y);
+	}
+	else
+	{
+		WowFrame(N, T, B);
+		M = float2(dot(P, T), dot(P, B));
+		Mx = float2(dot(Dx, T), dot(Dx, B));
+		My = float2(dot(Dy, T), dot(Dy, B));
+	}
+	float2 Px = max(max(abs(Mx), abs(My)), 0.0001);
+	float Foot = max(Px.x, Px.y);
+	float2 Own = H.Any.xy * 23.0;       // (each house its own part of every picture)
+
+	// The plaster's grain and trowel marks, from the scan, its own colour taken out: twice over, the
+	// second look turned, in slow patches, so that nothing repeats.
+	float2 Uv = M / Metres + Own, Ux = Mx / Metres, Uy = My / Metres;
+	float2 UvB = WowTurn(Uv) * 0.73 + float2(0.37, 0.61), UxB = WowTurn(Ux) * 0.73, UyB = WowTurn(Uy) * 0.73;
+	float4 Wide = WeatherT.SampleGrad(WOW_WRAP, M / 12.7 + Own.yx, Mx / 12.7, My / 12.7);
+	float4 Mid = WeatherT.SampleGrad(WOW_WRAP, M / 2.7 + Own, Mx / 2.7, My / 2.7);
+	float Second = smoothstep(0.35, 0.65, Wide.y) * SecondLook;
+	float3 Scan = lerp(Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb, Albedo.SampleGrad(WOW_WRAP, UvB, UxB, UyB).rgb, Second);
+	float3 Mean = Albedo.SampleLevel(WOW_WRAP, Uv, 9).rgb;
+	float Grain = clamp(WowLuma(Scan) / max(WowLuma(Mean), 0.02), 0.45, 1.6);
+	float2 Slope = lerp(WowRelief(Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy)), WowUnturn(WowRelief(Normal.SampleGrad(WOW_WRAP, UvB, UxB, UyB))), Second) * Relief;
+	float R = 0.90 - 0.10 * (Grain - 1.0);
+
+	if (!bUpright)
+	{
+		bool bRoof = N.y > 0.0 && (H.bKnown ? P.y > H.Top - 1.2 : P.y > 2.3);
+		float3 C = lerp(Scan * Tint * Coat, float3(0.72, 0.69, 0.63) * Grain, N.y < 0.0 ? 0.8 : Whitewash);
+		// (Most styles make their roofs of the pieces' material, whose colours are its own: a house's roof all the same.)
+		if (bRoof && (bHouse || (H.bKnown && !H.bMonument && N.y > 0.9)))
+		{
+			float2 At = (P.xz - PlanRect.xy) * PlanRect.z;
+			float Edge = H.bKnown && PlanRect.w > 0.5 && all(At > 0.0) && all(At < 1.0) ? (0.5 - Plan.SampleLevel(WOW_CLAMP, At, 0).r) * 16.0 : 3.0;
+			WowRoof(H, Town, P, Dx, Dy, max(Edge, 0.0), WeatherT, Sand, Grain, C, Slope, R);
+		}
+		else if (H.bKnown && N.y > 0.0 && bHouse && P.y < H.Top - 1.2)
+		{
+			// A floor indoors: small cement tiles, two colours.
+			float2 Id = floor(P.xz / 0.2), In = abs(frac(P.xz / 0.2) - 0.5) * 0.2;
+			float Dark = fmod(abs(Id.x + Id.y), 2.0);
+			C = lerp(float3(0.42, 0.36, 0.27), lerp(float3(0.20, 0.09, 0.055), float3(0.08, 0.10, 0.10), step(0.5, H.Any.w)), Dark * step(0.35, H.More.y)) * Grain;
+			C *= 1.0 - 0.4 * max(WowLineAt(0.1 - In.x, 0.002, Foot), WowLineAt(0.1 - In.y, 0.002, Foot));
+			C = lerp(C, Town.DustC.rgb, 0.25 * Mid.x);
+			R = 0.55;
+			Slope *= 0.15;
+		}
+		else
+		{
+			C *= N.y > 0.0 ? RoofTint : 1.0;
+			float Lies = max(N.y, 0.0) * smoothstep(0.3, 0.7, Mid.x) * 0.6 * SandSettle;
+			C = lerp(C, Town.DustC.rgb, Lies);
+			C *= 1.0 + 0.22 * (Wide.x - 0.5);
+		}
+		S.Color = saturate(C);
+		S.Rough = R;
+		S.Normal = WowBack(WowBump(Slope, T, B, N));
+		return S;
+	}
+
+	float Out = bIndoors ? 0.0 : 1.0;
+	float Y = P.y, FromTop = max(H.Top - Y, 0.0);
+	float Level = floor(Y / H.Floor), Fy = Y - Level * H.Floor;
+	float X = H.Pitch > 0.5 ? (frac(H.U / H.Pitch) - 0.5) * H.Pitch : 1e3;     // from the nearest window's middle
+	float Bay = H.Pitch > 0.5 ? floor(H.U / H.Pitch) : 0.0;
+	float4 WinAny = WowFour(float2(Bay + H.Seed * 3.0, Level + 17.0));
+	float Levels = round((H.Top - 0.7) / H.Floor);
+
+	// ---- What the wall is made of
+	float3 C;
+	float3 Under = Town.StoneB.rgb * Grain;         // what shows where the coat has gone
+	float Coated = 1.0;                             // a coat of plaster and paint lies on it
+	float Moulded = 0.0;
+	if (bHouse)
+	{
+		float Pick = H.Any.x;
+		int K = 0;
+		[unroll] for (int J = 0; J < 5; ++J) { K += Pick > Town.Paint[J].w ? 1 : 0; }
+		float3 Paint = Town.Paint[min(K, 5)].rgb * (0.90 + 0.20 * H.Any.y);
+		Paint = lerp(Paint, WowLuma(Paint).xxx * float3(1.03, 1.0, 0.95), 0.35 * H.Any.z);     // (faded)
+		C = Paint * (1.0 + 0.6 * (Grain - 1.0));
+		float Finish = H.More.x;
+		bool bStone = Finish < Town.Share.x;
+		bool bBrick = !bStone && Finish < Town.Share.x + Town.Share.y;
+		bool bTopped = !bStone && !bBrick && Finish < Town.Share.x + Town.Share.y + Town.Share.z;
+		float2 BrickSize = float2(Town.Mortar.w, Town.Clay.w);
+		// (The floors that were built on later and left as they were.)
+		float Bare = bBrick ? 1.0 : (bTopped && !bIndoors && H.bPlaced ? step(Levels - 1.0 - floor(H.More.y * 2.4), Level + step(H.Floor - 0.12, Fy)) : 0.0);
+		Moulded = !bStone && !bBrick && !bTopped && H.More.w < Town.Win.w && !bIndoors && H.bPlaced ? 1.0 : 0.0;
+		if (bStone && !bIndoors)
+		{
+			float Striped = H.More.w < Town.Stripe.w ? 1.0 : 0.0;
+			float2 At = M;
+			float Lintel = Fy - Town.Win.z - Town.Win.y;
+			float Fan = H.Pitch > 0.5 && Lintel > 0.0 && Lintel < Town.StoneA.w * 1.15 && abs(X) < Town.Win.x * 0.5 + 0.22 ? 1.0 : 0.0;
+			float2 Block = float2(1.9, 1.0) * Town.StoneA.w;
+			// The stones over a window stand on end, leaning out from its middle.
+			if (Fan > 0.5 && Level > 0.5) { At = float2(Y, X / (1.0 + Lintel * 0.9)); Block = float2(4.0, 0.2); }
+			FWowLaid L = WowStone(At, Px, Block, Town.StoneA.rgb, Town.StoneB.rgb, Town.Stripe.rgb, Striped, Town.Mortar.rgb, Grain, Mid, Slope * 0.7, H.Seed);
+			C = L.Color * lerp(1.0, Paint / max(WowLuma(Paint), 0.05), 0.12);
+			Slope = Fan > 0.5 && Level > 0.5 ? L.Slope.yx : L.Slope;
+			R = L.Rough;
+			Coated = 0.0;
+		}
+		else if (Bare > 0.5 && Town.More.x > 0.5 && !bBrick)
+		{
+			FWowLaid L = WowTimber(M, Px, H, Fy, Town.Clay.rgb, Paint, Wide, Mid, Grain);
+			C = L.Color;
+			Slope = L.Slope + Slope * 0.6 * (1.0 - L.Joint);
+			R = L.Rough;
+			Coated = 0.0;
+		}
+		else if (Bare > 0.5)
+		{
+			// Bricks between concrete posts and floors, the posts at the corners and between the bays.
+			float Post = min(H.U, H.Long - H.U);
+			if (H.Pitch > 0.5) { Post = min(Post, abs(abs(X) - H.Pitch * 0.5) + (fmod(Bay + step(0.0, X), 2.0) > 0.5 ? 0.0 : 9.0)); }
+			float Beam = min(abs(Fy - 0.02), abs(H.Floor - Fy + 0.02));
+			float Frame = bBrick ? 0.0 : max(1.0 - smoothstep(0.145, 0.150 + Foot, Post), 1.0 - smoothstep(0.17, 0.175 + Foot, Beam));
+			FWowLaid L = WowBricks(M, Px, BrickSize, Town.Clay.rgb * (0.85 + 0.3 * H.Any.w), Town.Mortar.rgb, 1.0, Mid, Grain, H.Seed);
+			C = L.Color * (1.0 - 0.18 * (Wide.x - 0.4));
+			float2 Set = L.Slope;
+			if (Frame > 0.0)
+			{
+				// (Cast in planks: their lines across the grey.)
+				float3 Cast = float3(0.36, 0.345, 0.315) * (0.8 + 0.3 * Mid.x) * Grain * (1.0 - 0.25 * WowLineAt(abs(frac(Y / 0.14) - 0.5) * 0.14, 0.002, Px.y));
+				C = lerp(C, Cast, Frame);
+				Set *= 1.0 - Frame;
+			}
+			else if (!bBrick)
+			{
+				C *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.10, min(Post - 0.15, Beam - 0.175)));
+			}
+			Slope = Set + Slope * 0.3;
+			R = 0.93;
+			Coated = 0.0;
+		}
+		else if (bIndoors)
+		{
+			// Indoors, and over the roof: distempered, the lower part in oil paint.
+			C = lerp(C, float3(0.70, 0.66, 0.58) * Grain, 0.45);
+			Slope *= 0.6;
+		}
+		Under = Town.Share.y + Town.Share.z > 0.05 ? WowBricks(M, Px, BrickSize, Town.Clay.rgb * 0.92, Town.Mortar.rgb, 1.0, Mid, Grain, H.Seed).Color : Under;
+	}
+	else if (Ashlar > 0.0)
+	{
+		float Striped = H.bMonument && H.More.w < Town.Stripe.w * 1.6 ? 1.0 : 0.0;
+		FWowLaid L = WowStone(M, Px, float2(2.0, 1.0) * Ashlar, Town.StoneA.rgb, Town.StoneB.rgb, Town.Stripe.rgb, Striped, float3(0.4, 0.35, 0.28), Grain, Mid, Slope * 0.8, 0.0);
+		C = L.Color * Coat * Tint;
+		Slope = L.Slope;
+		R = L.Rough;
+		Coated = 0.0;
+	}
+	else
+	{
+		float3 Lime = float3(0.80, 0.78, 0.73) * (1.0 + 0.5 * (Grain - 1.0)) * lerp(1.0, Coat, 0.5);
+		C = lerp(Scan * Tint * Coat, Lime, Whitewash);
+	}
+
+	// ---- Mouldings: their relief, the shade under them, the dust on them.
+	float Ledge = 0.0;
+	if (Moulded > 0.5 && Out > 0.0 && Foot < 0.25)
+	{
+		float E = max(0.007, Foot * 0.6), Rich = Town.FootB.w;
+		float Here = WowMoulding(H, X, Y, H.U, Town.Win, Rich);
+		float Right = WowMoulding(H, X + E, Y, H.U + E, Town.Win, Rich), Above = WowMoulding(H, X, Y + E, H.U, Town.Win, Rich);
+		float2 Fall = float2(Here - Right, Above - Here) / E;
+		float Clear = 1.0 - smoothstep(0.08, 0.25, Foot);
+		Slope = Slope * 0.6 + clamp(Fall * 0.45, -0.75, 0.75) * Clear;
+		// Shade: what stands out more a hand higher keeps the sky off it.
+		float Shade = saturate((WowMoulding(H, X, Y + 0.14, H.U, Town.Win, Rich) - Here) * 7.0) * Clear;
+		C *= 1.0 - 0.42 * Shade;
+		// A paler stucco on what stands out, and soot in the corners.
+		C = lerp(C, lerp(C, Town.StoneA.rgb * Grain, 0.55), saturate(Here * 14.0) * Clear);
+		Ledge = saturate(-Fall.y * 0.4) * Clear;
+	}
+
+	if ((bWall || bHouse) && Out > 0.0)
+	{
+		// ---- Age. Each house has had its own share of it.
+		float Tired = saturate(0.35 + 0.9 * H.Any.z) * (H.bMonument ? 0.45 : 1.0);
+		float Grime = Town.Age.x * Tired, Fallen = Town.Age.y * Worn * Tired * Coated * (H.bMonument ? 0.0 : 1.0), Dust = Town.Age.z;
+		float Runs = WeatherT.SampleGrad(WOW_WRAP, float2(M.x / 2.1 + Own.x, Y / 23.0 + Own.y), float2(Mx.x / 2.1, Mx.y / 23.0), float2(My.x / 2.1, My.y / 23.0)).y;
+		// Slow fading: the coat never weathered evenly.
+		C *= 1.0 + (0.20 * (Wide.x - 0.5) + 0.10 * (Mid.x - 0.5)) * (0.5 + Tired);
+		// The house painted anew up to here, or its neighbour's coat run over: a patch squared off by the scaffold.
+		if (Coated > 0.0 && !H.bMonument)
+		{
+			// Mended: cement where it cracked, smoother and greyer, never painted over.
+			float Mend = smoothstep(0.86, 0.875, Wide.y + 0.10 * (Mid.x - 0.5)) * step(0.35, H.More.y);
+			C = lerp(C, float3(0.40, 0.385, 0.35) * (0.85 + 0.3 * Mid.w), Mend * 0.75);
+			Slope *= 1.0 - 0.5 * Mend;
+			// The painted foot of the wall, in oil paint, its upper edge ruled or not.
+			if (H.More.z < Town.Share.w)
+			{
+				float High = Town.FootA.w * (0.8 + 0.5 * H.Any.w);
+				float FootOn = 1.0 - smoothstep(High - 0.004, High + 0.004 + Px.y, Y + 0.012 * (Mid.w - 0.5));
+				float3 Oil = lerp(Town.FootA.rgb, Town.FootB.rgb, step(0.5, H.Any.z)) * (0.8 + 0.4 * H.Any.y);
+				float Peel = smoothstep(0.80, 0.84, Mid.y + 0.22 * (Mid.w - 0.5) + 0.12 * (1.0 - smoothstep(0.0, 0.7, Y)));
+				C = lerp(C, lerp(Oil * (1.0 + 0.3 * (Grain - 1.0)), C, Peel), FootOn);
+				R = lerp(R, 0.55, FootOn * (1.0 - Peel));
+			}
+			// Paint flaked off to the coat before it.
+			float Flake = smoothstep(0.90, 0.93, Mid.y + 0.16 * (Mid.w - 0.5) + 0.08 * Tired) * step(0.4, H.Any.w);
+			C = lerp(C, lerp(C, Under, 0.25) * 1.12, Flake * 0.8);
+		}
+		// Plaster fallen: most by the damp foot, by the corners and under the roof's edge; its broken rim proud.
+		if (Fallen > 0.0)
+		{
+			float Near = 0.20 * (1.0 - smoothstep(0.2, 2.2, Y)) + 0.10 * (1.0 - smoothstep(0.0, 0.9, min(H.U, H.Long - H.U))) + 0.08 * (1.0 - smoothstep(0.3, 1.6, FromTop));
+			float Lost = Wide.x * 0.72 + Mid.x * 0.22 + 0.06 * Mid.w + Near;
+			float At = 1.02 - 0.30 * Fallen;
+			float Gone = smoothstep(At, At + 0.006, Lost), Rim = smoothstep(At - 0.03, At, Lost) - Gone;
+			if (Gone > 0.0)
+			{
+				float2 Buv = M / 3.0 + Own;
+				float3 Br = Brick.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0).rgb * BrickTint;
+				C = lerp(C, lerp(Br, Under, 0.35), Gone);
+				Slope = lerp(Slope, WowRelief(BrickN.SampleGrad(WOW_WRAP, Buv, Mx / 3.0, My / 3.0)) * 1.2, Gone);
+				R = lerp(R, 0.95, Gone);
+			}
+			C *= 1.0 - 0.14 * Rim;
+			// (Under the broken edge the plaster above throws its shade.)
+			C *= 1.0 - 0.35 * Gone * (1.0 - smoothstep(At + 0.006, At + 0.035, Lost));
+		}
+		if (Town.More.z > 0.0 && !H.bMonument && H.More.y < Town.More.z && Foot < 0.06)
+		{
+			WowPocks(M, Foot, 0.05 + 0.75 * smoothstep(0.60, 0.92, Wide.y), H.Seed, Coated > 0.0 ? Under : Town.StoneA.rgb, C, Slope);
+		}
+		// Cracks, from the windows' corners and across the face.
+		float Crack = (1.0 - smoothstep(0.03, 0.10 + Foot * 8.0, Mid.z)) * smoothstep(0.52, 0.68, Wide.y) * Town.DustC.w * Coated;
+		C *= 1.0 - 0.55 * Crack * saturate(1.0 - Foot * 25.0);
+		// ---- Rain's marks. Down from the parapet; from both ends of a sill; below an old cool unit.
+		float Wash = smoothstep(0.55, 0.95, Runs);
+		float FromRoof = Wash * (1.0 - smoothstep(0.1, 0.9 + 2.6 * Wide.y, FromTop)) * 0.75;
+		float Sills = 0.0, Drip = 0.0;
+		if (H.Pitch > 0.5 && Level > -0.5)
+		{
+			float Below = Town.Win.z - 0.10 - Fy;            // under this floor's sill
+			float Tail = (0.35 + 1.3 * WinAny.x) * (1.0 - saturate(Wide.x - 0.5));
+			float Ends = 1.0 - smoothstep(0.03, 0.11 + 0.06 * WinAny.y, abs(abs(X) - Town.Win.x * 0.5 - 0.06));
+			float Broad = (1.0 - smoothstep(Town.Win.x * 0.5, Town.Win.x * 0.5 + 0.2, abs(X))) * 0.4;
+			float On = step(0.0, Below) * (1.0 - smoothstep(0.0, Tail, Below));
+			// (The streak runs on down past the floor, on to the wall of the one under it.)
+			float Lower = H.Floor - Fy + Town.Win.z - 0.10;
+			On = max(On, step(Fy, H.Floor) * step(Town.Win.z + Town.Win.y + 0.2, Fy) * (1.0 - smoothstep(0.0, Tail, Lower)));
+			Sills = max(Ends, Broad * (0.4 + Wash)) * On * (0.35 + 0.65 * smoothstep(0.2, 0.7, Runs));
+			// Lime and rust from what drips there, on a few.
+			float Line = 1.0 - smoothstep(0.02, 0.06 + 0.05 * Mid.x, abs(X - Town.Win.x * 0.28));
+			Drip = Line * step(0.80, WinAny.z) * step(0.5, Level) * (1.0 - smoothstep(0.4, 2.6, Town.Win.z + 0.1 - Fy)) * step(Fy, Town.Win.z - 0.3);
+			// Soot over a window that has had a kitchen behind it.
+			float Smoke = step(0.90, WinAny.w) * (1.0 - smoothstep(0.0, 0.9, abs(X) * 0.8 + max(0.0, Fy - Town.Win.z - Town.Win.y) * 1.1)) * step(Town.Win.z + Town.Win.y - 0.02, Fy);
+			C *= 1.0 - 0.45 * Smoke * Grime;
+		}
+		C = lerp(C, C * lerp(float3(0.42, 0.38, 0.33), float3(0.50, 0.43, 0.33), H.Any.y), saturate((FromRoof + Sills * 0.9) * Streaks * 2.2 * (0.35 + Grime)));
+		C = lerp(C, C * float3(0.50, 0.34, 0.20) * 1.25, Drip * 0.6);
+		// Where two houses of a block meet: a crack, and each its own side of it.
+		float Seam = min(H.U - H.From, H.To - H.U);
+		if (H.To - H.From < H.Long - 0.5)
+		{
+			C *= 1.0 - 0.6 * WowLineAt(max(Seam, 0.0), 0.008, Px.x);
+			Slope.x += (1.0 - smoothstep(0.0, 0.05, Seam)) * (H.U - H.From < 0.06 ? -0.35 : 0.35) * saturate(0.05 / Px.x);
+		}
+		// ---- The foot: damp drawn up from the ground, its salts drying in a pale line, dirt splashed over it.
+		float Climb = Town.Age.w * (0.35 + 0.95 * Wide.x) * (0.6 + 0.8 * H.Any.w) + 0.10 * (Mid.x - 0.5);
+		float Damp = 1.0 - smoothstep(Climb * 0.72, Climb + 0.02, Y), Salt = smoothstep(Climb * 0.8, Climb, Y) * (1.0 - smoothstep(Climb, Climb + 0.12, Y));
+		C *= lerp(1.0, float3(0.66, 0.61, 0.55), Damp * 0.75);
+		C = lerp(C, WowLuma(C) * 1.35 + 0.05, Salt * 0.35 * step(0.3, H.More.x));
+		float Splash = (1.0 - smoothstep(0.02, 0.22 + 0.4 * Mid.x, Y)) * (0.55 + 0.45 * Mid.w);
+		C = lerp(C, Town.DustC.rgb * 0.62, Splash * 0.72);
+		R = lerp(R, 0.95, Splash);
+		// Hands, shoulders and tyres have rubbed the wall at their height.
+		float Rubbed = (1.0 - smoothstep(0.0, 0.55, abs(Y - 0.95))) * smoothstep(0.45, 0.8, Mid.x) * (H.bMonument ? 0.0 : 1.0);
+		C = lerp(C, C * float3(0.74, 0.68, 0.60), Rubbed * 0.32 * Grime);
+		// ---- Dust: a film thickest low down, and lying on whatever will hold it.
+		float Film = Dust * (0.10 + 0.24 * (1.0 - smoothstep(0.5, 6.0, Y)) + 0.10 * (Wide.x - 0.5)) * (H.bMonument ? 0.6 : 1.0);
+		C = lerp(C, Town.DustC.rgb, saturate(Film + (0.65 * Ledge) * saturate(Dust + 0.3)));
+		// ---- Corners knocked round, their plaster gone to what is under it; the parapet's edge the same.
+		float Ragged = 0.022 + 0.035 * Mid.x * Tired;
+		float A = H.bFirst ? H.U : 1e3, Z = H.bLast ? H.Long - H.U : 1e3;
+		float Turned = (1.0 - smoothstep(0.0, Ragged, Z)) - (1.0 - smoothstep(0.0, Ragged, A));
+		Slope.x += Turned * 0.62 * saturate(Ragged / Px.x);
+		float Knocked = smoothstep(0.62, 0.70, Mid.y + 0.2 * (Mid.w - 0.5)) * (1.0 - smoothstep(0.0, 0.05 + 0.06 * Mid.x, min(A, Z))) * (H.bMonument ? 0.3 : 1.0);
+		C = lerp(C, Under * 1.05, Knocked * 0.85);
+		float Lip = 1.0 - smoothstep(0.0, 0.03, FromTop);
+		Slope.y -= Lip * 0.55 * saturate(0.03 / Px.y);
+		C = lerp(C, Town.DustC.rgb, Lip * 0.4 * Dust);
+	}
+	else
+	{
+		float Reach = 0.5 + 0.6 * Mid.x, Base = (1.0 - smoothstep(0.0, Reach, Y)) * (bIndoors ? 0.25 : 1.0);
+		C = lerp(C, Town.DustC.rgb * 0.7, Base * 0.5);
+		C *= 1.0 + 0.14 * (Wide.x - 0.5);
+	}
+	S.Color = saturate(C);
+	S.Normal = WowBack(WowBump(clamp(Slope, -0.85, 0.85), T, B, N));
+	S.Rough = saturate(R);
+	return S;
+}

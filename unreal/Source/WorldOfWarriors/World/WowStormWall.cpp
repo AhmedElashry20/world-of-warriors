@@ -7,6 +7,7 @@
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Rules/WowMatch.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 #include "World/WowPlayArea.h"

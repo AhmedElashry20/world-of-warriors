@@ -15,6 +15,7 @@
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
+#include "Rules/WowMatch.h"
 #include "World/WowPlayArea.h"
 
 // (Named: the module's files are compiled several in one.)

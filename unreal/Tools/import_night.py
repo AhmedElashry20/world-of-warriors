@@ -113,8 +113,8 @@ def main(name):
             c.set_editor_property(k, v)
         except Exception as e:  # noqa: BLE001
             say("not set: %s (%s)" % (k, str(e)[:80]))
-    # (Past the plain's edge.)
-    size = 3.0e6 / ball.get_bounds().sphere_radius
+    # (Past the last hills and the sea.)
+    size = 4.0e6 / ball.get_bounds().sphere_radius
     dome.set_actor_scale3d(unreal.Vector(size, size, size))
 
     for v in actors.get_all_level_actors():

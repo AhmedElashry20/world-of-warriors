@@ -21,6 +21,9 @@ namespace
 	// The Godot version's colours of the same lamps (night_light.gdshaderinc, night_light.gd).
 	const FLinearColor LampColour(1.f, 0.7f, 0.42f);
 	const FLinearColor LanternColour(1.f, 0.62f, 0.32f);
+	// The old sodium lamps and the cold white ones put up since.
+	const FLinearColor SodiumColour(1.f, 0.56f, 0.24f);
+	const FLinearColor LedColour(0.78f, 0.88f, 1.f);
 }
 
 AWowStreetLights::AWowStreetLights()
@@ -120,6 +123,13 @@ void AWowStreetLights::Pick(FKind& Kind, const FVector& Eye)
 		}
 		Kind.At[Free] = I;
 		Kind.Pool[Free]->SetWorldLocation(Places[I]);
+		if (&Kind == &Kinds[0])
+		{
+			// (A street was done at a time: the lamps near each other are mostly of a kind.)
+			const uint32 Street = GetTypeHash(FIntPoint(FMath::FloorToInt32(Places[I].X / 9000.0), FMath::FloorToInt32(Places[I].Y / 9000.0)));
+			const float Own = static_cast<float>((Street * 2654435761u) >> 8) / 16777216.f;
+			Kind.Pool[Free]->SetLightColor(Own < Cold ? LedColour : FMath::Lerp(SodiumColour, LampColour, Own), false);
+		}
 	}
 }
 

@@ -45,4 +45,7 @@ public:
 	// `bSolid`: stops soldiers and bullets.
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")
 	static void Scatter(UStaticMesh* Mesh, const TArray<FTransform>& At, const FString& Label, const FString& Folder, float CullMetres, bool bSolid);
+
+	// Shapes a script wrote, as city.json and city.bin hold a district's (UWowLookLibrary::MakeMeshes).
+	static TArray<UStaticMesh*> MeshesFrom(const FString& File, const FString& Package, const TArray<UMaterialInterface*>& Materials, bool bKeepThin);
 };

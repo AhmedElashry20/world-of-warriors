@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import dry_land  # noqa: E402
 import import_desert  # noqa: E402
+import import_look  # noqa: E402
 import import_night  # noqa: E402
 import import_palms  # noqa: E402
 import import_town_desert  # noqa: E402
@@ -258,6 +259,7 @@ def main(name, opts):
     if not only_scene:
         import_palms.main(name)
     import_night.main(name)
+    import_look.main(name, only_scene)
     if name == "town":
         if not only_scene:
             import_town_desert.main(city)

@@ -1,0 +1,251 @@
+// The ground between the houses. The district's plan (UWowLookLibrary::DrawPlan) says how far every spot is
+// from a wall and from the middle of its street, how much is walked there and how closely it is built: so
+// feet have polished the middle of a lane, dust lies along its walls and deepest in its corners, a trench
+// for a pipe was dug beside the houses and filled with cement, and nobody paved the plot behind.
+// What each city lays and what its dust is like: Tools/city_looks.py, "ground". Frame and units: WowCity.ush.
+#pragma once
+
+#include "/Project/WowWalls.ush"
+
+struct FWowPaved
+{
+	float3 Color;
+	float2 Slope;
+	float Rough;
+	float High;      // 0 in a joint, 1 on a stone's crown: loose dust fills from below
+};
+
+// `Kind`: what it is (0 the open ground, 1 a lane, 2 a pavement, 3 a road for cars) and what it is laid with
+// (0 setts, 1 slabs, 2 interlocking blocks, 3 nothing: trodden earth).
+FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
+	Texture2D Albedo, Texture2D Normal, Texture2D Rough, Texture2D Sand, Texture2D NoiseT, Texture2D Earth, Texture2D EarthN, Texture2D WeatherT, Texture2D Plan, float4 PlanRect,
+	float3 Tint, float Metres, float SandAmount, float StainAmount, float Desert, float Pale, float4 EarthC, float4 StoneC, float2 Kind)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.AO = 1.0;
+	S.Spec = 0.35;
+	float3 W = WowPoint(Pu);
+	float2 P = W.xz, Dx = WowPoint(Dxu).xz, Dy = WowPoint(Dyu).xz;
+	float2 Px = max(max(abs(Dx), abs(Dy)), 0.0001);
+	float Foot = max(Px.x, Px.y), Far = distance(Pu, Eye) * 0.01;
+	bool bOpen = Kind.x < 0.5, bRoad = Kind.x > 2.5, bSide = Kind.x > 1.5 && !bRoad;
+
+	// The plan here: metres from a wall (to 8), from the street's middle (0) to its edge (1), how busy, how close.
+	float2 At = (P - PlanRect.xy) * PlanRect.z;
+	bool bMapped = PlanRect.w > 0.5 && all(At > 0.002) && all(At < 0.998);
+	float4 Map = bMapped ? Plan.SampleLevel(WOW_CLAMP, At, 0) : float4(1.0, 1.0, 0.0, 0.2);
+	float ToWall = (Map.r - 0.5) * 16.0, Middle = Map.g, Busy = Map.b, Close = Map.a;
+
+	float4 Vast = WeatherT.SampleGrad(WOW_WRAP, P / 61.0 + 0.37, Dx / 61.0, Dy / 61.0);
+	float4 Wide = WeatherT.SampleGrad(WOW_WRAP, WowTurn(P) / 17.0, WowTurn(Dx) / 17.0, WowTurn(Dy) / 17.0);
+	float4 Mid = WeatherT.SampleGrad(WOW_WRAP, P / 3.3 + 0.21, Dx / 3.3, Dy / 3.3);
+
+	// ---- Bare earth: trodden, dusty, gravel showing where water ran.
+	float2 Euv = P / 2.3, Ex = Dx / 2.3, Ey = Dy / 2.3;
+	float3 Scan = Earth.SampleGrad(WOW_WRAP, Euv, Ex, Ey).rgb;
+	float3 Scan2 = Earth.SampleGrad(WOW_WRAP, WowTurn(Euv) * 0.31 + 0.4, WowTurn(Ex) * 0.31, WowTurn(Ey) * 0.31).rgb;
+	float3 Mean = max(Earth.SampleLevel(WOW_WRAP, Euv, 9).rgb, 0.02);
+	float Grit = clamp(WowLuma(Scan) / WowLuma(Mean), 0.4, 1.7) * lerp(1.0, clamp(WowLuma(Scan2) / WowLuma(Mean), 0.5, 1.5), 0.6);
+	float3 Dirt = EarthC.rgb * lerp(Grit.xxx, Scan / Mean, 0.35) * (0.84 + 0.26 * Vast.x + 0.12 * (Wide.y - 0.5));
+	float2 DirtSlope = WowRelief(EarthN.SampleGrad(WOW_WRAP, Euv, Ex, Ey)) * 0.9;
+	// (Drier and paler where feet keep it hard, darker where it is loose and damp.)
+	Dirt = lerp(Dirt, Dirt * float3(0.80, 0.76, 0.72), smoothstep(0.62, 0.9, Wide.x) * 0.7);
+	// (A plot is never one brown: rubble spread over it, ash and oil, the pale ways people take across it.)
+	float4 Plot = WeatherT.SampleGrad(WOW_WRAP, WowTurn(P) / 29.0 + 0.19, WowTurn(Dx) / 29.0, WowTurn(Dy) / 29.0);
+	Dirt *= 1.0 - 0.26 * smoothstep(0.66, 0.92, Plot.x + 0.16 * (Mid.x - 0.5));
+	Dirt = lerp(Dirt, WowLuma(Dirt) * float3(1.20, 1.10, 0.96), 0.75 * smoothstep(0.70, 0.84, Plot.y + 0.20 * (Mid.w - 0.5)));
+	float Path = 1.0 - smoothstep(0.03, 0.085, abs(Plot.w - 0.5) + 0.05 * (Mid.x - 0.5));
+	Dirt *= 1.0 + 0.24 * Path * (bOpen ? 1.0 : 0.3);
+	float3 Dust = lerp(EarthC.rgb * 1.10, EarthC.rgb * clamp(WowLuma(Sand.SampleGrad(WOW_WRAP, P / 2.5, Dx / 2.5, Dy / 2.5).rgb) / 0.28, 0.6, 1.5) * 1.12, 0.6);
+
+	// ---- What it is laid with.
+	FWowPaved L = (FWowPaved)0;
+	if (Desert > 0.5 && bOpen)
+	{
+		FWowSurface D = WowGround(Pu, Dxu, Dyu, Eye, Albedo, Normal, Rough, Sand, NoiseT, Tint, Metres, SandAmount, StainAmount, 0.0, Desert, Pale);
+		L.Color = D.Color;
+		float3 Dn = WowDir(D.Normal);
+		L.Slope = Dn.xz;
+		L.Rough = D.Rough;
+		L.High = 1.0;
+	}
+	else if (bRoad || (!bOpen && Kind.y < 0.5) || (!bOpen && Kind.y > 1.5 && Kind.y < 2.5) || (bOpen && Kind.y < 2.5))
+	{
+		float2 Uv = P / Metres, Ux = Dx / Metres, Uy = Dy / Metres;
+		float2 UvB = WowTurn(Uv) / 1.37 + float2(0.31, 0.77), UxB = WowTurn(Ux) / 1.37, UyB = WowTurn(Uy) / 1.37;
+		float Pick = bRoad ? smoothstep(0.35, 0.65, Wide.x) : step(0.62, Vast.y);
+		float3 A = lerp(Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb, Albedo.SampleGrad(WOW_WRAP, UvB, UxB, UyB).rgb, Pick);
+		float3 Am = max(Albedo.SampleLevel(WOW_WRAP, Uv, 9).rgb, 0.02);
+		L.Slope = lerp(WowRelief(Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy)), WowUnturn(WowRelief(Normal.SampleGrad(WOW_WRAP, UvB, UxB, UyB))), Pick);
+		L.Rough = Rough.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r;
+		float Lum = clamp(WowLuma(A) / WowLuma(Am), 0.2, 1.9);
+		L.High = bRoad ? 1.0 : smoothstep(0.35, 1.15, Lum);
+		float3 Of = bRoad ? float3(0.125, 0.122, 0.117) : StoneC.rgb;
+		L.Color = Of * lerp(Lum.xxx, A / Am, bRoad ? 0.2 : 0.45);
+		if (!bRoad)
+		{
+			// (Each stone another: tone and warmth by a cell about its size.)
+			float4 One = WeatherT.SampleLevel(WOW_WRAP, P / 4.7, 0);
+			L.Color *= lerp(1.0, 0.72 + 0.56 * One.y, L.High) * lerp(1.0, float3(1.07, 1.0, 0.90), One.x * L.High);
+		}
+	}
+	else if (!bOpen && Kind.y < 1.5)
+	{
+		// Slabs in courses, their edges worn round, sunk and lifted, a few cracked through.
+		float2 Block = bSide ? float2(0.40, 0.40) : float2(0.74, 0.46);
+		float2 Q = WowTurn(P);
+		float2 Qx = max(max(abs(WowTurn(Dx)), abs(WowTurn(Dy))), 0.0001);
+		float Row = floor(Q.y / Block.y);
+		float2 B = float2(Q.x / Block.x + (bSide ? 0.0 : 0.5 * Row + 0.36 * (WowHash(float2(Row, 5.0)) - 0.5)), Q.y / Block.y);
+		float2 Id = floor(B), In = (B - Id) * Block, Edge = min(In, Block - In);
+		float4 One = WowFour(Id + 501.0);
+		float Joint = max(WowLineAt(Edge.x, 0.005, Qx.x), WowLineAt(Edge.y, 0.005, Qx.y));
+		float Worn = 0.012 + 0.03 * One.z;
+		float2 Bevel = (1.0 - smoothstep(0.004, Worn, Edge)) * saturate(Worn / Qx) * sign(In - Block * 0.5);
+		float2 Suv = P / 1.7 + One.xy * 5.0;
+		float Lum = clamp(WowLuma(Earth.SampleGrad(WOW_WRAP, Suv, Dx / 1.7, Dy / 1.7).rgb) / WowLuma(Mean), 0.6, 1.4);
+		L.Color = StoneC.rgb * (0.74 + 0.46 * One.x) * lerp(1.0, float3(1.08, 1.0, 0.88), One.y) * (1.0 + 0.4 * (Lum - 1.0));
+		float Broken = (1.0 - smoothstep(0.02, 0.07 + Foot * 6.0, Mid.z)) * step(0.66, One.w);
+		L.Color *= (1.0 - 0.55 * Broken) * (1.0 - 0.5 * Joint);
+		L.Slope = WowUnturn(Bevel * 0.5 + (One.zw - 0.5) * 0.07) + DirtSlope * 0.25;
+		L.Rough = 0.72;
+		L.High = (1.0 - Joint) * smoothstep(0.0, Worn, min(Edge.x, Edge.y)) * (0.75 + 0.25 * One.w);
+	}
+	else
+	{
+		L.Color = Dirt;
+		L.Slope = DirtSlope;
+		L.Rough = 0.96;
+		L.High = 1.0;
+	}
+
+	float3 C = L.Color;
+	float2 Slope = L.Slope;
+	float R = L.Rough;
+	float Near = 1.0 - smoothstep(35.0, 90.0, Far);
+
+	// ---- Repairs.
+	if (bRoad)
+	{
+		// Asphalt cut out and laid again in rectangles, blacker or greyer than the rest, their seams tarred.
+		float2 Grid = float2(7.3, 5.1), Id = floor(P / Grid);
+		float4 One = WowFour(Id + 71.0);
+		float2 Half = float2(0.5 + 1.9 * One.x, 0.4 + 1.2 * One.y), To = abs((frac(P / Grid) - 0.5) * Grid + (One.yx - 0.5) * 1.2);
+		float Off = max(To.x - Half.x, To.y - Half.y);
+		float On = step(One.z, 0.34);
+		C = lerp(C, C * (One.w < 0.6 ? 0.62 : 1.24), (1.0 - smoothstep(0.0, 0.01 + Foot, Off)) * On * 0.85);
+		C *= 1.0 - 0.45 * On * WowLineAt(abs(Off), 0.02, Foot);
+		// Cracked like a dry pond where the ground under it gave.
+		float Crack = (1.0 - smoothstep(0.03, 0.09 + Foot * 5.0, Mid.z)) * smoothstep(0.55, 0.72, Wide.y);
+		C *= 1.0 - 0.5 * Crack * Near;
+		// Where the wheels go it is smoother and darker; oil down the middle of a lane.
+		float Wheel = 1.0 - smoothstep(0.05, 0.16, abs(abs(Middle - 0.5) - 0.17));
+		C *= 1.0 - 0.10 * Wheel * Busy;
+		R = lerp(0.88, 0.76, Wheel * Busy);
+		C *= 1.0 - 0.35 * smoothstep(0.86, 0.95, Mid.x) * step(0.5, Wide.w);
+		Slope *= 0.6;
+	}
+	else if (Kind.y < 2.5 && !bOpen && !bSide)
+	{
+		// A pipe's trench along the houses, filled with cement by whoever dug it.
+		float4 One = WowFour(floor(P / 41.0) + 19.0);
+		float Line = abs(ToWall - (0.9 + 1.6 * One.x) - 0.10 * (Mid.x - 0.5)) - (0.17 + 0.12 * One.y);
+		float On = step(One.z, 0.55) * step(0.30, Vast.x) * (bMapped ? 1.0 : 0.0) * (1.0 - smoothstep(-0.01, 0.03 + Foot, Line));
+		C = lerp(C, float3(0.33, 0.315, 0.285) * (0.75 + 0.4 * Mid.y) * (0.8 + 0.2 * Grit), On * 0.9);
+		Slope = lerp(Slope, (Mid.xy - 0.5) * 0.1, On * 0.9);
+		L.High = lerp(L.High, 1.0, On);
+		// Stones gone, the hole left to the dust.
+		float Lost = smoothstep(0.915, 0.93, Mid.y + 0.05 * (Wide.x - 0.5));
+		L.High *= 1.0 - Lost;
+		C *= 1.0 - 0.35 * Lost;
+	}
+	// A cover over the drain: cast iron in its collar of cement.
+	if (!bOpen && !bSide && Foot < 0.12)
+	{
+		float2 Grid = 19.0, Id = floor(P / Grid);
+		float4 One = WowFour(Id + 907.0);
+		float2 To = (frac(P / Grid) - 0.2 - 0.6 * One.xy) * Grid;
+		float D = length(To), On = step(One.z, 0.75) * step(0.8, ToWall) * step(0.1, Busy);
+		float Collar = (1.0 - smoothstep(0.0, 0.02 + Foot, max(abs(To.x), abs(To.y)) - 0.52)) * On, Lid = (1.0 - smoothstep(0.0, 0.006 + Foot, D - 0.33)) * On;
+		C = lerp(C, float3(0.30, 0.285, 0.26) * (0.8 + 0.35 * Mid.x), Collar);
+		Slope *= 1.0 - Collar;
+		float2 Rib = abs(frac(To / 0.055) - 0.5);
+		float Iron = step(0.30, max(Rib.x, Rib.y));
+		C = lerp(C, float3(0.085, 0.074, 0.064) * (0.8 + 0.5 * Mid.w) * (1.0 - 0.45 * (1.0 - Iron) * Near) * (1.0 - 0.6 * WowLineAt(abs(D - 0.31), 0.008, Foot)), Lid);
+		R = lerp(R, 0.55, Lid);
+		S.Metal = 0.55 * Lid;
+		L.High = lerp(L.High, 1.0, Collar);
+	}
+
+	// ---- Dust and earth over it: along the walls, deep in the corners, off the ways people walk; blown in from the open.
+	float Trod = saturate(Busy * 1.5) * (1.0 - smoothstep(bRoad ? 0.55 : 0.25, bRoad ? 0.98 : 0.85, Middle));
+	float Foots = 1.0 - smoothstep(0.05, 0.35 + 1.3 * Mid.x, ToWall);
+	float Loose = EarthC.w * (0.30 + 0.55 * (Vast.x - 0.35)) + 0.50 * Foots * (0.35 + 0.65 * EarthC.w) + 0.25 * Foots * Close - 0.42 * Trod;
+	if (bRoad) { Loose = EarthC.w * 0.22 + 0.42 * smoothstep(0.72, 1.0, Middle) * (0.5 + 0.5 * Wide.y) + 0.35 * Foots - 0.25 * Trod; }
+	if (bOpen && Desert < 0.5)
+	{
+		// The plots nobody paved: all earth but where a street runs, its stones going under at the edge.
+		Loose = 0.95 - 1.25 * smoothstep(0.02, 0.22, Busy) * (1.0 - 0.5 * smoothstep(0.6, 1.0, Middle)) + 0.4 * (Vast.y - 0.5) + 0.3 * Foots;
+	}
+	if (bSide) { Loose = EarthC.w * 0.35 * Vast.x + 0.45 * Foots * (0.3 + 0.7 * EarthC.w); }
+	float Lies = saturate(smoothstep(0.30, 0.62, Loose + 0.42 * (0.55 - L.High) + 0.30 * (Mid.y - 0.5) + 0.16 * (Mid.w - 0.5)));
+	float Deep = smoothstep(0.62, 1.05, Loose + 0.3 * (Mid.x - 0.5));
+	if (!(Desert > 0.5 && bOpen))
+	{
+		C = lerp(C, lerp(Dirt, Dust, Deep), Lies * (bRoad ? 0.85 : 0.95));
+		Slope = lerp(Slope, DirtSlope * lerp(1.0, 0.4, Deep), Lies);
+		R = lerp(R, 0.97, Lies);
+		S.Metal *= 1.0 - Lies;
+		// A film of it on everything else.
+		C = lerp(C, EarthC.rgb, 0.10 + 0.16 * EarthC.w * (1.0 - Trod));
+	}
+	else if (bMapped)
+	{
+		// (On open sand: the ways beaten hard, darker; loose and pale at the walls.)
+		C = lerp(C, C * float3(0.82, 0.80, 0.78), Trod * 0.7);
+		Slope *= 1.0 - 0.6 * Trod;
+		C = lerp(C, Dust * lerp(1.0, WowLuma(C) / max(WowLuma(EarthC.rgb), 0.05), 0.6), Foots * 0.35);
+	}
+
+	// Past the district's own plan one material lies under a whole city: not a car park but its lanes, plots and
+	// yards, some paved, some not, in patches as big as a quarter.
+	if (bRoad && !bMapped)
+	{
+		float4 Far4 = WeatherT.SampleGrad(WOW_WRAP, P / 410.0 + 0.13, Dx / 410.0, Dy / 410.0);
+		float3 Yard = lerp(EarthC.rgb * (0.70 + 0.35 * Vast.x), StoneC.rgb * (0.55 + 0.3 * Wide.x), smoothstep(0.45, 0.75, Far4.y) * 0.6);
+		C = lerp(C, Yard, 0.55 + 0.35 * smoothstep(0.3, 0.6, Far4.x));
+		R = lerp(R, 0.95, 0.7);
+	}
+
+	// ---- Polished by feet; stained; wet where a bucket was emptied and where a cooler drips.
+	if (!bRoad)
+	{
+		float Smooth = Trod * (1.0 - Lies) * (Kind.y < 2.5 ? 1.0 : 0.3);
+		R = lerp(R, 0.52, Smooth * L.High * 0.8);
+		C *= 1.0 - 0.10 * Smooth;
+		Slope *= 1.0 - 0.30 * Smooth;
+	}
+	float Stain = smoothstep(0.80, 0.93, Mid.x * 0.75 + Wide.y * 0.35) * StainAmount;
+	C *= 1.0 - 0.45 * Stain;
+	if (StoneC.w > 0.0 && bMapped && Far < 90.0 && !bOpen)
+	{
+		float2 Grid = 8.7, Id = floor(P / Grid);
+		float4 One = WowFour(Id + 333.0);
+		float2 To = (frac(P / Grid) - 0.25 - 0.5 * One.xy) * Grid;
+		float Spill = 1.0 - length(To * float2(0.7 + 0.8 * One.z, 1.5 - 0.8 * One.z)) / (0.5 + 1.6 * One.w) + 0.75 * (Mid.x - 0.5) + 0.3 * (Mid.y - 0.5);
+		Spill *= step(One.z, StoneC.w) * (1.0 - smoothstep(1.6, 2.6, ToWall));
+		float Damp = smoothstep(0.02, 0.22, Spill), Pool = smoothstep(0.34, 0.42, Spill + 0.3 * (0.5 - L.High)) * (1.0 - Lies * 0.5);
+		C *= 1.0 - 0.42 * Damp;
+		R = lerp(R, 0.60, Damp * 0.8);
+		R = lerp(R, 0.07, Pool);
+		Slope *= 1.0 - 0.95 * Pool;
+		S.Spec = lerp(S.Spec, 0.5, Pool);
+	}
+	// The angle where wall and ground meet holds the shade and the dirt.
+	C *= 1.0 - 0.38 * (1.0 - smoothstep(0.0, 0.30, ToWall)) * (bMapped ? 1.0 : 0.0);
+
+	S.Color = saturate(C);
+	S.Normal = WowBack(WowBump(clamp(Slope, -0.85, 0.85), float3(1, 0, 0), float3(0, 0, 1), float3(0, 1, 0)));
+	S.Rough = saturate(R);
+	return S;
+}

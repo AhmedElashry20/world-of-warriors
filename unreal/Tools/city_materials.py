@@ -1,11 +1,15 @@
 """The city's materials in Unreal, from what Tools/godot/export_city_raw.gd wrote of them.
-A few master materials (their code: Shaders/WowCity.ush), and one instance for each of the district's
-materials, with its own textures and numbers. Used by import_city.py, inside the editor."""
+A few master materials (their code: Shaders/WowCity.ush, WowWalls.ush and WowPaving.ush), and one instance for each of the district's
+materials, with its own textures and numbers, and with what city_looks.py says its city is made of.
+Used by import_city.py, inside the editor."""
 
 import json
+import math
 import os
 
 import unreal
+
+import city_looks
 
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
@@ -65,6 +69,48 @@ def texture(path, repo, export, slot=""):
     return t
 
 
+def weather():
+    """The clouds, cracks and grain every weathered surface reads (Tools/make_look_textures.py)."""
+    path = TEXTURES + "/T_weather"
+    source = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Import", "Look", "weather.png")
+    if not os.path.exists(source):
+        import make_look_textures
+        make_look_textures.main()
+    if EAL.does_asset_exist(path):
+        return EAL.load_asset(path)
+    task = unreal.AssetImportTask()
+    for k, v in dict(filename=source, destination_path=TEXTURES, destination_name="T_weather", automated=True, replace_existing=True, save=False).items():
+        task.set_editor_property(k, v)
+    TOOLS.import_asset_tasks([task])
+    t = EAL.load_asset(path)
+    t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    t.set_editor_property("srgb", False)
+    t.set_editor_property("virtual_texture_streaming", False)
+    EAL.save_loaded_asset(t)
+    return t
+
+
+PLANS = {}
+
+
+def plan(export, repo):
+    """The district drawn from above (UWowLookLibrary::DrawPlan): its picture, and where that lies in the
+    map's metres: corner x, corner z, 1 / its side, 1. (None, nought): a town with no plan."""
+    name = os.path.basename(os.path.normpath(export))
+    if name not in PLANS:
+        source = os.path.join(repo, "data", "maps", name + ".json")
+        PLANS[name] = (None, [0.0, 0.0, 0.0, 0.0])
+        if os.path.exists(source):
+            with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
+                city = json.load(f)
+            (cx, cz), (hx, hz) = city["play"]["centre"], city["play"]["half"]
+            half = math.ceil(max(min(hx, city["size"][0] / 2.0), min(hz, city["size"][1] / 2.0)) + 70.0)
+            t = unreal.WowLookLibrary.draw_plan(source, "/Game/Cities/%s/Look" % name, "T_plan_" + name, cx, cz, half, 2048)
+            if t:
+                PLANS[name] = (t, [cx - half, cz - half, 0.5 / half, 1.0])
+    return PLANS[name]
+
+
 def night():
     """How far on the night is, 0 to 1: set by the game's clock (UWowFxSubsystem::StepSun)."""
     path = MASTERS + "/MPC_City"
@@ -79,7 +125,7 @@ def night():
     return c
 
 
-def weather():
+def air():
     """How wet it is, how hard it rains (made by import_fx.py, set by UWowFxSubsystem::StepRain)."""
     path = "/Game/Fx/MPC_Weather"
     if EAL.does_asset_exist(path):
@@ -120,7 +166,8 @@ class Graph:
         return self.add(name, self.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value)), pin)
 
     def picture(self, name, default, kind):
-        t = {"normal": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, "mask": unreal.MaterialSamplerType.SAMPLERTYPE_MASKS}.get(kind, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        t = {"normal": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, "mask": unreal.MaterialSamplerType.SAMPLERTYPE_MASKS,
+             "plain": unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR}.get(kind, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
         return self.add(name, self.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name=name, texture=default, sampler_type=t))
 
     def slope(self, name, source, pin=""):
@@ -145,6 +192,11 @@ class Graph:
         if slope:
             self.slope("Vd", n)
 
+    def fours(self, values):
+        """A colour or four numbers for each of `values`."""
+        for name, value in values.items():
+            self.colour(name, value, "RGBA")
+
     def uv(self, name="Uv", index=0, slope=True):
         n = self.add(name, self.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=index))
         if slope:
@@ -156,7 +208,7 @@ class Graph:
         self.add("Night", n)
 
     def weather(self):
-        c = weather()
+        c = air()
         for name in ("Wet", "Rain"):
             n = self.node(unreal.MaterialExpressionCollectionParameter, collection=c) if c else self.node(unreal.MaterialExpressionConstant, r=0.0)
             if c:
@@ -200,6 +252,29 @@ class Graph:
             unreal.log_error("[city] %s: %s" % (self.m.get_name(), e))
         EAL.save_loaded_asset(self.m)
         return self.m
+
+
+class Walls(Graph):
+    INCLUDE = "/Project/WowWalls.ush"
+
+
+class Streets(Graph):
+    INCLUDE = "/Project/WowPaving.ush"
+
+
+class Far(Graph):
+    INCLUDE = "/Project/WowFar.ush"
+
+
+def skyline_look(name, win):
+    """The numbers of a district's far houses: (scalars, vectors)."""
+    looks = city_looks.row(name)
+    vectors = {"dust": (city_looks.linear(looks["dust"]) + [1.0],)}
+    tones = looks["horizon"].get("colours", ["#c9b99c", "#b9a98c", "#d6cbb2"])
+    vectors.update({"tone_" + k: ([0.85 * v for v in city_looks.linear(tones[i % len(tones)])] + [1.0],) for i, k in enumerate("abc")})
+    if win:
+        vectors["win"] = win
+    return {"lit_share": looks["night"]["lit"], "cold": looks["night"]["led"]}, vectors
 
 
 FLAT = "/Engine/EngineMaterials/DefaultNormal"
@@ -270,46 +345,77 @@ def masters(pick):
     flat, white = unreal.load_asset(FLAT), unreal.load_asset(WHITE)   # (the engine's own)
     out = {}
 
-    g = Graph("M_CityWall")
+    clouds = weather()
+    g = Walls("M_CityWall")
     g.world()
     g.vertex_colour()
-    for n, k in (("albedo_tex", "colour"), ("normal_tex", "normal"), ("rough_tex", "mask"), ("ao_tex", "mask"), ("sand_tex", "colour"),
-                 ("brick_tex", "colour"), ("brick_normal_tex", "normal"), ("wear_tex", "mask")):
+    g.uv("Uv")
+    g.uv("House", 1, slope=False)
+    g.uv("Floors", 2, slope=False)
+    g.uv("Ends", 3, slope=False)
+    for n, k in (("albedo_tex", "colour"), ("normal_tex", "normal"), ("sand_tex", "colour"), ("brick_tex", "colour"), ("brick_normal_tex", "normal")):
         g.picture(n, pick("building", n), k)
+    g.picture("weather_tex", clouds, "plain")
+    g.picture("plan_tex", clouds, "plain")
     g.colour("tint")
-    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("chroma_sun", 1.0), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0), ("patch_shift", 0.0),
-                 ("second_look", 0.8), ("wear_metres", 11.0)):
+    for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0), ("second_look", 0.8)):
         g.scalar(n, v)
     g.weather()
     g.colour("roof_tint")
     g.colour("brick_tint", (0.88, 0.88, 0.88, 1))
-    out["building"] = g.finish("FWowSurface S = WowWall(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), albedo_tex, normal_tex, rough_tex, ao_tex, sand_tex, brick_tex, brick_normal_tex, wear_tex, "
-                               "tint, metres, worn, whitewash, streaks, chroma_sun, sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres);\nWowRained(S, Nw, Wet, 1.0);")
+    g.fours({"plan_rect": (0, 0, 0, 0)})
+    g.fours(city_looks.walls("", None, "gulf"))
+    out["building"] = g.finish("""FWowTown T;
+T.Paint[0] = paint0; T.Paint[1] = paint1; T.Paint[2] = paint2; T.Paint[3] = paint3; T.Paint[4] = paint4; T.Paint[5] = paint5;
+T.StoneA = stone_a; T.StoneB = stone_b; T.Stripe = stripe; T.Clay = clay; T.Mortar = mortar; T.Share = share; T.Age = age; T.DustC = dust; T.Win = win;
+T.FootA = foot_a; T.FootB = foot_b; T.RoofA = roof_a; T.RoofB = roof_b; T.RoofC = roof_c; T.More = more;
+FWowSurface S = WowWalls(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, House, Floors, Ends, albedo_tex, normal_tex, sand_tex, brick_tex, brick_normal_tex, weather_tex, plan_tex, plan_rect,
+	tint, metres, worn, whitewash, streaks, sand_settle, relief, ashlar, roof_tint, brick_tint, second_look, T);
+WowRained(S, Nw, Wet, 1.0);""")
 
-    g = Graph("M_CityGround")
+    g = Streets("M_CityGround")
     g.world(normal=False, eye=True)
     for n, k in (("albedo_tex", "colour"), ("normal_tex", "normal"), ("rough_tex", "mask"), ("sand_tex", "colour"), ("noise_tex", "mask")):
         g.picture(n, pick("ground", n), k)
+    here = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "..")
+    g.picture("earth_tex", texture("res://assets/textures/dirt/dirt_diff_2k.jpg", here, ""), "colour")
+    g.picture("earth_normal_tex", texture("res://assets/textures/dirt/dirt_nor_gl_2k.jpg", here, ""), "normal")
+    g.picture("weather_tex", clouds, "plain")
+    g.picture("plan_tex", clouds, "plain")
     g.colour("tint")
-    for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0), ("pale", 0.0)):
+    for n, v in (("metres", 2.0), ("sand_amount", 0.0), ("stain_amount", 0.0), ("variety", 0.0), ("desert", 0.0), ("pale", 0.0), ("streets", 0.0)):
         g.scalar(n, v)
     g.weather()
-    out["ground"] = g.finish("FWowSurface S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);\n"
-                             "float2 Pm = WowPoint(Pw).xz;\n"
-                             "float Low = Wet > 0.001 ? noise_tex.SampleLevel(WOW_WRAP, Pm / 11.0 + 0.23, 0).r * 0.72 + noise_tex.SampleLevel(WOW_WRAP, Pm / 2.7 + 0.61, 0).r * 0.28 : 0.0;\n"
-                             "WowRainedGround(S, Pw, Eye, Wet, Rain, View.GameTime, Low, 1.0 - saturate(desert + sand_amount * 0.6));")
+    g.fours({"plan_rect": (0, 0, 0, 0), "earth_c": (0.33, 0.24, 0.14, 0.4), "stone_c": (0.4, 0.36, 0.3, 0.2), "kind": (1, 0, 0, 0)})
+    # (`streets`: laid as city_looks.py says; without it a picture on the ground, as the lawns and the sea wall are.)
+    out["ground"] = g.finish("""FWowSurface S;
+if (streets > 0.5)
+{
+	S = WowStreet(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, earth_tex, earth_normal_tex, weather_tex, plan_tex, plan_rect,
+		tint, metres, sand_amount, stain_amount, desert, pale, earth_c, stone_c, kind.xy);
+}
+else
+{
+	S = WowGround(Pw, Pdx, Pdy, Eye, albedo_tex, normal_tex, rough_tex, sand_tex, noise_tex, tint, metres, sand_amount, stain_amount, variety, desert, pale);
+}
+float2 Pm = WowPoint(Pw).xz;
+float Low = Wet > 0.001 ? noise_tex.SampleLevel(WOW_WRAP, Pm / 11.0 + 0.23, 0).r * 0.72 + noise_tex.SampleLevel(WOW_WRAP, Pm / 2.7 + 0.61, 0).r * 0.28 : 0.0;
+WowRainedGround(S, Pw, Eye, Wet, Rain, View.GameTime, Low, 1.0 - saturate(desert + sand_amount * 0.6));""")
 
     g = Graph("M_CityOpenings")
     g.world(eye=True)
     g.vertex_colour(slope=True)
     g.uv(slope=False)
     g.uv("Size", 1, slope=False)
+    g.uv("Own", 2, slope=False)
     for n, k in (("wood_tex", "colour"), ("wood_rough", "mask"), ("noise_tex", "mask"), ("door_tex", "colour"), ("door_rough", "mask"), ("door_ao", "mask"),
                  ("shutter_tex", "colour"), ("shutter_rough", "mask"), ("shutter_ao", "mask"), ("details", "colour"), ("shop_rooms", "colour"), ("shop_depth", "mask")):
         g.picture(n, pick("openings", n), k)
     g.night()
     g.weather()
-    out["openings"] = g.finish("FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
+    g.fours(city_looks.woods(""))
+    out["openings"] = g.finish("float4 Woods[4] = { wood0, wood1, wood2, wood3 };\n"
+                               "FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, Own, Woods, craft.xyz, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
                                "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
 
     g = Graph("M_CityWares")
@@ -397,22 +503,28 @@ float2 B = nor.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rg * 2.0 - 1.0; B.y = -B.y;
 S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));
 WowRained(S, Nw, Wet, 0.0);""", tangent=True)
 
-    g = Graph("M_CitySkyline")
-    g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
+    g = Far("M_CitySkyline")
+    g.world()
     g.vertex_colour()
     g.uv()
+    g.picture("weather_tex", clouds, "plain")
     g.colour("win", (0.25, 0.75, 0.3, 0.75), "RGBA")
+    g.colour("dust", (0.4, 0.3, 0.19, 1))
+    for k in "abc":
+        g.colour("tone_" + k, (0.45, 0.38, 0.28, 1))
+    g.scalar("lit_share", 0.3)
+    g.scalar("cold", 0.3)
     g.night()
-    out["skyline"] = g.finish("FWowSurface S = WowSkyline(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, Night);")
+    out["skyline"] = g.finish("FWowSurface S = WowFarHouse(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, weather_tex, dust, tone_a, tone_b, tone_c, lit_share, cold, Night);")
 
     out["M_CityLamp"] = lamp()
 
     g = Graph("M_CityLitWindow")
-    g.add("Nw", g.node(unreal.MaterialExpressionVertexNormalWS))
+    g.world(eye=True)
     g.vertex_colour()
-    g.uv(slope=False)
+    g.uv()
     g.night()
-    out["lit_windows"] = g.finish("FWowSurface S = WowLitWindow(Nw, float4(VRgb, VA), Uv, Night);")
+    out["lit_windows"] = g.finish("FWowSurface S = WowLitWindow(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), Uv, Uvx, Uvy, Night);")
 
     g = Graph("M_CityHaven", two_sided=True)
     g.world()
@@ -465,19 +577,30 @@ OutMask = A.a * (1.0 + Level * 0.16);""", mask=True)
     return out
 
 
+STYLES = {}
+
+
+def style_of(export):
+    if export not in STYLES:
+        with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
+            STYLES[export] = json.load(f).get("style")
+    return STYLES[export]
+
+
 def instance(index, spec, made, repo, export, folder):
     """The Unreal material of one of the district's (None: not drawn here)."""
     kind, p, t = spec["kind"], spec["params"], spec["textures"]
     if kind in town_materials.KINDS:
         return town_materials.dress(index, spec, repo, export, folder)
     scalars, vectors, pictures = {}, {}, dict(t)
+    town = os.path.basename(os.path.normpath(export))
     if kind in ("building", "ground"):
         parent = made[kind]
         vectors["tint"] = p.get("tint", [1, 1, 1, 1])
-        names = ("metres", "worn", "whitewash", "streaks", "chroma_sun", "sand_settle", "patch_shift", "second_look", "wear_metres") if kind == "building" else ("metres", "sand_amount", "stain_amount", "variety", "desert")
+        names = ("metres", "worn", "whitewash", "streaks", "sand_settle", "second_look") if kind == "building" else ("metres", "sand_amount", "stain_amount", "variety", "desert")
         scalars = {n: p[n] for n in names if n in p}
         if kind == "ground":
-            najd = os.path.basename(os.path.normpath(export)) == "riyadh"
+            najd = town == "riyadh"
             scalars["pale"] = 0.0 if najd else 0.75
             if "asphalt" in str(t.get("albedo_tex")):
                 # (Grey under its dust: half the sand, a cooler stone.)
@@ -485,21 +608,40 @@ def instance(index, spec, made, repo, export, folder):
                 vectors["tint"] = [c * k for c, k in zip(vectors["tint"], (0.93, 0.97, 1.03, 1.0))]
             elif not najd:
                 scalars["sand_amount"] = 0.7 * scalars.get("sand_amount", 0.0)
+            laid = city_looks.street(town, spec, index)
+            scalars["streets"] = 1.0 if laid else 0.0
+            if laid:
+                vectors.update({k: (v,) for k, v in laid.items()})
+                kind_of, with_what = laid["kind"][:2]
+                if with_what == 2.0 and kind_of in (1.0, 2.0):
+                    # (Interlocking blocks, off the scan Al-Dirah's lanes have.)
+                    for slot, end in (("albedo_tex", "diff"), ("normal_tex", "nor_gl"), ("rough_tex", "rough")):
+                        pictures[slot] = "res://assets/textures/PavingStones071/PavingStones071_%s_1k.jpg" % end
+                    scalars["metres"] = 0.9 if kind_of == 1.0 else 0.6
         if kind == "building":
             vectors.update({n: (list(p[n])[:3] + [1.0],) for n in ("roof_tint", "brick_tint") if n in p})
+            pictures = {k: v for k, v in pictures.items() if k not in ("rough_tex", "ao_tex", "wear_tex")}
+            vectors.update({k: (v,) for k, v in city_looks.walls(town, city_looks.role(spec), style_of(export)).items()})
         if kind == "building" and "large_sandstone_blocks" in str(t.get("albedo_tex")):
-            # Riyadh's limestone, cut and laid by the shader (WowAshlar); its grain is the plaster scan's
+            # Riyadh's limestone, cut and laid by the shader (WowWalls.ush, WowStone); its grain is the plaster scan's
             # (the sandstone scan is a damp, lichened wall: green and dark in this light).
-            for n in [n for n in pictures if n in ("albedo_tex", "normal_tex", "rough_tex", "ao_tex")]:
+            for n in [n for n in pictures if n in ("albedo_tex", "normal_tex")]:
                 pictures[n] = pictures[n].replace("large_sandstone_blocks_01", "grey_plaster_03")
-            if os.path.basename(os.path.normpath(export)) == "riyadh":
-                vectors["tint"] = [1, 1, 1, 1]
-            scalars["ashlar"] = 0.34
+            vectors["tint"] = [1, 1, 1, 1]
+            scalars["ashlar"] = city_looks.row(town)["course"]
+        drawn, where = plan(export, repo)
+        if drawn:
+            vectors["plan_rect"] = (where,)
+            pictures["plan_tex"] = drawn
     elif kind in ("openings", "own_wares", "own_car"):
         parent = made[kind]
+        if kind == "openings":
+            vectors.update({k: (v,) for k, v in city_looks.woods(town).items()})
+    elif kind == "skyline_far":
+        return None          # (the test bed drew the far towers pulled in; here they stand where they are: import_look.py)
     elif kind.startswith("skyline"):
         parent = made["skyline"]
-        vectors["win"] = p.get("win", [0.25, 0.75, 0.3, 0.75])
+        scalars, vectors = skyline_look(town, p.get("win", [0.25, 0.75, 0.3, 0.75]))
     elif kind == "own_car_glass":
         parent = made["M_CityProp"]
         pictures = {}
@@ -580,7 +722,7 @@ def dressed(index, kind, folder, parent, scalars, vectors, pictures, repo, expor
         c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v[:3]] + [1.0] if k == "tint" and kind != "own_car_glass" else v
         MEL.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*c))
     for k, v in pictures.items():
-        a = texture(v, repo, export, k) if v else None
+        a = (texture(v, repo, export, k) if isinstance(v, str) else v) if v else None
         if a:
             MEL.set_material_instance_texture_parameter_value(m, k, a)
     MEL.update_material_instance(m)
