@@ -90,6 +90,11 @@ float UWowMovementComponent::GetMaxSpeed() const
 	{
 		return 0.f;
 	}
+	// The count before a match: the squads stand ready, nobody goes before it is over.
+	if (const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr; GS && GS->bHeld)
+	{
+		return 0.f;
+	}
 	if (MovementMode == MOVE_Swimming)
 	{
 		// The rules' swim: a share of the run (PROJECT_NOTES.md section 4: 42%).

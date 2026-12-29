@@ -44,6 +44,11 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	R.RespawnTime = RespawnTime;
 	R.bFriendlyFire = bFriendlyFire;
 	Match = MakeUnique<Wow::TeamMatch>(R);
+	// The team match: the last minute counts double, level at the end plays on.
+	Match->bDoubleLast = bSquadPlay;
+	Match->Overtime = bSquadPlay ? 90.0 : 0.0;
+	bDemo = UGameplayStatics::GetIntOption(Options, TEXT("demo"), 0) != 0;
+	bStartPlayersAsSpectators = bDemo;
 	ServerTag = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(8).ToLower();
 }
 
@@ -368,17 +373,39 @@ AWowPlayerState* AWowGameMode::StateOf(AController* C) const
 	return C ? C->GetPlayerState<AWowPlayerState>() : nullptr;
 }
 
+void AWowGameMode::JoinMatch(AController* C, int32 Id)
+{
+	if (AWowPlayerState* PS = StateOf(C))
+	{
+		PS->MatchId = Id;
+		PS->Team = Match->Join(Id);
+		ById.Add(Id, C);
+	}
+}
+
 void AWowGameMode::PostLogin(APlayerController* NewPlayer)
 {
-	Super::PostLogin(NewPlayer);
-	if (AWowPlayerState* PS = StateOf(NewPlayer))
+	// (His side first: he starts among his own squad.)
+	if (bSquadPlay && !bDemo)
 	{
-		PS->MatchId = NextPlayerId++;
-		PS->Team = Match->Join(PS->MatchId);
-		ById.Add(PS->MatchId, NewPlayer);
+		JoinMatch(NewPlayer, NextPlayerId++);
+	}
+	Super::PostLogin(NewPlayer);
+	if (!bSquadPlay && !bDemo)
+	{
+		JoinMatch(NewPlayer, NextPlayerId++);
 	}
 	BalanceBots();
 	SyncState();
+}
+
+void AWowGameMode::StartPlay()
+{
+	Super::StartPlay();
+	if (bDemo)
+	{
+		BalanceBots();
+	}
 }
 
 void AWowGameMode::Logout(AController* Exiting)
@@ -454,6 +481,12 @@ bool AWowGameMode::CanDamage(AController* Shooter, AController* Victim) const
 	{
 		return Match && Match->CurrentPhase == Wow::TeamMatch::Phase::Playing;
 	}
+	// (A moment's readiness for one who has just come back, on both ends of the shot.)
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Shooter != Victim && (ReadyAt.FindRef(Shooter) > Now || ReadyAt.FindRef(Victim) > Now))
+	{
+		return false;
+	}
 	return Match->CanDamage(A->MatchId, B->MatchId);
 }
 
@@ -473,7 +506,15 @@ void AWowGameMode::OnSoldierKilled(AController* Victim, AController* Killer, boo
 			*With.ToString(), bHead ? TEXT(" (head)") : TEXT(""));
 	}
 	SyncState();
-	if (Victim && CanRespawn(Victim))
+	if (bSquadPlay && V)
+	{
+		Radio(V->Team, FName(TEXT("radio.man_down")), -1, Victim->GetPawn() ? Victim->GetPawn()->GetActorLocation() : FVector::ZeroVector, Victim, 1 - V->Team);
+		if (CanRespawn(Victim))
+		{
+			Fallen.Fell(V->MatchId, V->Team, WaitFor(Victim));
+		}
+	}
+	else if (Victim && CanRespawn(Victim))
 	{
 		FTimerHandle Handle;
 		TWeakObjectPtr<AController> Weak = Victim;
@@ -572,6 +613,11 @@ void AWowGameMode::Tick(float DeltaSeconds)
 	{
 		TickPlay(DeltaSeconds);
 	}
+	if (bSquadPlay)
+	{
+		TickSquads(DeltaSeconds);
+		BringBack(DeltaSeconds);
+	}
 	SyncState();
 }
 
@@ -588,6 +634,9 @@ void AWowGameMode::OnPhaseStarted(int32 Phase)
 	// A new match: everyone back to a start with full kit.
 	if (Phase == static_cast<int32>(Wow::TeamMatch::Phase::Warmup))
 	{
+		Fallen.Clear();
+		Starts.Reset();
+		Hunts.Reset();
 		for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
 		{
 			if (AController* C = Pair.Value.Get())
@@ -606,9 +655,21 @@ void AWowGameMode::SyncState()
 		return;
 	}
 	GS->Phase = static_cast<EWowMatchPhase>(Match->CurrentPhase);
-	GS->Clock = static_cast<float>(FMath::Max(0.0, Match->Clock));
+	// (Under zero in overtime: that is how every side knows.)
+	GS->Clock = static_cast<float>(Match->IsOvertime() ? Match->Clock : FMath::Max(0.0, Match->Clock));
 	GS->ScoreTeam0 = Match->Scores[0];
 	GS->ScoreTeam1 = Match->Scores[1];
+	if (Match->TeamCount > Wow::TeamMatch::Teams)
+	{
+		GS->TeamScores.SetNum(Match->TeamCount);
+		for (int32 T = 0; T < Match->TeamCount; ++T)
+		{
+			GS->TeamScores[T] = Match->Scores[static_cast<size_t>(T)];
+		}
+	}
+	GS->ModeKey = ModeKey;
+	GS->OrderKey = OrderKey;
+	GS->bHeld = bSquadPlay && Match->CurrentPhase == Wow::TeamMatch::Phase::Warmup;
 	GS->ScoreLimit = Match->Limit();
 	GS->Winner = Match->Winner;
 	GS->Round = Match->Round;

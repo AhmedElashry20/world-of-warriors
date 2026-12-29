@@ -25,6 +25,18 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ZoneNextCentre);
 	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
 	DOREPLIFETIME(AWowGameState, Flags);
+	DOREPLIFETIME(AWowGameState, ModeKey);
+	DOREPLIFETIME(AWowGameState, OrderKey);
+	DOREPLIFETIME(AWowGameState, PlaceAr);
+	DOREPLIFETIME(AWowGameState, PlaceEn);
+	DOREPLIFETIME(AWowGameState, bHeld);
+	DOREPLIFETIME(AWowGameState, TeamScores);
+	DOREPLIFETIME(AWowGameState, WarChapter);
+	DOREPLIFETIME(AWowGameState, FrontAt);
+	DOREPLIFETIME(AWowGameState, HardpointAr);
+	DOREPLIFETIME(AWowGameState, HardpointEn);
+	DOREPLIFETIME(AWowGameState, HardpointNextAr);
+	DOREPLIFETIME(AWowGameState, HardpointNextEn);
 	DOREPLIFETIME(AWowGameState, bWorld);
 	DOREPLIFETIME(AWowGameState, StoryState);
 	DOREPLIFETIME(AWowGameState, StoryStep);

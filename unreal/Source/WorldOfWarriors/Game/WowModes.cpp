@@ -53,7 +53,9 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 {
 	// Rounds end by the last team standing (or the circle); the limit is out of reach.
 	ScoreLimit = 1000;
-	TimeLimit = 1200.f;
+	TimeLimit = 1800.f;
+	// (Everyone for himself or his own from the drop on: no two sides with a home to come back to.)
+	bSquadPlay = false;
 	// Each match its own air: now and then a sandstorm.
 	WeatherSeed = -1;
 }
@@ -252,210 +254,6 @@ void AWowCombatOpGameMode::SyncModeState()
 	GS->ZoneNextRadius = static_cast<float>(Zone->NextRadius * 100.0);
 }
 
-// ---- Domination ----------------------------------------------------------------------------
-
-AWowDominationGameMode::AWowDominationGameMode()
-{
-	ScoreLimit = 200;
-	TimeLimit = 600.f;
-}
-
-void AWowDominationGameMode::OnPlayStarted()
-{
-	Flags = MakeUnique<Wow::Domination>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
-	// A city's flags: on the line between the sides' starts round its landmark, each on the open
-	// street nearest its place (the line may cross houses, where nobody can stand by it).
-	if (const AWowPlayArea* Place = AWowPlayArea::In(GetWorld()))
-	{
-		const auto Line = Wow::Domination::Line(WowConvert::GroundToRules(Place->Landmark), WowConvert::GroundToRules(FVector(Place->StartsOf(0), 0.0)),
-			WowConvert::GroundToRules(FVector(Place->StartsOf(1), 0.0)));
-		for (size_t I = 0; I < Flags->Flags.size() && I < Line.size(); ++I)
-		{
-			Flags->Flags[I].Position = WowConvert::GroundToRules(FVector(Place->OnStreet(FVector2D(WowConvert::GroundToUnreal(Line[I], 0.0))), 0.0));
-		}
-	}
-	// Flags earn the points; kills only add to the players' own scores.
-	Match->bKillsScore = false;
-	// The flags stand on the ground.
-	FloorZ = GroundHeight(GetWorld());
-}
-
-void AWowDominationGameMode::TickPlay(float DeltaSeconds)
-{
-	if (!Flags)
-	{
-		return;
-	}
-	const size_t N = Flags->Flags.size();
-	std::vector<std::array<int, 2>> At(N, {0, 0});
-	TArray<TArray<int32>> Standing;
-	Standing.SetNum(static_cast<int32>(N));
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
-	{
-		const AWowCharacter* C = *It;
-		const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
-		if (!C->IsAlive() || !PS || PS->Team < 0 || PS->Team > 1)
-		{
-			continue;
-		}
-		const Wow::Vec2 G = WowConvert::GroundToRules(C->GetActorLocation());
-		for (size_t I = 0; I < N; ++I)
-		{
-			if ((G - Flags->Flags[I].Position).Length() <= Wow::Domination::Radius)
-			{
-				++At[I][static_cast<size_t>(PS->Team)];
-				Standing[static_cast<int32>(I)].Add(PS->MatchId);
-			}
-		}
-	}
-	std::vector<int> Before;
-	for (const Wow::Domination::Flag& F : Flags->Flags)
-	{
-		Before.push_back(F.Owner);
-	}
-	const std::array<int, 2> Earned = Flags->Tick(DeltaSeconds, At);
-	// A capture: points to each player of the team standing at it.
-	for (size_t I = 0; I < N; ++I)
-	{
-		const int Owner = Flags->Flags[I].Owner;
-		if (Owner >= 0 && Owner != Before[I])
-		{
-			for (const int32 Id : Standing[static_cast<int32>(I)])
-			{
-				if (Match->TeamFor(Id) == Owner)
-				{
-					Match->AddScore(Id, Wow::TeamMatch::CapturePoints);
-				}
-			}
-		}
-	}
-	Match->AddPoints(Earned);
-}
-
-void AWowDominationGameMode::SyncModeState()
-{
-	AWowGameState* GS = GetGameState<AWowGameState>();
-	if (!GS || !Flags)
-	{
-		return;
-	}
-	GS->Flags.SetNum(static_cast<int32>(Flags->Flags.size()));
-	for (int32 I = 0; I < GS->Flags.Num(); ++I)
-	{
-		const Wow::Domination::Flag& F = Flags->Flags[static_cast<size_t>(I)];
-		GS->Flags[I].Position = WowConvert::GroundToUnreal(F.Position, FloorZ);
-		GS->Flags[I].Owner = F.Owner;
-		GS->Flags[I].Progress = static_cast<float>(F.Progress);
-	}
-}
-
-bool AWowDominationGameMode::BotGoal(const AController* Bot, FVector& Out) const
-{
-	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
-	const APawn* Body = Bot ? Bot->GetPawn() : nullptr;
-	if (!Flags || !PS || !Body || PS->Team < 0 || PS->Team > 1)
-	{
-		return false;
-	}
-	const Wow::Vec2 Goal = Wow::Objective::ForDomination(*Flags, PS->Team, WowConvert::GroundToRules(Body->GetActorLocation()));
-	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Domination::Radius, PS->MatchId), FloorZ);
-	return true;
-}
-
-// ---- Hardpoint -----------------------------------------------------------------------------
-
-AWowHardpointGameMode::AWowHardpointGameMode()
-{
-	ScoreLimit = 250;
-	TimeLimit = 600.f;
-}
-
-void AWowHardpointGameMode::OnPlayStarted()
-{
-	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
-	if (Place)
-	{
-		const FVector2D Reach(Wow::Hardpoint::Reach * 100.0, Wow::Hardpoint::Reach * 100.0);
-		FightArea = FBox2D(FVector2D(Place->Landmark) - Reach, FVector2D(Place->Landmark) + Reach);
-	}
-	Zone = MakeUnique<Wow::Hardpoint>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
-	for (Wow::Vec2& P : Zone->Places)
-	{
-		P = Place ? WowConvert::GroundToRules(FVector(Place->OnStreet(FVector2D(WowConvert::GroundToUnreal(P, 0.0))), 0.0)) : P;
-	}
-	// The zone earns the points; kills only add to the players' own scores.
-	Match->bKillsScore = false;
-	FloorZ = GroundHeight(GetWorld());
-}
-
-void AWowHardpointGameMode::TickPlay(float DeltaSeconds)
-{
-	if (!Zone)
-	{
-		return;
-	}
-	const Wow::Vec2 Centre = Zone->Position();
-	std::array<int, 2> Count{0, 0};
-	TArray<int32> Inside;
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
-	{
-		const AWowCharacter* C = *It;
-		const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
-		if (!C->IsAlive() || !PS || PS->Team < 0 || PS->Team > 1)
-		{
-			continue;
-		}
-		if ((WowConvert::GroundToRules(C->GetActorLocation()) - Centre).Length() <= Wow::Hardpoint::Radius)
-		{
-			++Count[static_cast<size_t>(PS->Team)];
-			Inside.Add(PS->MatchId);
-		}
-	}
-	const std::array<int, 2> Earned = Zone->Tick(DeltaSeconds, Count[0], Count[1]);
-	// Each point the zone earns gives every holder standing in it their share of the score.
-	for (int Team = 0; Team < 2; ++Team)
-	{
-		if (Earned[static_cast<size_t>(Team)] <= 0)
-		{
-			continue;
-		}
-		for (const int32 Id : Inside)
-		{
-			if (Match->TeamFor(Id) == Team)
-			{
-				Match->AddScore(Id, Wow::TeamMatch::HoldPoints * Earned[static_cast<size_t>(Team)]);
-			}
-		}
-	}
-	Match->AddPoints(Earned);
-}
-
-void AWowHardpointGameMode::SyncModeState()
-{
-	AWowGameState* GS = GetGameState<AWowGameState>();
-	if (!GS || !Zone)
-	{
-		return;
-	}
-	GS->HardpointCentre = WowConvert::GroundToUnreal(Zone->Position(), FloorZ);
-	GS->HardpointNext = WowConvert::GroundToUnreal(Zone->NextPosition(), FloorZ);
-	GS->HardpointRadius = static_cast<float>(Wow::Hardpoint::Radius * 100.0);
-	GS->HardpointHolder = Zone->Holder;
-	GS->HardpointClock = static_cast<float>(Zone->Clock);
-}
-
-bool AWowHardpointGameMode::BotGoal(const AController* Bot, FVector& Out) const
-{
-	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
-	if (!Zone || !PS)
-	{
-		return false;
-	}
-	const Wow::Vec2 Goal = Wow::Objective::ForHardpoint(*Zone);
-	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Hardpoint::Radius, PS->MatchId), FloorZ);
-	return true;
-}
-
 // ---- Life mode ---------------------------------------------------------------------------------
 
 namespace
@@ -474,6 +272,7 @@ AWowLifeGameMode::AWowLifeGameMode()
 	// One world's weather, the same on every server (by the shared calendar).
 	WeatherSeed = 7;
 	bBots = false;
+	bSquadPlay = false;
 }
 
 void AWowLifeGameMode::InitGameState()

@@ -8,6 +8,8 @@
 #include "Rules/WowEscort.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowMatch.h"
+#include "Rules/WowReturns.h"
+#include "Rules/WowSquad.h"
 #include "Rules/WowShop.h"
 #include "Rules/WowTraining.h"
 #include "Templates/UniquePtr.h"
@@ -18,6 +20,7 @@ class AWowCharacter;
 
 class AWowBotController;
 class AWowPlayerState;
+class AWowStrongpoint;
 
 UCLASS()
 class WORLDOFWARRIORS_API AWowGameMode : public AGameModeBase
@@ -36,8 +39,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	float TimeLimit = 480.f;
 
+	// The squads stand ready at their starts, are told where they are and what for, and the count.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	float Warmup = 5.f;
+	float Warmup = 10.f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	float Results = 10.f;
@@ -72,6 +76,8 @@ public:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void StartPlay() override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
@@ -128,9 +134,57 @@ public:
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
-	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
-	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
+	// Where a bot goes when it is not fighting: where its squad's leader sends it; false: its own patrol.
+	virtual bool BotGoal(const AController* Bot, FVector& Out) const;
+	// The squads stand still now (the count before a match, the result after it); `LookAt`: what they face.
+	bool StandsBy(const AController* Bot, FVector& LookAt) const;
+
+	// ---- Sides that fight as squads (Game/WowSquadPlay.cpp) ----
+	// Says something on side `Side`'s radio (-1: on every side's), to its players: a key and data.
+	void Radio(int32 Side, FName Key, int32 Place = -1, const FVector& At = FVector::ZeroVector, AController* By = nullptr, int32 GoodFor = -1);
+	// The middle of a side's starts, on the ground.
+	FVector HomeOf(int32 Side) const;
 protected:
+	// This mode's sides start, move, hold and come back as squads (Life mode, the story and the combat
+	// operation do not).
+	bool bSquadPlay = true;
+	// ?demo=1: bots fill both sides with nobody there to play, and who joins only watches (tests, pictures).
+	bool bDemo = false;
+	// What the briefing says is to be done, by key.
+	FName ModeKey = FName(TEXT("mode.tdm"));
+	FName OrderKey = FName(TEXT("brief.tdm"));
+
+	// Where each pair of `Side` is to go now. Here: the team match, from place to place and to the sound of guns.
+	virtual void PairGoals(int32 Side, int32 Pairs, std::vector<Wow::Squad::Goal>& Out);
+	// Where the fight is for `Side`: the fallen come back within reach of it.
+	virtual FVector FightAt(int32 Side) const;
+	// Seconds one who falls now waits.
+	virtual double WaitFor(const AController* Victim) const;
+	Wow::Squad::Goal GoalAt(const AWowStrongpoint& Place, int32 Number, bool bTake = true) const;
+	// The modes' own counting: who stands within `Radius` cm of `At`.
+	void Standing(const FVector& At, double Radius, int32 (&Count)[2], TArray<int32>& Who) const;
+
+	void TickSquads(float DeltaSeconds);
+	void BringBack(float DeltaSeconds);
+	// A place for one who starts or comes back; false: anywhere (the old way, a player start).
+	bool PlaceFor(AController* C, FTransform& Out);
+	void MakeStarts(int32 Side);
+	bool FindReturn(int32 Side, const TArray<FVector>& Beside, FVector& Out) const;
+	FTransform Stand(const FVector& Foot, const FVector& Facing) const;
+
+	Wow::Returns::Queue Fallen;
+	TMap<int32, TArray<FTransform>> Starts;
+	TMap<TWeakObjectPtr<AController>, FTransform> Given;
+	// Nobody hurts one who has just come back, nor he anybody, before this time.
+	TMap<TWeakObjectPtr<AController>, double> ReadyAt;
+	struct FHunt
+	{
+		int32 Place = -1;
+		double Since = 0.0;
+	};
+	TMap<int32, FHunt> Hunts;
+
+	void JoinMatch(AController* C, int32 Id);
 
 	AWowPlayerState* StateOf(AController* C) const;
 	void SyncState();
@@ -159,8 +213,9 @@ protected:
 	// This server process's tag (in the ids of what it records).
 	const FString& GetServerTag() const { return ServerTag; }
 
-private:
 	void BalanceBots();
+
+private:
 	void OnPhaseStarted(int32 Phase);
 	// Results: each player's match money and experience to the backend (once per match).
 	void RecordResults();

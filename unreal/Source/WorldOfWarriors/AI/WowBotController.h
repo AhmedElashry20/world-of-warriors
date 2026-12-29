@@ -60,6 +60,9 @@ private:
 	double HoldLeft = 0.0;
 	bool bReleasing = false;  // the frame that lets go, still facing the throw
 	static constexpr double ThrowTurnRate = 720.0;  // degrees per second
+	bool bThrowSmoke = false;
+	// The count before a match and the result after it: ready behind his cover, weapon low, going nowhere.
+	void StandBy(const FVector& Facing, float DeltaSeconds);
 	uint32 Seq = 0;
 	TWeakObjectPtr<AController> Attacker;
 	double AttackedAt = -1000.0;
