@@ -37,6 +37,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "World/WowLivingNpc.h"
+#include "World/WowPlane.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -1036,10 +1037,12 @@ namespace
 			{
 				const Wow::Drop::Phase P = S->DropPhase();
 				const UWowMovementComponent* Move = Cast<UWowMovementComponent>(S->GetCharacterMovement());
-				Args.Add(TEXT("key"), EKeys::SpaceBar.GetDisplayName());
+				Args.Add(TEXT("key"), EKeys::F.GetDisplayName());
 				if (P == Wow::Drop::Phase::Plane)
 				{
-					return FText::Format(Str(TEXT("range.plane_jump")), Args);
+					// (Only over the area, the green light on: before that the prompt says what to do.)
+					const AWowPlane* Plane = AWowPlane::In(S->GetWorld());
+					return Plane && Plane->Seconds() >= 0.0 ? FText::Format(Str(TEXT("range.plane_jump")), Args) : FText::GetEmpty();
 				}
 				if (P == Wow::Drop::Phase::FreeFall && Move && Move->HeightOverGround() <= Wow::Drop::ChuteEarliest)
 				{
@@ -1058,6 +1061,10 @@ namespace
 			}
 			if (G->ZoneRadius > 0.f)
 			{
+				if (G->bZoneHeld)
+				{
+					return Str(TEXT("op.zone_held"));
+				}
 				if (G->ZoneState == 0)
 				{
 					Args.Add(TEXT("s"), FText::AsNumber(FMath::CeilToInt(G->ZoneClock)));

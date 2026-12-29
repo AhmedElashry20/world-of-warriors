@@ -15,6 +15,7 @@
 #include "Rules/WowLife.h"
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowPlane.h"
 
 namespace
 {
@@ -139,6 +140,20 @@ void AWowBotController::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	// Aboard the plane: up the ramp to its seat, on its feet as the ramp opens, out at its own point.
+	if (AWowPlane* Plane = Me->DropPhase() == Wow::Drop::Phase::Plane ? AWowPlane::In(GetWorld()) : nullptr)
+	{
+		bool bLeap = false;
+		const FVector Way = Plane->BotWish(Me, bLeap);
+		Me->AddMovementInput(Way);
+		if (bLeap)
+		{
+			Cast<UWowMovementComponent>(Me->GetCharacterMovement())->RunOut();
+		}
+		const FRotator Look(0.0, Way.IsNearlyZero() ? Plane->GetActorRotation().Yaw + (Plane->Leg() == AWowPlane::ELeg::Fly ? 180.0 : 0.0) : Way.Rotation().Yaw, 0.0);
+		SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look, DeltaSeconds, 5.f));
+		return;
+	}
 	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
 	// What the bot might know about: every living enemy soldier (the senses decide what it does).
 	std::vector<Wow::Ai::Contact> Enemies;
@@ -248,7 +263,11 @@ void AWowBotController::Tick(float DeltaSeconds)
 			const double Spread = FMath::Min(GS->ZoneRadius * 0.6, 8000.0) / 100.0;
 			const Wow::Vec2 Spot = Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0);
 			const FVector To = WowConvert::GroundToUnreal(Spot, Me->GetActorLocation().Z) - Me->GetActorLocation();
-			Me->AddMovementInput(To.GetSafeNormal2D(), FMath::Clamp(static_cast<float>(To.Size2D() / 2000.0), 0.f, 1.f));
+			// (Pushed ahead the fall dives: each bot as far as is its way, so they come down apart.)
+			const float Most = Me->DropPhase() == Wow::Drop::Phase::FreeFall ? 0.3f + 0.14f * (FMath::Abs(Mine ? Mine->MatchId : 0) % 6) : 1.f;
+			Me->AddMovementInput(To.GetSafeNormal2D(), FMath::Clamp(static_cast<float>(To.Size2D() / 2000.0), 0.f, Most));
+			// It faces the way it goes, a little down.
+			SetControlRotation(FMath::RInterpTo(GetControlRotation(), FRotator(-15.0, To.Rotation().Yaw, 0.0), DeltaSeconds, 2.5f));
 		}
 		return;
 	}

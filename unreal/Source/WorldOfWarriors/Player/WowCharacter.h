@@ -16,6 +16,7 @@ class APlayerController;
 class UCameraComponent;
 class USkeletalMeshComponent;
 class UWowBalanceAsset;
+class UWowChute;
 class UWowLookComponent;
 class UWowVitalsComponent;
 class UWowWeaponComponent;
@@ -46,6 +47,7 @@ public:
 
 	USkeletalMeshComponent* GetArms() const { return Arms; }
 	UWowLookComponent* GetLook() const { return LookOf; }
+	UWowChute* GetChute() const { return Chute; }
 
 	// The night-vision goggles: worn now (as the server says), and the owner's request to put them
 	// down or up (the server refuses without them or when dead).
@@ -115,6 +117,10 @@ protected:
 	// What is seen of it: the body, the weapon, the arms (drawing only).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
 	UWowLookComponent* LookOf = nullptr;
+
+	// From the plane to the ground: the body in the air, its parachute, the view from behind it.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	UWowChute* Chute = nullptr;
 
 	// The first-person arms and weapon (the art sets the mesh: licensed arms, docs/ASSETS.md): on
 	// the camera, seen only by the owner, moved each frame by the view's feel (Wow::View::Hands).

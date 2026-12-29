@@ -25,6 +25,7 @@ enum class EWowSettled : uint8;  // Game/WowBackendSubsystem.h
 class AWowCaravan;
 class AWowCaravanRoute;
 class AWowCharacter;
+class AWowPlane;
 class AWowPlayerController;
 
 UCLASS()
@@ -39,19 +40,36 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	FBox2D FightArea = FBox2D(FVector2D(-18000.0, -18000.0), FVector2D(18000.0, 18000.0));
 
-	// Actors with this tag are where the loot lies at the start of a round.
+	// Actors with this tag are where the loot lies at the start of a round. A map with none has its
+	// places found as the round starts: by the houses' walls and out in the open, on walkable ground.
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	FName LootSpotTag = FName(TEXT("LootSpot"));
+
+	// How many square metres of the area there are to one of those places.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float LootSpread = 520.f;
 
 	// The long guns found in the houses (weapon rows; none: every long gun in the table).
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	TArray<FName> LootGuns;
 
-	// Start each round in the plane over the area (off: on the ground at the player starts).
+	// Start each round in the plane over the area (off: on the ground at the player starts). The
+	// warm-up is the boarding: it ends as soon as everyone is in the hold.
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	bool bDropFromPlane = true;
 
+	// How far outside the area the desert strip lies (cm), and how high over the area's ground (its
+	// low plateau stands clear of the dunes).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float StripFar = 260000.f;
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float StripHigh = 2400.f;
+
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
+	virtual void Tick(float DeltaSeconds) override;
+	// A bot with no long gun goes for the nearest; else to a place in the circle, moving on in it.
+	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
 
 protected:
 	virtual bool CanRespawn(AController* /*C*/) const override { return false; }
@@ -61,12 +79,22 @@ protected:
 
 private:
 	TUniquePtr<Wow::ShrinkingZone> Zone;
-	// Everyone aboard; `GroundZ`: the area's ground height (cm).
-	void StartPlane(double GroundZ);
-	// Bots jump at their own point; anyone still aboard at the far edge is put out.
+	// This round's plane, waiting on its strip (made the first time somebody is to board).
+	AWowPlane* PlaneOfRound();
+	// `C`'s new body behind the ramp (or, the plane gone already, in its seat).
+	void Board(AController* C);
+	// The ramp up and away; anyone still outside is in its seat.
+	void StartPlane();
+	// Anyone still aboard near the far edge runs out, and at it is put out.
 	void TickPlane();
-	// Each bot's share of the plane's path where it jumps.
-	TMap<TWeakObjectPtr<AWowCharacter>, double> BotJump;
+	void StripGuns(AWowCharacter* Soldier) const;
+	TArray<FVector> FindSpots(uint64 Seed) const;
+	TWeakObjectPtr<AWowPlane> Plane;
+	int32 PlaneRound = -1;
+	int32 InFile = 0;
+	double AboardFor = 0.0;
+	double AreaGround = 0.0;
+	static constexpr double BoardingTime = 24.0;
 };
 
 UCLASS()

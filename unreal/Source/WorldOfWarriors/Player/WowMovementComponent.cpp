@@ -12,6 +12,7 @@
 #include "Rules/WowLife.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
+#include "World/WowPlane.h"
 
 UWowMovementComponent::UWowMovementComponent()
 	: bWantsToSprint(false), bWantsToWalk(false), bWantsToProne(false), bWantsToAim(false)
@@ -290,6 +291,7 @@ void FSavedMove_Wow::PrepMoveFor(ACharacter* C)
 		Move->bWantsToProne = bSavedWantsToProne;
 		Move->bWantsToAim = bSavedWantsToAim;
 		Move->ReplayPitch = static_cast<float>(SavedControlRotation.Pitch);
+		Move->ReplayYaw = static_cast<float>(SavedControlRotation.Yaw);
 		Move->AirTime = SavedAirTime;
 	}
 }
@@ -303,32 +305,124 @@ FSavedMovePtr FNetworkPredictionData_Client_Wow::AllocateNewMove()
 
 Wow::Drop::Phase UWowMovementComponent::DropPhase() const
 {
-	if (MovementMode != MOVE_Custom || CustomMovementMode < 1 || CustomMovementMode > 3)
+	if (MovementMode != MOVE_Custom || CustomMovementMode < 1 || CustomMovementMode > RunningOut)
 	{
 		return Wow::Drop::Phase::Ground;
 	}
-	return static_cast<Wow::Drop::Phase>(CustomMovementMode);
+	return CustomMovementMode == RunningOut ? Wow::Drop::Phase::Plane : static_cast<Wow::Drop::Phase>(CustomMovementMode);
 }
 
-void UWowMovementComponent::StartDrop(const FVector& At, const FVector& PlaneVelocity)
+AWowPlane* UWowMovementComponent::PlaneUnder() const
 {
-	if (!CharacterOwner || !CharacterOwner->HasAuthority())
+	if (DropPhase() != Wow::Drop::Phase::Plane)
+	{
+		return nullptr;
+	}
+	const UPrimitiveComponent* Under = CharacterOwner ? Cast<UPrimitiveComponent>(CharacterOwner->GetMovementBaseObject()) : nullptr;
+	AWowPlane* Plane = Under ? Cast<AWowPlane>(Under->GetOwner()) : nullptr;
+	return Plane ? Plane : AWowPlane::In(GetWorld());
+}
+
+void UWowMovementComponent::OnMovementModeChanged(EMovementMode PreviousMovementMode, uint8 PreviousCustomMode)
+{
+	Super::OnMovementModeChanged(PreviousMovementMode, PreviousCustomMode);
+	const Wow::Drop::Phase Now = DropPhase();
+	if (UCapsuleComponent* Capsule = CharacterOwner ? CharacterOwner->GetCapsuleComponent() : nullptr)
+	{
+		// From the hold to the ground nobody is in anybody's way (a hold full of men; those put out
+		// together would come down in a stack, the canopy of one opening over the next one's head).
+		const ECollisionResponse Was = GetDefault<AWowCharacter>()->GetCapsuleComponent()->GetCollisionResponseToChannel(ECC_Pawn);
+		Capsule->SetCollisionResponseToChannel(ECC_Pawn, Now == Wow::Drop::Phase::Ground ? Was : ECR_Ignore);
+	}
+	bFastAttachedMove = Now == Wow::Drop::Phase::Plane;
+	if (Now == Wow::Drop::Phase::Plane)
+	{
+		// (Any mode but walking takes the base away: given back here, on every machine.)
+		HoldOn(AWowPlane::In(GetWorld()));
+	}
+}
+
+void UWowMovementComponent::HoldOn(AWowPlane* Plane)
+{
+	UPrimitiveComponent* Floor = Plane ? Cast<UPrimitiveComponent>(Plane->GetRootComponent()) : nullptr;
+	if (Floor && CharacterOwner && CharacterOwner->GetMovementBaseObject() != Floor)
+	{
+		SetBase(Floor);
+		SaveBaseLocation();
+	}
+}
+
+void UWowMovementComponent::StartDrop(AWowPlane* Plane, const Wow::Vec3& Local)
+{
+	if (!Plane || !CharacterOwner || !CharacterOwner->HasAuthority())
 	{
 		return;
 	}
-	CharacterOwner->TeleportTo(At, CharacterOwner->GetActorRotation(), false, true);
-	Velocity = PlaneVelocity;
+	const FVector Up(0.0, 0.0, CharacterOwner->GetSimpleCollisionHalfHeight());
+	Velocity = FVector::ZeroVector;
 	SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::Plane));
+	CharacterOwner->TeleportTo(Plane->FromHold(Local) + Up, CharacterOwner->GetActorRotation(), false, true);
+	HoldOn(Plane);
 }
 
-void UWowMovementComponent::LeavePlane(const FVector& PlaneVelocity)
+void UWowMovementComponent::RunOut()
+{
+	if (CharacterOwner && CharacterOwner->HasAuthority() && DropPhase() == Wow::Drop::Phase::Plane && !IsRunningOut())
+	{
+		SetMovementMode(MOVE_Custom, RunningOut);
+	}
+}
+
+void UWowMovementComponent::LeavePlane()
 {
 	if (!CharacterOwner || !CharacterOwner->HasAuthority() || DropPhase() != Wow::Drop::Phase::Plane)
 	{
 		return;
 	}
-	Velocity = WowConvert::DirToUnreal(Wow::Drop::LeaveVelocity(WowConvert::DirToRules(PlaneVelocity / 100.0))) * 100.0;
+	const AWowPlane* Plane = PlaneUnder();
+	const FVector Going = Plane ? Plane->GoingAt() : FVector::ZeroVector;
+	Velocity = WowConvert::DirToUnreal(Wow::Drop::LeaveVelocity(WowConvert::DirToRules(Going / 100.0))) * 100.0;
 	SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::FreeFall));
+}
+
+void UWowMovementComponent::StepAboard(float DeltaTime)
+{
+	AWowPlane* Plane = PlaneUnder();
+	if (!Plane)
+	{
+		return;
+	}
+	// (A teleport leaves a body without its base; the plane would fly off from under it.)
+	HoldOn(Plane);
+	const FVector Up(0.0, 0.0, CharacterOwner->GetSimpleCollisionHalfHeight());
+	const Wow::Vec3 At = Plane->ToHold(UpdatedComponent->GetComponentLocation() - Up);
+	const FRotator Heading(0.0, Plane->GetActorRotation().Yaw, 0.0);
+	const float MaxA = GetMaxAcceleration();
+	const FVector Stick = MaxA > 0.f ? Heading.UnrotateVector(Acceleration / MaxA) : FVector::ZeroVector;
+	const Wow::Drop::Hold::State Now = Plane->Hold();
+	if (bDropJump && Now.bOut && !IsRunningOut())
+	{
+		SetMovementMode(MOVE_Custom, RunningOut);
+	}
+	else if (bDropJump && Now.bApron && CharacterOwner->HasAuthority() && At.Z > Wow::Drop::Hold::Hinge)
+	{
+		// Straight to its seat (the walk aboard skipped); the server says so, the owner is told.
+		MoveUpdatedComponent(Plane->FromHold(Wow::Drop::Hold::Seat(Plane->SeatOf(Cast<AWowCharacter>(CharacterOwner)))) + Up - UpdatedComponent->GetComponentLocation(),
+			UpdatedComponent->GetComponentQuat(), false);
+		Velocity = FVector::ZeroVector;
+		return;
+	}
+	const Wow::Drop::Hold::Walked W = Wow::Drop::Hold::Step(At, WowConvert::DirToRules(Heading.UnrotateVector(Velocity) / 100.0), WowConvert::DirToRules(Stick),
+		bWantsToSprint != 0, IsRunningOut(), Now, DeltaTime);
+	MoveUpdatedComponent(Plane->FromHold(W.At) + Up - UpdatedComponent->GetComponentLocation(), UpdatedComponent->GetComponentQuat(), false);
+	Velocity = Heading.RotateVector(WowConvert::DirToUnreal(W.Velocity)) * 100.0;
+	if (W.bOut)
+	{
+		// Off the end of the ramp: the plane's own way, a little of it, and the leap.
+		const FVector Going = Plane->GoingAt();
+		Velocity = WowConvert::DirToUnreal(Wow::Drop::LeaveVelocity(WowConvert::DirToRules(Going / 100.0))) * 100.0;
+		SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::FreeFall));
+	}
 }
 
 double UWowMovementComponent::HeightOverGround() const
@@ -446,29 +540,33 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 		StartNewPhysics(DeltaTime, Iterations);
 		return;
 	}
-	// What the owner asks for: the stick (the acceleration, as AddMovementInput set it), the look's
-	// pitch and Jump, all as this move had them (saved and replayed like the rest of the move).
+	// Another machine's soldier: on as it was last told to go (its stick is not known here).
+	if (CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		MoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), Now != Wow::Drop::Phase::Plane);
+		return;
+	}
+	if (Now == Wow::Drop::Phase::Plane)
+	{
+		StepAboard(DeltaTime);
+		return;
+	}
+	// What the owner asks for: the stick (the acceleration, as AddMovementInput set it), the look
+	// and Jump, all as this move had them (saved and replayed like the rest of the move).
 	const float MaxA = GetMaxAcceleration();
 	const FVector Stick = MaxA > 0.f ? Acceleration / MaxA : FVector::ZeroVector;
-	const double PitchDeg = CharacterOwner->bClientUpdating ? ReplayPitch : CharacterOwner->GetControlRotation().Pitch;
-	const double Pitch = WowConvert::PitchToRules(PitchDeg);
-	// Aboard, the body's own velocity is the plane's (StartDrop set it; the server's corrections
-	// carry it), not the game state's copy, which may not have arrived yet.
-	const Wow::Vec3 Mine = WowConvert::DirToRules(Velocity / 100.0);
-	const Wow::Drop::StepResult R = Wow::Drop::Step(Now, Mine, WowConvert::DirToRules(Stick), Pitch, bDropJump,
-		Now == Wow::Drop::Phase::Plane ? 1e9 : HeightOverGround(), -GetGravityZ() / 100.0, DeltaTime, Mine);
+	const FRotator View = CharacterOwner->GetControlRotation();
+	const double Pitch = WowConvert::PitchToRules(CharacterOwner->bClientUpdating ? ReplayPitch : View.Pitch);
+	const FRotator Facing(0.0, CharacterOwner->bClientUpdating ? ReplayYaw : View.Yaw, 0.0);
+	const double Ahead = FVector::DotProduct(Stick, Facing.Vector());
+	const Wow::Drop::StepResult R = Wow::Drop::Step(Now, WowConvert::DirToRules(Velocity / 100.0), WowConvert::DirToRules(Stick), Pitch, bDropJump,
+		HeightOverGround(), -GetGravityZ() / 100.0, DeltaTime, {}, Ahead);
 	Velocity = WowConvert::DirToUnreal(R.Velocity) * 100.0;
 	if (R.Next != Now)
 	{
 		SetMovementMode(MOVE_Custom, static_cast<uint8>(R.Next));
 	}
 	const FVector Delta = Velocity * DeltaTime;
-	if (Now == Wow::Drop::Phase::Plane && R.Next == Wow::Drop::Phase::Plane)
-	{
-		// Aboard: carried with the plane, through nothing.
-		MoveUpdatedComponent(Delta, UpdatedComponent->GetComponentQuat(), false);
-		return;
-	}
 	FHitResult Hit(1.f);
 	SafeMoveUpdatedComponent(Delta, UpdatedComponent->GetComponentQuat(), true, Hit);
 	if (Hit.IsValidBlockingHit())

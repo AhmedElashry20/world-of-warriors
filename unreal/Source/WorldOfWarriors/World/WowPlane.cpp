@@ -1,0 +1,685 @@
+#include "World/WowPlane.h"
+
+#include "Audio/WowSoundSet.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/WowConvert.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/WowGameState.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
+#include "Player/WowCharacter.h"
+#include "Player/WowMovementComponent.h"
+#include "World/WowOpSet.h"
+
+using namespace Wow::Drop;
+
+namespace
+{
+	// The engines (the plane's space, cm: forward, right, up), as Tools/make_plane.py builds them, and
+	// the wing's half span that flexes.
+	const FVector Hubs[4] = {FVector(465.0, -495.0, 345.0), FVector(465.0, 495.0, 345.0), FVector(435.0, -1000.0, 372.0), FVector(435.0, 1000.0, 372.0)};
+	constexpr double HalfSpan = 2020.0;
+	constexpr double RootHalf = 215.0;
+	// The jump lights and the hold's lamps (cm).
+	const FVector JumpLampAt(-520.0, 0.0, 225.0);
+	constexpr float HoldGlow = 1.3f;      // candela
+	constexpr double SoundSpeed = 340.0;  // m/s
+
+	double Lift(double Y, double Tip)
+	{
+		const double K = FMath::Max(0.0, (FMath::Abs(Y) - RootHalf) / (HalfSpan - RootHalf));
+		return Tip * K * K;
+	}
+
+	float Soft(double A, double B, double X)
+	{
+		return static_cast<float>(FMath::SmoothStep(A, B, X));
+	}
+}
+
+AWowPlane::AWowPlane()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	// (Its place comes from the times, not from replicated movement.)
+	SetReplicateMovement(false);
+	// (What the riders stand on, to the engine: it takes only a thing with a body for a floor, so this one
+	// has one, which nothing ever meets.)
+	Base = CreateDefaultSubobject<UBoxComponent>(TEXT("Base"));
+	Base->SetMobility(EComponentMobility::Movable);
+	Base->SetBoxExtent(FVector(10.0));
+	Base->SetCollisionObjectType(ECC_WorldDynamic);
+	Base->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Base->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Base->SetGenerateOverlapEvents(false);
+	Base->SetCanEverAffectNavigation(false);
+	RootComponent = Base;
+}
+
+void AWowPlane::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AWowPlane, Sortie);
+}
+
+AWowPlane* AWowPlane::In(const UWorld* World)
+{
+	if (World)
+	{
+		for (TActorIterator<AWowPlane> It(const_cast<UWorld*>(World)); It; ++It)
+		{
+			if (!It->IsActorBeingDestroyed())
+			{
+				return *It;
+			}
+		}
+	}
+	return nullptr;
+}
+
+// ---- Where it is ---------------------------------------------------------------------------
+
+void AWowPlane::Prepare(const Flight& F, const FVector& StripAt, float StripYaw)
+{
+	Sortie = FWowSortie();
+	Sortie.From = WowConvert::ToUnreal(F.From);
+	Sortie.Velocity = WowConvert::DirToUnreal(F.Velocity) * 100.0;
+	Sortie.Duration = static_cast<float>(F.Duration);
+	Sortie.Turn = static_cast<float>(F.Turn);
+	Sortie.Strip = StripAt;
+	Sortie.StripYaw = StripYaw;
+	StepClock(0.f);
+	Sortie.BoardAt = Clock;
+	Seats.Empty();
+	NextSeat = 0;
+	SetActorTransform(PlaceNow());
+}
+
+double AWowPlane::Roll()
+{
+	Sortie.RollAt = Clock;
+	return Clock + RollTime + Approach;
+}
+
+void AWowPlane::OnRep_Sortie()
+{
+	StepClock(0.f);
+	SetActorTransform(PlaceNow());
+}
+
+void AWowPlane::StepClock(float DeltaSeconds)
+{
+	const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr;
+	const double Told = GS ? GS->GetServerWorldTimeSeconds() : (GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+	Clock += DeltaSeconds;
+	if (HasAuthority() || !bClock || FMath::Abs(Told - Clock) > 0.4)
+	{
+		Clock = Told;
+		bClock = true;
+		return;
+	}
+	Clock += (Told - Clock) * FMath::Min(1.0, 1.5 * DeltaSeconds);
+}
+
+Flight AWowPlane::FlightOf() const
+{
+	Flight F;
+	F.From = WowConvert::ToRules(Sortie.From);
+	F.Velocity = WowConvert::DirToRules(Sortie.Velocity / 100.0);
+	F.Duration = Sortie.Duration;
+	F.Turn = Sortie.Turn;
+	return F;
+}
+
+double AWowPlane::Seconds() const
+{
+	return Sortie.RollAt > 0.0 ? Clock - Sortie.RollAt - RollTime - Approach : -1e6;
+}
+
+double AWowPlane::Share() const
+{
+	return Sortie.Duration > 0.f && Sortie.RollAt > 0.0 ? Seconds() / Sortie.Duration : -1.0;
+}
+
+AWowPlane::ELeg AWowPlane::Leg() const
+{
+	if (Sortie.RollAt <= 0.0)
+	{
+		return ELeg::Board;
+	}
+	const double S = Seconds();
+	return S < -Approach ? ELeg::Roll : (S < Sortie.Duration + FlyOff ? ELeg::Fly : ELeg::Gone);
+}
+
+Hold::State AWowPlane::Hold() const
+{
+	Hold::State S;
+	if (Sortie.RollAt <= 0.0)
+	{
+		S.Ramp = Hold::RampDown;
+		S.bApron = true;
+		return S;
+	}
+	const double T = Seconds();
+	if (T < -Approach)
+	{
+		// Up it comes as they roll.
+		S.Ramp = FMath::Lerp(Hold::RampDown, Hold::RampShut, static_cast<double>(Soft(0.0, 2.6, Clock - Sortie.RollAt)));
+		return S;
+	}
+	const double Open = DoorAt(T, Sortie.Duration);
+	S.Ramp = FMath::Lerp(Hold::RampShut, 0.0, Open);
+	S.bOut = T >= 0.0 && T <= Sortie.Duration + 0.5;
+	return S;
+}
+
+FTransform AWowPlane::PlaceNow() const
+{
+	if (Sortie.RollAt <= 0.0 || Seconds() < -Approach)
+	{
+		const double T = Sortie.RollAt > 0.0 ? Clock - Sortie.RollAt : 0.0;
+		const FRotator Way(0.0, Sortie.StripYaw, 0.0);
+		// (On its wheels it rocks a little with the engines, more as it gathers speed.)
+		const double Rock = T > 0.0 ? FMath::Min(T / 3.0, 1.0) * 0.12 : 0.03;
+		const FRotator Turned(FMath::RadiansToDegrees(RollPitch(T)) + Rock * FMath::Sin(Clock * 6.1), Sortie.StripYaw, Rock * FMath::Sin(Clock * 4.3 + 1.0));
+		return FTransform(Turned, Sortie.Strip + Way.Vector() * (RollMetres(T) * 100.0) + FVector(0.0, 0.0, RollClimb(T) * 100.0 + (T > 0.0 ? FMath::Sin(Clock * 17.0) * 0.8 : 0.0)));
+	}
+	const PlanePose P = FlightOf().PoseAt(Seconds());
+	return FTransform(FRotator(FMath::RadiansToDegrees(P.Pitch), WowConvert::YawToUnreal(P.Yaw), FMath::RadiansToDegrees(P.Roll)), WowConvert::ToUnreal(P.At));
+}
+
+FVector AWowPlane::GoingAt() const
+{
+	if (Leg() == ELeg::Fly)
+	{
+		return WowConvert::DirToUnreal(FlightOf().PoseAt(Seconds()).Velocity) * 100.0;
+	}
+	return FVector::ZeroVector;
+}
+
+Wow::Vec3 AWowPlane::ToHold(const FVector& World) const
+{
+	return WowConvert::ToRules(GetActorTransform().InverseTransformPositionNoScale(World));
+}
+
+FVector AWowPlane::FromHold(const Wow::Vec3& Local) const
+{
+	return GetActorTransform().TransformPositionNoScale(WowConvert::ToUnreal(Local));
+}
+
+// ---- Who is aboard -------------------------------------------------------------------------
+
+int32 AWowPlane::SeatOf(const AWowCharacter* Who)
+{
+	if (const int32* Has = Seats.Find(Who))
+	{
+		return *Has;
+	}
+	// From the ramp forward, so the hold fills where the light is, both sides alike.
+	const int32 Row = NextSeat / 2;
+	const int32 Side = NextSeat % 2;
+	const int32 From = FMath::Max(0, Hold::SeatsASide - 3 - Row);
+	++NextSeat;
+	return Seats.Add(Who, From * 2 + Side);
+}
+
+bool AWowPlane::AllAboard() const
+{
+	bool bAny = false;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsAlive() || !It->GetController())
+		{
+			continue;
+		}
+		bAny = true;
+		if (It->DropPhase() == Phase::Plane && ToHold(It->GetActorLocation()).Z > Hold::Hinge - 0.4)
+		{
+			return false;
+		}
+	}
+	return bAny;
+}
+
+double AWowPlane::JumpShareOf(int32 Seat) const
+{
+	return BotJumpShare(static_cast<uint64>(Seat) * 977u + static_cast<uint64>(FMath::Abs(Sortie.From.X)));
+}
+
+FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap)
+{
+	bLeap = false;
+	const float Half = Bot->GetSimpleCollisionHalfHeight();
+	const Wow::Vec3 At = ToHold(Bot->GetActorLocation() - FVector(0.0, 0.0, Half));
+	const int32 Mine = SeatOf(Bot);
+	const Wow::Vec3 Seat = Hold::Seat(Mine);
+	const double T = Seconds();
+	Wow::Vec3 To = Seat;
+	double Fast = 1.0;
+	if (Leg() == ELeg::Board && Clock - Sortie.BoardAt < 1.2 + 0.4 * (Hold::SeatsASide - 3 - Mine / 2))
+	{
+		return FVector::ZeroVector;  // (its turn in the file)
+	}
+	if (T > -DoorLead + 0.6 + 0.07 * (Mine % 9))
+	{
+		// On their feet as the ramp goes down: in file by who leaves first, two abreast.
+		int32 Ahead = 0;
+		for (const TPair<TWeakObjectPtr<const AWowCharacter>, int32>& Other : Seats)
+		{
+			const AWowCharacter* O = Other.Key.Get();
+			if (O && O != Bot && O->DropPhase() == Phase::Plane && !O->IsPlayerControlled() && JumpShareOf(Other.Value) < JumpShareOf(Mine))
+			{
+				++Ahead;
+			}
+		}
+		To = {Mine % 2 == 0 ? -0.38 : 0.38, 0.0, Hold::Hinge - 0.7 - 0.55 * Ahead};
+		if (Share() >= JumpShareOf(Mine))
+		{
+			bLeap = true;
+			return FVector::ZeroVector;
+		}
+	}
+	else if (At.Z > Hold::Hinge - 0.2)
+	{
+		// Round to the ramp's middle, and up it.
+		const double Foot = Hold::Hinge + Hold::RampLong;
+		To = {Mine % 2 == 0 ? -0.45 : 0.45, 0.0, At.Z > Foot + 0.4 && std::fabs(At.X) > 0.9 ? Foot + 0.3 : Hold::Hinge - 1.0};
+	}
+	else if (std::fabs(At.Z - Seat.Z) > 0.22)
+	{
+		To = {Mine % 2 == 0 ? -0.4 : 0.4, 0.0, Seat.Z};
+	}
+	else
+	{
+		Fast = 0.6;
+	}
+	const FVector Way(-(To.Z - At.Z), To.X - At.X, 0.0);
+	const double Far = Way.Size();
+	if (Far < 0.06)
+	{
+		return FVector::ZeroVector;
+	}
+	const FRotator Facing(0.0, GetActorRotation().Yaw, 0.0);
+	return Facing.RotateVector(Way / Far) * (Fast * FMath::Clamp(Far / 0.35, 0.15, 1.0));
+}
+
+// ---- Each frame ----------------------------------------------------------------------------
+
+void AWowPlane::BeginPlay()
+{
+	Super::BeginPlay();
+	StepClock(0.f);
+}
+
+void AWowPlane::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Fade > 0.f)
+	{
+		Fade = 0.f;
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr; PC && PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->SetManualCameraFade(0.f, FLinearColor::Black, false);
+		}
+	}
+	Super::EndPlay(Reason);
+}
+
+void AWowPlane::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	StepClock(DeltaSeconds);
+	if (Sortie.BoardAt <= 0.0 && Sortie.Duration <= 0.f)
+	{
+		return;
+	}
+	SetActorTransform(PlaceNow());
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (!bBuilt)
+	{
+		Build();
+	}
+	Look(DeltaSeconds);
+	Listen(DeltaSeconds);
+	StepFade(DeltaSeconds);
+}
+
+// ---- What is seen --------------------------------------------------------------------------
+
+UStaticMeshComponent* AWowPlane::Part(const TCHAR* Mesh, USceneComponent* On, const FVector& At)
+{
+	UStaticMesh* M = Set ? Set->Mesh(Mesh) : nullptr;
+	if (!M)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(M);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCanEverAffectNavigation(false);
+	C->SetupAttachment(On);
+	C->SetRelativeLocation(At);
+	C->RegisterComponent();
+	return C;
+}
+
+void AWowPlane::Build()
+{
+	bBuilt = true;
+	Set = UWowOpSet::Get();
+	if (!Set)
+	{
+		return;
+	}
+	UStaticMeshComponent* Hull = Part(TEXT("hull"), Base);
+	UStaticMeshComponent* Room = Part(TEXT("hold"), Base);
+	Ramp = Part(TEXT("ramp"), Base, FVector(-Hold::Hinge * 100.0, 0.0, 0.0));
+	// (Hung at its far end, under the tail.)
+	Door = Part(TEXT("door"), Base, FVector(-1150.0, 0.0, 262.0));
+	Gear = Part(TEXT("gear"), Base);
+	for (const FVector& Hub : Hubs)
+	{
+		if (UStaticMeshComponent* P = Part(TEXT("prop"), Base, Hub))
+		{
+			Props.Add(P);
+		}
+		if (UStaticMeshComponent* D = Part(TEXT("disc"), Base, Hub))
+		{
+			D->SetCastShadow(false);
+			Discs.Add(D);
+		}
+		if (UStaticMeshComponent* H = Part(TEXT("heat"), Base, Hub + FVector(-330.0, 0.0, -40.0)))
+		{
+			H->SetCastShadow(false);
+			Heat.Add(H);
+		}
+	}
+	for (const TCHAR* Name : {TEXT("flap_l"), TEXT("flap_r")})
+	{
+		if (UStaticMeshComponent* F = Part(Name, Base, FVector(-175.0, 0.0, 330.0)))
+		{
+			Flaps.Add(F);
+		}
+	}
+	Strip = Part(TEXT("strip"), Base);
+	if (Strip)
+	{
+		Strip->SetUsingAbsoluteLocation(true);
+		Strip->SetUsingAbsoluteRotation(true);
+		Strip->SetWorldLocationAndRotation(Sortie.Strip - FVector(0.0, 0.0, Hold::Sill * 100.0), FRotator(0.0, Sortie.StripYaw, 0.0));
+	}
+	// The skin that flexes and the lamps that blink have materials of their own.
+	const auto Own = [](UStaticMeshComponent* C, const TCHAR* Slot) -> UMaterialInstanceDynamic*
+	{
+		const int32 I = C ? C->GetMaterialIndex(FName(Slot)) : INDEX_NONE;
+		return I != INDEX_NONE ? C->CreateDynamicMaterialInstance(I) : nullptr;
+	};
+	for (UStaticMeshComponent* C : TArray<UStaticMeshComponent*>{Hull, Flaps.IsValidIndex(0) ? Flaps[0] : nullptr, Flaps.IsValidIndex(1) ? Flaps[1] : nullptr})
+	{
+		for (const TCHAR* Slot : {TEXT("paint"), TEXT("metal"), TEXT("dark"), TEXT("nav_red"), TEXT("nav_green"), TEXT("strobe")})
+		{
+			if (UMaterialInstanceDynamic* M = Own(C, Slot))
+			{
+				Skins.Add(M);
+				if (FCString::Strcmp(Slot, TEXT("strobe")) == 0)
+				{
+					Strobes = M;
+				}
+			}
+		}
+	}
+	RedLamp = Own(Room, TEXT("lamp_red"));
+	GreenLamp = Own(Room, TEXT("lamp_green"));
+	const auto Bulb = [this](const FVector& At, const FLinearColor& Colour, float Candela, float Reach)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetupAttachment(Base);
+		L->SetRelativeLocation(At);
+		L->IntensityUnits = ELightUnits::Candelas;
+		L->SetIntensity(Candela);
+		L->SetLightColor(Colour);
+		L->SetAttenuationRadius(Reach);
+		L->SetSourceRadius(6.f);
+		L->SetCastShadows(false);
+		L->RegisterComponent();
+		return L;
+	};
+	// Dim tungsten along the roof, and the jump lamp over the ramp.
+	for (const double X : {480.0, 130.0, -220.0})
+	{
+		HoldLights.Add(Bulb(FVector(X, 0.0, 218.0), FLinearColor(1.f, 0.72f, 0.46f), HoldGlow, 520.f));
+	}
+	JumpLight = Bulb(JumpLampAt - FVector(-20.0, 0.0, 10.0), FLinearColor(1.f, 0.06f, 0.03f), 0.f, 700.f);
+	Beacon = Bulb(FVector(-1230.0, 0.0, 1010.0), FLinearColor(1.f, 0.05f, 0.03f), 0.f, 900.f);
+
+	// Thin cloud along its way, at places of its own: the plane and whoever falls go through it.
+	if (UStaticMesh* Puff = Set->Mesh(TEXT("cloud")))
+	{
+		Clouds = NewObject<UInstancedStaticMeshComponent>(this);
+		Clouds->SetMobility(EComponentMobility::Movable);
+		Clouds->SetStaticMesh(Puff);
+		Clouds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Clouds->SetCanEverAffectNavigation(false);
+		Clouds->SetCastShadow(false);
+		Clouds->SetupAttachment(Base);
+		Clouds->SetUsingAbsoluteLocation(true);
+		Clouds->SetUsingAbsoluteRotation(true);
+		Clouds->RegisterComponent();
+		Clouds->SetWorldTransform(FTransform::Identity);
+		Wow::Math::Random R(Wow::Math::Mix(static_cast<uint64>(FMath::Abs(Sortie.From.X) + FMath::Abs(Sortie.From.Y))));
+		const FVector Along = Sortie.Velocity.GetSafeNormal2D();
+		const FVector Across(-Along.Y, Along.X, 0.0);
+		const double Long = Sortie.Velocity.Size() * Sortie.Duration;
+		for (int32 I = 0; I < 46; ++I)
+		{
+			const double Side = R.Range(-26000.0, 26000.0);
+			const double High = R.Range(-15000.0, 7000.0);
+			const FVector At = Sortie.From + Along * R.Range(-60000.0, Long + 45000.0) + Across * Side + FVector(0.0, 0.0, High);
+			const double Wide = R.Range(22.0, 60.0);
+			Clouds->AddInstance(FTransform(FRotator(0.0, R.Range(0.0, 360.0), 0.0), At, FVector(Wide, Wide * R.Range(0.5, 0.9), Wide * R.Range(0.16, 0.3))), true);
+		}
+	}
+	// Heard everywhere: near, the four engines; far off, a drone under the wind.
+	const UWowSoundSet* Sounds = GetDefault<UWowAudioSettings>()->SoundSet.LoadSynchronous();
+	const auto Voice = [this, Sounds](const TCHAR* Name, const FVector& At, float Near, float Far)
+	{
+		UAudioComponent* A = nullptr;
+		if (USoundBase* Sound = Sounds ? Sounds->Find(FName(Name)) : nullptr)
+		{
+			A = NewObject<UAudioComponent>(this);
+			A->bAutoActivate = false;
+			A->SetupAttachment(Base);
+			A->SetRelativeLocation(At);
+			A->SetSound(Sound);
+			A->bAllowSpatialization = true;
+			A->bOverrideAttenuation = true;
+			A->AttenuationOverrides.bAttenuate = true;
+			A->AttenuationOverrides.bSpatialize = true;
+			A->AttenuationOverrides.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
+			A->AttenuationOverrides.dBAttenuationAtMax = -46.f;
+			A->AttenuationOverrides.AttenuationShapeExtents = FVector(Near);
+			A->AttenuationOverrides.FalloffDistance = Far;
+			A->RegisterComponent();
+			A->Play();
+		}
+		return A;
+	};
+	Drone = Voice(TEXT("plane_drone"), FVector(300.0, 0.0, 300.0), 1600.f, 160000.f);
+	Rush = Voice(TEXT("sky_wind"), FVector(-Hold::Hinge * 100.0 - 200.0, 0.0, 120.0), 150.f, 1800.f);
+}
+
+void AWowPlane::Look(float DeltaSeconds)
+{
+	const ELeg Now = Leg();
+	const double S = Seconds();
+	SetActorHiddenInGame(Now == ELeg::Gone);
+	const bool bGround = Now == ELeg::Board || Now == ELeg::Roll;
+	if (Strip)
+	{
+		Strip->SetVisibility(bGround);
+	}
+	if (Gear)
+	{
+		Gear->SetVisibility(bGround);
+	}
+	const Hold::State H = Hold();
+	if (Ramp)
+	{
+		Ramp->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(H.Ramp), 0.0, 0.0));
+	}
+	// The upper door swings up under the tail as the ramp comes down.
+	const double Open = FMath::Clamp((Hold::RampShut - H.Ramp) / Hold::RampShut, 0.0, 1.0);
+	if (Door)
+	{
+		Door->SetRelativeRotation(FRotator(FMath::Lerp(-20.0, 3.0, FMath::Min(Open * 1.15, 1.0)), 0.0, 0.0));
+	}
+	// The engines: idling on the apron, wound up for the roll, steady in the air.
+	const double Rolling = Sortie.RollAt > 0.0 ? Clock - Sortie.RollAt : 0.0;
+	const float Want = Now == ELeg::Board ? 5.5f : (Now == ELeg::Roll ? FMath::Lerp(5.5f, 17.f, Soft(0.0, 2.2, Rolling)) : 15.5f);
+	PropRate = PropRate <= 0.f ? Want : FMath::FInterpTo(PropRate, Want, DeltaSeconds, 2.f);
+	Spin = FMath::Fmod(Spin + PropRate * 360.f * DeltaSeconds, 360.f);
+	const float Blur = Soft(4.0, 9.0, PropRate);
+	// The wings: down a little on the ground, bent up by the air, shivering in it.
+	const double Load = bGround ? FMath::Lerp(-14.0, 26.0, static_cast<double>(Soft(3.0, RollTime - 1.0, Rolling))) : 44.0 + 9.0 * FMath::Sin(S * 2.2) + 5.0 * FMath::Sin(S * 5.7 + 1.0) + 130.0 * FMath::Square(FMath::DegreesToRadians(GetActorRotation().Roll));
+	Flex = static_cast<float>(Load);
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const FVector At = Hubs[I] + FVector(0.0, 0.0, Lift(Hubs[I].Y, Flex));
+		// (The blades are seen going round below about nine turns a second; over that, their blur.)
+		const float Turn = Spin + 23.f * I;
+		if (Props.IsValidIndex(I))
+		{
+			Props[I]->SetRelativeLocationAndRotation(At, FRotator(0.0, 0.0, Turn));
+			Props[I]->SetVisibility(PropRate < 9.5f);
+		}
+		if (Discs.IsValidIndex(I))
+		{
+			Discs[I]->SetRelativeLocationAndRotation(At, FRotator(0.0, 0.0, Turn * 0.11f));
+			Discs[I]->SetVisibility(Blur > 0.01f);
+		}
+		if (Heat.IsValidIndex(I))
+		{
+			Heat[I]->SetRelativeLocation(At + FVector(-330.0, 0.0, -40.0));
+		}
+	}
+	for (UMaterialInstanceDynamic* M : Skins)
+	{
+		M->SetScalarParameterValue(TEXT("Flex"), Flex);
+	}
+	// Flaps down for the roll and coming slow onto the line, in a little over the area.
+	const double Down = bGround ? 22.0 : FMath::Lerp(22.0, 9.0, static_cast<double>(Soft(-Approach + 3.0, -Approach + 9.0, S)));
+	for (UStaticMeshComponent* F : Flaps)
+	{
+		F->SetRelativeRotation(FRotator(Down, 0.0, 0.0));
+	}
+	// The lamps: a double white flash, the red beacon turning, the jump lights.
+	const double Beat = FMath::Fmod(Clock, 1.25);
+	if (Strobes)
+	{
+		Strobes->SetScalarParameterValue(TEXT("On"), (Beat < 0.05 || (Beat > 0.14 && Beat < 0.19)) ? 1.f : 0.f);
+	}
+	if (Beacon)
+	{
+		Beacon->SetIntensity(static_cast<float>(60.0 * FMath::Pow(FMath::Max(0.0, FMath::Sin(Clock * 5.0)), 6.0)));
+	}
+	const bool bRed = Now == ELeg::Fly && S > -DoorLead - 2.0 && S < 0.0;
+	const bool bGreen = Now == ELeg::Fly && S >= 0.0 && S <= Sortie.Duration;
+	if (RedLamp)
+	{
+		RedLamp->SetScalarParameterValue(TEXT("On"), bRed ? 1.f : 0.f);
+	}
+	if (GreenLamp)
+	{
+		GreenLamp->SetScalarParameterValue(TEXT("On"), bGreen ? 1.f : 0.f);
+	}
+	if (JumpLight)
+	{
+		JumpLight->SetLightColor(bGreen ? FLinearColor(0.05f, 1.f, 0.16f) : FLinearColor(1.f, 0.05f, 0.03f));
+		JumpLight->SetIntensity(bRed || bGreen ? 5.f : 0.f);
+	}
+	for (int32 I = 0; I < HoldLights.Num(); ++I)
+	{
+		// (Down to a glow once the jump lights are on.)
+		HoldLights[I]->SetIntensity((bRed || bGreen ? 0.3f : 1.f) * HoldGlow * (1.f + 0.05f * FMath::Sin(Clock * 31.0 + I * 2.0)));
+	}
+}
+
+void AWowPlane::Listen(float DeltaSeconds)
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Ear = PC->PlayerCameraManager->GetCameraLocation();
+	const AWowCharacter* Me = PC->GetPawn<AWowCharacter>();
+	const bool bAboard = Me && Me->DropPhase() == Phase::Plane && ToHold(Me->GetActorLocation()).Z < Hold::Hinge + Hold::RampLong;
+	const Hold::State H = Hold();
+	const float Open = static_cast<float>(FMath::Clamp((Hold::RampShut - H.Ramp) / Hold::RampShut, 0.0, 1.0));
+	// The drone's pitch by how fast it and the ear close (nothing in the engine does it): none aboard.
+	const FVector To = GetActorLocation() - Ear;
+	double Closing = 0.0;
+	if (bEar && DeltaSeconds > 0.f && !bAboard)
+	{
+		const FVector EarGoing = (Ear - EarWas) / DeltaSeconds;
+		if (EarGoing.Size() < 12000.0)  // (not a cut of the view)
+		{
+			Closing = FVector::DotProduct(EarGoing - GoingAt(), To.GetSafeNormal()) / 100.0;
+		}
+	}
+	EarWas = Ear;
+	bEar = true;
+	const float Heard = static_cast<float>(FMath::Clamp((SoundSpeed + Closing) / SoundSpeed, 0.8, 1.25));
+	Pitched = FMath::FInterpTo(Pitched, Heard, DeltaSeconds, 5.f);
+	if (Drone)
+	{
+		const float Power = FMath::GetMappedRangeValueClamped(FVector2f(5.f, 17.f), FVector2f(0.72f, 1.04f), PropRate);
+		Drone->SetPitchMultiplier(Pitched * Power);
+		// In the shut hold the walls take the edge off it.
+		Drone->SetVolumeMultiplier((Leg() == ELeg::Gone ? 0.001f : 1.f) * (bAboard ? FMath::Lerp(0.55f, 0.85f, Open) : 1.35f));
+		Drone->SetLowPassFilterEnabled(bAboard);
+		Drone->SetLowPassFilterFrequency(FMath::Lerp(900.f, 7000.f, Open));
+	}
+	if (Rush)
+	{
+		const bool bAir = Leg() == ELeg::Fly;
+		Rush->SetVolumeMultiplier(bAir ? FMath::Max(0.001f, 1.2f * Open) : 0.001f);
+		Rush->SetPitchMultiplier(0.95f + 0.05f * FMath::Sin(static_cast<float>(Clock) * 1.7f));
+	}
+}
+
+void AWowPlane::StepFade(float DeltaSeconds)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const AWowCharacter* Me = PC ? PC->GetPawn<AWowCharacter>() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	// Black over the cut from the strip to the air.
+	const double Cut = Seconds() + Approach;
+	float To = 0.f;
+	if (Sortie.RollAt > 0.0 && Me && Me->DropPhase() == Phase::Plane)
+	{
+		To = Cut < 0.0 ? Soft(-0.8, -0.1, Cut) : 1.f - Soft(0.25, 1.3, Cut);
+	}
+	if (To != Fade)
+	{
+		Fade = To;
+		PC->PlayerCameraManager->SetManualCameraFade(Fade, FLinearColor::Black, false);
+	}
+}

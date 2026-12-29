@@ -1,6 +1,7 @@
 #include "Player/WowPlayerController.h"
 
 #include "Audio/WowSoundSubsystem.h"
+#include "Combat/WowPickup.h"
 
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -11,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowChute.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
@@ -477,6 +479,12 @@ void AWowPlayerController::RefreshPrompt()
 	const AWowInteractable* Thing = S && !S->HandsBusy() ? AWowInteractable::Nearest(S) : nullptr;
 	const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
 	Prompt = P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+	if (P.IsEmpty() && S)
+	{
+		// The plane and the canopy, then what lies at the feet.
+		const FText Air = S->GetChute() ? S->GetChute()->Hint() : FText::GetEmpty();
+		Prompt = Air.IsEmpty() ? AWowPickup::PromptFor(S) : Air;
+	}
 }
 
 FText AWowPlayerController::ToastText() const

@@ -140,7 +140,7 @@ void UWowLootSubsystem::DropAll(AWowCharacter* Soldier)
 	}
 }
 
-void UWowLootSubsystem::FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom)
+void UWowLootSubsystem::FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom, int32 Most)
 {
 	UWowWeaponComponent* W = CatalogFrom ? CatalogFrom->GetWeapon() : nullptr;
 	if (!W || !W->GetLoadout())
@@ -165,13 +165,46 @@ void UWowLootSubsystem::FillSpots(const TArray<FVector>& Spots, uint64 Seed, con
 	int32 Placed = 0;
 	for (const FVector& At : Spots)
 	{
-		if (Placed >= Wow::Loot::LootMax)
+		if (Placed >= Most)
 		{
 			break;
 		}
 		Spawn(FromRules(Wow::Loot::Roll(R, Choices, Catalog), *W), At);
 		++Placed;
 	}
+}
+
+const AWowPickup* UWowLootSubsystem::NearestGun(const FVector& From, double Reach) const
+{
+	const AWowPickup* Best = nullptr;
+	double BestD = FMath::Square(Reach);
+	for (const TWeakObjectPtr<AWowPickup>& Weak : Items)
+	{
+		const AWowPickup* P = Weak.Get();
+		const double D = P && P->GetItem().Kind == static_cast<int32>(Wow::Loot::Kind::Gun) ? FVector::DistSquared(From, P->GetActorLocation()) : BestD;
+		if (D < BestD)
+		{
+			BestD = D;
+			Best = P;
+		}
+	}
+	return Best;
+}
+
+const AWowPickup* UWowLootSubsystem::AtFeet(const UWorld* World, const FVector& Feet)
+{
+	const AWowPickup* Best = nullptr;
+	double BestD = 1e30;
+	for (TActorIterator<AWowPickup> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		const double D = InReach(Feet, It->GetActorLocation()) ? FVector::DistSquared(Feet, It->GetActorLocation()) : 1e30;
+		if (D < BestD)
+		{
+			BestD = D;
+			Best = *It;
+		}
+	}
+	return Best;
 }
 
 void UWowLootSubsystem::Clear()

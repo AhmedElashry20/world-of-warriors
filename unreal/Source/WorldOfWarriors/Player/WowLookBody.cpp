@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowChute.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
@@ -45,7 +46,12 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	};
 	const int32 Stance = S->Stance();
 	const bool bLying = Stance == Wow::Movement::Prone;
-	if (S->GetCharacterMovement()->IsFalling())
+	const UWowChute* Air = S->GetChute();
+	if (Air && Air->Pose(To))
+	{
+		// From the plane to the ground the pose is the drop's.
+	}
+	else if (S->GetCharacterMovement()->IsFalling())
 	{
 		Add(TEXT("air"), 1.f);
 	}
@@ -122,6 +128,10 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	if (!bLying)
 	{
 		LayReload(Play, Clip(true, TEXT("reload")));
+	}
+	if (Air)
+	{
+		Air->Finish(Play);
 	}
 	const float Half = S->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	const FVector Foot(bLying ? -85.f : 0.f, 0.f, -Half + (bLying ? 14.f : 0.f));

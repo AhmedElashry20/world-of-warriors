@@ -51,6 +51,11 @@ bool FWowLookProxy::Evaluate(FPoseContext& Output)
 	}
 	FAnimationPoseData Out(Output);
 	FAnimationRuntime::BlendPosesTogether(Poses, Curves, Attributes, Weights, Out);
+	if (!Play.Whole.Equals(FTransform::Identity))
+	{
+		FTransform& Root = Output.Pose[FCompactPoseBoneIndex(0)];
+		Root = Root * Play.Whole;
+	}
 
 	const bool bAim = Play.Level && Play.Aimed && Play.AimBy > 0.001f;
 	const bool bOver = Play.Over.Clip && Play.Over.Weight > 0.001f;

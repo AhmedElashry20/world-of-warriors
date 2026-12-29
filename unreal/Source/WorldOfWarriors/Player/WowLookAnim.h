@@ -29,6 +29,8 @@ struct FWowPlay
 	FWowClip Over;
 	// Where the upper body begins (none: Over is for the whole).
 	FName UpperFrom;
+	// The whole body turned and moved, in the mesh's own space (falling, hanging: UWowChute).
+	FTransform Whole = FTransform::Identity;
 };
 
 struct FWowLookProxy : public FAnimInstanceProxy

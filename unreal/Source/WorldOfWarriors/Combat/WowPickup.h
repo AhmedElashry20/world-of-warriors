@@ -1,7 +1,8 @@
 // One thing lying on the ground (the rules' Wow::Loot::Item): a gun with its rounds, an ammo box,
 // a vest or helmet with its condition, meds, grenades. The server decides who takes it
-// (UWowLootSubsystem); everyone sees it through replication. The look per kind is set on a
-// Blueprint child (meshes are art; none is needed for the rules to work).
+// (UWowLootSubsystem); everyone sees it through replication: its model lying there (the guns from the
+// look set, the rest from the operation's set), in a ring of soft light. With no sets nothing is
+// drawn, and it is picked up the same.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,6 +11,8 @@
 
 #include "WowPickup.generated.h"
 
+class AWowCharacter;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 USTRUCT(BlueprintType)
@@ -59,15 +62,28 @@ public:
 	// Server: who left it there may not take it straight back by walking over it.
 	TWeakObjectPtr<AActor> LeftBy;
 
-	// The look changes with the kind (a Blueprint child sets the mesh).
+	// What it is called ("Assault rifle", "armour vest (Lv. 2)").
+	FText Label() const;
+	// What to tell a soldier standing by something to take (empty: nothing in reach).
+	static FText PromptFor(const AWowCharacter* Soldier);
+
+	// The look changes with the kind (a Blueprint child may add to it).
 	UFUNCTION(BlueprintImplementableEvent, Category = "Wow")
 	void OnItemChanged();
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
+	virtual void BeginPlay() override;
+	// Puts its model there.
+	void Show();
+	UStaticMesh* Model(bool& bGun) const;
+
 	UPROPERTY(VisibleAnywhere, Category = "Wow")
 	UStaticMeshComponent* Body = nullptr;
+	// The ring of light round it on the ground.
+	UPROPERTY(VisibleAnywhere, Category = "Wow")
+	UStaticMeshComponent* Ring = nullptr;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Item)
 	FWowLootItem Item;
