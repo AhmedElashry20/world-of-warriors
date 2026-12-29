@@ -33,7 +33,7 @@ void UWowUserSettings::SetToDefaults()
 	{
 		// The lobby's choices are not settings: "back to default" leaves them.
 		static const TSet<FName> Kept = {FName("PlayerName"), FName("Primary"), FName("SoldierFace"), FName("SoldierCloth"), FName("LastMode"),
-			FName("LastMap"), FName("LastTime"), FName("LastSquad"), FName("LastBots"), FName("Language")};
+			FName("LastMap"), FName("LastTime"), FName("LastSquad"), FName("LastBots"), FName("LastMission"), FName("Language")};
 		if (!Kept.Contains(It->GetFName()))
 		{
 			It->CopyCompleteValue_InContainer(this, D);

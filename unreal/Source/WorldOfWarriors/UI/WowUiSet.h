@@ -27,6 +27,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	TMap<FName, UTexture2D*> Pictures;
 
+	// The places' maps from above ("map_riyadh"): big, so only the one asked for is read (PictureNamed).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TMap<FName, TSoftObjectPtr<UTexture2D>> Maps;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	UFontFace* Regular = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
@@ -54,6 +58,14 @@ public:
 
 	// The set the project names (loaded once), null without one.
 	static const UWowUiSet* Get();
+	// A picture by its name, a map read when it is first asked for; null when there is none.
+	UTexture2D* PictureNamed(FName Name) const;
+	bool Has(FName Name) const { return Pictures.Contains(Name) || Maps.Contains(Name); }
+
+private:
+	// The maps read so far, kept (a brush does not hold its texture).
+	UPROPERTY(Transient)
+	mutable TArray<TObjectPtr<UTexture2D>> Read;
 };
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "World of Warriors Interface"))

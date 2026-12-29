@@ -11,7 +11,7 @@ class AWowPlayerController;
 class SBox;
 class SWowShell;
 
-enum class EWowPage : uint8 { Home, Play, Weapons, Soldier, Settings, Credits };
+enum class EWowPage : uint8 { Home, Play, Maps, Weapons, Soldier, Settings, Credits };
 
 class SWowPage : public SCompoundWidget
 {
@@ -46,6 +46,7 @@ public:
 	void Go(EWowPage To);
 	void Back();
 	EWowPage Where() const { return At; }
+	EWowPage CameFrom() const { return Was; }
 	bool IsPause() const { return bPause; }
 	AWowPlayerController* Owner() const { return Of.Get(); }
 	void Resume() const { if (OnResume) { OnResume(); } }
@@ -76,6 +77,7 @@ private:
 	TFunction<void()> OnResume;
 	TFunction<void(EWowPage)> OnPage;
 	EWowPage At = EWowPage::Home;
+	EWowPage Was = EWowPage::Home;
 	TSharedPtr<SBox> Place;       // the page
 	TSharedPtr<SBox> Over;        // the question
 	TSharedPtr<SWowPage> Page;

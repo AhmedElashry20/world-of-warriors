@@ -84,10 +84,15 @@ public:
 			{
 				return false;
 			}
-			if (Me)
+			// (The keys come up a frame before the next go down: pressed and let go in one frame, a key
+			// counts as never pressed.)
+			if (Me && !bRested)
 			{
 				Rest();
+				bRested = true;
+				return false;
 			}
+			bRested = false;
 			Since = Now;
 			bPictured = false;
 			Begin(Name);
@@ -378,6 +383,7 @@ private:
 	double ReadyAt = 0.0;
 	double Since = -1.0;
 	bool bPictured = false;
+	bool bRested = false;
 	bool bTriggered = false;
 };
 

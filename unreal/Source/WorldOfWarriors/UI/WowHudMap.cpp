@@ -187,7 +187,7 @@ void SWowGlass::DrawCompass(const FWowPen& Pen) const
 	constexpr float W = 640.f, Tall = 34.f;
 	const float X0 = Size.X * 0.5f - W * 0.5f, Y0 = Safe.Top - 14.f, Mid = Size.X * 0.5f;
 	const float PerDegree = W / static_cast<float>(Wow::Compass::Span);
-	Pen.Box({X0 - 60.f, Y0 - 34.f}, {W + 120.f, Tall + 74.f}, FLinearColor(0.f, 0.f, 0.f, 0.34f), PictureOf("shadow"));
+	Pen.Haze({Mid, Y0 + 40.f}, {W * 0.72f, 118.f}, 0.62f);
 	for (const Wow::Compass::Tick& T : Wow::Compass::Ticks(Now.Heading))
 	{
 		const float X = Mid + static_cast<float>(T.Offset) * PerDegree, A = static_cast<float>(T.Alpha);
@@ -399,7 +399,7 @@ void SWowGlass::DrawSmallMap(const FWowPen& Pen) const
 	const double Heading = bTurns ? Now.Heading : 0.0;
 	const double Range = Now.bInAir ? SkyRange : SmallRange;
 	const FVector2D Here = GroundOf(Now.Me->GetActorLocation());
-	Pen.Box(Mid - FVector2f(SmallRadius + 26.f, SmallRadius + 26.f), FVector2f(SmallRadius + 26.f, SmallRadius + 26.f) * 2.f, FLinearColor(0.f, 0.f, 0.f, 0.5f), PictureOf("glow"));
+	Pen.Haze(Mid, {SmallRadius * 1.5f, SmallRadius * 1.5f}, 0.7f);
 	Pen.Box(Mid - FVector2f(SmallRadius, SmallRadius), FVector2f(SmallRadius, SmallRadius) * 2.f, Fade(Rgb(0x1E2623), 0.88f), Round(SmallRadius));
 	if (MapHalf > 0.f)
 	{
@@ -438,7 +438,7 @@ void SWowGlass::DrawWholeMap(const FWowPen& Pen) const
 	using namespace WowUi;
 	const float Half = Size.Y * 0.5f - 110.f;
 	const FVector2f Mid(Size.X * 0.5f, Size.Y * 0.5f + 22.f);
-	Pen.Box({0.f, 0.f}, Size, Fade(Colour::Ink, 0.72f));
+	Pen.Box({0.f, 0.f}, Size, Fade(Colour::Ink, 0.88f));
 	Pen.Box(Mid - FVector2f(Half + 8.f, Half + 8.f), FVector2f(Half + 8.f, Half + 8.f) * 2.f, Fade(Rgb(0x1E2623), 0.96f), Round(6.f));
 	// The part of the city that is fought over, unless he has gone past it.
 	const FVector2D Here = Now.Me ? GroundOf(Now.Me->GetActorLocation()) : FVector2D::ZeroVector;

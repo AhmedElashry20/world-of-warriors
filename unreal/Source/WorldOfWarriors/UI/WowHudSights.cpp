@@ -265,6 +265,9 @@ void SWowGlass::DrawScope(const FWowPen& Pen) const
 	const FVector2f Mid = Size * 0.5f;
 	FWowLabel& L = Say("scope", 22.f, true);
 	L.Set(ScopeWords);
+	// (On a plate: the reticle's post runs down behind it.)
+	const float W = L.Measure(Pen.Geo.Scale).X;
+	Plate(Pen, Mid + FVector2f(-W * 0.5f - 20.f, 214.f), {W + 40.f, 44.f}, 0.78f);
 	Pen.Text(L, Mid + FVector2f(0.f, 236.f), WowUi::Colour::Bright, {0.5f, 0.5f}, 2);
 	// The breath: how to steady it, held, out of breath.
 	const int32 Breath = Now.Me->GetBreathState();

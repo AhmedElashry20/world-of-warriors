@@ -131,6 +131,7 @@ void SWowShell::Go(EWowPage To)
 	{
 		return;
 	}
+	Was = At;
 	At = To;
 	Build();
 	TakeHand();
@@ -150,7 +151,7 @@ void SWowShell::Back()
 	if (At != EWowPage::Home)
 	{
 		UWowUiSubsystem::Play("back");
-		Go(EWowPage::Home);
+		Go(At == EWowPage::Maps ? EWowPage::Play : EWowPage::Home);  // (the cities belong to the match's page)
 		return;
 	}
 	if (bPause)

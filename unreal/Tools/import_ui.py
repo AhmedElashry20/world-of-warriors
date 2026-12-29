@@ -24,13 +24,26 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MADE = ROOT / "unreal" / "Import" / "Ui"
 DEST = "/Game/UI"
 ART = {
-    "art_mode_tdm": "mode_team.jpg", "art_mode_op": "mode_battle.jpg", "art_mode_dom": "mode_war.jpg", "art_mode_hp": "mode_training.jpg",
-    "art_mode_story": "mode_story.jpg", "art_map_riyadh": "map_riyadh_dirah.jpg", "art_loading": "loading_main.jpg", "art_menu": "menu_background.jpg",
+    "art_mode_tdm": "mode_team.jpg", "art_mode_op": "mode_battle.jpg", "art_mode_war": "mode_war.jpg", "art_mode_hp": "mode_training.jpg",
+    "art_mode_story": "mode_story.jpg", "art_mode_dom": "loading_main.jpg", "art_mode_ffa": "mission_cairo.jpg", "art_mode_life": "map_cairo_muizz.jpg",
+    "art_loading": "loading_main.jpg", "art_menu": "menu_background.jpg",
+    "art_mission_m1": "mission_dirah.jpg", "art_mission_m2": "mission_cairo.jpg", "art_mission_m3": "mission_jeddah.jpg",
     "logo_emblem": "logo_emblem_cut.png", "logo_name_ar": "logo_name_ar.png", "logo_game": "logo_game.png",
 }
+# The places' pictures, by the level's name in small letters: the owner's, or the game's own view of the
+# place when Tools/city_cards.sh has taken one (unreal/Tools/cards/<level>.jpg).
+CITIES = {
+    "riyadh": "map_riyadh_dirah", "riyadholaya": "map_riyadh_olaya", "jeddah": "map_jeddah_balad", "jeddahhamra": "map_jeddah_hamra",
+    "cairo": "map_cairo_muizz", "cairodowntown": "map_cairo_downtown", "damascus": "map_damascus_old", "dubai": "map_dubai_fahidi",
+    "deira": "map_deira", "abudhabi": "map_abudhabi_hosn", "amman": "map_amman", "baghdad": "map_baghdad", "beirut": "map_beirut",
+    "tripoli": "map_tripoli", "algiers": "map_algiers", "khartoum": "map_khartoum", "town": "map_town",
+}
+CARDS = ROOT / "unreal" / "Tools" / "cards"
 ITEMS = ["item_bandage", "item_first_aid", "item_syringe", "item_pills", "item_grenade_frag", "item_grenade_smoke", "item_flashbang", "item_ammo_box"]
 MUSIC = ["lobby_2", "lobby_3"]
-MAP_HALF = {"Riyadh": 400.0}
+# The small maps' half side in metres (draw_ui.py's maps), by the level.
+MAP_HALF = {n: 400.0 for n in ("Riyadh", "RiyadhOlaya", "Jeddah", "JeddahHamra", "Cairo", "CairoDowntown", "Damascus", "Dubai", "Deira", "Abudhabi", "Amman",
+                               "Baghdad", "Beirut", "Tripoli", "Algiers", "Khartoum")}
 CLASSES = ["Effects", "Ambience", "Music", "Voice", "Interface"]
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -86,6 +99,9 @@ def pictures() -> dict[str, unreal.Texture2D]:
     if not files:
         raise SystemExit("unreal/Import/Ui is empty: run python3 unreal/Tools/draw_ui.py first")
     files += [(ROOT / "assets" / "ui" / "art" / f, "Art", name) for name, f in ART.items()]
+    for level, name in CITIES.items():
+        own = CARDS / f"{level}.jpg"
+        files.append((own if own.exists() else ROOT / "assets" / "ui" / "art" / f"{name}.jpg", "Art", f"art_map_{level}"))
     files += [(ROOT / "assets" / "ui" / "items" / f"{name}.png", "Items", name) for name in ITEMS]
     found = bring(files)
     for path, folder, name in files:
@@ -156,7 +172,9 @@ def main():
         factory = unreal.DataAssetFactory()
         factory.set_editor_property("data_asset_class", unreal.load_class(None, "/Script/WorldOfWarriors.WowUiSet"))
         kit = tools.create_asset("WowUiSet", DEST, None, factory)
-    kit.set_editor_property("pictures", {unreal.Name(k): v for k, v in sorted(seen.items())})
+    # The places' maps are big and one is needed at a time: named only, read when a match opens on one.
+    kit.set_editor_property("pictures", {unreal.Name(k): v for k, v in sorted(seen.items()) if not k.startswith("map_") or k == "map_plane"})
+    kit.set_editor_property("maps", {unreal.Name(k): v for k, v in sorted(seen.items()) if k.startswith("map_") and k != "map_plane"})
     kit.set_editor_property("regular", faces.get("PlexArabic_Regular"))
     kit.set_editor_property("bold", faces.get("PlexArabic_Bold"))
     kit.set_editor_property("signs", faces.get("DejaVuSans"))

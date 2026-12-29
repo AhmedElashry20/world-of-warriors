@@ -1862,7 +1862,7 @@ ui.pause.match,This match
 ui.mode.tdm,Team match
 ui.mode.tdm_line,Two teams in the city: every enemy down is a point. The first to the limit wins.
 ui.mode.dom,Domination
-ui.mode.dom_line,"Three flags: hold them, and each scores for your team every few seconds."
+ui.mode.dom_line,"Flags over the city: hold them, and each scores for your team every few seconds."
 ui.mode.hp,Hardpoint
 ui.mode.hp_line,One zone that moves round the city: the team that holds it alone scores.
 ui.mode.op,Battle
@@ -2143,3 +2143,51 @@ ui.hud.out_of_round,Your side fights on
 ui.board.ours,Your team
 ui.board.theirs,The enemy
 ui.sheet.raise,Raise an attribute
+ui.mode.war,The war
+ui.mode.war_line,"Two armies over the city, street by street: take the front's next place and push the enemy back to his start."
+ui.mode.ffa,Every man for himself
+ui.mode.ffa_line,No team and no friend: everyone you see is an enemy. The first to the limit wins.
+ui.mode.story_line,"Missions with a squad and a voice on the radio: Riyadh, Cairo and Jeddah."
+ui.mode.life_line,"Live in the city: work, eat, buy, hunt, and grow from eighteen into a warrior."
+ui.hud.goal_war,Take the front
+ui.hud.goal_ffa,Everyone is an enemy
+ui.board.all,Everyone
+ui.board.best,Leader
+ui.soldier.unnamed,Warrior
+ui.play.where,Where
+ui.play.mission,The mission
+ui.play.places,Choose the city
+ui.play.change,Change the city
+ui.play.own_time,The mission has its own hour
+ui.map.riyadholaya,Riyadh: Al-Olaya
+ui.map.riyadholaya_line,Glass towers and wide avenues
+ui.map.jeddah,Jeddah: Al-Balad
+ui.map.jeddah_line,Coral-stone houses and carved wooden windows
+ui.map.jeddahhamra,Jeddah: Al-Hamra
+ui.map.jeddahhamra_line,White villas and palms by the sea
+ui.map.cairo,Cairo: Al-Muizz Street
+ui.map.cairo_line,"A thousand years of stone, minarets and markets"
+ui.map.cairodowntown,Cairo: Downtown
+ui.map.cairodowntown_line,Old apartment blocks round wide squares
+ui.map.damascus,Damascus: the old city
+ui.map.damascus_line,"Covered markets, black and white stone"
+ui.map.dubai,Dubai: Al Fahidi
+ui.map.dubai_line,Wind towers over narrow lanes
+ui.map.deira,Dubai: Deira
+ui.map.deira_line,The gold market and the creek
+ui.map.abudhabi,Abu Dhabi: Qasr Al Hosn
+ui.map.abudhabi_line,The white fort among the towers
+ui.map.amman,Amman: Downtown
+ui.map.amman_line,Stone houses climbing the hills
+ui.map.baghdad,Baghdad: Al-Mutanabbi
+ui.map.baghdad_line,The booksellers' street by the Tigris
+ui.map.beirut,Beirut: Downtown
+ui.map.beirut_line,"Arcades, a clock tower and the sea behind"
+ui.map.tripoli,Tripoli: the old city
+ui.map.tripoli_line,White lanes within the old walls
+ui.map.algiers,Algiers: the Casbah
+ui.map.algiers_line,White steps and roofs above the bay
+ui.map.khartoum,Khartoum: the Arab Souq
+ui.map.khartoum_line,A wide market where two rivers meet
+ui.map.town,The walled town
+ui.map.town_line,"High walls, one gate, and dunes all round"

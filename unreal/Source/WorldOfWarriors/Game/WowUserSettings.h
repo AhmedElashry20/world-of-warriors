@@ -148,6 +148,8 @@ public:
 	UPROPERTY(config)
 	FName LastTime = FName("sunset");
 	UPROPERTY(config)
+	FName LastMission;
+	UPROPERTY(config)
 	int32 LastSquad = 4;
 	UPROPERTY(config)
 	int32 LastBots = 2;  // 0 easy, 1 normal, 2 hard: as strong as the player

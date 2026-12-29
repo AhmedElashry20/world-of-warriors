@@ -14,11 +14,15 @@
 #include "Game/WowGameState.h"
 #include "Game/WowMenuMode.h"
 #include "Game/WowUserSettings.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "ShaderCompiler.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundMix.h"
@@ -89,6 +93,19 @@ namespace
 
 FString FWowMatchChoice::Options() const
 {
+	if (Mode == FName("story"))
+	{
+		return FString::Printf(TEXT("game=story?mission=%s?time=%s"), *Mission.ToString(), *Time.ToString());
+	}
+	if (Mode == FName("life"))
+	{
+		return TEXT("game=life");  // (the world has its own clock)
+	}
+	if (Mode == FName("ffa"))
+	{
+		// (A side is one man there: no squad to size.)
+		return FString::Printf(TEXT("game=ffa?time=%s?bots=%s"), *Time.ToString(), BotNames[FMath::Clamp(Bots, 0, 2)]);
+	}
 	return FString::Printf(TEXT("game=%s?time=%s?squad=%d?bots=%s"), *Mode.ToString(), *Time.ToString(), Squad, BotNames[FMath::Clamp(Bots, 0, 2)]);
 }
 
@@ -147,18 +164,110 @@ UWorld* UWowUiSubsystem::GetTickableGameObjectWorld() const
 
 const TArray<FWowOffer>& UWowUiSubsystem::Modes()
 {
-	static const TArray<FWowOffer> All = {
-		{"tdm", TEXT("ui.mode.tdm"), TEXT("ui.mode.tdm_line"), "mode_tdm", "art_mode_tdm"},
-		{"dom", TEXT("ui.mode.dom"), TEXT("ui.mode.dom_line"), "mode_dom", "art_mode_dom"},
-		{"hp", TEXT("ui.mode.hp"), TEXT("ui.mode.hp_line"), "mode_hp", "art_mode_hp"},
-		{"op", TEXT("ui.mode.op"), TEXT("ui.mode.op_line"), "mode_op", "art_mode_op"},
+	const auto Make = []() {
+		const TCHAR* const In = TEXT("/Script/WorldOfWarriors.");
+		TArray<FWowOffer> All = {
+			{"tdm", TEXT("ui.mode.tdm"), TEXT("ui.mode.tdm_line"), "mode_tdm", "art_mode_tdm", TEXT("WowGameMode")},
+			{"dom", TEXT("ui.mode.dom"), TEXT("ui.mode.dom_line"), "mode_dom", "art_mode_dom", TEXT("WowDominationGameMode")},
+			{"hp", TEXT("ui.mode.hp"), TEXT("ui.mode.hp_line"), "mode_hp", "art_mode_hp", TEXT("WowHardpointGameMode")},
+			{"war", TEXT("ui.mode.war"), TEXT("ui.mode.war_line"), "mode_war", "art_mode_war", TEXT("WowWarGameMode")},
+			{"ffa", TEXT("ui.mode.ffa"), TEXT("ui.mode.ffa_line"), "mode_ffa", "art_mode_ffa", TEXT("WowFreeForAllGameMode")},
+			{"op", TEXT("ui.mode.op"), TEXT("ui.mode.op_line"), "mode_op", "art_mode_op", TEXT("WowCombatOpGameMode")},
+			{"story", TEXT("ui.mode.story"), TEXT("ui.mode.story_line"), "mode_story", "art_mode_story", TEXT("WowStoryGameMode")},
+			{"life", TEXT("ui.mode.life"), TEXT("ui.mode.life_line"), "mode_life", "art_mode_life", TEXT("WowLifeGameMode")},
+		};
+		for (FWowOffer& M : All)
+		{
+			M.Class = In + M.Class;
+		}
+		// (Only the modes this build has.)
+		All.RemoveAll([](const FWowOffer& M) { return FindObject<UClass>(nullptr, *M.Class) == nullptr || (M.Id == FName("story") && Missions().IsEmpty()); });
+		return All;
 	};
+	static const TArray<FWowOffer> All = Make();
 	return All;
 }
 
 const FWowOffer* UWowUiSubsystem::FindMode(FName Id)
 {
 	return Modes().FindByPredicate([Id](const FWowOffer& O) { return O.Id == Id; });
+}
+
+const FWowOffer* UWowUiSubsystem::ModeOf(const AGameStateBase* State)
+{
+	const UClass* Class = State ? State->GameModeClass.Get() : nullptr;
+	const FString Path = Class ? Class->GetPathName() : FString();
+	return Path.IsEmpty() ? nullptr : Modes().FindByPredicate([&Path](const FWowOffer& O) { return O.Class == Path; });
+}
+
+const TArray<FWowOffer>& UWowUiSubsystem::Missions()
+{
+	// The story's files say themselves what they are called, where and when they are played.
+	const auto Make = []() {
+		TArray<FWowOffer> All;
+		const FString Folder = FPaths::ProjectContentDir() / TEXT("Data/Story");
+		TArray<FString> Ids;
+		FFileHelper::LoadFileToStringArray(Ids, *(Folder / TEXT("order.txt")));
+		for (const FString& Line : Ids)
+		{
+			const FString Id = Line.TrimStartAndEnd();
+			TArray<FString> Lines;
+			if (Id.IsEmpty() || !FFileHelper::LoadFileToStringArray(Lines, *(Folder / (Id + TEXT(".story")))))
+			{
+				continue;
+			}
+			FWowOffer M;
+			M.Id = FName(*Id);
+			M.Icon = "mode_story";
+			for (const FString& L : Lines)
+			{
+				FString Key, Value;
+				if (!L.Split(TEXT("="), &Key, &Value))
+				{
+					continue;
+				}
+				Value.TrimStartAndEndInline();
+				if (Key == TEXT("title"))
+				{
+					M.NameKey = Value;
+				}
+				else if (Key == TEXT("map"))
+				{
+					// (By the data's name, "cairo_downtown"; the level is CairoDowntown.)
+					const FString Small = Value.Replace(TEXT("_"), TEXT("")).ToLower();
+					for (const FWowOffer& Place : Maps())
+					{
+						M.Level = Place.Id.ToString().ToLower() == Small ? Place.Id : M.Level;
+					}
+				}
+				else if (Key == TEXT("time"))
+				{
+					M.Hour = FName(*Value);
+				}
+				else if (Key == TEXT("briefing") && M.NoteKey.IsEmpty())
+				{
+					M.NoteKey = Value;
+				}
+			}
+			FString Short;
+			if (!Id.Split(TEXT("_"), &Short, nullptr))
+			{
+				Short = Id;
+			}
+			M.Picture = FName(*(TEXT("art_mission_") + Short));
+			if (!WowUi::HasPicture(M.Picture))
+			{
+				M.Picture = PictureOfMap(M.Level);
+			}
+			if (!M.Level.IsNone())
+			{
+				All.Add(M);
+			}
+		}
+		return All;
+	};
+	static const TArray<FWowOffer> All = Make();
+	return All;
 }
 
 const TArray<FWowOffer>& UWowUiSubsystem::Hours()
@@ -173,11 +282,28 @@ const TArray<FWowOffer>& UWowUiSubsystem::Hours()
 
 TArray<FWowOffer> UWowUiSubsystem::Maps()
 {
-	static const TArray<FWowOffer> All = {
-		{"Riyadh", TEXT("ui.map.riyadh"), TEXT("ui.map.riyadh_line"), "btn_map", "art_map_riyadh"},
-		{"Test", TEXT("ui.map.test"), TEXT("ui.map.test_line"), "btn_aim", "art_mode_hp"},
+	// Every place the game has a level for, the capital's old town first and the range last.
+	const auto Make = []() {
+		TArray<FWowOffer> All;
+		for (const TCHAR* Level : {TEXT("Riyadh"), TEXT("RiyadhOlaya"), TEXT("Jeddah"), TEXT("JeddahHamra"), TEXT("Cairo"), TEXT("CairoDowntown"), TEXT("Damascus"), TEXT("Dubai"), TEXT("Deira"),
+				TEXT("Abudhabi"), TEXT("Amman"), TEXT("Baghdad"), TEXT("Beirut"), TEXT("Tripoli"), TEXT("Algiers"), TEXT("Khartoum"), TEXT("Town"), TEXT("Test")})
+		{
+			if (FPackageName::DoesPackageExist(PathOf(Level)))
+			{
+				const FString Key = TEXT("ui.map.") + FString(Level).ToLower();
+				All.Add({Level, Key, Key + TEXT("_line"), "btn_map", PictureOfMap(Level)});
+			}
+		}
+		return All;
 	};
-	return All.FilterByPredicate([](const FWowOffer& M) { return FPackageName::DoesPackageExist(PathOf(M.Id)); });
+	static const TArray<FWowOffer> All = Make();
+	return All;
+}
+
+FName UWowUiSubsystem::PictureOfMap(FName Level)
+{
+	const FName Own(*(TEXT("art_map_") + Level.ToString().ToLower()));
+	return WowUi::HasPicture(Own) ? Own : Level == FName("Test") ? FName("art_mode_hp") : FName("art_loading");
 }
 
 const TArray<int32>& UWowUiSubsystem::Squads()
@@ -188,7 +314,7 @@ const TArray<int32>& UWowUiSubsystem::Squads()
 
 // ---------------------------------------------------------------- The way there
 
-void UWowUiSubsystem::ShowCurtain(FName Map, FName Mode, FName Picture)
+void UWowUiSubsystem::ShowCurtain(FName Map, FName Mode, FName Hour, FName Picture, const FText& Title)
 {
 	UGameViewportClient* View = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
 	if (!View || Curtain)
@@ -202,13 +328,12 @@ void UWowUiSubsystem::ShowCurtain(FName Map, FName Mode, FName Picture)
 	FText Under = Way ? WowUi::Str(Way->NameKey) : FText::GetEmpty();
 	if (Way)
 	{
-		const FName Hour = UWowUserSettings::Get().LastTime;
 		if (const FWowOffer* When = Hours().FindByPredicate([Hour](const FWowOffer& H) { return H.Id == Hour; }))
 		{
 			Under = FText::Format(INVTEXT("{0}  \u00B7  {1}"), Under, WowUi::Str(When->NameKey));
 		}
 	}
-	Curtain = SNew(SWowCurtain).Picture(Picture).Icon(Way ? Way->Icon : NAME_None).Title(bMenu ? WowUi::Str(TEXT("game.title")) : Place ? WowUi::Str(Place->NameKey) : FText::GetEmpty())
+	Curtain = SNew(SWowCurtain).Picture(Picture).Icon(Way ? Way->Icon : NAME_None).Title(!Title.IsEmpty() ? Title : bMenu ? WowUi::Str(TEXT("game.title")) : Place ? WowUi::Str(Place->NameKey) : FText::GetEmpty())
 		.Under(bMenu ? WowUi::Str(TEXT("ui.motto")) : Under).bAtOnce(bMenu && !GetTickableGameObjectWorld()->HasBegunPlay());
 	View->AddViewportWidgetContent(Curtain.ToSharedRef(), 1000);
 }
@@ -245,8 +370,15 @@ void UWowUiSubsystem::StartMatch(const FWowMatchChoice& Choice)
 		return;
 	}
 	PlayMusic(false);
-	ShowCurtain(Choice.Map, Choice.Mode, Choice.Map == FName("Riyadh") ? FName("art_map_riyadh") : FName("art_loading"));
-	Travel(PathOf(Choice.Map), Choice.Options());
+	FWowMatchChoice Going = Choice;
+	const FWowOffer* Mission = Going.Mode == FName("story") ? Missions().FindByPredicate([&Going](const FWowOffer& M) { return M.Id == Going.Mission; }) : nullptr;
+	if (Mission)
+	{
+		Going.Map = Mission->Level;
+		Going.Time = Mission->Hour;
+	}
+	ShowCurtain(Going.Map, Going.Mode, Going.Mode == FName("life") ? NAME_None : Going.Time, Mission ? Mission->Picture : PictureOfMap(Going.Map), Mission ? WowUi::Str(Mission->NameKey) : FText::GetEmpty());
+	Travel(PathOf(Going.Map), Going.Options());
 }
 
 void UWowUiSubsystem::GoToMenu()
@@ -255,7 +387,7 @@ void UWowUiSubsystem::GoToMenu()
 	{
 		return;
 	}
-	ShowCurtain(NAME_None, NAME_None, "art_loading");
+	ShowCurtain(NAME_None, NAME_None, NAME_None, "art_loading");
 	Travel(PathOf(AWowMenuGameMode::StageMap()), TEXT("game=menu"));
 }
 

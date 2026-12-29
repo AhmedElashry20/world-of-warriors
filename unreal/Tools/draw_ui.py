@@ -101,6 +101,9 @@ def drawn() -> dict[str, Canvas]:
         c.rect(22, y, 20, 3, 1.5)
     c = new("ui_quit")
     c.arc(32, 34, 21, -58, 238, 6.4).line([(32, 8), (32, 32)], 6.4)
+    c = new("ui_leave")                                                    # a door and the way out of it
+    c.rect(8, 6, 32, 52, 4).rect(14, 12, 20, 40, 1.5, on=False).rect(28, 24, 12, 16, on=False)
+    c.line([(28, 32), (54, 32)], 6).line([(45, 21), (56, 32), (45, 43)], 6)
     c = new("ui_globe")
     c.disc(32, 32, 25, inner=20.6).ellipse(32, 32, 11.6, 23).ellipse(32, 32, 7.4, 21, on=False).rect(29.9, 9, 4.2, 46)
     c.rect(9, 29.9, 46, 4.2).arc(32, 2, 26, 38, 142, 4, round_ends=False).arc(32, 62, 26, 218, 322, 4, round_ends=False)
@@ -247,6 +250,24 @@ def drawn() -> dict[str, Canvas]:
     for y in (18, 25, 32, 39):
         c.rect(11, y, 15, 3, 1.5, on=False).rect(38, y, 15, 3, 1.5, on=False)
 
+    c = new("mode_war")                                                    # a tank, its gun up
+    c.rect(9, 33, 44, 12, 4).poly([(17, 33), (21, 22), (41, 22), (45, 33)]).line([(39, 26), (60, 19)], 5)
+    c.rect(5, 43, 54, 14, 7)
+    for x in (13, 23, 32, 41, 51):
+        c.disc(x, 50, 3.6, on=False)
+    c = new("mode_ffa")                                                    # one man, and something coming from every side
+    person(c, 32, 53, 0.72)
+    for a in (45, 135, 225, 315):
+        t = math.radians(a)
+        x, y, ox, oy = math.cos(t), math.sin(t), -math.sin(t), math.cos(t)
+        c.poly([(32 + 24 * x, 32 + 24 * y), (32 + 38 * x + 7 * ox, 32 + 38 * y + 7 * oy), (32 + 38 * x - 7 * ox, 32 + 38 * y - 7 * oy)])
+    c = new("mode_life")                                                   # a mud house and its door, the sun behind
+    sun(c, 51, 16, 6.4, rays=8, w=2.8)
+    c.rect(4, 19, 42, 40, on=False).poly([(8, 58), (11, 28), (41, 28), (44, 58)])
+    for x in (10, 18, 26, 34):
+        c.poly([(x, 29), (x + 4, 21), (x + 8, 29)])
+    c.rect(20, 41, 12, 17, 5, on=False).rect(14.5, 34, 4, 5, on=False).rect(33.5, 34, 4, 5, on=False)
+
     # ---- stances ----
     person(new("stand"), 31, 62, 1.0)
 
@@ -380,13 +401,20 @@ def guns():
     print(f"weapons: {len(names)}")
 
 
+# The levels with a place's data behind them: the level's name in small letters, and the file.
+PLACES = {k.replace("_", ""): k for k in """riyadh riyadh_olaya jeddah jeddah_hamra cairo cairo_downtown damascus dubai deira abudhabi amman
+baghdad beirut tripoli algiers khartoum""".split()}
+
+
 def small_map(city: str, half: float, side: int = 2048):
     """The place from above, north up: `half` metres from the middle to each edge (the rules' x east, z south)."""
     d = json.loads((ROOT / "data" / "maps" / f"{city}.json").read_text(encoding="utf-8"))
     k = side / (2 * half)
     at = lambda p: ((p[0] + half) * k, (p[1] + half) * k)
     near = lambda pts, m=0.0: any(abs(x) < half + m and abs(z) < half + m for x, z in pts)
-    street, houses, inside, holy = (Canvas(side, side, fine=2) for _ in range(4))
+    street, houses, inside, holy, sea = (Canvas(side, side, fine=2) for _ in range(5))
+    for w in d.get("water", []):
+        sea.poly([at(p) for p in w["poly"]])
     for s in d["streets"]:
         if near(s["pts"], 120):
             street.line([at(p) for p in s["pts"]], max(2.0, s["width"] * k), round_ends=True)
@@ -402,21 +430,23 @@ def small_map(city: str, half: float, side: int = 2048):
     for w in d["walls"]:
         if near(w["pts"]):
             houses.line([at(p) for p in w["pts"]], 1.6 * k)
-    ground, road, edge, roof, mosque = (30, 38, 34), (74, 78, 70), (205, 186, 148), (118, 104, 80), (92, 122, 96)
+    ground, road, edge, roof, mosque, water = (30, 38, 34), (74, 78, 70), (205, 186, 148), (118, 104, 80), (92, 122, 96), (40, 74, 92)
     rows = []
-    for a, b, c, e in zip(street.alpha(), houses.alpha(), inside.alpha(), holy.alpha()):
+    for a, b, c, e, f in zip(street.alpha(), houses.alpha(), inside.alpha(), holy.alpha(), sea.alpha()):
         line = bytearray(side * 3)
         for ch in range(3):
-            # Laid one over another: the ground, the streets, the houses' edge, their roofs, the mosques'.
-            line[ch::3] = bytes([(((((ground[ch] * (255 - s) + road[ch] * s) // 255) * (255 - h) + edge[ch] * h) // 255) * (255 - i)
-                                  + (mosque[ch] if m else roof[ch]) * i) // 255 for s, h, i, m in zip(a, b, c, e)])
+            # Laid one over another: the ground or the water, the streets, the houses' edge, their roofs, the mosques'.
+            line[ch::3] = bytes([(((((((ground[ch] * (255 - w) + water[ch] * w) // 255) * (255 - s) + road[ch] * s) // 255) * (255 - h) + edge[ch] * h) // 255) * (255 - i)
+                                  + (mosque[ch] if m else roof[ch]) * i) // 255 for s, h, i, m, w in zip(a, b, c, e, f)])
         rows.append(bytes(line))
-    write_png(OUT / "Maps" / f"map_{city}.png", side, side, rows, channels=3)
+    (OUT / "Maps").mkdir(parents=True, exist_ok=True)
+    write_png(OUT / "Maps" / f"map_{city.replace('_', '')}.png", side, side, rows, channels=3)
     print(f"map of {city}: {side} px for {2 * half:.0f} m")
 
 
 def maps():
-    small_map("riyadh", 400.0)
+    for city in PLACES.values():
+        small_map(city, 400.0)
 
 
 if __name__ == "__main__":

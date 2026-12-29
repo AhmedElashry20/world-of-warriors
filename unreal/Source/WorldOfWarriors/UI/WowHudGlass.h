@@ -217,6 +217,8 @@ private:
 	TArray<FPlace> Table;        // the best first
 	double TableAt = -1.0;
 	int32 Standing[2] = {0, 0};
+	bool bEach = false;          // every man for himself: a side is one man
+	int32 MyDown = 0, BestDown = 0;    // what he brought down, and the most any other did
 	float BoardIn = 0.f;
 	float EndIn = 0.f;
 	float DeadFor = 0.f;

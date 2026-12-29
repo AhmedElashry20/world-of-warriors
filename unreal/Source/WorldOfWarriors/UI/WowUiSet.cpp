@@ -1,5 +1,6 @@
 #include "UI/WowUiSet.h"
 
+#include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 #include "WorldOfWarriors.h"
 
@@ -17,4 +18,19 @@ const UWowUiSet* UWowUiSet::Get()
 		}
 	}
 	return IsEngineExitRequested() ? nullptr : Held.Get();
+}
+
+UTexture2D* UWowUiSet::PictureNamed(FName Name) const
+{
+	if (UTexture2D* const* Found = Pictures.Find(Name))
+	{
+		return *Found;
+	}
+	const TSoftObjectPtr<UTexture2D>* Map = Maps.Find(Name);
+	UTexture2D* Its = Map ? Map->LoadSynchronous() : nullptr;
+	if (Its)
+	{
+		Read.AddUnique(Its);
+	}
+	return Its;
 }

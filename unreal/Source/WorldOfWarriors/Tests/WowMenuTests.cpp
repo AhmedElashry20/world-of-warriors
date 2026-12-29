@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Game/WowGameState.h"
 #include "Game/WowMenuMode.h"
 #include "Game/WowUserSettings.h"
 #include "GameFramework/PlayerController.h"
@@ -40,6 +41,7 @@ namespace
 		int32 Tab = 0;       // how many tabs on
 		int32 Down = 0;      // how far down
 		bool bQuestion = false;
+		bool bStarts = false; // the match itself: the loading screen, then the ground under his feet
 	};
 }
 
@@ -52,10 +54,11 @@ public:
 		FParse::Value(FCommandLine::Get(), TEXT("WowPages="), Only, false);
 		TArray<FString> Names;
 		Only.ParseIntoArray(Names, TEXT(","));
-		for (const FShown& S : TArray<FShown>{{TEXT("home"), EWowPage::Home}, {TEXT("play"), EWowPage::Play}, {TEXT("weapons"), EWowPage::Weapons, 0, 3}, {TEXT("weapons_sniper"), EWowPage::Weapons, 4, 2},
+		for (const FShown& S : TArray<FShown>{{TEXT("home"), EWowPage::Home}, {TEXT("play"), EWowPage::Play}, {TEXT("cities"), EWowPage::Maps}, {TEXT("weapons"), EWowPage::Weapons, 0, 3}, {TEXT("weapons_sniper"), EWowPage::Weapons, 4, 2},
 				 {TEXT("soldier"), EWowPage::Soldier}, {TEXT("settings_graphics"), EWowPage::Settings}, {TEXT("settings_graphics_down"), EWowPage::Settings, 0, 12},
 				 {TEXT("settings_sound"), EWowPage::Settings, 1, 1}, {TEXT("settings_controls"), EWowPage::Settings, 2}, {TEXT("settings_keys"), EWowPage::Settings, 2, 16},
-				 {TEXT("settings_game"), EWowPage::Settings, 3, 1}, {TEXT("settings_game_down"), EWowPage::Settings, 3, 9}, {TEXT("credits"), EWowPage::Credits}, {TEXT("quit"), EWowPage::Home, 0, 0, true}})
+				 {TEXT("settings_game"), EWowPage::Settings, 3, 1}, {TEXT("settings_game_down"), EWowPage::Settings, 3, 9}, {TEXT("credits"), EWowPage::Credits}, {TEXT("quit"), EWowPage::Home, 0, 0, true},
+				 {TEXT("loading"), EWowPage::Home, 0, 0, false, true}})
 		{
 			if (Names.IsEmpty() || Names.ContainsByPredicate([&S](const FString& N) { return S.Name.StartsWith(N); }))
 			{
@@ -86,6 +89,10 @@ public:
 		{
 			World = Context.WorldType == EWorldType::Game ? Context.World() : World;
 		}
+		if (Left >= 0.0)
+		{
+			return Arrived(World, Now);
+		}
 		AWowMenuController* PC = World ? Cast<AWowMenuController>(World->GetFirstPlayerController()) : nullptr;
 		const TSharedPtr<SWowShell> Shell = PC ? PC->GetShell() : nullptr;
 		UWowUiSubsystem* Ui = UWowUiSubsystem::Get(World);
@@ -108,6 +115,15 @@ public:
 		{
 			Since = Now;
 			Shell->Go(S.Page);
+			if (S.bStarts)
+			{
+				FWowMatchChoice Choice;
+				Choice.Map = UWowUiSubsystem::Maps().Last().Id;  // (the range: the quickest to load)
+				Choice.Squad = 2;
+				Ui->StartMatch(Choice);
+				Left = Now;
+				return false;
+			}
 			// The first of its items has the hand, whatever ran before.
 			for (int32 I = 0; I < S.Tab; ++I)
 			{
@@ -144,6 +160,11 @@ public:
 			Tap(EKeys::Escape);
 			Test->TestFalse(TEXT("Escape answers no"), Shell->IsAsking());
 		}
+		if (S.Page == EWowPage::Maps)
+		{
+			Tap(EKeys::Escape);
+			Test->TestTrue(TEXT("Escape leads from the cities to the match's page"), Shell->Where() == EWowPage::Play);
+		}
 		if (S.Page != EWowPage::Home)
 		{
 			Tap(EKeys::Escape);
@@ -156,6 +177,34 @@ public:
 	}
 
 private:
+	// The match asked for in the lobby: loaded, and the player standing in it on his side.
+	bool Arrived(const UWorld* World, double Now)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+		const UWowUiSubsystem* Ui = UWowUiSubsystem::Get(World);
+		if (!bPictured && Now - Left > 0.5)
+		{
+			bPictured = true;
+			FScreenshotRequest::RequestScreenshot(TEXT("Menu_") + All[Index].Name, true, false);  // (the loading screen, come in)
+			return false;
+		}
+		if (GS && PC && PC->GetPawn() && Ui && !Ui->IsTravelling())
+		{
+			const FWowOffer* Mode = UWowUiSubsystem::ModeOf(GS);
+			Test->TestTrue(TEXT("The mode is the one asked for"), Mode && Mode->Id == FName("tdm"));
+			Test->TestTrue(TEXT("... and so is the place"), World->GetMapName().EndsWith(UWowUiSubsystem::Maps().Last().Id.ToString()));
+			UE_LOG(LogTemp, Display, TEXT("The lobby's match began after %.1f s"), Now - Left);
+			return true;
+		}
+		if (Now - Left > 90.0)
+		{
+			Test->AddError(TEXT("The match of the lobby never began"));
+			return true;
+		}
+		return false;
+	}
+
 	void Keys(SWowShell& Shell)
 	{
 		// Down moves on, the accept key opens, the tabs turn, Escape comes back.
@@ -194,6 +243,7 @@ private:
 	double Began = -1.0;
 	double ReadyAt = 0.0;
 	double Since = -1.0;
+	double Left = -1.0;   // when the match was asked for
 	bool bPictured = false;
 	bool bKeys = false;
 };
