@@ -19,7 +19,7 @@ public class WorldOfWarriors : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Slate", "SlateCore", "RenderCore", "RHI",
+			"Slate", "SlateCore", "RenderCore", "RHI", "AudioMixer",
 		});
 
 		// The engine-neutral rules (Rules/): standard C++, shared with unreal/RulesTests.
