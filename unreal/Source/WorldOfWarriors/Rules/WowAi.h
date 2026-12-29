@@ -54,6 +54,7 @@ struct Contact
 	int Id = 0;
 	Vec3 Position;          // feet
 	double ChestHeight = 1.3;
+	double EyeHeight = 1.55;
 	bool bAlive = true;
 	int Stance = 0;         // Movement::Stand / Crouch / Prone
 	double Speed = 0.0;
@@ -87,8 +88,9 @@ struct Self
 double SightRangeFor(const Contact& C, bool bNight, double SightScale = 1.0);
 double StepsHeardWithin(const Contact& C);
 // Whether an observer at `Eye` facing `Yaw` sees `C` now.
+// (`Height`: what of him it sees, over his feet: the chest, or the eyes over some cover.)
 bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World,
-	double SightScale = 1.0);
+	double SightScale = 1.0, double* Height = nullptr);
 
 struct Intent
 {

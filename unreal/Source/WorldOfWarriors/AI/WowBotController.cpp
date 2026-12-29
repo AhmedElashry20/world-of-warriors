@@ -1,6 +1,9 @@
 #include "AI/WowBotController.h"
 
+#include "AI/WowGround.h"
+
 #include "Combat/WowSmokeSubsystem.h"
+#include "Combat/WowThrowable.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
@@ -8,6 +11,8 @@
 #include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NavigationSystem.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
@@ -16,13 +21,15 @@
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
 
+#include <algorithm>
+
 namespace
 {
-	// The static world for the brain's line of sight.
+	// The static world for the brain: its line of sight, and the ground it can walk on.
 	class FWorldSight final : public Wow::Ai::IAiWorld
 	{
 	public:
-		FWorldSight(UWorld* InWorld, const AActor* InSelf) : World(InWorld), Self(InSelf) {}
+		FWorldSight(UWorld* InWorld, const APawn* InSelf) : World(InWorld), Self(InSelf) {}
 
 		virtual bool Clear(const Wow::Vec3& From, const Wow::Vec3& To) const override
 		{
@@ -38,10 +45,47 @@ namespace
 			return !World->LineTraceTestByObjectType(A, B, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
 		}
 
+		virtual bool Stand(const Wow::Vec3& Near, double Within, Wow::Vec3& Out) const override
+		{
+			UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+			const ANavigationData* Ground = Nav ? Nav->GetNavDataForProps(Self->GetNavAgentPropertiesRef(), Self->GetNavAgentLocation()) : nullptr;
+			FNavLocation On;
+			if (!Ground || !Nav->ProjectPointToNavigation(WowConvert::ToUnreal(Near), On, FVector(Within * 100.0, Within * 100.0, 300.0), Ground))
+			{
+				return false;
+			}
+			const FVector Feet = Self->GetNavAgentLocation();
+			if (Within <= 1.5)
+			{
+				// A few steps: nothing in the way of them.
+				FVector Hit;
+				if (UNavigationSystemV1::NavigationRaycast(World, Feet, On.Location, Hit))
+				{
+					return false;
+				}
+			}
+			else
+			{
+				// Not inside a shut house or on a roof nothing leads to.
+				FPathFindingQuery Query(Self->GetController(), *Ground, Feet, On.Location);
+				Query.SetAllowPartialPaths(false);
+				if (!Nav->TestPathSync(Query))
+				{
+					return false;
+				}
+			}
+			Out = WowConvert::ToRules(On.Location);
+			return true;
+		}
+
 	private:
 		UWorld* World;
-		const AActor* Self;
+		const APawn* Self;
 	};
+
+	// The middle of a soldier's chest and his eyes over his feet, by stance.
+	double ChestOf(int32 Stance) { return Stance == 0 ? 1.3 : (Stance == 1 ? 0.8 : (Stance == 2 ? 0.22 : 0.4)); }
+	double EyesOf(int32 Stance) { return Stance == 0 ? 1.55 : (Stance == 1 ? 1.02 : (Stance == 2 ? 0.35 : 0.7)); }
 }
 
 AWowBotController::AWowBotController()
@@ -63,8 +107,19 @@ void AWowBotController::OnPossess(APawn* InPawn)
 	Throw = Wow::Ai::ThrowPlan();
 	HoldLeft = 0.0;
 	bReleasing = false;
+	bPistol = false;
+	bLandAt = false;
+	JamRun = 0;
+	JamFor = 0.0;
+	LastMoveGoal = FVector(FLT_MAX);
+	Brain->Fresh();
 	Brain->Skill = Skill;
-	Brain->Morale = 1.0;
+	PlanRounds();
+	// (Its path pushes its body as a player's stick does: the same weight to start and to stop.)
+	if (UNavMovementComponent* Legs = InPawn ? Cast<UNavMovementComponent>(InPawn->GetMovementComponent()) : nullptr)
+	{
+		Legs->GetNavMovementProperties()->bUseAccelerationForPaths = true;
+	}
 	if (PatrolPoints.IsEmpty())
 	{
 		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
@@ -74,11 +129,177 @@ void AWowBotController::OnPossess(APawn* InPawn)
 	}
 }
 
-void AWowBotController::HearShot(const FVector& From)
+void AWowBotController::PlanRounds()
+{
+	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+	const int32 Side = Mine ? Mine->Team : -1;
+	if (Side != 0 && Side != 1)
+	{
+		return;
+	}
+	FVector Ends[2];
+	if (!WowGround::Ends(GetWorld(), Ends))
+	{
+		return;
+	}
+	// Its place in the row of its side's bots: the lanes are shared out evenly.
+	int32 Mates = 0;
+	int32 Before = 0;
+	for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
+	{
+		const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
+		if (PS && PS->Team == Side)
+		{
+			++Mates;
+			Before += FMath::Abs(PS->MatchId) < FMath::Abs(Mine->MatchId) ? 1 : 0;
+		}
+	}
+	const double Lane = Mates > 1 ? -1.0 + 2.0 * Before / (Mates - 1) : 0.0;
+	Brain->Round.Begin(WowConvert::ToRules(Ends[Side]), WowConvert::ToRules(Ends[1 - Side]), Lane);
+}
+
+void AWowBotController::HearShot(const FVector& From, const AController* By)
 {
 	if (Brain && GetPawn())
 	{
-		Brain->HearShot(WowConvert::ToRules(From), WowConvert::ToRules(GetPawn()->GetActorLocation()));
+		const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+		const AWowPlayerState* Theirs = By ? By->GetPlayerState<AWowPlayerState>() : nullptr;
+		const bool bMate = Mine && Theirs && Mine->Team >= 0 && Mine->Team == Theirs->Team;
+		Brain->HearShot(WowConvert::ToRules(From), WowConvert::ToRules(GetPawn()->GetActorLocation()), bMate);
+	}
+}
+
+Wow::Vec2 AWowBotController::LandAt(const Wow::Vec2& Want)
+{
+	// On the ground, with a way on from it: a roof is a place to be shot at and no way down.
+	if (!bLandAt || (Want - LandWant).Length() > 5.0)
+	{
+		bLandAt = true;
+		LandWant = LandSpot = Want;
+		FVector Ground;
+		double Floor = 0.0;
+		if (const TActorIterator<APlayerStart> Start(GetWorld()); Start)
+		{
+			Floor = Start->GetActorLocation().Z;
+		}
+		if (WowGround::Open(GetWorld(), WowConvert::GroundToUnreal(Want, Floor), 4000.0, 600.0, Ground))
+		{
+			LandSpot = WowConvert::GroundToRules(Ground);
+		}
+	}
+	return LandSpot;
+}
+
+const AWowCharacter* AWowBotController::ToHelp(const AWowCharacter* Me) const
+{
+	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+	const AWowCharacter* Down = nullptr;
+	double Best = 4000.0;
+	TArray<const AWowCharacter*> Mates;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); Mine && It; ++It)
+	{
+		const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
+		if (*It == Me || !It->IsAlive() || !PS || PS->Team != Mine->Team)
+		{
+			continue;
+		}
+		Mates.Add(*It);
+		const double D = FVector::Dist(It->GetActorLocation(), Me->GetActorLocation());
+		if (It->IsKnocked() && D < Best)
+		{
+			Best = D;
+			Down = *It;
+		}
+	}
+	// (One goes, the nearest; the others keep watch.)
+	for (const AWowCharacter* M : Mates)
+	{
+		if (Down && !M->IsKnocked() && !M->IsPlayerControlled() && FVector::Dist(M->GetActorLocation(), Down->GetActorLocation()) < Best)
+		{
+			return nullptr;
+		}
+	}
+	return Down;
+}
+
+void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
+{
+	AWowCharacter* Me = GetPawn<AWowCharacter>();
+	const FVector Here = Me->GetActorLocation();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
+	HopLeft = FMath::Max(0.0, HopLeft - DeltaSeconds);
+	AsideLeft = FMath::Max(0.0, AsideLeft - DeltaSeconds);
+	if (!I.bMove || I.bStep)
+	{
+		if (LastMoveGoal.X != FLT_MAX)
+		{
+			StopMovement();
+			LastMoveGoal = FVector(FLT_MAX);
+		}
+		if (I.bMove)
+		{
+			Me->AddMovementInput((Goal - Here).GetSafeNormal2D(), 1.f);
+		}
+		JamFor = 0.0;
+		JamRun = 0;
+		JamAt = Here;
+		return;
+	}
+	// A new way when the goal has moved, by more the further off it is; or when the last one ended
+	// short of it.
+	const bool bIdle = GetMoveStatus() == EPathFollowingStatus::Idle;
+	const double Replan = FMath::Clamp(FVector::Dist(Goal, Here) * 0.2, ReplanLeast, ReplanMost);
+	if (FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(Replan) || (bIdle && Now - AskedAt > 0.4))
+	{
+		AskedAt = Now;
+		LastMoveGoal = Goal;
+		if (MoveToLocation(Goal, 25.f, false, true, true) == EPathFollowingRequestResult::Failed)
+		{
+			Brain->GiveUpWay();
+			LastMoveGoal = FVector(FLT_MAX);
+			return;
+		}
+	}
+	// Getting nowhere: first over it (a step, a low wall), then to one side of it, then not there.
+	const double Gone = FVector::Dist2D(Here, JamAt);
+	if (Gone > JamMove || Me->TraverseKind() != Wow::Movement::Traverse::None)
+	{
+		JamRun = Gone > JamFree ? 0 : JamRun;
+		JamAt = Here;
+		JamFor = 0.0;
+	}
+	else if ((JamFor += DeltaSeconds) > JamAfter)
+	{
+		JamFor = 0.0;
+		++JamRun;
+		HopLeft = 0.5;
+		LastMoveGoal = FVector(FLT_MAX);
+		if (JamRun >= 2)
+		{
+			AsideLeft = FMath::FRandRange(0.7f, 1.3f);
+			AsideWay = FMath::RandBool() ? 1.0 : -1.0;
+		}
+		if (JamRun >= 3)
+		{
+			JamRun = 0;
+			Brain->GiveUpWay();
+		}
+	}
+	if (AsideLeft > 0.0)
+	{
+		Me->AddMovementInput(FVector::CrossProduct(FVector::UpVector, (Goal - Here).GetSafeNormal2D()) * AsideWay, 1.5f);
+	}
+	// Not into each other's backs.
+	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		const FVector Off = Here - It->GetActorLocation();
+		if (*It != Me && It->IsAlive() && Off.SizeSquared() < FMath::Square(150.0) && Mine && It->GetPlayerState<AWowPlayerState>()
+			&& It->GetPlayerState<AWowPlayerState>()->Team == Mine->Team)
+		{
+			Me->AddMovementInput(Off.GetSafeNormal2D(), 0.6f);
+		}
 	}
 }
 
@@ -174,6 +395,13 @@ void AWowBotController::Tick(float DeltaSeconds)
 		const UWowMovementComponent* Move = Cast<UWowMovementComponent>(Other->GetCharacterMovement());
 		C.bSprinting = Move && Move->CanSprintNow();
 		C.Tactical = Other->GetVitals() ? Other->GetVitals()->GetTactical() : 5.0;
+		C.ChestHeight = ChestOf(P.Stance);
+		C.EyeHeight = EyesOf(P.Stance);
+		C.bFiring = Other->GetWeapon() && GetWorld()->GetTimeSeconds() - Other->GetWeapon()->GetShotAt() < 0.5;
+		C.bBot = !Other->IsPlayerControlled();
+		C.bHelpless = Other->IsKnocked();
+		// (Somebody just back is left a moment.)
+		C.bSpawnProtected = Other->GetGameTimeSinceCreation() < 2.5f;
 		Enemies.push_back(C);
 	}
 	// Nothing going on: the mode's objective (a flag, the hardpoint), else its own patrol.
@@ -208,7 +436,38 @@ void AWowBotController::Tick(float DeltaSeconds)
 			bNight = Wow::Needs::IsNight(Hour, Me->Rules());
 		}
 	}
-	const Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->GetActorLocation()),
+	// What it knows of itself.
+	const UWowWeaponComponent* Kitbag = Me->GetWeapon();
+	const Wow::Loadout* Kit = Kitbag ? Kitbag->GetLoadout() : nullptr;
+	Brain->Body = Wow::Ai::Self();
+	Brain->Body.Health = V ? V->GetHealth() : 100.0;
+	Brain->Body.Speed = Me->GetVelocity().Size2D() / 100.0;
+	if (Kit)
+	{
+		const Wow::WeaponSim& Held = Kit->Current();
+		Brain->Body.Ammo = Held.Ammo;
+		Brain->Body.Magazine = Held.Data.Magazine;
+		Brain->Body.bReloading = Held.IsReloading();
+		Brain->Body.bBleeding = Kit->bBleeding;
+		Brain->Body.bLimbHurt = Kit->bLimbHurt;
+		Brain->Body.bHasCure = !Kit->HealChoice().empty();
+		Brain->Body.bTreating = Kit->HealLeft > 0.0;
+		Brain->Body.Pills = Kit->Pills;
+		Brain->Body.Boost = Kit->Boost;
+		Brain->Body.bBusy = Kit->IsBusy();
+	}
+	// Live grenades about: seen, or heard to drop close by.
+	Brain->Dangers.clear();
+	for (TActorIterator<AWowThrowable> It(GetWorld()); It; ++It)
+	{
+		const double Off = FVector::Dist(It->GetActorLocation(), Me->GetActorLocation());
+		if (It->GetKind() == Wow::Throwables::Frag && Off < Wow::Ai::Brain::GrenadeFlee * 100.0
+			&& (Off < 400.0 || Sight.Clear(WowConvert::ToRules(Me->EyeLocation()), WowConvert::ToRules(It->GetActorLocation() + FVector(0.0, 0.0, 12.0)))))
+		{
+			Brain->Dangers.push_back(WowConvert::ToRules(It->GetActorLocation()));
+		}
+	}
+	Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->FeetLocation()),
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);
 
@@ -246,18 +505,42 @@ void AWowBotController::Tick(float DeltaSeconds)
 		if (GS && GS->ZoneRadius > 0.f && Me->DropPhase() != Wow::Drop::Phase::Plane)
 		{
 			const double Spread = FMath::Min(GS->ZoneRadius * 0.6, 8000.0) / 100.0;
-			const Wow::Vec2 Spot = Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0);
+			const Wow::Vec2 Spot = LandAt(Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0));
 			const FVector To = WowConvert::GroundToUnreal(Spot, Me->GetActorLocation().Z) - Me->GetActorLocation();
 			Me->AddMovementInput(To.GetSafeNormal2D(), FMath::Clamp(static_cast<float>(To.Size2D() / 2000.0), 0.f, 1.f));
 		}
 		return;
 	}
+	bool bUse = false;
+	// Knocked down: it crawls to the nearest of its own. A teammate down, and nobody about: to him, and
+	// Use held beside him until he is up.
+	if (Me->IsKnocked())
+	{
+		const Wow::Vec3 Here = WowConvert::ToRules(Me->GetActorLocation());
+		const auto Near = std::min_element(Friends.begin(), Friends.end(), [&Here](const Wow::Vec3& A, const Wow::Vec3& B) { return (A - Here).Length() < (B - Here).Length(); });
+		I = Wow::Ai::Intent();
+		I.bProne = true;
+		I.bMove = Near != Friends.end() && (*Near - Here).Length() > 1.5;
+		I.MoveTo = I.bMove ? *Near : Here;
+		I.bAlong = I.bMove;
+	}
+	else if (const AWowCharacter* Down = Brain->QuietFor() > 2.5 ? ToHelp(Me) : nullptr)
+	{
+		const double Off = FVector::Dist(Down->FeetLocation(), Me->FeetLocation());
+		bUse = Off < Wow::Downed::ReviveReach * 90.0;
+		I = Wow::Ai::Intent();
+		I.bMove = !bUse;
+		I.MoveTo = WowConvert::ToRules(Down->FeetLocation());
+		I.bAlong = !bUse;
+		I.bSprint = Off > 800.0;
+		I.bCrouch = bUse;
+	}
 	// A grenade: where the target went behind cover (the brain decides, a player's throw does it).
 	UWowWeaponComponent* Gun = Me->GetWeapon();
-	if (HoldLeft <= 0.0 && !bReleasing && Thrower && Gun)
+	if (HoldLeft <= 0.0 && !bReleasing && Thrower && Gun && Kit && !Kit->IsBusy() && Me->TraverseKind() == Wow::Movement::Traverse::None)
 	{
 		const FVector Hand = Me->EyeLocation() - FVector(0.0, 0.0, 15.0);
-		const Wow::Ai::ThrowPlan P = Thrower->Decide(DeltaSeconds, *Brain, WowConvert::ToRules(Hand), Gun->GrenadesLeft(), Friends, Sight);
+		const Wow::Ai::ThrowPlan P = Thrower->Decide(DeltaSeconds, *Brain, WowConvert::ToRules(Hand), Gun->GrenadesLeft(), Friends, Sight, Kit->FlashCount, Kit->SmokeCount);
 		if (P.bThrow)
 		{
 			Throw = P;
@@ -267,6 +550,14 @@ void AWowBotController::Tick(float DeltaSeconds)
 			const FRotator Turn = (Want - GetControlRotation()).GetNormalized();
 			const double TurnTime = FMath::Max(FMath::Abs(Turn.Yaw), FMath::Abs(Turn.Pitch)) / ThrowTurnRate;
 			HoldLeft = FMath::Max(P.Cook, TurnTime + 0.05);
+			if (P.Kind == Wow::Ai::ThrowKind::Flash)
+			{
+				Brain->Flashed(Wow::GrenadeSim::Fuse);
+			}
+			else if (P.Kind == Wow::Ai::ThrowKind::Smoke)
+			{
+				Brain->Smoked(P.At);
+			}
 		}
 	}
 	const bool bHolding = HoldLeft > 0.0;
@@ -285,6 +576,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 		{
 			bReleasing = false;
 		}
+		I.bMove = false;
 	}
 	// Look: turn the view towards the point, at a human's turning speed.
 	else if (I.bLook)
@@ -292,62 +584,62 @@ void AWowBotController::Tick(float DeltaSeconds)
 		// A trained shot allows for the drop and the wind at the target's distance (Wow::Ballistics::
 		// AimFor), as well as its skill lets it judge them.
 		FVector Look = WowConvert::ToUnreal(I.LookAt);
-		const UWowWeaponComponent* Weapon = Me->GetWeapon();
-		const Wow::Loadout* Held = Weapon ? Weapon->GetLoadout() : nullptr;
-		if (I.bAim && Held)
+		if (I.bAim && Kit)
 		{
-			const Wow::WeaponData& Data = Held->Current().Data;
+			const Wow::WeaponData& Data = Kit->Current().Data;
 			const Wow::Vec3 Eye = WowConvert::ToRules(Me->EyeLocation());
 			const Wow::Vec3 Spot = Wow::Ballistics::AimFor(Eye, I.LookAt, AWowGameState::WindIn(GetWorld(), Me->Rules()), Data.DriftK,
 				Data.MuzzleSpeed, Data.ZeroRange);
 			Look = WowConvert::ToUnreal(I.LookAt + (Spot - I.LookAt) * FMath::Clamp(static_cast<double>(Skill), 0.5, 1.0));
 		}
-		const FVector To = Look - Me->EyeLocation();
-		const FRotator Want = To.Rotation();
-		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, 260.f));
+		FRotator Want = (Look - Me->EyeLocation()).Rotation();
+		// Never dead on (Wow::Ai::Hands).
+		Want.Yaw -= FMath::RadiansToDegrees(I.AimYaw);
+		Want.Pitch += FMath::RadiansToDegrees(I.AimPitch);
+		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, static_cast<float>(I.Target != 0 ? TurnRate : TurnRate * 0.6)));
 	}
-	// Move: the navigation mesh finds the way (a new request only when the goal moves).
-	if (I.bMove && !bThrowing)
+	// Or the way it goes, glancing to the sides.
+	else if (I.bAlong)
 	{
-		const FVector MoveGoal = WowConvert::ToUnreal(I.MoveTo);
-		// A goal that walks (keeping with the player, the mode's objective) is followed loosely: a new
-		// way once it has gone ReplanFollow on (the test bed's FOLLOW_REPLAN), not every step it takes.
-		const bool bLoose = I.Mode == Wow::Ai::State::Patrol && Brain->bObjective;
-		const double Replan = bLoose ? ReplanFollow : 100.0;
-		const bool bThere = Me->GetActorLocation().Equals(LastMoveGoal, 150.0);
-		if (FVector::DistSquared(MoveGoal, LastMoveGoal) > FMath::Square(Replan) || (bLoose && bThere && FVector::DistSquared(MoveGoal, LastMoveGoal) > FMath::Square(100.0)))
+		const FVector Going = Me->GetVelocity();
+		const FVector Way = GetMoveStatus() == EPathFollowingStatus::Moving ? GetPathFollowingComponent()->GetCurrentDirection() : Going;
+		if (Way.SizeSquared2D() > 0.01)
 		{
-			MoveToLocation(MoveGoal, 80.f);
-			LastMoveGoal = MoveGoal;
+			const FRotator Want(0.0, Way.Rotation().Yaw - FMath::RadiansToDegrees(I.Glance), 0.0);
+			SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, static_cast<float>(I.bSprint ? TurnRate : TurnRate * 0.7)));
 		}
 	}
-	else if (LastMoveGoal.X != FLT_MAX)
+	Walk(I, DeltaSeconds);
+	// Empty, and somebody near: the pistol, until it is quiet again.
+	if (Kit)
 	{
-		StopMovement();
-		LastMoveGoal = FVector(FLT_MAX);
+		const double Off = FVector::Dist(WowConvert::ToUnreal(Brain->LastKnown), Me->GetActorLocation());
+		bPistol = bPistol ? Brain->QuietFor() < 2.0 : (I.Mode == Wow::Ai::State::Combat && !Kit->PrimaryEmpty() && Kit->Current().Ammo == 0 && Brain->QuietFor() < 0.2
+			&& (Off < 1300.0 || Kit->Current().Reserve == 0));
 	}
 	// The buttons, as a player's.
 	FWowInputFrame Frame;
 	Frame.Seq = ++Seq;
 	const FRotator View = GetControlRotation();
-	Frame.Yaw = static_cast<float>(View.Yaw);
-	Frame.Pitch = static_cast<float>(View.Pitch);
-	Frame.Buttons = (I.bFire ? Wow::Input::Fire : 0u) | (I.bAim ? Wow::Input::Aim : 0u) | (I.bReload ? Wow::Input::Reload : 0u)
-		| (I.bCrouch ? Wow::Input::Crouch : 0u) | (I.bSprint && !I.bFire ? Wow::Input::Sprint : 0u);
-	// Bleeding or a limb hurt, and not in a fight: it treats itself (a player's button; the
-	// loadout picks the bandage or the kit). Sprinting would stop it.
-	// (Only when a bandage or a kit would be used, or one is in use; never fighting or falling back.)
-	const UWowWeaponComponent* Kitbag = Me->GetWeapon();
-	const Wow::Loadout* Meds = Kitbag ? Kitbag->GetLoadout() : nullptr;
-	if (Meds && I.Mode != Wow::Ai::State::Combat && I.Mode != Wow::Ai::State::Retreat && !I.bFire
-		&& (Meds->HealLeft > 0.0 || !Meds->HealChoice().empty()))
+	// (The recoil pulled back down, most of it, as a mouse does.)
+	const FVector2D Kick = Gun ? Gun->RecoilDegrees() : FVector2D::ZeroVector;
+	Frame.Yaw = static_cast<float>(View.Yaw + Kick.Y * Wow::Ai::Hands::RecoilControl);
+	Frame.Pitch = static_cast<float>(FRotator::NormalizeAxis(View.Pitch) - Kick.X * Wow::Ai::Hands::RecoilControl);
+	auto Press = [](bool bOn, uint32 Button) { return bOn ? Button : 0u; };
+	Frame.Buttons = Press(I.bFire, Wow::Input::Fire) | Press(I.bAim, Wow::Input::Aim) | Press(I.bReload && !bPistol, Wow::Input::Reload)
+		| Press(I.bCrouch, Wow::Input::Crouch) | Press(I.bProne, Wow::Input::Prone) | Press(I.bSprint && !I.bFire && !I.bCrouch, Wow::Input::Sprint)
+		| Press(I.Lean < 0, Wow::Input::LeanLeft) | Press(I.Lean > 0, Wow::Input::LeanRight) | Press(HopLeft > 0.0, Wow::Input::Jump)
+		| Press(bPistol, Wow::Input::Secondary) | Press(bUse, Wow::Input::Use);
+	// Treating itself (a player's button; the loadout picks the bandage or the kit).
+	if (I.bHeal || I.bPills)
 	{
-		Frame.Buttons = (Frame.Buttons & ~(Wow::Input::Sprint | Wow::Input::Fire | Wow::Input::Aim)) | Wow::Input::Heal;
+		Frame.Buttons = (I.bHeal ? Wow::Input::Heal : Wow::Input::Boost) | Wow::Input::Crouch;
 	}
 	if (bThrowing)
 	{
 		// Held while cooking; the releasing frame lets go (still aimed), and the grenade flies.
-		Frame.Buttons = (bHolding ? Wow::Input::Grenade : 0u) | (I.bCrouch ? Wow::Input::Crouch : 0u);
+		const uint32 Which = Throw.Kind == Wow::Ai::ThrowKind::Smoke ? Wow::Input::Smoke : (Throw.Kind == Wow::Ai::ThrowKind::Flash ? Wow::Input::Flash : 0u);
+		Frame.Buttons = (bHolding ? Wow::Input::Grenade | Which : 0u) | (I.bCrouch ? Wow::Input::Crouch : 0u);
 	}
 	// (No stick: the path follower moves the body; ApplyInput takes the sprint button as it is.)
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())

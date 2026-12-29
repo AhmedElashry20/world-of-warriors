@@ -55,6 +55,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	TSubclassOf<AWowBotController> BotControllerClass;
 
+	// How good they are (Wow::Ai::SkillFor: 0 easy, 1 normal, 2 hard; ?bots=easy|normal|hard asks for one).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 BotLevel = 1;
+
 	// The weather (Wow::Weather): 0 always clear (the team modes: the same air for both sides),
 	// above 0 that world's seed (Life mode: one seed, so every server has the same sky), -1 a
 	// fresh one each time the map starts (the combat operation).

@@ -35,6 +35,8 @@ AWowGameMode::AWowGameMode()
 void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	const FString Bots = UGameplayStatics::ParseOption(Options, TEXT("bots")).ToLower();
+	BotLevel = Bots == TEXT("easy") ? 0 : (Bots == TEXT("normal") ? 1 : (Bots == TEXT("hard") ? 2 : BotLevel));
 	Wow::MatchRules R;
 	R.TeamSize = TeamSize;
 	R.ScoreLimit = ScoreLimit;
@@ -435,6 +437,7 @@ void AWowGameMode::BalanceBots()
 		{
 			continue;
 		}
+		Bot->Skill = static_cast<float>(Wow::Ai::SkillFor(static_cast<Wow::Ai::Level>(BotLevel), FMath::FRand()));
 		if (AWowPlayerState* PS = StateOf(Bot))
 		{
 			PS->MatchId = Id;

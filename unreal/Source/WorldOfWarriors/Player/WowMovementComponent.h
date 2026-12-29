@@ -83,6 +83,8 @@ public:
 
 	// The body's own moves now (Rules/WowMove.h).
 	const FWowBodyMoves& BodyMoves() const { return Body; }
+	// Its own machine, on a server: how many times the server has put its moves right (the net test).
+	int32 GetCorrections() const { return Corrections; }
 	bool IsSliding() const { return Body.SlideLeft > 0.f; }
 	bool IsTraversing() const { return Body.Path.Active(); }
 	// On what the owner's Jump finds ahead (a low wall, a ledge, a window) the body goes over it, up it
@@ -159,6 +161,7 @@ protected:
 		FVector ServerGravityDirection) override;
 
 private:
+	int32 Corrections = 0;
 	FWowBodyMoves Body;
 	FWowMoveResponseContainer MoveResponseContainer;
 	// One step of the body's moves: the slide's start and end, the posture, the capsule's height.

@@ -167,13 +167,13 @@ void Rounds::Next(const Vec3& Me, const IAiWorld& World, Math::Random& Rng)
 	const Vec3 Side = Vec3{-Along.Z, 0.0, Along.X}.Normalized();
 	for (int Try = 0; Try < 6; ++Try)
 	{
-		// Forward by thirds in its lane, to the other end; from there on anywhere in the band but near
-		// its own start.
+		// Forward in its lane to about the middle, where the two sides meet, then on by quarters to the
+		// other end; from there anywhere in the band but near its own start.
 		double Share = 0.0;
 		double Across = Lane;
 		if (Leg < 3)
 		{
-			Share = 0.36 + 0.24 * Leg + Rng.Range(-0.06, 0.06);
+			Share = 0.46 + 0.25 * Leg + Rng.Range(-0.06, 0.06);
 			Across += Rng.Range(-0.25, 0.25);
 		}
 		else

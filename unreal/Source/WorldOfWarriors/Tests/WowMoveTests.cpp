@@ -5,6 +5,8 @@
 // Tools/play_test.sh runs it after the map's own test. For pictures of each move, eight moments of it
 // from the side and by the soldier's own eyes (Saved/Screenshots/*/Move_<name>_<n>.png), Tools/moves.sh:
 //   -WowMoves=slide,vault   only these    -WowStrips   with the pictures
+// On a client of a dedicated server (Tools/net_moves.sh) the server puts the stage up and the soldier in
+// his place through the commands below, and how often it had to put the client's moves right is said.
 
 #include "Misc/AutomationTest.h"
 
@@ -23,6 +25,8 @@
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
@@ -34,6 +38,7 @@
 #include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
 #include "ShaderCompiler.h"
+#include "TimerManager.h"
 #include "Survival/WowVitalsComponent.h"
 #include "UnrealClient.h"
 
@@ -47,6 +52,88 @@ namespace
 	{
 		PC->InputKey(FInputKeyEventArgs::CreateSimulated(K, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
 	}
+
+	// ---- The stage, over the map's middle ----
+	// How high over the map's first start (cm): clear of any house.
+	constexpr double StageHigh = 6000.0;
+	const FName StageTag(TEXT("WowMoveStage"));
+
+	FVector StageMiddle(UWorld* World)
+	{
+		const TActorIterator<APlayerStart> Start(World);
+		return (Start ? Start->GetActorLocation().GridSnap(100.0) : FVector::ZeroVector) + FVector(0.0, 0.0, StageHigh);
+	}
+
+	// A box on it: its middle's place ahead and to the right of the stage's own middle, its foot's
+	// height, its size (metres).
+	void Box(UWorld* World, double Ahead, double Right, double Foot, double Deep, double Wide, double High)
+	{
+		const FVector Where = StageMiddle(World) + FVector(Ahead, Right, Foot + High * 0.5) * 100.0;
+		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Where, FRotator::ZeroRotator);
+		A->SetMobility(EComponentMobility::Movable);
+		A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		A->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+		A->SetActorScale3D(FVector(Deep, Wide, High));
+		A->Tags.Add(StageTag);
+	}
+
+	void PutUp(UWorld* World)
+	{
+		Box(World, 0.0, 0.0, -1.0, 80.0, 80.0, 1.0);
+		// Lanes, five metres apart, each looked along +X from its own spot at -6 m.
+		Box(World, 1.5, -10.0, 0.0, 3.0, 3.0, 1.0);          // a crate
+		Box(World, 1.5, -5.0, 0.0, 3.0, 3.0, 1.9);           // a ledge
+		Box(World, 0.1, 5.0, 0.0, 0.2, 4.0, 0.95);           // a garden wall
+		Box(World, 0.125, 10.0, 0.0, 0.25, 4.0, 0.9);        // a window: under it,
+		Box(World, 0.125, 10.0, 2.1, 0.25, 4.0, 0.9);        // over it,
+		Box(World, 0.125, 8.65, 0.9, 0.25, 1.3, 1.2);        // and either side
+		Box(World, 0.125, 11.35, 0.9, 0.25, 1.3, 1.2);
+		Box(World, -6.0, 16.0, 0.0, 6.0, 0.4, 3.0);          // a wall to lean into
+	}
+
+	// The bots out of it, but one that is wanted.
+	void HoldStill(UWorld* World, const AActor* Wanted, bool bFights)
+	{
+		for (TActorIterator<AWowBotController> It(World); It; ++It)
+		{
+			APawn* P = It->GetPawn();
+			const bool bWanted = P && P == Wanted;
+			It->SetActorTickEnabled(bWanted && bFights);
+			if (P)
+			{
+				P->SetActorHiddenInGame(!bWanted);
+				P->SetActorEnableCollision(bWanted);
+				P->GetMovementComponent()->SetComponentTickEnabled(bWanted);
+			}
+		}
+	}
+
+	void PutThere(APawn* Me, double Ahead, double Right, double Up)
+	{
+		Cast<ACharacter>(Me)->GetCharacterMovement()->StopMovementImmediately();
+		Me->TeleportTo(StageMiddle(Me->GetWorld()) + FVector(Ahead, Right, Up + 0.92) * 100.0, FRotator::ZeroRotator, false, true);
+	}
+
+	// Asked of the server by the test's client.
+	FAutoConsoleCommandWithWorldAndArgs StageCommand(TEXT("wow.test.stage"), TEXT("Development: puts the moves test's stage up on this server and keeps its bots still"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World) {
+			if (World && World->GetNetMode() == NM_DedicatedServer)
+			{
+				PutUp(World);
+				FTimerHandle Handle;
+				World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([World]() { HoldStill(World, nullptr, false); }), 0.1f, true, 0.f);
+			}
+		}));
+	FAutoConsoleCommandWithWorldAndArgs PlaceCommand(TEXT("wow.test.put"), TEXT("Development: puts the players on this server at a place on that stage (ahead, right, up in metres)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World) {
+			for (TActorIterator<APlayerController> It(World); It && World->GetNetMode() == NM_DedicatedServer && Args.Num() == 3; ++It)
+			{
+				if (APawn* P = It->GetPawn())
+				{
+					PutThere(P, FCString::Atod(*Args[0]), FCString::Atod(*Args[1]), FCString::Atod(*Args[2]));
+				}
+			}
+		}));
 }
 
 class FWowMoveCommand : public IAutomationLatentCommand
@@ -106,17 +193,32 @@ public:
 			{
 				return false;
 			}
-			Build(World, Me);
-			FApp::SetUseFixedTimeStep(true);
-			FApp::SetFixedDeltaTime(1.0 / 60.0);
+			Build(World, PC);
+			if (World->GetNetMode() == NM_Standalone)
+			{
+				FApp::SetUseFixedTimeStep(true);
+				FApp::SetFixedDeltaTime(1.0 / 60.0);
+			}
 			return false;
 		}
-		Still(World);
+		if (World->GetNetMode() != NM_Client)
+		{
+			HoldStill(World, Foe.Get(), bFoeFights);
+		}
 		const double Now = World->GetTimeSeconds();
 		if (At < 0.0)
 		{
 			Start(PC, Me);
 			At = Now;
+			bThere = World->GetNetMode() != NM_Client;
+			return false;
+		}
+		if (!bThere)
+		{
+			// Until the server's word that he stands there has come, and he stands still.
+			bThere = Now - At > 1.5;
+			At = bThere ? Now : At;
+			Righted = Cast<UWowMovementComponent>(Me->GetCharacterMovement())->GetCorrections();
 			return false;
 		}
 		const double T = Now - At;
@@ -124,7 +226,14 @@ public:
 		{
 			Picture(World, PC, Me, T);
 		}
-		if (Step(World, PC, Me, T))
+		const bool bThrough = Step(World, PC, Me, T);
+		if (bThrough && World->GetNetMode() == NM_Client)
+		{
+			const int32 Now2 = Cast<UWowMovementComponent>(Me->GetCharacterMovement())->GetCorrections();
+			Test->AddInfo(FString::Printf(TEXT("NET %s: put right %d times"), MoveNames[static_cast<int32>(Moves[Index])], Now2 - Righted));
+			Test->TestTrue(FString::Printf(TEXT("%s: the server agrees with the client's moves"), MoveNames[static_cast<int32>(Moves[Index])]), Now2 - Righted <= 2);
+		}
+		if (bThrough)
 		{
 			for (const FKey& K : {EKeys::W, EKeys::A, EKeys::D, EKeys::LeftShift, EKeys::C, EKeys::Z, EKeys::SpaceBar, EKeys::Q, EKeys::E, EKeys::LeftMouseButton, EKeys::RightMouseButton})
 			{
@@ -154,49 +263,23 @@ private:
 		return true;
 	}
 
-	// A box on the stage: its middle's place ahead and to the right of the stage's own middle, its
-	// foot's height, its size (metres).
-	AActor* Box(UWorld* World, double Ahead, double Right, double Foot, double Deep, double Wide, double High)
+	void Build(UWorld* World, APlayerController* PC)
 	{
-		const FVector Where = Base + FVector(Ahead, Right, Foot + High * 0.5) * 100.0;
-		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Where, FRotator::ZeroRotator);
-		A->SetMobility(EComponentMobility::Movable);
-		A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		A->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
-		A->SetActorScale3D(FVector(Deep, Wide, High));
-		Stage.Add(A);
-		return A;
-	}
-
-	void Build(UWorld* World, const AWowCharacter* Me)
-	{
-		Base = FVector(Me->GetActorLocation().X, Me->GetActorLocation().Y, Me->GetActorLocation().Z + 6000.0);
-		Floor = Box(World, 0.0, 0.0, -1.0, 80.0, 80.0, 1.0);
-		// Lanes, five metres apart, each looked along +X from its own spot at -6 m.
-		Box(World, 1.5, -10.0, 0.0, 3.0, 3.0, 1.0);          // a crate
-		Box(World, 1.5, -5.0, 0.0, 3.0, 3.0, 1.9);           // a ledge
-		Box(World, 0.1, 5.0, 0.0, 0.2, 4.0, 0.95);           // a garden wall
-		Box(World, 0.125, 10.0, 0.0, 0.25, 4.0, 0.9);        // a window: under it,
-		Box(World, 0.125, 10.0, 2.1, 0.25, 4.0, 0.9);        // over it,
-		Box(World, 0.125, 8.65, 0.9, 0.25, 1.3, 1.2);        // and either side
-		Box(World, 0.125, 11.35, 0.9, 0.25, 1.3, 1.2);
-		Box(World, -6.0, 16.0, 0.0, 6.0, 0.4, 3.0);          // a wall to lean into
-	}
-
-	// The bots out of it, but one that is wanted.
-	void Still(UWorld* World)
-	{
-		for (TActorIterator<AWowBotController> It(World); It; ++It)
+		Base = StageMiddle(World);
+		PutUp(World);
+		for (TActorIterator<AActor> It(World); It; ++It)
 		{
-			APawn* P = It->GetPawn();
-			const bool bWanted = P && P == Foe.Get();
-			It->SetActorTickEnabled(bWanted && bFoeFights);
-			if (P)
+			if (It->ActorHasTag(StageTag))
 			{
-				P->SetActorHiddenInGame(!bWanted);
-				P->SetActorEnableCollision(bWanted);
-				P->GetMovementComponent()->SetComponentTickEnabled(bWanted);
+				Stage.Add(*It);
 			}
+		}
+		Floor = Stage[0];
+		if (World->GetNetMode() == NM_Client)
+		{
+			PC->ServerExec(TEXT("wow.test.stage"));
+			// (Only what the player does by himself: nobody shoots or falls here.)
+			Moves.RemoveAll([](EMove M) { return M >= EMove::Behind; });
 		}
 	}
 
@@ -215,7 +298,7 @@ private:
 		default: Right = -16.0; break;
 		}
 		Put(PC, Me, Ahead, Right, 0.0);
-		if (UWowVitalsComponent* V = Me->GetVitals(); V && V->HasSheet() && Me->IsAlive())
+		if (UWowVitalsComponent* V = Me->GetVitals(); Me->HasAuthority() && V && V->HasSheet() && Me->IsAlive())
 		{
 			V->Treated(true);
 			V->HealTo(100.f);
@@ -226,8 +309,14 @@ private:
 
 	void Put(APlayerController* PC, AWowCharacter* Me, double Ahead, double Right, double Up)
 	{
-		Me->GetCharacterMovement()->StopMovementImmediately();
-		Me->TeleportTo(Base + FVector(Ahead, Right, Up + 0.92) * 100.0, FRotator::ZeroRotator, false, true);
+		if (Me->GetNetMode() == NM_Client)
+		{
+			PC->ServerExec(FString::Printf(TEXT("wow.test.put %.2f %.2f %.2f"), Ahead, Right, Up));
+		}
+		else
+		{
+			PutThere(Me, Ahead, Right, Up);
+		}
 		PC->SetControlRotation(FRotator::ZeroRotator);
 	}
 
@@ -667,6 +756,8 @@ private:
 	FAutomationTestBase* Test = nullptr;
 	TArray<EMove> Moves;
 	int32 Index = 0;
+	bool bThere = true;
+	int32 Righted = 0;
 	bool bStrips = false;
 	bool bEyes = false;
 	double Began = -1.0;

@@ -126,6 +126,8 @@ public:
 	const Wow::WeaponData* HeldData() const { return Loadout ? &Loadout->Current().Data : nullptr; }
 	// Shots fired by the player at this machine (predicted, or the host's own): the view's punch.
 	uint32 GetLocalShots() const { return LocalShots; }
+	// Server: when it last fired (world seconds): the flash gives its owner away (a bot's eyes).
+	double GetShotAt() const { return ShotAt; }
 	// Fragmentation grenades left (a bot's brain counts them).
 	int32 GrenadesLeft() const { return Loadout ? Loadout->GrenadeCount : 0; }
 
@@ -161,6 +163,7 @@ protected:
 	void OnRep_State();
 
 private:
+	double ShotAt = -1000.0;
 	AWowCharacter* Soldier() const;
 	uint64 SeedFor(uint32 Seq) const;
 	void StepAuthority(const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);

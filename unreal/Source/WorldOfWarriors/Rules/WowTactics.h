@@ -90,7 +90,7 @@ namespace Cover
 class Rounds
 {
 public:
-	static constexpr double Width = 38.0;      // half the band
+	static constexpr double Width = 32.0;      // half the band
 	static constexpr double There = 3.5;       // this near a place counts as there
 	static constexpr double FarShot = 260.0;   // a gunshot carries this far, vaguely
 	static constexpr double RumourError = 0.12;  // off by this share of its distance

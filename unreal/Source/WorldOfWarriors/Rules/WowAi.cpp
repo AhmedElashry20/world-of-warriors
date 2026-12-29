@@ -59,7 +59,7 @@ double StepsHeardWithin(const Contact& C)
 	return R * TacticalFactor(C.Tactical);
 }
 
-bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World, double SightScale)
+bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World, double SightScale, double* Height)
 {
 	const double Range = SightRangeFor(C, bNight, SightScale);
 	if (Range <= 0.0)
@@ -83,7 +83,12 @@ bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAl
 	{
 		return false;
 	}
-	return World.Clear(Eye, Chest);
+	const bool bChest = World.Clear(Eye, Chest);
+	if (Height)
+	{
+		*Height = bChest ? C.ChestHeight : C.EyeHeight;
+	}
+	return bChest || World.Clear(Eye, C.Position + Vec3{0.0, C.EyeHeight, 0.0});
 }
 
 Brain::Brain(uint64_t Seed) : Rng(Math::Mix(Seed)) {}
@@ -231,15 +236,18 @@ void Brain::Look(const Vec3& Me, const Vec3& Eye, double Yaw, bool bNight, const
 {
 	const Contact* Best = nullptr;
 	double BestD = 1e300;
+	double BestHeight = 1.3;
 	const Contact* Heard = nullptr;
 	for (const Contact& C : Enemies)
 	{
+		double Height = 1.3;
 		// (One knocked down is no danger: he counts as three times as far.)
 		const double D = (C.Position - Me).Length() * (C.bHelpless ? 3.0 : 1.0);
-		if (BlindLeft <= 0.0 && D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World, SightScale))
+		if (BlindLeft <= 0.0 && D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World, SightScale, &Height))
 		{
 			Best = &C;
 			BestD = D;
+			BestHeight = Height;
 		}
 		if (Heard == nullptr && D < StepsHeardWithin(C) * (std::isfinite(HearScale) ? Math::Clamp(HearScale, 0.0, 1.0) : 1.0))
 		{
@@ -262,7 +270,7 @@ void Brain::Look(const Vec3& Me, const Vec3& Eye, double Yaw, bool bNight, const
 		Target = Best->Id;
 		LastKnown = Best->Position;
 		FoeSpeed = Best->Speed;
-		FoeChest = Best->Stance == 2 ? 0.3 : (Best->Stance == 0 ? Best->ChestHeight : Best->ChestHeight * 0.65);
+		FoeChest = BestHeight;
 		Unseen = 0.0;
 		Quiet = 0.0;
 		if (Mode != State::Combat && Mode != State::Retreat)
@@ -634,7 +642,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 		if (!Goal && Round.IsSet())
 		{
 			bGo = Round.Where(Me, Dt, World, Rng, To) && Go(Me, To, World, Out, Rounds::There);
-			Out.bSprint = bGo && Flat(Me, To) > (Round.OnRumour() ? 30.0 : 12.0) && !bNight;
+			Out.bSprint = bGo && Flat(Me, To) > (Round.OnRumour() ? 30.0 : (bNight ? 25.0 : 12.0));
 			Out.bCrouch = Round.IsWatching();
 		}
 		else if (!Patrol.empty())

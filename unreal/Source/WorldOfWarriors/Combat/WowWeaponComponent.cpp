@@ -397,12 +397,13 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 				PC->ClientHitConfirm(bHead, bKilled);
 			}
 		}
-		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
+		ShotAt = GetWorld()->GetTimeSeconds();
+		// Every bot hears it (the brain decides what a shot that far off is to it).
 		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
 		{
 			if (It->GetPawn() != S)
 			{
-				It->HearShot(Eye);
+				It->HearShot(Eye, S->GetController());
 			}
 		}
 	}

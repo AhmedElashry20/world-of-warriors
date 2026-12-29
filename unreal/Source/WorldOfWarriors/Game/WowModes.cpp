@@ -19,6 +19,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowCaravan.h"
 #include "AI/WowBotController.h"
+#include "AI/WowGround.h"
 #include "Survival/WowInteractable.h"
 #include "NavigationSystem.h"
 #include "Rules/WowTraining.h"
@@ -166,6 +167,50 @@ void AWowCombatOpGameMode::TickPlane()
 	}
 }
 
+bool AWowCombatOpGameMode::MateStands(const AWowCharacter* Soldier) const
+{
+	const AWowPlayerState* Mine = Soldier ? Soldier->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!Mine || !Match || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing)
+	{
+		return false;
+	}
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
+		if (*It != Soldier && It->IsAlive() && !It->IsKnocked() && PS && PS->Team == Mine->Team)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AWowCombatOpGameMode::OnSoldierKnocked(AWowCharacter* Soldier)
+{
+	// Nobody of his side left on his feet: they are out, all who are down.
+	if (MateStands(Soldier) || (Soldier && Soldier->IsAlive() && !Soldier->IsKnocked()))
+	{
+		return;
+	}
+	const AWowPlayerState* Mine = Soldier ? Soldier->GetPlayerState<AWowPlayerState>() : nullptr;
+	TArray<AWowCharacter*> Down;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); Mine && It; ++It)
+	{
+		const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
+		if (It->IsAlive() && It->IsKnocked() && PS && PS->Team == Mine->Team && It->GetVitals())
+		{
+			Down.Add(*It);
+		}
+	}
+	for (AWowCharacter* C : Down)
+	{
+		if (C->IsAlive())
+		{
+			C->GetVitals()->GiveUp();
+		}
+	}
+}
+
 void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
 	// Loot drops for whoever comes by (PROJECT_NOTES.md section 4: combat operations).
@@ -177,6 +222,8 @@ void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Kil
 		}
 	}
 	Super::OnSoldierKilled(Victim, Killer, bHead, With);
+	// (The last one standing gone: those who lie waiting for him are out too.)
+	OnSoldierKnocked(Victim ? Victim->GetPawn<AWowCharacter>() : nullptr);
 }
 
 void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
@@ -251,6 +298,12 @@ void AWowDominationGameMode::OnPlayStarted()
 	Match->bKillsScore = false;
 	// The flags stand on the ground.
 	FloorZ = GroundHeight(GetWorld());
+	// Before each side's end one and one halfway, where people can get at them.
+	const TArray<FVector> Places = WowGround::Between(GetWorld(), {{0.16, 0.0}, {0.5, 0.0}, {0.84, 0.0}}, Wow::Domination::Radius * 100.0);
+	for (int32 I = 0; I < Places.Num() && I < static_cast<int32>(Flags->Flags.size()); ++I)
+	{
+		Flags->Flags[static_cast<size_t>(I)].Position = WowConvert::GroundToRules(Places[I]);
+	}
 }
 
 void AWowDominationGameMode::TickPlay(float DeltaSeconds)
@@ -330,7 +383,7 @@ bool AWowDominationGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	{
 		return false;
 	}
-	const Wow::Vec2 Goal = Wow::Objective::ForDomination(*Flags, PS->Team, WowConvert::GroundToRules(Body->GetActorLocation()));
+	const Wow::Vec2 Goal = Wow::Objective::ForDomination(*Flags, PS->Team, WowConvert::GroundToRules(Body->GetActorLocation()), PS->MatchId);
 	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Domination::Radius, PS->MatchId), FloorZ);
 	return true;
 }
@@ -349,6 +402,16 @@ void AWowHardpointGameMode::OnPlayStarted()
 	// The zone earns the points; kills only add to the players' own scores.
 	Match->bKillsScore = false;
 	FloorZ = GroundHeight(GetWorld());
+	// About the ground between the two ends, as near to one as to the other, where people can get at it.
+	const TArray<FVector> Places = WowGround::Between(GetWorld(), {{0.5, 0.0}, {0.42, -0.65}, {0.58, 0.65}, {0.5, 1.0}}, Wow::Hardpoint::Radius * 100.0);
+	if (Places.Num() > 0)
+	{
+		Zone->Places.clear();
+		for (const FVector& P : Places)
+		{
+			Zone->Places.push_back(WowConvert::GroundToRules(P));
+		}
+	}
 }
 
 void AWowHardpointGameMode::TickPlay(float DeltaSeconds)

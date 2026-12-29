@@ -409,8 +409,41 @@ std::array<int, 2> Hardpoint::Tick(double Dt, int N0, int N1)
 	return Earned;
 }
 
-Vec2 Objective::ForDomination(const Domination& D, int Team, const Vec2& Me)
+Vec2 Objective::ForDomination(const Domination& D, int Team, const Vec2& Me, int Id)
 {
+	const auto Held = [Team](const Domination::Flag& F) { return F.Owner == Team; };
+	const auto Lost = [Team](const Domination::Flag& F) { return F.Owner == Team && F.Progress * (Team == 0 ? -1.0 : 1.0) < 1.0 - 1e-9; };
+	const size_t K = static_cast<size_t>(std::abs(Id));
+	const size_t Mine = static_cast<size_t>(std::count_if(D.Flags.begin(), D.Flags.end(), Held));
+	// (One being taken back is everybody's business.)
+	if (Mine > 0 && std::none_of(D.Flags.begin(), D.Flags.end(), Lost))
+	{
+		if (Mine == D.Flags.size() && Mine > 1)
+		{
+			return D.Flags[K % Mine].Position;
+		}
+		if (K % 5 == 0)
+		{
+			const Domination::Flag* Front = nullptr;
+			double Nearest = 1e300;
+			for (const Domination::Flag& F : D.Flags)
+			{
+				for (const Domination::Flag& Other : D.Flags)
+				{
+					const double Off = (F.Position - Other.Position).Length();
+					if (Held(F) && !Held(Other) && Off < Nearest)
+					{
+						Nearest = Off;
+						Front = &F;
+					}
+				}
+			}
+			if (Front)
+			{
+				return Front->Position;
+			}
+		}
+	}
 	const Domination::Flag* Best = nullptr;
 	int BestRank = 3;
 	double BestD = 1e300;

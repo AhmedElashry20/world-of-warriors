@@ -52,6 +52,10 @@ public:
 	bool bDropFromPlane = true;
 
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
+	// As PUBG's squads: a first fall only knocks a soldier down while one of his own still stands to
+	// come for him; when none does any more, those who are down are out.
+	virtual bool MateStands(const AWowCharacter* Soldier) const override;
+	virtual void OnSoldierKnocked(AWowCharacter* Soldier) override;
 
 protected:
 	virtual bool CanRespawn(AController* /*C*/) const override { return false; }

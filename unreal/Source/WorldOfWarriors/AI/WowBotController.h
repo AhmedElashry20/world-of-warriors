@@ -11,6 +11,8 @@
 
 #include "WowBotController.generated.h"
 
+class AWowCharacter;
+
 UCLASS()
 class WORLDOFWARRIORS_API AWowBotController : public AAIController
 {
@@ -35,7 +37,7 @@ public:
 	Wow::Ai::Brain* GetBrain() const { return Brain.Get(); }
 
 	// Server events passed on to the brain.
-	void HearShot(const FVector& From);
+	void HearShot(const FVector& From, const AController* By = nullptr);
 	void Hurt(float Amount, float MaxHealth, const FVector& From);
 	// Who hurt it last, and whether `C` did within `Seconds` (a raider fights back whoever it is).
 	void NoteAttacker(AController* By);
@@ -61,12 +63,39 @@ private:
 	bool bReleasing = false;  // the frame that lets go, still facing the throw
 	static constexpr double ThrowTurnRate = 720.0;  // degrees per second
 	uint32 Seq = 0;
+	// The two sides' ends and this bot's lane between them (a map with team starts).
+	void PlanRounds();
+	// Where to come down, falling: open ground near `Want`.
+	Wow::Vec2 LandAt(const Wow::Vec2& Want);
+	bool bLandAt = false;
+	Wow::Vec2 LandWant, LandSpot;
+	// The way: by the navigation mesh, or a step straight there.
+	void Walk(const Wow::Ai::Intent& I, float DeltaSeconds);
+	// A teammate who is down and has nobody nearer: `Out` where he lies.
+	const AWowCharacter* ToHelp(const AWowCharacter* Me) const;
+	// Getting nowhere on its way: over what is there, round it, and at last somewhere else.
+	double JamFor = 0.0;
+	FVector JamAt = FVector::ZeroVector;
+	int32 JamRun = 0;
+	double HopLeft = 0.0;
+	double AsideLeft = 0.0;
+	double AsideWay = 1.0;
+	double AskedAt = -100.0;
+	bool bWalking = false;
+	// Out of rounds with somebody near: the pistol, until it is quiet.
+	bool bPistol = false;
 	TWeakObjectPtr<AController> Attacker;
 	double AttackedAt = -1000.0;
 	FVector LastMoveGoal = FVector(FLT_MAX);
 	// The last sighting passed to teammates (one every ReportEvery seconds at most).
 	double ReportedAt = -100.0;
 	static constexpr double ReportEvery = 2.0;
-	// cm a walking goal moves before a new way is asked for (once there, any move over a metre).
-	static constexpr double ReplanFollow = 600.0;
+	// cm a goal moves before a new way is asked for: a fifth of the way there, within these.
+	static constexpr double ReplanLeast = 100.0;
+	static constexpr double ReplanMost = 600.0;
+	// Seconds of walking without getting a metre and a half on, before it does something about it.
+	static constexpr double JamAfter = 2.2;
+	static constexpr double JamMove = 150.0;
+	static constexpr double JamFree = 500.0;
+	static constexpr double TurnRate = 260.0;  // degrees per second, a human's
 };

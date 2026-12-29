@@ -86,6 +86,7 @@ void UWowMovementComponent::OnClientCorrectionReceived(FNetworkPredictionData_Cl
 		ServerMovementMode, ServerGravityDirection);
 	// The server's word on what the body was in the middle of: the moves since are replayed from it.
 	Body = MoveResponseContainer.Moves;
+	++Corrections;
 }
 
 FWowNetworkMoveDataContainer::FWowNetworkMoveDataContainer()
