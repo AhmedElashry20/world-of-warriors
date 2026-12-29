@@ -242,8 +242,7 @@ def main(name, opts):
         looks = import_fronts.prepare(name, city, looks)
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level = level_of(name)
-    new = not EAL.does_asset_exist(level)
-    if not new:
+    if EAL.does_asset_exist(level):
         levels.load_level(level)
         actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
         actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] in (("Light", "Starts", "Play") if only_scene else ("Cities", "Light", "Starts", "Play"))])
@@ -277,14 +276,13 @@ def main(name, opts):
     nav = unreal.NavigationSystemV1.get_navigation_system(world)
     nav.on_navigation_bounds_updated(bounds)
     unreal.WowCityLibrary.settle()
-    if new:
-        # (A new level's navigation is only made by that first build, and is empty until the level has
-        # been left and come back to.)
-        levels.save_current_level()
-        levels.load_level("/Engine/Maps/Entry")
-        levels.load_level(level)
-        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-        unreal.WowCityLibrary.settle()
+    # (The navigation just built is empty to ask of until the level has been left and come back to: a new
+    # level's, and one's whose old navigation went with its old streets.)
+    levels.save_current_level()
+    levels.load_level("/Engine/Maps/Entry")
+    levels.load_level(level)
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    unreal.WowCityLibrary.settle()
     play(world, city, box)
     levels.save_current_level()
     say("saved %s" % level)

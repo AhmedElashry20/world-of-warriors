@@ -135,9 +135,9 @@ def masters(looks, export):
 
     g = Graph("M_FrontWall")
     g.world()
-    g.custom("Tint", 0, 3, 0.9)
+    g.custom("House", 0, 3, 0.9)          # (not "Tint": the engine takes it for `tint`)
     wall_inputs(g)
-    out["wall"] = g.finish("FWowSurface S = %s;" % (WALL % "float4(Tint, 1.0)"))
+    out["wall"] = g.finish("FWowSurface S = %s;" % (WALL % "float4(House, 1.0)"))
 
     g = Graph("M_FrontTwoStones")
     g.world()
