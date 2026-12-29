@@ -16,6 +16,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowGunSet.h"
 #include "Player/WowPlayerController.h"
+#include "Rules/WowArms.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
 #include "Survival/WowVitalsComponent.h"
@@ -90,6 +91,12 @@ void AWowThrowable::Launch(int32 InKind, const FVector& Velocity, double FuseLef
 	Sim.FuseLeft = FuseLeft;
 	Sim.Gravity = FMath::Abs(GetWorld()->GetGravityZ()) / 100.0;
 	bFlying = true;
+	// (It flies from the moment the button is let go; the hand on this screen is still swinging.)
+	if (InThrower && InThrower->IsLocalPlayerController() && FuseLeft > Wow::Arms::LetsGo)
+	{
+		SeenFrom = GetWorld()->GetTimeSeconds() + Wow::Arms::LetsGo;
+		Body->SetVisibility(false);
+	}
 	// Held for the whole fuse: it goes off in the hand.
 	if (FuseLeft <= 0.0)
 	{
@@ -103,6 +110,11 @@ void AWowThrowable::Tick(float DeltaSeconds)
 	if (!HasAuthority() || !bFlying)
 	{
 		return;
+	}
+	if (SeenFrom > 0.0 && GetWorld()->GetTimeSeconds() >= SeenFrom)
+	{
+		SeenFrom = 0.0;
+		Body->SetVisibility(true);
 	}
 	const FGrenadeWorld World(GetWorld(), this);
 	const bool bGone = Sim.Step(DeltaSeconds, World);

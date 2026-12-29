@@ -476,7 +476,8 @@ bool UWowArmsComponent::OnWeapon(const Wow::Vec3& At, FTransform& Out) const
 	const FVector Along = Arms.TransformVectorNoScale(Placed(Shown.GunAt.R * Wow::Vec3{0.0, 0.0, -1.0})).GetSafeNormal();
 	FMinimalViewInfo View;
 	S->GetCamera()->GetCameraView(0.f, View);
-	Out = FTransform(Along.ToOrientationQuat(), View.TransformWorldToFirstPerson(Where, false));
+	// (At its true distance: a flash there is as large beside the barrel as the barrel is drawn.)
+	Out = FTransform(Along.ToOrientationQuat(), View.TransformWorldToFirstPerson(Where, true));
 	return true;
 }
 

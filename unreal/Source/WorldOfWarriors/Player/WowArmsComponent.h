@@ -58,7 +58,7 @@ public:
 	// The arms are on the screen now (his own view, the weapon not put to a scope).
 	bool IsSeen() const { return bSeen; }
 	// Where on the screen's own world the muzzle and the port the cases leave by are (the first person's
-	// field of view and size undone, so that a flash or a tracer begins at the barrel seen). False when
+	// field of view undone, so that a flash or a tracer begins at the barrel seen). False when
 	// no weapon is seen; the turn's X looks along the barrel.
 	bool MuzzleAt(FTransform& Out) const;
 	bool EjectAt(FTransform& Out) const;

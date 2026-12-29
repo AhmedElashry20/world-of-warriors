@@ -58,4 +58,5 @@ private:
 	Wow::GrenadeSim Sim;
 	TWeakObjectPtr<AController> Thrower;
 	bool bFlying = false;
+	double SeenFrom = 0.0;  // the world's time the thrower's own hand is seen to let it go
 };
