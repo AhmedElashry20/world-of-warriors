@@ -67,7 +67,7 @@ def kit(opts):
 
 # How far each kind of thing is drawn (metres; 0: always), by how its name begins; the first that fits.
 SEEN = (("litter", 45), ("number", 40), ("cartons_1", 90), ("posters", 90), ("drip", 60), ("plate", 80), ("mark", 0), ("meters", 90), ("wall_lamp", 110), ("steam", 45), ("smoke", 90), ("advert", 0), ("wires", 170), ("wall_goods", 130),
-        ("shop", 0), ("yard", 0), ("kiosk", 0), ("shelter", 0), ("sedan", 0), ("classic", 0), ("minibus", 0), ("microbus", 0), ("pickup", 0), ("taxi", 0), ("strip", 0), ("mats", 0), ("pole", 0), ("", 260))
+        ("shop", 0), ("up_", 0), ("yard", 0), ("kiosk", 0), ("shelter", 0), ("sedan", 0), ("classic", 0), ("minibus", 0), ("microbus", 0), ("pickup", 0), ("taxi", 0), ("strip", 0), ("mats", 0), ("pole", 0), ("", 260))
 # Too small to matter to the bounced light.
 FINE = ("litter", "number", "posters", "drip", "plate", "meters", "wall_lamp", "steam", "smoke", "wires", "washing", "flags", "bulbs", "lanterns", "cartons", "chairs", "bicycle", "scooter", "gas", "cafe", "wall_goods", "vine", "dish", "pots", "umbrella", "crates", "banner")
 FOLDER = "Streets"
@@ -122,7 +122,7 @@ def set_out(name, city):
     roofs = LIB.roofs_over([place_at(p[0], 0.0, p[2]) for _, p in every], 4000.0)
     things, under = {}, 0
     for (n, p), floor, roof in zip(every, floors, roofs):
-        if p[1] < 0.5 and roof > 230.0 and not n.startswith(("mark", "shop", "yard", "vine", "wall_goods")):
+        if p[1] < 0.5 and roof > 230.0 and not n.startswith(("mark", "shop", "yard", "vine", "wall_goods", "fountain")):
             under += 1        # (inside a house the map does not tell of)
             continue
         up = floor / 100.0 if -150.0 < floor < 60.0 else 0.0

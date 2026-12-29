@@ -15,6 +15,7 @@ from ground import HOUSE, OPEN, QUIET, ROAD, TAKEN, WAY, Ground, turned
 from sheets import STREETS
 
 BUSY = HOUSE | WAY | TAKEN | OPEN
+STOREY = 3.05           # uppers.py's
 SHUT = ("shop_shut_0", "shop_shut_1", "shop_shut_2", "shop_half_0", "shop_half_1")
 
 WHITE = (1.0, 1.0, 1.0)
@@ -101,14 +102,28 @@ CITY = {
         cars=(("taxi_yellow", 4, ((0.95, 0.72, 0.1),)), ("sedan", 5, WHITES + OLD_PAINTS), ("classic", 3, OLD_PAINTS), ("pickup_load_0", 1, OLD_PAINTS), ("microbus", 2, ((0.92, 0.92, 0.9),))),
         park=0.55, row=0.65, over=dict(wires=9, washing=2, flags=1, strip=2, bulbs=1), loose=1.0, mess=0.9, green=0.4),
 }
+# What is built over the small shops (uppers.py): how many are of nought, one, two and three floors, what the floors
+# and the roofs are like.
+UPPER = {
+    "cairene": dict(floors=(1, 2, 4, 3), kinds=dict(up_win_0=2, up_win_1=2, up_win_2=2, up_balcony_0=2, up_balcony_1=2, up_brick_0=2, up_brick_1=2, up_bay_0=2), roofs=dict(up_roof_0=2, up_roof_1=2, up_roof_2=4, up_roof_4=3)),
+    "damascene": dict(floors=(2, 4, 3, 0), kinds=dict(up_arch_0=3, up_arch_1=2, up_win_0=2, up_win_2=1, up_balcony_0=1, up_bay_2=2), roofs=dict(up_roof_0=2, up_roof_1=2, up_roof_4=5)),
+    "gulf": dict(floors=(3, 5, 1, 0), kinds=dict(up_plain_1=5, up_win_1=2, up_bay_1=1), roofs=dict(up_roof_3=4, up_roof_4=3, up_roof_1=2)),
+    "gulf_modern": dict(floors=(5, 3, 2, 0), kinds=dict(up_win_1=2, up_balcony_1=3), roofs=dict(up_roof_4=4, up_roof_1=2)),
+    "najdi": dict(floors=(3, 6, 1, 0), kinds=dict(up_plain_0=6, up_plain_1=1), roofs=dict(up_roof_3=1)),
+    "hijazi": dict(floors=(1, 3, 4, 2), kinds=dict(up_bay_1=4, up_bay_2=4, up_win_0=1, up_win_2=1), roofs=dict(up_roof_4=4, up_roof_0=1, up_roof_1=2, up_roof_3=1)),
+    "maghrebi": dict(floors=(2, 4, 3, 0), kinds=dict(up_arch_0=3, up_arch_1=3, up_win_0=1, up_balcony_1=1), roofs=dict(up_roof_4=5, up_roof_1=2, up_roof_0=1)),
+    "baghdadi": dict(floors=(2, 4, 3, 0), kinds=dict(up_bay_2=5, up_brick_0=2, up_brick_1=2, up_balcony_0=1), roofs=dict(up_roof_4=4, up_roof_1=2, up_roof_0=2, up_roof_2=1)),
+}
 # What sets a district apart from others of its style.
 OWN = {
     "khartoum": dict(walls=((0.72, 0.56, 0.4), (0.78, 0.65, 0.48), (0.66, 0.5, 0.36), (0.5, 0.62, 0.66), (0.62, 0.66, 0.5)),
                      carts=dict(tuktuk_0=6, tuktuk_1=6, cart_0=1, cart_2=2, cart_3=1, cart_4=2),
                      add=dict(zeer_0=6, zeer_1=6, stall_pottery_0=3), cars=(("minibus", 5, ((0.92, 0.92, 0.9), (0.85, 0.84, 0.8))), ("pickup", 3, WHITES), ("sedan", 3, WHITES + OLD_PAINTS), ("taxi_yellow", 3, ((0.93, 0.75, 0.15),)), ("pickup_load_2", 2, OLD_PAINTS)),
-                     over=dict(wires=5, strip=3, bulbs=1), row=0.55),
-    "cairo_downtown": dict(row=0.55, park=0.75, green=0.6, mess=0.7),
+                     over=dict(wires=5, strip=3, bulbs=1), row=0.55,
+                     upper=dict(floors=(5, 4, 1, 0), kinds=dict(up_brick_0=1, up_brick_1=2, up_balcony_1=2, up_win_1=2), roofs=dict(up_roof_4=4, up_roof_2=2, up_roof_1=1))),
+    "cairo_downtown": dict(row=0.55, park=0.75, green=0.6, mess=0.7, upper=dict(floors=(1, 2, 3, 4), kinds=dict(up_balcony_0=3, up_balcony_1=3, up_win_0=2, up_win_1=2, up_arch_1=1), roofs=dict(up_roof_4=4, up_roof_1=2, up_roof_0=2))),
     "beirut": dict(row=0.4, park=0.75, mess=0.25, green=1.0, over=dict(wires=3, flags=2, bulbs=3, strip=1),
+                   upper=dict(floors=(1, 3, 3, 2), kinds=dict(up_arch_1=5, up_arch_0=2, up_balcony_0=2, up_balcony_1=2), roofs=dict(up_roof_4=5, up_roof_1=1, up_roof_0=1)),
                    wall=dict(planter_0=4, planter_1=4, cafe_2=3, cafe_3=3, pots_1=3, pots_2=2, scooter_0=3, scooter_1=3, bicycle_1=1, dumpster_0=1, chairs_1=1)),
     "amman": dict(add=dict(shop_baker=2), row=0.55, mess=0.5),
     # The walled town of old: no motor cars, and all of it a market round the square.
@@ -141,10 +156,12 @@ class Layout:
         self.fronts = []        # the shops' and yards' fronts, as walls things can stand and hang on
         self.radios, self.count = [], {}
         self.old = style not in ("gulf_modern",)
+        self.p.setdefault("upper", UPPER.get(style, UPPER["cairene"]))
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "landmarks.json"), encoding="utf-8") as f:
             known = json.load(f)["districts"].get(name, {})
         self.marks = [tuple(m["at"]) for m in known.get("landmarks", [])] or [self.g.mark]
         self.monuments(known.get("monuments", []))
+        self.fountains()
         self.rows()
         self.corners()
         self.kerbs()
@@ -242,6 +259,7 @@ class Layout:
             back = 2.2 if s["w"] >= 10 else 0.75 if s["w"] >= 5 else 0.55
             for side in (-1, 1):
                 left, kind, wall = 0, "shop", r.choice(self.p["walls"])
+                house = [0, 0, None, None, None]        # what is over the shops: how many more it is over, floors, two kinds, its roof
                 for a, b in zip(s["pts"], s["pts"][1:]):
                     run = math.hypot(b[0] - a[0], b[1] - a[1])
                     if run < 3.7:
@@ -257,6 +275,7 @@ class Layout:
                             kind = "shop" if r.random() < self.p["row"] * (0.45 + 0.7 * heart) else "yard"
                             left = r.randint(3, 7) if kind == "shop" else r.randint(2, 5)
                             wall = r.choice(self.p["walls"])
+                            house[0] = 0
                             t += r.uniform(1.8, 2.6)
                             continue
                         wide = 3.62 if kind == "shop" else 4.02
@@ -266,7 +285,7 @@ class Layout:
                             # (Its back is at the shape's middle line: it stands `deep` behind its front.)
                             x, z = a[0] + u[0] * m + n[0] * (off + deep), a[1] + u[1] * m + n[1] * (off + deep)
                             mx, mz = x - n[0] * deep / 2, z - n[1] * deep / 2
-                            if g.within(x, z, -2) and g.free(mx, mz, yaw, wide - 0.4, deep, HOUSE | ROAD | TAKEN | OPEN):
+                            if g.within(x, z, -2) and g.free(mx, mz, yaw, wide - 0.8, deep, HOUSE | ROAD | TAKEN | OPEN):
                                 heart = self.heart(x, z)
                                 name = self.pick(self.p["shops"]) if r.random() < 0.35 + 0.45 * heart else r.choice(SHUT)
                                 lo, hi = self.size(name)
@@ -277,6 +296,12 @@ class Layout:
                                     goods = self.size(name)[1][2] - deep
                                 k = r.uniform(0.94, 1.05)
                                 self.out.setdefault(name, []).append((x, 0.0, z, yaw, (1.0, 1.0, 1.0), tuple(min(1.0, c * k) for c in wall)))
+                                if house[0] <= 0:
+                                    up = self.p["upper"]
+                                    house = [r.randint(2, 3), self.pick(dict(enumerate(up["floors"]))), self.pick(up["kinds"]), self.pick(up["kinds"]), self.pick(up["roofs"])]
+                                    wall = wall if r.random() < 0.4 else r.choice(self.p["walls"])
+                                house[0] -= 1
+                                self.over_shop(x, z, yaw, n, house, wall)
                                 g.box(mx, mz, yaw, wide, deep, TAKEN)
                                 if goods > 0.5:
                                     g.box(*front, yaw, 3.3, goods, TAKEN)
@@ -295,8 +320,61 @@ class Layout:
                                 t += wide
                                 continue
                         t += 0.9
+        # (Only now are the new houses walls to the map: cables and washing hang between them too.)
+        for h, u in self.units:
+            g.houses.append(u)
+            g.fill(u["poly"], HOUSE, len(g.houses) - 1)
+            for (ax, az), (bx, bz) in zip(u["poly"], u["poly"][1:] + u["poly"][:1]):
+                run = math.hypot(bx - ax, bz - az)
+                ux, uz = (bx - ax) / run, (bz - az) / run
+                g.edges.append(dict(a=(ax, az), u=(ux, uz), n=(uz, -ux), run=run, height=h, kind="unit", house=len(g.houses) - 1, holes=[]))
         self.count["shops"] = sum(f["shop"] for f in self.fronts)
+        self.count["with floors over them"] = len(self.units)
         self.count["yards"] = len(self.fronts) - self.count["shops"]
+
+    def over_shop(self, x, z, yaw, n, house, wall):
+        """The floors over one shop's width, and their roof."""
+        _, floors, one, two, top = house
+        if floors <= 0:
+            return
+        y = 3.3
+        for i in range(floors):
+            name = one if (house[0] + i) % 2 else two
+            self.out.setdefault(name, []).append((x, y, z, yaw, (1.0, 1.0, 1.0), wall))
+            y += STOREY
+        # (A tank or a dish on one of them, not on each.)
+        self.out.setdefault("up_roof_4" if top in ("up_roof_0", "up_roof_1") and house[0] % 2 else top, []).append((x, y, z, yaw, (1.0, 1.0, 1.0), wall))
+        u = (n[1], -n[0])
+        k, d = 1.81, 2.8
+        poly = [(x - u[0] * k, z - u[1] * k), (x + u[0] * k, z + u[1] * k), (x + u[0] * k - n[0] * d, z + u[1] * k - n[1] * d), (x - u[0] * k - n[0] * d, z - u[1] * k - n[1] * d)]
+        if sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(poly, poly[1:] + poly[:1])) < 0:
+            poly.reverse()
+        self.units.append((y, dict(poly=poly, height=y, kind="unit", name="", ar="", bay=two.startswith("up_bay") or one.startswith("up_bay"))))
+
+    def fountains(self):
+        """Running water in the squares: by each landmark that has room for it, and in the widest places."""
+        g, r = self.g, self.r
+        self.units = []
+        best = []
+        for m in self.marks:
+            for q in range(260):
+                d, a = 3.0 * math.sqrt(q), q * 2.39996
+                x, z = m[0] + d * math.cos(a), m[1] + d * math.sin(a)
+                if g.within(x, z, -12) and g.free(x, z, 0, 9.0, 9.0, HOUSE | WAY | TAKEN | OPEN) and all(math.hypot(x - b[0], z - b[1]) > 40 for b in best):
+                    best.append((x, z))
+                    break
+        for x, z in best:
+            _, e, _ = g._find(x, z, 12.0)
+            yaw = turned(*e["n"]) if e else 0.0
+            self.put("fountain", x, z, yaw)
+            # Green and seats round it: cover from every side, with ways in between.
+            for i in range(8):
+                a = math.radians(yaw + i * 45 + 22.5)
+                px, pz = x + math.sin(a) * 4.0, z + math.cos(a) * 4.0
+                what = ("planter_0", "dikka_0")[i % 2] if self.p["green"] > 0.3 else ("dikka_1", "pots_2")[i % 2]
+                if i % 4 != 3:
+                    self.put(what, px, pz, math.degrees(a), paint=self.paint(what))
+        self.count["fountains"] = len(self.out.get("fountain", []))
 
     def corners(self):
         """A kiosk, a lamp or a planter where two streets meet."""
@@ -404,7 +482,7 @@ class Layout:
         """Every wall that looks on a street: (start, along, out, run, height, holes, its house)."""
         g = self.g
         for e in g.edges:
-            if e["kind"] in QUIET or e["run"] < 1.2:
+            if e["kind"] in QUIET or e["kind"] == "unit" or e["run"] < 1.2:
                 continue
             mx, mz = e["a"][0] + e["u"][0] * e["run"] / 2, e["a"][1] + e["u"][1] * e["run"] / 2
             if not g.within(mx, mz):
@@ -600,23 +678,26 @@ class Layout:
                     if self.blank(e, t + side, 0.2, 1.7, 2.0):
                         self.on("number_%d" % ((k * 7) % 12), e, t + side, 1.86)
                         break
-        # The street's name at its ends.
+        # The street's name, again and again along it.
         done = 0
         for s, k in plates:
-            for p, q in ((s["pts"][0], s["pts"][1]), (s["pts"][-1], s["pts"][-2])):
-                run = math.hypot(q[0] - p[0], q[1] - p[1]) or 1.0
-                u = ((q[0] - p[0]) / run, (q[1] - p[1]) / run)
+            since = 99.0
+            for x, z, inn, u, _, _ in self.along(s, 1, 0.0, 2.0):
+                since += 2.0
+                if since < 38.0 or not g.within(x, z, -3):
+                    continue
                 for side in (-1, 1):
-                    hit = None
-                    for ahead in (4.0, 6.5, 9.5):
-                        hit = g.wall(p[0] + u[0] * ahead, p[1] + u[1] * ahead, -u[1] * side, u[0] * side, 9.0)
-                        if hit and hit[1]["kind"] not in QUIET and self.blank(hit[1], hit[2], 1.0, 2.5, 3.0):
-                            break
-                        hit = None
-                    if hit:
-                        self.on("plate_%d" % k, hit[1], hit[2], 2.75)
-                        done += 1
-                        break
+                    hit = g.wall(x, z, -u[1] * side, u[0] * side, s["w"] / 2 + 9.0)
+                    if not hit or hit[1]["kind"] in QUIET:
+                        continue
+                    new = hit[1]["kind"] == "unit"
+                    # (Over the small shops it hangs above their boards.)
+                    y = 3.62 if new else 2.75
+                    if new and g.houses[hit[1]["house"]]["bay"] or not self.blank(hit[1], hit[2], 1.0, y - 0.2, y + 0.2):
+                        continue
+                    self.on("plate_%d" % k, hit[1], hit[2], y)
+                    done, since = done + 1, 0.0
+                    break
         self.count["street plates"] = done
 
     def plates(self):
@@ -624,7 +705,7 @@ class Layout:
         out = []
         for s in self.g.streets:
             for k, (city, name) in enumerate(STREETS):
-                if city == self.name and s["name"].startswith(name):
+                if city == self.name and s["name"].startswith(tuple(name.split("|"))):
                     out.append((s, k))
         return out
 

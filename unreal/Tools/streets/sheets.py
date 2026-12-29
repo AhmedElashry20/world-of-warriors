@@ -21,13 +21,13 @@ BANNERS = cells(0.5, 0.9375, 1.0, 1.0, 2, 2)          # 4 cloth banners, 1024 x 
 # The carpets' sheet: 2048 x 2048, twelve of them.
 CARPETS = cells(0.0, 0.0, 1.0, 1.0, 4, 3, 0.001)
 
-# Whose name each plate carries: (district, what the map data calls the street, begins with). Two for each district.
+# Whose name each plate carries: (district, what the map data calls the street, begins with; a bar between two ways it is written). Two for each district.
 STREETS = (
     ("cairo", "Al Moez Ldin"), ("cairo", "Gawhar"), ("damascus", "Souq al-Hamid"), ("damascus", "Souq M"),
-    ("beirut", "Rue Weygand"), ("beirut", "Emir B"), ("riyadh", "Al Thumeiri"), ("riyadh", "Imam Turki"),
+    ("beirut", "Rue Weygand"), ("beirut", "Emir B|Rue Emir B"), ("riyadh", "Al Thumeiri"), ("riyadh", "Imam Turki|Al Imam Turkey"),
     ("jeddah", "Souk Al Alawi"), ("jeddah", "Qabil"), ("dubai", "Al Fahidi"), ("dubai", "Al Hisn"),
     ("deira", "Gold Souk"), ("deira", "Al Souk Al Kabeer"), ("abudhabi", "Hamdan"), ("abudhabi", "Al Hisn"),
     ("riyadh_olaya", "King Fah"), ("riyadh_olaya", "Al Olaya"), ("jeddah_hamra", "Al Hamra"), ("jeddah_hamra", "Al Andalus"),
     ("cairo_downtown", "Talaat Harb"), ("cairo_downtown", "Kasr El Nil"), ("khartoum", "Al Baladiya"), ("khartoum", "Zubeir"),
-    ("amman", "Al Hashimi"), ("amman", "King Faisal"), ("tripoli", "Al-Hara"), ("tripoli", "Dargout"),
-    ("algiers", "Arbadji"), ("algiers", "Ahmed Bouz"), ("baghdad", "Rasheed"), ("baghdad", "Mutanabbi"))
+    ("amman", "Al Hashimi|Al-Hashimi"), ("amman", "King Faisal"), ("tripoli", "Al-Hara"), ("tripoli", "Dargout"),
+    ("algiers", "Arbadji"), ("algiers", "Ahmed Bouz"), ("baghdad", "Rasheed|Al Rasheed"), ("baghdad", "Mutanabbi"))
