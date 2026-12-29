@@ -1,6 +1,6 @@
 #include "AI/WowBotController.h"
 
-#include "AI/WowGround.h"
+#include "AI/WowOpenGround.h"
 
 #include "AI/WowSquads.h"
 #include "Combat/WowSmokeSubsystem.h"

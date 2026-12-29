@@ -19,7 +19,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowCaravan.h"
 #include "AI/WowBotController.h"
-#include "AI/WowGround.h"
+#include "AI/WowOpenGround.h"
 #include "Survival/WowInteractable.h"
 #include "NavigationSystem.h"
 #include "Rules/WowTraining.h"
