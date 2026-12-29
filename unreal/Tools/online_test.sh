@@ -43,7 +43,7 @@ CLIENT_PROJECT="$ROOT/WorldOfWarriors.uproject"; CLIENT="$BIN"
 [ -n "$GAME_BIN" ] && { CLIENT="$GAME_BIN"; CLIENT_PROJECT=""; }
 env -u WOW_SERVICE_TOKEN -u WOW_ADMIN_TOKEN -u WOW_BACKEND_URL -u WOW_LOCAL_DATABASE WOW_FRONT_URL="$WOW_FRONT_URL" \
 	"$CLIENT" ${CLIENT_PROJECT:+"$CLIENT_PROJECT"} /Game/Maps/Test -game -WowDevice="$DEVICE" -RenderOffscreen -windowed -ResX=1280 -ResY=720 -culture="${1:-ar}" \
-	-unattended -nosplash -nosound -NSAppSleepDisabled YES -abslog="$OUT/client.log" -ExecCmds="t.MaxFPS 60,Automation RunTests WorldOfWarriors.Online.Journey; Quit" >/dev/null 2>&1 &
+	-unattended -nosplash -nosound -NSAppSleepDisabled YES -abslog="$OUT/client.log" -ExecCmds="t.MaxFPS 60,Automation RunTests WorldOfWarriors.Online; Quit" >/dev/null 2>&1 &
 PLAYER=$!; PIDS="$PIDS $PLAYER"
 caffeinate -i -w "$PLAYER" &
 T=0; FIRST=""
@@ -57,6 +57,6 @@ done
 echo "in the database afterwards:"
 "${PG_BINDIR:+$PG_BINDIR/}psql" "$WOW_LOCAL_DATABASE" -X -At -c "SELECT c.name, 'level '||c.level, 'experience '||c.xp, 'money '||a.balance FROM characters c JOIN accounts a ON a.id = 'char:'||c.id"
 stop
-grep -h "Server:\|Backend: player\|Error" "$OUT"/server-*.log | cut -c1-220 | head -30
-grep -E "LogAutomationController.*(Test Completed|Error|ACCOUNT|JOINED|PLAYED|EARNED|LEFT|KEPT)|LogAutomationCommandLine.*(Error|Test)" "$OUT/client.log" | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240
+grep -h "LogWow: \(Server\|Backend\|Warning\|Error\)" "$OUT"/server-*.log | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240 | head -30
+grep -E "LogAutomationController.*(Test Completed|Error|ACCOUNT|JOINED|PLAYED|EARNED|LEFT|REFUSED|KEPT|MOVED|NAMED|COPIED|ERASED)|LogAutomationCommandLine.*(Error|Test)" "$OUT/client.log" | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240
 grep -q "Test Completed. Result={Success}" "$OUT/client.log" && ! grep -q "Test Completed. Result={Fail" "$OUT/client.log"

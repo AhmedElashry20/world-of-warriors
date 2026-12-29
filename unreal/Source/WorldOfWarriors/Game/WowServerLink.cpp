@@ -210,15 +210,14 @@ bool UWowServerLink::Tick(float /*DeltaSeconds*/)
 	const double Dt = Now - LastTick;
 	LastTick = Now;
 	const UWorld* World = GetWorld();
-	const bool bPlaying = World && World->GetAuthGameMode() && World->HasBegunPlay();
-	if (bPlaying)
+	if (!World || !World->GetAuthGameMode() || !World->HasBegunPlay())
+	{
+		return true;  // still loading: the backend hears of it when there is somewhere to come to
+	}
+	if (NextBeat > 0.0)  // (the map's own loading, before the first word, is no tick of a match)
 	{
 		Meter.Add(Work);
 		Minute.Add(Work);
-	}
-	else
-	{
-		return true;  // still loading: the backend hears of it when there is somewhere to come to
 	}
 	if (bEnding)
 	{

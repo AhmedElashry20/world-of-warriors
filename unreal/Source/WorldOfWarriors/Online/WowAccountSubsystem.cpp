@@ -492,6 +492,46 @@ void UWowAccountSubsystem::Erase(FWowAccountDone Done)
 
 // ---- Other sign-ins --------------------------------------------------------------------------------
 
+static TMap<FString, UWowAccountSubsystem::FShowSignIn>& SignIns()
+{
+	static TMap<FString, UWowAccountSubsystem::FShowSignIn> All;
+	return All;
+}
+
+void UWowAccountSubsystem::Offer(const FString& Provider, FShowSignIn Show)
+{
+	SignIns().Add(Provider, MoveTemp(Show));
+}
+
+TArray<FString> UWowAccountSubsystem::Providers()
+{
+	TArray<FString> Names;
+	SignIns().GetKeys(Names);
+	return Names;
+}
+
+void UWowAccountSubsystem::Tie(const FString& Provider, FWowAccountDone Done)
+{
+	AskNonce(TDelegate<void(const FString&, const FString&)>::CreateWeakLambda(this, [this, Provider, Done](const FString& Error, const FString& Nonce) {
+		const FShowSignIn* Show = SignIns().Find(Provider);
+		if (!Error.IsEmpty() || !Show)
+		{
+			Done.ExecuteIfBound(Error.IsEmpty() ? FString(TEXT("online.err_provider_off")) : Error);
+			return;
+		}
+		TWeakObjectPtr<UWowAccountSubsystem> Weak(this);
+		(*Show)(Nonce, [Weak, Provider, Nonce, Done](const FString& SignedToken) {
+			UWowAccountSubsystem* Me = Weak.Get();
+			if (!Me || SignedToken.IsEmpty())
+			{
+				Done.ExecuteIfBound(FString());  // (closed by the player: nothing to say)
+				return;
+			}
+			Me->UseSignIn(Provider, SignedToken, Nonce, false, Done);
+		});
+	}));
+}
+
 void UWowAccountSubsystem::AskNonce(TDelegate<void(const FString&, const FString&)> Done)
 {
 	Send(TEXT("POST"), TEXT("/auth/nonce"), nullptr, false, FWowFrontAnswer::CreateLambda([Done](int32, const TSharedPtr<FJsonObject>& A, const FString& Error) {

@@ -82,10 +82,15 @@ public:
 	// The account and its data, erased now; this device forgets it.
 	void Erase(FWowAccountDone Done);
 
-	// Signing in with somebody else's account. The platform's own code shows its window and gives a
-	// signed token; this carries it to the backend, which checks the signature. `Provider`: "apple",
-	// "google", "epic", "psn" or "xbox". The nonce (AskNonce) goes into an Apple or Google sign-in as
-	// the lower-case hex of its SHA-256.
+	// Signing in with somebody else's account: "apple", "google", "epic", "psn" or "xbox". A platform's own
+	// code shows its window and gives a signed token (it says so once, at start, with Offer: until one
+	// does, no such button is shown); this carries the token to the backend, which checks the signature.
+	// The nonce goes into an Apple or Google sign-in as the lower-case hex of its SHA-256.
+	using FShowSignIn = TFunction<void(const FString& /*Nonce*/, TFunction<void(const FString& /*SignedToken, empty: given up*/)>)>;
+	static void Offer(const FString& Provider, FShowSignIn Show);
+	static TArray<FString> Providers();
+	// Shows `Provider`'s window and ties what comes of it to this account.
+	void Tie(const FString& Provider, FWowAccountDone Done);
 	void AskNonce(TDelegate<void(const FString& /*Error*/, const FString& /*Nonce*/)> Done);
 	// Ties the sign-in to this account, or (`bOpen`) opens the account it is tied to on this device.
 	void UseSignIn(const FString& Provider, const FString& SignedToken, const FString& Nonce, bool bOpen, FWowAccountDone Done);
