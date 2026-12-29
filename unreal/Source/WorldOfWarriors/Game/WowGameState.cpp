@@ -46,9 +46,35 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, PlaneDuration);
 }
 
-double AWowGameState::ViewTick(double InterpSeconds) const
+double AWowGameState::DrawnAt() const
 {
-	return (GetServerWorldTimeSeconds() - InterpSeconds) * AWowCharacter::PoseRate;
+	const UWorld* World = GetWorld();
+	if (DrawnFrame != GFrameCounter && World)
+	{
+		DrawnFrame = GFrameCounter;
+		DrawnBefore = Drawn;
+		// (On the server's own machine only a host draws anybody, its guests: AWowCharacter::DrawGuest.)
+		const bool bNow = World->GetNetMode() == NM_Standalone || World->GetNetMode() == NM_DedicatedServer;
+		Behind.Step(World->GetDeltaSeconds());
+		// Never back in time: a better reckoning of the server's clock slows the others for a moment.
+		Drawn = FMath::Max(Drawn, GetServerWorldTimeSeconds() - (bNow ? 0.0 : Behind.Get()));
+		if (Drawn - GetServerWorldTimeSeconds() > 0.5)
+		{
+			Drawn = GetServerWorldTimeSeconds() - Behind.Get();  // (another server's clock)
+		}
+	}
+	return Drawn;
+}
+
+double AWowGameState::ViewTick() const
+{
+	const UWorld* World = GetWorld();
+	if (World && (World->GetNetMode() == NM_Standalone || World->GetNetMode() == NM_DedicatedServer))
+	{
+		return GetServerWorldTimeSeconds() * AWowCharacter::PoseRate;
+	}
+	DrawnAt();
+	return DrawnBefore * AWowCharacter::PoseRate;
 }
 
 void AWowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -58,6 +84,8 @@ void AWowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AWowPlayerState, Kills);
 	DOREPLIFETIME(AWowPlayerState, Deaths);
 	DOREPLIFETIME(AWowPlayerState, MatchScore);
+	DOREPLIFETIME(AWowPlayerState, SquadNo);
+	DOREPLIFETIME(AWowPlayerState, Hand);
 }
 
 double AWowGameState::PlaneShare() const

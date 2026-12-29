@@ -39,6 +39,16 @@ int TeamMatch::Join(int Id)
 	return Team;
 }
 
+int TeamMatch::JoinTeam(int Id, int Team)
+{
+	if (Team >= 0 && Team < Teams && TeamOf.find(Id) == TeamOf.end())
+	{
+		TeamOf[Id] = Team;
+		PlayerStats[Id] = {};
+	}
+	return Join(Id);
+}
+
 void TeamMatch::Leave(int Id)
 {
 	TeamOf.erase(Id);

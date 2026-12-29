@@ -497,7 +497,7 @@ Hit Hitscan::HitPose(const Vec3& O, const Vec3& D, const Vec3& Feet, int Stance,
 	return Best;
 }
 
-void PoseHistory::Record(int Tick, const Pose& P)
+void PoseHistory::Record(double Tick, const Pose& P)
 {
 	Ticks.push_back(Tick);
 	Poses.push_back(P);
@@ -538,7 +538,7 @@ bool PoseHistory::Sample(double AtTick, Pose& Out) const
 	}
 	const Pose& A = Poses[I - 1];
 	const Pose& B = Poses[I];
-	const double T = (AtTick - Ticks[I - 1]) / static_cast<double>(Ticks[I] - Ticks[I - 1]);
+	const double T = (AtTick - Ticks[I - 1]) / (Ticks[I] - Ticks[I - 1]);
 	Out.Feet = A.Feet.Lerp(B.Feet, T);
 	Out.Stance = T > 0.5 ? B.Stance : A.Stance;
 	Out.bAlive = A.bAlive && B.bAlive;

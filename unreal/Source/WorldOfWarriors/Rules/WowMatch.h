@@ -75,6 +75,8 @@ public:
 
 	explicit TeamMatch(const MatchRules& R = MatchRules());
 	int Join(int Id);
+	// Joins on `Team` (a squad kept together, somebody coming back); no such team: as Join.
+	int JoinTeam(int Id, int Team);
 	void Leave(int Id);
 	struct BotChange
 	{

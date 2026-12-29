@@ -262,14 +262,14 @@ class PoseHistory
 public:
 	static constexpr int MaxTicks = 60;
 
-	void Record(int Tick, const Pose& P);
+	void Record(double Tick, const Pose& P);
 	void Clear();
 	// Interpolated at a fractional tick, clamped to what is stored; false when empty.
 	bool Sample(double AtTick, Pose& Out) const;
-	int OldestTick() const { return Ticks.empty() ? -1 : Ticks.front(); }
+	double OldestTick() const { return Ticks.empty() ? -1.0 : Ticks.front(); }
 
 private:
-	std::deque<int> Ticks;
+	std::deque<double> Ticks;
 	std::deque<Pose> Poses;
 };
 

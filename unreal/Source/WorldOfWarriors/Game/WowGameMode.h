@@ -23,6 +23,8 @@ UCLASS()
 class WORLDOFWARRIORS_API AWowGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
+	friend class UWowNetTrial;  // (the network's trials end a match when they are through)
+	friend class UWowTogether;  // (who comes in, on which side, and who comes back)
 
 public:
 	AWowGameMode();
@@ -69,6 +71,7 @@ public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void InitGameState() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;

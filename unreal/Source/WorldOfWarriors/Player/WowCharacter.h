@@ -144,6 +144,14 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;
 
+	// When the replicated place was moved to (the server's milliseconds, their low 16 bits) and, above
+	// them, half the capsule's height in half centimetres: the feet's place, whatever the stance is by now.
+	UPROPERTY(ReplicatedUsing = OnRep_Moved)
+	uint32 Moved = 0;
+	UFUNCTION()
+	void OnRep_Moved();
+	virtual void PreReplication(class IRepChangedPropertyTracker& ChangedPropertyTracker) override;
+
 	// Night-vision goggles worn down over the eyes (Wow::NightVision): set by the server only while
 	// the body is alive and carries the goggles; every machine knows (others could see them worn).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
@@ -155,7 +163,15 @@ protected:
 private:
 	Wow::Balance CachedRules;
 	Wow::PoseHistory PoseLog;
-	int32 LastLoggedTick = -1;
+	double LastLogged = -1.0;
+	// Server: this tick's pose at the time its move was made (Player/WowCharacterNet.cpp).
+	void LogPose();
+	// A host's guest (and its bots) as drawn on the host's own screen: at the moment everybody is drawn
+	// at, from the pose log.
+	void DrawGuest();
+	FVector ToldAt = FVector::ZeroVector;
+	FVector ToldSpeed = FVector::ZeroVector;
+	float ToldYaw = 0.f;
 	void GoLimp();
 	// The camera: the lean's side step everywhere (the eye shots leave from), and on the player's
 	// own machine the look + recoil + the shots' punch + the lean's roll + the ADS zoom.

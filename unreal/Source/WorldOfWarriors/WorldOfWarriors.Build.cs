@@ -17,6 +17,8 @@ public class WorldOfWarriors : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Slate", "SlateCore",
+			// Playing together: words on the local network, pings, the talk button.
+			"Sockets", "Networking", "AudioMixer", "AudioCaptureCore",
 		});
 
 		// The engine-neutral rules (Rules/): standard C++, shared with unreal/RulesTests.

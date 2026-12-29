@@ -125,11 +125,12 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	}
 	const float Half = S->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	const FVector Foot(bLying ? -85.f : 0.f, 0.f, -Half + (bLying ? 14.f : 0.f));
-	const FVector Was = S->GetMesh()->GetRelativeLocation();
+	// (The mesh may stand off its place, where a host draws its guests: AWowCharacter::DrawGuest.)
+	const FVector Was = S->GetBaseTranslationOffset();
 	const FVector At(FMath::FInterpTo(Was.X, Foot.X, DeltaTime, 10.f), 0.f, Foot.Z);
 	if (!At.Equals(Was, 0.05f))
 	{
-		S->GetMesh()->SetRelativeLocation(At);
+		S->GetMesh()->SetRelativeLocation(At + (S->GetMesh()->GetRelativeLocation() - Was));
 		// (What the movement smooths other machines' soldiers about.)
 		S->CacheInitialMeshOffset(At, S->GetMesh()->GetRelativeRotation());
 	}

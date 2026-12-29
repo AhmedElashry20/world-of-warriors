@@ -26,6 +26,9 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	SetReplicateMovement(true);
 	// The rules' body: 1.8 m tall standing, 0.27 m radius (Hitscan's body capsule).
 	GetCapsuleComponent()->InitCapsuleSize(30.f, 90.f);
+	// Soldiers walk through each other (the Godot game's NetPlayer.collision_mask: the world only). Two
+	// bodies that stop each other cannot be predicted: each machine has the other a moment behind.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	bUseControllerRotationYaw = true;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
@@ -69,6 +72,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, Lean, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
+	DOREPLIFETIME_CONDITION(AWowCharacter, Moved, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
 
@@ -213,12 +217,7 @@ void AWowCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 	// The pose log, one entry per simulation tick (lag compensation).
-	const int32 TickNow = static_cast<int32>(GetWorld()->GetTimeSeconds() * PoseRate);
-	if (TickNow != LastLoggedTick)
-	{
-		PoseLog.Record(TickNow, CurrentPose());
-		LastLoggedTick = TickNow;
-	}
+	LogPose();
 	if (Vitals)
 	{
 		SpeedFactor = Vitals->SpeedFactor();
