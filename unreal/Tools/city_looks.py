@@ -377,7 +377,7 @@ def walls(name, kind, style):
         "roof_b": linear(r["roof"][1]) + [r["roofs"][1]],
         "roof_c": linear(r["roof"][2]) + [r["roofs"][2]],
         "win": list(WINDOWS.get(style, WINDOWS["gulf"])) + [r["mould"]],
-        "more": [1.0 if r["posts"] == "timber" else 0.0, 0.0 if kind == "trim" else 1.0, r["pocks"], 0.0],
+        "more": [1.0 if r["posts"] == "timber" else 0.0, 0.0 if kind == "trim" else 1.0, r["pocks"], 1.0 if kind == "mud" or name == "town" else 0.0],
     })
     return out
 

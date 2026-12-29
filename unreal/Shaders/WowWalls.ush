@@ -207,7 +207,7 @@ struct FWowTown
 	float4 DustC;               // the dust; w: cracks
 	float4 Win;                 // a window's width, height and sill; w: of the plastered houses, the share with mouldings
 	float4 FootA, FootB;        // the painted foot's two colours; w: its height, how rich the mouldings are
-	float4 More;                // x: bare floors are timber, mud and straw between; y: the houses are painted from the table (0: each its own pieces' colours); z: the share with the marks of old fighting
+	float4 More;                // x: bare floors are timber, mud and straw between; y: the houses are painted from the table (0: each its own pieces' colours); z: the share with the marks of old fighting; w: mended with mud, not cement
 	float4 RoofA, RoofB, RoofC; // roofs: screed, tiles, felt; w: the share tiled, the share felted, a tile's size
 };
 
@@ -376,7 +376,8 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	{
 		bool bRoof = N.y > 0.0 && (H.bKnown ? P.y > H.Top - 1.2 : P.y > 2.3);
 		float3 C = lerp(Scan * Tint * Coat, float3(0.72, 0.69, 0.63) * Grain, N.y < 0.0 ? 0.8 : Whitewash);
-		if (bRoof && bHouse)
+		// (Most styles make their roofs of the pieces' material, whose colours are its own: a house's roof all the same.)
+		if (bRoof && (bHouse || (H.bKnown && !H.bMonument && N.y > 0.9)))
 		{
 			float2 At = (P.xz - PlanRect.xy) * PlanRect.z;
 			float Edge = H.bKnown && PlanRect.w > 0.5 && all(At > 0.0) && all(At < 1.0) ? (0.5 - Plan.SampleLevel(WOW_CLAMP, At, 0).r) * 16.0 : 3.0;

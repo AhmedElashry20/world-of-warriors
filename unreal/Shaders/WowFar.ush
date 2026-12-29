@@ -10,7 +10,7 @@
 // shops along its foot, bands of glass or a whole glass face on the newer ones; roofs with their tanks and stair
 // heads. Finer than a pixel, the walls keep the tone their windows give them. `Night`: some of them lit, warm
 // ones and cold ones.
-FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float4 Win, Texture2D WeatherT, float3 Dust, float LitShare, float Cold, float Night)
+FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float4 Win, Texture2D WeatherT, float3 Dust, float3 ToneA, float3 ToneB, float3 ToneC, float LitShare, float Cold, float Night)
 {
 	FWowSurface S = (FWowSurface)0;
 	S.Normal = Nu;
@@ -20,7 +20,10 @@ FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	float3 P = WowPoint(Pu), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
 	float Seed = floor(dot(VC.rgb, float3(733.0, 397.0, 211.0)) * 37.0);
 	float4 One = float4(WowSkyHash(float2(Seed, 3.0)), WowSkyHash(float2(Seed, 11.0)), WowSkyHash(float2(Seed, 23.0)), WowSkyHash(float2(Seed, 41.0)));
-	float3 Base = VC.rgb;
+	// (In the city's own colours, as light or dark as the map has the house; a glass tower keeps its blue.)
+	float3 Tone = One.z < 0.42 ? ToneA : (One.z < 0.76 ? ToneB : ToneC);
+	Tone *= clamp(WowLuma(VC.rgb) / max(WowLuma(Tone), 0.02), 0.72, 1.12) * (0.86 + 0.28 * One.y);
+	float3 Base = lerp(Tone, VC.rgb, smoothstep(-0.02, 0.02, VC.b - VC.r));
 	if (Nu.z > 0.5)
 	{
 		// Roofs: dust over screed, tar on some; tanks, stair heads and lines throw small shadows.

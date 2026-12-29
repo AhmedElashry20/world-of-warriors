@@ -1,5 +1,5 @@
 """The city's materials in Unreal, from what Tools/godot/export_city_raw.gd wrote of them.
-A few master materials (their code: Shaders/WowCity.ush, WowWalls.ush and WowStreets.ush), and one instance for each of the district's
+A few master materials (their code: Shaders/WowCity.ush, WowWalls.ush and WowPaving.ush), and one instance for each of the district's
 materials, with its own textures and numbers, and with what city_looks.py says its city is made of.
 Used by import_city.py, inside the editor."""
 
@@ -242,7 +242,7 @@ class Walls(Graph):
 
 
 class Streets(Graph):
-    INCLUDE = "/Project/WowStreets.ush"
+    INCLUDE = "/Project/WowPaving.ush"
 
 
 class Far(Graph):
@@ -253,6 +253,8 @@ def skyline_look(name, win):
     """The numbers of a district's far houses: (scalars, vectors)."""
     looks = city_looks.row(name)
     vectors = {"dust": (city_looks.linear(looks["dust"]) + [1.0],)}
+    tones = looks["horizon"].get("colours", ["#c9b99c", "#b9a98c", "#d6cbb2"])
+    vectors.update({"tone_" + k: ([0.85 * v for v in city_looks.linear(tones[i % len(tones)])] + [1.0],) for i, k in enumerate("abc")})
     if win:
         vectors["win"] = win
     return {"lit_share": looks["night"]["lit"], "cold": looks["night"]["led"]}, vectors
@@ -453,10 +455,12 @@ S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""", tangent=True)
     g.picture("weather_tex", clouds, "plain")
     g.colour("win", (0.25, 0.75, 0.3, 0.75), "RGBA")
     g.colour("dust", (0.4, 0.3, 0.19, 1))
+    for k in "abc":
+        g.colour("tone_" + k, (0.45, 0.38, 0.28, 1))
     g.scalar("lit_share", 0.3)
     g.scalar("cold", 0.3)
     g.night()
-    out["skyline"] = g.finish("FWowSurface S = WowFarHouse(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, weather_tex, dust, lit_share, cold, Night);")
+    out["skyline"] = g.finish("FWowSurface S = WowFarHouse(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, win, weather_tex, dust, tone_a, tone_b, tone_c, lit_share, cold, Night);")
 
     out["M_CityLamp"] = lamp()
 

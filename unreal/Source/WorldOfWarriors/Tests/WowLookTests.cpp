@@ -2,6 +2,8 @@
 // the look by, and to lay beside the Godot version's (docs/review). Tools/look.sh runs it:
 //   -WowViews="name,x,y,z,tx,ty,tz;..."  the eye and what it looks at, in the map's own metres
 //   -WowHour=16.5                        the hour of the day (default: the map's own light)
+//   -WowTries="name:command|command;..." every view again for each, after its console commands
+//                                        (set SkyAtmosphereComponent MieAnisotropy 0.6): to tune a map's air by
 // The pictures are Saved/Screenshots/*/Look_<name>.png.
 
 #include "Misc/AutomationTest.h"
@@ -30,6 +32,7 @@ namespace
 		FString Name;
 		FVector Eye;
 		FVector At;
+		TArray<FString> Before;             // commands to give first
 	};
 }
 
@@ -56,7 +59,29 @@ public:
 			{
 				N[I] = FCString::Atod(*P[I + 1]);
 			}
-			Views.Add({P[0], Place(N[0], N[1], N[2]), Place(N[3], N[4], N[5])});
+			Views.Add({P[0], Place(N[0], N[1], N[2]), Place(N[3], N[4], N[5]), {}});
+		}
+		FString Tries;
+		if (FParse::Value(FCommandLine::Get(), TEXT("WowTries="), Tries, false))
+		{
+			const TArray<FView> Plain = MoveTemp(Views);
+			Views.Reset();
+			Tries.TrimQuotes().ParseIntoArray(Each, TEXT(";"));
+			for (const FString& One : Each)
+			{
+				FString Name, Commands;
+				if (!One.Split(TEXT(":"), &Name, &Commands))
+				{
+					Test->AddError(FString::Printf(TEXT("Not a try: %s"), *One));
+					continue;
+				}
+				for (FView V : Plain)
+				{
+					V.Name += TEXT("_") + Name;
+					Commands.ParseIntoArray(V.Before, TEXT("|"));
+					Views.Add(MoveTemp(V));
+				}
+			}
 		}
 		Test->TestTrue(TEXT("There are views to take (-WowViews)"), Views.Num() > 0);
 	}
@@ -94,6 +119,10 @@ public:
 		}
 		if (Since < 0.0)
 		{
+			for (const FString& Command : Views[Index].Before)
+			{
+				GEngine->Exec(World, *Command);
+			}
 			Camera->SetActorLocationAndRotation(Views[Index].Eye, (Views[Index].At - Views[Index].Eye).Rotation());
 			Since = Now;
 			Frames = 0;

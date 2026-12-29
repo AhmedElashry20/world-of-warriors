@@ -201,6 +201,16 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		C = lerp(C, Dust * lerp(1.0, WowLuma(C) / max(WowLuma(EarthC.rgb), 0.05), 0.6), Foots * 0.35);
 	}
 
+	// Past the district's own plan one material lies under a whole city: not a car park but its lanes, plots and
+	// yards, some paved, some not, in patches as big as a quarter.
+	if (bRoad && !bMapped)
+	{
+		float4 Far4 = WeatherT.SampleGrad(WOW_WRAP, P / 410.0 + 0.13, Dx / 410.0, Dy / 410.0);
+		float3 Yard = lerp(EarthC.rgb * (0.70 + 0.35 * Vast.x), StoneC.rgb * (0.55 + 0.3 * Wide.x), smoothstep(0.45, 0.75, Far4.y) * 0.6);
+		C = lerp(C, Yard, 0.55 + 0.35 * smoothstep(0.3, 0.6, Far4.x));
+		R = lerp(R, 0.95, 0.7);
+	}
+
 	// ---- Polished by feet; stained; wet where a bucket was emptied and where a cooler drips.
 	if (!bRoad)
 	{
