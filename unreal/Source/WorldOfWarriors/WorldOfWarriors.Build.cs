@@ -5,8 +5,8 @@ public class WorldOfWarriors : ModuleRules
 	public WorldOfWarriors(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		// The rules are C++17 (unreal/RulesTests builds them so); Unreal 4.27 compiles C++14 unless told.
-		CppStandard = CppStandardVersion.Cpp17;
+		// (Unreal 5.9 needs C++20; the rules themselves stay C++17, as unreal/RulesTests builds them.)
+		CppStandard = CppStandardVersion.Cpp20;
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

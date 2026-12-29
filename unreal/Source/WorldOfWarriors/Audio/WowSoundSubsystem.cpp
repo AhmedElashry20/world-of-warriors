@@ -318,7 +318,7 @@ void UWowSoundSubsystem::Burst(int32 Kind, const FVector& Where)
 
 USoundAttenuation* UWowSoundSubsystem::NearFade() const
 {
-	return Set ? Set->NearAttenuation.Get() : nullptr;
+	return Set ? Set->NearAttenuation : nullptr;
 }
 
 void UWowSoundSubsystem::Play(const FString& Key, const FVector& At, double VolumeDb, float Pitch, bool bLoud, double DelaySeconds)
@@ -330,7 +330,7 @@ void UWowSoundSubsystem::Play(const FString& Key, const FVector& At, double Volu
 		return;
 	}
 	Counts.FindOrAdd(Name) += 1;
-	USoundAttenuation* Attenuation = bLoud ? Set->LoudAttenuation.Get() : Set->NearAttenuation.Get();
+	USoundAttenuation* Attenuation = bLoud ? Set->LoudAttenuation : Set->NearAttenuation;
 	UWorld* World = GetWorld();
 	if (DelaySeconds < 0.02)
 	{

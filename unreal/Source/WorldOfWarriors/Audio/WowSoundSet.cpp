@@ -4,6 +4,6 @@
 
 USoundBase* UWowSoundSet::Find(const FName& Key) const
 {
-	const USoundBase** S = Sounds.Find(Key);
-	return S ? S->Get() : nullptr;
+	USoundBase* const* S = Sounds.Find(Key);
+	return S ? *S : nullptr;
 }

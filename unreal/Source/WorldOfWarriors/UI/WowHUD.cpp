@@ -166,8 +166,8 @@ namespace
 					{
 						continue;
 					}
-					const AWowPlayerState* Theirs = Who->GetPlayerState<AWowPlayerState>();
-					if (!bAllFoes && Theirs && MyTeam >= 0 && Theirs->Team == MyTeam)
+					const AWowPlayerState* WhoState = Who->GetPlayerState<AWowPlayerState>();
+					if (!bAllFoes && WhoState && MyTeam >= 0 && WhoState->Team == MyTeam)
 					{
 						continue;  // a teammate
 					}

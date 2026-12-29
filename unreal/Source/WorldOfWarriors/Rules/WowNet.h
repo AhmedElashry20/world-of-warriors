@@ -12,6 +12,11 @@
 #include <utility>
 #include <vector>
 
+// Apple's Objective-C headers define Nil as a macro.
+#ifdef Nil
+#undef Nil
+#endif
+
 namespace Wow::Net
 {
 

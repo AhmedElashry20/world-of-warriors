@@ -31,7 +31,7 @@ namespace
 	// down to the static world; without one, a capsule's half height under the start).
 	double GroundHeight(UWorld* World)
 	{
-		for (TActorIterator<APlayerStart> It(World); It; ++It)
+		if (TActorIterator<APlayerStart> It(World); It)
 		{
 			const FVector From = It->GetActorLocation();
 			FHitResult Hit;

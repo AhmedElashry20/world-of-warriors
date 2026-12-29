@@ -30,7 +30,7 @@ AWowTownsfolk::AWowTownsfolk()
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
 	bAlwaysRelevant = true;
-	NetUpdateFrequency = 10.f;  // (it changes ten times a second)
+	SetNetUpdateFrequency(10.f);  // (it changes ten times a second)
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 

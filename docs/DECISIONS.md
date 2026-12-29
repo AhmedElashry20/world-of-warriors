@@ -1440,3 +1440,12 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - The roll after a fast landing (6 m/s down or more, 2.5 m/s along the ground, short of the 10 m/s that breaks
   a leg) is presentation only: damage and speeds keep the owner's numbers.
 - Stamina effort reads `BalanceConfig.surfaces` and the climb's `uphill_stamina` (was a guessed 1.25).
+
+## 2026-12-29: the Unreal client on 5.9, on an Apple Silicon Mac
+
+- The owner has a new Mac (Apple M3 Max, 36 GB) and Unreal Engine 5.9: `unreal/` moves from 4.27 to 5.9 on
+  the branch `unreal-5.9`. 4.27 is no longer kept building.
+- Xcode 27.3 is on the Mac, newer than the 26.1.1 Epic recommends. The engine's own `Apple_SDK.json` allows up
+  to 27.9 and the project builds with it, so it stays.
+- The GitHub repository is public: Epic's template content (the mannequins) may be used in the game but not
+  published as source files, so it is never committed here.

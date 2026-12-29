@@ -35,7 +35,8 @@ struct FWowCharacterRecord
 
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
 // A character's account items (unset: not read).
-DECLARE_DELEGATE_OneParam(FWowItemsLoaded, const TOptional<TMap<FString, int32>>&);
+using FWowItemCounts = TMap<FString, int32>;  // a comma inside a macro argument splits it
+DECLARE_DELEGATE_OneParam(FWowItemsLoaded, const TOptional<FWowItemCounts>&);
 // A claim on a character for this server: claimed (or renewed), held by another server, or no
 // answer (the backend unreachable: not a refusal).
 enum class EWowClaim : uint8

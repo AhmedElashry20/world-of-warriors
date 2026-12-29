@@ -306,16 +306,16 @@ void AWowBotController::Tick(float DeltaSeconds)
 	// Move: the navigation mesh finds the way (a new request only when the goal moves).
 	if (I.bMove && !bThrowing)
 	{
-		const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
+		const FVector MoveGoal = WowConvert::ToUnreal(I.MoveTo);
 		// A goal that walks (keeping with the player, the mode's objective) is followed loosely: a new
 		// way once it has gone ReplanFollow on (the test bed's FOLLOW_REPLAN), not every step it takes.
 		const bool bLoose = I.Mode == Wow::Ai::State::Patrol && Brain->bObjective;
 		const double Replan = bLoose ? ReplanFollow : 100.0;
 		const bool bThere = Me->GetActorLocation().Equals(LastMoveGoal, 150.0);
-		if (FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(Replan) || (bLoose && bThere && FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(100.0)))
+		if (FVector::DistSquared(MoveGoal, LastMoveGoal) > FMath::Square(Replan) || (bLoose && bThere && FVector::DistSquared(MoveGoal, LastMoveGoal) > FMath::Square(100.0)))
 		{
-			MoveToLocation(Goal, 80.f);
-			LastMoveGoal = Goal;
+			MoveToLocation(MoveGoal, 80.f);
+			LastMoveGoal = MoveGoal;
 		}
 	}
 	else if (LastMoveGoal.X != FLT_MAX)

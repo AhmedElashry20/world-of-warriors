@@ -133,7 +133,7 @@ void AWowCaravan::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UWorld* World = GetWorld();
-	const AWowCaravanRoute* R = Path.Route.Get();
+	const AWowCaravanRoute* R = Path.Route;
 	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 	if (!World || HasAuthority() || !R || !GS)
 	{

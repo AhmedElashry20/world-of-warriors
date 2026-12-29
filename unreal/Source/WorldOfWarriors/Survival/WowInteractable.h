@@ -191,7 +191,6 @@ public:
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;
 
-private:
 	// The offer as the rules see it (invalid: nothing sold here).
 	bool Find(Wow::Shop::Offer& Out) const;
 };

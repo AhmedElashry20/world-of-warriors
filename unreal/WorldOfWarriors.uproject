@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "4.27",
+	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "World of Warriors: realistic first-person shooter in an online open world (Unreal Engine client: 4.27 on the current Mac, 5.x later).",
+	"Description": "World of Warriors: realistic first-person shooter in an online open world (Unreal Engine 5.9 client).",
 	"Modules": [
 		{
 			"Name": "WorldOfWarriors",
@@ -18,14 +18,14 @@
 		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
-			"WhitelistTargets": [
+			"TargetAllowList": [
 				"Editor"
 			]
 		},
 		{
 			"Name": "PythonScriptPlugin",
 			"Enabled": true,
-			"WhitelistTargets": [
+			"TargetAllowList": [
 				"Editor"
 			]
 		},
@@ -34,11 +34,8 @@
 			"Enabled": true
 		},
 		{
-			"Name": "GLTFImporter",
-			"Enabled": true,
-			"WhitelistTargets": [
-				"Editor"
-			]
+			"Name": "AndroidFileServer",
+			"Enabled": false
 		}
 	],
 	"TargetPlatforms": [

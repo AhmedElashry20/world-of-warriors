@@ -14329,3 +14329,16 @@ random trials; it fails the same on 25b1f64).
 - Tests on 153987a with this: unit 1068, op 72, movement 95, streak 10, lights 13, city 568: 0 failed; net 149, one line failed once in the
   loaded run ("the passenger goes where the car goes") and passed 3 of 3 alone; match 45, the shut door one failing by turns, on
   153987a too. NOT VERIFIED on a phone, nor on the Mobile and Forward+ renderers.
+
+## 2026-12-29: Unreal 5.9, stage 1: it builds and opens
+
+- Moved to 5.9: the engine association, plugin lists (`TargetAllowList`; the 4.27 glTF importer dropped,
+  Interchange does it), C++20, and the compile errors: names that shadowed the engine's (`Goal`, `Body`,
+  `Theirs`), a comma inside a delegate macro, Apple's `Nil` macro against the rules' `Nil`, raw pointers
+  read as object pointers, a forward declaration, a private method the HUD reads.
+- Checked:
+  - `sh unreal/RulesTests/run.sh`: 254 tests, 22,479 checks, 0 failed, three ways (g++, clang++, ASan+UBSan);
+    unity build clean. (On a Mac `g++` is Apple clang: a real GCC was not run.)
+  - `WorldOfWarriorsEditor Mac Development`: Result: Succeeded.
+  - The editor opens; `WorldOfWarriors.Rules`: Character, Life and World succeed.
+- Not run: the dedicated server (needs a source engine), Windows, phones.

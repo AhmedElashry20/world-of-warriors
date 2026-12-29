@@ -283,10 +283,10 @@ FText AWowTent::Prompt(const AWowCharacter* Who) const
 
 const std::vector<Wow::Jobs::Def>& AWowJobPoint::Defs() const
 {
-	if (CachedFrom.Get() != Jobs.Get())
+	if (CachedFrom.Get() != Jobs)
 	{
 		Cached.clear();
-		CachedFrom = Jobs.Get();
+		CachedFrom = Jobs;
 		if (Jobs)
 		{
 			Jobs->ForeachRow<FWowJobRow>(TEXT("WowJobs"), [this](const FName& Id, const FWowJobRow& Row) {

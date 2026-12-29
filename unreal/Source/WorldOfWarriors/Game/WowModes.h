@@ -20,6 +20,8 @@
 
 #include "WowModes.generated.h"
 
+enum class EWowSettled : uint8;  // Game/WowBackendSubsystem.h
+
 class AWowCaravan;
 class AWowCaravanRoute;
 class AWowCharacter;

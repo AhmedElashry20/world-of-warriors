@@ -417,7 +417,7 @@ void AWowStoryGameMode::Carry(const Wow::Story::Orders& O)
 	}
 	if ((O.bWon || O.bFailed) && EndAt < 0.0)
 	{
-		UE_LOG(LogWow, Log, TEXT("Story: %s %s"), UTF8_TO_TCHAR(Story ? Story->GetMission().Id.c_str() : ""), O.bWon ? TEXT("won") : TEXT("failed"));
+		UE_LOG(LogWow, Log, TEXT("Story: %s %s"), UTF8_TO_TCHAR((Story ? Story->GetMission().Id.c_str() : "")), O.bWon ? TEXT("won") : TEXT("failed"));
 		bWon = O.bWon;
 		EndAt = GetWorld()->GetTimeSeconds() + 10.0;
 		if (bWon)
