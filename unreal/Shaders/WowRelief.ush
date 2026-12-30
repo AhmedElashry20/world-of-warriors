@@ -76,7 +76,8 @@ FWowSurface WowOnSlope(FWowSurface S, float3 Pu, float3 Dxu, float3 Dyu, float3 
 		float3 Face = WowTri(Rock, P * K, Dx * K, Dy * K, W);
 		float Lum = WowLuma(Face);
 		float Bed = NoiseT.SampleLevel(WOW_WRAP, float2(P.x * 0.012 + P.z * 0.009, P.y * 0.42), 0).r;
-		Face = lerp(Lum, Face, 0.55) * float3(1.62, 1.46, 1.20) * (0.78 + 0.5 * Bed);
+		// (The scan is a blue grey one: its own colour hardly counts, the limestone here is warm.)
+		Face = lerp(Lum, Face, 0.12) * float3(1.62, 1.44, 1.14) * (0.78 + 0.5 * Bed);
 		float3 FaceN = WowTriRelief(RockN, P * K, Dx * K, Dy * K, W);
 		float3 C = lerp(Soil, Face, Stone);
 		S.Color = lerp(S.Color, saturate(C), Bare);

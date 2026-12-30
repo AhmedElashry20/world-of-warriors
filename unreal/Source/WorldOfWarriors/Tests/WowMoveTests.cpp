@@ -647,10 +647,10 @@ private:
 			}
 			if (Phase == 1 && Foe.IsValid() && FMath::Fmod(T, 2.0) < World->GetDeltaSeconds())
 			{
-				const AWowBotController* B = Cast<AWowBotController>(Foe->GetController());
+				const AWowBotController* Bot = Cast<AWowBotController>(Foe->GetController());
 				UE_LOG(LogTemp, Display, TEXT("FOE at %s (the player %s) looks %.0f, mode %d, knows of %.1f m, quiet %.1f s, his way out %d, tick %d, hits %d, hurts %d"), *Foe->GetActorLocation().ToCompactString(), *Me->GetActorLocation().ToCompactString(),
-					Foe->GetControlRotation().Yaw, B && B->GetBrain() ? static_cast<int32>(B->GetBrain()->Mode) : -1, B && B->GetBrain() ? (B->GetBrain()->LastKnown - WowConvert::ToRules(Me->GetActorLocation())).Length() : -1.0,
-					B && B->GetBrain() ? B->GetBrain()->QuietFor() : -1.0, B && B->IsStray(), B && B->IsActorTickEnabled(), Hits, Hurts);
+					Foe->GetControlRotation().Yaw, Bot && Bot->GetBrain() ? static_cast<int32>(Bot->GetBrain()->Mode) : -1, Bot && Bot->GetBrain() ? (Bot->GetBrain()->LastKnown - WowConvert::ToRules(Me->GetActorLocation())).Length() : -1.0,
+					Bot && Bot->GetBrain() ? Bot->GetBrain()->QuietFor() : -1.0, Bot && Bot->IsStray(), Bot && Bot->IsActorTickEnabled(), Hits, Hurts);
 			}
 			return T > 14.0 && Fail(TEXT("being hit"));
 
