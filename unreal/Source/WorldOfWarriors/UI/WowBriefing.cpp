@@ -296,9 +296,10 @@ void UWowBriefingSubsystem::Brief(const AWowGameState& GS)
 	static const Wow::Balance Rules;
 	const double Hour = GS.MatchHour >= 0.f ? GS.MatchHour : GS.HourNow(Rules);
 	const int32 Minutes = FMath::RoundToInt(Hour * 60.0) % (24 * 60);
-	const FText Time = WowBriefingPage::TwoNumbers(Minutes / 60, Minutes % 60);
+	// (Below nought: the match has the map's own light, whose hour nobody named.)
+	const FText Time = Hour >= 0.0 ? WowBriefingPage::TwoNumbers(Minutes / 60, Minutes % 60) : FText::GetEmpty();
 	Page->ShowBrief(WowBriefingPage::Str(GS.ModeKey.ToString()), FText::FromString(Place),
-		City.IsEmpty() ? Time : FText::Format(INVTEXT("{0}  \u2022  {1}"), FText::FromString(City), Time),
+		City.IsEmpty() ? Time : Time.IsEmpty() ? FText::FromString(City) : FText::Format(INVTEXT("{0}  \u2022  {1}"), FText::FromString(City), Time),
 		WowBriefingPage::Str(GS.OrderKey.ToString()), GetWorld()->GetRealTimeSeconds());
 }
 

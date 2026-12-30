@@ -125,7 +125,9 @@ public:
 			{
 				Soldiers.Add(*It);
 			}
-			if (Soldiers.Num() < 8)
+			// (Everyone stands ready at his start until the count is over.)
+			const AWowGameState* State = World->GetGameState<AWowGameState>();
+			if (Soldiers.Num() < 8 || !State || State->bHeld)
 			{
 				return false;
 			}

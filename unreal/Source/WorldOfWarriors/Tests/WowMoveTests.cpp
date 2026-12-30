@@ -212,6 +212,10 @@ public:
 			HoldStill(World, Foe.Get(), bFoeFights);
 		}
 		const double Now = World->GetTimeSeconds();
+		if (const AWowGameState* State = World->GetGameState<AWowGameState>(); !State || State->bHeld)
+		{
+			return false;      // (everyone stands ready until the count is over)
+		}
 		if (At < 0.0)
 		{
 			Start(PC, Me);
