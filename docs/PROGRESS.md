@@ -14475,8 +14475,10 @@ Pictures: `docs/screens/2026-12-29_unreal/stage3b_*.png`.
   after the next; the menu and a match ran without an error in their logs, and a second copy joined a match over the network.
 
 **Not done, or not tried**
-- Nothing is pushed: the Mac is not signed in to GitHub. The levels and most of the made content are not in git either (they
-  are past its free LFS storage): a fresh clone makes them again with the import tools, or gets them from this Mac.
+- The levels and the made content went into git, through LFS, later the same morning (3 GB; with the rest of the repo
+  about 5.6 GB of the 10 GiB that GitHub gives free). What is made from the engine's own content (`Content/Epic`,
+  `MetaHumans`, `Characters`) stays out, as the repo is public: a clone makes it with `Tools/import_epic.py` and
+  `Tools/import_faces.py`, and runs plainer without it.
 - Online play from anywhere (the `online` and `servers` branches) is not merged. Two copies on one Mac join each other.
 - Phones, Windows, PlayStation and Xbox: nothing was built for them. Android's and Apple's parts of the engine are not
   installed here, the consoles need their makers' programs.

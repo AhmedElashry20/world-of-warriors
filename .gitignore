@@ -51,6 +51,11 @@ unreal/Plugins/*/Intermediate/
 unreal/.vs/
 unreal/*.sln
 unreal/Import/
+# Written by the engine while it packs the Mac program.
+unreal/Build/Mac/FileOpenOrder/
+unreal/Build/Mac/*.PackageVersionCounter
+unreal/Build/Mac/Resources/Info.Template.plist
+unreal/Build/Mac/Resources/Sandbox.*.entitlements
 # Made on each machine from what comes with the engine (Epic's animations, MetaHuman): not ours to publish.
 # unreal/Tools/import_epic.py and import_faces.py make them; the game runs without them, plainer.
 unreal/Content/Epic/
