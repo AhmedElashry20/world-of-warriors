@@ -379,18 +379,25 @@ private:
 		City.Reset();
 		if (bStory)
 		{
-			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+			// A few side by side; the whole campaign in lines as long as there are lines (4 x 4).
+			const TSharedRef<SVerticalBox> Table = SNew(SVerticalBox);
+			TSharedPtr<SHorizontalBox> Row;
 			const TArray<FWowOffer>& All = UWowUiSubsystem::Missions();
+			const int32 Across = All.Num() <= 4 ? FMath::Max(1, All.Num()) : FMath::CeilToInt(FMath::Sqrt(static_cast<float>(All.Num())));
 			for (int32 I = 0; I < All.Num(); ++I)
 			{
+				if (I % Across == 0)
+				{
+					Table->AddSlot().FillHeight(1.f).Padding(0.f, I == 0 ? 0.f : 9.f, 0.f, 0.f)[SAssignNew(Row, SHorizontalBox)];
+				}
 				const FName Id = All[I].Id;
-				Row->AddSlot().FillWidth(1.f).Padding(I == 0 ? 0.f : 9.f, 0.f, I + 1 == All.Num() ? 0.f : 9.f, 0.f)
+				Row->AddSlot().FillWidth(1.f).Padding(I % Across == 0 ? 0.f : 9.f, 0.f, I % Across == Across - 1 ? 0.f : 9.f, 0.f)
 				[
 					SNew(SWowTile).Picture(All[I].Picture).Text(Str(All[I].NameKey)).Note(MapName(All[I].Level)).Aspect(0.f).IsChosen([this, Id]() { return Choice.Mission == Id; })
 						.OnPress([this, Id]() { Choose([Id](FWowMatchChoice& C) { C.Mission = Id; }); })
 				];
 			}
-			Where->SetContent(Row);
+			Where->SetContent(Table);
 			Terms->SetContent(StoryTerms());
 			return;
 		}

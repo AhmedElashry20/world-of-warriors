@@ -53,6 +53,11 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, StoryHoldLeft);
 	DOREPLIFETIME(AWowGameState, StoryObjective);
 	DOREPLIFETIME(AWowGameState, StoryTarget);
+	DOREPLIFETIME(AWowGameState, StoryFound);
+	DOREPLIFETIME(AWowGameState, StoryCount);
+	DOREPLIFETIME(AWowGameState, StoryLimitLeft);
+	DOREPLIFETIME(AWowGameState, bStoryUnseen);
+	DOREPLIFETIME(AWowGameState, StoryEnd);
 	DOREPLIFETIME(AWowGameState, CalendarSeconds);
 	DOREPLIFETIME(AWowGameState, MatchHour);
 	DOREPLIFETIME(AWowGameState, WeatherSeed);

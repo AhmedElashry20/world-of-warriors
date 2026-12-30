@@ -11,6 +11,9 @@ using namespace Wow::Story;
 
 namespace
 {
+bool Near4(const Director& D) { return D.SearchPoints().size() == 4; }
+bool Same2(double A, double B) { return std::abs(A - B) < 1e-9; }
+
 Mission Simple()
 {
 	Mission M;
@@ -114,4 +117,166 @@ TEST(story_director_hold_cap_and_flee_late)
 	Director Dead(Simple());
 	Dead.Begin();
 	Check(!Dead.Tick(1.0, Places, Places.at("landmark_approach"), false, false, {}).bStepDone, "a dead hero reaches nothing");
+}
+
+namespace
+{
+// Streets every 5 m for 150 m round the landmark.
+std::vector<Vec3> Grid()
+{
+	std::vector<Vec3> Out;
+	for (int X = -30; X <= 30; ++X)
+	{
+		for (int Z = -30; Z <= 30; ++Z)
+		{
+			Out.push_back({X * 5.0, 0.0, Z * 5.0});
+		}
+	}
+	return Out;
+}
+
+double Off(const Vec3& A, const Vec3& B) { return std::hypot(A.X - B.X, A.Z - B.Z); }
+
+Director On(const std::string& Steps)
+{
+	Mission M;
+	std::string Error;
+	Check(Parse("id=t\ntitle=t\nmap=riyadh\ntier=5\nally=a\nally=b\n" + Steps + "step=extract\nat=extract\nradius=6\nchase=4\nobjective=o\n", M, Error), "reads (" + Error + ")");
+	Director D(M);
+	D.SetMap(Places, Grid());
+	return D;
+}
+
+// The game mode's part: the spawns numbered, the sentries at their posts.
+std::vector<Enemy> Take(Director& D, const Orders& O, int& Next)
+{
+	std::vector<Enemy> Out;
+	for (const Vec3& P : O.Spots)
+	{
+		D.Sent(--Next);
+		if (O.bSentries)
+		{
+			D.Stand(Next, P);
+		}
+		Out.push_back({Next, P, true});
+	}
+	return Out;
+}
+}
+
+TEST(story_director_search)
+{
+	Director D = On("step=search\nat=landmark\nradius=70\ncount=4\nguards=3\nobjective=o\n");
+	int Next = 0;
+	const Orders B = D.Begin();
+	const std::vector<Enemy> E = Take(D, B, Next);
+	Check(E.size() == 3 && !B.bSentries && Near4(D), "three roam it, four points");
+	const std::vector<Vec3> P = D.SearchPoints();
+	bool bSpread = true;
+	for (size_t I = 0; I < P.size(); ++I)
+	{
+		bSpread = bSpread && Off(P[I], Places.at("landmark")) <= 70.0;
+		for (size_t J = I + 1; J < P.size(); ++J)
+		{
+			bSpread = bSpread && Off(P[I], P[J]) >= SearchApart;
+		}
+	}
+	Check(bSpread, "spread, within the radius");
+	D.Tick(1.0, Places, P[3], false, false, E);
+	Check(D.GetMission().FoundCount() == 0, "a fallen player collects nothing");
+	D.Tick(1.0, Places, P[3], true, false, E);
+	D.Tick(1.0, Places, P[3], true, false, E);
+	Check(D.GetMission().FoundCount() == 1 && D.GetMission().IsFound(3), "reached: once");
+	Orders O;
+	for (int I = 0; I < 3; ++I)
+	{
+		O = D.Tick(1.0, Places, P[static_cast<size_t>(I)], true, false, E);
+	}
+	Check(O.bStepDone && O.Remove.size() == 3 && D.SearchPoints().empty(), "all found: on, and its mercenaries withdraw");
+	Check(Same2(D.Skill(), EnemySkill * 1.1), "a later mission's mercenaries aim better");
+}
+
+TEST(story_director_sentries)
+{
+	Director D = On("step=search\nat=landmark\nradius=60\ncount=3\nguards=3\nunseen=1\nobjective=o\n");
+	int Next = 0;
+	const Orders B = D.Begin();
+	const std::vector<Enemy> E = Take(D, B, Next);
+	bool bClear = B.bSentries && E.size() == 3;
+	for (const Enemy& S : E)
+	{
+		bClear = bClear && Off(S.At, Places.at("start")) >= PostApart && D.PostOf(S.Id) != nullptr;
+		for (const Vec3& P : D.SearchPoints())
+		{
+			bClear = bClear && Off(S.At, P) >= 10.0 + SearchReach;
+		}
+	}
+	Check(bClear, "posted clear of the points and of where the player begins");
+	const Orders O = D.Tick(1.0, Places, Places.at("start"), true, false, E, true);
+	Check(O.bFailed && D.GetMission().FailKey() == "story.lost_spotted", "seen: lost");
+
+	Director G = On("step=goto\nat=landmark\nradius=6\nguards=2\nguard_near=22\nguard_radius=60\nunseen=1\nobjective=o\n");
+	const Orders R = G.Begin();
+	Check(R.bSentries && R.Spots.size() == 2 && Off(R.Spots[0], Places.at("landmark")) >= 22.0 && Off(R.Spots[0], Places.at("landmark")) <= 48.0,
+		"a reach's sentries stand in their ring");
+}
+
+TEST(story_director_rescue_escort_chase)
+{
+	Director D = On("step=rescue\nat=landmark\nradius=6\nally_index=1\ncount=4\nguard_radius=35\nobjective=o\n"
+					"step=hold\nat=landmark\nradius=12\nseconds=20\nescort=1|story.m7.escort_lost\nobjective=o\n");
+	int Next = 0;
+	std::vector<Enemy> E = Take(D, D.Begin(), Next);
+	Check(E.size() == 4 && Off(E[0].At, Places.at("landmark")) <= 28.0, "four guards round the captive");
+	Check(!D.Tick(1.0, Places, Places.at("landmark"), true, false, E).bStepDone && !D.StragglersCome(E), "guards up: not freed");
+	for (int I = 0; I < 35; ++I)
+	{
+		D.Tick(1.0, Places, Places.at("start"), true, false, E);
+	}
+	Check(D.StragglersCome(E), "called: they come");
+	E[0].bInSight = false;
+	Orders O;
+	for (int I = 0; I < 31; ++I)
+	{
+		O = D.Tick(1.0, Places, Places.at("start"), true, false, E);
+		if (!O.Remove.empty())
+		{
+			break;
+		}
+	}
+	Check(O.Remove == std::vector<int>{E[0].Id}, "the one out of sight has fled");
+	for (Enemy& G : E)
+	{
+		G.bAlive = false;
+	}
+	Check(D.Tick(1.0, Places, Places.at("landmark"), true, false, E).bStepDone, "guards down, at the captive: freed");
+	Check(Same2(D.AllyHitShare(1), EscortShare) && Same2(D.AllyHitShare(0), 1.0), "the one to keep alive takes less");
+	double Hp = 40.0;
+	D.Mend(1.0, Hp);
+	for (int I = 0; I < 6; ++I)
+	{
+		Hp = D.Mend(1.0, Hp);
+	}
+	Check(Hp > 40.0, "and patches itself up out of the fire");
+	// The hold done: the way out, half the chase at once from behind, the rest later.
+	for (int I = 0; I < 25 && !O.bStepDone; ++I)
+	{
+		O = D.Tick(1.0, Places, Places.at("landmark"), true, false, {});
+	}
+	O = D.Tick(0.1, Places, Places.at("landmark"), true, false, {});
+	Check(O.Spawn == 2 && O.Spots.size() == 2 && Off(O.Spots[0], Places.at("landmark")) >= ChaseNear && Off(O.Spots[0], Places.at("extract")) >= ChaseOffCar,
+		"two after the player, off the car");
+	int Sent = 0;
+	for (int I = 0; I < 13; ++I)
+	{
+		Sent += D.Tick(1.0, Places, Places.at("landmark"), true, false, {}).Spawn;
+	}
+	Check(Sent == 2, "the other two later");
+
+	Director F = On("step=hold\nat=landmark\nradius=12\nseconds=20\nescort=0|story.m2.escort_lost\nobjective=o\n");
+	F.Begin();
+	F.FriendDown(1);
+	Check(!F.Tick(1.0, Places, Places.at("landmark"), true, false, {}).bFailed, "the other one falling loses nothing");
+	F.FriendDown(0);
+	Check(F.Tick(1.0, Places, Places.at("landmark"), true, false, {}).bFailed, "the escorted one falling loses it");
 }

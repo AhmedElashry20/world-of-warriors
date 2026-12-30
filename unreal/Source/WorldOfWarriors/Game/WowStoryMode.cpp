@@ -18,6 +18,9 @@
 #include "Player/WowPlayerController.h"
 #include "Survival/WowVitalsComponent.h"
 #include "GameFramework/PawnMovementComponent.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
+#include "World/WowPlayArea.h"
 
 #include "TimerManager.h"
 #include "WorldOfWarriors.h"
@@ -33,6 +36,61 @@ namespace
 		{
 			Move->StopMovementImmediately();
 		}
+	}
+
+	bool LoadMission(const std::string& Id, Wow::Story::Mission& Out)
+	{
+		FString Text;
+		std::string Error;
+		return FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Data/Story") / (FString(UTF8_TO_TCHAR(Id.c_str())) + TEXT(".story"))))
+			&& Wow::Story::Parse(TCHAR_TO_UTF8(*Text), Out, Error);
+	}
+
+	std::vector<std::string> MissionOrder()
+	{
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / TEXT("Data/Story/order.txt")));
+		std::vector<std::string> Ids;
+		for (const FString& L : Lines)
+		{
+			if (const FString Id = L.TrimStartAndEnd(); !Id.IsEmpty())
+			{
+				Ids.push_back(TCHAR_TO_UTF8(*Id));
+			}
+		}
+		return Ids;
+	}
+
+	// The walk from `From` to `To` (cm), empty when there is no whole way.
+	TArray<FVector> Walk(UWorld* World, const FVector& From, const FVector& To)
+	{
+		const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, From, To);
+		return Path && Path->IsValid() && !Path->IsPartial() ? Path->PathPoints : TArray<FVector>();
+	}
+
+	double LengthOf(const TArray<FVector>& Way)
+	{
+		double Out = 0.0;
+		for (int32 I = 1; I < Way.Num(); ++I)
+		{
+			Out += FVector::Dist(Way[I - 1], Way[I]);
+		}
+		return Out;
+	}
+
+	// The point `Short` cm before the end of the way.
+	FVector BackAlong(const TArray<FVector>& Way, double Short)
+	{
+		for (int32 I = Way.Num() - 1; I > 0; --I)
+		{
+			const double D = FVector::Dist(Way[I], Way[I - 1]);
+			if (D >= Short && D > 0.0)
+			{
+				return FMath::Lerp(Way[I], Way[I - 1], Short / D);
+			}
+			Short -= D;
+		}
+		return Way[0];
 	}
 }
 
@@ -122,10 +180,81 @@ void AWowStoryGameMode::FindPlaces()
 			Places[TCHAR_TO_UTF8(*It->Place.ToString())] = WowConvert::ToRules(It->GetActorLocation());
 		}
 	}
+	PlacesFromStreets();
+	if (Story)
+	{
+		Story->SetMap(Places, Streets);
+	}
 	if (Places.find("landmark") == Places.end())
 	{
 		UE_LOG(LogWow, Warning, TEXT("Story: the level has no AWowStoryPlace named 'landmark'"));
 	}
+}
+
+void AWowStoryGameMode::PlacesFromStreets()
+{
+	Streets.clear();
+	const AWowPlayArea* Area = AWowPlayArea::In(GetWorld());
+	if (!Area || Area->Streets.IsEmpty())
+	{
+		return;
+	}
+	for (const FVector& P : Area->Streets)
+	{
+		Streets.push_back(WowConvert::ToRules(P));
+	}
+	const auto Has = [this](const char* Name) { return Places.find(Name) != Places.end(); };
+	const auto Put = [this, &Has](const char* Name, const FVector& At) {
+		if (!Has(Name))
+		{
+			Places[Name] = WowConvert::ToRules(At);
+		}
+	};
+	Put("landmark", Area->Landmark);
+	const FVector Mark = WowConvert::ToUnreal(Places["landmark"]);
+	// The street point between `Near` and `Far` m off (straight) whose walk is nearest `Want` m.
+	const auto Pick = [this, Area, &Mark](double Near, double Far, double Want, bool bTo) {
+		TArray<FVector> Ring;
+		for (const FVector& P : Area->Streets)
+		{
+			const double D = FVector::Dist2D(P, Mark) / 100.0;
+			if (D >= Near && D <= Far)
+			{
+				Ring.Add(P);
+			}
+		}
+		// (A path is a search of its own: a spread of them is enough.)
+		const int32 Step = FMath::Max(1, Ring.Num() / 120);
+		FVector Best = Ring.IsEmpty() ? Mark : Ring[0];
+		double Off = TNumericLimits<double>::Max();
+		for (int32 I = 0; I < Ring.Num(); I += Step)
+		{
+			const TArray<FVector> Way = bTo ? Walk(GetWorld(), Ring[I], Mark) : Walk(GetWorld(), Mark, Ring[I]);
+			if (!Way.IsEmpty() && FMath::Abs(LengthOf(Way) / 100.0 - Want) < Off)
+			{
+				Off = FMath::Abs(LengthOf(Way) / 100.0 - Want);
+				Best = Ring[I];
+			}
+		}
+		return Best;
+	};
+	// The test bed's numbers: the start 130 m off, the car 60 m walk off, the approach 25 m short,
+	// "mid" halfway along the walk in.
+	if (!Has("start"))
+	{
+		Put("start", Pick(65.0, 130.0, 130.0, true));
+	}
+	if (!Has("extract"))
+	{
+		Put("extract", Pick(20.0, 80.0, 60.0, false));
+	}
+	TArray<FVector> Way = Walk(GetWorld(), WowConvert::ToUnreal(Places["start"]), Mark);
+	if (Way.Num() < 2)
+	{
+		Way = {WowConvert::ToUnreal(Places["start"]), Mark};
+	}
+	Put("landmark_approach", BackAlong(Way, 2500.0));
+	Put("mid", BackAlong(Way, LengthOf(Way) * 0.5));
 }
 
 FVector AWowStoryGameMode::PlaceAt(const std::string& Name) const
@@ -241,8 +370,59 @@ bool AWowStoryGameMode::CanDamage(AController* Shooter, AController* Victim) con
 	{
 		return false;
 	}
+	// A captive not yet reached cannot be hurt (its guards would shoot it before the player came).
+	if (Story && FriendIds.IsValidIndex(Story->GetMission().Captive()) && IdOf(Victim) == FriendIds[Story->GetMission().Captive()])
+	{
+		return false;
+	}
 	// Sides, not a match's ids: no friendly fire.
 	return !A || !B || A->Team != B->Team || Shooter == Victim;
+}
+
+int32 AWowStoryGameMode::IdOf(const AController* C) const
+{
+	for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
+	{
+		if (C && B.Value.Get() == C)
+		{
+			return B.Key;
+		}
+	}
+	return 0;
+}
+
+float AWowStoryGameMode::DamageShare(const AController* By, const AController* Victim) const
+{
+	const int32 Ally = FriendIds.IndexOfByKey(IdOf(Victim));
+	return Story && Ally != INDEX_NONE && Story->IsEnemy(IdOf(By)) ? static_cast<float>(Story->AllyHitShare(Ally)) : 1.f;
+}
+
+bool AWowStoryGameMode::BotMayTarget(const AController* Bot, const AWowCharacter* Other) const
+{
+	if (!Story)
+	{
+		return true;
+	}
+	const int32 Id = IdOf(Bot), His = IdOf(Other ? Other->GetController() : nullptr);
+	const int32 Held = Story->GetMission().Captive();
+	if (FriendIds.IsValidIndex(Held) && (Id == FriendIds[Held] || His == FriendIds[Held]))
+	{
+		return false;
+	}
+	return !Story->GetMission().Unseen() || (!FriendIds.Contains(Id) && !FriendIds.Contains(His));
+}
+
+FVector AWowStoryGameMode::CaptiveAt() const
+{
+	const Wow::Story::Mission& M = Story->GetMission();
+	for (size_t I = M.StepIndex(); I < M.Steps.size(); ++I)
+	{
+		if (M.Steps[I].K == Wow::Story::Kind::Rescue)
+		{
+			return PlaceAt(M.Steps[I].At);
+		}
+	}
+	return PlaceAt("landmark");
 }
 
 bool AWowStoryGameMode::CanRespawn(AController* C) const
@@ -259,6 +439,10 @@ void AWowStoryGameMode::OnSoldierKilled(AController* Victim, AController* Killer
 			if (Story)
 			{
 				Story->Down(B.Key);
+				if (FriendIds.Contains(B.Key))
+				{
+					Story->FriendDown(FriendIds.IndexOfByKey(B.Key));
+				}
 			}
 			if (FriendIds.Contains(B.Key))
 			{
@@ -307,25 +491,18 @@ void AWowStoryGameMode::OnPlayStarted()
 	}
 }
 
-TArray<FVector> AWowStoryGameMode::SpotsAround(const FVector& At, double Near, double Far, int32 N) const
+FVector AWowStoryGameMode::Standing(const Wow::Vec3& Spot) const
 {
-	TArray<FVector> Out;
-	for (int32 I = 0; I < N; ++I)
+	FVector P = WowConvert::ToUnreal(Spot);
+	FHitResult Ground;
+	// (Streets lie on the ground; a ring's spot, on a map without them, may be up or down a hill.)
+	const FVector Up(0.0, 0.0, Streets.empty() ? 6000.0 : 300.0);
+	if (GetWorld()->LineTraceSingleByObjectType(Ground, P + Up, P - Up,
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
 	{
-		const double Angle = 2.0 * PI * (static_cast<double>(I) + FMath::FRand() * 0.5) / FMath::Max(1, N);
-		const double Dist = FMath::Lerp(Near, Far, FMath::FRand()) * 100.0;
-		FVector P = At + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.0);
-		FHitResult Ground;
-		// (As far up and down as a steep hill goes on the way there.)
-		const FVector Up(0.0, 0.0, FMath::Max(3000.0, Dist));
-		if (GetWorld()->LineTraceSingleByObjectType(Ground, P + Up, P - Up,
-				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
-		{
-			P = Ground.ImpactPoint;
-		}
-		Out.Add(P + FVector(0.0, 0.0, 100.0));
+		P = Ground.ImpactPoint;
 	}
-	return Out;
+	return P + FVector(0.0, 0.0, 100.0);
 }
 
 int32 AWowStoryGameMode::SpawnBot(int32 Team, const FVector& At, float Skill)
@@ -384,7 +561,9 @@ void AWowStoryGameMode::Carry(const Wow::Story::Orders& O)
 		const FVector Meet = PlaceAt(O.FriendsAt);
 		for (int32 I = 0; I < O.FriendsToSpawn; ++I)
 		{
-			const int32 Id = SpawnBot(0, Meet + FVector(100.0, 150.0 * I - 75.0, 100.0), 1.f);
+			// A captive waits where it is held, not where the player meets the others.
+			const bool bHeld = Story && I == Story->GetMission().Captive();
+			const int32 Id = SpawnBot(0, (bHeld ? CaptiveAt() : Meet) + FVector(100.0, 150.0 * I - 75.0, 100.0), 1.f);
 			if (Id != 0)
 			{
 				FriendIds.Add(Id);
@@ -393,12 +572,16 @@ void AWowStoryGameMode::Carry(const Wow::Story::Orders& O)
 	}
 	if (O.Spawn > 0 && Story)
 	{
-		for (const FVector& P : SpotsAround(PlaceAt(O.SpawnAt), O.SpawnNear, O.SpawnFar, O.Spawn))
+		for (const Wow::Vec3& Spot : O.Spots)
 		{
-			const int32 Id = SpawnBot(1, P, static_cast<float>(Wow::Story::EnemySkill));
+			const int32 Id = SpawnBot(1, Standing(Spot), static_cast<float>(Story->Skill()));
 			if (Id != 0)
 			{
 				Story->Sent(Id);
+				if (O.bSentries)
+				{
+					Story->Stand(Id, Spot);
+				}
 			}
 		}
 	}
@@ -424,6 +607,20 @@ void AWowStoryGameMode::Carry(const Wow::Story::Orders& O)
 	{
 		UE_LOG(LogWow, Log, TEXT("Story: %s %s"), UTF8_TO_TCHAR((Story ? Story->GetMission().Id.c_str() : "")), O.bWon ? TEXT("won") : TEXT("failed"));
 		bWon = O.bWon;
+		if (Story)
+		{
+			const Wow::Story::Mission& M = Story->GetMission();
+			std::string Key = M.FailKey().empty() && M.Overrun() >= Wow::Story::OverrunTime ? "story.failed_overrun" : M.FailKey();
+			if (bWon)
+			{
+				const std::vector<std::string> Ids = MissionOrder();
+				const auto It = std::find(Ids.begin(), Ids.end(), M.Id);
+				Wow::Story::Mission After;
+				const int Next = It != Ids.end() && It + 1 != Ids.end() && LoadMission(*(It + 1), After) ? After.Chapter : 0;
+				Key = Wow::Story::WonHead(M.Chapter, Next);
+			}
+			EndKey = Key.empty() ? FName() : FName(UTF8_TO_TCHAR(Key.c_str()));
+		}
 		EndAt = GetWorld()->GetTimeSeconds() + 10.0;
 		if (bWon)
 		{
@@ -436,16 +633,7 @@ void AWowStoryGameMode::Finish()
 {
 	// The next mission once won (the same again once lost), on its map if the project has a level
 	// of that name under /Game/Maps, else on this one.
-	FString Order;
-	FFileHelper::LoadFileToString(Order, *(FPaths::ProjectContentDir() / TEXT("Data/Story/order.txt")));
-	TArray<FString> Lines;
-	Order.ParseIntoArrayLines(Lines);
-	std::vector<std::string> Ids;
-	for (FString& L : Lines)
-	{
-		L.TrimStartAndEndInline();
-		Ids.push_back(TCHAR_TO_UTF8(*L));
-	}
+	const std::vector<std::string> Ids = MissionOrder();
 	const Wow::Story::Mission& M = Story->GetMission();
 	std::string Next = M.Id;
 	if (bWon)
@@ -468,12 +656,17 @@ void AWowStoryGameMode::Finish()
 	}
 	FString MapName = UGameplayStatics::GetCurrentLevelName(this);
 	Wow::Story::Mission NextM;
-	std::string Error;
-	FString Text;
-	if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Data/Story") / (FString(UTF8_TO_TCHAR(Next.c_str())) + TEXT(".story"))))
-		&& Wow::Story::Parse(TCHAR_TO_UTF8(*Text), NextM, Error))
+	if (LoadMission(Next, NextM))
 	{
-		const FString Level = TEXT("/Game/Maps/") + FString(UTF8_TO_TCHAR(NextM.Map.c_str()));
+		// (By the data's name, "riyadh_olaya"; the level is RiyadhOlaya.)
+		TArray<FString> Words;
+		FString(UTF8_TO_TCHAR(NextM.Map.c_str())).ParseIntoArray(Words, TEXT("_"));
+		FString Level = TEXT("/Game/Maps/");
+		for (FString& Word : Words)
+		{
+			Word[0] = FChar::ToUpper(Word[0]);
+			Level += Word;
+		}
 		if (FPackageName::DoesPackageExist(Level))
 		{
 			MapName = Level;
@@ -503,16 +696,74 @@ void AWowStoryGameMode::TickPlay(float DeltaSeconds)
 	const bool bAlive = Body && Body->IsAlive();
 	const Wow::Vec3 Feet = Body ? Body->CurrentPose().Feet : Wow::Vec3{};
 	const UWowWeaponComponent* W = Body ? Body->GetWeapon() : nullptr;
-	std::vector<Wow::Story::Enemy> Enemies;
+	Carry(Story->Tick(DeltaSeconds, Places, Feet, bAlive, W && W->IsUseHeld(), EnemiesNow(), Spotted()));
+	// The one to keep alive patches itself up out of the fire.
+	const int32 Ward = Story->GetMission().EscortAlly();
+	const TWeakObjectPtr<AWowBotController>* Bot = FriendIds.IsValidIndex(Ward) ? Bots.Find(FriendIds[Ward]) : nullptr;
+	const AWowCharacter* Him = Bot && Bot->IsValid() ? Cast<AWowCharacter>((*Bot)->GetPawn()) : nullptr;
+	if (Him && Him->IsAlive() && Him->GetVitals())
+	{
+		UWowVitalsComponent* V = Him->GetVitals();
+		V->HealTo(static_cast<float>(Story->Mend(DeltaSeconds, V->GetHealth())));
+	}
+}
+
+std::vector<Wow::Story::Enemy> AWowStoryGameMode::EnemiesNow() const
+{
+	const AController* Me = Hero();
+	const AWowCharacter* Body = Me ? Cast<AWowCharacter>(Me->GetPawn()) : nullptr;
+	std::vector<Wow::Story::Enemy> Out;
 	for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
 	{
 		const AWowCharacter* E = B.Value.IsValid() ? Cast<AWowCharacter>(B.Value->GetPawn()) : nullptr;
-		if (Story->IsEnemy(B.Key))
+		if (!Story->IsEnemy(B.Key))
 		{
-			Enemies.push_back({B.Key, E ? E->CurrentPose().Feet : Wow::Vec3{}, E && E->IsAlive()});
+			continue;
+		}
+		Wow::Story::Enemy Foe{B.Key, E ? E->CurrentPose().Feet : Wow::Vec3{}, E && E->IsAlive()};
+		// A clear line matters only to a rescue's guards.
+		const Wow::Story::Step* St = Story->GetMission().Current();
+		if (St && St->K == Wow::Story::Kind::Rescue && E && Body)
+		{
+			FHitResult Wall;
+			Foe.bInSight = !GetWorld()->LineTraceSingleByObjectType(Wall, Body->EyeLocation(), E->EyeLocation(),
+				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects));
+		}
+		Out.push_back(Foe);
+	}
+	return Out;
+}
+
+bool AWowStoryGameMode::Spotted() const
+{
+	const AController* Me = Hero();
+	const AWowCharacter* Body = Me ? Cast<AWowCharacter>(Me->GetPawn()) : nullptr;
+	const AWowPlayerState* PS = Me ? Me->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!Story->GetMission().Unseen() || !Body || !Body->IsAlive() || !PS)
+	{
+		return false;
+	}
+	const Wow::Vec3 Feet = Body->CurrentPose().Feet;
+	for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
+	{
+		const AWowCharacter* E = B.Value.IsValid() ? Cast<AWowCharacter>(B.Value->GetPawn()) : nullptr;
+		const Wow::Ai::Brain* Brain = E && E->IsAlive() && Story->IsEnemy(B.Key) ? B.Value->GetBrain() : nullptr;
+		if (!Brain)
+		{
+			continue;
+		}
+		// It fights him (it saw him), or has gone to look where it heard him.
+		if (Brain->Mode == Wow::Ai::State::Combat && Brain->Target == PS->MatchId)
+		{
+			return true;
+		}
+		if (Brain->Mode == Wow::Ai::State::Investigate
+			&& FMath::Square(Brain->LastKnown.X - Feet.X) + FMath::Square(Brain->LastKnown.Z - Feet.Z) <= FMath::Square(Wow::Story::HeardNear))
+		{
+			return true;
 		}
 	}
-	Carry(Story->Tick(DeltaSeconds, Places, Feet, bAlive, W && W->IsUseHeld(), Enemies));
+	return false;
 }
 
 bool AWowStoryGameMode::BotGoal(const AController* Bot, FVector& Out) const
@@ -521,15 +772,7 @@ bool AWowStoryGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	{
 		return false;
 	}
-	int32 Id = 0;
-	for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
-	{
-		if (B.Value.Get() == Bot)
-		{
-			Id = B.Key;
-			break;
-		}
-	}
+	const int32 Id = IdOf(Bot);
 	if (Id == 0)
 	{
 		return false;
@@ -537,10 +780,23 @@ bool AWowStoryGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	const AController* Me = Hero();
 	const APawn* HeroBody = Me ? Me->GetPawn() : nullptr;
 	const Wow::Story::Step* St = Story->GetMission().Current();
+	// A sentry of a stealth step stands at its post.
+	if (const Wow::Vec3* Post = Story->PostOf(Id))
+	{
+		Out = WowConvert::ToUnreal(*Post);
+		return true;
+	}
 	if (FriendIds.Contains(Id))
 	{
+		// A captive stays where it is held until it is reached.
+		if (FriendIds.IndexOfByKey(Id) == Story->GetMission().Captive())
+		{
+			Out = CaptiveAt();
+			return true;
+		}
 		// Those who come along keep with the player while there is nothing to hold; else the place.
-		const bool bWalking = St && (St->K == Wow::Story::Kind::Goto || St->K == Wow::Story::Kind::Clear || St->K == Wow::Story::Kind::Extract);
+		const bool bWalking = St && (St->K == Wow::Story::Kind::Goto || St->K == Wow::Story::Kind::Clear || St->K == Wow::Story::Kind::Extract
+			|| St->K == Wow::Story::Kind::Search || St->K == Wow::Story::Kind::Rescue);
 		if (Story->GetMission().bAlliesFollow && bWalking && HeroBody)
 		{
 			Out = HeroBody->GetActorLocation() + HeroBody->GetActorRightVector() * (FriendIds.IndexOfByKey(Id) == 0 ? 160.0 : -160.0);
@@ -549,20 +805,12 @@ bool AWowStoryGameMode::BotGoal(const AController* Bot, FVector& Out) const
 		Out = PlaceAt("landmark");
 		return true;
 	}
-	// Enemies: the step's place, or the player once only stragglers are left.
-	if (HeroBody && St && St->K == Wow::Story::Kind::Clear)
+	// Enemies: the step's place; the player once only stragglers are left (or a rescue's guards are
+	// called), and on the way out (they are after the player, not the car).
+	if (HeroBody && St && (St->K == Wow::Story::Kind::Extract || Story->StragglersCome(EnemiesNow())))
 	{
-		std::vector<Wow::Story::Enemy> Alive;
-		for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
-		{
-			const AWowCharacter* E = B.Value.IsValid() ? Cast<AWowCharacter>(B.Value->GetPawn()) : nullptr;
-			Alive.push_back({B.Key, Wow::Vec3{}, E && E->IsAlive()});
-		}
-		if (Story->StragglersCome(Alive))
-		{
-			Out = HeroBody->GetActorLocation();
-			return true;
-		}
+		Out = HeroBody->GetActorLocation();
+		return true;
 	}
 	Out = PlaceAt(Story->Place());
 	return true;
@@ -582,32 +830,49 @@ void AWowStoryGameMode::SyncModeState()
 	const Wow::Story::Step* St = M.Current();
 	GS->StoryObjective = St ? FName(UTF8_TO_TCHAR(St->Objective.c_str())) : NAME_None;
 	GS->StoryTarget = PlaceAt(Story->Place());
-	// The last of a square to clear: the marker shows the nearest of them.
+	const bool bPlaying = M.GetState() == Wow::Story::State::Playing;
+	const bool bSearch = bPlaying && St && St->K == Wow::Story::Kind::Search;
+	GS->StoryFound = bSearch ? M.FoundCount() : 0;
+	GS->StoryCount = bSearch ? St->Count : 0;
+	GS->StoryLimitLeft = bPlaying ? static_cast<float>(M.LimitLeft()) : 0.f;
+	GS->bStoryUnseen = M.Unseen();
+	GS->StoryEnd = EndKey;
+	// The marker: the nearest point of a search not yet found, or the nearest of the last enemies
+	// (a square to clear, a rescue's guards).
 	const AController* Me = Hero();
 	const APawn* HeroBody = Me ? Me->GetPawn() : nullptr;
-	if (HeroBody && St && St->K == Wow::Story::Kind::Clear)
+	if (!HeroBody || !bPlaying || !St)
 	{
-		std::vector<Wow::Story::Enemy> Alive;
-		double Best = TNumericLimits<double>::Max();
-		FVector Nearest = GS->StoryTarget;
+		return;
+	}
+	double Best = TNumericLimits<double>::Max();
+	const auto Nearer = [&](const FVector& At) {
+		const double D = FVector::Dist(At, HeroBody->GetActorLocation());
+		if (D < Best)
+		{
+			Best = D;
+			GS->StoryTarget = At;
+		}
+	};
+	if (bSearch)
+	{
+		for (size_t I = 0; I < Story->SearchPoints().size(); ++I)
+		{
+			if (!M.IsFound(static_cast<int>(I)))
+			{
+				Nearer(WowConvert::ToUnreal(Story->SearchPoints()[I]));
+			}
+		}
+	}
+	else if (Story->StragglersCome(EnemiesNow()))
+	{
 		for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
 		{
 			const AWowCharacter* E = B.Value.IsValid() ? Cast<AWowCharacter>(B.Value->GetPawn()) : nullptr;
-			const bool bUp = E && E->IsAlive();
-			Alive.push_back({B.Key, Wow::Vec3{}, bUp});
-			if (bUp && Story->IsEnemy(B.Key))
+			if (E && E->IsAlive() && Story->IsEnemy(B.Key))
 			{
-				const double D = FVector::Dist(E->GetActorLocation(), HeroBody->GetActorLocation());
-				if (D < Best)
-				{
-					Best = D;
-					Nearest = E->GetActorLocation();
-				}
+				Nearer(E->GetActorLocation());
 			}
-		}
-		if (Story->StragglersCome(Alive))
-		{
-			GS->StoryTarget = Nearest;
 		}
 	}
 }

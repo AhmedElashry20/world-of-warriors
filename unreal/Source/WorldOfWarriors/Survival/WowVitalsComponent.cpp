@@ -187,6 +187,11 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		bSleeping = false;
 		Toast(TEXT("toast.woken"));
 	}
+	if (const AWowGameMode* Referee = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		const APawn* Hit = Cast<APawn>(GetOwner());
+		Amount *= Referee->DamageShare(Instigator, Hit ? Hit->GetController() : nullptr);
+	}
 	const double Through = bArmoured ? Armour.Absorb(Amount, bHead, bFromWeapon) : static_cast<double>(Amount);
 	LastDamageThrough = Through;
 	if (bFromWeapon)

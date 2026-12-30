@@ -261,7 +261,11 @@ def escorts_csv() -> str:
     return buf.getvalue()
 
 
-STORY_KINDS = {"goto", "clear", "hold", "plant", "extract"}
+STORY_KINDS = {"goto", "clear", "hold", "plant", "extract", "search", "rescue"}
+# Every field of a mission and of a step: one not listed stops the build rather than being lost.
+STORY_FIELDS = {"id", "title", "map", "time", "allies", "allies_follow", "xp", "chapter", "tier", "briefing", "steps"}
+STORY_STEP_NUMBERS = ("radius", "seconds", "count", "guards", "guard_near", "guard_radius", "chase", "limit")
+STORY_STEP_FIELDS = {"kind", "at", "objective", "lines", "ally", "lost", "unseen", "blast", "escort", *STORY_STEP_NUMBERS}
 
 
 def _plain(v: str, what: str) -> str:
@@ -273,24 +277,37 @@ def _plain(v: str, what: str) -> str:
 def story_files() -> dict[pathlib.Path, str]:
     folder = ROOT / "data" / "story"
     order = json.loads((folder / "order.json").read_text(encoding="utf-8"))
-    order = [m for m in order if all(st.get("kind") in STORY_KINDS for st in json.loads((folder / f"{m}.json").read_text(encoding="utf-8")).get("steps", []))]
     out = {OUT / "Data" / "Story" / "order.txt": "".join(f"{i}\n" for i in order)}
     for mid in order:
         d = json.loads((folder / f"{mid}.json").read_text(encoding="utf-8"))
+        if set(d) - STORY_FIELDS:
+            sys.exit(f"data/story/{mid}.json: unknown field(s) {sorted(set(d) - STORY_FIELDS)}")
         lines = [f"# Made by unreal/Tools/make_data.py from data/story/{mid}.json", f"id={d['id']}", f"title={d['title']}",
                  f"map={d['map']}", f"time={d.get('time', 'noon')}", f"follow={1 if d.get('allies_follow') else 0}",
-                 f"xp={d.get('xp', 0)}"]
+                 f"xp={d.get('xp', 0)}", f"chapter={d.get('chapter', 1)}", f"tier={d.get('tier', 0)}"]
         lines += [f"briefing={_plain(b, 'key')}" for b in d.get("briefing", [])]
         lines += [f"ally={_plain(a, 'key')}" for a in d.get("allies", [])]
         for st in d.get("steps", []):
             if st.get("kind") not in STORY_KINDS:
                 sys.exit(f"data/story/{mid}.json: unknown step kind {st.get('kind')!r}")
+            if set(st) - STORY_STEP_FIELDS:
+                sys.exit(f"data/story/{mid}.json: unknown step field(s) {sorted(set(st) - STORY_STEP_FIELDS)}")
             lines.append(f"step={st['kind']}")
             lines.append(f"at={_plain(st.get('at', ''), 'key')}")
             lines.append(f"objective={_plain(st.get('objective', ''), 'key')}")
-            for k in ("radius", "seconds", "count"):
+            for k in STORY_STEP_NUMBERS:
                 if k in st:
                     lines.append(f"{k}={st[k]}")
+            if "ally" in st:
+                lines.append(f"ally_index={st['ally']}")  # ("ally" names one of the mission's)
+            if "lost" in st:
+                lines.append(f"lost={_plain(st['lost'], 'key')}")
+            if "unseen" in st:
+                lines.append(f"unseen={1 if st['unseen'] else 0}")
+            if "blast" in st:
+                lines.append(f"blast={1 if st['blast'] else 0}")
+            if "escort" in st:
+                lines.append(f"escort={st['escort']['ally']}|{_plain(st['escort']['lost'], 'key')}")
             for ln in st.get("lines", []):
                 lines.append(f"line={_plain(ln['who'], 'key')}|{_plain(ln['say'], 'key')}|{ln.get('after', 0)}")
         out[OUT / "Data" / "Story" / f"{mid}.story"] = "\n".join(lines) + "\n"

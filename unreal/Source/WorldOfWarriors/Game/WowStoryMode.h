@@ -1,6 +1,6 @@
-// Story mode (?game=story?mission=<id>): one story mission (the rules' Wow::Story::Director) on a
-// level that names its places with AWowStoryPlace actors ("start", "landmark", "landmark_approach",
-// "extract", or any a mission names). The server sends the enemies each step needs (bots, team 1,
+// Story mode (?game=story?mission=<id>): one story mission (the rules' Wow::Story::Director). Its
+// places ("start", "landmark", "landmark_approach", "mid", "extract", or any a mission names) are the
+// level's AWowStoryPlace actors; those it has none of are found on its play area's streets. The server sends the enemies each step needs (bots, team 1,
 // worse shots than a match's), keeps the friends with the player or at the place, brings a fallen
 // player back at the checkpoint, and tells the clients the mission's state and its radio lines.
 // The missions: Content/Data/Story/<id>.story (made by unreal/Tools/make_data.py from data/story;
@@ -45,6 +45,7 @@ public:
 	virtual bool CanRespawn(AController* C) const override;
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
+	virtual float DamageShare(const AController* By, const AController* Victim) const override;
 	virtual void InitGameState() override;
 	virtual void StartPlay() override;
 
@@ -53,19 +54,35 @@ protected:
 	virtual void OnPlayStarted() override;
 	virtual void TickPlay(float DeltaSeconds) override;
 	virtual void SyncModeState() override;
+	// A captive is left alone; in a stealth step the sentries see only the player, and the friends
+	// hold their fire.
+	virtual bool BotMayTarget(const AController* Bot, const AWowCharacter* Other) const override;
 
 private:
 	void FindPlaces();
+	// The places the level names none of, from its play area's streets (as the test bed finds them).
+	void PlacesFromStreets();
+	// The mission bot's id (0: none of the mission's).
+	int32 IdOf(const AController* C) const;
+	// Where the captive waits: the rescue step's place.
+	FVector CaptiveAt() const;
+	// A sentry has taken the player in, by the bots' own senses.
+	bool Spotted() const;
+	// Each enemy as the director knows it.
+	std::vector<Wow::Story::Enemy> EnemiesNow() const;
 	FVector PlaceAt(const std::string& Name) const;
 	AController* Hero() const;
 	int32 SpawnBot(int32 Team, const FVector& At, float Skill);
 	void RemoveBot(int32 Id);
 	void Carry(const Wow::Story::Orders& O);
-	// `N` spots on the ground between `Near` and `Far` m from `At`, spread round it.
-	TArray<FVector> SpotsAround(const FVector& At, double Near, double Far, int32 N) const;
+	// A spot of the director's, put on the ground, where a body stands.
+	FVector Standing(const Wow::Vec3& Spot) const;
 
 	TUniquePtr<Wow::Story::Director> Story;
 	std::map<std::string, Wow::Vec3> Places;
+	std::vector<Wow::Vec3> Streets;
+	// Why it was lost, or what the win finished (a string key).
+	FName EndKey;
 	TMap<int32, TWeakObjectPtr<AWowBotController>> Bots;
 	TArray<int32> FriendIds;
 	int32 NextBot = -1000;

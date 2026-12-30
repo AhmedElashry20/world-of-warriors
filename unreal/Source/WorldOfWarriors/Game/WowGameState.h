@@ -133,6 +133,23 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	FVector StoryTarget = FVector::ZeroVector;
 
+	// A search: points found, of how many (0 of 0: no search). The step's time left (s; 0: no limit),
+	// whether it is a stealth step, and at the end why it was lost or what the win finished (keys).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 StoryFound = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 StoryCount = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float StoryLimitLeft = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	bool bStoryUnseen = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FName StoryEnd;
+
 	// Life mode: a world, not a match (no teams to score, no clock): the HUD shows no score line.
 	// (Nor the fighting posts at the crossings: AWowStrongpoint::ClearAway.)
 	UPROPERTY(ReplicatedUsing = OnRep_World, BlueprintReadOnly, Category = "Wow")
