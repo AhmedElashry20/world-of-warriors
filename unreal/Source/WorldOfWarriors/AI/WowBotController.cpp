@@ -430,7 +430,7 @@ void AWowBotController::StandBy(const FVector& Facing, float DeltaSeconds)
 	Frame.Buttons = Id % 2 == 0 ? Wow::Input::Crouch : 0u;
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
-		Frame.ViewTick = static_cast<float>(GS->ViewTick(0.0));
+		Frame.ViewTick = static_cast<float>(GS->ViewTick());
 	}
 	Me->ApplyInput(Frame, DeltaSeconds);
 }
@@ -850,7 +850,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 	// (No stick: the path follower moves the body; ApplyInput takes the sprint button as it is.)
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
-		Frame.ViewTick = static_cast<float>(GS->ViewTick(0.0));
+		Frame.ViewTick = GetWorld()->GetTimeSeconds() * AWowCharacter::PoseRate;
 	}
 	Me->ApplyInput(Frame, DeltaSeconds);
 }

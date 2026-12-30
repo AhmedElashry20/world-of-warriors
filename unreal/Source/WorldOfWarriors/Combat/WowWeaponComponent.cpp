@@ -9,6 +9,8 @@
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
 #include "Rules/WowArms.h"
+#include "Rules/WowOnlineRules.h"
+#include "Rules/WowPath.h"
 #include "Rules/WowWounds.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
@@ -35,6 +37,7 @@ void UWowWeaponComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UWowWeaponComponent, State);
+	DOREPLIFETIME_CONDITION(UWowWeaponComponent, Volleys, COND_SkipOwner);
 }
 
 AWowCharacter* UWowWeaponComponent::Soldier() const
@@ -211,7 +214,7 @@ void UWowWeaponComponent::ServerChoosePrimary_Implementation(FName Row)
 	}
 }
 
-void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
+void UWowWeaponComponent::StepInput(const FWowInputFrame& InFrame, const Wow::Input& InRules, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
 {
 	if (!Loadout)
 	{
@@ -219,9 +222,18 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	}
 	if (GetOwner()->HasAuthority())
 	{
-		StepAuthority(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting);
+		StepAuthority(InRules, DeltaSeconds, SpeedMps, bGrounded, bSprinting);
 		return;
 	}
+	// (With the numbers as they travel: the server's shot leaves along the very same line.)
+	FWowInputFrame Frame = InFrame;
+	Frame.Round();
+	Wow::Input In;
+	if (!Frame.ToRules(In))
+	{
+		return;
+	}
+	In.Buttons = InRules.Buttons;
 	// Prediction: the same rules with the same frame and seed, to show the shots at once.
 	const AWowCharacter* S = Soldier();
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
@@ -265,11 +277,20 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 				}
 			}
 			OnShot.Broadcast(Eye, End);
+			OnPredicted.Broadcast(In.Seq, Way, End);
 			Ends.Add(End);
 		}
 		SoundVolley(Eye, Ends, Loadout->Current().Data);
 	}
-	ServerInput(Frame);
+	Stepped.Add(Frame);
+	++Unsent;
+	FWowWeaponState Held = Holding();
+	Held.Seq = Frame.Seq;
+	HeldAt.Add(Held);
+	if (HeldAt.Num() > HeldKept)
+	{
+		HeldAt.RemoveAt(0, HeldAt.Num() - HeldKept);
+	}
 }
 
 bool UWowWeaponComponent::Strike(double Yaw)
@@ -386,7 +407,7 @@ uint32 UWowWeaponComponent::BusyButtons(uint32 Buttons, bool bBusy)
 	return (Buttons & ~(Wow::Drop::HandButtons | Levels)) | HeldLevels;
 }
 
-void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame)
+void UWowWeaponComponent::TakeFrame(const FWowInputFrame& Frame)
 {
 	AWowCharacter* S = Soldier();
 	if (!S || !S->IsAlive() || !Loadout)
@@ -408,6 +429,9 @@ void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame
 	{
 		return;
 	}
+	OnInputTaken.Broadcast(S, bHasLastYaw ? static_cast<float>(FRotator::NormalizeAxis(Frame.Yaw - LastYaw)) : 0.f, HandSaid);
+	LastYaw = Frame.Yaw;
+	bHasLastYaw = true;
 	// Asleep: nothing it sent counts (no lean, no move, no buttons).
 	if (S->IsAsleep())
 	{
@@ -476,6 +500,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
 			FShotResult R;
 			Ends.Add(ResolveShot(Eye, Dir, In.ViewTick, Loadout->Current().Data, R));
+			OnResolved.Broadcast(In.Seq, R.Victim, In.ViewTick, R.Tick);
 			if (R.bBody && Ends.Num() <= 31)
 			{
 				Bodies |= 1 << (Ends.Num() - 1);
@@ -574,10 +599,12 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 {
 	UWorld* World = GetWorld();
 	AWowCharacter* Shooter = Soldier();
-	// The soldiers where the shooter saw them (their pose log at the frame's view tick, never
-	// further back than MaxRewind).
-	const double Now = World->GetTimeSeconds() * AWowCharacter::PoseRate;
-	const double At = FMath::Clamp(ViewTick, Now - MaxRewind * AWowCharacter::PoseRate, Now);
+	// The soldiers where the shooter saw them (their pose log at the frame's view tick, no further back
+	// than the shooter's own line explains, and never further than Wow::Online::MaxRewind).
+	const APlayerState* Line = Shooter ? Shooter->GetPlayerState() : nullptr;
+	const double At = Wow::Online::RewindTo(ViewTick / AWowCharacter::PoseRate, World->GetTimeSeconds(), Line ? Line->GetPingInMilliseconds() / 1000.0 : 0.0,
+		Wow::Net::Behind::Longest) * AWowCharacter::PoseRate;
+	Result.Tick = At;
 	// The bullet's own way (Wow::Ballistics::Path: the wind's drift, the fall past the sights' zero),
 	// tested segment by segment: it meets what the curved bullet meets, whatever lies behind.
 	const TArray<FVector> Way = BulletWay(From, Aimed, At, Data);  // (the wind at the clamped tick: none picked from far off)
@@ -694,6 +721,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 		if (Victim)
 		{
 			Result.bBody = true;
+			Result.Victim = Victim;
 			const double Flown = Travelled + Best.Dist;
 			AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
 			if (!Mode || Mode->CanDamage(Shooter->GetController(), Victim->GetController()))
@@ -738,7 +766,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 	return Way.Num() > 0 ? Way.Last() : From;
 }
 
-void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies)
+void UWowWeaponComponent::ShowShots(const TArray<FVector>& Ends, const FVector& From, int32 Weapon, int32 Bodies)
 {
 	// The shooter's own machine already drew its predicted shots.
 	const AWowCharacter* S = Soldier();
@@ -855,6 +883,21 @@ void UWowWeaponComponent::OnRep_State()
 	{
 		return;
 	}
+	// What this machine had predicted at the frame the server speaks of: the same, and there is nothing
+	// to put right (it is some frames further on by now: rounds fired since, a switch begun since).
+	FWowWeaponState* Then = HeldAt.FindByPredicate([this](const FWowWeaponState& H) { return H.Seq == State.Seq; });
+	if (Then && Then->Primary == State.Primary && Then->Primary2 == State.Primary2 && Then->Slot == State.Slot && Then->Smokes == State.Smokes
+		&& Then->Flashes == State.Flashes && Then->Grenades == State.Grenades && Then->Bandages == State.Bandages && Then->Kits == State.Kits
+		&& Then->Syringes == State.Syringes && Then->Pills == State.Pills && Then->Backpack == State.Backpack && Then->FireMode == State.FireMode
+		&& (Then->bReloading || State.bReloading || (Then->Ammo == State.Ammo && Then->Reserve == State.Reserve)))
+	{
+		ServerSlot = State.Slot;
+		ServerMode = State.FireMode;
+		return;
+	}
+	const bool bSameGun = Then && Then->Primary == State.Primary && Then->Primary2 == State.Primary2 && Then->Slot == State.Slot;
+	// The rounds alone differ: the difference is put right, the shots fired since stay fired.
+	const int32 Fired = bSameGun ? FMath::Max(0, Then->Ammo - Loadout->Current().Ammo) : 0;
 	const int32 N = static_cast<int32>(Loadout->Weapons.size());
 	if (State.Primary >= 0 && State.Primary < N)
 	{
@@ -880,9 +923,10 @@ void UWowWeaponComponent::OnRep_State()
 	// a moment ahead of the server, is left alone.
 	if (!W.IsReloading() && !State.bReloading && (W.Ammo != State.Ammo || W.Reserve != State.Reserve))
 	{
-		W.Ammo = State.Ammo;
+		W.Ammo = FMath::Max(0, State.Ammo - Fired);
 		W.Reserve = State.Reserve;
 	}
+	HeldAt.Reset();
 	Loadout->GrenadeCount = State.Grenades;
 	Loadout->Bandages = State.Bandages;
 	Loadout->Kits = State.Kits;
@@ -898,25 +942,38 @@ void UWowWeaponComponent::PublishState()
 	{
 		return;
 	}
+	const FWowWeaponState Was = State;
+	State = Holding();
+	State.Seq = Was.Seq;
+	if (!FWowWeaponState::StaticStruct()->CompareScriptStruct(&State, &Was, PPF_None))
+	{
+		State.Seq = LastSeq;
+	}
+}
+
+FWowWeaponState UWowWeaponComponent::Holding() const
+{
+	FWowWeaponState Out;  // (what the loadout holds now)
 	const Wow::WeaponSim& W = Loadout->Current();
 	const int32 Held = Loadout->HeldIndex();
-	State.WeaponId = RowNames.IsValidIndex(Held) ? RowNames[Held] : NAME_None;
-	State.Slot = Loadout->Slot;
-	State.Ammo = W.Ammo;
-	State.Reserve = W.Reserve;
-	State.bReloading = W.IsReloading();
-	State.bEquipping = Loadout->IsEquipping();
-	State.Grenades = Loadout->GrenadeCount;
-	State.Bandages = Loadout->Bandages;
-	State.Kits = Loadout->Kits;
-	State.Primary = Loadout->Primary;
-	State.Primary2 = Loadout->Primary2;
-	State.Smokes = Loadout->SmokeCount;
-	State.Flashes = Loadout->FlashCount;
-	State.Syringes = Loadout->Syringes;
-	State.Pills = Loadout->Pills;
-	State.Boost = static_cast<float>(Loadout->Boost);
-	State.Backpack = Loadout->Backpack;
-	State.bAway = Loadout->bAway;
-	State.FireMode = W.Mode;
+	Out.WeaponId = RowNames.IsValidIndex(Held) ? RowNames[Held] : NAME_None;
+	Out.Slot = Loadout->Slot;
+	Out.Ammo = W.Ammo;
+	Out.Reserve = W.Reserve;
+	Out.bReloading = W.IsReloading();
+	Out.bEquipping = Loadout->IsEquipping();
+	Out.Grenades = Loadout->GrenadeCount;
+	Out.Bandages = Loadout->Bandages;
+	Out.Kits = Loadout->Kits;
+	Out.Primary = Loadout->Primary;
+	Out.Primary2 = Loadout->Primary2;
+	Out.Smokes = Loadout->SmokeCount;
+	Out.Flashes = Loadout->FlashCount;
+	Out.Syringes = Loadout->Syringes;
+	Out.Pills = Loadout->Pills;
+	Out.Boost = static_cast<float>(Loadout->Boost);
+	Out.Backpack = Loadout->Backpack;
+	Out.bAway = Loadout->bAway;
+	Out.FireMode = W.Mode;
+	return Out;
 }

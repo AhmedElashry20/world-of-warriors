@@ -33,6 +33,9 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	SetReplicateMovement(true);
 	// The rules' body: 1.8 m tall standing, 0.27 m radius (Hitscan's body capsule).
 	GetCapsuleComponent()->InitCapsuleSize(30.f, 90.f);
+	// Soldiers walk through each other (the Godot game's NetPlayer.collision_mask: the world only). Two
+	// bodies that stop each other cannot be predicted: each machine has the other a moment behind.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	bUseControllerRotationYaw = true;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
@@ -83,6 +86,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepAds, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepHands, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
+	DOREPLIFETIME_CONDITION(AWowCharacter, Moved, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
 
@@ -296,12 +300,7 @@ void AWowCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 	// The pose log, one entry per simulation tick (lag compensation).
-	const int32 TickNow = static_cast<int32>(GetWorld()->GetTimeSeconds() * PoseRate);
-	if (TickNow != LastLoggedTick)
-	{
-		PoseLog.Record(TickNow, CurrentPose());
-		LastLoggedTick = TickNow;
-	}
+	LogPose();
 	if (Vitals)
 	{
 		SpeedFactor = Vitals->SpeedFactor();
@@ -704,10 +703,10 @@ void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	// In at once when something comes between, out again gently.
 	BoomLong = Room < BoomLong ? Room : FMath::FInterpTo(BoomLong, Room, static_cast<double>(DeltaTime), 6.0);
 	const FVector At = Out + Back * BoomLong;
-	const FVector Moved = (At - Eye) / 100.0;
+	const FVector Gone = (At - Eye) / 100.0;
 	const FVector Look = OutResult.Rotation.Vector();
-	const double Aside = (Moved - Look * FVector::DotProduct(Moved, Look)).Size();
-	bBoomClose = BehindShare >= 1.f && Wow::View::BoomTooClose(Moved.Size(), Aside, bBoomClose);
+	const double Aside = (Gone - Look * FVector::DotProduct(Gone, Look)).Size();
+	bBoomClose = BehindShare >= 1.f && Wow::View::BoomTooClose(Gone.Size(), Aside, bBoomClose);
 	ShoulderAt = At;
 	if (bBoomClose)
 	{

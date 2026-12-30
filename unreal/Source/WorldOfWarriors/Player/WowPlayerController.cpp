@@ -10,7 +10,6 @@
 #include "EnhancedPlayerInput.h"
 #include "Game/WowGameState.h"
 #include "Game/WowModes.h"
-#include "Combat/WowWeaponComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -722,7 +721,7 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
-		Frame.ViewTick = static_cast<float>(GS->ViewTick());
+		Frame.ViewTick = GS->ViewTick();
 	}
 	// Movement every rendered frame (the movement component sends and replays it itself).
 	Soldier->ApplyInput(Frame, DeltaTime);
@@ -746,5 +745,9 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 		}
 		HeldSinceTick = 0;
 		Soldier->StepWeapon(Step, static_cast<float>(1.0 / AWowCharacter::PoseRate));
+	}
+	if (UWowWeaponComponent* W = Soldier->GetWeapon())
+	{
+		W->SendInput();
 	}
 }

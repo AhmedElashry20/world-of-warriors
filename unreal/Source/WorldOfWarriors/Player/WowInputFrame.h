@@ -33,7 +33,11 @@ struct WORLDOFWARRIORS_API FWowInputFrame
 
 	// The server tick the client was drawing others at (lag compensation).
 	UPROPERTY()
-	float ViewTick = 0.f;
+	double ViewTick = 0.0;
+
+	// As it travels: the stick in 127ths, the look in 65536ths of a turn, the tick in 16ths. The owner
+	// steps its own copy with these same numbers, so both ends fire along the same line.
+	void Round();
 
 	// The rules' frame, cleaned; false when it must be dropped (NaN, infinity).
 	bool ToRules(Wow::Input& Out) const
@@ -46,4 +50,29 @@ struct WORLDOFWARRIORS_API FWowInputFrame
 		Out.ViewTick = ViewTick;
 		return Out.Sanitize();
 	}
+};
+
+// The newest frame and the few before it: a word lost on the way loses nothing, the next has it too
+// (the server steps each frame once, by its number).
+USTRUCT()
+struct WORLDOFWARRIORS_API FWowInputBurst
+{
+	GENERATED_BODY()
+
+	static constexpr int32 Most = 4;
+
+	TArray<FWowInputFrame, TInlineAllocator<Most>> Frames;  // oldest first, their numbers in a row
+	// What the player plays with now (Wow::Online::Hand).
+	uint8 Hand = 2;
+
+	bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess);
+};
+
+template <>
+struct TStructOpsTypeTraits<FWowInputBurst> : public TStructOpsTypeTraitsBase2<FWowInputBurst>
+{
+	enum
+	{
+		WithNetSerializer = true
+	};
 };

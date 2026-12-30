@@ -16,6 +16,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Online/WowOnline.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Serialization/JsonReader.h"
@@ -979,6 +980,10 @@ private:
 		{
 			S->PlayerName = Name;
 			S->Changed();
+			if (UWowOnline* Online = Shell && Shell->Owner() ? UWowOnline::Get(Shell->Owner()) : nullptr)
+			{
+				Online->SetName(Name);
+			}
 		}
 	}
 

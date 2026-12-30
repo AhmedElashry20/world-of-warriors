@@ -19,7 +19,9 @@ public class WorldOfWarriors : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"Slate", "SlateCore", "RenderCore", "RHI", "AudioMixer",
+			"Slate", "SlateCore", "RenderCore", "RHI",
+			// Playing together: words on the local network, pings, the talk button.
+			"Sockets", "Networking", "AudioMixer", "AudioCaptureCore",
 		});
 		// (Which gamepad is in the hands, the screen's size in the hand: Player/WowHands.cpp, UI/WowGlass.cpp.)
 		PrivateDependencyModuleNames.Add("ApplicationCore");

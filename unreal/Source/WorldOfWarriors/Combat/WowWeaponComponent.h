@@ -84,7 +84,44 @@ struct FWowWeaponState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	int32 FireMode = 0;
+
+	// The owner's last input frame when any of this changed: the owner compares it with what it had
+	// predicted at that frame, not with what it has now (some frames further on).
+	UPROPERTY()
+	uint32 Seq = 0;
 };
+
+// One trigger pull as the others see and hear it. The last few are kept in a ring that is replicated
+// (UWowWeaponComponent::Volleys): one lost on the way comes with the next, which a message that is
+// sent once does not.
+USTRUCT()
+struct FWowVolley
+{
+	GENERATED_BODY()
+
+	uint16 Number = 0;  // counts on; 0: none yet
+	uint16 At = 0;      // the server's milliseconds (its low 16 bits)
+	int16 Weapon = INDEX_NONE;  // index of RowNames
+	uint32 Bodies = 0;  // bit i: pellet i struck a soldier
+	FVector From = FVector::ZeroVector;
+	TArray<FVector, TInlineAllocator<8>> Ends;
+
+	bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess);
+	bool operator==(const FWowVolley& O) const { return Number == O.Number && At == O.At; }
+};
+
+template <>
+struct TStructOpsTypeTraits<FWowVolley> : public TStructOpsTypeTraitsBase2<FWowVolley>
+{
+	enum
+	{
+		WithNetSerializer = true,
+		WithIdenticalViaEquality = true
+	};
+};
+
+// How many trigger pulls are kept for the others (at 10 a second: what is lost for under a second).
+constexpr int32 WowVolleysKept = 8;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWowShotEvent, FVector, From, FVector, To);
 
@@ -100,11 +137,6 @@ public:
 	// the default primary and "pistol" the second slot. None: the rules' built-in four.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	UDataTable* WeaponTable = nullptr;
-
-	// How far back the server rewinds others for a shot (seconds): more ping than this is not
-	// given the benefit of the doubt.
-	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	float MaxRewind = 0.25f;
 
 	// What a thrown grenade is in the world (a Blueprint child with the art; none: the C++ class).
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
@@ -169,6 +201,18 @@ public:
 	// The buttons a soldier whose hands are busy may use (see the .cpp); keeps the weapon levels.
 	uint32 BusyButtons(uint32 Buttons, bool bBusy);
 
+	// Owner: the frames stepped since the last time, and a few before them, to the server (once a
+	// drawn frame, after its weapon ticks).
+	void SendInput();
+	// Owner: `Frames` as they are (the network's trials: a client that lies).
+	void SendFrames(const FWowInputBurst& Frames) { ServerInput(Frames); }
+	// What the player of this machine plays with (Wow::Online::Hand): told to the server with the input.
+	static uint8 LocalHand;
+	// Server: an input frame of the owner's was taken (`Turn`: the view's turn since the one before,
+	// degrees; `Hand`: what it says it plays with).
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FWowInputTaken, AWowCharacter* /*Who*/, float /*Turn*/, uint8 /*Hand*/);
+	static FWowInputTaken OnInputTaken;
+
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -176,13 +220,27 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Wow")
 	FWowShotEvent OnShot;
 
+	// One pellet, as the shooter's machine predicted it (`Way`: the bullet's own way to the wall) and as
+	// the server decided it (whom it struck, the tick the others were taken at): the network's trials
+	// put one beside the other.
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FWowPredicted, uint32 /*Seq*/, const TArray<FVector>& /*Way*/, const FVector& /*End*/);
+	DECLARE_MULTICAST_DELEGATE_FourParams(FWowResolved, uint32 /*Seq*/, AWowCharacter* /*Victim*/, double /*AskedTick*/, double /*UsedTick*/);
+	FWowPredicted OnPredicted;
+	FWowResolved OnResolved;
+
 protected:
 	UFUNCTION(Server, Unreliable)
-	void ServerInput(const FWowInputFrame& Frame);
+	void ServerInput(const FWowInputBurst& Burst);
+	void TakeFrame(const FWowInputFrame& Frame);
 
-	UFUNCTION(NetMulticast, Unreliable)
+	// Server: a trigger pull for everybody to see and hear, on this machine too where somebody plays.
 	// `Bodies`: bit i set when pellet i struck a soldier (the server knows; the clients' trace may not).
 	void MulticastShots(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies);
+	void ShowShots(const TArray<FVector>& Ends, const FVector& From, int32 Weapon, int32 Bodies);
+	UPROPERTY(ReplicatedUsing = OnRep_Volleys)
+	FWowVolley Volleys[WowVolleysKept];
+	UFUNCTION()
+	void OnRep_Volleys();
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	FWowWeaponState State;
@@ -205,6 +263,8 @@ private:
 		bool bHead = false;
 		bool bKilled = false;
 		bool bArmour = false;  // the vest or the helmet took some of it
+		AWowCharacter* Victim = nullptr;
+		double Tick = 0.0;  // the tick the others were taken at
 	};
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result);
 	// The bullet's way from `From` aimed along `Aimed` (Wow::Ballistics::Path, in the world's units):
@@ -228,6 +288,17 @@ private:
 	double FrameBudget = 15.0;
 	double LastBudgetTime = 0.0;
 	uint32 LastSeq = 0;
+	float LastYaw = 0.f;
+	bool bHasLastYaw = false;
+	uint8 HandSaid = 2;
+	// Owner: the last frames stepped (oldest first), how many of them are not sent yet, and what the
+	// loadout held after each: the server's word is compared with the frame it speaks of.
+	TArray<FWowInputFrame, TInlineAllocator<16>> Stepped;
+	int32 Unsent = 0;
+	static constexpr int32 HeldKept = 64;
+	TArray<FWowWeaponState> HeldAt;
+	FWowWeaponState Holding() const;
+	uint16 VolleyNumber = 0;  // the last one told (server) or shown (elsewhere)
 	uint32 HeldLevels = 0;
 	// Fist strikes (server): one per press and cooldown.
 	Wow::Melee::Striker Fists;

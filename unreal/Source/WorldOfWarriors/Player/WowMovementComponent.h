@@ -17,6 +17,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Rules/WowDrop.h"
 #include "Rules/WowMove.h"
+#include "Rules/WowPath.h"
 #include "Rules/WowWeather.h"
 
 #include <string>
@@ -135,11 +136,25 @@ public:
 	// the ground under the body): only then does it swim. Shallower water is walked through.
 	virtual bool IsInWater() const override;
 	virtual void PhysicsVolumeChanged(class APhysicsVolume* NewVolume) override;
+
+	// Another machine's soldier is drawn along the places the server sends (Wow::Net::Path), a little in
+	// the past, and not run on by guesses and pulled back: its feet were at `Place.At` at `Place.T`.
+	void HeardPlace(const Wow::Net::Place& Place);
+	// Server: when the body's newest move was made, in the server's time (a player's by its own clock,
+	// so an uneven line is not an uneven walk to the others); what the pose log and the others go by.
+	double MovedAt();
+	virtual void SmoothCorrection(const FVector& OldLocation, const FQuat& OldRotation, const FVector& NewLocation, const FQuat& NewRotation) override;
+	virtual void SmoothClientPosition(float DeltaSeconds) override;
+	virtual void SimulatedTick(float DeltaSeconds) override;
 	// Metres of water over the ground under the body (0: none).
 	double WaterDepth() const;
 	double WaterDepthIn(const class APhysicsVolume* Volume) const;
 
 private:
+	Wow::Net::Path Seen;
+	Wow::Net::Timeline Dated;
+	double DatedMove = 0.0;
+	float DatedStamp = -1.f;
 	// The last depth read and where (the engine asks often in a tick; a replay asks elsewhere).
 	mutable FVector DepthAt = FVector(TNumericLimits<double>::Max());
 	mutable double DepthCached = 0.0;

@@ -8,6 +8,7 @@
 #include "Game/WowBackendSubsystem.h"
 #include "Game/WowRadio.h"
 #include "Rules/WowWeather.h"
+#include "Rules/WowPath.h"
 
 #include "WowGameState.generated.h"
 
@@ -284,14 +285,24 @@ public:
 	double PlaneShare() const;
 	FVector PlanePosition() const;
 
-	// The server's simulation tick as the client draws the world now (for lag compensation): its
-	// clock, less the time other players are drawn behind.
-	double ViewTick(double InterpSeconds = 0.1) const;
+	// The server's simulation tick that the picture on this machine's screen shows the others at (for
+	// lag compensation): the one they were drawn at in the last frame. The server's own machine and a
+	// match alone: now.
+	double ViewTick() const;
+	// The server's moment (seconds) everybody else is drawn at in this frame (Wow::Net::Behind).
+	double DrawnAt() const;
+	// A place came for a soldier whose newest known place was at `Before` (the server's seconds).
+	void HeardPlace(double Before) { Behind.Heard(Before, GetServerWorldTimeSeconds()); }
+	double DrawnBehind() const { return Behind.Get(); }
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
 	TArray<FWowFallen> LastFallen;
+	mutable Wow::Net::Behind Behind;
+	mutable uint64 DrawnFrame = 0;
+	mutable double Drawn = 0.0;
+	mutable double DrawnBefore = 0.0;
 };
 
 UCLASS()
@@ -315,6 +326,14 @@ public:
 	// The long gun he has picked (its row in the weapon table; none: the one everybody is issued).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	FName Primary;
+
+	// Which squad of this match (1, 2 ..; 0 none; never its code), and what the player plays with as the
+	// server has seen it (Wow::Online::Hand).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	uint8 SquadNo = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	uint8 Hand = 2;
 
 	// The id the rules' match knows this player by (players positive, bots negative).
 	int32 MatchId = 0;

@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/WowTogether.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Survival/WowVitalsComponent.h"
@@ -16,6 +17,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowLife.h"
+#include "Rules/WowOnlineRules.h"
 #include "Rules/WowWeather.h"
 #include "Survival/WowAnimal.h"
 #include "Rules/WowTraining.h"
@@ -61,6 +63,7 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	R.Results = Results;
 	R.RespawnTime = RespawnTime;
 	R.bFriendlyFire = bFriendlyFire;
+	UWowTogether::Get(this)->Opened(Options, R, bBots);
 	Match = MakeUnique<Wow::TeamMatch>(R);
 	// The team match: the last minute counts double, level at the end plays on.
 	Match->bDoubleLast = bSquadPlay;
@@ -111,6 +114,13 @@ void AWowGameMode::InitGameState()
 FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
 {
 	const FString Error = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
+	// The name the player chose (the engine's own Name option is the computer's).
+	const FString Called = UTF8_TO_TCHAR(Wow::Online::CleanName(TCHAR_TO_UTF8(*UGameplayStatics::ParseOption(Options, TEXT("wow_name")))).c_str());
+	if (!Called.IsEmpty())
+	{
+		ChangeName(NewPlayerController, Called, false);
+	}
+	UWowTogether::Get(this)->Came(NewPlayerController, Options);
 #if !UE_BUILD_SHIPPING
 	// Development only: the character to play is named in the join options (?wow_char=<id>).
 	// A shipping server takes it from the identity service's verified token instead (not wired
@@ -413,8 +423,19 @@ void AWowGameMode::JoinMatch(AController* C, int32 Id)
 	if (AWowPlayerState* PS = StateOf(C))
 	{
 		PS->MatchId = Id;
-		PS->Team = Match->Join(Id);
+		APlayerController* Player = Cast<APlayerController>(C);
+		// (Friends on one side, a kept seat's own side: Online/WowTogether.h.)
+		PS->Team = Player ? UWowTogether::Get(this)->Join(Player) : Match->Join(Id);
 		ById.Add(Id, C);
+	}
+}
+
+void AWowGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	ErrorMessage = UWowTogether::Get(this)->Refuse(Options);
+	if (ErrorMessage.IsEmpty())
+	{
+		Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
 	}
 }
 
@@ -454,6 +475,7 @@ void AWowGameMode::Logout(AController* Exiting)
 	const bool bPlayer = PS && PS->MatchId > 0;
 	if (bPlayer)
 	{
+		UWowTogether::Get(this)->Left(Exiting);
 		Match->Leave(PS->MatchId);
 		ById.Remove(PS->MatchId);
 	}

@@ -190,14 +190,18 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	const double Now = GetWorld()->GetTimeSeconds();
 	// The body stands on the capsule's foot, whatever its height now.
 	const FVector At(0.0, 0.0, -S->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	if (!At.Equals(Mesh->GetRelativeLocation(), 0.05) && S->GetLocalRole() != ROLE_SimulatedProxy)
+	// (A host draws its guests off their place, as far back as their lines need: AWowCharacter::DrawGuest.)
+	const bool bGuest = S->GetNetMode() == NM_ListenServer && !S->IsLocallyControlled();
+	const FVector Was = S->GetBaseTranslationOffset();
+	const FVector Stands = bGuest ? At + (Mesh->GetRelativeLocation() - Was) : At;
+	if (!Stands.Equals(Mesh->GetRelativeLocation(), 0.05) && S->GetLocalRole() != ROLE_SimulatedProxy)
 	{
-		Mesh->SetRelativeLocation(At);
+		Mesh->SetRelativeLocation(Stands);
 	}
-	if (!At.Equals(S->GetBaseTranslationOffset(), 0.05))
+	if (!At.Equals(Was, 0.05))
 	{
 		// (What the movement smooths other machines' soldiers about.)
-		S->CacheInitialMeshOffset(At, Mesh->GetRelativeRotation());
+		S->CacheInitialMeshOffset(At, bGuest ? S->GetBaseRotationOffset().Rotator() : Mesh->GetRelativeRotation());
 	}
 
 	Wow::Body::Order O;

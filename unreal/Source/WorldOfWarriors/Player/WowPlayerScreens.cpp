@@ -3,6 +3,8 @@
 // buttons tapped instead of held, which gun and which grenade, and what he chose in the lobby.
 #include "Player/WowPlayerController.h"
 
+#include "Engine/NetConnection.h"
+
 #include "Combat/WowWeaponComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -365,7 +367,13 @@ void AWowPlayerController::TellChoices()
 	bTold = true;
 	const UWowUserSettings& S = UWowUserSettings::Get();
 	// (Without a name of his own he is "the warrior" in everyone's language, never the machine's name.)
-	SetName(S.PlayerName.IsEmpty() ? TEXT("WARRIOR") : S.PlayerName);
+	// (Among others he came in by a name already: Online/WowOnline.h puts it in the address.)
+	const UNetConnection* Line = GetNetConnection();
+	const FURL& Way = Line ? Line->URL : GetWorld()->URL;
+	if (!Way.HasOption(TEXT("wow_name=")))
+	{
+		SetName(S.PlayerName.IsEmpty() ? TEXT("WARRIOR") : S.PlayerName);
+	}
 	ChooseGun(S.Primary);
 }
 

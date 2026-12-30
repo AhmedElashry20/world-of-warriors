@@ -90,6 +90,8 @@ public:
 	// Plays with `N` teams (two at least).
 	void SetTeamCount(int N);
 	int Join(int Id);
+	// Joins on `Team` (a squad kept together, somebody coming back); no such team: as Join.
+	int JoinTeam(int Id, int Team);
 	void Leave(int Id);
 	struct BotChange
 	{
