@@ -14445,3 +14445,44 @@ Pictures: `docs/screens/2026-12-29_unreal/stage3b_*.png`.
 **Known**
 - A lamp cannot be shot out yet, and a quarter's power cannot be cut (the Godot version has both).
 - The soldier's stance came over wrong (his head bowed, the rifle against his chest): being redone.
+
+## 2026-12-30 — Unreal: every city, its people and rooms, and a program of its own
+
+**Completed**
+- **All sixteen cities and districts** are levels of their own beside the walled town, with streets, stalls, shops with Arabic
+  names, landmarks, people, the modes' places and starts (`Tools/import_level.py`). Amman and Algiers stand on their real
+  hills (SRTM heights). Olaya, Al-Hamra, Dubai, Deira and Abu Dhabi have glass towers, lit by night; parks have lawns.
+- **The open houses are furnished** (about 6,800): a floor in each (terrazzo, patterned cement tiles, chequers, glazed
+  tiles, gypsum), the majlis with sadu cloth, a carpet with its coffee, lanterns, chests, shelves and carpets on the walls,
+  oil paint to a chair's height with a stencilled row, and in Najd, Dubai and Khartoum ceilings of beams
+  (`Tools/import_rooms.py`, `Tools/streets/home.py`, `Shaders/WowRooms.ush`). Before, they had bare earth and plain blocks.
+- **Bots keep moving**: a guard changes his post, and one shut in a shop or up on something finds his way out.
+- **A Mac program of its own** (`Tools/package_mac.sh`): all 18 maps, opening on the menu, with the game's own icon and id.
+  Until this day a double click opened the test range in the middle of a fight: the menu had only been tried by a command.
+
+**Checked**
+- Rules tests: 409 tests, 924,836 checks, none failed.
+- Played by simulated keys in Al-Dirah, the last build: the map test and the moves (pace, slide, crawling, over a wall, up a
+  ledge, through a window, leaning, the view from behind, being hit, knocked down, a fall, dying) passed: 59.6 frames a
+  second over 60 s at 1280x720, the slowest 162 ms, with nothing else running. Two of the map test's checks had failed
+  before that and were outdated, not the game: one comes back beside cover far from the enemy, not only at a start, and
+  the foe no longer stands still to be shot. The menu's 16 pages passed earlier in the morning, before the rooms.
+- At 1920x1080, from the sides' starts: Al-Dirah 52.6 and 56.7 frames a second, Cairo 53.8 and 69.2.
+- Matches of bots alone: Beirut, team deathmatch 30:26, 50 kills, bots still 22 % of the time (51 % before); Al-Dirah, war
+  100:45, still 27 %, the longest stand 65 s (302 s before); domination 150:133.
+- Inside the houses of nine cities: 72 to 79 frames a second at 1280x720.
+- The packed program by itself: 62,143 assets, none missing; the menu's city is up 5.6 s after the first start and 2.6 s
+  after the next; the menu and a match ran without an error in their logs, and a second copy joined a match over the network.
+
+**Not done, or not tried**
+- Nothing is pushed: the Mac is not signed in to GitHub. The levels and most of the made content are not in git either (they
+  are past its free LFS storage): a fresh clone makes them again with the import tools, or gets them from this Mac.
+- Online play from anywhere (the `online` and `servers` branches) is not merged. Two copies on one Mac join each other.
+- Phones, Windows, PlayStation and Xbox: nothing was built for them. Android's and Apple's parts of the engine are not
+  installed here, the consoles need their makers' programs.
+- The program is signed for this Mac only, and it is a Development build.
+- The story's missions were not played through in this round.
+- Cairo's bay windows show their plain backs inside the rooms. The cooked program's own tests are not in it (an engine from
+  the Launcher leaves them out), so it was looked at by pictures and logs, not played by keys.
+
+Pictures: `docs/screens/2026-12-30_unreal/`.
