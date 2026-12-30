@@ -272,6 +272,10 @@ namespace Objective
 	constexpr double Trouble = 10.0;
 	constexpr double Double = 40.0;
 	constexpr double Keep = 40.0;
+	// Those are for flags this far apart (metres); on a bigger ground the walking counts for as much less.
+	// (Al-Dirah's stand 120 m apart: a side with one flag of three sat at it to the end, and nobody met.)
+	constexpr double Near = 60.0;
+	double Between(const Domination& D);
 	// `Going[i]`, `Here[i]`: each side's men sent to and standing at flag i; `Had`: theirs now, or -1.
 	int ChooseFlag(const Domination& D, int Team, const Vec2& At, const std::vector<std::array<int, 2>>& Going,
 		const std::vector<std::array<int, 2>>& Here, int Had, bool bStretch);

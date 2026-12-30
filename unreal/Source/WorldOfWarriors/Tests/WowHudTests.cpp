@@ -203,8 +203,33 @@ private:
 		}
 	}
 
+	// Turned the way that is open furthest: a long gun is not brought to the eye against a wall.
+	void FaceTheOpen()
+	{
+		FCollisionQueryParams Not(NAME_None, false, Me);
+		double Best = 0.0, Yaw = PC->GetControlRotation().Yaw;
+		const FVector Eye = Me->GetPawnViewLocation();
+		for (double Way = 0.0; Way < 360.0; Way += 15.0)
+		{
+			FHitResult Hit;
+			const FVector To = Eye + FRotator(0.0, Way, 0.0).Vector() * 8000.0;
+			const double Far = World->LineTraceSingleByChannel(Hit, Eye, To, ECC_Visibility, Not) ? Hit.Distance : 8000.0;
+			if (Far > Best)
+			{
+				Best = Far;
+				Yaw = Way;
+			}
+		}
+		PC->SetControlRotation(FRotator(0.0, Yaw, 0.0));
+	}
+
 	void Begin(const FString& Name)
 	{
+		if (bLetGo)
+		{
+			Test->TestFalse(TEXT("Tab let go closes the table"), PC->IsBoardOpen());
+			bLetGo = false;
+		}
 		if (Name == TEXT("feed"))
 		{
 			AWowCharacter* Foe = Someone(false);
@@ -227,6 +252,7 @@ private:
 		}
 		else if (Name == TEXT("scope"))
 		{
+			FaceTheOpen();
 			Arm("snp_03");
 			Key(EKeys::RightMouseButton, true);
 		}
@@ -345,7 +371,7 @@ private:
 		Key(EKeys::Tab, false);
 		if (Name == TEXT("board"))
 		{
-			Test->TestFalse(TEXT("Tab let go closes the table"), PC->IsBoardOpen());
+			bLetGo = true;      // (the key is only heard the frame after)
 		}
 		else if (Name == TEXT("map"))
 		{
@@ -384,6 +410,7 @@ private:
 	double Since = -1.0;
 	bool bPictured = false;
 	bool bRested = false;
+	bool bLetGo = false;
 	bool bTriggered = false;
 };
 

@@ -129,7 +129,8 @@ namespace
 			static const std::vector<std::string> Men = {"01", "02", "04", "08"}, OldMen = {"03", "05"}, Any = {"01", "02", "04", "08", "05"};
 			static const std::vector<std::string> Hidden = {"01", "02", "04"}, Seen = {"01", "02"};
 			const std::string Who = L.bFemale ? C.Of(bCovered ? Hidden : Seen) : C.Of(L.Years == Age::Old ? OldMen : L.Years == Age::Young ? Men : Any);
-			const Piece P{"head_" + Who + (bCovered ? "_covered_" : "_bare_") + std::to_string(static_cast<int>(C.Next() * 3.0) % 3), Hair(), Hair()};
+			// (The curly one wears it cropped, as his scalp is drawn: his curls came out as one black lump.)
+			const Piece P{"head_" + Who + (bCovered || Who == "04" ? "_covered_" : "_bare_") + std::to_string(static_cast<int>(C.Next() * 3.0) % 3), Hair(), Hair()};
 			L.Pieces.insert(L.Pieces.begin(), P);
 			if (!L.bFemale)
 			{

@@ -527,11 +527,24 @@ std::array<int, 2> Hardpoint::Tick(double Dt, int N0, int N1)
 	return Earned;
 }
 
+double Objective::Between(const Domination& D)
+{
+	double Sum = 0.0;
+	int Count = 0;
+	for (size_t I = 1; I < D.Flags.size(); ++I)
+	{
+		Sum += (D.Flags[I].Position - D.Flags[I - 1].Position).Length();
+		++Count;
+	}
+	return Count > 0 ? Sum / Count : 0.0;
+}
+
 int Objective::ChooseFlag(const Domination& D, int Team, const Vec2& At, const std::vector<std::array<int, 2>>& Going,
 	const std::vector<std::array<int, 2>>& Here, int Had, bool bStretch)
 {
 	int Best = 0;
 	double BestCost = 1e300;
+	const double Far = std::max(1.0, Between(D) / Near);
 	for (size_t I = 0; I < D.Flags.size(); ++I)
 	{
 		const double Off = (D.Flags[I].Position - At).Length();
@@ -541,7 +554,7 @@ int Objective::ChooseFlag(const Domination& D, int Team, const Vec2& At, const s
 		{
 			return static_cast<int>(I);
 		}
-		double Cost = Off + Crowded * Going[I][static_cast<size_t>(Team)];
+		double Cost = Off / Far + Crowded * Going[I][static_cast<size_t>(Team)];
 		if (bOwn)
 		{
 			Cost += Here[I][static_cast<size_t>(1 - Team)] > 0 ? Trouble : Guard;

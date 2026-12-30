@@ -427,4 +427,17 @@ TEST(domination_pairs_choose)
 	std::vector<std::array<int, 2>> Here = None;
 	Here[0][1] = 1;
 	Check(Objective::ChooseFlag(D, 0, {60, 50}, None, Here, 0, false) == 0, "an enemy at it: back");
+	// The same, with the flags twice and three times as far apart.
+	for (const double Times : {2.0, 3.0})
+	{
+		Domination Big = D;
+		for (Domination::Flag& F : Big.Flags)
+		{
+			F.Position = F.Position * Times;
+			F.Owner = -1;
+		}
+		Big.Flags[0].Owner = 0;
+		Big.Flags[1].Owner = Big.Flags[2].Owner = 1;
+		Check(Objective::ChooseFlag(Big, 0, Big.Flags[0].Position, None, None, 0, false) == 1, "far apart, and one of three held: on to the next all the same");
+	}
 }

@@ -735,7 +735,7 @@ bool FWowOpCommand::Direct()
 	{
 		Back();
 		Strip(TEXT("fight"), 12.0, 8);
-		const bool bOver = GS->Phase == EWowMatchPhase::Results || GS->Phase == EWowMatchPhase::Warmup || Now - Began > 420.0;
+		const bool bOver = GS->Phase == EWowMatchPhase::Results || GS->Phase == EWowMatchPhase::Warmup || Now - Began > 1290.0;     // (the operation itself ends at twenty minutes)
 		if (bOver)
 		{
 			UE_LOG(LogTemp, Display, TEXT("OP %6.2f  the round is over: phase %d, winner %d, at most %d long guns in hands, player %s"), Now - Began, static_cast<int32>(GS->Phase), GS->Winner, MostGuns, Me->IsAlive() ? TEXT("alive") : TEXT("fallen"));

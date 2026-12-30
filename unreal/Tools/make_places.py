@@ -206,32 +206,78 @@ def find(name, repo=REPO, stand=None):
     def far(p, least=APART):
         return all(math.hypot(p["at"][0] - c["at"][0], p["at"][1] - c["at"][1]) >= least for c in chosen)
 
-    def take(want, off, what, number, spread):
+    def take(want, off, what, number, spread, near=None):
         """The best place near `want` of the way and `off` metres across it; one already chosen may serve."""
         def cost(f):
             return f["worth"] - ((f["share"] - want) / 0.1) ** 2 * 7.0 - abs(f["across"] - off) * 0.12 - max(0.0, ROOM - f["room"]) * 3.0
         best = None
         for room, least in ((ROOM, APART), (2.6, APART), (TIGHT, APART), (TIGHT, 22.0)):
-            old = [c for c in chosen if abs(c["share"] - want) < spread and c.get(what, -1) < 0]
-            new = [f for f in found if abs(f["share"] - want) < spread and f["room"] >= room and far(f, least)]
+            def close(f):
+                return not near or math.hypot(f["at"][0] - near[0], f["at"][1] - near[1]) < 92.0
+            old = [c for c in chosen if abs(c["share"] - want) < spread and c.get(what, -1) < 0 and close(c)]
+            new = [f for f in found if abs(f["share"] - want) < spread and f["room"] >= room and far(f, least) and close(f)]
             best = max(new, key=cost) if new else None
             if old and (best is None or cost(max(old, key=cost)) + 6.0 >= cost(best)):
                 best = max(old, key=cost)
             if best is not None:
                 break
         if best is None:
-            return
+            return take(want, off, what, number, spread) if near else None
         if best not in chosen:
             chosen.append(best)
         best[what] = number
 
+    def row(wants, what, lo, hi, spread=0.12):
+        """Places in a row across the ground, one near each of `wants` of the way: the best of them all together,
+        their own worth against the walk from each to the next (`lo` to `hi` metres is a good one). Taken one by
+        one, Al-Dirah's middle flag stood 200 m from the first, and nobody went."""
+        stages = []
+        for want in wants:
+            can = [f for f in found if abs(f["share"] - want) < spread and f["room"] >= TIGHT and (f in chosen or far(f))]
+            rated = sorted(((f["worth"] - ((f["share"] - want) / 0.1) ** 2 * 7.0 - abs(f["across"]) * 0.05 - max(0.0, ROOM - f["room"]) * 3.0
+                             + (6.0 if f in chosen else 0.0), k, f) for k, f in enumerate(can)), key=lambda r: -r[0])[:60]
+            stages.append(rated)
+        again = lambda: spread < 0.2 and row(wants, what, lo, hi, 0.2)      # noqa: E731
+        if not all(stages):
+            return again()
+        best = [(r[0], None) for r in stages[0]]
+        ways = [best]
+        for one, two in zip(stages, stages[1:]):
+            now = []
+            for worth, _, f in two:
+                top = None
+                for k, (_, _, g) in enumerate(one):
+                    leg = math.hypot(f["at"][0] - g["at"][0], f["at"][1] - g["at"][1])
+                    if leg < APART or f["share"] <= g["share"]:
+                        continue
+                    sum_ = best[k][0] + worth - max(0.0, leg - hi) * 0.25 - max(0.0, lo - leg) * 0.5
+                    if top is None or sum_ > top[0]:
+                        top = (sum_, k)
+                now.append(top or (-1e9, None))
+            best = now
+            ways.append(now)
+        k = max(range(len(best)), key=lambda i: best[i][0])
+        if best[k][0] < -1e8:
+            return again()
+        for i in range(len(wants) - 1, -1, -1):
+            f = stages[i][k][2]
+            if f not in chosen:
+                chosen.append(f)
+            f[what] = i
+            k = ways[i][k][1]
+        return True
+
     # The front first: five in a row; then the flags and the hardpoint's, on the same places where they do.
-    for i, want in ((2, 0.5), (0, 0.16), (4, 0.84), (1, 0.33), (3, 0.67)):
-        take(want, 0.0, "front", i, 0.1)
-    for i, want in ((1, 0.5), (0, 0.2), (2, 0.8)):
-        take(want, 0.0, "flag", i, 0.12)
+    if not row((0.16, 0.33, 0.5, 0.67, 0.84), "front", 42.0, 75.0):
+        for i, want in ((2, 0.5), (0, 0.16), (4, 0.84), (1, 0.33), (3, 0.67)):
+            take(want, 0.0, "front", i, 0.1)
+    if not row((0.2, 0.5, 0.8), "flag", 55.0, 90.0):
+        for i, want in ((1, 0.5), (0, 0.2), (2, 0.8)):
+            take(want, 0.0, "flag", i, 0.12)
     for i, (want, off) in enumerate(((0.5, 0.0), (0.4, -45.0), (0.6, 45.0), (0.38, 40.0), (0.62, -40.0))):
-        take(want, off, "zone", i, 0.18)
+        # (Each a run of some twenty seconds from the first, no more: it moves on after a minute.)
+        first = next((c["at"] for c in chosen if c.get("zone", -1) == 0), None)
+        take(want, off, "zone", i, 0.24 if first else 0.18, first)
     # In a row means in a row.
     for what, by in (("front", "share"), ("flag", "share"), ("zone", "zone")):
         for i, c in enumerate(sorted([c for c in chosen if c.get(what, -1) >= 0], key=lambda c: c[by])):
