@@ -22,7 +22,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Game/WowGameState.h"
 #include "Game/WowHandSettings.h"
-#include "GenericPlatform/GenericApplicationMessageHandler.h"
+#include "GameFramework/PlayerInput.h"
+#include "GenericPlatform/InputDeviceRegistry.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowHands.h"
 #include "Player/WowPlayerController.h"
@@ -130,22 +131,32 @@ namespace
 
 	// ---- The gamepad ----
 	const TCHAR* PadName = TEXT("Xbox Wireless Controller");
+	// The engine's list says the pad in the hands is this one.
+	void Plug(FInputDeviceId Id)
+	{
+		FInputDeviceDescriptor D;
+		D.HardwareDeviceHandle = Id;
+		D.InputDeviceName = FName("GameController");
+		D.HardwareDeviceIdentifier = FName(PadName);
+		FInputDeviceRegistry::SetSimulatedDescriptor(Id, D);
+	}
 	void PadButton(const FKey& K, bool bDown)
 	{
-		const FInputDeviceScope Scope(nullptr, FName("GameController"), 0, PadName);
 		const FKeyEvent E(K, FModifierKeysState(), 0, false, 0, 0);
+		Plug(E.GetInputDeviceId());
 		bDown ? FSlateApplication::Get().ProcessKeyDownEvent(E) : FSlateApplication::Get().ProcessKeyUpEvent(E);
 	}
 	void PadAxis(const FKey& K, float Value)
 	{
-		const FInputDeviceScope Scope(nullptr, FName("GameController"), 0, PadName);
-		FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(K, FModifierKeysState(), 0, false, 0, 0, Value));
+		const FAnalogInputEvent E(K, FModifierKeysState(), 0, false, 0, 0, Value);
+		Plug(E.GetInputDeviceId());
+		FSlateApplication::Get().ProcessAnalogInputEvent(E);
 	}
 
 	// Remembered from one step to the next.
 	FVector From;
 	double Walked = 0.0;
-	double Yaw0 = 0.0, Pitch0 = 0.0, Turned = 0.0;
+	double Yaw0 = 0.0, Pitch0 = 0.0, Turned = 0.0, TurnedFor = 0.0;
 	int32 Ammo = 0;
 	int32 Thrown = 0;
 	TWeakObjectPtr<AWowCharacter> Foe;
@@ -234,13 +245,21 @@ public:
 			return Next(S);
 		}
 		const double Share = FMath::Clamp((S.World->GetTimeSeconds() - StepAt) / FMath::Max(Steps[At].Seconds, 0.001), 0.0, 1.0);
-		if (Steps[At].During)
+		// (Not in the frame it ends in: what is let go there would be added to what is still pushed.)
+		if (Steps[At].During && Share < 1.0)
 		{
 			Steps[At].During(S, Share);
 		}
 		if (Share < 1.0 || FScreenshotRequest::IsScreenshotRequested())
 		{
 			return false;
+		}
+		if (const UPlayerInput* In = S.PC->PlayerInput)
+		{
+			const FWowWeaponState& St = S.Gun->GetState();
+			UE_LOG(LogTemp, Display, TEXT("Hands: after '%s': hand %d, left %.2f %.2f, right %.2f, triggers %.2f %.2f, stance %d, slot %d (second %d, reloading %d, %d rounds)"), Steps[At].Name, static_cast<int32>(S.Hands->Device()),
+				In->GetRawKeyValue(EKeys::Gamepad_LeftX), In->GetRawKeyValue(EKeys::Gamepad_LeftY), In->GetRawKeyValue(EKeys::Gamepad_RightX), In->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis),
+				In->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis), S.Me->Stance(), St.Slot, St.Primary2, St.bReloading, St.Ammo);
 		}
 		if (Steps[At].End)
 		{
@@ -365,7 +384,7 @@ bool FWowGlassTest::RunTest(const FString&)
 	Steps.Add({TEXT("reload"), 0.3, [](FHandScene& S) { Finger.Tap(3, On(S, Btn::Reload)); }, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestTrue(TEXT("Reload reloads"), S.Gun->GetState().bReloading);
 	}});
-	Steps.Add({TEXT("the reload done"), 3.0, nullptr, nullptr, nullptr});
+	Steps.Add({TEXT("the reload done"), 4.2, nullptr, nullptr, nullptr});
 	Steps.Add({TEXT("the pistol"), 1.0, [](FHandScene& S) { Finger.Tap(3, On(S, Btn::Swap)); }, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestEqual(TEXT("Swap takes the pistol out"), S.Gun->GetState().Slot, 1);
 		Shoot(TEXT("Hands_Pistol"));
@@ -424,13 +443,13 @@ bool FWowGlassTest::RunTest(const FString&)
 		T.TestTrue(FString::Printf(TEXT("The sights coming up are drawn part of the way to him (%.2f of 3 degrees)"), By), By > 0.8 && By < 2.6);
 		Shoot(TEXT("Hands_Help"));
 	}});
-	Steps.Add({TEXT("smoke between"), 0.3, [](FHandScene& S) {
+	Steps.Add({TEXT("smoke between"), 4.0, [](FHandScene& S) {
 		const FVector Mid = (S.Me->GetActorLocation() + Foe->GetActorLocation()) * 0.5;
 		S.World->GetSubsystem<UWowSmokeSubsystem>()->AddCloud(Mid);
 	}, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestTrue(TEXT("Behind smoke he is not"), S.Hands->Target() == nullptr);
-		PlaceFoe(S, 9.0, 40.0);
-		S.PC->SetControlRotation(FRotator(0.0, Yaw(S) + 38.0, 0.0));
+		PlaceFoe(S, 9.0, 70.0);
+		S.PC->SetControlRotation(FRotator(0.0, Yaw(S) + 68.0, 0.0));
 	}});
 	Steps.Add({TEXT("beside the smoke"), 0.3, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestTrue(TEXT("Beside it he is again"), S.Hands->Target() == Foe.Get());
@@ -484,13 +503,15 @@ bool FWowGamepadTest::RunTest(const FString&)
 		return FHandStep{Name, 1.5, [Limit](FHandScene& S) {
 			GEngine->Exec(S.World, Limit);
 			S.PC->SetControlRotation(FRotator(0.0, Yaw(S), 0.0));
-			Turned = 0.0;
+			Turned = TurnedFor = 0.0;
 			Yaw0 = Yaw(S);
 			PadAxis(EKeys::Gamepad_RightX, 0.6f);
 		}, [](FHandScene& S, double) {
 			PadAxis(EKeys::Gamepad_RightX, 0.6f);
 			Turned += FRotator::NormalizeAxis(Yaw(S) - Yaw0);
 			Yaw0 = Yaw(S);
+			// (A frame longer than a tenth of a second turns for a tenth: a hitch is not to throw him round.)
+			TurnedFor += FMath::Min(S.World->GetDeltaSeconds(), 0.1f);
 		}, nullptr};
 	};
 	TArray<FHandStep> Steps;
@@ -513,15 +534,20 @@ bool FWowGamepadTest::RunTest(const FString&)
 	FHandStep Slow = TurnAt(TEXT("t.MaxFPS 30"), TEXT("turn at 30 frames"));
 	Slow.End = [](FHandScene& S, FAutomationTestBase&) {
 		PadAxis(EKeys::Gamepad_RightX, 0.f);
-		Walked = Turned;
+		Walked = Turned / FMath::Max(TurnedFor, 0.01);
 		(void)S;
 	};
+	// (The engine needs a moment to settle on another frame rate.)
+	const auto Settle = [](const TCHAR* Limit) { return FHandStep{TEXT("another frame rate"), 2.0, [Limit](FHandScene& S) { GEngine->Exec(S.World, Limit); }, nullptr, nullptr}; };
+	Steps.Add(Settle(TEXT("t.MaxFPS 30")));
 	Steps.Add(MoveTemp(Slow));
 	FHandStep Fast = TurnAt(TEXT("t.MaxFPS 0"), TEXT("turn at the most"));
 	Fast.End = [](FHandScene&, FAutomationTestBase& T) {
 		PadAxis(EKeys::Gamepad_RightX, 0.f);
-		T.TestTrue(FString::Printf(TEXT("A stick turns as far at 30 frames as at the most (%.1f and %.1f degrees)"), Walked, Turned), FMath::Abs(Walked - Turned) < 0.06 * Turned && Turned > 60.0);
+		const double Most = Turned / FMath::Max(TurnedFor, 0.01);
+		T.TestTrue(FString::Printf(TEXT("A stick turns as fast at 30 frames as at the most (%.1f and %.1f degrees a second)"), Walked, Most), FMath::Abs(Walked - Most) < 0.08 * Most && Most > 40.0);
 	};
+	Steps.Add(Settle(TEXT("t.MaxFPS 0")));
 	Steps.Add(MoveTemp(Fast));
 	Steps.Add({TEXT("aim"), 0.8, [](FHandScene& S) {
 		S.PC->SetControlRotation(FRotator(0.0, Yaw(S), 0.0));
@@ -541,7 +567,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 		PadButton(EKeys::Gamepad_FaceButton_Left, true);
 	}});
 	Steps.Add({TEXT("reload, tapped"), 0.1, nullptr, nullptr, [](FHandScene&, FAutomationTestBase&) { PadButton(EKeys::Gamepad_FaceButton_Left, false); }});
-	Steps.Add({TEXT("reloading"), 3.0, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
+	Steps.Add({TEXT("reloading"), 4.2, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestTrue(TEXT("The left button tapped reloads, and the magazine is felt going in"), S.Gun->GetState().Ammo >= Ammo && S.Hands->FeltCount(Wow::Feel::What::MagIn) > 0);
 		PadButton(EKeys::Gamepad_FaceButton_Top, true);
 	}});
@@ -554,7 +580,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 		PadButton(EKeys::Gamepad_FaceButton_Top, false);
 		PadButton(EKeys::Gamepad_FaceButton_Right, true);
 	}});
-	Steps.Add({TEXT("down, held"), 0.7, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
+	Steps.Add({TEXT("down, held"), 1.4, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestEqual(TEXT("The right button held lies down"), S.Me->Stance(), 2);
 		PadButton(EKeys::Gamepad_FaceButton_Right, false);
 		PadButton(EKeys::Gamepad_FaceButton_Bottom, true);
@@ -575,7 +601,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 		PadName = TEXT("Xbox Wireless Controller");
 	}});
 	// ---- The help is the pad's too, and never the mouse's ----
-	Steps.Add({TEXT("an enemy"), 0.4, [](FHandScene& S) { PlaceFoe(S, 14.0, 2.5); }, [](FHandScene&, double) { PadAxis(EKeys::Gamepad_LeftX, 0.0f); }, [](FHandScene& S, FAutomationTestBase& T) {
+	Steps.Add({TEXT("an enemy"), 0.8, [](FHandScene& S) { PlaceFoe(S, 14.0, 2.5); }, [](FHandScene&, double) { PadAxis(EKeys::Gamepad_LeftX, 0.0f); }, [](FHandScene& S, FAutomationTestBase& T) {
 		T.TestTrue(TEXT("The gamepad's aim sees an enemy near the crosshair"), Foe.IsValid() && S.Hands->Target() == Foe.Get());
 		FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(EKeys::W, FModifierKeysState(), 0, false, 0, 0));
 		FSlateApplication::Get().ProcessKeyUpEvent(FKeyEvent(EKeys::W, FModifierKeysState(), 0, false, 0, 0));

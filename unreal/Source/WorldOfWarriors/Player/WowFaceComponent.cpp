@@ -102,6 +102,9 @@ UWowFaceComponent* UWowFaceComponent::PutOn(USkeletalMeshComponent* Body)
 	UWowFaceComponent* C = NewObject<UWowFaceComponent>(Body->GetOwner());
 	C->Faces = Set;
 	C->SetupAttachment(Body);
+	// (The body's own bounds: its pose is followed only while drawn, so a head's own would stay where he last was
+	// seen, and a man who had stood up out of sight would come back without one.)
+	C->bUseAttachParentBound = true;
 	C->SetOwnerNoSee(Body->bOwnerNoSee);
 	C->bCastHiddenShadow = Body->bCastHiddenShadow;
 	C->PrimaryComponentTick.AddPrerequisite(Body, Body->PrimaryComponentTick);
@@ -205,6 +208,7 @@ void UWowFaceComponent::Wrap(EWowShemagh What, int32 Colour)
 			Cloth->SetGenerateOverlapEvents(false);
 			Cloth->bUseAttachParentBound = true;
 			Cloth->bCastHiddenShadow = bCastHiddenShadow;
+			Cloth->bUseAttachParentBound = true;
 			Cloth->SetOwnerNoSee(bOwnerNoSee);
 			Cloth->RegisterComponent();
 			// (It has the head's own bones and goes where they go.)

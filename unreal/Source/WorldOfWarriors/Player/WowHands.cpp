@@ -17,11 +17,11 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/InputDeviceProperties.h"
 #include "GameFramework/PlayerInput.h"
-#include "GenericPlatform/GenericApplicationMessageHandler.h"
 #include "GenericPlatform/IInputInterface.h"
 #include "HAL/PlatformMisc.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "GenericPlatform/InputDeviceRegistry.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -51,7 +51,7 @@ namespace
 		virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
 		virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override
 		{
-			E.GetKey().IsGamepadKey() ? Pad() : Say(EWowDevice::Keys);
+			E.GetKey().IsGamepadKey() ? Pad(E.GetInputDeviceId()) : Say(EWowDevice::Keys);
 			return false;
 		}
 		virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& E) override
@@ -59,7 +59,7 @@ namespace
 			// (A stick lying by itself drifts a little: that is nobody's hand.)
 			if (E.GetKey().IsGamepadKey() && FMath::Abs(E.GetAnalogValue()) > 0.4f)
 			{
-				Pad();
+				Pad(E.GetInputDeviceId());
 			}
 			return false;
 		}
@@ -90,12 +90,13 @@ namespace
 				H->Note(D);
 			}
 		}
-		void Pad() const
+		void Pad(FInputDeviceId Id) const
 		{
-			const FInputDeviceScope* Scope = FInputDeviceScope::GetCurrent();
+			// (What the engine wrote down when the pad was plugged in: its name tells whose pictures its buttons bear.)
+			const TOptional<FInputDeviceDescriptor> Known = FInputDeviceRegistry::FindDescriptor(Id);
 			if (UWowHands* H = Hands.Get())
 			{
-				H->Note(EWowDevice::Pad, Scope ? Scope->InputDeviceName.ToString() + TEXT(" ") + Scope->HardwareDeviceIdentifier : FString());
+				H->Note(EWowDevice::Pad, Known ? Known->InputDeviceName.ToString() + TEXT(" ") + Known->HardwareDeviceIdentifier.ToString() : FString());
 			}
 		}
 		TWeakObjectPtr<UWowHands> Hands;
@@ -409,7 +410,10 @@ void UWowHands::Step(AWowPlayerController& PC, float DeltaTime)
 	if (Now == EWowDevice::Glass)
 	{
 		TellGlass(PC, Me);
+		// (A finger's choice came with its event, before this: it counts, and is not told over with the old one.)
+		Gun = Fingers.Gun() != GlassGun ? Fingers.Gun() : Gun;
 		Fingers.HoldGun(Gun);
+		GlassGun = Fingers.Gun();
 	}
 	Presses(PC);
 	if (Me && bAlive)

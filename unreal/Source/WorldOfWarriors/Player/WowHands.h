@@ -131,6 +131,7 @@ private:
 	Wow::Touch::Pad Fingers;
 	// The gun wanted, whichever hand last changed it: 0 the long one, 1 the pistol, 2 the second.
 	int32 Gun = 0;
+	int32 GlassGun = 0;     // the one the fingers were last told they hold
 	uint32 KeysGun = 0;
 	bool bWasAlive = false;
 
