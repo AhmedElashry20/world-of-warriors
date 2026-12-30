@@ -237,6 +237,28 @@ void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
 	const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
 	HopLeft = FMath::Max(0.0, HopLeft - DeltaSeconds);
 	AsideLeft = FMath::Max(0.0, AsideLeft - DeltaSeconds);
+	if (Now >= MeshAt)
+	{
+		const bool bWas = bStray;
+		MeshAt = Now + (bWas ? 0.4 : 1.5);
+		bStray = false;
+		const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		FNavLocation On;
+		if (Nav && Me->TraverseKind() == Wow::Movement::Traverse::None && Me->GetVelocity().Size2D() < (bWas ? 500.0 : 60.0) && !Wow::Drop::InAir(Me->DropPhase())
+			&& !Nav->ProjectPointToNavigation(Me->FeetLocation(), On, FVector(45.0, 45.0, 60.0)) && Nav->ProjectPointToNavigation(Me->FeetLocation(), On, FVector(400.0, 400.0, 500.0)))
+		{
+			bStray = true;
+			StrayTo = On.Location;
+			HopLeft = FMath::FRand() < 0.4f ? 0.3 : 0.0;
+		}
+	}
+	if (bStray)
+	{
+		StopMovement();
+		LastMoveGoal = FVector(FLT_MAX);
+		Me->AddMovementInput((StrayTo - Here).GetSafeNormal2D(), 1.f);
+		return;
+	}
 	if (!I.bMove || I.bStep)
 	{
 		if (LastMoveGoal.X != FLT_MAX)

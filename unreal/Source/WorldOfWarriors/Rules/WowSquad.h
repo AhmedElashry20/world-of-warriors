@@ -153,6 +153,9 @@ public:
 	static constexpr double SmokeSpread = 2.0;
 	static constexpr double SmokeReach = 24.0;
 	static constexpr double Think = 0.25;
+	// Seconds a man keeps a post with nobody about before he takes another, and as many more by who he is.
+	static constexpr double PostKept = 16.0;
+	static constexpr double PostMore = 4.0;
 
 	// A new round, or a new body: what a man was doing is over.
 	void Reset();
@@ -184,6 +187,7 @@ private:
 		Spot Cover;
 		bool bCover = false;     // Cover is where he stands or goes
 		bool bPost = false;      // and it is his post at the place
+		Vec3 Left{1e9, 0.0, 1e9};    // the post he had before
 		double Since = 0.0;      // seconds in it
 		double Going = 0.0;      // seconds on his way to it
 		double Late = 8.0;       // and as long as that may take

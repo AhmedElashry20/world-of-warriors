@@ -83,6 +83,10 @@ private:
 	double AsideLeft = 0.0;
 	double AsideWay = 1.0;
 	double AskedAt = -100.0;
+	// Off the mesh (on a crate, a car, a wall he got over): no way leads from there, so straight down to it.
+	double MeshAt = 0.0;
+	bool bStray = false;
+	FVector StrayTo = FVector::ZeroVector;
 	bool bWalking = false;
 	// Out of rounds with somebody near: the pistol, until it is quiet.
 	bool bPistol = false;

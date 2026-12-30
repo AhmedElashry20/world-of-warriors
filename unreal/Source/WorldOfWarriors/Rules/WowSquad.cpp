@@ -326,11 +326,28 @@ void Leader::StepMan(const Man& M, State& S, const Man* Mate, State* MateS, cons
 	}
 	const bool bIn = S.bCover && FlatWay(M.At, S.Cover.At) < There;
 
+	// Long enough in one post with nobody seen: another, his mate staying while he goes. (A guard who never
+	// stirs is found once and shot from then on.)
+	if (S.bPost && bIn && !Knows(6.0) && S.Since > PostKept + PostMore * (std::abs(M.Id) % 4) && (!MateS || !MateS->bPost || MateS->Since > 3.0))
+	{
+		S.Left = S.Cover.At;
+		PickPost(M, S, G, Now, Threat, Ground);
+		if (FlatWay(S.Cover.At, S.Left) < There)
+		{
+			// (Nowhere else to stand: a few steps to one side of it and back.)
+			const double A = 2.399963 * std::floor(Clock / 5.0) + M.Id;
+			S.Cover = Spot();
+			S.Cover.At = G.At + Vec3{std::cos(A), 0.0, std::sin(A)} * (G.Radius * 0.6);
+		}
+		return;
+	}
+
 	// At the place: a post of his own.
 	if (S.bPost && FlatWay(S.Cover.At, G.At) < G.Radius + 6.0 && (bIn || S.Going < S.Late))
 	{
 		const Vec3 Look = S.WayIn >= 0 && static_cast<size_t>(S.WayIn) < G.Ways.size() ? G.Ways[static_cast<size_t>(S.WayIn)] : Threat;
-		if (bIn && S.Does.What != Order::Kind::Hold)
+		// (Said once: not again from every post he changes to.)
+		if (bIn && S.Does.What != Order::Kind::Hold && S.Left.X > 1e8)
 		{
 			Tell(Say::InPosition, M.Id, G.Place, M.At);
 		}
@@ -583,6 +600,7 @@ bool Leader::PickPost(const Man& M, State& S, const Goal& G, const std::vector<M
 			continue;
 		}
 		double Score = Worth(C, Sector(C.At, Face)) * 8.0 - FlatWay(M.At, C.At) * 0.25;
+		Score -= FlatWay(C.At, S.Left) < 3.0 ? 40.0 : 0.0;
 		Score += Ground.Clear(C.At + Vec3{0.0, Eye, 0.0}, Face + Vec3{0.0, ChestHigh, 0.0}) ? 5.0 : 0.0;
 		for (const Man& O : Now)
 		{

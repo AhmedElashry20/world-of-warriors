@@ -156,6 +156,45 @@ TEST(squad_holds_the_ways_in)
 	Check(East == 2 && West == 2, "two facing each way in");
 }
 
+TEST(squad_guards_change_their_posts)
+{
+	FStreet Street;
+	Squad::Leader L;
+	std::vector<Squad::Man> Men{{-1, {100, 0, -3}}, {-2, {100, 0, 3}}, {-3, {96, 0, -3}}, {-4, {96, 0, 3}}};
+	Squad::Goal G;
+	G.At = {106.0, 0.0, 0.0};
+	G.Radius = 8.0;
+	G.Ways = {{130.0, 0.0, 0.0}, {80.0, 0.0, 0.0}};
+	March(L, Men, G, Street, 15.0);
+	std::vector<double> Still(Men.size(), 0.0), Longest(Men.size(), 0.0);
+	std::vector<Vec3> At;
+	for (const Squad::Man& M : Men)
+	{
+		At.push_back(M.At);
+	}
+	int Calls = 0;
+	int Most = 0;
+	for (double T = 0.0; T < 120.0; T += 1.0)
+	{
+		const FMarch Did = March(L, Men, G, Street, 1.0);
+		Calls += static_cast<int>(Did.Calls.size());
+		Most = std::max(Most, Did.MostMoving);
+		for (size_t I = 0; I < Men.size(); ++I)
+		{
+			Still[I] = (Men[I].At - At[I]).Length() > 1.0 ? 0.0 : Still[I] + 1.0;
+			Longest[I] = std::max(Longest[I], Still[I]);
+			At[I] = Still[I] > 0.0 ? At[I] : Men[I].At;
+			Check((Men[I].At - G.At).Length() < G.Radius + 5.5, "never away from the place");
+		}
+	}
+	for (const double S : Longest)
+	{
+		Check(S < 45.0, "nobody stands in one post the whole match");
+	}
+	Check(Most < 4, "somebody always stays and watches");
+	Check(Calls <= 2, "and nothing is said about it");
+}
+
 TEST(squad_smoke_before_open_ground)
 {
 	FStreet Street;
