@@ -215,7 +215,7 @@ void SWowAccountPage::Build()
 		const FWowSoldier& S = Mine.Soldiers[0];
 		// The soldier.
 		Row(Words(FText::FromString(S.Name), 24, Sand, true), 2.f);
-		Row(Words(Fill(TEXT("account.level"), TEXT("n"), FText::AsNumber(S.Level)), 16, Dim), 6.f);
+		Row(Words(Fill(TEXT("account.level"), TEXT("n"), WowUi::Number(S.Level)), 16, Dim), 6.f);
 		FText How = Str(TEXT("account.guest"));
 		if (Mine.Links.Num() > 0)
 		{
