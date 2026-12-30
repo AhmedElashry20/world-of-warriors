@@ -432,7 +432,7 @@ WowRainedGround(S, Pw, Eye, Wet, Rain, View.GameTime, Low, 1.0 - saturate(desert
     g.fours(city_looks.woods(""))
     out["openings"] = g.finish("WowOpeningLift(Pw, Eye, Own);\nfloat4 Woods[4] = { wood0, wood1, wood2, wood3 };\n"
                                "FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, Own, Woods, craft.xyz, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
-                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
+                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);\n// (Under a rain cloud the eye opens to a third of the light: lamps left as by day would burn the shops white.)\nS.Glow *= lerp(1.0, 0.42, saturate(Wet) * (1.0 - saturate(Night)));\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
 
     g = Graph("M_CityWares")
     g.world(eye=True)

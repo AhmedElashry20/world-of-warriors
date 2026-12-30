@@ -658,6 +658,14 @@ class Layout:
                     self.on("dish_0", e, t, 3.9)
                 n += 1
                 t += r.uniform(0.8, 1.6)
+        # A name on every shop's band that has none (the old maps left them plain).
+        shops = [f["at"] for f in self.fronts]
+        for x, y, z, w in g.bands():
+            d, e, t = g._find(x, z, 0.6)
+            if e is None or any(abs(p[0] - x) < 2.6 and abs(p[1] - z) < 2.6 for p in shops):
+                continue
+            span = min(1.0, (w - 0.3) / 2.56)
+            self.on("name_board", e, t, y, max(d, 0.012) + 0.012, (span, 1.0, 1.0))
         # Yard walls carry bills and vines too.
         for f in self.fronts:
             if f["name"] != "yard_0":

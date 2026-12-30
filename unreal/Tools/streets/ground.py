@@ -256,6 +256,37 @@ class Ground:
                         done.add(key)
                         self._hole(x + o[0], z + o[2], w, y - h / 2, y + h / 2, False)
 
+    def bands(self):
+        """The painted bands over the drawn shops' windows that nobody's name stands on: [(x, y, z, width)]."""
+        looks = {i: m["kind"] for i, m in enumerate(self.city["materials"]) if m["kind"] in ("openings", "souq_shops", "shop_signs")}
+        bands, named = {}, []
+        with open(os.path.join(self.folder, "city.bin"), "rb") as f:
+            for m in self.city["meshes"]:
+                o = m.get("origin")
+                if not o or not self.within(o[0], o[2], 26):
+                    continue
+                for s in m["sections"]:
+                    if s["material"] not in looks:
+                        continue
+                    f.seek(s["at"])
+                    v = array.array("f")
+                    v.frombytes(f.read(12 * s["vertices"]))
+                    for k in range(0, len(v) - 11, 12):
+                        xs, ys, zs = v[k:k + 12:3], v[k + 1:k + 12:3], v[k + 2:k + 12:3]
+                        h, w, y = max(ys) - min(ys), math.hypot(max(xs) - min(xs), max(zs) - min(zs)), (max(ys) + min(ys)) / 2
+                        if not 2.7 < y < 4.4 or not 0.4 < h < 0.75:
+                            continue
+                        x, z = sum(xs) / 4 + o[0], sum(zs) / 4 + o[2]
+                        if looks[s["material"]] != "openings":
+                            named.append((x, y, z))
+                        elif w > 2.7:
+                            bands[(int(x * 2), int(y * 2), int(z * 2))] = (x, y, z, w)
+        near = {}
+        for x, y, z in named:
+            near.setdefault((int(x // 4), int(z // 4)), []).append((x, z))
+        return [b for b in bands.values() if not any(math.hypot(p[0] - b[0], p[1] - b[2]) < 1.9
+            for i in (-1, 0, 1) for j in (-1, 0, 1) for p in near.get((int(b[0] // 4) + i, int(b[2] // 4) + j), ()))]
+
     def props(self, picture):
         """[(mesh, [(x, y, z)])] of the district's props that wear a picture whose path holds `picture`."""
         looks = {i for i, m in enumerate(self.city["materials"]) if any(picture in str(t) for t in m["textures"].values()) or picture == m.get("name")}

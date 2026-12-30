@@ -69,7 +69,7 @@ def kit(opts):
 SEEN = (("litter", 45), ("number", 40), ("cartons_1", 90), ("posters", 90), ("drip", 60), ("plate", 80), ("mark", 0), ("meters", 90), ("wall_lamp", 110), ("steam", 45), ("smoke", 90), ("advert", 0), ("wires", 170), ("wall_goods", 130),
         ("shop", 0), ("up_", 0), ("yard", 0), ("kiosk", 0), ("shelter", 0), ("sedan", 0), ("classic", 0), ("minibus", 0), ("microbus", 0), ("pickup", 0), ("taxi", 0), ("strip", 0), ("mats", 0), ("pole", 0), ("", 260))
 # Too small to matter to the bounced light.
-FINE = ("litter", "number", "posters", "drip", "plate", "meters", "wall_lamp", "steam", "smoke", "wires", "washing", "flags", "bulbs", "lanterns", "cartons", "chairs", "bicycle", "scooter", "gas", "cafe", "wall_goods", "vine", "dish", "pots", "umbrella", "crates", "banner")
+FINE = ("litter", "name_board", "number", "posters", "drip", "plate", "meters", "wall_lamp", "steam", "smoke", "wires", "washing", "flags", "bulbs", "lanterns", "cartons", "chairs", "bicycle", "scooter", "gas", "cafe", "wall_goods", "vine", "dish", "pots", "umbrella", "crates", "banner")
 FOLDER = "Streets"
 
 

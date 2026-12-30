@@ -307,6 +307,16 @@ def advert(k):
     return s
 
 
+def name_board():
+    """A shop's name on the painted band over its window (2.5 by 0.34 m): which one is the instance's own."""
+    from sheets import BOARDS
+    s = Shape("name_board", "metal")
+    s.of("metal", "#4a4a48")
+    s.box((0, 0, 0.012), (2.56, 0.4, 0.024), 0.004)
+    board(s, (0, 0, 0.0255), 2.5, 0.34, BOARDS[0], mat="sign")
+    return s
+
+
 def plate(k):
     """A street's name on its corner (each city's own style: sheet `print`, PLATES)."""
     s = Shape("plate_%d" % k, "metal")
@@ -516,6 +526,6 @@ def vine(k):
 def make():
     out = [wires(L) for L in WIRES] + [washing(L) for L in WASHING] + [flags(L) for L in FLAGS] + [bulbs(L) for L in BULBS] + [lanterns(L) for L in LANTERNS]
     out += [strips(L) for L in STRIPS] + [mats(L) for L in (4, 6)] + [pole_wires(), pole_lamp(0), pole_lamp(1), wall_lamp()]
-    out += [posters(k) for k in range(3)] + [advert(k) for k in range(4)] + [plate(k) for k in range(32)] + [number(k) for k in range(12)] + [banner(k) for k in range(4)]
+    out += [posters(k) for k in range(3)] + [advert(k) for k in range(4)] + [name_board()] + [plate(k) for k in range(32)] + [number(k) for k in range(12)] + [banner(k) for k in range(4)]
     out += [meters(), drip(), dish(0), dish(1)] + [wall_goods(k) for k in range(6)] + [vine(0), vine(1)]
     return out
