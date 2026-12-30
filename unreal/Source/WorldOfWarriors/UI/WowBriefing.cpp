@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "Fonts/CompositeFont.h"
 #include "Game/WowGameState.h"
+#include "Game/WowMenuMode.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Internationalization/Culture.h"
@@ -349,8 +350,8 @@ void UWowBriefingSubsystem::Tick(float DeltaTime)
 	AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	// (Life mode and the story have their own ways of saying things.)
-	if (!GS || !PC || !PC->IsLocalController() || !Viewport || GS->bWorld || GS->StoryState >= 0)
+	// (Life mode and the story have their own ways of saying things; behind the menu there is no mission.)
+	if (!GS || !PC || PC->IsA<AWowMenuController>() || !PC->IsLocalController() || !Viewport || GS->bWorld || GS->StoryState >= 0)
 	{
 		return;
 	}
