@@ -218,9 +218,9 @@ protected:
 	TMap<int32, TWeakObjectPtr<AController>> ById;
 
 protected:
-	// A character's record arrived while the body is already in play: the arena waits for the next
-	// body (a fresh sheet mid-fight would heal it); Life mode applies it, keeping the body's state.
-	virtual void ApplyRecordMidPlay(APawn* /*Body*/) {}
+	// A character's record arrived while the body is already in play: its level, skills and attributes go
+	// on it; its health, needs and supplies stay (a fresh sheet mid-fight would heal it).
+	void ApplyRecordMidPlay(APawn* Body);
 
 	// Training not sent yet, by character id (Wow::Training::Pending: summed per activity, sent
 	// as one event every TrainingFlushEvery seconds, when the day turns, when it would pass one

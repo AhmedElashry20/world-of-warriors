@@ -228,7 +228,7 @@ public:
 			return false;
 		case EOnlineStep::Results:
 			// The experience reaches the account while the results are shown.
-			if (!bAsked && Now - StepBegan > 2.0)
+			if (!bAsked && Now - StepBegan > 2.0 && Now >= AskAgain)
 			{
 				bAsked = true;
 				Mine->Refresh(FWowAccountDone::CreateLambda([this, Mine](const FString& Error) {
@@ -255,7 +255,7 @@ public:
 							}
 							Need(Waited < 30.0, TEXT("No experience half a minute after the match"));
 							bAsked = false;
-							StepBegan = StepBegan - 0.01;
+							AskAgain = FPlatformTime::Seconds() + 1.0;
 						}));
 					}
 				}));
@@ -313,6 +313,26 @@ public:
 		}
 		case EOnlineStep::Second:
 		{
+			// (What it learned in the match is sent some seconds after the match's own pay: the account is read
+			// again here, and has no less than it had.)
+			if (!bAsked && Now >= AskAgain)
+			{
+				bAsked = true;
+				Mine->Call(TEXT("GET"), TEXT("/account"), nullptr, FWowFrontAnswer::CreateLambda([this](int32, const TSharedPtr<FJsonObject>& A, const FString&) {
+					const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+					if (A.IsValid() && A->TryGetArrayField(TEXT("characters"), List) && List->Num() == 1)
+					{
+						const TSharedPtr<FJsonObject> C = (*List)[0]->AsObject();
+						const int32 NewLevel = C->GetIntegerField(TEXT("level"));
+						const double NewXp = C->GetNumberField(TEXT("xp"));
+						Need(NewLevel > Level || (NewLevel == Level && NewXp >= Xp), TEXT("The account has less than after the match"));
+						Level = NewLevel;
+						Xp = NewXp;
+					}
+					bAsked = false;
+					AskAgain = FPlatformTime::Seconds() + 1.0;
+				}));
+			}
 			const UWowVitalsComponent* V = Me ? Me->GetVitals() : nullptr;
 			if (V && V->GetProgress().Level == Level && FMath::Abs(V->GetProgress().Xp - Xp) < 1.0)
 			{
@@ -403,6 +423,7 @@ private:
 	FAutomationTestBase* Test;
 	EOnlineStep Step = EOnlineStep::SignIn;
 	double Began = 0.0;
+	double AskAgain = 0.0;
 	double StepBegan = 0.0;
 	bool bAsked = false;
 	bool bFailed = false;
@@ -670,7 +691,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowOnlineTest, "WorldOfWarriors.Online.Journey
 bool FWowOnlineTest::RunTest(const FString& /*Parameters*/)
 {
 	// (The engine writes each refusal down as an error; here they are what is asked for.)
-	AddExpectedError(TEXT("online.err_ticket"), EAutomationExpectedErrorFlags::Contains, 0);
+	// (With a game machine there is no second server standing ready to be refused by.)
+	if (!FParse::Param(FCommandLine::Get(), TEXT("WowMachine")))
+	{
+		AddExpectedError(TEXT("online.err_ticket"), EAutomationExpectedErrorFlags::Contains, 0);
+	}
 	ADD_LATENT_AUTOMATION_COMMAND(FWowOnlineCommand(this));
 	return true;
 }

@@ -1980,30 +1980,6 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	K.BaselineAt = 0.0;
 }
 
-void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
-{
-	AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
-	AWowCharacter* Soldier = Cast<AWowCharacter>(Body);
-	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
-	if (!PS || !PS->Record.IsSet() || !V)
-	{
-		return;
-	}
-	// The character's attributes, skills and level on the body already living (its health, needs
-	// and supplies stay).
-	Wow::Character From = Wow::NewCharacter(PS->Record->Sheet.Attrs, Soldier->Rules());
-	From.Skl = PS->Record->Sheet.Skl;
-	From.Level = PS->Record->Sheet.Level;
-	From.Xp = PS->Record->Sheet.Xp;
-	From.FreePoints = PS->Record->Sheet.FreePoints;
-	From.Practices = PS->Record->Sheet.Practices;
-	From.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
-	V->ApplyProgress(From);
-	// What the body learned that the record read does not have yet (on its way): kept on the
-	// record too, for the next body.
-	Wow::Training::Merge(PS->Record->Sheet, V->GetSheet(), Soldier->Rules());
-}
-
 void AWowLifeGameMode::SyncSupplies(const AController* C)
 {
 	const AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;

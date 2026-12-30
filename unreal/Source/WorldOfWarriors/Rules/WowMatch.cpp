@@ -219,6 +219,11 @@ bool TeamMatch::OnKill(int Killer, int Victim, bool bHead)
 int TeamMatch::Tick(double Dt)
 {
 	Clock -= Dt;
+	if (bUntold)
+	{
+		bUntold = false;
+		return static_cast<int>(CurrentPhase);
+	}
 	if (Clock > 0.0)
 	{
 		return -1;
@@ -237,6 +242,7 @@ int TeamMatch::Tick(double Dt)
 			return -1;
 		}
 		Finish();
+		bUntold = false;
 		break;
 	case Phase::Results:
 		Restart();
@@ -254,6 +260,7 @@ void TeamMatch::EndRound(int Team)
 	CurrentPhase = Phase::Results;
 	Clock = Rules.Results;
 	Winner = Team;
+	bUntold = true;
 }
 
 bool TeamMatch::AddPoints(const std::array<int, 2>& Earned)
@@ -276,6 +283,7 @@ void TeamMatch::Finish()
 {
 	CurrentPhase = Phase::Results;
 	Clock = Rules.Results;
+	bUntold = true;
 	// The one ahead of all the others; two level at the top is a draw.
 	const auto Best = std::max_element(Scores.begin(), Scores.end());
 	Winner = std::count(Scores.begin(), Scores.end(), *Best) > 1 ? Draw : static_cast<int>(Best - Scores.begin());
@@ -285,6 +293,7 @@ void TeamMatch::Restart()
 {
 	CurrentPhase = Phase::Warmup;
 	Clock = Rules.Warmup;
+	bUntold = false;
 	Scores.assign(static_cast<size_t>(TeamCount), 0);
 	Winner = Draw;
 	++Round;

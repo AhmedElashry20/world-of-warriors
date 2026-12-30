@@ -1,5 +1,6 @@
 // Match rules: the Godot test bed's test_tdm.gd, test_zone.gd, test_domination.gd and
 // test_hardpoint.gd, ported (Godot-only parts, the uniforms and the HUD, left out).
+#include <cmath>
 #include "../Source/WorldOfWarriors/Rules/WowMatch.h"
 #include "harness.h"
 
@@ -79,11 +80,64 @@ TEST(match_ends_and_restarts)
 	}
 	Check(bEnded && M.CurrentPhase == TeamMatch::Phase::Results && M.Winner == A, "the score limit ends the match with a winner");
 	Check(!M.OnKill(1, Foe) && M.Scores[static_cast<size_t>(A)] == 3, "no scoring on the results screen");
+	M.Tick(0.01);
 	M.Tick(R.Results + 0.01);
 	Check(M.CurrentPhase == TeamMatch::Phase::Warmup && M.Scores[0] == 0 && M.Round == 2, "a new match starts after the results");
 	M.Tick(R.Warmup + 0.01);
 	M.Tick(R.TimeLimit + 0.01);
 	Check(M.CurrentPhase == TeamMatch::Phase::Results && M.Winner == TeamMatch::Draw, "time up with no score is a draw");
+}
+
+// Whoever records the results listens to Tick alone: it has to say so, once, however the match ended.
+TEST(every_way_a_match_ends_is_told_once)
+{
+	enum class End { Clock, Kill, Points, Round, LateKill };
+	for (const End How : {End::Clock, End::Kill, End::Points, End::Round, End::LateKill})
+	{
+		TeamMatch M;
+		M.ScoreLimitOverride = How == End::Kill ? 1 : 50;
+		M.Overtime = 30.0;
+		M.Join(1);
+		M.BalanceBots(-1);
+		const int A = M.TeamFor(1);
+		const int Foe = FirstWhere(M, false, A, false);
+		while (M.CurrentPhase != TeamMatch::Phase::Playing)
+		{
+			M.Tick(1.0);
+		}
+		int Told = 0;
+		switch (How)
+		{
+		case End::Clock:
+			M.Scores[0] = 1;
+			break;
+		case End::Kill:
+			M.OnKill(1, Foe);
+			break;
+		case End::Points:
+			M.AddPoints({50, 0});
+			break;
+		case End::Round:
+			M.EndRound(A);
+			break;
+		case End::LateKill:
+			while (!M.IsOvertime())
+			{
+				M.Tick(1.0);
+			}
+			M.OnKill(1, Foe);
+			break;
+		}
+		const int Round = M.Round;
+		double Shown = 0.0;
+		for (int I = 0; I < 100000 && M.Round == Round; ++I)
+		{
+			Told += M.Tick(0.1) == static_cast<int>(TeamMatch::Phase::Results) ? 1 : 0;
+			Shown += M.CurrentPhase == TeamMatch::Phase::Results ? 0.1 : 0.0;
+		}
+		Check(Told == 1, "the end is told once");
+		Check(std::abs(Shown - M.Rules.Results) < 0.25, "the results stay up as long as the rules say");
+	}
 }
 
 TEST(match_xp)
@@ -328,6 +382,7 @@ TEST(match_free_for_all)
 	M.OnKill(Bots.Added[0], 1);
 	Check(M.BestOther(A) == 1 && M.BestScore() == 1, "whom one is up against");
 	Check(M.OnKill(1, 2) && M.Winner == A, "the first to the limit wins");
+	M.Tick(0.01);
 	M.Tick(R.Results + 0.01);
 	Check(M.Scores.size() == 6 && M.BestScore() == 0, "and the next match starts from nothing for all");
 }

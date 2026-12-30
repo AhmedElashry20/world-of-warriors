@@ -202,8 +202,8 @@ void AWowGameMode::PlayAs(AWowPlayerState* PS, const FString& Id)
 		State->Record = Rec;
 		State->SetPlayerName(Rec->Name);
 		UE_LOG(LogWow, Log, TEXT("Backend: player %d's character read: level %d, %.0f experience"), State->MatchId, Rec->Sheet.Level, Rec->Sheet.Xp);
-		// The body already in the world takes the sheet at once, unless the match is on (that would
-		// heal it mid-fight): then the next body does.
+		// The body already in the world takes the sheet at once: all of it before the match, and with the
+		// match on its level, skills and attributes alone (the rest would heal it mid-fight).
 		AController* C = Cast<AController>(State->GetOwner());
 		APawn* P = C ? C->GetPawn() : nullptr;
 		const AWowGameState* GS = GetGameState<AWowGameState>();
@@ -217,6 +217,30 @@ void AWowGameMode::PlayAs(AWowPlayerState* PS, const FString& Id)
 			SetPlayerDefaults(P);
 		}
 	}));
+}
+
+void AWowGameMode::ApplyRecordMidPlay(APawn* Body)
+{
+	AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
+	AWowCharacter* Soldier = Cast<AWowCharacter>(Body);
+	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
+	if (!PS || !PS->Record.IsSet() || !V)
+	{
+		return;
+	}
+	// The character's attributes, skills and level on the body already living (its health, needs
+	// and supplies stay).
+	Wow::Character From = Wow::NewCharacter(PS->Record->Sheet.Attrs, Soldier->Rules());
+	From.Skl = PS->Record->Sheet.Skl;
+	From.Level = PS->Record->Sheet.Level;
+	From.Xp = PS->Record->Sheet.Xp;
+	From.FreePoints = PS->Record->Sheet.FreePoints;
+	From.Practices = PS->Record->Sheet.Practices;
+	From.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
+	V->ApplyProgress(From);
+	// What the body learned that the record read does not have yet (on its way): kept on the
+	// record too, for the next body.
+	Wow::Training::Merge(PS->Record->Sheet, V->GetSheet(), Soldier->Rules());
 }
 
 void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)

@@ -105,7 +105,8 @@ public:
 	static int MatchXp(int Score, int Winner, int Team);
 	void AddScore(int Id, int Points);
 	bool OnKill(int Killer, int Victim, bool bHead = false);
-	// The phase that just started, or -1.
+	// The phase that just started, or -1. An end between two ticks (a kill, points, a round) is told by the
+	// next one: whoever records the results listens here alone.
 	int Tick(double Dt);
 	void EndRound(int Team);
 	int Limit() const { return ScoreLimitOverride > 0 ? ScoreLimitOverride : Rules.ScoreLimit; }
@@ -127,6 +128,7 @@ public:
 	int Count(int Team, bool bHumansOnly = false) const;
 
 private:
+	bool bUntold = false;
 	void Finish();
 	void Restart();
 	int ABot(int Team, const std::vector<int>& Skip) const;

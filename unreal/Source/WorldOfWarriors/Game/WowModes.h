@@ -177,7 +177,6 @@ public:
 	FName BaseTag = FName(TEXT("Base"));
 
 protected:
-	virtual void ApplyRecordMidPlay(APawn* Body) override;
 	virtual void TickPlay(float DeltaSeconds) override;
 
 private:
