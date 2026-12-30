@@ -9,6 +9,7 @@ brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team stand
 brief.training,"The range is yours: steel first, then men",الميدان ليك: الحديد الأول وبعده الرجالة
 radio.command,Command,القيادة
 radio.contact,"Contact, near {place}",اشتباك عند {place}
+radio.contact_way,"Contact, {way}, {metres} metres","اشتباك ناحية {way}، {metres} متر"
 radio.covering,"Covering, move",باغطّيك، اتحرك
 radio.driven_out,"They pushed us out of {place}",طردونا من {place}
 radio.fall_back,"Fall back, fall back",ارجعوا، ارجعوا
@@ -26,3 +27,11 @@ radio.storm_comes,"The storm is closing in. Get to {place}",العاصفة بت�
 radio.supply_drop,"Supply drop coming down near {place}. Follow the smoke",صندوق إمداد نازل عند {place}. اتبعوا الدخان
 radio.zone_moved,"The position is {place} now. Go",الموقع بقى {place}. يلا
 radio.zone_next,"Next position: {place}. Get ready",الموقع الجاي: {place}. استعدوا
+radio.way_0,north,الشمال
+radio.way_1,north-east,الشمال الشرقي
+radio.way_2,east,الشرق
+radio.way_3,south-east,الجنوب الشرقي
+radio.way_4,south,الجنوب
+radio.way_5,south-west,الجنوب الغربي
+radio.way_6,west,الغرب
+radio.way_7,north-west,الشمال الغربي

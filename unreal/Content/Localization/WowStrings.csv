@@ -1025,13 +1025,6 @@ range.found_light,In the light again: you know where you are
 item.compass,Compass
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
 range.compass_found,A compass: at night you will not lose your way
-fire_mode.auto,Automatic
-fire_mode.burst,Burst of three
-fire_mode.single,Single shots
-toast.fire_mode,Fire mode: {item}
-toast.throwable,{item} ({n})
-toast.weapon_taken,{item} is in your hands
-toast.weapon_next_life,{item}: yours from your next life
 story.m4.title,Dusk at the Caravan Khan
 story.m4.brief1,"Damascus, the old city. The mercenaries have cut the road to the caravan khan to starve the traders of their last convoy."
 story.m4.brief2,Hana's cousins are the drivers inside. They cannot leave while armed men hold the lane.
@@ -1844,6 +1837,49 @@ film.l6,Put out the lights.
 film.l7,Somebody open up!
 film.l8,"The city is awake. Go home, all of you."
 settings.film,Watch the opening film
+fire_mode.auto,Automatic
+fire_mode.burst,Burst of three
+fire_mode.single,Single shots
+toast.fire_mode,Fire mode: {item}
+toast.throwable,{item} ({n})
+toast.weapon_taken,{item} is in your hands
+toast.weapon_next_life,{item}: yours from your next life
+mode.ffa,Every man for himself
+brief.tdm,"Hold together, move as one, bring more of us home than of them"
+brief.dom,"Raise our flag over the three places, and keep it there"
+brief.hp,"Take the position and hold it. When it moves, get there first"
+brief.war,"Push the front forward, one position after another. Never give ground"
+brief.ffa,You are alone. Everyone you see is against you
+brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
+brief.training,"The range is yours: steel first, then men"
+radio.command,Command
+radio.contact,"Contact, near {place}"
+radio.contact_way,"Contact, {way}, {metres} metres"
+radio.covering,"Covering, move"
+radio.driven_out,They pushed us out of {place}
+radio.fall_back,"Fall back, fall back"
+radio.flanking,Going around their side
+radio.front_moved,The front is at {place} now
+radio.help_here,I need help here
+radio.in_position,In position
+radio.man_down,Man down
+radio.move_out,Move out
+radio.moving,Moving
+radio.place_lost,We lost {place}
+radio.place_taken,{place} is ours
+radio.smoke,Smoke out
+radio.storm_comes,The storm is closing in. Get to {place}
+radio.supply_drop,Supply drop coming down near {place}. Follow the smoke
+radio.zone_moved,The position is {place} now. Go
+radio.zone_next,Next position: {place}. Get ready
+radio.way_0,north
+radio.way_1,north-east
+radio.way_2,east
+radio.way_3,south-east
+radio.way_4,south
+radio.way_5,south-west
+radio.way_6,west
+radio.way_7,north-west
 ui.motto,A city worth standing for
 ui.version,Version
 ui.tip,Good to know
@@ -2042,12 +2078,12 @@ ui.act.nvg,Night vision
 ui.act.board,Score table
 ui.act.sheet,Character sheet
 ui.act.map,City map
-ui.act.behind,View from behind
 ui.act.second,Second long gun
 ui.act.holster,Put the weapon away
 ui.act.fire_mode,Fire mode
 ui.act.look_over,Look the weapon over
 ui.act.pick_gun,Pick another long gun
+ui.act.behind,View from behind
 ui.set.language.hint,The game's language. Takes effect at once.
 ui.set.crosshair,Crosshair
 ui.set.cross_shape,Shape
@@ -2156,13 +2192,6 @@ ui.hud.out_of_round,Your side fights on
 ui.board.ours,Your team
 ui.board.theirs,The enemy
 ui.sheet.raise,Raise an attribute
-op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once"
-op.wait,Aboard: take-off when everybody is in
-op.stand_by,Stand by the ramp: jump on the green light
-op.fall,"Forward to dive, back to lie flat and fall slower"
-op.steer,Turn with left and right; back is the brake
-op.flare,Pull back now for a soft landing
-op.zone_held,The circle starts when everybody is on the ground
 ui.mode.war,The war
 ui.mode.war_line,"Two armies over the city, street by street: take the front's next place and push the enemy back to his start."
 ui.mode.ffa,Every man for himself
@@ -2211,30 +2240,3 @@ ui.map.khartoum,Khartoum: the Arab Souq
 ui.map.khartoum_line,A wide market where two rivers meet
 ui.map.town,The walled town
 ui.map.town_line,"High walls, one gate, and dunes all round"
-mode.ffa,Every man for himself
-brief.tdm,"Hold together, move as one, bring more of us home than of them"
-brief.dom,"Raise our flag over the three places, and keep it there"
-brief.hp,"Take the position and hold it. When it moves, get there first"
-brief.war,"Push the front forward, one position after another. Never give ground"
-brief.ffa,You are alone. Everyone you see is against you
-brief.op,"Jump, arm yourselves, and keep ahead of the storm. The last team standing wins"
-brief.training,"The range is yours: steel first, then men"
-radio.command,Command
-radio.contact,"Contact, near {place}"
-radio.covering,"Covering, move"
-radio.driven_out,They pushed us out of {place}
-radio.fall_back,"Fall back, fall back"
-radio.flanking,Going around their side
-radio.front_moved,The front is at {place} now
-radio.help_here,I need help here
-radio.in_position,In position
-radio.man_down,Man down
-radio.move_out,Move out
-radio.moving,Moving
-radio.place_lost,We lost {place}
-radio.place_taken,{place} is ours
-radio.smoke,Smoke out
-radio.storm_comes,The storm is closing in. Get to {place}
-radio.supply_drop,Supply drop coming down near {place}. Follow the smoke
-radio.zone_moved,The position is {place} now. Go
-radio.zone_next,Next position: {place}. Get ready

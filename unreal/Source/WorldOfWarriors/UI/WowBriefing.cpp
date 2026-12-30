@@ -15,6 +15,7 @@
 #include "Internationalization/StringTableCore.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Styling/CoreStyle.h"
+#include "UI/WowHudGlass.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -269,8 +270,24 @@ FText UWowBriefingSubsystem::Words(const FWowRadioCall& Call, const AWowGameStat
 	}
 	FFormatNamedArguments Args;
 	Args.Add(TEXT("place"), FText::FromString(Place));
-	const FText Said = FText::Format(WowBriefingPage::Str(Call.Key.ToString()), Args);
-	const FText Who = Call.By ? FText::FromString(Call.By->GetPlayerName()) : WowBriefingPage::Str(TEXT("radio.command"));
+	FString Key = Call.Key.ToString();
+	if (Place.IsEmpty() && WowBriefingPage::Str(Key).ToString().Contains(TEXT("{place}")))
+	{
+		// No place of the match's own there: which way from him, and how far. Else nothing worth saying.
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		const APawn* Me = PC ? PC->GetPawn() : nullptr;
+		Key += TEXT("_way");
+		if (!Me || Call.At.IsNearlyZero() || !WowBriefingPage::HasWords(Key))
+		{
+			return FText::GetEmpty();
+		}
+		const FVector Off = FVector(Call.At) - Me->GetActorLocation();
+		const int32 Way = (FMath::RoundToInt(FMath::RadiansToDegrees(FMath::Atan2(Off.Y, Off.X)) / 45.0) + 8) % 8;
+		Args.Add(TEXT("way"), WowBriefingPage::Str(FString::Printf(TEXT("radio.way_%d"), Way)));
+		Args.Add(TEXT("metres"), FText::AsNumber(FMath::Max(10, FMath::RoundToInt(Off.Size2D() / 1000.0) * 10)));
+	}
+	const FText Said = FText::Format(WowBriefingPage::Str(Key), Args);
+	const FText Who = Call.By ? WowHud::NameOf(Call.By->GetPlayerName()) : WowBriefingPage::Str(TEXT("radio.command"));
 	return Who.IsEmpty() ? Said : FText::Format(INVTEXT("{0}: {1}"), Who, Said);
 }
 

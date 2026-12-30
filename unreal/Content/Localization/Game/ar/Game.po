@@ -7355,6 +7355,34 @@ msgctxt "WowStrings,settings.film"
 msgid "Watch the opening film"
 msgstr "شوف فيلم البداية"
 
+msgctxt "WowStrings,fire_mode.auto"
+msgid "Automatic"
+msgstr "آلي"
+
+msgctxt "WowStrings,fire_mode.burst"
+msgid "Burst of three"
+msgstr "دفعة من تلات طلقات"
+
+msgctxt "WowStrings,fire_mode.single"
+msgid "Single shots"
+msgstr "طلقة طلقة"
+
+msgctxt "WowStrings,toast.fire_mode"
+msgid "Fire mode: {item}"
+msgstr "وضع الضرب: {item}"
+
+msgctxt "WowStrings,toast.throwable"
+msgid "{item} ({n})"
+msgstr "{item} ({n})"
+
+msgctxt "WowStrings,toast.weapon_taken"
+msgid "{item} is in your hands"
+msgstr "{item} بقى في إيدك"
+
+msgctxt "WowStrings,toast.weapon_next_life"
+msgid "{item}: yours from your next life"
+msgstr "{item}: هيبقى معاك من المرة الجاية"
+
 msgctxt "WowStrings,mode.ffa"
 msgid "Every man for himself"
 msgstr "كل واحد لنفسه"
@@ -7394,6 +7422,10 @@ msgstr "القيادة"
 msgctxt "WowStrings,radio.contact"
 msgid "Contact, near {place}"
 msgstr "اشتباك عند {place}"
+
+msgctxt "WowStrings,radio.contact_way"
+msgid "Contact, {way}, {metres} metres"
+msgstr "اشتباك ناحية {way}، {metres} متر"
 
 msgctxt "WowStrings,radio.covering"
 msgid "Covering, move"
@@ -7462,3 +7494,1475 @@ msgstr "الموقع بقى {place}. يلا"
 msgctxt "WowStrings,radio.zone_next"
 msgid "Next position: {place}. Get ready"
 msgstr "الموقع الجاي: {place}. استعدوا"
+
+msgctxt "WowStrings,radio.way_0"
+msgid "north"
+msgstr "الشمال"
+
+msgctxt "WowStrings,radio.way_1"
+msgid "north-east"
+msgstr "الشمال الشرقي"
+
+msgctxt "WowStrings,radio.way_2"
+msgid "east"
+msgstr "الشرق"
+
+msgctxt "WowStrings,radio.way_3"
+msgid "south-east"
+msgstr "الجنوب الشرقي"
+
+msgctxt "WowStrings,radio.way_4"
+msgid "south"
+msgstr "الجنوب"
+
+msgctxt "WowStrings,radio.way_5"
+msgid "south-west"
+msgstr "الجنوب الغربي"
+
+msgctxt "WowStrings,radio.way_6"
+msgid "west"
+msgstr "الغرب"
+
+msgctxt "WowStrings,radio.way_7"
+msgid "north-west"
+msgstr "الشمال الغربي"
+
+msgctxt "WowStrings,ui.motto"
+msgid "A city worth standing for"
+msgstr "مدينة تستحق أن تقف من أجلها"
+
+msgctxt "WowStrings,ui.version"
+msgid "Version"
+msgstr "الإصدار"
+
+msgctxt "WowStrings,ui.tip"
+msgid "Good to know"
+msgstr "معلومة تفيدك"
+
+msgctxt "WowStrings,ui.on"
+msgid "On"
+msgstr "مفعّل"
+
+msgctxt "WowStrings,ui.off"
+msgid "Off"
+msgstr "متوقف"
+
+msgctxt "WowStrings,ui.stay"
+msgid "Stay"
+msgstr "تراجع"
+
+msgctxt "WowStrings,ui.do.choose"
+msgid "Choose"
+msgstr "اختيار"
+
+msgctxt "WowStrings,ui.do.back"
+msgid "Back"
+msgstr "رجوع"
+
+msgctxt "WowStrings,ui.do.tabs"
+msgid "Switch tab"
+msgstr "تبديل القسم"
+
+msgctxt "WowStrings,ui.do.unbind"
+msgid "Clear the key"
+msgstr "إزالة المفتاح"
+
+msgctxt "WowStrings,ui.do.turn"
+msgid "Turn the soldier"
+msgstr "تدوير الجندي"
+
+msgctxt "WowStrings,ui.home.play"
+msgid "Play"
+msgstr "العب"
+
+msgctxt "WowStrings,ui.home.weapons"
+msgid "Weapons"
+msgstr "الأسلحة"
+
+msgctxt "WowStrings,ui.home.soldier"
+msgid "The soldier"
+msgstr "الجندي"
+
+msgctxt "WowStrings,ui.home.credits"
+msgid "Credits and licences"
+msgstr "الشكر والتراخيص"
+
+msgctxt "WowStrings,ui.home.again"
+msgid "Play again"
+msgstr "العب مرة أخرى"
+
+msgctxt "WowStrings,ui.quit.ask"
+msgid "Leave the game?"
+msgstr "هل تريد الخروج من اللعبة؟"
+
+msgctxt "WowStrings,ui.quit.body"
+msgid "Your settings are saved. The match you are in is not."
+msgstr "إعداداتك محفوظة، أما المباراة الجارية فلا تُحفظ."
+
+msgctxt "WowStrings,ui.leave.ask"
+msgid "Leave the match?"
+msgstr "هل تريد مغادرة المباراة؟"
+
+msgctxt "WowStrings,ui.leave.body"
+msgid "You go back to the main menu and lose this match's score."
+msgstr "سترجع إلى القائمة الرئيسية وتفقد نتيجة هذه المباراة."
+
+msgctxt "WowStrings,ui.pause.leave"
+msgid "Leave the match"
+msgstr "مغادرة المباراة"
+
+msgctxt "WowStrings,ui.pause.match"
+msgid "This match"
+msgstr "هذه المباراة"
+
+msgctxt "WowStrings,ui.mode.tdm"
+msgid "Team match"
+msgstr "مباراة فرق"
+
+msgctxt "WowStrings,ui.mode.tdm_line"
+msgid "Two teams in the city: every enemy down is a point. The first to the limit wins."
+msgstr "فريقان في المدينة، وكل عدو يسقط بنقطة، والفوز لمن يصل إلى الحد أولًا."
+
+msgctxt "WowStrings,ui.mode.dom"
+msgid "Domination"
+msgstr "سيطرة"
+
+msgctxt "WowStrings,ui.mode.dom_line"
+msgid "Flags over the city: hold them, and each scores for your team every few seconds."
+msgstr "أعلام في المدينة: سيطر عليها، وكل علم معك يزيد نقاط فريقك كل بضع ثوانٍ."
+
+msgctxt "WowStrings,ui.mode.hp"
+msgid "Hardpoint"
+msgstr "النقطة الساخنة"
+
+msgctxt "WowStrings,ui.mode.hp_line"
+msgid "One zone that moves round the city: the team that holds it alone scores."
+msgstr "منطقة واحدة تنتقل في المدينة، والنقاط للفريق الذي يمسكها وحده."
+
+msgctxt "WowStrings,ui.mode.op"
+msgid "Battle"
+msgstr "معركة البقاء"
+
+msgctxt "WowStrings,ui.mode.op_line"
+msgid "Jump from the plane empty-handed, find your weapon, and stay inside the circle. The last team standing wins."
+msgstr "اقفز من الطائرة بلا سلاح، وابحث عن سلاحك، وابقَ داخل الدائرة. آخر فريق يبقى هو الفائز."
+
+msgctxt "WowStrings,ui.mode.story"
+msgid "Story"
+msgstr "القصة"
+
+msgctxt "WowStrings,ui.mode.life"
+msgid "The warrior's life"
+msgstr "حياة المحارب"
+
+msgctxt "WowStrings,ui.map.riyadh"
+msgid "Riyadh: Al-Dirah"
+msgstr "الرياض: الديرة"
+
+msgctxt "WowStrings,ui.map.riyadh_line"
+msgid "The old town: the clay palace and the markets"
+msgstr "المدينة القديمة: قصر الطين والأسواق"
+
+msgctxt "WowStrings,ui.map.test"
+msgid "The range"
+msgstr "ميدان التدريب"
+
+msgctxt "WowStrings,ui.map.test_line"
+msgid "An open yard to try your weapons in"
+msgstr "ساحة مفتوحة لتجربة أسلحتك"
+
+msgctxt "WowStrings,ui.time.morning"
+msgid "Morning"
+msgstr "الصباح"
+
+msgctxt "WowStrings,ui.time.noon"
+msgid "Noon"
+msgstr "الظهيرة"
+
+msgctxt "WowStrings,ui.time.sunset"
+msgid "Sunset"
+msgstr "الغروب"
+
+msgctxt "WowStrings,ui.time.night"
+msgid "Night"
+msgstr "الليل"
+
+msgctxt "WowStrings,ui.time.rain"
+msgid "Rain"
+msgstr "مطر"
+
+msgctxt "WowStrings,ui.time.night_rain"
+msgid "Night rain"
+msgstr "ليل ماطر"
+
+msgctxt "WowStrings,ui.play.time"
+msgid "Time and weather"
+msgstr "الوقت والطقس"
+
+msgctxt "WowStrings,ui.play.squad"
+msgid "Team size"
+msgstr "حجم الفريق"
+
+msgctxt "WowStrings,ui.play.bots"
+msgid "The enemy's skill"
+msgstr "مستوى العدو"
+
+msgctxt "WowStrings,ui.play.start"
+msgid "Start the match"
+msgstr "ابدأ المباراة"
+
+msgctxt "WowStrings,ui.squad.vs"
+msgid "{n} v {n}"
+msgstr "{n} ضد {n}"
+
+msgctxt "WowStrings,ui.squad.n"
+msgid "{n} v {n}"
+msgstr "{n} ضد {n}"
+
+msgctxt "WowStrings,ui.bots.easy"
+msgid "Easy"
+msgstr "سهل"
+
+msgctxt "WowStrings,ui.bots.normal"
+msgid "Normal"
+msgstr "متوسط"
+
+msgctxt "WowStrings,ui.bots.hard"
+msgid "Hard"
+msgstr "صعب"
+
+msgctxt "WowStrings,ui.gun.assault_rifle"
+msgid "Assault rifles"
+msgstr "بنادق هجومية"
+
+msgctxt "WowStrings,ui.gun.smg"
+msgid "Submachine guns"
+msgstr "رشاشات قصيرة"
+
+msgctxt "WowStrings,ui.gun.lmg"
+msgid "Machine guns"
+msgstr "رشاشات ثقيلة"
+
+msgctxt "WowStrings,ui.gun.dmr"
+msgid "Marksman rifles"
+msgstr "بنادق رماة"
+
+msgctxt "WowStrings,ui.gun.sniper"
+msgid "Sniper rifles"
+msgstr "بنادق قنص"
+
+msgctxt "WowStrings,ui.gun.shotgun"
+msgid "Shotguns"
+msgstr "بنادق خرطوش"
+
+msgctxt "WowStrings,ui.gun.pistol"
+msgid "Pistols"
+msgstr "مسدسات"
+
+msgctxt "WowStrings,ui.gun.take"
+msgid "Take it into the match"
+msgstr "خذه إلى المباراة"
+
+msgctxt "WowStrings,ui.gun.carried"
+msgid "This is your weapon"
+msgstr "هذا سلاحك"
+
+msgctxt "WowStrings,ui.gun.sidearm"
+msgid "Found in the field"
+msgstr "تجده في الميدان"
+
+msgctxt "WowStrings,ui.fire.auto"
+msgid "Automatic"
+msgstr "آلي"
+
+msgctxt "WowStrings,ui.fire.single"
+msgid "Single shots"
+msgstr "طلقة بطلقة"
+
+msgctxt "WowStrings,ui.stat.steady"
+msgid "Steadiness"
+msgstr "الثبات"
+
+msgctxt "WowStrings,ui.stat.reload"
+msgid "Reload"
+msgstr "التلقيم"
+
+msgctxt "WowStrings,ui.stat.weight"
+msgid "Weight"
+msgstr "الوزن"
+
+msgctxt "WowStrings,ui.stat.rpm"
+msgid "{n} a minute"
+msgstr "{n} في الدقيقة"
+
+msgctxt "WowStrings,ui.stat.m"
+msgid "{n} m"
+msgstr "{n} م"
+
+msgctxt "WowStrings,ui.stat.s"
+msgid "{n} s"
+msgstr "{n} ث"
+
+msgctxt "WowStrings,ui.stat.kg"
+msgid "{n} kg"
+msgstr "{n} كجم"
+
+msgctxt "WowStrings,ui.stat.pellets"
+msgid "{n} × {p}"
+msgstr "{n} × {p}"
+
+msgctxt "WowStrings,ui.soldier.name"
+msgid "Your name"
+msgstr "اسمك"
+
+msgctxt "WowStrings,ui.soldier.name_hint"
+msgid "Write the name others see"
+msgstr "اكتب الاسم الذي يراه الآخرون"
+
+msgctxt "WowStrings,ui.soldier.face"
+msgid "Face"
+msgstr "الوجه"
+
+msgctxt "WowStrings,ui.soldier.cloth"
+msgid "Clothing"
+msgstr "الملابس"
+
+msgctxt "WowStrings,ui.soldier.kit"
+msgid "What he carries"
+msgstr "ما يحمله"
+
+msgctxt "WowStrings,ui.soldier.arms"
+msgid "Change the weapon"
+msgstr "غيّر السلاح"
+
+msgctxt "WowStrings,ui.credits.lead"
+msgid "This game stands on the work of these people. Thank you."
+msgstr "هذه اللعبة تقوم على عمل هؤلاء. شكرًا لهم."
+
+msgctxt "WowStrings,ui.credits.engine"
+msgid "Engine"
+msgstr "المحرك"
+
+msgctxt "WowStrings,ui.credits.weapons"
+msgid "Weapons and first-person arms"
+msgstr "الأسلحة وأذرع المنظور الأول"
+
+msgctxt "WowStrings,ui.credits.soldier"
+msgid "The soldier and his gear"
+msgstr "الجندي وعتاده"
+
+msgctxt "WowStrings,ui.credits.vehicles"
+msgid "Vehicles"
+msgstr "المركبات"
+
+msgctxt "WowStrings,ui.credits.people"
+msgid "People and their motion"
+msgstr "الشخصيات وحركاتها"
+
+msgctxt "WowStrings,ui.credits.world"
+msgid "The world and its textures"
+msgstr "العالم وخاماته"
+
+msgctxt "WowStrings,ui.credits.nature"
+msgid "Plants and nature"
+msgstr "النباتات والطبيعة"
+
+msgctxt "WowStrings,ui.credits.maps"
+msgid "Map data"
+msgstr "بيانات الخرائط"
+
+msgctxt "WowStrings,ui.credits.sound"
+msgid "Sound and music"
+msgstr "الصوت والموسيقى"
+
+msgctxt "WowStrings,ui.credits.fonts"
+msgid "Typefaces"
+msgstr "الخطوط"
+
+msgctxt "WowStrings,ui.credits.other"
+msgid "Also"
+msgstr "وأيضًا"
+
+msgctxt "WowStrings,ui.set.graphics"
+msgid "Graphics"
+msgstr "الرسوميات"
+
+msgctxt "WowStrings,ui.set.game"
+msgid "The game"
+msgstr "اللعبة"
+
+msgctxt "WowStrings,ui.set.reset"
+msgid "Back to the defaults"
+msgstr "إعادة الإعدادات الأصلية"
+
+msgctxt "WowStrings,ui.set.reset_keys"
+msgid "Default keys and controls"
+msgstr "إعادة المفاتيح الأصلية"
+
+msgctxt "WowStrings,ui.set.reset_body"
+msgid "What you changed here is lost."
+msgstr "سيضيع ما غيّرته هنا."
+
+msgctxt "WowStrings,ui.set.reset_yes"
+msgid "Restore"
+msgstr "إعادة"
+
+msgctxt "WowStrings,ui.set.preset"
+msgid "Quality"
+msgstr "الجودة"
+
+msgctxt "WowStrings,ui.set.preset.hint"
+msgid "Sets everything below at once. Lower it if the game does not run smoothly."
+msgstr "يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة."
+
+msgctxt "WowStrings,ui.set.screen"
+msgid "The screen"
+msgstr "الشاشة"
+
+msgctxt "WowStrings,ui.set.window"
+msgid "Window"
+msgstr "النافذة"
+
+msgctxt "WowStrings,ui.set.window.hint"
+msgid "Borderless changes to other programs fastest; full screen is the smoothest."
+msgstr "النافذة بلا إطار أسرع في التنقل بين البرامج، وملء الشاشة أكثر سلاسة."
+
+msgctxt "WowStrings,ui.window.full"
+msgid "Full screen"
+msgstr "ملء الشاشة"
+
+msgctxt "WowStrings,ui.window.borderless"
+msgid "Borderless"
+msgstr "بلا إطار"
+
+msgctxt "WowStrings,ui.window.window"
+msgid "In a window"
+msgstr "داخل نافذة"
+
+msgctxt "WowStrings,ui.set.resolution"
+msgid "Resolution"
+msgstr "الدقة"
+
+msgctxt "WowStrings,ui.set.resolution.hint"
+msgid "How many points the picture is made of. More is sharper and heavier."
+msgstr "عدد نقاط الصورة. كلما زاد كانت أوضح وأثقل."
+
+msgctxt "WowStrings,ui.set.render_scale.hint"
+msgid "The world is drawn at this share of the resolution and sharpened up to it. The menus stay sharp."
+msgstr "يُرسم العالم بهذه النسبة من الدقة ثم تُكبّر الصورة بعناية. القوائم تبقى واضحة."
+
+msgctxt "WowStrings,ui.set.fps.hint"
+msgid "The most frames in a second. A limit keeps the machine cool and quiet."
+msgstr "أقصى عدد من الإطارات في الثانية. الحد يبقي الجهاز باردًا وهادئًا."
+
+msgctxt "WowStrings,ui.set.vsync"
+msgid "Vertical sync"
+msgstr "المزامنة العمودية"
+
+msgctxt "WowStrings,ui.set.vsync.hint"
+msgid "Stops the picture from tearing. Adds a small delay to your hand."
+msgstr "يمنع تقطع الصورة أفقيًا، ويضيف تأخيرًا بسيطًا إلى حركة يدك."
+
+msgctxt "WowStrings,ui.set.hdr"
+msgid "High dynamic range (HDR)"
+msgstr "المدى الديناميكي العالي (HDR)"
+
+msgctxt "WowStrings,ui.set.hdr.hint"
+msgid "For screens that can show it: brighter lights and deeper darks."
+msgstr "للشاشات التي تدعمه: أضواء أسطع وظلال أعمق."
+
+msgctxt "WowStrings,ui.set.brightness"
+msgid "Brightness"
+msgstr "السطوع"
+
+msgctxt "WowStrings,ui.set.brightness.hint"
+msgid "Set it so that the first star can only just be seen."
+msgstr "اضبطه حتى تكاد النجمة الأولى تُرى."
+
+msgctxt "WowStrings,settings.fov.hint"
+msgid "How wide you see. Wider shows more at the sides, and makes far things smaller."
+msgstr "اتساع ما تراه. الأوسع يكشف الجانبين أكثر ويصغّر البعيد."
+
+msgctxt "WowStrings,ui.set.blur"
+msgid "Motion blur"
+msgstr "ضبابية الحركة"
+
+msgctxt "WowStrings,ui.set.blur.hint"
+msgid "Off, moving things stay sharp and easier to follow."
+msgstr "عند إيقافها تبقى الأشياء المتحركة واضحة وأسهل في التتبع."
+
+msgctxt "WowStrings,ui.set.detail"
+msgid "Detail"
+msgstr "التفاصيل"
+
+msgctxt "WowStrings,settings.shadows.hint"
+msgid "How sharp shadows are and how far they reach. Among the heaviest."
+msgstr "دقة الظلال ومدى وصولها. من أثقل الإعدادات."
+
+msgctxt "WowStrings,ui.set.light"
+msgid "Bounced light"
+msgstr "الإضاءة المنعكسة"
+
+msgctxt "WowStrings,ui.set.light.hint"
+msgid "Light that bounces off walls into shade and houses. The heaviest of all."
+msgstr "الضوء المرتد عن الجدران إلى الظل والبيوت. أثقل الإعدادات كلها."
+
+msgctxt "WowStrings,ui.set.reflections"
+msgid "Reflections"
+msgstr "الانعكاسات"
+
+msgctxt "WowStrings,ui.set.reflections.hint"
+msgid "What wet ground, glass and metal mirror."
+msgstr "ما تعكسه الأرض المبتلة والزجاج والمعدن."
+
+msgctxt "WowStrings,ui.set.textures"
+msgid "Textures"
+msgstr "الخامات"
+
+msgctxt "WowStrings,ui.set.textures.hint"
+msgid "The sharpness of surfaces. Lower it if the graphics card has little memory."
+msgstr "وضوح الأسطح. اخفضه إذا كانت ذاكرة بطاقة الرسوميات قليلة."
+
+msgctxt "WowStrings,ui.set.far"
+msgid "View distance"
+msgstr "مدى الرؤية"
+
+msgctxt "WowStrings,ui.set.far.hint"
+msgid "How far small things are still drawn."
+msgstr "المسافة التي تبقى فيها الأشياء الصغيرة مرسومة."
+
+msgctxt "WowStrings,ui.set.foliage"
+msgid "Plants"
+msgstr "النباتات"
+
+msgctxt "WowStrings,ui.set.foliage.hint"
+msgid "How much grass and how many shrubs there are."
+msgstr "كثافة العشب والشجيرات."
+
+msgctxt "WowStrings,ui.set.effects"
+msgid "Effects"
+msgstr "المؤثرات"
+
+msgctxt "WowStrings,ui.set.effects.hint"
+msgid "Smoke, dust, sparks and blood."
+msgstr "الدخان والغبار والشرر والدم."
+
+msgctxt "WowStrings,ui.set.post"
+msgid "Finishing"
+msgstr "اللمسات الأخيرة"
+
+msgctxt "WowStrings,ui.set.post.hint"
+msgid "Glow, blur of what is near or far, and shading in the corners."
+msgstr "التوهج وضبابية القريب والبعيد وتظليل الزوايا."
+
+msgctxt "WowStrings,ui.set.edges"
+msgid "Smooth edges"
+msgstr "تنعيم الحواف"
+
+msgctxt "WowStrings,ui.set.edges.hint"
+msgid "How clean thin lines and far edges look."
+msgstr "نقاء الخطوط الرفيعة والحواف البعيدة."
+
+msgctxt "WowStrings,ui.set.show_fps"
+msgid "Show the frame rate"
+msgstr "إظهار عدد الإطارات"
+
+msgctxt "WowStrings,ui.set.show_fps.hint"
+msgid "A small number at the corner of the screen."
+msgstr "رقم صغير في زاوية الشاشة."
+
+msgctxt "WowStrings,ui.set.master"
+msgid "Everything"
+msgstr "الصوت العام"
+
+msgctxt "WowStrings,ui.set.master.hint"
+msgid "The volume of the whole game."
+msgstr "مستوى صوت اللعبة كلها."
+
+msgctxt "WowStrings,settings.sfx_volume.hint"
+msgid "Shots, steps, bursts and the buttons."
+msgstr "الطلقات والخطوات والانفجارات والأزرار."
+
+msgctxt "WowStrings,settings.ambience_volume.hint"
+msgid "The wind, the city and the desert."
+msgstr "الريح والمدينة والصحراء."
+
+msgctxt "WowStrings,ui.set.music"
+msgid "Music"
+msgstr "الموسيقى"
+
+msgctxt "WowStrings,ui.set.music.hint"
+msgid "The music of the menus."
+msgstr "موسيقى القوائم."
+
+msgctxt "WowStrings,ui.set.voice"
+msgid "Voices"
+msgstr "الأصوات البشرية"
+
+msgctxt "WowStrings,ui.set.voice.hint"
+msgid "What people say to you."
+msgstr "كلام الشخصيات معك."
+
+msgctxt "WowStrings,ui.set.look"
+msgid "Looking round"
+msgstr "النظر"
+
+msgctxt "WowStrings,settings.mouse_sensitivity.hint"
+msgid "How fast you turn with the mouse."
+msgstr "سرعة التفاتك بالفأرة."
+
+msgctxt "WowStrings,ui.set.aim_sensitivity"
+msgid "While aiming"
+msgstr "أثناء التصويب"
+
+msgctxt "WowStrings,ui.set.aim_sensitivity.hint"
+msgid "At 1 your hand covers the same part of the screen as from the hip."
+msgstr "عند ١ تغطي يدك المساحة نفسها من الشاشة كما في الوضع العادي."
+
+msgctxt "WowStrings,ui.set.scope_sensitivity"
+msgid "Through a scope"
+msgstr "من خلال المنظار"
+
+msgctxt "WowStrings,ui.set.scope_sensitivity.hint"
+msgid "The same for weapons with a scope."
+msgstr "مثل السابق للأسلحة ذات المنظار."
+
+msgctxt "WowStrings,ui.set.stick_sensitivity"
+msgid "Right stick"
+msgstr "العصا اليمنى"
+
+msgctxt "WowStrings,ui.set.stick_sensitivity.hint"
+msgid "How fast you turn with the gamepad's stick at its end."
+msgstr "سرعة التفاتك بعصا يد التحكم في أقصاها."
+
+msgctxt "WowStrings,settings.invert_y.hint"
+msgid "Pushing up looks down."
+msgstr "الدفع إلى أعلى ينظر إلى أسفل."
+
+msgctxt "WowStrings,ui.set.hold"
+msgid "Press once or hold"
+msgstr "ضغطة واحدة أم استمرار"
+
+msgctxt "WowStrings,ui.set.toggle_aim"
+msgid "Aim with one press"
+msgstr "التصويب بضغطة"
+
+msgctxt "WowStrings,ui.set.toggle_aim.hint"
+msgid "On: press to aim, press again to stop. Off: hold it."
+msgstr "مفعّل: اضغط لتصوّب واضغط ثانية لتتوقف. متوقف: استمر في الضغط."
+
+msgctxt "WowStrings,ui.set.toggle_crouch"
+msgid "Crouch and lie down with one press"
+msgstr "القرفصة والانبطاح بضغطة"
+
+msgctxt "WowStrings,ui.set.toggle_crouch.hint"
+msgid "On: press to go down, press again to rise. Off: hold it."
+msgstr "مفعّل: اضغط لتنزل واضغط ثانية لتقوم. متوقف: استمر في الضغط."
+
+msgctxt "WowStrings,ui.set.toggle_lean"
+msgid "Lean with one press"
+msgstr "الميل بضغطة"
+
+msgctxt "WowStrings,ui.set.toggle_lean.hint"
+msgid "On: press to lean, press again to stand straight. Off: hold it."
+msgstr "مفعّل: اضغط لتميل واضغط ثانية لتعتدل. متوقف: استمر في الضغط."
+
+msgctxt "WowStrings,ui.set.toggle_sprint"
+msgid "Run with one press"
+msgstr "الجري بضغطة"
+
+msgctxt "WowStrings,ui.set.toggle_sprint.hint"
+msgid "On: press to run until you stop. Off: hold it."
+msgstr "مفعّل: اضغط لتجري حتى تتوقف. متوقف: استمر في الضغط."
+
+msgctxt "WowStrings,ui.keys.move"
+msgid "Moving"
+msgstr "الحركة"
+
+msgctxt "WowStrings,ui.keys.fight"
+msgid "Fighting"
+msgstr "القتال"
+
+msgctxt "WowStrings,ui.keys.body"
+msgid "Using and healing"
+msgstr "الاستخدام والعلاج"
+
+msgctxt "WowStrings,ui.keys.windows"
+msgid "Windows"
+msgstr "النوافذ"
+
+msgctxt "WowStrings,ui.keys.hint"
+msgid "Press it, then the new key. A key that another action had is taken from it."
+msgstr "اضغط عليه ثم اضغط المفتاح الجديد. وإذا كان المفتاح لأمر آخر أُخذ منه."
+
+msgctxt "WowStrings,ui.keys.press"
+msgid "Press a key"
+msgstr "اضغط مفتاحًا"
+
+msgctxt "WowStrings,ui.keys.taken"
+msgid "{key} was on: {act}. That has no key now."
+msgstr "كان {key} لأمر: {act}. وهو الآن بلا مفتاح."
+
+msgctxt "WowStrings,ui.act.forward"
+msgid "Forward"
+msgstr "إلى الأمام"
+
+msgctxt "WowStrings,ui.act.back"
+msgid "Back"
+msgstr "إلى الخلف"
+
+msgctxt "WowStrings,ui.act.left"
+msgid "Left"
+msgstr "إلى اليسار"
+
+msgctxt "WowStrings,ui.act.right"
+msgid "Right"
+msgstr "إلى اليمين"
+
+msgctxt "WowStrings,ui.act.sprint"
+msgid "Run"
+msgstr "الجري"
+
+msgctxt "WowStrings,ui.act.walk"
+msgid "Walk quietly"
+msgstr "المشي بهدوء"
+
+msgctxt "WowStrings,ui.act.jump"
+msgid "Jump"
+msgstr "القفز"
+
+msgctxt "WowStrings,ui.act.crouch"
+msgid "Crouch"
+msgstr "القرفصة"
+
+msgctxt "WowStrings,ui.act.prone"
+msgid "Lie down"
+msgstr "الانبطاح"
+
+msgctxt "WowStrings,ui.act.lean_left"
+msgid "Lean left"
+msgstr "الميل يسارًا"
+
+msgctxt "WowStrings,ui.act.lean_right"
+msgid "Lean right"
+msgstr "الميل يمينًا"
+
+msgctxt "WowStrings,ui.act.fire"
+msgid "Fire"
+msgstr "إطلاق النار"
+
+msgctxt "WowStrings,ui.act.aim"
+msgid "Aim"
+msgstr "التصويب"
+
+msgctxt "WowStrings,ui.act.reload"
+msgid "Reload"
+msgstr "التلقيم"
+
+msgctxt "WowStrings,ui.act.primary"
+msgid "Long gun"
+msgstr "السلاح الأساسي"
+
+msgctxt "WowStrings,ui.act.pistol"
+msgid "Pistol"
+msgstr "المسدس"
+
+msgctxt "WowStrings,ui.act.next_gun"
+msgid "Next weapon"
+msgstr "السلاح التالي"
+
+msgctxt "WowStrings,ui.act.grenade"
+msgid "Grenade"
+msgstr "القنبلة"
+
+msgctxt "WowStrings,ui.act.kind"
+msgid "Change the grenade"
+msgstr "تبديل نوع القنبلة"
+
+msgctxt "WowStrings,ui.act.melee"
+msgid "Strike"
+msgstr "الضرب باليد"
+
+msgctxt "WowStrings,ui.act.use"
+msgid "Use"
+msgstr "الاستخدام"
+
+msgctxt "WowStrings,ui.act.heal"
+msgid "Bandage"
+msgstr "الضماد"
+
+msgctxt "WowStrings,ui.act.boost"
+msgid "Pills"
+msgstr "الحبوب المنشطة"
+
+msgctxt "WowStrings,ui.act.eat"
+msgid "Eat"
+msgstr "الأكل"
+
+msgctxt "WowStrings,ui.act.drink"
+msgid "Drink"
+msgstr "الشرب"
+
+msgctxt "WowStrings,ui.act.nvg"
+msgid "Night vision"
+msgstr "الرؤية الليلية"
+
+msgctxt "WowStrings,ui.act.board"
+msgid "Score table"
+msgstr "جدول النتائج"
+
+msgctxt "WowStrings,ui.act.sheet"
+msgid "Character sheet"
+msgstr "ورقة الشخصية"
+
+msgctxt "WowStrings,ui.act.map"
+msgid "City map"
+msgstr "خريطة المدينة"
+
+msgctxt "WowStrings,ui.act.second"
+msgid "Second long gun"
+msgstr "السلاح الطويل الثاني"
+
+msgctxt "WowStrings,ui.act.holster"
+msgid "Put the weapon away"
+msgstr "إبعاد السلاح"
+
+msgctxt "WowStrings,ui.act.fire_mode"
+msgid "Fire mode"
+msgstr "وضع الإطلاق"
+
+msgctxt "WowStrings,ui.act.look_over"
+msgid "Look the weapon over"
+msgstr "تفقّد السلاح"
+
+msgctxt "WowStrings,ui.act.pick_gun"
+msgid "Pick another long gun"
+msgstr "اختيار سلاح آخر"
+
+msgctxt "WowStrings,ui.act.behind"
+msgid "View from behind"
+msgstr "المنظور من الخلف"
+
+msgctxt "WowStrings,ui.set.language.hint"
+msgid "The game's language. Takes effect at once."
+msgstr "لغة اللعبة. تتغير في الحال."
+
+msgctxt "WowStrings,ui.set.crosshair"
+msgid "Crosshair"
+msgstr "علامة التصويب"
+
+msgctxt "WowStrings,ui.set.cross_shape"
+msgid "Shape"
+msgstr "الشكل"
+
+msgctxt "WowStrings,ui.set.cross_shape.hint"
+msgid "It opens as your shots spread, and goes when you aim down the sights."
+msgstr "تتسع كلما تشتتت طلقاتك، وتختفي عندما تصوّب من المهداف."
+
+msgctxt "WowStrings,ui.set.cross_colour"
+msgid "Colour"
+msgstr "اللون"
+
+msgctxt "WowStrings,ui.set.cross_colour.hint"
+msgid "Choose one that stands out from sand and sky."
+msgstr "اختر لونًا يبرز على الرمل والسماء."
+
+msgctxt "WowStrings,ui.set.cross_size"
+msgid "Size"
+msgstr "الحجم"
+
+msgctxt "WowStrings,ui.set.cross_size.hint"
+msgid "The size of its lines. The opening is the weapon's own."
+msgstr "حجم خطوطها. أما اتساعها فمن السلاح نفسه."
+
+msgctxt "WowStrings,ui.cross.cross"
+msgid "Cross"
+msgstr "صليب مفتوح"
+
+msgctxt "WowStrings,ui.cross.cross_dot"
+msgid "Cross and dot"
+msgstr "خطوط ونقطة"
+
+msgctxt "WowStrings,ui.cross.circle"
+msgid "Circle"
+msgstr "دائرة"
+
+msgctxt "WowStrings,ui.cross.dot"
+msgid "Dot"
+msgstr "نقطة"
+
+msgctxt "WowStrings,ui.cross.corners"
+msgid "Corners"
+msgstr "زوايا"
+
+msgctxt "WowStrings,ui.set.hit_marker"
+msgid "Hit marks"
+msgstr "علامة الإصابة"
+
+msgctxt "WowStrings,ui.set.hit_marker.hint"
+msgid "A small mark when your shot lands: white on the body, yellow on armour, larger for the head, red for a kill."
+msgstr "علامة صغيرة عند إصابة العدو: بيضاء للجسم، وصفراء للدرع، وأكبر للرأس، وحمراء عند إسقاطه."
+
+msgctxt "WowStrings,ui.set.sight"
+msgid "On the screen"
+msgstr "على الشاشة"
+
+msgctxt "WowStrings,ui.set.hud_scale"
+msgid "Size of what is on the screen"
+msgstr "حجم عناصر الشاشة"
+
+msgctxt "WowStrings,ui.set.hud_scale.hint"
+msgid "The size of the map, the health and the ammunition during a match."
+msgstr "حجم الخريطة والصحة والذخيرة أثناء المباراة."
+
+msgctxt "WowStrings,ui.set.map_turns"
+msgid "The small map turns with you"
+msgstr "الخريطة الصغيرة تدور معك"
+
+msgctxt "WowStrings,ui.set.map_turns.hint"
+msgid "Off: north is always up."
+msgstr "متوقف: الشمال دائمًا إلى أعلى."
+
+msgctxt "WowStrings,ui.set.subtitles"
+msgid "Subtitles"
+msgstr "الترجمة المكتوبة"
+
+msgctxt "WowStrings,ui.set.subtitles.hint"
+msgid "What is said to you is also written."
+msgstr "ما يُقال لك يُكتب أيضًا."
+
+msgctxt "WowStrings,ui.set.colour_sight"
+msgid "Colour vision"
+msgstr "رؤية الألوان"
+
+msgctxt "WowStrings,ui.set.colour_sight.hint"
+msgid "Colours moved apart for eyes that confuse some of them. Friend and foe change with it."
+msgstr "تُباعَد الألوان لمن يصعب عليه تمييز بعضها، وتتغير معها ألوان الصديق والعدو."
+
+msgctxt "WowStrings,ui.set.colour_strength"
+msgid "Its strength"
+msgstr "شدة التصحيح"
+
+msgctxt "WowStrings,ui.set.colour_strength.hint"
+msgid "How far the colours are moved."
+msgstr "مقدار تغيير الألوان."
+
+msgctxt "WowStrings,ui.sight.normal"
+msgid "Ordinary"
+msgstr "عادية"
+
+msgctxt "WowStrings,ui.sight.deuter"
+msgid "Green weak"
+msgstr "ضعف الأخضر"
+
+msgctxt "WowStrings,ui.sight.protan"
+msgid "Red weak"
+msgstr "ضعف الأحمر"
+
+msgctxt "WowStrings,ui.sight.tritan"
+msgid "Blue weak"
+msgstr "ضعف الأزرق"
+
+msgctxt "WowStrings,ui.set.feel"
+msgid "Feel"
+msgstr "الإحساس"
+
+msgctxt "WowStrings,ui.set.blood"
+msgid "Blood"
+msgstr "الدم"
+
+msgctxt "WowStrings,ui.set.blood.hint"
+msgid "Off: no blood on bodies, walls or the screen. Hits stay as clear."
+msgstr "متوقف: لا دم على الأجسام ولا الجدران ولا الشاشة، وتبقى الإصابة واضحة."
+
+msgctxt "WowStrings,ui.set.shake"
+msgid "Camera shake"
+msgstr "اهتزاز الشاشة"
+
+msgctxt "WowStrings,ui.set.shake.hint"
+msgid "How much blasts and shots shake the view."
+msgstr "مقدار اهتزاز الصورة مع الانفجار والطلقات."
+
+msgctxt "WowStrings,ui.team.you"
+msgid "You"
+msgstr "أنت"
+
+msgctxt "WowStrings,ui.screen.keep"
+msgid "Keep this screen?"
+msgstr "هل تحتفظ بهذه الشاشة؟"
+
+msgctxt "WowStrings,ui.screen.body"
+msgid "It goes back by itself in"
+msgstr "تعود كما كانت وحدها بعد"
+
+msgctxt "WowStrings,ui.screen.yes"
+msgid "Keep it"
+msgstr "احتفظ بها"
+
+msgctxt "WowStrings,ui.screen.no"
+msgid "Go back"
+msgstr "أعد السابقة"
+
+msgctxt "WowStrings,ui.hud.out"
+msgid "Get inside the circle"
+msgstr "ادخل إلى الدائرة"
+
+msgctxt "WowStrings,ui.hud.mag"
+msgid "Magazine"
+msgstr "المخزن"
+
+msgctxt "WowStrings,ui.hud.empty"
+msgid "Out of ammunition"
+msgstr "نفدت الذخيرة"
+
+msgctxt "WowStrings,ui.hud.reload"
+msgid "Reload"
+msgstr "أعد التلقيم"
+
+msgctxt "WowStrings,ui.hud.low"
+msgid "Low ammunition"
+msgstr "الذخيرة قليلة"
+
+msgctxt "WowStrings,ui.hud.next_in"
+msgid "Back in {n}"
+msgstr "تعود بعد {n}"
+
+msgctxt "WowStrings,ui.hud.spectate"
+msgid "You are down"
+msgstr "لقد سقطت"
+
+msgctxt "WowStrings,ui.hud.killed_by"
+msgid "{name} got you"
+msgstr "أسقطك {name}"
+
+msgctxt "WowStrings,ui.hud.killed_by_with"
+msgid "{name} got you with {gun}"
+msgstr "أسقطك {name} بـ {gun}"
+
+msgctxt "WowStrings,ui.hud.you_got"
+msgid "You got {name}"
+msgstr "أسقطت {name}"
+
+msgctxt "WowStrings,ui.hud.alive"
+msgid "{n} left"
+msgstr "بقي {n}"
+
+msgctxt "WowStrings,ui.hud.near_grenade"
+msgid "Grenade!"
+msgstr "قنبلة!"
+
+msgctxt "WowStrings,ui.hud.first_to"
+msgid "First to {n}"
+msgstr "الفوز عند {n}"
+
+msgctxt "WowStrings,ui.hud.moves_in"
+msgid "Moves in"
+msgstr "تنتقل بعد"
+
+msgctxt "WowStrings,ui.hud.zone_free"
+msgid "The zone is empty"
+msgstr "المنطقة خالية"
+
+msgctxt "WowStrings,ui.hud.zone_ours"
+msgid "The zone is ours"
+msgstr "المنطقة معنا"
+
+msgctxt "WowStrings,ui.hud.zone_theirs"
+msgid "The zone is theirs"
+msgstr "المنطقة مع العدو"
+
+msgctxt "WowStrings,ui.hud.zone_fight"
+msgid "The zone is contested"
+msgstr "المنطقة عليها اشتباك"
+
+msgctxt "WowStrings,ui.board.title"
+msgid "Score table"
+msgstr "جدول النتائج"
+
+msgctxt "WowStrings,ui.board.place"
+msgid "#"
+msgstr "#"
+
+msgctxt "WowStrings,ui.board.name"
+msgid "Name"
+msgstr "الاسم"
+
+msgctxt "WowStrings,ui.board.kills"
+msgid "Down"
+msgstr "أسقط"
+
+msgctxt "WowStrings,ui.board.deaths"
+msgid "Fell"
+msgstr "سقط"
+
+msgctxt "WowStrings,ui.board.score"
+msgid "Score"
+msgstr "النقاط"
+
+msgctxt "WowStrings,ui.board.ping"
+msgid "Ping"
+msgstr "التأخير"
+
+msgctxt "WowStrings,ui.end.win"
+msgid "Victory"
+msgstr "نصر"
+
+msgctxt "WowStrings,ui.end.loss"
+msgid "Defeat"
+msgstr "هزيمة"
+
+msgctxt "WowStrings,ui.end.draw"
+msgid "Draw"
+msgstr "تعادل"
+
+msgctxt "WowStrings,ui.end.best"
+msgid "Best of the match"
+msgstr "أفضل لاعب في المباراة"
+
+msgctxt "WowStrings,ui.end.next"
+msgid "The next match starts in {n}"
+msgstr "المباراة التالية بعد {n}"
+
+msgctxt "WowStrings,ui.end.you"
+msgid "You came {n} of {of}"
+msgstr "مركزك {n} من {of}"
+
+msgctxt "WowStrings,call.last_foe"
+msgid "One enemy left"
+msgstr "بقي عدو واحد"
+
+msgctxt "WowStrings,ui.key.SpaceBar"
+msgid "Space"
+msgstr "مسافة"
+
+msgctxt "WowStrings,ui.key.LeftShift"
+msgid "Shift"
+msgstr "Shift"
+
+msgctxt "WowStrings,ui.key.LeftControl"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "WowStrings,ui.key.LeftAlt"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "WowStrings,ui.bot.0"
+msgid "Saqr"
+msgstr "صقر"
+
+msgctxt "WowStrings,ui.bot.1"
+msgid "Laith"
+msgstr "ليث"
+
+msgctxt "WowStrings,ui.bot.2"
+msgid "Fahd"
+msgstr "فهد"
+
+msgctxt "WowStrings,ui.bot.3"
+msgid "Nimr"
+msgstr "نمر"
+
+msgctxt "WowStrings,ui.bot.4"
+msgid "Theeb"
+msgstr "ذيب"
+
+msgctxt "WowStrings,ui.bot.5"
+msgid "Asif"
+msgstr "عاصف"
+
+msgctxt "WowStrings,ui.bot.6"
+msgid "Raad"
+msgstr "راعد"
+
+msgctxt "WowStrings,ui.bot.7"
+msgid "Saif"
+msgstr "سيف"
+
+msgctxt "WowStrings,ui.bot.8"
+msgid "Hamza"
+msgstr "حمزة"
+
+msgctxt "WowStrings,ui.bot.9"
+msgid "Tariq"
+msgstr "طارق"
+
+msgctxt "WowStrings,ui.bot.10"
+msgid "Basil"
+msgstr "باسل"
+
+msgctxt "WowStrings,ui.bot.11"
+msgid "Ghazi"
+msgstr "غازي"
+
+msgctxt "WowStrings,ui.bot.12"
+msgid "Jassar"
+msgstr "جسّار"
+
+msgctxt "WowStrings,ui.bot.13"
+msgid "Miqdam"
+msgstr "مقدام"
+
+msgctxt "WowStrings,ui.bot.14"
+msgid "Nawaf"
+msgstr "نواف"
+
+msgctxt "WowStrings,ui.bot.15"
+msgid "Barq"
+msgstr "برق"
+
+msgctxt "WowStrings,ui.hud.starts_in"
+msgid "The match starts in"
+msgstr "تبدأ المباراة بعد"
+
+msgctxt "WowStrings,ui.hud.goal_dom"
+msgid "Hold the flags"
+msgstr "احتفظ بالأعلام"
+
+msgctxt "WowStrings,ui.hud.goal_hp"
+msgid "Hold the zone"
+msgstr "احتفظ بالمنطقة"
+
+msgctxt "WowStrings,ui.hud.goal_tdm"
+msgid "Bring down the enemy"
+msgstr "أسقط الأعداء"
+
+msgctxt "WowStrings,ui.hud.goal_op"
+msgid "The last team standing wins"
+msgstr "آخر فريق باقٍ يفوز"
+
+msgctxt "WowStrings,ui.hud.zone_wait"
+msgid "The circle closes in"
+msgstr "تضيق الدائرة بعد"
+
+msgctxt "WowStrings,ui.hud.zone_closing"
+msgid "The circle is closing"
+msgstr "الدائرة تضيق"
+
+msgctxt "WowStrings,ui.hud.jump"
+msgid "Jump from the plane"
+msgstr "اقفز من الطائرة"
+
+msgctxt "WowStrings,ui.hud.chute"
+msgid "Open the parachute"
+msgstr "افتح المظلة"
+
+msgctxt "WowStrings,ui.hud.breath_hint"
+msgid "Stand still and hold to steady"
+msgstr "اثبت مكانك واضغط باستمرار للتثبيت"
+
+msgctxt "WowStrings,ui.hud.breath_hold"
+msgid "Holding your breath"
+msgstr "تحبس نفسك"
+
+msgctxt "WowStrings,ui.hud.breath_gasp"
+msgid "Out of breath"
+msgstr "انقطع نفسك"
+
+msgctxt "WowStrings,ui.hud.out_of_round"
+msgid "Your side fights on"
+msgstr "فريقك ما زال يقاتل"
+
+msgctxt "WowStrings,ui.board.ours"
+msgid "Your team"
+msgstr "فريقك"
+
+msgctxt "WowStrings,ui.board.theirs"
+msgid "The enemy"
+msgstr "العدو"
+
+msgctxt "WowStrings,ui.sheet.raise"
+msgid "Raise an attribute"
+msgstr "رفع سمة"
+
+msgctxt "WowStrings,ui.mode.war"
+msgid "The war"
+msgstr "الحرب"
+
+msgctxt "WowStrings,ui.mode.war_line"
+msgid "Two armies over the city, street by street: take the front's next place and push the enemy back to his start."
+msgstr "جيشان على المدينة شارعًا بعد شارع: خذ الموقع التالي على الجبهة وادفع العدو إلى بدايته."
+
+msgctxt "WowStrings,ui.mode.ffa"
+msgid "Every man for himself"
+msgstr "كل واحد لنفسه"
+
+msgctxt "WowStrings,ui.mode.ffa_line"
+msgid "No team and no friend: everyone you see is an enemy. The first to the limit wins."
+msgstr "لا فريق ولا صديق: كل من تراه عدو، والفوز لمن يصل إلى الحد أولًا."
+
+msgctxt "WowStrings,ui.mode.story_line"
+msgid "Missions with a squad and a voice on the radio: Riyadh, Cairo and Jeddah."
+msgstr "مهمات مع فصيلة وصوت على اللاسلكي: الرياض والقاهرة وجدة."
+
+msgctxt "WowStrings,ui.mode.life_line"
+msgid "Live in the city: work, eat, buy, hunt, and grow from eighteen into a warrior."
+msgstr "عِش في المدينة: اعمل وكُل واشترِ واصطد، واكبر من الثامنة عشرة حتى تصير محاربًا."
+
+msgctxt "WowStrings,ui.hud.goal_war"
+msgid "Take the front"
+msgstr "تقدّم على الجبهة"
+
+msgctxt "WowStrings,ui.hud.goal_ffa"
+msgid "Everyone is an enemy"
+msgstr "الجميع أعداء"
+
+msgctxt "WowStrings,ui.board.all"
+msgid "Everyone"
+msgstr "الجميع"
+
+msgctxt "WowStrings,ui.board.best"
+msgid "Leader"
+msgstr "المتصدر"
+
+msgctxt "WowStrings,ui.soldier.unnamed"
+msgid "Warrior"
+msgstr "المحارب"
+
+msgctxt "WowStrings,ui.play.where"
+msgid "Where"
+msgstr "المكان"
+
+msgctxt "WowStrings,ui.play.mission"
+msgid "The mission"
+msgstr "المهمة"
+
+msgctxt "WowStrings,ui.play.places"
+msgid "Choose the city"
+msgstr "اختر المدينة"
+
+msgctxt "WowStrings,ui.play.change"
+msgid "Change the city"
+msgstr "غيّر المدينة"
+
+msgctxt "WowStrings,ui.play.own_time"
+msgid "The mission has its own hour"
+msgstr "للمهمة وقتها الخاص"
+
+msgctxt "WowStrings,ui.map.riyadholaya"
+msgid "Riyadh: Al-Olaya"
+msgstr "الرياض: العليا"
+
+msgctxt "WowStrings,ui.map.riyadholaya_line"
+msgid "Glass towers and wide avenues"
+msgstr "أبراج زجاجية وشوارع عريضة"
+
+msgctxt "WowStrings,ui.map.jeddah"
+msgid "Jeddah: Al-Balad"
+msgstr "جدة: البلد"
+
+msgctxt "WowStrings,ui.map.jeddah_line"
+msgid "Coral-stone houses and carved wooden windows"
+msgstr "بيوت الحجر المنقبي والرواشين"
+
+msgctxt "WowStrings,ui.map.jeddahhamra"
+msgid "Jeddah: Al-Hamra"
+msgstr "جدة: الحمراء"
+
+msgctxt "WowStrings,ui.map.jeddahhamra_line"
+msgid "White villas and palms by the sea"
+msgstr "فلل بيضاء ونخيل بجوار البحر"
+
+msgctxt "WowStrings,ui.map.cairo"
+msgid "Cairo: Al-Muizz Street"
+msgstr "القاهرة: شارع المعز"
+
+msgctxt "WowStrings,ui.map.cairo_line"
+msgid "A thousand years of stone, minarets and markets"
+msgstr "ألف عام من الحجر والمآذن والأسواق"
+
+msgctxt "WowStrings,ui.map.cairodowntown"
+msgid "Cairo: Downtown"
+msgstr "القاهرة: وسط البلد"
+
+msgctxt "WowStrings,ui.map.cairodowntown_line"
+msgid "Old apartment blocks round wide squares"
+msgstr "عمارات قديمة حول ميادين واسعة"
+
+msgctxt "WowStrings,ui.map.damascus"
+msgid "Damascus: the old city"
+msgstr "دمشق: المدينة القديمة"
+
+msgctxt "WowStrings,ui.map.damascus_line"
+msgid "Covered markets, black and white stone"
+msgstr "أسواق مسقوفة وحجر أبلق"
+
+msgctxt "WowStrings,ui.map.dubai"
+msgid "Dubai: Al Fahidi"
+msgstr "دبي: الفهيدي"
+
+msgctxt "WowStrings,ui.map.dubai_line"
+msgid "Wind towers over narrow lanes"
+msgstr "براجيل فوق سكك ضيقة"
+
+msgctxt "WowStrings,ui.map.deira"
+msgid "Dubai: Deira"
+msgstr "دبي: ديرة"
+
+msgctxt "WowStrings,ui.map.deira_line"
+msgid "The gold market and the creek"
+msgstr "سوق الذهب والخور"
+
+msgctxt "WowStrings,ui.map.abudhabi"
+msgid "Abu Dhabi: Qasr Al Hosn"
+msgstr "أبوظبي: قصر الحصن"
+
+msgctxt "WowStrings,ui.map.abudhabi_line"
+msgid "The white fort among the towers"
+msgstr "الحصن الأبيض بين الأبراج"
+
+msgctxt "WowStrings,ui.map.amman"
+msgid "Amman: Downtown"
+msgstr "عمّان: وسط البلد"
+
+msgctxt "WowStrings,ui.map.amman_line"
+msgid "Stone houses climbing the hills"
+msgstr "بيوت حجرية تصعد الجبال"
+
+msgctxt "WowStrings,ui.map.baghdad"
+msgid "Baghdad: Al-Mutanabbi"
+msgstr "بغداد: المتنبي"
+
+msgctxt "WowStrings,ui.map.baghdad_line"
+msgid "The booksellers' street by the Tigris"
+msgstr "شارع الكتب عند دجلة"
+
+msgctxt "WowStrings,ui.map.beirut"
+msgid "Beirut: Downtown"
+msgstr "بيروت: وسط البلد"
+
+msgctxt "WowStrings,ui.map.beirut_line"
+msgid "Arcades, a clock tower and the sea behind"
+msgstr "قناطر وبرج الساعة والبحر خلفها"
+
+msgctxt "WowStrings,ui.map.tripoli"
+msgid "Tripoli: the old city"
+msgstr "طرابلس: المدينة القديمة"
+
+msgctxt "WowStrings,ui.map.tripoli_line"
+msgid "White lanes within the old walls"
+msgstr "أزقة بيضاء داخل الأسوار القديمة"
+
+msgctxt "WowStrings,ui.map.algiers"
+msgid "Algiers: the Casbah"
+msgstr "الجزائر: القصبة"
+
+msgctxt "WowStrings,ui.map.algiers_line"
+msgid "White steps and roofs above the bay"
+msgstr "أدراج وسطوح بيضاء فوق الخليج"
+
+msgctxt "WowStrings,ui.map.khartoum"
+msgid "Khartoum: the Arab Souq"
+msgstr "الخرطوم: السوق العربي"
+
+msgctxt "WowStrings,ui.map.khartoum_line"
+msgid "A wide market where two rivers meet"
+msgstr "سوق واسع حيث يلتقي النيلان"
+
+msgctxt "WowStrings,ui.map.town"
+msgid "The walled town"
+msgstr "البلدة المسوّرة"
+
+msgctxt "WowStrings,ui.map.town_line"
+msgid "High walls, one gate, and dunes all round"
+msgstr "أسوار عالية وبوابة واحدة وكثبان من كل جهة"

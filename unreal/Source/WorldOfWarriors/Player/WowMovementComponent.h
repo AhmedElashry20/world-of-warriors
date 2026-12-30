@@ -96,7 +96,7 @@ public:
 	// Seen from another machine: the posture eased towards the stance the server sends.
 	void StepProxy(int32 Stance, bool bSliding, float DeltaSeconds);
 	// The custom mode's sub-mode while traversing (1 to 3 are the drop's phases).
-	static constexpr uint8 TraverseMode = 4;
+	static constexpr uint8 TraverseMode = 5;       // (1 to 4 are the drop's: Wow::Drop::Phase and RunningOut)
 
 	// The ground and the wind for the move now (Wow::GoingFor: surface, slope, wind): the factor on
 	// the gait's speed and the effort (the server's vitals tire the body by it). Standing, in the

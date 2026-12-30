@@ -192,9 +192,18 @@ def dress(name, parent, folder, like, pictures=(), numbers=(), colours=()):
 
 
 def style_of(name):
-    import kit
-    with open(os.path.join(folder_of(name), "city.json"), encoding="utf-8") as f:
-        return kit.style_of(json.load(f))
+    # (The streets' tools have a module of that name too, Tools/streets/kit.py: each to its own.)
+    theirs = {k: sys.modules.pop(k) for k in list(sys.modules) if k.split(".")[0] == "kit"}
+    sys.path.insert(0, HERE)
+    try:
+        import kit
+        with open(os.path.join(folder_of(name), "city.json"), encoding="utf-8") as f:
+            return kit.style_of(json.load(f))
+    finally:
+        sys.path.remove(HERE)
+        for k in [k for k in sys.modules if k.split(".")[0] == "kit"]:
+            del sys.modules[k]
+        sys.modules.update(theirs)
 
 
 def place_finishes(name):

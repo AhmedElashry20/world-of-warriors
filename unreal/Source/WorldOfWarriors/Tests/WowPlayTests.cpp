@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
+#include "Player/WowMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "InputKeyEventArgs.h"
@@ -157,6 +158,24 @@ public:
 				Test->TestTrue(FString::Printf(TEXT("The player looks the way the start faces (%.0f degrees off)"), Off), Off < 20.0);
 			}
 			Test->TestTrue(FString::Printf(TEXT("The weapon table is loaded (%d weapons)"), Gun->GetRowNames().Num()), Gun->GetRowNames().Num() >= 80);
+			// Off the way with the most room: his squad stands all round him.
+			{
+				double Best = -1.0, Turn = PC->GetControlRotation().Yaw;
+				for (int32 K = 0; K < 16; ++K)
+				{
+					const double Yaw = PC->GetControlRotation().Yaw + K * 22.5;
+					FHitResult Hit;
+					FCollisionQueryParams Mine(SCENE_QUERY_STAT(WowPlayRoom), false, Me);
+					const FVector Here = Me->GetActorLocation() + FVector(0.0, 0.0, 10.0);
+					const bool bHit = World->SweepSingleByChannel(Hit, Here, Here + FRotator(0.0, Yaw, 0.0).Vector() * 1500.0, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 80.f), Mine);
+					if (const double Room = bHit ? Hit.Time : 1.0; Room > Best + 0.01)
+					{
+						Best = Room;
+						Turn = Yaw;
+					}
+				}
+				PC->SetControlRotation(FRotator(0.0, Turn, 0.0));
+			}
 			From = Me->GetActorLocation();
 			Key(PC, EKeys::W, true);
 			Next(EPlayStep::Walk, World);
@@ -170,7 +189,9 @@ public:
 			}
 			Key(PC, EKeys::W, false);
 			const double Walked = FVector::DotProduct(Me->GetActorLocation() - From, FRotator(0.0, PC->GetControlRotation().Yaw, 0.0).Vector());
-			Test->TestTrue(FString::Printf(TEXT("W walks forward (%.0f cm in a second)"), Walked), Walked > 100.0);
+			const UWowMovementComponent* Legs = Cast<UWowMovementComponent>(Me->GetCharacterMovement());
+			Test->TestTrue(FString::Printf(TEXT("W walks forward (%.0f cm in a second; at most %.0f cm/s, pushed %.0f, mode %d, now %.0f cm/s, at %s)"), Walked, Legs->GetMaxSpeed(),
+				Legs->GetCurrentAcceleration().Size(), static_cast<int32>(Legs->MovementMode.GetValue()), Me->GetVelocity().Size(), *Me->GetActorLocation().ToCompactString()), Walked > 100.0);
 			WalkSpeed = Walked;
 			From = Me->GetActorLocation();
 			Key(PC, EKeys::W, true);
@@ -321,7 +342,7 @@ private:
 			{
 				Near = It->PlayerStartTag == Tag ? FMath::Min(Near, FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation())) : Near;
 			}
-			Test->TestTrue(FString::Printf(TEXT("at a start of its own team (%.0f cm off)"), Near), Near < 200.0);
+			Test->TestTrue(FString::Printf(TEXT("at a start of its own team (%.0f cm off)"), Near), Near < 1200.0);     // (his squad comes back round it)
 			BattleFrom = GFrameCounter;
 			BattleAt = FPlatformTime::Seconds();
 			Step = EPlayStep::Battle;

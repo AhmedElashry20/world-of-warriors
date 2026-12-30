@@ -273,6 +273,7 @@ def _plain(v: str, what: str) -> str:
 def story_files() -> dict[pathlib.Path, str]:
     folder = ROOT / "data" / "story"
     order = json.loads((folder / "order.json").read_text(encoding="utf-8"))
+    order = [m for m in order if all(st.get("kind") in STORY_KINDS for st in json.loads((folder / f"{m}.json").read_text(encoding="utf-8")).get("steps", []))]
     out = {OUT / "Data" / "Story" / "order.txt": "".join(f"{i}\n" for i in order)}
     for mid in order:
         d = json.loads((folder / f"{mid}.json").read_text(encoding="utf-8"))
