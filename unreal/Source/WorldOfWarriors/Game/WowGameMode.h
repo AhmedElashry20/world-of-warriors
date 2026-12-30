@@ -89,6 +89,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void StartPlay() override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
+	// He looks down the street he stands in, not at the wall beside him.
+	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;

@@ -315,6 +315,53 @@ void AWowGameMode::RestartPlayer(AController* NewPlayer)
 	Super::RestartPlayer(NewPlayer);
 }
 
+void AWowGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)
+{
+	FRotator Looks = StartRotation;
+	if (const APawn* P = NewPlayer ? NewPlayer->GetPawn() : nullptr)
+	{
+		constexpr double Blocked = 900.0, Seen = 4000.0;
+		const FVector Eye = P->GetActorLocation() + FVector(0.0, 0.0, 70.0);
+		FCollisionQueryParams Not(SCENE_QUERY_STAT(WowFirstLook), false, P);
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+		{
+			Not.AddIgnoredActor(*It);
+		}
+		const auto Open = [&](double Yaw) {
+			// (A narrow look between two things is no street: the nearest of three counts.)
+			double Far = Seen;
+			for (const double Off : {-7.0, 0.0, 7.0})
+			{
+				FHitResult Hit;
+				if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + FRotator(0.0, Yaw + Off, 0.0).Vector() * Seen, ECC_Visibility, Not))
+				{
+					Far = FMath::Min<double>(Far, Hit.Distance);
+				}
+			}
+			return Far;
+		};
+		if (Open(StartRotation.Yaw) < Blocked)
+		{
+			double Best = 0.0;
+			for (double Turn = -180.0; Turn < 180.0; Turn += 15.0)
+			{
+				// The open way nearest to where he was to look: behind him is worth half.
+				const double Worth = Open(StartRotation.Yaw + Turn) * (0.75 + 0.25 * FMath::Cos(FMath::DegreesToRadians(Turn)));
+				if (Worth > Best)
+				{
+					Best = Worth;
+					Looks = FRotator(0.0, FRotator::NormalizeAxis(StartRotation.Yaw + Turn), 0.0);
+				}
+			}
+		}
+	}
+	Super::FinishRestartPlayer(NewPlayer, Looks);
+	if (APawn* P = NewPlayer ? NewPlayer->GetPawn() : nullptr; P && !Looks.Equals(StartRotation, 1.0))
+	{
+		P->SetActorRotation(FRotator(0.0, Looks.Yaw, 0.0));
+	}
+}
+
 void AWowGameMode::BringBack(float DeltaSeconds)
 {
 	if (!Match || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing)

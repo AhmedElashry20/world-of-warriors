@@ -95,6 +95,10 @@ def dress(texture: unreal.Texture2D, folder: str):
 
 
 def pictures() -> dict[str, unreal.Texture2D]:
+    # (The set is written whole: with one of them not drawn, the game would lose all it had of that.)
+    missing = [folder for folder in ("Icons", "Guns", "Shapes", "Maps") if not any((MADE / folder).glob("*.png"))]
+    if missing:
+        raise SystemExit(f"Not drawn yet: {', '.join(missing)} (run Tools/draw_ui.py with nothing asked for). Nothing was changed.")
     files = [(p, folder, p.stem) for folder in ("Icons", "Guns", "Shapes", "Maps") for p in sorted((MADE / folder).glob("*.png"))]
     if not files:
         raise SystemExit("unreal/Import/Ui is empty: run python3 unreal/Tools/draw_ui.py first")
