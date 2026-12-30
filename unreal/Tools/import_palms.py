@@ -4,6 +4,7 @@ unreal/Tools/make_palms.py`; called by import_city.py, or by itself on a level a
 `shapes`: bring the shapes in again. What stops a bullet is the map's own collision, as it was."""
 
 import json
+import math
 import os
 import random
 import sys
@@ -13,6 +14,7 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import city_map  # noqa: E402
 import city_materials as cm  # noqa: E402
 import import_desert  # noqa: E402
 
@@ -96,6 +98,80 @@ S.Color = C; S.Normal = normalize(Nw); S.AO = 1.0;""")
     return out
 
 
+def pit_look(export):
+    g = cm.Graph("M_PalmPit")
+    g.world()
+    g.uv(slope=False)
+    g.picture("NoiseT", cm.texture("textures/made_00.png", REPO, export), "mask")
+    return g.finish("""FWowSurface S = (FWowSurface)0;
+float3 P = WowPoint(Pw);
+float2 At = P.xz + P.y * float2(0.7, 0.4);
+float Big = NoiseT.SampleLevel(WOW_WRAP, At * 0.23, 0).r, Fine = NoiseT.SampleLevel(WOW_WRAP, At * 1.9, 0).r, Grit = NoiseT.SampleLevel(WOW_WRAP, At * 6.1, 0).r;
+S.Spec = 0.25; S.AO = 1.0;
+if (Uv.x < 0.5)
+{
+	// Cast concrete, each stone its own, dirty at the foot, its top edge rubbed pale.
+	float Stone = WowHash(floor(Uv.y / 0.43) + floor(P.xz * 0.31));
+	S.Color = lerp(float3(0.30, 0.285, 0.26), float3(0.43, 0.41, 0.37), Stone) * lerp(0.78, 1.12, Fine) * lerp(0.9, 1.06, Grit);
+	S.Color = lerp(S.Color, float3(0.25, 0.20, 0.145), 0.55 * saturate(Big * 1.6 - 0.35));
+	S.Rough = 0.88;
+}
+else
+{
+	// Watered earth, a drier skin on it, with scraps of dry leaf.
+	float Dry = smoothstep(0.35, 0.65, Big * 0.6 + Fine * 0.5);
+	S.Color = lerp(float3(0.085, 0.058, 0.038), float3(0.30, 0.215, 0.135), Dry) * lerp(0.7, 1.2, Grit);
+	S.Color = lerp(S.Color, float3(0.40, 0.31, 0.17), 0.8 * smoothstep(0.66, 0.72, NoiseT.SampleLevel(WOW_WRAP, P.xz * float2(3.7, 1.3) + 0.31, 0).r));
+	S.Rough = lerp(0.8, 0.97, Dry);
+}
+S.Normal = normalize(Nw);""")
+
+
+def by_the_road(name, at):
+    """Those of the places (transforms) that stand along a street, where the ground is laid: not a garden's."""
+    path = city_map.path_of(REPO, name)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        streets = json.load(f)["streets"]
+    near = {}
+    for s in streets:
+        if s["kind"] in ("steps", "path", "footway"):
+            continue
+        reach = s["width"] / 2 + 6.5
+        for a, b in zip(s["pts"], s["pts"][1:]):
+            n = int(math.hypot(b[0] - a[0], b[1] - a[1]) / 8) + 1
+            for k in range(n + 1):
+                x, z = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+                near.setdefault((int(x // 32), int(z // 32)), set()).add((a[0], a[1], b[0], b[1], reach))
+    out = []
+    for t in at:
+        x, z = t.translation.y / 100.0, -t.translation.x / 100.0
+        ways = set().union(*(near.get((int(x // 32) + i, int(z // 32) + j), ()) for i in (-1, 0, 1) for j in (-1, 0, 1)))
+        best = None
+        for ax, az, bx, bz, reach in ways:
+            dx, dz = bx - ax, bz - az
+            k = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz or 1.0)))
+            d = math.hypot(x - ax - dx * k, z - az - dz * k)
+            if d < reach and (best is None or d - reach < best[0]):
+                best = (d - reach, math.degrees(math.atan2(dz, dx)))
+        if best:
+            # (Square to its street. A turn about the vertical goes the other way round in Unreal's axes or not: a
+            # square looks the same after a quarter turn, and its mirror image is itself.)
+            out.append(unreal.Transform(t.translation, unreal.Rotator(0, 0, best[1]), unreal.Vector(1, 1, 1)))
+    return out
+
+
+def pits(name, at):
+    """The kerbed squares of earth the streets' palms stand in."""
+    path = import_desert.HOME + "/PalmPit"
+    shape = EAL.load_asset(path) if EAL.does_asset_exist(path) else import_desert.mesh("PalmPit", pit_look(os.path.join(REPO, "unreal", "Import", "Cities", name)))
+    at = by_the_road(name, at)
+    if at:
+        CITY.scatter(shape, at, "PalmPits", FOLDER, 0.0, False)
+    say("%d palms in kerbed pits" % len(at))
+
+
 def main(name, again=False):
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
@@ -129,6 +205,7 @@ def main(name, again=False):
             CITY.scatter(have["PalmCrown_%d_%d" % (s, k)], crowns[k], "PalmCrowns_%d_%d" % (s, k), FOLDER, 0.0, False)
         stood += len(at)
     say("%d date palms" % stood)
+    pits(name, [t for at in places.values() for t in at])
 
 
 if __name__ == "__main__":

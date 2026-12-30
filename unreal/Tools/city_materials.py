@@ -9,6 +9,7 @@ import os
 
 import unreal
 
+import city_map
 import city_looks
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -99,7 +100,7 @@ def plan(export, repo):
     map's metres: corner x, corner z, 1 / its side, 1. (None, nought): a town with no plan."""
     name = os.path.basename(os.path.normpath(export))
     if name not in PLANS:
-        source = os.path.join(repo, "data", "maps", name + ".json")
+        source = city_map.path_of(repo, name)
         PLANS[name] = (None, [0.0, 0.0, 0.0, 0.0])
         if os.path.exists(source):
             with open(os.path.join(export, "city.json"), encoding="utf-8") as f:

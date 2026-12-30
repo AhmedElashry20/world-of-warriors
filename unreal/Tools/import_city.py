@@ -22,6 +22,7 @@ import import_desert  # noqa: E402
 import import_fronts  # noqa: E402
 import import_look  # noqa: E402
 import import_night  # noqa: E402
+import city_map  # noqa: E402
 import import_palms  # noqa: E402
 import import_town_desert  # noqa: E402
 import relief  # noqa: E402
@@ -224,6 +225,7 @@ def main(name, opts):
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
     city["name"] = name
+    city_map.path_of(REPO, name)     # (the walls' plan: the editor's code reads it beside the export)
     if name == "town":
         import_town_desert.widen(city)
     box = ground_of(city)

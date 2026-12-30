@@ -15,6 +15,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_map  # noqa: E402
+
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,7 +65,7 @@ class City:
         with open(os.path.join(folder, "city.json"), encoding="utf-8") as f:
             self.d = json.load(f)
         self.bin = np.memmap(os.path.join(folder, "city.bin"), dtype="u1", mode="r")
-        p = os.path.join(REPO, "data", "maps", name + ".json")
+        p = city_map.path_of(REPO, name)
         self.map = {}
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f:

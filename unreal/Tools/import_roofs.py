@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import city_looks  # noqa: E402
+import city_map  # noqa: E402
 import city_materials as cm  # noqa: E402
 import make_roofs  # noqa: E402
 
@@ -91,7 +92,7 @@ def main(name):
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] == FOLDER])
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
-    plan, tops = os.path.join(REPO, "data", "maps", name + ".json"), os.path.join(export, "tops.json")
+    plan, tops = city_map.path_of(REPO, name), os.path.join(export, "tops.json")
     if not os.path.exists(plan) or not os.path.exists(tops):
         return say("%s: no plan, or its houses' heights not known: nothing set down" % name)
     with open(plan, encoding="utf-8") as f:

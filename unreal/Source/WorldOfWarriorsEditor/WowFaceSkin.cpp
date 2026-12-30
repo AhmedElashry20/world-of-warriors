@@ -303,6 +303,8 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 			const float Lips = LipsAt(P);
 			const float Inner = P.Y < 0.15f && FMath::Abs(P.X - 0.5f) > 0.4f && Share[K] > 0.f && ScalpAt(P) > 0.f && (P.Y < 0.06f || FMath::Abs(P.X - 0.5f) > 0.455f) ? 1.f : 0.f;
 			C = FMath::Lerp(FMath::Lerp(Plain, FLinearColor(Tone.R * 0.72f, Tone.G * 0.48f, Tone.B * 0.5f), Lips), C, Known);
+			// (A dark man's lips, dry in his photograph, came out grey: his own colour back into them.)
+			C = FMath::Lerp(C, FLinearColor(Tone.R * 0.78f, Tone.G * 0.52f, Tone.B * 0.5f), 0.7f * Lips * (1.f - FMath::SmoothStep(0.1f, 0.3f, Bright(Tone))));
 			C = FMath::Lerp(C, FLinearColor(0.09f, 0.02f, 0.018f), Inner);
 			const float Grain = Noise(P * 700.f, Wish.Seed + 5) * 0.5f + Noise(P * 1500.f, Wish.Seed + 6) * 0.5f;
 			C *= 1.f + 0.07f * Grain;

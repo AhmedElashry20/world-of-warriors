@@ -225,7 +225,50 @@ def crown(name, seed, tall, lean, live, hung, bunches, long):
     write(name, s.v, facing(s) if bunches else s.f, s.n, s.uv)
 
 
+def pit(name, half=0.86, wide=0.15, high=0.145, seed=9):
+    """What a street's palm stands in: four kerb stones a side with their edges knocked off, and the earth
+    within, dished by the watering and heaped a little at the trunk. u: 0 stone, 1 earth; v: metres along."""
+    pick, s = random.Random(seed), Shape()
+    for k in range(4):
+        a = k * math.pi / 2
+        out, along = (math.sin(a), 0.0, math.cos(a)), (math.cos(a), 0.0, -math.sin(a))
+        for q in range(4):
+            u0, u1 = -half + q * half / 2 + 0.004, -half + (q + 1) * half / 2 - 0.004
+            up, off = high + pick.uniform(-0.006, 0.006), pick.uniform(-0.006, 0.006)
+            chip = pick.uniform(0.012, 0.022)
+            line = [(half + off, -0.35), (half + off, up - chip), (half + off - chip, up), (half + off - wide + chip, up), (half + off - wide, up - chip), (half + off - wide, -0.05)]
+            for (d0, y0), (d1, y1) in zip(line, line[1:]):
+                n = unit(add(add((0.0, 0.0, 0.0), out, y1 - y0), UP, d0 - d1))
+                c = []
+                for d, y in ((d0, y0), (d1, y1)):
+                    for u in (u0, u1):
+                        # (Mitred at the corners.)
+                        edge = d if abs(u) > half - 0.01 else abs(u)
+                        c.append(s.point(add(add(add((0.0, 0.0, 0.0), out, d), along, math.copysign(edge, u)), UP, y), n, 0.0, k * 2.0 + u + half))
+                s.f += [(c[0], c[1], c[3]), (c[0], c[3], c[2])]
+    n, inner = 14, half - wide + 0.02
+    ground = []
+    for i in range(n + 1):
+        for j in range(n + 1):
+            x, z = (i / n * 2 - 1) * inner, (j / n * 2 - 1) * inner
+            r = math.hypot(x, z)
+            y = 0.075 + 0.07 * math.exp(-(r / 0.3) ** 2) - 0.03 * math.exp(-((r - 0.48) / 0.14) ** 2) + pick.uniform(-0.009, 0.009)
+            ground.append((x, y, z))
+    first = len(s.v)
+    for i in range(n + 1):
+        for j in range(n + 1):
+            a, b = ground[max(i - 1, 0) * (n + 1) + j], ground[min(i + 1, n) * (n + 1) + j]
+            c, d = ground[i * (n + 1) + max(j - 1, 0)], ground[i * (n + 1) + min(j + 1, n)]
+            s.point(ground[i * (n + 1) + j], unit(cross(add(d, c, -1.0), add(b, a, -1.0))), 1.0, 0.5)
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = (first + (i + g) * (n + 1) + j + h for g, h in ((0, 0), (1, 0), (1, 1), (0, 1)))
+            s.f += [(a, b, c), (a, c, d)]
+    write(name, s.v, facing(s), s.n, s.uv)
+
+
 if __name__ == "__main__":
+    pit("PalmPit")
     for size, tall, lean, foot, top in ((0, 8.5, (-0.34, -0.12), 0.235, 0.185), (1, 6.0, (-0.52, 0.22), 0.26, 0.205)):
         trunk("PalmTrunk_%d" % size, 40 + size, tall, lean, foot, top)
         crown("PalmCrown_%d_0" % size, 50 + size, tall, lean, 62, 9, 7, 3.9)

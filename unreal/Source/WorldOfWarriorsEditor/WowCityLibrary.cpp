@@ -17,6 +17,7 @@
 #include "Materials/Material.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "NavigationSystem.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
@@ -36,6 +37,14 @@ namespace
 	// A place and a direction from the rules' axes (Core/WowConvert.h, in floats).
 	FVector3f Place(const FVector3f& P) { return FVector3f(-P.Z, P.X, P.Y) * 100.f; }
 	FVector3f Turn(const FVector3f& D) { return FVector3f(-D.Z, D.X, D.Y); }
+
+	// The map a district was built from, with what Godot added to nine of them (Tools/city_map.py leaves it
+	// beside the export), or the first map alone.
+	FString PlanOf(const FString& Folder)
+	{
+		const FString Joined = Folder / TEXT("map.json");
+		return FPaths::FileExists(Joined) ? Joined : Folder / TEXT("../../../../data/maps") / FPaths::GetCleanFilename(Folder) + TEXT(".json");
+	}
 
 	// The arrays of city.bin, read where city.json points.
 	class FBin
@@ -583,7 +592,7 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 
 	// (Each wall told what it is part of, for its shader: WowFacades.h.)
 	FWowPlan Plan;
-	if (Plan.Load(Folder / TEXT("../../../../data/maps") / FPaths::GetCleanFilename(Folder) + TEXT(".json")))
+	if (Plan.Load(PlanOf(Folder)))
 	{
 		TArray<FWowWallSection> Walls, Openings;
 		for (auto& One : Squares.Made)

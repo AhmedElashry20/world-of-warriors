@@ -254,6 +254,8 @@ def hair_material():
 
 def body_material():
     s = Sheet("M_PeopleBody")
+    # (Between a jersey and the trousers one sees its inside, not the street behind him.)
+    s.m.set_editor_property("two_sided", True)
     mark = s.node("VertexColor")
     way = s.moved()
     uv = s.uv(0)
@@ -303,11 +305,11 @@ base *= 1 - 0.22 * hem * (1 - step(0.5, Mark.a));
 return base * lerp(0.62, 1.0, Mark.g) * (Mark.g < 0.1 ? 0.03 : 1);
 """, 3, Mark=mark, Place=place, Metres=metres, Check=(check, "RGB"), Trim=trim, Main=s.across(s.three(MAIN)), Second=s.across(s.three(SECOND)))
     s.to(colour, P.MP_BASE_COLOR)
-    s.to(s.code("return lerp(Mark.b > 0.65 ? 0.62 : 0.86, 0.34, Trim);", 1, Mark=mark, Trim=trim), P.MP_ROUGHNESS)
+    s.to(s.code("return lerp(Mark.b > 0.65 ? 0.8 : 0.88, 0.34, Trim);", 1, Mark=mark, Trim=trim), P.MP_ROUGHNESS)
     s.to(s.code("return Trim * 0.75;", 1, Trim=trim), P.MP_METALLIC)
-    s.to(s.code("return Mark.b > 0.65 ? 0.32 : 0.22;", 1, Mark=mark), P.MP_SPECULAR)
+    s.to(s.code("return Mark.b > 0.65 ? 0.22 : 0.18;", 1, Mark=mark), P.MP_SPECULAR)
     s.to(s.code("return lerp(0.55, 1.0, Mark.g);", 1, Mark=mark), P.MP_AMBIENT_OCCLUSION)
-    both = s.code("return normalize(float3(A.xy * 0.85 + B.xy * 0.35, A.z));", 3, A=(creases, "RGB"), B=(weave, "RGB"))
+    both = s.code("return normalize(float3(A.xy * 0.24 + B.xy * 0.35, 1.0));", 3, A=(creases, "RGB"), B=(weave, "RGB"))
     s.relief(way, metres, both, 1.0)
     return s.done()
 

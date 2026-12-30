@@ -11,6 +11,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_map  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLEAR_OF_WORSHIP = 26.0   # metres from a mosque's or a church's walls to a place's middle
 ROOM = 4.5                # metres from any wall; TIGHT in an old town's lanes, where nothing wider is to be had
@@ -87,7 +90,7 @@ def compass(at, mark):
 
 
 def load(name, repo=REPO):
-    data = json.load(open(os.path.join(repo, "data", "maps", name + ".json"), encoding="utf-8"))
+    data = json.load(open(city_map.path_of(repo, name), encoding="utf-8"))
     city = json.load(open(os.path.join(repo, "unreal", "Import", "Cities", name, "city.json"), encoding="utf-8"))
     return data, city
 

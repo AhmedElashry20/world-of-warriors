@@ -21,12 +21,12 @@ def turned(dx, dz):
 
 
 class Ground:
-    def __init__(self, name, cities, maps, margin=30.0):
+    def __init__(self, name, cities, plan, margin=30.0):
         self.name = name
         self.folder = os.path.join(cities, name)
         with open(os.path.join(self.folder, "city.json"), encoding="utf-8") as f:
             self.city = json.load(f)
-        path = os.path.join(maps, name + ".json")
+        path = plan
         self.map = {"buildings": [], "streets": [], "water": []}
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -103,11 +103,29 @@ class Ground:
 
     # ---- What is there
 
+    def _water(self):
+        """The sea, the creek, the river as they are drawn (the map's own outlines hold only some of them: cars
+        stood on Deira's creek). A bridge's road stays what it is."""
+        path = os.path.join(self.folder, "city.bin")
+        if not os.path.exists(path) or not any(m["kind"] == "city_water" for m in self.city["materials"]):
+            return
+        import dry_land
+        x1, z1 = self.x0 + self.nx * CELL, self.z0 + self.nz * CELL
+        with open(path, "rb") as f:
+            for mesh, s, at in dry_land._sections(self.city, lambda kind: kind == "city_water"):
+                v, i = dry_land._read(f, s["at"], "f", s["vertices"] * 3), dry_land._read(f, at, "i", s["indices"])
+                ox, _, oz = mesh["origin"]
+                for k in range(0, len(i), 3):
+                    p = [(v[3 * q] + ox, v[3 * q + 2] + oz) for q in i[k:k + 3]]
+                    if max(a[0] for a in p) > self.x0 and min(a[0] for a in p) < x1 and max(a[1] for a in p) > self.z0 and min(a[1] for a in p) < z1:
+                        self.fill(p, HOUSE)
+
     def _houses(self):
         for w in self.map.get("water", []):
             poly = w["poly"] if isinstance(w, dict) and "poly" in w else w if isinstance(w, list) else None
             if poly and len(poly) > 2:
                 self.fill([(p[0], p[1]) for p in poly], HOUSE)
+        self._water()
         for b in self.map["buildings"]:
             poly = [(p[0], p[1]) for p in b["poly"]]
             if len(poly) < 3 or not any(self.within(x, z, 40) for x, z in poly):

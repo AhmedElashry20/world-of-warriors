@@ -17,6 +17,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import city_map  # noqa: E402
 import draw_guns  # noqa: E402
 from ui_canvas import Canvas, fit, read_png, write_alpha, write_png  # noqa: E402
 
@@ -408,7 +409,7 @@ baghdad beirut tripoli algiers khartoum""".split()}
 
 def small_map(city: str, half: float, side: int = 2048):
     """The place from above, north up: `half` metres from the middle to each edge (the rules' x east, z south)."""
-    d = json.loads((ROOT / "data" / "maps" / f"{city}.json").read_text(encoding="utf-8"))
+    d = json.loads(pathlib.Path(city_map.path_of(str(ROOT), city)).read_text(encoding="utf-8"))
     k = side / (2 * half)
     at = lambda p: ((p[0] + half) * k, (p[1] + half) * k)
     near = lambda pts, m=0.0: any(abs(x) < half + m and abs(z) < half + m for x, z in pts)
@@ -427,7 +428,7 @@ def small_map(city: str, half: float, side: int = 2048):
         inside.line(ring, 2.2 * k / 2.56 * 1.4, on=False, close=True)
         if b["kind"] == "mosque":
             holy.poly(ring)
-    for w in d["walls"]:
+    for w in d.get("walls", []):
         if near(w["pts"]):
             houses.line([at(p) for p in w["pts"]], 1.6 * k)
     ground, road, edge, roof, mosque, water = (30, 38, 34), (74, 78, 70), (205, 186, 148), (118, 104, 80), (92, 122, 96), (40, 74, 92)

@@ -11,6 +11,7 @@ import math
 import os
 import random
 
+import city_map
 from ground import HOUSE, OPEN, QUIET, ROAD, TAKEN, WAY, Ground, turned
 from sheets import STREETS
 
@@ -856,4 +857,4 @@ def kit_of(folder):
 def make(name, repo):
     """The layout of a district, and what of the level's old props it takes the place of."""
     unreal_ = os.path.join(repo, "unreal")
-    return Layout(name, os.path.join(unreal_, "Import", "Cities"), os.path.join(repo, "data", "maps"), kit_of(os.path.join(unreal_, "Import", "Streets")))
+    return Layout(name, os.path.join(unreal_, "Import", "Cities"), city_map.path_of(repo, name), kit_of(os.path.join(unreal_, "Import", "Streets")))
