@@ -27,7 +27,7 @@ def named(root: pathlib.Path) -> dict[str, set[str]]:
              if f.suffix in (".cpp", ".h", ".ini", ".csv", ".story", ".txt") and "Tests" not in f.parts]
     for f in files:
         for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
-            if line.lstrip().startswith(("//", ";", "#")):
+            if line.lstrip().startswith(("//", ";", "#")) or "NeverCook" in line:
                 continue
             for n in NAME.findall(line):
                 out.setdefault(n.rstrip("/"), set()).add(str(f.relative_to(root)))

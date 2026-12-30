@@ -6,6 +6,7 @@
 #pragma once
 
 #include "/Project/WowCity.ush"
+#include "/Project/WowTowns.ush"
 
 struct FWowHouse
 {
@@ -653,4 +654,29 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	S.Normal = WowBack(WowBump(clamp(Slope, -0.85, 0.85), T, B, N));
 	S.Rough = saturate(R);
 	return S;
+}
+
+// A tower the map has only as a block, no windows cut in it: the glass it is clad in from over the street's shops up,
+// each tower its own (green, silver or bronze; close mullions, or long bands). `StoneB.w`: how tall one has to be, 0 where
+// a city has none. `Blank`: where the plan has a tower and Godot's map cut no windows (its middle, half its size).
+void WowTowerOver(inout FWowSurface S, float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 VC, float2 Uv0, float2 Uv1, float2 Uv2, float2 Uv3, FWowTown Town, float4 Blank[4], float Night)
+{
+	float3 P = WowPoint(Pu);
+	float Y = P.y, Least = Town.StoneB.w;
+	if (Least < 1.0 || Town.More.y < 0.5 || Y < 4.4 || abs(WowDir(Nu).y) > 0.6)
+	{
+		return;
+	}
+	FWowHouse H = WowHouse(Uv0, Uv1, Uv2, Uv3, VC.rgb, Y);
+	bool bBlank = false;
+	[unroll] for (int J = 0; J < 4; ++J) { bBlank = bBlank || (Blank[J].z > 0.0 && all(abs(P.xz - Blank[J].xy) < Blank[J].zw)); }
+	bBlank = bBlank && (H.bKnown ? H.Top : Y) > 40.0;
+	if (H.bMonument || (H.Pitch > 0.5 && !bBlank) || (H.bKnown ? H.Top < Least || Y > H.Top - 0.9 : Y < Least))
+	{
+		return;
+	}
+	float3 Glass = H.Any.z < 0.4 ? float3(0.005, 0.013, 0.015) : (H.Any.z < 0.75 ? float3(0.012, 0.016, 0.021) : float3(0.016, 0.011, 0.007));
+	float3 Panel = Glass * 2.2 + (H.Any.z < 0.4 ? float3(0.02, 0.035, 0.035) : (H.Any.z < 0.75 ? float3(0.09, 0.10, 0.11) : float3(0.06, 0.045, 0.03)));
+	bool bBands = H.Any.w > 0.6;
+	S = WowGlassTower(Pu, Dxu, Dyu, Nu, Eye, 1.0, Glass, Panel, float3(0.30, 0.31, 0.32), 0.3, float3(1.0, 0.72, 0.42), bBands ? 2.8 : 1.4, 3.8, bBands ? 1.35 : 0.75, bBands ? 0.05 : 0.08, 0.35, Night);
 }

@@ -6,103 +6,103 @@
 
 float KitHash(float2 p)
 {
-	float3 q = frac(float3(p.x, p.y, p.x) * 0.1031);
-	q += dot(q, float3(q.y, q.z, q.x) + 33.33);
+	float3 q = frac(float3(p.x, p.y, p.x) * 0.1031f);
+	q += dot(q, float3(q.y, q.z, q.x) + 33.33f);
 	return frac((q.x + q.y) * q.z);
 }
 float KitNoise(float2 p)
 {
 	float2 i = floor(p);
 	float2 f = p - i;
-	f = f * f * (3.0 - 2.0 * f);
-	return lerp(lerp(KitHash(i), KitHash(i + float2(1.0, 0.0)), f.x), lerp(KitHash(i + float2(0.0, 1.0)), KitHash(i + float2(1.0, 1.0)), f.x), f.y);
+	f = f * f * (3.0f - 2.0f * f);
+	return lerp(lerp(KitHash(i), KitHash(i + float2(1.0f, 0.0f)), f.x), lerp(KitHash(i + float2(0.0f, 1.0f)), KitHash(i + float2(1.0f, 1.0f)), f.x), f.y);
 }
 float KitSpots(float2 p)
 {
-	return KitNoise(p) * 0.6 + KitNoise(p * 2.1 + 7.3) * 0.3 + KitNoise(p * 4.3 + 1.9) * 0.1;
+	return KitNoise(p) * 0.6f + KitNoise(p * 2.1f + 7.3f) * 0.3f + KitNoise(p * 4.3f + 1.9f) * 0.1f;
 }
 
 // One stuff seen flat: how high it stands (x, 0..1), how much lighter or darker (y), how open (z).
 float3 KitFlat(float2 p, float w, float wide)
 {
-	if (w < 0.5)
+	if (w < 0.5f)
 	{
-		return float3(0.5, 1.0, 0.0);
+		return float3(0.5f, 1.0f, 0.0f);
 	}
-	if (w < 1.5 || w > 6.5)
+	if (w < 1.5f || w > 6.5f)
 	{
 		// Nylon: threads over and under each other, 22 to the centimetre, each a bundle of its own.
-		float2 q = p * 11.0;
-		float fade = saturate(1.6 - wide * 14.0);
+		float2 q = p * 11.0f;
+		float fade = saturate(1.6f - wide * 14.0f);
 		float2 c = floor(q);
-		float over = fmod(abs(c.x + c.y), 2.0);
-		float2 f = abs(frac(q) - 0.5) * 2.0;
-		float a = (1.0 - f.y * f.y) * (over > 0.5 ? 1.0 : 0.45) * (1.0 - 0.35 * f.x * f.x);
-		float b = (1.0 - f.x * f.x) * (over > 0.5 ? 0.45 : 1.0) * (1.0 - 0.35 * f.y * f.y);
+		float over = fmod(abs(c.x + c.y), 2.0f);
+		float2 f = abs(frac(q) - 0.5f) * 2.0f;
+		float a = (1.0f - f.y * f.y) * (over > 0.5f ? 1.0f : 0.45f) * (1.0f - 0.35f * f.x * f.x);
+		float b = (1.0f - f.x * f.x) * (over > 0.5f ? 0.45f : 1.0f) * (1.0f - 0.35f * f.y * f.y);
 		float h = max(a, b);
-		float each_ = KitHash(over > 0.5 ? float2(c.y, 3.0) : float2(c.x, 9.0));
-		return float3(lerp(0.6, h, fade), lerp(1.0, (0.62 + 0.46 * h) * (0.90 + 0.2 * each_), fade), 0.0);
+		float each_ = KitHash(over > 0.5f ? float2(c.y, 3.0f) : float2(c.x, 9.0f));
+		return float3(lerp(0.6f, h, fade), lerp(1.0f, (0.62f + 0.46f * h) * (0.90f + 0.2f * each_), fade), 0.0f);
 	}
-	if (w < 2.5)
+	if (w < 2.5f)
 	{
 		// Gauze: thin loose threads with light between them.
-		float2 q = p * 9.0 + 0.12 * float2(KitNoise(p * 7.0), KitNoise(p * 7.0 + 31.0));
-		float fade = saturate(1.6 - wide * 12.0);
-		float2 f = abs(frac(q) - 0.5) * 2.0;
-		float2 t = float2(smoothstep(0.62, 0.30, f.x), smoothstep(0.62, 0.30, f.y));
-		float h = max(t.x, t.y) * 0.8 + 0.2 * t.x * t.y;
-		return float3(lerp(0.6, h, fade), lerp(0.94, 0.74 + 0.30 * h, fade), lerp(0.0, 1.0 - max(t.x, t.y), fade));
+		float2 q = p * 9.0f + 0.12f * float2(KitNoise(p * 7.0f), KitNoise(p * 7.0f + 31.0f));
+		float fade = saturate(1.6f - wide * 12.0f);
+		float2 f = abs(frac(q) - 0.5f) * 2.0f;
+		float2 t = float2(smoothstep(0.62f, 0.30f, f.x), smoothstep(0.62f, 0.30f, f.y));
+		float h = max(t.x, t.y) * 0.8f + 0.2f * t.x * t.y;
+		return float3(lerp(0.6f, h, fade), lerp(0.94f, 0.74f + 0.30f * h, fade), lerp(0.0f, 1.0f - max(t.x, t.y), fade));
 	}
-	if (w < 3.5)
+	if (w < 3.5f)
 	{
 		// Webbing: a close twill, its ribs slanting.
-		float2 q = float2(p.x + p.y, p.x - p.y) * 5.2;
-		float fade = saturate(1.6 - wide * 9.0);
-		float rib = abs(frac(q.x) - 0.5) * 2.0;
-		float cross_ = abs(frac(q.y * 2.0 + floor(q.x) * 0.5) - 0.5) * 2.0;
-		float h = (1.0 - rib * rib) * (1.0 - 0.3 * cross_ * cross_);
-		return float3(lerp(0.6, h, fade), lerp(1.0, 0.66 + 0.44 * h, fade), 0.0);
+		float2 q = float2(p.x + p.y, p.x - p.y) * 5.2f;
+		float fade = saturate(1.6f - wide * 9.0f);
+		float rib = abs(frac(q.x) - 0.5f) * 2.0f;
+		float cross_ = abs(frac(q.y * 2.0f + floor(q.x) * 0.5f) - 0.5f) * 2.0f;
+		float h = (1.0f - rib * rib) * (1.0f - 0.3f * cross_ * cross_);
+		return float3(lerp(0.6f, h, fade), lerp(1.0f, 0.66f + 0.44f * h, fade), 0.0f);
 	}
-	if (w < 4.5)
+	if (w < 4.5f)
 	{
 		// Grained plastic and rubber.
-		float fade = saturate(1.5 - wide * 9.0);
-		float h = KitNoise(p * 21.0) * 0.65 + KitNoise(p * 43.0) * 0.35;
-		return float3(lerp(0.5, h, fade), 0.95 + 0.10 * KitSpots(p * 1.7), 0.0);
+		float fade = saturate(1.5f - wide * 9.0f);
+		float h = KitNoise(p * 21.0f) * 0.65f + KitNoise(p * 43.0f) * 0.35f;
+		return float3(lerp(0.5f, h, fade), 0.95f + 0.10f * KitSpots(p * 1.7f), 0.0f);
 	}
-	if (w < 5.5)
+	if (w < 5.5f)
 	{
 		// Metal: fine scratches, and blotches where hands have been.
-		float fade = saturate(1.5 - wide * 8.0);
-		float s = KitNoise(float2(p.x * 3.0 + p.y * 2.0, p.y * 60.0 - p.x * 40.0));
-		float d = smoothstep(0.93, 0.985, KitNoise(float2(p.x * 14.0, p.y * 1.3 + p.x)));
-		return float3(0.5 + (s - 0.5) * 0.22 * fade - d * 0.12 * fade, 0.90 + 0.20 * KitSpots(p * 1.1), d * fade);
+		float fade = saturate(1.5f - wide * 8.0f);
+		float s = KitNoise(float2(p.x * 3.0f + p.y * 2.0f, p.y * 60.0f - p.x * 40.0f));
+		float d = smoothstep(0.93f, 0.985f, KitNoise(float2(p.x * 14.0f, p.y * 1.3f + p.x)));
+		return float3(0.5f + (s - 0.5f) * 0.22f * fade - d * 0.12f * fade, 0.90f + 0.20f * KitSpots(p * 1.1f), d * fade);
 	}
 	// Card: fibres one way and another.
-	float fade6 = saturate(1.5 - wide * 7.0);
-	float fibre = KitNoise(float2(p.x * 34.0, p.y * 5.0)) * 0.5 + KitNoise(float2(p.x * 6.0 + 9.0, p.y * 38.0)) * 0.5;
-	return float3(lerp(0.5, fibre, fade6), lerp(1.0, 0.86 + 0.28 * fibre, fade6) * (0.93 + 0.14 * KitSpots(p * 0.9)), 0.0);
+	float fade6 = saturate(1.5f - wide * 7.0f);
+	float fibre = KitNoise(float2(p.x * 34.0f, p.y * 5.0f)) * 0.5f + KitNoise(float2(p.x * 6.0f + 9.0f, p.y * 38.0f)) * 0.5f;
+	return float3(lerp(0.5f, fibre, fade6), lerp(1.0f, 0.86f + 0.28f * fibre, fade6) * (0.93f + 0.14f * KitSpots(p * 0.9f)), 0.0f);
 }
 
 // The pattern printed on cloth: tan (7) and green (8), in blots of four colours.
 float3 KitPrint(float3 colour, float2 p, float w)
 {
-	if (w < 6.5)
+	if (w < 6.5f)
 	{
 		return colour;
 	}
-	float2 q = p * 0.23 + 0.35 * float2(KitNoise(p * 0.9), KitNoise(p * 0.9 + 17.0));
-	float a = KitSpots(q * float2(1.0, 1.7));
-	float b = KitSpots(q * float2(1.3, 2.2) + 41.0);
-	float c = KitSpots(q * float2(2.1, 3.1) + 83.0);
-	bool bGreen = w > 7.5;
-	float3 dark = bGreen ? float3(0.022, 0.026, 0.016) : float3(0.085, 0.056, 0.030);
-	float3 mid = bGreen ? float3(0.150, 0.125, 0.070) : float3(0.120, 0.125, 0.058);
-	float3 pale = bGreen ? float3(0.250, 0.235, 0.160) : float3(0.440, 0.370, 0.235);
+	float2 q = p * 0.23f + 0.35f * float2(KitNoise(p * 0.9f), KitNoise(p * 0.9f + 17.0f));
+	float a = KitSpots(q * float2(1.0f, 1.7f));
+	float b = KitSpots(q * float2(1.3f, 2.2f) + 41.0f);
+	float c = KitSpots(q * float2(2.1f, 3.1f) + 83.0f);
+	bool bGreen = w > 7.5f;
+	float3 dark = bGreen ? float3(0.022f, 0.026f, 0.016f) : float3(0.085f, 0.056f, 0.030f);
+	float3 mid = bGreen ? float3(0.150f, 0.125f, 0.070f) : float3(0.120f, 0.125f, 0.058f);
+	float3 pale = bGreen ? float3(0.250f, 0.235f, 0.160f) : float3(0.440f, 0.370f, 0.235f);
 	float3 o = colour;
-	o = lerp(o, mid, smoothstep(0.555, 0.575, a));
-	o = lerp(o, dark, smoothstep(0.615, 0.632, b));
-	o = lerp(o, pale, smoothstep(0.665, 0.680, c));
+	o = lerp(o, mid, smoothstep(0.555f, 0.575f, a));
+	o = lerp(o, dark, smoothstep(0.615f, 0.632f, b));
+	o = lerp(o, pale, smoothstep(0.665f, 0.680f, c));
 	return o;
 }
 
@@ -111,97 +111,97 @@ float3 KitPrint(float3 colour, float2 p, float w)
 void KitStuff(float3 p, float3 n, float wide, float3 paint, float rough, float metal, float weave, float shade, float edge,
 	out float3 colour, out float3 normal, out float roughness, out float metallic, out float occlusion)
 {
-	float w = floor(weave + 0.5);
-	float3 k = pow(abs(n), float3(6.0, 6.0, 6.0));
+	float w = floor(weave + 0.5f);
+	float3 k = pow(abs(n), float3(6.0f, 6.0f, 6.0f));
 	k = k / (k.x + k.y + k.z);
-	float e = max(0.004, wide * 0.7);
-	float3 sum = float3(0.0, 0.0, 0.0);
-	float3 lean = float3(0.0, 0.0, 0.0);
-	float3 print_ = float3(0.0, 0.0, 0.0);
+	float e = max(0.004f, wide * 0.7f);
+	float3 sum = float3(0.0f, 0.0f, 0.0f);
+	float3 lean = float3(0.0f, 0.0f, 0.0f);
+	float3 print_ = float3(0.0f, 0.0f, 0.0f);
 	for (int i = 0; i < 3; ++i)
 	{
 		float part = i == 0 ? k.x : (i == 1 ? k.y : k.z);
-		if (part < 0.04)
+		if (part < 0.04f)
 		{
 			continue;
 		}
 		float2 q = i == 0 ? float2(p.y, p.z) : (i == 1 ? float2(p.x, p.z) : float2(p.x, p.y));
 		float3 h = KitFlat(q, w, wide);
-		float hx = KitFlat(q + float2(e, 0.0), w, wide).x - h.x;
-		float hy = KitFlat(q + float2(0.0, e), w, wide).x - h.x;
+		float hx = KitFlat(q + float2(e, 0.0f), w, wide).x - h.x;
+		float hy = KitFlat(q + float2(0.0f, e), w, wide).x - h.x;
 		sum += h * part;
-		lean += (i == 0 ? float3(0.0, hx, hy) : (i == 1 ? float3(hx, 0.0, hy) : float3(hx, hy, 0.0))) * (part / e);
+		lean += (i == 0 ? float3(0.0f, hx, hy) : (i == 1 ? float3(hx, 0.0f, hy) : float3(hx, hy, 0.0f))) * (part / e);
 		print_ += KitPrint(paint, q, w) * part;
 	}
-	sum /= max(k.x * step(0.04, k.x) + k.y * step(0.04, k.y) + k.z * step(0.04, k.z), 0.01);
-	print_ /= max(k.x * step(0.04, k.x) + k.y * step(0.04, k.y) + k.z * step(0.04, k.z), 0.01);
-	bool bCloth = (w > 0.5 && w < 3.5) || w > 6.5;
-	bool bMetal = w > 4.5 && w < 5.5;
-	float deep = bCloth ? (w > 1.5 && w < 2.5 ? 0.020 : 0.013) : (bMetal ? 0.0012 : (w > 5.5 ? 0.0016 : (w > 3.5 ? 0.0022 : 0.0)));
+	sum /= max(k.x * step(0.04f, k.x) + k.y * step(0.04f, k.y) + k.z * step(0.04f, k.z), 0.01f);
+	print_ /= max(k.x * step(0.04f, k.x) + k.y * step(0.04f, k.y) + k.z * step(0.04f, k.z), 0.01f);
+	bool bCloth = (w > 0.5f && w < 3.5f) || w > 6.5f;
+	bool bMetal = w > 4.5f && w < 5.5f;
+	float deep = bCloth ? (w > 1.5f && w < 2.5f ? 0.020f : 0.013f) : (bMetal ? 0.0012f : (w > 5.5f ? 0.0016f : (w > 3.5f ? 0.0022f : 0.0f)));
 	lean -= n * dot(lean, n);
 	normal = normalize(n - lean * deep);
 	colour = print_ * sum.y;
 	roughness = rough;
 	metallic = metal;
 	// Worn where it is touched: cloth fades and frays, paint goes down to the metal, plastic is polished.
-	float worn = saturate(edge * (0.45 + 1.1 * KitSpots(float2(p.x + p.z, p.y - p.z) * 2.3)) * 1.5 - 0.25);
+	float worn = saturate(edge * (0.45f + 1.1f * KitSpots(float2(p.x + p.z, p.y - p.z) * 2.3f)) * 1.5f - 0.25f);
 	if (bCloth)
 	{
-		colour = lerp(colour, colour * 1.30 + 0.012, worn * 0.7);
+		colour = lerp(colour, colour * 1.30f + 0.012f, worn * 0.7f);
 	}
 	else if (bMetal)
 	{
-		float bare = saturate(worn * 1.5 + sum.z * 0.5) * (metal < 0.95 ? 1.0 : 0.35);
-		colour = lerp(colour, float3(0.36, 0.35, 0.33), bare * 0.8);
-		metallic = lerp(metal, 1.0, bare);
-		roughness = lerp(rough, 0.34, bare) + (sum.x - 0.5) * 0.12;
+		float bare = saturate(worn * 1.5f + sum.z * 0.5f) * (metal < 0.95f ? 1.0f : 0.35f);
+		colour = lerp(colour, float3(0.36f, 0.35f, 0.33f), bare * 0.8f);
+		metallic = lerp(metal, 1.0f, bare);
+		roughness = lerp(rough, 0.34f, bare) + (sum.x - 0.5f) * 0.12f;
 	}
 	else
 	{
-		colour = lerp(colour, colour * 1.18 + 0.006, worn * 0.6);
-		roughness = lerp(rough, rough * 0.8, worn) + (sum.x - 0.5) * 0.10;
+		colour = lerp(colour, colour * 1.18f + 0.006f, worn * 0.6f);
+		roughness = lerp(rough, rough * 0.8f, worn) + (sum.x - 0.5f) * 0.10f;
 	}
 	// Dust in what is deep and sheltered.
-	float dust = saturate((0.75 - shade) * 1.3) * (0.4 + 0.6 * KitSpots(float2(p.x - p.y, p.z + p.y) * 1.3));
-	colour = lerp(colour, float3(0.26, 0.21, 0.15) * 0.8, dust * (bCloth ? 0.16 : 0.12));
-	roughness = saturate(max(roughness, 0.04));
+	float dust = saturate((0.75f - shade) * 1.3f) * (0.4f + 0.6f * KitSpots(float2(p.x - p.y, p.z + p.y) * 1.3f));
+	colour = lerp(colour, float3(0.26f, 0.21f, 0.15f) * 0.8f, dust * (bCloth ? 0.16f : 0.12f));
+	roughness = saturate(max(roughness, 0.04f));
 	occlusion = shade;
 }
 
 // The vertices' colours are kept as sRGB.
 float3 KitLinear(float3 c)
 {
-	return lerp(pow(max(c + 0.055, float3(0.0, 0.0, 0.0)) / 1.055, float3(2.4, 2.4, 2.4)), c / 12.92, step(c, float3(0.04045, 0.04045, 0.04045)));
+	return lerp(pow(max(c + 0.055f, float3(0.0f, 0.0f, 0.0f)) / 1.055f, float3(2.4f, 2.4f, 2.4f)), c / 12.92f, step(c, float3(0.04045f, 0.04045f, 0.04045f)));
 }
 
 // Blood come through a bandage: a blot over the wound that grows with `blood`, dark and dry at its rim.
 void KitSoak(float2 uv, float3 p, float blood, inout float3 colour, inout float rough)
 {
-	if (blood <= 0.001)
+	if (blood <= 0.001f)
 	{
 		return;
 	}
 	// (Along the band: each turn passes the wound once.)
-	float turn = frac(uv.x * 4.0 - 0.6 + 0.5) - 0.5;
-	float past = (uv.x - 0.56) * 2.6;
-	float2 q = float2(turn * 5.2, (uv.y - 0.5) * 1.5 + past * 1.4);
-	float r = length(q) + (KitSpots(float2(p.x + p.y, p.z - p.y) * 1.1) - 0.5) * 0.9;
-	float reach = blood * 1.05;
-	float wet = 1.0 - smoothstep(reach * 0.55, reach, r);
-	float rim = smoothstep(reach * 0.45, reach * 0.92, r) * wet;
-	colour = lerp(colour, lerp(float3(0.20, 0.010, 0.008), float3(0.13, 0.030, 0.015), rim), wet * 0.92);
-	rough = lerp(rough, 0.62, wet);
+	float turn = frac(uv.x * 4.0f - 0.6f + 0.5f) - 0.5f;
+	float past = (uv.x - 0.56f) * 2.6f;
+	float2 q = float2(turn * 5.2f, (uv.y - 0.5f) * 1.5f + past * 1.4f);
+	float r = length(q) + (KitSpots(float2(p.x + p.y, p.z - p.y) * 1.1f) - 0.5f) * 0.9f;
+	float reach = blood * 1.05f;
+	float wet = 1.0f - smoothstep(reach * 0.55f, reach, r);
+	float rim = smoothstep(reach * 0.45f, reach * 0.92f, r) * wet;
+	colour = lerp(colour, lerp(float3(0.20f, 0.010f, 0.008f), float3(0.13f, 0.030f, 0.015f), rim), wet * 0.92f);
+	rough = lerp(rough, 0.62f, wet);
 }
 
 // The wound's blood on the sleeve: 1 where there is some.
 float KitStain(float2 uv, float3 p, float blood)
 {
-	float2 q = (uv - 0.5) * float2(2.7, 2.1);
-	float n = KitSpots(float2(p.x + p.y * 0.7, p.z - p.y * 0.4) * 0.8);
-	float fine = KitNoise(float2(p.x - p.z, p.y + p.z) * 4.7);
+	float2 q = (uv - 0.5f) * float2(2.7f, 2.1f);
+	float n = KitSpots(float2(p.x + p.y * 0.7f, p.z - p.y * 0.4f) * 0.8f);
+	float fine = KitNoise(float2(p.x - p.z, p.y + p.z) * 4.7f);
 	// (It runs down the arm from where it comes out.)
-	float run = KitNoise(float2(uv.y * 26.0, 3.0)) * saturate(q.x) * 0.55;
-	float r = length(q) + (n - 0.5) * 0.75 + (fine - 0.5) * 0.22 - run;
-	float drops = step(0.90 - 0.06 * blood, KitHash(floor(float2(uv.x * 34.0, uv.y * 28.0)))) * step(length(frac(float2(uv.x * 34.0, uv.y * 28.0)) - 0.5), 0.30) * step(length(q), 0.95 * blood);
-	return max(step(r, blood * 0.66), drops);
+	float run = KitNoise(float2(uv.y * 26.0f, 3.0f)) * saturate(q.x) * 0.55f;
+	float r = length(q) + (n - 0.5f) * 0.75f + (fine - 0.5f) * 0.22f - run;
+	float drops = step(0.90f - 0.06f * blood, KitHash(floor(float2(uv.x * 34.0f, uv.y * 28.0f)))) * step(length(frac(float2(uv.x * 34.0f, uv.y * 28.0f)) - 0.5f), 0.30f) * step(length(q), 0.95f * blood);
+	return max(step(r, blood * 0.66f), drops);
 }

@@ -8,7 +8,7 @@ import math
 import os
 
 CELL = 0.5
-HOUSE, ROAD, WAY, TAKEN, OPEN = 1, 2, 4, 8, 16       # a wall or water; a road's surface; its clear middle; something stands there; must stay open
+HOUSE, ROAD, WAY, TAKEN, OPEN, LAWN = 1, 2, 4, 8, 16, 32       # a wall or water; a road's surface; its clear middle; something stands there; must stay open; watered grass
 QUIET = ("mosque", "worship")                        # closed, and nothing is put against them
 
 # What the old kit left lying about that this one does better: told by the picture on it.
@@ -46,6 +46,7 @@ class Ground:
         self._openings()
         self._standing()
         self._open()
+        self._lawns()
 
     def within(self, x, z, margin=0.0):
         return self.play[0] - margin < x < self.play[1] + margin and self.play[2] - margin < z < self.play[3] + margin
@@ -119,6 +120,22 @@ class Ground:
                     p = [(v[3 * q] + ox, v[3 * q + 2] + oz) for q in i[k:k + 3]]
                     if max(a[0] for a in p) > self.x0 and min(a[0] for a in p) < x1 and max(a[1] for a in p) > self.z0 and min(a[1] for a in p) < z1:
                         self.fill(p, HOUSE)
+
+    def _lawns(self):
+        """The parks' grass as it is drawn: green in its corners' colours, flat, near the ground. Nobody parks there."""
+        path = os.path.join(self.folder, "city.bin")
+        if not os.path.exists(path) or not any(m["kind"] == "corniche" for m in self.city["materials"]):
+            return
+        import dry_land
+        with open(path, "rb") as f:
+            for mesh, s, at in dry_land._sections(self.city, lambda kind: kind == "corniche"):
+                n = s["vertices"]
+                v, i, c = dry_land._read(f, s["at"], "f", n * 3), dry_land._read(f, at, "i", s["indices"]), dry_land._read(f, s["at"] + n * 40, "B", n * 4)
+                ox, _, oz = mesh["origin"]
+                for k in range(0, len(i), 3):
+                    a, b, d = i[k:k + 3]
+                    if c[4 * a + 1] > c[4 * a] * 1.15 and c[4 * a + 1] > c[4 * a + 2] * 1.15 and max(v[3 * q + 1] for q in (a, b, d)) < 0.3:
+                        self.fill([(v[3 * q] + ox, v[3 * q + 2] + oz) for q in (a, b, d)], LAWN)
 
     def _houses(self):
         for w in self.map.get("water", []):

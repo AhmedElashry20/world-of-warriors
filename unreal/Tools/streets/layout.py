@@ -12,7 +12,7 @@ import os
 import random
 
 import city_map
-from ground import HOUSE, OPEN, QUIET, ROAD, TAKEN, WAY, Ground, turned
+from ground import HOUSE, LAWN, OPEN, QUIET, ROAD, TAKEN, WAY, Ground, turned
 from sheets import STREETS
 
 BUSY = HOUSE | WAY | TAKEN | OPEN
@@ -558,6 +558,12 @@ class Layout:
                 if g.at(px, pz) & (HOUSE | ROAD | OPEN | TAKEN) or r.random() > 0.55 + 0.4 * self.p["loose"]:
                     continue
                 name = self.pick(self.p["lot"])
+                if g.at(px, pz) & LAWN:
+                    # (In a park: benches and beds of plants, by a path or under the palms; no cars, no rubble.)
+                    if r.random() < 0.45:
+                        name = r.choice(("planter_0", "planter_1", "dikka_0", "dikka_1", "pots_2"))
+                        n += self.put(name, px, pz, r.choice((0, 90, 180, 270)) + r.uniform(-6, 6), paint=self.paint(name), bits=BUSY | ROAD)
+                    continue
                 # Turned as the nearest wall or street is.
                 _, e, _ = g._find(px, pz, 14.0)
                 yaw = (turned(*e["n"]) if e else r.uniform(0, 360)) + r.choice((0, 90, 180, 270)) * (e is None or r.random() < 0.4)
@@ -567,7 +573,7 @@ class Layout:
                     k = r.randint(1, 5)
                     for i in range(k):
                         car, paint = self.car()
-                        n += self.put(car, px + u[0] * (i - k / 2) * 2.75, pz + u[1] * (i - k / 2) * 2.75, yaw + r.choice((0, 0, 0, 180)) + r.uniform(-4, 4), paint=paint, bits=BUSY | ROAD)
+                        n += self.put(car, px + u[0] * (i - k / 2) * 2.75, pz + u[1] * (i - k / 2) * 2.75, yaw + r.choice((0, 0, 0, 180)) + r.uniform(-4, 4), paint=paint, bits=BUSY | ROAD | LAWN)
                 elif name == "yard":
                     wall = r.choice(self.p["walls"])
                     k = r.randint(2, 5)

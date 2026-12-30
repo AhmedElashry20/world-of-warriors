@@ -187,6 +187,15 @@ FWowSurface WowCorniche(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 VC,
 		bool bLawn = C.g > C.r * 1.15;
 		float3 T = bLawn ? Grain.SampleGrad(WOW_WRAP, P.xz * GrainScale, Dx * GrainScale, Dy * GrainScale).rgb : Pavers.SampleGrad(WOW_WRAP, P.xz * PaversScale, Dx * PaversScale, Dy * PaversScale).rgb;
 		C *= clamp(dot(T, float3(0.2126, 0.7152, 0.0722)) / (bLawn ? GrainMean.y : PaversMean.y), 0.4, 1.6);
+		if (bLawn)
+		{
+			// Watered grass in the heat: green, yellower where it is walked on and at the sprinklers' reach, mown in strips.
+			float Wide = Grain.SampleGrad(WOW_WRAP, P.xz * 0.021, Dx * 0.021, Dy * 0.021).g / max(GrainMean.y, 0.01), Mid = Grain.SampleGrad(WOW_WRAP, WowTurn(P.xz) * 0.11, WowTurn(Dx) * 0.11, WowTurn(Dy) * 0.11).g / max(GrainMean.y, 0.01);
+			float Blade = clamp(dot(T, float3(0.2126, 0.7152, 0.0722)) / max(GrainMean.y, 0.01), 0.35, 1.9);
+			float Dry = smoothstep(0.75, 1.5, Wide * 0.6 + Mid * 0.5);
+			float Mown = smoothstep(-0.12, 0.12, sin((P.x * 0.8 + P.z * 0.6) * 3.3)) * saturate(1.0 - (abs(Dx.x) + abs(Dy.y)) * 1.5);
+			C = lerp(float3(0.050, 0.092, 0.020), float3(0.150, 0.140, 0.055), Dry * 0.65) * Blade * (0.90 + 0.16 * Mown);
+		}
 		S.Rough = bLawn ? 0.95 : 0.78;
 	}
 	S.Color = C;

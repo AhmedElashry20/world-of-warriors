@@ -31,6 +31,7 @@ PLAIN = {
     "paint": [(26, "#cdb58c"), (20, "#bfa27a"), (18, "#d9c7a0"), (12, "#b8936a"), (14, "#c9b9a0"), (10, "#c9a184")],
     "stone": ("#cfbd98", "#b99b6e"), "course": 0.36,
     "stripe": ("#8f5a40", 0.0),
+    "towers": 0.0,           # from how many metres up a block without windows is a tower clad in glass (0: none here)
     "brick": ("#9c614a", 0.25, 0.078), "mortar": "#a3978a",
     "share": (0.0, 0.0, 0.0, 0.0), "posts": "concrete",
     "age": (0.55, 0.4, 0.5, 0.8), "dust": "#a99474", "cracks": 0.7, "pocks": 0.0,
@@ -166,6 +167,7 @@ CITIES = {
         "horizon": {"far": "jeddah", "sprawl": 0.8, "colours": ["#e2dccf", "#d6ccb8", "#cfc3ab", "#dfe0dc"]},
     },
     "jeddah_hamra": {
+        "towers": 26.0,
         "up": {"white": 0.3, "cement": 0.2, "dish": 0.25, "dish_small": 0.2, "cooler": 0.9, "vent": 0.4, "mast": 0.1, "sheet": 0.06}, "stairs": 0.9,
         "wood": [(44, "#b9b6ae"), (24, "#5c4a3c"), (16, "#4c857f"), (16, "#6f7a80")], "bays": 0.8,
         "paint": [(28, "#e6dfd0"), (22, "#d9cdb8"), (18, "#efebe2"), (12, "#cfc0a6"), (12, "#d9c4ae"), (8, "#c8cbc8")],
@@ -203,6 +205,7 @@ CITIES = {
         "horizon": {"far": "najd", "sprawl": 0.0},
     },
     "riyadh_olaya": {
+        "towers": 26.0,
         "up": {"white": 0.25, "cement": 0.2, "dish": 0.2, "dish_small": 0.2, "cooler": 0.9, "vent": 0.4, "mast": 0.1}, "stairs": 0.9,
         "wood": [(48, "#a9a69e"), (22, "#5c4c40"), (16, "#6f7a80"), (14, "#d2cdc2")], "bays": 0.8,
         "paint": [(28, "#ddd0b8"), (22, "#cfbd9e"), (18, "#e8e1d2"), (12, "#c7b08e"), (12, "#d6c6ac"), (8, "#c2bdb2")],
@@ -217,6 +220,7 @@ CITIES = {
     },
     # Bur Dubai: coral and gypsum the colour of the beach, wind towers, and the painted concrete of 1975.
     "dubai": {
+        "towers": 26.0,
         "up": {"white": 0.45, "blue": 0.05, "cement": 0.12, "dish": 0.4, "dish_small": 0.4, "washing": 0.15, "washing2": 0.2, "cooler": 0.8, "sheet": 0.08, "junk": 0.2, "vent": 0.35, "mast": 0.12}, "stairs": 0.6,
         "wood": [(36, "#6d4e35"), (26, "#aaa79f"), (20, "#6b8a93"), (18, "#8a7355")], "bays": 0.2,
         "paint": [(26, "#e4dac4"), (22, "#d9c8a6"), (18, "#ece7da"), (12, "#d6bf98"), (12, "#cfd6cf"), (10, "#dcc2a6")],
@@ -232,6 +236,7 @@ CITIES = {
         "horizon": {"far": "dubai", "sprawl": 0.7, "low": True, "colours": ["#e3dac8", "#d6c8ac", "#cfd2d0", "#dccfb8"]},
     },
     "deira": {
+        "towers": 26.0,
         "up": {"white": 0.5, "blue": 0.05, "cement": 0.12, "dish": 0.5, "dish_small": 0.5, "washing": 0.2, "washing2": 0.25, "cooler": 0.9, "sheet": 0.10, "junk": 0.25, "vent": 0.35, "mast": 0.12}, "stairs": 0.7,
         "wood": [(30, "#6d4e35"), (30, "#aaa79f"), (20, "#6b8a93"), (20, "#8a7355")], "bays": 0.3,
         "paint": [(26, "#e2d8c3"), (22, "#d6c6a8"), (18, "#eae5d8"), (12, "#d3bd98"), (12, "#cad4d2"), (10, "#dcbfa4")],
@@ -247,6 +252,7 @@ CITIES = {
         "horizon": {"far": "dubai", "sprawl": 0.7, "low": True, "colours": ["#e3dac8", "#d6c8ac", "#cfd2d0", "#dccfb8"]},
     },
     "abudhabi": {
+        "towers": 26.0,
         "up": {"white": 0.35, "cement": 0.1, "dish": 0.3, "dish_small": 0.2, "cooler": 1.0, "vent": 0.45, "mast": 0.08}, "stairs": 0.9,
         "wood": [(48, "#b9b8b2"), (20, "#5c4c40"), (18, "#7a8a90"), (14, "#d8d4ca")], "bays": 0.8,
         "paint": [(28, "#e9e4d9"), (22, "#dcd2bf"), (18, "#f0ede6"), (12, "#d3c4aa"), (12, "#d9ccb8"), (8, "#c9cfd0")],
@@ -366,7 +372,7 @@ def walls(name, kind, style):
     out = {"paint%d" % i: c for i, c in enumerate(shares(r["paint"], 6))}
     out.update({
         "stone_a": linear(r["stone"][0]) + [r["course"]],
-        "stone_b": linear(r["stone"][1]) + [0.0],
+        "stone_b": linear(r["stone"][1]) + [r["towers"]],
         "stripe": linear(r["stripe"][0]) + [r["stripe"][1]],
         "clay": linear(r["brick"][0]) + [r["brick"][2]],
         "mortar": linear(r["mortar"]) + [r["brick"][1]],

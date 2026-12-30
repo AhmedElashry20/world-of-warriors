@@ -356,7 +356,7 @@ def masters(pick):
 
     clouds = weather()
     g = Walls("M_CityWall")
-    g.world()
+    g.world(eye=True)
     g.vertex_colour()
     g.uv("Uv")
     g.uv("House", 1, slope=False)
@@ -369,10 +369,11 @@ def masters(pick):
     g.colour("tint")
     for n, v in (("metres", 2.2), ("worn", 0.0), ("whitewash", 0.0), ("streaks", 0.3), ("sand_settle", 1.0), ("relief", 1.4), ("ashlar", 0.0), ("second_look", 0.8)):
         g.scalar(n, v)
+    g.night()
     g.weather()
     g.colour("roof_tint")
     g.colour("brick_tint", (0.88, 0.88, 0.88, 1))
-    g.fours({"plan_rect": (0, 0, 0, 0)})
+    g.fours({"plan_rect": (0, 0, 0, 0), "blank0": (0, 0, 0, 0), "blank1": (0, 0, 0, 0), "blank2": (0, 0, 0, 0), "blank3": (0, 0, 0, 0)})
     g.fours(city_looks.walls("", None, "gulf"))
     out["building"] = g.finish("""WowWallLift(Pw, Uv, Ends);
 FWowTown T;
@@ -381,6 +382,8 @@ T.StoneA = stone_a; T.StoneB = stone_b; T.Stripe = stripe; T.Clay = clay; T.Mort
 T.FootA = foot_a; T.FootB = foot_b; T.RoofA = roof_a; T.RoofB = roof_b; T.RoofC = roof_c; T.More = more;
 FWowSurface S = WowWalls(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, House, Floors, Ends, albedo_tex, normal_tex, sand_tex, brick_tex, brick_normal_tex, weather_tex, plan_tex, plan_rect,
 	tint, metres, worn, whitewash, streaks, sand_settle, relief, ashlar, roof_tint, brick_tint, second_look, T);
+float4 Blank[4] = {blank0, blank1, blank2, blank3};
+WowTowerOver(S, Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), Uv, House, Floors, Ends, T, Blank, Night);
 WowRained(S, Nw, Wet, 1.0);""")
 
     g = Streets("M_CityGround")
@@ -604,6 +607,22 @@ def style_of(export):
     return STYLES[export]
 
 
+def blank_towers(export):
+    """The four nearest towers over 40 m whose walls have no window in the drawn city: (x, z, half its width, half its depth) of
+    each. (A tower that stands in its podium's outline: the test bed cut no windows in it, and it stood there as a bare block.)"""
+    path = os.path.join(export, "fronts.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        houses = json.load(f)["buildings"]
+    out = []
+    for b in houses:
+        if b["height"] > 40 and not b["openings"] and not b.get("curtain") and b["kind"] not in ("mosque", "worship", "fort"):
+            xs, zs = [q[0] for q in b["poly"]], [q[1] for q in b["poly"]]
+            out.append(((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2, (max(xs) - min(xs)) / 2 + 0.6, (max(zs) - min(zs)) / 2 + 0.6))
+    return sorted(out, key=lambda k: math.hypot(k[0], k[1]))[:4]
+
+
 def instance(index, spec, made, repo, export, folder):
     """The Unreal material of one of the district's (None: not drawn here)."""
     kind, p, t = spec["kind"], spec["params"], spec["textures"]
@@ -648,6 +667,8 @@ def instance(index, spec, made, repo, export, folder):
                 pictures[n] = pictures[n].replace("large_sandstone_blocks_01", "grey_plaster_03")
             vectors["tint"] = [1, 1, 1, 1]
             scalars["ashlar"] = city_looks.row(town)["course"]
+        if kind == "building":
+            vectors.update({"blank%d" % i: (box,) for i, box in enumerate(blank_towers(export))})
         drawn, where = plan(export, repo)
         if drawn:
             vectors["plan_rect"] = (where,)

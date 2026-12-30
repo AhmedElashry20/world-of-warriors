@@ -64,10 +64,9 @@ class Look:
 
     def usual(self):
         """Where on the thing this is, the way it faces, how much of it a pixel takes in; its vertices' own."""
-        world = self.node(unreal.MaterialExpressionWorldPosition)
-        here = self.add("At", self.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
-                                        transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE))
-        self.wire(world, "", here, "")
+        # (The engine's own node for it: the way there from the world's place is worked out in doubles, which Metal
+        # has not in a compute shader, and the packed game drew all of the kit in the default grey.)
+        here = self.add("At", self.node(unreal.MaterialExpressionLocalPosition, local_origin=unreal.LocalPositionOrigin.INSTANCE))
         for axis, cls in (("Dx", unreal.MaterialExpressionDDX), ("Dy", unreal.MaterialExpressionDDY)):
             d = self.add(axis, self.node(cls))
             self.wire(here, "", d, "")
@@ -108,10 +107,10 @@ class Look:
         # (As bright to the eye by night as by day: it is a hint, not a lamp.)
         glow = MEL.create_material_expression(self.m, unreal.MaterialExpressionMultiply, -150, 260)
         seen = MEL.create_material_expression(self.m, unreal.MaterialExpressionEyeAdaptationInverse, -400, 420)
-        self.wire(c, "OutGlow", seen, "LightValue")
+        self.wire(c, "OutGlow", seen, "LightValueInput")
         one = MEL.create_material_expression(self.m, unreal.MaterialExpressionConstant, -600, 460)
         one.set_editor_property("r", 1.0)
-        self.wire(one, "", seen, "Alpha")
+        self.wire(one, "", seen, "AlphaInput")
         self.wire(seen, "", glow, "A")
         self.wire(one, "", glow, "B")
         wires = [(c, "return", P.MP_BASE_COLOR), (turn, "", P.MP_NORMAL), (glow, "", P.MP_EMISSIVE_COLOR), (c, "OutRough", P.MP_ROUGHNESS), (c, "OutMetal", P.MP_METALLIC), (c, "OutAO", P.MP_AMBIENT_OCCLUSION)]
@@ -180,7 +179,7 @@ def sheen():
     seen = MEL.create_material_expression(m, unreal.MaterialExpressionEyeAdaptationInverse, -350, 60)
     one = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -600, 260)
     one.set_editor_property("r", 1.0)
-    for a, b, to in ((rim, lit, "A"), (colour, lit, "B"), (lit, seen, "LightValue"), (one, seen, "Alpha")):
+    for a, b, to in ((rim, lit, "A"), (colour, lit, "B"), (lit, seen, "LightValueInput"), (one, seen, "AlphaInput")):
         if not MEL.connect_material_expressions(a, "", b, to):
             unreal.log_error("[kit] M_KitSheen: %s not connected" % to)
     MEL.connect_material_property(seen, "", P.MP_EMISSIVE_COLOR)

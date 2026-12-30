@@ -107,6 +107,28 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `data/audio/trims.json` | Levels measured by `tools/audio/level_sounds.py` (2026-12-24): run it again after adding or changing a sound. `tools/audio/trim_lead.py` cut the silence before the metal and two water impacts and one landing (same sources and licences) |
 | `assets/audio/ambience/rain.wav` | Synthesised loop by `tools/audio/make_ambience.py rain` (2026-11-23): rain on a street, our own work |
 
+## Unreal: what the version in `unreal/` is made of (2026-12-30)
+
+Nothing was bought and nothing with an unclear licence was taken. The shapes, sheets and sounds below are made by our
+own scripts; the scripts are in the repository, what they write into `unreal/Import/` is not.
+
+| What | Made by | From |
+|---|---|---|
+| `/Game/Streets` (shops, stalls, carts, cables, name boards, street plates) | `make_streets.py`, `import_streets.py` | our own work; the names are made up, set in IBM Plex Sans Arabic (OFL) |
+| `/Game/People` (the people of the streets, their clothes and moves, pigeons) | `make_people.sh`, `import_people.py` | Microsoft Rocketbox avatars and clips (MIT, above); robes, scarves and pigeons are our own work |
+| `/Game/Kit` (dressings, what lies about to be taken, their sounds) | `make_kit.sh`, `import_kit.py` | our own work |
+| `/Game/Op` (the transport, its hold, the parachute, the gear) | `make_plane.py`, `make_chute.py`, `make_gear.py`, `import_plane.py` | our own shapes; the measures of the transport are those of `assets/vehicles/transport_plane` (Dave Love, CC BY 4.0, above) |
+| `/Game/Modes` (flags, masts, posts, the supply drop, the storm) | `make_modes.py`, `import_modes.py` | our own work, with Poly Haven scans (CC0) already in `assets/models` |
+| `/Game/UI` (icons, weapons' outlines, small maps) | `draw_ui.py`, `draw_guns.py`, `import_ui.py` | the owner's icons in `assets/ui`; the rest our own work; the maps from OpenStreetMap data (ODbL) |
+| `/Game/Audio/Ambience` (the cities' sounds, the radio) | `make_sounds.py`, `import_ambience.py` | our own work, synthesised; no recording |
+| Roofs, fronts, horizon | `make_roofs.py`, `make_front_textures.py`, `make_horizon.py` | our own shapes; surfaces from the CC0 scans already in `assets/textures` |
+| `unreal/Tools/data/heights/{amman,algiers}.gz` (the lie of the land) | `cut_heights.py` | SRTM 1 arc-second (NASA/USGS, public domain), from the AWS open data terrain tiles, `https://s3.amazonaws.com/elevation-tiles-prod/skadi/` |
+
+**On the owner's machine only, never in this repository** (git ignores them): `/Game/Epic` (moves from Epic's own
+sample content) and `/Game/MetaHumans` (the soldiers' heads, made with MetaHuman). Both come under Epic's licence:
+they may be used in this Unreal game and given to players inside the packed game, not handed on as files. A copy of
+the repository without them runs with the Rocketbox soldier and its own moves.
+
 ## Our own cars, shops and street pieces (2026-12-25)
 
 Modelled and pictured from code by `tools/assets/blender/own/*.py` (Blender 5.3, numpy, PIL). No outside model,
