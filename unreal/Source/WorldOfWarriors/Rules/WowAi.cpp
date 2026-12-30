@@ -89,6 +89,32 @@ bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAl
 	return bChest || World.Clear(Eye, C.Position + Vec3{0.0, C.EyeHeight, 0.0});
 }
 
+void Notice::Tick(double Dt, const Vec3& Eye, double Yaw, const Contact& C, bool bNight, const IAiWorld& World, double SightScale, double HearScale)
+{
+	if (!std::isfinite(Dt) || Dt <= 0.0)
+	{
+		return;
+	}
+	const double D = (C.Position + Vec3{0.0, C.ChestHeight, 0.0} - Eye).Length();
+	if (CanSee(Eye, Yaw, C, bNight, false, World, SightScale))
+	{
+		const double Range = std::max(SightRangeFor(C, bNight, SightScale), Senses::NoticeRange + 1.0);
+		const double Far = Math::Clamp((D - Senses::NoticeRange) / (Range - Senses::NoticeRange), 0.0, 1.0);
+		const double Moves = C.bSprinting ? 1.5 : (C.Speed < 0.3 ? 0.6 : 1.0);
+		S = std::min(1.0, S + Dt * Moves / (Quickest + (Slowest - Quickest) * Far));
+		At = C.Position;
+	}
+	else if (C.bAlive && D < StepsHeardWithin(C) * HearScale)
+	{
+		S = std::max(S, std::min(EarMost, S + Dt * EarMost / ByEar));
+		At = C.Position;
+	}
+	else
+	{
+		S = std::max(0.0, S - Dt / Forgets);
+	}
+}
+
 Brain::Brain(uint64_t Seed) : Rng(Math::Mix(Seed)) {}
 
 void Brain::Fresh()
@@ -304,6 +330,12 @@ bool Brain::Go(const Vec3& Me, const Vec3& To, const IAiWorld& World, Intent& Ou
 // Standing guard: it looks down whichever way is open the furthest, another every few seconds.
 void Brain::Hold(double Dt, const Vec3& Eye, const IAiWorld& World, Intent& Out)
 {
+	if (bWary)
+	{
+		// (And a moment longer, after it has lost interest.)
+		HoldLook = WaryAt + Vec3{0.0, 1.2, 0.0} - Eye;
+		HoldLeft = 1.5;
+	}
 	HoldLeft -= Dt;
 	if (HoldLeft <= 0.0)
 	{

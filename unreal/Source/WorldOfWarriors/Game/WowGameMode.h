@@ -155,6 +155,8 @@ public:
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
+	// Whether `Bot` stands guard and has to make `Other` out first (Wow::Ai::Notice), not at first sight.
+	virtual bool BotIsWary(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return false; }
 	// Whether a soldier out of health falls and may be raised instead of dying (the combat operation:
 	// while a mate of his still stands); told when one has fallen.
 	virtual bool MateStands(const AWowCharacter* /*Who*/) const { return false; }

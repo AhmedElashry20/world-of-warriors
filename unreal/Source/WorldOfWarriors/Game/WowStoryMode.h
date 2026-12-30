@@ -57,6 +57,8 @@ protected:
 	// A captive is left alone; in a stealth step the sentries see only the player, and the friends
 	// hold their fire.
 	virtual bool BotMayTarget(const AController* Bot, const AWowCharacter* Other) const override;
+	// The sentries of a stealth step make the player out little by little.
+	virtual bool BotIsWary(const AController* Bot, const AWowCharacter* Other) const override;
 
 private:
 	void FindPlaces();

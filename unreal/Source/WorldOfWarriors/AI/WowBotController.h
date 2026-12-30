@@ -37,6 +37,8 @@ public:
 	// On his way out of where no way leads from.
 	bool IsStray() const { return bStray; }
 	Wow::Ai::Brain* GetBrain() const { return Brain.Get(); }
+	// How far it has made out whom it stands guard against (the mode's say: AWowGameMode::BotIsWary).
+	const Wow::Ai::Notice& GetNotice() const { return Notice; }
 
 	// Server events passed on to the brain.
 	void HearShot(const FVector& From, const AController* By = nullptr);
@@ -58,6 +60,7 @@ protected:
 
 private:
 	TUniquePtr<Wow::Ai::Brain> Brain;
+	Wow::Ai::Notice Notice;
 	TUniquePtr<Wow::Ai::Thrower> Thrower;
 	// A grenade being thrown: held (cooking) for HoldLeft more seconds, aimed along the plan.
 	Wow::Ai::ThrowPlan Throw;

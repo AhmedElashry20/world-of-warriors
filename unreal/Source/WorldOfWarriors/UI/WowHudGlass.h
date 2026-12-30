@@ -117,6 +117,8 @@ private:
 	void DrawHits(const FWowPen& Pen) const;
 	void DrawHurts(const FWowPen& Pen) const;
 	void DrawGrenades(const FWowPen& Pen) const;
+	// A stealth step: how much of him a sentry has made out, and on which side that sentry stands.
+	void DrawNotice(const FWowPen& Pen) const;
 	void DrawScope(const FWowPen& Pen) const;
 	float Opening = 20.f;
 	float SightSeen = 0.f;

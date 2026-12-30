@@ -92,6 +92,30 @@ double StepsHeardWithin(const Contact& C);
 bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World,
 	double SightScale = 1.0, double* Height = nullptr);
 
+// A sentry makes somebody out little by little, not at once: the longer the further off, the slower he
+// moves and the lower he keeps, and it forgets him when he is gone from sight. Footsteps alone turn its
+// head, no more. Full: it has him (what it does then is the brain's as ever).
+class Notice
+{
+public:
+	static constexpr double Quickest = 0.6;   // seconds, within Senses::NoticeRange
+	static constexpr double Slowest = 5.0;    // at the end of its sight
+	static constexpr double ByEar = 1.6;      // seconds of footsteps until it looks round as far as it will
+	static constexpr double EarMost = 0.6;
+	static constexpr double Forgets = 6.0;    // from full to nothing
+	static constexpr double Turns = 0.35;     // from here on it looks to where he was
+
+	void Tick(double Dt, const Vec3& Eye, double Yaw, const Contact& C, bool bNight, const IAiWorld& World, double SightScale = 1.0, double HearScale = 1.0);
+	double Share() const { return S; }
+	bool IsFull() const { return S >= 1.0; }
+	bool IsWary() const { return S >= Turns; }
+	const Vec3& Where() const { return At; }
+
+private:
+	double S = 0.0;
+	Vec3 At;
+};
+
 struct Intent
 {
 	State Mode = State::Patrol;
@@ -174,6 +198,9 @@ public:
 	static constexpr double HurryBeyond = 15.0;
 	Vec3 LastKnown;
 	int Target = 0;
+	// Standing at its place, something caught its eye or ear there: it looks that way.
+	bool bWary = false;
+	Vec3 WaryAt;
 	// A team match's rounds (none set: the patrol's places in turn).
 	Rounds Round;
 	// What it knows of itself, and the live grenades it sees or hears drop: set before each Think.

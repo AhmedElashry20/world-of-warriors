@@ -14,6 +14,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
+#include "Rules/WowAi.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowWeather.h"
 #include "Survival/WowVitalsComponent.h"
@@ -224,6 +225,29 @@ void SWowGlass::DrawGrenades(const FWowPen& Pen) const
 	FWowLabel& L = Say("grenade", 24.f, true);
 	L.SetKey(TEXT("ui.hud.near_grenade"));
 	Pen.Text(L, Mid + FVector2f(0.f, -262.f), WowUi::Colour::Red, {0.5f, 0.5f}, 2);
+}
+
+void SWowGlass::DrawNotice(const FWowPen& Pen) const
+{
+	const float Share = Now.Match && Now.Match->bStoryUnseen ? FMath::Clamp(Now.Match->StoryNotice, 0.f, 1.f) : 0.f;
+	if (!Now.Me || Share < 0.02f)
+	{
+		return;
+	}
+	const FVector2f Mid = Size * 0.5f;
+	const double Yaw = -FMath::DegreesToRadians(Now.PC->GetControlRotation().Yaw);
+	const float Side = static_cast<float>(Wow::Hud::SideOf(WowConvert::ToRules(Now.Me->GetActorLocation()), Yaw, WowConvert::ToRules(Now.Match->StoryNoticeFrom)));
+	const bool bWary = Share >= static_cast<float>(Wow::Ai::Notice::Turns);
+	const float Beat = bWary ? 0.75f + 0.25f * FMath::Sin(static_cast<float>(Now.At) * (6.f + 10.f * Share)) : 1.f;
+	const FLinearColor C = FMath::Lerp(WowUi::Colour::Bright, WowUi::Colour::Red, FMath::Clamp((Share - 0.2f) * 1.6f, 0.f, 1.f));
+	// An arc on the sentry's side, filling from its middle, the eye outside it.
+	constexpr float R = 168.f, Half = 34.f;
+	Pen.Ring(Mid, R, WowUi::Fade(WowUi::Colour::Ink, 0.55f), 9.f, Side - Half - 1.f, Side + Half + 1.f, 1);
+	Pen.Ring(Mid, R, WowUi::Fade(C, Beat), 5.f, Side - Half * Share, Side + Half * Share, 2);
+	const float A = FMath::DegreesToRadians(Side - 90.f);
+	const FVector2f At = Mid + FVector2f(FMath::Cos(A), FMath::Sin(A)) * (R + 34.f);
+	Pen.Box(At - FVector2f(22.f, 22.f), {44.f, 44.f}, WowUi::Fade(WowUi::Colour::Ink, 0.6f), WowUi::Round(22.f), 1);
+	Pen.Icon("btn_view", At, 30.f, WowUi::Fade(C, Beat), 2);
 }
 
 void SWowGlass::DrawScope(const FWowPen& Pen) const

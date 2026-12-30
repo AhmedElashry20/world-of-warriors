@@ -32,6 +32,7 @@ constexpr int Friends = 2;              // friendly bots with the player
 constexpr double EnemySkill = 0.6;      // the mercenaries' aim (bots' Skill)
 constexpr double TierSkill = 0.02;      // ... sharper by this share each tier of the campaign
 constexpr double SearchApart = 14.0;    // m between a search's points, where the streets allow
+constexpr double StealthSettles = 3.0;  // a stealth step's first seconds: nobody looks for the player yet
 constexpr double HeardNear = 12.0;      // a sentry gone to look this near the player has noticed them
 constexpr double PostApart = 30.0;      // no post this near where the player begins a stealth step
 constexpr double ChaseNear = 38.0;      // the chase: from this far behind the player ...

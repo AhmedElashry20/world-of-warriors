@@ -30,6 +30,10 @@ def named(root: pathlib.Path) -> dict[str, set[str]]:
             if line.lstrip().startswith(("//", ";", "#")) or "NeverCook" in line:
                 continue
             for n in NAME.findall(line):
+                # (/Game/Build is Xcode's word for the project's own folder; a name that ends in "_" is
+                # finished by the code.)
+                if n.startswith("/Game/Build/") or n.endswith("_"):
+                    continue
                 out.setdefault(n.rstrip("/"), set()).add(str(f.relative_to(root)))
     for m in (root / "Content" / "Maps").rglob("*.umap"):
         out.setdefault("/Game/" + str(m.relative_to(root / "Content").with_suffix("")), set()).add("Content/Maps")

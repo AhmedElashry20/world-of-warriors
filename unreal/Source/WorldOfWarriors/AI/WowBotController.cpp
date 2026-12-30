@@ -520,6 +520,8 @@ void AWowBotController::Tick(float DeltaSeconds)
 	std::vector<Wow::Ai::Contact> Enemies;
 	std::vector<Wow::Vec3> Friends;
 	TMap<int32, const AWowCharacter*> Seen;  // the contacts' bodies by their id
+	Wow::Ai::Contact Watched;  // whom it, a sentry, has yet to make out
+	bool bWatched = false;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		const AWowCharacter* Other = *It;
@@ -533,12 +535,10 @@ void AWowBotController::Tick(float DeltaSeconds)
 			Friends.push_back(WowConvert::ToRules(Other->GetActorLocation()) - Wow::Vec3{0.0, 0.9, 0.0});
 			continue;
 		}
-		if (const AWowGameMode* Judge = GetWorld()->GetAuthGameMode<AWowGameMode>())
+		const AWowGameMode* Judge = GetWorld()->GetAuthGameMode<AWowGameMode>();
+		if (Judge && !Judge->BotMayTarget(this, Other))
 		{
-			if (!Judge->BotMayTarget(this, Other))
-			{
-				continue;
-			}
+			continue;
 		}
 		Wow::Ai::Contact C;
 		C.Id = Theirs ? Theirs->MatchId : static_cast<int>(Other->GetUniqueID());
@@ -558,6 +558,12 @@ void AWowBotController::Tick(float DeltaSeconds)
 		C.bHelpless = Other->IsKnocked();
 		// (Somebody just back is left a moment.)
 		C.bSpawnProtected = Other->GetGameTimeSinceCreation() < 2.5f;
+		if (Judge && Judge->BotIsWary(this, Other))
+		{
+			Watched = C;
+			bWatched = true;
+			continue;
+		}
 		Enemies.push_back(C);
 	}
 	// Nothing going on: the mode's objective (a flag, the hardpoint), else its own patrol.
@@ -592,6 +598,21 @@ void AWowBotController::Tick(float DeltaSeconds)
 			bNight = Wow::Needs::IsNight(Hour, Me->Rules());
 		}
 	}
+	if (bWatched)
+	{
+		Notice.Tick(DeltaSeconds, WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), Watched, bNight, Sight,
+			Brain->SightScale, Brain->HearScale);
+		if (Notice.IsFull())
+		{
+			Enemies.push_back(Watched);
+		}
+	}
+	else
+	{
+		Notice = Wow::Ai::Notice();
+	}
+	Brain->bWary = Notice.IsWary();
+	Brain->WaryAt = Notice.Where();
 	// What it knows of itself.
 	const UWowWeaponComponent* Kitbag = Me->GetWeapon();
 	const Wow::Loadout* Kit = Kitbag ? Kitbag->GetLoadout() : nullptr;

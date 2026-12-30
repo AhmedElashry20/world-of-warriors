@@ -409,7 +409,17 @@ bool AWowStoryGameMode::BotMayTarget(const AController* Bot, const AWowCharacter
 	{
 		return false;
 	}
-	return !Story->GetMission().Unseen() || (!FriendIds.Contains(Id) && !FriendIds.Contains(His));
+	if (!Story->GetMission().Unseen())
+	{
+		return true;
+	}
+	// (The step's first moments are for reading it and getting down.)
+	return !FriendIds.Contains(Id) && !FriendIds.Contains(His) && Story->GetMission().StepElapsed() >= Wow::Story::StealthSettles;
+}
+
+bool AWowStoryGameMode::BotIsWary(const AController* Bot, const AWowCharacter* Other) const
+{
+	return Story && Story->GetMission().Unseen() && Story->IsEnemy(IdOf(Bot)) && Other && Other->GetController() == Hero();
 }
 
 FVector AWowStoryGameMode::CaptiveAt() const
@@ -752,8 +762,8 @@ bool AWowStoryGameMode::Spotted() const
 		{
 			continue;
 		}
-		// It fights him (it saw him), or has gone to look where it heard him.
-		if (Brain->Mode == Wow::Ai::State::Combat && Brain->Target == PS->MatchId)
+		// It has made him out, it fights him, or it has gone to look where it heard him (his shot).
+		if (B.Value->GetNotice().IsFull() || (Brain->Mode == Wow::Ai::State::Combat && Brain->Target == PS->MatchId))
 		{
 			return true;
 		}
@@ -836,6 +846,16 @@ void AWowStoryGameMode::SyncModeState()
 	GS->StoryCount = bSearch ? St->Count : 0;
 	GS->StoryLimitLeft = bPlaying ? static_cast<float>(M.LimitLeft()) : 0.f;
 	GS->bStoryUnseen = M.Unseen();
+	GS->StoryNotice = 0.f;
+	for (const TPair<int32, TWeakObjectPtr<AWowBotController>>& B : Bots)
+	{
+		const APawn* Sentry = GS->bStoryUnseen && B.Value.IsValid() ? B.Value->GetPawn() : nullptr;
+		if (Sentry && B.Value->GetNotice().Share() > GS->StoryNotice)
+		{
+			GS->StoryNotice = static_cast<float>(B.Value->GetNotice().Share());
+			GS->StoryNoticeFrom = Sentry->GetActorLocation();
+		}
+	}
 	GS->StoryEnd = EndKey;
 	// The marker: the nearest point of a search not yet found, or the nearest of the last enemies
 	// (a square to clear, a rescue's guards).

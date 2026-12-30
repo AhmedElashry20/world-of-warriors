@@ -221,6 +221,7 @@ int32 SWowGlass::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		}
 		DrawHits(Pen);
 		DrawGrenades(Pen);
+		DrawNotice(Pen);
 		FWowPen Quiet(Mine, Out, Layer + 4, Clear * (1.f - 0.75f * BoardIn));
 		DrawBody(Quiet);
 		DrawGun(Quiet);

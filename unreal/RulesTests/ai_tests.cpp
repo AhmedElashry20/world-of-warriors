@@ -232,3 +232,62 @@ TEST(ai_skill_by_level)
 	}
 	Check(Ai::SkillFor(Level::Normal, 0.69) < Ai::SkillFor(Level::Normal, 0.71), "the good ones are better than the rest");
 }
+
+TEST(ai_a_sentry_makes_out_little_by_little)
+{
+	const Open O;
+	const Wall W;
+	// Seconds until a sentry at the origin facing -Z has him.
+	const auto Until = [](Contact C, const IAiWorld& World, bool bNight, double Yaw = 0.0) {
+		Notice N;
+		double T = 0.0;
+		for (; T < 30.0 && !N.IsFull(); T += 0.05)
+		{
+			N.Tick(0.05, Eye, Yaw, C, bNight, World);
+		}
+		return N.IsFull() ? T : -1.0;
+	};
+	Contact Walks = At(0, -40);
+	Walks.Speed = 3.0;
+	Contact Runs = Walks, Still = Walks, Low = Walks, Close = At(0, -5);
+	Runs.bSprinting = true;
+	Runs.Speed = 6.0;
+	Still.Speed = 0.0;
+	Low.Stance = 1;
+	Close.Speed = 3.0;
+	Check(Until(Close, O, false) < 0.8, "at arm's length: at once");
+	Check(Until(Walks, O, false) > 2.0 && Until(Walks, O, false) < 4.0, "walking at 40 m: a few seconds");
+	Check(Until(Runs, O, false) < Until(Walks, O, false) && Until(Still, O, false) > Until(Walks, O, false), "running shows, standing still hides");
+	Check(Until(Low, O, false) > Until(Walks, O, false), "keeping low takes longer");
+	Check(Until(Walks, O, true) < 0.0, "at night he is too far");
+	Check(Until(Walks, W, false) < 0.0, "behind a wall never");
+	Check(Until(Walks, O, false, Math::Pi) < 0.0, "behind its back never");
+
+	// Footsteps behind its back turn its head, no more; gone, it forgets.
+	Contact Steps = At(0, 12);
+	Steps.bSprinting = true;
+	Steps.Speed = 6.0;
+	Notice N;
+	for (int K = 0; K < 200; ++K)
+	{
+		N.Tick(0.05, Eye, 0.0, Steps, false, O);
+	}
+	Near(N.Share(), Notice::EarMost, "heard, not seen");
+	Check(N.IsWary() && !N.IsFull() && N.Where().Z == 12.0, "it knows where from");
+	Brain B(5);
+	const std::vector<Vec3> Post{Me};
+	B.bObjective = true;
+	B.bWary = true;
+	B.WaryAt = N.Where();
+	Intent I;
+	for (int K = 0; K < 20; ++K)
+	{
+		I = B.Think(0.05, Me, Eye, 0.0, 1.0, false, {}, Post, O);
+	}
+	Check(I.Mode == State::Patrol && I.bLook && !I.bMove && I.LookAt.Z > 10.0, "it looks there from its post");
+	for (int K = 0; K < 130; ++K)
+	{
+		N.Tick(0.05, Eye, 0.0, At(0, 100), false, O);
+	}
+	Check(N.Share() == 0.0, "nothing more: forgotten");
+}
