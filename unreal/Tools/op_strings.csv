@@ -1,0 +1,9 @@
+keys,en,ar
+range.loading_map,Loading {map}…,جاري التحميل: {map}…
+op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once",اطلع على الباب الخلفي وخد مكانك، أو [{key}] تقعد على طول
+op.wait,Aboard: take-off when everybody is in,إنت على الطيارة: هتقلع أول ما الكل يركب
+op.stand_by,Stand by the ramp: jump on the green light,قف عند الباب الخلفي: اقفز لما النور يخضر
+op.fall,"Forward to dive, back to lie flat and fall slower",لقدام تغطس أسرع، لورا تفرد جسمك وتبطّأ
+op.steer,Turn with left and right; back is the brake,لف يمين وشمال، ولورا فرملة
+op.flare,Pull back now for a soft landing,اسحب لورا دلوقتي عشان تنزل بهدوء
+op.zone_held,The circle starts when everybody is on the ground,الدايرة هتبدأ لما الكل ينزل على الأرض

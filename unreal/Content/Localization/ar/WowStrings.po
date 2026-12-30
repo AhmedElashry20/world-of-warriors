@@ -7527,6 +7527,38 @@ msgctxt "WowStrings,radio.way_7"
 msgid "north-west"
 msgstr "الشمال الغربي"
 
+msgctxt "WowStrings,range.loading_map"
+msgid "Loading {map}…"
+msgstr "جاري التحميل: {map}…"
+
+msgctxt "WowStrings,op.board"
+msgid "Walk up the ramp and take a seat, or [{key}] to sit at once"
+msgstr "اطلع على الباب الخلفي وخد مكانك، أو [{key}] تقعد على طول"
+
+msgctxt "WowStrings,op.wait"
+msgid "Aboard: take-off when everybody is in"
+msgstr "إنت على الطيارة: هتقلع أول ما الكل يركب"
+
+msgctxt "WowStrings,op.stand_by"
+msgid "Stand by the ramp: jump on the green light"
+msgstr "قف عند الباب الخلفي: اقفز لما النور يخضر"
+
+msgctxt "WowStrings,op.fall"
+msgid "Forward to dive, back to lie flat and fall slower"
+msgstr "لقدام تغطس أسرع، لورا تفرد جسمك وتبطّأ"
+
+msgctxt "WowStrings,op.steer"
+msgid "Turn with left and right; back is the brake"
+msgstr "لف يمين وشمال، ولورا فرملة"
+
+msgctxt "WowStrings,op.flare"
+msgid "Pull back now for a soft landing"
+msgstr "اسحب لورا دلوقتي عشان تنزل بهدوء"
+
+msgctxt "WowStrings,op.zone_held"
+msgid "The circle starts when everybody is on the ground"
+msgstr "الدايرة هتبدأ لما الكل ينزل على الأرض"
+
 msgctxt "WowStrings,ui.motto"
 msgid "A city worth standing for"
 msgstr "مدينة تستحق أن تقف من أجلها"
