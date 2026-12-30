@@ -251,9 +251,9 @@ private:
 					const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
 					FNavLocation On;
 					const bool bOnMesh = Nav && Nav->ProjectPointToNavigation(At, On, FVector(40.0, 40.0, 150.0));
-					UE_LOG(LogTemp, Display, TEXT("STANDS %s for %.0f s at %s: mode %d, way %d, stance %d, walks %d, on the mesh %d, knocked %d, objective %d, known %.0f m off, unseen %.0f s"), C->GetPlayerState() ? *C->GetPlayerState()->GetPlayerName() : TEXT("-"), For,
+					UE_LOG(LogTemp, Display, TEXT("STANDS %s for %.0f s at %s: mode %d, way %d, stance %d, walks %d, on the mesh %d, knocked %d, objective %d, known %.0f m off, unseen %.0f s, finds his way out %d"), C->GetPlayerState() ? *C->GetPlayerState()->GetPlayerName() : TEXT("-"), For,
 						*At.ToCompactString(), B && B->GetBrain() ? static_cast<int32>(B->GetBrain()->Mode) : -1, B ? static_cast<int32>(B->GetMoveStatus()) : -1, C->Stance(), C->GetVelocity().Size2D() > 5.0, bOnMesh, C->IsKnocked(),
-						B && B->GetBrain() && B->GetBrain()->bObjective, B && B->GetBrain() ? (B->GetBrain()->LastKnown - WowConvert::ToRules(At)).Length() : -1.0, B && B->GetBrain() ? B->GetBrain()->UnseenFor() : -1.0);
+						B && B->GetBrain() && B->GetBrain()->bObjective, B && B->GetBrain() ? (B->GetBrain()->LastKnown - WowConvert::ToRules(At)).Length() : -1.0, B && B->GetBrain() ? B->GetBrain()->UnseenFor() : -1.0, B && B->IsStray());
 				}
 				if (Now >= Known->LookAt)
 				{

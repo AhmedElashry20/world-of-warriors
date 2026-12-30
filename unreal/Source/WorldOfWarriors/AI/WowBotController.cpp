@@ -229,6 +229,96 @@ const AWowCharacter* AWowBotController::ToHelp(const AWowCharacter* Me) const
 	return Down;
 }
 
+// Where no way leads from: on a crate or a car he got onto, or shut in (a shop he crawled into under its
+// half drawn shutter). Straight to the nearest ground that is joined to the streets then, low or over it.
+void AWowBotController::FindWayOut()
+{
+	AWowCharacter* Me = GetPawn<AWowCharacter>();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < MeshAt)
+	{
+		return;
+	}
+	const bool bWas = bStray;
+	MeshAt = Now + (bWas ? 0.5 : 1.5);
+	bStray = false;
+	bStrayLow = false;
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ANavigationData* Ground = Nav ? Nav->GetNavDataForProps(GetNavAgentPropertiesRef(), Me->GetNavAgentLocation()) : nullptr;
+	const TActorIterator<APlayerStart> Start(GetWorld());
+	FNavLocation Street;
+	if (!Ground || !Start || !Nav->ProjectPointToNavigation(Start->GetActorLocation(), Street, FVector(200.0, 200.0, 400.0), Ground) || Me->TraverseKind() != Wow::Movement::Traverse::None || Me->GetVelocity().Size2D() > (bWas ? 500.0 : 60.0) || Wow::Drop::InAir(Me->DropPhase()))
+	{
+		bStray = bWas && Me->TraverseKind() != Wow::Movement::Traverse::None;
+		return;
+	}
+	const FVector Feet = Me->FeetLocation();
+	auto Joined = [&](const FVector& At, const FVector& Within, FVector& Out)
+	{
+		FNavLocation On;
+		if (!Nav->ProjectPointToNavigation(At, On, Within, Ground))
+		{
+			return false;
+		}
+		Out = On.Location;
+		FPathFindingQuery Query(this, *Ground, On.Location, Street.Location);
+		Query.SetAllowPartialPaths(false);
+		return Nav->TestPathSync(Query);
+	};
+	FVector On;
+	if (Joined(Feet, FVector(45.0, 45.0, 60.0), On))
+	{
+		StrayTries = 0;
+		return;
+	}
+	// The nearest there is: clear for a man on his feet, or bent, or over what is in the way.
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowBotWayOut), false, Me);
+	const FCollisionObjectQueryParams Solid(FCollisionObjectQueryParams::AllStaticObjects);
+	double Best = -1.0;
+	const double Turn = FMath::FRand() * UE_TWO_PI;
+	for (const double R : {130.0, 220.0, 320.0, 450.0, 620.0})
+	{
+		for (int32 K = 0; K < 16; ++K)
+		{
+			const double A = Turn + K * UE_TWO_PI / 16.0;
+			FVector To;
+			if (!Joined(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * R, FVector(50.0, 50.0, 400.0), To))
+			{
+				continue;
+			}
+			const FVector Up(0.0, 0.0, 1.0);
+			auto Open = [&](double Low, double High)
+			{
+				FHitResult Hit;
+				const FCollisionShape Body = FCollisionShape::MakeCapsule(28.f, static_cast<float>((High - Low) * 0.5));
+				return !GetWorld()->SweepSingleByObjectType(Hit, Feet + Up * (Low + High) * 0.5, FVector(To.X, To.Y, Feet.Z) + Up * (Low + High) * 0.5, FQuat::Identity, Solid, Body, Params);
+			};
+			const bool bUpright = Open(45.0, 175.0);
+			const bool bBent = !bUpright && Open(45.0, 115.0);
+			const bool bOver = !bUpright && !bBent && Open(125.0, 185.0);
+			// (What was tried and did not do gives way to the rest.)
+			const double Score = (bUpright ? 4.0 : (bBent ? 3.0 : (bOver ? 2.0 : 0.5))) - R * 0.002 + FMath::FRand() * StrayTries * 0.4;
+			if (Score > Best)
+			{
+				Best = Score;
+				StrayTo = To;
+				bStrayLow = bBent;
+				bStray = true;
+			}
+		}
+		if (Best > 1.5 && StrayTries < 4)
+		{
+			break;
+		}
+	}
+	if (bStray)
+	{
+		++StrayTries;
+		MeshAt = Now + 0.8;
+		HopLeft = bStrayLow || StrayTries % 2 == 0 ? 0.0 : 0.4;
+	}
+}
+
 void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
 {
 	AWowCharacter* Me = GetPawn<AWowCharacter>();
@@ -237,22 +327,7 @@ void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
 	const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
 	HopLeft = FMath::Max(0.0, HopLeft - DeltaSeconds);
 	AsideLeft = FMath::Max(0.0, AsideLeft - DeltaSeconds);
-	if (Now >= MeshAt)
-	{
-		const bool bWas = bStray;
-		MeshAt = Now + (bWas ? 0.4 : 1.5);
-		bStray = false;
-		const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-		FNavLocation On;
-		if (Nav && Me->TraverseKind() == Wow::Movement::Traverse::None && Me->GetVelocity().Size2D() < (bWas ? 500.0 : 60.0) && !Wow::Drop::InAir(Me->DropPhase())
-			&& !Nav->ProjectPointToNavigation(Me->FeetLocation(), On, FVector(45.0, 45.0, 60.0)) && Nav->ProjectPointToNavigation(Me->FeetLocation(), On, FVector(400.0, 400.0, 500.0)))
-		{
-			bStray = true;
-			StrayTo = On.Location;
-			HopLeft = FMath::FRand() < 0.4f ? 0.3 : 0.0;
-		}
-	}
-	if (bStray)
+	if (bStray && I.bMove)
 	{
 		StopMovement();
 		LastMoveGoal = FVector(FLT_MAX);
@@ -636,6 +711,14 @@ void AWowBotController::Tick(float DeltaSeconds)
 		I.bSprint = Off > 800.0;
 		I.bCrouch = bUse;
 	}
+	if (I.Target == 0 && !I.bHeal && !I.bPills && !bUse)
+	{
+		FindWayOut();
+	}
+	else
+	{
+		bStray = false;
+	}
 	// A grenade: where the target went behind cover (the brain decides, a player's throw does it).
 	UWowWeaponComponent* Gun = Me->GetWeapon();
 	// A smoke before the squad crosses the open (his leader's order, thrown once).
@@ -690,6 +773,16 @@ void AWowBotController::Tick(float DeltaSeconds)
 			bReleasing = false;
 		}
 		I.bMove = false;
+	}
+	// Out of where no way leads from, unless he has somebody in front of him.
+	else if (bStray)
+	{
+		I.bMove = true;
+		I.bStep = false;
+		I.bSprint = false;
+		I.bProne = false;
+		I.bCrouch = bStrayLow;
+		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), FRotator(0.0, (StrayTo - Me->GetActorLocation()).Rotation().Yaw, 0.0), DeltaSeconds, static_cast<float>(TurnRate)));
 	}
 	// Look: turn the view towards the point, at a human's turning speed.
 	else if (I.bLook)

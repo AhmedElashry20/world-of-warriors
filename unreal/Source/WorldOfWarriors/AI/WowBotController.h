@@ -34,6 +34,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	TArray<FVector> PatrolPoints;
 
+	// On his way out of where no way leads from.
+	bool IsStray() const { return bStray; }
 	Wow::Ai::Brain* GetBrain() const { return Brain.Get(); }
 
 	// Server events passed on to the brain.
@@ -83,9 +85,12 @@ private:
 	double AsideLeft = 0.0;
 	double AsideWay = 1.0;
 	double AskedAt = -100.0;
-	// Off the mesh (on a crate, a car, a wall he got over): no way leads from there, so straight down to it.
+	// No way leads from where he is: straight to the nearest ground that is joined to the streets.
+	void FindWayOut();
 	double MeshAt = 0.0;
 	bool bStray = false;
+	bool bStrayLow = false;
+	int32 StrayTries = 0;
 	FVector StrayTo = FVector::ZeroVector;
 	bool bWalking = false;
 	// Out of rounds with somebody near: the pistol, until it is quiet.
