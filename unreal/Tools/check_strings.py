@@ -19,8 +19,8 @@ def main():
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
             for key in re.findall(r'"([a-z_]+\.[a-z0-9_.]*[a-z0-9])"', line):
-                # (A hint's key is the setting's with "_hint" after it; a file's name is no key.)
-                if key.split(".")[0] in areas and not key.endswith(".json") and not {key, key + "_hint"} & have:
+                # (A hint's key is the setting's with ".hint" after it; a file's name is no key.)
+                if key.split(".")[0] in areas and not key.endswith(".json") and not {key, key + ".hint"} & have:
                     wrong.append("%s (%s:%d)" % (key, path.name, number))
     wrong += ["%s has no Arabic" % k for k in sorted(have - arabic) if k not in ("keys", "Key") and "." in k]
     print("\n".join(wrong), end="\n" if wrong else "")
