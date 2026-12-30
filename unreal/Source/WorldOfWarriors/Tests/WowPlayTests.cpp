@@ -310,7 +310,7 @@ public:
 			const double For = World->GetTimeSeconds() - StepAt;
 			Key(PC, EKeys::LeftMouseButton, For > 0.3);
 			const float Left = Foe->FindComponentByClass<UWowVitalsComponent>()->GetHealth();
-			if (Foe->IsAlive() && For < 6.0)
+			if (Foe->IsAlive() && For < 12.0)      // (he does not stand still for it: he may have a wall between them a while)
 			{
 				return false;
 			}
@@ -344,7 +344,8 @@ private:
 		PC->SetControlRotation((Foe->GetActorLocation() + FVector(0, 0, 25) - Me->GetPawnViewLocation()).Rotation());
 	}
 
-	// The body comes back, alive and whole, near a start of its own team.
+	// The body comes back, alive and whole: at a start of its own team, or beside cover with no enemy near
+	// (Rules/WowReturns.h: never within 32 m of one; a little less here, for the steps he has taken since).
 	bool Return(const UWorld* World, const AWowCharacter* Me)
 	{
 		const double For = World->GetTimeSeconds() - StepAt;
@@ -358,7 +359,12 @@ private:
 			{
 				Near = It->PlayerStartTag == Tag ? FMath::Min(Near, FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation())) : Near;
 			}
-			Test->TestTrue(FString::Printf(TEXT("at a start of its own team (%.0f cm off)"), Near), Near < 1200.0);     // (his squad comes back round it)
+			double Enemy = 1e12;
+			for (TActorIterator<AWowCharacter> It(World); It; ++It)
+			{
+				Enemy = It->IsAlive() && TeamOf(*It) != TeamOf(Me) ? FMath::Min(Enemy, FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation())) : Enemy;
+			}
+			Test->TestTrue(FString::Printf(TEXT("at a start of its own team (%.0f cm off), or far from any enemy (%.0f cm)"), Near, Enemy), Near < 1200.0 || Enemy > 2800.0);
 			BattleFrom = GFrameCounter;
 			BattleAt = FPlatformTime::Seconds();
 			Step = EPlayStep::Battle;
