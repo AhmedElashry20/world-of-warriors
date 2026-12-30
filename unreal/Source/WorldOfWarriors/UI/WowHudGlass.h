@@ -86,6 +86,8 @@ private:
 	FVector2f Size = FVector2f(1920.f, 1080.f);
 	FMargin Safe;                // the free edges, the HUD's own margin in them
 	float Scale = 1.f;
+	bool bFingers = false;       // played by fingers on the glass: the foot of the screen is the buttons'
+	bool bLeftHanded = false;    // ... and they stand on the other side
 
 	void Gather();
 	// Where a place in the world is on the glass; false when it is behind.

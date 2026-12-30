@@ -9,6 +9,7 @@
 #include "Game/WowGameState.h"
 #include "Game/WowUserSettings.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowHands.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowCompass.h"
 #include "Rules/WowDrop.h"
@@ -186,6 +187,9 @@ void SWowGlass::Tick(const FGeometry& Geo, const double InNow, const float Dt)
 	{
 		return;
 	}
+	const UWowHands* Hands = UWowHands::Of(Now.PC);
+	bFingers = Hands && Hands->OnGlass();
+	bLeftHanded = bFingers && Hands->Glass().Set.bLeftHanded;
 	FadeIn = FMath::Min(1.f, FadeIn + Dt * 2.f);
 	StepSights(Dt);
 	StepBody(Dt);

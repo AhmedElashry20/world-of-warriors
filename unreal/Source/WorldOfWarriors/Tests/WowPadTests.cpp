@@ -224,6 +224,12 @@ public:
 		}
 		if (At < 0)
 		{
+			// (Until the count at the start is over nobody moves.)
+			if (const AWowGameState* State = S.World->GetGameState<AWowGameState>(); !State || State->bHeld)
+			{
+				return false;
+			}
+			FaceTheOpen(S);
 			FSlateApplication::Get().SetAllUserFocusToGameViewport();
 			return Next(S);
 		}
@@ -244,6 +250,26 @@ public:
 	}
 
 private:
+	// Turned the way that is open furthest: he starts wherever the match put him, before a wall too.
+	static void FaceTheOpen(FHandScene& S)
+	{
+		FCollisionQueryParams Not(NAME_None, false, S.Me);
+		double Best = 0.0, Yaw = S.PC->GetControlRotation().Yaw;
+		const FVector Eye = S.Me->GetPawnViewLocation();
+		for (double Way = 0.0; Way < 360.0; Way += 10.0)
+		{
+			FHitResult Hit;
+			const FVector To = Eye + FRotator(0.0, Way, 0.0).Vector() * 6000.0;
+			// (As wide as a man: he is to walk there.)
+			const double Far = S.World->SweepSingleByChannel(Hit, Eye, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(35.f), Not) ? Hit.Distance : 6000.0;
+			if (Far > Best)
+			{
+				Best = Far;
+				Yaw = Way;
+			}
+		}
+		S.PC->SetControlRotation(FRotator(0.0, Yaw, 0.0));
+	}
 	bool Next(FHandScene& S)
 	{
 		if (++At >= Steps.Num())

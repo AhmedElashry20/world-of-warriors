@@ -51,7 +51,7 @@ void SWowGlass::DrawBody(const FWowPen& Pen) const
 		return;
 	}
 	using namespace WowUi;
-	const float Foot = Size.Y - Safe.Bottom, X = Safe.Left;
+	const float Foot = Size.Y - Safe.Bottom, X = bLeftHanded ? Size.X - Safe.Right - 380.f : Safe.Left;
 	const float Max = FMath::Max(1.f, Now.Body->GetMaxHealth());
 	const float Health = FMath::Max(0.f, Now.Body->GetHealth());
 	const Wow::Hud::Level Level = Wow::Hud::HealthLevel(Health / Max);
@@ -196,7 +196,7 @@ void SWowGlass::DrawNeeds(const FWowPen& Pen) const
 		{"need_rest", 1.f - Now.Body->GetFatigue() / 100.f, TEXT("hud.fatigue"), NAME_None},
 		{"need_flask", Flask > 0.f ? Now.Body->GetFlaskMl() / Flask : 0.f, nullptr, NAME_None},
 	};
-	const float X = Safe.Left + 412.f, Y = Size.Y - Safe.Bottom - 36.f;
+	const float X = bLeftHanded ? Size.X - Safe.Right - 690.f : Safe.Left + 412.f, Y = Size.Y - Safe.Bottom - 36.f;
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Needs); ++I)
 	{
 		const FNeed& N = Needs[I];
@@ -225,7 +225,8 @@ void SWowGlass::DrawGun(const FWowPen& Pen) const
 	using namespace WowUi;
 	const FWowWeaponState& St = Now.Gun->GetState();
 	const Wow::Loadout* L = Now.Gun->GetLoadout();
-	const float Right = Size.X - Safe.Right, Foot = Size.Y - Safe.Bottom;
+	// (By fingers it stands in the middle: the corners are the thumbs'.)
+	const float Right = bFingers ? Size.X * 0.5f + 190.f : Size.X - Safe.Right, Foot = Size.Y - Safe.Bottom;
 	Pen.Haze({Right - 150.f, Foot - 72.f}, {430.f, 200.f}, 0.76f);
 
 	// ---- What is in it ----

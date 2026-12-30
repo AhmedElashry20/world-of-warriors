@@ -518,7 +518,7 @@ void SWowGlass::DrawPrompts(const FWowPen& Pen) const
 	{
 		const FWowLabel& L = Say("toast", 23.f);
 		const float W = L.Measure(Pen.Geo.Scale).X;
-		const FVector2f At(Mid, Size.Y - Safe.Bottom - 132.f + 10.f * (1.f - ToastIn));
+		const FVector2f At(Mid, Size.Y - Safe.Bottom - (bFingers ? 232.f : 132.f) + 10.f * (1.f - ToastIn));
 		Plate(Pen, At - FVector2f(W * 0.5f + 48.f, 24.f), {W + 72.f, 48.f}, 0.7f * ToastIn);
 		Pen.Box({Pen.bRtl ? At.X + W * 0.5f + 20.f : At.X - W * 0.5f - 48.f, At.Y - 24.f}, {4.f, 48.f}, Fade(Colour::Brass, ToastIn), nullptr, 1);
 		Pen.Icon("star8", {Pen.bRtl ? At.X + W * 0.5f + 2.f : At.X - W * 0.5f - 26.f, At.Y}, 19.f, Fade(Colour::Brass, ToastIn), 2);

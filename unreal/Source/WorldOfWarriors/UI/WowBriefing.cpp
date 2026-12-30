@@ -14,6 +14,7 @@
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/StringTableCore.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Player/WowHands.h"
 #include "Styling/CoreStyle.h"
 #include "UI/WowHudGlass.h"
 #include "Widgets/Images/SImage.h"
@@ -112,14 +113,14 @@ public:
 				.ColorAndOpacity(C)
 				.ShadowOffset(FVector2D(1.3, 1.6))
 				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.75f))
-				.WrapTextAt(560.f)
+				.WrapTextAt(520.f)
 				.RenderOpacity(0.f);
 		};
 		TSharedPtr<SVerticalBox> Said;
 		ChildSlot
 		[
 			SNew(SOverlay)
-			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(44.f, 0.f, 44.f, 250.f)
+			+ SOverlay::Slot().Expose(BriefSlot).HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(44.f, 0.f, 44.f, 250.f)
 			[
 				SAssignNew(BriefBox, SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 6.f, 16.f, 4.f)
@@ -139,7 +140,7 @@ public:
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[Line(Brief[3], 21.f, false, WowBriefingPage::Dim)]
 				]
 			]
-			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(30.f, 120.f, 30.f, 0.f)
+			+ SOverlay::Slot().Expose(SaidSlot).HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(30.f, 0.f, 30.f, 60.f)
 			[
 				SAssignNew(Said, SVerticalBox)
 			]
@@ -159,6 +160,24 @@ public:
 				]
 			];
 		}
+	}
+
+	// By fingers: both at the top, beside the small map; everywhere else on that side is a button's.
+	void Fingers(bool bNow)
+	{
+		if (bNow == bFingers)
+		{
+			return;
+		}
+		bFingers = bNow;
+		// (The small map is at the left in either language; what is said starts at the right in Arabic.)
+		const EHorizontalAlignment Side = bNow && FInternationalization::Get().GetCurrentCulture()->IsRightToLeft() ? HAlign_Right : HAlign_Left;
+		BriefSlot->SetHorizontalAlignment(Side);
+		BriefSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Bottom);
+		BriefSlot->SetPadding(bNow ? FMargin(310.f, 24.f, 310.f, 0.f) : FMargin(44.f, 0.f, 44.f, 250.f));
+		SaidSlot->SetHorizontalAlignment(Side);
+		SaidSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Center);
+		SaidSlot->SetPadding(bNow ? FMargin(310.f, 236.f, 310.f, 0.f) : FMargin(30.f, 0.f, 30.f, 60.f));
 	}
 
 	void ShowBrief(const FText& Mode, const FText& Place, const FText& Where, const FText& Order, double Now)
@@ -207,6 +226,9 @@ public:
 	}
 
 private:
+	SOverlay::FOverlaySlot* BriefSlot = nullptr;
+	SOverlay::FOverlaySlot* SaidSlot = nullptr;
+	bool bFingers = false;
 	TSharedPtr<SHorizontalBox> BriefBox;
 	TSharedPtr<STextBlock> Brief[4];
 	TSharedPtr<SBorder> Plates[WowBriefingPage::Lines];
@@ -341,6 +363,8 @@ void UWowBriefingSubsystem::Tick(float DeltaTime)
 		Heard = GS;
 		Ear = GS->OnRadio.AddUObject(this, &UWowBriefingSubsystem::Say);
 	}
+	const UWowHands* Hands = UWowHands::Of(PC);
+	Page->Fingers(Hands && Hands->OnGlass());
 	const bool bReady = GS->Phase == EWowMatchPhase::Warmup && GS->Round > 0 && !GS->ModeKey.IsNone();
 	if (bReady && ToldRound != GS->Round)
 	{
