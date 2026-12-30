@@ -61,7 +61,7 @@ bool Same(double A, double B)
 TEST(story_data_order_and_open)
 {
 	const std::vector<std::string> O = Order();
-	Check(O == std::vector<std::string>{"m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"}, "three missions, in order");
+	Check(O.size() == 16 && O.front() == "m1_dirah_sunset" && O[4] == "m5_baghdad_night" && O.back() == "m16_dubai_rain", "sixteen missions, in order");
 	for (const std::string& Id : O)
 	{
 		const Mission M = Load(Id);
@@ -78,7 +78,7 @@ TEST(story_data_order_and_open)
 	const Mission M2 = Load("m2_cairo_dawn");
 	Check(M1.Xp == 200.0, "the first mission's experience");
 	Check(M2.Map == "cairo" && M2.Time == "morning" && M2.bAlliesFollow && M2.Steps.size() == 5 && M2.Steps[3].K == Kind::Plant, "Cairo at dawn, a charge to set");
-	Check(NextId(O, {}) == "m1_dirah_sunset" && NextId(O, {"m1_dirah_sunset"}) == "m2_cairo_dawn" && NextId(O, O) == "m3_jeddah_noon", "the next one");
+	Check(NextId(O, {}) == "m1_dirah_sunset" && NextId(O, {"m1_dirah_sunset"}) == "m2_cairo_dawn" && NextId(O, O) == "m16_dubai_rain", "the next one");
 	Check(OpenIds(O, {}) == std::vector<std::string>{"m1_dirah_sunset"} && OpenIds(O, {"m1_dirah_sunset"}).size() == 2 && OpenIds(O, O) == O, "open ones");
 }
 
@@ -104,6 +104,13 @@ TEST(story_every_text_has_a_string)
 		for (const Step& S : M.Steps)
 		{
 			Need.push_back(S.Objective);
+			for (const std::string& K : {S.Lost, S.EscortLost})
+			{
+				if (!K.empty())
+				{
+					Need.push_back(K);
+				}
+			}
 			for (const Line& Ln : S.Lines)
 			{
 				Need.push_back(Ln.Who);
@@ -208,4 +215,99 @@ TEST(story_overrun_plant_fail_clients_bad_data)
 	Check(!Parse("step=fly\n", Bad, Error) && !Error.empty(), "an unknown step kind is refused, with the line");
 	Check(!Parse("id=x\nstep=goto\nline=who|say\n", Bad, Error), "a radio line needs its time");
 	Check(!Parse("nonsense\n", Bad, Error), "a line without '='");
+}
+
+TEST(story_every_field_of_the_data_is_read)
+{
+	const Mission M10 = Load("m10_khartoum_sunset");
+	const Step& Rescue = M10.Steps[1];
+	Check(M10.Chapter == 3 && M10.Tier == 9 && Rescue.K == Kind::Rescue && Rescue.Ally == 1 && Rescue.Count == 4 && Rescue.GuardRadius == 35.0,
+		"a rescue: the captive, its guards and their ring");
+	const Step& Out = M10.Steps[3];
+	Check(Out.Chase == 3 && Out.Limit == 60.0 && Out.Lost == "story.m10.lost_time" && Out.EscortAlly == 1 && Out.EscortLost == "story.m10.escort_lost",
+		"the way out: the chase, the limit, the one to keep alive");
+	const Mission M15 = Load("m15_abudhabi_sunset");
+	const Step& Search = M15.Steps[1];
+	Check(Search.K == Kind::Search && Search.bUnseen && Search.Guards == 4 && Search.Count == 3 && Search.Limit == 240.0, "an unseen search");
+	const Step& Plant = M15.Steps[2];
+	Check(!Plant.bBlast && Plant.bUnseen && Plant.GuardRadius == 40.0, "a beacon under sentries' eyes");
+	const Step Reach = Load("m16_dubai_rain").Steps[0];
+	Check(Reach.bUnseen && Reach.GuardNear == 20.0 && Reach.GuardRadius == 45.0, "sentries' ring");
+}
+
+namespace
+{
+Mission From(const std::string& Steps)
+{
+	Mission M;
+	std::string Error;
+	Check(Parse("id=s\ntitle=t\nmap=riyadh\nally=a\nally=b\n" + Steps + "step=extract\nat=extract\nobjective=o\n", M, Error), "reads (" + Error + ")");
+	return M;
+}
+const std::string SearchStep = "step=search\nat=landmark\nradius=60\ncount=3\nobjective=o\n";
+}
+
+TEST(story_search)
+{
+	Mission M = From(SearchStep);
+	Check(M.Problems().empty() && !M.MarkFound(0), "sound; nothing is found before it begins");
+	M.Begin();
+	Check(!M.Tick(1.0, 0.0, 0).bDone, "standing at the place does nothing: the points count");
+	Check(M.MarkFound(2) && !M.MarkFound(2) && !M.MarkFound(3) && !M.MarkFound(-1), "a point is found once, any order, and only one it has");
+	Mission Copy = From(SearchStep);
+	Copy.SetFromServer(M.GetState(), M.StepIndex(), 0.0, 0.0, M.FoundBits());
+	Check(Copy.FoundCount() == 1 && Copy.IsFound(2), "a client is told what was found");
+	M.MarkFound(0);
+	Check(!M.Tick(0.1, 0.0, 0).bDone, "two of three");
+	M.MarkFound(1);
+	Check(M.Tick(0.1, 99.0, 0).bDone && M.StepIndex() == 1 && M.FoundBits() == 0, "all found: on, wherever the player stands");
+	Check(From("step=search\nat=a\nradius=60\nobjective=o\n").Problems().size() == 1
+			&& From("step=search\nat=a\nradius=5\ncount=3\nobjective=o\n").Problems().size() == 1
+			&& From("step=search\nat=a\nradius=60\ncount=99\nobjective=o\n").Problems().size() == 1,
+		"no count, a tiny radius, too many points");
+}
+
+TEST(story_limit_and_unseen)
+{
+	Mission M = From(SearchStep + "limit=30\nlost=story.m9.lost_time\n");
+	M.Begin();
+	M.Tick(29.0, 0.0, 0);
+	Check(M.GetState() == State::Playing && Same(M.LimitLeft(), 1.0), "a second left");
+	M.Tick(1.0, 0.0, 0);
+	Check(M.GetState() == State::Failed && M.FailKey() == "story.m9.lost_time", "time out: lost, the step's own words");
+	Mission Plain = From("step=goto\nat=a\nobjective=o\nlimit=20\n");
+	Plain.Begin();
+	Plain.Tick(20.0, 50.0, 0);
+	Check(Plain.FailKey() == "story.lost_time", "the common words");
+	Mission Just = From("step=goto\nat=a\nobjective=o\nlimit=20\n");
+	Just.Begin();
+	Check(Just.Tick(20.0, 1.0, 0).bDone, "done on the very tick it runs out counts");
+
+	Mission Loud = From(SearchStep);
+	Loud.Begin();
+	Loud.Tick(1.0, 0.0, 0, false, false, true);
+	Check(Loud.GetState() == State::Playing, "a step that is not unseen does not care");
+	Mission Quiet = From(SearchStep + "unseen=1\nguards=2\n");
+	Check(Quiet.Problems().empty(), "sound");
+	Quiet.Begin();
+	Quiet.Tick(1.0, 0.0, 0, false, false, true);
+	Check(Quiet.GetState() == State::Failed && Quiet.FailKey() == "story.lost_spotted", "seen: lost");
+	Check(From(SearchStep + "unseen=1\n").Problems().size() == 1 && From("step=clear\nat=a\ncount=2\nradius=20\nobjective=o\nunseen=1\nguards=2\n").Problems().size() == 1,
+		"no sentries; not on a clear");
+}
+
+TEST(story_rescue_escort_and_heads)
+{
+	const std::string Steps = "step=rescue\nat=landmark\nradius=6\nally_index=1\ncount=4\nguard_radius=35\nobjective=o\n"
+							  "step=hold\nat=landmark\nradius=12\nseconds=30\nobjective=o\nescort=1|story.m7.escort_lost\n";
+	Mission M = From(Steps);
+	Check(M.Problems().empty() && M.Captive() == 1, "sound; the second ally is the captive");
+	M.Begin();
+	Check(!M.Tick(1.0, 2.0, 2).bDone, "at the captive with guards up: not freed");
+	Check(!M.Tick(1.0, 20.0, 0).bDone, "guards down but not there");
+	Check(M.Tick(1.0, 2.0, 0).bDone && M.Captive() == -1 && M.EscortAlly() == 1, "freed; from now the one to keep alive");
+	M.Tick(1.0, 2.0, 0, false, true);
+	Check(M.GetState() == State::Failed && M.FailKey() == "story.m7.escort_lost", "it falls: lost");
+	Check(From("step=rescue\nat=a\nally_index=5\ncount=1\nguard_radius=35\nobjective=o\n").Problems().size() == 1, "an ally it does not have");
+	Check(WonHead(1, 1) == "story.won" && WonHead(1, 2) == "story.chapter_done.1" && WonHead(4, 0) == "story.campaign_complete", "the end's heading");
 }

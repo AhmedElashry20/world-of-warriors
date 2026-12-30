@@ -12,7 +12,8 @@ namespace
 	bool KindOf(const std::string& Name, Kind& Out)
 	{
 		static const std::pair<const char*, Kind> Names[] = {
-			{"goto", Kind::Goto}, {"clear", Kind::Clear}, {"hold", Kind::Hold}, {"plant", Kind::Plant}, {"extract", Kind::Extract}};
+			{"goto", Kind::Goto}, {"clear", Kind::Clear}, {"hold", Kind::Hold}, {"plant", Kind::Plant}, {"extract", Kind::Extract},
+			{"search", Kind::Search}, {"rescue", Kind::Rescue}};
 		for (const auto& [N, K] : Names)
 		{
 			if (Name == N)
@@ -72,6 +73,46 @@ std::vector<std::string> Mission::Problems() const
 		{
 			Out.push_back("step " + std::to_string(I) + ": clear needs a count");
 		}
+		const std::string Tag = "step " + std::to_string(I) + ": ";
+		const int Allied = static_cast<int>(Allies.size());
+		if (St.K == Kind::Search && (St.Count < 1 || St.Count > SearchMax || St.Radius < 15.0))
+		{
+			Out.push_back(Tag + "search needs a count of 1-12 and a radius of 15 m or more");
+		}
+		if (St.K == Kind::Rescue && (St.Ally < 0 || St.Ally >= Allied || St.Count < 0 || St.GuardRadius < 10.0))
+		{
+			Out.push_back(Tag + "rescue needs an ally of the mission, a guard count and a guard_radius of 10 m or more");
+		}
+		if (St.Limit != 0.0 && (St.Limit < LimitMin || St.Limit > LimitMax))
+		{
+			Out.push_back(Tag + "limit is seconds, 10 to 900");
+		}
+		if (St.Chase != 0 && (St.K != Kind::Extract || St.Chase < 1 || St.Chase > ChaseMax))
+		{
+			Out.push_back(Tag + "chase is for an extract, 1 to 8");
+		}
+		const bool bSentried = St.K == Kind::Goto || St.K == Kind::Plant;
+		if (St.bUnseen && !(bSentried || St.K == Kind::Search))
+		{
+			Out.push_back(Tag + "unseen is for goto, search and plant only");
+		}
+		if (St.bUnseen && St.Guards < 1)
+		{
+			Out.push_back(Tag + "unseen needs guards (sentries) of 1 or more");
+		}
+		if (St.Guards > 0 && bSentried && (!St.bUnseen || St.GuardRadius < 20.0))
+		{
+			Out.push_back(Tag + "sentries need unseen and a guard_radius of 20 m or more");
+		}
+		const double Ring = St.GuardRadius > 0.0 ? St.GuardRadius : St.Radius;
+		if (St.GuardNear > 0.0 && St.GuardNear >= Ring * 0.8)
+		{
+			Out.push_back(Tag + "guard_near must lie inside the guard ring");
+		}
+		if ((St.EscortAlly >= 0 || !St.EscortLost.empty()) && (St.EscortAlly < 0 || St.EscortAlly >= Allied || St.EscortLost.empty()))
+		{
+			Out.push_back(Tag + "escort needs an ally of the mission and a lost text");
+		}
 	}
 	return Out;
 }
@@ -100,14 +141,79 @@ void Mission::Enter(size_t I)
 	Over = 0.0;
 	StepTime = 0.0;
 	Said = 0;
+	Found = 0;
 }
 
-TickResult Mission::Tick(double Dt, double Dist, int EnemiesNear, bool bUsing)
+std::string Mission::LostText(const char* Fallback) const
+{
+	const Step* St = Current();
+	return St && !St->Lost.empty() ? St->Lost : std::string(Fallback);
+}
+
+bool Mission::MarkFound(int I)
+{
+	const Step* St = Current();
+	if (S != State::Playing || !St || St->K != Kind::Search || I < 0 || I >= St->Count || I >= SearchMax || IsFound(I))
+	{
+		return false;
+	}
+	Found |= 1u << I;
+	return true;
+}
+
+int Mission::FoundCount() const
+{
+	int N = 0;
+	for (int I = 0; I < SearchMax; ++I)
+	{
+		N += IsFound(I) ? 1 : 0;
+	}
+	return N;
+}
+
+int Mission::Captive() const
+{
+	for (size_t I = Index; I < Steps.size(); ++I)
+	{
+		if (Steps[I].K == Kind::Rescue)
+		{
+			return Steps[I].Ally;
+		}
+	}
+	return -1;
+}
+
+bool Mission::Unseen() const
+{
+	const Step* St = Current();
+	return S == State::Playing && St && St->bUnseen && (St->K == Kind::Goto || St->K == Kind::Search || St->K == Kind::Plant);
+}
+
+double Mission::LimitLeft() const
+{
+	const Step* St = Current();
+	return St && St->Limit > 0.0 ? std::max(St->Limit - StepTime, 0.0) : 0.0;
+}
+
+TickResult Mission::Tick(double Dt, double Dist, int EnemiesNear, bool bUsing, bool bEscortDown, bool bSpotted)
 {
 	TickResult Out;
 	const Step* St = Current();
 	if (S != State::Playing || !St || !std::isfinite(Dt) || Dt < 0.0)
 	{
+		return Out;
+	}
+	// The ally to keep alive fell, or a stealth step was seen: lost, whatever else it has done.
+	if (bEscortDown && St->EscortAlly >= 0)
+	{
+		Why = St->EscortLost;
+		S = State::Failed;
+		return Out;
+	}
+	if (bSpotted && Unseen())
+	{
+		Why = LostText("story.lost_spotted");
+		S = State::Failed;
 		return Out;
 	}
 	StepTime += Dt;
@@ -154,6 +260,19 @@ TickResult Mission::Tick(double Dt, double Dist, int EnemiesNear, bool bUsing)
 		}
 		bFinished = HeldFor >= St->Seconds;
 		break;
+	case Kind::Search:
+		bFinished = FoundCount() >= St->Count;
+		break;
+	case Kind::Rescue:
+		bFinished = bInside && EnemiesNear == 0 && StepTime > 0.5;
+		break;
+	}
+	// Time up with the step not done (done on the very tick it runs out counts as done).
+	if (!bFinished && St->Limit > 0.0 && StepTime >= St->Limit)
+	{
+		Why = LostText("story.lost_time");
+		S = State::Failed;
+		return Out;
 	}
 	if (bFinished)
 	{
@@ -176,7 +295,8 @@ double Mission::HoldLeft() const
 	return St && (St->K == Kind::Hold || St->K == Kind::Plant) ? std::max(St->Seconds - HeldFor, 0.0) : 0.0;
 }
 
-void Mission::SetFromServer(State InState, size_t InIndex, double InHeld, double InOverrun)
+void Mission::SetFromServer(State InState, size_t InIndex, double InHeld, double InOverrun, unsigned InFound,
+	const std::string& InWhy, double InStepTime)
 {
 	S = InState;
 	if (InIndex != Index)
@@ -185,6 +305,9 @@ void Mission::SetFromServer(State InState, size_t InIndex, double InHeld, double
 	}
 	HeldFor = std::isfinite(InHeld) ? InHeld : 0.0;
 	Over = std::isfinite(InOverrun) ? InOverrun : 0.0;
+	Found = InFound & ((1u << SearchMax) - 1u);
+	Why = InWhy;
+	StepTime = std::isfinite(InStepTime) && InStepTime >= 0.0 ? InStepTime : 0.0;
 }
 
 bool Parse(const std::string& Text, Mission& Out, std::string& Error)
@@ -234,45 +357,52 @@ bool Parse(const std::string& Text, Mission& Out, std::string& Error)
 			M.Steps.push_back(St);
 			Cur = &M.Steps.back();
 		}
-		else if (Cur && (Key == "at" || Key == "objective" || Key == "radius" || Key == "seconds" || Key == "count" || Key == "line"))
+		else if (Cur && (Key == "at" || Key == "objective" || Key == "lost"))
 		{
-			if (Key == "at")
+			(Key == "at" ? Cur->At : Key == "objective" ? Cur->Objective : Cur->Lost) = Val;
+		}
+		else if (Cur && Key == "line")
+		{
+			const size_t A = Val.find('|');
+			const size_t B = A == std::string::npos ? A : Val.find('|', A + 1);
+			Line Ln;
+			if (B == std::string::npos || !Number(Val.substr(B + 1), Ln.After) || Ln.After < 0.0)
 			{
-				Cur->At = Val;
+				return Bad("a line is who|say|after");
 			}
-			else if (Key == "objective")
+			Ln.Who = Val.substr(0, A);
+			Ln.Say = Val.substr(A + 1, B - A - 1);
+			Cur->Lines.push_back(Ln);
+		}
+		else if (Cur && Key == "escort")
+		{
+			const size_t A = Val.find('|');
+			if (A == std::string::npos || !Number(Val.substr(0, A), N) || N < 0.0 || N > 100.0)
 			{
-				Cur->Objective = Val;
+				return Bad("an escort is ally|lost");
 			}
-			else if (Key == "line")
-			{
-				const size_t A = Val.find('|');
-				const size_t B = A == std::string::npos ? A : Val.find('|', A + 1);
-				Line Ln;
-				if (B == std::string::npos || !Number(Val.substr(B + 1), Ln.After) || Ln.After < 0.0)
-				{
-					return Bad("a line is who|say|after");
-				}
-				Ln.Who = Val.substr(0, A);
-				Ln.Say = Val.substr(A + 1, B - A - 1);
-				Cur->Lines.push_back(Ln);
-			}
-			else if (!Number(Val, N) || N < 0.0)
+			Cur->EscortAlly = static_cast<int>(N);
+			Cur->EscortLost = Val.substr(A + 1);
+		}
+		else if (Cur && (Key == "radius" || Key == "seconds" || Key == "count" || Key == "guards" || Key == "guard_near" || Key == "guard_radius"
+			|| Key == "ally_index" || Key == "chase" || Key == "limit" || Key == "unseen" || Key == "blast"))
+		{
+			if (!Number(Val, N) || N < 0.0 || N > 100000.0)
 			{
 				return Bad("'" + Key + "' needs a number >= 0");
 			}
-			else if (Key == "radius")
-			{
-				Cur->Radius = N;
-			}
-			else if (Key == "seconds")
-			{
-				Cur->Seconds = N;
-			}
-			else
-			{
-				Cur->Count = static_cast<int>(N);
-			}
+			const int I = static_cast<int>(N);
+			if (Key == "radius") { Cur->Radius = N; }
+			else if (Key == "seconds") { Cur->Seconds = N; }
+			else if (Key == "count") { Cur->Count = I; }
+			else if (Key == "guards") { Cur->Guards = I; }
+			else if (Key == "guard_near") { Cur->GuardNear = N; }
+			else if (Key == "guard_radius") { Cur->GuardRadius = N; }
+			else if (Key == "ally_index") { Cur->Ally = I; }
+			else if (Key == "chase") { Cur->Chase = I; }
+			else if (Key == "limit") { Cur->Limit = N; }
+			else if (Key == "unseen") { Cur->bUnseen = I != 0; }
+			else { Cur->bBlast = I != 0; }
 		}
 		else if (Key == "id")
 		{
@@ -302,6 +432,14 @@ bool Parse(const std::string& Text, Mission& Out, std::string& Error)
 		{
 			M.bAlliesFollow = Val == "1";
 		}
+		else if (Key == "chapter" || Key == "tier")
+		{
+			if (!Number(Val, N) || N < 0.0 || N > 20.0)
+			{
+				return Bad("'" + Key + "' needs a number 0..20");
+			}
+			(Key == "chapter" ? M.Chapter : M.Tier) = static_cast<int>(N);
+		}
 		else if (Key == "xp")
 		{
 			if (!Number(Val, N) || N < 0.0 || N > 100000.0)
@@ -317,6 +455,15 @@ bool Parse(const std::string& Text, Mission& Out, std::string& Error)
 	}
 	Out = M;
 	return true;
+}
+
+std::string WonHead(int Chapter, int NextChapter)
+{
+	if (NextChapter <= 0)
+	{
+		return "story.campaign_complete";
+	}
+	return NextChapter != Chapter ? "story.chapter_done." + std::to_string(Chapter) : "story.won";
 }
 
 std::string NextId(const std::vector<std::string>& Order, const std::vector<std::string>& Done)

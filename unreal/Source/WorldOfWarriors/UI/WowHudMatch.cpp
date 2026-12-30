@@ -116,11 +116,11 @@ void SWowGlass::StepLines()
 	{
 		if (G->StoryState == static_cast<int32>(Wow::Story::State::Won))
 		{
-			Add("ui_check", Str(TEXT("story.won")), Colour::Leaf);
+			Add("ui_check", Str(G->StoryEnd.IsNone() ? FString(TEXT("story.won")) : G->StoryEnd.ToString()), Colour::Leaf);
 		}
 		else if (G->StoryState == static_cast<int32>(Wow::Story::State::Failed))
 		{
-			Add("ui_close", Str(TEXT("story.failed")), Colour::Red);
+			Add("ui_close", Str(G->StoryEnd.IsNone() ? FString(TEXT("story.failed")) : G->StoryEnd.ToString()), Colour::Red);
 		}
 		else if (!G->StoryObjective.IsNone())
 		{
@@ -128,6 +128,30 @@ void SWowGlass::StepLines()
 			if (G->StoryHoldLeft > 0.f)
 			{
 				Add("time_noon", Fill(TEXT("story.seconds_left"), {{TEXT("n"), Number(FMath::CeilToInt(G->StoryHoldLeft))}}));
+			}
+			// (The test bed's strings, with its printf places.)
+			if (G->StoryCount > 0)
+			{
+				FString Found = Str(TEXT("story.search_count")).ToString();
+				for (const int32 N : {G->StoryFound, G->StoryCount})
+				{
+					const int32 At = Found.Find(TEXT("%d"));
+					if (At != INDEX_NONE)
+					{
+						Found = Found.Left(At) + Number(N).ToString() + Found.Mid(At + 2);
+					}
+				}
+				Add("ui_check", FText::FromString(Found));
+			}
+			if (G->StoryLimitLeft > 0.f)
+			{
+				const int32 Left = FMath::CeilToInt(G->StoryLimitLeft);
+				const FString Clock = FString::Printf(TEXT("%d:%02d"), Left / 60, Left % 60);
+				Add("time_noon", FText::FromString(Str(TEXT("story.time_left")).ToString().Replace(TEXT("%d:%02d"), *Clock)), Left <= 10 ? Colour::Red : Colour::Sand);
+			}
+			if (G->bStoryUnseen)
+			{
+				Add("ui_close", Str(TEXT("story.unseen")));
 			}
 		}
 	}

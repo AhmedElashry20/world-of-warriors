@@ -76,6 +76,8 @@ public:
 
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
+	// The share of a hit `Victim` takes (a story mission's one to keep alive takes less).
+	virtual float DamageShare(const AController* /*By*/, const AController* /*Victim*/) const { return 1.f; }
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
 
