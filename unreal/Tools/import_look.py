@@ -108,7 +108,9 @@ def air(name, actors):
     if view:
         s = view.get_editor_property("settings")
         four = lambda v: unreal.Vector4(1.0, 1.0, 1.0, v)       # noqa: E731
-        for k, v in dict(white_temp=film["warm"], color_saturation=four(film["sat"]), color_contrast=four(film["contrast"]), auto_exposure_bias=1.0 + film["bright"],
+        for k, v in dict(white_temp=film["warm"], color_saturation=four(film["sat"]), color_contrast=four(film["contrast"]), auto_exposure_bias=0.7 + film["bright"],
+                         # (As an eye does it: a sunlit street and the shade beside it both seen at once.)
+                         local_exposure_highlight_contrast_scale=0.7, local_exposure_shadow_contrast_scale=0.72,
                          bloom_intensity=0.4, vignette_intensity=0.22, film_toe=0.55, film_slope=0.9, film_shoulder=0.26).items():
             put(s, **{"override_" + k: True, k: v})
         view.set_editor_property("settings", s)

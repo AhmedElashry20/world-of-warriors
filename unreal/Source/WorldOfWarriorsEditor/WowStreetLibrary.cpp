@@ -231,6 +231,9 @@ bool UWowStreetLibrary::MakeArray(const TArray<FString>& Files, const FString& A
 			UE_LOG(LogWowStreets, Error, TEXT("No picture %s"), *File);
 			return false;
 		}
+		// (The pictures hold plain numbers, a grain about one half, a normal's axes: a file says sRGB of itself, and
+		// changing it to linear from there made every stuff darker than half its colour and leaned every relief.)
+		Picture.GammaSpace = EGammaSpace::Linear;
 		Picture.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::Linear);
 		if (Wide == 0)
 		{
