@@ -287,12 +287,20 @@ def main(name):
         ways = LIB.ways_clear([at(x, y + 0.9, z) for x, y, z in spots], [at(x, y + 9.5, z) for x, y, z in spots])
         return [0.9 + 8.6 * w for w in ways]
     every = [(x, h["y"], z) for h in homes for x, z in h["spots"]]
+    lies = iter(LIB.floors_at([at(*p) for p in every], 100.0, 150.0))
     found = iter(ceilings(every))
     for h, own in zip(homes, ceilings([(h["at"][0], h["y"], h["at"][1]) for h in homes])):
         heights = [next(found) for _ in h["spots"]]
         h["roof"] = own if 2.2 < own < 7.0 else None
         # (Where a stair goes up through it, or a beam's own shape hangs: left as it is.)
         h["even"] = h["roof"] is not None and all(abs(v - own) < 0.06 for v in heights)
+        # (Where a street's paving runs on into the house, a hand's thickness of it: the floor goes over it.)
+        paved = [v for v in (next(lies) / 100.0 - h["y"] for _ in h["spots"]) if 0.015 < v < 0.05]
+        if len(paved) > 0.04 * len(h["spots"]):
+            up = max(paved) + 0.004 - TOP
+            h["y"] += up
+            h["heights"] = [v + up for v in h["heights"]]
+            h["roof"] = h["roof"] and h["roof"] - up
     floors = lay_floors(name, homes, folder)
     if floors:
         LIB.place(floors, [unreal.Transform(at(0, 0, 0), unreal.Rotator(), unreal.Vector(1, 1, 1))], [], {}, "Floors", FOLDER, 0.0, False, False)
@@ -300,7 +308,7 @@ def main(name):
 
     def put(n, x, y, z, yaw, size=(1.0, 1.0, 1.0)):
         things.setdefault(n, []).append(unreal.Transform(at(x, y, z), unreal.Rotator(0.0, 0.0, -yaw), unreal.Vector(size[2], size[0], size[1])))
-    corners = []
+    corners, hung = [], []
     for h in homes:
         r = random.Random(zlib.crc32(("%.1f %.1f x" % h["poly"][0]).encode()))
         y = h["y"] + TOP
@@ -322,7 +330,7 @@ def main(name):
             if len(wall) >= 3 and r.random() < 0.7:
                 _, x, z, yaw = wall[len(wall) // 2]
                 a = math.radians(yaw)
-                put("home_hanging_%d" % r.randrange(5), x - 0.075 * math.sin(a), y + 2.45, z - 0.075 * math.cos(a), yaw)
+                hung.append(("home_hanging_%d" % r.randrange(5), x - 0.075 * math.sin(a), y + 2.45, z - 0.075 * math.cos(a), yaw))
         for x, z, yaw, along, across, _ in h["rugs"]:
             put("home_rug_%d" % r.randrange(len(RUGS) + 2), x, y, z, yaw, (along, 1.0, across))
             put("home_coffee_%d" % (r.random() < 0.45), x, y + 0.018, z, yaw + r.choice((0, 180)) + r.uniform(-12, 12))
@@ -343,6 +351,18 @@ def main(name):
                 continue            # (only a square inner corner takes a chest)
             m = (-v[1] * side, v[0] * side)            # into the room, off the wall b-c
             corners.append((h, r, (b[0] + v[0] * 0.95 + m[0] * 0.26, b[1] + v[1] * 0.95 + m[1] * 0.26), m, (b, v, m)))
+    # A carpet where the wall is bare from end to end: nothing of a window or a bay comes through it there.
+    ways = []
+    for _, x, y, z, yaw in hung:
+        a = math.radians(yaw)
+        for side in (-0.75, -0.3, 0.3, 0.75):
+            for low in (0.15, 0.8, 1.5):
+                q = (x + side * math.cos(a), y - low, z - side * math.sin(a))
+                ways.append((at(q[0] + 1.4 * math.sin(a), q[1], q[2] + 1.4 * math.cos(a)), at(q[0] + 0.03 * math.sin(a), q[1], q[2] + 0.03 * math.cos(a))))
+    free = LIB.ways_clear([w[0] for w in ways], [w[1] for w in ways])
+    for k, one in enumerate(hung):
+        if min(free[12 * k:12 * k + 12]) > 0.995:
+            put(*one)
     doors = layout.make(name, REPO).g.doors
     near = {}
     for x, z, _, _ in doors:

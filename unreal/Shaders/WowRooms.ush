@@ -116,7 +116,7 @@ FWowSurface WowRoomFloor(float2 Uv, float2 Gx, float2 Gy, float3 Tone, float2 Sh
 		float2 Id = floor(Uv / Side);
 		float2 At = Uv * 0.9f + WowHash2(Id + 3.0f) * 7.0f;
 		float3 V = Grain.SampleGrad(WOW_WRAP, float3(At, Plaster), Gx * 0.9f, Gy * 0.9f).rgb;
-		C = Tone * lerp(0.82f, 1.1f, V.g);
+		C = Tone * lerp(0.62f, 0.92f, V.g);
 		R = 0.16f;
 	}
 	else

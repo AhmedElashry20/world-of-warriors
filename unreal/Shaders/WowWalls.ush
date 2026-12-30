@@ -516,18 +516,19 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	}
 
 	// ---- Rooms: oil paint as high as a chair's back, a line drawn over it, in some a stencilled row.
-	if (bIndoors && H.bKnown && H.Any.x < 0.8f)
+	float4 Rooms = WowFour(float2(H.Seed * 7.13f + 1.7f, H.Seed * 3.31f + 5.9f));      // (the whole building's: a long block's houses share their rooms)
+	if (bIndoors && H.bKnown && Rooms.x < 0.8f)
 	{
 		float Up = H.Floor > 2.2f ? Y - floor(Y / H.Floor) * H.Floor : Y;
 		float Edge = 1.16f + 0.008f * (Mid.x - 0.5f), Fine = max(Foot, 0.002f);
-		float3 Oil = H.Any.y < 0.24f ? float3(0.13f, 0.20f, 0.135f) : (H.Any.y < 0.48f ? float3(0.12f, 0.21f, 0.235f) : (H.Any.y < 0.7f ? float3(0.30f, 0.165f, 0.07f) : (H.Any.y < 0.86f ? float3(0.20f, 0.065f, 0.045f) : float3(0.30f, 0.27f, 0.20f))));
+		float3 Oil = Rooms.y < 0.24f ? float3(0.13f, 0.20f, 0.135f) : (Rooms.y < 0.48f ? float3(0.12f, 0.21f, 0.235f) : (Rooms.y < 0.7f ? float3(0.30f, 0.165f, 0.07f) : (Rooms.y < 0.86f ? float3(0.20f, 0.065f, 0.045f) : float3(0.30f, 0.27f, 0.20f))));
 		float Low = 1.0f - smoothstep(Edge - Fine, Edge + Fine, Up);
 		// (Rubbed by backs and hands, chipped low down.)
 		float Worn = smoothstep(0.71f, 0.82f, Wide.x * 0.45f + Mid.x * 0.45f + 0.16f * (1.0f - saturate(Up / 0.3f)));
 		C = lerp(C, Oil * (0.8f + 0.4f * Mid.x) * Grain, Low * (0.93f - 0.6f * Worn));
 		R = lerp(R, 0.38f + 0.3f * Worn, Low);
 		float Line = (1.0f - smoothstep(0.009f + Fine * 0.4f, 0.009f + Fine * 1.4f, abs(Up - Edge - 0.018f))) * saturate(0.018f / Fine);
-		if (H.Any.x < 0.36f)
+		if (Rooms.x < 0.36f)
 		{
 			// A row of stencilled triangles and diamonds between two lines.
 			float2 Q = float2(frac(M.x / 0.16f) - 0.5f, (Up - Edge - 0.04f) / 0.13f);
