@@ -24,6 +24,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
+#include "Physics/Experimental/PhysScene_Chaos.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowStreets, Log, All);
 
@@ -441,6 +442,22 @@ TArray<float> UWowStreetLibrary::FloorsAt(const TArray<FVector>& At, float Up, f
 		}
 	}
 	return Out;
+}
+
+void UWowStreetLibrary::MakeReady()
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	FStaticMeshCompilingManager::Get().FinishAllCompilation();
+	if (!World)
+	{
+		return;
+	}
+	World->UpdateWorldComponents(true, false);
+	World->SendAllEndOfFrameUpdates();
+	if (FPhysScene* Scene = World->GetPhysicsScene())
+	{
+		Scene->Flush();
+	}
 }
 
 TArray<float> UWowStreetLibrary::WaysClear(const TArray<FVector>& From, const TArray<FVector>& To)

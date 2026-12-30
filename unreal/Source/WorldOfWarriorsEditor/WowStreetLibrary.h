@@ -56,6 +56,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
 	static TArray<float> FloorsAt(const TArray<FVector>& At, float Up, float Down);
 
+	// The level just loaded made ready for the three questions here: its meshes finished, its bodies in the
+	// physics scene (a commandlet has no tick that would do it: every line went through the walls).
+	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
+	static void MakeReady();
+
 	// How far the way is free from each of `From` to the `To` of the same number (0 .. 1).
 	UFUNCTION(BlueprintCallable, Category = "Wow|Streets")
 	static TArray<float> WaysClear(const TArray<FVector>& From, const TArray<FVector>& To);

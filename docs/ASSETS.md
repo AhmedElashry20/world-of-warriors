@@ -119,6 +119,7 @@ own scripts; the scripts are in the repository, what they write into `unreal/Imp
 | `/Game/Kit` (dressings, what lies about to be taken, their sounds) | `make_kit.sh`, `import_kit.py` | our own work |
 | `/Game/Op` (the transport, its hold, the parachute, the gear) | `make_plane.py`, `make_chute.py`, `make_gear.py`, `import_plane.py` | our own shapes; the measures of the transport are those of `assets/vehicles/transport_plane` (Dave Love, CC BY 4.0, above) |
 | `/Game/Modes` (flags, masts, posts, the supply drop, the storm) | `make_modes.py`, `import_modes.py` | our own work, with Poly Haven scans (CC0) already in `assets/models` |
+| `/Game/Streets/Rooms`, `Floors_<city>` (what stands in the open houses: cushions, rugs, coffee, chests, floors) | `Tools/streets/home.py`, `import_rooms.py`, `Shaders/WowRooms.ush` | our own work, drawn from numbers; the carpets are the streets' own sheet |
 | `/Game/UI` (icons, weapons' outlines, small maps) | `draw_ui.py`, `draw_guns.py`, `import_ui.py` | the owner's icons in `assets/ui`; the rest our own work; the maps from OpenStreetMap data (ODbL) |
 | `/Game/Audio/Ambience` (the cities' sounds, the radio) | `make_sounds.py`, `import_ambience.py` | our own work, synthesised; no recording |
 | Roofs, fronts, horizon | `make_roofs.py`, `make_front_textures.py`, `make_horizon.py` | our own shapes; surfaces from the CC0 scans already in `assets/textures` |

@@ -3,8 +3,7 @@
 # long it takes to its first map, plays a match in it with pictures, has one copy hold a match without
 # drawing for another copy to join, and says where its logs and crashes are.
 # Usage: sh Tools/packed_test.sh [the .app, default Saved/Package/WorldOfWarriors.app] [map, default Test]
-# Needs a Development build (Tools/package_mac.sh): the tests are not in the one players get. For a
-# Shipping one only the start is measured.
+# Needs a Development build (Tools/package_mac.sh). For a Shipping one only the start is measured.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 APP=${1:-"$ROOT/Saved/Package/WorldOfWarriors.app"}; MAP=${2:-Test}
 OUT="$ROOT/Saved/PackedTest"; rm -rf "$OUT"; mkdir -p "$OUT"
@@ -40,27 +39,27 @@ started() {
 for N in 1 2; do echo "start $N:"; started "start$N"; done
 case "$NAME" in *Shipping*) exit 0;; esac
 
-# 2. The menu's pages and a match, with pictures.
-mark; rm -f "$(log play)" "$(log host)" "$(log guest)" "$(log server)" "$(log menu)"
-caffeinate -i "$BIN" "/Game/Maps/Riyadh?game=menu" -RenderOffscreen -windowed -ResX=1280 -ResY=720 -culture=ar -unattended -nosplash -nosound \
-	-log=menu.log -ExecCmds="r.VSync 0,Automation RunTests WorldOfWarriors.Menu; Quit" >/dev/null 2>&1 &
-P=$!; PIDS="$PIDS $P"; T=0
-while kill -0 "$P" 2>/dev/null; do sleep 1; T=$((T + 1)); [ $T -gt 240 ] && { echo "given up on the menu"; kill -9 "$P"; }; done
-grep -E "LogAutomationController.*(Test Completed|Error)|LogAutomationCommandLine" "$(log menu)" | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240
-caffeinate -i "$BIN" "/Game/Maps/$MAP" -RenderOffscreen -windowed -ResX=1280 -ResY=720 -culture=ar -unattended -nosplash -nosound \
-	-log=play.log -ExecCmds="r.VSync 0,t.MaxFPS 0,Automation RunTests WorldOfWarriors.Play; Quit" >/dev/null 2>&1 &
-P=$!; PIDS="$PIDS $P"; T=0
-while kill -0 "$P" 2>/dev/null; do sleep 1; T=$((T + 1)); [ $T -gt 420 ] && { echo "given up on the match"; kill -9 "$P"; }; done
-grep -E "LogAutomationController.*(Test Completed|Error)|LogAutomationCommandLine|FRAMES|BOTS" "$(log play)" | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240
-find "$OURS" -name '*.png' -newer "$OUT/before" -exec cp {} "$OUT/" \; 2>/dev/null
-echo "pictures: $(ls "$OUT" | grep -c png) in $OUT"
+# 2. The menu and a match by themselves, with pictures: what they draw, two a second of their own time.
+# (The tests are not in a program packed with an engine from the Launcher.)
+mark
+film() {   # its name, the map and options (none: as from a double click), seconds
+	rm -f "$(log "$1")"; find "$OURS" -name 'MovieFrame*' -delete 2>/dev/null
+	caffeinate -i "$BIN" $2 -RenderOffscreen -windowed -ResX=1280 -ResY=720 -unattended -nosplash -nosound -log="$1.log" -benchmark -fps=2 -seconds="$3" -dumpmovie >/dev/null 2>&1 &
+	P=$!; PIDS="$PIDS $P"; T=0
+	while kill -0 "$P" 2>/dev/null; do sleep 1; T=$((T + 1)); [ $T -gt 150 ] && { echo "given up on $1"; kill -9 "$P"; }; done
+	N=0; for F in $(find "$OURS" -name 'MovieFrame*' 2>/dev/null | sed 's/ /\\ /g' | sort | awk 'NR % 12 == 0' | tr ' ' '|'); do N=$((N + 1)); eval cp "$(echo "$F" | tr '|' ' ')" "$OUT/$1_$N.png"; done
+	echo "$1: $N pictures; $(grep -c "Error: \|Fatal" "$(log "$1")") errors in its log"
+}
+film menu "" 40
+film match "/Game/Maps/$MAP?game=tdm" 60
+echo "pictures: in $OUT"
 
 # 3. One copy holds a match without drawing, another joins it and plays.
 "$BIN" "/Game/Maps/$MAP?listen?game=tdm" -nullrhi -nosound -unattended -nosplash -port=7795 -log=host.log >/dev/null 2>&1 &
 HOST=$!; PIDS="$PIDS $HOST"
 T=0; until grep -q "listening on port\|Bringing up level for play took" "$(log host)" 2>/dev/null; do sleep 1; T=$((T + 1)); [ $T -gt 120 ] && break; done; sleep 3
 "$BIN" 127.0.0.1:7795 -nullrhi -nosound -unattended -nosplash -log=guest.log \
-	-ExecCmds="t.MaxFPS 60,Automation RunTests WorldOfWarriors.Load.Player" >/dev/null 2>&1 &
+	-ExecCmds="t.MaxFPS 60" >/dev/null 2>&1 &
 PIDS="$PIDS $!"
 sleep 45
 echo "a match held without drawing: $(grep -c "Join succeeded" "$(log host)") joined; $(ps -o %cpu=,rss= -p "$HOST" | awk '{printf "%.0f%% of a core, %.0f MB", $1, $2 / 1024}')"

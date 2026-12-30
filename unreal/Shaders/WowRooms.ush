@@ -1,0 +1,153 @@
+// The floors of the houses that are open (Tools/import_rooms.py lays them): terrazzo, patterned cement tiles,
+// a chequer, glazed tiles, and trowelled gypsum. The place on the floor is the house's own (metres, along its
+// longest wall), so a tile's row runs with its walls.
+#pragma once
+#include "/Project/WowStreets.ush"
+
+// A line of the width W at the distance D from it, no thinner than a pixel and fainter for it.
+float WowRoomLine(float D, float W, float Foot)
+{
+	float Wide = max(W, Foot);
+	return (1.0f - smoothstep(Wide * 0.6f, Wide * 1.4f, abs(D))) * saturate(W / Wide);
+}
+
+// A patterned tile, its place in it from -1 to 1: an eight-pointed star in the middle, a quarter flower in
+// each corner. x: which colour (0 ground, 1 star, 2 its heart and the flowers), y: how near a colour's edge.
+float2 WowRoomTile(float2 P, float Kind)
+{
+	float2 A = abs(P);
+	float2 R = abs(float2(P.x + P.y, P.x - P.y)) * 0.70711f;
+	float Star = min(max(A.x, A.y), max(R.x, R.y)) - 0.56f;
+	float2 C = 1.0f - A;
+	float Petal = length(C) - 0.42f - 0.10f * cos(8.0f * atan2(C.y, C.x));
+	float Heart = length(P) - 0.24f;
+	float Ring = abs(length(C) - 0.78f) - 0.045f;
+	if (Kind > 0.5f)
+	{
+		// (The other mould: a cross of four leaves in a ring.)
+		Star = min(length(A - float2(0.36f, 0.0f)) - 0.27f, length(A - float2(0.0f, 0.36f)) - 0.27f);
+		Heart = max(A.x, A.y) - 0.13f;
+		Petal = length(C) - 0.34f;
+		Ring = abs(length(P) - 0.84f) - 0.05f;
+	}
+	float Two = min(min(Petal, Heart), Ring);
+	float Which = Two < 0.0f ? 2.0f : (Star < 0.0f ? 1.0f : 0.0f);
+	return float2(Which, min(abs(Two), abs(Star)));
+}
+
+FWowSurface WowRoomFloor(float2 Uv, float2 Gx, float2 Gy, float3 Tone, float2 Share, Texture2DArray Grain, Texture2DArray Relief, float Concrete, float Dirt, float Plaster)
+{
+	FWowSurface S = (FWowSurface)0;
+	float Kind = floor(Share.x * 8.0f + 0.5f), Seed = Share.y;
+	float Foot = max(length(Gx), length(Gy));
+	float3 Fine = Grain.SampleGrad(WOW_WRAP, float3(Uv / 1.3f, Concrete), Gx / 1.3f, Gy / 1.3f).rgb;
+	float3 Soil = Grain.SampleGrad(WOW_WRAP, float3(Uv / 3.7f + Seed, Dirt), Gx / 3.7f, Gy / 3.7f).rgb;
+	float Trod = saturate(Soil.g * 1.3f - 0.2f);
+	float3 C = Tone;
+	float R = 0.4f, Side = 0.3f, Grout = 0.002f, Deep = 0.12f;
+	float2 Tilt = 0.0f;
+	if (Kind < 0.5f)
+	{
+		// Terrazzo: chips of marble in cement, ground and polished.
+		Side = 0.3f;
+		float2 At = Uv * 70.0f, Id = floor(At);
+		float Best = 9.0f, Pick = 0.0f;
+		for (int j = -1; j <= 1; j++)
+		{
+			for (int i = -1; i <= 1; i++)
+			{
+				float2 N = Id + float2(i, j);
+				float2 Q = WowHash2(N + 13.0f);
+				float D = length((N + Q - At) * float2(1.0f, 0.7f + 0.6f * Q.x)) / (0.35f + 0.4f * Q.y);
+				Pick = D < Best ? WowHash(N + 5.0f) : Pick;
+				Best = min(Best, D);
+			}
+		}
+		float3 Chip = Pick < 0.4f ? float3(0.62f, 0.58f, 0.5f) : (Pick < 0.65f ? float3(0.28f, 0.22f, 0.17f) : (Pick < 0.85f ? float3(0.42f, 0.24f, 0.17f) : float3(0.12f, 0.12f, 0.12f)));
+		float Shows = (1.0f - smoothstep(0.62f, 0.8f, Best)) * saturate(1.5f - Foot * 160.0f);
+		C = lerp(Tone, Chip, max(Shows, 0.0f) * 0.85f);
+		C = lerp(C, Tone * 0.86f, saturate(Foot * 160.0f - 0.5f) * 0.6f);
+		R = 0.3f;
+	}
+	else if (Kind < 2.5f)
+	{
+		// Patterned cement tiles, four to a rug's hand: the colours are the press's, a little uneven.
+		Side = 0.2f;
+		float2 P = frac(Uv / Side) * 2.0f - 1.0f;
+		float2 T = WowRoomTile(P, Kind - 1.0f);
+		float Soft = saturate(1.0f - Foot / Side * 1.6f);
+		float3 A = Tone, B = lerp(float3(0.30f, 0.075f, 0.045f), float3(0.055f, 0.10f, 0.15f), step(0.5f, frac(Seed * 7.0f)));
+		float3 D = lerp(float3(0.46f, 0.30f, 0.11f), float3(0.07f, 0.065f, 0.06f), step(0.5f, frac(Seed * 13.0f)));
+		float3 Own = T.x > 1.5f ? D : (T.x > 0.5f ? B : A);
+		C = lerp(lerp(A, (B + D) * 0.5f, 0.42f), Own, Soft);
+		R = 0.42f;
+		Grout = 0.0012f;
+	}
+	else if (Kind < 3.5f)
+	{
+		// A chequer.
+		Side = 0.25f;
+		float2 Id = floor(Uv / Side);
+		float Dark = abs(fmod(Id.x + Id.y, 2.0f));
+		float3 Other = lerp(float3(0.045f, 0.043f, 0.04f), float3(0.13f, 0.038f, 0.026f), step(0.5f, frac(Seed * 11.0f)));
+		C = lerp(Tone, Other, step(0.5f, Dark));
+		R = 0.34f;
+	}
+	else if (Kind > 5.5f)
+	{
+		// A ceiling of split palm trunks laid side by side over the beams, dark with years of coffee smoke.
+		float Row = Uv.x / 0.085f, Id = floor(Row), In = abs(frac(Row) - 0.5f) * 2.0f;
+		float2 At = float2(Uv.y * 0.9f + WowHash(float2(Id, 3.0f)) * 9.0f, Uv.x * 2.2f);
+		float3 V = Grain.SampleGrad(WOW_WRAP, float3(At, 0.0f), float2(Gx.y * 0.9f, Gx.x * 2.2f), float2(Gy.y * 0.9f, Gy.x * 2.2f)).rgb;
+		float Clear = saturate(1.5f - Foot * 24.0f);
+		C = Tone * lerp(0.55f, 1.35f, V.g) * (0.75f + 0.5f * WowHash(float2(Id, 17.0f))) * lerp(0.6f, 1.0f - 0.85f * smoothstep(0.72f, 1.0f, In), Clear);
+		S.Color = C;
+		S.Rough = 0.8f;
+		S.Spec = 0.3f;
+		S.AO = 1.0f - 0.5f * smoothstep(0.7f, 1.0f, In) * Clear;
+		float Lean = (frac(Row) - 0.5f) * 1.1f * Clear;
+		S.Normal = normalize(float3(Lean, 0.0f, 1.0f));
+		return S;
+	}
+	else if (Kind < 4.5f)
+	{
+		// Large glazed tiles, veined.
+		Side = 0.4f;
+		float2 Id = floor(Uv / Side);
+		float2 At = Uv * 0.9f + WowHash2(Id + 3.0f) * 7.0f;
+		float3 V = Grain.SampleGrad(WOW_WRAP, float3(At, Plaster), Gx * 0.9f, Gy * 0.9f).rgb;
+		C = Tone * lerp(0.82f, 1.1f, V.g);
+		R = 0.16f;
+	}
+	else
+	{
+		// Gypsum and earth trowelled smooth, cracked and worn where people walk.
+		Side = 0.0f;
+		float3 V = Grain.SampleGrad(WOW_WRAP, float3(Uv / 2.3f, Plaster), Gx / 2.3f, Gy / 2.3f).rgb;
+		C = Tone * lerp(0.72f, 1.16f, V.g);
+		R = 0.62f;
+		Deep = 0.7f;
+	}
+	if (Side > 0.0f)
+	{
+		float2 Id = floor(Uv / Side), In = (0.5f - abs(frac(Uv / Side) - 0.5f)) * Side;
+		float Own = WowHash(Id + 31.0f);
+		C *= 0.9f + 0.18f * Own;
+		float Line = max(WowRoomLine(In.x, Grout, Foot), WowRoomLine(In.y, Grout, Foot));
+		C = lerp(C, float3(0.2f, 0.18f, 0.15f), Line * 0.75f);
+		R = lerp(R + 0.08f * WowHash(Id + 7.0f), 0.85f, Line);
+		// (Never quite level with one another: each takes the light its own way.)
+		Tilt = (WowHash2(Id + 91.0f) - 0.5f) * 0.012f;
+	}
+	C *= 0.82f + 0.36f * Fine.g;
+	// The street's dust, brought in on shoes.
+	C = lerp(C, float3(0.34f, 0.25f, 0.165f), Trod * 0.5f);
+	R = saturate(R + 0.38f * Trod);
+	S.Color = C;
+	S.Rough = R;
+	S.Spec = 0.45f;
+	S.AO = 1.0f;
+	float3 N = WowReliefAt(Relief, float3(Uv / 1.3f, Concrete), Gx / 1.3f, Gy / 1.3f, Deep);
+	S.Normal = normalize(float3(N.xy + Tilt, N.z));
+	return S;
+}
