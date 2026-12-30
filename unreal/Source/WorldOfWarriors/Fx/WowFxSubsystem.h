@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/Scene.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowFx.h"
 #include "Rules/WowWeather.h"
@@ -54,6 +55,11 @@ public:
 	void Hit(const AWowCharacter* Who, const FVector& Where, const FVector& Direction, float Amount, bool bKilled);
 	// A grenade going off (Wow::Throwables kind).
 	void Burst(int32 Kind, const FVector& Where);
+	// A parked car going up (its middle, how it stands, how far it reaches), its smoke while it burns (0 thin
+	// and grey .. 1 black), and ground spice in the air (UWowStreetHarm).
+	void CarBurst(const FVector& Middle, const FQuat& Turn, const FVector& Half);
+	void CarSmoke(const FVector& At, float Black, float Much);
+	void Powder(const FVector& At, const FLinearColor& Colour);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);
 	// Others heard firing lately (where from, when, by the world's clock): the compass shows them.
@@ -135,6 +141,8 @@ private:
 	// ---- The weather (WowFxWeather.cpp)
 	// The air each tick: the wind, and the map's height fog thickened by the dust (Wow::Weather).
 	void StepAir(float DeltaTime);
+	// The whole picture's numbers over the level's own (Fx/WowPicture.cpp), when one has changed.
+	void StepPicture();
 	// The map's sun (its first directional light) moved by the hour of the world or the match
 	// (Wow::Weather::Sun): day and night. The light must be Movable.
 	void StepSun(double Hour, const Wow::Balance& B, double Dust);
@@ -274,6 +282,11 @@ private:
 	static constexpr double LightsWithin = 80.0;
 	FVector Wind = FVector::ZeroVector;
 	// The map's height fog and its own density (the clear air); looked for again now and then.
+	uint32 PictureShown = 0;
+	FPostProcessSettings OwnFilm;
+	FVector2f OwnHaze = FVector2f::ZeroVector;
+	float OwnSkyLight = 1.f;
+	float OwnBeams = 1.f;
 	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 	float ClearFog = 0.f;
 	FLinearColor ClearFogColour = FLinearColor::Black;

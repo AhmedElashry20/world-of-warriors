@@ -201,21 +201,7 @@ OutMask = K * (1.15 - 0.55 * Uv.y);""" % (BLOT, BLOT), tangent=True, mask=True)
         base = os.path.join(repo, "assets", "vehicles", "own", name, name)
         pictures = {k: picture("T_Street_%s_%s" % (name, k), "%s_%s.png" % (base, f), kind) for k, f, kind in (("diff", "diff_2k", "colour"), ("mre", "mre_1k", "mask"), ("nor", "nor_1k", "normal"))}
         if "car" not in out:
-            g = begin("M_StreetCar")
-            g.side()
-            g.paint()
-            for k, kind in (("diff", "colour"), ("mre", "mask"), ("nor", "normal")):
-                g.picture(k, pictures[k], kind)
-            g.array("Grain", grain)
-            out["car"] = g.finish("""FWowSurface S = (FWowSurface)0;
-float4 D = diff.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy);
-float3 M = mre.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rgb;
-float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 2.0 + Any * 3.0, %d), Uvx * 2.0, Uvy * 2.0).rgb;
-float Film = saturate(pow(saturate(Nw.z), 2.0) * (0.12 + 0.5 * Any) * (0.5 + Blot.g) + 0.12 * Any * Blot.b);
-S.Color = lerp(D.rgb * lerp(1.0, WowLinear(Inst), D.a), float3(0.34, 0.262, 0.175), Film);
-S.Rough = lerp(M.g, 0.95, Film); S.Metal = M.b * (1.0 - Film); S.Spec = 0.5; S.AO = 1.0;
-float2 B = nor.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rg * 2.0 - 1.0;
-S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""" % BLOT, tangent=True)
+            out["car"] = car_paint(pictures, grain)
         path = "%s/MI_StreetCar_%s" % (HOME, name)
         m = EAL.load_asset(path) if EAL.does_asset_exist(path) else cm.TOOLS.create_asset("MI_StreetCar_" + name, HOME, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         MEL.set_material_instance_parent(m, out["car"])
@@ -225,7 +211,88 @@ S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));""" % BLOT, tangent=True)
         EAL.save_loaded_asset(m)
         out["car_" + name] = m
     out["steam"] = steam(grain)
+    out.update(harm(grain, relief))
     return out
+
+
+def car_paint(pictures, grain):
+    """A car's skin: its picture's colour and the instance's paint, flakes of metal in it, and lacquer over it (a clear
+    coat) that shows the street and the sky; dust on what looks up, thin on most, thick on a few that stand long."""
+    g = Graph("M_StreetCar", shading_model=unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+    g.vertex_colour()
+    g.uv()
+    g.side()
+    g.paint()
+    for k, kind in (("diff", "colour"), ("mre", "mask"), ("nor", "normal")):
+        g.picture(k, pictures[k], kind)
+    g.array("Grain", grain)
+    g.weather()
+    m = g.finish("float Coat, CoatRough; FWowSurface S = WowCarPaint(diff, mre, nor, Grain, %d, Uv, Uvx, Uvy, Nw, Inst, Any, Wet, Coat, CoatRough); OutMask = Coat; S.Glow = 0;\nOutCoatRough = CoatRough;" % BLOT,
+                 tangent=True, more=("OutCoatRough",))
+    c = MEL.get_material_property_input_node(m, P.MP_BASE_COLOR)
+    for pin, prop in (("OutMask", P.MP_CUSTOM_DATA0), ("OutCoatRough", P.MP_CUSTOM_DATA1)):
+        if not MEL.connect_material_property(c, pin, prop):
+            unreal.log_error("[streets] M_StreetCar: %s goes nowhere" % pin)
+    done(m)
+    return m
+
+
+def harm(grain, relief):
+    """What a car and a stall are made of once they have been hit, and a fire (UWowStreetHarm puts them on)."""
+    from looks import NUMBER
+    out = {}
+    # A stall as it was, but for the fruit that lay on it.
+    g = Graph("M_StreetBare", blend_mode=unreal.BlendMode.BLEND_MASKED)
+    g.vertex_colour()
+    g.uv()
+    g.side()
+    g.uv("Share", 1, slope=False)
+    g.paint()
+    g.array("Grain", grain)
+    g.array("Relief", relief, True)
+    out["bare"] = g.finish(table() + "FWowSurface S = WowStreet(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, LookA[Look], LookB[Look], %d);\n"
+                           "OutMask = WowLeftOnStall(float4(VRgb, VA), %d);" % (BLOT, NUMBER["skin"]), tangent=True, mask=True)
+
+    g = Graph("M_StreetBurnt", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+    g.vertex_colour()
+    g.side()
+    g.any()
+    g.time()
+    g.add("Heat", g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Heat", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=0))
+    # (In the car's own space, whichever way it stands.)
+    def local(cls):
+        n = g.node(cls)
+        return n
+    place = local(unreal.MaterialExpressionLocalPosition)
+    g.add("Pl", place)
+    out["burnt"] = g.finish("float Mask; FWowSurface S = WowBurnt(Nw, float4(VRgb, VA), Pl, Any, Heat, T, %d, %d, false, Mask); OutMask = Mask;" % (NUMBER["glass"], NUMBER["rubber"]), tangent=True, mask=True)
+    g.custom("buckled", "return WowBuckled(Pl, N, Any);", [("Pl", place), ("N", g.node(unreal.MaterialExpressionVertexNormalWS)), ("Any", g.node(unreal.MaterialExpressionPerInstanceRandom))], P.MP_WORLD_POSITION_OFFSET)
+    done(g.m)
+
+    g = Graph("M_StreetFire", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    g.uv(slope=False)
+    g.uv("Share", 1, slope=False)
+    g.time()
+    heat = g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Burns", default_value=1.0, use_custom_primitive_data=True, primitive_data_index=0)
+    g.add("Burns", heat)
+    zero = g.node(unreal.MaterialExpressionConstant3Vector)
+    origin = g.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
+                    transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    MEL.connect_material_expressions(zero, "", origin, "")
+    at = g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    out["fire"] = g.finish("FWowSurface S = (FWowSurface)0; S.Normal = float3(0, 0, 1); S.Glow = WowFlame(Uv, Share, Burns, T) * 2.2;", tangent=True)
+    g.custom("stands", "return WowFlameStands(At, O, Eye, Uv, Share, 1.0, Burns, T);", [("At", at), ("O", origin), ("Eye", g.node(unreal.MaterialExpressionCameraPositionWS)),
+             ("Uv", g.node(unreal.MaterialExpressionTextureCoordinate)), ("Share", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)), ("Burns", heat),
+             ("T", g.node(unreal.MaterialExpressionTime))], P.MP_WORLD_POSITION_OFFSET)
+    done(g.m)
+    return out
+
+
+def done(m):
+    """Compiled again after something was joined to it, and kept."""
+    for e in MEL.recompile_material(m) or []:
+        unreal.log_error("[streets] %s: %s" % (m.get_name(), e))
+    EAL.save_loaded_asset(m)
 
 
 def lit_through(g, code):

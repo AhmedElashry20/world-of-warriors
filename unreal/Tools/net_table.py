@@ -248,6 +248,15 @@ def main():
     fps = [float(f[0]) for k, t, f in server if k == "FPS"]
     print("   the server's own rate: %.0f a second" % pct(fps, 0.5))
 
+    # ---- The parked cars: how many each process holds for burnt out, all through (whoever comes back later too).
+    cars = {who: [(int(f[0]), int(f[1])) for kind, _, f in runs[who] if kind == "CARS"] for who in runs}
+    if any(v and sum(v[0]) for v in cars.values()):
+        print("\nPARKED CARS       standing and burnt out at the end")
+        for who, v in cars.items():
+            if v:
+                print("   %-14s %4d %3d    (first seen: %d burnt)" % (who, v[-1][0], v[-1][1], v[0][1]))
+        result["cars"] = {who: v[-1] for who, v in cars.items() if v}
+
     # ---- The liar ----
     liars = [c for c in clients if any(k == "LIE" for k, _, _ in runs[c])]
     lies = [(t, f[0]) for k, t, f in runs[liars[0]] if k == "LIE"] if liars else []

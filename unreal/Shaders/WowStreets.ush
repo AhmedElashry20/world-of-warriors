@@ -32,10 +32,13 @@ FWowSurface WowStreet(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, fl
 	Rough = lerp(Rough, 0.88, Bare);
 	// The street's dust, on whatever looks up.
 	float Film = pow(saturate(Nw.z), 2.0) * (0.1 + 0.4 * Blot.g);
+	// (Glass: dark behind, the street on its skin; the dust on it thin, wiped off some, thick on a few.)
+	bool bGlass = A.z < 0.08;
+	if (bGlass) { C *= 0.35; Rough = 0.03; Film *= 0.10 + 0.5 * step(0.8, frac(Any * 7.7)); }
 	S.Color = lerp(C, float3(0.34, 0.262, 0.175), Film);
-	S.Rough = lerp(Rough, 0.96, Film);
+	S.Rough = lerp(Rough, 0.96, bGlass ? Film * 0.6 : Film);
 	S.Metal = B.x * (1.0 - Bare) * (1.0 - Film);
-	S.Spec = 0.5;
+	S.Spec = bGlass ? 0.9 : 0.5;
 	S.AO = 1.0;
 	S.Normal = WowReliefAt(Relief, float3(At, A.x), Gx, Gy, B.z);
 	return S;
@@ -134,4 +137,121 @@ float WowSteamThick(float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float T, Te
 	float Round = saturate(1.0 - length(Uv - 0.5) * 2.0);
 	float K = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.33 + Share.x * float2(3.7, 1.9) + float2(0, T * 0.05), BlotLayer), Uvx * 0.33, Uvy * 0.33).r;
 	return smoothstep(0.0, 0.75, Round * (0.45 + 0.9 * K)) * sin(3.14159 * pow(Age, 0.6)) * (Share.y > 0.5 ? 0.3 : 0.26);
+}
+
+// ---- Under fire (UWowStreetHarm)
+
+float WowSpeck3(float3 P)
+{
+	P = frac(P * 0.1031);
+	P += dot(P, P.yzx + 33.33);
+	return frac((P.x + P.y) * P.z);
+}
+
+float WowBillow3(float3 P)
+{
+	float3 I = floor(P), F = P - I;
+	F = F * F * (3.0 - 2.0 * F);
+	float2 E = float2(0, 1);
+	return lerp(lerp(lerp(WowSpeck3(I), WowSpeck3(I + E.yxx), F.x), lerp(WowSpeck3(I + E.xyx), WowSpeck3(I + E.yyx), F.x), F.y),
+		lerp(lerp(WowSpeck3(I + E.xxy), WowSpeck3(I + E.yxy), F.x), lerp(WowSpeck3(I + E.xyy), WowSpeck3(I + E.yyy), F.x), F.y), F.z);
+}
+
+// A car burnt out. `Pl`: the place on the car (cm); `Glass`, `Rubber`: the looks' numbers of what a fire leaves
+// least of; `Heat`: 1 while it burns, 0 cold. The paint is gone: soot, bare steel turned to rust and to white ash.
+FWowSurface WowBurnt(float3 Nw, float4 V, float3 Pl, float Any, float Heat, float T, float Glass, float Rubber, bool bPaint, out float Mask)
+{
+	FWowSurface S = (FWowSurface)0;
+	int Look = bPaint ? -1 : WowLookOf(V.a);
+	float Wide = WowBillow3(Pl * 0.021 + Any * 31.0), Mid = WowBillow3(Pl * 0.075 + 7.0), Fine = WowBillow3(Pl * 0.42 + 3.0), Grit = WowBillow3(Pl * 1.7);
+	float3 Soot = float3(0.014, 0.013, 0.012) * (0.7 + 0.9 * Fine);
+	float3 Rust = lerp(float3(0.115, 0.043, 0.018), float3(0.23, 0.105, 0.045), Fine) * (0.75 + 0.5 * Grit);
+	float3 Ash = float3(0.30, 0.285, 0.265) * (0.75 + 0.4 * Grit);
+	float Burnt = smoothstep(0.34, 0.62, Wide * 0.65 + Mid * 0.35);
+	// Hottest on top and in the middle: there the steel is bare; low down the soot stays.
+	float High = smoothstep(35.0, 120.0, Pl.z);
+	float3 C = lerp(Soot, Rust, Burnt * (0.35 + 0.65 * High));
+	C = lerp(C, Ash, smoothstep(0.56, 0.72, Mid * 0.6 + Fine * 0.4) * saturate(Nw.z * 0.7 + 0.35) * (0.25 + 0.6 * High));
+	S.Rough = 0.93;
+	S.Metal = 0.0;
+	if (Look == int(Rubber)) { C = lerp(Soot * 0.8, Ash * 0.55, smoothstep(0.55, 0.75, Mid)); }
+	S.Color = C;
+	S.Spec = 0.3;
+	S.AO = 0.55 + 0.45 * Mid;
+	S.Normal = float3(0, 0, 1);
+	// Embers in the seams, breathing.
+	float Ember = smoothstep(0.60, 0.74, Mid * 0.55 + Fine * 0.45) * smoothstep(0.45, 0.7, Wide);
+	S.Glow = float3(1.0, 0.13, 0.012) * (Ember * (0.4 + 0.6 * Grit) * Heat * (0.7 + 0.3 * sin(T * 2.2 + Wide * 40.0)) * 0.5);
+	// Of the windows only teeth of glass stay in their frames.
+	Mask = Look == int(Glass) ? smoothstep(0.70, 0.71, Mid * 0.7 + Fine * 0.3) : 1.0;
+	return S;
+}
+
+// How the blast and the heat bent it (cm, added where the point is): the roof hangs, the skin is dented and blown out.
+float3 WowBuckled(float3 Pl, float3 N, float Any)
+{
+	float A = WowBillow3(Pl * 0.017 + Any * 19.0) - 0.5, B = WowBillow3(Pl * 0.05 + Any * 7.0) - 0.5;
+	float Up = smoothstep(45.0, 135.0, Pl.z);
+	return N * (A * 15.0 + B * 6.0) * smoothstep(8.0, 45.0, Pl.z) + float3(0, 0, -13.0 * Up * (0.6 + A));
+}
+
+// Whether a piece of what lies on a stall is still there after a blast: about one in eight. `P`: its place (cm).
+float WowLeftOnStall(float4 V, float Skin)
+{
+	return WowLookOf(V.a) == int(Skin) ? step(0.875, WowSpeck3(floor(float3(V.rgb * 255.0) + 0.5))) : 1.0;
+}
+
+// Flames: cards that stand on the fire and turn to the eye about their own upright. Share: when in its round a card
+// starts; which of them it is.
+float3 WowFlameStands(float3 At, float3 O, float3 Eye, float2 Uv, float2 Share, float Size, float Burns, float T)
+{
+	float Tall = (95.0 + 75.0 * frac(Share.y * 7.7)) * Size * lerp(0.35, 1.0, Burns), Wide = Tall * (0.55 + 0.2 * frac(Share.y * 3.3));
+	float A = Share.y * 6.2832 * 2.4;
+	float3 Foot = O + float3(cos(A), sin(A), 0) * 34.0 * Size * frac(Share.y * 5.1);
+	float3 Right = normalize(cross(float3(0, 0, 1), Eye - Foot) + float3(1e-3, 0, 0));
+	float Lean = (1.0 - Uv.y) * (1.0 - Uv.y) * 22.0 * sin(T * 1.3 + Share.y * 20.0) * Size;
+	return Foot + Right * ((Uv.x - 0.5) * Wide + Lean) + float3(0, 0, 1) * ((1.0 - Uv.y) * Tall - 12.0) - At;
+}
+
+// Its light: tongues torn upwards, white at the root, red where they die. Linear, before the exposure.
+float3 WowFlame(float2 Uv, float2 Share, float Burns, float T)
+{
+	float Up = 1.0 - Uv.y;
+	float3 P = float3(Uv.x * 2.6 + Share.y * 17.0, Uv.y * 2.1 + T * (1.55 + 0.5 * frac(Share.y * 9.1)), Share.y * 41.0 + T * 0.35);
+	float N = WowBillow3(P) * 0.55 + WowBillow3(P * 2.3 + 5.0) * 0.3 + WowBillow3(P * 4.9 + 11.0) * 0.15;
+	float X = (Uv.x - 0.5) * 2.0 + (N - 0.5) * 0.9 * Up;
+	float Body = (1.0 - abs(X) / max(0.08, 0.86 * pow(1.0 - Up, 0.55) + 0.1)) * smoothstep(0.0, 0.14, Up);
+	float F = saturate(Body * 1.15 + (N - 0.54) * 2.1 - Up * 0.42);
+	float3 C = lerp(float3(1.0, 0.075, 0.004), float3(1.0, 0.28, 0.022), smoothstep(0.08, 0.55, F));
+	C = lerp(C, float3(1.0, 0.56, 0.15), smoothstep(0.6, 1.0, F));
+	return C * smoothstep(0.02, 0.45, F) * (0.25 + F * F * 1.5) * saturate(Burns * 1.6);
+}
+
+// A parked car's skin (street_materials.py, car_paint). D.a: where the picture leaves the colour to the instance's paint.
+FWowSurface WowCarPaint(Texture2D Diff, Texture2D Mre, Texture2D Nor, Texture2DArray Grain, float BlotLayer, float2 Uv, float2 Uvx, float2 Uvy,
+	float3 Nw, float3 Inst, float Any, float Wet, out float Coat, out float CoatRough)
+{
+	FWowSurface S = (FWowSurface)0;
+	float4 D = Diff.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy);
+	float3 M = Mre.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rgb;
+	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 2.0 + Any * 3.0, BlotLayer), Uvx * 2.0, Uvy * 2.0).rgb;
+	float Painted = D.a;
+	// Most are washed now and then; one in six has stood under the dust for months.
+	float Old = smoothstep(0.80, 0.90, frac(Any * 13.7));
+	float Film = saturate(pow(saturate(Nw.z), 2.0) * (0.04 + 0.16 * Any + 0.55 * Old) * (0.4 + 1.1 * Blot.g) + (0.03 + 0.14 * Old) * Blot.b) * (1.0 - Wet);
+	float3 Paint = D.rgb * lerp(1.0, WowLinear(Inst), Painted);
+	// Flakes: a paint with colour or grey in it is a metal's; plain white is not.
+	float Lum = WowLuma(Paint);
+	float Flaked = Painted * (1.0 - smoothstep(0.45, 0.62, Lum)) * step(0.3, frac(Any * 5.3));
+	S.Color = lerp(Paint, float3(0.34, 0.262, 0.175), Film);
+	S.Rough = lerp(lerp(M.g, 0.42, Painted), 0.95, Film);
+	S.Metal = lerp(M.b, 0.62, Flaked) * (1.0 - Film);
+	S.Spec = 0.5;
+	S.AO = 1.0;
+	float2 B = Nor.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rg * 2.0 - 1.0;
+	S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));
+	Coat = Painted * (1.0 - 0.85 * Film);
+	CoatRough = lerp(0.035 + 0.06 * Blot.r, 0.6, Film);
+	WowRained(S, Nw, Wet, 0.0);
+	return S;
 }

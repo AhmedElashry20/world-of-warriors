@@ -1453,3 +1453,29 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   poses and gaits are recorded from it as plain clips and played in Unreal. Change one there, run the two scripts again.
 - **Lumen without hardware ray tracing:** the game ran out of graphics memory three times when another program (a language
   model, over 20 GB) shared the 36 GB. Software Lumen and a 1500 MB texture pool use less.
+
+## 2026-12-30: unseen means unseen for long enough
+
+- The Unreal story's stealth steps were lost the moment a sentry's eyes met the player: a simulated player lost all five of
+  them, three tries out of three, within three seconds of their beginning. A sentry now makes him out little by little
+  (`Wow::Ai::Notice`): 0.6 s from close by, up to 5 s at the end of its sight; running shows him sooner, standing still later;
+  footsteps alone only turn its head; out of sight he is forgotten in 6 s. From a third on it looks to where he was. The
+  screen shows how much and on which side. Full is seen, and the mission is lost as before.
+- The sight itself is every bot's own (ranges, cone, night, rain, crouching), and once it has him it fights as every bot
+  does: only the first glance changed, and only for the sentries of a step to be done unseen.
+- A stealth step's first 3 s count for nothing: they are for reading it and getting down.
+
+## 2026-12-30: cars go up, fruit rolls, and neither is in anyone's way
+
+- The owner asked for parked cars that blow up after ten shots, and for the street's vegetables to spill when a grenade goes
+  off by them, without anyone treading on them. The Godot version has neither, so there were no numbers to keep.
+- **A car takes ten shots** (`Wow::CarHarm`), whoever fires and with whatever: a shotgun's shell is one shot, not eight. It
+  smokes from the fifth and burns from the eighth, so that whoever hides behind it is warned. Its blast is the grenade's
+  own (150 at 1.2 m, nothing past 7 m), so no new number of harm came in. A grenade counts for ten shots beside it, for fewer
+  further off, and so does one car for the next: a row can go up one after another, but one car alone does not set it off.
+- **The server counts and decides**; `AWowGameState::BurntCars` keeps where each stood, so that whoever joins later finds
+  them burnt out. The shell stays where the car was and still stops bullets: cover is not lost, only dangerous.
+- **The fruit is each machine's own and only seen.** It has no collision: nobody is held up, no bullet stops at it, no bot
+  sees it. What lies in a walker's way rolls aside before his foot. The emptied stall keeps its shape for cover.
+- **The picture's numbers are one layer over the levels' own** (`Fx/WowPicture.h`, `Config/DefaultGame.ini`), not baked
+  into them: seventeen levels need not be saved and sent again (457 MB) each time a number changes.

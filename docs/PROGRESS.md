@@ -14488,3 +14488,34 @@ Pictures: `docs/screens/2026-12-29_unreal/stage3b_*.png`.
   the Launcher leaves them out), so it was looked at by pictures and logs, not played by keys.
 
 Pictures: `docs/screens/2026-12-30_unreal/`.
+
+## 2026-12-30 (noon) — Unreal: cars that go up, fruit that rolls, and the picture's first round
+
+**Completed**
+- **Parked cars** blow up with the tenth shot, smoke from the fifth and burn from the eighth; a grenade beside one does it at
+  once. What is left is a burnt shell without windows, on fire for 55 s, that still gives cover (`World/WowStreetHarm`).
+- **A grenade among the stalls** empties their crates over the ground: oranges, tomatoes, melons, spices in a cloud. Nothing of
+  it holds anyone up, and what lies in the way rolls from under the foot.
+- **The picture** (`Fx/WowPicture`): less haze, a darker shade, highlights that keep their colour, clouds' shadows, sunbeams.
+- **Asphalt** with its stones, tarred cracks and less dust; **cars** under clear lacquer that mirrors the street, dark windows;
+  **the sea**: waves, foam lines, no more white plates seen from the air (it had mirrored the horizon).
+- **Stealth steps** of the story: a sentry makes the player out little by little, and the screen shows it (docs/DECISIONS.md).
+
+**Checked**
+- Rules tests: 439 tests, 931,395 checks, none failed.
+- `Tools/street_test.sh` in Riyadh, Cairo and Dubai: the player's own rifle, a car up with exactly 10 shots, 23 health lost at
+  5.3 m, 80 to 220 pieces on the ground, 5.1 to 6.1 m walked through them at full pace, none nearer than 40 cm to his feet's middle.
+- `Tools/net_test.sh` in Riyadh, two players, 80 ms, 1 % lost: server and both held the same 6 burnt cars, one of them having
+  left and come back.
+- Seen in pictures by day and night in Riyadh, by day in Cairo and Beirut.
+- Story missions: 12 of 16 won by a simulated player (m1 to m11, m14).
+
+**Not done, or not tried**
+- m12 and m13 are still lost in their stealth steps; m15 and m16 were not played again since the change.
+- Frame rates of this day are not to be compared: another program held the graphics card for part of it (18 to 56 frames a
+  second at 1280x720 in the same place).
+- The entry before this one says the Mac program had the game's own id. It had not (`com.YourCompany`); since `f7364da94` it has.
+- Cars and stalls that belong to a district's own fused blocks, and the cars passing by outside the ground, cannot be blown up.
+
+Pictures: `docs/screens/2026-12-30_graphics/`.
+

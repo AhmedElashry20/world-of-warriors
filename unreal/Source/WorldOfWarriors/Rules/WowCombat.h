@@ -398,6 +398,38 @@ struct GrenadeSim
 	bool Step(double Dt, const IRayWorld& World);
 };
 
+// ---- Parked cars and market stalls under fire -------------------------------------------
+// A parked car takes ten shots, whoever fires them and with whatever: it smokes, burns, and with the tenth
+// goes up as a grenade does (GrenadeSim's own numbers). A grenade beside it counts for as many shots as
+// it does harm there.
+struct CarHarm
+{
+	static constexpr double Shots = 10.0;
+	static constexpr double SmokesAt = 5.0;
+	static constexpr double BurnsAt = 8.0;
+	static constexpr double FruitReach = 4.5;   // metres a blast empties a stall at
+	enum class Stage : int { Whole = 0, Smokes = 1, Burns = 2, Gone = 3 };
+
+	double Taken = 0.0;
+
+	// One pellet of a shot that sends `Pellets` (a shotgun's whole shell is one shot).
+	Stage Pellet(int Pellets) { return Take(1.0 / (Pellets > 1 ? Pellets : 1)); }
+	Stage Blast(double Metres) { return Take(Shots * GrenadeSim::DamageAt(Metres) / GrenadeSim::MaxDamage); }
+	Stage Now() const
+	{
+		// (Eight eighths of ten shells are ten, whatever the last binary digit says.)
+		constexpr double Hair = 1.0e-6;
+		return Taken >= Shots - Hair ? Stage::Gone : Taken >= BurnsAt - Hair ? Stage::Burns : Taken >= SmokesAt - Hair ? Stage::Smokes : Stage::Whole;
+	}
+
+private:
+	Stage Take(double Share)
+	{
+		Taken += Share;
+		return Now();
+	}
+};
+
 // ---- Smoke and stun grenades (the test bed's range.gd) ----------------------------------
 namespace Throwables
 {

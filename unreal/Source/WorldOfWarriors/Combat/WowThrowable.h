@@ -34,6 +34,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Wow")
 	FWowBurstEvent OnBurst;
 
+	// Server: what a blast at `Where` does to everyone round it, the grenade's harm falling off as its own does.
+	// `By` is who set it off, `With` what the kill is put down to; `Through` gives no cover from it (the grenade).
+	static void Harm(UWorld* World, const FVector& Where, AController* By, FName With, const AActor* Through);
+	// Server: every bot in earshot hears it, the game and the town around.
+	static void Heard(UWorld* World, const FVector& Where);
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -52,7 +58,6 @@ protected:
 
 private:
 	void Burst();
-	void Blast(const FVector& Where);
 	void Stun(const FVector& Where);
 
 	Wow::GrenadeSim Sim;

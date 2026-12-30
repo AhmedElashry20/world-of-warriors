@@ -117,6 +117,23 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastBlast(FVector Where);
 
+	// Parked cars blown up in this match, by where each stood: whoever joins later finds them burnt out.
+	UPROPERTY(ReplicatedUsing = OnRep_BurntCars)
+	TArray<FVector_NetQuantize> BurntCars;
+
+	UFUNCTION()
+	void OnRep_BurntCars();
+
+	// Server: the car standing there goes up, on every screen.
+	void BurnCar(const FVector& Where);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastCarBlast(FVector_NetQuantize Where);
+
+	// A car that begins to smoke (Wow::CarHarm::Stage), or to burn: seen only.
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastCarHurt(FVector_NetQuantize Where, uint8 Stage);
+
 	// A story mission (Story mode; StoryState < 0: none): its state (Wow::Story::State), the step,
 	// the seconds left to hold or set, the step's objective (a string key) and where it points.
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
@@ -147,6 +164,14 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	bool bStoryUnseen = false;
+
+	// In a stealth step: how far the sentry who has made out most of the player has got (1: seen), and
+	// where that one stands.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float StoryNotice = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector StoryNoticeFrom = FVector::ZeroVector;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	FName StoryEnd;

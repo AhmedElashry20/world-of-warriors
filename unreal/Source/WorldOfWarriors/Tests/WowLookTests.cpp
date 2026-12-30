@@ -3,7 +3,8 @@
 //   -WowViews="name,x,y,z,tx,ty,tz;..."  the eye and what it looks at, in the map's own metres
 //   -WowHour=16.5                        the hour of the day (default: the map's own light)
 //   -WowTries="name:command|command;..." every view again for each, after its console commands
-//                                        (set SkyAtmosphereComponent MieAnisotropy 0.6): to tune a map's air by
+//                                        (set SkyAtmosphereComponent MieAnisotropy 0.6): to tune a map's air by;
+//                                        "name@0.4:command" is taken so many seconds after them (something going up)
 // The pictures are Saved/Screenshots/*/Look_<name>.png.
 
 #include "Misc/AutomationTest.h"
@@ -33,6 +34,7 @@ namespace
 		FVector Eye;
 		FVector At;
 		TArray<FString> Before;             // commands to give first
+		double Settles = SettleSeconds;
 	};
 }
 
@@ -59,7 +61,7 @@ public:
 			{
 				N[I] = FCString::Atod(*P[I + 1]);
 			}
-			Views.Add({P[0], Place(N[0], N[1], N[2]), Place(N[3], N[4], N[5]), {}});
+			Views.Add({P[0], Place(N[0], N[1], N[2]), Place(N[3], N[4], N[5]), {}, SettleSeconds});
 		}
 		FString Tries;
 		if (FParse::Value(FCommandLine::Get(), TEXT("WowTries="), Tries, false))
@@ -75,8 +77,16 @@ public:
 					Test->AddError(FString::Printf(TEXT("Not a try: %s"), *One));
 					continue;
 				}
+				double Settles = SettleSeconds;
+				FString Bare, After;
+				if (Name.Split(TEXT("@"), &Bare, &After))
+				{
+					Name = Bare;
+					Settles = FCString::Atod(*After);
+				}
 				for (FView V : Plain)
 				{
+					V.Settles = Settles;
 					V.Name += TEXT("_") + Name;
 					Commands.ParseIntoArray(V.Before, TEXT("|"));
 					Views.Add(MoveTemp(V));
@@ -134,17 +144,18 @@ public:
 			Since = Now;
 			return false;
 		}
-		if (Now - Since < SettleSeconds)
+		const double Settles = Views[Index].Settles;
+		if (Now - Since < Settles)
 		{
 			Frames = GFrameCounter;
 			CountFrom = Now;
 			return false;
 		}
-		if (Now - CountFrom < CountSeconds)
+		if (Now - CountFrom < (Settles < SettleSeconds ? 0.0 : CountSeconds))
 		{
 			return false;
 		}
-		Test->AddInfo(FString::Printf(TEXT("VIEW %s: %.1f frames a second"), *Views[Index].Name, static_cast<double>(GFrameCounter - Frames) / (Now - CountFrom)));
+		Test->AddInfo(FString::Printf(TEXT("VIEW %s: %.1f frames a second"), *Views[Index].Name, static_cast<double>(GFrameCounter - Frames) / FMath::Max(Now - CountFrom, 0.001)));
 		FScreenshotRequest::RequestScreenshot(TEXT("Look_") + Views[Index].Name, false, false);
 		++Index;
 		Since = -1.0;

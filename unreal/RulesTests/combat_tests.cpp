@@ -464,6 +464,34 @@ TEST(switching_weapons)
 	Check(L.Slot == 0 && !L.IsEquipping(), "releasing the switch goes back to the rifle");
 }
 
+TEST(a_parked_car_goes_up_with_the_tenth_shot)
+{
+	CarHarm Rifle;
+	for (int I = 1; I <= 9; ++I)
+	{
+		const CarHarm::Stage S = Rifle.Pellet(1);
+		Check(S == (I >= 8 ? CarHarm::Stage::Burns : I >= 5 ? CarHarm::Stage::Smokes : CarHarm::Stage::Whole), "whole, then smoking from the fifth, burning from the eighth");
+	}
+	Check(Rifle.Pellet(1) == CarHarm::Stage::Gone, "the tenth blows it up");
+	// A shotgun's shell is one shot, however many pellets it sends.
+	for (const int Pellets : {8, 9, 12})
+	{
+		CarHarm Shells;
+		int Fired = 0;
+		while (Shells.Now() != CarHarm::Stage::Gone && Fired < 200)
+		{
+			Shells.Pellet(Pellets);
+			++Fired;
+		}
+		Check(Fired == 10 * Pellets, "ten whole shells");
+	}
+	// A grenade under it is enough; one across the road is not, and out of its reach it does nothing.
+	CarHarm Under, Across, Away;
+	Check(Under.Blast(1.0) == CarHarm::Stage::Gone, "a grenade beside it blows it up");
+	Check(Across.Blast(4.5) != CarHarm::Stage::Gone && Across.Taken > 0.0, "one further off only hurts it");
+	Check(Away.Blast(GrenadeSim::Outer + 0.1) == CarHarm::Stage::Whole && Away.Taken == 0.0, "one out of reach does nothing");
+}
+
 TEST(grenade_throws)
 {
 	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});

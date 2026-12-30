@@ -50,7 +50,7 @@ OTHERS = {
     "carpet": ("rug", 0), "printcloth": ("banner", 0),
     "glow": ("glow", 0), "pane": ("glow", 1), "lampglass": ("glow", 2), "ember": ("glow", 3),
     "water": ("water", 0), "fall": ("fall", 0),
-    "car": ("car", 0),
+    "car": ("car", 0), "fire": ("fire", 0),
 }
 
 

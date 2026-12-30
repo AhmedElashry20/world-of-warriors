@@ -21,6 +21,7 @@
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowStreetHarm.h"
 
 namespace
 {
@@ -146,28 +147,36 @@ void AWowThrowable::Burst()
 		Stun(Where);
 		break;
 	default:
-		Blast(Where);
+		Harm(GetWorld(), Where, Thrower.Get(), FName(TEXT("grenade")), this);
+		// (The parked cars after the people: one it sets off is a blast of its own.)
+		if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+		{
+			Streets->Blasted(Where, Thrower.Get());
+		}
 		break;
 	}
 	MulticastBurst(Where);
-	// Every bot in earshot hears it, and the game around.
-	for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
-	{
-		It->HearShot(Where);
-	}
-	AWowAnimal::HeardShot(GetWorld(), Where);
-	AWowTownsfolk::HeardShot(GetWorld(), Where);
+	Heard(GetWorld(), Where);
 	SetActorHiddenInGame(true);
 	SetLifeSpan(Kind == Wow::Throwables::Smoke ? static_cast<float>(Wow::Throwables::SmokeTime) : 2.f);
 }
 
-void AWowThrowable::Blast(const FVector& Where)
+void AWowThrowable::Heard(UWorld* World, const FVector& Where)
 {
-	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
-	AController* By = Thrower.Get();
+	for (TActorIterator<AWowBotController> It(World); It; ++It)
+	{
+		It->HearShot(Where);
+	}
+	AWowAnimal::HeardShot(World, Where);
+	AWowTownsfolk::HeardShot(World, Where);
+}
+
+void AWowThrowable::Harm(UWorld* World, const FVector& Where, AController* By, FName With, const AActor* Through)
+{
+	AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
 	bool bHurt = false;
 	bool bKilled = false;
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		AWowCharacter* C = *It;
 		if (!C->IsAlive())
@@ -178,7 +187,7 @@ void AWowThrowable::Blast(const FVector& Where)
 		const double Damage = Wow::GrenadeSim::DamageAt(FVector::Dist(Where, Chest) / 100.0);
 		// The thrower is hurt by his own grenade; teammates only with friendly fire on.
 		const bool bAllowed = !Mode || C->GetController() == By || Mode->CanDamage(By, C->GetController());
-		if (Damage > 0.0 && bAllowed && ClearLine(GetWorld(), Where + FVector(0, 0, 10), Chest, this))
+		if (Damage > 0.0 && bAllowed && ClearLine(World, Where + FVector(0, 0, 10), Chest, Through))
 		{
 			if (UWowVitalsComponent* V = C->GetVitals())
 			{
@@ -187,13 +196,13 @@ void AWowThrowable::Blast(const FVector& Where)
 				const double Hips = Stood.Stance == Wow::Movement::Crouch ? 0.5 : (Stood.Stance == Wow::Movement::Stand ? 0.9 : 0.0);
 				const Wow::Wounds::Zone Hit = WowConvert::ToRules(Where).Y < Stood.Feet.Y + Hips ? Wow::Wounds::Zone::Leg : Wow::Wounds::Zone::Torso;
 				V->CameFrom(Where);
-				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")), Hit == Wow::Wounds::Zone::Torso);
+				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, With, Hit == Wow::Wounds::Zone::Torso);
 				const FVector Blown = (Chest - Where).GetSafeNormal();
 				C->MulticastHit(Chest - Blown * 25.0, -Blown, Blown, static_cast<uint8>(Hit), static_cast<float>(V->LastThrough()), bDied);
 				// They open wounds (what got through).
 				if (!bDied)
 				{
-					V->Wound(Hit, V->LastThrough(), By, FName(TEXT("grenade")));
+					V->Wound(Hit, V->LastThrough(), By, With);
 				}
 				// The thrower hears a marker for others hit (not for himself).
 				if (C->GetController() != By)
@@ -205,7 +214,7 @@ void AWowThrowable::Blast(const FVector& Where)
 		}
 	}
 	// The game animals in the blast (the same fall-off, behind cover safe).
-	for (TActorIterator<AWowAnimal> It(GetWorld()); It; ++It)
+	for (TActorIterator<AWowAnimal> It(World); It; ++It)
 	{
 		AWowAnimal* A = *It;
 		if (!A->IsAlive())
@@ -214,10 +223,10 @@ void AWowThrowable::Blast(const FVector& Where)
 		}
 		const FVector Centre = A->GetActorLocation();
 		const double Damage = Wow::GrenadeSim::DamageAt(FVector::Dist(Where, Centre) / 100.0);
-		if (Damage > 0.0 && ClearLine(GetWorld(), Where + FVector(0, 0, 10), Centre, this))
+		if (Damage > 0.0 && ClearLine(World, Where + FVector(0, 0, 10), Centre, Through))
 		{
 			bHurt = true;
-			bKilled |= A->Hurt(static_cast<float>(Damage), Where, Thrower.Get());
+			bKilled |= A->Hurt(static_cast<float>(Damage), Where, By);
 		}
 	}
 	if (bHurt)
@@ -283,6 +292,10 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		}
 		if (Kind == Wow::Throwables::Frag)
 		{
+			if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+			{
+				Streets->Spill(Where);
+			}
 			AWowCharacter::FeelBlast(GetWorld(), Where);
 			UWowHands::Blast(GetWorld(), Where);
 		}

@@ -26,6 +26,7 @@
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "WorldOfWarriors.h"
+#include "World/WowStreetHarm.h"
 
 UWowWeaponComponent::UWowWeaponComponent()
 {
@@ -759,6 +760,11 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 		}
 		if (bWall)
 		{
+			// A parked car counts what strikes it.
+			if (UWowStreetHarm* Streets = World->GetSubsystem<UWowStreetHarm>())
+			{
+				Streets->Shot(WorldHit, Data.Pellets, Shooter ? Shooter->GetController() : nullptr);
+			}
 			return Start + Dir * Limit;
 		}
 		Travelled += SpanLen / 100.0;

@@ -9,6 +9,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 #include "World/WowStrongpoint.h"
+#include "World/WowStreetHarm.h"
 
 void AWowGameState::OnRep_World()
 {
@@ -50,6 +51,7 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, bWorld);
 	DOREPLIFETIME(AWowGameState, bChooseWeapons);
 	DOREPLIFETIME(AWowGameState, StoryState);
+	DOREPLIFETIME(AWowGameState, BurntCars);
 	DOREPLIFETIME(AWowGameState, StoryStep);
 	DOREPLIFETIME(AWowGameState, StoryHoldLeft);
 	DOREPLIFETIME(AWowGameState, StoryObjective);
@@ -58,6 +60,8 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, StoryCount);
 	DOREPLIFETIME(AWowGameState, StoryLimitLeft);
 	DOREPLIFETIME(AWowGameState, bStoryUnseen);
+	DOREPLIFETIME(AWowGameState, StoryNotice);
+	DOREPLIFETIME(AWowGameState, StoryNoticeFrom);
 	DOREPLIFETIME(AWowGameState, StoryEnd);
 	DOREPLIFETIME(AWowGameState, CalendarSeconds);
 	DOREPLIFETIME(AWowGameState, MatchHour);
@@ -143,6 +147,39 @@ void AWowGameState::MulticastBlast_Implementation(FVector Where)
 		Fx->Burst(Wow::Throwables::Frag, Where);
 	}
 	UWowHands::Blast(GetWorld(), Where);
+}
+
+void AWowGameState::BurnCar(const FVector& Where)
+{
+	BurntCars.Add(Where);
+	MulticastCarBlast(Where);
+}
+
+void AWowGameState::OnRep_BurntCars()
+{
+	if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+	{
+		for (const FVector& Where : BurntCars)
+		{
+			Streets->Burnt(Where, false);
+		}
+	}
+}
+
+void AWowGameState::MulticastCarBlast_Implementation(FVector_NetQuantize Where)
+{
+	if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+	{
+		Streets->Burnt(Where, true);
+	}
+}
+
+void AWowGameState::MulticastCarHurt_Implementation(FVector_NetQuantize Where, uint8 Stage)
+{
+	if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+	{
+		Streets->Hurt(Where, Stage);
+	}
 }
 
 void AWowGameState::MulticastFallen_Implementation(APlayerState* Killer, APlayerState* Victim, FName With, bool bHead)

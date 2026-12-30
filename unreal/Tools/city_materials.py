@@ -222,7 +222,7 @@ class Graph:
                 n.set_editor_property("parameter_name", name)
             self.add(name, n)
 
-    def finish(self, code, tangent=False, mask=False, metal=True, spec=True):
+    def finish(self, code, tangent=False, mask=False, metal=True, spec=True, more=()):
         c = MEL.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
         c.set_editor_property("output_type", F3)
         c.set_editor_property("description", self.m.get_name())
@@ -234,7 +234,7 @@ class Graph:
             ins.append(i)
         c.set_editor_property("inputs", ins)
         outs = []
-        for name, kind in (("OutNormal", F3), ("OutGlow", F3), ("OutRough", F1), ("OutMetal", F1), ("OutSpec", F1), ("OutAO", F1), ("OutMask", F1)):
+        for name, kind in (("OutNormal", F3), ("OutGlow", F3), ("OutRough", F1), ("OutMetal", F1), ("OutSpec", F1), ("OutAO", F1), ("OutMask", F1)) + tuple((n, F1) for n in more):
             o = unreal.CustomOutput()
             o.set_editor_property("output_name", name)
             o.set_editor_property("output_type", kind)

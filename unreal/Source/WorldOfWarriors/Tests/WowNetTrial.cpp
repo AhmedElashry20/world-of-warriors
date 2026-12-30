@@ -30,6 +30,7 @@
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowStreetHarm.h"
 #include "WorldOfWarriors.h"
 
 #include <limits>
@@ -268,6 +269,11 @@ void UWowNetTrial::Note(bool bServer)
 			const UWowSmokeSubsystem* Smoke = GetWorld()->GetSubsystem<UWowSmokeSubsystem>();
 			Say(TEXT("GAME"), FString::Printf(TEXT("%d\t%.1f\t%d\t%d\t%d\t%d\t%d\t%d\t%.3f"), static_cast<int32>(GS->Phase), GS->Clock, GS->ScoreTeam0, GS->ScoreTeam1, GS->Winner, GS->Round, Lying,
 				Smoke ? Smoke->Count() : 0, GS->GetServerWorldTimeSeconds()));
+			if (UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>())
+			{
+				const int32 Stand = Streets->CarsStanding();
+				Say(TEXT("CARS"), FString::Printf(TEXT("%d\t%d"), Stand, Streets->CarsBurnt()));
+			}
 			for (const APlayerState* P : GS->PlayerArray)
 			{
 				if (const AWowPlayerState* W = ::Cast<AWowPlayerState>(P))
@@ -405,6 +411,23 @@ void UWowNetTrial::Enter(int32 Step)
 			if (AWowCharacter* S = Named(Name))
 			{
 				S->GetVitals()->ApplyDamage(S->GetVitals()->GetHealth() - 40.f, false, false, nullptr, TEXT("trial"), false, false);
+			}
+		}
+	}
+	if (Step == Throw)
+	{
+		// Two parked cars go up, before one of the players drops out and comes back to them.
+		UWowStreetHarm* Streets = World->GetSubsystem<UWowStreetHarm>();
+		AWowCharacter* Near = Sheet->Cast.Num() ? Named(Sheet->Cast[0]) : nullptr;
+		for (int32 I = 0; I < 20 && Streets && Near; ++I)
+		{
+			FHitResult Hit;
+			FVector Car;
+			// (Far from the players: it is the telling that is tried here, not the blast.)
+			if (Streets->NearestCar(Near->GetActorLocation() + FVector(4000.0, 4000.0, 0.0), Car))
+			{
+				Hit.Location = Hit.ImpactPoint = Car;
+				Streets->Shot(Hit, 1, nullptr);
 			}
 		}
 	}
