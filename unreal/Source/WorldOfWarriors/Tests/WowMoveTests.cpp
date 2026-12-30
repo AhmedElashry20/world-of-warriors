@@ -13,6 +13,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "AI/WowBotController.h"
+#include "Core/WowConvert.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/WowWeaponComponent.h"
@@ -643,6 +644,13 @@ private:
 					Me->OnWowHurt.Clear();
 					return true;
 				}
+			}
+			if (Phase == 1 && Foe.IsValid() && FMath::Fmod(T, 2.0) < World->GetDeltaSeconds())
+			{
+				const AWowBotController* B = Cast<AWowBotController>(Foe->GetController());
+				UE_LOG(LogTemp, Display, TEXT("FOE at %s (the player %s) looks %.0f, mode %d, knows of %.1f m, quiet %.1f s, his way out %d, tick %d, hits %d, hurts %d"), *Foe->GetActorLocation().ToCompactString(), *Me->GetActorLocation().ToCompactString(),
+					Foe->GetControlRotation().Yaw, B && B->GetBrain() ? static_cast<int32>(B->GetBrain()->Mode) : -1, B && B->GetBrain() ? (B->GetBrain()->LastKnown - WowConvert::ToRules(Me->GetActorLocation())).Length() : -1.0,
+					B && B->GetBrain() ? B->GetBrain()->QuietFor() : -1.0, B && B->IsStray(), B && B->IsActorTickEnabled(), Hits, Hurts);
 			}
 			return T > 14.0 && Fail(TEXT("being hit"));
 

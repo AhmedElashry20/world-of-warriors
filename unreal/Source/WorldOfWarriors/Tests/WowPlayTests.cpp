@@ -155,7 +155,16 @@ public:
 			if (Test->TestNotNull(TEXT("The map has player starts"), Start))
 			{
 				const double Off = FMath::Abs(FRotator::NormalizeAxis(PC->GetControlRotation().Yaw - Start->GetActorRotation().Yaw));
-				Test->TestTrue(FString::Printf(TEXT("The player looks the way the start faces (%.0f degrees off)"), Off), Off < 20.0);
+				// (Where a wall is right before a start, he comes in looking down the open way instead.)
+				const auto Far = [&](double Yaw) {
+					FHitResult Hit;
+					FCollisionQueryParams Not(NAME_None, false, Me);
+					const FVector Eye = Me->GetActorLocation() + FVector(0.0, 0.0, 70.0);
+					return World->LineTraceSingleByChannel(Hit, Eye, Eye + FRotator(0.0, Yaw, 0.0).Vector() * 4000.0, ECC_Visibility, Not) ? static_cast<double>(Hit.Distance) : 4000.0;
+				};
+				const double There = Far(Start->GetActorRotation().Yaw), Here = Far(PC->GetControlRotation().Yaw);
+				Test->TestTrue(FString::Printf(TEXT("The player looks the way the start faces, or down the open way (%.0f degrees off; %.0f m open there, %.0f m here)"), Off, There / 100.0, Here / 100.0),
+					Off < 20.0 || Here > FMath::Max(900.0, There - 100.0));
 			}
 			Test->TestTrue(FString::Printf(TEXT("The weapon table is loaded (%d weapons)"), Gun->GetRowNames().Num()), Gun->GetRowNames().Num() >= 80);
 			// Off the way with the most room: his squad stands all round him.
