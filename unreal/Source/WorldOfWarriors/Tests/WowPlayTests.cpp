@@ -108,6 +108,11 @@ public:
 		}
 		if (!Me->IsAlive())
 		{
+			// (Nothing left held for the next test.)
+			for (const FKey& K : {EKeys::W, EKeys::LeftShift, EKeys::LeftMouseButton, EKeys::RightMouseButton})
+			{
+				Key(PC, K, false);
+			}
 			Test->AddError(FString::Printf(TEXT("The player died in step %d, before the test was through"), static_cast<int32>(Step)));
 			return true;
 		}
@@ -300,6 +305,8 @@ public:
 				return false;
 			}
 			Look(PC, Me);
+			// (He shoots back, and well: whether the player's shots count is what is asked here, not who wins.)
+			Me->FindComponentByClass<UWowVitalsComponent>()->HealTo(100.f);
 			const double For = World->GetTimeSeconds() - StepAt;
 			Key(PC, EKeys::LeftMouseButton, For > 0.3);
 			const float Left = Foe->FindComponentByClass<UWowVitalsComponent>()->GetHealth();
