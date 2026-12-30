@@ -312,6 +312,8 @@ bool UWowFaceLibrary::BakeSkin(USkeletalMesh* Man, FName Slot, FVector4 Within, 
 			const float Brow = BrowAt(P) * Wish.Brows;
 			const float Crop = ScalpAt(P) * Wish.Scalp * (1.f - Inner);
 			C = FMath::Lerp(C, FMath::Lerp(Hair, C, 0.12f), FMath::Clamp(Grown * (0.45f + 0.55f * Dots) + Brow * (0.6f + 0.4f * Dots) + Crop * (0.82f + 0.3f * Dots), 0.f, 0.96f));
+			// (Cropped close: the skin hardly shows between the hairs, and what light gets in stays in.)
+			C = FMath::Lerp(C, Hair * (0.42f + 0.3f * Dots), 0.85f * Crop);
 			C.A = 1.f;
 			D[K] = C.GetClamped().ToFColorSRGB();
 			// The relief: his own, and what the fine of the photograph tells.

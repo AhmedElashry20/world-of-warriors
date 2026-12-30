@@ -289,7 +289,7 @@ def eye():
     k.put(k.code("""float d = length(At - 0.5) / 0.455;
 float3 i = Tint * (0.35 + dot(I, float3(0.4, 0.4, 0.2)) * 9) * lerp(1.25, 0.5, smoothstep(0.35, 0.95, d));
 i *= smoothstep(0.24, 0.31, d);
-float3 w = W * W * float3(0.80, 0.78, 0.74) * 0.9;
+float3 w = pow(W, 1.5) * float3(0.86, 0.84, 0.80);
 w *= lerp(1, 0.55, smoothstep(1.35, 1.0, length(UV - 0.5) / Size));
 return lerp(w, i, In);""", 3, At=at, I=(iris, "RGB"), Tint=tint, W=(white, "RGB"), UV=uv, Size=size, In=inside), P.MP_BASE_COLOR)
     k.put(k.code("return lerp(0.16, 0.045, In);", 1, In=inside), P.MP_ROUGHNESS)
@@ -301,7 +301,7 @@ def under_lids():
     """The lids' and lashes' shadow on the eye (the vertices' red says how deep)."""
     k = Look("M_FaceShade", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     k.put(k.node(unreal.MaterialExpressionConstant3Vector, constant=LC(0.012, 0.004, 0.003, 1)), P.MP_EMISSIVE_COLOR)
-    k.put(k.code("return saturate(V.r) * 0.85;", 1, V=k.node(unreal.MaterialExpressionVertexColor)), P.MP_OPACITY)
+    k.put(k.code("return saturate(V.r) * 0.62;", 1, V=k.node(unreal.MaterialExpressionVertexColor)), P.MP_OPACITY)
     return k.done()
 
 

@@ -420,8 +420,8 @@ namespace WowFace
 
 	float ScalpAt(FVector2f UV)
 	{
-		static const FVector2f Line[] = {{0.49f, 0.165f}, {0.60f, 0.168f}, {0.68f, 0.19f}, {0.74f, 0.24f}, {0.785f, 0.30f}, {0.79f, 0.37f}, {0.838f, 0.37f}, {0.865f, 0.33f}, {0.93f, 0.33f},
-			{0.935f, 0.55f}, {1.05f, 0.60f}, {1.05f, -0.05f}, {0.49f, -0.05f}};
+		static const FVector2f Line[] = {{0.44f, 0.203f}, {0.58f, 0.206f}, {0.66f, 0.218f}, {0.715f, 0.245f}, {0.765f, 0.30f}, {0.785f, 0.37f}, {0.838f, 0.37f}, {0.865f, 0.33f}, {0.93f, 0.33f},
+			{0.935f, 0.55f}, {1.05f, 0.60f}, {1.05f, -0.05f}, {0.44f, -0.05f}};
 		return FMath::SmoothStep(-0.01f, 0.03f, Inside(Half(UV), Line) + 0.008f * Noise(UV * 70.f, 8));
 	}
 }

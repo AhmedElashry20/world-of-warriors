@@ -741,7 +741,7 @@ def level_people(name):
 
     def placed(t, spot, high=0.0):
         what, x, y, z, fx, fz = spot
-        p = t.transform_position(at(x, y, z))
+        p = t.transform_location(at(x, y, z))
         way = t.transform_direction(at(fx, 0, fz))
         return what, p, facing(way)
 
@@ -859,7 +859,7 @@ def level_people(name):
         if spot not in seen:
             seen.add(spot)
             sheets.append(unreal.Transform(at(x + ox * 0.07, (foot + head) / 2, z + oz * 0.07), facing(at(ox, 0, oz)), unreal.Vector(1, wide, head - foot)))
-    if sheets and hasattr(unreal, "WowShutters"):  # TEMP
+    if sheets and hasattr(unreal, "WowShutters"):
         doors = actors.spawn_actor_from_class(unreal.WowShutters, mark)
         doors.set_actor_label("Shutters")
         doors.set_folder_path("People")
@@ -878,6 +878,5 @@ if __name__ == "__main__":
     # (Several in one go: "pieces pigeon cairo dubai".)
     parts = dict(assets=assets, materials=materials, pieces=pieces, pigeon=pigeon, shutter=shutter)
     todo = [w for w in sys.argv[1:] if not w.startswith("-")]
-    if todo == ["pieces"]: todo += ["pigeon", "shutter", "cairo", "damascus", "dubai", "jeddah", "riyadh", "beirut"]  # TEMP
     for word in todo:
         parts[word]() if word in parts else main(word)

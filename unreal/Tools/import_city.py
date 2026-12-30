@@ -285,7 +285,7 @@ def main(name, opts):
         import_desert.main(name, cx, cz, DESERT_CLEAR)
     levels.load_level(level)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    low, high = relief.span(name)
+    low, high, _ = relief.span(name)
     bounds = spawn(unreal.NavMeshBoundsVolume, at(cx, (low + high) / 2 + 4.0, cz), label="Walkable", folder="Play")
     bounds.set_actor_scale3d(unreal.Vector(box[3], box[2], 12 + (high - low) / 2))
     nav = unreal.NavigationSystemV1.get_navigation_system(world)

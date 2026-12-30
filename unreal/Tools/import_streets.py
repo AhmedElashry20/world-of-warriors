@@ -185,6 +185,7 @@ def main(name, opts=None):
     levels.load_level(level)
     with open(os.path.join(REPO, "unreal", "Import", "Cities", name, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
+    city["name"] = name
     if name == "town" and os.path.exists(os.path.join(HERE, "import_town_desert.py")):
         # (The walled town's match has the dunes round it for its ground.)
         import import_town_desert

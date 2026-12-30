@@ -325,7 +325,7 @@ def made_before():
 
 def leaves_in_wind(g):
     """Fronds bent by a storm's wind, the tips most (the game lets them move only then: UWowFxSubsystem::StepPalms)."""
-    c = weather()
+    c = air()
     if c is None:
         return
     wind = g.node(unreal.MaterialExpressionCollectionParameter, collection=c)
