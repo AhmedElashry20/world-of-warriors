@@ -55,6 +55,11 @@ public:
 	float Brightness = 1.f;
 	UPROPERTY(config)
 	bool bMotionBlur = false;
+	// How crisp the picture is drawn (0..1), and a film's grain over it.
+	UPROPERTY(config)
+	float Sharpness = 0.5f;
+	UPROPERTY(config)
+	bool bFilmGrain = false;
 	UPROPERTY(config)
 	bool bHdr = false;
 	UPROPERTY(config)

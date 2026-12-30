@@ -243,9 +243,9 @@ def water():
                 unreal.log_error("[town] water: %s not connected" % n)
         return c
 
-    c = custom("FWowWater W = WowWaterAt(Pw, Pdx, Pdy, T, ripples, shore_tex, shore_rect, shore_reach, deep, bank, ripple_scale, ripple_strength);\n"
-               "OutScatter = W.Scatter; OutAbsorb = W.Absorb; OutFoam = W.Foam; OutRough = lerp(0.06, 0.8, W.Foam); return W.Normal;",
-               pins, cm.F3, (("OutScatter", cm.F3), ("OutAbsorb", cm.F3), ("OutFoam", cm.F1), ("OutRough", cm.F1)))
+    c = custom("FWowWater W = WowWaterAt(Pw, Pdx, Pdy, Eye, T, ripples, shore_tex, shore_rect, shore_reach, deep, bank, ripple_scale, ripple_strength);\n"
+               "OutScatter = W.Scatter; OutAbsorb = W.Absorb; OutFoam = W.Foam; OutRough = lerp(W.Rough, 0.8, W.Foam); return W.Normal;",
+               pins + [("Eye", node(unreal.MaterialExpressionCameraPositionWS), "")], cm.F3, (("OutScatter", cm.F3), ("OutAbsorb", cm.F3), ("OutFoam", cm.F1), ("OutRough", cm.F1)))
     MEL.connect_material_property(c, "return", P.MP_NORMAL)
     MEL.connect_material_property(c, "OutRough", P.MP_ROUGHNESS)
     MEL.connect_material_property(c, "OutFoam", P.MP_OPACITY)

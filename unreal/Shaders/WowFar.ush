@@ -145,10 +145,15 @@ FWowSurface WowFarSea(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye, Texture2D W
 	float4 B = WeatherT.SampleGrad(WOW_WRAP, (WowTurn(P.xz) - Wind * 1.4) / 19.0, WowTurn(Dx.xz) / 19.0, WowTurn(Dy.xz) / 19.0);
 	float4 Vast = WeatherT.SampleGrad(WOW_WRAP, P.xz / 1900.0, Dx.xz / 1900.0, Dy.xz / 1900.0);
 	float Px = max(length(Dx), length(Dy)), Fine = 1.0 - smoothstep(1.0, 9.0, Px);
+	float3 To = WowPoint(Eye - Pu);
+	float Metres = length(To);
+	To /= max(Metres, 0.01);
 	S.Color = Deep * (0.75 + 0.5 * Vast.x);
-	float2 Slope = ((A.xy - 0.5) * 0.09 + (B.xy - 0.5) * 0.10) * Fine;
+	// (The faces turned to the eye, as the water by the shore has it: WowTowns.ush, WowFacing.)
+	float Graze = 1.0 - saturate(To.y);
+	float2 Slope = ((A.xy - 0.5) * 0.09 + (B.xy - 0.5) * 0.10) * Fine + To.xz * 0.24 * Graze * Graze * smoothstep(6.0, 160.0, Metres);
 	S.Normal = WowBack(normalize(float3(Slope.x, 1.0, Slope.y)));
-	S.Rough = lerp(0.34, 0.12, Fine) + 0.12 * smoothstep(0.4, 0.8, Vast.y);
+	S.Rough = lerp(0.30, 0.12, Fine) + 0.12 * smoothstep(0.4, 0.8, Vast.y);
 	S.Spec = 0.255;
 	S.AO = 1.0;
 	return S;

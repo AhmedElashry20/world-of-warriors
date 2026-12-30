@@ -80,7 +80,7 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		L.Rough = Rough.SampleGrad(WOW_WRAP, Uv, Ux, Uy).r;
 		float Lum = clamp(WowLuma(A) / WowLuma(Am), 0.2, 1.9);
 		L.High = bRoad ? 1.0 : smoothstep(0.35, 1.15, Lum);
-		float3 Of = bRoad ? float3(0.125, 0.122, 0.117) : StoneC.rgb;
+		float3 Of = bRoad ? float3(0.084, 0.081, 0.077) : StoneC.rgb;
 		L.Color = Of * lerp(Lum.xxx, A / Am, bRoad ? 0.2 : 0.45);
 		if (!bRoad)
 		{
@@ -105,7 +105,7 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		float2 Suv = P / 1.7 + One.xy * 5.0;
 		float Lum = clamp(WowLuma(Earth.SampleGrad(WOW_WRAP, Suv, Dx / 1.7, Dy / 1.7).rgb) / WowLuma(Mean), 0.6, 1.4);
 		L.Color = StoneC.rgb * (0.74 + 0.46 * One.x) * lerp(1.0, float3(1.08, 1.0, 0.88), One.y) * (1.0 + 0.4 * (Lum - 1.0));
-		float Broken = (1.0 - smoothstep(0.02, 0.07 + Foot * 6.0, Mid.z)) * step(0.66, One.w);
+		float Broken = (1.0 - smoothstep(0.012, 0.03 + Foot * 1.5, Mid.z)) * step(0.72, One.w);
 		L.Color *= (1.0 - 0.55 * Broken) * (1.0 - 0.5 * Joint);
 		L.Slope = WowUnturn(Bevel * 0.5 + (One.zw - 0.5) * 0.07) + DirtSlope * 0.25;
 		L.Rough = 0.72;
@@ -136,7 +136,7 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		C = lerp(C, C * (One.w < 0.6 ? 0.62 : 1.24), (1.0 - smoothstep(0.0, 0.01 + Foot, Off)) * On * 0.85);
 		C *= 1.0 - 0.45 * On * WowLineAt(abs(Off), 0.02, Foot);
 		// Cracked like a dry pond where the ground under it gave.
-		float Crack = (1.0 - smoothstep(0.03, 0.09 + Foot * 5.0, Mid.z)) * smoothstep(0.55, 0.72, Wide.y);
+		float Crack = (1.0 - smoothstep(0.02, 0.05 + Foot * 2.0, Mid.z)) * smoothstep(0.55, 0.72, Wide.y);
 		C *= 1.0 - 0.5 * Crack * Near;
 		// Where the wheels go it is smoother and darker; oil down the middle of a lane.
 		float Wheel = 1.0 - smoothstep(0.05, 0.16, abs(abs(Middle - 0.5) - 0.17));
@@ -144,6 +144,23 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		R = lerp(0.88, 0.76, Wheel * Busy);
 		C *= 1.0 - 0.35 * smoothstep(0.86, 0.95, Mid.x) * step(0.5, Wide.w);
 		Slope *= 0.6;
+		// The stones in it, worn bare: pale and dark crumbs a finger wide, close by; the tar between them shines a little.
+		float Crumbs = 1.0 - smoothstep(0.004, 0.018, Foot);
+		if (Crumbs > 0.0)
+		{
+			float2 Cell = floor(P / 0.013), In = frac(P / 0.013) - 0.5;
+			float4 One = WowFour(Cell);
+			float Stone = (1.0 - smoothstep(0.22, 0.46, length(In + (One.xy - 0.5) * 0.4))) * step(0.35, One.z);
+			C *= 1.0 + Crumbs * (Stone * (0.95 * One.w - 0.25) - 0.16 * (1.0 - Stone));
+			C = lerp(C, C * float3(1.12, 1.0, 0.86), Crumbs * Stone * One.x * 0.6);
+			Slope += Crumbs * Stone * In * 0.55;
+			R = lerp(R, R - 0.10, Crumbs * (1.0 - Stone));
+		}
+		// Long cracks run with tar: black lines that wander along and across it.
+		float Seal = max(WowLineAt(abs(Wide.w - 0.5) * 3.2, 0.030, Foot) * step(0.42, Vast.y), WowLineAt(abs(Vast.w - 0.52) * 9.0, 0.035, Foot) * step(0.40, Wide.y));
+		C = lerp(C, float3(0.021, 0.020, 0.019), Seal * 0.82);
+		R = lerp(R, 0.48, Seal);
+		Slope *= 1.0 - 0.7 * Seal;
 	}
 	else if (Kind.y < 2.5 && !bOpen && !bSide)
 	{
@@ -181,7 +198,7 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 	float Trod = saturate(Busy * 1.5) * (1.0 - smoothstep(bRoad ? 0.55 : 0.25, bRoad ? 0.98 : 0.85, Middle));
 	float Foots = 1.0 - smoothstep(0.05, 0.35 + 1.3 * Mid.x, ToWall);
 	float Loose = EarthC.w * (0.30 + 0.55 * (Vast.x - 0.35)) + 0.50 * Foots * (0.35 + 0.65 * EarthC.w) + 0.25 * Foots * Close - 0.42 * Trod;
-	if (bRoad) { Loose = EarthC.w * 0.22 + 0.42 * smoothstep(0.72, 1.0, Middle) * (0.5 + 0.5 * Wide.y) + 0.35 * Foots - 0.25 * Trod; }
+	if (bRoad) { Loose = EarthC.w * 0.14 + 0.44 * smoothstep(0.80, 1.0, Middle) * (0.5 + 0.5 * Wide.y) + 0.35 * Foots - 0.30 * Trod; }
 	if (bOpen && Desert < 0.5)
 	{
 		// The plots nobody paved: all earth but where a street runs, its stones going under at the edge.
@@ -197,7 +214,7 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		R = lerp(R, 0.97, Lies);
 		S.Metal *= 1.0 - Lies;
 		// A film of it on everything else.
-		C = lerp(C, EarthC.rgb, 0.10 + 0.16 * EarthC.w * (1.0 - Trod));
+		C = lerp(C, EarthC.rgb, (0.10 + 0.16 * EarthC.w * (1.0 - Trod)) * (bRoad ? 0.55 : 1.0));
 	}
 	else if (bMapped)
 	{
@@ -225,8 +242,8 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		C *= 1.0 - 0.10 * Smooth;
 		Slope *= 1.0 - 0.30 * Smooth;
 	}
-	float Stain = smoothstep(0.80, 0.93, Mid.x * 0.75 + Wide.y * 0.35) * StainAmount;
-	C *= 1.0 - 0.45 * Stain;
+	float Stain = smoothstep(0.76, 0.99, Mid.x * 0.75 + Wide.y * 0.35) * StainAmount;
+	C *= 1.0 - 0.24 * Stain;
 	if (StoneC.w > 0.0 && bMapped && Far < 90.0 && !bOpen)
 	{
 		float2 Grid = 8.7, Id = floor(P / Grid);
@@ -234,8 +251,8 @@ FWowSurface WowStreet(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 		float2 To = (frac(P / Grid) - 0.25 - 0.5 * One.xy) * Grid;
 		float Spill = 1.0 - length(To * float2(0.7 + 0.8 * One.z, 1.5 - 0.8 * One.z)) / (0.5 + 1.6 * One.w) + 0.75 * (Mid.x - 0.5) + 0.3 * (Mid.y - 0.5);
 		Spill *= step(One.z, StoneC.w) * (1.0 - smoothstep(1.6, 2.6, ToWall));
-		float Damp = smoothstep(0.02, 0.22, Spill), Pool = smoothstep(0.34, 0.42, Spill + 0.3 * (0.5 - L.High)) * (1.0 - Lies * 0.5);
-		C *= 1.0 - 0.42 * Damp;
+		float Damp = smoothstep(0.0, 0.55, Spill), Pool = smoothstep(0.34, 0.42, Spill + 0.3 * (0.5 - L.High)) * (1.0 - Lies * 0.5);
+		C *= 1.0 - 0.34 * Damp;
 		R = lerp(R, 0.60, Damp * 0.8);
 		R = lerp(R, 0.07, Pool);
 		Slope *= 1.0 - 0.95 * Pool;

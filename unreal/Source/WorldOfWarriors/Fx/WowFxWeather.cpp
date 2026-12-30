@@ -20,6 +20,7 @@
 #include "EngineUtils.h"
 #include "Fx/WowFxCards.h"
 #include "Fx/WowFxSet.h"
+#include "Fx/WowPicture.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -50,6 +51,7 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	{
 		return;
 	}
+	StepPicture();
 	const Wow::Balance& B = Numbers();
 	const Wow::Vec2 W = AWowGameState::WindIn(World, B);
 	Wind = WowConvert::DirToUnreal(Wow::Vec3{W.X, 0.0, W.Y});
@@ -71,7 +73,7 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	StepLightning(DeltaTime, Shown);
 	StepClouded(Shown);
 	StepPalms(DeltaTime);
-	if (GS->HourNow(B) >= 0.0 || SunLight.IsValid() || ShownRain > 0.001 || ShownDust > 0.001)
+	if (GS->HourNow(B) >= 0.0 || SunLight.IsValid() || ShownRain > 0.001 || ShownDust > 0.001 || GetDefault<UWowPictureSettings>()->Sun != 1.f)
 	{
 		// Rain clouds dim the sun as dust does.
 		StepSun(GS->HourNow(B), B, FMath::Max(ShownDust, 0.8 * ShownRain));
@@ -106,7 +108,8 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	// (The engine's density: a loss of 2^(-0.1 x density) a metre.)
 	const double Gust = 1.0 + 0.22 * FMath::PerlinNoise1D(static_cast<float>(World->GetTimeSeconds() * 0.21));
 	const double Haze = Wow::Weather::DustHaze(ShownDust, B) * Gust / (0.1 * 0.6931472);
-	const double Density = FMath::Max(Wow::Weather::FogIn(Shown, ClearFog, B), ClearFog + Haze);
+	const double Clear = ClearFog * GetDefault<UWowPictureSettings>()->StreetFog;
+	const double Density = FMath::Max(Wow::Weather::FogIn(Shown, Clear, B), Clear + Haze);
 	if (FMath::Abs(Density - ShownFog) > 0.002 * FMath::Max(Density, 0.01))
 	{
 		ShownFog = Density;
@@ -636,7 +639,7 @@ void UWowFxSubsystem::StepClouded(const Wow::Weather::Sky& Sky)
 	const double Want = FMath::Clamp(Sky.Rain, 0.0, 1.0);
 	if (!Sky3d.IsValid())
 	{
-		if (Want < 0.01)
+		if (Want < 0.01 && GetDefault<UWowPictureSettings>()->CloudCover == 0.f)
 		{
 			return;
 		}
@@ -670,7 +673,7 @@ void UWowFxSubsystem::StepClouded(const Wow::Weather::Sky& Sky)
 	}
 	ShownCloud = Want;
 	const float S = static_cast<float>(FMath::SmoothStep(0.0, 0.7, Want));
-	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(ClearCover, 0.09f, S));
+	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(ClearCover + GetDefault<UWowPictureSettings>()->CloudCover, 0.09f, S));
 	SkyLook->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), FMath::Lerp(ClearThick, 0.05f, S));
 	SkyLook->SetScalarParameterValue(TEXT("StormClouds"), 0.6f * S);
 	SkyLook->SetVectorParameterValue(TEXT("Storm_AlbedoColor"), FLinearColor(0.43f, 0.44f, 0.46f, 0.333f));
@@ -717,7 +720,7 @@ void UWowFxSubsystem::StepSun(double Hour, const Wow::Balance& B, double Dust)
 		StepNight(S);
 	}
 	// (Under rain clouds the light comes from all the sky: no sharp shadows.)
-	const float Intensity = SunIntensity * static_cast<float>(S.Light * FMath::Lerp(1.0, 0.06, FMath::Clamp(ShownRain, 0.0, 1.0)));
+	const float Intensity = SunIntensity * GetDefault<UWowPictureSettings>()->Sun * static_cast<float>(S.Light * FMath::Lerp(1.0, 0.06, FMath::Clamp(ShownRain, 0.0, 1.0)));
 	ULightComponent* L = SunLight->GetLightComponent();
 	if ((Intensity == 0.f && L->Intensity != 0.f)
 		|| !FMath::IsNearlyEqual(L->Intensity, Intensity, FMath::Max(0.001f, 0.02f * FMath::Max(Intensity, L->Intensity))))

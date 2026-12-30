@@ -92,6 +92,7 @@ struct FWowWater
 	float3 Scatter;
 	float3 Absorb;
 	float Foam;
+	float Rough;
 };
 
 float WowShore(Texture2D Shore, float2 At, float4 Rect, float Reach)
@@ -100,25 +101,63 @@ float WowShore(Texture2D Shore, float2 At, float4 Rect, float Reach)
 	return Rect.z > 0.0 && all(Uv >= 0.0) && all(Uv <= 1.0) ? Shore.SampleLevel(WOW_CLAMP, Uv, 0).r * Reach : Reach;
 }
 
-FWowWater WowWaterAt(float3 Pu, float3 Dxu, float3 Dyu, float T, Texture2D Ripples, Texture2D Shore, float4 Rect, float Reach, float3 Deep, float3 Bank, float Scale, float Strength)
+// Waves the wind sends over it: the slope of five trains of them, the ones too small to see left out.
+float2 WowSwell(float2 P, float T, float Px, float Much)
+{
+	float2 Out = 0.0;
+	float Long = 19.0, Turn = 0.35, Steep = 0.030;
+	for (int I = 0; I < 5; ++I)
+	{
+		float2 Way = float2(cos(Turn), sin(Turn));
+		float K = 6.2832 / Long;
+		Out -= Way * cos(dot(P, Way) * K - T * sqrt(9.8 * K) + I * 1.9) * Steep * (1.0 - smoothstep(0.12, 0.45, Px / Long));
+		Long *= 0.56;
+		Turn += (I % 2 == 0 ? 0.9 : -1.35);
+		Steep *= 1.12;
+	}
+	return Out * Much;
+}
+
+// Seen slantwise from afar only the faces turned to the eye are seen, not the flat between: the sea is darker than the
+// sky on it, and never a mirror. (Slope added, in the rules' axes; `To`: to the eye.)
+float2 WowFacing(float3 To, float Metres)
+{
+	float Graze = 1.0 - saturate(To.y);
+	return To.xz * 0.24 * Graze * Graze * smoothstep(6.0, 160.0, Metres);
+}
+
+FWowWater WowWaterAt(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye, float T, Texture2D Ripples, Texture2D Shore, float4 Rect, float Reach, float3 Deep, float3 Bank, float Scale, float Strength)
 {
 	FWowWater W;
 	float2 P = WowPoint(Pu).xz, Px = WowPoint(Dxu).xz, Py = WowPoint(Dyu).xz;
+	float3 To = WowPoint(Eye - Pu);
+	float Metres = length(To), Foot = max(length(Px), length(Py));
+	To /= max(Metres, 0.01);
+	float D = WowShore(Shore, P, Rect, Reach);
+	// The wind lies on it in patches: ruffled here, a smooth lane there.
+	float Gust = smoothstep(0.30, 0.72, Ripples.SampleLevel(WOW_WRAP, P / 173.0 + T * 0.0021, 0).x * 0.6 + Ripples.SampleLevel(WOW_WRAP, WowTurn(P) / 61.0 - T * 0.0034, 0).y * 0.4);
 	float2 Wind = float2(0.012, 0.0036);
 	float2 A = P * Scale + T * Wind, B = P * Scale * 2.3 - T * Wind.yx * 1.7, C = WowTurn(P) * Scale * 0.31 + T * Wind * 0.6;
 	float2 N1 = Ripples.SampleGrad(WOW_WRAP, A, Px * Scale, Py * Scale).xy, N2 = Ripples.SampleGrad(WOW_WRAP, B, Px * Scale * 2.3, Py * Scale * 2.3).xy,
 		N3 = Ripples.SampleGrad(WOW_WRAP, C, Px * Scale * 0.31, Py * Scale * 0.31).xy;
-	float2 Slope = (N1 + N2 + N3 * 1.2 - 1.6) * Strength * 0.34;
+	float Open = smoothstep(2.0, Reach * 0.6, D);
+	float2 Slope = (N1 + N2 + N3 * 1.2 - 1.6) * Strength * 0.34 * lerp(0.55, 1.15, Gust) + WowSwell(P, T, Foot, lerp(0.25, 1.0, Open) * lerp(0.7, 1.2, Gust)) + WowFacing(To, Metres);
 	W.Normal = WowBack(normalize(float3(Slope.x, 1.0, Slope.y)));
-	float D = WowShore(Shore, P, Rect, Reach);
+	W.Rough = lerp(0.05, 0.24, smoothstep(12.0, 420.0, Metres)) + 0.05 * Gust;
 	float Depth = smoothstep(0.3, Reach * 0.4, D);
 	float3 Body = lerp(Bank, Deep, Depth);
 	// The bed lies a hand under the surface on the map: the water is as thick as its depth would be.
 	float Thick = lerp(1.2, 26.0, smoothstep(0.0, 4.0, D));
 	W.Scatter = Body * Thick * 0.10;
 	W.Absorb = (1.0 - Body) * Thick * 0.20;
+	// Foam: where it laps at the bank; in lines that come in and break, a few metres out; torn off the crests where it blows.
 	float Lap = 0.55 + 0.9 * (N1.x - 0.5) + 0.25 * sin(T * 0.8 + P.x * 0.6 + P.y * 0.4);
-	W.Foam = (1.0 - smoothstep(0.0, 0.7, D - Lap * 0.5)) * smoothstep(0.35, 0.65, N2.y + 0.18) * 0.85;
+	float Torn = smoothstep(0.35, 0.65, N2.y + 0.18);
+	W.Foam = (1.0 - smoothstep(0.0, 0.7, D - Lap * 0.5)) * Torn * 0.85;
+	float Line = frac(D * 0.16 + T * 0.075 + 0.35 * (N3.x - 0.5) + 0.3 * Ripples.SampleLevel(WOW_WRAP, P / 37.0, 0).x);
+	float Breaks = smoothstep(0.80, 0.93, Line) * (1.0 - smoothstep(0.96, 1.0, Line)) * (1.0 - smoothstep(4.0, 9.5, D)) * smoothstep(0.5, 1.6, D) * step(12.0, Reach);
+	W.Foam = max(W.Foam, Breaks * smoothstep(0.38, 0.62, N1.y * 0.5 + N2.x * 0.5) * 0.7);
+	W.Foam = max(W.Foam, Open * Gust * smoothstep(0.71, 0.80, N1.x * 0.55 + N3.y * 0.45) * 0.45 * (1.0 - smoothstep(0.2, 1.6, Foot)));
 	return W;
 }
 
