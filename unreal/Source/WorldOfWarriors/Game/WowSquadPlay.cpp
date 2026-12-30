@@ -87,6 +87,13 @@ FTransform AWowGameMode::Stand(const FVector& Foot, const FVector& Facing) const
 	return FTransform(FRotator(0.0, (Facing - Foot).GetSafeNormal2D().Rotation().Yaw, 0.0), Foot + FVector(0.0, 0.0, Half + 3.0));
 }
 
+bool AWowGameMode::HasRoom(const FTransform& At) const
+{
+	const APawn* Body = DefaultPawnClass ? DefaultPawnClass->GetDefaultObject<APawn>() : nullptr;
+	FVector Where = At.GetLocation();
+	return !Body || GetWorld()->FindTeleportSpot(Body, Where, At.Rotator());
+}
+
 void AWowGameMode::MakeStarts(int32 Side)
 {
 	TArray<FTransform>& Out = Starts.FindOrAdd(Side);
@@ -123,7 +130,8 @@ void AWowGameMode::MakeStarts(int32 Side)
 		{
 			break;
 		}
-		if (Used.ContainsByPredicate([&](const FVector& U) { return FVector::DistSquared2D(U, P) < FMath::Square(StartRoom); }) || Sees(GetWorld(), FoeEye, P))
+		if (Used.ContainsByPredicate([&](const FVector& U) { return FVector::DistSquared2D(U, P) < FMath::Square(StartRoom); }) || Sees(GetWorld(), FoeEye, P)
+			|| !HasRoom(Stand(P, Towards)))
 		{
 			continue;
 		}
@@ -254,7 +262,7 @@ bool AWowGameMode::FindReturn(int32 Side, const TArray<FVector>& Beside, FVector
 	for (int32 I = 0; I < FMath::Min(Choices.Num(), 24); ++I)
 	{
 		const FVector& Foot = Choices[I].At;
-		if (!Eyes.ContainsByPredicate([&](const FVector& E) { return Sees(World, E, Foot); }))
+		if (!Eyes.ContainsByPredicate([&](const FVector& E) { return Sees(World, E, Foot); }) && HasRoom(Stand(Foot, Fight)))
 		{
 			Out = Foot;
 			return true;
@@ -287,7 +295,7 @@ bool AWowGameMode::PlaceFor(AController* C, FTransform& Out)
 			{
 				bFree = !It->IsAlive() || FVector::DistSquared2D(It->GetActorLocation(), T.GetLocation()) > FMath::Square(100.0);
 			}
-			if (bFree)
+			if (bFree && HasRoom(T))
 			{
 				Out = T;
 				return true;
@@ -313,6 +321,22 @@ void AWowGameMode::RestartPlayer(AController* NewPlayer)
 		return;
 	}
 	Super::RestartPlayer(NewPlayer);
+}
+
+void AWowGameMode::FailedToRestartPlayer(AController* NewPlayer)
+{
+	Super::FailedToRestartPlayer(NewPlayer);
+	const AWowPlayerState* PS = StateOf(NewPlayer);
+	UE_LOG(LogWow, Warning, TEXT("No room for %s to stand: again in a moment"), PS ? *PS->GetPlayerName() : TEXT("somebody"));
+	FTimerHandle Handle;
+	TWeakObjectPtr<AController> Weak = NewPlayer;
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Weak]() {
+		AController* C = Weak.Get();
+		if (C && !C->IsPendingKillPending() && !C->GetPawn())
+		{
+			RestartPlayer(C);
+		}
+	}), 0.25f, false);
 }
 
 void AWowGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation)

@@ -30,6 +30,8 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UI/WowAccountPage.h"
+#include "Player/WowPlayerController.h"
+#include "UI/WowShell.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/SViewport.h"
@@ -472,8 +474,34 @@ public:
 		switch (Step)
 		{
 		case 0:
+		{
+			// In the menu first, as a player finds it.
+			AWowPlayerController* Player = Cast<AWowPlayerController>(World->GetFirstPlayerController());
+			if (!bMenu)
+			{
+				bMenu = true;
+				Player->OpenPause();
+				if (Player->GetPause())
+				{
+					Player->GetPause()->Go(EWowPage::Account);
+				}
+				StepBegan = Now;
+				return false;
+			}
+			if (!bMenuSeen)
+			{
+				if (A->HasPass() && Find(TEXT("account.code.make")))
+				{
+					bMenuSeen = true;
+					Test->TestTrue(TEXT("The account's page is in the menu"), Player->GetPause() && Player->GetPause()->Where() == EWowPage::Account);
+					FScreenshotRequest::RequestScreenshot(TEXT("WowAccountMenu"), true, false);
+				}
+				return false;
+			}
+			Player->ClosePause();
 			SWowAccountPage::Toggle(World);
 			return Next();
+		}
 		case 1:
 			if (A->HasPass() && Find(TEXT("account.code.make")))
 			{
@@ -667,6 +695,8 @@ private:
 		R->ProcessRequest();
 	}
 
+	bool bMenu = false;
+	bool bMenuSeen = false;
 	FAutomationTestBase* Test;
 	int32 Step = 0;
 	double StepBegan = 0.0;

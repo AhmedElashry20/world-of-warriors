@@ -11,7 +11,7 @@ class AWowPlayerController;
 class SBox;
 class SWowShell;
 
-enum class EWowPage : uint8 { Home, Play, Maps, Together, Players, Weapons, Soldier, Settings, Credits };
+enum class EWowPage : uint8 { Home, Play, Maps, Together, Players, Weapons, Soldier, Account, Settings, Credits };
 
 class SWowPage : public SCompoundWidget
 {
@@ -104,6 +104,8 @@ namespace WowPages
 	// With others: finding them, and those of the match being played (UI/WowTogetherPage.cpp).
 	TSharedRef<SWowPage> Together(SWowShell& Shell);
 	TSharedRef<SWowPage> Players(SWowShell& Shell);
+	// The player's account, where there is a service to keep it (UI/WowAccountPage.cpp).
+	TSharedRef<SWowPage> Account(SWowShell& Shell);
 	// The weapon looked at on the weapons page (the soldier on the stage holds it).
 	extern FName GunSeen;
 }

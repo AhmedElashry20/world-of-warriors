@@ -28,6 +28,8 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geo, const FKeyEvent& Event) override;
 
+	// Where the player's hand starts.
+	TSharedPtr<SWidget> First() const;
 	// Shows it over the game, with the mouse; again: takes it away.
 	static void Toggle(UWorld* World);
 

@@ -95,6 +95,9 @@ public:
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	// He looks down the street he stands in, not at the wall beside him.
 	virtual void FinishRestartPlayer(AController* NewPlayer, const FRotator& StartRotation) override;
+	// No body could be put where he was to stand: tried again in a moment, in another place. Nobody is
+	// left out of the match for a cart in the way.
+	virtual void FailedToRestartPlayer(AController* NewPlayer) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
@@ -193,6 +196,8 @@ protected:
 	void MakeStarts(int32 Side);
 	bool FindReturn(int32 Side, const TArray<FVector>& Beside, FVector& Out) const;
 	FTransform Stand(const FVector& Foot, const FVector& Facing) const;
+	// Whether a body can be put there, as the engine will ask when it is.
+	bool HasRoom(const FTransform& At) const;
 
 	Wow::Returns::Queue Fallen;
 	TMap<int32, TArray<FTransform>> Starts;

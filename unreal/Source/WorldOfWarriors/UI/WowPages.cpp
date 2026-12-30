@@ -16,6 +16,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Online/WowAccountSubsystem.h"
 #include "Online/WowOnline.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
@@ -947,6 +948,11 @@ public:
 		Side->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 10.f)[Heading(TEXT("ui.soldier.kit"))];
 		Side->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)[SNew(SBox).HeightOverride(238.f)[SNew(SWowDrawing).Draw([this, S](const FWowPen& Pen, double) { DrawKit(Pen, *S); })]];
 		Side->AddSlot().AutoHeight()[Arms];
+		// (Where nothing keeps accounts there is nothing to show of one.)
+		if (const UWowAccountSubsystem* Kept = UWowAccountSubsystem::Of(Of.Owner()); Kept && Kept->IsOn())
+		{
+			Side->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[SNew(SWowButton).Icon("ui_soldier").Text(Str(TEXT("account.title"))).OnPress([S]() { S->Go(EWowPage::Account); })];
+		}
 		ChildSlot
 		[
 			SNew(SHorizontalBox)
@@ -1152,6 +1158,8 @@ TSharedRef<SWowPage> WowPages::Make(EWowPage Which, SWowShell& Shell)
 		return SNew(SWowGuns, Shell);
 	case EWowPage::Soldier:
 		return SNew(SWowSoldierPage, Shell);
+	case EWowPage::Account:
+		return Account(Shell);
 	case EWowPage::Settings:
 		return Settings(Shell);
 	case EWowPage::Credits:

@@ -339,6 +339,11 @@ private:
 			const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
 			if (*It != Me && It->IsAlive() && PS && Mine && PS->Team != Mine->Team)
 			{
+				// (Whole again: the one shot in the move before would bleed to death in this one.)
+				if (World->GetNetMode() != NM_Client)
+				{
+					It->GetVitals()->SetCharacter(Wow::NewCharacter(Wow::DefaultAttributes(It->Rules()), It->Rules()));
+				}
 				return *It;
 			}
 		}

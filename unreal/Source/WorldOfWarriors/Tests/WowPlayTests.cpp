@@ -22,6 +22,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowLookComponent.h"
 #include "Camera/CameraActor.h"
+#include "Misc/App.h"
 #include "Camera/CameraComponent.h"
 #include "Survival/WowVitalsComponent.h"
 #include "UnrealClient.h"
@@ -493,6 +494,122 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowPlayTest, "WorldOfWarriors.Play.Map",
 bool FWowPlayTest::RunTest(const FString&)
 {
 	ADD_LATENT_AUTOMATION_COMMAND(FWowPlayCommand(this));
+	return true;
+}
+
+// The player falls twenty times, wherever he has come back to, with the bots' match going on round him:
+// every time he is back in a few seconds, on his feet, and nobody at all is left without a body.
+class FWowReturnsCommand : public IAutomationLatentCommand
+{
+public:
+	explicit FWowReturnsCommand(FAutomationTestBase* InTest) : Test(InTest) {}
+
+	virtual bool Update() override
+	{
+		const double Real = FPlatformTime::Seconds();
+		Began = Began < 0.0 ? Real : Began;
+		UWorld* World = PlayedWorld();
+		const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (Real - Began > 240.0)
+		{
+			Test->AddError(FString::Printf(TEXT("Out of time after %d returns"), Returns));
+			return Done();
+		}
+		if (!GS || !PC || GS->Phase != EWowMatchPhase::Playing || GS->bHeld)
+		{
+			Gone.Reset();
+			DownAt = -1.0;
+			return false;
+		}
+		FApp::SetUseFixedTimeStep(true);
+		FApp::SetFixedDeltaTime(1.0 / 30.0);
+		const double Now = World->GetTimeSeconds();
+		// Everybody in the match: how long he has been without a living body.
+		for (TActorIterator<AWowPlayerState> It(World); It; ++It)
+		{
+			const AWowCharacter* Body = Cast<AWowCharacter>(It->GetPawn());
+			if (Body && Body->IsAlive())
+			{
+				Gone.Remove(*It);
+				continue;
+			}
+			const double Since = Gone.FindOrAdd(*It, Now);
+			if (Now - Since > Longest)
+			{
+				Longest = Now - Since;
+				Who = It->GetPlayerName();
+			}
+		}
+		if (Longest > 20.0)
+		{
+			Test->AddError(FString::Printf(TEXT("%s has had no body for %.0f s (after %d returns of the player's)"), *Who, Longest, Returns));
+			return Done();
+		}
+		AWowCharacter* Me = PC->GetPawn<AWowCharacter>();
+		if (!Me || !Me->IsAlive())
+		{
+			DownAt = DownAt < 0.0 ? Now : DownAt;
+			bWasDown = true;
+			return false;
+		}
+		if (bWasDown)
+		{
+			bWasDown = false;
+			UpAt = Now;
+			++Returns;
+			Slowest = FMath::Max(Slowest, Now - DownAt);
+			DownAt = -1.0;
+		}
+		// (A moment to land; and nobody can be hurt in the first second and a half.)
+		if (Now - UpAt < 2.0)
+		{
+			return false;
+		}
+		if (UpAt > 0.0 && !bLooked)
+		{
+			bLooked = true;
+			OffFeet += Me->GetCharacterMovement()->IsMovingOnGround() ? 0 : 1;
+		}
+		if (Returns >= Wanted)
+		{
+			Test->AddInfo(FString::Printf(TEXT("RETURNED %d times, the slowest after %.1f s; nobody in the match without a body for longer than %.1f s"), Returns, Slowest, Longest));
+			Test->TestTrue(TEXT("Never a long wait"), Slowest < 12.0);
+			Test->TestEqual(TEXT("Always on his feet"), OffFeet, 0);
+			return Done();
+		}
+		bLooked = false;
+		Me->GetVitals()->ApplyDamage(500.f, true, true, nullptr, TEXT("test"));
+		return false;
+	}
+
+private:
+	bool Done()
+	{
+		FApp::SetUseFixedTimeStep(false);
+		return true;
+	}
+
+	static constexpr int32 Wanted = 20;
+	FAutomationTestBase* Test;
+	double Began = -1.0;
+	double DownAt = -1.0;
+	double UpAt = 0.0;
+	double Slowest = 0.0;
+	double Longest = 0.0;
+	FString Who;
+	TMap<TWeakObjectPtr<AWowPlayerState>, double> Gone;
+	bool bWasDown = false;
+	bool bLooked = true;
+	int32 Returns = 0;
+	int32 OffFeet = 0;
+};
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowReturnsTest, "WorldOfWarriors.Play.Returns",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FWowReturnsTest::RunTest(const FString&)
+{
+	ADD_LATENT_AUTOMATION_COMMAND(FWowReturnsCommand(this));
 	return true;
 }
 

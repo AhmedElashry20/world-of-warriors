@@ -68,18 +68,18 @@ namespace WowAccountLook
 
 	const FButtonStyle& Button(bool bMain, bool bDanger)
 	{
-		auto Made = [](uint32 Base, uint32 Lit, uint32 Edge) {
+		auto Made = [](uint32 Base, uint32 Lit, uint32 Edge, uint32 Words = 0xF1E7D3) {
 			FButtonStyle S;
 			S.SetNormal(FSlateRoundedBoxBrush(Rgb(Base), 6.f, Rgb(Edge), 1.f));
 			S.SetHovered(FSlateRoundedBoxBrush(Rgb(Lit), 6.f, Rgb(0xF0CB7E), 1.f));
 			S.SetPressed(FSlateRoundedBoxBrush(Rgb(Base, 0.7f), 6.f, Rgb(0xF0CB7E), 1.f));
 			S.SetDisabled(FSlateRoundedBoxBrush(Rgb(Base, 0.4f), 6.f, Rgb(Edge, 0.4f), 1.f));
-			S.SetNormalForeground(Sand).SetHoveredForeground(FLinearColor::White).SetPressedForeground(Sand).SetDisabledForeground(Dim);
+			S.SetNormalForeground(Rgb(Words)).SetHoveredForeground(Rgb(Words)).SetPressedForeground(Rgb(Words)).SetDisabledForeground(Dim);
 			S.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
 			return S;
 		};
 		static const FButtonStyle Plain = Made(0x1C2823, 0x2A3A33, 0x3A4A42);
-		static const FButtonStyle Main = Made(0x2E6E4E, 0x398A62, 0x6FBF8B);
+		static const FButtonStyle Main = Made(0xE0B768, 0xF0CB7E, 0xF0CB7E, 0x14100A);
 		static const FButtonStyle Danger = Made(0x4A211C, 0x74332B, 0xD8594A);
 		return bDanger ? Danger : bMain ? Main : Plain;
 	}
@@ -391,6 +391,11 @@ void SWowAccountPage::Tick(const FGeometry& Geo, const double Now, const float D
 	}
 }
 
+TSharedPtr<SWidget> SWowAccountPage::First() const
+{
+	return NameBox ? TSharedPtr<SWidget>(NameBox) : ConstCastSharedRef<SWidget>(AsShared()).ToSharedPtr();
+}
+
 FReply SWowAccountPage::OnKeyDown(const FGeometry& Geo, const FKeyEvent& Event)
 {
 	if (bFramed && OnClose && (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Gamepad_FaceButton_Right))
@@ -454,9 +459,9 @@ public:
 	{
 		Shell = &InShell;
 		ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Top)
-			[SNew(SWowPanel)[SAssignNew(Inside, SWowAccountPage).Account(UWowAccountSubsystem::Of(InShell.Owner())).bFramed(false)]];
+			[SNew(SWowPanel).Padding(FMargin(40.f, 34.f))[SAssignNew(Inside, SWowAccountPage).Account(UWowAccountSubsystem::Of(InShell.Owner())).bFramed(false)]];
 	}
-	virtual TSharedPtr<SWidget> First() const override { return Inside; }
+	virtual TSharedPtr<SWidget> First() const override { return Inside ? Inside->First() : nullptr; }
 	virtual FText Title() const override { return Str(TEXT("account.title")); }
 
 private:

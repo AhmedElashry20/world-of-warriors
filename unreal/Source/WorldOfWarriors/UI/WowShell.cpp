@@ -152,7 +152,8 @@ void SWowShell::Back()
 	if (At != EWowPage::Home)
 	{
 		UWowUiSubsystem::Play("back");
-		Go(At == EWowPage::Maps ? EWowPage::Play : EWowPage::Home);  // (the cities belong to the match's page)
+		// (The cities belong to the match's page, the account to the soldier's.)
+		Go(At == EWowPage::Maps ? EWowPage::Play : At == EWowPage::Account && !bPause ? EWowPage::Soldier : EWowPage::Home);
 		return;
 	}
 	if (bPause)
