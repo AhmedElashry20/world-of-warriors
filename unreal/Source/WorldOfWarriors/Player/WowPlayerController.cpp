@@ -19,6 +19,7 @@
 #include "Player/WowChute.h"
 #include "EngineUtils.h"
 #include "Player/WowDeathView.h"
+#include "Player/WowHands.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
@@ -207,6 +208,8 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(SheetDown, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetDown);
 		EIC->BindAction(SheetSpend, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetSpend);
 	}
+	// (The gamepad's buttons are the hands': its layouts, its taps and holds.)
+	UWowHands::TakePad(Context);
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Sub->AddMappingContext(Context, 0);
@@ -656,6 +659,10 @@ void AWowPlayerController::ClientHitConfirm_Implementation(bool bHead, bool bKil
 	{
 		Sounds->Handling({Wow::Sound::HitCue(bHead, bKilled)});
 	}
+	if (UWowHands* Hands = UWowHands::Of(this))
+	{
+		Hands->Felt(bKilled ? Wow::Feel::What::Kill : (bHead ? Wow::Feel::What::Head : Wow::Feel::What::Hit));
+	}
 }
 
 float AWowPlayerController::FlashWhite() const
@@ -709,6 +716,10 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	}
 	Frame.Buttons = ScreenButtons(Frame.Buttons, DeltaTime);
 	TellMode();
+	if (UWowHands* Hands = UWowHands::Of(this))
+	{
+		Frame.Buttons = Hands->Finish(*this, Frame.Buttons, Frame.Move);
+	}
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{
 		Frame.ViewTick = static_cast<float>(GS->ViewTick());

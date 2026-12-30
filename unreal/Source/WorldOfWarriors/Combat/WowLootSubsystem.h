@@ -24,7 +24,8 @@ public:
 	// Server: a thing on the ground at `Where`.
 	AWowPickup* Spawn(const FWowLootItem& Item, const FVector& Where, AActor* LeftBy = nullptr);
 	// Server: `Soldier` takes the nearest thing in reach (bUse) or whatever is worth it underfoot.
-	bool PickUp(AWowCharacter* Soldier, bool bUse);
+	// (`Only`: that one, or nothing.)
+	bool PickUp(AWowCharacter* Soldier, bool bUse, const AWowPickup* Only = nullptr);
 	// Server: a fallen soldier leaves what was carried round where they fell.
 	void DropAll(AWowCharacter* Soldier);
 	// Server: fills up to `Most` of `Spots` with loot, the same for the same seed.

@@ -25,7 +25,7 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	// A call in the player's language, with who says it before it; empty: the table has no words for it.
-	static FText Words(const FWowRadioCall& Call, const AWowGameState& GS);
+	FText Words(const FWowRadioCall& Call, const AWowGameState& GS);
 
 private:
 	void Say(const FWowRadioCall& Call);

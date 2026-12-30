@@ -71,7 +71,7 @@ AWowPickup* UWowLootSubsystem::Spawn(const FWowLootItem& Item, const FVector& Wh
 	return P;
 }
 
-bool UWowLootSubsystem::PickUp(AWowCharacter* Soldier, bool bUse)
+bool UWowLootSubsystem::PickUp(AWowCharacter* Soldier, bool bUse, const AWowPickup* Only)
 {
 	UWowWeaponComponent* W = Soldier ? Soldier->GetWeapon() : nullptr;
 	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
@@ -90,7 +90,7 @@ bool UWowLootSubsystem::PickUp(AWowCharacter* Soldier, bool bUse)
 	for (const TWeakObjectPtr<AWowPickup>& Weak : Items)
 	{
 		AWowPickup* P = Weak.Get();
-		if (!P || !InReach(Feet, P->GetActorLocation()))
+		if (!P || (Only && P != Only) || !InReach(Feet, P->GetActorLocation()))
 		{
 			continue;
 		}

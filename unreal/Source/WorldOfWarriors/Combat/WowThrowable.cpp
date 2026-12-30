@@ -15,6 +15,7 @@
 #include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowGunSet.h"
+#include "Player/WowHands.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowArms.h"
 #include "Survival/WowAnimal.h"
@@ -283,6 +284,7 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		if (Kind == Wow::Throwables::Frag)
 		{
 			AWowCharacter::FeelBlast(GetWorld(), Where);
+			UWowHands::Blast(GetWorld(), Where);
 		}
 	}
 }

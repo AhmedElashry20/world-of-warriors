@@ -16,6 +16,7 @@
 #include "Player/WowChute.h"
 #include "Player/WowDeathView.h"
 #include "Player/WowArmsComponent.h"
+#include "Player/WowHands.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
@@ -502,6 +503,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll + Out.Roll);
 	// (What the hands' own work does to the head: a throw, a blow. Seen only.)
 	View += HandsOf ? HandsOf->Head() : FRotator::ZeroRotator;
+	// (A finger on the free-look button turns the head alone.)
+	View += UWowHands::FreeLookOf(PC);
 	Camera->SetWorldRotation(View);
 	Camera->AddRelativeLocation(FVector(-Out.Offset.Z, Out.Offset.X, Out.Offset.Y) * 100.0);
 	StepShoulder(DeltaSeconds, Ads);
