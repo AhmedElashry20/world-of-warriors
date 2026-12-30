@@ -175,9 +175,10 @@ public:
 		BriefSlot->SetHorizontalAlignment(Side);
 		BriefSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Bottom);
 		BriefSlot->SetPadding(bNow ? FMargin(310.f, 24.f, 310.f, 0.f) : FMargin(44.f, 0.f, 44.f, 250.f));
-		SaidSlot->SetHorizontalAlignment(Side);
+		// (What the radio says: in the middle under the clock, above where the eye aims.)
+		SaidSlot->SetHorizontalAlignment(bNow ? HAlign_Center : HAlign_Left);
 		SaidSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Center);
-		SaidSlot->SetPadding(bNow ? FMargin(310.f, 236.f, 310.f, 0.f) : FMargin(30.f, 0.f, 30.f, 60.f));
+		SaidSlot->SetPadding(bNow ? FMargin(0.f, 150.f, 0.f, 0.f) : FMargin(30.f, 0.f, 30.f, 60.f));
 	}
 
 	void ShowBrief(const FText& Mode, const FText& Place, const FText& Where, const FText& Order, double Now)

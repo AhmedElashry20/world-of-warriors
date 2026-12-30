@@ -169,7 +169,9 @@ namespace
 						Back = FVector3f::CrossProduct(Right, Up);
 					}
 					Right = C.bMirror ? -Right : Right;
-					const FVector3f X = Right * C.HalfWide, Y = Up * C.HalfTall;
+					// (A chip that flies past the very eye would hide all there is: within an arm's length it is drawn smaller.)
+					const float Kept = static_cast<EWowCard>(C.Kind) == EWowCard::Bits ? FMath::Square(FMath::Clamp(Far / 90.f, 0.f, 1.f)) : 1.f;
+					const FVector3f X = Right * C.HalfWide * Kept, Y = Up * C.HalfTall * Kept;
 					// (Up the card is up the picture. The binormal is given as up: the sheets' green is so.)
 					const FVector3f P[4] = {Mid - X + Y, Mid + X + Y, Mid + X - Y, Mid - X - Y};
 					const FVector2f Q[4] = {FVector2f(0.f, 0.f), FVector2f(1.f, 0.f), FVector2f(1.f, 1.f), FVector2f(0.f, 1.f)};

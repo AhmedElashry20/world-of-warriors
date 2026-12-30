@@ -258,10 +258,17 @@ private:
 		const FVector Eye = S.Me->GetPawnViewLocation();
 		for (double Way = 0.0; Way < 360.0; Way += 10.0)
 		{
-			FHitResult Hit;
-			const FVector To = Eye + FRotator(0.0, Way, 0.0).Vector() * 6000.0;
-			// (As wide as a man: he is to walk there.)
-			const double Far = S.World->SweepSingleByChannel(Hit, Eye, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(35.f), Not) ? Hit.Distance : 6000.0;
+			const FVector Ahead = FRotator(0.0, Way, 0.0).Vector(), Side = FVector::CrossProduct(FVector::UpVector, Ahead);
+			// (As wide as a man, and at his knees and his eyes: he is to walk there.)
+			double Far = 6000.0;
+			for (const FVector& Off : {FVector::ZeroVector, Side * 40.0, Side * -40.0, FVector(0.0, 0.0, -110.0)})
+			{
+				FHitResult Hit;
+				if (S.World->LineTraceSingleByChannel(Hit, Eye + Off, Eye + Off + Ahead * 6000.0, ECC_Visibility, Not))
+				{
+					Far = FMath::Min<double>(Far, Hit.Distance);
+				}
+			}
 			if (Far > Best)
 			{
 				Best = Far;
@@ -269,6 +276,7 @@ private:
 			}
 		}
 		S.PC->SetControlRotation(FRotator(0.0, Yaw, 0.0));
+		UE_LOG(LogTemp, Display, TEXT("Hands: at %s, open for %.0f cm at %.0f degrees"), *Eye.ToCompactString(), Best, Yaw);
 	}
 	bool Next(FHandScene& S)
 	{
@@ -492,7 +500,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 	}, [](FHandScene&, double) { PadAxis(EKeys::Gamepad_LeftY, 1.f); }, [](FHandScene& S, FAutomationTestBase& T) {
 		Walked = Ahead(S);
 		T.TestTrue(FString::Printf(TEXT("The left stick walks forward (%.0f cm in a second)"), Walked), Walked > 100.0);
-		T.TestTrue(TEXT("The prompts are the gamepad's, with letters"), S.Hands->OnPad() && S.Hands->PadKind() == Wow::Pads::Kind::Letters);
+		T.TestTrue(FString::Printf(TEXT("The prompts are the gamepad's, with letters (hand %d, pictures %d, own %d)"), static_cast<int32>(S.Hands->Device()), static_cast<int32>(S.Hands->PadKind()), UWowHandSettings::Get().PadPictures), S.Hands->OnPad() && S.Hands->PadKind() == Wow::Pads::Kind::Letters);
 		From = S.Me->GetActorLocation();
 		PadButton(EKeys::Gamepad_LeftThumbstick, true);
 		PadButton(EKeys::Gamepad_LeftThumbstick, false);
@@ -563,7 +571,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 		PadName = TEXT("PS5 Wireless Controller");
 		PadButton(EKeys::Gamepad_DPad_Left, true);
 		PadButton(EKeys::Gamepad_DPad_Left, false);
-		T.TestTrue(TEXT("Another gamepad picked up: its own pictures at once"), S.Hands->PadKind() == Wow::Pads::Kind::Shapes);
+		T.TestTrue(FString::Printf(TEXT("Another gamepad picked up: its own pictures at once (%d)"), static_cast<int32>(S.Hands->PadKind())), S.Hands->PadKind() == Wow::Pads::Kind::Shapes);
 		PadName = TEXT("Xbox Wireless Controller");
 	}});
 	// ---- The help is the pad's too, and never the mouse's ----
@@ -573,7 +581,7 @@ bool FWowGamepadTest::RunTest(const FString&)
 		FSlateApplication::Get().ProcessKeyUpEvent(FKeyEvent(EKeys::W, FModifierKeysState(), 0, false, 0, 0));
 	}});
 	Steps.Add({TEXT("the keyboard"), 0.3, nullptr, nullptr, [](FHandScene& S, FAutomationTestBase& T) {
-		T.TestTrue(TEXT("With a keyboard and a mouse in the hands there is no help at all"), S.Hands->Device() == EWowDevice::Keys && S.Hands->Target() == nullptr);
+		T.TestTrue(FString::Printf(TEXT("With a keyboard and a mouse in the hands there is no help at all (hand %d, somebody %d)"), static_cast<int32>(S.Hands->Device()), S.Hands->Target() != nullptr), S.Hands->Device() == EWowDevice::Keys && S.Hands->Target() == nullptr);
 	}});
 	ADD_LATENT_AUTOMATION_COMMAND(FWowPadCommand(this, MoveTemp(Steps)));
 	return true;
