@@ -1,0 +1,109 @@
+// The people of the cities: what the weather does to one who is out in it, his cloth as it was woven, and his cloth
+// in the wind. Called by the Custom nodes of Tools/import_people.py. World axes, centimetres.
+#pragma once
+
+float WowPeopleHash(float3 P)
+{
+	return frac(sin(dot(P, float3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+// Soft, 0..1.
+float WowPeopleNoise(float3 P)
+{
+	float3 I = floor(P), F = frac(P);
+	F = F * F * (3.0 - 2.0 * F);
+	float4 A = float4(WowPeopleHash(I), WowPeopleHash(I + float3(1, 0, 0)), WowPeopleHash(I + float3(0, 1, 0)), WowPeopleHash(I + float3(1, 1, 0)));
+	float4 B = float4(WowPeopleHash(I + float3(0, 0, 1)), WowPeopleHash(I + float3(1, 0, 1)), WowPeopleHash(I + float3(0, 1, 1)), WowPeopleHash(I + float3(1, 1, 1)));
+	float4 Z = lerp(A, B, F.z);
+	float2 Y = lerp(Z.xy, Z.zw, F.y);
+	return lerp(Y.x, Y.y, F.x);
+}
+
+// Wet through, and dusted over. `Rest`: the place on him as he stands at ease (its z over the ground); `Up`: how far the
+// surface looks at the sky; `Drinks`: 1 what takes water in (cloth), 0 what it runs off (skin, leather).
+// Returns the colour, and in the fourth the roughness.
+float4 WowPeopleOut(float3 Color, float Rough, float3 Rest, float Up, float Drinks, float Wet, float Rain, float Dust, float Laid)
+{
+	float Patch = WowPeopleNoise(Rest * 0.06), Fine = 0.6 * WowPeopleNoise(Rest * 0.9) + 0.4 * WowPeopleNoise(Rest * 2.3);
+	// The shoulders and the head first, then it creeps down; the hem drinks from the street.
+	float Reach = 0.62 * saturate(Up) + 0.30 * smoothstep(120.0, 175.0, Rest.z) + 0.35 * smoothstep(40.0, 4.0, Rest.z);
+	float Soaked = saturate(smoothstep(0.0, 0.30, Wet * 1.45 - (1.0 - saturate(Reach + 0.35)) * 0.75 - 0.18 * Patch - 0.08 * Fine)) * saturate(Wet * 3.0);
+	float Took = Soaked * Drinks;
+	// (Water halves what cloth throws back, a little less so where it is dark already, and deepens its colour.)
+	float Lit = dot(Color, float3(0.3, 0.59, 0.11));
+	Color = lerp(Color, max(0.0, lerp(Lit.xxx, Color, 1.18)) * lerp(0.66, 0.50, saturate(Lit * 4.0)), Took);
+	Rough = lerp(Rough, lerp(0.30, 0.50, Drinks), Soaked * lerp(0.75, 0.55, Drinks));
+	// A street's own dust about the feet on any day; a storm's on all that looks up, and in every fold.
+	float Street = 0.30 * smoothstep(34.0, 2.0, Rest.z) * (0.45 + 0.75 * Patch) * Drinks;
+	float Storm = Laid * (0.15 + 0.62 * saturate(Up) + 0.20 * (Patch - 0.4)) + 0.08 * Dust;
+	float Sand = saturate(max(Street, Storm) * (0.75 + 0.5 * Fine)) * (1.0 - 0.85 * Soaked);
+	Color = lerp(Color, float3(0.43, 0.325, 0.215), Sand * lerp(0.42, 0.78, Drinks));
+	return float4(Color, lerp(Rough, 0.93, Sand));
+}
+
+// How far a corner of loose cloth (or a lock) is carried: `Loose` 0 held .. 1 hanging free; `Wind` metres a second.
+// The lee side fills and flaps; the side the wind strikes lies on him.
+float3 WowPeopleBlown(float3 N, float3 Place, float Loose, float3 Wind, float Wet, float T)
+{
+	float Speed = length(Wind.xy);
+	float Force = smoothstep(2.5, 13.0, Speed) * (1.0 - 0.55 * Wet) * Loose;
+	if (Force <= 0.001)
+	{
+		return 0;
+	}
+	float2 Way = Wind.xy / Speed;
+	float Lee = saturate(dot(N.xy, Way) * 0.6 + 0.42);
+	float Along = dot(Place.xy, Way), Across = dot(Place.xy, float2(-Way.y, Way.x));
+	float Beat = T * (6.0 + 0.55 * Speed);
+	float Flap = sin(Beat - Along * 0.11 + Place.z * 0.07) * 0.6 + sin(Beat * 1.71 - Along * 0.19 + Across * 0.13) * 0.4;
+	float Gust = 0.75 + 0.25 * sin(T * 1.3 + Along * 0.004);
+	float Far = Force * Lee * Gust;
+	return float3(Way * (Far * (24.0 + 7.0 * Flap)), Far * (6.0 + 5.0 * Flap) * Loose) + N * (Force * Lee * Flap * 2.2);
+}
+
+// A cloth wound close about a soldier's neck: its edge and its fringe beat in the wind, the rest only stirs. `Place` is where
+// the corner is on him at rest (in the world's own measure a man running would shake it to a blur).
+float3 WowPeopleEdge(float3 N, float3 Place, float Loose, float3 Wind, float Wet, float T)
+{
+	float Speed = length(Wind.xy);
+	float Force = smoothstep(1.5, 13.0, Speed) * (1.0 - 0.6 * Wet);
+	if (Force <= 0.001)
+	{
+		return 0;
+	}
+	float Beat = T * (9.0 + 0.7 * Speed);
+	float Flap = sin(Beat - Place.z * 0.31 + Place.x * 0.23) * 0.6 + sin(Beat * 1.83 - Place.x * 0.41 + Place.y * 0.37) * 0.4;
+	float3 Way = float3(Wind.xy / Speed, 0.25);
+	return (Way * (1.3 + 1.1 * Flap) + N * (0.5 + 0.7 * Flap)) * (Force * Loose) + N * (Force * 0.12 * (1.0 + Flap));
+}
+
+// A square of scanned cloth (26 cm wide): rg how it leans, b its light over its mean's half, a its roughness.
+struct FWowCloth
+{
+	float2 Lean;
+	float Light;
+	float Rough;
+};
+
+FWowCloth WowPeopleCloth(Texture2D Cotton, Texture2D Wool, Texture2D Crepe, SamplerState S, float Kind, float2 M)
+{
+	float2 Uv = M / 0.265, Dx = ddx(Uv), Dy = ddy(Uv);
+	float4 A;
+	[branch] if (Kind > 0.65)
+	{
+		A = Crepe.SampleGrad(S, Uv, Dx, Dy);
+	}
+	else if (Kind > 0.12 && Kind < 0.4)
+	{
+		A = Wool.SampleGrad(S, Uv, Dx, Dy);
+	}
+	else
+	{
+		A = Cotton.SampleGrad(S, Uv, Dx, Dy);
+	}
+	FWowCloth C;
+	C.Lean = A.xy * 2.0 - 1.0;
+	C.Light = A.z * 2.0;
+	C.Rough = A.w;
+	return C;
+}

@@ -14,6 +14,6 @@ fi
 # shellcheck disable=SC2086
 caffeinate -i "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$ROOT/WorldOfWarriors.uproject" "/Game/Maps/$MAP" \
 	-game -RenderOffscreen -windowed -ResX="${WIDTH:-1920}" -ResY="${HEIGHT:-1080}" -culture=ar -unattended -nosplash -nosound -abslog="$LOG" \
-	$SAY -ExecCmds="r.VSync 0,t.MaxFPS 0,${CVARS:+$CVARS,}Automation RunTests WorldOfWarriors.People.$TEST; Quit" > /dev/null 2>&1
+	$SAY ${WEATHER:+-WowWeather=$WEATHER} -ExecCmds="r.VSync 0,t.MaxFPS 0,${CVARS:+$CVARS,}Automation RunTests WorldOfWarriors.People.$TEST; Quit" > /dev/null 2>&1
 grep -E "VIEW|SHOT:|LogWowCrowd|LogAutomationController.*(Test Completed|Error)|Failed to compile" "$LOG" | cut -c1-300
 grep -q "Test Completed. Result={Success}" "$LOG"

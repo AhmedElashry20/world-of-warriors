@@ -10,6 +10,9 @@ struct Shown
 	const Picture* head = nullptr;
 	const Picture* body = nullptr;
 	const Picture* hair = nullptr;
+	const Picture* tufts = nullptr;        // (locks)
+	V3 hairs{0.03, 0.02, 0.015};           // their colour
+	double beard = 0;
 	std::array<V3, 4> colours{};           // the person's cloth colours (0..1, as seen)
 	V3 at;                                 // where he stands
 	double yaw = 0;

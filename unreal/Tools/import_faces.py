@@ -15,6 +15,9 @@ import sys
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import weathered  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(HERE))
 MEN = os.path.join(REPO, "assets", "characters")
 WORK = os.path.join(REPO, "unreal", "Saved", "Faces")
@@ -235,6 +238,7 @@ class Look:
             unreal.log_error("[faces] %s: %s not joined" % (self.name, prop))
 
     def done(self):
+        weathered.given(self.m)
         MEL.set_base_material_usage(self.m, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True)
         MEL.set_base_material_usage(self.m, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS, True)
         for e in MEL.recompile_material(self.m) or []:
@@ -300,7 +304,8 @@ return lerp(w, i, In);""", 3, At=at, I=(iris, "RGB"), Tint=tint, W=(white, "RGB"
 def under_lids():
     """The lids' and lashes' shadow on the eye (the vertices' red says how deep)."""
     k = Look("M_FaceShade", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
-    k.put(k.node(unreal.MaterialExpressionConstant3Vector, constant=LC(0.012, 0.004, 0.003, 1)), P.MP_EMISSIVE_COLOR)
+    # (Black: any light of its own would glow as soon as the day is dull.)
+    k.put(k.node(unreal.MaterialExpressionConstant3Vector, constant=LC(0, 0, 0, 1)), P.MP_EMISSIVE_COLOR)
     k.put(k.code("return saturate(V.r) * 0.62;", 1, V=k.node(unreal.MaterialExpressionVertexColor)), P.MP_OPACITY)
     return k.done()
 

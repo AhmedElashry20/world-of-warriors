@@ -164,6 +164,34 @@ Picture look(const std::vector<Shown>& all, const V3& eye, const V3& to, double 
 						return;
 					}
 					base = {std::pow(s[0] / 255, 2.2), std::pow(s[1] / 255, 2.2), std::pow(s[2] / 255, 2.2)};
+					if (t.slot == HEAD)
+					{
+						const double g = a * t.c[0][1] + b * t.c[1][1] + c * t.c[2][1], much = s[3] / 255, r = a * t.c[0][0] + b * t.c[1][0] + c * t.c[2][0];
+						const V3 flesh = mix(base, V3{0.46, 0.27, 0.18}, much);
+						base = mix(flesh, t.of->hairs * (base.y / 0.30), much * g);
+						base = mix(base, t.of->hairs, 0.7 * smooth(0.1, 0.6, r * t.of->beard));
+					}
+					else if (t.slot == HAIR)
+					{
+						base = {t.of->hairs.x * base.x / 0.3, t.of->hairs.y * base.y / 0.3, t.of->hairs.z * base.z / 0.3};
+					}
+				}
+				else if (t.slot == STRAND && t.of->tufts)
+				{
+					const auto s = t.of->tufts->see(uu, std::min(vv, 0.998));
+					if (s[3] < 90 || t.c[0][0] > t.of->beard)
+					{
+						return;
+					}
+					const V3 way = unit(t.n[0] * a + t.n[1] * b + t.n[2] * c), at3 = t.p[0] * a + t.p[1] * b + t.p[2] * c, half = unit(sun + unit(eye - at3));
+					const double sheen = std::pow(std::sqrt(std::max(0.0, 1 - dot(way, half) * dot(way, half))), 60), lie = std::sqrt(std::max(0.0, 1 - dot(way, sun) * dot(way, sun)));
+					const double tint = 0.55 + 0.9 * (0.5 * s[0] / 255 + 0.5 * t.c[0][1]), root = 0.70 + 0.30 * (a * t.c[0][2] + b * t.c[1][2] + c * t.c[2][2]);
+					const double in = light(at3 + unit(at3 - V3{at3.x * 0.3, at3.y - 0.05, at3.z * 0.3}) * 0.01);
+					depth[at] = q;
+					const V3 e3 = V3{0.30, 0.34, 0.42} + V3{1.55, 1.42, 1.22} * (0.75 * lie * in);
+					const V3 h3 = t.of->hairs * (tint * root);
+					colour[at] = V3{h3.x * e3.x, h3.y * e3.y, h3.z * e3.z} + V3{1, 0.92, 0.8} * (0.05 * sheen * in * root);
+					return;
 				}
 				else if (t.slot == CLOTH)
 				{

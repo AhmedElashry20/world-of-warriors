@@ -360,6 +360,11 @@ private:
 	float ShownNight = -1.f;
 	UPROPERTY(Transient)
 	UPostProcessComponent* NightEye = nullptr;
+	// By day under rain clouds the eye opens further than the level lets it (Tools/import_night.py: -3), or a wet
+	// afternoon looks like a night; but the picture stays a little duller than a clear day's.
+	UPROPERTY(Transient)
+	UPostProcessComponent* RainEye = nullptr;
+	static constexpr float RainOpens = -0.35f, RainDarkest = -6.f, RainWarmest = 5700.f;  // stops, EV, K
 	static constexpr float NightExposure = -0.15f;  // (by day the level's own: 0.3)
 	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};

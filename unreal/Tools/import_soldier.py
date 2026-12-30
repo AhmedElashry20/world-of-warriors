@@ -5,10 +5,14 @@ Where each model came from and its licence: docs/ASSETS.md and CREDITS.md."""
 
 import json
 import os
+import sys
 
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import weathered  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(HERE))
 EXPORT = os.path.join(REPO, "unreal", "Import", "Soldier")
 HOME = "/Game/Soldier"
@@ -100,6 +104,8 @@ def master(name, clear=False):
             MEL.connect_material_property(times(mix, "", by) if by else mix, "", prop)
         glow = node(unreal.MaterialExpressionVectorParameter, parameter_name="Glow", default_value=unreal.LinearColor(0, 0, 0, 1))
         MEL.connect_material_property(glow, "", P.MP_EMISSIVE_COLOR)
+    if not clear:
+        weathered.given(m)
     MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True)
     MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE, True)     # (the weapons)
     for e in MEL.recompile_material(m) or []:
@@ -286,6 +292,7 @@ def main():
                        next(m["maps"]["roughness_texture"] for m in mats.values() if "roughness_texture" in m["maps"]), "T_stand_in", "mask")
     made = {"solid": master("M_Soldier"), "clear": master("M_SoldierGlass", True)}
     looks = {name: material(name, spec, made) for name, spec in mats.items()}
+    weathered.kit()
     second = {name: material(name, mats[name], made, ("_team0", "_team1")) for name in mats if "_team0" in mats[name]["maps"].get("albedo_texture", "")}
 
     out = "%s/WowLookSet" % HOME

@@ -48,8 +48,8 @@ namespace
 
 	constexpr int32 MotionWidth = 2048;
 	constexpr int32 FrameTexels = 256;      // (room for 128 bones, two texels each)
-	enum { SlotHead, SlotBody, SlotHair, SlotCloth, SlotThing, Slots };
-	const TCHAR* const SlotNames[] = {TEXT("head"), TEXT("body"), TEXT("hair"), TEXT("cloth"), TEXT("thing")};
+	enum { SlotHead, SlotBody, SlotHair, SlotCloth, SlotThing, SlotStrand, Slots };
+	const TCHAR* const SlotNames[] = {TEXT("head"), TEXT("body"), TEXT("hair"), TEXT("cloth"), TEXT("thing"), TEXT("strand")};
 
 	template <typename T>
 	T* Fresh(const FString& Package, const FString& Name)
@@ -227,7 +227,7 @@ FString UWowPeopleLibrary::ImportPieces(const FString& File, const FString& Pack
 					Groups.Add(Slot, G);
 					if (SlotAt[Slot] == INDEX_NONE)
 					{
-						const FName Key = Slot == SlotCloth || Slot == SlotThing ? FName(SlotNames[Slot]) : FName(*FString::Printf(TEXT("%s_%s"), SlotNames[Slot], *Avatar));
+						const FName Key = Slot >= SlotCloth ? FName(SlotNames[Slot]) : FName(*FString::Printf(TEXT("%s_%s"), SlotNames[Slot], *Avatar));
 						UMaterialInterface* const* Mine = Materials.Find(Key);
 						if (!Mine)
 						{

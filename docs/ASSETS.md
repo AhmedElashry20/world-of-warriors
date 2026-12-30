@@ -359,6 +359,17 @@ scaled to 900 px in `unreal/Tools/streets/photos/` (`SOURCES.csv` there says the
 
 Under the paint of the wooden and iron boards: Poly Haven's `weathered_brown_planks` and `rusty_metal_02` (CC0, already above).
 
+## The cloth on the Unreal project's people (CC0 1.0), downloaded 2026-12-30
+
+Poly Haven's scans, licence https://polyhaven.com/license (CC0). Photography: colormass; processing: Rico Cilliers. Colour, relief and
+roughness at 1k, packed into one picture each by `unreal/Tools/people/cloth/pack.py`; the scans themselves are not in the repository.
+
+| File in `unreal/Tools/people/cloth/` | Scan | Page | Used on |
+| --- | --- | --- | --- |
+| `cloth_cotton.png` | Rough Linen (`rough_linen`) | https://polyhaven.com/a/rough_linen | robes, shirts, headcloths |
+| `cloth_wool.png` | Poly Wool Herringbone (`poly_wool_herringbone`) | https://polyhaven.com/a/poly_wool_herringbone | coats, cloaks, jackets |
+| `cloth_crepe.png` | Crepe Georgette (`crepe_georgette`) | https://polyhaven.com/a/crepe_georgette | abayas, veils, scarves |
+
 ### The sign writers' fonts (SIL Open Font License 1.1), downloaded 2026-12-30
 
 From https://github.com/google/fonts (`ofl/`), unchanged, each with its licence, in `unreal/Tools/streets/fonts/`. Only the pictures

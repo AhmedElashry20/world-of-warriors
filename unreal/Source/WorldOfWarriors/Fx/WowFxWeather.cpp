@@ -642,6 +642,23 @@ void UWowFxSubsystem::StepLightning(float DeltaTime, const Wow::Weather::Sky& Sk
 void UWowFxSubsystem::StepClouded(const Wow::Weather::Sky& Sky)
 {
 	const double Want = FMath::Clamp(Sky.Rain, 0.0, 1.0);
+	if (Host && !RainEye && ShownRain > 0.01)
+	{
+		RainEye = NewObject<UPostProcessComponent>(Host);
+		RainEye->SetupAttachment(Host->GetRootComponent());
+		RainEye->bUnbound = true;
+		RainEye->Priority = 0.5f;  // (over the level's own, under the night's)
+		RainEye->Settings.bOverride_AutoExposureBias = RainEye->Settings.bOverride_AutoExposureMinBrightness = true;
+		RainEye->Settings.AutoExposureBias = OwnFilm.AutoExposureBias + GetDefault<UWowPictureSettings>()->Exposure + RainOpens;
+		RainEye->Settings.AutoExposureMinBrightness = RainDarkest;
+		RainEye->Settings.bOverride_WhiteTemp = true;
+		RainEye->Settings.WhiteTemp = FMath::Min(OwnFilm.WhiteTemp - 500.f, RainWarmest);  // (no gold of the sun under clouds)
+		RainEye->RegisterComponent();
+	}
+	if (RainEye)
+	{
+		RainEye->BlendWeight = static_cast<float>(FMath::Clamp(ShownRain, 0.0, 1.0)) * (1.f - FMath::Clamp(ShownNight, 0.f, 1.f));
+	}
 	if (!Sky3d.IsValid())
 	{
 		if (Want < 0.01 && GetDefault<UWowPictureSettings>()->CloudCover == 0.f)

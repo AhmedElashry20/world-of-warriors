@@ -327,7 +327,7 @@ namespace WowFace
 		return true;
 	}
 
-	float Meets(const FSkin& S, const FVector3f& From, const FVector3f& Way)
+	float Meets(const FSkin& S, const FVector3f& From, const FVector3f& Way, bool bLast)
 	{
 		float Best = -1.f;
 		for (const FIntVector3& F : S.Faces)
@@ -344,7 +344,7 @@ namespace WowFace
 			const FVector3f Q = FVector3f::CrossProduct(T, E);
 			const float V = FVector3f::DotProduct(Way, Q) / Det;
 			const float D = FVector3f::DotProduct(G, Q) / Det;
-			if (U >= 0.f && V >= 0.f && U + V <= 1.f && D > 0.f && (Best < 0.f || D < Best))
+			if (U >= 0.f && V >= 0.f && U + V <= 1.f && D > 0.f && (Best < 0.f || (bLast ? D > Best : D < Best)))
 			{
 				Best = D;
 			}

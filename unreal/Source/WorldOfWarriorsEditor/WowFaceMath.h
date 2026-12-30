@@ -70,7 +70,7 @@ namespace WowFace
 	}
 
 	// How far along a ray a surface is first met; negative when it is not.
-	float Meets(const FSkin& S, const FVector3f& From, const FVector3f& Way);
+	float Meets(const FSkin& S, const FVector3f& From, const FVector3f& Way, bool bLast = false);  // (bLast: the last it meets, not the first: the lips, not the mouth behind them)
 
 	// Smooth noise, about -1 to 1.
 	float Noise(FVector3f P);

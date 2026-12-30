@@ -34,15 +34,18 @@ def say(text):
 # ---- The assets --------------------------------------------------------------------------------
 
 def texture(name, kind):
-    """`kind`: colour (its fourth number a mask), normal (green up, as Godot's), mask (plain numbers)."""
+    """`kind`: colour (its fourth number a mask), normal (green up, as Godot's), mask (plain numbers), four (four plain
+    numbers)."""
     task = unreal.AssetImportTask()
-    for k, v in dict(filename=os.path.join(MADE, name + ".png"), destination_path=HOME + "/Textures", destination_name="T_" + name, automated=True, replace_existing=True, save=False).items():
+    kept = os.path.join(HERE, "people", "cloth", name + ".png")
+    for k, v in dict(filename=kept if os.path.isfile(kept) else os.path.join(MADE, name + ".png"), destination_path=HOME + "/Textures", destination_name="T_" + name, automated=True, replace_existing=True, save=False).items():
         task.set_editor_property(k, v)
     TOOLS.import_asset_tasks([task])
     t = unreal.load_asset("%s/Textures/T_%s" % (HOME, name))
     if kind != "colour":
         t.set_editor_property("srgb", False)
-        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if kind == "normal" else unreal.TextureCompressionSettings.TC_MASKS)
+        t.set_editor_property("compression_settings", {"normal": unreal.TextureCompressionSettings.TC_NORMALMAP, "mask": unreal.TextureCompressionSettings.TC_MASKS}.get(kind, unreal.TextureCompressionSettings.TC_BC7))
+        t.set_editor_property("do_scale_mips_for_alpha_coverage", False)
         t.set_editor_property("flip_green_channel", kind == "normal")
     EAL.save_loaded_asset(t)
     return t
@@ -122,7 +125,27 @@ class Sheet:
         if not MEL.connect_material_expressions(a, out, b, pin):
             unreal.log_error("[people] cannot join %s:%s to %s:%s" % (a.get_name(), out, b.get_name(), pin))
 
-    def code(self, text, size, outputs=(), **pins):
+    def sky(self, name):
+        """One of the weather's numbers (/Game/Fx/MPC_Weather: import_fx.py makes it, UWowFxSubsystem::StepRain sets it)."""
+        path = "/Game/Fx/MPC_Weather"
+        if not EAL.does_asset_exist(path):
+            return self.node("Constant3Vector") if name == "Wind" else self.node("Constant", r=0.0)
+        return self.node("CollectionParameter", collection=unreal.load_asset(path), parameter_name=name)
+
+    def out(self, colour, rough, way, drinks):
+        """The colour and the roughness when he has been out in the rain or in a storm."""
+        rest = self.across(self.node("PreSkinnedPosition"))
+        both = self.code("""
+float4 Is = WowPeopleOut(Colour, Rough, Rest, normalize(N).z * Side, Drinks, Wet, Rain, Dust, Laid);
+Dull = Is.w;
+return Is.rgb;
+""", 3, (("Dull", 1),), include=True, Colour=colour, Rough=rough, Rest=rest, N=way, Side=self.node("TwoSidedSign"), Drinks=drinks if not isinstance(drinks, float) else self.node("Constant", r=drinks),
+                         Wet=self.sky("Wet"), Rain=self.sky("Rain"), Dust=self.sky("Dust"), Laid=self.sky("Laid"))
+        self.to(both, P.MP_BASE_COLOR)
+        self.to((both, "Dull"), P.MP_ROUGHNESS)
+        return both
+
+    def code(self, text, size, outputs=(), include=False, **pins):
         def pin(name):
             i = unreal.CustomInput()
             i.set_editor_property("input_name", name)
@@ -135,6 +158,8 @@ class Sheet:
             return o
         kinds = (None, unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, unreal.CustomMaterialOutputType.CMOT_FLOAT4)
         n = self.node("Custom", code=text, output_type=kinds[size], inputs=[pin(k) for k in pins], additional_outputs=[out(k, kinds[s]) for k, s in outputs])
+        if include:
+            n.set_editor_property("include_file_paths", ["/Project/WowPeople.ush"])
         for k, v in pins.items():
             self.join(v, n, k)
         return n
@@ -168,8 +193,9 @@ class Sheet:
         a, out = a if isinstance(a, tuple) else (a, "")
         MEL.connect_material_property(a, out, prop)
 
-    def moved(self, push=None):
-        """The corner moved with its bones; returns the way it looks then, in the world."""
+    def moved(self, push=None, loose=None):
+        """The corner moved with its bones, and what of it is loose with the wind; returns the way it looks then, in
+        the world."""
         now = {}
         for key, at, step in (("A", FRAME_A, STEP_A), ("B", FRAME_B, STEP_B)):
             frame = self.number(at)
@@ -188,6 +214,9 @@ class Sheet:
             t = self.node("Transform", transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
             self.join((pose, pin), t, "")
             out.append(t)
+        if loose is not None:
+            out[0] = self.code("return Moved + WowPeopleBlown(normalize(N), Place, Loose, Wind, Wet, T);", 3, include=True, Moved=out[0], N=out[1], Place=self.node("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS),
+                               Loose=loose, Wind=self.sky("Wind"), Wet=self.sky("Wet"), T=self.node("Time"))
         self.to(out[0], P.MP_WORLD_POSITION_OFFSET)
         return self.across(out[1])
 
@@ -211,7 +240,7 @@ def head_material():
     mark = s.node("VertexColor")
     beard = s.number(BEARD)
     # A full beard stands off the jaw.
-    push = s.code("return Mark.r * max(Beard - 0.4, 0) * 1.3;", 1, Mark=mark, Beard=beard)
+    push = s.code("return Mark.r * max(Beard - 0.4, 0) * 0.5;", 1, Mark=mark, Beard=beard)
     way = s.moved(push)
     uv = s.uv(0)
     photo = s.picture("Photo", unreal.load_asset(HOME + "/Textures/T_head_08m"), KIND.SAMPLERTYPE_COLOR, uv)
@@ -223,15 +252,23 @@ def head_material():
 float grown = Mark.r * Beard;
 return saturate(smoothstep(0.62 - grown * 0.75, 1.0 - grown * 0.62, Hairs.r * 0.8 + 0.2 * Mark.r) * smoothstep(0.02, 0.3, grown));
 """, 1, Mark=mark, Beard=much, Hairs=(hairs, "RGB"))
+    # (Mark's green: where his hair grows, this way of wearing it; elsewhere the photograph's own is skin again. Under a
+    # full beard the skin is in its shade.)
     colour = s.code("""
-float3 skin = Photo.rgb * Skin;
-float3 own = lerp(skin, Photo.rgb / 0.30 * Hair, Photo.a);
+float grows = Photo.a * Mark.g;
+float3 flesh = lerp(Photo.rgb, float3(0.46, 0.27, 0.18) * (0.94 + 0.12 * Hairs.r), Photo.a);
+// (Between the locks it is dark: the scalp lies in their shade.)
+float3 own = lerp(flesh * Skin, Photo.rgb / 0.30 * Hair * 0.45, grows);
+own *= lerp(1.0, 0.24, saturate(Mark.r * Much * 1.5));
+Kept = saturate(grows + Grown);
+float2 e = (UV - float2(0.26, 0.93)) / float2(0.095, 0.075);
+Eye = 1 - smoothstep(0.8, 1.0, dot(e, e));
 return lerp(own, Hair * (0.55 + 0.9 * Hairs.r), Grown * 0.94);
-""", 3, Photo=(photo, "RGBA"), Skin=s.across(s.three(SKIN)), Hair=s.across(s.three(SECOND)), Hairs=(hairs, "RGB"), Grown=hair)
-    s.to(colour, P.MP_BASE_COLOR)
-    s.to(s.code("return lerp(0.46, 0.66, saturate(Photo.a + Grown));", 1, Photo=(photo, "RGBA"), Grown=hair), P.MP_ROUGHNESS)
-    s.to(s.code("return lerp(0.42, 0.25, saturate(Photo.a + Grown));", 1, Photo=(photo, "RGBA"), Grown=hair), P.MP_SPECULAR)
-    s.to(s.code("return Colour * float3(1.0, 0.42, 0.28) * 0.7;", 3, Colour=colour), P.MP_SUBSURFACE_COLOR)
+""", 3, (("Kept", 1), ("Eye", 1)), UV=uv, Mark=mark, Much=much, Photo=(photo, "RGBA"), Skin=s.across(s.three(SKIN)), Hair=s.across(s.three(SECOND)), Hairs=(hairs, "RGB"), Grown=hair)
+    rough = s.code("return lerp(lerp(0.47, 0.95, Kept), 0.10, Eye);", 1, Kept=(colour, "Kept"), Eye=(colour, "Eye"))
+    s.out(colour, rough, way, s.code("return Kept * 0.6 * (1 - Eye);", 1, Kept=(colour, "Kept"), Eye=(colour, "Eye")))
+    s.to(s.code("return lerp(0.42, 0.06, Kept);", 1, Kept=(colour, "Kept")), P.MP_SPECULAR)
+    s.to(s.code("return Colour * float3(1.0, 0.42, 0.28) * 0.7 * (1 - Kept);", 3, Colour=colour, Kept=(colour, "Kept")), P.MP_SUBSURFACE_COLOR)
     s.to(s.node("Constant", r=0.75), P.MP_OPACITY)
     s.relief(way, uv, (relief, "RGB"), 0.9)
     return s.done()
@@ -252,6 +289,32 @@ def hair_material():
     return s.done()
 
 
+def strand_material():
+    """Locks of hair and beard (Tools/people/locks.cpp): each corner's normal is the way its hairs lie."""
+    s = Sheet("M_PeopleStrand")
+    s.m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_HAIR)
+    s.m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    s.m.set_editor_property("two_sided", True)
+    s.m.set_editor_property("opacity_mask_clip_value", 0.3333)
+    mark = s.mark()
+    way = s.moved(loose=s.code("return Free.x * 0.75;", 1, Free=s.uv(1)))
+    tuft = s.picture("Tufts", unreal.load_asset(HOME + "/Textures/T_strands"), KIND.SAMPLERTYPE_LINEAR_COLOR, s.uv(0))
+    # Darker at the root, where the others shade it; no two locks of one tone.
+    colour = s.code("return Hair * (0.55 + 0.55 * Tuft.r + 0.75 * Mark.g) * lerp(0.55, 1.0, saturate(Mark.b * 1.6)) * (1 - 0.35 * Wet);", 3, Hair=s.across(s.three(SECOND)), Tuft=(tuft, "RGBA"), Mark=mark, Wet=s.sky("Wet"))
+    s.to(s.code("return lerp(Colour, float3(0.43, 0.325, 0.215), 0.45 * Laid * (1 - Wet));", 3, Colour=colour, Laid=s.sky("Laid"), Wet=s.sky("Wet")), P.MP_BASE_COLOR)
+    # (A beard's lock is there when his is as full as that.)
+    # (Finer than a pixel from two steps away: let through in turns, for the eye and the frames after to add up.)
+    there = s.code("return saturate(Tuft.a * 1.25) * (Mark.r < 0.02 || Mark.r <= Beard ? 1 : 0);", 1, Tuft=(tuft, "RGBA"), Mark=mark, Beard=s.across(s.number(BEARD)))
+    turns = s.node("MaterialFunctionCall", material_function=unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA"))
+    s.join(there, turns, "Alpha Threshold")
+    s.to((turns, "Result"), P.MP_OPACITY_MASK)
+    s.to(s.code("return lerp(0.52, 0.30, Wet);", 1, Wet=s.sky("Wet")), P.MP_ROUGHNESS)
+    s.to(s.node("Constant", r=0.35), P.MP_SPECULAR)
+    s.to(s.node("Constant", r=0.6), P.MP_METALLIC)      # (how much light goes from hair to hair)
+    s.to(s.code("return normalize(N);", 3, N=way), P.MP_NORMAL)
+    return s.done()
+
+
 def body_material():
     s = Sheet("M_PeopleBody")
     # (Between a jersey and the trousers one sees its inside, not the street behind him.)
@@ -261,26 +324,37 @@ def body_material():
     uv = s.uv(0)
     photo = s.picture("Photo", unreal.load_asset(HOME + "/Textures/T_body_08m"), KIND.SAMPLERTYPE_COLOR, uv)
     relief = s.picture("Relief", unreal.load_asset(HOME + "/Textures/T_body_08m_normal"), KIND.SAMPLERTYPE_NORMAL, uv)
-    # The photograph's own cloth in the person's colour; his hands in that of his face.
-    s.to(s.code("""
-float3 cloth = Photo.rgb / 0.30 * lerp(Main, Second, Mark.b);
+    # The photograph's own cloth in the person's colour, with the threads it is too small to show; his hands in that of his face.
+    thread = s.picture("Thread", unreal.load_asset(HOME + "/Textures/T_cloth_cotton"), KIND.SAMPLERTYPE_LINEAR_COLOR, s.code("return UV * 7.3;", 2, UV=uv))
+    colour = s.code("""
+float Woven = (1 - Photo.a) * (1 - Mark.b);
+float3 cloth = Photo.rgb / 0.30 * lerp(Main, Second, Mark.b) * lerp(1, 0.55 + 0.45 * Thread.b * 2, Woven);
 return saturate(lerp(cloth, Photo.rgb * Skin, Photo.a));
-""", 3, Photo=(photo, "RGBA"), Mark=mark, Main=s.across(s.three(MAIN)), Second=s.across(s.three(SECOND)), Skin=s.across(s.three(SKIN))), P.MP_BASE_COLOR)
-    s.to(s.code("return lerp(lerp(0.82, 0.45, Mark.b), 0.5, Photo.a);", 1, Photo=(photo, "RGBA"), Mark=mark), P.MP_ROUGHNESS)
-    s.to(s.code("return lerp(0.28, 0.42, max(Photo.a, Mark.b));", 1, Photo=(photo, "RGBA"), Mark=mark), P.MP_SPECULAR)
-    s.relief(way, uv, (relief, "RGB"), 1.0)
+""", 3, Photo=(photo, "RGBA"), Thread=(thread, "RGBA"), Mark=mark, Main=s.across(s.three(MAIN)), Second=s.across(s.three(SECOND)), Skin=s.across(s.three(SKIN)))
+    s.out(colour, s.code("return lerp(lerp(0.84, 0.42, Mark.b), 0.5, Photo.a);", 1, Photo=(photo, "RGBA"), Mark=mark), way, s.code("return (1 - Photo.a) * (1 - 0.8 * Mark.b);", 1, Photo=(photo, "RGBA"), Mark=mark))
+    s.to(s.code("return lerp(0.25, 0.42, max(Photo.a, Mark.b));", 1, Photo=(photo, "RGBA"), Mark=mark), P.MP_SPECULAR)
+    both = s.code("return normalize(float3(Map.xy + (Thread.rg * 2 - 1) * 0.7 * (1 - Photo.a) * (1 - Mark.b), Map.z));", 3, Map=(relief, "RGB"), Thread=(thread, "RGBA"), Photo=(photo, "RGBA"), Mark=mark)
+    s.relief(way, uv, both, 1.0)
     return s.done()
 
 
 def cloth_material():
     s = Sheet("M_PeopleCloth")
     s.m.set_editor_property("two_sided", True)
+    s.m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLOTH)
     mark = s.mark()
-    way = s.moved()
+    way = s.moved(loose=s.code("return saturate((Mark.a > 0.5 ? Mark.a - 0.56 : Mark.a) / 0.43);", 1, Mark=mark))
     metres, place = s.uv(0), s.uv(1)
     check = s.picture("Check", unreal.load_asset(HOME + "/Textures/T_check"), KIND.SAMPLERTYPE_MASKS, s.code("return M / 0.052;", 2, M=metres))
     creases = s.picture("Creases", unreal.load_asset(HOME + "/Textures/T_creases"), KIND.SAMPLERTYPE_NORMAL, s.code("return M / 0.62;", 2, M=metres))
-    weave = s.picture("Weave", unreal.load_asset(HOME + "/Textures/T_weave"), KIND.SAMPLERTYPE_NORMAL, s.code("return M / 0.030;", 2, M=metres))
+    # The cloth itself, scanned: linen for the cottons, a wool herringbone, a crepe.
+    scans = {k: s.node("TextureObjectParameter", parameter_name=k, texture=unreal.load_asset("%s/Textures/T_cloth_%s" % (HOME, k.lower())), sampler_type=KIND.SAMPLERTYPE_LINEAR_COLOR) for k in ("Cotton", "Wool", "Crepe")}
+    woven = s.code("""
+FWowCloth C = WowPeopleCloth(Cotton, Wool, Crepe, CottonSampler, Mark.b, M);
+Light = C.Light;
+Rough = C.Rough;
+return float3(C.Lean, 1);
+""", 3, (("Light", 1), ("Rough", 1)), include=True, Mark=mark, M=metres, **scans)
     # Mark: r which colour, g how deep in a fold, b the weave (0 cotton, 1/4 wool, 1/2 chequered, 3/4 crepe), a trimmed with gold.
     trim = s.code("""
 float edge = fwidth(Place.x) * 0.7;
@@ -302,14 +376,19 @@ float seam = 1 - smoothstep(0.0006, 0.0006 + max(fwidth(Place.y), 0.0012), abs(a
 base *= 1 - 0.30 * seam * cotton * step(Metres.y, 0.40) * step(0.0, Metres.y);
 float hem = 1 - smoothstep(0.0005, 0.0005 + max(edge, 0.0012), abs(Place.x - 0.022));
 base *= 1 - 0.22 * hem * (1 - step(0.5, Mark.a));
+// Worn a little unevenly: no wash leaves a cloth one tone.
+float worn = WowPeopleNoise(float3(Metres * 3.1, 1)) * 0.6 + WowPeopleNoise(float3(Metres * 11.0, 5)) * 0.4;
+base *= lerp(1, Light, 0.75 * (1 - Trim)) * (0.92 + 0.14 * worn);
 return base * lerp(0.62, 1.0, Mark.g) * (Mark.g < 0.1 ? 0.03 : 1);
-""", 3, Mark=mark, Place=place, Metres=metres, Check=(check, "RGB"), Trim=trim, Main=s.across(s.three(MAIN)), Second=s.across(s.three(SECOND)))
-    s.to(colour, P.MP_BASE_COLOR)
-    s.to(s.code("return lerp(Mark.b > 0.65 ? 0.8 : 0.88, 0.34, Trim);", 1, Mark=mark, Trim=trim), P.MP_ROUGHNESS)
+""", 3, include=True, Mark=mark, Place=place, Metres=metres, Light=(woven, "Light"), Check=(check, "RGB"), Trim=trim, Main=s.across(s.three(MAIN)), Second=s.across(s.three(SECOND)))
+    lit = s.out(colour, s.code("return lerp(lerp(0.70, 0.95, Rough), 0.34, Trim);", 1, Rough=(woven, "Rough"), Trim=trim), way, 1.0)
+    # The down on it, that catches the light along its edges.
+    s.to(s.code("return (sqrt(max(Colour, 0)) * 0.22 + 0.02) * (1 - 0.7 * Wet);", 3, Colour=lit, Wet=s.sky("Wet")), P.MP_SUBSURFACE_COLOR)
+    s.to(s.code("return (Mark.b > 0.12 && Mark.b < 0.4 ? 0.75 : 0.45) * (1 - Trim) * (1 - 0.8 * Wet);", 1, Mark=mark, Trim=trim, Wet=s.sky("Wet")), P.MP_CUSTOM_DATA0)
     s.to(s.code("return Trim * 0.75;", 1, Trim=trim), P.MP_METALLIC)
     s.to(s.code("return Mark.b > 0.65 ? 0.22 : 0.18;", 1, Mark=mark), P.MP_SPECULAR)
     s.to(s.code("return lerp(0.55, 1.0, Mark.g);", 1, Mark=mark), P.MP_AMBIENT_OCCLUSION)
-    both = s.code("return normalize(float3(A.xy * 0.24 + B.xy * 0.35, 1.0));", 3, A=(creases, "RGB"), B=(weave, "RGB"))
+    both = s.code("return normalize(float3(A.xy * lerp(0.22, 0.30, Wet) + B.xy * 0.9, 1.0));", 3, A=(creases, "RGB"), B=woven, Wet=s.sky("Wet"))
     s.relief(way, metres, both, 1.0)
     return s.done()
 
@@ -477,13 +556,13 @@ return lerp(coat * lerp(0.86, 1.08, rough), float3(0.13, 0.055, 0.026), rust) * 
 
 def materials():
     """The materials alone, from the pictures already here (what wears them keeps them)."""
-    for make in (head_material, hair_material, body_material, cloth_material, thing_material):
+    for make in (head_material, hair_material, strand_material, body_material, cloth_material, thing_material):
         make()
 
 
 def pieces():
     """The shapes alone, with the materials already here."""
-    worn = {k: unreal.load_asset("%s/Materials/%s" % (HOME, v)) for k, v in dict(cloth="M_PeopleCloth", thing="M_PeopleThing", **{"%s_%s" % (p, a): "MI_%s_%s" % (p, a) for a in AVATARS for p in ("head", "body", "hair")}).items()}
+    worn = {k: unreal.load_asset("%s/Materials/%s" % (HOME, v)) for k, v in dict(cloth="M_PeopleCloth", thing="M_PeopleThing", strand="M_PeopleStrand", **{"%s_%s" % (p, a): "MI_%s_%s" % (p, a) for a in AVATARS for p in ("head", "body", "hair")}).items()}
     say(unreal.WowPeopleLibrary.import_pieces(os.path.join(MADE, "people.bin"), HOME, worn) or "FAILED")
 
 
@@ -493,14 +572,14 @@ def assets():
     if not lib.import_motion(made, HOME):
         unreal.log_error("[people] nothing in %s: run Tools/make_people.sh first" % MADE)
         return
-    for name, kind in (("creases", "normal"), ("weave", "normal"), ("check", "mask"), ("hairs", "mask")):
+    for name, kind in (("creases", "normal"), ("check", "mask"), ("hairs", "mask"), ("strands", "four"), ("cloth_cotton", "four"), ("cloth_wool", "four"), ("cloth_crepe", "four")):
         texture(name, kind)
     pictures = {}
     for a in AVATARS:
         for part, kind in (("head_" + a, "colour"), ("body_" + a, "colour"), ("hair_" + a, "colour"), ("head_%s_normal" % a, "normal"), ("body_%s_normal" % a, "normal")):
             pictures[part] = texture(part, kind)
     head, hair, body = head_material(), hair_material(), body_material()
-    worn = {"cloth": cloth_material(), "thing": thing_material()}
+    worn = {"cloth": cloth_material(), "thing": thing_material(), "strand": strand_material()}
     for a in AVATARS:
         worn["head_" + a] = of(head, "MI_head_" + a, Photo=pictures["head_" + a], Relief=pictures["head_%s_normal" % a])
         worn["body_" + a] = of(body, "MI_body_" + a, Photo=pictures["body_" + a], Relief=pictures["body_%s_normal" % a])

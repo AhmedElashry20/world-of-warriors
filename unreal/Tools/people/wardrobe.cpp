@@ -1,5 +1,6 @@
 #include "wardrobe.h"
 #include "heads.h"
+#include "locks.h"
 
 #include <map>
 #include <queue>
@@ -498,13 +499,8 @@ std::vector<Piece> wardrobe()
 		{
 			for (const bool covered : {false, true})
 			{
-				// (Her own hair is only seen bare-headed; the blonde curls are nobody's here.)
-				if (!covered && who == "female_adult_04")
-				{
-					continue;
-				}
 				const Face face = f;
-				all.push_back({"head_" + tag + (covered ? "_covered_" : "_bare_") + std::to_string(k), female, who, [=](Model& m) { return headOf(m, who, covered, face); }});
+				all.push_back({"head_" + tag + (covered ? "_covered_" : "_bare_") + std::to_string(k), female, who, [=](Model& m) { return headOf(m, who, covered, face, styleOf(who, k), !covered, static_cast<uint64_t>(k * 2 + (covered ? 1 : 0)) + std::hash<std::string>{}(who) % 1000); }});
 			}
 			++k;
 		}

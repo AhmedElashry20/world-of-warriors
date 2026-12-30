@@ -15,6 +15,7 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import weapon_surfaces  # noqa: E402
+import weathered  # noqa: E402
 
 UNREAL = os.path.dirname(HERE)
 REPO = os.path.dirname(UNREAL)
@@ -120,6 +121,7 @@ class Graph:
             unreal.log_error("[weapons] %s: %s not joined" % (self.name, prop))
 
     def done(self, *usage):
+        weathered.given(self.m)
         for u in usage:
             MEL.set_base_material_usage(self.m, u, True)
         for e in MEL.recompile_material(self.m) or []:

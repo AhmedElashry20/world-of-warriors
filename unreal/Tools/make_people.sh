@@ -7,5 +7,5 @@ set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$HERE/Import/People"
 mkdir -p "$OUT" "$HERE/Saved"
-clang++ -std=c++17 -O3 -Wall -Wextra "$HERE"/Tools/people/*.cpp -lz -o "$HERE/Saved/tailor"
+clang++ -std=c++20 -O3 -Wall -Wextra "$HERE"/Tools/people/*.cpp -lz -o "$HERE/Saved/tailor"
 "$HERE/Saved/tailor" "$HERE/../assets/characters" "$OUT"

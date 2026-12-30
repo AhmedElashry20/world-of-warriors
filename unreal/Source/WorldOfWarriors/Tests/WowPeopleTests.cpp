@@ -271,7 +271,18 @@ public:
 				return false;
 			}
 			Shown->Set(1);
-			Test->AddInfo(FString::Printf(TEXT("VIEW %s: %d in sight, %.1f frames a second with them, %.1f without; eye %s"), *Shots[At].Name, InSight[At], With, Rate, *Shots[At].Eye.ToCompactString()));
+			if (!bAgain)
+			{
+				// (Once more with them: the first count of a view may have its loading in it.)
+				bAgain = true;
+				First = With;
+				Without = Rate;
+				Phase = 2;
+				Count(Now);
+				return false;
+			}
+			bAgain = false;
+			Test->AddInfo(FString::Printf(TEXT("VIEW %s: %d in sight, %.1f frames a second with them (%.1f at first), %.1f without; eye %s"), *Shots[At].Name, InSight[At], With, First, Without, *Shots[At].Eye.ToCompactString()));
 			++At;
 			Phase = 1;
 			return false;
@@ -406,7 +417,8 @@ private:
 	FEye Eye;
 	FVector ShotAt = FVector::ZeroVector;
 	float Hour = -1.f;
-	double Since = -1.0, CountFrom = 0.0, Counted = 0.0, With = 0.0, Heard = 0.0;
+	double Since = -1.0, CountFrom = 0.0, Counted = 0.0, With = 0.0, First = 0.0, Without = 0.0, Heard = 0.0;
+	bool bAgain = false;
 	uint64 Frames = 0;
 	int32 Wanted = 4, At = 0, Phase = 0, Before = 0, Near = 0;
 	bool bRunning = false;

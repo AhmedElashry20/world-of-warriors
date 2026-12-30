@@ -1,4 +1,5 @@
 #include "paint.h"
+#include "locks.h"
 
 #include <cstdio>
 
@@ -134,10 +135,22 @@ void marked(Mesh& m, const Skeleton& s, bool head, bool female)
 {
 	const V3 e = s.at("eye_l");
 	const std::vector<double> high = head ? std::vector<double>{} : heights(m);
+	std::vector<uint8_t> lock(m.p.size(), 0);
+	for (size_t t = 0; t < m.tri.size(); ++t)
+	{
+		for (const int i : m.tri[t])
+		{
+			lock[static_cast<size_t>(i)] = m.slot[t] == STRAND;
+		}
+	}
 	for (size_t i = 0; i < m.p.size(); ++i)
 	{
 		const V3 r{m.p[i].x, m.p[i].y - e.y, m.p[i].z - e.z};
-		m.c[i] = head ? std::array<double, 4>{female ? 0 : beard(r), scalp(r), 0, 0} : std::array<double, 4>{0, 0, high[i] < 0.13 ? 1.0 : 0.0, 0};
+		if (lock[i])
+		{
+			continue;
+		}
+		m.c[i] = head ? std::array<double, 4>{female ? 0 : beard(r), m.c[i][1], 0, 0} : std::array<double, 4>{0, 0, high[i] < 0.13 ? 1.0 : 0.0, 0};
 	}
 }
 
@@ -162,18 +175,106 @@ void paint(Model& men, Model& women, const std::string& folder)
 				return r.z > 0 && ((r.y > -0.055 && r.y < -0.02 && std::abs(r.x) > 0.025 && std::abs(r.x) < 0.055) || (r.y > 0.028 && r.y < 0.045 && std::abs(r.x) < 0.04)) ? 1.0 : 0.0;
 			});
 			const std::vector<float> hair = spread(b.mesh, p, headed, [&](size_t i) { return scalp(from(i)); });
+			// (All of the scalp that any of his three ways of wearing it covers: the material takes each its own.)
+			const std::vector<float> line_ = spread(b.mesh, p, headed, [&](size_t i) {
+				double most = 0;
+				for (int face = 0; face < 3; ++face)
+				{
+					most = std::max(most, grows(from(i), female, styleOf(name, face)));
+				}
+				return most;
+			});
 			const V3 skin = mean(p, cheek);
 			const double sat = (skin.x - skin.z) / skin.x;
 			const auto isHair = [&](const V3& c) {
 				return std::max(smooth(0.60, 0.34, lum(c) / lum(skin)), smooth(0.62, 0.40, (c.x - c.z) / std::max(c.x, 1e-4) / sat));
 			};
 			const double own = std::max(0.01, lum(mean(p, hair, [&](const V3& c) { return isHair(c) > 0.7; })));
+			// Hair of the photograph's own below that line (a fringe, a lock by the ear) becomes skin again.
+			const std::vector<float> brow = spread(b.mesh, p, headed, [&](size_t i) {
+				const V3 r = from(i);
+				const double round = std::atan2(std::abs(r.x), r.z + 0.074) * 180 / PI;
+				return std::max(smooth(0.030, 0.038, r.y), smooth(46, 54, round) * smooth(-0.02, 0.0, r.y) * smooth(-0.045, -0.035, r.z));
+			});
+			std::vector<float> stray(hair.size(), 0);
 			for (size_t i = 0; i < hair.size(); ++i)
 			{
 				const V3 c{line(p.px[i * 4]), line(p.px[i * 4 + 1]), line(p.px[i * 4 + 2])};
-				const double h = std::max(0.0f, hair[i]) * isHair(c);
+				stray[i] = brow[i] > 0 ? brow[i] * static_cast<float>(smooth(0.05, 0.45, isHair(c))) * (1 - std::max(0.0f, line_[i])) : 0.0f;
+			}
+			for (int pass = 0; pass < 2; ++pass)
+			{
+				// (Spread a little: a lock's edge is half skin.)
+				constexpr int R = 5;
+				std::vector<float> wide(stray.size(), 0);
+				for (int y = 0; y < p.h; ++y)
+				{
+					for (int x = 0; x < p.w; ++x)
+					{
+						float sum = 0;
+						for (int q = -R; q <= R; ++q)
+						{
+							const int xx = pass ? x : std::clamp(x + q, 0, p.w - 1), yy = pass ? std::clamp(y + q, 0, p.h - 1) : y;
+							sum += stray[static_cast<size_t>(yy) * static_cast<size_t>(p.w) + static_cast<size_t>(xx)];
+						}
+						wide[static_cast<size_t>(y) * static_cast<size_t>(p.w) + static_cast<size_t>(x)] = sum / (2 * R + 1);
+					}
+				}
+				stray = wide;
+			}
+			// (Of the tone of the skin round about it: the forehead is not the cheeks' colour.)
+			std::vector<float> near[4];
+			for (auto& c : near)
+			{
+				c.assign(hair.size(), 0);
+			}
+			for (size_t i = 0; i < hair.size(); ++i)
+			{
+				if (hair[i] >= 0)
+				{
+					const V3 c{line(p.px[i * 4]), line(p.px[i * 4 + 1]), line(p.px[i * 4 + 2])};
+					const float w = static_cast<float>(std::pow(std::max(0.0, 1 - isHair(c)) * std::max(0.0, 1 - 4.0 * static_cast<double>(stray[i])), 2)) * (lum(c) > 0.35 * lum(skin) ? 1.0f : 0.0f);
+					near[0][i] = static_cast<float>(c.x) * w;
+					near[1][i] = static_cast<float>(c.y) * w;
+					near[2][i] = static_cast<float>(c.z) * w;
+					near[3][i] = w;
+				}
+			}
+			for (auto& c : near)
+			{
+				for (int pass = 0; pass < 6; ++pass)
+				{
+					const int R = 22, across = pass % 2 ? p.h : p.w, lines = pass % 2 ? p.w : p.h;
+					std::vector<float> soft(c.size());
+					for (int l = 0; l < lines; ++l)
+					{
+						const auto at = [&](int x) { x = std::clamp(x, 0, across - 1); return pass % 2 ? static_cast<size_t>(x) * static_cast<size_t>(p.w) + static_cast<size_t>(l) : static_cast<size_t>(l) * static_cast<size_t>(p.w) + static_cast<size_t>(x); };
+						double sum = 0;
+						for (int x = -R; x <= R; ++x)
+						{
+							sum += static_cast<double>(c[at(x)]);
+						}
+						for (int x = 0; x < across; ++x)
+						{
+							soft[at(x)] = static_cast<float>(sum / (2 * R + 1));
+							sum += static_cast<double>(c[at(x + R + 1)]) - static_cast<double>(c[at(x - R)]);
+						}
+					}
+					c = soft;
+				}
+			}
+			Dice pores(17);
+			for (size_t i = 0; i < hair.size(); ++i)
+			{
+				V3 c{line(p.px[i * 4]), line(p.px[i * 4 + 1]), line(p.px[i * 4 + 2])};
+				const double fresh = smooth(0.03, 0.22, static_cast<double>(stray[i])) * std::max(0.0, static_cast<double>(brow[i])) * (1 - std::max(0.0, static_cast<double>(line_[i])));
+				const double w = static_cast<double>(near[3][i]);
+				const V3 about = w > 1e-3 ? V3{static_cast<double>(near[0][i]) / w, static_cast<double>(near[1][i]) / w, static_cast<double>(near[2][i]) / w} : skin;
+				c = mix(c, about * (0.96 + 0.07 * pores.next()), fresh);
+				const double h = std::max({0.0, static_cast<double>(hair[i]) * isHair(c), static_cast<double>(line_[i]) * 0.94});
 				const V3 flesh{c.x * SKIN.x / skin.x, c.y * SKIN.y / skin.y, c.z * SKIN.z / skin.z};
-				const V3 grey = V3{1, 1, 1} * clamp(lum(c) / own * GREY, 0, 1);
+				// (Half skin and half hair at the photograph's own line is no white hair.)
+				const V3 grey = V3{1, 1, 1} * clamp(lum(c) / own * GREY, 0.10, mix(0.42, 0.26, std::max(0.0, static_cast<double>(line_[i]))));
 				const V3 o = mix(flesh, grey, h);
 				p.px[i * 4] = seen(o.x);
 				p.px[i * 4 + 1] = seen(o.y);
@@ -340,6 +441,7 @@ void paint(Model& men, Model& women, const std::string& folder)
 		}
 		writePng(folder + "/check.png", p);
 	}
+	writePng(folder + "/strands.png", tufts());
 	{
 		// Hairs, short and lying down.
 		Picture p(256, 256);

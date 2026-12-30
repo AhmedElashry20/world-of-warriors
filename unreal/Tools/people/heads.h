@@ -19,7 +19,9 @@ struct Face
 	double nose = 0, bridge = 0, jaw = 0, chin = 0, cheek = 0, brow = 0, lips = 0, wide = 0, full = 0;
 };
 // The head of an avatar: `covered`: its hair pressed flat, for a cloth to lie on.
-Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f);
+// `hidden`: its ears too. Its second colour: where hair grows, in the way he wears it with this face.
+struct Style;
+Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f, const Style& how, bool locked, uint64_t seed);
 // The body's parts of an avatar that show: its hands, its shoes and shins, what it wears above, below.
 enum Shows { HANDS = 1, FEET = 2, ABOVE = 4, BELOW = 8, ALL = 16 };
 Mesh skinOf(Model& m, const std::string& avatar, int shows, double thin = 1);

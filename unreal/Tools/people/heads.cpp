@@ -1,4 +1,5 @@
 #include "heads.h"
+#include "locks.h"
 
 namespace
 {
@@ -115,7 +116,7 @@ Skull skullOf(const Skeleton& s)
 	return s.female ? Skull{{0, e.y + 0.018, e.z - 0.074}, {0.076, 0.103, 0.103}} : Skull{{0, e.y + 0.020, e.z - 0.074}, {0.080, 0.106, 0.107}};
 }
 
-Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f)
+Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f, const Style& how, bool locked, uint64_t seed)
 {
 	const Body& b = m.body(avatar);
 	const Skull k = skullOf(m.bones);
@@ -123,6 +124,40 @@ Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f)
 	Mesh out;
 	std::vector<int> mine(b.mesh.p.size(), -1);
 	std::vector<uint8_t> hairy;
+	// (Its pieces, by what hangs together: a tail of hair behind is one of its own, and is left out.)
+	std::map<std::array<int64_t, 3>, int> one;
+	std::vector<int> root(b.mesh.p.size());
+	const auto top = [&](int i) { while (root[static_cast<size_t>(i)] != i) { i = root[static_cast<size_t>(i)] = root[static_cast<size_t>(root[static_cast<size_t>(i)])]; } return i; };
+	for (size_t i = 0; i < root.size(); ++i)
+	{
+		const V3& p = b.mesh.p[i];
+		root[i] = one.try_emplace({std::llround(p.x * 1e4), std::llround(p.y * 1e4), std::llround(p.z * 1e4)}, static_cast<int>(i)).first->second;
+	}
+	std::map<int, std::array<double, 4>> piece;
+	for (int pass = 0; pass < 2; ++pass)
+	{
+		for (size_t t = 0; t < b.mesh.tri.size(); ++t)
+		{
+			if (b.mesh.slot[t] != HEAD)
+			{
+				continue;
+			}
+			const auto& q = b.mesh.tri[t];
+			if (pass == 0)
+			{
+				root[static_cast<size_t>(top(q[1]))] = top(q[0]);
+				root[static_cast<size_t>(top(q[2]))] = top(q[0]);
+				continue;
+			}
+			auto& w = piece[top(q[0])];
+			for (const int i : q)
+			{
+				w[0] += b.mesh.p[static_cast<size_t>(i)].y - e.y;
+				w[1] += b.mesh.p[static_cast<size_t>(i)].z - e.z;
+				w[2] += 1;
+			}
+		}
+	}
 	for (size_t t = 0; t < b.mesh.tri.size(); ++t)
 	{
 		const uint8_t slot = b.mesh.slot[t];
@@ -130,7 +165,28 @@ Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f)
 		{
 			continue;
 		}
-		if (slot == HAIR && covered)
+		if (slot == HEAD)
+		{
+			const auto& w = piece[top(b.mesh.tri[t][0])];
+			if (w[1] / w[2] < -0.13)
+			{
+				continue;
+			}
+		}
+		if (slot == HEAD && (m.bones.female || avatar == "male_adult_02"))
+		{
+			bool tail = true;
+			for (const int i : b.mesh.tri[t])
+			{
+				const V3& p = b.mesh.p[static_cast<size_t>(i)];
+				tail = tail && p.y < e.y - 0.055 && p.z < e.z - 0.125 - 0.8 * std::max(0.0, e.y - 0.125 - p.y);
+			}
+			if (tail)
+			{
+				continue;
+			}
+		}
+		if (slot == HAIR)
 		{
 			// Lashes and brows only: before the eyes, and not above them.
 			bool face = true;
@@ -157,6 +213,27 @@ Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f)
 		}
 		out.face(q[0], q[1], q[2], slot);
 	}
+	// What the photograph shows as hair about a corner, 0..1: the ears are kept, the curls round them are not.
+	const auto dark = [&](size_t i) {
+		double sum = 0;
+		for (int q = 0; q < 9; ++q)
+		{
+			const auto c = b.head.see(out.u[i] + (q % 3 - 1) * 0.008, out.v[i] + (q / 3 - 1) * 0.008);
+			sum += (c[0] * 0.30 + c[1] * 0.59 + c[2] * 0.11) / 255 / 9;
+		}
+		return sum;
+	};
+	double cheek = 0, cheeks = 0;
+	for (size_t i = 0; i < out.p.size(); ++i)
+	{
+		const V3 r{out.p[i].x, out.p[i].y - e.y, out.p[i].z - e.z};
+		if (!hairy[i] && r.z > 0 && r.y > -0.055 && r.y < -0.02 && std::abs(r.x) > 0.025 && std::abs(r.x) < 0.055)
+		{
+			cheek += dark(i);
+			++cheeks;
+		}
+	}
+	cheek /= std::max(cheeks, 1.0);
 	const auto bump = [](double d, double r) { const double t = d / r; return t < 1 ? (1 - t * t) * (1 - t * t) : 0.0; };
 	for (size_t i = 0; i < out.p.size(); ++i)
 	{
@@ -186,21 +263,100 @@ Mesh headOf(Model& m, const std::string& avatar, bool covered, const Face& f)
 		{
 			p.x *= 1 + f.wide * smooth(-0.13, -0.08, r.y);
 		}
-		if (covered && !hairy[i])
+		if (!hairy[i])
 		{
 			// The hair pressed to the skull, behind the brow's line and above the ears.
-			const double back = std::max(smooth(0.030, 0.050, r.y), smooth(-0.095, -0.115, r.z) * smooth(-0.10, -0.05, r.y));
+			// (Beside the ears it bulges lowest: there from just over them.)
+			const double back = std::max({smooth(0.030, 0.050, r.y), smooth(0.020, 0.028, r.y) * smooth(0.010, -0.010, r.z), smooth(-0.095, -0.115, r.z) * smooth(-0.10, -0.05, r.y)});
 			const double off = k.outside(p);
-			if (back > 0 && off > 0.002)
+			// (Over the brow by degrees: pressed at once it made a step there.)
+			const double least = 0.002 + 0.006 * smooth(-0.02, 0.01, r.z) * smooth(0.085, 0.040, r.y);
+			if (back > 0 && off > least)
 			{
-				p = mix(p, k.pushed(p, 0.002), back);
+				p = mix(p, k.pushed(p, least), back);
 			}
 			// (And what hangs down the neck, pressed to it.)
 			const V3 a = m.bones.at("neck"), d = unit(m.bones.at("head") - a), q = p - a, away = q - d * dot(q, d);
-			const double low = smooth(-0.045, -0.075, r.y) * smooth(-0.07, -0.10, r.z) * smooth(0.0, 0.02, len(away) - 0.055);
-			p -= unit(away) * ((len(away) - 0.055) * low * (r.y > -0.20 ? 1 : 0));
+			const double thick = 0.055 + 0.035 * smooth(-0.13, -0.21, r.y);
+			const double low = smooth(-0.045, -0.075, r.y) * smooth(-0.07, -0.10, r.z) * smooth(0.0, 0.02, len(away) - thick);
+			p -= unit(away) * ((len(away) - thick) * low * smooth(-0.24, -0.19, r.y));
+			const double still = k.outside(p);
+			const bool ear = r.y > -0.065 && r.y < 0.035 && r.z < -0.03;
+			if (r.y > -0.03 && r.y < 0.05 && r.z < 0.005 && still > 0.003)
+			{
+				// (What stood out of curls over the ears.)
+				p = mix(p, k.pushed(p, 0.003), smooth(0.62, 0.48, dark(i) / cheek));
+			}
+			if (covered && ear && still > 0.004)
+			{
+				p = k.pushed(p, 0.004 + 0.2 * (std::min(still, 0.02) - 0.004));      // (flat under the cloth: a tip came through it)
+			}
 		}
 	}
+	if (m.bones.female || avatar == "male_adult_02")
+	{
+		// Under long hair the photographed one has no neck behind: given one, of the skin beside it.
+		const auto nearest = [&](const V3& p, bool skin) {
+			size_t best = 0;
+			double least = 1e9;
+			for (size_t i = 0; i < b.mesh.p.size(); ++i)
+			{
+				const V3 d = b.mesh.p[i] - p;
+				const double far = dot(d, d);
+				if (far < least && (!skin || (b.mesh.p[i].z > e.z - 0.085 && b.mesh.p[i].z < e.z - 0.03)))
+				{
+					least = far;
+					best = i;
+				}
+			}
+			return best;
+		};
+		const size_t side = nearest(e + V3{0.02, -0.150, -0.06}, true);
+		const V3 a = m.bones.at("neck"), up = unit(m.bones.at("head") - a);
+		int last[13];
+		for (int j = 0; j <= 7; ++j)
+		{
+			const double y = mix(-0.040, -0.205, j / 7.0);
+			const V3 mid = a + up * ((e.y + y - a.y) / up.y);
+			int now[13];
+			for (int i = 0; i <= 12; ++i)
+			{
+				const double w = mix(-0.50 * PI, 0.50 * PI, i / 12.0);
+				const V3 way{std::sin(w), 0, -std::cos(w)};
+				const double wide = 0.0515 + 0.034 * std::pow(smooth(-0.14, -0.26, y), 1.4) * (0.35 + 0.65 * std::abs(way.x)) + 0.008 * smooth(-0.08, -0.04, y);
+				const V3 p = mid + way * wide;
+				now[i] = out.add(p, unit(way + V3{0, 0.35 * smooth(-0.15, -0.22, y), 0}), b.mesh.u[side], b.mesh.v[side], b.mesh.hold[nearest(p, false)]);
+				hairy.push_back(1);
+			}
+			for (int i = 0; j > 0 && i < 12; ++i)
+			{
+				out.face(last[i], now[i + 1], now[i], HEAD);
+				out.face(last[i], last[i + 1], now[i + 1], HEAD);
+			}
+			std::copy(std::begin(now), std::end(now), std::begin(last));
+		}
+	}
+	// (Locks go on skin that knows which way it looks now.)
+	const std::vector<V3> before = out.n;
+	out.normals(HEAD);
+	for (size_t i = 0; i < out.p.size(); ++i)
+	{
+		const V3 r{out.p[i].x, out.p[i].y - e.y, out.p[i].z - e.z};
+		// The face keeps the normals it was photographed with; the scalp is round.
+		out.n[i] = hairy[i] ? before[i] : unit(mix(before[i], out.n[i], std::max(smooth(0.03, 0.05, r.y), smooth(-0.03, -0.06, r.z))));
+		out.c[i][1] = hairy[i] ? 1 : grows(r, m.bones.female, how);
+	}
+	Style worn = how;
+	if (!locked)
+	{
+		// (Under a cap one still sees it round the ears and at the nape; a cloth lies over it.)
+		worn.cards = m.bones.female ? 0 : 520;
+		worn.way = Style::CROWN;
+		worn.top = worn.side = 0.0075;
+		worn.lift = 0.40;
+		worn.bald = 1;
+	}
+	locks(out, m.bones, worn, !m.bones.female, seed);
 	return out;
 }
 
@@ -256,7 +412,8 @@ Mesh skinOf(Model& m, const std::string& avatar, int shows, double thin)
 			continue;
 		}
 		const Piece& piece = pieces[top(b.mesh.tri[t][0])];
-		const bool above = piece.high / std::max(piece.area, 1e-9) > 0.90;
+		// (A jacket's lining hangs about the hips: no part of the trousers.)
+		const bool above = piece.high / std::max(piece.area, 1e-9) > (avatar == "male_adult_03" ? 0.72 : 0.90);
 		double hand = 0, foot = 0;
 		for (const int i : b.mesh.tri[t])
 		{
@@ -282,6 +439,115 @@ Mesh skinOf(Model& m, const std::string& avatar, int shows, double thin)
 			q[i] = mine[v];
 		}
 		out.face(q[0], q[1], q[2], BODY);
+	}
+	if ((shows & BELOW) && !(shows & ALL))
+	{
+		// The trousers go on up under the shirt: arms lifted, one saw the street between the two.
+		std::map<std::pair<std::array<int64_t, 3>, std::array<int64_t, 3>>, std::array<int, 4>> edge;  // (its ends, how many faces have it, the last corner of one)
+		const auto place = [&](int i) { const V3& p = out.p[static_cast<size_t>(i)]; return std::array<int64_t, 3>{std::llround(p.x * 1e4), std::llround(p.y * 1e4), std::llround(p.z * 1e4)}; };
+		const Mesh was = out;
+		for (const auto& t : was.tri)
+		{
+			for (size_t i = 0; i < 3; ++i)
+			{
+				const int a = t[i], c = t[(i + 1) % 3];
+				const auto x = place(a), y = place(c);
+				auto& e = edge.try_emplace({std::min(x, y), std::max(x, y)}, std::array<int, 4>{a, c, 0, t[(i + 2) % 3]}).first->second;
+				++e[2];
+			}
+		}
+		// (Whose bones carry the body at a place, and where the plain cloth of the trousers is in the photograph.)
+		const auto nearest = [&](const Mesh& of, const V3& p, double low, double high) {
+			size_t best = 0;
+			double least = 1e9;
+			for (size_t i = 0; i < of.p.size(); ++i)
+			{
+				const V3 d = of.p[i] - p;
+				const double far = dot(d, d);
+				if (far < least && of.p[i].y > low && of.p[i].y < high && std::abs(of.p[i].x) < 0.24)
+				{
+					least = far;
+					best = i;
+				}
+			}
+			return best;
+		};
+		std::map<int, std::array<int, 3>> up;
+		std::map<int, std::array<double, 3>> down;  // how the photograph runs on, a metre down from the rim, and of how many faces
+		const V3 hip = s.at("pelvis");
+		// (One man's shirt hung over his hips: his trousers end so low that what is added shows under a short jumper. It
+		// goes on flush from the cloth there, where the others' step in, out of sight.)
+		double rim = 0, rims = 0;
+		for (const auto& [key, e] : edge)
+		{
+			if (e[2] == 1 && was.p[static_cast<size_t>(e[0])].y > hip.y - 0.30)
+			{
+				rim += was.p[static_cast<size_t>(e[0])].y - hip.y;
+				++rims;
+			}
+		}
+		const bool low = rims > 0 && rim / rims < -0.03;
+		const double steps[3] = {low ? 0.0 : 0.006, low ? 0.004 : 0.028, low ? 0.030 : 0.036};
+		for (const auto& [key, e] : edge)
+		{
+			// (Straight down from the rim's edge, within the face under it.)
+			const size_t a = static_cast<size_t>(e[0]), c = static_cast<size_t>(e[1]), o = static_cast<size_t>(e[3]);
+			const V3 ac = was.p[c] - was.p[a], ao = was.p[o] - was.p[a], n = cross(ac, ao);
+			const double all = dot(n, n);
+			if (e[2] != 1 || all < 1e-14)
+			{
+				continue;
+			}
+			const V3 way = V3{0, -1, 0} - n * (-n.y / all);
+			const double k = dot(cross(way, ao), n) / all, m2 = dot(cross(ac, way), n) / all;
+			const double du = k * (was.u[c] - was.u[a]) + m2 * (was.u[o] - was.u[a]), dv = k * (was.v[c] - was.v[a]) + m2 * (was.v[o] - was.v[a]);
+			for (const int i : {e[0], e[1]})
+			{
+				auto& d = down[i];
+				d[0] += du;
+				d[1] += dv;
+				++d[2];
+			}
+		}
+		for (const auto& [key, e] : edge)
+		{
+			if (e[2] != 1 || was.p[static_cast<size_t>(e[0])].y < hip.y - 0.30 || was.p[static_cast<size_t>(e[1])].y < hip.y - 0.30)
+			{
+				continue;
+			}
+			for (const int i : {e[0], e[1]})
+			{
+				if (up.count(i))
+				{
+					continue;
+				}
+				const V3 p = was.p[static_cast<size_t>(i)], in = unit(V3{-p.x, 0, hip.z - p.z});
+				const size_t cloth = nearest(was, p - V3{0, 0.09, 0} + in * -0.01, p.y - 0.14, p.y - 0.05);
+				std::array<int, 3> column{};
+				const double tall = std::max(0.13, hip.y + 0.16 - p.y), rise[3] = {low ? 0.0 : -0.012, 0.40 * tall, tall};
+				for (size_t j = 0; j < 3; ++j)
+				{
+					const V3 at = p + V3{0, rise[j], 0} + in * steps[j];
+					const size_t body = nearest(b.mesh, at, at.y - 0.05, at.y + 0.05);
+					if (low)
+					{
+						// (The same cloth over again, mirrored at the rim: no seam there, and its threads as large.)
+						const auto& d = down[i];
+						const double by = std::abs(rise[j]) / std::max(d[2], 1.0);
+						const size_t k = static_cast<size_t>(i);
+						column[j] = out.add(at, was.n[k], was.u[k] + d[0] * by, was.v[k] + d[1] * by, b.mesh.hold[body]);
+						continue;
+					}
+					column[j] = out.add(at, -in, was.u[cloth], was.v[cloth] + (was.v[cloth] < 0.5 ? 0.004 : -0.004) * static_cast<double>(j), b.mesh.hold[body]);
+				}
+				up[i] = column;
+			}
+			for (size_t j = 0; j < 2; ++j)
+			{
+				out.face(up[e[0]][j], up[e[1]][j + 1], up[e[1]][j], BODY);
+				out.face(up[e[0]][j], up[e[0]][j + 1], up[e[1]][j + 1], BODY);
+			}
+		}
 	}
 	if (thin < 1)
 	{
@@ -594,8 +860,37 @@ Mesh cap(Model& m, double low, double high, bool flat, double colour)
 	const V3 e = s.at("eye_l");
 	Mesh out;
 	std::vector<std::vector<int>> at;
-	constexpr int N = 36;
-	const int rows = flat ? 11 : 9;
+	// It is cut to the head and not to the skull's egg: how far out the heads it may sit on come, each way.
+	std::vector<std::pair<V3, double>> under;
+	for (const char* who : {"male_adult_01", "male_adult_02", "male_adult_03", "male_adult_04", "male_adult_05"})
+	{
+		const Mesh head = onlyOf(headOf(m, who, true, {}, styleOf(who, 0), false, 1), false);
+		for (const V3& p : head.p)
+		{
+			if (p.y > e.y + low - 0.03)
+			{
+				under.push_back({unit(p - k.middle), k.outside(p)});
+			}
+		}
+	}
+	const auto fit = [&](const V3& way, double loose) {
+		const V3 d = unit(way);
+		double sum = 0, all = 0;
+		for (const auto& [u, off] : under)
+		{
+			const double near = dot(u, d);
+			if (near > 0.97)
+			{
+				// (The furthest out counts most: it lies on what stands highest.)
+				const double w = std::pow((near - 0.97) / 0.03, 2) * std::exp(off * 500);
+				sum += off * w;
+				all += w;
+			}
+		}
+		return k.on(d, (all > 0 ? std::max(-0.012, sum / all) : 0.0) + loose);
+	};
+	constexpr int N = 48;
+	const int rows = flat ? 11 : 14;
 	for (int j = 0; j <= rows; ++j)
 	{
 		std::vector<int> row;
@@ -610,7 +905,7 @@ Mesh cap(Model& m, double low, double high, bool flat, double colour)
 				// Straight up from the brow, and a flat top with a soft edge.
 				V3 way = side;
 				way.y = (rim - k.middle.y) / 0.09;
-				const V3 foot = k.on(way, 0.006);
+				const V3 foot = fit(way, 0.0045);
 				const double top = e.y + high;
 				const double t = j / 7.0;
 				if (j <= 7)
@@ -628,7 +923,7 @@ Mesh cap(Model& m, double low, double high, bool flat, double colour)
 				const double t = static_cast<double>(j) / rows;
 				V3 way = side * std::cos(t * PI / 2);
 				way.y = mix((rim - k.middle.y) / 0.09, 1, t);
-				p = k.on(way, 0.005 + 0.002 * std::sin(t * PI) + (high - 0.12) * t * t);
+				p = fit(way, 0.0040 + 0.003 * std::sin(t * PI) + (high - 0.12) * t * t);
 				p.y = j == 0 ? rim : p.y;
 			}
 			row.push_back(out.add(p, side, i * 0.014, j * 0.014, allOf(s.find("head")), {colour, 1, 0, 0}));
@@ -649,6 +944,15 @@ Mesh cap(Model& m, double low, double high, bool flat, double colour)
 	for (size_t i = 0; i < out.p.size(); ++i)
 	{
 		out.n[i] = dot(out.n[i], out.p[i] - k.middle) < 0 ? -out.n[i] : out.n[i];
+	}
+	// (And its faces look out as well: a white cap was lit from within, and came out black.)
+	for (auto& t : out.tri)
+	{
+		const V3 a = out.p[static_cast<size_t>(t[0])], b = out.p[static_cast<size_t>(t[1])], c = out.p[static_cast<size_t>(t[2])];
+		if (dot(cross(b - a, c - a), a - k.middle) < 0)
+		{
+			std::swap(t[1], t[2]);
+		}
 	}
 	return out;
 }

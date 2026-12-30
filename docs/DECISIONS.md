@@ -1519,3 +1519,16 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **Between the houses a fair day's wind counts for 55 %** for what hangs there. The rules' wind, which bends a bullet, is
   untouched. With the full number washing flew on a sunny day as in a storm.
 - **A roof keeps things dry**: each shape says how much of a roof is over a part of it (`kit.py`, `shelter`).
+
+## 2026-12-30: people and soldiers in the weather
+
+- **Hair is locks on cards, made by the tailor** (`Tools/people/locks.cpp`), not the avatars' photographed hair: that was pressed
+  flat, white where the light had been, and one shape for all. A head's look comes from its avatar and its face's number.
+- **One shader for everyone's clothes** (`Shaders/WowPeople.ush`): what is worn says how much it drinks (cloth 1, steel 0), and the
+  numbers of `MPC_Weather` do the rest. `Tools/weathered.py` puts it between a master material and its outputs, so the soldier's,
+  the weapons' and the faces' importers each call it and none of them knows about weather.
+- **Wet cloth throws back about half its light**, a little more where it is dark already. A steeper curve made a wet uniform black.
+- **The wind on a shemagh is reckoned from where it is on him at rest**, not from his place in the world: a man who runs would shake
+  it to a blur.
+- **Under rain clouds by day the eye may open three stops further** than a level allows, and the picture is then kept a third of a
+  stop duller and no warmer than 5700 K. At night this fades out, so that a rainy night stays dark.

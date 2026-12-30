@@ -22,6 +22,7 @@ enum Slot
 	HAIR,       // cards with holes: lashes, brows, hair
 	CLOTH,      // everything the tailor sews: colour and weave by the vertex
 	THING,      // what is carried: its colour by the vertex, its roughness in the fourth
+	STRAND,     // locks of hair and beard: n the way they lie; r how full a beard shows them, g their tint, b root to tip, a their turn to go
 	SLOTS
 };
 

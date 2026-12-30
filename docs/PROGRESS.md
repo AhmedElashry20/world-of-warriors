@@ -14555,3 +14555,40 @@ Pictures: `docs/screens/2026-12-30_graphics/`.
 - The new pictures were looked at by us, not yet by the owner.
 
 Pictures: `docs/screens/2026-12-30_graphics/`.
+
+## 2026-12-30 (night) — Unreal: people and soldiers dressed for the weather, and rain that is not night
+
+**Completed**
+- **Hair and beards** of the street's people are single locks that grow from a hairline, no longer pressed photographs; caps fit
+  the heads, and trousers go on under a shirt when an arm is lifted.
+- **Their clothes** are woven: scans of linen, wool and crepe (docs/ASSETS.md) under each garment's own colour.
+- **The weather on people**: rain darkens and wets clothes from the shoulders down, a storm covers them and their hair with sand,
+  robes and headcloths fly.
+- **The same on the soldier**: uniform, plate carrier, helmet, boots, gloves, sleeves, weapon, skin and shemagh; the shemagh's
+  edge and fringe beat in the wind. His boots are a little dusty on any day.
+- **The veil** spans nose and chin. The lips used to stand through it.
+- **A rainy afternoon looks like one**: the picture was as dark as a night, and is now dull, cool and readable. Rain by night was
+  left as it was.
+- Lids no longer glow pink in dull light.
+
+**Checked**
+- Editor build succeeded. Rules tests: 440 tests, 931,972 checks, none failed.
+- `Tools/street_test.sh` passed in Riyadh and Cairo; `Tools/menu_test.sh en` passed; `Tools/net_test.sh 2`: 80 shots, none lost,
+  none refused.
+- `WorldOfWarriors.People.Lineup`, `.Faces.Close` and `.Pose.Soldier` passed in clear weather, storm and rain, and their pictures
+  were looked at.
+- What the people cost, Cairo at 1920x1080, Ultra, 100 %, in the editor's build on an M3 Max: 51 to 56 frames a second with 9 to 16
+  of them in sight, 53 to 57 without them.
+- Rain by day, 1600x900, Ultra: 54 to 60 frames a second in four street views of Beirut and Cairo, 46 to 48 from the air.
+
+**Not done, or not tried**
+- **`WorldOfWarriors.People.Street` fails in three runs of four**: "the street empties when there is shooting". People run from a
+  shot and out of sight, but none of them goes indoors: 76 are out before and 76 after.
+- The reason is larger than the people. **The houses' doors do not open in Unreal.** The 80 doorways nearest the middle of Cairo and
+  of Beirut are all shut, by the solid leaves that came over from the original, where a hand opens them. The furnished rooms and
+  the loot behind them cannot be reached by those ways, by anyone. This is the next piece of work.
+- The first seconds at a new place with people in sight are slow (21 frames a second in Cairo's first view, 52 right after).
+- The soldier's weather was not measured by itself. The Mac's program is still the one of noon.
+- A robe's shoulder still comes through a headcloth in places.
+
+Pictures: `docs/screens/2026-12-30_people/`.

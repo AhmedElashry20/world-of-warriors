@@ -347,7 +347,7 @@ USkeletalMesh* UWowFaceLibrary::MakeShemagh(USkeletalMesh* Body, const TArray<US
 	};
 	TArray<FSheet> Sheets;
 	TArray<TUniquePtr<FSolid>> Under;        // the sheets that have fallen: the next lies on them
-	const auto Lay = [&](FSheet&& S, TArray<const FSolid*> On, int32 Steps)
+	const auto Lay = [&](FSheet&& S, TArray<const FSolid*> On, int32 Steps, const TFunction<void(FSheet&)>& After = nullptr)
 	{
 		// (Nothing buckles that lies perfectly even.)
 		for (int32 K = 0; K < S.At.Num(); ++K)
@@ -360,6 +360,10 @@ USkeletalMesh* UWowFaceLibrary::MakeShemagh(USkeletalMesh* Body, const TArray<US
 			On.Add(U.Get());
 		}
 		Fall(S, On, Steps);
+		if (After)
+		{
+			After(S);
+		}
 		FSkin As;
 		As.At = S.At;
 		for (int32 R = 0; R + 1 < S.High; ++R)
@@ -400,7 +404,7 @@ USkeletalMesh* UWowFaceLibrary::MakeShemagh(USkeletalMesh* Body, const TArray<US
 			float Hit = 7.f;
 			for (const FSolid* H : Him)
 			{
-				Hit = FMath::Max(Hit, Meets(H->Of, From, Ways(UE_TWO_PI * C / S.Wide)));
+				Hit = FMath::Max(Hit, Meets(H->Of, From, Ways(UE_TWO_PI * C / S.Wide), true));
 			}
 			Far[K] = FMath::Min(Hit, 14.f);
 		});
@@ -437,7 +441,61 @@ USkeletalMesh* UWowFaceLibrary::MakeShemagh(USkeletalMesh* Body, const TArray<US
 			S.Across[R] = FMath::Lerp(0.97f, 1.14f, FMath::SmoothStep(0.25f, 0.8f, T));
 			S.Along[R] = R < 2 ? 1.f : FMath::Lerp(1.12f, 1.38f, FMath::SmoothStep(0.2f, 0.7f, T));
 		}
-		Lay(MoveTemp(S), All, 260);
+		Lay(MoveTemp(S), All, 260, [&](FSheet& Fallen)
+		{
+			// (A mouth and a nostril are hollows with an outside of their own, and the cloth sank into them and let the lips
+			// through. A drawn cloth spans them from the nose's tip to the chin, clear of lips that move.)
+			for (int32 Pass = 0; Pass < 8; ++Pass)
+			{
+				TArray<float> Lack;
+				Lack.SetNumZeroed(Fallen.At.Num());
+				ParallelFor(Fallen.At.Num(), [&](int32 K)
+				{
+					const int32 R = K / Fallen.Wide;
+					const FVector3f P = Fallen.At[K];
+					FVector3f From = Axis(R);
+					From.Z = P.Z;
+					const float Is = FVector3f::Dist(P, From);
+					const float Turn = FMath::Abs(FMath::FindDeltaAngleRadians(0.f, UE_TWO_PI * (K % Fallen.Wide) / Fallen.Wide));
+					if (R < 2 || Turn > 1.2f || Is < 0.5f)
+					{
+						return;
+					}
+					float Hit = 0.f;
+					for (const FSolid* H : Him)
+					{
+						Hit = FMath::Max(Hit, Meets(H->Of, From, (P - From) / Is, true));
+					}
+					const float Spans = 1.f - FMath::SmoothStep(0.45f, 1.1f, Turn);
+					const float Least = FMath::Max(FMath::Min(Hit, 14.f) + 0.25f, FMath::Lerp(0.f, FMath::Lerp(Hit, Far[K], 0.75f) + 0.3f, Spans));
+					Lack[K] = FMath::Max(0.f, Least - Is);
+				});
+				// (What is pushed takes the cloth about it along.)
+				for (int32 K = 0; K < Fallen.At.Num(); ++K)
+				{
+					const int32 C = K % Fallen.Wide, R = K / Fallen.Wide;
+					if (R < 2 || R + 1 >= Fallen.High)
+					{
+						continue;
+					}
+					const float About = (Lack[Fallen.On(C - 1, R)] + Lack[Fallen.On(C + 1, R)] + Lack[Fallen.On(C, R - 1)] + Lack[Fallen.On(C, R + 1)]) * 0.25f;
+					FVector3f From = Axis(R);
+					From.Z = Fallen.At[K].Z;
+					Fallen.At[K] += (Fallen.At[K] - From).GetSafeNormal() * FMath::Max(Lack[K], About * 0.7f);
+				}
+				if (Pass == 0)
+				{
+					float Most = 0.f;
+					int32 Many = 0;
+					for (const float L : Lack)
+					{
+						Most = FMath::Max(Most, L);
+						Many += L > 0.02f;
+					}
+					UE_LOG(LogWowCloth, Display, TEXT("veil: %d places too near the face, by %.2f cm at most"), Many, Most);
+				}
+			}
+		});
 	}
 	{
 		// The cloth itself, folded to a triangle: its point on his chest, its border round it.
