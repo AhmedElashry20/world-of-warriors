@@ -151,6 +151,7 @@ public:
 			}
 		};
 		Add("ui_play", TEXT("ui.home.play"), [S]() { S->Go(EWowPage::Play); });
+		Add("ui_globe", TEXT("ui.home.together"), [S]() { S->Go(EWowPage::Together); });
 		Add("wpn_assault_rifle", TEXT("ui.home.weapons"), [S]() { S->Go(EWowPage::Weapons); });
 		Add("ui_soldier", TEXT("ui.home.soldier"), [S]() { S->Go(EWowPage::Soldier); });
 		Add("btn_settings", TEXT("menu.settings"), [S]() { S->Go(EWowPage::Settings); });
@@ -236,10 +237,21 @@ public:
 			}
 		};
 		Add("ui_play", Str(TEXT("pause.resume")), [S]() { S->Resume(); });
+		UWowOnline* Online = UWowOnline::Get(S->Owner());
+		const bool bOthers = Online && Online->IsPlaying();
+		if (bOthers)
+		{
+			Add("hud_ally", Str(TEXT("together.players")), [S]() { S->Go(EWowPage::Players); });
+		}
 		Add("btn_settings", Str(TEXT("menu.settings")), [S]() { S->Go(EWowPage::Settings); });
-		Add("ui_leave", Str(TEXT("ui.pause.leave")), [S]() {
-			S->Ask(Str(TEXT("ui.leave.ask")), Str(TEXT("ui.leave.body")), Str(TEXT("ui.pause.leave")), Str(TEXT("ui.stay")), [S]() {
-				if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
+		const FText Told = Str(!bOthers ? TEXT("ui.leave.body") : Online->IsHosting() ? TEXT("together.leave_host") : TEXT("together.leave_guest"));
+		Add("ui_leave", Str(TEXT("ui.pause.leave")), [S, Told]() {
+			S->Ask(Str(TEXT("ui.leave.ask")), Told, Str(TEXT("ui.pause.leave")), Str(TEXT("ui.stay")), [S]() {
+				if (UWowOnline* With = UWowOnline::Get(S->Owner()); With && With->IsPlaying())
+				{
+					With->LeaveMatch(With->Squad().Leads());
+				}
+				else if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(S->Owner()))
 				{
 					Ui->GoToMenu();
 				}
@@ -1132,6 +1144,10 @@ TSharedRef<SWowPage> WowPages::Make(EWowPage Which, SWowShell& Shell)
 		return SNew(SWowPlay, Shell);
 	case EWowPage::Maps:
 		return SNew(SWowPlaces, Shell);
+	case EWowPage::Together:
+		return Together(Shell);
+	case EWowPage::Players:
+		return Players(Shell);
 	case EWowPage::Weapons:
 		return SNew(SWowGuns, Shell);
 	case EWowPage::Soldier:

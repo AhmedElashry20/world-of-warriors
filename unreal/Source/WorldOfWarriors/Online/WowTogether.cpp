@@ -223,7 +223,7 @@ int32 UWowTogether::Size() const
 {
 	const AWowGameMode* M = Mode();
 	const int32 Most = M && M->GameSession ? M->GameSession->MaxPlayers : 16;
-	return M && M->Match ? FMath::Min(Most, M->Match->Rules.TeamSize * Wow::TeamMatch::Teams) : Most;
+	return M && M->Match ? FMath::Min(Most, M->Match->Rules.TeamSize * M->Match->TeamCount) : Most;
 }
 
 int32 UWowTogether::People() const

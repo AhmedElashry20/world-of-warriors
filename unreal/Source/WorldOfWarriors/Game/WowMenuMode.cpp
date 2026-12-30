@@ -83,6 +83,7 @@ AWowMenuStage::FShot AWowMenuStage::ShotOf(EWowPage Page)
 	case EWowPage::Soldier:
 		return {520.f, 93.f, 92.f, 0.3f, 40.f, 2.8f};
 	case EWowPage::Settings:
+	case EWowPage::Together:
 	case EWowPage::Credits:
 		return {560.f, 110.f, 140.f, 0.72f, 44.f, 1.4f};
 	default:

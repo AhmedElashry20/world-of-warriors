@@ -23,9 +23,7 @@
 #include "Online/WowTogether.h"
 #include "Online/WowWays.h"
 #include "WorldOfWarriors.h"
-#if __has_include("UI/WowUiSubsystem.h")
 #include "UI/WowUiSubsystem.h"
-#endif
 
 namespace
 {
@@ -740,6 +738,17 @@ void UWowOnline::Send(const FString& Address, const FString& More)
 		Url += FString::Printf(TEXT("?wow_seat=%d"), Seat);
 	}
 	UE_LOG(LogWow, Log, TEXT("Online: going to %s"), *Address);
+	// (The way back after a drop is tried from the menu, which says so: no picture over it.)
+	if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(World); Ui && !Back.IsOn() && World->GetGameViewport())
+	{
+		const FWowRoom* Room = nullptr;
+		const TArray<FWowRoom> All = Rooms();
+		for (const FWowRoom& R : All)
+		{
+			Room = !R.Address.IsEmpty() && R.Address == Address ? &R : Room;
+		}
+		Ui->GoToServer(Room ? FName(*Room->City) : NAME_None, Room ? FName(*Room->Mode) : FName("tdm"));
+	}
 	GEngine->SetClientTravel(World, *(Url + More), TRAVEL_Absolute);
 }
 
@@ -762,7 +771,11 @@ void UWowOnline::Host(const FWowWish& Wish, const FString& Code)
 	Looking.RoomCode = Code;
 	SetLooking(FWowSeek::EState::Starting, SquadSize());
 	FString City = Wish.City;
-	if (City == TEXT("any") || !FPackageName::DoesPackageExist(TEXT("/Game/Maps/") + City))
+	if (City == TEXT("any"))
+	{
+		City = UWowUserSettings::Get().LastMap.ToString();  // (where he played last)
+	}
+	if (!FPackageName::DoesPackageExist(TEXT("/Game/Maps/") + City))
 	{
 		City = FPackageName::DoesPackageExist(TEXT("/Game/Maps/Riyadh")) ? TEXT("Riyadh") : TEXT("Test");
 	}
@@ -773,6 +786,11 @@ void UWowOnline::Host(const FWowWish& Wish, const FString& Code)
 	Options += Code.IsEmpty() ? FString() : TEXT("?code=") + Code;
 	Options += Squad().bIn ? TEXT("?wow_squad=") + Squad().Code : FString();
 	UE_LOG(LogWow, Log, TEXT("Online: opening a room, %s in %s for %d"), *Wish.Mode, *City, Wish.Size);
+	if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(World); Ui && World->GetGameViewport())
+	{
+		Ui->OpenRoom(FName(*City), FName(*Wish.Mode), FName(*Wish.Time), Options);
+		return;
+	}
 	UGameplayStatics::OpenLevel(World, FName(*(TEXT("/Game/Maps/") + City)), true, Options);
 }
 
@@ -919,13 +937,11 @@ void UWowOnline::GoHome()
 	{
 		return;
 	}
-#if __has_include("UI/WowUiSubsystem.h")
 	if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(World))
 	{
 		Ui->GoToMenu();
 		return;
 	}
-#endif
 	GEngine->SetClientTravel(World, TEXT("?closed"), TRAVEL_Absolute);
 }
 

@@ -11,7 +11,7 @@ class AWowPlayerController;
 class SBox;
 class SWowShell;
 
-enum class EWowPage : uint8 { Home, Play, Maps, Weapons, Soldier, Settings, Credits };
+enum class EWowPage : uint8 { Home, Play, Maps, Together, Players, Weapons, Soldier, Settings, Credits };
 
 class SWowPage : public SCompoundWidget
 {
@@ -71,6 +71,8 @@ private:
 	void TakeHand();
 	TArray<FWowPrompt> Prompts() const;
 	void LanguageChanged();
+	// An invitation, a line that dropped, something that could not be done: told wherever the player is.
+	void HearOthers();
 
 	bool bPause = false;
 	TWeakObjectPtr<AWowPlayerController> Of;
@@ -91,6 +93,7 @@ private:
 	bool bTurning = false;
 	FText HeadText;
 	FDelegateHandle Language;
+	bool bInvited = false;        // the question over the page is an invitation
 };
 
 // The pages (UI/WowPages.cpp, UI/WowSettingsPage.cpp).
@@ -98,6 +101,9 @@ namespace WowPages
 {
 	TSharedRef<SWowPage> Make(EWowPage Which, SWowShell& Shell);
 	TSharedRef<SWowPage> Settings(SWowShell& Shell);
+	// With others: finding them, and those of the match being played (UI/WowTogetherPage.cpp).
+	TSharedRef<SWowPage> Together(SWowShell& Shell);
+	TSharedRef<SWowPage> Players(SWowShell& Shell);
 	// The weapon looked at on the weapons page (the soldier on the stage holds it).
 	extern FName GunSeen;
 }

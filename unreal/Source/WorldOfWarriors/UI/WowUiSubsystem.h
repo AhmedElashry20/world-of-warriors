@@ -80,6 +80,10 @@ public:
 	// ---- Going there ----
 	void StartMatch(const FWowMatchChoice& Choice);
 	void GoToMenu();
+	// A room of this device's own (Online/WowOnline.h has the options), and somebody's server: the picture
+	// stays until he is in it, or until UWowOnline says it came to nothing.
+	void OpenRoom(FName Map, FName Mode, FName Hour, const FString& Options);
+	void GoToServer(FName Map, FName Mode);
 	// Everything stands behind the picture until the map is up, its soldier there and its first light in.
 	bool IsTravelling() const { return Curtain.IsValid(); }
 
@@ -118,7 +122,7 @@ private:
 	TSharedPtr<IInputProcessor> Watcher;
 	TSharedPtr<SWowCurtain> Curtain;
 	// The journey: a frame for the picture to be seen, the map's package read beside it, then the map itself.
-	enum class ELeg : uint8 { None, Shown, Reading, Opening, Settling, Lifting };
+	enum class ELeg : uint8 { None, Shown, Reading, Opening, Joining, Settling, Lifting };
 	ELeg Leg = ELeg::None;
 	int32 LegFrames = 0;
 	double LegAt = 0.0;

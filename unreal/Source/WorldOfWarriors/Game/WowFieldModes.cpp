@@ -531,5 +531,6 @@ AWowFreeForAllGameMode::AWowFreeForAllGameMode()
 void AWowFreeForAllGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	Match->Rules.TeamSize = 1;  // (whatever size a room was opened at)
 	Match->SetTeamCount(Fighters);
 }

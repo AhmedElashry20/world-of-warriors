@@ -1,4 +1,5 @@
 #include "UI/WowUiSubsystem.h"
+#include "Online/WowOnline.h"
 
 #include "Audio/WowSoundSet.h"
 #include "Components/AudioComponent.h"
@@ -381,6 +382,31 @@ void UWowUiSubsystem::StartMatch(const FWowMatchChoice& Choice)
 	Travel(PathOf(Going.Map), Going.Options());
 }
 
+void UWowUiSubsystem::OpenRoom(FName Map, FName Mode, FName Hour, const FString& Options)
+{
+	if (IsTravelling())
+	{
+		return;
+	}
+	PlayMusic(false);
+	ShowCurtain(Map, Mode, Hour, PictureOfMap(Map));
+	Travel(PathOf(Map), Options);
+}
+
+void UWowUiSubsystem::GoToServer(FName Map, FName Mode)
+{
+	if (IsTravelling())
+	{
+		return;
+	}
+	const bool bKnown = Maps().ContainsByPredicate([Map](const FWowOffer& M) { return M.Id == Map; });
+	ShowCurtain(Map, Mode, NAME_None, bKnown ? PictureOfMap(Map) : FName("art_loading"), bKnown ? FText::GetEmpty() : WowUi::Str(TEXT("together.going")));
+	LeftBehind = GetTickableGameObjectWorld();
+	Leg = ELeg::Joining;
+	LegFrames = 0;
+	LegAt = FPlatformTime::Seconds();
+}
+
 void UWowUiSubsystem::GoToMenu()
 {
 	if (IsTravelling())
@@ -481,6 +507,21 @@ void UWowUiSubsystem::Tick(float DeltaTime)
 			DropCurtain();
 		}
 		break;
+	case ELeg::Joining:
+	{
+		const UWowOnline* Online = UWowOnline::Get(World);
+		Curtain->SetShare(FMath::Min(0.75f, 0.05f + 0.05f * static_cast<float>(For)));
+		if (World && World != LeftBehind.Get() && World->HasBegunPlay() && World->GetNetMode() == NM_Client)
+		{
+			PlayMusic(false);
+			Next(ELeg::Settling);
+		}
+		else if (For > 120.0 || (World && For > 1.0 && (!Online || Online->Seek().State == FWowSeek::EState::None)))
+		{
+			DropCurtain();  // (UWowOnline has said why)
+		}
+		break;
+	}
 	case ELeg::Settling:
 	{
 		Curtain->SetShare(FMath::Min(0.98f, 0.8f + 0.02f * LegFrames));

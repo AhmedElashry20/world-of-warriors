@@ -86,7 +86,7 @@ int TeamMatch::Join(int Id)
 
 int TeamMatch::JoinTeam(int Id, int Team)
 {
-	if (Team >= 0 && Team < Teams && TeamOf.find(Id) == TeamOf.end())
+	if (Team >= 0 && Team < TeamCount && TeamOf.find(Id) == TeamOf.end())
 	{
 		TeamOf[Id] = Team;
 		PlayerStats[Id] = {};

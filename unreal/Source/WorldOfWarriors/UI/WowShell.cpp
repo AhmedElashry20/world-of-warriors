@@ -4,6 +4,7 @@
 #include "Game/WowUserSettings.h"
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/TextLocalizationManager.h"
+#include "Online/WowOnline.h"
 #include "Player/WowPlayerController.h"
 #include "UI/WowUiSubsystem.h"
 #include "Widgets/Layout/SBox.h"
@@ -247,10 +248,51 @@ void SWowShell::Tick(const FGeometry& Geo, const double Now, const float Dt)
 			return;
 		}
 	}
+	HearOthers();
 	// The hand is always on something (a click beside everything, the window coming back).
 	if (FSlateApplication::Get().IsActive() && !HasFocusedDescendants() && !HasAnyUserFocus().IsSet())
 	{
 		TakeHand();
+	}
+}
+
+void SWowShell::HearOthers()
+{
+	UWowOnline* Online = Owner() ? UWowOnline::Get(Owner()) : nullptr;
+	if (!Online)
+	{
+		return;
+	}
+	if (bInvited && Question && !Online->Invitation())
+	{
+		bInvited = false;
+		OnNo = nullptr;
+		Answer(false);  // (whoever called has given up)
+	}
+	else if (!Question && Online->Invitation() && !bPause)
+	{
+		bInvited = true;
+		UWowUiSubsystem::Play("confirm");
+		TWeakObjectPtr<UWowOnline> Held(Online);
+		const auto Say = [this, Held](bool bYes) {
+			bInvited = false;
+			if (Held.IsValid())
+			{
+				Held->AnswerInvitation(bYes);
+			}
+			if (bYes)
+			{
+				Go(EWowPage::Together);
+			}
+		};
+		Ask(Str(TEXT("together.call")), Fill(TEXT("together.call_body"), {{TEXT("who"), FText::AsCultureInvariant(FString(UTF8_TO_TCHAR(Online->Invitation()->Name.c_str())))}}),
+			Str(TEXT("together.accept")), Str(TEXT("together.decline")), [Say]() { Say(true); }, [Say]() { Say(false); }, 0.f, false);
+	}
+	// (In the menu: the page that says how it stands comes up by itself, once for each thing.)
+	const bool bTell = Online->IsReturning() || !Online->Trouble().IsEmpty();
+	if (!bPause && !Question && At == EWowPage::Home && bTell)
+	{
+		Go(EWowPage::Together);
 	}
 }
 
