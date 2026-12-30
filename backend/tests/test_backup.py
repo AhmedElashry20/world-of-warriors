@@ -9,10 +9,12 @@ import uuid
 
 import pytest
 
+from backend.app.db import PsqlDatabase
 from backend.db import migrate
 from backend.ops import backup
 
-from .conftest import sql
+from .conftest import OWNER, sql
+from .test_front import Doors
 from .test_ledger import SEED, apply, give
 
 
@@ -53,6 +55,41 @@ def test_damaged_dump_is_caught(db_url, scratch_url, tmp_path):
     path.write_bytes(bytes(data))
     with pytest.raises(RuntimeError, match="checksum"):
         backup.verify(path, scratch_url)
+
+
+RIGHTS = """
+    SELECT p.oid::regprocedure::text || ' ' || r || ' ' || has_function_privilege(r, p.oid, 'EXECUTE')
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public',
+           unnest(ARRAY['wow_app', 'wow_front', 'somebody']) AS r ORDER BY 1;
+    SELECT t.tablename || ' ' || r || ' ' || w || ' ' || has_table_privilege(r, quote_ident(t.tablename), w)
+      FROM pg_tables t, unnest(ARRAY['wow_app', 'wow_front', 'somebody']) AS r,
+           unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS w WHERE t.schemaname = 'public' ORDER BY 1;
+"""
+
+
+def test_after_a_restore_the_service_goes_on(db_url, app_url, scratch_url, tmp_path):
+    """The day the database is lost: the same players sign in with the same devices, and nobody can do
+    more than before."""
+    doors = Doors(PsqlDatabase, app_url)
+    head, account, secret = doors.player()
+    soldier = account["characters"][0]["id"]
+    assert doors.service.post(f"/v1/characters/{soldier}/xp", json={"id": "m-1", "xp": 120, "reason": "match"}).status_code == 200
+    sql(db_url, "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'somebody') THEN CREATE ROLE somebody; END IF; END $$;")
+
+    path = backup.dump(db_url, tmp_path)
+    with pytest.raises(RuntimeError, match="tables in it"):
+        backup.restore(path, db_url)
+    restored = backup.restore(path, scratch_url)
+    # Every table is counted, the later migrations' too.
+    assert restored["device_keys"] == 1 and restored["character_sessions"] >= 0 and "xp_events" in restored
+
+    back = Doors(PsqlDatabase, scratch_url.replace(f"{OWNER}@", "wow_app@"))
+    _, again = back.device(secret)
+    assert again.status_code == 200 and again.json()["account"]["id"] == account["id"]
+    assert again.json()["account"]["characters"][0]["level"] == 2
+    assert back.service.post(f"/v1/characters/{soldier}/xp", json={"id": "m-1", "xp": 120, "reason": "match"}).json()["result"] == "duplicate"
+    was, now = sql(db_url, RIGHTS), sql(scratch_url, RIGHTS)
+    assert was == now and any(line.startswith("wow_apply_transaction") and line.endswith("somebody false") for line in now)
 
 
 def test_prune_keeps_the_newest(tmp_path):

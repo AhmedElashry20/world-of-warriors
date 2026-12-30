@@ -1880,6 +1880,71 @@ radio.way_4,south
 radio.way_5,south-west
 radio.way_6,west
 radio.way_7,north-west
+online.err_age_locked,Your age group was already given; it can only be changed by writing to us
+online.err_banned,This account is not allowed to play online
+online.err_busy,The service is busy. Try again in a moment
+online.err_code,That code is wrong or its time is up
+online.err_device_in_use,This device already has a soldier of its own
+online.err_last_key,Nothing else would open your account: add another way in first
+online.err_link_other,Your account already has another sign-in of this kind
+online.err_link_taken,That sign-in already belongs to another account
+online.err_name_soon,You changed the name lately. It can change again thirty days after
+online.err_no_file,The file could not be written
+online.err_no_key,This device could not keep a key for your account
+online.err_no_line,No answer. Check your connection
+online.err_no_soldier,This account has no soldier
+online.err_not_leader,Only the squad's leader can start
+online.err_not_linked,No account of ours is tied to that sign-in yet
+online.err_off,Online play is not set up in this copy of the game
+online.err_provider_away,That sign-in service does not answer. Try again later
+online.err_provider_off,That way of signing in is not open yet
+online.err_room,There is no such room
+online.err_search_gone,The search ended. Start it again
+online.err_service,The server could not check your ticket. Search again
+online.err_sign_in,The sign-in was not accepted
+online.err_sign_in_old,That sign-in took too long. Try again
+online.err_signed_out,You are signed out. Try again
+online.err_slow_down,Too many tries. Wait a little
+online.err_squad,There is no such squad
+online.err_squad_full,That squad is full
+online.err_ticket,Your place was not kept. Search again
+online.err_version,Update the game to play online
+kick.server_closing,This match has ended here
+account.title,Your account
+account.level,Level {n}
+account.guest,"Your progress is kept with this device. Take it to another one with a code, so it is never lost with this one."
+account.tied,Tied to: {who}
+account.link.epic,Epic Games
+account.link.apple,Apple
+account.link.google,Google
+account.link.psn,PlayStation Network
+account.link.xbox,Xbox
+account.tie,Tie to {who}
+account.untie,Remove {who}
+account.name,Your soldier's name
+account.name.save,Save the name
+account.name.saved,The name is saved
+account.code.make,Play on another device
+account.code.told,"Type this there. It works once, for {time}"
+account.code.have,A code from another device
+account.code.use,Bring my account here
+account.code.done,Your account is here now
+account.code.replace,This device already has a soldier. It will be erased if nothing else opens it. Go on?
+account.age,"To talk with other players, tell us your age group. We keep only the group"
+account.age.child,Under 13
+account.age.teen,13 to 17
+account.age.adult,18 or over
+account.copy,Save a copy of my data
+account.copy.done,Saved: {file}
+account.delete,Delete my account
+account.delete.sure,"Your soldier, its progress and its money are erased now and cannot be brought back."
+account.delete.done,Your account and its data are erased
+account.yes,Yes
+account.no,No
+account.close,Close
+account.wait,One moment...
+account.files,Open the folder of logs and crashes
+account.files.told,"Did something go wrong? The game keeps a small file about each time it is opened, with nothing about you in it. Read it, and send it to us if you like."
 range.loading_map,Loading {map}…
 op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once"
 op.wait,Aboard: take-off when everybody is in
@@ -1888,6 +1953,78 @@ op.fall,"Forward to dive, back to lie flat and fall slower"
 op.steer,Turn with left and right; back is the brake
 op.flare,Pull back now for a soft landing
 op.zone_held,The circle starts when everybody is on the ground
+ui.home.together,Play with others
+together.mode,Mode
+together.city,City
+together.any_city,Any city
+together.private,"Private room, by code only"
+together.quick,Quick match
+together.open,Open a room
+together.rooms,Open rooms
+together.no_rooms,"No room is open on your network. Open one, or press Quick match and one opens for you."
+together.room_of,{who}'s room
+together.count,{n} of {of}
+together.ping,{n} ms
+together.other_version,Another version
+together.needs_code,This room is private. Type its code.
+together.code,Have a code?
+together.code_hint,Squad or room code
+together.enter,Enter
+together.squad,Your squad
+together.make,Make a squad
+together.make_hint,"You get a code to read out to your friends. You go into every match together, on one side."
+together.tell_code,Tell your friends this code
+together.leader,Leader
+together.you,You
+together.kick,Remove
+together.leave_squad,Leave the squad
+together.friends,Friends on your network
+together.no_friends,Whoever opens the game on the same Wi-Fi shows up here.
+together.invite,Invite
+together.invited,Invited
+together.busy,Busy
+together.away,Not here now
+together.idle,Choose how you want to play
+together.looking,Looking for a match… {n}
+together.no_server,No server is free yet. Still looking… {n}
+together.starting,Opening your room…
+together.going,Joining the match…
+together.asking,Checking the code…
+together.returning,The connection dropped. Taking you back… {n}
+together.kept,Your place in the match is still kept
+together.return,Go back in
+together.give_up,Give up
+together.cancel,Cancel
+together.call,An invitation
+together.call_body,{who} asks you to join the squad
+together.accept,Join
+together.decline,Not now
+together.players,Players
+together.players_hint,Press a player to mute or unmute their voice
+together.my_side,Your side
+together.their_side,The enemy
+together.score,{k} / {d}
+together.bot,Computer
+together.muted,Muted
+together.reported,Reported
+together.report_ask,Muted: you no longer hear this player. Report them too?
+together.report,Report
+together.only_mute,Muting is enough
+together.leave_host,"You opened this room: when you leave, the match ends for everybody."
+together.leave_guest,Your place is kept for two minutes if you change your mind.
+online.soldier,Soldier {0}
+online.host_left,"Whoever opened the room has left, so the match ended"
+online.err_address,That is not an address
+online.err_code_typed,A code is six letters or numbers
+online.err_code_unknown,Nobody has that code now
+online.err_controls,That room is for players with other controls
+online.err_full,The room is full
+online.err_lost,The connection was lost
+online.err_no_answer,That room does not answer
+online.err_seat_gone,We could not get you back in time
+online.err_silent,The other side stopped answering
+online.err_squad_kicked,The leader took you out of the squad
+online.err_travel,The match could not be opened
 ui.motto,A city worth standing for
 ui.version,Version
 ui.tip,Good to know

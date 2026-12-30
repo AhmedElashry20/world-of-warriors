@@ -25,10 +25,11 @@ namespace
 
 	TSharedRef<SWidget> Head(const TCHAR* Key) { return Words(Str(Key), 20.f, true, Colour::Brass); }
 
-	// A code as it is read out: three and three.
+	// A code as it is read out: three and three. (A space that does not break: with a plain one the two
+	// halves change places in Arabic.)
 	FText CodeText(const FString& Code)
 	{
-		return FText::AsCultureInvariant(Code.Len() == 6 ? Code.Left(3) + TEXT(" ") + Code.Mid(3) : Code);
+		return FText::AsCultureInvariant(Code.Len() == 6 ? Code.Left(3) + TEXT("\u00A0") + Code.Mid(3) : Code);
 	}
 
 	FText Of(const TArray<FWowOffer>& All, const FString& Id)

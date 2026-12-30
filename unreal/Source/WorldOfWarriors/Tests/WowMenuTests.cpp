@@ -18,6 +18,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ShaderCompiler.h"
+#include "Online/WowOnline.h"
 #include "UI/WowShell.h"
 #include "UI/WowUiSubsystem.h"
 #include "UnrealClient.h"
@@ -54,7 +55,7 @@ public:
 		FParse::Value(FCommandLine::Get(), TEXT("WowPages="), Only, false);
 		TArray<FString> Names;
 		Only.ParseIntoArray(Names, TEXT(","));
-		for (const FShown& S : TArray<FShown>{{TEXT("home"), EWowPage::Home}, {TEXT("play"), EWowPage::Play}, {TEXT("cities"), EWowPage::Maps}, {TEXT("weapons"), EWowPage::Weapons, 0, 3}, {TEXT("weapons_sniper"), EWowPage::Weapons, 4, 2},
+		for (const FShown& S : TArray<FShown>{{TEXT("home"), EWowPage::Home}, {TEXT("play"), EWowPage::Play}, {TEXT("cities"), EWowPage::Maps}, {TEXT("together"), EWowPage::Together}, {TEXT("together_squad"), EWowPage::Together}, {TEXT("weapons"), EWowPage::Weapons, 0, 3}, {TEXT("weapons_sniper"), EWowPage::Weapons, 4, 2},
 				 {TEXT("soldier"), EWowPage::Soldier}, {TEXT("settings_graphics"), EWowPage::Settings}, {TEXT("settings_graphics_down"), EWowPage::Settings, 0, 12},
 				 {TEXT("settings_sound"), EWowPage::Settings, 1, 1}, {TEXT("settings_controls"), EWowPage::Settings, 2}, {TEXT("settings_keys"), EWowPage::Settings, 2, 16},
 				 {TEXT("settings_game"), EWowPage::Settings, 3, 1}, {TEXT("settings_game_down"), EWowPage::Settings, 3, 9}, {TEXT("credits"), EWowPage::Credits}, {TEXT("quit"), EWowPage::Home, 0, 0, true},
@@ -133,10 +134,19 @@ public:
 			{
 				Tap(EKeys::Down);
 			}
+			if (S.Name == TEXT("together_squad"))
+			{
+				UWowOnline* Online = UWowOnline::Get(World);
+				Online->MakeSquad();
+				Online->UseCode(TEXT("?"));  // (not a code: said on the page)
+				Test->TestEqual(TEXT("What is not a code is told"), Online->Trouble(), FString(TEXT("online.err_code_typed")));
+				Test->TestTrue(TEXT("... and the squad stays"), Online->Squad().bIn);
+				Test->TestEqual(TEXT("A squad has a code to read out"), Online->Squad().Code.Len(), Wow::Online::CodeLength);
+			}
 			if (S.bQuestion)
 			{
 				Tap(EKeys::Up);
-				for (int32 I = 0; I < 5; ++I)
+				for (int32 I = 0; I < 6; ++I)
 				{
 					Tap(EKeys::Down);
 				}
@@ -159,6 +169,11 @@ public:
 		{
 			Tap(EKeys::Escape);
 			Test->TestFalse(TEXT("Escape answers no"), Shell->IsAsking());
+		}
+		if (S.Name == TEXT("together_squad"))
+		{
+			UWowOnline::Get(World)->LeaveSquad();
+			Test->TestFalse(TEXT("The squad is left"), UWowOnline::Get(World)->Squad().bIn);
 		}
 		if (S.Page == EWowPage::Maps)
 		{

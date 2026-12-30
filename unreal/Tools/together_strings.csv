@@ -1,0 +1,73 @@
+keys,en,ar
+ui.home.together,Play with others,اللعب مع الآخرين
+together.mode,Mode,نوع اللعب
+together.city,City,المدينة
+together.any_city,Any city,أي مدينة
+together.private,"Private room, by code only",غرفة خاصة، بالرمز فقط
+together.quick,Quick match,مباراة سريعة
+together.open,Open a room,افتح غرفة
+together.rooms,Open rooms,الغرف المفتوحة
+together.no_rooms,"No room is open on your network. Open one, or press Quick match and one opens for you.",لا توجد غرفة مفتوحة على شبكتك. افتح غرفة، أو اضغط «مباراة سريعة» لتُفتح لك واحدة.
+together.room_of,{who}'s room,غرفة {who}
+together.count,{n} of {of},{n} من {of}
+together.ping,{n} ms,{n} م.ث
+together.other_version,Another version,إصدار مختلف
+together.needs_code,This room is private. Type its code.,هذه الغرفة خاصة. اكتب رمزها.
+together.code,Have a code?,لديك رمز؟
+together.code_hint,Squad or room code,رمز الفرقة أو الغرفة
+together.enter,Enter,ادخل
+together.squad,Your squad,فرقتك
+together.make,Make a squad,كوّن فرقة
+together.make_hint,"You get a code to read out to your friends. You go into every match together, on one side.",ستحصل على رمز تقوله لأصدقائك، فتدخلون كل مباراة معًا وفي فريق واحد.
+together.tell_code,Tell your friends this code,قل هذا الرمز لأصدقائك
+together.leader,Leader,القائد
+together.you,You,أنت
+together.kick,Remove,إخراج
+together.leave_squad,Leave the squad,اترك الفرقة
+together.friends,Friends on your network,أصدقاء على شبكتك
+together.no_friends,Whoever opens the game on the same Wi-Fi shows up here.,من يفتح اللعبة على شبكة الواي فاي نفسها يظهر هنا.
+together.invite,Invite,ادعُ
+together.invited,Invited,دُعي
+together.busy,Busy,مشغول
+together.away,Not here now,غير موجود الآن
+together.idle,Choose how you want to play,اختر كيف تريد أن تلعب
+together.looking,Looking for a match… {n},نبحث عن مباراة… {n}
+together.no_server,No server is free yet. Still looking… {n},لا يوجد خادم متاح بعد. ما زلنا نبحث… {n}
+together.starting,Opening your room…,نفتح غرفتك…
+together.going,Joining the match…,ندخل المباراة…
+together.asking,Checking the code…,نتحقق من الرمز…
+together.returning,The connection dropped. Taking you back… {n},انقطع الاتصال. نعيدك إلى المباراة… {n}
+together.kept,Your place in the match is still kept,مكانك في المباراة ما زال محفوظًا
+together.return,Go back in,عد إلى المباراة
+together.give_up,Give up,اترك المحاولة
+together.cancel,Cancel,إلغاء
+together.call,An invitation,دعوة
+together.call_body,{who} asks you to join the squad,{who} يدعوك إلى فرقته
+together.accept,Join,انضم
+together.decline,Not now,ليس الآن
+together.players,Players,اللاعبون
+together.players_hint,Press a player to mute or unmute their voice,اضغط على لاعب لكتم صوته أو إعادته
+together.my_side,Your side,فريقك
+together.their_side,The enemy,العدو
+together.score,{k} / {d},{k} / {d}
+together.bot,Computer,الحاسوب
+together.muted,Muted,مكتوم
+together.reported,Reported,تم الإبلاغ
+together.report_ask,Muted: you no longer hear this player. Report them too?,كُتم صوته ولن تسمعه. هل تريد الإبلاغ عنه أيضًا؟
+together.report,Report,أبلغ
+together.only_mute,Muting is enough,يكفي الكتم
+together.leave_host,"You opened this room: when you leave, the match ends for everybody.",أنت من فتح هذه الغرفة: إذا خرجت انتهت المباراة للجميع.
+together.leave_guest,Your place is kept for two minutes if you change your mind.,سيبقى مكانك محفوظًا دقيقتين إن غيّرت رأيك.
+online.soldier,Soldier {0},جندي {0}
+online.host_left,"Whoever opened the room has left, so the match ended",غادر من فتح الغرفة فانتهت المباراة
+online.err_address,That is not an address,هذا ليس عنوانًا صحيحًا
+online.err_code_typed,A code is six letters or numbers,الرمز ستة أحرف أو أرقام
+online.err_code_unknown,Nobody has that code now,لا أحد يستخدم هذا الرمز الآن
+online.err_controls,That room is for players with other controls,هذه الغرفة للاعبين يستخدمون أداة تحكم أخرى
+online.err_full,The room is full,الغرفة مكتملة
+online.err_lost,The connection was lost,انقطع الاتصال
+online.err_no_answer,That room does not answer,هذه الغرفة لا تستجيب
+online.err_seat_gone,We could not get you back in time,لم نتمكن من إعادتك في الوقت المناسب
+online.err_silent,The other side stopped answering,توقف الطرف الآخر عن الاستجابة
+online.err_squad_kicked,The leader took you out of the squad,أخرجك القائد من الفرقة
+online.err_travel,The match could not be opened,تعذر فتح المباراة

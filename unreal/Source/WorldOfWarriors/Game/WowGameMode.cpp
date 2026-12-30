@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
+#include "Game/WowServerLink.h"
 #include "Kismet/GameplayStatics.h"
 #include "Online/WowTogether.h"
 #include "Misc/CommandLine.h"
@@ -13,6 +14,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
+#include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
@@ -40,6 +42,14 @@ AWowGameMode::AWowGameMode()
 void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	// ?team=<1..50>: how many on a side; ?bots=0: nobody in the empty places; ?minutes=<1..60>: how long
+	// (what a room asks for, from the server's own command line: backend/ops/supervisor.py).
+	TeamSize = FMath::Clamp(UGameplayStatics::GetIntOption(Options, TEXT("team"), TeamSize), 1, 50);
+	bBots = bBots && UGameplayStatics::ParseOption(Options, TEXT("bots")) != TEXT("0");
+	if (const int32 Minutes = UGameplayStatics::GetIntOption(Options, TEXT("minutes"), 0); Minutes > 0)
+	{
+		TimeLimit = FMath::Min(TimeLimit, FMath::Min(Minutes, 60) * 60.f);
+	}
 	Wow::MatchRules R;
 	// ?squad=2..6: soldiers a side, as the lobby asked (the modes that are fought side against side).
 	const FString Squad = UGameplayStatics::ParseOption(Options, TEXT("squad"));
@@ -111,6 +121,28 @@ void AWowGameMode::InitGameState()
 #endif
 }
 
+void AWowGameMode::PreLoginAsync(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId,
+	const FOnPreLoginCompleteDelegate& OnComplete)
+{
+	UWowServerLink* Link = UWowServerLink::Of(this);
+	if (!Link || !Link->WantsTickets())
+	{
+		Super::PreLoginAsync(Options, Address, UniqueId, OnComplete);
+		return;
+	}
+	// The engine's own checks first (a full server costs nobody their ticket); then the backend says
+	// who the ticket is for. Nobody is let in before it has.
+	FString Error;
+	PreLogin(Options, Address, UniqueId, Error);
+	if (!Error.IsEmpty())
+	{
+		OnComplete.ExecuteIfBound(Error);
+		return;
+	}
+	Link->Redeem(UGameplayStatics::ParseOption(Options, TEXT("ticket")), FWowTicketTaken::CreateWeakLambda(this,
+		[OnComplete](const FString& Refused, const FWowPassenger&) { OnComplete.ExecuteIfBound(Refused); }));
+}
+
 FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
 {
 	const FString Error = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
@@ -120,45 +152,71 @@ FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, cons
 	{
 		ChangeName(NewPlayerController, Called, false);
 	}
-	UWowTogether::Get(this)->Came(NewPlayerController, Options);
-#if !UE_BUILD_SHIPPING
-	// Development only: the character to play is named in the join options (?wow_char=<id>).
-	// A shipping server takes it from the identity service's verified token instead (not wired
-	// yet: PROJECT_NOTES.md section 5), never from what a client says.
 	AWowPlayerState* PS = StateOf(NewPlayerController);
-	const FString Char = UGameplayStatics::ParseOption(Options, TEXT("wow_char")).ToLower();
-	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-	if (PS && UWowBackendSubsystem::IsCharacterId(Char) && Backend && Backend->IsEnabled())
+	UWowServerLink* Link = UWowServerLink::Of(this);
+	if (Link && Link->WantsTickets())
 	{
-		PS->CharacterId = Char;
-		TWeakObjectPtr<AWowPlayerState> Weak(PS);
-		Backend->LoadCharacter(Char, FWowCharacterLoaded::CreateWeakLambda(this, [this, Weak](const TOptional<FWowCharacterRecord>& Rec) {
-			AWowPlayerState* State = Weak.Get();
-			if (!State || !Rec.IsSet())
-			{
-				UE_LOG(LogWow, Warning, TEXT("Backend: character not loaded; playing as a guest"));
-				return;
-			}
-			State->Record = Rec;
-			State->SetPlayerName(Rec->Name);
-			// The body already in the world takes the sheet at once, unless the match is on (that would
-			// heal it mid-fight): then the next body does.
-			AController* C = Cast<AController>(State->GetOwner());
-			APawn* P = C ? C->GetPawn() : nullptr;
-			const AWowGameState* GS = GetGameState<AWowGameState>();
-			if (P && GS && GS->Phase == EWowMatchPhase::Playing)
-			{
-				ApplyRecordMidPlay(P);
-				return;
-			}
-			if (P)
-			{
-				SetPlayerDefaults(P);
-			}
-		}));
+		// Who plays, and as whom, is what the backend said of the ticket; nothing the client says.
+		const TOptional<FWowPassenger> Who = Link->Board(UGameplayStatics::ParseOption(Options, TEXT("ticket")), NewPlayerController);
+		if (!Who.IsSet())
+		{
+			return TEXT("online.err_ticket");
+		}
+		if (PS)
+		{
+			PS->SetPlayerName(Who->Name);
+			PlayAs(PS, Who->Character);
+		}
+		UWowTogether::Get(this)->Came(NewPlayerController, Options);
+		return Error;
+	}
+#if !UE_BUILD_SHIPPING
+	// Development only, and only where no ticket is asked for: the character to play is named in the
+	// join options (?wow_char=<id>).
+	const FString Char = UGameplayStatics::ParseOption(Options, TEXT("wow_char")).ToLower();
+	if (PS && UWowBackendSubsystem::IsCharacterId(Char))
+	{
+		PlayAs(PS, Char);
 	}
 #endif
+	UWowTogether::Get(this)->Came(NewPlayerController, Options);
 	return Error;
+}
+
+void AWowGameMode::PlayAs(AWowPlayerState* PS, const FString& Id)
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	PS->CharacterId = Id;
+	TWeakObjectPtr<AWowPlayerState> Weak(PS);
+	Backend->LoadCharacter(Id, FWowCharacterLoaded::CreateWeakLambda(this, [this, Weak](const TOptional<FWowCharacterRecord>& Rec) {
+		AWowPlayerState* State = Weak.Get();
+		if (!State || !Rec.IsSet())
+		{
+			UE_LOG(LogWow, Warning, TEXT("Backend: character not loaded; playing as a guest"));
+			return;
+		}
+		State->Record = Rec;
+		State->SetPlayerName(Rec->Name);
+		UE_LOG(LogWow, Log, TEXT("Backend: player %d's character read: level %d, %.0f experience"), State->MatchId, Rec->Sheet.Level, Rec->Sheet.Xp);
+		// The body already in the world takes the sheet at once, unless the match is on (that would
+		// heal it mid-fight): then the next body does.
+		AController* C = Cast<AController>(State->GetOwner());
+		APawn* P = C ? C->GetPawn() : nullptr;
+		const AWowGameState* GS = GetGameState<AWowGameState>();
+		if (P && GS && GS->Phase == EWowMatchPhase::Playing)
+		{
+			ApplyRecordMidPlay(P);
+			return;
+		}
+		if (P)
+		{
+			SetPlayerDefaults(P);
+		}
+	}));
 }
 
 void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
@@ -447,6 +505,25 @@ void AWowGameMode::PostLogin(APlayerController* NewPlayer)
 		JoinMatch(NewPlayer, NextPlayerId++);
 	}
 	Super::PostLogin(NewPlayer);
+	// The same character already here (a line that dropped and has not timed out, another device of
+	// the same player): the newest stays. (Life mode has dealt with its own: the body is kept.)
+	const AWowPlayerState* Mine = StateOf(NewPlayer);
+	TArray<APlayerController*> Older;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It && Mine && !Mine->CharacterId.IsEmpty(); ++It)
+	{
+		const AWowPlayerState* Other = It->Get() != NewPlayer ? StateOf(It->Get()) : nullptr;
+		if (Other && Other->CharacterId == Mine->CharacterId)
+		{
+			Older.Add(It->Get());
+		}
+	}
+	for (APlayerController* Old : Older)
+	{
+		if (GameSession)
+		{
+			GameSession->KickPlayer(Old, FText::FromStringTable(FName(TEXT("WowStrings")), TEXT("kick.replaced")));
+		}
+	}
 	if (!bSquadPlay && !bDemo)
 	{
 		JoinMatch(NewPlayer, NextPlayerId++);
@@ -702,6 +779,10 @@ void AWowGameMode::OnPhaseStarted(int32 Phase)
 		Fallen.Clear();
 		Starts.Reset();
 		Hunts.Reset();
+		if (UWowServerLink* Link = UWowServerLink::Of(this))
+		{
+			Link->MatchOver();
+		}
 		for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
 		{
 			if (AController* C = Pair.Value.Get())

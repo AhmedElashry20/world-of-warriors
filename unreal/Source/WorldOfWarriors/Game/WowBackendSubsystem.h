@@ -102,6 +102,9 @@ DECLARE_MULTICAST_DELEGATE_ThreeParams(FWowEntrySettled, const FString& /*Id*/, 
 // The character's new version once saved; 0: not saved (stale, refused or unreachable).
 DECLARE_DELEGATE_OneParam(FWowSaved, int32);
 
+// A plain question's answer: the reply's code (0: no answer) and its JSON (null: none).
+DECLARE_DELEGATE_TwoParams(FWowAnswered, int32 /*Code*/, const TSharedPtr<class FJsonObject>&);
+
 UCLASS()
 class WORLDOFWARRIORS_API UWowBackendSubsystem : public UGameInstanceSubsystem
 {
@@ -112,6 +115,10 @@ public:
 	virtual void Deinitialize() override;
 
 	bool IsEnabled() const { return !BaseUrl.IsEmpty() && !Token.IsEmpty(); }
+
+	// Asks the service API something once, now (a ticket, a server's word: UWowServerLink); nothing is
+	// kept or sent again.
+	void Ask(const FString& Verb, const FString& Path, const TSharedRef<class FJsonObject>& Body, FWowAnswered Done) const;
 
 	// Queues one economy transaction (its JSON, the backend's format) to be sent until the backend
 	// has it. False when that id is already queued or done. `Route`: another path for it (empty: the

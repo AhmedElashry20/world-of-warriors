@@ -2,7 +2,8 @@
 
 Who calls it: the dedicated game servers (a service token), and admins (an admin token) for the
 few audited admin actions. Game clients never call it: they talk to a game server, which decides
-everything and records it here. Money and items only ever change through
+everything and records it here (what they may reach is app/front.py, on a port of its own;
+app/serve.py runs the two together). Money and items only ever change through
 POST /v1/economy/transactions, which applies one ledger transaction (unique id, all-or-nothing).
 
 Built on Starlette (FastAPI, the candidate in PROJECT_NOTES.md, could not be installed in the cloud
@@ -37,8 +38,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from . import living, rules, voice
+from . import living, match, rules, voice
 from .db import Conflict, Database, PsqlDatabase
+from .match import Bad, Matchmaker
+from .signing import digest
+from .web import TooLarge, parse_object, read_body
 
 MAX_BODY = 64 * 1024
 MIN_TOKEN = 32
@@ -68,7 +72,8 @@ def _error(status: int, code: str) -> JSONResponse:
 
 
 class RateLimit:
-    """A token bucket per caller: `rate` requests a second, bursts up to `burst`."""
+    """A token bucket per caller: `rate` requests a second, bursts up to `burst`. Only callers with a
+    good token reach it (our own servers), so it stays small; the clients' door has web.Limits."""
 
     def __init__(self, rate: float, burst: int, clock: Callable[[], float] = time.monotonic) -> None:
         self.rate, self.burst, self.clock = rate, burst, clock
@@ -112,7 +117,8 @@ def _facts(v: object) -> dict | None:
 
 def create_app(db: Database, service_token: str, admin_token: str = "",
                limit: RateLimit | None = None, talker: "living.Talker | None" = None,
-               world: "living.World | None" = None, speaker: "voice.Speaker | None" = None) -> Starlette:
+               world: "living.World | None" = None, speaker: "voice.Speaker | None" = None,
+               matchmaker: Matchmaker | None = None) -> Starlette:
     if len(service_token) < MIN_TOKEN or (admin_token and len(admin_token) < MIN_TOKEN):
         raise ValueError("tokens must be at least 32 characters")
     limiter = limit or RateLimit(rate=200.0, burst=400)
@@ -138,14 +144,11 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
                     return _error(429, "rate_limited")
                 body = None
                 if request.method in ("POST", "PUT"):
-                    raw = await request.body()
-                    if len(raw) > MAX_BODY:
-                        return _error(413, "too_large")
                     try:
-                        body = json.loads(raw or b"null")
-                    except ValueError:
-                        return _error(400, "bad_json")
-                    if not isinstance(body, dict):
+                        body = parse_object(await read_body(request, MAX_BODY))
+                    except TooLarge:
+                        return _error(413, "too_large")
+                    if body is None:
                         return _error(400, "bad_json")
                 # The database calls block: off the event loop.
                 return await run_in_threadpool(handler, request, body)
@@ -507,6 +510,85 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         status = {"accepted": 200, "done": 200, "failed": 200, "already": 200, "unknown_mission": 404}.get(out["result"], 409)
         return JSONResponse(out, status_code=status)
 
+    # --- The game servers' and machines' side of finding a match (app/match.py) ---
+
+    def matched(do):
+        """`do` under the matchmaker's lock; what it refuses becomes the answer."""
+        def endpoint(request: Request, body: dict | None) -> JSONResponse:
+            try:
+                return JSONResponse(do(request, body))
+            except Bad as e:
+                return _error(e.status, e.code)
+        return endpoint
+
+    @guarded("service")
+    @matched
+    def match_server(_: Request, body: dict) -> dict:
+        said = match.read_server(body, matchmaker.config)
+        with matchmaker.lock:
+            return matchmaker.server_says(said)
+
+    @guarded("service")
+    @matched
+    def match_server_gone(request: Request, _: dict) -> dict:
+        with matchmaker.lock:
+            matchmaker.server_gone(request.path_params["server"])
+        return {"gone": True}
+
+    @guarded("service")
+    @matched
+    def match_host(_: Request, body: dict) -> dict:
+        said = match.read_host(body, matchmaker.config)
+        with matchmaker.lock:
+            return matchmaker.host_says(said)
+
+    @guarded("service")
+    @matched
+    def match_redeem(_: Request, body: dict) -> dict:
+        server = body.get("server")
+        if not isinstance(server, str):
+            raise Bad("bad_request")
+        with matchmaker.lock:
+            claims = matchmaker.redeem(server, body.get("ticket"))
+        # Once, whatever restarts in between: the database remembers, not this process.
+        if not db.ask("use_token", hash=digest("ticket", claims["jti"]), expires=repr(float(claims["exp"]))):
+            raise Bad("online.err_ticket", 403)
+        player = db.ask("ticket_player", player=claims["p"], character=claims["c"])
+        if player["result"] != "ok":
+            raise Bad("online.err_banned" if player["result"] == "banned" else "online.err_ticket", 403)
+        with matchmaker.lock:
+            matchmaker.redeemed(server, claims["jti"])
+        return {"player": claims["p"], "character": claims["c"], "name": player["name"], "age": player["age"], "squad": claims["q"],
+                "room": claims["r"], "control": claims["k"]}
+
+    @guarded("admin")
+    @matched
+    def match_numbers(_: Request, __: None) -> dict:
+        with matchmaker.lock:
+            return matchmaker.numbers()
+
+    @guarded("admin")
+    @matched
+    def match_drain(request: Request, body: dict) -> dict:
+        # A version, a machine, a server or a region told to finish what it plays and take nobody new.
+        name, on = body.get("name"), body.get("on")
+        if not isinstance(name, str) or not match.NAME.fullmatch(name) or not isinstance(on, bool):
+            raise Bad("bad_request")
+        with matchmaker.lock:
+            (matchmaker.draining.add if on else matchmaker.draining.discard)(name)
+            names = sorted(matchmaker.draining)
+        db.audit(f"admin:{request.client.host if request.client else '?'}", "match:drain", "on" if on else "off", {"name": name})
+        return {"draining": names}
+
+    @guarded("admin")
+    def erase_player(request: Request, _: dict) -> JSONResponse:
+        # A player who wrote to ask for it (one who can no longer open the account).
+        pid = request.path_params["pid"]
+        if not UUID.match(pid):
+            return _error(404, "not_found")
+        out = db.ask("erase_player", player=pid, actor=f"admin:{request.client.host if request.client else '?'}")
+        return JSONResponse(out, status_code=200 if out["result"] == "erased" else 404)
+
     @guarded("admin")
     def grant_entitlement(request: Request, body: dict) -> JSONResponse:
         pid = request.path_params["pid"]
@@ -541,34 +623,51 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/living/missions/{mid}", living_mission, methods=["POST"]),
         Route("/v1/living/voice/{vid}", living_voice, methods=["GET"]),
     ]
+    if matchmaker is not None:
+        routes += [
+            Route("/v1/match/servers", match_server, methods=["POST"]),
+            Route("/v1/match/servers/{server}/gone", match_server_gone, methods=["POST"]),
+            Route("/v1/match/hosts", match_host, methods=["POST"]),
+            Route("/v1/match/tickets/redeem", match_redeem, methods=["POST"]),
+        ]
+        if admin_token:
+            routes += [Route("/v1/admin/match", match_numbers, methods=["GET"]), Route("/v1/admin/match/drain", match_drain, methods=["POST"])]
     if admin_token:
+        routes.append(Route("/v1/admin/players/{pid}/erase", erase_player, methods=["POST"]))
         routes.append(Route("/v1/admin/players/{pid}/ban", ban, methods=["POST"]))
         routes.append(Route("/v1/admin/players/{pid}/entitlements", grant_entitlement, methods=["POST"]))
     return Starlette(routes=routes)
 
 
-def _from_environment() -> Starlette:
-    url = os.environ.get("WOW_DATABASE_URL", "")
-    if not url:
-        raise RuntimeError("WOW_DATABASE_URL is not set")
+def database(url: str) -> Database:
     try:
         from .db import PsycopgDatabase
 
-        db: Database = PsycopgDatabase(url)
+        return PsycopgDatabase(url)
     except ImportError:
-        db = PsqlDatabase(url)
+        return PsqlDatabase(url)
+
+
+def from_environment(matchmaker: Matchmaker | None = None) -> Starlette:
+    url = os.environ.get("WOW_DATABASE_URL", "")
+    if not url:
+        raise RuntimeError("WOW_DATABASE_URL is not set")
+    return from_database(database(url), matchmaker)
+
+
+def from_database(db: Database, matchmaker: Matchmaker | None = None) -> Starlette:
     talker: living.Talker | None = living.AnthropicTalker.from_environment()
     world = living.load()
     if talker is None and os.environ.get("WOW_LIVING_DEV") == "1":
         # Trying the Living World without a model (never in production: see living.DevTalker).
         talker = living.DevTalker(world)
     return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""),
-                      talker=talker, world=world, speaker=voice.from_environment())
+                      talker=talker, world=world, speaker=voice.from_environment(), matchmaker=matchmaker)
 
 
 def __getattr__(name: str):
     # `uvicorn backend.app.main:app` builds the app from the environment on first use (importing
     # this module for tests needs no environment).
     if name == "app":
-        return _from_environment()
+        return from_environment()
     raise AttributeError(name)

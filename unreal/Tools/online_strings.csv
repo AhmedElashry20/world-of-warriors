@@ -1,0 +1,66 @@
+keys,en,ar
+online.err_age_locked,Your age group was already given; it can only be changed by writing to us,سبق أن حددت فئتك العمرية؛ لا تتغير إلا بمراسلتنا
+online.err_banned,This account is not allowed to play online,هذا الحساب ممنوع من اللعب عبر الإنترنت
+online.err_busy,The service is busy. Try again in a moment,الخدمة مشغولة الآن. حاول بعد قليل
+online.err_code,That code is wrong or its time is up,الرمز غير صحيح أو انتهت مدته
+online.err_device_in_use,This device already has a soldier of its own,لهذا الجهاز جندي خاص به
+online.err_last_key,Nothing else would open your account: add another way in first,لن يبقى ما يفتح حسابك: أضف وسيلة دخول أخرى أولًا
+online.err_link_other,Your account already has another sign-in of this kind,حسابك مرتبط بحساب آخر من هذا النوع
+online.err_link_taken,That sign-in already belongs to another account,هذا الحساب مرتبط بلاعب آخر
+online.err_name_soon,You changed the name lately. It can change again thirty days after,غيّرت الاسم حديثًا. يمكن تغييره بعد ثلاثين يومًا من آخر مرة
+online.err_no_file,The file could not be written,تعذر حفظ الملف
+online.err_no_key,This device could not keep a key for your account,تعذر على هذا الجهاز حفظ مفتاح حسابك
+online.err_no_line,No answer. Check your connection,لا توجد استجابة. تحقق من اتصالك
+online.err_no_soldier,This account has no soldier,لا يوجد جندي في هذا الحساب
+online.err_not_leader,Only the squad's leader can start,قائد الفرقة وحده يبدأ البحث
+online.err_not_linked,No account of ours is tied to that sign-in yet,لا يوجد حساب لدينا مرتبط بهذا الدخول بعد
+online.err_off,Online play is not set up in this copy of the game,اللعب عبر الإنترنت غير مفعّل في هذه النسخة
+online.err_provider_away,That sign-in service does not answer. Try again later,خدمة الدخول هذه لا تستجيب. حاول لاحقًا
+online.err_provider_off,That way of signing in is not open yet,طريقة الدخول هذه غير متاحة بعد
+online.err_room,There is no such room,لا توجد غرفة بهذا الرمز
+online.err_search_gone,The search ended. Start it again,انتهى البحث. ابدأه من جديد
+online.err_service,The server could not check your ticket. Search again,تعذر على الخادم التحقق من تذكرتك. ابحث من جديد
+online.err_sign_in,The sign-in was not accepted,لم يُقبل تسجيل الدخول
+online.err_sign_in_old,That sign-in took too long. Try again,استغرق تسجيل الدخول وقتًا طويلًا. حاول من جديد
+online.err_signed_out,You are signed out. Try again,خرجت من حسابك. حاول من جديد
+online.err_slow_down,Too many tries. Wait a little,محاولات كثيرة. انتظر قليلًا
+online.err_squad,There is no such squad,لا توجد فرقة بهذا الرمز
+online.err_squad_full,That squad is full,الفرقة مكتملة
+online.err_ticket,Your place was not kept. Search again,لم يعد مكانك محجوزًا. ابحث من جديد
+online.err_version,Update the game to play online,حدّث اللعبة لتلعب عبر الإنترنت
+kick.server_closing,This match has ended here,انتهت المباراة على هذا الخادم
+account.title,Your account,حسابك
+account.level,Level {n},المستوى {n}
+account.guest,"Your progress is kept with this device. Take it to another one with a code, so it is never lost with this one.",تقدمك محفوظ مع هذا الجهاز. انقله إلى جهاز آخر برمز حتى لا يضيع إذا ضاع الجهاز.
+account.tied,Tied to: {who},مرتبط بـ: {who}
+account.link.epic,Epic Games,إيبك جيمز
+account.link.apple,Apple,آبل
+account.link.google,Google,جوجل
+account.link.psn,PlayStation Network,شبكة بلايستيشن
+account.link.xbox,Xbox,إكس بوكس
+account.tie,Tie to {who},اربط بـ {who}
+account.untie,Remove {who},أزل {who}
+account.name,Your soldier's name,اسم الجندي
+account.name.save,Save the name,احفظ الاسم
+account.name.saved,The name is saved,حُفظ الاسم
+account.code.make,Play on another device,العب على جهاز آخر
+account.code.told,"Type this there. It works once, for {time}",اكتب هذا الرمز على الجهاز الآخر. يعمل مرة واحدة خلال {time}
+account.code.have,A code from another device,رمز من جهاز آخر
+account.code.use,Bring my account here,انقل حسابي إلى هنا
+account.code.done,Your account is here now,أصبح حسابك هنا الآن
+account.code.replace,This device already has a soldier. It will be erased if nothing else opens it. Go on?,لهذا الجهاز جندي سيُمحى إن لم يكن له مدخل آخر. هل تتابع؟
+account.age,"To talk with other players, tell us your age group. We keep only the group",للحديث مع اللاعبين الآخرين حدد فئتك العمرية. لا نحفظ غير الفئة
+account.age.child,Under 13,أقل من 13
+account.age.teen,13 to 17,من 13 إلى 17
+account.age.adult,18 or over,18 فأكثر
+account.copy,Save a copy of my data,احفظ نسخة من بياناتي
+account.copy.done,Saved: {file},حُفظت: {file}
+account.delete,Delete my account,احذف حسابي
+account.delete.sure,"Your soldier, its progress and its money are erased now and cannot be brought back.",سيُمحى جنديك وتقدمه وماله الآن ولا يمكن استرجاعها.
+account.delete.done,Your account and its data are erased,مُحي حسابك وبياناته
+account.yes,Yes,نعم
+account.no,No,لا
+account.close,Close,إغلاق
+account.wait,One moment...,لحظة...
+account.files,Open the folder of logs and crashes,افتح مجلد السجلات والأعطال
+account.files.told,"Did something go wrong? The game keeps a small file about each time it is opened, with nothing about you in it. Read it, and send it to us if you like.",هل حدث عطل؟ تحفظ اللعبة ملفًا صغيرًا عن كل مرة تُفتح فيها، وليس فيه شيء عنك. اقرأه، وأرسله إلينا إن شئت.

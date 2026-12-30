@@ -1,0 +1,31 @@
+{
+  "comment": "What can be asked for when looking for a match. A city's `map` and a mode's `game` are the Unreal client's (Content/Maps, GameModeClassAliases in DefaultEngine.ini); `size` is the most players, bots fill the empty places. WOW_MATCH_CONFIG names another file of this form (the real regions' addresses).",
+  "regions": {
+    "local": {"host": "127.0.0.1", "port": 7700}
+  },
+  "cities": {
+    "riyadh": "Riyadh",
+    "riyadh_olaya": "RiyadhOlaya",
+    "jeddah": "Jeddah",
+    "jeddah_hamra": "JeddahHamra",
+    "dubai": "Dubai",
+    "deira": "Deira",
+    "abudhabi": "Abudhabi",
+    "cairo": "Cairo",
+    "cairo_downtown": "CairoDowntown",
+    "amman": "Amman",
+    "beirut": "Beirut",
+    "damascus": "Damascus",
+    "baghdad": "Baghdad",
+    "khartoum": "Khartoum",
+    "tripoli": "Tripoli",
+    "algiers": "Algiers"
+  },
+  "modes": {
+    "tdm": {"game": "tdm", "size": 16},
+    "dom": {"game": "dom", "size": 16},
+    "hp": {"game": "hp", "size": 16},
+    "op": {"game": "op", "size": 48},
+    "life": {"game": "life", "size": 32}
+  }
+}

@@ -7527,6 +7527,266 @@ msgctxt "WowStrings,radio.way_7"
 msgid "north-west"
 msgstr "الشمال الغربي"
 
+msgctxt "WowStrings,online.err_age_locked"
+msgid "Your age group was already given; it can only be changed by writing to us"
+msgstr "سبق أن حددت فئتك العمرية؛ لا تتغير إلا بمراسلتنا"
+
+msgctxt "WowStrings,online.err_banned"
+msgid "This account is not allowed to play online"
+msgstr "هذا الحساب ممنوع من اللعب عبر الإنترنت"
+
+msgctxt "WowStrings,online.err_busy"
+msgid "The service is busy. Try again in a moment"
+msgstr "الخدمة مشغولة الآن. حاول بعد قليل"
+
+msgctxt "WowStrings,online.err_code"
+msgid "That code is wrong or its time is up"
+msgstr "الرمز غير صحيح أو انتهت مدته"
+
+msgctxt "WowStrings,online.err_device_in_use"
+msgid "This device already has a soldier of its own"
+msgstr "لهذا الجهاز جندي خاص به"
+
+msgctxt "WowStrings,online.err_last_key"
+msgid "Nothing else would open your account: add another way in first"
+msgstr "لن يبقى ما يفتح حسابك: أضف وسيلة دخول أخرى أولًا"
+
+msgctxt "WowStrings,online.err_link_other"
+msgid "Your account already has another sign-in of this kind"
+msgstr "حسابك مرتبط بحساب آخر من هذا النوع"
+
+msgctxt "WowStrings,online.err_link_taken"
+msgid "That sign-in already belongs to another account"
+msgstr "هذا الحساب مرتبط بلاعب آخر"
+
+msgctxt "WowStrings,online.err_name_soon"
+msgid "You changed the name lately. It can change again thirty days after"
+msgstr "غيّرت الاسم حديثًا. يمكن تغييره بعد ثلاثين يومًا من آخر مرة"
+
+msgctxt "WowStrings,online.err_no_file"
+msgid "The file could not be written"
+msgstr "تعذر حفظ الملف"
+
+msgctxt "WowStrings,online.err_no_key"
+msgid "This device could not keep a key for your account"
+msgstr "تعذر على هذا الجهاز حفظ مفتاح حسابك"
+
+msgctxt "WowStrings,online.err_no_line"
+msgid "No answer. Check your connection"
+msgstr "لا توجد استجابة. تحقق من اتصالك"
+
+msgctxt "WowStrings,online.err_no_soldier"
+msgid "This account has no soldier"
+msgstr "لا يوجد جندي في هذا الحساب"
+
+msgctxt "WowStrings,online.err_not_leader"
+msgid "Only the squad's leader can start"
+msgstr "قائد الفرقة وحده يبدأ البحث"
+
+msgctxt "WowStrings,online.err_not_linked"
+msgid "No account of ours is tied to that sign-in yet"
+msgstr "لا يوجد حساب لدينا مرتبط بهذا الدخول بعد"
+
+msgctxt "WowStrings,online.err_off"
+msgid "Online play is not set up in this copy of the game"
+msgstr "اللعب عبر الإنترنت غير مفعّل في هذه النسخة"
+
+msgctxt "WowStrings,online.err_provider_away"
+msgid "That sign-in service does not answer. Try again later"
+msgstr "خدمة الدخول هذه لا تستجيب. حاول لاحقًا"
+
+msgctxt "WowStrings,online.err_provider_off"
+msgid "That way of signing in is not open yet"
+msgstr "طريقة الدخول هذه غير متاحة بعد"
+
+msgctxt "WowStrings,online.err_room"
+msgid "There is no such room"
+msgstr "لا توجد غرفة بهذا الرمز"
+
+msgctxt "WowStrings,online.err_search_gone"
+msgid "The search ended. Start it again"
+msgstr "انتهى البحث. ابدأه من جديد"
+
+msgctxt "WowStrings,online.err_service"
+msgid "The server could not check your ticket. Search again"
+msgstr "تعذر على الخادم التحقق من تذكرتك. ابحث من جديد"
+
+msgctxt "WowStrings,online.err_sign_in"
+msgid "The sign-in was not accepted"
+msgstr "لم يُقبل تسجيل الدخول"
+
+msgctxt "WowStrings,online.err_sign_in_old"
+msgid "That sign-in took too long. Try again"
+msgstr "استغرق تسجيل الدخول وقتًا طويلًا. حاول من جديد"
+
+msgctxt "WowStrings,online.err_signed_out"
+msgid "You are signed out. Try again"
+msgstr "خرجت من حسابك. حاول من جديد"
+
+msgctxt "WowStrings,online.err_slow_down"
+msgid "Too many tries. Wait a little"
+msgstr "محاولات كثيرة. انتظر قليلًا"
+
+msgctxt "WowStrings,online.err_squad"
+msgid "There is no such squad"
+msgstr "لا توجد فرقة بهذا الرمز"
+
+msgctxt "WowStrings,online.err_squad_full"
+msgid "That squad is full"
+msgstr "الفرقة مكتملة"
+
+msgctxt "WowStrings,online.err_ticket"
+msgid "Your place was not kept. Search again"
+msgstr "لم يعد مكانك محجوزًا. ابحث من جديد"
+
+msgctxt "WowStrings,online.err_version"
+msgid "Update the game to play online"
+msgstr "حدّث اللعبة لتلعب عبر الإنترنت"
+
+msgctxt "WowStrings,kick.server_closing"
+msgid "This match has ended here"
+msgstr "انتهت المباراة على هذا الخادم"
+
+msgctxt "WowStrings,account.title"
+msgid "Your account"
+msgstr "حسابك"
+
+msgctxt "WowStrings,account.level"
+msgid "Level {n}"
+msgstr "المستوى {n}"
+
+msgctxt "WowStrings,account.guest"
+msgid "Your progress is kept with this device. Take it to another one with a code, so it is never lost with this one."
+msgstr "تقدمك محفوظ مع هذا الجهاز. انقله إلى جهاز آخر برمز حتى لا يضيع إذا ضاع الجهاز."
+
+msgctxt "WowStrings,account.tied"
+msgid "Tied to: {who}"
+msgstr "مرتبط بـ: {who}"
+
+msgctxt "WowStrings,account.link.epic"
+msgid "Epic Games"
+msgstr "إيبك جيمز"
+
+msgctxt "WowStrings,account.link.apple"
+msgid "Apple"
+msgstr "آبل"
+
+msgctxt "WowStrings,account.link.google"
+msgid "Google"
+msgstr "جوجل"
+
+msgctxt "WowStrings,account.link.psn"
+msgid "PlayStation Network"
+msgstr "شبكة بلايستيشن"
+
+msgctxt "WowStrings,account.link.xbox"
+msgid "Xbox"
+msgstr "إكس بوكس"
+
+msgctxt "WowStrings,account.tie"
+msgid "Tie to {who}"
+msgstr "اربط بـ {who}"
+
+msgctxt "WowStrings,account.untie"
+msgid "Remove {who}"
+msgstr "أزل {who}"
+
+msgctxt "WowStrings,account.name"
+msgid "Your soldier's name"
+msgstr "اسم الجندي"
+
+msgctxt "WowStrings,account.name.save"
+msgid "Save the name"
+msgstr "احفظ الاسم"
+
+msgctxt "WowStrings,account.name.saved"
+msgid "The name is saved"
+msgstr "حُفظ الاسم"
+
+msgctxt "WowStrings,account.code.make"
+msgid "Play on another device"
+msgstr "العب على جهاز آخر"
+
+msgctxt "WowStrings,account.code.told"
+msgid "Type this there. It works once, for {time}"
+msgstr "اكتب هذا الرمز على الجهاز الآخر. يعمل مرة واحدة خلال {time}"
+
+msgctxt "WowStrings,account.code.have"
+msgid "A code from another device"
+msgstr "رمز من جهاز آخر"
+
+msgctxt "WowStrings,account.code.use"
+msgid "Bring my account here"
+msgstr "انقل حسابي إلى هنا"
+
+msgctxt "WowStrings,account.code.done"
+msgid "Your account is here now"
+msgstr "أصبح حسابك هنا الآن"
+
+msgctxt "WowStrings,account.code.replace"
+msgid "This device already has a soldier. It will be erased if nothing else opens it. Go on?"
+msgstr "لهذا الجهاز جندي سيُمحى إن لم يكن له مدخل آخر. هل تتابع؟"
+
+msgctxt "WowStrings,account.age"
+msgid "To talk with other players, tell us your age group. We keep only the group"
+msgstr "للحديث مع اللاعبين الآخرين حدد فئتك العمرية. لا نحفظ غير الفئة"
+
+msgctxt "WowStrings,account.age.child"
+msgid "Under 13"
+msgstr "أقل من 13"
+
+msgctxt "WowStrings,account.age.teen"
+msgid "13 to 17"
+msgstr "من 13 إلى 17"
+
+msgctxt "WowStrings,account.age.adult"
+msgid "18 or over"
+msgstr "18 فأكثر"
+
+msgctxt "WowStrings,account.copy"
+msgid "Save a copy of my data"
+msgstr "احفظ نسخة من بياناتي"
+
+msgctxt "WowStrings,account.copy.done"
+msgid "Saved: {file}"
+msgstr "حُفظت: {file}"
+
+msgctxt "WowStrings,account.delete"
+msgid "Delete my account"
+msgstr "احذف حسابي"
+
+msgctxt "WowStrings,account.delete.sure"
+msgid "Your soldier, its progress and its money are erased now and cannot be brought back."
+msgstr "سيُمحى جنديك وتقدمه وماله الآن ولا يمكن استرجاعها."
+
+msgctxt "WowStrings,account.delete.done"
+msgid "Your account and its data are erased"
+msgstr "مُحي حسابك وبياناته"
+
+msgctxt "WowStrings,account.yes"
+msgid "Yes"
+msgstr "نعم"
+
+msgctxt "WowStrings,account.no"
+msgid "No"
+msgstr "لا"
+
+msgctxt "WowStrings,account.close"
+msgid "Close"
+msgstr "إغلاق"
+
+msgctxt "WowStrings,account.wait"
+msgid "One moment..."
+msgstr "لحظة..."
+
+msgctxt "WowStrings,account.files"
+msgid "Open the folder of logs and crashes"
+msgstr "افتح مجلد السجلات والأعطال"
+
+msgctxt "WowStrings,account.files.told"
+msgid "Did something go wrong? The game keeps a small file about each time it is opened, with nothing about you in it. Read it, and send it to us if you like."
+msgstr "هل حدث عطل؟ تحفظ اللعبة ملفًا صغيرًا عن كل مرة تُفتح فيها، وليس فيه شيء عنك. اقرأه، وأرسله إلينا إن شئت."
+
 msgctxt "WowStrings,range.loading_map"
 msgid "Loading {map}…"
 msgstr "جاري التحميل: {map}…"
@@ -7558,6 +7818,294 @@ msgstr "اسحب لورا دلوقتي عشان تنزل بهدوء"
 msgctxt "WowStrings,op.zone_held"
 msgid "The circle starts when everybody is on the ground"
 msgstr "الدايرة هتبدأ لما الكل ينزل على الأرض"
+
+msgctxt "WowStrings,ui.home.together"
+msgid "Play with others"
+msgstr "اللعب مع الآخرين"
+
+msgctxt "WowStrings,together.mode"
+msgid "Mode"
+msgstr "نوع اللعب"
+
+msgctxt "WowStrings,together.city"
+msgid "City"
+msgstr "المدينة"
+
+msgctxt "WowStrings,together.any_city"
+msgid "Any city"
+msgstr "أي مدينة"
+
+msgctxt "WowStrings,together.private"
+msgid "Private room, by code only"
+msgstr "غرفة خاصة، بالرمز فقط"
+
+msgctxt "WowStrings,together.quick"
+msgid "Quick match"
+msgstr "مباراة سريعة"
+
+msgctxt "WowStrings,together.open"
+msgid "Open a room"
+msgstr "افتح غرفة"
+
+msgctxt "WowStrings,together.rooms"
+msgid "Open rooms"
+msgstr "الغرف المفتوحة"
+
+msgctxt "WowStrings,together.no_rooms"
+msgid "No room is open on your network. Open one, or press Quick match and one opens for you."
+msgstr "لا توجد غرفة مفتوحة على شبكتك. افتح غرفة، أو اضغط «مباراة سريعة» لتُفتح لك واحدة."
+
+msgctxt "WowStrings,together.room_of"
+msgid "{who}'s room"
+msgstr "غرفة {who}"
+
+msgctxt "WowStrings,together.count"
+msgid "{n} of {of}"
+msgstr "{n} من {of}"
+
+msgctxt "WowStrings,together.ping"
+msgid "{n} ms"
+msgstr "{n} م.ث"
+
+msgctxt "WowStrings,together.other_version"
+msgid "Another version"
+msgstr "إصدار مختلف"
+
+msgctxt "WowStrings,together.needs_code"
+msgid "This room is private. Type its code."
+msgstr "هذه الغرفة خاصة. اكتب رمزها."
+
+msgctxt "WowStrings,together.code"
+msgid "Have a code?"
+msgstr "لديك رمز؟"
+
+msgctxt "WowStrings,together.code_hint"
+msgid "Squad or room code"
+msgstr "رمز الفرقة أو الغرفة"
+
+msgctxt "WowStrings,together.enter"
+msgid "Enter"
+msgstr "ادخل"
+
+msgctxt "WowStrings,together.squad"
+msgid "Your squad"
+msgstr "فرقتك"
+
+msgctxt "WowStrings,together.make"
+msgid "Make a squad"
+msgstr "كوّن فرقة"
+
+msgctxt "WowStrings,together.make_hint"
+msgid "You get a code to read out to your friends. You go into every match together, on one side."
+msgstr "ستحصل على رمز تقوله لأصدقائك، فتدخلون كل مباراة معًا وفي فريق واحد."
+
+msgctxt "WowStrings,together.tell_code"
+msgid "Tell your friends this code"
+msgstr "قل هذا الرمز لأصدقائك"
+
+msgctxt "WowStrings,together.leader"
+msgid "Leader"
+msgstr "القائد"
+
+msgctxt "WowStrings,together.you"
+msgid "You"
+msgstr "أنت"
+
+msgctxt "WowStrings,together.kick"
+msgid "Remove"
+msgstr "إخراج"
+
+msgctxt "WowStrings,together.leave_squad"
+msgid "Leave the squad"
+msgstr "اترك الفرقة"
+
+msgctxt "WowStrings,together.friends"
+msgid "Friends on your network"
+msgstr "أصدقاء على شبكتك"
+
+msgctxt "WowStrings,together.no_friends"
+msgid "Whoever opens the game on the same Wi-Fi shows up here."
+msgstr "من يفتح اللعبة على شبكة الواي فاي نفسها يظهر هنا."
+
+msgctxt "WowStrings,together.invite"
+msgid "Invite"
+msgstr "ادعُ"
+
+msgctxt "WowStrings,together.invited"
+msgid "Invited"
+msgstr "دُعي"
+
+msgctxt "WowStrings,together.busy"
+msgid "Busy"
+msgstr "مشغول"
+
+msgctxt "WowStrings,together.away"
+msgid "Not here now"
+msgstr "غير موجود الآن"
+
+msgctxt "WowStrings,together.idle"
+msgid "Choose how you want to play"
+msgstr "اختر كيف تريد أن تلعب"
+
+msgctxt "WowStrings,together.looking"
+msgid "Looking for a match… {n}"
+msgstr "نبحث عن مباراة… {n}"
+
+msgctxt "WowStrings,together.no_server"
+msgid "No server is free yet. Still looking… {n}"
+msgstr "لا يوجد خادم متاح بعد. ما زلنا نبحث… {n}"
+
+msgctxt "WowStrings,together.starting"
+msgid "Opening your room…"
+msgstr "نفتح غرفتك…"
+
+msgctxt "WowStrings,together.going"
+msgid "Joining the match…"
+msgstr "ندخل المباراة…"
+
+msgctxt "WowStrings,together.asking"
+msgid "Checking the code…"
+msgstr "نتحقق من الرمز…"
+
+msgctxt "WowStrings,together.returning"
+msgid "The connection dropped. Taking you back… {n}"
+msgstr "انقطع الاتصال. نعيدك إلى المباراة… {n}"
+
+msgctxt "WowStrings,together.kept"
+msgid "Your place in the match is still kept"
+msgstr "مكانك في المباراة ما زال محفوظًا"
+
+msgctxt "WowStrings,together.return"
+msgid "Go back in"
+msgstr "عد إلى المباراة"
+
+msgctxt "WowStrings,together.give_up"
+msgid "Give up"
+msgstr "اترك المحاولة"
+
+msgctxt "WowStrings,together.cancel"
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgctxt "WowStrings,together.call"
+msgid "An invitation"
+msgstr "دعوة"
+
+msgctxt "WowStrings,together.call_body"
+msgid "{who} asks you to join the squad"
+msgstr "{who} يدعوك إلى فرقته"
+
+msgctxt "WowStrings,together.accept"
+msgid "Join"
+msgstr "انضم"
+
+msgctxt "WowStrings,together.decline"
+msgid "Not now"
+msgstr "ليس الآن"
+
+msgctxt "WowStrings,together.players"
+msgid "Players"
+msgstr "اللاعبون"
+
+msgctxt "WowStrings,together.players_hint"
+msgid "Press a player to mute or unmute their voice"
+msgstr "اضغط على لاعب لكتم صوته أو إعادته"
+
+msgctxt "WowStrings,together.my_side"
+msgid "Your side"
+msgstr "فريقك"
+
+msgctxt "WowStrings,together.their_side"
+msgid "The enemy"
+msgstr "العدو"
+
+msgctxt "WowStrings,together.score"
+msgid "{k} / {d}"
+msgstr "{k} / {d}"
+
+msgctxt "WowStrings,together.bot"
+msgid "Computer"
+msgstr "الحاسوب"
+
+msgctxt "WowStrings,together.muted"
+msgid "Muted"
+msgstr "مكتوم"
+
+msgctxt "WowStrings,together.reported"
+msgid "Reported"
+msgstr "تم الإبلاغ"
+
+msgctxt "WowStrings,together.report_ask"
+msgid "Muted: you no longer hear this player. Report them too?"
+msgstr "كُتم صوته ولن تسمعه. هل تريد الإبلاغ عنه أيضًا؟"
+
+msgctxt "WowStrings,together.report"
+msgid "Report"
+msgstr "أبلغ"
+
+msgctxt "WowStrings,together.only_mute"
+msgid "Muting is enough"
+msgstr "يكفي الكتم"
+
+msgctxt "WowStrings,together.leave_host"
+msgid "You opened this room: when you leave, the match ends for everybody."
+msgstr "أنت من فتح هذه الغرفة: إذا خرجت انتهت المباراة للجميع."
+
+msgctxt "WowStrings,together.leave_guest"
+msgid "Your place is kept for two minutes if you change your mind."
+msgstr "سيبقى مكانك محفوظًا دقيقتين إن غيّرت رأيك."
+
+msgctxt "WowStrings,online.soldier"
+msgid "Soldier {0}"
+msgstr "جندي {0}"
+
+msgctxt "WowStrings,online.host_left"
+msgid "Whoever opened the room has left, so the match ended"
+msgstr "غادر من فتح الغرفة فانتهت المباراة"
+
+msgctxt "WowStrings,online.err_address"
+msgid "That is not an address"
+msgstr "هذا ليس عنوانًا صحيحًا"
+
+msgctxt "WowStrings,online.err_code_typed"
+msgid "A code is six letters or numbers"
+msgstr "الرمز ستة أحرف أو أرقام"
+
+msgctxt "WowStrings,online.err_code_unknown"
+msgid "Nobody has that code now"
+msgstr "لا أحد يستخدم هذا الرمز الآن"
+
+msgctxt "WowStrings,online.err_controls"
+msgid "That room is for players with other controls"
+msgstr "هذه الغرفة للاعبين يستخدمون أداة تحكم أخرى"
+
+msgctxt "WowStrings,online.err_full"
+msgid "The room is full"
+msgstr "الغرفة مكتملة"
+
+msgctxt "WowStrings,online.err_lost"
+msgid "The connection was lost"
+msgstr "انقطع الاتصال"
+
+msgctxt "WowStrings,online.err_no_answer"
+msgid "That room does not answer"
+msgstr "هذه الغرفة لا تستجيب"
+
+msgctxt "WowStrings,online.err_seat_gone"
+msgid "We could not get you back in time"
+msgstr "لم نتمكن من إعادتك في الوقت المناسب"
+
+msgctxt "WowStrings,online.err_silent"
+msgid "The other side stopped answering"
+msgstr "توقف الطرف الآخر عن الاستجابة"
+
+msgctxt "WowStrings,online.err_squad_kicked"
+msgid "The leader took you out of the squad"
+msgstr "أخرجك القائد من الفرقة"
+
+msgctxt "WowStrings,online.err_travel"
+msgid "The match could not be opened"
+msgstr "تعذر فتح المباراة"
 
 msgctxt "WowStrings,ui.motto"
 msgid "A city worth standing for"
