@@ -295,6 +295,8 @@ private:
 	double ShownDust = -1.0;  // (-1: none shown yet)
 	double ShownRain = -1.0;
 	double ShownWet = -1.0;
+	// The sand a storm has left on what stands in the street (0 to 1): the rain washes it off. Each machine's own, only seen.
+	double Laid = -1.0;
 	double ShownFog = -1.0;
 
 	UPROPERTY(Transient)

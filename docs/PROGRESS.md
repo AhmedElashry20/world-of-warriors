@@ -14519,3 +14519,39 @@ Pictures: `docs/screens/2026-12-30_unreal/`.
 
 Pictures: `docs/screens/2026-12-30_graphics/`.
 
+## 2026-12-30 (evening) — Unreal: real signs, the weather on things, lamps in dark lanes, and levels of quality
+
+**Completed**
+- **Signs and bills**: photographs in place of drawings, eight sign writers' hands, letters that stand out, boards lit from
+  within at night, real planks and iron under the paint, rust and dust with age.
+- **The weather on things**: in rain clothes go dark and heavy, signs run with water, puddles stand; in a storm sand settles on
+  everything and clothes and washing fly; the rain washes it off again.
+- **Clothes on their hangers** are hollow, with sleeves, collars and folds.
+- **The fallen wall** is of bricks of a brick's size under torn plaster; **climbers** grow from boughs and shoots.
+- **Plaster** on the small houses and the grey walls: coats, patches, runs.
+- **Lamps on the walls** of lanes the map left dark (133 to 281 in a city), and a night that no longer burns out under them.
+- **Five levels of quality**, a "hold the frame rate" switch, and a first fitting to the machine (docs/DECISIONS.md).
+
+**Checked**
+- Editor build succeeded; rules tests: 440 tests, 931,972 checks, none failed; the menu test in Arabic passed, and its fitting
+  chose High at 65 % on this Mac.
+- Seen in pictures: Beirut in clear weather, rain and storm; Cairo by day and night; Riyadh at night.
+- Frames at 1600x900, Ultra (the fourth of the five levels), 100 %, in the editor's build on an M3 Max with the card free:
+
+| Where | Weather | Frames a second | Graphics card |
+|---|---|---|---|
+| Beirut, three places in a market street | rain | 57 to 62 | 15.6 to 17.0 ms |
+| the same | storm | 50 to 60 | 16.0 to 19.5 ms |
+| the same | clear | 50 to 60 | 16.1 to 19.4 ms |
+| Cairo, two places | clear | 62 to 63 | 15.6 to 16.0 ms |
+| Cairo, two places | night | 50 to 53 | 18.6 to 19.2 ms |
+| Riyadh, a street | night | 50 | 19.8 ms |
+
+**Not done, or not tried**
+- These frames are under 60 in places; High is faster (this morning 58 to 72 at 1080p and 75 %), and the fitting chooses it. The
+  program as packed was not measured again.
+- In a storm cloth passes through the rail behind it. The awnings' balls and the mosques' plain window frames still look plain.
+- The Mac's program is still the one of noon: it has none of this until it is packed again.
+- The new pictures were looked at by us, not yet by the owner.
+
+Pictures: `docs/screens/2026-12-30_graphics/`.

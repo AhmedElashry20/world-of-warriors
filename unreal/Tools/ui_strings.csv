@@ -95,7 +95,10 @@ ui.set.reset_keys,Default keys and controls,إعادة المفاتيح الأص
 ui.set.reset_body,What you changed here is lost.,سيضيع ما غيّرته هنا.
 ui.set.reset_yes,Restore,إعادة
 ui.set.preset,Quality,الجودة
-ui.set.preset.hint,"Sets everything below at once. Lower it if the game does not run smoothly.",يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة.
+ui.set.preset.hint,"Sets everything below at once. Lower it if the game does not run smoothly. Cinematic is for pictures, and for the strongest machines.",يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة. السينمائية للتصوير ولأقوى الأجهزة.
+ui.set.cinematic,Cinematic,سينمائية
+ui.set.fit,Choose what suits this machine,اختر الأنسب لجهازي
+ui.set.fitting,Measuring your machine…,يقيس جهازك…
 ui.set.screen,The screen,الشاشة
 ui.set.window,Window,النافذة
 ui.set.window.hint,"Borderless changes to other programs fastest; full screen is the smoothest.",النافذة بلا إطار أسرع في التنقل بين البرامج، وملء الشاشة أكثر سلاسة.
@@ -106,6 +109,8 @@ ui.set.resolution,Resolution,الدقة
 ui.set.resolution.hint,How many points the picture is made of. More is sharper and heavier.,عدد نقاط الصورة. كلما زاد كانت أوضح وأثقل.
 ui.set.render_scale.hint,"The world is drawn at this share of the resolution and sharpened up to it. The menus stay sharp.",يُرسم العالم بهذه النسبة من الدقة ثم تُكبّر الصورة بعناية. القوائم تبقى واضحة.
 ui.set.fps.hint,"The most frames in a second. A limit keeps the machine cool and quiet.",أقصى عدد من الإطارات في الثانية. الحد يبقي الجهاز باردًا وهادئًا.
+ui.set.steady,Hold the frame rate,ثبات السرعة
+ui.set.steady.hint,"When a fight gets heavy, the world is drawn a little smaller for that moment instead of slowing down.",عندما تشتد المعركة يُرسم العالم أصغر قليلًا في تلك اللحظة بدل أن تبطئ اللعبة.
 ui.set.vsync,Vertical sync,المزامنة العمودية
 ui.set.vsync.hint,"Stops the picture from tearing. Adds a small delay to your hand.",يمنع تقطع الصورة أفقيًا، ويضيف تأخيرًا بسيطًا إلى حركة يدك.
 ui.set.hdr,High dynamic range (HDR),المدى الديناميكي العالي (HDR)
@@ -115,6 +120,12 @@ ui.set.brightness.hint,Set it so that the first star can only just be seen.,اض
 settings.fov.hint,"How wide you see. Wider shows more at the sides, and makes far things smaller.",اتساع ما تراه. الأوسع يكشف الجانبين أكثر ويصغّر البعيد.
 ui.set.blur,Motion blur,ضبابية الحركة
 ui.set.blur.hint,"Off, moving things stay sharp and easier to follow.",عند إيقافها تبقى الأشياء المتحركة واضحة وأسهل في التتبع.
+ui.set.sharpness,Sharpness,حدة الصورة
+ui.set.sharpness.hint,How crisp edges and surfaces are drawn. Too much of it looks harsh.,مدى وضوح الحواف والأسطح. الزيادة تجعل الصورة قاسية.
+ui.set.sunbeams,Sunbeams,أشعة الشمس
+ui.set.sunbeams.hint,Light standing in the dust between houses and under roofs.,الضوء الظاهر في الغبار بين البيوت وتحت الأسقف.
+ui.set.grain,Film grain,حبيبات الفيلم
+ui.set.grain.hint,"A fine grain over the picture, as in the cinema.",حبيبات دقيقة على الصورة كما في السينما.
 ui.set.detail,Detail,التفاصيل
 settings.shadows.hint,How sharp shadows are and how far they reach. Among the heaviest.,دقة الظلال ومدى وصولها. من أثقل الإعدادات.
 ui.set.light,Bounced light,الإضاءة المنعكسة

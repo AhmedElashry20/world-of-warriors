@@ -369,6 +369,15 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	float Second = smoothstep(0.35, 0.65, Wide.y) * SecondLook;
 	float3 Scan = lerp(Albedo.SampleGrad(WOW_WRAP, Uv, Ux, Uy).rgb, Albedo.SampleGrad(WOW_WRAP, UvB, UxB, UyB).rgb, Second);
 	float3 Mean = Albedo.SampleLevel(WOW_WRAP, Uv, 9).rgb;
+	// (The scans' own soft clouds, a hand to half a metre across, are the light and the damp of one wall far away: over a whole
+	// house they read as camouflage. Taken out here; what a wall has of that comes from its own rain and age below.)
+	if (SecondLook > 0.05)
+	{
+		float Soft = max(0.032, max(length(Ux), length(Uy)));
+		float2 SoftX = float2(Soft, 0.0), SoftY = float2(0.0, Soft);
+		float3 Cloud = lerp(Albedo.SampleGrad(WOW_WRAP, Uv, SoftX, SoftY).rgb, Albedo.SampleGrad(WOW_WRAP, UvB, SoftX, SoftY).rgb, Second);
+		Scan *= lerp(1.0, clamp(Mean / max(Cloud, 0.02), 0.6, 1.7), 0.85);
+	}
 	float Grain = clamp(WowLuma(Scan) / max(WowLuma(Mean), 0.02), 0.45, 1.6);
 	float2 Slope = lerp(WowRelief(Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy)), WowUnturn(WowRelief(Normal.SampleGrad(WOW_WRAP, UvB, UxB, UyB))), Second) * Relief;
 	// A picture of cut stone or of brick has courses of its own (it asks for no second look): a house's are drawn
@@ -513,6 +522,18 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	{
 		float3 Lime = float3(0.80, 0.78, 0.73) * (1.0 + 0.5 * (Grain - 1.0)) * lerp(1.0, Coat, 0.5);
 		C = lerp(Scan * Tint * Coat, Lime, Whitewash);
+		// Whole walls the map left the grey of their render: most were painted once, in the district's own colours,
+		// and the paint has gone thin where the rain runs.
+		float3 Own3 = Coat * Tint;
+		float Most = max(Own3.r, max(Own3.g, Own3.b)), Grey = 1.0 - smoothstep(0.10, 0.22, (Most - min(Own3.r, min(Own3.g, Own3.b))) / max(Most, 0.02));
+		if (bWall && !H.bMonument && !bIndoors && H.Long > 1.2 && Grey > 0.0 && H.More.z < 0.72)
+		{
+			int K = 0;
+			[unroll] for (int J = 0; J < 5; ++J) { K += H.Any.x > Town.Paint[J].w ? 1 : 0; }
+			float3 Paint = Town.Paint[min(K, 5)].rgb * (0.88 + 0.20 * H.Any.y) * (1.0 + 0.6 * (Grain - 1.0));
+			float Thin = smoothstep(0.62, 0.86, Wide.x * 0.55 + Mid.x * 0.35 + 0.14 * Mid.w) * (0.4 + 0.6 * H.Any.w);
+			C = lerp(C, Paint, Grey * (0.92 - 0.55 * Thin));
+		}
 	}
 
 	// ---- Rooms: oil paint as high as a chair's back, a line drawn over it, in some a stencilled row.

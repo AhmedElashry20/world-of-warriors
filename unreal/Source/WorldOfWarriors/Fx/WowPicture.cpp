@@ -70,7 +70,7 @@ namespace
 void UWowFxSubsystem::StepPicture()
 {
 	const UWowUserSettings& Mine = UWowUserSettings::Get();
-	const uint32 Want = HashCombine(HashCombine(UWowPictureSettings::Edition, GetTypeHash(Mine.Sharpness)), GetTypeHash(Mine.bFilmGrain));
+	const uint32 Want = HashCombine(HashCombine(UWowPictureSettings::Edition, GetTypeHash(Mine.Sharpness)), GetTypeHash(Mine.bFilmGrain) + 2u * GetTypeHash(Mine.bSunbeams));
 	if (Want == PictureShown)
 	{
 		return;
@@ -113,7 +113,7 @@ void UWowFxSubsystem::StepPicture()
 		if (UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
 		{
 			OwnBeams = bFirst ? C->VolumetricScatteringIntensity : OwnBeams;
-			C->SetVolumetricScatteringIntensity(OwnBeams * Q.Beams);
+			C->SetVolumetricScatteringIntensity(Mine.bSunbeams ? OwnBeams * Q.Beams : 0.f);
 			C->bCastCloudShadows = Q.CloudShadows > 0.f;
 			C->CloudShadowOnSurfaceStrength = Q.CloudShadows;
 			C->CloudShadowOnAtmosphereStrength = Q.CloudShadows;

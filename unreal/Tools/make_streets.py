@@ -34,7 +34,8 @@ def pictures():
     import textures
     textures.array(REPO, OUT)
     textures.carpets(OUT)
-    subprocess.check_call(["swift", os.path.join(HERE, "streets", "print_sheet.swift"), os.path.join(REPO, "assets", "fonts"), os.path.join(OUT, "print.png")])
+    subprocess.check_call(["swift", os.path.join(HERE, "streets", "print_sheet.swift"), os.path.join(REPO, "assets", "fonts"),
+                           os.path.join(HERE, "streets", "fonts"), os.path.join(HERE, "streets", "photos"), os.path.join(OUT, "print.png"), os.path.join(OUT, "form.png")])
     print("pictures in %s" % os.path.normpath(OUT))
 
 

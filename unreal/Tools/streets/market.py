@@ -403,35 +403,68 @@ def stall_lanterns(k):
 
 
 def garment(s, x, y, z, r, col, long_=1.25, wide=0.5, yaw=0.0, trim=None, wind=0.4, sleeve=0.5):
-    """A galabeya, a shirt or a dress on its hanger, seen from the front, with folds."""
-    p = r.uniform(0, 9)
-    s.of("cloth", col)
+    """A galabeya, a shirt or a dress on its hanger: a hollow thing with a front and a back, that falls from the
+    shoulders in folds, open at the neck, the cuffs and the hem."""
+    p, q, lean = r.uniform(0, 9), r.uniform(0, 9), r.uniform(-0.05, 0.05)
+    folds = r.choice((5, 6, 7))
+    arm_x, neck, drop_ = wide * 0.44, 0.075, 0.075    # (the shoulder's end, the neck's half width, how far the shoulder falls)
+    cut = 0.10 / long_                                # (v at the shoulder's end)
+
+    def ripple(a, v):
+        """How far a fold stands out there, -1 to 1: none on the shoulders, deep at the hem."""
+        run = max(0.0, v - cut) / (1.0 - cut)
+        return (0.62 * math.sin(folds * a + p + 0.9 * run) + 0.38 * math.sin((2 * folds + 1) * a + q)) * min(1.0, 0.12 + 1.1 * run)
 
     def body(u, v):
-        half = wide * (0.42 + 0.12 * v) * (1.0 if v > 0.03 else 0.55)
-        fold = 0.03 * (0.2 + v) * math.sin(u * 11 + p) + 0.014 * math.sin(u * 27 + p * 2)
-        return ((u - 0.5) * 2 * half, -long_ * v - 0.05 * abs(2 * u - 1) * (1 - v) ** 4, fold)
+        a = TAU * u
+        if v < cut:       # From the neck out along the shoulder.
+            t = v / cut
+            w, d = neck + (arm_x - neck) * t ** 0.8, 0.05 + 0.012 * t
+            y0 = -drop_ * t ** 1.3 - 0.028 * (1.0 - t) * max(0.0, math.cos(a))
+        else:
+            t = (v - cut) / (1.0 - cut)
+            w, d = arm_x * (1.0 - 0.07 * math.sin(math.pi * min(1.0, t * 1.6)) + 0.16 * t), 0.06 + 0.026 * t
+            y0 = -drop_ - (long_ - drop_) * t - 0.014 * t * math.sin(2 * a + q)
+        k = ripple(a, v)
+        flat = math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a))      # (wider than round, as cloth over a hanger is)
+        return (-flat * (w + 0.012 * k) + lean * max(0.0, v - cut), y0, math.cos(a) * d + 0.03 * k * (0.35 + 0.65 * abs(math.cos(a))))
+
+    def worn(u, v):
+        return shade(col, (1.0 + 0.2 * ripple(TAU * u, v)) * (0.9 if v > 0.975 else 1.0))
     with s.go(at(x, y, z, yaw=yaw)):
-        s.sheet(body, 14, 8, True, uv=lambda u, v: (u * wide, v * long_), sway=lambda u, v: wind * v * v)
+        s.of("hung", col)
+        s.sheet(body, 30, 11, True, uv=lambda u, v: (u * wide * 2.2, v * long_), sway=lambda u, v: 0.7 * wind * v * v, col=worn)
+        # The collar's band.
+        s.sheet(lambda u, v: (-math.sin(TAU * u) * (neck + 0.002 - 0.008 * v), 0.026 * v - 0.028 * max(0.0, math.cos(TAU * u)), math.cos(TAU * u) * (0.052 - 0.006 * v)), 14, 1, True,
+                uv=lambda u, v: (u * 0.4, v * 0.03), col=lambda u, v: shade(trim or col, 0.92))
         for sx in (-1, 1):
-            def arm(u, v, sx=sx):
-                a = (sx * wide * 0.42 * 0.9, -0.05, 0.0)
-                e = (sx * (wide * 0.42 + sleeve * 0.32), -0.05 - sleeve * 0.92, 0.012)
-                m = mix(a, e, v)
-                half = 0.09 + 0.02 * v
-                return (m[0] + (u - 0.5) * 2 * half * 0.94, m[1] + sx * (u - 0.5) * half * 0.7, m[2] + 0.014 * math.sin(v * 9 + p) + 0.012)
-            s.sheet(arm, 4, 5, True, uv=lambda u, v: (u * 0.2, v * sleeve), sway=lambda u, v: wind * 0.5 * v)
-        if trim:
-            s.of("cloth", trim)
-            s.sheet(lambda u, v: ((u - 0.5) * 0.06, -0.04 - 0.42 * v, 0.026 + 0.03 * (0.2 + v * 0.35) * math.sin((0.5) * 11 + p)), 1, 5, True, sway=lambda u, v: wind * (0.35 * v) ** 2)
+            out, bend = r.uniform(0.10, 0.2), r.uniform(0.0, 0.05)
+
+            def arm(u, v, sx=sx, out=out, bend=bend):
+                a = TAU * u
+                m = (sx * (arm_x - 0.055 + sleeve * out * v), -drop_ * 0.62 - (sleeve + 0.02) * v, 0.004 + bend * v * v)
+                k = math.sin(3 * a + 7 * v + p) * (0.3 + 0.7 * v)
+                w, d = 0.062 + 0.018 * v + 0.006 * k, (0.05 - 0.016 * v) + 0.008 * k
+                return (m[0] - math.sin(a) * w, m[1] + sx * math.sin(a) * 0.05 * (1.0 - v) ** 2, m[2] + math.cos(a) * d)
+            s.sheet(arm, 12, 6, True, uv=lambda u, v: (u * 0.3, v * sleeve), sway=lambda u, v: wind * 0.5 * v,
+                    col=lambda u, v: shade(col, (0.94 + 0.12 * math.sin(3 * TAU * u + 7 * v + p)) * (0.88 if v > 0.9 else 1.0)))
+        # The slit down the chest, bound with braid or only stitched.
+        braid = trim or shade(col, 0.72)
+
+        def strip(u, v):
+            on = body(0.0, cut * 0.35 + v * min(0.34, 0.42 / long_))
+            return (on[0] + (0.5 - u) * (0.056 if trim else 0.026), on[1], on[2] + 0.005)
+        s.sheet(strip, 2, 7, True, uv=lambda u, v: (u * 0.05, v * 0.4), sway=lambda u, v: wind * (0.34 * v) ** 2, col=lambda u, v: braid)
     s.of("metal", STEEL)
     with s.go(at(x, y, z, yaw=yaw)):
-        s.tube([(0, 0.0, 0), (0, 0.05, 0), (0.02, 0.075, 0), (0.0, 0.1, 0)], 0.0022, 4)
+        # The hanger: its two arms under the shoulders, and the hook.
+        s.tube([(-arm_x * 0.7, -drop_ * 0.8, 0), (-0.04, -0.022, 0), (0.0, 0.012, 0), (0.04, -0.022, 0), (arm_x * 0.7, -drop_ * 0.8, 0)], 0.004, 4)
+        s.tube([(0, 0.018, 0), (0, 0.06, 0), (0.02, 0.085, 0), (0.0, 0.11, 0)], 0.0022, 4)
     return s
 
 
 GOWNS = ("#e8e4d8", "#dcd6c4", "#3a4a5c", "#6a2a2a", "#4a5a48", "#24282c", "#8c7a5c", "#5a6a7c", "#a8a090", "#7a3a4a", "#1c3a44", "#c8b898")
-BRIGHT = ("#b8283a", "#d8602a", "#1a6a7a", "#7a2a7a", "#c89a2a", "#2a5a9a", "#2a7a4a", "#e0dcd0", "#c04a7a", "#1c1c22")
+BRIGHT = ("#b8283a", "#d8602a", "#1a6a7a", "#7a2a7a", "#c89a2a", "#2a5a9a", "#2f6248", "#e0dcd0", "#c04a7a", "#1c1c22")
 
 
 def stall_clothes(k):

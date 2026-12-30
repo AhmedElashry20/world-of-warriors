@@ -261,12 +261,32 @@ private:
 		Row(SNew(SWowSliderRow).Name(Str(Key)).Hint(Hint(Key)).Min(Min).Max(Max).Step(Step).Get(Getting(Which)).Set(Putting(Which)).Shown(MoveTemp(Shown)), Preview);
 	}
 
-	// One of the graphics levels: low .. ultra.
+	// The graphics levels: low .. cinematic (the last for a machine with a desk under it).
+	static constexpr int32 Levels = PLATFORM_DESKTOP ? 5 : 4;
+	static FText NameOfLevel(int32 I)
+	{
+		static const TCHAR* Names[] = {TEXT("settings.gfx_low"), TEXT("settings.gfx_medium"), TEXT("settings.gfx_high"), TEXT("settings.gfx_ultra"), TEXT("ui.set.cinematic")};
+		return Str(Names[FMath::Clamp(I, 0, 4)]);
+	}
+
+	// The level all of them are at, or -1. (The engine's own question also wants the picture's size to be the level's.)
+	static int32 OneLevel()
+	{
+		const Scalability::FQualityLevels Q = Scalability::GetQualityLevels();
+		for (const int32 L : {Q.AntiAliasingQuality, Q.ShadowQuality, Q.GlobalIlluminationQuality, Q.ReflectionQuality, Q.PostProcessQuality, Q.TextureQuality, Q.EffectsQuality, Q.FoliageQuality})
+		{
+			if (L != Q.ViewDistanceQuality)
+			{
+				return -1;
+			}
+		}
+		return FMath::Min(Levels - 1, Q.ViewDistanceQuality);
+	}
+
 	void Level(const TCHAR* Key, int32 Scalability::FQualityLevels::*Which)
 	{
-		static const TCHAR* Names[] = {TEXT("settings.gfx_low"), TEXT("settings.gfx_medium"), TEXT("settings.gfx_high"), TEXT("settings.gfx_ultra")};
-		Row(SNew(SWowChoiceRow).Name(Str(Key)).Hint(Hint(Key)).Count([]() { return 4; }).NameOf([](int32 I) { return Str(Names[FMath::Clamp(I, 0, 3)]); })
-			.Get([Which]() { return FMath::Clamp(Scalability::GetQualityLevels().*Which, 0, 3); })
+		Row(SNew(SWowChoiceRow).Name(Str(Key)).Hint(Hint(Key)).Count([]() { return Levels; }).NameOf([](int32 I) { return NameOfLevel(I); })
+			.Get([Which]() { return FMath::Clamp(Scalability::GetQualityLevels().*Which, 0, Levels - 1); })
 			.Set([Which](int32 I) {
 				if (UWowUserSettings* S = Mine())
 				{
@@ -281,10 +301,9 @@ private:
 
 	void Graphics()
 	{
-		static const TCHAR* Presets[] = {TEXT("settings.gfx_low"), TEXT("settings.gfx_medium"), TEXT("settings.gfx_high"), TEXT("settings.gfx_ultra")};
-		Row(SNew(SWowChoiceRow).Name(Str(TEXT("ui.set.preset"))).Hint(Hint(TEXT("ui.set.preset"))).Count([]() { return 4; })
-			.NameOf([](int32 I) { return I < 0 ? Str(TEXT("settings.preset_custom")) : Str(Presets[FMath::Clamp(I, 0, 3)]); })
-			.Get([]() { return FMath::Min(3, Scalability::GetQualityLevels().GetSingleQualityLevel()); })
+		Row(SNew(SWowChoiceRow).Name(Str(TEXT("ui.set.preset"))).Hint(Hint(TEXT("ui.set.preset"))).Count([]() { return Levels; })
+			.NameOf([](int32 I) { return I < 0 ? Str(TEXT("settings.preset_custom")) : NameOfLevel(I); })
+			.Get([]() { return OneLevel(); })
 			.Set([](int32 I) {
 				if (UWowUserSettings* S = Mine())
 				{
@@ -296,6 +315,21 @@ private:
 					S->SaveSettings();
 				}
 			}));
+
+		if (FWowFitting::CanMeasure())
+		{
+			List->Add(SNew(SWowButton).Icon("btn_settings").Width(520.f)
+				.Text_Lambda([this]() {
+					const UWowUiSubsystem* Ui = UWowUiSubsystem::Get(Shell->Owner());
+					return Str(Ui && Ui->Fitting.IsOn() ? TEXT("ui.set.fitting") : TEXT("ui.set.fit"));
+				})
+				.OnPress([this]() {
+					if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(Shell->Owner()))
+					{
+						Ui->Fitting.Begin();
+					}
+				}));
+		}
 
 		Heading(TEXT("ui.set.screen"));
 		static const TCHAR* Windows[] = {TEXT("ui.window.full"), TEXT("ui.window.borderless"), TEXT("ui.window.window")};
@@ -325,6 +359,14 @@ private:
 					S->SaveSettings();
 				}
 			}).Shown([](float V) { return Percent(V / 100.f); }));
+		Row(SNew(SWowSwitchRow).Name(Str(TEXT("ui.set.steady"))).Hint(Hint(TEXT("ui.set.steady"))).Get([]() { return UWowUserSettings::Get().IsDynamicResolutionEnabled(); }).Set([](bool b) {
+			if (UWowUserSettings* S = Mine())
+			{
+				S->SetDynamicResolutionEnabled(b);
+				S->ApplyNonResolutionSettings();
+				S->SaveSettings();
+			}
+		}));
 		static const float Limits[] = {30.f, 60.f, 90.f, 120.f, 144.f, 0.f};
 		Row(SNew(SWowChoiceRow).Name(Str(TEXT("settings.max_fps"))).Hint(Hint(TEXT("ui.set.fps"))).Count([]() { return static_cast<int32>(UE_ARRAY_COUNT(Limits)); })
 			.NameOf([](int32 I) { return I < 0 ? Str(TEXT("settings.preset_custom")) : Limits[I] > 0.f ? Number(FMath::RoundToInt(Limits[I])) : Str(TEXT("settings.fps_none")); })
@@ -363,6 +405,9 @@ private:
 		Slider(TEXT("settings.fov"), &UWowUserSettings::Fov, UWowUserSettings::FovMin, UWowUserSettings::FovMax, 1.f,
 			[](float V) { return FText::Format(INVTEXT("{0}\u00B0"), Number(FMath::RoundToInt(V))); }, "fov");
 		Switch(TEXT("ui.set.blur"), &UWowUserSettings::bMotionBlur);
+		Slider(TEXT("ui.set.sharpness"), &UWowUserSettings::Sharpness, 0.f, 1.f, 0.05f, [](float V) { return Percent(V); });
+		Switch(TEXT("ui.set.sunbeams"), &UWowUserSettings::bSunbeams);
+		Switch(TEXT("ui.set.grain"), &UWowUserSettings::bFilmGrain);
 
 		Heading(TEXT("ui.set.detail"));
 		Level(TEXT("settings.shadows"), &Scalability::FQualityLevels::ShadowQuality);

@@ -16,6 +16,7 @@ TEXTURES = "/Game/Streets/Textures"
 LIB = unreal.WowStreetLibrary
 F1, F3 = cm.F1, cm.F3
 GRAIN, RELIEF, BLOT = "Grain", "Relief", LAYERS.index("blot")
+AIR = "float4(Wet, Rain, Dust, Laid)"
 
 
 class Graph(cm.Graph):
@@ -45,6 +46,22 @@ class Graph(cm.Graph):
     def time(self):
         self.add("T", self.node(unreal.MaterialExpressionTime))
 
+    def eye(self):
+        self.add("Eye", self.node(unreal.MaterialExpressionCameraPositionWS))
+
+    def sky(self, name):
+        """One of the weather's numbers (/Game/Fx/MPC_Weather: import_fx.py makes it, UWowFxSubsystem::StepRain sets it)."""
+        c = cm.air()
+        n = self.node(unreal.MaterialExpressionCollectionParameter, collection=c) if c else self.node(unreal.MaterialExpressionConstant4Vector if name == "Wind" else unreal.MaterialExpressionConstant)
+        if c:
+            n.set_editor_property("parameter_name", name)
+        return n
+
+    def weather(self):
+        """`AIR` in the code: how wet, how hard it rains, the sand in the air, the sand that has lain down."""
+        for name in ("Wet", "Rain", "Dust", "Laid"):
+            self.add(name, self.sky(name))
+
     def number(self, name, value):
         self.add(name, self.node(unreal.MaterialExpressionConstant, r=value))
 
@@ -62,7 +79,8 @@ class Graph(cm.Graph):
         c.set_editor_property("include_file_paths", [self.INCLUDE])
         c.set_editor_property("code", code)
         for n, node in inputs:
-            if not MEL.connect_material_expressions(node, "", c, n):
+            node, pin = node if isinstance(node, tuple) else (node, "")
+            if not MEL.connect_material_expressions(node, pin, c, n):
                 unreal.log_error("[streets] %s: %s not connected" % (self.m.get_name(), n))
         if not MEL.connect_material_property(c, "", prop):
             unreal.log_error("[streets] %s: %s goes nowhere" % (self.m.get_name(), name))
@@ -71,8 +89,9 @@ class Graph(cm.Graph):
     def wind(self):
         """Its points moved by the wind, as far as their second UV says."""
         at = self.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
-        self.custom("wind", "return WowStreetWind(At, N, Share.y, T);", [("At", at), ("N", self.node(unreal.MaterialExpressionVertexNormalWS)),
-                    ("Share", self.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)), ("T", self.node(unreal.MaterialExpressionTime))], P.MP_WORLD_POSITION_OFFSET)
+        self.custom("wind", "return WowStreetWind(At, N, Alpha, Share.y, T, Wind.xyz, Wet);", [("At", at), ("N", self.node(unreal.MaterialExpressionVertexNormalWS)),
+                    ("Alpha", (self.node(unreal.MaterialExpressionVertexColor), "A")), ("Share", self.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)),
+                    ("T", self.node(unreal.MaterialExpressionTime)), ("Wind", self.sky("Wind")), ("Wet", self.sky("Wet"))], P.MP_WORLD_POSITION_OFFSET)
 
 
 def picture(name, source, kind):
@@ -112,11 +131,33 @@ def table():
     return "static const float4 LookA[%d] = {%s};\nstatic const float4 LookB[%d] = {%s};\nint Look = clamp(WowLookOf(VA), 0, %d);\n" % (n, a, n, b, n - 1)
 
 
-def make(folder, repo):
-    """Everything, from what Tools/make_streets.py wrote: {the shapes' material name: material}."""
-    grain, relief = surfaces(folder)
+SOLID = "FWowSurface S = WowStreet(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, LookA[Look], LookB[Look], %d, %d, Pw, Eye, %s, T);" % (BLOT, LAYERS.index("plaster"), AIR)
+
+
+def solid(grain, relief, name="M_Street", more="", **props):
+    """What nearly everything solid in a street is drawn with (`more`: code after it, a mask)."""
+    g = Graph(name, **props)
+    g.vertex_colour()
+    g.uv()
+    g.side()
+    g.uv("Share", 1, slope=False)
+    g.paint()
+    g.array("Grain", grain)
+    g.array("Relief", relief, True)
+    g.add("Pw", g.node(unreal.MaterialExpressionWorldPosition))
+    g.eye()
+    g.time()
+    g.weather()
+    return g.finish(table() + SOLID + more, tangent=True, mask=bool(more))
+
+
+def make(folder, repo, held=False):
+    """Everything, from what Tools/make_streets.py wrote: {the shapes' material name: material}. `held`: the grains, the
+    carpets and the cars' pictures as they are (77 MB that need not be sent again when only a shader's inputs changed)."""
+    kept = lambda n: EAL.load_asset("%s/%s" % (TEXTURES, n))  # noqa: E731
+    grain, relief = (kept("T_StreetGrain"), kept("T_StreetRelief")) if held else surfaces(folder)
     sheet = picture("T_StreetPrint", os.path.join(folder, "print.png"), "colour")
-    rugs = picture("T_StreetCarpets", os.path.join(folder, "carpet.png"), "colour")
+    rugs = kept("T_StreetCarpets") if held else picture("T_StreetCarpets", os.path.join(folder, "carpet.png"), "colour")
     out = {}
 
     def begin(name, uv=True, **props):
@@ -126,13 +167,7 @@ def make(folder, repo):
             g.uv()
         return g
 
-    g = begin("M_Street")
-    g.side()
-    g.uv("Share", 1, slope=False)
-    g.paint()
-    g.array("Grain", grain)
-    g.array("Relief", relief, True)
-    out["street"] = g.finish(table() + "FWowSurface S = WowStreet(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, LookA[Look], LookB[Look], %d);" % BLOT, tangent=True)
+    out["street"] = solid(grain, relief)
 
     thin = dict(two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     g = begin("M_StreetCloth", **thin)
@@ -140,17 +175,24 @@ def make(folder, repo):
     g.paint()
     g.array("Grain", grain)
     g.array("Relief", relief, True)
+    g.weather()
     g.wind()
-    out["cloth"] = lit_through(g, "float3 Through; FWowSurface S = WowStreetCloth(float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, %d, %d, Through); S.Glow = Through;" % (LAYERS.index("weave"), BLOT))
+    out["cloth"] = lit_through(g, "float3 Through; FWowSurface S = WowStreetCloth(float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, %d, %d, %s, Through); S.Glow = Through;" % (LAYERS.index("weave"), BLOT, AIR))
 
+    form = picture("T_StreetForm", os.path.join(folder, "form.png"), "mask")
     for name, mask in (("M_StreetPrint", False), ("M_StreetMural", True)):
         g = begin(name, **(dict(blend_mode=unreal.BlendMode.BLEND_MASKED) if mask else {}))
         g.side()
         g.any()
         g.picture("Sheet", sheet, "colour")
+        g.picture("Form", form, "mask")
         g.array("Grain", grain)
         g.add("Pw", g.node(unreal.MaterialExpressionWorldPosition))
-        out["mural" if mask else "print"] = g.finish("float Mask; FWowSurface S = WowStreetPrint(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Any, Sheet, Grain, %d, Pw, Mask); OutMask = Mask;" % BLOT, tangent=True, mask=mask)
+        g.eye()
+        g.time()
+        g.night()
+        g.weather()
+        out["mural" if mask else "print"] = g.finish("float Mask; FWowSurface S = WowStreetPrint(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Any, Sheet, Form, Grain, %d, %d, Pw, Eye, %s, Night, T, Mask); OutMask = Mask;" % (BLOT, LAYERS.index("rust"), AIR), tangent=True, mask=mask)
 
     # Carpets and lettered banners: a picture woven or painted on cloth.
     g = begin("M_StreetRug", **thin)
@@ -199,7 +241,7 @@ OutMask = K * (1.15 - 0.55 * Uv.y);""" % (BLOT, BLOT), tangent=True, mask=True)
     # The cars' paint, by the instance.
     for name in ("sedan", "classic", "minibus", "pickup"):
         base = os.path.join(repo, "assets", "vehicles", "own", name, name)
-        pictures = {k: picture("T_Street_%s_%s" % (name, k), "%s_%s.png" % (base, f), kind) for k, f, kind in (("diff", "diff_2k", "colour"), ("mre", "mre_1k", "mask"), ("nor", "nor_1k", "normal"))}
+        pictures = {k: kept("T_Street_%s_%s" % (name, k)) if held else picture("T_Street_%s_%s" % (name, k), "%s_%s.png" % (base, f), kind) for k, f, kind in (("diff", "diff_2k", "colour"), ("mre", "mre_1k", "mask"), ("nor", "nor_1k", "normal"))}
         if "car" not in out:
             out["car"] = car_paint(pictures, grain)
         path = "%s/MI_StreetCar_%s" % (HOME, name)
@@ -227,7 +269,7 @@ def car_paint(pictures, grain):
         g.picture(k, pictures[k], kind)
     g.array("Grain", grain)
     g.weather()
-    m = g.finish("float Coat, CoatRough; FWowSurface S = WowCarPaint(diff, mre, nor, Grain, %d, Uv, Uvx, Uvy, Nw, Inst, Any, Wet, Coat, CoatRough); OutMask = Coat; S.Glow = 0;\nOutCoatRough = CoatRough;" % BLOT,
+    m = g.finish("float Coat, CoatRough; FWowSurface S = WowCarPaint(diff, mre, nor, Grain, %d, Uv, Uvx, Uvy, Nw, Inst, Any, %s, Coat, CoatRough); OutMask = Coat; S.Glow = 0;\nOutCoatRough = CoatRough;" % (BLOT, AIR),
                  tangent=True, more=("OutCoatRough",))
     c = MEL.get_material_property_input_node(m, P.MP_BASE_COLOR)
     for pin, prop in (("OutMask", P.MP_CUSTOM_DATA0), ("OutCoatRough", P.MP_CUSTOM_DATA1)):
@@ -242,16 +284,7 @@ def harm(grain, relief):
     from looks import NUMBER
     out = {}
     # A stall as it was, but for the fruit that lay on it.
-    g = Graph("M_StreetBare", blend_mode=unreal.BlendMode.BLEND_MASKED)
-    g.vertex_colour()
-    g.uv()
-    g.side()
-    g.uv("Share", 1, slope=False)
-    g.paint()
-    g.array("Grain", grain)
-    g.array("Relief", relief, True)
-    out["bare"] = g.finish(table() + "FWowSurface S = WowStreet(Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Share, Inst, Any, Grain, Relief, LookA[Look], LookB[Look], %d);\n"
-                           "OutMask = WowLeftOnStall(float4(VRgb, VA), %d);" % (BLOT, NUMBER["skin"]), tangent=True, mask=True)
+    out["bare"] = solid(grain, relief, "M_StreetBare", "\nOutMask = WowLeftOnStall(float4(VRgb, VA), %d);" % NUMBER["skin"], blend_mode=unreal.BlendMode.BLEND_MASKED)
 
     g = Graph("M_StreetBurnt", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
     g.vertex_colour()

@@ -8492,8 +8492,20 @@ msgid "Quality"
 msgstr "الجودة"
 
 msgctxt "WowStrings,ui.set.preset.hint"
-msgid "Sets everything below at once. Lower it if the game does not run smoothly."
-msgstr "يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة."
+msgid "Sets everything below at once. Lower it if the game does not run smoothly. Cinematic is for pictures, and for the strongest machines."
+msgstr "يضبط كل ما تحته مرة واحدة. اخفضه إذا لم تكن اللعبة سلسة. السينمائية للتصوير ولأقوى الأجهزة."
+
+msgctxt "WowStrings,ui.set.cinematic"
+msgid "Cinematic"
+msgstr "سينمائية"
+
+msgctxt "WowStrings,ui.set.fit"
+msgid "Choose what suits this machine"
+msgstr "اختر الأنسب لجهازي"
+
+msgctxt "WowStrings,ui.set.fitting"
+msgid "Measuring your machine…"
+msgstr "يقيس جهازك…"
 
 msgctxt "WowStrings,ui.set.screen"
 msgid "The screen"
@@ -8535,6 +8547,14 @@ msgctxt "WowStrings,ui.set.fps.hint"
 msgid "The most frames in a second. A limit keeps the machine cool and quiet."
 msgstr "أقصى عدد من الإطارات في الثانية. الحد يبقي الجهاز باردًا وهادئًا."
 
+msgctxt "WowStrings,ui.set.steady"
+msgid "Hold the frame rate"
+msgstr "ثبات السرعة"
+
+msgctxt "WowStrings,ui.set.steady.hint"
+msgid "When a fight gets heavy, the world is drawn a little smaller for that moment instead of slowing down."
+msgstr "عندما تشتد المعركة يُرسم العالم أصغر قليلًا في تلك اللحظة بدل أن تبطئ اللعبة."
+
 msgctxt "WowStrings,ui.set.vsync"
 msgid "Vertical sync"
 msgstr "المزامنة العمودية"
@@ -8570,6 +8590,30 @@ msgstr "ضبابية الحركة"
 msgctxt "WowStrings,ui.set.blur.hint"
 msgid "Off, moving things stay sharp and easier to follow."
 msgstr "عند إيقافها تبقى الأشياء المتحركة واضحة وأسهل في التتبع."
+
+msgctxt "WowStrings,ui.set.sharpness"
+msgid "Sharpness"
+msgstr "حدة الصورة"
+
+msgctxt "WowStrings,ui.set.sharpness.hint"
+msgid "How crisp edges and surfaces are drawn. Too much of it looks harsh."
+msgstr "مدى وضوح الحواف والأسطح. الزيادة تجعل الصورة قاسية."
+
+msgctxt "WowStrings,ui.set.sunbeams"
+msgid "Sunbeams"
+msgstr "أشعة الشمس"
+
+msgctxt "WowStrings,ui.set.sunbeams.hint"
+msgid "Light standing in the dust between houses and under roofs."
+msgstr "الضوء الظاهر في الغبار بين البيوت وتحت الأسقف."
+
+msgctxt "WowStrings,ui.set.grain"
+msgid "Film grain"
+msgstr "حبيبات الفيلم"
+
+msgctxt "WowStrings,ui.set.grain.hint"
+msgid "A fine grain over the picture, as in the cinema."
+msgstr "حبيبات دقيقة على الصورة كما في السينما."
 
 msgctxt "WowStrings,ui.set.detail"
 msgid "Detail"

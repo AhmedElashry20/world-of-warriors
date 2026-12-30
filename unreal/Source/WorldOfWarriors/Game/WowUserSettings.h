@@ -60,6 +60,12 @@ public:
 	float Sharpness = 0.5f;
 	UPROPERTY(config)
 	bool bFilmGrain = false;
+	// Light standing in the street's dust.
+	UPROPERTY(config)
+	bool bSunbeams = true;
+	// The levels were chosen for this machine by measuring it (UI/WowFitting.h); 0: not yet.
+	UPROPERTY(config)
+	int32 Fitted = 0;
 	UPROPERTY(config)
 	bool bHdr = false;
 	UPROPERTY(config)

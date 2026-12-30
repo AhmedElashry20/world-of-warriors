@@ -1479,3 +1479,43 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   sees it. What lies in a walker's way rolls aside before his foot. The emptied stall keeps its shape for cover.
 - **The picture's numbers are one layer over the levels' own** (`Fx/WowPicture.h`, `Config/DefaultGame.ini`), not baked
   into them: seventeen levels need not be saved and sent again (457 MB) each time a number changes.
+
+## 2026-12-30: the picture's levels, and who chooses them
+
+- **Five levels** (low, medium, high, ultra, cinematic) in `Config/DefaultScalability.ini`. The lowest keeps the sun's shadow:
+  without it cars and people float, and a player on a weak machine would miss the shadow that gives an enemy away.
+- **The game fits itself by its own frame**, not by the engine's benchmark, which gives the same number for everything on
+  Metal. In the menu, the first time, it draws at High and 75 % for 3 s, takes the time of the frame and of the graphics card,
+  and reckons (`Wow::Machine::Fit`, tested without the engine) the highest level that still gives 60 a second. It is done once;
+  the player's own choice is never touched after that, and a button on the page does it again.
+- **"Hold the frame rate"** is the engine's dynamic resolution, down to half and no further. It is off until fitting or the
+  player turns it on, because a picture that softens by itself should have been asked for.
+- `r.Nanite.MaxPixelsPerEdge` is refused by the engine in a level's list, so `UWowUserSettings::ApplyGame` sets it.
+
+## 2026-12-30: lamps on the walls of dark streets
+
+- The maps' own lamps stand where OpenStreetMap or the district's plan has them: far apart, or in no lane at all. Three times
+  the light helped only under them, so the light was not the fault: there were too few.
+- **Each machine adds the same ones by itself** as the map opens (`AWowStreetLights::FillDarkStreets`): where a street's point
+  is dark and a plain wall is near, an arm lamp at 5.2 m, no two nearer than 26 m. 133 to 281 in a city, in 8 to 16 ms, once.
+  No level is saved again (LFS), nothing goes over the network.
+- **They are only seen**: no collision, no bullet stops at them, no bot reckons with them. They cannot be shot out; if that is
+  wanted one day the server must keep them.
+- Only the nearest really shine (10 to 48 by the shadows' level). At night the bright parts are drawn in further
+  (`NightLights`), or else the ground under a lamp burns out while the lane behind it stays black.
+
+## 2026-12-30: signs, clothes and the weather on them
+
+- **What a sign or a bill shows is a photograph.** The first signs carried little drawings (a glass of tea, a palm); the owner
+  saw at once that somebody had drawn them. A board is a photograph beside its name now, a bill is laid out as a printer would,
+  a wall's advertisement is a photograph copied in nine flat colours as a painter does it, and the boards' wood and iron are
+  scans. Only CC0 and public domain, each looked at, each in docs/ASSETS.md: 42 of them, one sheet of 4096 px, no more memory.
+- **Weather is one set of numbers for every material** (`/Game/Fx/MPC_Weather`: wet, rain, dust, `Laid`, wind). `Laid` is the
+  sand that has settled: a full storm covers everything in 45 s, hard rain washes it off in 30, feet and brooms in 15 minutes.
+  Each machine reckons it from the match's own weather, so nothing is sent.
+- **Cloth hung by its upper edge goes where the wind goes**: it hangs in calm, lifts in a gale, and moves less when it is wet.
+  It is reckoned at each corner in the shader, not simulated: hundreds of pieces cost nothing on the processor, and the price is
+  that they pass through a rail behind them in a storm.
+- **Between the houses a fair day's wind counts for 55 %** for what hangs there. The rules' wind, which bends a bullet, is
+  untouched. With the full number washing flew on a sunny day as in a storm.
+- **A roof keeps things dry**: each shape says how much of a roof is over a part of it (`kit.py`, `shelter`).

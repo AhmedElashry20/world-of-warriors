@@ -2,8 +2,10 @@
 district's level by rules, the same for everyone. Run in the editor, after import_city.py has made the level:
 
     import_streets.py kit                 the assets (/Game/Streets): only when the shapes or pictures changed
+    import_streets.py kit held            ... with the large pictures (grains, carpets, cars) left as they are
     import_streets.py kit harm            only the loose fruit, the fire, and what a hit car or stall is made of
     import_streets.py kit cars            only the cars' paint
+    import_streets.py kit walls           only what nearly everything solid is drawn with
     import_streets.py cairo [damascus...]  the districts' levels; safe to run again
     import_streets.py cairo only           the things alone, not the navigation and the starts (for a look)
 """
@@ -63,13 +65,20 @@ def kit(opts):
         # (Only what a stall and a car turn into when they are hit: the rest stays as it is.)
         street_materials.harm(*[EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n)) for n in ("T_StreetGrain", "T_StreetRelief")])
         opts = dict(opts, shapes="loose_round,loose_long,loose_leaf,flames")
+    elif "walls" in opts:
+        held = lambda n: EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n))  # noqa: E731
+        street_materials.solid(held("T_StreetGrain"), held("T_StreetRelief"))
+        street_materials.harm(held("T_StreetGrain"), held("T_StreetRelief"))
+        return
     elif "cars" in opts:
         # (Their paint's master alone, with the pictures already in: the four cars' instances follow it.)
         held = lambda n: EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n))  # noqa: E731
         street_materials.car_paint({k: held("T_Street_sedan_" + k) for k in ("diff", "mre", "nor")}, held("T_StreetGrain"))
         return
     elif "shapes" not in opts:
-        street_materials.make(FROM, REPO)
+        import import_fx
+        import_fx.weather()      # (what the weather tells the materials: made there, read here)
+        street_materials.make(FROM, REPO, "held" in opts)
     if "materials" not in opts:
         only = [n for n in opts.get("shapes", "").split(",") if n and n != "1"]
         said = LIB.make_meshes(os.path.join(FROM, "streets"), MESHES, materials(), surfaces(), only)

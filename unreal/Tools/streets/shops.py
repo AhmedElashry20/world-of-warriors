@@ -54,19 +54,33 @@ def shutter(s, x0, x1, top, bottom, z, col="#7a8488"):
     s.of("metal", GALV)
     for x in (x0, x1):
         s.box((x, (top) / 2, z + 0.005), (0.05, top, 0.06), 0.004)
+    s.of("paint", "#8d8a80" if col is None else shade(rgb(col), 0.85))
     s.box(((x0 + x1) / 2, top + 0.12, z + 0.06), (x1 - x0 + 0.1, 0.27, 0.26), 0.03)
 
 
 def sign(s, c, w, h, cell, light=True, any_=False):
-    """A shop's board in its frame, a lamp or two over it. `any_`: which board is the instance's own."""
-    s.of("metal", "#4a4a48")
+    """A shop's board: a box of folded sheet with its rim, brackets, a cap against the rain, its wire, and a lamp or two
+    over it. `any_`: which board is the instance's own."""
     x, y, z = c
-    s.box((x, y, z), (w + 0.08, h + 0.08, 0.06), 0.008)
-    board(s, (x, y, z + 0.0315), w, h, cell, mat="sign" if any_ else "print")
+    s.of("tin", "#54524c")
+    s.box((x, y, z - 0.01), (w + 0.05, h + 0.05, 0.08), 0.006)
+    s.of("metal", "#8c8a84")
+    for q in (-1, 1):      # The rim stands out round the board.
+        s.box((x, y + q * (h / 2 + 0.012), z + 0.034), (w + 0.074, 0.03, 0.05), 0.005)
+        s.box((x + q * (w / 2 + 0.022), y, z + 0.034), (0.03, h + 0.02, 0.05), 0.005)
+    s.of("tin", "#6a665e")
+    s.box((x, y + h / 2 + 0.036, z + 0.03), (w + 0.14, 0.012, 0.14), 0.002)
+    s.of("metal", IRON)
+    for q in (-0.42, 0.42):
+        s.box((x + q * w, y - h / 2 - 0.035, z - 0.01), (0.035, 0.05, 0.05), 0.004)
+    s.of("cable", "#1c1c1c")
+    s.tube([(x + w * 0.46, y + h / 2 + 0.02, z - 0.03), (x + w * 0.465, y + h / 2 + 0.12, z - 0.05), (x + w * 0.43, y + h / 2 + 0.2, z - 0.06), (x + w * 0.2, y + h / 2 + 0.17, z - 0.06)], 0.006, 5)
+    board(s, (x, y, z + 0.0325), w, h, cell, mat="sign" if any_ else "print")
     if light:
         for sx in (-0.3, 0.3):
             s.of("metal", IRON)
-            s.tube([(x + sx * w, y + h / 2, z), (x + sx * w, y + h / 2 + 0.16, z + 0.12), (x + sx * w, y + h / 2 + 0.14, z + 0.34)], 0.008, 5)
+            s.tube([(x + sx * w, y + h / 2 + 0.04, z), (x + sx * w, y + h / 2 + 0.17, z + 0.10), (x + sx * w, y + h / 2 + 0.18, z + 0.24), (x + sx * w, y + h / 2 + 0.14, z + 0.35)], 0.008, 5)
+            s.box((x + sx * w, y + h / 2 + 0.045, z + 0.01), (0.07, 0.012, 0.05), 0.002)
             with s.go(at(x + sx * w, y + h / 2 + 0.1, z + 0.36, pitch=30)):
                 s.lathe([(0.055, -0.03), (0.03, 0.03), (0, 0.035)], 10)
                 s.of("glow", "#ffe0b0")
@@ -461,22 +475,68 @@ def yard(k):
         s.box((0, h + 0.03, t / 2), (L, 0.08, t + 0.08), 0.014)
         s.stop((0, h / 2, t / 2), (L, h, t))
     elif k == 1:
-        # Course by course, down into a gap where it fell.
-        n, m = 9, 14
+        # Course by course, down into a gap where it fell; the plaster torn further back than the bricks, and its edge seen.
+        n, m = 18, 31
+        dx, dy = L / n, h / m
+
+        def height(x):
+            return 0.72 + 1.75 * min(1, abs(x - 0.5) / 1.35) ** 1.3 + 0.07 * math.sin(x * 9.1) + 0.05 * math.sin(x * 23.0)
+
+        def torn(y, e, back=0):
+            # Where the plaster ends, at that height, on the left (-1) or the right (1) of the gap.
+            wide = 1.35 * max(0.0, (y + 0.10 - 0.72) / 1.75) ** (1 / 1.3)
+            rag = 0.075 * math.sin(y * 7.3 + e + back * 2) + 0.05 * math.sin(y * 19.0 + 2 * e + back) + 0.022 * math.sin(y * 47.0 + back)
+            foot = 0.62 + 0.25 * math.exp(-y * 5)
+            return max(-L / 2 + 0.04, 0.5 - max(foot, wide) - 0.10 + rag) if e < 0 else min(L / 2 - 0.02, 0.5 + max(foot, wide) + 0.10 + rag)
         for j in range(m):
-            for i in range(n):
-                x = -L / 2 + (i + 0.5 + 0.25 * (j % 2) - 0.12) * L / n
-                edge = 0.9 + 1.45 * min(1, abs(x - 0.5) / 1.35) ** 1.3 + 0.1 * math.sin(i * 2.3)
-                y = (j + 0.5) * h / m
-                if y > edge:
+            y = (j + 0.5) * dy
+            run = []
+            for i in range(n + 1):
+                x = -L / 2 + (i + (0.5 if j % 2 else 0.0)) * dx
+                x0, x1 = max(-L / 2, x - dx / 2), min(L / 2, x + dx / 2)
+                x = (x0 + x1) / 2
+                if x1 - x0 < 0.03 or y > height(x) + 0.04 * math.sin(x * 41.0):
                     continue
-                plastered = abs(x - 0.5) > 1.0 and y > 0.35
-                s.of("wall" if plastered else "clay", (1, 1, 1) if plastered else shade(rgb("#b07a5a"), r.uniform(0.8, 1.1)), 1.0 if plastered else 0.0)
-                s.box((x, y, t / 2 + (0 if plastered else r.uniform(-0.01, 0.01))), (L / n - (0 if plastered else 0.012), h / m - (0 if plastered else 0.01), t if plastered else t - 0.04), 0.0 if plastered else 0.008)
+                run.append((x0, x1))
+                if x < torn(y, -1) - 0.6 and x < torn(y, -1, 1) - 0.6 or x > torn(y, 1) + 0.6 and x > torn(y, 1, 1) + 0.6:
+                    continue      # (under the plaster: nobody sees it)
+                s.of("clay", shade(rgb(r.choice(("#96583c", "#a0634a", "#8a4e36", "#a86e50"))), r.uniform(0.78, 1.08)))
+                loose = 0.007 if y > height(x) - 0.16 else 0.003
+                with s.go(at(x, y, t / 2 + r.uniform(-loose, loose), yaw=r.uniform(-90, 90) * loose)):
+                    s.box((0, 0, 0), (x1 - x0 - 0.011, dy - 0.011, t - 0.046), 0.006)
+            # The mortar between them, a little behind their faces.
+            s.of("plaster", shade(rgb("#a39a88"), r.uniform(0.9, 1.05)))
+            while run:
+                k_ = 1
+                while k_ < len(run) and run[k_][0] - run[k_ - 1][1] < 0.01:
+                    k_ += 1
+                s.box(((run[0][0] + run[k_ - 1][1]) / 2, y - 0.004, t / 2), (run[k_ - 1][1] - run[0][0] - 0.03, dy, t - 0.066), 0.0)
+                run = run[k_:]
+        s.of("wall", (1, 1, 1), 1.0)
+        for back in (0, 1):
+            z = 0.0 if back else t
+            for e in (-1, 1):
+                edge = lambda v: torn(v * h, e, back)      # noqa: E731
+                span = lambda u, v: (e * L / 2 + (edge(v) - e * L / 2) * u, v * h, z)      # noqa: E731
+                flip = (e > 0) != bool(back)
+                s.sheet((lambda u, v: span(1 - u, v)) if flip else span, 10, 56, uv=lambda u, v: (span(1 - u if flip else u, v)[0], v * h))
+                lip = lambda u, v: (edge(v), v * h, z + (0.023 if back else -0.023) * u)      # noqa: E731
+                s.of("wall", (0.82, 0.8, 0.76), 1.0)
+                s.sheet((lambda u, v: lip(1 - u, v)) if flip else lip, 1, 56, uv=lambda u, v: (u * 0.02, v * h))
+                s.of("wall", (1, 1, 1), 1.0)
+        s.box((-L / 2 + 0.01, h / 2, t / 2), (0.02, h, t), 0.0).box((L / 2 - 0.01, h / 2, t / 2), (0.02, h, t), 0.0)
+        s.of("wall", (0.9, 0.9, 0.9), 1.0)
+        s.box((-L / 2 + 0.36, h + 0.03, t / 2), (0.72, 0.08, t + 0.08), 0.014)
         from street import mound, stones
-        with s.go(at(0.5, 0, 0.75)):
-            f = mound(s, 1.9, 1.2, 0.36, "mud", "#a89478", r, 2)
-            stones(s, 46, 2.0, 1.3, r, (0.08, 0.24), "clay", ("#b07a5a", "#a06a4c", "#c0a888"), f)
+        with s.go(at(0.5, 0, 0.7)):
+            f = mound(s, 1.9, 1.2, 0.34, "mud", "#a08e76", r, 2)
+            stones(s, 70, 2.1, 1.4, r, (0.04, 0.11), "clay", ("#96583c", "#8a4e36", "#a86e50"), f)
+            stones(s, 60, 2.1, 1.4, r, (0.03, 0.13), "plaster", ("#c4baa6", "#b4a994", "#cfc6b4"), f)
+            for _ in range(38):
+                a, q = r.uniform(0, TAU), r.uniform(0, 1.0) ** 0.6
+                s.of("clay", shade(rgb(r.choice(("#96583c", "#a0634a", "#8a4e36", "#a86e50"))), r.uniform(0.75, 1.1)))
+                with s.go(at(q * math.cos(a), max(0.0, f(a / TAU, min(q, 0.99))[1]) + 0.03, q * math.sin(a) * 0.66, yaw=r.uniform(0, 360), pitch=r.uniform(-28, 28), roll=r.uniform(-30, 30))):
+                    s.box((0, 0, 0), (0.21 * (0.5 if r.random() < 0.3 else 1.0), 0.064, 0.10), 0.006)
         s.stop((-1.3, 1.0, t / 2), (1.4, 2.0, t)).stop((1.72, 0.9, t / 2), (0.56, 1.8, t)).stop((0.45, 0.42, t / 2), (2.1, 0.84, t))
     elif k == 2:
         s.of("wall", (1, 1, 1), 1.0)
@@ -540,5 +600,9 @@ def shelter():
 
 
 def make():
-    return [shop_shut(k) for k in range(3)] + [shop_half(0), shop_half(1), shop_grocer(), shop_cloth(), shop_spice(), shop_copper(), shop_cafe(), shop_workshop(), shop_baker()] + \
+    every = [shop_shut(k) for k in range(3)] + [shop_half(0), shop_half(1), shop_grocer(), shop_cloth(), shop_spice(), shop_copper(), shop_cafe(), shop_workshop(), shop_baker()] + \
         [kiosk(0), kiosk(1)] + [yard(k) for k in range(4)] + [shelter()]
+    for s in every:
+        if s.name.startswith("shop_"):
+            s.shelter(W / 2 - 0.1, 0.1, D - 0.15)
+    return every

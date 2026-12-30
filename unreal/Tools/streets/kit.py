@@ -420,6 +420,14 @@ class Shape:
         self.vapour.append((self.now.point(p), kind))
         return self
 
+    def shelter(self, x, z0, z1, y=2.5):
+        """What stands within `x` of the middle, between `z0` and `z1`, below `y`, has a roof over it: no rain falls there and no sand (a solid thing's
+        sway, which it has no use for, says so: Shaders/WowStreets.ush, WowStreet)."""
+        for stuff, k in self.sections.items():
+            if stuff in looks.NUMBER:
+                k.uv2 = [(a, 1.0 if abs(p[0]) < x and z0 < p[2] < z1 and p[1] < y else b) for (a, b), p in zip(k.uv2, k.v)]
+        return self
+
     def bounds(self):
         v = [p for s in self.sections.values() for p in s.v]
         return [min(p[k] for p in v) for k in range(3)], [max(p[k] for p in v) for k in range(3)]

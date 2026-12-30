@@ -120,6 +120,7 @@ own scripts; the scripts are in the repository, what they write into `unreal/Imp
 | `/Game/Op` (the transport, its hold, the parachute, the gear) | `make_plane.py`, `make_chute.py`, `make_gear.py`, `import_plane.py` | our own shapes; the measures of the transport are those of `assets/vehicles/transport_plane` (Dave Love, CC BY 4.0, above) |
 | `/Game/Modes` (flags, masts, posts, the supply drop, the storm) | `make_modes.py`, `import_modes.py` | our own work, with Poly Haven scans (CC0) already in `assets/models` |
 | `/Game/Streets` `M_StreetBurnt`, `M_StreetBare`, `M_StreetFire`, `loose_*`, `flames` (a burnt car, an emptied stall, fire, loose fruit) | `Tools/streets/loose.py`, `street_materials.py`, `Shaders/WowStreets.ush` | our own work, drawn from numbers |
+| `/Game/Streets/Meshes/arm_lamp` (the lamp on a wall), the houses' plaster in `M_Street` | `Tools/streets/above.py`, `street_materials.py`, `Shaders/WowStreets.ush` | our own work, drawn from numbers; the plaster's grain is a CC0 scan already in `assets/textures` |
 | `/Game/Streets/Rooms`, `Floors_<city>` (what stands in the open houses: cushions, rugs, coffee, chests, floors) | `Tools/streets/home.py`, `import_rooms.py`, `Shaders/WowRooms.ush` | our own work, drawn from numbers; the carpets are the streets' own sheet |
 | `/Game/UI` (icons, weapons' outlines, small maps) | `draw_ui.py`, `draw_guns.py`, `import_ui.py` | the owner's icons in `assets/ui`; the rest our own work; the maps from OpenStreetMap data (ODbL) |
 | `/Game/Audio/Ambience` (the cities' sounds, the radio) | `make_sounds.py`, `import_ambience.py` | our own work, synthesised; no recording |
@@ -303,6 +304,76 @@ The phones' 1K copies of these five sets are the 2K files halved (Lanczos, JPEG 
 2026-10-31 (CC0 allows it); the unit test `test_every_2k_file_has_a_phone_copy` needs them.
 
 The same files serve the Unreal project later (CC0 imports into any engine).
+
+## Photographs on the Unreal project's signs and bills (CC0 1.0 and public domain), downloaded 2026-12-30
+
+From Wikimedia Commons, each one's licence read there on that day (the ones marked "Unsplash" were given to Commons while Unsplash
+itself was CC0, before June 2017). Each was looked at by eye: no legible brand, no face to be known, no place of prayer. Cut and
+scaled to 900 px in `unreal/Tools/streets/photos/` (`SOURCES.csv` there says the same as this table), printed into
+`/Game/Streets/Textures/T_StreetPrint` by `print_sheet.swift`. The shops, brands and films on the signs are made up.
+
+| File | Used on | Title on Commons | Author | Licence | Source |
+|---|---|---|---|---|---|
+| `fruit.jpg` | greengrocer's board, newspaper | Fresh Oranges (Unsplash).jpg | Erol Ahmed erol | CC0 | https://commons.wikimedia.org/wiki/File:Fresh_Oranges_%28Unsplash%29.jpg |
+| `juice.jpg` | juice shop's board | Orange Fruit (Unsplash).jpg | Keilidh Ewan keilidhewan | CC0 | https://commons.wikimedia.org/wiki/File:Orange_Fruit_%28Unsplash%29.jpg |
+| `coffee.jpg` | kiosk's board, coffee poster | Coffee beans (Unsplash).jpg | Mark  Daynes markdaynes | CC0 | https://commons.wikimedia.org/wiki/File:Coffee_beans_%28Unsplash%29.jpg |
+| `candy.jpg` | kiosk's board | Easter candy (Unsplash).jpg | Tim Gouw punttim | CC0 | https://commons.wikimedia.org/wiki/File:Easter_candy_%28Unsplash%29.jpg |
+| `phone.jpg` | telephone shop's board | Hand holding iphone with a setting sun (Unsplash).jpg | Jordan McQueen jordanfmcqueen | CC0 | https://commons.wikimedia.org/wiki/File:Hand_holding_iphone_with_a_setting_sun_%28Unsplash%29.jpg |
+| `shawarma.jpg` | shawarma shop's board | BBQ Skewers (Unsplash).jpg | Jessie Beck beatnomad | CC0 | https://commons.wikimedia.org/wiki/File:BBQ_Skewers_%28Unsplash%29.jpg |
+| `fish.jpg` | fishmonger's board | Fish at the Market (Unsplash).jpg | Jakub Kapusnak foodiesfeed | CC0 | https://commons.wikimedia.org/wiki/File:Fish_at_the_Market_%28Unsplash%29.jpg |
+| `bulb.jpg` | electrician's board | Glowing bulbs (Unsplash).jpg | Patrick Tomasso impatrickt | CC0 | https://commons.wikimedia.org/wiki/File:Glowing_bulbs_%28Unsplash%29.jpg |
+| `keys.jpg` | locksmith's board | Greece padlocked fence (Unsplash).jpg | Jason Blackeye jeisblack | CC0 | https://commons.wikimedia.org/wiki/File:Greece_padlocked_fence_%28Unsplash%29.jpg |
+| `toys.jpg` | toy shop's board | Yellow toy train (Unsplash).jpg | Dan Paul idantero | CC0 | https://commons.wikimedia.org/wiki/File:Yellow_toy_train_%28Unsplash%29.jpg |
+| `tools.jpg` | workshop's board | Car Restoration Workshop (Unsplash).jpg | Igor Ovsyannykov igorovsyannykov | CC0 | https://commons.wikimedia.org/wiki/File:Car_Restoration_Workshop_%28Unsplash%29.jpg |
+| `travel.jpg` | travel agent's board | A wing tip of an airplane (40118125441).jpg | U.S. Department of Agriculture | Public domain | https://commons.wikimedia.org/wiki/File:A_wing_tip_of_an_airplane_%2840118125441%29.jpg |
+| `bike.jpg` | bicycle shop's board | Green bicycle leaning on the wall.jpg | www.Pixel.la Free Stock Photos | CC0 | https://commons.wikimedia.org/wiki/File:Green_bicycle_leaning_on_the_wall.jpg |
+| `thread.jpg` | haberdasher's board | Pile of thread (Unsplash).jpg | Terri Bleeker terri_bleeker | CC0 | https://commons.wikimedia.org/wiki/File:Pile_of_thread_%28Unsplash%29.jpg |
+| `plants.jpg` | seed shop's board | Weathered Pots (Unsplash).jpg | Igor Ovsyannykov igorovsyannykov | CC0 | https://commons.wikimedia.org/wiki/File:Weathered_Pots_%28Unsplash%29.jpg |
+| `grocery.jpg` | grocer's board | Fresh Vegetable Produce (Unsplash).jpg | Sven Scheuermeier sveninho | CC0 | https://commons.wikimedia.org/wiki/File:Fresh_Vegetable_Produce_%28Unsplash%29.jpg |
+| `barber.jpg` | barber's board | Head shaved by barber (Unsplash).jpg | Phùng Hải pminhai | CC0 | https://commons.wikimedia.org/wiki/File:Head_shaved_by_barber_%28Unsplash%29.jpg |
+| `meat.jpg` | butcher's board | Steak and Herbs (Unsplash).jpg | Jez Timms jeztimms | CC0 | https://commons.wikimedia.org/wiki/File:Steak_and_Herbs_%28Unsplash%29.jpg |
+| `glasses.jpg` | optician's board | Tortoise glasses (Unsplash).jpg | Keilidh Ewan keilidhewan | CC0 | https://commons.wikimedia.org/wiki/File:Tortoise_glasses_%28Unsplash%29.jpg |
+| `oud.jpg` | concert poster (two inks) | Ūd MET DP340079.jpg | Manol (Emmanuel Venios) | CC0 | https://commons.wikimedia.org/wiki/File:%C5%AAd_MET_DP340079.jpg |
+| `oldcity.jpg` | film poster, newspaper | 'Friendship alleys' in Yazd, Iran. (Unsplash).jpg | Sander van Dijk sandervd | CC0 | https://commons.wikimedia.org/wiki/File:%27Friendship_alleys%27_in_Yazd,_Iran._%28Unsplash%29.jpg |
+| `ball.jpg` | match poster | Goalkeeper through the soccer goal net (Unsplash).jpg | Dan Gold danielcgold | CC0 | https://commons.wikimedia.org/wiki/File:Goalkeeper_through_the_soccer_goal_net_%28Unsplash%29.jpg |
+| `tea.jpg` | tea poster, tin | GlassTeaPot(withYellowRoses).jpg | Vee-O | CC0 | https://commons.wikimedia.org/wiki/File:GlassTeaPot%28withYellowRoses%29.jpg |
+| `kettle.jpg` | housewares' board, tea painted on a wall | Copper tea kettles (Unsplash).jpg | Athena Lam thecupandtheroad | CC0 | https://commons.wikimedia.org/wiki/File:Copper_tea_kettles_%28Unsplash%29.jpg |
+| `dates.jpg` | date festival's poster | Dates 10-8-09-101309 copy.jpg | Loorie Cooper | Public domain | https://commons.wikimedia.org/wiki/File:Dates_10-8-09-101309_copy.jpg |
+| `soap.jpg` | soap poster | Hand crafted soap (Unsplash).jpg | Kristina Balić daisyk9 | CC0 | https://commons.wikimedia.org/wiki/File:Hand_crafted_soap_%28Unsplash%29.jpg |
+| `calligraphy.jpg` | exhibition's poster | Fountain pen nib (Unsplash).jpg | MJ S seikco | CC0 | https://commons.wikimedia.org/wiki/File:Fountain_pen_nib_%28Unsplash%29.jpg |
+| `fair.jpg` | fair's poster | Ferris wheel at a fairground (Unsplash).jpg | 301+ Kim 301px | CC0 | https://commons.wikimedia.org/wiki/File:Ferris_wheel_at_a_fairground_%28Unsplash%29.jpg |
+| `chess.jpg` | chess poster | Gold-Silver Chess Set.jpg | The People's Internet | CC0 | https://commons.wikimedia.org/wiki/File:Gold-Silver_Chess_Set.jpg |
+| `lantern.jpg` | puppet theatre's poster | Lanterns at a bazaar (Unsplash).jpg | Wei Pan weipanux | CC0 | https://commons.wikimedia.org/wiki/File:Lanterns_at_a_bazaar_%28Unsplash%29.jpg |
+| `race.jpg` | bicycle race's poster | Men cycling in Turin city (Unsplash).jpg | paolo candelo paolocandelo | CC0 | https://commons.wikimedia.org/wiki/File:Men_cycling_in_Turin_city_%28Unsplash%29.jpg |
+| `heritage.jpg` | heritage week's poster | Camel Pit Stop (Unsplash).jpg | José Martín Ramírez C martinirc | CC0 | https://commons.wikimedia.org/wiki/File:Camel_Pit_Stop_%28Unsplash%29.jpg |
+| `berries.jpg` | juice painted on a wall | Basket of raspberry (Unsplash).jpg | Ashim D’Silva randomlies | CC0 | https://commons.wikimedia.org/wiki/File:Basket_of_raspberry_%28Unsplash%29.jpg |
+| `paint.jpg` | paints on a wall | Paint brushes (Unsplash).jpg | RhondaK Native Florida Folk Artist rhondak | CC0 | https://commons.wikimedia.org/wiki/File:Paint_brushes_%28Unsplash%29.jpg |
+| `olives.jpg` | tin, soap painted on a wall | Olive Oil (Unsplash).jpg | Roberta Sorge robertina | CC0 | https://commons.wikimedia.org/wiki/File:Olive_Oil_%28Unsplash%29.jpg |
+| `olives2.jpg` | tin | Bucket with olives and a ladle.jpg | Clem Onojeghuo clemono2 | CC0 | https://commons.wikimedia.org/wiki/File:Bucket_with_olives_and_a_ladle.jpg |
+| `desert.jpg` | tin, newspaper | Camel train sunset. (Unsplash).jpg | Ron Fung oriz | CC0 | https://commons.wikimedia.org/wiki/File:Camel_train_sunset._%28Unsplash%29.jpg |
+| `tomato.jpg` | tin | Tomatoes For Sale (Unsplash).jpg | Thomas Martinsen faceline | CC0 | https://commons.wikimedia.org/wiki/File:Tomatoes_For_Sale_%28Unsplash%29.jpg |
+| `cheese.jpg` | tin | Greek feta.jpg | Jon Sullivan | Public domain | https://commons.wikimedia.org/wiki/File:Greek_feta.jpg |
+| `almonds.jpg` | tin | Healthy Almond Snack (Unsplash).jpg | Juan José Valencia Antía juanantia | CC0 | https://commons.wikimedia.org/wiki/File:Healthy_Almond_Snack_%28Unsplash%29.jpg |
+| `sea.jpg` | tin | Green Cliff Calm Sea (Unsplash).jpg | Blair Fraser mrblairfraser | CC0 | https://commons.wikimedia.org/wiki/File:Green_Cliff_Calm_Sea_%28Unsplash%29.jpg |
+| `stadium.jpg` | newspaper | Cape Town Stadium, Cape Town, South Africa (Unsplash).jpg | Deklerk Basson dkbasson | CC0 | https://commons.wikimedia.org/wiki/File:Cape_Town_Stadium,_Cape_Town,_South_Africa_%28Unsplash%29.jpg |
+
+Under the paint of the wooden and iron boards: Poly Haven's `weathered_brown_planks` and `rusty_metal_02` (CC0, already above).
+
+### The sign writers' fonts (SIL Open Font License 1.1), downloaded 2026-12-30
+
+From https://github.com/google/fonts (`ofl/`), unchanged, each with its licence, in `unreal/Tools/streets/fonts/`. Only the pictures
+of their letters are in the game, not the fonts.
+
+| File | Family | Copyright |
+|---|---|---|
+| `ArefRuqaa-Bold.ttf` | Aref Ruqaa | The Aref Ruqaa Project Authors; Reserved Font Name EURM10 |
+| `Rakkas-Regular.ttf` | Rakkas | Zeynep Akay |
+| `Lalezar-Regular.ttf` | Lalezar | The Lalezar Project Authors |
+| `Amiri-Bold.ttf` | Amiri | The Amiri Project Authors |
+| `ReemKufi.ttf` | Reem Kufi | The Reem Kufi Project Authors; Reserved Font Name "Josefin Sans" |
+| `Katibeh-Regular.ttf` | Katibeh | KB-Studio, Lasse Fister, Eduardo Tunni |
+| `Jomhuria-Regular.ttf` | Jomhuria | KB-Studio, Lasse Fister, Sorkin Type Co, Khaled Hosny |
+| `Gulzar-Regular.ttf` | Gulzar | The Gulzar Project Authors |
 
 ## Generated with Google Gemini (owner's Gemini Pro account), 2026-11-28
 

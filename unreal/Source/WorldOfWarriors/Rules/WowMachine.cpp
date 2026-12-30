@@ -107,4 +107,52 @@ int FpsNow(const Plan& P, int Asked, int Heat, bool bSaving)
 	return Heat >= 2 || bSaving ? std::min(Fps, 30) : Fps;
 }
 
+double CostOf(int Level)
+{
+	// Streets of Riyadh and Cairo at 1920x1080 on an M3 Max: some 105, 78, 52, 35 and 18 frames a second.
+	static const double Cost[Levels] = {0.5, 0.75, 1.0, 1.5, 3.0};
+	return Cost[std::clamp(Level, 0, Levels - 1)];
+}
+
+int MostFor(const Facts& F)
+{
+	const double Memory = Known(F.MemoryGb), Video = Known(F.VideoGb);
+	int Most = 3;
+	if (Memory > 0.0 && Memory < 14.0)
+	{
+		Most = Memory < 7.0 ? 0 : (Memory < 11.0 ? 1 : 2);
+	}
+	if (Video > 0.0 && Video < 7.5)
+	{
+		Most = std::min(Most, Video < 3.5 ? 0 : (Video < 5.5 ? 1 : 2));
+	}
+	return Most;
+}
+
+Fitted Fit(double Ms, double Pixels, double OutPixels, double Fps, int Most)
+{
+	if (!(Known(Ms) > 0.0) || !(Known(Pixels) > 0.0) || !(Known(OutPixels) > 0.0))
+	{
+		return {std::min(1, std::max(Most, 0)), 80.0};
+	}
+	// Part of a frame is the same at any size (shadows, the light's own scene, the meshes).
+	constexpr double Fixed = 0.4;
+	const double Budget = 1000.0 / std::clamp(Known(Fps) > 0.0 ? Fps : 60.0, 24.0, 240.0) * 0.94;
+	// A finer screen hides a smaller picture better.
+	const double Least = OutPixels > 6.0e6 ? 50.0 : (OutPixels > 3.0e6 ? 58.0 : 67.0);
+	const auto ShareAt = [&](int Level) {
+		const double Room = (Budget / (Ms * CostOf(Level)) - Fixed) / (1.0 - Fixed);
+		return Room > 0.0 ? std::sqrt(Room * Pixels / OutPixels) * 100.0 : 0.0;
+	};
+	for (int Level = std::clamp(Most, 0, Levels - 2); Level > 0; --Level)
+	{
+		const double Share = ShareAt(Level);
+		if (Share >= Least)
+		{
+			return {Level, std::min(100.0, std::floor(Share / 5.0) * 5.0)};
+		}
+	}
+	return {0, std::clamp(std::floor(ShareAt(0) / 5.0) * 5.0, 50.0, 100.0)};
+}
+
 }  // namespace Wow::Machine

@@ -17,6 +17,10 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Game/WowGameState.h"
+#include "Components/StaticMeshComponent.h"
+#include "DynamicRHI.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -149,13 +153,34 @@ public:
 		{
 			Frames = GFrameCounter;
 			CountFrom = Now;
+			GpuMs = 0.0;
 			return false;
 		}
+		GpuMs += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 		if (Now - CountFrom < (Settles < SettleSeconds ? 0.0 : CountSeconds))
 		{
 			return false;
 		}
-		Test->AddInfo(FString::Printf(TEXT("VIEW %s: %.1f frames a second"), *Views[Index].Name, static_cast<double>(GFrameCounter - Frames) / FMath::Max(Now - CountFrom, 0.001)));
+		Test->AddInfo(FString::Printf(TEXT("VIEW %s: %.1f frames a second, the GPU %.1f ms"), *Views[Index].Name, static_cast<double>(GFrameCounter - Frames) / FMath::Max(Now - CountFrom, 0.001),
+			GpuMs / FMath::Max<double>(static_cast<double>(GFrameCounter - Frames), 1.0)));
+		// What the middle of the picture is of: the piece and its material.
+		FHitResult Hit;
+		FCollisionQueryParams Query(NAME_None, true);
+		Query.bReturnFaceIndex = true;
+		const FVector Eye = Camera->GetActorLocation();
+		if (World->LineTraceSingleByChannel(Hit, Eye, Eye + Camera->GetActorForwardVector() * 30000.0, ECC_Visibility, Query) && Hit.GetComponent())
+		{
+			int32 Section = INDEX_NONE;
+			const UMaterialInterface* Look = Hit.GetComponent()->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section);
+			const UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Hit.GetComponent());
+			FString Looks = Look ? Look->GetName() : FString();
+			for (int32 M = 0; !Look && M < FMath::Min(Hit.GetComponent()->GetNumMaterials(), 12); ++M)
+			{
+				Looks += (M ? TEXT(" ") : TEXT("")) + GetNameSafe(Hit.GetComponent()->GetMaterial(M));
+			}
+			Test->AddInfo(FString::Printf(TEXT("SEES %s: %s, mesh %s, %.1f m, of %s"), *Views[Index].Name, *GetNameSafe(Hit.GetActor()), *GetNameSafe(Piece ? Piece->GetStaticMesh().Get() : nullptr),
+				Hit.Distance * 0.01, *Looks));
+		}
 		FScreenshotRequest::RequestScreenshot(TEXT("Look_") + Views[Index].Name, false, false);
 		++Index;
 		Since = -1.0;
@@ -182,6 +207,7 @@ private:
 	double Since = -1.0;
 	double CountFrom = 0.0;
 	uint64 Frames = 0;
+	double GpuMs = 0.0;
 };
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowLookTest, "WorldOfWarriors.Look.Map",

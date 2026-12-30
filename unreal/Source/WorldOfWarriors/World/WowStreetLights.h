@@ -42,10 +42,14 @@ private:
 		double Reach = 0.0;        // seen this far (cm), fading over the last third
 		double Fade = 0.0;         // ... or as far as the pool goes, where there are more in reach
 	};
+	// Lamps on arms from the houses' walls wherever a street would be dark: the maps have a lamp every so often on
+	// their widest roads only. Each machine finds the same ones, from the same walls.
+	void FillDarkStreets();
 	void Pick(FKind& Kind, const FVector& Eye);
 	void Shine(FKind& Kind, const FVector& Eye, float Candela, float Night);
 
 	FKind Kinds[2];
+	TArray<FVector> AllLamps;     // the map's and those on the walls
 	double PickLeft = 0.0;
 	bool bShown = false;
 

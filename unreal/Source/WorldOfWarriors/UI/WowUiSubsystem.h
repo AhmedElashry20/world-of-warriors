@@ -9,6 +9,7 @@
 #include "Rules/WowKeys.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
+#include "UI/WowFitting.h"
 
 #include "WowUiSubsystem.generated.h"
 
@@ -91,6 +92,9 @@ public:
 	static void Play(FName Sound, float Volume = 1.f, float Pitch = 1.f);
 	void PlayMusic(bool bOn);
 	void ApplyVolumes();
+
+	// ---- The graphics levels this machine can hold ----
+	FWowFitting Fitting;
 
 	// ---- The hands ----
 	static bool UsingPad() { return bPadInHand; }

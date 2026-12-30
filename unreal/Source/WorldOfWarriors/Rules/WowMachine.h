@@ -44,4 +44,21 @@ Tier ByProfile(const std::string& Profile);
 // cool, 1 warm, 2 hot, 3 about to slow itself down.
 int FpsNow(const Plan& P, int Asked, int Heat, bool bSaving);
 
+// ---- Fitted by the game's own picture ----
+// (The engine's short test of the GPU gives the same nonsense for every step on Apple's: the game draws one
+// of its cities at level High for two seconds instead, and reckons from what a frame of it took.)
+constexpr int Levels = 5;         // low, medium, high, ultra, cinematic
+constexpr int FitLevel = 2;       // the one it is measured at
+double CostOf(int Level);         // a frame's time beside High's
+struct Fitted
+{
+	int Quality = FitLevel;
+	double Share = 100.0;         // the picture's own size, percent of the screen's a side
+};
+// The highest level this machine may take for its memory (never the cinematic one).
+int MostFor(const Facts& F);
+// The best level, and the size within it, that holds `Fps` on a screen of `OutPixels`, when a frame of High
+// with `Pixels` took `Ms`.
+Fitted Fit(double Ms, double Pixels, double OutPixels, double Fps, int Most);
+
 }  // namespace Wow::Machine

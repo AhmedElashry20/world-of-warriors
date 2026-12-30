@@ -163,9 +163,9 @@ def up_balcony(k):
     while x < 1.0:
         w = r.uniform(0.35, 0.7)
         h = r.uniform(0.5, 0.95)
-        s.of("cloth", shade(rgb(r.choice(("#e4e2dc", "#c8584a", "#8aa8b8", "#d8c8a0", "#6a7a9a", "#e4e2dc", "#a8c0a0"))), r.uniform(0.8, 1.0)))
+        s.of("hung", shade(rgb(r.choice(("#e4e2dc", "#c8584a", "#8aa8b8", "#d8c8a0", "#6a7a9a", "#e4e2dc", "#a8c0a0"))), r.uniform(0.8, 1.0)))
         p = r.uniform(0, 9)
-        s.sheet(lambda u, v, x=x, w=w, h=h, p=p: (x + w * u, top + 0.03 - h * v, D + out + 0.02 + 0.03 * math.sin(u * 8 + p) * (0.3 + v)), 6, 5, True, uv=lambda u, v, w=w, h=h: (u * w, v * h), sway=lambda u, v: 0.4 * v)
+        s.sheet(lambda u, v, x=x, w=w, h=h, p=p: (x + w * u, top + 0.03 - h * v, D + out + 0.02 + 0.03 * math.sin(u * 8 + p) * (0.3 + v)), 6, 8, True, uv=lambda u, v, w=w, h=h: (u * w, v * h), sway=lambda u, v, h=h: 0.7 * h * v ** 1.2)
         x += w + r.uniform(0.05, 0.4)
     return s
 

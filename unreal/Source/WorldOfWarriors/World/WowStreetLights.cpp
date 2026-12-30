@@ -1,21 +1,30 @@
 #include "World/WowStreetLights.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Fx/WowFxSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Scalability.h"
+#include "World/WowPlayArea.h"
 
 namespace
 {
 	// (Against a sun of 9 and a moon of 0.36 on the ground: Tools/import_city.py, light().)
-	TAutoConsoleVariable<float> CVarLamp(TEXT("wow.StreetLamp"), 230.f, TEXT("A street lamp's light (candela)"));
+	TAutoConsoleVariable<float> CVarLamp(TEXT("wow.StreetLamp"), 430.f, TEXT("A street lamp's light (candela)"));
 	TAutoConsoleVariable<float> CVarLantern(TEXT("wow.DoorLantern"), 6.f, TEXT("A door lantern's light (candela)"));
 	TAutoConsoleVariable<int32> CVarShadows(TEXT("wow.LampShadows"), 1, TEXT("Whether the street lamps throw shadows"));
 
-	constexpr int32 LampPool = 24;
+	// (By the shadows' level: each of them throws its own.)
+	constexpr int32 LampPools[] = {10, 16, 24, 34, 48};
+	constexpr double LampEvery = 2600.0;   // cm from one to the next, at the least
+	constexpr double ArmHeight = 520.0;    // the arm's plate, over the street
+	constexpr double ArmOut = 146.0, ArmUp = 30.0;   // the lens, from the plate
 	constexpr int32 LanternPool = 40;
 	constexpr double PickEvery = 0.25;   // s
 	// The Godot version's colours of the same lamps (night_light.gdshaderinc, night_light.gd).
@@ -53,7 +62,7 @@ void AWowStreetLights::BeginPlay()
 			{
 				USpotLightComponent* Spot = NewObject<USpotLightComponent>(this);
 				Spot->SetOuterConeAngle(76.f);
-				Spot->SetInnerConeAngle(30.f);
+				Spot->SetInnerConeAngle(44.f);
 				Spot->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
 				L = Spot;
 			}
@@ -65,7 +74,7 @@ void AWowStreetLights::BeginPlay()
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetIntensityUnits(ELightUnits::Candelas);
 			L->SetLightColor(bStreet ? LampColour : LanternColour, false);
-			L->SetAttenuationRadius(bStreet ? 1700.f : 900.f);
+			L->SetAttenuationRadius(bStreet ? 2100.f : 900.f);
 			L->SetSourceRadius(bStreet ? 14.f : 6.f);
 			L->SetCastShadows(bStreet && CVarShadows.GetValueOnGameThread() != 0);
 			L->SetVolumetricScatteringIntensity(bStreet ? 1.5f : 0.f);
@@ -77,8 +86,85 @@ void AWowStreetLights::BeginPlay()
 			Made.Add(L);
 		}
 	};
-	Make(Kinds[0], Lamps, LampPool, 16000.0, true);
+	AllLamps = Lamps;
+	FillDarkStreets();
+	const int32 Level = FMath::Clamp(Scalability::GetQualityLevels().ShadowQuality, 0, static_cast<int32>(UE_ARRAY_COUNT(LampPools)) - 1);
+	Make(Kinds[0], AllLamps, LampPools[Level], 16000.0, true);
 	Make(Kinds[1], Lanterns, LanternPool, 8000.0, false);
+}
+
+void AWowStreetLights::FillDarkStreets()
+{
+	UStaticMesh* Arm = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Streets/Meshes/arm_lamp.arm_lamp"));
+	const TActorIterator<AWowPlayArea> First(GetWorld());
+	const AWowPlayArea* Area = First ? *First : nullptr;
+	// (The walled town of old has no such lamps, nor any on posts.)
+	if (!Arm || !Area || Lamps.IsEmpty())
+	{
+		return;
+	}
+	const double From = FPlatformTime::Seconds();
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(WowStreetLamps), true);
+	const FCollisionObjectQueryParams Houses(ECC_WorldStatic);
+	const auto Wall = [&](const FVector& A, const FVector& Way, double Far, FHitResult& Hit) {
+		return GetWorld()->LineTraceSingleByObjectType(Hit, A, A + Way * Far, Houses, Query) && !Hit.bStartPenetrating && FMath::Abs(Hit.ImpactNormal.Z) < 0.08;
+	};
+	TArray<FTransform> Arms;
+	for (const FVector& Street : Area->Streets)
+	{
+		const bool bLit = AllLamps.ContainsByPredicate([&Street](const FVector& L) { return FVector::DistSquared2D(L, Street) < FMath::Square(LampEvery); });
+		if (bLit)
+		{
+			continue;
+		}
+		const FVector Up = Street + FVector(0.0, 0.0, ArmHeight);
+		FHitResult Best;
+		double Nearest = 900.0;
+		for (int32 I = 0; I < 12; ++I)
+		{
+			const FVector Way = FRotator(0.0, I * 30.0, 0.0).Vector();
+			FHitResult Hit;
+			if (Wall(Up, Way, Nearest, Hit) && Hit.Distance > 190.0)
+			{
+				Nearest = Hit.Distance;
+				Best = Hit;
+			}
+		}
+		if (!Best.bBlockingHit)
+		{
+			continue;
+		}
+		// A plain piece of wall, no window and no edge: the same depth a little to each side and below.
+		const FVector Out = Best.ImpactNormal.GetSafeNormal2D(), Along(-Out.Y, Out.X, 0.0);
+		bool bPlain = true;
+		for (const FVector& Off : {Along * 22.0, Along * -22.0, FVector(0.0, 0.0, 34.0), FVector(0.0, 0.0, -60.0), FVector(0.0, 0.0, -140.0)})
+		{
+			FHitResult Hit;
+			bPlain = bPlain && Wall(Best.ImpactPoint + Out * 60.0 + Off, -Out, 90.0, Hit) && FMath::Abs(Hit.Distance - 60.0) < 4.0;
+		}
+		// ... and nothing hanging where the head is to be.
+		FHitResult Hung;
+		bPlain = bPlain && !GetWorld()->LineTraceSingleByObjectType(Hung, Best.ImpactPoint + Out * 8.0 + FVector(0.0, 0.0, 14.0), Best.ImpactPoint + Out * 185.0 + FVector(0.0, 0.0, 34.0), Houses, Query);
+		if (!bPlain)
+		{
+			continue;
+		}
+		// (The shapes stand with their backs to the wall, their fronts down their own -X.)
+		Arms.Emplace((-Out).Rotation(), Best.ImpactPoint);
+		AllLamps.Add(Best.ImpactPoint + Out * ArmOut + FVector(0.0, 0.0, ArmUp - 8.0));
+	}
+	if (Arms.Num() > 0)
+	{
+		UInstancedStaticMeshComponent* Held = NewObject<UInstancedStaticMeshComponent>(this);
+		Held->SetStaticMesh(Arm);
+		Held->SetupAttachment(RootComponent);
+		Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Held->SetCastShadow(false);   // (its own light would throw its head over the whole street)
+		Held->bAffectDistanceFieldLighting = false;
+		Held->RegisterComponent();
+		Held->AddInstances(Arms, false, true);
+	}
+	UE_LOG(LogTemp, Display, TEXT("LAMPS: %d of the map's, %d on walls, %.0f ms"), Lamps.Num(), Arms.Num(), (FPlatformTime::Seconds() - From) * 1000.0);
 }
 
 void AWowStreetLights::Pick(FKind& Kind, const FVector& Eye)

@@ -120,13 +120,21 @@ def sounds():
 
 def weather():
     """What the weather tells every material (UWowFxSubsystem::StepRain): how wet, how hard it rains,
-    how much dust, the wind (m/s)."""
+    how much sand is in the air, how much of it has lain down since the last rain, the wind (m/s)."""
     path = HOME + "/MPC_Weather"
     if EAL.does_asset_exist(path):
-        return EAL.load_asset(path)
+        c = EAL.load_asset(path)
+        numbers = list(c.get_editor_property("scalar_parameters"))
+        if "Laid" not in [str(p.get_editor_property("parameter_name")) for p in numbers]:
+            p = unreal.CollectionScalarParameter()
+            p.set_editor_property("parameter_name", "Laid")
+            p.set_editor_property("default_value", 0.0)
+            c.set_editor_property("scalar_parameters", numbers + [p])
+            EAL.save_loaded_asset(c)
+        return c
     c = TOOLS.create_asset("MPC_Weather", HOME, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     numbers = []
-    for name in ("Wet", "Rain", "Dust"):
+    for name in ("Wet", "Rain", "Dust", "Laid"):
         p = unreal.CollectionScalarParameter()
         p.set_editor_property("parameter_name", name)
         p.set_editor_property("default_value", 0.0)

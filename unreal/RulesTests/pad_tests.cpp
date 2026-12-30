@@ -282,3 +282,33 @@ TEST(machine_each_gets_what_it_can_hold)
 	Check(Phone.bPlainCity && Phone.MapMb <= 1600, "a phone's map within its memory");
 	Check(FpsNow(Phone, 0, 0, false) == 60 && FpsNow(Phone, 0, 2, false) == 30 && FpsNow(Phone, 0, 0, true) == 30 && FpsNow(Phone, 30, 0, false) == 30, "hot or saving: 30");
 }
+
+TEST(machine_is_fitted_by_what_a_frame_takes)
+{
+	using namespace Wow::Machine;
+	const double Full = 1920.0 * 1080.0, Four = 3840.0 * 2160.0;
+	const auto Holds = [](const Fitted& F, double Ms, double Pixels, double Out, double Fps) {
+		const double Size = Out * F.Share * F.Share / 10000.0;
+		return Ms * CostOf(F.Quality) * (0.4 + 0.6 * Size / Pixels) <= 1000.0 / Fps;
+	};
+	Check(Fit(18.7, Full, Full, 60.0, 3).Quality == 2, "the Mac this was measured on: high, a little under full size");
+	Check(Fit(6.0, Full, Full, 60.0, 3).Quality == 3 && Fit(6.0, Full, Full, 60.0, 3).Share == 100.0, "three times as fast: ultra, full size");
+	Check(Fit(6.0, Full, Full, 60.0, 1).Quality == 1, "held back by its memory");
+	Check(Fit(70.0, Full, Full, 60.0, 3).Quality == 0 && Fit(400.0, Full, Full, 60.0, 3).Share == 50.0, "a slow one: low, never under half");
+	Check(Fit(18.7, Full, Full, 30.0, 3).Quality == 3, "30 asked: more to look at");
+	Check(Fit(0.0, 0.0, 0.0, 60.0, 3).Quality == 1, "nothing measured: the middle");
+	Fitted Before{4, 100.0};
+	for (double Ms = 3.0; Ms < 60.0; Ms += 0.5)
+	{
+		for (const double Out : {Full, Four})
+		{
+			const Fitted F = Fit(Ms, Full, Out, 60.0, 3);
+			Check(F.Quality <= 3 && F.Share >= 50.0 && F.Share <= 100.0, "within what the page can show");
+			Check(F.Quality == 0 || Holds(F, Ms, Full, Out, 60.0), "it holds what it promises");
+		}
+		const Fitted F = Fit(Ms, Full, Full, 60.0, 3);
+		Check(F.Quality <= Before.Quality, "a slower machine never gets more");
+		Before = F;
+	}
+	Check(MostFor({Family::Desktop, 32.0, 0.0, 0.0, 12.0, 0.0}) == 3 && MostFor({Family::Desktop, 32.0, 0.0, 0.0, 4.0, 0.0}) == 1 && MostFor({Family::Mac, 8.0}) == 1, "by memory");
+}

@@ -7,7 +7,7 @@ and stretches it. What is on a wall has the wall at z = 0 and looks along +z."""
 import math
 import random
 
-from kit import TAU, Shape, add, at, mix, mul, rgb, shade
+from kit import TAU, Shape, add, at, mix, mul, rgb, shade, sub, unit
 from market import BRIGHT, GALV, GOWNS, IRON, STEEL, board, bowl, garment, hung, lantern, wood
 from sheets import ADVERTS, BANNERS, CARPETS, NUMBERS, PLATES, POSTERS
 
@@ -74,9 +74,9 @@ def washing(L):
             col = shade(rgb(r.choice(("#e8e6e0", "#dfe6ec", "#d8c8b8", "#b8c8d8", "#c8584a", "#e0d49a", "#8aa8a0", "#e8e6e0"))), r.uniform(0.85, 1.0))
             bars = r.random() < 0.3
             dark = shade(col, 0.6)
-            s.of("cloth", col)
+            s.of("hung", col)
             s.sheet(lambda u, v: (x + u * w, y + drop((x + u * w + L / 2) / L, 0.22 * L / 6) - y - h * v - 0.012 * math.sin(u * TAU * 2) * (1 - v), (0.02 + 0.05 * v) * math.sin(u * 9 + p) + 0.012), 16, 10, True,
-                    uv=lambda u, v: (u * w, v * h), sway=lambda u, v: v ** 1.3, col=(lambda u, v: dark if int(v * 10 + 0.1) in (2, 8) else col) if bars else None)
+                    uv=lambda u, v: (u * w, v * h), sway=lambda u, v: v ** 1.3 * min(1.0, h / 1.3), col=(lambda u, v: dark if int(v * 10 + 0.1) in (2, 8) else col) if bars else None)
             x += w
         else:
             col = shade(rgb(r.choice(GOWNS + BRIGHT[:6])), r.uniform(0.85, 1.05))
@@ -270,6 +270,23 @@ def wall_lamp():
     r = random.Random(4800)
     lantern(s, (0, -0.46, 0.42), 0.46, "#d8a040", r, 6)
     s.bulb((0, -0.5, 0.46), (1.0, 0.7, 0.4))
+    return s
+
+
+def arm_lamp():
+    """A street lamp on an arm from a house's wall: its plate, its conduit up from below, the head over the road."""
+    s = Shape("arm_lamp", "metal")
+    s.of("metal", "#6b6f70")
+    s.box((0, 0.1, 0.012), (0.16, 0.42, 0.024), 0.004)
+    s.tube([(0, 0.0, 0.02), (0, 0.10, 0.36), (0, 0.26, 0.86), (0, 0.33, 1.16)], 0.024, 8)
+    s.tube([(0, 0.26, 0.02), (0, 0.27, 0.46)], 0.010, 6)
+    s.of("cable", "#1c1c1c")
+    s.tube([(0.05, -1.5, 0.014), (0.05, -0.08, 0.014)], 0.012, 6)
+    s.of("metal", "#8b8f8e")
+    s.box((0, 0.36, 1.40), (0.20, 0.085, 0.56), 0.03)
+    s.box((0, 0.385, 1.16), (0.12, 0.07, 0.16), 0.02)
+    s.of("glow", (1.0, 0.80, 0.56))
+    s.box((0, 0.308, 1.46), (0.15, 0.024, 0.36), 0.008)
     return s
 
 
@@ -497,35 +514,73 @@ def wall_goods(k):
     return s
 
 
+def spray(s, p, way, long_, r, green, petal=None, leaf=0.075):
+    """One shoot of a climber from `p` along `way`, hanging more the longer it is: leaves by turns on its two sides,
+    folded along the middle and pointed, dark at its foot and light at its tip; `petal`: its last leaves are bracts, in threes."""
+    n = max(4, int(long_ / 0.026))
+    q, w = p, unit(way)
+    pts = [q]
+    tone = r.uniform(0.75, 1.1)
+    for i in range(n):
+        t = (i + 1) / n
+        w = unit((w[0] + r.uniform(-0.09, 0.09), w[1] - 0.075 - 0.05 * t, w[2] + r.uniform(-0.06, 0.05)))
+        q = add(q, w, long_ / n)
+        q = (q[0], q[1], max(0.025, q[2]))
+        pts.append(q)
+        head = math.degrees(math.atan2(w[0], w[2]))
+        flower = petal and t > 0.45 and r.random() < 0.85
+        for turn in ((r.uniform(0, 360), 120, 240) if flower else ((-1) ** i,)):
+            big = leaf * r.uniform(0.7, 1.15) * (0.72 if flower else 1.0 - 0.3 * t)
+            if flower:
+                s.of("leaf", shade(rgb(petal), r.uniform(0.72, 1.12) * tone))
+                yaw, pitch, roll = turn if turn > 119 else 0, (r.uniform(30, 78) if w[1] < -0.35 else r.uniform(-75, -25)), r.uniform(-25, 25)
+            else:
+                c = rgb(green)
+                s.of("leaf", shade((c[0] * (1 + 0.35 * t), c[1] * (1 + 0.12 * t), c[2]), r.uniform(0.7, 1.05) * tone * (0.62 + 0.5 * t)))
+                yaw, pitch, roll = head + turn * r.uniform(35, 80), r.uniform(5, 60), r.uniform(-35, 35)
+            with s.go(at(*q, yaw=yaw, pitch=pitch, roll=roll)):
+                s.sheet(lambda u, v: ((2 * u - 1) * big * 0.42 * math.sin(math.pi * v ** 0.72) ** 0.85, (0.10 if flower else 0.16) * big * abs(2 * u - 1) - 0.22 * big * v * v, big * v), 2, 3 if flower else 2, sway=lambda u, v: 0.05 + 0.10 * t)
+    s.of("bark", "#6d6238")
+    s.tube(pts[::3] + ([pts[-1]] if (len(pts) - 1) % 3 else []), [0.0035] * (len(pts[::3]) + (1 if (len(pts) - 1) % 3 else 0)), 3, caps=False)
+
+
 def vine(k):
-    """Bougainvillea or jasmine down a wall and over a door (0 magenta, 1 white)."""
+    """Bougainvillea or jasmine up a wall and over a door (0 magenta, 1 white): old stems, boughs along the wall's top, shoots
+    from all along them, hanging, the flowers where the sun is."""
     s = Shape("vine_%d" % k, "cloth")
     r = random.Random(5300 + k)
-    s.of("bark", "#6a5a44")
+    boughs = []
     for i in range(3):
-        x = r.uniform(-0.12, 0.12)
-        s.tube([(x, 0, 0.09), (x + r.uniform(-0.1, 0.1), 1.0, 0.06), (x * 2 + r.uniform(-0.2, 0.2), 2.0, 0.05), (r.uniform(-0.9, 0.9), 2.9, 0.09)], [0.03, 0.024, 0.018, 0.008], 7)
-    petal = "#b8246a" if k == 0 else "#e8e4d8"
-    for i in range(4200):
-        a = r.gauss(0, 1)
-        y = 2.6 + r.gauss(0, 0.3) - 0.16 * a * a
-        x = a * 0.62
-        if r.random() < 0.18:
-            y -= r.uniform(0, 1.3) * math.exp(-(x + 0.5) ** 2 * 2)
-        if y < 0.9:
+        x = r.uniform(-0.1, 0.1)
+        top = (x * 2 + (i - 1) * 0.24, 2.0 + 0.1 * i, 0.06)
+        boughs.append(([(x, 0, 0.08), (x + r.uniform(-0.08, 0.08), 0.7, 0.05), (x * 1.5 + (i - 1) * 0.08, 1.4, 0.06), top], [0.034, 0.028, 0.022, 0.017]))
+        for e in (-1, 1, -1, 1):
+            far = r.uniform(0.35, 1.45) * e
+            y = r.uniform(2.05, 2.9)
+            boughs.append(([top, (top[0] + far * 0.3, top[1] + (y - top[1]) * 0.7, 0.09), (top[0] * 0.5 + far * 0.7, y, 0.11), (far, y - r.uniform(0.05, 0.22), 0.13)], [0.016, 0.012, 0.008, 0.004]))
+    s.of("bark", "#75644c")
+    for pts, w in boughs:
+        s.tube(pts, w, 7)
+    petal, green = ("#c02a6c", "#4c7030") if k == 0 else ("#ece8dc", "#3f662c")
+    count = 0
+    while count < (400 if k == 0 else 380):
+        pts, _ = boughs[r.randrange(len(boughs))]
+        g = r.uniform(0, len(pts) - 1.001)
+        i = int(g)
+        p = add(pts[i], sub(pts[i + 1], pts[i]), g - i)
+        if p[1] < 1.2 or p[1] < 1.8 and r.random() < 0.6:
             continue
-        z = 0.06 + r.uniform(0, 0.28) * math.exp(-((y - 2.5) ** 2))
-        flower = r.random() < (0.5 if k == 0 else 0.22)
-        s.of("leaf", shade(rgb(petal if flower else "#4a7034"), r.uniform(0.65, 1.2)))
-        q = r.uniform(0.035, 0.065)
-        with s.go(at(x, y, z, yaw=r.uniform(-90, 90), pitch=r.uniform(-20, 70), roll=r.uniform(-60, 60))):
-            s.sheet(lambda u, v: ((u - 0.5) * q * 1.6 * math.sin(math.pi * (0.1 + 0.86 * v)), 0.2 * q * abs(2 * u - 1), q * 1.7 * v), 2, 2, sway=lambda u, v: 0.12)
+        count += 1
+        a = r.gauss(0, 0.9)
+        up = r.uniform(-0.5, 1.0) if p[1] > 2.3 else r.uniform(-0.7, 0.4)
+        long_ = r.uniform(0.18, 0.44) * (1.35 if r.random() < 0.12 else 1.0)
+        spray(s, p, (math.sin(a) * 1.0 + 0.35 * p[0], up, r.uniform(0.15, 0.95)), long_, r, green, petal if r.random() < (0.62 if k == 0 else 0.34) else None, 0.07 if k == 0 else 0.055)
     return s
 
 
 def make():
     out = [wires(L) for L in WIRES] + [washing(L) for L in WASHING] + [flags(L) for L in FLAGS] + [bulbs(L) for L in BULBS] + [lanterns(L) for L in LANTERNS]
-    out += [strips(L) for L in STRIPS] + [mats(L) for L in (4, 6)] + [pole_wires(), pole_lamp(0), pole_lamp(1), wall_lamp()]
+    out += [strips(L) for L in STRIPS] + [mats(L) for L in (4, 6)] + [pole_wires(), pole_lamp(0), pole_lamp(1), wall_lamp(), arm_lamp()]
     out += [posters(k) for k in range(3)] + [advert(k) for k in range(4)] + [name_board()] + [plate(k) for k in range(32)] + [number(k) for k in range(12)] + [banner(k) for k in range(4)]
     out += [meters(), drip(), dish(0), dish(1)] + [wall_goods(k) for k in range(6)] + [vine(0), vine(1)]
     return out

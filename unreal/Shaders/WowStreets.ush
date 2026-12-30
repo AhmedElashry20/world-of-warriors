@@ -14,14 +14,119 @@ float3 WowReliefAt(Texture2DArray Relief, float3 At, float2 Gx, float2 Gy, float
 	return float3(B, sqrt(saturate(1.0 - dot(B, B))));
 }
 
+// ---- The weather on it (/Game/Fx/MPC_Weather, set by UWowFxSubsystem::StepRain). `Air`: how wet it is, how hard it
+// rains, how much sand is in the air, how much of it has lain down since the last rain washed it off.
+
+static const float3 WowSandLies = float3(0.40, 0.272, 0.158);
+
+// Water running down an upright face: how much of it is there, and the slope of its skin along the face. `P`: metres
+// along the face and up. Each run has a drop at its head that goes down by fits, and a thin trail behind it.
+float WowRuns(float2 P, float T, float Hard, out float Slope)
+{
+	float Most = 0.0;
+	Slope = 0.0;
+	for (int L = 0; L < 2; ++L)
+	{
+		float X = P.x / (L == 0 ? 0.052 : 0.027) + L * 3.7, Id = floor(X);
+		float2 R = WowHash2(float2(Id, L * 17.0 + 3.0));
+		float Off = X - Id - 0.5 - (R.x - 0.5) * 0.3 - 0.13 * sin(P.y * 7.0 + R.x * 40.0) - 0.05 * sin(P.y * 19.0 + R.y * 17.0);
+		float Clock = T * lerp(0.10, 0.42, R.x);
+		float Age = frac((P.y + Clock + 0.05 * sin(Clock * 9.0 + R.y * 20.0)) / lerp(0.35, 1.1, R.y) + R.y * 7.0);
+		float Wide = lerp(0.19, 0.06, saturate(Age * 2.5));
+		float On = step(frac(R.x * 9.7 + R.y * 3.1), Hard) * smoothstep(Wide, Wide * 0.35, abs(Off)) * smoothstep(0.0, 0.015, Age) * pow(1.0 - Age, 0.6);
+		Slope = On > Most ? clamp(Off / Wide, -1.0, 1.0) * On : Slope;
+		Most = max(Most, On);
+	}
+	return Most;
+}
+
+// Anything that stands in the street, in the sand of a storm and in the rain. `Open`: 0 under a roof.
+void WowStreetAir(inout FWowSurface S, float3 Nw, float3 Pw, float3 Eye, float4 Air, float Open, float3 Blot, float T)
+{
+	float Lies = Air.w * Open * saturate(0.14 + 0.36 * Blot.g + 0.75 * smoothstep(0.1, 0.8, Nw.z));
+	S.Color = lerp(S.Color, WowSandLies * (0.85 + 0.3 * Blot.b), Lies * 0.92);
+	S.Rough = lerp(S.Rough, 0.96, Lies);
+	S.Metal *= 1.0 - Lies;
+	S.Glow *= 1.0 - 0.6 * Lies;
+	if (Air.x * Open <= 0.001)
+	{
+		return;
+	}
+	float Soak = smoothstep(0.45, 0.9, S.Rough), Off = distance(Pw, Eye) * 0.01, Upright = 1.0 - smoothstep(0.25, 0.6, abs(Nw.z));
+	WowRained(S, Nw, Air.x * Open, Soak);
+	if (Upright > 0.0 && Off < 18.0 && Soak < 0.99)
+	{
+		float Slope;
+		float2 Along = normalize(float2(-Nw.y, Nw.x) + float2(1e-4, 0.0));
+		float Run = WowRuns(float2(dot(Pw.xy, Along), Pw.z) * 0.01, T, saturate(Air.y * 0.72 + Air.x * 0.10), Slope);
+		float Seen = (1.0 - 0.8 * Soak) * Upright * Open * smoothstep(18.0, 8.0, Off);
+		S.Color *= 1.0 - 0.25 * Run * Seen;
+		S.Rough = lerp(S.Rough, 0.05, Run * Seen);
+		S.Normal = normalize(S.Normal + float3(Slope * 0.75 * Seen, 0.0, 0.0));
+	}
+}
+
+// A small house's plaster (it has the instance's paint): its coat, its age and its rain. `H`, `Z`: metres along the wall
+// and above the street, the same for every piece of a house, so that nothing begins anew at a joint.
+void WowStreetPlaster(float3 Pw, float3 Nw, float2 Uvx, float2 Uvy, float3 Inst, float3 Coat, float3 Fine, Texture2DArray Grain, float BlotLayer, inout float3 C, inout float Rough, inout float3 Bend)
+{
+	float2 T = normalize(float2(-Nw.y, Nw.x) + float2(1e-4, 0.0));
+	float H = dot(Pw.xy, T) * 0.01, Z = Pw.z * 0.01, Foot = max(length(Uvx), length(Uvy));
+	float2 Hx = float2(Foot, 0.0), Hy = float2(0.0, Foot);
+	float3 Wide = Grain.SampleGrad(WOW_WRAP, float3(float2(H, -Z) * 0.085 + 0.37, BlotLayer), Hx * 0.085, Hy * 0.085).rgb;
+	float3 Near = Grain.SampleGrad(WOW_WRAP, float3(float2(H, -Z) * 0.41, BlotLayer), Hx * 0.41, Hy * 0.41).rgb;
+	float Runs = Grain.SampleGrad(WOW_WRAP, float3(H * 0.11, -Z * 0.035, BlotLayer), Hx * 0.11, Hy * 0.035).b;
+	// A coat of white or grey was nearly always tinted: the washes of these coasts, each house's own by its paint.
+	float3 Paint = floor(Inst * 255.0 + 0.5);
+	float Most = max(Coat.r, max(Coat.g, Coat.b)), Grey = 1.0 - smoothstep(0.16, 0.34, (Most - min(Coat.r, min(Coat.g, Coat.b))) / max(Most, 0.02));
+	float Pick = WowHash(Paint.xy + Paint.z * 3.7);
+	float3 Wash = Pick < 0.26 ? float3(0.98, 0.76, 0.44) : (Pick < 0.46 ? float3(0.98, 0.64, 0.48) : (Pick < 0.62 ? float3(1.0, 0.86, 0.62) : (Pick < 0.76 ? float3(0.64, 0.84, 0.76) : (Pick < 0.88 ? float3(0.66, 0.82, 0.96) : float3(1.0, 0.95, 0.86)))));
+	float3 Tone = Coat * lerp(1.0, Wash, Grey * 0.85);
+	Tone *= 1.0 + 0.16 * (Wide.g - 0.5) + 0.08 * (Near.g - 0.5);
+	C = Tone * Fine;
+	// Paint thin where the sun and the rain have been at it; the older, paler coat through it.
+	float Thin = smoothstep(0.66, 0.92, Wide.g * 0.6 + Near.g * 0.4);
+	C = lerp(C, WowLuma(C) * float3(1.12, 1.08, 1.0), Thin * 0.45);
+	// Plaster fallen to the cement and the blocks under it: most at the foot. Its broken edge throws a thin shade.
+	float Lost = Near.r * 0.55 + Wide.r * 0.45 - 0.17 * (1.0 - smoothstep(0.2, 1.8, Z));
+	// (Some houses were plastered again last year, some never.)
+	float Bad = lerp(0.055, 0.155, WowHash(Paint.zx * 1.7 + floor(H / 16.0)));
+	float Gone = 1.0 - smoothstep(Bad, Bad + 0.007, Lost), Lip = smoothstep(Bad + 0.007, Bad + 0.011, Lost) * (1.0 - smoothstep(Bad + 0.011, Bad + 0.035, Lost));
+	float2 Block = float2(H + 0.2 * fmod(floor(Z / 0.2), 2.0), Z) / float2(0.4, 0.2), In = abs(frac(Block) - 0.5) * float2(0.4, 0.2);
+	float Joint = max(1.0 - smoothstep(0.006, 0.010 + Foot, 0.2 - In.x), 1.0 - smoothstep(0.006, 0.010 + Foot, 0.1 - In.y));
+	float3 Under = float3(0.30, 0.285, 0.255) * (0.82 + 0.3 * WowHash(floor(Block))) * Fine * (1.0 - 0.35 * Joint);
+	C = lerp(C, Under * (1.0 - 0.25 * smoothstep(Bad - 0.02, Bad, Lost)), Gone);
+	C *= 1.0 + 0.10 * Lip;
+	// Rain down the face, soot with it.
+	float Streak = smoothstep(0.62, 0.97, Runs) * (0.35 + 0.65 * smoothstep(0.3, 0.8, Wide.g));
+	C *= lerp(1.0, float3(0.66, 0.62, 0.56), Streak * 0.55);
+	// Damp drawn up from the street, its salt, and what the wheels throw.
+	float Climb = 0.35 + 0.75 * Wide.g + 0.12 * (Near.g - 0.5);
+	float Damp = 1.0 - smoothstep(Climb * 0.7, Climb, Z), Salt = smoothstep(Climb * 0.8, Climb, Z) * (1.0 - smoothstep(Climb, Climb + 0.14, Z));
+	C *= lerp(1.0, float3(0.70, 0.65, 0.58), Damp * 0.7);
+	C = lerp(C, WowLuma(C) * 1.3 + 0.04, Salt * 0.35);
+	C = lerp(C, float3(0.235, 0.185, 0.128), (1.0 - smoothstep(0.02, 0.18 + 0.35 * Near.g, Z)) * 0.6);
+	// (The coat is thin: next to no dust on the rest, or the colour is gone again.)
+	C = lerp(C, float3(0.34, 0.262, 0.175), 0.07);
+	Rough = lerp(Rough, 0.95, max(Gone, Damp * 0.5));
+	Bend.xy *= lerp(0.75, 1.3, Gone);
+}
+
 // A: which picture, repeats to a metre, roughness, how much it varies.
 // B: metal, how strongly the picture shows, how deep its relief, how much paint has chipped.
 FWowSurface WowStreet(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float3 Inst, float Any,
-	Texture2DArray Grain, Texture2DArray Relief, float4 A, float4 B, float BlotLayer)
+	Texture2DArray Grain, Texture2DArray Relief, float4 A, float4 B, float BlotLayer, float PlasterLayer, float3 Pw, float3 Eye, float4 Air, float T)
 {
 	FWowSurface S = (FWowSurface)0;
 	float2 At = Uv * A.y + float2(Any * 7.3, Any * 3.1), Gx = Uvx * A.y, Gy = Uvy * A.y;
 	float4 G = Grain.SampleGrad(WOW_WRAP, float3(At, A.x), Gx, Gy);
+	bool bPlaster = abs(A.x - PlasterLayer) < 0.5;
+	if (bPlaster)
+	{
+		// (The scan's own soft clouds are another wall's damp: a whole house of them reads as camouflage.)
+		float Soft = max(0.03, max(length(Gx), length(Gy)));
+		G.rgb = lerp(G.rgb, G.rgb * clamp(0.5 / max(Grain.SampleGrad(WOW_WRAP, float3(At, A.x), float2(Soft, 0.0), float2(0.0, Soft)).rgb, 0.05), 0.6, 1.7), 0.88);
+	}
 	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.6 + Any * float2(5.1, 2.7), BlotLayer), Uvx * 0.6, Uvy * 0.6).rgb;
 	float3 Own = WowLinear(V.rgb) * lerp(1.0, WowLinear(Inst), Share.x);
 	float3 C = Own * lerp(1.0, G.rgb * 2.0, B.y) * (0.82 + 0.36 * Blot.g);
@@ -41,15 +146,22 @@ FWowSurface WowStreet(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, fl
 	S.Spec = bGlass ? 0.9 : 0.5;
 	S.AO = 1.0;
 	S.Normal = WowReliefAt(Relief, float3(At, A.x), Gx, Gy, B.z);
+	if (bPlaster && Share.x > 0.5 && abs(Nw.z) < 0.4)
+	{
+		WowStreetPlaster(Pw, Nw, Uvx, Uvy, Inst, Own, lerp(1.0, G.rgb * 2.0, 0.8), Grain, BlotLayer, S.Color, S.Rough, S.Normal);
+	}
+	// (A solid thing has no sway: that number says how much of a roof is over it instead: kit.py, shelter.)
+	WowStreetAir(S, Nw, Pw, Eye, Air, 1.0 - saturate(Share.y), Blot, T);
 	return S;
 }
 
-// Cloth and leaves: thin, lit through. Kind 0: woven; 1: a leaf.
+// Cloth and leaves: thin, lit through. Kind 0: woven; 1: a leaf; 2: woven, and hung by its upper edge alone.
 FWowSurface WowStreetCloth(float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float3 Inst, float Any,
-	Texture2DArray Grain, Texture2DArray Relief, float WeaveLayer, float BlotLayer, out float3 Through)
+	Texture2DArray Grain, Texture2DArray Relief, float WeaveLayer, float BlotLayer, float4 Air, out float3 Through)
 {
 	FWowSurface S = (FWowSurface)0;
-	bool bLeaf = WowLookOf(V.a) == 1;
+	int Kind = WowLookOf(V.a);
+	bool bLeaf = Kind == 1;
 	float2 At = Uv * 8.0, Gx = Uvx * 8.0, Gy = Uvy * 8.0;
 	float4 G = Grain.SampleGrad(WOW_WRAP, float3(At, WeaveLayer), Gx, Gy);
 	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.45 + Any * float2(5.1, 2.7), BlotLayer), Uvx * 0.45, Uvy * 0.45).rgb;
@@ -61,21 +173,49 @@ FWowSurface WowStreetCloth(float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 S
 	S.Spec = bLeaf ? 0.4 : 0.15;
 	S.AO = 1.0;
 	S.Normal = bLeaf ? float3(0, 0, 1) : WowReliefAt(Relief, float3(At, WeaveLayer), Gx, Gy, 0.7);
-	Through = bLeaf ? Own * float3(0.9, 1.1, 0.4) * 0.7 : S.Color * 0.55;
+	// (What lies folded on a shelf does not move, and stays dry and clean.)
+	float Open = Kind == 0 ? saturate(Share.y * 30.0) : 1.0;
+	// A storm's sand hangs in the weave.
+	float Lies = Air.w * Open * (0.18 + 0.42 * Blot.g);
+	S.Color = lerp(S.Color, WowSandLies, Lies);
+	// The rain takes it in blots till it is through, and it dries the same way, one piece before the next: dark, its
+	// colour deep, a shine on it, and less of the light comes through.
+	float Edge = 0.30 * Blot.g, Wet = Open * smoothstep(Edge, Edge + 0.42, Air.x * lerp(0.85, 1.25, Any));
+	float3 Deep = S.Color * S.Color / max(WowLuma(S.Color), 0.02);
+	S.Color = lerp(S.Color, bLeaf ? S.Color * 0.8 : lerp(S.Color, Deep, 0.4) * 0.42, Wet);
+	S.Rough = lerp(S.Rough, bLeaf ? 0.16 : 0.48, Wet);
+	S.Spec = lerp(S.Spec, 0.45, Wet);
+	S.Normal.xy *= 1.0 - 0.5 * Wet;
+	Through = bLeaf ? Own * float3(0.9, 1.1, 0.4) * 0.7 * (1.0 - 0.7 * Lies) : S.Color * lerp(0.55, 0.35, Wet);
 	return S;
 }
 
-// How far the wind takes a point (cm): along its own normal, in gusts that pass down the street.
-float3 WowStreetWind(float3 At, float3 N, float Sway, float T)
+// How far the wind takes a point (cm). A breath of air moves it along its own normal, in gusts that pass down the street.
+// What hangs by its upper edge alone (kind 2) goes where the wind goes, and in a storm it flies: `Wind`, metres a second.
+float3 WowStreetWind(float3 At, float3 N, float Alpha, float Sway, float T, float3 Wind, float Wet)
 {
-	float Along = dot(At.xy, float2(0.0021, 0.0013));
+	float Along = dot(At.xy, float2(0.0021, 0.0013)), Speed = length(Wind.xy), Force = smoothstep(4.5, 13.0, Speed);
 	float Gust = 0.55 + 0.45 * sin(T * 0.43 - Along * 0.6);
 	float Beat = sin(T * 2.3 - Along * 3.0 + At.z * 0.011) + 0.45 * sin(T * 5.1 - Along * 7.0 + At.z * 0.03);
-	return N * Sway * Gust * (5.0 * Beat + 3.0);
+	float Heavy = 1.0 - 0.6 * saturate(Wet * 1.3);
+	if (WowLookOf(Alpha) != 2)
+	{
+		return N * Sway * Gust * (5.0 * Beat + 3.0) * lerp(1.0, 2.4, Force) * Heavy;
+	}
+	float2 Way = Speed > 0.1 ? Wind.xy / Speed : float2(1, 0);
+	float Front = dot(At.xy, Way) * 0.004;     // (the gusts come down the street with the wind)
+	float Push = Sway * lerp(9.0 * Gust * (0.6 + 0.4 * Beat), 430.0 * (0.62 + 0.26 * sin(T * 1.7 - Front * 3.0) + 0.14 * sin(T * 4.3 - Front * 8.0)), Force) * Heavy;
+	float Out = 92.0 * tanh(Push / 92.0);
+	float Flap = Sway * Force * 20.0 * sin(T * 11.0 - At.z * 0.085 - Front * 14.0) * Heavy;
+	float Side = Sway * lerp(1.5, 13.0, Force) * sin(T * 2.9 + Along * 9.0) * Heavy;
+	return float3(Way * (Out + Flap) + float2(-Way.y, Way.x) * Side, Out * Out / 230.0);
 }
 
 // What is printed or painted: kind 0 a bill, a plate; 1 a shop's board, another at each shop; 2 a wall's painting.
-FWowSurface WowStreetPrint(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, float Any, Texture2D Sheet, Texture2DArray Grain, float BlotLayer, float3 Pw, out float Mask)
+// `Form` lies over `Sheet` (print_sheet.swift): how far a thing stands out, how brightly it is lit from within, how
+// much of it is painted iron.
+FWowSurface WowStreetPrint(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, float Any, Texture2D Sheet, Texture2D Form, Texture2DArray Grain, float BlotLayer, float RustLayer,
+	float3 Pw, float3 Eye, float4 Air, float Night, float T, out float Mask)
 {
 	FWowSurface S = (FWowSurface)0;
 	int Kind = WowLookOf(V.a);
@@ -88,13 +228,58 @@ FWowSurface WowStreetPrint(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uv
 	float3 P = Sheet.SampleGrad(WOW_CLAMP, At, Uvx, Uvy).rgb;
 	float2 Wall = float2(Pw.x + Pw.y, -Pw.z) * 0.006;
 	float3 Blot = Grain.SampleLevel(WOW_WRAP, float3(Wall, BlotLayer), 1.0).rgb;
-	float Old = Kind == 2 ? 0.42 : 0.14;
-	P = lerp(P, WowLuma(P).xxx * 0.8 + float3(0.17, 0.145, 0.11), Old * (0.5 + Blot.g));
-	S.Color = P * WowLinear(V.rgb) * (0.86 + 0.2 * Blot.b);
-	S.Rough = Kind == 2 ? 0.92 : 0.5 + 0.3 * Blot.g;
-	S.Spec = 0.4;
-	S.AO = 1.0;
 	S.Normal = float3(0, 0, 1);
+	S.AO = 1.0;
+	bool bBoard = Kind != 2 && At.y < 0.375, bPlate = Kind != 2 && At.y >= 0.75 && At.y < 0.875;
+	if (bBoard || bPlate)
+	{
+		// Metres across it and down it, and which of its kind it is.
+		float2 Cells = bBoard ? float2(4.0, 32.0) : float2(8.0, 32.0), Size = bBoard ? float2(2.9, 0.4) : float2(0.86, 0.215);
+		float2 M = frac(At * Cells) * Size, Gx = Uvx * Cells * Size, Gy = Uvy * Cells * Size;
+		float Mine = WowHash(floor(At * Cells) + floor(Any * 97.0) * 0.37), Tired = lerp(0.35, 1.0, Mine);
+		float2 E = 1.0 / 2048.0;
+		float3 F = Form.SampleGrad(WOW_CLAMP, At, Uvx, Uvy).rgb;
+		float2 Lean = float2(Form.SampleGrad(WOW_CLAMP, At - float2(E.x, 0), Uvx, Uvy).r - Form.SampleGrad(WOW_CLAMP, At + float2(E.x, 0), Uvx, Uvy).r,
+			Form.SampleGrad(WOW_CLAMP, At - float2(0, E.y), Uvx, Uvy).r - Form.SampleGrad(WOW_CLAMP, At + float2(0, E.y), Uvx, Uvy).r);
+		S.Normal = normalize(float3(Lean * 1.3, 1.0));
+		float Shade = saturate(Form.SampleGrad(WOW_CLAMP, At - float2(0.6, 2.4) * E, Uvx, Uvy).r - F.r);
+		float3 Lit = P;
+		P *= 1.0 - 0.55 * Shade;
+		float3 Big = Grain.SampleGrad(WOW_WRAP, float3(M * 0.55 + Mine * 7.0, BlotLayer), Gx * 0.55, Gy * 0.55).rgb;
+		float3 Near = Grain.SampleGrad(WOW_WRAP, float3(M * 2.6 + Mine * 3.0, BlotLayer), Gx * 2.6, Gy * 2.6).rgb;
+		float Runs = Grain.SampleGrad(WOW_WRAP, float3(float2(M.x * 1.3, M.y * 0.16) + Mine * 5.0, BlotLayer), Gx * float2(1.3, 0.16), Gy * float2(1.3, 0.16)).b;
+		// The sun has been at it for years.
+		P = lerp(P, WowLuma(P) * float3(0.98, 0.93, 0.85) + 0.05, Tired * (0.14 + 0.42 * Big.g));
+		// Dirt washed down from its upper edge.
+		P *= lerp(1.0, float3(0.52, 0.46, 0.39), Tired * smoothstep(0.5, 0.95, Runs) * (0.35 + 0.5 * exp(-M.y * 5.0)));
+		// Rust: in from the edges, round the screws, through the paint in spots, and down from each in a stain.
+		float2 Q = abs(M - Size * 0.5);
+		float Edge = min(Size.x * 0.5 - Q.x, Size.y * 0.5 - Q.y), Screw = min(length(Q - Size * 0.5 + 0.045), length(Q - float2(Size.x * 0.17, Size.y * 0.5 - 0.03)));
+		float Eat = F.b * Tired * (0.42 * exp(-Edge * 42.0) + 0.55 * exp(-Screw * 24.0) + 0.20 * smoothstep(0.55, 0.85, Big.g)) + 0.30 * exp(-Screw * 60.0);
+		float Through = smoothstep(0.50, 0.58, Eat + 0.55 * Near.g + 0.12 * (Near.b - 0.5));
+		float Stain = F.b * Tired * smoothstep(0.45, 0.85, Runs + 0.35 * exp(-Screw * 9.0)) * exp(-M.y * 6.0) * 0.5;
+		P *= lerp(1.0, float3(0.72, 0.42, 0.24), Stain);
+		float3 Iron = float3(0.21, 0.088, 0.036) * (0.45 + 1.1 * Grain.SampleGrad(WOW_WRAP, float3(M * 1.7, RustLayer), Gx * 1.7, Gy * 1.7).rgb);
+		P = lerp(P, Iron, Through);
+		P *= 1.0 - 0.35 * smoothstep(0.42, 0.50, Eat + 0.55 * Near.g + 0.12 * (Near.b - 0.5)) * (1.0 - Through);     // (the paint's lifted rim)
+		// Dust: a film, thick along the lower lip and on what stands out of it.
+		float Film = saturate(Tired * (0.07 + 0.26 * Big.b) + 0.5 * exp(-(Size.y - M.y) * 48.0) + 0.55 * saturate(-Lean.y));
+		P = lerp(P, float3(0.36, 0.28, 0.19), Film * 0.85);
+		S.Rough = lerp(lerp(0.30, 0.92, Through), 0.9, saturate(Film * 1.2));
+		// Lit from within, most of them; one tube in a dozen is tired, some are out.
+		float Tube = frac(Mine * 23.7), Flicker = Tube < 0.09 ? step(0.35, frac(sin(floor(T * 13.0) + Mine * 91.0) * 437.5)) * step(0.2, frac(T * 0.13 + Mine)) : 1.0;
+		S.Glow = Lit * F.g * Night * 1.7 * step(Tube, 0.86) * Flicker * (1.0 - 0.7 * saturate(Film + Through)) * (0.86 + 0.28 * Big.g);
+	}
+	else
+	{
+		float Old = Kind == 2 ? 0.42 : 0.2;
+		P = lerp(P, WowLuma(P).xxx * 0.8 + float3(0.17, 0.145, 0.11), Old * (0.5 + Blot.g));
+		P *= 0.86 + 0.2 * Blot.b;
+		S.Rough = Kind == 2 ? 0.92 : 0.6 + 0.3 * Blot.g;
+	}
+	S.Color = P * WowLinear(V.rgb);
+	S.Spec = 0.4;
+	WowStreetAir(S, Nw, Pw, Eye, Air, 1.0, Blot, T);
 	// A painted wall has lost its paint in places.
 	Mask = Kind == 2 ? smoothstep(0.1, 0.2, Blot.r) : 1.0;
 	return S;
@@ -229,7 +414,7 @@ float3 WowFlame(float2 Uv, float2 Share, float Burns, float T)
 
 // A parked car's skin (street_materials.py, car_paint). D.a: where the picture leaves the colour to the instance's paint.
 FWowSurface WowCarPaint(Texture2D Diff, Texture2D Mre, Texture2D Nor, Texture2DArray Grain, float BlotLayer, float2 Uv, float2 Uvx, float2 Uvy,
-	float3 Nw, float3 Inst, float Any, float Wet, out float Coat, out float CoatRough)
+	float3 Nw, float3 Inst, float Any, float4 Air, out float Coat, out float CoatRough)
 {
 	FWowSurface S = (FWowSurface)0;
 	float4 D = Diff.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy);
@@ -238,7 +423,8 @@ FWowSurface WowCarPaint(Texture2D Diff, Texture2D Mre, Texture2D Nor, Texture2DA
 	float Painted = D.a;
 	// Most are washed now and then; one in six has stood under the dust for months.
 	float Old = smoothstep(0.80, 0.90, frac(Any * 13.7));
-	float Film = saturate(pow(saturate(Nw.z), 2.0) * (0.04 + 0.16 * Any + 0.55 * Old) * (0.4 + 1.1 * Blot.g) + (0.03 + 0.14 * Old) * Blot.b) * (1.0 - Wet);
+	float Film = saturate(pow(saturate(Nw.z), 2.0) * (0.04 + 0.16 * Any + 0.55 * Old) * (0.4 + 1.1 * Blot.g) + (0.03 + 0.14 * Old) * Blot.b) * (1.0 - Air.x);
+	Film = max(Film, Air.w * saturate(0.16 + 0.4 * Blot.g + 0.7 * saturate(Nw.z)));
 	float3 Paint = D.rgb * lerp(1.0, WowLinear(Inst), Painted);
 	// Flakes: a paint with colour or grey in it is a metal's; plain white is not.
 	float Lum = WowLuma(Paint);
@@ -252,6 +438,6 @@ FWowSurface WowCarPaint(Texture2D Diff, Texture2D Mre, Texture2D Nor, Texture2DA
 	S.Normal = float3(B, sqrt(saturate(1.0 - dot(B, B))));
 	Coat = Painted * (1.0 - 0.85 * Film);
 	CoatRough = lerp(0.035 + 0.06 * Blot.r, 0.6, Film);
-	WowRained(S, Nw, Wet, 0.0);
+	WowRained(S, Nw, Air.x, 0.0);
 	return S;
 }

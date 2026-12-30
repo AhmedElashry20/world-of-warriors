@@ -33,7 +33,7 @@ void UWowUserSettings::SetToDefaults()
 	{
 		// The lobby's choices are not settings: "back to default" leaves them.
 		static const TSet<FName> Kept = {FName("PlayerName"), FName("Primary"), FName("SoldierFace"), FName("SoldierCloth"), FName("LastMode"),
-			FName("LastMap"), FName("LastTime"), FName("LastSquad"), FName("LastBots"), FName("LastMission"), FName("Language")};
+			FName("LastMap"), FName("LastTime"), FName("LastSquad"), FName("LastBots"), FName("LastMission"), FName("Language"), FName("Fitted")};
 		if (!Kept.Contains(It->GetFName()))
 		{
 			It->CopyCompleteValue_InContainer(this, D);
@@ -68,6 +68,26 @@ void UWowUserSettings::ApplyGame()
 	};
 	Set(TEXT("r.DefaultFeature.MotionBlur"), bMotionBlur ? 1.f : 0.f);
 	Set(TEXT("wow.Blood"), bBlood ? 1.f : 0.f);
+	// (Nanite's own fineness is not one of those a level's file may set.)
+	const auto Follow = [](const TCHAR* Name, float V) {
+		if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			C->Set(V, ECVF_SetByGameSetting);
+		}
+	};
+	static const float Edges[] = {3.f, 2.f, 1.3f, 1.f, 0.7f};
+	Follow(TEXT("r.Nanite.MaxPixelsPerEdge"), Edges[FMath::Clamp(ScalabilityQuality.ViewDistanceQuality, 0, 4)]);
+	// Holding the frame rate: the picture's own size shrinks and grows between half and what the player set.
+	const float Fps = GetFrameRateLimit() > 0.f ? GetFrameRateLimit() : 60.f;
+	const float Most = ScalabilityQuality.ResolutionQuality > 0.f ? ScalabilityQuality.ResolutionQuality : 100.f;
+	Follow(TEXT("r.DynamicRes.OperationMode"), 1.f);
+	Follow(TEXT("r.DynamicRes.FrameTimeBudget"), 1000.f / Fps);
+	Follow(TEXT("r.DynamicRes.MinScreenPercentage"), FMath::Min(50.f, Most));
+	Follow(TEXT("r.DynamicRes.MaxScreenPercentage"), Most);
+	if (!GIsEditor && GEngine->GetDynamicResolutionUserSetting() != IsDynamicResolutionEnabled())
+	{
+		GEngine->SetDynamicResolutionUserSetting(IsDynamicResolutionEnabled());
+	}
 	if (SupportsHDRDisplayOutput() && IsHDREnabled() != bHdr)
 	{
 		EnableHDRDisplayOutput(bHdr);

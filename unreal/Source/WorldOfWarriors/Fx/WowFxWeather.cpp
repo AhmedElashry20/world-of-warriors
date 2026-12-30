@@ -200,12 +200,17 @@ float UWowFxSubsystem::RoofAt(const FVector& At) const
 void UWowFxSubsystem::StepRain(float DeltaTime, const Wow::Weather::Sky& Sky)
 {
 	UWorld* World = GetWorld();
+	// A full storm covers everything in three quarters of a minute, half a minute's hard rain has it clean again, and
+	// feet and brooms see to the rest in a quarter of an hour. (Whoever joins in a storm finds it lying already.)
+	Laid = Laid < 0.0 ? 0.6 * Sky.Dust : FMath::Clamp(Laid + DeltaTime * (Sky.Dust / 45.0 - Sky.Rain / 30.0 - 1.0 / 900.0), 0.0, 1.0);
 	if (Set && Set->Weather)
 	{
+		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Laid"), static_cast<float>(Laid));
 		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Wet"), static_cast<float>(Sky.Wet));
 		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Rain"), static_cast<float>(Sky.Rain));
 		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Dust"), static_cast<float>(Sky.Dust));
-		UKismetMaterialLibrary::SetVectorParameterValue(World, Set->Weather, TEXT("Wind"), FLinearColor(Wind));
+		// (Down between the houses a fair day's wind has lost much of its strength; a storm's has not.)
+		UKismetMaterialLibrary::SetVectorParameterValue(World, Set->Weather, TEXT("Wind"), FLinearColor(Wind * FMath::Lerp(0.55, 1.0, FMath::Clamp(FMath::Max(Sky.Dust, 0.5 * Sky.Rain), 0.0, 1.0))));
 	}
 	FVector Eye0;
 	if (!Set || !Ear(Eye0))
@@ -759,6 +764,8 @@ void UWowFxSubsystem::StepNight(const Wow::Weather::SunAt& S)
 			NightEye->Priority = 1.f;
 			NightEye->Settings.bOverride_AutoExposureBias = true;
 			NightEye->Settings.AutoExposureBias = NightExposure;
+			NightEye->Settings.bOverride_LocalExposureHighlightContrastScale = true;
+			NightEye->Settings.LocalExposureHighlightContrastScale = GetDefault<UWowPictureSettings>()->NightLights;
 			NightEye->RegisterComponent();
 		}
 		if (NightEye)

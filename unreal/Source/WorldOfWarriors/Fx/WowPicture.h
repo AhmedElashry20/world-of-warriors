@@ -57,6 +57,9 @@ public:
 	// of the fine detail in them is kept or brought out.
 	UPROPERTY(Config, EditAnywhere, Category = "Film")
 	float LocalLights = 0.7f;
+	// (The bright ones at night, when a lamp's pool lies beside the dark: else the ground under it burns out.)
+	UPROPERTY(Config, EditAnywhere, Category = "Film")
+	float NightLights = 0.55f;
 	UPROPERTY(Config, EditAnywhere, Category = "Film")
 	float LocalShades = 0.72f;
 	UPROPERTY(Config, EditAnywhere, Category = "Film")

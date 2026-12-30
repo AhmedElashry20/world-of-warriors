@@ -130,10 +130,7 @@ public:
 			{
 				Tap(EKeys::Gamepad_RightShoulder);
 			}
-			for (int32 I = 0; I < S.Down; ++I)
-			{
-				Tap(EKeys::Down);
-			}
+			Downs = S.Down;  // (as a hand would: once the page is drawn, one in a frame)
 			if (S.Name == TEXT("together_squad"))
 			{
 				UWowOnline* Online = UWowOnline::Get(World);
@@ -153,6 +150,12 @@ public:
 				Tap(EKeys::Enter);
 				Test->TestTrue(TEXT("Leaving asks first"), Shell->IsAsking());
 			}
+			return false;
+		}
+		if (Downs > 0 && Now - Since > 0.4)
+		{
+			--Downs;
+			Tap(EKeys::Down);
 			return false;
 		}
 		if (Now - Since < 2.2)
@@ -260,6 +263,7 @@ private:
 	double Since = -1.0;
 	double Left = -1.0;   // when the match was asked for
 	bool bPictured = false;
+	int32 Downs = 0;
 	bool bKeys = false;
 };
 

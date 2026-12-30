@@ -425,6 +425,7 @@ void UWowUiSubsystem::Tick(float DeltaTime)
 		VolumesIn = World;
 		ApplyVolumes();
 	}
+	Fitting.Step(World, Leg == ELeg::None && !Curtain);
 	// The menu's music, one track after another.
 	if (bMusic && World && (!Music || !Music->IsPlaying()))
 	{
