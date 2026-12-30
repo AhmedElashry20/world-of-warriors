@@ -370,6 +370,13 @@ FWowSurface WowWalls(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, fl
 	float3 Mean = Albedo.SampleLevel(WOW_WRAP, Uv, 9).rgb;
 	float Grain = clamp(WowLuma(Scan) / max(WowLuma(Mean), 0.02), 0.45, 1.6);
 	float2 Slope = lerp(WowRelief(Normal.SampleGrad(WOW_WRAP, Uv, Ux, Uy)), WowUnturn(WowRelief(Normal.SampleGrad(WOW_WRAP, UvB, UxB, UyB))), Second) * Relief;
+	// A picture of cut stone or of brick has courses of its own (it asks for no second look): a house's are drawn
+	// further on, and take only a fine grain. (Both at once, one of them turned, drew slanting lines over Amman's stone.)
+	if (SecondLook < 0.05 && bHouse)
+	{
+		Grain = 0.80 + 0.40 * WeatherT.SampleGrad(WOW_WRAP, M / 0.71 + Own, Mx / 0.71, My / 0.71).x;
+		Slope *= 0.12;
+	}
 	float R = 0.90 - 0.10 * (Grain - 1.0);
 
 	if (!bUpright)

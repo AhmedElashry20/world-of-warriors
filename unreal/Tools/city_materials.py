@@ -594,6 +594,7 @@ OutMask = A.a * (1.0 + Level * 0.16);""", mask=True)
 
 
 STYLES = {}
+COURSED = ("ashlar", "sandstone_blocks", "brick")      # pictures with courses of their own (WowWalls.ush)
 
 
 def style_of(export):
@@ -635,6 +636,8 @@ def instance(index, spec, made, repo, export, folder):
                         pictures[slot] = "res://assets/textures/PavingStones071/PavingStones071_%s_1k.jpg" % end
                     scalars["metres"] = 0.9 if kind_of == 1.0 else 0.6
         if kind == "building":
+            if any(k in str(t.get("albedo_tex")) for k in COURSED):
+                scalars["second_look"] = 0.0
             vectors.update({n: (list(p[n])[:3] + [1.0],) for n in ("roof_tint", "brick_tint") if n in p})
             pictures = {k: v for k, v in pictures.items() if k not in ("rough_tex", "ao_tex", "wear_tex")}
             vectors.update({k: (v,) for k, v in city_looks.walls(town, city_looks.role(spec), style_of(export)).items()})
