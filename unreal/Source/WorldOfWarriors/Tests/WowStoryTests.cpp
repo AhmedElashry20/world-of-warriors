@@ -230,7 +230,11 @@ private:
 			const double D = FVector::Dist(Body->EyeLocation(), At);
 			if (D < Range && !World->LineTraceTestByObjectType(Body->EyeLocation(), At + FVector(0.0, 0.0, 100.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
 			{
-				Most = FMath::Max(Most, 1.0 - 0.8 * D / Range);
+				// (Whoever sneaks sees which way they look: behind their backs little is lost.)
+				const double Off = FMath::Abs(FRotator::NormalizeAxis((At - Body->EyeLocation()).Rotation().Yaw - It->GetControlRotation().Yaw));
+				const double Cone = FMath::RadiansToDegrees(Wow::Ai::Senses::SightCone * (It->bNight ? Wow::Ai::Senses::NightCone : 1.0));
+				const bool bLooks = Off < Cone + 12.0 || D < Wow::Ai::Senses::NoticeRange * 110.0;
+				Most = FMath::Max(Most, (1.0 - 0.8 * D / Range) * (bLooks ? 1.0 : 0.25));
 			}
 		}
 		return Most;
@@ -379,6 +383,23 @@ private:
 			return;
 		}
 		Press(PC, EKeys::F, bUse, false);
+		// Out into somebody's eyes? He waits a while for them to turn.
+		const double There = Shown(World, Quiet[QuietAt]);
+		if (!bHides && There > 0.3 && There > Shown(World, Me->FeetLocation()) + 0.15)
+		{
+			WaitFrom = WaitFrom < 0.0 || Now - WaitFrom > 14.0 ? Now : WaitFrom;
+			if (Now - WaitFrom < 10.0)
+			{
+				Press(PC, EKeys::W, bWalk, false);
+				StillAt = Here;
+				StillFrom = Now;
+				return;
+			}
+		}
+		else
+		{
+			WaitFrom = -1.0;
+		}
 		Onward(PC, Me, Quiet[QuietAt], false, Now, Dt);
 	}
 
@@ -517,6 +538,7 @@ private:
 	int32 QuietAt = 0;
 	bool bHides = false;
 	double HideAgain = 0.0;
+	double WaitFrom = -1.0;
 	float MostNoticed = 0.f;
 	bool bLow = false;
 	bool bWalk = false, bRun = false, bUse = false, bReload = false, bJump = false, bFire = false, bAim = false;

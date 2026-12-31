@@ -1552,3 +1552,12 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **Every doorway has a link in the map of the ground** (`AWowDoors::Thresholds`). That map is drawn in squares, and a doorway that
   lies askew to them came out too narrow: in Baghdad 184 doorways of 878 could not be walked through by the machine's soldiers,
   with nothing standing in them. Finer squares for the whole city would have cost far more than a link a door.
+
+## 2026-12-31: a guard can be watched
+
+- A sentry of a stealth step looked about as a soldier in a fight does: every 1 to 2.6 seconds to another side, chosen by chance.
+  Nobody could tell when to go by, and Abu Dhabi's mission (m15) was lost three times out of three.
+- He now stands upright with his back to what he guards and looks from side to side (`Wow::Ai::Brain`, `bGuard`): 50 degrees each
+  way, 2.6 s to turn, 1.9 s at each end, always the same round. What he sees, how far and how soon he has somebody are as they
+  were, and so is how he fights. What catches his eye or ear he still turns to.
+- Only the sentries of steps to be done unseen; every other bot is as before. The Godot version has no such round.

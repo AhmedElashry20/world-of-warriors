@@ -422,6 +422,16 @@ bool AWowStoryGameMode::BotIsWary(const AController* Bot, const AWowCharacter* O
 	return Story && Story->GetMission().Unseen() && Story->IsEnemy(IdOf(Bot)) && Other && Other->GetController() == Hero();
 }
 
+bool AWowStoryGameMode::BotGuards(const AController* Bot, FVector& Place) const
+{
+	if (!Story || !Story->GetMission().Unseen() || !Story->PostOf(IdOf(Bot)))
+	{
+		return false;
+	}
+	Place = PlaceAt(Story->Place());
+	return true;
+}
+
 FVector AWowStoryGameMode::CaptiveAt() const
 {
 	const Wow::Story::Mission& M = Story->GetMission();

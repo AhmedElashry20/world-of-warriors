@@ -581,6 +581,9 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
 	FVector Goal;
 	Brain->bObjective = Mode && Mode->BotGoal(this, Goal);
+	FVector Kept = FVector::ZeroVector;
+	Brain->bGuard = Mode && Mode->BotGuards(this, Kept);
+	Brain->GuardAt = WowConvert::ToRules(Kept);
 	if (Brain->bObjective)
 	{
 		Patrol.push_back(WowConvert::ToRules(Goal));

@@ -291,3 +291,45 @@ TEST(ai_a_sentry_makes_out_little_by_little)
 	}
 	Check(N.Share() == 0.0, "nothing more: forgotten");
 }
+
+TEST(ai_a_guard_watches_from_side_to_side)
+{
+	const Open O;
+	// What it guards lies behind it, to the south (+Z): it looks north.
+	Brain B(9);
+	B.bObjective = true;
+	B.bGuard = true;
+	B.GuardAt = {0.0, 0.0, 15.0};
+	const std::vector<Vec3> Post{Me};
+	const auto OffNorth = [](const Intent& I) { return std::atan2(I.LookAt.X - Eye.X, -(I.LookAt.Z - Eye.Z)); };
+	double Least = 9.0, Most = -9.0, Jump = 0.0, Before = 0.0;
+	bool bStands = true;
+	for (int K = 0; K < 600; ++K)
+	{
+		const Intent I = B.Think(0.05, Me, Eye, 0.0, 1.0, false, {}, Post, O);
+		const double Off = OffNorth(I);
+		Jump = K ? std::max(Jump, std::abs(Off - Before)) : 0.0;
+		Before = Off;
+		Least = std::min(Least, Off);
+		Most = std::max(Most, Off);
+		bStands = bStands && I.bLook && !I.bMove && !I.bCrouch;
+	}
+	Check(bStands, "on its feet, at its post");
+	Near(Least, -Brain::WatchHalf, "as far to the one side", 1e-6);
+	Near(Most, Brain::WatchHalf, "as to the other", 1e-6);
+	Check(Jump < 0.06, "slowly: nobody is caught by a sudden look");
+	Check(Brain::WatchHalf + Senses::SightCone < 2.3, "and never behind it");
+	Near(Brain::WatchOff(0.0), Brain::WatchOff(2.0 * (Brain::WatchTurn + Brain::WatchRest)), "the same round over and over", 1e-9);
+
+	// Something caught its eye behind it: there it looks, and then on with its round.
+	B.bWary = true;
+	B.WaryAt = {0.0, 0.0, 10.0};
+	Intent I = B.Think(0.05, Me, Eye, 0.0, 1.0, false, {}, Post, O);
+	Check(I.LookAt.Z > 5.0, "it looks to where it heard him");
+	B.bWary = false;
+	for (int K = 0; K < 40; ++K)
+	{
+		I = B.Think(0.05, Me, Eye, 0.0, 1.0, false, {}, Post, O);
+	}
+	Check(I.LookAt.Z < 0.0, "nobody there: back to its round");
+}

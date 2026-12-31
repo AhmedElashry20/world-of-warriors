@@ -14661,3 +14661,24 @@ Pictures: `docs/screens/2026-12-31_doors/`.
 - Dubai, Riyadh and the other cities use the same pictures and shaders but were not looked at one by one.
 
 Pictures: `docs/screens/2026-12-31_shops/`.
+
+## 2026-12-31 (third) — Unreal: guards that can be watched, and the story won to its end
+
+**Completed**
+- The sentries of the story's stealth steps stand guard: their backs to the place, looking slowly from side to side, so that a
+  player can wait and go by behind them (docs/DECISIONS.md).
+- The test's own player reads which way they look and waits for them to turn, as somebody at the keys would.
+- The Mac's program was made anew from the entry before this one (18 maps, 5.7 GB); the guards are not in it yet.
+
+**Checked**
+- Rules tests: 446 tests, 932,041 checks, none failed (1 new). Editor build succeeded.
+- `Tools/story_test.sh "m15 m12 m13 m11 m16"`, all five won: m11, m12, m13 and m16 at the first try, m15 at the second. Before the
+  change, the same evening: m12 and m13 at the third try, m15 lost three times, m16 won. Both the guards and the test's player
+  changed, so not all of it is the guards' doing.
+- With the twelve won on 2026-12-30 every one of the sixteen missions has now been won by the simulated player; those twelve
+  were not played again since the doors came in, but for m11.
+- The Mac's program by itself: the menu after 2.6 to 5.7 s, a match in Beirut without an error in its log, a second copy joined it.
+
+**Not done, or not tried**
+- Nobody has played a stealth step by hand, so how hard it feels is not known.
+- The frame rate of the Mac's program was not measured.

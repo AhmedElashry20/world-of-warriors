@@ -59,6 +59,7 @@ protected:
 	virtual bool BotMayTarget(const AController* Bot, const AWowCharacter* Other) const override;
 	// The sentries of a stealth step make the player out little by little.
 	virtual bool BotIsWary(const AController* Bot, const AWowCharacter* Other) const override;
+	virtual bool BotGuards(const AController* Bot, FVector& Place) const override;
 
 private:
 	void FindPlaces();

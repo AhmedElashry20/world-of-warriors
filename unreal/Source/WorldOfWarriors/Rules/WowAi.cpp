@@ -328,6 +328,21 @@ bool Brain::Go(const Vec3& Me, const Vec3& To, const IAiWorld& World, Intent& Ou
 }
 
 // Standing guard: it looks down whichever way is open the furthest, another every few seconds.
+double Brain::WatchOff(double Clock)
+{
+	const double T = std::fmod(std::max(0.0, Clock), 2.0 * (WatchTurn + WatchRest));
+	const auto Turned = [](double Share) { return WatchHalf * std::cos(Math::Pi * Share); };
+	if (T < WatchRest)
+	{
+		return WatchHalf;
+	}
+	if (T < WatchRest + WatchTurn)
+	{
+		return Turned((T - WatchRest) / WatchTurn);
+	}
+	return T < 2.0 * WatchRest + WatchTurn ? -WatchHalf : -Turned((T - 2.0 * WatchRest - WatchTurn) / WatchTurn);
+}
+
 void Brain::Hold(double Dt, const Vec3& Eye, const IAiWorld& World, Intent& Out)
 {
 	if (bWary)
@@ -337,7 +352,44 @@ void Brain::Hold(double Dt, const Vec3& Eye, const IAiWorld& World, Intent& Out)
 		HoldLeft = 1.5;
 	}
 	HoldLeft -= Dt;
-	if (HoldLeft <= 0.0)
+	if (bGuard)
+	{
+		if (!bWatch || Flat(WatchFrom, Eye) > 1.5 || Flat(WatchOf, GuardAt) > 1.0)
+		{
+			// Away from what it guards, or as near to that as there is something to see.
+			bWatch = true;
+			WatchFrom = Eye;
+			WatchOf = GuardAt;
+			WatchClock = Rng.Unit() * 2.0 * (WatchTurn + WatchRest);
+			const Vec3 Off{Eye.X - GuardAt.X, 0.0, Eye.Z - GuardAt.Z};
+			const Vec3 Away = Off.Length() > 0.5 ? Off.Normalized() : Vec3{0.0, 0.0, -1.0};
+			double Best = -INFINITY;
+			for (const double Turn : {0.0, 0.5, -0.5, 1.0, -1.0})
+			{
+				const Vec3 Way = Math::RotateYaw(Away, Turn);
+				double Open = 0.0;
+				for (const double R : {5.0, 10.0, 18.0, 28.0})
+				{
+					if (!World.Clear(Eye, Eye + Way * R))
+					{
+						break;
+					}
+					Open = R;
+				}
+				if (Open - 8.0 * std::abs(Turn) > Best)
+				{
+					Best = Open - 8.0 * std::abs(Turn);
+					WatchWay = Way;
+				}
+			}
+		}
+		WatchClock += Dt;
+		if (HoldLeft <= 0.0)
+		{
+			HoldLook = Math::RotateYaw(WatchWay, WatchOff(WatchClock)) * 20.0;
+		}
+	}
+	else if (HoldLeft <= 0.0)
 	{
 		HoldLeft = Rng.Range(1.1, 2.6);
 		double Best = -1.0;
@@ -724,8 +776,8 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 				bGo = true;
 				Out.bSprint = bObjective && Flat(Me, To) > HurryBeyond;
 			}
-			// At the place it was sent to it keeps low.
-			Out.bCrouch = !bGo && Goal;
+			// At the place it was sent to it keeps low; a guard stands.
+			Out.bCrouch = !bGo && Goal && !bGuard;
 		}
 		if (bGo)
 		{

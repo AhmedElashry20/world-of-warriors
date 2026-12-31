@@ -201,6 +201,14 @@ public:
 	// Standing at its place, something caught its eye or ear there: it looks that way.
 	bool bWary = false;
 	Vec3 WaryAt;
+	// On guard over `GuardAt`: it stands with its back to it and looks from side to side, slowly and always the
+	// same way, so that whoever watches it knows when to go by. (Any other bot looks about as in a fight.)
+	bool bGuard = false;
+	Vec3 GuardAt;
+	static constexpr double WatchHalf = 0.87;       // so far to each side, radians (50 degrees)
+	static constexpr double WatchTurn = 2.6;        // seconds from one side to the other
+	static constexpr double WatchRest = 1.9;        // seconds at each
+	static double WatchOff(double Clock);           // how far off straight ahead it looks, `Clock` seconds on
 	// A team match's rounds (none set: the patrol's places in turn).
 	Rounds Round;
 	// What it knows of itself, and the live grenades it sees or hears drop: set before each Think.
@@ -295,6 +303,11 @@ private:
 	// Where it looks while it stands (Hold).
 	double HoldLeft = 0.0;
 	Vec3 HoldLook;
+	bool bWatch = false;     // the guard's own way to look is chosen, for this post and place
+	Vec3 WatchWay;
+	Vec3 WatchFrom;
+	Vec3 WatchOf;
+	double WatchClock = 0.0;
 	bool bVia = false;
 	bool bPlanned = false;
 	Vec3 Via;
