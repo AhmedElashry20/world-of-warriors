@@ -8911,6 +8911,14 @@ msgctxt "WowStrings,ui.act.use"
 msgid "Use"
 msgstr "الاستخدام"
 
+msgctxt "WowStrings,prompt.door_open"
+msgid "Open the door"
+msgstr "افتح الباب"
+
+msgctxt "WowStrings,prompt.door_shut"
+msgid "Shut the door"
+msgstr "أغلق الباب"
+
 msgctxt "WowStrings,ui.act.heal"
 msgid "Bandage"
 msgstr "الضماد"

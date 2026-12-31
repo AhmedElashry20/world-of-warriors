@@ -11,6 +11,8 @@
 class UMaterialInterface;
 class UStaticMesh;
 
+class AWowDoors;
+
 UCLASS()
 class UWowCityLibrary : public UBlueprintFunctionLibrary
 {
@@ -35,6 +37,30 @@ public:
 	// Where `Mesh`'s instances stand in the open level; with `bTake` they are taken out of it.
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")
 	static TArray<FTransform> InstancesOf(UStaticMesh* Mesh, bool bTake);
+
+	// The unseen boxes of the level that are `Size` large (cm), wherever they stand and however they are turned: a
+	// house's door leaves. bTake: and takes them out of what stops a body.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static TArray<FTransform> BoxesOf(FVector Size, bool bTake);
+
+	// Takes every door leaf (a box of `Leaf`: thick, wide, high) out of the city's walls, with whatever is drawn within
+	// it, and hangs them all on `Doors`. How many of each it found.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static FString HangDoors(AWowDoors* Doors, FVector Leaf, double OpenYaw, bool bOpenAtFirst);
+
+	// The ways through the doorways laid for whoever walks there by himself (Settle draws the ground anew with them).
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static void LinkDoorways(AWowDoors* Doors);
+
+	// Cuts the doorways out of the shop glass drawn across them (whatever is of one of `Glass` or made from it), `Wide` by
+	// `High` cm from the hinge's foot, and saves the meshes it changed. How many triangles gave way.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static int32 CutDoorways(AWowDoors* Doors, const TArray<UMaterialInterface*>& Glass, double Wide, double High);
+
+	// Takes the pieces that lie wholly within the boxes of `Where` (each one's scale: its size in cm) out of the level's
+	// meshes, of what is made of `Of`, and saves the meshes it changed. How many triangles went.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static int32 TakePieces(UMaterialInterface* Of, const TArray<FTransform>& Where);
 
 	// What stops soldiers and bullets at `Mesh`: its own faces (`bSolid`), or nothing. An import wraps
 	// each mesh in a hull of its own, which round a ring of mountains takes in the whole city.

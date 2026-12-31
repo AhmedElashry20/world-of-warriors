@@ -4,6 +4,7 @@
 
 #include "WowBodySums.h"
 #include "WowCombat.h"
+#include "WowDoor.h"
 
 #include <algorithm>
 
@@ -157,6 +158,7 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 		SeenShots = In.Shots;
 		SeenThrows = In.Throws;
 		SeenStrikes = In.Strikes;
+		SeenPushes = In.Pushes;
 	}
 	Walk(Cocked, In.Does == 1 ? 1.0 : 0.0, 4.5);
 	Walk(Treats, In.Does == 2 ? 1.0 : 0.0, 3.0);
@@ -171,8 +173,10 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 	{
 		StrikeFor = StrikeFor < 0.0 || StrikeFor > StrikeTime ? -1.0 : StrikeFor + Dt;
 	}
+	PushFor = In.Pushes != SeenPushes ? 0.0 : PushFor < 0.0 || PushFor > Door::PushTime ? -1.0 : PushFor + Dt;
 	SeenThrows = In.Throws;
 	SeenStrikes = In.Strikes;
+	SeenPushes = In.Pushes;
 
 	// A shot's kick, a hit's jolt.
 	const uint32_t New = std::min<uint32_t>(In.Shots - SeenShots, 3);

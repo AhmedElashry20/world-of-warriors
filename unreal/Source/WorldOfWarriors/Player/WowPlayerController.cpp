@@ -25,6 +25,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "UI/WowUiSet.h"
 #include "UI/WowUiSubsystem.h"
+#include "World/WowDoors.h"
 #include "World/WowLivingNpc.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -604,6 +605,8 @@ void AWowPlayerController::RefreshPrompt()
 		const UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 		const AWowPickup* Lying = Air.IsEmpty() && Loot && !S->HandsBusy() ? Loot->Before(S) : nullptr;
 		Prompt = Lying ? Lying->Name() : Air;
+		const AWowDoors* Doors = Prompt.IsEmpty() ? AWowDoors::Of(GetWorld()) : nullptr;
+		Prompt = Doors ? Doors->Prompt(S) : Prompt;
 	}
 }
 

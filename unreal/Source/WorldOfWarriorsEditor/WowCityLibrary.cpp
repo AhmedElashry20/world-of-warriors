@@ -18,10 +18,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "NavLinkComponent.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "NavigationSystem.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "World/WowDoors.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
@@ -825,6 +828,491 @@ int32 UWowCityLibrary::Settle()
 		}
 	}
 	return Tiles;
+}
+
+TArray<FTransform> UWowCityLibrary::BoxesOf(FVector Size, bool bTake)
+{
+	TArray<FTransform> Out;
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	const UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	for (TActorIterator<AActor> It(World); World && It; ++It)
+	{
+		TArray<UInstancedStaticMeshComponent*> All;
+		if (!It->IsA<AWowDoors>())   // (those are hung already)
+		{
+			It->GetComponents(All);
+		}
+		for (UInstancedStaticMeshComponent* C : All)
+		{
+			if (C->GetStaticMesh() != Cube)
+			{
+				continue;
+			}
+			TArray<int32> Mine;
+			for (int32 K = 0; K < C->GetInstanceCount(); ++K)
+			{
+				FTransform T;
+				C->GetInstanceTransform(K, T, true);
+				if ((T.GetScale3D().GetAbs() * 100.0).Equals(Size, 0.1))
+				{
+					Out.Add(T);
+					Mine.Add(K);
+				}
+			}
+			if (bTake && Mine.Num())
+			{
+				C->Modify();
+				C->RemoveInstances(Mine);
+			}
+		}
+	}
+	return Out;
+}
+
+FString UWowCityLibrary::HangDoors(AWowDoors* Doors, FVector Leaf, double OpenYaw, bool bOpenAtFirst)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Doors)
+	{
+		return FString();
+	}
+	Doors->Modify();
+	const TArray<FTransform> Boxes = BoxesOf(Leaf, true);
+	Doors->Leaf = Leaf;
+	Doors->OpenYaw = OpenYaw;
+	Doors->bOpenAtFirst = bOpenAtFirst;
+	Doors->Hinges.Reset();
+	Doors->Pieces.Reset();
+	Doors->Solid->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Doors->Solid->SetPhysMaterialOverride(LoadObject<UPhysicalMaterial>(nullptr, TEXT("/Game/Streets/Surfaces/PM_wood.PM_wood")));
+	Doors->Solid->ClearInstances();
+	TMap<FIntPoint, TArray<int32>> Near;
+	const auto CellOf = [](const FVector& P) { return FIntPoint(FMath::FloorToInt32(P.X / 400.0), FMath::FloorToInt32(P.Y / 400.0)); };
+	for (int32 I = 0; I < Boxes.Num(); ++I)
+	{
+		// (A box is drawn standing as its door does at first; the hinge is kept as it is shut.)
+		const FTransform Mid(Boxes[I].GetRotation(), Boxes[I].GetLocation());
+		const FVector Hinge = Mid.TransformPositionNoScale(FVector(0.0, -Leaf.Y * 0.5, -Leaf.Z * 0.5 - 2.0));
+		Doors->Hinges.Add(FTransform(FRotator(0.0, Mid.Rotator().Yaw - (bOpenAtFirst ? OpenYaw : 0.0), 0.0), Hinge));
+		Near.FindOrAdd(CellOf(Boxes[I].GetLocation())).Add(I);
+	}
+	Doors->Solid->AddInstances(Boxes, false, true);
+
+	// What is drawn within a leaf hangs on it: its wood, the ring it is pulled by.
+	FString Said;
+	TArray<UInstancedStaticMeshComponent*> Drawn;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		if (*It != Doors && !It->GetFolderPath().ToString().StartsWith(TEXT("People")))
+		{
+			TInlineComponentArray<UInstancedStaticMeshComponent*> All(*It);
+			Drawn.Append(All.FilterByPredicate([](const UInstancedStaticMeshComponent* C) { return C->GetStaticMesh() && C->IsVisible(); }));
+		}
+	}
+	const FVector Room = Leaf * 0.5 + FVector(9.0, 6.0, 8.0);
+	for (UInstancedStaticMeshComponent* C : Drawn)
+	{
+		const FBox Shape = C->GetStaticMesh()->GetBoundingBox();
+		TArray<int32> Taken, OnDoor;
+		TArray<FTransform> At;
+		for (int32 K = 0; K < C->GetInstanceCount(); ++K)
+		{
+			FTransform T;
+			C->GetInstanceTransform(K, T, true);
+			const FBox There = Shape.TransformBy(T);
+			const FIntPoint Cell = CellOf(There.GetCenter());
+			for (int32 N = 0; N < 9; ++N)
+			{
+				const TArray<int32>* Some = Near.Find(Cell + FIntPoint(N % 3 - 1, N / 3 - 1));
+				const int32* Mine = Some ? Some->FindByPredicate([&](int32 I)
+				{
+					const FTransform Mid(Boxes[I].GetRotation(), Boxes[I].GetLocation());
+					const FBox Own = Shape.TransformBy(T.GetRelativeTransform(Mid));
+					return FBox(-Room, Room).IsInsideOrOn(Own.Min) && FBox(-Room, Room).IsInsideOrOn(Own.Max);
+				}) : nullptr;
+				if (Mine)
+				{
+					Taken.Add(K);
+					OnDoor.Add(*Mine);
+					At.Add(T);
+					break;
+				}
+			}
+		}
+		if (Taken.IsEmpty())
+		{
+			continue;
+		}
+		const int32 Floats = C->NumCustomDataFloats;
+		UInstancedStaticMeshComponent* New = NewObject<UInstancedStaticMeshComponent>(Doors, NAME_None, RF_Transactional);
+		New->SetMobility(EComponentMobility::Movable);
+		New->SetStaticMesh(C->GetStaticMesh());
+		for (int32 M = 0; M < C->GetNumOverrideMaterials(); ++M)
+		{
+			New->SetMaterial(M, C->OverrideMaterials[M]);
+		}
+		New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		New->SetCanEverAffectNavigation(false);
+		New->SetGenerateOverlapEvents(false);
+		New->SetNumCustomDataFloats(Floats);
+		New->SetupAttachment(Doors->GetRootComponent());
+		Doors->AddInstanceComponent(New);
+		New->RegisterComponent();
+		New->AddInstances(At, false, true);
+		for (int32 K = 0; K < Taken.Num(); ++K)
+		{
+			if (Floats > 0)
+			{
+				New->SetCustomData(K, MakeArrayView(&C->PerInstanceSMCustomData[Taken[K] * Floats], Floats));
+			}
+			FWowDoorPiece& P = Doors->Pieces.AddDefaulted_GetRef();
+			P.Shape = Doors->Shapes.Num();
+			P.Copy = K;
+			P.Door = OnDoor[K];
+			P.From = At[K].GetRelativeTransform(FTransform(FRotator(0.0, bOpenAtFirst ? OpenYaw : 0.0, 0.0)) * Doors->Hinges[OnDoor[K]]);
+		}
+		Doors->Shapes.Add(New);
+		Said += FString::Printf(TEXT(", %d of %s"), Taken.Num(), *C->GetStaticMesh()->GetName());
+		C->Modify();
+		C->RemoveInstances(Taken);
+	}
+	Doors->Hang(true);
+	Said = FString::Printf(TEXT("%d doors hung%s"), Doors->Num(), *Said);
+	UE_LOG(LogWowCity, Display, TEXT("%s"), *Said);
+	return Said;
+}
+
+namespace
+{
+	// A corner of a face, with all that is told of it.
+	struct FCorner
+	{
+		FVector3f P, N;
+		FVector4f C;
+		TArray<FVector2f, TInlineAllocator<4>> Uv;
+
+		static FCorner Between(const FCorner& A, const FCorner& B, float T)
+		{
+			FCorner Out{FMath::Lerp(A.P, B.P, T), FMath::Lerp(A.N, B.N, T).GetSafeNormal(), FMath::Lerp(A.C, B.C, T), {}};
+			for (int32 K = 0; K < A.Uv.Num(); ++K)
+			{
+				Out.Uv.Add(FMath::Lerp(A.Uv[K], B.Uv[K], T));
+			}
+			return Out;
+		}
+	};
+	using FFace = TArray<FCorner, TInlineAllocator<8>>;
+
+	// In square cm; none for what is left of a face along its own edge.
+	bool IsFace(const FFace& F)
+	{
+		FVector3f Sum = FVector3f::ZeroVector;
+		for (int32 K = 1; K + 1 < F.Num(); ++K)
+		{
+			Sum += FVector3f::CrossProduct(F[K].P - F[0].P, F[K + 1].P - F[0].P) * 0.5f;
+		}
+		return Sum.Size() > 0.5f;
+	}
+
+	// The part of a face on the side of a line where `Side` is not below nought.
+	template <typename TSide>
+	FFace Part(const FFace& Of, const TSide& Side)
+	{
+		FFace Out;
+		for (int32 K = 0; K < Of.Num(); ++K)
+		{
+			const FCorner &A = Of[K], &B = Of[(K + 1) % Of.Num()];
+			const float Da = Side(A.P), Db = Side(B.P);
+			if (Da >= 0.f)
+			{
+				Out.Add(A);
+			}
+			if ((Da > 0.f && Db < 0.f) || (Da < 0.f && Db > 0.f))
+			{
+				Out.Add(FCorner::Between(A, B, Da / (Da - Db)));
+			}
+		}
+		return Out;
+	}
+}
+
+namespace
+{
+	// `Gone` taken out of a mesh and `Left` put in, each in the part it is named with.
+	void Rework(UStaticMesh* M, FMeshDescription* D, const TArray<FTriangleID>& Gone, TArray<TPair<FPolygonGroupID, FFace>>& Left)
+	{
+		const TSet<FTriangleID> Taken(Gone);
+		FStaticMeshAttributes A(*D);
+		TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Nor = A.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
+		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
+		M->Modify();
+		// (A part of a mesh with nothing left in it stops the engine's builder: a grain of it stays, two millimetres wide.)
+		for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
+		{
+			const TArrayView<const FTriangleID> Its = D->GetPolygonGroupTriangles(Group);
+			const bool bStays = Left.ContainsByPredicate([Group](const TPair<FPolygonGroupID, FFace>& F) { return F.Key == Group; });
+			if (bStays || Its.IsEmpty() || Its.ContainsByPredicate([&Taken](const FTriangleID& Tri) { return !Taken.Contains(Tri); }))
+			{
+				continue;
+			}
+			FFace Grain;
+			for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Its[0]))
+			{
+				FCorner& C = Grain.Emplace_GetRef(FCorner{Pos[D->GetVertexInstanceVertex(V)], Nor[V], Col[V], {}});
+				for (int32 K = 0; K < Uvs.GetNumChannels(); ++K)
+				{
+					C.Uv.Add(Uvs.Get(V, K));
+				}
+			}
+			const FVector3f First = Grain[0].P;
+			for (FCorner& C : Grain)
+			{
+				C.P = First + (C.P - First).GetSafeNormal() * 0.2f;
+			}
+			Left.Emplace(Group, MoveTemp(Grain));
+		}
+		for (const TPair<FPolygonGroupID, FFace>& F : Left)
+		{
+			TArray<FVertexInstanceID> At;
+			for (const FCorner& C : F.Value)
+			{
+				const FVertexID V = D->CreateVertex();
+				Pos[V] = C.P;
+				const FVertexInstanceID I = D->CreateVertexInstance(V);
+				Nor[I] = C.N;
+				Col[I] = C.C;
+				for (int32 K = 0; K < C.Uv.Num(); ++K)
+				{
+					Uvs.Set(I, K, C.Uv[K]);
+				}
+				At.Add(I);
+			}
+			for (int32 K = 1; K + 1 < At.Num(); ++K)
+			{
+				D->CreateTriangle(F.Key, {At[0], At[K], At[K + 1]});
+			}
+		}
+		// (Last: a part whose last triangle goes is taken away with it, and what is left of it would belong to nothing.)
+		D->DeleteTriangles(Gone);
+		M->CommitMeshDescription(0);
+		M->SetLightingGuid();
+		M->MarkPackageDirty();
+	}
+
+	void SaveMeshes(const TArray<UStaticMesh*>& Changed, const TCHAR* What)
+	{
+		if (Changed.IsEmpty())
+		{
+			return;
+		}
+		UStaticMesh::BatchBuild(Changed, true);
+		FStaticMeshCompilingManager::Get().FinishAllCompilation();
+		TArray<UPackage*> Packages;
+		for (const UStaticMesh* M : Changed)
+		{
+			Packages.Add(M->GetPackage());
+		}
+		const bool bSaved = UEditorLoadingAndSavingUtils::SavePackages(Packages, true);
+		UE_LOG(LogWowCity, Display, TEXT("%s: %d meshes, saved: %s"), What, Changed.Num(), bSaved ? TEXT("yes") : TEXT("NO"));
+	}
+}
+
+int32 UWowCityLibrary::CutDoorways(AWowDoors* Doors, const TArray<UMaterialInterface*>& Glass, double Wide, double High)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Doors)
+	{
+		return 0;
+	}
+	int32 Cut = 0;
+	TArray<UStaticMesh*> Changed;
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
+		FMeshDescription* D = M && M->GetNumSourceModels() ? M->GetMeshDescription(0) : nullptr;
+		if (!D || Changed.Contains(M))
+		{
+			continue;
+		}
+		const FTransform Stands = It->GetActorTransform();
+		const FBox Room = M->GetBoundingBox().TransformBy(Stands).ExpandBy(100.0);
+		// Each doorway in the mesh's own space.
+		TArray<FTransform> Ways;
+		for (const FTransform& H : Doors->Hinges)
+		{
+			if (Room.IsInsideOrOn(H.GetLocation() + FVector(0.0, 0.0, 100.0)))
+			{
+				Ways.Add(FTransform(H.GetRotation(), H.TransformPositionNoScale(FVector(0.0, Doors->Leaf.Y * 0.5, 0.0))).GetRelativeTransform(Stands));
+			}
+		}
+		FStaticMeshAttributes A(*D);
+		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
+		TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Nor = A.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
+		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
+		TArray<FTriangleID> Gone;
+		TArray<TPair<FPolygonGroupID, FFace>> Left;
+		for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
+		{
+			const FStaticMaterial* Of = M->GetStaticMaterials().FindByPredicate([&](const FStaticMaterial& S) { return S.ImportedMaterialSlotName == Slot[Group]; });
+			if (Ways.IsEmpty() || !Of || !Of->MaterialInterface || !Glass.ContainsByPredicate([Of](UMaterialInterface* G) { return G && G->GetBaseMaterial() == Of->MaterialInterface->GetBaseMaterial(); }))
+			{
+				continue;
+			}
+			for (const FTriangleID Tri : D->GetPolygonGroupTriangles(Group))
+			{
+				FFace Whole;
+				for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Tri))
+				{
+					FCorner& C = Whole.Emplace_GetRef(FCorner{Pos[D->GetVertexInstanceVertex(V)], Nor[V], Col[V], {}});
+					for (int32 K = 0; K < Uvs.GetNumChannels(); ++K)
+					{
+						C.Uv.Add(Uvs.Get(V, K));
+					}
+				}
+				TArray<FFace> Parts = {Whole};
+				bool bTouched = false;
+				for (const FTransform& Way : Ways)
+				{
+					const auto In = [&Way](const FVector3f& P) { return Way.InverseTransformPositionNoScale(FVector(P)); };
+					// (Flat along the wall the door is in, and in it: not the pane round the corner.)
+					if (FMath::Abs(Way.InverseTransformVectorNoScale(FVector(Whole[0].N)).X) < 0.9 || FMath::Abs(In(Whole[0].P).X) > 25.0)
+					{
+						continue;
+					}
+					const auto West = [&](const FVector3f& P) { return static_cast<float>(-Wide * 0.5 - In(P).Y); };
+					const auto East = [&](const FVector3f& P) { return static_cast<float>(In(P).Y - Wide * 0.5); };
+					const auto Over = [&](const FVector3f& P) { return static_cast<float>(In(P).Z - High); };
+					const auto Not = [](const auto& Side) { return [&Side](const FVector3f& P) { return -Side(P); }; };
+					TArray<FFace> Next;
+					for (const FFace& F : Parts)
+					{
+						const FFace Mid = Part(Part(F, Not(West)), Not(East));
+						if (!IsFace(Mid) || !IsFace(Part(Mid, Not(Over))))
+						{
+							Next.Add(F);
+							continue;
+						}
+						bTouched = true;
+						for (const FFace& Rest : {Part(F, West), Part(F, East), Part(Mid, Over)})
+						{
+							if (IsFace(Rest))
+							{
+								Next.Add(Rest);
+							}
+						}
+					}
+					Parts = MoveTemp(Next);
+				}
+				if (bTouched)
+				{
+					Gone.Add(Tri);
+					for (FFace& F : Parts)
+					{
+						Left.Emplace(Group, MoveTemp(F));
+					}
+				}
+			}
+		}
+		if (Gone.IsEmpty())
+		{
+			continue;
+		}
+		Cut += Gone.Num();
+		Rework(M, D, Gone, Left);
+		Changed.Add(M);
+	}
+	SaveMeshes(Changed, TEXT("doorways cut out of the glass"));
+	return Cut;
+}
+
+int32 UWowCityLibrary::TakePieces(UMaterialInterface* Of, const TArray<FTransform>& Where)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Of)
+	{
+		return 0;
+	}
+	int32 Taken = 0;
+	TArray<UStaticMesh*> Changed;
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
+		const int32 Its = M ? M->GetStaticMaterials().IndexOfByPredicate([Of](const FStaticMaterial& S) { return S.MaterialInterface == Of; }) : INDEX_NONE;
+		FMeshDescription* D = Its != INDEX_NONE && M->GetNumSourceModels() ? M->GetMeshDescription(0) : nullptr;
+		if (!D || Changed.Contains(M))
+		{
+			continue;
+		}
+		const FTransform Stands = It->GetActorTransform();
+		const FBox Room = M->GetBoundingBox().TransformBy(Stands).ExpandBy(50.0);
+		TArray<FTransform> Boxes;
+		for (const FTransform& B : Where)
+		{
+			if (Room.IsInsideOrOn(B.GetLocation()))
+			{
+				Boxes.Add(B);
+			}
+		}
+		FStaticMeshAttributes A(*D);
+		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
+		TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
+		TArray<FTriangleID> Gone;
+		for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
+		{
+			if (Boxes.IsEmpty() || Slot[Group] != M->GetStaticMaterials()[Its].ImportedMaterialSlotName)
+			{
+				continue;
+			}
+			for (const FTriangleID Tri : D->GetPolygonGroupTriangles(Group))
+			{
+				FVector P[3];
+				int32 K = 0;
+				for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Tri))
+				{
+					P[K++] = Stands.TransformPosition(FVector(Pos[D->GetVertexInstanceVertex(V)]));
+				}
+				if (Boxes.ContainsByPredicate([&P](const FTransform& B)
+				{
+					for (const FVector& At : P)
+					{
+						const FVector In = B.InverseTransformPositionNoScale(At);
+						const FVector Half = B.GetScale3D() * 0.5 + 0.2;
+						if (FMath::Abs(In.X) > Half.X || FMath::Abs(In.Y) > Half.Y || FMath::Abs(In.Z) > Half.Z)
+						{
+							return false;
+						}
+					}
+					return true;
+				}))
+				{
+					Gone.Add(Tri);
+				}
+			}
+		}
+		if (Gone.Num())
+		{
+			Taken += Gone.Num();
+			TArray<TPair<FPolygonGroupID, FFace>> Left;
+			Rework(M, D, Gone, Left);
+			Changed.Add(M);
+		}
+	}
+	SaveMeshes(Changed, TEXT("pieces taken out"));
+	return Taken;
+}
+
+void UWowCityLibrary::LinkDoorways(AWowDoors* Doors)
+{
+	if (UNavigationSystemV1* Nav = Doors ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(Doors->GetWorld()) : nullptr)
+	{
+		Doors->Modify();
+		Doors->LinkWays();
+		Nav->UpdateComponentInNavOctree(*Doors->Thresholds);
+	}
 }
 
 TArray<FTransform> UWowCityLibrary::InstancesOf(UStaticMesh* Mesh, bool bTake)

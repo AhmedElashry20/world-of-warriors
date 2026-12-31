@@ -5,9 +5,10 @@ Needs numpy and Pillow."""
 
 import math
 import os
+import random
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from looks import LAYERS
 from sheets import CARPETS
@@ -161,72 +162,181 @@ PALETTES = (("#7a1a1c", "#1a2444", "#d8c49a", "#b8662a", "#2a4a3a"), ("#1c2a4a",
             ("#5a1420", "#c8a868", "#1a2030", "#a04a24", "#e0d4b4"), ("#24443c", "#a02a20", "#e0d0a4", "#1c2438", "#c08030"), ("#a02818", "#101418", "#f0e8d0", "#e0a030", "#2a5a7a"))
 
 
-def rug(k, w, h):
-    """A carpet as a grid of knots, `w` by `h`, each the number of a colour."""
-    rng = np.random.default_rng(500 + k)
+def kilim(k, w, h):
+    """Flat-woven: bands of stepped lozenges one in another, stars and mountains between them, a narrow band of teeth between."""
     y, x = np.mgrid[0:h, 0:w]
-    ex, ey = np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)
+    edge = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y))
+    along = np.where(np.minimum(x, w - 1 - x) < np.minimum(y, h - 1 - y), y, x)
+    thread = 3                               # a step of the pattern, in knots: a slit-woven kilim cannot turn finer
+    band, teeth = 60, 12
+    b, v = y // (band + teeth), y % (band + teeth)
+    wide = w / round(w / 64)
+    p = np.abs((x + (b % 2) * wide / 2) % wide - wide / 2) // thread
+    q = np.abs(v - band / 2) // thread
+    d = p * 0.94 + q
+    g = np.where(b % 2 == 0, 0, 1)
+    for far, colour in ((10.5, 5), (9.6, 2), (8.4, 3), (6.2, 5), (5.4, 4), (3.6, 2), (2.4, 0), (1.0, 3)):
+        g = np.where(d < far, colour, g)
+    # Between two lozenges: a small one, and a mountain above and below it.
+    a = np.floor(wide / 2 / thread - p + 0.5)
+    out_ = d >= 11
+    for far, colour in ((4.2, 2), (2.6, 3), (1.2, 5)):
+        g = np.where((a + q < far) & out_, colour, g)
+    for far, colour in ((5.2, 5), (4.2, 2), (2.6, 4)):
+        g = np.where((a + (band / 2 // thread - q) < far) & out_, colour, g)
+    t = v - band
+    tooth = np.abs((x // thread) % 8 - 3.5) < (t // thread) + 0.6
+    g = np.where(t >= 0, np.where(tooth, np.where((x // thread) // 8 % 2 == 0, 3, 4), 2), g)
+    g = np.where((t == 0) | (t == teeth - 1) | (t == 1), 5, g)
+    s = along // thread
+    g = np.where(edge < 18, np.where(np.abs(s % 10 - 4.5) + np.abs((edge - 9) // thread) < 3.4, np.where(s // 10 % 2 == 0, 3, 2), 1), g)
+    g = np.where((edge >= 18) & (edge < 21) | (edge < 3), 5, g)
+    return np.where((edge >= 21) & (edge < 24), 2, g)
+
+
+def rug(k, w, h):
+    """A carpet as a grid of knots, `w` by `h`, each the number of a colour (a palette's five, then a dark one for the
+    outlines and the first two paler): a medallion and its quarters in the corners on a field of winding stems, the borders
+    round it. Drawn as a weaver's cartoon is, one quarter of it, and turned over."""
+    if k % 3 == 2:
+        return kilim(k, w, h)
+    r = random.Random(500 + k)
+    hw, hh = w // 2, h // 2
+    FIELD, GROUND, IVORY, RUST, LEAF, DARK, PALE, SOFT = range(8)
+    TAU = 2 * math.pi
+
+    def ring(d, x, y, a, b, lobes, deep, colour, turn=0.0, n=220):
+        d.polygon([(x + a * (1 + deep * math.cos(lobes * t + turn)) * math.cos(t), y + b * (1 + deep * math.cos(lobes * t + turn)) * math.sin(t)) for t in (TAU * i / n for i in range(n))], fill=colour)
+
+    def flower(d, x, y, size, a=FIELD, b=IVORY, petals=None):
+        petals = petals or r.choice((5, 6, 8))
+        turn = r.uniform(0, TAU)
+        for far, colour in ((1.0, DARK), (0.84, b), (0.55, a), (0.34, DARK), (0.24, IVORY)):
+            if size * far > 0.8:
+                ring(d, x, y, size * far, size * far, petals, 0.2 if far > 0.5 else 0.06, colour, turn, 60)
+
+    def leaf(d, x, y, way, long_, colour):
+        for grow, c in ((1.0, DARK), (0.0, colour)):
+            side = [(t, (0.27 * long_ * math.sin(math.pi * t) ** 0.8 * (1.1 - 0.5 * t)) + grow) for t in (i / 9 for i in range(10))]
+            pts = [(t, v) for t, v in side] + [(t, -v) for t, v in side[::-1]]
+            bend = 0.35
+            d.polygon([(x + long_ * t * math.cos(way + bend * t) - v * math.sin(way + bend * t), y + long_ * t * math.sin(way + bend * t) + v * math.cos(way + bend * t)) for t, v in pts], fill=c)
+
+    def palmette(d, x, y, way, size, a=RUST, b=IVORY):
+        """A flower cut through, seen from its side: a fan of petals in a fan."""
+        for far, colour in ((1.0, DARK), (0.88, b), (0.68, DARK), (0.6, a), (0.36, DARK), (0.28, PALE)):
+            fan = [(x - 0.35 * size * far * math.cos(way), y - 0.35 * size * far * math.sin(way))]
+            for i in range(41):
+                t = -1.9 + 3.8 * i / 40
+                q = size * far * (0.8 + 0.2 * math.cos(t * 0.8)) * (1 + 0.1 * abs(math.cos(t * 5.0)))
+                fan.append((x + q * math.cos(way + t), y + q * math.sin(way + t)))
+            d.polygon(fan, fill=colour)
+
+    def stem(d, pts, colour, leaves, every=11.0):
+        d.line(pts, fill=colour, width=2)
+        run, side = 0.0, 1
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            run += math.hypot(x1 - x0, y1 - y0)
+            if run > every:
+                run, side = 0.0, -side
+                leaf(d, x1, y1, math.atan2(y1 - y0, x1 - x0) + side * 0.9, r.uniform(6.5, 9.0), r.choice(leaves))
+
+    def scroll(d, x, y, size, start, sense, colour, leaves, heart):
+        pts = [(x + size * (1 - 0.86 * t) * math.cos(start + sense * 1.55 * TAU * t), y + size * (1 - 0.86 * t) * math.sin(start + sense * 1.55 * TAU * t)) for t in (i / 70 for i in range(71))]
+        stem(d, pts, colour, leaves)
+        palmette(d, x, y, start + sense * 1.9, size * 0.24, *heart) if r.random() < 0.5 else flower(d, x, y, size * 0.24, *heart)
+        for t in (0.22, 0.5):
+            q = pts[int(t * 70)]
+            flower(d, q[0], q[1], r.uniform(4.2, 5.4), r.choice((RUST, GROUND, LEAF)), IVORY)
+
+    # (The quarter's own nought is the carpet's middle.)
+    quarter = Image.new("L", (hw, hh), FIELD)
+    d = ImageDraw.Draw(quarter)
+    border = 50
+    fw, fh = hw - border, hh - border
+    step = 47.0
+    for j in range(-1, int(fh / step) + 2):
+        for i in range(-1, int(fw / step) + 2):
+            scroll(d, (i + 0.5 + 0.5 * (j % 2)) * step, (j + 0.5) * step, step * 0.52, r.uniform(0, TAU), 1 if (i + j) % 2 else -1, SOFT if k % 2 else LEAF, (LEAF, PALE, SOFT), ((RUST, IVORY), (GROUND, PALE), (IVORY, RUST))[(i + 2 * j) % 3])
+    lobes = r.choice((8, 12, 16))
+
+    def shape(x, y, a, b, inner, heart):
+        for far, colour in ((1.0, DARK), (0.985, IVORY), (0.955, DARK), (0.945, GROUND)):
+            ring(d, x, y, a * far, b * far, lobes, 0.055, colour)
+        n = lobes * 2
+        for i in range(n):
+            t = TAU * i / n
+            for t0, t1, far0, far1 in ((t, t + TAU / n, 0.7, 0.86), (t, t + TAU / n, 0.86, 0.7)):
+                d.line([(x + a * far * math.cos(q), y + b * far * math.sin(q)) for q, far in ((t0 + (t1 - t0) * v, far0 + (far1 - far0) * (0.5 - 0.5 * math.cos(math.pi * v))) for v in (e / 9 for e in range(10)))], fill=SOFT, width=2)
+            palmette(d, x + a * 0.82 * math.cos(t), y + b * 0.82 * math.sin(t), t, 7.0, (RUST, FIELD)[i % 2], IVORY)
+            flower(d, x + a * 0.7 * math.cos(t + math.pi / n), y + b * 0.7 * math.sin(t + math.pi / n), 4.6, LEAF, PALE)
+        for far, colour in ((inner, DARK), (inner - 0.02, IVORY), (inner - 0.05, DARK), (inner - 0.065, heart)):
+            ring(d, x, y, a * far, b * far, lobes, 0.08, colour, math.pi)
+        for i in range(lobes):
+            t = TAU * (i + 0.5) / lobes
+            leaf(d, x + a * inner * 0.42 * math.cos(t), y + b * inner * 0.42 * math.sin(t), t, a * inner * 0.36, (IVORY, LEAF)[i % 2])
+        ring(d, x, y, a * inner * 0.5, a * inner * 0.5, 8, 0.16, DARK)
+        ring(d, x, y, a * inner * 0.46, a * inner * 0.46, 8, 0.16, IVORY)
+        ring(d, x, y, a * inner * 0.32, a * inner * 0.32, 8, 0.2, GROUND, math.pi)
+        ring(d, x, y, a * inner * 0.17, a * inner * 0.17, 8, 0.1, RUST)
+    a, b = fw * 0.66, fh * 0.56
+    palmette(d, 0, b * 1.13, math.pi / 2, 17.0, RUST, IVORY)
+    palmette(d, 0, b * 1.13 + 19, math.pi / 2, 9.0, GROUND, PALE)
+    shape(0, 0, a, b, 0.56, RUST if k % 2 else LEAF)
+    shape(fw + 2, fh + 2, a * 0.92, b * 0.78, 0.5, RUST if k % 2 else LEAF)
+
+    # The borders: a strip as long as the longer side, its rows the way in from the edge; the two sides meet at a slant.
+    strip = Image.new("L", (hh, border), GROUND)
+    d = ImageDraw.Draw(strip)
+    for lo, hi, colour in ((0, 3, DARK), (3, 12, RUST), (12, 13, DARK), (13, 14, IVORY), (14, 15, DARK), (36, 37, DARK), (37, 38, IVORY), (38, 39, DARK), (39, 47, FIELD if k % 2 else LEAF), (47, 48, DARK), (48, 50, IVORY)):
+        d.rectangle((0, lo, hh, hi - 1), fill=colour)
+    for lo, hi, every, a, b in ((3, 12, 12.8, GROUND, IVORY), (39, 47, 12.8, RUST, IVORY)):
+        for i in range(int(hh / every) + 1):
+            m = (lo + hi - 1) / 2
+            flower(d, (i + 0.5) * every, m, (hi - lo) * 0.46, a, b, 6)
+            d.line([(i * every - 2, m + 1.5), (i * every, m - 1.5), (i * every + 2, m + 1.5)], fill=PALE)
+    period = hh / 5.0
+    d.line([(x, 25.5 + 7.5 * math.sin(TAU * x / period)) for x in range(hh)], fill=SOFT, width=2)
+    for i in range(11):
+        x, up = (i * 0.5 + 0.25) * period, 1 if i % 2 == 0 else -1
+        palmette(d, x, 25.5 - up * 1.5, up * math.pi / 2, 9.6, (RUST, FIELD)[i % 2], IVORY)
+        for side in (-1, 1):
+            leaf(d, x + side * 12.5, 25.5 + up * side * 0.0, (0 if side > 0 else math.pi) - side * up * 0.7, 9.0, (LEAF, PALE)[i % 2])
+    s = np.asarray(strip)
+    q = np.asarray(quarter).copy()
+    yy, xx = np.mgrid[0:hh, 0:hw]
+    ex, ey = hw - 1 - xx, hh - 1 - yy
     edge = np.minimum(ex, ey)
-    along = np.where(ex < ey, y, x)
-    g = np.zeros((h, w), int)
-    kind = k % 3
-    if kind == 2:
-        # A kilim: bands of stepped lozenges.
-        band = h // 9
-        b, v = y // band, y % band
-        step = np.abs((x + (b % 2) * band // 2) % band - band // 2)
-        up = np.abs(v - band // 2)
-        q = (step // 3 + up // 3)
-        g = np.where(q < band // 12, 2, np.where(q < band // 7, 3, np.where(q < band // 5, 1, b % 2 * 4)))
-        g = np.where(v < 2, 2, g)
-        g = np.where(edge < 5, np.where((along // 4) % 2 == 0, 1, 2), g)
-        return g
-    # A field with a medallion and its quarters in the corners, small flowers strewn, borders round it.
-    cx, cy = np.abs(x - w / 2 + 0.5), np.abs(y - h / 2 + 0.5)
-    m = cx / (w * 0.3) + cy / (h * 0.27) + 0.09 * np.cos(np.arctan2(cy, cx) * 12)
-    corner = (w / 2 - cx) / (w * 0.34) + (h / 2 - cy) / (h * 0.3)
-    g = np.where(corner < 1.05, 1, g)
-    g = np.where(np.abs(corner - 1.05) < 0.03, 2, g)
-    g = np.where(m < 1.0, 1, g)
-    g = np.where(np.abs(m - 1.0) < 0.03, 2, g)
-    g = np.where(m < 0.62, 3 if kind else 4, g)
-    g = np.where(np.abs(m - 0.62) < 0.03, 2, g)
-    g = np.where(m < 0.25, 2, g)
-    g = np.where(m < 0.14, 0, g)
-    for sx in range(6, w // 2, 11):
-        for sy in range(6, h // 2, 13):
-            r = np.hypot(cx - sx - (sy // 13 % 2) * 5, cy - sy)
-            a = np.arctan2(cy - sy, cx - sx)
-            c = rng.integers(2, 5)
-            here = g[int(h / 2 + sy) % h, int(w / 2 + sx) % w]
-            g = np.where((r < 3.1 + 1.2 * np.cos(a * 4)) & (g == here), c if c != here else 2, g)
-            g = np.where((r < 1.1) & (g != 2), 2, g)
-    for lo, hi, ground, motif, step in ((0, 3, 1, 1, 8), (3, 8, 2, 3, 8), (8, 22, 1, 2, 14), (22, 27, 2, 0, 8)):
-        inside = (edge >= lo) & (edge < hi)
-        v = edge - (lo + hi - 1) / 2
-        p = (along % step) - step / 2 + 0.5
-        shape = np.abs(p) + np.abs(v) < (hi - lo) * 0.42
-        heart = np.abs(p) + np.abs(v) < (hi - lo) * 0.18
-        g = np.where(inside, np.where(heart, 3, np.where(shape, motif, ground)), g)
-        g = np.where(edge == lo, 2 if ground != 2 else 1, g)
-    return g
+    # (Counted from the corner, so that every corner is whole.)
+    far = np.where(ex < ey, ey, ex)
+    q = np.where(edge < border, s[np.clip(edge, 0, border - 1), np.clip(far, 0, hh - 1)], q)
+    whole = np.concatenate((q[:, ::-1], q), 1)
+    return np.concatenate((whole[::-1], whole), 0).astype(int)
 
 
 def carpets(out):
-    side = 2048
-    im = np.zeros((side, side, 3))
+    side, w0, h0 = 4096, 384, 512
+    im = np.zeros((side, side, 3), "f4")
     rng = np.random.default_rng(77)
     for k, (u0, v0, u1, v1) in enumerate(CARPETS):
         x0, y0, x1, y1 = (int(round(v * side)) for v in (u0, v0, u1, v1))
-        g = rug(k, 128, 170)
-        pal = np.array([[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] for c in PALETTES[k % 6]])
+        g = rug(k, w0, h0)
+        pal = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for c in PALETTES[k % 6]]
+        if k >= 6 and k % 3 != 2:
+            pal[0], pal[1] = pal[1], pal[0]            # (the same dyer's wool, the field and its middle the other way about)
+        darkest = min(pal, key=lambda c: c.sum())
+        palest = max(pal, key=lambda c: c.sum())
+        pal = np.array(pal + [darkest * 0.55, pal[0] * 0.45 + palest * 0.55, pal[1] * 0.6 + palest * 0.4])
         c = pal[g]
-        # Each batch of wool took the dye a little otherwise (abrash), each knot too.
-        c = c * (0.88 + 0.24 * noise(rng, 256, 1, 9, 3)[:170, :128, None]) * (0.93 + 0.14 * rng.random((170, 128, 1)))
+        # Each batch of wool took the dye a little otherwise (abrash: it changes from row to row), each knot too.
+        rows = np.interp(np.arange(h0), np.linspace(0, h0, 24), rng.random(24))[:, None, None]
+        c = c * (0.86 + 0.16 * rows + 0.1 * noise(rng, 512, 2, 9, 3)[:h0, :w0, None]) * (0.92 + 0.16 * rng.random((h0, w0, 1)))
+        # Trodden for years: paler and duller where one walks.
+        worn = np.clip(noise(rng, 512, 2, 2, 4)[:h0, :w0, None] * 1.6 - 0.75, 0, 1) * 0.3
+        c = c * (1 - worn) + (c.mean(2, keepdims=True) * 0.5 + 0.22) * worn
         w, h = x1 - x0, y1 - y0
-        big = np.asarray(Image.fromarray((np.clip(c, 0, 1) * 255).astype("u1")).resize((w, h), Image.NEAREST)) / 255.0
+        big = np.asarray(Image.fromarray((np.clip(c, 0, 1) * 255).astype("u1")).resize((w, h), Image.BILINEAR)) / 255.0
         yy, xx = np.mgrid[0:h, 0:w]
-        pile = 0.8 + 0.2 * np.abs(np.sin(np.pi * xx * 128 / w)) * np.abs(np.sin(np.pi * yy * 170 / h)) ** 0.6
-        wear = 1 + 0.16 * (noise(rng, 1024, 3, 3, 5)[:h, :w] - 0.5)
-        im[y0:y1, x0:x1] = big * (pile * wear)[..., None]
-    Image.fromarray((np.clip(im, 0, 1) * 255).astype("u1")).filter(ImageFilter.GaussianBlur(0.5)).save(os.path.join(out, "carpet.png"))
+        pile = 0.84 + 0.16 * np.abs(np.sin(np.pi * xx * w0 / w)) * np.abs(np.sin(np.pi * yy * h0 / h)) ** 0.6
+        im[y0:y1, x0:x1] = big * pile[..., None]
+    Image.fromarray((np.clip(im, 0, 1) * 255).astype("u1")).save(os.path.join(out, "carpet.png"))

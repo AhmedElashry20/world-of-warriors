@@ -139,6 +139,7 @@ struct In
 	bool bBusy = false;       // no hands to see (swimming, the parachute)
 	unsigned Strikes = 0;     // blows struck so far
 	unsigned Looks = 0;       // asked to look the weapon over
+	unsigned Pushes = 0;      // doors pushed so far
 };
 
 struct PartAt
@@ -294,6 +295,8 @@ private:
 	unsigned SeenStrikes = 0;
 	double StrikeFor = -1.0;
 	int StrikeHand = Right;
+	unsigned SeenPushes = 0;
+	double PushFor = -1.0;      // a door: seconds since the hand went out to it
 	unsigned SeenLooks = 0;
 	double LookFor = -1.0;
 	double AwayBy = 0.0;

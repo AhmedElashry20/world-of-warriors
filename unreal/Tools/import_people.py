@@ -636,7 +636,20 @@ class Ground:
         return hit[4] if hit and not hit[1] else None
 
     def roofed(self, p):
-        return self.ray(p + unreal.Vector(0, 0, 120), p + unreal.Vector(0, 0, 900)) is not None
+        # (Asked from above: a ceiling's faces are only there from the side one walks on.)
+        return self.ray(p + unreal.Vector(0, 0, 4000), p + unreal.Vector(0, 0, 200)) is not None
+
+    def places(self, p, most=5):
+        """Where so many can stand in the room `p` is in: in sight of it, an arm's length from each other."""
+        out = []
+        for far in (0, 95, 160):
+            for k in range(8 if far else 1):
+                a = math.pi * k / 4 + far
+                q = self.floor(p + unreal.Vector(math.cos(a) * far, math.sin(a) * far, 0))
+                up = unreal.Vector(0, 0, 110)
+                if len(out) < most and q and abs(q.z - p.z) < 20 and self.room(q, 30.0) and all(flat(q, o) > 0.8 for o in out) and (not far or not self.ray(p + up, q + up)):
+                    out.append(q)
+        return out
 
     def room(self, p, wide=26.0):
         """Whether someone can stand on the floor at `p` with nothing through him."""
@@ -792,6 +805,7 @@ def level_people(name):
     area = next((a for a in everything if isinstance(a, unreal.WowPlayArea)), None)
     if not area:
         return unreal.log_error("[people] %s has no ground of its own (import_city.py)" % level)
+    unreal.WowStreetLibrary.make_ready()
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     ground = Ground(world)
     mark = area.get_editor_property("landmark")
@@ -905,12 +919,15 @@ def level_people(name):
     stalls = [s for s in stalls if s[0] in told_apart([q for q, _ in stalls], 1.1)][:90]
 
     # The houses' own rooms, to run into: where the loot of the ground floor lies, under a roof.
+    # (The export has it as on flat ground: Algiers and Amman stand on hills.)
+    import relief
     rooms = []
-    for p in sorted((at(*q) for q in city["loot"] if q[1] < 0.8), key=lambda q: flat(q, mark)):
+    for p in sorted((at(q[0], q[1] + relief.floor_at(key, q[0], q[2]), q[2]) for q in city["loot"] if q[1] < 0.8), key=lambda q: flat(q, mark)):
         if flat(p, mark) < WHOLE + 30 and all(flat(p, r) > 5.0 for r in rooms) and ground.roofed(p):
             q = ground.floor(p)
-            if q and ground.reach(q, mark) is not None:
+            if q and ground.reach(q, mark) is not None and len(ground.places(q)) > 1:
                 rooms.append(q)
+    inside = [q for r in rooms for q in ground.places(r)]
 
     folk = actors.spawn_actor_from_class(unreal.WowTownsfolk, mark)
     folk.set_actor_label("People")
@@ -925,7 +942,7 @@ def level_people(name):
         o.set_editor_property("doing", doing)
         o.set_editor_property("work", work)
         own.append(o)
-    for k, v in dict(city=key, count=min(PEOPLE, 80), streets=walks, stalls=turned(stalls), benches=[], posts=own, doors=[unreal.Transform(p, unreal.Rotator(), unreal.Vector(1, 1, 1)) for p in rooms]).items():
+    for k, v in dict(city=key, count=min(PEOPLE, 80), streets=walks, stalls=turned(stalls), benches=[], posts=own, doors=[unreal.Transform(p, unreal.Rotator(), unreal.Vector(1, 1, 1)) for p in inside]).items():
         folk.set_editor_property(k, v)
     flocks = pigeons_at(ground, streets, mark, [p for p, *_ in posts])
     if flocks:

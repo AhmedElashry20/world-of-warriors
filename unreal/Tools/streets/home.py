@@ -308,8 +308,39 @@ def lamp(k):
         y = -0.05 - 0.028 * (i + 0.5)
         with s.go(at(0, y, 0, yaw=90 * (i % 2))):
             s.tube([(0.008 * math.cos(TAU * j / 8), 0.018 * math.sin(TAU * j / 8), 0) for j in range(8)], 0.0024, 4, close=True)
-    lantern(s, (0, -drop - 0.42, 0), 0.42, ("#c8641e", "#2a7a5a", "#a8322a")[k], r, sides=8)
+    lantern(s, (0, -drop - 0.42, 0), 0.42, ("#c8641e", "#2a7a5a", "#a8322a")[k], r, sides=8, pane="roomglass")
     s.bulb((0, -drop - 0.28, 0), (1.0, 0.7, 0.4))
+    return s
+
+
+def fan():
+    """A ceiling fan with its lamp, off as often as the power is; its top is the ceiling. (Baghdad's rooms.)"""
+    s = Shape("home_fan", "metal")
+    s.of("enamel", "#d9d2bf")
+    s.lathe([(0.0, -0.075), (0.02, -0.075), (0.045, -0.06), (0.075, -0.02), (0.08, 0.0)], 20, 30)
+    s.pole((0, -0.06, 0), (0, -0.31, 0), 0.0125, 10)
+    s.lathe([(0.0, -0.455), (0.07, -0.455), (0.115, -0.44), (0.135, -0.405), (0.138, -0.375), (0.125, -0.345), (0.08, -0.325), (0.035, -0.315), (0.03, -0.29), (0.0, -0.29)], 28, 30)
+    s.of("brass", "#a58446")
+    s.lathe([(0.1385, -0.396), (0.1415, -0.392), (0.1415, -0.386), (0.1385, -0.382)], 28, 20)
+    for i in range(4):
+        with s.go(at(0, 0, 0, yaw=90 * i + 20)):
+            # The arm out of the motor, the blade pitched on it, its end rounded.
+            s.of("brass", "#a58446")
+            s.beam((0.12, -0.435, 0), (0.27, -0.425, 0), 0.032, 0.006, 0.001)
+            s.of("enamel", "#cfc6b0")
+
+            def blade(u, v):
+                x = 0.22 + 0.46 * u
+                w = (0.052 + 0.022 * u) * math.sqrt(max(1.0 - max(0.0, (u - 0.86) / 0.14) ** 2 * 0.9, 0.0))
+                z = (v - 0.5) * 2 * w
+                return (x, -0.418 - z * 0.2 - 0.012 * u, z)
+            s.sheet(blade, 14, 4, thick=0.005)
+    # The lamp under it: a collar and a globe of opal glass.
+    s.of("brass", "#a58446")
+    s.lathe([(0.0, -0.5), (0.05, -0.5), (0.058, -0.49), (0.05, -0.455), (0.0, -0.455)], 20, 25)
+    s.of("roomglass", "#ffe2b0")
+    s.lathe([(0.0, -0.625), (0.035, -0.62), (0.066, -0.6), (0.083, -0.57), (0.083, -0.54), (0.066, -0.51), (0.046, -0.497)], 20, 60)
+    s.bulb((0, -0.56, 0), (1.0, 0.8, 0.58))
     return s
 
 
@@ -360,6 +391,100 @@ def low_table():
     return s
 
 
+def window(k):
+    """A window from the room's side: its frame on the wall, two leaves of wood shut on it, curtains drawn to the sides.
+    Over the back of a street window 1.32 wide and 1.7 high that comes through the wall there."""
+    s = Shape("home_window_%d" % k, "wood")
+    r = random.Random(150 + k)
+    paint, cloth, band = (("#5d7f72", "#b9a77c", "#7c2a20"), ("#7a5433", "#9c3a2c", "#d9c18a"), ("#59788c", "#cbb893", "#2f4d68"))[k]
+    w, lo, hi = 1.36, -0.08, 1.68
+    s.of("wood", paint)
+    for x in (-w / 2, w / 2):
+        s.box((x, (lo + hi) / 2, 0.02), (0.085, hi - lo + 0.085, 0.045), 0.006)
+    for y in (lo, hi):
+        s.box((0, y, 0.021), (w - 0.085, 0.085, 0.045), 0.006)
+    s.box((0, lo - 0.055, 0.045), (w + 0.16, 0.035, 0.1), 0.006)
+    for side in (-1, 1):
+        # A leaf: its rails and stiles, and three sunk panels.
+        x0, x1 = side * 0.004, side * (w / 2 - 0.045)
+        mid, lw = (x0 + x1) / 2, abs(x1 - x0)
+        s.box((mid, (lo + hi) / 2, 0.006), (lw, hi - lo - 0.09, 0.012), 0.002)
+        for x in (x0 + side * 0.04, x1 - side * 0.04):
+            s.box((x, (lo + hi) / 2, 0.02), (0.078, hi - lo - 0.095, 0.026), 0.004)
+        ys = (lo + 0.085, lo + 0.62, lo + 1.15, hi - 0.085)
+        for y in ys:
+            s.box((mid, y, 0.02), (lw - 0.15, 0.078, 0.026), 0.004)
+        for a, b in zip(ys, ys[1:]):
+            s.box((mid, (a + b) / 2, 0.012), (lw - 0.25, b - a - 0.17, 0.018), 0.009)
+        s.of("metal", "#4a4640")
+        for y in (lo + 0.35, hi - 0.35):
+            s.box((x1 + side * 0.02, y, 0.036), (0.1, 0.03, 0.006), 0.002)
+        s.of("wood", paint)
+    s.of("metal", "#57504a")
+    s.pole((0.035, lo + 0.06, 0.042), (0.035, hi - 0.06, 0.042), 0.007, 7)
+    s.box((0.035, lo + 0.8, 0.05), (0.03, 0.12, 0.016), 0.004)
+    # The rod, its rings, and a curtain drawn to either side of it.
+    top = hi + 0.13
+    s.of("wood", "#4a2e1c")
+    s.pole((-w / 2 - 0.2, top, 0.1), (w / 2 + 0.2, top, 0.1), 0.014, 9)
+    for x in (-w / 2 - 0.2, w / 2 + 0.2):
+        s.of("brass", "#b48a3c")
+        s.ball((x, top, 0.1), 0.026, 9, 6)
+        s.box((x * 0.94, top, 0.05), (0.02, 0.03, 0.1), 0.004)
+    for side in (-1, 1):
+        p = [r.uniform(0, 6) for _ in range(3)]
+        out_, tied, foot = side * (w / 2 + 0.16), 0.52, lo - 0.3
+
+        def f(u, v, side=side, p=p, out_=out_, foot=foot):
+            y = top - 0.012 + (foot - top) * v
+            # Gathered at the tie, wider above and below it.
+            pull = math.exp(-((v - tied) / 0.2) ** 2)
+            wide = 0.43 * (1 - 0.56 * pull) * (1 - 0.1 * v)
+            deep = 0.026 * (1 - 0.35 * pull)
+            return (out_ - side * wide * u, y - 0.02 * pull * u, 0.1 + deep * math.sin(u * 27 + p[0] + 0.5 * math.sin(v * 3 + p[1])) + 0.012 * math.sin(v * 5 + p[2]))
+        s.of("cloth", cloth)
+        s.sheet(f, 40, 16, True, uv=lambda u, v: (u * 0.9, v * 2.0))
+        s.of("cloth", band)
+        s.sheet(lambda u, v, f=f: tuple(a + b for a, b in zip(f(u, tied - 0.018 + 0.036 * v), (0, 0, 0.014))), 40, 1, True)
+        s.sheet(lambda u, v, f=f: tuple(a + b for a, b in zip(f(u, 0.93 + 0.045 * v), (0, 0, 0.012))), 40, 1, True)
+    return s
+
+
+def shopback():
+    """A shop's wide door from the room's side, 2.72 wide and 3.3 high: leaves of planks, shut, a bar across them in its irons."""
+    s = Shape("home_shopback", "wood")
+    r = random.Random(170)
+    w, h = 2.76, 3.42
+    s.of("wood", "#4f3421")
+    for x in (-w / 2, w / 2):
+        s.box((x, h / 2, 0.03), (0.13, h, 0.07), 0.008)
+    s.box((0, h, 0.03), (w + 0.13, 0.13, 0.07), 0.008)
+    s.box((0, 2.42, 0.03), (w - 0.13, 0.1, 0.06), 0.008)
+    leaf = (w - 0.13) / 4
+    for i in range(4):
+        x0 = -w / 2 + 0.065 + leaf * i
+        for lo, hi, n in ((0.012, 2.37, 5), (2.47, h - 0.065, 5)):
+            for j in range(n):
+                s.of("wood", shade(rgb("#76502f"), r.uniform(0.8, 1.12)))
+                s.box((x0 + leaf * (j + 0.5) / n, (lo + hi) / 2, 0.012 + r.uniform(-0.002, 0.002)), (leaf / n - 0.004, hi - lo - 0.01, 0.022), 0.003)
+        s.of("wood", "#5e3e26")
+        for y in (0.3, 1.2, 2.1):
+            s.box((x0 + leaf / 2, y, 0.034), (leaf - 0.03, 0.105, 0.024), 0.005)
+        s.beam((x0 + 0.06, 0.36, 0.034), (x0 + leaf - 0.06, 1.14, 0.034), 0.09, 0.022, 0.004, up=(0, 0, 1))
+        s.of("metal", "#3e3933")
+        for y in (0.3, 1.2, 2.1):
+            for q in (0.07, leaf - 0.07):
+                s.ball((x0 + q, y, 0.047), 0.011, 7, 4)
+    s.of("wood", "#6b4629")
+    s.box((0, 1.52, 0.085), (w - 0.5, 0.1, 0.07), 0.01)
+    s.of("metal", "#38332e")
+    for x in (-0.95, -0.32, 0.32, 0.95):
+        s.box((x, 1.455, 0.075), (0.05, 0.014, 0.11), 0.003)
+        s.box((x, 1.5, 0.127), (0.05, 0.1, 0.012), 0.003)
+        s.box((x, 1.5, 0.026), (0.05, 0.2, 0.012), 0.003)
+    return s
+
+
 def make():
     return [seat(k) for k in range(5)] + [rest(k) for k in range(5)] + [rug(k) for k in range(10)] + [coffee(0), coffee(1), chest(), shelf(0), shelf(1), low_table()] \
-        + [hanging(k) for k in range(5)] + [lamp(k) for k in range(3)] + [beam(k) for k in range(3)]
+        + [hanging(k) for k in range(5)] + [lamp(k) for k in range(3)] + [fan()] + [beam(k) for k in range(3)] + [window(k) for k in range(3)] + [shopback()]

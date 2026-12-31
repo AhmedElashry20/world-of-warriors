@@ -11,6 +11,7 @@
 #include "NavigationSystem.h"
 #include "Player/WowCharacter.h"
 #include "World/WowCrowd.h"
+#include "World/WowDoors.h"
 #include "World/WowPigeons.h"
 #include "World/WowShutters.h"
 
@@ -70,6 +71,21 @@ TArray<FVector> AWowTownsfolk::Seen() const
 		if (P.Doing != static_cast<uint8>(Wow::Town::Doing::Inside))
 		{
 			Out.Add(P.Pos);
+		}
+	}
+	return Out;
+}
+
+FString AWowTownsfolk::About(const FVector& At, double Within) const
+{
+	FString Out;
+	for (size_t I = 0; Town && I < Town->People().size(); ++I)
+	{
+		const Wow::Town::Person& P = Town->People()[I];
+		if (P.Now != Wow::Town::Doing::Inside && FVector::Dist2D(WowConvert::ToUnreal(P.Pos), At) < Within)
+		{
+			Out += FString::Printf(TEXT("[%d %.0f m off: does %d, %.1f m/s, fear %.0f, house %d, %d turns to go%s] "), static_cast<int32>(I), FVector::Dist2D(WowConvert::ToUnreal(P.Pos), At) / 100.0,
+				static_cast<int32>(P.Now), P.Vel.Length(), P.Fear, P.Shelter, static_cast<int32>(P.Route.size()), P.bScared ? TEXT(", not turned yet") : TEXT(""));
 		}
 	}
 	return Out;
@@ -138,15 +154,42 @@ void AWowTownsfolk::BeginPlay()
 			{
 				return Out;
 			}
-			// (A stall's keeper and a man in his chair are a step off the ground one walks on.)
-			const FVector Wide(300.0, 300.0, 200.0);
-			FNavLocation A, B;
-			const FVector Start = Nav->ProjectPointToNavigation(WowConvert::ToUnreal(From), A, Wide) ? A.Location : WowConvert::ToUnreal(From);
-			const FVector End = Nav->ProjectPointToNavigation(WowConvert::ToUnreal(To), B, Wide) ? B.Location : WowConvert::ToUnreal(To);
-			UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Self->GetWorld(), Start, End);
-			if (Path && Path->IsValid() && !Path->IsPartial())
+			UWorld* Here = Self->GetWorld();
+			const auto Ways = [Here](const FVector& A, const FVector& B) -> UNavigationPath* {
+				UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Here, A, B);
+				return Path && Path->IsValid() && !Path->IsPartial() ? Path : nullptr;
+			};
+			// The ground a way from (or to) here begins at. A stall's keeper and a man in his chair are a step off the
+			// ground one walks on, and what lies under them may be an island among the tables: then it is the nearest
+			// place of the street that he sees over them.
+			const auto Ground = [&](const FVector& P) {
+				FNavLocation On;
+				const FVector At = Nav->ProjectPointToNavigation(P, On, FVector(300.0, 300.0, 200.0)) ? On.Location : P;
+				const FVector* Near = nullptr;
+				double Best = 1.0e30;
+				for (const FVector& S : Self->Streets)
+				{
+					const double D = FVector::Dist2D(S, P);
+					if (D > 1000.0 || FMath::Abs(S.Z - P.Z) > 200.0 || D + 300.0 >= Best)
+					{
+						continue;
+					}
+					FHitResult Hit;
+					const FVector Up(0.0, 0.0, 150.0);
+					const bool bHid = Here->LineTraceSingleByObjectType(Hit, P + Up, S + Up, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects));
+					if (const double Costs = D + (bHid ? 1500.0 : 0.0); Costs < Best)
+					{
+						Best = Costs;
+						Near = &S;
+					}
+				}
+				return !Near || Ways(At, *Near) ? At : *Near;
+			};
+			const FVector A = WowConvert::ToUnreal(From), B = WowConvert::ToUnreal(To);
+			const FVector Start = Ground(A), End = Ground(B);
+			if (UNavigationPath* Path = Ways(Start, End))
 			{
-				for (int32 I = FVector::Dist2D(Start, WowConvert::ToUnreal(From)) > 40.0 ? 0 : 1; I < Path->PathPoints.Num(); ++I)
+				for (int32 I = FVector::Dist2D(Start, A) > 40.0 ? 0 : 1; I < Path->PathPoints.Num(); ++I)
 				{
 					Out.push_back(WowConvert::ToRules(Path->PathPoints[I]));
 				}
@@ -185,8 +228,9 @@ void AWowTownsfolk::Tick(float DeltaSeconds)
 		SendLeft -= DeltaSeconds;
 		if (SendLeft <= 0.0)
 		{
-			SendLeft += SendEvery;
-			SendLeft = FMath::Max(SendLeft, 0.0);
+			// (As many steps as the time that has gone by: at five frames a second they still run, not wade.)
+			const int32 Steps = FMath::Clamp(FMath::CeilToInt32(-SendLeft / SendEvery + 1.0e-6), 1, StepsMost);
+			SendLeft = FMath::Max(SendLeft + Steps * SendEvery, 0.0);
 			// Keep clear of the players.
 			std::vector<Wow::Vec3> Others;
 			for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
@@ -196,7 +240,19 @@ void AWowTownsfolk::Tick(float DeltaSeconds)
 					Others.push_back(WowConvert::ToRules(It->GetActorLocation()));
 				}
 			}
-			Town->Tick(SendEvery, Others);
+			AWowDoors* Houses = AWowDoors::Of(GetWorld());
+			for (int32 Step = 0; Step < Steps; ++Step)
+			{
+				Town->Tick(SendEvery, Others);
+				// (Whoever is on his way into a house, or out of one, opens its door. Who only walks by leaves it.)
+				for (const Wow::Town::Person& P : Town->People())
+				{
+					if (Houses && P.bIndoors && P.Now != Wow::Town::Doing::Inside && P.Vel.Length() > 0.3)
+					{
+						Houses->LetIn(WowConvert::ToUnreal(P.Pos), WowConvert::DirToUnreal(P.Vel));
+					}
+				}
+			}
 			Publish();
 		}
 	}

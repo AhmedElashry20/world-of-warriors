@@ -235,3 +235,68 @@ TEST(town_no_door_reached_past_the_shot)
 	Shut.Tick(0.1);
 	Check(Shut.People()[0].Shelter < 0, "a door no way leads to is none");
 }
+
+TEST(town_each_his_own_place_in_a_room)
+{
+	// A room behind a doorway at x 10, four places in it; five run there from the west.
+	const std::vector<Spot> Room = {{{12.0, 0.0, 0.0}, 0.0}, {{13.0, 0.0, 0.0}, 0.0}, {{12.0, 0.0, 1.0}, 0.0}, {{13.0, 0.0, 1.2}, 0.0}};
+	std::vector<Vec3> Street;
+	for (int K = 0; K < 5; ++K)
+	{
+		Street.push_back({2.0, 0.0, -6.0 + 3.0 * K});
+	}
+	Townsfolk T(Street, {}, {}, 5, 4);
+	T.SetShelters(Room);
+	bool bIn = false;
+	T.SetRouter([&bIn](const Vec3& From, const Vec3& To) {
+		const bool bA = From.X > 10.0, bB = To.X > 10.0;
+		bIn = bIn || bB;
+		return bA == bB ? std::vector<Vec3>{To} : std::vector<Vec3>{{10.0, 0.0, 0.0}, To};
+	});
+	for (int I = 0; I < 50; ++I)
+	{
+		T.Tick(0.1);
+	}
+	T.HearShot({-8.0, 0.0, 0.0});
+	double Worst = 0.0;
+	std::vector<double> Was(5, 0.0);
+	for (int I = 0; I < 1500; ++I)
+	{
+		for (size_t K = 0; K < 5; ++K)
+		{
+			Was[K] = T.People()[K].Pos.X;
+		}
+		T.Tick(0.1);
+		for (size_t K = 0; K < 5; ++K)
+		{
+			const Person& P = T.People()[K];
+			if ((Was[K] - 10.0) * (P.Pos.X - 10.0) < 0.0)
+			{
+				Worst = std::max(Worst, std::abs(P.Pos.Z));
+			}
+		}
+		if (I == 110)
+		{
+			int Inside = 0;
+			double Nearest = 99.0;
+			for (size_t K = 0; K < 5; ++K)
+			{
+				Inside += T.People()[K].Now == Doing::Inside;
+				for (size_t J = 0; J < K; ++J)
+				{
+					if (T.People()[K].Now == Doing::Inside && T.People()[J].Now == Doing::Inside && T.People()[K].Shelter != T.People()[J].Shelter)
+					{
+						Nearest = std::min(Nearest, (T.People()[K].Pos - T.People()[J].Pos).Length());
+					}
+				}
+			}
+			Check(Inside == 5, "all five are in: " + std::to_string(Inside));
+			Check(Nearest > 0.5, "and not in one another: " + std::to_string(Nearest));
+		}
+	}
+	Check(Worst < 0.55, "in and out by the doorway, not through the wall beside it: " + std::to_string(Worst));
+	for (const Person& P : T.People())
+	{
+		Check(P.Now != Doing::Inside, "and out again when it is quiet");
+	}
+}

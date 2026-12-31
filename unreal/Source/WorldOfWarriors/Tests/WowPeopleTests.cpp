@@ -294,6 +294,7 @@ public:
 			AWowTownsfolk::HeardShot(World, ShotAt);
 			Since = Now;
 			Near = Close(ShotAt);
+			Test->AddInfo(TEXT("SHOT: before it ") + Town->About(ShotAt, 4000.0));
 			Phase = 5;
 			return false;
 		}
@@ -318,6 +319,7 @@ public:
 			FScreenshotRequest::RequestScreenshot(TEXT("People_") + Shots[0].Name + TEXT("_empty"), false, false);
 			const int32 Left = Close(ShotAt), Out = Town->Outside();
 			Test->AddInfo(FString::Printf(TEXT("SHOT: %d of them within 40 m before it, %d after twenty-four seconds; %d out in the whole city before, %d now"), Near, Left, Before, Out));
+			Test->AddInfo(TEXT("SHOT: after it ") + Town->About(ShotAt, 4000.0));
 			Test->TestTrue(TEXT("The street empties when there is shooting"), Left * 3 <= Near);
 			for (TActorIterator<AWowPigeons> It(World); It; ++It)
 			{

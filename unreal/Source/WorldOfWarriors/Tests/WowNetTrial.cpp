@@ -30,6 +30,7 @@
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowDoors.h"
 #include "World/WowStreetHarm.h"
 #include "WorldOfWarriors.h"
 
@@ -274,6 +275,15 @@ void UWowNetTrial::Note(bool bServer)
 				const int32 Stand = Streets->CarsStanding();
 				Say(TEXT("CARS"), FString::Printf(TEXT("%d\t%d"), Stand, Streets->CarsBurnt()));
 			}
+			if (const AWowDoors* Doors = AWowDoors::Of(GetWorld()))
+			{
+				FString Open;
+				for (int32 I = 0; I < Doors->Num(); ++I)
+				{
+					Open += Doors->IsOpen(I) ? FString::Printf(TEXT("%s%d"), Open.IsEmpty() ? TEXT("") : TEXT(","), I) : FString();
+				}
+				Say(TEXT("DOORS"), FString::Printf(TEXT("%d\t%s"), Doors->Num(), Open.IsEmpty() ? TEXT("-") : *Open));
+			}
 			for (const APlayerState* P : GS->PlayerArray)
 			{
 				if (const AWowPlayerState* W = ::Cast<AWowPlayerState>(P))
@@ -416,6 +426,15 @@ void UWowNetTrial::Enter(int32 Step)
 	}
 	if (Step == Throw)
 	{
+		// Three doors open and one of them shuts again, for the same reason.
+		if (AWowDoors* Doors = AWowDoors::Of(World); Doors && Doors->Num() > 12)
+		{
+			for (const int32 I : {3, 7, 12})
+			{
+				Doors->SetOpen(I, true);
+			}
+			Doors->SetOpen(7, false);
+		}
 		// Two parked cars go up, before one of the players drops out and comes back to them.
 		UWowStreetHarm* Streets = World->GetSubsystem<UWowStreetHarm>();
 		AWowCharacter* Near = Sheet->Cast.Num() ? Named(Sheet->Cast[0]) : nullptr;

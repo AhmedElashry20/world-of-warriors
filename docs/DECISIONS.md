@@ -1532,3 +1532,23 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   it to a blur.
 - **Under rain clouds by day the eye may open three stops further** than a level allows, and the picture is then kept a third of a
   stop duller and no warmer than 5700 K. At night this fades out, so that a rainy night stays dark.
+
+## 2026-12-31: doors that open, and the rooms behind them
+
+- **A city's doors are one actor** (`AWowDoors`), not a thousand: instanced leaves, one box of collision each, and one byte a door
+  over the network, sent only for those that moved. It sleeps while none is swinging.
+- **The server opens and shuts them.** What stops a body and a bullet turns at once on every machine; the leaf that is seen swings
+  there in 0.35 s. The numbers (reach 1.8 m, nobody within 0.6 m of the middle when it shuts) are the original's.
+- **A soldier of the machine's has no more than a player**: he opens a door only on his way through it and with a hand free. The
+  street's people open one only on their way into a house or out of it, and it falls shut behind them.
+- **Only what the original let one open is hung.** All 7,646 doors of the sixteen districts were measured against the footprints:
+  each is on a house, none is within reach of a mosque or a church. Those stay shut.
+- **A room's lantern burns by day too.** The rooms have no window, only the door. A few real lights with shadows (2 to 9 by the
+  shadows' level) stand in the rooms nearest the eye; with shadows off their reach is cut to 4.8 m, so they do not shine through walls.
+- **Glass and hung goods across a doorway are cut out of the meshes** by the importer (`CutDoorways`), once, with the level saved. A
+  mask in the shader would have cost every window of the city on every frame.
+- **Baghdad's rooms** were drawn into the houses' own meshes. Their cushions, carpets and fans are taken out (`TakePieces`) and the
+  kit's put in their places; the wardrobes, televisions and fridges stay, since soldiers take cover behind them.
+- **Every doorway has a link in the map of the ground** (`AWowDoors::Thresholds`). That map is drawn in squares, and a doorway that
+  lies askew to them came out too narrow: in Baghdad 184 doorways of 878 could not be walked through by the machine's soldiers,
+  with nothing standing in them. Finer squares for the whole city would have cost far more than a link a door.

@@ -5,6 +5,7 @@ district's level by rules, the same for everyone. Run in the editor, after impor
     import_streets.py kit held            ... with the large pictures (grains, carpets, cars) left as they are
     import_streets.py kit harm            only the loose fruit, the fire, and what a hit car or stall is made of
     import_streets.py kit cars            only the cars' paint
+    import_streets.py kit rugs            only the sheet of carpets
     import_streets.py kit walls           only what nearly everything solid is drawn with
     import_streets.py cairo [damascus...]  the districts' levels; safe to run again
     import_streets.py cairo only           the things alone, not the navigation and the starts (for a look)
@@ -70,6 +71,8 @@ def kit(opts):
         street_materials.solid(held("T_StreetGrain"), held("T_StreetRelief"))
         street_materials.harm(held("T_StreetGrain"), held("T_StreetRelief"))
         return
+    elif "rugs" in opts:
+        return street_materials.picture("T_StreetCarpets", os.path.join(FROM, "carpet.png"), "colour")
     elif "cars" in opts:
         # (Their paint's master alone, with the pictures already in: the four cars' instances follow it.)
         held = lambda n: EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n))  # noqa: E731

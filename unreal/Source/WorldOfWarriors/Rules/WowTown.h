@@ -32,6 +32,7 @@ constexpr double ShelterReach = 40.0;   // m: a house whose door is this near is
 constexpr double ShelterWay = 65.0;     // m: and whose way along the streets is no longer than this
 constexpr int ShelterPeople = 5;        // at most this many in each
 constexpr size_t ShelterTried = 5;      // the ways to the nearest few weighed
+constexpr double RoomSize = 3.4;       // m
 constexpr double NoWayApart = 3.0;      // m: further than this a spot without a way to it is not walked to
 constexpr int FleePerTick = 5;          // a crowd turns to run over a few tenths of a second, not in one
 
@@ -52,7 +53,7 @@ enum class Doing : uint8_t
 	Tea,
 	Play,
 	Chat,    // sitting and talking
-	// In a house, out of the fighting: not seen.
+	// In a house, out of the fighting: on his feet in the room, his eyes on the door.
 	Inside,
 };
 
@@ -96,6 +97,7 @@ struct Person
 	double Fear = 0.0;
 	int Own = -1;            // his post
 	int Shelter = -1;        // the house he runs to or is in
+	bool bIndoors = false;   // on his way through a doorway: no corner is cut
 	bool bScared = false;    // has heard a shot and not turned to run yet
 	Vec3 Shot;
 };
@@ -110,8 +112,8 @@ public:
 	void SetRouter(Router R) { Route = std::move(R); }
 	// The first people get these places, one each, and are at them.
 	void SetPosts(std::vector<Post> P);
-	// Doors to run in at: where one stands before each, facing in.
-	void SetShelters(std::vector<Spot> S) { Shelters = std::move(S); }
+	// Rooms to run into: the places to stand in each. Those within RoomSize of one another are one house's.
+	void SetShelters(std::vector<Spot> S);
 
 	// One tick; `Others`: positions to keep clear of (the players).
 	void Tick(double Dt, const std::vector<Vec3>& Others = {});
@@ -140,6 +142,7 @@ private:
 	std::vector<Spot> Benches;
 	std::vector<Post> Posts;
 	std::vector<Spot> Shelters;
+	std::vector<std::vector<size_t>> Houses;   // which of them are one house's
 	std::vector<Person> Folk;
 	Router Route;
 	uint64_t Rng;

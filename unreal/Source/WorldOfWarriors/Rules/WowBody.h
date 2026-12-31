@@ -141,6 +141,8 @@ struct Order
 	bool bSwims = false;    // in water too deep to stand in
 	int Does = 0;           // with his hands: 1 a grenade held ready, 2 treats a wound
 	uint32_t Throws = 0, Strikes = 0;   // grenades thrown and blows struck so far
+	uint32_t Pushes = 0;    // doors pushed so far
+	Vec3 PushAt;            // where on the last one, in the world
 	bool bGone = false;     // seen for the first time, or moved at a stroke: take the pose at once
 	// The ground under each foot (left, right): how high over `Feet`, and the way it faces.
 	double Floor[2] = {0.0, 0.0};
@@ -234,9 +236,9 @@ private:
 	double PitchNow = 0.0, LeanNow = 0.0;
 	int OverKind = 0;         // what he last went over, how far, and how much of that pose he is in
 	double OverAt = 0.0, OverNow = 0.0;
-	double Cocked = 0.0, ThrowFor = -1.0, StrikeFor = -1.0, Treats = 0.0;
+	double Cocked = 0.0, ThrowFor = -1.0, StrikeFor = -1.0, Treats = 0.0, PushFor = -1.0;
 	int StrikeSide = R;
-	uint32_t SeenThrows = 0, SeenStrikes = 0;
+	uint32_t SeenThrows = 0, SeenStrikes = 0, SeenPushes = 0;
 	double Swims = 0.0, Stroke = 0.0;   // how much he swims, and the strokes gone
 	double Twist = 0.0;       // the hips' yaw off the way he faces
 	double Drop[2] = {0.0, 0.0}, HipDrop = 0.0;

@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import city_materials  # noqa: E402
 import dry_land  # noqa: E402
 import import_desert  # noqa: E402
+import import_doors  # noqa: E402
 import import_fronts  # noqa: E402
 import import_look  # noqa: E402
 import import_night  # noqa: E402
@@ -273,6 +274,7 @@ def main(name, opts):
         import_fronts.main(name)
         import_palms.main(name)
         say("%d boulders, bushes and tufts of dry grass on the hill" % relief_materials.scatter(name, export))
+    import_doors.hang(level.split("/")[-1])
     import_night.main(name)
     import_look.main(name, only_scene)
     if name == "town":

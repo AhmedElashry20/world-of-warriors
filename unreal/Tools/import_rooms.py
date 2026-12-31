@@ -38,8 +38,9 @@ OLD = ((5, 5, GYPSUM), (0, 2, CREAM), (4, 2, CREAM), (3, 1, CREAM))
 LEVANT = ((1, 3, CREAM), (2, 3, CREAM), (0, 2, GREY), (3, 2, CREAM))
 NILE = ((1, 2, CREAM), (2, 2, CREAM), (0, 3, GREY), (3, 2, CREAM), (5, 1, GREY))
 GULF = ((4, 5, CREAM), (0, 3, GREY), (3, 2, CREAM))
+TILED = ((1, 5, CREAM), (2, 3, CREAM), (3, 1, CREAM), (0, 1, GREY))
 FLOORS = {"riyadh": OLD, "town": OLD, "khartoum": OLD, "riyadh_olaya": GULF, "jeddah": LEVANT, "jeddah_hamra": GULF, "dubai": OLD, "deira": GULF, "abudhabi": GULF,
-          "cairo": NILE, "cairo_downtown": LEVANT, "damascus": LEVANT, "beirut": LEVANT, "amman": LEVANT, "baghdad": NILE, "tripoli": LEVANT, "algiers": LEVANT}
+          "cairo": NILE, "cairo_downtown": LEVANT, "damascus": LEVANT, "beirut": LEVANT, "amman": LEVANT, "baghdad": TILED, "tripoli": LEVANT, "algiers": LEVANT}
 
 
 def say(text):
@@ -65,9 +66,59 @@ def placed(city, folder, mesh):
 def furniture(city):
     """The export's names for the cushion and the rug: (cushion, rug)."""
     cloth = {i for i, m in enumerate(city["materials"]) if m["kind"] == "furniture"}
-    found = [(m["name"], sum(s["vertices"] for s in m["sections"])) for m in city["meshes"] if any(s["material"] in cloth for s in m["sections"])]
+    many = {g["mesh"] for g in city["instances"]}
+    found = [(m["name"], sum(s["vertices"] for s in m["sections"])) for m in city["meshes"] if m["name"] in many and any(s["material"] in cloth for s in m["sections"])]
     found = [n for n, _ in sorted(found, key=lambda t: -t[1])]
     return (found + [None, None])[:2]
+
+
+def baked(city, folder):
+    """Baghdad's furniture is drawn into its houses' meshes (scenes/maps/styles/baghdadi_home.gd): the cushions, the
+    carpets and the ceiling fans among it, as placed() gives them, and the box each stands in: {seats, rugs, fans, boxes}."""
+    cloth = {i for i, m in enumerate(city["materials"]) if m["kind"] == "furniture"}
+    out = {"seats": [], "rugs": [], "fans": [], "boxes": []}
+    with open(os.path.join(folder, "city.bin"), "rb") as f:
+        for m, s in ((m, s) for m in city["meshes"] for s in m["sections"] if s["material"] in cloth):
+            n, o = s["vertices"], m["origin"]
+            f.seek(s["at"])
+            v = struct.unpack("<%df" % (3 * n), f.read(12 * n))
+            f.seek(s["at"] + 24 * n)
+            t = struct.unpack("<%df" % (2 * n), f.read(8 * n))
+            f.seek(s["at"] + 40 * n)
+            c = f.read(4 * n)
+
+            def p(i):
+                return tuple(v[3 * i + a] + o[a] for a in range(3))
+            k = 0
+            while k + 6 <= n:
+                a, b, d = p(k), p(k + 1), p(k + 2)
+                level = abs(a[1] - b[1]) < 1e-3 and abs(a[1] - d[1]) < 1e-3
+                tall = a[1] - min(v[3 * i + 1] + o[1] for i in range(k, k + 30)) if level and k + 30 <= n else 0.0
+                if tall < 0.004:
+                    if level and abs(t[2 * k + 1] - 0.5) > 0.01:
+                        # A carpet: its corners by their place in the picture (the first, along it, across it).
+                        at_ = {(t[2 * i] > 0.5, t[2 * i + 1] > 0.5): p(i) for i in range(k, k + 6)}
+                        a, b, e, d = at_[False, False], at_[False, True], at_[True, True], at_[True, False]
+                        x, z = (a[0] + e[0]) / 2, (a[2] + e[2]) / 2
+                        yaw = math.degrees(math.atan2(-(b[2] - a[2]), b[0] - a[0]))
+                        one = (x, z, yaw, math.dist(a, b), math.dist(a, d), (1.0, 1.0, 1.0))
+                        out["rugs"].append(one)
+                        out["boxes"].append((x, a[1], z, yaw, one[3], 0.01, one[4]))
+                    k += 6
+                    continue
+                wide, deep = math.dist(a, b), math.dist(b, d)
+                yaw = math.degrees(math.atan2(-(b[2] - a[2]), b[0] - a[0]))
+                if abs(wide - 0.98) < 0.006 and abs(tall - 0.13) < 0.006 and abs(deep - 0.7) < 0.006:
+                    x, z = (a[0] + b[0]) / 2, (a[2] + b[2]) / 2
+                    g = math.radians(yaw)
+                    out["seats"].append((x, z, yaw, 1.0, 1.0, tuple(q / 255.0 for q in c[4 * k:4 * k + 3])))
+                    out["boxes"].append((x + 0.35 * math.sin(g), a[1] + 0.12, z + 0.35 * math.cos(g), yaw, 0.98, 0.5, 0.7))
+                elif abs(wide - 0.04) < 0.003 and abs(tall - 0.42) < 0.006 and abs(deep - 0.04) < 0.003:
+                    x, z = (a[0] + d[0]) / 2, (a[2] + d[2]) / 2
+                    out["fans"].append((x, z, a[1]))
+                    out["boxes"].append((x, a[1] - 0.275, z, 0.0, 1.5, 0.55, 1.5))
+                k += 30
+    return out
 
 
 def triangles(poly):
@@ -120,14 +171,15 @@ def rooms(name, city, folder):
     def house(x, z):
         return next((k for k in grid.get((int(x // 16), int(z // 16)), []) if city_map._inside(x, z, houses[k]["poly"])), None)
     out, lost = {}, 0
+    own = {} if cushion or carpet else baked(city, folder)
     for what, mesh in (("seats", cushion), ("rugs", carpet)):
-        for p in placed(city, folder, mesh) if mesh else []:
+        for p in own[what] if own else placed(city, folder, mesh) if mesh else []:
             k = house(p[0], p[1])
             if k is None:
                 lost += 1
                 continue
             out.setdefault(k, {"poly": [tuple(q) for q in houses[k]["poly"]], "seats": [], "rugs": []})[what].append(p)
-    return list(out.values()), lost
+    return list(out.values()), lost, own
 
 
 TIMBER = ("riyadh", "town", "khartoum", "dubai")       # (where a ceiling is of beams and palm)
@@ -201,7 +253,14 @@ def floor_material():
     g.array("Grain", unreal.EditorAssetLibrary.load_asset(sm.TEXTURES + "/T_StreetGrain"))
     g.array("Relief", unreal.EditorAssetLibrary.load_asset(sm.TEXTURES + "/T_StreetRelief"), True)
     n = [LAYERS.index(k) for k in ("concrete", "dirt", "plaster")]
-    return g.finish("FWowSurface S = WowRoomFloor(Uv, Uvx, Uvy, WowLinear(VRgb), Share, Grain, Relief, %d.0f, %d.0f, %d.0f);" % tuple(n), tangent=True)
+    g.finish("FWowSurface S = WowRoomFloor(Uv, Uvx, Uvy, WowLinear(VRgb), Share, Grain, Relief, %d.0f, %d.0f, %d.0f);" % tuple(n), tangent=True)
+    # A painted wall, and the wardrobes and beds along it (Baghdad's, which are in its houses' own meshes).
+    g = Rooms("M_RoomWall")
+    g.vertex_colour()
+    g.world()
+    g.array("Grain", unreal.EditorAssetLibrary.load_asset(sm.TEXTURES + "/T_StreetGrain"))
+    g.array("Relief", unreal.EditorAssetLibrary.load_asset(sm.TEXTURES + "/T_StreetRelief"), True)
+    g.finish("FWowSurface S = WowRoomWall(Pw, Pdx, Pdy, Nw, WowLinear(VRgb), Grain, Relief, %d.0f, %d.0f);" % (n[2], n[1]))
 
 
 def kit():
@@ -209,6 +268,10 @@ def kit():
     floor_material()
     said = st.LIB.make_meshes(os.path.join(FROM, "rooms"), MESHES, st.materials(), st.surfaces(), [])
     say(said or "NO shapes were made")
+
+
+def level_folder(name):
+    return "/Game/Cities/" + name
 
 
 def lay_floors(name, homes, folder):
@@ -244,6 +307,56 @@ def lay_floors(name, homes, folder):
     return unreal.EditorAssetLibrary.load_asset("/Game/Cities/%s/Meshes/Floors_%s" % (name, name))
 
 
+def window_backs(name, homes, things):
+    """The street's windows and shops come through an open house's wall into its room, as a bare board (Tools/kit/parts.py,
+    back_of): each gets its room's side, a window's leaves and curtains or the planks of a shop's door."""
+    import city_map
+    n = 0
+    for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+        for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
+            mesh = c.get_editor_property("static_mesh")
+            if not mesh or "/Fronts/" not in mesh.get_path_name() or not mesh.get_name().endswith("_thin"):
+                continue
+            box = mesh.get_bounding_box()
+            wide, low, high = box.max.y - box.min.y, box.min.z, box.max.z
+            shop = high > 280.0
+            for i in range(c.get_instance_count()):
+                t = c.get_instance_transform(i, True)
+                if t.translation.z + (low + high) / 2 > 260.0 + 100.0 * min(h["y"] for h in homes):
+                    continue
+                back = t.transform_location(unreal.Vector(box.max.x if box.max.x < 16.0 else 14.6, 0.0, 0.0))
+                into = t.transform_location(unreal.Vector(box.max.x + 30.0, 0.0, 0.0))
+                x, z = into.y / 100.0, -into.x / 100.0
+                home = next((h for h in near_homes(homes, x, z) if city_map._inside(x, z, h["poly"])), None)
+                if home is None or not -30.0 < t.translation.z - 100.0 * home["y"] < 230.0:
+                    continue
+                yaw = t.rotation.rotator().yaw + 180.0
+                s = t.scale3d
+                if shop:
+                    kind, size = "home_shopback", unreal.Vector(1.0, s.y * wide / 272.0, s.z * (high - low) / 331.0)
+                else:
+                    kind = "home_window_%d" % (zlib.crc32(("%.0f %.0f w" % home["poly"][0]).encode()) % 3)
+                    size = unreal.Vector(1.0, s.y * wide / 132.0, s.z * (high - low) / 170.0)
+                    # (The shape's foot is at 0, as the board's is but for its margin.)
+                    back.z += (low + 6.0) * s.z
+                things.setdefault(kind, []).append(unreal.Transform(back, unreal.Rotator(0.0, 0.0, yaw), size))
+                n += 1
+    say("%s: %d windows and shops seen from their rooms" % (name, n))
+    return n
+
+
+def near_homes(homes, x, z, size=16.0):
+    """The open houses about a place."""
+    if not hasattr(near_homes, "grid") or near_homes.of is not homes:
+        near_homes.of, near_homes.grid = homes, {}
+        for h in homes:
+            xs, zs = [p[0] for p in h["poly"]], [p[1] for p in h["poly"]]
+            for i in range(int(min(xs) // size), int(max(xs) // size) + 1):
+                for j in range(int(min(zs) // size), int(max(zs) // size) + 1):
+                    near_homes.grid.setdefault((i, j), []).append(h)
+    return near_homes.grid.get((int(x // size), int(z // size)), [])
+
+
 def main(name):
     import import_city as ic
     import import_streets as st
@@ -261,7 +374,7 @@ def main(name):
     actors = st.level_actors()
     actors.destroy_actors([a for a in actors.get_all_level_actors() if str(a.get_folder_path()).split("/")[0] == FOLDER])
     LIB.make_ready()
-    homes, lost = rooms(name, city, folder)
+    homes, lost, drawn = rooms(name, city, folder)
     if not homes:
         return say("%s: no open houses" % name)
     # The map's own blocks go.
@@ -272,12 +385,22 @@ def main(name):
             if mesh and mesh.get_name() in old and "/Cities/" in mesh.get_path_name():
                 gone += c.get_instance_count()
                 c.clear_instances()
+    if drawn.get("boxes"):
+        # (And what is drawn into the houses themselves, whose walls take a painter's hand.)
+        look = "%s/Materials/MI_%02d_furniture" % (level_folder(name), next(i for i, m in enumerate(city["materials"]) if m["kind"] == "furniture"))
+        paint = unreal.EditorAssetLibrary.load_asset(look)
+        boxes = [unreal.Transform(at(x, y, z), unreal.Rotator(0.0, 0.0, -yaw), unreal.Vector(100 * deep, 100 * wide, 100 * tall)) for x, y, z, yaw, wide, tall, deep in drawn["boxes"]]
+        gone = unreal.WowCityLibrary.take_pieces(paint, boxes)
+        unreal.MaterialEditingLibrary.set_material_instance_parent(paint, unreal.EditorAssetLibrary.load_asset("/Game/Streets/Materials/M_RoomWall"))
+        unreal.MaterialEditingLibrary.update_material_instance(paint)
+        unreal.EditorAssetLibrary.save_loaded_asset(paint)
     # How high each stands.
     for h in homes:
         spots = h["rugs"] or h["seats"]
         h["at"] = (sum(p[0] for p in spots) / len(spots), sum(p[1] for p in spots) / len(spots)) if h["rugs"] else (h["seats"][0][0], h["seats"][0][1])
     for h in homes:
-        h["y"] = y = relief.floor_at(name, *h["at"])       # (0 in a flat district)
+        # (0 in a flat district; over Baghdad's own tiles.)
+        h["y"] = y = relief.floor_at(name, *h["at"]) + (0.022 if drawn else 0.0)
         h["heights"] = [y] * len(h["poly"])
         h["frame"] = frame(h["poly"])
         h["spots"] = inside_spots(h)
@@ -296,7 +419,7 @@ def main(name):
         h["even"] = h["roof"] is not None and all(abs(v - own) < 0.06 for v in heights)
         # (Where a street's paving runs on into the house, a hand's thickness of it: the floor goes over it.)
         paved = [v for v in (next(lies) / 100.0 - h["y"] for _ in h["spots"]) if 0.015 < v < 0.05]
-        if len(paved) > 0.04 * len(h["spots"]):
+        if len(paved) > 0.04 * len(h["spots"]) and not drawn:
             up = max(paved) + 0.004 - TOP
             h["y"] += up
             h["heights"] = [v + up for v in h["heights"]]
@@ -330,15 +453,18 @@ def main(name):
             if len(wall) >= 3 and r.random() < 0.7:
                 _, x, z, yaw = wall[len(wall) // 2]
                 a = math.radians(yaw)
-                hung.append(("home_hanging_%d" % r.randrange(5), x - 0.075 * math.sin(a), y + 2.45, z - 0.075 * math.cos(a), yaw))
+                off = 0.058 if drawn else 0.075          # (Baghdad's walls have a skin of plaster)
+                hung.append(("home_hanging_%d" % r.randrange(5), x - off * math.sin(a), y + 2.45, z - off * math.cos(a), yaw))
         for x, z, yaw, along, across, _ in h["rugs"]:
             put("home_rug_%d" % r.randrange(len(RUGS) + 2), x, y, z, yaw, (along, 1.0, across))
             put("home_coffee_%d" % (r.random() < 0.45), x, y + 0.018, z, yaw + r.choice((0, 180)) + r.uniform(-12, 12))
-            if h["roof"]:
+            if h["roof"] and not drawn:
                 put("home_lamp_%d" % r.randrange(3), x, h["y"] + h["roof"] - (0.03 if timbered(name, h) else 0.0), z, r.uniform(0, 90))
         if timbered(name, h):
             for x, z, long_, yaw in beams(h):
                 put("home_beam_%d" % r.randrange(3), x, h["y"] + h["roof"] - 0.075, z, yaw, (1.0, 1.0, long_))
+        if drawn:
+            continue            # (its corners have their wardrobe, their television, their fridge)
         poly, n = h["poly"], len(h["poly"])
         side = 1.0 if ground_area(poly) > 0 else -1.0
         for i in range(n):
@@ -351,6 +477,9 @@ def main(name):
                 continue            # (only a square inner corner takes a chest)
             m = (-v[1] * side, v[0] * side)            # into the room, off the wall b-c
             corners.append((h, r, (b[0] + v[0] * 0.95 + m[0] * 0.26, b[1] + v[1] * 0.95 + m[1] * 0.26), m, (b, v, m)))
+    turn = random.Random(17)
+    for x, z, y in drawn.get("fans", []):
+        put("home_fan", x, y, z, turn.uniform(0, 90))
     # A carpet where the wall is bare from end to end: nothing of a window or a bay comes through it there.
     ways = []
     for _, x, y, z, yaw in hung:
@@ -363,6 +492,7 @@ def main(name):
     for k, one in enumerate(hung):
         if min(free[12 * k:12 * k + 12]) > 0.995:
             put(*one)
+    window_backs(name, homes, things)
     doors = layout.make(name, REPO).g.doors
     near = {}
     for x, z, _, _ in doors:
@@ -394,6 +524,8 @@ def main(name):
             continue
         LIB.place(mesh, places, [], {}, "Rooms", FOLDER, 60.0 if n.startswith(("home_coffee", "home_table")) else 90.0, False, not n.startswith(("home_seat", "home_rug", "home_hanging")))
         count += len(places)
+    import import_doors
+    import_doors.light(level.split("/")[-1])
     levels.save_current_level()
     say("%s: %d houses (%d things in none), %d blocks gone, %d things put in, %d in corners (%s), %d timbered; saved" % (name, len(homes), lost, gone, count, sum(used.values()), why, sum(timbered(name, h) for h in homes)))
 

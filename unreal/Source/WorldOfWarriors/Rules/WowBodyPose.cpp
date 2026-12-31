@@ -3,6 +3,7 @@
 #include "WowBody.h"
 
 #include "WowBodySums.h"
+#include "WowDoor.h"
 
 #include <algorithm>
 #include <iterator>
@@ -473,6 +474,17 @@ double Mover::Doing(const Rig& G, int S, const Vec3& By, Place& At, double& Shut
 			Shut = 1.0;
 			Is = Part;
 		}
+	}
+	if (S == L && PushFor >= 0.0 && Door::Pushed(PushFor) > Is)
+	{
+		// Flat out to the door from the left shoulder, no further than an arm goes, the fingers up.
+		const Vec3 Shoulder{-0.19, -0.02, 0.0};
+		Vec3 To = Math::RotateYaw(Now.PushAt - Now.Feet, -Now.Yaw) - By - Shoulder;
+		To.Z = std::min(To.Z, -0.12);
+		const double Long = To.Length();
+		At = Laid({0.0, 0.0, -1.0}, {0.10, 1.0, -0.15}, Shoulder + To * (std::min(Long, Door::Arm) / std::max(Long, 0.01)));
+		Shut = 0.12;
+		Is = Door::Pushed(PushFor);
 	}
 	if (Treats > 0.0 && Smooth(Treats) > Is)
 	{

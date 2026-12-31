@@ -26,6 +26,7 @@
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "WorldOfWarriors.h"
+#include "World/WowDoors.h"
 #include "World/WowStreetHarm.h"
 
 UWowWeaponComponent::UWowWeaponComponent()
@@ -559,9 +560,11 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		AWowInteractable* Thing = AWowInteractable::Nearest(S);
 		if (!Thing || !Thing->Interact(S))
 		{
-			if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+			UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
+			AWowDoors* Doors = AWowDoors::Of(GetWorld());
+			if ((!Loot || !Loot->PickUp(S, true)) && Doors)
 			{
-				Loot->PickUp(S, true);
+				Doors->Use(S);
 			}
 		}
 	}

@@ -285,19 +285,20 @@ FWowSurface WowStreetPrint(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uv
 	return S;
 }
 
-// Bulbs, lanterns' panes, coals. Kind 0: a bulb; 1: coloured glass; 2: a street lantern's; 3: embers.
+// Bulbs, lanterns' panes, coals. Kind 0: a bulb; 1: coloured glass; 2: a street lantern's; 3: embers; 4: a
+// lantern's in a room without a window, that burns by day too (more, for eyes that come in from the sun).
 FWowSurface WowStreetGlow(float4 V, float Any, float Night, float T)
 {
 	FWowSurface S = (FWowSurface)0;
 	int Kind = WowLookOf(V.a);
 	float3 C = WowLinear(V.rgb);
-	S.Color = Kind == 3 ? C * 0.15 : C * (Kind == 1 ? 0.5 : 0.7);
+	S.Color = Kind == 3 ? C * 0.15 : C * (Kind == 1 || Kind == 4 ? 0.5 : 0.7);
 	S.Rough = Kind == 3 ? 0.95 : 0.15;
 	S.Spec = 0.5;
 	S.AO = 1.0;
 	S.Normal = float3(0, 0, 1);
 	float Breath = 0.75 + 0.25 * sin(T * 1.7 + Any * 40.0) * sin(T * 0.6 + Any * 17.0);
-	S.Glow = Kind == 3 ? C * 2.2 * Breath : C * Night * (Kind == 0 ? 9.0 : Kind == 1 ? 1.6 : 4.0);
+	S.Glow = Kind == 3 ? C * 2.2 * Breath : Kind == 4 ? C * lerp(5.0, 1.6, Night) : C * Night * (Kind == 0 ? 9.0 : Kind == 1 ? 1.6 : 4.0);
 	return S;
 }
 

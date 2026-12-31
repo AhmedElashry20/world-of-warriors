@@ -265,6 +265,7 @@ void UWowArmsComponent::Tell(Wow::Arms::In& In, float DeltaTime)
 	In.Free = Free;
 	In.bBusy = !S->IsAlive() || S->HandsBusy();
 	In.Looks = Looks;
+	In.Pushes = S->GetDoorPushes();
 	if (!Kit)
 	{
 		return;

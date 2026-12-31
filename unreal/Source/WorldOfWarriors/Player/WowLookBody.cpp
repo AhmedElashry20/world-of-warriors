@@ -274,6 +274,8 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	O.Does = Doing == AWowCharacter::HandsCook ? 1 : Doing == AWowCharacter::HandsTreat ? 2 : 0;
 	O.Throws = Throws;
 	O.Strikes = Strikes;
+	O.Pushes = S->GetDoorPushes();
+	O.PushAt = WowConvert::ToRules(S->GetDoorSpot());
 	O.Shots = Shots;
 	O.Reload = ReloadFor >= 0.f ? static_cast<double>(ReloadShare()) : -1.0;
 	if (O.Ads > 0.05 || ReloadFor >= 0.f)

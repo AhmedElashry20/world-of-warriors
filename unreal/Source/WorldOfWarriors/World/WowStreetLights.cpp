@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Scalability.h"
+#include "World/WowDoors.h"
 #include "World/WowPlayArea.h"
 
 namespace
@@ -18,6 +19,7 @@ namespace
 	// (Against a sun of 9 and a moon of 0.36 on the ground: Tools/import_city.py, light().)
 	TAutoConsoleVariable<float> CVarLamp(TEXT("wow.StreetLamp"), 430.f, TEXT("A street lamp's light (candela)"));
 	TAutoConsoleVariable<float> CVarLantern(TEXT("wow.DoorLantern"), 6.f, TEXT("A door lantern's light (candela)"));
+	TAutoConsoleVariable<float> CVarRoom(TEXT("wow.RoomLantern"), 5.f, TEXT("The light of the lantern in a room (candela)"));
 	TAutoConsoleVariable<int32> CVarShadows(TEXT("wow.LampShadows"), 1, TEXT("Whether the street lamps throw shadows"));
 
 	// (By the shadows' level: each of them throws its own.)
@@ -26,10 +28,14 @@ namespace
 	constexpr double ArmHeight = 520.0;    // the arm's plate, over the street
 	constexpr double ArmOut = 146.0, ArmUp = 30.0;   // the lens, from the plate
 	constexpr int32 LanternPool = 40;
+	constexpr int32 RoomPools[] = {2, 3, 5, 7, 9};
+	constexpr double RoomWide = 1200.0;  // cm: from a lantern to its room's own door, at the most
 	constexpr double PickEvery = 0.25;   // s
 	// The Godot version's colours of the same lamps (night_light.gdshaderinc, night_light.gd).
 	const FLinearColor LampColour(1.f, 0.7f, 0.42f);
 	const FLinearColor LanternColour(1.f, 0.62f, 0.32f);
+	// (A room is lit by this alone, so its walls would be nothing but orange with the doors'.)
+	const FLinearColor RoomColour(1.f, 0.8f, 0.58f);
 	// The old sodium lamps and the cold white ones put up since.
 	const FLinearColor SodiumColour(1.f, 0.56f, 0.24f);
 	const FLinearColor LedColour(0.78f, 0.88f, 1.f);
@@ -46,13 +52,14 @@ AWowStreetLights::AWowStreetLights()
 void AWowStreetLights::BeginPlay()
 {
 	Super::BeginPlay();
-	if (GetNetMode() == NM_DedicatedServer || (Lamps.IsEmpty() && Lanterns.IsEmpty()))
+	if (GetNetMode() == NM_DedicatedServer || (Lamps.IsEmpty() && Lanterns.IsEmpty() && Rooms.IsEmpty()))
 	{
 		SetActorTickEnabled(false);
 		return;
 	}
 	const auto Make = [this](FKind& Kind, const TArray<FVector>& Places, int32 Most, double Reach, bool bStreet)
 	{
+		const bool bRoom = &Kind == &Kinds[2], bShadows = (bStreet || bRoom) && CVarShadows.GetValueOnGameThread() != 0;
 		Kind.Places = &Places;
 		Kind.Reach = Reach;
 		for (int32 I = 0; I < FMath::Min(Most, Places.Num()); ++I)
@@ -73,10 +80,11 @@ void AWowStreetLights::BeginPlay()
 			L->SetupAttachment(RootComponent);
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetIntensityUnits(ELightUnits::Candelas);
-			L->SetLightColor(bStreet ? LampColour : LanternColour, false);
-			L->SetAttenuationRadius(bStreet ? 2100.f : 900.f);
+			L->SetLightColor(bStreet ? LampColour : bRoom ? RoomColour : LanternColour, false);
+			L->SetAttenuationRadius(bStreet ? 2100.f : !bRoom ? 900.f : bShadows ? 1100.f : 480.f);
 			L->SetSourceRadius(bStreet ? 14.f : 6.f);
-			L->SetCastShadows(bStreet && CVarShadows.GetValueOnGameThread() != 0);
+			// (A room's without its shadows would shine through its walls: then it does with less reach.)
+			L->SetCastShadows(bShadows);
 			L->SetVolumetricScatteringIntensity(bStreet ? 1.5f : 0.f);
 			L->SetIntensity(0.f);
 			L->SetVisibility(false);
@@ -91,6 +99,7 @@ void AWowStreetLights::BeginPlay()
 	const int32 Level = FMath::Clamp(Scalability::GetQualityLevels().ShadowQuality, 0, static_cast<int32>(UE_ARRAY_COUNT(LampPools)) - 1);
 	Make(Kinds[0], AllLamps, LampPools[Level], 16000.0, true);
 	Make(Kinds[1], Lanterns, LanternPool, 8000.0, false);
+	Make(Kinds[2], Rooms, RoomPools[Level], 4500.0, false);
 }
 
 void AWowStreetLights::FillDarkStreets()
@@ -167,6 +176,40 @@ void AWowStreetLights::FillDarkStreets()
 	UE_LOG(LogTemp, Display, TEXT("LAMPS: %d of the map's, %d on walls, %.0f ms"), Lamps.Num(), Arms.Num(), (FPlatformTime::Seconds() - From) * 1000.0);
 }
 
+bool AWowStreetLights::Shows(int32 Room, const FVector& Eye)
+{
+	const AWowDoors* Doors = AWowDoors::Of(GetWorld());
+	if (!Doors)
+	{
+		return true;
+	}
+	if (RoomDoors.Num() != Rooms.Num())
+	{
+		RoomDoors.Init(INDEX_NONE, Rooms.Num());
+		for (int32 I = 0; I < Rooms.Num(); ++I)
+		{
+			double Best = RoomWide;
+			for (int32 K = 0; K < Doors->Num(); ++K)
+			{
+				const FVector Off = Doors->Middle(K) - Rooms[I];
+				if (const double D = Off.Size2D(); D < Best && FMath::Abs(Off.Z) < 500.0)
+				{
+					Best = D;
+					RoomDoors[I] = K;
+				}
+			}
+		}
+	}
+	const int32 Door = RoomDoors[Room];
+	if (Door == INDEX_NONE || Doors->IsOpen(Door))
+	{
+		return true;
+	}
+	// (Behind the shut door, as the lantern is, and no further from it than a room is wide.)
+	const FVector Mid = Doors->Middle(Door), Out = Doors->Hinges[Door].GetRotation().GetForwardVector();
+	return FVector::Dist2D(Rooms[Room], Eye) < RoomWide && ((Eye - Mid) | Out) * ((Rooms[Room] - Mid) | Out) > 0.0;
+}
+
 void AWowStreetLights::Pick(FKind& Kind, const FVector& Eye)
 {
 	const TArray<FVector>& Places = *Kind.Places;
@@ -174,7 +217,7 @@ void AWowStreetLights::Pick(FKind& Kind, const FVector& Eye)
 	for (int32 I = 0; I < Places.Num(); ++I)
 	{
 		const double D = FVector::Dist2D(Places[I], Eye);
-		if (D < Kind.Reach)
+		if (D < Kind.Reach && (&Kind != &Kinds[2] || Shows(I, Eye)))
 		{
 			Near.Emplace(D, I);
 		}
@@ -247,7 +290,7 @@ void AWowStreetLights::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>();
 	const float Night = Fx ? Fx->NightShare() : 0.f;
-	if (Night <= 0.f && !bShown)
+	if (Night <= 0.f && !bShown && Rooms.IsEmpty())
 	{
 		return;
 	}
@@ -263,10 +306,12 @@ void AWowStreetLights::Tick(float DeltaTime)
 	{
 		PickLeft = PickEvery;
 	}
-	const float Power[2] = {CVarLamp.GetValueOnGameThread(), CVarLantern.GetValueOnGameThread()};
-	for (int32 K = 0; K < 2; ++K)
+	const float Power[3] = {CVarLamp.GetValueOnGameThread(), CVarLantern.GetValueOnGameThread(), CVarRoom.GetValueOnGameThread()};
+	// (By day the eye that comes in from the sun finds a room dim: its lantern is turned up for it.)
+	const float Lit[3] = {Night, Night, FMath::Lerp(1.f, 0.65f, Night)};
+	for (int32 K = 0; K < 3; ++K)
 	{
-		if (!Kinds[K].Places)
+		if (!Kinds[K].Places || (K < 2 && Night <= 0.f && !bShown))
 		{
 			continue;
 		}
@@ -274,7 +319,7 @@ void AWowStreetLights::Tick(float DeltaTime)
 		{
 			Pick(Kinds[K], Eye);
 		}
-		Shine(Kinds[K], Eye, Power[K], Night);
+		Shine(Kinds[K], Eye, Power[K], Lit[K]);
 	}
 	bShown = Night > 0.f;
 }

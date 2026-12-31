@@ -1,7 +1,8 @@
 // A city's lamps by night: the street lamps' heads and the lanterns by the houses' doors, where the
 // map has them (Tools/import_city.py puts one of these in the level). A few real lights stand at the
 // ones nearest the eye and move on as it does, so a district of thousands costs what a street does.
-// Nothing by day, nor on a dedicated server (the rules know the night by the clock, not by this).
+// Nothing by day, nor on a dedicated server (the rules know the night by the clock, not by this). The lanterns in the
+// open houses' rooms are lit day and night: there is no window in them, only the door.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -28,6 +29,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
 	TArray<FVector> Lanterns;
 
+	// The rooms' lanterns, a little under their glass.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	TArray<FVector> Rooms;
+
 	// Of the street lamps, the share that has been changed for cold white ones (0 to 1, Tools/city_looks.py).
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
 	float Cold = 0.f;
@@ -46,10 +51,13 @@ private:
 	// their widest roads only. Each machine finds the same ones, from the same walls.
 	void FillDarkStreets();
 	void Pick(FKind& Kind, const FVector& Eye);
+	// Whether any of a room's light is seen from `Eye`: he is in it, or its door stands open.
+	bool Shows(int32 Room, const FVector& Eye);
 	void Shine(FKind& Kind, const FVector& Eye, float Candela, float Night);
 
-	FKind Kinds[2];
+	FKind Kinds[3];               // the street's, the doors', the rooms'
 	TArray<FVector> AllLamps;     // the map's and those on the walls
+	TArray<int32> RoomDoors;      // each room's own door (INDEX_NONE: none near it)
 	double PickLeft = 0.0;
 	bool bShown = false;
 

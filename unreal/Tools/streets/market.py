@@ -324,8 +324,8 @@ def stall_spice(k):
     return s
 
 
-def lantern(s, c, h, col, r, sides=6, lit=True):
-    """A pierced brass lantern with coloured panes (a fanous)."""
+def lantern(s, c, h, col, r, sides=6, lit=True, pane="pane"):
+    """A pierced brass lantern with coloured panes (a fanous). `pane`: "roomglass" where it burns by day as well."""
     k = h / 0.5
     with s.go(at(*c)):
         s.of("brass", "#b08a3e")
@@ -341,7 +341,7 @@ def lantern(s, c, h, col, r, sides=6, lit=True):
                 b = TAU * (i + 1) / sides
                 am = (a + b) / 2
                 hue = shade(rgb(col if i % 2 == 0 else "#e0b050"), 1.0)
-                s.of("pane" if lit else "glass", hue)
+                s.of(pane if lit else "glass", hue)
                 q = 0.97
                 p0, p1 = (rad * q * math.cos(a), 0.0, rad * q * math.sin(a)), (rad * q * math.cos(b), 0.0, rad * q * math.sin(b))
                 n = (math.cos(am), 0, math.sin(am))

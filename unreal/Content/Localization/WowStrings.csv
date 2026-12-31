@@ -2226,6 +2226,8 @@ ui.act.grenade,Grenade
 ui.act.kind,Change the grenade
 ui.act.melee,Strike
 ui.act.use,Use
+prompt.door_open,Open the door
+prompt.door_shut,Shut the door
 ui.act.heal,Bandage
 ui.act.boost,Pills
 ui.act.eat,Eat

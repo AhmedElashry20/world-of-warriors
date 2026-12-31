@@ -21,6 +21,7 @@
 #include "Rules/WowLife.h"
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowDoors.h"
 #include "World/WowPlane.h"
 
 #include <algorithm>
@@ -327,6 +328,15 @@ void AWowBotController::Walk(const Wow::Ai::Intent& I, float DeltaSeconds)
 	const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
 	HopLeft = FMath::Max(0.0, HopLeft - DeltaSeconds);
 	AsideLeft = FMath::Max(0.0, AsideLeft - DeltaSeconds);
+	if (I.bMove && !Me->HandsBusy())
+	{
+		// (A shut door on his way: he opens it, as a player does, with a hand free for it.)
+		if (AWowDoors* Doors = AWowDoors::Of(GetWorld()))
+		{
+			const FVector Going = Me->GetVelocity().Size2D() > 30.0 ? Me->GetVelocity() : Me->GetLastMovementInputVector();
+			Doors->WalkInto(Me->FeetLocation(), Going);
+		}
+	}
 	if (bStray && I.bMove)
 	{
 		StopMovement();

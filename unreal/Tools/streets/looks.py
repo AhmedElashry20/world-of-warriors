@@ -48,7 +48,9 @@ OTHERS = {
     "cloth": ("cloth", 0), "leaf": ("cloth", 1), "hung": ("cloth", 2),      # (hung: by its upper edge alone, so that a storm lifts it)
     "print": ("print", 0), "sign": ("print", 1), "mural": ("mural", 2),
     "carpet": ("rug", 0), "printcloth": ("banner", 0),
-    "glow": ("glow", 0), "pane": ("glow", 1), "lampglass": ("glow", 2), "ember": ("glow", 3),
+    "glow": ("glow", 0), "pane": ("glow", 1), "lampglass": ("glow", 2), "ember": ("glow", 3), "roomglass": ("glow", 4),
+    # What the shops behind the glass sell, and their lamps (indoors.py): a label, a lit one, and light, weak to strong.
+    "goods": ("goods", 0), "goodslit": ("goods", 1), "lit1": ("goods", 2), "lit2": ("goods", 3), "lit3": ("goods", 4),
     "water": ("water", 0), "fall": ("fall", 0),
     "car": ("car", 0), "fire": ("fire", 0),
 }

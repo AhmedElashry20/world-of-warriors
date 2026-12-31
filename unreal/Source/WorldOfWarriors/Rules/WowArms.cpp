@@ -1,4 +1,5 @@
 #include "WowArms.h"
+#include "WowDoor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -64,6 +65,7 @@ enum Doing
 	Throwing,
 	Mending,
 	Bare,
+	Pushing,
 };
 
 double Smooth(double X)
@@ -786,7 +788,16 @@ const Out& Motion::Step(const In& Given)
 			StrikeFor = -1.0;
 		}
 	}
-	const bool bOther = I.bReloading || GrenadeFor >= 0.0 || !I.Heal.empty() || StrikeFor >= 0.0 || I.Ads > 0.05 || I.bSprinting || I.bAway || SinceShot < 0.2 || bChange;
+	if (I.Pushes != SeenPushes)
+	{
+		SeenPushes = I.Pushes;
+		PushFor = 0.0;
+	}
+	else if (PushFor >= 0.0)
+	{
+		PushFor = PushFor > Door::PushTime ? -1.0 : PushFor + Dt;
+	}
+	const bool bOther = I.bReloading || GrenadeFor >= 0.0 || !I.Heal.empty() || StrikeFor >= 0.0 || PushFor >= 0.0 || I.Ads > 0.05 || I.bSprinting || I.bAway || SinceShot < 0.2 || bChange;
 	if (I.Looks != SeenLooks)
 	{
 		SeenLooks = I.Looks;
@@ -1019,6 +1030,14 @@ void Motion::Hold(const In& I)
 		return;
 	}
 	Set(Right, Holding, RightHold);
+	if (PushFor >= 0.0 && PushFor < Door::PushTime * 0.6)
+	{
+		// A door: the left hand flat out to it, palm ahead, fingers up; then back to the weapon.
+		Set(Left, Pushing, Loose(Left, {-0.17, -0.10, -0.47}, {0.10, 1.0, -0.15}, {0.0, 0.10, -1.0}, "ease"), 0.14);
+		WorkTo.Y -= 0.012 * Door::Pushed(PushFor);
+		WorkTurnTo.Z += 0.05 * Door::Pushed(PushFor);
+		return;
+	}
 	if (LookFor > 1.55 && LookFor < 2.95)
 	{
 		// The left hand out of the way while the weapon's near side is looked at.

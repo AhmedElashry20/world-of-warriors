@@ -107,6 +107,28 @@ std::vector<Vec3> Townsfolk::Way(const Vec3& From, const Vec3& To) const
 	return {To};
 }
 
+void Townsfolk::SetShelters(std::vector<Spot> S)
+{
+	Shelters = std::move(S);
+	Houses.clear();
+	for (size_t K = 0; K < Shelters.size(); ++K)
+	{
+		const auto Same = std::find_if(Houses.begin(), Houses.end(), [&](const std::vector<size_t>& H)
+		{
+			const Vec3 Off = Shelters[H.front()].At - Shelters[K].At;
+			return Flat(Off).Length() < RoomSize && std::fabs(Off.Y) < 1.5;
+		});
+		if (Same != Houses.end())
+		{
+			Same->push_back(K);
+		}
+		else
+		{
+			Houses.push_back({K});
+		}
+	}
+}
+
 void Townsfolk::Tick(double Dt, const std::vector<Vec3>& Others)
 {
 	if (!std::isfinite(Dt) || Dt <= 0.0)
@@ -149,8 +171,8 @@ void Townsfolk::Walk(size_t I, double Dt, const std::vector<Vec3>& Others)
 		const Vec3 To = Flat(Target - P.Pos);
 		const double Dist = To.Length();
 		const bool bLast = P.Route.size() == 1;
-		// Each corner cut a little before the turn; eased in to the final spot. (Into a doorway one runs.)
-		if ((!bLast && Dist < 1.6) || (bLast && Dist < (P.Shelter >= 0 ? 0.7 : 0.12)))
+		// Each corner cut a little before the turn (none by a doorway: there are walls to it); eased in to the final spot.
+		if ((!bLast && Dist < (P.bIndoors ? std::max(0.3, P.Vel.Length() * Dt * 1.2) : 1.6)) || (bLast && Dist < (P.Shelter >= 0 ? 0.25 : 0.12)))
 		{
 			P.Route.erase(P.Route.begin());
 		}
@@ -160,9 +182,9 @@ void Townsfolk::Walk(size_t I, double Dt, const std::vector<Vec3>& Others)
 			P.Pos.Y += (Target.Y - P.Pos.Y) * std::min(1.0, P.Vel.Length() * Dt / Dist);
 		}
 		double Speed = P.Fear > 0.0 || P.Shelter >= 0 ? FleeSpeed + (P.Pace - 1.2) : P.Pace;
-		if (bLast && P.Shelter < 0)
+		if (bLast)
 		{
-			Speed *= Math::Clamp(Dist / 1.4, 0.12, 1.0);
+			Speed *= Math::Clamp(Dist / 1.4, P.Shelter < 0 ? 0.12 : 0.3, 1.0);
 		}
 		if (Dist > 0.001)
 		{
@@ -208,12 +230,14 @@ void Townsfolk::Arrive(size_t I)
 	}
 	if (P.Shelter >= 0)
 	{
-		// In at the door: gone from the street till it has been quiet.
+		// In at the door: gone from the street till it has been quiet, his face to the way he came.
 		P.Now = Doing::Inside;
+		P.Face = P.Vel.Length() > 0.05 ? YawOf(-P.Vel) : P.Yaw;
 		P.Vel = {};
 		P.Timer = P.G.Time;
 		return;
 	}
+	P.bIndoors = false;
 	P.Now = P.G.Kind;
 	P.Timer = P.G.Time;
 	P.Face = P.G.Face;
@@ -235,12 +259,12 @@ void Townsfolk::Activity(size_t I, double Dt)
 	if (P.Now == Doing::Inside)
 	{
 		P.Timer -= Dt;
+		P.Yaw = Math::LerpAngle(P.Yaw, P.Face, 1.0 - std::exp(-Turn * Dt));
 		if (P.Timer <= 0.0 && P.Fear <= 0.0)
 		{
 			// Out again, the way he went in.
-			P.Pos = Shelters[static_cast<size_t>(P.Shelter)].At;
-			P.Yaw = P.Face = Shelters[static_cast<size_t>(P.Shelter)].Face + Math::Pi;
 			P.Shelter = -1;
+			P.bIndoors = true;
 			Finish(I);
 		}
 		return;
@@ -410,13 +434,32 @@ bool Townsfolk::TakeShelter(size_t I)
 	Person& P = Folk[I];
 	const double Here = Flat(P.Pos - P.Shot).Length();
 	std::vector<std::pair<double, size_t>> Near;
-	for (size_t K = 0; K < Shelters.size(); ++K)
+	std::vector<int> Taken(Shelters.size(), 0);
+	for (const Person& Q : Folk)
 	{
-		const double D = Flat(Shelters[K].At - P.Pos).Length();
-		const auto In = std::count_if(Folk.begin(), Folk.end(), [K](const Person& Q) { return Q.Shelter == static_cast<int>(K); });
-		if (D < ShelterReach && In < ShelterPeople)
+		if (Q.Shelter >= 0)
 		{
-			Near.push_back({D, K});
+			++Taken[static_cast<size_t>(Q.Shelter)];
+		}
+	}
+	for (const std::vector<size_t>& H : Houses)
+	{
+		const double D = Flat(Shelters[H.front()].At - P.Pos).Length();
+		if (D >= ShelterReach)
+		{
+			continue;
+		}
+		// (The place in it that has the fewest.)
+		int In = 0;
+		size_t Free = H.front();
+		for (const size_t K : H)
+		{
+			In += Taken[K];
+			Free = Taken[K] < Taken[Free] ? K : Free;
+		}
+		if (In < ShelterPeople)
+		{
+			Near.push_back({D, Free});
 		}
 	}
 	std::sort(Near.begin(), Near.end());
@@ -463,6 +506,7 @@ bool Townsfolk::TakeShelter(size_t I)
 	const Spot& S = Shelters[static_cast<size_t>(Best)];
 	P.G = {true, Doing::Inside, S.At, S.Face, P.Fear + Between(6.0, 12.0), -1};
 	P.Route = BestWay;
+	P.bIndoors = true;
 	return true;
 }
 

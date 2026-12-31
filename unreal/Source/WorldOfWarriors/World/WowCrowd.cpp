@@ -192,6 +192,8 @@ int32 UWowCrowd::ClipFor(FMan& M, int32 Index) const
 		return Of({TEXT("sit_play"), TEXT("sit_play"), TEXT("sit_look")});
 	case Doing::Chat:
 		return Of({TEXT("sit_talk"), TEXT("sit"), TEXT("sit_talk"), TEXT("sit_look")});
+	case Doing::Inside:
+		return Of({TEXT("look"), TEXT("wait"), TEXT("idle_2"), TEXT("look")});
 	default:
 		return Of({TEXT("idle"), TEXT("idle_2")});
 	}
@@ -208,7 +210,7 @@ void UWowCrowd::Set(const FPart& Part, const FTransform& Now, const FTransform& 
 
 void UWowCrowd::Move(FMan& M, int32 Index, float Dt, bool bNear)
 {
-	const bool bSeen = M.Doing != Wow::Town::Doing::Inside && CVarPeople.GetValueOnGameThread() != 0;
+	const bool bSeen = CVarPeople.GetValueOnGameThread() != 0;
 	if (!bSeen)
 	{
 		if (M.bShown)

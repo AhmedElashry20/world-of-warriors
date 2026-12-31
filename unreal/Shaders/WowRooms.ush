@@ -151,3 +151,31 @@ FWowSurface WowRoomFloor(float2 Uv, float2 Gx, float2 Gy, float3 Tone, float2 Sh
 	S.Normal = normalize(float3(N.xy + Tilt, N.z));
 	return S;
 }
+
+// The walls of a furnished house as its people keep them, and the plain things that stand along them (Baghdad: oil paint
+// to the shoulder, whitewash over it: scenes/maps/styles/baghdadi_home.gd). `Paint`: the colour it was given.
+FWowSurface WowRoomWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Paint, Texture2DArray Grain, Texture2DArray Relief, float Plaster, float Dirt)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu), T, B;
+	WowFrame(N, T, B);
+	float2 Uv = float2(dot(P, T), dot(P, B)), Ux = float2(dot(Dx, T), dot(Dx, B)), Uy = float2(dot(Dy, T), dot(Dy, B));
+	float Wall = 1.0f - smoothstep(0.3f, 0.6f, abs(N.y));
+	float3 V = Grain.SampleGrad(WOW_WRAP, float3(Uv / 1.9f, Plaster), Ux / 1.9f, Uy / 1.9f).rgb;
+	float3 Wide = Grain.SampleGrad(WOW_WRAP, float3(Uv / 5.3f + 0.37f, Dirt), Ux / 5.3f, Uy / 5.3f).rgb;
+	// Whitewash is pale and dull; the oil paint is darker, and shines a little where hands and backs have been.
+	float White = smoothstep(0.12f, 0.3f, WowLuma(Paint));
+	float3 C = Paint * lerp(0.8f + 0.36f * V.g, 0.86f + 0.26f * V.g, White);
+	C = lerp(C, WowLuma(C) * float3(1.08f, 1.0f, 0.86f), 0.28f);
+	// Dust at the foot, soot and damp above, in patches.
+	float Foot = Wall * (1.0f - smoothstep(0.02f, 0.42f, P.y + 0.3f * (Wide.g - 0.5f)));
+	C = lerp(C, float3(0.2f, 0.155f, 0.105f), Foot * 0.45f);
+	C *= 1.0f - Wall * White * 0.3f * smoothstep(0.5f, 0.8f, Wide.g);
+	S.Color = C;
+	S.Rough = saturate(lerp(0.4f + 0.3f * V.g, 0.93f, White) + 0.3f * Foot);
+	S.Spec = 0.4f;
+	S.AO = 1.0f;
+	float3 R = WowReliefAt(Relief, float3(Uv / 1.9f, Plaster), Ux / 1.9f, Uy / 1.9f, lerp(0.35f, 0.75f, White));
+	S.Normal = WowBack(normalize(T * R.x + B * R.y + N * R.z));
+	return S;
+}

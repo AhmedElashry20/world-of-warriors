@@ -257,6 +257,20 @@ def main():
                 print("   %-14s %4d %3d    (first seen: %d burnt)" % (who, v[-1][0], v[-1][1], v[0][1]))
         result["cars"] = {who: v[-1] for who, v in cars.items() if v}
 
+    # ---- The doors: whether each process holds the same ones for open as the server did within that second (the street's
+    # people open and shut them all the time; whoever comes back later is asked too).
+    doors = {who: [(t, f[0], f[1]) for kind, t, f in runs[who] if kind == "DOORS"] for who in runs}
+    told = next((v for who, v in doors.items() if who == "server"), [])
+    if told:
+        print("\nDOORS             hung | the same open as on the server within a second")
+        for who, v in doors.items():
+            asked = [(o, {x for q, n, x in told if abs(q - t) <= 1.0 and n == m}) for t, m, o in v if who != "server"]
+            asked = [(o, near) for o, near in asked if near]
+            if asked:
+                same = sum(o in near for o, near in asked)
+                print("   %-14s %4s | %d of %d" % (who, told[-1][1], same, len(asked)))
+                result.setdefault("doors", {})[who] = [same, len(asked)]
+
     # ---- The liar ----
     liars = [c for c in clients if any(k == "LIE" for k, _, _ in runs[c])]
     lies = [(t, f[0]) for k, t, f in runs[liars[0]] if k == "LIE"] if liars else []

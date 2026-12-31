@@ -200,6 +200,8 @@ ui.act.grenade,Grenade,القنبلة
 ui.act.kind,Change the grenade,تبديل نوع القنبلة
 ui.act.melee,Strike,الضرب باليد
 ui.act.use,Use,الاستخدام
+prompt.door_open,Open the door,افتح الباب
+prompt.door_shut,Shut the door,أغلق الباب
 ui.act.heal,Bandage,الضماد
 ui.act.boost,Pills,الحبوب المنشطة
 ui.act.eat,Eat,الأكل

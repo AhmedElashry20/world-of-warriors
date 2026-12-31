@@ -12,7 +12,8 @@ import unreal
 import city_map
 import city_looks
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
@@ -48,23 +49,33 @@ def texture(path, repo, export, slot=""):
     if not os.path.exists(source):
         unreal.log_warning("[city] no picture %s" % source)
         return None
+    # (The shops behind the glass are drawn again for this engine: Tools/make_indoors.py.)
+    drawn = {"T_shop_rooms_2k": "shop_rooms.jpg", "T_shop_depth": "shop_depth.png"}.get(name)
+    if drawn and os.path.exists(os.path.join(HERE, "streets", "pictures", drawn)):
+        source = os.path.join(HERE, "streets", "pictures", drawn)
+    kind = role(source)
+    if own and town != "riyadh":
+        kind = "mask" if slot in SLOT_MASKS or "rough" in slot else "colour"
+    return bring(source, asset, kind, "shop_depth" in asset or slot == "shop_depth")
+
+
+def bring(source, asset, kind, nearest=False):
+    """A picture as the asset `asset`, in the place of what was there."""
+    folder, name = asset.rsplit("/", 1)
     task = unreal.AssetImportTask()
-    for k, v in dict(filename=source, destination_path=TEXTURES, destination_name=name, automated=True, replace_existing=True, save=False).items():
+    for k, v in dict(filename=source, destination_path=folder, destination_name=name, automated=True, replace_existing=True, save=False).items():
         task.set_editor_property(k, v)
     TOOLS.import_asset_tasks([task])
     t = EAL.load_asset(asset)
     if t is None:
         return None
-    kind = role(source)
-    if own and town != "riyadh":
-        kind = "mask" if slot in SLOT_MASKS or "rough" in slot else "colour"
     if kind == "normal":
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
         t.set_editor_property("srgb", False)
     elif kind == "mask":
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         t.set_editor_property("srgb", False)
-    if "shop_depth" in asset or slot == "shop_depth":
+    if nearest:
         t.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
     t.set_editor_property("virtual_texture_streaming", False)
     EAL.save_loaded_asset(t)

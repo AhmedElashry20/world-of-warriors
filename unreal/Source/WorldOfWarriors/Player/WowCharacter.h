@@ -88,6 +88,15 @@ public:
 	static void FeelBlast(const UWorld* World, const FVector& Where);
 	static void FeelShots(const UWorld* World, const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends);
 
+	// ---- His hand on a door (every machine: World/WowDoors.h) ----
+	void PushDoor(const FVector& Spot)
+	{
+		++DoorPushes;
+		DoorSpot = Spot;
+	}
+	uint32 GetDoorPushes() const { return DoorPushes; }
+	const FVector& GetDoorSpot() const { return DoorSpot; }
+
 	// ---- Knocked down (a squad's soldier: Wow::Downed) ----
 	bool IsKnocked() const { return bKnocked; }
 	// How far a mate has got with raising it, 0 .. 1.
@@ -243,6 +252,8 @@ protected:
 	void OnRep_Dead();
 
 private:
+	uint32 DoorPushes = 0;
+	FVector DoorSpot = FVector::ZeroVector;
 	Wow::Balance CachedRules;
 	Wow::PoseHistory PoseLog;
 	double LastLogged = -1.0;

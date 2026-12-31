@@ -104,7 +104,8 @@ public:
 	FString City;
 
 	// The places found in the city (on the ground, facing as one faces there): where people walk to and
-	// look round, where they shop, where they sit, whose place is whose, and the doors they run in at.
+	// look round, where they shop, where they sit, whose place is whose, and where they
+	// stand in the houses they run into.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
 	TArray<FVector> Streets;
 
@@ -127,6 +128,8 @@ public:
 	int32 Outside() const;
 	// Where these stand, on the ground (for tests).
 	TArray<FVector> Seen() const;
+	// Server: what those still out within `Within` cm of `At` are about (for tests).
+	FString About(const FVector& At, double Within) const;
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -150,6 +153,7 @@ private:
 	TUniquePtr<Wow::Town::Townsfolk> Town;
 	double SendLeft = 0.0;
 	static constexpr double SendEvery = 0.1;
+	static constexpr int32 StepsMost = 6;   // in one frame
 	// Client: the last few updates (by the server's time), the time drawn (Behind them).
 	TArray<FWowTownUpdate> Samples;
 	double Render = 0.0;

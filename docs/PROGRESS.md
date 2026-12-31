@@ -14592,3 +14592,47 @@ Pictures: `docs/screens/2026-12-30_graphics/`.
 - A robe's shoulder still comes through a headcloth in places.
 
 Pictures: `docs/screens/2026-12-30_people/`.
+
+## 2026-12-31 — Unreal: doors that open, and rooms worth going into
+
+**Completed**
+- **The houses' doors open.** Use opens or shuts the nearest one, his left hand goes out to it, bullets and bodies are stopped by
+  the leaf where it now is, and it is never shut on somebody standing in the doorway. All seventeen maps: 7,646 doors in sixteen
+  districts, 45 in the walled town. Before, every one of them was a solid leaf, and the rooms and the loot behind could not be reached.
+- **The machine's soldiers and the street's people use them.** A soldier opens one on his way in, with a hand free, as a player
+  does. When there is shooting the people run indoors, wait with their eyes on the door, and come out when it is quiet.
+- **Every doorway can be walked through by them.** In the map of the ground a doorway lying askew came out too narrow: Baghdad
+  had 184 of 878 like that. Each has a link of its own now.
+- **People on hills find a house.** Algiers and Amman had none to run into (their rooms were looked for as if on flat ground);
+  now 455 and 201.
+- **The rooms are lit**: a lantern or a fan with its lamp in each, day and night; only the rooms that can be seen cost light.
+- **Carpets are drawn anew** (medallions, borders and kilims, twice as fine), curtained windows stand in Cairo's rooms, and glass
+  or goods that hung across a doorway are cut open there.
+- **Baghdad's 889 houses** have the same cushions, carpets, coffee and tiles as the other cities, painted walls, and 1,094 ceiling
+  fans, in place of the plain blocks. Their wardrobes, televisions and fridges are still the plain ones.
+
+**Checked**
+- Editor build succeeded. Rules tests: 445 tests, 932,033 checks, none failed.
+- `Tools/door_test.sh` passed in Beirut, Cairo, the walled town, Algiers, Amman, Baghdad, Damascus, Riyadh and Khartoum. Doorways that
+  can be walked through: all of them in five of these, 877 of 878 in Baghdad, 44 of 45 in the town, 455 of 473 in Amman, 945 of
+  992 in Algiers (21 more there are outside the ground that is fought over). The other eight maps went through the same importer
+  and were not tested one by one.
+- `WorldOfWarriors.People.Street`, which failed in three runs of four, passed in Beirut, Baghdad, Algiers and Cairo. Beirut: 26 people within
+  40 m of a shot, one left after 24 seconds.
+- `Tools/net_test.sh 2` in Beirut: 80 shots, none lost, none refused; the doors each client held were the server's in 569 of
+  574 samples (the other five fell in a second when several were moving), and a player who left and came back found them right.
+- `Tools/bots_test.sh` in Beirut and Baghdad, `Tools/mode_test.sh` in Cairo (a whole match, 26 to 21), `Tools/play_test.sh` in Beirut: passed.
+- No door is on a mosque or a church, nor within reach of one: every hung door of the sixteen districts was measured against the
+  footprints.
+- **What it costs**, Cairo at 1920x1080, Ultra, 100 %, editor's build on an M3 Max, the published version and this one in turn, twice each:
+  47 to 51 frames a second before, 45 to 48 now. (The entry before this one says 51 to 57 for the same views: the same
+  version gave less today.) Beirut 41, Baghdad 39 to 43, Algiers 46 to 49.
+
+**Not done, or not tried**
+- By night the larger rooms are still dim away from the lamp.
+- The walled town's rooms have neither furniture nor lamps.
+- The shops behind the glass are still the first version's pictures, and beside a furnished room it shows. This is the next piece of work.
+- The first seconds at a new place are slow (15 to 22 frames a second), as before.
+- The Mac's program was not made again. Nothing here was tried on a phone, a PC or a console.
+
+Pictures: `docs/screens/2026-12-31_doors/`.
