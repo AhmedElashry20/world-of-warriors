@@ -7,7 +7,8 @@ and Tools/import_sounds.py (which begins the sound set anew: run this one again 
     py "<repo>/unreal/Tools/import_ambience.py" tea      those whose name begins so
 
 - Import/Sounds/City and Radio go to /Game/Audio/Ambience (the settings page's "ambience"), Tails (a place's
-  answer to a shot, a bullet going by) to /Game/Audio/Weapons (they go out through the fight's mix), Lobby to
+  answer to a shot, a bullet going by) to /Game/Audio/Weapons (they go out through the fight's mix), World (what falls
+  over in a shop) to /Game/Audio/World, Lobby to
   /Game/Audio/Music: that one is not in the set, the menus play it.
 - What the table of sounds (Content/Data/Ambience/sounds.json) plays as a loop or a bed is marked looping; so
   are the wheels of the streets' cars (UWowAmbienceSubsystem::Mover).
@@ -33,6 +34,7 @@ FOLDERS = {
     "City": ("/Game/Audio/Ambience/City", True),
     "Radio": ("/Game/Audio/Ambience/Radio", True),
     "Tails": ("/Game/Audio/Weapons/Tails", True),
+    "World": ("/Game/Audio/World", True),
     "Lobby": ("/Game/Audio/Music", False),
 }
 LOOPS = ("loop", "bed")
@@ -74,7 +76,7 @@ def bring(folder: str, target: str, starts: list[str]) -> dict[str, unreal.Objec
 
 
 def main(starts: list[str]) -> None:
-    if not (SOURCE / "City").is_dir():
+    if not any((SOURCE / folder).is_dir() for folder in (FOLDERS if starts else ("City",))):
         raise SystemExit(f"No recordings in {SOURCE}: run python3 Tools/make_sounds.py first")
     sound_set = unreal.EditorAssetLibrary.load_asset(SET)
     if not sound_set:

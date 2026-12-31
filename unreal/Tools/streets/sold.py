@@ -255,6 +255,8 @@ def sack_of(k):
         f = 0.018 * v ** 2 * math.sin(11 * a + p + 2 * v) + 0.022 * math.sin(2 * a + q) * math.sin(math.pi * v) + 0.013 * math.sin(3 * a + 7 * v + p) + 0.008 * math.sin(23 * v + 2 * math.sin(a * 2 + q)) * (1 - v)
         return (math.cos(a) * r0 * (w + f), y, math.sin(a) * r0 * (w + f))
     s.wrapped(body, 40, 16, uv=lambda u, v: (u * 1.45, v * h), col=lambda u, v: shade(col, 0.72 + 0.36 * min(1.0, v * 3.0) - 0.08 * max(0.0, math.sin(11 * -TAU * u + p + 2 * v + 1.6)) * v))
+    # (Its bottom, seen once it has been knocked over.)
+    s.disc(r0 * 0.76, 0.004, False, 28, shade(col, 0.6))
 
     def roll(a, v):
         g = TAU * v

@@ -15,6 +15,7 @@
 #include "PhysicsEngine/PhysicsSettings.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCompass.h"
+#include "World/WowStreetHarm.h"
 
 namespace
 {
@@ -110,8 +111,13 @@ void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, 
 	}
 	FVector Eye0;
 	const bool bEye = Ear(Eye0);
+	UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>();
 	for (int32 I = 0; I < Ends.Num(); ++I)
 	{
+		if (Streets)
+		{
+			Streets->Grazed(From, Ends[I]);      // (what a shop has standing in its way)
+		}
 		// One impact sound per volley (a shotgun's pellets strike together).
 		if (I >= 31 || (InBodies & (1 << I)) == 0)
 		{

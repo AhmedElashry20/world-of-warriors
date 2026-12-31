@@ -384,10 +384,10 @@ float3 WowBuckled(float3 Pl, float3 N, float Any)
 	return N * (A * 15.0 + B * 6.0) * smoothstep(8.0, 45.0, Pl.z) + float3(0, 0, -13.0 * Up * (0.6 + A));
 }
 
-// Whether a piece of what lies on a stall is still there after a blast: about one in eight. `P`: its place (cm).
+// What of a stall or a crate is still there after a blast: all but its fruit (that flies: WowStreetHarm.cpp).
 float WowLeftOnStall(float4 V, float Skin)
 {
-	return WowLookOf(V.a) == int(Skin) ? step(0.875, WowSpeck3(floor(float3(V.rgb * 255.0) + 0.5))) : 1.0;
+	return WowLookOf(V.a) == int(Skin) ? 0.0 : 1.0;
 }
 
 // Flames: cards that stand on the fire and turn to the eye about their own upright. Share: when in its round a card

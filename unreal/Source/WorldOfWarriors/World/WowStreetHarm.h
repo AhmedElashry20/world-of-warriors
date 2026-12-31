@@ -1,8 +1,10 @@
 // What fire does to the street's own things (Tools/import_streets.py set them out): a parked car goes up with
 // the tenth shot (Wow::CarHarm) and stands burnt out where it stood; a grenade among the stalls sends their
-// fruit over the ground. The cars are the server's to say: it counts what strikes each one, does the blast's
-// harm, and tells every machine (AWowGameState::BurntCars). The fruit is each machine's own and only seen:
-// nothing of it can be stood on or bumped into, and what lies in a walker's way rolls from his feet.
+// fruit over the ground, and what the shops set out before their doors (Tools/import_sold.py) is thrown about: crates
+// empty themselves, sacks fall and run out, pots, basins and cartons tumble. The cars are the server's to say: it counts
+// what strikes each one, does the blast's harm, and tells every machine (AWowGameState::BurntCars). The fruit and the
+// goods are each machine's own and only seen: nothing of them can be stood on or bumped into, and what lies in a walker's
+// way rolls from his feet.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -38,6 +40,36 @@ struct FWowLooseKind
 	FColor Colour = FColor::White;
 };
 
+// What is thrown about whole, by its weight: it turns over, rolls and comes to rest.
+USTRUCT()
+struct FWowTossed
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	FName Name;
+	// A shape of Tools/streets/loose.py; none: the thing itself, as it stood there.
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	FName Shape;
+	// Round about its own upright: it rolls. Else it has corners.
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	bool bRound = false;
+	// How much of its breadth is body (the rest a spout or a handle that does not carry it).
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	float Body = 1.f;
+	// Against an empty crate's: how little a blow moves it.
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	float Weight = 1.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	float Springs = 0.25f;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	FString Sound;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	int32 Takes = 1;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	float Loud = 0.f;
+};
+
 // Which stalls spill what: by how the shape's name begins, the first that fits.
 USTRUCT()
 struct FWowGoods
@@ -53,6 +85,24 @@ struct FWowGoods
 	// Ground spices and flour go up in a cloud of their own colours besides.
 	UPROPERTY(Config, EditAnywhere, Category = "Street")
 	bool bPowder = false;
+	// It goes itself (a shop's goods; a stall is only emptied): as so many of each of these (FWowTossed).
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	TArray<FName> Toss;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	int32 Tosses = 1;
+	// In these colours: any of them, or (bNumbered) the one its shape's name ends with the number of.
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	TArray<FColor> Colours;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	bool bNumbered = false;
+	// What is in it runs out in a heap once it lies on its side (cm across; 0: nothing does).
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	float Heap = 0.f;
+	// So many bullets knock it over; each before that knocks a few pieces out of it.
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	int32 Shots = 1;
+
+	bool Goes() const { return Toss.Num() > 0; }
 };
 
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "World of Warriors Streets under fire"))
@@ -73,7 +123,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Street")
 	int32 MostLoose = 420;
 	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	int32 MostTossed = 140;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
 	TArray<FWowLooseKind> Loose;
+	UPROPERTY(Config, EditAnywhere, Category = "Street")
+	TArray<FWowTossed> Tossed;
 	UPROPERTY(Config, EditAnywhere, Category = "Street")
 	TArray<FWowGoods> Goods;
 };
@@ -101,6 +155,8 @@ public:
 	void Hurt(const FVector& Where, int32 Stage);
 	// A blast among the stalls (seen only).
 	void Spill(const FVector& Where);
+	// A bullet went from `From` to `End` (seen only): what it met of the shops' goods on its way.
+	void Grazed(const FVector& From, const FVector& End);
 
 	// ---- For the tests and the pictures
 	int32 CarsStanding();
@@ -108,7 +164,12 @@ public:
 	bool NearestCar(const FVector& To, FVector& Out);
 	// The nearest stall with something on it.
 	bool NearestStall(const FVector& To, FVector& Out);
+	// The nearest of the shops' goods whose shape's name begins so.
+	bool NearestGoods(const FVector& To, const FString& Begins, FVector& Out);
 	int32 LooseLying() const { return Pieces.Num(); }
+	// What was thrown about whole: how many, how many of them lie still, how many heaps have run out.
+	void TossedNow(int32& Out, int32& Still, int32& Heaped) const;
+	TArray<FVector> TossedAt() const;
 	float NearestPiece(const FVector& To) const;   // cm
 	TArray<FVector> PiecesAt() const;
 	int32 CarsBurnt() const;
@@ -121,6 +182,8 @@ private:
 		int32 Index = INDEX_NONE;
 		FVector At = FVector::ZeroVector;
 		int32 Goods = INDEX_NONE;     // (a stall: which row of the settings)
+		float Reach = 0.f;            // cm: the farthest of it from its foot
+		int32 Struck = 0;             // (goods: bullets)
 		bool bGone = false;
 		Wow::CarHarm Harm;
 	};
@@ -147,6 +210,30 @@ private:
 		bool bRests = false;
 		FVector Under = FVector::UpVector;
 	};
+	// One thing thrown about whole. Its place is its middle; turning is in radians a second, the world's way.
+	struct FBody
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Of;
+		int32 Slot = 0;
+		int32 Row = 0;                // of the settings' Tossed
+		FVector At = FVector::ZeroVector;
+		FVector Velocity = FVector::ZeroVector;
+		FVector Spin = FVector::ZeroVector;
+		FQuat Turn = FQuat::Identity;
+		FVector Half = FVector::OneVector;
+		FVector Middle = FVector::ZeroVector;     // (of its shape, from the shape's own foot)
+		float Heap = 0.f;
+		FColor Paint = FColor::White;
+		double Quiet = 0.0;
+		double Heard = -10.0;
+		bool bRests = false;
+	};
+	struct FHeap
+	{
+		int32 Slot = 0;
+		FTransform At;
+		double Since = 0.0;
+	};
 	struct FDue
 	{
 		int32 Car = INDEX_NONE;
@@ -162,7 +249,16 @@ private:
 	UInstancedStaticMeshComponent* Alone(FThing& T, const TMap<FName, UMaterialInterface*>& Instead, UMaterialInterface* All, const FVector& Moved, bool bSolid);
 	void StepFires(float DeltaTime);
 	void StepPieces(float DeltaTime);
+	void StepBodies(float DeltaTime);
 	void Throw(const FWowLooseKind& Kind, const FVector& From, const FVector& Velocity);
+	// The goods there are knocked down, moving so; what stood on them comes down with them. `Share`: of its fruit.
+	void Knock(int32 Thing, const FVector& Velocity, float Share);
+	void Toss(int32 Row, UStaticMesh* Mesh, const FTransform& Foot, const FVector& Velocity, const FVector& Spin, const FColor& Paint, float Heap);
+	void RunOut(const FBody& B);
+	TArray<const FWowLooseKind*> KindsOf(const FWowGoods& Goods) const;
+	// The row's colour for the thing (its number, or any), as it is or a little off.
+	FColor PaintOf(const FWowGoods& Goods, const FString& Shape);
+	void Clear(FThing& T);
 	bool Seen() const;
 	bool Eye(FVector& Out) const;
 	AActor* Holder();
@@ -173,6 +269,10 @@ private:
 	TArray<FFire> Fires;
 	TArray<FPiece> Pieces;
 	int32 PieceNext = 0;
+	TArray<FBody> Bodies;
+	TArray<FHeap> Heaps;
+	int32 HeapNext = 0;
+	TMap<TWeakObjectPtr<UInstancedStaticMeshComponent>, TArray<int32>> Free;   // (the places nothing stands at any more)
 	TArray<FDue> Due;
 	FRandomStream Dice{20261230};
 
@@ -180,6 +280,10 @@ private:
 	AActor* Host = nullptr;
 	UPROPERTY(Transient)
 	TArray<UInstancedStaticMeshComponent*> LooseBodies;   // one for each of the loose shapes
+	UPROPERTY(Transient)
+	TMap<UStaticMesh*, UInstancedStaticMeshComponent*> TossBodies;
+	UPROPERTY(Transient)
+	UInstancedStaticMeshComponent* HeapBody = nullptr;
 	UPROPERTY(Transient)
 	TArray<UPointLightComponent*> Lamps;
 	UPROPERTY(Transient)

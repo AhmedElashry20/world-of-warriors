@@ -1591,3 +1591,20 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **The depths are kept unpacked** (four bytes a point, 32 MB on the card, 8 before): packing would round off the steps they are read by.
 - Each point starts its steps a little further on than its neighbour and than itself the frame before, so that what falls between
   two steps comes out soft. The number of steps goes by how far the ray runs: 10 to 44.
+
+## 2026-12-31: a shop's goods are thrown about by weight, on each machine for itself
+
+- **Seen only, and nobody's business but the machine's own**, as the stalls' fruit was before: they stop no step, no bullet and no
+  sight, so nothing of it is sent, no bot or player gains or loses by it, and two players may see a pot lie a step apart. The server
+  tells of the blast (`MulticastBlast`) and of each shot's way (as for the holes in the walls); what those meet is worked out where
+  it is seen (`UWowStreetHarm::Spill`, `Grazed`).
+- **Not the engine's physics.** A crate or a pot is one stiff body with four corners, or two rims of twelve points, against the
+  ground under it and the wall before it: weight, rubbing, a little spring, then it lies still and costs nothing. The engine's own
+  would want a body of its own for each of 23,000 things, and what fell would stop walkers. They do not push each other: cartons may
+  lie a little one in another.
+- **What moves is drawn as instances of the same shapes**, taken out of the level's row and put back into one that may move: at most
+  140 at once (`MostTossed`), the oldest go first, with at most 520 loose fruit and 48 heaps.
+- **All of it is a table** (`Config/DefaultGame.ini`, `WowStreetHarmSettings`): what a thing falls apart into, how heavy, how round,
+  how it sounds, how many bullets knock it over, what runs out of it.
+- **A mark lies only on what faces it** (`FxLies` in `Shaders/WowFx.ush`): soot, blood and holes were drawn out in streaks down a
+  kerb's side or a post that stood in them.

@@ -21,6 +21,7 @@ import dsp
 import measure
 from book import BOOK
 import air        # noqa: F401  (each puts its sounds in the book)
+import goods      # noqa: F401
 import guns       # noqa: F401
 import living     # noqa: F401
 import music      # noqa: F401

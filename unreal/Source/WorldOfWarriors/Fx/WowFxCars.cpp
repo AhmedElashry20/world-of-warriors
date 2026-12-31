@@ -140,23 +140,23 @@ void UWowFxSubsystem::CarSmoke(const FVector& At, float Black, float Much)
 	}
 }
 
-void UWowFxSubsystem::Powder(const FVector& At, const FLinearColor& Colour)
+void UWowFxSubsystem::Powder(const FVector& At, const FLinearColor& Colour, float Much)
 {
 	if (!Cards)
 	{
 		return;
 	}
-	for (int32 I = 0; I < 3; ++I)
+	for (int32 I = 0; I < (Much < 0.5f ? 1 : 3); ++I)
 	{
 		FWowCard C;
 		C.At = At + FVector(Between(-20.0, 20.0), Between(-20.0, 20.0), Between(0.0, 25.0));
-		C.Velocity = Around(FVector::UpVector, 60.0) * Between(120.0, 330.0);
+		C.Velocity = Around(FVector::UpVector, 60.0) * Between(120.0, 330.0) * Much;
 		C.Drag = 2.4f;
 		C.Wind = 0.7f;
 		C.Gravity = 14.f;
 		C.Life = static_cast<float>(Between(2.2, 4.0));
-		C.Wide = 35.f;
-		C.WideTo = static_cast<float>(Between(130.0, 210.0));
+		C.Wide = 35.f * Much;
+		C.WideTo = static_cast<float>(Between(130.0, 210.0)) * Much;
 		C.Grow = 0.4f;
 		C.From = Colour;
 		C.From.A = 0.6f;

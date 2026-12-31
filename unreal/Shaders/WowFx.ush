@@ -112,6 +112,14 @@ float3 FxStruck(Texture2D Sheet, SamplerState Smp, Texture3D Noise, float2 UvA, 
 
 // ---- Marks on walls, ground and clothes (decals). A mark's numbers come in the decal's colour.
 
+// How squarely what is drawn there faces the mark, 0 to 1 (`Faces`: the way the mark was laid): the side of a kerb or a post
+// that stands in it would only draw it out in streaks.
+float FxLies(float3 At, float3 Faces)
+{
+	float3 N = cross(ddx(At), ddy(At));
+	return smoothstep(0.22, 0.55, abs(dot(N, Faces)) / max(length(N), 1e-9));
+}
+
 float2 FxCell(float2 Uv, float Cell, float Across)
 {
 	float C = floor(Cell + 0.5);

@@ -66,7 +66,8 @@ def kit(opts):
     if "harm" in opts:
         # (Only what a stall and a car turn into when they are hit: the rest stays as it is.)
         street_materials.harm(*[EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n)) for n in ("T_StreetGrain", "T_StreetRelief")])
-        opts = dict(opts, shapes="loose_round,loose_long,loose_leaf,flames")
+        with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
+            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("loose_") or m["name"] == "flames"))
     elif "sold" in opts:
         with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
             opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("sold_")))

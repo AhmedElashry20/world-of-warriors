@@ -1,6 +1,8 @@
 // The street's things under fire, by the player's own weapon and feet: he fires at a parked car a shot at a time
 // until it goes up (the tenth that strikes it, no sooner), a grenade is let go among the stalls, and he walks
-// through what it spilt: never held up, and never on it. Tools/street_test.sh runs it, on a map with no bots.
+// through what it spilt: never held up, and never on it. Then the shops' goods: a grenade before a row of crates, which
+// tumble and come to rest on the ground with what was in them; and a pot shot off its place, a sack knocked over.
+// Tools/street_test.sh runs it, on a map with no bots.
 
 #include "Misc/AutomationTest.h"
 
@@ -176,6 +178,64 @@ public:
 			Test->AddInfo(FString::Printf(TEXT("WALKED %.2f m through %d pieces lying in his way (%.1f m/s); the nearest to his feet's middle %.0f cm, %d frames under them"), Went / 100.0, InWay, Speeds / 100.0, Nearest, Under));
 			Test->TestTrue(TEXT("Nothing of it holds him up"), Went > 1.6 * Speeds * 0.75 && Went > 300.0);
 			Test->TestTrue(TEXT("He never treads on one"), Under == 0);
+			++Step;
+			return false;
+		}
+		case 6:
+		{
+			if (!Streets->NearestGoods(Me->GetActorLocation(), TEXT("sold_crate"), Stall))
+			{
+				Test->AddInfo(TEXT("GOODS none on this map"));
+				return true;
+			}
+			Me->TeleportTo(Stall + FVector(0.0, 0.0, 3000.0), FRotator::ZeroRotator, false, true);
+			Lay = Streets->LooseLying();
+			AWowThrowable* Frag = World->SpawnActor<AWowThrowable>(Stall + FVector(0.0, 0.0, 120.0) + FVector(1.0, 0.3, 0.0).GetSafeNormal() * 150.0, FRotator::ZeroRotator);
+			Frag->Launch(Wow::Throwables::Frag, FVector::ZeroVector, 0.6, PC);
+			Wait = Time + 9.0;
+			++Step;
+			return false;
+		}
+		case 7:
+		{
+			if (Time < Wait)
+			{
+				return false;
+			}
+			int32 Out = 0, Still = 0, Heaped = 0, Ground = 0;
+			Streets->TossedNow(Out, Still, Heaped);
+			for (const FVector& P : Streets->TossedAt())
+			{
+				FHitResult Down;
+				Ground += World->LineTraceSingleByObjectType(Down, P + FVector(0.0, 0.0, 5.0), P - FVector(0.0, 0.0, 45.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)) ? 1 : 0;
+			}
+			Test->AddInfo(FString::Printf(TEXT("GOODS %d thrown, %d of them still after 8 s, %d on something; %d pieces more lie about"), Out, Still, Ground, Streets->LooseLying() - Lay));
+			Test->TestTrue(TEXT("The grenade throws the shop's crates about"), Out > 0 && Streets->LooseLying() > Lay);
+			Test->TestTrue(TEXT("They come to rest"), Still >= FMath::CeilToInt32(Out * 0.9f));
+			Test->TestTrue(TEXT("On the ground, not in it nor in the air"), Ground >= FMath::CeilToInt32(Out * 0.9f));
+			// One bullet through a pot; so many through a sack as knock it over.
+			FVector Pot, Sack;
+			if (Streets->NearestGoods(Me->GetActorLocation(), TEXT("sold_pot"), Pot))
+			{
+				Streets->Grazed(Pot + FVector(250.0, 0.0, 12.0), Pot + FVector(-250.0, 0.0, 12.0));
+				int32 Now1 = 0;
+				Streets->TossedNow(Now1, Still, Heaped);
+				Test->TestTrue(TEXT("A bullet knocks a pot off its place"), Now1 > Out);
+				Out = Now1;
+			}
+			if (Streets->NearestGoods(Me->GetActorLocation(), TEXT("sold_sack"), Sack))
+			{
+				for (int32 I = 0; I < 6; ++I)
+				{
+					Streets->Grazed(Sack + FVector(250.0, 0.0, 30.0), Sack + FVector(-250.0, 0.0, 30.0));
+				}
+				int32 Now1 = 0;
+				Streets->TossedNow(Now1, Still, Heaped);
+				Test->TestEqual(TEXT("Six bullets leave a sack standing"), Now1, Out);
+				Streets->Grazed(Sack + FVector(250.0, 0.0, 30.0), Sack + FVector(-250.0, 0.0, 30.0));
+				Streets->TossedNow(Now1, Still, Heaped);
+				Test->TestTrue(TEXT("The seventh knocks it over"), Now1 > Out);
+			}
 			return true;
 		}
 		default:
@@ -287,6 +347,7 @@ private:
 	int32 Step = 0;
 	double Began = -1.0;
 	double Wait = 0.0;
+	int32 Lay = 0;
 	FVector Car = FVector::ZeroVector;
 	FVector Stall = FVector::ZeroVector;
 	FVector From = FVector::ZeroVector;

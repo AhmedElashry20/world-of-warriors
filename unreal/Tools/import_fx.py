@@ -4,7 +4,7 @@
     python3 unreal/Tools/make_surfaces.py riyadh    what the district's walls are made of
 then:
     UnrealEditor-Cmd WorldOfWarriors.uproject -run=pythonscript -script="Tools/import_fx.py" -AllowCommandletRendering
-Options: any of pictures shapes sounds looks surfaces set (none: all). The materials' code is
+Options: any of pictures shapes sounds looks marks (part of looks) surfaces set (none: all). The materials' code is
 Shaders/WowFx.ush; what each is told, Fx/WowFxCards.cpp and Fx/WowFxSubsystem's parts."""
 
 import json
@@ -295,20 +295,33 @@ def glow_card(name, code, sheet=None):
     return g.done()
 
 
-def mark(name, sheets, code, shine=None):
-    """A decal; `shine`: how much it mirrors, where that is not the usual."""
+def mark(name, sheets, code, shine=None, lies=True):
+    """A decal; `shine`: how much it mirrors, where that is not the usual. `lies`: only on what faces it (a kerb's side, a
+    post standing in it, would draw it out in streaks)."""
     g = Look(name, material_domain=D.MD_DEFERRED_DECAL, blend_mode=B.BLEND_TRANSLUCENT)
     g.uv(0)
     g.add("Mark", g.node("DecalColor"), "RGBA")
     g.add("Life", g.node("DecalLifetimeOpacity"))
     for n, asset, kind in sheets:
         g.picture(n, asset, kind)
+    if lies:
+        g.add("At", g.node("WorldPosition"))
+        g.add("Faces", g.node("ObjectOrientation"))
+        code = code.replace("return ", "float3 C = ") + " Cover *= FxLies(At, Faces); return C;"
     c = g.custom(code, 3, (("Normal", 3), ("Rough", 1), ("Metal", 1), ("Cover", 1)))
     for pin, where in (("return", P.MP_BASE_COLOR), ("Normal", P.MP_NORMAL), ("Rough", P.MP_ROUGHNESS), ("Metal", P.MP_METALLIC), ("Cover", P.MP_OPACITY)):
         g.to(c, pin, where)
     if shine is not None:
         g.to(g.node("Constant", r=shine), "", P.MP_SPECULAR)
     return g.done()
+
+
+def marks():
+    """What bullets, blood and blasts leave on walls, ground and clothes."""
+    mark("Hole", (("Tone", "T_FxHoles", "COLOR"), ("Shape", "T_FxHolesShape", "LINEAR")), "return FxHole(Tone, Shape, Uv0, Mark, Life, Normal, Rough, Metal, Cover);")
+    mark("Blood", (("Sheet", "T_FxBlood", "GREY"),), "Metal = 0; return FxBlood(Sheet, Uv0, Mark, Life, 0.0, Normal, Rough, Cover);", 0.3)
+    mark("BloodCloth", (("Sheet", "T_FxBlood", "GREY"),), "Metal = 0; return FxBlood(Sheet, Uv0, Mark, Life, 1.0, Normal, Rough, Cover);", 0.25, False)
+    mark("Scorch", (("Sheet", "T_FxScorch", "LINEAR"),), "Metal = 0; return FxScorch(Sheet, Uv0, Mark, Life, Normal, Rough, Cover);")
 
 
 def looks():
@@ -358,10 +371,7 @@ return FxCardColour(Rgb) * (0.35 + 0.75 * S.b);""", 3, (("Normal", 3), ("Rough",
     g.to(c, "Cover", P.MP_OPACITY)
     g.done()
 
-    mark("Hole", (("Tone", "T_FxHoles", "COLOR"), ("Shape", "T_FxHolesShape", "LINEAR")), "return FxHole(Tone, Shape, Uv0, Mark, Life, Normal, Rough, Metal, Cover);")
-    mark("Blood", (("Sheet", "T_FxBlood", "GREY"),), "Metal = 0; return FxBlood(Sheet, Uv0, Mark, Life, 0.0, Normal, Rough, Cover);", 0.3)
-    mark("BloodCloth", (("Sheet", "T_FxBlood", "GREY"),), "Metal = 0; return FxBlood(Sheet, Uv0, Mark, Life, 1.0, Normal, Rough, Cover);", 0.25)
-    mark("Scorch", (("Sheet", "T_FxScorch", "LINEAR"),), "Metal = 0; return FxScorch(Sheet, Uv0, Mark, Life, Normal, Rough, Cover);")
+    marks()
 
     # Spent cases: brass, dark within, a shell's red plastic.
     g = Look("Case", material_domain=D.MD_SURFACE, blend_mode=B.BLEND_OPAQUE, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
@@ -497,8 +507,8 @@ def effect_set():
             say("%s: %s to %s, muzzle %s" % (n, b.min, b.max, s.get_editor_property("muzzles")[n]))
 
 
-PARTS = {"pictures": pictures, "shapes": shapes, "sounds": sounds, "looks": looks, "surfaces": surfaces, "set": effect_set}
+PARTS = {"pictures": pictures, "shapes": shapes, "sounds": sounds, "looks": looks, "marks": marks, "surfaces": surfaces, "set": effect_set}
 
 if __name__ == "__main__":
-    for part in [a for a in sys.argv[1:] if a in PARTS] or list(PARTS):
+    for part in [a for a in sys.argv[1:] if a in PARTS] or [p for p in PARTS if p != "marks"]:
         PARTS[part]()

@@ -14714,8 +14714,37 @@ Pictures: `docs/screens/2026-12-31_shops/`.
 - About 1,500 of the old places stayed empty, since a barrel, a chest or a stall stands there now.
 - Down the side walls of a shop the pots on the shelves still draw out: each hides most of the next from the picture.
 - Cairo's two districts have only cartons before their shops, as the first version had; those were not looked at.
-- The goods cannot be knocked over or shot to pieces; the stalls' can.
+- The goods cannot be knocked over or shot to pieces; the stalls' can. (Since then they can: the entry after this one.)
 - The depths' sheet takes 32 MB of the card now; a phone will want it smaller. Nothing here was tried on a phone, a PC or a console.
-- The Mac's program was not made again.
+- The Mac's program was made again after this entry was written; it packed, and was not played.
 
 Pictures: `docs/screens/2026-12-31_goods/`.
+
+## 2026-12-31 (fifth) — Unreal: what the shops sell can be knocked over
+
+**Completed**
+- **A grenade, or a car going up, throws a shop's goods about** in eleven districts, each thing by its own weight: crates fly, turn
+  over and spill their fruit (twelve kinds), sacks fall and run out in a heap of what was in them, brass pots roll, basins and
+  buckets come apart and wobble to rest, cartons tumble, rolls and folds of cloth and loaves lie about, robes come off their rails.
+- **Bullets do it too**: a pot jumps off its place at the first, a few fruit leap out of a crate at each and the sixth turns it over,
+  a sack gives a puff of spice and falls at the seventh. What already lies there hops when it is shot.
+- Whoever walks through it pushes it aside; nobody treads on it, and nothing of it holds anybody up.
+- **24 new sounds** of brass, plastic, boards, cartons and cloth falling, computed, our own.
+- **Soot, blood and bullet holes no longer run down in streaks** on a kerb's side or a post standing in them.
+- An emptied stall or cart is empty: specks of its fruit used to hang over it.
+
+**Checked**
+- `Tools/street_test.sh`, which now also throws a grenade at a row of crates, shoots a pot and knocks a sack over: Riyadh passed
+  (19 crates thrown, 19 still and on the ground after 8 s). Beirut passed four times of five; the first time the car went up at the
+  eleventh shot instead of the tenth, one of the test's shots having gone wide, as far as can be told. That part was not changed.
+- `Tools/play_test.sh ar Beirut` passed. Looked at in Beirut: crates, sacks, pots, basins, rolls of cloth, bread, robes.
+- **What it costs**, 1280x720, Ultra, the editor's build on an M3 Max, one view of 20 crates: 66 frames a second before, 61 while the
+  blast is in the air, 66 when all lies still. Not measured at 1920x1080: another program had the graphics card.
+
+**Not done, or not tried**
+- Two players see the same blast, but not each pot in the same place: it is worked out on each machine and never sent.
+- Things do not push each other, so cartons may lie a little one in another. The shops' glass does not break.
+- What is knocked over is whole again only in the next match. Somebody who joins later sees the shops as they were.
+- Not tried with several players, nor on a phone, a PC or a console.
+
+Pictures: `docs/screens/2026-12-31_knocked/`.

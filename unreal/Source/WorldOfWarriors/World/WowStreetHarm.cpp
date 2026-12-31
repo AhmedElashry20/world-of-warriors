@@ -20,7 +20,10 @@
 
 namespace
 {
-	const FName LooseShapes[] = {FName("loose_round"), FName("loose_long"), FName("loose_leaf")};
+	const FName LooseShapes[] = {FName("loose_round"), FName("loose_long"), FName("loose_leaf"), FName("loose_loaf")};
+	bool IsFlat(int32 Shape) { return Shape >= 2; }     // (a leaf, a loaf: they drop, and lie flat)
+	constexpr int32 MostHeaps = 48;
+	constexpr double RunsFor = 1.4;        // s a fallen sack runs out for
 	constexpr int32 FiresLit = 3;          // so many burning cars at once throw their light round them
 	constexpr double FireSeen = 16000.0;   // cm
 	constexpr double SmokeSeen = 40000.0;
@@ -73,6 +76,41 @@ namespace
 		}
 #endif
 	}));
+	// The same before the nearest of the shops' goods (of the kind its shape's name begins with); or bullets at it.
+	void AtGoods(const TArray<FString>& Args, UWorld* World, bool bBlast)
+	{
+#if !UE_BUILD_SHIPPING
+		UWowStreetHarm* Harm = HarmOf(World);
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+		FVector At;
+		if (!Harm || !GS || !PC || !PC->PlayerCameraManager || World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
+		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		if (!Harm->NearestGoods(Eye + PC->PlayerCameraManager->GetCameraRotation().Vector() * 300.0, Args.Num() ? Args[0] : FString(TEXT("sold_crate")), At))
+		{
+			return;
+		}
+		if (bBlast)
+		{
+			const FVector Where = At + (Eye - At).GetSafeNormal2D() * 130.0 + FVector(0.0, 0.0, 12.0);
+			GS->MulticastBlast(Where);
+			Harm->Spill(Where);
+			return;
+		}
+		for (int32 I = Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 1; I > 0; --I)
+		{
+			const FVector Aim = At + FVector(0.0, 0.0, 10.0) - Eye;
+			Harm->Grazed(Eye, Eye + Aim * 1.3);
+		}
+#endif
+	}
+	FAutoConsoleCommandWithWorldAndArgs BlastGoods(TEXT("wow.BlastGoods"), TEXT("A grenade's blast before the nearest goods of a shop: [sold_crate]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World) { AtGoods(Args, World, true); }));
+	FAutoConsoleCommandWithWorldAndArgs ShootGoods(TEXT("wow.ShootGoods"), TEXT("Bullets at the nearest goods of a shop: [sold_crate] [how many]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World) { AtGoods(Args, World, false); }));
 }
 
 TStatId UWowStreetHarm::GetStatId() const
@@ -86,6 +124,9 @@ void UWowStreetHarm::Deinitialize()
 	Stalls.Reset();
 	Fires.Reset();
 	Pieces.Reset();
+	Bodies.Reset();
+	Heaps.Reset();
+	Free.Reset();
 	Due.Reset();
 	Super::Deinitialize();
 }
@@ -142,18 +183,21 @@ void UWowStreetHarm::Look()
 		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(*It);
 		for (UInstancedStaticMeshComponent* C : Parts)
 		{
-			// (The cars that pass by are only seen, and stop no bullet.)
-			if (!C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+			if (!C->GetStaticMesh())
 			{
 				continue;
 			}
 			const FString Name = C->GetStaticMesh()->GetName();
+			const bool bFelt = C->GetCollisionEnabled() != ECollisionEnabled::NoCollision;
 			const bool bCar = How->Cars.ContainsByPredicate([&Name](const FString& Begins) { return Name.StartsWith(Begins); });
 			const int32 Goods = bCar ? INDEX_NONE : How->Goods.IndexOfByPredicate([&Name](const FWowGoods& G) { return Name.StartsWith(G.Shape); });
-			if (!bCar && Goods == INDEX_NONE)
+			// (The cars that pass by are only seen, and stop no bullet; so are the shops' goods, which are thrown about.)
+			if (bCar ? !bFelt : Goods == INDEX_NONE || (!bFelt && !How->Goods[Goods].Goes()))
 			{
 				continue;
 			}
+			const FBox Box = C->GetStaticMesh()->GetBoundingBox();
+			const FVector Far = Box.Min.GetAbs().ComponentMax(Box.Max.GetAbs());
 			for (int32 I = 0; I < C->GetInstanceCount(); ++I)
 			{
 				FTransform At;
@@ -164,6 +208,7 @@ void UWowStreetHarm::Look()
 					T.Index = I;
 					T.At = At.GetLocation();
 					T.Goods = Goods;
+					T.Reach = static_cast<float>((Far * At.GetScale3D().GetAbs()).Size());
 					(bCar ? Cars : Stalls).Add(T);
 				}
 			}
@@ -411,8 +456,10 @@ void UWowStreetHarm::Spill(const FVector& Where)
 	}
 	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
 	const double Reach = Wow::CarHarm::FruitReach * 100.0;
-	for (FThing& T : Stalls)
+	TArray<int32> Going;
+	for (int32 Each = 0; Each < Stalls.Num(); ++Each)
 	{
+		FThing& T = Stalls[Each];
 		if (T.bGone || !T.Of.IsValid() || FVector::DistSquared2D(T.At, Where) > FMath::Square(Reach + 150.0) || FMath::Abs(T.At.Z - Where.Z) > 300.0)
 		{
 			continue;
@@ -425,14 +472,12 @@ void UWowStreetHarm::Spill(const FVector& Where)
 			continue;
 		}
 		const FWowGoods& Goods = How->Goods[T.Goods];
-		TArray<const FWowLooseKind*> Kinds;
-		for (const FName& K : Goods.Kinds)
+		if (Goods.Goes())
 		{
-			if (const FWowLooseKind* Found = How->Loose.FindByPredicate([K](const FWowLooseKind& L) { return L.Name == K; }))
-			{
-				Kinds.Add(Found);
-			}
+			Going.Add(Each);
+			continue;
 		}
+		const TArray<const FWowLooseKind*> Kinds = KindsOf(Goods);
 		if (Kinds.IsEmpty() || !Alone(T, {{FName("street"), Bare}}, nullptr, FVector::ZeroVector, true))
 		{
 			continue;
@@ -461,6 +506,326 @@ void UWowStreetHarm::Spill(const FVector& Where)
 			}
 		}
 	}
+	// The shops' goods round it, thrown from it: the nearer and the lighter the farther. (Many crates share what may lie about.)
+	int32 Fruit = 0;
+	for (const int32 I : Going)
+	{
+		Fruit += KindsOf(How->Goods[Stalls[I].Goods]).Num() ? How->Goods[Stalls[I].Goods].Pieces : 0;
+	}
+	const float Share = Fruit > 0 ? FMath::Min(1.f, 0.8f * How->MostLoose / Fruit) : 1.f;
+	for (const int32 I : Going)
+	{
+		const FVector Middle = Stalls[I].At + FVector(0.0, 0.0, 15.0);
+		const FVector Away = (Middle - Where).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		const double Near = 1.0 - FMath::Clamp(FVector::Dist(Middle, Where) / (Reach + 100.0), 0.0, 1.0);
+		const FVector Loose = Dice.VRand() * 60.0 * (0.3 + Near);
+		Knock(I, Away * (70.0 + 760.0 * Near * Near) * Dice.FRandRange(0.75f, 1.2f) + FVector(Loose.X, Loose.Y, 90.0 + 420.0 * Near * Dice.FRandRange(0.7f, 1.2f)), Share);
+	}
+}
+
+TArray<const FWowLooseKind*> UWowStreetHarm::KindsOf(const FWowGoods& Goods) const
+{
+	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
+	TArray<const FWowLooseKind*> Kinds;
+	for (const FName& K : Goods.Kinds)
+	{
+		if (const FWowLooseKind* Found = How->Loose.FindByPredicate([K](const FWowLooseKind& L) { return L.Name == K; }))
+		{
+			Kinds.Add(Found);
+		}
+	}
+	return Kinds;
+}
+
+FColor UWowStreetHarm::PaintOf(const FWowGoods& Goods, const FString& Shape)
+{
+	if (Goods.Colours.IsEmpty())
+	{
+		return FColor::White;
+	}
+	int32 Cut = INDEX_NONE;
+	if (Goods.bNumbered && Shape.FindLastChar(TEXT('_'), Cut))
+	{
+		return Goods.Colours[FCString::Atoi(*Shape.Mid(Cut + 1)) % Goods.Colours.Num()];
+	}
+	return (FLinearColor(Goods.Colours[Dice.RandRange(0, Goods.Colours.Num() - 1)]) * Dice.FRandRange(0.82f, 1.05f)).ToFColor(true);
+}
+
+void UWowStreetHarm::Clear(FThing& T)
+{
+	if (UInstancedStaticMeshComponent* Was = T.Of.Get())
+	{
+		Was->UpdateInstanceTransform(T.Index, FTransform(FQuat::Identity, Nowhere, FVector(0.0)), true, true, true);
+	}
+	T.bGone = true;
+}
+
+void UWowStreetHarm::Knock(int32 Thing, const FVector& Velocity, float Share)
+{
+	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
+	FTransform At;
+	if (Stalls[Thing].bGone || !Stalls[Thing].Of.IsValid() || !Stalls[Thing].Of->GetInstanceTransform(Stalls[Thing].Index, At, true))
+	{
+		return;
+	}
+	UStaticMesh* Mesh = Stalls[Thing].Of->GetStaticMesh();
+	const FWowGoods& Goods = How->Goods[Stalls[Thing].Goods];
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector Half = Box.GetExtent();
+	const FVector Foot = Stalls[Thing].At;
+	Clear(Stalls[Thing]);
+	int32 K = 0;
+	for (const FName& Name : Goods.Toss)
+	{
+		const int32 Row = How->Tossed.IndexOfByPredicate([Name](const FWowTossed& X) { return X.Name == Name; });
+		if (Row == INDEX_NONE)
+		{
+			continue;
+		}
+		const FWowTossed& What = How->Tossed[Row];
+		UStaticMesh* As = What.Shape.IsNone() ? Mesh : Ours<UStaticMesh>(TEXT("Meshes"), *What.Shape.ToString());
+		// (The first of the row is what there are many of; the others, one each.)
+		const int32 Many = K++ == 0 ? FMath::Max(Goods.Tosses, 1) : 1;
+		for (int32 I = 0; As && I < Many; ++I)
+		{
+			// From where it lay in the pile, spread over its breadth, each its own way.
+			const double Up = (I + 0.5) / Many;
+			FTransform From = At;
+			if (Many > 1)
+			{
+				const FVector Off(Half.X * Dice.FRandRange(-0.3f, 0.3f), Half.Y * Dice.FRandRange(-0.6f, 0.6f), Box.Min.Z + Half.Z * 1.7 * Up);
+				From.SetLocation(At.TransformPosition(FVector(Box.GetCenter().X, Box.GetCenter().Y, 0.0) + Off));
+			}
+			else if (As != Mesh && Box.Min.Z < -20.0)
+			{
+				From.SetLocation(At.TransformPosition(Box.GetCenter()));     // (off its hanger)
+			}
+			const double Light = 1.0 / FMath::Sqrt(FMath::Max(What.Weight, 0.05f));
+			const FVector Spread = Many > 1 ? Dice.VRand() * Velocity.Size() * 0.35 : FVector::ZeroVector;
+			const FVector V = (Velocity * (Many > 1 ? 0.55 + 0.6 * Up : 1.0) + Spread) * Light;
+			// (Struck above its foot, what stands tall goes over: never slower than that takes.)
+			const double Over1 = V.Size2D() / FMath::Max(Half.GetMax(), 8.0) * 0.45;
+			const FVector Over = FVector::CrossProduct(FVector::UpVector, V).GetSafeNormal() * (V.Size2D() > 60.0 && Half.Z > 0.8 * FMath::Min(Half.X, Half.Y) ? FMath::Max(Over1, 5.0) : Over1);
+			Toss(Row, As, From, V, Over + Dice.VRand() * (1.0 + V.Size() * 0.006), PaintOf(Goods, Mesh->GetName()), Goods.Heap);
+		}
+	}
+	// What was in it.
+	const TArray<const FWowLooseKind*> Kinds = KindsOf(Goods);
+	for (int32 I = FMath::RoundToInt32(Goods.Pieces * Share); I > 0 && Kinds.Num(); --I)
+	{
+		const FVector From = At.TransformPosition(FVector(Box.GetCenter().X + Half.X * Dice.FRandRange(-0.8f, 0.8f), Box.GetCenter().Y + Half.Y * Dice.FRandRange(-0.8f, 0.8f), Box.Min.Z + Half.Z * Dice.FRandRange(1.2f, 2.1f)));
+		const FVector Loose = Dice.VRand() * (60.0 + 0.4 * Velocity.Size());
+		Throw(*Kinds[Dice.RandRange(0, Kinds.Num() - 1)], From, Velocity * Dice.FRandRange(0.35f, 0.95f) + FVector(Loose.X, Loose.Y, FMath::Abs(Loose.Z)));
+	}
+	if (Goods.bPowder)
+	{
+		if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
+		{
+			Fx->Powder(At.TransformPosition(FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Max.Z * 0.8)), FLinearColor(PaintOf(Goods, Mesh->GetName())));
+		}
+	}
+	// What stood on it has nothing under it now.
+	for (int32 I = 0; I < Stalls.Num(); ++I)
+	{
+		const FThing& T = Stalls[I];
+		const double Up = T.At.Z - Foot.Z;
+		if (!T.bGone && Up > 8.0 && Up < 90.0 && How->Goods[T.Goods].Goes() && FVector::DistSquared2D(T.At, Foot) < FMath::Square(32.0) && T.Of.IsValid() && T.Of->GetStaticMesh()->GetBoundingBox().Min.Z > -20.0)
+		{
+			Knock(I, Velocity * 0.4 + FVector(0.0, 0.0, 20.0), Share);
+		}
+	}
+}
+
+void UWowStreetHarm::Toss(int32 Row, UStaticMesh* Mesh, const FTransform& Foot, const FVector& Velocity, const FVector& Spin, const FColor& Paint, float Heap)
+{
+	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
+	UInstancedStaticMeshComponent*& C = TossBodies.FindOrAdd(Mesh);
+	if (!C)
+	{
+		C = NewObject<UInstancedStaticMeshComponent>(Holder(), NAME_None, RF_Transient);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Mesh);
+		// (A crate without its fruit: that flies by itself.)
+		if (How->Tossed[Row].Shape.IsNone() && Bare)
+		{
+			for (int32 I = 0; I < C->GetNumMaterials(); ++I)
+			{
+				if (C->GetMaterialSlotNames().IsValidIndex(I) && C->GetMaterialSlotNames()[I] == FName("street"))
+				{
+					C->SetMaterial(I, Bare);
+				}
+			}
+		}
+		// Seen, never felt: nobody's step, bullet or sight meets it.
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCullDistances(0, 12000);
+		C->SetReceivesDecals(false);      // (the soot a blast leaves is the ground's)
+		C->bAffectDistanceFieldLighting = false;
+		C->bAffectDynamicIndirectLighting = false;
+		C->SetupAttachment(Holder()->GetRootComponent());
+		C->RegisterComponent();
+		C->SetNumCustomDataFloats(3);
+	}
+	// The oldest makes room.
+	if (Bodies.Num() >= FMath::Max(How->MostTossed, 8))
+	{
+		if (UInstancedStaticMeshComponent* Old = Bodies[0].Of.Get())
+		{
+			Old->UpdateInstanceTransform(Bodies[0].Slot, FTransform(FQuat::Identity, Nowhere, FVector(0.0)), true, true, true);
+			Free.FindOrAdd(Old).Add(Bodies[0].Slot);
+		}
+		Bodies.RemoveAt(0);
+	}
+	FBody B;
+	B.Of = C;
+	B.Row = Row;
+	const FBox Box = Mesh->GetBoundingBox();
+	B.Half = Box.GetExtent().ComponentMax(FVector(0.8));
+	B.Middle = Box.GetCenter();
+	B.Turn = Foot.GetRotation();
+	B.At = Foot.GetLocation() + B.Turn.RotateVector(B.Middle);
+	B.Velocity = Velocity;
+	B.Spin = Spin.GetClampedToMaxSize(24.0);
+	B.Heap = Heap;
+	B.Paint = Paint;
+	const FTransform At(B.Turn, Foot.GetLocation());
+	TArray<int32>& Empty = Free.FindOrAdd(C);
+	if (Empty.Num())
+	{
+		B.Slot = Empty.Pop();
+		C->UpdateInstanceTransform(B.Slot, At, true, true, true);
+	}
+	else
+	{
+		B.Slot = C->AddInstance(At, true);
+	}
+	const float Said[3] = {Paint.R / 255.f, Paint.G / 255.f, Paint.B / 255.f};
+	C->SetCustomData(B.Slot, MakeArrayView(Said, 3), true);
+	Bodies.Add(B);
+}
+
+void UWowStreetHarm::RunOut(const FBody& B)
+{
+	// Out of its mouth, onto what is under that.
+	const FVector Mouth = B.At + B.Turn.GetUpVector() * (B.Half.Z + B.Heap * 0.25);
+	FHitResult Hit;
+	if (!GetWorld()->LineTraceSingleByObjectType(Hit, B.At + FVector(0.0, 0.0, 20.0) + (Mouth - B.At), Mouth - FVector(0.0, 0.0, 120.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionQueryParams(SCENE_QUERY_STAT(WowHeap), false, Host)))
+	{
+		return;
+	}
+	if (!HeapBody)
+	{
+		HeapBody = NewObject<UInstancedStaticMeshComponent>(Holder(), NAME_None, RF_Transient);
+		HeapBody->SetMobility(EComponentMobility::Movable);
+		HeapBody->SetStaticMesh(Ours<UStaticMesh>(TEXT("Meshes"), TEXT("loose_heap")));
+		HeapBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		HeapBody->SetGenerateOverlapEvents(false);
+		HeapBody->SetCanEverAffectNavigation(false);
+		HeapBody->SetCullDistances(0, 9000);
+		HeapBody->SetReceivesDecals(false);
+		HeapBody->bAffectDistanceFieldLighting = false;
+		HeapBody->bAffectDynamicIndirectLighting = false;
+		HeapBody->SetupAttachment(Holder()->GetRootComponent());
+		HeapBody->RegisterComponent();
+		HeapBody->SetNumCustomDataFloats(3);
+	}
+	FHeap H;
+	H.Since = GetWorld()->GetTimeSeconds();
+	const FVector Out = FVector::VectorPlaneProject(B.Turn.GetUpVector(), Hit.ImpactNormal).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	H.At = FTransform(FRotationMatrix::MakeFromZX(Hit.ImpactNormal, Out).ToQuat(), Hit.ImpactPoint, FVector(B.Heap * 0.01 * Dice.FRandRange(0.85f, 1.15f)));
+	FTransform Small = H.At;
+	Small.SetScale3D(FVector(0.02));
+	const float Said[3] = {B.Paint.R / 255.f, B.Paint.G / 255.f, B.Paint.B / 255.f};
+	if (Heaps.Num() < MostHeaps)
+	{
+		H.Slot = HeapBody->AddInstance(Small, true);
+		Heaps.Add(H);
+	}
+	else
+	{
+		HeapNext = (HeapNext + 1) % Heaps.Num();
+		H.Slot = Heaps[HeapNext].Slot;
+		Heaps[HeapNext] = H;
+	}
+	HeapBody->SetCustomData(H.Slot, MakeArrayView(Said, 3), true);
+}
+
+void UWowStreetHarm::Grazed(const FVector& From, const FVector& End)
+{
+	const double Long = FVector::Dist(From, End);
+	if (!Seen() || Long < 1.0)
+	{
+		return;
+	}
+	Look();
+	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
+	const FVector Dir = (End - From) / Long;
+	// What already lies there hops.
+	for (FBody& B : Bodies)
+	{
+		const FVector Near = From + Dir * FMath::Clamp(FVector::DotProduct(B.At - From, Dir), 0.0, Long);
+		if (FVector::DistSquared(Near, B.At) < FMath::Square(FMath::Min(B.Half.GetMax(), B.Half.Size() * 0.7)))
+		{
+			const double Light = 1.0 / FMath::Max(How->Tossed[B.Row].Weight, 0.2f);
+			B.Velocity += Dir * 130.0 * Light + FVector(0.0, 0.0, 110.0 * FMath::Min(Light, 1.5));
+			B.Spin += FVector::CrossProduct(Near - B.At, Dir) * 0.5 * Light + Dice.VRand() * 2.0;
+			B.bRests = false;
+			B.Quiet = 0.0;
+			B.Heard = -10.0;
+		}
+	}
+	int32 Best = INDEX_NONE;
+	float First = 2.f;
+	FVector At = FVector::ZeroVector;
+	for (int32 I = 0; I < Stalls.Num(); ++I)
+	{
+		const FThing& T = Stalls[I];
+		if (T.bGone || FVector::DistSquared(From + Dir * FMath::Clamp(FVector::DotProduct(T.At - From, Dir), 0.0, Long), T.At) > FMath::Square(T.Reach) || !How->Goods[T.Goods].Goes() || !T.Of.IsValid())
+		{
+			continue;
+		}
+		FTransform Stands;
+		T.Of->GetInstanceTransform(T.Index, Stands, true);
+		FVector Met, Normal;
+		float When = 2.f;
+		if (FMath::LineExtentBoxIntersection(T.Of->GetStaticMesh()->GetBoundingBox(), Stands.InverseTransformPosition(From), Stands.InverseTransformPosition(End), FVector::ZeroVector, Met, Normal, When) && When < First)
+		{
+			First = When;
+			Best = I;
+			At = Stands.TransformPosition(Met);
+		}
+	}
+	if (Best == INDEX_NONE)
+	{
+		return;
+	}
+	FThing& T = Stalls[Best];
+	const FWowGoods& Goods = How->Goods[T.Goods];
+	if (++T.Struck >= FMath::Max(Goods.Shots, 1))
+	{
+		Knock(Best, Dir * 170.0 + FVector(0.0, 0.0, 130.0), 1.f);
+		return;
+	}
+	// A few of what is in it jump out, or a puff of it.
+	const TArray<const FWowLooseKind*> Kinds = KindsOf(Goods);
+	for (int32 I = Dice.RandRange(1, 3); I > 0 && Kinds.Num(); --I)
+	{
+		const FVector Loose = Dice.VRand() * 80.0;
+		Throw(*Kinds[Dice.RandRange(0, Kinds.Num() - 1)], At + FVector(Loose.X, Loose.Y, 60.0) * 0.12, Dir * -60.0 + FVector(Loose.X, Loose.Y, 170.0 + Loose.Z));
+	}
+	UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>();
+	if (Fx && Goods.bPowder)
+	{
+		Fx->Powder(At, FLinearColor(PaintOf(Goods, T.Of->GetStaticMesh()->GetName())), 0.35f);
+	}
+	const FWowTossed* What = How->Tossed.FindByPredicate([&Goods](const FWowTossed& X) { return X.Name == Goods.Toss[0]; });
+	UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>();
+	if (Sounds && What && !What->Sound.IsEmpty())
+	{
+		Sounds->PlayNear(FString::Printf(TEXT("%s_%d"), *What->Sound, Dice.RandRange(1, FMath::Max(What->Takes, 1))), At, What->Loud - 6.0);
+	}
 }
 
 void UWowStreetHarm::Throw(const FWowLooseKind& Kind, const FVector& From, const FVector& Velocity)
@@ -477,6 +842,7 @@ void UWowStreetHarm::Throw(const FWowLooseKind& Kind, const FVector& From, const
 			C->SetGenerateOverlapEvents(false);
 			C->SetCanEverAffectNavigation(false);
 			C->SetCullDistances(0, 7000);
+			C->SetReceivesDecals(false);
 			C->bAffectDistanceFieldLighting = false;
 			C->bAffectDynamicIndirectLighting = false;
 			C->SetupAttachment(Holder()->GetRootComponent());
@@ -492,7 +858,7 @@ void UWowStreetHarm::Throw(const FWowLooseKind& Kind, const FVector& From, const
 	}
 	P.At = From;
 	P.Velocity = Velocity;
-	P.Turn = FQuat(Dice.VRand(), Dice.FRandRange(0.f, 6.28f));
+	P.Turn = IsFlat(P.Shape) ? FQuat(FVector::UpVector, Dice.FRandRange(0.f, 6.28f)) * FQuat(Dice.VRand(), Dice.FRandRange(0.f, 1.2f)) : FQuat(Dice.VRand(), Dice.FRandRange(0.f, 6.28f));
 	P.Half = Kind.Wide * 0.5f * Dice.FRandRange(0.88f, 1.1f);
 	UInstancedStaticMeshComponent* C = LooseBodies[P.Shape];
 	const FTransform At(P.Turn, P.At, FVector(P.Half * 0.02));
@@ -543,6 +909,7 @@ void UWowStreetHarm::Tick(float DeltaTime)
 	{
 		StepFires(DeltaTime);
 		StepPieces(DeltaTime);
+		StepBodies(DeltaTime);
 	}
 }
 
@@ -668,11 +1035,15 @@ void UWowStreetHarm::StepPieces(float DeltaTime)
 			{
 				const FVector Along = P.Velocity - Hit.ImpactNormal * Into;
 				// It hops lower each time, then rolls until the ground has slowed it; leaves only drop.
-				const double Hop = P.Shape == 2 || -Into < 55.0 ? 0.0 : 0.32;
-				P.Velocity = Along * (P.Shape == 2 ? 0.3 : FMath::Exp(-1.5 * Dt) * (Hop > 0.0 ? 0.82 : 1.0)) - Hit.ImpactNormal * Into * Hop;
+				const double Hop = IsFlat(P.Shape) || -Into < 55.0 ? 0.0 : 0.32;
+				P.Velocity = Along * (IsFlat(P.Shape) ? 0.3 : FMath::Exp(-1.5 * Dt) * (Hop > 0.0 ? 0.82 : 1.0)) - Hit.ImpactNormal * Into * Hop;
 				++P.Bounces;
 			}
-			To = Hit.ImpactPoint + Hit.ImpactNormal * P.Half * (P.Shape == 2 ? 0.2 : 0.92);
+			To = Hit.ImpactPoint + Hit.ImpactNormal * P.Half * (IsFlat(P.Shape) ? P.Shape == 2 ? 0.2 : 0.09 : 0.92);
+			if (IsFlat(P.Shape))
+			{
+				P.Turn = (FQuat::FindBetweenNormals(P.Turn.GetUpVector(), Hit.ImpactNormal) * P.Turn).GetNormalized();
+			}
 			if (P.Velocity.SizeSquared() < FMath::Square(9.0) && Hit.ImpactNormal.Z > 0.8)
 			{
 				P.bRests = true;
@@ -685,7 +1056,7 @@ void UWowStreetHarm::StepPieces(float DeltaTime)
 		}
 		// Turning as fast as it rolls.
 		const FVector Axis = FVector::CrossProduct(P.Under, P.Velocity).GetSafeNormal();
-		if (!Axis.IsNearlyZero() && P.Shape != 2)
+		if (!Axis.IsNearlyZero() && !IsFlat(P.Shape))
 		{
 			P.Turn = (FQuat(Axis, FMath::Min(P.Velocity.Size() * Dt / P.Half, 1.2)) * P.Turn).GetNormalized();
 		}
@@ -702,7 +1073,214 @@ void UWowStreetHarm::StepPieces(float DeltaTime)
 	}
 }
 
+// Each a stiff body of its own size, by its corners (or the two rims of a round one) against the ground under it and the
+// wall before it: a corner that meets them is stopped, rubs, and turns the rest over it.
+void UWowStreetHarm::StepBodies(float DeltaTime)
+{
+	const UWorld* World = GetWorld();
+	const double Now = World->GetTimeSeconds();
+	bool bHeaps = false;
+	for (const FHeap& H : Heaps)
+	{
+		if (const double Age = Now - H.Since; Age < RunsFor + 0.2 && HeapBody)
+		{
+			// (Wide first, then higher.)
+			const double Grown = FMath::Clamp(Age / RunsFor, 0.02, 1.0);
+			FTransform At = H.At;
+			At.SetScale3D(H.At.GetScale3D() * FVector(FMath::Sqrt(Grown), FMath::Sqrt(Grown), Grown));
+			HeapBody->UpdateInstanceTransform(H.Slot, At, true, false, true);
+			bHeaps = true;
+		}
+	}
+	if (bHeaps)
+	{
+		HeapBody->MarkRenderStateDirty();
+	}
+	if (Bodies.IsEmpty())
+	{
+		return;
+	}
+	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
+	for (TActorIterator<AWowCharacter> It(World); It; ++It)
+	{
+		const FVector Feet = It->GetActorLocation() - FVector(0.0, 0.0, It->GetSimpleCollisionHalfHeight());
+		const FVector Goes = It->GetVelocity() * FVector(1.0, 1.0, 0.0);
+		const double Pace = Goes.Size();
+		for (FBody& B : Bodies)
+		{
+			const FVector To = B.At - Feet;
+			if (Pace < 30.0 || FMath::Abs(To.Z) > 70.0 || To.SizeSquared2D() > FMath::Square(26.0 + FMath::Min(B.Half.X, B.Half.Y)) || FVector::DotProduct(To, Goes) < 0.0)
+			{
+				continue;
+			}
+			// Pushed aside by his shins, not carried along.
+			const FVector Side = FVector::CrossProduct(FVector::UpVector, Goes / Pace);
+			const FVector Aside = (To.GetSafeNormal2D() * 0.5 + Side * (FVector::DotProduct(Side, To) < 0.0 ? -1.0 : 1.0)).GetSafeNormal2D();
+			const double Light = 1.0 / FMath::Sqrt(FMath::Max(How->Tossed[B.Row].Weight, 0.2f));
+			const FVector Wants = Aside * (90.0 + 0.5 * Pace) * FMath::Min(Light, 1.4) + Goes * 0.3;
+			if (FVector::DotProduct(B.Velocity, Aside) < FVector::DotProduct(Wants, Aside))
+			{
+				B.Velocity = FVector(Wants.X, Wants.Y, FMath::Max(B.Velocity.Z, 25.0));
+				B.Spin += FVector::CrossProduct(FVector::UpVector, Wants) / FMath::Max(B.Half.GetMax(), 8.0) * 0.4;
+				B.bRests = false;
+				B.Quiet = 0.0;
+			}
+		}
+	}
+	const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(WowTossed), false, Host);
+	const double Dt = FMath::Min<double>(DeltaTime, 0.05);
+	const int32 Parts = FMath::Clamp(FMath::CeilToInt32(Dt * 150.0), 1, 8);
+	const double Each = Dt / Parts;
+	UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>();
+	int32 Said = 0;
+	TSet<UInstancedStaticMeshComponent*> Moved;
+	for (FBody& B : Bodies)
+	{
+		UInstancedStaticMeshComponent* C = B.Of.Get();
+		if (B.bRests || !C)
+		{
+			continue;
+		}
+		const FWowTossed& What = How->Tossed[B.Row];
+		const double Reach = B.Half.Size();
+		// What it can meet within this frame: the ground under it, and what it flies at.
+		FVector4d Planes[2];
+		int32 Many = 0;
+		FHitResult Hit;
+		if (World->LineTraceSingleByObjectType(Hit, B.At + FVector(0.0, 0.0, FMath::Min(Reach, 15.0)), B.At - FVector(0.0, 0.0, Reach + FMath::Abs(B.Velocity.Z) * Dt + 6.0), Statics, Params) && !Hit.bStartPenetrating)
+		{
+			Planes[Many++] = FVector4d(Hit.ImpactNormal, FVector::DotProduct(Hit.ImpactNormal, Hit.ImpactPoint));
+		}
+		const FVector Flies = B.Velocity.GetSafeNormal2D();
+		if (!Flies.IsNearlyZero() && World->LineTraceSingleByObjectType(Hit, B.At, B.At + Flies * (Reach + B.Velocity.Size2D() * Dt + 2.0), Statics, Params) && !Hit.bStartPenetrating && Hit.ImpactNormal.Z < 0.7)
+		{
+			Planes[Many++] = FVector4d(Hit.ImpactNormal, FVector::DotProduct(Hit.ImpactNormal, Hit.ImpactPoint));
+		}
+		const FVector H = B.Half * FVector(What.Body, What.Body, 1.0);
+		const FVector Inertia = (What.bRound ? FVector((3.0 * H.X * H.X + 4.0 * H.Z * H.Z) / 12.0, (3.0 * H.Y * H.Y + 4.0 * H.Z * H.Z) / 12.0, H.X * H.Y / 2.0)
+			: FVector(H.Y * H.Y + H.Z * H.Z, H.X * H.X + H.Z * H.Z, H.X * H.X + H.Y * H.Y) / 3.0).ComponentMax(FVector(4.0));
+		const int32 Round = What.bRound ? 12 : 4;
+		double Hardest = 0.0;
+		bool bTouches = false;
+		for (int32 Part = 0; Part < Parts; ++Part)
+		{
+			B.Velocity.Z -= 980.0 * Each;
+			for (int32 K = 0; K < Many; ++K)
+			{
+				const FVector N(Planes[K].X, Planes[K].Y, Planes[K].Z);
+				double Deepest = 0.0;
+				for (int32 J = 0; J < Round * 2; ++J)
+				{
+					const double A = UE_DOUBLE_TWO_PI * (J % Round + 0.5) / Round;
+					const double Out = What.bRound ? 1.0 : UE_DOUBLE_SQRT_2;
+					const FVector R = B.Turn.RotateVector(FVector(H.X * FMath::Cos(A) * Out, H.Y * FMath::Sin(A) * Out, J < Round ? -H.Z : H.Z));
+					const double Deep = Planes[K].W - FVector::DotProduct(N, B.At + R);
+					if (Deep <= 0.0)
+					{
+						continue;
+					}
+					Deepest = FMath::Max(Deepest, Deep);
+					bTouches = true;
+					const auto Eases = [&B, &Inertia, &R](const FVector& Along)
+					{
+						const FVector L = B.Turn.UnrotateVector(FVector::CrossProduct(R, Along)) / Inertia;
+						return 1.0 + FVector::DotProduct(Along, FVector::CrossProduct(B.Turn.RotateVector(L), R));
+					};
+					const auto Push = [&B, &Inertia, &R](const FVector& By)
+					{
+						B.Velocity += By;
+						B.Spin += B.Turn.RotateVector(B.Turn.UnrotateVector(FVector::CrossProduct(R, By)) / Inertia);
+					};
+					FVector U = B.Velocity + FVector::CrossProduct(B.Spin, R);
+					const double Into = FVector::DotProduct(U, N);
+					if (Into >= 0.0)
+					{
+						continue;
+					}
+					Hardest = FMath::Max(Hardest, -Into);
+					const double Stops = -(1.0 + (-Into > 70.0 ? What.Springs : 0.0)) * Into / Eases(N);
+					Push(N * Stops);
+					U = B.Velocity + FVector::CrossProduct(B.Spin, R);
+					const FVector Slides = U - N * FVector::DotProduct(U, N);
+					if (const double Fast = Slides.Size(); Fast > 0.5)
+					{
+						const FVector T = Slides / Fast;
+						Push(T * -FMath::Min(0.55 * Stops, Fast / Eases(T)));
+					}
+				}
+				B.At += N * FMath::Max(0.0, Deepest - 0.15) * 0.5;
+			}
+			B.At += B.Velocity * Each;
+			B.Spin = B.Spin.GetClampedToMaxSize(30.0) * FMath::Exp(-(bTouches ? 1.6 : 0.15) * Each);
+			if (const double Fast = B.Spin.Size(); Fast > 1.e-4)
+			{
+				B.Turn = (FQuat(B.Spin / Fast, Fast * Each) * B.Turn).GetNormalized();
+			}
+		}
+		if (Sounds && !What.Sound.IsEmpty() && Hardest > 130.0 && Now - B.Heard > 0.6 && Said < 4)
+		{
+			B.Heard = Now;
+			++Said;
+			Sounds->PlayNear(FString::Printf(TEXT("%s_%d"), *What.Sound, Dice.RandRange(1, FMath::Max(What.Takes, 1))), B.At, What.Loud + FMath::Clamp(20.0 * FMath::LogX(10.0, Hardest / 450.0), -14.0, 2.0));
+		}
+		if (B.Heap > 0.f && bTouches && B.Turn.GetUpVector().Z < 0.55)
+		{
+			RunOut(B);
+			B.Heap = 0.f;
+		}
+		B.Quiet = bTouches && B.Velocity.SizeSquared() < FMath::Square(9.0) && B.Spin.SizeSquared() < FMath::Square(0.5) ? B.Quiet + Dt : 0.0;
+		if (B.Quiet > 0.3 || B.At.Z < -50000.0)
+		{
+			B.bRests = true;
+			B.Velocity = B.Spin = FVector::ZeroVector;
+		}
+		C->UpdateInstanceTransform(B.Slot, FTransform(B.Turn, B.At - B.Turn.RotateVector(B.Middle)), true, false, true);
+		Moved.Add(C);
+	}
+	for (UInstancedStaticMeshComponent* C : Moved)
+	{
+		C->MarkRenderStateDirty();
+	}
+}
+
 // ---- Asked by the tests ----------------------------------------------------------------
+
+bool UWowStreetHarm::NearestGoods(const FVector& To, const FString& Begins, FVector& Out)
+{
+	Look();
+	double Near = UE_BIG_NUMBER;
+	for (const FThing& T : Stalls)
+	{
+		if (const double D = FVector::DistSquared(T.At, To); !T.bGone && D < Near && T.Of.IsValid() && T.Of->GetStaticMesh()->GetName().StartsWith(Begins) && GetDefault<UWowStreetHarmSettings>()->Goods[T.Goods].Goes())
+		{
+			Near = D;
+			Out = T.At;
+		}
+	}
+	return Near < UE_BIG_NUMBER;
+}
+
+void UWowStreetHarm::TossedNow(int32& Out, int32& Still, int32& Heaped) const
+{
+	Out = Bodies.Num();
+	Still = 0;
+	for (const FBody& B : Bodies)
+	{
+		Still += B.bRests ? 1 : 0;
+	}
+	Heaped = Heaps.Num();
+}
+
+TArray<FVector> UWowStreetHarm::TossedAt() const
+{
+	TArray<FVector> Out;
+	for (const FBody& B : Bodies)
+	{
+		Out.Add(B.At);
+	}
+	return Out;
+}
 
 int32 UWowStreetHarm::CarsStanding()
 {
@@ -741,7 +1319,7 @@ bool UWowStreetHarm::NearestStall(const FVector& To, FVector& Out)
 	double Near = UE_BIG_NUMBER;
 	for (const FThing& T : Stalls)
 	{
-		if (const double D = FVector::DistSquared(T.At, To); !T.bGone && D < Near)
+		if (const double D = FVector::DistSquared(T.At, To); !T.bGone && D < Near && !GetDefault<UWowStreetHarmSettings>()->Goods[T.Goods].Goes())
 		{
 			Near = D;
 			Out = T.At;

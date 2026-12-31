@@ -59,7 +59,7 @@ public:
 	// and grey .. 1 black), and ground spice in the air (UWowStreetHarm).
 	void CarBurst(const FVector& Middle, const FQuat& Turn, const FVector& Half);
 	void CarSmoke(const FVector& At, float Black, float Much);
-	void Powder(const FVector& At, const FLinearColor& Colour);
+	void Powder(const FVector& At, const FLinearColor& Colour, float Much = 1.f);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);
 	// Others heard firing lately (where from, when, by the world's clock): the compass shows them.
