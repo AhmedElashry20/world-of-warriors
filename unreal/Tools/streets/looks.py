@@ -46,6 +46,7 @@ NUMBER = {name: i for i, name in enumerate(LOOKS)}
 # The other materials, each its own: which of a shape's stuffs it draws, and the number its shader tells them by.
 OTHERS = {
     "cloth": ("cloth", 0), "leaf": ("cloth", 1), "hung": ("cloth", 2),      # (hung: by its upper edge alone, so that a storm lifts it)
+    "hungnew": ("cloth", 3),                                                 # (the same, for sale: neither washed nor faded yet)
     "print": ("print", 0), "sign": ("print", 1), "mural": ("mural", 2),
     "carpet": ("rug", 0), "printcloth": ("banner", 0),
     "glow": ("glow", 0), "pane": ("glow", 1), "lampglass": ("glow", 2), "ember": ("glow", 3), "roomglass": ("glow", 4),

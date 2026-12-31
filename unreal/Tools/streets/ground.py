@@ -274,7 +274,9 @@ class Ground:
                         self._hole(x + o[0], z + o[2], w, y - h / 2, y + h / 2, False)
 
     def bands(self):
-        """The painted bands over the drawn shops' windows that nobody's name stands on: [(x, y, z, width)]."""
+        """The painted bands over the drawn shops' windows that nobody's name stands on: [(x, y, z, width)]. All of them,
+        named or not, are in self.boards after this: [(x, y, z, width, height)]."""
+        self.boards = []
         looks = {i: m["kind"] for i, m in enumerate(self.city["materials"]) if m["kind"] in ("openings", "souq_shops", "shop_signs")}
         bands, named = {}, []
         with open(os.path.join(self.folder, "city.bin"), "rb") as f:
@@ -294,6 +296,7 @@ class Ground:
                         if not 2.7 < y < 4.4 or not 0.4 < h < 0.75:
                             continue
                         x, z = sum(xs) / 4 + o[0], sum(zs) / 4 + o[2]
+                        self.boards.append((x, y, z, w, h))
                         if looks[s["material"]] != "openings":
                             named.append((x, y, z))
                         elif w > 2.7:

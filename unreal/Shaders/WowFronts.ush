@@ -211,7 +211,7 @@ FWowSurface WowKit(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC, floa
 
 // Glass and the room behind it, which moves as one walks past; what is in the glass is Lumen's sky. `Size`: the
 // whole window; Uv: metres from its corner. Some have a curtain drawn, some a lamp on at night.
-FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float Which, float2 Uv, float2 Size, float Seed, Texture2D Rooms, Texture2D Depth, float Night)
+FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float Which, float2 Uv, float2 Size, float Seed, Texture2D Rooms, Texture2D Emptied, Texture2D Depth, float Night)
 {
 	FWowSurface S = (FWowSurface)0;
 	float3 N = normalize(WowDir(Nu));
@@ -240,7 +240,7 @@ FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye
 	if (bShop) { Lo = float3(-0.15f, -0.05f, 0.0f); Hi = float3(W + 0.15f, H + 0.25f, 3.4f); }
 	int Side;
 	float3 Q = At + R * WowBoxOut(At, R, Lo, Hi, Side);
-	float3 In = bShop ? WowShop(Rooms, Depth, Id, At, Q, Lo, Hi, Foot) : WowRoom(fmod(Id, 16.0f), Q, Lo, Hi, Side);
+	float3 In = bShop ? WowShop(Rooms, Emptied, Depth, Id, At, Q, Lo, Hi, Foot) : WowRoom(fmod(Id, 16.0f), Q, Lo, Hi, Side);
 	if (bShop)
 	{
 		// (Open to the street: daylight falls in at the front of it.)

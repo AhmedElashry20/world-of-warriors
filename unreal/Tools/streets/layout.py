@@ -672,6 +672,11 @@ class Layout:
                 continue
             span = min(1.0, (w - 0.3) / 2.56)
             self.on("name_board", e, t, y, max(d, 0.012) + 0.012, (span, 1.0, 1.0))
+        # (A cloth banner tied across a shop's own board would hide the name and hang through the board.)
+        for k in range(4):
+            name = "banner_%d" % k
+            if name in self.out:
+                self.out[name] = [p for p in self.out[name] if not any(abs(p[1] - 0.4 - b[1]) < 0.4 + b[4] / 2 and math.hypot(p[0] - b[0], p[2] - b[2]) < 2.2 + b[3] / 2 for b in g.boards)]
         # Yard walls carry bills and vines too.
         for f in self.fronts:
             if f["name"] != "yard_0":

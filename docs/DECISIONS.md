@@ -1561,3 +1561,33 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   way, 2.6 s to turn, 1.9 s at each end, always the same round. What he sees, how far and how soon he has somebody are as they
   were, and so is how he fights. What catches his eye or ear he still turns to.
 - Only the sentries of steps to be done unseen; every other bot is as before. The Godot version has no such round.
+
+## 2026-12-31: what the shops sell, as things
+
+- **The first version's goods before the shops were pictures on boxes**, melted into each block's mesh: 26,000 crates, sacks, robes,
+  pots and rolls in eleven districts. Their places, kinds and turns are read out of the exported district
+  (`Tools/make_sold_places.py`), the old triangles are taken out of the blocks (3.8 million of them), and our own shapes stand in the
+  same places (`Tools/import_sold.py`). The exported files stay as they are.
+- **They stop nobody and no bullet.** Whatever bodies the rules have there (`CitySolid`) are left as they were, so cover, paths and
+  the numbers of the game are unchanged.
+- **Instances, not melted in**: 75 shapes drawn by Nanite, each only as far as it can be made out (60 to 140 m).
+- **What a thing stands on is asked of the ground, not of the topmost body**: some of the rules' bodies are not drawn and lie half a
+  metre over the paving. Of several floors the one nearest to where the thing was is taken. On the hills (Algiers, Amman) a crate
+  half over a doorstep is moved off it, and what lies on another goes with that one; what finds no floor is left out.
+- **Robes hang on a rail each row has of its own**, held from the wall or hung from what is above; half the rows face the street, half
+  hang close, one behind another. Which robe hangs where comes from the place itself, so every machine and every run has the same.
+- **A cloth banner is not tied across a shop's board any more**: it hid the name and hung through the board. 448 of the 732 in ten
+  districts were taken down where they hung (`import_streets.py banners`); setting the streets out anew would have moved everything
+  else as well, since what the layout reads has changed since those levels were made.
+
+## 2026-12-31: one can look past what stands in a shop's window
+
+- A shop behind the glass is a picture unfolded by its depths, and a picture does not know what is behind a tray or a stool: seen
+  from the side their colours were drawn out across the floor. Each shop has **a second picture now, without what stands free in
+  it** (`shop_bare.jpg`), and the depths tell where such a thing's face is, where its back is and how much of each point it covers
+  (`shop_depth.png`: red, blue, alpha; green is the bare room). `WowShop` follows the eye's ray through both.
+- Only what stands or hangs free is marked so (`wares.py`, `Shop.free`), 148 things in fourteen shops; books and perfumes have none.
+  Where one free thing hides another, only the nearer is known, so the brass shop's trays and pots stand side by side.
+- **The depths are kept unpacked** (four bytes a point, 32 MB on the card, 8 before): packing would round off the steps they are read by.
+- Each point starts its steps a little further on than its neighbour and than itself the frame before, so that what falls between
+  two steps comes out soft. The number of steps goes by how far the ray runs: 10 to 44.

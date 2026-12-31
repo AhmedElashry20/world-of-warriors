@@ -4,6 +4,7 @@ district's level by rules, the same for everyone. Run in the editor, after impor
     import_streets.py kit                 the assets (/Game/Streets): only when the shapes or pictures changed
     import_streets.py kit held            ... with the large pictures (grains, carpets, cars) left as they are
     import_streets.py kit harm            only the loose fruit, the fire, and what a hit car or stall is made of
+    import_streets.py kit sold            only what the shops set out before their doors (streets/sold.py; import_sold.py sets it out)
     import_streets.py kit cars            only the cars' paint
     import_streets.py kit rugs            only the sheet of carpets
     import_streets.py kit walls           only what nearly everything solid is drawn with
@@ -66,6 +67,9 @@ def kit(opts):
         # (Only what a stall and a car turn into when they are hit: the rest stays as it is.)
         street_materials.harm(*[EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n)) for n in ("T_StreetGrain", "T_StreetRelief")])
         opts = dict(opts, shapes="loose_round,loose_long,loose_leaf,flames")
+    elif "sold" in opts:
+        with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
+            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("sold_")))
     elif "walls" in opts:
         held = lambda n: EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n))  # noqa: E731
         street_materials.solid(held("T_StreetGrain"), held("T_StreetRelief"))
@@ -243,11 +247,46 @@ def main(name, opts=None):
     say("saved %s" % level)
 
 
+def banners(name):
+    """The cloth banners that hang across a shop's board, taken down in a level that is already set out; nothing else is
+    touched. (layout.py puts no new ones there.)"""
+    import import_city as ic
+    import ground
+    import city_map
+    levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    levels.load_level(ic.level_of(name))
+    g = ground.Ground(name, os.path.join(REPO, "unreal", "Import", "Cities"), city_map.path_of(REPO, name))
+    g.bands()
+    gone = left = 0
+    for a in level_actors().get_all_level_actors():
+        if str(a.get_folder_path()).split("/")[0] != FOLDER:
+            continue
+        for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
+            mesh = c.get_editor_property("static_mesh")
+            if not mesh or not mesh.get_name().startswith("banner_"):
+                continue
+            for i in reversed(range(c.get_instance_count())):
+                at = c.get_instance_transform(i, True).translation
+                x, z = at.y / 100.0, -at.x / 100.0
+                # (All hang from 3.8 m of the flat district; a hill lifted the board as far as the banner.)
+                if any(abs(3.4 - b[1]) < 0.4 + b[4] / 2 and math.hypot(x - b[0], z - b[2]) < 2.2 + b[3] / 2 for b in g.boards):
+                    c.remove_instance(i)
+                    gone += 1
+                else:
+                    left += 1
+    if gone:
+        levels.save_current_level()
+    say("%s: %d banners taken down, %d stay" % (name, gone, left))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     options = dict((a.split("=") + ["1"])[:2] for a in args[1:])
     if args and args[0] == "kit":
         kit(options)
+    elif args and args[0] == "banners":
+        for district in args[1:]:
+            banners(district)
     else:
         for district in [a for a in args if a != "only"]:
             main(district, options if "only" in args else {})

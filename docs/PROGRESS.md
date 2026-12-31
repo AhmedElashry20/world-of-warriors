@@ -14682,3 +14682,40 @@ Pictures: `docs/screens/2026-12-31_shops/`.
 **Not done, or not tried**
 - Nobody has played a stealth step by hand, so how hard it feels is not known.
 - The frame rate of the Mac's program was not measured.
+
+## 2026-12-31 (fourth) — Unreal: what the shops sell, as things; and shops one can look into from the side
+
+**Completed**
+- **The goods before the shops of eleven districts are modelled now**: crates of twelve kinds of fruit and vegetables, every one of
+  them a shape, sacks of spice with a scoop and a price, brass and copper pots, stacks of basins, rolls and piles of cloth, bread,
+  cartons, and long and short robes on hangers with sleeves, stripes and embroidery. 75 shapes of our own (`Tools/streets/sold.py`),
+  about 23,000 of them set out, 3,267 of these robes on 521 rails. They stand where the first version's pictures on boxes stood,
+  which are gone (3.8 million triangles).
+- **They live in the weather**: robes take the rain in blots and turn dark, fly in a storm and get its dust, brass shines in the wet.
+- **The clothes on the stalls, on the roofs and on some washing lines** are cut the same new way.
+- **The shops behind the glass can be looked into from the side**: trays, lanterns, stools, chairs and figures no longer draw their
+  colours out across the room, and edges are not saw-toothed (docs/DECISIONS.md). The brass shop is set out anew.
+- **Open shop fronts no longer burn white in the rain.**
+- Cloth banners that hung through the shops' boards are taken down: 448 of 732.
+
+**Checked**
+- Looked at in nine views each of Beirut, Algiers, Amman, Damascus, Deira, Dubai, Jeddah, Riyadh and Tripoli by day; Damascus in rain
+  and in a storm, Deira at night. On the hills the first try left old crates behind and new ones in the air; both were mended and
+  looked at again.
+- **What it costs**, 1920x1080, Ultra, the editor's build on an M3 Max, the same nine views of Beirut before and after everything here:
+  52.7 to 65.4 frames a second before, 53.1 to 64.6 after; no view lost more than 1.5. The other districts: 48 to 68, most of
+  them measured before the shops' second picture came in; Algiers and Amman measured after it gave the same within 3.
+- `Tools/play_test.sh ar Beirut` (map, movement, dying and coming back) and `Tools/bots_test.sh Riyadh`: passed.
+- Rules tests: 446 tests, 932,041 checks, none failed. Editor build succeeded.
+- The story: the entry before this one says that eleven missions had not been played again since the doors came in. They were since:
+  all sixteen won, fourteen of them at the first try (m2 and m15 at the second).
+
+**Not done, or not tried**
+- About 1,500 of the old places stayed empty, since a barrel, a chest or a stall stands there now.
+- Down the side walls of a shop the pots on the shelves still draw out: each hides most of the next from the picture.
+- Cairo's two districts have only cartons before their shops, as the first version had; those were not looked at.
+- The goods cannot be knocked over or shot to pieces; the stalls' can.
+- The depths' sheet takes 32 MB of the card now; a phone will want it smaller. Nothing here was tried on a phone, a PC or a console.
+- The Mac's program was not made again.
+
+Pictures: `docs/screens/2026-12-31_goods/`.

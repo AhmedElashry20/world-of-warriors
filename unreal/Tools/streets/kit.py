@@ -92,6 +92,17 @@ def at(x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, roll=0.0, scale=1.0):
     return Turn(turned((1, 0, 0)), turned((0, 1, 0)), turned((0, 0, 1)), (x, y, z))
 
 
+def curve(pts, n=4):
+    """A bent wire through a few points, made smooth: `n` pieces between every two."""
+    out = []
+    for k in range(len(pts) - 1):
+        a, b, c, d = pts[max(0, k - 1)], pts[k], pts[k + 1], pts[min(len(pts) - 1, k + 2)]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t ** 3) for i in range(len(b))))
+    return out + [tuple(pts[-1])]
+
+
 class Section:
     def __init__(self):
         self.v, self.n, self.uv, self.uv2, self.c, self.i = [], [], [], [], [], []
@@ -362,6 +373,33 @@ class Shape:
                 if dot(out, sub(mid, a)) > 0:
                     out = mul(out, -1)
                 self.quad(a, b, add(b, n, -thick), add(a, n, -thick), out)
+        return self
+
+    def wrapped(self, f, nu, nv, uv=None, col=None, sway=None, shut=False, bands=None):
+        """A surface that closes on itself: `f(a, v)`, a round it (radians, going round as `lathe` does not: outwards is its
+        front), v 0 to 1. Its shading runs on over the seam. `shut`: drawn to a point at both ends. `bands(i)`:
+        the colour of its i-th column where they change sharply (`col` is then what that is multiplied by)."""
+        e, ev, rows = math.pi / nu, 0.5 / nv, []
+        for j in range(nv + 1):
+            v, end, row = j / nv, shut and j in (0, nv), []
+            for i in range(nu + 1):
+                a = -TAU * (i % nu) / nu
+                if end:
+                    n = (0.0, -1.0 if j == 0 else 1.0, 0.0)
+                else:
+                    n = unit(cross(sub(f(a - e, v), f(a + e, v)), sub(f(a, min(1.0, v + ev)), f(a, max(0.0, v - ev)))))
+                u = i / nu
+                put = lambda c: self.corner(f(0.0 if end else a, v), n, uv(u, v) if uv else (u, v), c, sway(u, v) if sway else None)  # noqa: E731,B023
+                if bands:
+                    k = col(u, v)
+                    row.append(tuple(put(tuple(x * k for x in bands(j_ % nu))) for j_ in (i - 1, i)))
+                else:
+                    c = put(col(u, v) if col else None)
+                    row.append((c, c))
+            rows.append(row)
+        for lo, hi in zip(rows, rows[1:]):
+            for i in range(nu):
+                self.face(lo[i][1], lo[i + 1][0], hi[i + 1][0], hi[i][1])
         return self
 
     def plate(self, outline, z0, z1, uv=None):

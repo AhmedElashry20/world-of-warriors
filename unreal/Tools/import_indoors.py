@@ -1,9 +1,10 @@
 """Unreal takes the picture of every shop behind the glass (Tools/streets/indoors.py), lit by its own lamps and Lumen, from
 EYE metres before its open front. Run in the editor by Tools/indoors.sh, which has made the shapes first; the pictures go to
-unreal/Import/Indoors, and nothing stays in the project but the two sheets Tools/make_indoors.py makes of them:
+unreal/Import/Indoors, and nothing stays in the project but the three sheets Tools/make_indoors.py makes of them:
 
     indoors.sh                the shapes, the pictures, the sheets
-    import_indoors.py sheets  (a commandlet) the two sheets as the textures every shop front reads"""
+    import_indoors.py sheets  (a commandlet) the three sheets as the textures every shop front reads
+                              (with "bare": the first is left as it is)"""
 
 import json
 import math
@@ -31,9 +32,18 @@ def say(text):
 def sheets():
     """The kept pictures, in the place of the first version's."""
     import city_materials as cm
-    for name, file, kind in (("T_shop_rooms_2k", "shop_rooms.jpg", "colour"), ("T_shop_depth", "shop_depth.png", "mask")):
-        cm.bring(os.path.join(KEPT, file), "%s/%s" % (cm.TEXTURES, name), kind, "shop_depth" in name)
-    say("the shops' two sheets are in")
+    for name, file, kind in (("T_shop_rooms_2k", "shop_rooms.jpg", "colour"), ("T_shop_bare", "shop_bare.jpg", "colour"), ("T_shop_depth", "shop_depth.png", "plain")):
+        if name != "T_shop_rooms_2k" or "bare" not in sys.argv:
+            cm.bring(os.path.join(KEPT, file), "%s/%s" % (cm.TEXTURES, name), kind)
+    if "materials" in sys.argv:
+        # (The three that draw them, by themselves: what else they show keeps the pictures it has.)
+        import import_fronts
+        was = {k: EAL.load_asset("%s/%s" % (cm.MASTERS, cm.MASTER_NAMES[k])) for k in ("openings", "own_wares")}
+        held = {k: {str(n): unreal.MaterialEditingLibrary.get_material_default_texture_parameter_value(m, n) for n in unreal.MaterialEditingLibrary.get_texture_parameter_names(m)} for k, m in was.items()}
+        pick = lambda kind, slot: held[kind].get(slot)  # noqa: E731
+        made = [cm.openings(pick), cm.wares(pick), import_fronts.glass()]
+        say("made anew: " + ", ".join(m.get_name() for m in made))
+    say("the shops' sheets are in")
 
 
 def material():
@@ -70,7 +80,8 @@ class Taker:
         import import_streets as st
         with open(os.path.join(FROM, "lamps.json"), encoding="utf-8") as f:
             self.plan = json.load(f)
-        self.names = sorted(self.plan["shops"])
+        # (WOW_ONLY=bare, or indoors_08,bare_08: only those; the others' pictures are there.)
+        self.names = sorted(n for n in self.plan["shops"] if n.startswith(tuple(os.environ.get("WOW_ONLY", "").split(","))))
         looks = dict(st.materials(), goods=material())
         # (Those of cloth and print stand still, and dry, in a room.)
         said = st.LIB.make_meshes(os.path.join(FROM, "indoors"), HOME, looks, st.surfaces(), [])

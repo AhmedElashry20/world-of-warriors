@@ -155,7 +155,7 @@ FWowSurface WowStreet(float3 Nw, float4 V, float2 Uv, float2 Uvx, float2 Uvy, fl
 	return S;
 }
 
-// Cloth and leaves: thin, lit through. Kind 0: woven; 1: a leaf; 2: woven, and hung by its upper edge alone.
+// Cloth and leaves: thin, lit through. Kind 0: woven; 1: a leaf; 2: woven, and hung by its upper edge alone; 3: so too, and new.
 FWowSurface WowStreetCloth(float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 Share, float3 Inst, float Any,
 	Texture2DArray Grain, Texture2DArray Relief, float WeaveLayer, float BlotLayer, float4 Air, out float3 Through)
 {
@@ -167,8 +167,11 @@ FWowSurface WowStreetCloth(float4 V, float2 Uv, float2 Uvx, float2 Uvy, float2 S
 	float3 Blot = Grain.SampleGrad(WOW_WRAP, float3(Uv * 0.45 + Any * float2(5.1, 2.7), BlotLayer), Uvx * 0.45, Uvy * 0.45).rgb;
 	float3 Own = WowLinear(V.rgb) * lerp(1.0, WowLinear(Inst), Share.x);
 	// Sun and washing took some of the dye, dust lies in the folds.
-	float3 Faded = lerp(Own, WowLuma(Own).xxx * 1.15 + 0.03, 0.12 + 0.25 * Blot.r);
-	S.Color = bLeaf ? Own : lerp(Faded * lerp(1.0, G.rgb * 2.0, 0.5), float3(0.34, 0.262, 0.175), 0.12 * Blot.g);
+	// (Less of both on dark cloth, where a little shows as mould would.)
+	const float Worn = Kind == 3 ? 0.12 : 1.0;
+	float Dark = lerp(0.3, 1.0, saturate(WowLuma(Own) * 6.0)) * Worn;
+	float3 Faded = lerp(Own, WowLuma(Own).xxx * 1.15 + 0.03 * Dark, (0.12 + 0.25 * Blot.r) * Dark);
+	S.Color = bLeaf ? Own : lerp(Faded * lerp(1.0, G.rgb * 2.0, lerp(0.28, 0.5, Worn)), float3(0.34, 0.262, 0.175), 0.12 * Blot.g * Dark);
 	S.Rough = bLeaf ? 0.55 : 0.95;
 	S.Spec = bLeaf ? 0.4 : 0.15;
 	S.AO = 1.0;
@@ -198,7 +201,7 @@ float3 WowStreetWind(float3 At, float3 N, float Alpha, float Sway, float T, floa
 	float Gust = 0.55 + 0.45 * sin(T * 0.43 - Along * 0.6);
 	float Beat = sin(T * 2.3 - Along * 3.0 + At.z * 0.011) + 0.45 * sin(T * 5.1 - Along * 7.0 + At.z * 0.03);
 	float Heavy = 1.0 - 0.6 * saturate(Wet * 1.3);
-	if (WowLookOf(Alpha) != 2)
+	if (WowLookOf(Alpha) != 2 && WowLookOf(Alpha) != 3)
 	{
 		return N * Sway * Gust * (5.0 * Beat + 3.0) * lerp(1.0, 2.4, Force) * Heavy;
 	}

@@ -114,7 +114,7 @@ own scripts; the scripts are in the repository, what they write into `unreal/Imp
 
 | What | Made by | From |
 |---|---|---|
-| `/Game/Cities/Textures/T_shop_rooms_2k`, `T_shop_depth` (`unreal/Tools/streets/pictures/`): the sixteen shops behind the glass | `indoors.sh` (`streets/indoors.py`, `streets/wares.py`, `streets/goods_sheet.swift`, `make_indoors.py`, `import_indoors.py`) | our own shapes, lit and photographed in Unreal; labels and brands made up, set in the fonts named below, with the CC0 photos of `streets/photos/SOURCES.csv` |
+| `/Game/Cities/Textures/T_shop_rooms_2k`, `T_shop_bare`, `T_shop_depth` (`unreal/Tools/streets/pictures/`): the sixteen shops behind the glass | `indoors.sh` (`streets/indoors.py`, `streets/wares.py`, `streets/goods_sheet.swift`, `make_indoors.py`, `import_indoors.py`) | our own shapes, lit and photographed in Unreal; labels and brands made up, set in the fonts named below, with the CC0 photos of `streets/photos/SOURCES.csv` |
 | `/Game/Streets` (shops, stalls, carts, cables, name boards, street plates) | `make_streets.py`, `import_streets.py` | our own work; the names are made up, set in IBM Plex Sans Arabic (OFL) |
 | `/Game/People` (the people of the streets, their clothes and moves, pigeons) | `make_people.sh`, `import_people.py` | Microsoft Rocketbox avatars and clips (MIT, above); robes, scarves and pigeons are our own work |
 | `/Game/Kit` (dressings, what lies about to be taken, their sounds) | `make_kit.sh`, `import_kit.py` | our own work |
@@ -122,6 +122,7 @@ own scripts; the scripts are in the repository, what they write into `unreal/Imp
 | `/Game/Modes` (flags, masts, posts, the supply drop, the storm) | `make_modes.py`, `import_modes.py` | our own work, with Poly Haven scans (CC0) already in `assets/models` |
 | `/Game/Streets` `M_StreetBurnt`, `M_StreetBare`, `M_StreetFire`, `loose_*`, `flames` (a burnt car, an emptied stall, fire, loose fruit) | `Tools/streets/loose.py`, `street_materials.py`, `Shaders/WowStreets.ush` | our own work, drawn from numbers |
 | `/Game/Streets/Meshes/arm_lamp` (the lamp on a wall), the houses' plaster in `M_Street` | `Tools/streets/above.py`, `street_materials.py`, `Shaders/WowStreets.ush` | our own work, drawn from numbers; the plaster's grain is a CC0 scan already in `assets/textures` |
+| `/Game/Streets/Meshes/sold_*` (what the shops set out before their doors: crates of fruit, sacks of spice, brass and copper, basins, rolls and piles of cloth, bread, cartons, robes on rails) | `Tools/streets/sold.py`, `make_sold_places.py`, `import_sold.py` | our own work, drawn from numbers; the cards and the cartons' labels are the streets' own printed sheet |
 | `/Game/Streets/Rooms`, `Floors_<city>` (what stands in the open houses: cushions, rugs, coffee, chests, floors, lanterns, ceiling fans, curtained windows) | `Tools/streets/home.py`, `import_rooms.py`, `Shaders/WowRooms.ush` | our own work, drawn from numbers; the carpets are the streets' own sheet |
 | `/Game/UI` (icons, weapons' outlines, small maps) | `draw_ui.py`, `draw_guns.py`, `import_ui.py` | the owner's icons in `assets/ui`; the rest our own work; the maps from OpenStreetMap data (ODbL) |
 | `/Game/Audio/Ambience` (the cities' sounds, the radio) | `make_sounds.py`, `import_ambience.py` | our own work, synthesised; no recording |

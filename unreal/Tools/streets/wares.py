@@ -26,6 +26,36 @@ class Shop:
     def __init__(self, name):
         self.s = Shape(name, "wood")
         self.lamps = []
+        self.loose = []
+
+    def free(self):
+        """What is drawn inside `with` stands or hangs by itself in the room: a picture of its own shows what is behind it
+        (bare()), and how thick it is goes into the depths, so that one can look past it (Shaders/WowCity.ush, WowShop)."""
+        shop = self
+
+        class Held:
+            def __enter__(self):
+                self.was = {k: len(x.i) for k, x in shop.s.sections.items()}
+
+            def __exit__(self, *_):
+                shop.loose.append({k: (self.was.get(k, 0), len(x.i)) for k, x in shop.s.sections.items() if len(x.i) > self.was.get(k, 0)})
+
+        return Held()
+
+    def bare(self, name):
+        """The same shop without what stands free in it."""
+        s = Shape(name, "wood")
+        for k, x in self.s.sections.items():
+            y = s.sections[k] = type(x)()
+            for rows in ("v", "n", "uv", "uv2", "c"):
+                setattr(y, rows, getattr(x, rows))
+            at = 0
+            for lo, hi in sorted(o[k] for o in self.loose if k in o):
+                y.i.extend(x.i[at:lo])
+                at = hi
+            y.i.extend(x.i[at:])
+        s.sections = {k: x for k, x in s.sections.items() if x.i}
+        return s
 
     # ---- Places
 

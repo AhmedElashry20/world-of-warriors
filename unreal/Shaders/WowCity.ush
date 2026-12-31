@@ -220,53 +220,97 @@ FWowSurface WowGround(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye,
 // (0.9: how far before the glass the pictures were taken from, by the shop's depth. Tools/make_indoors.py, EYE; Tools/streets/indoors.py, D.)
 float2 WowShopAt(float3 K) { return 1.0 - (0.5 + (K.xy - 0.5) * 0.9 / (0.9 + K.z)); }
 
-float WowShopFar(Texture2D Depth, float2 At, float2 Tile)
+// What stands at a point of the picture: x how far in the face of a thing that stands free is, y the room without it, z that
+// thing's back, w how much of the point it covers.
+float4 WowShopFar(Texture2D Depth, float2 At, float2 Tile)
 {
-	return Depth.SampleLevel(WOW_CLAMP, (Tile + clamp(At, float2(0.004, 0.008), float2(0.996, 0.992))) / float2(2, 8), 0).r;
+	return Depth.SampleLevel(WOW_CLAMP, (Tile + clamp(At, float2(0.002, 0.004), float2(0.998, 0.996))) / float2(2, 8), 0);
 }
 
-float3 WowShop(Texture2D Rooms, Texture2D Depth, float Id, float3 P, float3 Q, float3 Lo, float3 Hi, float Foot)
+// The shop of the number `Id`, seen along the ray from P (in the glass) to Q (the room's far side). Two pictures: the shop as it
+// is, and the shop without what stands free in it, so that one sees past a tray or a stool and not its colours drawn out.
+float3 WowShop(Texture2D Rooms, Texture2D Emptied, Texture2D Depth, float Id, float3 P, float3 Q, float3 Lo, float3 Hi, float Foot)
 {
 	float Nr = fmod(Id, 16.0);
 	float2 Tile = float2(fmod(Nr, 2.0), floor(Nr * 0.5));
 	float3 A = saturate((P - Lo) / (Hi - Lo)), B = saturate((Q - Lo) / (Hi - Lo)), K = B;
-	float S0 = 0.0, S1 = 1.0;
-	bool bMet = false, bFront = true;
-	const int Steps = Foot < 0.01 ? 28 : 14;
-	if (Foot < 0.03)
+	float Met = 1.0;
+	int What = 0;              // (1: a thing that stands free, 2: the room)
+	const bool bNear = Foot < 0.03;
+	if (bNear)
 	{
-		for (int I = 1; I <= Steps && !bMet; ++I)
+		const int Steps = clamp((int)(length((B - A) * float3(5.6, 2.85, 4.0)) / (Foot < 0.01 ? 0.11 : 0.24)), 10, Foot < 0.01 ? 44 : 20);
+		// (Each point begins a little further on than the one beside it, and than itself the frame before: what falls between two
+		// steps comes out soft and not as the teeth of a saw.)
+		const float Shift = frac(frac(dot(P, float3(127.1, 311.7, 74.7)) * 43.7585) + View.StateFrameIndexMod8 * 0.61803);
+		float S0 = 0.0;
+		bool bOver = false, bBehind = false;
+		for (int I = 0; I <= Steps && What == 0; ++I)
 		{
-			float Now = float(I) / Steps;
+			const float Now = min((I + Shift) / Steps, 1.0);
 			K = lerp(A, B, Now);
-			bool bBehind = K.z - WowShopFar(Depth, WowShopAt(K), Tile) > 0.012;
-			if (bBehind && bFront)
+			const float4 F = WowShopFar(Depth, WowShopAt(K), Tile);
+			const bool bOverNow = F.w > 0.5 && K.z > F.x, bBehindNow = K.z - F.y > 0.012;
+			float First = 2.0;
+			if (bOverNow && !bOver)
 			{
-				// Where the ray went behind: at a thing's face, or only past its edge (then it goes on, behind it)?
-				float E0 = S0, E1 = Now, Gap = 1.0;
+				// Past the face of something: did the ray go in at its face or its side, or by behind its back?
+				float E0 = S0, E1 = Now;
+				float4 M = F;
 				for (int J = 0; J < 6; ++J)
 				{
-					float Mid = 0.5 * (E0 + E1);
-					K = lerp(A, B, Mid);
-					float In = K.z - WowShopFar(Depth, WowShopAt(K), Tile) - 0.012;
+					const float Mid = 0.5 * (E0 + E1);
+					const float3 Km = lerp(A, B, Mid);
+					const float4 G = WowShopFar(Depth, WowShopAt(Km), Tile);
+					if (G.w > 0.5 && Km.z > G.x) { E1 = Mid; M = G; } else { E0 = Mid; }
+				}
+				if (lerp(A.z, B.z, E1) < M.z + 0.006) { First = Met = E1; What = 1; }
+			}
+			if (bBehindNow && !bBehind)
+			{
+				// Where the ray went behind: at a thing's face, or only past its edge (then it goes on, behind it)?
+				float E0 = S0, E1 = Now, Gap = K.z - F.y - 0.012;
+				for (int J = 0; J < 6; ++J)
+				{
+					const float Mid = 0.5 * (E0 + E1);
+					const float3 Km = lerp(A, B, Mid);
+					const float In = Km.z - WowShopFar(Depth, WowShopAt(Km), Tile).y - 0.012;
 					if (In > 0.0) { E1 = Mid; Gap = In; } else { E0 = Mid; }
 				}
-				if (Gap < 0.035) { S1 = E1; bMet = true; }
+				if (Gap < 0.035 && E1 < First) { Met = E1; What = 2; }
 			}
-			bFront = !bBehind;
+			bOver = bOverNow;
+			bBehind = bBehindNow;
 			S0 = Now;
 		}
-		K = lerp(A, B, S1);
+		K = lerp(A, B, Met);
 	}
 	float2 At = WowShopAt(K), Size;
 	Rooms.GetDimensions(Size.x, Size.y);
-	float Lod = clamp(log2(max(Foot * Size.x * 0.5 / (Hi.x - Lo.x), 1.0)), 0.0, 5.0);
-	float2 Edge = exp2(Lod) * float2(2, 8) / Size;
-	float3 C = Rooms.SampleLevel(WOW_CLAMP, (Tile + clamp(At, Edge, 1.0 - Edge)) / float2(2, 8), Lod).rgb;
-	if (Foot < 0.03 && !bMet)
+	const float Lod = clamp(log2(max(Foot * Size.x * 0.5 / (Hi.x - Lo.x), 1.0)), 0.0, 5.0);
+	const float2 Edge = exp2(Lod) * float2(2, 8) / Size, Part = float2(2, 8);
+	if (What == 1)
 	{
-		// What the picture's own eye could not see, behind a thing, is as what shows beside that thing, a little darker.
-		float Hid = smoothstep(0.02, 0.06, K.z - WowShopFar(Depth, At, Tile));
+		// (A hair in from its edge: there the picture mixes it with what is behind.)
+		const float2 E = float2(0.0015, 0.003);
+		const float2 In = float2(WowShopFar(Depth, At + float2(E.x, 0), Tile).w - WowShopFar(Depth, At - float2(E.x, 0), Tile).w,
+			WowShopFar(Depth, At + float2(0, E.y), Tile).w - WowShopFar(Depth, At - float2(0, E.y), Tile).w);
+		At += In * E * 1.4;
+		const float3 Own = Rooms.SampleLevel(WOW_CLAMP, (Tile + clamp(At, Edge, 1.0 - Edge)) / Part, Lod).rgb;
+		return Own * lerp(1.0, 0.62, K.z);
+	}
+	const float4 There = WowShopFar(Depth, At, Tile);
+	const float LodB = max(Lod - 1.0, 0.0);
+	// Behind a thing that stands free the second picture tells; everywhere else the first, which is twice as fine.
+	float3 C = Rooms.SampleLevel(WOW_CLAMP, (Tile + clamp(At, Edge, 1.0 - Edge)) / Part, Lod).rgb;
+	if (bNear && There.w > 0.004)
+	{
+		C = lerp(C, Emptied.SampleLevel(WOW_CLAMP, (Tile + clamp(At, Edge * 2.0, 1.0 - Edge * 2.0)) / Part, LodB).rgb, saturate(There.w * 12.0));
+	}
+	if (bNear && What == 0)
+	{
+		// What neither picture's eye could see, behind a counter, is as what shows beside that counter, a little darker.
+		const float Hid = smoothstep(0.02, 0.06, K.z - There.y);
 		if (Hid > 0.0)
 		{
 			float2 On = At - WowShopAt(lerp(A, B, 0.9)), By = At;
@@ -274,10 +318,10 @@ float3 WowShop(Texture2D Rooms, Texture2D Depth, float Id, float3 P, float3 Q, f
 			for (int N = 1; N <= 14; ++N)
 			{
 				By = At + On * N;
-				if (K.z - WowShopFar(Depth, By, Tile) < 0.03) { break; }
+				if (K.z - WowShopFar(Depth, By, Tile).y < 0.03) { break; }
 			}
 			By += On * 0.5;
-			C = lerp(C, Rooms.SampleLevel(WOW_CLAMP, (Tile + clamp(By, 0.02, 0.98)) / float2(2, 8), Lod + 1.5).rgb * 0.82, Hid);
+			C = lerp(C, Emptied.SampleLevel(WOW_CLAMP, (Tile + clamp(By, 0.02, 0.98)) / Part, LodB + 1.0).rgb * 0.82, Hid);
 		}
 	}
 	// The further in, the less of the day.
@@ -340,7 +384,7 @@ static const float3 WowAwningB[8] = { float3(0.9, 0.86, 0.76), float3(0.88, 0.85
 // weathered, how deep the glass is set (metres).
 FWowSurface WowOpening(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 VC, float4 Dvc, float2 Uv, float2 Size, float2 Own, float4 Woods[4], float3 Craft,
 	Texture2D Wood, Texture2D WoodR, Texture2D NoiseT, Texture2D Door, Texture2D DoorR, Texture2D DoorAo,
-	Texture2D Shut, Texture2D ShutR, Texture2D ShutAo, Texture2D Details, Texture2D Rooms, Texture2D Depth, float Night)
+	Texture2D Shut, Texture2D ShutR, Texture2D ShutAo, Texture2D Details, Texture2D Rooms, Texture2D Emptied, Texture2D Depth, float Night)
 {
 	FWowSurface S = (FWowSurface)0;
 	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
@@ -392,7 +436,7 @@ FWowSurface WowOpening(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye,
 		float3 Lo = float3(0.5 * (W - Rw), -Sill, 0.0), Hi = float3(0.5 * (W + Rw), max(H + 0.35, 2.7 - Sill), 3.2 + 1.8 * frac(Id * 0.61));
 		int Side;
 		float3 Q = At + R * WowBoxOut(At, R, Lo, Hi, Side);
-		float3 In = bShop ? WowShop(Rooms, Depth, Id, At, Q, Lo, Hi, Foot) * lerp(0.42, 0.8, Night) : WowRoom(Id, Q, Lo, Hi, Side) * 0.28;
+		float3 In = bShop ? WowShop(Rooms, Emptied, Depth, Id, At, Q, Lo, Hi, Foot) * lerp(0.42, 0.8, Night) : WowRoom(Id, Q, Lo, Hi, Side) * 0.28;
 		float X = fmod(Id, 2.0) > 0.5 ? U : 1.0 - U;
 		// Curtains: one side's, both sides', or a whole blind drawn; none.
 		float Drawn = lerp(0.3, 0.6, frac(Id * 0.37));
@@ -507,7 +551,7 @@ FWowSurface WowOpening(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye,
 
 // ---- The souq's goods and its open fronts (own_wares.gdshader)
 FWowSurface WowWares(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, float2 Uv2,
-	Texture2D Wares, Texture2D Rooms, Texture2D Depth)
+	Texture2D Wares, Texture2D Rooms, Texture2D Emptied, Texture2D Depth)
 {
 	FWowSurface S = (FWowSurface)0;
 	S.Normal = Nu;
@@ -522,7 +566,7 @@ FWowSurface WowWares(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, f
 		float3 Lo = float3(0.5 * (W - Rw), 0.0, 0.0), Hi = float3(0.5 * (W + Rw), H + 0.35, 3.2);
 		int Side;
 		float3 Q = At + R * WowBoxOut(At, R, Lo, Hi, Side);
-		S.Glow = WowShop(Rooms, Depth, Id, At, Q, Lo, Hi, max(length(Dxu), length(Dyu)) * 0.007) * 0.45;
+		S.Glow = WowShop(Rooms, Emptied, Depth, Id, At, Q, Lo, Hi, max(length(Dxu), length(Dyu)) * 0.007) * 0.45;
 		S.Rough = 1.0;
 		return S;
 	}

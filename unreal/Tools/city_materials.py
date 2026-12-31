@@ -75,6 +75,12 @@ def bring(source, asset, kind, nearest=False):
     elif kind == "mask":
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         t.set_editor_property("srgb", False)
+    elif kind == "plain":
+        # (Numbers that no packing may touch: four to a point, as they are.)
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+        t.set_editor_property("srgb", False)
+        t.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        t.set_editor_property("filter", unreal.TextureFilter.TF_DEFAULT)
     if nearest:
         t.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
     t.set_editor_property("virtual_texture_streaming", False)
@@ -360,6 +366,46 @@ def leaves_in_wind(g):
     MEL.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
 
 
+def shop_sheet(slot):
+    """The sheets of the shops behind the glass (Tools/make_indoors.py), by the name a material has for them."""
+    name = {"shop_rooms": "T_shop_rooms_2k", "shop_bare": "T_shop_bare", "shop_depth": "T_shop_depth"}.get(slot)
+    path = "%s/%s" % (TEXTURES, name)
+    return EAL.load_asset(path) if name and EAL.does_asset_exist(path) else None
+
+
+def openings(pick):
+    """Windows, doors and the shops' fronts."""
+    g = Graph("M_CityOpenings")
+    g.world(eye=True)
+    g.vertex_colour(slope=True)
+    g.uv(slope=False)
+    g.uv("Size", 1, slope=False)
+    g.uv("Own", 2, slope=False)
+    for n, k in (("wood_tex", "colour"), ("wood_rough", "mask"), ("noise_tex", "mask"), ("door_tex", "colour"), ("door_rough", "mask"), ("door_ao", "mask"),
+                 ("shutter_tex", "colour"), ("shutter_rough", "mask"), ("shutter_ao", "mask"), ("details", "colour"), ("shop_rooms", "colour"), ("shop_bare", "colour"), ("shop_depth", "plain")):
+        g.picture(n, shop_sheet(n) or pick("openings", n), k)
+    g.night()
+    g.weather()
+    g.fours(city_looks.woods(""))
+    return g.finish("WowOpeningLift(Pw, Eye, Own);\nfloat4 Woods[4] = { wood0, wood1, wood2, wood3 };\n"
+                               "FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, Own, Woods, craft.xyz, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
+                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_bare, shop_depth, Night);\n// (Under a rain cloud the eye opens to a third of the light: lamps left as by day would burn the shops white.)\nS.Glow *= lerp(1.0, 0.42, saturate(Wet) * (1.0 - saturate(Night)));\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
+
+
+def wares(pick):
+    """The souq's goods and its open fronts."""
+    g = Graph("M_CityWares")
+    g.world(eye=True)
+    g.vertex_colour()
+    g.uv()
+    g.uv("Shade", 1, slope=False)
+    for n, k in (("wares", "colour"), ("shop_rooms", "colour"), ("shop_bare", "colour"), ("shop_depth", "plain")):
+        g.picture(n, shop_sheet(n) or pick("own_wares", n), k)
+    g.night()
+    g.weather()
+    return g.finish("FWowSurface S = WowWares(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), Uv, Uvx, Uvy, Shade, wares, shop_rooms, shop_bare, shop_depth);\n// (As the openings' shops: under a rain cloud the eye opens, and lamps left as by day would burn white.)\nS.Glow *= lerp(1.0, 0.3, saturate(Wet) * (1.0 - saturate(Night)));")
+
+
 def masters(pick):
     """`pick(kind, name)`: a district texture to stand in the master (every instance sets its own)."""
     flat, white = unreal.load_asset(FLAT), unreal.load_asset(WHITE)   # (the engine's own)
@@ -432,30 +478,7 @@ float Low = Wet > 0.001 ? noise_tex.SampleLevel(WOW_WRAP, Pm / 11.0 + 0.23, 0).r
 Low *= smoothstep(0.985, 0.998, abs(Nw.z));      // (no pool stands on a slope)
 WowRainedGround(S, Pw, Eye, Wet, Rain, View.GameTime, Low, 1.0 - saturate(desert + sand_amount * 0.6));""")
 
-    g = Graph("M_CityOpenings")
-    g.world(eye=True)
-    g.vertex_colour(slope=True)
-    g.uv(slope=False)
-    g.uv("Size", 1, slope=False)
-    g.uv("Own", 2, slope=False)
-    for n, k in (("wood_tex", "colour"), ("wood_rough", "mask"), ("noise_tex", "mask"), ("door_tex", "colour"), ("door_rough", "mask"), ("door_ao", "mask"),
-                 ("shutter_tex", "colour"), ("shutter_rough", "mask"), ("shutter_ao", "mask"), ("details", "colour"), ("shop_rooms", "colour"), ("shop_depth", "mask")):
-        g.picture(n, pick("openings", n), k)
-    g.night()
-    g.weather()
-    g.fours(city_looks.woods(""))
-    out["openings"] = g.finish("WowOpeningLift(Pw, Eye, Own);\nfloat4 Woods[4] = { wood0, wood1, wood2, wood3 };\n"
-                               "FWowSurface S = WowOpening(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), float4(Vdx.xy, Vdy.xy), Uv, Size, Own, Woods, craft.xyz, wood_tex, wood_rough, noise_tex, door_tex, door_rough, door_ao, "
-                               "shutter_tex, shutter_rough, shutter_ao, details, shop_rooms, shop_depth, Night);\n// (Under a rain cloud the eye opens to a third of the light: lamps left as by day would burn the shops white.)\nS.Glow *= lerp(1.0, 0.42, saturate(Wet) * (1.0 - saturate(Night)));\nWowRained(S, Nw, Wet, VA < 0.37 ? 0.0 : 0.5);")
-
-    g = Graph("M_CityWares")
-    g.world(eye=True)
-    g.vertex_colour()
-    g.uv()
-    g.uv("Shade", 1, slope=False)
-    for n, k in (("wares", "colour"), ("shop_rooms", "colour"), ("shop_depth", "mask")):
-        g.picture(n, pick("own_wares", n), k)
-    out["own_wares"] = g.finish("FWowSurface S = WowWares(Pw, Pdx, Pdy, Nw, Eye, float4(VRgb, VA), Uv, Uvx, Uvy, Shade, wares, shop_rooms, shop_depth);")
+    out["openings"], out["own_wares"] = openings(pick), wares(pick)
 
     # The plain props: a picture on their own places, solid, cut out, or thinning at the edge.
     body = """FWowSurface S = (FWowSurface)0;

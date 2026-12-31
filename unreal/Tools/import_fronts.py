@@ -106,6 +106,21 @@ WALL = ("WowWall(Pw, Pdx, Pdy, Nw, %s, albedo_tex, normal_tex, rough_tex, ao_tex
         "sand_settle, relief, ashlar, roof_tint, brick_tint, patch_shift, second_look, wear_metres)")
 
 
+def glass(looks=(), export=""):
+    """A window's glass, and the room or the shop behind it."""
+    g = Graph("M_FrontGlass")
+    g.world(eye=True)
+    g.vertex_colour()
+    g.uv(slope=False)
+    g.uv("Size", 1, slope=False)
+    g.custom("Seed", 3, 1, 0.5)
+    for n, k in (("shop_rooms", "colour"), ("shop_bare", "colour"), ("shop_depth", "plain")):
+        g.picture(n, city_materials.shop_sheet(n) or city_materials.texture(picture(looks, n), REPO, export, n), k)
+    g.night()
+    g.weather()
+    return g.finish("FWowSurface S = WowKitGlass(Pw, Pdx, Pdy, Nw, Eye, VA, Uv, Size, Seed, shop_rooms, shop_bare, shop_depth, Night);\n// (As the openings' shops: under a rain cloud the eye opens, and lamps left as by day would burn white.)\nS.Glow *= lerp(1.0, 0.3, saturate(Wet) * (1.0 - saturate(Night)));")
+
+
 def masters(looks, export):
     """The kit's own materials, the same for every city: solid things, glass, a piece's share of the wall, the finishes."""
     colours, normals = stacks()
@@ -125,16 +140,7 @@ def masters(looks, export):
     g.night()
     out["solid"] = g.finish("FWowSurface S = WowKit(Pw, Pdx, Pdy, Nw, float4(VRgb, VA), Uv, Uvx, Uvy, Size, Tint, Seed, Paint, Trim, plaster, colours, normals, Night);")
 
-    g = Graph("M_FrontGlass")
-    g.world(eye=True)
-    g.vertex_colour()
-    g.uv(slope=False)
-    g.uv("Size", 1, slope=False)
-    g.custom("Seed", 3, 1, 0.5)
-    for n, k in (("shop_rooms", "colour"), ("shop_depth", "mask")):
-        g.picture(n, city_materials.texture(picture(looks, n), REPO, export, n), k)
-    g.night()
-    out["glass"] = g.finish("FWowSurface S = WowKitGlass(Pw, Pdx, Pdy, Nw, Eye, VA, Uv, Size, Seed, shop_rooms, shop_depth, Night);")
+    out["glass"] = glass(looks, export)
 
     g = Graph("M_FrontWall")
     g.world()

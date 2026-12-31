@@ -62,6 +62,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")
 	static int32 TakePieces(UMaterialInterface* Of, const TArray<FTransform>& Where);
 
+	// How far the corners of the level's meshes that are made of `Of` were lifted, over a flat export (a district on hills):
+	// for each of `Corners` (its place on the flat), the lowest corner straight over or under it, less its own height; cm.
+	// 1e9 where there is none.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static TArray<float> LiftsOf(UMaterialInterface* Of, const TArray<FVector>& Corners);
+
 	// What stops soldiers and bullets at `Mesh`: its own faces (`bSolid`), or nothing. An import wraps
 	// each mesh in a hull of its own, which round a ring of mountains takes in the whole city.
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")

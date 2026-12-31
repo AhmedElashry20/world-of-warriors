@@ -366,7 +366,8 @@ def banner(k):
     p = r.uniform(0, 9)
     s.of("printcloth", (1, 1, 1))
     s.sheet(lambda u, v: ((u - 0.5) * L, drop(u, 0.1) - h * v, 0.05 + 0.045 * math.sin(u * 13 + p) * (0.4 + v)), 28, 5, False, uv=lambda u, v: (u0 + (u1 - u0) * u, v0 + (v1 - v0) * v), sway=lambda u, v: 0.16 + 0.35 * v * math.sin(math.pi * u))
-    s.sheet(lambda u, v: ((0.5 - u) * L, drop(1 - u, 0.1) - h * v, 0.05 + 0.045 * math.sin((1 - u) * 13 + p) * (0.4 + v)), 28, 5, False, uv=lambda u, v: (u0 + 0.0002, v0 + (v1 - v0) * 0.02), sway=lambda u, v: 0.16 + 0.35 * v * math.sin(math.pi * u))
+    # (Its back, a finger's breadth behind: the cloth is drawn from both sides.)
+    s.sheet(lambda u, v: ((0.5 - u) * L, drop(1 - u, 0.1) - h * v, 0.04 + 0.045 * math.sin((1 - u) * 13 + p) * (0.4 + v)), 28, 5, False, uv=lambda u, v: (u0 + 0.0002, v0 + (v1 - v0) * 0.02), sway=lambda u, v: 0.16 + 0.35 * v * math.sin(math.pi * u))
     s.of("sack", "#b0a080")
     for sx in (-1, 1):
         for y in (0.0, -h):

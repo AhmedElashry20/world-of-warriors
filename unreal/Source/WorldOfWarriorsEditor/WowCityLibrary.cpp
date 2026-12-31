@@ -1305,6 +1305,66 @@ int32 UWowCityLibrary::TakePieces(UMaterialInterface* Of, const TArray<FTransfor
 	return Taken;
 }
 
+TArray<float> UWowCityLibrary::LiftsOf(UMaterialInterface* Of, const TArray<FVector>& Corners)
+{
+	constexpr float None = 1.e9f;
+	TArray<float> Out;
+	Out.Init(None, Corners.Num());
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || !Of)
+	{
+		return Out;
+	}
+	// (By the square centimetre: a corner is looked for in its own and those round it.)
+	TMultiMap<FIntPoint, int32> Near;
+	for (int32 K = 0; K < Corners.Num(); ++K)
+	{
+		Near.Add(FIntPoint(FMath::FloorToInt32(Corners[K].X), FMath::FloorToInt32(Corners[K].Y)), K);
+	}
+	TSet<const UStaticMesh*> Seen;
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
+		const int32 Its = M ? M->GetStaticMaterials().IndexOfByPredicate([Of](const FStaticMaterial& S) { return S.MaterialInterface == Of; }) : INDEX_NONE;
+		const FMeshDescription* D = Its != INDEX_NONE && M->GetNumSourceModels() ? M->GetMeshDescription(0) : nullptr;
+		if (!D || Seen.Contains(M))
+		{
+			continue;
+		}
+		Seen.Add(M);
+		const FTransform Stands = It->GetActorTransform();
+		FStaticMeshConstAttributes A(*D);
+		TPolygonGroupAttributesConstRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
+		TVertexAttributesConstRef<FVector3f> Pos = A.GetVertexPositions();
+		for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
+		{
+			if (Slot[Group] != M->GetStaticMaterials()[Its].ImportedMaterialSlotName)
+			{
+				continue;
+			}
+			for (const FTriangleID Tri : D->GetPolygonGroupTriangles(Group))
+			{
+				for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Tri))
+				{
+					const FVector P = Stands.TransformPosition(FVector(Pos[D->GetVertexInstanceVertex(V)]));
+					const FIntPoint Cell(FMath::FloorToInt32(P.X), FMath::FloorToInt32(P.Y));
+					for (int32 K = 0; K < 9; ++K)
+					{
+						for (auto Hit = Near.CreateConstKeyIterator(Cell + FIntPoint(K % 3 - 1, K / 3 - 1)); Hit; ++Hit)
+						{
+							if (FVector::DistSquaredXY(Corners[Hit.Value()], P) < 0.25)
+							{
+								Out[Hit.Value()] = FMath::Min(Out[Hit.Value()], static_cast<float>(P.Z - Corners[Hit.Value()].Z));
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return Out;
+}
+
 void UWowCityLibrary::LinkDoorways(AWowDoors* Doors)
 {
 	if (UNavigationSystemV1* Nav = Doors ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(Doors->GetWorld()) : nullptr)
