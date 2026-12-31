@@ -247,7 +247,7 @@ FWowSurface WowKitGlass(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye
 		S.Rough = 0.9f;
 		S.Spec = 0.0f;
 		S.Color = 0.01f;
-		S.Glow = In * lerp(0.85f, WOW_NIGHT_GLOW * 1.4f, Night) * lerp(1.0f, float3(1.0f, 0.82f, 0.58f), Night);
+		S.Glow = In * lerp(0.40f, WOW_NIGHT_GLOW * 1.5f, Night) * lerp(1.0f, float3(1.0f, 0.82f, 0.58f), Night);
 		return S;
 	}
 	if (bLattice)

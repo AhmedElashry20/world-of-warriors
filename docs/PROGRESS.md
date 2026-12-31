@@ -14636,3 +14636,28 @@ Pictures: `docs/screens/2026-12-30_people/`.
 - The Mac's program was not made again. Nothing here was tried on a phone, a PC or a console.
 
 Pictures: `docs/screens/2026-12-31_doors/`.
+
+## 2026-12-31 (second) — Unreal: the shops behind the glass
+
+**Completed**
+- **Sixteen new shops**: grocer, spices, cloth, greengrocer, bakery, telephones, pharmacy, sweets, brass, household, books, perfume,
+  clothes, barber, electrics and coffee house. Each is a furnished room of our own making (up to a few hundred thousand triangles),
+  lit by its own lamps with Lumen and photographed from the street; Arabic labels on tins, boxes and bottles, made-up brands.
+- They stand in for the first version's pictures in every city, so no map had to be made again. As before, each front unfolds its
+  picture into a room with depth as one walks past.
+- **What was behind a thing is no longer smeared across the room**: the eye's ray is followed to the exact place where it meets
+  something, and what the picture could not see takes the look of what is beside it.
+- By day the shops are darker than the street, by night they light it.
+
+**Checked**
+- Looked at in Beirut by day and by night and beside a door in Algiers; no material failed to compile.
+- What it costs, Beirut's market at 1920x1080, Ultra, the old drawing and the new in turn, twice each, four views: 48 to 58 frames a
+  second both ways, no difference beyond the runs' own.
+
+**Not done, or not tried**
+- Seen from far to the side, a chair or a stand still draws out a little: the picture knows only its front.
+- The clothes hung outside some shops, and boards that lie one over the other, are the first version's still.
+- The two sheets are 4096 by 8192 now, twice the size each way of before; a phone will want them smaller. Not measured there.
+- Dubai, Riyadh and the other cities use the same pictures and shaders but were not looked at one by one.
+
+Pictures: `docs/screens/2026-12-31_shops/`.

@@ -146,6 +146,19 @@ class Shop:
     def heap(self, at, r, h, col):
         self.lathe([(1, 0), (0.86, 0.17), (0.6, 0.47), (0.32, 0.8), (0.12, 0.97), (0, 1.0)], at, ("grain", col), (r, h), 24, crease=80.0)
 
+    def melon(self, at, r):
+        """A watermelon, lying: dark, with paler bands of uneven width from end to end."""
+        s = self.s
+        s.of("skin", (1, 1, 1))
+        off, wave = R.uniform(0, 6), R.uniform(0.7, 1.3)
+
+        def look(u, v):
+            k = 0.5 + 0.5 * math.sin(TAU * u * 9 + 0.7 * math.sin(v * 17 * wave + off) + 0.4 * math.sin(v * 41 + 5 * u))
+            k = min(1.0, max(0.0, (k - 0.35) * 2.2))
+            return tuple(a + (b - a) * k for a, b in zip((0.06, 0.15, 0.05), (0.36, 0.52, 0.2)))
+        with s.go(self.turn((at[0], at[1], at[2] + r), (R.uniform(0.9, 2.2), R.uniform(-0.3, 0.3), R.uniform(0, 6)))):
+            s.sheet(lambda u, v: (r * math.sin(math.pi * v) * math.cos(TAU * u), -r * 1.12 * math.cos(math.pi * v), -r * math.sin(math.pi * v) * math.sin(TAU * u)), 54, 24, col=look)
+
     def pile(self, at, w, d, kind, layers=2, tilt=0.0):
         """Fruit in a tray `w` by `d`, heaped a little to the middle."""
         col, r, long_ = FRUIT[kind]
@@ -161,7 +174,7 @@ class Shop:
                     z = r * (0.9 + 1.55 * k) + 0.25 * r * (1 - (2 * x / w) ** 2)
                     c = tuple(min(1, max(0, v * R.uniform(0.82, 1.15))) for v in col)
                     rot = (R.uniform(-0.5, 0.5), R.uniform(-0.5, 0.5), R.uniform(0, 6)) if long_ < 1.6 else (R.uniform(-0.15, 0.15), 0, R.uniform(-0.2, 0.2))
-                    n = (10, 7) if r > 0.03 else (9, 6)
+                    n = (14, 9) if r > 0.03 else (12, 8)
                     self.egg((at[0] + x, at[1] + y * ct - z * st, at[2] + z * ct + y * st), (r * long_, r, r), ("leather" if kind in ("orange", "lemon", "potato") else "plastic", c), rot, *n, dent=0.12 if kind in ("apple", "tomato", "orange") else 0.0)
 
     def crate(self, at, w=0.5, d=0.36, h=0.16, kind="orange", layers=2, tilt=0.0, col=(0.62, 0.45, 0.27)):

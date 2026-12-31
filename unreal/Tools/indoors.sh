@@ -10,7 +10,7 @@ LOG="$ROOT/Saved/Logs/Indoors.log"
 python3 "$ROOT/Tools/make_indoors.py" $1 || exit 1
 rm -rf "$ROOT/Content/IndoorsForAWhile"
 caffeinate -i "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$ROOT/WorldOfWarriors.uproject" -RenderOffscreen -unattended -nosplash -nosound -abslog="$LOG" \
-	-ExecCmds="r.VSync 0,py \"$ROOT/Tools/import_indoors.py\"" > /dev/null 2>&1
+	-ExecCmds="r.VSync 0,py $ROOT/Tools/import_indoors.py" > /dev/null 2>&1
 rm -rf "$ROOT/Content/IndoorsForAWhile"
 grep -oE "\[streets\] indoors.*|LogPython: Error.*|Fatal.*|appError.*" "$LOG" | sort -u | cut -c1-240
 [ -n "$1" ] && exit 0

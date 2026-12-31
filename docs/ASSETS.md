@@ -114,6 +114,7 @@ own scripts; the scripts are in the repository, what they write into `unreal/Imp
 
 | What | Made by | From |
 |---|---|---|
+| `/Game/Cities/Textures/T_shop_rooms_2k`, `T_shop_depth` (`unreal/Tools/streets/pictures/`): the sixteen shops behind the glass | `indoors.sh` (`streets/indoors.py`, `streets/wares.py`, `streets/goods_sheet.swift`, `make_indoors.py`, `import_indoors.py`) | our own shapes, lit and photographed in Unreal; labels and brands made up, set in the fonts named below, with the CC0 photos of `streets/photos/SOURCES.csv` |
 | `/Game/Streets` (shops, stalls, carts, cables, name boards, street plates) | `make_streets.py`, `import_streets.py` | our own work; the names are made up, set in IBM Plex Sans Arabic (OFL) |
 | `/Game/People` (the people of the streets, their clothes and moves, pigeons) | `make_people.sh`, `import_people.py` | Microsoft Rocketbox avatars and clips (MIT, above); robes, scarves and pigeons are our own work |
 | `/Game/Kit` (dressings, what lies about to be taken, their sounds) | `make_kit.sh`, `import_kit.py` | our own work |

@@ -54,9 +54,11 @@ def material():
         return g.finish("""FWowSurface S = (FWowSurface)0;
 int Kind = WowLookOf(VA);
 float3 C = Sheet.SampleGrad(WOW_CLAMP, Uv, Uvx, Uvy).rgb, L = WowLinear(VRgb);
-S.Color = Kind < 2 ? C * L : L * 0.5;
-S.Rough = Kind == 0 ? 0.42 : 0.3; S.Spec = 0.4; S.AO = 1.0; S.Normal = float3(0, 0, 1);
-S.Glow = Kind == 0 ? 0.0 : Kind == 1 ? C * 1.1 : L * (Kind == 2 ? 1.2 : Kind == 3 ? 4.0 : 12.0);""", tangent=True)
+// (Every number says that it is a float: a choice between two that do not is made in 64 bits, which Metal refuses.)
+float Lit = Kind == 2 ? 1.2f : (Kind == 3 ? 4.0f : 12.0f);
+S.Color = Kind < 2 ? C * L : L * 0.5f;
+S.Rough = Kind == 0 ? 0.42f : 0.3f; S.Spec = 0.4f; S.AO = 1.0f; S.Normal = float3(0.0f, 0.0f, 1.0f);
+S.Glow = Kind == 0 ? float3(0.0f, 0.0f, 0.0f) : (Kind == 1 ? C * 0.85f : L * Lit);""", tangent=True)
     finally:
         sm.HOME = was
 
@@ -77,7 +79,10 @@ class Taker:
         self.actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
         w, d, h = self.plan["room"]
         eye = self.plan["eye"]
-        wide = self.plan["picture"][0]
+        wide = self.plan["picture"][0] * 2          # (made half as wide by the sheet: the lamps' soft shadows are grainy)
+        # (The virtual shadow maps come out in tatters in a picture taken this way.)
+        for order in ("r.Shadow.Virtual.Enable 0", "r.Shadow.MaxResolution 4096", "r.Shadow.TexelsPerPixelRectlight 4", "r.Shadow.RadiusThreshold 0", "r.Lumen.ScreenProbeGather.DownsampleFactor 8"):
+            unreal.SystemLibrary.execute_console_command(None, order)
         self.film = unreal.RenderingLibrary.create_render_target2d(unreal.EditorLevelLibrary.get_editor_world(), wide, int(round(wide * h / w)), unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
         self.eye = self.actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(-eye * 100, 0, h * 50), unreal.Rotator(0, 0, 0))
         c = self.capture = self.eye.capture_component2d
@@ -87,10 +92,11 @@ class Taker:
         c.set_editor_property("capture_every_frame", False)
         c.set_editor_property("capture_on_movement", False)
         c.set_editor_property("always_persist_rendering_state", True)
+        c.set_editor_property("show_flag_settings", [unreal.EngineShowFlagsSetting(show_flag_name=n, enabled=True) for n in ("AntiAliasing", "TemporalAA")])
         p = c.get_editor_property("post_process_settings")
         for k, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_bias=EXPOSURE, auto_exposure_apply_physical_camera_exposure=False,
                          dynamic_global_illumination_method=unreal.DynamicGlobalIlluminationMethod.LUMEN, reflection_method=unreal.ReflectionMethod.LUMEN,
-                         lumen_scene_detail=4.0, lumen_final_gather_quality=4.0, bloom_intensity=0.15, vignette_intensity=0.0, ambient_occlusion_intensity=0.6, film_slope=0.8, film_toe=0.45).items():
+                         lumen_scene_detail=4.0, lumen_final_gather_quality=4.0, bloom_intensity=0.15, vignette_intensity=0.0, ambient_occlusion_intensity=0.6, film_slope=0.88, film_toe=0.55, color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1.0), color_contrast=unreal.Vector4(1.08, 1.08, 1.08, 1.0)).items():
             p.set_editor_property("override_" + k, True)
             p.set_editor_property(k, v)
         c.set_editor_property("post_process_settings", p)
@@ -139,17 +145,21 @@ class Taker:
         self.here.append(shop)
         w, d, h = self.plan["room"]
         for at, long_, wide, colour, power in self.plan["shops"][name]:
-            self.light(at, long_, wide, colour, power)
+            # (A long lamp is several short ones: the shadow of one large light comes away from what throws it.)
+            n = max(1, int(round(long_ / 0.45)))
+            for k in range(n):
+                self.light((at[0] + ((k + 0.5) / n - 0.5) * long_ * 0.75, at[1], at[2]), 0.12, 0.08, colour, power / n)
         # The day that comes in from the street.
         day = self.light((0, -0.9, 1.7), w, h, (0.86, 0.93, 1.0), 0.55)
         day.set_actor_rotation(unreal.Rotator(0, -8, 0), False)
+        day.rect_light_component.set_cast_shadows(False)          # (it would throw every lantern on the ceiling)
 
     def end(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
         unreal.SystemLibrary.quit_editor()
 
 
-EXPOSURE = 0.0
+EXPOSURE = 0.25
 
 if __name__ == "__main__":
     if "sheets" in sys.argv[1:]:
