@@ -110,5 +110,6 @@ private:
 	FString WorkFile;
 	FName WorkCity;
 	int32 Failed = 0;                // in a row
+	int32 Wrong = 0;                 // times the file at hand came whole and was not what it should be
 	double TryAt = 0.0;
 };

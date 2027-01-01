@@ -257,6 +257,22 @@ def main():
                 print("   %-14s %4d %3d    (first seen: %d burnt)" % (who, v[-1][0], v[-1][1], v[0][1]))
         result["cars"] = {who: v[-1] for who, v in cars.items() if v}
 
+    # ---- The clothes, as each machine was told and as it draws them ----
+    # (A dressing in the hand or round an arm is no part of them: M_Kit.. of Combat/WowMedView.cpp.)
+    worn = {who: {f[0]: (f[1], ",".join(m for m in f[2].split(",") if not m.startswith("M_Kit"))) for kind, _, f in runs[who] if kind == "WORN"} for who in runs}
+    if any(worn.values()):
+        print("\nWORN              each man's outfit as the server has it | on which machines the same, and drawn as on his own")
+        for who in clients:
+            looks = [v[1] for v in worn[who].values()]
+            print("   on %-6s %d men, %d different looks" % (who, len(looks), len(set(looks))))
+        for man, (wire, _) in sorted(worn.get("server", {}).items()):
+            at_home = worn.get(man, {}).get(man)
+            for who in clients:
+                seen = worn[who].get(man)
+                if seen and who != man:
+                    print("   %-6s %-34s | on %s: %s, %s" % (man, wire, who, "the same" if seen[0] == wire else "OTHER (%s)" % seen[0],
+                        "-" if not at_home else "drawn the same" if seen[1] == at_home[1] else "drawn OTHERWISE (%s | %s)" % (seen[1], at_home[1])))
+
     # ---- The doors: whether each process holds the same ones for open as the server did within that second (the street's
     # people open and shut them all the time; whoever comes back later is asked too).
     doors = {who: [(t, f[0], f[1]) for kind, t, f in runs[who] if kind == "DOORS"] for who in runs}

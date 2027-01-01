@@ -1,9 +1,12 @@
 #include "World/WowStormWall.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -23,6 +26,24 @@ namespace WowStorm
 	constexpr double HighWall = 128.0;   // and at the last, when it stands over the street
 	constexpr double Gathers = 6.0;      // seconds it takes to come up, and to fall when a round is over
 	constexpr double Heard = 70.0;       // m from its face its roar is a third of itself
+	constexpr double Ln2 = 0.6931471805599453;
+
+	/**
+	 * What a metre of the air before it takes of what is behind (1/m), from the eye to `To` (cm): the weather's own
+	 * dust and fog lie before the wall as before everything else, and the engine does not lay them on a thing it marches
+	 * through. Without it the wall stood clear in a sandstorm that hid the towers before it. (HeightFogCommon.ush.)
+	 */
+	double Veil(const UExponentialHeightFogComponent* Fog, double Eye, double To)
+	{
+		if (!Fog || !Fog->IsVisible())
+		{
+			return 0.0;
+		}
+		const double Falloff = FMath::Max<double>(Fog->FogHeightFalloff, 0.001) * 0.001, Foot = Fog->GetComponentLocation().Z;
+		const double At = FMath::Pow(2.0, -Falloff * FMath::Max(Eye - Foot, -1.0e5)), Way = Falloff * (To - Eye);
+		const double Mean = FMath::Abs(Way) > 0.01 ? (1.0 - FMath::Pow(2.0, -Way)) / (Way * Ln2) : 1.0;
+		return Fog->FogDensity * 0.1 * Ln2 * At * Mean;
+	}
 }
 
 bool UWowStormSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -137,6 +158,14 @@ void UWowStormSubsystem::Tick(float DeltaTime)
 		Look->SetVectorParameterValue(TEXT("Roll"), FLinearColor(Roll));
 		Look->SetScalarParameterValue(TEXT("Tall"), static_cast<float>(FMath::Lerp(WowStorm::LowWall, WowStorm::HighWall, FMath::Sqrt(Closed))));
 		Look->SetScalarParameterValue(TEXT("Amount"), Amount);
+		if (!Fog.IsValid())
+		{
+			if (TActorIterator<AExponentialHeightFog> It(GetWorld()); It)
+			{
+				Fog = It->GetComponent();
+			}
+		}
+		Look->SetScalarParameterValue(TEXT("Veil"), static_cast<float>(WowStorm::Veil(Fog.Get(), Eye.Z, Ground + 3000.0)));
 	}
 	if (Roar)
 	{

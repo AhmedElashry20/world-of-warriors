@@ -1,5 +1,5 @@
 #!/bin/sh
-# A city fetched from inside the packed game (Source/WorldOfWarriors/Tests/WowPacksTests.cpp), from a file
+# A city fetched from inside the packed game (Source/WorldOfWarriors/Online/WowPacksTrial.cpp), from a file
 # server on this machine. First: FIRST="Riyadh Test" sh Tools/package_mac.sh Development <folder>
 # Usage: sh Tools/packs_test.sh <that folder> [city, default the first left out] [options of packs_server.py, as "--slow 40 --drop 5"]
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

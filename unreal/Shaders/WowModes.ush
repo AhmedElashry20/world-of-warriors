@@ -60,7 +60,8 @@ float ModeDust(Texture3D Noise, float3 Pm, float4 Ring, float3 Roll, float Tall,
 	return D;
 }
 
-float4 ModeStorm(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ring, float3 Roll, float Tall, float Amount, float2 Pixel)
+// (`Veil`: what a metre of the weather's own dust takes of what is behind it, 1/m.)
+float4 ModeStorm(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ring, float3 Roll, float Tall, float Amount, float Veil, float2 Pixel)
 {
 	float3 Ray = normalize(To - Eye), E = Eye * 0.01;
 	float T1 = min(Depth / max(dot(Ray, Fore), 0.001) * 0.01, 3000.0), T0 = 0.0;
@@ -109,7 +110,8 @@ float4 ModeStorm(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 For
 	float3 Colour = Sum / max(A, 0.001);
 	float Haze = 1.0 - exp(-max(Seen, 0.0) / 2200.0);
 	float3 Air = ModeSky(normalize(float3(Ray.xy, 0.12))) * 0.8 + Sun * 0.10;
-	return float4(lerp(Colour, Air, Haze), A);
+	// (Thinner for the dust before it, and what shows through is that dust: the picture behind has it on already.)
+	return float4(lerp(Colour, Air, Haze), A * exp(-Veil * max(Seen, 0.0)));
 }
 
 // ---- Signal smoke

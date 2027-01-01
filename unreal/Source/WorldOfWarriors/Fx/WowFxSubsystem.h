@@ -295,6 +295,7 @@ private:
 	float OwnBeams = 1.f;
 	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 	float ClearFog = 0.f;
+	float ClearBeams = 1.f;  // the map's own VolumetricFogExtinctionScale
 	FLinearColor ClearFogColour = FLinearColor::Black;
 	FColor ClearFogWhite = FColor::White;
 	double FogLookLeft = 0.0;

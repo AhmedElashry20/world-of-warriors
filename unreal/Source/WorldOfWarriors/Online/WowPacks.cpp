@@ -272,6 +272,7 @@ void UWowPacks::Fetch(FName City)
 	if (Queue.Num() == 1)
 	{
 		Failed = 0;
+		Wrong = 0;
 		TryAt = 0.0;
 	}
 	UE_LOG(LogWow, Log, TEXT("Packs: %s asked for"), *City.ToString());
@@ -288,6 +289,7 @@ void UWowPacks::Pause(FName City)
 	}
 	Queue.Remove(City);
 	Failed = 0;
+	Wrong = 0;
 }
 
 void UWowPacks::Press(FName City)
@@ -382,6 +384,7 @@ void UWowPacks::GiveUp(FName City, ETrouble Why)
 	Cities.Find(City)->Trouble = Why;
 	Queue.Remove(City);
 	Failed = 0;
+	Wrong = 0;
 	TryAt = 0.0;
 }
 
@@ -468,12 +471,13 @@ void UWowPacks::Tick(float DeltaTime)
 			if (bWell)
 			{
 				Failed = Was == EWork::Writing ? 0 : Failed;
+				Wrong = Was == EWork::Summing ? 0 : Wrong;
 			}
 			else if (Was == EWork::Summing)
 			{
-				// (What came twice and is wrong twice is not this build's.)
-				++Failed;
-				if (Failed >= 2)
+				// (What came twice and is wrong twice is not this build's. Counted by itself: each piece that comes
+				// well puts Failed back to none, and a bad file would be fetched for ever, at the player's cost.)
+				if (++Wrong >= 2)
 				{
 					GiveUp(Queue[0], ETrouble::Broken);
 				}

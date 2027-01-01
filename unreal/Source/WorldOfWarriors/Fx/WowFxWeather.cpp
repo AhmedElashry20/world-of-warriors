@@ -35,6 +35,7 @@
 
 namespace
 {
+	constexpr double DustNear = 2.0 * 0.6931472;
 	const FColor StormDust(204, 142, 88);  // the volumetric fog's own colour in a storm
 
 	double Volume(double Db)
@@ -93,6 +94,7 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 			{
 				Fog = F;
 				ClearFog = F->FogDensity;
+				ClearBeams = F->VolumetricFogExtinctionScale;
 				ClearFogColour = F->FogInscatteringLuminance;
 				ClearFogWhite = F->VolumetricFogAlbedo;
 				ShownFog = -1.0;
@@ -114,6 +116,11 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	{
 		ShownFog = Density;
 		Fog->SetFogDensity(static_cast<float>(Density));
+		// The maps' thin air is made thicker near by, for the sun's beams to stand in it. The dust is not: it
+		// would leave him a third of the sight it leaves the bots. (At DustNear the near fog loses what the far
+		// one does: VolumetricFog.usf takes half the density, HeightFogCommon.ush two to its power.)
+		const double Dusty = Density > 0.0 ? FMath::Clamp(Haze / Density, 0.0, 1.0) : 0.0;
+		Fog->SetVolumetricFogExtinctionScale(static_cast<float>(FMath::Lerp<double>(ClearBeams, DustNear, Dusty)));
 		const float D = static_cast<float>(FMath::Clamp(ShownDust * 1.6, 0.0, 1.0));
 		Fog->SetVolumetricFogAlbedo(FMath::Lerp(FLinearColor(ClearFogWhite), FLinearColor(StormDust), D).ToFColor(true));
 		Fog->SetSkyAtmosphereAmbientContributionColorScale(FMath::Lerp(FLinearColor::White, FLinearColor(1.f, 0.62f, 0.36f), D));

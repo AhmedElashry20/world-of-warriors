@@ -14802,3 +14802,45 @@ Pictures: `docs/screens/2026-12-31_knocked/`.
 - Not tried on a phone, a PC or a console, nor with several players on them.
 
 Pictures: `docs/screens/2027-01-01_modern/`.
+
+## 2027-01-01 — Unreal: the store and the wardrobe, each city as a download of its own, and the city that goes on to the horizon
+
+**Completed**
+- **The store and the wardrobe**, in the menu with the soldier standing beside them: 154 cards, each photographed from the thing itself.
+  What the hand is on, he tries on, parachutes too. Looks only, nothing by chance, nothing that runs out. Warrior stars, earned by playing,
+  buy the cities' collection. **Nothing can be bought with money yet**: that part is shown as "soon".
+- **What a player wears, the others see**, and bots dress as well in the modes without sides.
+- **Each city as a download of its own**: with `FIRST="Riyadh Test"` the game is packed small and the other 21 cities are fetched from the cities'
+  page, checked by their sums, and go on from where they stopped. The normal build still holds them all.
+- **The city past the match's ground**: quarters with streets, parked cars, yards, gardens and mosques round all 21 cities, in place of boxes on
+  bare sand; in the districts of today, houses along the map's own streets. Roofs of five kinds.
+- **The horizon**: the plain was not drawn at all in the old cities, and a dark band like a sea stood there. It is now, and runs past the horizon.
+- **The sea** is one sea from the harbour to the horizon: near and far water had two colours, Algiers had a bank of sand before its port, and
+  Beirut, Algiers and Tripoli had dark slivers lying on the water.
+- **A dust storm as thick for the player as for the bots.** The maps' thin air is made three times thicker near by for the sun's beams, and the
+  dust was made so too: he saw some 7 m where the bots saw 22. And the circle's wall of sand no longer stands out white in the dust that hides the
+  towers before it.
+- **Smoke that drifts** and thins at its edges, and **blood that stays red** on a pale wall in the sun.
+
+**Checked**
+- The store: every page, every card, trying on, buying with stars, and a match played in what was bought. All passed, in a file of the test's own.
+- **Clothes between machines**: a server and two players on this Mac, each with a wardrobe of his own, at a ping of 60 ms with one packet in a
+  hundred lost: each saw the other in what he had put on. In the same run 80 shots were fired and decided, and none was refused.
+- **The downloads, in the packed game and against a page on this Mac**: KAFD on a slow line, stopped, gone on with and played in; the New Capital
+  with the line cut twice; West Bay with a spoiled file, fetched again; the walled town with a file that is always spoiled: given up after
+  two tries, and said so. What was fetched is still there after the game is closed and opened. The small game is 2.1 GB, and a city 49 to 409 MB.
+- The far city: looked at from the air in seventeen of the cities by day, and some by night; 38 to 60 frames a second at 1600x900.
+- A jump over Downtown Dubai in clear air, and over KAFD in rain, dust and a storm. Old Riyadh's street in the four weathers: **51 to 58 frames a
+  second in each of them, the storm too** (1600x900, the card 16 to 19 ms).
+- The rules' tests: 464 tests, 980924 checks, none failed. The editor's and the game's builds succeeded.
+
+**Not done, or not tried**
+- No money: the billing of the stores is not connected, and what a player owns is kept on his own device until there is a service for accounts.
+- The downloads need a place on the internet to be put on (`unreal/Docs/PACKS_OWNER.ar.md`). They were not tried from a real one.
+- In a full storm one who jumps sees neither ground nor roofs until some 20 m above them.
+- Deira's creek has slivers of water lying on the land at both its ends. The match's own ground is no larger than it was.
+- The operation was jumped in Downtown Dubai but not played to its end there, nor at all in the Marina, West Bay and the New Capital.
+- Not tried on a phone, a PC or a console.
+
+Pictures: `docs/screens/2027-01-01_store/`.
+

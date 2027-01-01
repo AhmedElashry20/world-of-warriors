@@ -2,6 +2,7 @@
 // the cities' page before, while it comes, stopped and gone on with, and in place; then a match in it.
 //   -WowPack=Cairo   the city (default: the first of those left out)
 // In the editor, and in a build with every city, there is nothing to fetch and the test says so.
+// (Here and not in Tests: what is in a folder of that name is left out of a game's own build, and this is for one.)
 // The pictures are Saved/Screenshots/*/Packs_<step>.png.
 
 #include "Misc/AutomationTest.h"

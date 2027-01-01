@@ -394,7 +394,8 @@ def storm_look():
     g.four("Roll", (0, 0, 0, 0))
     g.scalar("Tall", 90.0)
     g.scalar("Amount", 1.0)
-    return g.seen("ModeStorm(Noise, Eye, At, Depth, View.ViewForward, Ring, Roll.xyz, Tall, Amount, Parameters.SvPosition.xy)")
+    g.scalar("Veil", 0.0)
+    return g.seen("ModeStorm(Noise, Eye, At, Depth, View.ViewForward, Ring, Roll.xyz, Tall, Amount, Veil, Parameters.SvPosition.xy)")
 
 
 def plume_look():

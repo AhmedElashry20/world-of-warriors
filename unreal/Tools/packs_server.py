@@ -1,9 +1,9 @@
 """A file server for a trial of the cities' packs on this machine (only this machine can reach it).
 
-    python3 Tools/packs_server.py <folder made by split_packs.py> [port, default 8099] [--slow MB/s] [--drop N] [--spoil N]
+    python3 Tools/packs_server.py <folder made by split_packs.py> [port, default 8099] [--slow MB/s] [--drop N] [--spoil N [--times K]]
 
 --slow: no faster than that. --drop: every Nth answer breaks off in the middle. --spoil: one byte of every
-Nth answer is wrong. (Python's own server does not know Range, which the game asks with.)
+Nth answer is wrong, K times at most. (Python's own server does not know Range, which the game asks with.)
 """
 
 import argparse
@@ -20,15 +20,16 @@ def main() -> None:
     a.add_argument("--slow", type=float, default=0.0)
     a.add_argument("--drop", type=int, default=0)
     a.add_argument("--spoil", type=int, default=0)
+    a.add_argument("--times", type=int, default=1 << 30)
     o = a.parse_args()
     root = o.folder.resolve()
-    asked = 0
+    asked, spoiled = 0, 0
 
     class Files(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
         def do_GET(self) -> None:
-            nonlocal asked
+            nonlocal asked, spoiled
             file = (root / self.path.lstrip("/").split("?")[0]).resolve()
             if root not in file.parents or not file.is_file():
                 self.send_error(404)
@@ -45,7 +46,8 @@ def main() -> None:
                 data = bytearray(f.read(end - start + 1))
             if code == 206:
                 asked += 1
-                if o.spoil and asked % o.spoil == 0:
+                if o.spoil and asked % o.spoil == 0 and spoiled < o.times:
+                    spoiled += 1
                     data[len(data) // 2] ^= 0xFF
             self.send_response(code)
             self.send_header("Content-Length", str(len(data)))

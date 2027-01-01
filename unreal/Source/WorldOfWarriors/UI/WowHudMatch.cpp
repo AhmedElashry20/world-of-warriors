@@ -500,10 +500,12 @@ void SWowGlass::DrawPrompts(const FWowPen& Pen) const
 	using namespace WowUi;
 	const float Mid = Size.X * 0.5f;
 	bool bAir = false;
+	float Lower = 0.f;  // (falling, he is in the middle of the picture himself: what is said stands under him)
 	if (Now.Me && Now.bAlive && Now.bInAir)
 	{
 		// The drop: when to jump, when the parachute can be opened.
 		const Wow::Drop::Phase P = Now.Me->DropPhase();
+		Lower = P == Wow::Drop::Phase::Plane ? 0.f : Size.Y * 0.19f;
 		const UWowMovementComponent* Move = Cast<UWowMovementComponent>(Now.Me->GetCharacterMovement());
 		const bool bChute = P == Wow::Drop::Phase::FreeFall && Move && Move->HeightOverGround() <= Wow::Drop::ChuteEarliest;
 		// (The plane: only over the area, the green light on; before that the prompt says what to do.)
@@ -513,12 +515,12 @@ void SWowGlass::DrawPrompts(const FWowPen& Pen) const
 			bAir = true;
 			FWowLabel& L = Say("drop", 25.f, true);
 			L.SetKey(bChute ? TEXT("ui.hud.chute") : TEXT("ui.hud.jump"));
-			KeyLine(Pen, KeyFor(Wow::Input::Use), L, {Mid, Size.Y * 0.7f}, 36.f, 1.f, Colour::Bright);
+			KeyLine(Pen, KeyFor(Wow::Input::Use), L, {Mid, Size.Y * 0.7f + Lower * 0.8f}, 36.f, 1.f, Colour::Bright);
 		}
 	}
 	if (!bAir && PromptIn > 0.01f && Now.bAlive)
 	{
-		KeyLine(Pen, Now.PC->PromptHasKey() ? KeyFor(Wow::Input::Use) : FKey(), Say("prompt", 23.f, true), {Mid, Size.Y * 0.665f + 8.f * (1.f - PromptIn)}, 34.f, PromptIn);
+		KeyLine(Pen, Now.PC->PromptHasKey() ? KeyFor(Wow::Input::Use) : FKey(), Say("prompt", 23.f, true), {Mid, Size.Y * 0.665f + Lower + 8.f * (1.f - PromptIn)}, 34.f, PromptIn);
 	}
 	if (ToastIn > 0.01f)
 	{

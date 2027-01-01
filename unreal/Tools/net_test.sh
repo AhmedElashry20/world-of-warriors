@@ -4,6 +4,7 @@
 # (Tools/net_table.py). Build the editor target first. Every process started here is stopped here.
 # Usage: sh Tools/net_test.sh [clients, default 2] [plan: full, crowd, cheat] [ping ms, 0] [jitter ms, 0] [loss %, 0]
 #   MAP: another map than Test.  PORT: the server's (7777).
+#   Each client has a wardrobe of its own, Saved/Store/Trial_<name>.json (ALI, OMAR ..), so the player's is not touched.
 #   ONLINE_ARGS: more options for every client.  SECONDS_MOST: how long before it is given up (300).
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 UE=${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}
@@ -29,7 +30,7 @@ until grep -q "Engine is initialized\|Bringing World" "$OUT/server.log" 2>/dev/n
 done
 for I in $(seq 1 "$N"); do
 	W=$(echo "ALI OMAR SAAD ZAID NOOR HANI" | cut -d' ' -f"$I")
-	"$BIN" "$ROOT/WorldOfWarriors.uproject" "127.0.0.1:$PORT?wow_name=$W" -game -WowTrial="$W" $COMMON $ONLINE_ARGS -ExecCmds="t.MaxFPS 60" -abslog="$OUT/$W.log" >/dev/null 2>&1 &
+	"$BIN" "$ROOT/WorldOfWarriors.uproject" "127.0.0.1:$PORT?wow_name=$W" -game -WowTrial="$W" -WowStore="Trial_$W" $COMMON $ONLINE_ARGS -ExecCmds="t.MaxFPS 60" -abslog="$OUT/$W.log" >/dev/null 2>&1 &
 	PIDS="$PIDS $!"
 	sleep 1
 done

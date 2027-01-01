@@ -25,6 +25,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Net/UnrealNetwork.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
@@ -312,6 +313,43 @@ void UWowNetTrial::Note(bool bServer)
 					Line(C->PlayerController->PlayerState ? C->PlayerController->PlayerState->GetPlayerName() : FString(TEXT("-")), C);
 				}
 			}
+		}
+		// What each has on: as it was told, and what is drawn on his body here.
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+		{
+			const AWowPlayerState* PS = It->GetPlayerState<AWowPlayerState>();
+			if (!PS || !It->GetMesh())
+			{
+				continue;
+			}
+			// (A name for each material, and a sum over the pictures and colours put into it. His body and what hangs on it, the gun too.)
+			FString Drawn;
+			TInlineComponentArray<UMeshComponent*> Parts(*It);
+			for (const UMeshComponent* Part : Parts)
+			{
+				if (Part != It->GetMesh() && (!Part->bOwnerNoSee || !Part->IsAttachedTo(It->GetMesh())))
+				{
+					continue;
+				}
+				for (const UMaterialInterface* M : Part->GetMaterials())
+				{
+					const UMaterialInstanceDynamic* Made = ::Cast<UMaterialInstanceDynamic>(M);
+					uint32 Sum = 0;
+					if (Made)
+					{
+						for (const FTextureParameterValue& V : Made->TextureParameterValues)
+						{
+							Sum += FCrc::StrCrc32(*(V.ParameterInfo.Name.ToString() + GetPathNameSafe(V.ParameterValue)));
+						}
+						for (const FVectorParameterValue& V : Made->VectorParameterValues)
+						{
+							Sum += FCrc::StrCrc32(*(V.ParameterInfo.Name.ToString() + V.ParameterValue.ToString()));
+						}
+					}
+					Drawn += FString::Printf(TEXT("%s%s:%08x"), Drawn.IsEmpty() ? TEXT("") : TEXT(","), *GetNameSafe(Made ? Made->Parent.Get() : M), Sum);
+				}
+			}
+			Say(TEXT("WORN"), FString::Printf(TEXT("%s\t%s\t%s"), *NameOf(*It), PS->Outfit.IsEmpty() ? TEXT("-") : *BytesToHex(PS->Outfit.GetData(), PS->Outfit.Num()), Drawn.IsEmpty() ? TEXT("-") : *Drawn));
 		}
 		Say(TEXT("FPS"), FString::Printf(TEXT("%.1f"), 1.0 / FMath::Max(1e-4, static_cast<double>(FApp::GetDeltaTime()))));
 		if (Out)

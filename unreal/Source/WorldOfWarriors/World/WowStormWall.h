@@ -41,6 +41,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Look;
+	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> Roar;
