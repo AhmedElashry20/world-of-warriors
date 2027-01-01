@@ -21,7 +21,7 @@ def shapes():
 
     from kit import write
     every = []
-    for name in ("market", "street", "above", "shops", "cars", "landmarks", "uppers", "loose", "sold"):
+    for name in ("market", "street", "above", "shops", "cars", "landmarks", "uppers", "loose", "sold", "mosque", "canopy"):
         if os.path.exists(os.path.join(HERE, "streets", name + ".py")):
             every += importlib.import_module(name).make()
     names = [s.name for s in every]

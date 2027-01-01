@@ -354,6 +354,16 @@ ui.map.damascus,Damascus: the old city,دمشق: المدينة القديمة
 ui.map.damascus_line,"Covered markets, black and white stone",أسواق مسقوفة وحجر أبلق
 ui.map.dubai,Dubai: Al Fahidi,دبي: الفهيدي
 ui.map.dubai_line,Wind towers over narrow lanes,براجيل فوق سكك ضيقة
+ui.map.dubaidowntown,Dubai: Downtown,دبي: وسط المدينة
+ui.map.dubaidowntown_line,The tallest tower on earth and the lake at its foot,أعلى برج في العالم والبحيرة عند قدميه
+ui.map.dubaimarina,Dubai: Marina,دبي: المارينا
+ui.map.dubaimarina_line,Towers round the water and a walk along its edge,أبراج حول الماء وممشى على حافته
+ui.map.dohawestbay,Doha: West Bay,الدوحة: الخليج الغربي
+ui.map.dohawestbay_line,Glass towers and the corniche by the sea,أبراج زجاجية وكورنيش على البحر
+ui.map.riyadhkafd,Riyadh: Financial District,الرياض: حي الملك عبدالله المالي
+ui.map.riyadhkafd_line,Cut-glass towers under the train that rides one rail,أبراج زجاجية وقطار معلق على سكة واحدة
+ui.map.capitalcbd,New Capital: Business District,العاصمة الإدارية: حي المال والأعمال
+ui.map.capitalcbd_line,The tallest tower in Africa and wide open squares,أعلى برج في أفريقيا وساحات واسعة
 ui.map.deira,Dubai: Deira,دبي: ديرة
 ui.map.deira_line,The gold market and the creek,سوق الذهب والخور
 ui.map.abudhabi,Abu Dhabi: Qasr Al Hosn,أبوظبي: قصر الحصن

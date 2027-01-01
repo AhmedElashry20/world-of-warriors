@@ -105,7 +105,7 @@ def shapes():
         say("%s: %s to %s" % (name, b.min, b.max))
 
 
-SOUNDS = {"thunder_1": False, "thunder_2": False, "thunder_3": False, "sandstorm": True, "drips": True}
+SOUNDS = {"thunder_1": False, "thunder_2": False, "thunder_3": False, "sandstorm": True, "drips": True, "train": True}
 
 
 def sounds():

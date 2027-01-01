@@ -143,6 +143,7 @@ struct Wound
 Wound WoundFor(double Amount, bool bKilled);
 constexpr double SpatterWithin = 2.2;    // metres behind the man a wall still takes it
 constexpr double PoolSize = 1.5;         // metres across at the end
+constexpr double DownPoolSize = 0.85;    // ... under one who is only knocked down
 constexpr double PoolTime = 26.0;        // seconds until it has all but stopped spreading
 constexpr double DryTime = 90.0;         // seconds until blood has dried dark
 // How much of the pool there is `Age` seconds after the death (0 .. 1), and how dry it is.

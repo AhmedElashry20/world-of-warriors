@@ -54,7 +54,8 @@ void SWowGlass::DrawBody(const FWowPen& Pen) const
 	const float Foot = Size.Y - Safe.Bottom, X = bLeftHanded ? Size.X - Safe.Right - 380.f : Safe.Left;
 	const float Max = FMath::Max(1.f, Now.Body->GetMaxHealth());
 	const float Health = FMath::Max(0.f, Now.Body->GetHealth());
-	const Wow::Hud::Level Level = Wow::Hud::HealthLevel(Health / Max);
+	// (Down, it is his blood that runs out: red, however much there is.)
+	const Wow::Hud::Level Level = Now.Me->IsKnocked() ? Wow::Hud::Level::Low : Wow::Hud::HealthLevel(Health / Max);
 	const float Beat = 0.7f + 0.3f * FMath::Sin(static_cast<float>(Now.At) * 6.f);
 	const FLinearColor Life = Level == Wow::Hud::Level::Low ? FMath::Lerp(Colour::Red, FLinearColor::White, 0.25f * Beat) : Level == Wow::Hud::Level::Half ? Colour::Bright : Rgb(0xF4EFE4);
 

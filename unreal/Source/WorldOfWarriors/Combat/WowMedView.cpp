@@ -79,7 +79,8 @@ namespace
 		if constexpr (requires { S->IsKnocked(); S->GetWeapon()->GetHeldButtons(); })
 		{
 			const auto* W = S->GetWeapon();
-			const bool bUse = W && (S->IsLocallyControlled() ? (W->GetHeldButtons() & Wow::Input::Use) != 0 : W->IsUseHeld());
+			// (His own player's buttons at once; a bot's, and everybody's on the server, as they were taken.)
+			const bool bUse = W && ((S->IsLocallyControlled() && (W->GetHeldButtons() & Wow::Input::Use) != 0) || W->IsUseHeld());
 			if (!bUse || S->IsKnocked() || !S->GetPlayerState())
 			{
 				return nullptr;
@@ -295,6 +296,56 @@ TSharedPtr<const Rig> UWowMedView::Learn(const USkeletalMesh* Mesh, int32& OutHe
 	return New.Rig;
 }
 
+const AWowCharacter* UWowMedView::MateOf(const AWowCharacter* S)
+{
+	return S && S->IsAlive() ? MateDressedBy(S) : nullptr;
+}
+
+FVector UWowMedView::WoundOf(const AWowCharacter* Mate)
+{
+	// (In the side, as his own hand has it; where no body is drawn, the middle of him.)
+	static const FName Waist(TEXT("CC_Base_Waist"));
+	const USkeletalMeshComponent* Body = Mate->GetMesh();
+	return Body && Mate->GetNetMode() != NM_DedicatedServer && Body->GetBoneIndex(Waist) != INDEX_NONE ? Body->GetBoneLocation(Waist) + FVector(0.0, 0.0, 9.0) : Mate->GetActorLocation();
+}
+
+FVector UWowMedView::SideOf(const AWowCharacter* Mate, const FVector& From)
+{
+	const FVector Wound = WoundOf(Mate), Feet = Mate->FeetLocation(), Side = Mate->GetActorRightVector().GetSafeNormal2D();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowSideOf), false, Mate);
+	const FCollisionObjectQueryParams Walls(FCollisionObjectQueryParams::AllStaticObjects);
+	FVector Best = Feet;
+	double Near = TNumericLimits<double>::Max();
+	for (const double Way : {1.0, -1.0})
+	{
+		const FVector At(FVector2D(Wound) + FVector2D(Side) * Way * BesideHim, Feet.Z);
+		const double D = FVector::DistSquared2D(At, From);
+		FHitResult Hit;
+		if (D < Near && !Mate->GetWorld()->SweepSingleByObjectType(Hit, Feet + FVector(0.0, 0.0, 55.0), At + FVector(0.0, 0.0, 55.0), FQuat::Identity, Walls, FCollisionShape::MakeSphere(24.f), Params))
+		{
+			Near = D;
+			Best = At;
+		}
+	}
+	return Best;
+}
+
+const AWowCharacter* UWowMedView::HelperOf(const AWowCharacter* Mate)
+{
+	const AWowCharacter* Best = nullptr;
+	double Near = FMath::Square(200.0);
+	for (TActorIterator<AWowCharacter> It(Mate->GetWorld()); It; ++It)
+	{
+		const double D = *It != Mate && It->IsAlive() && It->GetMed() && It->GetMed()->Doing() == EWork::Revive ? FVector::DistSquared(It->FeetLocation(), Mate->FeetLocation()) : Near;
+		if (D < Near)
+		{
+			Near = D;
+			Best = *It;
+		}
+	}
+	return Best;
+}
+
 void UWowMedView::Begin(EWork What, double Of, const FVector& At)
 {
 	Act = What;
@@ -400,7 +451,7 @@ void UWowMedView::Follow(float DeltaTime)
 		{
 			What = EWork::Revive;
 			Of = 60.0;
-			Where = Mate->GetActorLocation();
+			Where = WoundOf(Mate);
 		}
 		if (What != EWork::None)
 		{
@@ -430,6 +481,22 @@ void UWowMedView::Follow(float DeltaTime)
 				SeenCount = Told.Count;
 			}
 		}
+	}
+	if (Act == EWork::Revive && !bMine && !bServer)
+	{
+		// (Another's machine is told where it began: the hands stay on him as he stirs.)
+		const AWowCharacter* Nearest = nullptr;
+		double Best = FMath::Square(160.0);
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+		{
+			const double D = It->IsKnocked() && *It != S ? FVector::DistSquared(It->GetActorLocation(), Where) : Best;
+			if (D < Best)
+			{
+				Best = D;
+				Nearest = *It;
+			}
+		}
+		Where = Nearest ? WoundOf(Nearest) : Where;
 	}
 	if (Act != EWork::None && !bLeaving && T >= Whole)
 	{
@@ -657,6 +724,14 @@ void UWowMedView::ShowOwn(float DeltaTime)
 		bHasLook = false;
 		return;
 	}
+	if (Act == EWork::Revive)
+	{
+		// He bends down over him: as far as his arms are short of him, and no farther than a back bends.
+		UCameraComponent* Over = S->GetCamera();
+		const FVector To = Where - Over->GetComponentLocation();
+		const double Short = FMath::Clamp(To.Size() - 74.0, 0.0, 42.0) * (bLeaving ? 1.0 - FMath::SmoothStep(0.0, 1.0, LeftFor / LeaveTime) : FMath::SmoothStep(0.0, 0.6, T));
+		Over->AddWorldOffset(To.GetSafeNormal() * Short);
+	}
 	Wow::Medic::Stage On = Wow::Medic::OwnArms(*OwnRig);
 	const UWowVitalsComponent* V = S->GetVitals();
 	On.Hurt = V && V->GetMaxHealth() > 0.f ? FMath::Clamp(1.0 - V->GetHealth() / V->GetMaxHealth(), 0.0, 1.0) : 0.0;
@@ -850,7 +925,10 @@ UStaticMeshComponent* UWowMedView::Piece(FThings& On, const TCHAR* Name)
 		else
 		{
 			New->SetOwnerNoSee(true);
-			New->bCastHiddenShadow = true;
+			// (A band of gauze throws none: his own, unseen on his body, would lie across the one in his hands.)
+			const bool bGauze = Mesh == TEXT("strip") || Mesh == TEXT("roll");
+			New->bCastHiddenShadow = !bGauze;
+			New->SetCastShadow(!bGauze);
 			New->SetFirstPersonPrimitiveType(Holder->FirstPersonPrimitiveType);
 			// (A roll of gauze is nothing from across a street.)
 			New->SetCachedMaxDrawDistance(5000.f);

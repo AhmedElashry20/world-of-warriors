@@ -1,0 +1,70 @@
+// The dancing fountain of a modern district's lake (Tools/modern/build.py jets, Tools/modern_materials.py jet): a jet is a
+// tube a metre high, as tall as its place says, that rises and falls by itself with the clock. The rules know nothing of it.
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+float WowJetNoise(float2 P)
+{
+	float2 I = floor(P), F = frac(P);
+	F = F * F * (3.0 - 2.0 * F);
+	return lerp(lerp(WowHash(I), WowHash(I + float2(1, 0)), F.x), lerp(WowHash(I + float2(0, 1)), WowHash(I + float2(1, 1)), F.x), F.y);
+}
+
+// How much of its full height a jet has now. `Phase` its place in its row (0 .. 1), `Kind` 0 a row, 1 a ring, 2 a tall one.
+float WowJetHigh(float Phase, float Kind, float T)
+{
+	// The piece it plays: quiet, a rise, all of them, and quiet again.
+	float Song = 0.35 + 0.65 * smoothstep(-0.55, 0.75, sin(T * 0.083) + 0.3 * sin(T * 0.21));
+	float High;
+	if (Kind < 0.5)
+	{
+		float A = 0.5 + 0.5 * sin(6.2832 * (Phase * 2.0 - T * 0.12)), B = 0.5 + 0.5 * sin(6.2832 * (Phase * 5.0 + T * 0.21));
+		High = 0.16 + 0.84 * A * A * lerp(0.7, 1.0, B);
+	}
+	else if (Kind < 1.5)
+	{
+		float A = 0.5 + 0.5 * sin(T * 0.8 + floor(Phase * 8.0) * 1.7);
+		High = 0.22 + 0.78 * A * (0.75 + 0.25 * sin(6.2832 * frac(Phase * 8.0) * 3.0 + T * 2.1));
+	}
+	else
+	{
+		float A = saturate(sin(T * 0.31 - Phase * 2.6));
+		High = 0.04 + 0.96 * A * A * A * A;
+	}
+	return saturate(High * Song);
+}
+
+// Where its points go: down to its height of the moment, and over to one side with the row's sway and the wind.
+float3 WowJetMoved(float Up, float3 Told, float T, float3 Wind)
+{
+	float Full = Told.x * 10000.0, High = WowJetHigh(Told.y, Told.z * 4.0, T);
+	float Lean = (Told.z < 0.1 ? sin(T * 0.9 + Told.y * 25.0) * 0.16 : 0.0) * Full * High * Up * Up;
+	float2 Blown = Wind.xy * Full * High * Up * Up * 0.05;
+	return float3(Blown.x, Lean + Blown.y, -Up * Full * (1.0 - High));
+}
+
+// The water itself: a clear thread at the nozzle, white where it has broken up, thinning to spray. `Skin` 0 its heart, 1 the
+// spray that falls round it.
+FWowSurface WowJet(float2 Uv, float Skin, float3 Told, float3 Nw, float3 ToEye, float2 Any, float Night, float T, out float Mask)
+{
+	FWowSurface S = (FWowSurface)0;
+	float Full = Told.x * 100.0, High = Full * WowJetHigh(Told.y, Told.z * 4.0, T), Y = Uv.y * High;
+	float Run = Skin < 0.5 ? -T * 9.0 : T * 5.0;
+	float2 P = float2(Uv.x * 3.0 + Any.x * 17.0, (Y + Run) * 0.55 + Any.y * 31.0);
+	float N = WowJetNoise(P * float2(2.0, 1.0)) * 0.5 + WowJetNoise(P * float2(5.0, 2.6) + 7.0) * 0.3 + WowJetNoise(P * float2(11.0, 7.0) + 3.0) * 0.2;
+	float Facing = abs(dot(normalize(Nw), ToEye));
+	float Edge = Facing * Facing;
+	// It leaves the nozzle whole and has come apart by the top, which is never twice at one height.
+	float Torn = smoothstep(0.25, 1.0, Uv.y + (WowJetNoise(float2(T * 3.1 + Any.x * 40.0, Uv.x * 4.0)) - 0.5) * 0.35);
+	float Body = Skin < 0.5 ? lerp(1.3, 0.12, Torn) : 0.42 * smoothstep(0.0, 0.3, Uv.y) * (1.0 - Torn * 0.8);
+	Mask = saturate((N * 1.7 - 0.50) * lerp(1.4, 2.4, Torn) + lerp(0.42, 0.22, Torn)) * Body * saturate(Edge * 1.6) * saturate(High * 0.6);
+	S.Color = lerp(0.70, 0.92, N) * float3(0.96, 0.99, 1.0);
+	S.Rough = 0.55;
+	S.Spec = 0.4;
+	S.AO = 1.0;
+	S.Normal = normalize(Nw * 0.6 + float3(0, 0, 0.7));
+	// The lamps in the lake throw their light up it: warm white, less with every metre.
+	S.Glow = float3(1.0, 0.84, 0.62) * Night * (0.045 + 0.62 * exp(-Y * 0.085)) * (0.35 + 0.9 * N);
+	return S;
+}

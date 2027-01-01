@@ -10,6 +10,7 @@
 #include "Rules/WowMatch.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
+#include "Player/WowCharacter.h"
 #include "World/WowPlayArea.h"
 
 // (Named: the module's files are compiled several in one.)
@@ -86,7 +87,12 @@ void UWowStormSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
-	const bool bOn = GS && GS->ZoneRadius > 0.f && GS->Phase == EWowMatchPhase::Playing;
+	// (From the strip, which lies far outside the circle, and from the plane the land is seen as it is: the
+	// storm rises round it while he hangs under his canopy.)
+	const APlayerController* His = GetWorld()->GetFirstPlayerController();
+	const AWowCharacter* Me = His ? His->GetPawn<AWowCharacter>() : nullptr;
+	const bool bAloft = Me && (Me->DropPhase() == Wow::Drop::Phase::Plane || Me->DropPhase() == Wow::Drop::Phase::FreeFall);
+	const bool bOn = GS && GS->ZoneRadius > 0.f && GS->Phase == EWowMatchPhase::Playing && !bAloft;
 	if ((!bOn && Amount <= 0.f) || !Make())
 	{
 		return;

@@ -1,10 +1,12 @@
 #include "World/WowTownsfolk.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "NavigationPath.h"
 #include "Misc/PackageName.h"
@@ -279,6 +281,31 @@ void AWowTownsfolk::OnRep_People()
 	}
 }
 
+double AWowTownsfolk::FeelGround(int32 Man, const FVector& At, Wow::Town::Doing Doing, float DeltaSeconds)
+{
+	if (Feet.Num() <= Man)
+	{
+		Feet.SetNum(Man + 1);
+	}
+	FFeet& F = Feet[Man];
+	F.Left -= DeltaSeconds;
+	if (F.Left <= 0.f)
+	{
+		// (In turns; who is far is seen no better for it. Nobody is put on a table or down a stair.)
+		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+		const bool bNear = Player && Player->PlayerCameraManager && FVector::DistSquared(Player->PlayerCameraManager->GetCameraLocation(), At) < FMath::Square(6000.0);
+		F.Left = bNear ? FMath::FRandRange(0.12f, 0.2f) : 1.f;
+		FHitResult Hit;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(WowWalker), false, this);
+		const bool bHit = bNear && Doing != Wow::Town::Doing::Sit
+			&& GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, 45.0), At - FVector(0.0, 0.0, 45.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+		const double Off = bHit ? Hit.ImpactPoint.Z - At.Z : 0.0;
+		F.To = FMath::Abs(Off) < 30.0 ? static_cast<float>(Off) : 0.f;
+	}
+	F.Now = FMath::FInterpTo(F.Now, F.To, DeltaSeconds, 9.f);
+	return F.Now;
+}
+
 void AWowTownsfolk::Draw(float DeltaSeconds)
 {
 	if (Samples.IsEmpty())
@@ -320,8 +347,9 @@ void AWowTownsfolk::Draw(float DeltaSeconds)
 	{
 		const FWowTownsperson& From = A->People.IsValidIndex(I) ? A->People[I] : Now[I];
 		const FWowTownsperson& To = Now[I];
-		// (The height is the server's: its ways run on the ground.)
-		const FVector At = FMath::Lerp(FVector(From.Pos), FVector(To.Pos), static_cast<double>(T));
+		// (The height is the server's: its ways run on the navigation, a hand's breadth over the paving.)
+		FVector At = FMath::Lerp(FVector(From.Pos), FVector(To.Pos), static_cast<double>(T));
+		At.Z += FeelGround(I, At, static_cast<Wow::Town::Doing>(To.Doing), DeltaSeconds);
 		const float Yaw = static_cast<float>(FRotator::DecompressAxisFromByte(From.Yaw) + FRotator::NormalizeAxis(FRotator::DecompressAxisFromByte(To.Yaw) - FRotator::DecompressAxisFromByte(From.Yaw)) * T);
 		Crowd->Place(I, At, Yaw, FMath::Lerp(static_cast<float>(From.Speed), static_cast<float>(To.Speed), T) * 2.f, static_cast<Wow::Town::Doing>(To.Doing));
 	}

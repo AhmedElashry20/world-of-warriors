@@ -380,6 +380,13 @@ void UWowFaceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 				Cloth->SetVisibility(B->IsVisible() && Wrapped != EWowShemagh::None);
 			}
 		}
+		// (The body's bounds are its own before they are this head's: set down somewhere at a stroke and standing
+		// still there, the head would be looked for where he was, and not drawn.)
+		if (!Bounds.Origin.Equals(B->Bounds.Origin, 12.0))
+		{
+			UpdateBounds();
+			MarkRenderTransformDirty();
+		}
 		DressByName();
 		if (WasRecentlyRendered(0.25f) || !Held.IsEmpty())
 		{
@@ -464,8 +471,15 @@ void UWowFaceComponent::Live(float DeltaTime)
 	Set(Hurts, Hurt, DeltaTime, Hurt > Now.FindRef(Hurts) ? 26.f : 6.f);
 	// Breath through the mouth after a run; lips set when he aims.
 	const float Breath = 0.5f + 0.5f * FMath::Sin(Clock * FMath::Lerp(1.5f, 6.5f, Spent));
-	Set(Jaw, Spent * (0.14f + 0.2f * Breath) * (1.f - Aims) * (1.f - Hurt), DeltaTime, 12.f);
-	Set(Press, FMath::Max(Aims * 0.5f, 0.12f) * (1.f - Spent) * (1.f - Hurt), DeltaTime, 7.f);
+	float Open = Spent * (0.14f + 0.2f * Breath) * (1.f - Aims) * (1.f - Hurt);
+	if (bSpeaks)
+	{
+		// (Some five syllables a second, never two alike, a breath between the phrases.)
+		const float Phrase = FMath::SmoothStep(-0.75f, -0.45f, FMath::Sin(Clock * 1.9f) + 0.35f * FMath::Sin(Clock * 0.83f));
+		Open = FMath::Max(Open, Phrase * (0.06f + 0.30f * FMath::Square(FMath::Sin(Clock * 15.3f + 1.4f * FMath::Sin(Clock * 6.1f))) * (0.65f + 0.35f * FMath::Sin(Clock * 4.7f))));
+	}
+	Set(Jaw, Open, DeltaTime, bSpeaks ? 24.f : 12.f);
+	Set(Press, bSpeaks ? 0.f : FMath::Max(Aims * 0.5f, 0.12f) * (1.f - Spent) * (1.f - Hurt), DeltaTime, 7.f);
 	Set(Wide, 0.f, DeltaTime, 6.f);
 }
 

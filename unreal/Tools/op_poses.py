@@ -262,6 +262,61 @@ def wait(body):
     return 4.0, True, at
 
 
+# ---- The commander before the plane: his feet apart and still, his arms and his head saying it.
+
+FEET = dict(thigh=(0.02, 0.17, -1), calf=(-0.04, 0.12, -1), foot=(1, 0.24, -0.45), grip=0.3)
+BEHIND = dict(clav=(-0.12, 1, 0.0), arm=(-0.30, 0.42, -0.86), fore=(-0.52, -0.70, -0.42), hand=(-0.35, -0.90, -0.10), palm=(-1, 0.1, 0.1), grip=0.5)
+
+
+def side(name, **parts):
+    """Those parts, for one side only."""
+    return {k + name: v for k, v in parts.items()}
+
+
+def mix(a, b, k):
+    return tuple(p + (q - p) * k for p, q in zip(a, b))
+
+
+def chief(what):
+    def look(t, turn_):
+        b, w = wave(t, 2), wave(t, 1)
+        return dict(FEET, at=(0, 1.2 * w, -2.0), hip=(0, 0.9 * w, 0), spine1=(1 + b, -0.5 * w, 0), spine2=(1, -0.5 * w, 0), spine3=(2 + b, 0, 0.4 * turn_), neck=(0, 0, 0.3 * turn_), head=(-1, 0, turn_))
+
+    def rest(t):
+        # Hands behind his back, looking along the row.
+        return dict(look(t, 24 * wave(t, 1, 0.1)), **BEHIND)
+
+    def call(t):
+        # Come here: the right arm out, its hand drawing them in, twice.
+        k = 0.5 + 0.5 * wave(t, 2, -0.25)
+        return dict(look(t, 10 * wave(t, 1)), **side("L", **BEHIND), **side("R", clav=(0.15, 1, 0.10), arm=mix((0.72, 0.46, 0.10), (0.60, 0.50, -0.05), k), fore=mix((0.86, 0.10, 0.48), (0.05, -0.30, 0.95), k),
+                    hand=mix((0.92, 0.05, 0.30), (-0.62, -0.30, 0.72), k), palm=mix((-0.3, -0.2, 1), (-1, -0.2, -0.4), k), grip=0.15 + 0.25 * k))
+
+    def talk(t):
+        # Both hands before him, beating what he says; never the two alike.
+        a, c = 0.5 + 0.5 * wave(t, 3), 0.5 + 0.5 * wave(t, 2, 0.3)
+        return dict(look(t, 16 * wave(t, 1, 0.2)), **side("R", clav=(0.12, 1, 0.04), arm=(0.36, 0.34, -0.86 + 0.10 * a), fore=mix((0.90, -0.12, 0.05), (0.80, -0.06, 0.58), a), hand=mix((0.95, -0.10, -0.12), (0.88, 0.04, 0.46), a), palm=(-0.05, -0.9, 0.3), grip=0.18),
+                    **side("L", clav=(0.10, 1, 0.02), arm=(0.30, 0.36, -0.88), fore=mix((0.84, -0.30, 0.02), (0.78, -0.10, 0.44), c), hand=mix((0.90, -0.34, 0.0), (0.88, -0.05, 0.38), c), palm=(0.0, -0.45, 0.85), grip=0.28))
+
+    def show(t):
+        # The ground they go to, laid out with a flat hand from one side to the other.
+        k = wave(t, 1)
+        return dict(look(t, 20 * k), **side("L", **BEHIND), **side("R", clav=(0.16, 1, 0.06), arm=(0.62, 0.40 + 0.22 * k, -0.52), fore=(0.88, 0.10 + 0.46 * k, 0.10), hand=(0.92, 0.12 + 0.50 * k, -0.02), palm=(0, 0, -1), grip=0.06))
+
+    def ring(t):
+        # What closes in from every side: both arms wide, and in.
+        k = 0.5 + 0.5 * wave(t, 1, -0.25)
+        arm, fore, hand = mix((0.30, 0.88, -0.10), (0.62, 0.36, -0.50), k), mix((0.62, 0.72, 0.22), (0.84, -0.42, 0.16), k), mix((0.80, 0.55, 0.15), (0.72, -0.68, 0.05), k)
+        return dict(look(t, 8 * wave(t, 1, 0.1)), clav=(0.12, 1, 0.08), arm=arm, fore=fore, hand=hand, palm=(0.1, -1, 0.1), grip=0.12)
+
+    def go(t):
+        # Behind him, to the plane: the right arm thrown back over the shoulder, pointing, and again.
+        k = 0.5 + 0.5 * wave(t, 2, -0.25)
+        return dict(look(t, 12), **side("L", **BEHIND), **side("R", clav=(-0.10, 1, 0.22), arm=mix((0.10, 0.92, 0.18), (-0.34, 0.86, 0.36), k), fore=mix((0.30, 0.60, 0.74), (-0.72, 0.58, 0.34), k), hand=mix((0.10, 0.40, 0.90), (-0.86, 0.46, 0.18), k), palm=(0.3, -0.2, -0.9), grip=0.45))
+    seconds = dict(rest=6.0, call=2.4, talk=5.0, show=4.2, ring=3.4, go=1.8)
+    return seconds[what], True, dict(rest=rest, call=call, talk=talk, show=show, ring=ring, go=go)[what]
+
+
 def stand(body):
     def at(t):
         b, w = wave(t, 3), wave(t, 2, 0.1)
@@ -429,5 +484,6 @@ def make(folder, say):
         "plane_sit": sit(body), "plane_wait": wait(body), "plane_stand": stand(body), "fall_exit": leap(body), "fall_free": free(body), "fall_dive": dive(body),
         "chute_open": snatch(body), "chute_hang": hang(body, (0.05, 0.05)), "chute_left": hang(body, (0.62, 0.0)), "chute_right": hang(body, (0.0, 0.62)), "chute_flare": hang(body, (1.0, 1.0), 0.75, 2.0),
         "land_roll": tuck(body), "land_step": step(body), "free_walk": swing(body, walk, 0.34, 0.22), "free_run": swing(body, run, 0.62, 0.85),
+        **{"chief_" + n: chief(n) for n in ("rest", "call", "talk", "show", "ring", "go")},
     }
     return {n: write(body, skeleton, preview, folder, n, *p) for n, p in poses.items()}

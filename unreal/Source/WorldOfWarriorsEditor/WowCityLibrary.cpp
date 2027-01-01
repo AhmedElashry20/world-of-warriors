@@ -32,6 +32,7 @@
 #include "WowFacades.h"
 #include "WowFronts.h"
 #include "WowRelief.h"
+#include "WowSections.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowCity, Log, All);
 
@@ -197,8 +198,16 @@ namespace
 		return M;
 	}
 
-	// The mesh from its sections. `bSolid`: collided with by its own triangles, and never drawn.
-	bool Fill(UStaticMesh* M, const TArray<FSection>& Sections, const TArray<UMaterialInterface*>& Materials, bool bSolid)
+	// The scale of a mesh's distance field that makes its cells this many metres wide.
+	float FieldScale(float Metres)
+	{
+		static const auto* Density = IConsoleManager::Get().FindTConsoleVariableDataFloat(TEXT("r.DistanceFields.DefaultVoxelDensity"));
+		return 1.f / (Metres * 100.f * (Density ? Density->GetValueOnAnyThread() : 0.2f));
+	}
+
+	// The mesh from its sections. `bSolid`: collided with by its own triangles, and never drawn. `Field`: how fine its distance
+	// field is, in metres (0: none; below that: as the engine would have it).
+	bool Fill(UStaticMesh* M, const TArray<FSection>& Sections, const TArray<UMaterialInterface*>& Materials, bool bSolid, float Field = -1.f)
 	{
 		FMeshDescription D;
 		FStaticMeshAttributes A(D);
@@ -282,8 +291,10 @@ namespace
 		Source.BuildSettings.bRemoveDegenerates = true;
 		Source.BuildSettings.bUseFullPrecisionUVs = true;
 		Source.BuildSettings.bGenerateLightmapUVs = false;
+		Source.BuildSettings.DistanceFieldResolutionScale = WowPlated(M) || Field == 0.f ? 0.f : Field < 0.f ? 1.f : FieldScale(Field);
 		*M->CreateMeshDescription(0) = MoveTemp(D);
 		M->CommitMeshDescription(0);
+		WowTellSections(M);
 		FMeshNaniteSettings Nanite = M->GetNaniteSettings();
 		Nanite.bEnabled = !bSolid && !bTranslucent;
 		M->SetNaniteSettings(Nanite);
@@ -571,7 +582,9 @@ FString UWowCityLibrary::ImportCity(const FString& Folder, const FString& Packag
 			}
 		}
 		UStaticMesh* M = NewMesh(Package, Name.Replace(TEXT("-"), TEXT("m")));
-		if (!Fill(M, Sections, Materials, false))
+		double Field = -1.0;
+		O->TryGetNumberField(TEXT("field"), Field);
+		if (!Fill(M, Sections, Materials, false, static_cast<float>(Field)))
 		{
 			continue;
 		}
@@ -1119,6 +1132,140 @@ namespace
 	}
 }
 
+namespace
+{
+	// Cuts the `Holes` out of whatever stands in the level, is made of what `Gives` says and lies flat along a hole's own
+	// wall, and saves the meshes it changed. A hole: its foot's middle, X through the wall, Y along it; its scale how far to
+	// either side of the wall it reaches, how wide and how high it is (cm).
+	int32 CutHoles(UWorld* World, const TArray<FTransform>& Holes, TFunctionRef<bool(UMaterialInterface*)> Gives, const TCHAR* What)
+	{
+		int32 Cut = 0;
+		TArray<UStaticMesh*> Changed;
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
+			if (!M || Changed.Contains(M) || !M->GetNumSourceModels() || !M->GetStaticMaterials().ContainsByPredicate([&](const FStaticMaterial& S) { return S.MaterialInterface && Gives(S.MaterialInterface); }))
+			{
+				continue;
+			}
+			const FTransform Stands = It->GetActorTransform();
+			const FBox Room = M->GetBoundingBox().TransformBy(Stands).ExpandBy(100.0);
+			// Each hole in the mesh's own space, with the room it takes there.
+			struct FWay
+			{
+				FTransform At;
+				FVector Size;
+				FBox Room;
+			};
+			TArray<FWay> Ways;
+			for (const FTransform& H : Holes)
+			{
+				if (Room.IsInsideOrOn(H.GetLocation() + FVector(0.0, 0.0, FMath::Min(100.0, H.GetScale3D().Z * 0.5))))
+				{
+					FWay& W = Ways.Add_GetRef({FTransform(H.GetRotation(), H.GetLocation()).GetRelativeTransform(Stands), H.GetScale3D(), FBox(ForceInit)});
+					W.Room = FBox(FVector(-W.Size.X, -W.Size.Y * 0.5, 0.0), FVector(W.Size.X, W.Size.Y * 0.5, W.Size.Z)).TransformBy(W.At);
+				}
+			}
+			FMeshDescription* D = Ways.Num() ? M->GetMeshDescription(0) : nullptr;
+			if (!D)
+			{
+				continue;
+			}
+			FStaticMeshAttributes A(*D);
+			TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
+			TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
+			TVertexInstanceAttributesRef<FVector3f> Nor = A.GetVertexInstanceNormals();
+			TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
+			TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
+			TArray<FTriangleID> Gone;
+			TArray<TPair<FPolygonGroupID, FFace>> Left;
+			for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
+			{
+				const FStaticMaterial* Of = M->GetStaticMaterials().FindByPredicate([&](const FStaticMaterial& S) { return S.ImportedMaterialSlotName == Slot[Group]; });
+				if (!Of || !Of->MaterialInterface || !Gives(Of->MaterialInterface))
+				{
+					continue;
+				}
+				for (const FTriangleID Tri : D->GetPolygonGroupTriangles(Group))
+				{
+					FFace Whole;
+					FBox Its(ForceInit);
+					for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Tri))
+					{
+						FCorner& C = Whole.Emplace_GetRef(FCorner{Pos[D->GetVertexInstanceVertex(V)], Nor[V], Col[V], {}});
+						for (int32 K = 0; K < Uvs.GetNumChannels(); ++K)
+						{
+							C.Uv.Add(Uvs.Get(V, K));
+						}
+						Its += FVector(C.P);
+					}
+					TArray<FFace> Parts = {Whole};
+					bool bTouched = false;
+					for (const FWay& Way : Ways)
+					{
+						if (!Way.Room.Intersect(Its))
+						{
+							continue;
+						}
+						const auto In = [&Way](const FVector3f& P) { return Way.At.InverseTransformPositionNoScale(FVector(P)); };
+						// (Flat along the hole's wall, and in it: not what is round the corner.)
+						if (FMath::Abs(Way.At.InverseTransformVectorNoScale(FVector(Whole[0].N)).X) < 0.9 || FMath::Abs(In(Whole[0].P).X) > Way.Size.X)
+						{
+							continue;
+						}
+						const auto West = [&](const FVector3f& P) { return static_cast<float>(-Way.Size.Y * 0.5 - In(P).Y); };
+						const auto East = [&](const FVector3f& P) { return static_cast<float>(In(P).Y - Way.Size.Y * 0.5); };
+						const auto Over = [&](const FVector3f& P) { return static_cast<float>(In(P).Z - Way.Size.Z); };
+						const auto Under = [&](const FVector3f& P) { return static_cast<float>(-In(P).Z); };
+						const auto Not = [](const auto& Side) { return [&Side](const FVector3f& P) { return -Side(P); }; };
+						TArray<FFace> Next;
+						for (const FFace& F : Parts)
+						{
+							const FFace Mid = Part(Part(F, Not(West)), Not(East));
+							const FFace High = Part(Mid, Not(Under));
+							if (!IsFace(Mid) || !IsFace(High) || !IsFace(Part(High, Not(Over))))
+							{
+								Next.Add(F);
+								continue;
+							}
+							bTouched = true;
+							for (const FFace& Rest : {Part(F, West), Part(F, East), Part(Mid, Under), Part(High, Over)})
+							{
+								if (IsFace(Rest))
+								{
+									Next.Add(Rest);
+								}
+							}
+						}
+						Parts = MoveTemp(Next);
+					}
+					if (bTouched)
+					{
+						Gone.Add(Tri);
+						for (FFace& F : Parts)
+						{
+							Left.Emplace(Group, MoveTemp(F));
+						}
+					}
+				}
+			}
+			if (Gone.IsEmpty())
+			{
+				continue;
+			}
+			Cut += Gone.Num();
+			Rework(M, D, Gone, Left);
+			if (WowPlated(M))
+			{
+				M->GetSourceModel(0).BuildSettings.DistanceFieldResolutionScale = 0.f;
+			}
+			Changed.Add(M);
+		}
+		SaveMeshes(Changed, What);
+		return Cut;
+	}
+}
+
 int32 UWowCityLibrary::CutDoorways(AWowDoors* Doors, const TArray<UMaterialInterface*>& Glass, double Wide, double High)
 {
 	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
@@ -1126,107 +1273,73 @@ int32 UWowCityLibrary::CutDoorways(AWowDoors* Doors, const TArray<UMaterialInter
 	{
 		return 0;
 	}
-	int32 Cut = 0;
-	TArray<UStaticMesh*> Changed;
-	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	// (From well under the hinge's foot: no strip of glass is left on the sill.)
+	constexpr double Below = 300.0;
+	TArray<FTransform> Holes;
+	for (const FTransform& H : Doors->Hinges)
 	{
-		UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
-		FMeshDescription* D = M && M->GetNumSourceModels() ? M->GetMeshDescription(0) : nullptr;
-		if (!D || Changed.Contains(M))
-		{
-			continue;
-		}
-		const FTransform Stands = It->GetActorTransform();
-		const FBox Room = M->GetBoundingBox().TransformBy(Stands).ExpandBy(100.0);
-		// Each doorway in the mesh's own space.
-		TArray<FTransform> Ways;
-		for (const FTransform& H : Doors->Hinges)
-		{
-			if (Room.IsInsideOrOn(H.GetLocation() + FVector(0.0, 0.0, 100.0)))
-			{
-				Ways.Add(FTransform(H.GetRotation(), H.TransformPositionNoScale(FVector(0.0, Doors->Leaf.Y * 0.5, 0.0))).GetRelativeTransform(Stands));
-			}
-		}
-		FStaticMeshAttributes A(*D);
-		TPolygonGroupAttributesRef<FName> Slot = A.GetPolygonGroupMaterialSlotNames();
-		TVertexAttributesRef<FVector3f> Pos = A.GetVertexPositions();
-		TVertexInstanceAttributesRef<FVector3f> Nor = A.GetVertexInstanceNormals();
-		TVertexInstanceAttributesRef<FVector2f> Uvs = A.GetVertexInstanceUVs();
-		TVertexInstanceAttributesRef<FVector4f> Col = A.GetVertexInstanceColors();
-		TArray<FTriangleID> Gone;
-		TArray<TPair<FPolygonGroupID, FFace>> Left;
-		for (const FPolygonGroupID Group : D->PolygonGroups().GetElementIDs())
-		{
-			const FStaticMaterial* Of = M->GetStaticMaterials().FindByPredicate([&](const FStaticMaterial& S) { return S.ImportedMaterialSlotName == Slot[Group]; });
-			if (Ways.IsEmpty() || !Of || !Of->MaterialInterface || !Glass.ContainsByPredicate([Of](UMaterialInterface* G) { return G && G->GetBaseMaterial() == Of->MaterialInterface->GetBaseMaterial(); }))
-			{
-				continue;
-			}
-			for (const FTriangleID Tri : D->GetPolygonGroupTriangles(Group))
-			{
-				FFace Whole;
-				for (const FVertexInstanceID V : D->GetTriangleVertexInstances(Tri))
-				{
-					FCorner& C = Whole.Emplace_GetRef(FCorner{Pos[D->GetVertexInstanceVertex(V)], Nor[V], Col[V], {}});
-					for (int32 K = 0; K < Uvs.GetNumChannels(); ++K)
-					{
-						C.Uv.Add(Uvs.Get(V, K));
-					}
-				}
-				TArray<FFace> Parts = {Whole};
-				bool bTouched = false;
-				for (const FTransform& Way : Ways)
-				{
-					const auto In = [&Way](const FVector3f& P) { return Way.InverseTransformPositionNoScale(FVector(P)); };
-					// (Flat along the wall the door is in, and in it: not the pane round the corner.)
-					if (FMath::Abs(Way.InverseTransformVectorNoScale(FVector(Whole[0].N)).X) < 0.9 || FMath::Abs(In(Whole[0].P).X) > 25.0)
-					{
-						continue;
-					}
-					const auto West = [&](const FVector3f& P) { return static_cast<float>(-Wide * 0.5 - In(P).Y); };
-					const auto East = [&](const FVector3f& P) { return static_cast<float>(In(P).Y - Wide * 0.5); };
-					const auto Over = [&](const FVector3f& P) { return static_cast<float>(In(P).Z - High); };
-					const auto Not = [](const auto& Side) { return [&Side](const FVector3f& P) { return -Side(P); }; };
-					TArray<FFace> Next;
-					for (const FFace& F : Parts)
-					{
-						const FFace Mid = Part(Part(F, Not(West)), Not(East));
-						if (!IsFace(Mid) || !IsFace(Part(Mid, Not(Over))))
-						{
-							Next.Add(F);
-							continue;
-						}
-						bTouched = true;
-						for (const FFace& Rest : {Part(F, West), Part(F, East), Part(Mid, Over)})
-						{
-							if (IsFace(Rest))
-							{
-								Next.Add(Rest);
-							}
-						}
-					}
-					Parts = MoveTemp(Next);
-				}
-				if (bTouched)
-				{
-					Gone.Add(Tri);
-					for (FFace& F : Parts)
-					{
-						Left.Emplace(Group, MoveTemp(F));
-					}
-				}
-			}
-		}
-		if (Gone.IsEmpty())
-		{
-			continue;
-		}
-		Cut += Gone.Num();
-		Rework(M, D, Gone, Left);
-		Changed.Add(M);
+		Holes.Emplace(H.GetRotation(), H.TransformPositionNoScale(FVector(0.0, Doors->Leaf.Y * 0.5, -Below)), FVector(25.0, Wide, High + Below));
 	}
-	SaveMeshes(Changed, TEXT("doorways cut out of the glass"));
-	return Cut;
+	return CutHoles(World, Holes, [&Glass](UMaterialInterface* Of)
+	{
+		return Glass.ContainsByPredicate([Of](UMaterialInterface* G) { return G && G->GetBaseMaterial() == Of->GetBaseMaterial(); });
+	}, TEXT("doorways cut out of the glass"));
+}
+
+int32 UWowCityLibrary::CutWalls(const TArray<UMaterialInterface*>& Walls, const TArray<FTransform>& Holes)
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	return World ? CutHoles(World, Holes, [&Walls](UMaterialInterface* Of) { return Walls.Contains(Of); }, TEXT("openings cut in the walls")) : 0;
+}
+
+namespace
+{
+	// Every mesh that stands in the open level, with one of the components that draw it.
+	TMap<UStaticMesh*, UStaticMeshComponent*> MeshesStanding()
+	{
+		TMap<UStaticMesh*, UStaticMeshComponent*> Out;
+		UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+		if (!World)
+		{
+			return Out;
+		}
+		FStaticMeshCompilingManager::Get().FinishAllCompilation();
+		if (GDistanceFieldAsyncQueue)
+		{
+			GDistanceFieldAsyncQueue->BlockUntilAllBuildsComplete();
+		}
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			for (UStaticMeshComponent* C : TInlineComponentArray<UStaticMeshComponent*>(*It))
+			{
+				UStaticMesh* M = C->GetStaticMesh();
+				if (M && M->GetRenderData() && M->GetRenderData()->LODResources.Num())
+				{
+					Out.FindOrAdd(M, C);
+				}
+			}
+		}
+		return Out;
+	}
+
+	int32 BricksOf(const UStaticMesh* M)
+	{
+		const FDistanceFieldVolumeData* D = M->GetRenderData()->LODResources[0].DistanceFieldData;
+		return D ? static_cast<int32>(D->Mips[0].NumDistanceFieldBricks) : -1;
+	}
+}
+
+TArray<FString> UWowCityLibrary::FieldsOf()
+{
+	TArray<FString> Out;
+	for (const TPair<UStaticMesh*, UStaticMeshComponent*>& It : MeshesStanding())
+	{
+		const UMaterialInterface* Mat = It.Value->GetMaterial(0);
+		const FVector At = It.Value->Bounds.Origin;
+		Out.Add(FString::Printf(TEXT("%s,%s,%d,%d,%d,%.0f,%.0f"), *It.Key->GetPathName(), Mat ? *Mat->GetName() : TEXT("-"), It.Key->GetNumTriangles(0),
+			BricksOf(It.Key), It.Value->bAffectDistanceFieldLighting ? 1 : 0, At.X, At.Y));
+	}
+	return Out;
 }
 
 int32 UWowCityLibrary::TakePieces(UMaterialInterface* Of, const TArray<FTransform>& Where)

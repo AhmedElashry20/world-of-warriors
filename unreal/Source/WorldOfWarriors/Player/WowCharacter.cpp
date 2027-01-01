@@ -188,11 +188,14 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	}
 	// A bot's body is moved by its path follower; its sprint button is taken as it is.
 	const bool bPathDriven = Cast<AAIController>(GetController()) != nullptr;
+	// Use held beside a mate who is down: he goes down on a knee to him of himself.
+	const AWowCharacter* Raises = !bPathDriven && In.Has(Wow::Input::Use) ? UWowMedView::MateOf(this) : nullptr;
+	const bool bKneels = Raises != nullptr;
 	if (Move)
 	{
 		Move->bWantsToSprint = bPathDriven ? In.Has(Wow::Input::Sprint) && !In.Has(Wow::Input::Fire) : Wow::Movement::IsSprinting(In);
 		Move->bWantsToWalk = In.Has(Wow::Input::Walk);
-		Move->bWantsToProne = In.Has(Wow::Input::Prone);
+		Move->bWantsToProne = In.Has(Wow::Input::Prone) && !bKneels;
 		Move->bWantsToAim = In.Has(Wow::Input::Aim);
 	}
 	const bool bInAir = Wow::Drop::InAir(DropPhase());
@@ -200,7 +203,7 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	{
 		// Nothing to crouch on in the air.
 	}
-	else if (In.Has(Wow::Input::Crouch) || In.Has(Wow::Input::Prone))
+	else if (In.Has(Wow::Input::Crouch) || In.Has(Wow::Input::Prone) || bKneels)
 	{
 		Crouch();
 	}
@@ -224,6 +227,16 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	if (!bPathDriven)
 	{
 		AddMovementInput(WowConvert::DirToUnreal(Wow::Movement::WishDir(In)), 1.f);
+		if (Raises && Wow::Movement::WishDir(In).Length() < 0.1)
+		{
+			// Up to his side, where the hands reach him, if he is not there.
+			const FVector Off = FeetLocation() - UWowMedView::WoundOf(Raises);
+			const FVector To = UWowMedView::SideOf(Raises, FeetLocation()) - FeetLocation();
+			if (To.Size2D() > 12.0 && (Off.Size2D() > 92.0 || Off.Size2D() < 58.0 || FMath::Abs(FVector::DotProduct(Off, Raises->GetActorForwardVector())) > 45.0))
+			{
+				AddMovementInput(To.GetSafeNormal2D(), 0.7f);
+			}
+		}
 	}
 	StepLean(In, DeltaSeconds);
 	// A bot steps its weapons with its own tick; a player's controller does it at a fixed rate.
@@ -425,7 +438,7 @@ void AWowCharacter::Landed(const FHitResult& Hit)
 bool AWowCharacter::HandsBusy() const
 {
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
-	return Wow::Drop::HandsBusy(DropPhase()) || (Move && Move->IsSwimming()) || IsAsleep() || bKnocked;
+	return Wow::Drop::HandsBusy(DropPhase()) || (Move && Move->IsSwimming()) || IsAsleep() || bKnocked || (Chute && Chute->IsTelling());
 }
 
 Wow::Drop::Phase AWowCharacter::DropPhase() const
@@ -607,6 +620,7 @@ void AWowCharacter::StepShoulder(float DeltaSeconds, double Ads)
 	{
 		// The view leaves the eye (UWowDeathView): the body is there to be seen.
 		bFromBehind = false;
+		HelpShare = 0.f;
 		ShowBody(true);
 		return;
 	}
@@ -617,7 +631,8 @@ void AWowCharacter::StepShoulder(float DeltaSeconds, double Ads)
 	const bool bWant = PC && PC->IsThirdPerson() && !bScope && !bDrop;
 	BehindShare = FMath::FInterpConstantTo(BehindShare, bWant ? 1.f : 0.f, DeltaSeconds, bScope ? 9.f : 5.f);
 	bFromBehind = BehindShare > 0.3f && !bBoomClose;
-	ShowBody(bFromBehind || (Chute && Chute->IsSeen()));
+	StepHelped(DeltaSeconds);
+	ShowBody(bFromBehind || HelpShare > 0.25f || (Chute && Chute->IsSeen()));
 }
 
 void AWowCharacter::ShowBody(bool bShow)
@@ -669,7 +684,41 @@ void AWowCharacter::ShowBody(bool bShow)
 	}
 }
 
+// Being dressed by a mate: the view leaves the eye and looks over his own body at who kneels beside it
+// (from the eye there is only a knee to see).
+void AWowCharacter::StepHelped(float DeltaSeconds)
+{
+	const AWowCharacter* By = bKnocked && Reviving > 0 ? UWowMedView::HelperOf(this) : nullptr;
+	bool bRoom = false;
+	if (By)
+	{
+		const FVector Wound = UWowMedView::WoundOf(this), Over = Wound + FVector(0.0, 0.0, 25.0);
+		const FVector Away = (Wound - By->FeetLocation()).GetSafeNormal2D();
+		const FVector Way = Away * 128.0 + GetActorForwardVector() * 62.0 + FVector(0.0, 0.0, 62.0);
+		const double Far = Clear(Over, Way);
+		bRoom = Far > 85.0;
+		const FVector At = Over + Way.GetSafeNormal() * Far - GetActorLocation();
+		const FVector To = FMath::Lerp(Wound, By->GetActorLocation() + FVector(0.0, 0.0, 25.0), 0.5) - GetActorLocation();
+		const double Soft = HelpShare > 0.f ? 1.0 - FMath::Exp(-5.0 * DeltaSeconds) : 1.0;
+		HelpAt = FMath::Lerp(HelpAt, At, Soft);
+		HelpTo = FMath::Lerp(HelpTo, To, Soft);
+	}
+	HelpShare = FMath::FInterpConstantTo(HelpShare, bRoom ? 1.f : 0.f, DeltaSeconds, 2.2f);
+}
+
 void AWowCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	CalcOwnCamera(DeltaTime, OutResult);
+	if (HelpShare > 0.f)
+	{
+		const double Share = FMath::SmoothStep(0.0, 1.0, static_cast<double>(HelpShare));
+		const FVector At = GetActorLocation() + HelpAt;
+		OutResult.Location = FMath::Lerp(OutResult.Location, At, Share);
+		OutResult.Rotation = FQuat::Slerp(OutResult.Rotation.Quaternion(), (GetActorLocation() + HelpTo - At).ToOrientationQuat(), Share).Rotator();
+	}
+}
+
+void AWowCharacter::CalcOwnCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
 	if (BehindShare <= 0.f)

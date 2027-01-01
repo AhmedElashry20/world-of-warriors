@@ -115,6 +115,17 @@ public:
 	// Server: he has taken what lay at `Where`: it is heard, and (`bReach`) seen: the hand goes there.
 	void Took(const FVector& Where, bool bReach = true);
 
+	// The mate who is down and whom `S` raises now, Use held beside him (none: null).
+	static const AWowCharacter* MateOf(const AWowCharacter* S);
+	// Where his wound is: what the hands go to.
+	static FVector WoundOf(const AWowCharacter* Mate);
+	// Where one kneels to dress it: beside him, on the side nearer to `From` with room for it (his own
+	// place: no room on either).
+	static FVector SideOf(const AWowCharacter* Mate, const FVector& From);
+	static constexpr double BesideHim = 78.0;
+	// Who is at it (nobody: null).
+	static const AWowCharacter* HelperOf(const AWowCharacter* Mate);
+
 private:
 	// The things of a dressing, on the own arms or on the body.
 	struct FThings

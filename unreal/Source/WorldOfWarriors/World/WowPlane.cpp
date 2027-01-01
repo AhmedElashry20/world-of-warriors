@@ -16,6 +16,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowChute.h"
+#include "Player/WowFaceComponent.h"
+#include "Player/WowLookComponent.h"
 #include "Player/WowMovementComponent.h"
 #include "World/WowOpSet.h"
 
@@ -36,6 +39,8 @@ namespace
 	constexpr int32 DustCount = 26;
 	constexpr double DustLives = 5.2;     // seconds a puff the propellers raise is seen
 	constexpr double FarUnder = 5700.0;   // the far desert under the strip (cm)
+	constexpr float HallGlow = 7.f;       // candela, each of the hall's lamps
+	constexpr double LeafOpens = 112.0;   // degrees
 
 	double Lift(double Y, double Tip)
 	{
@@ -48,6 +53,8 @@ namespace
 		return static_cast<float>(FMath::SmoothStep(A, B, X));
 	}
 }
+
+const FName AWowPlane::ChiefTag(TEXT("Chief"));
 
 AWowPlane::AWowPlane()
 {
@@ -110,7 +117,9 @@ void AWowPlane::Prepare(const Flight& F, const FVector& StripAt, float StripYaw)
 	Sortie.StripYaw = StripYaw;
 	StepClock(0.f);
 	Sortie.BoardAt = Clock;
+	Sortie.GoAt = Clock + Talk::GoAfter();
 	Seats.Empty();
+	Orders.Empty();
 	NextSeat = 0;
 	SetActorTransform(PlaceNow());
 }
@@ -200,7 +209,8 @@ FTransform AWowPlane::PlaceNow() const
 		const double T = Sortie.RollAt > 0.0 ? Clock - Sortie.RollAt : 0.0;
 		const FRotator Way(0.0, Sortie.StripYaw, 0.0);
 		// (On its wheels it rocks a little with the engines, more as it gathers speed.)
-		const double Rock = T > 0.0 ? FMath::Min(T / 3.0, 1.0) * 0.12 : 0.03;
+		// (Who stands in the hall is told his place from the plane's own space: at idle next to nothing.)
+		const double Rock = T > 0.0 ? FMath::Lerp(0.004, 0.12, FMath::Min(T / 3.0, 1.0)) : 0.004;
 		const FRotator Turned(FMath::RadiansToDegrees(RollPitch(T)) + Rock * FMath::Sin(Clock * 6.1), Sortie.StripYaw, Rock * FMath::Sin(Clock * 4.3 + 1.0));
 		return FTransform(Turned, Sortie.Strip + Way.Vector() * (RollMetres(T) * 100.0) + FVector(0.0, 0.0, RollClimb(T) * 100.0 + (T > 0.0 ? FMath::Sin(Clock * 17.0) * 0.8 : 0.0)));
 	}
@@ -243,12 +253,18 @@ int32 AWowPlane::SeatOf(const AWowCharacter* Who)
 	return Seats.Add(Who, From * 2 + Side);
 }
 
-bool AWowPlane::AllAboard() const
+int32 AWowPlane::OrderOf(const AWowCharacter* Who)
+{
+	const int32* Has = Orders.Find(Who);
+	return Has ? *Has : Orders.Add(Who, Orders.Num());
+}
+
+bool AWowPlane::AllAboard(bool bPlayers) const
 {
 	bool bAny = false;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
-		if (!It->IsAlive() || !It->GetController())
+		if (!It->IsAlive() || !It->GetController() || (bPlayers && !It->IsPlayerControlled()))
 		{
 			continue;
 		}
@@ -261,14 +277,47 @@ bool AWowPlane::AllAboard() const
 	return bAny;
 }
 
+void AWowPlane::MoveOut()
+{
+	Sortie.GoAt = FMath::Min(Sortie.GoAt, Clock);
+}
+
+Talk::Line AWowPlane::Says(double& Into) const
+{
+	Into = 0.0;
+	// (Not told by BoardAt: a match's first round boards at nought.)
+	return Sortie.Duration > 0.f ? Talk::LineAt(Clock - Sortie.BoardAt, Sortie.GoAt - Sortie.BoardAt, Into) : Talk::Nothing;
+}
+
+int32 AWowPlane::Job() const
+{
+	// (Told by the flight itself, so every machine hears the same.)
+	return static_cast<int32>((FMath::Abs(FMath::RoundToInt64(Sortie.From.X / 100.0)) + FMath::Abs(FMath::RoundToInt64(Sortie.From.Y / 100.0))) % Talk::Jobs);
+}
+
+FVector AWowPlane::OnStrip(const Wow::Vec3& Local) const
+{
+	return Sortie.Strip + FRotator(0.0, Sortie.StripYaw, 0.0).RotateVector(WowConvert::ToUnreal(Local));
+}
+
+double AWowPlane::BotFaces(const AWowCharacter* Bot) const
+{
+	const double Ahead = GetActorRotation().Yaw;
+	if (Leg() == ELeg::Board && !IsTold() && ToHold(Bot->GetActorLocation()).Z < Hold::HallFront - 0.5)
+	{
+		return (OnStrip(Hold::Chief()) - Bot->GetActorLocation()).Rotation().Yaw;
+	}
+	return Ahead + (Leg() == ELeg::Fly ? 180.0 : 0.0);
+}
+
 double AWowPlane::JumpShareOf(int32 Seat) const
 {
 	return BotJumpShare(static_cast<uint64>(Seat) * 977u + static_cast<uint64>(FMath::Abs(Sortie.From.X)));
 }
 
-FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap)
+FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap, bool& bHurry)
 {
-	bLeap = false;
+	bLeap = bHurry = false;
 	const float Half = Bot->GetSimpleCollisionHalfHeight();
 	const Wow::Vec3 At = ToHold(Bot->GetActorLocation() - FVector(0.0, 0.0, Half));
 	const int32 Mine = SeatOf(Bot);
@@ -276,11 +325,26 @@ FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap)
 	const double T = Seconds();
 	Wow::Vec3 To = Seat;
 	double Fast = 1.0;
-	if (Leg() == ELeg::Board && Clock - Sortie.BoardAt < 1.2 + 0.4 * (Hold::SeatsASide - 3 - Mine / 2))
+	const int32 Order = OrderOf(Bot);
+	const bool bGoes = Leg() == ELeg::Board && Clock > Sortie.GoAt + 0.6 + 0.35 * (Order / 2);
+	if (Leg() == ELeg::Board && At.Z > Hold::HallFront - 0.5)
 	{
-		return FVector::ZeroVector;  // (its turn in the file)
+		// Out of the hall by its door, the front row first.
+		if (Clock - Sortie.BoardAt < 1.5 + 0.45 * (Order / 4) + 0.12 * (Order % 4))
+		{
+			return FVector::ZeroVector;
+		}
+		const bool bBeside = std::fabs(At.X) > Hold::DoorHalf - 0.45;
+		To = {Order % 2 == 0 ? -0.5 : 0.5, 0.0, Hold::HallFront + (bBeside && At.Z > Hold::HallFront + 0.8 ? 0.7 : -1.4)};
+		bHurry = true;
 	}
-	if (T > -DoorLead + 0.6 + 0.07 * (Mine % 9))
+	else if (Leg() == ELeg::Board && !bGoes && At.Z > Hold::Hinge)
+	{
+		// Round the commander, to hear him.
+		To = Hold::Muster(Order);
+		bHurry = std::hypot(To.X - At.X, To.Z - At.Z) > 1.6;
+	}
+	else if (T > -DoorLead + 0.6 + 0.07 * (Mine % 9))
 	{
 		// On their feet as the ramp goes down: in file by who leaves first, two abreast.
 		int32 Ahead = 0;
@@ -301,9 +365,14 @@ FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap)
 	}
 	else if (At.Z > Hold::Hinge - 0.2)
 	{
-		// Round to the ramp's middle, and up it.
+		// Round the commander and to the ramp's middle, and up it.
 		const double Foot = Hold::Hinge + Hold::RampLong;
 		To = {Mine % 2 == 0 ? -0.45 : 0.45, 0.0, At.Z > Foot + 0.4 && std::fabs(At.X) > 0.9 ? Foot + 0.3 : Hold::Hinge - 1.0};
+		if (const Wow::Vec3 Him = Hold::Chief(); At.Z > Him.Z - 0.3)
+		{
+			To = {(At.X < 0.0 ? -1.0 : 1.0) * FMath::Clamp(std::fabs(At.X), 1.2, 1.9), 0.0, Him.Z - 0.9};
+		}
+		bHurry = At.Z > Foot + 0.5;
 	}
 	else if (std::fabs(At.Z - Seat.Z) > 0.22)
 	{
@@ -337,6 +406,10 @@ void AWowPlane::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		ShowCountry(true);
 	}
+	if (IsValid(Chief))
+	{
+		Chief->Destroy();
+	}
 	if (Fade > 0.f)
 	{
 		Fade = 0.f;
@@ -366,6 +439,8 @@ void AWowPlane::Tick(float DeltaSeconds)
 		Build();
 	}
 	Look(DeltaSeconds);
+	StepHall();
+	StepChief();
 	Listen(DeltaSeconds);
 	StepFade(DeltaSeconds);
 }
@@ -435,6 +510,20 @@ void AWowPlane::Build()
 		Strip->SetUsingAbsoluteRotation(true);
 		Strip->SetWorldLocationAndRotation(Sortie.Strip - FVector(0.0, 0.0, Hold::Sill * 100.0), FRotator(0.0, Sortie.StripYaw, 0.0));
 	}
+	Hall = Part(TEXT("hall"), Base);
+	if (Hall)
+	{
+		Hall->SetUsingAbsoluteLocation(true);
+		Hall->SetUsingAbsoluteRotation(true);
+		Hall->SetWorldLocationAndRotation(OnStrip({0.0, -Hold::Sill, 0.0}), FRotator(0.0, Sortie.StripYaw, 0.0));
+		for (const double Side : {-1.0, 1.0})
+		{
+			if (UStaticMeshComponent* L = Part(TEXT("hall_leaf"), Hall, WowConvert::ToUnreal(Wow::Vec3{Side * Hold::DoorHalf, 0.0, Hold::HallFront})))
+			{
+				Leaves.Add(L);
+			}
+		}
+	}
 	// The skin that flexes and the lamps that blink have materials of their own.
 	const auto Own = [](UStaticMeshComponent* C, const TCHAR* Slot) -> UMaterialInstanceDynamic*
 	{
@@ -476,6 +565,18 @@ void AWowPlane::Build()
 	for (const double X : {480.0, 130.0, -220.0})
 	{
 		HoldLights.Add(Bulb(FVector(X, 0.0, 218.0), FLinearColor(1.f, 0.72f, 0.46f), HoldGlow, 520.f));
+	}
+	if (Hall)
+	{
+		// The tubes over them, and the lamp over the door.
+		for (const Wow::Vec3& At : {Wow::Vec3{0.0, 2.7, 30.2}, Wow::Vec3{0.0, 2.7, 36.4}, Wow::Vec3{0.0, 2.75, 26.5}})
+		{
+			UPointLightComponent* L = Bulb(FVector::ZeroVector, FLinearColor(1.f, 0.88f, 0.72f), At.Z < Hold::HallFront ? 0.6f * HallGlow : HallGlow, 1100.f);
+			L->AttachToComponent(Hall, FAttachmentTransformRules::KeepRelativeTransform);
+			L->SetRelativeLocation(WowConvert::ToUnreal(At));
+			L->SetSourceRadius(20.f);
+			HallLights.Add(L);
+		}
 	}
 	JumpLight = Bulb(JumpLampAt - FVector(-20.0, 0.0, 10.0), FLinearColor(1.f, 0.06f, 0.03f), 0.f, 700.f);
 	Beacon = Bulb(FVector(-1230.0, 0.0, 1010.0), FLinearColor(1.f, 0.05f, 0.03f), 0.f, 900.f);
@@ -678,6 +779,82 @@ void AWowPlane::Look(float DeltaSeconds)
 	{
 		// (Down to a glow once the jump lights are on.)
 		HoldLights[I]->SetIntensity((bRed || bGreen ? 0.55f : 1.f) * HoldGlow * (1.f + 0.05f * FMath::Sin(Clock * 31.0 + I * 2.0)));
+	}
+}
+
+void AWowPlane::StepHall()
+{
+	if (!Hall)
+	{
+		return;
+	}
+	const ELeg Now = Leg();
+	const bool bShow = Now == ELeg::Board || Now == ELeg::Roll;
+	if (Hall->IsVisible() != bShow)
+	{
+		Hall->SetVisibility(bShow, true);
+	}
+	// The door is thrown open as the round begins.
+	const double Open = LeafOpens * Soft(0.5, 1.7, Clock - Sortie.BoardAt);
+	for (int32 I = 0; I < Leaves.Num(); ++I)
+	{
+		Leaves[I]->SetRelativeRotation(FRotator(0.0, I == 0 ? -Open : 180.0 + Open, 0.0));
+	}
+}
+
+void AWowPlane::StepChief()
+{
+	const bool bHere = Leg() == ELeg::Board || (Leg() == ELeg::Roll && Clock - Sortie.RollAt < 6.0);
+	if (!bHere || (bChiefCame && !IsValid(Chief)))
+	{
+		if (IsValid(Chief))
+		{
+			Chief->Destroy();
+		}
+		Chief = nullptr;
+		return;
+	}
+	if (!bChiefCame)
+	{
+		if (!Set || !Set->Clip(TEXT("chief_rest")))
+		{
+			return;
+		}
+		// (This machine's own: he says nothing another would have to be told of.)
+		bChiefCame = true;
+		const FVector Feet = OnStrip(Hold::Chief());
+		const FTransform At(FRotator(0.0, Sortie.StripYaw + 180.0, 0.0), Feet + FVector(0.0, 0.0, 92.0));
+		Chief = GetWorld()->SpawnActorDeferred<AWowCharacter>(AWowCharacter::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!Chief)
+		{
+			return;
+		}
+		Chief->SetReplicates(false);
+		Chief->Tags.Add(ChiefTag);
+		Chief->FinishSpawning(At);
+		Chief->GetCharacterMovement()->DisableMovement();
+		// (His height first: a body nothing meets has none.)
+		Chief->SetActorLocation(Feet + FVector(0.0, 0.0, Chief->GetSimpleCollisionHalfHeight()));
+		Chief->SetActorEnableCollision(false);
+		if (Chief->GetLook())
+		{
+			Chief->GetLook()->bAtEase = true;
+		}
+		if (UWowFaceComponent* Face = Chief->FindComponentByClass<UWowFaceComponent>())
+		{
+			Face->ChooseShemagh(EWowShemagh::Neck, 0);
+		}
+	}
+	double Into = 0.0;
+	const Talk::Line Now = Says(Into);
+	static const TCHAR* const Gestures[] = {TEXT("chief_call"), TEXT("chief_show"), TEXT("chief_talk"), TEXT("chief_talk"), TEXT("chief_ring"), TEXT("chief_go")};
+	if (Chief->GetChute())
+	{
+		Chief->GetChute()->Tell(FName(Now == Talk::Nothing ? TEXT("chief_rest") : Gestures[Now]));
+	}
+	if (UWowFaceComponent* Face = Chief->FindComponentByClass<UWowFaceComponent>())
+	{
+		Face->bSpeaks = Now != Talk::Nothing && Into > 0.1 && Into < Talk::Takes(Now) - 0.35;
 	}
 }
 

@@ -1,7 +1,8 @@
 // What is said to a soldier in words as a match goes: the briefing while the squads stand ready (what the
 // operation is, the place by its real name, the city and the hour, what is to be done), at the side the
 // language is read from, a line at a time; and the radio of his side (FWowRadioCall) as it speaks, a few
-// lines, each gone after a while. The scores, the count and the marks are the HUD's.
+// lines, each gone after a while; and what the commander says before the plane (AWowPlane::Says), under
+// the picture as in a film. The scores, the count and the marks are the HUD's.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -30,6 +31,10 @@ public:
 private:
 	void Say(const FWowRadioCall& Call);
 	void Brief(const AWowGameState& GS);
+	// The hour of the match (below nought: nobody named one).
+	double Hour(const AWowGameState& GS) const;
+	// The commander's words now (empty: he is quiet).
+	FText Command(const AWowGameState& GS) const;
 
 	TSharedPtr<SWowBriefing> Page;
 	TWeakObjectPtr<AWowGameState> Heard;

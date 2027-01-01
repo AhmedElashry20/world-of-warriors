@@ -34,7 +34,7 @@ ART = {
 # place when Tools/city_cards.sh has taken one (unreal/Tools/cards/<level>.jpg).
 CITIES = {
     "riyadh": "map_riyadh_dirah", "riyadholaya": "map_riyadh_olaya", "jeddah": "map_jeddah_balad", "jeddahhamra": "map_jeddah_hamra",
-    "cairo": "map_cairo_muizz", "cairodowntown": "map_cairo_downtown", "damascus": "map_damascus_old", "dubai": "map_dubai_fahidi",
+    "cairo": "map_cairo_muizz", "cairodowntown": "map_cairo_downtown", "damascus": "map_damascus_old", "dubai": "map_dubai_fahidi", "dubaidowntown": "map_abudhabi_hosn", "dubaimarina": "map_abudhabi_hosn", "dohawestbay": "map_abudhabi_hosn", "riyadhkafd": "map_riyadh_olaya", "capitalcbd": "map_cairo_downtown",
     "deira": "map_deira", "abudhabi": "map_abudhabi_hosn", "amman": "map_amman", "baghdad": "map_baghdad", "beirut": "map_beirut",
     "tripoli": "map_tripoli", "algiers": "map_algiers", "khartoum": "map_khartoum", "town": "map_town",
 }
@@ -42,7 +42,7 @@ CARDS = ROOT / "unreal" / "Tools" / "cards"
 ITEMS = ["item_bandage", "item_first_aid", "item_syringe", "item_pills", "item_grenade_frag", "item_grenade_smoke", "item_flashbang", "item_ammo_box"]
 MUSIC = ["lobby_2", "lobby_3"]
 # The small maps' half side in metres (draw_ui.py's maps), by the level.
-MAP_HALF = {n: 400.0 for n in ("Riyadh", "RiyadhOlaya", "Jeddah", "JeddahHamra", "Cairo", "CairoDowntown", "Damascus", "Dubai", "Deira", "Abudhabi", "Amman",
+MAP_HALF = {n: 400.0 for n in ("Riyadh", "RiyadhOlaya", "Jeddah", "JeddahHamra", "Cairo", "CairoDowntown", "Damascus", "Dubai", "DubaiDowntown", "DubaiMarina", "DohaWestbay", "RiyadhKafd", "CapitalCbd", "Deira", "Abudhabi", "Amman",
                                "Baghdad", "Beirut", "Tripoli", "Algiers", "Khartoum")}
 CLASSES = ["Effects", "Ambience", "Music", "Voice", "Interface"]
 

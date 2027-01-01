@@ -44,6 +44,9 @@ public:
 	// What the soldier is told now: boarding, standing by, steering (empty: nothing).
 	FText Hint() const;
 	bool IsOutside() const { return Outside > 0.02f; }
+	// He tells the others something: this gesture from now on, the last one going over into it (none: done).
+	void Tell(FName Gesture) { Telling = Gesture; }
+	bool IsTelling() const { return !Telling.IsNone(); }
 	// Far enough out to see the player's own body (AWowCharacter::ShowBody).
 	bool IsSeen() const { return Outside > 0.12f; }
 	// The eye itself while the camera is elsewhere.
@@ -90,6 +93,7 @@ private:
 	UAudioComponent* Flap = nullptr;
 
 	Wow::Drop::Phase PhaseWas = Wow::Drop::Phase::Ground;
+	FName Telling;
 	float Since = 100.f;         // seconds in this phase
 	float Dropped = 100.f;       // seconds since the feet came down from a drop
 	float TouchDown = 0.f;       // metres a second across as they did

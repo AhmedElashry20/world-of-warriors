@@ -270,6 +270,48 @@ TEST(body_swims)
 	Check(Near_ < 0.3 && Far > 0.7, "his hands come together ahead and sweep out (" + std::to_string(Near_) + " to " + std::to_string(Far) + " m)");
 }
 
+TEST(body_knocked_down)
+{
+	const Body::Rig& G = Man().Rig;
+	Actor Well, A;
+	Well.Order.bHandsFree = A.Order.bHandsFree = true;
+	Well.Order.Stance = A.Order.Stance = Movement::Prone;
+	A.Order.bHurt = true;
+	Well.Go(3.0);
+	A.Go(3.0);
+	const auto Wound = [&G](Actor& Of) { return (Of.Bone(G.Hand[Body::R]).P - Of.Bone(G.Spine[0]).P).Length(); };
+	Check(Wound(A) < 0.34 && Wound(Well) > Wound(A) + 0.15, "down, his right hand is on his side (" + std::to_string(Wound(A)) + " m from his waist; who only lies, " + std::to_string(Wound(Well)) + ")");
+	Check(A.Bone(G.Head).P.Y < Well.Bone(G.Head).P.Y + 0.01 && A.Bone(G.Head).P.Y > 0.1, "his head lower");
+	Check(A.Bone(G.Arm[Body::R]).P.Y > A.Bone(G.Arm[Body::L]).P.Y + 0.05, "he lies on his left side");
+	// Going he drags himself on the other arm, and the hand stays where it hurts.
+	A.Order.Velocity = {0.0, 0.0, -0.45};
+	double Most = 0.0, Ahead_ = 1e9, Back = -1e9, Low = 1e9;
+	for (int I = 0; I < 360; ++I)
+	{
+		A.Go(1.0 / 60.0);
+		if (I < 60)
+		{
+			continue;
+		}
+		Most = std::max(Most, Wound(A));
+		const double Z = A.Bone(G.Hand[Body::L]).P.Z - A.Bone(G.Arm[Body::L]).P.Z;
+		Ahead_ = std::min(Ahead_, Z);
+		Back = std::max(Back, Z);
+		for (const int B : {G.Hand[Body::L], G.Hand[Body::R], G.Head, G.Hip, G.Foot[Body::L], G.Foot[Body::R]})
+		{
+			Low = std::min(Low, A.Bone(B).P.Y);
+		}
+	}
+	Check(Most < 0.42, "it stays there as he crawls (" + std::to_string(Most) + " m at most)");
+	Check(Back - Ahead_ > 0.2, "the left arm reaches out and pulls (" + std::to_string(Back - Ahead_) + " m)");
+	Check(Low > 0.0, "and nothing of him goes into the ground (" + std::to_string(Low) + ")");
+	A.Order.bHurt = false;
+	A.Order.Velocity = {};
+	A.Order.Stance = Movement::Stand;
+	A.Go(3.0);
+	Check(A.Bone(G.Head).P.Y > 1.45 && Wound(A) > 0.2, "raised he stands like anybody");
+}
+
 TEST(body_throws_strikes_and_treats)
 {
 	const Body::Rig& G = Man().Rig;

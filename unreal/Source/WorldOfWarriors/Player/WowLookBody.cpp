@@ -5,6 +5,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/WowMedView.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -250,6 +251,8 @@ void UWowLookComponent::MoveBody(float DeltaTime)
 	O.Kind = Wow::Body::HoldOf(TCHAR_TO_UTF8(*Hold.ToString()));
 	O.Key = bOwnModel ? std::string(TCHAR_TO_UTF8(*Model.ToString().ToLower())) : std::string();
 	O.bHandsFree = S->HandsBusy();
+	O.bHurt = bKnocked && S->IsAlive();
+	O.bBends = S->GetMed() && S->GetMed()->Doing() == Wow::Medic::Act::Revive;
 	if (W)
 	{
 		O.Ads = S->SeenAds();

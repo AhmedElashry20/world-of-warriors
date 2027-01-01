@@ -259,6 +259,13 @@ OpenStreetMap corniche roads; their lawns, promenades, lamps, benches, beach sha
 kiosks are the project's own, drawn in code, and their palms the project's date palms.
 The grounds round Qasr Al Hosn (scenes/maps/styles/gulf_plaza.gd), its paved plaza and lawn
 beds, are the project's own, drawn in code on the open ground OpenStreetMap leaves round the fort.
+
+The Unreal version's districts of today, Downtown Dubai, Dubai Marina, Doha's West Bay, Riyadh's King Abdullah Financial
+District and the business district of Egypt's New Capital (unreal/Tools/modern/): their buildings, heights, streets, footways,
+water, lawns, trees, railways and places of worship are map data © OpenStreetMap contributors
+(https://www.openstreetmap.org/copyright), under the Open Database License (ODbL) 1.0, asked of the map's public Overpass
+servers on 31 December 2026; what was kept of it (unreal/Tools/modern/places/*.json) is offered under the same licence. Their
+shapes, surfaces, shops, trains, yachts and sounds are the project's own; the shops' and adverts' names are made up.
 - Abu Dhabi Cultural Foundation and House of Artisans heights put right by hand from their real buildings (styles/gulf_landmarks.gd), outlines © OpenStreetMap contributors (ODbL).
 - Al-Olaya's tallest tower (Riyadh) drawn by hand to its real 302 m, its opening and sky bridge (styles/gulf_landmarks.gd), outline © OpenStreetMap contributors (ODbL).
 - Abu Dhabi's tallest corniche tower drawn by hand to its real 324 m and 72 storeys, glass and a slanted crown (styles/gulf_landmarks.gd), outline © OpenStreetMap contributors (ODbL).

@@ -92,6 +92,8 @@ private:
 	void FindWayOut();
 	double MeshAt = 0.0;
 	bool bStray = false;
+	bool bHelps = false;       // (at a mate's side, raising him)
+	float StuckFor = 0.f;      // (near him, and no nearer)
 	bool bStrayLow = false;
 	int32 StrayTries = 0;
 	FVector StrayTo = FVector::ZeroVector;

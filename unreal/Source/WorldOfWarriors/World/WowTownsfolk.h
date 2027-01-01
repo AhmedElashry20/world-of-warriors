@@ -147,6 +147,13 @@ protected:
 
 private:
 	std::vector<Wow::People::Work> Works() const;
+	// How far under (or over) the way he is given the ground lies that he is seen to walk on (cm).
+	double FeelGround(int32 Man, const FVector& At, Wow::Town::Doing Doing, float DeltaSeconds);
+	struct FFeet
+	{
+		float Now = 0.f, To = 0.f, Left = 0.f;
+	};
+	TArray<FFeet> Feet;
 	uint64 Seed() const;
 	void Publish();
 	void Draw(float DeltaSeconds);

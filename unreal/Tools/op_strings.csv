@@ -1,9 +1,44 @@
 keys,en,ar
 range.loading_map,Loading {map}…,جاري التحميل: {map}…
 op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once",اطلع على الباب الخلفي وخد مكانك، أو [{key}] تقعد على طول
+op.listen,"Hear the commander out, or [{key}] to take your seat at once",اسمع القائد، أو [{key}] تقعد في الطيارة على طول
 op.wait,Aboard: take-off when everybody is in,إنت على الطيارة: هتقلع أول ما الكل يركب
 op.stand_by,Stand by the ramp: jump on the green light,قف عند الباب الخلفي: اقفز لما النور يخضر
 op.fall,"Forward to dive, back to lie flat and fall slower",لقدام تغطس أسرع، لورا تفرد جسمك وتبطّأ
 op.steer,Turn with left and right; back is the brake,لف يمين وشمال، ولورا فرملة
 op.flare,Pull back now for a soft landing,اسحب لورا دلوقتي عشان تنزل بهدوء
 op.zone_held,The circle starts when everybody is on the ground,الدايرة هتبدأ لما الكل ينزل على الأرض
+chief.name,Commander,القائد
+chief.gather,"Gather round, men! Come close and listen.",اجمعوا يا رجالة! قرّبوا واسمعوني كويس.
+chief.where,"Today we drop into {place}, {city}.",النهارده هننزل {place}، في {city}.
+chief.where_night,"Tonight we drop into {place}, {city}.",الليلة هننزل {place}، في {city}.
+chief.job_0,"We jump with a pistol and nothing else. The moment you land: nearest house, find a rifle, and back to your squad.",هننط بالمسدس بس. أول ما رجلك تلمس الأرض: أقرب بيت، هات سلاح، وارجع لفريقك على طول.
+chief.job_1,"A supply crate is coming down inside the circle. We reach it before they do, and we take what is in it.",فيه صندوق إمداد هينزل جوه الدايرة. نوصله قبلهم، وناخد كل اللي فيه.
+chief.job_2,"First we take the high ground, then we shut the streets on them, one by one.",الأول نمسك الأماكن العالية، وبعدها نقفل عليهم الشوارع شارع شارع.
+chief.storm,"The storm closes in from every side. Stay inside the circle, eyes on your mate, and whoever falls we pick up.",العاصفة هتقفل علينا من كل ناحية. خليك جوه الدايرة وعينك على زميلك، واللي يقع نقوّمه.
+chief.go,"Nobody leaves anybody behind. To the plane, move!",محدش يسيب حد. يلا على الطيارة!
+chief.at_Abudhabi,An old white fort with towers all round it. Open ground: do not cross it standing up.,حصن أبيض قديم والأبراج حواليه. الأرض مكشوفة، محدش يعدّيها وهو واقف.
+chief.at_Algiers,"The Casbah climbs a hill, all steps and narrow lanes. Who holds the top holds it all.",القصبة طالعة على جبل، كلها سلالم وحواري ضيقة. اللي يمسك فوق يمسكها كلها.
+chief.at_Amman,"Hills facing hills. They will see you from the other side, so keep to the walls.",جبال قصاد بعضها. هيشوفوك من الناحية التانية، فخليك لازق في الحيطان.
+chief.at_Baghdad,"The booksellers' street, and the river behind it. Arches and shops, a corner every ten steps.",شارع الكتب والنهر وراه. عقود ومحلات، وكل عشر خطوات زاوية.
+chief.at_Beirut,Wide stone streets and long arcades. They shoot from far here: watch the windows.,شوارع حجر واسعة وبواكي طويلة. الضرب هنا من بعيد، راقبوا الشبابيك.
+chief.at_Cairo,"Al-Muizz Street, a thousand years old. A narrow lane with roofs over it: the danger is above you.",شارع المعز، عمره ألف سنة. شارع ضيق والسطوح فوقه، والخطر بييجي من فوق.
+chief.at_CairoDowntown,"Tall old buildings and wide squares. Do not stand in a square, not for a second.",عمارات قديمة عالية وميادين واسعة. ما تقفش في الميدان ولا ثانية.
+chief.at_CapitalCbd,"Towers so high you will not see their tops, and wide empty roads. Move from cover to cover.",أبراج ما تشوفش آخرها وطرق واسعة وفاضية. اتحركوا من ساتر لساتر.
+chief.at_Damascus,The old city: covered markets and houses round their courtyards. The fight is at arm's length.,المدينة القديمة: أسواق متغطية وبيوت حوالين حوش. الاشتباك هنا وش لوش.
+chief.at_Deira,"The old markets by the creek, crowded and tight. A shotgun is worth more than a rifle here.",أسواق ديرة على الخور، زحمة وضيقة. الخرطوش هنا أنفع من البندقية.
+chief.at_DohaWestbay,"Glass towers along the sea. Glass gives no cover, and the corniche hides nobody.",أبراج زجاج على البحر. الزجاج مش ساتر، والكورنيش ما بيخبّيش حد.
+chief.at_Dubai,Al Fahidi: wind towers and sand-coloured lanes that all look alike. Keep your map open.,الفهيدي: براجيل وحواري لون الرمل كلها شبه بعض. خلّي خريطتك مفتوحة.
+chief.at_DubaiDowntown,"The tallest tower in the world is over your heads, and a lake in the middle. Go round the water, not across it.",أعلى برج في العالم فوق راسكم، وفي النص بحيرة. لفّوا حوالين الميّه، ما تعدّوش منها.
+chief.at_DubaiMarina,"Towers on both banks and water between them. The bridges are the key: hold a bridge, hold the bank.",أبراج على الناحيتين والميّه في النص. الكباري هي المفتاح: امسك الكوبري تمسك الناحية كلها.
+chief.at_Jeddah,"Al-Balad, houses with wooden bay windows. Behind every one of them may be a rifle.",البلد، بيوت برواشين خشب. ورا كل روشان ممكن تلاقي بندقية.
+chief.at_JeddahHamra,"Wide streets close to the sea, few walls to hide behind. Use the cars, and keep moving.",شوارع واسعة قريبة من البحر، والسواتر قليلة. استخدموا العربيات، وما تقفوش.
+chief.at_Khartoum,"The Arab market: sheds, stalls and dust. You will hear them before you see them.",السوق العربي: مظلات وفرشات وتراب. هتسمعهم قبل ما تشوفهم.
+chief.at_Riyadh,"Al-Dirah: mud houses and flat roofs. The roofs are a road of their own, so look up.",الديرة: بيوت طين وسطوح مستوية. السطوح طريق لوحدها، فبصّوا فوق.
+chief.at_RiyadhKafd,"The financial district: towers of glass and halls you can walk through. Take the halls, not the street.",حي المال: أبراج زجاج وصالات مفتوحة على بعض. امشوا من الصالات، مش من الشارع.
+chief.at_RiyadhOlaya,"Olaya: a wide road between towers. Cross it once, fast, and with smoke.",العليا: طريق واسع بين الأبراج. تعدّيه مرة واحدة، بسرعة، وبدخان.
+chief.at_Town,A small walled town: four gates and one square. The square is a trap.,بلدة صغيرة بسور: أربع بوابات وساحة واحدة. الساحة مصيدة.
+chief.at_Tripoli,"The old city by the sea: arches, white lanes and closed doors. Go in by twos.",المدينة القديمة على البحر: أقواس وحواري بيضا وأبواب مقفولة. ادخلوا اتنين اتنين.
+chief.where_one,"Today we drop into {place}.",النهارده هننزل {place}.
+chief.where_night_one,"Tonight we drop into {place}.",الليلة هننزل {place}.
+chief.at,"Houses, streets and roofs. Learn them before they do.",بيوت وشوارع وسطوح. احفظوها قبل ما هم يحفظوها.

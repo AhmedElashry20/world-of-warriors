@@ -250,7 +250,7 @@ void SWowGlass::StepCalls(float Dt)
 		S.Zone = FMath::Max(0, ZoneCount);
 		S.ZoneLeft = G->HardpointClock;
 	}
-	S.bBattle = G->ZoneRadius > 0.f;
+	S.bBattle = G->ZoneRadius > 0.f || G->ModeKey == FName("mode.op");
 	S.Foes = S.bBattle ? Standing[1 - Ours] : -1;
 	S.bClosing = G->ZoneState == 1;
 	for (const Wow::Calls::Call& C : Caller.Look(S, Dt))
@@ -288,7 +288,7 @@ void SWowGlass::DrawScore(const FWowPen& Pen) const
 		return;  // (a mission has no score)
 	}
 	const int32 Ours = Now.Team == 1 ? 1 : 0;
-	const bool bBattle = G->ZoneRadius > 0.f;
+	const bool bBattle = G->ZoneRadius > 0.f || G->ModeKey == FName("mode.op");
 	const float Mid = Size.X * 0.5f, Y = Safe.Top + 40.f;
 	constexpr float ClockW = 124.f, SideW = 138.f, Tall = 48.f, Gap = 4.f;
 	Plate(Pen, {Mid - ClockW * 0.5f, Y}, {ClockW, Tall}, 0.72f, 6.f);
@@ -318,6 +318,11 @@ void SWowGlass::DrawScore(const FWowPen& Pen) const
 	const float Under = Y + Tall + 34.f;
 	if (G->Phase == EWowMatchPhase::Warmup)
 	{
+		// (Before the plane there is a man talking to them: the clock over it is enough.)
+		if (Now.Me && Now.Me->DropPhase() == Wow::Drop::Phase::Plane)
+		{
+			return;
+		}
 		const FWowOffer* Mode = UWowUiSubsystem::ModeOf(G);
 		const TCHAR* Goal = Mode && Mode->Id == FName("war") ? TEXT("ui.hud.goal_war") : bEach ? TEXT("ui.hud.goal_ffa") : G->HardpointRadius > 0.f ? TEXT("ui.hud.goal_hp")
 			: !G->Flags.IsEmpty() ? TEXT("ui.hud.goal_dom") : bBattle ? TEXT("ui.hud.goal_op") : TEXT("ui.hud.goal_tdm");

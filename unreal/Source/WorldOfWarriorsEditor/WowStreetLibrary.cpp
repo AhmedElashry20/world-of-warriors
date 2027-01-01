@@ -25,6 +25,7 @@
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
+#include "WowSections.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowStreets, Log, All);
 
@@ -178,6 +179,7 @@ FString UWowStreetLibrary::MakeMeshes(const FString& File, const FString& Packag
 		Source.BuildSettings.bGenerateLightmapUVs = false;
 		*M->CreateMeshDescription(0) = MoveTemp(D);
 		M->CommitMeshDescription(0);
+		WowTellSections(M);
 		FMeshNaniteSettings Nanite = M->GetNaniteSettings();
 		Nanite.bEnabled = O->GetBoolField(TEXT("nanite"));
 		M->SetNaniteSettings(Nanite);

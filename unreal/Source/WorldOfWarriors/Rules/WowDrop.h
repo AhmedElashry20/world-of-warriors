@@ -43,6 +43,14 @@ constexpr double ChuteSpeed = 7.0;        // m/s across under the parachute
 // The flare (how a square canopy is landed): from FlareHeight metres over whatever is below, both
 // brakes pulled, the canopy turns its speed into lift.
 constexpr double FlareHeight = 5.0;
+// A canopy caught on a parapet or a wire: after SnagPush seconds without sinking its man kicks off from what holds him
+// (KickSpeed m/s), after SnagCut he is cut loose and drops from there.
+constexpr double SnagPush = 0.4;
+constexpr double SnagCut = 2.0;
+constexpr double KickSpeed = 2.5;
+// The circle waits for the last one down, but no longer than this once nobody is aboard: the slowest fall there is
+// takes some eighty seconds.
+constexpr double HoldMost = 110.0;
 constexpr double FlareSink = 1.0;         // m/s down as the feet touch
 constexpr double FlareAcross = 0.45;      // share of the speed across kept
 constexpr double FlareBrake = 14.0;       // m/s²
@@ -152,14 +160,21 @@ constexpr double Clear = 0.98;       // the aisle's half width: past it one is a
 constexpr double WalkSpeed = 1.7;    // m/s, and Sprint's
 constexpr double HurrySpeed = 3.2;
 constexpr double RunOut = 4.8;       // the run down the hold to the leap
-constexpr double ApronLong = 16.0;   // the ground behind the ramp one may walk on
-constexpr double ApronHalf = 5.0;
+constexpr double ApronHalf = 5.5;    // the ground between the hall and the ramp one may walk on
+// The hall the squad comes out of, its double door towards the plane (Tools/make_plane.py builds it).
+constexpr double HallFront = 27.0;   // the wall the door is in
+constexpr double HallBack = 40.0;
+constexpr double HallHalf = 4.6;
+constexpr double HallFloor = 0.04;   // its floor over the ground
+constexpr double DoorHalf = 1.4;
+constexpr double BenchDeep = 1.4;    // what stands along its walls
+constexpr double ChiefRound = 0.65;  // nobody walks through the commander
 
 // What the hold is like now.
 struct State
 {
 	double Ramp = RampShut;     // its slope
-	bool bApron = false;        // on the ground, the ramp down: one may walk off it and on again
+	bool bApron = false;        // on the ground, the ramp down: one may walk to it from the hall, and off it again
 	bool bOut = false;          // over the area with the ramp open: one may leap
 };
 
@@ -175,12 +190,28 @@ Vec3 Seat(int I);
 int SeatCount();
 // The seat whose place `At` is (somebody still there sits), or -1.
 int SeatNear(const Vec3& At);
-// Where soldier `I` of the squad waits on the ground behind the ramp.
+// Where soldier `I` of the squad stands ready in the hall, the first by its door.
 Vec3 Queue(int I);
+// Where the commander stands, facing them, and where soldier `I` stands to hear him (the first before him).
+Vec3 Chief();
+Vec3 Muster(int I);
 // The floor's height under (x, z): the hold, the ramp as it lies, the ground behind it.
 double Floor(double X, double Z, const State& S);
 // One tick on foot: `Wish` in the plane's space, at most unit length. `bRun`: the run out to the leap.
 Walked Step(const Vec3& At, const Vec3& Velocity, const Vec3& Wish, bool bHurry, bool bRun, const State& S, double Dt);
 }  // namespace Hold
+
+// What the commander tells them between the hall and the plane, a line at a time.
+namespace Talk
+{
+enum Line { Nothing = -1, Gather, Where, Ground, Job, Storm, Go };
+constexpr double Start = 2.4;    // seconds from the round's beginning to his first word
+constexpr int Jobs = 3;          // the round's task, one of these
+double Takes(Line Of);
+// When "to the plane" comes if nobody hurries him (seconds from the beginning).
+double GoAfter();
+// The line `T` seconds in, `GoAt` being when he sends them aboard; `Into`: how far into it.
+Line LineAt(double T, double GoAt, double& Into);
+}  // namespace Talk
 
 }  // namespace Wow::Drop

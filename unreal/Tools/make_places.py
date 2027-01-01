@@ -95,10 +95,13 @@ def load(name, repo=REPO):
     return data, city
 
 
-def find(name, repo=REPO, stand=None):
+def find(name, repo=REPO, stand=None, sides=None):
     """The places, each {at, kind, ar, en, share, flag, zone, front}. `stand(x, z)`: whether a man can stand
-    there and walk to it (the level's navigation mesh; None: not asked)."""
+    there and walk to it (the level's navigation mesh; None: not asked). `sides`: where the two sides start, by the level
+    (a district of today has them there only: import_city.py chose them)."""
     data, city = load(name, repo)
+    if "sides" not in city["landmark"]:
+        city["landmark"]["sides"] = sides or [[], []]
     mark = city["landmark"]["at"]
     sides = [middle(s) if s else mark for s in city["landmark"]["sides"]]
     way = [sides[1][0] - sides[0][0], sides[1][1] - sides[0][1]]
@@ -319,7 +322,7 @@ def find(name, repo=REPO, stand=None):
 def fair(name, repo=REPO):
     """How far apart the two sides' starts are, straight (metres)."""
     _, city = load(name, repo)
-    a, b = [middle(s) if s else city["landmark"]["at"] for s in city["landmark"]["sides"]]
+    a, b = [middle(s) if s else city["landmark"]["at"] for s in city["landmark"].get("sides", [[], []])]
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 

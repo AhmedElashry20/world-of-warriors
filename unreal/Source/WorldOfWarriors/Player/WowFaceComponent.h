@@ -109,6 +109,8 @@ public:
 	void Wince(float Much);
 	// Holds one of the face's moves (a picture's); none: all are his own again.
 	void Hold(FName Move, float Much);
+	// He is talking: his mouth goes with it.
+	bool bSpeaks = false;
 	// How the head is turned in the world: its face looks along this one's +Y, its crown along +Z.
 	FQuat FacingOf() const;
 	// Where the bones are this frame (FWowFaceProxy).

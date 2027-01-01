@@ -403,7 +403,7 @@ def guns():
 
 
 # The levels with a place's data behind them: the level's name in small letters, and the file.
-PLACES = {k.replace("_", ""): k for k in """riyadh riyadh_olaya jeddah jeddah_hamra cairo cairo_downtown damascus dubai deira abudhabi amman
+PLACES = {k.replace("_", ""): k for k in """riyadh riyadh_olaya jeddah jeddah_hamra cairo cairo_downtown damascus dubai dubai_downtown dubai_marina doha_westbay riyadh_kafd capital_cbd deira abudhabi amman
 baghdad beirut tripoli algiers khartoum""".split()}
 
 

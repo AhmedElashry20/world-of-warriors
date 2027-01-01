@@ -625,6 +625,8 @@ void UWowFxSubsystem::StepLightning(float DeltaTime, const Wow::Weather::Sky& Sk
 		BoltLamp->SetLightColor(FLinearColor(0.68f, 0.8f, 1.f));
 		BoltLamp->bAffectsWorld = true;
 		BoltLamp->SetCastShadows(true);
+		// (For a blink, and beside the sun's: as fine as those they would not both fit, and some would be missing.)
+		BoltLamp->ShadowResolutionScale = 0.35f;
 		BoltLamp->SetVisibility(false);
 		BoltLamp->SetForwardShadingPriority(-1);
 		// (On wet ground its mirrored light would blind; the ground's wet shine is the sky's.)

@@ -666,6 +666,7 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 		SetMovementMode(MOVE_Custom, static_cast<uint8>(R.Next));
 	}
 	const FVector Delta = Velocity * DeltaTime;
+	const double Was = UpdatedComponent->GetComponentLocation().Z;
 	FHitResult Hit(1.f);
 	SafeMoveUpdatedComponent(Delta, UpdatedComponent->GetComponentQuat(), true, Hit);
 	if (Hit.IsValidBlockingHit())
@@ -679,6 +680,20 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 			return;
 		}
 		SlideAlongSurface(Delta, 1.f - Hit.Time, Hit.Normal, Hit, true);
+	}
+	// Caught (a bot hung on a parapet for a whole round, and the circle waited for him): off with a kick, else cut loose.
+	const bool bSinks = Was - UpdatedComponent->GetComponentLocation().Z > -0.25 * Delta.Z;
+	Snagged = Now != Wow::Drop::Phase::Chute || bSinks || Delta.Z >= 0.0 ? 0.0 : Snagged + DeltaTime;
+	if (Snagged > Wow::Drop::SnagCut)
+	{
+		Snagged = 0.0;
+		SetMovementMode(MOVE_Falling);
+	}
+	else if (Snagged > Wow::Drop::SnagPush)
+	{
+		const FVector Off = Hit.IsValidBlockingHit() && Hit.Normal.Size2D() > 0.1 ? FVector(Hit.Normal.GetSafeNormal2D()) : Facing.Vector();
+		FHitResult Kick(1.f);
+		SafeMoveUpdatedComponent(Off * Wow::Drop::KickSpeed * 100.0 * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Kick);
 	}
 }
 

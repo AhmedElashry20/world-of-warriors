@@ -3,6 +3,7 @@
 #include "AI/WowOpenGround.h"
 
 #include "AI/WowSquads.h"
+#include "Combat/WowMedView.h"
 #include "Combat/WowSmokeSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Combat/WowWeaponComponent.h"
@@ -506,13 +507,15 @@ void AWowBotController::Tick(float DeltaSeconds)
 	if (AWowPlane* Plane = Me->DropPhase() == Wow::Drop::Phase::Plane ? AWowPlane::In(GetWorld()) : nullptr)
 	{
 		bool bLeap = false;
-		const FVector Way = Plane->BotWish(Me, bLeap);
+		bool bHurry = false;
+		const FVector Way = Plane->BotWish(Me, bLeap, bHurry);
 		Me->AddMovementInput(Way);
+		Cast<UWowMovementComponent>(Me->GetCharacterMovement())->bWantsToSprint = bHurry;
 		if (bLeap)
 		{
 			Cast<UWowMovementComponent>(Me->GetCharacterMovement())->RunOut();
 		}
-		const FRotator Look(0.0, Way.IsNearlyZero() ? Plane->GetActorRotation().Yaw + (Plane->Leg() == AWowPlane::ELeg::Fly ? 180.0 : 0.0) : Way.Rotation().Yaw, 0.0);
+		const FRotator Look(0.0, Way.IsNearlyZero() ? Plane->BotFaces(Me) : Way.Rotation().Yaw, 0.0);
 		SetControlRotation(FMath::RInterpTo(GetControlRotation(), Look, DeltaSeconds, 5.f));
 		return;
 	}
@@ -730,21 +733,28 @@ void AWowBotController::Tick(float DeltaSeconds)
 		const auto Near = std::min_element(Friends.begin(), Friends.end(), [&Here](const Wow::Vec3& A, const Wow::Vec3& B) { return (A - Here).Length() < (B - Here).Length(); });
 		I = Wow::Ai::Intent();
 		I.bProne = true;
-		I.bMove = Near != Friends.end() && (*Near - Here).Length() > 1.5;
+		I.bMove = Near != Friends.end() && (*Near - Here).Length() > 1.5 && Me->ReviveShare() <= 0.f;
 		I.MoveTo = I.bMove ? *Near : Here;
 		I.bAlong = I.bMove;
 	}
 	else if (const AWowCharacter* Down = Brain->QuietFor() > 2.5 ? ToHelp(Me) : nullptr)
 	{
 		const double Off = FVector::Dist(Down->FeetLocation(), Me->FeetLocation());
-		bUse = Off < Wow::Downed::ReviveReach * 90.0;
+		// (At his side, where the hands reach him; or as near as he gets.)
+		const FVector Side = UWowMedView::SideOf(Down, Me->FeetLocation());
+		const bool bNear = Off < Wow::Downed::ReviveReach * 90.0;
+		StuckFor = bNear && Me->GetVelocity().Size2D() < 8.0 ? StuckFor + DeltaSeconds : 0.f;
+		bUse = bNear && (bHelps || StuckFor > 0.8f || FVector::Dist2D(Side, Me->FeetLocation()) < 34.0);
 		I = Wow::Ai::Intent();
 		I.bMove = !bUse;
-		I.MoveTo = WowConvert::ToRules(Down->FeetLocation());
+		I.MoveTo = WowConvert::ToRules(Side);
 		I.bAlong = !bUse;
+		I.bLook = bUse;
+		I.LookAt = WowConvert::ToRules(UWowMedView::WoundOf(Down));
 		I.bSprint = Off > 800.0;
 		I.bCrouch = bUse;
 	}
+	bHelps = bUse;
 	if (I.Target == 0 && !I.bHeal && !I.bPills && !bUse)
 	{
 		FindWayOut();

@@ -131,6 +131,8 @@ struct Order
 	Hold Kind = Hold::Rifle;
 	std::string Key;        // which model it is ("": its kind's own)
 	bool bHandsFree = false;  // nothing in the hands
+	bool bBends = false;    // over somebody on the ground before him, both hands down to him
+	bool bHurt = false;     // knocked down: he drags himself on one arm, the other hand on his wound
 	uint32_t Shots = 0;     // fired so far
 	double Reload = -1.0;   // the share of a reload that is done; -1: none
 	// Where the movement tells how far down he is (0 .. 1 crouched, 0 .. 1 lying); -1: by the stance alone.
@@ -231,6 +233,7 @@ private:
 	Vec3 Going;               // the velocity in his own space, eased
 	Vec3 Pull;                // the change in it, eased: he leans into it
 	double Moving = 0.0;
+	double Hurts = 0.0, Bends = 0.0;
 	double Low = 0.0, Flat = 0.0, Sliding = 0.0, Air = 0.0, Landing = 0.0, FallSpeed = 0.0;
 	double Up = 1.0, Aimed = 0.0, Port = 0.0, Loads = 0.0, LoadAt = 0.0;
 	double PitchNow = 0.0, LeanNow = 0.0;

@@ -801,6 +801,21 @@ def sounds():
         b = (np.sin(2 * np.pi * pitch * s * (1 + 2.5 * s)) * 0.5 + r.normal(size=m) * 0.5) * np.exp(-s * (60 + 200 * r.random())) * r.random() ** 3
         out[(at + np.arange(m)) % n] += b
     sound("drips", np.tanh(out * 2.0))
+    # A city train going by on its raised line: air, steel on steel, the motors' thin song, the joints under each
+    # bogie in pairs. Its end runs into its start.
+    long = 8
+    n = rate * long
+    t = np.arange(n) / rate
+    r = np.random.default_rng(970)
+    hum = sum(np.sin(2 * np.pi * f * t + p) * a for f, p, a in ((118, 0.3, 1.0), (236, 1.1, 0.5), (411, 2.0, 0.20), (822, 0.7, 0.10), (1233, 0.2, 0.04)))
+    out = 1.0 * coloured(n, rate, 40, 520, 0.8, r) + 0.42 * coloured(n, rate, 700, 5200, 0.7, r) + 0.20 * hum * (0.8 + 0.2 * np.sin(2 * np.pi * t * 2 / long))
+    for k in range(16):
+        for lag in (0.0, 0.11):
+            m = int(rate * 0.09)
+            at = int((k * long / 16 + lag) * rate)
+            b = (coloured(m, rate, 90, 1500, 0.6, r) * 1.3) * np.exp(-np.arange(m) / rate * 55)
+            out[(at + np.arange(m)) % n] += b
+    sound("train", np.tanh(out * 0.42))
 
 
 ALL = dict(sheets=sheets, bits=bits, holes=holes, blood=blood, gush=gush, struck=struck, scorch=scorch, flash=flash, screen=screen, noise=noise, meshes=meshes, sounds=sounds)

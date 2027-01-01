@@ -283,11 +283,11 @@ const TArray<FWowOffer>& UWowUiSubsystem::Hours()
 
 TArray<FWowOffer> UWowUiSubsystem::Maps()
 {
-	// Every place the game has a level for, the capital's old town first and the range last.
+	// Every place the game has a level for: the cities of today first, then the old towns, and the range last.
 	const auto Make = []() {
 		TArray<FWowOffer> All;
-		for (const TCHAR* Level : {TEXT("Riyadh"), TEXT("RiyadhOlaya"), TEXT("Jeddah"), TEXT("JeddahHamra"), TEXT("Cairo"), TEXT("CairoDowntown"), TEXT("Damascus"), TEXT("Dubai"), TEXT("Deira"),
-				TEXT("Abudhabi"), TEXT("Amman"), TEXT("Baghdad"), TEXT("Beirut"), TEXT("Tripoli"), TEXT("Algiers"), TEXT("Khartoum"), TEXT("Town"), TEXT("Test")})
+		for (const TCHAR* Level : {TEXT("DubaiDowntown"), TEXT("DubaiMarina"), TEXT("RiyadhKafd"), TEXT("DohaWestbay"), TEXT("CapitalCbd"), TEXT("RiyadhOlaya"), TEXT("Abudhabi"), TEXT("JeddahHamra"), TEXT("CairoDowntown"), TEXT("Beirut"), TEXT("Riyadh"), TEXT("Jeddah"), TEXT("Cairo"),
+				TEXT("Damascus"), TEXT("Dubai"), TEXT("Deira"), TEXT("Amman"), TEXT("Baghdad"), TEXT("Tripoli"), TEXT("Algiers"), TEXT("Khartoum"), TEXT("Town"), TEXT("Test")})
 		{
 			if (FPackageName::DoesPackageExist(PathOf(Level)))
 			{

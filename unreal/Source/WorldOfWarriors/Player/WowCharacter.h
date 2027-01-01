@@ -298,6 +298,8 @@ private:
 	uint8 SeenTraverse = 0;
 	// From behind: how far out of the eye the view is (0 .. 1), the room the camera has.
 	float BehindShare = 0.f;
+	float HelpShare = 0.f;       // out of the eye, over his own body at the mate who dresses him
+	FVector HelpAt = FVector::ZeroVector, HelpTo = FVector::ZeroVector;   // (from the body: where from, and at what)
 	bool bFromBehind = false;
 	bool bBoomClose = false;
 	double BoomLong = 1.0;
@@ -307,6 +309,8 @@ private:
 	bool bBodyShown = false;
 	FVector ShoulderAt = FVector::ZeroVector;
 	void StepShoulder(float DeltaSeconds, double Ads);
+	void StepHelped(float DeltaSeconds);
+	void CalcOwnCamera(float DeltaTime, struct FMinimalViewInfo& OutResult);
 	// The body and what it holds shown to its own player (and the arms not), or the other way round.
 	void ShowBody(bool bShow);
 	// The parts that are there for their shadow alone when the player sees with his own eyes.

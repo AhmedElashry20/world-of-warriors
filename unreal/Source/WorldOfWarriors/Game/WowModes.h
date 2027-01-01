@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "Game/WowGameMode.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowDrop.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowLiving.h"
 #include "Rules/WowMatch.h"
@@ -81,9 +82,13 @@ protected:
 
 private:
 	TUniquePtr<Wow::ShrinkingZone> Zone;
+	// Seconds since nobody is aboard any more while somebody is still in the air.
+	double AirSince = 0.0;
 	// This round's plane, waiting on its strip (made the first time somebody is to board).
 	AWowPlane* PlaneOfRound();
-	// `C`'s new body behind the ramp (or, the plane gone already, in its seat).
+	// Its way over the area, clear of every tower.
+	Wow::Drop::Flight FlightOfRound(uint64 Seed) const;
+	// `C`'s new body in the hall behind the plane (or, the plane gone already, in its seat).
 	void Board(AController* C);
 	// The ramp up and away; anyone still outside is in its seat.
 	void StartPlane();
@@ -93,10 +98,9 @@ private:
 	TArray<FVector> FindSpots(uint64 Seed) const;
 	TWeakObjectPtr<AWowPlane> Plane;
 	int32 PlaneRound = -1;
-	int32 InFile = 0;
 	double AboardFor = 0.0;
 	double AreaGround = 0.0;
-	static constexpr double BoardingTime = 24.0;
+	static constexpr double BoardingTime = 54.0;
 };
 
 UCLASS()

@@ -513,11 +513,11 @@ namespace Wow::Medic
 			const double Phase = std::fmod(T, 1.6) / 1.6;
 			const double Weigh = 0.5 + 0.5 * std::sin(T * Math::Tau * 1.6);
 			const double Draw = Hump(0.45, 0.62, 0.80, 0.98, Phase);
-			const Vec3 To = On.Thing.Normalized() * std::min(On.Thing.Length(), 0.62);
+			const Vec3 To = On.Thing.Normalized() * std::min(On.Thing.Length(), 0.66);
 			const Vec3 Side = Square({1.0, 0.0, 0.0}, To.Normalized());
 			const auto On_ = [&](double S, const Vec3& Off, const Grip& G)
 			{
-				Hand H = Rigged(To + Off + Sway * 2.0, (To.Normalized() * 0.55 + Side * (-0.50 * S) + Vec3{0.0, 0.15, -0.45}).Normalized(), {0.0, -0.92, -0.38}, {S * 0.9, -0.3, 0.4}, G);
+				Hand H = Rigged(To + Off + Sway * 2.0, (To.Normalized() * 0.55 + Side * (-0.50 * S) + Vec3{0.0, 0.15, -0.45}).Normalized(), {0.0, -0.92, -0.38}, {S * 0.45, -1.0, 0.30}, G);
 				return H;
 			};
 			const Hand L = On_(-1.0, Side * -0.055 + Vec3{0.0, 0.105 - 0.018 * Weigh * (1.0 - Draw), 0.055}, Flat.Toward(Cup, 0.4));
@@ -526,8 +526,19 @@ namespace Wow::Medic
 			Hand R = Press;
 			R.At = Press.At.Lerp(Pull.At, Draw);
 			R.Close = Press.Close.Toward(Pull.Close, Ease(0.0, 0.3, Draw));
+			R.Close = R.Close.Toward(OnRoll, 0.6);
 			Left(Through({{0.0, Below(Rig::Left)}, {0.45, L}, {Whole - 0.30, L}, {Whole, Below(Rig::Left)}}, T));
-			Right(Through({{0.0, Below(Rig::Right)}, {0.50, R}, {Whole - 0.30, R}, {Whole, Below(Rig::Right)}}, T));
+			const Hand Holds = Through({{0.0, Below(Rig::Right)}, {0.50, R}, {Whole - 0.30, R}, {Whole, Below(Rig::Right)}}, T);
+			Right(Holds);
+			// The roll in the right hand, and the band drawn off it from under the left.
+			if (T > 0.30 && Whole - T > 0.20)
+			{
+				Out.Roll = {true, {InFingers(Holds), Turn::Facing(Cross(Holds.Palm, Holds.Fingers), Holds.Palm)}, 1.0};
+				const Vec3 Under = At(To + Vec3{0.0, 0.050, 0.030}), Band = Out.Roll.At.At - Under;
+				Out.Strip.bSeen = T > 0.55;
+				Out.Strip.At = {Under, Turn::Facing(Band, Way(Side))};
+				Out.StripLength = std::max(0.01, Band.Length() - 0.018);
+			}
 			Out.Held = {In * OutBy, In * OutBy};
 			Out.Nod = {-1.2 * Weigh * In * OutBy, 0.0, 0.6 * std::sin(T * 1.9) * In * OutBy};
 			return Out;

@@ -45,6 +45,9 @@ struct FWowSortie
 	double BoardAt = 0.0;
 	UPROPERTY()
 	double RollAt = 0.0;
+	// When the commander sends them aboard: at the end of what he has to say, or sooner.
+	UPROPERTY()
+	double GoAt = 0.0;
 };
 
 UCLASS(NotBlueprintable)
@@ -63,11 +66,25 @@ public:
 	double Roll();
 	// Server: this round's place aboard (a seat, a place in the file behind the ramp) for `Who`.
 	int32 SeatOf(const AWowCharacter* Who);
-	// Server: whether everyone alive is in the hold.
-	bool AllAboard() const;
-	// Server: where a bot aboard goes now (world direction, at most unit length), and whether it
-	// leaps (each at its own share of the way over the area).
-	FVector BotWish(AWowCharacter* Bot, bool& bLeap);
+	// The how manieth of them `Who` is (his place in the hall and before the commander).
+	int32 OrderOf(const AWowCharacter* Who);
+	// Server: whether everyone alive (the players among them only) is in the hold.
+	bool AllAboard(bool bPlayers) const;
+	// Server: the commander sends them aboard now, whatever he has not said yet.
+	void MoveOut();
+	// Server: where a bot aboard goes now (world direction, at most unit length), whether it runs, and
+	// whether it leaps (each at its own share of the way over the area).
+	FVector BotWish(AWowCharacter* Bot, bool& bLeap, bool& bHurry);
+	// Which way a bot that stands looks (degrees): at the commander while he talks.
+	double BotFaces(const AWowCharacter* Bot) const;
+	// What the commander says now, and how far into it he is (seconds).
+	Wow::Drop::Talk::Line Says(double& Into) const;
+	// Which of the round's tasks he gives them.
+	int32 Job() const;
+	// Whether he has told them all, and they are to go aboard.
+	bool IsTold() const { return Clock >= Sortie.GoAt; }
+	// Whom nobody plays: the commander.
+	static const FName ChiefTag;
 
 	const FWowSortie& GetSortie() const { return Sortie; }
 	ELeg Leg() const;
@@ -107,6 +124,9 @@ private:
 	Wow::Drop::Flight FlightOf() const;
 
 	TMap<TWeakObjectPtr<const AWowCharacter>, int32> Seats;
+	TMap<TWeakObjectPtr<const AWowCharacter>, int32> Orders;
+	// Where he stands on the strip (cm), which does not move with the plane.
+	FVector OnStrip(const Wow::Vec3& Local) const;
 	int32 NextSeat = 0;
 	double JumpShareOf(int32 Seat) const;
 
@@ -127,6 +147,19 @@ private:
 	UStaticMeshComponent* Gear = nullptr;
 	UPROPERTY(Transient)
 	UStaticMeshComponent* Strip = nullptr;
+	// The hall they come out of, the leaves of its door and its lamps.
+	UPROPERTY(Transient)
+	UStaticMeshComponent* Hall = nullptr;
+	UPROPERTY(Transient)
+	TArray<UStaticMeshComponent*> Leaves;
+	UPROPERTY(Transient)
+	TArray<UPointLightComponent*> HallLights;
+	void StepHall();
+	// The commander: each machine's own, seen and never met.
+	UPROPERTY(Transient)
+	AWowCharacter* Chief = nullptr;
+	bool bChiefCame = false;
+	void StepChief();
 	UPROPERTY(Transient)
 	TArray<UStaticMeshComponent*> Props;
 	UPROPERTY(Transient)

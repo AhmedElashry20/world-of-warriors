@@ -3,6 +3,7 @@
 // a magazine goes in or a bandage goes on.
 #include "UI/WowHudGlass.h"
 
+#include "Combat/WowMedView.h"
 #include "Combat/WowThrowable.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Core/WowConvert.h"
@@ -81,7 +82,15 @@ void SWowGlass::DrawSights(const FWowPen& Pen) const
 	float Done = -1.f;
 	FName What;
 	FLinearColor C = WowUi::Colour::Sand;
-	if (L.Cook > 0.0)
+	const AWowCharacter* Raises = UWowMedView::MateOf(Now.Me);
+	if (Raises || (Now.Me->IsKnocked() && Now.Me->ReviveShare() > 0.f))
+	{
+		// A mate being raised: how far, on his screen and on the one's who lies there.
+		Done = Raises ? Raises->ReviveShare() : Now.Me->ReviveShare();
+		What = "hud_revive";
+		C = WowUi::Colour::Leaf;
+	}
+	else if (L.Cook > 0.0)
 	{
 		// The fuse burns in the hand: what is left of it.
 		Done = 1.f - FMath::Clamp(static_cast<float>(L.Cook / Wow::GrenadeSim::Fuse), 0.f, 1.f);

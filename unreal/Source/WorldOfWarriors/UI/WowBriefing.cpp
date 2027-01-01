@@ -15,6 +15,7 @@
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/StringTableCore.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Kismet/GameplayStatics.h"
 #include "Player/WowHands.h"
 #include "Styling/CoreStyle.h"
 #include "UI/WowHudGlass.h"
@@ -25,6 +26,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "World/WowPlane.h"
 #include "World/WowPlayArea.h"
 
 // (Named: the module's files are compiled several in one.)
@@ -141,6 +143,26 @@ public:
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[Line(Brief[3], 21.f, false, WowBriefingPage::Dim)]
 				]
 			]
+			+ SOverlay::Slot().Expose(ChiefSlot).HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 150.f)
+			[
+				SAssignNew(ChiefBox, SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(0.004f, 0.006f, 0.005f, 0.55f))
+				.Padding(FMargin(26.f, 10.f, 26.f, 14.f))
+				.RenderOpacity(0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SAssignNew(ChiefName, STextBlock).Font(WowBriefingPage::Face(19.f, true)).ColorAndOpacity(WowBriefingPage::Brass)
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SAssignNew(ChiefLine, STextBlock).Font(WowBriefingPage::Face(28.f, false)).ColorAndOpacity(WowBriefingPage::Sand)
+						.Justification(ETextJustify::Center).WrapTextAt(1240.f)
+					]
+				]
+			]
 			+ SOverlay::Slot().Expose(SaidSlot).HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(30.f, 0.f, 30.f, 60.f)
 			[
 				SAssignNew(Said, SVerticalBox)
@@ -180,6 +202,24 @@ public:
 		SaidSlot->SetHorizontalAlignment(bNow ? HAlign_Center : HAlign_Left);
 		SaidSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Center);
 		SaidSlot->SetPadding(bNow ? FMargin(0.f, 150.f, 0.f, 0.f) : FMargin(30.f, 0.f, 30.f, 60.f));
+		// (The commander's words there too: the bottom is the thumbs'.)
+		ChiefSlot->SetVerticalAlignment(bNow ? VAlign_Top : VAlign_Bottom);
+		ChiefSlot->SetPadding(bNow ? FMargin(0.f, 150.f, 0.f, 0.f) : FMargin(0.f, 0.f, 0.f, 150.f));
+	}
+
+	// What the commander says now (empty: nothing, the last of it fades).
+	void Command(const FText& Text, float DeltaTime)
+	{
+		const bool bNew = !Text.IsEmpty() && !Text.EqualTo(ChiefSays);
+		if (bNew)
+		{
+			ChiefSays = Text;
+			ChiefName->SetText(WowBriefingPage::Str(TEXT("chief.name")));
+			ChiefLine->SetText(Text);
+			ChiefIn = FMath::Min(ChiefIn, 0.35f);
+		}
+		ChiefIn = FMath::FInterpConstantTo(ChiefIn, Text.IsEmpty() ? 0.f : 1.f, DeltaTime, 4.f);
+		ChiefBox->SetRenderOpacity(ChiefIn);
 	}
 
 	void ShowBrief(const FText& Mode, const FText& Place, const FText& Where, const FText& Order, double Now)
@@ -230,6 +270,12 @@ public:
 private:
 	SOverlay::FOverlaySlot* BriefSlot = nullptr;
 	SOverlay::FOverlaySlot* SaidSlot = nullptr;
+	SOverlay::FOverlaySlot* ChiefSlot = nullptr;
+	TSharedPtr<SBorder> ChiefBox;
+	TSharedPtr<STextBlock> ChiefName;
+	TSharedPtr<STextBlock> ChiefLine;
+	FText ChiefSays;
+	float ChiefIn = 0.f;
 	bool bFingers = false;
 	TSharedPtr<SHorizontalBox> BriefBox;
 	TSharedPtr<STextBlock> Brief[4];
@@ -334,14 +380,67 @@ void UWowBriefingSubsystem::Brief(const AWowGameState& GS)
 	{
 		City = bAr ? Map->CityAr : Map->CityEn;
 	}
-	static const Wow::Balance Rules;
-	const double Hour = GS.MatchHour >= 0.f ? GS.MatchHour : GS.HourNow(Rules);
-	const int32 Minutes = FMath::RoundToInt(Hour * 60.0) % (24 * 60);
-	// (Below nought: the match has the map's own light, whose hour nobody named.)
-	const FText Time = Hour >= 0.0 ? WowBriefingPage::TwoNumbers(Minutes / 60, Minutes % 60) : FText::GetEmpty();
+	const double Clock = Hour(GS);
+	const int32 Minutes = FMath::RoundToInt(Clock * 60.0) % (24 * 60);
+	const FText Time = Clock >= 0.0 ? WowBriefingPage::TwoNumbers(Minutes / 60, Minutes % 60) : FText::GetEmpty();
 	Page->ShowBrief(WowBriefingPage::Str(GS.ModeKey.ToString()), FText::FromString(Place),
 		City.IsEmpty() ? Time : Time.IsEmpty() ? FText::FromString(City) : FText::Format(INVTEXT("{0}  \u2022  {1}"), FText::FromString(City), Time),
 		WowBriefingPage::Str(GS.OrderKey.ToString()), GetWorld()->GetRealTimeSeconds());
+}
+
+double UWowBriefingSubsystem::Hour(const AWowGameState& GS) const
+{
+	// (Below nought: the match has the map's own light, whose hour nobody named.)
+	static const Wow::Balance Rules;
+	return GS.MatchHour >= 0.f ? GS.MatchHour : GS.HourNow(Rules);
+}
+
+FText UWowBriefingSubsystem::Command(const AWowGameState& GS) const
+{
+	using namespace Wow::Drop;
+	const AWowPlane* Plane = AWowPlane::In(GetWorld());
+	double Into = 0.0;
+	const Talk::Line Now = Plane ? Plane->Says(Into) : Talk::Nothing;
+	// (Each line up a little before the next, so that one is seen to follow another.)
+	if (Now == Talk::Nothing || Into > Talk::Takes(Now) - 0.12)
+	{
+		return FText::GetEmpty();
+	}
+	switch (Now)
+	{
+	case Talk::Gather:
+		return WowBriefingPage::Str(TEXT("chief.gather"));
+	case Talk::Where:
+	{
+		// The place by its own name, and the city's; the city's alone where they are the same.
+		const bool bAr = WowBriefingPage::IsArabic();
+		const AWowCoverMap* Map = AWowCoverMap::In(GetWorld(), false);
+		const FString City = Map ? (bAr ? Map->CityAr : Map->CityEn) : FString();
+		const FString Place = bAr ? GS.PlaceAr : GS.PlaceEn;
+		const bool bOne = City.IsEmpty() || Place.IsEmpty() || Place == City;
+		if (bOne && City.IsEmpty() && Place.IsEmpty())
+		{
+			return FText::GetEmpty();
+		}
+		const double At = Hour(GS);
+		const bool bNight = At >= 0.0 && (At < 5.0 || At >= 18.5);
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("place"), FText::FromString(Place.IsEmpty() ? City : Place));
+		Args.Add(TEXT("city"), FText::FromString(City));
+		return FText::Format(WowBriefingPage::Str(FString(bNight ? TEXT("chief.where_night") : TEXT("chief.where")) + (bOne ? TEXT("_one") : TEXT(""))), Args);
+	}
+	case Talk::Ground:
+	{
+		const FString Own = TEXT("chief.at_") + UGameplayStatics::GetCurrentLevelName(GetWorld());
+		return WowBriefingPage::Str(WowBriefingPage::HasWords(Own) ? Own : TEXT("chief.at"));
+	}
+	case Talk::Job:
+		return WowBriefingPage::Str(FString::Printf(TEXT("chief.job_%d"), Plane->Job()));
+	case Talk::Storm:
+		return WowBriefingPage::Str(TEXT("chief.storm"));
+	default:
+		return WowBriefingPage::Str(TEXT("chief.go"));
+	}
 }
 
 void UWowBriefingSubsystem::Tick(float DeltaTime)
@@ -379,5 +478,14 @@ void UWowBriefingSubsystem::Tick(float DeltaTime)
 		bToldBefore = false;
 		Page->EndBrief(GetWorld()->GetRealTimeSeconds());
 	}
+	const AWowPlane* Plane = AWowPlane::In(GetWorld());
+	double Into = 0.0;
+	if (bToldBefore && Plane && Plane->Says(Into) >= Wow::Drop::Talk::Ground)
+	{
+		// (He has said where: the card of it goes, the words need the room.)
+		bToldBefore = false;
+		Page->EndBrief(GetWorld()->GetRealTimeSeconds());
+	}
+	Page->Command(Command(*GS), DeltaTime);
 	Page->Step(GetWorld()->GetRealTimeSeconds());
 }

@@ -1,0 +1,86 @@
+// What is written and shown in the modern districts, from one sheet (Tools/modern/signs.swift): shops' names as letters lit
+// from within over their doors, and advertisements going round on LED screens.
+// (Every number here ends in f: see WowModern.ush.)
+#pragma once
+
+#include "/Project/WowCity.ush"
+
+// A name of the sheet's 128, `Uv` nought to one across it from its foot on the left; `Soft` how many times halved. Alpha: the letters.
+float4 WowShopName(Texture2D Sheet, float2 Uv, float Pick, float2 Dx, float2 Dy, float Soft)
+{
+	float K = floor(Pick + 0.5f);
+	float2 Cell = float2(fmod(K, 8.0f), floor(K / 8.0f)), In = float2(Uv.x, 1.0f - Uv.y);
+	if (any(In < 0.0f) || any(In > 1.0f))
+	{
+		return 0.0f;
+	}
+	float2 Size = float2(0.125f, 0.03125f), At = (Cell + clamp(In, 0.02f, 0.98f)) * Size;
+	return Soft > 0.5f ? Sheet.SampleLevel(WOW_CLAMP, At, Soft) : Sheet.SampleGrad(WOW_CLAMP, At, Dx * Size, Dy * Size);
+}
+
+// An advertisement of the eight upright (`bWide` false) or the eight wide ones.
+float3 WowAdvert(Texture2D Sheet, float2 Uv, bool bWide, float Pick, float2 Dx, float2 Dy)
+{
+	float K = fmod(floor(Pick + 0.5f), 8.0f);
+	float2 In = clamp(float2(Uv.x, 1.0f - Uv.y), 0.006f, 0.994f);
+	float2 From = bWide ? float2(fmod(K, 4.0f) * 0.25f, 0.75f + floor(K / 4.0f) * 0.125f) : float2(K * 0.125f, 0.5f);
+	float2 Size = bWide ? float2(0.25f, 0.125f) : float2(0.125f, 0.25f);
+	return Sheet.SampleGrad(WOW_CLAMP, From + In * Size, Dx * Size, Dy * Size).rgb;
+}
+
+// A screen: one advertisement after another, each pushed out by the next, in rows of small lamps where one stands close.
+// `Metres` how wide and high it is, `Own` which screen (nought to one).
+float3 WowScreen(Texture2D Sheet, float2 Uv, float2 Uvx, float2 Uvy, float2 Metres, bool bWide, float Own, float T, float Pitch)
+{
+	float Run = T / 9.0f + Own * 8.0f, Now = floor(Run), Slide = smoothstep(0.0f, 0.07f, frac(Run));
+	float2 At = float2(Uv.x + (1.0f - Slide), Uv.y);
+	float Turn = At.x > 1.0f ? 0.0f : 1.0f;
+	float3 C = WowAdvert(Sheet, float2(At.x - (1.0f - Turn), At.y), bWide, Now + Turn + floor(Own * 64.0f), Uvx, Uvy);
+	// (The picture's own light.)
+	C = C * C * 0.6f + C * 0.4f;
+	float2 G = Uv * Metres / Pitch;
+	float Foot = max(length(Uvx * Metres), length(Uvy * Metres)) / Pitch;
+	float Lamps = lerp(1.0f, 1.9f * smoothstep(0.52f, 0.30f, length(frac(G) - 0.5f)), saturate(0.75f - Foot));
+	return C * Lamps;
+}
+
+// A board or a screen of the street (Tools/modern/build.py's `sign`). `Told`: which name or which screen, its kind over four
+// (a shop's board, an upright screen, a wide one), how many times wider than high.
+FWowSurface WowSign(float3 Pu, float3 Nu, float2 Uv, float2 Uvx, float2 Uvy, float4 Told, Texture2D Sheet, Texture2D Weather, float Night, float T)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.AO = 1.0f;
+	S.Normal = Nu;
+	S.Spec = 0.45f;
+	float Kind = floor(Told.y * 4.0f + 0.5f), Wide = max(Told.z * 32.0f, 0.1f);
+	if (Kind < 0.5f)
+	{
+		// A shop's board: its letters stand off it, lit, and their light lies on the board round them.
+		float Pick = floor(Told.x * 128.0f), Own = frac(Pick * 0.379f + 0.13f);
+		float High = min(0.62f, 0.86f * Wide / 4.0f);
+		float2 Size = float2(High * 4.0f / Wide, High), In = (Uv - 0.5f) / Size + 0.5f;
+		float4 Letter = WowShopName(Sheet, In, Pick, Uvx / Size, Uvy / Size, 0.0f);
+		float4 Halo = WowShopName(Sheet, In, Pick, 0.0f, 0.0f, 4.0f) + WowShopName(Sheet, In + float2(0.0f, 0.10f), Pick, 0.0f, 0.0f, 5.0f) * 0.6f;
+		float3 Light = Letter.rgb / max(Letter.a, 0.02f);
+		float3 Ground = Own < 0.35f ? float3(0.020f, 0.021f, 0.023f) : Own < 0.55f ? float3(0.055f, 0.036f, 0.022f) : Own < 0.72f ? float3(0.018f, 0.045f, 0.040f) : Own < 0.86f ? float3(0.060f, 0.022f, 0.020f) : float3(0.030f, 0.036f, 0.055f);
+		float Grain = Weather.SampleGrad(WOW_WRAP, Pu.yz * 0.01f / 1.7f, Uvx, Uvy).x;
+		float On = saturate(Letter.a * 1.35f - 0.12f);
+		S.Color = lerp(Ground * (0.85f + 0.3f * Grain), 0.75f * Light, On);
+		S.Glow = Light * On * lerp(0.9f, 3.4f, Night) + Halo.rgb * (1.0f - On) * lerp(0.05f, 0.85f, Night);
+		S.Rough = lerp(0.38f + 0.2f * Grain, 0.5f, On);
+		// A thin edge of metal round it.
+		float2 Edge = min(Uv, 1.0f - Uv) * float2(Wide, 1.0f);
+		float Rim = 1.0f - smoothstep(0.020f, 0.028f, min(Edge.x, Edge.y));
+		S.Color = lerp(S.Color, 0.32f, Rim);
+		S.Metal = Rim;
+		return S;
+	}
+	bool bWide = Kind > 1.5f;
+	float High = Told.w * 64.0f;
+	float2 Metres = float2(High * Wide, High), Edge = min(Uv, 1.0f - Uv) * Metres;
+	float Rim = 1.0f - step(0.10f, min(Edge.x, Edge.y));
+	S.Color = 0.012f;
+	S.Rough = 0.35f;
+	S.Glow = (1.0f - Rim) * WowScreen(Sheet, (Uv - 0.5f) * Metres / (Metres - 0.2f) + 0.5f, Uvx, Uvy, Metres, bWide, frac(Told.x * 7.31f), T, 0.03f) * lerp(1.7f, 1.5f, Night);
+	return S;
+}

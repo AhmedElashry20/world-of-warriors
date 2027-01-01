@@ -73,6 +73,8 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 	// Each match its own air: now and then a sandstorm.
 	WeatherSeed = -1;
 	bChooseWeapons = false;  // (long guns are found)
+	ModeKey = FName(TEXT("mode.op"));
+	OrderKey = FName(TEXT("brief.op"));
 }
 
 void AWowCombatOpGameMode::StripGuns(AWowCharacter* Soldier) const
@@ -201,6 +203,48 @@ TArray<FVector> AWowCombatOpGameMode::FindSpots(uint64 Seed) const
 	return Out;
 }
 
+// Whether the whole of it is clear of whatever stands there: the towers of today are higher than it flies.
+static bool IsClear(const UWorld& World, const Wow::Drop::Flight& F)
+{
+	// (Its wings are 20 m each way: as much again to spare, and the height of a house over and under.)
+	const FCollisionShape Room = FCollisionShape::MakeBox(FVector(1700.0, 4500.0, 1500.0));
+	const FCollisionObjectQueryParams Standing(ECC_WorldStatic);
+	for (double S = -Wow::Drop::Approach; S <= F.Duration + Wow::Drop::FlyOff; S += 1.0)
+	{
+		const Wow::Drop::PlanePose P = F.PoseAt(S);
+		const FQuat Way = WowConvert::DirToUnreal(P.Velocity).GetSafeNormal2D().ToOrientationQuat();
+		if (World.OverlapAnyTestByObjectType(WowConvert::ToUnreal(P.At), Way, Standing, Room))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+Wow::Drop::Flight AWowCombatOpGameMode::FlightOfRound(uint64 Seed) const
+{
+	// The round's own line; where a tower stands in it, the first of the next ones that goes between them;
+	// and only where none does, higher.
+	constexpr int32 Lines = 48, Floors = 16;
+	constexpr double Up = 40.0;
+	const Wow::Rect Area = WowConvert::AreaToRules<Wow::Rect>(FightArea);
+	const double Ground = AreaGround / 100.0;
+	for (int32 H = 0; H < Floors; ++H)
+	{
+		for (int32 K = 0; K < Lines; ++K)
+		{
+			const Wow::Drop::Flight F = Wow::Drop::Flight::For(Area, Ground + Up * H, Seed + static_cast<uint64>(K) * 6151u);
+			if (IsClear(*GetWorld(), F))
+			{
+				UE_LOG(LogWow, Log, TEXT("The plane's line: number %d, %.0f m over the ground"), K, Wow::Drop::Height + Up * H);
+				return F;
+			}
+		}
+	}
+	UE_LOG(LogWow, Warning, TEXT("No line over this ground is clear of what stands on it"));
+	return Wow::Drop::Flight::For(Area, Ground, Seed);
+}
+
 AWowPlane* AWowCombatOpGameMode::PlaneOfRound()
 {
 	const int32 Round = Match ? Match->Round : 1;
@@ -213,14 +257,13 @@ AWowPlane* AWowCombatOpGameMode::PlaneOfRound()
 		Old->Destroy();
 	}
 	PlaneRound = Round;
-	InFile = 0;
 	AboardFor = 0.0;
 	// (Over hills it keeps its height off the highest of them.)
 	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
 	AreaGround = GroundHeight(GetWorld());
 	AreaGround = Place ? Place->GroundForPlane(FightArea, AreaGround) : AreaGround;
 	const uint64 Seed = static_cast<uint64>(Round) * 15485863u + 3u;
-	const Wow::Drop::Flight F = Wow::Drop::Flight::For(WowConvert::AreaToRules<Wow::Rect>(FightArea), AreaGround / 100.0, Seed);
+	const Wow::Drop::Flight F = FlightOfRound(Seed);
 	// The strip lies out behind where the plane will come from, a little across its line.
 	const FVector Line = WowConvert::DirToUnreal(F.Velocity).GetSafeNormal2D();
 	const FVector2D Mid = FightArea.GetCenter();
@@ -258,7 +301,8 @@ void AWowCombatOpGameMode::Board(AController* C)
 	StripGuns(Soldier);
 	const FRotator Ahead(0.0, On->GetActorRotation().Yaw, 0.0);
 	Soldier->SetActorRotation(Ahead);
-	Move->StartDrop(On, bWarm ? Wow::Drop::Hold::Queue(InFile++) : Wow::Drop::Hold::Seat(On->SeatOf(Soldier)));
+	const int32 Seat = On->SeatOf(Soldier);
+	Move->StartDrop(On, bWarm ? Wow::Drop::Hold::Queue(On->OrderOf(Soldier)) : Wow::Drop::Hold::Seat(Seat));
 	C->SetControlRotation(Ahead);
 	if (APlayerController* PC = Cast<APlayerController>(C))
 	{
@@ -300,7 +344,12 @@ void AWowCombatOpGameMode::Tick(float DeltaSeconds)
 	// The boarding ends as soon as all are in the hold and still for a moment.
 	if (bDropFromPlane && Match && Match->CurrentPhase == Wow::TeamMatch::Phase::Warmup && Plane.IsValid())
 	{
-		AboardFor = Plane->AllAboard() ? AboardFor + DeltaSeconds : 0.0;
+		// (The players in their seats already: the commander has said enough.)
+		if (Plane->AllAboard(true))
+		{
+			Plane->MoveOut();
+		}
+		AboardFor = Plane->AllAboard(false) ? AboardFor + DeltaSeconds : 0.0;
 		if (AboardFor > 2.5)
 		{
 			Match->Clock = 0.0;
@@ -449,11 +498,18 @@ void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
 	}
 	TickPlane();
 	// The first wait runs from the last landing: nobody aboard, falling or under a canopy.
-	bool bInAir = false;
-	for (TActorIterator<AWowCharacter> It(GetWorld()); It && !bInAir; ++It)
+	bool bInAir = false, bAboard = false;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
-		bInAir = It->IsAlive() && It->GetController() && Wow::Drop::InAir(It->DropPhase());
+		if (It->IsAlive() && It->GetController())
+		{
+			bInAir |= Wow::Drop::InAir(It->DropPhase());
+			bAboard |= It->DropPhase() == Wow::Drop::Phase::Plane;
+		}
 	}
+	// (Whoever is caught somewhere does not keep everybody waiting.)
+	AirSince = bInAir && !bAboard ? AirSince + DeltaSeconds : 0.0;
+	bInAir &= AirSince < Wow::Drop::HoldMost;
 	if (AWowGameState* GS = GetGameState<AWowGameState>())
 	{
 		GS->bZoneHeld = bInAir;
@@ -469,7 +525,7 @@ void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		AWowCharacter* C = *It;
-		if (!C->IsAlive())
+		if (!C->IsAlive() || C->ActorHasTag(AWowPlane::ChiefTag))
 		{
 			continue;
 		}

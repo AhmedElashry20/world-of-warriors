@@ -713,7 +713,9 @@ def main(name, again=False):
             seen[key] = stand(x, z)
         return seen[key]
 
-    places = make_places.find(name, REPO, ask)
+    sides = [[[p.y / 100.0, p.z / 100.0, -p.x / 100.0] for p in (a.get_actor_location() for a in starts) ] for starts in
+             ([a for a in starts if str(a.get_editor_property("player_start_tag")) == "Team%d" % side] for side in (0, 1))]
+    places = make_places.find(name, REPO, ask, sides)
     rand = random.Random(name)
     all_put = {}
     points = []
@@ -736,7 +738,7 @@ def main(name, again=False):
         points.append((str(a.get_actor_label()), p))
         for n, t in post.put:
             all_put.setdefault(n, []).append(t)
-        say("%-12s %s | %s: %d ways in, cover %s" % (p["kind"], p["ar"], p["en"], len(ways), ", ".join(got) or "none"))
+        say("%-12s %s | %s at (%.0f, %.0f): %d ways in, cover %s" % (p["kind"], p["ar"], p["en"], p["at"][0], p["at"][1], len(ways), ", ".join(got) or "none"))
     # Nothing solid where a soldier comes in.
     for n in list(all_put):
         if n in SOLID:

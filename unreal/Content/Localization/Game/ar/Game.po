@@ -7795,6 +7795,10 @@ msgctxt "WowStrings,op.board"
 msgid "Walk up the ramp and take a seat, or [{key}] to sit at once"
 msgstr "اطلع على الباب الخلفي وخد مكانك، أو [{key}] تقعد على طول"
 
+msgctxt "WowStrings,op.listen"
+msgid "Hear the commander out, or [{key}] to take your seat at once"
+msgstr "اسمع القائد، أو [{key}] تقعد في الطيارة على طول"
+
 msgctxt "WowStrings,op.wait"
 msgid "Aboard: take-off when everybody is in"
 msgstr "إنت على الطيارة: هتقلع أول ما الكل يركب"
@@ -7818,6 +7822,142 @@ msgstr "اسحب لورا دلوقتي عشان تنزل بهدوء"
 msgctxt "WowStrings,op.zone_held"
 msgid "The circle starts when everybody is on the ground"
 msgstr "الدايرة هتبدأ لما الكل ينزل على الأرض"
+
+msgctxt "WowStrings,chief.name"
+msgid "Commander"
+msgstr "القائد"
+
+msgctxt "WowStrings,chief.gather"
+msgid "Gather round, men! Come close and listen."
+msgstr "اجمعوا يا رجالة! قرّبوا واسمعوني كويس."
+
+msgctxt "WowStrings,chief.where"
+msgid "Today we drop into {place}, {city}."
+msgstr "النهارده هننزل {place}، في {city}."
+
+msgctxt "WowStrings,chief.where_night"
+msgid "Tonight we drop into {place}, {city}."
+msgstr "الليلة هننزل {place}، في {city}."
+
+msgctxt "WowStrings,chief.job_0"
+msgid "We jump with a pistol and nothing else. The moment you land: nearest house, find a rifle, and back to your squad."
+msgstr "هننط بالمسدس بس. أول ما رجلك تلمس الأرض: أقرب بيت، هات سلاح، وارجع لفريقك على طول."
+
+msgctxt "WowStrings,chief.job_1"
+msgid "A supply crate is coming down inside the circle. We reach it before they do, and we take what is in it."
+msgstr "فيه صندوق إمداد هينزل جوه الدايرة. نوصله قبلهم، وناخد كل اللي فيه."
+
+msgctxt "WowStrings,chief.job_2"
+msgid "First we take the high ground, then we shut the streets on them, one by one."
+msgstr "الأول نمسك الأماكن العالية، وبعدها نقفل عليهم الشوارع شارع شارع."
+
+msgctxt "WowStrings,chief.storm"
+msgid "The storm closes in from every side. Stay inside the circle, eyes on your mate, and whoever falls we pick up."
+msgstr "العاصفة هتقفل علينا من كل ناحية. خليك جوه الدايرة وعينك على زميلك، واللي يقع نقوّمه."
+
+msgctxt "WowStrings,chief.go"
+msgid "Nobody leaves anybody behind. To the plane, move!"
+msgstr "محدش يسيب حد. يلا على الطيارة!"
+
+msgctxt "WowStrings,chief.at_Abudhabi"
+msgid "An old white fort with towers all round it. Open ground: do not cross it standing up."
+msgstr "حصن أبيض قديم والأبراج حواليه. الأرض مكشوفة، محدش يعدّيها وهو واقف."
+
+msgctxt "WowStrings,chief.at_Algiers"
+msgid "The Casbah climbs a hill, all steps and narrow lanes. Who holds the top holds it all."
+msgstr "القصبة طالعة على جبل، كلها سلالم وحواري ضيقة. اللي يمسك فوق يمسكها كلها."
+
+msgctxt "WowStrings,chief.at_Amman"
+msgid "Hills facing hills. They will see you from the other side, so keep to the walls."
+msgstr "جبال قصاد بعضها. هيشوفوك من الناحية التانية، فخليك لازق في الحيطان."
+
+msgctxt "WowStrings,chief.at_Baghdad"
+msgid "The booksellers' street, and the river behind it. Arches and shops, a corner every ten steps."
+msgstr "شارع الكتب والنهر وراه. عقود ومحلات، وكل عشر خطوات زاوية."
+
+msgctxt "WowStrings,chief.at_Beirut"
+msgid "Wide stone streets and long arcades. They shoot from far here: watch the windows."
+msgstr "شوارع حجر واسعة وبواكي طويلة. الضرب هنا من بعيد، راقبوا الشبابيك."
+
+msgctxt "WowStrings,chief.at_Cairo"
+msgid "Al-Muizz Street, a thousand years old. A narrow lane with roofs over it: the danger is above you."
+msgstr "شارع المعز، عمره ألف سنة. شارع ضيق والسطوح فوقه، والخطر بييجي من فوق."
+
+msgctxt "WowStrings,chief.at_CairoDowntown"
+msgid "Tall old buildings and wide squares. Do not stand in a square, not for a second."
+msgstr "عمارات قديمة عالية وميادين واسعة. ما تقفش في الميدان ولا ثانية."
+
+msgctxt "WowStrings,chief.at_CapitalCbd"
+msgid "Towers so high you will not see their tops, and wide empty roads. Move from cover to cover."
+msgstr "أبراج ما تشوفش آخرها وطرق واسعة وفاضية. اتحركوا من ساتر لساتر."
+
+msgctxt "WowStrings,chief.at_Damascus"
+msgid "The old city: covered markets and houses round their courtyards. The fight is at arm's length."
+msgstr "المدينة القديمة: أسواق متغطية وبيوت حوالين حوش. الاشتباك هنا وش لوش."
+
+msgctxt "WowStrings,chief.at_Deira"
+msgid "The old markets by the creek, crowded and tight. A shotgun is worth more than a rifle here."
+msgstr "أسواق ديرة على الخور، زحمة وضيقة. الخرطوش هنا أنفع من البندقية."
+
+msgctxt "WowStrings,chief.at_DohaWestbay"
+msgid "Glass towers along the sea. Glass gives no cover, and the corniche hides nobody."
+msgstr "أبراج زجاج على البحر. الزجاج مش ساتر، والكورنيش ما بيخبّيش حد."
+
+msgctxt "WowStrings,chief.at_Dubai"
+msgid "Al Fahidi: wind towers and sand-coloured lanes that all look alike. Keep your map open."
+msgstr "الفهيدي: براجيل وحواري لون الرمل كلها شبه بعض. خلّي خريطتك مفتوحة."
+
+msgctxt "WowStrings,chief.at_DubaiDowntown"
+msgid "The tallest tower in the world is over your heads, and a lake in the middle. Go round the water, not across it."
+msgstr "أعلى برج في العالم فوق راسكم، وفي النص بحيرة. لفّوا حوالين الميّه، ما تعدّوش منها."
+
+msgctxt "WowStrings,chief.at_DubaiMarina"
+msgid "Towers on both banks and water between them. The bridges are the key: hold a bridge, hold the bank."
+msgstr "أبراج على الناحيتين والميّه في النص. الكباري هي المفتاح: امسك الكوبري تمسك الناحية كلها."
+
+msgctxt "WowStrings,chief.at_Jeddah"
+msgid "Al-Balad, houses with wooden bay windows. Behind every one of them may be a rifle."
+msgstr "البلد، بيوت برواشين خشب. ورا كل روشان ممكن تلاقي بندقية."
+
+msgctxt "WowStrings,chief.at_JeddahHamra"
+msgid "Wide streets close to the sea, few walls to hide behind. Use the cars, and keep moving."
+msgstr "شوارع واسعة قريبة من البحر، والسواتر قليلة. استخدموا العربيات، وما تقفوش."
+
+msgctxt "WowStrings,chief.at_Khartoum"
+msgid "The Arab market: sheds, stalls and dust. You will hear them before you see them."
+msgstr "السوق العربي: مظلات وفرشات وتراب. هتسمعهم قبل ما تشوفهم."
+
+msgctxt "WowStrings,chief.at_Riyadh"
+msgid "Al-Dirah: mud houses and flat roofs. The roofs are a road of their own, so look up."
+msgstr "الديرة: بيوت طين وسطوح مستوية. السطوح طريق لوحدها، فبصّوا فوق."
+
+msgctxt "WowStrings,chief.at_RiyadhKafd"
+msgid "The financial district: towers of glass and halls you can walk through. Take the halls, not the street."
+msgstr "حي المال: أبراج زجاج وصالات مفتوحة على بعض. امشوا من الصالات، مش من الشارع."
+
+msgctxt "WowStrings,chief.at_RiyadhOlaya"
+msgid "Olaya: a wide road between towers. Cross it once, fast, and with smoke."
+msgstr "العليا: طريق واسع بين الأبراج. تعدّيه مرة واحدة، بسرعة، وبدخان."
+
+msgctxt "WowStrings,chief.at_Town"
+msgid "A small walled town: four gates and one square. The square is a trap."
+msgstr "بلدة صغيرة بسور: أربع بوابات وساحة واحدة. الساحة مصيدة."
+
+msgctxt "WowStrings,chief.at_Tripoli"
+msgid "The old city by the sea: arches, white lanes and closed doors. Go in by twos."
+msgstr "المدينة القديمة على البحر: أقواس وحواري بيضا وأبواب مقفولة. ادخلوا اتنين اتنين."
+
+msgctxt "WowStrings,chief.where_one"
+msgid "Today we drop into {place}."
+msgstr "النهارده هننزل {place}."
+
+msgctxt "WowStrings,chief.where_night_one"
+msgid "Tonight we drop into {place}."
+msgstr "الليلة هننزل {place}."
+
+msgctxt "WowStrings,chief.at"
+msgid "Houses, streets and roofs. Learn them before they do."
+msgstr "بيوت وشوارع وسطوح. احفظوها قبل ما هم يحفظوها."
 
 msgctxt "WowStrings,ui.home.together"
 msgid "Play with others"
@@ -9526,6 +9666,46 @@ msgstr "دبي: الفهيدي"
 msgctxt "WowStrings,ui.map.dubai_line"
 msgid "Wind towers over narrow lanes"
 msgstr "براجيل فوق سكك ضيقة"
+
+msgctxt "WowStrings,ui.map.dubaidowntown"
+msgid "Dubai: Downtown"
+msgstr "دبي: وسط المدينة"
+
+msgctxt "WowStrings,ui.map.dubaidowntown_line"
+msgid "The tallest tower on earth and the lake at its foot"
+msgstr "أعلى برج في العالم والبحيرة عند قدميه"
+
+msgctxt "WowStrings,ui.map.dubaimarina"
+msgid "Dubai: Marina"
+msgstr "دبي: المارينا"
+
+msgctxt "WowStrings,ui.map.dubaimarina_line"
+msgid "Towers round the water and a walk along its edge"
+msgstr "أبراج حول الماء وممشى على حافته"
+
+msgctxt "WowStrings,ui.map.dohawestbay"
+msgid "Doha: West Bay"
+msgstr "الدوحة: الخليج الغربي"
+
+msgctxt "WowStrings,ui.map.dohawestbay_line"
+msgid "Glass towers and the corniche by the sea"
+msgstr "أبراج زجاجية وكورنيش على البحر"
+
+msgctxt "WowStrings,ui.map.riyadhkafd"
+msgid "Riyadh: Financial District"
+msgstr "الرياض: حي الملك عبدالله المالي"
+
+msgctxt "WowStrings,ui.map.riyadhkafd_line"
+msgid "Cut-glass towers under the train that rides one rail"
+msgstr "أبراج زجاجية وقطار معلق على سكة واحدة"
+
+msgctxt "WowStrings,ui.map.capitalcbd"
+msgid "New Capital: Business District"
+msgstr "العاصمة الإدارية: حي المال والأعمال"
+
+msgctxt "WowStrings,ui.map.capitalcbd_line"
+msgid "The tallest tower in Africa and wide open squares"
+msgstr "أعلى برج في أفريقيا وساحات واسعة"
 
 msgctxt "WowStrings,ui.map.deira"
 msgid "Dubai: Deira"

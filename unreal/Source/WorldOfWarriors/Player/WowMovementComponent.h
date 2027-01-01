@@ -197,6 +197,8 @@ private:
 	// Jump as this move had it: latched before the engine clears the jump input (which it does
 	// before the physics runs), so the drop sees it on the owner, in replays and on the server.
 	bool bDropJump = false;
+	// Seconds under the canopy without coming down (caught on something).
+	double Snagged = 0.0;
 	// Still the plane's phase, but running for the ramp: a sub-mode of its own, so the owner and the
 	// server cannot differ about it.
 	static constexpr uint8 RunningOut = 4;

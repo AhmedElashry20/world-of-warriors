@@ -355,6 +355,11 @@ bool UWowChute::Pose(TMap<const UAnimSequence*, float>& To) const
 			bAny = true;
 		}
 	};
+	if (IsTelling())
+	{
+		Add(*Telling.ToString(), 1.f);
+		return bAny;
+	}
 	switch (PhaseWas)
 	{
 	case Phase::Plane:
@@ -720,7 +725,7 @@ FText UWowChute::Hint() const
 		if (Plane->Leg() == AWowPlane::ELeg::Board)
 		{
 			const bool bIn = Plane->ToHold(S->GetActorLocation()).Z < Wow::Drop::Hold::Hinge - 0.4;
-			return bIn ? Said(TEXT("op.wait")) : FText::Format(Said(TEXT("op.board")), Args);
+			return bIn ? Said(TEXT("op.wait")) : FText::Format(Said(Plane->IsTold() ? TEXT("op.board") : TEXT("op.listen")), Args);
 		}
 		const double T = Plane->Seconds();
 		return T > -DoorLead - 2.0 && T < 0.0 ? Said(TEXT("op.stand_by")) : FText::GetEmpty();
@@ -858,7 +863,34 @@ void UWowChute::View(UCameraComponent* Camera, float DeltaTime)
 		Within(From.Z, C.Z, Front + 0.25, H.bApron ? 1e3 : BackMost);
 		At = FMath::Lerp(Pivot, At, K);
 	}
-	else if (!Plane || Plane->Leg() == AWowPlane::ELeg::Board)
+	else if (Plane && Plane->Leg() == AWowPlane::ELeg::Board)
+	{
+		// Within the hall's walls, or outside them; through its front only where the door is.
+		using namespace Wow::Drop::Hold;
+		const Wow::Vec3 From = Plane->ToHold(Pivot);
+		const Wow::Vec3 C = Plane->ToHold(At);
+		double K = 1.0;
+		const auto Stop = [&K](double A, double B, double Edge) { K = B != A ? FMath::Min(K, FMath::Clamp((Edge - A) / (B - A), 0.0, 1.0)) : K; };
+		const bool bIn = From.Z > HallFront;
+		if ((C.Z > HallFront) != bIn)
+		{
+			const double Way = (HallFront - From.Z) / (C.Z - From.Z);
+			if (FMath::Abs(FMath::Lerp(From.X, C.X, Way)) > DoorHalf - 0.2)
+			{
+				Stop(From.Z, C.Z, HallFront + (bIn ? 0.2 : -0.25));
+			}
+		}
+		if (bIn || C.Z > HallFront)
+		{
+			const double Lockers = HallHalf - 0.75;
+			if (FMath::Abs(C.X) > Lockers) { Stop(From.X, C.X, C.X > 0.0 ? Lockers : -Lockers); }
+			if (C.Z > HallBack - 0.3) { Stop(From.Z, C.Z, HallBack - 0.3); }
+			if (C.Y > 1.75) { Stop(From.Y, C.Y, 1.75); }
+		}
+		if (C.Y < 0.25 - Sill) { Stop(From.Y, C.Y, 0.25 - Sill); }
+		At = FMath::Lerp(Pivot, At, K);
+	}
+	else if (!Plane)
 	{
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowDropView), false, S);

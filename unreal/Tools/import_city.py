@@ -230,7 +230,7 @@ def main(name, opts):
     if name == "town":
         import_town_desert.widen(city)
     box = ground_of(city)
-    cx, cz, radius = float(opts.get("x", box[0])), float(opts.get("z", box[1])), float(opts.get("radius", math.hypot(box[2], box[3]) + 60.0))
+    cx, cz, radius = float(opts.get("x", box[0])), float(opts.get("z", box[1])), float(opts.get("radius", city.get("radius") or math.hypot(box[2], box[3]) + 60.0))
 
     def pick(kind, slot):
         for m in city["materials"]:
@@ -264,7 +264,7 @@ def main(name, opts):
             say(hills)
             looks = looks + relief_materials.make(looks[0])
     proxy = [i for i, m in enumerate(city["materials"]) if m["params"].get("proxy", 0) > 0.5]
-    far = [i for i, m in enumerate(city["materials"]) if (m["kind"].startswith("skyline") or m["kind"] == "ground") and i not in proxy]
+    far = [i for i, m in enumerate(city["materials"]) if m["kind"].startswith(("skyline", "ground", "modern_")) and i not in proxy]
     said = "the streets left as they are" if only_scene else unreal.WowCityLibrary.import_city(export, folder + "/Meshes", looks, far, proxy, cx, cz, radius)
     if not said:
         return
@@ -274,6 +274,9 @@ def main(name, opts):
         import_fronts.main(name)
         import_palms.main(name)
         say("%d boulders, bushes and tufts of dry grass on the hill" % relief_materials.scatter(name, export))
+    if city.get("modern"):
+        import import_modern
+        import_modern.main(name)
     import_doors.hang(level.split("/")[-1])
     import_night.main(name)
     import_look.main(name, only_scene)
@@ -282,7 +285,8 @@ def main(name, opts):
             import_town_desert.main(city)
         desert(unreal.load_asset("%s/Materials/MI_%02d_terrain" % (folder, len(city["materials"]) - 1)))
     else:
-        desert(unreal.load_asset(folder + "/Materials/MI_00_ground"), relief.span(name)[2])
+        # (Under a modern district's lake, which is a true hollow.)
+        desert(unreal.load_asset(folder + "/Materials/" + ("MI_00_modern_plain" if city.get("modern") else "MI_00_ground")), -2.0 if city.get("modern") else relief.span(name)[2])
     # (Saved and read again: a level just made keeps no navigation until it has been.)
     levels.save_current_level()
     if name == "riyadh" and not only_scene:

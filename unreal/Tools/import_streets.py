@@ -5,6 +5,7 @@ district's level by rules, the same for everyone. Run in the editor, after impor
     import_streets.py kit held            ... with the large pictures (grains, carpets, cars) left as they are
     import_streets.py kit harm            only the loose fruit, the fire, and what a hit car or stall is made of
     import_streets.py kit sold            only what the shops set out before their doors (streets/sold.py; import_sold.py sets it out)
+    import_streets.py kit mosques         only the mosques' windows, portals and cresting (streets/mosque.py; import_mosques.py sets them out)
     import_streets.py kit cars            only the cars' paint
     import_streets.py kit rugs            only the sheet of carpets
     import_streets.py kit walls           only what nearly everything solid is drawn with
@@ -71,6 +72,12 @@ def kit(opts):
     elif "sold" in opts:
         with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
             opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("sold_")))
+    elif "mosques" in opts:
+        with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
+            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("mosq_")))
+    elif "canopies" in opts:
+        with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
+            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("canopy_")))
     elif "walls" in opts:
         held = lambda n: EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n))  # noqa: E731
         street_materials.solid(held("T_StreetGrain"), held("T_StreetRelief"))

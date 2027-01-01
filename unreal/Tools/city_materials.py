@@ -662,6 +662,8 @@ def instance(index, spec, made, repo, export, folder):
     kind, p, t = spec["kind"], spec["params"], spec["textures"]
     if kind in town_materials.KINDS:
         return town_materials.dress(index, spec, repo, export, folder)
+    if kind in modern_materials.KINDS:
+        return modern_materials.dress(index, spec, repo, export, folder)
     scalars, vectors, pictures = {}, {}, dict(t)
     town = os.path.basename(os.path.normpath(export))
     if kind in ("building", "ground"):
@@ -805,3 +807,4 @@ def dressed(index, kind, folder, parent, scalars, vectors, pictures, repo, expor
 
 
 import town_materials  # noqa: E402 (it builds on this module)
+import modern_materials  # noqa: E402 (and so does this one)

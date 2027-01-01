@@ -57,6 +57,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")
 	static int32 CutDoorways(AWowDoors* Doors, const TArray<UMaterialInterface*>& Glass, double Wide, double High);
 
+	// Cuts openings in the level's walls (what is made of one of `Walls`) and saves the meshes it changed. A hole: its foot's
+	// middle, X through the wall, Y along it; its scale how far to either side of the wall it reaches, how wide and how high
+	// it is (cm). How many triangles gave way.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static int32 CutWalls(const TArray<UMaterialInterface*>& Walls, const TArray<FTransform>& Holes);
+
+	// What the bounced light knows of each mesh that stands in the open level (its distance field): "path,material,triangles,
+	// bricks,whether it is asked,x,y", a line a mesh. No bricks: light goes through it as if it were not there.
+	UFUNCTION(BlueprintCallable, Category = "Wow|City")
+	static TArray<FString> FieldsOf();
+
 	// Takes the pieces that lie wholly within the boxes of `Where` (each one's scale: its size in cm) out of the level's
 	// meshes, of what is made of `Of`, and saves the meshes it changed. How many triangles went.
 	UFUNCTION(BlueprintCallable, Category = "Wow|City")

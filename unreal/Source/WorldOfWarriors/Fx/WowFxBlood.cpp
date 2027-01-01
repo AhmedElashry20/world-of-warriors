@@ -3,6 +3,7 @@
 #include "Fx/WowFxSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/WowMedView.h"
 #include "Components/DecalComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -27,7 +28,7 @@ namespace
 {
 	// The blood sheet's cells (Tools/make_fx.py): wall spatters, drops on the ground, pools, stains in
 	// cloth, smears, fine mist.
-	enum : int32 { Spatters = 0, Drops = 4, PoolCells = 8, ClothCells = 10 };
+	enum : int32 { Spatters = 0, Drops = 4, PoolCells = 8, ClothCells = 10, SmearCells = 12 };
 
 	// What the blood materials read from the decal's colour (FxBlood in Shaders/WowFx.ush).
 	FLinearColor BloodMark(int32 Cell, float Share, float Dry, float Plain)
@@ -256,6 +257,75 @@ void UWowFxSubsystem::Stain(const FVector& At, const FVector& Normal, const FVec
 	}
 }
 
+void UWowFxSubsystem::StepDown(const AWowCharacter* Who, FSoldierNow& Him, float DeltaTime)
+{
+	if (!Who->IsKnocked())
+	{
+		Him.DownFor = 0.0;
+		Him.bDownPool = false;
+		Him.Trail = FVector::ZeroVector;
+		return;
+	}
+	Him.DownFor += DeltaTime;
+	// (Once he is down on it.)
+	if (Him.DownFor < 0.9 || !Bleeds() || !Set->Look("Blood"))
+	{
+		return;
+	}
+	const FVector Under = UWowMedView::WoundOf(Who);
+	const bool bFirst = Him.Trail.IsZero();
+	const FVector Way = (Under - Him.Trail).GetSafeNormal2D();
+	const double Gone = bFirst ? 0.0 : FVector::Dist2D(Under, Him.Trail);
+	const bool bStill = Who->GetVelocity().Size2D() < 12.0;
+	const bool bGathers = bStill && !Him.bDownPool && Him.DownFor > 1.3;
+	if (bFirst || Gone > 400.0)
+	{
+		Him.Trail = Under;
+	}
+	if (!bGathers && (bFirst || Gone < 26.0 || Gone > 400.0))
+	{
+		return;
+	}
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(WowDown), false, Who);
+	if (!GetWorld()->LineTraceSingleByObjectType(Hit, Under + FVector(0.0, 0.0, 30.0), Under - FVector(0.0, 0.0, 150.0),
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bGathers)
+	{
+		// Where he stays it gathers, less than under a dead man.
+		Him.bDownPool = true;
+		const int32 Cell = PoolCells + static_cast<int32>(Rng.Next() % 2);
+		UDecalComponent* D = Decal(Set->Look("Blood"), Hit.ImpactPoint, Hit.ImpactNormal, Wow::Fx::DownPoolSize * Between(0.9, 1.1), 0.16,
+			BloodMark(Cell, 0.02f, 0.f, 1.f), 0.f, 0.f, Rng.Unit() * 360.0);
+		if (D)
+		{
+			D->SetSortOrder(4);
+			Marks.Add({D, BloodMark(Cell, 1.f, 0.f, 1.f), Now, Wow::Fx::PoolTime * 0.5, 0.93f, true});
+		}
+		Keep(Pools, PoolRing, D);
+		return;
+	}
+	// Dragged after him as he goes.
+	Him.Trail = Under;
+	Him.bDownPool = false;
+	const int32 Cell = SmearCells + static_cast<int32>(Rng.Next() % 2);
+	// (Thin: streaks with the ground between them.)
+	const float Thick = static_cast<float>(Between(0.56, 0.70));
+	const FLinearColor Mark = BloodMark(Cell, Thick, 0.f, static_cast<float>(Between(0.8, 1.0)));
+	UDecalComponent* D = Decal(Set->Look("Blood"), Hit.ImpactPoint - Way * (Gone * 0.5), Hit.ImpactNormal, Between(0.42, 0.52), 0.12, Mark, 100.f, 70.f, 0.0);
+	if (D)
+	{
+		D->SetWorldRotation(FRotationMatrix::MakeFromXY(-Hit.ImpactNormal, Way).Rotator());
+		D->SetSortOrder(4);
+		Marks.Add({D, Mark, Now, 0.0, Thick, false});
+	}
+	Keep(Stains, StainRing, D);
+}
+
 void UWowFxSubsystem::StepWounded(float DeltaTime)
 {
 	UWorld* World = GetWorld();
@@ -332,8 +402,12 @@ void UWowFxSubsystem::StepWounded(float DeltaTime)
 			Him = FSoldierNow();  // (up again: a new body in the same skin)
 			Him.Health = Health;
 		}
+		if (bCamera && FVector::Dist(Camera, C->GetActorLocation()) < MarksWithin * 100.0)
+		{
+			StepDown(C, Him, DeltaTime);
+		}
 		// A wounded man drips.
-		const double Every = Wow::Fx::DripEvery(Health / Most, C->GetVelocity().Size() / 100.0);
+		const double Every = C->IsKnocked() ? 0.0 : Wow::Fx::DripEvery(Health / Most, C->GetVelocity().Size() / 100.0);
 		if (Every <= 0.0 || !Bleeds() || !Cards || !bCamera || FVector::Dist(Camera, C->GetActorLocation()) > 4000.0)
 		{
 			continue;

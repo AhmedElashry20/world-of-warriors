@@ -26,6 +26,8 @@ PI = math.pi
 FRONT, HINGE, RAMP, HALF, TALL, SILL, SHUT = -6.4, 5.4, 3.4, 1.55, 2.6, 1.12, 0.44
 SEAT_X, SEAT_FIRST, SEAT_GAP, SEATS = 1.32, -5.7, 0.66, 15
 HUBS = ((-4.95, 3.45, -4.65), (4.95, 3.45, -4.65), (-10.0, 3.72, -4.35), (10.0, 3.72, -4.35))
+# Where the squad gets ready: the hall behind the plane (Rules/WowDrop.h: HallFront, HallBack, HallHalf, DoorHalf).
+HALL_FRONT, HALL_BACK, HALL_HALF, DOOR_HALF, DOOR_TALL = 27.0, 40.0, 4.6, 1.4, 2.55
 SKIN_END = (11.5, 2.62)          # (z, y) where the cargo door's far end hangs
 
 # z: the middle's height, up to the top, down to the belly, the half width, how square (1: round)
@@ -784,6 +786,118 @@ def strip():
     m.write(OUT, "strip")
 
 
+# ---- The hall the squad comes out of
+
+def hall():
+    """A steel hall on the strip's edge, its double door towards the plane: ribs, a lined roof, windows down both sides,
+    lockers and benches along the walls, lamps. In the strip's own space (the ground at nought)."""
+    m = Mesh()
+    pick = random.Random(11)
+    z0, z1, w, eave, ridge, t = HALL_FRONT, HALL_BACK, HALL_HALF, 3.1, 4.25, 0.10
+    mid, long = (z0 + z1) / 2, z1 - z0
+    m.box((0, 0.015, mid), (2 * w, 0.05, long), "floor", None, (0.45, 0, 0, 1))
+    m.box((0, 0.01, z0 - 0.9), (4.2, 0.04, 1.8), "floor", None, (0.8, 0, 0, 1), 0.01)
+    # The front: a bay each side of the door, and over it; the gable above.
+    for s in (-1, 1):
+        a, b = DOOR_HALF + 0.08, w
+        m.box((s * (a + b) / 2, eave / 2, z0), (b - a, eave, t), "tin", None, (0.45, 0, 0, 1), 0.01)
+        m.box((s * (DOOR_HALF + 0.04), DOOR_TALL / 2, z0), (0.10, DOOR_TALL, 0.20), "frame", None, (0.4, 0, 0, 1), 0.012)
+        m.box((s * w, eave / 2, z0), (0.16, eave, 0.16), "frame", None, (0.5, 0, 0, 1), 0.015)
+        m.box((s * w, eave / 2, z1), (0.16, eave, 0.16), "frame", None, (0.5, 0, 0, 1), 0.015)
+    m.box((0, (DOOR_TALL + eave) / 2 + 0.05, z0), (2 * DOOR_HALF + 0.2, eave - DOOR_TALL - 0.1, t), "tin", None, (0.35, 0, 0, 1), 0.01)
+    m.box((0, DOOR_TALL + 0.05, z0), (2 * DOOR_HALF + 0.18, 0.10, 0.20), "frame", None, (0.4, 0, 0, 1), 0.012)
+    m.box((0, eave / 2, z1), (2 * w, eave, t), "tin", None, (0.45, 0, 0, 1), 0.01)
+    for z, out in ((z0 - t / 2, -1), (z0 + t / 2, 1), (z1 - t / 2, -1), (z1 + t / 2, 1)):
+        tri = [(-w, eave, z), (w, eave, z), (0, ridge, z)]
+        m.face(tri if out > 0 else tri[::-1], "tin", (0.3, 0, 0, 1))
+    # The sides: a wall to the sill, windows between posts, a wall over them.
+    bays, sill, top = 5, 1.25, 2.35
+    for s in (-1, 1):
+        m.box((s * w, sill / 2, mid), (t, sill, long), "tin", None, (0.6, 0, 0, 1), 0.01)
+        m.box((s * w, (top + eave) / 2, mid), (t, eave - top, long), "tin", None, (0.3, 0, 0, 1), 0.01)
+        for k in range(bays + 1):
+            m.box((s * w, (sill + top) / 2, lerp(z0 + 0.3, z1 - 0.3, k / bays)), (0.12, top - sill, 0.62), "tin", None, (0.4, 0, 0, 1), 0.01)
+        for k in range(bays):
+            a, b = lerp(z0 + 0.3, z1 - 0.3, k / bays) + 0.31, lerp(z0 + 0.3, z1 - 0.3, (k + 1) / bays) - 0.31
+            m.box((s * w, sill + 0.32, (a + b) / 2), (0.04, 0.04, b - a), "frame", None, (0.3, 0, 0, 1))
+            m.box((s * w, (sill + top) / 2, (a + b) / 2), (0.05, top - sill, 0.05), "frame", None, (0.3, 0, 0, 1))
+            for y in (sill, top):
+                m.box((s * w, y, (a + b) / 2), (0.16, 0.05, b - a), "frame", None, (0.4, 0, 0, 1), 0.01)
+    # The roof: two slopes with an overhang, ribs under them, a ridge cap and gutters.
+    rise = math.atan2(ridge - eave, w)
+    slope = math.hypot(ridge - eave, w) + 0.35
+    for s in (-1, 1):
+        def lean(q, s=s):
+            c, d = math.cos(rise), -s * math.sin(rise)
+            return (q[0] * c - q[1] * d, q[0] * d + q[1] * c, q[2])
+        at = (s * slope / 2 * math.cos(rise), ridge - slope / 2 * math.sin(rise) + 0.05, mid)
+        m.box(at, (slope, 0.06, long + 0.9), "tin", lean, (0.5, 0, 0, 1), 0.01)
+        for k in range(8):
+            z = lerp(z0 + 0.25, z1 - 0.25, k / 7)
+            m.box((at[0], at[1] - 0.10, z), (slope - 0.4, 0.14, 0.07), "frame", lean, (0.2, 0, 0, 1), 0.01)
+        m.tube([(s * (w + 0.33), eave - 0.03, z0 - 0.45), (s * (w + 0.33), eave - 0.03, z1 + 0.45)], 0.055, "tin", 8)
+        m.tube([(s * (w + 0.33), eave - 0.05, z0 - 0.4), (s * (w + 0.12), eave - 0.4, z0 - 0.12), (s * (w + 0.12), 0.05, z0 - 0.12)], 0.04, "tin", 8)
+    m.box((0, ridge + 0.07, mid), (0.36, 0.05, long + 0.9), "metal", None, (0.4, 0, 0, 1), 0.015)
+    for k in range(8):
+        z = lerp(z0 + 0.25, z1 - 0.25, k / 7)
+        m.tube([(-w + 0.1, eave - 0.08, z), (w - 0.1, eave - 0.08, z)], 0.025, "frame", 6)
+    # Lamps: two rows of tubes in their trays; one over the door outside, in a cage.
+    for x in (-1.9, 1.9):
+        for k in range(3):
+            z = lerp(z0 + 2.2, z1 - 2.2, k / 2)
+            m.box((x, eave - 0.18, z), (0.24, 0.06, 1.5), "white", None, (0.2, 0, 0, 1), 0.01)
+            m.box((x, eave - 0.225, z), (0.13, 0.03, 1.4), "lamp")
+            for q in (-0.6, 0.6):
+                m.tube([(x, eave - 0.15, z + q), (x, eave + 0.35, z + q)], 0.006, "wire", 5)
+    m.box((0, DOOR_TALL + 0.36, z0 - 0.16), (0.42, 0.14, 0.18), "dark", None, (0, 0, 0, 1), 0.02)
+    m.box((0, DOOR_TALL + 0.28, z0 - 0.17), (0.34, 0.03, 0.13), "lamp")
+    for s in (-1, 1):
+        m.box((s * (w - 0.35), eave - 0.1, z0 - 0.22), (0.34, 0.26, 0.12), "dark", None, (0, 0, 0, 1), 0.02)
+        m.box((s * (w - 0.35), eave - 0.1, z0 - 0.285), (0.28, 0.20, 0.02), "lamp")
+    # Along the walls inside: lockers, a bench before them, kit on top.
+    for s in (-1, 1):
+        for k in range(16):
+            z = z0 + 2.4 + k * 0.52
+            x = s * (w - 0.34)
+            m.box((x, 0.98, z), (0.46, 1.86, 0.50), "tin_green" if s < 0 else "tin_grey", None, (0.4, 0, 0, 1), 0.012)
+            m.box((x - s * 0.236, 0.98, z), (0.012, 1.74, 0.44), "tin_green" if s < 0 else "tin_grey", None, (0.15, 0, 0, 1), 0.004)
+            m.box((x - s * 0.25, 1.02, z + 0.16), (0.03, 0.13, 0.025), "steel")
+            for y in (1.62, 1.66, 1.70):
+                m.box((x - s * 0.244, y, z), (0.004, 0.012, 0.22), "dark")
+            if pick.random() < 0.45:
+                m.box((x + pick.uniform(-0.05, 0.05), 1.91 + 0.13, z), (0.36, 0.26, 0.40), "case", turned(pick.uniform(-0.2, 0.2)), (0.6, 0, 0, 1), 0.02)
+        for y, d in ((0.44, 0.0), (0.44, 0.16)):
+            m.box((s * (w - 1.02 + d * 1.0), y, mid + 0.6), (0.13, 0.035, 8.2), "case", None, (0.7, 0, 0, 1), 0.01)
+        for k in range(5):
+            m.box((s * (w - 0.94), 0.22, z0 + 3.0 + k * 1.95), (0.30, 0.42, 0.05), "frame", None, (0.6, 0, 0, 1), 0.01)
+    # On the end wall a board with the ground on it, and a clock.
+    m.box((0, 1.65, z1 - 0.09), (3.0, 1.5, 0.05), "white", None, (0.2, 0, 0, 1), 0.01)
+    for k in range(9):
+        a, b = (pick.uniform(-1.4, 1.4), pick.uniform(1.0, 2.3)), (pick.uniform(-1.4, 1.4), pick.uniform(1.0, 2.3))
+        m.tube([(a[0], a[1], z1 - 0.118), (b[0], b[1], z1 - 0.118)], 0.006, "wire" if k % 3 else "wire_red", 4)
+    # Outside: a mast with its stays, a cooler on the wall, sandbag-high cases by the door.
+    m.tube([(w - 0.5, ridge - 0.9, z1 - 1.2), (w - 0.5, ridge + 4.6, z1 - 1.2)], [0.05, 0.02], "metal", 8)
+    for k in range(4):
+        m.tube([(w - 0.5 - 0.5 + 0.11 * k, ridge + 2.4 + 0.5 * k, z1 - 1.2), (w - 0.5 + 0.5 - 0.11 * k, ridge + 2.4 + 0.5 * k, z1 - 1.2)], 0.012, "metal", 6)
+    m.box((-w - 0.32, 2.55, mid), (0.5, 0.62, 0.9), "white", None, (0.6, 0, 0, 1), 0.03)
+    m.lathe([(0, 0.24), (0.02, 0.24)], (-w - 0.58, 2.55, mid), "x", "dark", 20)
+    for x, y, z, a in ((3.3, 0.42, z0 - 0.75, 0.1), (3.35, 1.12, z0 - 0.72, -0.12), (-3.5, 0.42, z0 - 0.8, -0.08)):
+        m.box((x, y, z), (1.1, 0.70, 0.75), "case", turned(a), (0.7, 0, 0, 1), 0.02)
+    m.write(OUT, "hall")
+    # One leaf of its door, about its hinge.
+    m = Mesh()
+    wide = DOOR_HALF - 0.02
+    # (Round its little window, which has no pane.)
+    for x0, x1, y0, y1 in ((0, wide, 0.02, 1.42), (0, wide, 2.02, DOOR_TALL - 0.02), (0, wide / 2 - 0.26, 1.42, 2.02), (wide / 2 + 0.26, wide, 1.42, 2.02)):
+        m.box(((x0 + x1) / 2, (y0 + y1) / 2, 0), (x1 - x0, y1 - y0, 0.045), "tin_green", None, (0.35, 0, 0, 1))
+    for y in (0.14, 1.05, DOOR_TALL - 0.14):
+        m.box((wide / 2, y, 0), (wide - 0.04, 0.11, 0.065), "frame", None, (0.35, 0, 0, 1), 0.008)
+    m.box((wide / 2, 1.72, 0), (0.025, 0.60, 0.025), "frame")
+    for s in (-1, 1):
+        m.tube([(wide - 0.12, 0.92, s * 0.03), (wide - 0.12, 0.92, s * 0.08), (wide - 0.12, 1.20, s * 0.08), (wide - 0.12, 1.20, s * 0.03)], 0.011, "steel", 8)
+    m.write(OUT, "hall_leaf")
+
+
 # ---- The air
 
 def sky():
@@ -799,7 +913,7 @@ def sky():
         r = r * 1.35 + 400.0
         # (It falls away as the earth does, and a little more than the flat ground it meets.)
         rows.append([(math.cos(2 * PI * j / 72) * r, -r * r / 1.27e7, math.sin(2 * PI * j / 72) * r) for j in range(72)])
-    m.patch([[(math.cos(2 * PI * j / 72) * 0.01, 0.0, math.sin(2 * PI * j / 72) * 0.01) for j in range(72)]] + rows, "far", lambda i, j, p: (p[0] / 1000.0, p[2] / 1000.0), None, True, True)
+    m.patch([[(math.cos(2 * PI * j / 72) * 0.01, 0.0, math.sin(2 * PI * j / 72) * 0.01) for j in range(72)]] + rows, "far", lambda i, j, p: (p[0] / 1000.0, p[2] / 1000.0), None, True, False)
     m.write(OUT, "far")
     m = Mesh()
     pick = random.Random(3)
@@ -824,4 +938,5 @@ if __name__ == "__main__":
     ramp()
     door()
     strip()
+    hall()
     sky()

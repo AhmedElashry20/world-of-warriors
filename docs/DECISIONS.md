@@ -1608,3 +1608,85 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   how it sounds, how many bullets knock it over, what runs out of it.
 - **A mark lies only on what faces it** (`FxLies` in `Shaders/WowFx.ush`): soot, blood and holes were drawn out in streaks down a
   kerb's side or a post that stood in them.
+
+## 2026-12-31: districts of today are drawn from today's map
+
+- The owner wants cities as they stand now, not old ones. So **new districts are added next to the old towns, and none is taken away**:
+  Downtown Dubai, Dubai Marina, Doha's West Bay, Riyadh's King Abdullah Financial District, and the business district of Egypt's New Capital.
+- **What stands where is the map's own** (OpenStreetMap, as it was on 31 December 2026): outlines, heights or storeys, colours where given,
+  streets and their lanes, footways, water, lawns, trees, metro and monorail. `Tools/modern/plan.py` keeps what is needed in a small
+  file per district (`Tools/modern/places/`), `build.py` makes the district from it, `coast.py` the sea and the far towers.
+- **What the map does not say is made up, and only that**: what the faces are made of, the ground floors, the furniture of the streets, and
+  the height of a building without one. In the financial district of Riyadh those get 8 to 17 storeys. The shapes of seven well-known towers,
+  the mosque and the metro station there are made after how they look, not measured.
+- **Real place names, no brands**: the names are the map's; every shop's board, advert and car badge is invented.
+- **The mosques there are closed** as everywhere, and nothing is sold, parked or fought over inside them. The map draws many of them
+  only as a point or a plot of land, so they are asked for by themselves and the building is found by that; other houses on a mosque's
+  ground, and blocks that only have a prayer room in them, look as they would but nobody goes in (`hallow` in `Tools/modern/plan.py`).
+- **The trains there run by the server's clock** (`AWowTrains`), so everybody sees the same train at the same place and nothing is sent.
+  They are seen and heard, but nobody rides them. The lines are some ten metres up and no stairs
+  lead there; whoever comes down on one by parachute is not hit by a train, it goes through them.
+- **People, pigeons and the modes' places there** are set by the same tools as in the old towns (`import_people.py`, `import_modes.py`), by
+  what a district of today has: café tables, benches, bus stops, counters and ways in. The New Capital's people dress as Cairo's.
+  Both are run after `import_city.py`, which takes everything out of a level and sets it anew.
+- **A shop's room behind its glass is worked out in the shader** (`WowShopRoom` in `Shaders/WowModern.ush`), two depths of goods and people:
+  hundreds of shops cost no more than their panes. The halls that can be entered are real rooms.
+
+## 2026-12-31: what the bounced light goes by is laid beside the map
+
+- A district's streets are merged 48 m at a time, and the engine sees such a mesh by thirty-two cards at most: most walls sent no light
+  back, and those made a second time had no distance field, so that the sky shone through them into shaded lanes. So **plain unseen
+  plates stand just before each wall, roof and ground** (`Tools/lay_light.py`, `UWowLightPlates`), each the colour of what it lies on.
+- **They are kept beside the map** (`Content/Data/Light/<map>`), set out when a match begins, and only where light is bounced at all; the
+  map itself does not change with them. After anything that changes a district's walls, `lay_light.py` is run again.
+- **A mosque's windows, portals and cresting are things now**, set in walls opened for them, in five manners: Damascus, the Maghreb,
+  Baghdad, the Gulf, and today's (`Tools/streets/mosque.py`). The first version had drawn one flat shape in every town. The doors stay shut.
+- **Roofs that stand open over a lane have a ceiling**: steel, sheet and LED tubes (`Tools/streets/canopy.py`). From below one saw the sky.
+- The districts of today have no plates yet: their houses are single meshes, and the engine sees enough of each.
+
+## 2027-01-01: the commander before the plane, and a wider circle
+
+- **A combat operation begins in a hall behind the plane** (`hall()` in `Tools/make_plane.py`), its door thrown open, no longer on the
+  ground behind the ramp. The squad runs out to the commander, who stands before the plane and tells them the place and the city by
+  name, what the ground there is like (each of the twenty-two maps has words of its own), what the task is, and what the circle does.
+  Then they go aboard. The owner asked for it on 1 January 2027.
+- **Nobody has to hear him out**: the jump key takes a player to his seat at any time, and once every player sits the commander sends the
+  others after him. Hearing all of it takes 26 seconds; the boarding may take 54 at most (it was 24).
+- **What he says and when is a rule** (`Wow::Drop::Talk`), worked out by every machine from the plane's own times. He himself is each
+  machine's own figure: nobody meets him, hits him or counts him, and the circle does not hurt him.
+- **He speaks in writing for now.** His mouth and his hands go with the words, but there is no voice: the project has no recording of
+  one. Of the free Arabic voices looked at on 1 January 2027, VoiceTut (Egyptian) is made from a model that may not be used
+  commercially (OmniVoice, CC BY-NC), and Chatterbox (MIT) does not say whose voice its ready one is. The clean way is the owner's own
+  voice, or an actor's by contract; the lines are the `chief.*` rows of `Tools/op_strings.csv`.
+- **The circle closes less at each step**: to 0.65, 0.65, 0.6, 0.6 and 0.55 of what it was, in place of 0.55, 0.6, 0.55, 0.55 and 0.5, so
+  that after three steps it is 122 m from its middle to its edge where it was 87. Its waits, its speed's times and its harm are as they were. The owner asked for a
+  wider circle twice; the fighting ground itself (680 m across) is still to be made wider.
+- **One man caught in the air no longer holds the circle for everybody.** A canopy caught on a wall kicks itself off and after two seconds
+  is cut away, and 110 seconds after the plane is empty the circle goes on, whoever still hangs. In a round of 30 December one bot hung
+  under his canopy to the end and the circle never moved.
+
+## 2027-01-01: a mate dresses the wound from beside him, and the wounded sees it
+
+- **A bot's buttons are read as the server took them.** The dressing asked for the keys of whoever is at this machine; a bot has none, so
+  bots raised a mate in five seconds without moving a hand. `MateDressedBy` now takes either.
+- **Who helps kneels at the wounded man's side**, at the waist, on the side nearer to him with room for it (`UWowMedView::SideOf`). Before,
+  anywhere within 1.6 m would do, and a bot coming from ahead knelt on his head. A player who holds Use beside him and does not walk is
+  taken there; one who walks is left alone. With a wall on both sides, or no way nearer for 0.8 s, it is done from where he stands. The
+  rules' reach (1.6 m) and time (5 s) are as they were.
+- **The wounded player's view leaves his eye while he is dressed**, and looks over his own body at who does it. From the eye, with a man
+  bent over it, there was only cloth to see. It goes back as soon as the other lets go; with less than 0.85 m of room it stays in the eye.
+- **Blood is drawn thin and dark.** Wet blood on pale stone in the sun, as strong as it was, looked like paint.
+
+## 2027-01-01: the plane looks for a way between the towers
+
+- The plane flew at 260 m over any town; the districts of today have towers of 385 and 760 m. The round now tries 48 lines over the
+  ground at that height and takes the first with nothing in the way of a box as wide as the plane, then again 40 m higher, up to sixteen
+  times. By a count made beforehand from the houses' plans, about a quarter of all lines are clear at 260 m over the two districts with
+  the tallest, so it nearly always stays low. The line is the server's, as before: everybody flies the same one.
+
+## 2027-01-01: shadows: the lightning's are coarse, the pages stay as they were
+
+- At Ultra among the towers the shadows' page pool overflowed (4096 pages). Raised to 6144 it did not, but on a 36 GB machine with
+  another program holding 17 GB of the graphics memory the game stopped: out of memory. The pool is the engine's again, and the
+  lightning's lamp, which asked for as many pages as the sun for a blink, takes about a third as fine ones. The run after it, in clear weather, logged no overflow; a storm among the towers was not run again.
+

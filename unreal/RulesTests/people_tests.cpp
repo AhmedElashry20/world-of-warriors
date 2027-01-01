@@ -114,6 +114,7 @@ TEST(people_work_and_names)
 	}
 	Check(CityOf("Riyadh") == City::Riyadh && CityOf("riyadh_olaya") == City::Riyadh && CityOf("cairo_downtown") == City::Cairo && CityOf("deira") == City::Gulf && CityOf("AbuDhabi") == City::Gulf
 		&& CityOf("jeddah_hamra") == City::Jeddah && CityOf("town") == City::Town && CityOf("") == City::Town, "each district its city");
+	Check(CityOf("RiyadhKafd") == City::Riyadh && CityOf("capital_cbd") == City::Cairo && CityOf("dubai_marina") == City::Gulf && CityOf("DohaWestbay") == City::Gulf, "and each district of today");
 	const std::vector<std::string> Names = Wardrobe();
 	Check(Names.size() > 60 && std::find(Names.begin(), Names.end(), "f_toub") != Names.end(), "every piece that may be wanted is named");
 }

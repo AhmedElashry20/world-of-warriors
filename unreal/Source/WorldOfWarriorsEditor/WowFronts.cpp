@@ -19,6 +19,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
+#include "WowSections.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowFronts, Log, All);
 
@@ -417,6 +418,7 @@ namespace
 		Source.BuildSettings.DistanceFieldResolutionScale = 0.f;
 		*M->CreateMeshDescription(0) = MoveTemp(D);
 		M->CommitMeshDescription(0);
+		WowTellSections(M);
 		FMeshNaniteSettings Nanite = M->GetNaniteSettings();
 		Nanite.bEnabled = true;
 		Nanite.ShapePreservation = ENaniteShapePreservation::PreserveArea;

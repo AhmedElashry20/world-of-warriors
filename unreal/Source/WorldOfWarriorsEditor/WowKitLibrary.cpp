@@ -7,6 +7,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshCompiler.h"
+#include "WowSections.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWowKit, Log, All);
 
@@ -120,6 +121,7 @@ UStaticMesh* UWowKitLibrary::MakeMesh(const FString& File, const FString& Packag
 	Source.BuildSettings.bGenerateLightmapUVs = false;
 	*M->CreateMeshDescription(0) = MoveTemp(D);
 	M->CommitMeshDescription(0);
+	WowTellSections(M);
 	FMeshNaniteSettings Nanite = M->GetNaniteSettings();
 	Nanite.bEnabled = bNanite;
 	// (Threads and stitches: to a tenth of a millimetre.)

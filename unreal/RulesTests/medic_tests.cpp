@@ -110,5 +110,14 @@ TEST(medic_dressings)
 		}
 		Check(bOrder, "its sounds come in order, within its time");
 	}
+	// Over a mate who is down: both hands at work, the roll in the right, and it goes on as long as it takes.
+	{
+		Rig R;
+		R.Learn(Rest("rig_arms.txt"));
+		Stage On = OwnArms(R);
+		On.Thing = {0.05, -0.35, -0.45};
+		const Scene S = Perform(Act::Revive, 3.0, 60.0, On);
+		Check(S.Held[0] > 0.99 && S.Held[1] > 0.99 && S.Roll.bSeen && S.Strip.bSeen && S.StripLength < 0.5, "a mate is dressed with both hands, off a roll");
+	}
 	Check(ActOf("") == Act::None && Cues(Act::None).empty() && Perform(Act::None, 0.0, 1.0, {}).Arms[0].Bones.empty(), "nothing is nothing");
 }

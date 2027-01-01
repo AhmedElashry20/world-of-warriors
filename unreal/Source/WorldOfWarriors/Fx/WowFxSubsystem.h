@@ -232,7 +232,13 @@ private:
 		bool bDead = false;
 		double DeadFor = 0.0;
 		bool bPooled = false;
+		// Knocked down: how long, whether it has gathered under him, and where the last of his trail is.
+		double DownFor = 0.0;
+		bool bDownPool = false;
+		FVector Trail = FVector::ZeroVector;
 	};
+	// What a man who is down leaves under him and, crawling, after him.
+	void StepDown(const AWowCharacter* Who, FSoldierNow& Him, float DeltaTime);
 	TMap<TWeakObjectPtr<const AWowCharacter>, FSoldierNow> Soldiers;
 
 	UPROPERTY(Transient)

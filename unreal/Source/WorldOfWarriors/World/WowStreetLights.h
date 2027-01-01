@@ -37,6 +37,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
 	float Cold = 0.f;
 
+	// A district of today (Tools/modern): its lamps are all new, warm white, the low ones by the paths far weaker than those
+	// over the carriageways, and it needs no lamps on its houses' walls.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wow")
+	bool bModern = false;
+
 private:
 	// One kind of lamp: where they are, and the lights that stand at the nearest of them.
 	struct FKind

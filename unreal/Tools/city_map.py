@@ -171,7 +171,9 @@ def path_of(repo, name):
     first = os.path.join(repo, "data", "maps", name + ".json")
     folder = os.path.join(repo, "unreal", "Import", "Cities", name)
     if not os.path.exists(first) or not os.path.isdir(folder):
-        return first
+        # (A modern district's plan is written whole by its own builder: Tools/modern/build.py.)
+        made = os.path.join(folder, "map.json")
+        return made if os.path.exists(made) else first
     path = os.path.join(folder, "map.json")
     sources = [first, os.path.join(repo, "data", "maps_grow", name + ".json"), os.path.join(folder, "city.json"), os.path.abspath(__file__)]
     if not os.path.exists(path) or os.path.getmtime(path) < max(os.path.getmtime(p) for p in sources if os.path.exists(p)):

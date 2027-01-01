@@ -55,14 +55,37 @@ namespace
 	}
 
 	// ---- The stage, over the map's middle ----
-	// How high over the map's first start (cm): clear of any house.
+	// How high over the map's first start (cm), at least: clear of any house of an old town.
 	constexpr double StageHigh = 6000.0;
 	const FName StageTag(TEXT("WowMoveStage"));
 
 	FVector StageMiddle(UWorld* World)
 	{
+		// (Asked again and again, and the same for a world: what stands on the ground is measured before the stage is there.)
+		static TWeakObjectPtr<UWorld> Of;
+		static FVector Middle;
+		if (Of.Get() == World)
+		{
+			return Middle;
+		}
 		const TActorIterator<APlayerStart> Start(World);
-		return (Start ? Start->GetActorLocation().GridSnap(100.0) : FVector::ZeroVector) + FVector(0.0, 0.0, StageHigh);
+		const FVector Foot = Start ? Start->GetActorLocation().GridSnap(100.0) : FVector::ZeroVector;
+		// Among towers it goes over the highest of those that stand within its forty metres.
+		double High = StageHigh;
+		for (double X = -5000.0; X <= 5000.0; X += 500.0)
+		{
+			for (double Y = -5000.0; Y <= 5000.0; Y += 500.0)
+			{
+				FHitResult Roof;
+				if (World->LineTraceSingleByObjectType(Roof, Foot + FVector(X, Y, 95000.0), Foot + FVector(X, Y, 0.0), FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
+				{
+					High = FMath::Max(High, Roof.ImpactPoint.Z - Foot.Z + 2500.0);
+				}
+			}
+		}
+		Of = World;
+		Middle = Foot + FVector(0.0, 0.0, FMath::GridSnap(High, 100.0));
+		return Middle;
 	}
 
 	// A box on it: its middle's place ahead and to the right of the stage's own middle, its foot's

@@ -235,6 +235,51 @@ CITIES = {
         "night": {"led": 0.5, "glow": 1.3, "lit": 0.45},
         "horizon": {"far": "dubai", "sprawl": 0.7, "low": True, "colours": ["#e3dac8", "#d6c8ac", "#cfd2d0", "#dccfb8"]},
     },
+    # Downtown Dubai as it stands in 2026: glass, steel and pale stone, washed streets, LED.
+    "dubai_downtown": {
+        "modern": True, "towers": 40.0, "dust": "#c2ad88", "paint": [(40, "#ece9e2"), (30, "#ddd2bf"), (30, "#e6dfd0")],
+        "ground": {"lane": "slabs", "side": "slabs", "earth": "#b99d74", "stone": "#b8b2a6", "sand": 0.3, "wet": 0.1},
+        "air": {"hour": 16.2, "lat": 25.20, "sun": 11.2, "haze": 4.2, "tall": 0.6, "hue": "#f0eae0", "mist": 0.9, "cloud": 0.14},
+        "film": {"warm": 5950, "sat": 1.02, "contrast": 1.02},
+        "night": {"led": 0.9, "glow": 1.2, "lit": 0.5},
+        "horizon": {"far": "dubai", "sprawl": 0.7, "low": True, "colours": ["#e6e1d6", "#d6cfc0", "#cfd5d8", "#dccfb8"]},
+    },
+    # Dubai Marina: white and sand towers shoulder to shoulder round salt water.
+    "dubai_marina": {
+        "modern": True, "towers": 40.0, "dust": "#c2ad88", "paint": [(40, "#ece9e2"), (30, "#ddd2bf"), (30, "#e6dfd0")],
+        "ground": {"lane": "slabs", "side": "slabs", "earth": "#b99d74", "stone": "#b8b2a6", "sand": 0.3, "wet": 0.1},
+        "air": {"hour": 16.6, "lat": 25.08, "sun": 11.2, "haze": 4.2, "tall": 0.6, "hue": "#f0eae0", "mist": 0.9, "cloud": 0.14},
+        "film": {"warm": 5950, "sat": 1.02, "contrast": 1.02},
+        "night": {"led": 0.9, "glow": 1.2, "lit": 0.5},
+        "horizon": {"far": "dubai", "sprawl": 0.7, "low": True, "colours": ["#e6e1d6", "#d6cfc0", "#cfd5d8", "#dccfb8"]},
+    },
+    # Doha's West Bay: glass towers behind the corniche.
+    "doha_westbay": {
+        "modern": True, "towers": 40.0, "dust": "#c2ad88", "paint": [(40, "#efece4"), (30, "#ddd2bf"), (30, "#e6dfd0")],
+        "ground": {"lane": "slabs", "side": "slabs", "earth": "#b99d74", "stone": "#b8b2a6", "sand": 0.3, "wet": 0.1},
+        "air": {"hour": 9.4, "lat": 25.32, "sun": 11.2, "haze": 4.2, "tall": 0.6, "hue": "#f0eae0", "mist": 0.9, "cloud": 0.14},
+        "film": {"warm": 5950, "sat": 1.02, "contrast": 1.02},
+        "night": {"led": 0.9, "glow": 1.2, "lit": 0.5},
+        "horizon": {"far": "doha", "sprawl": 0.7, "low": True, "colours": ["#e6e1d6", "#d6cfc0", "#cfd5d8", "#dccfb8"]},
+    },
+    # Riyadh's King Abdullah Financial District: cut-glass towers on pale stone, dry clear air.
+    "riyadh_kafd": {
+        "modern": True, "towers": 40.0, "dust": "#c0a07a", "paint": [(40, "#e6dccb"), (30, "#d8c8ae"), (30, "#ece6da")],
+        "ground": {"lane": "slabs", "side": "slabs", "earth": "#b8946a", "stone": "#bcb2a2", "sand": 0.35, "wet": 0.05},
+        "air": {"hour": 16.3, "lat": 24.76, "sun": 11.4, "haze": 4.6, "tall": 0.6, "hue": "#f1e7d8", "mist": 0.8, "cloud": 0.10},
+        "film": {"warm": 5850, "sat": 1.01, "contrast": 1.02},
+        "night": {"led": 0.9, "glow": 1.2, "lit": 0.55},
+        "horizon": {"far": "riyadh", "sprawl": 0.8, "low": True, "colours": ["#dccbb0", "#d2bd9c", "#e2d6c2", "#c9b697"]},
+    },
+    # Egypt's New Capital: the business district round the Iconic Tower, in the open desert.
+    "capital_cbd": {
+        "modern": True, "towers": 40.0, "dust": "#c0a67e", "paint": [(40, "#e9e2d4"), (30, "#dccfb8"), (30, "#efe9de")],
+        "ground": {"lane": "slabs", "side": "slabs", "earth": "#b79c72", "stone": "#bbb3a4", "sand": 0.35, "wet": 0.05},
+        "air": {"hour": 9.8, "lat": 30.01, "sun": 11.0, "haze": 4.4, "tall": 0.6, "hue": "#efe9dc", "mist": 0.9, "cloud": 0.16},
+        "film": {"warm": 5950, "sat": 1.01, "contrast": 1.02},
+        "night": {"led": 0.9, "glow": 1.2, "lit": 0.5},
+        "horizon": {"far": "cairo", "sprawl": 0.3, "low": True, "colours": ["#ddd0b8", "#d3c3a4", "#e4dac8", "#cdbb9c"]},
+    },
     "deira": {
         "towers": 26.0,
         "up": {"white": 0.5, "blue": 0.05, "cement": 0.12, "dish": 0.5, "dish_small": 0.5, "washing": 0.2, "washing2": 0.25, "cooler": 0.9, "sheet": 0.10, "junk": 0.25, "vent": 0.35, "mast": 0.12}, "stairs": 0.7,

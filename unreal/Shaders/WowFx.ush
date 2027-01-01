@@ -154,7 +154,7 @@ float3 FxBlood(Texture2D Sheet, float2 Uv, float4 Mark, float Life, float Cloth,
 	float Cover = smoothstep(0.0, Soft, Over) * step(0.004, T);
 	float Deep = saturate(Over * lerp(2.6, 1.3, Cloth) + 0.12);
 	// Thin blood lets the ground through and is redder; deep blood is near black; dry, it browns.
-	float3 Wet = lerp(float3(0.19, 0.0045, 0.0035), float3(0.050, 0.0009, 0.0008), Deep);
+	float3 Wet = lerp(lerp(float3(0.120, 0.0030, 0.0024), float3(0.062, 0.0026, 0.0021), Cloth), float3(0.036, 0.0008, 0.0007), Deep);
 	float3 Old = lerp(float3(0.085, 0.022, 0.014), float3(0.022, 0.0052, 0.0038), Deep);
 	float3 Colour = lerp(Wet, Old, Dry);
 	// Its edge stands up a little, and the skin of a pool is flat: seen in what it mirrors.
@@ -163,7 +163,7 @@ float3 FxBlood(Texture2D Sheet, float2 Uv, float4 Mark, float Life, float Cloth,
 	float Edge = saturate(1.0 - Over * 7.0);
 	Normal = normalize(float3(-Slope * 9.0 * Edge * (1.0 - 0.75 * Dry) * (1.0 - Cloth), 1.0));
 	Rough = lerp(lerp(0.20, 0.62, Dry), lerp(0.55, 0.88, Dry), Cloth);
-	Alpha = Cover * lerp(0.86 + 0.14 * Deep, 0.55 + 0.4 * Deep, Cloth) * Mark.w * Life;
+	Alpha = Cover * lerp(0.86 + 0.14 * Deep, 0.74 + 0.24 * Deep, Cloth) * Mark.w * Life;
 	return Colour;
 }
 

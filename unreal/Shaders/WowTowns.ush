@@ -157,7 +157,8 @@ FWowWater WowWaterAt(float3 Pu, float3 Dxu, float3 Dyu, float3 Eye, float T, Tex
 	float Line = frac(D * 0.16 + T * 0.075 + 0.35 * (N3.x - 0.5) + 0.3 * Ripples.SampleLevel(WOW_WRAP, P / 37.0, 0).x);
 	float Breaks = smoothstep(0.80, 0.93, Line) * (1.0 - smoothstep(0.96, 1.0, Line)) * (1.0 - smoothstep(4.0, 9.5, D)) * smoothstep(0.5, 1.6, D) * step(12.0, Reach);
 	W.Foam = max(W.Foam, Breaks * smoothstep(0.38, 0.62, N1.y * 0.5 + N2.x * 0.5) * 0.7);
-	W.Foam = max(W.Foam, Open * Gust * smoothstep(0.71, 0.80, N1.x * 0.55 + N3.y * 0.45) * 0.45 * (1.0 - smoothstep(0.2, 1.6, Foot)));
+	// (None in a basin the wind does not reach: its ripples are told low.)
+	W.Foam = max(W.Foam, smoothstep(0.26, 0.30, Strength) * Open * Gust * smoothstep(0.71, 0.80, N1.x * 0.55 + N3.y * 0.45) * 0.45 * (1.0 - smoothstep(0.2, 1.6, Foot)));
 	return W;
 }
 

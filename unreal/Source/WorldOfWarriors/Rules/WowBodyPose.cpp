@@ -318,6 +318,17 @@ Shape Mover::Lie(const Rig& G) const
 		F.Knee[S] = Vec3{0.75 * Out, -0.55, -0.15}.Normalized();
 		F.Toe[S] = G.ToeRest[S];
 	}
+	if (Hurts > 0.0)
+	{
+		// Sunk down on his left side off the wound, breathing hard, a knee drawn up.
+		const double H = Smooth(Hurts), Pant = std::sin(Clock * 2.7);
+		Shape P = F;
+		P.Hip = {Yawed(-9 * Deg) * Rolled(-20 * Deg) * Pitched(-87 * Deg), {-0.05, 0.135 + 0.004 * Pant, 0.06}};
+		P.Chest = Yawed(-6 * Deg) * Rolled(-17 * Deg) * Pitched((-79.0 + 1.1 * Pant) * Deg);
+		P.Foot[R] = {Quat::Look({0.75, -0.15, 0.65}, {0.30, 0.0, -1.0}), {0.30, 0.095, 0.60}};
+		P.Knee[R] = Vec3{0.95, -0.25, -0.35}.Normalized();
+		F = F.Toward(P, H);
+	}
 	return F;
 }
 
@@ -352,6 +363,17 @@ Shape Mover::Crawl(const Rig& G) const
 		C.Foot[S] = {Quat::Look({0.55 * Out, -0.25, 0.80}, {0.35 * Out, -0.35, -0.85}), {(0.20 + 0.10 * Drawn) * Out, 0.085 + Lift, 0.665 + Z}};
 		C.Knee[S] = Vec3{(0.7 + 0.5 * Drawn) * Out, -0.50 + 0.1 * Drawn, -0.3}.Normalized();
 		C.Toe[S] = G.ToeRest[S] * Quat::About(ToRight, -14 * Deg);
+	}
+	if (Hurts > 0.0)
+	{
+		// One leg pushes and the other trails; he goes on his left side.
+		const double H = Smooth(Hurts);
+		const Shape Resting = Lie(G);
+		C.Hip.Q = Rolled(-15 * Deg * H) * C.Hip.Q;
+		C.Chest = Rolled(-13 * Deg * H) * C.Chest;
+		C.Foot[R] = C.Foot[R].Toward({Quat::Look({0.80, -0.10, 0.60}, {0.15, 0.10, -1.0}), {0.20, 0.080, 0.80 + 0.02 * std::sin(A)}}, H);
+		C.Knee[R] = C.Knee[R].Lerp(Vec3{0.75, -0.55, -0.15}, H).Normalized();
+		C.Toe[R] = Resting.Toe[R];
 	}
 	return C;
 }
@@ -660,6 +682,14 @@ void Mover::Solve(const Rig& G, std::vector<Place>& Pose)
 		Now_.Hip.P.Z -= 0.06 * std::fabs(Goes) * Stood;
 	}
 	Now_.Chest = Pitched(-9 * Deg * Smooth(Treats) * Stood) * Now_.Chest;
+	if (Bends > 0.0)
+	{
+		// From the hips as much as from the back, a little to and fro with the work.
+		const double Over = Smooth(Bends) * Stood * (1.0 + 0.05 * std::sin(Clock * 3.1));
+		Now_.Hip.Q = Pitched(-16 * Deg * Over) * Now_.Hip.Q;
+		Now_.Hip.P += Vec3{0.0, -0.03, -0.07} * Over;
+		Now_.Chest = Pitched(-46 * Deg * Over) * Now_.Chest;
+	}
 	const double Breath = std::sin(Clock * 1.55);
 	Now_.Chest = Pitched(0.007 * Breath * (1.0 - Go * 0.5)) * Now_.Chest;
 	Now_.Chest = Vector(Jolt.At) * Now_.Chest;
@@ -752,7 +782,8 @@ void Mover::Arms(Work& W, double HandDown)
 	const double Glance = std::sin(Clock * 0.43) * std::sin(Clock * 0.29 + 1.0);
 	const double Easy = (1.0 - Up) * Stood * (1.0 - Go);
 	const double Loaded = Smooth(Loads);
-	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Pitched(-0.03 - 0.20 * Loaded - 0.52 * Smooth(Treats)), 1.0);
+	const double Ache = Smooth(Hurts) * Smooth(Flat);   // (his head hangs)
+	HeadTo(Vector(JoltHead.At) * Yawed(Glance * 0.38 * Easy) * Look * Rolled(-0.16 * Ache) * Pitched(-0.03 - 0.20 * Loaded - 0.52 * Smooth(Treats) - Ache * (0.40 - 0.18 * Go + 0.05 * std::sin(Clock * 2.7))), 1.0);
 	if (bBare)
 	{
 		const double Down = std::max(Lying, HandDown);
@@ -800,12 +831,27 @@ void Mover::Arms(Work& W, double HandDown)
 				const double A = std::sin(Strides * 2.0 * Pi) * Out;
 				const Vec3 X = Vec3{0.0, -1.0, 0.0} * G.HandAcross[S].X;
 				const Vec3 Y = Vec3{-0.35 * Out, 0.0, -1.0}.Normalized();
-				const Place Ground{Quat::Of(X, Y, Quat::Cross(X, Y)), {Shoulders.X + (0.15 + 0.03 * A) * Out, 0.05 + 0.05 * Go * Smooth(-A), Shoulders.Z - 0.26 - 0.13 * A * Go}};
+				// (Dragging himself on one arm, that one reaches farther.)
+				const double Far = Math::Lerp(0.13, 0.19, S == L ? Smooth(Hurts) : 0.0);
+				const Place Ground{Quat::Of(X, Y, Quat::Cross(X, Y)), {Shoulders.X + (0.15 + 0.03 * A) * Out, 0.05 + 0.05 * Go * Smooth(-A), Shoulders.Z - 0.26 - Far * A * Go}};
 				W.ReachArm(S, W.In[I(G.Hand[S])].Toward(Ground, Down), Vec3{0.75 * Out, -0.45, 0.45});
 				for (int F = 1; F < 5; ++F)
 				{
 					W.Curl(S, F, 10 * Deg, 14 * Deg, 10 * Deg);
 				}
+			}
+		}
+		if (const double Presses = Smooth(Hurts) * (1.0 - Smooth(Swims)) * Lying; Presses > 0.0)
+		{
+			// The right hand pressed on the wound in his side.
+			const Vec3 X = Chest.Turn({0.45, 0.10, 1.0}).Normalized() * G.HandAcross[R].X;
+			const Vec3 Y = Square(Chest.Turn({-0.9, -0.55, 0.25}), X, Ahead);
+			Vec3 P = OnChest({0.145, -0.315 + 0.006 * std::sin(Clock * 2.7), -0.150});
+			P.Y = std::max(P.Y, 0.045);
+			W.ReachArm(R, W.In[I(G.Hand[R])].Toward({Quat::Of(X, Y, Quat::Cross(X, Y)), P}, Presses), Vec3{0.95, 0.15, 0.35});
+			for (int F = 1; F < 5; ++F)
+			{
+				W.Curl(R, F, 24 * Deg, 30 * Deg, 18 * Deg);
 			}
 		}
 		for (int S = 0; S < 2; ++S)

@@ -235,10 +235,25 @@ int SeatNear(const Vec3& At)
 
 Vec3 Queue(int I)
 {
-	// Two files behind the ramp's foot, a step apart, not quite in line.
-	const double Side = I % 2 == 0 ? -1.0 : 1.0;
-	const double Row = static_cast<double>(I / 2);
-	return {Side * (0.75 + 0.12 * std::fmod(Row * 1.7, 1.0)), -Sill, Hinge + RampLong + 4.4 + Row * 1.35 + (Side > 0.0 ? 0.45 : 0.0)};
+	// Four abreast behind the door, the middle ones first, not quite in line.
+	constexpr double Abreast[4] = {-0.7, 0.7, -2.1, 2.1};
+	const int Row = I / 4;
+	return {Abreast[I % 4] + 0.10 * std::sin(I * 2.4), HallFloor - Sill, std::min(HallFront + 2.0 + 1.1 * Row + 0.12 * std::sin(I * 1.7), HallBack - 0.6)};
+}
+
+Vec3 Chief()
+{
+	return {0.0, -Sill, 17.0};
+}
+
+Vec3 Muster(int I)
+{
+	// Rows of six in a shallow bow, so that each sees him; the later ones stand further out, a way between
+	// them down the middle, where the view of whoever is in front comes from.
+	constexpr double Abreast[2][6] = {{-0.55, 0.55, -1.65, 1.65, -2.75, 2.75}, {-1.45, 1.45, -2.5, 2.5, -3.5, 3.5}};
+	const int Row = I / 6;
+	const double X = Abreast[Row > 0 ? 1 : 0][I % 6];
+	return {X, -Sill, Chief().Z + 3.1 + 1.1 * Row - 0.10 * X * X};
 }
 
 double Floor(double X, double Z, const State& S)
@@ -254,7 +269,12 @@ double Floor(double X, double Z, const State& S)
 	{
 		return std::max(std::tan(S.Ramp) * Along, S.bApron ? -Sill : -1e9);
 	}
-	return S.bApron ? -Sill : 0.0;
+	if (!S.bApron)
+	{
+		return 0.0;
+	}
+	// (Up onto the slab before the hall's door in a short slope, not a step.)
+	return -Sill + HallFloor * Math::Clamp((Z - (HallFront - 2.2)) / 0.5, 0.0, 1.0);
 }
 
 Walked Step(const Vec3& At, const Vec3& Velocity, const Vec3& WishIn, bool bHurry, bool bRun, const State& S, double Dt)
@@ -283,9 +303,27 @@ Walked Step(const Vec3& At, const Vec3& Velocity, const Vec3& WishIn, bool bHurr
 	}
 	if (bOutside)
 	{
-		// The ground behind: free to walk, not under the tail's sides, nor away over the desert.
-		To.X = Math::Clamp(To.X, -ApronHalf, ApronHalf);
-		To.Z = std::min(To.Z, End + ApronLong);
+		// The ground behind and the hall beyond it: free to walk, not under the tail's sides, nor away
+		// over the desert; through the hall's front only by its door.
+		constexpr double Out_ = HallFront - 0.3, In_ = HallFront + 0.35, Gate = DoorHalf - 0.3;
+		if (At.Z > Out_ && At.Z < In_)
+		{
+			To.X = Math::Clamp(To.X, -Gate, Gate);
+		}
+		else if (std::fabs(To.X) > Gate)
+		{
+			To.Z = At.Z >= In_ ? std::max(To.Z, In_) : std::min(To.Z, Out_);
+		}
+		const double Wide = To.Z >= In_ ? HallHalf - BenchDeep : ApronHalf;
+		To.X = Math::Clamp(To.X, -Wide, Wide);
+		To.Z = std::min(To.Z, HallBack - 0.4);
+		const Vec3 Him = Chief();
+		const double Dx = To.X - Him.X, Dz = To.Z - Him.Z, Off = std::hypot(Dx, Dz);
+		if (Off < ChiefRound)
+		{
+			To.X = Off > 1e-6 ? Him.X + Dx / Off * ChiefRound : Him.X + ChiefRound;
+			To.Z = Off > 1e-6 ? Him.Z + Dz / Off * ChiefRound : Him.Z;
+		}
 		// (Onto the ramp only between its sides.)
 		if (At.Z <= End && std::fabs(To.X) > Half - 0.25)
 		{
@@ -297,6 +335,7 @@ Walked Step(const Vec3& At, const Vec3& Velocity, const Vec3& WishIn, bool bHurr
 		if (S.bApron && At.Z > End && std::fabs(To.X) > Half - 0.2)
 		{
 			To.Z = End + 0.001;
+			To.X = Math::Clamp(To.X, -ApronHalf, ApronHalf);
 		}
 		else
 		{
@@ -319,5 +358,49 @@ Walked Step(const Vec3& At, const Vec3& Velocity, const Vec3& WishIn, bool bHurr
 }
 
 }  // namespace Hold
+
+namespace Talk
+{
+
+double Takes(Line Of)
+{
+	// (As long as each takes to read, and to say.)
+	constexpr double Long[] = {2.6, 3.6, 5.4, 6.0, 5.8, 2.6};
+	return Of < Gather || Of > Go ? 0.0 : Long[Of];
+}
+
+double GoAfter()
+{
+	double T = Start;
+	for (int I = Gather; I < Go; ++I)
+	{
+		T += Takes(static_cast<Line>(I));
+	}
+	return T;
+}
+
+Line LineAt(double T, double GoAt, double& Into)
+{
+	Into = 0.0;
+	if (T >= GoAt)
+	{
+		Into = T - GoAt;
+		return Into < Takes(Go) ? Go : Nothing;
+	}
+	double From = Start;
+	for (int I = Gather; I < Go; ++I)
+	{
+		const double Long = Takes(static_cast<Line>(I));
+		if (T >= From && T < From + Long)
+		{
+			Into = T - From;
+			return static_cast<Line>(I);
+		}
+		From += Long;
+	}
+	return Nothing;
+}
+
+}  // namespace Talk
 
 }  // namespace Wow::Drop

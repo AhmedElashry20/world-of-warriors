@@ -9,6 +9,7 @@
 import json
 import math
 import os
+import random
 import sys
 
 import unreal
@@ -717,6 +718,30 @@ def seats_of_kit():
     return out
 
 
+def seats_of_today():
+    """The same of what a district of today is furnished with (Tools/modern/things.py), by the prop's name."""
+    rand, tables = random.Random("cafe_set"), []
+    for k in range(3):
+        a = k * 2.094 + rand.uniform(-0.3, 0.3)     # (as its chairs were set round it)
+        tables.append(("seat", math.sin(a) * 0.85, 0.48, math.cos(a) * 0.85, -math.sin(a), -math.cos(a)))
+    return {
+        "Prop_cafe_set": tables,
+        "Prop_bench": [("bench", -0.55, 0.445, 0.02, 0.12, 1), ("bench", 0.5, 0.445, 0.02, -0.15, 1)],
+        "Prop_bench_stone": [("seat", -0.5, 0.46, 0.12, 0.1, 1), ("seat", 0.3, 0.46, 0.12, -0.2, 1)],
+        "Prop_shelter": [("seat", 0.1, 0.48, -0.60, 0, 1), ("seat", 1.1, 0.48, -0.60, 0.1, 1), ("keeper", -1.6, 0, 0.35, 0, 1)],
+        "Prop_pergola": [("bench", -1.1, 0.46, -1.02, 0.1, 1), ("bench", 0.4, 0.46, -1.02, -0.2, 1)],
+        "Prop_sofa": [("seat", -0.47, 0.45, 0.10, 0.1, 1), ("seat", 0.48, 0.45, 0.10, -0.2, 1)],
+        "Prop_counter": [("seller", 0.7, 0, -0.80, 0, 1), ("buyer", -0.6, 0, 1.0, 0, -1)],
+        "Prop_reception": [("seller", -1.2, 0, -0.85, 0, 1), ("buyer", 0.3, 0, 1.05, 0, -1)],
+        "Prop_kiosk": [("seller", 0.6, 0.12, 0.42, 0, 1), ("buyer", 0.5, 0, 1.85, 0, -1), ("buyer", -0.7, 0, 1.95, 0.2, -1)],
+        "Prop_table_goods": [("buyer", 0.35, 0, 0.98, 0, -1), ("buyer", -0.4, 0, -0.98, 0, 1)],
+        "Prop_rack": [("buyer", 0.2, 0, 0.72, 0, -1)],
+        "Prop_gondola": [("buyer", 0.7, 0, 0.98, 0, -1), ("buyer", -0.8, 0, -0.98, 0, 1)],
+        # Beside a way in: who keeps the shop, and who looks at what is in its window.
+        "Prop_doorway": [("keeper", 1.05, 0, 0.60, 0, 1), ("buyer", 2.7, 0, 1.15, 0, -1), ("buyer", -2.9, 0, 1.25, 0, -1)],
+    }
+
+
 def fronts(city, name, mark, reach):
     """The shop fronts of a district near `mark` (x, z): (x, z, out x, out z, wide, foot, head), the rules' metres. A front
     is a pane as high as a door, down to the street (openings.gdshader's glass)."""
@@ -844,9 +869,11 @@ def level_people(name):
         q = ground.floor(p + unreal.Vector(0, 0, 40))
         return q if q and ground.room(q, 22.0) else None
 
-    kit = seats_of_kit()
+    modern = bool(city.get("modern"))
+    kit = seats_of_today() if modern else seats_of_kit()
+    home = "/Game/Cities/%s/Meshes/" % key if modern else KIT
     for shape, spots in sorted(kit.items()):
-        mesh = unreal.load_asset(KIT + shape) if EAL.does_asset_exist(KIT + shape) else None
+        mesh = unreal.load_asset(home + shape) if EAL.does_asset_exist(home + shape) else None
         for t in (unreal.WowCityLibrary.instances_of(mesh, False) if mesh else []):
             if flat(t.translation, mark) > WHOLE:
                 continue
@@ -870,7 +897,7 @@ def level_people(name):
                 groups.append([(p, turn, CHAT if what == "bench" else PLAY if board else TEA if k % 2 == 0 else CHAT, ELDER if what == "bench" else SITTER) for k, (p, turn, what) in enumerate(sat[:3])])
 
     # A chair left before a door is somebody's.
-    chairs = [m["name"] for m in city["meshes"] if m["name"].startswith("Prop") and any("plastic_monobloc" in (v or "") for s in m["sections"] for v in city["materials"][s["material"]]["textures"].values())]
+    chairs = [m["name"] for m in city["meshes"] if m["name"].startswith("Prop") and any("plastic_monobloc" in (v or "") for s in m["sections"] for v in city["materials"][s["material"]].get("textures", {}).values())]
     for prop in chairs:
         path = "/Game/Cities/%s/Meshes/%s" % (key, prop)
         for t in (unreal.WowCityLibrary.instances_of(unreal.load_asset(path), False) if EAL.does_asset_exist(path) else []):
@@ -963,6 +990,7 @@ def level_people(name):
         doors.set_folder_path("People")
         doors.set_editor_property("fronts", sheets[:400])
     say("%s: %d flocks of pigeons, %d shutters" % (key, len(flocks), len(sheets)))
+    say("%s: places of their own at %s" % (key, "; ".join("%.0f, %.0f" % (p.y / 100.0, -p.x / 100.0) for p, *_ in posts[:12])))
     levels.save_current_level()
     say("%s: %d people round %.0f m; %d places to walk to, %d with a place of their own (%s), %d fronts and stalls to look at, %d houses to run into" % (
         key, min(PEOPLE, 80), heart, len(walks), len(posts), ", ".join("%d %s" % (n, ("passing", "sellers", "waiters", "at tea", "elders", "sweepers", "bakers")[k]) for k, n in sorted(kinds.items())), len(stalls), len(rooms)))

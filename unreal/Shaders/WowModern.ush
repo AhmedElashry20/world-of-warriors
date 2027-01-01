@@ -1,0 +1,821 @@
+// (Every number here ends in f: a choice between two bare ones makes a 64-bit number, which Metal does not have.)
+// The modern districts' surfaces (Tools/modern, Tools/modern_materials.py): towers of glass, plaster and stone, what
+// stands in their streets, and the ground between them. Frame and units: WowCity.ush (metres; x east, y up, z south).
+#pragma once
+
+#include "/Project/WowCity.ush"
+#include "/Project/WowSigns.ush"
+
+// A line round every whole number of X: `Half` its half width, `Foot` a pixel's width, both in X's own unit.
+float WowRule(float X, float Half, float Foot)
+{
+	float D = abs(frac(X + 0.5f) - 0.5f);
+	return saturate((Half - D) / max(Foot, 1e-4) + 0.5f) * saturate(Half * 2.0f / max(Foot, 1e-4) + 0.15f);
+}
+
+// Inside [Lo, Hi], softened by a pixel.
+float WowSpan(float X, float Lo, float Hi, float Foot)
+{
+	return saturate((X - Lo) / max(Foot, 1e-4) + 0.5f) * saturate((Hi - X) / max(Foot, 1e-4) + 0.5f);
+}
+
+// A room behind a pane. `At` where the eye's line enters (from the room's left foot), `In` its way (x right, y up, z in),
+// `Room` its width, height and depth, `Id` which one, `Trade` 0 an office, 1 a home, 2 a shop. Out: what lies there,
+// as bright as its own lamps would make it, and how much of it is a lamp.
+float3 WowModernRoom(float2 At, float3 In, float3 Room, float2 Id, float Trade, out float Lamp)
+{
+	float A = WowHash(Id + 5.3f), B = WowHash(Id + 19.1f), D = WowHash(Id + 41.7f);
+	In.x = abs(In.x) < 1e-4f ? 1e-4f : In.x;
+	In.y = abs(In.y) < 1e-4f ? 1e-4f : In.y;
+	In.z = max(In.z, 1e-3);
+	float3 To = float3(((In.x > 0.0f ? Room.x : 0.0f) - At.x) / In.x, ((In.y > 0.0f ? Room.y : 0.0f) - At.y) / In.y, Room.z / In.z);
+	float Reach = min(To.x, min(To.y, To.z));
+	float3 Hit = float3(At, 0.0f) + In * Reach;
+	float3 Seen;
+	Lamp = 0.0f;
+	float3 Paint = Trade < 0.5f ? lerp(float3(0.52f, 0.53f, 0.53f), float3(0.40f, 0.44f, 0.48f), A) : Trade < 1.5f ? lerp(float3(0.62f, 0.55f, 0.45f), float3(0.52f, 0.50f, 0.46f), A) : lerp(float3(0.36f, 0.32f, 0.26f), float3(0.10f, 0.105f, 0.115f), step(0.45f, A));
+	if (Reach == To.y && In.y > 0.0f)
+	{
+		// The ceiling: rows of panels in an office, a cove or a few spots at home, tracks in a shop.
+		float2 G = abs(frac(Hit.xz / (Trade < 0.5f ? float2(1.8f, 1.5f) : Trade < 1.5f ? float2(1.7f, 1.9f) : float2(1.1f, 0.8f))) - 0.5f);
+		Lamp = Trade < 0.5f ? step(G.x, 0.33f) * step(G.y, 0.07f) : Trade < 1.5f ? step(length(G), 0.05f) : step(G.y, 0.06f);
+		Seen = Paint * 1.05f;
+	}
+	else if (Reach == To.y)
+	{
+		Seen = Trade < 0.5f ? lerp(float3(0.13f, 0.14f, 0.16f), float3(0.20f, 0.17f, 0.14f), A) : Trade < 1.5f ? lerp(float3(0.30f, 0.20f, 0.12f), float3(0.46f, 0.41f, 0.34f), B) : float3(0.42f, 0.40f, 0.37f);
+		// Rugs, desks, chairs, seen from above.
+		float2 G = floor(Hit.xz / float2(1.6f, 1.4f));
+		float Thing = step(0.45f, WowHash(G + Id * 3.1f)) * step(max(abs(frac(Hit.x / 1.6f) - 0.5f), abs(frac(Hit.z / 1.4f) - 0.5f)), 0.34f);
+		Seen = lerp(Seen, lerp(float3(0.45f, 0.40f, 0.33f), float3(0.08f, 0.08f, 0.09f), WowHash(G + 7.7f)), Thing);
+	}
+	else
+	{
+		bool bBack = Reach == To.z;
+		float Side = bBack ? Hit.x : Hit.z;
+		Seen = Paint * (bBack ? 1.0f : 0.86f) * (0.70f + 0.30f * Hit.y / Room.y);
+		if (Trade > 1.5f)
+		{
+			// Lit shelves to the ceiling, full of colour.
+			float2 G = float2(Side / 0.95f, Hit.y / 0.46f), In2 = frac(G);
+			float Shelf = step(0.06f, In2.x) * step(In2.x, 0.94f) * step(0.10f, In2.y);
+			float2 Item = float2(floor(Side / 0.13f), floor(G.y));
+			float High = 0.35f + 0.5f * WowHash(floor(Item / float2(3.0f, 1.0f)) + Id * 1.7f);
+			float3 Hue = float3(WowHash(floor(Item / float2(3.0f, 1.0f)) + 1.1f), WowHash(floor(Item / float2(3.0f, 1.0f)) + 2.3f), WowHash(floor(Item / float2(3.0f, 1.0f)) + 3.7f));
+			// (Each shop keeps to a few colours of its own; every third thing is white or black.)
+			float3 House = 0.5f + 0.5f * cos(6.283f * (B + float3(0.0f, 0.33f, 0.67f)));
+			float3 Tone = lerp(lerp(House, Hue, 0.35f) * (0.14f + 0.40f * Hue.x), Hue.y > 0.5f ? 0.62f : 0.04f, step(0.62f, Hue.z));
+			float On = Shelf * step(Hit.y, 2.5f);
+			Seen = lerp(Seen, lerp(Paint * 1.15f, Tone, step(In2.y, High) * step(0.14f, frac(Side / 0.13f))), On);
+			Lamp = 0.5f * On * step(0.90f, In2.y) * step(0.3f, A);
+			if (B < 0.45f)
+			{
+				// A dearer shop: a dark wall with a few lit niches, one thing in each.
+				float2 N = float2(Side / 1.5f, Hit.y);
+				float2 M = float2(frac(N.x) - 0.5f, N.y - 1.35f);
+				float Niche = step(abs(M.x), 0.30f) * step(abs(M.y), 0.55f), Pick = WowHash(float2(floor(N.x), 3.0f) + Id);
+				float Thing = step(length(float2(M.x * 1.5f / (0.16f + 0.10f * Pick), (M.y + 0.22f) / (0.20f + 0.16f * Pick))), 1.0f);
+				Seen = lerp(float3(0.055f, 0.047f, 0.040f) * (1.0f + 0.5f * step(0.5f, frac(Side / 0.6f))), lerp(float3(0.62f, 0.52f, 0.40f) * (0.55f + 0.45f * saturate(M.y + 0.5f)), Hue * 0.35f + 0.03f, Thing), Niche);
+				Lamp = 0.9f * step(abs(M.x), 0.30f) * step(abs(M.y - 0.53f), 0.018f);
+			}
+		}
+		else if (bBack)
+		{
+			// Cupboards and screens in an office, pictures, a sofa and a lamp at home.
+			float K = floor(Hit.x * (Trade < 0.5f ? 0.9f : 0.7f));
+			float Low = 0.55f + 0.75f * step(0.55f, WowHash(float2(K, 3.0f) + Id));
+			Seen *= lerp(1.0f, Trade < 0.5f ? 0.40f : 0.55f, step(Hit.y, Low));
+			float2 G = float2(frac(Hit.x * (Trade < 0.5f ? 0.9f : 0.7f)), Hit.y);
+			float Frame = step(abs(G.x - 0.5f), 0.27f) * step(abs(G.y - 1.75f), 0.34f) * step(0.5f, WowHash(float2(K, 9.0f) + Id));
+			Seen = lerp(Seen, float3(WowHash(float2(K, 11.0f) + Id), WowHash(float2(K, 12.0f) + Id), WowHash(float2(K, 13.0f) + Id)) * 0.55f, Frame);
+			Lamp = Trade > 0.5f ? step(length(float2((G.x - 0.85f) * 1.4f, (G.y - 1.35f) * 1.0f)), 0.13f) * step(0.4f, B) : 0.0f;
+		}
+	}
+	return Seen * exp(-Hit.z * 0.11f);
+}
+
+// Somebody standing (a mannequin in the window, a customer further in), seen flat: `M` metres from between the feet.
+// Out: how much of them is here, and their colours.
+float WowFigure(float2 M, float Pick, float3 Hue, out float3 Tone)
+{
+	float bLong = step(0.62f, Pick), Y = M.y;
+	float W = Y < 0.90f ? lerp(lerp(0.135f, 0.29f, bLong), 0.17f, Y / 0.90f) : Y < 1.12f ? lerp(0.17f, 0.125f, (Y - 0.90f) / 0.22f) : Y < 1.42f ? lerp(0.125f, 0.205f, (Y - 1.12f) / 0.30f) : Y < 1.52f ? lerp(0.205f, 0.050f, (Y - 1.42f) / 0.10f) : 0.048f;
+	float Arm = step(abs(abs(M.x) - 0.225f + 0.05f * saturate(Y - 0.8f)), 0.036f) * step(0.78f, Y) * step(Y, 1.42f);
+	float Legs = lerp(step(0.022f, abs(M.x)), 1.0f, max(bLong, step(0.80f, Y)));
+	float Body = max(step(abs(M.x), W) * Legs, Arm) * step(0.05f, Y) * step(Y, 1.57f), Head = step(length((M - float2(0.0f, 1.665f)) * float2(1.25f, 1.0f)), 0.112f);
+	float3 Top = lerp(Hue * 0.5f + 0.03f, lerp(float3(0.60f, 0.57f, 0.52f), float3(0.035f, 0.036f, 0.042f), step(0.5f, frac(Pick * 7.0f))), step(0.45f, frac(Pick * 13.0f)));
+	float3 Below = lerp(float3(0.045f, 0.055f, 0.085f), float3(0.34f, 0.29f, 0.22f), step(0.6f, frac(Pick * 5.0f)));
+	Tone = lerp(lerp(Below, Top, max(bLong, step(0.93f, Y))), float3(0.50f, 0.37f, 0.28f), max(Head, step(1.47f, Y)));
+	Tone *= 0.55f + 0.45f * sqrt(saturate(1.0f - M.x * M.x / (W * W + 0.002f)));
+	return saturate(Body + Head);
+}
+
+// A shop behind its glass, lit from its own ceiling: clothes, a dear one with one thing to a niche, a café, telephones, a
+// grocer, or perfumes. What stands in the window and further in is drawn on two planes before the walls.
+float3 WowShopRoom(float2 At, float3 In, float3 Room, float2 Id, out float Lamp)
+{
+	float A = WowHash(Id + 5.3f), B = WowHash(Id + 19.1f), D = WowHash(Id + 41.7f);
+	// (Its board is chosen by the same count: Tools/modern/towers.py, `name_for`.)
+	int Sort = int(fmod(Id.x + Id.y + 0.5f, 6.0f));
+	In.x = abs(In.x) < 1e-4f ? 1e-4f : In.x;
+	In.y = abs(In.y) < 1e-4f ? 1e-4f : In.y;
+	In.z = max(In.z, 1e-3f);
+	float3 To = float3(((In.x > 0.0f ? Room.x : 0.0f) - At.x) / In.x, ((In.y > 0.0f ? Room.y : 0.0f) - At.y) / In.y, Room.z / In.z);
+	float Reach = min(To.x, min(To.y, To.z));
+	float3 Hit = float3(At, 0.0f) + In * Reach, Seen;
+	Lamp = 0.0f;
+	// (Each house has one colour of its own besides white, black and wood.)
+	float3 House = lerp(float3(0.42f, 0.10f, 0.08f), float3(0.07f, 0.17f, 0.33f), step(0.25f, D));
+	House = lerp(House, float3(0.10f, 0.24f, 0.17f), step(0.5f, D));
+	House = lerp(House, float3(0.46f, 0.27f, 0.09f), step(0.75f, D));
+	float3 Wood = float3(0.29f, 0.175f, 0.095f), White = float3(0.60f, 0.585f, 0.555f), Black = float3(0.040f, 0.039f, 0.040f);
+	float3 Paint = Sort == 0 ? lerp(White, float3(0.42f, 0.38f, 0.33f), A) : Sort == 1 ? lerp(Black, float3(0.15f, 0.12f, 0.09f), A) : Sort == 2 ? lerp(Wood * 0.8f, float3(0.44f, 0.38f, 0.31f), step(0.6f, A)) : Sort == 3 ? White * 0.70f : Sort == 4 ? White * 0.80f : lerp(float3(0.10f, 0.055f, 0.06f), float3(0.34f, 0.29f, 0.24f), step(0.5f, A));
+	if (Reach == To.y && In.y > 0.0f)
+	{
+		float2 G = abs(frac(Hit.xz / (Sort == 2 ? float2(1.3f, 1.3f) : Sort == 4 ? float2(3.0f, 1.3f) : float2(1.5f, 1.6f))) - 0.5f);
+		Lamp = Sort == 4 ? step(G.x, 0.44f) * step(G.y, 0.05f) : Sort == 3 ? step(max(G.x, G.y), 0.30f) * 0.6f : step(length(G), 0.055f);
+		Seen = Sort == 2 || Sort == 1 ? Black * 1.6f : White * 0.9f;
+	}
+	else if (Reach == To.y)
+	{
+		float Board = WowHash(floor(float2(Hit.x / 0.19f, Hit.z / 1.6f + 0.37f * floor(Hit.x / 0.19f))));
+		float Tile = max(step(0.985f, frac(Hit.x / 0.8f)), step(0.985f, frac(Hit.z / 0.8f)));
+		Seen = Sort == 0 || Sort == 2 ? Wood * (0.95f + 0.5f * Board) : lerp(Sort == 1 || Sort == 5 ? float3(0.20f, 0.18f, 0.16f) : float3(0.44f, 0.43f, 0.41f), 0.12f, Tile);
+		// (The foot of what stands on it is in its own shade.)
+		Seen *= 0.75f + 0.25f * smoothstep(0.0f, 0.9f, min(Hit.x, Room.x - Hit.x));
+	}
+	else
+	{
+		bool bBack = Reach == To.z;
+		float X = bBack ? Hit.x : Hit.z + 3.0f, Y = Hit.y;
+		Seen = Paint * (0.72f + 0.28f * Y / Room.y);
+		if (Sort == 0)
+		{
+			// Rails of clothes, a shelf of folded ones over them, a line of light under the shelf.
+			float Bay = frac(X / 1.9f), Rail = step(0.06f, Bay) * step(Bay, 0.94f), One = floor(X / 0.055f), Few = floor(One / 5.0f);
+			float Foot = 0.55f + 0.45f * WowHash(float2(Few, 2.0f) + Id), Pick = WowHash(float2(Few, 5.0f) + Id);
+			float3 Cloth = Pick < 0.30f ? House : Pick < 0.52f ? White * 0.95f : Pick < 0.75f ? Black * 1.5f : float3(0.33f, 0.28f, 0.22f);
+			Seen = lerp(Seen, Cloth * (0.45f + 0.75f * WowHash(float2(One, 1.0f))) * (0.70f + 0.30f * smoothstep(0.0f, 0.5f, frac(X / 0.055f))), Rail * step(Foot, Y) * step(Y, 1.66f));
+			float Pile = floor(X / 0.36f), High = 0.10f + 0.20f * WowHash(float2(Pile, 7.0f) + Id);
+			Seen = lerp(Seen, lerp(House, White, WowHash(float2(Pile, 8.0f) + Id)) * (0.75f + 0.25f * step(0.35f, frac(Y / 0.045f))), Rail * step(1.90f, Y) * step(Y, 1.90f + High) * step(0.12f, frac(X / 0.36f)));
+			Seen = lerp(Seen, Wood, Rail * step(1.86f, Y) * step(Y, 1.90f));
+			Lamp = Rail * step(1.835f, Y) * step(Y, 1.86f);
+		}
+		else if (Sort == 1 || Sort == 5)
+		{
+			// Lit niches in a dark wall, one thing to each; or many small ones, a bottle in every one.
+			float2 Size = Sort == 1 ? float2(1.35f, 1.10f) : float2(0.44f, 0.40f), G = float2(X, Y - 0.62f) / Size, C = floor(G), M = (frac(G) - 0.5f) * Size;
+			float Pick = WowHash(C + Id), Rows = step(0.0f, G.y) * step(G.y, Sort == 1 ? 2.0f : 5.0f);
+			float2 Half = Size * float2(0.36f, 0.38f);
+			float Niche = step(abs(M.x), Half.x) * step(abs(M.y), Half.y) * Rows;
+			float Wide = Sort == 1 ? 0.17f + 0.07f * Pick : 0.045f + 0.03f * Pick, Tall = Sort == 1 ? 0.24f : 0.09f + 0.10f * frac(Pick * 9.0f);
+			float Base = -Half.y, Thing = step(abs(M.x), Wide * (1.0f - 0.25f * saturate((M.y - Base) / Tall))) * step(M.y, Base + Tall);
+			float Ring = Sort == 1 ? step(abs(length((M - float2(0.0f, Base + Tall)) * float2(1.0f, 0.8f)) - Wide * 0.55f), 0.010f) : step(abs(M.x), Wide * 0.35f) * step(M.y, Base + Tall + 0.035f);
+			float3 Skin = Pick < 0.35f ? House : Pick < 0.6f ? float3(0.42f, 0.27f, 0.14f) : Pick < 0.8f ? White : Black;
+			float3 Glass = lerp(float3(0.62f, 0.40f, 0.14f), float3(0.52f, 0.34f, 0.36f), step(0.5f, Pick)) * (0.6f + 0.8f * step(0.3f, frac(M.x / Wide * 0.5f + 0.4f)));
+			float3 Behind = (Sort == 1 ? float3(0.58f, 0.49f, 0.38f) : float3(0.74f, 0.60f, 0.42f)) * (0.50f + 0.60f * saturate(M.y / Size.y + 0.6f));
+			Seen = lerp(Seen, lerp(lerp(Behind, float3(0.40f, 0.28f, 0.10f), Ring), Sort == 1 ? Skin * (0.7f + 0.5f * saturate(0.5f + M.x / Wide * 0.5f)) : Glass, Thing), Niche);
+			Lamp = 0.9f * step(abs(M.x), Half.x) * step(abs(M.y - Half.y + 0.012f), 0.010f) * Rows;
+		}
+		else if (Sort == 2)
+		{
+			// A café: boards, a counter of stone with the machine on it, bottles, the prices in light over them.
+			Seen *= lerp(1.0f, 0.55f, step(0.90f, frac(X / 0.14f)));
+			if (bBack)
+			{
+				float2 G = float2(X / 0.115f, (Y - 1.42f) / 0.36f);
+				float Pick = WowHash(floor(G) + Id), Tall = 0.35f + 0.45f * Pick, Mid = abs(frac(G.x) - 0.5f);
+				float Bottle = step(Mid, frac(G.y) < Tall * 0.65f ? 0.32f : 0.13f) * step(frac(G.y), Tall) * step(0.0f, G.y) * step(G.y, 2.0f);
+				Seen = lerp(Seen, Pick < 0.4f ? float3(0.05f, 0.11f, 0.05f) : Pick < 0.7f ? float3(0.30f, 0.14f, 0.04f) : White, Bottle);
+				Seen = lerp(Seen, Wood * 1.5f, step(0.94f, frac(G.y)) * step(-0.1f, G.y) * step(G.y, 2.0f));
+				float Panel = floor(X / 1.25f);
+				float2 M = float2(frac(X / 1.25f), (Y - 2.26f) / 0.62f);
+				float Board = step(0.05f, M.x) * step(M.x, 0.95f) * step(0.0f, M.y) * step(M.y, 1.0f), Row = floor(M.y * 9.0f);
+				float Text = step(0.35f, frac(M.y * 9.0f)) * step(0.12f, M.x) * step(M.x, 0.35f + 0.35f * WowHash(float2(Row, Panel) + Id)) + step(0.35f, frac(M.y * 9.0f)) * step(0.78f, M.x) * step(M.x, 0.88f);
+				Seen = lerp(Seen, Black, Board);
+				Lamp = Board * Text * 0.35f * step(0.5f, Row) * step(Row, 7.5f);
+				Seen = lerp(Seen, float3(0.52f, 0.50f, 0.47f) * (0.9f + 0.1f * frac(X * 0.7f)), step(Y, 1.08f));
+			}
+		}
+		else if (Sort == 3)
+		{
+			// Telephones: a wall that is a screen, and small lit cases down the sides.
+			float2 M = bBack ? float2((X - Room.x * 0.5f) / (Room.x * 0.34f), (Y - 1.75f) / 0.85f) : float2(frac(X / 1.1f) * 2.0f - 1.0f, (Y - 1.45f) / 0.42f);
+			float In1 = bBack ? step(max(abs(M.x), abs(M.y)), 1.0f) : step(max(abs(M.x) * 1.7f, abs(M.y)), 1.0f);
+			float Wave = 0.5f + 0.5f * sin(M.x * 2.2f + M.y * 1.7f + D * 6.0f + 1.3f * sin(M.y * 2.6f + A * 5.0f));
+			float3 Film = lerp(lerp(float3(0.04f, 0.10f, 0.42f), House * 1.6f, Wave), float3(0.90f, 0.55f, 0.35f), smoothstep(0.75f, 1.0f, Wave));
+			Seen = lerp(Seen, bBack ? Film : lerp(Black, Film, step(max(abs(M.x) * 1.9f, abs(M.y) * 1.08f), 1.0f)), In1);
+			Lamp = In1 * (bBack ? 0.20f : 0.10f) * Wave;
+		}
+		else
+		{
+			// A grocer's shelves to the ceiling: packets by the half dozen, the prices along each edge.
+			float2 G = float2(X / 1.25f, (Y - 0.12f) / 0.40f), F = frac(G);
+			float Row = floor(G.y), One = floor(X / (0.085f + 0.05f * WowHash(float2(Row, 4.0f) + Id))), Few = floor(One / (3.0f + floor(3.0f * WowHash(float2(Row, 6.0f)))));
+			float Pick = WowHash(float2(Few, Row) + Id), High = 0.40f + 0.42f * WowHash(float2(Few, Row + 40.0f) + Id);
+			float3 Pack = Pick < 0.24f ? White * 1.05f : Pick < 0.36f ? float3(0.44f, 0.30f, 0.16f) : Pick < 0.48f ? float3(0.36f, 0.045f, 0.04f) : Pick < 0.60f ? float3(0.05f, 0.13f, 0.32f) : Pick < 0.72f ? float3(0.07f, 0.22f, 0.09f) : Pick < 0.84f ? float3(0.52f, 0.33f, 0.05f) : float3(0.10f, 0.055f, 0.03f);
+			// (A label across each.)
+			Pack = lerp(Pack, lerp(White, Black, step(0.24f, Pick) * 0.0f + step(Pick, 0.24f)), step(abs(F.y - High * 0.5f), 0.055f) * 0.7f);
+			float On = step(0.02f, F.x) * step(F.x, 0.98f) * step(0.0f, G.y) * step(G.y, 6.0f);
+			Seen = lerp(Seen, lerp(White * 0.42f, Pack * (0.80f + 0.35f * WowHash(float2(One, Row))), step(F.y, High) * step(0.05f, F.y)), On);
+			Seen = lerp(Seen, White, On * step(0.94f, F.y));
+			Lamp = 0.10f * On * step(0.95f, F.y);
+		}
+	}
+	Seen *= exp(-Hit.z * 0.09f);
+
+	// Further in: customers, tables, the island. Then the window's own show, before it.
+	[unroll] for (int K = 0; K < 2; ++K)
+	{
+		float Z = K == 0 ? 2.9f : 0.75f, Along = Z / In.z;
+		if (Along > Reach)
+		{
+			continue;
+		}
+		float2 Q = At + In.xy * Along;
+		float Step = K == 0 ? 1.7f : Sort == 2 ? 1.9f : Sort == 0 ? 1.15f : 1.5f, Cell = floor(Q.x / Step), Pick = WowHash(float2(Cell, 21.0f + 13.0f * K) + Id);
+		float2 M = float2((frac(Q.x / Step) - 0.5f) * Step + (Pick - 0.5f) * 0.3f, Q.y);
+		float Here = 0.0f, Shine = 0.0f;
+		float3 Tone = 0.0f;
+		if (K == 0)
+		{
+			float3 Who;
+			float Some = WowFigure(M / (0.96f + 0.08f * Pick), frac(Pick * 3.7f), lerp(House, float3(0.30f, 0.32f, 0.36f), step(0.5f, frac(Pick * 17.0f))), Who) * step(Pick, 0.42f);
+			// (The island behind them.)
+			float2 L = float2(abs(M.x), M.y);
+			float Block = Sort == 2 ? 0.0f : step(L.x, 0.62f) * step(L.y, Sort == 4 ? 1.30f : 0.86f) * step(0.42f, Pick);
+			Tone = lerp(Sort == 4 ? lerp(House, White, WowHash(floor(float2(M.x / 0.11f, M.y / 0.30f)) + Cell)) * (0.5f + 0.5f * step(0.1f, frac(M.y / 0.30f))) : lerp(Paint, Wood, 0.6f) * (0.6f + 0.6f * step(0.80f, L.y)), Who, Some);
+			Here = max(Some, Block);
+			// Lamps on cords over a café.
+			float Cord = step(abs(M.x), 0.008f) * step(2.30f, M.y), Shade = step(length(float2(M.x, max(M.y - 2.12f, 0.0f) * 0.8f)), 0.17f) * step(2.12f, M.y), Bulb = step(length((M - float2(0.0f, 2.10f)) * float2(1.0f, 1.6f)), 0.085f);
+			if (Sort == 2)
+			{
+				Tone = lerp(Tone, Black, max(Cord, Shade) * (1.0f - Here));
+				Here = max(Here, max(max(Cord, Shade), Bulb));
+				Shine = Bulb * 0.9f;
+			}
+			Tone *= 0.78f;
+		}
+		else if (Sort == 0)
+		{
+			Here = WowFigure(M - float2(0.0f, 0.10f), Pick, House, Tone) * step(0.30f, frac(Pick * 11.0f));
+			float Plinth = step(abs(M.x), 0.42f) * step(M.y, 0.12f);
+			Tone = lerp(Tone, White, Plinth);
+			Here = max(Here, Plinth);
+		}
+		else if (Sort == 1 || Sort == 5)
+		{
+			// Stands with one thing on each.
+			float Stand = step(abs(M.x), 0.19f) * step(M.y, 0.55f + 0.4f * Pick), Over = M.y - 0.55f - 0.4f * Pick;
+			float Thing = Sort == 1 ? step(abs(M.x), 0.17f - 0.10f * Over) * step(0.0f, Over) * step(Over, 0.24f) : step(abs(M.x), 0.055f) * step(0.0f, Over) * step(Over, 0.20f);
+			float Ring = Sort == 1 ? step(abs(length(float2(M.x, (Over - 0.24f) * 0.8f)) - 0.085f), 0.010f) * step(0.24f, Over) : 0.0f;
+			Tone = lerp(lerp(Paint, White, 0.5f), Sort == 1 ? lerp(House, float3(0.42f, 0.27f, 0.14f), step(0.5f, frac(Pick * 5.0f))) : float3(0.75f, 0.50f, 0.20f), max(Thing, Ring)) * (0.75f + 0.35f * saturate(0.5f + M.x * 2.6f));
+			Here = saturate(Stand + Thing + Ring) * step(Pick, 0.8f);
+		}
+		else if (Sort == 2)
+		{
+			// A round table and its two chairs.
+			float X = abs(M.x), Top = step(X, 0.36f) * step(abs(M.y - 0.735f), 0.018f), Stem = step(X, 0.025f) * step(M.y, 0.72f) + step(X, 0.20f) * step(M.y, 0.025f);
+			float Seat = step(abs(X - 0.62f), 0.20f) * step(abs(M.y - 0.45f), 0.022f), Back = step(abs(X - 0.80f), 0.018f) * step(0.45f, M.y) * step(M.y, 0.86f), Leg = step(abs(abs(X - 0.62f) - 0.17f), 0.012f) * step(M.y, 0.45f);
+			float Cup = step(abs(M.x - 0.10f), 0.035f) * step(0.753f, M.y) * step(M.y, 0.83f);
+			Tone = lerp(lerp(Black * 1.3f, Wood * 1.3f, saturate(Top + Seat + Back)), White, Cup);
+			Here = saturate(Top + Stem + Seat + Back + Leg + Cup) * step(Pick, 0.85f);
+		}
+		else if (Sort == 3)
+		{
+			float X = frac(M.x / 0.30f) - 0.5f, Table = step(abs(M.x), 0.62f) * step(abs(M.y - 0.88f), 0.03f) + step(abs(abs(M.x) - 0.54f), 0.03f) * step(M.y, 0.88f);
+			float Phone = step(abs(X) * 0.30f, 0.040f) * step(0.94f, M.y) * step(M.y, 1.10f) * step(abs(M.x), 0.58f), Face = step(abs(X) * 0.30f, 0.034f) * step(0.948f, M.y) * step(M.y, 1.092f) * Phone;
+			Tone = lerp(lerp(White, Black, Phone), lerp(House * 1.8f, float3(0.35f, 0.55f, 0.95f), M.y * 6.0f - 5.7f), Face);
+			Shine = Face * 0.25f;
+			Here = saturate(Table + Phone) * step(Pick, 0.75f);
+		}
+		else
+		{
+			// Crates of fruit, tipped towards the street.
+			float2 G = float2(M.x / 0.42f, (M.y - 0.30f) / 0.28f), C = floor(G), R = frac(M / 0.058f + float2(0.5f * step(0.5f, frac(floor(M.y / 0.058f) * 0.5f)), 0.0f)) - 0.5f;
+			float Kind = WowHash(C + Cell + Id), Crate = step(abs(M.x), 0.63f) * step(0.0f, G.y) * step(G.y, 3.0f);
+			float3 Fruit = Kind < 0.25f ? float3(0.46f, 0.185f, 0.045f) : Kind < 0.45f ? float3(0.29f, 0.050f, 0.038f) : Kind < 0.65f ? float3(0.155f, 0.215f, 0.070f) : Kind < 0.82f ? float3(0.47f, 0.345f, 0.105f) : float3(0.105f, 0.058f, 0.034f);
+			Tone = lerp(Fruit * (0.80f + 0.35f * WowHash(floor(M / 0.058f) + Cell)) * (0.75f + 0.45f * saturate(0.5f + R.y - 0.4f * R.x)) * (1.0f - 0.75f * smoothstep(0.40f, 0.62f, length(R))), Wood * 1.2f, step(frac(G.y), 0.24f));
+			Here = max(Crate, step(abs(abs(M.x) - 0.58f), 0.03f) * step(M.y, 0.30f)) * step(Pick, 0.7f);
+		}
+		Seen = lerp(Seen, Tone, Here);
+		Lamp = lerp(Lamp, Shine, Here);
+	}
+	return Seen;
+}
+
+struct FWowFront
+{
+	float4 Glass;     // its tint, and how much of a mirror its coating makes it
+	float3 Frame;
+	float4 Shape;     // how it is drawn, the band between floors (a share of one), a mullion's width, how many rooms are lit
+	float Warm;       // how many of its lamps are warm
+};
+
+// A tower's wall. `Uv`: panes along, floors up. `Size`: a pane's width, a floor's height. `Vc`: what is solid in it.
+FWowSurface WowModernWall(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float4 Vc, float2 Uv, float2 Uvx, float2 Uvy, float2 Size, FWowFront F, Texture2D Weather, float Night)
+{
+	FWowSurface S = (FWowSurface)0;
+	S.AO = 1.0f;
+	S.Normal = Nu;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), Solid = WowLinear(Vc.rgb);
+	float3 T = normalize(float3(N.z, 0.0001f, -N.x));
+	Size = max(Size, 0.05f);
+	float2 Foot = max(abs(Uvx) + abs(Uvy), 1e-5);
+	float2 Cell = floor(Uv), In = frac(Uv), At = In * Size, Fm = Foot * Size;
+	float Off = distance(Pu, Eye) * 0.01f;
+	float Far = saturate((max(Foot.x, Foot.y * 2.0f) - 0.22f) / 0.6f);
+	float3 Way = normalize(P - WowPoint(Eye));
+	float3 Into = float3(dot(Way, T), Way.y, max(-dot(Way, N), 1e-3));
+	// (A corner's byte comes back from between three corners a hair off: rounded, or every pixel is another shop.)
+	float Own = floor(Vc.a * 255.0f + 0.5f) / 255.0f, Any = WowHash(Cell + Own * 57.0f), Any2 = WowHash(Cell + 31.7f + Own * 13.0f);
+	float4 Broad = Weather.SampleGrad(WOW_WRAP, float2(dot(P, T), P.y) / 19.0f + Own, WowPoint(Dxu).xy / 19.0f, WowPoint(Dyu).xy / 19.0f);
+	float4 Fine = Weather.SampleGrad(WOW_WRAP, float2(dot(P, T), P.y) / 2.3f + Own * 3.0f, WowPoint(Dxu).xy / 2.3f, WowPoint(Dyu).xy / 2.3f);
+	float Style = F.Shape.x, Band = F.Shape.y, Bar = F.Shape.z;
+	float Metal = F.Glass.a;
+	float3 Pane = F.Glass.rgb;
+
+	// Dust of the Gulf's summer: on what is solid it lies in streaks under the ledges.
+	float Streak = smoothstep(0.45f, 0.8f, Weather.SampleGrad(WOW_WRAP, float2(dot(P, T) / 1.7f, P.y / 23.0f) + Own, float2(0.02f, 0.0f) * Fm.x, float2(0.0f, 0.02f) * Fm.y).g);
+
+	float IsGlass = 0.0f, Line = 0.0f, Lit = 0.0f, Trade = 0.0f, Shut = 0.0f;
+	float3 Seen = 0.0f, Between = Solid, LampTone = lerp(float3(0.88f, 0.94f, 1.0f), float3(1.0f, 0.72f, 0.42f), step(WowHash(float2(Cell.y, floor(Cell.x / 3.0f)) + Own), F.Warm));
+	float Lamp = 0.0f;
+	float2 Tilt = 0.0f;
+
+	if (Style < 0.5f || (Style > 1.5f && Style < 2.5f))
+	{
+		// Glass from floor to floor, or in bands between solid ones.
+		bool bBands = Style > 1.5f;
+		float V = In.y;
+		float AtBand = 1.0f - saturate((V - Band) / Foot.y + 0.5f);
+		AtBand *= 1.0f;
+		Line = max(WowRule(Uv.x, Bar * 0.5f / Size.x, Foot.x) * (bBands ? 1.0f - AtBand : 1.0f), max(WowRule(Uv.y, Bar * 0.5f / Size.y, Foot.y), WowRule(Uv.y - Band, Bar * 0.4f / Size.y, Foot.y)));
+		IsGlass = 1.0f - AtBand;
+		Between = bBands ? Solid * (0.92f + 0.16f * Broad.x) : lerp(Pane * 0.55f, Solid * 0.30f, 0.35f);
+		float2 Wide = float2(Size.x * 3.0f, Size.y * (1.0f - Band));
+		float2 Id = float2(floor(Uv.x / 3.0f), Cell.y) + Own * 91.0f;
+		Seen = WowModernRoom(float2(frac(Uv.x / 3.0f) * Wide.x, max(V - Band, 0.0f) * Size.y), Into, float3(Wide, 7.0f), Id, 0.0f, Lamp);
+		Shut = step(0.55f, Any2) * step(1.0f - frac(Any2 * 7.3f) * 0.8f, (V - Band) / (1.0f - Band));
+		Lit = step(1.0f - F.Shape.w, WowHash(float2(Cell.y, floor(Id.x / 4.0f)) + Own * 7.0f)) * step(0.15f, WowHash(Id));
+		// A sheet of glass is never quite flat, and no two hang quite true: what they mirror breaks at the joints.
+		Tilt = (float2(Any, Any2) - 0.5f) * 0.012f + (Weather.SampleLevel(WOW_WRAP, Uv * 0.23f + Any, 3).xy - 0.5f) * 0.010f;
+		if (!bBands)
+		{
+			Between = lerp(Between, Between * 1.2f, Any * 0.3f);
+		}
+	}
+	else if (Style < 1.5f)
+	{
+		// Plaster with windows set into it: a wide one to each bay, or two, or one with its shutters.
+		bool bOld = Band > 0.2f;
+		float Column = WowHash(float2(Cell.x, Own * 31.0f));
+		float W = bOld ? 1.15f : Column < 0.55f ? Size.x * 0.68f : Size.x * 0.44f, Low = bOld ? 0.75f : 0.10f, High = bOld ? 2.45f : min(2.55f, Size.y - 0.5f);
+		float Mid = Size.x * 0.5f;
+		float Deep = bOld ? 0.28f : 0.20f;
+		float2 Lo = float2(Mid - W * 0.5f, Low), Hi = float2(Mid + W * 0.5f, High);
+		float Hole = WowSpan(At.x, Lo.x, Hi.x, Fm.x) * WowSpan(At.y, Lo.y, Hi.y, Fm.y);
+		// (Seen into its depth: the glass where the eye's line meets it, or the hole's own side.)
+		float2 On = At + Into.xy / Into.z * Deep * (1.0f - Far);
+		float Glassy = WowSpan(On.x, Lo.x, Hi.x, Fm.x) * WowSpan(On.y, Lo.y, Hi.y, Fm.y);
+		float Leaf = W * (bOld ? 0.5f : W > 2.0f ? 0.3334f : 0.5f);
+		Line = max(WowRule((On.x - Lo.x) / Leaf, Bar * 0.5f / Leaf, Fm.x / Leaf), 1.0f - WowSpan(On.y, Lo.y + Bar, Hi.y - Bar, Fm.y)) * Glassy;
+		IsGlass = Hole * Glassy;
+		float Course = WowRule(Uv.y, 0.012f / Size.y, Foot.y) * (1.0f - Far);
+		Solid *= (0.90f + 0.16f * Broad.x) * (0.96f + 0.08f * Fine.y) * (1.0f - 0.45f * Course);
+		Solid = lerp(Solid, Solid * float3(0.78f, 0.74f, 0.68f), Streak * 0.35f * saturate((Low + 0.1f - At.y) * 2.0f + 0.4f) * (1.0f - Far));
+		// The sides of the hole: in shade above, lit below.
+		Between = lerp(Solid, Solid * (On.y > Hi.y ? 0.38f : On.y < Lo.y ? 0.95f : 0.62f), Hole * (1.0f - Glassy));
+		if (bOld)
+		{
+			// Beams' ends along every other floor, a wooden screen over some windows.
+			float2 Beam = float2(frac(At.x / 0.53f) - 0.5f, At.y - (Size.y - 0.32f));
+			float Ends = step(length(Beam * float2(0.53f, 1.0f)), 0.065f) * step(0.5f, frac(Cell.y * 0.5f + 0.1f)) * (1.0f - Far);
+			Between = lerp(Between, float3(0.13f, 0.075f, 0.04f), Ends);
+			float Screen = step(0.62f, WowHash(float2(Cell.x * 1.7f, Own * 11.0f) + 0.3f));
+			float2 L = abs(frac(On / 0.085f) - 0.5f);
+			float Lattice = lerp(step(0.30f, max(L.x, L.y)), 0.62f, saturate(Fm.x / 0.05f));
+			Line = max(Line, Screen * Lattice * Glassy);
+		}
+		Seen = WowModernRoom(float2(On.x - Lo.x + 0.6f, On.y), Into, float3(W + 1.2f, Size.y - 0.3f, 4.6f), Cell + Own * 91.0f, 1.0f, Lamp);
+		// Curtains, drawn as somebody left them.
+		float Folds = 0.72f + 0.28f * sin(On.x * 46.0f + sin(On.y * 2.0f));
+		Shut = step(0.35f, Any) * step(abs((On.x - Mid) / W) , 0.5f) * step(0.5f - 0.42f * frac(Any * 5.7f), abs((On.x - Mid) / W));
+		Seen = lerp(Seen, lerp(float3(0.62f, 0.58f, 0.50f), float3(0.34f, 0.33f, 0.33f), step(0.7f, Any2)) * Folds, Shut * (1.0f - Far));
+		Lit = step(1.0f - F.Shape.w, Any2);
+		Tilt = (float2(Any, Any2) - 0.5f) * 0.010f;
+	}
+	else if (Style < 3.5f)
+	{
+		// Slabs of stone, hung in courses.
+		float2 G = float2(Uv.x + 0.5f * step(0.5f, frac(Cell.y * 0.5f)), Uv.y);
+		float Joint = max(WowRule(G.x, 0.005f / Size.x, Foot.x), WowRule(G.y, 0.005f / Size.y, Foot.y)) * (1.0f - Far);
+		float One = WowHash(floor(G) + Own * 17.0f);
+		Between = Solid * (0.90f + 0.14f * One) * (0.93f + 0.14f * Fine.x) * (0.94f + 0.12f * Broad.y) * (1.0f - 0.6f * Joint);
+		Between = lerp(Between, Between * float3(0.80f, 0.76f, 0.70f), Streak * 0.28f);
+	}
+	else if (Style < 4.5f)
+	{
+		// A garage behind its louvres: slats, and the tubes of light between them.
+		float Slab = 1.0f - saturate((In.y - Band * 0.5f) / Foot.y + 0.5f);
+		float Slat = lerp(step(0.42f, frac(At.y / 0.24f)), 0.58f, saturate(Fm.y / 0.14f));
+		Between = lerp(lerp(0.012f, F.Frame * (0.9f + 0.2f * Any), Slat), Solid * (0.9f + 0.2f * Broad.x), Slab);
+		float Tube = step(abs(frac(Uv.x * 0.5f) - 0.5f), 0.18f) * WowSpan(In.y, 0.86f, 0.90f, Foot.y);
+		S.Glow = (1.0f - Slat) * (1.0f - Slab) * (0.02f + 0.5f * Tube) * float3(0.9f, 0.96f, 1.0f) * lerp(0.35f, 1.0f, Night);
+		S.Metal = Slat * (1.0f - Slab) * 0.5f;
+	}
+	else
+	{
+		// A shop's front: glass to three metres, a dark fascia with its line of light over it.
+		float Y = Uv.y * Size.y, Fy = Foot.y * Size.y;
+		float Shop = floor(Uv.x / 3.0f);
+		float Kind = WowHash(float2(Shop, Own * 23.0f));
+		float Head = 3.15f;
+		IsGlass = WowSpan(Y, 0.14f, Head, Fy);
+		Line = max(WowRule(Uv.x, Bar * 0.5f / Size.x, Foot.x), WowRule(Uv.x / 3.0f, 0.16f / (3.0f * Size.x), Foot.x / 3.0f)) * IsGlass;
+		float3 Board = Kind < 0.4f ? float3(0.018f, 0.019f, 0.021f) : Kind < 0.6f ? Solid : Kind < 0.8f ? float3(0.05f, 0.075f, 0.085f) : float3(0.11f, 0.065f, 0.035f);
+		Between = lerp(Board, Solid * (0.92f + 0.14f * Fine.x), step(4.1f, Y));
+		Between = lerp(Between, float3(0.05f, 0.05f, 0.055f), 1.0f - saturate((Y - 0.14f) / Fy + 0.5f));
+		float Strip = WowSpan(Y, Head + 0.06f, Head + 0.10f, Fy) + WowSpan(Y, 4.02f, 4.06f, Fy) * step(0.5f, Kind);
+		S.Glow += Strip * lerp(float3(1.0f, 0.80f, 0.55f), float3(0.75f, 0.9f, 1.0f), step(0.7f, frac(Kind * 9.0f))) * lerp(0.5f, 1.6f, Night);
+		Seen = WowShopRoom(float2(frac(Uv.x / 3.0f) * Size.x * 3.0f, Y - 0.10f), Into, float3(Size.x * 3.0f, 3.3f, 6.5f), float2(Shop, floor(Own * 255.0f + 0.5f)), Lamp);
+		Lit = step(0.06f, Kind);
+		Tilt = (float2(Any, 0.5f) - 0.5f) * 0.004f;
+		Far *= 0.6f;
+	}
+
+	Line = saturate(Line);
+	float Clear = IsGlass * (1.0f - Line);
+	float3 Mean = Style > 4.5f ? float3(0.19f, 0.165f, 0.135f) : float3(0.17f, 0.16f, 0.15f);
+	Seen = lerp(Seen, Mean, Far);
+	Lamp *= 1.0f - Far;
+	if (Style < 0.5f || (Style > 1.5f && Style < 2.5f))
+	{
+		Seen = lerp(Seen, float3(0.60f, 0.58f, 0.53f) * (0.84f + 0.16f * step(0.3f, frac(At.y * 16.0f))), Shut * (1.0f - Far));
+	}
+	// (The clouds' third channel is cells with hard edges: never dust, never a stain.)
+	float Old = smoothstep(0.35f, 0.9f, Broad.y) * 0.5f;
+	S.Color = lerp(lerp(Between, F.Frame * (0.9f + 0.2f * Fine.x), Line), Pane, Clear);
+	// (The film of dust that every pane here has, a little of it.)
+	S.Color = lerp(S.Color, float3(0.40f, 0.35f, 0.28f), Clear * (0.03f + 0.05f * Old));
+	float Through = Style > 4.5f ? 0.85f : 0.30f + 0.35f * (1.0f - Metal);
+	float3 Tone = Style > 4.5f ? 1.0f : saturate(Pane * 2.6f + 0.25f);
+	float Day = Style > 4.5f ? 0.27f : 0.30f;
+	S.Glow += Clear * Through * Tone * (Seen * (Day * (1.0f - Night) + LampTone * Lit * Night * (Style > 4.5f ? 1.25f : 1.0f)) + Lamp * LampTone * Lit * lerp(0.8f, 3.0f, Night));
+	S.Rough = lerp(lerp(Style < 0.5f ? 0.24f : Style > 2.5f && Style < 3.5f ? 0.62f : 0.82f, 0.36f, Line), 0.035f + 0.03f * Old, Clear);
+	S.Metal = lerp(lerp(S.Metal, 0.8f, Line * step(Vc.a, 2.0f) * (Style > 0.5f && Style < 1.5f ? 0.3f : 1.0f)), Metal, Clear);
+	S.Spec = lerp(0.42f, 0.85f, Clear);
+	Tilt *= Clear * (1.0f - 0.7f * Far);
+	S.Normal = normalize(Nu + WowBack(T) * Tilt.x + float3(0, 0, 1) * Tilt.y);
+	return S;
+}
+
+// What stands in the streets and on the roofs. `What`: its stuff (Tools/modern/shapes.py's order) and its own light.
+FWowSurface WowModernThing(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float3 Vc, float2 Uv, float2 Uvx, float2 Uvy, float2 What, float3 Tint, Texture2D Weather, Texture2D Sheet, float Night, float T)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 P = WowPoint(Pu), N = normalize(WowDir(Nu)), C = WowLinear(Vc);
+	int Kind = int(What.x + 0.5f);
+	S.AO = 1.0f;
+	S.Normal = Nu;
+	S.Spec = 0.45f;
+	float2 Px = abs(Uvx) + abs(Uvy);
+	float Foot = max(Px.x, Px.y);
+	// The world's own metres, from the side the face looks to: grain that does not swim from piece to piece.
+	float3 A = abs(N), Wx = WowPoint(Dxu), Wy = WowPoint(Dyu);
+	float2 Q = A.y > 0.6f ? P.xz : A.x > A.z ? P.zy : P.xy, Qx = A.y > 0.6f ? Wx.xz : A.x > A.z ? Wx.zy : Wx.xy, Qy = A.y > 0.6f ? Wy.xz : A.x > A.z ? Wy.zy : Wy.xy;
+	float4 Fine = Weather.SampleGrad(WOW_WRAP, Q / 1.3f, Qx / 1.3f, Qy / 1.3f), Broad = Weather.SampleGrad(WOW_WRAP, Q / 9.0f + 0.3f, Qx / 9.0f, Qy / 9.0f);
+	float Up = saturate(N.y), Low = 1.0f - smoothstep(0.1f, 0.9f, P.y);
+	float Dust = (0.10f + 0.30f * Broad.x) * (0.35f + 0.65f * Up) + 0.18f * Low * Fine.y;
+	bool bTinted = Kind == 0 || Kind == 6 || Kind == 14;
+	if (bTinted)
+	{
+		C *= Tint;
+	}
+	if (Kind == 0)            // powder-coated metal
+	{
+		S.Color = C;
+		S.Rough = 0.38f + 0.15f * Fine.x;
+	}
+	else if (Kind == 1)       // brushed steel
+	{
+		S.Color = C * 0.95f;
+		S.Metal = 1.0f;
+		S.Rough = 0.24f + 0.16f * Fine.x;
+	}
+	else if (Kind == 2 || Kind == 14)      // cast concrete; plaster
+	{
+		// (`What.y` one: a room's wall, painted and kept clean.)
+		float In = Kind == 14 ? saturate(What.y) : 0.0f;
+		S.Color = C * lerp((0.86f + 0.20f * Broad.x) * (0.92f + 0.14f * Fine.x), 0.97f + 0.04f * Broad.x, In);
+		Dust *= 1.0f - In;
+		S.Color *= 1.0f - (1.0f - In) * (Kind == 2 ? 0.22f : 0.09f) * smoothstep(0.48f, 0.80f, Broad.y * 0.65f + Fine.x * 0.35f);
+		S.Rough = Kind == 2 ? 0.86f : 0.82f;
+		S.Spec = 0.35f;
+	}
+	else if (Kind == 3)       // a pane, seen into darkly
+	{
+		S.Color = C * 0.34f;
+		// (`What.y`: how much light there is behind it: a carriage, a station's hall.)
+		S.Glow = C * What.y * lerp(0.05f, 1.5f, Night);
+		S.Metal = 0.30f;
+		S.Rough = 0.05f;
+		S.Spec = 0.9f;
+		Dust *= 0.35f;
+	}
+	else if (Kind == 4)       // a lamp
+	{
+		S.Color = C * 0.4f;
+		S.Glow = C * What.y * lerp(0.7f, 3.2f, Night);
+		S.Rough = 0.4f;
+		Dust = 0.0f;
+	}
+	else if (Kind == 5)       // paint on the road, worn by wheels
+	{
+		float Worn = smoothstep(0.52f, 0.80f, Fine.x * 0.6f + Broad.y * 0.5f);
+		S.Color = lerp(C * 0.82f, float3(0.075f, 0.074f, 0.072f), Worn * 0.75f);
+		S.Rough = lerp(0.55f, 0.85f, Worn);
+		Dust *= 0.6f;
+	}
+	else if (Kind == 6)       // granite: grains of three stones
+	{
+		float Grain = WowHash(floor(Q * 420.0f + (Fine.xy - 0.5f) * 9.0f)), Shown = saturate(1.0f - max(max(abs(Qx.x) + abs(Qy.x), abs(Qx.y) + abs(Qy.y)) * 420.0f - 0.6f, 0.0f));
+		S.Color = C * lerp(1.0f, Grain < 0.25f ? 0.84f : Grain > 0.8f ? 1.09f : 1.0f, Shown) * (0.90f + 0.18f * Broad.x);
+		S.Rough = 0.34f + 0.2f * Fine.y;
+	}
+	else if (Kind == 7)       // boards
+	{
+		float Ring = Weather.SampleGrad(WOW_WRAP, Q * float2(0.35f, 5.5f), Qx * float2(0.35f, 5.5f), Qy * float2(0.35f, 5.5f)).x;
+		S.Color = C * (0.62f + 0.62f * Ring) * (0.9f + 0.2f * WowHash(floor(Q * 8.0f)));
+		S.Rough = 0.55f + 0.2f * Ring;
+	}
+	else if (Kind == 8)       // leaves
+	{
+		S.Color = C * (0.75f + 0.5f * Fine.x);
+		S.Rough = 0.62f;
+		S.Spec = 0.3f;
+		Dust *= 0.8f;
+	}
+	else if (Kind == 9)       // rubber and black plastic
+	{
+		S.Color = C * (0.9f + 0.2f * Fine.x);
+		S.Rough = 0.62f;
+	}
+	else if (Kind == 10)      // a roof: gravel over its skin, patched, pale with dust
+	{
+		float Joint = max(WowRule(P.x / 0.98f, 0.012f, abs(Wx.x) + abs(Wy.x)), WowRule(P.z / 9.6f, 0.0014f, (abs(Wx.z) + abs(Wy.z)) / 9.6f));
+		// Rain has stood in its hollows and dried, and whole stretches of it were laid again.
+		float4 Vast = Weather.SampleGrad(WOW_WRAP, P.xz / 53.0f + 0.61f, Wx.xz / 53.0f, Wy.xz / 53.0f);
+		float Again = step(0.66f, WowHash(floor(P.xz / float2(9.8f, 14.7f)))), Stood = smoothstep(0.50f, 0.56f, Vast.y * 0.7f + Broad.w * 0.3f), Tide = Stood * (1.0f - smoothstep(0.56f, 0.60f, Vast.y * 0.7f + Broad.w * 0.3f));
+		S.Color = C * (0.72f + 0.36f * Broad.x) * (0.84f + 0.30f * Fine.x) * (1.0f - 0.35f * Joint) * lerp(1.0f, 0.80f, Again) * (1.0f - 0.16f * Stood - 0.16f * Tide);
+		S.Rough = 0.92f;
+		S.Spec = 0.3f;
+	}
+	else if (Kind == 11)      // earth in a planter
+	{
+		S.Color = C * (0.55f + 0.8f * Fine.x);
+		S.Rough = 0.95f;
+	}
+	else if (Kind == 12)      // cloth
+	{
+		float2 W = Uv * 420.0f;
+		S.Color = C * Tint * (0.86f + 0.16f * Fine.x) * lerp(1.0f, 0.86f + 0.28f * WowHash(floor(W)), saturate(1.0f - Foot * 420.0f));
+		S.Rough = 0.92f;
+		S.Spec = 0.2f;
+	}
+	else if (Kind == 13)      // marble: veins through a pale ground
+	{
+		float V = abs(Weather.SampleGrad(WOW_WRAP, Q / 3.1f + Fine.xy * 0.06f, Qx / 3.1f, Qy / 3.1f).x - 0.5f);
+		S.Color = C * (0.90f + 0.12f * Broad.y) * lerp(0.86f, 1.0f, smoothstep(0.0f, 0.035f, V));
+		S.Rough = 0.12f + 0.1f * Fine.y;
+		Dust *= 0.4f;
+	}
+	else if (Kind == 16)      // a packet on a shelf, its face nought to one: a label, a name in strokes, a picture, small print
+	{
+		float Own = What.y, K1 = WowHash(float2(Own * 91.7f, 1.3f)), K2 = WowHash(float2(Own * 57.1f, 4.7f)), K3 = WowHash(float2(Own * 33.9f, 9.1f));
+		float Soft = max(Foot, 0.012f), Pale = step(0.42f, WowLuma(C));
+		float3 Paper = lerp(float3(0.80f, 0.76f, 0.68f), lerp(float3(0.42f, 0.05f, 0.04f), float3(0.03f, 0.10f, 0.24f), step(0.5f, K3)), Pale), Ink = lerp(float3(0.05f, 0.05f, 0.06f), float3(0.82f, 0.80f, 0.74f), Pale);
+		float Lo = 0.34f + 0.12f * K1, Hi = Lo + 0.20f + 0.10f * K2;
+		float Band = smoothstep(Lo - Soft, Lo + Soft, Uv.y) * (1.0f - smoothstep(Hi - Soft, Hi + Soft, Uv.y));
+		S.Color = lerp(C, Paper, Band);
+		// Its name: a row of strokes, some tall; a second row under it on some.
+		float2 L = float2((Uv.x - 0.12f) / 0.76f, (Uv.y - Lo) / (Hi - Lo));
+		float Cut = floor(L.x * 11.0f), Tall = 0.52f + 0.30f * WowHash(float2(Cut, Own * 77.0f)), Seen = 1.0f - smoothstep(0.03f, 0.12f, Foot);
+		float Stroke = step(0.0f, L.x) * step(L.x, 1.0f) * step(0.30f, L.y) * step(L.y, Tall) * step(0.22f, WowHash(float2(Cut + 0.5f, Own * 41.0f))) * step(0.16f, frac(L.x * 11.0f));
+		S.Color = lerp(S.Color, Ink, lerp(0.30f * Band * step(0.12f, Uv.x) * step(Uv.x, 0.88f), Stroke * 0.9f, Seen));
+		// What is in it: a round picture over the name, half of it lit.
+		float2 D = Uv - float2(0.5f, 0.5f * (Hi + 1.0f));
+		float R = length(D * float2(1.0f, 1.5f)), Size = 0.40f * (1.0f - Hi) + 0.06f;
+		float3 Fruit = lerp(float3(0.62f, 0.26f, 0.05f), lerp(float3(0.12f, 0.30f, 0.06f), float3(0.50f, 0.05f, 0.07f), step(0.6f, K2)), step(0.35f, K2));
+		S.Color = lerp(S.Color, Fruit * (0.7f + 0.9f * saturate(0.5f + D.y * 3.0f - D.x * 2.0f)), (1.0f - smoothstep(Size - Soft, Size + Soft, R)) * step(0.3f, K3));
+		// Small print at its foot.
+		float Line = step(0.55f, frac(Uv.y * 26.0f)) * step(Uv.y, Lo - 0.06f) * step(0.05f, Uv.y) * step(0.14f, Uv.x) * step(Uv.x, 0.5f + 0.36f * WowHash(float2(floor(Uv.y * 26.0f), Own * 19.0f)));
+		S.Color = lerp(S.Color, lerp(float3(0.75f, 0.73f, 0.68f), float3(0.07f, 0.07f, 0.08f), Pale), Line * 0.55f * (1.0f - smoothstep(0.012f, 0.035f, Foot)));
+		S.Rough = lerp(0.30f, 0.62f, step(0.5f, K1));
+		Dust *= 0.4f;
+	}
+	else                      // a screen: an advertisement, a shop's name, or the few lines of a small display
+	{
+		float Own = WowHash(floor(P.xz * 0.37f) + 0.5f);
+		S.Color = 0.012f;
+		if (What.y > 2.5f)
+		{
+			S.Glow = WowShopName(Sheet, Uv, floor(Own * 128.0f), Uvx, Uvy, 0.0f).rgb * lerp(0.9f, 2.4f, Night);
+		}
+		else if (What.y > 0.8f)
+		{
+			bool bWide = What.y > 1.5f;
+			S.Glow = WowScreen(Sheet, Uv, Uvx, Uvy, bWide ? float2(2.9f, 1.7f) : float2(1.16f, 2.1f), bWide, Own, T, 0.004f) * lerp(1.5f, 1.3f, Night);
+		}
+		else
+		{
+			// A dark face with a bar, a ring that fills, and rows of small text.
+			float Ring = abs(length((Uv - float2(0.5f, 0.64f)) * float2(1.0f, 0.9f)) - 0.17f), Rows = step(0.5f, frac(Uv.y * 26.0f)) * step(Uv.y, 0.34f) * step(0.10f, Uv.y) * step(0.14f, Uv.x) * step(Uv.x, 0.44f + 0.4f * WowHash(floor(Uv.y * 26.0f).xx + Own));
+			float3 Mark = lerp(float3(0.10f, 0.75f, 0.42f), float3(0.12f, 0.45f, 0.95f), step(0.5f, Own));
+			S.Glow = (0.012f + Mark * smoothstep(0.030f, 0.020f, Ring) + Rows * 0.42f + Mark * step(0.92f, Uv.y) * 0.7f) * lerp(1.0f, 0.75f, Night);
+		}
+		S.Rough = 0.22f;
+		Dust = 0.0f;
+	}
+	S.Color = lerp(S.Color, float3(0.42f, 0.35f, 0.26f) * (0.8f + 0.4f * Fine.x), saturate(Dust * 0.42f));
+	S.Rough = lerp(S.Rough, 0.88f, saturate(Dust * 0.7f));
+	S.Metal *= 1.0f - 0.6f * saturate(Dust);
+	return S;
+}
+
+// The ground. `What`: asphalt, slabs, blocks, lawn, sand, kerb, the lake's bed, boards, terrazzo, tiles for the blind.
+FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float3 Vc, float2 Uv, float2 What, Texture2D Weather, Texture2D Tar, Texture2D TarN, Texture2D TarR, Texture2D Sand, Texture2D SandN, float Wet, float Rain, float T, float Night)
+{
+	FWowSurface S = (FWowSurface)0;
+	float3 W = WowPoint(Pu), N = normalize(WowDir(Nu));
+	float2 P = W.xz, Dx = WowPoint(Dxu).xz, Dy = WowPoint(Dyu).xz;
+	float2 Px = max(abs(Dx) + abs(Dy), 1e-5);
+	float Foot = max(Px.x, Px.y);
+	int Kind = int(What.x + 0.5f);
+	S.AO = 1.0f;
+	S.Spec = 0.38f;
+	S.Normal = Nu;
+	float4 Vast = Weather.SampleGrad(WOW_WRAP, P / 67.0f + 0.37f, Dx / 67.0f, Dy / 67.0f), Wide = Weather.SampleGrad(WOW_WRAP, WowTurn(P) / 17.0f, WowTurn(Dx) / 17.0f, WowTurn(Dy) / 17.0f);
+	float4 Mid = Weather.SampleGrad(WOW_WRAP, P / 3.7f + 0.21f, Dx / 3.7f, Dy / 3.7f), Fine = Weather.SampleGrad(WOW_WRAP, P / 0.71f, Dx / 0.71f, Dy / 0.71f);
+	float3 Grit = Sand.SampleGrad(WOW_WRAP, P / 2.2f, Dx / 2.2f, Dy / 2.2f).rgb;
+	float3 Dune = float3(0.50f, 0.385f, 0.26f) * clamp(WowLuma(Grit) / 0.28f, 0.6f, 1.45f);
+	float2 Slope = 0.0f;
+	float Pool = 0.0f, Hold = 0.7f, Dust = 0.0f;
+	if (N.y < 0.5f)
+	{
+		// A kerb's face, a step's riser.
+		S.Color = float3(0.46f, 0.44f, 0.41f) * WowLinear(Vc) * (0.82f + 0.3f * Fine.x) * (0.9f + 0.2f * Mid.x);
+		S.Rough = 0.8f;
+		WowRained(S, Nu, Wet, 0.8f);
+		return S;
+	}
+	if (Kind == 0)
+	{
+		float2 A = P / 7.0f, Ax = Dx / 7.0f, Ay = Dy / 7.0f, B = WowTurn(A) / 1.31f + 0.4f, Bx = WowTurn(Ax) / 1.31f, By = WowTurn(Ay) / 1.31f;
+		float K = smoothstep(0.42f, 0.58f, Wide.x);
+		float3 C = lerp(Tar.SampleGrad(WOW_WRAP, A, Ax, Ay).rgb, Tar.SampleGrad(WOW_WRAP, B, Bx, By).rgb, K);
+		float L = WowLuma(C) / 0.16f;
+		// Laid lane by lane and years apart: darker where it is new, paler where wheels have polished it.
+		S.Color = lerp(float3(0.050f, 0.053f, 0.059f), float3(0.070f, 0.072f, 0.076f), smoothstep(0.45f, 0.85f, Vast.x)) * lerp(1.0f, clamp(L, 0.5f, 1.7f), 0.42f);
+		S.Color *= 0.90f + 0.22f * Wide.y;
+		float Oil = smoothstep(0.55f, 0.90f, Mid.x * 0.55f + Wide.y * 0.45f);
+		S.Color *= 1.0f - 0.22f * Oil;
+		// Cracks run through it, sealed with tar.
+		float Crack = 1.0f - smoothstep(0.0f, 0.007f + Foot * 0.02f, abs(Weather.SampleGrad(WOW_WRAP, P / 31.0f + Mid.xy * 0.012f, Dx / 31.0f, Dy / 31.0f).z - 0.52f));
+		Crack *= smoothstep(0.58f, 0.68f, Vast.y);
+		S.Color = lerp(S.Color, 0.018f, Crack * 0.85f);
+		Slope = lerp(WowRelief(TarN.SampleGrad(WOW_WRAP, A, Ax, Ay)), WowUnturn(WowRelief(TarN.SampleGrad(WOW_WRAP, B, Bx, By))), K) * (1.0f - Crack);
+		S.Rough = lerp(0.80f, 0.94f, TarR.SampleGrad(WOW_WRAP, A, Ax, Ay).r) - 0.10f * Oil - 0.3f * Crack;
+		Dust = 0.012f + 0.05f * smoothstep(0.50f, 0.90f, Wide.x);
+		Pool = Mid.x * 0.4f + Wide.x * 0.6f;
+		Hold = 0.9f;
+	}
+	else if (Kind == 1)
+	{
+		// Granite slabs, sixty by thirty, in three greys, a darker course every six metres.
+		float2 Size = float2(0.60f, 0.30f), G = P / Size;
+		G.x += 0.5f * step(0.5f, frac(floor(G.y) * 0.5f));
+		float2 Id = floor(G);
+		float Joint = max(WowRule(G.x, 0.0035f / Size.x, Px.x / Size.x), WowRule(G.y, 0.0035f / Size.y, Px.y / Size.y));
+		float One = WowHash(Id), Shown = saturate(1.2f - Foot / 0.12f);
+		float3 C = lerp(float3(0.37f, 0.355f, 0.33f), One < 0.33f ? float3(0.31f, 0.30f, 0.285f) : One < 0.72f ? float3(0.38f, 0.365f, 0.34f) : float3(0.44f, 0.42f, 0.385f), Shown);
+		float Course = max(WowSpan(frac(P.x / 6.0f) * 6.0f, 0.0f, 0.60f, Px.x), WowSpan(frac(P.y / 6.0f) * 6.0f, 0.0f, 0.60f, Px.y));
+		C = lerp(C, float3(0.19f, 0.185f, 0.18f) * (0.85f + 0.3f * One), Course);
+		float Grain = WowHash(floor(P * 330.0f));
+		C *= lerp(1.0f, Grain < 0.28f ? 0.74f : Grain > 0.80f ? 1.16f : 1.0f, saturate(1.0f - Foot * 330.0f));
+		C *= (0.88f + 0.22f * Wide.x) * (0.93f + 0.12f * Mid.y);
+		// Gum, spills, the grey of feet.
+		C *= 1.0f - 0.10f * smoothstep(0.55f, 0.90f, Mid.x) - 0.10f * smoothstep(0.45f, 0.8f, Vast.y);
+		S.Color = lerp(C, 0.10f, Joint * 0.75f);
+		S.Rough = lerp(0.50f + 0.22f * Mid.x, 0.9f, Joint);
+		Slope = (float2(WowHash(Id + 3.1f), WowHash(Id + 8.3f)) - 0.5f) * 0.018f * Shown;
+		Dust = 0.03f + 0.12f * smoothstep(0.45f, 0.90f, Wide.y);
+		Pool = Wide.x * 0.7f + Mid.x * 0.3f;
+	}
+	else if (Kind == 2)
+	{
+		// Small blocks by the road, on edge, herringbone's plain sister.
+		float2 Size = float2(0.20f, 0.10f), G = P / Size;
+		G.x += 0.5f * step(0.5f, frac(floor(G.y) * 0.5f));
+		float2 Id = floor(G);
+		float Joint = max(WowRule(G.x, 0.004f / Size.x, Px.x / Size.x), WowRule(G.y, 0.004f / Size.y, Px.y / Size.y)), Shown = saturate(1.2f - Foot / 0.05f), One = WowHash(Id);
+		S.Color = lerp(float3(0.36f, 0.30f, 0.245f), lerp(float3(0.30f, 0.245f, 0.20f), float3(0.42f, 0.355f, 0.29f), One), Shown) * (0.86f + 0.24f * Wide.x) * (0.90f + 0.2f * Fine.x);
+		S.Color = lerp(S.Color, float3(0.14f, 0.12f, 0.095f), Joint * 0.8f);
+		S.Rough = 0.84f;
+		Slope = (float2(WowHash(Id + 3.1f), WowHash(Id + 8.3f)) - 0.5f) * 0.05f * Shown;
+		Dust = 0.06f + 0.14f * smoothstep(0.45f, 0.90f, Wide.y);
+		Pool = Wide.x * 0.6f + Mid.x * 0.35f;
+		Hold = 0.4f;
+	}
+	else if (Kind == 3)
+	{
+		// A lawn kept green by its sprinklers: blades, mown in stripes, thin where it is walked.
+		float Blade = WowHash(floor(float2(P.x * 90.0f, P.y * 90.0f + WowHash(floor(P.x * 90.0f).xx) * 7.0f)));
+		float Stripe = smoothstep(-0.2f, 0.2f, sin((P.x * 0.8f + P.y * 0.6f) * 1.9f));
+		float3 C = lerp(float3(0.050f, 0.074f, 0.022f), float3(0.082f, 0.106f, 0.036f), Mid.x);
+		// (Dry patches by two pictures of different sizes, turned: seen from the air neither is seen to come again.)
+		float Dry = Wide.y * 0.5f + 0.5f * Weather.SampleGrad(WOW_WRAP, WowTurn(P) / 143.0f + 0.13f, WowTurn(Dx) / 143.0f, WowTurn(Dy) / 143.0f).x;
+		C = lerp(C, float3(0.135f, 0.128f, 0.055f), smoothstep(0.42f, 0.72f, Dry) * 0.6f);
+		C *= lerp(1.0f, 0.55f + 0.9f * Blade, saturate(1.0f - Foot * 60.0f)) * lerp(1.0f, 0.92f + 0.14f * Stripe, saturate(1.4f - Foot * 3.0f)) * (0.82f + 0.36f * Fine.x);
+		S.Color = C;
+		S.Rough = 0.88f;
+		S.Spec = 0.25f;
+		Slope = (float2(Blade, WowHash(floor(P * 90.0f) + 4.4f)) - 0.5f) * 0.55f * saturate(1.0f - Foot * 60.0f) + (Fine.xy - 0.5f) * 0.3f;
+		Hold = 0.0f;
+	}
+	else if (Kind == 4)
+	{
+		S.Color = lerp(Dune, float3(0.60f, 0.50f, 0.375f), 0.62f) * (0.88f + 0.22f * Vast.x) * (0.92f + 0.16f * Wide.x);
+		// Trucks have gone over it.
+		float Rut = smoothstep(0.03f, 0.0f, abs(Vast.w - 0.5f)) * 0.35f;
+		S.Color *= 1.0f - Rut;
+		Slope = WowRelief(SandN.SampleGrad(WOW_WRAP, P / 2.2f, Dx / 2.2f, Dy / 2.2f)) * 0.45f;
+		S.Rough = 0.95f;
+		S.Spec = 0.25f;
+		Hold = 0.0f;
+	}
+	else if (Kind == 5)
+	{
+		float Joint = max(WowRule(P.x / 0.9f, 0.004f, Px.x / 0.9f), WowRule(P.y / 0.9f, 0.004f, Px.y / 0.9f)) * 0.6f;
+		S.Color = float3(0.50f, 0.48f, 0.45f) * WowLinear(Vc) * (0.84f + 0.26f * Mid.x) * (0.88f + 0.22f * Fine.x) * (1.0f - Joint);
+		S.Rough = 0.74f;
+		Dust = 0.15f;
+		Pool = Mid.x * 0.6f;
+	}
+	else if (Kind == 6)
+	{
+		// Mosaic under the lake, blue, silt in its corners.
+		float2 G = P / 0.12f;
+		float One = WowHash(floor(G)), Joint = max(WowRule(G.x, 0.03f, Px.x / 0.12f), WowRule(G.y, 0.03f, Px.y / 0.12f)), Shown = saturate(1.2f - Foot / 0.05f);
+		S.Color = lerp(float3(0.10f, 0.30f, 0.36f), lerp(float3(0.06f, 0.22f, 0.30f), float3(0.16f, 0.40f, 0.44f), One), Shown) * (1.0f - 0.3f * Joint * Shown);
+		S.Color = lerp(S.Color, float3(0.30f, 0.27f, 0.20f), smoothstep(0.45f, 0.85f, Wide.x) * 0.55f);
+		S.Rough = 0.4f;
+		Hold = 0.0f;
+	}
+	else if (Kind == 7)
+	{
+		float2 G = float2(P.x / 0.14f, P.y);
+		float One = WowHash(floor(G).xx), Joint = WowRule(G.x, 0.035f, Px.x / 0.14f);
+		S.Color = float3(0.27f, 0.165f, 0.09f) * (0.75f + 0.5f * One) * (0.8f + 0.4f * Weather.SampleGrad(WOW_WRAP, P * float2(4.0f, 0.3f), Dx * float2(4.0f, 0.3f), Dy * float2(4.0f, 0.3f)).x) * (1.0f - 0.85f * Joint);
+		S.Rough = 0.62f;
+		Dust = 0.1f;
+	}
+	else if (Kind == 8)
+	{
+		// Terrazzo in a hall: chips in cement, polished, brass between the bays.
+		float2 G = P * 95.0f;
+		float Chip = WowHash(floor(G)), Shown = saturate(1.0f - Foot * 95.0f);
+		float3 C = WowLinear(Vc);
+		C *= lerp(1.0f, Chip < 0.16f ? 0.52f : Chip > 0.84f ? 1.28f : 1.0f, Shown) * (0.95f + 0.08f * Mid.x);
+		float Brass = max(WowRule(P.x / 2.4f, 0.0025f, Px.x / 2.4f), WowRule(P.y / 2.4f, 0.0025f, Px.y / 2.4f));
+		S.Color = lerp(C, float3(0.42f, 0.29f, 0.12f), Brass);
+		S.Metal = Brass * 0.8f;
+		S.Rough = 0.14f + 0.16f * Mid.y;
+		S.Spec = 0.5f;
+		Hold = 0.0f;
+		Wet = 0.0f;
+	}
+	else
+	{
+		float2 G = P / 0.075f;
+		float Dot = length(frac(G) - 0.5f);
+		S.Color = float3(0.62f, 0.41f, 0.075f) * (0.8f + 0.3f * Mid.x) * lerp(1.0f, Dot < 0.3f ? 1.12f : 0.88f, saturate(1.0f - Foot * 14.0f));
+		Slope = Dot < 0.34f && Dot > 0.2f ? (frac(G) - 0.5f) * 1.6f * saturate(1.0f - Foot * 14.0f) : 0.0f;
+		S.Rough = 0.72f;
+		Dust = 0.2f;
+	}
+	S.Color = lerp(S.Color, Dune * 0.92f, saturate(Dust * (0.55f + 0.6f * Fine.y)));
+	S.Rough = lerp(S.Rough, 0.92f, saturate(Dust));
+	Slope = clamp(Slope, -0.8f, 0.8f);
+	S.Normal = normalize(WowBack(float3(Slope.x, sqrt(saturate(1.0f - dot(Slope, Slope))), Slope.y)) + (Nu - float3(0, 0, 1)));
+	// (By night the lamps past those that are lit for the eye: what they lay on the road, seen from afar or from the air.)
+	float Afar = smoothstep(90.0f, 170.0f, distance(Pu, Eye) * 0.01f) * Night;
+	// It lies in pools along the carriageways, and only its edge reaches the squares: pale stone sends back many times what asphalt does.
+	float Pools = lerp(0.65f, 1.2f, smoothstep(0.30f, 0.75f, Wide.x * 0.5f + Vast.y * 0.5f));
+	S.Glow = S.Color * float3(1.0f, 0.66f, 0.34f) * Afar * Pools * (Kind == 0 ? 0.24f : Kind == 2 ? 0.040f : Kind == 1 ? 0.016f : Kind == 5 ? 0.022f : 0.0f);
+	if (Kind != 8)
+	{
+		WowRainedGround(S, Pu, Eye, Wet, Rain, T, Pool, Hold);
+	}
+	return S;
+}

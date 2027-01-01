@@ -118,6 +118,8 @@ void Mover::Step(const Order& In, double Dt, const IClips& Clips)
 		Low = In.Low;
 		Flat = In.Lying;
 	}
+	Walk(Hurts, In.bHurt ? 1.0 : 0.0, 1.5);
+	Walk(Bends, In.bBends ? 1.0 : 0.0, 1.8);
 	Walk(Sliding, In.Stance == Movement::Slide ? 1.0 : 0.0, 6.0);
 	if (In.Over > 0)
 	{

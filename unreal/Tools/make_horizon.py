@@ -82,6 +82,12 @@ LANDS = {
         "sprawl": (7000.0, 0.62, (8, 26), 0.3), "palms": 0.08,
     },
     "deira": {"like": "dubai", "shift": (201, -939)},
+    # (The modern districts' seas are the map's own: Tools/modern/coast.py.)
+    "dubai_downtown": {"sprawl": (7000.0, 0.60, (8, 34), 0.8), "palms": 0.05},
+    "dubai_marina": {"sprawl": (7000.0, 0.55, (8, 40), 0.8), "palms": 0.08},
+    "doha_westbay": {"sprawl": (7000.0, 0.60, (7, 26), 0.6), "palms": 0.06},
+    "riyadh_kafd": {"sprawl": (8000.0, 0.70, (8, 24), 0.35), "palms": 0.06},
+    "capital_cbd": {"sprawl": (6000.0, 0.22, (12, 30), 0.2), "palms": 0.02},
     "abudhabi": {
         "water": [[(-40000, 40000), (-14000, 17000), (-6000, 6000), (-3900, 2850), (-2190, 1300), (-2190, -2190), (1500, -2190), (2500, -3800), (6000, -6500), (14000, -12000),
                    (40000, -30000), (40000, -40000), (-40000, -40000)]],
@@ -116,6 +122,17 @@ LANDS = {
 
 def land_of(name):
     row = dict(LANDS.get(name, {}))
+    # A district made from today's map (Tools/modern): the sea round it, and the square it draws itself (`bounds`).
+    places = os.path.join(HERE, "modern", "places", name)
+    if os.path.exists(places + ".json"):
+        with open(places + ".json", encoding="utf-8") as f:
+            plan = json.load(f)
+        (cx, cz), half = plan["centre"], plan.get("drawn", 1080.0)
+        row["bounds"] = (cx - half, cz - half, cx + half, cz + half)
+        if os.path.exists(places + "_far.json"):
+            with open(places + "_far.json", encoding="utf-8") as f:
+                far = json.load(f)
+            row["water"], row["tall"] = [[tuple(p) for p in w] for w in far["water"]], far["tall"]
     if "like" in row:
         base = {**LANDS[row["like"]], **{k: v for k, v in row.items() if k not in ("like", "shift")}}
         dx, dz = row["shift"]
@@ -220,6 +237,15 @@ def inside(poly, x, z):
         if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
             hit = not hit
         j = i
+    return hit
+
+
+def within(sides, x, z):
+    """`inside`, by the outline's sides."""
+    hit = False
+    for (bx, bz), (ax, az) in sides:
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            hit = not hit
     return hit
 
 
@@ -401,16 +427,27 @@ def make(name):
                 of(HILL, q[0][0][0], q[0][0][2]).add([k[0] for k in q], [k[1] for k in q], [k[2] for k in q], c, [k[3] for k in q])
 
     # ---- Water: its outline cut into squares, small ones near.
+    own = land.get("bounds", (-sx, -sz, sx, sz))
     for w in water:
         x0, x1, z0, z1 = min(p[0] for p in w), max(p[0] for p in w), min(p[1] for p in w), max(p[1] for p in w)
-        stack = [(x0, z0, max(x1 - x0, z1 - z0))]
+        # (Each square is handed only the sides that pass its rows: no other can change what lies in it.)
+        stack = [(x0, z0, max(x1 - x0, z1 - z0), list(zip(w, w[1:] + w[:1])))]
         while stack:
-            x, z, size = stack.pop()
-            if lies and abs(x) <= sx and abs(x + size) <= sx and abs(z) <= sz and abs(z + size) <= sz:
+            x, z, size, sides = stack.pop()
+            sides = [q for q in sides if min(q[0][1], q[1][1]) <= z + size + 1 and max(q[0][1], q[1][1]) >= z - 1]
+            if lies and x >= own[0] and x + size <= own[2] and z >= own[1] and z + size <= own[3]:
                 continue                    # (the district's own ground and water)
+            if "bounds" in land and size > 28.0 and x < own[2] - 1 and x + size > own[0] + 1 and z < own[3] - 1 and z + size > own[1] + 1:
+                # (Partly in it: a district of today has its water lower than this one, which would hide it.)
+                for i in range(2):
+                    for j in range(2):
+                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, sides))
+                continue
+            if "bounds" in land and own[0] < x + size / 2 < own[2] and own[1] < z + size / 2 < own[3]:
+                continue
             near = max(0.0, math.hypot(max(abs(x + size / 2) - size / 2, 0), max(abs(z + size / 2) - size / 2, 0)))
-            probe = [inside(w, x + size * i / 6.0, z + size * j / 6.0) for i in range(7) for j in range(7)]
-            crossed = any(x - 1 < p[0] < x + size + 1 and z - 1 < p[1] < z + size + 1 for p in w)
+            probe = [within(sides, x + size * i / 6.0, z + size * j / 6.0) for i in range(7) for j in range(7)]
+            crossed = any(x - 1 < p[0] < x + size + 1 and z - 1 < p[1] < z + size + 1 for q in sides for p in q)
             fine = 28.0 if near < 6000 else 90.0
             if all(probe) and not crossed:
                 n = max(1, int(size / 2500.0))
@@ -421,8 +458,8 @@ def make(name):
             elif size > fine and (any(probe) or crossed or size > 700.0):
                 for i in range(2):
                     for j in range(2):
-                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2))
-            elif inside(w, x + size / 2, z + size / 2):
+                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, sides))
+            elif within(sides, x + size / 2, z + size / 2):
                 of(SEA, x + size / 2, z + size / 2).add([(x, 0.22, z), (x + size, 0.22, z), (x + size, 0.22, z + size), (x, 0.22, z + size)], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 4, [255, 255, 255])
 
     # ---- The towers, where they stand.
@@ -430,11 +467,11 @@ def make(name):
     known = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else None
     colours = [paint(c) for c in looks.get("colours", ["#c9b99c", "#b9a98c", "#d6cbb2"])]
     towers = 0
-    for t in known["tall"] if known else []:
+    for t in known["tall"] if known else land.get("tall", []):
         poly = t["poly"]
         x, z = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
         d = math.hypot(x, z)
-        if d < NEAR or t["height"] < 0.006 * d:
+        if known and d < NEAR or t["height"] < 0.006 * d:
             continue
         if len(poly) > 10:
             poly = poly[::max(1, len(poly) // 10)]
@@ -448,7 +485,7 @@ def make(name):
     blocks = 0
     if "sprawl" in land:
         reach, built, (low, high), odd = land["sprawl"]
-        bounds = (known["origin"][0], known["origin"][1], known["origin"][0] + known["cols"] * known["cell"], known["origin"][1] + known["rows"] * known["cell"]) if known else (-2000, -2000, 2000, 2000)
+        bounds = (known["origin"][0], known["origin"][1], known["origin"][0] + known["cols"] * known["cell"], known["origin"][1] + known["rows"] * known["cell"]) if known else land.get("bounds", (-2000, -2000, 2000, 2000))
         pitch = 78.0
         n = int(reach / pitch)
         for i in range(-n, n + 1):

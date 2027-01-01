@@ -493,7 +493,7 @@ City CityOf(const std::string& Name)
 	{
 		N += static_cast<char>(Ch >= 'A' && Ch <= 'Z' ? Ch - 'A' + 'a' : Ch);
 	}
-	static const std::pair<const char*, City> Known[] = {{"riyadh", City::Riyadh}, {"olaya", City::Riyadh}, {"dubai", City::Gulf}, {"deira", City::Gulf}, {"abudhabi", City::Gulf}, {"abu_dhabi", City::Gulf},
+	static const std::pair<const char*, City> Known[] = {{"riyadh", City::Riyadh}, {"olaya", City::Riyadh}, {"dubai", City::Gulf}, {"deira", City::Gulf}, {"abudhabi", City::Gulf}, {"abu_dhabi", City::Gulf}, {"doha", City::Gulf}, {"capital", City::Cairo},
 		{"jeddah", City::Jeddah}, {"cairo", City::Cairo}, {"khartoum", City::Khartoum}, {"damascus", City::Damascus}, {"amman", City::Amman}, {"beirut", City::Beirut},
 		{"baghdad", City::Baghdad}, {"tripoli", City::Tripoli}, {"algiers", City::Algiers}};
 	for (const auto& [Part, Which] : Known)

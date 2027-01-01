@@ -1,5 +1,5 @@
-// A whole round of the combat operation played by simulated keys, with pictures all the way: up the
-// ramp, the seat, the roll, the flight, the ramp opening, the leap, the fall, the dive, the canopy, the
+// A whole round of the combat operation played by simulated keys, with pictures all the way: out of the
+// hall, the commander's words, up the ramp, the seat, the roll, the flight, the ramp opening, the leap, the fall, the dive, the canopy, the
 // flare, the landing; then a gun found, the closing circle, and the bots' fight to its end. What
 // happened is written to the log (OP lines). Tools/op_test.sh runs it:
 //   -WowOp=leap,canopy   pictures only of the steps named so (the round is played all the same)
@@ -70,6 +70,19 @@ public:
 		Me = PC ? PC->GetPawn<AWowCharacter>() : nullptr;
 		GS = World ? World->GetGameState<AWowGameState>() : nullptr;
 		if (!Me || !GS)
+		{
+			return false;
+		}
+		// (The match has run on while the engine found its pace: once more from the start, with all of it
+		// loaded already.)
+		if (!bAgain)
+		{
+			bAgain = true;
+			First = World;
+			World->ServerTravel(TEXT("?Restart"));
+			return false;
+		}
+		if (First == World || !World->HasBegunPlay())
 		{
 			return false;
 		}
@@ -160,6 +173,12 @@ private:
 		Shots = 0;
 		ShotAt = -1e9;
 		bDid = false;
+	}
+
+	void Go(int32 To)
+	{
+		Next();
+		Step = To;
 	}
 
 	double T() const { return Now - StepAt; }
@@ -283,6 +302,8 @@ private:
 	bool bFast = false;
 	bool bPaused = false;
 	bool bReady = false;
+	bool bAgain = false;
+	TWeakObjectPtr<UWorld> First;
 	int32 Warm = 0;
 	UWorld* World = nullptr;
 	APlayerController* PC = nullptr;
@@ -302,6 +323,8 @@ private:
 	int32 Step = 0;
 	int32 Told = -1;
 	int32 MostGuns = 0;
+	int32 Heard = 0;           // the commander's lines, a bit each
+	Talk::Line LineWas = Talk::Nothing;
 	double LastReal = 0.0;
 	bool bPictured = false;
 	TArray<float> Took;
@@ -317,19 +340,79 @@ bool FWowOpCommand::Direct()
 {
 	switch (Step)
 	{
-	case 0:   // Standing by the ramp in the first light of it.
+	case 0:   // In the hall, its door thrown open.
 		StepAt = StepAt == 0.0 ? Now : StepAt;
 		if (!Plane)
 		{
 			return T() > 20.0 && !Test->TestTrue(TEXT("There is a plane"), false);
 		}
-		Strip(TEXT("board_eye"), 0.6, 2);
-		if (T() > 1.3)
+		Strip(TEXT("hall"), 0.55, 4);
+		if (T() > 1.9)
 		{
-			Test->TestTrue(TEXT("The player waits by the ramp"), Me->DropPhase() == Phase::Plane && Plane->Leg() == AWowPlane::ELeg::Board);
-			Next();
+			Test->TestTrue(TEXT("The player stands ready in the hall"), Me->DropPhase() == Phase::Plane && Plane->Leg() == AWowPlane::ELeg::Board && Plane->ToHold(Me->GetActorLocation()).Z > Hold::HallFront);
+			Go(bFast ? 2 : 20);
 		}
 		return false;
+	case 20:  // Out to the commander, and what he says; he and they from all round.
+	{
+		double Into = 0.0;
+		const Talk::Line Says = Plane->Says(Into);
+		const Wow::Vec3 At = Plane->ToHold(Me->GetActorLocation());
+		const double Ahead = Plane->GetActorRotation().Yaw;
+		if (Says != LineWas)
+		{
+			LineWas = Says;
+			Heard |= Says == Talk::Nothing ? 0 : 1 << Says;
+			Shots = 0;
+			UE_LOG(LogTemp, Display, TEXT("OP %6.2f  the commander's line %d, the player at %.1f %.1f"), Now - Began, static_cast<int32>(Says), At.X, At.Z);
+			if (Says == Talk::Where)
+			{
+				int32 Chiefs = 0;
+				for (TActorIterator<AWowCharacter> It(World); It; ++It)
+				{
+					Chiefs += It->ActorHasTag(AWowPlane::ChiefTag) ? 1 : 0;
+				}
+				Test->TestEqual(TEXT("One commander stands before them"), Chiefs, 1);
+			}
+			if (Says == Talk::Job)
+			{
+				for (TActorIterator<AWowCharacter> It(World); It; ++It)
+				{
+					if (It->GetController() && *It != Me && It->DropPhase() == Phase::Plane)
+					{
+						const Wow::Vec3 His = Plane->ToHold(It->GetActorLocation()), Place = Hold::Muster(Plane->OrderOf(*It));
+						Test->TestTrue(FString::Printf(TEXT("A soldier hears him from his own place (at %.1f %.1f, his %.1f %.1f)"), His.X, His.Z, Place.X, Place.Z), FMath::Abs(His.X - Place.X) < 0.6 && FMath::Abs(His.Z - Place.Z) < 0.6);
+					}
+				}
+			}
+		}
+		Press(EKeys::W, At.Z > 20.4);
+		PC->SetControlRotation(FRotator(-3.0, Ahead + (At.Z > 24.0 ? 0.0 : FMath::RadiansToDegrees(FMath::Atan2(-At.X, At.Z - Hold::Chief().Z))), 0.0));
+		switch (Says)
+		{
+		case Talk::Where:
+			if (Into < 0.8) { Back(); Strip(TEXT("chief_heard"), 0.5, 1); }
+			else { Watch(Of(-1925, 75, 62), Of(-1700, 0, 48), 40.f); Strip(TEXT("chief_where"), 0.9, 3); }
+			break;
+		case Talk::Ground:
+			Watch(Of(-1530, 95, 85), Of(-2250, -10, 15), 62.f);
+			Strip(TEXT("chief_ground"), 1.6, 3);
+			break;
+		case Talk::Job:
+			if (Into < 3.0) { Watch(Of(-1950, 620, 60), Of(-1900, 0, 5), 62.f); Strip(TEXT("chief_job"), 1.3, 2); }
+			else { Back(); Strip(TEXT("chief_job_eye"), 1.2, 4); }
+			break;
+		case Talk::Storm:
+			if (Into < 1.4) { Watch(Of(-2520, -170, 95), Of(-1600, 20, 60), 58.f); Strip(TEXT("chief_storm"), 0.6, 2); }
+			else { Go(1); }
+			break;
+		default:
+			Back();
+			Strip(TEXT("out"), 0.6, 4);
+			break;
+		}
+		return T() > 40.0 && !Test->TestTrue(TEXT("The commander came to his end"), false);
+	}
 	case 1:   // The plane from outside: the quarter, the side, behind the ramp.
 	{
 		const FVector From[] = {Of(2900, 2300, 260), Of(300, 3600, 330), Of(-2100, 700, 190), Of(-1500, -150, 160), Of(1100, 900, 220)};
@@ -354,23 +437,41 @@ bool FWowOpCommand::Direct()
 		}
 		return false;
 	}
-	case 2:   // Up the ramp on foot.
+	case 2:   // Round him and up the ramp on foot, once he sends them.
 	{
 		if (bFast)
 		{
 			Press(EKeys::F, !bDid);
 			bDid = true;
-			if (T() > 0.3) { Free(); Next(); }
+			if (T() > 0.3)
+			{
+				Test->TestTrue(TEXT("In his seat at once, and the commander sends the others after him"), Plane->ToHold(Me->GetActorLocation()).Z < Hold::Hinge && Plane->IsTold());
+				Free();
+				Next();
+			}
 			return false;
+		}
+		double Into = 0.0;
+		const Talk::Line Says = Plane->Says(Into);
+		Heard |= Says == Talk::Nothing ? 0 : 1 << Says;
+		if (!Plane->IsTold())
+		{
+			StepAt = Now;
+			return false;
+		}
+		if (!bDid)
+		{
+			bDid = true;
+			Test->TestEqual(TEXT("All six of the commander's lines were said"), Heard, 63);
 		}
 		const Wow::Vec3 At = Plane->ToHold(Me->GetActorLocation());
 		const FRotator Facing = Plane->GetActorRotation();
-		// To the ramp's middle, then straight up it.
-		const double Way = At.Z > Hold::Hinge + Hold::RampLong ? FMath::RadiansToDegrees(FMath::Atan2(0.1 - At.X, At.Z - Hold::Hinge - Hold::RampLong + 0.8)) : FMath::Clamp(-At.X * 40.0, -30.0, 30.0);
+		// Past him, to the ramp's middle, then straight up it.
+		const double Way = At.Z > Hold::Chief().Z - 0.7 ? FMath::RadiansToDegrees(FMath::Atan2(1.5 - At.X, At.Z - Hold::Chief().Z + 1.0)) : At.Z > Hold::Hinge + Hold::RampLong ? FMath::RadiansToDegrees(FMath::Atan2(0.1 - At.X, At.Z - Hold::Hinge - Hold::RampLong + 0.8)) : FMath::Clamp(-At.X * 40.0, -30.0, 30.0);
 		PC->SetControlRotation(FRotator(-4.0, Facing.Yaw + Way, 0.0));
 		Press(EKeys::W, true);
 		Strip(TEXT("walk"), 0.7, 8);
-		if (At.Z < 3.2 || T() > 14.0)
+		if (At.Z < 3.2 || T() > 20.0)
 		{
 			Test->TestTrue(TEXT("The player walked up into the hold"), At.Z < 3.6);
 			UE_LOG(LogTemp, Display, TEXT("OP %6.2f  in the hold at x %.2f z %.2f after %.1f s"), Now - Began, At.X, At.Z, T());
@@ -741,6 +842,9 @@ bool FWowOpCommand::Direct()
 			UE_LOG(LogTemp, Display, TEXT("OP %6.2f  the round is over: phase %d, winner %d, at most %d long guns in hands, player %s"), Now - Began, static_cast<int32>(GS->Phase), GS->Winner, MostGuns, Me->IsAlive() ? TEXT("alive") : TEXT("fallen"));
 			Test->TestTrue(TEXT("The round came to its end"), GS->Phase != EWowMatchPhase::Playing);
 			Test->TestTrue(TEXT("The bots found long guns"), MostGuns > 2);
+			// (It once stood still for a whole round: one bot hung on a parapet by his canopy.)
+			Test->TestFalse(TEXT("The circle still waits for somebody in the air"), GS->bZoneHeld);
+			Test->TestTrue(TEXT("The circle went on"), Now - Began < 400.0 || GS->ZoneState != 0 || GS->ZoneClock < 170.0);
 			Next();
 		}
 		return false;

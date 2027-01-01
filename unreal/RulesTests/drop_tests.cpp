@@ -204,26 +204,61 @@ TEST(drop_hold_walk)
 {
 	using namespace Hold;
 	const double Dt = 1.0 / 60.0;
-	// From the ground behind, up the ramp, into the hold.
+	// Out of the hall by its door, round the commander, up the ramp, into the hold.
 	State Ground;
 	Ground.Ramp = RampDown;
 	Ground.bApron = true;
-	Vec3 At = Queue(3);
-	Vec3 V{};
-	Near(At.Y, -Sill, "waiting on the ground", 1e-9);
-	double Steepest = 0.0;
-	double T = 0.0;
-	while (At.Z > 0.0 && T < 30.0)
+	for (int I : {0, 3, 7, 23})
 	{
-		const Walked W = Step(At, V, {-At.X, 0.0, -1.0}, false, false, Ground, Dt);
-		Steepest = std::max(Steepest, std::fabs(W.At.Y - At.Y));
-		At = W.At;
-		V = W.Velocity;
-		T += Dt;
+		Vec3 At = Queue(I);
+		Vec3 V{};
+		Near(At.Y, HallFloor - Sill, "waiting on the hall's floor", 1e-9);
+		double Steepest = 0.0;
+		double T = 0.0;
+		while (At.Z > 0.0 && T < 40.0)
+		{
+			const double Lane = At.Z > Chief().Z - 1.0 && At.Z < HallFront ? 1.2 : 0.3;
+			const Walked W = Step(At, V, {Lane - At.X, 0.0, std::fabs(At.X) > 1.0 && At.Z > HallFront + 1.0 ? -0.2 : -1.0}, false, false, Ground, Dt);
+			Steepest = std::max(Steepest, std::fabs(W.At.Y - At.Y));
+			Check(std::fabs(W.At.X) <= (W.At.Z > HallFront ? HallHalf : ApronHalf), "inside the hall, and on the apron");
+			Check(std::fabs(W.At.Z - HallFront) > 0.3 || std::fabs(W.At.X) < DoorHalf, "through the door, not the wall");
+			Check(std::hypot(W.At.X - Chief().X, W.At.Z - Chief().Z) > ChiefRound - 1e-6, "round the commander");
+			At = W.At;
+			V = W.Velocity;
+			T += Dt;
+		}
+		Check(At.Z <= 0.0 && T < 30.0, "walked aboard");
+		Near(At.Y, 0.0, "on the hold's floor", 1e-9);
+		Check(Steepest < 0.03, "up the slope, not a step");
 	}
-	Check(At.Z <= 0.0 && T < 14.0, "walked aboard");
-	Near(At.Y, 0.0, "on the hold's floor", 1e-9);
-	Check(Steepest < 0.03, "up the slope, not a step");
+	// Whichever way one pushes from the hall or the apron, one stays within them.
+	for (const Vec3& From : {Queue(1), Muster(4)})
+	{
+		for (int Way = 0; Way < 16; ++Way)
+		{
+			Vec3 P = From;
+			Vec3 U{};
+			for (int I = 0; I < 900; ++I)
+			{
+				const Walked W = Step(P, U, {std::cos(Way * 0.3927), 0.0, std::sin(Way * 0.3927)}, true, false, Ground, Dt);
+				Check(std::fabs(W.At.Z - HallFront) > 0.29 || std::fabs(W.At.X) < DoorHalf, "no way through its front but the door");
+				P = W.At;
+				U = W.Velocity;
+			}
+			Check(std::fabs(P.X) <= ApronHalf && P.Z <= HallBack && P.Z >= Front, "within the hall, the apron and the hold");
+		}
+	}
+	// Each has a place of his own to hear him from, before him and within the apron.
+	for (int I = 0; I < 24; ++I)
+	{
+		const Vec3 A = Muster(I);
+		Check(A.Z > Chief().Z + 2.0 && A.Z < HallFront - 1.0 && std::fabs(A.X) < ApronHalf, "before him, outside the hall");
+		for (int J = 0; J < I; ++J)
+		{
+			Check(std::hypot(A.X - Muster(J).X, A.Z - Muster(J).Z) > 0.9, "not on one another at the talk");
+			Check(std::hypot(Queue(I).X - Queue(J).X, Queue(I).Z - Queue(J).Z) > 0.9, "nor in the hall");
+		}
+	}
 	// Not through the walls, the forward wall, nor (shut) the ramp.
 	State Shut;
 	for (const Vec3& Way : {Vec3{1.0, 0.0, 0.0}, Vec3{-1.0, 0.0, 0.0}, Vec3{0.0, 0.0, 1.0}, Vec3{0.0, 0.0, -1.0}})
@@ -311,4 +346,31 @@ TEST(drop_hands_buttons)
 	Check(!In.Has(Input::Fire) && !In.Has(Input::Aim) && !In.Has(Input::Grenade) && !In.Has(Input::Reload) && !In.Has(Input::Heal),
 		"no firing, aiming, throwing, reloading or healing in the air");
 	Check(In.Has(Input::Jump) && In.Has(Input::Sprint), "jump (the parachute) and the rest still work");
+}
+
+TEST(drop_talk_in_order)
+{
+	// Every line once, in its order, each as long as it takes; "to the plane" the last.
+	double Into = 0.0;
+	Check(Talk::LineAt(0.0, Talk::GoAfter(), Into) == Talk::Nothing, "quiet till they are out");
+	int Was = Talk::Nothing;
+	double From = 0.0;
+	for (double T = 0.0; T < Talk::GoAfter() + 6.0; T += 0.01)
+	{
+		const Talk::Line Now = Talk::LineAt(T, Talk::GoAfter(), Into);
+		if (Now != Was)
+		{
+			if (Was != Talk::Nothing)
+			{
+				Near(T - From, Talk::Takes(static_cast<Talk::Line>(Was)), "as long as it takes", 0.03);
+			}
+			Check(Now == Was + 1 || (Was == Talk::Go && Now == Talk::Nothing), "in order");
+			From = T;
+			Was = Now;
+		}
+	}
+	Check(Was == Talk::Nothing, "and then he is done");
+	// Hurried: they are all aboard already.
+	Check(Talk::LineAt(9.0, 8.5, Into) == Talk::Go && Into > 0.4 && Into < 0.6, "straight to the plane");
+	Check(Talk::LineAt(12.0, 8.5, Into) == Talk::Nothing, "nothing after it");
 }

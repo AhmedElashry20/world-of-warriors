@@ -37,10 +37,10 @@ HEARD = {"BRASS": "smith", "CAFE": "cafe", "BAKERY": "bakery", "CLOTH": "tailor"
 # Umayyad mosque (place in the map's metres, how far round).
 SMITHS = {"cairo": ((58.0, 200.0), 60.0), "damascus": ((-74.0, 135.0), 70.0)}
 WATER = {"beirut": "sea", "tripoli": "sea", "algiers": "sea", "abudhabi": "sea", "dubai": "creek", "deira": "creek", "khartoum": "river", "baghdad": "river",
-         "damascus": "stream", "jeddah": "", "jeddah_hamra": "sea"}
+         "damascus": "stream", "jeddah": "", "dubai_downtown": "lake", "dubai_marina": "creek", "doha_westbay": "sea", "riyadh_kafd": "", "capital_cbd": "", "jeddah_hamra": "sea"}
 # Where most of what one walks on is earth.
 UNPAVED = {"town", "khartoum"}
-REGION = {"riyadh": "najd", "riyadh_olaya": "najd", "town": "najd", "dubai": "gulf", "deira": "gulf", "abudhabi": "gulf", "jeddah": "hijaz", "jeddah_hamra": "hijaz",
+REGION = {"riyadh": "najd", "riyadh_olaya": "najd", "riyadh_kafd": "najd", "capital_cbd": "egypt", "town": "najd", "dubai": "gulf", "dubai_downtown": "gulf", "dubai_marina": "gulf", "doha_westbay": "gulf", "deira": "gulf", "abudhabi": "gulf", "jeddah": "hijaz", "jeddah_hamra": "hijaz",
           "cairo": "egypt", "cairo_downtown": "egypt", "khartoum": "sudan", "damascus": "levant", "beirut": "levant", "amman": "levant", "baghdad": "iraq",
           "tripoli": "maghreb", "algiers": "maghreb"}
 
@@ -152,6 +152,20 @@ def props(c):
         if what:
             for x, y, z in at:
                 c.add(what, x, y + up, z)
+
+
+# A modern district's things (Tools/modern/things.py) by their names: what each is heard as, and how high.
+MODERN = {"cafe_set": ("cafe", 0.8), "chiller": ("plant", 1.0), "vent": ("cooler", 0.6), "fridge": ("cooler", 1.0), "charger": ("box", 1.0), "doorway": ("shutter", 1.3), "parasol": ("awning", 2.4),
+          "palm0": ("palm", 7.0), "palm1": ("palm", 7.0), "jet": ("fountain", 0.4)}
+
+
+def modern(c):
+    for i in c.d["instances"]:
+        heard = MODERN.get(i["mesh"][5:])
+        if heard:
+            for x, y, z in c.read(i["at"], i["count"], 20, "<f4")[:, 9:12]:
+                if y < 30:
+                    c.add(heard[0], x, y + heard[1], z)
 
 
 def fronts(c):
@@ -340,8 +354,11 @@ def town(c):
 
 def make(name):
     c = City(name)
-    props(c)
-    trades(c, fronts(c))
+    if c.d.get("modern"):
+        modern(c)
+    else:
+        props(c)
+        trades(c, fronts(c))
     streets(c)
     houses(c)
     shore(c)
@@ -352,7 +369,7 @@ def make(name):
         c.add("square", at[0], 1.0, at[1])
     generators(c)
     places = thin(c)
-    data = {"city": name, "region": REGION.get(name, "levant"), "style": c.d["style"], "water": WATER.get(name, ""),
+    data = {"city": name, "region": REGION.get(name, "levant"), "style": "gulf_modern" if c.d.get("modern") else c.d["style"], "water": WATER.get(name, ""),
             "centre": [round(q, 1) for q in c.centre], "half": c.d["play"]["half"], "paved": name not in UNPAVED, "places": places}
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, level_of(name) + ".json")

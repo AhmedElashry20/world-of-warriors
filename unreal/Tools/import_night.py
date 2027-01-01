@@ -33,6 +33,8 @@ def lamps(name):
     export = os.path.join(REPO, "unreal", "Import", "Cities", name)
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
+    if city.get("modern"):
+        return [tuple(p) for p in city["lamps"]], [tuple(p) for p in city["indoor_lamps"]]
     lit = {i for i, m in enumerate(city["materials"]) if cm.is_lamp(m)}
     street, doors = [], []
     with open(os.path.join(export, "city.bin"), "rb") as f:
@@ -107,6 +109,8 @@ def main(name):
     place = lambda p: unreal.Vector(-p[2] * 100.0, p[0] * 100.0, p[1] * 100.0)   # noqa: E731 (WowConvert.h)
     a.set_editor_property("lamps", [place(p) for p in street])
     a.set_editor_property("lanterns", [place(p) for p in doors])
+    with open(os.path.join(REPO, "unreal", "Import", "Cities", name, "city.json"), encoding="utf-8") as f:
+        a.set_editor_property("modern", bool(json.load(f).get("modern")))
 
     dome = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector())
     dome.set_actor_label("Sky")

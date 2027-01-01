@@ -39,6 +39,11 @@ namespace
 	// The old sodium lamps and the cold white ones put up since.
 	const FLinearColor SodiumColour(1.f, 0.56f, 0.24f);
 	const FLinearColor LedColour(0.78f, 0.88f, 1.f);
+	// A new district's: over the road, and by its paths and in its arcades.
+	const FLinearColor ModernColour(1.f, 0.86f, 0.70f), ModernLowColour(1.f, 0.78f, 0.56f);
+	constexpr double ModernLow = 600.0;          // cm: a lamp under this height is a low one
+	constexpr float ModernLowShare = 0.11f;      // of a street lamp's light
+	constexpr float ModernLanternShare = 2.4f;   // of a door lantern's
 }
 
 AWowStreetLights::AWowStreetLights()
@@ -80,7 +85,7 @@ void AWowStreetLights::BeginPlay()
 			L->SetupAttachment(RootComponent);
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetIntensityUnits(ELightUnits::Candelas);
-			L->SetLightColor(bStreet ? LampColour : bRoom ? RoomColour : LanternColour, false);
+			L->SetLightColor(bStreet ? LampColour : bRoom ? RoomColour : bModern ? ModernLowColour : LanternColour, false);
 			L->SetAttenuationRadius(bStreet ? 2100.f : !bRoom ? 900.f : bShadows ? 1100.f : 480.f);
 			L->SetSourceRadius(bStreet ? 14.f : 6.f);
 			// (A room's without its shadows would shine through its walls: then it does with less reach.)
@@ -95,7 +100,10 @@ void AWowStreetLights::BeginPlay()
 		}
 	};
 	AllLamps = Lamps;
-	FillDarkStreets();
+	if (!bModern)
+	{
+		FillDarkStreets();
+	}
 	const int32 Level = FMath::Clamp(Scalability::GetQualityLevels().ShadowQuality, 0, static_cast<int32>(UE_ARRAY_COUNT(LampPools)) - 1);
 	Make(Kinds[0], AllLamps, LampPools[Level], 16000.0, true);
 	Make(Kinds[1], Lanterns, LanternPool, 8000.0, false);
@@ -257,7 +265,7 @@ void AWowStreetLights::Pick(FKind& Kind, const FVector& Eye)
 			// (A street was done at a time: the lamps near each other are mostly of a kind.)
 			const uint32 Street = GetTypeHash(FIntPoint(FMath::FloorToInt32(Places[I].X / 9000.0), FMath::FloorToInt32(Places[I].Y / 9000.0)));
 			const float Own = static_cast<float>((Street * 2654435761u) >> 8) / 16777216.f;
-			Kind.Pool[Free]->SetLightColor(Own < Cold ? LedColour : FMath::Lerp(SodiumColour, LampColour, Own), false);
+			Kind.Pool[Free]->SetLightColor(bModern ? (Places[I].Z < ModernLow ? ModernLowColour : ModernColour) : Own < Cold ? LedColour : FMath::Lerp(SodiumColour, LampColour, Own), false);
 		}
 	}
 }
@@ -270,8 +278,10 @@ void AWowStreetLights::Shine(FKind& Kind, const FVector& Eye, float Candela, flo
 		float Power = 0.f;
 		if (Kind.At[I] != INDEX_NONE)
 		{
-			const double D = FVector::Dist2D((*Kind.Places)[Kind.At[I]], Eye);
-			Power = Candela * Night * static_cast<float>(1.0 - FMath::SmoothStep(Kind.Fade * 0.67, Kind.Fade, D));
+			const FVector& Place = (*Kind.Places)[Kind.At[I]];
+			const double D = FVector::Dist2D(Place, Eye);
+			const float Share = !bModern ? 1.f : &Kind == &Kinds[1] ? ModernLanternShare : &Kind == &Kinds[0] && Place.Z < ModernLow ? ModernLowShare : 1.f;
+			Power = Candela * Share * Night * static_cast<float>(1.0 - FMath::SmoothStep(Kind.Fade * 0.67, Kind.Fade, D));
 		}
 		const bool bOn = Power > Candela * 0.004f;
 		if (bOn && !FMath::IsNearlyEqual(L->Intensity, Power, Candela * 0.004f))

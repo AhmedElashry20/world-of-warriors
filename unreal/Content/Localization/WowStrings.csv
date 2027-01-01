@@ -1947,12 +1947,47 @@ account.files,Open the folder of logs and crashes
 account.files.told,"Did something go wrong? The game keeps a small file about each time it is opened, with nothing about you in it. Read it, and send it to us if you like."
 range.loading_map,Loading {map}…
 op.board,"Walk up the ramp and take a seat, or [{key}] to sit at once"
+op.listen,"Hear the commander out, or [{key}] to take your seat at once"
 op.wait,Aboard: take-off when everybody is in
 op.stand_by,Stand by the ramp: jump on the green light
 op.fall,"Forward to dive, back to lie flat and fall slower"
 op.steer,Turn with left and right; back is the brake
 op.flare,Pull back now for a soft landing
 op.zone_held,The circle starts when everybody is on the ground
+chief.name,Commander
+chief.gather,"Gather round, men! Come close and listen."
+chief.where,"Today we drop into {place}, {city}."
+chief.where_night,"Tonight we drop into {place}, {city}."
+chief.job_0,"We jump with a pistol and nothing else. The moment you land: nearest house, find a rifle, and back to your squad."
+chief.job_1,"A supply crate is coming down inside the circle. We reach it before they do, and we take what is in it."
+chief.job_2,"First we take the high ground, then we shut the streets on them, one by one."
+chief.storm,"The storm closes in from every side. Stay inside the circle, eyes on your mate, and whoever falls we pick up."
+chief.go,"Nobody leaves anybody behind. To the plane, move!"
+chief.at_Abudhabi,An old white fort with towers all round it. Open ground: do not cross it standing up.
+chief.at_Algiers,"The Casbah climbs a hill, all steps and narrow lanes. Who holds the top holds it all."
+chief.at_Amman,"Hills facing hills. They will see you from the other side, so keep to the walls."
+chief.at_Baghdad,"The booksellers' street, and the river behind it. Arches and shops, a corner every ten steps."
+chief.at_Beirut,Wide stone streets and long arcades. They shoot from far here: watch the windows.
+chief.at_Cairo,"Al-Muizz Street, a thousand years old. A narrow lane with roofs over it: the danger is above you."
+chief.at_CairoDowntown,"Tall old buildings and wide squares. Do not stand in a square, not for a second."
+chief.at_CapitalCbd,"Towers so high you will not see their tops, and wide empty roads. Move from cover to cover."
+chief.at_Damascus,The old city: covered markets and houses round their courtyards. The fight is at arm's length.
+chief.at_Deira,"The old markets by the creek, crowded and tight. A shotgun is worth more than a rifle here."
+chief.at_DohaWestbay,"Glass towers along the sea. Glass gives no cover, and the corniche hides nobody."
+chief.at_Dubai,Al Fahidi: wind towers and sand-coloured lanes that all look alike. Keep your map open.
+chief.at_DubaiDowntown,"The tallest tower in the world is over your heads, and a lake in the middle. Go round the water, not across it."
+chief.at_DubaiMarina,"Towers on both banks and water between them. The bridges are the key: hold a bridge, hold the bank."
+chief.at_Jeddah,"Al-Balad, houses with wooden bay windows. Behind every one of them may be a rifle."
+chief.at_JeddahHamra,"Wide streets close to the sea, few walls to hide behind. Use the cars, and keep moving."
+chief.at_Khartoum,"The Arab market: sheds, stalls and dust. You will hear them before you see them."
+chief.at_Riyadh,"Al-Dirah: mud houses and flat roofs. The roofs are a road of their own, so look up."
+chief.at_RiyadhKafd,"The financial district: towers of glass and halls you can walk through. Take the halls, not the street."
+chief.at_RiyadhOlaya,"Olaya: a wide road between towers. Cross it once, fast, and with smoke."
+chief.at_Town,A small walled town: four gates and one square. The square is a trap.
+chief.at_Tripoli,"The old city by the sea: arches, white lanes and closed doors. Go in by twos."
+chief.where_one,Today we drop into {place}.
+chief.where_night_one,Tonight we drop into {place}.
+chief.at,"Houses, streets and roofs. Learn them before they do."
 ui.home.together,Play with others
 together.mode,Mode
 together.city,City
@@ -2380,6 +2415,16 @@ ui.map.damascus,Damascus: the old city
 ui.map.damascus_line,"Covered markets, black and white stone"
 ui.map.dubai,Dubai: Al Fahidi
 ui.map.dubai_line,Wind towers over narrow lanes
+ui.map.dubaidowntown,Dubai: Downtown
+ui.map.dubaidowntown_line,The tallest tower on earth and the lake at its foot
+ui.map.dubaimarina,Dubai: Marina
+ui.map.dubaimarina_line,Towers round the water and a walk along its edge
+ui.map.dohawestbay,Doha: West Bay
+ui.map.dohawestbay_line,Glass towers and the corniche by the sea
+ui.map.riyadhkafd,Riyadh: Financial District
+ui.map.riyadhkafd_line,Cut-glass towers under the train that rides one rail
+ui.map.capitalcbd,New Capital: Business District
+ui.map.capitalcbd_line,The tallest tower in Africa and wide open squares
 ui.map.deira,Dubai: Deira
 ui.map.deira_line,The gold market and the creek
 ui.map.abudhabi,Abu Dhabi: Qasr Al Hosn
