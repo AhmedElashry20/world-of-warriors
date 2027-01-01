@@ -518,6 +518,15 @@ void SWowGlass::DrawPrompts(const FWowPen& Pen) const
 			KeyLine(Pen, KeyFor(Wow::Input::Use), L, {Mid, Size.Y * 0.7f + Lower * 0.8f}, 36.f, 1.f, Colour::Bright);
 		}
 	}
+	// Off a roof: the canopy again.
+	const UWowMovementComponent* Legs = Now.Me && Now.bAlive && !Now.bInAir ? Cast<UWowMovementComponent>(Now.Me->GetCharacterMovement()) : nullptr;
+	if (Legs && Legs->CanOpenAgain())
+	{
+		bAir = true;
+		FWowLabel& L = Say("drop", 25.f, true);
+		L.SetKey(TEXT("ui.hud.chute"));
+		KeyLine(Pen, KeyFor(Wow::Input::Jump), L, {Mid, Size.Y * 0.7f}, 36.f, 1.f, Colour::Bright);
+	}
 	if (!bAir && PromptIn > 0.01f && Now.bAlive)
 	{
 		KeyLine(Pen, Now.PC->PromptHasKey() ? KeyFor(Wow::Input::Use) : FKey(), Say("prompt", 23.f, true), {Mid, Size.Y * 0.665f + Lower + 8.f * (1.f - PromptIn)}, 34.f, PromptIn);
@@ -580,6 +589,16 @@ void SWowGlass::DrawDeath(const FWowPen& Pen) const
 		Pen.Box({Pen.bRtl ? Mid + 120.f - 240.f * Share : Mid - 120.f, Next + 22.f}, {240.f * Share, 5.f}, Fade(Colour::Brass, A), Round(2.f), 2);
 	}
 	Pen.Text(Back, {Mid, Next}, Fade(Colour::Bright, A), {0.5f, 0.5f}, 2);
+}
+
+float SWowGlass::RowTall() const
+{
+	int32 Most = (Table.Num() + 1) / 2;
+	for (int32 T = 0; T < 2 && !bEach; ++T)
+	{
+		Most = FMath::Max(Most, Table.FilterByPredicate([T](const FPlace& P) { return P.Team == T; }).Num());
+	}
+	return FMath::Clamp((Size.Y - Safe.Bottom - 564.f) / FMath::Max(1, Most), 30.f, 46.f);
 }
 
 // One side's players, the best first: `At` its corner, `W` its width; `First` tells the two sides' words apart.

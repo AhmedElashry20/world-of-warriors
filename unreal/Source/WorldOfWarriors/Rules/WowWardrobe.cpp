@@ -222,6 +222,29 @@ int CellOf(const Wardrobe::Choice& C, int Across, int Cells, int Along, int Rows
 	return C.Turns[static_cast<std::size_t>(I) % C.Turns.size()] - '0';
 }
 
+bool Wardrobe::Choice::IsSober(bool* bEarth) const
+{
+	constexpr double Grey = 0.14, Earth = 0.30;    // (between the strongest and the weakest of its red, green and blue)
+	bool bAll = true, bWarm = false;
+	double Light = 0.0;
+	for (const unsigned C : Stops)
+	{
+		const double R = (C >> 16 & 255u) / 255.0, G = (C >> 8 & 255u) / 255.0, B = (C & 255u) / 255.0;
+		const double Most = std::max({R, G, B}), Off = Most - std::min({R, G, B});
+		// Sand is half-way from red to yellow, or nearer yellow; the last green is not half-way from green to blue.
+		const bool bSand = Most == R && G >= B && (G - B) >= 0.5 * Off;
+		const bool bGreen = Most == G && (R >= B || B - R < 0.2 * Off);
+		Light += Most / static_cast<double>(Stops.size());
+		bAll = bAll && (Off <= Grey || (Off <= Earth && (bSand || bGreen)));
+		bWarm = bWarm || (Off > 0.07 && (bSand || bGreen));
+	}
+	if (bEarth)
+	{
+		*bEarth = bWarm;
+	}
+	return bAll && Light < 0.72;    // (nor snow: there is none here)
+}
+
 Outfit OfBot(const Wardrobe& W, unsigned Number)
 {
 	unsigned Seed = Number * 4099u + 17u;
@@ -236,8 +259,12 @@ Outfit OfBot(const Wardrobe& W, unsigned Number)
 	std::vector<const Wardrobe::Set*> Whole;
 	for (const Wardrobe::Set& S : W.Sets)
 	{
-		const bool bCitys = std::any_of(S.Pieces.begin(), S.Pieces.end(), [&W](const auto& P) { const Wardrobe::Choice* C = W.Find(P.first, P.second); return C && !C->City.empty(); });
-		if (!S.Pieces.empty() && !bCitys)
+		// (What is round his neck may be red and white: a shemagh is.)
+		const bool bNot = std::any_of(S.Pieces.begin(), S.Pieces.end(), [&W](const auto& P) {
+			const Wardrobe::Choice* C = P.first == "gun" || P.first == "chute" ? nullptr : W.Find(P.first, P.second);
+			return C && (!C->City.empty() || (P.first != "face" && !C->IsSober()));
+		});
+		if (!S.Pieces.empty() && !bNot && !S.bCivilian)
 		{
 			Whole.push_back(&S);
 		}
@@ -250,10 +277,19 @@ Outfit OfBot(const Wardrobe& W, unsigned Number)
 	const auto Tops = W.Choices.find("top");
 	if (Next(3) == 0 && Tops != W.Choices.end())
 	{
+		bool bEarth = false;
+		if (const auto Legs = Out.find("pants"); Legs != Out.end())
+		{
+			if (const Wardrobe::Choice* C = W.Find("pants", Legs->second))
+			{
+				C->IsSober(&bEarth);
+			}
+		}
 		std::vector<const Wardrobe::Choice*> Plain;
 		for (const Wardrobe::Choice& C : Tops->second)
 		{
-			if (C.City.empty() && !C.Stops.empty() && C.Name.compare(0, 4, "civ_") != 0)
+			bool bToo = false;
+			if (C.City.empty() && !C.Stops.empty() && C.Name.compare(0, 4, "civ_") != 0 && C.IsSober(&bToo) && bToo == bEarth)
 			{
 				Plain.push_back(&C);
 			}

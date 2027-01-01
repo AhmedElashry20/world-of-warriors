@@ -11,6 +11,8 @@
 
 #include "WowBotController.generated.h"
 
+class AWowGameMode;
+class AWowPickup;
 class AWowCharacter;
 
 UCLASS()
@@ -36,6 +38,10 @@ public:
 
 	// On his way out of where no way leads from.
 	bool IsStray() const { return bStray; }
+	// What he has set out for, of all that lies about.
+	const AWowPickup* GetErrand() const { return Errand.Get(); }
+	// What he is about, in a few words (for the tests).
+	FString Tell() const;
 	Wow::Ai::Brain* GetBrain() const { return Brain.Get(); }
 	// How far it has made out whom it stands guard against (the mode's say: AWowGameMode::BotIsWary).
 	const Wow::Ai::Notice& GetNotice() const { return Notice; }
@@ -76,6 +82,16 @@ private:
 	Wow::Vec2 LandAt(const Wow::Vec2& Want);
 	bool bLandAt = false;
 	Wow::Vec2 LandWant, LandSpot;
+	// A thing lying about that he goes and gets, his mode willing (AWowGameMode::BotFetches): one he can walk to, no
+	// mate's, and left alone for good when he comes no nearer to having it.
+	bool Fetch(double DeltaSeconds, const AWowGameMode& Mode, FVector& Out);
+	TWeakObjectPtr<const AWowPickup> Errand;
+	TSet<TWeakObjectPtr<const AWowPickup>> NotThat;
+	FVector ErrandAt = FVector::ZeroVector;  // (the ground beside it)
+	double ErrandLeft = 0.0;
+	double ErrandNear = 0.0;
+	double FetchAt = 0.0;
+	bool bAtErrand = false;
 	// The way: by the navigation mesh, or a step straight there.
 	void Walk(const Wow::Ai::Intent& I, float DeltaSeconds);
 	// A teammate who is down and has nobody nearer: `Out` where he lies.
@@ -97,6 +113,7 @@ private:
 	bool bStrayLow = false;
 	int32 StrayTries = 0;
 	FVector StrayTo = FVector::ZeroVector;
+	bool bOffRoof = false;  // (under the canopy from there: on to StrayTo)
 	bool bWalking = false;
 	// Out of rounds with somebody near: the pistol, until it is quiet.
 	bool bPistol = false;

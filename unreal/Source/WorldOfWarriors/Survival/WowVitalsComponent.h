@@ -161,6 +161,7 @@ public:
 	void SetArmour(float InVest, float InHelmet);
 	// Server: the rules' armour (picking a vest up changes it); Changed() after.
 	Wow::Armour& GetArmour() { return Armour; }
+	const Wow::Armour& GetArmour() const { return Armour; }
 	void Changed()
 	{
 		bSuppliesDirty = true;

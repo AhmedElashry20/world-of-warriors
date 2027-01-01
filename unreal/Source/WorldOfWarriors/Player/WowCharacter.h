@@ -98,6 +98,8 @@ public:
 	const FVector& GetDoorSpot() const { return DoorSpot; }
 
 	// ---- Knocked down (a squad's soldier: Wow::Downed) ----
+	bool HasCanopy() const { return bCanopy; }
+	void GiveCanopy() { bCanopy = true; }
 	bool IsKnocked() const { return bKnocked; }
 	// How far a mate has got with raising it, 0 .. 1.
 	float ReviveShare() const { return Reviving / 255.f; }
@@ -222,6 +224,10 @@ protected:
 
 	UPROPERTY(Replicated)
 	bool bKnocked = false;
+
+	// The canopy on his back, packed again after each landing (Wow::Drop::OpensAgain): his who came by the plane.
+	UPROPERTY(Replicated)
+	bool bCanopy = false;
 
 	UPROPERTY(Replicated)
 	uint8 Reviving = 0;

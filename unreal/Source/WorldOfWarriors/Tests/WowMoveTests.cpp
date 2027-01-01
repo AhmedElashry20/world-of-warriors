@@ -45,8 +45,8 @@
 
 namespace
 {
-	enum class EMove : uint8 { Pace, Slide, Prone, Vault, Climb, Over, Window, Lean, Behind, Hit, Down, Drop, Death };
-	const TCHAR* const MoveNames[] = {TEXT("pace"), TEXT("slide"), TEXT("prone"), TEXT("vault"), TEXT("climb"), TEXT("over"), TEXT("window"), TEXT("lean"),
+	enum class EMove : uint8 { Pace, Slide, Prone, Vault, Climb, Over, Window, Lean, Roof, Behind, Hit, Down, Drop, Death };
+	const TCHAR* const MoveNames[] = {TEXT("pace"), TEXT("slide"), TEXT("prone"), TEXT("vault"), TEXT("climb"), TEXT("over"), TEXT("window"), TEXT("lean"), TEXT("roof"),
 		TEXT("behind"), TEXT("hit"), TEXT("down"), TEXT("drop"), TEXT("death")};
 
 	void Hold(APlayerController* PC, const FKey& K, bool bDown)
@@ -115,6 +115,7 @@ namespace
 		Box(World, 0.125, 8.65, 0.9, 0.25, 1.3, 1.2);        // and either side
 		Box(World, 0.125, 11.35, 0.9, 0.25, 1.3, 1.2);
 		Box(World, -6.0, 16.0, 0.0, 6.0, 0.4, 3.0);          // a wall to lean into
+		Box(World, -32.0, 32.0, 0.0, 6.0, 6.0, 15.0);        // a roof to leap off
 	}
 
 	// The bots out of it, but one that is wanted.
@@ -138,6 +139,10 @@ namespace
 	{
 		Cast<ACharacter>(Me)->GetCharacterMovement()->StopMovementImmediately();
 		Me->TeleportTo(StageMiddle(Me->GetWorld()) + FVector(Ahead, Right, Up + 0.92) * 100.0, FRotator::ZeroRotator, false, true);
+		if (AWowCharacter* Him = Up > 10.0 ? Cast<AWowCharacter>(Me) : nullptr)
+		{
+			Him->GiveCanopy();  // (on the roof: as one who came by the plane)
+		}
 	}
 
 	// Asked of the server by the test's client.
@@ -329,9 +334,10 @@ private:
 		case EMove::Window: Right = 10.0; Ahead = -3.0; break;
 		case EMove::Pace: case EMove::Slide: Right = -16.0; Ahead = -15.0; break;
 		case EMove::Behind: case EMove::Hit: case EMove::Death: Right = -20.0; Ahead = -10.0; break;
+		case EMove::Roof: Right = 32.0; Ahead = -32.0; break;
 		default: Right = -16.0; break;
 		}
-		Put(PC, Me, Ahead, Right, 0.0);
+		Put(PC, Me, Ahead, Right, Moves[Index] == EMove::Roof ? 15.0 : 0.0);
 		if (UWowVitalsComponent* V = Me->GetVitals(); Me->HasAuthority() && V && V->HasSheet() && Me->IsAlive())
 		{
 			V->Treated(true);
@@ -716,6 +722,36 @@ private:
 			}
 			return T > 6.0 && Fail(TEXT("being knocked down"));
 
+		case EMove::Roof:
+			if (Phase == 0 && T > 0.2)
+			{
+				Was = Me->GetVitals()->GetHealth();
+				Hold(PC, EKeys::W, true);
+				Phase = 1;
+			}
+			// Half a second over the edge: the key.
+			else if (Phase == 1 && Me->GetVelocity().Z < -450.0)
+			{
+				Begin(T);
+				Test->TestTrue(TEXT("falling off a roof, the canopy can be opened"), Move->CanOpenAgain());
+				Hold(PC, EKeys::SpaceBar, true);
+				Phase = 2;
+			}
+			else if (Phase == 2 && T - Mark > 0.25)
+			{
+				Hold(PC, EKeys::SpaceBar, false);
+				Test->TestTrue(TEXT("and the jump key opens it"), Me->DropPhase() == Wow::Drop::Phase::Chute);
+				Phase = 3;
+			}
+			else if (Phase == 3 && Move->IsMovingOnGround())
+			{
+				const float Left = Me->GetVitals()->GetHealth();
+				Test->AddInfo(FString::Printf(TEXT("ROOF: fifteen metres down in %.1f s, %.1f m from the edge"), T - Mark, (Me->GetActorLocation().X - Base.X) / 100.0 + 29.0));
+				Test->TestTrue(FString::Printf(TEXT("down unhurt (%.0f, then %.0f)"), Was, Left), Left >= Was - 0.5f && !Me->GetVitals()->GetSheet().bLegWound);
+				return true;
+			}
+			return T > 14.0 && Fail(TEXT("the leap off a roof"));
+
 		case EMove::Drop:
 			if (Phase == 0 && T > 0.2)
 			{
@@ -808,7 +844,7 @@ private:
 	void Picture(UWorld* World, APlayerController* PC, const AWowCharacter* Me, double T)
 	{
 		static const TMap<EMove, double> Long = {{EMove::Slide, 1.2}, {EMove::Prone, 2.0}, {EMove::Vault, 0.7}, {EMove::Climb, 1.1}, {EMove::Over, 1.0}, {EMove::Window, 1.0},
-			{EMove::Lean, 1.0}, {EMove::Behind, 2.6}, {EMove::Hit, 0.55}, {EMove::Down, 2.6}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
+			{EMove::Lean, 1.0}, {EMove::Roof, 4.0}, {EMove::Behind, 2.6}, {EMove::Hit, 0.55}, {EMove::Down, 2.6}, {EMove::Drop, 1.6}, {EMove::Death, 3.1}};
 		const double* Whole = Long.Find(Moves[Index]);
 		const bool bOwn = bEyes || Moves[Index] == EMove::Behind || Moves[Index] == EMove::Death || Moves[Index] == EMove::Hit;
 		if (!Whole)

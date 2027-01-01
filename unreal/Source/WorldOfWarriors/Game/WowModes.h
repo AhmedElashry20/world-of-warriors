@@ -67,8 +67,13 @@ public:
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void Tick(float DeltaSeconds) override;
-	// A bot with no long gun goes for the nearest; else to a place in the circle, moving on in it.
+	// Each side goes about in fours. The four of a player keeps with him; any other goes from place to place in
+	// the circle to come, its men a few metres from each other.
 	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
+	// A long gun first, from far if need be; then, for the first minutes, what it lacks; later only what is on its way.
+	virtual const AWowPickup* BotFetches(const AController* Bot, TFunctionRef<bool(const AWowPickup&)> May) const override;
+	virtual const AWowCharacter* BotLead(const AController* Bot) const override;
+	virtual bool BotLands(const AController* Bot, Wow::Vec2& Out) const override;
 	// As PUBG's squads: a first fall only knocks a soldier down while one of his own still stands to
 	// come for him; when none does any more, those who are down are out.
 	virtual bool MateStands(const AWowCharacter* Soldier) const override;
@@ -82,6 +87,16 @@ protected:
 
 private:
 	TUniquePtr<Wow::ShrinkingZone> Zone;
+	// The four `Bot` is of (numbered over both sides), its place in it, and the player who leads it, if one does.
+	struct FFour
+	{
+		int32 Number = 0;
+		int32 Of = 2;   // (fours there are, both sides')
+		int32 Man = 0;
+		const AWowCharacter* Lead = nullptr;
+	};
+	FFour FourOf(const AController* Bot) const;
+	double PlayBegan = 0.0;
 	// Seconds since nobody is aboard any more while somebody is still in the air.
 	double AirSince = 0.0;
 	// This round's plane, waiting on its strip (made the first time somebody is to board).

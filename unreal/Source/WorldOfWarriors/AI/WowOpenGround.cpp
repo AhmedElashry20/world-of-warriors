@@ -11,7 +11,7 @@ namespace
 	constexpr double HalfWidth = 3800.0;
 }
 
-bool WowGround::Open(UWorld* World, const FVector& Near, double Reach, double Radius, FVector& Out)
+bool WowGround::Open(UWorld* World, const FVector& Near, double Reach, double Radius, FVector& Out, bool bSky)
 {
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
 	const ANavigationData* Ground = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
@@ -45,6 +45,12 @@ bool WowGround::Open(UWorld* World, const FVector& Near, double Reach, double Ra
 			}
 			const double Worth = Room - 0.5 * R / FMath::Max(Reach, 1.0);
 			if (Worth <= Best)
+			{
+				continue;
+			}
+			FHitResult Roof;
+			if (bSky && World->SweepSingleByObjectType(Roof, On.Location + FVector(0.0, 0.0, 40000.0), On.Location + FVector(0.0, 0.0, 260.0), FQuat::Identity,
+						FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeSphere(180.f)))
 			{
 				continue;
 			}

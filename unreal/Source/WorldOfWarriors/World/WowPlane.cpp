@@ -11,6 +11,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -119,6 +120,7 @@ void AWowPlane::Prepare(const Flight& F, const FVector& StripAt, float StripYaw)
 	Sortie.BoardAt = Clock;
 	Sortie.GoAt = Clock + Talk::GoAfter();
 	Seats.Empty();
+	Left.Empty();
 	Orders.Empty();
 	NextSeat = 0;
 	SetActorTransform(PlaceNow());
@@ -315,6 +317,27 @@ double AWowPlane::JumpShareOf(int32 Seat) const
 	return BotJumpShare(static_cast<uint64>(Seat) * 977u + static_cast<uint64>(FMath::Abs(Sortie.From.X)));
 }
 
+double AWowPlane::GoesAt(const AWowCharacter* Bot, int32 Seat) const
+{
+	const AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	const AWowCharacter* Lead = Mode && Bot ? Mode->BotLead(Bot->GetController()) : nullptr;
+	Wow::Vec2 Want;
+	if (!Lead && Mode && Bot && Sortie.Duration > 0.f && Mode->BotLands(Bot->GetController(), Want))
+	{
+		// Where the way passes nearest to the place he goes for, a little before it; his four one after the other.
+		const double Fast = FMath::Max(100.0, Sortie.Velocity.Size2D());
+		const double Near = FVector::DotProduct(WowConvert::GroundToUnreal(Want, Sortie.From.Z) - Sortie.From, Sortie.Velocity.GetSafeNormal2D());
+		return FMath::Clamp((Near - 7000.0) / Fast / Sortie.Duration, 0.03, 0.9) + 0.3 * (Seat % 4) / Sortie.Duration;
+	}
+	if (!Lead)
+	{
+		return JumpShareOf(Seat);
+	}
+	// A player's own men jump after him, one at a time; he stays to the end, and so do they.
+	const double* Gone = Left.Find(Lead);
+	return Gone ? *Gone + (0.5 + 0.35 * (Seat % 4)) / FMath::Max(1.0, Sortie.Duration) : 0.985;
+}
+
 FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap, bool& bHurry)
 {
 	bLeap = bHurry = false;
@@ -351,13 +374,13 @@ FVector AWowPlane::BotWish(AWowCharacter* Bot, bool& bLeap, bool& bHurry)
 		for (const TPair<TWeakObjectPtr<const AWowCharacter>, int32>& Other : Seats)
 		{
 			const AWowCharacter* O = Other.Key.Get();
-			if (O && O != Bot && O->DropPhase() == Phase::Plane && !O->IsPlayerControlled() && JumpShareOf(Other.Value) < JumpShareOf(Mine))
+			if (O && O != Bot && O->DropPhase() == Phase::Plane && !O->IsPlayerControlled() && GoesAt(O, Other.Value) < GoesAt(Bot, Mine))
 			{
 				++Ahead;
 			}
 		}
 		To = {Mine % 2 == 0 ? -0.38 : 0.38, 0.0, Hold::Hinge - 0.7 - 0.55 * Ahead};
-		if (Share() >= JumpShareOf(Mine))
+		if (Share() >= GoesAt(Bot, Mine))
 		{
 			bLeap = true;
 			return FVector::ZeroVector;
@@ -430,6 +453,16 @@ void AWowPlane::Tick(float DeltaSeconds)
 		return;
 	}
 	SetActorTransform(PlaceNow());
+	if (HasAuthority() && Share() > 0.0)
+	{
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+		{
+			if (It->IsPlayerControlled() && It->DropPhase() != Phase::Plane && !Left.Contains(*It))
+			{
+				Left.Add(*It, Share());
+			}
+		}
+	}
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		return;

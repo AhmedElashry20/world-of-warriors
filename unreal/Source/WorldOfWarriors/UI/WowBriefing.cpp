@@ -17,8 +17,10 @@
 #include "Internationalization/StringTableRegistry.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/WowHands.h"
+#include "Player/WowPlayerController.h"
 #include "Styling/CoreStyle.h"
 #include "UI/WowHudGlass.h"
+#include "UI/WowStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -87,9 +89,7 @@ namespace WowBriefingPage
 
 	FText TwoNumbers(int32 A, int32 B)
 	{
-		FNumberFormattingOptions Two;
-		Two.SetMinimumIntegralDigits(2);
-		return FText::Format(INVTEXT("{0}:{1}"), FText::AsNumber(A, &Two), FText::AsNumber(B, &Two));
+		return WowUi::InDigits(FString::Printf(TEXT("%02d:%02d"), A, B));
 	}
 
 	float Smooth(double T)
@@ -354,7 +354,7 @@ FText UWowBriefingSubsystem::Words(const FWowRadioCall& Call, const AWowGameStat
 		const FVector Off = FVector(Call.At) - Me->GetActorLocation();
 		const int32 Way = (FMath::RoundToInt(FMath::RadiansToDegrees(FMath::Atan2(Off.Y, Off.X)) / 45.0) + 8) % 8;
 		Args.Add(TEXT("way"), WowBriefingPage::Str(FString::Printf(TEXT("radio.way_%d"), Way)));
-		Args.Add(TEXT("metres"), FText::AsNumber(FMath::Max(10, FMath::RoundToInt(Off.Size2D() / 1000.0) * 10)));
+		Args.Add(TEXT("metres"), WowUi::Number(FMath::Max(10, FMath::RoundToInt(Off.Size2D() / 1000.0) * 10)));
 	}
 	const FText Said = FText::Format(WowBriefingPage::Str(Key), Args);
 	const FText Who = Call.By ? WowHud::NameOf(Call.By->GetPlayerName()) : WowBriefingPage::Str(TEXT("radio.command"));
@@ -488,4 +488,7 @@ void UWowBriefingSubsystem::Tick(float DeltaTime)
 	}
 	Page->Command(Command(*GS), DeltaTime);
 	Page->Step(GetWorld()->GetRealTimeSeconds());
+	// (Not over the score table, nor over how it ended.)
+	const AWowPlayerController* Own = Cast<AWowPlayerController>(PC);
+	Page->SetRenderOpacity(GS->Phase == EWowMatchPhase::Results || (Own && Own->IsBoardOpen()) ? 0.f : 1.f);
 }

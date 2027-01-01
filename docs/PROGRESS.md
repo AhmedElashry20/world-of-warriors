@@ -14844,3 +14844,39 @@ Pictures: `docs/screens/2027-01-01_modern/`.
 
 Pictures: `docs/screens/2027-01-01_store/`.
 
+
+## 2027-01-01 — Unreal: twelve a side, squads that stay together, and the canopy off a roof
+
+**Completed**
+- **Eight and twelve a side**, chosen in the menu beside two to six. All twenty-four board one plane; each bot has an Arabic call sign of its own;
+  the results fit the screen.
+- **The operation's bots play it as people do**: each side goes about in squads of four, each squad makes for a part of the ground of its own and leaves the
+  plane where that is nearest, finds guns first and armour, rounds and bandages after, and moves on with the circle. What cannot be walked to is left alone.
+- **A player's own three stay with him**: they jump after him, come down by him and keep near him.
+- **The canopy opens again**: falling off a roof, Jump opens it. The key is shown when it can be.
+- **Raising a mate, in his own eyes**: the sleeves no longer fill the screen; the wound and both hands are seen.
+- **The gun beside a wall** is raised with both hands on it, in place of sinking out of the picture.
+- **Bots wear soldiers' cloth**: greys, sands and greens that go together. No orange shirts on blue trousers, and nobody in street clothes.
+- **The empty plots of the new districts** have tyre tracks, ripples and stones, in place of lines like a map's contours.
+- The radio and the clock in Arabic numerals; the radio's lines no longer lie over the results.
+
+**Checked**
+- **The operation played by bots alone.** The same round in Downtown Dubai, twelve a side, before and after: the longest any bot stood in one place 803 s, now 47 s;
+  12 kills in 900 s and no end, now 16 in 633 s and a winner; 22 of 23 had a long gun, half of them within 14 s of landing. Eight a side in
+  West Bay (603 s, 11 kills) and four a side at KAFD (539 s, 3 kills; the circle took the test's own player): all had a gun within 23 s. A team match in old Riyadh: 21 kills
+  in 240 s, as before.
+- **A player with his squad**, from the hall to half a minute after the landing, in Downtown Dubai with twelve a side: all twenty-four down alive, his three 6, 7 and 7 m from him.
+- **Off a roof of fifteen metres**: unhurt, down in 2.9 s. With a server and a client at a delay of 40 ms each way and one packet in a hundred lost,
+  the server had to put the client right 0 times.
+- **Frames**: with twenty-four men on the ground in Downtown Dubai, half the frames under 18 ms and nine in ten under 27 (1280x720, M3 Max). KAFD over the new sand:
+  51 and 54 a second (1600x900). Another program was using the graphics card at times; the figures are of moments when it seemed not to.
+- The rules' tests: 465 tests, 982129 checks, none failed. The editor's build succeeded.
+
+**Not done, or not tried**
+- The match's ground is no larger than it was (680 m a side): with twenty-four men that is next.
+- More than one player in a squad, and two squads of players on one side, were not tried. Nor was the squad of a player who lands on a roof.
+- Twelve a side was tried in the team match (Downtown Dubai) and the operation, not in the other modes; nor over a net, nor on a phone, a PC or a console.
+- In old Riyadh a bot was once stuck for 35 s looking for a way out of a corner.
+- At KAFD a plaza with much glass ran at 35 a second.
+
+Pictures: `docs/screens/2027-01-01_battles/`.

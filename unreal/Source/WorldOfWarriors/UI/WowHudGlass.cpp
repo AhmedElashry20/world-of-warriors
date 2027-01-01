@@ -18,7 +18,7 @@
 
 FText WowHud::NameOf(const FString& PlayerName)
 {
-	constexpr int32 Signs = 16;  // (ui.bot.0 .. 15)
+	constexpr int32 Signs = 24;  // (ui.bot.0 .. 23)
 	if (PlayerName.StartsWith(TEXT("BOT ")))
 	{
 		const int32 N = FMath::Max(1, FCString::Atoi(*PlayerName.RightChop(4))) - 1;

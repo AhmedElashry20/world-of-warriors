@@ -21,8 +21,8 @@ const Vec3 TacticalAt{0.0, -0.01, -0.03};
 const Vec3 TacticalTurn{0.98, 0.10, -0.10};
 const Vec3 PistolSprintAt{-0.03, 0.03, 0.05};
 const Vec3 PistolSprintTurn{0.75, 0.25, 0.1};
-const Vec3 WallAt{-0.01, 0.022, 0.07};
-const Vec3 WallTurn{-0.42, 0.50, 0.18};
+const Vec3 WallAt{0.050, -0.110, 0.030};
+const Vec3 WallTurn{0.78, 0.06, 0.24};
 const Vec3 LowAt{0.03, -0.28, 0.08};
 const Vec3 LowTurn{-0.95, 0.2, 0.4};
 const Vec3 CrouchAt{-0.012, 0.012, 0.012};
@@ -645,11 +645,11 @@ void Motion::Place(const In& I)
 		G = About(G, SprintAt, SprintTurn, Run * (1.0 - Tactical));
 		G = About(G, TacticalAt, TacticalTurn, Run * Tactical);
 	}
-	// A wall close ahead: the muzzle comes down and back.
+	// A wall close ahead: the weapon is drawn in against the chest with its muzzle up, both hands on it.
 	const double Need = -(G * Gun->Muzzle).Z + WallMargin;
 	const double Close = I.Free < Need ? Clamp((Need - I.Free) / WallSpan, 0.0, 1.0) : 0.0;
 	Wall = Toward(Wall, Close * (1.0 - 0.75 * Aim), 14.0, Dt);
-	G = About(G, WallAt, WallTurn, Wall * (1.0 - Run));
+	G = About(G, WallAt, WallTurn, Wall * (1.0 - Run) * (How->bPistol ? 0.55 : 1.0));
 
 	// To the eye: along a slight arc, the weapon canting a touch as it is brought up.
 	const Xf Eye = AimOf(Shown);

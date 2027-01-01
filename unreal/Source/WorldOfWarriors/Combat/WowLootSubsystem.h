@@ -32,6 +32,9 @@ public:
 	void FillSpots(const TArray<FVector>& Spots, uint64 Seed, const TArray<FName>& Guns, AWowCharacter* CatalogFrom, int32 Most = Wow::Loot::LootMax);
 	// Server: the nearest long gun lying within `Reach` cm of `From` (null: none).
 	const AWowPickup* NearestGun(const FVector& From, double Reach) const;
+	// Server: the nearest thing within `Reach` cm worth `Soldier`'s while that `May` be gone for (`bGun`: a long gun and
+	// nothing else). What lies on another floor counts as further off.
+	const AWowPickup* Wanted(const AWowCharacter* Soldier, bool bGun, double Reach, TFunctionRef<bool(const AWowPickup&)> May) const;
 	// Server: everything on the ground goes (a new round).
 	void Clear();
 	// What USE would take for this soldier: in reach, and of what is, the one he looks at. The server and

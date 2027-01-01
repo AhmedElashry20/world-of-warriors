@@ -36,12 +36,15 @@ namespace Wow::Medic
 		Place Eye;
 		double Size = 1.0;
 		std::array<Vec3, 2> Shoulder;   // left, right: in the rig's own space
+		double Reach = 0.66;            // how far before the eye both hands are laid on a mate's wound
 		double Thick = 0.048;           // the forearm's radius at the wound, with its sleeve
 		Vec3 Thing{0.0, -0.9, -0.5};    // before the eye: what is reached for (a mate's wound, a thing to take)
 		double Hurt = 0.0;              // 0..1: how much the hands shake
 	};
 	// A stage for the player's own arms.
 	Stage OwnArms(const Rig& Body);
+	// The same, bent over a mate: the shoulders come forward with the back, so that the sleeves are not right before the eye.
+	Stage OwnArmsOver(const Rig& Body);
 	// One for a body in a pose: its shoulders now, facing +Z.
 	Stage Seen(const Rig& Body, const Vec3& LeftShoulder, const Vec3& RightShoulder);
 

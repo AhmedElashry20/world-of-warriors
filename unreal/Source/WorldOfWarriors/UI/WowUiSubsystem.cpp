@@ -311,7 +311,7 @@ FName UWowUiSubsystem::PictureOfMap(FName Level)
 
 const TArray<int32>& UWowUiSubsystem::Squads()
 {
-	static const TArray<int32> All = {2, 3, 4, 5, 6};
+	static const TArray<int32> All = {2, 3, 4, 5, 6, 8, 12};  // (twelve: as many as the plane seats, both sides together, with room to walk)
 	return All;
 }
 

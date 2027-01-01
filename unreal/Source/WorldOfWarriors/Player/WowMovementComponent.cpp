@@ -439,9 +439,20 @@ void UWowMovementComponent::StartDrop(AWowPlane* Plane, const Wow::Vec3& Local)
 	}
 	const FVector Up(0.0, 0.0, CharacterOwner->GetSimpleCollisionHalfHeight());
 	Velocity = FVector::ZeroVector;
+	if (AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner))
+	{
+		Wc->GiveCanopy();
+	}
 	SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::Plane));
 	CharacterOwner->TeleportTo(Plane->FromHold(Local) + Up, CharacterOwner->GetActorRotation(), false, true);
 	HoldOn(Plane);
+}
+
+bool UWowMovementComponent::CanOpenAgain() const
+{
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	return MovementMode == MOVE_Falling && Wc && Wc->HasCanopy() && Wc->IsAlive() && !Wc->IsKnocked()
+		&& Velocity.Z <= -100.0 * Wow::Drop::AgainSink && Wow::Drop::OpensAgain(true, HeightOverGround(), Velocity.Z / 100.0);
 }
 
 void UWowMovementComponent::RunOut()
@@ -549,6 +560,10 @@ void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSecond
 	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
 	StepBody(DeltaSeconds);
 	bDropJump = CharacterOwner && CharacterOwner->bPressedJump;
+	if (bDropJump && CanOpenAgain())
+	{
+		SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::Chute));
+	}
 	// Wading deeper or coming out within one water volume: the depth decides (on the owner and in
 	// the server's replay alike, from the position).
 	// (Falling: only on the way down, so a water jump out at a ledge is not pulled back in.)

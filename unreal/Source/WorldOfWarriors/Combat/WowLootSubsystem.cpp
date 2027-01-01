@@ -205,6 +205,38 @@ const AWowPickup* UWowLootSubsystem::NearestGun(const FVector& From, double Reac
 	return Best;
 }
 
+const AWowPickup* UWowLootSubsystem::Wanted(const AWowCharacter* Soldier, bool bGun, double Reach, TFunctionRef<bool(const AWowPickup&)> May) const
+{
+	const UWowWeaponComponent* W = Soldier ? Soldier->GetWeapon() : nullptr;
+	const UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
+	const Wow::Loadout* L = W ? W->GetLoadout() : nullptr;
+	if (!L || !V)
+	{
+		return nullptr;
+	}
+	const FVector Feet = Soldier->FeetLocation();
+	const double Room = Wow::Vitals::CarryCapacity(V->GetSheet(), Soldier->Rules()) - Wow::Vitals::LoadKg(V->GetSheet());
+	const AWowPickup* Best = nullptr;
+	double BestD = Reach;
+	for (const TWeakObjectPtr<AWowPickup>& Weak : Items)
+	{
+		const AWowPickup* P = Weak.Get();
+		// (What he laid down himself is not picked up by walking over it.)
+		if (!P || P->LeftBy.Get() == Soldier || (P->GetItem().Kind == static_cast<int32>(Wow::Loot::Kind::Gun)) != bGun)
+		{
+			continue;
+		}
+		const FVector At = P->GetActorLocation();
+		const double D = FVector::Dist2D(Feet, At) + 5.0 * FMath::Max(0.0, FMath::Abs(At.Z - Feet.Z) - 120.0);
+		if (D < BestD && Wow::Loot::WantsAuto(*L, V->GetArmour(), ToRules(P->GetItem(), *W), Room) && May(*P))
+		{
+			BestD = D;
+			Best = P;
+		}
+	}
+	return Best;
+}
+
 void UWowLootSubsystem::Clear()
 {
 	for (const TWeakObjectPtr<AWowPickup>& Weak : Items)

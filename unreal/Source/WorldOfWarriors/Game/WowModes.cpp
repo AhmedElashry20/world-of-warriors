@@ -97,6 +97,7 @@ void AWowCombatOpGameMode::OnPlayStarted()
 		FightArea = Place->Box();
 	}
 	Zone = MakeUnique<Wow::ShrinkingZone>(WowConvert::AreaToRules<Wow::Rect>(FightArea), static_cast<uint64>(Match->Round) * 104729u + 7u);
+	PlayBegan = GetWorld()->GetTimeSeconds();
 	AWowCharacter* Any = nullptr;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
@@ -397,35 +398,145 @@ void AWowCombatOpGameMode::TickPlane()
 	}
 }
 
-bool AWowCombatOpGameMode::BotGoal(const AController* Bot, FVector& Out) const
+AWowCombatOpGameMode::FFour AWowCombatOpGameMode::FourOf(const AController* Bot) const
 {
-	const AWowCharacter* Body = Bot ? Bot->GetPawn<AWowCharacter>() : nullptr;
-	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
-	if (!Zone || !Body || !PS || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing)
+	constexpr int32 Size = 4;
+	FFour Out;
+	const AWowPlayerState* Mine = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!Mine || !GameState)
+	{
+		return Out;
+	}
+	// Players first, in the order they came; the bots after them, in theirs.
+	const auto Key = [](const AWowPlayerState* P) { return P->MatchId >= 0 ? P->MatchId : 1000000 - P->MatchId; };
+	const auto Before = [&](int32 Of) {
+		int32 N = 0;
+		for (const APlayerState* P : GameState->PlayerArray)
+		{
+			const AWowPlayerState* O = ::Cast<AWowPlayerState>(P);
+			N += O && O->Team == Mine->Team && Key(O) < Of ? 1 : 0;
+		}
+		return N;
+	};
+	const int32 Rank = Before(Key(Mine));
+	int32 Sides[2] = {0, 0};
+	for (const APlayerState* P : GameState->PlayerArray)
+	{
+		const AWowPlayerState* O = ::Cast<AWowPlayerState>(P);
+		if (O && (O->Team == 0 || O->Team == 1))
+		{
+			++Sides[O->Team];
+		}
+	}
+	Out.Of = 2 * FMath::Max(1, FMath::DivideAndRoundUp(FMath::Max(Sides[0], Sides[1]), Size));
+	Out.Man = Rank % Size;
+	Out.Number = Rank / Size * 2 + (Mine->Team == 1 ? 1 : 0);
+	for (const APlayerState* P : GameState->PlayerArray)
+	{
+		const AWowPlayerState* O = ::Cast<AWowPlayerState>(P);
+		if (!O || O == Mine || O->Team != Mine->Team || O->MatchId < 0 || Before(Key(O)) / Size != Rank / Size)
+		{
+			continue;
+		}
+		const AWowCharacter* Him = O->GetPawn<AWowCharacter>();
+		// (One whose body stands aside from the match leads nobody.)
+		if (Him && Him->IsPlayerControlled() && Him->IsAlive() && !Him->IsKnocked() && Him->GetCharacterMovement()->MovementMode != MOVE_None)
+		{
+			Out.Lead = Him;
+			break;
+		}
+	}
+	return Out;
+}
+
+const AWowCharacter* AWowCombatOpGameMode::BotLead(const AController* Bot) const
+{
+	return FourOf(Bot).Lead;
+}
+
+bool AWowCombatOpGameMode::BotLands(const AController* Bot, Wow::Vec2& Out) const
+{
+	if (!Zone)
 	{
 		return false;
 	}
-	const Wow::Vec2 Here = WowConvert::GroundToRules(Body->GetActorLocation());
-	const UWowWeaponComponent* W = Body->GetWeapon();
+	const FFour Four = FourOf(Bot);
+	const double Around = Four.Man * 1.7 + Four.Number;
+	const Wow::Vec2 Aside{std::cos(Around) * 11.0, std::sin(Around) * 11.0};
+	if (Four.Lead)
+	{
+		// (By his shadow on the ground, in steps: a place is looked for anew only when he has gone on.)
+		const Wow::Vec2 Him = WowConvert::GroundToRules(Four.Lead->GetActorLocation());
+		Out = Wow::Vec2{std::round(Him.X / 12.0) * 12.0, std::round(Him.Y / 12.0) * 12.0} + Aside;
+		return true;
+	}
+	// Each four has its own part of the ground, those of the two sides by turns round the middle: time to find a gun.
+	const double Turn = Wow::Math::Tau * (static_cast<double>(Four.Number) / Four.Of + 0.381966 * PlaneRound);
+	const double Ring = Zone->Radius * (0.5 + 0.06 * (Four.Number % 3));
+	Out = Zone->Centre + Wow::Vec2{std::cos(Turn), std::sin(Turn)} * Ring + Aside;
+	const Wow::Rect& All = Zone->Ground();
+	Out.X = FMath::Clamp(Out.X, All.X + 30.0, All.X + All.W - 30.0);
+	Out.Y = FMath::Clamp(Out.Y, All.Y + 30.0, All.Y + All.H - 30.0);
+	return true;
+}
+
+const AWowPickup* AWowCombatOpGameMode::BotFetches(const AController* Bot, TFunctionRef<bool(const AWowPickup&)> May) const
+{
+	const AWowCharacter* Body = Bot ? Bot->GetPawn<AWowCharacter>() : nullptr;
+	const UWowWeaponComponent* W = Body ? Body->GetWeapon() : nullptr;
 	const Wow::Loadout* L = W ? W->GetLoadout() : nullptr;
 	const UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 	// (Out in the harm of the circle the circle comes first.)
-	if (L && Loot && L->PrimaryEmpty() && Zone->Contains(Here))
+	if (!Zone || !L || !Loot || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing || !Zone->Contains(WowConvert::GroundToRules(Body->GetActorLocation())))
 	{
-		if (const AWowPickup* Gun = Loot->NearestGun(Body->GetActorLocation(), 12000.0))
-		{
-			Out = Gun->GetActorLocation();
-			return true;
-		}
+		return nullptr;
 	}
-	// A place of its own in the circle to come, another every so often: they meet.
-	const int32 Turn = static_cast<int32>((GetWorld()->GetTimeSeconds() + 7.0 * (FMath::Abs(PS->MatchId) % 5)) / 26.0);
-	const double Reach = FMath::Max(Zone->NextRadius * 0.7, 6.0);
-	const Wow::Vec2 Spot = Wow::Objective::SpotIn(Zone->NextCentre, Reach, PS->MatchId * 31 + Turn);
-	Out = WowConvert::GroundToUnreal(Spot, Body->GetActorLocation().Z);
+	// (One who keeps with a player does not go far from him for it.)
+	const AWowCharacter* Lead = FourOf(Bot).Lead;
+	const double Leash = L->PrimaryEmpty() ? 7000.0 : 2600.0;
+	const auto Inside = [&](const AWowPickup& P) {
+		return Zone->Contains(WowConvert::GroundToRules(P.GetActorLocation())) && (!Lead || FVector::Dist2D(P.GetActorLocation(), Lead->GetActorLocation()) < Leash) && May(P);
+	};
+	const bool bEarly = GetWorld()->GetTimeSeconds() - PlayBegan < 190.0;
+	if (L->PrimaryEmpty())
+	{
+		return Loot->Wanted(Body, true, 15000.0, Inside);
+	}
+	return Loot->Wanted(Body, false, bEarly ? 4500.0 : 1100.0, Inside);
+}
+
+bool AWowCombatOpGameMode::BotGoal(const AController* Bot, FVector& Out) const
+{
+	const AWowCharacter* Body = Bot ? Bot->GetPawn<AWowCharacter>() : nullptr;
+	if (!Zone || !Body || !Bot->GetPlayerState<AWowPlayerState>() || Match->CurrentPhase != Wow::TeamMatch::Phase::Playing)
+	{
+		return false;
+	}
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const FFour Four = FourOf(Bot);
+	const double Around = Four.Man * 1.7 + Four.Number;
+	const Wow::Vec2 Aside{std::cos(Around), std::sin(Around)};
 	FNavLocation On;
-	if (Nav && Nav->ProjectPointToNavigation(OnGround(GetWorld(), WowConvert::GroundToRules(Out), AreaGround) + FVector(0.0, 0.0, 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
+	if (Four.Lead && !Wow::Drop::InAir(Four.Lead->DropPhase()) && Zone->Contains(WowConvert::GroundToRules(Four.Lead->GetActorLocation())))
+	{
+		// With him, each on a side of his own.
+		Out = WowConvert::GroundToUnreal(WowConvert::GroundToRules(Four.Lead->GetActorLocation()) + Aside * 6.0, Four.Lead->FeetLocation().Z);
+		if (Nav && Nav->ProjectPointToNavigation(Out, On, FVector(450.0, 450.0, 260.0)))
+		{
+			Out = On.Location;
+		}
+		else if (Nav && Nav->ProjectPointToNavigation(OnGround(GetWorld(), WowConvert::GroundToRules(Out), AreaGround) + FVector(0.0, 0.0, 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
+		{
+			Out = On.Location;  // (he is on a roof: below it)
+		}
+		return true;
+	}
+	// A place for the four in the circle to come, another every so often: they meet others.
+	const int32 Turn = static_cast<int32>((GetWorld()->GetTimeSeconds() + 11.0 * Four.Number) / 42.0);
+	const double Reach = FMath::Max(Zone->NextRadius * 0.9, 6.0);
+	const Wow::Vec2 Spot = Wow::Objective::SpotIn(Zone->NextCentre, Reach, Four.Number * 5 + Turn * 3) + Aside * FMath::Min(5.0, Zone->NextRadius * 0.4);
+	Out = WowConvert::GroundToUnreal(Spot, Body->GetActorLocation().Z);
+	if (Nav && Nav->ProjectPointToNavigation(OnGround(GetWorld(), Spot, AreaGround) + FVector(0.0, 0.0, 100.0), On, FVector(1200.0, 1200.0, 2000.0)))
 	{
 		Out = On.Location;
 	}

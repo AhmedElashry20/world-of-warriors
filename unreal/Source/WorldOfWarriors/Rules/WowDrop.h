@@ -48,6 +48,10 @@ constexpr double FlareHeight = 5.0;
 constexpr double SnagPush = 0.4;
 constexpr double SnagCut = 2.0;
 constexpr double KickSpeed = 2.5;
+// The canopy again: who came by the plane keeps it on his back. Off a roof or a cliff Jump opens it as he falls
+// (AgainSink m/s down by then, so that a hop is a hop), with AgainHeight metres or more under him.
+constexpr double AgainHeight = 9.0;
+constexpr double AgainSink = 2.0;
 // The circle waits for the last one down, but no longer than this once nobody is aboard: the slowest fall there is
 // takes some eighty seconds.
 constexpr double HoldMost = 110.0;
@@ -128,6 +132,9 @@ StepResult Step(Phase Now, const Vec3& Velocity, const Input& In, double Below, 
 // `Ahead` of the look (-1 back .. 1 forward).
 StepResult Step(Phase Now, const Vec3& Velocity, const Vec3& Wish, double Pitch, bool bJump, double Below, double Gravity,
 	double Dt, const Vec3& PlaneVelocity = {}, double Ahead = 0.0);
+
+// Whether a soldier falling at `Up` m/s (down negative) with `Below` metres under him opens it again now.
+bool OpensAgain(bool bJump, double Below, double Up);
 
 // The velocity on leaving the plane (a little of its speed, and the leap).
 Vec3 LeaveVelocity(const Vec3& PlaneVelocity);

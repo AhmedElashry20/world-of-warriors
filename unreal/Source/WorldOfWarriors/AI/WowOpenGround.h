@@ -9,7 +9,8 @@ namespace WowGround
 {
 	// The most open such ground within `Reach` cm of `Near`, room of `Radius` cm round it being best;
 	// false: none (or a map without a navigation mesh).
-	WORLDOFWARRIORS_API bool Open(UWorld* World, const FVector& Near, double Reach, double Radius, FVector& Out);
+	// `bSky`: with nothing over it (somebody is to come down there).
+	WORLDOFWARRIORS_API bool Open(UWorld* World, const FVector& Near, double Reach, double Radius, FVector& Out, bool bSky = false);
 
 	// The middles of the two sides' starts (tagged Team0, Team1); false: the map has none.
 	WORLDOFWARRIORS_API bool Ends(UWorld* World, FVector (&Out)[2]);

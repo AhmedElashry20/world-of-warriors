@@ -36,6 +36,8 @@ struct Wardrobe
 
 		// The one colour a small card, or a sleeve near the eye, has of it.
 		unsigned Shown() const;
+		// A soldier's cloth: greys, or from sand to green, none of it bright; and whether it is of the sandy and green ones.
+		bool IsSober(bool* bEarth = nullptr) const;
 	};
 	struct Set
 	{
@@ -63,8 +65,9 @@ using Outfit = std::map<std::string, std::string>;
 // The colour (0 .. 3) of a parachute's cell `Across` of `Cells`, `Along` of `Rows` back from its front edge.
 int CellOf(const Wardrobe::Choice& C, int Across, int Cells, int Along, int Rows);
 // A bot's own, the same on every machine (from its number): two of five as issued, the others in a whole
-// outfit, a third of those with a shirt of their own. None of the cities' collection: what a player
-// has earned is told at a glance from a bot's.
+// outfit, a third of those with a shirt of their own that goes with it. Soldiers' cloth, nothing loud and nobody in
+// his street clothes: the bright things are for players to be told by. None of the cities' collection either: what a
+// player has earned is told at a glance from a bot's.
 Outfit OfBot(const Wardrobe& W, unsigned Number);
 
 struct Item

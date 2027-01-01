@@ -4,6 +4,7 @@
 
 #include "AI/WowSquads.h"
 #include "Combat/WowMedView.h"
+#include "Combat/WowPickup.h"
 #include "Combat/WowSmokeSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Combat/WowWeaponComponent.h"
@@ -13,6 +14,7 @@
 #include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
+#include "NavigationPath.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "Player/WowCharacter.h"
@@ -113,6 +115,10 @@ void AWowBotController::OnPossess(APawn* InPawn)
 	bReleasing = false;
 	bPistol = false;
 	bLandAt = false;
+	bOffRoof = false;
+	Errand = nullptr;
+	NotThat.Reset();
+	bAtErrand = false;
 	JamRun = 0;
 	JamFor = 0.0;
 	LastMoveGoal = FVector(FLT_MAX);
@@ -191,12 +197,102 @@ Wow::Vec2 AWowBotController::LandAt(const Wow::Vec2& Want)
 		{
 			Floor = Start->GetActorLocation().Z;
 		}
-		if (WowGround::Open(GetWorld(), WowConvert::GroundToUnreal(Want, Floor), 4000.0, 600.0, Ground))
+		if (WowGround::Open(GetWorld(), WowConvert::GroundToUnreal(Want, Floor), 12000.0, 600.0, Ground, true))
 		{
 			LandSpot = WowConvert::GroundToRules(Ground);
 		}
 	}
 	return LandSpot;
+}
+
+bool AWowBotController::Fetch(double DeltaSeconds, const AWowGameMode& Mode, FVector& Out)
+{
+	const AWowCharacter* Me = GetPawn<AWowCharacter>();
+	const FVector Feet = Me->FeetLocation();
+	bAtErrand = false;
+	if (const AWowPickup* It = Errand.Get())
+	{
+		const FVector At = It->GetActorLocation();
+		const bool bNear = FVector::Dist2D(Feet, At) < 270.0 && FMath::Abs(Feet.Z - At.Z) < 150.0;
+		ErrandLeft -= DeltaSeconds;
+		ErrandNear += bNear ? DeltaSeconds : 0.0;
+		if (ErrandLeft > 0.0 && ErrandNear < 3.0)
+		{
+			bAtErrand = bNear;
+			Out = bNear ? At : ErrandAt;
+			return true;
+		}
+		// (On a shelf he does not reach, behind a counter, on a way that is none.)
+		NotThat.Add(It);
+		Errand = nullptr;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < FetchAt)
+	{
+		return false;
+	}
+	FetchAt = Now + FMath::FRandRange(0.7, 1.1);
+	TArray<const AWowPickup*, TInlineAllocator<32>> Mates;
+	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
+	for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
+	{
+		const AWowPlayerState* Theirs = *It != this && It->GetErrand() ? It->GetPlayerState<AWowPlayerState>() : nullptr;
+		if (Theirs && Mine && Theirs->Team == Mine->Team)
+		{
+			Mates.Add(It->GetErrand());
+		}
+	}
+	const AWowPickup* Want = Mode.BotFetches(this, [&](const AWowPickup& P) { return !NotThat.Contains(&P) && !Mates.Contains(&P); });
+	const UNavigationSystemV1* Nav = Want ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()) : nullptr;
+	const ANavigationData* Data = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+	if (!Data)
+	{
+		return false;
+	}
+	FNavLocation From, To;
+	const bool bGround = Nav->ProjectPointToNavigation(Feet, From, FVector(150.0, 150.0, 200.0));
+	if (!bGround)
+	{
+		return false;  // (not his doing: FindWayOut)
+	}
+	FPathFindingResult Way;
+	if (Nav->ProjectPointToNavigation(Want->GetActorLocation(), To, FVector(200.0, 200.0, 140.0)))
+	{
+		Way = const_cast<UNavigationSystemV1*>(Nav)->FindPathSync(FPathFindingQuery(this, *Data, From.Location, To.Location));
+	}
+	if (!Way.IsSuccessful() || !Way.Path.IsValid() || Way.Path->IsPartial())
+	{
+		NotThat.Add(Want);
+		FetchAt = Now + 0.15;
+		return false;
+	}
+	Errand = Want;
+	ErrandAt = To.Location;
+	ErrandNear = 0.0;
+	ErrandLeft = 10.0 + Way.Path->GetLength() / 250.0;
+	Out = ErrandAt;
+	return true;
+}
+
+FString AWowBotController::Tell() const
+{
+	const AWowCharacter* Me = GetPawn<AWowCharacter>();
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Me || !Nav)
+	{
+		return FString();
+	}
+	const FVector Feet = Me->FeetLocation();
+	FNavLocation On;
+	const bool bOn = Nav->ProjectPointToNavigation(Feet, On, FVector(45.0, 45.0, 60.0));
+	FVector Goal = Feet;
+	if (const AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		Mode->BotGoal(this, Goal);
+	}
+	return FString::Printf(TEXT("move mode %d/%d, %s the mesh, stray %d (%d tries), goal %.0f m off and %.0f up, path %d, speed %.0f"), static_cast<int32>(Me->GetCharacterMovement()->MovementMode),
+		static_cast<int32>(Me->GetCharacterMovement()->CustomMovementMode), bOn ? TEXT("on") : TEXT("off"), bStray ? 1 : 0, StrayTries, FVector::Dist2D(Goal, Feet) / 100.0, (Goal.Z - Feet.Z) / 100.0,
+		static_cast<int32>(GetMoveStatus()), Me->GetVelocity().Size());
 }
 
 const AWowCharacter* AWowBotController::ToHelp(const AWowCharacter* Me) const
@@ -271,6 +367,7 @@ void AWowBotController::FindWayOut()
 	if (Joined(Feet, FVector(45.0, 45.0, 60.0), On))
 	{
 		StrayTries = 0;
+		bOffRoof = false;
 		return;
 	}
 	// The nearest there is: clear for a man on his feet, or bent, or over what is in the way.
@@ -311,6 +408,27 @@ void AWowBotController::FindWayOut()
 		if (Best > 1.5 && StrayTries < 4)
 		{
 			break;
+		}
+	}
+	// None: he is on a roof, or the like. The nearest street lower down, over the edge (the canopy opens again).
+	if (!bStray && Me->HasCanopy())
+	{
+		for (const double R : {900.0, 1300.0, 1900.0, 2800.0, 4200.0, 6000.0, 8500.0})
+		{
+			for (int32 K = 0; K < 16 && !bStray; ++K)
+			{
+				const double A = Turn + K * UE_TWO_PI / 16.0;
+				FVector To;
+				if (Joined(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * R, FVector(150.0, 150.0, 6000.0), To) && To.Z < Feet.Z - 250.0)
+				{
+					StrayTo = To;
+					bStray = true;
+				}
+			}
+			if (bStray)
+			{
+				break;
+			}
 		}
 	}
 	if (bStray)
@@ -583,7 +701,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 	std::vector<Wow::Vec3> Patrol;
 	const AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
 	FVector Goal;
-	Brain->bObjective = Mode && Mode->BotGoal(this, Goal);
+	Brain->bObjective = Mode && ((Brain->Mode == Wow::Ai::State::Patrol && Fetch(DeltaSeconds, *Mode, Goal)) || Mode->BotGoal(this, Goal));
 	FVector Kept = FVector::ZeroVector;
 	Brain->bGuard = Mode && Mode->BotGuards(this, Kept);
 	Brain->GuardAt = WowConvert::ToRules(Kept);
@@ -676,6 +794,13 @@ void AWowBotController::Tick(float DeltaSeconds)
 	{
 		Squads->Tell(this, Wow::Squad::Say::FallBack, Me->GetActorLocation());
 	}
+	// The last steps to what he came for: right over it, on his feet.
+	if (bAtErrand && Errand.IsValid() && I.Mode == Wow::Ai::State::Patrol && I.Target == 0 && !I.bHeal && !I.bPills)
+	{
+		I.bMove = I.bStep = I.bAlong = true;
+		I.bCrouch = I.bProne = I.bSprint = false;
+		I.MoveTo = WowConvert::ToRules(Errand->GetActorLocation());
+	}
 	// In a fight and seeing its target: the teammates near enough hear where (every few seconds).
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (I.Mode == Wow::Ai::State::Combat && I.Target != 0 && Brain->UnseenFor() < 0.5 && Now - ReportedAt >= ReportEvery)
@@ -714,8 +839,13 @@ void AWowBotController::Tick(float DeltaSeconds)
 		if (GS && GS->ZoneRadius > 0.f && Me->DropPhase() != Wow::Drop::Phase::Plane)
 		{
 			const double Spread = FMath::Min(GS->ZoneRadius * 0.6, 8000.0) / 100.0;
-			const Wow::Vec2 Spot = LandAt(Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0));
-			const FVector To = WowConvert::GroundToUnreal(Spot, Me->GetActorLocation().Z) - Me->GetActorLocation();
+			Wow::Vec2 Want;
+			if (!Mode || !Mode->BotLands(this, Want))
+			{
+				Want = Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0);
+			}
+			const Wow::Vec2 Spot = LandAt(Want);
+			const FVector To = (bOffRoof ? FVector(StrayTo.X, StrayTo.Y, Me->GetActorLocation().Z) : WowConvert::GroundToUnreal(Spot, Me->GetActorLocation().Z)) - Me->GetActorLocation();
 			// (Pushed ahead the fall dives: each bot as far as is its way, so they come down apart.)
 			const float Most = Me->DropPhase() == Wow::Drop::Phase::FreeFall ? 0.3f + 0.14f * (FMath::Abs(Mine ? Mine->MatchId : 0) % 6) : 1.f;
 			Me->AddMovementInput(To.GetSafeNormal2D(), FMath::Clamp(static_cast<float>(To.Size2D() / 2000.0), 0.f, Most));
@@ -867,6 +997,15 @@ void AWowBotController::Tick(float DeltaSeconds)
 		bPistol = bPistol ? Brain->QuietFor() < 2.0 : (I.Mode == Wow::Ai::State::Combat && !Kit->PrimaryEmpty() && Kit->Current().Ammo == 0 && Brain->QuietFor() < 0.2
 			&& (Off < 1300.0 || Kit->Current().Reserve == 0));
 	}
+	// Falling from a height: the canopy, and on to where he was going.
+	const UWowMovementComponent* Legs = Cast<UWowMovementComponent>(Me->GetCharacterMovement());
+	const bool bOpens = Legs && Legs->CanOpenAgain();
+	if (bOpens)
+	{
+		StrayTo = bStray ? StrayTo : Me->GetActorLocation() + FVector(Me->GetVelocity().X, Me->GetVelocity().Y, 0.0) * 4.0;
+		bOffRoof = true;
+		I.bCrouch = I.bProne = false;
+	}
 	// The buttons, as a player's.
 	FWowInputFrame Frame;
 	Frame.Seq = ++Seq;
@@ -878,7 +1017,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 	auto Press = [](bool bOn, uint32 Button) { return bOn ? Button : 0u; };
 	Frame.Buttons = Press(I.bFire, Wow::Input::Fire) | Press(I.bAim, Wow::Input::Aim) | Press(I.bReload && !bPistol, Wow::Input::Reload)
 		| Press(I.bCrouch, Wow::Input::Crouch) | Press(I.bProne, Wow::Input::Prone) | Press(I.bSprint && !I.bFire && !I.bCrouch, Wow::Input::Sprint)
-		| Press(I.Lean < 0, Wow::Input::LeanLeft) | Press(I.Lean > 0, Wow::Input::LeanRight) | Press(HopLeft > 0.0, Wow::Input::Jump)
+		| Press(I.Lean < 0, Wow::Input::LeanLeft) | Press(I.Lean > 0, Wow::Input::LeanRight) | Press(HopLeft > 0.0 || bOpens, Wow::Input::Jump)
 		| Press(bPistol, Wow::Input::Secondary) | Press(bUse, Wow::Input::Use);
 	// Treating itself (a player's button; the loadout picks the bandage or the kit).
 	if (I.bHeal || I.bPills)

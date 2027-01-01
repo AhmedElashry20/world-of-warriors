@@ -82,6 +82,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepTraverse, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bKnocked);
+	DOREPLIFETIME_CONDITION(AWowCharacter, bCanopy, COND_OwnerOnly);
 	DOREPLIFETIME(AWowCharacter, Reviving);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepAds, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepHands, COND_SimulatedOnly);

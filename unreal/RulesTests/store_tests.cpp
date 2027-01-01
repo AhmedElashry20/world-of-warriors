@@ -286,11 +286,20 @@ TEST(store_outfits_on_the_wire_and_on_bots)
 		for (const auto& [Slot, Choice] : B)
 		{
 			Check(Wear().Find(Slot, Choice) && Wear().Find(Slot, Choice)->City.empty(), "a bot's " + Slot + ":" + Choice);
+			Check(Slot == "face" || Wear().Find(Slot, Choice)->IsSober(), "a soldier's cloth: " + Slot + ":" + Choice);
 			Seen.insert(Slot + ":" + Choice);
 		}
 	}
 	Check(Issued > 110 && Issued < 210, "two of five as issued (" + std::to_string(Issued) + ")");
-	CHECK(Seen.size() > 30);
+	Check(Seen.size() > 25, "and not all alike (" + std::to_string(Seen.size()) + " things worn)");
+	for (const char* Loud : {"copper", "crimson", "royal", "gold_sand", "rust", "teal", "denim", "plum", "leather", "midnight", "snow"})
+	{
+		Check(!Wear().Find("top", Loud)->IsSober(), std::string("loud: ") + Loud);
+	}
+	for (const char* Quiet : {"desert", "woodland", "olive", "sand", "khaki", "charcoal", "black", "arid", "jungle", "forest", "dune", "slate", "falcon", "urban"})
+	{
+		Check(Wear().Find("top", Quiet)->IsSober(), std::string("sober: ") + Quiet);
+	}
 }
 
 TEST(store_parachute_cells)

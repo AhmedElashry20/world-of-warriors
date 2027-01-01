@@ -137,6 +137,11 @@ Vec3 LeaveVelocity(const Vec3& PlaneVelocity)
 	return Vec3{PlaneVelocity.X, 0.0, PlaneVelocity.Z} * PlaneCarry + Vec3{0.0, ExitLeap, 0.0};
 }
 
+bool OpensAgain(bool bJump, double Below, double Up)
+{
+	return bJump && Up <= -AgainSink && Below >= AgainHeight;
+}
+
 StepResult Step(Phase Now, const Vec3& Velocity, const Input& In, double Below, double Gravity, double Dt, const Vec3& PlaneVelocity)
 {
 	return Step(Now, Velocity, Movement::WishDir(In), In.Pitch, In.Has(Input::Jump), Below, Gravity, Dt, PlaneVelocity, Math::Clamp(-In.Move.Y, -1.0, 1.0));

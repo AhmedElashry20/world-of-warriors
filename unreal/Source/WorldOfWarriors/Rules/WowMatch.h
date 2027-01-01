@@ -181,6 +181,8 @@ public:
 	// How crowded phase `P` is with that many: 1 as a full match or more, down to 0.
 	static double CrowdAt(int P, int Up, int Lobby);
 	bool Contains(Vec2 P) const { return (P - Centre).Length() <= Radius; }
+	// The whole ground it closes on.
+	const Rect& Ground() const { return Area; }
 	double DamagePerSecond() const;
 
 private:

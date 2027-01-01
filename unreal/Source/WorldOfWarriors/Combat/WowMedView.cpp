@@ -33,6 +33,7 @@ namespace
 {
 	// How long a bandage is seen on the arm, seconds, and how long the hands take to go when it is
 	// broken off.
+	constexpr double LooksOver = 15.0;  // degrees over the wound he is dressing
 	constexpr double WornTime = 150.0;
 	constexpr double LeaveTime = 0.24;
 	constexpr double WeaponTime = 0.28;
@@ -729,10 +730,12 @@ void UWowMedView::ShowOwn(float DeltaTime)
 		// He bends down over him: as far as his arms are short of him, and no farther than a back bends.
 		UCameraComponent* Over = S->GetCamera();
 		const FVector To = Where - Over->GetComponentLocation();
-		const double Short = FMath::Clamp(To.Size() - 74.0, 0.0, 42.0) * (bLeaving ? 1.0 - FMath::SmoothStep(0.0, 1.0, LeftFor / LeaveTime) : FMath::SmoothStep(0.0, 0.6, T));
-		Over->AddWorldOffset(To.GetSafeNormal() * Short);
+		const double Bent = bLeaving ? 1.0 - FMath::SmoothStep(0.0, 1.0, LeftFor / LeaveTime) : FMath::SmoothStep(0.0, 0.6, T);
+		Over->AddWorldOffset(To.GetSafeNormal() * FMath::Clamp(To.Size() - 84.0, 0.0, 42.0) * Bent);
+		// (And looks a little over his own hands: at the man, and at what may come behind him.)
+		Over->SetWorldRotation(Over->GetComponentRotation() + FRotator(LooksOver * Bent, 0.0, 0.0));
 	}
-	Wow::Medic::Stage On = Wow::Medic::OwnArms(*OwnRig);
+	Wow::Medic::Stage On = Act == EWork::Revive ? Wow::Medic::OwnArmsOver(*OwnRig) : Wow::Medic::OwnArms(*OwnRig);
 	const UWowVitalsComponent* V = S->GetVitals();
 	On.Hurt = V && V->GetMaxHealth() > 0.f ? FMath::Clamp(1.0 - V->GetHealth() / V->GetMaxHealth(), 0.0, 1.0) : 0.0;
 	if (Act == EWork::Take || Act == EWork::Revive)

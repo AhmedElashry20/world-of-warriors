@@ -669,6 +669,42 @@ float WowChips(float2 P, out float Id)
 	return smoothstep(0.03f, 0.15f, Next - Near);
 }
 
+// An empty plot: sand blown over stony ground, with what the wind, the feet and the wheels have left on it.
+float3 WowSandPlot(float2 P, float2 Dx, float2 Dy, float Foot, float3 Grit, float4 Vast, float4 Wide, float4 Mid, float4 Fine, inout float2 Slope)
+{
+	float Loose = smoothstep(0.35f, 0.62f, Wide.x * 0.6f + Vast.y * 0.4f);   // 0 swept to the hard ground .. 1 lying deep
+	float L = clamp(WowLuma(Grit) / 0.28f, 0.45f, 1.7f);
+	float3 C = lerp(float3(0.44f, 0.345f, 0.245f) * L, float3(0.55f, 0.435f, 0.305f) * lerp(1.0f, L, 0.55f), Loose);
+	C *= (0.86f + 0.26f * Vast.x) * (0.90f + 0.20f * Mid.x) * (0.94f + 0.12f * Fine.x);
+	// The wind's ripples, where it lies deep.
+	float Close = saturate(1.0f - Foot * 16.0f), Along = (P.x * 0.94f + P.y * 0.34f + Mid.x * 0.34f + Wide.y * 0.9f) * 6.2832f / 0.13f;
+	float Ripple = Loose * Close * smoothstep(0.40f, 0.60f, Mid.y * 0.4f + Wide.y * 0.6f);
+	C *= 1.0f + 0.05f * Ripple * sin(Along);
+	Slope += float2(0.94f, 0.34f) * cos(Along) * 0.13f * Ripple;
+	// Wheels: two tracks a car's width apart, now and then, pressed in, with a low bank at each side.
+	float2 Q = WowTurn(P);
+	float Lane = (Q.x + 3.1f * sin(Q.y / 31.0f) + 1.2f * sin(Q.y / 11.3f + 1.7f)) / 17.0f, Id = WowHash(floor(Lane).xx + 5.1f);
+	float Off = (frac(Lane) - 0.5f) * 17.0f + (Id - 0.5f) * 9.0f, Wheel = abs(Off) - 0.76f;
+	float There = (Id < 0.62f ? 1.0f : 0.0f) * smoothstep(0.36f, 0.56f, Wide.y * 0.5f + Mid.z * 0.2f + Vast.z * 0.3f) * saturate(1.3f - Foot * 5.0f);
+	float Pressed = There * (1.0f - smoothstep(0.10f, 0.14f + Foot, abs(Wheel))), Bank = There * smoothstep(0.10f, 0.16f, abs(Wheel)) * (1.0f - smoothstep(0.17f, 0.27f + Foot, abs(Wheel)));
+	float Near = saturate(1.0f - Foot * 45.0f), Tread = sin((Q.y + abs(Wheel) * 0.8f) * 6.2832f / 0.062f);
+	C *= 1.0f - Pressed * (0.17f + 0.07f * Tread * Near) + 0.07f * Bank;
+	Slope = lerp(Slope, WowUnturn(float2(0.0f, Tread * 0.22f * Near)), Pressed) + WowUnturn(float2(sign(Off) * sign(Wheel) * -0.20f * Bank, 0.0f));
+	// Small stones, more of them where the sand is swept off.
+	[unroll] for (int K = 0; K < 2; ++K)
+	{
+		float2 G = P / (K == 0 ? 0.17f : 0.071f) + K * 7.7f, Cell = floor(G);
+		float Seen = saturate(1.2f - Foot * (K == 0 ? 75.0f : 190.0f));
+		float R = lerp(0.07f, 0.20f, WowHash(Cell + 2.9f));
+		float2 At = frac(G) - 0.5f - (float2(WowHash(Cell + 4.1f), WowHash(Cell + 9.7f)) - 0.5f) * 0.55f;
+		At.x *= lerp(0.75f, 1.3f, WowHash(Cell + 6.3f));
+		float D = length(At), Stone = (WowHash(Cell + 1.3f) < lerp(0.20f, 0.045f, Loose) ? 1.0f : 0.0f) * (1.0f - smoothstep(R * 0.8f, R, D)) * Seen;
+		C = lerp(C, lerp(float3(0.25f, 0.215f, 0.175f), float3(0.50f, 0.455f, 0.40f), WowHash(Cell + 8.1f)) * (0.85f + 0.3f * Fine.y), Stone);
+		Slope = lerp(Slope, At / max(R, 0.01f) * 0.75f, Stone);
+	}
+	return C;
+}
+
 // The ground. `What`: asphalt, slabs, blocks, lawn, sand, kerb, the lake's bed, boards, terrazzo, tiles for the blind.
 FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float3 Vc, float2 Uv, float2 What, Texture2D Weather, Texture2D Tar, Texture2D TarN, Texture2D TarR, Texture2D Sand, Texture2D SandN, float Wet, float Rain, float T, float Night)
 {
@@ -771,11 +807,8 @@ FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 	}
 	else if (Kind == 4)
 	{
-		S.Color = lerp(Dune, float3(0.60f, 0.50f, 0.375f), 0.62f) * (0.88f + 0.22f * Vast.x) * (0.92f + 0.16f * Wide.x);
-		// Trucks have gone over it.
-		float Rut = smoothstep(0.03f, 0.0f, abs(Vast.w - 0.5f)) * 0.35f;
-		S.Color *= 1.0f - Rut;
-		Slope = WowRelief(SandN.SampleGrad(WOW_WRAP, P / 2.2f, Dx / 2.2f, Dy / 2.2f)) * 0.45f;
+		S.Color = WowSandPlot(P, Dx, Dy, Foot, Grit, Vast, Wide, Mid, Fine, Slope);
+		Slope += WowRelief(SandN.SampleGrad(WOW_WRAP, P / 2.2f, Dx / 2.2f, Dy / 2.2f)) * 0.7f;
 		S.Rough = 0.95f;
 		S.Spec = 0.25f;
 		Hold = 0.0f;

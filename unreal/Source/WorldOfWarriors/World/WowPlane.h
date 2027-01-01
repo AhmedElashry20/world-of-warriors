@@ -129,6 +129,10 @@ private:
 	FVector OnStrip(const Wow::Vec3& Local) const;
 	int32 NextSeat = 0;
 	double JumpShareOf(int32 Seat) const;
+	// When `Bot` leaves: at a moment of its own, or just after the player it keeps with.
+	double GoesAt(const AWowCharacter* Bot, int32 Seat) const;
+	// Each who has left, and when (the share of the way over the area).
+	TMap<TWeakObjectPtr<const AWowCharacter>, double> Left;
 
 	// ---- What is seen and heard
 	void Build();

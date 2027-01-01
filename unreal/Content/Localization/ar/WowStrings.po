@@ -9483,6 +9483,38 @@ msgctxt "WowStrings,ui.bot.15"
 msgid "Barq"
 msgstr "برق"
 
+msgctxt "WowStrings,ui.bot.16"
+msgid "Shihab"
+msgstr "شهاب"
+
+msgctxt "WowStrings,ui.bot.17"
+msgid "Zaid"
+msgstr "زيد"
+
+msgctxt "WowStrings,ui.bot.18"
+msgid "Saad"
+msgstr "سعد"
+
+msgctxt "WowStrings,ui.bot.19"
+msgid "Omar"
+msgstr "عمر"
+
+msgctxt "WowStrings,ui.bot.20"
+msgid "Faris"
+msgstr "فارس"
+
+msgctxt "WowStrings,ui.bot.21"
+msgid "Majid"
+msgstr "ماجد"
+
+msgctxt "WowStrings,ui.bot.22"
+msgid "Sultan"
+msgstr "سلطان"
+
+msgctxt "WowStrings,ui.bot.23"
+msgid "Turki"
+msgstr "تركي"
+
 msgctxt "WowStrings,ui.hud.starts_in"
 msgid "The match starts in"
 msgstr "تبدأ المباراة بعد"

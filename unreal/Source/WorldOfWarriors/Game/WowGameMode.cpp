@@ -53,11 +53,11 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		TimeLimit = FMath::Min(TimeLimit, FMath::Min(Minutes, 60) * 60.f);
 	}
 	Wow::MatchRules R;
-	// ?squad=2..6: soldiers a side, as the lobby asked (the modes that are fought side against side).
+	// ?squad=2..12: soldiers a side, as the lobby asked (the modes that are fought side against side).
 	const FString Squad = UGameplayStatics::ParseOption(Options, TEXT("squad"));
 	if (bBots && !Squad.IsEmpty())
 	{
-		TeamSize = FMath::Clamp(FCString::Atoi(*Squad), 2, 6);
+		TeamSize = FMath::Clamp(FCString::Atoi(*Squad), 2, 12);
 	}
 	// ?bots=easy|normal|hard: how well they fight (none asked for: as strong as a player).
 	const FString Bots = UGameplayStatics::ParseOption(Options, TEXT("bots")).ToLower();
@@ -67,6 +67,11 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	if (!Limit.IsEmpty())
 	{
 		ScoreLimit = FMath::Clamp(FCString::Atoi(*Limit), 5, 500);
+	}
+	// (A bigger team match goes to more: eight a side to forty, twelve to sixty. What decides most of them is the clock.)
+	if (bSquadPlay && Limit.IsEmpty() && TeamSize > 6)
+	{
+		ScoreLimit = ScoreLimit * TeamSize / 6;
 	}
 	R.TeamSize = TeamSize;
 	R.ScoreLimit = ScoreLimit;

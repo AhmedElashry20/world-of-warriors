@@ -121,6 +121,8 @@ public:
 	Wow::Drop::Phase DropPhase() const;
 	// Server: aboard `Plane` with the feet at `Local` (the rules' plane space).
 	void StartDrop(AWowPlane* Plane, const Wow::Vec3& Local);
+	// Falling from a height with the canopy on his back: Jump opens it now (the key not asked about).
+	bool CanOpenAgain() const;
 	// Server: up and out now (a bot's jump point, the far edge of the area near): runs down the hold.
 	void RunOut();
 	// Server: out of the plane now (the far edge of the area).

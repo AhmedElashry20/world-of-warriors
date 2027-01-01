@@ -188,7 +188,8 @@ private:
 	void DrawBoard(const FWowPen& Pen) const;
 	void DrawResults(const FWowPen& Pen) const;
 	void DrawTeam(const FWowPen& Pen, int32 Team, FVector2f At, float W, float Alpha, int32 First) const;
-	float RowTall() const { return 46.f; }
+	// (Lower where the sides are big, so that at the end the last of them stands over what is told below.)
+	float RowTall() const;
 
 	struct FLine
 	{

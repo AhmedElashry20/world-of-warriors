@@ -102,6 +102,19 @@ public:
 				O.Health = It->GetBrain()->Body.Health;
 				O.bCover = It->GetBrain()->InCover();
 				O.bPlace = It->GetBrain()->bObjective;
+				const Wow::Loadout* Kit = Body->GetWeapon() ? Body->GetWeapon()->GetLoadout() : nullptr;
+				O.More = FString::Printf(TEXT("%s%s%s"), Kit && Kit->PrimaryEmpty() ? TEXT(", no long gun") : TEXT(""), It->GetErrand() ? TEXT(", gone for a thing") : TEXT(""),
+					Body->IsKnocked() ? TEXT(", down") : TEXT(""));
+				if (O.Still > 30.0)
+				{
+					O.More += TEXT(" [") + It->Tell() + TEXT("]");
+				}
+			}
+			if (!Wow::Drop::InAir(Body->DropPhase()))
+			{
+				O.Down = O.Down < 0.0 ? Now : O.Down;
+				const Wow::Loadout* Held = Body->GetWeapon() ? Body->GetWeapon()->GetLoadout() : nullptr;
+				O.Armed = O.Armed < 0.0 && Held && !Held->PrimaryEmpty() ? Now : O.Armed;
 			}
 			Spent[FMath::Clamp(static_cast<int32>(It->GetBrain()->Mode), 0, 4)] += Dt;
 			Covered += It->GetBrain()->InCover() ? Dt : 0.0;
@@ -169,8 +182,21 @@ private:
 				const AWowPlayerState* PS = P.Key.IsValid() ? P.Key->GetPlayerState<AWowPlayerState>() : nullptr;
 				Test->AddInfo(FString::Printf(TEXT("STOOD %s (team %d) %.0f s at %s, in state %hs, health %.0f, he at %.0f m%s%s"), PS ? *PS->GetPlayerName() : TEXT("-"), PS ? PS->Team : -1, P.Value.Longest,
 					*P.Value.Where.ToCompactString(), Wow::Ai::StateName(static_cast<Wow::Ai::State>(P.Value.Doing)), P.Value.Health, P.Value.Off,
-					P.Value.bCover ? TEXT(", in cover") : TEXT(""), P.Value.bPlace ? TEXT(", a place to hold") : TEXT("")));
+					P.Value.bCover ? TEXT(", in cover") : TEXT(""), P.Value.bPlace ? TEXT(", a place to hold") : TEXT("")) + P.Value.More);
 			}
+		}
+		TArray<double> Took2;
+		for (const TPair<TWeakObjectPtr<AWowBotController>, FOne>& P : All)
+		{
+			if (P.Value.Armed >= 0.0)
+			{
+				Took2.Add(P.Value.Armed - P.Value.Down);
+			}
+		}
+		Took2.Sort();
+		if (Took2.Num() > 0)
+		{
+			Test->AddInfo(FString::Printf(TEXT("TIME to a long gun: %d of %d had one, half of them within %.0f s, the last after %.0f s"), Took2.Num(), All.Num(), Took2[Took2.Num() / 2], Took2.Last()));
 		}
 		Test->AddInfo(FString::Printf(TEXT("WALKED %.0f m together, %.1f m a second each"), Way, Way / A));
 		if (GS && GS->Flags.Num() > 0)
@@ -203,7 +229,10 @@ private:
 		double Health = 0.0;
 		bool bCover = false;
 		bool bPlace = false;
+		FString More;
 		double ShotAt = 0.0;
+		double Down = -1.0;     // when his feet touched, and when he had a long gun
+		double Armed = -1.0;
 	};
 	TSet<TWeakObjectPtr<const AWowCharacter>> Watched;
 	int32 Fired = 0;

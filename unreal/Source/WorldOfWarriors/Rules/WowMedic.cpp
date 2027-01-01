@@ -513,7 +513,7 @@ namespace Wow::Medic
 			const double Phase = std::fmod(T, 1.6) / 1.6;
 			const double Weigh = 0.5 + 0.5 * std::sin(T * Math::Tau * 1.6);
 			const double Draw = Hump(0.45, 0.62, 0.80, 0.98, Phase);
-			const Vec3 To = On.Thing.Normalized() * std::min(On.Thing.Length(), 0.66);
+			const Vec3 To = On.Thing.Normalized() * std::min(On.Thing.Length(), On.Reach);
 			const Vec3 Side = Square({1.0, 0.0, 0.0}, To.Normalized());
 			const auto On_ = [&](double S, const Vec3& Off, const Grip& G)
 			{
@@ -592,6 +592,8 @@ namespace Wow::Medic
 	{
 		// The player's shoulders before the eye.
 		const std::array<Vec3, 2> OwnShoulders{Vec3{-0.185, -0.215, 0.005}, Vec3{0.185, -0.215, 0.005}};
+		// How much further forward they are while he bends over a mate.
+		const Vec3 OverHim{0.0, -0.02, -0.22};
 		const Turn FacesUs = Turn::About({0.0, 1.0, 0.0}, Math::Pi);
 	}
 
@@ -607,6 +609,17 @@ namespace Wow::Medic
 			S.Shoulder[I] = S.Eye * (OwnShoulders[I] * S.Size);
 		}
 		S.Thick = 0.048 * Body.ForearmLength() / 0.295;
+		return S;
+	}
+
+	Stage OwnArmsOver(const Rig& Body)
+	{
+		Stage S = OwnArms(Body);
+		for (size_t I = 0; I < 2; ++I)
+		{
+			S.Shoulder[I] = S.Eye * ((OwnShoulders[I] + OverHim) * S.Size);
+		}
+		S.Reach = 0.76;
 		return S;
 	}
 

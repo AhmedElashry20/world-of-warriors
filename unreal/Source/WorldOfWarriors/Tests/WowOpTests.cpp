@@ -20,6 +20,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -681,13 +682,48 @@ bool FWowOpCommand::Direct()
 		if (T() > 5.6)
 		{
 			Back();
+			Step = bFast ? 29 : Step;
 			Next();
-			if (bFast)
-			{
-				return true;
-			}
 		}
 		return false;
+	}
+	case 30:  // His own three have come down after him, and come to him.
+	{
+		TArray<double> Off;
+		FVector Sum = Me->GetActorLocation();
+		for (TActorIterator<AWowCharacter> It(World); It; ++It)
+		{
+			if (*It == Me || !It->IsAlive() || It->IsPlayerControlled() || !It->GetController())
+			{
+				continue;
+			}
+			const AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
+			if (Mode && Mode->BotLead(It->GetController()) == Me)
+			{
+				Off.Add(FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) / 100.0);
+				Sum += It->GetActorLocation();
+			}
+		}
+		const FVector Mid = Sum / (Off.Num() + 1);
+		Watch(Mid + Me->GetActorRotation().RotateVector(FVector(-620.0, 420.0, 420.0)), Mid, 74.f);
+		Strip(TEXT("mates"), 5.0, 6);
+		if (T() < 30.0 && Me->IsAlive())
+		{
+			return false;
+		}
+		Back();
+		Off.Sort();
+		FString All;
+		for (const double D : Off)
+		{
+			All += FString::Printf(TEXT(" %.0f"), D);
+		}
+		UE_LOG(LogTemp, Display, TEXT("OP %6.2f  %d of his own are about, metres off:%s%s"), Now - Began, Off.Num(), *All, Me->IsAlive() ? TEXT("") : TEXT("  (he fell)"));
+		if (Me->IsAlive() && Off.Num() > 0)
+		{
+			Test->TestTrue(TEXT("His own keep near him"), Off[0] < 30.0);
+		}
+		return true;
 	}
 	case 14:  // Things on the ground: a picture of the first of each kind, close by.
 	{

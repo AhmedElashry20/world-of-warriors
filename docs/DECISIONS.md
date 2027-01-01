@@ -1737,3 +1737,18 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   together are 628 MB in git's large files, and the far city is a few MB each.
 - **The plain is stretched when a map starts** (`Fx/WowPicture.cpp`), for the same reason: it ended 60 km out, nearer than the horizon is
   from the plane, and the sky's dark underside showed there like a sea. The sea is drawn that far as well.
+
+## 2027-01-01: bigger battles, and bots that play the operation as people do
+
+- **Eight and twelve a side**, chosen in the menu beside two to six. Twenty-four is what the plane's thirty seats and this Mac's frames allow;
+  a lobby the size of PUBG's needs a dedicated server and a larger ground, and stays for later. Above six a side a team match is played
+  to a score that grows with the sides, or it would be over in two minutes.
+- **The fours**: each side goes about in squads of four. A player's own three come with him: they jump after him, land by him and keep near him.
+  Any other four has a part of the ground of its own, the two sides' by turns round the middle, and leaves the plane where it passes nearest to it.
+  Before this all came down together and ten of twenty-four fell to pistols within seconds.
+- **A bot goes for what it can walk to.** One that stood before a gun behind a shut door stood there for the whole round. Now it asks for a way first,
+  leaves alone for good what it did not get in three seconds beside it, and does not go for what a mate is fetching. Its strength is
+  unchanged: it sees no more than it did, and takes no more than a player finds.
+- **The canopy opens again** (`Wow::Drop::OpensAgain`): who came by the plane keeps it on his back, and falling off a roof, with nine metres or more
+  under him, Jump opens it. Warzone has it; PUBG does not. It is here because these cities are towers: a man who came down on a roof without
+  stairs had no way off it but a deadly one. No number of `data/export` is changed by it.

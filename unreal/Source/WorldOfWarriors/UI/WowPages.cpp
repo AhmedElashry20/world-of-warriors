@@ -465,7 +465,7 @@ private:
 		{
 			Squads->AddSlot().FillWidth(1.f).Padding(4.f, 0.f)
 			[
-				SNew(SWowChip).Text(WowUi::Fill(TEXT("ui.squad.vs"), {{TEXT("n"), Number(N)}})).Height(56.f).IsChosen([this, N]() { return Choice.Squad == N; })
+				SNew(SWowChip).Text(Number(N)).Height(56.f).IsChosen([this, N]() { return Choice.Squad == N; })
 					.OnPress([this, N]() { Choose([N](FWowMatchChoice& C) { C.Squad = N; }); })
 			];
 		}

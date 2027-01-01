@@ -16,6 +16,7 @@
 
 #include "WowGameMode.generated.h"
 
+class AWowPickup;
 class AWowCharacter;
 
 class AWowBotController;
@@ -169,6 +170,11 @@ public:
 	virtual void OnSoldierKnocked(AWowCharacter* /*Who*/) {}
 	// Where a bot goes when it is not fighting: where its squad's leader sends it; false: its own patrol.
 	virtual bool BotGoal(const AController* Bot, FVector& Out) const;
+	// What lies about that a bot with no fight should go and get (`May`: one it has not given up on); null: nothing.
+	virtual const AWowPickup* BotFetches(const AController* /*Bot*/, TFunctionRef<bool(const AWowPickup&)> /*May*/) const { return nullptr; }
+	// The player a bot keeps with (he leads its four), and where it comes down from the plane (false: where it likes).
+	virtual const AWowCharacter* BotLead(const AController* /*Bot*/) const { return nullptr; }
+	virtual bool BotLands(const AController* /*Bot*/, Wow::Vec2& /*Out*/) const { return false; }
 	// The squads stand still now (the count before a match, the result after it); `LookAt`: what they face.
 	bool StandsBy(const AController* Bot, FVector& LookAt) const;
 

@@ -74,6 +74,23 @@ TEST(drop_leave_and_fall)
 	Near(Fall(-0.6, {0.0, 0.0}).Y, -(FallSlow + FallFast) * 0.5, "half a dive: half way", 1e-6);
 }
 
+TEST(drop_parachute_opens_again)
+{
+	Check(OpensAgain(true, 15.0, -4.0), "off a roof, falling: Jump opens it again");
+	Check(!OpensAgain(false, 15.0, -4.0), "not by itself");
+	Check(!OpensAgain(true, 15.0, 2.0) && !OpensAgain(true, 15.0, -1.0), "not on the way up, nor at the top of a hop");
+	Check(!OpensAgain(true, AgainHeight - 0.5, -4.0), "too low for it to fill");
+	// From as low as it may be, opened at once: flying, and no harm on landing.
+	double Up = AgainHeight;
+	Vec3 V{3.0, -AgainSink, 0.0};
+	while (Up > 0.0)
+	{
+		V = Step(Phase::Chute, V, Input(), Up, 9.8, 1.0 / 60.0).Velocity;
+		Up += V.Y / 60.0;
+	}
+	Check(-V.Y < 2.5, "and it lands softly from there");
+}
+
 TEST(drop_parachute_opens)
 {
 	Input In;
