@@ -14748,3 +14748,57 @@ Pictures: `docs/screens/2026-12-31_goods/`.
 - Not tried with several players, nor on a phone, a PC or a console.
 
 Pictures: `docs/screens/2026-12-31_knocked/`.
+
+## 2027-01-01 — Unreal: five districts of today, the commander before the plane, a wider circle, and the light and the mosques of the old towns
+
+**Completed**
+- **Five new districts, as they stand now**, next to the seventeen there were (none of those was taken away): Downtown Dubai with its tower,
+  lake and fountain; Dubai Marina with its yachts; Doha's West Bay on its corniche; Riyadh's King Abdullah Financial District; the business
+  district of Egypt's New Capital. Streets, houses, heights, lawns, water and rail lines are those of today's OpenStreetMap; faces,
+  ground floors and furniture are ours.
+- **Halls that can be entered**: shops, cafés and lobbies on the ground floors round the match's ground, with loot in them. The shops behind
+  glass past that are worked out in the shader. LED boards, lit names, charging posts, scooters, palms, shade trees, hedges in flower.
+- **Trains on the raised lines** of four of them, by the server's clock: they slow down, stand 22 s at a stop and go on. Seen, heard, not ridden.
+- **Every mosque the map knows in them is closed** (14 of them), and so are 8 other houses on their grounds or with a prayer room in them.
+- **People and pigeons** in all five, 76 in each: they walk, sit at the cafés' tables and on the benches, wait at the bus stops, stand at the
+  counters and before the windows, and run into the halls when it starts. The New Capital's are dressed as Cairo's, the others as their own towns'.
+- **The modes' places**: flags, hardpoints and the war's front, named after the streets they lie on, with cover round them, and none within
+  26 m of a mosque or a church; and the map of cover the bots go by.
+- **Their own sound**: the great road from afar, and at the Marina gulls, ropes and boats.
+- **The combat operation begins in a hall** behind the plane. Its door is thrown open, the squad runs out to the commander, and he tells them
+  the place and the city by name, what the ground is like (words of its own for each of the twenty-two maps), the task and the circle.
+  Then they board. Whoever does not want to hear it goes straight to his seat. In subtitles only: there is no voice yet.
+- **The circle closes less at each step**, and one man caught in the air no longer holds it for everybody.
+- **The plane flies between the towers**, not through them: each round looks for a line with nothing in its way.
+- **A wounded mate is raised as it is done**: he lies on his side with a hand on the wound, drags himself on one arm and leaves a trail;
+  who helps kneels beside him, bends over him and dresses it with gauze, seen in his own eyes, from outside, and by the wounded man
+  himself, whose view leaves his eye for it. Bots do it too (they used to raise a mate without moving a hand, or from on top of him).
+- **Walkers' feet are on the paving** (they stood some 10 cm over it), a soldier's head is no longer missing after he is put somewhere
+  else, and the engine's own messages are not written over the game.
+- **In the old districts**: shaded lanes and rooms get the light their walls send back (unseen plates, seventeen maps); the mosques of
+  eleven have real windows, portals and cresting, each in its town's manner, in place of one flat drawing; roofs over lanes have ceilings.
+
+**Checked**
+- On each of the five: the play test (arriving, the modes' places, moving, coming back from death) and a five-minute match of bots. All
+  passed; 16, 20, 17, 24 and 19 kills. In Downtown Dubai a bot killed the test's player half-way the first time; run again, it passed.
+- One whole combat operation at KAFD, from the hall to the last man: 1109 s: all eight left the plane and none was left hanging, the circle closed in three steps from
+  481 m to 122 m, and a winner. The same round on the other four was not played.
+- A mate raised at KAFD, by a player and by a bot; the trains' timetable there (42 carriages, none off the rail); every page of the menu.
+- Cars and stalls: at the Marina the car's part passed and the rest could not be tried, since the districts of today have no stalls. On old
+  Damascus all of it passed. Old Cairo's play test passed too.
+- **Frames, with nothing else on the machine** (M3 Max, 1920x1080, Ultra, four places in each): KAFD 40 to 62 a second, the New Capital 41 to 44,
+  Downtown Dubai 34 to 47, the Marina 38 to 55, West Bay 40 to 42; the card took 15 to 29 ms.
+- The rules' tests: 448 tests, 975035 checks, none failed. The editor's build succeeded.
+- Looked at by day and by night, from the street and from the air. Put right on the way: pavements white by night from the air; the far
+  sea lying over the near one in another colour; lawns too green; a train that would have stood half off the end of its line.
+
+**Not done, or not tried**
+- In his own eyes the sleeves of who dresses a wound fill too much of the screen, and blood on cloth is too pale in the sun.
+- A smoke grenade's cloud still looks like a ball of cotton. The floors of the halls show square grains from near by. From the plane, the
+  houses past the district stand on bare sand with no streets between them.
+- Frames in a storm, at night and from the air were not measured.
+- The districts of today have no light plates, and only halls on the ground floor to enter, nothing above. Nobody rides the trains.
+- The heights of houses the map gives none for are made up. The well-known towers are made after their looks, not measured.
+- Not tried on a phone, a PC or a console, nor with several players on them.
+
+Pictures: `docs/screens/2027-01-01_modern/`.
