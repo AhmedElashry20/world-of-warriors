@@ -7,7 +7,7 @@
 "glassy": 0.8,
 "soon": true,
 "centre": [0.0, 0.0],
-"half": [340.0, 340.0],
+"half": [500.0, 500.0],
 "landmark": {"en": "The Iconic Tower", "ar": "البرج الأيقوني", "at": [-188.0, -104.0]},
 "at": [30.0118, 31.6958],
 "name": "capital_cbd",

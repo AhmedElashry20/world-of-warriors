@@ -2326,6 +2326,8 @@ ui.hud.next_in,Back in {n}
 ui.hud.spectate,You are down
 ui.hud.killed_by,{name} got you
 ui.hud.killed_by_with,{name} got you with {gun}
+weapon.fire,fire
+weapon.car,a car going up
 ui.hud.you_got,You got {name}
 ui.hud.alive,{n} left
 ui.hud.near_grenade,Grenade!

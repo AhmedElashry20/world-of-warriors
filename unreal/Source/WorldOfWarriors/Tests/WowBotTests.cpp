@@ -2,6 +2,8 @@
 // says how it went: kills a minute, what each spent its time at, who stood about, the mode's goal.
 // Tools/bots_test.sh runs it, without drawing and as fast as the machine can:
 //   sh unreal/Tools/bots_test.sh <map> "<?game=...?time=...>" <seconds>
+// ROOF="x,y,z" (Unreal's cm) before it: one of them is set down there once he has landed, and it is told when he is in the street again.
+// FIRE=6 before it: so many times one of them is stood in the fire of a car that has gone up, and it is told how long he stays in it.
 
 #include "Misc/AutomationTest.h"
 
@@ -19,6 +21,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Player/WowCharacter.h"
+#include "Survival/WowVitalsComponent.h"
+#include "World/WowStreetHarm.h"
 
 class FWowWatchCommand : public IAutomationLatentCommand
 {
@@ -27,6 +31,13 @@ public:
 	{
 		FParse::Value(FCommandLine::Get(), TEXT("WowWatch="), Length);
 		FParse::Value(FCommandLine::Get(), TEXT("WowLeast="), Least);
+		FParse::Value(FCommandLine::Get(), TEXT("WowFires="), Fires);
+		FString At;
+		TArray<FString> Parts;
+		if (FParse::Value(FCommandLine::Get(), TEXT("WowRoof="), At, false) && At.ParseIntoArray(Parts, TEXT(",")) == 3)
+		{
+			Roof = FVector(FCString::Atod(*Parts[0]), FCString::Atod(*Parts[1]), FCString::Atod(*Parts[2]));
+		}
 	}
 
 	virtual bool Update() override
@@ -137,6 +148,14 @@ public:
 			Prone += Body->Stance() == 2 ? Dt : 0.0;
 			Crouched += Body->Stance() == 1 ? Dt : 0.0;
 		}
+		if (!Roof.IsZero())
+		{
+			StepRoof(World, Now);
+		}
+		if (Fires > 0)
+		{
+			StepFire(World, Now);
+		}
 		// The first contact: when any two enemies fought.
 		if (FirstKill < 0.0 && Kills(World) > 0)
 		{
@@ -150,6 +169,128 @@ public:
 	}
 
 private:
+	// One after another is stood still in the fuel that burns by a car, which is far from all of them when it goes up.
+	void StepFire(UWorld* World, double Now)
+	{
+		UWowStreetHarm* Streets = World->GetSubsystem<UWowStreetHarm>();
+		if (!Streets || Now - From < 25.0)
+		{
+			return;
+		}
+		AWowCharacter* Body = Burning.Get();
+		if (FireAt >= 0.0)
+		{
+			const bool bUp = Body && Body->IsAlive() && !Body->IsKnocked();
+			const bool bIn = bUp && Streets->InFire(Body->FeetLocation());
+			OutSince = bIn || !bUp ? -1.0 : OutSince < 0.0 ? Now : OutSince;
+			// (Out of it, and for two seconds: who turns round and goes back in is not out.)
+			if (Body && Now >= TrailAt)
+			{
+				TrailAt = Now + 0.25;
+				Trail += FString::Printf(TEXT(" %s%.0f@%.1fm,%.1fm/s"), bIn ? TEXT("*") : TEXT(""), Body->GetVitals()->GetHealth(), FVector::Dist2D(Body->GetActorLocation(), FireFrom) / 100.0, Body->GetVelocity().Size2D() / 100.0);
+				if (const AWowBotController* Mind = Body->GetController<AWowBotController>(); Mind && bIn && Now - FireAt > 1.0)
+				{
+					Trail += TEXT(" [") + Mind->Tell() + FString::Printf(TEXT(", %d dangers]"), static_cast<int32>(const_cast<AWowBotController*>(Mind)->GetBrain()->Dangers.size()));
+				}
+			}
+			if (bUp && Now - FireAt < 15.0 && (OutSince < 0.0 || Now - OutSince < 2.0))
+			{
+				return;
+			}
+			const FString Said = FString::Printf(TEXT("FIRE %s after %.1f s, %.0f health lost"), bUp ? (OutSince >= 0.0 ? TEXT("out of it") : TEXT("still in it")) : TEXT("down"),
+				(OutSince >= 0.0 ? OutSince : Now) - FireAt, Body ? HealthWas - Body->GetVitals()->GetHealth() : HealthWas);
+			const TArray<FWowFallen>& Dead = World->GetGameState<AWowGameState>()->Fallen();
+			Test->AddInfo(Said + (bUp || Dead.IsEmpty() ? FString() : TEXT(", by ") + Dead.Last().With.ToString() + TEXT(" of ") + Dead.Last().Killer) + TEXT(";") + Trail);
+			// (Shot by somebody meanwhile, he tells nothing of the fire.)
+			const bool bShot = !bUp && !Dead.IsEmpty() && Dead.Last().With != TEXT("fire");
+			if (!bShot && (!bUp || OutSince < 0.0 || OutSince - FireAt > 3.0))
+			{
+				Test->AddError(TEXT("He did not leave the fire: ") + Said);
+			}
+			FireAt = -1.0;
+			--Fires;
+			return;
+		}
+		FVector Flame;
+		if (!Streets->NearestFire(Streets->CarsBurnt() > 0 ? LitAt : FVector::ZeroVector, Flame) || Now - LitWhen > 12.0)
+		{
+			for (TActorIterator<AWowBotController> It(World); It && Now - LitWhen > 12.0; ++It)
+			{
+				const AWowCharacter* Near = It->GetPawn<AWowCharacter>();
+				FVector Car;
+				if (Near && Near->IsAlive() && Streets->NearestCar(Near->GetActorLocation() + FVector(4000.0, 0.0, 0.0), Car) && FVector::Dist2D(Car, Near->GetActorLocation()) > 2000.0)
+				{
+					Streets->Blasted(Car, nullptr);
+					LitAt = Car;
+					LitWhen = Now;
+				}
+			}
+			return;
+		}
+		if (Now - LitWhen < 2.0)
+		{
+			return;
+		}
+		for (TActorIterator<AWowBotController> It(World); It; ++It)
+		{
+			AWowCharacter* One = It->GetPawn<AWowCharacter>();
+			if (One && One->IsAlive() && !One->IsKnocked() && !Wow::Drop::InAir(One->DropPhase()) && !Stood.Contains(One) && One->GetVitals()->GetHealth() > 60.f)
+			{
+				One->GetCharacterMovement()->StopMovementImmediately();
+				// (Beside the car, not in its side: where there is room for him.)
+				if (!One->TeleportTo(Flame + FVector(0.0, 0.0, One->GetSimpleCollisionHalfHeight() + 4.0), One->GetActorRotation()) || !Streets->InFire(One->FeetLocation()))
+				{
+					LitWhen = -99.0;      // (no room in this one: another car)
+					return;
+				}
+				Stood.Add(One);
+				Burning = One;
+				HealthWas = One->GetVitals()->GetHealth();
+				FireAt = Now;
+				FireFrom = Flame;
+				OutSince = -1.0;
+				TrailAt = Now;
+				Trail.Reset();
+				return;
+			}
+		}
+	}
+
+	void StepRoof(UWorld* World, double Now)
+	{
+		if (!Climber.IsValid() && RoofAt < 0.0)
+		{
+			for (TActorIterator<AWowBotController> It(World); It && Now - From > 20.0; ++It)
+			{
+				AWowCharacter* Body = It->GetPawn<AWowCharacter>();
+				if (Body && Body->IsAlive() && !Wow::Drop::InAir(Body->DropPhase()) && Body->HasCanopy())
+				{
+					Body->SetActorLocation(Roof, false, nullptr, ETeleportType::TeleportPhysics);
+					Climber = Body;
+					RoofAt = Now;
+					break;
+				}
+			}
+			return;
+		}
+		const AWowCharacter* Body = Climber.Get();
+		if (RoofAt < 0.0 || bRoofSaid)
+		{
+			return;
+		}
+		const bool bUp = Body && Body->IsAlive();
+		if (!bUp || Now - RoofAt > 120.0 || (Body->GetActorLocation().Z < Roof.Z - 800.0 && !Wow::Drop::InAir(Body->DropPhase()) && !Body->GetCharacterMovement()->IsFalling()))
+		{
+			bRoofSaid = true;
+			const FString Said = FString::Printf(TEXT("ROOF %.0f s: %s, at %s"), Now - RoofAt, bUp ? *FString::Printf(TEXT("alive, health %.0f"), Body->GetVitals()->GetHealth()) : TEXT("dead"), Body ? *Body->GetActorLocation().ToCompactString() : TEXT("-"));
+			Test->AddInfo(Said);
+			if (!bUp || Now - RoofAt > 120.0)
+			{
+				Test->AddError(TEXT("He did not come down off the roof: ") + Said);
+			}
+		}
+	}
+
 	static int32 Kills(UWorld* World)
 	{
 		int32 Sum = 0;
@@ -254,6 +395,19 @@ private:
 	double Spent[5] = {};
 	double Fast[5] = {};
 	TMap<TWeakObjectPtr<AWowBotController>, FOne> All;
+	FVector Roof = FVector::ZeroVector;
+	TWeakObjectPtr<AWowCharacter> Climber;
+	double RoofAt = -1.0;
+	int32 Fires = 0;
+	TWeakObjectPtr<AWowCharacter> Burning;
+	TSet<TWeakObjectPtr<AWowCharacter>> Stood;
+	FVector LitAt = FVector::ZeroVector;
+	double LitWhen = -99.0, FireAt = -1.0, OutSince = -1.0;
+	float HealthWas = 0.f;
+	FVector FireFrom = FVector::ZeroVector;
+	double TrailAt = 0.0;
+	FString Trail;      // (health, how far from where he was put, how fast; *: in the flames)
+	bool bRoofSaid = false;
 };
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowWatchTest, "WorldOfWarriors.Bots.Match",

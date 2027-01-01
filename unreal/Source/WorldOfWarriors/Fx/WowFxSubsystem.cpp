@@ -73,7 +73,7 @@ void UWowFxSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (Set)
 	{
-		static const FName Kinds[] = {"Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush"};
+		static const FName Kinds[] = {"Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush", "Fire"};
 		static_assert(UE_ARRAY_COUNT(Kinds) == static_cast<int32>(EWowCard::Count));
 		TArray<UMaterialInterface*> Looks;
 		for (const FName& K : Kinds)
@@ -135,6 +135,7 @@ void UWowFxSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	StepTracers(DeltaTime);
+	StepOwnFlash(DeltaTime);
 	StepCases(DeltaTime);
 	StepBarrels(DeltaTime);
 	StepWounded(DeltaTime);
@@ -240,6 +241,8 @@ void UWowFxSubsystem::Light(const FVector& At, float Power, double Seconds, doub
 	L->SetAttenuationRadius(static_cast<float>(RangeM * 100.0));
 	L->SetLightColor(Colour);
 	L->SetIntensity(Power);
+	// (A blast's own light would burn the smoke about it white, in the squares smoke is lit by. What burns in it glows by itself.)
+	L->SetAffectTranslucentLighting(Power < 400.f);
 	L->SetVisibility(true);
 	LightNow[Pick] = {Seconds, FMath::Max(Seconds, 0.001), Power};
 }

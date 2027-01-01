@@ -14880,3 +14880,50 @@ Pictures: `docs/screens/2027-01-01_store/`.
 - At KAFD a plaza with much glass ran at 35 a second.
 
 Pictures: `docs/screens/2027-01-01_battles/`.
+
+## 2027-01-01: Unreal: a square kilometre to fight over, and fire that burns
+
+**Completed**
+- **The five districts of today are a kilometre a side** (680 m before): KAFD, Downtown Dubai, Dubai Marina, West Bay and the New Capital. Twenty-four men get all of it,
+  eight or fewer a part 680 m a side, those between a share; another part each round. The loot goes by the ground.
+- **The empty plots and lawns hold something**: containers, pipes, pallets of blocks, rows of barriers, heaps, boulders and a site's cabin on the sand; hedges, shrubs, stone benches
+  and long grass on the lawns. Sand that from the plane looked like a soldier's cloth looks like sand.
+- **Trees have bark and roots**, and stand in a round of turned earth; the plants in the halls have real leaves; the hired scooters have wheels, mudguards and brakes.
+- **Fire.** A car that goes up throws a fireball, then black smoke, then burns with flames from its engine, seats and boot and in the fuel spilt under it, leaning with the wind and lighting the street.
+  Its steel rusts, goes to ash and glows. The old flames, cards drawn by a formula, are gone.
+- **It burns who stands in it**: 12 health a second in the flames of the car or of the spilt fuel, a vest or none, a player or a bot. A bot caught standing in one leaves it.
+  A fire roars and crackles; before this a burning car was silent.
+- **A bot hemmed in found no way from a danger** and stood in it: it looked in five directions, six metres off, and no further. Seen when bots were stood in a fire beside the car: of six,
+  four never moved, and one burned to death in 8.7 s. It now looks all round, then for a shorter way, then for one round a corner; the same goes for a grenade at its feet.
+- **A gun's flash** is torn hot gas and burning grains of powder. The player's own is at his barrel (it was drawn under his hand, where he never saw it) and can be seen against a wall in
+  the sun; his cases leave by the gun's own port.
+- **No squares in an explosion**: its heat was kept at half the smoke's fineness and packed hard.
+- **A bot on a tower's roof comes down.** It looked for a street no more than 60 m below. On the larger ground one stood on a roof at 147 m for 749 s, another at 94 m for 935 s.
+
+**Checked**
+- **The operation played by bots alone**, a round each on the four other districts (KAFD was done before), before the roofs were mended:
+
+  | | twelve a side | four a side |
+  |---|---|---|
+  | Downtown Dubai | 1000 s, 17 kills, 9 : 8 | 671 s, 3 kills |
+  | Dubai Marina | 905 s, 15 kills, 4 : 11 | 624 s, 5 kills |
+  | West Bay | 1000 s, 19 kills, 11 : 8 | 739 s, 4 kills |
+  | The New Capital | 1000 s, 13 kills, 7 : 6 | 643 s, 5 kills |
+
+  (1000 s is where the test stops looking; those three rounds were not over.) The first kill came after 147 to 239 s. In each, all had a long gun but one at most, half of them within 8 to 18 s of landing.
+- **The two roofs**: a bot set down on each of them was in the street alive and unhurt after 55 s (147 m) and 29 s (94 m). `ROOF="x,y,z" sh Tools/bots_test.sh`.
+- **A car shot ten times goes up, a stall spills, shops' goods fall**: the street's test passed after the change.
+- **Frames** (M3 Max, 1600x900): on the larger grounds 46 to 54 a second in the views taken, KAFD 46 to 52. A burning car in view costs about 1 ms (19.8 to 20.9 ms from a few
+  steps, 20.0 to 21.4 from beside it, 1280x720).
+- The rules' tests: 468 tests, 982374 checks, none failed. The editor's build succeeded.
+- `Tools/street_test.sh` in Riyadh passed: the car up with exactly 10 shots, 30 health lost in two seconds in the fuel's flames, none a few steps off.
+- `FIRE=8 Tools/bots_test.sh DubaiDowntown "?game=tdm"`: eight bots stood in a fire, all out of the flames in 0.4 to 2 s; three were shot by others near it, none died of the fire.
+- `Tools/listen.sh Riyadh` with a car burning 7 m off: 21 dB over the quiet street; it was then turned down by 4 dB, and not recorded again.
+
+**Not done, or not tried**
+- No person has played the larger grounds yet, only bots; nor have they been tried over a net.
+- Fire does not spread from one thing to another, and clothes do not catch it. Bots run through a fire that lies on their way rather than round it.
+- The fire's cost was not measured on a phone, a PC or a console.
+- In git's large files there is room for about 1.4 GB more before the 10 GB that are free of charge are used.
+
+Pictures: `docs/screens/2027-01-01_ground_and_fire/`.

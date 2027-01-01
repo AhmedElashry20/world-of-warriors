@@ -50,10 +50,12 @@ float4 FxSmoke(Texture2D Sheet, SamplerState Smp, float2 UvA, float2 UvB, float 
 	return float4(FxCardColour(Colour) * (0.8 + 0.35 * S.b), S.a * Alpha);
 }
 
-// A bullet's flash, its heat drawn in the sheet; `Gain` how bright, `Cool` 0 to 1 as it dies.
-float3 FxFlash(Texture2D Sheet, SamplerState Smp, float2 Uv, float3 Colour, float Alpha, float Gain)
+// A bullet's flash, its heat drawn in the sheet; `Gain` how bright. It hides a little of what is behind it (`Cover`):
+// light only added to a wall in the sun is not seen at all.
+float3 FxFlash(Texture2D Sheet, SamplerState Smp, float2 Uv, float3 Colour, float Alpha, float Gain, out float Cover)
 {
 	float H = Sheet.Sample(Smp, Uv).r * Alpha;
+	Cover = smoothstep(0.02, 0.45, H) * 0.72;
 	return (FxHeat(H * 1.35) + pow(H, 3.0) * 0.12) * FxCardColour(Colour) * Gain;
 }
 
@@ -108,6 +110,22 @@ float3 FxStruck(Texture2D Sheet, SamplerState Smp, Texture3D Noise, float2 UvA, 
 	Cover = saturate(1.0 - (1.0 - S.r * 0.92) * (1.0 - Grit)) * Alpha;
 	float3 C = FxCardColour(Colour);
 	return C * lerp(lerp(1.08, 0.84, S.r), 0.5, Grit * (1.0 - 0.5 * S.r));
+}
+
+// A flame: the film holds how bright each line of sight is (1 less what is left of it: thin fire over thin fire
+// adds up), how hot, and the smoke before it. The air about it shakes it finer than the film is drawn.
+float3 FxFire(Texture2D Sheet, SamplerState Smp, Texture3D Noise, float2 UvA, float2 UvB, float Blend, float Seed, float3 Colour, float Alpha, float Gain, out float Cover)
+{
+	float2 In = frac(UvA * 8.0), CellA = floor(UvA * 8.0), CellB = floor(UvB * 8.0);
+	float T = View.GameTime;
+	float3 N = Noise.SampleLevel(FX_WRAP, float3(In.x * 1.7 + Seed * 0.37, In.y * 1.3 + T * 0.85, Seed * 0.13 + T * 0.21), 0).rgb - 0.5;
+	float3 M = Noise.SampleLevel(FX_WRAP, float3(In.x * 4.9 + Seed * 0.71, In.y * 3.7 + T * 1.9, Seed * 0.29 + T * 0.5), 0).rgb - 0.5;
+	float2 Q = clamp(In + (N.rg * 0.045 + M.rg * 0.022) * saturate((1.0 - In.y) * 2.5), 0.006, 0.994);
+	float3 S = lerp(Sheet.Sample(Smp, (CellA + Q) / 8.0).rgb, Sheet.Sample(Smp, (CellB + Q) / 8.0).rgb, Blend);
+	float Foot = smoothstep(1.0, 0.94, In.y);
+	float L = -log(1.0 - min(S.r, 0.996)) * Foot;
+	Cover = saturate(S.b * 0.75 * Foot + (1.0 - exp(-L * 0.9)) * 0.5) * Alpha;
+	return (FxHeat(0.36 + 0.86 * S.g) + 0.015 * L) * L * FxCardColour(Colour) * Gain * Alpha;
 }
 
 // ---- Marks on walls, ground and clothes (decals). A mark's numbers come in the decal's colour.

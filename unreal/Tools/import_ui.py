@@ -11,12 +11,14 @@ unreal/Import/Ui), then this inside the editor:
 - assets/audio/ui: Kenney's Interface Sounds (CC0); assets/audio/world/call_*: our own (made by
   tools/audio/make_match_calls.py); assets/audio/music: the lobby's (CC0, docs/ASSETS.md).
 
-Running it again replaces what is there. Nothing is downloaded.
+Running it again replaces what is there. Nothing is downloaded. With names after it, only those small maps
+are brought in again, and how much ground each level's shows:  -script="Tools/import_ui.py map_riyadhkafd"
 """
 
 from __future__ import annotations
 
 import pathlib
+import sys
 
 import unreal
 
@@ -44,6 +46,7 @@ MUSIC = ["lobby_2", "lobby_3"]
 # The small maps' half side in metres (draw_ui.py's maps), by the level.
 MAP_HALF = {n: 400.0 for n in ("Riyadh", "RiyadhOlaya", "Jeddah", "JeddahHamra", "Cairo", "CairoDowntown", "Damascus", "Dubai", "DubaiDowntown", "DubaiMarina", "DohaWestbay", "RiyadhKafd", "CapitalCbd", "Deira", "Abudhabi", "Amman",
                                "Baghdad", "Beirut", "Tripoli", "Algiers", "Khartoum")}
+MAP_HALF.update({n: 700.0 for n in ("DubaiDowntown", "DubaiMarina", "DohaWestbay", "RiyadhKafd", "CapitalCbd")})
 CLASSES = ["Effects", "Ambience", "Music", "Voice", "Interface"]
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -164,7 +167,19 @@ def sounds(classes) -> tuple[dict[str, unreal.SoundWave], list[unreal.SoundWave]
     return ui, [music[n] for n in MUSIC if n in music]
 
 
+def only(names: list[str]):
+    found = bring([(MADE / "Maps" / f"{n}.png", "Maps", n) for n in names])
+    for texture in found.values():
+        dress(texture, "Maps")
+    kit = assets.load_asset(f"{DEST}/WowUiSet")
+    kit.set_editor_property("map_half", {unreal.Name(k): v for k, v in MAP_HALF.items()})
+    assets.save_loaded_asset(kit, False)
+    unreal.log(f"UI: {len(found)} small maps")
+
+
 def main():
+    if sys.argv[1:]:
+        return only(sys.argv[1:])
     seen = pictures()
     faces = fonts()
     classes, mix = sound_classes()

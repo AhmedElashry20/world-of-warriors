@@ -53,7 +53,7 @@ OTHERS = {
     # What the shops behind the glass sell, and their lamps (indoors.py): a label, a lit one, and light, weak to strong.
     "goods": ("goods", 0), "goodslit": ("goods", 1), "lit1": ("goods", 2), "lit2": ("goods", 3), "lit3": ("goods", 4),
     "water": ("water", 0), "fall": ("fall", 0),
-    "car": ("car", 0), "fire": ("fire", 0),
+    "car": ("car", 0),
 }
 
 

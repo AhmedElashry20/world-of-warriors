@@ -1752,3 +1752,22 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **The canopy opens again** (`Wow::Drop::OpensAgain`): who came by the plane keeps it on his back, and falling off a roof, with nine metres or more
   under him, Jump opens it. Warzone has it; PUBG does not. It is here because these cities are towers: a man who came down on a roof without
   stairs had no way off it but a deadly one. No number of `data/export` is changed by it.
+
+## 2027-01-01: a square kilometre, and a fire that burns
+
+- **The five districts of today are a kilometre a side** (they were 680 m). The owner asked for a larger zone twice. It is as far as the real map's streets
+  were drawn in full, and as much as git's large files take without buying more room.
+- **Few people get a part of it, not the whole** (`Wow::Objective::PartOf`): eight or fewer are given 680 m a side, twenty-four all of it, and those between
+  a share; another part each round. Four a side on a whole square kilometre would walk for minutes and meet nobody.
+- **The loot goes by the ground**: as many things to each 680 m square as before, up to 640. A man finds a gun as soon as he did.
+- **Empty plots are not left empty** (`Tools/modern/plots.py`): a wider ground is mostly sand and lawn, and a man crossing it was seen from everywhere.
+  They hold what such plots hold in these cities: a builder's store, pipes, spoil, a row of barriers, containers. Nothing of it stands within 18 m of a mosque or
+  a church, on a road or before a door. Shrubs hide a man and stop no bullet.
+- **Fire is simulated and then played as a film** (`Tools/fx/smoke_sim.cpp`), as the smoke was. Flames drawn by a formula in the shader looked like paper cut-outs, and
+  a simulation running in the game would cost many times more on a phone. Gas at a muzzle is not a slow fluid: the same simulation gave mushrooms, so that flash is made of thrown particles.
+- **A fire harms** (`Wow::Flames`): 12 health a second while one stands in it, by the server, in bites of half a second. `data/export` has no number for it, as the Godot version had no such fire;
+  it was chosen so that a man of full health has six to twelve seconds to get out. The places a car burns at go by where it stands, so every machine draws them where the server counts them.
+  Whoever set the car off has the death.
+- **A player's own flash is drawn at the barrel every frame**, not where it was fired: his shot throws the barrel up by the next frame.
+- **The flash hides a little of what is behind it.** Light that is only added to a wall in the sun cannot be seen.
+- **The old flames' two assets are gone from the tree** (`M_StreetFire`, `flames`, both made by this project a few days ago); nothing uses them, and git's history has them.

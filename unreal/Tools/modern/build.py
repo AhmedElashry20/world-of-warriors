@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import shapes as sh  # noqa: E402
 import things  # noqa: E402
+import plots  # noqa: E402,F401 (its shapes add themselves to things.SHAPES)
 import towers  # noqa: E402
 from shapes import (ASPHALT, BED, BLOCKS, CONCRETE, KERB, LAWN, LED, PAINT, PLASTER, ROAD_PAINT, SAND, SLABS, STEEL, TACTILE)  # noqa: E402
 
@@ -35,7 +36,7 @@ TRAINS = {
     "subway": (9.83, 18.0, 70.0, 5, 17.4, "metro_end", "metro_mid"),
     "monorail": (8.75, 11.0, 60.0, 4, 13.0, "mono_end", "mono_mid"),
 }
-FIELDS = dict(kiosk=0.12, shelter=0.15, hedge_long=0.2, planter=0.12, planter_bloom=0.12, column=0.15, reception=0.12, tree_ficus=0.5, tree_neem=0.5, tree_young=0.4, yacht_large=0.35, yacht=0.3, bench_stone=0.12, counter=0.12, gondola=0.15, tower_crane=1.0)
+FIELDS = dict(kiosk=0.12, shelter=0.15, hedge_long=0.2, planter=0.12, planter_bloom=0.12, column=0.15, reception=0.12, tree_ficus=0.5, tree_neem=0.5, tree_young=0.4, yacht_large=0.35, yacht=0.3, sand_heap=0.3, spoil_heap=0.3, boulders=0.2, jersey=0.12, pipes=0.2, block_pallet=0.15, container=0.25, site_cabin=0.25, shrub=0.3, bench_stone=0.12, counter=0.12, gondola=0.15, tower_crane=1.0)
 BIG = ("motorway", "trunk", "primary", "secondary", "tertiary")
 WHITE, YELLOW = (232, 232, 226), (226, 176, 52)
 
@@ -188,7 +189,8 @@ class City:
         self.lay(strip, WALK, BLOCKS, (255, 255, 255), f)
         self.lay(kerb, WALK + 0.005, KERB, (255, 255, 255), f)
         self.lay(green, WALK + 0.03, LAWN, (255, 255, 255), f)
-        self.lay(sand, WALK - 0.02, SAND, (255, 255, 255), f)
+        # (A hand's breadth on under the paving: it lies lower, and between the two one looked through the ground.)
+        self.lay(sand.buffer(0.1, join_style="mitre").difference(union([road, kerb, water, green])).intersection(inside), WALK - 0.02, SAND, (255, 255, 255), f)
         self.edge(road, 0.0, WALK + 0.005, KERB, inward=True)
         # A line of stone round each lawn, a finger over it.
         rim = green.buffer(0.13, join_style="mitre", mitre_limit=2.0).difference(green.buffer(-0.02)).difference(union([road, kerb, water, footprints]))
@@ -680,8 +682,105 @@ class City:
                 elif k < 0.75:
                     if put("lamp_low", x, z, way, 0.5):
                         self.lamps.append((x, WALK + 3.2, z))
+        self.plots(free, taken)
         self.trees = trees
         self.say("in the streets: " + ", ".join("%d %s" % (len(v), k) for k, v in sorted(self.places.items(), key=lambda e: -len(e[1]))[:22]) + "; %d palms" % (len(trees[0]) + len(trees[1])))
+
+    def plots(self, free, taken):
+        """The open plots and the wide lawns: what is stored and tipped there, stones and scrub, so that who crosses them has something to stand behind."""
+        r = random.Random("plots " + self.name)
+        reach_of = dict(sand_heap=3.4, spoil_heap=4.6, boulders=2.2, jersey=1.5, pipes=2.1, block_pallet=0.9, container=3.3, site_cabin=3.4, shrub=1.0, bench_stone=1.3, hedge_long=1.6)
+        # (Steel boxes in the colours lines paint them, faded by the sun.)
+        colours = ((0.10, 0.24, 0.44), (0.52, 0.14, 0.08), (0.66, 0.65, 0.61), (0.12, 0.31, 0.21), (0.66, 0.34, 0.11), (0.90, 0.89, 0.85), (0.18, 0.42, 0.52))
+        shut = union([h.shape for h in self.houses if h.of.get("faith") or h.of.get("kind") == "mosque"] + [Point(0, 1e5).buffer(1)]).buffer(18.0)
+        ways = self.walks.buffer(1.0)
+        wide = self.play.buffer(70.0)
+        bare, lawn = self.sand.buffer(-1.0).intersection(wide), self.green.buffer(-0.8).intersection(wide)
+        for g in (shut, ways, bare, lawn):
+            shapely.prepare(g)
+        count = {}
+
+        def set_down(name, x, z, turn, on, y, size=1.0, paint=(1.0, 1.0, 1.0, 1.0)):
+            reach = reach_of[name] * size
+            q = Point(x, z)
+            if not on.contains(q) or shapely.dwithin(self.road, q, reach + 1.5) or ways.contains(q) or shapely.dwithin(self.footprints, q, reach + 2.0) or shut.contains(q) or not free(x, z, reach):
+                return False
+            taken.setdefault((int(x // 4), int(z // 4)), []).append((x, z, min(reach, 3.4)))
+            self.put(name, x, y, z, turn, (size, size, size), paint)
+            count[name] = count.get(name, 0) + 1
+            return True
+
+        def group(x, z, kind, on, y):
+            """One heap of things that belong together, round a middle; everything in it stands a little askew."""
+            # (Set down by people along the plot's own lines; what was tipped or what lay there lies anyhow.)
+            way = self.turn_at(Point(x, z)) + 90.0 * r.randint(0, 3) + r.uniform(-4, 4) if kind in ("store", "office", "pipes", "row") else r.uniform(0, 360)
+            c, s = math.cos(math.radians(way)), math.sin(math.radians(way))
+            to = lambda a, b: (x + a * c + b * s, z - a * s + b * c)      # noqa: E731
+            skew = lambda k=4.0: way + r.uniform(-k, k)      # noqa: E731
+            box_ = lambda a, b, t=0.0: set_down("container", *to(a, b), skew(2.5) + t, on, y, 1.0, r.choice(colours) + (1.0,))      # noqa: E731
+            if kind == "store":
+                box_(0, 0)
+                if r.random() < 0.6:
+                    box_(r.uniform(-0.8, 0.8), 7.2, 90 if r.random() < 0.5 else 0)
+                for k in range(r.randint(1, 4)):
+                    set_down("block_pallet", *to(5.0 + 1.9 * (k % 2), -1.4 + 1.9 * (k // 2)), skew(12), on, y)
+            elif kind == "office":
+                set_down("site_cabin", *to(0, 0), skew(2), on, y)
+                box_(0.6, -7.4)
+                set_down("block_pallet", *to(4.9, 1.0), skew(15), on, y)
+            elif kind == "spoil":
+                set_down("spoil_heap", *to(0, 0), skew(20), on, y, r.uniform(0.85, 1.2))
+                set_down("sand_heap", *to(r.uniform(7.5, 9.5), r.uniform(-2, 2)), skew(60), on, y, r.uniform(0.8, 1.15))
+            elif kind == "pipes":
+                set_down("pipes", *to(0, 0), skew(3), on, y)
+                if r.random() < 0.6:
+                    set_down("pipes", *to(r.uniform(-0.3, 0.3), 4.6), skew(5), on, y)
+                set_down("sand_heap", *to(6.6, 1.5), skew(60), on, y, r.uniform(0.7, 1.0))
+            elif kind == "row":
+                for k in range(r.randint(3, 6)):
+                    if r.random() < 0.88:
+                        set_down("jersey", *to((k - 2) * 3.12, r.uniform(-0.12, 0.12)), skew(3), on, y)
+            else:
+                set_down("boulders", *to(0, 0), skew(180), on, y, r.uniform(0.75, 1.35))
+
+        x0, z0, x1, z1 = wide.bounds
+        step = 19.0
+        for i in range(int((x1 - x0) / step)):
+            for j in range(int((z1 - z0) / step)):
+                x, z = x0 + (i + r.uniform(0.2, 0.8)) * step, z0 + (j + r.uniform(0.2, 0.8)) * step
+                q = Point(x, z)
+                if bare.contains(q):
+                    k = r.random()
+                    group(x, z, "store" if k < 0.16 else "office" if k < 0.20 else "spoil" if k < 0.40 else "pipes" if k < 0.54 else "row" if k < 0.74 else "stones", bare, WALK - 0.02)
+                elif lawn.contains(q):
+                    k = r.random()
+                    if k < 0.45:      # a bed of round shrubs with tall grass between them
+                        for _ in range(r.randint(3, 6)):
+                            set_down("shrub", x + r.uniform(-3.2, 3.2), z + r.uniform(-3.2, 3.2), r.uniform(0, 360), lawn, WALK + 0.03, r.uniform(0.75, 1.15))
+                    elif k < 0.65:
+                        way = self.turn_at(q)
+                        for m in range(r.randint(1, 3)):
+                            a = math.radians(way)
+                            set_down("hedge_long", x + math.cos(a) * 3.2 * m, z - math.sin(a) * 3.2 * m, way, lawn, WALK + 0.03)
+                    elif k < 0.80:
+                        set_down("boulders", x, z, r.uniform(0, 360), lawn, WALK + 0.03, r.uniform(0.6, 1.0))
+                    elif k < 0.90:
+                        set_down("bench_stone", x, z, self.turn_at(q), lawn, WALK + 0.03)
+        # What grows by itself on sand, and the tall grass of the lawns: nothing in it stops anybody.
+        for on, name, y, every, low, high in ((bare, "scrub", WALK - 0.02, 7.5, 0.5, 1.5), (lawn, "tuft", WALK + 0.03, 7.0, 0.55, 1.05)):
+            for i in range(int((x1 - x0) / every)):
+                for j in range(int((z1 - z0) / every)):
+                    x, z = x0 + (i + r.random()) * every, z0 + (j + r.random()) * every
+                    # (In drifts: many here, none there.)
+                    if math.sin(x / 23.0 + 1.3 * math.sin(z / 31.0)) + math.sin(z / 19.0 - x / 47.0) + r.uniform(-1.0, 1.0) < 0.1:
+                        continue
+                    for _ in range(r.randint(1, 3)):
+                        a, b = x + r.uniform(-1.4, 1.4), z + r.uniform(-1.4, 1.4)
+                        if on.contains(Point(a, b)) and not ways.contains(Point(a, b)):
+                            k = r.uniform(low, high)
+                            self.put(name, a, y, b, r.uniform(0, 360), (k, k * r.uniform(0.8, 1.2), k))
+                            count[name] = count.get(name, 0) + 1
+        self.say("on the open plots (%d m2 of sand, %d of lawn): " % (bare.area, lawn.area) + ", ".join("%d %s" % (v, k) for k, v in sorted(count.items(), key=lambda e: -e[1])))
 
     def traffic(self):
         """Cars: standing in the lanes, as they were left, and along the quieter streets' edges. (name, x, z, turn, paint)"""

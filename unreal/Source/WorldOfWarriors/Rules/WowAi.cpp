@@ -693,15 +693,20 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 	{
 		Vec3 Off{Me.X - Danger->X, 0.0, Me.Z - Danger->Z};
 		Off = Off.Length() < 0.1 ? Math::RotateYaw({0.0, 0.0, 1.0}, Yaw) : Off.Normalized();
-		// (Straight away from it, or as near to that as there is ground.)
-		for (const double Turn : {0.0, 0.7, -0.7, 1.4, -1.4})
+		// (Straight away from it, or as near to that as there is ground; between walls a shorter way, and at the last one
+		// that goes round something. Any that leaves him further from it is better than to stand there.)
+		const double Now = Flat(*Danger, Me);
+		struct Way { double Far, Within; };
+		for (const Way& W : {Way{6.0, 1.5}, Way{3.5, 1.0}, Way{7.0, 4.0}})
 		{
-			Vec3 There;
-			if (World.Stand(Me + Math::RotateYaw(Off, Turn) * 6.0, 1.5, There))
+			for (const double Turn : {0.0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 2.8, -2.8})
 			{
-				Out.bMove = true;
-				Out.MoveTo = There;
-				break;
+				Vec3 There;
+				if (!Out.bMove && World.Stand(Me + Math::RotateYaw(Off, Turn) * W.Far, W.Within, There) && Flat(*Danger, There) > Now + 1.0)
+				{
+					Out.bMove = true;
+					Out.MoveTo = There;
+				}
 			}
 		}
 		bCovered = false;

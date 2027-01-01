@@ -41,14 +41,16 @@ def bring(file, name=None, folder=HOME):
 
 # ---- Pictures: which hold colour, and how each is kept
 
-PICTURES = {"T_FxBlast": "BC7", "T_FxBlastHeat": "MASKS", "T_FxPuff": "BC7", "T_FxWisp": "BC7", "T_FxBits": "BC7", "T_FxHoles": "COLOUR",
+PICTURES = {"T_FxFire": "BC7", "T_FxBlast": "BC7", "T_FxBlastHeat": "BC7", "T_FxPuff": "BC7", "T_FxWisp": "BC7", "T_FxBits": "BC7", "T_FxHoles": "COLOUR",
             "T_FxHolesShape": "BC7", "T_FxBlood": "GREY", "T_FxGush": "MASKS", "T_FxDust": "MASKS", "T_FxScorch": "BC7", "T_FxFlash": "GREY", "T_FxScreen": "MASKS"}
 
 
 def pictures():
     kinds = {"BC7": unreal.TextureCompressionSettings.TC_BC7, "MASKS": unreal.TextureCompressionSettings.TC_MASKS, "GREY": unreal.TextureCompressionSettings.TC_GRAYSCALE,
              "COLOUR": unreal.TextureCompressionSettings.TC_BC7}
-    for name, kind in PICTURES.items():
+    drawn = [n for n in PICTURES if os.path.exists(os.path.join(SOURCE, n + ".png"))]      # (what was not drawn again stays as it is)
+    for name in drawn:
+        kind = PICTURES[name]
         bring(name + ".png")
         t = EAL.load_asset("%s/%s" % (HOME, name))
         t.set_editor_property("compression_settings", kinds[kind])
@@ -56,6 +58,9 @@ def pictures():
         t.set_editor_property("virtual_texture_streaming", False)
         t.set_editor_property("never_stream", True)     # (an effect lasts less than a picture takes to stream in)
         EAL.save_loaded_asset(t)
+    say("pictures brought in: " + ", ".join(drawn))
+    if not os.path.exists(os.path.join(SOURCE, "T_FxNoiseFlat.png")):
+        return
     # The noise that fills space: its 64 slices lie side by side on one sheet.
     bring("T_FxNoiseFlat.png", "T_FxNoiseFlat")
     flat = EAL.load_asset(HOME + "/T_FxNoiseFlat")
@@ -266,7 +271,7 @@ def smoke_card(name, sheet, blast=False):
              translucency_lighting_mode=T.TLM_VOLUMETRIC_DIRECTIONAL, translucency_directional_lighting_intensity=1.5)
     g.picture("Sheet", sheet, "LINEAR")
     if blast:
-        g.picture("Heat", "T_FxBlastHeat", "MASKS")
+        g.picture("Heat", "T_FxBlastHeat", "LINEAR")
     code = NEAR + "float3 N; float4 S = FxSmoke(Sheet, SheetSampler, Uv0, Uv1, Uv2.x, Rgb, A, 0.65, N); Normal = N; Cover = S.a * Near;\n"
     if blast:
         code += """float2 H = lerp(Heat.Sample(HeatSampler, Uv0).rg, Heat.Sample(HeatSampler, Uv1).rg, Uv2.x);
@@ -340,9 +345,23 @@ def looks():
         g.to(c, pin, where)
     g.to(g.node("Constant", r=1.0), "", P.MP_ROUGHNESS)
     g.done()
-    glow_card("Flash", "return FxFlash(Sheet, SheetSampler, Uv0, Rgb, A, Uv2.y) * Near;", "T_FxFlash")
+    g = card("Flash", True, material_domain=D.MD_SURFACE, blend_mode=B.BLEND_ALPHA_COMPOSITE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, enable_responsive_aa=True)
+    g.picture("Sheet", "T_FxFlash", "GREY")
+    c = g.custom(NEAR + "float3 C = FxFlash(Sheet, SheetSampler, Uv0, Rgb, A, Uv2.y, Cover) * Near; Cover *= Near; return C;", 3, (("Cover", 1),))
+    g.to(c, "return", P.MP_EMISSIVE_COLOR)
+    g.to(c, "Cover", P.MP_OPACITY)
+    g.done()
     glow_card("Streak", "return FxStreak(float2(1.0 - Uv0.y, Uv0.x), Rgb, A, Uv2.y) * Near;")
     glow_card("Glow", "return FxGlow(Uv0, Rgb, A, Uv2.y) * Near;")
+
+    # A flame: light laid over what is behind it, and a little of that hidden.
+    g = card("Fire", True, material_domain=D.MD_SURFACE, blend_mode=B.BLEND_ALPHA_COMPOSITE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, enable_responsive_aa=True)
+    g.picture("Sheet", "T_FxFire", "LINEAR")
+    g.picture("Noise", "VT_FxNoise", "LINEAR")
+    c = g.custom(NEAR + "float3 C = FxFire(Sheet, SheetSampler, Noise, Uv0, Uv1, Uv2.x, Uv3.y, Rgb, A, Uv2.y, Cover) * Near; Cover *= Near; return C;", 3, (("Cover", 1),))
+    g.to(c, "return", P.MP_EMISSIVE_COLOR)
+    g.to(c, "Cover", P.MP_OPACITY)
+    g.done()
 
     # Chips and drops: small, lit as solid things are.
     g = card("Bits", material_domain=D.MD_SURFACE, blend_mode=B.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT,
@@ -473,7 +492,7 @@ def made(cls, name):
     return TOOLS.create_asset(name, HOME, None, f)
 
 
-LOOKS = ("Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush", "Hole", "Blood", "BloodCloth", "Scorch", "Case", "Cloud", "Haboob", "Rain", "View")
+LOOKS = ("Struck", "Puff", "Wisp", "Blast", "Flash", "Streak", "Glow", "Bits", "Splash", "Gush", "Fire", "Hole", "Blood", "BloodCloth", "Scorch", "Case", "Cloud", "Haboob", "Rain", "View")
 
 
 def effect_set():

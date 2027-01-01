@@ -1,5 +1,6 @@
 #include "World/WowStreetHarm.h"
 
+#include "Audio/WowAmbienceSubsystem.h"
 #include "Audio/WowSoundSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/WowThrowable.h"
@@ -17,6 +18,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowHands.h"
+#include "Survival/WowVitalsComponent.h"
 
 namespace
 {
@@ -27,6 +29,7 @@ namespace
 	constexpr int32 FiresLit = 3;          // so many burning cars at once throw their light round them
 	constexpr double FireSeen = 16000.0;   // cm
 	constexpr double SmokeSeen = 40000.0;
+	constexpr double SpiltBurns = 26.0;    // seconds the fuel on the road takes to burn off
 	constexpr double SameCar = 60.0;       // cm: a place told by the server is this car's
 	constexpr double Sinks = 7.0;          // cm a burnt car stands lower: its tyres are gone
 	constexpr double ChainAfter = 0.45;    // s until a car set off by another goes up itself
@@ -177,7 +180,6 @@ void UWowStreetHarm::Look()
 	const UWowStreetHarmSettings* How = GetDefault<UWowStreetHarmSettings>();
 	Bare = Ours<UMaterialInterface>(TEXT("Materials"), TEXT("M_StreetBare"));
 	Char = Ours<UMaterialInterface>(TEXT("Materials"), TEXT("M_StreetBurnt"));
-	FlameShape = Ours<UStaticMesh>(TEXT("Meshes"), TEXT("flames"));
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		TInlineComponentArray<UInstancedStaticMeshComponent*> Parts(*It);
@@ -309,11 +311,89 @@ void UWowStreetHarm::BlowUp(int32 Car, AController* By)
 		return;
 	}
 	const FVector At = Cars[Car].At;
+	// What burns there burns who stands in it, until little is left of it.
+	FTransform Stands;
+	if (const UInstancedStaticMeshComponent* C = Cars[Car].Of.Get(); C && C->GetInstanceTransform(Cars[Car].Index, Stands, true))
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		for (const FFire::FBed& Bed : BedsOf(At, C->GetStaticMesh()->GetBoundingBox().GetExtent()))
+		{
+			Heats.Add({At + Stands.GetRotation().RotateVector(Bed.Off), Bed.Wide / 100.0, Now + (Bed.bSpilt ? SpiltBurns - 5.0 : GetDefault<UWowStreetHarmSettings>()->BurnsFor * 0.85), Bed.bSpilt, By});
+		}
+		BiteAt = FMath::Max(BiteAt, Now + Wow::Flames::Every);
+	}
 	GS->BurnCar(At);              // (every machine, this one first: Burnt)
 	const FVector Middle = At + FVector(0.0, 0.0, 70.0);
 	AWowThrowable::Harm(GetWorld(), Middle, By, FName(TEXT("car")), Host);
 	AWowThrowable::Heard(GetWorld(), Middle);
 	Blasted(Middle, By);
+}
+
+UWowStreetHarm::FFire::FBeds UWowStreetHarm::BedsOf(const FVector& At, const FVector& Half)
+{
+	FRandomStream Own(FMath::RoundToInt32(At.X) * 7919 + FMath::RoundToInt32(At.Y) * 104729);
+	FFire::FBeds Out;
+	// The engine, the seats and the boot, and what ran out of the tank on to the road.
+	for (const FVector2D& Share : {FVector2D(-0.62, 0.05), FVector2D(-0.12, 0.3), FVector2D(0.08, -0.3), FVector2D(0.62, 0.0)})
+	{
+		const bool bCabin = FMath::Abs(Share.X) < 0.5;
+		Out.Add({FVector(Half.X * Share.X, Half.Y * Share.Y, Half.Z * (bCabin ? 0.85 : 1.15)), Own.FRandRange(bCabin ? 250.f : 200.f, bCabin ? 320.f : 260.f), 1.f, false, 0.0});
+	}
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const double Side = I % 2 == 0 ? 1.0 : -1.0;
+		const float Along = Own.FRandRange(-0.5f, 0.9f), Across = Own.FRandRange(5.f, 55.f), Wide = Own.FRandRange(150.f, 240.f);
+		Out.Add({FVector(Half.X * Along, Side * (Half.Y + Across), 1.0), Wide, 0.5f, true, 0.0});
+	}
+	return Out;
+}
+
+bool UWowStreetHarm::InFire(const FVector& Feet, FVector* Middle) const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FHeat* In = Heats.FindByPredicate([&](const FHeat& H) { return Now < H.Until && Wow::Flames::Holds(FVector::Dist2D(Feet, H.At) / 100.0, (Feet.Z - H.At.Z) / 100.0, H.Wide); });
+	if (In && Middle)
+	{
+		*Middle = In->At;
+	}
+	return In != nullptr;
+}
+
+bool UWowStreetHarm::NearestFire(const FVector& To, FVector& Out) const
+{
+	double Near = TNumericLimits<double>::Max();
+	for (const FHeat& H : Heats)
+	{
+		if (H.bSpilt && FVector::DistSquared(H.At, To) < Near)
+		{
+			Near = FVector::DistSquared(H.At, To);
+			Out = H.At;
+		}
+	}
+	return Near < TNumericLimits<double>::Max();
+}
+
+void UWowStreetHarm::StepHeat()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Heats.IsEmpty() || Now < BiteAt)
+	{
+		return;
+	}
+	BiteAt = Now + Wow::Flames::Every;
+	Heats.RemoveAll([Now](const FHeat& H) { return Now >= H.Until; });
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		UWowVitalsComponent* V = It->IsAlive() && !Wow::Drop::InAir(It->DropPhase()) ? It->GetVitals() : nullptr;
+		const FVector Feet = V ? It->FeetLocation() : FVector::ZeroVector;
+		const FHeat* In = V ? Heats.FindByPredicate([&Feet](const FHeat& H) { return Wow::Flames::Holds(FVector::Dist2D(Feet, H.At) / 100.0, (Feet.Z - H.At.Z) / 100.0, H.Wide); }) : nullptr;
+		if (In)
+		{
+			// (Once however many flames he is in; it is nobody's shot, but whoever set it off has the death.)
+			V->CameFrom(In->At);
+			V->ApplyDamage(static_cast<float>(Wow::Flames::PerSecond * Wow::Flames::Every), false, false, In->By.Get(), FName(TEXT("fire")), false, false);
+		}
+	}
 }
 
 // ---- Every machine ---------------------------------------------------------------------
@@ -413,26 +493,7 @@ void UWowStreetHarm::Burnt(const FVector& Where, bool bNow)
 		return;
 	}
 	const FVector Middle = T.At + FVector(0.0, 0.0, 60.0);
-	if (FlameShape)
-	{
-		UInstancedStaticMeshComponent* Flames = NewObject<UInstancedStaticMeshComponent>(Holder(), NAME_None, RF_Transient);
-		Flames->SetMobility(EComponentMobility::Movable);
-		Flames->SetStaticMesh(FlameShape);
-		Flames->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Flames->SetCanEverAffectNavigation(false);
-		Flames->SetCastShadow(false);
-		Flames->bAffectDistanceFieldLighting = false;
-		Flames->bAffectDynamicIndirectLighting = false;
-		Flames->SetupAttachment(Holder()->GetRootComponent());
-		Flames->RegisterComponent();
-		// The engine, the seats and the boot.
-		for (const FVector2D& Share : {FVector2D(-0.62, 0.0), FVector2D(-0.1, 0.3), FVector2D(0.05, -0.3), FVector2D(0.6, 0.05)})
-		{
-			const FVector Off(F->Half.X * Share.X, F->Half.Y * Share.Y, F->Half.Z * (FMath::Abs(Share.X) > 0.5 ? 0.85 : 0.7));
-			Flames->AddInstance(FTransform(FQuat::Identity, T.At + F->Turn.RotateVector(Off), FVector(Dice.FRandRange(0.8f, 1.25f))), true);
-		}
-		F->Flames = Flames;
-	}
+	F->Beds = BedsOf(T.At, F->Half);
 	if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
 	{
 		Sounds->Burst(Wow::Throwables::Frag, Middle);
@@ -905,6 +966,10 @@ void UWowStreetHarm::Tick(float DeltaTime)
 			}
 		}
 	}
+	if (GetWorld()->GetNetMode() != NM_Client)
+	{
+		StepHeat();
+	}
 	if (Seen())
 	{
 		StepFires(DeltaTime);
@@ -937,10 +1002,31 @@ void UWowStreetHarm::StepFires(float DeltaTime)
 		{
 			Husk->SetCustomPrimitiveDataFloat(0, FMath::Max(Burns, 0.f));
 		}
-		if (UInstancedStaticMeshComponent* Flames = F.Flames.Get())
+		if (Fx && Burns > 0.02f && Far < SmokeSeen)
 		{
-			Flames->SetVisibility(Burns > 0.02f && Far < SmokeSeen);
-			Flames->SetCustomPrimitiveDataFloat(0, Burns);
+			if (F.Beds.IsEmpty())
+			{
+				// (Not gone up yet: fire under the bonnet.)
+				F.Beds.Add({FVector(-F.Half.X * 0.62, 0.0, F.Half.Z * 1.25), 170.f, 1.f, false, 0.0});
+			}
+			for (FFire::FBed& Bed : F.Beds)
+			{
+				const float Left = Bed.bSpilt ? static_cast<float>(FMath::Clamp((SpiltBurns - Age) / 9.0, 0.0, 1.0)) * Burns : Burns;
+				if (Now < Bed.Due || Left <= 0.02f)
+				{
+					continue;
+				}
+				Bed.Due = Now + Dice.FRandRange(0.38f, 0.56f);
+				Fx->Flame(F.At + F.Turn.RotateVector(Bed.Off), Bed.Wide, Bed.Tall, Left);
+			}
+		}
+		if (Burns > 0.05f && Far < 9000.0)
+		{
+			if (UWowAmbienceSubsystem* Air = GetWorld()->GetSubsystem<UWowAmbienceSubsystem>())
+			{
+				const int32 Id = 0x0F1E0000 + (FMath::RoundToInt32(F.At.X) * 31 + FMath::RoundToInt32(F.At.Y)) % 30000;
+				Air->Mover(Id, (Id & 1) ? FName("car_fire_1") : FName("car_fire_2"), F.At + FVector(0.0, 0.0, 90.0), FMath::Lerp(-20.f, -7.f, FMath::Sqrt(FMath::Min(Burns, 1.f))), 1.f);
+			}
 		}
 		if (Burns > 0.03f && Lit < FiresLit && Far < FireSeen)
 		{
@@ -970,7 +1056,7 @@ void UWowStreetHarm::StepFires(float DeltaTime)
 			continue;
 		}
 		const float Black = bGone ? FMath::Clamp(static_cast<float>(1.0 - (Age - How->BurnsFor * 0.6) / How->BurnsFor), 0.f, 1.f) : F.Stage >= 2 ? 0.75f : 0.25f;
-		F.PuffDue = Now + (bGone ? FMath::Lerp(1.1, 0.24, Black) : F.Stage >= 2 ? 0.3 : 0.5) * (Far > 9000.0 ? 2.0 : 1.0);
+		F.PuffDue = Now + (bGone ? FMath::Lerp(1.1, 0.19, Black) : F.Stage >= 2 ? 0.3 : 0.5) * (Far > 9000.0 ? 2.0 : 1.0);
 		// (Looking along its own -X, as every shape of the streets does: the engine is there.)
 		const FVector Out = bGone ? FVector(F.Half.X * Dice.FRandRange(-0.6f, 0.6f), F.Half.Y * Dice.FRandRange(-0.4f, 0.4f), F.Half.Z * 1.9) : FVector(-F.Half.X * 0.66, F.Half.Y * Dice.FRandRange(-0.3f, 0.3f), F.Half.Z * 1.2);
 		Fx->CarSmoke(F.At + F.Turn.RotateVector(Out), Black, bGone ? 1.f : 0.45f);

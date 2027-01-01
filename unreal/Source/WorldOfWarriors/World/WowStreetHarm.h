@@ -2,7 +2,7 @@
 // the tenth shot (Wow::CarHarm) and stands burnt out where it stood; a grenade among the stalls sends their
 // fruit over the ground, and what the shops set out before their doors (Tools/import_sold.py) is thrown about: crates
 // empty themselves, sacks fall and run out, pots, basins and cartons tumble. The cars are the server's to say: it counts
-// what strikes each one, does the blast's harm, and tells every machine (AWowGameState::BurntCars). The fruit and the
+// what strikes each one, does the blast's harm and the fire's, and tells every machine (AWowGameState::BurntCars). The fruit and the
 // goods are each machine's own and only seen: nothing of them can be stood on or bumped into, and what lies in a walker's
 // way rolls from his feet.
 #pragma once
@@ -148,6 +148,8 @@ public:
 	void Shot(const FHitResult& Hit, int32 Pellets, AController* By);
 	// A blast there: the cars round it take their share, and may go up themselves.
 	void Blasted(const FVector& Where, AController* By);
+	// Whether who has his feet there stands in a fire, and where that one's middle is.
+	bool InFire(const FVector& Feet, FVector* Middle = nullptr) const;
 
 	// ---- Every machine, told by the server
 	// The car standing there is burnt out; `bNow`: it goes up this moment, seen and heard.
@@ -174,6 +176,8 @@ public:
 	float NearestPiece(const FVector& To) const;   // cm
 	TArray<FVector> PiecesAt() const;
 	int32 CarsBurnt() const;
+	// The fuel burning on the road nearest to there.
+	bool NearestFire(const FVector& To, FVector& Out) const;
 
 private:
 	// One thing of the streets', taken from its level's instances.
@@ -196,8 +200,27 @@ private:
 		double Since = 0.0;
 		int32 Stage = 0;
 		double PuffDue = 0.0;
-		TWeakObjectPtr<UInstancedStaticMeshComponent> Flames;
+		// Where it burns: a place on the car or on the road by it, how large, and when its next flame is due.
+		struct FBed
+		{
+			FVector Off = FVector::ZeroVector;
+			float Wide = 200.f;
+			float Tall = 1.f;
+			bool bSpilt = false;      // (fuel on the road: out long before the car is)
+			double Due = 0.0;
+		};
+		using FBeds = TArray<FBed, TInlineAllocator<8>>;
+		FBeds Beds;
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Husk;
+	};
+	// A fire as the server has it, seen or not: what it burns.
+	struct FHeat
+	{
+		FVector At = FVector::ZeroVector;
+		double Wide = 2.0;            // metres
+		double Until = 0.0;
+		bool bSpilt = false;
+		TWeakObjectPtr<AController> By;
 	};
 	struct FPiece
 	{
@@ -248,6 +271,9 @@ private:
 	void BlowUp(int32 Car, AController* By);
 	// The same thing again by itself, in `Instead` where a part is called one of its names; what stood there is gone.
 	UInstancedStaticMeshComponent* Alone(FThing& T, const TMap<FName, UMaterialInterface*>& Instead, UMaterialInterface* All, const FVector& Moved, bool bSolid);
+	// The places a car burns at, the same on every machine: they go by where it stands.
+	static FFire::FBeds BedsOf(const FVector& At, const FVector& Half);
+	void StepHeat();
 	void StepFires(float DeltaTime);
 	void StepPieces(float DeltaTime);
 	void StepBodies(float DeltaTime);
@@ -268,6 +294,8 @@ private:
 	TArray<FThing> Cars;
 	TArray<FThing> Stalls;
 	TArray<FFire> Fires;
+	TArray<FHeat> Heats;
+	double BiteAt = 0.0;
 	TArray<FPiece> Pieces;
 	int32 PieceNext = 0;
 	TArray<FBody> Bodies;
@@ -291,6 +319,4 @@ private:
 	UMaterialInterface* Bare = nullptr;
 	UPROPERTY(Transient)
 	UMaterialInterface* Char = nullptr;
-	UPROPERTY(Transient)
-	UStaticMesh* FlameShape = nullptr;
 };

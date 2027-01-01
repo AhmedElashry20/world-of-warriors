@@ -6,7 +6,7 @@
 "glassy": 0.85,
 "boats": 0.25,
 "centre": [0.0, 0.0],
-"half": [340.0, 340.0],
+"half": [500.0, 500.0],
 "landmark": {"en": "Tornado Tower", "ar": "برج تورنادو", "at": [-143.0, -86.0]},
 "at": [25.31852, 51.5294],
 "name": "doha_westbay",

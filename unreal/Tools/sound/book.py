@@ -1,4 +1,4 @@
-"""The list of what is made: every maker in street.py, living.py, air.py, goods.py and guns.py puts its sound down here
+"""The list of what is made: every maker in street.py, living.py, air.py, goods.py, fire.py and guns.py puts its sound down here
 with how many takes it has, how it is levelled and at what rate it is kept."""
 
 BOOK = {}

@@ -280,7 +280,7 @@ def car_paint(pictures, grain):
 
 
 def harm(grain, relief):
-    """What a car and a stall are made of once they have been hit, and a fire (UWowStreetHarm puts them on)."""
+    """What a car and a stall are made of once they have been hit (UWowStreetHarm puts them on)."""
     from looks import NUMBER
     out = {}
     # A stall as it was, but for the fruit that lay on it.
@@ -300,23 +300,6 @@ def harm(grain, relief):
     g.add("Pl", place)
     out["burnt"] = g.finish("float Mask; FWowSurface S = WowBurnt(Nw, float4(VRgb, VA), Pl, Any, Heat, T, %d, %d, false, Mask); OutMask = Mask;" % (NUMBER["glass"], NUMBER["rubber"]), tangent=True, mask=True)
     g.custom("buckled", "return WowBuckled(Pl, N, Any);", [("Pl", place), ("N", g.node(unreal.MaterialExpressionVertexNormalWS)), ("Any", g.node(unreal.MaterialExpressionPerInstanceRandom))], P.MP_WORLD_POSITION_OFFSET)
-    done(g.m)
-
-    g = Graph("M_StreetFire", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
-    g.uv(slope=False)
-    g.uv("Share", 1, slope=False)
-    g.time()
-    heat = g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Burns", default_value=1.0, use_custom_primitive_data=True, primitive_data_index=0)
-    g.add("Burns", heat)
-    zero = g.node(unreal.MaterialExpressionConstant3Vector)
-    origin = g.node(unreal.MaterialExpressionTransformPosition, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
-                    transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
-    MEL.connect_material_expressions(zero, "", origin, "")
-    at = g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
-    out["fire"] = g.finish("FWowSurface S = (FWowSurface)0; S.Normal = float3(0, 0, 1); S.Glow = WowFlame(Uv, Share, Burns, T) * 2.2;", tangent=True)
-    g.custom("stands", "return WowFlameStands(At, O, Eye, Uv, Share, 1.0, Burns, T);", [("At", at), ("O", origin), ("Eye", g.node(unreal.MaterialExpressionCameraPositionWS)),
-             ("Uv", g.node(unreal.MaterialExpressionTextureCoordinate)), ("Share", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)), ("Burns", heat),
-             ("T", g.node(unreal.MaterialExpressionTime))], P.MP_WORLD_POSITION_OFFSET)
     done(g.m)
     return out
 

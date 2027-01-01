@@ -107,7 +107,7 @@ void UWowFxSubsystem::CarSmoke(const FVector& At, float Black, float Much)
 	C.Grow = 0.85f;
 	const FLinearColor Dark(0.018f, 0.017f, 0.016f, 1.f), Thin(0.36f, 0.35f, 0.34f, 1.f);
 	C.From = FMath::Lerp(Thin, Dark, Black);
-	C.From.A = FMath::Lerp(0.22f, 0.72f, Black);
+	C.From.A = FMath::Lerp(0.22f, 0.86f, Black);
 	C.To = C.From * 1.8f;
 	C.To.A = C.From.A * 0.4f;
 	C.FadeIn = 0.1f;
@@ -138,6 +138,37 @@ void UWowFxSubsystem::CarSmoke(const FVector& At, float Black, float Much)
 		S.GainTo = 4.f;
 		Cards->Add(S);
 	}
+}
+
+void UWowFxSubsystem::Flame(const FVector& Foot, float Wide, float Tall, float Burns)
+{
+	if (!Cards || Burns <= 0.02f)
+	{
+		return;
+	}
+	// (Its film runs at the pace a fire of its size has: a large one licks slower. Any stretch of it will do.)
+	constexpr float Film = 64.f / 30.f;
+	const float Size = FMath::Lerp(0.45f, 1.f, FMath::Sqrt(FMath::Clamp(Burns, 0.f, 1.f)));
+	const float Pace = FMath::Sqrt(FMath::Max(Wide * Size, 60.f) / 260.f);
+	FWowCard C;
+	C.Kind = EWowCard::Fire;
+	C.Facing = EWowFacing::Stand;
+	C.At = Foot + FVector(Between(-0.06, 0.06), Between(-0.06, 0.06), 0.0) * Wide;
+	// The wind lays it over.
+	C.Axis = (FVector::UpVector + Wind * FVector(1.0, 1.0, 0.0) * 0.055 + FVector(Between(-0.05, 0.05), Between(-0.05, 0.05), 0.0)).GetSafeNormal();
+	C.FilmFrom = static_cast<float>(Between(0.0, 0.38));
+	C.FilmTo = C.FilmFrom + 0.60f;
+	C.Life = Film * 0.60f * Pace;
+	C.Wide = Wide * Size * static_cast<float>(Between(0.88, 1.14));
+	C.WideTo = C.Wide * 1.04f;
+	C.Tall = Tall;
+	C.From = C.To = FLinearColor(1.f, 1.f, 1.f, FMath::Clamp(Burns * 2.5f, 0.f, 1.f));
+	C.FadeIn = 0.30f;
+	C.FadeOut = 0.34f;
+	// (By day it has the sun to shine against; at night the eye is open.)
+	C.Gain = C.GainTo = FMath::Lerp(5.6f, 3.4f, NightShare());
+	C.Soft = 22.f;
+	Cards->Add(C);
 }
 
 void UWowFxSubsystem::Powder(const FVector& At, const FLinearColor& Colour, float Much)

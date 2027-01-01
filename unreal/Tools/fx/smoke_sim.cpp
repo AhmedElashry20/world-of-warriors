@@ -1,10 +1,12 @@
 // A small smoke and fire simulation, to draw the effects' sheets from (Tools/make_fx.py builds and
 // runs it): air in a box of cells, moved by its own flow, by heat and by what bursts into it; the
 // smoke lit from six sides and looked at from the front. Plain C++17, no engine.
-//     smoke_sim <what: blast | puff | wisp> <seed> <cells across> <pixels a frame> <out.raw>
+//     smoke_sim <what: blast | puff | wisp | fire> <seed> <cells across> <pixels a frame> <out.raw>
 // Writes 64 frames, each pixels x pixels x 6 bytes, the top row first:
 //     light from the right less the left, from above less below (128: even), how light it is
 //     (its own shade), how thick; how hot, how much of it is soot.
+// `fire`, one that stands and burns, glows by itself, and its six bytes are others: how bright, how hot, how much
+// smoke is before it, 0, 0, 0.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -381,13 +383,157 @@ void Draw(const Box& Air, int Pixels, float Thick, std::vector<uint8_t>& Out)
 	}
 }
 
+// What glows, seen from the front: the light of all of it along each line of sight, less what the soot before it takes.
+// `Heat` is how much of the burning is still to come, 1 new .. 0 burnt out.
+void Burn(const Box& Air, int Pixels, float Bright, float Sooty, float Raw, std::vector<uint8_t>& Out)
+{
+	const size_t Start = Out.size();
+	Out.resize(Start + static_cast<size_t>(Pixels) * Pixels * 6);
+	std::vector<float> Row(static_cast<size_t>(N) * N * 3, 0.f);
+	const float Cell = 128.f / N;
+	Layers([&](int Y) {
+		for (int X = 0; X < N; ++X)
+		{
+			float Through = 1.f, Light = 0.f, Hot = 0.f;
+			for (int Z = N - 1; Z >= 0; --Z)
+			{
+				const size_t I = At(X, Y, Z);
+				const float E = 0.06f * N;
+				const float Edge = std::max(0.f, std::min({X / E, (N - 1 - X) / E, (N - 1 - Y) / E, Air.bFloor ? 1.f : Y / E, 1.f}));
+				const float H = Air.Heat[I];
+				// (Gas that is only warm does not glow; a flame has an edge.)
+				const float On = std::min(1.f, std::max(0.f, (H - 0.03f) / 0.16f));
+				// (Nor does fuel that has not met the air yet.)
+				const float Glow = On * On * (3.f - 2.f * On) * (0.30f + 0.70f * H * H) * (1.f - Raw * std::min(1.f, std::max(0.f, (H - 0.86f) / 0.10f))) * Edge * Cell;
+				Light += Through * Glow;
+				Hot += Through * Glow * H;
+				Through *= std::exp(-Air.Soot[I] * (1.f - On) * Edge * Sooty * Cell);
+			}
+			float* O = &Row[(static_cast<size_t>(Y) * N + X) * 3];
+			O[0] = 1.f - std::exp(-Light * Bright);
+			O[1] = Light > 1e-5f ? Hot / Light : 0.f;
+			O[2] = 1.f - Through;
+		}
+	});
+	for (int Py = 0; Py < Pixels; ++Py)
+	{
+		for (int Px = 0; Px < Pixels; ++Px)
+		{
+			const float Scale = static_cast<float>(N) / Pixels;
+			float Sum[3] = {}, Heavy = 0.f;
+			const int Taps = 3;
+			for (int J = 0; J < Taps; ++J)
+			{
+				for (int I = 0; I < Taps; ++I)
+				{
+					const float X = std::min(std::max((Px + (I + 0.5f) / Taps) * Scale - 0.5f, 0.f), N - 1.001f);
+					const float Y = std::min(std::max((Pixels - 1 - Py + (J + 0.5f) / Taps) * Scale - 0.5f, 0.f), N - 1.001f);
+					const int Ix = static_cast<int>(X), Iy = static_cast<int>(Y);
+					const float A = X - Ix, B = Y - Iy;
+					const auto G = [&](int K) {
+						const auto At2 = [&](int U, int V) { return Row[(static_cast<size_t>(V) * N + U) * 3 + K]; };
+						return (At2(Ix, Iy) * (1 - A) + At2(Ix + 1, Iy) * A) * (1 - B) + (At2(Ix, Iy + 1) * (1 - A) + At2(Ix + 1, Iy + 1) * A) * B;
+					};
+					const float L = G(0);
+					Sum[0] += L;
+					Sum[1] += G(1) * (L + 1e-4f);
+					Sum[2] += G(2);
+					Heavy += L + 1e-4f;
+				}
+			}
+			const auto Byte = [](float V) { return static_cast<uint8_t>(std::min(std::max(V, 0.f), 1.f) * 255.f + 0.5f); };
+			uint8_t* O = &Out[Start + (static_cast<size_t>(Py) * Pixels + Px) * 6];
+			O[0] = Byte(Sum[0] / (Taps * Taps));
+			O[1] = Byte(Sum[1] / Heavy);
+			O[2] = Byte(Sum[2] / (Taps * Taps));
+			O[3] = O[4] = O[5] = 0;
+		}
+	}
+}
+
+// A fire that stands: fuel comes off a bed at its foot, burns while it rises, and draws the air in under it.
+void Fire(uint32_t Seed, int Pixels, std::vector<uint8_t>& Out)
+{
+	const Noise Rough{Seed * 7919u + 13u};
+	Box Air(true);
+	const float S = N / 128.f;
+	const int Steps = 2, Warm = 70;
+	float Time = 0.f;
+	for (int Step = 0; Step < Warm + 64 * Steps; ++Step, Time += 1.f)
+	{
+		std::fill(Air.Swell.begin(), Air.Swell.end(), 0.f);
+		// The bed: patches that flare and sink, none of them for long.
+		const float R = 0.27f * N;
+		Layers([&](int Z) {
+			for (int Y = 0; Y < static_cast<int>(3.f * S); ++Y)
+			{
+				for (int X = 0; X < N; ++X)
+				{
+					const float Dx = X - 0.5f * N, Dz = Z - 0.5f * N, Far = std::sqrt(Dx * Dx + Dz * Dz);
+					if (Far > R)
+					{
+						continue;
+					}
+					const float Lump = Rough.Sum(X / (17.f * S), Time * 0.045f, Z / (17.f * S), 3) + 0.35f * Rough(X / (40.f * S) + 9.f, Time * 0.03f, Z / (40.f * S));
+					const float In = std::min(1.f, (1.f - Far / R) * 3.f) * std::min(1.f, std::max(0.f, 0.45f + 2.6f * Lump));
+					if (In > 0.f)
+					{
+						const size_t I = At(X, Y, Z);
+						Air.Heat[I] = std::max(Air.Heat[I], In);
+						Air.Soot[I] = std::max(Air.Soot[I], 0.5f * In);
+						Air.V[I] = std::max(Air.V[I], 0.8f * S * In);
+						Air.Swell[I] += 0.06f * In;
+					}
+				}
+			}
+		});
+		Layers([&](int Z) {
+			for (int Y = 0; Y < N; ++Y)
+			{
+				for (int X = 0; X < N; ++X)
+				{
+					const size_t I = At(X, Y, Z);
+					const float H = Air.Heat[I], Warmth = std::min(1.2f, H * 1.6f) + 0.22f * Air.Soot[I];
+					Air.V[I] += 0.165f * S * Warmth;
+					const float K = 0.035f * S * std::min(1.f, Warmth), L = 1.f / (19.f * S);
+					if (K > 0.0005f)
+					{
+						Air.U[I] += K * Rough.Sum(X * L, Y * L - Time * 0.06f, Z * L + Time * 0.05f, 2);
+						Air.W[I] += K * Rough.Sum(X * L, Y * L - Time * 0.06f + 57.f, Z * L + Time * 0.05f, 2);
+					}
+					Air.U[I] *= 0.988f, Air.V[I] *= 0.984f, Air.W[I] *= 0.988f;
+					// (It burns out at its own rate, wherever it has come to: the tips are torn off, not faded.)
+					Air.Heat[I] = std::max(0.f, H - 0.0165f - 0.006f * H);
+					Air.Soot[I] *= 0.985f;
+				}
+			}
+		});
+		Air.Curl(0.30f, 1.f);
+		Air.Settle(30);
+		Field U = Air.U, V = Air.V, W = Air.W;
+		Air.Carry(U, 1.f, false);
+		Air.Carry(V, 1.f, false);
+		Air.Carry(W, 1.f, false);
+		Air.Carry(Air.Soot, 1.f, true);
+		Air.Carry(Air.Heat, 1.f, true);
+		Air.U.swap(U);
+		Air.V.swap(V);
+		Air.W.swap(W);
+		if (Step >= Warm && (Step - Warm) % Steps == Steps - 1)
+		{
+			Burn(Air, Pixels, 0.075f, 0.030f, 0.94f, Out);
+			std::fprintf(stderr, ".");
+		}
+	}
+}
+
 }  // namespace
 
 int main(int Argc, char** Argv)
 {
 	if (Argc != 6)
 	{
-		std::fprintf(stderr, "smoke_sim <blast|puff|wisp> <seed> <cells> <pixels> <out.raw>\n");
+		std::fprintf(stderr, "smoke_sim <blast|puff|wisp|fire> <seed> <cells> <pixels> <out.raw>\n");
 		return 2;
 	}
 	const std::string What = Argv[1];
@@ -395,6 +541,22 @@ int main(int Argc, char** Argv)
 	N = std::max(32, std::atoi(Argv[3]));
 	const int Pixels = std::atoi(Argv[4]);
 	Threads = std::max(2u, std::thread::hardware_concurrency() / 2);
+	const auto Kept = [&Argv](const std::vector<uint8_t>& Frames) {
+		FILE* To = std::fopen(Argv[5], "wb");
+		const bool bWell = To && std::fwrite(Frames.data(), 1, Frames.size(), To) == Frames.size();
+		if (To)
+		{
+			std::fclose(To);
+		}
+		return bWell ? 0 : 1;
+	};
+	if (What == "fire")
+	{
+		std::vector<uint8_t> Frames;
+		Fire(Seed, Pixels, Frames);
+		std::fprintf(stderr, "\n");
+		return Kept(Frames);
+	}
 	const Noise Rough{Seed * 7919u + 13u};
 	std::mt19937 Rng(Seed);
 	std::uniform_real_distribution<float> Unit(0.f, 1.f);

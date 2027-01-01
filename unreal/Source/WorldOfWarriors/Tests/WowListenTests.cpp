@@ -3,7 +3,8 @@
 // whole fight. What goes to the loudspeakers is written down as wav files (Saved/Listen), silently and without
 // drawing; Tools/listen.py measures and pictures them. Tools/listen.sh runs it:
 //   -WowStops="name,kind of place,hour,wind,rain,dust;..."   where to listen (default: Stops() below; the kinds
-//                                                             are those of Content/Data/Ambience/<Level>.json)
+//                                                             are those of Content/Data/Ambience/<Level>.json;
+//                                                             "car": beside a parked one, which is blown up and burns)
 //   -WowListen=30                                             seconds at each
 
 #include "Misc/AutomationTest.h"
@@ -29,6 +30,7 @@
 #include "Misc/Paths.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
+#include "World/WowStreetHarm.h"
 
 namespace
 {
@@ -159,6 +161,26 @@ private:
 	// The next stop's ear: beside its first place that has room to stand by it. False: this city has none.
 	bool Stand(UWorld* World, const FString& Kind)
 	{
+		if (Kind == TEXT("car"))
+		{
+			UWowStreetHarm* Streets = World->GetSubsystem<UWowStreetHarm>();
+			FVector Car;
+			if (!Streets || !Me.IsValid() || !Streets->NearestCar(Me->GetActorLocation(), Car))
+			{
+				return false;
+			}
+			const Wow::Vec3 At = WowConvert::ToRules(Car);
+			for (int32 I = 0; I < 12; ++I)
+			{
+				const double Turn = 2.0 * PI * I / 12;
+				if (StandAt(World, {At.X + FMath::Cos(Turn) * 7.0, 0.0, At.Z + FMath::Sin(Turn) * 7.0}, Car))
+				{
+					Streets->Blasted(Car, nullptr);
+					return true;
+				}
+			}
+			return false;
+		}
 		for (const Wow::Ambience::Place& P : City->Life().PlacesOf(TCHAR_TO_UTF8(*Kind)))
 		{
 			for (int32 I = 0; I < 12; ++I)

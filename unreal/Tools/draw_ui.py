@@ -5,7 +5,7 @@ hours of the day, the modes, the mouse and gamepad, the Najdi and eight-pointed-
 shadows and shades, a silhouette of every weapon in the table (draw_guns.py), and the small map of each
 place from its own data (data/maps/<city>.json: OpenStreetMap, ODbL, as the city itself).
 
-    python3 unreal/Tools/draw_ui.py [icons|guns|maps]     (all of them without a word)
+    python3 unreal/Tools/draw_ui.py [icons|guns|maps|wide]     (all of them without a word; wide: only the maps of the districts of today)
 """
 
 from __future__ import annotations
@@ -445,9 +445,18 @@ def small_map(city: str, half: float, side: int = 2048):
     print(f"map of {city}: {side} px for {2 * half:.0f} m")
 
 
+# (The districts of today are fought over from edge to edge of a square kilometre.)
+WIDE = ("dubai_downtown", "dubai_marina", "doha_westbay", "riyadh_kafd", "capital_cbd")
+
+
 def maps():
     for city in PLACES.values():
-        small_map(city, 400.0)
+        small_map(city, 700.0 if city in WIDE else 400.0)
+
+
+def wide():
+    for city in WIDE:
+        small_map(city, 700.0)
 
 
 if __name__ == "__main__":
@@ -455,4 +464,4 @@ if __name__ == "__main__":
     if not sys.argv[1:] and OUT.exists():
         shutil.rmtree(OUT)
     for what in asked:
-        {"icons": icons, "guns": guns, "maps": maps}[what]()
+        {"icons": icons, "guns": guns, "maps": maps, "wide": wide}[what]()

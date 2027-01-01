@@ -292,6 +292,12 @@ namespace Objective
 	// Hardpoint: the zone; in its last `Soon` seconds, the next one (to be there first).
 	constexpr double HardpointSoon = 10.0;
 	Vec2 ForHardpoint(const Hardpoint& H);
+	// The part of a ground that a round of the operation is fought over: all of it with FullHouse people or more; with
+	// fewer a part of it, no less than PartLeast each way for FewPeople, and another one each round.
+	constexpr int FullHouse = 24;
+	constexpr int FewPeople = 8;
+	constexpr double PartLeast = 680.0;
+	Rect PartOf(const Rect& Whole, int People, int Round);
 	// A place to stand inside a circle of `Radius` round `Centre`, spread by `Id` (bots do not
 	// stack on one spot), within 60% of the radius.
 	Vec2 SpotIn(const Vec2& Centre, double Radius, int Id);

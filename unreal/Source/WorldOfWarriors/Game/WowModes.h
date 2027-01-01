@@ -97,6 +97,8 @@ private:
 	};
 	FFour FourOf(const AController* Bot) const;
 	double PlayBegan = 0.0;
+	// FightArea: this round's part of the map's ground (the whole of it for a full house).
+	void TakeArea();
 	// Seconds since nobody is aboard any more while somebody is still in the air.
 	double AirSince = 0.0;
 	// This round's plane, waiting on its strip (made the first time somebody is to board).

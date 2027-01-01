@@ -13,6 +13,7 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "PhysicsEngine/PhysicsSettings.h"
+#include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCompass.h"
 #include "World/WowStreetHarm.h"
@@ -43,6 +44,21 @@ UWowFxSubsystem::FMuzzle UWowFxSubsystem::MuzzleOf(const AWowCharacter* Shooter,
 	}
 	// The weapon as this machine shows it: in the player's own hands, or the body's.
 	const bool bOwn = Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();
+	if (const UWowArmsComponent* Hands = bOwn ? Shooter->GetHands() : nullptr)
+	{
+		// (His own is drawn through a lens of its own, nearer and smaller than it is: its muzzle is where it is seen.)
+		FTransform Seen;
+		if (Hands->MuzzleAt(Seen))
+		{
+			M.At = Seen.GetLocation();
+			M.bKnown = true;
+			if (Hands->EjectAt(Seen))
+			{
+				M.Port = Seen.GetLocation();
+			}
+			return M;
+		}
+	}
 	const USceneComponent* Holder = bOwn && Shooter->GetArms() ? static_cast<const USceneComponent*>(Shooter->GetArms()) : Shooter->GetMesh();
 	TInlineComponentArray<UMeshComponent*> Meshes(Shooter);
 	for (const UMeshComponent* C : Meshes)
@@ -197,15 +213,25 @@ void UWowFxSubsystem::Flash(const AWowCharacter* Shooter, const FMuzzle& From, c
 	Star.At = From.At + From.Fore * (bQuiet ? 1.0 : 5.0);
 	Star.Velocity = Moves;
 	Star.Life = static_cast<float>(Wow::Fx::FlashTime);
-	Star.Wide = Size * (bOwn ? 0.72f : 1.f) * (bFaint ? 0.6f : 1.f);
+	Star.Wide = Size * (bOwn ? 1.25f : 1.f) * (bFaint ? 0.6f : 1.f);
 	Star.WideTo = Star.Wide * 1.25f;
 	Star.Roll = static_cast<float>(Between(0.0, 2.0 * UE_DOUBLE_PI));
 	Star.From = Star.To = FLinearColor(1.f, 0.88f, 0.74f, bFaint ? 0.7f : 1.f);
 	Star.FadeOut = 0.6f;
-	Star.Gain = bOwn ? 26.f : 44.f;
+	// (His own is looked at from behind the gun, which hides the heart of it. By day it has the sun against it.)
+	Star.Gain = FMath::Lerp(bOwn ? 52.f : 60.f, bOwn ? 20.f : 30.f, NightShare());
 	Star.GainTo = Star.Gain * 0.35f;
 	Star.Soft = 4.f;
-	Cards->Add(Star);
+	if (bOwn)
+	{
+		OwnFlash.Reset();
+		OwnFlash.Add(Star);
+		OwnFlashOf = Shooter;
+	}
+	else
+	{
+		Cards->Add(Star);
+	}
 	if (Look.Side > 0.0 && !bFaint)
 	{
 		FWowCard Tongue = Star;
@@ -215,12 +241,42 @@ void UWowFxSubsystem::Flash(const AWowCharacter* Shooter, const FMuzzle& From, c
 		Tongue.At = From.At;
 		Tongue.Roll = 0.f;
 		Tongue.Wide = Tongue.WideTo = static_cast<float>(Look.Side * 100.0 * Between(0.85, 1.25));
-		Cards->Add(Tongue);
+		if (bOwn)
+		{
+			OwnFlash.Add(Tongue);
+		}
+		else
+		{
+			Cards->Add(Tongue);
+		}
 	}
 	Light(From.At + From.Fore * 14.0, static_cast<float>(Look.Light * 42.0 * (bFaint ? 0.5 : 1.0)), Wow::Fx::FlashLightTime, Wow::Fx::FlashLightRange);
 	if (Far > 90.0)
 	{
 		return;
+	}
+	// Grains of powder still burning, thrown out with it.
+	if (!bQuiet && !bFaint && Look.Side > 0.0 && Far < 45.0)
+	{
+		for (int32 I = static_cast<int32>(Rng.Next() % 5); I > 0; --I)
+		{
+			FWowCard S;
+			S.Kind = EWowCard::Streak;
+			S.Facing = EWowFacing::Flown;
+			S.At = From.At + From.Fore * 8.0;
+			const double Speed = Between(900.0, 2600.0);
+			S.Velocity = Around(From.Fore, 24.0) * Speed + Moves;
+			S.Gravity = 300.f;
+			S.Drag = 7.f;
+			S.Life = static_cast<float>(Between(0.05, 0.17));
+			S.Wide = S.WideTo = static_cast<float>(Between(0.25, 0.55));
+			S.Tall = static_cast<float>(Speed * 0.009 / S.Wide);
+			S.From = FLinearColor(1.f, 0.72f, 0.36f, 1.f);
+			S.To = FLinearColor(1.f, 0.36f, 0.1f, 1.f);
+			S.Gain = bOwn ? 34.f : 70.f;
+			S.GainTo = 8.f;
+			Cards->Add(S);
+		}
 	}
 	// The gas: thin, thrown ahead, stopped by the air within a metre.
 	const int32 Puffs = bOwn ? 1 : 2;
@@ -254,6 +310,26 @@ void UWowFxSubsystem::Flash(const AWowCharacter* Shooter, const FMuzzle& From, c
 	{
 		Dust(Hit.ImpactPoint, 0.8, From.Fore * 300.0);
 	}
+}
+
+void UWowFxSubsystem::StepOwnFlash(float DeltaTime)
+{
+	const AWowCharacter* Who = OwnFlashOf.Get();
+	if (OwnFlash.IsEmpty() || !Who || !Cards)
+	{
+		OwnFlash.Reset();
+		return;
+	}
+	const FMuzzle M = MuzzleOf(Who, Who->EyeLocation(), Who->GetBaseAimRotation().Vector(), Who->GetWeapon() ? Who->GetWeapon()->HeldHold() : FName("rifle"));
+	for (FWowCard& C : OwnFlash)
+	{
+		const bool bTongue = C.Facing == EWowFacing::Stand;
+		C.At = M.At + M.Fore * (bTongue ? 0.0 : 5.0);
+		C.Axis = M.Fore;
+		Cards->Now(C);
+		C.Age += DeltaTime;
+	}
+	OwnFlash.RemoveAll([](const FWowCard& C) { return C.Age >= C.Life; });
 }
 
 // ---- Tracers
@@ -335,7 +411,7 @@ void UWowFxSubsystem::Eject(const FMuzzle& From, const Wow::Fx::Muzzle& Look, co
 	C.Delay = Look.CaseDelay;
 	C.Age = 0.0;
 	C.Half = K == 2 ? 1.05f : 0.48f;
-	C.At = From.At - From.Fore * Behind[K] + From.Right * 2.2 + From.Up * 0.5;
+	C.At = From.Port.IsZero() ? From.At - From.Fore * Behind[K] + From.Right * 2.2 + From.Up * 0.5 : From.Port;
 	// Out to the right, up and a little back.
 	const FVector Way = (From.Right + From.Up * Between(0.35, 0.75) - From.Fore * Between(0.0, 0.35)).GetSafeNormal();
 	C.Velocity = Way * (Look.CaseSpeed * 100.0 * Between(0.8, 1.2)) + Carried;

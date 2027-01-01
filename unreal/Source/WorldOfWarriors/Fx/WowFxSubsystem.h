@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Fx/WowFxCards.h"
 #include "Engine/Scene.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowFx.h"
@@ -30,7 +31,6 @@ class UWowFxCards;
 class UWowFxSet;
 class UWowFxSurfaces;
 struct FHitResult;
-struct FWowCard;
 
 UCLASS()
 class WORLDOFWARRIORS_API UWowFxSubsystem : public UTickableWorldSubsystem
@@ -59,6 +59,8 @@ public:
 	// and grey .. 1 black), and ground spice in the air (UWowStreetHarm).
 	void CarBurst(const FVector& Middle, const FQuat& Turn, const FVector& Half);
 	void CarSmoke(const FVector& At, float Black, float Much);
+	// A flame on `Foot` for the next second or so, `Wide` cm across its picture: a fire is a few of these, one after another.
+	void Flame(const FVector& Foot, float Wide, float Tall, float Burns);
 	void Powder(const FVector& At, const FLinearColor& Colour, float Much = 1.f);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);
@@ -112,6 +114,7 @@ private:
 		FVector Fore = FVector::ForwardVector;
 		FVector Right = FVector::RightVector;
 		FVector Up = FVector::UpVector;
+		FVector Port = FVector::ZeroVector;      // where the spent cases leave, if that is known
 		bool bKnown = false;
 	};
 	FMuzzle MuzzleOf(const AWowCharacter* Shooter, const FVector& Eye, const FVector& Toward, FName Hold) const;
@@ -121,6 +124,7 @@ private:
 	Wow::Fx::Surface SurfaceAt(const FHitResult& Hit, float& Pale) const;
 	void Fly(const FVector& From, const FVector& To, double Speed, double Length, bool bRicochet);
 	void StepTracers(float DeltaTime);
+	void StepOwnFlash(float DeltaTime);
 	void Eject(const FMuzzle& From, const Wow::Fx::Muzzle& Look, const FVector& Carried);
 	void StepCases(float DeltaTime);
 	void StepBarrels(float DeltaTime);
@@ -193,6 +197,9 @@ private:
 		bool bRicochet = false;
 	};
 	TArray<FTracerSlot> Tracers;
+	// The flame at the player's own muzzle: it goes with the barrel, which his shot has thrown up by the next frame.
+	TArray<FWowCard> OwnFlash;
+	TWeakObjectPtr<const AWowCharacter> OwnFlashOf;
 
 	TArray<TWeakObjectPtr<UDecalComponent>> Holes;
 	Wow::Fx::Ring HoleRing{Wow::Fx::MaxHoles};

@@ -40,6 +40,7 @@
 #include "ShaderCompiler.h"
 #include "Survival/WowVitalsComponent.h"
 #include "UnrealClient.h"
+#include "World/WowStreetHarm.h"
 
 namespace
 {
@@ -155,6 +156,21 @@ public:
 		}
 		if (Shot < S.At.Num())
 		{
+			// (And what it costs while it is seen: from half a second after a picture to the next, where that is long enough.)
+			if (Shot > 0 && S.At[Shot] - S.At[Shot - 1] > 2.0 && Clock > S.At[Shot - 1] + 0.5)
+			{
+				if (CostFrames == 0)
+				{
+					CostFrom = FPlatformTime::Seconds();
+				}
+				++CostFrames;
+				if (Clock + 1e-4 >= S.At[Shot] && CostFrames > 1 && !FScreenshotRequest::IsScreenshotRequested())
+				{
+					Test->AddInfo(FString::Printf(TEXT("FX %s at %.1f s: %d cards, %.1f ms a frame"), *S.Name, S.At[Shot], Fx->GetCards() ? Fx->GetCards()->Num() : -1,
+						(FPlatformTime::Seconds() - CostFrom) * 1000.0 / (CostFrames - 1)));
+					CostFrames = 0;
+				}
+			}
 			if (Clock + 1e-4 >= S.At[Shot] && !FScreenshotRequest::IsScreenshotRequested())
 			{
 				if (Shot == 0)
@@ -483,6 +499,43 @@ private:
 			F.Begin = [this]() { FVector At, N; Ground(FVector(900.0, 0.0, 0.0), At, N); Fx->Burst(Wow::Throwables::Flash, At + FVector(0, 0, 5.0)); };
 			Add(MoveTemp(F));
 		}
+		for (const bool bNear : {false, true})
+		{
+			// The nearest parked car goes up, and burns.
+			FScene S;
+			S.Name = bNear ? TEXT("carnear") : TEXT("carfire");
+			S.At = {0.05, 0.15, 0.4, 1.0, 2.5, 6.0, 14.0, 32.0};
+			S.Fov = 62.f;
+			S.Settle = 3.0;
+			S.Begin = [this, bNear]() {
+				UWowStreetHarm* Harm = World->GetSubsystem<UWowStreetHarm>();
+				FVector Car;
+				if (!Harm || !Harm->NearestCar(Home, Car))
+				{
+					Test->AddError(TEXT("no car stands here"));
+					return;
+				}
+				Harm->Burnt(Car, true);
+				// From where nothing stands between: the clearest of sixteen ways.
+				double Best = -1.0;
+				for (int32 I = 0; I < 16; ++I)
+				{
+					const FVector Way = FRotator(0.0, I * 22.5, 0.0).Vector();
+					FHitResult Hit;
+					FCollisionQueryParams Params(SCENE_QUERY_STAT(WowFxCarView), false);
+					const FVector From = Car + FVector(0.0, 0.0, 210.0) + Way * 230.0;
+					const double Clear = World->LineTraceSingleByChannel(Hit, From, From + Way * 900.0, ECC_Visibility, Params) ? Hit.Distance : 900.0;
+					if (Clear > Best)
+					{
+						Best = Clear;
+						CarEye = Car + Way * (bNear ? 420.0 : FMath::Clamp(Clear + 180.0, 420.0, 1000.0)) + FVector(0.0, 0.0, 170.0);
+					}
+				}
+				CarSees = Car + FVector(0.0, 0.0, bNear ? 110.0 : 190.0);
+			};
+			S.End = [this]() { CarEye = FVector::ZeroVector; };
+			Add(MoveTemp(S));
+		}
 		// The weather, held (the map's own is put back after).
 		const auto Sky = [this](const TCHAR* Name, int32 Kind, TArray<double> At, double Front, FVector Eye, FVector Sees, float Fov) {
 			FScene S;
@@ -681,6 +734,12 @@ private:
 		{
 			PC->SetViewTarget(Camera.Get());
 		}
+		if (S.Name.StartsWith(TEXT("car")) && !CarEye.IsZero())
+		{
+			Camera->SetActorLocationAndRotation(CarEye, (CarSees - CarEye).Rotation());
+			Camera->GetCameraComponent()->SetFieldOfView(S.Fov);
+			return;
+		}
 		const FVector Eye = S.bWallEye ? WallEye : Of(S.Eye);
 		if (!bBegun)
 		{
@@ -793,6 +852,8 @@ private:
 	FVector Home = FVector::ZeroVector;
 	FVector Ahead = FVector::ForwardVector;
 	FVector WallEye = FVector::ZeroVector;
+	FVector CarEye = FVector::ZeroVector;     // (where a burning car is looked at from, once one burns)
+	FVector CarSees = FVector::ZeroVector;
 	FVector WallSees = FVector::ForwardVector;
 	FVector Followed = FVector::ZeroVector;
 	TFunction<void()> Later;

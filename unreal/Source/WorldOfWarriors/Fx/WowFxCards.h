@@ -22,6 +22,7 @@ enum class EWowCard : uint8
 	Bits,    // a stone, a splinter, a shard, a drop (cells)
 	Splash,  // a raindrop breaking
 	Gush,    // blood leaving a man (a film: its first half from the side, along its axis; the other half from before)
+	Fire,    // a flame that stands and burns (a film, any stretch of it)
 	Count
 };
 

@@ -265,6 +265,8 @@ ui.hud.next_in,Back in {n},تعود بعد {n}
 ui.hud.spectate,You are down,لقد سقطت
 ui.hud.killed_by,{name} got you,أسقطك {name}
 ui.hud.killed_by_with,{name} got you with {gun},أسقطك {name} بـ {gun}
+weapon.fire,fire,النار
+weapon.car,a car going up,انفجار سيارة
 ui.hud.you_got,You got {name},أسقطت {name}
 ui.hud.alive,{n} left,بقي {n}
 ui.hud.near_grenade,Grenade!,قنبلة!

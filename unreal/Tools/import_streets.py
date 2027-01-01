@@ -55,7 +55,7 @@ def materials():
     """The materials as they are, by the names the shapes use."""
     home = "/Game/Streets/Materials/"
     names = dict(street="M_Street", cloth="M_StreetCloth", print="M_StreetPrint", mural="M_StreetMural", rug="M_StreetRug", banner="MI_StreetBanner", glow="M_StreetGlow",
-                 water="M_StreetWater", fall="M_StreetFall", steam="M_StreetSteam", fire="M_StreetFire", **{"car_" + n: "MI_StreetCar_" + n for n in ("sedan", "classic", "minibus", "pickup")})
+                 water="M_StreetWater", fall="M_StreetFall", steam="M_StreetSteam", **{"car_" + n: "MI_StreetCar_" + n for n in ("sedan", "classic", "minibus", "pickup")})
     return {k: EAL.load_asset(home + v) for k, v in names.items()}
 
 
@@ -68,7 +68,7 @@ def kit(opts):
         # (Only what a stall and a car turn into when they are hit: the rest stays as it is.)
         street_materials.harm(*[EAL.load_asset("%s/%s" % (street_materials.TEXTURES, n)) for n in ("T_StreetGrain", "T_StreetRelief")])
         with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
-            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("loose_") or m["name"] == "flames"))
+            opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("loose_")))
     elif "sold" in opts:
         with open(os.path.join(FROM, "streets.json"), encoding="utf-8") as f:
             opts = dict(opts, shapes=",".join(m["name"] for m in json.load(f)["meshes"] if m["name"].startswith("sold_")))

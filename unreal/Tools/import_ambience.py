@@ -11,7 +11,7 @@ and Tools/import_sounds.py (which begins the sound set anew: run this one again 
   over in a shop) to /Game/Audio/World, Lobby to
   /Game/Audio/Music: that one is not in the set, the menus play it.
 - What the table of sounds (Content/Data/Ambience/sounds.json) plays as a loop or a bed is marked looping; so
-  are the wheels of the streets' cars (UWowAmbienceSubsystem::Mover).
+  are the wheels of the streets' cars, and the fire of one that burns (UWowAmbienceSubsystem::Mover).
 - Nothing of a level is touched: where things sound is data (Tools/make_ambience_places.py), read at run time.
 
 Safe to run again: it replaces what it brought, and leaves the other names of the set as they are.
@@ -38,7 +38,7 @@ FOLDERS = {
     "Lobby": ("/Game/Audio/Music", False),
 }
 LOOPS = ("loop", "bed")
-ALSO_LOOPS = ("car_run",)
+ALSO_LOOPS = ("car_run", "car_fire")
 
 
 def looping_keys() -> set[str]:

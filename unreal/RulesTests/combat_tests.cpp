@@ -492,6 +492,16 @@ TEST(a_parked_car_goes_up_with_the_tenth_shot)
 	Check(Away.Blast(GrenadeSim::Outer + 0.1) == CarHarm::Stage::Whole && Away.Taken == 0.0, "one out of reach does nothing");
 }
 
+TEST(flames_burn_who_stands_in_them)
+{
+	Check(Flames::Holds(0.0, 0.0, 2.0) && Flames::Holds(0.7, 0.0, 2.0), "in the middle of it, and at its edge");
+	Check(!Flames::Holds(1.0, 0.0, 2.0), "a step beside it only warms");
+	Check(Flames::Holds(0.3, 0.7, 2.6) && Flames::Holds(0.3, -0.7, 2.6), "on a burning car's roof, and with the flames at his waist");
+	Check(!Flames::Holds(0.0, 3.0, 2.6) && !Flames::Holds(0.0, -3.0, 2.6), "not a storey over it, nor under it");
+	// A man of full health has the time to get out of it, and not to stay.
+	Check(100.0 / Flames::PerSecond > 6.0 && 100.0 / Flames::PerSecond < 12.0, "it kills in six to twelve seconds");
+}
+
 TEST(grenade_throws)
 {
 	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});

@@ -1,7 +1,7 @@
 // What the game draws its effects with, all of it made by Tools/make_fx.py and Tools/import_fx.py.
 // What each look is told (a card's numbers, a mark's colour) is in Fx/WowFxCards.h and
 // Fx/WowFxSubsystem.h; what it does with them, in Shaders/WowFx.ush. By name:
-//   Looks    Struck, Puff, Wisp (lit smoke), Blast, Flash, Streak, Glow, Bits, Splash, Gush: the cards;
+//   Looks    Struck, Puff, Wisp (lit smoke), Blast, Flash, Streak, Glow, Bits, Splash, Gush, Fire: the cards;
 //            Hole, Blood, BloodCloth, Scorch: the marks; Case; Cloud: the smoke grenade's;
 //            Rain; Haboob: the dust wall; View: what a hurt man sees
 //   Shapes   CaseRifle, CasePistol, CaseShotgun, Rain, Ball, Box

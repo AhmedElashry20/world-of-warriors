@@ -352,7 +352,13 @@ FWowSurface WowBurnt(float3 Nw, float4 V, float3 Pl, float Any, float Heat, floa
 {
 	FWowSurface S = (FWowSurface)0;
 	int Look = bPaint ? -1 : WowLookOf(V.a);
-	float Wide = WowBillow3(Pl * 0.021 + Any * 31.0), Mid = WowBillow3(Pl * 0.075 + 7.0), Fine = WowBillow3(Pl * 0.42 + 3.0), Grit = WowBillow3(Pl * 1.7);
+	// (Turned and shaken before they are asked for: a noise on a grid shows its squares once it is cut at a height.)
+	float3 Sh = float3(WowBillow3(Pl * 0.11 + 13.0), WowBillow3(Pl * 0.11 + 29.0), WowBillow3(Pl * 0.11 + 47.0)) - 0.5;
+	float3 Pr = float3(Pl.x * 0.80 - Pl.y * 0.36 + Pl.z * 0.48, Pl.y * 0.80 + Pl.z * 0.60, -Pl.x * 0.60 - Pl.y * 0.48 + Pl.z * 0.64);
+	// (Each size is shaken by less than its own grain, or it is drawn out into curls.)
+	float3 Pt = Pr + Sh * 11.0, Ps = Pr + Sh * 2.2;
+	float Wide = WowBillow3(Pt * 0.021 + Any * 31.0), Fine = WowBillow3(Ps * 0.42 + 3.0), Grit = WowBillow3(Pr * 1.7);
+	float Mid = WowBillow3(Pt * 0.075 + 7.0) * 0.58 + WowBillow3((Pr + Sh * 5.0).zxy * 0.17 + 19.0) * 0.27 + Fine * 0.15;
 	float3 Soot = float3(0.014, 0.013, 0.012) * (0.7 + 0.9 * Fine);
 	float3 Rust = lerp(float3(0.115, 0.043, 0.018), float3(0.23, 0.105, 0.045), Fine) * (0.75 + 0.5 * Grit);
 	float3 Ash = float3(0.30, 0.285, 0.265) * (0.75 + 0.4 * Grit);
@@ -368,11 +374,14 @@ FWowSurface WowBurnt(float3 Nw, float4 V, float3 Pl, float Any, float Heat, floa
 	S.Spec = 0.3;
 	S.AO = 0.55 + 0.45 * Mid;
 	S.Normal = float3(0, 0, 1);
-	// Embers in the seams, breathing.
-	float Ember = smoothstep(0.60, 0.74, Mid * 0.55 + Fine * 0.45) * smoothstep(0.45, 0.7, Wide);
-	S.Glow = float3(1.0, 0.13, 0.012) * (Ember * (0.4 + 0.6 * Grit) * Heat * (0.7 + 0.3 * sin(T * 2.2 + Wide * 40.0)) * 0.5);
-	// Of the windows only teeth of glass stay in their frames.
-	Mask = Look == int(Glass) ? smoothstep(0.70, 0.71, Mid * 0.7 + Fine * 0.3) : 1.0;
+	// Steel in a fire: dull red where it is hottest, and the last of the paint burning along its thin torn edges, breathing.
+	float Hot = smoothstep(0.42, 0.75, Wide * 0.6 + Mid * 0.4) * lerp(0.35, 1.0, High);
+	float Edge = pow(saturate(1.0 - abs(Mid - 0.52) * 17.0), 2.0) * smoothstep(0.34, 0.66, Fine);
+	float Crack = pow(saturate(1.0 - abs(Fine - 0.5) * 9.0), 3.0) * smoothstep(0.5, 0.64, Mid);
+	float Breath = 0.65 + 0.35 * sin(T * 2.2 + Wide * 40.0 + Mid * 9.0);
+	S.Glow = (float3(1.0, 0.085, 0.006) * (Hot * 0.060) + float3(1.0, 0.19, 0.022) * ((Edge * smoothstep(0.50, 0.66, Fine) * 0.30 + Crack * 0.03) * (0.3 + 0.9 * Grit) * smoothstep(0.38, 0.62, Wide))) * Heat * Breath;
+	// Of the windows nothing is left.
+	Mask = Look == int(Glass) ? 0.0 : 1.0;
 	return S;
 }
 
@@ -388,32 +397,6 @@ float3 WowBuckled(float3 Pl, float3 N, float Any)
 float WowLeftOnStall(float4 V, float Skin)
 {
 	return WowLookOf(V.a) == int(Skin) ? 0.0 : 1.0;
-}
-
-// Flames: cards that stand on the fire and turn to the eye about their own upright. Share: when in its round a card
-// starts; which of them it is.
-float3 WowFlameStands(float3 At, float3 O, float3 Eye, float2 Uv, float2 Share, float Size, float Burns, float T)
-{
-	float Tall = (95.0 + 75.0 * frac(Share.y * 7.7)) * Size * lerp(0.35, 1.0, Burns), Wide = Tall * (0.55 + 0.2 * frac(Share.y * 3.3));
-	float A = Share.y * 6.2832 * 2.4;
-	float3 Foot = O + float3(cos(A), sin(A), 0) * 34.0 * Size * frac(Share.y * 5.1);
-	float3 Right = normalize(cross(float3(0, 0, 1), Eye - Foot) + float3(1e-3, 0, 0));
-	float Lean = (1.0 - Uv.y) * (1.0 - Uv.y) * 22.0 * sin(T * 1.3 + Share.y * 20.0) * Size;
-	return Foot + Right * ((Uv.x - 0.5) * Wide + Lean) + float3(0, 0, 1) * ((1.0 - Uv.y) * Tall - 12.0) - At;
-}
-
-// Its light: tongues torn upwards, white at the root, red where they die. Linear, before the exposure.
-float3 WowFlame(float2 Uv, float2 Share, float Burns, float T)
-{
-	float Up = 1.0 - Uv.y;
-	float3 P = float3(Uv.x * 2.6 + Share.y * 17.0, Uv.y * 2.1 + T * (1.55 + 0.5 * frac(Share.y * 9.1)), Share.y * 41.0 + T * 0.35);
-	float N = WowBillow3(P) * 0.55 + WowBillow3(P * 2.3 + 5.0) * 0.3 + WowBillow3(P * 4.9 + 11.0) * 0.15;
-	float X = (Uv.x - 0.5) * 2.0 + (N - 0.5) * 0.9 * Up;
-	float Body = (1.0 - abs(X) / max(0.08, 0.86 * pow(1.0 - Up, 0.55) + 0.1)) * smoothstep(0.0, 0.14, Up);
-	float F = saturate(Body * 1.15 + (N - 0.54) * 2.1 - Up * 0.42);
-	float3 C = lerp(float3(1.0, 0.075, 0.004), float3(1.0, 0.28, 0.022), smoothstep(0.08, 0.55, F));
-	C = lerp(C, float3(1.0, 0.56, 0.15), smoothstep(0.6, 1.0, F));
-	return C * smoothstep(0.02, 0.45, F) * (0.25 + F * F * 1.5) * saturate(Burns * 1.6);
 }
 
 // A parked car's skin (street_materials.py, car_paint). D.a: where the picture leaves the colour to the instance's paint.

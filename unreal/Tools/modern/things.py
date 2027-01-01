@@ -26,6 +26,75 @@ def shape(*solid):
     return made
 
 
+# ---- What grows.
+
+def limb(s, rings, sides, colour, roots=0):
+    """A trunk, a bough or a cane: round, through `rings` ((x, y, z), how thick there), in its bark. `roots`: how many ridges run down into its foot.
+    Its u is in whole eighths and the like of its way round (bark has no seam), its v in metres along it."""
+    at, thick = numpy.array([p for p, _ in rings], float), [k for _, k in rings]
+    round_, along = max(1, round(6.283 * max(thick[1:]) / 0.42)), 0.0
+    first, side = s.count(), None
+    for k in range(len(rings)):
+        d = at[min(k + 1, len(at) - 1)] - at[max(k - 1, 0)]
+        d = d / (numpy.linalg.norm(d) or 1.0)
+        side = numpy.cross(d, (0, 0, 1)) if side is None else side - d * numpy.dot(side, d)
+        side = side / numpy.linalg.norm(side)
+        up = numpy.cross(d, side)
+        along += float(numpy.linalg.norm(at[k] - at[k - 1])) if k else 0.0
+        flare = max(0.0, thick[k] / (min(thick[1:-1] or thick) or 1.0) - 1.15) if roots else 0.0
+        slope = (thick[max(k - 1, 0)] - thick[min(k + 1, len(at) - 1)]) / max(0.02, float(numpy.linalg.norm(at[min(k + 1, len(at) - 1)] - at[max(k - 1, 0)])))
+        for i in range(sides + 1):
+            t = 2 * math.pi * i / sides
+            n = side * math.cos(t) + up * math.sin(t)
+            own = thick[k] * (1.0 + min(0.16, 0.20 * flare) * math.cos(roots * t + 0.7) + 0.022 * math.sin(3 * t + k * 0.9))
+            m = n + d * max(-1.0, min(1.0, slope))
+            s.corner(at[k] + n * own, m / numpy.linalg.norm(m), (i / sides * round_, along), (float(WOOD), 1.0), tuple(colour) + (255,))
+    for k in range(len(rings) - 1):
+        for i in range(sides):
+            a, b = first + k * (sides + 1) + i, first + (k + 1) * (sides + 1) + i
+            s.i.extend((a, b + 1, b, a, a + 1, b + 1))
+
+
+def bed(s, r, wide, colour):
+    """The round of turned earth a tree stands in: a low mound, its rim uneven and under the ground."""
+    first, n = s.count(), 22
+    s.corner((0, 0.055, 0), (0, 1, 0), (0, 0), (float(EARTH), 0.0), tuple(colour) + (255,))
+    rim = [wide * r.uniform(0.90, 1.08) for _ in range(n)]
+    for part, y in ((0.55, 0.045), (0.88, 0.018), (1.0, -0.03)):
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            x, z = math.cos(a) * rim[i] * part, math.sin(a) * rim[i] * part
+            m = numpy.array((math.cos(a) * 0.25 * part, 1.0, math.sin(a) * 0.25 * part))
+            s.corner((x, y + r.uniform(-0.006, 0.006), z), m / numpy.linalg.norm(m), (x, z), (float(EARTH), 0.0), tuple(colour) + (255,))
+    for i in range(n):
+        j = (i + 1) % n
+        s.i.extend((first, first + 1 + j, first + 1 + i))
+        for k in (0, 1):
+            a, b = first + 1 + k * n, first + 1 + (k + 1) * n
+            s.i.extend((a + i, a + j, b + j, a + i, b + j, b + i))
+
+
+def blade(s, r, root, turn, lean, long_, half, colour):
+    """A long leaf from `root`, bowing over by its own weight: narrow, widest at a third, run out to a point; folded along its middle."""
+    c, e, g, last, n = math.cos(turn), math.sin(turn), r.uniform(0.78, 1.2), None, 6
+    x, y, a = 0.0, 0.0, 1.45 - lean * 0.55
+    for k in range(n + 1):
+        t = k / n
+        w = half * min(1.0, 0.45 + 1.8 * t) * (1.0 - max(0.0, (t - 0.45) / 0.55) ** 1.6)
+        mid = (root[0] + c * x, root[1] + y, root[2] + e * x)
+        up = (-c * math.sin(a), math.cos(a), -e * math.sin(a))
+        row = [tuple(mid[i] + side * w * (-e, 0.0, c)[i] + up[i] * w * 0.35 for i in range(3)) for side in (-1, 1)]
+        if last:
+            col = tuple(int(min(255, v * g * (0.72 + 0.34 * t))) for v in colour) + (255,)
+            for (p0, q0), (p1, q1), tilt in (((last[1][0], last[0]), (row[0], mid), 1), ((last[0], last[1][1]), (mid, row[1]), -1)):
+                m = tuple(up[i] + tilt * 0.35 * (-e, 0.0, c)[i] for i in range(3))
+                for way in (1, -1):
+                    q = (p0, q0, q1, p1)
+                    s.quad(*(q if way > 0 else q[::-1]), tuple(v * way for v in m), ((0, 0), (1, 0), (1, 1), (0, 1)), (float(LEAF), 0.0), col)
+        last = (mid, row)
+        x, y, a = x + math.cos(a) * long_ / n, y + math.sin(a) * long_ / n, a - lean * (0.18 + 0.50 * t)
+
+
 # ---- The street.
 
 @shape((0, 4.4, 0, 0.24, 8.8, 0.24))
@@ -291,11 +360,27 @@ def scooters(s, r):
     box(s, -1.3, 1.3, 0, 0.05, -0.5, 0.5, PAINT, DARK)
     for k in range(4):
         x = -0.95 + k * 0.62
-        box(s, x - 0.07, x + 0.07, 0.13, 0.17, -0.42, 0.36, PAINT, DARK)
-        bar(s, (x, 0.15, 0.38), (x, 1.12, 0.26), 0.045, 0.045, PAINT, (30, 150, 130) if k % 2 else (235, 160, 30))
-        box(s, x - 0.24, x + 0.24, 1.10, 1.135, 0.235, 0.27, RUBBER, BLACK)
-        for z in (-0.42, 0.42):
-            tube(s, (x - 0.025, 0.11, z), (x + 0.025, 0.11, z), 0.11, 0.11, RUBBER, BLACK, 14)
+        own = (34, 142, 126) if k % 2 else (226, 150, 34)
+        for z0, z1, y0, y1, half, stuff, col in ((-0.30, 0.24, 0.125, 0.175, 0.075, PAINT, DARK), (-0.28, 0.22, 0.175, 0.182, 0.062, RUBBER, BLACK), (-0.29, 0.23, 0.140, 0.160, 0.078, PAINT, own)):
+            box(s, x - half, x + half, y0, y1, z0, z1, stuff, col)
+        bar(s, (x, 0.150, 0.22), (x, 0.275, 0.335), 0.060, 0.045, PAINT, DARK)          # the neck, and the stem it carries
+        tube(s, (x, 0.235, 0.345), (x, 0.50, 0.318), 0.027, 0.024, PAINT, DARK, 12)
+        tube(s, (x, 0.50, 0.318), (x, 1.06, 0.262), 0.022, 0.022, PAINT, own, 12)
+        tube(s, (x, 1.06, 0.262), (x, 1.13, 0.255), 0.027, 0.030, RUBBER, BLACK, 12)
+        tube(s, (x - 0.25, 1.125, 0.243), (x + 0.25, 1.125, 0.243), 0.011, 0.011, STEEL, DARK, 8)
+        for side in (-1, 1):
+            tube(s, (x + side * 0.145, 1.125, 0.243), (x + side * 0.255, 1.125, 0.243), 0.017, 0.016, RUBBER, BLACK, 10)
+            bar(s, (x + side * 0.12, 1.118, 0.262), (x + side * 0.21, 1.112, 0.292), 0.010, 0.006, STEEL, GREY)
+            bar(s, (x + side * 0.038, 0.11, 0.392), (x + side * 0.026, 0.262, 0.345), 0.012, 0.026, PAINT, DARK)
+        box(s, x - 0.022, x + 0.022, 0.93, 0.965, 0.288, 0.306, LED, COOL, 0.35)
+        for z, r0 in ((-0.385, 0.105), (0.395, 0.110)):
+            tube(s, (x - 0.021, r0, z), (x + 0.021, r0, z), r0, r0, RUBBER, BLACK, 20)
+            tube(s, (x - 0.026, r0, z), (x + 0.026, r0, z), 0.052, 0.052, STEEL, PALE, 14)
+            for j in range(5):       # its mudguard
+                a0, a1 = math.radians(35 + j * 24), math.radians(59 + j * 24)
+                p, q = ((x, r0 + math.sin(a) * (r0 + 0.018), z - math.cos(a) * (r0 + 0.018)) for a in (a0, a1))
+                bar(s, p, q, 0.056, 0.006, PAINT, DARK)
+        bar(s, (x - 0.045, 0.13, 0.0), (x - 0.145, 0.055, 0.03), 0.012, 0.012, STEEL, GREY)
 
 
 @shape((0, 2.55, 0, 6.4, 0.3, 3.4), (-3.0, 1.2, -1.5, 0.2, 2.4, 0.2), (3.0, 1.2, -1.5, 0.2, 2.4, 0.2), (-3.0, 1.2, 1.5, 0.2, 2.4, 0.2), (3.0, 1.2, 1.5, 0.2, 2.4, 0.2), (0, 0.24, -1.1, 5.0, 0.48, 0.6))
@@ -544,15 +629,12 @@ def pot(s, r):
     """A tall plant in a tall pot."""
     tube(s, (0, 0, 0), (0, 0.6, 0), 0.22, 0.30, CONCRETE, PALE, 16)
     tube(s, (0, 0.55, 0), (0, 0.56, 0), 0.28, 0.28, EARTH, (70, 52, 38), 16)
-    for k in range(26):
-        a, lean, long_ = r.uniform(0, 6.28), r.uniform(0.1, 0.75), r.uniform(0.8, 1.35)
-        p = (0.06 * math.sin(a), 0.58, 0.06 * math.cos(a))
-        q = (p[0] + math.sin(a) * lean * 0.5, 0.58 + long_ * 0.8, p[2] + math.cos(a) * lean * 0.5)
-        t = (q[0] + math.sin(a) * lean * 0.5, 0.58 + long_ * (1.0 - 0.25 * lean), q[2] + math.cos(a) * lean * 0.5)
-        g = r.uniform(0.7, 1.25)
-        c = [min(255, int(v * g)) for v in (58, 96, 44)]
-        bar(s, p, q, 0.07, 0.006, LEAF, c)
-        bar(s, q, t, 0.05, 0.006, LEAF, c)
+    for k in range(3):       # three canes, a head of long leaves on each
+        a, high = k * 2.1 + r.uniform(-0.4, 0.4), (0.95, 0.62, 0.34)[k]
+        foot, top = (0.07 * math.sin(a), 0.54, 0.07 * math.cos(a)), (0.13 * math.sin(a), 0.56 + high, 0.13 * math.cos(a))
+        limb(s, [(foot, 0.020), (tuple((foot[i] + top[i]) / 2 + (0.012 if i == 0 else 0) for i in range(3)), 0.017), (top, 0.015)], 7, (134, 118, 92))
+        for _ in range(26):
+            blade(s, r, top, r.uniform(0, 6.283), r.uniform(0.15, 1.25), r.uniform(0.42, 0.66), r.uniform(0.014, 0.021), r.choice(((54, 84, 40), (66, 96, 46), (44, 70, 34))))
 
 
 @shape((0, 1.4, 0, 3.0, 2.8, 0.2))
@@ -663,15 +745,21 @@ def leafy(s, r, middle, wide, high, count, long_, colours, low=-0.55):
 
 def tree(s, r, high, trunk, crown, long_, colours):
     """A shade tree: a trunk that leans a little and forks, and a cloud of leaves about each limb. `crown`: (middle, half its breadth, half its height, leaves)."""
-    bark = (104, 88, 70)
-    box(s, -0.72, 0.72, 0.0, 0.03, -0.72, 0.72, EARTH, (92, 72, 52))
+    bark, thick = r.choice(((128, 116, 100), (112, 97, 80))), 0.085 + 0.016 * high
+    bed(s, r, 0.72, (92, 72, 52))
     top = (r.uniform(-0.12, 0.12), trunk, r.uniform(-0.12, 0.12))
-    tube(s, (0, 0, 0), (top[0] * 0.4, trunk * 0.5, top[2] * 0.4), 0.17, 0.125, WOOD, bark, 9)
-    tube(s, (top[0] * 0.4, trunk * 0.5, top[2] * 0.4), top, 0.125, 0.115, WOOD, bark, 9)
+    sway = (r.uniform(-0.05, 0.05), r.uniform(-0.05, 0.05))
+    way = lambda t: (top[0] * t + sway[0] * math.sin(3.14 * t), trunk * t, top[2] * t + sway[1] * math.sin(3.14 * t))      # noqa: E731
+    # (Wide at the foot, where its roots go in, and again where it forks.)
+    limb(s, [((0, -0.06, 0), thick * 1.95)] + [(way(t), thick * (1.0 + 0.80 * math.exp(-t * trunk / 0.13) - 0.22 * t + 0.16 * max(0.0, t - 0.82) / 0.18)) for t in (0.0, 0.035, 0.08, 0.15, 0.28, 0.45, 0.63, 0.82, 0.92, 1.0)]
+         + [((top[0], top[1] + thick * 0.5, top[2]), thick * 0.45)], 16, bark, roots=5)
     for middle, wide, tall, count in crown:
         bend = tuple(top[i] + (middle[i] - top[i]) * 0.55 + (0.18 if i == 1 else 0.0) for i in range(3))
-        tube(s, top, bend, 0.085, 0.055, WOOD, bark, 7)
-        tube(s, bend, middle, 0.055, 0.02, WOOD, bark, 6)
+        low = (top[0], top[1] - thick * 0.6, top[2])
+        rings = []
+        for t in (0.0, 0.17, 0.34, 0.5, 0.67, 0.84, 1.0):      # (a bow from the fork over the bend into the leaves)
+            rings.append((tuple((1 - t) ** 2 * low[i] + 2 * t * (1 - t) * bend[i] + t * t * middle[i] for i in range(3)), thick * (0.62 - 0.50 * t)))
+        limb(s, rings, 10, bark)
         leafy(s, r, middle, wide, tall, count, long_, colours)
 
 

@@ -7,5 +7,5 @@ UE=${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}
 LOG="$ROOT/Saved/Logs/StreetTest.log"
 caffeinate -i "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$ROOT/WorldOfWarriors.uproject" "/Game/Maps/${1:-Riyadh}?game=tdm?bots=0" \
 	-game -nullrhi -culture=ar -unattended -nosplash -nosound -abslog="$LOG" -ExecCmds="t.MaxFPS 60,Automation RunTests WorldOfWarriors.Street; Quit" >/dev/null 2>&1
-grep -E "LogAutomationController.*(CAR|SPILT|WALKED|GOODS|Test Completed|Error)|STREET|Fatal|Ensure" "$LOG" | sed -E 's/^.*(LogAutomationController|LogTemp): //' | cut -c1-240
+grep -E "LogAutomationController.*(CAR|FIRE|SPILT|WALKED|GOODS|Test Completed|Error)|STREET|Fatal|Ensure" "$LOG" | sed -E 's/^.*(LogAutomationController|LogTemp): //' | cut -c1-240
 grep -q "Test Completed. Result={Success}" "$LOG"

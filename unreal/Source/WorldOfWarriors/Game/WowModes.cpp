@@ -89,13 +89,21 @@ void AWowCombatOpGameMode::StripGuns(AWowCharacter* Soldier) const
 	}
 }
 
+void AWowCombatOpGameMode::TakeArea()
+{
+	if (const AWowPlayArea* Place = AWowPlayArea::In(GetWorld()))
+	{
+		const Wow::Rect Part = Wow::Objective::PartOf(WowConvert::AreaToRules<Wow::Rect>(Place->Box()), TeamSize * 2, Match ? Match->Round : 1);
+		FightArea = FBox2D(ForceInit);
+		FightArea += FVector2D(WowConvert::GroundToUnreal({Part.X, Part.Y}, 0.0));
+		FightArea += FVector2D(WowConvert::GroundToUnreal({Part.X + Part.W, Part.Y + Part.H}, 0.0));
+	}
+}
+
 void AWowCombatOpGameMode::OnPlayStarted()
 {
 	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
-	if (Place)
-	{
-		FightArea = Place->Box();
-	}
+	TakeArea();
 	Zone = MakeUnique<Wow::ShrinkingZone>(WowConvert::AreaToRules<Wow::Rect>(FightArea), static_cast<uint64>(Match->Round) * 104729u + 7u);
 	PlayBegan = GetWorld()->GetTimeSeconds();
 	AWowCharacter* Any = nullptr;
@@ -128,7 +136,7 @@ void AWowCombatOpGameMode::OnPlayStarted()
 	}
 	if (Place)
 	{
-		Spots.Append(Place->Loot);
+		Spots.Append(Place->Loot.FilterByPredicate([this](const FVector& At) { return FightArea.IsInside(FVector2D(At)); }));
 		// (More places than things: which of them are filled is the round's, not the list's first ones.)
 		FRandomStream Deal(Match->Round * 7907 + 13);
 		for (int32 I = Spots.Num() - 1; I > 0; --I)
@@ -146,7 +154,8 @@ void AWowCombatOpGameMode::OnPlayStarted()
 	{
 		Guns = Any->GetWeapon()->GetRowNames();
 	}
-	Loot->FillSpots(Spots, Seed, Guns, Any);
+	const double Parts = FightArea.GetArea() / FMath::Square(Wow::Objective::PartLeast * 100.0);
+	Loot->FillSpots(Spots, Seed, Guns, Any, FMath::Clamp(FMath::RoundToInt(Wow::Loot::LootMax * Parts), Wow::Loot::LootMax, Wow::Loot::LootWide));
 	UE_LOG(LogWow, Log, TEXT("operation: round %d, %d places of loot%s"), Match->Round, Spots.Num(), bFound ? TEXT(" (found)") : TEXT(""));
 }
 
@@ -260,6 +269,7 @@ AWowPlane* AWowCombatOpGameMode::PlaneOfRound()
 	}
 	PlaneRound = Round;
 	AboardFor = 0.0;
+	TakeArea();
 	// (Over hills it keeps its height off the highest of them.)
 	const AWowPlayArea* Place = AWowPlayArea::In(GetWorld());
 	AreaGround = GroundHeight(GetWorld());

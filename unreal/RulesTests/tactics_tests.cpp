@@ -303,6 +303,27 @@ TEST(tactics_runs_from_a_grenade)
 	Check(!P.I.bSprint, "one twelve metres off is left alone");
 }
 
+TEST(tactics_gets_out_of_a_corner)
+{
+	// A car's side and a wall: the only ground is a strip, four metres of it, and it leads past the danger.
+	class Corner final : public IAiWorld
+	{
+	public:
+		bool Clear(const Vec3&, const Vec3&) const override { return true; }
+		bool Stand(const Vec3& Near, double, Vec3& Out) const override
+		{
+			Out = Near;
+			return std::abs(Near.X) < 2.0 && Near.Z > -4.0 && Near.Z < 0.5;
+		}
+	};
+	const Corner C;
+	Puppet P(4);
+	P.B.Dangers = {{0.0, 0.0, -0.3}};
+	P.Step(0.1, {}, {}, C);
+	Check(P.I.bMove && P.I.bSprint, "there is one way out, short and past it: it takes that");
+	Check(Flat(P.I.MoveTo, {0.0, 0.0, -0.3}) > 1.5, "and is further from it there");
+}
+
 TEST(tactics_treats_itself)
 {
 	Yard Y;

@@ -47,6 +47,7 @@ namespace
 		case EWowCard::Wisp:
 		case EWowCard::Blast:
 		case EWowCard::Gush:
+		case EWowCard::Fire:
 			return FVector2f(8.f, 8.f);
 		case EWowCard::Flash:
 			return FVector2f(4.f, 2.f);
@@ -59,7 +60,7 @@ namespace
 
 	bool IsFilm(EWowCard Kind)
 	{
-		return Kind == EWowCard::Struck || Kind == EWowCard::Puff || Kind == EWowCard::Wisp || Kind == EWowCard::Blast || Kind == EWowCard::Gush;
+		return Kind == EWowCard::Struck || Kind == EWowCard::Puff || Kind == EWowCard::Wisp || Kind == EWowCard::Blast || Kind == EWowCard::Gush || Kind == EWowCard::Fire;
 	}
 
 	class FWowCardsProxy final : public FPrimitiveSceneProxy

@@ -19,6 +19,7 @@
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Player/WowCharacter.h"
+#include "Rules/WowCombat.h"
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowStreetHarm.h"
 
@@ -109,6 +110,37 @@ public:
 		{
 			if (Time < Wait)
 			{
+				return false;
+			}
+			// The fuel that burns on the road: two seconds in it, and then two beside it.
+			if (Heat < 3)
+			{
+				FVector Flame;
+				if (!Test->TestTrue(TEXT("Fuel burns on the road by it"), Streets->NearestFire(Me->GetActorLocation(), Flame)))
+				{
+					return true;
+				}
+				const double Health = Me->GetVitals()->GetHealth();
+				if (Heat == 0)
+				{
+					Me->GetVitals()->HealTo(100.f);
+					Me->SetActorLocation(Flame + FVector(0.0, 0.0, Me->GetSimpleCollisionHalfHeight() + 4.0), false, nullptr, ETeleportType::TeleportPhysics);
+				}
+				else if (Heat == 1)
+				{
+					const double Lost = Whole - Health;
+					Test->AddInfo(FString::Printf(TEXT("FIRE %.0f health lost in two seconds"), Lost));
+					Test->TestTrue(TEXT("It burns who stands in it, as the rules say"), FMath::Abs(Lost - 2.0 * Wow::Flames::PerSecond) <= Wow::Flames::PerSecond * Wow::Flames::Every + 1.0);
+					Me->SetActorLocation(Car + (Flame - Car).GetSafeNormal2D() * 700.0 + FVector(0.0, 0.0, 120.0), false, nullptr, ETeleportType::TeleportPhysics);
+				}
+				else
+				{
+					Test->TestTrue(TEXT("And nobody a few steps off"), Health >= Whole - 0.5);
+					Me->GetVitals()->HealTo(100.f);
+				}
+				Whole = Me->GetVitals()->GetHealth();
+				Wait = Time + (Heat < 2 ? 2.05 : 0.0);
+				++Heat;
 				return false;
 			}
 			if (Streets->NumStalls() == 0)
@@ -350,6 +382,7 @@ private:
 
 	FAutomationTestBase* Test = nullptr;
 	int32 Step = 0;
+	int32 Heat = 0;
 	double Began = -1.0;
 	double Wait = 0.0;
 	int32 Lay = 0;

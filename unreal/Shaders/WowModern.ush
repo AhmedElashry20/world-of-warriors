@@ -543,6 +543,24 @@ FWowSurface WowModernThing(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 		S.Color = C * lerp(1.0f, Grain < 0.25f ? 0.84f : Grain > 0.8f ? 1.09f : 1.0f, Shown) * (0.90f + 0.18f * Broad.x);
 		S.Rough = 0.34f + 0.2f * Fine.y;
 	}
+	else if (Kind == 7 && What.y > 0.5f)      // bark: plates with furrows between them, running up the limb (things.py, `limb`)
+	{
+		float2 B = float2(Uv.x, Uv.y * 0.75f), Bx = Uvx * float2(1.0f, 0.75f), By = Uvy * float2(1.0f, 0.75f);
+		float4 Big = Weather.SampleGrad(WOW_WRAP, B, Bx, By), Small = Weather.SampleGrad(WOW_WRAP, B * 3.0f + 0.37f, Bx * 3.0f, By * 3.0f);
+		float Beside = Weather.SampleGrad(WOW_WRAP, B + float2(0.014f, 0.0f), Bx, By).x * 0.62f + Weather.SampleGrad(WOW_WRAP, (B + float2(0.014f, 0.0f)) * 3.0f + 0.37f, Bx * 3.0f, By * 3.0f).x * 0.38f;
+		float High = Big.x * 0.62f + Small.x * 0.38f, Close = saturate(1.35f - Foot * 26.0f);
+		float Furrow = (1.0f - smoothstep(0.015f, 0.085f, abs(High - 0.5f))) * Close;
+		S.Color = C * float3(0.56f, 0.57f, 0.58f) * (0.66f + 0.55f * Small.y) * lerp(1.0f, 0.34f, Furrow) * (0.86f + 0.28f * Big.z);
+		S.Color = lerp(S.Color, float3(0.19f, 0.188f, 0.165f), smoothstep(0.56f, 0.78f, Big.y) * 0.45f * (1.0f - Furrow));
+		// (The foot is darker: watered every evening.)
+		S.Color *= lerp(0.62f, 1.0f, smoothstep(0.02f, 0.55f, Uv.y + 0.15f * Big.y));
+		float3 Aside = normalize(cross(float3(0.0f, 0.0f, 1.0f), Nu) + float3(1e-4f, 0.0f, 0.0f));
+		S.Normal = normalize(Nu - Aside * clamp((Beside - High) * 9.0f, -0.75f, 0.75f) * Close);
+		S.AO = 1.0f - 0.55f * Furrow;
+		S.Rough = 0.90f;
+		S.Spec = 0.22f;
+		Dust *= 0.7f;
+	}
 	else if (Kind == 7)       // boards
 	{
 		float Ring = Weather.SampleGrad(WOW_WRAP, Q * float2(0.35f, 5.5f), Qx * float2(0.35f, 5.5f), Qy * float2(0.35f, 5.5f)).x;
@@ -575,6 +593,12 @@ FWowSurface WowModernThing(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 	{
 		S.Color = C * (0.55f + 0.8f * Fine.x);
 		S.Rough = 0.95f;
+		// (Clods, and bark strewn on it.)
+		float4 Clod = Weather.SampleGrad(WOW_WRAP, Q * 3.1f + 0.21f, Qx * 3.1f, Qy * 3.1f);
+		float Near = saturate(1.3f - Foot * 90.0f);
+		S.Color *= lerp(1.0f, (0.55f + 0.85f * Clod.x) * lerp(0.60f, 1.15f, smoothstep(0.38f, 0.56f, Clod.y)), Near);
+		S.Normal = normalize(Nu + float3(Clod.xy - 0.5f, 0.0f) * 1.1f * Near);
+		Dust *= 0.3f;
 	}
 	else if (Kind == 12)      // cloth
 	{
@@ -674,8 +698,14 @@ float3 WowSandPlot(float2 P, float2 Dx, float2 Dy, float Foot, float3 Grit, floa
 {
 	float Loose = smoothstep(0.35f, 0.62f, Wide.x * 0.6f + Vast.y * 0.4f);   // 0 swept to the hard ground .. 1 lying deep
 	float L = clamp(WowLuma(Grit) / 0.28f, 0.45f, 1.7f);
-	float3 C = lerp(float3(0.44f, 0.345f, 0.245f) * L, float3(0.55f, 0.435f, 0.305f) * lerp(1.0f, L, 0.55f), Loose);
+	// (From the air the patches run into each other: cut so sharp there, they would be a soldier's cloth.)
+	float High = smoothstep(0.05f, 0.22f, Foot), Lies = lerp(Loose, 0.30f + 0.40f * Vast.y + 0.30f * Loose * (1.0f - High), High);
+	float3 C = lerp(float3(0.44f, 0.345f, 0.245f) * L, float3(0.55f, 0.435f, 0.305f) * lerp(1.0f, L, 0.55f), Lies);
 	C *= (0.86f + 0.26f * Vast.x) * (0.90f + 0.20f * Mid.x) * (0.94f + 0.12f * Fine.x);
+	// Where the sand is swept off, the clay under it has dried into plates, some lifted, some gone.
+	float Plate = 0.0f, Whole = WowChips(P * 3.4f + (Fine.xy - 0.5f) * 0.5f, Plate), Bare = (1.0f - Loose) * saturate(1.3f - Foot * 11.0f) * smoothstep(0.30f, 0.55f, Mid.y * 0.5f + Wide.y * 0.5f);
+	C *= lerp(1.0f, (0.88f + 0.22f * Plate) * lerp(0.62f, 1.03f, Whole), Bare);
+	Slope += (float2(Plate, WowHash(Plate.xx + 2.3f)) - 0.5f) * 0.22f * Bare;
 	// The wind's ripples, where it lies deep.
 	float Close = saturate(1.0f - Foot * 16.0f), Along = (P.x * 0.94f + P.y * 0.34f + Mid.x * 0.34f + Wide.y * 0.9f) * 6.2832f / 0.13f;
 	float Ripple = Loose * Close * smoothstep(0.40f, 0.60f, Mid.y * 0.4f + Wide.y * 0.6f);
@@ -691,14 +721,14 @@ float3 WowSandPlot(float2 P, float2 Dx, float2 Dy, float Foot, float3 Grit, floa
 	C *= 1.0f - Pressed * (0.17f + 0.07f * Tread * Near) + 0.07f * Bank;
 	Slope = lerp(Slope, WowUnturn(float2(0.0f, Tread * 0.22f * Near)), Pressed) + WowUnturn(float2(sign(Off) * sign(Wheel) * -0.20f * Bank, 0.0f));
 	// Small stones, more of them where the sand is swept off.
-	[unroll] for (int K = 0; K < 2; ++K)
+	[unroll] for (int K = 0; K < 3; ++K)
 	{
-		float2 G = P / (K == 0 ? 0.17f : 0.071f) + K * 7.7f, Cell = floor(G);
-		float Seen = saturate(1.2f - Foot * (K == 0 ? 75.0f : 190.0f));
+		float2 G = P / (K == 0 ? 0.17f : K == 1 ? 0.071f : 0.46f) + K * 7.7f, Cell = floor(G);
+		float Seen = saturate(1.2f - Foot * (K == 0 ? 75.0f : K == 1 ? 190.0f : 22.0f));
 		float R = lerp(0.07f, 0.20f, WowHash(Cell + 2.9f));
 		float2 At = frac(G) - 0.5f - (float2(WowHash(Cell + 4.1f), WowHash(Cell + 9.7f)) - 0.5f) * 0.55f;
 		At.x *= lerp(0.75f, 1.3f, WowHash(Cell + 6.3f));
-		float D = length(At), Stone = (WowHash(Cell + 1.3f) < lerp(0.20f, 0.045f, Loose) ? 1.0f : 0.0f) * (1.0f - smoothstep(R * 0.8f, R, D)) * Seen;
+		float D = length(At), Stone = (WowHash(Cell + 1.3f) < lerp(K == 2 ? 0.13f : 0.24f, K == 2 ? 0.02f : 0.06f, Loose) ? 1.0f : 0.0f) * (1.0f - smoothstep(R * 0.8f, R, D)) * Seen;
 		C = lerp(C, lerp(float3(0.25f, 0.215f, 0.175f), float3(0.50f, 0.455f, 0.40f), WowHash(Cell + 8.1f)) * (0.85f + 0.3f * Fine.y), Stone);
 		Slope = lerp(Slope, At / max(R, 0.01f) * 0.75f, Stone);
 	}
@@ -791,18 +821,27 @@ FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 	}
 	else if (Kind == 3)
 	{
-		// A lawn kept green by its sprinklers: blades, mown in stripes, thin where it is walked.
+		// A lawn kept green by its sprinklers: blades, in clumps, mown in stripes, thin where it is walked.
 		float Blade = WowHash(floor(float2(P.x * 90.0f, P.y * 90.0f + WowHash(floor(P.x * 90.0f).xx) * 7.0f)));
 		float Stripe = smoothstep(-0.2f, 0.2f, sin((P.x * 0.8f + P.y * 0.6f) * 1.9f));
 		float3 C = lerp(float3(0.050f, 0.074f, 0.022f), float3(0.082f, 0.106f, 0.036f), Mid.x);
 		// (Dry patches by two pictures of different sizes, turned: seen from the air neither is seen to come again.)
 		float Dry = Wide.y * 0.5f + 0.5f * Weather.SampleGrad(WOW_WRAP, WowTurn(P) / 143.0f + 0.13f, WowTurn(Dx) / 143.0f, WowTurn(Dy) / 143.0f).x;
 		C = lerp(C, float3(0.135f, 0.128f, 0.055f), smoothstep(0.42f, 0.72f, Dry) * 0.6f);
-		C *= lerp(1.0f, 0.55f + 0.9f * Blade, saturate(1.0f - Foot * 60.0f)) * lerp(1.0f, 0.92f + 0.14f * Stripe, saturate(1.4f - Foot * 3.0f)) * (0.82f + 0.36f * Fine.x);
+		// Clumps, of two sizes: each its own green and leaning its own way, with shade between them. They carry the lawn
+		// from a few steps off, where a blade is finer than a pixel.
+		float2 Bend = (Fine.xy - 0.5f) * 0.9f;
+		float Which = 0.0f, Small = 0.0f;
+		float Clump = WowChips(P * 5.5f + Bend, Which), Sprig = WowChips(P * 19.0f + Bend * 2.0f, Small);
+		float Far = saturate(1.5f - Foot * 9.0f), Closer = saturate(1.4f - Foot * 30.0f);
+		C *= lerp(1.0f, (0.74f + 0.40f * Which) * lerp(0.72f, 1.06f, Clump), Far) * lerp(1.0f, (0.70f + 0.52f * Small) * lerp(0.58f, 1.10f, Sprig), Closer);
+		C = lerp(C, float3(0.150f, 0.138f, 0.062f), Far * step(0.90f, Which) * 0.45f);
+		C = lerp(C, float3(0.105f, 0.082f, 0.052f), Closer * (1.0f - Sprig) * smoothstep(0.55f, 0.80f, Dry + 0.25f * Fine.y) * 0.8f);
+		C *= lerp(1.0f, 0.50f + 1.0f * Blade, saturate(1.3f - Foot * 60.0f)) * lerp(1.0f, 0.90f + 0.18f * Stripe, saturate(1.4f - Foot * 3.0f)) * (0.82f + 0.36f * Fine.x);
 		S.Color = C;
 		S.Rough = 0.88f;
 		S.Spec = 0.25f;
-		Slope = (float2(Blade, WowHash(floor(P * 90.0f) + 4.4f)) - 0.5f) * 0.55f * saturate(1.0f - Foot * 60.0f) + (Fine.xy - 0.5f) * 0.3f;
+		Slope = (float2(Blade, WowHash(floor(P * 90.0f) + 4.4f)) - 0.5f) * 0.55f * saturate(1.3f - Foot * 60.0f) + (float2(Small, WowHash(Small.xx + 3.7f)) - 0.5f) * 0.55f * Closer + (float2(Which, WowHash(Which.xx + 7.1f)) - 0.5f) * 0.30f * Far + (Fine.xy - 0.5f) * 0.3f;
 		Hold = 0.0f;
 	}
 	else if (Kind == 4)

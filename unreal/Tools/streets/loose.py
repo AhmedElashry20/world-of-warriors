@@ -50,17 +50,6 @@ def leaf():
     return s
 
 
-def flames():
-    """A fire: ten cards the material stands up and turns to the eye (WowStreets.ush, WowFlameStands)."""
-    s = Shape("flames", "cloth", nanite=False)
-    n = 10
-    for i in range(n):
-        s.of("fire", (1, 1, 1), i / n, (i * 0.618034) % 1.0)
-        y, q = 1.6 * i / (n - 1), 0.8       # (only so that its bounds hold all of it)
-        s.quad((-q, y - q * 0.5, 0), (q, y - q * 0.5, 0), (q, y + q * 0.5, 0), (-q, y + q * 0.5, 0), (0, 0, 1), ((0, 1), (1, 1), (1, 0), (0, 0)))
-    return s
-
-
 def loaf():
     """A flat loaf, browned at its rim."""
     s = Shape("loose_loaf", "wood")
@@ -181,4 +170,4 @@ def dropped():
 
 
 def make():
-    return [round_(), long_(), leaf(), loaf(), heap(), basin(), bucket(), carton(), folded(), roll(), bench(), dropped(), flames()]
+    return [round_(), long_(), leaf(), loaf(), heap(), basin(), bucket(), carton(), folded(), roll(), bench(), dropped()]

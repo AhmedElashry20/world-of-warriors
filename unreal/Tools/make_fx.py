@@ -1,7 +1,7 @@
 """Draws everything the effects are made of (Tools/import_fx.py brings it in): the sheets of smoke, dust
 and fire from a simulation of our own (fx/smoke_sim.cpp), chips and splinters, bullet holes, blood,
 scorch marks, the spent cases, the rain, and the thunder and the sandstorm's roar.
-    python3 unreal/Tools/make_fx.py [only what is named: sheets bits holes blood gush struck scorch flash screen noise meshes sounds]
+    python3 unreal/Tools/make_fx.py [only what is named: sheets fire bits holes blood gush struck scorch flash screen noise meshes sounds]
 Plain Python 3 with numpy, scipy and Pillow, and a C++ compiler (clang++); some ten minutes in all.
 Writes to unreal/Import/Fx. All of it is our own work: nothing drawn or recorded by others is used."""
 
@@ -87,8 +87,25 @@ def sheets():
                     f[..., k] = f[..., k][tuple(near)]
         save(name, sheet([f[..., :4] for f in a], 8))
         if what == "blast":
-            half = a.reshape(64, pixels // 2, 2, pixels // 2, 2, 6).mean((2, 4))
-            save(name + "Heat", sheet([np.dstack([f[..., 4], f[..., 5], f[..., 4] * 0]) for f in half], 8))
+            # (As fine as the smoke, and well kept: it is made sixty times brighter, and every square of a poor packing with it.)
+            save(name + "Heat", sheet([np.dstack([f[..., 4], f[..., 5], f[..., 4] * 0]) for f in a], 8))
+
+
+def fire():
+    """One that stands and burns (fx/smoke_sim.cpp): how bright it is, how hot, how much smoke is before it."""
+    tool = os.path.join(OUT, "smoke_sim")
+    subprocess.check_call(["clang++", "-std=c++17", "-O3", "-ffast-math", "-march=native", "-o", tool, os.path.join(HERE, "fx", "smoke_sim.cpp")])
+    raw, pixels = os.path.join(OUT, "fire.raw"), 256
+    subprocess.check_call([tool, "fire", "3", "192", str(pixels), raw], stderr=subprocess.DEVNULL)
+    a = np.fromfile(raw, np.uint8).reshape(64, pixels, pixels, 6)[..., :3] / 255.0
+    os.remove(raw)
+    # (Where nothing burns the heat is its neighbour's: no cold rim when the picture is made smaller.)
+    for f in a:
+        burns = f[..., 0] > 0.02
+        if burns.any():
+            near = ndimage.distance_transform_edt(~burns, return_distances=False, return_indices=True)
+            f[..., 1] = f[..., 1][tuple(near)]
+    save("T_FxFire", sheet(list(a), 8))
 
 
 # ---- What flies: stones, splinters, shards, drops
@@ -545,35 +562,62 @@ def scorch():
 # ---- The muzzle's flash: how hot it is, seen from the front (four) and from the side (four)
 
 def flash():
-    n, out = 512, []
+    """Hot gas as what it is: a great many bits of it thrown out of the hider's slots and the bore, each as fast as it
+    left, slowed by the air and torn by its whirls. Where many lie one over another it is bright."""
+    n, many, out = 512, 260000, []
     x, y = square(n)
-    r, turn = np.hypot(x, y), np.arctan2(y, x)
+    r = np.hypot(x, y)
 
-    def warped(seed, by):
-        return x + by * (clouds((n, n), 1.7, seed) - 0.5) * (0.25 + r), y + by * (clouds((n, n), 1.7, seed + 1) - 0.5) * (0.25 + r)
+    def whirls(seed, largest):
+        """Which way the air carries what is at a place: the curl of a noise, in four sizes."""
+        u, v = np.zeros((n, n)), np.zeros((n, n))
+        for k, (size, much) in enumerate(((90, 1.0), (38, 0.62), (15, 0.34), (6, 0.15))):
+            if size > largest:
+                continue
+            f = ndimage.gaussian_filter(np.random.default_rng(seed * 31 + k).standard_normal((n, n)), size / 2.4, mode="wrap")
+            a, b = np.gradient(f)
+            top = math.sqrt((a * a + b * b).mean()) + 1e-9
+            u, v = u + much * a / top, v - much * b / top
+        return u, v
 
-    for seed, prongs in ((501, 5), (511, 4), (521, 6), (531, 3)):
+    def thrown(seed, mouth, jets, torn, largest=90):
+        """`jets`: (angle, how far, how wide, how much of the gas)."""
         q = np.random.default_rng(seed)
-        u, v = warped(seed, 0.5)
-        h = 1.25 * np.exp(-(np.hypot(u, v) / 0.17) ** 2) + 0.30 * np.exp(-(np.hypot(u, v) / 0.36) ** 2)
-        for k in range(prongs):
-            a = 2 * np.pi * (k + 0.35 * q.random()) / prongs + seed
-            along, across = u * math.cos(a) + v * math.sin(a), np.abs(-u * math.sin(a) + v * math.cos(a))
-            long = 0.5 + 0.4 * q.random()
-            w = 0.035 + 0.13 * np.clip(along / long, 0, 1) * np.clip(1.15 - along / long, 0, 1)
-            h += 0.95 * np.exp(-(across / w) ** 2) * smooth(long, long * 0.25, along) * (along > 0) * smooth(-0.02, 0.08, along)
-        curl = clouds((n, n), 1.35, seed + 5, 3)
-        out.append(np.clip(h * (0.55 + 0.9 * curl), 0, 1) * smooth(1.0, 0.86, r))
-    for seed, long, fat in ((541, 0.95, 0.22), (551, 0.8, 0.28), (561, 1.0, 0.17), (571, 0.7, 0.33)):
-        # The gas leaves at the left's middle and goes to the right.
-        u, v = x + 0.45 * (clouds((n, n), 1.7, seed) - 0.5) * (x + 1), y + 0.5 * (clouds((n, n), 1.6, seed + 1) - 0.5) * (x + 1)
-        t = np.clip((u + 0.94) / (1.85 * long), 0, 1)
-        w = fat * (0.10 + 1.6 * t * (1 - t) ** 0.7 + 0.25 * np.exp(-((t - 0.16) / 0.07) ** 2))
-        h = np.exp(-(v / np.maximum(w, 1e-3)) ** 2) * smooth(1.0, 0.5, t) * smooth(-0.97, -0.92, x)
-        # The bright knot where it meets the air.
-        h += 0.9 * np.exp(-((t - 0.17) / 0.10) ** 2 - (v / (fat * 0.55)) ** 2) + 0.8 * np.exp(-((x + 0.93) / 0.05) ** 2 - (y / 0.05) ** 2)
-        curl = clouds((n, n), 1.3, seed + 5, 3)
-        out.append(np.clip(h * (0.5 + curl), 0, 1) * smooth(0.99, 0.8, np.abs(y)) * smooth(1.0, 0.9, x))
+        u, v = whirls(seed, largest)
+        h = np.zeros((n, n))
+        for angle, far, wide, share in jets:
+            m = int(many * share)
+            went = far * q.random(m) ** 1.15
+            a = angle + wide * q.standard_normal(m) * (0.45 + 0.55 * went / far)
+            across = 0.012 * q.standard_normal(m)
+            px, py = mouth[0] + went * np.cos(a) - across * np.sin(a), mouth[1] + went * np.sin(a) + across * np.cos(a)
+            for _ in range(3):      # (the further it has come, the more of them have had hold of it)
+                i, j = np.clip(((1 - py) / 2 * n).astype(int), 0, n - 1), np.clip(((px + 1) / 2 * n).astype(int), 0, n - 1)
+                k = torn * (0.10 + went) * (0.5 + 0.5 * went / far)
+                px, py = px + k * u[i, j], py + k * v[i, j]
+            heat = np.clip(1.06 - went / far, 0, 1) ** 0.75
+            got, _, _ = np.histogram2d(1 - py, px + 1, bins=n, range=((0, 2), (0, 2)), weights=heat)
+            h += got
+        # (A little soft, and softer where it has thinned.)
+        h = 0.62 * ndimage.gaussian_filter(h, 1.3) + 0.38 * ndimage.gaussian_filter(h, 4.5)
+        return h / (many / n / n * 12.0)
+
+    for seed, slots in ((501, 5), (511, 4), (521, 6), (531, 3)):
+        q = np.random.default_rng(seed)
+        jets = [(2 * np.pi * (k + 0.45 * q.random()) / slots + seed, 0.45 + 0.42 * q.random(), 0.10 + 0.10 * q.random(), 0.55 / slots) for k in range(slots)]
+        jets.append((0.0, 0.34, 3.0, 0.45))           # what comes straight at the eye
+        h = 1.0 - np.exp(-1.25 * thrown(seed, (0.0, 0.0), jets, 0.030))
+        h += 0.9 * np.exp(-(r / 0.10) ** 2)
+        out.append(np.clip(h, 0, 1) * smooth(1.0, 0.86, r))
+    for seed, long, fat in ((541, 1.62, 0.085), (551, 1.35, 0.12), (561, 1.75, 0.065), (571, 1.15, 0.15)):
+        # The gas leaves at the left's middle and goes to the right; some of it through the slots, aslant.
+        q = np.random.default_rng(seed)
+        jets = [(0.0, long, fat, 0.56), (0.05 * q.standard_normal(), long * 0.55, fat * 2.2, 0.20)]
+        for side in (1, -1):
+            jets.append((side * (0.62 + 0.45 * q.random()), 0.26 + 0.34 * q.random(), 0.24, 0.10))
+        h = 1.0 - np.exp(-1.5 * thrown(seed, (-0.93, 0.0), jets, 0.019, 40))
+        h += 0.9 * np.exp(-((x + 0.90) / 0.05) ** 2 - (y / 0.045) ** 2)
+        out.append(np.clip(h, 0, 1) * smooth(0.99, 0.8, np.abs(y)) * smooth(1.0, 0.9, x) * smooth(-1.0, -0.96, x))
     save("T_FxFlash", sheet(out, 4))
 
 
@@ -818,7 +862,7 @@ def sounds():
     sound("train", np.tanh(out * 0.42))
 
 
-ALL = dict(sheets=sheets, bits=bits, holes=holes, blood=blood, gush=gush, struck=struck, scorch=scorch, flash=flash, screen=screen, noise=noise, meshes=meshes, sounds=sounds)
+ALL = dict(sheets=sheets, fire=fire, bits=bits, holes=holes, blood=blood, gush=gush, struck=struck, scorch=scorch, flash=flash, screen=screen, noise=noise, meshes=meshes, sounds=sounds)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

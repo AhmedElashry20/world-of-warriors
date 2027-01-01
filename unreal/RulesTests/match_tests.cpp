@@ -159,6 +159,31 @@ TEST(zone_starts_round_the_whole_area)
 	Check(Z.CurrentState == ShrinkingZone::State::Waiting, "it waits first");
 }
 
+TEST(operation_part_of_the_ground)
+{
+	const Rect Whole{-500.0, -400.0, 1000.0, 1000.0};
+	const Rect Full = Objective::PartOf(Whole, 24, 3);
+	Check(Full.W == Whole.W && Full.H == Whole.H && Full.X == Whole.X && Full.Y == Whole.Y, "a full house has all of it");
+	double WestMost = 1.0e9, EastMost = -1.0e9;
+	for (int Round = 1; Round < 40; ++Round)
+	{
+		for (const int People : {2, 8, 16, 24, 60})
+		{
+			const Rect P = Objective::PartOf(Whole, People, Round);
+			Check(P.W >= Objective::PartLeast - 1e-9 && P.X >= Whole.X - 1e-9 && P.Y >= Whole.Y - 1e-9 && P.End().X <= Whole.End().X + 1e-9 && P.End().Y <= Whole.End().Y + 1e-9, "inside it, and not too small");
+		}
+		const Rect Few = Objective::PartOf(Whole, 8, Round);
+		Near(Few.W, Objective::PartLeast, "few people: the least", 1e-9);
+		WestMost = std::min(WestMost, Few.X);
+		EastMost = std::max(EastMost, Few.X);
+	}
+	Check(EastMost - WestMost > 200.0, "another part of it each round");
+	Near(Objective::PartOf(Whole, 16, 1).W, 840.0, "half way between them, half way in size", 1e-9);
+	const Rect Old{-180.0, -150.0, 360.0, 700.0};
+	const Rect Kept = Objective::PartOf(Old, 4, 5);
+	Check(Kept.W == 360.0 && Kept.H == 680.0, "a small ground is not made smaller");
+}
+
 TEST(zone_next_circles_nest)
 {
 	const Rect Area{100, -300, 360, 360};

@@ -9311,6 +9311,14 @@ msgctxt "WowStrings,ui.hud.killed_by_with"
 msgid "{name} got you with {gun}"
 msgstr "أسقطك {name} بـ {gun}"
 
+msgctxt "WowStrings,weapon.fire"
+msgid "fire"
+msgstr "النار"
+
+msgctxt "WowStrings,weapon.car"
+msgid "a car going up"
+msgstr "انفجار سيارة"
+
 msgctxt "WowStrings,ui.hud.you_got"
 msgid "You got {name}"
 msgstr "أسقطت {name}"

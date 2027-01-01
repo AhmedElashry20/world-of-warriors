@@ -22,23 +22,23 @@ OUT = os.path.join(HERE, "places")
 
 # The district's name, where nought is, the middle of the match's ground (metres from there) and its half sides.
 PLACES = {
-    "dubai_downtown": dict(at=(25.1955, 55.2750), city="Dubai", city_ar="دبي", district="Downtown", district_ar="وسط مدينة دبي", sheltered=True, centre=(-120.0, 40.0), half=(340.0, 340.0),
+    "dubai_downtown": dict(at=(25.1955, 55.2750), city="Dubai", city_ar="دبي", district="Downtown", district_ar="وسط مدينة دبي", sheltered=True, centre=(-120.0, 40.0), half=(500.0, 500.0),
                            landmark=dict(en="Burj Khalifa", ar="برج خليفة", at=(-84.0, -190.0)),
                            # The lake's fountain: (0 a row, 1 a ring, 2 tall ones), how high at most, how thick, how far apart, and the row's line or the ring's middle and radius.
                            jets=[(0, 26.0, 1.5, 2.4, ((-66.0, 66.0), (52.0, 34.0), (196.0, -58.0))), (0, 18.0, 1.3, 2.4, ((-40.0, 88.0), (40.0, 52.0), (92.0, 6.0))),
                                  (1, 15.0, 1.2, 2.2, (24.0, 8.0, 13.0)), (1, 20.0, 1.3, 2.3, (76.0, -32.0, 19.0)), (1, 26.0, 1.4, 2.4, (134.0, -62.0, 23.0)), (1, 15.0, 1.2, 2.2, (186.0, -14.0, 12.0)), (1, 12.0, 1.1, 2.0, (-52.0, 28.0, 9.0)),
                                  (2, 62.0, 3.0, 24.0, ((-20.0, 40.0), (70.0, 12.0), (170.0, -50.0)))]),
-    "doha_westbay": dict(at=(25.31852, 51.52940), city="Doha", city_ar="الدوحة", district="West Bay", district_ar="الخليج الغربي", glassy=0.85, boats=0.25, centre=(0.0, 0.0), half=(340.0, 340.0),
+    "doha_westbay": dict(at=(25.31852, 51.52940), city="Doha", city_ar="الدوحة", district="West Bay", district_ar="الخليج الغربي", glassy=0.85, boats=0.25, centre=(0.0, 0.0), half=(500.0, 500.0),
                          landmark=dict(en="Tornado Tower", ar="برج تورنادو", at=(-143.0, -86.0))),
-    "dubai_marina": dict(at=(25.0790, 55.1400), city="Dubai", city_ar="دبي", district="Marina", district_ar="دبي مارينا", sheltered=True, boats=0.75, centre=(0.0, 0.0), half=(340.0, 340.0),
+    "dubai_marina": dict(at=(25.0790, 55.1400), city="Dubai", city_ar="دبي", district="Marina", district_ar="دبي مارينا", sheltered=True, boats=0.75, centre=(0.0, 0.0), half=(500.0, 500.0),
                          landmark=dict(en="Dubai Marina Mall", ar="دبي مارينا مول", at=(38.0, 268.0))),
     "riyadh_kafd": dict(at=(24.7640, 46.6405), city="Riyadh", city_ar="الرياض", district="King Abdullah Financial District", district_ar="حي الملك عبدالله المالي", shade=0.55, glassy=0.7,
                         # What the map has wrong or leaves out, by the building's own number there; and how many storeys those of the district have that it gives no height for (a guess).
                         told={"1317517403": dict(faith="muslim", high=17.0, levels=None, form="rose")}, forms={"King Abdullah Financial District": "waves"},
                         guess=dict(kinds=["yes"], area=[550.0, 4300.0], round=[20.0, -30.0, 720.0], levels=[8, 17]),
-                        centre=(0.0, 0.0), half=(340.0, 340.0), landmark=dict(en="PIF Tower", ar="برج صندوق الاستثمارات العامة", at=(103.0, 35.0))),
+                        centre=(0.0, 0.0), half=(500.0, 500.0), landmark=dict(en="PIF Tower", ar="برج صندوق الاستثمارات العامة", at=(103.0, 35.0))),
     "capital_cbd": dict(at=(30.0118, 31.6958), city="New Capital", city_ar="العاصمة الإدارية", district="Central Business District", district_ar="حي المال والأعمال", shade=0.6, glassy=0.8, soon=True,
-                        centre=(0.0, 0.0), half=(340.0, 340.0), landmark=dict(en="The Iconic Tower", ar="البرج الأيقوني", at=(-188.0, -104.0))),
+                        centre=(0.0, 0.0), half=(500.0, 500.0), landmark=dict(en="The Iconic Tower", ar="البرج الأيقوني", at=(-188.0, -104.0))),
 }
 
 # How wide a carriageway is when the map does not say: lanes of 3.4 m, by the kind of street.

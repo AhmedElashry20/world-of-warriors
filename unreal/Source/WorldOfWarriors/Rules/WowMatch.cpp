@@ -649,6 +649,17 @@ Vec2 Objective::ForHardpoint(const Hardpoint& H)
 	return H.Clock <= HardpointSoon ? H.NextPosition() : H.Position();
 }
 
+Rect Objective::PartOf(const Rect& Whole, int People, int Round)
+{
+	const double Share = Math::Clamp(static_cast<double>(People - FewPeople) / (FullHouse - FewPeople), 0.0, 1.0);
+	const auto Side = [Share](double All) { return All <= PartLeast ? All : Math::Lerp(PartLeast, All, Share); };
+	const double W = Side(Whole.W), H = Side(Whole.H);
+	Math::Random R(Math::Mix(static_cast<uint64_t>(Round) * 2654435761u + 11u));
+	const double X = Whole.X + (Whole.W - W) * R.Unit();
+	const double Y = Whole.Y + (Whole.H - H) * R.Unit();
+	return {X, Y, W, H};
+}
+
 Vec2 Objective::SpotIn(const Vec2& Centre, double Radius, int Id)
 {
 	// The golden angle and a square-root radius: evenly spread, the same spot for the same id.

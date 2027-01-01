@@ -430,6 +430,17 @@ private:
 	}
 };
 
+// Fire a man stands in: a burning car's, and the fuel's that ran out under it. A vest does not help.
+struct Flames
+{
+	static constexpr double PerSecond = 12.0;   // health
+	static constexpr double Every = 0.5;        // seconds from one bite of it to the next
+
+	// Whether who stands `Flat` metres (level) from the middle of a flame's foot, his feet `Over` metres above it, is in it.
+	// `Wide`: the flame's whole breadth, of which the middle half burns from top to bottom.
+	static bool Holds(double Flat, double Over, double Wide) { return Flat < Wide * 0.28 + 0.25 && Over > -1.2 && Over < 1.3; }
+};
+
 // ---- Smoke and stun grenades (the test bed's range.gd) ----------------------------------
 namespace Throwables
 {

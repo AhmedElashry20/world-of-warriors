@@ -26,6 +26,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowDoors.h"
 #include "World/WowPlane.h"
+#include "World/WowStreetHarm.h"
 
 #include <algorithm>
 
@@ -413,13 +414,15 @@ void AWowBotController::FindWayOut()
 	// None: he is on a roof, or the like. The nearest street lower down, over the edge (the canopy opens again).
 	if (!bStray && Me->HasCanopy())
 	{
+		// (Looked for about the streets' own height: a tower's roof is farther over them than any such look reaches down.)
+		const FVector Under(Feet.X, Feet.Y, FMath::Min(Feet.Z, Street.Location.Z + 3000.0));
 		for (const double R : {900.0, 1300.0, 1900.0, 2800.0, 4200.0, 6000.0, 8500.0})
 		{
 			for (int32 K = 0; K < 16 && !bStray; ++K)
 			{
 				const double A = Turn + K * UE_TWO_PI / 16.0;
 				FVector To;
-				if (Joined(Feet + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * R, FVector(150.0, 150.0, 6000.0), To) && To.Z < Feet.Z - 250.0)
+				if (Joined(Under + FVector(FMath::Cos(A), FMath::Sin(A), 0.0) * R, FVector(150.0, 150.0, 6000.0), To) && To.Z < Feet.Z - 250.0)
 				{
 					StrayTo = To;
 					bStray = true;
@@ -777,6 +780,12 @@ void AWowBotController::Tick(float DeltaSeconds)
 		{
 			Brain->Dangers.push_back(WowConvert::ToRules(It->GetActorLocation()));
 		}
+	}
+	// A fire he stands still in (through one on his way he runs on, as anybody does).
+	FVector Flame;
+	if (const UWowStreetHarm* Streets = GetWorld()->GetSubsystem<UWowStreetHarm>(); Streets && Me->GetVelocity().Size2D() < 200.0 && Streets->InFire(Me->FeetLocation(), &Flame))
+	{
+		Brain->Dangers.push_back(WowConvert::ToRules(Flame));
 	}
 	const Wow::Ai::State Was = Brain->Mode;
 	Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->FeetLocation()),
