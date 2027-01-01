@@ -171,7 +171,7 @@ private:
 	float Held = 0.f;
 };
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowPacksTest, "WorldOfWarriors.Packs.Fetch", EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowPacksTest, "WorldOfWarriors.Packs.Fetch", EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FWowPacksTest::RunTest(const FString&)
 {
 	ADD_LATENT_AUTOMATION_COMMAND(FWowPacksCommand(this));

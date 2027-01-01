@@ -370,6 +370,13 @@ def linear(c):
     return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
 
 
+# The sea: a town's own water (its deep and its bank, as the map's files write a colour) and the sea past it, each pair
+# one and the same from the air. Who is not here keeps what the map says, and import_look.py's river colour.
+GULF, MIDDLE_SEA = ((0.07, 0.50, 0.54), (0.36, 0.70, 0.68), "#122530"), ((0.05, 0.42, 0.58), (0.30, 0.66, 0.70), "#0e2538")
+WATER = {"beirut": MIDDLE_SEA, "algiers": MIDDLE_SEA, "tripoli": MIDDLE_SEA, "jeddah": (None, None, "#0b4a5a"), "jeddah_hamra": GULF, "dubai": GULF,
+         "deira": GULF, "abudhabi": GULF, "dubai_downtown": GULF, "dubai_marina": GULF, "doha_westbay": GULF}
+
+
 def role(spec):
     """What kind of wall one of the export's `building` materials is."""
     p, name = spec["params"], str(spec["textures"].get("albedo_tex", ""))

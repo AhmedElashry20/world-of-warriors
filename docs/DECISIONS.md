@@ -1724,3 +1724,16 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **Nothing is fetched while others are played with**: a download in the middle of a match costs the match.
 - **Every city is in the normal build** (`Tools/package_mac.sh` without `FIRST`), and that is how it stays until the owner has a file
   server: `Docs/PACKS_OWNER.ar.md` says what is needed.
+
+## 2027-01-01: the city past the match's ground
+
+- **Quarters, not scattered boxes** (`Tools/far_quarters.py`): wide roads every 680 m or so, and between them one of four manners of
+  building, by what the town has: old lanes, a grid of flats, villas in their yards, estates. Streets, kerbs with parked cars, yards, gardens
+  and trees are flat shapes with their kind in the vertices' alpha, so it is all one material and eight draws a city. None of it can be reached.
+- **It is made up**, unlike the towers' places and heights and the sea's line, which are the map's. Nobody should take its streets for the real ones.
+- **In the districts of today the map's own streets go on past the match's ground**, and the houses along them that the map lacks are put in on
+  lots of their own, clear of everything the map does have.
+- **Only the shapes change, in place and under the names they had** (`Tools/import_horizon.py`). The levels are not saved again: all of them
+  together are 628 MB in git's large files, and the far city is a few MB each.
+- **The plain is stretched when a map starts** (`Fx/WowPicture.cpp`), for the same reason: it ended 60 km out, nearer than the horizon is
+  from the plane, and the sky's dark underside showed there like a sea. The sea is drawn that far as well.

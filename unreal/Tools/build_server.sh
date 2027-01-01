@@ -30,7 +30,7 @@ STAGE="$ROOT/Saved/Server/stage"; LOG="$ROOT/Saved/Logs/Server-$CONFIG.log"
 mkdir -p "$ROOT/Saved/Logs" "$OUT"
 set -- BuildCookRun -project="$ROOT/WorldOfWarriors.uproject" -nop4 -unattended -utf8output \
 	-target=WorldOfWarriorsServer -server -noclient -platform="$SYSTEM" -serverplatform="$SYSTEM" -serverconfig="$CONFIG" \
-	-build -cook "-map=$(echo "$MAPS" | tr ' ' '+')" -CookPartialgc -stage -pak -iostore -compressed -archive -archivedirectory="$STAGE"
+	-build -cook "-map=$(for M in $MAPS; do printf '%s/Game/Maps/%s' "$PLUS" "$M"; PLUS=+; done)" -CookPartialgc -stage -pak -iostore -compressed -archive -archivedirectory="$STAGE"
 echo "The server, version $VERSION, for $SYSTEM $CONFIG, maps: $MAPS"
 [ -n "$SHOW" ] && { echo "$UE/Engine/Build/BatchFiles/RunUAT.sh $*"; exit 0; }
 # (A server has every city: no packs.)

@@ -18,11 +18,14 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(os.path.dirname(HERE), "Import", "Look")
 sys.path.insert(0, HERE)
 import city_looks  # noqa: E402
+import dry_land  # noqa: E402
+import far_quarters  # noqa: E402
 
 BUILT, HILL, SEA, PLUME = range(4)      # the materials, in import_look.py's order
 SECTORS = 8
 NEAR = 2600.0                           # the map's own export has the towers this far (city_map.gd SKY_TALL_REACH)
-FAR = 40000.0
+FAR = 40000.0                            # a coordinate this large is "out at sea" ...
+OUT_AT_SEA = 12.0                       # ... and is drawn so many times farther: past where the eye's own horizon is, from the plane
 
 # Lie of the land, from the maps. hills: from and to (degrees from north, clockwise), from and to (km), the
 # ridge's height over the city (m), how broken, its colour, how much is built on it. water: outlines, closed
@@ -178,9 +181,9 @@ WET = 25.0
 
 
 def known_water(name):
-    """The squares under the map's own water, and half the district's size."""
+    """The squares under the map's own water, half the district's size, and whether that water climbs outside it."""
     export = os.path.join(os.path.dirname(HERE), "Import", "Cities", name)
-    wet = set()
+    wet, climbs = set(), False
     with open(os.path.join(export, "city.json"), encoding="utf-8") as f:
         city = json.load(f)
     kinds = {i for i, m in enumerate(city["materials"]) if m["kind"] == "city_water"}
@@ -194,7 +197,8 @@ def known_water(name):
                 v.frombytes(f.read(12 * s["vertices"]))
                 f.seek(s["at"] + 44 * s["vertices"])
                 i.frombytes(f.read(4 * s["indices"]))
-                ox, _, oz = m["origin"]
+                ox, oy, oz = m["origin"]
+                climbs = climbs or max(v[1::3]) + oy > 3.0
                 for t in range(0, len(i), 3):
                     p = [(v[3 * k] + ox, v[3 * k + 2] + oz) for k in i[t:t + 3]]
                     for row in range(int(min(q[1] for q in p) // WET), int(max(q[1] for q in p) // WET) + 1):
@@ -202,7 +206,7 @@ def known_water(name):
                         cut = [a[0] + (z - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in ((p[0], p[1]), (p[1], p[2]), (p[2], p[0])) if (a[1] > z) != (b[1] > z)]
                         if len(cut) == 2:
                             wet.update((col, row) for col in range(int(min(cut) // WET), int(max(cut) // WET) + 1))
-    return wet, (city["size"][0] / 2.0, city["size"][1] / 2.0)
+    return wet, (city["size"][0] / 2.0, city["size"][1] / 2.0), climbs
 
 
 def smooth(x):
@@ -247,6 +251,29 @@ def within(sides, x, z):
         if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
             hit = not hit
     return hit
+
+
+class Outline:
+    """`inside`, for an outline of thousands of sides asked about many thousands of times: its sides by their rows."""
+    ROW = 50.0
+
+    def __init__(self, poly):
+        self.rows = {}
+        self.x0, self.x1 = min(p[0] for p in poly), max(p[0] for p in poly)
+        self.z0, self.z1 = min(p[1] for p in poly), max(p[1] for p in poly)
+        self.long = []                  # (the few that cross the whole sea belong to no row)
+        for q in zip(poly, poly[1:] + poly[:1]):
+            a, b = sorted((q[0][1], q[1][1]))
+            if b - a > 100.0 * self.ROW:
+                self.long.append(q)
+                continue
+            for row in range(int(a // self.ROW), int(b // self.ROW) + 1):
+                self.rows.setdefault(row, []).append(q)
+
+    def has(self, x, z):
+        if not (self.x0 <= x <= self.x1 and self.z0 <= z <= self.z1):
+            return False
+        return within(self.rows.get(int(z // self.ROW), ()), x, z) != within(self.long, x, z)
 
 
 class Shape:
@@ -370,6 +397,93 @@ def jet(shape, x, z):
         shape.add([(x - c * w, 0, z - s * w), (x + c * w, 0, z + s * w), (x + c * w, 268, z + s * w), (x - c * w, 268, z - s * w)], (-s, 0.0, c), [(0, 1), (1, 1), (1, 0), (0, 0)], [255, 255, 255])
 
 
+class Near:
+    """The houses between the district and the end of what the map knows (two kilometres): they came with the
+    district as blocks on squares of 50 m. Those beyond the district's own edge are laid anew, in the same shapes by
+    the same names, so that the level does not change; the towers that are known stay where they stand."""
+
+    def __init__(self, name, known):
+        self.name = name
+        self.export = os.path.join(os.path.dirname(HERE), "Import", "Cities", name)
+        with open(os.path.join(self.export, "city.json"), encoding="utf-8") as f:
+            city = json.load(f)
+        self.half = city["size"][0] / 2.0 + 14.0, city["size"][1] / 2.0 + 14.0
+        self.box = (known["origin"][0], known["origin"][1], known["origin"][0] + known["cols"] * known["cell"], known["origin"][1] + known["rows"] * known["cell"])
+        towers = set()
+        for t in known["tall"]:
+            x, z = sum(p[0] for p in t["poly"]) / len(t["poly"]), sum(p[1] for p in t["poly"]) / len(t["poly"])
+            towers.update((int(x // 10) + i, int(z // 10) + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+        self.cells, self.shapes, real = set(), [], ("skyline", "ground", "city_water")
+        with open(os.path.join(self.export, "city.bin"), "rb") as f:
+            for m in city["meshes"]:
+                ox, oy, oz = m.get("origin", (0.0, 0.0, 0.0))
+                for s in m["sections"]:
+                    look = city["materials"][s["material"]]
+                    if look["kind"] == "skyline" and look["params"].get("proxy", 0) < 0.5:
+                        self._old(f, m, s, towers)
+                    elif not look["kind"].startswith(real):
+                        v = dry_land._read(f, s["at"], "f", s["vertices"] * 3)
+                        for k in range(0, len(v), 3):
+                            x, z = v[k] + ox, v[k + 2] + oz
+                            if abs(x) > self.half[0] or abs(z) > self.half[1]:
+                                self.cells.add((int(x // 12), int(z // 12)))
+
+    def _old(self, f, mesh, s, towers):
+        n = s["vertices"]
+        (ox, oy, oz) = mesh.get("origin", (0.0, 0.0, 0.0))
+        v, nn, uv = dry_land._read(f, s["at"], "f", n * 3), dry_land._read(f, s["at"] + 12 * n, "f", n * 3), dry_land._read(f, s["at"] + 24 * n, "f", n * 2)
+        c, i = dry_land._read(f, s["at"] + 40 * n, "B", n * 4), dry_land._read(f, s["at"] + 44 * n, "i", s["indices"])
+        shape, sum_x, sum_z = Shape(), 0.0, 0.0
+        for block in dry_land._blocks(v, i):
+            corners = sorted({k for t in block for k in i[t:t + 3]})
+            x, z = [v[3 * k] + ox for k in corners], [v[3 * k + 2] + oz for k in corners]
+            mx, mz = (min(x) + max(x)) / 2.0, (min(z) + max(z)) / 2.0
+            sum_x, sum_z = sum_x + mx, sum_z + mz
+            if (abs(mx) > self.half[0] or abs(mz) > self.half[1]) and (int(mx // 10), int(mz // 10)) not in towers:
+                continue
+            new = {}
+            for k in corners:
+                new[k] = len(shape.v) // 3
+                shape.v.extend((v[3 * k] + ox, v[3 * k + 1] + oy, v[3 * k + 2] + oz))
+                shape.n.extend(nn[3 * k:3 * k + 3])
+                shape.uv.extend(uv[2 * k:2 * k + 2])
+                shape.c.extend(c[4 * k:4 * k + 4])
+            for t in block:
+                shape.i.extend(new[k] for k in i[t:t + 3])
+        count = max(1, len(dry_land._blocks(v, i)))
+        self.shapes.append((mesh["name"], (ox, oy, oz), (sum_x / count, sum_z / count), shape))
+
+    def holds(self, x, z):
+        return bool(self.shapes) and self.box[0] < x < self.box[2] and self.box[1] < z < self.box[3]
+
+    def taken(self, x, z):
+        i, j = int(x // 12), int(z // 12)
+        return any((i + a, j + b) in self.cells for a in (-1, 0, 1) for b in (-1, 0, 1))
+
+    def of(self, x, z):
+        return min(self.shapes, key=lambda s: (s[2][0] - x) ** 2 + (s[2][1] - z) ** 2)[3]
+
+    def write(self):
+        meshes, at = [], 0
+        with open(os.path.join(OUT, self.name + "_near.bin"), "wb") as f:
+            for name, (ox, oy, oz), _, s in self.shapes:
+                if not len(s.v):                 # (nothing is left there: a speck under the ground keeps the shape's name)
+                    s.add([(ox, -30.0, oz), (ox + 1, -30.0, oz), (ox, -30.0, oz + 1)], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 3, [90, 80, 70])
+                count = len(s.v) // 3
+                v = array.array("f", s.v)
+                for k in range(0, len(v), 3):
+                    v[k] -= ox
+                    v[k + 1] -= oy
+                    v[k + 2] -= oz
+                for part in (v, s.n, s.uv, array.array("f", bytes(8 * count)), s.c, s.i):
+                    part.tofile(f)
+                meshes.append({"name": name, "origin": [ox, oy, oz], "sections": [{"material": 0, "at": at, "vertices": count, "indices": len(s.i)}]})
+                at += count * 44 + 4 * len(s.i)
+        with open(os.path.join(OUT, self.name + "_near.json"), "w", encoding="utf-8") as f:
+            json.dump({"meshes": meshes}, f)
+        print("%s: %d shapes near, %d triangles, %.1f MB" % (self.name, len(meshes), sum(m["sections"][0]["indices"] for m in meshes) // 3, at / 1e6))
+
+
 def make(name):
     land, looks = land_of(name), city_looks.row(name)["horizon"]
     rng, noise = random.Random("horizon " + name), Noise("land " + name)
@@ -378,9 +492,12 @@ def make(name):
     def of(material, x, z):
         return shapes.setdefault((material, int((math.atan2(z, x) / (2 * math.pi) % 1.0) * SECTORS) % SECTORS), Shape())
 
-    water = land.get("water", []) + [banks(w, bend(line)) for w, line in land.get("rivers", [])]
-    lies, (sx, sz) = known_water(name)
-    wet = lambda x, z: (math.floor(x / WET), math.floor(z / WET)) in lies or any(inside(w, x, z) for w in water)       # noqa: E731
+    water = [[(x * OUT_AT_SEA if abs(x) >= FAR else x, z * OUT_AT_SEA if abs(z) >= FAR else z) for x, z in w] for w in land.get("water", [])] + [banks(w, bend(line)) for w, line in land.get("rivers", [])]
+    lies, (sx, sz), climbs = known_water(name)
+    with open(os.path.join(HERE, "data", "relief.json"), encoding="utf-8") as f:
+        quays = json.load(f)["cities"]
+    outlines = [Outline(w) for w in water]
+    wet = lambda x, z: (math.floor(x / WET), math.floor(z / WET)) in lies or any(w.has(x, z) for w in outlines)       # noqa: E731
     hills = land.get("hills", [])
 
     def height(h, x, z):
@@ -428,39 +545,46 @@ def make(name):
 
     # ---- Water: its outline cut into squares, small ones near.
     own = land.get("bounds", (-sx, -sz, sx, sz))
-    for w in water:
-        x0, x1, z0, z1 = min(p[0] for p in w), max(p[0] for p in w), min(p[1] for p in w), max(p[1] for p in w)
-        # (Each square is handed only the sides that pass its rows: no other can change what lies in it.)
-        stack = [(x0, z0, max(x1 - x0, z1 - z0), list(zip(w, w[1:] + w[:1])))]
+    for w, outline in zip(water, outlines):
+        x0, x1, z0, z1 = outline.x0, outline.x1, outline.z0, outline.z1
+        # (Each square is handed only the corners of the outline that lie in it.)
+        stack = [(x0, z0, max(x1 - x0, z1 - z0), w)]
         while stack:
-            x, z, size, sides = stack.pop()
-            sides = [q for q in sides if min(q[0][1], q[1][1]) <= z + size + 1 and max(q[0][1], q[1][1]) >= z - 1]
-            if lies and x >= own[0] and x + size <= own[2] and z >= own[1] and z + size <= own[3]:
+            x, z, size, corners = stack.pop()
+            corners = [p for p in corners if x - 1 < p[0] < x + size + 1 and z - 1 < p[1] < z + size + 1]
+            mine = own if name not in quays else (-560.0, -560.0, 560.0, 560.0)          # (a hilly town's own water sinks under its bed near the map's corners)
+            if lies and x >= mine[0] and x + size <= mine[2] and z >= mine[1] and z + size <= mine[3]:
                 continue                    # (the district's own ground and water)
-            if "bounds" in land and size > 28.0 and x < own[2] - 1 and x + size > own[0] + 1 and z < own[3] - 1 and z + size > own[1] + 1:
+            if (lies or "bounds" in land) and size > 28.0 and x < own[2] - 1 and x + size > own[0] + 1 and z < own[3] - 1 and z + size > own[1] + 1:
                 # (Partly in it: a district of today has its water lower than this one, which would hide it.)
                 for i in range(2):
                     for j in range(2):
-                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, sides))
+                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, corners))
                 continue
             if "bounds" in land and own[0] < x + size / 2 < own[2] and own[1] < z + size / 2 < own[3]:
                 continue
+            # (An old town's own water runs on past the town, in some in long slivers that climb to 6 m at 4200 m out, and
+            # darker than this: there this one lies over it. And a hilly town's ground (Tools/relief.py) takes the open sea
+            # for a quay, 2.2 m high.)
+            by = "bounds" in land or not lies or x < own[2] and x + size > own[0] and z < own[3] and z + size > own[1]
+            out = lambda px, pz: min(max(px - own[2], own[0] - px, pz - own[3], own[1] - pz, 0.0), 6900.0)       # noqa: E731
+            top = lambda px, pz: 0.22 if by else 0.38 + (out(px, pz) / 700.0 if climbs else 0.0) + (min(out(px, pz) / 60.0, 1.0) * 2.2 if name in quays else 0.0)       # noqa: B023, E731
             near = max(0.0, math.hypot(max(abs(x + size / 2) - size / 2, 0), max(abs(z + size / 2) - size / 2, 0)))
-            probe = [within(sides, x + size * i / 6.0, z + size * j / 6.0) for i in range(7) for j in range(7)]
-            crossed = any(x - 1 < p[0] < x + size + 1 and z - 1 < p[1] < z + size + 1 for q in sides for p in q)
-            fine = 28.0 if near < 6000 else 90.0
+            probe = [outline.has(x + size * i / 6.0, z + size * j / 6.0) for i in range(7) for j in range(7)]
+            crossed = bool(corners)
+            fine = 28.0 if near < 6000 else max(90.0, near / 200.0)
             if all(probe) and not crossed:
-                n = max(1, int(size / 2500.0))
+                n = max(1, int(size / max(2500.0, near / 3.0)))
                 for i in range(n):
                     for j in range(n):
                         a, b, s = x + size * i / n, z + size * j / n, size / n
-                        of(SEA, a + s / 2, b + s / 2).add([(a, 0.22, b), (a + s, 0.22, b), (a + s, 0.22, b + s), (a, 0.22, b + s)], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 4, [255, 255, 255])
-            elif size > fine and (any(probe) or crossed or size > 700.0):
+                        of(SEA, a + s / 2, b + s / 2).add([(px, top(px, pz), pz) for px, pz in ((a, b), (a + s, b), (a + s, b + s), (a, b + s))], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 4, [255, 255, 255])
+            elif size > fine and (any(probe) or crossed or size > max(700.0, near / 8.0)):
                 for i in range(2):
                     for j in range(2):
-                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, sides))
-            elif within(sides, x + size / 2, z + size / 2):
-                of(SEA, x + size / 2, z + size / 2).add([(x, 0.22, z), (x + size, 0.22, z), (x + size, 0.22, z + size), (x, 0.22, z + size)], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 4, [255, 255, 255])
+                        stack.append((x + size / 2 * i, z + size / 2 * j, size / 2, corners))
+            elif outline.has(x + size / 2, z + size / 2):
+                of(SEA, x + size / 2, z + size / 2).add([(px, top(px, pz), pz) for px, pz in ((x, z), (x + size, z), (x + size, z + size), (x, z + size))], (0.0, 1.0, 0.0), [(0.0, 0.0)] * 4, [255, 255, 255])
 
     # ---- The towers, where they stand.
     path = os.path.join(REPO, "data", "maps", name + "_skyline.json")
@@ -481,40 +605,46 @@ def make(name):
         prism(of(BUILT, x, z), poly, y + t["min"], y + t["height"], [min(255, int(v * (0.9 + 0.2 * rng.random()))) for v in c])
         towers += 1
 
-    # ---- The outer districts: blocks along streets that turn from quarter to quarter.
+    # ---- The city that goes on round it: quarters, streets and houses (Tools/far_quarters.py).
+    near = Near(name, known) if known else None
     blocks = 0
     if "sprawl" in land:
-        reach, built, (low, high), odd = land["sprawl"]
-        bounds = (known["origin"][0], known["origin"][1], known["origin"][0] + known["cols"] * known["cell"], known["origin"][1] + known["rows"] * known["cell"]) if known else land.get("bounds", (-2000, -2000, 2000, 2000))
-        pitch = 78.0
-        n = int(reach / pitch)
-        for i in range(-n, n + 1):
-            for j in range(-n, n + 1):
-                x, z = i * pitch, j * pitch
-                d = math.hypot(x, z)
-                if d > reach or (bounds[0] - 30 < x < bounds[2] + 30 and bounds[1] - 30 < z < bounds[3] + 30):
-                    continue
-                share = built * (1.0 - 0.75 * smooth((d - reach * 0.55) / (reach * 0.45))) * (0.45 + 1.1 * smooth((noise.at(x / 900.0, z / 900.0) - 0.22) / 0.4))
-                # (A wide road between quarters.)
-                if abs((x / 1300.0 + 0.2 * noise.at(z / 2000.0, 3.0)) % 1.0 - 0.5) < 0.022 or abs((z / 1100.0 + 0.2 * noise.at(x / 2000.0, 9.0)) % 1.0 - 0.5) < 0.026:
-                    continue
-                if rng.random() > share or wet(x, z) or wet(x + 40, z + 40) or wet(x - 40, z - 40):
-                    continue
-                turn = math.pi * 0.5 * noise.at(x / 1500.0 + 40.0, z / 1500.0 + 40.0)
-                y = ground(x, z)
-                if y > 0 and max(abs(ground(x + 30, z) - y), abs(ground(x, z + 30) - y)) > 14.0:
-                    continue
-                for _ in range(2 if rng.random() < 0.55 else 1):
-                    w, l = rng.uniform(15, 34), rng.uniform(18, 58)
-                    hx, hz = x + rng.uniform(-20, 20), z + rng.uniform(-20, 20)
-                    k = rng.random()
-                    tall = low + (high - low) * k * k + (rng.uniform(8, 26) * odd if rng.random() < 0.08 else 0.0)
-                    co, si = math.cos(turn), math.sin(turn)
-                    poly = [(hx + a * co - b * si, hz + a * si + b * co) for a, b in ((-w / 2, -l / 2), (w / 2, -l / 2), (w / 2, l / 2), (-w / 2, l / 2))]
-                    c = rng.choice(colours)
-                    tone = 0.80 + 0.32 * rng.random()
-                    prism(of(BUILT, x, z), poly, y - 6.0, y + tall, [min(255, int(v * tone)) for v in c])
-                    blocks += 1
+        keep = (-sx - 14.0, -sz - 14.0, sx + 14.0, sz + 14.0) if known else tuple(b + k for b, k in zip(land.get("bounds", (-2000, -2000, 2000, 2000)), (-12.0, -12.0, 12.0, 12.0)))
+        tall_at = {}
+        for t in known["tall"] if known else land.get("tall", []):
+            for px, pz in t["poly"] + [[sum(p[0] for p in t["poly"]) / len(t["poly"]), sum(p[1] for p in t["poly"]) / len(t["poly"])]]:
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        tall_at[(int(px // 14) + i, int(pz // 14) + j)] = True
+        for k, mx, mz in land.get("marks", []):
+            wide = {"citadel": 340.0, "pyramids": 900.0}.get(k, 60.0)
+            for i in range(int((mx - wide) // 14), int((mx + wide) // 14) + 1):
+                for j in range(int((mz - wide) // 14), int((mz + wide) // 14) + 1):
+                    tall_at[(i, j)] = True
+        seen = {}
+
+        def free(x, z):
+            if keep[0] < x < keep[2] and keep[1] < z < keep[3]:
+                return False
+            at = (int(x // 8), int(z // 8))
+            if at not in seen:
+                seen[at] = not ((int(x // 14), int(z // 14)) in tall_at or near and near.taken(x, z) or wet(x, z) or any(wet(x + i, z + j) for i, j in ((14, 0), (-14, 0), (0, 14), (0, -14))))
+            return seen[at]
+
+        def told(x, z):
+            if not known:
+                return None
+            i, j = int((x - known["origin"][0]) // known["cell"]), int((z - known["origin"][1]) // known["cell"])
+            return (known["built"][j * known["cols"] + i], known["height"][j * known["cols"] + i]) if 0 <= i < known["cols"] and 0 <= j < known["rows"] else None
+
+        town = far_quarters.Quarters(name, land["sprawl"], noise, lambda x, z: near.of(x, z) if near and near.holds(x, z) else of(BUILT, x, z), free, told, ground, colours, (prism, lathe, paint), land.get("palms", 0.0))
+        town.make()
+        plan = os.path.join(HERE, "modern", "places", name + ".json")
+        if os.path.exists(plan):
+            with open(plan, encoding="utf-8") as f:
+                print("%s: %d houses more along the district's own streets" % (name, town.fronts(json.load(f), {"capital_cbd": 0.25}.get(name, 0.85))))
+        blocks = town.houses
+        print("%s: %d houses in %d blocks, %d trees, %d mosques" % (name, town.houses, town.blocks, town.trees, town.mosques))
 
     for kind, x, z in land.get("marks", []):
         y = ground(x, z)
@@ -526,6 +656,8 @@ def make(name):
             jet(of(PLUME, x, z), x, z)
 
     os.makedirs(OUT, exist_ok=True)
+    if near:
+        near.write()
     meshes, at = [], 0
     with open(os.path.join(OUT, name + "_horizon.bin"), "wb") as f:
         for (material, sector), s in sorted(shapes.items()):
@@ -539,7 +671,7 @@ def make(name):
             at += count * (12 + 12 + 8 + 8 + 4) + 4 * len(s.i)
     with open(os.path.join(OUT, name + "_horizon.json"), "w", encoding="utf-8") as f:
         json.dump({"meshes": meshes}, f)
-    print("%s: %d meshes, %d towers, %d blocks, %.1f MB" % (name, len(meshes), towers, blocks, at / 1e6))
+    print("%s: %d meshes, %d towers, %d houses, %d triangles, %.1f MB" % (name, len(meshes), towers, blocks, sum(m["sections"][0]["indices"] for m in meshes) // 3, at / 1e6))
 
 
 if __name__ == "__main__":

@@ -170,12 +170,11 @@ OutMask = saturate(Body * 1.25) * (0.55 + 0.9 * B.w);""", mask=True)
     made = [cm.made_before()["skyline"] if cm.made_before() else None, master("M_FarHill", hill), master("M_FarSea", sea),
             master("M_FarPlume", plume, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=0.45, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)]
     folder = "/Game/Cities/%s/Look" % name
-    shore = {"beirut": "#0d3a52", "algiers": "#0d3a52", "tripoli": "#0f4658", "jeddah": "#0b4a5a", "jeddah_hamra": "#0b4a5a", "dubai": "#175860", "deira": "#175860", "dubai_downtown": "#122530", "dubai_marina": "#122530", "doha_westbay": "#122530", "abudhabi": "#17606a"}
-    river = "#2c3f35"
+    sea = city_looks.WATER.get(name, (None, None, "#2c3f35"))[2]
     house = city_looks.linear(looks["horizon"].get("colours", ["#c9b99c"])[0])
     return [cm.dressed(90, "far_house", folder, made[0], *cm.skyline_look(name, None), {}, REPO, ""),
             cm.dressed(91, "far_hill", folder, made[1], {"lit_share": looks["night"]["lit"]}, {"house": (house[:3] + [1.0],)}, {}, REPO, ""),
-            cm.dressed(92, "far_sea", folder, made[2], {}, {"deep": (city_looks.linear(shore.get(name, river)) + [1.0],)}, {}, REPO, ""),
+            cm.dressed(92, "far_sea", folder, made[2], {}, {"deep": (city_looks.linear(sea) + [1.0],)}, {}, REPO, ""),
             cm.dressed(93, "far_jet", folder, made[3], {}, {}, {}, REPO, "")]
 
 

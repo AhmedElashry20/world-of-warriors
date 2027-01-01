@@ -51,6 +51,7 @@ unreal/Plugins/*/Intermediate/
 unreal/.vs/
 unreal/*.sln
 unreal/Import/
+unreal/Build/Mac/ChunkLayerInfo/
 # (Written before each cook: Tools/make_packs.py.)
 unreal/Content/Data/Packs/
 # Written by the engine while it packs the Mac program.

@@ -5,6 +5,50 @@
 
 #include "/Project/WowCity.ush"
 
+// What lies between the far houses (Tools/far_quarters.py): `VC`.a says which. Streets with sand blown over
+// them, cars along the kerb (`Uv`: metres along it, 0 to 1 across), yards, gardens, the crowns of trees.
+FWowSurface WowFarGround(FWowSurface S, float3 P, float3 Dx, float3 Dy, float4 VC, float2 Uv, float2 Uvx, float2 Uvy, Texture2D WeatherT, float3 Dust, float Night)
+{
+	float What = floor(VC.a * 255.0 / 40.0);
+	What = What > 4.5 ? 0.0 : What;
+	float4 Wide = WeatherT.SampleGrad(WOW_WRAP, P.xz / 83.0, Dx.xz / 83.0, Dy.xz / 83.0);
+	float4 Near = WeatherT.SampleGrad(WOW_WRAP, P.xz / 11.0, Dx.xz / 11.0, Dy.xz / 11.0);
+	float3 C = VC.rgb * (0.72 + 0.34 * Wide.x + 0.22 * Near.x);
+	float3 Warm = float3(1.0, 0.60, 0.28) * 0.055 * WOW_NIGHT_GLOW * Night;
+	S.Rough = 0.92;
+	S.Spec = 0.25;
+	if (What < 1.5)
+	{
+		C = lerp(C, Dust, 0.10 + 0.34 * smoothstep(0.45, 0.85, Wide.y));
+		S.Glow = Warm * (0.5 + Wide.z);
+		if (What > 0.5)
+		{
+			float Id = floor(Uv.x / 5.6), Pick = WowSkyHash(float2(Id, 7.0)), Hue = WowSkyHash(float2(Id, 29.0));
+			float2 Soft = max(float2(abs(Uvx.x) + abs(Uvy.x), abs(Uvx.y) + abs(Uvy.y)), 0.001);
+			float2 In = abs(float2(frac(Uv.x / 5.6) * 5.6 - 2.8, Uv.y - 0.52));
+			float2 Body = 1.0 - smoothstep(float2(2.15, 0.38), float2(2.15, 0.38) + Soft, In), Cabin = 1.0 - smoothstep(float2(1.15, 0.31), float2(1.15, 0.31) + Soft, In);
+			float On = step(Pick, 0.62) * (1.0 - smoothstep(2.0, 5.0, Soft.x));
+			float3 Coat = Hue < 0.45 ? float3(0.62, 0.62, 0.60) : Hue < 0.65 ? float3(0.30, 0.31, 0.32) : Hue < 0.80 ? float3(0.05, 0.05, 0.055) : Hue < 0.90 ? float3(0.30, 0.05, 0.04) : float3(0.06, 0.11, 0.22);
+			C = lerp(C, lerp(Coat, lerp(float3(0.03, 0.035, 0.04), Coat, step(In.x, 0.62)), Cabin.x * Cabin.y * 0.9), Body.x * Body.y * On);
+			S.Rough = lerp(S.Rough, 0.35, Body.x * Body.y * On);
+			// A lamp every 28 m: its light on the ground.
+			float Lamp = frac(Uv.x / 28.0) * 28.0 - 14.0;
+			S.Glow += Warm * 7.0 * exp(-Lamp * Lamp / 22.0);
+		}
+	}
+	else if (What < 2.5)
+	{
+		C = lerp(C, Dust, 0.25 * Wide.y);
+		S.Glow = Warm * 0.25;
+	}
+	else if (What < 3.5)
+	{
+		C = lerp(C, Dust * 0.8, 0.45 * smoothstep(0.50, 0.80, Near.y));
+	}
+	S.Color = C;
+	return S;
+}
+
 // A house of the city beyond: `Uv` counts bays across and floors up, `Win` is a window's place in one. No two
 // the same: windows of its own width, shutters down here and there, balconies on some bays, a blank side wall,
 // shops along its foot, bands of glass or a whole glass face on the newer ones; roofs with their tanks and stair
@@ -18,6 +62,11 @@ FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	S.Spec = 0.35;
 	S.Rough = 0.9;
 	float3 P = WowPoint(Pu), Dx = WowPoint(Dxu), Dy = WowPoint(Dyu);
+	// (By `Uv` and not by the alpha alone: in the maps' own older boxes that follows the house's height.)
+	if (Uv.y < -1900.0 && VC.a > 0.16 && VC.a < 0.93)
+	{
+		return WowFarGround(S, P, Dx, Dy, VC, float2(Uv.x, -2000.0 - Uv.y), Uvx, Uvy, WeatherT, Dust, Night);
+	}
 	float Seed = floor(dot(VC.rgb, float3(733.0, 397.0, 211.0)) * 37.0);
 	float4 One = float4(WowSkyHash(float2(Seed, 3.0)), WowSkyHash(float2(Seed, 11.0)), WowSkyHash(float2(Seed, 23.0)), WowSkyHash(float2(Seed, 41.0)));
 	// (In the city's own colours, as light or dark as the map has the house; a glass tower keeps its blue.)
@@ -26,9 +75,10 @@ FWowSurface WowFarHouse(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float4 VC,
 	float3 Base = lerp(Tone, VC.rgb, smoothstep(-0.02, 0.02, VC.b - VC.r));
 	if (Nu.z > 0.5)
 	{
-		// Roofs: dust over screed, tar on some; tanks, stair heads and lines throw small shadows.
-		float3 C = lerp(Base * 0.9, Dust, 0.45 + 0.3 * One.x);
-		C = lerp(C, float3(0.10, 0.098, 0.095), step(0.88, One.y) * 0.7);
+		// Roofs: bare screed, white paint against the sun, grey felt, tiles, tar; dust on each as long as nobody
+		// swept. Tanks, stair heads and lines throw small shadows.
+		float3 C = One.y < 0.34 ? float3(0.36, 0.34, 0.31) : One.y < 0.56 ? float3(0.60, 0.59, 0.56) : One.y < 0.72 ? float3(0.25, 0.25, 0.25) : One.y < 0.88 ? Base * 0.85 : float3(0.11, 0.108, 0.105);
+		C = lerp(C * (0.82 + 0.36 * One.w), Dust, 0.12 + 0.38 * One.x * One.x);
 		float Px = max(length(Dx.xz), length(Dy.xz));
 		float4 Wide = WeatherT.SampleGrad(WOW_WRAP, P.xz / 37.0 + One.xy, Dx.xz / 37.0, Dy.xz / 37.0);
 		C *= 0.84 + 0.32 * Wide.x;

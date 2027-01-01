@@ -31,7 +31,8 @@ fi
 # (UAT's own -allmaps does not reach the cook: only the start map came out. Every map is named.)
 [ -n "$MAPS" ] || MAPS=$(cd "$ROOT/Content/Maps" && ls *.umap | sed 's/\.umap$//' | tr '\n' ' ')
 MAPS=$(echo $MAPS)
-set -- "-map=$(echo "$MAPS" | tr ' ' '+')"
+# (By their whole names: other things are called after the cities too, and the cook leaves out a name two have.)
+set -- "-map=$(for M in $MAPS; do printf '%s/Game/Maps/%s' "$PLUS" "$M"; PLUS=+; done)"
 BUILD="$(date +%Y.%m.%d)-$(git -C "$ROOT" rev-parse --short=9 HEAD)"
 FIRST=$(echo ${FIRST:-all})
 echo "Build $BUILD; in the first download: $FIRST"
@@ -51,6 +52,8 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 DONE=$?
 echo "$(( $(date +%s) - START )) s"
 grep -E "BUILD (SUCCESSFUL|FAILED)|Error: |ERROR: |Fatal error" "$LOGS/Package-$CONFIG.log" | awk '!s[$0]++' | cut -c1-300 | head -40
+grep "Multiple packages found for path" "$LOGS/Package-$CONFIG.log" | sed 's/.*for path/LEFT OUT, two have this name:/' | cut -c1-120
+for M in $MAPS; do grep -q "not find package.*$M\b" "$LOGS/Package-$CONFIG.log" && echo "NOT FOUND: $M"; done
 [ $DONE -eq 0 ] || { echo "Not packed: $LOGS/Package-$CONFIG.log"; exit 1; }
 APP=$(find "$OUT" -maxdepth 3 -name "*.app" | head -1)
 if [ "$FIRST" != all ]; then

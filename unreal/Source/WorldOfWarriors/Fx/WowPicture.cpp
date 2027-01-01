@@ -4,10 +4,13 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Fx/WowFxSubsystem.h"
@@ -67,6 +70,48 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * The maps' plain goes on past the eye's own horizon, which from the plane is farther than the 60 km it has; and
+	 * as tall as it is wide, flat as it is. The card keeps a shape's three scales in so few bits that one of 1 beside
+	 * 120000 came out as nothing, and the plain was not drawn: the sky's dark underside showed there like a sea.
+	 */
+	void StretchPlain(UWorld* World)
+	{
+		constexpr double Enough = 6.0e7;  // cm from its middle
+		UStaticMeshComponent* Plain = nullptr;
+		double Widest = 5.0e5, Lowest = TNumericLimits<double>::Max();
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			UStaticMeshComponent* C = It->GetStaticMeshComponent();
+			const UStaticMesh* Mesh = C ? C->GetStaticMesh() : nullptr;
+			if (Mesh && Mesh->GetFName() == TEXT("Plane") && C->Bounds.BoxExtent.X > 5.0e5)
+			{
+				Lowest = FMath::Min(Lowest, C->GetComponentLocation().Z);
+				if (C->Bounds.BoxExtent.X > Widest)
+				{
+					Widest = C->Bounds.BoxExtent.X;
+					Plain = C;
+				}
+			}
+		}
+		if (Plain)
+		{
+			// A harbour's bed lies lower than the wide plain, and the near one under it: not through the water, then. (A
+			// town on hills has the near one far down in its valleys: there the wide one stays where it is.)
+			FVector At = Plain->GetComponentLocation();
+			if (Lowest < At.Z && At.Z - Lowest < 1000.0)
+			{
+				At.Z = Lowest - 5.0;
+			}
+			Plain->SetMobility(EComponentMobility::Movable);
+			Plain->SetWorldLocation(At);
+			Plain->SetWorldScale3D(FVector(Plain->GetComponentScale().X * FMath::Max(Enough / Widest, 1.0)));
+		}
+	}
+}
+
 void UWowFxSubsystem::StepPicture()
 {
 	const UWowUserSettings& Mine = UWowUserSettings::Get();
@@ -76,6 +121,10 @@ void UWowFxSubsystem::StepPicture()
 		return;
 	}
 	const bool bFirst = PictureShown == 0;
+	if (bFirst)
+	{
+		StretchPlain(GetWorld());
+	}
 	PictureShown = Want;
 	const UWowPictureSettings& Q = *GetDefault<UWowPictureSettings>();
 	UWorld* World = GetWorld();

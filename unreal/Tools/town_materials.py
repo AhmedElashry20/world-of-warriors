@@ -1,8 +1,11 @@
 """The materials the other cities need besides Al-Dirah's (city_materials.py): glass towers, water,
 tiled roofs, shutters, souq shops, seafronts, trees. Their code: Shaders/WowTowns.ush."""
 
+import os
+
 import unreal
 
+import city_looks
 import city_materials as cm
 
 MEL = cm.MEL
@@ -290,7 +293,8 @@ def dress(index, spec, repo, export, folder):
         scalars = {n: p[n] for n in ("panel_w", "floor_h", "spandrel", "mullion", "lit_share") if n in p}
     elif kind == "city_water":
         parent = lazy("water", water)
-        vectors = {"deep": linear(p["deep"]), "bank": linear(p["bank"]), "shore_rect": p["shore_rect"] if t.get("shore_tex") else [0, 0, 0, 0]}
+        deep, bank, _ = city_looks.WATER.get(os.path.basename(os.path.normpath(export)), (None, None, None))
+        vectors = {"deep": linear(deep or p["deep"]), "bank": linear(bank or p["bank"]), "shore_rect": p["shore_rect"] if t.get("shore_tex") else [0, 0, 0, 0]}
         scalars = {n: p[n] for n in ("shore_reach", "ripple_scale", "ripple_strength", "rise", "ramp") if n in p}
     elif kind == "roof_props":
         parent = lazy("roof_things", roof_things)
