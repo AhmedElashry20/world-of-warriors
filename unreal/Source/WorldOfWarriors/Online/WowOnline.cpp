@@ -18,6 +18,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "Online/WowPacks.h"
 #include "Online/WowPinger.h"
 #include "Online/WowTalker.h"
 #include "Online/WowTogether.h"
@@ -590,6 +591,12 @@ void UWowOnline::JoinRoom(const FWowRoom& Room)
 	if (Squad().bIn && !Squad().Leads())
 	{
 		SetTrouble(TEXT("online.err_not_leader"));
+		return;
+	}
+	if (UWowPacks* Packs = UWowPacks::Of(GetTickableGameObjectWorld()); Packs && !Packs->IsHere(FName(*Room.City)))
+	{
+		Packs->Fetch(FName(*Room.City));
+		SetTrouble(TEXT("packs.join"));
 		return;
 	}
 	if (FWowWay* W = Way(Room.Way))

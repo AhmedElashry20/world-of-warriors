@@ -2399,6 +2399,27 @@ ui.soldier.unnamed,Warrior
 ui.play.where,Where
 ui.play.mission,The mission
 ui.play.places,Choose the city
+packs.absent,Download the city · {size}
+packs.absent_unknown,Download the city
+packs.waiting,Waiting its turn
+packs.coming,Downloading · {p}% of {size}
+packs.paused,Stopped at {p}% · press to go on
+packs.again,The line dropped · trying again · {p}%
+packs.later,Goes on after the match · {p}%
+packs.checking,Checking the files…
+packs.no_line,No connection · press to try again
+packs.no_room,Not enough space · {size} needed
+packs.old,Update the game first
+packs.off,Not ready to download yet
+packs.broken,The files came damaged · press to try again
+packs.remove,Take it off this device · {size}
+packs.do_remove,Take the city off
+packs.remove_sure,It frees {size}. You can download it again whenever you like.
+packs.remove_yes,Take it off
+packs.remove_no,Keep it
+packs.mega,{0} MB
+packs.giga,{0} GB
+packs.join,This match is in a city you do not have yet. It is being downloaded: join when it is here.
 ui.play.change,Change the city
 ui.play.own_time,The mission has its own hour
 ui.map.riyadholaya,Riyadh: Al-Olaya
@@ -2443,3 +2464,4 @@ ui.map.khartoum,Khartoum: the Arab Souq
 ui.map.khartoum_line,A wide market where two rivers meet
 ui.map.town,The walled town
 ui.map.town_line,"High walls, one gate, and dunes all round"
+wardrobe.mixed,Your own mix

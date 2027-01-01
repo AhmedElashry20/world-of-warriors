@@ -10,6 +10,7 @@
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
 #include "Rules/WowArms.h"
+#include "Rules/WowWardrobe.h"
 #include "Templates/UniquePtr.h"
 
 #include "WowArmsComponent.generated.h"
@@ -66,6 +67,8 @@ public:
 	FRotator Head() const { return HeadTurn; }
 	// How far the sights are to the eye, eased (0 .. 1).
 	float Aim() const { return Shown.Aim > 0.0 ? static_cast<float>(Shown.Aim) : 0.f; }
+	// His sleeves in his shirt's colour, his weapons in their paint.
+	void Wear(const Wow::Store::Outfit& O);
 	// The player asks to look the weapon over.
 	void LookOver() { ++Looks; }
 
@@ -90,6 +93,7 @@ private:
 	UPROPERTY(Transient)
 	TMap<FName, UStaticMeshComponent*> Pieces;
 	TSet<FName> Laid;
+	Wow::Store::Outfit Worn;
 	UPROPERTY(Transient)
 	UStaticMeshComponent* RingPiece = nullptr;
 	UPROPERTY(Transient)

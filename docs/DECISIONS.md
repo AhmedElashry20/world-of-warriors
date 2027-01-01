@@ -1690,3 +1690,37 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   another program holding 17 GB of the graphics memory the game stopped: out of memory. The pool is the engine's again, and the
   lightning's lamp, which asked for as many pages as the sun for a blink, takes about a third as fine ones. The run after it, in clear weather, logged no overflow; a storm among the towers was not run again.
 
+
+## 2027-01-01: the store and the wardrobe
+
+- **The rules and the goods are the Godot game's** (`data/shop.json`, `core/shop.gd`, `core/city_looks.gd`, `scenes/range/outfits.gd`), read
+  into `Content/Data/Store` by `Tools/make_data.py` and kept by `Rules/WowWardrobe`: looks only, never power; nothing by chance; no offer
+  that runs out; the price on the card is the price. Warrior stars are earned by playing and buy the cities' collection. Elite buys the
+  rest, and the two are never traded for one another.
+- **Nothing can be bought with money yet.** No store of a phone or a console is connected, so elite is shown as "soon" and
+  `Wow::Store::AddElite` is called by nothing. When one is, the backend must count it: what is on the player's own device
+  (`Saved/Store/Mine.json`) can be changed by whoever owns the device. Today that can only win him a shirt.
+- **The store lives in the menu with the soldier beside it**: what the hand is on, he tries on. Buying asks first and says the price.
+- **What a player wears is told to the others as a number for each slot**, and the server takes any number it knows. It does not ask
+  whether he owns it, for the reason above; it will have to once money is in it.
+- **A look is colours and a print over the garment that is there** (`Shaders/WowWear.ush`, set into the masters by `Tools/dyed.py`), not a
+  new garment. Everybody who wears the same shares one material. The seven civilian looks that are whole bodies in the Godot game have
+  no body to draw them with in this one: they are not offered here until there is.
+- **Bots dress too, in combat operations and free-for-all**, from the looks a player has for nothing or for elite, never from the
+  cities' collection: that one shows what somebody has earned. In the team modes the two sides keep their own cloth, bots and players
+  alike being told apart by it.
+
+## 2027-01-01: a small first download, and each city fetched from inside the game
+
+- **The first download holds the game, the range and old Riyadh** (the menu's own street); every other city is a pack of its own, asked for on
+  the cities' page. The owner asked for it: the game should weigh what others of its kind do.
+- **What two cities share stays in the first download** (`Tools/make_packs.py`), so that no pack needs another one and nothing is packed
+  twice. That makes the first download larger than the smallest it could be.
+- **A pack is the engine's own three files, mounted in the running game** (`Online/WowPacks`), not the engine's chunk downloader, which is a
+  beta plug-in of its own with its own list. Sizes and SHA-256 sums come from a list beside the files; a file that does not fit its sum is thrown away
+  and asked for again. Only https, except for a trial on this machine.
+- **A pack fits only the build it was cooked with.** The list names the build, and each build has its own folder on the server; the old one's files
+  must stay there until its players have moved on.
+- **Nothing is fetched while others are played with**: a download in the middle of a match costs the match.
+- **Every city is in the normal build** (`Tools/package_mac.sh` without `FIRST`), and that is how it stays until the owner has a file
+  server: `Docs/PACKS_OWNER.ar.md` says what is needed.

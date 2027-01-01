@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Engine/DeveloperSettings.h"
+#include "Rules/WowWardrobe.h"
 
 #include "WowFaceComponent.generated.h"
 
@@ -105,6 +106,8 @@ public:
 	void ChooseFace(int32 Index);
 	// The same for the shemagh, and its colours (0 red, 1 black).
 	void ChooseShemagh(EWowShemagh What, int32 Colour);
+	// The wardrobe's: a cloth drawn over his face in these colours (null: as his name has it).
+	void Cover(const Wow::Store::Wardrobe::Choice* With);
 	// He winces, this much (0 to 1): for whoever knows of a blow before his health does.
 	void Wince(float Much);
 	// Holds one of the face's moves (a picture's); none: all are his own again.

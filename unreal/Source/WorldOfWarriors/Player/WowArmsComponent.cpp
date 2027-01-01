@@ -16,6 +16,7 @@
 #include "Player/WowGunSet.h"
 #include "Player/WowLookSet.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowOutfit.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowJson.h"
 #include "Survival/WowVitalsComponent.h"
@@ -208,6 +209,7 @@ bool UWowArmsComponent::Dress()
 	}
 	Motion = MakeUnique<Wow::Arms::Motion>(*Book);
 	bDressed = true;
+	Wear(Worn);
 	return true;
 }
 
@@ -312,6 +314,19 @@ void UWowArmsComponent::Tell(Wow::Arms::In& In, float DeltaTime)
 	In.Strikes = W->GetLocalStrikes();
 }
 
+void UWowArmsComponent::Wear(const Wow::Store::Outfit& O)
+{
+	Worn = O;
+	for (const TPair<FName, UStaticMeshComponent*>& P : Pieces)
+	{
+		WowOutfit::Paint(P.Value, WowOutfit::ChoiceOf(Worn, "gun"));
+	}
+	if (Soldier())
+	{
+		WowOutfit::Sleeves(Soldier()->GetArms(), WowOutfit::ChoiceOf(Worn, "top"));
+	}
+}
+
 UStaticMeshComponent* UWowArmsComponent::Piece(FName Of, FName Part)
 {
 	const FName Key(*FString::Printf(TEXT("%s/%s"), *Of.ToString(), *Part.ToString()));
@@ -334,6 +349,7 @@ UStaticMeshComponent* UWowArmsComponent::Piece(FName Of, FName Part)
 		New->SetBoundsScale(3.f);
 		New->SetStaticMesh(*Mesh);
 		New->RegisterComponent();
+		WowOutfit::Paint(New, WowOutfit::ChoiceOf(Worn, "gun"));
 	}
 	Pieces.Add(Key, New);
 	return New;

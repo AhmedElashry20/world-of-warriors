@@ -9,11 +9,13 @@
 #include "Core/WowConvert.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Game/WowGameState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowLookAnim.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowOutfit.h"
 #include "Sound/SoundAttenuation.h"
 #include "GameFramework/PlayerController.h"
 #include "Rules/WowCombat.h"
@@ -538,6 +540,7 @@ void UWowChute::StepCanopy(float DeltaTime)
 		Canopy = Piece(TEXT("canopy"), S->GetRootComponent());
 		Lines = Piece(TEXT("lines"), S->GetRootComponent());
 		Cloth = Canopy ? Canopy->CreateDynamicMaterialInstance(0) : nullptr;
+		WowOutfit::Chute(Cloth, WowOutfit::ChoiceOf(WowOutfit::Of(S->GetPlayerState<AWowPlayerState>()), "chute"));
 	}
 	if (!Canopy)
 	{

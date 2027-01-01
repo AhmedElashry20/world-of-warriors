@@ -5,6 +5,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowOutfit.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Survival/WowVitalsComponent.h"
 
@@ -179,6 +180,27 @@ void UWowFaceComponent::ChooseShemagh(EWowShemagh What, int32 Colour)
 {
 	bClothChosen = true;
 	Wrap(What, Colour);
+}
+
+void UWowFaceComponent::Cover(const Wow::Store::Wardrobe::Choice* With)
+{
+	if (!With)
+	{
+		if (bClothChosen)
+		{
+			bClothChosen = false;
+			SeenName.Reset();   // (looked at again in the next frame)
+			SeenTeam = INDEX_NONE;
+			ClothColour = INDEX_NONE;
+		}
+		return;
+	}
+	ClothColour = INDEX_NONE;   // (the set's own look first, this one's made of it)
+	ChooseShemagh(EWowShemagh::Veil, 1);
+	for (int32 I = 0; Cloth && I < Cloth->GetNumMaterials(); ++I)
+	{
+		Cloth->SetMaterial(I, WowOutfit::Shemagh(Cloth->GetMaterial(I), *With));
+	}
 }
 
 void UWowFaceComponent::Wrap(EWowShemagh What, int32 Colour)

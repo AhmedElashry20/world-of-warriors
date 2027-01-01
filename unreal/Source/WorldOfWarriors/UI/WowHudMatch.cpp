@@ -9,6 +9,7 @@
 #include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "Game/WowUserSettings.h"
+#include "Online/WowStore.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
@@ -748,6 +749,24 @@ void SWowGlass::DrawResults(const FWowPen& Pen) const
 		Pen.Icon("star8", {Mid, Foot - 84.f}, 34.f, Colour::Brass, 3);
 		Pen.Text(Best, {Mid, Foot - 50.f}, Colour::Dim, {0.5f, 0.5f}, 3);
 		Pen.Text(Name, {Mid, Foot - 18.f}, Colour::Bright, {0.5f, 0.5f}, 3);
+	}
+	// What the match gave him: experience, stars, a level reached.
+	if (const UWowStore* Store = UWowStore::Of(G); Store && Store->LastGain().Pay.bPaid)
+	{
+		const UWowStore::FGain& Got = Store->LastGain();
+		int32 More = Got.Pay.Stars;
+		for (const Wow::Store::LevelPay& L : Got.Levels)
+		{
+			More += L.Stars;
+		}
+		FWowLabel& Won = Say("end_stars", 24.f, true);
+		Won.Set(Fill(TEXT("shop.match_stars"), {{TEXT("n"), WowUi::Number(More)}}));
+		const float Aside = Mid + (Pen.bRtl ? -1.f : 1.f) * 330.f;
+		Pen.Icon("star8", {Aside, Foot - 62.f}, 34.f, Colour::Bright, 3);
+		Pen.Text(Won, {Aside, Foot - 30.f}, FLinearColor::White, {0.5f, 0.5f}, 3);
+		FWowLabel& Rank = Say("end_level", 18.f);
+		Rank.Set(Fill(Got.Levels.empty() ? TEXT("level.short") : TEXT("level.up"), {{TEXT("n"), WowUi::Number(Store->Level())}}));
+		Pen.Text(Rank, {Aside, Foot - 2.f}, Got.Levels.empty() ? Colour::Dim : Colour::Bright, {0.5f, 0.5f}, 3);
 	}
 	FWowLabel& Next = Say("end_next", 21.f);
 	Next.Set(Fill(TEXT("ui.end.next"), {{TEXT("n"), WowUi::Number(FMath::Max(0, FMath::CeilToInt(G->Clock)))}}));

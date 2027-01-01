@@ -4,10 +4,12 @@
 #include "Camera/CameraComponent.h"
 #include "Combat/WowWeaponComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
@@ -15,12 +17,16 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
+#include "Online/WowStore.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowLookComponent.h"
+#include "Player/WowOutfit.h"
 #include "Rules/WowWeather.h"
 #include "UI/WowShell.h"
 #include "UI/WowUiSubsystem.h"
+#include "World/WowOpSet.h"
 
 AWowMenuGameMode::AWowMenuGameMode()
 {
@@ -80,6 +86,9 @@ AWowMenuStage::FShot AWowMenuStage::ShotOf(EWowPage Page)
 		return {560.f, 120.f, 150.f, 0.1f, 44.f, 1.2f};
 	case EWowPage::Weapons:
 		return {300.f, 122.f, 106.f, 0.f, 38.f, 2.f};
+	case EWowPage::Store:
+		// (His weapon near; else all of him, beside the shelf.)
+		return WowPages::bGunLook ? FShot{330.f, 112.f, 104.f, 0.46f, 38.f, 2.f} : WowPages::bWingLook ? FShot{1280.f, 150.f, 150.f, 0.46f, 42.f, 8.f} : FShot{640.f, 104.f, 100.f, 0.42f, 40.f, 2.8f};
 	case EWowPage::Soldier:
 		return {520.f, 93.f, 92.f, 0.3f, 40.f, 2.8f};
 	case EWowPage::Settings:
@@ -143,7 +152,8 @@ void AWowMenuStage::Raise()
 void AWowMenuStage::Show(EWowPage Page)
 {
 	To = ShotOf(Page);
-	if (Page != EWowPage::Soldier)
+	PageNow = Page;
+	if (Page != EWowPage::Soldier && Page != EWowPage::Store)
 	{
 		Turned = 0.f;
 	}
@@ -176,6 +186,50 @@ void AWowMenuStage::Arm()
 	Gun->Changed();
 }
 
+void AWowMenuStage::ShowWing()
+{
+	if (WingIn <= 0.f)
+	{
+		if (Wing)
+		{
+			Wing->SetVisibility(false);
+		}
+		return;
+	}
+	if (!Wing)
+	{
+		UStaticMesh* Mesh = UWowOpSet::Get() ? UWowOpSet::Get()->Mesh(TEXT("canopy")) : nullptr;
+		if (!Mesh)
+		{
+			return;
+		}
+		Wing = NewObject<UStaticMeshComponent>(this);
+		Wing->SetupAttachment(RootComponent);
+		Wing->SetMobility(EComponentMobility::Movable);
+		Wing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Wing->SetStaticMesh(Mesh);
+		Wing->RegisterComponent();
+		WingCloth = Wing->CreateDynamicMaterialInstance(0);
+	}
+	if (WingCloth)
+	{
+		const Wow::Store::Outfit& On = WowPages::Trying.IsSet() ? WowPages::Trying.GetValue() : Man->GetLook()->Wears();
+		WowOutfit::Chute(WingCloth, WowOutfit::ChoiceOf(On, "chute"));
+		WingCloth->SetScalarParameterValue(TEXT("Seen"), 1.f);
+		WingCloth->SetScalarParameterValue(TEXT("Flutter"), 0.5f);
+	}
+	// Over his head and a little behind him, tipped so that its upper side is seen (as from behind it in the
+	// air), a breath up and down; it comes in as it fills. Smaller than life: the whole of it stands beside the shelf.
+	const float Full = FMath::SmoothStep(0.f, 1.f, WingIn), T = static_cast<float>(Clock);
+	const FRotator Faces(-46.f + 2.f * FMath::Sin(T * 0.7f), Way + 180.f + 20.f * Mirror + TurnedNow, 3.f * FMath::Sin(T * 0.5f));
+	const FVector Size = FVector(Full, FMath::Max(0.05f, Full), FMath::Max(0.05f, Full)) * 0.58;
+	const FVector Middle(-30.0, 0.0, 525.0);   // (of the wing alone, in its shape: Tools/make_chute.py)
+	const FVector Over = Man->GetActorLocation() - FVector(0.0, 0.0, Man->GetDefaultHalfHeight()) + FRotator(0.f, Way, 0.f).RotateVector(FVector(200.0, 0.0, 262.0 + 5.0 * FMath::Sin(T * 0.9f)));
+	Wing->SetWorldScale3D(Size);
+	Wing->SetWorldLocationAndRotation(Over - Faces.RotateVector(Middle * Size), Faces);
+	Wing->SetVisibility(true);
+}
+
 void AWowMenuStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -185,6 +239,16 @@ void AWowMenuStage::Tick(float DeltaSeconds)
 	}
 	Clock += DeltaSeconds;
 	Arm();
+	if (const UWowStore* Store = UWowStore::Of(this))
+	{
+		Man->GetLook()->TryOn(PageNow == EWowPage::Store && WowPages::Trying.IsSet() ? WowPages::Trying.GetValue() : Store->Mine().Worn);
+	}
+	if (PageNow == EWowPage::Store)
+	{
+		To = ShotOf(PageNow);   // (the weapon's side of the store looks at it)
+	}
+	WingIn = FMath::Clamp(WingIn + (PageNow == EWowPage::Store && WowPages::bWingLook ? DeltaSeconds : -DeltaSeconds) * 2.5f, 0.f, 1.f);
+	ShowWing();
 	const float Side = WowUi::IsRtl() ? -1.f : 1.f;
 	if (!bPlaced)
 	{

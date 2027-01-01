@@ -120,6 +120,7 @@ void AWowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME_CONDITION(AWowPlayerState, Primary, COND_OwnerOnly);
 	DOREPLIFETIME(AWowPlayerState, SquadNo);
 	DOREPLIFETIME(AWowPlayerState, Hand);
+	DOREPLIFETIME(AWowPlayerState, Outfit);
 }
 
 double AWowGameState::PlaneShare() const

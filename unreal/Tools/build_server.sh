@@ -33,6 +33,10 @@ set -- BuildCookRun -project="$ROOT/WorldOfWarriors.uproject" -nop4 -unattended 
 	-build -cook "-map=$(echo "$MAPS" | tr ' ' '+')" -CookPartialgc -stage -pak -iostore -compressed -archive -archivedirectory="$STAGE"
 echo "The server, version $VERSION, for $SYSTEM $CONFIG, maps: $MAPS"
 [ -n "$SHOW" ] && { echo "$UE/Engine/Build/BatchFiles/RunUAT.sh $*"; exit 0; }
+# (A server has every city: no packs.)
+"$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$ROOT/WorldOfWarriors.uproject" -run=pythonscript -script="$ROOT/Tools/make_packs.py server all" \
+	-unattended -nullrhi -nosplash -abslog="$ROOT/Saved/Logs/Packs.log" > /dev/null 2>&1
+grep -q "\[packs\] build server.*Done" "$ROOT/Saved/Logs/Packs.log" || { echo "The cities' lists were not made: $ROOT/Saved/Logs/Packs.log"; exit 1; }
 rm -rf "$STAGE"
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1   # (Tools/package_mac.sh says why)
 "$UE/Engine/Build/BatchFiles/RunUAT.sh" "$@" > "$LOG" 2>&1

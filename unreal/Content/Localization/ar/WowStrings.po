@@ -9603,6 +9603,90 @@ msgctxt "WowStrings,ui.play.places"
 msgid "Choose the city"
 msgstr "اختر المدينة"
 
+msgctxt "WowStrings,packs.absent"
+msgid "Download the city · {size}"
+msgstr "نزّل المدينة · {size}"
+
+msgctxt "WowStrings,packs.absent_unknown"
+msgid "Download the city"
+msgstr "نزّل المدينة"
+
+msgctxt "WowStrings,packs.waiting"
+msgid "Waiting its turn"
+msgstr "في انتظار دورها"
+
+msgctxt "WowStrings,packs.coming"
+msgid "Downloading · {p}% of {size}"
+msgstr "جارٍ التنزيل · {p}٪ من {size}"
+
+msgctxt "WowStrings,packs.paused"
+msgid "Stopped at {p}% · press to go on"
+msgstr "متوقف عند {p}٪ · اضغط للمتابعة"
+
+msgctxt "WowStrings,packs.again"
+msgid "The line dropped · trying again · {p}%"
+msgstr "انقطع الاتصال · نحاول مرة أخرى · {p}٪"
+
+msgctxt "WowStrings,packs.later"
+msgid "Goes on after the match · {p}%"
+msgstr "يكتمل بعد المباراة · {p}٪"
+
+msgctxt "WowStrings,packs.checking"
+msgid "Checking the files…"
+msgstr "نتأكد من سلامة الملفات…"
+
+msgctxt "WowStrings,packs.no_line"
+msgid "No connection · press to try again"
+msgstr "لا يوجد اتصال · اضغط للمحاولة"
+
+msgctxt "WowStrings,packs.no_room"
+msgid "Not enough space · {size} needed"
+msgstr "المساحة لا تكفي · المطلوب {size}"
+
+msgctxt "WowStrings,packs.old"
+msgid "Update the game first"
+msgstr "حدّث اللعبة أولًا"
+
+msgctxt "WowStrings,packs.off"
+msgid "Not ready to download yet"
+msgstr "التنزيل غير متاح بعد"
+
+msgctxt "WowStrings,packs.broken"
+msgid "The files came damaged · press to try again"
+msgstr "وصلت الملفات تالفة · اضغط للمحاولة"
+
+msgctxt "WowStrings,packs.remove"
+msgid "Take it off this device · {size}"
+msgstr "احذفها من الجهاز · {size}"
+
+msgctxt "WowStrings,packs.do_remove"
+msgid "Take the city off"
+msgstr "حذف المدينة"
+
+msgctxt "WowStrings,packs.remove_sure"
+msgid "It frees {size}. You can download it again whenever you like."
+msgstr "سيوفّر {size}. يمكنك تنزيلها مرة أخرى في أي وقت."
+
+msgctxt "WowStrings,packs.remove_yes"
+msgid "Take it off"
+msgstr "احذفها"
+
+msgctxt "WowStrings,packs.remove_no"
+msgid "Keep it"
+msgstr "أبقِها"
+
+msgctxt "WowStrings,packs.mega"
+msgid "{0} MB"
+msgstr "{0} م.ب"
+
+msgctxt "WowStrings,packs.giga"
+msgid "{0} GB"
+msgstr "{0} ج.ب"
+
+msgctxt "WowStrings,packs.join"
+msgid "This match is in a city you do not have yet. It is being downloaded: join when it is here."
+msgstr "هذه المباراة في مدينة لم تُنزّلها بعد. بدأ تنزيلها الآن، وانضم عندما تكتمل."
+
 msgctxt "WowStrings,ui.play.change"
 msgid "Change the city"
 msgstr "غيّر المدينة"
@@ -9778,3 +9862,7 @@ msgstr "البلدة المسوّرة"
 msgctxt "WowStrings,ui.map.town_line"
 msgid "High walls, one gate, and dunes all round"
 msgstr "أسوار عالية وبوابة واحدة وكثبان من كل جهة"
+
+msgctxt "WowStrings,wardrobe.mixed"
+msgid "Your own mix"
+msgstr "تشكيلتك"

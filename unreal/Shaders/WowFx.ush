@@ -87,7 +87,7 @@ float3 FxGush(Texture2D Sheet, SamplerState Smp, float2 UvA, float2 UvB, float B
 	float Thick = saturate(Drops * 1.1 + Mist * 0.25);
 	float3 C = FxCardColour(Colour);
 	// (Through a thin veil of it the light comes red.)
-	return lerp(C * 3.4 + float3(0.02, 0.0, 0.0), C, Thick);
+	return lerp(C * 2.3 + float3(0.012, 0.0, 0.0), C, Thick);
 }
 
 // Dust (red) and grit (green) struck out of a wall: streaks at first; later it hangs, and the air's own
@@ -153,8 +153,10 @@ float3 FxBlood(Texture2D Sheet, float2 Uv, float4 Mark, float Life, float Cloth,
 	float Soft = lerp(0.035, 0.22, Cloth);
 	float Cover = smoothstep(0.0, Soft, Over) * step(0.004, T);
 	float Deep = saturate(Over * lerp(2.6, 1.3, Cloth) + 0.12);
-	// Thin blood lets the ground through and is redder; deep blood is near black; dry, it browns.
-	float3 Wet = lerp(lerp(float3(0.120, 0.0030, 0.0024), float3(0.062, 0.0026, 0.0021), Cloth), float3(0.036, 0.0008, 0.0007), Deep);
+	// Thin blood is redder (the light comes back through it from the ground), deep blood near black; dry, it
+	// browns. A fainter mark is a thinner one, not a clearer: let through, a pale wall would turn it to mud.
+	Deep *= lerp(0.35, 1.0, saturate(Mark.w * Mark.w));
+	float3 Wet = lerp(lerp(float3(0.150, 0.0034, 0.0026), float3(0.040, 0.0017, 0.0014), Cloth), float3(0.036, 0.0008, 0.0007), Deep);
 	float3 Old = lerp(float3(0.085, 0.022, 0.014), float3(0.022, 0.0052, 0.0038), Deep);
 	float3 Colour = lerp(Wet, Old, Dry);
 	// Its edge stands up a little, and the skin of a pool is flat: seen in what it mirrors.
@@ -163,7 +165,7 @@ float3 FxBlood(Texture2D Sheet, float2 Uv, float4 Mark, float Life, float Cloth,
 	float Edge = saturate(1.0 - Over * 7.0);
 	Normal = normalize(float3(-Slope * 9.0 * Edge * (1.0 - 0.75 * Dry) * (1.0 - Cloth), 1.0));
 	Rough = lerp(lerp(0.20, 0.62, Dry), lerp(0.55, 0.88, Dry), Cloth);
-	Alpha = Cover * lerp(0.86 + 0.14 * Deep, 0.74 + 0.24 * Deep, Cloth) * Mark.w * Life;
+	Alpha = Cover * lerp(0.95 + 0.05 * Deep, (0.84 + 0.14 * Deep) * Mark.w, Cloth) * Life;
 	return Colour;
 }
 
@@ -240,43 +242,51 @@ float4 FxSplash(float2 Uv, float Seed, float Age, float Alpha)
 }
 
 // ---- A smoke grenade's cloud, marched through. `Ball`: its middle and its radius (the rules' own: what
-// is behind that sphere no one sees, player or bot), `Thin` 1 while it stands, 0 when it is gone.
+// is behind that sphere no one sees, player or bot), `Thin` 1 while it stands, 0 when it is gone. Round
+// it lies what anyone sees through: a skirt along the ground, and a tail down the wind (`Lee`: which way,
+// and how many radii far).
 
-float FxCloudAt(Texture3D Noise, float3 P, float4 Ball, float3 Drift, float Seed)
+float FxCloudAt(Texture3D Noise, float3 P, float4 Ball, float3 Lee, float3 Drift, float Seed, bool bFine)
 {
 	float3 Q = (P - Ball.xyz) / Ball.w;
-	float R = length(Q * float3(1.0, 1.0, Q.z > 0.0 ? 1.0 : 0.8));
-	float3 At = (P - Drift) / 640.0 + Seed;
-	float Big = Noise.SampleLevel(FX_WRAP, At, 0).r;
-	// Solid to nine tenths of the rules' radius; the billows stand out of it.
-	float Rim = 0.92 + 0.42 * Big;
-	float D = saturate((Rim - R) / 0.22);
-	if (D <= 0.0)
+	float3 At = (P - Drift) / 620.0 + Seed;
+	float Lump = (Noise.SampleLevel(FX_WRAP, At, 0).r - 0.42) * 1.5;
+	if (bFine)
 	{
-		return 0.0;
+		Lump += (Noise.SampleLevel(FX_WRAP, At * 2.3 + float3(0.4, 0.1, 0.0), 0).r - 0.42) * 0.7;
 	}
-	float Fine = Noise.SampleLevel(FX_WRAP, At * 3.1 + float3(0, 0, 0.35), 0).g;
-	float Loose = saturate((R - 0.8) / 0.3);
-	return saturate(D - Loose * (1.0 - Fine) * 0.75);
+	// The heart: solid to nine tenths of the rules' radius, heaped up and thinner past it.
+	float Out = length(Q * float3(1.0, 1.0, Q.z > 0.0 ? 1.12 : 0.8));
+	float Heart = saturate((0.96 + max(Lump, -0.06) - Out) / 0.24) * lerp(1.0, 0.22, smoothstep(0.96, 1.35, Out));
+	// The skirt, and the tail that widens and rises.
+	float Low = Q.z + 120.0 / Ball.w, Along = dot(Q.xy, Lee.xy), Aside = dot(Q.xy, float2(-Lee.y, Lee.x));
+	float Skirt = saturate((1.75 + Lump * 1.3 - length(Q.xy - Lee.xy * 0.3)) / 0.8) * saturate((0.50 + Lump * 0.8 - Low) / 0.4);
+	float Gone = saturate(Along / Lee.z), Wide = lerp(0.80, 1.45, Gone);
+	float Tail = step(0.0, Along) * saturate((0.95 + Lump * 1.5 - length(float2(Aside, (Q.z - lerp(-0.1, 0.75, Gone)) * 1.3)) / Wide) / 0.55) * (1.0 - Gone) * (1.0 - Gone);
+	float Loose = max(Skirt, Tail);
+	if (bFine && max(Heart, Loose) > 0.0)
+	{
+		float Fine = Noise.SampleLevel(FX_WRAP, At * 5.3 + float3(0.0, 0.0, 0.35), 0).g;
+		Heart = saturate(Heart - smoothstep(0.84, 1.0, Out) * (1.0 - Fine) * 0.85);
+		Loose = saturate(Loose - (1.0 - Fine) * 0.7);
+	}
+	return max(Heart, Loose * 0.11);
 }
 
-float4 FxCloud(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ball, float3 Drift, float Seed, float Thin, float3 Tint, float2 Pixel)
+float4 FxCloud(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore, float4 Ball, float3 Lee, float3 Drift, float Seed, float Thin, float3 Tint, float2 Pixel)
 {
 	float3 Ray = normalize(To - Eye);
 	float Far = Depth / max(dot(Ray, Fore), 0.001);
-	float3 O = Eye - Ball.xyz;
-	float B = dot(O, Ray), Outer = Ball.w * 1.4;
-	float Disc = B * B - dot(O, O) + Outer * Outer;
-	if (Disc <= 0.0)
-	{
-		return 0.0;
-	}
-	float S = sqrt(Disc), T0 = max(-B - S, 0.0), T1 = min(-B + S, Far);
+	// The box round all of it (UWowFxSubsystem::StepClouds draws the same).
+	float3 Mid = Ball.xyz + float3(Lee.xy * Lee.z * 0.5, 0.55) * Ball.w, Half = float3(2.3 + Lee.z * 0.5 * abs(Lee.xy), 1.95) * Ball.w;
+	float3 Turned = 1.0 / select(abs(Ray) < 1e-4, (float3)1e-4, Ray), A = (Mid - Half - Eye) * Turned, B = (Mid + Half - Eye) * Turned;
+	float3 In = min(A, B), Away = max(A, B);
+	float T0 = max(max(max(In.x, In.y), In.z), 0.0), T1 = min(min(min(Away.x, Away.y), Away.z), Far);
 	if (T1 <= T0)
 	{
 		return 0.0;
 	}
-	const int Steps = 26;
+	const int Steps = 40;
 	float Dt = (T1 - T0) / Steps, T = T0 + Dt * FxGrain(Pixel);
 	float3 SunWay = FxSunWay(), Sun = FxSun(), Up = FxSky(float3(0, 0, 1)), Down = FxSky(float3(0, 0, -1));
 	float C = dot(Ray, SunWay);
@@ -287,15 +297,18 @@ float4 FxCloud(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore,
 	for (int I = 0; I < Steps && Left > 0.01; ++I, T += Dt)
 	{
 		float3 P = Eye + Ray * T;
-		float D = FxCloudAt(Noise, P, Ball, Drift, Seed) * Thin;
+		float D = FxCloudAt(Noise, P, Ball, Lee, Drift, Seed, true) * Thin;
 		if (D <= 0.001)
 		{
 			continue;
 		}
-		float Shade = FxCloudAt(Noise, P + SunWay * 45.0, Ball, Drift, Seed) * 60.0 + FxCloudAt(Noise, P + SunWay * 130.0, Ball, Drift, Seed) * 110.0;
-		float Through = exp(-Shade * Thick * 0.75 * Thin);
+		float Shade = FxCloudAt(Noise, P + SunWay * 40.0, Ball, Lee, Drift, Seed, true) * 55.0 + FxCloudAt(Noise, P + SunWay * 120.0, Ball, Lee, Drift, Seed, false) * 100.0
+			+ FxCloudAt(Noise, P + SunWay * 260.0, Ball, Lee, Drift, Seed, false) * 150.0;
+		float Through = exp(-Shade * Thick * 0.8 * Thin);
 		float High = saturate((P.z - Ball.z) / Ball.w * 0.5 + 0.5);
-		float3 Light = Sun * (Through * Ph + 0.16 * exp(-Shade * Thick * 0.12)) * 0.9 + lerp(Down, Up, High) * lerp(0.55, 1.05, High);
+		// (The deeper between the heaps, the less of the sky reaches it.)
+		float Open = exp(-D * 0.9) * 0.55 + 0.45;
+		float3 Light = Sun * (Through * Ph + 0.10 * exp(-Shade * Thick * 0.12)) * 0.9 + lerp(Down, Up, High) * lerp(0.38, 0.92, High) * Open;
 		float Step = exp(-D * Thick * Dt);
 		Sum += Left * (1.0 - Step) * Light * Tint;
 		Left *= Step;

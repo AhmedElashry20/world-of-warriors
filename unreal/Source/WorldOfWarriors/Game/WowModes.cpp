@@ -63,6 +63,7 @@ namespace
 
 AWowCombatOpGameMode::AWowCombatOpGameMode()
 {
+	bBotsDress = true;
 	// Rounds end by the last team standing (or the circle); the limit is out of reach.
 	ScoreLimit = 1000;
 	TimeLimit = 1200.f;

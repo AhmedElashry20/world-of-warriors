@@ -60,7 +60,7 @@ void SWowShell::Build()
 		const FVector2f S = Pen.Size;
 		if (bPause || !bHome)
 		{
-			Pen.Box({0.f, 0.f}, S, Rgb(0x060A09, bPause ? 0.80f : At == EWowPage::Weapons || At == EWowPage::Soldier ? 0.16f : 0.62f));
+			Pen.Box({0.f, 0.f}, S, Rgb(0x060A09, bPause ? 0.80f : At == EWowPage::Weapons || At == EWowPage::Soldier || At == EWowPage::Store ? 0.16f : 0.62f));
 		}
 		const FBox2f Side = Pen.bRtl ? FBox2f(FVector2f(0.f, 0.f), FVector2f(1.f, 1.f)) : FBox2f(FVector2f(1.f, 0.f), FVector2f(0.f, 1.f));
 		const float W = bHome ? 0.56f : 0.62f;
@@ -311,6 +311,10 @@ FReply SWowShell::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	if (bPause && !Question && Key == EKeys::Gamepad_Special_Right && !Event.IsRepeat())
 	{
 		Resume();
+		return FReply::Handled();
+	}
+	if (!Question && Page && !Event.IsRepeat() && Page->Pressed(Key))
+	{
 		return FReply::Handled();
 	}
 	if (!Question && Page)

@@ -290,6 +290,15 @@ the same licences and credits (CREDITS.md): the city's textures and props, the N
 the classic weapons, and the recorded motion. `/Engine` content is used where it is and not copied. No template or
 marketplace content is in the repository.
 
+## The Unreal project's wardrobe and store (2027-01-01)
+
+Made from our own work only; nothing was downloaded.
+
+| File(s) | What it is |
+|---|---|
+| `unreal/Content/Wardrobe/T_Cloth_*`, `T_Blobs`, `T_Gun_*` | The cloths' prints and the cities' weapon patterns: cut out of `assets/textures/city` and `assets/characters/nimr/textures/print_blobs.png` by `unreal/Tools/wardrobe_cards.py` |
+| `unreal/Content/Wardrobe/Cards/C_*` | The store's cards: photographed in the game on its own soldier, weapon and parachute (`unreal/Tools/store_test.sh Cards`, then `wardrobe_cards.py photos`); the soldier's and the weapons' makers are named above |
+
 ## Poly Haven textures (CC0 1.0), downloaded 2026-10-31 (owner-approved)
 
 Fetched with `tools/assets/fetch_polyhaven.py --textures 2k` (MD5-checked; credits in

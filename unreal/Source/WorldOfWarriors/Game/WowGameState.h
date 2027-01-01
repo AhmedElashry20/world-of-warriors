@@ -360,6 +360,11 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	uint8 Hand = 2;
 
+	// What he wears, a number for each slot of the wardrobe (Wow::Store::Wardrobe::Pack; empty: as issued).
+	// Looks only: nothing of the match reads it.
+	UPROPERTY(Replicated)
+	TArray<uint8> Outfit;
+
 	// The id the rules' match knows this player by (players positive, bots negative).
 	int32 MatchId = 0;
 

@@ -412,10 +412,11 @@ return Part < 0.5 ? float3(0.83, 0.57, 0.23) : Part < 1.5 ? float3(0.03, 0.026, 
     g.picture("Noise", "VT_FxNoise", "LINEAR")
     g.vector("Ball", (0, 0, 0, 320))
     g.vector("Drift")
-    g.vector("Tint", (0.86, 0.86, 0.85, 1))
+    g.vector("Lee", (0.6, 0.8, 1.6, 0))
+    g.vector("Tint", (0.74, 0.745, 0.75, 1))
     g.number("Seed")
     g.number("Thin", 1.0)
-    c = g.custom("""float4 S = FxCloud(Noise, Eye, At, Depth, View.ViewForward, Ball, Drift.xyz, Seed, Thin, Tint.rgb, Parameters.SvPosition.xy);
+    c = g.custom("""float4 S = FxCloud(Noise, Eye, At, Depth, View.ViewForward, Ball, Lee.xyz, Drift.xyz, Seed, Thin, Tint.rgb, Parameters.SvPosition.xy);
 Cover = S.a; return S.rgb;""", 3, (("Cover", 1),))
     g.to(c, "return", P.MP_EMISSIVE_COLOR)
     g.to(c, "Cover", P.MP_OPACITY)

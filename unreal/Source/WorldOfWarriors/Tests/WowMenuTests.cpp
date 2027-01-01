@@ -143,7 +143,7 @@ public:
 			if (S.bQuestion)
 			{
 				Tap(EKeys::Up);
-				for (int32 I = 0; I < 6; ++I)
+				for (int32 I = 0; I < 7; ++I)
 				{
 					Tap(EKeys::Down);
 				}

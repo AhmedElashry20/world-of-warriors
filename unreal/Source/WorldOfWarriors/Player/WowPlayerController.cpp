@@ -689,6 +689,10 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	AWowCharacter* Soldier = GetPawn<AWowCharacter>();
+	if (IsLocalController())
+	{
+		CountMatch();
+	}
 	if (!Soldier || !IsLocalController())
 	{
 		return;

@@ -5,13 +5,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/WowWardrobe.h"
 #include "UI/WowWidgets.h"
 
 class AWowPlayerController;
 class SBox;
 class SWowShell;
 
-enum class EWowPage : uint8 { Home, Play, Maps, Together, Players, Weapons, Soldier, Account, Settings, Credits };
+enum class EWowPage : uint8 { Home, Play, Maps, Together, Players, Weapons, Soldier, Store, Account, Settings, Credits };
 
 class SWowPage : public SCompoundWidget
 {
@@ -20,6 +21,8 @@ public:
 	virtual TSharedPtr<SWidget> First() const { return nullptr; }
 	// The shoulder buttons, Q and E: the next tab (-1 the one before).
 	virtual bool StepTab(int32 /*Way*/) { return false; }
+	// A key that is the page's own: whether it took it.
+	virtual bool Pressed(const FKey& /*Key*/) { return false; }
 	// Its own keys, after "choose" and "back".
 	virtual void AddPrompts(TArray<FWowPrompt>& /*Out*/) const {}
 	virtual FText Title() const { return FText::GetEmpty(); }
@@ -106,6 +109,13 @@ namespace WowPages
 	TSharedRef<SWowPage> Players(SWowShell& Shell);
 	// The player's account, where there is a service to keep it (UI/WowAccountPage.cpp).
 	TSharedRef<SWowPage> Account(SWowShell& Shell);
+	// The store and the wardrobe (UI/WowStorePage.cpp): which of its sides was open last, what the soldier on the
+	// stage tries on (none: what he wears), and whether it is his weapon that is looked at.
+	TSharedRef<SWowPage> Store(SWowShell& Shell);
+	extern int32 StoreSide;
+	extern TOptional<Wow::Store::Outfit> Trying;
+	extern bool bGunLook;
+	extern bool bWingLook;   // (or the parachute)
 	// The weapon looked at on the weapons page (the soldier on the stage holds it).
 	extern FName GunSeen;
 }

@@ -3,9 +3,12 @@
 // does is UWowOnline's (Online/WowOnline.h); these pages show it and press its buttons.
 #include "UI/WowShell.h"
 
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Game/WowUserSettings.h"
 #include "Online/WowOnline.h"
+#include "Online/WowPacks.h"
 #include "Player/WowPlayerController.h"
 #include "Styling/SlateTypes.h"
 #include "UI/WowHudGlass.h"
@@ -24,6 +27,15 @@ namespace
 	using namespace WowUi;
 
 	TSharedRef<SWidget> Head(const TCHAR* Key) { return Words(Str(Key), 20.f, true, Colour::Brass); }
+
+	// The cities a match can be opened in now: those on the disk.
+	TArray<FWowOffer> Ready()
+	{
+		TArray<FWowOffer> All = UWowUiSubsystem::Maps();
+		const UWowPacks* Packs = GEngine && GEngine->GameViewport ? UWowPacks::Of(GEngine->GameViewport->GetWorld()) : nullptr;
+		All.RemoveAll([Packs](const FWowOffer& M) { return Packs && !Packs->IsHere(M.Id); });
+		return All;
+	}
 
 	// A code as it is read out: three and three. (A space that does not break: with a plain one the two
 	// halves change places in Arabic.)
@@ -197,7 +209,7 @@ private:
 	{
 		FWowWish W;
 		const TArray<FWowOffer> All = Kinds();
-		const TArray<FWowOffer> Maps = UWowUiSubsystem::Maps();
+		const TArray<FWowOffer> Maps = Ready();
 		W.Mode = All.IsValidIndex(Mode) ? All[Mode].Id.ToString() : FString(TEXT("tdm"));
 		W.City = Maps.IsValidIndex(City - 1) ? Maps[City - 1].Id.ToString() : FString(TEXT("any"));
 		W.Time = UWowUiSubsystem::Hours().IsValidIndex(Hour) ? UWowUiSubsystem::Hours()[Hour].Id.ToString() : FString();
@@ -237,8 +249,8 @@ private:
 			];
 		};
 		Row(TEXT("together.mode"), []() { return Kinds().Num(); }, [](int32 I) { const TArray<FWowOffer> K = Kinds(); return K.IsValidIndex(I) ? Str(K[I].NameKey) : FText::GetEmpty(); }, &SWowTogetherPage::Mode);
-		Row(TEXT("together.city"), []() { return UWowUiSubsystem::Maps().Num() + 1; }, [](int32 I) {
-			const TArray<FWowOffer> M = UWowUiSubsystem::Maps();
+		Row(TEXT("together.city"), []() { return Ready().Num() + 1; }, [](int32 I) {
+			const TArray<FWowOffer> M = Ready();
 			return M.IsValidIndex(I - 1) ? Str(M[I - 1].NameKey) : Str(TEXT("together.any_city"));
 		}, &SWowTogetherPage::City);
 		Row(TEXT("ui.play.time"), []() { return UWowUiSubsystem::Hours().Num(); }, [](int32 I) { return UWowUiSubsystem::Hours().IsValidIndex(I) ? Str(UWowUiSubsystem::Hours()[I].NameKey) : FText::GetEmpty(); }, &SWowTogetherPage::Hour);

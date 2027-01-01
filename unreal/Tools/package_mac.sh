@@ -4,6 +4,9 @@
 # by name and did not get (Tools/check_cooked.py).
 # Usage: sh Tools/package_mac.sh [Development (default) | Shipping] [output folder, default Saved/Package]
 #   MAPS="Test Riyadh": only these maps (quicker, to try something).
+#   FIRST="Riyadh Test": only these cities are in the game; every other one is made a pack of its own beside it
+#     (<output>/Packs/<build>/Mac), for the owner's file server, and is fetched from inside the game. Riyadh
+#     is the menu's own street: keep it. Without FIRST every city is in the game.
 #   STEP=build | cook | all (default): only compile, or only cook and pack what is compiled.
 #   UE_ROOT: the engine's folder, if elsewhere.
 # Development keeps the tests, the console and the log; Shipping is what players get.
@@ -29,6 +32,13 @@ fi
 [ -n "$MAPS" ] || MAPS=$(cd "$ROOT/Content/Maps" && ls *.umap | sed 's/\.umap$//' | tr '\n' ' ')
 MAPS=$(echo $MAPS)
 set -- "-map=$(echo "$MAPS" | tr ' ' '+')"
+BUILD="$(date +%Y.%m.%d)-$(git -C "$ROOT" rev-parse --short=9 HEAD)"
+FIRST=$(echo ${FIRST:-all})
+echo "Build $BUILD; in the first download: $FIRST"
+"$UE/Engine/Binaries/Mac/UnrealEditor-Cmd" "$ROOT/WorldOfWarriors.uproject" -run=pythonscript -script="$ROOT/Tools/make_packs.py $BUILD $(echo "$FIRST" | tr ' ' '+')" \
+	-unattended -nullrhi -nosplash -abslog="$LOGS/Packs.log" > /dev/null 2>&1
+grep -o "\[packs\].*" "$LOGS/Packs.log"
+grep -q "\[packs\] build $BUILD.*Done" "$LOGS/Packs.log" || { echo "The cities' lists were not made: $LOGS/Packs.log"; exit 1; }
 echo "Cooking and packing ($*)"
 START=$(date +%s)
 # (A Mac set to the Hijri calendar: Unreal's packer writes a file's date from before 1900, which that
@@ -43,5 +53,10 @@ echo "$(( $(date +%s) - START )) s"
 grep -E "BUILD (SUCCESSFUL|FAILED)|Error: |ERROR: |Fatal error" "$LOGS/Package-$CONFIG.log" | awk '!s[$0]++' | cut -c1-300 | head -40
 [ $DONE -eq 0 ] || { echo "Not packed: $LOGS/Package-$CONFIG.log"; exit 1; }
 APP=$(find "$OUT" -maxdepth 3 -name "*.app" | head -1)
+if [ "$FIRST" != all ]; then
+	"$UE/Engine/Binaries/ThirdParty/Python3/3.13/Mac/bin/python3" "$ROOT/Tools/split_packs.py" "$ROOT" "$APP" "$OUT/Packs" || exit 1
+	# (Files were taken out of it: signed again, for this Mac only, as the packing signs it.)
+	codesign --force --deep --sign - --preserve-metadata=entitlements "$APP" 2>&1 | tail -2
+fi
 echo "The game: $APP ($(du -sh "$APP" | cut -f1))"
 "$UE/Engine/Binaries/ThirdParty/Python3/3.13/Mac/bin/python3" "$ROOT/Tools/check_cooked.py" "$ROOT" "$LOGS/Package-$CONFIG.log"

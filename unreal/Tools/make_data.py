@@ -5,6 +5,7 @@
   (data/weapons/catalog.json), each made the way the test bed's WeaponCatalog.make_data does: its
   category's built-in weapon as the template, the list's numbers on it.
 - Content/Data/Jobs.csv: Life mode's delivery jobs for FWowJobRow (data/life/jobs.json).
+- Content/Data/Store/wardrobe.json, store.json: what can be worn and what it costs (scenes/range/outfits.gd, data/shop.json).
 - Content/Data/Shops.csv: Life mode's stall offers for FWowShopRow (data/life/shops.json).
 - Content/Data/Animals.csv: Life mode's game animals for FWowAnimalRow (data/life/animals.json).
 - Content/Data/Escorts.csv: Life mode's caravan escorts for FWowEscortRow (data/life/escorts.json).
@@ -22,6 +23,7 @@
 
 from __future__ import annotations
 
+import ast
 import csv
 import io
 import json
@@ -403,6 +405,59 @@ def words() -> dict[pathlib.Path, str]:
     }
 
 
+# ---- The store (Rules/WowWardrobe.h) ----
+
+def _gd_const(text: str, name: str):
+    """A plain constant of a GDScript file (numbers, words, lists, dictionaries) as Python has it."""
+    bare = re.sub(r'("(?:[^"\\\n]|\\.)*")|#[^\n]*', lambda m: m[1] or "", text)
+    m = re.search(rf"^const {name}\b[^=\n]*:?=\s*", bare, re.M)
+    if not m:
+        sys.exit(f"outfits.gd: no {name}")
+    depth = 0
+    for t in re.finditer(r'"(?:[^"\\\n]|\\.)*"|[\[\]{}]', bare[m.end():]):
+        depth += {"[": 1, "{": 1, "]": -1, "}": -1}.get(t[0], 0)
+        if depth == 0:
+            return ast.literal_eval(bare[m.end():m.end() + t.end()])
+    sys.exit(f"outfits.gd: {name} does not end")
+
+
+def wardrobe_json() -> str:
+    """What can be worn, its colours and how they lie, and the sets, from the wardrobe of the Godot game."""
+    text = (ROOT / "scenes" / "range" / "outfits.gd").read_text(encoding="utf-8")
+    cities = (ROOT / "core" / "city_looks.gd").read_text(encoding="utf-8")
+    store, bodies = set(_gd_const(text, "STORE_CHOICES")), set(_gd_const(text, "BODIES"))
+    plain, woven = set(_gd_const(text, "PLAIN")), set(_gd_const(text, "PATTERNED"))
+    main, lays = _gd_const(cities, "MAIN"), _gd_const(cities, "CHUTE_LAY")
+    table = {"top": "CLOTH", "pants": "CLOTH", "shoes": "BOOTS", "head": "HELMETS", "face": "FACES", "gun": "GUNS", "chute": "CHUTES"}
+
+    def choice(slot: str, name: str, stops: list[str]) -> dict:
+        out = {"name": name, "stops": stops, "store": name in store}
+        city = re.sub(r"^(k|gk|ck)_", "", name)
+        if name in bodies:
+            out["body"] = True  # a civilian's own body: none of them has the soldier's bones here yet, so none is offered
+        if city in main and city != name:
+            out |= {"city": city, "main": main[city]}
+        if slot == "chute" and city in lays:
+            figure, turns, *slope = lays[city]
+            out |= {"figure": figure, "turns": turns, "slope": slope[0] if slope else 0}
+        elif slot not in ("gun", "chute") and stops:
+            out["print"] = "woven" if name in woven else "plain" if slot in ("shoes", "face") or name in plain else "city" if "city" in out else "blobs"
+        return out
+
+    slots = [{"slot": slot, "choices": [choice(slot, n, stops) for n, stops in _gd_const(text, table[slot]).items() if slot == "top" or n not in bodies]}
+             for slot in _gd_const(text, "SLOTS")]
+    free, civilian = set(_gd_const(text, "FREE_SETS")), set(_gd_const(text, "CIVILIAN_SETS"))
+    sets = [{"name": n, "free": n in free, "civilian": n in civilian, "pieces": p} for n, p in _gd_const(text, "SETS").items()]
+    return json.dumps({"slots": slots, "sets": sets}, indent=1) + "\n"
+
+
+def store_json() -> str:
+    """The prices and the season, as the Godot game has them (data/shop.json), without what is said of them."""
+    d = json.loads((ROOT / "data" / "shop.json").read_text(encoding="utf-8"))
+    d.pop("_about", None)
+    return json.dumps(d, indent=1) + "\n"
+
+
 def outputs() -> dict[pathlib.Path, str]:
     return {
         **story_files(),
@@ -411,6 +466,8 @@ def outputs() -> dict[pathlib.Path, str]:
         OUT / "Data" / "Shops.csv": shops_csv(),
         OUT / "Data" / "Animals.csv": animals_csv(),
         OUT / "Data" / "Escorts.csv": escorts_csv(),
+        OUT / "Data" / "Store" / "wardrobe.json": wardrobe_json(),
+        OUT / "Data" / "Store" / "store.json": store_json(),
         **words(),
     }
 

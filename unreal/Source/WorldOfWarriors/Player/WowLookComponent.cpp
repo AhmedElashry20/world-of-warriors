@@ -19,6 +19,7 @@
 #include "Player/WowLookSet.h"
 #include "Player/WowMotionSet.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowOutfit.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules/WowCombat.h"
@@ -177,20 +178,52 @@ void UWowLookComponent::HoldWeapon(FName NewHold, FName NewModel)
 	// (A weapon's own model has its magazine in it. A shell in the hand is seen only by the player,
 	// whose clip carries it.)
 	BodyMag->SetStaticMesh(!Own && Hold == FName("rifle") ? Of(Set->Mags) : nullptr);
+	// (Another model: its own materials again, then the paint.)
+	BodyGun->EmptyOverrideMaterials();
+	BodyMag->EmptyOverrideMaterials();
+	PaintGuns();
 }
 
-void UWowLookComponent::ShowTeam(int32 Team)
+void UWowLookComponent::ShowClothes(int32 Team, const TArray<uint8>& Wire)
 {
 	ShownTeam = Team;
-	USkeletalMeshComponent* Body = Soldier()->GetMesh();
-	for (const TPair<FName, UMaterialInterface*>& Cloth : Set->SecondTeam)
+	ShownOutfit = Wire;
+	if (!bTrying)
 	{
-		const int32 I = Body->GetMaterialIndex(Cloth.Key);
-		if (I != INDEX_NONE)
-		{
-			Body->SetMaterial(I, Team == 1 ? Cloth.Value : nullptr);
-		}
+		Worn = WowOutfit::Of(Soldier()->GetPlayerState<AWowPlayerState>());
 	}
+	WowOutfit::Dress(Soldier()->GetMesh(), Worn, [this, Team](FName Slot) -> UMaterialInterface* {
+		UMaterialInterface* const* Cloth = Team == 1 ? Set->SecondTeam.Find(Slot) : nullptr;
+		return Cloth ? *Cloth : nullptr;
+	});
+	PaintGuns();
+	if (UWowArmsComponent* Arms = Soldier()->GetHands())
+	{
+		Arms->Wear(Worn);
+	}
+	if (UWowFaceComponent* Face = Soldier()->FindComponentByClass<UWowFaceComponent>())
+	{
+		Face->Cover(WowOutfit::ChoiceOf(Worn, "face"));
+	}
+}
+
+void UWowLookComponent::PaintGuns()
+{
+	for (UStaticMeshComponent* G : {BodyGun, BodyMag})
+	{
+		WowOutfit::Paint(G, WowOutfit::ChoiceOf(Worn, "gun"));
+	}
+}
+
+void UWowLookComponent::TryOn(const Wow::Store::Outfit& O)
+{
+	if (!bDressed || (bTrying && O == Worn))
+	{
+		return;
+	}
+	bTrying = true;
+	Worn = O;
+	ShowClothes(ShownTeam, ShownOutfit);
 }
 
 const UAnimSequence* UWowLookComponent::Clip(bool bBody, const TCHAR* Name) const
@@ -209,9 +242,9 @@ void UWowLookComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		return;
 	}
 	const AWowPlayerState* PS = S->GetPlayerState<AWowPlayerState>();
-	if (PS && PS->Team != ShownTeam)
+	if (PS && (PS->Team != ShownTeam || PS->Outfit != ShownOutfit))
 	{
-		ShowTeam(PS->Team);
+		ShowClothes(PS->Team, PS->Outfit);
 	}
 	const bool bHands = S->IsAlive() && !S->HandsBusy();
 	const bool bBodyGun = S->GetMesh()->IsVisible() && ((bHands && !IsAway(S->GetWeapon())) || !S->IsAlive());

@@ -1,5 +1,6 @@
 #include "UI/WowUiSubsystem.h"
 #include "Online/WowOnline.h"
+#include "Online/WowPacks.h"
 
 #include "Audio/WowSoundSet.h"
 #include "Components/AudioComponent.h"
@@ -289,7 +290,8 @@ TArray<FWowOffer> UWowUiSubsystem::Maps()
 		for (const TCHAR* Level : {TEXT("DubaiDowntown"), TEXT("DubaiMarina"), TEXT("RiyadhKafd"), TEXT("DohaWestbay"), TEXT("CapitalCbd"), TEXT("RiyadhOlaya"), TEXT("Abudhabi"), TEXT("JeddahHamra"), TEXT("CairoDowntown"), TEXT("Beirut"), TEXT("Riyadh"), TEXT("Jeddah"), TEXT("Cairo"),
 				TEXT("Damascus"), TEXT("Dubai"), TEXT("Deira"), TEXT("Amman"), TEXT("Baghdad"), TEXT("Tripoli"), TEXT("Algiers"), TEXT("Khartoum"), TEXT("Town"), TEXT("Test")})
 		{
-			if (FPackageName::DoesPackageExist(PathOf(Level)))
+			// (Or can be fetched from inside the game: Online/WowPacks.h.)
+			if (FPackageName::DoesPackageExist(PathOf(Level)) || UWowPacks::LeftOut().Contains(Level))
 			{
 				const FString Key = TEXT("ui.map.") + FString(Level).ToLower();
 				All.Add({Level, Key, Key + TEXT("_line"), "btn_map", PictureOfMap(Level)});
@@ -370,7 +372,6 @@ void UWowUiSubsystem::StartMatch(const FWowMatchChoice& Choice)
 	{
 		return;
 	}
-	PlayMusic(false);
 	FWowMatchChoice Going = Choice;
 	const FWowOffer* Mission = Going.Mode == FName("story") ? Missions().FindByPredicate([&Going](const FWowOffer& M) { return M.Id == Going.Mission; }) : nullptr;
 	if (Mission)
@@ -378,6 +379,12 @@ void UWowUiSubsystem::StartMatch(const FWowMatchChoice& Choice)
 		Going.Map = Mission->Level;
 		Going.Time = Mission->Hour;
 	}
+	if (UWowPacks* Packs = UWowPacks::Of(GetTickableGameObjectWorld()); Packs && !Packs->IsHere(Going.Map))
+	{
+		Packs->Fetch(Going.Map);
+		return;
+	}
+	PlayMusic(false);
 	ShowCurtain(Going.Map, Going.Mode, Going.Mode == FName("life") ? NAME_None : Going.Time, Mission ? Mission->Picture : PictureOfMap(Going.Map), Mission ? WowUi::Str(Mission->NameKey) : FText::GetEmpty());
 	Travel(PathOf(Going.Map), Going.Options());
 }

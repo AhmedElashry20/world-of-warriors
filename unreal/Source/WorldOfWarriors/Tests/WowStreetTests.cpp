@@ -111,6 +111,11 @@ public:
 			{
 				return false;
 			}
+			if (Streets->NumStalls() == 0)
+			{
+				Test->AddInfo(TEXT("No stalls in this place (the districts of today have none): the cars alone were tried"));
+				return true;
+			}
 			if (!Test->TestTrue(TEXT("There is a stall with something on it"), Streets->NearestStall(Me->GetActorLocation(), Stall)))
 			{
 				return true;

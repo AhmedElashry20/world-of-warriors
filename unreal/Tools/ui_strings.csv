@@ -338,6 +338,27 @@ ui.soldier.unnamed,Warrior,المحارب
 ui.play.where,Where,المكان
 ui.play.mission,The mission,المهمة
 ui.play.places,Choose the city,اختر المدينة
+packs.absent,Download the city · {size},نزّل المدينة · {size}
+packs.absent_unknown,Download the city,نزّل المدينة
+packs.waiting,Waiting its turn,في انتظار دورها
+packs.coming,Downloading · {p}% of {size},جارٍ التنزيل · {p}٪ من {size}
+packs.paused,Stopped at {p}% · press to go on,متوقف عند {p}٪ · اضغط للمتابعة
+packs.again,The line dropped · trying again · {p}%,انقطع الاتصال · نحاول مرة أخرى · {p}٪
+packs.later,Goes on after the match · {p}%,يكتمل بعد المباراة · {p}٪
+packs.checking,Checking the files…,نتأكد من سلامة الملفات…
+packs.no_line,No connection · press to try again,لا يوجد اتصال · اضغط للمحاولة
+packs.no_room,Not enough space · {size} needed,المساحة لا تكفي · المطلوب {size}
+packs.old,Update the game first,حدّث اللعبة أولًا
+packs.off,Not ready to download yet,التنزيل غير متاح بعد
+packs.broken,The files came damaged · press to try again,وصلت الملفات تالفة · اضغط للمحاولة
+packs.remove,Take it off this device · {size},احذفها من الجهاز · {size}
+packs.do_remove,Take the city off,حذف المدينة
+packs.remove_sure,It frees {size}. You can download it again whenever you like.,سيوفّر {size}. يمكنك تنزيلها مرة أخرى في أي وقت.
+packs.remove_yes,Take it off,احذفها
+packs.remove_no,Keep it,أبقِها
+packs.mega,{0} MB,{0} م.ب
+packs.giga,{0} GB,{0} ج.ب
+packs.join,This match is in a city you do not have yet. It is being downloaded: join when it is here.,هذه المباراة في مدينة لم تُنزّلها بعد. بدأ تنزيلها الآن، وانضم عندما تكتمل.
 ui.play.change,Change the city,غيّر المدينة
 ui.play.own_time,The mission has its own hour,للمهمة وقتها الخاص
 ui.map.riyadholaya,Riyadh: Al-Olaya,الرياض: العليا
@@ -382,3 +403,4 @@ ui.map.khartoum,Khartoum: the Arab Souq,الخرطوم: السوق العربي
 ui.map.khartoum_line,A wide market where two rivers meet,سوق واسع حيث يلتقي النيلان
 ui.map.town,The walled town,البلدة المسوّرة
 ui.map.town_line,"High walls, one gate, and dunes all round",أسوار عالية وبوابة واحدة وكثبان من كل جهة
+wardrobe.mixed,Your own mix,تشكيلتك

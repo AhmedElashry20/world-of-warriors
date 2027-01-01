@@ -1,0 +1,2641 @@
+{
+ "slots": [
+  {
+   "slot": "top",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "desert",
+     "stops": [
+      "5a5040",
+      "70654f",
+      "877a60",
+      "9d9073"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "woodland",
+     "stops": [
+      "1f2318",
+      "353d26",
+      "525a37",
+      "757650"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "night",
+     "stops": [
+      "101216",
+      "1d2026",
+      "2c3038",
+      "434852"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "olive",
+     "stops": [
+      "2c3020",
+      "3d4329",
+      "4c5333",
+      "5d6440"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "navy",
+     "stops": [
+      "141b2a",
+      "1f2a40",
+      "2b3a55",
+      "3d4e6e"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "urban",
+     "stops": [
+      "3a3936",
+      "4f4d49",
+      "67645f",
+      "807c76"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "sand",
+     "stops": [
+      "6b5a43",
+      "8f7a5c",
+      "ad977a",
+      "c4b092"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "snow",
+     "stops": [
+      "7d8288",
+      "a6abb0",
+      "c9cdd1",
+      "e6e8ea"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "maroon",
+     "stops": [
+      "2a1414",
+      "421d1d",
+      "5a2828",
+      "713737"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "black",
+     "stops": [
+      "111214",
+      "1c1d20",
+      "2a2c30",
+      "3c3f44"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "charcoal",
+     "stops": [
+      "232527",
+      "34373a",
+      "474b4f",
+      "5c6166"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "leather",
+     "stops": [
+      "3a2414",
+      "553621",
+      "704a2e",
+      "8a603f"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "jeans",
+     "stops": [
+      "1c2535",
+      "2c3a52",
+      "3f5170",
+      "56698a"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "khaki",
+     "stops": [
+      "4f4632",
+      "6e6246",
+      "8c7f5e",
+      "a99c7a"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "falcon",
+     "stops": [
+      "2a2f36",
+      "3e454f",
+      "56606c",
+      "717c89"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "midnight",
+     "stops": [
+      "0d1220",
+      "162036",
+      "22304d",
+      "334566"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "dune",
+     "stops": [
+      "7a6440",
+      "9a8158",
+      "b89e74",
+      "d1ba92"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "forest",
+     "stops": [
+      "14200f",
+      "1f3318",
+      "2f4a24",
+      "446334"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "crimson",
+     "stops": [
+      "2e0c0e",
+      "4a1317",
+      "681d22",
+      "86292f"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "copper",
+     "stops": [
+      "3b2212",
+      "5c361d",
+      "7d4b29",
+      "9c6238"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "royal",
+     "stops": [
+      "1a1430",
+      "2a2150",
+      "3c3170",
+      "524596"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "gold_sand",
+     "stops": [
+      "5e4a1c",
+      "86692a",
+      "ad8a3a",
+      "cfae55"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "ice",
+     "stops": [
+      "5c6670",
+      "7f8a95",
+      "a5afb8",
+      "c9d1d8"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "linen",
+     "stops": [
+      "8a8170",
+      "b2a993",
+      "d2cab4",
+      "e8e2d0"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "denim",
+     "stops": [
+      "223450",
+      "34507a",
+      "4d6d9a",
+      "6d8bb4"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "ash",
+     "stops": [
+      "4a4c4f",
+      "686b6f",
+      "8b8e92",
+      "adb0b4"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "rust",
+     "stops": [
+      "3e1c10",
+      "62301b",
+      "86472a",
+      "a6603c"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "teal",
+     "stops": [
+      "0f2e30",
+      "184749",
+      "236264",
+      "347f80"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "plum",
+     "stops": [
+      "24142a",
+      "3a2042",
+      "52305c",
+      "6b4476"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "arid",
+     "stops": [
+      "6e5a3c",
+      "8c7552",
+      "a9916c",
+      "c2ab86"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "jungle",
+     "stops": [
+      "18200e",
+      "2a3818",
+      "3f5226",
+      "5a6d3a"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "slate",
+     "stops": [
+      "24282e",
+      "363c44",
+      "4c535d",
+      "666e79"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_tee",
+     "stops": [
+      "6e6a62",
+      "a8a49a",
+      "d0ccc2",
+      "e8e4da"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_shirt",
+     "stops": [
+      "8a8780",
+      "b5b2aa",
+      "d8d5ce",
+      "ecebe6"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_blazer",
+     "stops": [
+      "3a3530",
+      "5a5148",
+      "7a7064",
+      "968a7c"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_track",
+     "stops": [
+      "15171a",
+      "24272b",
+      "3a3d42",
+      "50545a"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_safari",
+     "stops": [
+      "2e3a22",
+      "45542f",
+      "5e6e3e",
+      "788a52"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "civ_blue",
+     "stops": [
+      "5d7590",
+      "7f98b4",
+      "a5bdd6",
+      "c5d7ea"
+     ],
+     "store": true,
+     "body": true,
+     "print": "blobs"
+    },
+    {
+     "name": "k_riyadh",
+     "stops": [
+      "33241b",
+      "54392a",
+      "7a5a40",
+      "b0916a"
+     ],
+     "store": true,
+     "city": "riyadh",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_jeddah",
+     "stops": [
+      "14282a",
+      "234743",
+      "4a716a",
+      "a3ab98"
+     ],
+     "store": true,
+     "city": "jeddah",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_cairo",
+     "stops": [
+      "182234",
+      "27425f",
+      "8a5a36",
+      "b5a486"
+     ],
+     "store": true,
+     "city": "cairo",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_damascus",
+     "stops": [
+      "18181a",
+      "34302d",
+      "5f5447",
+      "a19680"
+     ],
+     "store": true,
+     "city": "damascus",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_dubai",
+     "stops": [
+      "121924",
+      "212f41",
+      "6f5a34",
+      "b09660"
+     ],
+     "store": true,
+     "city": "dubai",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_abudhabi",
+     "stops": [
+      "17303c",
+      "8a7642",
+      "aeb9b2",
+      "2d5a6a"
+     ],
+     "store": true,
+     "city": "abudhabi",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_amman",
+     "stops": [
+      "38262a",
+      "5e4038",
+      "7d5b4c",
+      "9b7c6b"
+     ],
+     "store": true,
+     "city": "amman",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_baghdad",
+     "stops": [
+      "142238",
+      "244c60",
+      "75613f",
+      "ae9d78"
+     ],
+     "store": true,
+     "city": "baghdad",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_tripoli",
+     "stops": [
+      "182d28",
+      "8a7038",
+      "b3aa8c",
+      "35594b"
+     ],
+     "store": true,
+     "city": "tripoli",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_algiers",
+     "stops": [
+      "211917",
+      "5c3026",
+      "8f6a32",
+      "b3a282"
+     ],
+     "store": true,
+     "city": "algiers",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_beirut",
+     "stops": [
+      "212536",
+      "5d3833",
+      "8d6d55",
+      "b5a695"
+     ],
+     "store": true,
+     "city": "beirut",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_khartoum",
+     "stops": [
+      "1b252f",
+      "a8823f",
+      "b3aa94",
+      "6d3c2b"
+     ],
+     "store": true,
+     "city": "khartoum",
+     "main": 3,
+     "print": "city"
+    }
+   ]
+  },
+  {
+   "slot": "pants",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "desert",
+     "stops": [
+      "5a5040",
+      "70654f",
+      "877a60",
+      "9d9073"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "woodland",
+     "stops": [
+      "1f2318",
+      "353d26",
+      "525a37",
+      "757650"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "night",
+     "stops": [
+      "101216",
+      "1d2026",
+      "2c3038",
+      "434852"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "olive",
+     "stops": [
+      "2c3020",
+      "3d4329",
+      "4c5333",
+      "5d6440"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "navy",
+     "stops": [
+      "141b2a",
+      "1f2a40",
+      "2b3a55",
+      "3d4e6e"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "urban",
+     "stops": [
+      "3a3936",
+      "4f4d49",
+      "67645f",
+      "807c76"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "sand",
+     "stops": [
+      "6b5a43",
+      "8f7a5c",
+      "ad977a",
+      "c4b092"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "snow",
+     "stops": [
+      "7d8288",
+      "a6abb0",
+      "c9cdd1",
+      "e6e8ea"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "maroon",
+     "stops": [
+      "2a1414",
+      "421d1d",
+      "5a2828",
+      "713737"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "black",
+     "stops": [
+      "111214",
+      "1c1d20",
+      "2a2c30",
+      "3c3f44"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "charcoal",
+     "stops": [
+      "232527",
+      "34373a",
+      "474b4f",
+      "5c6166"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "leather",
+     "stops": [
+      "3a2414",
+      "553621",
+      "704a2e",
+      "8a603f"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "jeans",
+     "stops": [
+      "1c2535",
+      "2c3a52",
+      "3f5170",
+      "56698a"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "khaki",
+     "stops": [
+      "4f4632",
+      "6e6246",
+      "8c7f5e",
+      "a99c7a"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "falcon",
+     "stops": [
+      "2a2f36",
+      "3e454f",
+      "56606c",
+      "717c89"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "midnight",
+     "stops": [
+      "0d1220",
+      "162036",
+      "22304d",
+      "334566"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "dune",
+     "stops": [
+      "7a6440",
+      "9a8158",
+      "b89e74",
+      "d1ba92"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "forest",
+     "stops": [
+      "14200f",
+      "1f3318",
+      "2f4a24",
+      "446334"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "crimson",
+     "stops": [
+      "2e0c0e",
+      "4a1317",
+      "681d22",
+      "86292f"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "copper",
+     "stops": [
+      "3b2212",
+      "5c361d",
+      "7d4b29",
+      "9c6238"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "royal",
+     "stops": [
+      "1a1430",
+      "2a2150",
+      "3c3170",
+      "524596"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "gold_sand",
+     "stops": [
+      "5e4a1c",
+      "86692a",
+      "ad8a3a",
+      "cfae55"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "ice",
+     "stops": [
+      "5c6670",
+      "7f8a95",
+      "a5afb8",
+      "c9d1d8"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "linen",
+     "stops": [
+      "8a8170",
+      "b2a993",
+      "d2cab4",
+      "e8e2d0"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "denim",
+     "stops": [
+      "223450",
+      "34507a",
+      "4d6d9a",
+      "6d8bb4"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "ash",
+     "stops": [
+      "4a4c4f",
+      "686b6f",
+      "8b8e92",
+      "adb0b4"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "rust",
+     "stops": [
+      "3e1c10",
+      "62301b",
+      "86472a",
+      "a6603c"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "teal",
+     "stops": [
+      "0f2e30",
+      "184749",
+      "236264",
+      "347f80"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "plum",
+     "stops": [
+      "24142a",
+      "3a2042",
+      "52305c",
+      "6b4476"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "arid",
+     "stops": [
+      "6e5a3c",
+      "8c7552",
+      "a9916c",
+      "c2ab86"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "jungle",
+     "stops": [
+      "18200e",
+      "2a3818",
+      "3f5226",
+      "5a6d3a"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "slate",
+     "stops": [
+      "24282e",
+      "363c44",
+      "4c535d",
+      "666e79"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "k_riyadh",
+     "stops": [
+      "33241b",
+      "54392a",
+      "7a5a40",
+      "b0916a"
+     ],
+     "store": true,
+     "city": "riyadh",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_jeddah",
+     "stops": [
+      "14282a",
+      "234743",
+      "4a716a",
+      "a3ab98"
+     ],
+     "store": true,
+     "city": "jeddah",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_cairo",
+     "stops": [
+      "182234",
+      "27425f",
+      "8a5a36",
+      "b5a486"
+     ],
+     "store": true,
+     "city": "cairo",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_damascus",
+     "stops": [
+      "18181a",
+      "34302d",
+      "5f5447",
+      "a19680"
+     ],
+     "store": true,
+     "city": "damascus",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_dubai",
+     "stops": [
+      "121924",
+      "212f41",
+      "6f5a34",
+      "b09660"
+     ],
+     "store": true,
+     "city": "dubai",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_abudhabi",
+     "stops": [
+      "17303c",
+      "8a7642",
+      "aeb9b2",
+      "2d5a6a"
+     ],
+     "store": true,
+     "city": "abudhabi",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_amman",
+     "stops": [
+      "38262a",
+      "5e4038",
+      "7d5b4c",
+      "9b7c6b"
+     ],
+     "store": true,
+     "city": "amman",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_baghdad",
+     "stops": [
+      "142238",
+      "244c60",
+      "75613f",
+      "ae9d78"
+     ],
+     "store": true,
+     "city": "baghdad",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_tripoli",
+     "stops": [
+      "182d28",
+      "8a7038",
+      "b3aa8c",
+      "35594b"
+     ],
+     "store": true,
+     "city": "tripoli",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_algiers",
+     "stops": [
+      "211917",
+      "5c3026",
+      "8f6a32",
+      "b3a282"
+     ],
+     "store": true,
+     "city": "algiers",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_beirut",
+     "stops": [
+      "212536",
+      "5d3833",
+      "8d6d55",
+      "b5a695"
+     ],
+     "store": true,
+     "city": "beirut",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_khartoum",
+     "stops": [
+      "1b252f",
+      "a8823f",
+      "b3aa94",
+      "6d3c2b"
+     ],
+     "store": true,
+     "city": "khartoum",
+     "main": 3,
+     "print": "city"
+    }
+   ]
+  },
+  {
+   "slot": "shoes",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "black",
+     "stops": [
+      "0b0b0c",
+      "17181a",
+      "26282b",
+      "3a3d40"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "brown",
+     "stops": [
+      "1e130b",
+      "3a2616",
+      "5a3d24",
+      "785437"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "tan",
+     "stops": [
+      "2b2116",
+      "5c4a34",
+      "8c7454",
+      "ad9572"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "olive",
+     "stops": [
+      "15170f",
+      "2e321f",
+      "454b2f",
+      "5b6240"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "suede",
+     "stops": [
+      "4a3a26",
+      "6e5838",
+      "927652",
+      "b2966f"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "midnight",
+     "stops": [
+      "080b14",
+      "111726",
+      "1c2438",
+      "2b354d"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "sneaker",
+     "stops": [
+      "8d8f92",
+      "b4b6b8",
+      "d6d7d8",
+      "eeeeee"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "grey",
+     "stops": [
+      "2a2b2d",
+      "45474a",
+      "62656a",
+      "808388"
+     ],
+     "store": true,
+     "print": "plain"
+    }
+   ]
+  },
+  {
+   "slot": "head",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "desert",
+     "stops": [
+      "5a5040",
+      "70654f",
+      "877a60",
+      "9d9073"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "woodland",
+     "stops": [
+      "1f2318",
+      "353d26",
+      "525a37",
+      "757650"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "night",
+     "stops": [
+      "101216",
+      "1d2026",
+      "2c3038",
+      "434852"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "olive",
+     "stops": [
+      "2c3020",
+      "3d4329",
+      "4c5333",
+      "5d6440"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "urban",
+     "stops": [
+      "3a3936",
+      "4f4d49",
+      "67645f",
+      "807c76"
+     ],
+     "store": false,
+     "print": "blobs"
+    },
+    {
+     "name": "falcon",
+     "stops": [
+      "2a2f36",
+      "3e454f",
+      "56606c",
+      "717c89"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "midnight",
+     "stops": [
+      "0d1220",
+      "162036",
+      "22304d",
+      "334566"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "dune",
+     "stops": [
+      "7a6440",
+      "9a8158",
+      "b89e74",
+      "d1ba92"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "forest",
+     "stops": [
+      "14200f",
+      "1f3318",
+      "2f4a24",
+      "446334"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "crimson",
+     "stops": [
+      "2e0c0e",
+      "4a1317",
+      "681d22",
+      "86292f"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "gold_sand",
+     "stops": [
+      "5e4a1c",
+      "86692a",
+      "ad8a3a",
+      "cfae55"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "ash",
+     "stops": [
+      "4a4c4f",
+      "686b6f",
+      "8b8e92",
+      "adb0b4"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "teal",
+     "stops": [
+      "0f2e30",
+      "184749",
+      "236264",
+      "347f80"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "rust",
+     "stops": [
+      "3e1c10",
+      "62301b",
+      "86472a",
+      "a6603c"
+     ],
+     "store": true,
+     "print": "plain"
+    },
+    {
+     "name": "arid",
+     "stops": [
+      "6e5a3c",
+      "8c7552",
+      "a9916c",
+      "c2ab86"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "jungle",
+     "stops": [
+      "18200e",
+      "2a3818",
+      "3f5226",
+      "5a6d3a"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "slate",
+     "stops": [
+      "24282e",
+      "363c44",
+      "4c535d",
+      "666e79"
+     ],
+     "store": true,
+     "print": "blobs"
+    },
+    {
+     "name": "k_riyadh",
+     "stops": [
+      "33241b",
+      "54392a",
+      "7a5a40",
+      "b0916a"
+     ],
+     "store": true,
+     "city": "riyadh",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_jeddah",
+     "stops": [
+      "14282a",
+      "234743",
+      "4a716a",
+      "a3ab98"
+     ],
+     "store": true,
+     "city": "jeddah",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_cairo",
+     "stops": [
+      "182234",
+      "27425f",
+      "8a5a36",
+      "b5a486"
+     ],
+     "store": true,
+     "city": "cairo",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_damascus",
+     "stops": [
+      "18181a",
+      "34302d",
+      "5f5447",
+      "a19680"
+     ],
+     "store": true,
+     "city": "damascus",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_dubai",
+     "stops": [
+      "121924",
+      "212f41",
+      "6f5a34",
+      "b09660"
+     ],
+     "store": true,
+     "city": "dubai",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_abudhabi",
+     "stops": [
+      "17303c",
+      "8a7642",
+      "aeb9b2",
+      "2d5a6a"
+     ],
+     "store": true,
+     "city": "abudhabi",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_amman",
+     "stops": [
+      "38262a",
+      "5e4038",
+      "7d5b4c",
+      "9b7c6b"
+     ],
+     "store": true,
+     "city": "amman",
+     "main": 2,
+     "print": "city"
+    },
+    {
+     "name": "k_baghdad",
+     "stops": [
+      "142238",
+      "244c60",
+      "75613f",
+      "ae9d78"
+     ],
+     "store": true,
+     "city": "baghdad",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_tripoli",
+     "stops": [
+      "182d28",
+      "8a7038",
+      "b3aa8c",
+      "35594b"
+     ],
+     "store": true,
+     "city": "tripoli",
+     "main": 3,
+     "print": "city"
+    },
+    {
+     "name": "k_algiers",
+     "stops": [
+      "211917",
+      "5c3026",
+      "8f6a32",
+      "b3a282"
+     ],
+     "store": true,
+     "city": "algiers",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_beirut",
+     "stops": [
+      "212536",
+      "5d3833",
+      "8d6d55",
+      "b5a695"
+     ],
+     "store": true,
+     "city": "beirut",
+     "main": 1,
+     "print": "city"
+    },
+    {
+     "name": "k_khartoum",
+     "stops": [
+      "1b252f",
+      "a8823f",
+      "b3aa94",
+      "6d3c2b"
+     ],
+     "store": true,
+     "city": "khartoum",
+     "main": 3,
+     "print": "city"
+    }
+   ]
+  },
+  {
+   "slot": "face",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "black",
+     "stops": [
+      "101113",
+      "1a1b1e",
+      "26282c",
+      "34363b"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "sand",
+     "stops": [
+      "6b5a43",
+      "8f7a5c",
+      "ad977a",
+      "c4b092"
+     ],
+     "store": false,
+     "print": "plain"
+    },
+    {
+     "name": "shemagh_red",
+     "stops": [
+      "8e1a1a",
+      "a52222",
+      "e6e0d2",
+      "f2eee6"
+     ],
+     "store": false,
+     "print": "woven"
+    },
+    {
+     "name": "shemagh_white",
+     "stops": [
+      "aaa59a",
+      "bdb8ad",
+      "e9e5dc",
+      "f6f3ed"
+     ],
+     "store": false,
+     "print": "woven"
+    },
+    {
+     "name": "shemagh_black",
+     "stops": [
+      "141414",
+      "1f1f1f",
+      "e2ddd0",
+      "efebe2"
+     ],
+     "store": true,
+     "print": "woven"
+    },
+    {
+     "name": "shemagh_green",
+     "stops": [
+      "1d4a2a",
+      "25603a",
+      "e6e0d2",
+      "f2eee6"
+     ],
+     "store": true,
+     "print": "woven"
+    }
+   ]
+  },
+  {
+   "slot": "gun",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "g_black",
+     "stops": [
+      "0a0a0b",
+      "141416",
+      "1f2023",
+      "2c2e32"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_desert",
+     "stops": [
+      "6e5a3c",
+      "8c7552",
+      "b39a72",
+      "cdb48c"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_olive",
+     "stops": [
+      "2c3020",
+      "3d4329",
+      "56603a",
+      "6c754c"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_urban",
+     "stops": [
+      "3a3936",
+      "55534f",
+      "77746e",
+      "938f88"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_midnight",
+     "stops": [
+      "0d1220",
+      "162036",
+      "2a3b5e",
+      "3e5280"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_forest",
+     "stops": [
+      "14200f",
+      "1f3318",
+      "34552a",
+      "4a7038"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_crimson",
+     "stops": [
+      "2e0c0e",
+      "4a1317",
+      "7a2128",
+      "9a3038"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_copper",
+     "stops": [
+      "3b2212",
+      "5c361d",
+      "8e5630",
+      "ad6e40"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_ice",
+     "stops": [
+      "5c6670",
+      "7f8a95",
+      "b0bac3",
+      "d2d9df"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_white",
+     "stops": [
+      "8f9194",
+      "b6b8bb",
+      "dcdddf",
+      "f2f2f2"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_royal",
+     "stops": [
+      "1a1430",
+      "2a2150",
+      "463a82",
+      "5e50a8"
+     ],
+     "store": true
+    },
+    {
+     "name": "g_gold",
+     "stops": [
+      "5e4a1c",
+      "86692a",
+      "c09a40",
+      "e0c060"
+     ],
+     "store": true
+    },
+    {
+     "name": "gk_riyadh",
+     "stops": [
+      "2c1710",
+      "6b3a22",
+      "9c5f38",
+      "ecd3a2"
+     ],
+     "store": true,
+     "city": "riyadh",
+     "main": 2
+    },
+    {
+     "name": "gk_jeddah",
+     "stops": [
+      "10312f",
+      "1f6a62",
+      "7fb5a4",
+      "f0e6d2"
+     ],
+     "store": true,
+     "city": "jeddah",
+     "main": 1
+    },
+    {
+     "name": "gk_cairo",
+     "stops": [
+      "14233f",
+      "1f4f8a",
+      "c8742c",
+      "f1dfb6"
+     ],
+     "store": true,
+     "city": "cairo",
+     "main": 1
+    },
+    {
+     "name": "gk_damascus",
+     "stops": [
+      "17171a",
+      "4a4038",
+      "a88c66",
+      "ece2cf"
+     ],
+     "store": true,
+     "city": "damascus",
+     "main": 1
+    },
+    {
+     "name": "gk_dubai",
+     "stops": [
+      "10161f",
+      "23384f",
+      "b98a3a",
+      "f0cf86"
+     ],
+     "store": true,
+     "city": "dubai",
+     "main": 1
+    },
+    {
+     "name": "gk_abudhabi",
+     "stops": [
+      "0e2a38",
+      "c7a55a",
+      "e8dfc4",
+      "2f7486"
+     ],
+     "store": true,
+     "city": "abudhabi",
+     "main": 3
+    },
+    {
+     "name": "gk_amman",
+     "stops": [
+      "3c2420",
+      "8e4a38",
+      "b27f64",
+      "cfa588"
+     ],
+     "store": true,
+     "city": "amman",
+     "main": 2
+    },
+    {
+     "name": "gk_baghdad",
+     "stops": [
+      "0e2548",
+      "1a6f8e",
+      "c2955a",
+      "eed9ad"
+     ],
+     "store": true,
+     "city": "baghdad",
+     "main": 1
+    },
+    {
+     "name": "gk_tripoli",
+     "stops": [
+      "0f2b27",
+      "d6a23f",
+      "f3ead2",
+      "2b7560"
+     ],
+     "store": true,
+     "city": "tripoli",
+     "main": 3
+    },
+    {
+     "name": "gk_algiers",
+     "stops": [
+      "2a1a16",
+      "a63d22",
+      "e0a23a",
+      "f2e4c8"
+     ],
+     "store": true,
+     "city": "algiers",
+     "main": 1
+    },
+    {
+     "name": "gk_beirut",
+     "stops": [
+      "23284a",
+      "9c4338",
+      "c9724f",
+      "efd9bd"
+     ],
+     "store": true,
+     "city": "beirut",
+     "main": 1
+    },
+    {
+     "name": "gk_khartoum",
+     "stops": [
+      "1b2733",
+      "e7b13f",
+      "f3ecdc",
+      "9c4328"
+     ],
+     "store": true,
+     "city": "khartoum",
+     "main": 3
+    }
+   ]
+  },
+  {
+   "slot": "chute",
+   "choices": [
+    {
+     "name": "default",
+     "stops": [],
+     "store": false
+    },
+    {
+     "name": "c_night",
+     "stops": [
+      "15171c",
+      "15171c",
+      "3a3f48",
+      "3a3f48"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_desert",
+     "stops": [
+      "8a7048",
+      "8a7048",
+      "d2bd8e",
+      "d2bd8e"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_sky",
+     "stops": [
+      "2f6db0",
+      "2f6db0",
+      "e8eef4",
+      "e8eef4"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_sunset",
+     "stops": [
+      "c4471f",
+      "c4471f",
+      "f0a033",
+      "f0a033"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_forest",
+     "stops": [
+      "24401e",
+      "24401e",
+      "6b8a3c",
+      "6b8a3c"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_crimson",
+     "stops": [
+      "7a151c",
+      "7a151c",
+      "e6e0d6",
+      "e6e0d6"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_teal",
+     "stops": [
+      "136b6b",
+      "136b6b",
+      "d8e8e2",
+      "d8e8e2"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_snow",
+     "stops": [
+      "9fb0bf",
+      "9fb0bf",
+      "dfe4e8",
+      "dfe4e8"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_royal",
+     "stops": [
+      "342a78",
+      "342a78",
+      "c8a24a",
+      "c8a24a"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_falcon",
+     "stops": [
+      "4a4c50",
+      "4a4c50",
+      "d9d4c6",
+      "d9d4c6"
+     ],
+     "store": true
+    },
+    {
+     "name": "c_gold",
+     "stops": [
+      "1c1a16",
+      "1c1a16",
+      "d9b04a",
+      "d9b04a"
+     ],
+     "store": true
+    },
+    {
+     "name": "ck_riyadh",
+     "stops": [
+      "2c1710",
+      "6b3a22",
+      "9c5f38",
+      "ecd3a2"
+     ],
+     "store": true,
+     "city": "riyadh",
+     "main": 2,
+     "figure": "diamond",
+     "turns": "0312213",
+     "slope": 0
+    },
+    {
+     "name": "ck_jeddah",
+     "stops": [
+      "10312f",
+      "1f6a62",
+      "7fb5a4",
+      "f0e6d2"
+     ],
+     "store": true,
+     "city": "jeddah",
+     "main": 1,
+     "figure": "check",
+     "turns": "1302",
+     "slope": 0
+    },
+    {
+     "name": "ck_cairo",
+     "stops": [
+      "14233f",
+      "1f4f8a",
+      "c8742c",
+      "f1dfb6"
+     ],
+     "store": true,
+     "city": "cairo",
+     "main": 1,
+     "figure": "diamond",
+     "turns": "3021130",
+     "slope": 0
+    },
+    {
+     "name": "ck_damascus",
+     "stops": [
+      "17171a",
+      "4a4038",
+      "a88c66",
+      "ece2cf"
+     ],
+     "store": true,
+     "city": "damascus",
+     "main": 1,
+     "figure": "chevron",
+     "turns": "01232",
+     "slope": 0
+    },
+    {
+     "name": "ck_dubai",
+     "stops": [
+      "10161f",
+      "23384f",
+      "b98a3a",
+      "f0cf86"
+     ],
+     "store": true,
+     "city": "dubai",
+     "main": 1,
+     "figure": "chevron",
+     "turns": "0011230",
+     "slope": 1
+    },
+    {
+     "name": "ck_abudhabi",
+     "stops": [
+      "0e2a38",
+      "c7a55a",
+      "e8dfc4",
+      "2f7486"
+     ],
+     "store": true,
+     "city": "abudhabi",
+     "main": 3,
+     "figure": "check",
+     "turns": "3123",
+     "slope": 0
+    },
+    {
+     "name": "ck_amman",
+     "stops": [
+      "3c2420",
+      "8e4a38",
+      "b27f64",
+      "cfa588"
+     ],
+     "store": true,
+     "city": "amman",
+     "main": 2,
+     "figure": "diamond",
+     "turns": "1322312",
+     "slope": 0
+    },
+    {
+     "name": "ck_baghdad",
+     "stops": [
+      "0e2548",
+      "1a6f8e",
+      "c2955a",
+      "eed9ad"
+     ],
+     "store": true,
+     "city": "baghdad",
+     "main": 1,
+     "figure": "diamond",
+     "turns": "1221013",
+     "slope": 0
+    },
+    {
+     "name": "ck_tripoli",
+     "stops": [
+      "0f2b27",
+      "d6a23f",
+      "f3ead2",
+      "2b7560"
+     ],
+     "store": true,
+     "city": "tripoli",
+     "main": 3,
+     "figure": "check",
+     "turns": "1320",
+     "slope": 0
+    },
+    {
+     "name": "ck_algiers",
+     "stops": [
+      "2a1a16",
+      "a63d22",
+      "e0a23a",
+      "f2e4c8"
+     ],
+     "store": true,
+     "city": "algiers",
+     "main": 1,
+     "figure": "chevron",
+     "turns": "0123210",
+     "slope": 2
+    },
+    {
+     "name": "ck_beirut",
+     "stops": [
+      "23284a",
+      "9c4338",
+      "c9724f",
+      "efd9bd"
+     ],
+     "store": true,
+     "city": "beirut",
+     "main": 1,
+     "figure": "arcade",
+     "turns": "31203",
+     "slope": 0
+    },
+    {
+     "name": "ck_khartoum",
+     "stops": [
+      "1b2733",
+      "e7b13f",
+      "f3ecdc",
+      "9c4328"
+     ],
+     "store": true,
+     "city": "khartoum",
+     "main": 3,
+     "figure": "chevron",
+     "turns": "3312013",
+     "slope": 1
+    }
+   ]
+  }
+ ],
+ "sets": [
+  {
+   "name": "military",
+   "free": true,
+   "civilian": false,
+   "pieces": {}
+  },
+  {
+   "name": "tactical",
+   "free": true,
+   "civilian": false,
+   "pieces": {
+    "top": "black",
+    "pants": "black",
+    "shoes": "black",
+    "head": "night",
+    "face": "black"
+   }
+  },
+  {
+   "name": "urban_ops",
+   "free": true,
+   "civilian": false,
+   "pieces": {
+    "top": "charcoal",
+    "pants": "urban",
+    "shoes": "black",
+    "head": "urban",
+    "face": "black"
+   }
+  },
+  {
+   "name": "civilian",
+   "free": true,
+   "civilian": true,
+   "pieces": {
+    "top": "leather",
+    "pants": "jeans",
+    "shoes": "brown",
+    "head": "olive",
+    "face": "black"
+   }
+  },
+  {
+   "name": "street",
+   "free": true,
+   "civilian": true,
+   "pieces": {
+    "top": "charcoal",
+    "pants": "jeans",
+    "shoes": "black",
+    "head": "olive",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "shemagh",
+   "free": true,
+   "civilian": false,
+   "pieces": {
+    "top": "sand",
+    "pants": "khaki",
+    "shoes": "tan",
+    "head": "desert",
+    "face": "shemagh_red"
+   }
+  },
+  {
+   "name": "falcon",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "falcon",
+    "pants": "charcoal",
+    "shoes": "black",
+    "head": "falcon",
+    "face": "black"
+   }
+  },
+  {
+   "name": "midnight_ops",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "midnight",
+    "pants": "midnight",
+    "shoes": "midnight",
+    "head": "midnight",
+    "face": "black"
+   }
+  },
+  {
+   "name": "dune_ranger",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "dune",
+    "pants": "khaki",
+    "shoes": "suede",
+    "head": "dune",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "forest_guard",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "forest",
+    "pants": "forest",
+    "shoes": "olive",
+    "head": "forest",
+    "face": "shemagh_green"
+   }
+  },
+  {
+   "name": "copper_raider",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "copper",
+    "pants": "khaki",
+    "shoes": "brown",
+    "head": "desert",
+    "face": "sand"
+   }
+  },
+  {
+   "name": "crimson_guard",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "crimson",
+    "pants": "black",
+    "shoes": "black",
+    "head": "crimson",
+    "face": "shemagh_red"
+   }
+  },
+  {
+   "name": "royal",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "royal",
+    "pants": "black",
+    "shoes": "black",
+    "head": "night",
+    "face": "shemagh_black"
+   }
+  },
+  {
+   "name": "ice",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "ice",
+    "pants": "urban",
+    "shoes": "black",
+    "head": "urban",
+    "face": "black"
+   }
+  },
+  {
+   "name": "golden_falcon",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "gold_sand",
+    "pants": "dune",
+    "shoes": "suede",
+    "head": "gold_sand",
+    "face": "shemagh_black"
+   }
+  },
+  {
+   "name": "city_casual",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "linen",
+    "pants": "jeans",
+    "shoes": "sneaker",
+    "head": "ash",
+    "face": "black"
+   }
+  },
+  {
+   "name": "denim_day",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "denim",
+    "pants": "charcoal",
+    "shoes": "sneaker",
+    "head": "ash",
+    "face": "black"
+   }
+  },
+  {
+   "name": "souq_walker",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "rust",
+    "pants": "khaki",
+    "shoes": "brown",
+    "head": "rust",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "teal_street",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "teal",
+    "pants": "black",
+    "shoes": "sneaker",
+    "head": "teal",
+    "face": "black"
+   }
+  },
+  {
+   "name": "night_out",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "plum",
+    "pants": "black",
+    "shoes": "black",
+    "head": "night",
+    "face": "black"
+   }
+  },
+  {
+   "name": "grey_hood",
+   "free": false,
+   "civilian": true,
+   "pieces": {
+    "top": "ash",
+    "pants": "jeans",
+    "shoes": "grey",
+    "head": "ash",
+    "face": "black"
+   }
+  },
+  {
+   "name": "arid_scout",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "arid",
+    "pants": "arid",
+    "shoes": "tan",
+    "head": "arid",
+    "face": "sand"
+   }
+  },
+  {
+   "name": "jungle_raider",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "jungle",
+    "pants": "jungle",
+    "shoes": "olive",
+    "head": "jungle",
+    "face": "shemagh_green"
+   }
+  },
+  {
+   "name": "slate_ops",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "slate",
+    "pants": "slate",
+    "shoes": "grey",
+    "head": "slate",
+    "face": "black"
+   }
+  },
+  {
+   "name": "city_riyadh",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_riyadh",
+    "pants": "khaki",
+    "shoes": "tan",
+    "head": "k_riyadh",
+    "face": "shemagh_red"
+   }
+  },
+  {
+   "name": "city_jeddah",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_jeddah",
+    "pants": "khaki",
+    "shoes": "brown",
+    "head": "k_jeddah",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "city_cairo",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_cairo",
+    "pants": "navy",
+    "shoes": "black",
+    "head": "k_cairo",
+    "face": "sand"
+   }
+  },
+  {
+   "name": "city_damascus",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_damascus",
+    "pants": "charcoal",
+    "shoes": "black",
+    "head": "k_damascus",
+    "face": "black"
+   }
+  },
+  {
+   "name": "city_dubai",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_dubai",
+    "pants": "black",
+    "shoes": "black",
+    "head": "k_dubai",
+    "face": "black"
+   }
+  },
+  {
+   "name": "city_abudhabi",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_abudhabi",
+    "pants": "sand",
+    "shoes": "tan",
+    "head": "k_abudhabi",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "city_amman",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_amman",
+    "pants": "khaki",
+    "shoes": "brown",
+    "head": "k_amman",
+    "face": "shemagh_red"
+   }
+  },
+  {
+   "name": "city_baghdad",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_baghdad",
+    "pants": "navy",
+    "shoes": "brown",
+    "head": "k_baghdad",
+    "face": "sand"
+   }
+  },
+  {
+   "name": "city_tripoli",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_tripoli",
+    "pants": "olive",
+    "shoes": "olive",
+    "head": "k_tripoli",
+    "face": "shemagh_white"
+   }
+  },
+  {
+   "name": "city_algiers",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_algiers",
+    "pants": "black",
+    "shoes": "brown",
+    "head": "k_algiers",
+    "face": "sand"
+   }
+  },
+  {
+   "name": "city_beirut",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_beirut",
+    "pants": "navy",
+    "shoes": "brown",
+    "head": "k_beirut",
+    "face": "black"
+   }
+  },
+  {
+   "name": "city_khartoum",
+   "free": false,
+   "civilian": false,
+   "pieces": {
+    "top": "k_khartoum",
+    "pants": "khaki",
+    "shoes": "tan",
+    "head": "k_khartoum",
+    "face": "shemagh_white"
+   }
+  }
+ ]
+}

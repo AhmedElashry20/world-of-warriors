@@ -5,6 +5,8 @@
 // the shade. Used by the Custom nodes of the materials that Tools/import_plane.py builds.
 #pragma once
 
+#include "/Project/WowWear.ush"
+
 struct FOpSurface
 {
 	float3 Color;
@@ -256,6 +258,13 @@ FOpSurface OpGround(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Sand,
 
 // ---- The canopy. Its places: 0 to 1 across the span and along the chord. The cells' seams, the ripstop's
 // little squares, the folds the air shakes along it; the sun comes through.
+// The cloth's colour where the jumper has one of his own: each cell in one of four (Shaders/WowWear.ush).
+float3 OpCanopyOwn(float2 Uv, float3 D0, float3 D1, float3 D2, float3 D3, float3 T0, float3 T1, float3 T2, float3 Lay)
+{
+	int K = WearCell(Uv, 9.0f, 6.0f, T0, T1, T2, Lay.z, Lay.x, Lay.y);
+	return K == 0 ? D0 : K == 1 ? D1 : K == 2 ? D2 : D3;
+}
+
 FOpSurface OpCanopy(float2 Uv, float2 Uvx, float2 Uvy, float4 Mark, float3 Dye, float3 Second, float Time, float Flutter, float Crumple)
 {
 	float2 M = float2(Uv.x * 7.4, frac(Uv.y * 0.5) * 2 * 2.7);

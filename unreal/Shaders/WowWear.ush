@@ -1,0 +1,83 @@
+// The wardrobe's colours on what a soldier wears and carries (Player/WowOutfit.h sets the numbers): a
+// garment's own cloth dyed or printed, its weave, folds, seams and dirt kept; a weapon's paint over its own
+// metal, its wear kept; a parachute's cells each in a colour of its own. The Godot game's outfit.gdshader,
+// gun_city.gdshader and ChuteModel, said again for this engine.
+#pragma once
+
+float3 WearToSrgb(float3 C) { C = saturate(C); return select(C <= 0.0031308f, C * 12.92f, 1.055f * pow(max(C, 1e-5f), 1.0f / 2.4f) - 0.055f); }
+float3 WearToLinear(float3 C) { C = saturate(C); return select(C <= 0.04045f, C / 12.92f, pow((C + 0.055f) / 1.055f, 2.4f)); }
+
+// One of four colours by a print's grey, with hard edges as a printed cloth has.
+float3 WearBand(float3 A, float3 B, float3 C, float3 D, float P)
+{
+	float X = clamp(P, 0.0f, 0.9999f) * 4.0f;
+	float F = smoothstep(0.88f, 1.0f, frac(X));
+	return X < 1.0f ? lerp(A, B, F) : X < 2.0f ? lerp(B, C, F) : X < 3.0f ? lerp(C, D, F) : D;
+}
+
+// `Own`: the garment's colour as it is (linear). `Print`: the print's grey here. The four colours are as they
+// are written (sRGB), dark to light; `Kind`: 0 as issued, 1 one colour, 2 printed, 3 woven (the print is
+// the thread). `Middle`: how bright the garment's own map is by half. `Skin`: what in it is skin stays.
+float3 WearCloth(float3 Own, float Print, float Kind, float Middle, float Skin, float3 A, float3 B, float3 C, float3 D)
+{
+	if (Kind < 0.5f)
+	{
+		return Own;
+	}
+	float3 S = WearToSrgb(Own);
+	if (Skin > 0.5f && S.r > S.g + 0.08f && S.r > S.b + 0.12f)
+	{
+		return Own;
+	}
+	float3 Dye = Kind < 1.5f ? lerp(B, C, 0.5f) : Kind < 2.5f ? WearBand(A, B, C, D, Print) : lerp(D, A, 1.0f - Print);
+	float Bright = dot(S, float3(0.299f, 0.587f, 0.114f));
+	// (The dye has worn on what stands out, and lies deeper in the seams: what the cloth's own light and dark tell.)
+	float Shade = clamp(1.0f + (Bright / Middle - 1.0f) * 0.85f, 0.45f, 1.35f);
+	float3 Out = Dye * Shade;
+	float Grey = dot(Out, float3(0.299f, 0.587f, 0.114f));
+	Out = lerp(Out, Grey.xxx, 0.10f * saturate(Shade - 1.0f) * 2.0f);
+	return WearToLinear(Out);
+}
+
+// Where a pattern is read on a weapon: `P` its own place (cm), from the side each face looks to, the
+// pattern's rows along the barrel (which lies along Y in every weapon's model).
+float2 WearGunPlace(float3 P, float3 N, float Tile)
+{
+	N = abs(N);
+	float3 Q = P / Tile;
+	return N.x >= N.y && N.x >= N.z ? float2(Q.y, -Q.z) : N.z >= N.y ? float2(Q.y, Q.x) : float2(Q.x, -Q.z);
+}
+
+// `Own`: the weapon's colour (linear); `Kind`: 0 as it comes, 1 `Paint` over it, 2 the pattern `Picture` (linear).
+// `Bare`: 0 .. 1, where hands have worn a finish to the metal.
+float3 WearGun(float3 Own, float Kind, float3 Paint, float3 Picture, float Bare)
+{
+	if (Kind < 0.5f)
+	{
+		return Own;
+	}
+	float Bright = pow(max(dot(Own, float3(0.2126f, 0.7152f, 0.0722f)), 1e-5f), 0.4545f);
+	float3 Coat = Kind < 1.5f ? Paint : Picture;
+	// Its own light and dark kept over the enamel; what is darkest in it (rubber, a sight's body) stays so.
+	float3 Out = Coat * lerp(0.30f, 0.98f, smoothstep(0.04f, 0.42f, Bright));
+	return lerp(Out, max(Own, 0.30f), 0.75f * Bare);
+}
+
+// The cell a place of the canopy is in, across (0 ..) and back from the front edge.
+int WearCell(float2 Uv, float Cells, float Rows, float3 Turns0, float3 Turns1, float3 Turns2, float Count, float Figure, float Slope)
+{
+	int Across = (int)clamp(floor(Uv.x * Cells), 0.0f, Cells - 1.0f);
+	int Along = (int)clamp(floor(frac(Uv.y * 0.5f) * 2.0f * Rows), 0.0f, Rows - 1.0f);
+	if (Figure < 0.5f)
+	{
+		return (Across & 1) ? 3 : 0;
+	}
+	int Aside = abs(Across - (int)(Cells * 0.5f));
+	int I = Figure < 1.5f ? Along + Aside * (int)Slope
+		: Figure < 2.5f ? (int)abs((float)Along - (Rows - 1.0f) * 0.5f) + Aside
+		: Figure < 3.5f ? ((Along / 2 + Aside) % 2) * 2 + (Along % 2)
+		: (Along == 0 ? 0 : 1 + (Aside % 2) + ((float)Along > Rows * 0.5f ? 2 : 0));
+	I = I % max(1, (int)Count);
+	float V = I < 3 ? Turns0[I] : I < 6 ? Turns1[I - 3] : Turns2[I - 6];
+	return (int)(V + 0.5f);
+}

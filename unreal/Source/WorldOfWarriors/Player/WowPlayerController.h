@@ -69,6 +69,9 @@ public:
 	// Asks for that one of the things in reach (the touch screen's list); the server judges it as any other.
 	UFUNCTION(Server, Reliable)
 	void ServerTake(AWowPickup* Thing);
+	// What he wears (Wow::Store::Wardrobe::Pack): looks only, for the others to see.
+	UFUNCTION(Server, Reliable)
+	void ServerWear(const TArray<uint8>& Numbers);
 	// Server: the body leaves with the player (a logout): Life mode keeps its gear first.
 	virtual void PawnLeavingGame() override;
 
@@ -226,6 +229,10 @@ private:
 	uint32 ScreenButtons(uint32 Held, float DeltaTime);
 	// Once his soldier stands: the name and the gun chosen in the lobby go to the server.
 	void TellChoices();
+	// A match that was played to its end, counted once for what he has (Online/WowStore.h).
+	void CountMatch();
+	bool bInMatch = false;
+	FString MatchName;
 	void OnNightVision();
 	void OnSheetUp();
 	void OnSheetDown();

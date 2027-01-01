@@ -164,6 +164,7 @@ public:
 	bool NearestCar(const FVector& To, FVector& Out);
 	// The nearest stall with something on it.
 	bool NearestStall(const FVector& To, FVector& Out);
+	int32 NumStalls() const { return Stalls.Num(); }
 	// The nearest of the shops' goods whose shape's name begins so.
 	bool NearestGoods(const FVector& To, const FString& Begins, FVector& Out);
 	int32 LooseLying() const { return Pieces.Num(); }

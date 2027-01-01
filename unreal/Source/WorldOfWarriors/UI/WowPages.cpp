@@ -18,6 +18,7 @@
 #include "Misc/Paths.h"
 #include "Online/WowAccountSubsystem.h"
 #include "Online/WowOnline.h"
+#include "Online/WowPacks.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Serialization/JsonReader.h"
@@ -104,6 +105,13 @@ namespace
 		return C.Mode == FName("story") ? UWowUiSubsystem::Missions().FindByPredicate([&C](const FWowOffer& M) { return M.Id == C.Mission; }) : nullptr;
 	}
 
+	// Where it is played, a mission's own place or the player's choice.
+	FName PlaceOf(const FWowMatchChoice& C)
+	{
+		const FWowOffer* M = MissionOf(C);
+		return M ? M->Level : C.Map;
+	}
+
 	// The match in a line: the place, the hour and, where they are the player's to choose, the sides.
 	FText LineOf(const FWowMatchChoice& C)
 	{
@@ -155,6 +163,7 @@ public:
 		Add("ui_globe", TEXT("ui.home.together"), [S]() { S->Go(EWowPage::Together); });
 		Add("wpn_assault_rifle", TEXT("ui.home.weapons"), [S]() { S->Go(EWowPage::Weapons); });
 		Add("ui_soldier", TEXT("ui.home.soldier"), [S]() { S->Go(EWowPage::Soldier); });
+		Add("star8", TEXT("lobby.shop"), [S]() { S->Go(EWowPage::Store); });
 		Add("btn_settings", TEXT("menu.settings"), [S]() { S->Go(EWowPage::Settings); });
 		Add("ui_credits", TEXT("ui.home.credits"), [S]() { S->Go(EWowPage::Credits); });
 		Add("ui_quit", TEXT("menu.quit"), [S]() { AskQuit(*S); });
@@ -352,8 +361,17 @@ public:
 						+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Terms, SBox)]
 						+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 14.f, 4.f, 0.f)
 						[
-							SNew(SWowButton).Look(SWowButton::ELook::Main).Icon("ui_play").Text(Str(TEXT("ui.play.start"))).Height(72.f).TextSize(28.f).OnPress([this]() {
+							SNew(SWowButton).Look(SWowButton::ELook::Main).Icon("ui_play").Height(72.f).TextSize(28.f).Text_Lambda([this]() {
+								// (A city that is not here yet: how far it is, and the press fetches it.)
+								const UWowPacks* Packs = UWowPacks::Of(Shell->Owner());
+								return Packs && !Packs->IsHere(PlaceOf(Choice)) ? Packs->WordsOf(PlaceOf(Choice)) : Str(TEXT("ui.play.start"));
+							}).OnPress([this]() {
 								KeepChoice(Choice);
+								if (UWowPacks* Packs = UWowPacks::Of(Shell->Owner()); Packs && !Packs->IsHere(PlaceOf(Choice)))
+								{
+									Packs->Press(PlaceOf(Choice));
+									return;
+								}
 								if (UWowUiSubsystem* Ui = UWowUiSubsystem::Get(Shell->Owner()))
 								{
 									Ui->StartMatch(Choice);
@@ -523,6 +541,72 @@ private:
 
 // ---------------------------------------------------------------- The cities
 
+// One of them: dark with what is to be said of it while it is not on the disk, and a line that fills.
+class SWowPlaceTile : public SWowTile
+{
+public:
+	SLATE_BEGIN_ARGS(SWowPlaceTile) {}
+		SLATE_ARGUMENT(FWowOffer, Place)
+		SLATE_ARGUMENT(TFunction<void()>, OnPress)
+		SLATE_ARGUMENT(TFunction<bool()>, IsChosen)
+	SLATE_END_ARGS()
+	void Construct(const FArguments& Args, const UObject* World)
+	{
+		City = Args._Place.Id;
+		Packs = UWowPacks::Of(World);
+		SWowTile::Construct(SWowTile::FArguments().Picture(Args._Place.Picture).Text(Str(Args._Place.NameKey)).Aspect(0.f).OnPress(Args._OnPress).IsChosen(Args._IsChosen));
+		Look();
+	}
+	virtual void Tick(const FGeometry& Geo, const double Now, const float Dt) override
+	{
+		SWowTile::Tick(Geo, Now, Dt);
+		Look();
+	}
+
+protected:
+	virtual void Draw(const FWowPen& Pen) const override
+	{
+		SWowTile::Draw(Pen);
+		if (State == EWowPack::Here)
+		{
+			return;
+		}
+		const FVector2f S = Pen.Size;
+		const bool bComes = State == EWowPack::Coming || State == EWowPack::Checking;
+		Pen.Box({0.f, 0.f}, S, Rgb(0x050807, bComes ? 0.35f : 0.55f), Round(8.f), 3);
+		Pen.Icon(State == EWowPack::Failed ? FName("ui_warning") : FName("ui_down"), {S.X * 0.5f, S.Y * 0.34f}, FMath::Min(54.f, S.Y * 0.28f), State == EWowPack::Failed ? Colour::Brass : Colour::Bright, 4, true);
+		Line.Fit(Pen.Geo.Scale, S.X - 24.f, 17.f);
+		Pen.Text(Line, {S.X * 0.5f, S.Y * 0.58f}, FLinearColor::White, {0.5f, 0.5f}, 5);
+		if (Share > 0.f)
+		{
+			const float Long = S.X - 40.f, At = S.Y * 0.68f;
+			Pen.Box({20.f, At}, {Long, 6.f}, FLinearColor(1.f, 1.f, 1.f, 0.22f), Round(3.f), 4);
+			Pen.Box(Pen.Side(20.f, At, Long * Share), {Long * Share, 6.f}, Colour::Brass, Round(3.f), 5);
+		}
+	}
+
+private:
+	void Look()
+	{
+		const UWowPacks* P = Packs.Get();
+		State = P ? P->StateOf(City) : EWowPack::Here;
+		Share = State == EWowPack::Here ? 0.f : P->ShareOf(City);
+		const FText Now = State == EWowPack::Here ? FText::GetEmpty() : P->WordsOf(City);
+		if (const FString Told = Now.ToString(); Told != Was)
+		{
+			Was = Told;
+			Line.Set(Now);
+		}
+	}
+
+	FName City;
+	TWeakObjectPtr<UWowPacks> Packs;
+	EWowPack State = EWowPack::Here;
+	float Share = 0.f;
+	FString Was;
+	mutable FWowLabel Line{17.f, true};
+};
+
 class SWowPlaces : public SWowPage
 {
 public:
@@ -533,6 +617,7 @@ public:
 	{
 		SWowShell* S = &Of;
 		const FName Now = LastChoice().Map;
+		Packs = UWowPacks::Of(Of.Owner());
 		All = UWowUiSubsystem::Maps();
 		// Up to six in a line, and no more lines than they need: few cities, larger pictures.
 		const int32 Across = All.Num() <= 4 ? FMath::Max(1, All.Num()) : All.Num() <= 8 ? 4 : All.Num() <= 10 ? 5 : 6;
@@ -551,7 +636,12 @@ public:
 					continue;
 				}
 				const FName Id = All[I].Id;
-				TSharedRef<SWowTile> T = SNew(SWowTile).Picture(All[I].Picture).Text(Str(All[I].NameKey)).Aspect(0.f).IsChosen([Now, Id]() { return Now == Id; }).OnPress([S, Id]() {
+				TSharedRef<SWowPlaceTile> T = SNew(SWowPlaceTile, Of.Owner()).Place(All[I]).IsChosen([Now, Id]() { return Now == Id; }).OnPress([S, Id]() {
+					if (UWowPacks* Fetched = UWowPacks::Of(S->Owner()); Fetched && !Fetched->IsHere(Id))
+					{
+						Fetched->Press(Id);
+						return;
+					}
 					FWowMatchChoice Choice = LastChoice();
 					Choice.Map = Id;
 					KeepChoice(Choice);
@@ -583,13 +673,56 @@ public:
 				[
 					Words(TAttribute<FText>::CreateLambda([this]() { return All.IsValidIndex(Lit) ? Str(All[Lit].NoteKey) : FText::GetEmpty(); }), 20.f, false, Colour::Sand)
 				]
+				// One that was fetched, off the disk again.
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16.f, 0.f, 0.f, 0.f)
+				[
+					SNew(SBox).Visibility_Lambda([this]() { return MayRemove() ? EVisibility::Visible : EVisibility::Hidden; })
+					[
+						SNew(SWowButton).Width(380.f).Height(48.f).TextSize(17.f).Text_Lambda([this]() { return MayRemove() ? Fill(TEXT("packs.remove"), {{TEXT("size"), Packs->SizeHere(All[Lit].Id)}}) : FText::GetEmpty(); })
+							.OnPress([this]() { AskRemove(); })
+					]
+				]
 			]
 		];
 	}
 	virtual TSharedPtr<SWidget> First() const override { return Start; }
 	virtual FText Title() const override { return Str(TEXT("ui.play.places")); }
+	virtual bool Pressed(const FKey& Key) override
+	{
+		if ((Key == EKeys::Delete || Key == EKeys::Gamepad_FaceButton_Left) && MayRemove())
+		{
+			AskRemove();
+			return true;
+		}
+		return false;
+	}
+	virtual void AddPrompts(TArray<FWowPrompt>& Out) const override
+	{
+		if (MayRemove())
+		{
+			Out.Add({EKeys::Delete, EKeys::Gamepad_FaceButton_Left, Str(TEXT("packs.do_remove"))});
+		}
+	}
 
 private:
+	bool MayRemove() const { return Packs.IsValid() && All.IsValidIndex(Lit) && Packs->MayRemove(All[Lit].Id); }
+	void AskRemove()
+	{
+		if (!MayRemove())
+		{
+			return;
+		}
+		const FName City = All[Lit].Id;
+		TWeakObjectPtr<UWowPacks> Of = Packs;
+		Shell->Ask(Str(All[Lit].NameKey), Fill(TEXT("packs.remove_sure"), {{TEXT("size"), Packs->SizeHere(City)}}), Str(TEXT("packs.remove_yes")), Str(TEXT("packs.remove_no")), [Of, City]() {
+			if (Of.IsValid() && Of->Remove(City))
+			{
+				UWowUiSubsystem::Play("confirm");
+			}
+		});
+	}
+
+	TWeakObjectPtr<UWowPacks> Packs;
 	TArray<FWowOffer> All;
 	int32 Lit = INDEX_NONE;
 	TSharedPtr<SWidget> Start;
@@ -948,6 +1081,7 @@ public:
 		Side->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 10.f)[Heading(TEXT("ui.soldier.kit"))];
 		Side->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 18.f)[SNew(SBox).HeightOverride(238.f)[SNew(SWowDrawing).Draw([this, S](const FWowPen& Pen, double) { DrawKit(Pen, *S); })]];
 		Side->AddSlot().AutoHeight()[Arms];
+		Side->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[SNew(SWowButton).Icon("vest_2").Text(Str(TEXT("wardrobe.title"))).OnPress([S]() { WowPages::StoreSide = 0; S->Go(EWowPage::Store); })];
 		// (Where nothing keeps accounts there is nothing to show of one.)
 		if (const UWowAccountSubsystem* Kept = UWowAccountSubsystem::Of(Of.Owner()); Kept && Kept->IsOn())
 		{
@@ -1158,6 +1292,8 @@ TSharedRef<SWowPage> WowPages::Make(EWowPage Which, SWowShell& Shell)
 		return SNew(SWowGuns, Shell);
 	case EWowPage::Soldier:
 		return SNew(SWowSoldierPage, Shell);
+	case EWowPage::Store:
+		return Store(Shell);
 	case EWowPage::Account:
 		return Account(Shell);
 	case EWowPage::Settings:

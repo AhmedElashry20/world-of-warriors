@@ -6,6 +6,7 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Rules/WowWardrobe.h"
 #include "Templates/SharedPointer.h"
 
 #include "WowLookComponent.generated.h"
@@ -46,13 +47,18 @@ public:
 	bool FallDown();
 	// Something to be ready for (a shot near by, a hit): the weapon comes up and stays up a while.
 	void Alert();
+	// Dressed in this whatever his player's state says (the menu's soldier before the mirror).
+	void TryOn(const Wow::Store::Outfit& O);
+	const Wow::Store::Outfit& Wears() const { return Worn; }
 
 private:
 	AWowCharacter* Soldier() const;
 	void Dress();
 	// How it is held, and which model it is (none: its kind's own).
 	void HoldWeapon(FName NewHold, FName NewModel);
-	void ShowTeam(int32 Team);
+	// His team's cloth, and over it what he wears of the wardrobe.
+	void ShowClothes(int32 Team, const TArray<uint8>& Wire);
+	void PaintGuns();
 	void MoveBody(float DeltaTime);   // (WowLookBody.cpp)
 	void MoveFall(float DeltaTime);
 	void LieStill(float DeltaTime);
@@ -113,4 +119,7 @@ private:
 	bool bOwnModel = false;
 	bool bDressed = false;
 	int32 ShownTeam = -2;
+	TArray<uint8> ShownOutfit;
+	Wow::Store::Outfit Worn;
+	bool bTrying = false;
 };

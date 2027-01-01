@@ -643,6 +643,32 @@ FWowSurface WowModernThing(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 	return S;
 }
 
+// Chips of stone lying close in cement: 1 inside one, 0 between them; `Id` which (0 .. 1). `P`: chips along and across.
+float WowChips(float2 P, out float Id)
+{
+	float2 C = floor(P), In = P - C;
+	float Near = 9.0f, Next = 9.0f;
+	Id = 0.0f;
+	for (int Y = -1; Y <= 1; ++Y)
+	{
+		for (int X = -1; X <= 1; ++X)
+		{
+			float2 O = float2(X, Y);
+			float One = WowHash(C + O), Two = WowHash(C + O + 17.3f);
+			float2 D = O + 0.5f + 0.84f * (float2(One, Two) - 0.5f) - In;
+			float L = length(D) * (0.80f + 0.45f * WowHash(C + O + 5.7f));
+			Next = min(Next, max(L, Near));
+			if (L < Near)
+			{
+				Next = Near;
+				Near = L;
+				Id = WowHash(C + O + 31.9f);
+			}
+		}
+	}
+	return smoothstep(0.03f, 0.15f, Next - Near);
+}
+
 // The ground. `What`: asphalt, slabs, blocks, lawn, sand, kerb, the lake's bed, boards, terrazzo, tiles for the blind.
 FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 Eye, float3 Vc, float2 Uv, float2 What, Texture2D Weather, Texture2D Tar, Texture2D TarN, Texture2D TarR, Texture2D Sand, Texture2D SandN, float Wet, float Rain, float T, float Night)
 {
@@ -783,10 +809,11 @@ FWowSurface WowModernFloor(float3 Pu, float3 Dxu, float3 Dyu, float3 Nu, float3 
 	else if (Kind == 8)
 	{
 		// Terrazzo in a hall: chips in cement, polished, brass between the bays.
-		float2 G = P * 95.0f;
-		float Chip = WowHash(floor(G)), Shown = saturate(1.0f - Foot * 95.0f);
+		float Chip = 0.0f, Shown = saturate(1.15f - Foot * 62.0f), Stone = WowChips(P * 62.0f, Chip);
 		float3 C = WowLinear(Vc);
-		C *= lerp(1.0f, Chip < 0.16f ? 0.52f : Chip > 0.84f ? 1.28f : 1.0f, Shown) * (0.95f + 0.08f * Mid.x);
+		// (Most are of the cement's own colour and show by their edge alone; some dark, some white, a few of warm marble.)
+		float3 Kinds = Chip < 0.20f ? 0.46f : Chip > 0.80f ? 1.34f : Chip > 0.70f ? float3(1.20f, 1.02f, 0.84f) : 1.05f;
+		C *= lerp(1.0f, lerp(0.90f, Kinds, Stone), Shown) * (0.95f + 0.08f * Mid.x);
 		float Brass = max(WowRule(P.x / 2.4f, 0.0025f, Px.x / 2.4f), WowRule(P.y / 2.4f, 0.0025f, Px.y / 2.4f));
 		S.Color = lerp(C, float3(0.42f, 0.29f, 0.12f), Brass);
 		S.Metal = Brass * 0.8f;

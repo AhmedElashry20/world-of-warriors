@@ -521,6 +521,7 @@ void AWowWarGameMode::SyncModeState()
 
 AWowFreeForAllGameMode::AWowFreeForAllGameMode()
 {
+	bBotsDress = true;
 	TeamSize = 1;
 	ScoreLimit = 20;
 	TimeLimit = 480.f;

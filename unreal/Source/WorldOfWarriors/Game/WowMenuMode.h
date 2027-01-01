@@ -74,6 +74,7 @@ private:
 	static FShot ShotOf(EWowPage Page);
 	FShot Now;
 	FShot To;
+	EWowPage PageNow{};
 	bool bPlaced = false;
 	FVector Feet = FVector::ZeroVector;
 	float Way = 0.f;        // the yaw from the camera to him
@@ -82,6 +83,13 @@ private:
 	float Mirror = 1.f;     // -1: the words are on the right (Arabic)
 	double Clock = 0.0;
 	FName Held;
+	// The parachute of the store's side for them, open over the street behind him.
+	void ShowWing();
+	UPROPERTY()
+	class UStaticMeshComponent* Wing = nullptr;
+	UPROPERTY()
+	class UMaterialInstanceDynamic* WingCloth = nullptr;
+	float WingIn = 0.f;
 };
 
 UCLASS()

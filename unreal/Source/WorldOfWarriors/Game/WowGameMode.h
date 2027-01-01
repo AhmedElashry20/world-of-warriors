@@ -58,6 +58,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	bool bBots = true;
 
+	// They dress as they like out of the wardrobe (Wow::Store::OfBot), where a side is not told by its cloth.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bBotsDress = false;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	TSubclassOf<AWowBotController> BotControllerClass;
 

@@ -13,8 +13,10 @@
 #include "Game/WowGameState.h"
 #include "Game/WowUserSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/WowStore.h"
 #include "Player/WowArmsComponent.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowOutfit.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowHudMath.h"
 #include "UI/WowShell.h"
@@ -375,6 +377,43 @@ void AWowPlayerController::TellChoices()
 		SetName(S.PlayerName.IsEmpty() ? TEXT("WARRIOR") : S.PlayerName);
 	}
 	ChooseGun(S.Primary);
+	if (const UWowStore* Store = UWowStore::Of(this))
+	{
+		ServerWear(Store->Wire());
+	}
+}
+
+void AWowPlayerController::ServerWear_Implementation(const TArray<uint8>& Numbers)
+{
+	// (Whether he owns it only his own device knows, until the accounts' service keeps it: it is looks alone.)
+	if (AWowPlayerState* PS = GetPlayerState<AWowPlayerState>())
+	{
+		PS->Outfit = WowOutfit::Clean(Numbers);
+	}
+}
+
+void AWowPlayerController::CountMatch()
+{
+	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
+	const AWowPlayerState* PS = GetPlayerState<AWowPlayerState>();
+	if (!GS || !PS || GS->bWorld)
+	{
+		return;
+	}
+	if (GS->Phase != EWowMatchPhase::Results)
+	{
+		if (GS->Phase == EWowMatchPhase::Playing && !bInMatch)
+		{
+			bInMatch = true;
+			MatchName = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+		}
+		return;
+	}
+	if (UWowStore* Store = bInMatch ? UWowStore::Of(this) : nullptr)
+	{
+		Store->MatchOver(MatchName, Wow::Store::XpOf(PS->MatchScore, GS->Winner >= 0 && GS->Winner == PS->Team, GS->Winner < 0));
+	}
+	bInMatch = false;
 }
 
 void AWowPlayerController::ChooseGun(FName Row)

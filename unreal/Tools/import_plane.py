@@ -207,9 +207,13 @@ def masters():
     g.time()
     g.colour("Dye", (0.255, 0.225, 0.125, 1))
     g.colour("Second", (0.10, 0.105, 0.065, 1))
-    for n, v in (("Flutter", 0.35), ("Crumple", 0.0), ("Seen", 1.0)):
+    for n, v in (("Flutter", 0.35), ("Crumple", 0.0), ("Seen", 1.0), ("Own", 0.0)):
         g.scalar(n, v)
-    out["canopy"] = g.surface(MARK + """FOpSurface S = OpCanopy(Uv, Uvx, Uvy, Mark, Dye, Second, Time, Flutter, Crumple);
+    # (The jumper's own canopy: four colours and how they lie, Player/WowOutfit.cpp.)
+    for n in ("Dye0", "Dye1", "Dye2", "Dye3", "Turns0", "Turns1", "Turns2", "Lay"):
+        g.colour(n, (0, 0, 0, 1))
+    out["canopy"] = g.surface(MARK + """if (Own > 0.5f) { Dye = OpCanopyOwn(Uv, Dye0, Dye1, Dye2, Dye3, Turns0, Turns1, Turns2, Lay); Second = Dye; }
+FOpSurface S = OpCanopy(Uv, Uvx, Uvy, Mark, Dye, Second, Time, Flutter, Crumple);
 S.Normal = normalize(mul(S.Normal, Parameters.TangentToWorld));
 if (Crumple > 0)
 {

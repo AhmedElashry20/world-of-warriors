@@ -363,13 +363,18 @@ void UWowFxSubsystem::StepClouds(float DeltaTime)
 		C.Slid += (C.Drift + FVector(0.0, 0.0, 22.0)) * DeltaTime;
 		const float Thin = static_cast<float>(1.0 - FMath::Clamp((Age - Wow::Throwables::SmokeTime) / CloudFades, 0.0, 1.0));
 		UStaticMeshComponent* B = CloudBodies[I];
-		B->SetWorldLocation(Mid);
-		B->SetWorldScale3D(FVector(R * 2.0 * 1.45 / 100.0));
+		// Its thin skirt lies wider on the ground than what hides a man, and a tail of it goes off down the wind: how far, in radii.
+		const FVector Way = C.Drift.GetSafeNormal2D(1e-6, FVector(0.6, 0.8, 0.0));
+		const double Tail = FMath::GetMappedRangeValueClamped(FVector2D(20.0, 260.0), FVector2D(1.6, 4.2), C.Drift.Size2D()) * FMath::Clamp(Age / 7.0, 0.15, 1.0);
+		// (The box the shader marches through: FxCloud has the same.)
+		B->SetWorldLocation(Mid + (Way * Tail * 0.5 + FVector(0.0, 0.0, 0.55)) * R);
+		B->SetWorldScale3D(FVector(2.3 + Tail * 0.5 * FMath::Abs(Way.X), 2.3 + Tail * 0.5 * FMath::Abs(Way.Y), 1.95) * R * 2.0 / 100.0);
 		B->SetVisibility(true);
 		if (UMaterialInstanceDynamic* M = CloudLooks[I])
 		{
 			M->SetVectorParameterValue(TEXT("Ball"), FLinearColor(static_cast<float>(Mid.X), static_cast<float>(Mid.Y), static_cast<float>(Mid.Z), static_cast<float>(R)));
 			M->SetVectorParameterValue(TEXT("Drift"), FLinearColor(FVector(C.Slid)));
+			M->SetVectorParameterValue(TEXT("Lee"), FLinearColor(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Tail), 0.f));
 			M->SetScalarParameterValue(TEXT("Seed"), C.Seed);
 			M->SetScalarParameterValue(TEXT("Thin"), Thin * Thin);
 		}

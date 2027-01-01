@@ -11,6 +11,7 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import dyed  # noqa: E402
 import weathered  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -105,6 +106,7 @@ def master(name, clear=False):
         glow = node(unreal.MaterialExpressionVectorParameter, parameter_name="Glow", default_value=unreal.LinearColor(0, 0, 0, 1))
         MEL.connect_material_property(glow, "", P.MP_EMISSIVE_COLOR)
     if not clear:
+        dyed.given(m)
         weathered.given(m)
     MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True)
     MEL.set_base_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE, True)     # (the weapons)

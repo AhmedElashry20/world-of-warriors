@@ -8,6 +8,7 @@
 #include "Game/WowBackendSubsystem.h"
 #include "Game/WowServerLink.h"
 #include "Kismet/GameplayStatics.h"
+#include "Online/WowStore.h"
 #include "Online/WowTogether.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -17,6 +18,7 @@
 #include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowOutfit.h"
 #include "Player/WowPlayerController.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowOnlineRules.h"
@@ -625,6 +627,10 @@ void AWowGameMode::BalanceBots()
 			PS->MatchId = Id;
 			PS->Team = Match->TeamFor(Id);
 			PS->SetPlayerName(FString::Printf(TEXT("BOT %d"), -Id));
+			if (bBotsDress)
+			{
+				PS->Outfit = WowOutfit::ToWire(Wow::Store::OfBot(UWowStore::Wardrobe(), static_cast<unsigned>(-Id)));
+			}
 		}
 		if (BotLevel >= 0)
 		{
