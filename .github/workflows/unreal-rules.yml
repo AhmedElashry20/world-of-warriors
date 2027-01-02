@@ -11,14 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The map of the Arab world is in git's large files: only that one is fetched, and kept for the next run.
+      # The map of the Arab world and its districts are in git's large files: only those are fetched, and kept for the next run.
       - uses: actions/cache@v4
         with:
           path: .git/lfs
-          key: lfs-world-${{ hashFiles('data/world/arab_world.json') }}
+          key: lfs-world-${{ hashFiles('data/world/*.json') }}
           enableCrossOsArchive: true
       - name: the map the travel tests read
-        run: git lfs install --local && git lfs pull --include="data/world/arab_world.json"
+        run: git lfs install --local && git lfs pull --include="data/world/*.json"
       - name: rules tests (g++, clang, sanitizers)
         run: |
           set -o pipefail
@@ -32,14 +32,14 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      # The map of the Arab world is in git's large files: only that one is fetched, and kept for the next run.
+      # The map of the Arab world and its districts are in git's large files: only those are fetched, and kept for the next run.
       - uses: actions/cache@v4
         with:
           path: .git/lfs
-          key: lfs-world-${{ hashFiles('data/world/arab_world.json') }}
+          key: lfs-world-${{ hashFiles('data/world/*.json') }}
           enableCrossOsArchive: true
       - name: the map the travel tests read
-        run: git lfs install --local && git lfs pull --include="data/world/arab_world.json"
+        run: git lfs install --local && git lfs pull --include="data/world/*.json"
       - name: rules tests (Apple clang, strict)
         run: |
           set -o pipefail
