@@ -14937,8 +14937,9 @@ Pictures: `docs/screens/2027-01-01_ground_and_fire/`.
   It is on his uniform, his own sleeves and gloves as he sees them, and the cloth on his head.
 - **Through his own eyes**: flames lick up low at the sides of the screen, the edges glow orange, and the fire crackles close by. The middle stays clear to aim.
 - The harm is as it was: 12 health a second while in the flames, nothing for clothes still alight.
-- **The tests on GitHub had failed since 2026-12-30**, unnoticed. Three causes, all mended: a function of the dressing's rules was defined twice and GCC could not choose;
-  the ambience's tests found their data only when started from `unreal/`; and the doors' grid shifted a negative number (harmless where it ran, but undefined).
+- **The tests on GitHub had failed since 2026-12-30**, unnoticed. The causes: a function of the dressing's rules was defined twice and GCC could not choose, and it refused two more lines;
+  the ambience's tests found their data only when started from `unreal/`; the travel tests' map is in git's large files and was never fetched there; and the doors' grid shifted a
+  negative number (harmless where it ran, but undefined).
 - **The players' build of the Mac app** (Shipping, 6.3 GB, 23 maps, none missing).
 
 **Checked**

@@ -204,7 +204,8 @@ TEST(body_holds_each_weapon_by_its_own_grips)
 			Check(Off(A, Body::L) < 0.095, What + ": the left hand on its own (" + std::to_string(Off(A, Body::L)) + " m)");
 			if (Aimed)
 			{
-				const Body::Gun& G = Body::GunOf(A.Order.Kind, Key);
+				const std::string Row = Key;
+				const Body::Gun& G = Body::GunOf(A.Order.Kind, Row);
 				const Vec3 Eye = A.Mover.WeaponAt.Inverse().At(A.Bone(Man().Rig.Head).At(Man().Rig.HeadEye)) - G.Sight * G.Size;
 				Check(std::hypot(Eye.X, Eye.Y) < 0.025 && Eye.Z > 0.03, What + ": the eye behind the sight (" + std::to_string(std::hypot(Eye.X, Eye.Y)) + " m off)");
 			}

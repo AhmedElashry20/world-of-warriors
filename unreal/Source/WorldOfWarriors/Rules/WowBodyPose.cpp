@@ -1197,11 +1197,11 @@ Place Mover::Loading(const Work& W, const Gun& Of, const Place& At, const Place&
 		if (bPistol)
 		{
 			// (The empty one drops by itself.)
-			Way = {{0.0, Fore, 0.5}, {0.24, Belt, 0.4}, {0.36, Belt, 0.1}, {0.58, Under, 0.1}, {0.68, Mag, 0.1}, {0.72, Mag, 0.2}, {0.82, Bolt, 0.2}, {0.86, {Bolt.Q, Bolt.P + At.Q.Turn({0.0, 0.0, 0.035})}, 0.1}, {1.0, Fore, 0.3}};
+			Way = std::vector<Stop>{{0.0, Fore, 0.5}, {0.24, Belt, 0.4}, {0.36, Belt, 0.1}, {0.58, Under, 0.1}, {0.68, Mag, 0.1}, {0.72, Mag, 0.2}, {0.82, Bolt, 0.2}, {0.86, {Bolt.Q, Bolt.P + At.Q.Turn({0.0, 0.0, 0.035})}, 0.1}, {1.0, Fore, 0.3}};
 		}
 		else
 		{
-			Way = {{0.0, Fore, 0.6}, {0.10, Mag, 0.3}, {0.13, Mag, 0.0}, {0.22, Under, 0.0}, {0.38, Belt, 0.1}, {0.46, Belt, 0.1}, {0.62, Under, 0.0}, {0.69, Mag, 0.0}, {0.74, Mag, 0.2}, {0.83, Bolt, 0.6}, {0.86, Bolt, 0.6}, {0.97, Fore, 0.4}, {1.0, Fore, 0.0}};
+			Way = std::vector<Stop>{{0.0, Fore, 0.6}, {0.10, Mag, 0.3}, {0.13, Mag, 0.0}, {0.22, Under, 0.0}, {0.38, Belt, 0.1}, {0.46, Belt, 0.1}, {0.62, Under, 0.0}, {0.69, Mag, 0.0}, {0.74, Mag, 0.2}, {0.83, Bolt, 0.6}, {0.86, Bolt, 0.6}, {0.97, Fore, 0.4}, {1.0, Fore, 0.0}};
 		}
 		if (T > 0.13 && T < 0.69)
 		{
