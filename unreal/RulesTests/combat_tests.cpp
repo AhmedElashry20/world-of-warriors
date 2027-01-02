@@ -500,6 +500,21 @@ TEST(flames_burn_who_stands_in_them)
 	Check(!Flames::Holds(0.0, 3.0, 2.6) && !Flames::Holds(0.0, -3.0, 2.6), "not a storey over it, nor under it");
 	// A man of full health has the time to get out of it, and not to stay.
 	Check(100.0 / Flames::PerSecond > 6.0 && 100.0 / Flames::PerSecond < 12.0, "it kills in six to twelve seconds");
+	// His clothes: alight soon, out some while after he is, and black from then on.
+	double Burns = 0.0, Black = 0.0;
+	for (int I = 0; I < 60; ++I)
+	{
+		Burns = Flames::Burning(Burns, true, 1.0 / 60.0);
+		Black = Flames::Blackened(Black, Burns, 1.0 / 60.0);
+	}
+	Check(Burns == 1.0 && Black > 0.05 && Black < 0.3, "a second in it: alight, and singed");
+	const double Was = Black;
+	for (int I = 0; I < 180; ++I)
+	{
+		Burns = Flames::Burning(Burns, false, 1.0 / 60.0);
+		Black = Flames::Blackened(Black, Burns, 1.0 / 60.0);
+	}
+	Check(Burns == 0.0 && Black > Was && Black < 1.0, "three seconds out of it: out, and as black as it left him");
 }
 
 TEST(grenade_throws)

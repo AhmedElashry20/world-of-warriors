@@ -60,7 +60,10 @@ public:
 	void CarBurst(const FVector& Middle, const FQuat& Turn, const FVector& Half);
 	void CarSmoke(const FVector& At, float Black, float Much);
 	// A flame on `Foot` for the next second or so, `Wide` cm across its picture: a fire is a few of these, one after another.
-	void Flame(const FVector& Foot, float Wide, float Tall, float Burns);
+	// `Carried`: the speed of whoever it burns on (cm/s).
+	void Flame(const FVector& Foot, float Wide, float Tall, float Burns, const FVector& Carried = FVector::ZeroVector);
+	// The thin smoke off clothes that burn, or have just gone out.
+	void Smoulder(const FVector& At, float Much, const FVector& Carried);
 	void Powder(const FVector& At, const FLinearColor& Colour, float Much = 1.f);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);

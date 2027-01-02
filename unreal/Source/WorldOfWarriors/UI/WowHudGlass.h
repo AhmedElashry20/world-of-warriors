@@ -123,6 +123,7 @@ private:
 	float Opening = 20.f;
 	float SightSeen = 0.f;
 	float HurtEdge = 0.f;
+	float HotEdge = 0.f;      // (his own clothes on fire)
 	struct FNear
 	{
 		FVector At;

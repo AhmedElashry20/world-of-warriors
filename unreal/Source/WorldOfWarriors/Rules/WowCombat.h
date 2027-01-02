@@ -10,6 +10,7 @@
 #include "WowMath.h"
 #include "WowRules.h"
 
+#include <algorithm>
 #include <deque>
 #include <string>
 #include <vector>
@@ -435,6 +436,14 @@ struct Flames
 {
 	static constexpr double PerSecond = 12.0;   // health
 	static constexpr double Every = 0.5;        // seconds from one bite of it to the next
+	// What is seen of it on him (it takes no more of his health than the flames he stands in do).
+	static constexpr double CatchesIn = 0.6;    // seconds in the flames until his clothes burn
+	static constexpr double GoesOutIn = 2.4;    // ... out of them until they are out
+	static constexpr double BlackIn = 6.0;      // ... in them until he is black with soot, which stays
+
+	// How far his clothes burn (0..1) and how black they are (0..1), `Dt` seconds on.
+	static double Burning(double Was, bool bIn, double Dt) { return std::clamp(Was + (bIn ? Dt / CatchesIn : -Dt / GoesOutIn), 0.0, 1.0); }
+	static double Blackened(double Was, double Burning, double Dt) { return std::min(1.0, Was + Burning * Dt / BlackIn); }
 
 	// Whether who stands `Flat` metres (level) from the middle of a flame's foot, his feet `Over` metres above it, is in it.
 	// `Wide`: the flame's whole breadth, of which the middle half burns from top to bottom.

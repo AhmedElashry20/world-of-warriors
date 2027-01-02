@@ -16,6 +16,7 @@ import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import scorched  # noqa: E402
 import weathered  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -239,6 +240,7 @@ class Look:
 
     def done(self):
         weathered.given(self.m)
+        scorched.given(self.m)
         MEL.set_base_material_usage(self.m, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, True)
         MEL.set_base_material_usage(self.m, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS, True)
         for e in MEL.recompile_material(self.m) or []:

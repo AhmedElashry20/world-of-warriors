@@ -19,6 +19,7 @@
 #include "Rules/WowCombat.h"
 #include "Rules/WowWeather.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowStreetHarm.h"
 
 void SWowGlass::StepSights(float Dt)
 {
@@ -49,6 +50,8 @@ void SWowGlass::StepSights(float Dt)
 		Edge = FMath::Max(Edge, static_cast<float>(Wow::Hud::HurtAlpha(Now.At - H.At)) * FMath::Clamp(0.25f + H.Amount / 60.f, 0.f, 0.8f));
 	}
 	HurtEdge = WowUi::Ease(HurtEdge, Edge, Dt, Edge > HurtEdge ? 0.05f : 0.5f);
+	const UWowStreetHarm* Streets = Now.bAlive && Now.Me ? Now.PC->GetWorld()->GetSubsystem<UWowStreetHarm>() : nullptr;
+	HotEdge = WowUi::Ease(HotEdge, Streets ? Streets->Burning(Now.Me) : 0.f, Dt, 0.12f);
 
 	// Grenades about to go off near enough to hurt.
 	NearGrenades.Reset();
@@ -187,6 +190,13 @@ void SWowGlass::DrawHurts(const FWowPen& Pen) const
 		const float Share = Now.Body && Now.Body->GetMaxHealth() > 0.f ? Now.Body->GetHealth() / Now.Body->GetMaxHealth() : 1.f;
 		const float Beat = Share < 0.3f && Now.bAlive ? 0.86f + 0.14f * FMath::Sin(static_cast<float>(Now.At) * 5.5f) : 1.f;
 		Pen.Box({0.f, 0.f}, Size, WowUi::Fade(bBlood ? WowUi::Rgb(0x7A0B08) : WowUi::Colour::Ink, HurtEdge * Beat), WowUi::PictureOf(bBlood ? FName("hurt_edge") : FName("vignette")));
+	}
+	if (HotEdge > 0.01f)
+	{
+		// The glare of his own clothes burning, at the edge of what he sees: it flutters as they do.
+		const float T = static_cast<float>(Now.At);
+		const float Flick = 0.74f + 0.16f * FMath::PerlinNoise1D(T * 9.f) + 0.14f * FMath::PerlinNoise1D(T * 23.f + 7.f);
+		Pen.Box({0.f, 0.f}, Size, WowUi::Fade(WowUi::Rgb(0xFF6A18), 0.40f * HotEdge * Flick), WowUi::PictureOf("vignette"));
 	}
 	if (!Now.Me)
 	{

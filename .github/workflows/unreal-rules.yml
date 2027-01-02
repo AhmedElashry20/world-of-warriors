@@ -27,9 +27,9 @@ jobs:
       - name: rules tests (Apple clang, strict)
         run: |
           set -o pipefail
-          H=unreal/RulesTests
+          H="$PWD/unreal/RulesTests"     # (whole paths: the tests find their data by their own file's)
           clang++ -std=c++17 -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Werror -O2 \
-            $H/*.cpp unreal/Source/WorldOfWarriors/Rules/*.cpp -o "$RUNNER_TEMP/rules" 2>&1 | tee rules.log
+            $H/*.cpp "$PWD"/unreal/Source/WorldOfWarriors/Rules/*.cpp -o "$RUNNER_TEMP/rules" 2>&1 | tee rules.log
           "$RUNNER_TEMP/rules" 2>&1 | tee -a rules.log
       - name: annotate
         if: always()

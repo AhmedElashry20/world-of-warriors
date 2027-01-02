@@ -14927,3 +14927,35 @@ Pictures: `docs/screens/2027-01-01_battles/`.
 - In git's large files there is room for about 1.4 GB more before the 10 GB that are free of charge are used.
 
 Pictures: `docs/screens/2027-01-01_ground_and_fire/`.
+
+## 2027-01-02: Unreal: a soldier who burns, and the players' build for the Mac
+
+**Completed**
+- **Who stands in a fire burns.** Until now he lost health and his screen turned red as from a bullet. Now his clothes catch in about half a second, the flames go with him as he runs, go out
+  some two seconds and a half after he is out of it, and leave thin smoke. Players and bots alike, on every machine that sees them.
+- **His clothes blacken** from the legs up, in patches, brown at their edges where the cloth is only singed, with threads of glow while he is alight. The soot stays on him until his next body.
+  It is on his uniform, his own sleeves and gloves as he sees them, and the cloth on his head.
+- **Through his own eyes**: flames lick up low at the sides of the screen, the edges glow orange, and the fire crackles close by. The middle stays clear to aim.
+- The harm is as it was: 12 health a second while in the flames, nothing for clothes still alight.
+- **The tests on GitHub had failed since 2026-12-30**, unnoticed. Three causes, all mended: a function of the dressing's rules was defined twice and GCC could not choose;
+  the ambience's tests found their data only when started from `unreal/`; and the doors' grid shifted a negative number (harmless where it ran, but undefined).
+- **The players' build of the Mac app** (Shipping, 6.3 GB, 23 maps, none missing).
+
+**Checked**
+- Pictures by day and by night, from the road and through his own eyes (`Tools/fx.sh`, scenes `carman` and `carown`).
+- `Tools/street_test.sh` in Riyadh: passed: a car up with exactly 10 shots, 24 health lost in two seconds in the fuel's flames (12 a second, as set), 80 pieces spilt from a stall, 19 goods thrown and lying.
+- The rules' tests: 468 tests, 982376 checks, none failed: as built by this Mac's g++ and clang, with the sanitizers, and from the repository's root as GitHub runs them.
+- **The players' build**: twenty starts of five seconds, none failed. Left at its menu for 80 to 130 s, it ended by itself twice in eleven times, both soon after one another:
+  once the graphics card had no memory left, once inside the engine's own clearing away of an old frame.
+  The first is understood: another program of the owner's held 19 GB of this Mac's 36. The same happened once to the editor today. **The second is not understood, and not mended.**
+  The game itself holds 7.3 to 7.6 GB and did not grow in two minutes.
+
+**Not done, or not tried**
+- No match was played in the players' build, only its start and its menu were seen. The same code as a Development build played one.
+- Development builds of the Mac app can end in their first half second (2 starts in one session, then 0 of 80): the engine clears its memory tracker while the window is still being made.
+  An attempt to switch the tracker off earlier made it worse (5 of 6) and was taken out. Shipping builds have no such tracker.
+- What the burning costs in frames was not measured: memory was short on this Mac all day, and the figures would tell of that.
+- A burning man does not set light to another, or to the goods of a stall; rolling or water does not put him out sooner. The townspeople do not burn.
+- There is no Android or iPhone build yet: the engine's parts for them are not installed on this Mac.
+
+Pictures: `docs/screens/2027-01-02_burning/`.

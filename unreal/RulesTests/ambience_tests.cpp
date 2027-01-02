@@ -19,10 +19,17 @@ namespace
 const char* const Levels[] = {"Riyadh", "Dubai", "Cairo", "Damascus", "Beirut", "Jeddah", "Abudhabi", "RiyadhOlaya", "JeddahHamra", "CairoDowntown", "Deira",
 	"Khartoum", "Amman", "Tripoli", "Algiers", "Baghdad", "Town"};
 
+// The data by this file's own place: the tests are run from anywhere.
+std::string Data()
+{
+	const std::string F = __FILE__;
+	return F.substr(0, F.find_last_of('/') + 1) + "../Content/Data/Ambience/";
+}
+
 const Json::Value& Table()
 {
 	static Json::Value V;
-	static const bool bRead = Json::ParseFile("Content/Data/Ambience/sounds.json", V);
+	static const bool bRead = Json::ParseFile(Data() + "sounds.json", V);
 	(void)bRead;
 	return V;
 }
@@ -31,7 +38,7 @@ bool Open(Scene& S, const std::string& Level, uint64_t Seed = 7)
 {
 	Json::Value City;
 	std::string Error;
-	const bool bOk = Json::ParseFile("Content/Data/Ambience/" + Level + ".json", City, &Error) && S.Load(Table(), City, Seed, &Error);
+	const bool bOk = Json::ParseFile(Data() + Level + ".json", City, &Error) && S.Load(Table(), City, Seed, &Error);
 	Check(bOk, Level + " loads: " + Error);
 	return bOk;
 }
@@ -164,7 +171,7 @@ TEST(ambience_every_city_at_every_hour)
 			continue;
 		}
 		Json::Value City;
-		Json::ParseFile(std::string("Content/Data/Ambience/") + L + ".json", City);
+		Json::ParseFile(Data() + L + ".json", City);
 		const Vec3 Middle{City["centre"].At(0).Num(), 1.7, City["centre"].At(1).Num()};
 		double DayDb = -99.0, NightDb = -99.0;
 		for (const double Hour : {0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0})
@@ -208,7 +215,7 @@ TEST(ambience_hush_at_a_shot)
 			continue;
 		}
 		Json::Value City;
-		Json::ParseFile(std::string("Content/Data/Ambience/") + L + ".json", City);
+		Json::ParseFile(Data() + L + ".json", City);
 		const Json::Value& M = City["places"]["market"].At(0);
 		const Vec3 Ear{M.At(0).Num() + 5.0, 1.7, M.At(2).Num()};
 		Air A;

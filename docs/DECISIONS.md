@@ -1771,3 +1771,13 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **A player's own flash is drawn at the barrel every frame**, not where it was fired: his shot throws the barrel up by the next frame.
 - **The flash hides a little of what is behind it.** Light that is only added to a wall in the sun cannot be seen.
 - **The old flames' two assets are gone from the tree** (`M_StreetFire`, `flames`, both made by this project a few days ago); nothing uses them, and git's history has them.
+
+## 2027-01-02: a man on fire is a thing seen, not a second wound
+
+- **Clothes that burn do no harm of their own** (`Wow::Flames`). Burning on for seconds after leaving the fire would make a step into it a death from a distance, and it has no number in `data/export`.
+  The flames on him tell him, and everyone who looks, that he is in it.
+- **Every machine works it out for itself** from the fires it draws (`UWowStreetHarm::StepBurning`). The places a car burns at are the same everywhere, so nothing is sent for it.
+- **Soot is two numbers on the mesh** (custom primitive data 6 and 7, `Tools/scorched.py`), not a material of his own: soldiers share their materials, and giving each his own would undo that.
+- **The player's own flames are at the lower sides of his view.** Drawn on his body they were below the screen's edge; in the middle they would hide whom he aims at.
+- **The glow is a thread.** A first try shone over whole patches and looked like a leopard's coat.
+- **Players get Shipping builds**, not Development ones: see the start-up fault in `PROGRESS.md`.

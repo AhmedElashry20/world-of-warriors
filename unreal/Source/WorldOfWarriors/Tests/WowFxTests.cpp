@@ -536,6 +536,83 @@ private:
 			S.End = [this]() { CarEye = FVector::ZeroVector; };
 			Add(MoveTemp(S));
 		}
+		for (const bool bOwn : {false, true})
+		{
+			// Somebody stood in the fuel that burns beside it, and then out of it: seen from the road, or through his own eyes.
+			FScene S;
+			S.Name = bOwn ? TEXT("carown") : TEXT("carman");
+			S.At = {1.9, 2.3, 3.0, 4.0, 4.6, 5.4, 6.6, 9.0};
+			S.Fov = 55.f;
+			S.bOwn = bOwn;
+			S.Settle = 3.0;
+			S.Ready = [this, bOwn]() { if (bOwn) { Hold(Me, FName("rifle")); } };
+			S.Begin = [this]() {
+				UWowStreetHarm* Harm = World->GetSubsystem<UWowStreetHarm>();
+				FVector Car;
+				if (!Harm || !Harm->NearestCar(Home + Ahead * 3000.0, Car))
+				{
+					Test->AddError(TEXT("no car stands here"));
+					return;
+				}
+				Harm->Blasted(Car, nullptr);
+				CarSees = Car;
+				FireSpot = FVector::ZeroVector;
+			};
+			S.Each = [this, bOwn](double T) {
+				UWowStreetHarm* Harm = World->GetSubsystem<UWowStreetHarm>();
+				AWowCharacter* Who = bOwn ? Me : Him();
+				if (!Harm || !Who || T < 1.3)
+				{
+					return;
+				}
+				if (FireSpot.IsZero())
+				{
+					if (!Harm->NearestFire(CarSees, FireSpot))
+					{
+						Test->AddError(TEXT("no fuel burns by it"));
+						FireSpot = FVector(1.0, 0.0, 0.0);
+						return;
+					}
+					FireOut = (FireSpot - CarSees).GetSafeNormal2D();
+					// Seen from the side nothing stands in the way of: along the car if it can be.
+					const FVector Side(-FireOut.Y, FireOut.X, 0.0);
+					CarSees = FireSpot + FVector(0.0, 0.0, 92.0);
+					double Best = -1.0;
+					for (const FVector& Way : {Side, Side * -1.0, (Side + FireOut).GetSafeNormal(), (FireOut - Side).GetSafeNormal()})
+					{
+						FHitResult Hit;
+						FCollisionQueryParams Skip;
+						Skip.AddIgnoredActor(Who);
+						const bool bHit = World->LineTraceSingleByChannel(Hit, CarSees, CarSees + Way * 520.0, ECC_Visibility, Skip);
+						const double Clear = (bHit ? Hit.Distance : 520.0) - 40.0;
+						if (Clear > Best + 30.0)
+						{
+							Best = Clear;
+							CarEye = CarSees + Way * FMath::Min(Clear, 330.0) + FVector(0.0, 0.0, 40.0);
+							FireSide = FVector::DotProduct(Way, Side) > 0.0 ? 1.0 : -1.0;
+						}
+					}
+				}
+				// (Out of the fire he goes the other way, and clear of the rest of it.)
+				const FVector Along = FVector(-FireOut.Y, FireOut.X, 0.0) * FireSide;
+				FVector Out = Along * -150.0 + FireOut * 40.0;
+				for (int32 K = 0; K < 12 && Harm->InFire(FireSpot + Out); ++K)
+				{
+					Out += FireOut * 40.0;
+				}
+				const FVector At = FireSpot + (T < 4.1 ? FVector::ZeroVector : Out) + FVector(0.0, 0.0, Who->GetSimpleCollisionHalfHeight() + 3.0);
+				if (FVector::Dist2D(Who->GetActorLocation(), At) > 20.0)
+				{
+					Who->SetActorLocationAndRotation(At, (bOwn ? FireOut + Along * 0.4 : Along + FireOut * 0.5).Rotation(), false, nullptr, ETeleportType::TeleportPhysics);
+				}
+				if (bOwn)
+				{
+					PC->SetControlRotation((FireOut + Along * 0.3).Rotation() + FRotator(-9.0, 0.0, 0.0));
+				}
+			};
+			S.End = [this]() { CarEye = FVector::ZeroVector; Victim = nullptr; };
+			Add(MoveTemp(S));
+		}
 		// The weather, held (the map's own is put back after).
 		const auto Sky = [this](const TCHAR* Name, int32 Kind, TArray<double> At, double Front, FVector Eye, FVector Sees, float Fov) {
 			FScene S;
@@ -852,6 +929,9 @@ private:
 	FVector Home = FVector::ZeroVector;
 	FVector Ahead = FVector::ForwardVector;
 	FVector WallEye = FVector::ZeroVector;
+	FVector FireSpot = FVector::ZeroVector;
+	FVector FireOut = FVector::ForwardVector;
+	double FireSide = 1.0;
 	FVector CarEye = FVector::ZeroVector;     // (where a burning car is looked at from, once one burns)
 	FVector CarSees = FVector::ZeroVector;
 	FVector WallSees = FVector::ForwardVector;

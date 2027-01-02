@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dyed  # noqa: E402
 import weapon_surfaces  # noqa: E402
+import scorched  # noqa: E402
 import weathered  # noqa: E402
 
 UNREAL = os.path.dirname(HERE)
@@ -124,6 +125,7 @@ class Graph:
     def done(self, *usage):
         dyed.given(self.m)
         weathered.given(self.m)
+        scorched.given(self.m)
         for u in usage:
             MEL.set_base_material_usage(self.m, u, True)
         for e in MEL.recompile_material(self.m) or []:

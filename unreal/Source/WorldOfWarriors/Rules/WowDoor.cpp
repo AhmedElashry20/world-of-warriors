@@ -12,7 +12,7 @@ namespace
 
 	long long KeyOf(int X, int Z)
 	{
-		return (static_cast<long long>(X) << 32) ^ static_cast<unsigned int>(Z);
+		return static_cast<long long>((static_cast<unsigned long long>(static_cast<unsigned int>(X)) << 32) | static_cast<unsigned int>(Z));
 	}
 
 	int CellOf(double V)

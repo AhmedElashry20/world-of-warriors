@@ -10,6 +10,7 @@ MEL = unreal.MaterialEditingLibrary
 P = unreal.MaterialProperty
 KIND = unreal.MaterialSamplerType
 MARK = "Wear"
+DONE = (MARK, "Scorch")      # (what lies over it already: Tools/scorched.py)
 F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
 CLOTH, GUN, ARMS = "/Game/Soldier/Materials/M_Soldier", "/Game/Weapons/Materials/M_Weapon", "/Game/Weapons/Materials/M_ViewArms"
 BLOBS, WHITE, WEAR = "/Game/Wardrobe/T_Blobs", "/Engine/EngineResources/WhiteSquareTexture", "/Game/Weapons/Textures/T_wear"
@@ -71,7 +72,7 @@ def _before(m, prop):
 def cloth(m, sleeve=False):
     """A garment; or the player's own arms, whose sleeves the mesh's green tells from the gloves."""
     own, pin, put = _before(m, P.MP_BASE_COLOR)
-    if not own or str(own.get_editor_property("desc")) == MARK:
+    if not own or str(own.get_editor_property("desc")) in DONE:
         return False
     s = Sheet(m)
     uv = s.code("return UV * Times;", unreal.CustomMaterialOutputType.CMOT_FLOAT2, {"UV": (s.node("TextureCoordinate"), ""), "Times": s.number("WearTimes", 2.0)})
@@ -85,7 +86,7 @@ def cloth(m, sleeve=False):
 
 def gun(m):
     own, pin, put = _before(m, P.MP_BASE_COLOR)
-    if not own or str(own.get_editor_property("desc")) == MARK:
+    if not own or str(own.get_editor_property("desc")) in DONE:
         return False
     s = Sheet(m)
     kind = s.number("PaintKind", 0.0)

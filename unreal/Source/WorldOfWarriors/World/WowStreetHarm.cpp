@@ -30,6 +30,10 @@ namespace
 	constexpr double FireSeen = 16000.0;   // cm
 	constexpr double SmokeSeen = 40000.0;
 	constexpr double SpiltBurns = 26.0;    // seconds the fuel on the road takes to burn off
+	constexpr double BurningSeen = 7000.0; // cm: a man's burning clothes
+	// The clothes' own numbers in the soldier's material (Tools/scorched.py): how black, how hot.
+	constexpr int32 BlackData = 6;
+	constexpr int32 HotData = 7;
 	constexpr double SameCar = 60.0;       // cm: a place told by the server is this car's
 	constexpr double Sinks = 7.0;          // cm a burnt car stands lower: its tyres are gone
 	constexpr double ChainAfter = 0.45;    // s until a car set off by another goes up itself
@@ -126,6 +130,7 @@ void UWowStreetHarm::Deinitialize()
 	Cars.Reset();
 	Stalls.Reset();
 	Fires.Reset();
+	Alight.Reset();
 	Pieces.Reset();
 	Bodies.Reset();
 	Heaps.Reset();
@@ -973,6 +978,7 @@ void UWowStreetHarm::Tick(float DeltaTime)
 	if (Seen())
 	{
 		StepFires(DeltaTime);
+		StepBurning(DeltaTime);
 		StepPieces(DeltaTime);
 		StepBodies(DeltaTime);
 	}
@@ -1012,12 +1018,20 @@ void UWowStreetHarm::StepFires(float DeltaTime)
 			for (FFire::FBed& Bed : F.Beds)
 			{
 				const float Left = Bed.bSpilt ? static_cast<float>(FMath::Clamp((SpiltBurns - Age) / 9.0, 0.0, 1.0)) * Burns : Burns;
+				Bed.Left = Left;
 				if (Now < Bed.Due || Left <= 0.02f)
 				{
 					continue;
 				}
 				Bed.Due = Now + Dice.FRandRange(0.38f, 0.56f);
 				Fx->Flame(F.At + F.Turn.RotateVector(Bed.Off), Bed.Wide, Bed.Tall, Left);
+			}
+		}
+		else
+		{
+			for (FFire::FBed& Bed : F.Beds)
+			{
+				Bed.Left = 0.f;
 			}
 		}
 		if (Burns > 0.05f && Far < 9000.0)
@@ -1064,6 +1078,121 @@ void UWowStreetHarm::StepFires(float DeltaTime)
 	for (int32 I = Lit; I < Lamps.Num(); ++I)
 	{
 		Lamps[I]->SetVisibility(false);
+	}
+}
+
+float UWowStreetHarm::Burning(const AWowCharacter* Who) const
+{
+	const FAlight* A = Alight.Find(const_cast<AWowCharacter*>(Who));
+	return A ? A->Burns : 0.f;
+}
+
+void UWowStreetHarm::StepBurning(float DeltaTime)
+{
+	FVector From;
+	if (!Eye(From))
+	{
+		return;
+	}
+	const bool bFire = Fires.ContainsByPredicate([](const FFire& F) { return F.Beds.ContainsByPredicate([](const FFire::FBed& B) { return B.Left > 0.12f; }); });
+	if (!bFire && Alight.IsEmpty())
+	{
+		return;
+	}
+	const auto In = [this](const FVector& Feet)
+	{
+		for (const FFire& F : Fires)
+		{
+			if (FVector::DistSquared(F.At, Feet) > FMath::Square(700.0))
+			{
+				continue;
+			}
+			for (const FFire::FBed& B : F.Beds)
+			{
+				const FVector At = F.At + F.Turn.RotateVector(B.Off);
+				if (B.Left > 0.12f && Wow::Flames::Holds(FVector::Dist2D(Feet, At) / 100.0, (Feet.Z - At.Z) / 100.0, B.Wide / 100.0))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	if (bFire)
+	{
+		for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+		{
+			if (!Alight.Contains(*It) && FVector::DistSquared(It->GetActorLocation(), From) < FMath::Square(BurningSeen) && !Wow::Drop::InAir(It->DropPhase()) && In(It->FeetLocation()))
+			{
+				Alight.Add(*It);
+			}
+		}
+	}
+	UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>();
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (auto It = Alight.CreateIterator(); It; ++It)
+	{
+		AWowCharacter* Who = It->Key.Get();
+		USkeletalMeshComponent* Body = Who ? Who->GetMesh() : nullptr;
+		if (!Body)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		FAlight& A = It->Value;
+		const bool bIn = bFire && In(Who->FeetLocation());
+		if (!bIn && A.Burns <= 0.f)
+		{
+			continue;      // (out; he is kept for the black on him)
+		}
+		A.Burns = static_cast<float>(Wow::Flames::Burning(A.Burns, bIn, DeltaTime));
+		A.Black = static_cast<float>(Wow::Flames::Blackened(A.Black, A.Burns, DeltaTime));
+		// (His body, his sleeves as he sees them, the cloth on his head: each is a mesh of its own.)
+		Who->ForEachComponent<UMeshComponent>(false, [&A](UMeshComponent* M)
+		{
+			M->SetCustomPrimitiveDataFloat(BlackData, A.Black);
+			M->SetCustomPrimitiveDataFloat(HotData, A.Burns);
+		});
+		if (!Fx || FVector::DistSquared(Who->GetActorLocation(), From) > FMath::Square(BurningSeen))
+		{
+			continue;
+		}
+		// (Before his own eyes only what burns on his legs: higher up it would be a wall of fire.)
+		const APlayerController* PC = Cast<APlayerController>(Who->GetController());
+		const bool bOwn = PC && PC->IsLocalController() && PC->GetViewTarget() == Who;
+		static const FName Legs[] = {FName("calf_l"), FName("calf_r"), FName("thigh_l"), FName("thigh_r")};
+		static const FName Whole[] = {FName("calf_l"), FName("calf_r"), FName("thigh_l"), FName("thigh_r"), FName("pelvis"), FName("spine_02"), FName("lowerarm_l"), FName("upperarm_r")};
+		const auto On = [&](const TArrayView<const FName>& Bones)
+		{
+			const FName Bone = Bones[Dice.RandRange(0, Bones.Num() - 1)];
+			return Body->DoesSocketExist(Bone) ? Body->GetSocketLocation(Bone) : Who->FeetLocation() + FVector(0.0, 0.0, Dice.FRandRange(25.f, 90.f));
+		};
+		const TArrayView<const FName> Bones = bOwn ? TArrayView<const FName>(Legs) : TArrayView<const FName>(Whole);
+		const FVector Carried = Who->GetVelocity();
+		if (A.Burns > 0.15f && Now >= A.FlameDue)
+		{
+			A.FlameDue = Now + Dice.FRandRange(0.07f, 0.13f);
+			// (On the side of him that is seen: in the middle of him he would hide it himself.)
+			const FVector Limb = On(Bones);
+			Fx->Flame(Limb + (From - Limb).GetSafeNormal2D() * (bOwn ? 0.0 : 24.0) - FVector(0.0, 0.0, 16.0), Dice.FRandRange(42.f, 66.f), 1.1f, A.Burns * 0.8f, Carried);
+		}
+		if (bOwn && A.Burns > 0.3f && Now >= A.EyeDue)
+		{
+			// What licks up before him, low and to the sides: he sees that he burns, and still sees whom he aims at.
+			A.EyeDue = Now + Dice.FRandRange(0.10f, 0.18f);
+			const FRotator Looks(0.0, PC->GetControlRotation().Yaw, 0.0);
+			const double Side = (Dice.FRand() < 0.5f ? -1.0 : 1.0) * Dice.FRandRange(22.f, 62.f);
+			Fx->Flame(From + Looks.RotateVector(FVector(Dice.FRandRange(66.f, 88.f), Side, -62.0)), Dice.FRandRange(34.f, 50.f), 1.1f, A.Burns * 0.75f, Carried);
+		}
+		if (Now >= A.SmokeDue)
+		{
+			A.SmokeDue = Now + Dice.FRandRange(0.10f, 0.2f);
+			Fx->Smoulder(On(Bones), FMath::Max(A.Burns, 0.35f), Carried);
+		}
+		if (UWowAmbienceSubsystem* Air = A.Burns > 0.2f ? GetWorld()->GetSubsystem<UWowAmbienceSubsystem>() : nullptr)
+		{
+			Air->Mover(0x0F1F0000 + static_cast<int32>(Who->GetUniqueID() % 60000), FName("car_fire_2"), Who->GetActorLocation(), FMath::Lerp(-26.f, -13.f, A.Burns), 1.35f);
+		}
 	}
 }
 

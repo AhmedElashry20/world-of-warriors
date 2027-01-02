@@ -140,7 +140,7 @@ void UWowFxSubsystem::CarSmoke(const FVector& At, float Black, float Much)
 	}
 }
 
-void UWowFxSubsystem::Flame(const FVector& Foot, float Wide, float Tall, float Burns)
+void UWowFxSubsystem::Flame(const FVector& Foot, float Wide, float Tall, float Burns, const FVector& Carried)
 {
 	if (!Cards || Burns <= 0.02f)
 	{
@@ -154,8 +154,9 @@ void UWowFxSubsystem::Flame(const FVector& Foot, float Wide, float Tall, float B
 	C.Kind = EWowCard::Fire;
 	C.Facing = EWowFacing::Stand;
 	C.At = Foot + FVector(Between(-0.06, 0.06), Between(-0.06, 0.06), 0.0) * Wide;
-	// The wind lays it over.
-	C.Axis = (FVector::UpVector + Wind * FVector(1.0, 1.0, 0.0) * 0.055 + FVector(Between(-0.05, 0.05), Between(-0.05, 0.05), 0.0)).GetSafeNormal();
+	C.Velocity = Carried;
+	// The wind lays it over; so does running.
+	C.Axis = (FVector::UpVector + Wind * FVector(1.0, 1.0, 0.0) * 0.055 - Carried * 0.0016 + FVector(Between(-0.05, 0.05), Between(-0.05, 0.05), 0.0)).GetSafeNormal();
 	C.FilmFrom = static_cast<float>(Between(0.0, 0.38));
 	C.FilmTo = C.FilmFrom + 0.60f;
 	C.Life = Film * 0.60f * Pace;
@@ -168,6 +169,34 @@ void UWowFxSubsystem::Flame(const FVector& Foot, float Wide, float Tall, float B
 	// (By day it has the sun to shine against; at night the eye is open.)
 	C.Gain = C.GainTo = FMath::Lerp(5.6f, 3.4f, NightShare());
 	C.Soft = 22.f;
+	Cards->Add(C);
+}
+
+void UWowFxSubsystem::Smoulder(const FVector& At, float Much, const FVector& Carried)
+{
+	if (!Cards)
+	{
+		return;
+	}
+	FWowCard C;
+	C.At = At;
+	C.Velocity = Carried * 0.35 + FVector(Between(-14.0, 14.0), Between(-14.0, 14.0), Between(60.0, 110.0));
+	C.Drag = 0.9f;
+	C.Wind = 0.6f;
+	C.Gravity = -22.f;
+	C.Life = static_cast<float>(Between(1.3, 2.4));
+	C.Wide = static_cast<float>(Between(12.0, 20.0));
+	C.WideTo = static_cast<float>(Between(70.0, 120.0));
+	C.Grow = 0.8f;
+	C.From = FLinearColor(0.07f, 0.065f, 0.06f, 0.42f * Much);
+	C.To = FLinearColor(0.24f, 0.23f, 0.22f, 0.10f * Much);
+	C.FadeIn = 0.12f;
+	C.FadeOut = 0.8f;
+	C.FilmFrom = 0.08f;
+	C.FilmTo = 0.9f;
+	C.Roll = static_cast<float>(Between(0.0, 6.28));
+	C.Spin = static_cast<float>(Between(-0.4, 0.4));
+	C.Soft = 18.f;
 	Cards->Add(C);
 }
 

@@ -1,0 +1,42 @@
+// What fire leaves on clothes (Tools/scorched.py puts it in the soldier's materials; World/WowStreetHarm.cpp says how black and
+// how hot each man is): soot that spreads in patches from the legs up, brown where the cloth is only singed, and along the edge
+// of what has burnt a thin glow while he is still alight.
+#pragma once
+
+float ScorchHash(float3 P)
+{
+	P = frac(P * 0.1031f);
+	P += dot(P, P.zyx + 31.32f);
+	return frac((P.x + P.y) * P.z);
+}
+
+float ScorchNoise(float3 P)
+{
+	float3 I = floor(P), F = frac(P);
+	F = F * F * (3.0f - 2.0f * F);
+	float2 E = float2(0.0f, 1.0f);
+	return lerp(lerp(lerp(ScorchHash(I + E.xxx), ScorchHash(I + E.yxx), F.x), lerp(ScorchHash(I + E.xyx), ScorchHash(I + E.yyx), F.x), F.y),
+		lerp(lerp(ScorchHash(I + E.xxy), ScorchHash(I + E.yxy), F.x), lerp(ScorchHash(I + E.xyy), ScorchHash(I + E.yyy), F.x), F.y), F.z);
+}
+
+// `Own`: the cloth's colour (linear). `Rest`: where this is on him as he stands (cm, the feet at 0). `Black`, `Hot`: 0..1. `T`: seconds.
+float3 WowScorched(float3 Own, float3 Rest, float Black, float Hot, float T, out float3 Glow)
+{
+	Glow = float3(0.0f, 0.0f, 0.0f);
+	if (Black <= 0.001f)
+	{
+		return Own;
+	}
+	float N = ScorchNoise(Rest * 0.055f) * 0.52f + ScorchNoise(Rest * 0.15f + 17.0f) * 0.30f + ScorchNoise(Rest * 0.55f + 5.0f) * 0.18f;
+	// (It climbs: what hangs low is the first to go.)
+	float Goes = Black * 1.02f - 0.56f * saturate(Rest.z / 170.0f) - (N - 0.5f) * 1.9f - 0.16f;
+	float Singed = smoothstep(-0.10f, 0.22f, Goes), Burnt = smoothstep(0.14f, 0.42f, Goes);
+	float3 Out = lerp(Own, Own * float3(0.42f, 0.31f, 0.22f), Singed * 0.9f);
+	Out = lerp(Out, float3(0.011f, 0.0095f, 0.0085f) * (0.7f + 0.9f * ScorchNoise(Rest * 1.9f)), Burnt * 0.94f);
+	float Edge = Burnt * (1.0f - Burnt) * 4.0f;
+	// (A thread of it, broken here and there, deep orange: by day it is hardly more than that.)
+	float Torn = smoothstep(0.46f, 0.70f, ScorchNoise(Rest * 1.7f + float3(0.0f, 0.0f, T * 0.6f))) * smoothstep(0.35f, 0.65f, ScorchNoise(Rest * 0.35f + float3(T * 0.25f, 0.0f, 3.0f)));
+	float Breath = 0.65f + 0.35f * sin(T * 7.0f + N * 40.0f);
+	Glow = float3(1.0f, 0.17f, 0.018f) * (pow(Edge, 9.0f) * Torn * Breath * Hot * Hot * 2.6f);
+	return Out;
+}

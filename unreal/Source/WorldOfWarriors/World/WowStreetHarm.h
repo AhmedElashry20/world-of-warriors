@@ -14,6 +14,7 @@
 
 #include "WowStreetHarm.generated.h"
 
+class AWowCharacter;
 class AController;
 class UAudioComponent;
 class UInstancedStaticMeshComponent;
@@ -150,6 +151,8 @@ public:
 	void Blasted(const FVector& Where, AController* By);
 	// Whether who has his feet there stands in a fire, and where that one's middle is.
 	bool InFire(const FVector& Feet, FVector* Middle = nullptr) const;
+	// How far this soldier's clothes burn on this machine's screen (0..1).
+	float Burning(const AWowCharacter* Who) const;
 
 	// ---- Every machine, told by the server
 	// The car standing there is burnt out; `bNow`: it goes up this moment, seen and heard.
@@ -208,6 +211,7 @@ private:
 			float Tall = 1.f;
 			bool bSpilt = false;      // (fuel on the road: out long before the car is)
 			double Due = 0.0;
+			float Left = 0.f;         // (how hard it burns now, as it is drawn)
 		};
 		using FBeds = TArray<FBed, TInlineAllocator<8>>;
 		FBeds Beds;
@@ -275,6 +279,8 @@ private:
 	static FFire::FBeds BedsOf(const FVector& At, const FVector& Half);
 	void StepHeat();
 	void StepFires(float DeltaTime);
+	// Whoever stands in the flames drawn here: his clothes burn, and are black after.
+	void StepBurning(float DeltaTime);
 	void StepPieces(float DeltaTime);
 	void StepBodies(float DeltaTime);
 	void Throw(const FWowLooseKind& Kind, const FVector& From, const FVector& Velocity);
@@ -295,6 +301,15 @@ private:
 	TArray<FThing> Stalls;
 	TArray<FFire> Fires;
 	TArray<FHeat> Heats;
+	struct FAlight
+	{
+		float Burns = 0.f;
+		float Black = 0.f;
+		double FlameDue = 0.0;
+		double SmokeDue = 0.0;
+		double EyeDue = 0.0;
+	};
+	TMap<TWeakObjectPtr<AWowCharacter>, FAlight> Alight;
 	double BiteAt = 0.0;
 	TArray<FPiece> Pieces;
 	int32 PieceNext = 0;
