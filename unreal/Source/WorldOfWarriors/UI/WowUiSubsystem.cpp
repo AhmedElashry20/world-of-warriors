@@ -432,7 +432,21 @@ void UWowUiSubsystem::Tick(float DeltaTime)
 		VolumesIn = World;
 		ApplyVolumes();
 	}
+	if (!bPlanned)
+	{
+		// (Not in Initialize: the engine takes no quality levels before it is up.)
+		bPlanned = true;
+		FWowFitting::ByPlan();
+	}
 	Fitting.Step(World, Leg == ELeg::None && !Curtain);
+	if (World && World->HasBegunPlay() && Leg == ELeg::None && !Curtain && ArtLeftIn.Get() != World)
+	{
+		ArtLeftIn = World;
+		if (!World->GetAuthGameMode<AWowMenuGameMode>())
+		{
+			WowUi::ForgetArt();
+		}
+	}
 	// The menu's music, one track after another.
 	if (bMusic && World && (!Music || !Music->IsPlaying()))
 	{

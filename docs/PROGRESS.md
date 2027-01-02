@@ -14964,24 +14964,31 @@ Pictures: `docs/screens/2027-01-02_burning/`.
 ## 2027-01-02: Unreal: the first Android build
 
 **Completed**
-- **The game builds for Android** as one file to install: `sh unreal/Tools/package_android.sh` (arm64, Vulkan, 793 MB with Riyadh and the test map, signed with the debug key).
+- **The game builds for Android** as one file to install: `sh unreal/Tools/package_android.sh` (arm64, Vulkan, 744 MB with Riyadh and the test map, signed with the debug key).
   `MAPS`, `STEP` and `INSTALL=<device id>` are told at the script's head.
-- **What a phone is given**: pictures of at most 1024 points (512 for shine), one or two shadow cascades, no virtual shadow maps, a smaller store of pictures
-  (`Config/DefaultDeviceProfiles.ini`, `Config/Android/AndroidScalability.ini`).
 - **The game ended when it went from its first screen to a city.** Its two sound mixes belonged to the level, and the engine's sound device keeps mixes for ever; a level that closes with such a
   thing in it ends the game. They now belong to no level and are given back when it closes. Anything else of the kind is named in the log and let go, instead of ending the game.
-- **The hurt man's view** had no form for a phone's renderer and would not have been drawn there: written.
+- **Nothing was kept on a phone**: no settings, no progress, no fetched city. The engine wrote beside the other apps' files, which Android has forbidden since 11. It writes into the game's own folder now.
+- **A phone is fitted at its first start** to one of two plans (`Rules/WowMachine.cpp`): low (level 0, the city drawn at 80 %, 30 frames a second) or high (level 1, 60).
+  The engine did not know the cheaper Mali GPUs (G31, G51, G52, G57, G310) and took them for strong ones: they get the low plan (`Config/DefaultDeviceProfiles.ini`).
+- **Pictures**: uniforms, carpets and the shops' signs were a blur. 755 MB of the phone's 700 were taken by pictures that are always whole in memory, most of them the menus' large ones, in a match too.
+  Those are now read when drawn and let go in a match (on a computer as well), and a phone gets smaller copies of them, of the streets' layered surfaces and of the effects (`Tools/phone_pictures.py`). Now 386 MB.
+- **For fingers**: a "back" button on every page of the menu (there was only Esc or Android's own back), no key letters on a phone's screen, smoother edges at the lowest level.
+- **The hurt man's view** has a form for a phone's renderer; without it the engine's plain grey stood in.
 
 **Checked**
-- On an emulated phone (Android, arm64, 6 GB, 2400 wide; not a real one): it starts, shows the loading screen and the menu in Arabic, and stayed up for the 90 s it was watched. Riyadh loaded in 1.6 to 3 s.
-- A team match there, opened directly: watched for two minutes, six kills among the bots, the touch buttons, the map and the score in place. Nobody touched the buttons.
-- Memory in use there: 1.2 to 1.3 GB at the menu.
+- On an emulated phone (Android 17, arm64, 6 GB, 2400 x 1080; not a real one), with the low plan: the menu in Arabic, the store and "play" opened and left by touch; a team match in Riyadh with
+  walking, running, looking, firing a magazine and throwing two grenades, all by touch; bots fighting and falling. No end by itself in any run after the mend (up to some six minutes).
+- Settings: the second start reads what the first wrote.
+- On the Mac, after the same changes: the editor builds, and `Tools/menu_test.sh` passes with every mode's and city's picture there. No match was played on the Mac since.
+- Figures there, in the market street: 1,480 meshes drawn, 5 to 9 ms for the game's own thinking. The frame (48 ms) is the emulator's, and says nothing of a phone.
 - Pictures: `docs/screens/2027-01-02_android/`.
 
 **Not done, or not tried**
-- **No real phone has run it.** Frames a second, heat, touch and sound are unknown there.
-- Those runs had only the safeguard for the sound mixes. The mend itself, and the hurt man's view, compile or are written but have not been run on Android: the Mac was on its battery, and the next build waits for the charger.
-- The store of pictures is over its budget in the match (by some 400 MB), so some will look soft or come late.
+- **No real phone has run it.** Frames a second, heat and sound are unknown there; 1,480 meshes may be too many for a cheap one.
+- The hurt man's view compiles, but nobody was hurt while it was watched.
+- The high plan was not tried, nor any mode but the team match, nor a whole match to its end.
 - Only Riyadh is in the build. The other cities' downloads have not been made for Android.
+- The pictures asked for in a match are still more than fit (1,130 MB for 296), so what is far or seldom seen is softer.
 - The emulator needs `r.Vulkan.UseChunkedPSOCache=0` (its driver fails an engine check); a phone should not.
 - A store asks for its own signing key and a Shipping build; neither is made.

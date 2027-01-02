@@ -1,5 +1,6 @@
 #include "UI/WowFitting.h"
 
+#include "DeviceProfiles/DeviceProfileManager.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -40,6 +41,36 @@ bool FWowFitting::CanMeasure()
 {
 	return PLATFORM_DESKTOP && FApp::CanEverRender() && !IsRunningDedicatedServer() && !GIsEditor && UWowUserSettings::Mutable()
 		&& (!FApp::IsUnattended() || FParse::Param(FCommandLine::Get(), TEXT("WowFit")));
+}
+
+void FWowFitting::ByPlan()
+{
+#if PLATFORM_ANDROID || PLATFORM_IOS
+	UWowUserSettings* S = UWowUserSettings::Mutable();
+	if (!S || S->Fitted != 0)
+	{
+		return;
+	}
+	const FString Profile = UDeviceProfileManager::Get().GetActiveDeviceProfileName();
+	Wow::Machine::Facts F = About();
+	F.Is = Wow::Machine::Family::Phone;
+	F.GpuIndex = 0.0;
+	// (The profile knows the phone's GPU, this its memory: the weaker of the two leads.)
+	Wow::Machine::Tier Tier = Wow::Machine::ByProfile(TCHAR_TO_UTF8(*Profile));
+	if (Tier == Wow::Machine::Tier::Count || Wow::Machine::Choose(F) == Wow::Machine::Tier::PhoneLow)
+	{
+		Tier = Wow::Machine::Choose(F);
+	}
+	const Wow::Machine::Plan& P = Wow::Machine::PlanOf(Tier);
+	S->ScalabilityQuality.SetFromSingleQualityLevel(P.Quality);
+	S->ScalabilityQuality.ResolutionQuality = static_cast<float>(P.Largest);
+	S->SetFrameRateLimit(static_cast<float>(P.Fps));
+	S->SetDynamicResolutionEnabled(true);
+	S->Fitted = 1;
+	UE_LOG(LogTemp, Display, TEXT("FITTED: %s, %.1f GB: %hs, level %d at %.0f%%, %d frames a second"), *Profile, F.MemoryGb, Wow::Machine::NameOf(Tier), P.Quality, P.Largest, P.Fps);
+	S->ApplyNonResolutionSettings();
+	S->Changed();
+#endif
 }
 
 void FWowFitting::Begin()

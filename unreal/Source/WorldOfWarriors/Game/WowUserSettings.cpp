@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMemory.h"
 #include "Internationalization/Culture.h"
 #include "Internationalization/Internationalization.h"
 #include "Misc/CommandLine.h"
@@ -77,6 +78,13 @@ void UWowUserSettings::ApplyGame()
 	};
 	static const float Edges[] = {3.f, 2.f, 1.3f, 1.f, 0.7f};
 	Follow(TEXT("r.Nanite.MaxPixelsPerEdge"), Edges[FMath::Clamp(ScalabilityQuality.ViewDistanceQuality, 0, 4)]);
+#if PLATFORM_ANDROID || PLATFORM_IOS
+	// (A phone sold as 6 GB says about 5.5: under that the system ends a game that holds as many pictures as the levels ask.)
+	if (FPlatformMemory::GetConstants().TotalPhysical < 5200ull * 1024 * 1024)
+	{
+		Follow(TEXT("r.Streaming.PoolSize"), 400.f);
+	}
+#endif
 	// Holding the frame rate: the picture's own size shrinks and grows between half and what the player set.
 	const float Fps = GetFrameRateLimit() > 0.f ? GetFrameRateLimit() : 60.f;
 	const float Most = ScalabilityQuality.ResolutionQuality > 0.f ? ScalabilityQuality.ResolutionQuality : 100.f;

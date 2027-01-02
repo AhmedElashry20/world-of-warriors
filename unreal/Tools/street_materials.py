@@ -120,6 +120,10 @@ def surfaces(folder):
     for name, kind, normals in (("T_StreetGrain", "grain", False), ("T_StreetRelief", "relief", True)):
         if not LIB.make_array(files(kind), "%s/%s" % (TEXTURES, name), normals):
             unreal.log_error("[streets] %s was not made" % name)
+            continue
+        made = EAL.load_asset("%s/%s" % (TEXTURES, name))
+        made.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_PROJECT02)     # (smaller on phones: Tools/phone_pictures.py)
+        EAL.save_loaded_asset(made)
     return EAL.load_asset(TEXTURES + "/T_StreetGrain"), EAL.load_asset(TEXTURES + "/T_StreetRelief")
 
 

@@ -61,6 +61,8 @@ namespace WowUi
 	// ---- Pictures ----
 	const FSlateBrush* PictureOf(FName Name);  // (macOS has a type named Picture)
 	bool HasPicture(FName Name);
+	// The menus' large pictures off the memory (a few hundred MB with every city's seen): each is read again when it is next drawn.
+	void ForgetArt();
 	FName GunPicture(FName Row);
 	const FSlateBrush* Flat();
 	// A white box with round corners, tinted where it is drawn; and only its outline.

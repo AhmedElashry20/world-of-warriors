@@ -165,7 +165,30 @@ const FSlateBrush* PictureOf(FName Name)
 	{
 		Have = &Brushes().Pictures.Add(Name, BrushOf(Name));
 	}
+	else if (Have->IsValid() && !(*Have)->GetResourceObject())
+	{
+		// (Forgotten in a match: the same brush, for who may hold it, its picture read anew.)
+		if (const TSharedPtr<FSlateBrush> Anew = BrushOf(Name))
+		{
+			**Have = *Anew;
+		}
+	}
 	return Have->IsValid() ? Have->Get() : FCoreStyle::Get().GetBrush("NoBrush");
+}
+
+void ForgetArt()
+{
+	for (const TPair<FName, TSharedPtr<FSlateBrush>>& B : Brushes().Pictures)
+	{
+		if (B.Value && UWowUiSet::IsArt(B.Key))
+		{
+			B.Value->SetResourceObject(nullptr);
+		}
+	}
+	if (const UWowUiSet* Set = UWowUiSet::Get())
+	{
+		Set->LetGoOfArt();
+	}
 }
 
 bool HasPicture(FName Name)

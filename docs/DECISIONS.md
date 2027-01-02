@@ -1788,3 +1788,7 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **The data inside the APK**, not beside it: one file to copy and open. A store's download will be made otherwise, with the cities as downloads of their own.
 - **The sound mixes belong to no level** (`UWowSoundSubsystem`). The engine's sound device roots a mix while it has it, and a level may not close with a rooted object in it.
 - **A rooted object in a closing level is named in the log and let go** (`WorldOfWarriors.cpp`), not left to end a player's game.
+- **Settings and fetched cities in the game's own folder** (`bUseExternalFilesDir`). They go when the game is removed; the account's progress will be the server's.
+- **An unknown Mali gets the high plan, the known weak ones the low.** The GPU's name decides, and under 5.2 GB of memory it is low whatever the GPU.
+- **The words and buttons are drawn at the screen's full size, only the city is smaller** (80 % on the low plan).
+- **The menus' large pictures are named in the interface's set, not held by it**, as the cities' maps were already. The cost is a moment when a page is first opened.

@@ -22,6 +22,9 @@ import sys
 
 import unreal
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import phone_pictures  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MADE = ROOT / "unreal" / "Import" / "Ui"
 DEST = "/Game/UI"
@@ -83,7 +86,7 @@ def dress(texture: unreal.Texture2D, folder: str):
     are packed; nothing is streamed: an icon must be sharp the first time it is seen."""
     packed = unreal.TextureCompressionSettings.TC_BC7 if folder in ("Art", "Maps", "Items") else unreal.TextureCompressionSettings.TC_EDITOR_ICON
     texture.set_editor_property("compression_settings", packed)
-    texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+    texture.set_editor_property("lod_group", phone_pictures.group_of(str(texture.get_path_name())) or unreal.TextureGroup.TEXTUREGROUP_UI)
     texture.set_editor_property("srgb", True)
     texture.set_editor_property("never_stream", True)
     texture.set_editor_property("filter", unreal.TextureFilter.TF_TRILINEAR)
@@ -95,6 +98,10 @@ def dress(texture: unreal.Texture2D, folder: str):
     for axis in ("address_x", "address_y"):
         texture.set_editor_property(axis, unreal.TextureAddress.TA_WRAP if tile else unreal.TextureAddress.TA_CLAMP)
     assets.save_loaded_asset(texture, False)
+
+
+def apart(name: str) -> bool:
+    return name.startswith("art_") or (name.startswith("map_") and name != "map_plane")
 
 
 def pictures() -> dict[str, unreal.Texture2D]:
@@ -191,9 +198,9 @@ def main():
         factory = unreal.DataAssetFactory()
         factory.set_editor_property("data_asset_class", unreal.load_class(None, "/Script/WorldOfWarriors.WowUiSet"))
         kit = tools.create_asset("WowUiSet", DEST, None, factory)
-    # The places' maps are big and one is needed at a time: named only, read when a match opens on one.
-    kit.set_editor_property("pictures", {unreal.Name(k): v for k, v in sorted(seen.items()) if not k.startswith("map_") or k == "map_plane"})
-    kit.set_editor_property("maps", {unreal.Name(k): v for k, v in sorted(seen.items()) if k.startswith("map_") and k != "map_plane"})
+    # The places' maps and the menus' large pictures are big and few are needed at a time: named only, read when one is drawn.
+    kit.set_editor_property("pictures", {unreal.Name(k): v for k, v in sorted(seen.items()) if not apart(k)})
+    kit.set_editor_property("maps", {unreal.Name(k): v for k, v in sorted(seen.items()) if apart(k)})
     kit.set_editor_property("regular", faces.get("PlexArabic_Regular"))
     kit.set_editor_property("bold", faces.get("PlexArabic_Bold"))
     kit.set_editor_property("signs", faces.get("DejaVuSans"))

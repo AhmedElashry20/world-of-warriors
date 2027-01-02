@@ -34,3 +34,8 @@ UTexture2D* UWowUiSet::PictureNamed(FName Name) const
 	}
 	return Its;
 }
+
+void UWowUiSet::LetGoOfArt() const
+{
+	Read.RemoveAll([](const TObjectPtr<UTexture2D>& T) { return !T || IsArt(T->GetFName()); });
+}

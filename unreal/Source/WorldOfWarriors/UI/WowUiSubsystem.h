@@ -95,6 +95,7 @@ public:
 
 	// ---- The graphics levels this machine can hold ----
 	FWowFitting Fitting;
+	bool bPlanned = false;   // a phone's plan looked at
 
 	// ---- The hands ----
 	static bool UsingPad() { return bPadInHand; }
@@ -144,6 +145,7 @@ private:
 	int32 Track = -1;
 	bool bMusic = false;
 	TWeakObjectPtr<UWorld> VolumesIn;
+	TWeakObjectPtr<UWorld> ArtLeftIn;   // the match whose beginning took the menus' pictures off the memory
 
 	Wow::Keys::Bindings Bound;
 	UPROPERTY()

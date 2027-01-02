@@ -67,6 +67,10 @@ FLinearColor SWowGlass::SideColour(int32 Team) const
 
 FKey SWowGlass::KeyFor(FName Action) const
 {
+	if (bFingers)
+	{
+		return EKeys::Invalid;  // (no keys there: the buttons on the glass say what they do)
+	}
 	const UWowUiSubsystem* Ui = UWowUiSubsystem::Get(Now.PC);
 	const bool bPad = UWowUiSubsystem::UsingPad();
 	FKey K = Ui ? Ui->KeyFor(Action, bPad) : EKeys::Invalid;

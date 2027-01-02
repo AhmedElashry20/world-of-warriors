@@ -15,6 +15,8 @@ public:
 	bool IsOn() const { return Began > 0.0; }
 	// Phones and consoles are known machines, and tests want what they asked for.
 	static bool CanMeasure();
+	// A phone at its first start: the levels, the frames a second and the picture's size of its plan.
+	static void ByPlan();
 
 private:
 	void End(bool bKeep);

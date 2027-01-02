@@ -423,8 +423,16 @@ float4 FxHaboob(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore
 // (Its picture comes from the post-process input, which the material holds.)
 #if MATERIALDOMAIN_POSTPROCESS
 #if SHADING_PATH_MOBILE
-// (A phone's renderer has no such look-up of its own: the same picture, read where it lies.)
-float3 FxSeen(float2 Uv) { return Texture2DSample(PostProcessInput_0_Texture, PostProcessInput_0_SharedSampler, ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14)).rgb; }
+// (A phone's renderer has no such look-up of its own: the same picture, read where it lies. The engine also makes this
+// material for plain meshes, where there is none.)
+float3 FxSeen(float2 Uv)
+{
+#if POST_PROCESS_MATERIAL
+	return Texture2DSample(PostProcessInput_0_Texture, PostProcessInput_0_SharedSampler, ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14)).rgb;
+#else
+	return 0.0;
+#endif
+}
 #else
 float3 FxSeen(float2 Uv) { return SceneTextureLookup(ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14), 14, false).rgb; }
 #endif

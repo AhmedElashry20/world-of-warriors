@@ -3,6 +3,7 @@
 #include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Misc/CoreDelegates.h"
 #include "Modules/ModuleManager.h"
 #include "UObject/UObjectHash.h"
 
@@ -17,7 +18,8 @@ public:
 	virtual void StartupModule() override
 	{
 		// The engine's own notes to who builds the game are kept off the players' screen (they are in the log).
-		GAreScreenMessagesEnabled = GIsEditor;
+		// (The engine switches them on again as it starts.)
+		FCoreDelegates::OnFEngineLoopInitComplete.AddLambda([]() { GAreScreenMessagesEnabled = GIsEditor; });
 		LOCTABLE_FROMFILE_GAME("WowStrings", "WowStrings", "Localization/WowStrings.csv");
 		// What is kept for ever must not belong to a map: the engine ends the game when such a map closes. Said by name, and let go.
 		FWorldDelegates::OnPostWorldCleanup.AddLambda([](UWorld* World, bool, bool)

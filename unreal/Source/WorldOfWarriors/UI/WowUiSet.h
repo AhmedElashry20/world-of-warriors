@@ -27,7 +27,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	TMap<FName, UTexture2D*> Pictures;
 
-	// The places' maps from above ("map_riyadh"): big, so only the one asked for is read (PictureNamed).
+	// The places' maps from above ("map_riyadh") and the menus' large pictures ("art_mode_tdm"): big, so only
+	// what is asked for is read (PictureNamed), and what the menus showed is let go in a match (LetGoOfArt).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	TMap<FName, TSoftObjectPtr<UTexture2D>> Maps;
 
@@ -60,6 +61,8 @@ public:
 	static const UWowUiSet* Get();
 	// A picture by its name, a map read when it is first asked for; null when there is none.
 	UTexture2D* PictureNamed(FName Name) const;
+	void LetGoOfArt() const;
+	static bool IsArt(FName Name) { return Name.ToString().StartsWith(TEXT("art_")); }
 	bool Has(FName Name) const { return Pictures.Contains(Name) || Maps.Contains(Name); }
 
 private:

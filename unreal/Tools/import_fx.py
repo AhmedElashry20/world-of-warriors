@@ -56,6 +56,7 @@ def pictures():
         t.set_editor_property("compression_settings", kinds[kind])
         t.set_editor_property("srgb", kind == "COLOUR")
         t.set_editor_property("virtual_texture_streaming", False)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)     # (smaller on phones: Tools/phone_pictures.py)
         t.set_editor_property("never_stream", True)     # (an effect lasts less than a picture takes to stream in)
         EAL.save_loaded_asset(t)
     say("pictures brought in: " + ", ".join(drawn))

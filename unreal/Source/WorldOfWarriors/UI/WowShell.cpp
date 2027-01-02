@@ -16,6 +16,15 @@
 
 using namespace WowUi;
 
+namespace
+{
+	// Fingers alone: a phone with no gamepad in use.
+	bool OnGlass()
+	{
+		return (PLATFORM_ANDROID != 0 || PLATFORM_IOS != 0) && !UWowUiSubsystem::UsingPad();
+	}
+}
+
 void SWowShell::Construct(const FArguments& Args)
 {
 	bPause = Args._bPause;
@@ -88,6 +97,22 @@ void SWowShell::Build()
 			})
 		];
 	}
+	// The foot: what the keys do; on a phone there are none, and what they did is a button to touch.
+	const TSharedRef<SWidget> Keys = SNew(SBox).HeightOverride(36.f).Visibility_Lambda([bPlace = bHome && !bPause]() { return !OnGlass() ? EVisibility::HitTestInvisible : bPlace ? EVisibility::Hidden : EVisibility::Collapsed; })
+		[SNew(SWowPrompts).Prompts([this]() { return Prompts(); })];
+	TSharedRef<SWidget> Foot = Keys;
+	if (!bHome || bPause)
+	{
+		Foot = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[Keys]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+			[
+				SNew(SBox).Visibility_Lambda([]() { return OnGlass() ? EVisibility::Visible : EVisibility::Collapsed; })
+				[
+					SNew(SWowButton).Width(240.f).Height(64.f).Text(Str(TEXT("ui.do.back"))).OnPress([this]() { Back(); })
+				]
+			];
+	}
 	ChildSlot
 	[
 		SNew(SOverlay)
@@ -99,7 +124,7 @@ void SWowShell::Build()
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(80.f, bHome ? 0.f : 44.f, 80.f, 0.f)[Head]
 				+ SVerticalBox::Slot().FillHeight(1.f).Padding(80.f, bHome ? 56.f : 8.f, 80.f, 0.f)[SAssignNew(Place, SBox)[Page.ToSharedRef()]]
-				+ SVerticalBox::Slot().AutoHeight().Padding(80.f, 14.f, 80.f, 30.f)[SNew(SBox).HeightOverride(36.f)[SNew(SWowPrompts).Prompts([this]() { return Prompts(); })]]
+				+ SVerticalBox::Slot().AutoHeight().Padding(80.f, 14.f, 80.f, 30.f)[Foot]
 			]
 		]
 		+ SOverlay::Slot()[SAssignNew(Over, SBox).Visibility(EVisibility::SelfHitTestInvisible)]
