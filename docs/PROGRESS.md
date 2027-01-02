@@ -14957,6 +14957,31 @@ Pictures: `docs/screens/2027-01-01_ground_and_fire/`.
   An attempt to switch the tracker off earlier made it worse (5 of 6) and was taken out. Shipping builds have no such tracker.
 - What the burning costs in frames was not measured: memory was short on this Mac all day, and the figures would tell of that.
 - A burning man does not set light to another, or to the goods of a stall; rolling or water does not put him out sooner. The townspeople do not burn.
-- There is no Android or iPhone build yet: the engine's parts for them are not installed on this Mac.
+- There is no iPhone build yet. (Android: see the next part.)
 
 Pictures: `docs/screens/2027-01-02_burning/`.
+
+## 2027-01-02: Unreal: the first Android build
+
+**Completed**
+- **The game builds for Android** as one file to install: `sh unreal/Tools/package_android.sh` (arm64, Vulkan, 793 MB with Riyadh and the test map, signed with the debug key).
+  `MAPS`, `STEP` and `INSTALL=<device id>` are told at the script's head.
+- **What a phone is given**: pictures of at most 1024 points (512 for shine), one or two shadow cascades, no virtual shadow maps, a smaller store of pictures
+  (`Config/DefaultDeviceProfiles.ini`, `Config/Android/AndroidScalability.ini`).
+- **The game ended when it went from its first screen to a city.** Its two sound mixes belonged to the level, and the engine's sound device keeps mixes for ever; a level that closes with such a
+  thing in it ends the game. They now belong to no level and are given back when it closes. Anything else of the kind is named in the log and let go, instead of ending the game.
+- **The hurt man's view** had no form for a phone's renderer and would not have been drawn there: written.
+
+**Checked**
+- On an emulated phone (Android, arm64, 6 GB, 2400 wide; not a real one): it starts, shows the loading screen and the menu in Arabic, and stayed up for the 90 s it was watched. Riyadh loaded in 1.6 to 3 s.
+- A team match there, opened directly: watched for two minutes, six kills among the bots, the touch buttons, the map and the score in place. Nobody touched the buttons.
+- Memory in use there: 1.2 to 1.3 GB at the menu.
+- Pictures: `docs/screens/2027-01-02_android/`.
+
+**Not done, or not tried**
+- **No real phone has run it.** Frames a second, heat, touch and sound are unknown there.
+- Those runs had only the safeguard for the sound mixes. The mend itself, and the hurt man's view, compile or are written but have not been run on Android: the Mac was on its battery, and the next build waits for the charger.
+- The store of pictures is over its budget in the match (by some 400 MB), so some will look soft or come late.
+- Only Riyadh is in the build. The other cities' downloads have not been made for Android.
+- The emulator needs `r.Vulkan.UseChunkedPSOCache=0` (its driver fails an engine check); a phone should not.
+- A store asks for its own signing key and a Shipping build; neither is made.

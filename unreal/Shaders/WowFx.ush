@@ -422,7 +422,12 @@ float4 FxHaboob(Texture3D Noise, float3 Eye, float3 To, float Depth, float3 Fore
 // the rim, dark; `Lens`: rain on the glass, its clock, and whether blood is shown red (wow.Blood).
 // (Its picture comes from the post-process input, which the material holds.)
 #if MATERIALDOMAIN_POSTPROCESS
+#if SHADING_PATH_MOBILE
+// (A phone's renderer has no such look-up of its own: the same picture, read where it lies.)
+float3 FxSeen(float2 Uv) { return Texture2DSample(PostProcessInput_0_Texture, PostProcessInput_0_SharedSampler, ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14)).rgb; }
+#else
 float3 FxSeen(float2 Uv) { return SceneTextureLookup(ViewportUVToSceneTextureUV(clamp(Uv, 0.0005, 0.9995), 14), 14, false).rgb; }
+#endif
 
 // Uneven, smooth, drifting: 0 to 1.
 float FxWaver(float2 P)

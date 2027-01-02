@@ -1781,3 +1781,10 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - **The player's own flames are at the lower sides of his view.** Drawn on his body they were below the screen's edge; in the middle they would hide whom he aims at.
 - **The glow is a thread.** A first try shone over whole patches and looked like a leopard's coat.
 - **Players get Shipping builds**, not Development ones: see the start-up fault in `PROGRESS.md`.
+
+## 2027-01-02: the first Android build
+
+- **Vulkan only, and pictures in ASTC only.** Every phone the game is meant for has both; each further format is another whole set of pictures.
+- **The data inside the APK**, not beside it: one file to copy and open. A store's download will be made otherwise, with the cities as downloads of their own.
+- **The sound mixes belong to no level** (`UWowSoundSubsystem`). The engine's sound device roots a mix while it has it, and a level may not close with a rooted object in it.
+- **A rooted object in a closing level is named in the log and let go** (`WorldOfWarriors.cpp`), not left to end a player's game.

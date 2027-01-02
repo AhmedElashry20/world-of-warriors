@@ -77,6 +77,26 @@ void UWowSoundSubsystem::Deinitialize()
 		// (The device outlives the level: a limiter left on it would be there twice in the next.)
 		UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(GetWorld(), Limit);
 	}
+	if (Set && Fight)
+	{
+		for (const TPair<FName, USoundBase*>& S : Set->Sounds)
+		{
+			if (S.Value && S.Value->SoundSubmixObject == Fight)
+			{
+				S.Value->SoundSubmixObject = nullptr;
+			}
+		}
+	}
+	if (FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr)
+	{
+		for (USoundSubmix* Mix : {Fight, Room})
+		{
+			if (Mix)
+			{
+				Devices->UnregisterSoundSubmix(Mix);
+			}
+		}
+	}
 	Super::Deinitialize();
 }
 
@@ -111,12 +131,15 @@ void UWowSoundSubsystem::SetUpMix()
 		P.ReleaseTimeMsec = 160.f;
 		P.OutputGainDb = 3.f;
 		Press->SetSettings(P);
-		Fight = NewObject<USoundSubmix>(this, TEXT("WowFightMix"));
+		// (The mixes are the device's, which keeps them for ever while it has them: never a part of the level, or the
+		// engine ends the game when the level closes. Deinitialize gives them back.)
+		UPackage* Out = GetTransientPackage();
+		Fight = NewObject<USoundSubmix>(Out, MakeUniqueObjectName(Out, USoundSubmix::StaticClass(), TEXT("WowFightMix")));
 		Fight->SubmixEffectChain.Add(Press);
 		Devices->RegisterSoundSubmix(Fight);
 
 		Reverb = NewObject<USubmixEffectReverbPreset>(this);
-		Room = NewObject<USoundSubmix>(this, TEXT("WowRoomMix"));
+		Room = NewObject<USoundSubmix>(Out, MakeUniqueObjectName(Out, USoundSubmix::StaticClass(), TEXT("WowRoomMix")));
 		Room->SubmixEffectChain.Add(Reverb);
 		Devices->RegisterSoundSubmix(Room);
 

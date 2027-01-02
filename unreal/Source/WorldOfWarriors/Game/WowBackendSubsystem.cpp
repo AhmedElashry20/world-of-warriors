@@ -458,12 +458,12 @@ void UWowBackendSubsystem::LoadItems(const FString& CharacterId, FWowItemsLoaded
 		if (A.IsValid() && A->TryGetObjectField(TEXT("items"), List))
 		{
 			TMap<FString, int32> Items;
-			for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*List)->Values)
+			for (const auto& It : (*List)->Values)
 			{
 				double N = 0.0;
 				if (It.Value.IsValid() && It.Value->TryGetNumber(N) && N > 0.0)
 				{
-					Items.Add(It.Key, static_cast<int32>(N));
+					Items.Add(FString(It.Key), static_cast<int32>(N));
 				}
 			}
 			Out = Items;
@@ -891,7 +891,7 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 				const TSharedPtr<FJsonObject>* Practice = nullptr;
 				if (J->TryGetObjectField(TEXT("practice"), Practice))
 				{
-					for (const TPair<FString, TSharedPtr<FJsonValue>>& P : (*Practice)->Values)
+					for (const auto& P : (*Practice)->Values)
 					{
 						const TSharedPtr<FJsonObject>* One = nullptr;
 						double Day = -1.0;
@@ -920,12 +920,12 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 			const TSharedPtr<FJsonObject>* List = nullptr;
 			if (A.IsValid() && A->TryGetObjectField(TEXT("items"), List))
 			{
-				for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*List)->Values)
+				for (const auto& It : (*List)->Values)
 				{
 					double N = 0.0;
 					if (It.Value.IsValid() && It.Value->TryGetNumber(N) && N > 0.0)
 					{
-						Out->Items.Add(It.Key, static_cast<int32>(N));
+						Out->Items.Add(FString(It.Key), static_cast<int32>(N));
 					}
 				}
 				Out->bItems = true;
